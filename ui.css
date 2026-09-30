@@ -1,0 +1,332 @@
+/* filepath: web/ui.css
+ * ============================================================================
+ * A BANCADA — o que é do editor, não do livro.
+ *
+ * `artbook.css` desenha papel e tipos; este arquivo desenha a barra, os dois
+ * painéis laterais e a lupa (zoom). A separação existe para o papel poder ser
+ * impresso sem carregar nada da interface (ver @media print no fim).
+ * ========================================================================== */
+
+:root {
+  --ui-fundo:   #d5d2cc;
+  --ui-painel:  #fbfaf8;
+  --ui-linha:   #c9c5be;
+  --ui-suave:   #6f6a62;
+  --ui-acento:  #C68A1E;
+  --ui-ok:      #2e7d32;
+  --ui-erro:    #b3261e;
+  --zoom: 1;                    /* mexido pelo app.js */
+  --altura-livro: 240mm;        /* altura total das folhas empilhadas (mm) */
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; height: 100%; }
+body {
+  display: flex; flex-direction: column;
+  font: 13px/1.45 'TeX Gyre Heros', Helvetica, Arial, sans-serif;
+  color: var(--ink, #2B2B2B);
+  background: var(--ui-fundo);
+  overflow: hidden;
+}
+
+/* ----- barra superior ---------------------------------------------------- */
+.barra {
+  display: flex; align-items: center; gap: 12px;
+  padding: 6px 12px;
+  background: var(--ui-painel);
+  border-bottom: 1px solid var(--ui-linha);
+  flex: 0 0 auto;
+}
+.barra h1 { font-size: 14px; margin: 0; font-weight: 700; }
+.barra h1 small { font-weight: 400; color: var(--ui-suave); }
+.barra .espaco { flex: 1 1 auto; }
+.barra .grupo { display: flex; align-items: center; gap: 6px; }
+
+button, select {
+  font: inherit; color: inherit;
+  background: #fff; border: 1px solid var(--ui-linha);
+  border-radius: 3px; padding: 3px 8px; cursor: pointer;
+}
+button:hover:not(:disabled) { background: #f6f1e6; border-color: var(--ui-acento); }
+button:disabled { opacity: .45; cursor: default; }
+button.principal { background: var(--ui-acento); border-color: #a9741a; color: #fff; font-weight: 700; }
+button.principal:hover { background: #b87f16; }
+button.icone { padding: 2px 6px; line-height: 1.1; }
+/* Botão de dois estados (ex.: "texto literal"): ligado fica mostarda. */
+button[aria-pressed="true"] {
+  background: #f7edd8; border-color: var(--ui-acento); font-weight: 700;
+}
+
+input[type=text], input[type=number], textarea, select.campo {
+  font: inherit; width: 100%; color: inherit;
+  background: #fff; border: 1px solid var(--ui-linha);
+  border-radius: 3px; padding: 3px 5px;
+}
+input:focus, textarea:focus { outline: 2px solid var(--ui-acento); outline-offset: 0; }
+textarea { resize: vertical; min-height: 4.5em; line-height: 1.45; }
+
+/* Selo de estado: "carregando" / "ok" / "erro" (ver app.js). */
+.status {
+  font-size: 10px; text-transform: uppercase; letter-spacing: .05em;
+  padding: 2px 6px; border: 1px solid currentColor; border-radius: 2px;
+  user-select: none; white-space: nowrap;
+}
+.status-carregando { color: var(--ui-suave); }
+.status-ok   { color: var(--ui-ok);   background: #e8f5e9; }
+.status-erro { color: var(--ui-erro); background: #fdecea; }
+
+/* Banner de erro: sem ele, "módulo quebrado" e "tudo ok" ficam idênticos. */
+.erro-modulo {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  background: #fdecea; color: var(--ui-erro);
+  border-bottom: 1px solid var(--ui-erro);
+  padding: 6px 12px; font-size: 12px; flex: 0 0 auto;
+}
+.erro-modulo[hidden] { display: none; }
+.erro-modulo button { background: transparent; border: 0; color: inherit; cursor: pointer; }
+
+/* ----- bancada: paleta | papel | inspetor --------------------------------- */
+.app {
+  flex: 1 1 auto; min-height: 0;
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr) 312px;
+}
+.painel {
+  background: var(--ui-painel);
+  overflow: auto; padding: 10px;
+  border-right: 1px solid var(--ui-linha);
+}
+.painel-dir { border-right: 0; border-left: 1px solid var(--ui-linha); }
+.painel h2 {
+  font-size: 11px; text-transform: uppercase; letter-spacing: .05em;
+  color: var(--ui-suave); margin: 10px 0 6px;
+}
+.painel h2:first-child { margin-top: 0; }
+.painel .dica { font-size: 11px; color: var(--ui-suave); margin: 0 0 8px; line-height: 1.35; }
+.painel .dica code { font-size: 11px; background: #efece6; padding: 0 3px; border-radius: 2px; }
+
+/* Paleta em grupos de categoria: 11 botões soltos não dizem onde cada bloco
+   cai no livro (e fazem "Referência" parecer um bloco do meio do texto). */
+.paleta-grupo {
+  font-size: 10px; text-transform: uppercase; letter-spacing: .05em;
+  color: var(--ui-suave); margin: 8px 0 3px;
+}
+.paleta-grupo:first-child { margin-top: 0; }
+#paleta button {
+  display: block; width: 100%; text-align: left;
+  margin-bottom: 3px; font-size: 12px;
+}
+#paleta button::before { content: "+ "; color: var(--ui-acento); font-weight: 700; }
+
+/* Lista de blocos, na ordem do livro. */
+.lista-blocos { list-style: none; margin: 0; padding: 0; }
+.lista-blocos li {
+  position: relative;
+  display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 4px;
+  align-items: center;
+  padding: 3px 4px; border: 1px solid transparent; border-radius: 3px;
+  cursor: grab; font-size: 12px;
+  user-select: none;
+}
+.lista-blocos li:hover { background: #f2efe9; }
+.lista-blocos li:active { cursor: grabbing; }
+
+/* Estados do arrasto (SortableJS). */
+.lista-blocos li.arrastando-fantasma { opacity: .35; background: #f7edd8; }
+.lista-blocos li.arrastando { background: #f7edd8; border-color: var(--ui-acento); }
+.lista-blocos li.arrastando-ativo { box-shadow: 0 8px 20px rgba(0,0,0,.2); }
+.lista-blocos li[aria-selected="true"] {
+  background: #f7edd8; border-color: var(--ui-acento);
+}
+.lista-blocos .ord { color: var(--ui-suave); font-size: 10px; text-align: right; }
+.lista-blocos .rot { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lista-blocos .rot b { font-weight: 700; }
+.lista-blocos .rot span { color: var(--ui-suave); }
+/* As ações da linha NÃO podem capturar o clique enquanto estão invisíveis:
+   com `opacity: 0` o botão continua clicável, e um clique no meio da linha
+   caía no `⎘`/`✕` — movia, duplicava ou apagava o bloco em vez de selecioná-lo.
+   Ficam sobrepostas à direita (posição absoluta) para não roubar largura do
+   rótulo, e só aparecem com o ponteiro em cima da linha. */
+.lista-blocos .acoes {
+  position: absolute; right: 3px; top: 50%; transform: translateY(-50%);
+  display: flex; gap: 2px; padding-left: 10px;
+  visibility: hidden; pointer-events: none;
+  background: linear-gradient(90deg, rgba(242,239,233,0), #f2efe9 18%);
+}
+.lista-blocos li:hover .acoes { visibility: visible; pointer-events: auto; }
+.lista-blocos li[aria-selected="true"]:hover .acoes {
+  background: linear-gradient(90deg, rgba(247,237,216,0), #f7edd8 18%);
+}
+.lista-blocos .acoes button { padding: 1px 5px; font-size: 11px; line-height: 1.25; }
+
+/* Caixinha das referências (na barra da esquerda). */
+.refs { margin-top: 14px; border-top: 1px solid var(--ui-linha); padding-top: 8px; }
+.refs[hidden] { display: none; }
+.refs .dica { margin-bottom: 6px; }
+.refs-opcao {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 12px; color: var(--ink, #2B2B2B); cursor: pointer;
+}
+.refs-opcao input { margin: 0; }
+/* Marca de citada / não citada na linha da lista de blocos. */
+.lista-blocos .marca {
+  font-size: 10px; padding: 0 4px; border-radius: 2px; white-space: nowrap;
+}
+.lista-blocos .marca-citada { background: #e8f5e9; color: var(--ui-ok); }
+.lista-blocos .marca-nao { background: #f2efe9; color: var(--ui-suave); }
+
+/* Inspector: campos do bloco selecionado. */
+#inspetor .campo { margin-bottom: 8px; }
+#inspetor .campo > label {
+  display: block; font-size: 10px; text-transform: uppercase; letter-spacing: .04em;
+  color: var(--ui-suave); margin-bottom: 2px;
+}
+#inspetor .colunas { display: flex; gap: 6px; }
+#inspetor .colunas button { flex: 1; font-size: 12px; }
+#inspetor .colunas button[aria-pressed="true"] {
+  background: #f7edd8; border-color: var(--ui-acento); font-weight: 700;
+}
+#inspetor .vazio { color: var(--ui-suave); font-size: 12px; }
+#inspetor .ajuda { font-size: 11px; color: var(--ui-suave); line-height: 1.4; }
+#inspetor .ajuda code { background: #efece6; padding: 0 3px; border-radius: 2px; }
+
+/* ----- área do papel ----------------------------------------------------- */
+.area {
+  overflow: auto; padding: 20px;
+  display: flex; justify-content: center; align-items: flex-start;
+}
+/* A lupa: --zoom é um número puro; `transform` escala sem mexer no layout
+   interno do papel, então as medidas que o paginador lê (offsetHeight) são as
+   mesmas que o navegador usa para desenhar. */
+.lupa {
+  flex: 0 0 auto;
+  width: calc(var(--papel-w) * var(--zoom));
+  height: calc(var(--altura-livro) * var(--zoom));
+}
+.paginas {
+  width: var(--papel-w);
+  transform: scale(var(--zoom));
+  transform-origin: 0 0;
+}
+
+/* Realce do bloco sob o cursor / selecionado — outline não ocupa espaço. */
+.paginas .bloco { position: relative; }
+.paginas .bloco:hover { outline: 1px dashed rgba(198,138,30,.55); }
+.paginas .bloco[data-sel="1"] { outline: 2px solid rgba(198,138,30,.9); }
+.paginas .bloco[data-sel="1"]::after {
+  content: attr(data-nome);
+  position: absolute; top: -1.15em; right: 0;
+  font-size: 7pt; line-height: 1.3; letter-spacing: .02em;
+  background: var(--ui-acento); color: #fff;
+  padding: 0 4px; border-radius: 2pt;
+  white-space: nowrap; pointer-events: none;
+}
+
+/* ----- edição na folha ----------------------------------------------------
+   O trecho editável não muda de geometria ao receber o foco (nada de padding ou
+   borda): só um fundo leve e o cursor mostarda. Qualquer coisa que ocupasse
+   espaço mudaria a altura medida pelo paginador e a linha andaria. */
+.paginas [data-campo] { cursor: text; }
+.paginas [data-campo]:hover { background: rgba(198, 138, 30, .07); }
+.paginas [data-campo]:focus {
+  outline: none;
+  background: rgba(198, 138, 30, .12);
+  caret-color: var(--ui-acento);
+}
+/* Com o cursor dentro, o contorno e a etiqueta do bloco atrapalham a leitura. */
+.paginas .bloco:focus-within { outline: none !important; }
+.paginas .bloco:focus-within::after { display: none !important; }
+
+/* ----- barra de formato na seleção ----------------------------------------
+   Flutua sobre a seleção, fora do papel. `position: fixed` porque a posição vem
+   do retângulo do trecho selecionado, que já inclui o zoom do papel. */
+.fmt-barra {
+  position: fixed; z-index: 70;
+  display: flex; align-items: center; gap: 2px;
+  padding: 3px 4px;
+  background: #2f2c28;
+  border-radius: 4px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .3);
+}
+.fmt-barra[hidden] { display: none; }
+.fmt-barra button {
+  min-width: 26px; padding: 3px 6px;
+  background: transparent; border: 0; border-radius: 3px;
+  color: #f3efe8; font-size: 13px; line-height: 1.1; cursor: pointer;
+}
+.fmt-barra button:hover { background: rgba(255, 255, 255, .14); }
+/* Botão aceso = o trecho selecionado já está assim (clicar desfaz). */
+.fmt-barra button[aria-pressed="true"] {
+  background: var(--ui-acento); color: #fff; font-weight: 700;
+}
+.fmt-barra .fmt-sep {
+  width: 1px; height: 18px; margin: 0 3px;
+  background: rgba(255, 255, 255, .25);
+}
+
+/* ----- editor de equação (MathLive) ---------------------------------------
+   Painel flutuante. Fica FORA do papel de propósito: o `<math-field>` é um
+   componente interativo, e a folha precisa continuar sendo HTML medível e
+   redesenhável. A posição vem do retângulo da equação clicada. */
+.mat-painel {
+  position: fixed; z-index: 60; width: 430px;
+  background: var(--ui-painel);
+  border: 1px solid var(--ui-acento); border-radius: 4px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .28);
+  padding: 8px;
+}
+.mat-painel[hidden] { display: none; }
+.mat-topo { display: flex; align-items: center; gap: 5px; margin-bottom: 6px; }
+.mat-topo .mat-rotulo {
+  flex: 1 1 auto; font-size: 11px; text-transform: uppercase;
+  letter-spacing: .05em; color: var(--ui-suave);
+}
+.mat-topo button { font-size: 11px; padding: 2px 7px; }
+.mat-campo {
+  display: block; width: 100%; min-height: 70px;
+  font-size: 1.4rem;
+  background: #fff; border: 1px solid var(--ui-linha); border-radius: 3px;
+  padding: 4px 6px;
+}
+.mat-dica { font-size: 11px; color: var(--ui-suave); line-height: 1.4; margin-top: 6px; }
+.mat-dica code { background: #efece6; padding: 0 3px; border-radius: 2px; }
+
+/* Medidor do paginador: fora da tela, nunca visível.
+   Precisa do MESMO contexto tipográfico do papel (.papel em artbook.css),
+   senão a altura medida não é a altura desenhada. */
+#medidor {
+  position: absolute; left: -100000px; top: 0;
+  visibility: hidden; pointer-events: none;
+  font-family: 'TeX Gyre Heros', Helvetica, Arial, sans-serif;
+  font-size: var(--corpo);
+  line-height: var(--entrelinha);
+  color: var(--ink);
+  text-align: justify;
+  hyphens: auto;
+  -webkit-hyphens: auto;
+}
+
+/* Aviso de folha em branco. Ele mora DENTRO do papel — o app.js move o `#vazio`
+   para a mancha quando não há bloco nenhum, e o papel aparece assim mesmo. Não
+   faz parte do livro: usa a tipografia da bancada e some na impressão. */
+.vazio-folha {
+  max-width: 320px; margin: 56px 24px 0;
+  color: #9a948c; font-size: 13px; line-height: 1.5;
+  text-align: left; hyphens: none;
+}
+.vazio-folha code { background: #efece6; padding: 0 3px; border-radius: 2px; }
+.vazio-folha[hidden] { display: none; }
+
+/* ----- impressão --------------------------------------------------------- */
+@media print {
+  body { display: block; overflow: visible; background: #fff; }
+  .barra, .painel, .erro-modulo, .vazio-folha { display: none !important; }
+  .app { display: block; }
+  .area { display: block; padding: 0; overflow: visible; }
+  .lupa { width: auto; height: auto; }
+  .paginas { transform: none; width: auto; }
+  #medidor { display: none; }
+  .paginas [data-campo] { background: none !important; }
+  .mat-painel { display: none !important; }
+  .fmt-barra { display: none !important; }
+}

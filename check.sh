@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+# filepath: web/check.sh
+# Verificações estáticas do protótipo. Rodar antes de abrir no navegador:
+#
+#   ./web/check.sh
+#
+# Falha (exit != 0) se qualquer item abaixo reprovar:
+#   1. Sintaxe: node --check em cada .js do web/
+#   2. Imports: cada `import "x"` resolve para um arquivo existente
+#   3. HTML: cada <script src="..."> e <link href="..."> aponta para arquivo
+#   4. Render: sobe um servidor local (com anti-cache) e verifica que cada
+#              rota crítica é 200 E que cada arquivo é o mesmo do disco
+#              (mesmo sha256) — pega bug de "navegador pegando cache antigo"
+#
+# O item 4 só roda se PORT estiver definido; fora do CI, usa 8765.
+
+set -u
+
+cd "$(dirname "$0")/.."
+ROOT="$(pwd)"
+WEB="$ROOT/web"
+PORT="${PORT:-8765}"
+
+red()   { printf '\033[31m%s\033[0m\n' "$*"; }
+green() { printf '\033[32m%s\033[0m\n' "$*"; }
+blue()  { printf '\033[34m%s\033[0m\n' "$*"; }
+fail=0
+
+# 1) sintaxe -------------------------------------------------------------
+# ATENÇÃO: `node --check arquivo.js` parseia como CommonJS e É CEGO para erros
+# de ESM. Verificado: um state.js corrompido passava em verde como .js e
+# falhava como .mjs (mesmos bytes). O navegador carrega os arquivos como
+# MÓDULOS, então checamos com cópias .mjs — única forma fiel sem navegador.
+blue "[1/4] Sintaxe JavaScript (parse ESM, como o navegador)"
+TMPD=$(mktemp -d)
+for f in $(find web -name '*.js' | sort); do
+    cp "$f" "$TMPD/check.mjs"
+    if out=$(node --check "$TMPD/check.mjs" 2>&1); then
+        echo "  ok    $f"
+    else
+        red "  FAIL  $f"
+        echo "$out" | sed 's/^/    /' | head -8
+        fail=1
+    fi
+done
+rm -rf "$TMPD"
+[ $fail -eq 0 ] && green "  todos os .js parseiam como ESM"
+
+# 2) imports -------------------------------------------------------------
+blue "[2/4] Imports resolvem para arquivos existentes"
+if ! python3 "$WEB/check-imports.py"; then
+    fail=1
+fi
+
+# 3) HTML ----------------------------------------------------------------
+blue "[3/4] <script src=> e <link href=> existem"
+python3 "$WEB/check-html.py" || fail=1
+
+# 4) servidor de fumaça + anti-cache --------------------------------------
+blue "[4/4] Smoke test: servidor anti-cache + sha256 disco == sha256 servido"
+PID=
+cleanup() { [ -n "$PID" ] && kill "$PID" 2>/dev/null; }
+trap cleanup EXIT
+
+# serve.py manda Cache-Control: no-store em todas as respostas. É o que
+# mata o bug de "navegador serviu versão antiga".
+python3 "$WEB/serve.py" "$PORT" >/dev/null 2>&1 &
+PID=$!
+# Aguarda o servidor estar pronto (até 3 s)
+ready=
+for _ in 1 2 3 4 5 6; do
+    curl -s -o /dev/null "http://127.0.0.1:$PORT/" && { ready=1; break; }
+    sleep 0.5
+done
+if [ -z "$ready" ]; then
+    red "  FAIL  servidor não subiu em http://127.0.0.1:$PORT"
+    fail=1
+fi
+
+# Confirma cabeçalho anti-cache em pelo menos uma rota
+hdr=$(curl -sI "http://127.0.0.1:$PORT/index.html" | grep -i '^Cache-Control:' || true)
+if echo "$hdr" | grep -qi 'no-store'; then
+    echo "  ok    Cache-Control: no-store presente"
+else
+    red "  FAIL  servidor não está enviando Cache-Control: no-store"
+    echo "    cabeçalho recebido: ${hdr:-<vazio>}"
+    fail=1
+fi
+
+# Confirma que o que o servidor entrega tem o MESMO SHA256 do disco.
+# Sem isso, o navegador pode estar lendo de cache e o navegador pode estar
+# reportando um erro de sintaxe de uma versão antiga.
+ROUTES=("index.html" "artbook.css" "ui.css" "app.js" "state.js" "paginar.js" \
+        "inline.js" "exemplo.js" "editar.js" "matematica.js" "formatar.js" "blocks/registry.js" \
+        "vendor/mathlive/mathlive.mjs" "vendor/mathlive/mathlive-static.css" \
+        "vendor/sortable/sortable.esm.js" \
+        "vendor/mathlive/fonts/KaTeX_Main-Regular.woff2" \
+        "check-imports.py" "check-html.py")
+for r in "${ROUTES[@]}"; do
+    disk_hash=$(sha256sum "$WEB/$r" 2>/dev/null | awk '{print $1}')
+    wire_hash=$(curl -s "http://127.0.0.1:$PORT/$r" | sha256sum | awk '{print $1}')
+    code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/$r")
+    if [ "$code" = "200" ] && [ "$disk_hash" = "$wire_hash" ]; then
+        echo "  ok    /$r → 200, sha256 bate"
+    else
+        red "  FAIL  /$r → HTTP $code, disco=$disk_hash servido=$wire_hash"
+        fail=1
+    fi
+done
+
+# As fontes do livro NÃO ficam em web/: o serve.py as serve de ../fonts.
+# Se esta rota falhar, o @font-face não carrega e a folha sai em Arial.
+FONTE="fonts/texgyreheros-regular.otf"
+code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/$FONTE")
+disk_hash=$(sha256sum "$ROOT/$FONTE" 2>/dev/null | awk '{print $1}')
+wire_hash=$(curl -s "http://127.0.0.1:$PORT/$FONTE" | sha256sum | awk '{print $1}')
+if [ "$code" = "200" ] && [ "$disk_hash" = "$wire_hash" ]; then
+    echo "  ok    /$FONTE -> 200, sha256 bate (servido de ../fonts)"
+else
+    red "  FAIL  /$FONTE -> HTTP $code, disco=$disk_hash servido=$wire_hash"
+    fail=1
+fi
+
+if [ $fail -eq 0 ]; then
+    green "OK: todas as verificações passaram."
+    exit 0
+else
+    red "FALHOU: veja os itens acima."
+    exit 1
+fi

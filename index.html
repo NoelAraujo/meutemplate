@@ -1,0 +1,128 @@
+<!doctype html>
+<!-- filepath: web/index.html
+     Editor de blocos do artbook.cls. A folha desenhada no centro é uma
+     reprodução do .cls (ver artbook.css); a bancada em volta é do editor.
+
+     Pasta local: `.overleaf/sync-ignore` e `overleaf-workshop.ignore-patterns`
+     filtram web/, então nada daqui sobe para o Overleaf.
+
+     Abra sempre com `python3 web/serve.py` (manda Cache-Control: no-store e
+     serve também ../fonts/). -->
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>artbook · editor</title>
+  <link rel="icon" href="data:,">
+  <!-- ordem importa: artbook.css define as variáveis de medida que ui.css usa -->
+  <link rel="stylesheet" href="artbook.css">
+  <link rel="stylesheet" href="ui.css">
+  <!-- MathLive vendorizado (MIT): fontes e regras do desenho estático das
+       equações. O editor interativo vem do .mjs, importado por matematica.js. -->
+  <link rel="stylesheet" href="vendor/mathlive/mathlive-static.css">
+</head>
+<body>
+  <header class="barra">
+    <h1>artbook <small>· editor de blocos</small></h1>
+    <span class="espaco"></span>
+    <div class="grupo">
+      <span id="status" class="status status-carregando" title="Carregando módulos…">carregando</span>
+      <button id="literal" type="button" aria-pressed="false"
+              title="Modo literal: preserva espaços múltiplos e quebras de linha como você digitou. Desligado, o texto é composto como no LaTeX: espaços colapsam e linha em branco separa parágrafos.">texto literal</button>
+      <label for="zoom" style="font-size:11px;color:#6f6a62">zoom</label>
+      <button id="zoom-menos" class="icone" title="Diminuir">−</button>
+      <span id="zoom-val" style="font-size:11px;width:34px;text-align:center">100%</span>
+      <button id="zoom-mais" class="icone" title="Aumentar">+</button>
+      <button id="zoom-ajustar" title="Encaixar a largura da janela">encaixar</button>
+    </div>
+    <div class="grupo">
+      <button id="exemplo" title="Carrega a Aula 01 (para comparar com o main.pdf)">exemplo</button>
+      <button id="tex" title="Baixa o .tex dos blocos atuais">.tex</button>
+      <button id="bib" title="Baixa o referencias.bib das entradas de Referência (para compilar com o abntex2cite)">.bib</button>
+      <button id="imprimir" title="Ctrl+P: cada folha sai como uma página de 176x240mm, com o degradê do cartão de código e as cores. Se algum navegador não levar o fundo, marque &quot;Gráficos de segundo plano&quot; (Chrome) ou &quot;Imprimir cores e imagens de fundo&quot; (Firefox) no diálogo.">PDF</button>
+      <button id="limpar" title="Esvazia o documento">limpar</button>
+    </div>
+  </header>
+
+  <!-- Banner de erro: sem ele, "módulo ES falhou" e "tudo funcionando" ficam
+       idênticos (a paleta vazia parece só uma paleta vazia). -->
+  <div id="erro-modulo" class="erro-modulo" hidden>
+    <span><strong>Erro no JavaScript.</strong> Veja o console (F12).</span>
+    <button id="erro-fechar" type="button" title="Fechar">✕</button>
+  </div>
+
+  <main class="app">
+    <aside class="painel painel-esq">
+      <h2>Adicionar bloco</h2>
+      <!-- Preenchido pelo app.js em grupos de categoria (ver paletaPorCategoria) -->
+      <div id="paleta"></div>
+
+      <h2>Blocos <span id="contagem" style="font-weight:400"></span></h2>
+      <ol id="lista-blocos" class="lista-blocos"></ol>
+
+      <!-- A página de Referências só existe quando alguém é citado. Esta
+           caixinha diz isso em voz alta e dá a saída do \nocite{*}. -->
+      <div id="painel-referencias" class="refs" hidden>
+        <h2>Referências</h2>
+        <p id="refs-resumo" class="dica"></p>
+        <!-- As referências não são blocos do fluxo do livro: moram na própria
+             seção, separadas dos parágrafos e figuras. -->
+        <ol id="lista-referencias" class="lista-blocos"></ol>
+        <label class="refs-opcao">
+          <input type="checkbox" id="refs-todas">
+          listar todas (mesmo sem citar)
+        </label>
+      </div>
+    </aside>
+
+    <section class="area">
+      <p id="vazio" class="vazio-folha">A folha está em branco. Use <strong>Adicionar bloco</strong> na esquerda
+        ou clique em <strong>exemplo</strong> para carregar a Aula 01 e comparar com o <code>main.pdf</code>.</p>
+      <div class="lupa">
+        <div class="paginas" id="paginas"></div>
+      </div>
+    </section>
+
+    <aside class="painel painel-dir">
+      <h2>Editar bloco</h2>
+      <div id="inspetor"></div>
+    </aside>
+  </main>
+
+  <!-- Barra de formato que aparece sobre a seleção (formatar.js). Fica fora do
+       papel: a folha é medida e redesenhada pelo paginador. -->
+  <div id="fmt-barra" class="fmt-barra" hidden role="toolbar" aria-label="Formato do texto">
+    <button type="button" data-fmt="bold"      title="Negrito (Ctrl+B)"><b>N</b></button>
+    <button type="button" data-fmt="italic"    title="Itálico (Ctrl+I)"><i>I</i></button>
+    <button type="button" data-fmt="underline" title="Sublinhado (Ctrl+U)"><u>S</u></button>
+    <button type="button" data-fmt="strike"    title="Riscado"><s>R</s></button>
+    <span class="fmt-sep" aria-hidden="true"></span>
+    <button type="button" data-fmt="keyterm"   title="Termo-chave (negrito sublinhado)">==</button>
+    <button type="button" data-fmt="code"      title="Código no meio do texto">&lt;/&gt;</button>
+  </div>
+
+  <!-- Editor de equação (MathLive). Painel flutuante, fora do papel: o
+       `<math-field>` é um componente interativo e não pode morar na folha, que
+       é medida e redesenhada pelo paginador. -->
+  <div id="mat-painel" class="mat-painel" hidden>
+    <div class="mat-topo">
+      <span class="mat-rotulo">Equação</span>
+      <button id="mat-teclado" type="button" title="Mostrar o teclado de símbolos">teclado</button>
+      <button id="mat-limpar" type="button" title="Esvaziar o campo para escrever outra">limpar</button>
+      <button id="mat-remover" type="button" title="Apagar esta equação">remover</button>
+      <button id="mat-cancelar" type="button" title="Descartar (Esc)">cancelar</button>
+      <button id="mat-concluir" class="principal" type="button" title="Gravar e voltar para a folha">concluir</button>
+    </div>
+    <math-field id="mat-campo" class="mat-campo"></math-field>
+    <div class="mat-dica">Digite LaTeX (<code>\beta</code>, <code>\frac{1}{2}</code>) ou
+      use a barra do teclado. <code>Esc</code> conclui. Para trocar tudo, use
+      <b>limpar</b> antes de digitar. No texto: <code>$x=3$</code> na linha,
+      <code>$$x=3$$</code> em linha própria.</div>
+  </div>
+
+  <!-- O medidor do paginador: fica fora da tela, nunca é escalado. -->
+  <div id="medidor"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,614 @@
+// filepath: web/paginar.js
+// ============================================================================
+// O PAGINADOR — distribui os blocos em folhas de 176x240mm.
+//
+// Por que existe: o `artbook.cls` não é uma coluna de texto. É uma grade de
+// duas colunas independentes (paracol) que quebram em páginas, com um fólio no
+// topo de cada folha e notas de rodapé que empurram o texto. Fazer isso com CSS
+// (multi-column/overflow) não dá: o navegador não pagina. Então a conta é feita
+// aqui, em milímetros e pontos tirados do próprio CSS (ver `medidas()`), e o
+// resultado é uma lista de páginas que o app.js desenha.
+//
+// Como a medida é feita: um `#medidor` invisível, com a largura exata da coluna,
+// recebe o HTML do bloco e devolve offsetHeight/getBoundingClientRect. Como o
+// medidor NUNCA é escalado (o zoom do editor é um `transform`, que não mexe no
+// layout), a medida que o paginador usa é a mesma que o navegador desenha.
+//
+// Regras copiadas do .cls:
+//   * \clearpage antes de cada \chapterhead -> capítulo abre página.
+//   * \needspace -> um título de seção não fica órfão no pé (10 \baselineskip);
+//     um sideblock precisa de 3, pullquote/sidefigure de 4, código de 6.
+//   * widowpenalty/clubpenalty = 10000 -> nenhum parágrafo deixa 1 linha sozinha.
+//   * \footnoteplacement{p} -> a nota vai no pé da PÁGINA, numeração contínua.
+//   * \addvspace -> o vão entre dois blocos é o MAIOR dos dois (ver `espacos`).
+// ============================================================================
+
+import { palavras, htmlDePalavras, analisar } from './inline.js';
+import { chavesCitadas, desambiguar, entradaABNT, chaveDeOrdem } from './bibliografia.js';
+
+const PX_POR_MM = 96 / 25.4;
+
+/** "12.24pt" | "38.76mm" -> px (96 dpi). */
+export function pxDe(valor) {
+  const m = /^\s*(-?[\d.]+)\s*(mm|cm|in|pt|pc|px|em|rem)?/.exec(String(valor));
+  if (!m) return 0;
+  const n = parseFloat(m[1]);
+  switch (m[2]) {
+    case 'mm': return n * PX_POR_MM;
+    case 'cm': return n * PX_POR_MM * 10;
+    case 'in': return n * 96;
+    case 'pt': return n * 96 / 72;
+    case 'pc': return n * 16;
+    case 'em':
+    case 'rem': return n * 16;
+    default: return n;
+  }
+}
+
+/** Lê as medidas do :root do artbook.css — uma verdade só para JS e CSS. */
+export function medidas() {
+  const cs = getComputedStyle(document.documentElement);
+  const v = (nome) => cs.getPropertyValue(nome).trim();
+  return {
+    papelW:   pxDe(v('--papel-w')),
+    papelH:   pxDe(v('--papel-h')),
+    manchaW:  pxDe(v('--mancha-w')),
+    manchaH:  pxDe(v('--mancha-h')),
+    colNota:  pxDe(v('--col-nota')),
+    colTexto: pxDe(v('--col-texto')),
+    linha:    pxDe(v('--entrelinha')),
+    linhaNota: pxDe(v('--nota-ent')),
+    linhaCodigo: pxDe('9.69pt'),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Medidor
+// ---------------------------------------------------------------------------
+let _medidor = null;
+const _cacheMedidas = new Map();
+
+function medidorEl() {
+  if (!_medidor) {
+    _medidor = document.getElementById('medidor');
+    if (!_medidor) {
+      _medidor = document.createElement('div');
+      _medidor.id = 'medidor';
+      document.body.appendChild(_medidor);
+    }
+  }
+  return _medidor;
+}
+
+/**
+ * Altura (px) de um HTML na largura de uma coluna.
+ * @returns {{altura:number, largura:number}}
+ */
+export function medir(html, larguraPx) {
+  const chave = `${larguraPx.toFixed(3)}|${html}`;
+  const guardado = _cacheMedidas.get(chave);
+  if (guardado != null) return guardado;
+  const m = medidorEl();
+  m.style.width = `${larguraPx}px`;
+  m.innerHTML = html;
+  const el = m.firstElementChild;
+  const altura = el ? el.getBoundingClientRect().height : 0;
+  m.innerHTML = '';
+  const medida = { altura, largura: larguraPx };
+  if (_cacheMedidas.size > 4000) _cacheMedidas.clear();
+  _cacheMedidas.set(chave, medida);
+  return medida;
+}
+
+export function limparCacheDeMedidas() { _cacheMedidas.clear(); }
+
+// ---------------------------------------------------------------------------
+// Fatias: pedaços colocáveis de um bloco
+// ---------------------------------------------------------------------------
+
+/** Quantas linhas de texto cabem numa altura (para respeitar viúvas/órfãs). */
+function contarLinhas(altura, linhaAltura) {
+  return Math.max(1, Math.round(altura / linhaAltura));
+}
+
+/**
+ * Fatia de parágrafo: guarda as PALAVRAS e sabe cortar-se ao meio.
+ * `continua` diz se a fatia termina no meio do parágrafo (a última linha
+ * precisa ser justificada, como no TeX, e não frouxa).
+ */
+export function fatiaDePalavras(base, itens, de, ate, continua, larguraPx) {
+  // `base.ctx` ({ origem, literal, citacoes, rotulos }) é o que carimba cada
+  // equação com o dono dela e resolve `\cite{}` e `\ref{}` no texto.
+  const corpo = () => {
+    const texto = htmlDePalavras(itens, de, ate, base.ctx || null);
+    // Espaço de largura zero no fim do parágrafo: é onde o cursor pousa quando
+    // o texto termina numa equação (a equação não é selecionável por dentro,
+    // então sem esta âncora não haveria como digitar depois dela). A marcação
+    // descarta o ZWSP ao gravar.
+    return texto + '\u200b';
+  };
+  const fatia = {
+    ...base,
+    get html() {
+      const just = continua ? ' style="text-align-last:justify"' : '';
+      return `<p class="${base.classe || 'par'}"${base.atributos || ''}${just}>${corpo()}</p>`;
+    },
+    get notas() {
+      return itens.slice(de, ate).filter((p) => p.fn != null).map((p) => ({ n: p.fn, texto: p.nota }));
+    },
+    /** Corta o maior prefixo que cabe em `espaco` px. */
+    fatiar(espaco) {
+      // a largura só é conhecida depois de medirFatias(); usar this.largura
+      // (e não a do fechamento) é o que faz a fatia sabida se medir certo
+      const larguraPx = this.largura || 0;
+      const total = ate - de;
+      const minPalavras = 3;
+      if (total < minPalavras * 2) return null;
+      let melhor = -1;
+      let lo = minPalavras;
+      let hi = total - 1;
+      while (lo <= hi) {
+        const meio = (lo + hi) >> 1;
+        const h = medir(fatiaDePalavras(base, itens, de, de + meio, true).html, larguraPx).altura;
+        if (h <= espaco) { melhor = meio; lo = meio + 1; } else { hi = meio - 1; }
+      }
+      while (melhor >= minPalavras) {
+        const h = medir(fatiaDePalavras(base, itens, de, de + melhor, true).html, larguraPx).altura;
+        if (h <= espaco) break;
+        melhor -= 1;
+      }
+      if (melhor < minPalavras) return null;
+      // viúva/órfã: pelo menos 2 linhas de cada lado
+      const hCorte = medir(fatiaDePalavras(base, itens, de, de + melhor, true).html, larguraPx).altura;
+      const hResto = medir(fatiaDePalavras(base, itens, de + melhor, ate, continua).html, larguraPx).altura;
+      const linhas = base.linhaAltura || 16.32;
+      if (contarLinhas(hCorte, linhas) < 2 || contarLinhas(hResto, linhas) < 2) return null;
+      return {
+        parte: fatiaDePalavras(base, itens, de, de + melhor, true, larguraPx),
+        resto: fatiaDePalavras(base, itens, de + melhor, ate, continua, larguraPx),
+      };
+    },
+  };
+  return fatia;
+}
+
+/** Fatia de linhas de código (o cartão é `breakable`: parte entre páginas). */
+export function fatiaDeLinhas(base, linhas, de, ate, larguraPx) {
+  const fatia = {
+    ...base,
+    get html() {
+      const corpo = linhas.slice(de, ate).map((l, k) => {
+        const n = de + k + 1;
+        return `<span class="ln">${String(n).padStart(2, ' ')}</span>  ${l}`;
+      }).join('\n');
+      const classes = ['codigo'];
+      if (de === 0) classes.push('codigo-inicio');
+      if (ate === linhas.length) classes.push('codigo-fim');
+      // Sem quebra, a linha longa rola na horizontal dentro do cartão.
+      if (base.quebra) classes.push('codigo-quebra');
+      const titulo = (de === 0 && base.titulo) ? `<div class="rotulo">${base.titulo}</div>` : '';
+      const cred = (ate === linhas.length && base.credito)
+        ? `<div class="credito-programa">${base.credito}</div>` : '';
+      return `<div class="bloco bloco-codigo"${base.atributos || ''}>`
+        + `<div class="${classes.join(' ')}">${titulo}`
+        + `<pre${base.editavel || ''}>${corpo}</pre></div>${cred}</div>`;
+    },
+    get notas() { return []; },
+    fatiar(espaco) {
+      const larguraPx = this.largura || 0;
+      const resta = ate - de;
+      if (resta < 4) return null;
+      let melhor = -1;
+      let lo = 2;
+      let hi = resta - 2;
+      while (lo <= hi) {
+        const meio = (lo + hi) >> 1;
+        if (medir(fatiaDeLinhas(base, linhas, de, de + meio, larguraPx).html, larguraPx).altura <= espaco) {
+          melhor = meio; lo = meio + 1;
+        } else hi = meio - 1;
+      }
+      if (melhor < 2) return null;
+      return {
+        parte: fatiaDeLinhas(base, linhas, de, de + melhor, larguraPx),
+        resto: (de + melhor < ate) ? fatiaDeLinhas(base, linhas, de + melhor, ate, larguraPx) : null,
+      };
+    },
+  };
+  return fatia;
+}
+
+/** Fatia genérica de itens de lista. */
+export function fatiaDeItens(base, itens, de, ate, larguraPx) {
+  const fatia = {
+    ...base,
+    get html() {
+      const dentro = itens.slice(de, ate).map((i) => `<li>${i.html}</li>`).join('');
+      const comeco = base.ordenada && de > 0 ? ` start="${de + 1}"` : '';
+      return `<${base.ordenada ? 'ol' : 'ul'} class="lista"${comeco}${base.atributos}>${dentro}</${base.ordenada ? 'ol' : 'ul'}>`;
+    },
+    get notas() {
+      return itens.slice(de, ate).flatMap((i) => i.notas || []);
+    },
+    fatiar(espaco) {
+      // a largura só é conhecida depois de medirFatias(); usar this.largura
+      // (e não a do fechamento) é o que faz a fatia sabida se medir certo
+      const larguraPx = this.largura || 0;
+      const resta = ate - de;
+      if (resta < 2) return null;
+      let melhor = -1;
+      let lo = 1;
+      let hi = resta - 1;
+      while (lo <= hi) {
+        const meio = (lo + hi) >> 1;
+        if (medir(fatiaDeItens(base, itens, de, de + meio, larguraPx).html, larguraPx).altura <= espaco) {
+          melhor = meio; lo = meio + 1;
+        } else hi = meio - 1;
+      }
+      if (melhor < 1) return null;
+      return {
+        parte: fatiaDeItens(base, itens, de, de + melhor, larguraPx),
+        resto: (de + melhor < ate) ? fatiaDeItens(base, itens, de + melhor, ate, larguraPx) : null,
+      };
+    },
+  };
+  return fatia;
+}
+
+// ---------------------------------------------------------------------------
+// Paginação
+// ---------------------------------------------------------------------------
+
+/**
+ * Todos os textos do documento, para descobrir quais referências foram citadas.
+ * Percorre os dados de TODO bloco (menos os `referencia`, para que uma citação
+ * escrita dentro de uma referência não conte).
+ */
+function textosDoDocumento(blocks) {
+  const textos = [];
+  const visitar = (v) => {
+    if (typeof v === 'string') textos.push(v);
+    else if (v && typeof v === 'object') Object.values(v).forEach(visitar);
+  };
+  for (const b of blocks) if (b.tipo !== 'referencia') visitar(b.dados);
+  return textos;
+}
+
+const vao = (espacos, de, para) => Math.max(espacos[de]?.depois ?? 0, espacos[para]?.antes ?? 0);
+
+/**
+ * @param {object} doc       estado (blocks)
+ * @param {object} registry  catálogo de blocos
+ * @returns {{paginas:Array, avisos:string[]}}
+ */
+export function paginar(doc, registry) {
+  const M = medidas();
+  const avisos = [];
+  const contadorNotas = { prox: 1 };
+
+  // --- 1. numeração (dinâmica, como o LaTeX) -------------------------------
+  let capitulo = 0;
+  let secao = 0;
+  let figura = 0;
+  let programa = 0;
+  let equacao = 0;
+  let tabela = 0;
+  const numeros = new Map();
+  const prefixo = new Map();
+  // rótulo escrito pelo usuário -> { tipo, nome, numero }: é o que resolve
+  // `\ref{fig:x}` no texto e o `\label{}` do .tex exportado.
+  const rotulos = new Map();
+  const registrarRotulo = (b, tipo, nome, numero) => {
+    const chave = String(b.dados.etiqueta || '').trim();
+    if (chave) rotulos.set(chave, { tipo, nome, numero, id: b.id });
+  };
+  for (const b of doc.blocks) {
+    if (b.tipo === 'capitulo') {
+      capitulo += 1;
+      secao = 0;
+      const p = (b.dados.prefixo || '').trim() || String(capitulo);
+      prefixo.set(b.id, p);
+      numeros.set(b.id, b.dados.numero || String(capitulo));
+    } else if (b.tipo === 'secao') {
+      secao += 1;
+      numeros.set(b.id, `${prefixoAtual()}.${secao}`);
+    } else if (b.tipo === 'figura') {
+      figura += 1;
+      numeros.set(b.id, `Figura ${figura}`);
+      registrarRotulo(b, 'figura', 'Figura', String(figura));
+    } else if (b.tipo === 'codigo') {
+      programa += 1;
+      numeros.set(b.id, `Programa ${programa}`);
+    } else if (b.tipo === 'tabela') {
+      tabela += 1;
+      numeros.set(b.id, `Tabela ${tabela}`);
+      registrarRotulo(b, 'tabela', 'Tabela', String(tabela));
+    } else if (b.tipo === 'equacao') {
+      // Equação só ganha número se for para ser citada: rótulo preenchido ou
+      // "numerada = sim". É o `equation` x `\[ \]` do LaTeX.
+      const numerada = String(b.dados.numerada || 'nao') === 'sim'
+        || String(b.dados.rotulo || '').trim() !== '';
+      if (numerada) {
+        equacao += 1;
+        numeros.set(b.id, String(equacao));
+        registrarRotulo(b, 'equacao', 'Equação', String(equacao));
+      } else {
+        numeros.set(b.id, '');
+      }
+    }
+  }
+  function prefixoAtual() {
+    for (let i = doc.blocks.length - 1; i >= 0; i -= 1) {
+      const p = prefixo.get(doc.blocks[i].id);
+      if (p) return p;
+    }
+    return '1';
+  }
+  // Referências: só as CITADAS entram na lista (é o que o BibTeX faz), em
+  // ordem alfabética de sobrenome, com 2020a/2020b para obras do mesmo autor
+  // no mesmo ano — o comportamento do abntex2-alf.
+  const todasAsRefs = doc.blocks
+    .filter((b) => b.tipo === 'referencia')
+    .map((b) => ({ ...b.dados, id: b.id }));
+  const citadas = new Set(chavesCitadas(textosDoDocumento(doc.blocks)));
+  // `\nocite{*}` (o botão "listar todas"): entra tudo, citado ou não.
+  const refsCitadas = todasAsRefs
+    .filter((r) => doc.nocite || citadas.has(String(r.chave || '').trim()))
+    .sort((a, b) => chaveDeOrdem(a).localeCompare(chaveDeOrdem(b), 'pt-BR'));
+  const anosDesambiguados = desambiguar(refsCitadas);
+  const citacoes = new Map();
+  for (const r of refsCitadas) {
+    const chave = String(r.chave || '').trim();
+    if (chave) citacoes.set(chave, { ...r, ano: anosDesambiguados.get(chave) || r.ano });
+  }
+
+  // `literal` vale para todo o documento: é o botão "texto literal" do editor.
+  const ctx = { numeros, contadorNotas, literal: !!doc.literal, citacoes, rotulos };
+
+  // --- 2. capítulos -> colunas de fatias -----------------------------------
+  const capitulos = [];
+  let atual = { cabecalho: null, nota: [], texto: [] };
+  for (const b of doc.blocks) {
+    if (b.tipo === 'capitulo') {
+      if (atual.cabecalho || atual.nota.length || atual.texto.length) capitulos.push(atual);
+      // O cabeçalho já vira HTML pronto: a página de Referências usa o mesmo
+      // caminho, com um título que não é bloco.
+      atual = {
+        cabecalho: { html: registry.capitulo.fatias(b, ctx)[0].html },
+        nota: [],
+        texto: [],
+      };
+      continue;
+    }
+    const def = registry[b.tipo];
+    if (!def) continue;
+    const col = b.coluna || def.colunaPadrao;
+    const fatias = def.fatias(b, ctx);
+    (col === 'nota' ? atual.nota : atual.texto).push(...fatias);
+  }
+  if (atual.cabecalho || atual.nota.length || atual.texto.length) capitulos.push(atual);
+
+  // --- página de Referências (como o \referencias{referencias} do .cls) -----
+  if (refsCitadas.length) {
+    const ctxRef = { origem: null, literal: false, citacoes, rotulos };
+    const fatias = refsCitadas.map((r) => {
+      const { pedacos } = analisar(entradaABNT(r), contadorNotas, { prox: 0 });
+      const itens = palavras(pedacos);
+      return fatiaDePalavras({
+        tipo: 'paragrafo', id: r.id, nome: 'Referência',
+        atributos: ` data-id="${r.id}" data-nome="Referência" data-campo="detalhes"`,
+        classe: 'par', campoNota: 'detalhes', ctx: ctxRef,
+      }, itens, 0, itens.length, false, null);
+    });
+    capitulos.push({
+      cabecalho: {
+        html: '<header class="capitulo capitulo-referencias">'
+          + '<span class="tit">Referências</span></header>',
+      },
+      nota: [],
+      texto: fatias,
+    });
+  }
+
+  // --- 3. alturas ----------------------------------------------------------
+  const medirFatias = (fatias, largura) => {
+    for (const f of fatias) {
+      f.largura = largura;
+      f.altura = medir(f.html, largura).altura;
+      f.linhaAltura = f.linhaAltura || M.linha;
+    }
+  };
+
+  const alturaRodape = (notas, largura) => {
+    if (!notas.length) return 0;
+    const html = `<div class="rodape"><div class="regua"></div>${
+      notas.map((nt) => `<div class="nota"><span class="badge">${nt.n}</span> ${nt.texto}</div>`).join('')
+    }</div>`;
+    return medir(html, largura).altura;
+  };
+
+  const paginas = [];
+
+  for (const cap of capitulos) {
+    // altura do cabeçalho de capítulo (se houver)
+    let alturaCabecalho = 0;
+    let htmlCabecalho = null;
+    if (cap.cabecalho) {
+      htmlCabecalho = cap.cabecalho.html;
+      const m = medir(htmlCabecalho, M.manchaW).altura;
+      alturaCabecalho = m + pxDe(getComputedStyle(document.documentElement).getPropertyValue('--abaixo-capitulo') || '11.5pt');
+    }
+    const capPrimeira = M.manchaH - alturaCabecalho;
+
+    const colunas = {
+      nota: distribuir(cap.nota, M.colNota, capPrimeira),
+      texto: distribuir(cap.texto, M.colTexto, capPrimeira),
+    };
+    // A prancha ocupa a folha inteira: a coluna de notas NÃO gasta uma página
+    // nela — o conteúdo dela atravessa a prancha e continua depois.
+    let iNota = 0;
+    let primeira = true;
+    for (const tp of colunas.texto) {
+      if (tp.prancha) {
+        // Página inteira: sem colunas. As duas entram vazias para a folha ter a
+        // MESMA forma das outras (o resto do app percorre `p.nota`/`p.texto`).
+        paginas.push({
+          prancha: tp.prancha, semFolio: tp.prancha.escuro, numero: 0,
+          nota: { itens: [], rodape: [] }, texto: { itens: [], rodape: [] },
+        });
+        continue;
+      }
+      const nota = colunas.nota[iNota] || { itens: [], rodape: [] };
+      const cabecalho = primeira ? htmlCabecalho : null;
+      // Página sem nada NÃO é página: ela nasce quando o capítulo abre com uma
+      // prancha (o `distribuir` reserva a folha do cabeçalho antes dela) e o
+      // cabeçalho não existe. O número do fólio também não pode andar por causa
+      // dela — é o mesmo motivo pelo qual o `.cls` não cria página vazia.
+      if (!tp.itens.length && !nota.itens.length && !nota.rodape?.length && !cabecalho) continue;
+      iNota += 1;
+      paginas.push({ capitulo: cabecalho, nota, texto: tp });
+      primeira = false;
+    }
+    while (iNota < colunas.nota.length) {
+      const nota = colunas.nota[iNota++];
+      if (!nota.itens.length && !nota.rodape?.length) continue;
+      paginas.push({ nota, texto: { itens: [], rodape: [] } });
+    }
+  }
+
+  // --- distribuição de UMA coluna -----------------------------------------
+  function distribuir(fatias, largura, capPrimeira) {
+    medirFatias(fatias, largura);
+    const saidas = [];
+    let i = 0;
+    let guarda = 0;
+    while (i < fatias.length) {
+      guarda += 1;
+      if (guarda > 20000) { avisos.push('paginação interrompida (laço)'); break; }
+      const primeiraPagina = saidas.length === 0;
+      const capacidade = primeiraPagina ? capPrimeira : M.manchaH;
+      const pag = { itens: [], rodape: [], notas: [], usado: 0 };
+      let avancou = false;
+
+      while (i < fatias.length) {
+        const f = fatias[i];
+
+        // Prancha: não ocupa coluna nenhuma. Ela fecha a página corrente e sai
+        // como folha inteira logo depois — como a fila de pranchas do .cls.
+        if (f.prancha) {
+          if (!saidas.length && !pag.itens.length) {
+            // Abre a página do cabeçalho de capítulo, para ele não se perder.
+            saidas.push({ itens: [], rodape: [], notas: [], usado: 0 });
+          }
+          pag.pranchaDepois = f.prancha;
+          i += 1;
+          break;
+        }
+
+        const anterior = pag.itens.length ? pag.itens[pag.itens.length - 1].f : null;
+        // A tabela `espacos` está em pontos (como o .cls); a conta de encaixe
+        // é em px. Sem esta conversão o vão entraria 0,75x menor.
+        const gapPt = anterior
+          ? vao(espacosDe(registry), anterior.tipo, f.tipo)
+          : (primeiraPagina ? (espacosDe(registry)[f.tipo]?.antes ?? 0) : 0);
+        const gap = pxDe(`${gapPt}pt`);
+
+        const novas = (f.notas || []).filter((nt) => !pag.notas.some((j) => j.n === nt.n));
+        const hRodape = alturaRodape(pag.notas.concat(novas), largura);
+        const disponivel = capacidade - pag.usado - hRodape;
+
+        // \needspace{n\baselineskip}: o bloco só entra se, além dele, ainda
+        // couberem n linhas do que vem depois (é o que impede um título de
+        // seção de ficar sozinho no pé da página). Se não houver nada depois,
+        // a exigência cai — em TeX o efeito seria só uma página a mais.
+        const precisa = espacosDe(registry)[f.tipo]?.precisaDepois || 0;
+        const exigido = (precisa && i < fatias.length - 1) ? precisa * M.linha : 0;
+
+        if (f.altura + gap + exigido <= disponivel) {
+          pag.itens.push({ f, gap });
+          pag.usado += gap + f.altura;
+          pag.notas.push(...novas);
+          pag.rodape = pag.notas.slice();
+          i += 1;
+          avancou = true;
+          continue;
+        }
+
+        // não coube: tenta cortar
+        const corte = f.fatiar ? f.fatiar(disponivel - gap) : null;
+        if (corte) {
+          corte.parte.largura = largura;
+          corte.parte.altura = medir(corte.parte.html, largura).altura;
+          corte.parte.linhaAltura = corte.parte.linhaAltura || M.linha;
+          pag.itens.push({ f: corte.parte, gap });
+          pag.usado += gap + corte.parte.altura;
+          pag.notas.push(...(corte.parte.notas || []).filter((nt) => !pag.notas.some((j) => j.n === nt.n)));
+          pag.rodape = pag.notas.slice();
+          if (corte.resto) {
+            corte.resto.largura = largura;
+            corte.resto.altura = medir(corte.resto.html, largura).altura;
+            corte.resto.linhaAltura = corte.resto.linhaAltura || M.linha;
+            fatias[i] = corte.resto;
+          } else {
+            i += 1;
+          }
+          avancou = true;
+          break;              // a página encheu
+        }
+
+        if (!avancou && pag.itens.length === 0) {
+          // não cabe nem numa página vazia: coloca assim mesmo (o .cls deixaria
+          // estourar a caixa) e avisa.
+          avisos.push(`bloco "${f.nome || f.tipo}" é mais alto que a coluna (${Math.round(f.altura)}px > ${Math.round(capacidade)}px)`);
+          pag.itens.push({ f, gap: 0 });
+          pag.usado += f.altura;
+          pag.notas.push(...novas);
+          pag.rodape = pag.notas.slice();
+          i += 1;
+        }
+        break;                // fecha a página e continua na próxima
+      }
+      if (!pag.itens.length && !pag.pranchaDepois && i < fatias.length) break;  // segurança
+      saidas.push(pag);
+      if (pag.pranchaDepois) {
+        // A folha da prancha entra na fila desta coluna também, para as duas
+        // colunas casarem na hora de montar as páginas.
+        saidas.push({ itens: [], rodape: [], notas: [], usado: 0, prancha: pag.pranchaDepois });
+      }
+    }
+    return saidas.length ? saidas : [{ itens: [], rodape: [] }];
+  }
+
+  // --- numeração dos fólios (l.189-202) -----------------------------------
+  const total = paginas.length;
+  paginas.forEach((p, idx) => {
+    const n = idx + 1;
+    p.numero = n;
+    p.paridade = n % 2 === 0 ? 'par' : 'impar';
+    // A página pode já ter sido marcada como sem fólio (prancha escura, que usa
+    // \thispagestyle{empty}): aí ela não leva régua nem número.
+    if (p.semFolio) { p.folio = ''; return; }
+    if (n % 2 === 0) p.folio = `${n - 1}–${n}`;
+    else if (n === total) p.folio = `${n}`;
+    // Ímpar com a página seguinte sem fólio: o par sai nela (l.189-202 do .cls).
+    else if (paginas[idx + 1]?.semFolio) p.folio = `${n}–${n + 1}`;
+    else p.folio = '';
+  });
+
+  return { paginas, avisos, numeros, rotulos, citacoes };
+}
+
+// A tabela de espaços vive no registry (uma verdade só); este acessador evita
+// repetir a montagem dela em cada chamada de `distribuir`.
+let _espacosCache = null;
+function espacosDe(registry) {
+  if (!_espacosCache) {
+    _espacosCache = {};
+    for (const [tipo, def] of Object.entries(registry)) {
+      _espacosCache[tipo] = { ...(def.espacos || { antes: 0, depois: 0 }), precisaDepois: def.precisaDepois || 0 };
+    }
+  }
+  return _espacosCache;
+}
+export function limparEspacos() { _espacosCache = null; }
+
+export { analisar, palavras };
