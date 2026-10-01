@@ -719,11 +719,18 @@ textarea { resize: vertical; min-height: 4.5em; line-height: 1.45; }
   border: 0;
 }
 
-/* Chevrons redondos grandes. São os botões que o usuário mais toca. */
+/* Chevrons: quadrados compactos, alinhados à largura do cartão. Os botões
+   ficam `width: 100%` (flex-stretch no pai) — não há espaço lateral sobrando,
+   e o `border-radius` é pequeno para combinar com o cartão do topo. */
 .nav-paginas-btn {
-  height: 30px; padding: 0;
-  border-radius: 50%;
-  font-size: 14px; line-height: 1;
+  height: 26px; padding: 0;
+  border-radius: 6px;
+  font-size: 13px; line-height: 1;
+  color: var(--ui-texto);
+}
+.nav-paginas-btn:hover:not(:disabled) {
+  background: var(--ui-acento-fraco); border-color: var(--ui-acento);
+  color: var(--ui-acento);
 }
 @media print {
   body { display: block; overflow: visible; background: #fff; }
