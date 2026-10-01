@@ -11,7 +11,7 @@ gestão robusta de imagens por projeto, navegação ágil e interface limpa.
 | Frente | Descrição | Status | Progresso |
 |---|---|---|---|
 | **Frente 1** | Gestão Avançada de Mídia & Imagens | ✅ Concluída | 4 / 4 |
-| **Frente 2** | Barra Superior & Menus Dropdown | ⏳ Pendente | 0 / 4 |
+| **Frente 2** | Barra Superior & Menus Dropdown | ✅ Concluída | 4 / 4 |
 | **Frente 3** | Painel Esquerdo com Abas & Badges | ✅ Concluída | 3 / 3 |
 | **Frente 4** | Inserter Inline na Folha (`+` entre blocos) | ✅ Concluída | 2 / 2 |
 | **Frente 5** | Navegador Flutuante de Páginas | ✅ Concluída | 2 / 2 |
@@ -45,31 +45,31 @@ gestão robusta de imagens por projeto, navegação ágil e interface limpa.
 
 ## 🧭 Frente 2: Barra Superior & Menus Dropdown
 
-- [ ] **2.1 Menu Dropdown «Exportar & Saídas»:**
-  - [ ] Agrupar em um único menu suspenso:
+- [x] **2.1 Menu Dropdown «Exportar & Saídas»:**
+  - [x] Agrupar em um único menu suspenso:
     - 📦 *Exportar Pacote LaTeX (.zip)*
     - 📄 *Baixar .tex*
     - 📚 *Baixar .bib*
     - 🖨️ *Imprimir / PDF*
-  - [ ] Separador de ações secundárias:
+  - [x] Separador de ações secundárias:
     - 🧪 *Carregar Aula Exemplo*
     - 🗑️ *Limpar Documento*
-- [ ] **2.2 Menu Dropdown «Exibição / Ajustes»:**
-  - [ ] Agrupar em menu popover:
+- [x] **2.2 Menu Dropdown «Exibição / Ajustes»:**
+  - [x] Agrupar em menu popover:
     - 🌙 *Tema:* Editorial Claro / Bancada Escura
     - 📖 *Modo Revista:* Espelhar colunas nas páginas pares
     - 🔤 *Texto Literal:* Preservar quebras exatas vs. parágrafos LaTeX
-- [ ] **2.3 Barra Principal Enxuta e Prioritária:**
-  - [ ] Deixar visíveis na barra somente:
+- [x] **2.3 Barra Principal Enxuta e Prioritária:**
+  - [x] Deixar visíveis na barra somente:
     - Identidade: `artbook · editor`
     - Chip do Projeto (nome + status de salvamento + revisão)
     - Botão primário **Salvar** (`Ctrl+S`)
     - Botão dropdown **Exportar**
     - Botão dropdown **Exibição**
     - Controles de zoom compactados (`−`, `%`, `+`, `Encaixar`)
-- [ ] **2.4 Acessibilidade e Teclado:**
-  - [ ] Fechar menus com tecla `Esc` ou clique fora.
-  - [ ] Foco e navegação com setas do teclado.
+- [x] **2.4 Acessibilidade e Teclado:**
+  - [x] Fechar menus com tecla `Esc` ou clique fora.
+  - [x] Foco e navegação com setas do teclado.
 
 ---
 

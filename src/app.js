@@ -631,6 +631,8 @@ const elLiteral = $('#literal');
 function atualizarBotaoLiteral() {
   const ligado = !!st.doc.literal;
   elLiteral.setAttribute('aria-pressed', String(ligado));
+  elLiteral.setAttribute('aria-checked', String(ligado));
+  $('#valor-literal').textContent = ligado ? 'Quebras exatas' : 'Parágrafos LaTeX';
   elLiteral.title = ligado
     ? 'Texto literal LIGADO: espaços múltiplos e quebras de linha ficam onde você digitou. '
       + 'Clique para compor como o LaTeX (espaços colapsam, linha em branco separa parágrafos).'

@@ -132,6 +132,10 @@ function definirEstado(novo, detalhe = '') {
   const vazio = novo === 'sem-projeto' && !app?.getDoc().blocks.length;
   el.textContent = vazio ? '' : ROTULOS[novo];
   $('projeto-nome').textContent = projeto ? projeto.id : 'sem projeto';
+  const revisao = $('projeto-revisao');
+  revisao.hidden = !projeto?.revisao;
+  revisao.textContent = projeto?.revisao ? `rev. ${projeto.revisao.slice(0, 7)}` : '';
+  revisao.title = projeto?.revisao ? `Revisão ${projeto.revisao}` : '';
 
   const onde = projeto ? `${pasta}/${projeto.id}/projeto.json` : '';
   const dicas = {
@@ -143,7 +147,8 @@ function definirEstado(novo, detalhe = '') {
     conflito: 'O arquivo mudou fora do editor. Clique em "salvar" para decidir.',
     offline: motivoOffline,
   };
-  $('projeto-chip').title = `${dicas[novo]}\n\nClique para abrir a janela de projetos (Ctrl+O).`;
+  $('projeto-chip').title = `${dicas[novo]}${projeto?.revisao ? `\nRevisão ${projeto.revisao}` : ''}`
+    + '\n\nClique para abrir a janela de projetos (Ctrl+O).';
 }
 
 // ---------------------------------------------------------------------------

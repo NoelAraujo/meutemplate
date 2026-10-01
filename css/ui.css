@@ -86,6 +86,7 @@ body {
   background: var(--ui-painel);
   border-bottom: 1px solid var(--ui-linha);
   flex: 0 0 auto;
+  position: relative; z-index: 600;
 }
 /* Separador entre os grupos de controle: a barra tem doze botões e sem isto
    eles leem como uma fila só. */
@@ -93,10 +94,61 @@ body {
   border-left: 1px solid var(--ui-linha);
   padding-left: 14px;
 }
-.barra h1 { font-size: 14px; margin: 0; font-weight: 700; }
+.barra h1 { font-size: 14px; margin: 0; font-weight: 700; white-space: nowrap; }
 .barra h1 small { font-weight: 400; color: var(--ui-suave); }
 .barra .espaco { flex: 1 1 auto; }
 .barra .grupo { display: flex; align-items: center; gap: 6px; }
+.barra-projeto { min-width: 0; }
+.barra-acoes, .barra-zoom { flex: 0 0 auto; }
+.barra-zoom { gap: 3px !important; }
+.barra-zoom #zoom-val {
+  width: 38px; text-align: center; font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.barra-zoom #zoom-ajustar { padding: 0 7px; font-size: 11px; }
+.barra-menu { position: relative; }
+.barra-menu-trigger { display: inline-flex; align-items: center; gap: 8px; }
+.barra-menu-trigger span { color: var(--ui-suave); font-size: 10px; }
+.barra-menu-trigger[aria-expanded="true"] {
+  background: var(--ui-acento-fraco); border-color: var(--ui-acento);
+}
+.barra-popover {
+  position: absolute; right: 0; top: calc(100% + 7px);
+  display: grid; gap: 2px;
+  width: 246px; padding: 6px;
+  border: 1px solid var(--ui-linha-forte);
+  border-radius: calc(var(--ui-raio) + 3px);
+  background: var(--ui-painel);
+  box-shadow: var(--ui-sombra-alta);
+  z-index: 650;
+}
+.barra-popover[hidden] { display: none; }
+.barra-popover button {
+  display: flex; align-items: center; justify-content: space-between; gap: 9px;
+  width: 100%; min-height: 33px; padding: 5px 9px;
+  border: 1px solid transparent; background: transparent;
+  text-align: left; white-space: nowrap;
+}
+.barra-popover button:focus-visible, .barra-menu-trigger:focus-visible {
+  outline: 2px solid var(--ui-acento); outline-offset: 1px;
+}
+.barra-popover button:hover:not(:disabled),
+.barra-popover button:focus-visible { background: var(--ui-acento-fraco); border-color: transparent; }
+.barra-popover button > span:last-child { color: var(--ui-suave); font-size: 11px; }
+.barra-popover .barra-menu-valor { font-variant-numeric: tabular-nums; }
+.barra-popover [role="menuitemcheckbox"]::before {
+  content: '✓'; width: 13px; flex: 0 0 13px;
+  color: var(--ui-acento); opacity: 0;
+}
+.barra-popover [role="menuitemcheckbox"][aria-checked="true"]::before { opacity: 1; }
+.barra-popover [role="menuitemcheckbox"] > span:first-child { flex: 1; }
+.barra-menu-separador { height: 1px; margin: 4px 6px; background: var(--ui-linha); }
+@media (max-width: 1050px) {
+  .barra { gap: 8px; }
+  .barra .grupo + .grupo { padding-left: 8px; }
+  .barra h1 small { display: none; }
+  .barra-projeto .projeto-chip { max-width: 195px; }
+}
 
 button, select {
   font: inherit; color: var(--ui-texto);
@@ -135,6 +187,11 @@ textarea { resize: vertical; min-height: 4.5em; line-height: 1.45; }
 .status-carregando { color: var(--ui-suave); }
 .status-ok   { color: var(--ui-ok);   background: #e8f5e9; }
 .status-erro { color: var(--ui-erro); background: #fdecea; }
+.barra #status {
+  position: absolute;
+  width: 1px; height: 1px; margin: -1px; padding: 0;
+  border: 0; overflow: hidden; clip-path: inset(50%);
+}
 
 /* Banner de erro: sem ele, "módulo quebrado" e "tudo ok" ficam idênticos. */
 .erro-modulo {
@@ -779,6 +836,11 @@ textarea { resize: vertical; min-height: 4.5em; line-height: 1.45; }
   font-weight: 700;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+.projeto-chip-revisao {
+  color: var(--ui-suave); font: 10px/1.2 ui-monospace, monospace;
+  white-space: nowrap;
+}
+.projeto-chip-revisao[hidden] { display: none; }
 .projeto-chip-estado {
   display: inline-flex; align-items: center; gap: 5px;
   font-size: 11px; color: var(--ui-suave); white-space: nowrap;

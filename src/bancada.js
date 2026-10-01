@@ -25,7 +25,6 @@ import {
   normalizarBancada,
   painelRecolhido,
   revistaLigada,
-  rotuloDoTema,
   temaEscuro,
 } from './bancada.mjs';
 
@@ -64,8 +63,9 @@ function aplicar() {
   }
 
   const escuro = temaEscuro(estado);
-  elTema.textContent = rotuloDoTema(estado);
+  $('#valor-tema').textContent = escuro ? 'Bancada escura' : 'Editorial claro';
   elTema.setAttribute('aria-pressed', String(escuro));
+  elTema.setAttribute('aria-checked', String(escuro));
   elTema.title = escuro
     ? 'Voltar para a bancada clara (Editorial claro)'
     : 'Bancada escura: chrome grafite, a folha como única coisa clara da tela';
@@ -76,6 +76,8 @@ function aplicar() {
 
   const revista = revistaLigada(estado);
   elRevista?.setAttribute('aria-pressed', String(revista));
+  elRevista?.setAttribute('aria-checked', String(revista));
+  $('#valor-revista').textContent = revista ? 'Ligado' : 'Desligado';
   if (elRevista) {
     elRevista.title = revista
       ? 'Modo revista LIGADO: nas páginas pares a coluna de leitura vai para a esquerda '
