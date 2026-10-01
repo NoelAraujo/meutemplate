@@ -350,9 +350,34 @@ esconderia isso. E o resultado dela (`notasInfo`) alimenta a edição de nota no
 pé da página, que o `retrato-app.py` não exercita; sem verificação, o ganho não
 paga o risco.
 
-### Fase 6: Parameter Sprawl
-- [ ] Converter funções com 4+ parâmetros para options object
-- [ ] Criar interfaces TypeScript (se adotar TS)
+### Fase 6: Parameter Sprawl (✅ COMPLETADA)
+- [x] `fatiaDePalavras`, `fatiaDeLinhas`, `fatiaDeItens` → options object
+- [x] `htmlDePalavras`, `varrer` — ver nota abaixo
+- [ ] Criar interfaces TypeScript (se adotar TS) — fora de escopo, o projeto é JS puro
+
+As três construtoras de fatia passaram a receber um objeto nomeado:
+
+```javascript
+// ❌ Antes — o que é o `false` da quinta posição?
+fatiaDePalavras(base, itens, 0, itens.length, false)
+
+// ✅ Depois
+fatiaDePalavras({ base, itens, de: 0, ate: itens.length, continua: false })
+```
+
+O argumento decisivo não foi estético: era a **divergência de aridade** entre as
+três (`fatiaDePalavras` tinha 6 parâmetros, as outras 5) que escondia um
+parâmetro morto — `larguraPx` nunca era lido, porque um `const larguraPx =
+this.largura || 0` dentro de `fatiar()` o sombrava. Com objeto nomeado, esse tipo
+de deriva aparece na hora.
+
+**Por que não converti o resto:** `htmlDePalavras(itens, de, ate, ctx)` tem
+`de`/`ate` com valor padrão (`de = 0`, `ate = itens.length`) — a chamada mais
+comum é `htmlDePalavras(itens)`, que um objeto só deixaria mais longa. E
+`varrer(txt, marcas, saida, contador, contadorMat, prof)` é recursiva: os quatro
+últimos são estado acumulado que precisa CONTINUAR sendo um punhado de valores
+mutáveis compartilhados, não um objeto novo por chamada. Nos dois casos,
+converter seria cerimônia, não clareza.
 
 ## Benefícios Esperados
 

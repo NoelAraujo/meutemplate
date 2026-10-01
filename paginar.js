@@ -153,8 +153,8 @@ function parDeCorte({ criar, de, ate, n, continua }) {
  * `continua` diz se a fatia termina no meio do parágrafo (a última linha
  * precisa ser justificada, como no TeX, e não frouxa).
  */
-export function fatiaDePalavras(base, itens, de, ate, continua) {
-  const criar = (a, b, cont) => fatiaDePalavras(base, itens, a, b, cont);
+export function fatiaDePalavras({ base, itens, de, ate, continua }) {
+  const criar = (a, b, cont) => fatiaDePalavras({ base, itens, de: a, ate: b, continua: cont });
   const alturaDe = (a, b, cont, larguraPx) => medir(criar(a, b, cont).html, larguraPx).altura;
   // `base.ctx` ({ origem, literal, citacoes, rotulos }) é o que carimba cada
   // equação com o dono dela e resolve `\cite{}` e `\ref{}` no texto.
@@ -203,8 +203,8 @@ export function fatiaDePalavras(base, itens, de, ate, continua) {
 }
 
 /** Fatia de linhas de código (o cartão é `breakable`: parte entre páginas). */
-export function fatiaDeLinhas(base, linhas, de, ate) {
-  const criar = (a, b) => fatiaDeLinhas(base, linhas, a, b);
+export function fatiaDeLinhas({ base, linhas, de, ate }) {
+  const criar = (a, b) => fatiaDeLinhas({ base, linhas, de: a, ate: b });
   const fatia = {
     ...base,
     get html() {
@@ -244,8 +244,8 @@ export function fatiaDeLinhas(base, linhas, de, ate) {
 }
 
 /** Fatia genérica de itens de lista. */
-export function fatiaDeItens(base, itens, de, ate) {
-  const criar = (a, b) => fatiaDeItens(base, itens, a, b);
+export function fatiaDeItens({ base, itens, de, ate }) {
+  const criar = (a, b) => fatiaDeItens({ base, itens, de: a, ate: b });
   const fatia = {
     ...base,
     get html() {
@@ -452,10 +452,13 @@ function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas, citac
       const { pedacos } = analisar(entradaABNT(r), contadorNotas, { prox: 0 });
       const itens = palavras(pedacos);
       return fatiaDePalavras({
-        tipo: 'paragrafo', id: r.id, nome: 'Referência',
-        atributos: ` data-id="${r.id}" data-nome="Referência" data-campo="detalhes"`,
-        classe: 'par', campoNota: 'detalhes', ctx: ctxRef,
-      }, itens, 0, itens.length, false);
+        base: {
+          tipo: 'paragrafo', id: r.id, nome: 'Referência',
+          atributos: ` data-id="${r.id}" data-nome="Referência" data-campo="detalhes"`,
+          classe: 'par', campoNota: 'detalhes', ctx: ctxRef,
+        },
+        itens, de: 0, ate: itens.length, continua: false,
+      });
     });
     capitulos.push({
       cabecalho: {

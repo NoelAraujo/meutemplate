@@ -454,11 +454,14 @@ export const blocks = {
         const { pedacos } = analisar(texto, ctx.contadorNotas, contadorMat);
         const itens = palavras(pedacos);
         return fatiaDePalavras({
-          tipo: 'paragrafo', id: b.id, nome: 'Parágrafo',
-          atributos: `${attr(b, blocks.paragrafo)}${editavel(b, 'texto')}`,
-          classe: ctx.literal ? 'par par-literal' : 'par',
-          campoNota: 'texto', ctx: meio(ctx, b, 'texto'),
-        }, itens, 0, itens.length, false);
+          base: {
+            tipo: 'paragrafo', id: b.id, nome: 'Parágrafo',
+            atributos: `${attr(b, blocks.paragrafo)}${editavel(b, 'texto')}`,
+            classe: ctx.literal ? 'par par-literal' : 'par',
+            campoNota: 'texto', ctx: meio(ctx, b, 'texto'),
+          },
+          itens, de: 0, ate: itens.length, continua: false,
+        });
       });
     },
     // `paraLaTeX`: a marcação inline vira comando (`**x**` -> `\textbf{x}`).
@@ -492,11 +495,14 @@ export const blocks = {
       // Lista vazia continua com um item vazio, pelo mesmo motivo do parágrafo.
       if (!itens.length) itens.push({ html: '', notas: [] });
       return [fatiaDeItens({
-        tipo: 'lista', id: b.id, nome: 'Lista',
-        atributos: `${attr(b, blocks.lista)}${editavel(b, 'itens')}`,
-        campoNota: 'itens',
-        ordenada: b.dados.marcada === 'nao',
-      }, itens, 0, itens.length)];
+        base: {
+          tipo: 'lista', id: b.id, nome: 'Lista',
+          atributos: `${attr(b, blocks.lista)}${editavel(b, 'itens')}`,
+          campoNota: 'itens',
+          ordenada: b.dados.marcada === 'nao',
+        },
+        itens, de: 0, ate: itens.length,
+      })];
     },
     toTeX: (b) => {
       const amb = b.dados.marcada === 'nao' ? 'enumerate' : 'itemize';
@@ -600,15 +606,18 @@ export const blocks = {
       if (!linhas.length) return [];
       const realcadas = linhas.map((l) => (linguagem ? realcar(l, linguagem) : esc(l)));
       return [fatiaDeLinhas({
-        tipo: 'codigo', id: b.id, nome: 'Código',
-        atributos: attr(b, blocks.codigo),
-        editavel: editavel(b, 'codigo'),
-        campoNota: 'codigo',
-        // `breaklines=true` nas duas listagens do .cls: quebrar é o padrão fiel.
-        quebra: String(b.dados.quebra || 'sim') !== 'nao',
-        titulo: b.dados.titulo ? esc(b.dados.titulo) : '',
-        credito: creditoDoPrograma(b, ctx),
-      }, realcadas, 0, realcadas.length)];
+        base: {
+          tipo: 'codigo', id: b.id, nome: 'Código',
+          atributos: attr(b, blocks.codigo),
+          editavel: editavel(b, 'codigo'),
+          campoNota: 'codigo',
+          // `breaklines=true` nas duas listagens do .cls: quebrar é o padrão fiel.
+          quebra: String(b.dados.quebra || 'sim') !== 'nao',
+          titulo: b.dados.titulo ? esc(b.dados.titulo) : '',
+          credito: creditoDoPrograma(b, ctx),
+        },
+        linhas: realcadas, de: 0, ate: realcadas.length,
+      })];
     },
     toTeX: (b) => {
       const lang = b.dados.linguagem ? `[${b.dados.linguagem}]` : '';

@@ -44,17 +44,26 @@ const contarLinhas = (html) => Math.max(1, Math.round(medir(html, LARGURA).altur
 
 /** Fatia de parágrafo já com a largura de coluna definida (como `medirFatias` faz). */
 function paragrafo(n, de = 0, ate = n, continua = true) {
-  const f = fatiaDePalavras({ tipo: 'paragrafo', classe: 'par', ctx: null }, itensDePalavras(n), de, ate, continua);
+  const f = fatiaDePalavras({
+    base: { tipo: 'paragrafo', classe: 'par', ctx: null },
+    itens: itensDePalavras(n), de, ate, continua,
+  });
   f.largura = LARGURA;
   return f;
 }
 function codigo(n, de = 0, ate = n) {
-  const f = fatiaDeLinhas({ tipo: 'codigo', quebra: true, titulo: '', credito: '' }, linhasDeCodigo(n), de, ate);
+  const f = fatiaDeLinhas({
+    base: { tipo: 'codigo', quebra: true, titulo: '', credito: '' },
+    linhas: linhasDeCodigo(n), de, ate,
+  });
   f.largura = LARGURA;
   return f;
 }
 function lista(n, de = 0, ate = n, ordenada = true) {
-  const f = fatiaDeItens({ tipo: 'lista', ordenada }, itensDeLista(n), de, ate);
+  const f = fatiaDeItens({
+    base: { tipo: 'lista', ordenada },
+    itens: itensDeLista(n), de, ate,
+  });
   f.largura = LARGURA;
   return f;
 }
@@ -154,7 +163,7 @@ test('código: o corte é o maior que cabe (propriedade da busca binária)', () 
     if (!corte) continue;
     const naParte = numerosDeLinha(corte.parte.html).length;
     for (let n = naParte + 1; n <= 18; n += 1) {
-      const html = fatiaDeLinhas({ quebra: true }, linhasDeCodigo(20), 0, n).html;
+      const html = fatiaDeLinhas({ base: { quebra: true }, linhas: linhasDeCodigo(20), de: 0, ate: n }).html;
       assert.ok(medir(html, LARGURA).altura > espaco,
         `espaco=${espaco}: ${n} linhas caberiam, mas o corte parou em ${naParte}`);
     }
