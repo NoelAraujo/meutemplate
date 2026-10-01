@@ -399,10 +399,21 @@ textarea { resize: vertical; min-height: 4.5em; line-height: 1.45; }
   width: 25px; height: 25px; min-height: 25px; padding: 0;
   border: 1px solid var(--ui-acento); border-radius: 50%;
   background: var(--ui-painel); color: var(--ui-acento);
-  font-size: 19px; line-height: 1;
+  font-size: 0;
   box-shadow: var(--ui-sombra);
   pointer-events: auto;
 }
+.inserter-guia button::before,
+.inserter-guia button::after {
+  content: '';
+  position: absolute;
+  left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  background: currentColor;
+  border-radius: 1px;
+}
+.inserter-guia button::before { width: 11px; height: 2px; }
+.inserter-guia button::after  { width: 2px; height: 11px; }
 .inserter-guia button:focus-visible, .inserter-menu button:focus-visible {
   outline: 2px solid var(--ui-acento);
   outline-offset: 2px;
