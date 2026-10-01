@@ -45,17 +45,18 @@ for f in $(find web -name '*.js' | sort); do
 done
 rm -rf "$TMPD"
 [ $fail -eq 0 ] && green "  todos os .js parseiam como ESM"
-if ! node "$WEB/blocks/tabela.test.mjs"; then
-    fail=1
-fi
-# Formato do projeto (projeto.json): serialização, validação, migração e reabertura
-if ! node "$WEB/projeto.test.mjs"; then
-    fail=1
-fi
-# Fatiador: corte de parágrafo/código/lista entre páginas (busca binária + viúvas)
-if ! node "$WEB/paginar.test.mjs"; then
-    fail=1
-fi
+# Testes de unidade: todo *.test.mjs do web/ roda. A descoberta é automática de
+# propósito — assim acrescentar um teste não exige editar este arquivo, e dois
+# trabalhos em paralelo não brigam por ele.
+for t in $(find "$WEB" -name '*.test.mjs' | sort); do
+    if out=$(node "$t" 2>&1); then
+        echo "  ok    $t"
+    else
+        red "  FAIL  $t"
+        echo "$out" | sed 's/^/    /' | tail -25
+        fail=1
+    fi
+done
 
 # 2) imports -------------------------------------------------------------
 blue "[2/4] Imports resolvem para arquivos existentes"
