@@ -150,11 +150,30 @@ que passavam `null` como último argumento). Isso também alivia o item 1.
 - `desenharInspetor()` tem ~70 linhas
 - `paginar()` tem muitas responsabilidades
 
-**Situação:**
-- ✅ `paginar()` — 327 → 21 linhas (Fase 3a). Maior função do arquivo agora tem 97.
-- ✅ `app.js` — 1059 → 777 linhas, com `ui/palette.js`, `ui/listas.js`, `ui/inspetor.js` (Fase 3b) e `exportar.js` (3c).
-- ✅ `gerarTeX` (88 linhas) — Fase 3c, ver abaixo.
-- ⏳ `marcarCelulasTabela` (77 linhas) — pendente.
+**Situação** (extensão medida da assinatura até a primeira linha `}` na coluna 0):
+- ✅ `paginar()` — 327 → 21 linhas (Fase 3a). A maior função de `paginar.js`
+  agora é `distribuirColuna`, com 93.
+- ✅ `app.js` — 1059 → 777 linhas, com `ui/palette.js`, `ui/listas.js`,
+  `ui/inspetor.js` (Fase 3b) e `exportar.js` (Fase 3c). A maior função do
+  arquivo agora é `desenharFolhas`, com 60.
+- ✅ `gerarTeX` (88 linhas) — Fase 3c: virou quatro etapas em `exportar.js`.
+- ❌ `marcarCelulasTabela` — **não era longa**. A medição anterior (77 linhas)
+  estava errada.
+
+**Correção de uma medição minha:** o script contava de uma função até a próxima
+função *nomeada*, engolindo os listeners anônimos no meio. Isso inflou
+`marcarCelulasTabela` (são **9** linhas, não 77) e `preencherColuna` (27, não
+59). A lição vale registrar: antes de "consertar" uma função longa, confira que
+ela é longa.
+
+**A maior função que sobrou:** `criarEditor`, em `editar.js`, com 167 linhas —
+e ela NÃO foi quebrada de propósito. É uma FÁBRICA, não lógica aninhada: são
+~15 helpers pequenos e nomeados que compartilham estado de closure (`ativo`,
+`timer`, `redesenhando`, `compondo`). Quebrá-la obriga a levar esse estado
+junto, e `editar.js` não tem teste nenhum — é justamente o código de maior
+consequência do app, o texto que o usuário digita. Fica como próximo passo,
+DEPOIS de um teste de digitação no `retrato-app.py`.
+
 
 #### Fase 3c: exportação (✅ COMPLETADA)
 
@@ -448,3 +467,36 @@ converter seria cerimônia, não clareza.
 3. Aplicar refatorações incrementalmente (uma por commit)
 4. Adicionar testes durante refatoração
 5. Atualizar documentação conforme mudanças são feitas
+6. Quebrar `criarEditor` (editar.js, 167 linhas) — depois de um teste de digitação
+
+---
+
+# Apêndice — revisão dos módulos da bancada
+
+`bancada.mjs` (estado puro) e `bancada.js` (ligação com o DOM) são de outro
+trabalho paralelo, não das fases acima. Revisados a pedido; **nenhum arquivo
+deles foi alterado** para não colidir com quem os está escrevendo.
+
+O desenho é bom e vale dizer por quê: o estado é um módulo PURO (roda no Node,
+tem 12 testes), a ligação com o DOM tem um único lugar que escreve
+(`aplicar()`), e o trilho se informa por `MutationObserver` na lista em vez de
+o app avisar — assim a bancada não precisa conhecer o paginador nem o inspetor.
+`bancada.js` também carrega ANTES do `app.js`, o que aplica o tema sem piscar.
+
+Três observações, nenhuma delas é bug hoje:
+
+1. **`letraDoBloco` parte caractere fora do BMP.** `texto[0]` devolve meio par
+   substituto: `letraDoBloco('🔬 Laboratório')` → `'\ud83d'`, que o navegador
+   desenha como �. O rótulo vem do registry e nenhum começa com emoji, então
+   não dispara hoje — mas a função existe justamente para "o trilho não
+   mentir". `[...texto][0]` resolve.
+
+2. **`aplicar()` desreferencia elementos sem a guarda que o resto do arquivo
+   usa.** Os listeners usam `elTema?.addEventListener(...)`, mas `aplicar()` faz
+   `elTema.textContent = ...` direto. Os seis `id` existem no `index.html` hoje
+   (conferido), então é latente: se um deles sumir do HTML, o módulo inteiro
+   cai no boot em vez de degradar.
+
+3. **`Object.freeze(TEMA)` / `Object.freeze(PAINEL)` ficam no fim do arquivo**,
+   ~80 linhas depois das declarações. Congelar junto da declaração deixa a
+   intenção onde ela é lida.
