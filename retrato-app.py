@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+"""filepath: web/retrato-app.py
+Retrato estrutural do editor: o HTML que cada painel desenha depois de carregar
+o exemplo. Serve para provar que uma refatoração NÃO mudou o que a tela mostra.
+
+Por que existe: `app.js` é a cola de DOM do editor e não tem teste de unidade.
+O `check.sh` verifica sintaxe, imports e o que o servidor entrega — mas não
+EXECUTA o app. Um erro de digitação dentro de uma função de desenho passaria
+verde. Este script executa de verdade, num Chromium headless, e compara o
+resultado antes/depois.
+
+O que ele compara (innerHTML normalizado de cada painel):
+    #paginas, #paleta, #lista-blocos, #lista-referencias, #inspetor, #status
+mais o que o paginador decidiu (`window.__artbook`) e os erros de console
+(que têm de ser zero).
+
+Uso:
+    python3 web/retrato-app.py --salvar /tmp/antes.json
+    # ... refatora ...
+    python3 web/retrato-app.py --comparar /tmp/antes.json
+
+Sai com código 1 se algum painel divergir ou se houver erro de console.
+
+Requer: chromium (ou CHROME=...) e playwright. O servidor sobe sozinho.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parent.parent
+WEB = RAIZ / 'web'
+
+# Painéis comparados. A ordem é a da leitura, para o relatório sair legível.
+PAINEIS = ['paginas', 'paleta', 'lista-blocos', 'lista-referencias', 'inspetor', 'status']
+
+# Extrai o retrato da página já desenhada. Roda DENTRO do navegador.
+RETRATO_JS = """() => {
+  const paineis = {};
+  for (const id of %s) {
+    const el = id === 'paginas' ? document.querySelector('#paginas')
+             : id === 'status'  ? document.querySelector('#status')
+             : document.getElementById(id);
+    paineis[id] = el ? el.innerHTML : null;
+  }
+  const a = window.__artbook;
+  return {
+    paineis,
+    artbook: a ? {
+      paginas: a.paginas.length,
+      avisos: a.avisos,
+      numeros: [...a.numeros],
+      rotulos: [...a.rotulos],
+      citacoes: [...a.citacoes],
+    } : null,
+    contagem: document.querySelector('#contagem')?.textContent ?? null,
+    vazioOculto: document.querySelector('#vazio')?.hidden ?? null,
+    bannerOculto: document.querySelector('#erro-modulo')?.hidden ?? null,
+    selecao: document.querySelectorAll('[data-sel]').length,
+  };
+}""" % json.dumps(PAINEIS)
+
+
+def subir_servidor(porta: int) -> subprocess.Popen:
+    proc = subprocess.Popen(
+        [sys.executable, str(WEB / 'serve.py'), str(porta)],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    for _ in range(40):
+        try:
+            urllib.request.urlopen(f'http://127.0.0.1:{porta}/', timeout=1).read(1)
+            return proc
+        except Exception:
+            time.sleep(0.25)
+    proc.terminate()
+    raise SystemExit(f'retrato-app.py: o servidor não subiu na porta {porta}')
+
+
+def capturar(porta: int, interacoes: bool) -> dict:
+    from playwright.sync_api import sync_playwright
+
+    chrome = os.environ.get('CHROME', '/usr/bin/chromium-browser')
+    with sync_playwright() as p:
+        navegador = p.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
+        pg = navegador.new_page(viewport={'width': 1500, 'height': 1200})
+        erros: list[str] = []
+        pg.on('pageerror', lambda e: erros.append(f'pageerror: {e}'))
+        pg.on('console', lambda m: erros.append(f'console.{m.type}: {m.text}')
+              if m.type == 'error' else None)
+
+        pg.goto(f'http://127.0.0.1:{porta}/', wait_until='networkidle')
+        pg.evaluate('localStorage.clear()')
+        pg.reload(wait_until='networkidle')
+        # O exemplo dá um documento com todos os tipos de bloco e é determinístico
+        # (ids ex001..ex035), então serve de retrato.
+        pg.click('#exemplo')
+        pg.wait_for_function('() => !!window.__artbook', timeout=15000)
+        pg.wait_for_timeout(700)
+
+        if interacoes:
+            # Exercita os caminhos que o carregamento sozinho não toca: seleção
+            # na folha, seleção na lista, e um campo do inspetor.
+            pg.click('#lista-blocos li[data-id="ex007"]')
+            pg.wait_for_timeout(250)
+            pg.click('#paginas [data-id="ex012"]')
+            pg.wait_for_timeout(250)
+            campos = pg.eval_on_selector_all(
+                '#inspetor input, #inspetor textarea, #inspetor select', 'els => els.length')
+            if campos:
+                pg.eval_on_selector('#inspetor input, #inspetor textarea', """el => {
+                    el.focus();
+                    el.dispatchEvent(new Event('change', { bubbles: true }));
+                }""")
+                pg.wait_for_timeout(250)
+
+        retrato = pg.evaluate(RETRATO_JS)
+        retrato['erros'] = erros
+        navegador.close()
+    return retrato
+
+
+def normalizar(html: str | None) -> str | None:
+    """Tira o ruído de formatação para a comparação ser sobre a ESTRUTURA."""
+    if html is None:
+        return None
+    linhas = [ln.rstrip() for ln in html.replace('><', '>\n<').split('\n')]
+    return '\n'.join(ln for ln in linhas if ln.strip())
+
+
+def comparar(antes: dict, depois: dict) -> list[str]:
+    problemas: list[str] = []
+
+    if depois.get('erros'):
+        problemas.append('erros de console:\n    ' + '\n    '.join(depois['erros'][:10]))
+
+    for chave in ['artbook', 'contagem', 'vazioOculto', 'bannerOculto', 'selecao']:
+        if antes.get(chave) != depois.get(chave):
+            problemas.append(
+                f'{chave} mudou:\n    antes:  {json.dumps(antes.get(chave), ensure_ascii=False)[:400]}'
+                f'\n    depois: {json.dumps(depois.get(chave), ensure_ascii=False)[:400]}')
+
+    for painel in PAINEIS:
+        a = normalizar((antes.get('paineis') or {}).get(painel))
+        b = normalizar((depois.get('paineis') or {}).get(painel))
+        if a == b:
+            continue
+        la, lb = (a or '').split('\n'), (b or '').split('\n')
+        i = next((k for k in range(max(len(la), len(lb))) if la[k:k + 1] != lb[k:k + 1]), 0)
+        problemas.append(
+            f'#{painel} mudou ({len(la)} -> {len(lb)} linhas), primeira diferença na linha {i + 1}:\n'
+            f'    antes:  {la[i][:220] if i < len(la) else "<sem linha>"}\n'
+            f'    depois: {lb[i][:220] if i < len(lb) else "<sem linha>"}')
+    return problemas
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description='Retrato estrutural do editor.')
+    ap.add_argument('--porta', type=int, default=8802)
+    ap.add_argument('--salvar', type=Path, help='grava o retrato neste arquivo')
+    ap.add_argument('--comparar', type=Path, help='compara com o retrato deste arquivo')
+    ap.add_argument('--sem-interacoes', action='store_true',
+                    help='só carrega o exemplo (não clica em nada)')
+    args = ap.parse_args()
+
+    if not args.salvar and not args.comparar:
+        ap.error('use --salvar e/ou --comparar')
+
+    servidor = subir_servidor(args.porta)
+    try:
+        retrato = capturar(args.porta, interacoes=not args.sem_interacoes)
+    finally:
+        servidor.terminate()
+        servidor.wait(timeout=10)
+
+    if retrato.get('erros'):
+        print('ERROS DE CONSOLE:')
+        for e in retrato['erros'][:10]:
+            print(f'  {e}')
+
+    if args.salvar:
+        args.salvar.write_text(json.dumps(retrato, ensure_ascii=False, indent=1), encoding='utf-8')
+        paginas = (retrato.get('artbook') or {}).get('paginas')
+        print(f'retrato-app.py: retrato gravado em {args.salvar} ({paginas} páginas)')
+
+    if args.comparar:
+        antes = json.loads(args.comparar.read_text(encoding='utf-8'))
+        problemas = comparar(antes, retrato)
+        if problemas:
+            print(f'\nDIVERGIU do retrato em {args.comparar}:')
+            for p in problemas:
+                print(f'  - {p}')
+            return 1
+        print(f'retrato-app.py: idêntico a {args.comparar} — nenhuma diferença na tela.')
+
+    return 0 if not retrato.get('erros') else 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
