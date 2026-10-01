@@ -35,6 +35,8 @@ let idProjetoAtual = null;
 let hashProjetoAtual = null;
 let debounceTimer = null;
 let estaSalvando = false;
+let listaProjetosCache = [];
+let ordenacaoAtual = 'data'; // 'data' ou 'nome'
 
 // ---------------------------------------------------------------------------
 // Utilitários
@@ -306,43 +308,106 @@ async function renderizarListaProjetos() {
   container.innerHTML = '<p class="dica">Carregando projetos…</p>';
 
   const projetos = await listarProjetos();
+  listaProjetosCache = projetos;
 
   if (projetos.length === 0) {
-    container.innerHTML = '<p class="dica">Nenhum projeto encontrado.</p>';
+    container.innerHTML = `
+      <div class="card-projeto-vazio">
+        <div class="card-projeto-vazio-icone">📁</div>
+        <p>Nenhum projeto encontrado.</p>
+        <p style="font-size: 12px; margin-top: 8px;">Crie um novo projeto para começar.</p>
+      </div>
+    `;
     return;
   }
 
+  aplicarFiltrosERenderizar();
+}
+
+/**
+ * Aplica filtros e ordenação e renderiza a lista.
+ */
+function aplicarFiltrosERenderizar() {
+  const container = document.getElementById('lista-projetos-abrir');
+  const busca = document.getElementById('busca-projetos')?.value.toLowerCase() || '';
+  
+  let projetosFiltrados = listaProjetosCache.filter((proj) => 
+    proj.nome.toLowerCase().includes(busca) || 
+    proj.id.toLowerCase().includes(busca)
+  );
+
+  // Ordenar
+  projetosFiltrados.sort((a, b) => {
+    if (ordenacaoAtual === 'data') {
+      return b.modificado - a.modificado; // Mais recente primeiro
+    } else {
+      return a.nome.localeCompare(b.nome);
+    }
+  });
+
   container.innerHTML = '';
 
-  for (const proj of projetos) {
-    const item = document.createElement('div');
-    item.className = 'item-projeto';
-    
+  for (const proj of projetosFiltrados) {
     const data = new Date(proj.modificado * 1000);
     const dataFormatada = data.toLocaleDateString('pt-BR', {
       day: '2-digit',
       month: '2-digit',
       year: 'numeric',
+    });
+    const horaFormatada = data.toLocaleTimeString('pt-BR', {
       hour: '2-digit',
       minute: '2-digit',
     });
 
-    item.innerHTML = `
-      <div class="item-projeto-info">
-        <div class="item-projeto-nome">${proj.nome}</div>
-        <div class="item-projeto-meta">Modificado: ${dataFormatada} · Versão: ${proj.versao}</div>
+    const card = document.createElement('div');
+    card.className = 'card-projeto';
+    card.innerHTML = `
+      <div class="card-projeto-cabecalho">
+        <div class="card-projeto-icone">📄</div>
+        <div class="card-projeto-titulo">
+          <div class="card-projeto-nome" title="${proj.nome}">${proj.nome}</div>
+          <div class="card-projeto-id">${proj.id}</div>
+        </div>
       </div>
-      <button class="item-projeto-abrir" data-id="${proj.id}">Abrir</button>
+      <div class="card-projeto-meta">
+        <div class="card-projeto-meta-item">
+          <span class="card-projeto-meta-icone">📅</span>
+          <span>${dataFormatada} às ${horaFormatada}</span>
+        </div>
+        <div class="card-projeto-meta-item">
+          <span class="card-projeto-meta-icone">🔢</span>
+          <span>Versão ${proj.versao}</span>
+        </div>
+      </div>
+      <div class="card-projeto-acoes">
+        <button class="card-projeto-botao abrir" data-id="${proj.id}">Abrir</button>
+        <button class="card-projeto-botao deletar" data-id="${proj.id}">Deletar</button>
+      </div>
     `;
 
-    item.addEventListener('click', (e) => {
-      if (e.target.classList.contains('item-projeto-abrir')) {
+    card.addEventListener('click', (e) => {
+      if (e.target.classList.contains('abrir')) {
         e.stopPropagation();
+        handleAbrirProjeto(proj.id);
+      } else if (e.target.classList.contains('deletar')) {
+        e.stopPropagation();
+        handleDeletarProjeto(proj.id, proj.nome);
+      } else {
+        // Clicar no card abre o projeto
         handleAbrirProjeto(proj.id);
       }
     });
 
-    container.appendChild(item);
+    container.appendChild(card);
+  }
+
+  if (projetosFiltrados.length === 0) {
+    container.innerHTML = `
+      <div class="card-projeto-vazio">
+        <div class="card-projeto-vazio-icone">🔍</div>
+        <p>Nenhum projeto encontrado com "${busca}".</p>
+      </div>
+    `;
   }
 }
 
@@ -392,6 +457,22 @@ async function handleAbrirProjeto(id) {
 
   // Notificar o app.js para carregar o documento
   window.dispatchEvent(new CustomEvent('projeto-aberto', { detail: { id, doc } }));
+}
+
+/**
+ * Handler para deletar projeto.
+ */
+async function handleDeletarProjeto(id, nome) {
+  if (!confirm(`Tem certeza que deseja deletar o projeto "${nome}"? Esta ação não pode ser desfeita.`)) {
+    return;
+  }
+
+  const sucesso = await deletarProjeto(id);
+  if (sucesso) {
+    // Remover da cache e re-renderizar
+    listaProjetosCache = listaProjetosCache.filter((p) => p.id !== id);
+    aplicarFiltrosERenderizar();
+  }
 }
 
 /**
@@ -503,6 +584,26 @@ export function inicializarPersistencia(getDoc, getCtx) {
   // Modal: abrir projeto
   document.getElementById('abrir-cancelar')?.addEventListener('click', () => {
     esconderModal('modal-abrir-projeto');
+  });
+
+  // Busca de projetos
+  document.getElementById('busca-projetos')?.addEventListener('input', () => {
+    aplicarFiltrosERenderizar();
+  });
+
+  // Ordenação de projetos
+  document.getElementById('ordenar-data')?.addEventListener('click', () => {
+    ordenacaoAtual = 'data';
+    document.querySelectorAll('.filtro-botao').forEach((btn) => btn.classList.remove('ativo'));
+    document.getElementById('ordenar-data').classList.add('ativo');
+    aplicarFiltrosERenderizar();
+  });
+
+  document.getElementById('ordenar-nome')?.addEventListener('click', () => {
+    ordenacaoAtual = 'nome';
+    document.querySelectorAll('.filtro-botao').forEach((btn) => btn.classList.remove('ativo'));
+    document.getElementById('ordenar-nome').classList.add('ativo');
+    aplicarFiltrosERenderizar();
   });
 
   // Modal: salvar como

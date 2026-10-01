@@ -164,9 +164,16 @@
 
   <!-- Modal: Abrir Projeto -->
   <div id="modal-abrir-projeto" class="modal" hidden>
-    <div class="modal-conteudo modal-lista">
+    <div class="modal-conteudo modal-lista modal-grande">
       <h2>Abrir Projeto</h2>
-      <div id="lista-projetos-abrir" class="lista-projetos">
+      <div class="modal-busca">
+        <input type="text" id="busca-projetos" placeholder="Buscar projetos..." autocomplete="off">
+      </div>
+      <div class="modal-filtros">
+        <button id="ordenar-data" class="filtro-botao ativo" data-ordenar="data">Data ↓</button>
+        <button id="ordenar-nome" class="filtro-botao" data-ordenar="nome">Nome A-Z</button>
+      </div>
+      <div id="lista-projetos-abrir" class="lista-projetos lista-projetos-cards">
         <p class="dica">Carregando projetos…</p>
       </div>
       <div class="modal-botoes">

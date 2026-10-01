@@ -704,18 +704,67 @@ textarea { resize: vertical; min-height: 4.5em; line-height: 1.45; }
   max-width: 600px;
 }
 
+.modal-grande {
+  max-width: 800px;
+}
+
+.modal-busca {
+  margin-bottom: var(--ui-ritmo);
+}
+
+.modal-busca input[type="text"] {
+  margin-bottom: 0;
+  padding: 10px 12px;
+  font-size: 14px;
+}
+
+.modal-filtros {
+  display: flex;
+  gap: 8px;
+  margin-bottom: var(--ui-ritmo);
+}
+
+.filtro-botao {
+  padding: 6px 12px;
+  border: 1px solid var(--ui-linha);
+  border-radius: var(--ui-raio);
+  background: var(--ui-painel-2);
+  color: var(--ui-texto);
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.filtro-botao:hover {
+  background: var(--ui-linha);
+}
+
+.filtro-botao.ativo {
+  background: var(--ui-acento);
+  color: #fff;
+  border-color: var(--ui-acento);
+}
+
 .lista-projetos {
-  max-height: 300px;
+  max-height: 400px;
   overflow-y: auto;
   border: 1px solid var(--ui-linha);
   border-radius: var(--ui-raio);
   background: var(--ui-painel-2);
 }
 
+.lista-projetos-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 12px;
+  padding: 12px;
+}
+
 .lista-projetos .dica {
   padding: var(--ui-ritmo);
   color: var(--ui-suave);
   font-style: italic;
+  text-align: center;
 }
 
 .item-projeto {
@@ -724,6 +773,7 @@ textarea { resize: vertical; min-height: 4.5em; line-height: 1.45; }
   padding: 8px 12px;
   border-bottom: 1px solid var(--ui-linha);
   cursor: pointer;
+  transition: background 0.2s;
 }
 
 .item-projeto:last-child {
@@ -762,6 +812,132 @@ textarea { resize: vertical; min-height: 4.5em; line-height: 1.45; }
   background: var(--ui-acento);
   color: #fff;
   border-color: var(--ui-acento);
+}
+
+/* Cards de projeto */
+.card-projeto {
+  background: var(--ui-painel);
+  border: 1px solid var(--ui-linha);
+  border-radius: var(--ui-raio);
+  padding: 16px;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.card-projeto:hover {
+  border-color: var(--ui-acento);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  transform: translateY(-2px);
+}
+
+.card-projeto-cabecalho {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.card-projeto-icone {
+  width: 40px;
+  height: 40px;
+  background: var(--ui-acento-fraco);
+  border-radius: var(--ui-raio);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  color: var(--ui-acento);
+  flex-shrink: 0;
+}
+
+.card-projeto-titulo {
+  flex: 1;
+  min-width: 0;
+}
+
+.card-projeto-nome {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--ui-texto);
+  margin-bottom: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-projeto-id {
+  font-size: 11px;
+  color: var(--ui-suave);
+  font-family: monospace;
+}
+
+.card-projeto-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--ui-suave);
+}
+
+.card-projeto-meta-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.card-projeto-meta-icone {
+  opacity: 0.6;
+}
+
+.card-projeto-acoes {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--ui-linha);
+  display: flex;
+  gap: 8px;
+}
+
+.card-projeto-botao {
+  flex: 1;
+  padding: 8px;
+  border: 1px solid var(--ui-linha);
+  border-radius: var(--ui-raio);
+  background: var(--ui-painel-2);
+  color: var(--ui-texto);
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.card-projeto-botao:hover {
+  background: var(--ui-acento);
+  color: #fff;
+  border-color: var(--ui-acento);
+}
+
+.card-projeto-botao.deletar {
+  border-color: var(--ui-erro);
+  color: var(--ui-erro);
+}
+
+.card-projeto-botao.deletar:hover {
+  background: var(--ui-erro);
+  color: #fff;
+}
+
+.card-projeto-vazio {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 40px 20px;
+  color: var(--ui-suave);
+}
+
+.card-projeto-vazio-icone {
+  font-size: 48px;
+  margin-bottom: 16px;
+  opacity: 0.3;
 }
 
 /* --- Status de salvamento ------------------------------------------------ */
