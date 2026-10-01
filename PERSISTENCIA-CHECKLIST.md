@@ -135,10 +135,10 @@ gerados a partir dele.
 - `exportar.js` — Conversão da árvore de blocos para `.tex` e `.bib`.
 - `index.html` e `ui.css` — Elementos da interface, modais e estilos de status.
 
-> **Nota:** Arquivos como `server-persistencia.mjs` e `pacote-latex.mjs` foram
+> **Nota:** Arquivos como `server-persistencia.mjs` e `pacote-latex.mjs` eram
 > rascunhos iniciais em Node.js substituídos pela implementação nativa em Python
-> (`serve.py`) e ESM no navegador (`ui-persistencia.mjs` e `exportar.js`). Não
-> são utilizados pelo editor nem pelos testes do `check.sh`.
+> (`serve.py`) e ESM no navegador (`ui-persistencia.mjs` e `exportar.js`). Foram
+> removidos na limpeza de débito técnico.
 
 ---
 
