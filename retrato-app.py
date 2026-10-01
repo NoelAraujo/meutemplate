@@ -114,6 +114,26 @@ def capturar(porta: int, interacoes: bool) -> dict:
         pg.wait_for_function('() => !!window.__artbook', timeout=15000)
         pg.wait_for_timeout(700)
 
+        # O inspetor é montado a partir dos campos que CADA tipo declara no
+        # registry, então um retrato de um tipo só não cobre quase nada: uma
+        # Seção tem um campo e sai plana. Aqui seleciona-se um bloco de cada
+        # tipo e guarda-se o painel inteiro de cada um.
+        inspetores: dict[str, str] = {}
+        if interacoes:
+            alvos = pg.evaluate("""() => {
+                const vistos = new Set(), alvos = [];
+                for (const li of document.querySelectorAll('#lista-blocos li[data-id]')) {
+                    const nome = li.querySelector('.rot b')?.textContent?.trim();
+                    if (nome && !vistos.has(nome)) { vistos.add(nome); alvos.push({ id: li.dataset.id, nome }); }
+                }
+                return alvos;
+            }""")
+            for alvo in alvos:
+                pg.click(f"#lista-blocos li[data-id=\"{alvo['id']}\"]")
+                pg.wait_for_timeout(120)
+                inspetores[alvo['nome']] = pg.evaluate(
+                    "() => document.querySelector('#inspetor').innerHTML")
+
         if interacoes:
             # Exercita os caminhos que o carregamento sozinho não toca: seleção
             # na folha, seleção na lista, e um campo do inspetor.
@@ -137,6 +157,7 @@ def capturar(porta: int, interacoes: bool) -> dict:
         pg.wait_for_timeout(200)
 
         retrato = pg.evaluate(RETRATO_JS)
+        retrato['inspetores'] = inspetores
         retrato['exports'] = [
             # `x-tex` e não `tex`: "text/plain" também contém "tex".
             {'nome': 'capitulo.tex' if 'x-tex' in b['tipo'] else 'referencias.bib',
@@ -177,6 +198,21 @@ def comparar(antes: dict, depois: dict) -> list[str]:
         i = next((k for k in range(max(len(la), len(lb))) if la[k:k + 1] != lb[k:k + 1]), 0)
         problemas.append(
             f'#{painel} mudou ({len(la)} -> {len(lb)} linhas), primeira diferença na linha {i + 1}:\n'
+            f'    antes:  {la[i][:220] if i < len(la) else "<sem linha>"}\n'
+            f'    depois: {lb[i][:220] if i < len(lb) else "<sem linha>"}')
+
+    # Um painel de inspetor por tipo de bloco (ver a nota no `capturar`).
+    antes_insp = antes.get('inspetores') or {}
+    depois_insp = depois.get('inspetores') or {}
+    for nome in sorted(set(antes_insp) | set(depois_insp)):
+        a = normalizar(antes_insp.get(nome))
+        b = normalizar(depois_insp.get(nome))
+        if a == b:
+            continue
+        la, lb = (a or '').split('\n'), (b or '').split('\n')
+        i = next((k for k in range(max(len(la), len(lb))) if la[k:k + 1] != lb[k:k + 1]), 0)
+        problemas.append(
+            f'#inspetor[{nome}] mudou ({len(la)} -> {len(lb)} linhas), primeira diferença na linha {i + 1}:\n'
             f'    antes:  {la[i][:220] if i < len(la) else "<sem linha>"}\n'
             f'    depois: {lb[i][:220] if i < len(lb) else "<sem linha>"}')
 
