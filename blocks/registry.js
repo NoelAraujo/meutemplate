@@ -458,7 +458,7 @@ export const blocks = {
           atributos: `${attr(b, blocks.paragrafo)}${editavel(b, 'texto')}`,
           classe: ctx.literal ? 'par par-literal' : 'par',
           campoNota: 'texto', ctx: meio(ctx, b, 'texto'),
-        }, itens, 0, itens.length, false, null);
+        }, itens, 0, itens.length, false);
       });
     },
     // `paraLaTeX`: a marcação inline vira comando (`**x**` -> `\textbf{x}`).
@@ -496,7 +496,7 @@ export const blocks = {
         atributos: `${attr(b, blocks.lista)}${editavel(b, 'itens')}`,
         campoNota: 'itens',
         ordenada: b.dados.marcada === 'nao',
-      }, itens, 0, itens.length, null)];
+      }, itens, 0, itens.length)];
     },
     toTeX: (b) => {
       const amb = b.dados.marcada === 'nao' ? 'enumerate' : 'itemize';
@@ -608,7 +608,7 @@ export const blocks = {
         quebra: String(b.dados.quebra || 'sim') !== 'nao',
         titulo: b.dados.titulo ? esc(b.dados.titulo) : '',
         credito: creditoDoPrograma(b, ctx),
-      }, realcadas, 0, realcadas.length, null)];
+      }, realcadas, 0, realcadas.length)];
     },
     toTeX: (b) => {
       const lang = b.dados.linguagem ? `[${b.dados.linguagem}]` : '';

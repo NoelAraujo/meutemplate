@@ -113,11 +113,49 @@ function contarLinhas(altura, linhaAltura) {
 }
 
 /**
+ * Busca binária pelo maior prefixo `n` cuja altura medida caiba em `espaco`.
+ * `medirAltura(n)` mede a fatia `de .. de+n`; todas as fatias medem o corte
+ * como continuação (`continua: true`), que é como o TeX decide onde partir.
+ *
+ * `maximo` é o maior prefixo admissível, e é o único ponto em que as três
+ * fatias divergem: `total - minimo` quando o `resto` tem de conservar o
+ * mínimo de itens, ou `total - 1` quando quem julga o `resto` é uma regra à
+ * parte (é o caso das viúvas/órfãs do parágrafo).
+ *
+ * Devolve -1 quando nem o menor prefixo (`minimo`) cabe.
+ */
+function maiorPrefixoQueCabe({ minimo, maximo, espaco, medirAltura }) {
+  let melhor = -1;
+  let lo = minimo;
+  let hi = maximo;
+  while (lo <= hi) {
+    const meio = (lo + hi) >> 1;
+    if (medirAltura(meio) <= espaco) { melhor = meio; lo = meio + 1; } else { hi = meio - 1; }
+  }
+  return melhor;
+}
+
+/**
+ * Monta o par `{ parte, resto }` de um corte em `de + n`.
+ * `criar(de, ate, continua)` reconstrói a fatia do trecho; o `resto` é `null`
+ * quando o corte chega ao fim da fatia (não sobra nada para a página seguinte).
+ * A `parte` é sempre `continua: true` — a última linha dela é justificada.
+ */
+function parDeCorte({ criar, de, ate, n, continua }) {
+  return {
+    parte: criar(de, de + n, true),
+    resto: (de + n < ate) ? criar(de + n, ate, continua) : null,
+  };
+}
+
+/**
  * Fatia de parágrafo: guarda as PALAVRAS e sabe cortar-se ao meio.
  * `continua` diz se a fatia termina no meio do parágrafo (a última linha
  * precisa ser justificada, como no TeX, e não frouxa).
  */
-export function fatiaDePalavras(base, itens, de, ate, continua, larguraPx) {
+export function fatiaDePalavras(base, itens, de, ate, continua) {
+  const criar = (a, b, cont) => fatiaDePalavras(base, itens, a, b, cont);
+  const alturaDe = (a, b, cont, larguraPx) => medir(criar(a, b, cont).html, larguraPx).altura;
   // `base.ctx` ({ origem, literal, citacoes, rotulos }) é o que carimba cada
   // equação com o dono dela e resolve `\cite{}` e `\ref{}` no texto.
   const corpo = () => {
@@ -145,36 +183,28 @@ export function fatiaDePalavras(base, itens, de, ate, continua, larguraPx) {
       const total = ate - de;
       const minPalavras = 3;
       if (total < minPalavras * 2) return null;
-      let melhor = -1;
-      let lo = minPalavras;
-      let hi = total - 1;
-      while (lo <= hi) {
-        const meio = (lo + hi) >> 1;
-        const h = medir(fatiaDePalavras(base, itens, de, de + meio, true).html, larguraPx).altura;
-        if (h <= espaco) { melhor = meio; lo = meio + 1; } else { hi = meio - 1; }
-      }
-      while (melhor >= minPalavras) {
-        const h = medir(fatiaDePalavras(base, itens, de, de + melhor, true).html, larguraPx).altura;
-        if (h <= espaco) break;
-        melhor -= 1;
-      }
+      const medirCorte = (n) => alturaDe(de, de + n, true, larguraPx);
+      let melhor = maiorPrefixoQueCabe({
+        minimo: minPalavras, maximo: total - 1, espaco, medirAltura: medirCorte,
+      });
+      // A busca binária aprova o maior prefixo que a medida deixou passar; se
+      // a medida for ruidosa (sub-pixel), desce um a um até caber de fato.
+      while (melhor >= minPalavras && medirCorte(melhor) > espaco) melhor -= 1;
       if (melhor < minPalavras) return null;
       // viúva/órfã: pelo menos 2 linhas de cada lado
-      const hCorte = medir(fatiaDePalavras(base, itens, de, de + melhor, true).html, larguraPx).altura;
-      const hResto = medir(fatiaDePalavras(base, itens, de + melhor, ate, continua).html, larguraPx).altura;
       const linhas = base.linhaAltura || 16.32;
+      const hCorte = medirCorte(melhor);
+      const hResto = alturaDe(de + melhor, ate, continua, larguraPx);
       if (contarLinhas(hCorte, linhas) < 2 || contarLinhas(hResto, linhas) < 2) return null;
-      return {
-        parte: fatiaDePalavras(base, itens, de, de + melhor, true, larguraPx),
-        resto: fatiaDePalavras(base, itens, de + melhor, ate, continua, larguraPx),
-      };
+      return parDeCorte({ criar, de, ate, n: melhor, continua });
     },
   };
   return fatia;
 }
 
 /** Fatia de linhas de código (o cartão é `breakable`: parte entre páginas). */
-export function fatiaDeLinhas(base, linhas, de, ate, larguraPx) {
+export function fatiaDeLinhas(base, linhas, de, ate) {
+  const criar = (a, b) => fatiaDeLinhas(base, linhas, a, b);
   const fatia = {
     ...base,
     get html() {
@@ -198,28 +228,24 @@ export function fatiaDeLinhas(base, linhas, de, ate, larguraPx) {
     fatiar(espaco) {
       const larguraPx = this.largura || 0;
       const resta = ate - de;
-      if (resta < 4) return null;
-      let melhor = -1;
-      let lo = 2;
-      let hi = resta - 2;
-      while (lo <= hi) {
-        const meio = (lo + hi) >> 1;
-        if (medir(fatiaDeLinhas(base, linhas, de, de + meio, larguraPx).html, larguraPx).altura <= espaco) {
-          melhor = meio; lo = meio + 1;
-        } else hi = meio - 1;
-      }
-      if (melhor < 2) return null;
-      return {
-        parte: fatiaDeLinhas(base, linhas, de, de + melhor, larguraPx),
-        resto: (de + melhor < ate) ? fatiaDeLinhas(base, linhas, de + melhor, ate, larguraPx) : null,
-      };
+      const minLinhas = 2;
+      if (resta < minLinhas * 2) return null;
+      const melhor = maiorPrefixoQueCabe({
+        minimo: minLinhas,
+        maximo: resta - minLinhas,
+        espaco,
+        medirAltura: (n) => medir(criar(de, de + n).html, larguraPx).altura,
+      });
+      if (melhor < minLinhas) return null;
+      return parDeCorte({ criar, de, ate, n: melhor });
     },
   };
   return fatia;
 }
 
 /** Fatia genérica de itens de lista. */
-export function fatiaDeItens(base, itens, de, ate, larguraPx) {
+export function fatiaDeItens(base, itens, de, ate) {
+  const criar = (a, b) => fatiaDeItens(base, itens, a, b);
   const fatia = {
     ...base,
     get html() {
@@ -235,21 +261,16 @@ export function fatiaDeItens(base, itens, de, ate, larguraPx) {
       // (e não a do fechamento) é o que faz a fatia sabida se medir certo
       const larguraPx = this.largura || 0;
       const resta = ate - de;
-      if (resta < 2) return null;
-      let melhor = -1;
-      let lo = 1;
-      let hi = resta - 1;
-      while (lo <= hi) {
-        const meio = (lo + hi) >> 1;
-        if (medir(fatiaDeItens(base, itens, de, de + meio, larguraPx).html, larguraPx).altura <= espaco) {
-          melhor = meio; lo = meio + 1;
-        } else hi = meio - 1;
-      }
-      if (melhor < 1) return null;
-      return {
-        parte: fatiaDeItens(base, itens, de, de + melhor, larguraPx),
-        resto: (de + melhor < ate) ? fatiaDeItens(base, itens, de + melhor, ate, larguraPx) : null,
-      };
+      const minItens = 1;
+      if (resta < minItens * 2) return null;
+      const melhor = maiorPrefixoQueCabe({
+        minimo: minItens,
+        maximo: resta - minItens,
+        espaco,
+        medirAltura: (n) => medir(criar(de, de + n).html, larguraPx).altura,
+      });
+      if (melhor < minItens) return null;
+      return parDeCorte({ criar, de, ate, n: melhor });
     },
   };
   return fatia;
@@ -409,7 +430,7 @@ export function paginar(doc, registry) {
         tipo: 'paragrafo', id: r.id, nome: 'Referência',
         atributos: ` data-id="${r.id}" data-nome="Referência" data-campo="detalhes"`,
         classe: 'par', campoNota: 'detalhes', ctx: ctxRef,
-      }, itens, 0, itens.length, false, null);
+      }, itens, 0, itens.length, false);
     });
     capitulos.push({
       cabecalho: {

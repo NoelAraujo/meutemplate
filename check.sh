@@ -52,6 +52,10 @@ fi
 if ! node "$WEB/projeto.test.mjs"; then
     fail=1
 fi
+# Fatiador: corte de parágrafo/código/lista entre páginas (busca binária + viúvas)
+if ! node "$WEB/paginar.test.mjs"; then
+    fail=1
+fi
 
 # 2) imports -------------------------------------------------------------
 blue "[2/4] Imports resolvem para arquivos existentes"

@@ -87,36 +87,61 @@ const campos = CAMPO_UMA_LINHA;
 - Todas implementam lógica de fatiamento binário com busca linear
 - Lógica de medir e criar sub-fatias duplicada
 
-**Solução:**
-- Criar função genérica `criarFatia()` que recebe estratégias específicas
-- Extrair lógica comum de busca binária para função auxiliar
+**Solução aplicada:**
+- Extraída `maiorPrefixoQueCabe()` — a busca binária que as três funções repetiam
+- Extraída `parDeCorte()` — a montagem do par `{ parte, resto }`
+- Cada `fatiar()` ficou só com o que é específico do seu tipo
+
+O ponto delicado: os três laços **não eram idênticos**. O que divergia virou
+parâmetro explícito de `maiorPrefixoQueCabe()`:
+
+| Fatia | `minimo` | `maximo` | Regra extra |
+|---|---|---|---|
+| `fatiaDePalavras` | 3 palavras | `total - 1` | viúva/órfã: 2 linhas de cada lado |
+| `fatiaDeLinhas` | 2 linhas | `total - minimo` | — |
+| `fatiaDeItens` | 1 item | `total - minimo` | — |
+
+O parágrafo usa `total - 1` (e não `total - minimo`) porque quem julga o lado
+que sobra nele é a regra de viúva/órfã, aplicada depois da busca.
 
 **Exemplo de refatoração:**
 
 ```javascript
-// ❌ Antes - código duplicado em 3 funções
+// ❌ Antes - o mesmo laço repetido 3 vezes, com limites ligeiramente diferentes
 function fatiaDePalavras(base, itens, de, ate, continua, larguraPx) {
-  // ... 50 linhas de lógica de fatiamento
+  // ...
+  let melhor = -1; let lo = 3; let hi = total - 1;
+  while (lo <= hi) {
+    const meio = (lo + hi) >> 1;
+    if (medir(/* ... */) <= espaco) { melhor = meio; lo = meio + 1; } else { hi = meio - 1; }
+  }
+  // ...
+}
+function fatiaDeLinhas(base, linhas, de, ate, larguraPx) { /* laço igual, lo = 2, hi = resta - 2 */ }
+function fatiaDeItens(base, itens, de, ate, larguraPx)   { /* laço igual, lo = 1, hi = resta - 1 */ }
+
+// ✅ Depois - DRY, com a divergência explícita
+function maiorPrefixoQueCabe({ minimo, maximo, espaco, medirAltura }) {
+  let melhor = -1;
+  for (let lo = minimo, hi = maximo; lo <= hi;) {
+    const meio = (lo + hi) >> 1;
+    if (medirAltura(meio) <= espaco) { melhor = meio; lo = meio + 1; } else { hi = meio - 1; }
+  }
+  return melhor;
 }
 
-function fatiaDeLinhas(base, linhas, de, ate, larguraPx) {
-  // ... 40 linhas de lógica similar
-}
-
-function fatiaDeItens(base, itens, de, ate, larguraPx) {
-  // ... 35 linhas de lógica similar
-}
-
-// ✅ Depois - DRY
-function buscaBinariaDeCorte(medirFn, espaco, min, max) {
-  // lógica compartilhada de busca binária
-}
-
-function criarFatia(config) {
-  const { base, itens, renderFn, medirFn, minItens } = config;
-  // lógica compartilhada de criação de fatia
+function parDeCorte({ criar, de, ate, n, continua }) {
+  return {
+    parte: criar(de, de + n, true),
+    resto: (de + n < ate) ? criar(de + n, ate, continua) : null,
+  };
 }
 ```
+
+**Efeito colateral:** o último parâmetro `larguraPx` das três funções era
+**código morto** — um `const larguraPx = this.largura || 0` dentro de `fatiar()`
+o sombreava, e o valor nunca era lido. Foi removido junto (e os 4 chamadores
+que passavam `null` como último argumento). Isso também alivia o item 1.
 
 ## 4. ⏳ Funções Longas
 
@@ -226,10 +251,13 @@ function processar(bloco) {
 - [x] Substituir magic strings em `state.js` (1 ocorrência)
 - [x] Substituir magic strings em `exemplo.js` (2 ocorrências)
 
-### Fase 2: Eliminar Duplicação
-- [ ] Criar função genérica de fatiamento
-- [ ] Refatorar `fatiaDePalavras`, `fatiaDeLinhas`, `fatiaDeItens`
-- [ ] Extrair lógica de busca binária
+### Fase 2: Eliminar Duplicação (✅ COMPLETADA)
+- [x] Extrair lógica de busca binária (`maiorPrefixoQueCabe`)
+- [x] Criar função genérica de fatiamento (`parDeCorte`)
+- [x] Refatorar `fatiaDePalavras`, `fatiaDeLinhas`, `fatiaDeItens`
+- [x] Remover o parâmetro morto `larguraPx` das três (e dos 4 chamadores)
+- [x] `web/paginar.test.mjs` — 12 testes do contrato do fatiador, no `check.sh`
+- [x] Verificação diferencial contra a versão anterior: 56.952 comparações, 0 divergências
 
 ### Fase 3: Reduzir Funções Longas
 - [ ] Extrair módulo `ui/inspector.js`
