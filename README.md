@@ -226,6 +226,22 @@ painel, então o `#inspetor` não muda de lugar no DOM e o `app.js` não sabe qu
 ele existe. A largura anima (`transition` em `grid-template-columns`). Quem
 preenche a marca é o `bancada.js`, observando `#lista-blocos`.
 
+#### Seções do inspetor
+
+Os campos do painel direito saem em seções dobráveis: **Conteúdo / Aparência /
+Crédito / Referência**. Quem decide a seção de cada campo é o `ui/grupos.js`,
+pela **chave** — nenhum bloco do registry precisa declarar grupo, e um tipo novo
+cai na seção certa sozinho. Módulo puro, com testes em `ui/grupos.test.mjs`.
+
+Três regras que o desenho pediu:
+
+- **bloco de um campo só sai plano**, sem cabeçalho: uma seção para um campo é
+  ruído (é o caso da Seção e do Parágrafo);
+- **o aberto/fechado sobrevive à troca de bloco** — o inspetor é remontado a cada
+  seleção, então o `ui/inspetor.js` guarda o conjunto de seções abertas;
+- **pelo menos uma seção fica aberta**: fechar todas deixaria o painel vazio, e a
+  primeira reabre.
+
 O realce do bloco selecionado na lista é **contorno de acento com o número
 aceso**, sem fundo. Não use `box-shadow: inset` na linha: o inset herda a curva
 do `border-radius` e a barrinha sai torta — foi o defeito do desenho anterior.

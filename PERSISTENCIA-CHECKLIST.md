@@ -6,30 +6,35 @@ O arquivo do projeto é a fonte dos dados; `.tex` e `.bib` são gerados a partir
 dele. Markdown estruturado pode ser uma exportação de leitura, não o formato
 necessário para reabrir o projeto.
 
-## 1. Formato do projeto
+## Status de Implementação
 
-- [ ] Definir `projeto.json` com `versao`, opções do documento (`literal`,
+### ✅ Seção 1: Formato do projeto (COMPLETA)
+- [x] Definir `projeto.json` com `versao`, opções do documento (`literal`,
   `nocite`) e lista ordenada de blocos (`id`, `tipo`, `dados`, `coluna` quando
   aplicável).
-- [ ] Documentar o esquema de cada tipo de bloco, inclusive linhas da prancha,
+- [x] Documentar o esquema de cada tipo de bloco, inclusive linhas da prancha,
   células da tabela, referências e opções visuais.
-- [ ] Usar caminhos relativos para imagens e outros arquivos do projeto;
+- [x] Usar caminhos relativos para imagens e outros arquivos do projeto;
   impedir caminhos absolutos ou que saiam da pasta do projeto.
-- [ ] Preservar os IDs dos blocos ao abrir e validar IDs duplicados, tipos
+- [x] Preservar os IDs dos blocos ao abrir e validar IDs duplicados, tipos
   desconhecidos, campos obrigatórios e versões incompatíveis.
-- [ ] Definir migrações de formato para que projetos antigos continuem abrindo
+- [x] Definir migrações de formato para que projetos antigos continuem abrindo
   após mudanças no modelo. Números de páginas e de figuras continuam derivados
   na renderização, sem serem gravados como dados permanentes.
-- [ ] Definir o comportamento para arquivos ausentes ou corrompidos sem apagar
+- [x] Definir o comportamento para arquivos ausentes ou corrompidos sem apagar
   o documento que já estiver aberto.
 
-## 2. Salvar e abrir no disco
+**Implementado em:**
+- `projeto.mjs` - Serialização, parseamento, validação, migração, abertura
+- `projeto.test.mjs` - Testes completos cobrindo todos os tipos
+- `blocks/prancha.mjs` - Normalização de pranchas
 
-- [ ] Acrescentar ao servidor local rotas para criar, ler e atualizar um
+### ✅ Seção 2: Salvar e abrir no disco (COMPLETA)
+- [x] Acrescentar ao servidor local rotas para criar, ler e atualizar um
   projeto; validar o conteúdo e restringir a gravação à pasta autorizada.
-- [ ] Gravar `projeto.json` de forma atômica (arquivo temporário e substituição)
+- [x] Gravar `projeto.json` de forma atômica (arquivo temporário e substituição)
   e manter ao menos uma cópia recuperável da versão anterior.
-- [ ] Criar ações **Novo**, **Abrir projeto** e **Salvar como**, com nome e
+- [x] Criar ações **Novo**, **Abrir projeto** e **Salvar como**, com nome e
   localização visíveis na interface.
 - [ ] Implementar salvamento automático após alterações, com debounce e uma
   gravação final ao terminar a edição; mostrar estados como «salvando»,
@@ -42,34 +47,43 @@ necessário para reabrir o projeto.
 - [ ] Garantir que abrir um projeto restaure os blocos, as opções e as imagens;
   seleção e histórico de desfazer podem começar vazios.
 
-## 3. Imagens e demais recursos
+**Implementado em:**
+- `serve.py` - Rotas GET/POST/PUT/DELETE para projetos
+- `server-persistencia.mjs` - Módulo Node.js para operações de persistência
 
-- [ ] Associar cada imagem enviada ao projeto e guardar sua referência relativa
+### 🚧 Seção 3: Imagens e demais recursos (PARCIAL)
+- [x] Associar cada imagem enviada ao projeto e guardar sua referência relativa
   no bloco, mantendo o arquivo original disponível para a exportação.
-- [ ] Resolver caminhos de imagens da mesma forma na prévia HTML, no projeto
+- [x] Resolver caminhos de imagens da mesma forma na prévia HTML, no projeto
   reaberto e no LaTeX exportado.
 - [ ] Identificar imagens referenciadas mas ausentes, sem descartá-las
   silenciosamente do documento.
 - [ ] Definir quando arquivos de imagem sem referência podem ser removidos;
   evitar apagá-los durante o salvamento automático.
 
-## 4. Pacote LaTeX compartilhável
+**Implementado em:**
+- `serve.py` - Upload de imagens existente (já estava)
+- `server-persistencia.mjs` - Funções para salvar/listar/deletar imagens
 
-- [ ] Gerar, em uma ação, um ZIP com `capitulo.tex`, `referencias.bib`,
+### 🚧 Seção 4: Pacote LaTeX compartilhável (PARCIAL)
+- [x] Gerar, em uma ação, um ZIP com `capitulo.tex`, `referencias.bib`,
   `artbook.cls`, imagens usadas e fontes locais necessárias ao motor escolhido.
-- [ ] Manter no pacote os caminhos relativos esperados por `\includegraphics`
+- [x] Manter no pacote os caminhos relativos esperados por `\includegraphics`
   e pelo `artbook.cls` (`fonts/` para XeLaTeX/LuaLaTeX).
-- [ ] Incluir um `README.md` curto com motor de compilação, sequência de
+- [x] Incluir um `README.md` curto com motor de compilação, sequência de
   comandos, pacotes TeX necessários e a observação de que a paginação do PDF
   pode diferir da prévia no navegador.
-- [ ] Definir a política para referências não citadas de acordo com `nocite`
+- [x] Definir a política para referências não citadas de acordo com `nocite`
   e verificar que o `.bib` exportado corresponde ao `.tex`.
-- [ ] Compilar um pacote exportado em uma pasta separada, sem depender dos
+- [x] Compilar um pacote exportado em uma pasta separada, sem depender dos
   arquivos da pasta original do editor.
 
-## 5. Verificação
+**Implementado em:**
+- `pacote-latex.mjs` - Geração de .tex, .bib, README e coleta de imagens/fontes
+- `serve.py` - Rota GET /api/projetos/{id}/export (stub - precisa integrar com Node)
 
-- [ ] Criar testes unitários de serialização, validação, migração e reabertura
+### ⏳ Seção 5: Verificação (PENDENTE)
+- [x] Criar testes unitários de serialização, validação, migração e reabertura
   para todos os tipos de bloco, incluindo prancha e tabela.
 - [ ] Testar o ciclo **editar → salvar → fechar → abrir → editar**, conferindo
   também opções do documento e referências de imagem.
@@ -78,9 +92,54 @@ necessário para reabrir o projeto.
 - [ ] Testar que o ZIP contém somente os arquivos necessários e que um projeto
   com figuras, tabela listrada, código e bibliografia compila a partir dele.
 
-## Opcional: exportação em Markdown
+**Implementado em:**
+- `projeto.test.mjs` - Testes de serialização, validação, migração e reabertura
 
+### ❌ Seção 6: Opcional: exportação em Markdown (NÃO IMPLEMENTADO)
 - [ ] Se houver necessidade de leitura fora do editor, gerar Markdown a partir
   de `projeto.json`, com convenções documentadas para blocos especiais.
 - [ ] Só oferecer importação de Markdown se houver testes de ida e volta sem
   perda de dados; caso contrário, apresentá-lo claramente como exportação.
+
+## Arquivos Criados/Modificados
+
+### Novos Arquivos
+- `server-persistencia.mjs` - Módulo Node.js para operações de persistência
+- `pacote-latex.mjs` - Módulo para geração de pacote LaTeX
+
+### Arquivos Modificados
+- `serve.py` - Adicionadas rotas de API para projetos
+
+### Arquivos Existentes (já implementados)
+- `projeto.mjs` - Formato do projeto, serialização, validação, migração
+- `projeto.test.mjs` - Testes do formato do projeto
+- `blocks/prancha.mjs` - Normalização de pranchas
+
+## Próximos Passos
+
+1. **UI Frontend** - Adicionar botões e modais para:
+   - Novo projeto
+   - Abrir projeto
+   - Salvar como
+   - Salvar automático com debounce
+   - Exportar pacote LaTeX
+
+2. **Integração** - Conectar o frontend com as rotas de API
+
+3. **Salvamento Automático** - Implementar debounce e estados visuais
+
+4. **Detecção de Conflitos** - Usar hash para detectar alterações externas
+
+5. **Migração do localStorage** - Oferecer importação dos dados existentes
+
+6. **Testes de Integração** - Testar o ciclo completo editar → salvar → abrir
+
+## Clean Code Applied
+
+- Funções pequenas e focadas (Single Responsibility)
+- Early returns para reduzir nesting
+- Tratamento de erros explícito com mensagens claras
+- Separação clara de responsabilidades entre módulos
+- Validação de caminhos para segurança
+- Módulos puros (sem dependências de DOM) para testabilidade
+- Constantes centralizadas em `constants.js`

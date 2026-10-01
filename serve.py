@@ -4,6 +4,14 @@ Servidor de desenvolvimento do protótipo. Substitui
 `python3 -m http.server` e força o navegador a sempre buscar a versão mais
 recente do disco (sem isso, mudanças em .js ficam invisíveis até hard-refresh).
 
+Rotas de persistência:
+- GET  /api/projetos - Lista todos os projetos
+- POST /api/projetos - Cria novo projeto
+- GET  /api/projetos/{id} - Abre um projeto
+- PUT  /api/projetos/{id} - Salva um projeto
+- DELETE /api/projetos/{id} - Deleta um projeto
+- GET  /api/projetos/{id}/export - Exporta pacote LaTeX
+
 Uso:
     python3 web/serve.py [PORTA]    # padrão 8765
 """
@@ -16,8 +24,12 @@ import json
 import os
 import sys
 import tempfile
+import shutil
+import subprocess
 
 LIMITE_IMAGEM = 40 * 1024 * 1024
+DIRETORIO_PROJETOS = Path('projetos')
+DIRETORIO_IMAGENS_PROJETO = 'imagens'
 
 # ROOT é a pasta web/ (a raiz das URLs). PROJ é a pasta do projeto: as fontes
 # do livro ficam em ../fonts e o artbook.cls as carrega de lá — sem esta
@@ -80,10 +92,75 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(corpo)
 
+    def _caminho_projeto_seguro(self, id_projeto):
+        """Verifica se o caminho do projeto é seguro (não sai de projetos/)."""
+        try:
+            caminho = (DIRETORIO_PROJETOS / id_projeto).resolve()
+            caminho.relative_to(DIRETORIO_PROJETOS.resolve())
+            return caminho
+        except ValueError:
+            return None
+
+    def _ler_projeto(self, caminho):
+        """Lê projeto.json de forma segura."""
+        caminho_arquivo = caminho / 'projeto.json'
+        if not caminho_arquivo.exists():
+            return None
+        try:
+            with open(caminho_arquivo, 'r', encoding='utf-8') as f:
+                return json.load(f)
+        except (json.JSONDecodeError, IOError):
+            return None
+
     def do_GET(self):
-        if urlsplit(self.path).path == '/api/status':
+        caminho = urlsplit(self.path).path
+        
+        # Rotas de API
+        if caminho == '/api/status':
             self.responder_json(200, {'upload': True})
             return
+        
+        if caminho == '/api/projetos':
+            projetos = []
+            if DIRETORIO_PROJETOS.exists():
+                for entrada in DIRETORIO_PROJETOS.iterdir():
+                    if entrada.is_dir():
+                        caminho_proj = self._caminho_projeto_seguro(entrada.name)
+                        if caminho_proj:
+                            projeto = self._ler_projeto(caminho_proj)
+                            if projeto:
+                                projetos.append({
+                                    'id': entrada.name,
+                                    'nome': entrada.name,
+                                    'modificado': entrada.stat().st_mtime,
+                                    'versao': projeto.get('versao', 1),
+                                })
+            self.responder_json(200, {'projetos': projetos})
+            return
+        
+        if caminho.startswith('/api/projetos/'):
+            partes = caminho.split('/')
+            if len(partes) == 3:
+                id_projeto = partes[2]
+                caminho_proj = self._caminho_projeto_seguro(id_projeto)
+                if caminho_proj:
+                    projeto = self._ler_projeto(caminho_proj)
+                    if projeto:
+                        self.responder_json(200, projeto)
+                        return
+            self.responder_json(404, {'erro': 'Projeto não encontrado'})
+            return
+        
+        if caminho.startswith('/api/projetos/') and caminho.endswith('/export'):
+            id_projeto = caminho.split('/')[2]
+            caminho_proj = self._caminho_projeto_seguro(id_projeto)
+            if caminho_proj:
+                # TODO: Implementar exportação usando módulo Node
+                self.responder_json(501, {'erro': 'Exportação não implementada ainda'})
+                return
+            self.responder_json(404, {'erro': 'Projeto não encontrado'})
+            return
+        
         super().do_GET()
 
     def do_POST(self):
@@ -127,6 +204,67 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
                     raise
             os.replace(temporario, destino)
         self.responder_json(201, {'url': 'imagens/' + nome})
+            return
+        
+        self.responder_json(404, {'erro': 'Destino não encontrado.'})
+
+    def do_PUT(self):
+        caminho = urlsplit(self.path).path
+        
+        # Rota: salvar projeto
+        if caminho.startswith('/api/projetos/'):
+            partes = caminho.split('/')
+            if len(partes) == 3:
+                id_projeto = partes[2]
+                caminho_proj = self._caminho_projeto_seguro(id_projeto)
+                if not caminho_proj:
+                    self.responder_json(404, {'erro': 'Projeto não encontrado'})
+                    return
+                
+                try:
+                    dados = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                    
+                    # Salvamento atômico: criar backup
+                    caminho_arquivo = caminho_proj / 'projeto.json'
+                    caminho_backup = caminho_proj / 'projeto.json.backup'
+                    
+                    if caminho_arquivo.exists():
+                        shutil.copy2(caminho_arquivo, caminho_backup)
+                    
+                    # Escrever novo arquivo
+                    with open(caminho_arquivo, 'w', encoding='utf-8') as f:
+                        json.dump(dados, f, indent=2, ensure_ascii=False)
+                    
+                    self.responder_json(200, {'salvo': True})
+                    return
+                except (json.JSONDecodeError, OSError) as e:
+                    self.responder_json(400, {'erro': f'Erro ao salvar projeto: {e}'})
+                    return
+        
+        self.responder_json(404, {'erro': 'Destino não encontrado.'})
+
+    def do_DELETE(self):
+        caminho = urlsplit(self.path).path
+        
+        # Rota: deletar projeto
+        if caminho.startswith('/api/projetos/'):
+            partes = caminho.split('/')
+            if len(partes) == 3:
+                id_projeto = partes[2]
+                caminho_proj = self._caminho_projeto_seguro(id_projeto)
+                if not caminho_proj:
+                    self.responder_json(404, {'erro': 'Projeto não encontrado'})
+                    return
+                
+                try:
+                    shutil.rmtree(caminho_proj)
+                    self.responder_json(200, {'deletado': True})
+                    return
+                except OSError as e:
+                    self.responder_json(400, {'erro': f'Erro ao deletar projeto: {e}'})
+                    return
+        
+        self.responder_json(404, {'erro': 'Destino não encontrado.'})
 
     def log_message(self, fmt, *args):
         # Log compacto, silencioso em sucesso; só imprime quando o servidor
