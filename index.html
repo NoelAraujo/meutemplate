@@ -23,40 +23,58 @@
 </head>
 <body>
   <header class="barra">
-    <h1>artbook <small>· editor de blocos</small></h1>
-    <span class="espaco"></span>
-    <div class="grupo">
-      <span id="status" class="status status-carregando" title="Carregando módulos…">carregando</span>
-      <button id="literal" type="button" aria-pressed="false"
-              title="Modo literal: preserva espaços múltiplos e quebras de linha como você digitou. Desligado, o texto é composto como no LaTeX: espaços colapsam e linha em branco separa parágrafos.">texto literal</button>
-      <label for="zoom" style="font-size:11px;color:#6f6a62">zoom</label>
-      <button id="zoom-menos" class="icone" title="Diminuir">−</button>
-      <span id="zoom-val" style="font-size:11px;width:34px;text-align:center">100%</span>
-      <button id="zoom-mais" class="icone" title="Aumentar">+</button>
-      <button id="zoom-ajustar" title="Encaixar a largura da janela">encaixar</button>
-    </div>
+    <h1>artbook <small>· editor</small></h1>
+    <span id="status" class="status status-carregando" role="status" aria-live="polite" title="Carregando módulos…">carregando</span>
     <!-- Projeto: o chip diz QUAL arquivo está aberto e SE está salvo; clicar
          nele abre a janela de projetos (src/ui/persistencia.mjs). -->
-    <div class="grupo">
+    <div class="grupo barra-projeto">
       <button id="projeto-chip" class="projeto-chip" type="button"
               title="Projetos: abrir, criar, renomear (Ctrl+O)" aria-haspopup="dialog">
         <span class="projeto-chip-nome" id="projeto-nome">sem projeto</span>
         <span class="projeto-chip-estado" id="status-salvamento" data-estado="sem-projeto">não salvo</span>
+        <span class="projeto-chip-revisao" id="projeto-revisao" hidden></span>
         <span class="projeto-chip-seta" aria-hidden="true">▾</span>
       </button>
-      <button id="salvar-projeto" type="button" title="Salvar (Ctrl+S)">salvar</button>
-      <button id="exportar-latex" type="button" title="Baixa um .zip compilável: capitulo.tex, referencias.bib, artbook.cls, fontes e imagens">exportar LaTeX</button>
     </div>
-    <div class="grupo">
-      <button id="tema" type="button" aria-pressed="false"
-              title="Bancada escura: chrome grafite, a folha como única coisa clara da tela">escuro</button>
-      <button id="revista" type="button" aria-pressed="false"
-              title="Modo revista: espelha as colunas nas páginas PARES — leitura à esquerda, notas à direita. As páginas ímpares ficam como estão.">revista</button>
-      <button id="exemplo" title="Carrega a Aula 01 (para comparar com o main.pdf)">exemplo</button>
-      <button id="tex" title="Baixa o .tex dos blocos atuais">.tex</button>
-      <button id="bib" title="Baixa o referencias.bib das entradas de Referência (para compilar com o abntex2cite)">.bib</button>
-      <button id="imprimir" title="Ctrl+P: cada folha sai como uma página de 176x240mm, com o degradê do cartão de código e as cores. Se algum navegador não levar o fundo, marque &quot;Gráficos de segundo plano&quot; (Chrome) ou &quot;Imprimir cores e imagens de fundo&quot; (Firefox) no diálogo.">PDF</button>
-      <button id="limpar" title="Esvazia o documento">limpar</button>
+    <span class="espaco"></span>
+    <div class="grupo barra-acoes">
+      <button id="salvar-projeto" class="principal" type="button" title="Salvar (Ctrl+S)">Salvar</button>
+      <div class="barra-menu">
+        <button id="abrir-menu-exportar" class="barra-menu-trigger" type="button"
+                aria-haspopup="menu" aria-expanded="false" aria-controls="menu-exportar">Exportar <span aria-hidden="true">▾</span></button>
+        <div id="menu-exportar" class="barra-popover" role="menu" aria-label="Exportar e saídas" hidden>
+          <button id="exportar-latex" type="button" role="menuitem" title="Pacote compilável com classe, fontes e imagens">Exportar pacote LaTeX <span>.zip</span></button>
+          <button id="tex" type="button" role="menuitem" title="Baixa o .tex dos blocos atuais">Baixar <span>.tex</span></button>
+          <button id="bib" type="button" role="menuitem" title="Baixa o referencias.bib das entradas de Referência">Baixar <span>.bib</span></button>
+          <button id="imprimir" type="button" role="menuitem" title="Imprimir as folhas ou salvar em PDF">Imprimir / PDF</button>
+          <div class="barra-menu-separador" role="separator"></div>
+          <button id="exemplo" type="button" role="menuitem" title="Carrega a Aula 01">Carregar aula exemplo</button>
+          <button id="limpar" type="button" role="menuitem" title="Esvazia o documento">Limpar documento</button>
+        </div>
+      </div>
+      <div class="barra-menu">
+        <button id="abrir-menu-exibicao" class="barra-menu-trigger" type="button"
+                aria-haspopup="menu" aria-expanded="false" aria-controls="menu-exibicao">Exibição <span aria-hidden="true">▾</span></button>
+        <div id="menu-exibicao" class="barra-popover" role="menu" aria-label="Exibição e ajustes" hidden>
+          <button id="tema" type="button" role="menuitemcheckbox" aria-checked="false" aria-pressed="false">
+            <span>Tema</span><span class="barra-menu-valor" id="valor-tema">Editorial claro</span>
+          </button>
+          <button id="revista" type="button" role="menuitemcheckbox" aria-checked="false" aria-pressed="false"
+                  title="Espelha as colunas nas páginas pares">
+            <span>Modo revista</span><span class="barra-menu-valor" id="valor-revista">Desligado</span>
+          </button>
+          <button id="literal" type="button" role="menuitemcheckbox" aria-checked="false" aria-pressed="false"
+                  title="Preserva espaços e quebras de linha exatas">
+            <span>Texto literal</span><span class="barra-menu-valor" id="valor-literal">Parágrafos LaTeX</span>
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="grupo barra-zoom" role="group" aria-label="Zoom da folha">
+      <button id="zoom-menos" class="icone" type="button" title="Diminuir zoom" aria-label="Diminuir zoom">−</button>
+      <span id="zoom-val" aria-live="off">100%</span>
+      <button id="zoom-mais" class="icone" type="button" title="Aumentar zoom" aria-label="Aumentar zoom">+</button>
+      <button id="zoom-ajustar" type="button" title="Encaixar a largura da janela">Encaixar</button>
     </div>
   </header>
 
@@ -93,7 +111,7 @@
 
     <section class="area">
       <p id="vazio" class="vazio-folha">A folha está em branco. Use <strong>Adicionar bloco</strong> na esquerda
-        ou clique em <strong>exemplo</strong> para carregar a Aula 01 e comparar com o <code>main.pdf</code>.</p>
+        ou escolha <strong>Exportar → Carregar aula exemplo</strong> para ver a Aula 01.</p>
       <div class="lupa">
         <div class="paginas" id="paginas"></div>
       </div>
@@ -220,9 +238,13 @@
        para ela, carregado ao lado do app.js. -->
   <script type="module" src="src/bancada.js"></script>
   <script type="module" src="src/app.js"></script>
+  <script type="module" src="src/ui/menus-barra.mjs"></script>
   <!-- Navegador flutuante de páginas (Frente 5 do checklist). Auto-monta: usa
        MutationObserver em #paginas para se re-apertar a cada redesenho do app,
        então não exige acoplamento direto com src/app.js. -->
   <script type="module" src="src/ui/navegador-paginas.mjs"></script>
+  <!-- Painel esquerdo dinâmico (Frente 3 do checklist): abas Estrutura/Inserir,
+       badge de página e gaveta de referências. Satélite igual ao navegador. -->
+  <script type="module" src="src/ui/painel-tabs.mjs"></script>
 </body>
 </html>

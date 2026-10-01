@@ -12,7 +12,7 @@ gestão robusta de imagens por projeto, navegação ágil e interface limpa.
 |---|---|---|---|
 | **Frente 1** | Gestão Avançada de Mídia & Imagens | ✅ Concluída | 4 / 4 |
 | **Frente 2** | Barra Superior & Menus Dropdown | ⏳ Pendente | 0 / 4 |
-| **Frente 3** | Painel Esquerdo com Abas & Badges | ⏳ Pendente | 0 / 3 |
+| **Frente 3** | Painel Esquerdo com Abas & Badges | ✅ Concluída | 3 / 3 |
 | **Frente 4** | Inserter Inline na Folha (`+` entre blocos) | ✅ Concluída | 2 / 2 |
 | **Frente 5** | Navegador Flutuante de Páginas | ✅ Concluída | 2 / 2 |
 | **Frente 6** | Inspetor Inteligente & Estatísticas | ⏳ Pendente | 0 / 3 |
@@ -75,15 +75,15 @@ gestão robusta de imagens por projeto, navegação ágil e interface limpa.
 
 ## 📑 Frente 3: Painel Esquerdo Dinâmico (Estrutura vs. Inserir)
 
-- [ ] **3.1 Sistema de Abas no Topo do Painel:**
-  - [ ] Aba `[ ≡ Estrutura ]`: lista de blocos reordenável com 100% da altura do painel.
-  - [ ] Aba `[ + Inserir ]`: catálogo de blocos agrupados por categoria (*Estrutura, Texto, Código/Matemática, Mídia*).
-- [ ] **3.2 Badges de Página nos Blocos:**
-  - [ ] Associar cada bloco à folha (página 1, página 2, ...) em que ele foi paginado pelo `src/paginar.js`.
-  - [ ] Mostrar badge sutil na linha do bloco (ex.: `pág. 1`, `pág. 3`).
-  - [ ] Clicar no bloco na lista rola a folha suavemente até o elemento centralizado.
-- [ ] **3.3 Gaveta de Referências ABNT:**
-  - [ ] Integrar seção de referências como seção dobrável na aba Estrutura.
+- [x] **3.1 Sistema de Abas no Topo do Painel:**
+  - [x] Aba `[ ≡ Estrutura ]`: lista de blocos reordenável com 100% da altura do painel.
+  - [x] Aba `[ + Inserir ]`: catálogo de blocos agrupados por categoria (*Estrutura, Texto, Código/Matemática, Mídia*).
+- [x] **3.2 Badges de Página nos Blocos:**
+  - [x] Associar cada bloco à folha (página 1, página 2, ...) em que ele foi paginado pelo `src/paginar.js`.
+  - [x] Mostrar badge sutil na linha do bloco (ex.: `pág. 1`, `pág. 3`).
+  - [x] Clicar no bloco na lista rola a folha suavemente até o elemento centralizado.
+- [x] **3.3 Gaveta de Referências ABNT:**
+  - [x] Integrar seção de referências como seção dobrável na aba Estrutura.
 
 ---
 
@@ -136,5 +136,6 @@ gestão robusta de imagens por projeto, navegação ágil e interface limpa.
 
 ## 📝 Histórico de Atualizações
 
+- **2026-10-01:** Frente 3 concluída: novo módulo `src/ui/painel-tabs.mjs` que reorganiza o painel esquerdo em abas **Estrutura / Inserir**, adiciona badge `pág. N` em cada bloco da lista (mapeamento `id → pagina` lido de `window.__artbook.paginas`), com clique que centraliza a folha na área via `rolarFolhaPara` (mesma fórmula de retângulos do `rolarAteBloco`), e envelopa `#painel-referencias` em um `<details>` ("Referências ABNT") dentro da aba Estrutura. Estilos em `css/ui.css` (some no `@media print` junto com `.nav-paginas`). Testes puros em `src/ui/painel-tabs.test.mjs` (`idParaPaginas`, `rotuloBadge`, `rolarFolhaPara` — 7/7). Import lazy do registry para não quebrar o Node. Plugado em `index.html` sem tocar `src/app.js` (satélite).
 - **2026-10-01:** Frente 5 concluída: novo módulo `src/ui/navegador-paginas.mjs` (canto inferior direito, `▲ pág. X de Y ▼` com salto direto via input numérico), alimentado por `MutationObserver` em `#paginas` e `IntersectionObserver` com folga `-20%/-55%`. Estilos em `css/ui.css` (some no `@media print`). Testes puros em `src/ui/navegador-paginas.test.mjs` (`alvoScrollPara`, `clampIndice`, `lerIndiceSalto`). Plugado em `index.html` sem tocar `src/app.js` (satélite, igual à paleta/inspetor).
 - **2026-10-01:** Criação do checklist mestre de UX, UI e Mídia após reorganização dos arquivos em subpastas (`src/`, `css/`, `servidor/`, `testes/`, `docs/`).
