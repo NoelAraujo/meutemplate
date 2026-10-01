@@ -19,7 +19,12 @@ Uso:
     # ... refatora ...
     python3 web/retrato-app.py --comparar /tmp/antes.json
 
-Sai com código 1 se algum painel divergir ou se houver erro de console.
+    # Funcionalidade só de CSS não muda innerHTML, então o retrato é cego a ela.
+    # Para essas há asserções de GEOMETRIA, medidas no navegador:
+    python3 web/retrato-app.py --conferir-revista
+
+Sai com código 1 se algum painel divergir, se uma asserção falhar, ou se houver
+erro de console.
 
 Requer: chromium (ou CHROME=...) e playwright. O servidor sobe sozinho.
 """
@@ -237,6 +242,78 @@ def comparar(antes: dict, depois: dict) -> list[str]:
     return problemas
 
 
+def conferir_revista(porta: int) -> list[str]:
+    """Confere o modo revista MEDINDO a geometria das colunas no navegador.
+
+    O retrato compara `innerHTML`, e o modo revista é só CSS: nenhum HTML muda,
+    então ele seria cego a esta funcionalidade. Aqui se mede o `x` real de cada
+    coluna, com o modo desligado e ligado, clicando no botão de verdade — o que
+    exercita a cadeia inteira (botão -> estado -> atributo no <html> -> CSS).
+
+    Esperado:
+      * desligado: em TODA página a coluna de notas fica à esquerda da de texto;
+      * ligado: ÍMPAR não muda; PAR inverte (texto à esquerda, notas à direita),
+        e a coluna de texto continua sendo a mais LARGA.
+    """
+    from playwright.sync_api import sync_playwright
+
+    chrome = os.environ.get('CHROME', '/usr/bin/chromium-browser')
+    MEDIR = """() => [...document.querySelectorAll('.papel:not(.papel-prancha)')].map((p) => {
+        const n = p.querySelector('.coluna-nota'), t = p.querySelector('.coluna-texto');
+        if (!n || !t) return null;
+        const a = n.getBoundingClientRect(), b = t.getBoundingClientRect();
+        return { pagina: p.dataset.pagina, paridade: p.dataset.paridade,
+                 notaX: Math.round(a.x), textoX: Math.round(b.x),
+                 notaW: Math.round(a.width), textoW: Math.round(b.width) };
+    }).filter(Boolean)"""
+
+    problemas: list[str] = []
+    with sync_playwright() as p:
+        navegador = p.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
+        pg = navegador.new_page(viewport={'width': 1500, 'height': 1200})
+        pg.goto(f'http://127.0.0.1:{porta}/', wait_until='networkidle')
+        pg.evaluate('localStorage.clear()')
+        pg.reload(wait_until='networkidle')
+        pg.click('#exemplo')
+        pg.wait_for_function('() => !!window.__artbook', timeout=15000)
+        pg.wait_for_timeout(700)
+
+        desligado = pg.evaluate(MEDIR)
+        pg.click('#revista')
+        pg.wait_for_timeout(200)
+        ligado = pg.evaluate(MEDIR)
+        atributo = pg.evaluate("() => document.documentElement.dataset.revista")
+        navegador.close()
+
+    if not desligado:
+        return ['nenhuma página com as duas colunas foi encontrada']
+    if atributo != 'sim':
+        problemas.append(f'o clique em #revista devia deixar data-revista="sim", ficou {atributo!r}')
+
+    def conferir(medidas, esperado_par_invertida):
+        for m in medidas:
+            invertida = m['textoX'] < m['notaX']
+            quer_invertida = esperado_par_invertida and m['paridade'] == 'par'
+            if invertida != quer_invertida:
+                problemas.append(
+                    f'página {m["pagina"]} ({m["paridade"]}): colunas '
+                    f'{"invertidas" if invertida else "normais"}, esperado '
+                    f'{"invertidas" if quer_invertida else "normais"} '
+                    f'[nota x={m["notaX"]} w={m["notaW"]} | texto x={m["textoX"]} w={m["textoW"]}]')
+            if m['textoW'] <= m['notaW']:
+                problemas.append(
+                    f'página {m["pagina"]}: a coluna de texto ({m["textoW"]}px) tem de ser '
+                    f'mais larga que a de notas ({m["notaW"]}px)')
+
+    conferir(desligado, esperado_par_invertida=False)
+    conferir(ligado, esperado_par_invertida=True)
+
+    n_par = sum(1 for m in ligado if m['paridade'] == 'par')
+    n_impar = sum(1 for m in ligado if m['paridade'] == 'impar')
+    print(f'retrato-app.py: modo revista conferido em {n_impar} página(s) ímpar e {n_par} par')
+    return problemas
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description='Retrato estrutural do editor.')
     ap.add_argument('--porta', type=int, default=8802)
@@ -244,17 +321,32 @@ def main() -> int:
     ap.add_argument('--comparar', type=Path, help='compara com o retrato deste arquivo')
     ap.add_argument('--sem-interacoes', action='store_true',
                     help='só carrega o exemplo (não clica em nada)')
+    ap.add_argument('--conferir-revista', action='store_true',
+                    help='mede a geometria das colunas com o modo revista ligado e desligado')
     args = ap.parse_args()
 
-    if not args.salvar and not args.comparar:
-        ap.error('use --salvar e/ou --comparar')
+    if not args.salvar and not args.comparar and not args.conferir_revista:
+        ap.error('use --salvar, --comparar e/ou --conferir-revista')
 
     servidor = subir_servidor(args.porta)
     try:
-        retrato = capturar(args.porta, interacoes=not args.sem_interacoes)
+        if args.conferir_revista:
+            problemas = conferir_revista(args.porta)
+            if problemas:
+                print('MODO REVISTA REPROVADO:')
+                for p in problemas:
+                    print(f'  - {p}')
+                return 1
+            if not args.salvar and not args.comparar:
+                print('retrato-app.py: modo revista OK — par invertida, ímpar intacta.')
+        retrato = None if args.conferir_revista and not (args.salvar or args.comparar) \
+            else capturar(args.porta, interacoes=not args.sem_interacoes)
     finally:
         servidor.terminate()
         servidor.wait(timeout=10)
+
+    if retrato is None:
+        return 0
 
     if retrato.get('erros'):
         print('ERROS DE CONSOLE:')

@@ -227,6 +227,24 @@
 .grade > .coluna-nota  { grid-column: 1; }
 .grade > .coluna-texto { grid-column: 3; }
 
+/* --- Modo revista: espelha a grade nas páginas PARES -----------------------
+   A página ÍMPAR não muda (nota à esquerda, leitura à direita) — é o que o
+   usuário pediu, e é o que mantém a numeração ímpar como está. Na PAR, a
+   coluna de leitura vai para a esquerda e a de notas para a direita.
+
+   Não basta inverter `grid-template-columns`: o posicionamento das colunas é
+   explícito (`grid-column: 1` / `3`, acima), então as DUAS coisas têm de rodar
+   juntas — senão a coluna de texto recebe a largura da de notas.
+
+   Ligado por `data-revista="sim"` no `<html>` (ver `bancada.mjs`). ATENÇÃO: o
+   `artbook.cls` é `oneside`, com margens e grade simétricas; o PDF exportado
+   continua com a nota sempre à esquerda. Isto é exibição na tela. */
+html[data-revista="sim"] .papel[data-paridade="par"] .grade {
+  grid-template-columns: var(--col-texto) var(--gutter) var(--col-nota);
+}
+html[data-revista="sim"] .papel[data-paridade="par"] .grade > .coluna-nota  { grid-column: 3; }
+html[data-revista="sim"] .papel[data-paridade="par"] .grade > .coluna-texto { grid-column: 1; }
+
 /* ==========================================================================
    Peças do livro
    ========================================================================== */

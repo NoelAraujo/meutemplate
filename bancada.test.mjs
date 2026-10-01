@@ -1,6 +1,6 @@
 // filepath: web/bancada.test.mjs
-// Testes da bancada (tema e painel). Só o módulo puro: `bancada.mjs` não toca
-// no DOM, então roda no Node sem dublê nenhum.
+// Testes da bancada (tema, painel e modo revista). Só o módulo puro:
+// `bancada.mjs` não toca no DOM, então roda no Node sem dublê nenhum.
 //
 //   node --test web/bancada.test.mjs
 
@@ -10,19 +10,24 @@ import assert from 'node:assert/strict';
 import {
   BANCADA_PADRAO,
   PAINEL,
+  REVISTA,
   TEMA,
   alternarPainel,
+  alternarRevista,
   alternarTema,
   atributosDaBancada,
   letraDoBloco,
   normalizarBancada,
   painelRecolhido,
+  revistaLigada,
   rotuloDoTema,
   temaEscuro,
 } from './bancada.mjs';
 
-test('padrão é a bancada clara com o painel aberto', () => {
-  assert.deepEqual(BANCADA_PADRAO, { tema: TEMA.CLARO, painel: PAINEL.ABERTO });
+test('padrão é a bancada clara, painel aberto e revista desligada', () => {
+  assert.deepEqual(BANCADA_PADRAO, {
+    tema: TEMA.CLARO, painel: PAINEL.ABERTO, revista: REVISTA.NAO,
+  });
 });
 
 test('lixo vira o padrão, sem estourar', () => {
@@ -33,19 +38,25 @@ test('lixo vira o padrão, sem estourar', () => {
 });
 
 test('valor desconhecido cai no padrão, campo a campo', () => {
+  const padrao = { revista: REVISTA.NAO };
   assert.deepEqual(
     normalizarBancada({ tema: 'azul', painel: 'recolhido' }),
-    { tema: TEMA.CLARO, painel: PAINEL.RECOLHIDO },
+    { tema: TEMA.CLARO, painel: PAINEL.RECOLHIDO, ...padrao },
   );
   assert.deepEqual(
     normalizarBancada({ tema: TEMA.ESCURO, painel: 'meio-aberto' }),
-    { tema: TEMA.ESCURO, painel: PAINEL.ABERTO },
+    { tema: TEMA.ESCURO, painel: PAINEL.ABERTO, ...padrao },
+  );
+  // Revista com valor inventado volta para desligado, sem derrubar o resto.
+  assert.deepEqual(
+    normalizarBancada({ tema: TEMA.ESCURO, painel: PAINEL.ABERTO, revista: 'mais-ou-menos' }),
+    { tema: TEMA.ESCURO, painel: PAINEL.ABERTO, revista: REVISTA.NAO },
   );
 });
 
 test('o que foi salvo como JSON volta igual', () => {
-  const salvo = JSON.stringify({ tema: TEMA.ESCURO, painel: PAINEL.RECOLHIDO });
-  assert.deepEqual(normalizarBancada(salvo), { tema: TEMA.ESCURO, painel: PAINEL.RECOLHIDO });
+  const estado = { tema: TEMA.ESCURO, painel: PAINEL.RECOLHIDO, revista: REVISTA.SIM };
+  assert.deepEqual(normalizarBancada(JSON.stringify(estado)), estado);
 });
 
 test('alternar o tema vai e volta', () => {
@@ -72,7 +83,9 @@ test('os dois eixos são independentes', () => {
   // Recolher o painel não pode mexer no tema — era o defeito do mockup, onde o
   // trilho era um "arranjo" e não um estado à parte.
   const estado = alternarPainel(alternarTema(BANCADA_PADRAO));
-  assert.deepEqual(estado, { tema: TEMA.ESCURO, painel: PAINEL.RECOLHIDO });
+  assert.deepEqual(estado, {
+    tema: TEMA.ESCURO, painel: PAINEL.RECOLHIDO, revista: REVISTA.NAO,
+  });
   assert.equal(alternarTema(estado).painel, PAINEL.RECOLHIDO);
   assert.equal(alternarPainel(estado).tema, TEMA.ESCURO);
 });
@@ -82,6 +95,29 @@ test('os atalhos concordam com o estado', () => {
   assert.equal(temaEscuro(alternarTema(BANCADA_PADRAO)), true);
   assert.equal(painelRecolhido(BANCADA_PADRAO), false);
   assert.equal(painelRecolhido(alternarPainel(BANCADA_PADRAO)), true);
+  assert.equal(revistaLigada(BANCADA_PADRAO), false);
+  assert.equal(revistaLigada(alternarRevista(BANCADA_PADRAO)), true);
+});
+
+test('o modo revista vai e volta, e não mexe nos outros eixos', () => {
+  const ligado = alternarRevista(alternarTema(BANCADA_PADRAO));
+  assert.deepEqual(ligado, {
+    tema: TEMA.ESCURO, painel: PAINEL.ABERTO, revista: REVISTA.SIM,
+  });
+  assert.equal(alternarRevista(ligado).revista, REVISTA.NAO, 'alternar duas vezes volta ao início');
+  // Ligar a revista não pode mexer em tema nem painel.
+  assert.equal(ligado.tema, TEMA.ESCURO);
+  assert.equal(ligado.painel, PAINEL.ABERTO);
+  assert.equal(alternarPainel(ligado).revista, REVISTA.SIM);
+});
+
+test('bancada salva por versão anterior ganha o modo revista desligado', () => {
+  // A chave do localStorage é versionada, mas o campo novo tem de aparecer com
+  // o padrão num estado antigo — senão `data-revista` sairia `undefined` e o
+  // CSS do modo revista nunca casaria.
+  const antigo = normalizarBancada(JSON.stringify({ tema: 'escuro', painel: 'recolhido' }));
+  assert.equal(antigo.revista, REVISTA.NAO);
+  assert.equal(antigo.tema, TEMA.ESCURO, 'e o resto do estado antigo é preservado');
 });
 
 test('o rótulo do botão diz para onde o clique leva', () => {
@@ -89,14 +125,16 @@ test('o rótulo do botão diz para onde o clique leva', () => {
   assert.equal(rotuloDoTema(alternarTema(BANCADA_PADRAO)), 'claro');
 });
 
-test('os atributos do <html> são sempre estes dois', () => {
+test('os atributos do <html> são sempre estes três', () => {
   assert.deepEqual(atributosDaBancada(BANCADA_PADRAO), {
     'data-tema': 'claro',
     'data-painel': 'aberto',
+    'data-revista': 'nao',
   });
   assert.deepEqual(atributosDaBancada(alternarPainel(alternarTema(BANCADA_PADRAO))), {
     'data-tema': 'escuro',
     'data-painel': 'recolhido',
+    'data-revista': 'nao',
   });
 });
 

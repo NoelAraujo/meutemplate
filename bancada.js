@@ -19,10 +19,12 @@ import {
   CHAVE_BANCADA,
   atributosDaBancada,
   alternarPainel,
+  alternarRevista,
   alternarTema,
   letraDoBloco,
   normalizarBancada,
   painelRecolhido,
+  revistaLigada,
   rotuloDoTema,
   temaEscuro,
 } from './bancada.mjs';
@@ -31,6 +33,7 @@ const $ = (seletor) => document.querySelector(seletor);
 
 const elRaiz = document.documentElement;
 const elTema = $('#tema');
+const elRevista = $('#revista');
 const elRecolher = $('#recolher-painel');
 const elAbrir = $('#abrir-painel');
 const elMarca = $('#trilho-marca');
@@ -70,6 +73,17 @@ function aplicar() {
   const recolhido = painelRecolhido(estado);
   elRecolher.setAttribute('aria-expanded', String(!recolhido));
   elAbrir.setAttribute('aria-expanded', String(!recolhido));
+
+  const revista = revistaLigada(estado);
+  elRevista?.setAttribute('aria-pressed', String(revista));
+  if (elRevista) {
+    elRevista.title = revista
+      ? 'Modo revista LIGADO: nas páginas pares a coluna de leitura vai para a esquerda '
+        + 'e a de notas para a direita. As ímpares não mudam. Clique para voltar à grade '
+        + 'simétrica. (O PDF exportado continua simétrico: quem decide é o artbook.cls.)'
+      : 'Modo revista: espelha as colunas nas páginas PARES — leitura à esquerda, notas à '
+        + 'direita. As páginas ímpares ficam como estão.';
+  }
   salvar();
 }
 
@@ -89,6 +103,11 @@ function pintarTrilho() {
 
 elTema?.addEventListener('click', () => {
   estado = alternarTema(estado);
+  aplicar();
+});
+
+elRevista?.addEventListener('click', () => {
+  estado = alternarRevista(estado);
   aplicar();
 });
 

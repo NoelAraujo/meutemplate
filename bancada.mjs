@@ -17,12 +17,17 @@ export const TEMA = { CLARO: 'claro', ESCURO: 'escuro' };
 /** Valores de `data-painel` no `<html>`. */
 export const PAINEL = { ABERTO: 'aberto', RECOLHIDO: 'recolhido' };
 
+/** Valores de `data-revista` no `<html>`. */
+export const REVISTA = { SIM: 'sim', NAO: 'nao' };
+
 /** Chave do `localStorage`. Versionada: mudou a forma, muda a chave. */
 export const CHAVE_BANCADA = 'artbook-bancada-v1';
 
 export const BANCADA_PADRAO = Object.freeze({
   tema: TEMA.CLARO,        // Editorial claro é o padrão
   painel: PAINEL.ABERTO,
+  // Revista desligada: o padrão é a grade simétrica, igual ao .cls.
+  revista: REVISTA.NAO,
 });
 
 /** Só os valores conhecidos passam; qualquer outra coisa volta ao padrão. */
@@ -40,6 +45,7 @@ export function normalizarBancada(bruto) {
   return {
     tema: umDe(objeto.tema, TEMA, BANCADA_PADRAO.tema),
     painel: umDe(objeto.painel, PAINEL, BANCADA_PADRAO.painel),
+    revista: umDe(objeto.revista, REVISTA, BANCADA_PADRAO.revista),
   };
 }
 
@@ -72,6 +78,19 @@ export function painelRecolhido(estado) {
   return estado.painel === PAINEL.RECOLHIDO;
 }
 
+/** Modo revista ligado/desligado. Não muta a entrada. */
+export function alternarRevista(estado) {
+  return {
+    ...estado,
+    revista: estado.revista === REVISTA.SIM ? REVISTA.NAO : REVISTA.SIM,
+  };
+}
+
+/** O modo revista está ligado? */
+export function revistaLigada(estado) {
+  return estado.revista === REVISTA.SIM;
+}
+
 /** O tema escuro está ligado? */
 export function temaEscuro(estado) {
   return estado.tema === TEMA.ESCURO;
@@ -82,9 +101,13 @@ export function rotuloDoTema(estado) {
   return temaEscuro(estado) ? 'claro' : 'escuro';
 }
 
-/** Atributos que o `<html>` recebe. O CSS lê exatamente estes dois. */
+/** Atributos que o `<html>` recebe. O CSS lê exatamente estes três. */
 export function atributosDaBancada(estado) {
-  return { 'data-tema': estado.tema, 'data-painel': estado.painel };
+  return {
+    'data-tema': estado.tema,
+    'data-painel': estado.painel,
+    'data-revista': estado.revista,
+  };
 }
 
 /**
@@ -104,3 +127,4 @@ export function letraDoBloco(rotulo) {
 
 Object.freeze(TEMA);
 Object.freeze(PAINEL);
+Object.freeze(REVISTA);
