@@ -30,11 +30,12 @@
 
 import * as st from './state.js';
 import { atualizarCelulaDaTabela } from './blocks/tabela.mjs';
+import { CAMPO_UMA_LINHA, CAMPO_TEXTO_CRU, CAMPO_NOTAS } from './constants.js';
 
 /** Campos em que Enter confirma, inclusive células de tabela (linhas usam os botões). */
-const UMA_LINHA = new Set(['numero', 'titulo', 'autor', 'credito', 'creditoPrograma', 'legenda', 'rotulo', 'tabela']);
+const UMA_LINHA = new Set(CAMPO_UMA_LINHA);
 /** Campos cujo texto vem de um `<pre>` (o código: espaço e quebra contam). */
-const TEXTO_CRU = new Set(['codigo']);
+const TEXTO_CRU = new Set(CAMPO_TEXTO_CRU);
 const nomeCampo = (campo) => String(campo || '').split('.').at(-1);
 
 // ---------------------------------------------------------------------------
@@ -397,7 +398,7 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar }) {
     const campo = el.dataset.campo;
     if (e.key === 'Escape') { e.preventDefault(); el.blur(); return; }
     if (e.key !== 'Enter') return;
-    if (UMA_LINHA.has(nomeCampo(campo)) || campo === 'nota') { e.preventDefault(); el.blur(); return; }
+    if (UMA_LINHA.has(nomeCampo(campo)) || campo === CAMPO_NOTAS) { e.preventDefault(); el.blur(); return; }
     if (TEXTO_CRU.has(nomeCampo(campo))) return;                  // linha nova: natural
     if (st.doc.literal) return;                                  // literal: Enter = quebra de linha
     if (e.shiftKey) return;                                      // Shift+Enter: espaço

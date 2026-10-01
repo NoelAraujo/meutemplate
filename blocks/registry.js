@@ -26,6 +26,15 @@ import { analisar, palavras, html, paragrafos, textoSimples, paraLaTeX } from '.
 import { fatiaDePalavras, fatiaDeLinhas, fatiaDeItens } from '../paginar.js';
 import { htmlMatematica } from '../matematica.js';
 import { modeloDaTabela, gradeDaTabelaHTML, gradeDaTabelaTeX, textoQuebravelTeX } from './tabela.mjs';
+import { PADRAO_CREDITO, novaLinhaPrancha, normalizarPrancha } from './prancha.mjs';
+import {
+  COLUNA,
+  TIPO_CAMPO,
+  TIPO_BLOCO,
+  LINGUAGEM,
+  CLASSE_CSS,
+  CREDITO_PADRAO,
+} from '../constants.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]
@@ -70,9 +79,10 @@ function comMarcas(texto, ctx, b, campo, contadorMat = null) {
   return html(pedacos, meio(ctx, b, campo));
 }
 
-/** O crédito padrão do `.cls` (`\sidecaptioncredit` l.376, `\codigocredit`
- *  l.462): é este texto que o autor troca ou apaga. */
-const PADRAO_CREDITO = 'Autoria Própria';
+/** O crédito padrão (`PADRAO_CREDITO`) e a normalização de prancha legada
+ *  moram em `./prancha.mjs` (módulo puro), porque a persistência também os
+ *  usa ao migrar projetos — e ela precisa rodar no Node, sem DOM.
+ */
 
 /**
  * Crédito de um bloco.
@@ -100,7 +110,7 @@ function creditoDoPrograma(b, ctx) {
 
 /** Campo "Etiqueta" (o `\label{}` do LaTeX). Igual em figura, tabela e equação. */
 const CAMPO_ETIQUETA = {
-  key: 'etiqueta', label: 'Etiqueta (LaTeX)', tipo: 'texto',
+  key: 'etiqueta', label: 'Etiqueta (LaTeX)', tipo: TIPO_CAMPO.TEXTO,
   dica: 'para \\ref{} no texto — ex.: fig:curva, tab:dados, eq:energia',
 };
 
@@ -108,16 +118,16 @@ const CAMPO_ETIQUETA = {
 // Realce de código (mesmo vocabulário de cores do listings: l.476-496)
 // ---------------------------------------------------------------------------
 const PALAVRAS = {
-  Julia: ['function', 'end', 'for', 'in', 'if', 'else', 'elseif', 'return', 'while', 'using', 'import', 'begin', 'let', 'local', 'global', 'const', 'struct', 'mutable', 'do', 'break', 'continue', 'module', 'true', 'false', 'nothing', 'macro', 'quote', 'try', 'catch', 'finally', 'where', '@threads', '@spawn', '@time', '@elapsed', '@btime', '@benchmark', '@views', '@inbounds', '@simd', '@assert', '@sync'],
-  Python: ['def', 'class', 'return', 'if', 'elif', 'else', 'for', 'while', 'in', 'not', 'and', 'or', 'import', 'from', 'as', 'with', 'try', 'except', 'finally', 'raise', 'pass', 'break', 'continue', 'lambda', 'yield', 'global', 'nonlocal', 'assert', 'del', 'None', 'True', 'False', 'async', 'await'],
-  C: ['int', 'float', 'double', 'char', 'void', 'long', 'short', 'unsigned', 'signed', 'const', 'static', 'struct', 'typedef', 'enum', 'union', 'if', 'else', 'for', 'while', 'do', 'return', 'break', 'continue', 'switch', 'case', 'default', 'sizeof', 'include', 'define', 'pragma', 'NULL', 'true', 'false', 'extern', 'register', 'volatile', 'goto'],
-  sh: ['if', 'then', 'else', 'elif', 'fi', 'for', 'while', 'do', 'done', 'case', 'esac', 'function', 'return', 'echo', 'export', 'local', 'set', 'unset', 'cd', 'read'],
-  R: ['function', 'if', 'else', 'for', 'while', 'repeat', 'break', 'next', 'return', 'in', 'TRUE', 'FALSE', 'NULL', 'NA', 'Inf', 'library', 'require'],
-  Matlab: ['function', 'end', 'if', 'else', 'elseif', 'for', 'while', 'switch', 'case', 'otherwise', 'break', 'continue', 'return', 'try', 'catch', 'global', 'persistent', 'clc', 'clear', 'disp', 'zeros', 'ones', 'size', 'length'],
+  [LINGUAGEM.JULIA]: ['function', 'end', 'for', 'in', 'if', 'else', 'elseif', 'return', 'while', 'using', 'import', 'begin', 'let', 'local', 'global', 'const', 'struct', 'mutable', 'do', 'break', 'continue', 'module', 'true', 'false', 'nothing', 'macro', 'quote', 'try', 'catch', 'finally', 'where', '@threads', '@spawn', '@time', '@elapsed', '@btime', '@benchmark', '@views', '@inbounds', '@simd', '@assert', '@sync'],
+  [LINGUAGEM.PYTHON]: ['def', 'class', 'return', 'if', 'elif', 'else', 'for', 'while', 'in', 'not', 'and', 'or', 'import', 'from', 'as', 'with', 'try', 'except', 'finally', 'raise', 'pass', 'break', 'continue', 'lambda', 'yield', 'global', 'nonlocal', 'assert', 'del', 'None', 'True', 'False', 'async', 'await'],
+  [LINGUAGEM.C]: ['int', 'float', 'double', 'char', 'void', 'long', 'short', 'unsigned', 'signed', 'const', 'static', 'struct', 'typedef', 'enum', 'union', 'if', 'else', 'for', 'while', 'do', 'return', 'break', 'continue', 'switch', 'case', 'default', 'sizeof', 'include', 'define', 'pragma', 'NULL', 'true', 'false', 'extern', 'register', 'volatile', 'goto'],
+  [LINGUAGEM.SH]: ['if', 'then', 'else', 'elif', 'fi', 'for', 'while', 'do', 'done', 'case', 'esac', 'function', 'return', 'echo', 'export', 'local', 'set', 'unset', 'cd', 'read'],
+  [LINGUAGEM.R]: ['function', 'if', 'else', 'for', 'while', 'repeat', 'break', 'next', 'return', 'in', 'TRUE', 'FALSE', 'NULL', 'NA', 'Inf', 'library', 'require'],
+  [LINGUAGEM.MATLAB]: ['function', 'end', 'if', 'else', 'elseif', 'for', 'while', 'switch', 'case', 'otherwise', 'break', 'continue', 'return', 'try', 'catch', 'global', 'persistent', 'clc', 'clear', 'disp', 'zeros', 'ones', 'size', 'length'],
 };
 const COMENTARIO = {
-  Julia: ['#'], Python: ['#'], sh: ['#'], R: ['#'],
-  C: ['//', '/*'], Matlab: ['%'],
+  [LINGUAGEM.JULIA]: ['#'], [LINGUAGEM.PYTHON]: ['#'], [LINGUAGEM.SH]: ['#'], [LINGUAGEM.R]: ['#'],
+  [LINGUAGEM.C]: ['//', '/*'], [LINGUAGEM.MATLAB]: ['%'],
 };
 
 /** Realça UMA linha de código e devolve HTML escapado. */
@@ -193,40 +203,8 @@ function larguraDaFigura(dados) {
   return Math.min(n, 1);
 }
 
-/** Cria uma linha com duas células ou uma célula só. */
-export function novaLinhaPrancha(tipo = 'par') {
-  return {
-    id: 'l' + Math.random().toString(36).slice(2, 10),
-    figura: tipo === 'codigo' ? null : {
-      imagem: '', figuraLargura: '1', legendaFigura: '', credito: PADRAO_CREDITO,
-    },
-    codigo: tipo === 'figura' ? null : {
-      linguagem: 'Julia', codigo: '', creditoPrograma: PADRAO_CREDITO,
-    },
-  };
-}
-
-/** Documentos salvos antes da edição por linhas continuam editáveis. */
-export function normalizarPrancha(b) {
-  if (b.tipo !== 'prancha' || Array.isArray(b.dados.linhas)) return b;
-  const d = b.dados;
-  const temCodigoAntigo = !!String(d.codigo || '').trim();
-  const linha = novaLinhaPrancha(temCodigoAntigo ? 'par' : 'figura');
-  linha.figura = !temCodigoAntigo || String(d.imagem || '').trim()
-    || String(d.legendaFigura || '').trim()
-    ? {
-      imagem: d.imagem || '', figuraLargura: d.figuraLargura || '1',
-      legendaFigura: d.legendaFigura || '', credito: d.credito ?? PADRAO_CREDITO,
-    } : null;
-  if (linha.codigo) linha.codigo = {
-    linguagem: d.linguagem || 'Julia', codigo: d.codigo || '',
-    creditoPrograma: d.creditoPrograma ?? PADRAO_CREDITO,
-  };
-  d.linhas = [linha];
-  d.tema = temCodigoAntigo ? 'escuro' : 'claro';
-  d.mostrarTitulo = !!String(d.numero || d.titulo || '').trim();
-  return b;
-}
+// (novaLinhaPrancha e normalizarPrancha estão em ./prancha.mjs — ver nota
+// perto dos imports.)
 
 const caminhoLinha = (linha, tipo, campo) => `linhas.${linha.id}.${tipo}.${campo}`;
 const creditoLinha = (dados) => dados.credito === undefined ? PADRAO_CREDITO : String(dados.credito);
@@ -405,12 +383,12 @@ export const blocks = {
     label: 'Cabeçalho de capítulo',
     categoria: 'abertura',
     fields: [
-      { key: 'numero',  label: 'Número',  tipo: 'texto', inline: true },
-      { key: 'prefixo', label: 'Prefixo das seções', tipo: 'texto', dica: 'vazio = número do capítulo na ordem' },
-      { key: 'titulo',  label: 'Título',  tipo: 'texto', inline: true },
+      { key: 'numero',  label: 'Número',  tipo: TIPO_CAMPO.TEXTO, inline: true },
+      { key: 'prefixo', label: 'Prefixo das seções', tipo: TIPO_CAMPO.TEXTO, dica: 'vazio = número do capítulo na ordem' },
+      { key: 'titulo',  label: 'Título',  tipo: TIPO_CAMPO.TEXTO, inline: true },
     ],
     defaults: { numero: '', prefixo: '', titulo: 'Novo capítulo' },
-    colunaPadrao: 'texto',
+    colunaPadrao: COLUNA.TEXTO,
     espacos: { antes: 0, depois: 0 },
     fatias: (b, ctx) => [{
       tipo: 'capitulo', id: b.id, nome: 'Cabeçalho de capítulo',
@@ -430,10 +408,10 @@ export const blocks = {
     categoria: 'texto',
     label: 'Seção',
     fields: [
-      { key: 'titulo', label: 'Título', tipo: 'texto' },
+      { key: 'titulo', label: 'Título', tipo: TIPO_CAMPO.TEXTO },
     ],
     defaults: { titulo: 'Nova seção' },
-    colunaPadrao: 'texto',
+    colunaPadrao: COLUNA.TEXTO,
     // MEDIDO no PDF: última linha do parágrafo -> título = 23,05pt de linha de
     // base a linha de base (12,24 da entrelinha + 10,8 de vão). A régua fica a
     // 3,5pt da linha de base e o texto seguinte começa 17,35pt depois dela.
@@ -457,9 +435,9 @@ export const blocks = {
   paragrafo: {
     categoria: 'texto',
     label: 'Parágrafo',
-    fields: [{ key: 'texto', label: 'Texto', tipo: 'area', inline: true }],
+    fields: [{ key: 'texto', label: 'Texto', tipo: TIPO_CAMPO.AREA, inline: true }],
     defaults: { texto: 'Escreva aqui. Uma linha em branco começa outro parágrafo.' },
-    colunaPadrao: 'texto',
+    colunaPadrao: COLUNA.TEXTO,
     // MEDIDO: 6,01mm de linha de base a linha de base entre parágrafos
     // (12,24pt de entrelinha + 5pt de \parskip).
     espacos: { antes: 0, depois: 5 },
@@ -494,11 +472,11 @@ export const blocks = {
     categoria: 'texto',
     label: 'Lista',
     fields: [
-      { key: 'itens', label: 'Itens', tipo: 'area', inline: true },
-      { key: 'marcada', label: 'Marcadores', tipo: 'escolha', opcoes: [['sim', '• marcadores'], ['nao', '1. numerada']] },
+      { key: 'itens', label: 'Itens', tipo: TIPO_CAMPO.AREA, inline: true },
+      { key: 'marcada', label: 'Marcadores', tipo: TIPO_CAMPO.ESCOLHA, opcoes: [['sim', '• marcadores'], ['nao', '1. numerada']] },
     ],
     defaults: { itens: 'Primeiro item\nSegundo item', marcada: 'sim' },
-    colunaPadrao: 'texto',
+    colunaPadrao: COLUNA.TEXTO,
     espacos: { antes: 5, depois: 5 },
     fatias: (b, ctx) => {
       const contadorMat = { prox: 0 };
@@ -534,11 +512,11 @@ export const blocks = {
     label: 'Nota lateral',
     categoria: 'aparte',
     fields: [
-      { key: 'titulo', label: 'Título (opcional)', tipo: 'texto', inline: true },
-      { key: 'corpo', label: 'Conteúdo', tipo: 'area', inline: true },
+      { key: 'titulo', label: 'Título (opcional)', tipo: TIPO_CAMPO.TEXTO, inline: true },
+      { key: 'corpo', label: 'Conteúdo', tipo: TIPO_CAMPO.AREA, inline: true },
     ],
     defaults: { titulo: 'Observação', corpo: 'Conteúdo da nota lateral.' },
-    colunaPadrao: 'nota',
+    colunaPadrao: COLUNA.NOTA,
     trocaColuna: true,
     // MEDIDO: nota->nota = 23,7pt de linha de base (8,74 da entrelinha + 15);
     // parágrafo->nota = 15,6pt (10,44 + 5,2) -> "antes" 6pt.
@@ -572,11 +550,11 @@ export const blocks = {
     categoria: 'aparte',
     label: 'Citação destacada',
     fields: [
-      { key: 'texto', label: 'Citação', tipo: 'area', inline: true },
-      { key: 'autor', label: 'Autor', tipo: 'texto', inline: true },
+      { key: 'texto', label: 'Citação', tipo: TIPO_CAMPO.AREA, inline: true },
+      { key: 'autor', label: 'Autor', tipo: TIPO_CAMPO.TEXTO, inline: true },
     ],
     defaults: { texto: 'A frase que merece destaque.', autor: 'Autoria Própria' },
-    colunaPadrao: 'nota',
+    colunaPadrao: COLUNA.NOTA,
     trocaColuna: true,
     espacos: { antes: 6, depois: 6 },
     precisaDepois: 4,          // \needspace{4\baselineskip} (l.307)
@@ -599,18 +577,18 @@ export const blocks = {
     categoria: 'ilustracao',
     label: 'Código',
     fields: [
-      { key: 'linguagem', label: 'Linguagem', tipo: 'escolha', opcoes: [['Julia', 'Julia'], ['Python', 'Python'], ['C', 'C'], ['sh', 'sh'], ['R', 'R'], ['Matlab', 'Matlab'], ['', 'sem realce']] },
-      { key: 'titulo', label: 'Título (opcional)', tipo: 'texto' },
-      { key: 'credito', label: 'Crédito', tipo: 'texto',
+      { key: 'linguagem', label: 'Linguagem', tipo: TIPO_CAMPO.ESCOLHA, opcoes: [[LINGUAGEM.JULIA, 'Julia'], [LINGUAGEM.PYTHON, 'Python'], [LINGUAGEM.C, 'C'], [LINGUAGEM.SH, 'sh'], [LINGUAGEM.R, 'R'], [LINGUAGEM.MATLAB, 'Matlab'], [LINGUAGEM.SEM_REALCE, 'sem realce']] },
+      { key: 'titulo', label: 'Título (opcional)', tipo: TIPO_CAMPO.TEXTO },
+      { key: 'credito', label: 'Crédito', tipo: TIPO_CAMPO.TEXTO,
         dica: 'aceita \\citeonline{chave} — ex.: Adaptado de \\citeonline{backus1978}. Vazio: sai sem crédito' },
-      { key: 'quebra', label: 'Quebrar linhas longas', tipo: 'escolha',
+      { key: 'quebra', label: 'Quebrar linhas longas', tipo: TIPO_CAMPO.ESCOLHA,
         opcoes: [['sim', 'sim'], ['nao', 'não (rola na horizontal)']],
         dica: 'o .cls já usa breaklines=true nas duas listagens: sim é o fiel ao PDF' },
-      { key: 'codigo', label: 'Código', tipo: 'area' },
+      { key: 'codigo', label: 'Código', tipo: TIPO_CAMPO.AREA },
     ],
-    defaults: { linguagem: 'Julia', titulo: '', credito: 'Autoria Própria', quebra: 'sim',
+    defaults: { linguagem: LINGUAGEM.JULIA, titulo: '', credito: CREDITO_PADRAO, quebra: 'sim',
       codigo: 'function soma(a, b)\n    return a + b\nend' },
-    colunaPadrao: 'texto',
+    colunaPadrao: COLUNA.TEXTO,
     trocaColuna: true,
     // o .cls: before = \addvspace{6pt} + \needspace{6\baselineskip}, after 6pt
     espacos: { antes: 6, depois: 6 },
@@ -654,13 +632,13 @@ export const blocks = {
     categoria: 'ilustracao',
     label: 'Equação',
     fields: [
-      { key: 'latex', label: 'LaTeX', tipo: 'area', inline: true },
-      { key: 'numerada', label: 'Numerada', tipo: 'escolha', opcoes: [['nao', 'não'], ['sim', 'sim']],
+      { key: 'latex', label: 'LaTeX', tipo: TIPO_CAMPO.AREA, inline: true },
+      { key: 'numerada', label: 'Numerada', tipo: TIPO_CAMPO.ESCOLHA, opcoes: [['nao', 'não'], ['sim', 'sim']],
         dica: 'numerar é o que permite citar a equação com \\ref{}' },
       CAMPO_ETIQUETA,
     ],
     defaults: { latex: 'x = 3', numerada: 'nao', etiqueta: '' },
-    colunaPadrao: 'texto',
+    colunaPadrao: COLUNA.TEXTO,
     trocaColuna: true,
     dicaInline: 'Clique na equação na folha para abrir o editor (MathLive). '
       + 'No texto do parágrafo também vale: $x=3$ na linha e $$x=3$$ em linha própria.',
@@ -683,7 +661,7 @@ export const blocks = {
       const tex = String(b.dados.latex || '').trim();
       const etiqueta = (b.dados.etiqueta || '').trim();
       const numerada = String(b.dados.numerada || 'nao') === 'sim' || !!etiqueta;
-      if (b.coluna === 'nota') return `\\sideequation{${tex}}`;
+      if (b.coluna === COLUNA.NOTA) return `\\sideequation{${tex}}`;
       // Numerada: ambiente `equation` do amsmath, que é quem numera e resolve
       // o `\\eqref{}`. Sem número: `\\[ \\]`, como o `$$...$$`.
       if (!numerada) return `\\[ ${tex} \\]`;
@@ -697,7 +675,7 @@ export const blocks = {
     label: 'Prancha (página inteira)',
     categoria: 'prancha',
     fields: [
-      { key: 'tema', label: 'Fundo da página', tipo: 'escolha',
+      { key: 'tema', label: 'Fundo da página', tipo: TIPO_CAMPO.ESCOLHA,
         opcoes: [['escuro', 'degradê escuro'], ['claro', 'branco']] },
     ],
     dicaInline: 'Escreva legendas, créditos e código na própria página. Use + título se precisar de cabeçalho. Os outros botões acrescentam ou removem linhas; abra “imagem” para escolher um arquivo e ajustar a largura, ou “código” para escolher a linguagem.',
@@ -709,12 +687,12 @@ export const blocks = {
       linhas: [{
         id: 'l0',
         figura: { imagem: '', figuraLargura: '1', legendaFigura: 'O desenho à esquerda.',
-          credito: 'Autoria Própria' },
-        codigo: { linguagem: 'Julia', codigo: 'function curva(x)\n    return sin(x) / (1 + x^2)\nend',
-          creditoPrograma: 'Autoria Própria' },
+          credito: CREDITO_PADRAO },
+        codigo: { linguagem: LINGUAGEM.JULIA, codigo: 'function curva(x)\n    return sin(x) / (1 + x^2)\nend',
+          creditoPrograma: CREDITO_PADRAO },
       }],
     },
-    colunaPadrao: 'texto',
+    colunaPadrao: COLUNA.TEXTO,
     foraDaGrade: true,
     espacos: { antes: 0, depois: 0 },
     fatias: (b, ctx) => [{
@@ -736,8 +714,8 @@ export const blocks = {
     categoria: 'ilustracao',
     label: 'Tabela',
     fields: [
-      { key: 'legenda', label: 'Legenda', tipo: 'area', inline: true },
-      { key: 'credito', label: 'Crédito', tipo: 'texto',
+      { key: 'legenda', label: 'Legenda', tipo: TIPO_CAMPO.AREA, inline: true },
+      { key: 'credito', label: 'Crédito', tipo: TIPO_CAMPO.TEXTO,
         dica: 'aceita \\citeonline{chave} — ex.: Adaptado de \\citeonline{backus1978}. Vazio: sai sem crédito' },
       CAMPO_ETIQUETA,
       { key: 'listrada', label: 'Linhas listradas (amarelo claro)', tipo: 'alternancia' },
@@ -745,12 +723,12 @@ export const blocks = {
     dicaInline: 'Clique numa célula para escrever. A primeira linha é o cabeçalho. Os botões acima inserem ou removem linhas e colunas junto da célula selecionada.',
     defaults: {
       legenda: 'O que a tabela mostra.',
-      credito: 'Autoria Própria',
+      credito: CREDITO_PADRAO,
       etiqueta: '',
       listrada: false,
       tabela: { linhas: [['Coluna A', 'Coluna B'], ['valor 1', 'valor 2']] },
     },
-    colunaPadrao: 'texto',
+    colunaPadrao: COLUNA.TEXTO,
     espacos: { antes: 10, depois: 10 },
     fatias: (b, ctx) => {
       const numero = ctx.numeros.get(b.id) || '';
@@ -801,11 +779,11 @@ export const blocks = {
     categoria: 'referencia',
     label: 'Referência (ABNT)',
     fields: [
-      { key: 'chave', label: 'Chave', tipo: 'texto', dica: 'usada no \\cite{chave} — ex.: silva2020' },
-      { key: 'autor', label: 'Autor(es)', tipo: 'texto', dica: 'SOBRENOME, Nome; outro autor depois de ;' },
-      { key: 'titulo', label: 'Título', tipo: 'texto' },
-      { key: 'ano', label: 'Ano', tipo: 'texto' },
-      { key: 'detalhes', label: 'Local, editora, páginas, URL…', tipo: 'area' },
+      { key: 'chave', label: 'Chave', tipo: TIPO_CAMPO.TEXTO, dica: 'usada no \\cite{chave} — ex.: silva2020' },
+      { key: 'autor', label: 'Autor(es)', tipo: TIPO_CAMPO.TEXTO, dica: 'SOBRENOME, Nome; outro autor depois de ;' },
+      { key: 'titulo', label: 'Título', tipo: TIPO_CAMPO.TEXTO },
+      { key: 'ano', label: 'Ano', tipo: TIPO_CAMPO.TEXTO },
+      { key: 'detalhes', label: 'Local, editora, páginas, URL…', tipo: TIPO_CAMPO.AREA },
     ],
     defaults: {
       chave: 'chave2026',
@@ -814,7 +792,7 @@ export const blocks = {
       ano: '2026',
       detalhes: 'Local: Editora.',
     },
-    colunaPadrao: 'texto',
+    colunaPadrao: COLUNA.TEXTO,
     espacos: { antes: 0, depois: 0 },
     // Não entra no fluxo: o paginador monta a página de Referências no fim,
     // só com as entradas CITADAS e em ordem alfabética — é o que o BibTeX faz.
@@ -836,7 +814,7 @@ export const blocks = {
       CAMPO_ETIQUETA,
     ],
     defaults: { imagem: '', legenda: 'O que o desenho mostra.', credito: 'Autoria Própria', etiqueta: '' },
-    colunaPadrao: 'texto',
+    colunaPadrao: COLUNA.TEXTO,
     trocaColuna: true,
     espacos: { antes: 10, depois: 10 },
     precisaDepois: 4,          // \needspace{4\baselineskip} (l.393)

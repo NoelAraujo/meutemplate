@@ -12,23 +12,25 @@
 // diagrama TikZ — nenhum dos dois tem bloco no editor ainda (ver README).
 // ============================================================================
 
+import { COLUNA, CREDITO_PADRAO, TIPO_BLOCO } from './constants.js';
+
 let n = 0;
 const id = () => `ex${String(++n).padStart(3, '0')}`;
-const par = (texto) => ({ id: id(), tipo: 'paragrafo', dados: { texto } });
-const sec = (titulo) => ({ id: id(), tipo: 'secao', dados: { titulo } });
-const nota = (titulo, corpo) => ({ id: id(), tipo: 'nota-lateral', dados: { titulo, corpo } });
+const par = (texto) => ({ id: id(), tipo: TIPO_BLOCO.PARAGRAFO, dados: { texto } });
+const sec = (titulo) => ({ id: id(), tipo: TIPO_BLOCO.SECAO, dados: { titulo } });
+const nota = (titulo, corpo) => ({ id: id(), tipo: TIPO_BLOCO.NOTA_LATERAL, dados: { titulo, corpo } });
 // No .tex o mesmo ambiente serve nas duas colunas: antes do \gridmid ele vai
 // para a margem; depois, fica ancorado no ponto do texto. Estas são do corpo.
-const notaCorpo = (titulo, corpo) => ({ id: id(), tipo: 'nota-lateral', coluna: 'texto', dados: { titulo, corpo } });
+const notaCorpo = (titulo, corpo) => ({ id: id(), tipo: TIPO_BLOCO.NOTA_LATERAL, coluna: COLUNA.TEXTO, dados: { titulo, corpo } });
 const codigo = (linguagem, texto, titulo = '') => ({
-  id: id(), tipo: 'codigo',
-  dados: { linguagem, titulo, credito: 'Autoria Própria', quebra: 'sim', codigo: texto },
+  id: id(), tipo: TIPO_BLOCO.CODIGO,
+  dados: { linguagem, titulo, credito: CREDITO_PADRAO, quebra: 'sim', codigo: texto },
 });
 
 export function exemploAula01() {
   n = 0;
   return [
-    { id: id(), tipo: 'capitulo', dados: { numero: 'Aula 01', prefixo: '01', titulo: 'O que pode ser feito ao mesmo tempo?' } },
+    { id: id(), tipo: TIPO_BLOCO.CAPITULO, dados: { numero: 'Aula 01', prefixo: '01', titulo: 'O que pode ser feito ao mesmo tempo?' } },
 
     nota('O problema',
       'Você comprou um computador com vários núcleos para os seus projetos de engenharia. Como transformar essa capacidade em menos tempo esperando um cálculo terminar?'),
@@ -82,7 +84,7 @@ melhor = argmin(tempos)`, 'Simulações independentes'),
     sec('Explique a escolha'),
     par('Sem consultar o texto, responda individualmente às três perguntas abaixo. Use os dados do exemplo na sua justificativa.'),
     {
-      id: id(), tipo: 'lista',
+      id: id(), tipo: TIPO_BLOCO.LISTA,
       dados: {
         marcada: 'nao',
         itens: [

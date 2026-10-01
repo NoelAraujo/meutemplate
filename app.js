@@ -16,7 +16,8 @@
 // ============================================================================
 
 import Sortable from './vendor/sortable/sortable.esm.js';
-import { blocks, paletaPorCategoria, novaLinhaPrancha, normalizarPrancha } from './blocks/registry.js';
+import { blocks, paletaPorCategoria } from './blocks/registry.js';
+import { novaLinhaPrancha, normalizarPrancha } from './blocks/prancha.mjs';
 import { executarAcaoDaTabela, modeloDaTabela } from './blocks/tabela.mjs';
 import { paginar, limparCacheDeMedidas, pxDe } from './paginar.js';
 import * as st from './state.js';
@@ -25,6 +26,7 @@ import { criarEditor } from './editar.js';
 import { criarEditorMatematico, FONTES_MATEMATICAS } from './matematica.js';
 import { criarBarraDeFormato } from './formatar.js';
 import { bibtexDe, chavesCitadas, chaveDeOrdem } from './bibliografia.js';
+import { COLUNA, CLASSE_CSS } from './constants.js';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -95,7 +97,7 @@ function montarBotaoDaPaleta(tipo) {
   if (!def) return;
   const b = document.createElement('button');
   b.textContent = def.label;
-  b.title = `${def.colunaPadrao === 'nota' ? 'Coluna de notas' : 'Coluna de leitura'}`
+  b.title = `${def.colunaPadrao === COLUNA.NOTA ? 'Coluna de notas' : 'Coluna de leitura'}`
     + (def.foraDoFluxo ? ' · fora do fluxo do livro' : '');
   b.addEventListener('click', () => {
     st.addBlock(tipo, structuredClone(def.defaults));
@@ -260,7 +262,7 @@ function colherNotas(paginas) {
           mapa.set(nt.n, {
             texto: nt.texto,
             id: f.id,
-            campo: f.campoNota || 'texto',
+            campo: f.campoNota || COLUNA.TEXTO,
             indice: vistos.length,
           });
           vistos.push(nt.n);
@@ -691,8 +693,8 @@ function desenharInspetor() {
   if (def.trocaColuna) {
     const atual = b.coluna || def.colunaPadrao;
     html += '<div class="campo"><label>Coluna</label><div class="colunas">'
-      + `<button data-coluna="texto" aria-pressed="${atual === 'texto'}">texto principal</button>`
-      + `<button data-coluna="nota" aria-pressed="${atual === 'nota'}">notas laterais</button>`
+      + `<button data-coluna="texto" aria-pressed="${atual === COLUNA.TEXTO}">texto principal</button>`
+      + `<button data-coluna="nota" aria-pressed="${atual === COLUNA.NOTA}">notas laterais</button>`
       + '</div></div>';
   }
 
@@ -978,7 +980,7 @@ function gerarTeX() {
     }
     if (!capitulo) capitulo = { nota: [], texto: [] };
     const col = b.coluna || def.colunaPadrao;
-    (col === 'nota' ? capitulo.nota : capitulo.texto).push(def.toTeX(b, ctx), '');
+    (col === COLUNA.NOTA ? capitulo.nota : capitulo.texto).push(def.toTeX(b, ctx), '');
   }
   fecharCapitulo();
   const refs = referenciasCitadas();

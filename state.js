@@ -11,6 +11,8 @@
 // O que continua guardado no bloco é a COLUNA (a grade do .cls tem duas).
 // ============================================================================
 
+import { TIPO_LINHA_PRANCHA } from './constants.js';
+
 export const doc = {
   blocks: [],      // [{ id, tipo, dados, coluna }]
   /**
@@ -144,7 +146,7 @@ export function updateDados(id, campo, valor) {
   if (campo.startsWith('linhas.')) {
     const [, linhaId, tipo, chave] = campo.split('.');
     const item = b.dados.linhas?.find((linha) => linha.id === linhaId)?.[tipo];
-    if (!item || !['figura', 'codigo'].includes(tipo) || !Object.hasOwn(item, chave)) return false;
+    if (!item || ![TIPO_LINHA_PRANCHA.FIGURA, TIPO_LINHA_PRANCHA.CODIGO].includes(tipo) || !Object.hasOwn(item, chave)) return false;
     item[chave] = valor;
     return true;
   }

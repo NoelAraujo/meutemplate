@@ -25,8 +25,9 @@
 
 import { palavras, htmlDePalavras, analisar } from './inline.js';
 import { chavesCitadas, desambiguar, entradaABNT, chaveDeOrdem } from './bibliografia.js';
+import { CLASSE_CSS, COLUNA, MEDICAO } from './constants.js';
 
-const PX_POR_MM = 96 / 25.4;
+const PX_POR_MM = MEDICAO.PX_POR_MM;
 
 /** "12.24pt" | "38.76mm" -> px (96 dpi). */
 export function pxDe(valor) {
@@ -181,9 +182,9 @@ export function fatiaDeLinhas(base, linhas, de, ate, larguraPx) {
         const n = de + k + 1;
         return `<span class="ln">${String(n).padStart(2, ' ')}</span>  ${l}`;
       }).join('\n');
-      const classes = ['codigo'];
-      if (de === 0) classes.push('codigo-inicio');
-      if (ate === linhas.length) classes.push('codigo-fim');
+      const classes = [CLASSE_CSS.CODIGO];
+      if (de === 0) classes.push(CLASSE_CSS.CODIGO_INICIO);
+      if (ate === linhas.length) classes.push(CLASSE_CSS.CODIGO_FIM);
       // Sem quebra, a linha longa rola na horizontal dentro do cartão.
       if (base.quebra) classes.push('codigo-quebra');
       const titulo = (de === 0 && base.titulo) ? `<div class="rotulo">${base.titulo}</div>` : '';
@@ -394,7 +395,7 @@ export function paginar(doc, registry) {
     if (!def) continue;
     const col = b.coluna || def.colunaPadrao;
     const fatias = def.fatias(b, ctx);
-    (col === 'nota' ? atual.nota : atual.texto).push(...fatias);
+    (col === COLUNA.NOTA ? atual.nota : atual.texto).push(...fatias);
   }
   if (atual.cabecalho || atual.nota.length || atual.texto.length) capitulos.push(atual);
 
@@ -432,7 +433,7 @@ export function paginar(doc, registry) {
   const alturaRodape = (notas, largura) => {
     if (!notas.length) return 0;
     const html = `<div class="rodape"><div class="regua"></div>${
-      notas.map((nt) => `<div class="nota"><span class="badge">${nt.n}</span> ${nt.texto}</div>`).join('')
+      notas.map((nt) => `<div class="${CLASSE_CSS.NOTA}"><span class="badge">${nt.n}</span> ${nt.texto}</div>`).join('')
     }</div>`;
     return medir(html, largura).altura;
   };

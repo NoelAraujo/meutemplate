@@ -49,6 +49,7 @@ const DELIMITADORES = [
 
 import { htmlMatematica } from './matematica.js';
 import { RE_CITACAO, textoDaCitacaoMultipla } from './bibliografia.js';
+import { COLUNA } from './constants.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]
@@ -61,7 +62,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => (
  */
 function atributosMat(indice, origem) {
   if (!origem || !origem.id) return '';
-  return ` data-id="${esc(origem.id)}" data-campo="${esc(origem.campo || 'texto')}" data-mat="${indice}"`;
+  return ` data-id="${esc(origem.id)}" data-campo="${esc(origem.campo || COLUNA.TEXTO)}" data-mat="${indice}"`;
 }
 
 /**
