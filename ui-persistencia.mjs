@@ -1,532 +1,732 @@
 // filepath: web/ui-persistencia.mjs
 // ============================================================================
-// UI DE PERSISTÊNCIA — modais, botões e salvamento automático
+// UI DE PERSISTÊNCIA — projetos em disco, do ponto de vista de quem escreve.
 //
-// Responsabilidades:
-// - Gerenciar modais (novo, abrir, salvar como, sobrescrever, erro)
-// - Comunicação com a API do servidor
-// - Salvamento automático com debounce
-// - Detecção de conflitos com hash
-// - Estados visuais (salvando, salvo, erro)
+// O modelo que a pessoa precisa ter na cabeça é um só: "estou editando o
+// projeto X, e ele está salvo". Tudo aqui serve a isso:
 //
-// Clean Code:
-// - Funções pequenas e focadas
-// - Early returns para reduzir nesting
-// - Separação clara de responsabilidades
-// - Sem efeitos colaterais ocultos
+// - O chip da barra mostra o nome do projeto aberto e o estado do arquivo
+//   (salvo, editando…, salvando…, erro, conflito). Clicar nele abre a janela
+//   de projetos — a única porta de entrada para abrir, criar, renomear e excluir.
+// - Com um projeto aberto, cada alteração é gravada sozinha (debounce). O
+//   "salvar" (Ctrl+S) só força a gravação já; sem projeto, ele pede um nome.
+// - Nada substitui o documento da tela sem garantir que ele foi salvo ou que a
+//   pessoa aceitou descartá-lo.
+// - O servidor devolve uma revisão (hash do arquivo). Se o arquivo mudou por
+//   fora (outra aba, outro programa), o editor pergunta antes de sobrescrever.
+// - Ao recarregar a página, o último projeto volta aberto.
+//
+// Rotas: serve.py (GET/POST /api/projetos, GET/PUT/DELETE /api/projetos/{id},
+// POST /api/projetos/{id}/renomear, POST /api/exportar, GET /api/status).
 // ============================================================================
 
 import { serializar, abrir } from './projeto.mjs';
 import { blocks } from './blocks/registry.js';
+import { gerarBib, gerarTeX } from './exportar.js';
+
+const API = '/api/projetos';
+const ESPERA_AUTO_SALVAR = 1200; // ms depois da última alteração
+const CHAVE_PROJETO = 'artbook-projeto-atual'; // { id, revisao }
 
 // ---------------------------------------------------------------------------
-// Configuração
+// Estado
 // ---------------------------------------------------------------------------
 
-const API_BASE = '/api/projetos';
-const DELAY_AUTO_SALVAR = 3000; // ms
-const HASH_LOCALSTORAGE = 'artbook-ultimo-hash';
+let app = null;            // { getDoc, getCtx, carregar } vindos do app.js
+let projeto = null;        // { id, revisao } do arquivo aberto, ou null
+let ultimoSalvo = null;    // JSON do que está no disco: diz se há alteração
+let estado = 'sem-projeto';
+let detalheEstado = '';
+let timer = null;
+let salvando = null;       // Promise do salvamento em curso
+let servidorOk = true;     // false: sem servidor, ou um serve.py sem as rotas
+let motivoOffline = '';    // a mensagem que explica o servidorOk = false
+let pasta = 'projetos';    // caminho absoluto, vindo do /api/status
+const PASTA_CURTA = 'projetos'; // nas mensagens: o caminho inteiro fica no topo da janela
+let listaCache = [];
+let ordenacao = 'data';
 
-// ---------------------------------------------------------------------------
-// Estado local
-// ---------------------------------------------------------------------------
+const $ = (id) => document.getElementById(id);
+const rotaProjeto = (id) => `${API}/${encodeURIComponent(id)}`;
+const instantaneo = (doc) => JSON.stringify(serializar(doc));
+const temAlteracoes = () => !!app && instantaneo(app.getDoc()) !== ultimoSalvo;
 
-let idProjetoAtual = null;
-let hashProjetoAtual = null;
-let debounceTimer = null;
-let estaSalvando = false;
-let listaProjetosCache = [];
-let ordenacaoAtual = 'data'; // 'data' ou 'nome'
-
-// ---------------------------------------------------------------------------
-// Utilitários
-// ---------------------------------------------------------------------------
-
-/**
- * Gera hash SHA-256 de uma string.
- */
-async function hashDeString(texto) {
-  const encoder = new TextEncoder();
-  const data = encoder.encode(texto);
-  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
+/** Espelho do `_id_de_nome` do serve.py, para a prévia "será criado em…". */
+export function idDeNome(nome) {
+  return String(nome).normalize('NFKD').replace(/[̀-ͯ]/g, '')
+    .toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^[-_]+|[-_]+$/g, '').slice(0, 50);
 }
 
-/**
- * Mostra um modal.
- */
-function mostrarModal(id) {
-  const modal = document.getElementById(id);
-  if (modal) modal.hidden = false;
-}
-
-/**
- * Esconde um modal.
- */
-function esconderModal(id) {
-  const modal = document.getElementById(id);
-  if (modal) modal.hidden = true;
-}
-
-/**
- * Mostra erro em modal.
- */
-function mostrarErro(mensagem) {
-  document.getElementById('mensagem-erro').textContent = mensagem;
-  mostrarModal('modal-erro');
-}
-
-/**
- * Atualiza o status de salvamento na UI.
- */
-function atualizarStatusSalvamento(estado) {
-  const status = document.getElementById('status-salvamento');
-  if (!status) return;
-
-  status.className = 'status-salvamento';
-  status.hidden = false;
-
-  switch (estado) {
-    case 'salvando':
-      status.classList.add('salvando');
-      status.textContent = 'salvando…';
-      break;
-    case 'salvo':
-      status.classList.add('salvo');
-      status.textContent = 'salvo';
-      setTimeout(() => {
-        status.hidden = true;
-      }, 2000);
-      break;
-    case 'erro':
-      status.classList.add('erro');
-      status.textContent = 'erro ao salvar';
-      break;
-    default:
-      status.hidden = true;
-  }
-}
-
-/**
- * Faz requisição fetch com tratamento de erro.
- */
-async function fetchAPI(url, options = {}) {
+function lembrar() {
   try {
-    const resposta = await fetch(url, options);
-    if (!resposta.ok) {
-      const erro = await resposta.json();
-      throw new Error(erro.erro || `Erro ${resposta.status}`);
-    }
-    return await resposta.json();
-  } catch (e) {
-    throw new Error(e.message || 'Erro de conexão');
-  }
+    if (projeto) localStorage.setItem(CHAVE_PROJETO, JSON.stringify(projeto));
+    else localStorage.removeItem(CHAVE_PROJETO);
+  } catch { /* sem localStorage: só não reabre sozinho */ }
+}
+
+function lembrado() {
+  try { return JSON.parse(localStorage.getItem(CHAVE_PROJETO) || 'null'); } catch { return null; }
 }
 
 // ---------------------------------------------------------------------------
-// Operações de projeto
+// Servidor
 // ---------------------------------------------------------------------------
 
-/**
- * Lista todos os projetos disponíveis.
- */
-async function listarProjetos() {
-  try {
-    const dados = await fetchAPI(`${API_BASE}`);
-    return dados.projetos || [];
-  } catch (e) {
-    mostrarErro(`Erro ao listar projetos: ${e.message}`);
-    return [];
-  }
+class ErroApi extends Error {
+  constructor(mensagem, status) { super(mensagem); this.status = status; }
 }
 
-/**
- * Cria um novo projeto.
- */
-async function criarProjeto(nome) {
+/** fetch + JSON. Devolve `{ dados, revisao }`; lança ErroApi com a mensagem do servidor. */
+async function api(metodo, url, { corpo, revisao } = {}) {
+  const headers = {};
+  if (corpo !== undefined) headers['Content-Type'] = 'application/json';
+  if (revisao) headers['If-Match'] = `"${revisao}"`;
+  let resposta;
   try {
-    const dados = await fetchAPI(`${API_BASE}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ nome }),
+    resposta = await fetch(url, {
+      method: metodo,
+      headers,
+      body: corpo === undefined ? undefined : JSON.stringify(corpo),
     });
-    return dados.id;
-  } catch (e) {
-    mostrarErro(`Erro ao criar projeto: ${e.message}`);
-    return null;
+  } catch {
+    throw new ErroApi('Sem conexão com o servidor do editor. O serve.py ainda está rodando?', 0);
   }
+  let dados = null;
+  try { dados = await resposta.json(); } catch { /* corpo vazio ou HTML */ }
+  if (!resposta.ok) {
+    throw new ErroApi(dados?.erro || `Erro ${resposta.status} do servidor`, resposta.status);
+  }
+  const etag = resposta.headers.get('ETag');
+  return { dados, revisao: etag ? etag.replaceAll('"', '') : dados?.revisao ?? null };
 }
 
-/**
- * Abre um projeto do servidor.
- */
-async function abrirProjetoDoServidor(id) {
-  try {
-    const dados = await fetchAPI(`${API_BASE}/${id}`);
-    const resultado = abrir(dados, blocks);
-    
-    if (!resultado.ok) {
-      mostrarErro(`Erro ao abrir projeto: ${resultado.erros.join(', ')}`);
-      return null;
-    }
-    
-    return resultado.doc;
-  } catch (e) {
-    mostrarErro(`Erro ao abrir projeto: ${e.message}`);
-    return null;
-  }
-}
+const MENSAGEM_SERVIDOR_ANTIGO =
+  'O servidor que está rodando é de uma versão antiga e não sabe salvar projetos. '
+  + 'Pare-o (Ctrl+C no terminal dele) e rode ./web/abrir.sh de novo.';
+const MENSAGEM_SEM_SERVIDOR =
+  'O editor não conseguiu falar com o servidor. Rode ./web/abrir.sh e recarregue a página.';
 
-/**
- * Salva o projeto atual no servidor.
- */
-async function salvarProjetoNoServidor(doc, id = idProjetoAtual) {
-  if (!id) {
-    mostrarErro('Nenhum projeto aberto para salvar');
-    return false;
-  }
+// ---------------------------------------------------------------------------
+// Chip da barra
+// ---------------------------------------------------------------------------
 
-  if (estaSalvando) return false;
-  estaSalvando = true;
-  atualizarStatusSalvamento('salvando');
+const ROTULOS = {
+  'sem-projeto': 'não salvo',
+  salvo: 'salvo',
+  pendente: 'editando…',
+  salvando: 'salvando…',
+  erro: 'erro ao salvar',
+  conflito: 'conflito',
+  offline: 'sem salvar',
+};
 
-  try {
-    const projeto = serializar(doc);
-    const novoHash = await hashDeString(JSON.stringify(projeto));
+function definirEstado(novo, detalhe = '') {
+  estado = novo;
+  detalheEstado = detalhe;
+  const el = $('status-salvamento');
+  el.dataset.estado = novo;
+  // Documento vazio e sem projeto: não há o que salvar, não há o que avisar.
+  const vazio = novo === 'sem-projeto' && !app?.getDoc().blocks.length;
+  el.textContent = vazio ? '' : ROTULOS[novo];
+  $('projeto-nome').textContent = projeto ? projeto.id : 'sem projeto';
 
-    // Detectar conflito
-    if (hashProjetoAtual && hashProjetoAtual !== novoHash) {
-      const hashAnterior = localStorage.getItem(HASH_LOCALSTORAGE);
-      if (hashAnterior && hashAnterior !== hashProjetoAtual) {
-        mostrarErro('Conflito: o projeto foi alterado externamente. Abra novamente para ver as mudanças.');
-        atualizarStatusSalvamento('erro');
-        return false;
-      }
-    }
-
-    await fetchAPI(`${API_BASE}/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(projeto),
-    });
-
-    hashProjetoAtual = novoHash;
-    localStorage.setItem(HASH_LOCALSTORAGE, novoHash);
-    atualizarStatusSalvamento('salvo');
-    return true;
-  } catch (e) {
-    mostrarErro(`Erro ao salvar: ${e.message}`);
-    atualizarStatusSalvamento('erro');
-    return false;
-  } finally {
-    estaSalvando = false;
-  }
-}
-
-/**
- * Salva o projeto como um novo nome.
- */
-async function salvarProjetoComo(doc, nome) {
-  try {
-    const id = await criarProjeto(nome);
-    if (!id) return false;
-
-    const projeto = serializar(doc);
-    await fetchAPI(`${API_BASE}/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(projeto),
-    });
-
-    idProjetoAtual = id;
-    const hash = await hashDeString(JSON.stringify(projeto));
-    hashProjetoAtual = hash;
-    localStorage.setItem(HASH_LOCALSTORAGE, hash);
-
-    atualizarStatusSalvamento('salvo');
-    return true;
-  } catch (e) {
-    mostrarErro(`Erro ao salvar como: ${e.message}`);
-    return false;
-  }
-}
-
-/**
- * Deleta um projeto.
- */
-async function deletarProjeto(id) {
-  try {
-    await fetchAPI(`${API_BASE}/${id}`, { method: 'DELETE' });
-    return true;
-  } catch (e) {
-    mostrarErro(`Erro ao deletar projeto: ${e.message}`);
-    return false;
-  }
+  const onde = projeto ? `${pasta}/${projeto.id}/projeto.json` : '';
+  const dicas = {
+    'sem-projeto': 'Este documento ainda não está em nenhum projeto. Use "salvar" para dar um nome a ele.',
+    salvo: `Salvo em ${onde}`,
+    pendente: 'Alterações serão salvas em instantes.',
+    salvando: `Gravando ${onde}…`,
+    erro: `Não foi possível salvar: ${detalhe}`,
+    conflito: 'O arquivo mudou fora do editor. Clique em "salvar" para decidir.',
+    offline: motivoOffline,
+  };
+  $('projeto-chip').title = `${dicas[novo]}\n\nClique para abrir a janela de projetos (Ctrl+O).`;
 }
 
 // ---------------------------------------------------------------------------
-// Salvamento automático com debounce
+// Janelas (modais)
 // ---------------------------------------------------------------------------
 
-/**
- * Agenda salvamento automático com debounce.
- */
-function agendarAutoSalvar(doc) {
-  if (debounceTimer) {
-    clearTimeout(debounceTimer);
-  }
+/** Janelas abertas, da de baixo para a de cima. Esc fecha a do topo. */
+const pilha = [];
 
-  debounceTimer = setTimeout(async () => {
-    if (idProjetoAtual) {
-      await salvarProjetoNoServidor(doc);
+function abrirModal(id, aoFechar = null) {
+  if (pilha.some((m) => m.id === id)) return;
+  $(id).hidden = false;
+  pilha.push({ id, aoFechar, foco: document.activeElement });
+}
+
+function fecharModal(id) {
+  const i = pilha.findIndex((m) => m.id === id);
+  if (i < 0) return;
+  const [m] = pilha.splice(i, 1);
+  $(id).hidden = true;
+  if (m.foco && document.contains(m.foco)) m.foco.focus?.();
+}
+
+function fecharTopo() {
+  const m = pilha.at(-1);
+  if (!m) return;
+  if (m.aoFechar) m.aoFechar(); else fecharModal(m.id);
+}
+
+/**
+ * Pergunta com botões. `botoes[0]` é a resposta de cancelar (Esc, clique fora).
+ * @param {{titulo: string, texto: string, botoes: {valor: any, rotulo: string, principal?: boolean, perigo?: boolean}[]}} p
+ */
+function confirmar({ titulo, texto, botoes }) {
+  return new Promise((resolver) => {
+    $('confirmar-titulo').textContent = titulo;
+    $('confirmar-texto').textContent = texto;
+    const caixa = $('confirmar-botoes');
+    caixa.replaceChildren();
+    const fim = (valor) => { fecharModal('modal-confirmar'); resolver(valor); };
+    let foco = null;
+    for (const b of botoes) {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.textContent = b.rotulo;
+      if (b.principal) el.classList.add('principal');
+      if (b.perigo) el.classList.add('perigo');
+      el.addEventListener('click', () => fim(b.valor));
+      caixa.append(el);
+      if (b.principal || b.perigo || !foco) foco = el;
     }
-  }, DELAY_AUTO_SALVAR);
-}
-
-/**
- * Cancela o salvamento automático pendente.
- */
-function cancelarAutoSalvar() {
-  if (debounceTimer) {
-    clearTimeout(debounceTimer);
-    debounceTimer = null;
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Renderização da lista de projetos
-// ---------------------------------------------------------------------------
-
-/**
- * Renderiza a lista de projetos no modal de abrir.
- */
-async function renderizarListaProjetos() {
-  const container = document.getElementById('lista-projetos-abrir');
-  if (!container) return;
-
-  container.innerHTML = '<p class="dica">Carregando projetos…</p>';
-
-  const projetos = await listarProjetos();
-  listaProjetosCache = projetos;
-
-  if (projetos.length === 0) {
-    container.innerHTML = `
-      <div class="card-projeto-vazio">
-        <div class="card-projeto-vazio-icone">📁</div>
-        <p>Nenhum projeto encontrado.</p>
-        <p style="font-size: 12px; margin-top: 8px;">Crie um novo projeto para começar.</p>
-      </div>
-    `;
-    return;
-  }
-
-  aplicarFiltrosERenderizar();
-}
-
-/**
- * Aplica filtros e ordenação e renderiza a lista.
- */
-function aplicarFiltrosERenderizar() {
-  const container = document.getElementById('lista-projetos-abrir');
-  const busca = document.getElementById('busca-projetos')?.value.toLowerCase() || '';
-  
-  let projetosFiltrados = listaProjetosCache.filter((proj) => 
-    proj.nome.toLowerCase().includes(busca) || 
-    proj.id.toLowerCase().includes(busca)
-  );
-
-  // Ordenar
-  projetosFiltrados.sort((a, b) => {
-    if (ordenacaoAtual === 'data') {
-      return b.modificado - a.modificado; // Mais recente primeiro
-    } else {
-      return a.nome.localeCompare(b.nome);
-    }
+    abrirModal('modal-confirmar', () => fim(botoes[0].valor));
+    foco.focus();
   });
-
-  container.innerHTML = '';
-
-  for (const proj of projetosFiltrados) {
-    const data = new Date(proj.modificado * 1000);
-    const dataFormatada = data.toLocaleDateString('pt-BR', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    });
-    const horaFormatada = data.toLocaleTimeString('pt-BR', {
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-
-    const card = document.createElement('div');
-    card.className = 'card-projeto';
-    card.innerHTML = `
-      <div class="card-projeto-cabecalho">
-        <div class="card-projeto-icone">📄</div>
-        <div class="card-projeto-titulo">
-          <div class="card-projeto-nome" title="${proj.nome}">${proj.nome}</div>
-          <div class="card-projeto-id">${proj.id}</div>
-        </div>
-      </div>
-      <div class="card-projeto-meta">
-        <div class="card-projeto-meta-item">
-          <span class="card-projeto-meta-icone">📅</span>
-          <span>${dataFormatada} às ${horaFormatada}</span>
-        </div>
-        <div class="card-projeto-meta-item">
-          <span class="card-projeto-meta-icone">🔢</span>
-          <span>Versão ${proj.versao}</span>
-        </div>
-      </div>
-      <div class="card-projeto-acoes">
-        <button class="card-projeto-botao abrir" data-id="${proj.id}">Abrir</button>
-        <button class="card-projeto-botao deletar" data-id="${proj.id}">Deletar</button>
-      </div>
-    `;
-
-    card.addEventListener('click', (e) => {
-      if (e.target.classList.contains('abrir')) {
-        e.stopPropagation();
-        handleAbrirProjeto(proj.id);
-      } else if (e.target.classList.contains('deletar')) {
-        e.stopPropagation();
-        handleDeletarProjeto(proj.id, proj.nome);
-      } else {
-        // Clicar no card abre o projeto
-        handleAbrirProjeto(proj.id);
-      }
-    });
-
-    container.appendChild(card);
-  }
-
-  if (projetosFiltrados.length === 0) {
-    container.innerHTML = `
-      <div class="card-projeto-vazio">
-        <div class="card-projeto-vazio-icone">🔍</div>
-        <p>Nenhum projeto encontrado com "${busca}".</p>
-      </div>
-    `;
-  }
 }
 
-// ---------------------------------------------------------------------------
-// Handlers de eventos
-// ---------------------------------------------------------------------------
+const avisar = (titulo, texto) => confirmar({ titulo, texto, botoes: [{ valor: true, rotulo: 'ok', principal: true }] });
 
-/**
- * Handler para criar novo projeto.
- */
-async function handleNovoProjeto() {
-  const input = document.getElementById('nome-projeto');
-  const nome = input.value.trim();
-
-  if (!nome) {
-    mostrarErro('Digite um nome para o projeto');
-    return;
-  }
-
-  const id = await criarProjeto(nome);
-  if (!id) return;
-
-  idProjetoAtual = id;
-  hashProjetoAtual = null;
-  localStorage.removeItem(HASH_LOCALSTORAGE);
-
-  esconderModal('modal-novo-projeto');
-  input.value = '';
-
-  // Notificar o app.js para limpar o documento
-  window.dispatchEvent(new CustomEvent('projeto-novo', { detail: { id } }));
+let timerAviso = null;
+/** Mensagem curta no rodapé, que some sozinha. Para o que não pede decisão. */
+function avisoRapido(texto) {
+  const el = $('aviso-rapido');
+  el.textContent = texto;
+  el.hidden = false;
+  clearTimeout(timerAviso);
+  timerAviso = setTimeout(() => { el.hidden = true; }, 2800);
 }
 
 /**
- * Handler para abrir projeto.
+ * Janela de nome (novo projeto, salvar como, renomear). `executar(nome, marcada)`
+ * faz o trabalho; se lançar, a mensagem aparece DENTRO da janela, que continua
+ * aberta para a pessoa corrigir o nome. Resolve com o retorno de `executar`, ou
+ * null se cancelar.
  */
-async function handleAbrirProjeto(id) {
-  const doc = await abrirProjetoDoServidor(id);
-  if (!doc) return;
+function pedirNome({ titulo, botao, inicial = '', previa, opcao = null, executar }) {
+  return new Promise((resolver) => {
+    const form = $('form-nome');
+    const campo = $('nome-campo');
+    const erro = $('nome-erro');
+    const caixa = $('nome-copiar');
+    const rotuloOpcao = $('nome-opcao');
+    const confirmarBtn = $('nome-confirmar');
 
-  idProjetoAtual = id;
-  const projeto = serializar(doc);
-  hashProjetoAtual = await hashDeString(JSON.stringify(projeto));
-  localStorage.setItem(HASH_LOCALSTORAGE, hashProjetoAtual);
-
-  esconderModal('modal-abrir-projeto');
-
-  // Notificar o app.js para carregar o documento
-  window.dispatchEvent(new CustomEvent('projeto-aberto', { detail: { id, doc } }));
-}
-
-/**
- * Handler para deletar projeto.
- */
-async function handleDeletarProjeto(id, nome) {
-  if (!confirm(`Tem certeza que deseja deletar o projeto "${nome}"? Esta ação não pode ser desfeita.`)) {
-    return;
-  }
-
-  const sucesso = await deletarProjeto(id);
-  if (sucesso) {
-    // Remover da cache e re-renderizar
-    listaProjetosCache = listaProjetosCache.filter((p) => p.id !== id);
-    aplicarFiltrosERenderizar();
-  }
-}
-
-/**
- * Handler para salvar projeto.
- */
-async function handleSalvarProjeto(doc) {
-  if (!idProjetoAtual) {
-    // Se não tem projeto aberto, abre modal de salvar como
-    mostrarModal('modal-salvar-como');
-    return;
-  }
-
-  await salvarProjetoNoServidor(doc);
-}
-
-/**
- * Handler para salvar como.
- */
-async function handleSalvarComo(doc) {
-  const input = document.getElementById('nome-salvar-como');
-  const nome = input.value.trim();
-
-  if (!nome) {
-    mostrarErro('Digite um nome para o projeto');
-    return;
-  }
-
-  const sucesso = await salvarProjetoComo(doc, nome);
-  if (sucesso) {
-    esconderModal('modal-salvar-como');
-    input.value = '';
-  }
-}
-
-/**
- * Handler para exportar LaTeX.
- */
-async function handleExportarLatex(doc, ctx) {
-  if (!idProjetoAtual) {
-    mostrarErro('Salve o projeto antes de exportar');
-    return;
-  }
-
-  try {
-    const dados = await fetchAPI(`${API_BASE}/${idProjetoAtual}/export`);
-    if (dados.erro) {
-      mostrarErro(dados.erro);
-      return;
+    $('nome-titulo').textContent = titulo;
+    confirmarBtn.textContent = botao;
+    campo.value = inicial;
+    erro.hidden = true;
+    rotuloOpcao.hidden = !opcao;
+    if (opcao) {
+      rotuloOpcao.lastChild.textContent = ` ${opcao.rotulo}`;
+      caixa.checked = opcao.marcada;
     }
 
-    // TODO: Baixar o arquivo ZIP
-    mostrarErro('Exportação ainda não implementada no frontend');
+    const atualizar = () => {
+      const id = idDeNome(campo.value);
+      $('nome-previa').textContent = id ? previa(id, caixa.checked) : 'Use ao menos uma letra ou número.';
+      confirmarBtn.disabled = !id;
+    };
+    const fim = (valor) => {
+      form.onsubmit = null;
+      fecharModal('modal-nome');
+      resolver(valor);
+    };
+
+    campo.oninput = atualizar;
+    caixa.onchange = atualizar;
+    $('nome-cancelar').onclick = () => fim(null);
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      if (!idDeNome(campo.value)) return;
+      confirmarBtn.disabled = true;
+      erro.hidden = true;
+      try {
+        fim(await executar(campo.value.trim(), caixa.checked));
+      } catch (falha) {
+        erro.textContent = falha.message;
+        erro.hidden = false;
+        confirmarBtn.disabled = false;
+        campo.focus();
+        campo.select();
+      }
+    };
+
+    atualizar();
+    abrirModal('modal-nome', () => fim(null));
+    campo.focus();
+    campo.select();
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Salvar
+// ---------------------------------------------------------------------------
+
+/**
+ * Chamado a cada renderização do app.js. Só agenda gravação quando o documento
+ * de fato difere do que está no disco (selecionar um bloco ou dar zoom não conta).
+ */
+export function agendarAutoSalvar() {
+  if (!app) return;
+  if (!projeto) { definirEstado(servidorOk ? 'sem-projeto' : 'offline'); return; }
+  if (estado === 'conflito' || estado === 'salvando') return;
+  if (!temAlteracoes()) {
+    if (estado === 'pendente') definirEstado('salvo');
+    return;
+  }
+  definirEstado('pendente');
+  clearTimeout(timer);
+  timer = setTimeout(() => { salvarAgora(); }, ESPERA_AUTO_SALVAR);
+}
+
+/**
+ * Grava o projeto aberto já. `forcar` ignora a revisão (sobrescreve o disco).
+ * `perguntar: false` deixa o conflito só no estado, para quem chama decidir
+ * (sem abrir uma janela por cima de outra).
+ */
+async function salvarAgora({ forcar = false, perguntar = true } = {}) {
+  clearTimeout(timer);
+  timer = null;
+  if (!projeto) return false;
+  if (salvando) {
+    await salvando;
+    if (!temAlteracoes() && !forcar) return true;
+  }
+
+  const conteudo = serializar(app.getDoc());
+  const texto = JSON.stringify(conteudo);
+  if (!forcar && texto === ultimoSalvo) {
+    definirEstado('salvo');
+    return true;
+  }
+
+  definirEstado('salvando');
+  const alvo = projeto;
+  salvando = (async () => {
+    try {
+      const { revisao } = await api('PUT', rotaProjeto(alvo.id), {
+        corpo: conteudo,
+        revisao: forcar ? null : alvo.revisao,
+      });
+      if (projeto !== alvo) return true; // trocou de projeto no meio do caminho
+      projeto.revisao = revisao;
+      ultimoSalvo = texto;
+      lembrar();
+      definirEstado('salvo');
+      return true;
+    } catch (e) {
+      if (projeto !== alvo) return false;
+      if (e.status === 409) {
+        definirEstado('conflito');
+        if (perguntar) resolverConflito();
+      } else {
+        definirEstado('erro', e.message);
+        avisoRapido(`Não foi possível salvar: ${e.message}`);
+      }
+      return false;
+    } finally {
+      salvando = null;
+    }
+  })();
+  const ok = await salvando;
+  // Editou enquanto gravava? Agenda a próxima rodada.
+  if (ok && projeto === alvo && temAlteracoes()) agendarAutoSalvar();
+  return ok;
+}
+
+async function resolverConflito() {
+  const id = projeto.id;
+  const escolha = await confirmar({
+    titulo: 'O arquivo mudou fora do editor',
+    texto: `${PASTA_CURTA}/${id}/projeto.json foi alterado (por outra aba ou outro programa) depois que você o abriu. `
+      + 'O salvamento automático está pausado até você decidir.',
+    botoes: [
+      { valor: 'depois', rotulo: 'agora não' },
+      { valor: 'disco', rotulo: 'usar a do disco' },
+      { valor: 'minha', rotulo: 'manter a minha', principal: true },
+    ],
+  });
+  if (projeto?.id !== id) return;
+  if (escolha === 'disco') await abrirProjeto(id, { semGuarda: true });
+  else if (escolha === 'minha') await salvarAgora({ forcar: true });
+}
+
+/** Botão "salvar" / Ctrl+S. */
+async function salvar() {
+  if (!servidorOk) { await avisar('Não dá para salvar agora', motivoOffline); return; }
+  if (!projeto) { await salvarComo(); return; }
+  if (estado === 'conflito') { await resolverConflito(); return; }
+  if (await salvarAgora()) avisoRapido(`Salvo em ${projeto.id}/projeto.json`);
+  else if (estado === 'erro') await avisar('Não foi possível salvar', detalheEstado);
+}
+
+/** Cria um projeto com o documento da tela. Resolve true se salvou. */
+async function salvarComo() {
+  if (!servidorOk) { await avisar('Não dá para salvar agora', motivoOffline); return false; }
+  const doc = app.getDoc();
+  const id = await pedirNome({
+    titulo: projeto ? `Salvar “${projeto.id}” como…` : 'Salvar como projeto',
+    botao: 'salvar',
+    inicial: projeto ? `${projeto.id}-copia` : '',
+    previa: (id) => `Será salvo em ${PASTA_CURTA}/${id}/projeto.json`,
+    executar: async (nome) => {
+      const conteudo = serializar(doc);
+      const { dados } = await api('POST', API, { corpo: { nome, projeto: conteudo } });
+      clearTimeout(timer);
+      projeto = { id: dados.id, revisao: dados.revisao };
+      ultimoSalvo = JSON.stringify(conteudo);
+      lembrar();
+      definirEstado('salvo');
+      return dados.id;
+    },
+  });
+  if (!id) return false;
+  avisoRapido(`Salvo como “${id}”`);
+  if (!$('modal-projetos').hidden) await carregarLista();
+  return true;
+}
+
+// ---------------------------------------------------------------------------
+// Trocar de documento
+// ---------------------------------------------------------------------------
+
+/**
+ * Antes de substituir o documento da tela: grava o projeto aberto, ou pergunta
+ * o que fazer com um documento que não está em projeto nenhum.
+ */
+async function podeTrocarDocumento() {
+  const doc = app.getDoc();
+  if (projeto) {
+    if (!temAlteracoes() || await salvarAgora({ perguntar: false })) return true;
+    return confirmar({
+      titulo: 'Não foi possível salvar',
+      texto: `As últimas alterações em “${projeto.id}” não foram gravadas no disco (${detalheEstado || 'conflito'}). `
+        + 'Se continuar, elas serão perdidas.',
+      botoes: [
+        { valor: false, rotulo: 'cancelar' },
+        { valor: true, rotulo: 'descartar e continuar', perigo: true },
+      ],
+    });
+  }
+  if (!doc.blocks.length) return true;
+  const escolha = await confirmar({
+    titulo: 'Guardar o documento atual?',
+    texto: `O documento na tela (${doc.blocks.length} ${doc.blocks.length === 1 ? 'bloco' : 'blocos'}) `
+      + 'não está salvo em nenhum projeto. Se continuar sem salvar, ele será substituído.',
+    botoes: [
+      { valor: 'cancelar', rotulo: 'cancelar' },
+      { valor: 'descartar', rotulo: 'descartar', perigo: true },
+      { valor: 'salvar', rotulo: 'salvar como projeto…', principal: true },
+    ],
+  });
+  if (escolha === 'descartar') return true;
+  if (escolha === 'salvar') return salvarComo();
+  return false;
+}
+
+/** Abre um projeto do disco. Se o arquivo estiver com problema, nada muda na tela. */
+async function abrirProjeto(id, { semGuarda = false } = {}) {
+  if (projeto?.id === id && !semGuarda) {
+    fecharModal('modal-projetos');
+    return true;
+  }
+  if (!semGuarda && !(await podeTrocarDocumento())) return false;
+
+  let resposta;
+  try {
+    resposta = await api('GET', rotaProjeto(id));
   } catch (e) {
-    mostrarErro(`Erro ao exportar: ${e.message}`);
+    await avisar(`Não foi possível abrir “${id}”`, e.message);
+    return false;
+  }
+  const r = abrir(resposta.dados, blocks);
+  if (!r.ok) {
+    await avisar(`“${id}” tem problemas`,
+      `${PASTA_CURTA}/${id}/projeto.json não pôde ser aberto: ${r.erros.join('; ')}. O documento da tela não foi alterado.`);
+    return false;
+  }
+
+  clearTimeout(timer);
+  projeto = { id, revisao: resposta.revisao };
+  // Antes de carregar: o carregar() renderiza, e a renderização compara com isto.
+  ultimoSalvo = instantaneo(r.doc);
+  lembrar();
+  app.carregar(r.doc);
+  definirEstado('salvo');
+  fecharModal('modal-projetos');
+  avisoRapido(`“${id}” aberto`);
+  return true;
+}
+
+async function novoProjeto() {
+  if (!servidorOk) { await avisar('Não dá para criar projetos agora', motivoOffline); return; }
+  const doc = app.getDoc();
+  const n = doc.blocks.length;
+  const id = await pedirNome({
+    titulo: 'Novo projeto',
+    botao: 'criar',
+    // Sem projeto aberto, o caso comum é "quero salvar o que já escrevi".
+    opcao: n ? { rotulo: `levar os ${n} ${n === 1 ? 'bloco' : 'blocos'} da tela`, marcada: !projeto } : null,
+    previa: (id, copiar) => {
+      const onde = `Será criado em ${PASTA_CURTA}/${id}/`;
+      if (!n || copiar) return onde;
+      return projeto
+        ? `${onde} — começa vazio; “${projeto.id}” fica salvo como está.`
+        : `${onde} — começa vazio; o documento da tela, que não está salvo, será descartado.`;
+    },
+    executar: async (nome, copiar) => {
+      // Grava o projeto aberto antes de sair dele.
+      if (projeto && temAlteracoes() && !(await salvarAgora({ perguntar: false }))) {
+        throw new Error(`Não foi possível salvar “${projeto.id}” antes de criar o novo: ${detalheEstado || 'conflito'}.`);
+      }
+      const novo = copiar ? app.getDoc() : { blocks: [], literal: false, nocite: false };
+      const conteudo = serializar(novo);
+      const { dados } = await api('POST', API, { corpo: { nome, projeto: conteudo } });
+      clearTimeout(timer);
+      projeto = { id: dados.id, revisao: dados.revisao };
+      ultimoSalvo = JSON.stringify(conteudo);
+      lembrar();
+      if (!copiar) app.carregar(novo);
+      definirEstado('salvo');
+      return dados.id;
+    },
+  });
+  if (!id) return;
+  fecharModal('modal-projetos');
+  avisoRapido(`Projeto “${id}” criado`);
+}
+
+// ---------------------------------------------------------------------------
+// Janela de projetos
+// ---------------------------------------------------------------------------
+
+async function abrirJanelaProjetos() {
+  abrirModal('modal-projetos');
+  $('busca-projetos').value = '';
+  $('projetos-pasta').textContent = pasta;
+  const aviso = $('projetos-aviso');
+  aviso.hidden = servidorOk;
+  aviso.textContent = servidorOk ? '' : motivoOffline;
+  $('projetos-novo').disabled = !servidorOk;
+  $('projetos-salvar-como').disabled = !servidorOk || !app.getDoc().blocks.length;
+  await carregarLista();
+  if (!$('modal-projetos').hidden) $('busca-projetos').focus();
+}
+
+async function carregarLista() {
+  const lista = $('lista-projetos');
+  lista.replaceChildren(estadoVazio('Carregando…'));
+  if (!servidorOk) { lista.replaceChildren(); return; }
+  try {
+    const { dados } = await api('GET', API);
+    listaCache = dados?.projetos || [];
+  } catch (e) {
+    lista.replaceChildren(estadoVazio(e.message));
+    return;
+  }
+  desenharLista();
+}
+
+function estadoVazio(texto, dica = '') {
+  const el = document.createElement('div');
+  el.className = 'projetos-vazio';
+  el.textContent = texto;
+  if (dica) {
+    const p = document.createElement('small');
+    p.textContent = dica;
+    el.append(p);
+  }
+  return el;
+}
+
+function quando(segundos) {
+  const data = new Date(segundos * 1000);
+  const min = Math.round((Date.now() - data) / 60000);
+  if (min < 1) return 'agora';
+  if (min < 60) return `há ${min} min`;
+  if (min < 24 * 60) return `há ${Math.round(min / 60)} h`;
+  if (min < 48 * 60) return 'ontem';
+  return data.toLocaleDateString('pt-BR');
+}
+
+function desenharLista() {
+  const lista = $('lista-projetos');
+  const busca = $('busca-projetos').value.trim().toLowerCase();
+  const itens = listaCache
+    .filter((p) => p.id.toLowerCase().includes(busca))
+    .sort((a, b) => (ordenacao === 'data' ? b.modificado - a.modificado : a.id.localeCompare(b.id)));
+
+  if (!listaCache.length) {
+    lista.replaceChildren(estadoVazio('Nenhum projeto ainda.',
+      'Crie um com “+ novo projeto” ou guarde o que está na tela com “salvar documento atual como…”.'));
+    return;
+  }
+  if (!itens.length) {
+    lista.replaceChildren(estadoVazio(`Nenhum projeto com “${busca}”.`));
+    return;
+  }
+  lista.replaceChildren(...itens.map(cartao));
+}
+
+function cartao(p) {
+  const atual = projeto?.id === p.id;
+  const el = document.createElement('div');
+  el.className = 'card-projeto' + (atual ? ' atual' : '');
+  el.setAttribute('role', 'listitem');
+
+  const abrirBtn = document.createElement('button');
+  abrirBtn.type = 'button';
+  abrirBtn.className = 'card-projeto-abrir';
+  abrirBtn.title = atual ? 'Este é o projeto aberto' : `Abrir “${p.id}”`;
+  const nome = document.createElement('span');
+  nome.className = 'card-projeto-nome';
+  nome.textContent = p.id;
+  const meta = document.createElement('span');
+  meta.className = 'card-projeto-meta';
+  meta.textContent = `${p.blocos ?? 0} ${p.blocos === 1 ? 'bloco' : 'blocos'} · editado ${quando(p.modificado)}`;
+  abrirBtn.append(nome, meta);
+  if (atual) {
+    const selo = document.createElement('span');
+    selo.className = 'card-projeto-selo';
+    selo.textContent = 'aberto';
+    abrirBtn.append(selo);
+  }
+  abrirBtn.addEventListener('click', () => abrirProjeto(p.id));
+
+  const acoes = document.createElement('div');
+  acoes.className = 'card-projeto-acoes';
+  const renomearBtn = document.createElement('button');
+  renomearBtn.type = 'button';
+  renomearBtn.textContent = 'renomear';
+  renomearBtn.addEventListener('click', () => renomear(p));
+  const excluirBtn = document.createElement('button');
+  excluirBtn.type = 'button';
+  excluirBtn.className = 'perigo';
+  excluirBtn.textContent = 'excluir';
+  excluirBtn.addEventListener('click', () => excluir(p));
+  acoes.append(renomearBtn, excluirBtn);
+
+  el.append(abrirBtn, acoes);
+  return el;
+}
+
+async function renomear(p) {
+  const novoId = await pedirNome({
+    titulo: `Renomear “${p.id}”`,
+    botao: 'renomear',
+    inicial: p.id,
+    previa: (id) => `A pasta passa a ser ${PASTA_CURTA}/${id}/`,
+    executar: async (nome) => {
+      // Grava o que estiver pendente antes de a pasta mudar de nome.
+      if (projeto?.id === p.id && temAlteracoes() && !(await salvarAgora({ perguntar: false }))) {
+        throw new Error(`Salve “${p.id}” antes de renomear: ${detalheEstado || 'o arquivo mudou fora do editor'}.`);
+      }
+      const { dados } = await api('POST', `${rotaProjeto(p.id)}/renomear`, { corpo: { nome } });
+      return dados.id;
+    },
+  });
+  if (!novoId) return;
+  if (projeto?.id === p.id) {
+    projeto.id = novoId;
+    lembrar();
+    definirEstado(estado, detalheEstado);
+  }
+  avisoRapido(`Renomeado para “${novoId}”`);
+  await carregarLista();
+}
+
+async function excluir(p) {
+  const ok = await confirmar({
+    titulo: `Excluir “${p.id}”?`,
+    texto: `A pasta ${PASTA_CURTA}/${p.id}/ será apagada do disco, com o projeto.json e a cópia de segurança. `
+      + 'Isto não pode ser desfeito.'
+      + (projeto?.id === p.id ? ' O documento continua na tela, mas sem projeto.' : ''),
+    botoes: [
+      { valor: false, rotulo: 'cancelar' },
+      { valor: true, rotulo: 'excluir', perigo: true },
+    ],
+  });
+  if (!ok) return;
+  try {
+    await api('DELETE', rotaProjeto(p.id));
+  } catch (e) {
+    await avisar(`Não foi possível excluir “${p.id}”`, e.message);
+    return;
+  }
+  if (projeto?.id === p.id) {
+    clearTimeout(timer);
+    projeto = null;
+    ultimoSalvo = null;
+    lembrar();
+    definirEstado('sem-projeto');
+  }
+  avisoRapido(`“${p.id}” excluído`);
+  await carregarLista();
+}
+
+// ---------------------------------------------------------------------------
+// Exportar
+// ---------------------------------------------------------------------------
+
+/**
+ * Pacote LaTeX (.zip): o .tex e o .bib saem do mesmo código dos botões ".tex" e
+ * ".bib"; o servidor junta artbook.cls, fontes e as imagens que o .tex usa.
+ * Não precisa de projeto salvo: exporta o que está na tela.
+ */
+async function exportarLatex() {
+  if (!servidorOk) { await avisar('Não dá para exportar agora', motivoOffline); return; }
+  const doc = app.getDoc();
+  if (!doc.blocks.length) { await avisar('Nada para exportar', 'O documento está vazio.'); return; }
+  const nome = projeto?.id || 'capitulo';
+  const botao = $('exportar-latex');
+  botao.disabled = true;
+  try {
+    let resposta;
+    try {
+      resposta = await fetch('/api/exportar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nome, tex: gerarTeX(doc, app.getCtx().numeros), bib: gerarBib(doc) }),
+      });
+    } catch {
+      throw new Error('Sem conexão com o servidor do editor.');
+    }
+    if (!resposta.ok) {
+      const erro = await resposta.json().catch(() => null);
+      throw new Error(erro?.erro || `Erro ${resposta.status} do servidor`);
+    }
+    const faltando = JSON.parse(resposta.headers.get('X-Artbook-Faltando') || '[]');
+    const url = URL.createObjectURL(await resposta.blob());
+    const link = Object.assign(document.createElement('a'), { href: url, download: `${nome}.zip` });
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+
+    if (faltando.length) {
+      await avisar('Pacote baixado, mas faltam imagens',
+        `O .tex usa ${faltando.length === 1 ? 'uma imagem que não existe' : 'imagens que não existem'} `
+        + `na pasta do livro: ${faltando.join(', ')}. O LaTeX vai reclamar até elas serem colocadas no pacote.`);
+    } else {
+      avisoRapido(`${nome}.zip baixado — descompacte e rode xelatex capitulo.tex`);
+    }
+  } catch (e) {
+    await avisar('Não foi possível exportar', e.message);
+  } finally {
+    botao.disabled = false;
   }
 }
 
@@ -534,155 +734,123 @@ async function handleExportarLatex(doc, ctx) {
 // Inicialização
 // ---------------------------------------------------------------------------
 
-/**
- * Inicializa a UI de persistência.
- */
-export function inicializarPersistencia(getDoc, getCtx) {
-  // Botão: novo projeto
-  document.getElementById('novo-projeto')?.addEventListener('click', () => {
-    mostrarModal('modal-novo-projeto');
-    document.getElementById('nome-projeto').focus();
-  });
+/** Ao recarregar a página, reabre o projeto em que a pessoa estava. */
+async function restaurarUltimoProjeto() {
+  const anterior = lembrado();
+  if (!anterior?.id) { definirEstado('sem-projeto'); return; }
+  let resposta;
+  try {
+    resposta = await api('GET', rotaProjeto(anterior.id));
+  } catch {
+    projeto = null;
+    lembrar();
+    definirEstado('sem-projeto');
+    avisoRapido(`O projeto “${anterior.id}” não está mais na pasta de projetos`);
+    return;
+  }
+  const r = abrir(resposta.dados, blocks);
+  if (!r.ok) { projeto = null; lembrar(); definirEstado('sem-projeto'); return; }
 
-  // Botão: abrir projeto
-  document.getElementById('abrir-projeto')?.addEventListener('click', async () => {
-    mostrarModal('modal-abrir-projeto');
-    await renderizarListaProjetos();
-  });
+  if (resposta.revisao === anterior.revisao) {
+    // O disco está como a gente deixou: o que está na tela (localStorage) é o
+    // mais novo — pode ter edições dos últimos segundos antes de fechar a aba.
+    projeto = { id: anterior.id, revisao: resposta.revisao };
+    ultimoSalvo = instantaneo(r.doc);
+    definirEstado('salvo');
+    agendarAutoSalvar();
+    return;
+  }
+  // O arquivo mudou desde a última vez: o disco manda.
+  projeto = { id: anterior.id, revisao: resposta.revisao };
+  ultimoSalvo = instantaneo(r.doc);
+  lembrar();
+  app.carregar(r.doc);
+  definirEstado('salvo');
+}
 
-  // Botão: salvar projeto
-  document.getElementById('salvar-projeto')?.addEventListener('click', () => {
-    const doc = getDoc();
-    handleSalvarProjeto(doc);
-  });
+function ligarEventos() {
+  $('projeto-chip').addEventListener('click', abrirJanelaProjetos);
+  $('salvar-projeto').addEventListener('click', salvar);
+  $('exportar-latex').addEventListener('click', exportarLatex);
 
-  // Botão: exportar LaTeX
-  document.getElementById('exportar-latex')?.addEventListener('click', () => {
-    const doc = getDoc();
-    const ctx = getCtx();
-    handleExportarLatex(doc, ctx);
-  });
-
-  // Modal: novo projeto
-  document.getElementById('novo-cancelar')?.addEventListener('click', () => {
-    esconderModal('modal-novo-projeto');
-    document.getElementById('nome-projeto').value = '';
-  });
-
-  document.getElementById('novo-confirmar')?.addEventListener('click', () => {
-    handleNovoProjeto();
-  });
-
-  document.getElementById('nome-projeto')?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') handleNovoProjeto();
-    if (e.key === 'Escape') {
-      esconderModal('modal-novo-projeto');
-      document.getElementById('nome-projeto').value = '';
-    }
-  });
-
-  // Modal: abrir projeto
-  document.getElementById('abrir-cancelar')?.addEventListener('click', () => {
-    esconderModal('modal-abrir-projeto');
-  });
-
-  // Busca de projetos
-  document.getElementById('busca-projetos')?.addEventListener('input', () => {
-    aplicarFiltrosERenderizar();
-  });
-
-  // Ordenação de projetos
-  document.getElementById('ordenar-data')?.addEventListener('click', () => {
-    ordenacaoAtual = 'data';
-    document.querySelectorAll('.filtro-botao').forEach((btn) => btn.classList.remove('ativo'));
-    document.getElementById('ordenar-data').classList.add('ativo');
-    aplicarFiltrosERenderizar();
-  });
-
-  document.getElementById('ordenar-nome')?.addEventListener('click', () => {
-    ordenacaoAtual = 'nome';
-    document.querySelectorAll('.filtro-botao').forEach((btn) => btn.classList.remove('ativo'));
-    document.getElementById('ordenar-nome').classList.add('ativo');
-    aplicarFiltrosERenderizar();
-  });
-
-  // Modal: salvar como
-  document.getElementById('salvar-como-cancelar')?.addEventListener('click', () => {
-    esconderModal('modal-salvar-como');
-    document.getElementById('nome-salvar-como').value = '';
-  });
-
-  document.getElementById('salvar-como-confirmar')?.addEventListener('click', () => {
-    const doc = getDoc();
-    handleSalvarComo(doc);
-  });
-
-  document.getElementById('nome-salvar-como')?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      const doc = getDoc();
-      handleSalvarComo(doc);
-    }
-    if (e.key === 'Escape') {
-      esconderModal('modal-salvar-como');
-      document.getElementById('nome-salvar-como').value = '';
-    }
-  });
-
-  // Modal: sobrescrever
-  document.getElementById('sobrescrever-cancelar')?.addEventListener('click', () => {
-    esconderModal('modal-sobrescrever');
-  });
-
-  document.getElementById('sobrescrever-confirmar')?.addEventListener('click', () => {
-    // TODO: Implementar sobrescrever
-    esconderModal('modal-sobrescrever');
-  });
-
-  // Modal: erro
-  document.getElementById('erro-fechar')?.addEventListener('click', () => {
-    esconderModal('modal-erro');
-  });
-
-  // Fechar modais ao clicar fora
-  document.querySelectorAll('.modal').forEach((modal) => {
-    modal.addEventListener('click', (e) => {
-      if (e.target === modal) {
-        modal.hidden = true;
-      }
+  $('projetos-fechar').addEventListener('click', () => fecharModal('modal-projetos'));
+  $('projetos-novo').addEventListener('click', novoProjeto);
+  $('projetos-salvar-como').addEventListener('click', salvarComo);
+  $('busca-projetos').addEventListener('input', desenharLista);
+  document.querySelectorAll('#modal-projetos [data-ordenar]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      ordenacao = btn.dataset.ordenar;
+      document.querySelectorAll('#modal-projetos [data-ordenar]')
+        .forEach((b) => b.classList.toggle('ativo', b === btn));
+      desenharLista();
     });
   });
 
-  // Atalhos de teclado
+  // Clicar no fundo escuro fecha a janela de cima (a mesma coisa que Esc).
+  document.querySelectorAll('.modal').forEach((modal) => {
+    modal.addEventListener('mousedown', (e) => {
+      if (e.target === modal && pilha.at(-1)?.id === modal.id) fecharTopo();
+    });
+  });
+
+  // Captura: com uma janela aberta, Esc e os atalhos são dela, não da folha.
   document.addEventListener('keydown', (e) => {
-    // Ctrl+S: salvar
-    if (e.ctrlKey && e.key === 's') {
+    if (e.key === 'Escape' && pilha.length) {
       e.preventDefault();
-      const doc = getDoc();
-      handleSalvarProjeto(doc);
+      e.stopPropagation();
+      fecharTopo();
+      return;
     }
-    // Ctrl+O: abrir
-    if (e.ctrlKey && e.key === 'o') {
+    const mod = e.ctrlKey || e.metaKey;
+    if (!mod) return;
+    const tecla = e.key.toLowerCase();
+    if (tecla === 's') {
       e.preventDefault();
-      mostrarModal('modal-abrir-projeto');
-      renderizarListaProjetos();
-    }
-    // Ctrl+N: novo
-    if (e.ctrlKey && e.key === 'n') {
+      if (pilha.length) return;
+      if (e.shiftKey) salvarComo(); else salvar();
+    } else if (tecla === 'o') {
       e.preventDefault();
-      mostrarModal('modal-novo-projeto');
-      document.getElementById('nome-projeto').focus();
+      if (!pilha.length) abrirJanelaProjetos();
     }
+  }, true);
+
+  // Fechar a aba com alteração ainda não gravada: tenta gravar (keepalive
+  // deixa o pedido terminar mesmo com a página saindo) e pede confirmação.
+  window.addEventListener('beforeunload', (e) => {
+    if (!projeto || !temAlteracoes()) return;
+    try {
+      fetch(rotaProjeto(projeto.id), {
+        method: 'PUT',
+        keepalive: true,
+        headers: { 'Content-Type': 'application/json', 'If-Match': `"${projeto.revisao}"` },
+        body: instantaneo(app.getDoc()),
+      });
+    } catch { /* corpo grande demais para keepalive: fica a confirmação */ }
+    e.preventDefault();
+    e.returnValue = '';
   });
 }
 
-// ---------------------------------------------------------------------------
-// Exportações para uso pelo app.js
-// ---------------------------------------------------------------------------
-
-export {
-  agendarAutoSalvar,
-  cancelarAutoSalvar,
-  salvarProjetoNoServidor,
-  idProjetoAtual,
-  hashProjetoAtual,
-};
+/**
+ * @param {{getDoc: () => object, getCtx: () => object, carregar: (doc: object) => void}} opcoes
+ *   `carregar` troca o documento da tela (e zera o desfazer).
+ */
+export async function inicializarPersistencia(opcoes) {
+  app = opcoes;
+  ligarEventos();
+  try {
+    const { dados } = await api('GET', '/api/status');
+    servidorOk = !!dados?.projetos;
+    motivoOffline = MENSAGEM_SERVIDOR_ANTIGO;
+    if (dados?.pasta) pasta = dados.pasta;
+  } catch (e) {
+    // 404 no /api/status: serve.py anterior a ele. Sem resposta: sem servidor.
+    servidorOk = false;
+    motivoOffline = e.status === 404 ? MENSAGEM_SERVIDOR_ANTIGO : MENSAGEM_SEM_SERVIDOR;
+  }
+  if (!servidorOk) {
+    definirEstado('offline');
+    return;
+  }
+  await restaurarUltimoProjeto();
+}

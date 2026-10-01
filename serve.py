@@ -10,7 +10,8 @@ Rotas de persistência:
 - GET  /api/projetos/{id} - Abre um projeto
 - PUT  /api/projetos/{id} - Salva um projeto
 - DELETE /api/projetos/{id} - Deleta um projeto
-- GET  /api/projetos/{id}/export - Exporta pacote LaTeX
+- POST /api/projetos/{id}/renomear - Renomeia a pasta do projeto
+- POST /api/exportar - Pacote LaTeX (.zip) a partir do .tex/.bib gerados no editor
 
 Uso:
     python3 web/serve.py [PORTA]    # padrão 8765
@@ -20,10 +21,14 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 import mimetypes
 import hashlib
+import io
 import json
 import os
+import re
 import sys
 import tempfile
+import unicodedata
+import zipfile
 import shutil
 import subprocess
 
@@ -37,6 +42,38 @@ DIRETORIO_IMAGENS_PROJETO = 'imagens'
 # em Arial/DejaVu (um dos defeitos da versão anterior).
 ROOT = Path(__file__).resolve().parent
 PROJ = ROOT.parent
+README_PACOTE = """\
+# Pacote LaTeX — artbook
+
+Gerado pelo editor web. Compila sozinho, sem a pasta original do editor.
+
+## Compilar
+
+    xelatex capitulo.tex
+    bibtex capitulo        # só se houver referencias.bib
+    xelatex capitulo.tex
+    xelatex capitulo.tex
+
+LuaLaTeX também serve (troque `xelatex` por `lualatex`). Os dois carregam as
+fontes TeX Gyre Heros da pasta `fonts/`. Com pdfLaTeX, a classe usa o pacote
+`tgheros` do sistema no lugar delas.
+
+Pacotes TeX usados pela classe: geometry, iftex, fontspec (ou tgheros),
+xcolor, tikz, fancyhdr, paracol, needspace, ragged2e, microtype, graphicx,
+amsmath, amssymb, ulem, xurl e, para as referências, abntex2cite.
+No TeX Live completo (`texlive-scheme-full`) já está tudo. Se a citação sair
+como [?] e o bibtex disser "I found no style file", falta o abntex2:
+
+    sudo dnf install texlive-abntex2        # Fedora
+    sudo apt install texlive-publishers     # Debian/Ubuntu
+    tlmgr install abntex2                   # TeX Live da TUG / MiKTeX: pelo gerenciador
+
+## Observação
+
+A paginação do PDF pode diferir um pouco da prévia no navegador: o editor
+imita o .cls, mas quem decide a quebra final de página é o TeX.
+"""
+
 mimetypes.add_type('font/otf', '.otf')
 mimetypes.add_type('font/ttf', '.ttf')
 
@@ -84,16 +121,20 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
                 return str(candidato)
         return str((ROOT / rel).resolve())
 
-    def responder_json(self, codigo, dados):
+    def responder_json(self, codigo, dados, cabecalhos=None):
         corpo = json.dumps(dados, ensure_ascii=False).encode('utf-8')
         self.send_response(codigo)
         self.send_header('Content-Type', 'application/json; charset=utf-8')
         self.send_header('Content-Length', str(len(corpo)))
+        for nome, valor in (cabecalhos or {}).items():
+            self.send_header(nome, valor)
         self.end_headers()
         self.wfile.write(corpo)
 
     def _caminho_projeto_seguro(self, id_projeto):
         """Verifica se o caminho do projeto é seguro (não sai de projetos/)."""
+        if not id_projeto or id_projeto.startswith('.'):
+            return None
         try:
             caminho = (DIRETORIO_PROJETOS / id_projeto).resolve()
             caminho.relative_to(DIRETORIO_PROJETOS.resolve())
@@ -101,23 +142,88 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
         except ValueError:
             return None
 
+    @staticmethod
+    def _id_da_rota(caminho, sufixo=None):
+        """`/api/projetos/{id}[/sufixo]` → id; qualquer outra forma → None.
+
+        Atenção: `'/api/projetos/x'.split('/')` é `['', 'api', 'projetos', 'x']`.
+        """
+        partes = caminho.split('/')
+        if partes[:3] != ['', 'api', 'projetos']:
+            return None
+        if sufixo is None and len(partes) == 4:
+            return unquote(partes[3]) or None
+        if sufixo is not None and len(partes) == 5 and partes[4] == sufixo:
+            return unquote(partes[3]) or None
+        return None
+
+    @staticmethod
+    def _gravar_json_atomico(destino, dados):
+        """Arquivo temporário na mesma pasta + os.replace: nunca meio-gravado."""
+        with tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=destino.parent,
+                                         suffix='.tmp', delete=False) as arquivo:
+            temporario = Path(arquivo.name)
+            try:
+                json.dump(dados, arquivo, indent=2, ensure_ascii=False)
+                # NamedTemporaryFile nasce 0600; o projeto é um arquivo comum.
+                os.chmod(arquivo.name, 0o644)
+            except BaseException:
+                temporario.unlink(missing_ok=True)
+                raise
+        os.replace(temporario, destino)
+
     def _ler_projeto(self, caminho):
         """Lê projeto.json de forma segura."""
-        caminho_arquivo = caminho / 'projeto.json'
-        if not caminho_arquivo.exists():
+        lido = self._ler_projeto_com_revisao(caminho)
+        return lido[0] if lido else None
+
+    @staticmethod
+    def _ler_projeto_com_revisao(caminho):
+        """(projeto, revisão) ou None. A revisão é o hash dos bytes em disco:
+        muda sempre que o arquivo muda, inclusive por fora do editor."""
+        try:
+            bruto = (caminho / 'projeto.json').read_bytes()
+            projeto = json.loads(bruto)
+        except (OSError, ValueError):
+            return None
+        if not isinstance(projeto, dict):
+            return None
+        return projeto, hashlib.sha256(bruto).hexdigest()[:16]
+
+    def _ler_corpo_json(self):
+        """Corpo JSON do pedido, ou None se não for JSON válido.
+
+        application/json não é um tipo "simples": outra página não consegue
+        mandar isto sem preflight CORS (mesma ideia do X-Artbook-Upload).
+        """
+        if not (self.headers.get('Content-Type') or '').startswith('application/json'):
             return None
         try:
-            with open(caminho_arquivo, 'r', encoding='utf-8') as f:
-                return json.load(f)
-        except (json.JSONDecodeError, IOError):
+            return json.loads(self.rfile.read(int(self.headers.get('Content-Length', '0'))))
+        except ValueError:
             return None
+
+    @staticmethod
+    def _id_de_nome(nome):
+        """O id é o nome da pasta: só letras minúsculas, dígitos, - e _.
+
+        Acentos caem ("Física" → "fisica"). O `idDeNome` do
+        ui-persistencia.mjs faz a mesma conta para mostrar a prévia.
+        """
+        sem_acento = ''.join(c for c in unicodedata.normalize('NFKD', str(nome))
+                             if not unicodedata.combining(c))
+        return re.sub(r'[^a-z0-9_-]+', '-', sem_acento.lower()).strip('-_')[:50]
 
     def do_GET(self):
         caminho = urlsplit(self.path).path
         
         # Rotas de API
         if caminho == '/api/status':
-            self.responder_json(200, {'upload': True})
+            self.responder_json(200, {
+                'upload': True,
+                'projetos': True,
+                'pasta': str(DIRETORIO_PROJETOS.resolve()),
+            })
             return
         
         if caminho == '/api/projetos':
@@ -129,34 +235,23 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
                         if caminho_proj:
                             projeto = self._ler_projeto(caminho_proj)
                             if projeto:
+                                blocos = projeto.get('blocks')
                                 projetos.append({
                                     'id': entrada.name,
                                     'nome': entrada.name,
-                                    'modificado': entrada.stat().st_mtime,
+                                    'modificado': (caminho_proj / 'projeto.json').stat().st_mtime,
                                     'versao': projeto.get('versao', 1),
+                                    'blocos': len(blocos) if isinstance(blocos, list) else 0,
                                 })
             self.responder_json(200, {'projetos': projetos})
             return
         
         if caminho.startswith('/api/projetos/'):
-            partes = caminho.split('/')
-            if len(partes) == 3:
-                id_projeto = partes[2]
-                caminho_proj = self._caminho_projeto_seguro(id_projeto)
-                if caminho_proj:
-                    projeto = self._ler_projeto(caminho_proj)
-                    if projeto:
-                        self.responder_json(200, projeto)
-                        return
-            self.responder_json(404, {'erro': 'Projeto não encontrado'})
-            return
-        
-        if caminho.startswith('/api/projetos/') and caminho.endswith('/export'):
-            id_projeto = caminho.split('/')[2]
-            caminho_proj = self._caminho_projeto_seguro(id_projeto)
-            if caminho_proj:
-                # TODO: Implementar exportação usando módulo Node
-                self.responder_json(501, {'erro': 'Exportação não implementada ainda'})
+            caminho_proj = self._caminho_projeto_seguro(self._id_da_rota(caminho))
+            lido = caminho_proj and self._ler_projeto_com_revisao(caminho_proj)
+            if lido:
+                projeto, revisao = lido
+                self.responder_json(200, projeto, {'ETag': f'"{revisao}"'})
                 return
             self.responder_json(404, {'erro': 'Projeto não encontrado'})
             return
@@ -164,6 +259,16 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
         super().do_GET()
 
     def do_POST(self):
+        if urlsplit(self.path).path == '/api/projetos':
+            self._criar_projeto()
+            return
+        if urlsplit(self.path).path == '/api/exportar':
+            self._exportar_pacote()
+            return
+        id_renomear = self._id_da_rota(urlsplit(self.path).path, 'renomear')
+        if id_renomear is not None:
+            self._renomear_projeto(id_renomear)
+            return
         if urlsplit(self.path).path != '/api/imagens':
             self.responder_json(404, {'erro': 'Destino não encontrado.'})
             return
@@ -204,65 +309,173 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
                     raise
             os.replace(temporario, destino)
         self.responder_json(201, {'url': 'imagens/' + nome})
+
+    def _criar_projeto(self):
+        dados = self._ler_corpo_json()
+        if not isinstance(dados, dict):
+            self.responder_json(400, {'erro': 'Pedido inválido.'})
             return
-        
-        self.responder_json(404, {'erro': 'Destino não encontrado.'})
+        id_projeto = self._id_de_nome(dados.get('nome', ''))
+        caminho_proj = self._caminho_projeto_seguro(id_projeto)
+        if not caminho_proj:
+            self.responder_json(400, {'erro': 'Use ao menos uma letra ou número no nome.'})
+            return
+        # Conteúdo inicial opcional: "salvar como" grava o documento atual numa
+        # ida só, sem um projeto vazio no meio do caminho.
+        conteudo = dados.get('projeto')
+        if conteudo is None:
+            conteudo = {'versao': 2, 'literal': False, 'nocite': False, 'blocks': []}
+        elif not (isinstance(conteudo, dict) and isinstance(conteudo.get('blocks'), list)):
+            self.responder_json(400, {'erro': 'Conteúdo do projeto inválido.'})
+            return
+        try:
+            DIRETORIO_PROJETOS.mkdir(exist_ok=True)
+            caminho_proj.mkdir()
+        except FileExistsError:
+            self.responder_json(409, {'erro': f'Já existe um projeto chamado "{id_projeto}".'})
+            return
+        except OSError as e:
+            self.responder_json(500, {'erro': f'Erro ao criar a pasta do projeto: {e}'})
+            return
+        self._gravar_json_atomico(caminho_proj / 'projeto.json', conteudo)
+        _, revisao = self._ler_projeto_com_revisao(caminho_proj)
+        self.responder_json(201, {'id': id_projeto, 'revisao': revisao})
+
+    def _exportar_pacote(self):
+        """ZIP compilável: o .tex e o .bib vêm prontos do editor (o mesmo código
+        dos botões .tex e .bib); aqui só se junta o que eles pedem do disco.
+
+        Tudo dentro de uma pasta com o nome do projeto, nos mesmos caminhos
+        relativos do main.tex: artbook.cls na raiz, fonts/ e imagens/.
+        """
+        dados = self._ler_corpo_json()
+        if not (isinstance(dados, dict) and isinstance(dados.get('tex'), str)):
+            self.responder_json(400, {'erro': 'Pedido inválido.'})
+            return
+        nome = self._id_de_nome(dados.get('nome', '')) or 'capitulo'
+        tex = dados['tex']
+        bib = dados.get('bib') if isinstance(dados.get('bib'), str) else ''
+
+        arquivos = {'capitulo.tex': tex.encode('utf-8'), 'README.md': README_PACOTE.encode('utf-8')}
+        # Só quando o .tex chama \\referencias{}: sem ele, um .bib só com o
+        # comentário de cabeçalho faria o bibtex parar com erro.
+        if '\\referencias{' in tex and bib.strip():
+            arquivos['referencias.bib'] = bib.encode('utf-8')
+        classe = PROJ / 'artbook.cls'
+        if classe.is_file():
+            arquivos['artbook.cls'] = classe.read_bytes()
+        for fonte in sorted((PROJ / 'fonts').glob('*.otf')):
+            arquivos['fonts/' + fonte.name] = fonte.read_bytes()
+
+        # Só as imagens que o .tex usa, e só de dentro da pasta do livro.
+        faltando = []
+        for rel in dict.fromkeys(re.findall(r'\\includegraphics(?:\[[^\]]*\])?\{([^}]+)\}', tex)):
+            origem = (PROJ / rel).resolve()
+            try:
+                origem.relative_to(PROJ)
+            except ValueError:
+                faltando.append(rel)
+                continue
+            if origem.is_file():
+                arquivos[origem.relative_to(PROJ).as_posix()] = origem.read_bytes()
+            else:
+                faltando.append(rel)
+
+        memoria = io.BytesIO()
+        with zipfile.ZipFile(memoria, 'w', zipfile.ZIP_DEFLATED) as pacote:
+            for caminho, conteudo in arquivos.items():
+                pacote.writestr(f'{nome}/{caminho}', conteudo)
+        corpo = memoria.getvalue()
+
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/zip')
+        self.send_header('Content-Length', str(len(corpo)))
+        self.send_header('Content-Disposition', f'attachment; filename="{nome}.zip"')
+        # ASCII puro (ensure_ascii): cabeçalho HTTP não carrega UTF-8 com segurança.
+        self.send_header('X-Artbook-Faltando', json.dumps(faltando))
+        self.end_headers()
+        self.wfile.write(corpo)
+
+    def _renomear_projeto(self, id_projeto):
+        origem = self._caminho_projeto_seguro(id_projeto)
+        if not origem or not origem.is_dir():
+            self.responder_json(404, {'erro': 'Projeto não encontrado'})
+            return
+        dados = self._ler_corpo_json()
+        if not isinstance(dados, dict):
+            self.responder_json(400, {'erro': 'Pedido inválido.'})
+            return
+        novo_id = self._id_de_nome(dados.get('nome', ''))
+        destino = self._caminho_projeto_seguro(novo_id)
+        if not destino:
+            self.responder_json(400, {'erro': 'Use ao menos uma letra ou número no nome.'})
+            return
+        if destino == origem:
+            self.responder_json(200, {'id': novo_id})
+            return
+        if destino.exists():
+            self.responder_json(409, {'erro': f'Já existe um projeto chamado "{novo_id}".'})
+            return
+        try:
+            origem.rename(destino)
+        except OSError as e:
+            self.responder_json(500, {'erro': f'Erro ao renomear: {e}'})
+            return
+        self.responder_json(200, {'id': novo_id})
 
     def do_PUT(self):
-        caminho = urlsplit(self.path).path
-        
-        # Rota: salvar projeto
-        if caminho.startswith('/api/projetos/'):
-            partes = caminho.split('/')
-            if len(partes) == 3:
-                id_projeto = partes[2]
-                caminho_proj = self._caminho_projeto_seguro(id_projeto)
-                if not caminho_proj:
-                    self.responder_json(404, {'erro': 'Projeto não encontrado'})
-                    return
-                
-                try:
-                    dados = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
-                    
-                    # Salvamento atômico: criar backup
-                    caminho_arquivo = caminho_proj / 'projeto.json'
-                    caminho_backup = caminho_proj / 'projeto.json.backup'
-                    
-                    if caminho_arquivo.exists():
-                        shutil.copy2(caminho_arquivo, caminho_backup)
-                    
-                    # Escrever novo arquivo
-                    with open(caminho_arquivo, 'w', encoding='utf-8') as f:
-                        json.dump(dados, f, indent=2, ensure_ascii=False)
-                    
-                    self.responder_json(200, {'salvo': True})
-                    return
-                except (json.JSONDecodeError, OSError) as e:
-                    self.responder_json(400, {'erro': f'Erro ao salvar projeto: {e}'})
-                    return
-        
-        self.responder_json(404, {'erro': 'Destino não encontrado.'})
+        id_projeto = self._id_da_rota(urlsplit(self.path).path)
+        if id_projeto is None:
+            self.responder_json(404, {'erro': 'Destino não encontrado.'})
+            return
+        caminho_proj = self._caminho_projeto_seguro(id_projeto)
+        if not caminho_proj or not caminho_proj.is_dir():
+            self.responder_json(404, {'erro': 'Projeto não encontrado'})
+            return
+        dados = self._ler_corpo_json()
+        if not (isinstance(dados, dict) and isinstance(dados.get('blocks'), list)):
+            self.responder_json(400, {'erro': 'Conteúdo do projeto inválido.'})
+            return
+        # If-Match: o editor diz qual revisão ele abriu. Se o arquivo mudou
+        # desde então (outra aba, outro programa), não sobrescreve sem avisar.
+        esperada = (self.headers.get('If-Match') or '').strip('"')
+        atual = self._ler_projeto_com_revisao(caminho_proj)
+        if esperada and atual and atual[1] != esperada:
+            self.responder_json(409, {
+                'erro': 'O arquivo foi alterado fora deste editor.',
+                'conflito': True,
+            })
+            return
+        try:
+            caminho_arquivo = caminho_proj / 'projeto.json'
+            # Uma cópia da versão anterior, para recuperar à mão se preciso.
+            if caminho_arquivo.exists():
+                shutil.copy2(caminho_arquivo, caminho_proj / 'projeto.json.backup')
+            self._gravar_json_atomico(caminho_arquivo, dados)
+        except OSError as e:
+            self.responder_json(500, {'erro': f'Erro ao salvar projeto: {e}'})
+            return
+        _, revisao = self._ler_projeto_com_revisao(caminho_proj)
+        self.responder_json(200, {'salvo': True, 'revisao': revisao}, {'ETag': f'"{revisao}"'})
 
     def do_DELETE(self):
         caminho = urlsplit(self.path).path
         
         # Rota: deletar projeto
-        if caminho.startswith('/api/projetos/'):
-            partes = caminho.split('/')
-            if len(partes) == 3:
-                id_projeto = partes[2]
-                caminho_proj = self._caminho_projeto_seguro(id_projeto)
-                if not caminho_proj:
-                    self.responder_json(404, {'erro': 'Projeto não encontrado'})
-                    return
-                
-                try:
-                    shutil.rmtree(caminho_proj)
-                    self.responder_json(200, {'deletado': True})
-                    return
-                except OSError as e:
-                    self.responder_json(400, {'erro': f'Erro ao deletar projeto: {e}'})
-                    return
+        id_projeto = self._id_da_rota(caminho)
+        if id_projeto is not None:
+            caminho_proj = self._caminho_projeto_seguro(id_projeto)
+            if not caminho_proj or not caminho_proj.is_dir():
+                self.responder_json(404, {'erro': 'Projeto não encontrado'})
+                return
+
+            try:
+                shutil.rmtree(caminho_proj)
+                self.responder_json(200, {'deletado': True})
+                return
+            except OSError as e:
+                self.responder_json(400, {'erro': f'Erro ao deletar projeto: {e}'})
+                return
         
         self.responder_json(404, {'erro': 'Destino não encontrado.'})
 

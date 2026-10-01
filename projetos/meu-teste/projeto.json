@@ -1,0 +1,65 @@
+{
+  "versao": 2,
+  "literal": false,
+  "nocite": false,
+  "blocks": [
+    {
+      "id": "bdkucmuzp",
+      "tipo": "capitulo",
+      "dados": {
+        "numero": "",
+        "prefixo": "",
+        "titulo": "Novo capítulo"
+      }
+    },
+    {
+      "id": "b9pnlfils",
+      "tipo": "equacao",
+      "dados": {
+        "latex": "x = 3",
+        "numerada": "nao",
+        "etiqueta": ""
+      }
+    },
+    {
+      "id": "bf1l47fmn",
+      "tipo": "nota-lateral",
+      "dados": {
+        "titulo": "Observação",
+        "corpo": "Conteúdo da nota lateral."
+      }
+    },
+    {
+      "id": "bd6ov7405",
+      "tipo": "tabela",
+      "dados": {
+        "legenda": "O que a tabela mostra.",
+        "credito": "Autoria Própria",
+        "etiqueta": "",
+        "listrada": false,
+        "tabela": {
+          "linhas": [
+            [
+              "Coluna A",
+              "Coluna B"
+            ],
+            [
+              "valor 1",
+              "valor 2"
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "id": "b6roxm8q4",
+      "tipo": "figura",
+      "dados": {
+        "imagem": "imagens/42f28930c45a0b21345c8113.jpg",
+        "legenda": "O que o desenho mostra.",
+        "credito": "Autoria Própria",
+        "etiqueta": ""
+      }
+    }
+  ]
+}

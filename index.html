@@ -35,12 +35,17 @@
       <button id="zoom-mais" class="icone" title="Aumentar">+</button>
       <button id="zoom-ajustar" title="Encaixar a largura da janela">encaixar</button>
     </div>
+    <!-- Projeto: o chip diz QUAL arquivo está aberto e SE está salvo; clicar
+         nele abre a janela de projetos (ui-persistencia.mjs). -->
     <div class="grupo">
-      <button id="novo-projeto" type="button" title="Criar novo projeto">novo projeto</button>
-      <button id="abrir-projeto" type="button" title="Abrir projeto salvo">abrir</button>
-      <button id="salvar-projeto" type="button" title="Salvar projeto atual">salvar</button>
-      <button id="exportar-latex" type="button" title="Exportar pacote LaTeX (.tex, .bib, imagens)">exportar LaTeX</button>
-      <span id="status-salvamento" class="status-salvamento" hidden></span>
+      <button id="projeto-chip" class="projeto-chip" type="button"
+              title="Projetos: abrir, criar, renomear (Ctrl+O)" aria-haspopup="dialog">
+        <span class="projeto-chip-nome" id="projeto-nome">sem projeto</span>
+        <span class="projeto-chip-estado" id="status-salvamento" data-estado="sem-projeto">não salvo</span>
+        <span class="projeto-chip-seta" aria-hidden="true">▾</span>
+      </button>
+      <button id="salvar-projeto" type="button" title="Salvar (Ctrl+S)">salvar</button>
+      <button id="exportar-latex" type="button" title="Baixa um .zip compilável: capitulo.tex, referencias.bib, artbook.cls, fontes e imagens">exportar LaTeX</button>
     </div>
     <div class="grupo">
       <button id="tema" type="button" aria-pressed="false"
@@ -149,74 +154,63 @@
   <!-- O medidor do paginador: fica fora da tela, nunca é escalado. -->
   <div id="medidor"></div>
 
-  <!-- Modal: Novo Projeto -->
-  <div id="modal-novo-projeto" class="modal" hidden>
-    <div class="modal-conteudo">
-      <h2>Novo Projeto</h2>
-      <label for="nome-projeto">Nome do projeto:</label>
-      <input type="text" id="nome-projeto" placeholder="meu-projeto" maxlength="50">
-      <div class="modal-botoes">
-        <button id="novo-cancelar" type="button">Cancelar</button>
-        <button id="novo-confirmar" class="principal" type="button">Criar</button>
+  <!-- Janela de projetos: a única porta de entrada para os arquivos. Cada
+       projeto é uma pasta em web/projetos/ com um projeto.json dentro. -->
+  <div id="modal-projetos" class="modal" hidden>
+    <div class="modal-conteudo modal-grande" role="dialog" aria-modal="true" aria-labelledby="projetos-titulo">
+      <div class="modal-topo">
+        <div>
+          <h2 id="projetos-titulo">Projetos</h2>
+          <p class="modal-sub">Pasta: <code id="projetos-pasta">projetos/</code></p>
+        </div>
+        <button id="projetos-fechar" class="modal-x" type="button" title="Fechar (Esc)" aria-label="Fechar">✕</button>
       </div>
+      <p id="projetos-aviso" class="modal-aviso" hidden></p>
+      <div class="projetos-acoes">
+        <button id="projetos-novo" class="principal" type="button">+ novo projeto</button>
+        <button id="projetos-salvar-como" type="button" title="Ctrl+Shift+S">salvar documento atual como…</button>
+        <span class="espaco"></span>
+        <input type="search" id="busca-projetos" placeholder="Buscar…" autocomplete="off" aria-label="Buscar projetos">
+        <div class="segmentado" role="group" aria-label="Ordenar">
+          <button type="button" class="filtro-botao ativo" data-ordenar="data">recentes</button>
+          <button type="button" class="filtro-botao" data-ordenar="nome">A–Z</button>
+        </div>
+      </div>
+      <div id="lista-projetos" class="lista-projetos-cards" role="list"></div>
+      <p class="modal-dica">Clique num projeto para abrir. As alterações são salvas sozinhas enquanto você edita.</p>
     </div>
   </div>
 
-  <!-- Modal: Abrir Projeto -->
-  <div id="modal-abrir-projeto" class="modal" hidden>
-    <div class="modal-conteudo modal-lista modal-grande">
-      <h2>Abrir Projeto</h2>
-      <div class="modal-busca">
-        <input type="text" id="busca-projetos" placeholder="Buscar projetos..." autocomplete="off">
-      </div>
-      <div class="modal-filtros">
-        <button id="ordenar-data" class="filtro-botao ativo" data-ordenar="data">Data ↓</button>
-        <button id="ordenar-nome" class="filtro-botao" data-ordenar="nome">Nome A-Z</button>
-      </div>
-      <div id="lista-projetos-abrir" class="lista-projetos lista-projetos-cards">
-        <p class="dica">Carregando projetos…</p>
-      </div>
+  <!-- Pede um nome: novo projeto, salvar como e renomear usam a mesma janela.
+       O erro aparece aqui dentro, sem abrir outra janela por cima. -->
+  <div id="modal-nome" class="modal" hidden>
+    <form class="modal-conteudo" id="form-nome" role="dialog" aria-modal="true" aria-labelledby="nome-titulo" novalidate>
+      <h2 id="nome-titulo">Novo projeto</h2>
+      <label for="nome-campo">Nome</label>
+      <input type="text" id="nome-campo" maxlength="50" autocomplete="off" spellcheck="false" placeholder="ex.: aula-02">
+      <p class="nome-previa" id="nome-previa"></p>
+      <label class="nome-opcao" id="nome-opcao" hidden>
+        <input type="checkbox" id="nome-copiar"> levar os blocos do documento atual
+      </label>
+      <p class="nome-erro" id="nome-erro" role="alert" hidden></p>
       <div class="modal-botoes">
-        <button id="abrir-cancelar" type="button">Cancelar</button>
+        <button id="nome-cancelar" type="button">cancelar</button>
+        <button id="nome-confirmar" class="principal" type="submit">criar</button>
       </div>
+    </form>
+  </div>
+
+  <!-- Confirmação genérica (excluir, descartar, conflito, erro). Os botões são
+       montados pelo ui-persistencia.mjs conforme a pergunta. -->
+  <div id="modal-confirmar" class="modal" hidden>
+    <div class="modal-conteudo" role="alertdialog" aria-modal="true" aria-labelledby="confirmar-titulo" aria-describedby="confirmar-texto">
+      <h2 id="confirmar-titulo"></h2>
+      <p id="confirmar-texto"></p>
+      <div class="modal-botoes" id="confirmar-botoes"></div>
     </div>
   </div>
 
-  <!-- Modal: Salvar Como -->
-  <div id="modal-salvar-como" class="modal" hidden>
-    <div class="modal-conteudo">
-      <h2>Salvar Como</h2>
-      <label for="nome-salvar-como">Nome do projeto:</label>
-      <input type="text" id="nome-salvar-como" placeholder="meu-projeto" maxlength="50">
-      <div class="modal-botoes">
-        <button id="salvar-como-cancelar" type="button">Cancelar</button>
-        <button id="salvar-como-confirmar" class="principal" type="button">Salvar</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Modal: Confirmar Sobrescrever -->
-  <div id="modal-sobrescrever" class="modal" hidden>
-    <div class="modal-conteudo">
-      <h2>Projeto Já Existe</h2>
-      <p>Um projeto com este nome já existe. Deseja sobrescrevê-lo?</p>
-      <div class="modal-botoes">
-        <button id="sobrescrever-cancelar" type="button">Cancelar</button>
-        <button id="sobrescrever-confirmar" class="principal" type="button">Sobrescrever</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Modal: Erro -->
-  <div id="modal-erro" class="modal" hidden>
-    <div class="modal-conteudo">
-      <h2>Erro</h2>
-      <p id="mensagem-erro"></p>
-      <div class="modal-botoes">
-        <button id="erro-fechar" class="principal" type="button">Fechar</button>
-      </div>
-    </div>
-  </div>
+  <div id="aviso-rapido" class="aviso-rapido" role="status" aria-live="polite" hidden></div>
 
   <!-- A bancada (tema e painel) é independente do documento: um módulo só
        para ela, carregado ao lado do app.js. -->

@@ -203,6 +203,20 @@ export function limpar() {
   selecao = null;
 }
 
+/**
+ * Troca o documento inteiro por outro (um projeto aberto do disco) e começa um
+ * histórico novo: Ctrl+Z depois de abrir não pode trazer de volta o conteúdo
+ * do projeto anterior — o salvamento automático o gravaria no projeto aberto.
+ */
+export function carregarDocumento({ blocks, literal, nocite }) {
+  doc.blocks = blocks;
+  doc.literal = !!literal;
+  doc.nocite = !!nocite;
+  selecao = blocks[0]?.id ?? null;
+  _undo = [];
+  _redo = [];
+}
+
 export function substituir(blocks) {
   checkpoint();
   doc.blocks = blocks;

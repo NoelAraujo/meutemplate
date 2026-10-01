@@ -15,7 +15,7 @@ destino = PROJ / caminho_esperado
 existia = destino.exists()
 
 with urlopen(BASE + '/api/status') as resposta:
-    assert json.load(resposta) == {'upload': True}
+    assert json.load(resposta)['upload'] is True
 
 pedido = Request(
     BASE + '/api/imagens', data=IMAGEM, method='POST',

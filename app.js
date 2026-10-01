@@ -172,8 +172,8 @@ function renderizar({ inspetor = false } = {}) {
   elVazio.hidden = st.doc.blocks.length > 0;
   elContagem.textContent = st.doc.blocks.length ? `(${st.doc.blocks.length})` : '';
   st.salvar();
-  // Agendar salvamento automático após renderização
-  agendarAutoSalvar(st.doc);
+  // Grava o projeto aberto se o documento mudou (ui-persistencia.mjs compara).
+  agendarAutoSalvar();
 }
 
 // ---------------------------------------------------------------------------
@@ -448,8 +448,6 @@ elPaginas.addEventListener('click', (e) => {
   }
   st.selecionar(id);
   renderizar({ inspetor: true });
-  // Agendar salvamento automático após mudança
-  agendarAutoSalvar(st.doc);
 });
 
 async function guardarImagem(arquivo) {
@@ -694,7 +692,6 @@ $('#exemplo').addEventListener('click', () => {
   st.substituir(exemploAula01());
   atualizarBotaoLiteral();
   renderizar({ inspetor: true });
-  agendarAutoSalvar(st.doc);
 });
 
 $('#limpar').addEventListener('click', () => {
@@ -777,24 +774,14 @@ function getCtx() {
 }
 
 /**
- * Handler para evento de novo projeto.
+ * Troca o documento da tela por um projeto aberto do disco. O histórico de
+ * desfazer recomeça: Ctrl+Z não pode trazer de volta o projeto anterior.
  */
-window.addEventListener('projeto-novo', (e) => {
-  st.limpar();
+function carregarDocumento(doc) {
+  st.carregarDocumento(doc);
   atualizarBotaoLiteral();
   renderizar({ inspetor: true });
-  status('ok', 'ok', `Projeto ${e.detail.id} criado`);
-});
-
-/**
- * Handler para evento de projeto aberto.
- */
-window.addEventListener('projeto-aberto', (e) => {
-  st.substituir({ blocks: e.detail.doc.blocks, literal: e.detail.doc.literal, nocite: e.detail.doc.nocite });
-  atualizarBotaoLiteral();
-  renderizar({ inspetor: true });
-  status('ok', 'ok', `Projeto ${e.detail.id} aberto`);
-});
+}
 
 (async function boot() {
   try {
@@ -815,7 +802,7 @@ window.addEventListener('projeto-aberto', (e) => {
     renderizar();
     status('ok', 'ok', `artbook · ${st.doc.blocks.length} bloco(s)`);
     // Inicializar UI de persistência
-    inicializarPersistencia(getDoc, getCtx);
+    await inicializarPersistencia({ getDoc, getCtx, carregar: carregarDocumento });
   } catch (err) {
     mostrarErro(`Falha no boot: ${err && err.message || err}`);
   }

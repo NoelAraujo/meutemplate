@@ -12,7 +12,9 @@
 #              rota crítica é 200 E que cada arquivo é o mesmo do disco
 #              (mesmo sha256) — pega bug de "navegador pegando cache antigo"
 #
-# O item 4 só roda se PORT estiver definido; fora do CI, usa 8765.
+# O item 4 sobe um serve.py próprio em PORT (padrão 8765). Quem estiver na
+# porta é encerrado antes: testar contra um servidor que já rodava seria
+# testar o código de quando ele subiu, não o do disco (ver porta.sh).
 
 set -u
 
@@ -20,6 +22,8 @@ cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
 WEB="$ROOT/web"
 PORT="${PORT:-8765}"
+# shellcheck source=porta.sh
+. "$WEB/porta.sh"
 
 red()   { printf '\033[31m%s\033[0m\n' "$*"; }
 green() { printf '\033[32m%s\033[0m\n' "$*"; }
@@ -71,8 +75,17 @@ python3 "$WEB/check-html.py" || fail=1
 # 4) servidor de fumaça + anti-cache --------------------------------------
 blue "[4/4] Smoke test: servidor anti-cache + sha256 disco == sha256 servido"
 PID=
-cleanup() { [ -n "$PID" ] && kill "$PID" 2>/dev/null; }
+ENCERRADO=
+cleanup() {
+    [ -n "$PID" ] && kill "$PID" 2>/dev/null
+    [ -n "$ENCERRADO" ] && blue "  (o servidor que estava na porta $PORT foi encerrado; rode ./web/abrir.sh para voltar a editar)"
+}
 trap cleanup EXIT
+
+if porta_em_uso "$PORT"; then
+    ENCERRADO=1
+    liberar_porta "$PORT" || { red "  FAIL  não consegui liberar a porta $PORT"; exit 1; }
+fi
 
 # serve.py manda Cache-Control: no-store em todas as respostas. É o que
 # mata o bug de "navegador serviu versão antiga".
@@ -137,6 +150,11 @@ fi
 
 if ! python3 "$WEB/check-upload.py" "$PORT"; then
     red "  FAIL  envio de imagem"
+    fail=1
+fi
+
+if ! python3 "$WEB/check-projetos.py" "$PORT"; then
+    red "  FAIL  projetos em disco"
     fail=1
 fi
 

@@ -3,7 +3,7 @@
 # ============================================================================
 # Sobe o servidor do editor e abre a página no navegador. Um comando só.
 #
-#   ./web/abrir.sh                 # porta 8765 (ou a próxima livre)
+#   ./web/abrir.sh                 # porta 8765
 #   ./web/abrir.sh 9000            # porta escolhida
 #   ./web/abrir.sh --sem-abrir     # sobe o servidor e só imprime o endereço
 #   ./web/abrir.sh --porta 9000 --sem-abrir
@@ -13,8 +13,9 @@
 # rota das fontes responde 200 — abrir antes disso mostra a folha em Arial e
 # parece defeito de CSS.
 #
-# Se a porta pedida já estiver servindo ESTE editor, o script só abre a página
-# e não sobe um segundo servidor (dois servidores na mesma pasta confundem).
+# Se a porta já estiver em uso, quem a ocupa é encerrado e o serve.py sobe de
+# novo: assim o servidor é sempre o código atual, sempre na mesma porta (ver
+# porta.sh para o porquê).
 # ============================================================================
 
 set -u
@@ -46,21 +47,8 @@ verde()    { printf '\033[32m%s\033[0m\n' "$*"; }
 azul()     { printf '\033[34m%s\033[0m\n' "$*"; }
 
 # --- utilidades ------------------------------------------------------------
-# 0 = alguém atendendo em 127.0.0.1:$1
-porta_ocupada() {
-    python3 - "$1" <<'PY'
-import socket, sys
-s = socket.socket()
-s.settimeout(0.3)
-sys.exit(0 if s.connect_ex(('127.0.0.1', int(sys.argv[1]))) == 0 else 1)
-PY
-}
-
-# 0 = a porta está servindo a versão deste editor que aceita envio de imagens.
-# O título sozinho também aparece em servidores estáticos e versões antigas.
-eh_o_editor() {
-    curl -sf --max-time 2 "http://127.0.0.1:$1/api/status" 2>/dev/null | grep -q '"upload": true'
-}
+# shellcheck source=porta.sh
+. "$AQUI/porta.sh"
 
 url_ok() {
     [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "$1")" = "200" ]
@@ -96,22 +84,9 @@ if [ ! -f "$SERVE" ]; then
     exit 1
 fi
 
-JA_RODANDO=0
-if porta_ocupada "$PORTA"; then
-    if eh_o_editor "$PORTA"; then
-        JA_RODANDO=1
-    else
-        # Porta tomada por outro programa: procura a próxima livre.
-        azul "abrir.sh: porta $PORTA ocupada por outro programa, procurando a próxima"
-        for _ in $(seq 1 20); do
-            PORTA=$((PORTA + 1))
-            porta_ocupada "$PORTA" || break
-        done
-        if porta_ocupada "$PORTA"; then
-            vermelho "abrir.sh: nenhuma porta livre entre $((PORTA - 20)) e $PORTA"
-            exit 1
-        fi
-    fi
+if ! liberar_porta "$PORTA"; then
+    vermelho "abrir.sh: não consegui liberar a porta $PORTA"
+    exit 1
 fi
 
 URL="http://127.0.0.1:$PORTA/"
@@ -126,27 +101,23 @@ limpar() {
 # servidor ficaria órfão segurando a porta.
 trap limpar EXIT INT TERM HUP
 
-if [ "$JA_RODANDO" = "1" ]; then
-    verde "abrir.sh: já existe um servidor deste editor em $URL"
-else
-    azul "abrir.sh: subindo o servidor na porta $PORTA"
-    python3 "$SERVE" "$PORTA" >/dev/null 2>&1 &
-    PID=$!
+azul "abrir.sh: subindo o servidor na porta $PORTA"
+python3 "$SERVE" "$PORTA" >/dev/null 2>&1 &
+PID=$!
 
-    # Espera o servidor atender (até 5 s).
-    pronto=0
-    for _ in $(seq 1 25); do
-        if url_ok "${URL}index.html"; then pronto=1; break; fi
-        if ! kill -0 "$PID" 2>/dev/null; then
-            vermelho "abrir.sh: o servidor morreu ao subir"
-            exit 1
-        fi
-        sleep 0.2
-    done
-    if [ "$pronto" != "1" ]; then
-        vermelho "abrir.sh: servidor não respondeu em $URL"
+# Espera o servidor atender (até 5 s).
+pronto=0
+for _ in $(seq 1 25); do
+    if url_ok "${URL}index.html"; then pronto=1; break; fi
+    if ! kill -0 "$PID" 2>/dev/null; then
+        vermelho "abrir.sh: o servidor morreu ao subir"
         exit 1
     fi
+    sleep 0.2
+done
+if [ "$pronto" != "1" ]; then
+    vermelho "abrir.sh: servidor não respondeu em $URL"
+    exit 1
 fi
 
 # Fontes: sem esta rota o @font-face falha e a folha sai em Arial.
@@ -167,9 +138,5 @@ else
     printf 'abrir.sh: %s\n' "$URL"
 fi
 
-if [ -n "$PID" ]; then
-    printf '\033[34m%s\033[0m\n' "abrir.sh: Ctrl+C encerra o servidor"
-    wait "$PID"
-else
-    printf '\033[34m%s\033[0m\n' "abrir.sh: o servidor já estava rodando; nada para encerrar aqui"
-fi
+printf '\033[34m%s\033[0m\n' "abrir.sh: Ctrl+C encerra o servidor"
+wait "$PID"

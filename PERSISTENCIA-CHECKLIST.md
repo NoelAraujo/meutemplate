@@ -1,10 +1,11 @@
-# Checklist — salvar projetos e exportar LaTeX
+# Checklist — Salvar projetos e exportar LaTeX
 
 Objetivo: permitir que um documento seja salvo em disco, reaberto no editor sem
 perder seus blocos e entregue a outra pessoa como um pacote LaTeX compilável.
-O arquivo do projeto é a fonte dos dados; `.tex` e `.bib` são gerados a partir
-dele. Markdown estruturado pode ser uma exportação de leitura, não o formato
-necessário para reabrir o projeto.
+O arquivo do projeto (`projeto.json`) é a fonte dos dados; `.tex` e `.bib` são
+gerados a partir dele.
+
+---
 
 ## Status de Implementação
 
@@ -25,115 +26,127 @@ necessário para reabrir o projeto.
   o documento que já estiver aberto.
 
 **Implementado em:**
-- `projeto.mjs` - Serialização, parseamento, validação, migração, abertura
-- `projeto.test.mjs` - Testes completos cobrindo todos os tipos
-- `blocks/prancha.mjs` - Normalização de pranchas
+- `projeto.mjs` — Serialização, validação, migração e parser puro (sem DOM).
+- `projeto.test.mjs` — Testes unitários cobrindo todos os tipos de blocos e migrações.
+- `blocks/prancha.mjs` — Normalização de pranchas.
+
+---
 
 ### ✅ Seção 2: Salvar e abrir no disco (COMPLETA)
-- [x] Acrescentar ao servidor local rotas para criar, ler e atualizar um
-  projeto; validar o conteúdo e restringir a gravação à pasta autorizada.
+- [x] Acrescentar ao servidor local (`serve.py`) rotas REST completas para criar,
+  ler, atualizar, renomear e excluir projetos; validar o conteúdo e restringir a
+  gravação à pasta autorizada (`web/projetos/`).
 - [x] Gravar `projeto.json` de forma atômica (arquivo temporário e substituição)
-  e manter ao menos uma cópia recuperável da versão anterior.
-- [x] Criar ações **Novo**, **Abrir projeto** e **Salvar como**, com nome e
-  localização visíveis na interface.
-- [x] Implementar salvamento automático após alterações, com debounce e uma
-  gravação final ao terminar a edição; mostrar estados como «salvando»,
-  «salvo» e «erro ao salvar».
-- [x] Evitar sobrescrever alterações externas sem aviso (por exemplo, usando
-  uma revisão ou hash do projeto ao salvar).
-- [ ] Tratar o `localStorage` atual como recuperação/migração: oferecer a
-  importação dos dados existentes e não considerar seu `salvar()` silencioso
-  uma confirmação de que o arquivo em disco foi atualizado.
-- [x] Garantir que abrir um projeto restaure os blocos, as opções e as imagens;
-  seleção e histórico de desfazer podem começar vazios.
+  e manter backup recuperável da versão anterior (`projeto.json.backup`).
+- [x] Criar ações **Novo**, **Abrir projeto** (com busca e ordenação por data/nome),
+  **Salvar** (`Ctrl+S`) e **Salvar como** (`Ctrl+Shift+S`), com nome e chip
+  de status visíveis na barra do editor.
+- [x] Implementar salvamento automático após alterações com debounce (1200ms) e
+  gravação com `keepalive` ao fechar a janela (`beforeunload`); mostrar estados
+  como `salvando`, `salvo`, `erro`, `offline` e `conflito`.
+- [x] Evitar sobrescrever alterações externas sem aviso usando revisão/ETag SHA-256
+  (`If-Match`), com diálogo de resolução de conflito (recarregar ou sobrescrever).
+- [x] Tratamento de sessão / rascunho: ao iniciar, restaura o último projeto
+  aberto ou permite que rascunhos em tela sejam salvos a qualquer momento como
+  novo projeto em disco via atalho ou modal.
+- [x] Garantir que abrir um projeto restaure os blocos, as opções e as imagens,
+  reiniciando o histórico de desfazer para evitar inconsistências.
 
 **Implementado em:**
-- `serve.py` - Rotas GET/POST/PUT/DELETE para projetos
-- `server-persistencia.mjs` - Módulo Node.js para operações de persistência
-- `ui-persistencia.mjs` - UI de persistência com modais e salvamento automático
-- `index.html` - Botões e modais de persistência
-- `ui.css` - Estilos para modais e status de salvamento
-- `app.js` - Integração com o módulo de persistência
+- `serve.py` — Rotas REST (`GET/POST /api/projetos`, `GET/PUT/DELETE /api/projetos/{id}`,
+  `POST /api/projetos/{id}/renomear`, `GET /api/status`).
+- `ui-persistencia.mjs` — Interface com chip na barra, modal de projetos com busca,
+  autosave, atalhos de teclado e gestão de conflitos.
+- `check-projetos.py` — Testes automatizados do ciclo completo de CRUD em disco.
 
-### 🚧 Seção 3: Imagens e demais recursos (PARCIAL)
-- [x] Associar cada imagem enviada ao projeto e guardar sua referência relativa
-  no bloco, mantendo o arquivo original disponível para a exportação.
-- [x] Resolver caminhos de imagens da mesma forma na prévia HTML, no projeto
-  reaberto e no LaTeX exportado.
-- [ ] Identificar imagens referenciadas mas ausentes, sem descartá-las
-  silenciosamente do documento.
-- [ ] Definir quando arquivos de imagem sem referência podem ser removidos;
-  evitar apagá-los durante o salvamento automático.
+---
+
+### 🚧 Seção 3: Imagens e recursos (PARCIAL)
+- [x] Upload de imagens com hash SHA-256 via `POST /api/imagens`, deduplicação e
+  armazenamento na pasta `imagens/`.
+- [x] Guardar referências relativas nos blocos e servir imagens corretamente na
+  prévia HTML e no LaTeX compilável.
+- [x] Resolução consistente de caminhos relativos na tela e no pacote exportado.
+- [ ] Identificar visualmente na tela blocos com imagens referenciadas que
+  estejam ausentes no disco.
+- [ ] Definir política de limpeza para imagens órfãs (não referenciadas por
+  nenhum projeto), sem afetar projetos existentes.
 
 **Implementado em:**
-- `serve.py` - Upload de imagens existente (já estava)
-- `server-persistencia.mjs` - Funções para salvar/listar/deletar imagens
+- `serve.py` — Rota `POST /api/imagens` com hash e verificação de integridade.
+- `check-upload.py` — Teste automatizado de upload e leitura de imagem.
 
-### 🚧 Seção 4: Pacote LaTeX compartilhável (PARCIAL)
-- [x] Gerar, em uma ação, um ZIP com `capitulo.tex`, `referencias.bib`,
-  `artbook.cls`, imagens usadas e fontes locais necessárias ao motor escolhido.
+---
+
+### ✅ Seção 4: Pacote LaTeX compartilhável (COMPLETA)
+- [x] Gerar, em uma ação na interface, um ZIP contendo `capitulo.tex`,
+  `referencias.bib` (se houver citações), `artbook.cls`, fontes `.otf` de `fonts/`,
+  imagens usadas e `README.md`.
 - [x] Manter no pacote os caminhos relativos esperados por `\includegraphics`
-  e pelo `artbook.cls` (`fonts/` para XeLaTeX/LuaLaTeX).
-- [x] Incluir um `README.md` curto com motor de compilação, sequência de
-  comandos, pacotes TeX necessários e a observação de que a paginação do PDF
-  pode diferir da prévia no navegador.
-- [x] Definir a política para referências não citadas de acordo com `nocite`
-  e verificar que o `.bib` exportado corresponde ao `.tex`.
-- [x] Compilar um pacote exportado em uma pasta separada, sem depender dos
-  arquivos da pasta original do editor.
+  e pelo `artbook.cls`.
+- [x] Incluir `README.md` com instruções de compilação (`xelatex` / `lualatex`),
+  requisitos e notas sobre paginação.
+- [x] Definir política para referências não citadas com `nocite` e sincronizar
+  o `.bib` com o `.tex`.
+- [x] Detecção no servidor de imagens faltantes com retorno no cabeçalho
+  `X-Artbook-Faltando` e aviso claro na interface.
+- [x] Download direto pelo navegador com acionamento pelo botão «Exportar LaTeX».
 
 **Implementado em:**
-- `pacote-latex.mjs` - Geração de .tex, .bib, README e coleta de imagens/fontes
-- `serve.py` - Rota GET /api/projetos/{id}/export (stub - precisa integrar com Node)
+- `serve.py` — Endpoint `POST /api/exportar` nativo em Python usando `zipfile`.
+- `exportar.js` — Geração do código `.tex` e `.bib` a partir dos blocos.
+- `ui-persistencia.mjs` — Integração de exportação com download automático e alertas.
 
-### ⏳ Seção 5: Verificação (PENDENTE)
-- [x] Criar testes unitários de serialização, validação, migração e reabertura
-  para todos os tipos de bloco, incluindo prancha e tabela.
-- [ ] Testar o ciclo **editar → salvar → fechar → abrir → editar**, conferindo
-  também opções do documento e referências de imagem.
-- [ ] Testar falhas de escrita, arquivo parcial/corrompido, versão futura e
-  conflito entre duas abas ou uma edição externa.
-- [ ] Testar que o ZIP contém somente os arquivos necessários e que um projeto
-  com figuras, tabela listrada, código e bibliografia compila a partir dele.
+---
 
-**Implementado em:**
-- `projeto.test.mjs` - Testes de serialização, validação, migração e reabertura
+### 🟡 Seção 5: Verificação e Testes (PARCIAL)
+- [x] Testes unitários de serialização, validação, migração e catálogo de blocos
+  (`projeto.test.mjs`, `blocks/tabela.test.mjs`).
+- [x] Testes de geração de LaTeX e BibTeX (`exportar.test.mjs`).
+- [x] Testes automatizados de API: criação, leitura, atualização atômica com
+  revisão/ETag, conflito 409, renomeação e exclusão (`check-projetos.py`).
+- [x] Teste automatizado de envio e integridade de imagens (`check-upload.py`).
+- [x] Verificação estática unificada executável via `./web/check.sh`.
+- [ ] Teste automatizado de compilação TeX real do ZIP exportado (descompactar em
+  sandbox temporário e executar `xelatex capitulo.tex`).
 
-### ❌ Seção 6: Opcional: exportação em Markdown (NÃO IMPLEMENTADO)
-- [ ] Se houver necessidade de leitura fora do editor, gerar Markdown a partir
-  de `projeto.json`, com convenções documentadas para blocos especiais.
-- [ ] Só oferecer importação de Markdown se houver testes de ida e volta sem
-  perda de dados; caso contrário, apresentá-lo claramente como exportação.
+---
 
-## Arquivos Criados/Modificados
+### ⚪ Seção 6: Opcional: exportação em Markdown (NÃO IMPLEMENTADO)
+- [ ] Gerar Markdown estruturado para leitura externa a partir de `projeto.json`.
+  (Classificado como opcional de baixa prioridade, pois `.tex` e `.pdf` são as
+  saídas primárias).
 
-### Novos Arquivos
-- `server-persistencia.mjs` - Módulo Node.js para operações de persistência
-- `pacote-latex.mjs` - Módulo para geração de pacote LaTeX
+---
 
-### Arquivos Modificados
-- `serve.py` - Adicionadas rotas de API para projetos
+## Arquivos Relevantes da Arquitetura
 
-### Arquivos Existentes (já implementados)
-- `projeto.mjs` - Formato do projeto, serialização, validação, migração
-- `projeto.test.mjs` - Testes do formato do projeto
-- `blocks/prancha.mjs` - Normalização de pranchas
+### Backend e Testes de Servidor
+- `serve.py` — Servidor HTTP local anti-cache com endpoints REST de projetos,
+  upload de imagens e empacotamento ZIP.
+- `check-projetos.py` — Testes de validação das rotas de projetos em disco.
+- `check-upload.py` — Testes de envio de imagem e integridade de sha256.
+- `check.sh` — Suite completa de testes estáticos, sintaxe ESM e rotas.
 
-## Próximos Passos
+### Frontend de Persistência e Exportação
+- `ui-persistencia.mjs` — Controlador da UI de projetos (modais, busca, atalhos,
+  autosave e exportação).
+- `projeto.mjs` — Esquema de dados, serialização e migrações do `projeto.json`.
+- `exportar.js` — Conversão da árvore de blocos para `.tex` e `.bib`.
+- `index.html` e `ui.css` — Elementos da interface, modais e estilos de status.
 
-1. **Migração do localStorage** - Oferecer importação dos dados existentes
-2. **Exportação LaTeX completa** - Integrar módulo Node com frontend para download do ZIP
-3. **Testes de Integração** - Testar o ciclo completo editar → salvar → abrir
-4. **Detecção avançada de conflitos** - Melhorar lógica de hash e merge
-5. **Upload de imagens por projeto** - Associar imagens a projetos específicos
-6. **Limpeza de imagens não referenciadas** - Política de remoção segura
+> **Nota:** Arquivos como `server-persistencia.mjs` e `pacote-latex.mjs` foram
+> rascunhos iniciais em Node.js substituídos pela implementação nativa em Python
+> (`serve.py`) e ESM no navegador (`ui-persistencia.mjs` e `exportar.js`). Não
+> são utilizados pelo editor nem pelos testes do `check.sh`.
 
-## Clean Code Applied
+---
 
-- Funções pequenas e focadas (Single Responsibility)
-- Early returns para reduzir nesting
-- Tratamento de erros explícito com mensagens claras
-- Separação clara de responsabilidades entre módulos
-- Validação de caminhos para segurança
-- Módulos puros (sem dependências de DOM) para testabilidade
-- Constantes centralizadas em `constants.js`
+## Próximos Passos Prioritários
+
+1. **Aviso de Imagens Ausentes na Folha:** Exibir um placeholder/alerta visual
+   quando um bloco referenciar uma imagem que não existe em `imagens/`.
+2. **Teste de Compilação do ZIP Exportado:** Script para validar que o ZIP
+   gerado compila diretamente com `xelatex` em diretório temporário.
+3. **Limpeza de Imagens Órfãs:** Utilitário ou ação manual para identificar
+   arquivos em `imagens/` que não estejam em nenhum `projeto.json`.
