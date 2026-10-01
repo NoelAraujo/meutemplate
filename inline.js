@@ -50,10 +50,7 @@ const DELIMITADORES = [
 import { htmlMatematica } from './matematica.js';
 import { RE_CITACAO, textoDaCitacaoMultipla } from './bibliografia.js';
 import { COLUNA } from './constants.js';
-
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => (
-  { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]
-));
+import { esc } from './esc.js';
 
 /**
  * data-* que ligam uma equação desenhada ao bloco que a contém. Sem isso o

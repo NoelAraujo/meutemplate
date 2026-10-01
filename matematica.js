@@ -24,10 +24,7 @@
 
 import { convertLatexToMarkup, MathfieldElement } from './vendor/mathlive/mathlive.mjs';
 import * as st from './state.js';
-
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => (
-  { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]
-));
+import { esc } from './esc.js';
 
 // ---------------------------------------------------------------------------
 // Configuração do MathLive

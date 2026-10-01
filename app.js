@@ -15,7 +15,6 @@
 //    fonte de fallback daria páginas erradas — daí o `document.fonts.load`.
 // ============================================================================
 
-import Sortable from './vendor/sortable/sortable.esm.js';
 import { blocks } from './blocks/registry.js';
 import { novaLinhaPrancha, normalizarPrancha } from './blocks/prancha.mjs';
 import { executarAcaoDaTabela, modeloDaTabela } from './blocks/tabela.mjs';
@@ -26,14 +25,12 @@ import { criarEditor } from './editar.js';
 import { criarEditorMatematico, FONTES_MATEMATICAS } from './matematica.js';
 import { criarBarraDeFormato } from './formatar.js';
 import { criarPaleta } from './ui/palette.js';
+import { criarListasDeBlocos } from './ui/listas.js';
 import { bibtexDe, chavesCitadas, chaveDeOrdem } from './bibliografia.js';
 import { COLUNA, CLASSE_CSS } from './constants.js';
+import { esc } from './esc.js';
 
 const $ = (sel) => document.querySelector(sel);
-
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => (
-  { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]
-));
 
 const elBarra    = $('.barra');
 const elStatus   = $('#status');
@@ -120,8 +117,8 @@ function renderizar({ inspetor = false } = {}) {
   editor?.cancelarPendente();
   // Nada de reconstruir o DOM com um arrasto em andamento: o Sortable perde o
   // elemento que está na mão dele (o fantasma trava e o navegador estoura).
-  // O pedido fica pendente e sai quando o arrasto termina.
-  if (arrastando) { redesenhoPendente = true; return; }
+  // Quem redesenha no fim é o próprio arrasto (ver `onEnd` em ui/listas.js).
+  if (listas.estaArrastando()) return;
   let resultado;
   try {
     st.doc.blocks.forEach(normalizarPrancha);
@@ -136,7 +133,7 @@ function renderizar({ inspetor = false } = {}) {
     // desenhados: sem isso o usuário não teria como chegar ao bloco culpado
     // para consertá-lo, porque o inspetor ficaria vazio.
     mostrarErro(`paginação: ${err && err.message || err}`);
-    desenharLista();
+    listas.desenhar();
     if (inspetor) desenharInspetor();
     return;
   }
@@ -154,7 +151,7 @@ function renderizar({ inspetor = false } = {}) {
   // (ou fecha, se a equação sumiu) em vez de deixar a caixa apontando para o
   // nada. Ele NÃO fecha a cada tecla digitada no texto, só quando a âncora some.
   editorMat?.reancorar();
-  desenharLista();
+  listas.desenhar();
   if (inspetor) desenharInspetor();
   elVazio.hidden = st.doc.blocks.length > 0;
   elContagem.textContent = st.doc.blocks.length ? `(${st.doc.blocks.length})` : '';
@@ -328,80 +325,18 @@ function preencherColuna(coluna, dados) {
 // ---------------------------------------------------------------------------
 // Lista de blocos
 // ---------------------------------------------------------------------------
-/**
- * Desenha as DUAS listas da barra: os blocos do fluxo do livro (na ordem do
- * livro) e, separadas, as referências — que não caem no meio do texto, viram a
- * página de Referências no fim.
- */
-function desenharLista() {
-  const ctx = { numeros: numerosAtuais };
-  const citadas = new Set(referenciasCitadas().map((r) => r.chave));
-  const doFluxo = st.doc.blocks.filter((b) => blocks[b.tipo] && !blocks[b.tipo].foraDoFluxo);
-  const deFora = st.doc.blocks.filter((b) => blocks[b.tipo] && blocks[b.tipo].foraDoFluxo);
-
-  elLista.innerHTML = '';
-  const frag = document.createDocumentFragment();
-  doFluxo.forEach((b, i) => frag.appendChild(linhaDeBloco(b, i + 1, ctx, citadas)));
-  elLista.appendChild(frag);
-
-  elListaRefs.innerHTML = '';
-  const fragRefs = document.createDocumentFragment();
-  deFora.forEach((b, i) => fragRefs.appendChild(linhaDeBloco(b, i + 1, ctx, citadas)));
-  elListaRefs.appendChild(fragRefs);
-}
-
-/** Uma linha da lista de blocos (serve para as duas listas). */
-function linhaDeBloco(b, ordem, ctx, citadas) {
-  const def = blocks[b.tipo];
-  let resumo = '';
-  try { resumo = def.resumo ? def.resumo(b, ctx) : ''; } catch { resumo = ''; }
-  // Na linha de uma referência, diga se ela está citada: sem citação, a entrada
-  // NÃO aparece na página de Referências.
-  let marca = '';
-  if (b.tipo === 'referencia') {
-    const citada = citadas.has(String(b.dados.chave || '').trim());
-    marca = citada
-      ? '<span class="marca marca-citada" title="Citada: entra na página de Referências">citada</span>'
-      : '<span class="marca marca-nao" title="Ninguém citou esta chave: ela não entra na página de Referências">não citada</span>';
-  }
-  const li = document.createElement('li');
-  li.dataset.id = b.id;
-  li.setAttribute('aria-selected', String(b.id === st.selecao));
-  li.innerHTML = `<span class="ord" title="Arraste para mover">${ordem}</span>`
-    + `<span class="rot">${marca} <b>${esc(def.label)}</b> <span>${esc(resumo)}</span></span>`
-    + '<span class="acoes">'
-    + '<button class="icone" data-act="up"   title="Subir">↑</button>'
-    + '<button class="icone" data-act="down" title="Descer">↓</button>'
-    + '<button class="icone" data-act="dup"  title="Duplicar">⎘</button>'
-    + '<button class="icone" data-act="del"  title="Excluir">✕</button>'
-    + '</span>';
-  return li;
-}
-
-function aoClicarNaLista(e) {
-  if (arrastouRecentemente) return;
-  const li = e.target.closest('li[data-id]');
-  if (!li) return;
-  const id = li.dataset.id;
-  const act = e.target.closest('button[data-act]')?.dataset.act;
-  if (!act) {
-    st.selecionar(id);
-    renderizar({ inspetor: true });
-    destacarNaFolha(id);
-    return;
-  }
-  if (act === 'up')   st.moveBlock(id, -1);
-  if (act === 'down') st.moveBlock(id, +1);
-  if (act === 'dup')  st.duplicateBlock(id);
-  if (act === 'del')  st.removeBlock(id);
-  renderizar({ inspetor: true });
-  if (act !== 'del') destacarNaFolha(st.selecao);   // mover/duplicar: mostra onde foi parar
-}
-
-// As duas listas (fluxo e referências) respondem igual: selecionar, mover,
-// duplicar, excluir.
-elLista.addEventListener('click', aoClicarNaLista);
-elListaRefs.addEventListener('click', aoClicarNaLista);
+// O desenho das duas listas, o clique de seleção/mover/duplicar/excluir e o
+// arrasto ficam em `ui/listas.js`. Aqui só se ligam as pontas que são do app:
+// a numeração (que vem do paginador), quais referências estão citadas, e o
+// redesenho/realce da folha.
+const listas = criarListasDeBlocos({
+  elLista,
+  elListaRefs,
+  numeros: () => numerosAtuais,
+  referenciasCitadas,
+  redesenhar: (opts) => renderizar(opts),
+  destacar: (id) => destacarNaFolha(id),
+});
 
 // Clicar num bloco dentro da folha também seleciona. Dentro de um trecho
 // editável NÃO redeselha: o `focusin` do editar.js já selecionou o bloco, e
@@ -639,7 +574,7 @@ function pintarPiscada() {
 function selecionarDoEditor(id) {
   if (!id || st.selecao === id) return;
   st.selecionar(id);
-  desenharLista();
+  listas.desenhar();
   desenharInspetor();
   marcarSelecao();
 }
@@ -770,50 +705,11 @@ elInspetor.addEventListener('change', (e) => {
 });
 
 // ---------------------------------------------------------------------------
-// Arrastar para reordenar (SortableJS, vendorizado)
+// Arrastar para reordenar
 // ---------------------------------------------------------------------------
-// Um arrasto termina com um clique; sem esta trava o bloco seria selecionado
-// logo depois de solto, e o clique poderia cair num botão da linha.
-let arrastouRecentemente = false;
-/** Um arrasto está em andamento (ver a guarda no `renderizar`). */
-let arrastando = false;
-let redesenhoPendente = false;
+// O SortableJS e a trava de "arrasto termina com um clique" vivem em
+// `ui/listas.js`, junto com as listas que ele reordena.
 
-function ligarArrasto() {
-  const comum = {
-    animation: 140,
-    // `forceFallback`: o arrasto nativo do HTML5 desenha um fantasma que é uma
-    // captura da tela e ignora as nossas classes de estilo. O fallback usa
-    // eventos de ponteiro e desenha o clone com a cara do app.
-    forceFallback: true,
-    fallbackOnBody: true,      // o clone não fica preso no painel que rola
-    fallbackTolerance: 3,      // tremor de clique não vira arrasto
-    filter: '.acoes',          // os botões da linha não iniciam arrasto
-    preventOnFilter: true,
-    ghostClass: 'arrastando-fantasma',
-    chosenClass: 'arrastando',
-    dragClass: 'arrastando-ativo',
-    onStart: () => { arrastando = true; },
-    onEnd: () => {
-      arrastando = false;
-      arrastouRecentemente = true;
-      setTimeout(() => { arrastouRecentemente = false; }, 250);
-      // A ordem do livro são os DOIS grupos: o fluxo na ordem da lista, e as
-      // referências depois (elas não caem no meio do texto).
-      const ordem = [
-        ...[...elLista.children].map((li) => li.dataset.id),
-        ...[...elListaRefs.children].map((li) => li.dataset.id),
-      ];
-      st.reordenar(ordem);
-      redesenhoPendente = false;
-      renderizar({ inspetor: true });
-    },
-  };
-  // Grupos diferentes: um parágrafo não pode ser solto dentro da lista de
-  // referências, nem uma referência dentro do fluxo.
-  Sortable.create(elLista, { ...comum, group: 'fluxo' });
-  Sortable.create(elListaRefs, { ...comum, group: 'referencias' });
-}
 
 // ---------------------------------------------------------------------------
 // Modo literal: preserva espaços e quebras de linha como digitados
@@ -1044,7 +940,7 @@ async function carregarFontes() {
     st.carregar(blocks);
     atualizarBotaoLiteral();
     encaixar();
-    ligarArrasto();
+    listas.ligarArrasto();
     renderizar({ inspetor: true });
     // As famílias de matemática só entram na fila quando a primeira equação é
     // desenhada. Sem este segundo passe, uma equação medida com a fonte de
