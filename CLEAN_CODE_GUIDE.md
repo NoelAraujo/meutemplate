@@ -150,6 +150,10 @@ que passavam `null` como último argumento). Isso também alivia o item 1.
 - `desenharInspetor()` tem ~70 linhas
 - `paginar()` tem muitas responsabilidades
 
+**Situação:**
+- ✅ `paginar()` — 327 → 21 linhas (Fase 3a). Maior função do arquivo agora tem 97.
+- ⏳ `app.js` e `desenharInspetor()` — Fase 3b, pendente.
+
 **Solução proposta:**
 - Extrair módulos separados:
   - `ui/inspector.js` - Lógica do inspetor
@@ -259,11 +263,35 @@ function processar(bloco) {
 - [x] `web/paginar.test.mjs` — 12 testes do contrato do fatiador, no `check.sh`
 - [x] Verificação diferencial contra a versão anterior: 56.952 comparações, 0 divergências
 
-### Fase 3: Reduzir Funções Longas
+### Fase 3: Reduzir Funções Longas (⏳ em andamento)
+- [x] Quebrar `paginar()` em funções menores — ver Fase 3a abaixo
 - [ ] Extrair módulo `ui/inspector.js`
 - [ ] Extrair módulo `ui/palette.js`
 - [ ] Extrair módulo `ui/list.js`
-- [ ] Quebrar `paginar()` em funções menores
+
+#### Fase 3a: `paginar()` (✅ COMPLETADA)
+
+As sete responsabilidades viraram sete etapas com nome, e `paginar()` só as
+encadeia:
+
+`numerarBlocos` → `montarCitacoes` → `montarCapitulos` → `distribuirColuna`
+(com `medirFatias`, `alturaRodape` e `cortarParaCaber`) → `montarPaginas` →
+`numerarFolios`.
+
+| Função | Antes | Depois |
+|---|---|---|
+| `paginar` | 327 linhas | 21 |
+| maior função do arquivo | 327 | 97 (`distribuirColuna`) |
+
+**Verificação:** teste diferencial contra a versão anterior (git HEAD) — 11
+documentos × 4 escalas de entrelinha, 44 comparações da saída **inteira**
+(páginas, HTML de cada item, avisos, numeração, rótulos, citações):
+**0 divergências**, sobre 266 páginas e 435 itens.
+
+`web/paginar.documento.test.mjs` (26 testes) fixa o contrato: golden do exemplo
+da aula 01, regras de fólio, e a garantia de que nenhum bloco nem nota
+desaparece da paginação. `web/test-dom.mjs` centraliza o DOM falso (medida
+determinística a partir do `artbook.css`, com ou sem medidas fixadas).
 
 ### Fase 4: Encapsulamento
 - [ ] Criar `PaginationState` class

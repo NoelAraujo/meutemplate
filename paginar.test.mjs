@@ -11,39 +11,12 @@
 //     viúva/órfã do parágrafo continuam valendo.
 
 // ---------------------------------------------------------------------------
-// DOM falso. `medir()` lê um `#medidor` invisível e o MathLive exige
-// `HTMLElement` só para ser importado. A altura aqui é falsa de propósito:
-// proporcional ao tamanho do HTML, com um ruído determinístico de ±3px que
-// exercita inclusive o laço de correção sub-pixel do parágrafo.
+// DOM falso: ver test-dom.mjs. A altura é falsa de propósito — proporcional às
+// linhas de texto que o HTML ocuparia, com ruído determinístico de ±3px.
 // ---------------------------------------------------------------------------
-function hash(s) {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i += 1) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
-  return h >>> 0;
-}
-/** Altura falsa, determinística e levemente ruidosa. */
-function alturaFalsa(html) {
-  return html.length * 0.5 + (hash(html) % 7) - 3;
-}
-class El {
-  constructor(tag = 'div') { this.tagName = tag; this.style = {}; this._html = ''; this.firstElementChild = null; }
-  set innerHTML(v) {
-    this._html = String(v);
-    const h = this._html;
-    this.firstElementChild = h ? { getBoundingClientRect: () => ({ height: alturaFalsa(h) }) } : null;
-  }
-  get innerHTML() { return this._html; }
-  getBoundingClientRect() { return { height: alturaFalsa(this._html) }; }
-  appendChild() {} setAttribute() {} addEventListener() {} remove() {}
-}
-globalThis.HTMLElement = El;
-globalThis.document = {
-  documentElement: new El('html'),
-  body: new El('body'),
-  getElementById: () => null,
-  createElement: (t) => new El(t),
-};
-globalThis.getComputedStyle = () => ({ getPropertyValue: () => '10pt' });
+import { instalarDomFalso } from './test-dom.mjs';
+
+instalarDomFalso();
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -84,6 +57,15 @@ function lista(n, de = 0, ate = n, ordenada = true) {
   const f = fatiaDeItens({ tipo: 'lista', ordenada }, itensDeLista(n), de, ate);
   f.largura = LARGURA;
   return f;
+}
+
+/**
+ * Primeiro `espaco` do intervalo em que o corte existe. Evita número mágico:
+ * um `espaco` fixo deixa de produzir corte quando a medida (ou o CSS) muda.
+ */
+function espacoQueCorta(f, de = 12, ate = 400, passo = 1) {
+  for (let e = de; e <= ate; e += passo) if (f.fatiar(e)) return e;
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -130,7 +112,8 @@ test('parágrafo: a viúva/órfã rejeita cortes que a geometria aceitaria', () 
 });
 
 test('parágrafo: a parte justifica a última linha, o resto não herda isso', () => {
-  const corte = paragrafo(40, 0, 40, false).fatiar(120);
+  const f = paragrafo(40, 0, 40, false);
+  const corte = f.fatiar(espacoQueCorta(f));
   assert.ok(corte);
   assert.match(corte.parte.html, /text-align-last:justify/);
   assert.match(corte.resto.html, /^<p class="par">/, 'o resto não deve justificar a última linha');
@@ -214,15 +197,12 @@ test('lista: null quando não há como partir', () => {
 // ---------------------------------------------------------------------------
 
 test('as três fatias: o corte é determinístico e o fim sempre sobra para o resto', () => {
-  const casos = [
-    [paragrafo(40), 120],
-    [codigo(20), 120],
-    [lista(20), 120],
-  ];
-  for (const [f, espaco] of casos) {
+  const casos = [paragrafo(40), codigo(20), lista(20)];
+  for (const f of casos) {
+    const espaco = espacoQueCorta(f);
+    assert.ok(espaco != null, 'este caso deveria produzir corte');
     const a = f.fatiar(espaco);
     const b = f.fatiar(espaco);
-    assert.ok(a, 'este caso deveria produzir corte');
     assert.equal(a.parte.html, b.parte.html, 'fatiar() não é determinístico');
     // paginar.js só descarta a fatia original quando `corte.resto` existe;
     // um corte que consumisse tudo deixaria o bloco truncado.
