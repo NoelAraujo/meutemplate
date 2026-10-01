@@ -36,6 +36,13 @@
       <button id="zoom-ajustar" title="Encaixar a largura da janela">encaixar</button>
     </div>
     <div class="grupo">
+      <button id="novo-projeto" type="button" title="Criar novo projeto">novo projeto</button>
+      <button id="abrir-projeto" type="button" title="Abrir projeto salvo">abrir</button>
+      <button id="salvar-projeto" type="button" title="Salvar projeto atual">salvar</button>
+      <button id="exportar-latex" type="button" title="Exportar pacote LaTeX (.tex, .bib, imagens)">exportar LaTeX</button>
+      <span id="status-salvamento" class="status-salvamento" hidden></span>
+    </div>
+    <div class="grupo">
       <button id="tema" type="button" aria-pressed="false"
               title="Bancada escura: chrome grafite, a folha como única coisa clara da tela">escuro</button>
       <button id="revista" type="button" aria-pressed="false"
@@ -141,6 +148,68 @@
 
   <!-- O medidor do paginador: fica fora da tela, nunca é escalado. -->
   <div id="medidor"></div>
+
+  <!-- Modal: Novo Projeto -->
+  <div id="modal-novo-projeto" class="modal" hidden>
+    <div class="modal-conteudo">
+      <h2>Novo Projeto</h2>
+      <label for="nome-projeto">Nome do projeto:</label>
+      <input type="text" id="nome-projeto" placeholder="meu-projeto" maxlength="50">
+      <div class="modal-botoes">
+        <button id="novo-cancelar" type="button">Cancelar</button>
+        <button id="novo-confirmar" class="principal" type="button">Criar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Abrir Projeto -->
+  <div id="modal-abrir-projeto" class="modal" hidden>
+    <div class="modal-conteudo modal-lista">
+      <h2>Abrir Projeto</h2>
+      <div id="lista-projetos-abrir" class="lista-projetos">
+        <p class="dica">Carregando projetos…</p>
+      </div>
+      <div class="modal-botoes">
+        <button id="abrir-cancelar" type="button">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Salvar Como -->
+  <div id="modal-salvar-como" class="modal" hidden>
+    <div class="modal-conteudo">
+      <h2>Salvar Como</h2>
+      <label for="nome-salvar-como">Nome do projeto:</label>
+      <input type="text" id="nome-salvar-como" placeholder="meu-projeto" maxlength="50">
+      <div class="modal-botoes">
+        <button id="salvar-como-cancelar" type="button">Cancelar</button>
+        <button id="salvar-como-confirmar" class="principal" type="button">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Confirmar Sobrescrever -->
+  <div id="modal-sobrescrever" class="modal" hidden>
+    <div class="modal-conteudo">
+      <h2>Projeto Já Existe</h2>
+      <p>Um projeto com este nome já existe. Deseja sobrescrevê-lo?</p>
+      <div class="modal-botoes">
+        <button id="sobrescrever-cancelar" type="button">Cancelar</button>
+        <button id="sobrescrever-confirmar" class="principal" type="button">Sobrescrever</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Erro -->
+  <div id="modal-erro" class="modal" hidden>
+    <div class="modal-conteudo">
+      <h2>Erro</h2>
+      <p id="mensagem-erro"></p>
+      <div class="modal-botoes">
+        <button id="erro-fechar" class="principal" type="button">Fechar</button>
+      </div>
+    </div>
+  </div>
 
   <!-- A bancada (tema e painel) é independente do documento: um módulo só
        para ela, carregado ao lado do app.js. -->
