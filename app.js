@@ -26,6 +26,7 @@ import { criarEditorMatematico, FONTES_MATEMATICAS } from './matematica.js';
 import { criarBarraDeFormato } from './formatar.js';
 import { criarPaleta } from './ui/palette.js';
 import { criarListasDeBlocos } from './ui/listas.js';
+import { criarInspetor } from './ui/inspetor.js';
 import { bibtexDe, chavesCitadas, chaveDeOrdem } from './bibliografia.js';
 import { COLUNA, CLASSE_CSS } from './constants.js';
 import { esc } from './esc.js';
@@ -134,7 +135,7 @@ function renderizar({ inspetor = false } = {}) {
     // para consertá-lo, porque o inspetor ficaria vazio.
     mostrarErro(`paginação: ${err && err.message || err}`);
     listas.desenhar();
-    if (inspetor) desenharInspetor();
+    if (inspetor) inspetorUI.desenhar();
     return;
   }
   numerosAtuais = resultado.numeros;
@@ -152,7 +153,7 @@ function renderizar({ inspetor = false } = {}) {
   // nada. Ele NÃO fecha a cada tecla digitada no texto, só quando a âncora some.
   editorMat?.reancorar();
   listas.desenhar();
-  if (inspetor) desenharInspetor();
+  if (inspetor) inspetorUI.desenhar();
   elVazio.hidden = st.doc.blocks.length > 0;
   elContagem.textContent = st.doc.blocks.length ? `(${st.doc.blocks.length})` : '';
   st.salvar();
@@ -575,133 +576,22 @@ function selecionarDoEditor(id) {
   if (!id || st.selecao === id) return;
   st.selecionar(id);
   listas.desenhar();
-  desenharInspetor();
+  inspetorUI.desenhar();
   marcarSelecao();
 }
 
 // ---------------------------------------------------------------------------
 // Inspetor
 // ---------------------------------------------------------------------------
-function desenharInspetor() {
-  const b = st.blocoPorId(st.selecao);
-  if (!b) {
-    elInspetor.innerHTML = '<p class="vazio">Clique num bloco da lista (ou numa folha) para editar.</p>'
-      + ajudaInline();
-    return;
-  }
-  const def = blocks[b.tipo];
-  // Campos com `inline: true` são editados na própria folha: aqui não aparecem,
-  // para não existirem dois lugares dizendo a mesma coisa.
-  const campos = def.fields.filter((f) => !f.inline);
-  const temInline = def.fields.some((f) => f.inline) || b.tipo === 'prancha';
-  let html = `<p class="vazio"><b>${esc(def.label)}</b></p>`;
-
-  if (temInline) {
-    html += '<div class="ajuda" style="margin-bottom:8px">'
-      + (def.dicaInline || 'O texto deste bloco é editado na folha: clique nele e digite. '
-        + 'Enter começa outro parágrafo.')
-      + '</div>';
-  }
-  if (b.tipo === 'referencia') {
-    html += '<div class="ajuda" style="margin-bottom:8px">A entrada só aparece na página de '
-      + 'Referências se alguém a citar no texto com <code>\\cite{' + esc(b.dados.chave || 'chave')
-      + '}</code>.</div>';
-  }
-  if (def.fields.some((f) => f.key === 'etiqueta')) {
-    html += ajudaEtiquetas();
-  }
-
-  if (def.trocaColuna) {
-    const atual = b.coluna || def.colunaPadrao;
-    html += '<div class="campo"><label>Coluna</label><div class="colunas">'
-      + `<button data-coluna="texto" aria-pressed="${atual === COLUNA.TEXTO}">texto principal</button>`
-      + `<button data-coluna="nota" aria-pressed="${atual === COLUNA.NOTA}">notas laterais</button>`
-      + '</div></div>';
-  }
-
-  for (const f of campos) {
-    const v = b.dados[f.key] ?? '';
-    if (f.tipo === 'area') {
-      const linhas = Math.min(24, Math.max(4, String(v).split('\n').length + 1));
-      html += `<div class="campo"><label>${esc(f.label)}</label>`
-        + `<textarea data-key="${f.key}" rows="${linhas}">${esc(v)}</textarea>`
-        + (f.dica ? `<div class="ajuda">${f.dica}</div>` : '') + '</div>';
-    } else if (f.tipo === 'escolha') {
-      html += `<div class="campo"><label>${esc(f.label)}</label>`
-        + `<select class="campo" data-key="${f.key}">`
-        + (f.opcoes || []).map(([val, rot]) => `<option value="${esc(val)}"${String(v) === String(val) ? ' selected' : ''}>${esc(rot)}</option>`).join('')
-        + '</select>'
-        + (f.dica ? `<div class="ajuda">${f.dica}</div>` : '') + '</div>';
-    } else if (f.tipo === 'alternancia') {
-      html += `<div class="campo"><label class="campo-opcao">`
-        + `<input type="checkbox" data-key="${esc(f.key)}"${v === true ? ' checked' : ''}> ${esc(f.label)}`
-        + '</label>' + (f.dica ? `<div class="ajuda">${f.dica}</div>` : '') + '</div>';
-    } else if (f.tipo === 'arquivo') {
-      html += `<div class="campo"><label>${esc(f.label)}</label>`
-        + `<button type="button" data-upload-select="${esc(f.key)}">${v ? 'Trocar imagem' : 'Escolher imagem'}</button>`
-        + `<input type="file" accept="image/*" hidden data-upload-key="${esc(f.key)}">`
-        + (v ? `<div class="ajuda">${esc(v)}</div>` : '')
-        + (f.dica ? `<div class="ajuda">${f.dica}</div>` : '') + '</div>';
-    } else {
-      html += `<div class="campo"><label>${esc(f.label)}</label>`
-        + `<input type="text" data-key="${f.key}" value="${esc(v)}">`
-        + (f.dica ? `<div class="ajuda">${f.dica}</div>` : '') + '</div>';
-    }
-  }
-  html += ajudaInline();
-  elInspetor.innerHTML = html;
-}
-
-/** Lista as etiquetas do documento, para copiar no `\\ref{}` do texto. */
-function ajudaEtiquetas() {
-  if (!rotulosAtuais.size) {
-    return '<div class="campo"><label>Etiquetas</label><div class="ajuda">'
-      + 'Nenhuma etiqueta ainda. Preencha a <b>Etiqueta</b> aqui e cite no texto com '
-      + '<code>\\ref{fig:x}</code> (ou <code>\\eqref{eq:x}</code> em equação).</div></div>';
-  }
-  const lista = [...rotulosAtuais.entries()]
-    .map(([k, v]) => `<code>\\ref{${esc(k)}}</code> = ${esc(v.nome)} ${esc(v.numero)}`)
-    .join('<br>');
-  return `<div class="campo"><label>Etiquetas do documento</label><div class="ajuda">${lista}</div></div>`;
-}
-
-function ajudaInline() {
-  return '<div class="campo"><label>Marcação inline</label><div class="ajuda">'
-    + '<code>**negrito**</code> · <code>*itálico*</code> · <code>`código`</code> · '
-    + '<code>==termo==</code> (negrito sublinhado, o <code>\\keyterm</code>) · '
-    + '<code>~nota~</code> (nota de rodapé) · '
-    + '<code>\\cite{chave}</code> · <code>\\citeonline{chave}</code> · '
-    + '<code>\\ref{fig:x}</code></div></div>';
-}
-
-elInspetor.addEventListener('input', aoEditarCampo);
-function aoEditarCampo(e) {
-  const campo = e.target.closest('[data-key]');
-  if (!campo) return;
-  const b = st.blocoPorId(st.selecao);
-  if (!b) return;
-  if (campo.type === 'checkbox') st.checkpoint();
-  st.updateDados(b.id, campo.dataset.key, campo.type === 'checkbox' ? campo.checked : campo.value);
-  agendar();
-}
-
-elInspetor.addEventListener('click', (e) => {
-  const escolher = e.target.closest('[data-upload-select]');
-  if (escolher) {
-    elInspetor.querySelector(`[data-upload-key="${escolher.dataset.uploadSelect}"]`)?.click();
-    return;
-  }
-  const btn = e.target.closest('button[data-coluna]');
-  if (!btn) return;
-  const b = st.blocoPorId(st.selecao);
-  if (!b) return;
-  st.setColuna(b.id, btn.dataset.coluna);
-  renderizar({ inspetor: true });
-});
-
-elInspetor.addEventListener('change', (e) => {
-  const input = e.target.closest('[data-upload-key]');
-  if (input && st.selecao) aoEscolherImagem(st.selecao, input.dataset.uploadKey, input);
+// O formulário do bloco selecionado (campos declarados no registry), a digitação
+// que só AGENDA o redesenho, e os botões de coluna/upload ficam em
+// `ui/inspetor.js`. Aqui se ligam as pontas que são do app.
+const inspetorUI = criarInspetor({
+  elInspetor,
+  rotulos: () => rotulosAtuais,
+  agendar,
+  redesenhar: (opts) => renderizar(opts),
+  aoEscolherImagem,
 });
 
 // ---------------------------------------------------------------------------

@@ -152,7 +152,8 @@ que passavam `null` como último argumento). Isso também alivia o item 1.
 
 **Situação:**
 - ✅ `paginar()` — 327 → 21 linhas (Fase 3a). Maior função do arquivo agora tem 97.
-- ⏳ `app.js` e `desenharInspetor()` — Fase 3b, pendente.
+- ✅ `app.js` — 1059 → 845 linhas, com `ui/palette.js`, `ui/listas.js` e `ui/inspetor.js` (Fase 3b).
+- ⏳ Falta quebrar `gerarTeX` (88 linhas) e `marcarCelulasTabela` (77).
 
 **Solução proposta:**
 - Extrair módulos separados:
@@ -263,11 +264,42 @@ function processar(bloco) {
 - [x] `web/paginar.test.mjs` — 12 testes do contrato do fatiador, no `check.sh`
 - [x] Verificação diferencial contra a versão anterior: 56.952 comparações, 0 divergências
 
-### Fase 3: Reduzir Funções Longas (⏳ em andamento)
+### Fase 3: Reduzir Funções Longas (✅ COMPLETADA)
 - [x] Quebrar `paginar()` em funções menores — ver Fase 3a abaixo
-- [ ] Extrair módulo `ui/inspector.js`
-- [ ] Extrair módulo `ui/palette.js`
-- [ ] Extrair módulo `ui/list.js`
+- [x] Extrair módulo `ui/inspetor.js`
+- [x] Extrair módulo `ui/palette.js`
+- [x] Extrair módulo `ui/listas.js` (as duas listas + o arrasto)
+- [x] (achado) `esc.js` — o `esc()` estava copiado byte a byte em 3 arquivos
+
+#### Fase 3b: módulos de interface (✅ COMPLETADA)
+
+`app.js` era 1059 linhas de cola de DOM. Saíram três módulos, cada um com uma
+responsabilidade e uma FÁBRICA que recebe as pontas que são do app — o estado do
+documento eles acessam direto pelo `state.js`, que é o dono:
+
+| Módulo | O que leva | O que recebe pronto |
+|---|---|---|
+| `ui/palette.js` | os botões agrupados por categoria | onde montar, e o que fazer no clique |
+| `ui/listas.js` | as duas listas, o clique de comando e o arrasto | numeração atual, referências citadas, redesenhar, destacar |
+| `ui/inspetor.js` | o formulário do bloco selecionado | etiquetas, agendar, redesenhar, envio de imagem |
+
+`app.js`: 1059 → 845 linhas.
+
+**Verificação:** `web/retrato-app.py` — o editor é executado num Chromium
+headless e o HTML normalizado de cada painel é comparado antes/depois. Idêntico
+nas três extrações, sem erro de console. É a única verificação que EXECUTA o
+`app.js`; o `check.sh` só confere sintaxe, imports e o que o servidor entrega.
+
+Dois achados no caminho:
+
+- `redesenhoPendente` era estado MORTO: escrito em dois lugares e nunca lido.
+  O comentário dizia que o redesenho pendente "sai quando o arrasto termina",
+  mas quem redesenha é o `onEnd`. Removido.
+- A extração do inspetor quase introduziu um bug de sombreamento: em
+  `renderizar({ inspetor = false })` o parâmetro booleano `inspetor` escondia a
+  instância do módulo, e `inspetor.desenhar()` chamaria método em booleano. A
+  instância virou `inspetorUI`. (Vi lendo o diff; é o tipo de erro que o
+  retrato pegaria na hora de rodar.)
 
 #### Fase 3a: `paginar()` (✅ COMPLETADA)
 
