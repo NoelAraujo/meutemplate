@@ -6,8 +6,8 @@
      Pasta local: `.overleaf/sync-ignore` e `overleaf-workshop.ignore-patterns`
      filtram web/, então nada daqui sobe para o Overleaf.
 
-     Abra sempre com `python3 web/serve.py` (manda Cache-Control: no-store e
-     serve também ../fonts/). -->
+     Abra sempre com `./web/abrir.sh`: ele sobe web/servidor/serve.py, que manda
+     Cache-Control: no-store e serve também ../fonts/. -->
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
@@ -15,8 +15,8 @@
   <title>artbook · editor</title>
   <link rel="icon" href="data:,">
   <!-- ordem importa: artbook.css define as variáveis de medida que ui.css usa -->
-  <link rel="stylesheet" href="artbook.css">
-  <link rel="stylesheet" href="ui.css">
+  <link rel="stylesheet" href="css/artbook.css">
+  <link rel="stylesheet" href="css/ui.css">
   <!-- MathLive vendorizado (MIT): fontes e regras do desenho estático das
        equações. O editor interativo vem do .mjs, importado por matematica.js. -->
   <link rel="stylesheet" href="vendor/mathlive/mathlive-static.css">
@@ -36,7 +36,7 @@
       <button id="zoom-ajustar" title="Encaixar a largura da janela">encaixar</button>
     </div>
     <!-- Projeto: o chip diz QUAL arquivo está aberto e SE está salvo; clicar
-         nele abre a janela de projetos (ui-persistencia.mjs). -->
+         nele abre a janela de projetos (src/ui/persistencia.mjs). -->
     <div class="grupo">
       <button id="projeto-chip" class="projeto-chip" type="button"
               title="Projetos: abrir, criar, renomear (Ctrl+O)" aria-haspopup="dialog">
@@ -201,7 +201,7 @@
   </div>
 
   <!-- Confirmação genérica (excluir, descartar, conflito, erro). Os botões são
-       montados pelo ui-persistencia.mjs conforme a pergunta. -->
+       montados pelo src/ui/persistencia.mjs conforme a pergunta. -->
   <div id="modal-confirmar" class="modal" hidden>
     <div class="modal-conteudo" role="alertdialog" aria-modal="true" aria-labelledby="confirmar-titulo" aria-describedby="confirmar-texto">
       <h2 id="confirmar-titulo"></h2>
@@ -214,7 +214,7 @@
 
   <!-- A bancada (tema e painel) é independente do documento: um módulo só
        para ela, carregado ao lado do app.js. -->
-  <script type="module" src="bancada.js"></script>
-  <script type="module" src="app.js"></script>
+  <script type="module" src="src/bancada.js"></script>
+  <script type="module" src="src/app.js"></script>
 </body>
 </html>

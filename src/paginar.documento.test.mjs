@@ -1,0 +1,349 @@
+// filepath: web/src/paginar.documento.test.mjs
+// Testes de `paginar()` ponta a ponta: um documento entra, páginas saem.
+//
+// A Fase 3 do CLEAN_CODE_GUIDE.md quebrou a função de 327 linhas em sete etapas
+// com nome (numerarBlocos, montarCitacoes, montarCapitulos, distribuirColuna,
+// montarPaginas, numerarFolios). Estes testes fixam o que a quebra tinha de
+// preservar: a MESMA saída para o mesmo documento.
+//
+// A medida é falsa (ver test-dom.mjs), então o golden aqui não é o layout do
+// navegador — é a ESTRUTURA da paginação: quantas páginas, com que fólio, e qual
+// bloco caiu em cada uma. É o que pega regressão em corte, em prancha e em nota.
+
+import { instalarDomFalso, definirEscalaDeLinha, variaveisDoCss } from './test-dom.mjs';
+
+/**
+ * Medidas do livro FIXADAS para os testes de layout.
+ *
+ * De propósito não leem o `artbook.css` ao vivo: o retrato de paginação mede
+ * estrutura (quantas páginas, qual bloco em qual), e um ajuste de CSS mudaria o
+ * retrato sem que nada tivesse regredido em `paginar()`. O contrato com o CSS de
+ * verdade é verificado no teste "artbook.css ainda define as medidas" abaixo —
+ * assim a divergência aparece como um teste específico, não como um golden
+ * quebrado.
+ */
+const MEDIDAS_DO_LIVRO = {
+  '--papel-w': '176mm',
+  '--papel-h': '240mm',
+  '--mancha-w': '136mm',
+  '--mancha-h': '196mm',
+  '--col-nota': '38.76mm',
+  '--col-texto': '90.44mm',
+  '--entrelinha': '12.24pt',
+  '--nota-ent': '8.74pt',
+  '--abaixo-capitulo': '11.5pt',
+};
+
+instalarDomFalso(MEDIDAS_DO_LIVRO);
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+const { paginar, limparCacheDeMedidas } = await import('./paginar.js');
+const { blocks } = await import('./blocks/registry.js');
+const { exemploAula01 } = await import('./exemplo.js');
+
+test('artbook.css ainda define as medidas que o paginador lê', () => {
+  // Este é o único teste do arquivo que olha o CSS de verdade: se uma variável
+  // sumir ou virar um valor que `pxDe` não entende, o paginador mediria 0 e o
+  // livro sairia numa página só — sem erro nenhum. Melhor falhar aqui.
+  const vars = variaveisDoCss();
+  for (const [nome, esperado] of Object.entries(MEDIDAS_DO_LIVRO)) {
+    const valor = vars.get(nome);
+    assert.ok(valor, `o :root do artbook.css não define ${nome}`);
+    assert.match(valor, /^-?[\d.]+(mm|cm|in|pt|pc|px|em|rem)$/,
+      `${nome} = "${valor}" não é uma medida que pxDe entenda`);
+    assert.equal(valor, esperado,
+      `${nome} mudou de "${esperado}" para "${valor}": atualize MEDIDAS_DO_LIVRO e o golden`);
+  }
+});
+
+// --- utilidades ------------------------------------------------------------
+
+const bloco = (id, tipo, dados, coluna) => ({ id, tipo, dados, ...(coluna ? { coluna } : {}) });
+
+/** Ids dos blocos presentes numa página, na ordem em que aparecem. */
+const idsDosItens = (col) => (col?.itens || [])
+  .map((it) => (it.f?.html.match(/data-id="([^"]+)"/) || [])[1])
+  .filter(Boolean);
+
+function idsDaPagina(p) {
+  const doCabecalho = (p.capitulo?.match(/data-id="([^"]+)"/) || [])[1];
+  return [doCabecalho, ...idsDosItens(p.nota), ...idsDosItens(p.texto)].filter(Boolean);
+}
+
+/** Retrato estável da paginação — é o que o golden compara. */
+function resumo(r) {
+  return {
+    paginas: r.paginas.length,
+    avisos: r.avisos,
+    porPagina: r.paginas.map((p) => ({
+      numero: p.numero,
+      folio: p.folio,
+      prancha: p.prancha ? (p.prancha.escuro ? 'escura' : 'clara') : null,
+      capitulo: !!p.capitulo,
+      nota: idsDosItens(p.nota),
+      texto: idsDosItens(p.texto),
+    })),
+  };
+}
+
+/** Pagina o exemplo da aula 01 na escala de entrelinha pedida. */
+function paginarExemplo(escala = 1) {
+  definirEscalaDeLinha(escala);
+  limparCacheDeMedidas();
+  return paginar({ blocks: exemploAula01(), literal: false, nocite: false }, blocks);
+}
+
+// --- golden ----------------------------------------------------------------
+
+test('exemplo da aula 01: 4 páginas, com o capítulo abrindo a primeira', () => {
+  const r = paginarExemplo(1);
+  assert.deepEqual(resumo(r), {
+    paginas: 4,
+    avisos: [],
+    porPagina: [
+      {
+        numero: 1, folio: '', prancha: null, capitulo: true,
+        nota: ['ex002', 'ex003', 'ex004'],
+        texto: ['ex005', 'ex006', 'ex007', 'ex008', 'ex009', 'ex010', 'ex011'],
+      },
+      {
+        numero: 2, folio: '1–2', prancha: null, capitulo: false, nota: [],
+        texto: ['ex012', 'ex013', 'ex014', 'ex015', 'ex016', 'ex017', 'ex018', 'ex019', 'ex020', 'ex021'],
+      },
+      {
+        numero: 3, folio: '', prancha: null, capitulo: false, nota: [],
+        texto: ['ex021', 'ex022', 'ex023', 'ex024', 'ex025', 'ex026', 'ex027', 'ex028', 'ex029'],
+      },
+      {
+        numero: 4, folio: '3–4', prancha: null, capitulo: false, nota: [],
+        texto: ['ex029', 'ex030', 'ex031', 'ex032', 'ex033', 'ex034', 'ex035'],
+      },
+    ],
+  });
+});
+
+test('entrelinha maior fatia os parágrafos: o bloco cortado reaparece na página seguinte', () => {
+  const r = paginarExemplo(4);
+  assert.ok(r.paginas.length > 4, `esperava mais páginas que na escala 1, obtive ${r.paginas.length}`);
+
+  const cortados = [];
+  for (let i = 1; i < r.paginas.length; i += 1) {
+    const anterior = new Set(idsDosItens(r.paginas[i - 1].texto));
+    for (const id of idsDosItens(r.paginas[i].texto)) if (anterior.has(id)) cortados.push(id);
+  }
+  assert.ok(cortados.length > 0, 'nenhum parágrafo foi cortado entre páginas');
+});
+
+// --- numeração ---------------------------------------------------------------
+
+test('numeração: cada tipo conta na sua ordem, e a prancha numera o que está dentro', () => {
+  definirEscalaDeLinha(1);
+  limparCacheDeMedidas();
+  const r = paginar({
+    blocks: [
+      bloco('c1', 'capitulo', { numero: '', prefixo: 'A', titulo: 'Um' }),
+      bloco('s1', 'secao', { titulo: 'Primeira' }),
+      bloco('f1', 'figura', { imagem: 'a.png', legenda: 'A', credito: 'X', etiqueta: 'fig:a' }),
+      bloco('p1', 'codigo', { linguagem: 'C', codigo: 'x = 1', quebra: 'sim', titulo: '', credito: 'X' }),
+      bloco('t1', 'tabela', { legenda: 'T', credito: 'X', etiqueta: 'tab:t', tabela: { linhas: [['A'], ['1']] } }),
+      bloco('e1', 'equacao', { latex: 'x=1', numerada: 'sim', etiqueta: 'eq:e' }),
+      bloco('e2', 'equacao', { latex: 'y=2', numerada: 'nao', etiqueta: '' }),
+      bloco('pr1', 'prancha', {
+        tema: 'claro', linhas: [
+          { id: 'l1', figura: { imagem: 'b.png', figuraLargura: '1', legendaFigura: 'B', credito: 'X' } },
+          { id: 'l2', codigo: { linguagem: 'C', codigo: 'y = 2', creditoPrograma: 'Y' } },
+        ],
+      }),
+      bloco('f2', 'figura', { imagem: 'c.png', legenda: 'C', credito: 'X', etiqueta: '' }),
+      bloco('c2', 'capitulo', { numero: '', prefixo: '', titulo: 'Dois' }),
+      bloco('s2', 'secao', { titulo: 'Segunda' }),
+    ],
+    literal: false, nocite: false,
+  }, blocks);
+
+  // O número do capítulo é o `dados.numero` quando preenchido; aqui vazio, então
+  // vale a contagem. O prefixo da seção é o do capítulo, não a contagem.
+  assert.equal(r.numeros.get('c1'), '1');
+  assert.equal(r.numeros.get('c2'), '2');
+  assert.equal(r.numeros.get('s1'), 'A.1', 'a seção usa o prefixo escrito no capítulo');
+  assert.equal(r.numeros.get('s2'), '2.1', 'sem prefixo, a seção usa o número do capítulo');
+
+  // Flutuantes contam numa sequência só, atravessando os capítulos.
+  assert.equal(r.numeros.get('f1'), 'Figura 1');
+  assert.equal(r.numeros.get('pr1:l1:figura'), 'Figura 2', 'figura dentro da prancha entra na mesma conta');
+  assert.equal(r.numeros.get('f2'), 'Figura 3');
+  assert.equal(r.numeros.get('p1'), 'Programa 1');
+  assert.equal(r.numeros.get('pr1:l2:codigo'), 'Programa 2');
+  assert.equal(r.numeros.get('t1'), 'Tabela 1');
+  assert.equal(r.numeros.get('e1'), '1');
+  assert.equal(r.numeros.get('e2'), '', 'equação não numerada fica sem número');
+
+  // Rótulos: só os que têm etiqueta, e é o que o `\ref{}` resolve.
+  assert.deepEqual([...r.rotulos.keys()].sort(), ['eq:e', 'fig:a', 'tab:t']);
+  assert.equal(r.rotulos.get('fig:a').numero, '1');
+  assert.equal(r.rotulos.get('fig:a').id, 'f1');
+});
+
+const DOCS = {
+  'exemplo da aula 01': () => ({ blocks: exemploAula01(), literal: false, nocite: false }),
+  'vazio': () => ({ blocks: [], literal: false, nocite: false }),
+  'só capítulo': () => ({
+    blocks: [bloco('c1', 'capitulo', { numero: 'Cap 1', prefixo: '1', titulo: 'Começo' })],
+    literal: false, nocite: false,
+  }),
+  'capítulo com prancha imediata': () => ({
+    blocks: [
+      bloco('c1', 'capitulo', { numero: 'Cap 1', prefixo: '1', titulo: 'Abre com prancha' }),
+      bloco('p1', 'prancha', {
+        tema: 'escuro', mostrarTitulo: true, numero: '1', titulo: 'Prancha',
+        linhas: [{ id: 'l1', figura: { imagem: 'figs/a.png', figuraLargura: '0.8', legendaFigura: 'A', credito: 'X' } }],
+      }),
+      bloco('t1', 'paragrafo', { texto: 'Depois da prancha. '.repeat(40) }),
+    ],
+    literal: false, nocite: false,
+  }),
+  'prancha no meio do capítulo': () => ({
+    blocks: [
+      bloco('c1', 'capitulo', { numero: 'Cap 1', prefixo: '1', titulo: 'Com prancha' }),
+      bloco('t1', 'paragrafo', { texto: 'Antes da prancha. '.repeat(40) }),
+      bloco('p1', 'prancha', {
+        tema: 'claro', mostrarTitulo: false, numero: '', titulo: '', linhas: [
+          { id: 'l1', figura: { imagem: 'figs/b.png', figuraLargura: '1', legendaFigura: 'B', credito: 'X' } },
+          { id: 'l2', codigo: { linguagem: 'Julia', codigo: 'y = 2', creditoPrograma: 'Y' } },
+        ],
+      }),
+      bloco('t2', 'paragrafo', { texto: 'Depois da prancha. '.repeat(40) }),
+    ],
+    literal: false, nocite: false,
+  }),
+  'referências citadas': () => ({
+    blocks: [
+      bloco('c1', 'capitulo', { numero: 'Cap 1', prefixo: '1', titulo: 'Bibliografia' }),
+      bloco('r1', 'referencia', {
+        chave: 'silva2020', autor: 'SILVA, Ana', titulo: 'Um livro', ano: '2020', detalhes: 'Local: Editora.',
+      }),
+      bloco('r2', 'referencia', {
+        chave: 'costa2019', autor: 'COSTA, Bento', titulo: 'Outro', ano: '2019', detalhes: 'Local: Editora.',
+      }),
+      bloco('t1', 'paragrafo', { texto: 'Como diz \\cite{silva2020} e também \\cite{costa2019}.' }),
+    ],
+    literal: false, nocite: false,
+  }),
+  'flutuantes e equações': () => ({
+    blocks: [
+      bloco('c1', 'capitulo', { numero: 'Cap 1', prefixo: '1', titulo: 'Flutuantes' }),
+      bloco('f1', 'figura', { imagem: 'figs/c.png', legenda: 'A curva.', credito: 'X', etiqueta: 'fig:c' }),
+      bloco('tb1', 'tabela', {
+        legenda: 'Medidas.', credito: 'X', etiqueta: 'tab:m', listrada: true,
+        tabela: { linhas: [['A', 'B'], ['1', '2'], ['3', '4']] },
+      }),
+      bloco('eq1', 'equacao', { latex: 'E = mc^2', numerada: 'sim', etiqueta: 'eq:e' }),
+      bloco('t1', 'paragrafo', {
+        texto: `Veja \\ref{fig:c}, a Tabela~\\ref{tab:m} e a eq.~\\ref{eq:e}. ${'Enche. '.repeat(40)}`,
+      }),
+    ],
+    literal: false, nocite: false,
+  }),
+};
+
+for (const [nome, montar] of Object.entries(DOCS)) {
+  test(`${nome}: paginação é coerente (numeração, fólio, página não vazia)`, () => {
+    definirEscalaDeLinha(1);
+    limparCacheDeMedidas();
+    const doc = montar();
+    const r = paginar(structuredClone(doc), blocks);
+
+    assert.deepEqual(
+      r.paginas.map((p) => p.numero),
+      r.paginas.map((_, i) => i + 1),
+      'os fólios precisam ser 1..N, na ordem',
+    );
+
+    for (const [idx, p] of r.paginas.entries()) {
+      const n = idx + 1;
+      const total = r.paginas.length;
+      if (p.semFolio) assert.equal(p.folio, '', `página ${n}: prancha escura não leva fólio`);
+      else if (n % 2 === 0) assert.equal(p.folio, `${n - 1}–${n}`, `página ${n} (par)`);
+      else if (n === total) assert.equal(p.folio, `${n}`, `página ${n} (última ímpar)`);
+      else if (r.paginas[idx + 1]?.semFolio) assert.equal(p.folio, `${n}–${n + 1}`, `página ${n} (seguida de sem fólio)`);
+      else assert.equal(p.folio, '', `página ${n} (ímpar sem par)`);
+
+      const temConteudo = p.prancha || p.capitulo
+        || p.nota?.itens?.length || p.texto?.itens?.length
+        || p.nota?.rodape?.length || p.texto?.rodape?.length;
+      assert.ok(temConteudo, `página ${n} saiu vazia`);
+    }
+  });
+
+  test(`${nome}: nenhum bloco do documento desaparece da paginação`, () => {
+    definirEscalaDeLinha(1);
+    limparCacheDeMedidas();
+    const doc = montar();
+    const r = paginar(structuredClone(doc), blocks);
+
+    const esperados = new Set(doc.blocks.map((b) => b.id));
+    const vistos = new Set(r.paginas.flatMap(idsDaPagina));
+    // A prancha vira folha inteira (`p.prancha`), não item de coluna.
+    for (const b of doc.blocks) if (b.tipo === 'prancha') vistos.add(b.id);
+    const faltando = [...esperados].filter((id) => !vistos.has(id));
+    assert.deepEqual(faltando, [], 'blocos que sumiram na paginação');
+  });
+
+  test(`${nome}: toda nota de rodapé chega a alguma página`, () => {
+    definirEscalaDeLinha(1);
+    limparCacheDeMedidas();
+    const r = paginar(structuredClone(montar()), blocks);
+    const notas = new Set();
+    for (const p of r.paginas) {
+      for (const col of [p.nota, p.texto]) {
+        for (const it of col?.itens || []) for (const nt of it.f?.notas || []) notas.add(nt.n);
+      }
+    }
+    // Não há como prever o número exato sem repetir a conta do paginador; o que
+    // importa é que a numeração de notas não fique vazia quando o texto tem nota.
+    const temNotaNoTexto = /<sup class="fnmark">/.test(JSON.stringify(r.paginas));
+    if (temNotaNoTexto) assert.ok(notas.size > 0, 'há notas no texto mas nenhuma página recebeu rodapé');
+  });
+}
+
+// --- avisos -----------------------------------------------------------------
+
+test('bloco maior que a coluna não some: entra mesmo assim e vira aviso', () => {
+  definirEscalaDeLinha(1);
+  limparCacheDeMedidas();
+  // Uma lista de UM item é o caso que não se deixa cortar: `fatiar` exige 1 item
+  // de cada lado, então ela estoura a coluna em vez de partir.
+  const r = paginar({
+    blocks: [
+      bloco('c1', 'capitulo', { numero: 'Cap 1', prefixo: '1', titulo: 'Estouro' }),
+      bloco('lst1', 'lista', { marcada: 'nao', itens: 'Item único bem longo. '.repeat(120) }),
+      bloco('t1', 'paragrafo', { texto: 'Depois do estouro.' }),
+    ],
+    literal: false, nocite: false,
+  }, blocks);
+
+  assert.ok(r.avisos.some((a) => /mais alto que a coluna/.test(a)), 'faltou o aviso de estouro');
+  assert.ok(r.paginas.flatMap(idsDaPagina).includes('lst1'), 'o bloco estourado sumiu');
+  assert.ok(r.paginas.flatMap(idsDaPagina).includes('t1'), 'o texto depois do estouro sumiu');
+});
+
+test('documento sem capítulo ainda pagina; documento vazio não inventa página', () => {
+  definirEscalaDeLinha(1);
+  limparCacheDeMedidas();
+
+  // Sem `capitulo` o texto não tem onde se pendurar, mas o paginador monta um
+  // capítulo implícito — é o que permite um documento começar direto no texto.
+  const semCapitulo = paginar({
+    blocks: [bloco('t1', 'paragrafo', { texto: 'Só texto. '.repeat(60) })],
+    literal: false, nocite: false,
+  }, blocks);
+  assert.ok(semCapitulo.paginas.length >= 1, 'documento sem capítulo não pode ficar sem páginas');
+  assert.ok(semCapitulo.paginas.flatMap(idsDaPagina).includes('t1'));
+
+  // Vazio de verdade: nenhum capítulo é montado, então nenhuma página nasce.
+  const vazio = paginar({ blocks: [], literal: false, nocite: false }, blocks);
+  assert.equal(vazio.paginas.length, 0);
+  assert.deepEqual(vazio.avisos, []);
+});

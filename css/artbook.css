@@ -1,0 +1,750 @@
+/* filepath: web/css/artbook.css
+ * ============================================================================
+ * O LIVRO — folha de estilo que reproduz o artbook.cls.
+ *
+ * Regra desta folha: NENHUM número aqui é inventado. Todos saem do
+ * `artbook.cls` (com a linha citada) ou foram MEDIDOS no `main.pdf` renderizado
+ * a 300 dpi (a medição está anotada onde é o caso). O que é do editor (botões,
+ * painéis, zoom) mora em `ui.css` — este arquivo é só papel.
+ *
+ * Referências do .cls:
+ *   l.48-55   papel 176x240mm, margens 24/20/20/20, headheight 20pt, headsep 4mm
+ *   l.82-85   cores mustard/ink/rulegray/notegray
+ *   l.94      \rulehair = 0,3pt (todos os fios)
+ *   l.102     \footnoterulewidth = 0,35\textwidth
+ *   l.104-107 coluna estreita: \sideblockskip 10pt, título->conteúdo 2pt, entrelinha 0,92
+ *   l.109-112 \chapterheadbelow 10pt, \subheadingabove 6pt, rulegap 1pt, below 5pt
+ *   l.114-115 \gridratio 0,3 e \gridsep 0,05\textwidth
+ *   l.117-119 corpo: \parskip 5pt, \linespread 1,02, emergencystretch 2,5em
+ *   l.121-127 prancha: raio fixo, transbordo, colunas e vão entre linhas
+ *   l.129-132 código: numbersep 8pt, boxleft 12pt
+ *   l.230-235 badge da nota de rodapé: 8pt de diâmetro, vão 3pt
+ *   l.258-282 nota de rodapé: régua mostarda, badge, indentação pendente
+ *   l.288     \keyterm = negrito + sublinhado
+ *   l.297-309 \bio e pullquote (coluna estreita, itálico, 8pt)
+ *   l.346-398 sideblock / sidecaption / sidefigure
+ *   l.458-459 degradê do cartão de código e cor de string
+ *   l.476-496 estilo da listagem (números em \tiny cinza, palavra-chave mostarda)
+ *   l.923-952 \chapterhead (\LARGE) e \subheading (\small + \normalsize + régua)
+ *   l.960-965 grade de duas colunas (paracol, columnratio 0,3)
+ *
+ * Sobre fontes: o .cls usa TeX Gyre Heros (clone do Helvetica Neue) carregada
+ * dos .otf em `fonts/`. Sem @font-face o navegador cai em Arial/DejaVu e o
+ * desenho da letra muda — era um dos defeitos da versão anterior.
+ *
+ * Sobre as medidas: 1mm = 96/25.4 px. Os comprimentos em `mm`/`pt` ficam em
+ * CSS puro para o navegador fazer a conta; o JS lê as MESMAS variáveis em
+ * `:root` (ver medidas() em paginar.js) para não existirem duas verdades.
+ * ========================================================================== */
+
+@font-face {
+  font-family: 'TeX Gyre Heros';
+  src: url('../../fonts/texgyreheros-regular.otf') format('opentype');
+  font-weight: 400; font-style: normal; font-display: block;
+}
+@font-face {
+  font-family: 'TeX Gyre Heros';
+  src: url('../../fonts/texgyreheros-bold.otf') format('opentype');
+  font-weight: 700; font-style: normal; font-display: block;
+}
+@font-face {
+  font-family: 'TeX Gyre Heros';
+  src: url('../../fonts/texgyreheros-italic.otf') format('opentype');
+  font-weight: 400; font-style: italic; font-display: block;
+}
+@font-face {
+  font-family: 'TeX Gyre Heros';
+  src: url('../../fonts/texgyreheros-bolditalic.otf') format('opentype');
+  font-weight: 700; font-style: italic; font-display: block;
+}
+
+:root {
+  /* --- cores (l.82-85 e l.458-459) ------------------------------------- */
+  --mustard:    #C68A1E;
+  --ink:        #2B2B2B;
+  --rulegray:   #9A9A9A;
+  --notegray:   #5A5A5A;
+  --codetop:    #FCF6EA;   /* top color do cartão de código */
+  --codebottom: #EFE7DA;   /* bottom color do cartão de código */
+  --codestring: #4A6B32;   /* stringstyle (oliva) */
+
+  /* --- prancha (l.658-664 do .cls) ------------------------------------- */
+  --pc-in:    #59506E;     /* pcin  — centro do degradê */
+  --pc-out:   #1C1A22;     /* pcout — borda */
+  --pc-text:  #EDE7DD;     /* pctext */
+  --pc-amber: #E9B44C;     /* pcamber — palavras-chave */
+  --pc-blue:  #9FB4CC;     /* pcblue — comentários */
+  --pc-green: #B7CE93;     /* pcgreen — strings */
+  --pc-muted: #8E8798;     /* pcmuted — números, créditos */
+  /* \pranchableed: o fundo transborda 3mm além do papel. */
+  --prancha-bleed: 3mm;
+
+  /* --- papel e mancha (l.48-55) ---------------------------------------- */
+  --papel-w: 176mm;
+  --papel-h: 240mm;
+  --m-topo:  24mm;
+  --m-base:  20mm;
+  --m-lat:   20mm;
+  --mancha-w: 136mm;                    /* 176 - 2*20 */
+  --mancha-h: 196mm;                    /* 240 - 24 - 20 */
+
+  /* --- grade (l.114-115, 960-961) --------------------------------------
+     136mm livres, separados pelo gutter de 0,05\textwidth = 6,8mm.
+     coluna estreita = 0,3 x (136-6,8) = 38,76mm; leitura = 90,44mm.
+     Conferido no main.pdf: a régua da seção começa em x=65,52mm e termina
+     em 155,94mm (20mm de margem + 38,76 + 6,8 = 65,56). */
+  --gutter:     6.8mm;
+  --col-nota:   38.76mm;
+  --col-texto:  90.44mm;
+
+  /* --- fio e fólio (l.94 e l.212-220) ----------------------------------
+     A régua do fólio fica no meio da margem de topo. Medido no PDF:
+     y = 13,71mm do alto do papel; largura 156mm (= mancha 136 + foliobleed 20).
+     Em página par ela começa no fio do papel (x=0) e termina onde termina o
+     texto (156mm); em ímpar começa na margem (20mm) e vai até o fio direito. */
+  --fio:          0.3pt;
+  --folio-topo:   13.71mm;
+  /* `\foliorulesep` (l.96) + o `\parskip` que o TeX insere depois do `\par`
+     que fecha a linha da régua (`\bodyparskip` 5pt, l.118). Medido no main.pdf:
+     a linha de base do número fica 13,65pt abaixo do fio. */
+  --folio-vão:    7pt;
+  --folio-largura: 156mm;
+  --folio-bleed:  20mm;
+
+  /* --- tipos (l.117-119; extarticle 10pt) ------------------------------
+     \normalsize 10pt/12pt, \small 9pt/11pt, \footnotesize 8pt/9,5pt,
+     \LARGE 17,28pt/22pt — todos multiplicados por \linespread{1,02}.
+     A coluna estreita troca a entrelinha por 0,92 (l.106-107). */
+  --corpo:        10pt;
+  --entrelinha:   12.24pt;
+  --parskip:      5pt;
+  --pequeno:       9pt;
+  --pequeno-ent:  11.22pt;
+  --nota:          8pt;
+  --nota-ent:      8.74pt;   /* 9,5pt x 0,92 */
+  --capitulo:     17.28pt;
+
+  /* --- espaços verticais (l.104-112) -----------------------------------
+     Os vãos ENTRE blocos não estão aqui: ficam na tabela `espacos` do
+     registry.js, porque em TeX eles dependem do par (vizinhança) e são
+     aplicados como margem do bloco seguinte. Aqui só o que é interno. */
+  --codigo-skip:     6pt;
+
+  /* Distância do título de capítulo até a primeira linha da coluna.
+     MEDIDO no main.pdf: linha de base do título em 28,36mm do alto do papel,
+     primeira linha de base do corpo em 37,83mm -> 9,47mm. Descontando o que a
+     caixa de linha do browser já põe até a linha de base (10,44pt = 3,68mm),
+     sobram 5,79mm = 11,5pt. (Em TeX o vão é \chapterheadbelow 10pt + \parskip
+     5pt, mas o \parskip é engolido pelo início do paracol: o PDF manda.) */
+  --abaixo-capitulo: 11.5pt;
+}
+
+/* ==========================================================================
+   A folha de papel
+   ========================================================================== */
+.papel {
+  position: relative;
+  width: var(--papel-w);
+  height: var(--papel-h);
+  background: #fff;              /* o papel do livro é BRANCO: o degradê
+                                    FCF6EA->EFE7DA é só do cartão de código */
+  overflow: hidden;              /* nada vaza da página */
+  color: var(--ink);
+  font-family: 'TeX Gyre Heros', Helvetica, Arial, sans-serif;
+  font-size: var(--corpo);
+  line-height: var(--entrelinha);
+  /* quebra de linha do TeX: justificado com hifenização (lang=pt-BR) */
+  text-align: justify;
+  hyphens: auto;
+  -webkit-hyphens: auto;
+  /* TeX não cola pontuação fora da margem; o browser, sim. */
+  hanging-punctuation: none;
+}
+
+/* A mancha: 24mm de topo, 20mm embaixo e dos lados.
+   É uma coluna flex para o cabeçalho de capítulo (quando existe) empurrar a
+   grade sem conta de altura, como o \chapterhead faz antes do paracol. */
+.mancha {
+  position: absolute;
+  top: var(--m-topo); left: var(--m-lat);
+  width: var(--mancha-w); height: var(--mancha-h);
+  display: flex; flex-direction: column;
+}
+
+/* --------------------------------------------------------------------------
+   Fólio do spread (l.189-220). A régua é desenhada em TODA página; o número
+   só aparece quando o .cls manda:
+     par  -> "n-1--n"  (alinhado à direita, régua encostando no fio esquerdo)
+     ímpar-> nada, se a página seguinte tem fólio; "n" se for a última;
+             "n--n+1" se a seguinte não tem fólio (prancha escura)
+   Aqui todas as páginas têm fólio, então ímpar = vazio (ou o número, na última).
+   -------------------------------------------------------------------------- */
+.folio {
+  position: absolute;
+  top: var(--folio-topo);
+  left: var(--m-lat);
+  width: var(--mancha-w);
+  font-size: var(--nota);
+  line-height: var(--nota-ent);
+  color: var(--notegray);
+  text-align: justify;           /* o número não deve ser justificado */
+}
+.folio .regua {
+  position: absolute;
+  top: 0;
+  height: var(--fio);
+  width: var(--folio-largura);
+  background: var(--rulegray);
+}
+.papel[data-paridade="par"] .folio .regua   { left: calc(-1 * var(--folio-bleed)); }
+.papel[data-paridade="impar"] .folio .regua { left: 0; }
+.folio .numero {
+  padding-top: var(--folio-vão);
+  display: block;
+  text-align: right;
+}
+.papel[data-paridade="impar"] .folio .numero { text-align: left; }
+.folio .numero:empty { padding-top: 0; }
+
+/* ==========================================================================
+   Grade de duas colunas (l.960-965)
+   ========================================================================== */
+.grade {
+  display: grid;
+  grid-template-columns: var(--col-nota) var(--gutter) var(--col-texto);
+  /* A linha tem de ter a ALTURA DA GRADE, não a do conteúdo: sem o minmax(0,1fr)
+     a linha cresce com o texto e a coluna nunca corta o que sobra. */
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.grade > .coluna {
+  /* grid item = contexto de formatação independente: as margens dos blocos
+     não escapam da coluna (é o que o paracol faz com o \vbox da coluna). */
+  min-width: 0;
+  overflow: hidden;              /* a sobra fica escondida em vez de vazar */
+}
+.grade > .coluna-nota  { grid-column: 1; }
+.grade > .coluna-texto { grid-column: 3; }
+
+/* --- Modo revista: espelha a grade nas páginas PARES -----------------------
+   A página ÍMPAR não muda (nota à esquerda, leitura à direita) — é o que o
+   usuário pediu, e é o que mantém a numeração ímpar como está. Na PAR, a
+   coluna de leitura vai para a esquerda e a de notas para a direita.
+
+   Não basta inverter `grid-template-columns`: o posicionamento das colunas é
+   explícito (`grid-column: 1` / `3`, acima), então as DUAS coisas têm de rodar
+   juntas — senão a coluna de texto recebe a largura da de notas.
+
+   Ligado por `data-revista="sim"` no `<html>` (ver `bancada.mjs`). ATENÇÃO: o
+   `artbook.cls` é `oneside`, com margens e grade simétricas; o PDF exportado
+   continua com a nota sempre à esquerda. Isto é exibição na tela. */
+html[data-revista="sim"] .papel[data-paridade="par"] .grade {
+  grid-template-columns: var(--col-texto) var(--gutter) var(--col-nota);
+}
+html[data-revista="sim"] .papel[data-paridade="par"] .grade > .coluna-nota  { grid-column: 3; }
+html[data-revista="sim"] .papel[data-paridade="par"] .grade > .coluna-texto { grid-column: 1; }
+
+/* ==========================================================================
+   Peças do livro
+   ========================================================================== */
+
+/* Cabeçalho de capítulo (l.923-927): número mostarda + título, \LARGE,
+   \hspace{10pt}, sem régua. Abre página nova. */
+.capitulo {
+  font-size: var(--capitulo);
+  font-weight: 700;
+  line-height: 1;
+  margin: 0 0 var(--abaixo-capitulo);
+  text-align: left;
+}
+.capitulo .num { color: var(--mustard); }
+.capitulo .tit { margin-left: 10pt; }
+
+/* Cabeçalho de seção (l.945-952): número \small mostardo, título
+   \normalsize, régua de 0,3pt em modo vertical logo abaixo do título
+   (3,1pt da linha de base) e 5pt até o texto. */
+.secao {
+  /* margem de cima vem do JS (tabela `espacos`), como todo vão entre blocos */
+  margin: 0;
+  text-align: left;
+  font-weight: 700;
+  /* régua = border-bottom: o padding compensa o meio-espaço da caixa de linha
+     para a régua cair a ~3,5pt da linha de base (medido no PDF). */
+  padding-bottom: 1.7pt;
+  border-bottom: var(--fio) solid var(--rulegray);
+}
+.secao .num { color: var(--mustard); font-size: var(--pequeno); line-height: var(--pequeno-ent); }
+.secao .tit { margin-left: 6pt; }
+
+/* Parágrafos do corpo. O .cls zera \parindent; a separação entre parágrafos e
+   entre blocos é o vão que o paginador aplica como margin-top (tabela
+   `espacos` do registry) — por isso aqui não há margem nenhuma. */
+.par {
+  margin: 0;
+  text-align: justify;
+  orphans: 2; widows: 2;   /* widowpenalty/clubpenalty = 10000 (l.973-974) */
+}
+
+/* Modo literal (botão "texto literal"): o texto sai exatamente como digitado.
+   `pre-wrap` guarda os espaços múltiplos e as quebras de linha; `text-align-last:
+   left` impede que a justificação estique as linhas terminadas com Enter — num
+   poema, ou num diagrama em espaços, isso deformaria o que foi escrito. */
+.par-literal {
+  white-space: pre-wrap;
+  text-align-last: left;
+}
+
+/* Listas (itemize/enumerate): \leftmargini = 2,5em no corpo de 10pt. */
+.lista { margin: 0; padding-left: 25pt; }
+.lista li { margin-bottom: 2pt; text-align: justify; }
+.lista li:last-child { margin-bottom: 0; }
+
+/* --- coluna estreita (l.297-359) ------------------------------------------
+   Título em negrito na cor do texto, corpo em \footnotesize cinza,
+   entrelinha 0,92, justificado. Sem régua (removida a pedido). */
+.nota-lateral {
+  margin: 0;
+  font-size: var(--nota);
+  line-height: var(--nota-ent);
+}
+.nota-lateral > .titulo {
+  font-weight: 700;
+  color: var(--ink);
+  /* MEDIDO: título->corpo = 13,92pt de linha de base a linha de base.
+     A caixa de 8pt já anda 0,914pt abaixo + 7,826pt acima = 8,74pt;
+     faltam 5,2pt de margem. */
+  margin-bottom: 5.2pt;
+  text-align: left;
+}
+.nota-lateral > .conteudo { color: var(--notegray); text-align: justify; }
+.nota-lateral > .conteudo p { margin: 0 0 3pt; }   /* \parskip 3pt dentro do sideblock */
+.nota-lateral > .conteudo p:last-child { margin-bottom: 0; }
+
+/* Citação destacada (l.306-309): itálico, 8pt, na cor do texto. */
+.citacao {
+  margin: 0;
+  font-size: var(--nota);
+  line-height: var(--nota-ent);
+  font-style: italic;
+  color: var(--ink);
+  text-align: justify;
+}
+.citacao .autor {
+  margin-top: 4pt;
+  font-style: italic;
+  text-decoration: underline;
+  text-align: left;
+}
+
+/* --- figura e legenda (l.377-398) ----------------------------------------
+   Desenho centralizado; legenda na convenção: rótulo em negrito-itálico
+   sublinhado + travessão + crédito, e o texto justificado recuado 0,5cm. */
+.figura { margin: 0; text-align: center; }
+.figura img, .figura svg { max-width: 100%; height: auto; }
+.figura .sem-imagem {
+  border: var(--fio) dashed var(--rulegray);
+  color: var(--notegray);
+  font-size: var(--nota); line-height: var(--nota-ent);
+  padding: 18pt 6pt;
+}
+.legenda {
+  margin-top: 3pt;
+  font-size: var(--nota);
+  line-height: var(--nota-ent);
+  color: var(--notegray);
+  text-align: justify;
+}
+.legenda .rotulo { font-weight: 700; font-style: italic; text-decoration: underline; }
+.legenda .texto  { display: block; margin-left: 0.5cm; margin-top: 2pt; }  /* \captionlegendindent */
+
+/* --- cartão de código (l.476-496) ----------------------------------------
+   Fundo em degradê claro/quente, cantos 4pt, filete cinza de 0,3pt, números
+   de linha em \tiny cinza, palavra-chave mostarda em negrito, comentário
+   cinza-itálico, string oliva. */
+.codigo {
+  margin: 0;
+  border: var(--fio) solid var(--rulegray);
+  border-radius: 4pt;
+  background: linear-gradient(180deg, var(--codetop), var(--codebottom));
+  padding: 9pt 10pt 9pt 12pt;    /* left=12pt: a faixa dos números */
+  text-align: left;
+  overflow: hidden;
+}
+.codigo .rotulo {
+  font-size: var(--pequeno); line-height: var(--pequeno-ent);
+  color: var(--notegray); margin-bottom: 4pt; text-align: left;
+}
+.codigo pre {
+  margin: 0;
+  font-family: ui-monospace, "DejaVu Sans Mono", "Liberation Mono", monospace;
+  font-size: var(--nota);
+  line-height: 9.69pt;           /* \footnotesize 9,5pt x 1,02 */
+  white-space: pre;
+  tab-size: 4;
+}
+
+/* Quebra de linha no código. O `.cls` liga `breaklines=true` nas DUAS
+   listagens, então quebrar é o padrão fiel ao PDF — e é o que evita ter de
+   picar a linha na mão. A quebra acontece nos espaços; um token comprido
+   demais (URL, identificador enorme) quebra em qualquer ponto, que é o que o
+   `overflow-wrap` permite. */
+.codigo-quebra pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Sem quebra: a linha longa ROLA dentro do cartão, em vez de ser cortada
+   (o `overflow: hidden` do cartão engolia o resto da linha). */
+.codigo:not(.codigo-quebra) pre {
+  overflow-x: auto;
+  padding-bottom: 2pt;
+}
+
+/* Na impressão o código quebra SEMPRE — é o que o PDF faz, porque as duas
+   listagens do `.cls` usam `breaklines=true`. Sem isto, um cartão em modo "não
+   quebrar" sairia impresso com o resto da linha cortado. */
+@media print {
+  .codigo pre { white-space: pre-wrap !important; overflow: visible !important; }
+}
+.codigo .ln { color: var(--rulegray); font-size: 5pt; user-select: none; }
+.codigo .kw { color: var(--mustard); font-weight: 700; }
+.codigo .cm { color: var(--notegray); font-style: italic; }
+.codigo .st { color: var(--codestring); }
+
+/* O bloco de código é um invólucro; o cartão (com o degradê) fica dentro,
+   porque o crédito "Programa N" é escrito no papel, não sobre o degradê. */
+.bloco-codigo { margin: 0; }
+
+/* Crédito "Programa N -- Autoria Própria" (l.528-536). */
+.credito-programa {
+  font-size: var(--nota); line-height: var(--nota-ent);
+  color: var(--notegray);
+  margin-top: 3pt;
+  text-align: justify;
+}
+.credito-programa .rotulo { font-weight: 700; font-style: italic; text-decoration: underline; }
+
+/* --- notas de rodapé (l.258-282) -----------------------------------------
+   Empurradas para o pé da página; régua mostarda de 0,35 da coluna; no
+   texto o marcador é mostarda em negrito; na nota o número veste o badge
+   circular de 8pt com indentação pendente (badge + 3pt). */
+.rodape {
+  flex: 0 0 auto;
+  margin-top: auto;              /* cola no pé da coluna */
+  padding-top: 20pt;             /* \skip\footins = \footnotegap */
+  font-size: var(--nota);
+  line-height: var(--nota-ent);
+  color: var(--ink);
+  text-align: justify;
+}
+.rodape .regua {
+  width: 35%;                    /* l.102: 0,35\textwidth */
+  height: var(--fio);
+  background: var(--mustard);
+}
+.rodape .nota { margin-top: 4pt; padding-left: 11pt; text-indent: -11pt; }
+.rodape .badge { text-indent: 0; }
+
+/* Marcador no texto e badge do pé: o mesmo círculo mostarda de 8pt. */
+.badge {
+  display: inline-block;
+  width: 8pt; height: 8pt;
+  border-radius: 50%;
+  background: var(--mustard);
+  color: #fff;
+  font-size: 5pt; line-height: 8pt;
+  font-weight: 700;
+  text-align: center;
+  vertical-align: 0.15em;
+}
+.fnmark {
+  font-size: 0.72em; line-height: 0;
+  font-weight: 700; color: var(--mustard);
+  vertical-align: super;
+}
+
+/* Piscada de sincronia: clicar num bloco da lista da esquerda chama o olho
+   para o bloco na folha. Só cor e sombra — nada que ocupe espaço, senão a
+   linha andaria no meio da animação (e a paginação já foi medida). */
+@keyframes artbook-piscar {
+  0%   { background-color: rgba(198, 138, 30, 0);    box-shadow: 0 0 0 0 rgba(198, 138, 30, 0); }
+  18%  { background-color: rgba(198, 138, 30, .22);  box-shadow: 0 0 0 3px rgba(198, 138, 30, .30); }
+  55%  { background-color: rgba(198, 138, 30, .10);  box-shadow: 0 0 0 1px rgba(198, 138, 30, .14); }
+  100% { background-color: rgba(198, 138, 30, 0);    box-shadow: 0 0 0 0 rgba(198, 138, 30, 0); }
+}
+.paginas [data-nome].piscando {
+  animation: artbook-piscar .9s ease-in-out 2;
+  border-radius: 3px;
+}
+/* Quem pediu menos movimento recebe só um aviso curto e parado. */
+@media (prefers-reduced-motion: reduce) {
+  .paginas [data-nome].piscando { animation: none; background-color: rgba(198, 138, 30, .16); }
+}
+
+/* Trecho editável vazio ainda ocupa uma linha. Sem isto, um bloco criado sem
+   texto colapsa e não sobra onde clicar para digitar. Vale para `[data-campo]`
+   (parágrafo, corpo da nota, item de lista, código, título). */
+[contenteditable]:empty { min-height: 1lh; }
+span[contenteditable]:empty { display: inline-block; min-width: 1px; min-height: 1lh; }
+
+/* --------------------------------------------------------------------------
+   Equações (MathLive, fontes KaTeX do desenho estático). O tamanho acompanha
+   o corpo do texto: numa nota lateral de 8pt a equação sai menor, como no TeX.
+   -------------------------------------------------------------------------- */
+.mat { display: inline-block; }            /* atômica: não parte entre linhas */
+/* A equação é uma ilha: não se seleciona por dentro (o cursor pousa ANTES ou
+   DEPOIS dela, que é onde o texto continua), e o clique abre o editor. */
+.mat, .mat-bloco { user-select: none; -webkit-user-select: none; }
+
+/* `$$...$$` dentro de um parágrafo vira bloco centralizado, como o \[ \].
+   Um `<span>` com display de bloco é HTML válido dentro de `<p>`; um `<div>`
+   não seria, e o navegador quebraria o parágrafo em dois. */
+.mat-exibicao { display: block; text-align: center; margin: 6pt 0; }
+
+/* Bloco de equação (fatia própria): o vão de cima e de baixo vem da tabela
+   `espacos` do registry, como em qualquer outro bloco. */
+.mat-bloco { margin: 0; text-align: center; min-height: 1.2em; }  /* vazio: clicável */
+
+/* Equação numerada: o número fica à direita da mancha, como no
+   `\begin{equation}` do LaTeX. Fora do fluxo, para não deslocar a equação. */
+.mat-numerada { position: relative; }
+.mat-num {
+  position: absolute; right: 0; top: 50%; transform: translateY(-50%);
+  font-size: var(--corpo);
+}
+
+/* --------------------------------------------------------------------------
+   Tabela: rótulo e legenda abaixo. Os filetes são os `\hline` do exemplo do
+   .cls: fio em cima, depois do cabeçalho e no pé.
+   -------------------------------------------------------------------------- */
+.tabela { margin: 0; position: relative; }
+.tabela .legenda { margin: 4pt 0 0; }
+.tabela-grade {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: var(--pequeno);
+  line-height: var(--pequeno-ent);
+  text-align: left;
+}
+.tabela-grade th, .tabela-grade td {
+  padding: 2pt 6pt 2pt 0;
+  vertical-align: top;
+  text-align: left;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  hyphens: auto;
+}
+.tabela-grade thead th { font-weight: 700; }
+.tabela-grade { border-top: 0.4pt solid var(--ink); border-bottom: 0.4pt solid var(--ink); }
+.tabela-grade thead th { border-bottom: 0.4pt solid var(--ink); }
+/* Segunda, quarta etc. linhas de dados com o amarelo claro do código. */
+.tabela-grade .tabela-linha-listrada { background: var(--codetop); }
+
+/* Página de Referências: título no estilo do capítulo, sem número. */
+.capitulo-referencias .tit { margin-left: 0; }
+
+/* --------------------------------------------------------------------------
+   Crédito da legenda. É editável na folha: vazio, o travessão some e fica um
+   aviso apagado no lugar — sem ele não haveria onde clicar para escrever o
+   crédito de novo.
+   -------------------------------------------------------------------------- */
+.legenda:has(.credito:empty) .travessao,
+.credito-programa:has(.credito:empty) .travessao { display: none; }
+.credito:empty::before {
+  content: '(sem crédito)';
+  color: var(--rulegray);
+  font-style: italic;
+  font-weight: 400;
+}
+@media print {
+  .credito:empty::before { content: ''; }
+}
+
+/* \keyterm (l.288): negrito + sublinhado. */
+.keyterm { font-weight: 700; text-decoration: underline; }
+
+/* ==========================================================================
+   Prancha — página inteira (l.639-716 e l.917 ss. do .cls)
+   --------------------------------------------------------------------------
+   O fundo é um degradê radial do centro para as bordas: `\shade[inner
+   color=pcin, outer color=pcout] circle (raio)`, com o raio padrão de 0,62 da
+   ALTURA do papel. O fundo transborda 3mm (\pranchableed) porque o pixel-limite
+   da borda fica meio coberto no visualizador.
+   Medido no PDF do .cls: coluna da figura 46% da mancha, vão 5,44mm (\hfill),
+   coluna do código 50%, conteúdo centrado na vertical.
+   ========================================================================== */
+.papel-prancha { background: #fff; }
+.papel-prancha-escura { background: var(--pc-out); color: var(--pc-text); }
+.prancha-fundo {
+  position: absolute;
+  inset: calc(-1 * var(--prancha-bleed));
+  background: radial-gradient(circle var(--prancha-raio, 148.8mm) at 50% 50%,
+              var(--pc-in) 0%, var(--pc-out) 100%);
+}
+.prancha-conteudo {
+  position: absolute;
+  top: var(--m-topo); left: var(--m-lat);
+  width: var(--mancha-w); height: var(--mancha-h);
+  display: flex; justify-content: space-between; align-items: center;
+}
+.prancha-editor { width: 100%; }
+.prancha-editor > .prancha-titulo { text-align: center; position: relative; }
+.prancha-linhas { display: flex; flex-direction: column; gap: 18pt; }
+.prancha-linha {
+  width: 100%; display: grid;
+  grid-template-columns: 46% 50%;
+  column-gap: 4%;
+  position: relative;
+  align-items: start;
+}
+.prancha-linha-unica { grid-template-columns: 100%; }
+.prancha-celula { min-width: 0; position: relative; }
+.prancha-imagem { text-align: center; }
+.prancha-imagem img { max-width: 100%; height: auto; }
+.prancha-imagem .sem-imagem {
+  border: var(--fio) dashed var(--pc-muted);
+  color: var(--pc-muted); font-size: var(--nota); padding: 18pt 6pt;
+}
+.prancha-figura .legenda { margin: 5pt 0 10pt; text-align: justify; line-height: 9.69pt; }
+.prancha-codigo .credito-programa { margin-top: 8pt; }
+.papel-prancha-clara .prancha-titulo .num { color: var(--mustard); }
+.papel-prancha-clara .prancha-titulo .tit { color: var(--ink); }
+.papel-prancha-clara .legenda,
+.papel-prancha-clara .legenda .texto,
+.papel-prancha-clara .credito-programa { color: var(--notegray); }
+.papel-prancha-clara .codigo-escuro,
+.papel-prancha-clara .codigo-escuro .kw { color: var(--ink); }
+.papel-prancha-clara .codigo-escuro .kw { color: var(--mustard); }
+.papel-prancha-clara .codigo-escuro .cm { color: var(--notegray); }
+.papel-prancha-clara .codigo-escuro .st { color: var(--codestring); }
+.papel-prancha-clara .codigo-escuro .ln { color: var(--rulegray); }
+/* \pranchafig (sem código): uma coluna, na mancha inteira, centrada na
+   vertical como o `\vbox to\textheight{\null\vfill ... \vfill\null}` do .cls
+   (l.622-623 e l.627-637). O desenho vai centrado e a legenda 10pt abaixo. */
+.papel-prancha-clara .prancha-conteudo { justify-content: center; }
+/* O conteúdo sai 2,78mm ABAIXO do centro da mancha: o `\vbox to\textheight` do
+   `\pranchafig` abre com `\vskip\topskip` (l.622) e ainda leva os `\null` das
+   pontas. Medido no PDF do .cls: desenho em 64,18mm e legenda em 178,31mm.
+   O vão do desenho para a legenda é o `\vspace{10pt}` do `\pranchacorpo` mais
+   o `\topsep`+`\parskip` que o `\end{center}` deixa atrás (medido: 22,5pt). */
+.pranchafig { width: 100%; position: relative; top: 2.78mm; }
+.pranchafig-desenho { text-align: center; margin-bottom: 20pt; }
+.pranchafig-desenho img { max-width: 100%; height: auto; }
+.pranchafig .legenda { margin-top: 0; color: var(--notegray); line-height: 9.69pt; }
+.pranchafig .legenda .texto { color: var(--notegray); }
+.prancha-coluna { min-width: 0; }
+/* O flexbox centra a CAIXA de cada coluna; o olho vê a TINTA. As duas não
+   coincidem: em cima sobra entrelinha acima da primeira linha, e embaixo a
+   caixa do código termina na linha de base (o crédito não tem descida).
+   Medido no PDF do .cls, centro da tinta: coluna da figura em 120,06mm e
+   coluna do código em 122,18mm — 0,59mm acima e 0,26mm abaixo do centro da
+   mancha (122,00mm). O deslocamento é constante, não depende do conteúdo. */
+.prancha-esquerda {
+  width: 46%; text-align: center;      /* \pranchafigratio */
+  position: relative; top: -0.59mm;
+}
+.prancha-direita {
+  width: 50%;                          /* \pranchacoderatio */
+  position: relative; top: 0.26mm;
+}
+
+/* \pranchacodTitulo: número em âmbar (\small = 9pt) + \hspace{6pt} + título
+   (\normalsize = 10pt), tudo num parágrafo centrado pelo `\centering` do
+   minipage; \vspace{\pranchafigsep} = 10pt entre o título e os desenhos. */
+.prancha-titulo { margin-bottom: 10pt; line-height: var(--entrelinha); }
+.prancha-titulo .num {
+  color: var(--pc-amber); font-weight: 700;
+  font-size: var(--pequeno); line-height: var(--pequeno-ent);
+  margin-right: 6pt;                  /* \hspace{6pt} */
+}
+.prancha-titulo .tit {
+  color: var(--pc-text); font-weight: 700;
+  font-size: var(--corpo); line-height: var(--entrelinha);
+}
+
+/* A legenda sobre o degradê volta a ser justificada à esquerda: o
+   `\justifying` do .cls desfaz o `\centering` do minipage. O vão antes dela é
+   o `\vspace{5pt}` de abertura do `\pranchacodLegenda` e o de depois é o
+   `\vspace{10pt}` do fim — os dois contam no centramento vertical.
+   A entrelinha aqui é 9,5pt x 1,02 (o 0,92 é só da coluna de notas, que não
+   tem 62,56mm de largura): medido no PDF, 3,40mm entre as duas linhas. */
+.prancha-esquerda .legenda {
+  text-align: justify;
+  margin-top: 5pt; margin-bottom: 10pt;
+  line-height: 9.69pt;
+}
+.prancha-desenho img { max-width: 100%; height: auto; }
+.prancha-desenho .sem-imagem {
+  border: var(--fio) dashed var(--pc-muted);
+  color: var(--pc-muted); font-size: var(--nota); padding: 18pt 6pt;
+}
+
+/* \pranchacodLegenda: rótulo em \color{pcmuted} e o texto em \color{pctext},
+   justificado e recuado \captionlegendindent = 0,5cm. */
+.papel-prancha-escura .legenda { color: var(--pc-muted); }
+.papel-prancha-escura .legenda .texto { color: var(--pc-text); }
+
+/* \pranchacodCredito: centrado, \footnotesize, \color{pcmuted}, a
+   \pranchacodecaptionsep = 8pt abaixo do fim da listagem. */
+.papel-prancha .credito-programa {
+  color: var(--pc-muted); text-align: center;
+  margin-top: 8pt; line-height: 9.69pt;   /* \footnotesize x \bodylinespread */
+}
+
+/* \lstdefinestyle{pranchacode}: \scriptsize (7pt/8pt) sobre o degradê, sem
+   cartão. `numbers=left` com `numbersep` = 6pt e `xleftmargin` = 13pt: a
+   faixa dos números vai da borda do minipage até 13pt, e o número encosta
+   6pt antes do código (medido: texto em 92,57mm, número termina em 90,46mm). */
+.codigo-escuro {
+  margin: 0;
+  padding-left: 13pt;                 /* \pranchacodexleftmargin */
+  font-family: ui-monospace, "DejaVu Sans Mono", "Liberation Mono", monospace;
+  font-size: 7pt;                     /* \scriptsize no corpo de 10pt */
+  line-height: 8.16pt;                /* 8pt x \bodylinespread 1,02 */
+  color: var(--pc-text);
+  white-space: pre-wrap;              /* breaklines=true (l.682) */
+  overflow-wrap: anywhere;
+  text-align: left;
+  tab-size: 4;
+}
+.codigo-escuro .ln {
+  display: inline-block;
+  width: 13pt;                        /* \pranchacodexleftmargin */
+  margin-left: -13pt;
+  padding-right: 6pt;                 /* \pranchacodenumbersep */
+  box-sizing: border-box;
+  text-align: right;
+  color: var(--pc-muted); font-size: 5pt;  /* \tiny */
+  user-select: none;
+}
+.codigo-escuro .kw { color: var(--pc-amber); font-weight: 700; }
+.codigo-escuro .cm { color: var(--pc-blue); font-style: italic; }
+.codigo-escuro .st { color: var(--pc-green); }
+
+/* ==========================================================================
+   Tela e impressão
+   ========================================================================== */
+.coluna { display: flex; flex-direction: column; }
+.coluna > .fluxo { flex: 0 0 auto; }
+
+/* Empilhamento das folhas na tela (o zoom é aplicado em .paginas). */
+.paginas { display: block; }
+/* A sombra da folha é da BANCADA: mora no ui.css (`--ui-sombra-papel`), para
+   poder mudar com o tema e sumir na impressão. Aqui fica só o vão entre folhas. */
+.paginas .papel { margin-bottom: 8mm; }
+.paginas .papel:last-child { margin-bottom: 0; }
+
+/* Impressão: cada .papel vira uma página física de 176x240mm, sem margem —
+   é o caminho "Ctrl+P -> Salvar como PDF" com a mesma geometria do LaTeX.
+   O `print-color-adjust: exact` pede ao navegador para NÃO economizar tinta:
+   sem ele, o modo econômico pode derrubar o degradê do cartão de código e os
+   fios. Mesmo assim, o diálogo de impressão tem a sua própria opção de fundo
+   (ver o aviso no botão PDF e no README). */
+.papel, .papel * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+@page { size: var(--papel-w) var(--papel-h); margin: 0; }
+@media print {
+  .paginas .papel { margin: 0; box-shadow: none; break-after: page; page-break-after: always; }
+  .paginas .papel:last-child { break-after: auto; page-break-after: auto; }
+}

@@ -1,0 +1,433 @@
+// filepath: web/src/editar.js
+// ============================================================================
+// EDIÇÃO NA PRÓPRIA FOLHA
+//
+// O texto é editado onde ele é lido: clique no parágrafo, no título da seção,
+// na nota lateral, na legenda, no código — e digite. O inspetor da direita
+// fica só com o que NÃO é texto (coluna, linguagem, URL da imagem).
+//
+// Três problemas precisam de solução, e é isso que mora aqui:
+//
+// 1. VAIVÉM ENTRE OS DOIS MUNDOS.
+//    O bloco guarda MARCAÇÃO (`**negrito**`, `==keyterm==`, `~nota~`); a folha
+//    mostra HTML. Ao editar, o navegador mexe no HTML. Então `paraMarcacao()`
+//    converte o DOM de volta para marcação — é o caminho inverso do
+//    `inline.js`. Sem isso, o negrito sumiria no primeiro clique fora.
+//
+// 2. REDESENHAR SEM PERDER O CURSOR.
+//    A folha é paginada de novo a cada pausa na digitação (é o que faz o texto
+//    refluir para a página seguinte). Redesenhar troca os nós do DOM, e o
+//    cursor morre. `guardarCaret()` anota (bloco, campo, ocorrência, posição em
+//    caracteres) e `restaurarCaret()` recoloca o cursor no nó novo. Ocorrência
+//    conta porque um parágrafo cortado entre páginas aparece em dois lugares.
+//
+// 3. NÃO REDESENHAR NO MEIO DA DIGITAÇÃO.
+//    Redesenho durante composição (tecla morta de acento, IME) come o texto.
+//    `compositionstart` segura o redesenho; `compositionend` solta. No código,
+//    o redesenho só acontece ao sair do campo: o realce de sintaxe é refeito
+//    depois, e o cursor não teria como sobreviver à troca dos `<span>`.
+// ============================================================================
+
+import * as st from './state.js';
+import { atualizarCelulaDaTabela } from './blocks/tabela.mjs';
+import { CAMPO_UMA_LINHA, CAMPO_TEXTO_CRU, CAMPO_NOTAS } from './constants.js';
+
+/** Campos em que Enter confirma, inclusive células de tabela (linhas usam os botões). */
+const UMA_LINHA = new Set(CAMPO_UMA_LINHA);
+/** Campos cujo texto vem de um `<pre>` (o código: espaço e quebra contam). */
+const TEXTO_CRU = new Set(CAMPO_TEXTO_CRU);
+const nomeCampo = (campo) => String(campo || '').split('.').at(-1);
+
+// ---------------------------------------------------------------------------
+// DOM -> marcação
+// ---------------------------------------------------------------------------
+
+/**
+ * Converte um nó editado de volta para a marcação do editor.
+ * `<b>` vira `**`, `<em>` vira `*`, `<code>` vira crase, `.keyterm` vira `==`,
+ * o marcador de nota vira `~texto~` (o texto é recuperado do mapa de notas) e
+ * uma quebra de bloco vira linha em branco — que separa parágrafos no modo TeX
+ * e é uma quebra de linha no modo literal.
+ */
+export function paraMarcacao(raiz, notas, literal = false) {
+  // Equação: o LaTeX está no data-tex; descer no HTML do MathLive devolveria
+  // uma sopa de spans. Na raiz (uma fatia que É a equação) volta o LaTeX puro;
+  // como filho, volta com os cifrões que a marcação usa.
+  if (raiz.hasAttribute?.('data-tex')) return raiz.dataset.tex || '';
+  let saida = '';
+  for (const filho of raiz.childNodes) {
+    if (filho.nodeType === 3) {                       // texto
+      saida += filho.nodeValue;
+      continue;
+    }
+    if (filho.nodeType !== 1) continue;               // comentário, etc.
+    // Citação e referência: a fonte está no data-*, não no texto renderizado.
+    if (filho.hasAttribute('data-cite')) {
+      const chaves = filho.getAttribute('data-cite');
+      saida += filho.hasAttribute('data-citeonline') ? `\\citeonline{${chaves}}` : `\\cite{${chaves}}`;
+      continue;
+    }
+    if (filho.hasAttribute('data-ref')) {
+      const alvo = filho.getAttribute('data-ref');
+      saida += filho.hasAttribute('data-refeq') ? `\\eqref{${alvo}}` : `\\ref{${alvo}}`;
+      continue;
+    }
+    if (filho.hasAttribute('data-tex')) {
+      const tex = filho.dataset.tex || '';
+      const exibicao = filho.classList.contains('mat-bloco') || filho.classList.contains('mat-exibicao');
+      saida += exibicao ? `$$${tex}$$` : `$${tex}$`;
+      continue;
+    }
+    const tag = filho.tagName.toLowerCase();
+    if (tag === 'br') { saida += '\n'; continue; }
+    const dentro = paraMarcacao(filho, notas, literal);
+    if (tag === 'div' || tag === 'p') {
+      // Limite de bloco no contenteditable: parágrafo novo (modo TeX) ou
+      // simples quebra de linha (modo literal, onde cada linha é uma linha).
+      const quebra = literal ? '\n' : '\n\n';
+      if (saida && !saida.endsWith(quebra)) saida += quebra;
+      saida += dentro;
+      continue;
+    }
+    saida += revestir(filho, dentro, notas);
+  }
+  return normalizar(saida, literal);
+}
+
+function revestir(el, dentro, notas) {
+  const cls = el.classList;
+  if (cls.contains('keyterm')) return dentro ? `==${dentro}==` : '';
+  if (cls.contains('fnmark')) {
+    const texto = notas?.get(Number(el.textContent))?.texto ?? '';
+    return `~${texto}~`;
+  }
+  switch (el.tagName.toLowerCase()) {
+    case 'b': case 'strong': return dentro ? `**${dentro}**` : '';
+    case 'i': case 'em': return dentro ? `*${dentro}*` : '';
+    case 'u': return dentro ? `__${dentro}__` : '';
+    case 's': case 'strike': case 'del': return dentro ? `~~${dentro}~~` : '';
+    case 'code': return dentro ? `\`${dentro}\`` : '';
+    default: return dentro;                            // span neutro
+  }
+}
+
+/** Tira o que o navegador inventa e o TeX ignoraria de qualquer forma. */
+function normalizar(texto, literal) {
+  const limpo = texto
+    .replace(/\u200b/g, '')           // ZWSP do Enter (ver keydown)
+    .replace(/\u00a0/g, ' ');         // &nbsp; que o contenteditable semeia
+  if (literal) {
+    // Modo literal: o que o usuário digitou é o que fica. Só o espaço do FIM
+    // cai (é invisível, e o contenteditable costuma semear um).
+    return limpo.replace(/[ \t]+$/, '');
+  }
+  const agressivo = limpo
+    .replace(/[ \t]+/g, ' ')
+    .replace(/ *\n */g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .replace(/^[\s]+/, '');
+  // A linha em branco do FIM fica: é ela que guarda o parágrafo vazio criado
+  // com Enter no fim do texto. Sem isso, apertar Enter e clicar fora faria o
+  // parágrafo novo sumir.
+  if (/\n$/.test(agressivo)) return agressivo.replace(/\n+$/, '\n\n');
+  return agressivo.replace(/[ \t]+$/, '');
+}
+
+/**
+ * Texto de um `<pre>` (código). Não usa `textContent` porque o navegador
+ * representa a quebra de linha como `<br>` ou `<div>` ao digitar.
+ */
+export function textoDoPre(el) {
+  let saida = '';
+  for (const no of el.childNodes) {
+    if (no.nodeType === 3) { saida += no.nodeValue; continue; }
+    if (no.nodeType !== 1) continue;
+    const tag = no.tagName;
+    if (tag === 'BR') { saida += '\n'; continue; }
+    saida += textoDoPre(no);
+    if (tag === 'DIV' || tag === 'P') saida += '\n';
+  }
+  return saida.replace(/\u00a0/g, ' ');
+}
+
+// ---------------------------------------------------------------------------
+// Estado <- DOM
+// ---------------------------------------------------------------------------
+
+/** Índice da ocorrência `k` de `~nota~` num texto marcado (para trocar a nota). */
+export function trocarNota(marcado, indice, novoTexto) {
+  const re = /~([^~]*)~/g;
+  let i = 0;
+  let ultimo = 0;
+  let saida = '';
+  let achou = false;
+  let m;
+  while ((m = re.exec(marcado)) !== null) {
+    if (i === indice) {
+      saida += marcado.slice(ultimo, m.index) + `~${novoTexto}~`;
+      ultimo = m.index + m[0].length;
+      achou = true;
+    }
+    i += 1;
+  }
+  return achou ? saida + marcado.slice(ultimo) : marcado;
+}
+
+// ---------------------------------------------------------------------------
+// Cursor
+// ---------------------------------------------------------------------------
+
+/** Anota onde o cursor está, em coordenadas que sobrevivem ao redesenho. */
+export function guardarCaret(paginas, notas) {
+  const sel = window.getSelection();
+  if (!sel || !sel.rangeCount) return null;
+  const range = sel.getRangeAt(0);
+  const no = range.startContainer;
+  const el = (no.nodeType === 1 ? no : no.parentElement)?.closest?.('[data-campo]');
+  if (!el || !paginas.contains(el)) return null;
+  const antes = range.cloneRange();
+  antes.selectNodeContents(el);
+  antes.setEnd(range.startContainer, range.startOffset);
+  const ateFim = range.cloneRange();
+  ateFim.selectNodeContents(el);
+  ateFim.setEnd(range.endContainer, range.endOffset);
+  const irmaos = [...paginas.querySelectorAll(chaveDe(el))];
+  return {
+    chave: chaveDe(el),
+    ocorrencia: Math.max(0, irmaos.indexOf(el)),
+    offset: antes.toString().length,
+    // Guardar o fim também: depois de aplicar negrito a seleção continua
+    // selecionada, e a barra de formato pode ser usada de novo no mesmo trecho.
+    offsetFim: ateFim.toString().length,
+    cru: TEXTO_CRU.has(nomeCampo(el.dataset.campo)),
+  };
+}
+
+function chaveDe(el) {
+  if (el.dataset.nota != null) return `[data-nota="${el.dataset.nota}"]`;
+  if (el.hasAttribute('data-tabela-celula')) {
+    return `[data-id="${el.dataset.id}"][data-tabela-linha="${el.dataset.tabelaLinha}"][data-tabela-coluna="${el.dataset.tabelaColuna}"]`;
+  }
+  return `[data-id="${el.dataset.id}"][data-campo="${el.dataset.campo}"]`;
+}
+
+/** Recoloca o cursor no nó novo. Devolve true se conseguiu. */
+export function restaurarCaret(paginas, p) {
+  if (!p) return false;
+  const candidatos = [...paginas.querySelectorAll(p.chave)];
+  const alvo = candidatos[Math.min(p.ocorrencia, candidatos.length - 1)];
+  if (!alvo) return false;
+  const noDoOffset = (alvo, alvo_offset) => {
+    const walker = document.createTreeWalker(alvo, NodeFilter.SHOW_TEXT);
+    let acc = 0;
+    let no;
+    while ((no = walker.nextNode())) {
+      const fim = acc + no.nodeValue.length;
+      if (alvo_offset <= fim) return [no, Math.max(0, Math.min(no.nodeValue.length, alvo_offset - acc))];
+      acc = fim;
+    }
+    return null;
+  };
+  const inicio = noDoOffset(alvo, p.offset);
+  const range = document.createRange();
+  if (!inicio) {
+    range.selectNodeContents(alvo);
+    range.collapse(false);
+  } else {
+    range.setStart(inicio[0], inicio[1]);
+    const fim = (p.offsetFim != null && p.offsetFim > p.offset)
+      ? noDoOffset(alvo, p.offsetFim) : null;
+    if (fim) range.setEnd(fim[0], fim[1]);
+    else range.collapse(true);
+  }
+  const sel = window.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(range);
+  if (document.activeElement !== alvo) alvo.focus({ preventScroll: true });
+  // O desenho trocou os nós: quem depende da seleção (a barra de formato)
+  // precisa saber que ela foi recolocada nos nós novos.
+  document.dispatchEvent(new Event('selectionchange'));
+  return true;
+}
+
+// ---------------------------------------------------------------------------
+// O editor
+// ---------------------------------------------------------------------------
+
+/**
+ * Liga a edição na folha.
+ *
+ * @param {object} opcoes
+ * @param {HTMLElement} opcoes.paginas   contêiner das folhas (`#paginas`)
+ * @param {() => void} opcoes.redesenhar repagina e desenha (o `renderizar`)
+ * @param {() => Map} opcoes.notas       mapa número da nota -> { texto, ... }
+ * @param {() => void} opcoes.aoSelecionar chamado quando um bloco é clicado
+ * @returns {{redesenharComCaret:Function}}
+ */
+export function criarEditor({ paginas, redesenhar, notas, aoSelecionar }) {
+  let ativo = null;          // { id, campo, el, mudou }
+  let timer = null;
+  let redesenhando = false;  // estamos nós trocando o DOM
+  let compondo = false;      // tecla morta / IME em andamento
+
+  // --- ler o DOM e gravar no estado ---------------------------------------
+  function aplicar(el) {
+    if (!el.isConnected && el !== ativo?.el) { /* nó já trocado: ainda dá para ler */ }
+    const campo = el.dataset.campo;
+    const nota = el.dataset.nota;
+    const id = el.dataset.id || notas().get(Number(nota))?.id;
+    const bloco = id ? st.blocoPorId(id) : null;
+    if (!bloco) return;
+
+    // Nota de rodapé: o texto mora dentro de um `~...~` no campo que a contém.
+    if (nota != null) {
+      const info = notas().get(Number(nota));
+      if (!info) return;
+      const bruto = String(bloco.dados[info.campo] ?? '');
+      const novo = textoDoPre(el).replace(/\s*\n\s*/g, ' ');
+      st.updateDados(bloco.id, info.campo, trocarNota(bruto, info.indice, novo));
+      return;
+    }
+
+    if (el.hasAttribute('data-tabela-celula')) {
+      const valor = paraMarcacao(el, notas(), st.doc.literal).replace(/\s*\n+\s*/g, ' ');
+      const tabela = atualizarCelulaDaTabela(bloco.dados.tabela,
+        Number(el.dataset.tabelaLinha), Number(el.dataset.tabelaColuna), valor);
+      if (tabela) st.updateDados(bloco.id, 'tabela', tabela);
+      return;
+    }
+    if (TEXTO_CRU.has(nomeCampo(campo))) { st.updateDados(bloco.id, campo, textoDoPre(el)); return; }
+
+    let valor = valorDoCampo(bloco, campo);
+    if (UMA_LINHA.has(nomeCampo(campo))) valor = valor.replace(/\s*\n+\s*/g, ' ');
+    st.updateDados(bloco.id, campo, valor);
+  }
+
+  /**
+   * Texto de um campo a partir da folha INTEIRA, não só do elemento focado.
+   *
+   * Isto é essencial: um bloco de parágrafo com dois parágrafos vira DOIS
+   * `<p data-campo="texto">`, e uma lista partida entre páginas vira DOIS
+   * `<ul data-campo="itens">`. Gravar só o elemento que estava com o foco
+   * apagaria os outros — foi um bug real: digitar no segundo parágrafo e sair
+   * do campo apagava o primeiro.
+   */
+  function valorDoCampo(bloco, campo) {
+    const seletor = `[data-id="${bloco.id}"][data-campo="${campo}"]`;
+    // Só as partes de FORA: uma equação dentro do parágrafo tem o mesmo
+    // data-campo do parágrafo que a contém, e entraria duas vezes na conta.
+    const partes = [...paginas.querySelectorAll(seletor)]
+      .filter((el) => !el.parentElement?.closest(seletor));
+    if (campo === 'itens') {
+      return partes
+        .flatMap((parte) => [...parte.querySelectorAll('li')])
+        .map((li) => paraMarcacao(li, notas(), st.doc.literal))
+        .join('\n');
+    }
+    const separador = st.doc.literal ? '\n' : (campo === 'legenda' ? ' ' : '\n\n');
+    return partes.map((parte) => paraMarcacao(parte, notas(), st.doc.literal)).join(separador);
+  }
+
+  // --- redesenho com pausa -------------------------------------------------
+  function claro() { clearTimeout(timer); }
+
+  function agendar() {
+    claro();
+    timer = setTimeout(() => {
+      if (compondo) return;
+      const p = guardarCaret(paginas, notas());
+      redesenhando = true;
+      try {
+        redesenhar();
+        restaurarCaret(paginas, p);
+      } finally {
+        redesenhando = false;
+      }
+    }, 450);
+  }
+
+  // --- eventos -------------------------------------------------------------
+  paginas.addEventListener('focusin', (e) => {
+    const el = e.target.closest?.('[data-campo]');
+    if (!el || el.hasAttribute('data-tex')) return;   // equação: outro editor
+    ativo = { el, id: el.dataset.id, campo: el.dataset.campo, mudou: false };
+    // Código: o realce de sintaxe atrapalha a digitação (o `<span>` do realce
+    // captura a tecla). Troca pelo texto puro; o realce volta no redesenho.
+    if (TEXTO_CRU.has(nomeCampo(el.dataset.campo))) {
+      const b = st.blocoPorId(el.dataset.id);
+      if (b) el.textContent = st.lerDados(b, el.dataset.campo) ?? '';
+    }
+    aoSelecionar?.(el.dataset.id);
+  });
+
+  paginas.addEventListener('input', (e) => {
+    const el = e.target.closest?.('[data-campo]');
+    if (!el || el.hasAttribute('data-tex')) return;
+    if (!ativo || ativo.el !== el) ativo = { el, id: el.dataset.id, campo: el.dataset.campo, mudou: false };
+    if (!ativo.mudou) { st.checkpoint(); ativo.mudou = true; }   // um desfazer por sessão
+    aplicar(el);
+    if (TEXTO_CRU.has(nomeCampo(el.dataset.campo))) st.salvar(); // código: só no blur
+    else agendar();
+  });
+
+  // `focusout` (e não `blur`) porque ele borbulha e traz `relatedTarget`:
+  // precisamos saber para ONDE o foco foi antes de decidir redesenhar.
+  paginas.addEventListener('focusout', (e) => {
+    const el = e.target.closest?.('[data-campo]');
+    if (!el || redesenhando || el.hasAttribute('data-tex')) return;
+    aplicar(el);
+    clearTimeout(timer);
+    // Passou de um campo da folha para outro: redesenhar AGORA destruiria o
+    // campo que acabou de receber o foco (o clique nem chega a completar).
+    // Nesse caso o redesenho sai na pausa, com o cursor preservado.
+    const proximo = e.relatedTarget?.closest?.('[data-campo]');
+    if (proximo) { agendar(); return; }
+    ativo = null;
+    // NÃO redeselha agora. O `focusout` acontece no `mousedown`, e um desenho
+    // imediato troca o nó que o usuário está clicando: o `click` seguinte cai
+    // no vazio e se perde — foi assim que "clicar na lista com o cursor na
+    // folha" deixou de selecionar. O texto já está gravado no estado; o
+    // desenho sai quando o clique termina.
+    claro();
+    timer = setTimeout(() => { if (!redesenhando) redesenhar(); }, 250);
+  }, true);
+
+  paginas.addEventListener('keydown', (e) => {
+    const el = e.target.closest?.('[data-campo]');
+    if (!el || el.hasAttribute('data-tex')) return;
+    const campo = el.dataset.campo;
+    if (e.key === 'Escape') { e.preventDefault(); el.blur(); return; }
+    if (e.key !== 'Enter') return;
+    if (UMA_LINHA.has(nomeCampo(campo)) || campo === CAMPO_NOTAS) { e.preventDefault(); el.blur(); return; }
+    if (TEXTO_CRU.has(nomeCampo(campo))) return;                  // linha nova: natural
+    if (st.doc.literal) return;                                  // literal: Enter = quebra de linha
+    if (e.shiftKey) return;                                      // Shift+Enter: espaço
+    e.preventDefault();
+    // O espaço de largura zero DEPOIS das duas quebras é o que segura o
+    // parágrafo novo: sem ele o Chromium come a última `<br>` quando a
+    // digitação começa (o cursor precisa de um nó de texto para pousar) e o
+    // texto novo voltaria para a linha de cima. A marcação ignora o ZWSP.
+    document.execCommand('insertHTML', false, '<br><br>\u200b');
+  });
+
+  paginas.addEventListener('compositionstart', () => { compondo = true; });
+  paginas.addEventListener('compositionend', () => { compondo = false; agendar(); });
+
+  return {
+    /** Cancela um desenho agendado (quem vai desenhar agora é o chamador). */
+    cancelarPendente: claro,
+    /** Redesenha já, guardando e devolvendo o cursor (usado de fora). */
+    redesenharComCaret() {
+      const p = guardarCaret(paginas, notas());
+      redesenhando = true;
+      try {
+        redesenhar();
+        restaurarCaret(paginas, p);
+      } finally {
+        redesenhando = false;
+      }
+    },
+    /** Bloco em edição agora (para o inspetor não roubar o foco). */
+    emEdicao() { return ativo; },
+  };
+}

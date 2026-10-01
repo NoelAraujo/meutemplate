@@ -20,15 +20,15 @@ e `overleaf-workshop.ignore-patterns`). Nada daqui sobe.
 
 O `abrir.sh` espera o servidor responder 200 **e** a rota das fontes responder
 200 antes de abrir a página (abrir antes disso mostra a folha em Arial e parece
-defeito de CSS). Se a porta já estiver servindo esta versão do editor, ele só abre a
-página, sem subir um segundo servidor; se estiver ocupada por uma versão antiga ou outro programa,
-escolhe a próxima livre. `Ctrl+C` encerra o servidor (e `SIGHUP`, ao fechar o
+defeito de CSS). Se a porta já estiver ocupada, quem a ocupa é encerrado e o
+servidor sobe de novo: assim ele é sempre o código atual, sempre na mesma porta
+(ver `servidor/porta.sh`). `Ctrl+C` encerra o servidor (e `SIGHUP`, ao fechar o
 terminal, também — o filho não fica órfão segurando a porta).
 
 Equivalente na mão:
 
 ```sh
-python3 web/serve.py            # porta 8765 por padrão
+python3 web/servidor/serve.py            # porta 8765 por padrão
 # abrir http://127.0.0.1:8765/
 ```
 
@@ -101,32 +101,68 @@ implementação:
 
 ## Arquivos
 
+```
+web/
+├── index.html      a bancada: barra, paleta, lista de blocos, folha, inspetor
+├── temas.html      mockup de três temas da bancada (só CSS)
+├── abrir.sh        sobe o servidor e abre o navegador
+├── css/            estilos
+├── src/            o código do editor, com os testes ao lado (*.test.mjs)
+│   ├── blocks/     os tipos de bloco
+│   └── ui/         painéis e janelas da bancada
+├── servidor/       servidor local (Python) e o utilitário de porta
+├── testes/         verificação de ponta a ponta e comparação com o PDF
+├── docs/           checklists e guias
+├── vendor/         bibliotecas de terceiros, sem alteração
+└── projetos/       os projetos salvos: projetos/<nome>/projeto.json + imagens/
+```
+
+A página fica na raiz porque é a URL `/` do servidor; `vendor/` e `projetos/`
+também, porque o MathLive acha as próprias fontes a partir de `vendor/` e o
+servidor grava os projetos em `projetos/`. Os testes moram **ao lado** do
+arquivo que testam (`src/paginar.js` e `src/paginar.test.mjs`); `testes/` tem só
+o que roda o editor inteiro.
+
 | Arquivo | O que faz |
 |---|---|
 | `index.html` | Bancada: barra, paleta, lista de blocos, folha, inspetor |
-| `artbook.css` | **O livro**: fontes, papel, grade, fólio, tipos. Só papel |
-| `ui.css` | **A bancada**: temas, painéis, botões, zoom, medidor, estilos de impressão |
-| `bancada.mjs` | Estado da bancada (tema e painel), **puro**: sem DOM, sem `localStorage` |
-| `bancada.js` | Liga os controles da bancada: o botão de tema e o recolher do painel |
-| `bancada.test.mjs` | Testes do estado da bancada (`node --test web/bancada.test.mjs`) |
 | `temas.html` | Mockup de **três temas da bancada** (só CSS): comparação lado a lado, sem tocar no livro |
-| `state.js` | Blocos, seleção, desfazer/refazer, `localStorage` |
-| `inline.js` | Sintaxe inline do texto (negrito, itálico, código, `keyterm`, nota, equação) e os dois modos de espaço |
-| `paginar.js` | Mede cada bloco e distribui em folhas de 240mm (o motor) |
-| `editar.js` | Edição na folha: DOM ↔ marcação, cursor que sobrevive ao redesenho, normalização dos dois modos |
-| `formatar.js` | Barra de formato na seleção (negrito, itálico, sublinhado, riscado…) |
-| `matematica.js` | Equações: desenho estático, troca do `$...$` certo, painel do MathLive |
-| `bibliografia.js` | Citação autor-data (NBR 10520), entrada ABNT (NBR 6023) e o `.bib` |
+| `abrir.sh` | Libera a porta, sobe o servidor e abre o navegador, esperando tudo responder antes |
+| `css/artbook.css` | **O livro**: fontes, papel, grade, fólio, tipos. Só papel |
+| `css/ui.css` | **A bancada**: temas, painéis, botões, zoom, medidor, janelas, estilos de impressão |
+| `src/app.js` | Liga tudo à tela: render, eventos, zoom, `.tex`, impressão |
+| `src/state.js` | Blocos, seleção, desfazer/refazer, `localStorage` |
+| `src/constants.js` | Constantes compartilhadas (tipos de campo, colunas, categorias) |
+| `src/paginar.js` | Mede cada bloco e distribui em folhas de 240mm (o motor) |
+| `src/inline.js` | Sintaxe inline do texto (negrito, itálico, código, `keyterm`, nota, equação) e os dois modos de espaço |
+| `src/editar.js` | Edição na folha: DOM ↔ marcação, cursor que sobrevive ao redesenho, normalização dos dois modos |
+| `src/formatar.js` | Barra de formato na seleção (negrito, itálico, sublinhado, riscado…) |
+| `src/matematica.js` | Equações: desenho estático, troca do `$...$` certo, painel do MathLive |
+| `src/bibliografia.js` | Citação autor-data (NBR 10520), entrada ABNT (NBR 6023) e o `.bib` |
+| `src/exportar.js` | Geração do `.tex` e do `.bib` (botões ".tex", ".bib" e o pacote LaTeX) |
+| `src/projeto.mjs` | Formato do `projeto.json`: serializar, validar, migrar, abrir |
+| `src/exemplo.js` | A Aula 01 transcrita, para comparar com o `main.pdf` |
+| `src/esc.js` | Escapar texto para HTML |
+| `src/bancada.mjs` | Estado da bancada (tema e painel), **puro**: sem DOM, sem `localStorage` |
+| `src/bancada.js` | Liga os controles da bancada: o botão de tema e o recolher do painel |
+| `src/test-dom.mjs` | DOM falso para os testes rodarem no Node |
+| `src/blocks/registry.js` | Catálogo dos tipos de bloco: campos, vãos e comandos LaTeX |
+| `src/blocks/tabela.mjs` | Modelo de células, edição estrutural e geração da grade HTML/LaTeX |
+| `src/blocks/prancha.mjs` | Normalização das pranchas (página inteira) |
+| `src/ui/palette.js` | A paleta "Adicionar bloco" |
+| `src/ui/listas.js` | Listas de blocos e de referências, com arrastar para reordenar |
+| `src/ui/inspetor.js` | O painel "Editar bloco" |
+| `src/ui/grupos.js` | Agrupamento dos campos do inspetor |
+| `src/ui/persistencia.mjs` | Projetos em disco: chip da barra, janela de projetos, salvamento automático, conflitos, exportação |
+| `servidor/serve.py` | Servidor local anti-cache: rotas `/fonts/`, imagens, projetos e pacote LaTeX |
+| `servidor/porta.sh` | `liberar_porta`: encerra quem ocupa a porta (usado pelo `abrir.sh` e pelo `check.sh`) |
+| `testes/check.sh` | Sintaxe ESM, testes unitários, imports, HTML, CSS, rotas, imagens, projetos e exportação |
+| `testes/check-*.py` | As partes do `check.sh`: imports, HTML, envio de imagem, projetos |
+| `testes/retrato-app.py` | Retrato do editor rodando num Chromium, para provar que uma refatoração não mudou a tela |
+| `testes/comparar.py` | Comparação visual contra o `main.pdf` (lado a lado e sobreposição) |
+| `docs/` | `PERSISTENCIA-CHECKLIST.md` e `CLEAN_CODE_GUIDE.md` |
 | `vendor/sortable/` | SortableJS 1.15.7 (MIT): arrastar para reordenar |
 | `vendor/mathlive/` | MathLive 0.110.0 (MIT): só o `.mjs`, o CSS estático e as fontes |
-| `blocks/registry.js` | Catálogo dos tipos de bloco: campos, vãos e comandos LaTeX |
-| `blocks/tabela.mjs` | Modelo de células, edição estrutural e geração da grade HTML/LaTeX, com testes unitários |
-| `exemplo.js` | A Aula 01 transcrita, para comparar com o `main.pdf` |
-| `app.js` | Liga tudo à tela: render, eventos, zoom, `.tex`, impressão |
-| `abrir.sh` | Sobe o servidor e abre o navegador, esperando tudo responder antes |
-| `serve.py` | Servidor local anti-cache, com a rota `/fonts/` |
-| `check.sh` | Sintaxe ESM, testes unitários da tabela, imports, HTML, CSS e rotas |
-| `comparar.py` | Comparação visual contra o `main.pdf` (lado a lado e sobreposição) |
 
 ### Temas da bancada
 
@@ -500,7 +536,7 @@ As imagens escolhidas são copiadas para `imagens/` na raiz do projeto. Assim,
 continuam disponíveis após recarregar a página e o caminho funciona também no
 LaTeX exportado. PNG e JPEG são preservados; outros formatos reconhecidos pelo
 navegador são convertidos para PNG. O limite por imagem é 40 MB. Abra o editor
-com `python3 web/serve.py` para usar o botão de seleção.
+com `python3 web/servidor/serve.py` para usar o botão de seleção.
 
 As linhas são exportadas para os ambientes `prancha`, `pranchalinha` e
 `pranchacelula` da classe. A numeração de figuras e programas acompanha a ordem
@@ -662,7 +698,7 @@ inteiro com a opção ligada ou desligada).
 ### Como validar
 
 ```sh
-./web/check.sh          # estático + servidor (exit != 0 se algo falhar)
+./web/testes/check.sh          # estático + servidor (exit != 0 se algo falhar)
 ```
 
 Roda cinco verificações: sintaxe de cada `.js` como ESM (o `node --check`
@@ -672,8 +708,8 @@ existindo, e um smoke test de servidor comparando o `sha256` do disco com o do
 que foi servido. Se algo reprovar, o relatório diz o quê.
 
 ```sh
-python3 web/serve.py 8801 &
-python3 web/comparar.py --porta 8801 --paginas 1,2,3
+python3 web/servidor/serve.py 8801 &
+python3 web/testes/comparar.py --porta 8801 --paginas 1,2,3
 ```
 
 O `comparar.py` renderiza as páginas do `main.pdf` a 300 dpi, tira retrato de

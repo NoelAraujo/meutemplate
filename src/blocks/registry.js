@@ -1,0 +1,906 @@
+// filepath: web/src/blocks/registry.js
+// ============================================================================
+// CATÁLOGO DE BLOCOS — cada tipo vira um comando do artbook.cls.
+//
+// Interface de cada tipo:
+//   label          texto da paleta
+//   fields         [{ key, label, tipo: 'texto'|'area'|'escolha', opcoes, dica }]
+//   defaults       dados iniciais do bloco
+//   colunaPadrao   'texto' (coluna de leitura) | 'nota' (coluna estreita)
+//   trocaColuna    true se o .cls aceita o componente nas duas colunas
+//   foraDaGrade    true se o .cls exige a chamada FORA do \gridstart...\gridend
+//                  (a prancha faz \clearpage e monta a página inteira)
+//   espacos        { antes, depois } em pt — o vão ENTRE blocos é
+//                  max(depois(anterior), antes(seguinte)), como o \addvspace.
+//                  Valores MEDIDOS no main.pdf (linha de base a linha de base)
+//                  e conferidos com as macros do .cls; ver comentário de cada um.
+//   fatias(b, ctx) lista de pedaços colocáveis (o paginador corta os divisíveis)
+//   toTeX(b, ctx)  comando LaTeX equivalente (para o botão "Baixar .tex")
+//   resumo(b, ctx) uma linha para a lista lateral
+//
+// Os números em `espacos` não são chute: vêm de
+//   --abaixo-capitulo / espaços internos medidos no PDF (ver artbook.css).
+// ============================================================================
+
+import { analisar, palavras, html, paragrafos, textoSimples, paraLaTeX } from '../inline.js';
+import { fatiaDePalavras, fatiaDeLinhas, fatiaDeItens } from '../paginar.js';
+import { htmlMatematica } from '../matematica.js';
+import { modeloDaTabela, gradeDaTabelaHTML, gradeDaTabelaTeX, textoQuebravelTeX } from './tabela.mjs';
+import { PADRAO_CREDITO, novaLinhaPrancha, normalizarPrancha } from './prancha.mjs';
+import {
+  COLUNA,
+  TIPO_CAMPO,
+  TIPO_BLOCO,
+  LINGUAGEM,
+  CLASSE_CSS,
+  CREDITO_PADRAO,
+} from '../constants.js';
+
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => (
+  { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]
+));
+
+/** data-* que liga o pedaço desenhado ao bloco (realce e seleção). */
+function attr(b, def) {
+  return ` data-id="${b.id}" data-nome="${esc(def.label)}"`;
+}
+
+/**
+ * data-* de um trecho editável na própria folha. O `editar.js` acha o campo
+ * por `data-id` + `data-campo` e converte o HTML de volta para marcação ao
+ * sair do campo. `spellcheck=false` porque a folha é o livro, não um editor
+ * de texto com rabiscos vermelhos.
+ */
+function editavel(b, campo) {
+  return ` data-id="${b.id}" data-campo="${campo}" contenteditable="true" spellcheck="false"`;
+}
+
+/**
+ * Contexto de render de um campo. Leva:
+ *   origem   { id, campo } — carimba cada equação com o dono dela;
+ *   literal  preserva espaços e quebras como digitados;
+ *   citacoes chave -> referência, para resolver `\cite{}`;
+ *   rotulos  etiqueta -> { tipo, nome, numero }, para resolver `\ref{}`.
+ */
+function meio(ctx, b, campo) {
+  return {
+    origem: { id: b.id, campo },
+    literal: !!ctx.literal,
+    citacoes: ctx.citacoes,
+    rotulos: ctx.rotulos,
+  };
+}
+
+/**
+ * HTML a partir de um texto marcado (aplica a sintaxe de inline.js).
+ */
+function comMarcas(texto, ctx, b, campo, contadorMat = null) {
+  const { pedacos } = analisar(texto, ctx.contadorNotas, contadorMat || { prox: 0 });
+  return html(pedacos, meio(ctx, b, campo));
+}
+
+/** O crédito padrão (`PADRAO_CREDITO`) e a normalização de prancha legada
+ *  moram em `./prancha.mjs` (módulo puro), porque a persistência também os
+ *  usa ao migrar projetos — e ela precisa rodar no Node, sem DOM.
+ */
+
+/**
+ * Crédito de um bloco.
+ *
+ * Vazio quer dizer SEM crédito (o travessão some) — é o que permite removê-lo.
+ * Ausente é outra coisa: documento salvo antes de o campo existir, que fica com
+ * o padrão do `.cls` ("Autoria Própria").
+ */
+function creditoDe(b) {
+  return b.dados.credito === undefined ? PADRAO_CREDITO : String(b.dados.credito).trim();
+}
+
+/**
+ * Crédito do cartão de código: "Programa N -- crédito", com o crédito vazio
+ * significando "sem crédito". Mesma convenção da legenda.
+ */
+function creditoDoPrograma(b, ctx) {
+  const numero = esc(ctx.numeros.get(b.id) || 'Programa');
+  const credito = creditoDe(b);
+  const dono = editavel(b, 'credito');
+  const corpo = credito ? comMarcas(credito, ctx, b, 'credito') : '';
+  return `<div class="credito-programa"><span class="rotulo">${numero}</span>`
+    + `<span class="travessao"> -- </span><span class="credito"${dono}>${corpo}</span></div>`;
+}
+
+/** Campo "Etiqueta" (o `\label{}` do LaTeX). Igual em figura, tabela e equação. */
+const CAMPO_ETIQUETA = {
+  key: 'etiqueta', label: 'Etiqueta (LaTeX)', tipo: TIPO_CAMPO.TEXTO,
+  dica: 'para \\ref{} no texto — ex.: fig:curva, tab:dados, eq:energia',
+};
+
+// ---------------------------------------------------------------------------
+// Realce de código (mesmo vocabulário de cores do listings: l.476-496)
+// ---------------------------------------------------------------------------
+const PALAVRAS = {
+  [LINGUAGEM.JULIA]: ['function', 'end', 'for', 'in', 'if', 'else', 'elseif', 'return', 'while', 'using', 'import', 'begin', 'let', 'local', 'global', 'const', 'struct', 'mutable', 'do', 'break', 'continue', 'module', 'true', 'false', 'nothing', 'macro', 'quote', 'try', 'catch', 'finally', 'where', '@threads', '@spawn', '@time', '@elapsed', '@btime', '@benchmark', '@views', '@inbounds', '@simd', '@assert', '@sync'],
+  [LINGUAGEM.PYTHON]: ['def', 'class', 'return', 'if', 'elif', 'else', 'for', 'while', 'in', 'not', 'and', 'or', 'import', 'from', 'as', 'with', 'try', 'except', 'finally', 'raise', 'pass', 'break', 'continue', 'lambda', 'yield', 'global', 'nonlocal', 'assert', 'del', 'None', 'True', 'False', 'async', 'await'],
+  [LINGUAGEM.C]: ['int', 'float', 'double', 'char', 'void', 'long', 'short', 'unsigned', 'signed', 'const', 'static', 'struct', 'typedef', 'enum', 'union', 'if', 'else', 'for', 'while', 'do', 'return', 'break', 'continue', 'switch', 'case', 'default', 'sizeof', 'include', 'define', 'pragma', 'NULL', 'true', 'false', 'extern', 'register', 'volatile', 'goto'],
+  [LINGUAGEM.SH]: ['if', 'then', 'else', 'elif', 'fi', 'for', 'while', 'do', 'done', 'case', 'esac', 'function', 'return', 'echo', 'export', 'local', 'set', 'unset', 'cd', 'read'],
+  [LINGUAGEM.R]: ['function', 'if', 'else', 'for', 'while', 'repeat', 'break', 'next', 'return', 'in', 'TRUE', 'FALSE', 'NULL', 'NA', 'Inf', 'library', 'require'],
+  [LINGUAGEM.MATLAB]: ['function', 'end', 'if', 'else', 'elseif', 'for', 'while', 'switch', 'case', 'otherwise', 'break', 'continue', 'return', 'try', 'catch', 'global', 'persistent', 'clc', 'clear', 'disp', 'zeros', 'ones', 'size', 'length'],
+};
+const COMENTARIO = {
+  [LINGUAGEM.JULIA]: ['#'], [LINGUAGEM.PYTHON]: ['#'], [LINGUAGEM.SH]: ['#'], [LINGUAGEM.R]: ['#'],
+  [LINGUAGEM.C]: ['//', '/*'], [LINGUAGEM.MATLAB]: ['%'],
+};
+
+/** Realça UMA linha de código e devolve HTML escapado. */
+export function realcar(linha, linguagem) {
+  const palavrasChave = new Set(PALAVRAS[linguagem] || []);
+  const comentarios = COMENTARIO[linguagem] || ['#'];
+  let saida = '';
+  let i = 0;
+  const resto = () => linha.slice(i);
+  while (i < linha.length) {
+    const c = linha[i];
+    // comentário até o fim da linha
+    const marca = comentarios.find((m) => linha.startsWith(m, i));
+    if (marca) { saida += `<span class="cm">${esc(resto())}</span>`; break; }
+    // string
+    if (c === '"' || c === "'") {
+      let j = i + 1;
+      while (j < linha.length) {
+        if (linha[j] === '\\') { j += 2; continue; }
+        if (linha[j] === c) { j += 1; break; }
+        j += 1;
+      }
+      saida += `<span class="st">${esc(linha.slice(i, j))}</span>`;
+      i = j;
+      continue;
+    }
+    // palavra (o @ faz parte do nome em Julia: @threads)
+    if (/[A-Za-z_@]/.test(c)) {
+      let j = i + 1;
+      while (j < linha.length && /[A-Za-z0-9_!@]/.test(linha[j])) j += 1;
+      const p = linha.slice(i, j);
+      saida += palavrasChave.has(p) ? `<span class="kw">${esc(p)}</span>` : esc(p);
+      i = j;
+      continue;
+    }
+    saida += esc(c);
+    i += 1;
+  }
+  return saida;
+}
+
+/**
+ * Linha de legenda na convenção do .cls (l.377-387): rótulo + travessão +
+ * crédito, e o texto embaixo.
+ *
+ * O crédito é TEXTO MARCADO: aceita `**negrito**` e, principalmente,
+ * `\citeonline{chave}` — que é o que o próprio `.cls` documenta
+ * ("Adaptado de \citeonline{chave}"). Vazio, o travessão some junto: quem não
+ * tem crédito não fica com um " -- " órfão na legenda.
+ */
+function legendaHTML(b, ctx, rotulo, texto, campoLegenda = 'legenda') {
+  const credito = creditoDe(b);
+  const parte = credito
+    ? '<span class="travessao"> -- </span>'
+      + `<span class="credito"${editavel(b, 'credito')}>${comMarcas(credito, ctx, b, 'credito')}</span>`
+    : `<span class="travessao"> -- </span><span class="credito"${editavel(b, 'credito')}></span>`;
+  return `<figcaption class="legenda"><span class="rotulo">${rotulo}</span>${parte}`
+    + `<span class="texto"${editavel(b, campoLegenda)}>${texto}</span>`
+    + '</figcaption>';
+}
+
+/**
+ * Largura do desenho da prancha, como FRAÇÃO da coluna.
+ *
+ * O `#4` do `\pranchacodigoAbre` é TeX livre; na prática o autor escreve
+ * `\includegraphics[width=0.8\linewidth]{...}`, porque um PNG não tem tamanho
+ * físico confiável (o navegador desenha 1 pixel = 1/96in, o LaTeX usa a
+ * resolução declarada no arquivo). Explicitar a fração resolve os dois lados.
+ */
+function larguraDaFigura(dados) {
+  const n = Number(String(dados.figuraLargura ?? '1').replace(',', '.').replace('%', '').trim());
+  if (!Number.isFinite(n) || n <= 0) return 1;
+  return Math.min(n, 1);
+}
+
+// (novaLinhaPrancha e normalizarPrancha estão em ./prancha.mjs — ver nota
+// perto dos imports.)
+
+const caminhoLinha = (linha, tipo, campo) => `linhas.${linha.id}.${tipo}.${campo}`;
+const creditoLinha = (dados) => dados.credito === undefined ? PADRAO_CREDITO : String(dados.credito);
+
+/** O desenho de uma prancha, na largura que o campo pedir. */
+const mostrarTituloDaPrancha = (dados) => dados.mostrarTitulo === undefined
+  ? !!String(dados.numero || dados.titulo || '').trim() : !!dados.mostrarTitulo;
+
+function desenhoDaPrancha(imagem, largura) {
+  return imagem
+    ? `<img src="${esc(imagem)}" alt="" style="width:${(largura * 100).toFixed(4)}%">`
+    : '<div class="sem-imagem">(figura)</div>';
+}
+
+/** As linhas do campo `codigo`, com o realce da linguagem e a faixa do número.
+ *
+ * O número da linha vive numa faixa fixa de `\pranchacodexleftmargin` (13pt)
+ * com `\pranchacodenumbersep` (6pt) de respiro — ver `.codigo-escuro .ln` no
+ * artbook.css. Por isso não há espaços depois do `<span>`: quem posiciona o
+ * código é o `padding-left` do `pre`.
+ */
+function listagemDaPrancha(b, ctx, linha, numero) {
+  const dados = linha.codigo;
+  const campo = caminhoLinha(linha, 'codigo', 'codigo');
+  const linhas = String(dados.codigo || '').replace(/\t/g, '    ').split('\n');
+  while (linhas.length && linhas[linhas.length - 1].trim() === '') linhas.pop();
+  return `<pre class="codigo-escuro"${editavel(b, campo)} data-placeholder="Digite o código aqui">`
+    + linhas.map((l, k) => `<span class="ln">${k + 1}</span>`
+      + (dados.linguagem ? realcar(l, dados.linguagem) : esc(l))).join('\n')
+    + '</pre>'
+    + `<div class="credito-programa">`
+    + `<span class="rotulo">${esc(numero)}</span>`
+    + `<span class="travessao"> -- </span>`
+    + `<span class="credito"${editavel(b, caminhoLinha(linha, 'codigo', 'creditoPrograma'))}>`
+    + `${dados.creditoPrograma ? comMarcas(dados.creditoPrograma, ctx, b, caminhoLinha(linha, 'codigo', 'creditoPrograma')) : ''}</span>`
+    + '</div>';
+}
+
+function htmlDaPrancha(b, ctx) {
+  const d = b.dados;
+  const comTitulo = mostrarTituloDaPrancha(d);
+  const titulo = comTitulo ? '<div class="prancha-titulo"><span class="num"'
+    + editavel(b, 'numero') + ' data-placeholder="Número">' + esc(d.numero || '') + '</span>'
+    + '<span class="tit"' + editavel(b, 'titulo') + ' data-placeholder="Título da prancha">'
+    + comMarcas(d.titulo || '', ctx, b, 'titulo') + '</span>'
+    + '<button type="button" class="prancha-remover-titulo" data-prancha-act="remover-titulo" aria-label="Remover título" title="Remover título">✕</button>'
+    + '</div>' : '';
+  const linhas = (d.linhas || []).map((linha) => {
+    let figura = '';
+    let codigo = '';
+    if (linha.figura) {
+      const f = linha.figura;
+      const imagem = String(f.imagem || '').trim();
+      const legendaCampo = caminhoLinha(linha, 'figura', 'legendaFigura');
+      const creditoCampo = caminhoLinha(linha, 'figura', 'credito');
+      const credito = creditoLinha(f);
+      const nome = esc(ctx.numeros.get(b.id + ':' + linha.id + ':figura') || 'Figura');
+      figura = '<div class="prancha-celula prancha-figura" data-id="' + b.id + '" data-nome="Figura">'
+        + '<div class="prancha-imagem">' + desenhoDaPrancha(imagem, larguraDaFigura(f)) + '</div>'
+        + '<figcaption class="legenda"><span class="rotulo">' + nome + '</span>'
+        + '<span class="travessao">' + (credito ? ' -- ' : '') + '</span>'
+        + '<span class="credito"' + editavel(b, creditoCampo) + ' data-placeholder="Crédito">'
+        + (credito ? comMarcas(credito, ctx, b, creditoCampo) : '') + '</span>'
+        + '<span class="texto"' + editavel(b, legendaCampo) + ' data-placeholder="Digite a legenda">'
+        + comMarcas(f.legendaFigura || '', ctx, b, legendaCampo) + '</span></figcaption>'
+        + '<details class="prancha-opcoes"><summary>imagem</summary>'
+        + '<button type="button" data-prancha-act="escolher-imagem">'
+        + (imagem ? 'Trocar imagem' : 'Escolher imagem') + '</button>'
+        + '<input type="file" accept="image/*" hidden data-prancha-upload="'
+        + esc(caminhoLinha(linha, 'figura', 'imagem')) + '">'
+        + '<label>Largura (0 a 1)<input type="text" data-prancha-key="'
+        + esc(caminhoLinha(linha, 'figura', 'figuraLargura')) + '" value="'
+        + esc(f.figuraLargura || '1') + '"></label></details>'
+        + '<button type="button" class="prancha-remover" data-prancha-act="remover-figura" data-linha="'
+        + linha.id + '" aria-label="Remover figura" title="Remover figura">✕</button></div>';
+    }
+    if (linha.codigo) {
+      const c = linha.codigo;
+      const nome = ctx.numeros.get(b.id + ':' + linha.id + ':codigo') || 'Programa';
+      codigo = '<div class="prancha-celula prancha-codigo" data-id="' + b.id + '" data-nome="Código">'
+        + listagemDaPrancha(b, ctx, linha, nome)
+        + '<details class="prancha-opcoes"><summary>código</summary>'
+        + '<label>Linguagem<select data-prancha-key="' + esc(caminhoLinha(linha, 'codigo', 'linguagem')) + '">'
+        + [['Julia', 'Julia'], ['Python', 'Python'], ['C', 'C'], ['sh', 'sh'],
+          ['R', 'R'], ['Matlab', 'Matlab'], ['', 'sem realce']]
+          .map(([v, rot]) => '<option value="' + v + '"' + (c.linguagem === v ? ' selected' : '') + '>'
+            + rot + '</option>').join('')
+        + '</select></label></details>'
+        + '<button type="button" class="prancha-remover" data-prancha-act="remover-codigo" data-linha="'
+        + linha.id + '" aria-label="Remover código" title="Remover código">✕</button></div>';
+    }
+    return '<div class="prancha-linha' + (!linha.figura || !linha.codigo ? ' prancha-linha-unica' : '')
+      + '" data-id="' + b.id + '" data-nome="Linha da prancha">'
+      + '<div class="prancha-linha-acoes">'
+      + '<button type="button" data-prancha-act="subir" data-linha="' + linha.id + '" title="Subir linha">↑</button>'
+      + '<button type="button" data-prancha-act="descer" data-linha="' + linha.id + '" title="Descer linha">↓</button>'
+      + '</div>' + figura + codigo + '</div>';
+  }).join('');
+  return '<div class="prancha-editor" data-id="' + b.id + '" data-nome="Prancha">' + titulo
+    + '<div class="prancha-linhas">' + linhas + '</div>'
+    + '<div class="prancha-adicionar">'
+    + (!comTitulo ? '<button type="button" data-prancha-act="adicionar-titulo">+ título</button>' : '')
+    + '<button type="button" data-prancha-act="adicionar-par">+ figura e código</button>'
+    + '<button type="button" data-prancha-act="adicionar-figura">+ figura</button>'
+    + '<button type="button" data-prancha-act="adicionar-codigo">+ código</button>'
+    + '</div></div>';
+}
+
+function toTeXDaPrancha(b) {
+  const d = b.dados;
+  const escuro = d.tema !== 'claro';
+  const opcoes = 'tema=' + (escuro ? 'escuro' : 'claro');
+  const partes = ['\\begin{prancha}[' + opcoes + ']'];
+  if (mostrarTituloDaPrancha(d) && (String(d.numero || '').trim() || String(d.titulo || '').trim())) {
+    partes.push(escuro
+      ? '\\begin{center}\\pranchacodTitulo{' + paraLaTeX(d.numero || '') + '}{'
+        + paraLaTeX(d.titulo || '') + '}\\end{center}'
+      : '\\begin{center}{\\color{mustard}\\bfseries\\small ' + paraLaTeX(d.numero || '')
+        + '}\\hspace{6pt}{\\color{ink}\\bfseries\\normalsize '
+        + paraLaTeX(d.titulo || '') + '}\\end{center}');
+  }
+  for (const linha of d.linhas || []) {
+    const par = !!linha.figura && !!linha.codigo;
+    partes.push('\\begin{pranchalinha}[vao=' + (par ? '0.04\\linewidth' : '0pt') + ',depois=18pt]');
+    if (linha.figura) {
+      const f = linha.figura;
+      const imagem = String(f.imagem || '').trim();
+      partes.push('\\begin{pranchacelula}[largura=' + (par ? '0.46' : '1') + '\\linewidth]{'
+        + (par ? 6 : 12) + '}');
+      if (imagem) partes.push('\\begin{center}\\includegraphics[width=' + larguraDaFigura(f)
+        + '\\linewidth]{' + imagem + '}\\end{center}');
+      partes.push('\\refstepcounter{figure}');
+      const credito = creditoLinha(f).trim();
+      const rotulo = 'Figura \\thefigure';
+      const legenda = paraLaTeX(f.legendaFigura || '');
+      if (credito === PADRAO_CREDITO) {
+        partes.push(escuro
+          ? '\\pranchacodLegenda{' + rotulo + '}{' + legenda + '}'
+          : '\\sidecaption[' + rotulo + ']{' + legenda + '}');
+      } else {
+        partes.push('{\\justifying\\footnotesize\\color{' + (escuro ? 'pcmuted' : 'notegray')
+          + '}\\noindent\\textbf{\\textit{\\uline{' + rotulo + '}}}'
+          + (credito ? ' -- ' + paraLaTeX(credito) : '')
+          + '\\par\\vspace{2pt}\\leftskip=\\captionlegendindent\\color{'
+          + (escuro ? 'pctext' : 'notegray') + '}' + legenda + '\\par}');
+      }
+      partes.push('\\end{pranchacelula}');
+    }
+    if (linha.codigo) {
+      const c = linha.codigo;
+      partes.push('\\begin{pranchacelula}[largura=' + (par ? '0.50' : '1') + '\\linewidth]{'
+        + (par ? 6 : 12) + '}');
+      partes.push('\\begin{lstlisting}[style=' + (escuro ? 'pranchacode' : 'artbookcode')
+        + (c.linguagem ? ',language=' + c.linguagem : '') + ']');
+      partes.push(String(c.codigo || '').replace(/\t/g, '    ').replace(/\s+$/, ''));
+      partes.push('\\end{lstlisting}', '\\vspace{\\pranchacodecaptionsep}', '\\refstepcounter{codigo}');
+      const credito = String(c.creditoPrograma ?? PADRAO_CREDITO).trim();
+      partes.push('{\\centering\\footnotesize\\color{' + (escuro ? 'pcmuted' : 'notegray')
+        + '}\\textbf{\\textit{\\uline{Programa \\thecodigo}}}'
+        + (credito ? ' -- ' + paraLaTeX(credito) : '') + '\\par}');
+      partes.push('\\end{pranchacelula}');
+    }
+    partes.push('\\end{pranchalinha}');
+  }
+  partes.push('\\end{prancha}');
+  return partes.join('\n');
+}
+
+// ===========================================================================
+// Os blocos
+// ===========================================================================
+export const blocks = {
+
+  // --- \chapterhead (l.923-927) — fora do fluxo, abre página ---------------
+  capitulo: {
+    label: 'Cabeçalho de capítulo',
+    categoria: 'abertura',
+    fields: [
+      { key: 'numero',  label: 'Número',  tipo: TIPO_CAMPO.TEXTO, inline: true },
+      { key: 'prefixo', label: 'Prefixo das seções', tipo: TIPO_CAMPO.TEXTO, dica: 'vazio = número do capítulo na ordem' },
+      { key: 'titulo',  label: 'Título',  tipo: TIPO_CAMPO.TEXTO, inline: true },
+    ],
+    defaults: { numero: '', prefixo: '', titulo: 'Novo capítulo' },
+    colunaPadrao: COLUNA.TEXTO,
+    espacos: { antes: 0, depois: 0 },
+    fatias: (b, ctx) => [{
+      tipo: 'capitulo', id: b.id, nome: 'Cabeçalho de capítulo',
+      html: `<header class="capitulo"${attr(b, blocks.capitulo)}>`
+        + `<span class="num"${editavel(b, 'numero')}>${esc(ctx.numeros.get(b.id) || b.dados.numero || '')}</span>`
+        + `<span class="tit"${editavel(b, 'titulo')}>`
+        + `${comMarcas(b.dados.titulo, ctx, b, 'titulo')}</span></header>`,
+      notas: [], fatiar: null,
+    }],
+    toTeX: (b, ctx) => `\\clearpage\n\\chapterhead{${ctx.numeros.get(b.id) || b.dados.numero || ''}}`
+      + `{${paraLaTeX(b.dados.titulo || '')}}`,
+    resumo: (b) => b.dados.titulo,
+  },
+
+  // --- \subheading (l.945-952) --------------------------------------------
+  secao: {
+    categoria: 'texto',
+    label: 'Seção',
+    fields: [
+      { key: 'titulo', label: 'Título', tipo: TIPO_CAMPO.TEXTO },
+    ],
+    defaults: { titulo: 'Nova seção' },
+    colunaPadrao: COLUNA.TEXTO,
+    // MEDIDO no PDF: última linha do parágrafo -> título = 23,05pt de linha de
+    // base a linha de base (12,24 da entrelinha + 10,8 de vão). A régua fica a
+    // 3,5pt da linha de base e o texto seguinte começa 17,35pt depois dela.
+    espacos: { antes: 11, depois: 6.6 },
+    // \needspace{10\baselineskip} (l.946): o título tem de arrastar consigo
+    // as 10 linhas seguintes, senão muda de página.
+    precisaDepois: 10,
+    fatias: (b, ctx) => [{
+      tipo: 'secao', id: b.id, nome: 'Seção',
+      html: `<header class="secao"${attr(b, blocks.secao)}>`
+        + `<span class="num">${esc(ctx.numeros.get(b.id) || '')}</span>`
+        + `<span class="tit"${editavel(b, 'titulo')}>`
+        + `${comMarcas(b.dados.titulo, ctx, b, 'titulo')}</span></header>`,
+      notas: [], fatiar: null,
+    }],
+    toTeX: (b, ctx) => `\\subheading{${ctx.numeros.get(b.id) || ''}}{${paraLaTeX(b.dados.titulo || '')}}`,
+    resumo: (b, ctx) => `${ctx.numeros.get(b.id) || ''} ${b.dados.titulo}`,
+  },
+
+  // --- parágrafo do corpo: divisível entre páginas ------------------------
+  paragrafo: {
+    categoria: 'texto',
+    label: 'Parágrafo',
+    fields: [{ key: 'texto', label: 'Texto', tipo: TIPO_CAMPO.AREA, inline: true }],
+    defaults: { texto: 'Escreva aqui. Uma linha em branco começa outro parágrafo.' },
+    colunaPadrao: COLUNA.TEXTO,
+    // MEDIDO: 6,01mm de linha de base a linha de base entre parágrafos
+    // (12,24pt de entrelinha + 5pt de \parskip).
+    espacos: { antes: 0, depois: 5 },
+    fatias: (b, ctx) => {
+      // Bloco vazio continua tendo um parágrafo: sem isso ele sumiria da folha
+      // e não haveria onde clicar para digitar.
+      const textos = paragrafos(b.dados.texto, ctx.literal);
+      if (!textos.length) textos.push('');
+      // Um contador de equações para o BLOCO inteiro: os parágrafos são
+      // parseados um a um, e o índice da equação tem de valer no campo todo.
+      const contadorMat = { prox: 0 };
+      const origem = { id: b.id, campo: 'texto' };
+      return textos.map((texto) => {
+        const { pedacos } = analisar(texto, ctx.contadorNotas, contadorMat);
+        const itens = palavras(pedacos);
+        return fatiaDePalavras({
+          base: {
+            tipo: 'paragrafo', id: b.id, nome: 'Parágrafo',
+            atributos: `${attr(b, blocks.paragrafo)}${editavel(b, 'texto')}`,
+            classe: ctx.literal ? 'par par-literal' : 'par',
+            campoNota: 'texto', ctx: meio(ctx, b, 'texto'),
+          },
+          itens, de: 0, ate: itens.length, continua: false,
+        });
+      });
+    },
+    // `paraLaTeX`: a marcação inline vira comando (`**x**` -> `\textbf{x}`).
+    // Sem isso o .tex levaria asteriscos literais.
+    toTeX: (b) => paragrafos(b.dados.texto).map(paraLaTeX).join('\n\n'),
+    resumo: (b) => textoSimples(paragrafos(b.dados.texto)[0] || '').slice(0, 60),
+  },
+
+  // --- lista (itemize/enumerate) ------------------------------------------
+  lista: {
+    categoria: 'texto',
+    label: 'Lista',
+    fields: [
+      { key: 'itens', label: 'Itens', tipo: TIPO_CAMPO.AREA, inline: true },
+      { key: 'marcada', label: 'Marcadores', tipo: TIPO_CAMPO.ESCOLHA, opcoes: [['sim', '• marcadores'], ['nao', '1. numerada']] },
+    ],
+    defaults: { itens: 'Primeiro item\nSegundo item', marcada: 'sim' },
+    colunaPadrao: COLUNA.TEXTO,
+    espacos: { antes: 5, depois: 5 },
+    fatias: (b, ctx) => {
+      const contadorMat = { prox: 0 };
+      const contexto = meio(ctx, b, 'itens');
+      const itens = String(b.dados.itens || '').split('\n').map((l) => l.trim()).filter(Boolean)
+        .map((linha) => {
+          const { pedacos } = analisar(linha, ctx.contadorNotas, contadorMat);
+          return {
+            html: html(pedacos, contexto),
+            notas: pedacos.filter((p) => p.fn != null).map((p) => ({ n: p.fn, texto: p.nota })),
+          };
+        });
+      // Lista vazia continua com um item vazio, pelo mesmo motivo do parágrafo.
+      if (!itens.length) itens.push({ html: '', notas: [] });
+      return [fatiaDeItens({
+        base: {
+          tipo: 'lista', id: b.id, nome: 'Lista',
+          atributos: `${attr(b, blocks.lista)}${editavel(b, 'itens')}`,
+          campoNota: 'itens',
+          ordenada: b.dados.marcada === 'nao',
+        },
+        itens, de: 0, ate: itens.length,
+      })];
+    },
+    toTeX: (b) => {
+      const amb = b.dados.marcada === 'nao' ? 'enumerate' : 'itemize';
+      const itens = String(b.dados.itens || '').split('\n').filter(Boolean)
+        .map((i) => `  \\item ${paraLaTeX(i)}`).join('\n');
+      return `\\begin{${amb}}\n${itens}\n\\end{${amb}}`;
+    },
+    resumo: (b) => `${String(b.dados.itens || '').split('\n').filter(Boolean).length} item(ns)`,
+  },
+
+  // --- \begin{sideblock} (l.346-359) — aceita as duas colunas ------------
+  'nota-lateral': {
+    label: 'Nota lateral',
+    categoria: 'aparte',
+    fields: [
+      { key: 'titulo', label: 'Título (opcional)', tipo: TIPO_CAMPO.TEXTO, inline: true },
+      { key: 'corpo', label: 'Conteúdo', tipo: TIPO_CAMPO.AREA, inline: true },
+    ],
+    defaults: { titulo: 'Observação', corpo: 'Conteúdo da nota lateral.' },
+    colunaPadrao: COLUNA.NOTA,
+    trocaColuna: true,
+    // MEDIDO: nota->nota = 23,7pt de linha de base (8,74 da entrelinha + 15);
+    // parágrafo->nota = 15,6pt (10,44 + 5,2) -> "antes" 6pt.
+    espacos: { antes: 6, depois: 15 },
+    precisaDepois: 3,          // \needspace{3\baselineskip} (l.348)
+    fatias: (b, ctx) => {
+      const titulo = (b.dados.titulo || '').trim();
+      const contadorMat = { prox: 0 };
+      const contexto = meio(ctx, b, 'corpo');
+      const classe = ctx.literal ? ' class="par-literal"' : '';
+      const corpo = paragrafos(b.dados.corpo, ctx.literal).map((p) => {
+        const { pedacos } = analisar(p, ctx.contadorNotas, contadorMat);
+        return `<p${classe}>${html(pedacos, contexto)}</p>`;
+      }).join('');
+      return [{
+        tipo: 'nota-lateral', id: b.id, nome: 'Nota lateral',
+        atributos: attr(b, blocks['nota-lateral']), campoNota: 'corpo',
+        html: `<aside class="nota-lateral"${attr(b, blocks['nota-lateral'])}>`
+          + (titulo ? `<div class="titulo"${editavel(b, 'titulo')}>${esc(titulo)}</div>` : '')
+          + `<div class="conteudo"${editavel(b, 'corpo')}>${corpo}</div></aside>`,
+        notas: [], fatiar: null,
+      }];
+    },
+    toTeX: (b) => `\\begin{sideblock}[${paraLaTeX((b.dados.titulo || '').trim())}]\n`
+      + `${paragrafos(b.dados.corpo).map(paraLaTeX).join('\n\n')}\n\\end{sideblock}`,
+    resumo: (b) => `${b.dados.titulo || ''} ${textoSimples(b.dados.corpo || '').slice(0, 40)}`.trim(),
+  },
+
+  // --- \begin{pullquote} + \quoteauthor (l.306-309) -----------------------
+  citacao: {
+    categoria: 'aparte',
+    label: 'Citação destacada',
+    fields: [
+      { key: 'texto', label: 'Citação', tipo: TIPO_CAMPO.AREA, inline: true },
+      { key: 'autor', label: 'Autor', tipo: TIPO_CAMPO.TEXTO, inline: true },
+    ],
+    defaults: { texto: 'A frase que merece destaque.', autor: 'Autoria Própria' },
+    colunaPadrao: COLUNA.NOTA,
+    trocaColuna: true,
+    espacos: { antes: 6, depois: 6 },
+    precisaDepois: 4,          // \needspace{4\baselineskip} (l.307)
+    fatias: (b, ctx) => [{
+      tipo: 'citacao', id: b.id, nome: 'Citação destacada', campoNota: 'texto',
+      html: `<blockquote class="citacao"${attr(b, blocks.citacao)}>`
+        + `<div class="texto"${editavel(b, 'texto')}>`
+        + `${comMarcas(b.dados.texto, ctx, b, 'texto')}</div>`
+        + (b.dados.autor ? `<div class="autor"${editavel(b, 'autor')}>${esc(b.dados.autor)}</div>` : '')
+        + '</blockquote>',
+      notas: [], fatiar: null,
+    }],
+    toTeX: (b) => `\\begin{pullquote}\n${paraLaTeX(b.dados.texto)}\n\\end{pullquote}\n`
+      + `\\quoteauthor{${paraLaTeX(b.dados.autor || '')}}`,
+    resumo: (b) => textoSimples(b.dados.texto).slice(0, 50),
+  },
+
+  // --- cartão de código (l.476-536) ---------------------------------------
+  codigo: {
+    categoria: 'ilustracao',
+    label: 'Código',
+    fields: [
+      { key: 'linguagem', label: 'Linguagem', tipo: TIPO_CAMPO.ESCOLHA, opcoes: [[LINGUAGEM.JULIA, 'Julia'], [LINGUAGEM.PYTHON, 'Python'], [LINGUAGEM.C, 'C'], [LINGUAGEM.SH, 'sh'], [LINGUAGEM.R, 'R'], [LINGUAGEM.MATLAB, 'Matlab'], [LINGUAGEM.SEM_REALCE, 'sem realce']] },
+      { key: 'titulo', label: 'Título (opcional)', tipo: TIPO_CAMPO.TEXTO },
+      { key: 'credito', label: 'Crédito', tipo: TIPO_CAMPO.TEXTO,
+        dica: 'aceita \\citeonline{chave} — ex.: Adaptado de \\citeonline{backus1978}. Vazio: sai sem crédito' },
+      { key: 'quebra', label: 'Quebrar linhas longas', tipo: TIPO_CAMPO.ESCOLHA,
+        opcoes: [['sim', 'sim'], ['nao', 'não (rola na horizontal)']],
+        dica: 'o .cls já usa breaklines=true nas duas listagens: sim é o fiel ao PDF' },
+      { key: 'codigo', label: 'Código', tipo: TIPO_CAMPO.AREA },
+    ],
+    defaults: { linguagem: LINGUAGEM.JULIA, titulo: '', credito: CREDITO_PADRAO, quebra: 'sim',
+      codigo: 'function soma(a, b)\n    return a + b\nend' },
+    colunaPadrao: COLUNA.TEXTO,
+    trocaColuna: true,
+    // o .cls: before = \addvspace{6pt} + \needspace{6\baselineskip}, after 6pt
+    espacos: { antes: 6, depois: 6 },
+    precisaDepois: 6,          // \needspace{6\baselineskip} (l.525)
+    fatias: (b, ctx) => {
+      const linguagem = b.dados.linguagem || '';
+      const linhas = String(b.dados.codigo || '').replace(/\t/g, '    ').split('\n');
+      while (linhas.length && linhas[linhas.length - 1].trim() === '') linhas.pop();
+      if (!linhas.length) return [];
+      const realcadas = linhas.map((l) => (linguagem ? realcar(l, linguagem) : esc(l)));
+      return [fatiaDeLinhas({
+        base: {
+          tipo: 'codigo', id: b.id, nome: 'Código',
+          atributos: attr(b, blocks.codigo),
+          editavel: editavel(b, 'codigo'),
+          campoNota: 'codigo',
+          // `breaklines=true` nas duas listagens do .cls: quebrar é o padrão fiel.
+          quebra: String(b.dados.quebra || 'sim') !== 'nao',
+          titulo: b.dados.titulo ? esc(b.dados.titulo) : '',
+          credito: creditoDoPrograma(b, ctx),
+        },
+        linhas: realcadas, de: 0, ate: realcadas.length,
+      })];
+    },
+    toTeX: (b) => {
+      const lang = b.dados.linguagem ? `[${b.dados.linguagem}]` : '';
+      const credito = creditoDe(b);
+      // O crédito "Programa N" usa o contador `codigo` do .cls (l.461), o mesmo
+      // que o `codepage` usa: o número é dinâmico no PDF, igual ao da folha.
+      const complemento = credito ? ` -- ${paraLaTeX(credito)}` : '';
+      return `\\begin{codigo}${lang}\n${b.dados.codigo}\n\\end{codigo}\n`
+        + `\\par\\vspace{3pt}\\refstepcounter{codigo}\n`
+        + `{\\justifying\\footnotesize\\color{notegray}%\n`
+        + ` \\noindent\\textbf{\\textit{\\uline{Programa \\thecodigo}}}${complemento}\\par}`;
+    },
+    resumo: (b) => `${b.dados.linguagem || 'texto'} · ${String(b.dados.codigo || '').split('\n')[0].slice(0, 34)}`,
+  },
+
+  // --- equação em linha própria -------------------------------------------
+  // O .cls carrega amsmath; no corpo a equação sai como \[ ... \] e, na coluna
+  // estreita, como \sideequation (que encolhe se não couber nos 38,76mm).
+  // O desenho é estático (MathLive); a edição abre o <math-field> num painel.
+  equacao: {
+    categoria: 'ilustracao',
+    label: 'Equação',
+    fields: [
+      { key: 'latex', label: 'LaTeX', tipo: TIPO_CAMPO.AREA, inline: true },
+      { key: 'numerada', label: 'Numerada', tipo: TIPO_CAMPO.ESCOLHA, opcoes: [['nao', 'não'], ['sim', 'sim']],
+        dica: 'numerar é o que permite citar a equação com \\ref{}' },
+      CAMPO_ETIQUETA,
+    ],
+    defaults: { latex: 'x = 3', numerada: 'nao', etiqueta: '' },
+    colunaPadrao: COLUNA.TEXTO,
+    trocaColuna: true,
+    dicaInline: 'Clique na equação na folha para abrir o editor (MathLive). '
+      + 'No texto do parágrafo também vale: $x=3$ na linha e $$x=3$$ em linha própria.',
+    // \abovedisplayskip/\belowdisplayskip valem ~10pt no corpo de 10pt.
+    espacos: { antes: 10, depois: 10 },
+    fatias: (b, ctx) => {
+      const tex = String(b.dados.latex || '').trim();
+      return [{
+        tipo: 'equacao', id: b.id, nome: 'Equação',
+        html: htmlMatematica(tex, {
+          exibicao: true,
+          bloco: true,
+          numero: ctx.numeros.get(b.id) || '',
+          atributos: `${attr(b, blocks.equacao)} data-campo="latex"`,
+        }),
+        notas: [], fatiar: null,
+      }];
+    },
+    toTeX: (b, ctx) => {
+      const tex = String(b.dados.latex || '').trim();
+      const etiqueta = (b.dados.etiqueta || '').trim();
+      const numerada = String(b.dados.numerada || 'nao') === 'sim' || !!etiqueta;
+      if (b.coluna === COLUNA.NOTA) return `\\sideequation{${tex}}`;
+      // Numerada: ambiente `equation` do amsmath, que é quem numera e resolve
+      // o `\\eqref{}`. Sem número: `\\[ \\]`, como o `$$...$$`.
+      if (!numerada) return `\\[ ${tex} \\]`;
+      return `\\begin{equation}${etiqueta ? `\\label{${etiqueta}}` : ''}\n  ${tex}\n\\end{equation}`;
+    },
+    resumo: (b) => String(b.dados.latex || '').trim(),
+  },
+
+  // Prancha: linhas de figura e código sobre fundo claro ou escuro.
+  prancha: {
+    label: 'Prancha (página inteira)',
+    categoria: 'prancha',
+    fields: [
+      { key: 'tema', label: 'Fundo da página', tipo: TIPO_CAMPO.ESCOLHA,
+        opcoes: [['escuro', 'degradê escuro'], ['claro', 'branco']] },
+    ],
+    dicaInline: 'Escreva legendas, créditos e código na própria página. Use + título se precisar de cabeçalho. Os outros botões acrescentam ou removem linhas; abra “imagem” para escolher um arquivo e ajustar a largura, ou “código” para escolher a linguagem.',
+    defaults: {
+      tema: 'escuro',
+      mostrarTitulo: false,
+      numero: '',
+      titulo: '',
+      linhas: [{
+        id: 'l0',
+        figura: { imagem: '', figuraLargura: '1', legendaFigura: 'O desenho à esquerda.',
+          credito: CREDITO_PADRAO },
+        codigo: { linguagem: LINGUAGEM.JULIA, codigo: 'function curva(x)\n    return sin(x) / (1 + x^2)\nend',
+          creditoPrograma: CREDITO_PADRAO },
+      }],
+    },
+    colunaPadrao: COLUNA.TEXTO,
+    foraDaGrade: true,
+    espacos: { antes: 0, depois: 0 },
+    fatias: (b, ctx) => [{
+      tipo: 'prancha', id: b.id, nome: 'Prancha',
+      html: '',                    // não é desenhada em coluna: é página inteira
+      prancha: {
+        escuro: b.dados.tema !== 'claro',
+        raio: '0.62',
+        html: htmlDaPrancha(b, ctx),
+      },
+      notas: [], fatiar: null,
+    }],
+    toTeX: (b) => toTeXDaPrancha(b),
+    resumo: (b) => String(b.dados.titulo || b.dados.numero || '').trim(),
+  },
+
+  // --- tabela: legenda abaixo; filetes como no exemplo do .cls) --------------
+  tabela: {
+    categoria: 'ilustracao',
+    label: 'Tabela',
+    fields: [
+      { key: 'legenda', label: 'Legenda', tipo: TIPO_CAMPO.AREA, inline: true },
+      { key: 'credito', label: 'Crédito', tipo: TIPO_CAMPO.TEXTO,
+        dica: 'aceita \\citeonline{chave} — ex.: Adaptado de \\citeonline{backus1978}. Vazio: sai sem crédito' },
+      CAMPO_ETIQUETA,
+      { key: 'listrada', label: 'Linhas listradas (amarelo claro)', tipo: 'alternancia' },
+    ],
+    dicaInline: 'Clique numa célula para escrever. A primeira linha é o cabeçalho. Os botões acima inserem ou removem linhas e colunas junto da célula selecionada.',
+    defaults: {
+      legenda: 'O que a tabela mostra.',
+      credito: CREDITO_PADRAO,
+      etiqueta: '',
+      listrada: false,
+      tabela: { linhas: [['Coluna A', 'Coluna B'], ['valor 1', 'valor 2']] },
+    },
+    colunaPadrao: COLUNA.TEXTO,
+    espacos: { antes: 10, depois: 10 },
+    fatias: (b, ctx) => {
+      const numero = ctx.numeros.get(b.id) || '';
+      const { linhas } = modeloDaTabela(b.dados.tabela);
+      const colunas = linhas[0].length;
+      const grade = gradeDaTabelaHTML(b.dados.tabela,
+        (celula) => comMarcas(celula, ctx, b, 'tabela'),
+        (i, j) => `${editavel(b, 'tabela')} data-tabela-celula data-tabela-linha="${i}" data-tabela-coluna="${j}"`,
+        !!b.dados.listrada);
+      const legenda = legendaHTML(b, ctx, esc(`Tabela ${numero}`),
+        paragrafos(b.dados.legenda, ctx.literal).map((t) => comMarcas(t, ctx, b, 'legenda')).join(' '));
+      const acoes = '<div class="tabela-acoes" role="group" aria-label="Editar estrutura da tabela">'
+        + '<span class="tabela-acoes-grupo">linhas '
+        + '<button type="button" data-tabela-act="adicionar-linha" title="Inserir linha abaixo da célula selecionada" aria-label="Inserir linha abaixo">+</button>'
+        + '<button type="button" data-tabela-act="remover-linha" title="Remover linha da célula selecionada" aria-label="Remover linha"'
+        + (linhas.length > 1 ? '' : ' disabled') + '>✕</button></span>'
+        + '<span class="tabela-acoes-grupo">colunas '
+        + '<button type="button" data-tabela-act="adicionar-coluna" title="Inserir coluna à direita da célula selecionada" aria-label="Inserir coluna à direita">+</button>'
+        + '<button type="button" data-tabela-act="remover-coluna" title="Remover coluna da célula selecionada" aria-label="Remover coluna"'
+        + (colunas > 1 ? '' : ' disabled') + '>✕</button></span></div>';
+      return [{
+        tipo: 'tabela', id: b.id, nome: 'Tabela',
+        html: `<figure class="tabela"${attr(b, blocks.tabela)}>${acoes}`
+          + grade + `${legenda}</figure>`,
+        notas: [], fatiar: null,
+      }];
+    },
+    toTeX: (b) => {
+      const etiqueta = (b.dados.etiqueta || '').trim();
+      const credito = creditoDe(b);
+      const { especificacao, corpo } = gradeDaTabelaTeX(b.dados.tabela,
+        (celula) => paraLaTeX(celula, textoQuebravelTeX), !!b.dados.listrada);
+      // `\refstepcounter{table}` + `\label{}` = número dinâmico no PDF, igual
+      // ao da folha; rótulo e legenda vêm abaixo do tabular.
+      const complemento = credito ? ` -- ${paraLaTeX(credito)}` : '';
+      return `\\par\\refstepcounter{table}${etiqueta ? `\\label{${etiqueta}}` : ''}\n`
+        + `\\begin{center}\\small\n\\begin{tabular}{${especificacao}}\n  \\hline\n`
+        + `${corpo}\n  \\hline\n\\end{tabular}\\end{center}\n`
+        + `{\\justifying\\footnotesize\\color{notegray}\n`
+        + ` \\noindent\\textbf{\\textit{\\uline{Tabela \\thetable}}}${complemento}\\par\n`
+        + ` \\vspace{2pt}\\leftskip=0.5cm\\relax ${paraLaTeX(b.dados.legenda || '')}\\par}`;
+    },
+    resumo: (b, ctx) => `Tabela ${ctx.numeros.get(b.id) || ''} — ${textoSimples(b.dados.legenda).slice(0, 40)}`,
+  },
+
+  // --- referência bibliográfica (a entrada; a lista é montada no fim) ------
+  referencia: {
+    categoria: 'referencia',
+    label: 'Referência (ABNT)',
+    fields: [
+      { key: 'chave', label: 'Chave', tipo: TIPO_CAMPO.TEXTO, dica: 'usada no \\cite{chave} — ex.: silva2020' },
+      { key: 'autor', label: 'Autor(es)', tipo: TIPO_CAMPO.TEXTO, dica: 'SOBRENOME, Nome; outro autor depois de ;' },
+      { key: 'titulo', label: 'Título', tipo: TIPO_CAMPO.TEXTO },
+      { key: 'ano', label: 'Ano', tipo: TIPO_CAMPO.TEXTO },
+      { key: 'detalhes', label: 'Local, editora, páginas, URL…', tipo: TIPO_CAMPO.AREA },
+    ],
+    defaults: {
+      chave: 'chave2026',
+      autor: 'SOBRENOME, Nome',
+      titulo: 'Título da obra',
+      ano: '2026',
+      detalhes: 'Local: Editora.',
+    },
+    colunaPadrao: COLUNA.TEXTO,
+    espacos: { antes: 0, depois: 0 },
+    // Não entra no fluxo: o paginador monta a página de Referências no fim,
+    // só com as entradas CITADAS e em ordem alfabética — é o que o BibTeX faz.
+    fatias: () => [],
+    toTeX: () => '',
+    resumo: (b) => `${b.dados.autor || ''} (${b.dados.ano || 's.d.'})`.trim(),
+    foraDoFluxo: true,
+  },
+
+  // --- \begin{sidefigure} + \sidecaption (l.377-398) ----------------------
+  figura: {
+    categoria: 'ilustracao',
+    label: 'Figura',
+    fields: [
+      { key: 'imagem', label: 'Imagem', tipo: 'arquivo', dica: 'escolha uma imagem do computador' },
+      { key: 'legenda', label: 'Legenda', tipo: 'area', inline: true },
+      { key: 'credito', label: 'Crédito', tipo: 'texto',
+        dica: 'aceita \\citeonline{chave} — ex.: Adaptado de \\citeonline{backus1978}. Vazio: sai sem crédito' },
+      CAMPO_ETIQUETA,
+    ],
+    defaults: { imagem: '', legenda: 'O que o desenho mostra.', credito: 'Autoria Própria', etiqueta: '' },
+    colunaPadrao: COLUNA.TEXTO,
+    trocaColuna: true,
+    espacos: { antes: 10, depois: 10 },
+    precisaDepois: 4,          // \needspace{4\baselineskip} (l.393)
+    fatias: (b, ctx) => {
+      const rotulo = ctx.numeros.get(b.id) || 'Figura';
+      const img = (b.dados.imagem || '').trim();
+      const dentro = img
+        ? `<img src="${esc(img)}" alt="${esc(textoSimples(b.dados.legenda || ''))}">`
+        : '<div class="sem-imagem">(figura)</div>';
+      const legenda = paragrafos(b.dados.legenda, ctx.literal)
+        .map((p) => comMarcas(p, ctx, b, 'legenda'))
+        .join(ctx.literal ? '\n' : ' ');
+      return [{
+        tipo: 'figura', id: b.id, nome: 'Figura', campoNota: 'legenda',
+        html: `<figure class="figura"${attr(b, blocks.figura)}>${dentro}`
+          + legendaHTML(b, ctx, esc(rotulo), legenda)
+          + '</figure>',
+        notas: [], fatiar: null,
+      }];
+    },
+    toTeX: (b) => {
+      const etiqueta = (b.dados.etiqueta || '').trim();
+      const credito = creditoDe(b);
+      const legenda = paraLaTeX(b.dados.legenda || '');
+      // `\refstepcounter{figure}` + `\label{}`: é o que faz o número da figura
+      // ser dinâmico no PDF, como é na folha. A legenda usa `\thefigure`.
+      // Com crédito, usa o `\sidecaption` do .cls e redefine
+      // `\sidecaptioncredit` (l.376), que é o crédito oficial dele. Sem
+      // crédito, escreve a linha à mão para não sobrar o travessão.
+      const linha = credito
+        ? `  \\renewcommand{\\sidecaptioncredit}{${paraLaTeX(credito)}}\n`
+          + `  \\sidecaption[Figura \\thefigure]{${legenda}}\n`
+        : '  {\\justifying\\footnotesize\\color{notegray}%\n'
+          + '   \\noindent\\textbf{\\textit{\\uline{Figura \\thefigure}}}\\par\n'
+          + `   \\vspace{2pt}\\leftskip=\\captionlegendindent\\relax ${legenda}\\par}\n`;
+      // Figura sem imagem não gera `\includegraphics{}` (que o LaTeX recusa):
+      // sai só a legenda, para o documento continuar compilando.
+      const imagem = String(b.dados.imagem || '').trim();
+      return `\\begin{sidefigure}\n`
+        + '  \\refstepcounter{figure}'
+        + (etiqueta ? `\\label{${etiqueta}}` : '') + '\n'
+        + (imagem ? `  \\includegraphics{${imagem}}\n` : '')
+        + linha
+        + '\\end{sidefigure}';
+    },
+    resumo: (b, ctx) => `${ctx.numeros.get(b.id) || ''} ${textoSimples(b.dados.legenda).slice(0, 40)}`,
+  },
+};
+
+// A ordem da paleta é a ordem de leitura do livro (o .cls documenta nessa
+// ordem): primeiro o que abre página, depois o corpo, depois os apartes.
+export const ordemDaPaleta = ['capitulo', 'secao', 'paragrafo', 'lista', 'codigo', 'equacao',
+  'tabela', 'figura', 'prancha', 'nota-lateral', 'citacao', 'referencia'];
+
+/**
+ * Categorias do menu lateral. A ordem aqui é a ordem das seções na paleta.
+ *
+ * `referencia` fica separada de propósito: não é bloco do fluxo do livro — é
+ * uma entrada de bibliografia, que o paginador usa para montar a página de
+ * Referências no fim. Misturá-la com parágrafo e figura faz parecer que ela
+ * cai no meio do texto, e ela não cai.
+ */
+export const CATEGORIAS = [
+  { id: 'abertura',   nome: 'Abertura' },
+  { id: 'texto',      nome: 'Texto principal' },
+  { id: 'ilustracao', nome: 'Figuras, tabelas e código' },
+  { id: 'aparte',     nome: 'Apartes na margem' },
+  { id: 'prancha',    nome: 'Pranchas (página inteira)' },
+  { id: 'referencia', nome: 'Referências' },
+];
+
+/** A paleta agrupada, na ordem das categorias (categoria sem bloco sai fora). */
+export function paletaPorCategoria() {
+  return CATEGORIAS
+    .map((cat) => ({
+      ...cat,
+      tipos: ordemDaPaleta.filter((t) => blocks[t] && blocks[t].categoria === cat.id),
+    }))
+    .filter((cat) => cat.tipos.length > 0);
+}

@@ -15,14 +15,14 @@
 #
 # Se a porta já estiver em uso, quem a ocupa é encerrado e o serve.py sobe de
 # novo: assim o servidor é sempre o código atual, sempre na mesma porta (ver
-# porta.sh para o porquê).
+# servidor/porta.sh para o porquê).
 # ============================================================================
 
 set -u
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RAIZ="$(cd "$AQUI/.." && pwd)"
-SERVE="$AQUI/serve.py"
+SERVE="$AQUI/servidor/serve.py"
 FONTE="fonts/texgyreheros-regular.otf"
 
 PORTA=8765
@@ -47,8 +47,8 @@ verde()    { printf '\033[32m%s\033[0m\n' "$*"; }
 azul()     { printf '\033[34m%s\033[0m\n' "$*"; }
 
 # --- utilidades ------------------------------------------------------------
-# shellcheck source=porta.sh
-. "$AQUI/porta.sh"
+# shellcheck source=servidor/porta.sh
+. "$AQUI/servidor/porta.sh"
 
 url_ok() {
     [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "$1")" = "200" ]
