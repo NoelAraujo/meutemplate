@@ -136,7 +136,55 @@ test('entrelinha maior fatia os parágrafos: o bloco cortado reaparece na págin
   assert.ok(cortados.length > 0, 'nenhum parágrafo foi cortado entre páginas');
 });
 
-// --- invariantes (valem para qualquer documento) ----------------------------
+// --- numeração ---------------------------------------------------------------
+
+test('numeração: cada tipo conta na sua ordem, e a prancha numera o que está dentro', () => {
+  definirEscalaDeLinha(1);
+  limparCacheDeMedidas();
+  const r = paginar({
+    blocks: [
+      bloco('c1', 'capitulo', { numero: '', prefixo: 'A', titulo: 'Um' }),
+      bloco('s1', 'secao', { titulo: 'Primeira' }),
+      bloco('f1', 'figura', { imagem: 'a.png', legenda: 'A', credito: 'X', etiqueta: 'fig:a' }),
+      bloco('p1', 'codigo', { linguagem: 'C', codigo: 'x = 1', quebra: 'sim', titulo: '', credito: 'X' }),
+      bloco('t1', 'tabela', { legenda: 'T', credito: 'X', etiqueta: 'tab:t', tabela: { linhas: [['A'], ['1']] } }),
+      bloco('e1', 'equacao', { latex: 'x=1', numerada: 'sim', etiqueta: 'eq:e' }),
+      bloco('e2', 'equacao', { latex: 'y=2', numerada: 'nao', etiqueta: '' }),
+      bloco('pr1', 'prancha', {
+        tema: 'claro', linhas: [
+          { id: 'l1', figura: { imagem: 'b.png', figuraLargura: '1', legendaFigura: 'B', credito: 'X' } },
+          { id: 'l2', codigo: { linguagem: 'C', codigo: 'y = 2', creditoPrograma: 'Y' } },
+        ],
+      }),
+      bloco('f2', 'figura', { imagem: 'c.png', legenda: 'C', credito: 'X', etiqueta: '' }),
+      bloco('c2', 'capitulo', { numero: '', prefixo: '', titulo: 'Dois' }),
+      bloco('s2', 'secao', { titulo: 'Segunda' }),
+    ],
+    literal: false, nocite: false,
+  }, blocks);
+
+  // O número do capítulo é o `dados.numero` quando preenchido; aqui vazio, então
+  // vale a contagem. O prefixo da seção é o do capítulo, não a contagem.
+  assert.equal(r.numeros.get('c1'), '1');
+  assert.equal(r.numeros.get('c2'), '2');
+  assert.equal(r.numeros.get('s1'), 'A.1', 'a seção usa o prefixo escrito no capítulo');
+  assert.equal(r.numeros.get('s2'), '2.1', 'sem prefixo, a seção usa o número do capítulo');
+
+  // Flutuantes contam numa sequência só, atravessando os capítulos.
+  assert.equal(r.numeros.get('f1'), 'Figura 1');
+  assert.equal(r.numeros.get('pr1:l1:figura'), 'Figura 2', 'figura dentro da prancha entra na mesma conta');
+  assert.equal(r.numeros.get('f2'), 'Figura 3');
+  assert.equal(r.numeros.get('p1'), 'Programa 1');
+  assert.equal(r.numeros.get('pr1:l2:codigo'), 'Programa 2');
+  assert.equal(r.numeros.get('t1'), 'Tabela 1');
+  assert.equal(r.numeros.get('e1'), '1');
+  assert.equal(r.numeros.get('e2'), '', 'equação não numerada fica sem número');
+
+  // Rótulos: só os que têm etiqueta, e é o que o `\ref{}` resolve.
+  assert.deepEqual([...r.rotulos.keys()].sort(), ['eq:e', 'fig:a', 'tab:t']);
+  assert.equal(r.rotulos.get('fig:a').numero, '1');
+  assert.equal(r.rotulos.get('fig:a').id, 'f1');
+});
 
 const DOCS = {
   'exemplo da aula 01': () => ({ blocks: exemploAula01(), literal: false, nocite: false }),

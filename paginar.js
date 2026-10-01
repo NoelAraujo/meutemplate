@@ -312,17 +312,15 @@ const vao = (espacos, de, para) => Math.max(espacos[de]?.depois ?? 0, espacos[pa
  * @returns {{numeros: Map, rotulos: Map}}
  */
 function numerarBlocos(doc) {
-  let capitulo = 0;
-  let secao = 0;
-  let figura = 0;
-  let programa = 0;
-  let equacao = 0;
-  let tabela = 0;
   const numeros = new Map();
   const prefixo = new Map();
   // rótulo escrito pelo usuário -> { tipo, nome, numero }: é o que resolve
   // `\ref{fig:x}` no texto e o `\label{}` do .tex exportado.
   const rotulos = new Map();
+  // Contadores por espécie. Só `secao` reinicia (a cada capítulo); os outros
+  // correm pelo documento inteiro, como no LaTeX.
+  const contagem = { capitulo: 0, secao: 0, figura: 0, programa: 0, equacao: 0, tabela: 0 };
+
   const registrarRotulo = (b, tipo, nome, numero) => {
     const chave = String(b.dados.etiqueta || '').trim();
     if (chave) rotulos.set(chave, { tipo, nome, numero, id: b.id });
@@ -335,52 +333,64 @@ function numerarBlocos(doc) {
     return '1';
   };
 
-  for (const b of doc.blocks) {
-    if (b.tipo === 'capitulo') {
-      capitulo += 1;
-      secao = 0;
-      const p = (b.dados.prefixo || '').trim() || String(capitulo);
-      prefixo.set(b.id, p);
-      numeros.set(b.id, b.dados.numero || String(capitulo));
-    } else if (b.tipo === 'secao') {
-      secao += 1;
-      numeros.set(b.id, `${prefixoAtual()}.${secao}`);
-    } else if (b.tipo === 'figura') {
-      figura += 1;
-      numeros.set(b.id, `Figura ${figura}`);
-      registrarRotulo(b, 'figura', 'Figura', String(figura));
-    } else if (b.tipo === 'codigo') {
-      programa += 1;
-      numeros.set(b.id, `Programa ${programa}`);
-    } else if (b.tipo === 'prancha') {
+  /**
+   * Como cada tipo NUMERADO se conta. Tipo fora desta tabela não é numerado —
+   * parágrafo, citação, nota lateral e referência não entram no índice.
+   * Uma tabela (e não uma cadeia de `else if`) porque acrescentar um tipo
+   * numerado passa a ser uma entrada aqui, sem tocar no laço.
+   */
+  const numeradores = {
+    capitulo(b) {
+      contagem.capitulo += 1;
+      contagem.secao = 0;
+      prefixo.set(b.id, (b.dados.prefixo || '').trim() || String(contagem.capitulo));
+      numeros.set(b.id, b.dados.numero || String(contagem.capitulo));
+    },
+    secao(b) {
+      contagem.secao += 1;
+      numeros.set(b.id, `${prefixoAtual()}.${contagem.secao}`);
+    },
+    figura(b) {
+      contagem.figura += 1;
+      numeros.set(b.id, `Figura ${contagem.figura}`);
+      registrarRotulo(b, 'figura', 'Figura', String(contagem.figura));
+    },
+    codigo(b) {
+      contagem.programa += 1;
+      numeros.set(b.id, `Programa ${contagem.programa}`);
+    },
+    prancha(b) {
+      // A prancha não recebe número próprio: ela numera as figuras e os
+      // programas que estão DENTRO dela, com chave composta.
       for (const linha of b.dados.linhas || []) {
         if (linha.figura) {
-          figura += 1;
-          numeros.set(b.id + ':' + linha.id + ':figura', 'Figura ' + figura);
+          contagem.figura += 1;
+          numeros.set(`${b.id}:${linha.id}:figura`, `Figura ${contagem.figura}`);
         }
         if (linha.codigo) {
-          programa += 1;
-          numeros.set(b.id + ':' + linha.id + ':codigo', 'Programa ' + programa);
+          contagem.programa += 1;
+          numeros.set(`${b.id}:${linha.id}:codigo`, `Programa ${contagem.programa}`);
         }
       }
-    } else if (b.tipo === 'tabela') {
-      tabela += 1;
-      numeros.set(b.id, `Tabela ${tabela}`);
-      registrarRotulo(b, 'tabela', 'Tabela', String(tabela));
-    } else if (b.tipo === 'equacao') {
+    },
+    tabela(b) {
+      contagem.tabela += 1;
+      numeros.set(b.id, `Tabela ${contagem.tabela}`);
+      registrarRotulo(b, 'tabela', 'Tabela', String(contagem.tabela));
+    },
+    equacao(b) {
       // Equação só ganha número se for para ser citada: rótulo preenchido ou
       // "numerada = sim". É o `equation` x `\[ \]` do LaTeX.
       const numerada = String(b.dados.numerada || 'nao') === 'sim'
         || String(b.dados.rotulo || '').trim() !== '';
-      if (numerada) {
-        equacao += 1;
-        numeros.set(b.id, String(equacao));
-        registrarRotulo(b, 'equacao', 'Equação', String(equacao));
-      } else {
-        numeros.set(b.id, '');
-      }
-    }
-  }
+      if (!numerada) { numeros.set(b.id, ''); return; }
+      contagem.equacao += 1;
+      numeros.set(b.id, String(contagem.equacao));
+      registrarRotulo(b, 'equacao', 'Equação', String(contagem.equacao));
+    },
+  };
+
+  for (const b of doc.blocks) numeradores[b.tipo]?.(b);
   return { numeros, rotulos };
 }
 

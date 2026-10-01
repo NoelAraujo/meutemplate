@@ -330,9 +330,25 @@ determinística a partir do `artbook.css`, com ou sem medidas fixadas).
 - [ ] Criar `EditorState` class
 - [ ] Mover variáveis globais para classes
 
-### Fase 5: Reduzir Nesting
-- [ ] Aplicar early return em todas as funções
-- [ ] Usar lookup tables para condicionais complexas
+### Fase 5: Reduzir Nesting (⏳ parcial)
+- [x] Usar lookup table na cadeia de condicionais mais longa (`numerarBlocos`)
+- [x] Early return onde a condição era um `if/else` de duas pontas (`equacao`)
+- [ ] Nesting dos laços de coleta (`colherNotas`, 4 níveis) — ver nota abaixo
+
+Em `numerarBlocos`, sete `else if` sobre `b.tipo` viraram uma tabela
+`numeradores[tipo](bloco)`. Acrescentar um tipo numerado passou a ser uma
+entrada na tabela, sem tocar no laço. Os contadores saíram de seis `let` soltos
+para um objeto `contagem`, e a equação não numerada virou early return.
+
+Verificação: teste novo e direto da numeração em `paginar.documento.test.mjs` —
+capítulos com e sem prefixo, seções, figuras/programas/tabelas/equações, as
+chaves compostas da prancha (`id:linha:figura`) e a equação sem número.
+
+**Por que `colherNotas` ficou como está:** o aninhamento (páginas → coluna →
+fatia → nota) é o formato dos dados, não uma condição mal escrita — aplainar
+esconderia isso. E o resultado dela (`notasInfo`) alimenta a edição de nota no
+pé da página, que o `retrato-app.py` não exercita; sem verificação, o ganho não
+paga o risco.
 
 ### Fase 6: Parameter Sprawl
 - [ ] Converter funções com 4+ parâmetros para options object
