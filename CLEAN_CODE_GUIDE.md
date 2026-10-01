@@ -485,22 +485,29 @@ converter seria cerimônia, não clareza.
 # Apêndice — revisão dos módulos da bancada
 
 `bancada.mjs` (estado puro) e `bancada.js` (ligação com o DOM) são de outro
-trabalho paralelo, não das fases acima. Revisados a pedido; **nenhum arquivo
-deles foi alterado** para não colidir com quem os está escrevendo.
+trabalho paralelo, não das fases acima. Revisados a pedido: as observações
+abaixo foram levantadas SEM alterar os arquivos, para não colidir com quem os
+estava escrevendo. Depois, a pedido explícito, a observação 1 foi corrigida
+(`bancada.mjs` + um caso de teste em `bancada.test.mjs`); as outras duas ficam
+como estão, para quem é dono do arquivo decidir.
 
 O desenho é bom e vale dizer por quê: o estado é um módulo PURO (roda no Node,
-tem 12 testes), a ligação com o DOM tem um único lugar que escreve
+tem 13 testes), a ligação com o DOM tem um único lugar que escreve
 (`aplicar()`), e o trilho se informa por `MutationObserver` na lista em vez de
 o app avisar — assim a bancada não precisa conhecer o paginador nem o inspetor.
 `bancada.js` também carrega ANTES do `app.js`, o que aplica o tema sem piscar.
 
-Três observações, nenhuma delas é bug hoje:
+Três observações, nenhuma delas era bug em produção:
 
-1. **`letraDoBloco` parte caractere fora do BMP.** `texto[0]` devolve meio par
-   substituto: `letraDoBloco('🔬 Laboratório')` → `'\ud83d'`, que o navegador
-   desenha como �. O rótulo vem do registry e nenhum começa com emoji, então
-   não dispara hoje — mas a função existe justamente para "o trilho não
-   mentir". `[...texto][0]` resolve.
+1. ~~**`letraDoBloco` parte caractere fora do BMP.**~~ **CORRIGIDO.**
+   `texto[0]` devolvia meio par substituto: `letraDoBloco('🔬 Laboratório')` →
+   `'\ud83d'`, que o navegador desenha como �. Passou a indexar por ponto de
+   código (`[...texto][0]`), com teste próprio. O rótulo vem do registry e
+   nenhum começa com emoji, então não disparava hoje — mas a função existe
+   justamente para "o trilho não mentir". Limite que permanece: uma sequência
+   de grafemas (bandeira, emoji com ZWJ) ainda cede só o primeiro ponto de
+   código; resolver isso exigiria `Intl.Segmenter`, que é desproporcional para
+   uma letra de trilho.
 
 2. **`aplicar()` desreferencia elementos sem a guarda que o resto do arquivo
    usa.** Os listeners usam `elTema?.addEventListener(...)`, mas `aplicar()` faz

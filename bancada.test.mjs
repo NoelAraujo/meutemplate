@@ -107,3 +107,12 @@ test('a letra do trilho vem do rótulo do bloco', () => {
   assert.equal(letraDoBloco(null), '');
   assert.equal(letraDoBloco(undefined), '');
 });
+
+test('a letra do trilho não parte caractere fora do BMP', () => {
+  // `texto[0]` devolvia meio par substituto ('\ud83d'), que o navegador desenha
+  // como � — o oposto do que a função promete ("para o trilho não mentir").
+  assert.equal(letraDoBloco('🔬 Laboratório'), '🔬');
+  assert.equal([...letraDoBloco('🔬 Laboratório')].length, 1,
+    'a letra tem de ser UM ponto de código, não meia unidade UTF-16');
+  assert.equal(letraDoBloco('𝔸lgebra'), '𝔸');
+});

@@ -90,10 +90,16 @@ export function atributosDaBancada(estado) {
 /**
  * Letra do bloco para a marca do trilho ("Código" -> "C").
  * Vazio quando não há rótulo, para o trilho não mentir.
+ *
+ * Indexa por PONTO DE CÓDIGO (`[...texto]`), não por unidade UTF-16: com
+ * `texto[0]`, um caractere fora do BMP devolvia meio par substituto —
+ * `letraDoBloco('🔬 Laboratório')` dava `'\ud83d'`, que o navegador desenha
+ * como �. Limite que fica: uma sequência de grafemas (bandeira, emoji com ZWJ)
+ * ainda cede só o primeiro ponto de código.
  */
 export function letraDoBloco(rotulo) {
   const texto = String(rotulo ?? '').trim();
-  return texto ? texto[0].toUpperCase() : '';
+  return texto ? [...texto][0].toUpperCase() : '';
 }
 
 Object.freeze(TEMA);
