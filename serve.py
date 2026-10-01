@@ -11,8 +11,13 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 import mimetypes
+import hashlib
+import json
 import os
 import sys
+import tempfile
+
+LIMITE_IMAGEM = 40 * 1024 * 1024
 
 # ROOT é a pasta web/ (a raiz das URLs). PROJ é a pasta do projeto: as fontes
 # do livro ficam em ../fonts e o artbook.cls as carrega de lá — sem esta
@@ -66,6 +71,62 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
             if candidato.is_file():
                 return str(candidato)
         return str((ROOT / rel).resolve())
+
+    def responder_json(self, codigo, dados):
+        corpo = json.dumps(dados, ensure_ascii=False).encode('utf-8')
+        self.send_response(codigo)
+        self.send_header('Content-Type', 'application/json; charset=utf-8')
+        self.send_header('Content-Length', str(len(corpo)))
+        self.end_headers()
+        self.wfile.write(corpo)
+
+    def do_GET(self):
+        if urlsplit(self.path).path == '/api/status':
+            self.responder_json(200, {'upload': True})
+            return
+        super().do_GET()
+
+    def do_POST(self):
+        if urlsplit(self.path).path != '/api/imagens':
+            self.responder_json(404, {'erro': 'Destino não encontrado.'})
+            return
+        # O cabeçalho personalizado impede que outra página envie um formulário
+        # simples para gravar arquivos neste servidor local sem preflight CORS.
+        if self.headers.get('X-Artbook-Upload') != '1':
+            self.responder_json(403, {'erro': 'Envio não autorizado.'})
+            return
+        try:
+            tamanho = int(self.headers.get('Content-Length', '0'))
+        except ValueError:
+            tamanho = 0
+        if not 0 < tamanho <= LIMITE_IMAGEM:
+            self.responder_json(413, {'erro': 'A imagem deve ter no máximo 40 MB.'})
+            return
+        corpo = self.rfile.read(tamanho)
+        if len(corpo) != tamanho:
+            self.responder_json(400, {'erro': 'Envio incompleto.'})
+            return
+        if corpo.startswith(b'\x89PNG\r\n\x1a\n'):
+            extensao = 'png'
+        elif corpo.startswith(b'\xff\xd8\xff'):
+            extensao = 'jpg'
+        else:
+            self.responder_json(415, {'erro': 'Escolha uma imagem PNG ou JPEG.'})
+            return
+        pasta = PROJ / 'imagens'
+        pasta.mkdir(exist_ok=True)
+        nome = hashlib.sha256(corpo).hexdigest()[:24] + '.' + extensao
+        destino = pasta / nome
+        if not destino.exists():
+            with tempfile.NamedTemporaryFile(dir=pasta, delete=False) as arquivo:
+                temporario = Path(arquivo.name)
+                try:
+                    arquivo.write(corpo)
+                except BaseException:
+                    temporario.unlink(missing_ok=True)
+                    raise
+            os.replace(temporario, destino)
+        self.responder_json(201, {'url': 'imagens/' + nome})
 
     def log_message(self, fmt, *args):
         # Log compacto, silencioso em sucesso; só imprime quando o servidor

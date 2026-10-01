@@ -141,8 +141,21 @@ export function duplicateBlock(id) {
 export function updateDados(id, campo, valor) {
   const b = doc.blocks.find((x) => x.id === id);
   if (!b) return false;
+  if (campo.startsWith('linhas.')) {
+    const [, linhaId, tipo, chave] = campo.split('.');
+    const item = b.dados.linhas?.find((linha) => linha.id === linhaId)?.[tipo];
+    if (!item || !['figura', 'codigo'].includes(tipo) || !Object.hasOwn(item, chave)) return false;
+    item[chave] = valor;
+    return true;
+  }
   b.dados[campo] = valor;
   return true;
+}
+
+export function lerDados(bloco, campo) {
+  if (!campo.startsWith('linhas.')) return bloco.dados[campo];
+  const [, linhaId, tipo, chave] = campo.split('.');
+  return bloco.dados.linhas?.find((linha) => linha.id === linhaId)?.[tipo]?.[chave];
 }
 
 export function setColuna(id, coluna) {

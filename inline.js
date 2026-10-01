@@ -303,18 +303,23 @@ function escaparLaTeX(texto) {
  *
  * ATENÇÃO: comando que não for tratado aqui some do .tex — o `p.txt` do
  * marcador é undefined. Já aconteceu com `\\cite` dentro do crédito.
+ * `renderizarTexto` transforma só os trechos literais; a tabela o usa para
+ * inserir pontos de quebra em palavras longas, inclusive dentro de negrito.
  */
-export function paraLaTeX(marcado) {
+export function paraLaTeX(marcado, renderizarTexto = escaparLaTeX) {
+  // Também é usada como callback de Array.map, que passa o índice no segundo
+  // argumento. Só uma função explícita substitui a conversão padrão.
+  if (typeof renderizarTexto !== 'function') renderizarTexto = escaparLaTeX;
   const { pedacos } = analisar(marcado, { prox: 1 }, { prox: 0 });
   return pedacos.map((p) => {
-    if (p.fn != null) return `\\footnote{${paraLaTeX(p.nota)}}`;
+    if (p.fn != null) return `\\footnote{${paraLaTeX(p.nota, renderizarTexto)}}`;
     if (p.mat != null) return p.exibicao ? `\\[ ${p.tex} \\]` : `$${p.tex}$`;
     if (p.cit) {
       const comando = p.cit.online ? 'citeonline' : 'cite';
       return `\\${comando}{${p.cit.chaves.join(',')}}`;
     }
     if (p.ref != null) return `\\${p.eq ? 'eqref' : 'ref'}{${p.ref}}`;
-    let t = escaparLaTeX(p.txt);
+    let t = renderizarTexto(p.txt, escaparLaTeX);
     if (p.mono) t = `\\texttt{${t}}`;
     if (p.i)    t = `\\emph{${t}}`;
     if (p.b)    t = `\\textbf{${t}}`;

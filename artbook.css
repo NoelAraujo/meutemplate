@@ -16,7 +16,7 @@
  *   l.109-112 \chapterheadbelow 10pt, \subheadingabove 6pt, rulegap 1pt, below 5pt
  *   l.114-115 \gridratio 0,3 e \gridsep 0,05\textwidth
  *   l.117-119 corpo: \parskip 5pt, \linespread 1,02, emergencystretch 2,5em
- *   l.123-125 prancha (raio, bleeds) — não usado nesta folha
+ *   l.121-127 prancha: raio fixo, transbordo, colunas e vão entre linhas
  *   l.129-132 código: numbersep 8pt, boxleft 12pt
  *   l.230-235 badge da nota de rodapé: 8pt de diâmetro, vão 3pt
  *   l.258-282 nota de rodapé: régua mostarda, badge, indentação pendente
@@ -497,13 +497,14 @@ span[contenteditable]:empty { display: inline-block; min-width: 1px; min-height:
 }
 
 /* --------------------------------------------------------------------------
-   Tabela (NBR 14724: título acima). Os filetes são os `\hline` do exemplo do
+   Tabela: rótulo e legenda abaixo. Os filetes são os `\hline` do exemplo do
    .cls: fio em cima, depois do cabeçalho e no pé.
    -------------------------------------------------------------------------- */
-.tabela { margin: 0; }
-.tabela .legenda { margin: 0 0 4pt; }          /* título acima, não abaixo */
+.tabela { margin: 0; position: relative; }
+.tabela .legenda { margin: 4pt 0 0; }
 .tabela-grade {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: var(--pequeno);
   line-height: var(--pequeno-ent);
@@ -513,10 +514,15 @@ span[contenteditable]:empty { display: inline-block; min-width: 1px; min-height:
   padding: 2pt 6pt 2pt 0;
   vertical-align: top;
   text-align: left;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  hyphens: auto;
 }
 .tabela-grade thead th { font-weight: 700; }
 .tabela-grade { border-top: 0.4pt solid var(--ink); border-bottom: 0.4pt solid var(--ink); }
 .tabela-grade thead th { border-bottom: 0.4pt solid var(--ink); }
+/* Segunda, quarta etc. linhas de dados com o amarelo claro do código. */
+.tabela-grade .tabela-linha-listrada { background: var(--codetop); }
 
 /* Página de Referências: título no estilo do capítulo, sem número. */
 .capitulo-referencias .tit { margin-left: 0; }
@@ -565,6 +571,37 @@ span[contenteditable]:empty { display: inline-block; min-width: 1px; min-height:
   width: var(--mancha-w); height: var(--mancha-h);
   display: flex; justify-content: space-between; align-items: center;
 }
+.prancha-editor { width: 100%; }
+.prancha-editor > .prancha-titulo { text-align: center; position: relative; }
+.prancha-linhas { display: flex; flex-direction: column; gap: 18pt; }
+.prancha-linha {
+  width: 100%; display: grid;
+  grid-template-columns: 46% 50%;
+  column-gap: 4%;
+  position: relative;
+  align-items: start;
+}
+.prancha-linha-unica { grid-template-columns: 100%; }
+.prancha-celula { min-width: 0; position: relative; }
+.prancha-imagem { text-align: center; }
+.prancha-imagem img { max-width: 100%; height: auto; }
+.prancha-imagem .sem-imagem {
+  border: var(--fio) dashed var(--pc-muted);
+  color: var(--pc-muted); font-size: var(--nota); padding: 18pt 6pt;
+}
+.prancha-figura .legenda { margin: 5pt 0 10pt; text-align: justify; line-height: 9.69pt; }
+.prancha-codigo .credito-programa { margin-top: 8pt; }
+.papel-prancha-clara .prancha-titulo .num { color: var(--mustard); }
+.papel-prancha-clara .prancha-titulo .tit { color: var(--ink); }
+.papel-prancha-clara .legenda,
+.papel-prancha-clara .legenda .texto,
+.papel-prancha-clara .credito-programa { color: var(--notegray); }
+.papel-prancha-clara .codigo-escuro,
+.papel-prancha-clara .codigo-escuro .kw { color: var(--ink); }
+.papel-prancha-clara .codigo-escuro .kw { color: var(--mustard); }
+.papel-prancha-clara .codigo-escuro .cm { color: var(--notegray); }
+.papel-prancha-clara .codigo-escuro .st { color: var(--codestring); }
+.papel-prancha-clara .codigo-escuro .ln { color: var(--rulegray); }
 /* \pranchafig (sem código): uma coluna, na mancha inteira, centrada na
    vertical como o `\vbox to\textheight{\null\vfill ... \vfill\null}` do .cls
    (l.622-623 e l.627-637). O desenho vai centrado e a legenda 10pt abaixo. */

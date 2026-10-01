@@ -29,11 +29,13 @@
 // ============================================================================
 
 import * as st from './state.js';
+import { atualizarCelulaDaTabela } from './blocks/tabela.mjs';
 
-/** Campos de uma linha só: Enter confirma e sai, não cria linha nova. */
-const UMA_LINHA = new Set(['numero', 'titulo', 'autor', 'credito', 'legenda', 'rotulo']);
+/** Campos em que Enter confirma, inclusive células de tabela (linhas usam os botões). */
+const UMA_LINHA = new Set(['numero', 'titulo', 'autor', 'credito', 'creditoPrograma', 'legenda', 'rotulo', 'tabela']);
 /** Campos cujo texto vem de um `<pre>` (o código: espaço e quebra contam). */
 const TEXTO_CRU = new Set(['codigo']);
+const nomeCampo = (campo) => String(campo || '').split('.').at(-1);
 
 // ---------------------------------------------------------------------------
 // DOM -> marcação
@@ -196,12 +198,15 @@ export function guardarCaret(paginas, notas) {
     // Guardar o fim também: depois de aplicar negrito a seleção continua
     // selecionada, e a barra de formato pode ser usada de novo no mesmo trecho.
     offsetFim: ateFim.toString().length,
-    cru: TEXTO_CRU.has(el.dataset.campo),
+    cru: TEXTO_CRU.has(nomeCampo(el.dataset.campo)),
   };
 }
 
 function chaveDe(el) {
   if (el.dataset.nota != null) return `[data-nota="${el.dataset.nota}"]`;
+  if (el.hasAttribute('data-tabela-celula')) {
+    return `[data-id="${el.dataset.id}"][data-tabela-linha="${el.dataset.tabelaLinha}"][data-tabela-coluna="${el.dataset.tabelaColuna}"]`;
+  }
   return `[data-id="${el.dataset.id}"][data-campo="${el.dataset.campo}"]`;
 }
 
@@ -283,10 +288,17 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar }) {
       return;
     }
 
-    if (TEXTO_CRU.has(campo)) { st.updateDados(bloco.id, campo, textoDoPre(el)); return; }
+    if (el.hasAttribute('data-tabela-celula')) {
+      const valor = paraMarcacao(el, notas(), st.doc.literal).replace(/\s*\n+\s*/g, ' ');
+      const tabela = atualizarCelulaDaTabela(bloco.dados.tabela,
+        Number(el.dataset.tabelaLinha), Number(el.dataset.tabelaColuna), valor);
+      if (tabela) st.updateDados(bloco.id, 'tabela', tabela);
+      return;
+    }
+    if (TEXTO_CRU.has(nomeCampo(campo))) { st.updateDados(bloco.id, campo, textoDoPre(el)); return; }
 
     let valor = valorDoCampo(bloco, campo);
-    if (UMA_LINHA.has(campo)) valor = valor.replace(/\s*\n+\s*/g, ' ');
+    if (UMA_LINHA.has(nomeCampo(campo))) valor = valor.replace(/\s*\n+\s*/g, ' ');
     st.updateDados(bloco.id, campo, valor);
   }
 
@@ -309,17 +321,6 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar }) {
       return partes
         .flatMap((parte) => [...parte.querySelectorAll('li')])
         .map((li) => paraMarcacao(li, notas(), st.doc.literal))
-        .join('\n');
-    }
-    if (campo === 'tabela') {
-      // Uma linha por <tr>, células separadas por `|` — o mesmo formato que o
-      // bloco guarda. O navegador cuida de Tab entre células ao editar.
-      return partes
-        .map((parte) => [...parte.querySelectorAll('tr')]
-          .map((tr) => [...tr.querySelectorAll('th, td')]
-            .map((c) => paraMarcacao(c, notas(), st.doc.literal)).join(' | '))
-          .filter((l) => l.trim())
-          .join('\n'))
         .join('\n');
     }
     const separador = st.doc.literal ? '\n' : (campo === 'legenda' ? ' ' : '\n\n');
@@ -351,9 +352,9 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar }) {
     ativo = { el, id: el.dataset.id, campo: el.dataset.campo, mudou: false };
     // Código: o realce de sintaxe atrapalha a digitação (o `<span>` do realce
     // captura a tecla). Troca pelo texto puro; o realce volta no redesenho.
-    if (TEXTO_CRU.has(el.dataset.campo)) {
+    if (TEXTO_CRU.has(nomeCampo(el.dataset.campo))) {
       const b = st.blocoPorId(el.dataset.id);
-      if (b) el.textContent = b.dados[el.dataset.campo] ?? '';
+      if (b) el.textContent = st.lerDados(b, el.dataset.campo) ?? '';
     }
     aoSelecionar?.(el.dataset.id);
   });
@@ -364,7 +365,7 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar }) {
     if (!ativo || ativo.el !== el) ativo = { el, id: el.dataset.id, campo: el.dataset.campo, mudou: false };
     if (!ativo.mudou) { st.checkpoint(); ativo.mudou = true; }   // um desfazer por sessão
     aplicar(el);
-    if (TEXTO_CRU.has(el.dataset.campo)) st.salvar();            // código: só no blur
+    if (TEXTO_CRU.has(nomeCampo(el.dataset.campo))) st.salvar(); // código: só no blur
     else agendar();
   });
 
@@ -396,8 +397,8 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar }) {
     const campo = el.dataset.campo;
     if (e.key === 'Escape') { e.preventDefault(); el.blur(); return; }
     if (e.key !== 'Enter') return;
-    if (UMA_LINHA.has(campo) || campo === 'nota') { e.preventDefault(); el.blur(); return; }
-    if (TEXTO_CRU.has(campo)) return;                            // linha nova: natural
+    if (UMA_LINHA.has(nomeCampo(campo)) || campo === 'nota') { e.preventDefault(); el.blur(); return; }
+    if (TEXTO_CRU.has(nomeCampo(campo))) return;                  // linha nova: natural
     if (st.doc.literal) return;                                  // literal: Enter = quebra de linha
     if (e.shiftKey) return;                                      // Shift+Enter: espaço
     e.preventDefault();

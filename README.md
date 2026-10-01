@@ -20,8 +20,8 @@ e `overleaf-workshop.ignore-patterns`). Nada daqui sobe.
 
 O `abrir.sh` espera o servidor responder 200 **e** a rota das fontes responder
 200 antes de abrir a página (abrir antes disso mostra a folha em Arial e parece
-defeito de CSS). Se a porta já estiver servindo este editor, ele só abre a
-página, sem subir um segundo servidor; se estiver ocupada por outro programa,
+defeito de CSS). Se a porta já estiver servindo esta versão do editor, ele só abre a
+página, sem subir um segundo servidor; se estiver ocupada por uma versão antiga ou outro programa,
 escolhe a próxima livre. `Ctrl+C` encerra o servidor (e `SIGHUP`, ao fechar o
 terminal, também — o filho não fica órfão segurando a porta).
 
@@ -98,12 +98,6 @@ implementação:
    quebra uma palavra antes. Medido na prancha de referência: a mesma legenda
    cabe "…calcula, ponto" no PDF e "…calcula," na tela. A geometria (largura,
    recuo, entrelinha) é a mesma — só o ponto de quebra muda.
-4. **Crédito vazio numa prancha.** O `.cls` não tem "sem crédito" na prancha:
-   `\pranchacodLegenda` (l.690) e `\pranchacodCredito` (l.709) sempre imprimem
-   `" -- "` antes do crédito. O editor esconde o travessão quando o crédito
-   está vazio (é o que o usuário pediu), então o `.tex` gerado sai com um
-   crédito vazio e o PDF mostra um travessão solto. Em `\sidecaption` (l.379)
-   o `.cls` resolve isso omitindo a linha inteira quando o rótulo é vazio.
 
 ## Arquivos
 
@@ -122,11 +116,12 @@ implementação:
 | `vendor/sortable/` | SortableJS 1.15.7 (MIT): arrastar para reordenar |
 | `vendor/mathlive/` | MathLive 0.110.0 (MIT): só o `.mjs`, o CSS estático e as fontes |
 | `blocks/registry.js` | Catálogo dos tipos de bloco: campos, vãos e comandos LaTeX |
+| `blocks/tabela.mjs` | Modelo de células, edição estrutural e geração da grade HTML/LaTeX, com testes unitários |
 | `exemplo.js` | A Aula 01 transcrita, para comparar com o `main.pdf` |
 | `app.js` | Liga tudo à tela: render, eventos, zoom, `.tex`, impressão |
 | `abrir.sh` | Sobe o servidor e abre o navegador, esperando tudo responder antes |
 | `serve.py` | Servidor local anti-cache, com a rota `/fonts/` |
-| `check.sh` | Verificações estáticas (sintaxe ESM, imports, HTML, CSS, rotas) |
+| `check.sh` | Sintaxe ESM, testes unitários da tabela, imports, HTML, CSS e rotas |
 | `comparar.py` | Comparação visual contra o `main.pdf` (lado a lado e sobreposição) |
 
 ### Como a paginação funciona
@@ -161,12 +156,24 @@ lê é a mesma que o navegador desenha.
 | Lista | texto principal | `itemize` / `enumerate` |
 | Código | as duas | `codigo` (cartão com degradê, números de linha, com quebra de linha) |
 | Equação | as duas | `\[ ... \]` no corpo; `\sideequation{...}` na coluna estreita; com etiqueta vira `equation` |
-| Tabela | texto principal | `tabular` com `\hline`, título acima (NBR 14724) |
+| Tabela | texto principal | `tabular` com `\hline`, nome e legenda abaixo |
 | Referência (ABNT) | fora do fluxo | vira `@misc` no `.bib` + a página `\referencias{...}` |
 | Figura | as duas | `sidefigure` + `sidecaption` |
 | Nota lateral | as duas | `sideblock[título]` |
+
+Na tabela, o nome (“Tabela N”), o crédito e a legenda ficam abaixo das células,
+tanto na folha quanto no `.tex`. Clique numa célula para editá-la; os controles
+de **linhas** e **colunas** usam a célula selecionada: `+` insere abaixo ou à
+direita, `✕` remove a linha ou coluna dela. Sem seleção, atuam no fim. Pelo
+menos uma linha e uma coluna permanecem. As células são guardadas separadamente,
+então podem conter `|` e ficar vazias. A largura das colunas é fixa e o texto
+longo quebra dentro delas; o `.tex` usa colunas de parágrafo e pontos de quebra
+em palavras compridas, inclusive quando estão formatadas.
+No inspetor da tabela, **Linhas listradas (amarelo claro)** alterna a cor das
+linhas de dados, começando pela segunda; o cabeçalho permanece branco. A
+opção também vale para o `.tex` exportado e usa o amarelo claro do código.
 | Citação destacada | as duas | `pullquote` + `quoteauthor` |
-| Prancha (página inteira) | fora da grade | `\pranchacodigoAbre/Fecha` ou `\pranchafig` |
+| Prancha (página inteira) | fora da grade | ambientes de prancha, linha e célula do artbook.cls |
 
 A numeração (1.1, Programa 3, Figura 2) é calculada a cada renderização, como o
 LaTeX faz: mover ou apagar um bloco renumera o resto. O prefixo das seções vem
@@ -223,8 +230,8 @@ cria a nota de rodapé. Ao sair do campo, o HTML é convertido de volta para
 marcação — é o que mantém o `.tex` exportado fiel ao que está na tela.
 
 O inspetor da direita fica só com o que **não** é texto: coluna (nota lateral,
-citação, figura e código aceitam as duas), linguagem e rótulo do código, URL da
-imagem, tipo de lista e prefixo das seções do capítulo.
+citação, figura e código aceitam as duas), linguagem e rótulo do código, seleção
+da imagem, tipo de lista e prefixo das seções do capítulo.
 
 ### A barra da esquerda
 
@@ -348,42 +355,37 @@ seria preciso uma opção nova no `artbook.cls` — o `\begin{codigo}` não acei
 isso hoje, porque as opções do `listings` são fixadas pelo `tcolorbox` na
 abertura da caixa.
 
-### Prancha: uma página inteira de figura + código
+### Prancha: edição na própria página
 
-A prancha é a página do `.cls` que não pertence a coluna nenhuma: fundo em
-degradê radial, figura à esquerda, listagem à direita e **sem fólio**
-(`\thispagestyle{empty}`, l.679). No editor ela entra na paleta em "Pranchas
-(página inteira)" e sai da grade: fecha a página corrente e abre a própria.
+A prancha é uma página inteira, fora da grade de texto. Ela começa sem número
+e sem título: use **+ título** se quiser um cabeçalho, digite nele na folha e
+use o **✕** ao lado do título para retirá-lo por completo. Clique também na legenda,
+no crédito ou no código **na própria folha** para escrever.
+O inspetor oferece apenas a escolha do fundo: degradê escuro (sem fólio) ou
+branco (com fólio). O raio do degradê é fixo em 0,62 da altura do papel, como
+em `artbook.cls`.
 
-| Medida | Valor | Origem |
-|---|---|---|
-| Fundo | `\shade[inner=pcin, outer=pcout] circle (raio)`, `pcin` `#59506E` → `pcout` `#1C1A22` | `.cls` l.658-664 e l.668-669 |
-| Transbordo do fundo | 3mm além do papel | `\pranchableed` l.121 |
-| Raio | 0,62 da **altura** do papel (campo do inspetor) | `\pranchacodradius` l.122 |
-| Coluna da figura | 46% da mancha (62,56mm), centralizada | `\pranchafigratio` l.123 |
-| Coluna do código | 50% da mancha (68mm) | `\pranchacoderatio` l.124 |
-| Vão entre as duas | 5,44mm (`\hfill`) | medido |
-| Título | número em âmbar `\small` (9pt) + `\hspace{6pt}` + título `\normalsize` (10pt) negrito | `\pranchacodTitulo` l.686 |
-| Título → desenhos | 10pt | `\pranchafigsep` l.125 |
-| Legenda | `\footnotesize` (8pt/9,69pt), rótulo negrito-itálico-sublinhado e texto recuado 0,5cm | `\pranchacodLegenda` l.689-695 |
-| Código | `\scriptsize` (7pt/8,16pt), números `\tiny` a 6pt do texto, recuo de 13pt | `\lstdefinestyle{pranchacode}` l.676-684 |
-| Crédito | `\footnotesize` centrado, 8pt abaixo da listagem | `\pranchacodCredito` e `\pranchacodecaptionsep` l.126 |
-| Centramento | conteúdo centrado na mancha (122mm); a coluna da figura sobe 0,59mm e a do código desce 0,26mm | medido no PDF |
+Na parte inferior da prancha, os botões **+ figura e código**, **+ figura** e
+**+ código** acrescentam linhas empilhadas. Uma linha com os dois usa 46% da
+mancha para a figura e 50% para o código; uma linha com apenas um deles usa
+a largura inteira. Ao passar o ponteiro sobre uma linha, aparecem os comandos
+para movê-la. O **✕** de cada figura ou código remove só aquele item; se for o
+último da linha, a linha também desaparece. O comando **imagem** permite escolher um arquivo do computador e
+ajustar a largura da figura; **código**
+escolhe a linguagem. Essas opções e os controles não saem na impressão.
 
-Os dois últimos milímetros do centramento não são chute: o flexbox centra a
-**caixa** e o olho vê a **tinta**. Medido no PDF do `.cls`, o centro da tinta da
-coluna da figura fica em 120,06mm e o da coluna do código em 122,18mm — o
-deslocamento é constante e não depende do conteúdo.
+As imagens escolhidas são copiadas para `imagens/` na raiz do projeto. Assim,
+continuam disponíveis após recarregar a página e o caminho funciona também no
+LaTeX exportado. PNG e JPEG são preservados; outros formatos reconhecidos pelo
+navegador são convertidos para PNG. O limite por imagem é 40 MB. Abra o editor
+com `python3 web/serve.py` para usar o botão de seleção.
 
-A prancha **não consome página da coluna de notas**: quem está na margem
-atravessa a prancha e continua na página seguinte, como o `paracol` do `.cls`
-faz. A folha da prancha entra na fila das duas colunas e o par de fólios se
-ajusta: se a página anterior for ímpar e a prancha não tiver fólio, o par sai
-nela ("5–6" numa página com `\folio` vazio).
-
-Comparação medida contra o PDF do `.cls` (`pr.tex` com a mesma prancha):
-diferença média de tinta 1,13/255 e 0,94% dos pixels acima de 30 — o que sobra é
-a quebra de linha da legenda e o serrilhado das bordas.
+As linhas são exportadas para os ambientes `prancha`, `pranchalinha` e
+`pranchacelula` da classe. A numeração de figuras e programas acompanha a ordem
+dos blocos. Créditos vazios omitem o travessão tanto no HTML quanto no LaTeX.
+Documentos salvos com o modelo antigo de prancha são convertidos para uma
+linha editável ao abrir. Se o conteúdo ultrapassar a altura da página, o editor
+mostra um aviso para dividi-lo entre pranchas.
 
 ### Citar e referenciar
 
@@ -586,16 +588,7 @@ documento original).
 
 ## Próximos passos
 
-1. **Prancha de várias linhas** (`prancha`/`pranchalinha`/`pranchacelula`, ver
-   `PRANCHAS.md`): o editor faz a prancha de duas colunas fixas
-   (`\pranchacodigoAbre`) e a página de figura (`\pranchafig`); a grade de 12
-   colunas do `.cls` ainda não tem bloco.
-2. **Hifenização em português** no paginador, se o número de páginas precisar
-   bater com o PDF. Sem dicionário no navegador, isso pede um hifenizador em
-   JavaScript (padrões de TeX) — só vale se a igualdade de paginação importar.
-3. **Sem crédito na prancha dentro do `.cls`**: para o PDF também poder tirar o
-   "Autoria Própria" sem deixar o travessão solto, o `\pranchacodLegenda`,
-   `\pranchacodCredito` e `\sidecaption` precisam de um teste de crédito vazio
-   (o `\sidecaption` já tem, para o rótulo, na l.382).
-4. **Importar `.tex`**: o inverso do botão `.tex`, para abrir uma aula já
+1. **Hifenização em português** no paginador, se o número de páginas precisar
+   bater com o PDF.
+2. **Importar `.tex`**: o inverso do botão `.tex`, para abrir uma aula já
    escrita sem redigitar.

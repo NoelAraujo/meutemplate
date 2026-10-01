@@ -56,9 +56,10 @@ sys.exit(0 if s.connect_ex(('127.0.0.1', int(sys.argv[1]))) == 0 else 1)
 PY
 }
 
-# 0 = a porta está servindo este editor (reconhecido pelo título da página)
+# 0 = a porta está servindo a versão deste editor que aceita envio de imagens.
+# O título sozinho também aparece em servidores estáticos e versões antigas.
 eh_o_editor() {
-    curl -sf --max-time 2 "http://127.0.0.1:$1/" 2>/dev/null | grep -q '<title>artbook'
+    curl -sf --max-time 2 "http://127.0.0.1:$1/api/status" 2>/dev/null | grep -q '"upload": true'
 }
 
 url_ok() {

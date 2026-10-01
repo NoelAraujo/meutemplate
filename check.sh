@@ -45,6 +45,9 @@ for f in $(find web -name '*.js' | sort); do
 done
 rm -rf "$TMPD"
 [ $fail -eq 0 ] && green "  todos os .js parseiam como ESM"
+if ! node "$WEB/blocks/tabela.test.mjs"; then
+    fail=1
+fi
 
 # 2) imports -------------------------------------------------------------
 blue "[2/4] Imports resolvem para arquivos existentes"
@@ -118,6 +121,11 @@ if [ "$code" = "200" ] && [ "$disk_hash" = "$wire_hash" ]; then
     echo "  ok    /$FONTE -> 200, sha256 bate (servido de ../fonts)"
 else
     red "  FAIL  /$FONTE -> HTTP $code, disco=$disk_hash servido=$wire_hash"
+    fail=1
+fi
+
+if ! python3 "$WEB/check-upload.py" "$PORT"; then
+    red "  FAIL  envio de imagem"
     fail=1
 fi
 

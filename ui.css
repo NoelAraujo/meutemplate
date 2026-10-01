@@ -181,6 +181,12 @@ textarea { resize: vertical; min-height: 4.5em; line-height: 1.45; }
   display: block; font-size: 10px; text-transform: uppercase; letter-spacing: .04em;
   color: var(--ui-suave); margin-bottom: 2px;
 }
+#inspetor .campo > label.campo-opcao {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 12px; text-transform: none; letter-spacing: normal;
+  color: var(--ink); cursor: pointer;
+}
+#inspetor .campo-opcao input { margin: 0; accent-color: var(--ui-acento); }
 #inspetor .colunas { display: flex; gap: 6px; }
 #inspetor .colunas button { flex: 1; font-size: 12px; }
 #inspetor .colunas button[aria-pressed="true"] {
@@ -317,7 +323,100 @@ textarea { resize: vertical; min-height: 4.5em; line-height: 1.45; }
 .vazio-folha code { background: #efece6; padding: 0 3px; border-radius: 2px; }
 .vazio-folha[hidden] { display: none; }
 
-/* ----- impressão --------------------------------------------------------- */
+/* Controles estruturais na própria folha (ocultos na impressão). */
+.tabela-acoes {
+  position: absolute; right: 0; top: -21px; z-index: 5;
+  display: flex; gap: 5px;
+  opacity: 0; pointer-events: none;
+  font: 10px/1.2 'TeX Gyre Heros', sans-serif;
+}
+.tabela:hover .tabela-acoes, .tabela:focus-within .tabela-acoes {
+  opacity: 1; pointer-events: auto;
+}
+.tabela-acoes-grupo {
+  display: inline-flex; align-items: center; gap: 2px;
+  padding: 1px 3px; border: 1px solid #b8aa92; border-radius: 3px;
+  background: #fffaf0; color: #4b4030;
+}
+.tabela-acoes button {
+  width: 19px; height: 19px; padding: 0;
+  font: 700 12px/1 'TeX Gyre Heros', sans-serif;
+}
+.tabela-grade .tabela-celula-selecionada {
+  outline: 1px dashed var(--ui-acento); outline-offset: -1px;
+  background: rgba(198, 138, 30, .08);
+}
+
+.prancha-adicionar {
+  position: absolute; bottom: -10mm; left: 0; right: 0;
+  display: flex; justify-content: center; gap: 4px;
+  z-index: 4;
+}
+.prancha-adicionar button, .prancha-linha-acoes button, .prancha-remover,
+.prancha-remover-titulo,
+.prancha-opcoes summary {
+  font: 10px/1.2 'TeX Gyre Heros', sans-serif;
+  border: 1px solid #b8aa92; border-radius: 3px;
+  background: #fffaf0; color: #4b4030;
+  padding: 3px 5px; cursor: pointer;
+}
+.prancha-linha-acoes {
+  position: absolute; left: 0; top: -18px;
+  display: flex; gap: 2px; z-index: 4;
+}
+.prancha-linha-acoes button { width: 20px; height: 20px; padding: 0; }
+.prancha-remover { position: absolute; left: 0; top: -18px; z-index: 4; }
+/* Na primeira célula, o X vem depois das duas setas da linha. */
+.prancha-linha-acoes + .prancha-celula > .prancha-remover { left: 44px; }
+.prancha-remover-titulo { position: absolute; left: 0; top: -18px; z-index: 4; }
+.prancha-remover, .prancha-remover-titulo { min-width: 20px; min-height: 20px; }
+.prancha-opcoes { position: absolute; right: 0; top: 0; z-index: 5; }
+.prancha-linha-acoes, .prancha-remover, .prancha-opcoes, .prancha-remover-titulo {
+  opacity: 0; pointer-events: none;
+}
+.prancha-titulo:hover .prancha-remover-titulo,
+.prancha-titulo:focus-within .prancha-remover-titulo,
+.prancha-linha:hover .prancha-linha-acoes,
+.prancha-linha:hover .prancha-remover,
+.prancha-linha:hover .prancha-opcoes,
+.prancha-linha:focus-within .prancha-linha-acoes,
+.prancha-linha:focus-within .prancha-remover,
+.prancha-linha:focus-within .prancha-opcoes {
+  opacity: 1; pointer-events: auto;
+}
+.prancha-opcoes summary { list-style: none; width: max-content; margin-left: auto; }
+.prancha-opcoes summary::-webkit-details-marker { display: none; }
+.prancha-opcoes[open] {
+  width: 60mm; padding: 4px; border: 1px solid #b8aa92;
+  background: #fffaf0; color: #332e28; box-shadow: 0 3px 12px #0004;
+}
+.prancha-opcoes[open] label {
+  display: block; margin-top: 5px; font: 10px/1.3 'TeX Gyre Heros', sans-serif;
+}
+.prancha-opcoes input, .prancha-opcoes select {
+  display: block; width: 100%; font: 11px/1.3 'TeX Gyre Heros', sans-serif;
+  color: #332e28; background: #fff; border: 1px solid #b8aa92;
+}
+.prancha-opcoes input[hidden], #inspetor input[hidden] { display: none; }
+.prancha-opcoes button[data-prancha-act="escolher-imagem"] {
+  display: block; width: 100%; margin-top: 5px;
+  font: 11px/1.3 'TeX Gyre Heros', sans-serif;
+}
+.prancha-editor [data-campo]:hover,
+.prancha-editor [data-campo]:focus { outline: 1px dashed var(--mustard); outline-offset: 2px; }
+.prancha-editor [data-placeholder]:empty::before {
+  content: attr(data-placeholder); opacity: .65; pointer-events: none;
+}
+.prancha-editor .codigo-escuro:empty { min-height: 3lh; }
+.prancha-aviso {
+  position: absolute; left: var(--m-lat); right: var(--m-lat); bottom: 20mm;
+  z-index: 6; padding: 5px 7px;
+  background: #fff4d9; color: #6b3711; border: 1px solid #c68a1e;
+  font: 11px/1.3 'TeX Gyre Heros', sans-serif;
+}
+.papel-prancha-clara .prancha-imagem .sem-imagem {
+  color: var(--rulegray); border-color: var(--rulegray);
+}
 @media print {
   body { display: block; overflow: visible; background: #fff; }
   .barra, .painel, .erro-modulo, .vazio-folha { display: none !important; }
@@ -329,4 +428,12 @@ textarea { resize: vertical; min-height: 4.5em; line-height: 1.45; }
   .paginas [data-campo] { background: none !important; }
   .mat-painel { display: none !important; }
   .fmt-barra { display: none !important; }
+  .tabela-acoes, .prancha-adicionar, .prancha-linha-acoes, .prancha-remover, .prancha-opcoes,
+  .prancha-remover-titulo,
+  .prancha-aviso {
+    display: none !important;
+  }
+  .prancha-editor [data-placeholder]:empty::before { content: '' !important; }
+  .tabela-grade .tabela-celula-selecionada { outline: none; background: none; }
+  .prancha-editor [data-campo] { outline: none !important; }
 }

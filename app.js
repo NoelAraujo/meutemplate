@@ -16,7 +16,8 @@
 // ============================================================================
 
 import Sortable from './vendor/sortable/sortable.esm.js';
-import { blocks, paletaPorCategoria } from './blocks/registry.js';
+import { blocks, paletaPorCategoria, novaLinhaPrancha, normalizarPrancha } from './blocks/registry.js';
+import { executarAcaoDaTabela, modeloDaTabela } from './blocks/tabela.mjs';
 import { paginar, limparCacheDeMedidas, pxDe } from './paginar.js';
 import * as st from './state.js';
 import { exemploAula01 } from './exemplo.js';
@@ -50,6 +51,8 @@ let numerosAtuais = new Map();
 let notasInfo = new Map();
 /** etiqueta -> { tipo, nome, numero }: as etiquetas \label{} do documento. */
 let rotulosAtuais = new Map();
+/** Célula escolhida; os botões de estrutura atuam nessa posição. */
+let celulaTabela = null;
 /** Bloco que está piscando na folha: { id, ate } (ver `pintarPiscada`). */
 let piscada = null;
 /** Editores criados adiante, quando as funções de desenho já existem. */
@@ -133,6 +136,12 @@ function renderizar({ inspetor = false } = {}) {
   if (arrastando) { redesenhoPendente = true; return; }
   let resultado;
   try {
+    st.doc.blocks.forEach(normalizarPrancha);
+    st.doc.blocks.forEach((bloco) => {
+      if (bloco.tipo === 'tabela' && typeof bloco.dados.tabela === 'string') {
+        bloco.dados.tabela = modeloDaTabela(bloco.dados.tabela);
+      }
+    });
     resultado = paginar(st.doc, blocks);
   } catch (err) {
     // A paginação falhou (bloco quebrado, por exemplo). Os painéis ainda são
@@ -151,6 +160,7 @@ function renderizar({ inspetor = false } = {}) {
   window.__artbook = resultado;
 
   desenharFolhas(resultado.paginas);
+  marcarCelulasTabela();
   desenharPainelReferencias();
   // O painel de equação aponta para um nó que acabou de ser trocado: reancora
   // (ou fecha, se a equação sumiu) em vez de deixar a caixa apontando para o
@@ -189,12 +199,9 @@ function desenharFolhas(paginas) {
     sec.dataset.paridade = p.paridade;
     sec.dataset.pagina = String(p.numero);
 
-    // Prancha: folha inteira, sem fólio e sem régua (o .cls usa
-    // \thispagestyle{empty} nas pranchas escuras).
+    // O tema da prancha define o fundo e a presença do fólio.
     if (p.prancha) {
       sec.classList.add('papel-prancha');
-      // `\pranchafig` (sem código) é página normal: leva fólio e régua, como
-      // qualquer outra. Só o `\pranchacodigoAbre` é `\thispagestyle{empty}`.
       const escura = p.prancha.escuro;
       sec.classList.add(escura ? 'papel-prancha-escura' : 'papel-prancha-clara');
       const raio = Number(p.prancha.raio) || 0.62;
@@ -216,6 +223,16 @@ function desenharFolhas(paginas) {
     frag.appendChild(sec);
   }
   elPaginas.appendChild(frag);
+  for (const papel of elPaginas.querySelectorAll('.papel-prancha')) {
+    const area = papel.querySelector('.prancha-conteudo');
+    const conteudo = papel.querySelector('.prancha-editor');
+    if (conteudo && conteudo.getBoundingClientRect().height > area.getBoundingClientRect().height) {
+      const aviso = document.createElement('div');
+      aviso.className = 'prancha-aviso';
+      aviso.textContent = 'O conteúdo excede esta página. Divida as linhas em outra prancha.';
+      papel.appendChild(aviso);
+    }
+  }
   notasInfo = colherNotas(lista);
   marcarSelecao();
   pintarPiscada();          // o desenho trocou os nós: a piscada precisa voltar
@@ -402,6 +419,7 @@ elListaRefs.addEventListener('click', aoClicarNaLista);
 // editável NÃO redeselha: o `focusin` do editar.js já selecionou o bloco, e
 // reconstruir as páginas aqui mataria o cursor antes da primeira letra.
 elPaginas.addEventListener('click', (e) => {
+  if (e.target.closest('[data-prancha-act], .prancha-opcoes, [data-tabela-act]')) return;
   const alvo = e.target.closest('[data-id]');
   if (!alvo) return;
   if (e.target.closest('[data-campo]')) return;
@@ -411,6 +429,162 @@ elPaginas.addEventListener('click', (e) => {
   (elLista.querySelector(`li[data-id="${alvo.dataset.id}"]`)
     || elListaRefs.querySelector(`li[data-id="${alvo.dataset.id}"]`))
     ?.scrollIntoView({ block: 'nearest' });
+});
+
+function marcarCelulasTabela() {
+  elPaginas.querySelectorAll('.tabela-celula-selecionada')
+    .forEach((celula) => celula.classList.remove('tabela-celula-selecionada'));
+  if (!celulaTabela) return;
+  const { id, linha, coluna } = celulaTabela;
+  if (st.selecao !== id) return;
+  elPaginas.querySelector(`.tabela[data-id="${id}"] [data-tabela-linha="${linha}"][data-tabela-coluna="${coluna}"]`)
+    ?.classList.add('tabela-celula-selecionada');
+}
+
+elPaginas.addEventListener('focusin', (e) => {
+  const celula = e.target.closest?.('[data-tabela-celula]');
+  if (!celula) return;
+  const id = celula.dataset.id;
+  celulaTabela = {
+    id,
+    linha: Number(celula.dataset.tabelaLinha),
+    coluna: Number(celula.dataset.tabelaColuna),
+  };
+  // O editor seleciona o bloco no mesmo focusin, depois deste listener.
+  queueMicrotask(marcarCelulasTabela);
+});
+
+elPaginas.addEventListener('click', (e) => {
+  const botao = e.target.closest('[data-tabela-act]');
+  if (!botao || botao.disabled) return;
+  const id = botao.closest('.tabela')?.dataset.id;
+  const bloco = st.blocoPorId(id);
+  if (!bloco || bloco.tipo !== 'tabela') return;
+  const resultado = executarAcaoDaTabela(bloco.dados.tabela, botao.dataset.tabelaAct,
+    celulaTabela?.id === id ? celulaTabela : null);
+  if (!resultado) return;
+  st.checkpoint();
+  st.updateDados(id, 'tabela', resultado.tabela);
+  celulaTabela = { id, ...resultado.celula };
+  st.selecionar(id);
+  renderizar({ inspetor: true });
+  const alvo = celulaTabela;
+  elPaginas.querySelector(`.tabela[data-id="${id}"] [data-tabela-linha="${alvo.linha}"][data-tabela-coluna="${alvo.coluna}"]`)
+    ?.focus({ preventScroll: true });
+});
+
+elPaginas.addEventListener('click', (e) => {
+  const botao = e.target.closest('[data-prancha-act]');
+  if (!botao) return;
+  if (botao.dataset.pranchaAct === 'escolher-imagem') {
+    botao.parentElement.querySelector('[data-prancha-upload]')?.click();
+    return;
+  }
+  const id = botao.closest('.prancha-editor')?.dataset.id;
+  const b = st.blocoPorId(id);
+  if (!b || b.tipo !== 'prancha') return;
+  const linhas = b.dados.linhas;
+  const indice = linhas.findIndex((linha) => linha.id === botao.dataset.linha);
+  const acao = botao.dataset.pranchaAct;
+  if (acao === 'subir' && indice <= 0) return;
+  if (acao === 'descer' && (indice < 0 || indice === linhas.length - 1)) return;
+  if (acao.startsWith('remover-') && acao !== 'remover-titulo' && indice < 0) return;
+  st.checkpoint();
+  if (acao === 'adicionar-titulo') {
+    b.dados.mostrarTitulo = true;
+  } else if (acao === 'remover-titulo') {
+    b.dados.mostrarTitulo = false;
+    b.dados.numero = '';
+    b.dados.titulo = '';
+  } else if (acao.startsWith('adicionar-')) {
+    linhas.push(novaLinhaPrancha(acao.slice('adicionar-'.length)));
+  } else if (acao === 'subir' || acao === 'descer') {
+    const outro = indice + (acao === 'subir' ? -1 : 1);
+    [linhas[indice], linhas[outro]] = [linhas[outro], linhas[indice]];
+  } else if (acao === 'remover-figura' || acao === 'remover-codigo') {
+    linhas[indice][acao.slice('remover-'.length)] = null;
+    if (!linhas[indice].figura && !linhas[indice].codigo) linhas.splice(indice, 1);
+  }
+  st.selecionar(id);
+  renderizar({ inspetor: true });
+});
+
+async function guardarImagem(arquivo) {
+  if (!arquivo) return null;
+  if (!arquivo.type.startsWith('image/')) throw new Error('Escolha um arquivo de imagem.');
+  if (arquivo.size > 40 * 1024 * 1024) throw new Error('A imagem deve ter no máximo 40 MB.');
+  let imagem = arquivo;
+  if (arquivo.type !== 'image/png' && arquivo.type !== 'image/jpeg') {
+    const bitmap = await createImageBitmap(arquivo);
+    try {
+      const tela = document.createElement('canvas');
+      tela.width = bitmap.width;
+      tela.height = bitmap.height;
+      const contexto = tela.getContext('2d');
+      if (!contexto) throw new Error('Não foi possível converter a imagem.');
+      contexto.drawImage(bitmap, 0, 0);
+      imagem = await new Promise((resolve, reject) => tela.toBlob(
+        (blob) => blob ? resolve(blob) : reject(new Error('Não foi possível converter a imagem.')),
+        'image/png',
+      ));
+    } finally {
+      bitmap.close();
+    }
+  }
+  if (imagem.size > 40 * 1024 * 1024) throw new Error('A imagem convertida excede 40 MB.');
+  const resposta = await fetch('/api/imagens', {
+    method: 'POST',
+    headers: { 'X-Artbook-Upload': '1', 'Content-Type': imagem.type },
+    body: imagem,
+  });
+  if (!resposta.headers.get('Content-Type')?.includes('application/json')) {
+    throw new Error('Este servidor não aceita imagens. Abra o editor com ./web/abrir.sh e use o endereço mostrado.');
+  }
+  let dados;
+  try {
+    dados = await resposta.json();
+  } catch {
+    throw new Error('O servidor respondeu com dados inválidos. Reinicie o editor com ./web/abrir.sh.');
+  }
+  if (!resposta.ok || !dados.url) throw new Error(dados.erro || 'Não foi possível salvar a imagem.');
+  return dados.url;
+}
+
+async function aoEscolherImagem(id, campo, input) {
+  const arquivo = input.files?.[0];
+  input.value = '';
+  if (!arquivo) return;
+  try {
+    status('salvando imagem', 'aviso');
+    const caminho = await guardarImagem(arquivo);
+    if (!st.blocoPorId(id)) return;
+    st.checkpoint();
+    st.updateDados(id, campo, caminho);
+    renderizar({ inspetor: st.selecao === id });
+    status('ok', 'ok', 'Imagem salva em ' + caminho);
+  } catch (erro) {
+    status('erro na imagem', 'erro', erro.message);
+    window.alert('Não foi possível inserir a imagem: ' + erro.message);
+  }
+}
+
+elPaginas.addEventListener('change', (e) => {
+  const input = e.target.closest('[data-prancha-upload]');
+  if (!input) return;
+  const id = input.closest('.prancha-editor')?.dataset.id;
+  if (id) aoEscolherImagem(id, input.dataset.pranchaUpload, input);
+});
+
+elPaginas.addEventListener('change', (e) => {
+  const campo = e.target.closest('[data-prancha-key]');
+  if (!campo) return;
+  const id = campo.closest('.prancha-editor')?.dataset.id;
+  const b = st.blocoPorId(id);
+  if (!b || b.tipo !== 'prancha') return;
+  st.checkpoint();
+  st.updateDados(id, campo.dataset.pranchaKey, campo.value);
+  st.selecionar(id);
+  agendar();
 });
 
 /**
@@ -496,7 +670,7 @@ function desenharInspetor() {
   // Campos com `inline: true` são editados na própria folha: aqui não aparecem,
   // para não existirem dois lugares dizendo a mesma coisa.
   const campos = def.fields.filter((f) => !f.inline);
-  const temInline = def.fields.some((f) => f.inline);
+  const temInline = def.fields.some((f) => f.inline) || b.tipo === 'prancha';
   let html = `<p class="vazio"><b>${esc(def.label)}</b></p>`;
 
   if (temInline) {
@@ -534,6 +708,16 @@ function desenharInspetor() {
         + `<select class="campo" data-key="${f.key}">`
         + (f.opcoes || []).map(([val, rot]) => `<option value="${esc(val)}"${String(v) === String(val) ? ' selected' : ''}>${esc(rot)}</option>`).join('')
         + '</select>'
+        + (f.dica ? `<div class="ajuda">${f.dica}</div>` : '') + '</div>';
+    } else if (f.tipo === 'alternancia') {
+      html += `<div class="campo"><label class="campo-opcao">`
+        + `<input type="checkbox" data-key="${esc(f.key)}"${v === true ? ' checked' : ''}> ${esc(f.label)}`
+        + '</label>' + (f.dica ? `<div class="ajuda">${f.dica}</div>` : '') + '</div>';
+    } else if (f.tipo === 'arquivo') {
+      html += `<div class="campo"><label>${esc(f.label)}</label>`
+        + `<button type="button" data-upload-select="${esc(f.key)}">${v ? 'Trocar imagem' : 'Escolher imagem'}</button>`
+        + `<input type="file" accept="image/*" hidden data-upload-key="${esc(f.key)}">`
+        + (v ? `<div class="ajuda">${esc(v)}</div>` : '')
         + (f.dica ? `<div class="ajuda">${f.dica}</div>` : '') + '</div>';
     } else {
       html += `<div class="campo"><label>${esc(f.label)}</label>`
@@ -573,17 +757,28 @@ function aoEditarCampo(e) {
   if (!campo) return;
   const b = st.blocoPorId(st.selecao);
   if (!b) return;
-  st.updateDados(b.id, campo.dataset.key, campo.value);
+  if (campo.type === 'checkbox') st.checkpoint();
+  st.updateDados(b.id, campo.dataset.key, campo.type === 'checkbox' ? campo.checked : campo.value);
   agendar();
 }
 
 elInspetor.addEventListener('click', (e) => {
+  const escolher = e.target.closest('[data-upload-select]');
+  if (escolher) {
+    elInspetor.querySelector(`[data-upload-key="${escolher.dataset.uploadSelect}"]`)?.click();
+    return;
+  }
   const btn = e.target.closest('button[data-coluna]');
   if (!btn) return;
   const b = st.blocoPorId(st.selecao);
   if (!b) return;
   st.setColuna(b.id, btn.dataset.coluna);
   renderizar({ inspetor: true });
+});
+
+elInspetor.addEventListener('change', (e) => {
+  const input = e.target.closest('[data-upload-key]');
+  if (input && st.selecao) aoEscolherImagem(st.selecao, input.dataset.uploadKey, input);
 });
 
 // ---------------------------------------------------------------------------
@@ -755,9 +950,8 @@ function gerarTeX() {
   const partes = [];
   let capitulo = null;
   // A grade (\gridstart...\gridend) cerca o corpo do capítulo nas duas colunas.
-  // Um bloco `foraDaGrade` (a prancha) FECHA a grade, sai sozinho e a grade
-  // reabre depois: o \pranchacodigoAbre faz \clearpage e o \pranchafig entra na
-  // fila de páginas — nenhum dos dois pode estar dentro do paracol.
+  // A prancha fecha a grade: seu ambiente precisa ser composto fora do
+  // paracol e entra na fila de paginas da classe.
   const fecharCapitulo = () => {
     if (!capitulo) return;
     const vazio = !capitulo.nota.length && !capitulo.texto.length;
@@ -794,10 +988,27 @@ function gerarTeX() {
       + `% referencias.bib tem de estar ao lado deste .tex.\n`
       + `\\referencias{referencias}\n`
     : '';
+  // A classe enfileira pranchas para o próximo shipout. Se o documento contém
+  // apenas pranchas, não há página de texto que dispare a fila; descarregá-la
+  // aqui permite exportar uma prancha isolada sem criar uma folha em branco.
+  const descarregarPranchas = st.doc.blocks.some((b) => b.tipo === 'prancha')
+    ? '\n\\clearpage\n\\makeatletter\n'
+      + '\\ifx\\prancha@pendentes\\@empty\\else\n'
+      + '  \\global\\prancha@emitindotrue\n'
+      + '  \\let\\reserved@a\\prancha@pendentes\n'
+      + '  \\global\\let\\prancha@pendentes\\@empty\n'
+      + '  \\reserved@a\n'
+      + '  \\global\\prancha@emitindofalse\n'
+      + '\\fi\n\\makeatother\n'
+    : '';
   return '% Gerado pelo editor web/ do projeto. Compila com artbook.cls.\n'
-    + '\\documentclass{artbook}\n\n\\begin{document}\n\n'
+    + '\\documentclass{artbook}\n'
+    + (st.doc.blocks.some((b) => b.tipo === 'tabela') ? '\\usepackage{array}\n\\usepackage{seqsplit}\n' : '')
+    + (st.doc.blocks.some((b) => b.tipo === 'tabela' && b.dados.listrada)
+      ? '\\usepackage{colortbl}\n' : '')
+    + '\n\\begin{document}\n\n'
     + partes.join('\n')
-    + fim
+    + fim + descarregarPranchas
     + '\n\\end{document}\n';
 }
 

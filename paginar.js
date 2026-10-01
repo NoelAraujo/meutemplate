@@ -318,6 +318,17 @@ export function paginar(doc, registry) {
     } else if (b.tipo === 'codigo') {
       programa += 1;
       numeros.set(b.id, `Programa ${programa}`);
+    } else if (b.tipo === 'prancha') {
+      for (const linha of b.dados.linhas || []) {
+        if (linha.figura) {
+          figura += 1;
+          numeros.set(b.id + ':' + linha.id + ':figura', 'Figura ' + figura);
+        }
+        if (linha.codigo) {
+          programa += 1;
+          numeros.set(b.id + ':' + linha.id + ':codigo', 'Programa ' + programa);
+        }
+      }
     } else if (b.tipo === 'tabela') {
       tabela += 1;
       numeros.set(b.id, `Tabela ${tabela}`);
