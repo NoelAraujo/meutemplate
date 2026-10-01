@@ -204,7 +204,7 @@ const avisar = (titulo, texto) => confirmar({ titulo, texto, botoes: [{ valor: t
 
 let timerAviso = null;
 /** Mensagem curta no rodapé, que some sozinha. Para o que não pede decisão. */
-function avisoRapido(texto) {
+export function avisoRapido(texto) {
   const el = $('aviso-rapido');
   el.textContent = texto;
   el.hidden = false;

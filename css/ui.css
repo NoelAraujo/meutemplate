@@ -382,6 +382,50 @@ textarea { resize: vertical; min-height: 4.5em; line-height: 1.45; }
   transform: scale(var(--zoom));
   transform-origin: 0 0;
 }
+
+/* Inserção no fluxo: camada fixa fora do papel, sem ocupar espaço na página. */
+.inserter-guia {
+  position: fixed;
+  z-index: 850;
+  height: 0;
+  border-top: 1px solid var(--ui-acento);
+  pointer-events: none;
+}
+.inserter-guia[hidden], .inserter-menu[hidden] { display: none; }
+.inserter-guia button {
+  position: absolute;
+  left: 50%; top: 0;
+  transform: translate(-50%, -50%);
+  width: 25px; height: 25px; min-height: 25px; padding: 0;
+  border: 1px solid var(--ui-acento); border-radius: 50%;
+  background: var(--ui-painel); color: var(--ui-acento);
+  font-size: 19px; line-height: 1;
+  box-shadow: var(--ui-sombra);
+  pointer-events: auto;
+}
+.inserter-guia button:focus-visible, .inserter-menu button:focus-visible {
+  outline: 2px solid var(--ui-acento);
+  outline-offset: 2px;
+}
+.inserter-menu {
+  position: fixed;
+  z-index: 851;
+  width: 190px;
+  padding: 5px;
+  border: 1px solid var(--ui-linha);
+  border-radius: var(--ui-raio);
+  background: var(--ui-painel);
+  box-shadow: var(--ui-sombra-alta);
+}
+.inserter-menu button {
+  display: block;
+  width: 100%;
+  min-height: 31px;
+  padding: 4px 9px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
 /* A sombra é da bancada, não do livro: por isso mora aqui e não no
    artbook.css. Sem ela a folha branca encosta no fundo e some. */
 .paginas .papel { box-shadow: var(--ui-sombra-papel); }
@@ -590,74 +634,96 @@ textarea { resize: vertical; min-height: 4.5em; line-height: 1.45; }
 }
 
 /* --- navegador flutuante de páginas --------------------------------------
-   Chip no canto inferior direito da área do papel: `▲ pág. X de Y ▼`. Fica
-   ACIMA do papel (z-index alto) e some na impressão — ele é da bancada, não
-   do livro. Empurra o `right` quando o painel direito está aberto; encosta
-   na borda quando ele some (`<html data-painel="fechado">`). */
+   Pílula vertical no canto inferior direito da área do papel, no estilo da
+   bolha de rolagem rápida de mensageria: o número grande da página atual
+   ocupa o topo, depois um par de chevrons redondos separados por uma linha
+   fina, e o input de salto aparece inline abaixo dos chevrons (sem
+   reposicionar nada). Fica ACIMA do papel (z-index alto) e some na impressão
+   — é da bancada, não do livro.
+
+   Empurra o `right` quando o painel direito está aberto; encosta na borda
+   quando ele some (`<html data-painel="fechado">`). */
 .nav-paginas {
-  position: fixed; right: calc(var(--ui-painel-dir) + 14px); bottom: 14px;
-  display: inline-flex; align-items: stretch; gap: 2px;
-  padding: 3px 4px;
-  background: color-mix(in srgb, var(--ui-painel) 92%, transparent);
+  position: fixed; right: calc(var(--ui-painel-dir) + 10px); bottom: 22px;
+  display: inline-flex; flex-direction: column; align-items: stretch; gap: 4px;
+  width: 52px;
+  padding: 8px 6px;
+  background: color-mix(in srgb, var(--ui-painel) 94%, transparent);
   border: 1px solid var(--ui-linha);
-  border-radius: 999px;
-  box-shadow: var(--ui-sombra);
+  border-radius: 22px;
+  box-shadow: var(--ui-sombra-alta);
   color: var(--ui-texto);
   z-index: 50;
   backdrop-filter: blur(8px);
+  font-variant-numeric: tabular-nums;
 }
-:root[data-painel="fechado"] .nav-paginas { right: 14px; }
+:root[data-painel="fechado"] .nav-paginas { right: 16px; }
 
 .nav-paginas button {
-  min-height: 26px;
   background: transparent; border: 1px solid transparent;
   color: var(--ui-texto);
   font: inherit;
 }
 .nav-paginas button:hover:not(:disabled) {
   background: var(--ui-acento-fraco); border-color: var(--ui-acento);
-}
-.nav-paginas button:disabled {
-  opacity: .35; cursor: default;
-  background: transparent; border-color: transparent;
-}
-.nav-paginas-btn {
-  min-width: 28px; padding: 0 6px;
-  font-size: 11px; line-height: 1;
-}
-.nav-paginas-num {
-  display: inline-flex; align-items: center; gap: 4px;
-  padding: 0 10px;
-  font-variant-numeric: tabular-nums;
-  font-size: 12px;
-  border-radius: 999px;
-}
-.nav-paginas-num:hover:not(:disabled) {
-  background: var(--ui-acento-fraco); border-color: var(--ui-acento);
   color: var(--ui-acento);
 }
-.nav-paginas-r {
+.nav-paginas button:disabled {
+  opacity: .25; cursor: default;
+  background: transparent; border-color: transparent;
+}
+
+/* Cartão do número atual: quadrado arredondado no topo da pílula. Dentro dele
+   mora o `<input>` editável (o número grande) + o "de X" pequeno. Em
+   repouso, o input parece um número estático; ao focar, aparece o cursor. */
+.nav-paginas-num {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  height: 52px; padding: 0 4px;
+  border-radius: 14px;
+  background: var(--ui-painel-2);
+  border: 1px solid var(--ui-linha);
+}
+.nav-paginas-num:focus-within {
+  background: var(--ui-acento-fraco);
+  border-color: var(--ui-acento);
+}
+.nav-paginas-atual {
+  /* Apaga a aparência de input: sem borda, sem fundo, sem spinner. É só o
+     número grande. */
+  -moz-appearance: textfield;
+  width: 100%;
+  font: 700 20px/1 'TeX Gyre Heros', Helvetica, Arial, sans-serif;
+  letter-spacing: -.01em;
+  color: var(--ui-texto);
+  text-align: center;
+  background: transparent; border: 0; padding: 0;
+}
+.nav-paginas-atual::-webkit-outer-spin-button,
+.nav-paginas-atual::-webkit-inner-spin-button {
+  -webkit-appearance: none; margin: 0;
+}
+.nav-paginas-atual:focus { outline: none; }
+.nav-paginas-atual:disabled { color: var(--ui-suave); }
+.nav-paginas-total {
+  margin-top: 2px;
+  font-size: 9.5px;
   color: var(--ui-suave);
-  font-size: 10.5px;
-  text-transform: lowercase;
   letter-spacing: .04em;
+  text-transform: lowercase;
 }
-.nav-paginas-salto {
-  display: inline-flex; align-items: center; gap: 3px;
-  padding: 0 4px;
+
+/* Separador entre o cartão e os chevrons — discreto, como na captura. */
+.nav-paginas-sep {
+  height: 1px; margin: 2px 8px;
+  background: var(--ui-linha);
+  border: 0;
 }
-.nav-paginas-salto input {
-  width: 56px; min-height: 26px;
-  font: inherit; color: var(--ui-texto);
-  background: var(--ui-painel); border: 1px solid var(--ui-linha);
-  border-radius: 999px; padding: 0 8px;
-}
-.nav-paginas-salto input:focus {
-  outline: 2px solid var(--ui-acento); outline-offset: 0;
-}
-.nav-paginas-salto button[type="submit"] {
-  background: var(--ui-acento); border-color: var(--ui-acento); color: #fff;
-  font-weight: 700;
+
+/* Chevrons redondos grandes. São os botões que o usuário mais toca. */
+.nav-paginas-btn {
+  height: 30px; padding: 0;
+  border-radius: 50%;
+  font-size: 14px; line-height: 1;
 }
 @media print {
   body { display: block; overflow: visible; background: #fff; }
@@ -681,7 +747,7 @@ textarea { resize: vertical; min-height: 4.5em; line-height: 1.45; }
   .prancha-editor [data-placeholder]:empty::before { content: '' !important; }
   .tabela-grade .tabela-celula-selecionada { outline: none; background: none; }
   .prancha-editor [data-campo] { outline: none !important; }
-  .modal, .aviso-rapido, .nav-paginas { display: none !important; }
+  .modal, .aviso-rapido, .nav-paginas, .inserter-guia, .inserter-menu { display: none !important; }
 }
 
 /* --- Projeto: chip da barra ----------------------------------------------
@@ -891,4 +957,14 @@ button.perigo:hover:not(:disabled) { background: var(--ui-erro); border-color: v
   background: var(--ui-erro);
   color: #fff;
   border-color: var(--ui-erro);
+}
+
+/* --- Dropzone de imagem na folha ------------------------------------------- */
+.area.dropzone-ativa {
+  outline: 2px dashed var(--ui-acento);
+  outline-offset: -8px;
+  background-color: rgba(198, 138, 30, 0.05);
+}
+.area.dropzone-ativa .paginas {
+  pointer-events: none;
 }

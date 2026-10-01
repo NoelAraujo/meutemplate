@@ -10,10 +10,10 @@ gestão robusta de imagens por projeto, navegação ágil e interface limpa.
 
 | Frente | Descrição | Status | Progresso |
 |---|---|---|---|
-| **Frente 1** | Gestão Avançada de Mídia & Imagens | 🚧 Em progresso | 2 / 4 |
+| **Frente 1** | Gestão Avançada de Mídia & Imagens | ✅ Concluída | 4 / 4 |
 | **Frente 2** | Barra Superior & Menus Dropdown | ⏳ Pendente | 0 / 4 |
 | **Frente 3** | Painel Esquerdo com Abas & Badges | ⏳ Pendente | 0 / 3 |
-| **Frente 4** | Inserter Inline na Folha (`+` entre blocos) | ⏳ Pendente | 0 / 2 |
+| **Frente 4** | Inserter Inline na Folha (`+` entre blocos) | ✅ Concluída | 2 / 2 |
 | **Frente 5** | Navegador Flutuante de Páginas | ✅ Concluída | 2 / 2 |
 | **Frente 6** | Inspetor Inteligente & Estatísticas | ⏳ Pendente | 0 / 3 |
 | **Frente 7** | Verificação, Testes & TeX | ⏳ Pendente | 0 / 3 |
@@ -31,15 +31,15 @@ gestão robusta de imagens por projeto, navegação ágil e interface limpa.
   - [x] Implementar rota `POST /api/imagens/limpar-orfas` em `servidor/serve.py` com autenticação `X-Artbook-Upload: 1`.
   - [x] Adicionar botão e contador no modal de projetos (`src/ui/persistencia.mjs`): *"X imagens não utilizadas (Y MB) [Limpar]"*.
   - [x] Teste automatizado de auditoria e limpeza em `testes/check-projetos.py` ou `testes/check-upload.py`.
-- [ ] **1.3 Colar imagens diretamente da área de transferência (`Ctrl+V`):**
-  - [ ] Adicionar ouvinte global de `paste` na folha (`src/app.js` ou módulo dedicado).
-  - [ ] Fazer upload automático da imagem para o projeto ativo (`POST /api/imagens`).
-  - [ ] Criar bloco `figura` logo abaixo da posição atual com a URL retornada.
-  - [ ] Exibir aviso rápido (`avisoRapido`): *"Imagem colada e salva no projeto"*.
-- [ ] **1.4 Arrastar e soltar arquivos (*Drag & Drop*):**
-  - [ ] Ouvintes de `dragover`, `dragleave` e `drop` na folha e sobre blocos `figura`.
-  - [ ] Destaque visual suave (overlay / drop zone) durante o arrasto.
-  - [ ] Upload imediato e substituição ou inserção da imagem.
+- [x] **1.3 Colar imagens diretamente da área de transferência (`Ctrl+V`):**
+  - [x] Adicionar ouvinte global de `paste` na folha (`src/app.js` ou módulo dedicado `src/ui/midia.js`).
+  - [x] Fazer upload automático da imagem para o projeto ativo (`POST /api/imagens`).
+  - [x] Criar bloco `figura` logo abaixo da posição atual com a URL retornada.
+  - [x] Exibir aviso rápido (`avisoRapido`): *"Imagem colada e salva no projeto"*.
+- [x] **1.4 Arrastar e soltar arquivos (*Drag & Drop*):**
+  - [x] Ouvintes de `dragover`, `dragleave` e `drop` na folha e sobre blocos `figura`.
+  - [x] Destaque visual suave (overlay / drop zone `.dropzone-ativa`) durante o arrasto.
+  - [x] Upload imediato e substituição ou inserção da imagem.
 
 ---
 
@@ -89,12 +89,12 @@ gestão robusta de imagens por projeto, navegação ágil e interface limpa.
 
 ## ➕ Frente 4: Inserter Inline na Folha (`+` entre Blocos)
 
-- [ ] **4.1 Linha de Inserção Sensível ao Cursor (*Hover Guide*):**
-  - [ ] Ao passar o mouse entre dois blocos na folha de papel, desenhar linha discreta com botão redondo `+` centralizado.
-- [ ] **4.2 Popover de Escolha Rápida:**
-  - [ ] Clicar no `+` abre um pequeno menu flutuante com os blocos mais comuns (Parágrafo, Seção, Código, Equação, Figura, Nota lateral).
-  - [ ] Inserir o novo bloco exatamente naquele índice do documento.
-  - [ ] Colocar o foco de digitação imediatamente no novo bloco.
+- [x] **4.1 Linha de Inserção Sensível ao Cursor (*Hover Guide*):**
+  - [x] Ao passar o mouse entre dois blocos na folha de papel, desenhar linha discreta com botão redondo `+` centralizado.
+- [x] **4.2 Popover de Escolha Rápida:**
+  - [x] Clicar no `+` abre um pequeno menu flutuante com os blocos mais comuns (Parágrafo, Seção, Código, Equação, Figura, Nota lateral).
+  - [x] Inserir o novo bloco exatamente naquele índice do documento.
+  - [x] Colocar o foco de digitação imediatamente no novo bloco.
 
 ---
 

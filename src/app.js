@@ -27,10 +27,12 @@ import { criarBarraDeFormato } from './formatar.js';
 import { criarPaleta } from './ui/palette.js';
 import { criarListasDeBlocos } from './ui/listas.js';
 import { criarInspetor } from './ui/inspetor.js';
+import { criarInserterInline } from './ui/inserter-inline.js';
 import { COLUNA, CLASSE_CSS } from './constants.js';
 import { esc } from './esc.js';
 import { gerarBib, gerarTeX, referenciasCitadas } from './exportar.js';
-import { inicializarPersistencia, agendarAutoSalvar, idProjetoAberto } from './ui/persistencia.mjs';
+import { inicializarPersistencia, agendarAutoSalvar, idProjetoAberto, avisoRapido } from './ui/persistencia.mjs';
+import { inicializarMidia } from './ui/midia.js';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -74,6 +76,7 @@ let piscada = null;
 /** Editores criados adiante, quando as funções de desenho já existem. */
 let editorMat = null;
 let editor = null;
+let inserterInline = null;
 
 // ---------------------------------------------------------------------------
 // Diagnóstico
@@ -186,6 +189,7 @@ function folioHTML(p) {
 }
 
 function desenharFolhas(paginas) {
+  inserterInline?.fechar();
   elPaginas.innerHTML = '';
   const frag = document.createDocumentFragment();
   // Documento sem bloco nenhum: o papel aparece assim mesmo, em branco. É o
@@ -660,6 +664,34 @@ editorMat = criarEditorMatematico({
   aoSelecionar: selecionarDoEditor,
 });
 
+// O guia vive fora da folha para não afetar a paginação. A posição vem do
+// bloco desenhado, mas a inserção usa a ordem real de st.doc.blocks.
+inserterInline = criarInserterInline({
+  paginas: elPaginas,
+  area: elArea,
+  blocos: () => st.doc.blocks,
+  aoAdicionar(tipo, indice) {
+    const id = st.insertBlockAt(indice, tipo, structuredClone(blocks[tipo].defaults));
+    renderizar({ inspetor: true });
+    const bloco = elPaginas.querySelector(`[data-id="${id}"][data-nome]`);
+    if (bloco) rolarAteBloco(bloco, 'auto');
+    if (tipo === 'equacao') { editorMat.abrirBloco(id); return; }
+    const campo = (tipo === 'nota-lateral'
+      ? elPaginas.querySelector(`[data-id="${id}"][data-campo="corpo"][contenteditable="true"]`)
+      : null) || elPaginas.querySelector(`[data-id="${id}"][data-campo][contenteditable="true"]`);
+    if (campo) {
+      campo.focus({ preventScroll: true });
+      const selecao = window.getSelection();
+      const faixa = document.createRange();
+      faixa.selectNodeContents(campo);
+      selecao.removeAllRanges();
+      selecao.addRange(faixa);
+    } else {
+      elInspetor.querySelector('input[data-key], textarea[data-key]')?.focus();
+    }
+  },
+});
+
 // ---------------------------------------------------------------------------
 // Zoom
 // ---------------------------------------------------------------------------
@@ -804,6 +836,15 @@ function carregarDocumento(doc) {
     status('ok', 'ok', `artbook · ${st.doc.blocks.length} bloco(s)`);
     // Inicializar UI de persistência
     await inicializarPersistencia({ getDoc, getCtx, carregar: carregarDocumento });
+    // Gestão de mídia: colar (Ctrl+V) e arrastar/soltar imagens
+    inicializarMidia({
+      area: elArea,
+      st,
+      renderizar,
+      rolarAteBloco,
+      guardarImagem,
+      avisoRapido,
+    });
   } catch (err) {
     mostrarErro(`Falha no boot: ${err && err.message || err}`);
   }
