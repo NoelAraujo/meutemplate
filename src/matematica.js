@@ -266,5 +266,10 @@ export function criarEditorMatematico({ paginas, redesenhar, aoSelecionar }) {
     posicionar(el.getBoundingClientRect());
   }
 
-  return { fechar, aberto: () => !painel.hidden, reancorar };
+  function abrirBloco(id) {
+    const el = paginas.querySelector(`[data-id="${id}"][data-campo="latex"][data-tex]`);
+    if (el) abrir(el, el.getBoundingClientRect());
+  }
+
+  return { fechar, aberto: () => !painel.hidden, reancorar, abrirBloco };
 }
