@@ -103,7 +103,7 @@ fi
 # Sem isso, o navegador pode estar lendo de cache e o navegador pode estar
 # reportando um erro de sintaxe de uma versão antiga.
 ROUTES=("index.html" "temas.html" "artbook.css" "ui.css" "app.js" "bancada.js" "bancada.mjs" \
-        "state.js" "paginar.js" "esc.js" \
+        "state.js" "paginar.js" "esc.js" "exportar.js" \
         "ui/palette.js" "ui/listas.js" "ui/inspetor.js" \
         "inline.js" "exemplo.js" "editar.js" "matematica.js" "formatar.js" "blocks/registry.js" \
         "vendor/mathlive/mathlive.mjs" "vendor/mathlive/mathlive-static.css" \

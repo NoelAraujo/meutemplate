@@ -89,6 +89,17 @@ def capturar(porta: int, interacoes: bool) -> dict:
     with sync_playwright() as p:
         navegador = p.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
         pg = navegador.new_page(viewport={'width': 1500, 'height': 1200})
+        # A exportação (.tex/.bib) sai por `baixar()`, que cria um Blob e clica
+        # num <a download>. Em vez de interceptar o download, guardamos o texto
+        # de todo Blob criado: assim o retrato compara também o ARQUIVO gerado.
+        pg.add_init_script("""
+            window.__blobs = [];
+            const OrigBlob = window.Blob;
+            window.Blob = function (partes, opcoes) {
+                window.__blobs.push({ tipo: (opcoes && opcoes.type) || '', texto: partes.join('') });
+                return new OrigBlob(partes, opcoes);
+            };
+        """)
         erros: list[str] = []
         pg.on('pageerror', lambda e: erros.append(f'pageerror: {e}'))
         pg.on('console', lambda m: erros.append(f'console.{m.type}: {m.text}')
@@ -119,7 +130,19 @@ def capturar(porta: int, interacoes: bool) -> dict:
                 }""")
                 pg.wait_for_timeout(250)
 
+        # Exportar exercita `gerarTeX`/`gerarBib`, que não mexem na tela mas
+        # produzem arquivo — e é o que o usuário baixa.
+        pg.click('#tex')
+        pg.click('#bib')
+        pg.wait_for_timeout(200)
+
         retrato = pg.evaluate(RETRATO_JS)
+        retrato['exports'] = [
+            # `x-tex` e não `tex`: "text/plain" também contém "tex".
+            {'nome': 'capitulo.tex' if 'x-tex' in b['tipo'] else 'referencias.bib',
+             'texto': b['texto']}
+            for b in pg.evaluate('() => window.__blobs')
+        ]
         retrato['erros'] = erros
         navegador.close()
     return retrato
@@ -156,6 +179,25 @@ def comparar(antes: dict, depois: dict) -> list[str]:
             f'#{painel} mudou ({len(la)} -> {len(lb)} linhas), primeira diferença na linha {i + 1}:\n'
             f'    antes:  {la[i][:220] if i < len(la) else "<sem linha>"}\n'
             f'    depois: {lb[i][:220] if i < len(lb) else "<sem linha>"}')
+
+    # Os arquivos exportados são comparados BYTE A BYTE (só o número da linha
+    # muda no relatório, para não despejar um .tex inteiro no terminal).
+    for antes_exp, depois_exp in zip(antes.get('exports') or [], depois.get('exports') or []):
+        nome = antes_exp.get('nome')
+        a, b = antes_exp.get('texto') or '', depois_exp.get('texto') or ''
+        if a == b:
+            continue
+        la, lb = a.split('\n'), b.split('\n')
+        i = next((k for k in range(max(len(la), len(lb))) if la[k:k + 1] != lb[k:k + 1]), 0)
+        problemas.append(
+            f'{nome} mudou ({len(a)} -> {len(b)} bytes), primeira diferença na linha {i + 1}:\n'
+            f'    antes:  {la[i][:220] if i < len(la) else "<sem linha>"}\n'
+            f'    depois: {lb[i][:220] if i < len(lb) else "<sem linha>"}')
+
+    n_antes = len(antes.get('exports') or [])
+    n_depois = len(depois.get('exports') or [])
+    if n_antes != n_depois:
+        problemas.append(f'exportações: {n_antes} antes, {n_depois} depois')
     return problemas
 
 

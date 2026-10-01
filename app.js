@@ -27,9 +27,9 @@ import { criarBarraDeFormato } from './formatar.js';
 import { criarPaleta } from './ui/palette.js';
 import { criarListasDeBlocos } from './ui/listas.js';
 import { criarInspetor } from './ui/inspetor.js';
-import { bibtexDe, chavesCitadas, chaveDeOrdem } from './bibliografia.js';
 import { COLUNA, CLASSE_CSS } from './constants.js';
 import { esc } from './esc.js';
+import { gerarBib, gerarTeX, referenciasCitadas } from './exportar.js';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -283,7 +283,7 @@ function desenharPainelReferencias() {
   painel.hidden = total === 0;
   if (!total) return;
   $('#refs-todas').checked = !!st.doc.nocite;
-  const citadas = referenciasCitadas().length;
+  const citadas = referenciasCitadas(st.doc).length;
   let texto;
   if (st.doc.nocite) {
     texto = `${total} referência(s), todas listadas (<code>\\nocite{*}</code>).`;
@@ -348,7 +348,7 @@ const listas = criarListasDeBlocos({
   elLista,
   elListaRefs,
   numeros: () => estadoDaTela.numeros,
-  referenciasCitadas,
+  referenciasCitadas: () => referenciasCitadas(st.doc),
   redesenhar: (opts) => renderizar(opts),
   destacar: (id) => destacarNaFolha(id),
 });
@@ -709,96 +709,14 @@ function baixar(nome, texto, tipo) {
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 
-$('#tex').addEventListener('click', () => baixar('capitulo.tex', gerarTeX(), 'text/x-tex'));
+$('#tex').addEventListener('click', () => baixar('capitulo.tex', gerarTeX(st.doc, estadoDaTela.numeros), 'text/x-tex'));
 
 // O .bib anda junto com o .tex: `\cite{}` só resolve com o arquivo ao lado.
-$('#bib').addEventListener('click', () => baixar('referencias.bib', gerarBib(), 'text/plain'));
+$('#bib').addEventListener('click', () => baixar('referencias.bib', gerarBib(st.doc), 'text/plain'));
 
-/**
- * Referências que entram na lista, na ordem alfabética da ABNT: as citadas e,
- * com `\nocite{*}`, todas as declaradas.
- */
-function referenciasCitadas() {
-  const refs = st.doc.blocks.filter((b) => b.tipo === 'referencia').map((b) => ({ ...b.dados, id: b.id }));
-  const citadas = new Set(chavesCitadas(st.doc.blocks
-    .filter((b) => b.tipo !== 'referencia')
-    .flatMap((b) => Object.values(b.dados).filter((v) => typeof v === 'string'))));
-  return refs
-    .filter((r) => st.doc.nocite || citadas.has(String(r.chave || '').trim()))
-    .sort((a, b) => chaveDeOrdem(a).localeCompare(chaveDeOrdem(b), 'pt-BR'));
-}
+// A exportação (.tex e .bib) fica em `exportar.js`: lá ela não toca no DOM,
+// então o arquivo gerado pode ser testado no Node (exportar.test.mjs).
 
-function gerarBib() {
-  return bibtexDe(referenciasCitadas());
-}
-
-/** Monta o .tex com a MESMA estrutura do .cls: gridstart/…/gridmid/…/gridend. */
-function gerarTeX() {
-  const ctx = { numeros: estadoDaTela.numeros };
-  const partes = [];
-  let capitulo = null;
-  // A grade (\gridstart...\gridend) cerca o corpo do capítulo nas duas colunas.
-  // A prancha fecha a grade: seu ambiente precisa ser composto fora do
-  // paracol e entra na fila de paginas da classe.
-  const fecharCapitulo = () => {
-    if (!capitulo) return;
-    const vazio = !capitulo.nota.length && !capitulo.texto.length;
-    if (!vazio) {
-      if (capitulo.nota.length) partes.push('\\gridstart', ...capitulo.nota);
-      else partes.push('\\gridstart');
-      partes.push('\\gridmid', ...capitulo.texto, '\\gridend', '');
-    }
-    capitulo = null;
-  };
-  for (const b of st.doc.blocks) {
-    const def = blocks[b.tipo];
-    if (!def) continue;
-    if (b.tipo === 'capitulo') {
-      fecharCapitulo();
-      partes.push(def.toTeX(b, ctx), '');
-      capitulo = { nota: [], texto: [] };
-      continue;
-    }
-    if (def.foraDaGrade) {
-      fecharCapitulo();
-      partes.push(def.toTeX(b, ctx), '');
-      continue;
-    }
-    if (!capitulo) capitulo = { nota: [], texto: [] };
-    const col = b.coluna || def.colunaPadrao;
-    (col === COLUNA.NOTA ? capitulo.nota : capitulo.texto).push(def.toTeX(b, ctx), '');
-  }
-  fecharCapitulo();
-  const refs = referenciasCitadas();
-  const fim = refs.length
-    ? `${st.doc.nocite ? '\\nocite{*}\n' : ''}`
-      + `\n% Só entram na lista as obras citadas com \\cite{}. O arquivo\n`
-      + `% referencias.bib tem de estar ao lado deste .tex.\n`
-      + `\\referencias{referencias}\n`
-    : '';
-  // A classe enfileira pranchas para o próximo shipout. Se o documento contém
-  // apenas pranchas, não há página de texto que dispare a fila; descarregá-la
-  // aqui permite exportar uma prancha isolada sem criar uma folha em branco.
-  const descarregarPranchas = st.doc.blocks.some((b) => b.tipo === 'prancha')
-    ? '\n\\clearpage\n\\makeatletter\n'
-      + '\\ifx\\prancha@pendentes\\@empty\\else\n'
-      + '  \\global\\prancha@emitindotrue\n'
-      + '  \\let\\reserved@a\\prancha@pendentes\n'
-      + '  \\global\\let\\prancha@pendentes\\@empty\n'
-      + '  \\reserved@a\n'
-      + '  \\global\\prancha@emitindofalse\n'
-      + '\\fi\n\\makeatother\n'
-    : '';
-  return '% Gerado pelo editor web/ do projeto. Compila com artbook.cls.\n'
-    + '\\documentclass{artbook}\n'
-    + (st.doc.blocks.some((b) => b.tipo === 'tabela') ? '\\usepackage{array}\n\\usepackage{seqsplit}\n' : '')
-    + (st.doc.blocks.some((b) => b.tipo === 'tabela' && b.dados.listrada)
-      ? '\\usepackage{colortbl}\n' : '')
-    + '\n\\begin{document}\n\n'
-    + partes.join('\n')
-    + fim + descarregarPranchas
-    + '\n\\end{document}\n';
-}
 
 // ---------------------------------------------------------------------------
 // Teclado

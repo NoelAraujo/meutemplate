@@ -152,8 +152,28 @@ que passavam `null` como último argumento). Isso também alivia o item 1.
 
 **Situação:**
 - ✅ `paginar()` — 327 → 21 linhas (Fase 3a). Maior função do arquivo agora tem 97.
-- ✅ `app.js` — 1059 → 845 linhas, com `ui/palette.js`, `ui/listas.js` e `ui/inspetor.js` (Fase 3b).
-- ⏳ Falta quebrar `gerarTeX` (88 linhas) e `marcarCelulasTabela` (77).
+- ✅ `app.js` — 1059 → 777 linhas, com `ui/palette.js`, `ui/listas.js`, `ui/inspetor.js` (Fase 3b) e `exportar.js` (3c).
+- ✅ `gerarTeX` (88 linhas) — Fase 3c, ver abaixo.
+- ⏳ `marcarCelulasTabela` (77 linhas) — pendente.
+
+#### Fase 3c: exportação (✅ COMPLETADA)
+
+`referenciasCitadas`, `gerarBib` e `gerarTeX` saíram do `app.js` para
+`exportar.js`, e `gerarTeX` foi quebrada em `preambulo`, `corpo`,
+`rodapeDeReferencias` e `descargaDePranchas`.
+
+O ganho não é só o tamanho: **exportação não toca no DOM**, então podia — e
+agora pode — ser testada no Node. Antes disso ela era intestável, porque o
+documento vinha de `st.doc` (estado de módulo) e o código morava no arquivo que
+o Node não consegue carregar. Agora o documento entra por PARÂMETRO.
+
+**Verificação:** o `retrato-app.py` passou a capturar também os arquivos
+exportados (um `add_init_script` guarda o texto de todo `Blob` criado) e os
+compara BYTE A BYTE. O `.tex` de 8099 bytes e o `.bib` de 304 bytes saíram
+idênticos depois da mudança. Mais `exportar.test.mjs` (9 testes): a saída
+inteira de um documento mínimo, os pacotes de tabela, a grade por capítulo,
+a página de Referências, o `\nocite{*}` e a descarga de pranchas.
+
 
 **Solução proposta:**
 - Extrair módulos separados:
