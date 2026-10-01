@@ -45,13 +45,27 @@ const elPaginas  = $('#paginas');
 const elVazio    = $('#vazio');
 const elArea     = $('.area');
 
-let numerosAtuais = new Map();
-// número da nota de rodapé -> { texto, id do bloco, campo, índice dentro do
-// campo }. Preenchido a cada desenho; é o que permite editar a nota no pé da
-// página e gravar de volta no `~...~` certo do texto.
-let notasInfo = new Map();
-/** etiqueta -> { tipo, nome, numero }: as etiquetas \label{} do documento. */
-let rotulosAtuais = new Map();
+/**
+ * O que a ÚLTIMA renderização decidiu e os painéis leem depois.
+ *
+ * Os três andam juntos porque descrevem o mesmo desenho: a numeração dos blocos,
+ * as etiquetas `\label{}` e o mapa das notas de rodapé. Eram três `let` soltos
+ * atualizados em dois lugares diferentes (`renderizar` e `desenharFolhas`), e
+ * uma atualização parcial deixaria a lista numerando por uma paginação e o
+ * inspetor mostrando as etiquetas de outra. Como valor único, troca-se de uma vez.
+ */
+const estadoDaTela = {
+  numeros: new Map(),
+  /**
+   * número da nota -> { texto, id do bloco, campo, índice dentro do campo }.
+   * É o que permite editar a nota no pé da página e gravar de volta no `~...~`
+   * certo do texto.
+   */
+  notas: new Map(),
+  /** etiqueta -> { tipo, nome, numero }: as etiquetas `\label{}` do documento. */
+  rotulos: new Map(),
+};
+
 /** Célula escolhida; os botões de estrutura atuam nessa posição. */
 let celulaTabela = null;
 /** Bloco que está piscando na folha: { id, ate } (ver `pintarPiscada`). */
@@ -138,8 +152,8 @@ function renderizar({ inspetor = false } = {}) {
     if (inspetor) inspetorUI.desenhar();
     return;
   }
-  numerosAtuais = resultado.numeros;
-  rotulosAtuais = resultado.rotulos || new Map();
+  estadoDaTela.numeros = resultado.numeros;
+  estadoDaTela.rotulos = resultado.rotulos || new Map();
   if (resultado.avisos.length) console.warn('[artbook]', ...resultado.avisos);
   // Gancho de depuração: o comparar.py e o console do navegador leem daqui o
   // que o paginador decidiu (alturas medidas, vãos, capacidade de cada folha).
@@ -219,7 +233,7 @@ function desenharFolhas(paginas) {
       papel.appendChild(aviso);
     }
   }
-  notasInfo = colherNotas(lista);
+  estadoDaTela.notas = colherNotas(lista);
   marcarSelecao();
   pintarPiscada();          // o desenho trocou os nós: a piscada precisa voltar
 
@@ -333,7 +347,7 @@ function preencherColuna(coluna, dados) {
 const listas = criarListasDeBlocos({
   elLista,
   elListaRefs,
-  numeros: () => numerosAtuais,
+  numeros: () => estadoDaTela.numeros,
   referenciasCitadas,
   redesenhar: (opts) => renderizar(opts),
   destacar: (id) => destacarNaFolha(id),
@@ -588,7 +602,7 @@ function selecionarDoEditor(id) {
 // `ui/inspetor.js`. Aqui se ligam as pontas que são do app.
 const inspetorUI = criarInspetor({
   elInspetor,
-  rotulos: () => rotulosAtuais,
+  rotulos: () => estadoDaTela.rotulos,
   agendar,
   redesenhar: (opts) => renderizar(opts),
   aoEscolherImagem,
@@ -628,7 +642,7 @@ elLiteral.addEventListener('click', () => {
 editor = criarEditor({
   paginas: elPaginas,
   redesenhar: () => renderizar(),
-  notas: () => notasInfo,
+  notas: () => estadoDaTela.notas,
   aoSelecionar: selecionarDoEditor,
 });
 
@@ -720,7 +734,7 @@ function gerarBib() {
 
 /** Monta o .tex com a MESMA estrutura do .cls: gridstart/…/gridmid/…/gridend. */
 function gerarTeX() {
-  const ctx = { numeros: numerosAtuais };
+  const ctx = { numeros: estadoDaTela.numeros };
   const partes = [];
   let capitulo = null;
   // A grade (\gridstart...\gridend) cerca o corpo do capítulo nas duas colunas.

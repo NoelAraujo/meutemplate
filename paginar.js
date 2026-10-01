@@ -66,42 +66,67 @@ export function medidas() {
 // ---------------------------------------------------------------------------
 // Medidor
 // ---------------------------------------------------------------------------
-let _medidor = null;
-const _cacheMedidas = new Map();
 
-function medidorEl() {
-  if (!_medidor) {
-    _medidor = document.getElementById('medidor');
-    if (!_medidor) {
-      _medidor = document.createElement('div');
-      _medidor.id = 'medidor';
-      document.body.appendChild(_medidor);
+/**
+ * O `#medidor` invisível e o cache de alturas — uma coisa só.
+ *
+ * Medir é a operação mais cara do paginador (força layout no navegador), então
+ * o cache por `largura|html` é o que torna viável paginar um documento grande.
+ * Elemento e cache andam juntos: o cache descreve o que foi medido COM A FONTE
+ * ATUAL, e é por isso que trocar de fonte exige esquecê-lo (`limpar`).
+ *
+ * Era um par de variáveis soltas no módulo (`_medidor`, `_cacheMedidas`); virou
+ * instância para que o estado e as operações sobre ele fiquem no mesmo lugar.
+ */
+class Medidor {
+  #el = null;
+  #cache = new Map();
+
+  #elemento() {
+    if (this.#el) return this.#el;
+    this.#el = document.getElementById('medidor');
+    if (!this.#el) {
+      this.#el = document.createElement('div');
+      this.#el.id = 'medidor';
+      document.body.appendChild(this.#el);
     }
+    return this.#el;
   }
-  return _medidor;
+
+  /**
+   * Altura (px) de um HTML na largura de uma coluna.
+   * @returns {{altura:number, largura:number}}
+   */
+  medir(html, larguraPx) {
+    const chave = `${larguraPx.toFixed(3)}|${html}`;
+    const guardado = this.#cache.get(chave);
+    if (guardado != null) return guardado;
+    const m = this.#elemento();
+    m.style.width = `${larguraPx}px`;
+    m.innerHTML = html;
+    const el = m.firstElementChild;
+    const altura = el ? el.getBoundingClientRect().height : 0;
+    m.innerHTML = '';
+    const medida = { altura, largura: larguraPx };
+    if (this.#cache.size > 4000) this.#cache.clear();
+    this.#cache.set(chave, medida);
+    return medida;
+  }
+
+  /** Esquece as alturas medidas (a fonte ou o CSS mudou). */
+  limpar() { this.#cache.clear(); }
 }
+
+const medidor = new Medidor();
 
 /**
  * Altura (px) de um HTML na largura de uma coluna.
  * @returns {{altura:number, largura:number}}
  */
-export function medir(html, larguraPx) {
-  const chave = `${larguraPx.toFixed(3)}|${html}`;
-  const guardado = _cacheMedidas.get(chave);
-  if (guardado != null) return guardado;
-  const m = medidorEl();
-  m.style.width = `${larguraPx}px`;
-  m.innerHTML = html;
-  const el = m.firstElementChild;
-  const altura = el ? el.getBoundingClientRect().height : 0;
-  m.innerHTML = '';
-  const medida = { altura, largura: larguraPx };
-  if (_cacheMedidas.size > 4000) _cacheMedidas.clear();
-  _cacheMedidas.set(chave, medida);
-  return medida;
-}
+export function medir(html, larguraPx) { return medidor.medir(html, larguraPx); }
 
-export function limparCacheDeMedidas() { _cacheMedidas.clear(); }
+/** Esquece as alturas medidas — obrigatório depois de trocar a fonte. */
+export function limparCacheDeMedidas() { medidor.limpar(); }
 
 // ---------------------------------------------------------------------------
 // Fatias: pedaços colocáveis de um bloco

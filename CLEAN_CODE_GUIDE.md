@@ -325,10 +325,43 @@ da aula 01, regras de fólio, e a garantia de que nenhum bloco nem nota
 desaparece da paginação. `web/test-dom.mjs` centraliza o DOM falso (medida
 determinística a partir do `artbook.css`, com ou sem medidas fixadas).
 
-### Fase 4: Encapsulamento
-- [ ] Criar `PaginationState` class
-- [ ] Criar `EditorState` class
-- [ ] Mover variáveis globais para classes
+### Fase 4: Encapsulamento (✅ COMPLETADA — com correção do diagnóstico)
+
+**Correção do diagnóstico:** as variáveis apontadas como "globais" nunca foram
+globais. São `let` de MÓDULO, que em ESM já é escopo privado — nada vazava para
+`window`. O problema real era outro: três variáveis que descrevem o MESMO
+desenho, atualizadas em dois lugares diferentes.
+
+- [x] `Medidor` (paginar.js) — o `#medidor` e o cache de alturas viraram uma
+      instância com campos privados (`#el`, `#cache`), em vez de duas variáveis
+      soltas no módulo. `medir()` e `limparCacheDeMedidas()` continuam sendo a
+      superfície pública, agora delegando à instância.
+- [x] `estadoDaTela` (app.js) — numeração, etiquetas e mapa das notas andam
+      juntas porque descrevem o mesmo desenho; viraram UM valor, trocado de uma
+      vez em vez de três `let` atualizados em dois lugares (o risco concreto era
+      a lista numerar por uma paginação e o inspetor mostrar etiquetas de outra).
+- [ ] `PaginationState` / `EditorState` como classes separadas — não feitos, ver abaixo
+
+**Por que não criei as classes com os nomes do guia:**
+
+- O projeto usa FÁBRICAS em toda a camada de interface (`criarPaleta`,
+  `criarListasDeBlocos`, `criarInspetor`, `criarEditor`). O próprio guia oferece
+  "Usar padrão Module com estado interno" como alternativa — foi o caminho
+  seguido, para não conviver com dois idiomas no mesmo código.
+- `celulaTabela`, `piscada`, `editor` e `editorMat` **não** foram agrupados.
+  Juntar variáveis sem relação num objeto chamado "Estado" não é encapsular: é
+  trocar quatro nomes claros por um nome vago mais quatro campos. Cada uma segue
+  um `let` de módulo com comentário dizendo o que guarda.
+
+**Como o acoplamento apareceu:** ao montar o teste diferencial da Fase 3a, o
+cache de medidas produziu uma divergência FALSA entre as duas implementações —
+ele era global ao módulo e não sabia da escala de entrelinha, então alturas
+medidas num cenário vazaram para o seguinte, e os dois módulos limpavam o cache
+em momentos diferentes. Com um dono único e campos privados, esse tipo de
+acoplamento fica à vista em vez de escondido.
+
+**Verificação:** os 39 testes de paginação (que exercitam o `Medidor` em todo
+corte), o `check.sh` e o retrato estrutural — todos idênticos.
 
 ### Fase 5: Reduzir Nesting (⏳ parcial)
 - [x] Usar lookup table na cadeia de condicionais mais longa (`numerarBlocos`)
