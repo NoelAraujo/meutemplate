@@ -1,0 +1,48 @@
+// filepath: web/blocks/prancha.mjs
+// ============================================================================
+// LINHAS DA PRANCHA — criação e normalização de blocos prancha.
+//
+// Módulo PURO (sem DOM nem MathLive) de propósito: a persistência precisa
+// normalizar pranchas antigas ao migrar projetos, e isso só é testável no
+// Node se o código não depender do registry (que importa matematica.js ->
+// MathLive -> HTMLElement, indisponível fora do navegador).
+// ============================================================================
+
+/** O crédito padrão do `.cls` (`\sidecaptioncredit` l.376, `\codigocredit`
+ *  l.462): é este texto que o autor troca ou apaga. */
+export const PADRAO_CREDITO = 'Autoria Própria';
+
+/** Cria uma linha com duas células ou uma célula só. */
+export function novaLinhaPrancha(tipo = 'par') {
+  return {
+    id: 'l' + Math.random().toString(36).slice(2, 10),
+    figura: tipo === 'codigo' ? null : {
+      imagem: '', figuraLargura: '1', legendaFigura: '', credito: PADRAO_CREDITO,
+    },
+    codigo: tipo === 'figura' ? null : {
+      linguagem: 'Julia', codigo: '', creditoPrograma: PADRAO_CREDITO,
+    },
+  };
+}
+
+/** Documentos salvos antes da edição por linhas continuam editáveis. */
+export function normalizarPrancha(b) {
+  if (b.tipo !== 'prancha' || Array.isArray(b.dados.linhas)) return b;
+  const d = b.dados;
+  const temCodigoAntigo = !!String(d.codigo || '').trim();
+  const linha = novaLinhaPrancha(temCodigoAntigo ? 'par' : 'figura');
+  linha.figura = !temCodigoAntigo || String(d.imagem || '').trim()
+    || String(d.legendaFigura || '').trim()
+    ? {
+      imagem: d.imagem || '', figuraLargura: d.figuraLargura || '1',
+      legendaFigura: d.legendaFigura || '', credito: d.credito ?? PADRAO_CREDITO,
+    } : null;
+  if (linha.codigo) linha.codigo = {
+    linguagem: d.linguagem || 'Julia', codigo: d.codigo || '',
+    creditoPrograma: d.creditoPrograma ?? PADRAO_CREDITO,
+  };
+  d.linhas = [linha];
+  d.tema = temCodigoAntigo ? 'escuro' : 'claro';
+  d.mostrarTitulo = !!String(d.numero || d.titulo || '').trim();
+  return b;
+}

@@ -48,6 +48,10 @@ rm -rf "$TMPD"
 if ! node "$WEB/blocks/tabela.test.mjs"; then
     fail=1
 fi
+# Formato do projeto (projeto.json): serialização, validação, migração e reabertura
+if ! node "$WEB/projeto.test.mjs"; then
+    fail=1
+fi
 
 # 2) imports -------------------------------------------------------------
 blue "[2/4] Imports resolvem para arquivos existentes"
@@ -93,7 +97,7 @@ fi
 # Confirma que o que o servidor entrega tem o MESMO SHA256 do disco.
 # Sem isso, o navegador pode estar lendo de cache e o navegador pode estar
 # reportando um erro de sintaxe de uma versão antiga.
-ROUTES=("index.html" "artbook.css" "ui.css" "app.js" "state.js" "paginar.js" \
+ROUTES=("index.html" "temas.html" "artbook.css" "ui.css" "app.js" "state.js" "paginar.js" \
         "inline.js" "exemplo.js" "editar.js" "matematica.js" "formatar.js" "blocks/registry.js" \
         "vendor/mathlive/mathlive.mjs" "vendor/mathlive/mathlive-static.css" \
         "vendor/sortable/sortable.esm.js" \

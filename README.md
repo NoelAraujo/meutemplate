@@ -106,6 +106,7 @@ implementação:
 | `index.html` | Bancada: barra, paleta, lista de blocos, folha, inspetor |
 | `artbook.css` | **O livro**: fontes, papel, grade, fólio, tipos. Só papel |
 | `ui.css` | **A bancada**: painéis, botões, zoom, medidor, estilos de impressão |
+| `temas.html` | Mockup de **três temas da bancada** (só CSS): comparação lado a lado, sem tocar no livro |
 | `state.js` | Blocos, seleção, desfazer/refazer, `localStorage` |
 | `inline.js` | Sintaxe inline do texto (negrito, itálico, código, `keyterm`, nota, equação) e os dois modos de espaço |
 | `paginar.js` | Mede cada bloco e distribui em folhas de 240mm (o motor) |
@@ -123,6 +124,76 @@ implementação:
 | `serve.py` | Servidor local anti-cache, com a rota `/fonts/` |
 | `check.sh` | Sintaxe ESM, testes unitários da tabela, imports, HTML, CSS e rotas |
 | `comparar.py` | Comparação visual contra o `main.pdf` (lado a lado e sobreposição) |
+
+### Temas da bancada
+
+`temas.html` é uma página **independente** (não carrega o `app.js`) com a mesma
+bancada desenhada três vezes: *Editorial claro*, *Bancada escura* e *Prancheta
+técnica*. A folha lá dentro é HTML de verdade, copiado do editor, e não muda em
+nenhum dos três — o que muda é o chrome em volta.
+
+O que o mockup propõe, além da cor:
+
+- `--ui-controle` (27px) como altura única de botão, campo e linha da lista;
+- ritmo vertical de 8px nos painéis, com `h2` sublinhado em vez de margens soltas;
+- paleta com `gap` no contêiner, não `margin-bottom` em cada botão;
+- linha selecionada com barra de acento à esquerda, que funciona em fundo claro e escuro;
+- separador entre os grupos da barra do topo;
+- sombra da folha em variável (`--ui-sombra-papel`), declarada no `ui.css` e removida na impressão;
+- o texto da bancada usando `--ui-texto`. Hoje o `body` do `ui.css` usa
+  `var(--ink, …)`, que é a tinta do **livro**: num tema escuro o rótulo dos blocos
+  fica ilegível.
+
+A marca da linha selecionada é escolha à parte, com sete opções na barra de
+baixo do topo (e uma galeria com as sete paradas, lado a lado):
+
+| # | Realce | Como é |
+|---|---|---|
+| 1 | barra reta | `box-shadow` com `inset` e canto **reto** do lado da barra |
+| 2 | cápsula solta | barrinha arredondada fora da linha, no respiro do painel |
+| 3 | só fundo | sem barra: fundo tingido e o nome do bloco em acento |
+| 4 | contorno | borda de acento, sem fundo |
+| 5 | número aceso | fundo tingido e o número da linha em acento |
+| 6 | lavado | gradiente do acento até o transparente, tipo marca-texto |
+| 7 | número + contorno | contorno de acento com o número da linha aceso, sem fundo |
+
+A antiga era a 1 com o canto arredondado: o `inset` herda a curva do
+`border-radius` e a barra sai torta.
+
+Para adotar um tema: copiar o bloco `[data-tema="x"]` e o bloco "bancada nova" do
+`temas.html` para o `:root` e para as regras correspondentes do `ui.css`. O HTML
+não muda — os dois lados usam as mesmas classes.
+
+#### O inspetor (lado direito)
+
+Medido no editor de hoje, numa janela de 1500x1000 (o painel tem 954px de
+altura): um bloco **Código** pede 690px de inspetor; um **Parágrafo**, que não
+tem campo nenhum, pede 147px — e 92px desses 147 são dois textos fixos que se
+repetem em **todo** bloco ("o texto é editado na folha" e a legenda de marcação
+inline). Ou seja: o painel quase nunca enche, fica 87% vazio no caso comum, e
+mesmo assim come 312px de largura o tempo todo.
+
+A seção "Lado direito: seis arranjos" do `temas.html` mostra o mesmo bloco em
+seis arranjos, com a altura de conteúdo medida em cada um:
+
+| # | Arranjo | Conteúdo | Efeito |
+|---|---|---|---|
+| 0a | hoje · Código | 602px | rola 274px num painel de 954px |
+| 0b | hoje · Parágrafo | 125px | 92px são ajuda; 87% do painel vazio |
+| 1 | ajuda fora do fluxo (`title` + `?`) | 461px | −23% |
+| 2 | rótulo à esquerda, painel de 248px | 339px | −44%, e a folha ganha 64px |
+| 3 | seções dobráveis (`<details>`) | 395px | −34%; rende mais em bloco de 10 campos |
+| 4 | recolhível (tira de 46px) | — | a folha ganha 266px com o painel fechado |
+| 5 | barra de propriedades embaixo | 157px | o lado direito inteiro volta: +312px |
+
+Os dois textos fixos são os primeiros candidatos a sair: os dois valem uma vez,
+não uma vez por bloco. O lugar natural deles é um `?` na barra do topo.
+
+A barra **Arranjo do lado direito** aplica o arranjo escolhido nos três temas ao
+mesmo tempo, na janela inteira — é o teste que mostra a folha ganhando largura
+(770px com o painel de hoje, 846px no arranjo 2, 1048px no 4, 1094px no 5). O
+arranjo 3 abre e fecha os grupos de verdade (`<details>`), e o 4 tem o `‹` / `›`
+funcionando: são `<label>` de um checkbox escondido, então nada de JavaScript.
 
 ### Como a paginação funciona
 
