@@ -80,6 +80,38 @@ export function analisar(texto, contador = { prox: 1 }, contadorMat = { prox: 0 
   };
 }
 
+/** Até que profundidade a marcação inline é re-escaneada (`**` dentro de `*`…). */
+const LIMITE_DE_PROFUNDIDADE = 4;
+
+/**
+ * O que fazer com o MIOLO de um delimitador, conforme o tipo da marca.
+ *
+ * Três destinos possíveis: nota de rodapé, equação, ou um trecho que desce um
+ * nível (ou vira texto, no limite de profundidade). Cada caso RETORNA em vez de
+ * encadear `else if` — antes isso era uma cadeia de quatro ramos dentro do laço
+ * de `varrer`, que já tem o seu próprio fluxo de `continue`/`break`.
+ */
+function emitirMiolo({ dentro, marca, marcas, saida, contador, contadorMat, prof }) {
+  if (marca.fn) {
+    saida.push({ fn: contador.prox++, nota: dentro });
+    return;
+  }
+  if (marca.mat) {
+    // `$...$` vazio não conta: é assim que o parser e o `trocarMatematica`
+    // ficam de acordo sobre qual equação é a de índice n.
+    if (dentro.length) {
+      saida.push({ mat: contadorMat.prox, tex: dentro.trim(), exibicao: !!marca.exibicao });
+      contadorMat.prox += 1;
+    }
+    return;
+  }
+  if (prof < LIMITE_DE_PROFUNDIDADE) {
+    varrer(dentro, { ...marcas, ...marca }, saida, contador, contadorMat, prof + 1);
+    return;
+  }
+  saida.push({ txt: dentro, ...marcas, ...marca });
+}
+
 function varrer(txt, marcas, saida, contador, contadorMat, prof) {
   let i = 0;
   let buffer = '';
@@ -120,20 +152,7 @@ function varrer(txt, marcas, saida, contador, contadorMat, prof) {
       if (fim <= i + delim.length) continue;
       const dentro = txt.slice(i + delim.length, fim);
       despejar();
-      if (marca.fn) {
-        saida.push({ fn: contador.prox++, nota: dentro });
-      } else if (marca.mat) {
-        // `$...$` vazio não conta: é assim que o parser e o `trocarMatematica`
-        // ficam de acordo sobre qual equação é a de índice n.
-        if (dentro.length) {
-          saida.push({ mat: contadorMat.prox, tex: dentro.trim(), exibicao: !!marca.exibicao });
-          contadorMat.prox += 1;
-        }
-      } else if (prof < 4) {
-        varrer(dentro, { ...marcas, ...marca }, saida, contador, contadorMat, prof + 1);
-      } else {
-        saida.push({ txt: dentro, ...marcas, ...marca });
-      }
+      emitirMiolo({ dentro, marca, marcas, saida, contador, contadorMat, prof });
       i = fim + delim.length;
       casou = true;
       break;

@@ -402,12 +402,14 @@ acoplamento fica à vista em vez de escondido.
 **Verificação:** os 39 testes de paginação (que exercitam o `Medidor` em todo
 corte), o `check.sh` e o retrato estrutural — todos idênticos.
 
-### Fase 5: Reduzir Nesting (⏳ parcial)
-- [x] Usar lookup table na cadeia de condicionais mais longa (`numerarBlocos`)
+### Fase 5: Reduzir Nesting (✅ COMPLETADA)
+- [x] Lookup table na cadeia de condicionais mais longa (`numerarBlocos`)
 - [x] Early return onde a condição era um `if/else` de duas pontas (`equacao`)
-- [ ] Nesting dos laços de coleta (`colherNotas`, 4 níveis) — ver nota abaixo
+- [x] Early return na cadeia de quatro ramos dentro do laço de `varrer`
+- [x] O `4` mágico do limite de profundidade virou `LIMITE_DE_PROFUNDIDADE`
+- [ ] Laços de coleta de `colherNotas` (4 níveis) — ver nota abaixo
 
-Em `numerarBlocos`, sete `else if` sobre `b.tipo` viraram uma tabela
+**`numerarBlocos`:** sete `else if` sobre `b.tipo` viraram uma tabela
 `numeradores[tipo](bloco)`. Acrescentar um tipo numerado passou a ser uma
 entrada na tabela, sem tocar no laço. Os contadores saíram de seis `let` soltos
 para um objeto `contagem`, e a equação não numerada virou early return.
@@ -416,11 +418,20 @@ Verificação: teste novo e direto da numeração em `paginar.documento.test.mjs
 capítulos com e sem prefixo, seções, figuras/programas/tabelas/equações, as
 chaves compostas da prancha (`id:linha:figura`) e a equação sem número.
 
+**`varrer` (inline.js):** o destino do miolo de um delimitador — nota de rodapé,
+equação, descer um nível, ou virar texto — era uma cadeia de quatro ramos DENTRO
+de um laço que já tem o seu próprio fluxo de `continue`/`break`, o que obrigava a
+ler duas máquinas de controle ao mesmo tempo. Virou `emitirMiolo()`, com um
+`return` por caso e o limite de profundidade nomeado.
+
+Verificação: é o trecho mais exercitado do projeto — os 39 testes de paginação e
+o retrato (tela e arquivos exportados) passam por ele. Idênticos.
+
 **Por que `colherNotas` ficou como está:** o aninhamento (páginas → coluna →
 fatia → nota) é o formato dos dados, não uma condição mal escrita — aplainar
 esconderia isso. E o resultado dela (`notasInfo`) alimenta a edição de nota no
-pé da página, que o `retrato-app.py` não exercita; sem verificação, o ganho não
-paga o risco.
+pé da página, que o `retrato-app.py` ainda não exercita; sem verificação, o
+ganho não paga o risco.
 
 ### Fase 6: Parameter Sprawl (✅ COMPLETADA)
 - [x] `fatiaDePalavras`, `fatiaDeLinhas`, `fatiaDeItens` → options object
