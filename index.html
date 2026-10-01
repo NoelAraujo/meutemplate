@@ -36,6 +36,8 @@
       <button id="zoom-ajustar" title="Encaixar a largura da janela">encaixar</button>
     </div>
     <div class="grupo">
+      <button id="tema" type="button" aria-pressed="false"
+              title="Bancada escura: chrome grafite, a folha como única coisa clara da tela">escuro</button>
       <button id="exemplo" title="Carrega a Aula 01 (para comparar com o main.pdf)">exemplo</button>
       <button id="tex" title="Baixa o .tex dos blocos atuais">.tex</button>
       <button id="bib" title="Baixa o referencias.bib das entradas de Referência (para compilar com o abntex2cite)">.bib</button>
@@ -84,7 +86,22 @@
     </section>
 
     <aside class="painel painel-dir">
-      <h2>Editar bloco</h2>
+      <h2>Editar bloco
+        <button id="recolher-painel" class="recolher-painel" type="button"
+                aria-expanded="true" aria-controls="inspetor"
+                title="Recolher o painel (a folha ganha a largura)">›</button>
+      </h2>
+      <!-- Recolhido, o painel vira este trilho. Ele fica DENTRO do painel para
+           o `#inspetor` não mudar de lugar no DOM; quem mostra um ou outro é o
+           `data-painel` do <html> (ver ui.css). O rótulo do bloco é preenchido
+           pelo bancada.js a partir da lista da esquerda. -->
+      <div class="trilho" id="trilho">
+        <button id="abrir-painel" class="abrir-painel" type="button"
+                aria-expanded="true" aria-controls="inspetor"
+                title="Abrir o painel de propriedades">‹</button>
+        <div class="marca-bloco" id="trilho-marca"></div>
+        <div class="rotulo-vertical" id="trilho-rotulo"></div>
+      </div>
       <div id="inspetor"></div>
     </aside>
   </main>
@@ -123,6 +140,9 @@
   <!-- O medidor do paginador: fica fora da tela, nunca é escalado. -->
   <div id="medidor"></div>
 
+  <!-- A bancada (tema e painel) é independente do documento: um módulo só
+       para ela, carregado ao lado do app.js. -->
+  <script type="module" src="bancada.js"></script>
   <script type="module" src="app.js"></script>
 </body>
 </html>

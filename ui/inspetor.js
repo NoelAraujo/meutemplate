@@ -12,12 +12,18 @@
 //
 // O estado do documento vem do `state.js` direto. O que é do app — a lista de
 // etiquetas, o redesenho adiado e o envio de imagem — chega pronto.
+//
+// Os campos saem em SEÇÕES DOBRÁVEIS (Conteúdo / Aparência / Crédito /
+// Referência). Quem decide a seção de cada campo é o `./grupos.js`, pela chave:
+// nenhum bloco do registry precisa declarar grupo. Bloco de um campo só sai
+// plano, sem cabeçalho.
 // ============================================================================
 
 import * as st from '../state.js';
 import { blocks } from '../blocks/registry.js';
 import { COLUNA } from '../constants.js';
 import { esc } from '../esc.js';
+import { GRUPOS_ABERTOS_PADRAO, agruparEmSecoes } from './grupos.js';
 
 /**
  * @param {object} opts
@@ -50,6 +56,16 @@ export function criarInspetor({ elInspetor, rotulos, agendar, redesenhar, aoEsco
       + '<code>~nota~</code> (nota de rodapé) · '
       + '<code>\\cite{chave}</code> · <code>\\citeonline{chave}</code> · '
       + '<code>\\ref{fig:x}</code></div></div>';
+  }
+
+  /** O controle de duas posições da coluna (só em bloco que aceita as duas). */
+  function campoColuna(def, b) {
+    if (!def.trocaColuna) return '';
+    const atual = b.coluna || def.colunaPadrao;
+    return '<div class="campo"><label>Coluna</label><div class="colunas">'
+      + `<button data-coluna="texto" aria-pressed="${atual === COLUNA.TEXTO}">texto principal</button>`
+      + `<button data-coluna="nota" aria-pressed="${atual === COLUNA.NOTA}">notas laterais</button>`
+      + '</div></div>';
   }
 
   /** O HTML de UM campo, conforme o `tipo` declarado no registry. */
@@ -107,17 +123,20 @@ export function criarInspetor({ elInspetor, rotulos, agendar, redesenhar, aoEsco
         + 'Referências se alguém a citar no texto com <code>\\cite{' + esc(b.dados.chave || 'chave')
         + '}</code>.</div>';
     }
-    if (def.fields.some((f) => f.key === 'etiqueta')) html += ajudaEtiquetas();
-
-    if (def.trocaColuna) {
-      const atual = b.coluna || def.colunaPadrao;
-      html += '<div class="campo"><label>Coluna</label><div class="colunas">'
-        + `<button data-coluna="texto" aria-pressed="${atual === COLUNA.TEXTO}">texto principal</button>`
-        + `<button data-coluna="nota" aria-pressed="${atual === COLUNA.NOTA}">notas laterais</button>`
-        + '</div></div>';
+    // Itens na ordem em que devem aparecer DENTRO da seção; o agrupador só
+    // distribui. A ajuda das etiquetas é do campo `etiqueta`, por isso entra
+    // como item dele em vez de solta no topo.
+    const itens = [];
+    if (def.fields.some((f) => f.key === 'etiqueta')) {
+      itens.push({ chave: 'etiqueta', html: ajudaEtiquetas() });
     }
+    const coluna = campoColuna(def, b);
+    if (coluna) itens.push({ chave: 'coluna', html: coluna });
+    for (const f of campos) itens.push({ chave: f.key, html: campoHTML(f, b.dados[f.key] ?? '') });
 
-    for (const f of campos) html += campoHTML(f, b.dados[f.key] ?? '');
+    html += agruparEmSecoes(itens, abertos);
+    // A legenda de marcação inline é cartão de referência, não campo: fica fora
+    // das seções, no fim.
     html += ajudaInline();
     elInspetor.innerHTML = html;
   }
@@ -131,6 +150,15 @@ export function criarInspetor({ elInspetor, rotulos, agendar, redesenhar, aoEsco
     st.updateDados(b.id, campo.dataset.key, campo.type === 'checkbox' ? campo.checked : campo.value);
     agendar();
   }
+
+  // Seções abertas. Precisa sobreviver ao `desenhar()`, senão trocar de bloco
+  // fecharia tudo de novo. `toggle` NÃO borbulha: o ouvinte é na captura.
+  let abertos = new Set(GRUPOS_ABERTOS_PADRAO);
+  elInspetor.addEventListener('toggle', () => {
+    abertos = new Set(
+      [...elInspetor.querySelectorAll('.grupo-campos[open]')].map((d) => d.dataset.grupo),
+    );
+  }, true);
 
   elInspetor.addEventListener('input', aoEditarCampo);
 

@@ -162,7 +162,12 @@
   }
 
   /* --- painéis ------------------------------------------------------------ */
-  [data-tema] .app { grid-template-columns: var(--ui-painel-esq) minmax(0, 1fr) var(--ui-painel-dir); }
+  [data-tema] .app {
+    grid-template-columns: var(--ui-painel-esq) minmax(0, 1fr) var(--ui-painel-dir);
+    /* `grid-template-columns` interpola quando as duas listas têm a mesma
+       forma — é o que faz o painel abrir e fechar sem salto. */
+    transition: grid-template-columns .18s ease;
+  }
   [data-tema] .painel { padding: calc(var(--ui-ritmo) * 2) calc(var(--ui-ritmo) * 1.5); background: var(--ui-painel); }
   [data-tema] :is(.painel, .insp-tela) h2 {
     font-size: var(--ui-fonte-rotulo); letter-spacing: .07em; font-weight: 700;
@@ -338,13 +343,21 @@
   body:has(#lado-3:checked) .tema .insp-grupos { display: block; }
   body:has(#lado-3:checked) .tema .inspetor .ajuda { display: none; }
 
+  /* Recolhido: sobra o trilho. O padding do painel sai para o trilho poder
+     encostar nas bordas; o título e os campos somem. */
   body:has(#lado-4:checked) .tema { --ui-painel-dir: 46px; }
+  body:has(#lado-4:checked) .tema .painel-dir { padding: 0; }
   body:has(#lado-4:checked) .tema .painel-dir > h2,
   body:has(#lado-4:checked) .tema .painel-dir .inspetor { display: none; }
   body:has(#lado-4:checked) .tema .tira { display: flex; }
-  /* Aberto: o painel volta, a tira sai e o › no título recolhe de novo. */
+  /* Aberto: o painel volta COM o padding, a tira sai e o › recolhe de novo.
+     O `display` do título tem de ser o mesmo da regra base (`flex`), senão o
+     botão de recolher perde o alinhamento à direita. */
   body:has(#lado-4:checked):has(#abrir-lado:checked) .tema { --ui-painel-dir: 324px; }
-  body:has(#lado-4:checked):has(#abrir-lado:checked) .tema .painel-dir > h2,
+  body:has(#lado-4:checked):has(#abrir-lado:checked) .tema .painel-dir {
+    padding: calc(var(--ui-ritmo) * 2) calc(var(--ui-ritmo) * 1.5);
+  }
+  body:has(#lado-4:checked):has(#abrir-lado:checked) .tema .painel-dir > h2 { display: flex; }
   body:has(#lado-4:checked):has(#abrir-lado:checked) .tema .painel-dir .inspetor { display: block; }
   body:has(#lado-4:checked):has(#abrir-lado:checked) .tema .tira { display: none; }
   body:has(#lado-4:checked):has(#abrir-lado:checked) .tema .fechar-lado { display: inline-flex; }
@@ -536,20 +549,46 @@
     display: flex; flex-direction: column; align-items: center; gap: 6px;
   }
   .tira button { width: 32px; min-height: 28px; padding: 0; font-size: 13px; }
+  /* O trilho: 48px, sem o padding do painel, com o abrir no topo, a marca do
+     bloco selecionado e o nome dele na vertical. Assim o painel fechado ainda
+     diz O QUE está selecionado — sem isso ele vira uma coluna de botões órfãos. */
+  body:has(#lado-4:checked) .tema .painel-dir { padding: 0; }
+  .tira {
+    flex-direction: column; align-items: center; gap: 0;
+    width: 100%; height: 100%;
+    background: var(--ui-painel-2);
+  }
   .tira .seta {
-    display: inline-flex; align-items: center; justify-content: center;
-    width: 32px; min-height: 28px; cursor: pointer;
-    color: var(--ui-acento); font-weight: 700;
-    border: 1px solid var(--ui-acento); border-radius: var(--ui-raio);
+    display: flex; align-items: center; justify-content: center;
+    width: 100%; height: 38px; cursor: pointer;
+    color: var(--ui-acento); font-size: 15px; font-weight: 700;
+    border-bottom: 1px solid var(--ui-linha);
   }
   .tira .seta:hover { background: var(--ui-acento-fraco); }
+  .tira .marca-bloco {
+    display: flex; align-items: center; justify-content: center;
+    width: 26px; height: 26px; margin: 10px 0 8px;
+    background: var(--ui-acento-fraco); color: var(--ui-acento);
+    border: 1px solid var(--ui-acento); border-radius: var(--ui-raio);
+    font-size: 12px; font-weight: 700;
+  }
+  .tira .rotulo-vertical {
+    writing-mode: vertical-rl; text-orientation: mixed;
+    font-size: 11px; letter-spacing: .04em; color: var(--ui-suave);
+    white-space: nowrap;
+  }
   .fechar-lado {
-    display: none; float: right; width: 16px; height: 16px;
+    display: none; flex: 0 0 auto;
     align-items: center; justify-content: center; cursor: pointer;
+    width: 20px; height: 20px; font-size: 12px; font-weight: 700;
     border: 1px solid var(--ui-linha-forte); border-radius: 50%;
-    color: var(--ui-suave); font-size: 11px; font-weight: 700;
+    color: var(--ui-suave);
   }
   .fechar-lado:hover { border-color: var(--ui-acento); color: var(--ui-acento); }
+  /* O título do painel é uma linha: nome à esquerda, recolher à direita. */
+  [data-tema] :is(.painel, .insp-tela) h2 {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
   .fora { position: absolute; left: -9999px; width: 1px; height: 1px; }
   .insp-card[data-insp="4"] .insp-tela { height: 330px; }
 
@@ -827,10 +866,9 @@ end</textarea></div></div></div></div>
     <aside class="painel painel-dir">
       <h2>Editar bloco <label class="fechar-lado" for="abrir-lado" title="Recolher o painel">›</label></h2>
       <div class="tira">
-        <label class="seta" for="abrir-lado" title="Abrir as propriedades">‹</label>
-        <button type="button" title="Coluna">▤</button>
-        <button type="button" title="Linguagem">⌘</button>
-        <button type="button" title="Crédito">©</button>
+        <label class="seta" for="abrir-lado" title="Abrir as propriedades (painel recolhido)">‹</label>
+        <div class="marca-bloco" title="Bloco selecionado: Código">C</div>
+        <div class="rotulo-vertical">Código</div>
       </div>
       <div class="inspetor">
         <div class="insp-plano"><p class="vazio"><b>Código</b></p><div class="ajuda" style="margin-bottom:8px">O texto deste bloco é editado na folha: clique nele e digite. Enter começa outro parágrafo.</div><div class="campo "><label>Coluna</label><div class="colunas"><button type="button" aria-pressed="true">texto principal</button><button type="button">notas laterais</button></div></div><div class="campo "><label>Linguagem <span class="duvida" title="Julia, Python, C, sh, R ou Matlab — decide o realce de sintaxe">?</span></label><select class="campo"><option>Julia</option><option>Python</option><option>C</option><option>sh</option></select><div class="ajuda">Julia, Python, C, sh, R ou Matlab — decide o realce de sintaxe</div></div><div class="campo "><label>Título (opcional)</label><input type="text" value=""></div><div class="campo "><label>Crédito <span class="duvida" title="aceita \citeonline{chave} — ex.: Adaptado de \citeonline{backus1978}. Vazio: sai sem crédito">?</span></label><input type="text" value="Autoria Própria"><div class="ajuda">aceita \citeonline{chave} — ex.: Adaptado de \citeonline{backus1978}. Vazio: sai sem crédito</div></div><div class="campo "><label>Quebrar linhas longas <span class="duvida" title="o .cls já usa breaklines=true nas duas listagens: sim é o fiel ao PDF">?</span></label><select class="campo"><option>sim</option><option>não (rola na horizontal)</option></select><div class="ajuda">o .cls já usa breaklines=true nas duas listagens: sim é o fiel ao PDF</div></div><div class="campo campo-largo campo-largo"><label>Código</label><textarea rows="5">function soma(a, b)
@@ -932,10 +970,9 @@ end</textarea></div>
     <aside class="painel painel-dir">
       <h2>Editar bloco <label class="fechar-lado" for="abrir-lado" title="Recolher o painel">›</label></h2>
       <div class="tira">
-        <label class="seta" for="abrir-lado" title="Abrir as propriedades">‹</label>
-        <button type="button" title="Coluna">▤</button>
-        <button type="button" title="Linguagem">⌘</button>
-        <button type="button" title="Crédito">©</button>
+        <label class="seta" for="abrir-lado" title="Abrir as propriedades (painel recolhido)">‹</label>
+        <div class="marca-bloco" title="Bloco selecionado: Código">C</div>
+        <div class="rotulo-vertical">Código</div>
       </div>
       <div class="inspetor">
         <div class="insp-plano"><p class="vazio"><b>Código</b></p><div class="ajuda" style="margin-bottom:8px">O texto deste bloco é editado na folha: clique nele e digite. Enter começa outro parágrafo.</div><div class="campo "><label>Coluna</label><div class="colunas"><button type="button" aria-pressed="true">texto principal</button><button type="button">notas laterais</button></div></div><div class="campo "><label>Linguagem <span class="duvida" title="Julia, Python, C, sh, R ou Matlab — decide o realce de sintaxe">?</span></label><select class="campo"><option>Julia</option><option>Python</option><option>C</option><option>sh</option></select><div class="ajuda">Julia, Python, C, sh, R ou Matlab — decide o realce de sintaxe</div></div><div class="campo "><label>Título (opcional)</label><input type="text" value=""></div><div class="campo "><label>Crédito <span class="duvida" title="aceita \citeonline{chave} — ex.: Adaptado de \citeonline{backus1978}. Vazio: sai sem crédito">?</span></label><input type="text" value="Autoria Própria"><div class="ajuda">aceita \citeonline{chave} — ex.: Adaptado de \citeonline{backus1978}. Vazio: sai sem crédito</div></div><div class="campo "><label>Quebrar linhas longas <span class="duvida" title="o .cls já usa breaklines=true nas duas listagens: sim é o fiel ao PDF">?</span></label><select class="campo"><option>sim</option><option>não (rola na horizontal)</option></select><div class="ajuda">o .cls já usa breaklines=true nas duas listagens: sim é o fiel ao PDF</div></div><div class="campo campo-largo campo-largo"><label>Código</label><textarea rows="5">function soma(a, b)
@@ -1037,10 +1074,9 @@ end</textarea></div>
     <aside class="painel painel-dir">
       <h2>Editar bloco <label class="fechar-lado" for="abrir-lado" title="Recolher o painel">›</label></h2>
       <div class="tira">
-        <label class="seta" for="abrir-lado" title="Abrir as propriedades">‹</label>
-        <button type="button" title="Coluna">▤</button>
-        <button type="button" title="Linguagem">⌘</button>
-        <button type="button" title="Crédito">©</button>
+        <label class="seta" for="abrir-lado" title="Abrir as propriedades (painel recolhido)">‹</label>
+        <div class="marca-bloco" title="Bloco selecionado: Código">C</div>
+        <div class="rotulo-vertical">Código</div>
       </div>
       <div class="inspetor">
         <div class="insp-plano"><p class="vazio"><b>Código</b></p><div class="ajuda" style="margin-bottom:8px">O texto deste bloco é editado na folha: clique nele e digite. Enter começa outro parágrafo.</div><div class="campo "><label>Coluna</label><div class="colunas"><button type="button" aria-pressed="true">texto principal</button><button type="button">notas laterais</button></div></div><div class="campo "><label>Linguagem <span class="duvida" title="Julia, Python, C, sh, R ou Matlab — decide o realce de sintaxe">?</span></label><select class="campo"><option>Julia</option><option>Python</option><option>C</option><option>sh</option></select><div class="ajuda">Julia, Python, C, sh, R ou Matlab — decide o realce de sintaxe</div></div><div class="campo "><label>Título (opcional)</label><input type="text" value=""></div><div class="campo "><label>Crédito <span class="duvida" title="aceita \citeonline{chave} — ex.: Adaptado de \citeonline{backus1978}. Vazio: sai sem crédito">?</span></label><input type="text" value="Autoria Própria"><div class="ajuda">aceita \citeonline{chave} — ex.: Adaptado de \citeonline{backus1978}. Vazio: sai sem crédito</div></div><div class="campo "><label>Quebrar linhas longas <span class="duvida" title="o .cls já usa breaklines=true nas duas listagens: sim é o fiel ao PDF">?</span></label><select class="campo"><option>sim</option><option>não (rola na horizontal)</option></select><div class="ajuda">o .cls já usa breaklines=true nas duas listagens: sim é o fiel ao PDF</div></div><div class="campo campo-largo campo-largo"><label>Código</label><textarea rows="5">function soma(a, b)

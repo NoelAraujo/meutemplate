@@ -713,7 +713,9 @@ span[contenteditable]:empty { display: inline-block; min-width: 1px; min-height:
 
 /* Empilhamento das folhas na tela (o zoom é aplicado em .paginas). */
 .paginas { display: block; }
-.paginas .papel { margin-bottom: 8mm; box-shadow: 0 8px 26px rgba(0,0,0,.22); }
+/* A sombra da folha é da BANCADA: mora no ui.css (`--ui-sombra-papel`), para
+   poder mudar com o tema e sumir na impressão. Aqui fica só o vão entre folhas. */
+.paginas .papel { margin-bottom: 8mm; }
 .paginas .papel:last-child { margin-bottom: 0; }
 
 /* Impressão: cada .papel vira uma página física de 176x240mm, sem margem —

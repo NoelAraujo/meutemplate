@@ -105,7 +105,10 @@ implementação:
 |---|---|
 | `index.html` | Bancada: barra, paleta, lista de blocos, folha, inspetor |
 | `artbook.css` | **O livro**: fontes, papel, grade, fólio, tipos. Só papel |
-| `ui.css` | **A bancada**: painéis, botões, zoom, medidor, estilos de impressão |
+| `ui.css` | **A bancada**: temas, painéis, botões, zoom, medidor, estilos de impressão |
+| `bancada.mjs` | Estado da bancada (tema e painel), **puro**: sem DOM, sem `localStorage` |
+| `bancada.js` | Liga os controles da bancada: o botão de tema e o recolher do painel |
+| `bancada.test.mjs` | Testes do estado da bancada (`node --test web/bancada.test.mjs`) |
 | `temas.html` | Mockup de **três temas da bancada** (só CSS): comparação lado a lado, sem tocar no livro |
 | `state.js` | Blocos, seleção, desfazer/refazer, `localStorage` |
 | `inline.js` | Sintaxe inline do texto (negrito, itálico, código, `keyterm`, nota, equação) e os dois modos de espaço |
@@ -193,7 +196,39 @@ A barra **Arranjo do lado direito** aplica o arranjo escolhido nos três temas a
 mesmo tempo, na janela inteira — é o teste que mostra a folha ganhando largura
 (770px com o painel de hoje, 846px no arranjo 2, 1048px no 4, 1094px no 5). O
 arranjo 3 abre e fecha os grupos de verdade (`<details>`), e o 4 tem o `‹` / `›`
-funcionando: são `<label>` de um checkbox escondido, então nada de JavaScript.
+funcionando: são `<label>` de um checkbox escondido, então nada de JavaScript. A
+largura anima (`transition` em `grid-template-columns`, que interpola quando as
+duas listas de trilhas têm a mesma forma).
+
+O trilho recolhido não é uma coluna de botões soltos: ele tem o `‹` no topo
+separado por um fio, a marca do bloco selecionado (o `C` do Código, em acento) e
+o nome do bloco na vertical. Sem isso o painel fechado não diz o que está
+selecionado — que era o defeito da primeira versão.
+
+### A bancada: tema e painel recolhível
+
+Duas coisas da bancada que são escolha do usuário, não do livro — por isso não
+entram no `projeto.json` (ver `PERSISTENCIA-CHECKLIST.md`). Moram na chave
+`artbook-bancada-v1` do `localStorage` e viram dois atributos no `<html>`:
+
+| Atributo | Valores | Quem lê |
+|---|---|---|
+| `data-tema` | `claro` (padrão, **Editorial claro**) e `escuro` (**Bancada escura**) | os tokens do `ui.css` |
+| `data-painel` | `aberto` (padrão) e `recolhido` | a grade do `.app` e o trilho |
+
+O tema escuro é **só cor**: `:root[data-tema="escuro"]` redefine os tokens e mais
+nada. Nenhuma regra de layout depende dele. O botão `#tema` na barra diz para
+onde o clique leva (`escuro` / `claro`) e usa `aria-pressed` para o estado.
+
+Recolhido, o painel direito vira um **trilho** de 48px com o `‹` no topo, a marca
+do bloco selecionado e o nome do bloco na vertical. O trilho mora **dentro** do
+painel, então o `#inspetor` não muda de lugar no DOM e o `app.js` não sabe que
+ele existe. A largura anima (`transition` em `grid-template-columns`). Quem
+preenche a marca é o `bancada.js`, observando `#lista-blocos`.
+
+O realce do bloco selecionado na lista é **contorno de acento com o número
+aceso**, sem fundo. Não use `box-shadow: inset` na linha: o inset herda a curva
+do `border-radius` e a barrinha sai torta — foi o defeito do desenho anterior.
 
 ### Como a paginação funciona
 
