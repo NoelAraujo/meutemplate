@@ -16,7 +16,7 @@
 // ============================================================================
 
 import Sortable from './vendor/sortable/sortable.esm.js';
-import { blocks, paletaPorCategoria } from './blocks/registry.js';
+import { blocks } from './blocks/registry.js';
 import { novaLinhaPrancha, normalizarPrancha } from './blocks/prancha.mjs';
 import { executarAcaoDaTabela, modeloDaTabela } from './blocks/tabela.mjs';
 import { paginar, limparCacheDeMedidas, pxDe } from './paginar.js';
@@ -25,6 +25,7 @@ import { exemploAula01 } from './exemplo.js';
 import { criarEditor } from './editar.js';
 import { criarEditorMatematico, FONTES_MATEMATICAS } from './matematica.js';
 import { criarBarraDeFormato } from './formatar.js';
+import { criarPaleta } from './ui/palette.js';
 import { bibtexDe, chavesCitadas, chaveDeOrdem } from './bibliografia.js';
 import { COLUNA, CLASSE_CSS } from './constants.js';
 
@@ -82,31 +83,16 @@ $('#erro-fechar')?.addEventListener('click', () => { elBanner.hidden = true; });
 // ---------------------------------------------------------------------------
 // Paleta
 // ---------------------------------------------------------------------------
-// A paleta sai agrupada por categoria: 11 botões soltos não dizem onde cada
-// bloco cai no livro. A ordem dos grupos e dos tipos vem do registry.
-paletaPorCategoria().forEach(({ nome, tipos }) => {
-  const grupo = document.createElement('div');
-  grupo.className = 'paleta-grupo';
-  grupo.textContent = nome;
-  elPaleta.appendChild(grupo);
-  tipos.forEach(montarBotaoDaPaleta);
-});
-
-function montarBotaoDaPaleta(tipo) {
-  const def = blocks[tipo];
-  if (!def) return;
-  const b = document.createElement('button');
-  b.textContent = def.label;
-  b.title = `${def.colunaPadrao === COLUNA.NOTA ? 'Coluna de notas' : 'Coluna de leitura'}`
-    + (def.foraDoFluxo ? ' · fora do fluxo do livro' : '');
-  b.addEventListener('click', () => {
-    st.addBlock(tipo, structuredClone(def.defaults));
+const paleta = criarPaleta({
+  elPaleta,
+  aoAdicionar(tipo, defaults) {
+    st.addBlock(tipo, defaults);
     renderizar({ inspetor: true });
     // rola até o bloco novo
     elLista.querySelector(`li[data-id="${st.selecao}"]`)?.scrollIntoView({ block: 'nearest' });
-  });
-  elPaleta.appendChild(b);
-}
+  },
+});
+paleta.desenhar();
 
 // ---------------------------------------------------------------------------
 // Render
