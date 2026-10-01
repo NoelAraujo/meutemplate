@@ -109,6 +109,56 @@ def trazer_imagens(caminho_proj, projeto):
         else:
             faltando.append(nome)
     return faltando
+
+
+def todas_imagens_em_uso():
+    """Retorna conjunto de nomes de imagens em uso por todos os projetos salvos."""
+    usadas = set()
+    if DIRETORIO_PROJETOS.is_dir():
+        for entrada in DIRETORIO_PROJETOS.iterdir():
+            if entrada.is_dir() and (entrada / 'projeto.json').is_file():
+                try:
+                    conteudo = json.loads((entrada / 'projeto.json').read_text(encoding='utf-8'))
+                    usadas.update(imagens_usadas(conteudo))
+                except Exception:
+                    pass
+    return usadas
+
+
+def listar_orfas():
+    """Varre a pasta de espera e as pastas dos projetos procurando imagens não utilizadas."""
+    usadas = todas_imagens_em_uso()
+    orfas = []
+
+    # 1. Imagens na espera (IMAGENS_SEM_PROJETO) que não estão em uso
+    if IMAGENS_SEM_PROJETO.is_dir():
+        for img in sorted(IMAGENS_SEM_PROJETO.iterdir()):
+            if img.is_file() and img.name not in usadas:
+                orfas.append({
+                    'nome': img.name,
+                    'caminho': f'imagens/{img.name}',
+                    'bytes': img.stat().st_size,
+                    'modificado': img.stat().st_mtime,
+                    'origem': 'espera',
+                    'arquivo': img,
+                })
+
+    # 2. Imagens dentro de projetos que não são usadas pelo próprio projeto nem por nenhum outro
+    if DIRETORIO_PROJETOS.is_dir():
+        for pasta_proj in sorted(DIRETORIO_PROJETOS.iterdir()):
+            pasta_img = pasta_proj / 'imagens'
+            if pasta_img.is_dir():
+                for img in sorted(pasta_img.iterdir()):
+                    if img.is_file() and img.name not in usadas:
+                        orfas.append({
+                            'nome': img.name,
+                            'caminho': f'projetos/{pasta_proj.name}/imagens/{img.name}',
+                            'bytes': img.stat().st_size,
+                            'modificado': img.stat().st_mtime,
+                            'origem': f'projeto:{pasta_proj.name}',
+                            'arquivo': img,
+                        })
+    return orfas
 README_PACOTE = """\
 # Pacote LaTeX — artbook
 
@@ -318,6 +368,10 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
                                 })
             self.responder_json(200, {'projetos': projetos})
             return
+
+        if caminho == '/api/imagens/orfas':
+            self._listar_imagens_orfas()
+            return
         
         if caminho.startswith('/api/projetos/'):
             caminho_proj = self._caminho_projeto_seguro(self._id_da_rota(caminho))
@@ -345,6 +399,9 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
         id_renomear = self._id_da_rota(urlsplit(self.path).path, 'renomear')
         if id_renomear is not None:
             self._renomear_projeto(id_renomear)
+            return
+        if urlsplit(self.path).path == '/api/imagens/limpar-orfas':
+            self._limpar_imagens_orfas()
             return
         if urlsplit(self.path).path != '/api/imagens':
             self.responder_json(404, {'erro': 'Destino não encontrado.'})
@@ -508,6 +565,42 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
             self.responder_json(500, {'erro': f'Erro ao renomear: {e}'})
             return
         self.responder_json(200, {'id': novo_id})
+
+    def _listar_imagens_orfas(self):
+        orfas = listar_orfas()
+        resultado = [{
+            'nome': o['nome'],
+            'caminho': o['caminho'],
+            'bytes': o['bytes'],
+            'modificado': o['modificado'],
+            'origem': o['origem'],
+        } for o in orfas]
+        self.responder_json(200, {
+            'orfas': resultado,
+            'totalBytes': sum(o['bytes'] for o in orfas),
+            'totalOrfas': len(orfas),
+        })
+
+    def _limpar_imagens_orfas(self):
+        if self.headers.get('X-Artbook-Upload') != '1':
+            self.responder_json(403, {'erro': 'Ação não autorizada.'})
+            return
+        orfas = listar_orfas()
+        removidas = []
+        bytes_liberados = 0
+        for o in orfas:
+            try:
+                tamanho = o['bytes']
+                o['arquivo'].unlink(missing_ok=True)
+                removidas.append(o['caminho'])
+                bytes_liberados += tamanho
+            except OSError:
+                pass
+        self.responder_json(200, {
+            'removidas': removidas,
+            'bytesLiberados': bytes_liberados,
+            'totalRemovidas': len(removidas),
+        })
 
     def do_PUT(self):
         id_projeto = self._id_da_rota(urlsplit(self.path).path)

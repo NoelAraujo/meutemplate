@@ -86,11 +86,17 @@ export function redo() {
 
 /** Cria um bloco. `coluna` só é guardada quando difere do padrão do tipo. */
 export function addBlock(tipo, dados, coluna) {
+  return insertBlockAt(doc.blocks.length, tipo, dados, coluna);
+}
+
+/** Insere no fluxo na posição indicada, com o mesmo histórico de addBlock. */
+export function insertBlockAt(indice, tipo, dados, coluna) {
   checkpoint();
   const id = novoId();
   const bloco = { id, tipo, dados: dados || {} };
   if (coluna) bloco.coluna = coluna;
-  doc.blocks.push(bloco);
+  const posicao = Math.max(0, Math.min(doc.blocks.length, Math.trunc(indice) || 0));
+  doc.blocks.splice(posicao, 0, bloco);
   selecao = id;
   return id;
 }

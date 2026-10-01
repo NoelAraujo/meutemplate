@@ -348,6 +348,45 @@ html[data-revista="sim"] .papel[data-paridade="par"] .grade > .coluna-texto { gr
   font-size: var(--nota); line-height: var(--nota-ent);
   padding: 18pt 6pt;
 }
+.figura-imagem-wrap, .prancha-imagem-wrap {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+}
+.figura-imagem-wrap .aviso-imagem-ausente,
+.prancha-imagem-wrap .aviso-imagem-ausente {
+  display: none;
+}
+.figura-imagem-wrap.ausente img,
+.prancha-imagem-wrap.ausente img {
+  display: none;
+}
+.figura-imagem-wrap.ausente .aviso-imagem-ausente,
+.prancha-imagem-wrap.ausente .aviso-imagem-ausente {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3pt;
+  border: var(--fio) dashed #c94a4a;
+  background: rgba(201, 74, 74, 0.06);
+  color: #c94a4a;
+  font-size: var(--nota);
+  line-height: var(--nota-ent);
+  padding: 14pt 8pt;
+  margin: 0 auto;
+  border-radius: 3pt;
+  text-align: center;
+}
+.aviso-imagem-ausente .icone-alerta { font-size: 13pt; line-height: 1; }
+.aviso-imagem-ausente .texto-alerta {
+  font-weight: 700; font-size: 8pt; text-transform: uppercase; letter-spacing: 0.04em;
+}
+.aviso-imagem-ausente .caminho-alerta {
+  font-family: monospace; font-size: 7.5pt; color: var(--notegray);
+  background: rgba(0, 0, 0, 0.04); padding: 1pt 5pt; border-radius: 2pt;
+  word-break: break-all; max-width: 95%;
+}
 .legenda {
   margin-top: 3pt;
   font-size: var(--nota);

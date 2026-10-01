@@ -177,6 +177,10 @@
         </div>
       </div>
       <div id="lista-projetos" class="lista-projetos-cards" role="list"></div>
+      <div id="projetos-orfas-container" class="projetos-orfas-container" hidden>
+        <span id="projetos-orfas-info"></span>
+        <button id="projetos-orfas-limpar" type="button" class="botao-limpar-orfas">limpar imagens órfãs</button>
+      </div>
       <p class="modal-dica">Clique num projeto para abrir. As alterações são salvas sozinhas enquanto você edita.</p>
     </div>
   </div>
@@ -216,5 +220,9 @@
        para ela, carregado ao lado do app.js. -->
   <script type="module" src="src/bancada.js"></script>
   <script type="module" src="src/app.js"></script>
+  <!-- Navegador flutuante de páginas (Frente 5 do checklist). Auto-monta: usa
+       MutationObserver em #paginas para se re-apertar a cada redesenho do app,
+       então não exige acoplamento direto com src/app.js. -->
+  <script type="module" src="src/ui/navegador-paginas.mjs"></script>
 </body>
 </html>

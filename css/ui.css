@@ -588,6 +588,77 @@ textarea { resize: vertical; min-height: 4.5em; line-height: 1.45; }
 .papel-prancha-clara .prancha-imagem .sem-imagem {
   color: var(--rulegray); border-color: var(--rulegray);
 }
+
+/* --- navegador flutuante de páginas --------------------------------------
+   Chip no canto inferior direito da área do papel: `▲ pág. X de Y ▼`. Fica
+   ACIMA do papel (z-index alto) e some na impressão — ele é da bancada, não
+   do livro. Empurra o `right` quando o painel direito está aberto; encosta
+   na borda quando ele some (`<html data-painel="fechado">`). */
+.nav-paginas {
+  position: fixed; right: calc(var(--ui-painel-dir) + 14px); bottom: 14px;
+  display: inline-flex; align-items: stretch; gap: 2px;
+  padding: 3px 4px;
+  background: color-mix(in srgb, var(--ui-painel) 92%, transparent);
+  border: 1px solid var(--ui-linha);
+  border-radius: 999px;
+  box-shadow: var(--ui-sombra);
+  color: var(--ui-texto);
+  z-index: 50;
+  backdrop-filter: blur(8px);
+}
+:root[data-painel="fechado"] .nav-paginas { right: 14px; }
+
+.nav-paginas button {
+  min-height: 26px;
+  background: transparent; border: 1px solid transparent;
+  color: var(--ui-texto);
+  font: inherit;
+}
+.nav-paginas button:hover:not(:disabled) {
+  background: var(--ui-acento-fraco); border-color: var(--ui-acento);
+}
+.nav-paginas button:disabled {
+  opacity: .35; cursor: default;
+  background: transparent; border-color: transparent;
+}
+.nav-paginas-btn {
+  min-width: 28px; padding: 0 6px;
+  font-size: 11px; line-height: 1;
+}
+.nav-paginas-num {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 0 10px;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  border-radius: 999px;
+}
+.nav-paginas-num:hover:not(:disabled) {
+  background: var(--ui-acento-fraco); border-color: var(--ui-acento);
+  color: var(--ui-acento);
+}
+.nav-paginas-r {
+  color: var(--ui-suave);
+  font-size: 10.5px;
+  text-transform: lowercase;
+  letter-spacing: .04em;
+}
+.nav-paginas-salto {
+  display: inline-flex; align-items: center; gap: 3px;
+  padding: 0 4px;
+}
+.nav-paginas-salto input {
+  width: 56px; min-height: 26px;
+  font: inherit; color: var(--ui-texto);
+  background: var(--ui-painel); border: 1px solid var(--ui-linha);
+  border-radius: 999px; padding: 0 8px;
+}
+.nav-paginas-salto input:focus {
+  outline: 2px solid var(--ui-acento); outline-offset: 0;
+}
+.nav-paginas-salto button[type="submit"] {
+  background: var(--ui-acento); border-color: var(--ui-acento); color: #fff;
+  font-weight: 700;
+}
 @media print {
   body { display: block; overflow: visible; background: #fff; }
   .barra, .painel, .erro-modulo, .vazio-folha { display: none !important; }
@@ -610,7 +681,7 @@ textarea { resize: vertical; min-height: 4.5em; line-height: 1.45; }
   .prancha-editor [data-placeholder]:empty::before { content: '' !important; }
   .tabela-grade .tabela-celula-selecionada { outline: none; background: none; }
   .prancha-editor [data-campo] { outline: none !important; }
-  .modal, .aviso-rapido { display: none !important; }
+  .modal, .aviso-rapido, .nav-paginas { display: none !important; }
 }
 
 /* --- Projeto: chip da barra ----------------------------------------------
@@ -789,3 +860,35 @@ button.perigo:hover:not(:disabled) { background: var(--ui-erro); border-color: v
   z-index: 1100; pointer-events: none;
 }
 .aviso-rapido[hidden] { display: none; }
+
+/* --- Limpeza de imagens órfãs ---------------------------------------------- */
+.projetos-orfas-container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 8px 12px;
+  background: var(--ui-acento-fraco);
+  border: 1px dashed var(--ui-acento);
+  border-radius: var(--ui-raio);
+  font-size: 12px;
+  color: var(--ui-texto);
+}
+.projetos-orfas-container[hidden] { display: none; }
+.botao-limpar-orfas {
+  padding: 3px 8px;
+  font-size: 11px;
+  background: var(--ui-painel);
+  border: 1px solid var(--ui-linha);
+  border-radius: var(--ui-raio);
+  cursor: pointer;
+  color: var(--ui-texto);
+  transition: all .15s;
+  white-space: nowrap;
+}
+.botao-limpar-orfas:hover {
+  background: var(--ui-erro);
+  color: #fff;
+  border-color: var(--ui-erro);
+}

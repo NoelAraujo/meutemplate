@@ -541,6 +541,55 @@ async function carregarLista() {
     return;
   }
   desenharLista();
+  await verificarImagensOrfas();
+}
+
+function formatarBytes(b) {
+  if (b < 1024) return `${b} B`;
+  if (b < 1024 * 1024) return `${(b / 1024).toFixed(0)} KB`;
+  return `${(b / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+async function verificarImagensOrfas() {
+  const container = $('projetos-orfas-container');
+  if (!container || !servidorOk) return;
+  try {
+    const { dados } = await api('GET', '/api/imagens/orfas');
+    if (dados?.totalOrfas > 0) {
+      $('projetos-orfas-info').textContent =
+        `🧹 ${dados.totalOrfas} imagem(ns) não utilizada(s) em disco (${formatarBytes(dados.totalBytes)}).`;
+      container.hidden = false;
+    } else {
+      container.hidden = true;
+    }
+  } catch {
+    container.hidden = true;
+  }
+}
+
+async function limparImagensOrfas() {
+  const container = $('projetos-orfas-container');
+  const ok = await confirmar({
+    titulo: 'Limpar imagens não utilizadas?',
+    texto: 'Todas as imagens que não estão referenciadas em nenhum projeto serão removidas do disco. Esta ação não pode ser desfeita.',
+    botoes: [
+      { texto: 'cancelar' },
+      { texto: 'limpar imagens', principal: true, perigoso: true, valor: true },
+    ],
+  });
+  if (!ok) return;
+  try {
+    const resposta = await fetch('/api/imagens/limpar-orfas', {
+      method: 'POST',
+      headers: { 'X-Artbook-Upload': '1' },
+    });
+    if (!resposta.ok) throw new Error(`Erro ${resposta.status}`);
+    const dados = await resposta.json();
+    container.hidden = true;
+    avisoRapido(`${dados.totalRemovidas} imagem(ns) removida(s) (${formatarBytes(dados.bytesLiberados)} liberados)`);
+  } catch (e) {
+    await avisar('Erro ao limpar imagens', e.message);
+  }
 }
 
 function estadoVazio(texto, dica = '') {
@@ -785,6 +834,7 @@ function ligarEventos() {
   $('projetos-fechar').addEventListener('click', () => fecharModal('modal-projetos'));
   $('projetos-novo').addEventListener('click', novoProjeto);
   $('projetos-salvar-como').addEventListener('click', salvarComo);
+  $('projetos-orfas-limpar')?.addEventListener('click', limparImagensOrfas);
   $('busca-projetos').addEventListener('input', desenharLista);
   document.querySelectorAll('#modal-projetos [data-ordenar]').forEach((btn) => {
     btn.addEventListener('click', () => {

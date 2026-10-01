@@ -1,0 +1,140 @@
+# Checklist — Modernização de UX, UI e Mídia (Editor Web)
+
+Objetivo: transformar o editor web do `artbook.cls` em uma bancada de trabalho
+moderna, fluida e com excelente usabilidade para escrita e diagramação, com
+gestão robusta de imagens por projeto, navegação ágil e interface limpa.
+
+---
+
+## 📊 Painel de Progresso
+
+| Frente | Descrição | Status | Progresso |
+|---|---|---|---|
+| **Frente 1** | Gestão Avançada de Mídia & Imagens | 🚧 Em progresso | 2 / 4 |
+| **Frente 2** | Barra Superior & Menus Dropdown | ⏳ Pendente | 0 / 4 |
+| **Frente 3** | Painel Esquerdo com Abas & Badges | ⏳ Pendente | 0 / 3 |
+| **Frente 4** | Inserter Inline na Folha (`+` entre blocos) | ⏳ Pendente | 0 / 2 |
+| **Frente 5** | Navegador Flutuante de Páginas | ✅ Concluída | 2 / 2 |
+| **Frente 6** | Inspetor Inteligente & Estatísticas | ⏳ Pendente | 0 / 3 |
+| **Frente 7** | Verificação, Testes & TeX | ⏳ Pendente | 0 / 3 |
+
+---
+
+## 🖼️ Frente 1: Gestão Avançada de Mídia & Imagens
+
+- [x] **1.1 Aviso visual de imagem ausente na folha (Figura e Prancha):**
+  - [x] Envolver tags `<img>` em container com ouvinte de erro (`onerror`).
+  - [x] Estilizar container `.imagem-ausente`: borda tracejada, aviso claro e caminho do arquivo.
+  - [x] Garantir que na impressão (`@media print`) o alerta fique legível sem quebrar a geometria da página.
+- [x] **1.2 Gerenciamento e limpeza de imagens órfãs:**
+  - [x] Implementar rota `GET /api/imagens/orfas` em `servidor/serve.py` (audita imagens na espera `IMAGENS_SEM_PROJETO` e nas pastas de projetos).
+  - [x] Implementar rota `POST /api/imagens/limpar-orfas` em `servidor/serve.py` com autenticação `X-Artbook-Upload: 1`.
+  - [x] Adicionar botão e contador no modal de projetos (`src/ui/persistencia.mjs`): *"X imagens não utilizadas (Y MB) [Limpar]"*.
+  - [x] Teste automatizado de auditoria e limpeza em `testes/check-projetos.py` ou `testes/check-upload.py`.
+- [ ] **1.3 Colar imagens diretamente da área de transferência (`Ctrl+V`):**
+  - [ ] Adicionar ouvinte global de `paste` na folha (`src/app.js` ou módulo dedicado).
+  - [ ] Fazer upload automático da imagem para o projeto ativo (`POST /api/imagens`).
+  - [ ] Criar bloco `figura` logo abaixo da posição atual com a URL retornada.
+  - [ ] Exibir aviso rápido (`avisoRapido`): *"Imagem colada e salva no projeto"*.
+- [ ] **1.4 Arrastar e soltar arquivos (*Drag & Drop*):**
+  - [ ] Ouvintes de `dragover`, `dragleave` e `drop` na folha e sobre blocos `figura`.
+  - [ ] Destaque visual suave (overlay / drop zone) durante o arrasto.
+  - [ ] Upload imediato e substituição ou inserção da imagem.
+
+---
+
+## 🧭 Frente 2: Barra Superior & Menus Dropdown
+
+- [ ] **2.1 Menu Dropdown «Exportar & Saídas»:**
+  - [ ] Agrupar em um único menu suspenso:
+    - 📦 *Exportar Pacote LaTeX (.zip)*
+    - 📄 *Baixar .tex*
+    - 📚 *Baixar .bib*
+    - 🖨️ *Imprimir / PDF*
+  - [ ] Separador de ações secundárias:
+    - 🧪 *Carregar Aula Exemplo*
+    - 🗑️ *Limpar Documento*
+- [ ] **2.2 Menu Dropdown «Exibição / Ajustes»:**
+  - [ ] Agrupar em menu popover:
+    - 🌙 *Tema:* Editorial Claro / Bancada Escura
+    - 📖 *Modo Revista:* Espelhar colunas nas páginas pares
+    - 🔤 *Texto Literal:* Preservar quebras exatas vs. parágrafos LaTeX
+- [ ] **2.3 Barra Principal Enxuta e Prioritária:**
+  - [ ] Deixar visíveis na barra somente:
+    - Identidade: `artbook · editor`
+    - Chip do Projeto (nome + status de salvamento + revisão)
+    - Botão primário **Salvar** (`Ctrl+S`)
+    - Botão dropdown **Exportar**
+    - Botão dropdown **Exibição**
+    - Controles de zoom compactados (`−`, `%`, `+`, `Encaixar`)
+- [ ] **2.4 Acessibilidade e Teclado:**
+  - [ ] Fechar menus com tecla `Esc` ou clique fora.
+  - [ ] Foco e navegação com setas do teclado.
+
+---
+
+## 📑 Frente 3: Painel Esquerdo Dinâmico (Estrutura vs. Inserir)
+
+- [ ] **3.1 Sistema de Abas no Topo do Painel:**
+  - [ ] Aba `[ ≡ Estrutura ]`: lista de blocos reordenável com 100% da altura do painel.
+  - [ ] Aba `[ + Inserir ]`: catálogo de blocos agrupados por categoria (*Estrutura, Texto, Código/Matemática, Mídia*).
+- [ ] **3.2 Badges de Página nos Blocos:**
+  - [ ] Associar cada bloco à folha (página 1, página 2, ...) em que ele foi paginado pelo `src/paginar.js`.
+  - [ ] Mostrar badge sutil na linha do bloco (ex.: `pág. 1`, `pág. 3`).
+  - [ ] Clicar no bloco na lista rola a folha suavemente até o elemento centralizado.
+- [ ] **3.3 Gaveta de Referências ABNT:**
+  - [ ] Integrar seção de referências como seção dobrável na aba Estrutura.
+
+---
+
+## ➕ Frente 4: Inserter Inline na Folha (`+` entre Blocos)
+
+- [ ] **4.1 Linha de Inserção Sensível ao Cursor (*Hover Guide*):**
+  - [ ] Ao passar o mouse entre dois blocos na folha de papel, desenhar linha discreta com botão redondo `+` centralizado.
+- [ ] **4.2 Popover de Escolha Rápida:**
+  - [ ] Clicar no `+` abre um pequeno menu flutuante com os blocos mais comuns (Parágrafo, Seção, Código, Equação, Figura, Nota lateral).
+  - [ ] Inserir o novo bloco exatamente naquele índice do documento.
+  - [ ] Colocar o foco de digitação imediatamente no novo bloco.
+
+---
+
+## 📄 Frente 5: Navegador Flutuante de Páginas
+
+- [x] **5.1 Widget Flutuante no Canto Inferior:**
+  - [x] Exibir etiqueta discreta: `Página X de Y`.
+  - [x] Botões rápidos para avançar/retroceder: `▲ Anterior` / `▼ Próxima`.
+  - [x] Atualização automática durante a rolagem com `IntersectionObserver`.
+- [x] **5.2 Salto Direto de Página:**
+  - [x] Clicar no número da página permite digitar ou escolher diretamente a folha para onde rolar.
+
+---
+
+## 🔍 Frente 6: Inspetor Inteligente & Estatísticas
+
+- [ ] **6.1 Estatísticas de Leitura para Texto (Parágrafos e Citações):**
+  - [ ] Contagem de palavras e caracteres do parágrafo selecionado.
+  - [ ] Estimativa de tempo de leitura.
+- [ ] **6.2 Guia Visual de Sintaxe Inline:**
+  - [ ] Botões de ação rápida para inserir marcações no cursor (`**negrito**`, `*itálico*`, `_keyterm_`, `[^nota]`, `$equação$`, `\cite`).
+- [ ] **6.3 Cartão de Imagem no Bloco Figura:**
+  - [ ] Exibir thumbnail da imagem no inspetor, dimensões em pixels (LxA) e peso em KB.
+  - [ ] Botão "Trocar imagem" e botão "Ver original".
+
+---
+
+## 🧪 Frente 7: Verificação, Testes & Compilação TeX
+
+- [ ] **7.1 Teste de Compilação TeX Real do ZIP Exportado:**
+  - [ ] Script automatizado em `testes/` que gera o ZIP de exportação, descompacta em `/tmp` e roda `xelatex capitulo.tex`.
+  - [ ] Validar que o retorno seja código 0 e que o `.pdf` seja gerado com sucesso.
+- [ ] **7.2 Integração na Suite `testes/check.sh`:**
+  - [ ] Adicionar checagem das novas rotas de imagens órfãs e limpeza.
+- [ ] **7.3 Regressão Visual e Semântica:**
+  - [ ] Garantir que o `testes/check.sh` e todas as asserções de geometria passem 100%.
+
+---
+
+## 📝 Histórico de Atualizações
+
+- **2026-10-01:** Frente 5 concluída: novo módulo `src/ui/navegador-paginas.mjs` (canto inferior direito, `▲ pág. X de Y ▼` com salto direto via input numérico), alimentado por `MutationObserver` em `#paginas` e `IntersectionObserver` com folga `-20%/-55%`. Estilos em `css/ui.css` (some no `@media print`). Testes puros em `src/ui/navegador-paginas.test.mjs` (`alvoScrollPara`, `clampIndice`, `lerIndiceSalto`). Plugado em `index.html` sem tocar `src/app.js` (satélite, igual à paleta/inspetor).
+- **2026-10-01:** Criação do checklist mestre de UX, UI e Mídia após reorganização dos arquivos em subpastas (`src/`, `css/`, `servidor/`, `testes/`, `docs/`).

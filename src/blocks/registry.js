@@ -215,7 +215,7 @@ const mostrarTituloDaPrancha = (dados) => dados.mostrarTitulo === undefined
 
 function desenhoDaPrancha(imagem, largura) {
   return imagem
-    ? `<img src="${esc(imagem)}" alt="" style="width:${(largura * 100).toFixed(4)}%">`
+    ? `<div class="prancha-imagem-wrap" style="width:${(largura * 100).toFixed(4)}%"><img src="${esc(imagem)}" alt="" onerror="this.closest('.prancha-imagem-wrap')?.classList.add('ausente')"><div class="aviso-imagem-ausente" aria-live="polite"><span class="icone-alerta">⚠</span> <span class="texto-alerta">Imagem não encontrada</span><code class="caminho-alerta">${esc(imagem)}</code></div></div>`
     : '<div class="sem-imagem">(figura)</div>';
 }
 
@@ -831,7 +831,7 @@ export const blocks = {
       const rotulo = ctx.numeros.get(b.id) || 'Figura';
       const img = (b.dados.imagem || '').trim();
       const dentro = img
-        ? `<img src="${esc(img)}" alt="${esc(textoSimples(b.dados.legenda || ''))}">`
+        ? `<div class="figura-imagem-wrap"><img src="${esc(img)}" alt="${esc(textoSimples(b.dados.legenda || ''))}" onerror="this.closest('.figura-imagem-wrap')?.classList.add('ausente')"><div class="aviso-imagem-ausente" aria-live="polite"><span class="icone-alerta">⚠</span> <span class="texto-alerta">Imagem não encontrada</span><code class="caminho-alerta">${esc(img)}</code></div></div>`
         : '<div class="sem-imagem">(figura)</div>';
       const legenda = paragrafos(b.dados.legenda, ctx.literal)
         .map((p) => comMarcas(p, ctx, b, 'legenda'))

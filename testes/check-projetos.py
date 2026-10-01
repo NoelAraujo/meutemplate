@@ -107,6 +107,14 @@ try:
     assert pedir('DELETE', f'/projetos/{COM_IMAGEM}?manter-imagens=1')[0] == 200
     assert (ESPERA / nome_proj).is_file(), 'imagem do projeto aberto sumiu ao excluí-lo'
     print('  ok    imagens dentro do projeto: copiadas ao criar, enviadas, servidas, exportadas')
+
+    # Imagens órfãs: a imagem na espera não está em nenhum projeto.
+    status, dados_orfas, _ = pedir('GET', '/imagens/orfas')
+    assert status == 200 and any(o['nome'] == nome_proj for o in dados_orfas['orfas']), dados_orfas
+    status, limpo, _ = pedir('POST', '/imagens/limpar-orfas', None, {'X-Artbook-Upload': '1'})
+    assert status == 200 and limpo['totalRemovidas'] >= 1, limpo
+    assert not (ESPERA / nome_proj).exists(), 'limpeza não apagou a imagem órfã'
+    print('  ok    imagens órfãs: auditadas e limpas com sucesso')
 finally:
     for imagem in criadas_na_espera:
         imagem.unlink(missing_ok=True)
