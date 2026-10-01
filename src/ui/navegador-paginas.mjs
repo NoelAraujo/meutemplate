@@ -66,34 +66,40 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
   nav.className = 'nav-paginas';
   nav.setAttribute('aria-label', 'Navegar pelas páginas');
   nav.innerHTML = [
+    // Cartão no topo: input numérico grande (o número é SEMPRE editável) com o
+    // total pequeno logo abaixo. Não tem mais "modo salto" — o input É a UI.
+    '<div class="nav-paginas-num" data-nav="num" role="group"',
+    '     title="Clique no número para ir a uma página (Enter salta; Esc cancela)">',
+    '  <input type="number" min="1" step="1" inputmode="numeric"',
+    '         class="nav-paginas-atual" data-nav="atual"',
+    '         aria-label="Página atual">',
+    '  <span class="nav-paginas-total" data-nav="total">de 0</span>',
+    '</div>',
+    '<hr class="nav-paginas-sep" aria-hidden="true">',
+    // Chevrons redondos, um em cima do outro. Os glifos SVG são mais
+    // amigáveis que `▲/▼` no desenho em escala alta.
     '<button type="button" class="nav-paginas-btn" data-nav="ant"',
-    '         title="Página anterior" aria-label="Página anterior">▲</button>',
-    '<button type="button" class="nav-paginas-num" data-nav="num"',
-    '         title="Ir para uma página específica" aria-label="Página atual, abrir salto">',
-    '  <span class="nav-paginas-r">pág.</span>',
-    '  <span data-nav="atual">—</span>',
-    '  <span class="nav-paginas-r">de</span>',
-    '  <span data-nav="total">—</span>',
+    '         title="Página anterior (↑)" aria-label="Página anterior">',
+    '  <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">',
+    '    <path d="M3 10.5 L8 6 L13 10.5" fill="none" stroke="currentColor"',
+    '          stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
+    '  </svg>',
     '</button>',
     '<button type="button" class="nav-paginas-btn" data-nav="pro"',
-    '         title="Próxima página" aria-label="Próxima página">▼</button>',
-    '<form class="nav-paginas-salto" data-nav="salto" hidden>',
-    '  <input type="number" min="1" inputmode="numeric"',
-    '         aria-label="Número da página" placeholder="Nº">',
-    '  <button type="submit" title="Ir (Enter)">ir</button>',
-    '  <button type="button" data-nav="cancelar" aria-label="Cancelar">✕</button>',
-    '</form>',
+    '         title="Próxima página (↓)" aria-label="Próxima página">',
+    '  <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">',
+    '    <path d="M3 5.5 L8 10 L13 5.5" fill="none" stroke="currentColor"',
+    '          stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>',
+    '  </svg>',
+    '</button>',
   ].join('');
   raiz.appendChild(nav);
 
-  const elAtual  = nav.querySelector('[data-nav="atual"]');
+  const elCartao = nav.querySelector('[data-nav="num"]');
+  const elInput  = nav.querySelector('[data-nav="atual"]');
   const elTotal  = nav.querySelector('[data-nav="total"]');
   const elBtnAnt = nav.querySelector('[data-nav="ant"]');
   const elBtnPro = nav.querySelector('[data-nav="pro"]');
-  const elNum    = nav.querySelector('[data-nav="num"]');
-  const elSalto  = nav.querySelector('[data-nav="salto"]');
-  const elInput  = elSalto.querySelector('input');
-
   /** `<section class="papel">` atualmente em `#paginas`. */
   let paginas = [];
   let total = 0;
@@ -110,12 +116,14 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
   }
 
   function pintar() {
-    elTotal.textContent = String(total);
-    elAtual.textContent = total ? String(indiceVisivel + 1) : '—';
-    elBtnAnt.disabled = !total || indiceVisivel <= 0;
-    elBtnPro.disabled = !total || indiceVisivel >= total - 1;
-    elNum.disabled = !total;
-    elNum.setAttribute('aria-disabled', String(!total));
+    elTotal.textContent = `de ${total}`;
+    elInput.value = total ? String(indiceVisivel + 1) : '';
+    elInput.placeholder = total ? '' : '—';
+    const semTotal = !total;
+    elBtnAnt.disabled = semTotal || indiceVisivel <= 0;
+    elBtnPro.disabled = semTotal || indiceVisivel >= total - 1;
+    elCartao.setAttribute('aria-disabled', String(semTotal));
+    elInput.disabled = semTotal;
   }
 
   // ---- observadores ----------------------------------------------------
@@ -165,32 +173,30 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
   elBtnAnt.addEventListener('click', () => rolarPara(clampIndice(total, indiceVisivel - 1)));
   elBtnPro.addEventListener('click', () => rolarPara(clampIndice(total, indiceVisivel + 1)));
 
-  function abrirSalto() {
-    if (!total) return;
-    elNum.hidden = true;
-    elSalto.hidden = false;
-    elInput.max = String(total);
-    elInput.value = String(indiceVisivel + 1);
-    elInput.focus();
-    elInput.select();
-  }
-  function fecharSalto() {
-    elSalto.hidden = true;
-    elNum.hidden = false;
-  }
-
-  elNum.addEventListener('click', abrirSalto);
-  elSalto.querySelector('[data-nav="cancelar"]').addEventListener('click', fecharSalto);
-  elSalto.addEventListener('submit', (ev) => {
-    ev.preventDefault();
-    const n = lerIndiceSalto(elInput.value, total);
-    if (n == null) { fecharSalto(); return; }
-    fecharSalto();
-    rolarPara(n - 1);
+  // O input É a UI: digitar um número + Enter salta; Esc cancela a edição
+  // (volta o valor ao atual). O input também escuta o ciclo de vida do
+  // foco: ganha foco seleciona tudo; perde foco re-pinta com o estado real.
+  elInput.max = total ? String(total) : '';
+  elInput.addEventListener('focus', () => { if (total) elInput.select(); });
+  elInput.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter') {
+      ev.preventDefault();
+      const n = lerIndiceSalto(elInput.value, total);
+      if (n != null) rolarPara(n - 1);
+      elInput.blur();
+    } else if (ev.key === 'Escape') {
+      ev.preventDefault();
+      elInput.value = total ? String(indiceVisivel + 1) : '';
+      elInput.blur();
+    }
   });
-
-  document.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape' && !elSalto.hidden) { fecharSalto(); elNum.focus(); }
+  elInput.addEventListener('blur', () => {
+    // Se o usuário digitou algo e saiu sem Enter, re-pinta o estado real
+    // (e ainda salta se for válido).
+    if (!total) { elInput.value = ''; return; }
+    const n = lerIndiceSalto(elInput.value, total);
+    if (n != null && n - 1 !== indiceVisivel) rolarPara(n - 1);
+    elInput.value = String(indiceVisivel + 1);
   });
 
   // ---- amarração ao documento ------------------------------------------
