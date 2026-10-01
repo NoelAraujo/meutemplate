@@ -36,20 +36,24 @@ necessário para reabrir o projeto.
   e manter ao menos uma cópia recuperável da versão anterior.
 - [x] Criar ações **Novo**, **Abrir projeto** e **Salvar como**, com nome e
   localização visíveis na interface.
-- [ ] Implementar salvamento automático após alterações, com debounce e uma
+- [x] Implementar salvamento automático após alterações, com debounce e uma
   gravação final ao terminar a edição; mostrar estados como «salvando»,
   «salvo» e «erro ao salvar».
-- [ ] Evitar sobrescrever alterações externas sem aviso (por exemplo, usando
+- [x] Evitar sobrescrever alterações externas sem aviso (por exemplo, usando
   uma revisão ou hash do projeto ao salvar).
 - [ ] Tratar o `localStorage` atual como recuperação/migração: oferecer a
   importação dos dados existentes e não considerar seu `salvar()` silencioso
   uma confirmação de que o arquivo em disco foi atualizado.
-- [ ] Garantir que abrir um projeto restaure os blocos, as opções e as imagens;
+- [x] Garantir que abrir um projeto restaure os blocos, as opções e as imagens;
   seleção e histórico de desfazer podem começar vazios.
 
 **Implementado em:**
 - `serve.py` - Rotas GET/POST/PUT/DELETE para projetos
 - `server-persistencia.mjs` - Módulo Node.js para operações de persistência
+- `ui-persistencia.mjs` - UI de persistência com modais e salvamento automático
+- `index.html` - Botões e modais de persistência
+- `ui.css` - Estilos para modais e status de salvamento
+- `app.js` - Integração com o módulo de persistência
 
 ### 🚧 Seção 3: Imagens e demais recursos (PARCIAL)
 - [x] Associar cada imagem enviada ao projeto e guardar sua referência relativa
@@ -117,22 +121,12 @@ necessário para reabrir o projeto.
 
 ## Próximos Passos
 
-1. **UI Frontend** - Adicionar botões e modais para:
-   - Novo projeto
-   - Abrir projeto
-   - Salvar como
-   - Salvar automático com debounce
-   - Exportar pacote LaTeX
-
-2. **Integração** - Conectar o frontend com as rotas de API
-
-3. **Salvamento Automático** - Implementar debounce e estados visuais
-
-4. **Detecção de Conflitos** - Usar hash para detectar alterações externas
-
-5. **Migração do localStorage** - Oferecer importação dos dados existentes
-
-6. **Testes de Integração** - Testar o ciclo completo editar → salvar → abrir
+1. **Migração do localStorage** - Oferecer importação dos dados existentes
+2. **Exportação LaTeX completa** - Integrar módulo Node com frontend para download do ZIP
+3. **Testes de Integração** - Testar o ciclo completo editar → salvar → abrir
+4. **Detecção avançada de conflitos** - Melhorar lógica de hash e merge
+5. **Upload de imagens por projeto** - Associar imagens a projetos específicos
+6. **Limpeza de imagens não referenciadas** - Política de remoção segura
 
 ## Clean Code Applied
 
