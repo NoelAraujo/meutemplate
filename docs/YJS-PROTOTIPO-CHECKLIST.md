@@ -814,21 +814,24 @@ RSS). `set_offline` bloqueia o `fetch` e o JS da página continua rodando.
 
 ### Quatro afirmações deste documento estavam erradas
 
-1. **`synced` é vacuamente verdadeiro — e `peers > 0` pelo `awareness` chega
-   com ~15 s de atraso.** `checkIsSynced`
+1. **`synced` é vacuamente verdadeiro — e a contagem de pares pelo `awareness`
+   é traiçoeira.** `checkIsSynced`
    (`y-webrtc/src/y-webrtc.js:39-54`) inicializa `let synced = true` e itera as
    conexões; com zero pares o laço não roda e ele emite `synced: true`. E o
    `get connected()` é só `room !== null && shouldConnect`. Pior: o estado
    inicial do `awareness` tem clock `0`, e `applyAwarenessUpdate` exige
    `currClock < clock` — `0 < 0` é falso, então **o par rejeita esse estado em
-   silêncio**. O clock local só é renovado pelo `_checkInterval` quando o estado
-   passa de 15 s. Medido: `awareness.getStates().size - 1 > 0` levou de **14,84
-   a 15,15 s** para ficar verdadeiro, embora a conexão WebRTC existisse em ~40
-   ms. Depois de um `setLocalStateField` explícito, o **outro** lado passa a ver
-   2 mas o lado que mudou continua vendo 1 (o caminho WebRTC do `y-webrtc` não
-   tem consulta/resposta de awareness). **O indicador confiável é
-   `provider.room.webrtcConns.size > 0`**, não `synced` nem a contagem de
-   awareness — que, aliás, é a que a UI usaria para dizer "1 par conectado".
+   silêncio**, e a contagem só se corrige quando o clock é renovado (~15 s).
+   Medido: sem tocar no awareness, `size - 1 > 0` levou de **14,84 a 15,15 s**,
+   embora a conexão WebRTC existisse em ~40 ms. **A cura é barata e já estava
+   prevista no desenho:** chamando `awareness.setLocalStateField(...)` nos
+   **dois** lados — que é o que o item 9 quer fazer de qualquer forma, para
+   publicar nome/cor — a contagem fica certa em **~10 ms** (medido, dois
+   `awareness = 2`). Com o campo posto em **um** lado só, o outro vê 2 e o lado
+   que publicou continua vendo 1, porque o estado clock-0 do parceiro segue
+   sendo rejeitado. **Conclusão para o implementador:** o indicador de pares
+   exige `setLocalStateField` dos dois lados; para o harness, o sinal mais
+   direto é `provider.room.webrtcConns.size > 0`.
 2. **O sintoma do `password` em `http://` não é silencioso.** Em vez de
    `connected: true` com zero pares e nenhum erro, `new WebrtcProvider(...)`
    **lança sincronamente** `TypeError: Cannot read properties of undefined
@@ -1113,9 +1116,11 @@ Roda local, sem segundo dispositivo, sem privilégio e fora do repositório.
 - [x] Abrir dois *contexts* isolados do Playwright e confirmar par nos
       dois — `connected: true` não serve de prova (o provider fica "conectado"
       mesmo sem par nenhum), **`synced` também não** (`checkIsSynced` emite
-      `synced: true` com zero conexões) e **a contagem do `awareness` é pior
-      ainda**: o estado inicial tem clock `0` e é rejeitado em silêncio pelo
-      par, então ela só fica correta depois de ~15 s. O indicador válido é
+      `synced: true` com zero conexões) e **a contagem do `awareness` engana**:
+      o estado inicial tem clock `0` e é rejeitado em silêncio pelo par, então
+      ela só se corrige aos ~15 s — **a não ser que os dois lados chamem
+      `awareness.setLocalStateField(...)`**, que é o que o item 9 pretende fazer
+      e derruba a espera para ~10 ms. Para o harness, o indicador direto é
       **`provider.room.webrtcConns.size > 0`**.
       **Feito, 1/1 par WebRTC nos dois lados**, em seis configurações (headless
       e headful, mDNS ligado e desligado, `iceServers: []` e STUN default, e
