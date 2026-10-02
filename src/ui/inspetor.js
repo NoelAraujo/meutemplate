@@ -17,11 +17,16 @@
 // Referência). Quem decide a seção de cada campo é o `./grupos.js`, pela chave:
 // nenhum bloco do registry precisa declarar grupo. Bloco de um campo só sai
 // plano, sem cabeçalho.
+//
+// A PRANCHA é o único tipo com campos aninhados: quando o clique na folha cai
+// numa célula (figura ou código), o inspetor troca o formulário da prancha pelo
+// da célula — os campos vêm de `def.camposCelula`. Quem sabe qual célula está
+// escolhida é o `app.js`; aqui ela chega pela função `celulaPrancha()`.
 // ============================================================================
 
 import * as st from '../state.js';
 import { blocks } from '../blocks/registry.js';
-import { COLUNA, DATA_ATTR, TIPO_BLOCO } from '../constants.js';
+import { COLUNA, DATA_ATTR, TIPO_BLOCO, TIPO_LINHA_PRANCHA } from '../constants.js';
 import { esc } from '../esc.js';
 import { GRUPOS_ABERTOS_PADRAO, agruparEmSecoes } from './grupos.js';
 import { ACOES_INLINE, calcularEstatisticasTexto, htmlEstatisticas, htmlBarraSintaxe } from './inspetor-stats.mjs';
@@ -31,12 +36,19 @@ import { ACOES_INLINE, calcularEstatisticasTexto, htmlEstatisticas, htmlBarraSin
  * @param {HTMLElement} opts.elInspetor
  * @param {HTMLElement} opts.paginas       folhas editáveis
  * @param {() => Map} opts.rotulos       etiquetas do documento (do paginador)
+ * @param {() => Map} opts.numeros       números do documento (do paginador)
+ * @param {() => object|null} opts.celulaPrancha  célula escolhida na folha
+ * @param {() => void} opts.aoVoltarParaPrancha   solta a célula escolhida
  * @param {() => void} opts.agendar      redesenho adiado, para a digitação
  * @param {(opts?: object) => void} opts.redesenhar
  * @param {(id: string, campo: string, input: HTMLElement) => void} opts.aoEscolherImagem
  * @returns {{desenhar: () => void}}
  */
-export function criarInspetor({ elInspetor, paginas, rotulos, agendar, redesenhar, aoEscolherImagem }) {
+export function criarInspetor({
+  elInspetor, paginas, rotulos, numeros = () => new Map(),
+  celulaPrancha = () => null, aoVoltarParaPrancha = () => {},
+  agendar, redesenhar, aoEscolherImagem,
+}) {
   let versaoImagem = 0;
 
   function urlSeguraImagem(caminho) {
@@ -130,46 +142,81 @@ export function criarInspetor({ elInspetor, paginas, rotulos, agendar, redesenha
       + '</div></div>';
   }
 
-  /** O HTML de UM campo, conforme o `tipo` declarado no registry. */
-  function campoHTML(f, v) {
+  /** O HTML de UM campo, conforme o `tipo` declarado no registry.
+   *
+   *  `chave` é o caminho no documento (`data-key`): num bloco é a própria
+   *  `f.key`; numa célula de prancha é `linhas.<id>.<tipo>.<key>`, que é o
+   *  caminho que o `updateDados` do state já entende. */
+  function campoHTML(f, v, chave = f.key) {
     const ajuda = f.dica ? `<div class="ajuda">${f.dica}</div>` : '';
     if (f.tipo === 'area') {
       const linhas = Math.min(24, Math.max(4, String(v).split('\n').length + 1));
       return `<div class="campo"><label>${esc(f.label)}</label>`
-        + `<textarea data-key="${f.key}" rows="${linhas}">${esc(v)}</textarea>${ajuda}</div>`;
+        + `<textarea data-key="${esc(chave)}" rows="${linhas}">${esc(v)}</textarea>${ajuda}</div>`;
     }
     if (f.tipo === 'escolha') {
       return `<div class="campo"><label>${esc(f.label)}</label>`
-        + `<select class="campo" data-key="${f.key}">`
+        + `<select class="campo" data-key="${esc(chave)}">`
         + (f.opcoes || []).map(([val, rot]) => `<option value="${esc(val)}"${String(v) === String(val) ? ' selected' : ''}>${esc(rot)}</option>`).join('')
         + `</select>${ajuda}</div>`;
     }
     if (f.tipo === 'alternancia') {
       return '<div class="campo"><label class="campo-opcao">'
-        + `<input type="checkbox" data-key="${esc(f.key)}"${v === true ? ' checked' : ''}> ${esc(f.label)}`
+        + `<input type="checkbox" data-key="${esc(chave)}"${v === true ? ' checked' : ''}> ${esc(f.label)}`
         + `</label>${ajuda}</div>`;
     }
     if (f.tipo === 'arquivo') {
       return `<div class="campo"><label>${esc(f.label)}</label>`
-        + (v ? cartaoImagem(String(v), f.key)
-          : `<button type="button" data-upload-select="${esc(f.key)}">Escolher imagem</button>`)
-        + `<input type="file" accept="image/*" hidden data-upload-key="${esc(f.key)}">`
+        + (v ? cartaoImagem(String(v), chave)
+          : `<button type="button" data-upload-select="${esc(chave)}">Escolher imagem</button>`)
+        + `<input type="file" accept="image/*" hidden data-upload-key="${esc(chave)}">`
         + (v ? `<div class="ajuda">${esc(v)}</div>` : '')
         + `${ajuda}</div>`;
     }
     return `<div class="campo"><label>${esc(f.label)}</label>`
-      + `<input type="text" data-key="${f.key}" value="${esc(v)}">${ajuda}</div>`;
+      + `<input type="text" data-key="${esc(chave)}" value="${esc(v)}">${ajuda}</div>`;
   }
 
-  function desenhar() {
-    const versao = ++versaoImagem;
-    const b = st.blocoPorId(st.selecao);
-    if (!b) {
-      elInspetor.innerHTML = '<p class="vazio">Clique num bloco da lista (ou numa folha) para editar.</p>'
-        + ajudaInline();
-      return;
+  /** A célula de prancha sob o cursor, se este bloco for a prancha dela e a
+   *  célula (linha + figura/código) ainda existir. */
+  function celulaEscolhida(b, def) {
+    const celula = celulaPrancha?.();
+    if (!celula || celula.id !== b.id || !def.camposCelula?.[celula.tipo]) return null;
+    const linha = b.dados.linhas?.find((l) => l.id === celula.linha);
+    return linha?.[celula.tipo] ? celula : null;
+  }
+
+  const NOME_CELULA = {
+    [TIPO_LINHA_PRANCHA.FIGURA]: 'Figura da prancha',
+    [TIPO_LINHA_PRANCHA.CODIGO]: 'Código da prancha',
+  };
+
+  /** O painel de UMA célula da prancha: só os campos dela e a volta. */
+  function htmlDaCelula(b, def, celula) {
+    const prefixo = `linhas.${celula.linha}.${celula.tipo}.`;
+    const campos = def.camposCelula[celula.tipo];
+    const numero = numeros().get(`${b.id}:${celula.linha}:${celula.tipo}`);
+    const escritos = campos.filter((f) => f.inline).map((f) => esc(f.label)).join(' e ');
+    let html = `<p class="vazio"><b>${esc(NOME_CELULA[celula.tipo] || 'Célula da prancha')}</b>`
+      + (numero ? ` — ${esc(numero)}` : '') + '</p>'
+      + '<div class="ajuda" style="margin-bottom:8px">'
+      + (escritos ? `O texto de <b>${escritos}</b> é escrito na folha. ` : '')
+      + 'Este painel vale só para esta célula.</div>'
+      + '<div class="campo"><button type="button" data-voltar-prancha>← Opções da prancha</button></div>';
+    const itens = [];
+    if (campos.some((f) => f.key === 'etiqueta')) {
+      itens.push({ chave: 'etiqueta', html: ajudaEtiquetas() });
     }
-    const def = blocks[b.tipo];
+    for (const f of campos) {
+      if (f.inline) continue;
+      const chave = prefixo + f.key;
+      itens.push({ chave: f.key, html: campoHTML(f, st.lerDados(b, chave) ?? '', chave) });
+    }
+    return html + agruparEmSecoes(itens, abertos);
+  }
+
+  /** O formulário do bloco inteiro (o caminho de sempre). */
+  function htmlDoBloco(b, def) {
     // Campos com `inline: true` são editados na própria folha: aqui não aparecem,
     // para não existirem dois lugares dizendo a mesma coisa.
     const campos = def.fields.filter((f) => !f.inline);
@@ -209,8 +256,27 @@ export function criarInspetor({ elInspetor, paginas, rotulos, agendar, redesenha
     // A legenda de marcação inline é cartão de referência, não campo: fica fora
     // das seções, no fim.
     if (!textoComAtalhos) html += ajudaInline();
-    elInspetor.innerHTML = html;
-    if (b.tipo === TIPO_BLOCO.FIGURA && b.dados.imagem) carregarMetadadosImagem(b.dados.imagem, versao);
+    return html;
+  }
+
+  function desenhar() {
+    const versao = ++versaoImagem;
+    const b = st.blocoPorId(st.selecao);
+    if (!b) {
+      elInspetor.innerHTML = '<p class="vazio">Clique num bloco da lista (ou numa folha) para editar.</p>'
+        + ajudaInline();
+      return;
+    }
+    const def = blocks[b.tipo];
+    const celula = celulaEscolhida(b, def);
+    elInspetor.innerHTML = celula ? htmlDaCelula(b, def, celula) : htmlDoBloco(b, def);
+    if (celula) {
+      const imagem = celula.tipo === TIPO_LINHA_PRANCHA.FIGURA
+        ? String(st.lerDados(b, `linhas.${celula.linha}.figura.imagem`) || '') : '';
+      if (imagem) carregarMetadadosImagem(imagem, versao);
+    } else if (b.tipo === TIPO_BLOCO.FIGURA && b.dados.imagem) {
+      carregarMetadadosImagem(b.dados.imagem, versao);
+    }
   }
 
   function aoEditarCampo(e) {
@@ -248,6 +314,8 @@ export function criarInspetor({ elInspetor, paginas, rotulos, agendar, redesenha
   });
 
   elInspetor.addEventListener('click', (e) => {
+    // A volta é do app (ele é quem guarda a célula escolhida); ele redesenha.
+    if (e.target.closest('[data-voltar-prancha]')) { aoVoltarParaPrancha(); return; }
     const atalho = e.target.closest('button[data-ins-acao]');
     if (atalho) {
       const acao = ACOES_INLINE.find((item) => item.id === atalho.dataset.insAcao);

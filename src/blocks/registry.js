@@ -31,6 +31,7 @@ import {
   COLUNA,
   TIPO_CAMPO,
   TIPO_BLOCO,
+  TIPO_LINHA_PRANCHA,
   LINGUAGEM,
   CLASSE_CSS,
   CREDITO_PADRAO,
@@ -113,6 +114,14 @@ const CAMPO_ETIQUETA = {
   key: 'etiqueta', label: 'Etiqueta (LaTeX)', tipo: TIPO_CAMPO.TEXTO,
   dica: 'para \\ref{} no texto — ex.: fig:curva, tab:dados, eq:energia',
 };
+
+/** Linguagens do realce (o `language=` do listings). A MESMA lista no bloco
+ *  Código e na célula de código da prancha: duas listas divergiriam. */
+const OPCOES_LINGUAGEM = [
+  [LINGUAGEM.JULIA, 'Julia'], [LINGUAGEM.PYTHON, 'Python'], [LINGUAGEM.C, 'C'],
+  [LINGUAGEM.SH, 'sh'], [LINGUAGEM.R, 'R'], [LINGUAGEM.MATLAB, 'Matlab'],
+  [LINGUAGEM.SEM_REALCE, 'sem realce'],
+];
 
 // ---------------------------------------------------------------------------
 // Realce de código (mesmo vocabulário de cores do listings: l.476-496)
@@ -209,6 +218,10 @@ function larguraDaFigura(dados) {
 const caminhoLinha = (linha, tipo, campo) => `linhas.${linha.id}.${tipo}.${campo}`;
 const creditoLinha = (dados) => dados.credito === undefined ? PADRAO_CREDITO : String(dados.credito);
 
+/** data-* que diz ao clique QUAL célula da prancha foi escolhida — é por ele
+ *  que o inspetor sabe mostrar os campos daquela figura ou daquele código. */
+const attrCelula = (linha, tipo) => ` data-celula-linha="${linha.id}" data-celula-tipo="${tipo}"`;
+
 /** O desenho de uma prancha, na largura que o campo pedir. */
 const mostrarTituloDaPrancha = (dados) => dados.mostrarTitulo === undefined
   ? !!String(dados.numero || dados.titulo || '').trim() : !!dados.mostrarTitulo;
@@ -262,7 +275,8 @@ function htmlDaPrancha(b, ctx) {
       const creditoCampo = caminhoLinha(linha, 'figura', 'credito');
       const credito = creditoLinha(f);
       const nome = esc(ctx.numeros.get(b.id + ':' + linha.id + ':figura') || 'Figura');
-      figura = '<div class="prancha-celula prancha-figura" data-id="' + b.id + '" data-nome="Figura">'
+      figura = '<div class="prancha-celula prancha-figura" data-id="' + b.id + '" data-nome="Figura"'
+        + attrCelula(linha, TIPO_LINHA_PRANCHA.FIGURA) + '>'
         + '<div class="prancha-imagem">' + desenhoDaPrancha(imagem, larguraDaFigura(f)) + '</div>'
         + '<figcaption class="legenda"><span class="rotulo">' + nome + '</span>'
         + '<span class="travessao">' + (credito ? ' -- ' : '') + '</span>'
@@ -284,12 +298,12 @@ function htmlDaPrancha(b, ctx) {
     if (linha.codigo) {
       const c = linha.codigo;
       const nome = ctx.numeros.get(b.id + ':' + linha.id + ':codigo') || 'Programa';
-      codigo = '<div class="prancha-celula prancha-codigo" data-id="' + b.id + '" data-nome="Código">'
+      codigo = '<div class="prancha-celula prancha-codigo" data-id="' + b.id + '" data-nome="Código"'
+        + attrCelula(linha, TIPO_LINHA_PRANCHA.CODIGO) + '>'
         + listagemDaPrancha(b, ctx, linha, nome)
         + '<details class="prancha-opcoes"><summary>código</summary>'
         + '<label>Linguagem<select data-prancha-key="' + esc(caminhoLinha(linha, 'codigo', 'linguagem')) + '">'
-        + [['Julia', 'Julia'], ['Python', 'Python'], ['C', 'C'], ['sh', 'sh'],
-          ['R', 'R'], ['Matlab', 'Matlab'], ['', 'sem realce']]
+        + OPCOES_LINGUAGEM
           .map(([v, rot]) => '<option value="' + v + '"' + (c.linguagem === v ? ' selected' : '') + '>'
             + rot + '</option>').join('')
         + '</select></label></details>'
@@ -336,7 +350,10 @@ function toTeXDaPrancha(b) {
         + (par ? 6 : 12) + '}');
       if (imagem) partes.push('\\begin{center}\\includegraphics[width=' + larguraDaFigura(f)
         + '\\linewidth]{' + imagem + '}\\end{center}');
-      partes.push('\\refstepcounter{figure}');
+      const etiqueta = String(f.etiqueta || '').trim();
+      // `\refstepcounter{figure}` + `\label{}`: é o que faz o `\ref{fig:x}` do
+      // texto apontar para a figura da prancha, como no bloco Figura.
+      partes.push('\\refstepcounter{figure}' + (etiqueta ? '\\label{' + etiqueta + '}' : ''));
       const credito = creditoLinha(f).trim();
       const rotulo = 'Figura \\thefigure';
       const legenda = paraLaTeX(f.legendaFigura || '');
@@ -583,7 +600,7 @@ export const blocks = {
     categoria: 'ilustracao',
     label: 'Código',
     fields: [
-      { key: 'linguagem', label: 'Linguagem', tipo: TIPO_CAMPO.ESCOLHA, opcoes: [[LINGUAGEM.JULIA, 'Julia'], [LINGUAGEM.PYTHON, 'Python'], [LINGUAGEM.C, 'C'], [LINGUAGEM.SH, 'sh'], [LINGUAGEM.R, 'R'], [LINGUAGEM.MATLAB, 'Matlab'], [LINGUAGEM.SEM_REALCE, 'sem realce']] },
+      { key: 'linguagem', label: 'Linguagem', tipo: TIPO_CAMPO.ESCOLHA, opcoes: OPCOES_LINGUAGEM },
       { key: 'titulo', label: 'Título (opcional)', tipo: TIPO_CAMPO.TEXTO },
       { key: 'credito', label: 'Crédito', tipo: TIPO_CAMPO.TEXTO,
         dica: 'aceita \\citeonline{chave} — ex.: Adaptado de \\citeonline{backus1978}. Vazio: sai sem crédito' },
@@ -687,7 +704,29 @@ export const blocks = {
       { key: 'tema', label: 'Fundo da página', tipo: TIPO_CAMPO.ESCOLHA,
         opcoes: [['escuro', 'degradê escuro'], ['claro', 'branco']] },
     ],
-    dicaInline: 'Escreva legendas, créditos e código na própria página. Use + título se precisar de cabeçalho. Os outros botões acrescentam ou removem linhas; abra “imagem” para escolher um arquivo e ajustar a largura, ou “código” para escolher a linguagem.',
+    /**
+     * Campos de UMA célula (figura ou código) da prancha. É o que o inspetor
+     * mostra quando o clique cai dentro de uma célula — a `key` é relativa à
+     * célula, e o inspetor monta o caminho `linhas.<id>.<tipo>.<key>`.
+     */
+    camposCelula: {
+      [TIPO_LINHA_PRANCHA.FIGURA]: [
+        { key: 'imagem', label: 'Imagem', tipo: 'arquivo', dica: 'escolha uma imagem do computador' },
+        { key: 'legendaFigura', label: 'Legenda', tipo: TIPO_CAMPO.AREA, inline: true },
+        { key: 'figuraLargura', label: 'Largura (0 a 1)', tipo: TIPO_CAMPO.TEXTO,
+          dica: 'fração da coluna ocupada pela imagem — ex.: 0.8' },
+        { key: 'credito', label: 'Crédito', tipo: TIPO_CAMPO.TEXTO,
+          dica: 'aceita \\citeonline{chave}. Vazio: sai sem crédito' },
+        CAMPO_ETIQUETA,
+      ],
+      [TIPO_LINHA_PRANCHA.CODIGO]: [
+        { key: 'linguagem', label: 'Linguagem', tipo: TIPO_CAMPO.ESCOLHA, opcoes: OPCOES_LINGUAGEM },
+        { key: 'codigo', label: 'Código', tipo: TIPO_CAMPO.AREA, inline: true },
+        { key: 'creditoPrograma', label: 'Crédito do programa', tipo: TIPO_CAMPO.TEXTO,
+          dica: 'aceita \\citeonline{chave}. Vazio: sai sem crédito' },
+      ],
+    },
+    dicaInline: 'Escreva legendas, créditos e código na própria página. Use + título se precisar de cabeçalho. Os outros botões acrescentam ou removem linhas; abra “imagem” para escolher um arquivo e ajustar a largura, ou “código” para escolher a linguagem. Clique numa célula para editar só ela no painel da direita.',
     defaults: {
       tema: 'escuro',
       mostrarTitulo: false,
@@ -696,7 +735,7 @@ export const blocks = {
       linhas: [{
         id: 'l0',
         figura: { imagem: '', figuraLargura: '1', legendaFigura: 'O desenho à esquerda.',
-          credito: CREDITO_PADRAO },
+          credito: CREDITO_PADRAO, etiqueta: '' },
         codigo: { linguagem: LINGUAGEM.JULIA, codigo: 'function curva(x)\n    return sin(x) / (1 + x^2)\nend',
           creditoPrograma: CREDITO_PADRAO },
       }],

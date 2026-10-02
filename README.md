@@ -394,7 +394,9 @@ marcação — é o que mantém o `.tex` exportado fiel ao que está na tela.
 
 O inspetor da direita fica só com o que **não** é texto: coluna (nota lateral,
 citação, figura e código aceitam as duas), linguagem e rótulo do código, seleção
-da imagem, tipo de lista e prefixo das seções do capítulo.
+da imagem, tipo de lista e prefixo das seções do capítulo. Dentro de uma prancha
+ele segue a **célula escolhida**: clicar no código mostra a linguagem; clicar na
+figura, a etiqueta, a largura, a imagem e o crédito.
 
 ### A barra da esquerda
 
@@ -524,18 +526,22 @@ A prancha é uma página inteira, fora da grade de texto. Ela começa sem númer
 e sem título: use **+ título** se quiser um cabeçalho, digite nele na folha e
 use o **✕** ao lado do título para retirá-lo por completo. Clique também na legenda,
 no crédito ou no código **na própria folha** para escrever.
-O inspetor oferece apenas a escolha do fundo: degradê escuro (sem fólio) ou
-branco (com fólio). O raio do degradê é fixo em 0,62 da altura do papel, como
-em `artbook.cls`.
+Com a prancha selecionada, o inspetor oferece a escolha do fundo: degradê escuro
+(sem fólio) ou branco (com fólio). O raio do degradê é fixo em 0,62 da altura do
+papel, como em `artbook.cls`. **Clique numa célula** (a figura ou o código) e o
+painel da direita passa a editar só ela — linguagem do código, etiqueta, largura,
+imagem e crédito —, com o botão **← Opções da prancha** para voltar. A célula
+escolhida fica contornada de tracejado na folha.
 
 Na parte inferior da prancha, os botões **+ figura e código**, **+ figura** e
 **+ código** acrescentam linhas empilhadas. Uma linha com os dois usa 46% da
 mancha para a figura e 50% para o código; uma linha com apenas um deles usa
 a largura inteira. Ao passar o ponteiro sobre uma linha, aparecem os comandos
 para movê-la. O **✕** de cada figura ou código remove só aquele item; se for o
-último da linha, a linha também desaparece. O comando **imagem** permite escolher um arquivo do computador e
-ajustar a largura da figura; **código**
-escolhe a linguagem. Essas opções e os controles não saem na impressão.
+último da linha, a linha também desaparece. Escolher imagem e largura, trocar a
+linguagem e escrever a etiqueta podem ser feitos no painel da direita (ao clicar
+na célula) ou nos comandos **imagem** e **código** da folha; os dois lados leem e
+gravam o mesmo campo. Essas opções e os controles não saem na impressão.
 
 As imagens escolhidas são copiadas para `imagens/` na raiz do projeto. Assim,
 continuam disponíveis após recarregar a página e o caminho funciona também no
@@ -546,6 +552,9 @@ com `python3 web/servidor/serve.py` para usar o botão de seleção.
 As linhas são exportadas para os ambientes `prancha`, `pranchalinha` e
 `pranchacelula` da classe. A numeração de figuras e programas acompanha a ordem
 dos blocos. Créditos vazios omitem o travessão tanto no HTML quanto no LaTeX.
+Figura de prancha com **etiqueta** sai com `\label{}` depois do
+`\refstepcounter{figure}`, então o `\ref{}` do texto aponta para ela como
+apontaria para um bloco Figura.
 Documentos salvos com o modelo antigo de prancha são convertidos para uma
 linha editável ao abrir. Se o conteúdo ultrapassar a altura da página, o editor
 mostra um aviso para dividi-lo entre pranchas.
@@ -579,11 +588,14 @@ não apareceu a página de Referências?".
 
 ### Referência cruzada (`\ref`)
 
-Figura, tabela e equação têm o campo **Etiqueta** no inspetor (o `\label{}`):
+Figura, tabela e equação têm o campo **Etiqueta** no inspetor (o `\label{}`).
+A figura **dentro de uma prancha** também tem: clique na célula da figura e o
+campo aparece no painel da direita.
 
 | Bloco | Etiqueta | No texto | Na folha | No `.tex` |
 |---|---|---|---|---|
 | Figura | `fig:curva` | `\ref{fig:curva}` | Figura 2 | `Figura~\ref{fig:curva}` |
+| Figura na prancha | `fig:curva` | `\ref{fig:curva}` | Figura 2 | `Figura~\ref{fig:curva}` |
 | Tabela | `tab:dados` | `\ref{tab:dados}` | Tabela 1 | `Tabela~\ref{tab:dados}` |
 | Equação | `eq:energia` | `\eqref{eq:energia}` | (3) | `\eqref{eq:energia}` |
 

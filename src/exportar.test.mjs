@@ -147,3 +147,19 @@ test('prancha descarrega a fila do .cls (senão a prancha isolada não sai)', ()
   assert.ok(comPrancha.includes('\\prancha@pendentes'));
   assert.ok(comPrancha.includes('\\prancha@emitindotrue'));
 });
+
+test('figura de prancha com etiqueta sai com \\label (o \\ref do texto resolve)', () => {
+  const tex = gerarTeX(doc([
+    b('p1', 'prancha', {
+      tema: 'claro',
+      linhas: [{
+        id: 'l1',
+        figura: { imagem: 'figs/a.png', figuraLargura: '1', legendaFigura: 'A.', credito: '',
+          etiqueta: 'fig:prancha' },
+      }],
+    }),
+  ]), new Map());
+
+  assert.ok(tex.includes('\\refstepcounter{figure}\\label{fig:prancha}'),
+    'o contador e o label saem juntos, na mesma linha');
+});

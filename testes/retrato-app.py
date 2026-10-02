@@ -24,6 +24,7 @@ Uso:
     python3 web/testes/retrato-app.py --conferir-revista
     python3 web/testes/retrato-app.py --conferir-mathlive
     python3 web/testes/retrato-app.py --conferir-zoom
+    python3 web/testes/retrato-app.py --conferir-prancha
 
 Sai com código 1 se algum painel divergir, se uma asserção falhar, ou se houver
 erro de console.
@@ -134,6 +135,17 @@ def inserir_equacao(pg) -> None:
     if pg.evaluate("() => document.getElementById('mat-painel').hidden"):
         pg.eval_on_selector('#paginas [data-tex]', 'el => el.click()')
         pg.wait_for_timeout(300)
+
+
+def inserir_prancha(pg) -> None:
+    """A Aula 01 não traz prancha; quem cria uma é a paleta."""
+    pg.evaluate("""() => {
+        const b = [...document.querySelectorAll('#paleta button')]
+            .find((x) => /prancha/i.test(x.textContent || ''));
+        if (!b) throw new Error('botão "Prancha" não encontrado na paleta');
+        b.click();
+    }""")
+    pg.wait_for_timeout(900)
 
 
 def capturar(porta: int, interacoes: bool) -> dict:
@@ -525,6 +537,115 @@ def conferir_zoom(porta: int) -> list[str]:
     return problemas
 
 
+def conferir_prancha_celulas(porta: int) -> list[str]:
+    """Confere que o inspetor segue a CÉLULA clicada dentro de uma prancha.
+
+    O retrato compara `innerHTML` do painel com a prancha selecionada, mas qual
+    célula está escolhida é estado do `app.js` — sem esta conferência, um clique
+    que parasse de trocar o painel (ou que perdesse a escolha ao selecionar
+    outro bloco antes) passaria despercebido. Confere também:
+      * o caminho `linhas.<id>.<tipo>.<campo>` indo do painel para a folha;
+      * a etiqueta da figura virando rótulo do documento (o `\\ref{}` resolve);
+      * a escolha sobrevivendo ao F5 (o campo `etiqueta` foi criado depois).
+    """
+    from playwright.sync_api import sync_playwright
+
+    chrome = os.environ.get('CHROME', '/usr/bin/chromium-browser')
+    problemas: list[str] = []
+    with sync_playwright() as p:
+        navegador = p.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
+        pg = navegador.new_page(viewport={'width': 1500, 'height': 1200})
+        eventos: list[str] = []
+        pg.on('pageerror', lambda e: eventos.append(f'pageerror: {e}'))
+        pg.on('console', lambda m: eventos.append(f'console.{m.type}: {m.text}')
+              if m.type == 'error' else None)
+
+        pg.goto(f'http://127.0.0.1:{porta}/', wait_until='networkidle')
+        pg.evaluate('localStorage.clear()')
+        pg.reload(wait_until='networkidle')
+        carregar_exemplo(pg)
+        inserir_prancha(pg)
+
+        def painel() -> str:
+            return pg.evaluate("() => document.querySelector('#inspetor').innerHTML")
+
+        def chaves(seletor: str, atributo: str) -> list[str]:
+            return pg.eval_on_selector_all(
+                seletor, f'els => els.map((e) => e.dataset.{atributo})')
+
+        # --- célula de código ------------------------------------------------
+        pg.click('#paginas [data-celula-tipo="codigo"] pre')
+        pg.wait_for_timeout(300)
+        if 'Código da prancha' not in painel():
+            problemas.append('clicar no código não abriu o painel da célula')
+        if not pg.evaluate("() => !!document.querySelector("
+                           "'#paginas [data-celula-sel=\"1\"][data-celula-tipo=\"codigo\"]')"):
+            problemas.append('a célula de código escolhida não ficou realçada na folha')
+        linguagens = chaves('#inspetor select[data-key^="linhas."]', 'key')
+        if len(linguagens) != 1 or not linguagens[0].endswith('.codigo.linguagem'):
+            problemas.append(f'o seletor de linguagem não é o da célula: {linguagens}')
+        else:
+            pg.select_option('#inspetor select[data-key$=".codigo.linguagem"]', 'Python')
+            pg.wait_for_timeout(600)
+            if not pg.evaluate(
+                    "() => document.querySelector('#paginas [data-celula-tipo=\"codigo\"] "
+                    "select[data-prancha-key$=\".codigo.linguagem\"]')?.value === 'Python'"):
+                problemas.append('trocar a linguagem no inspetor não chegou à folha')
+
+        # --- célula de figura ------------------------------------------------
+        pg.click('#paginas [data-celula-tipo="figura"] .prancha-imagem')
+        pg.wait_for_timeout(300)
+        html = painel()
+        if 'Figura da prancha' not in html or 'Etiqueta (LaTeX)' not in html:
+            problemas.append('clicar na figura não abriu o painel da célula com a etiqueta')
+        campos = chaves('#inspetor [data-key^="linhas."]', 'key')
+        if not any(k.endswith('.figura.etiqueta') for k in campos):
+            problemas.append(f'o campo de etiqueta não é o da célula: {campos}')
+        else:
+            # A seção "Referência" nasce fechada, como no bloco Figura.
+            pg.click('#inspetor [data-grupo="referencia"] > summary')
+            pg.wait_for_timeout(200)
+            pg.fill('#inspetor input[data-key$=".figura.etiqueta"]', 'fig:prancha-teste')
+            pg.wait_for_timeout(700)
+            rotulos = pg.evaluate('() => [...window.__artbook.rotulos].map(([k]) => k)')
+            if 'fig:prancha-teste' not in rotulos:
+                problemas.append(f'a etiqueta da figura não virou rótulo do documento: {rotulos}')
+
+        # --- volta para a prancha -------------------------------------------
+        pg.click('#inspetor [data-voltar-prancha]')
+        pg.wait_for_timeout(300)
+        if 'Fundo da página' not in painel():
+            problemas.append('o botão de voltar não trouxe o painel da prancha inteira')
+        if pg.evaluate("() => !!document.querySelector('#paginas [data-celula-sel]')"):
+            problemas.append('o realce da célula continuou depois de voltar')
+
+        # --- outro bloco selecionado -> clique na imagem (não focável) -------
+        pg.click('#lista-blocos li[data-id]:first-child')
+        pg.wait_for_timeout(300)
+        pg.click('#paginas [data-celula-tipo="figura"] .prancha-imagem')
+        pg.wait_for_timeout(400)
+        if 'Figura da prancha' not in painel():
+            problemas.append('com outro bloco selecionado, clicar na imagem perdeu a célula')
+        if not pg.evaluate("() => !!document.querySelector("
+                           "'#paginas [data-celula-sel=\"1\"][data-celula-tipo=\"figura\"]')"):
+            problemas.append('com outro bloco selecionado, a célula não ficou realçada')
+
+        # --- persistência ----------------------------------------------------
+        pg.reload(wait_until='networkidle')
+        pg.wait_for_function('() => !!window.__artbook', timeout=15000)
+        pg.wait_for_timeout(500)
+        rotulos = pg.evaluate('() => [...window.__artbook.rotulos].map(([k]) => k)')
+        if 'fig:prancha-teste' not in rotulos:
+            problemas.append(f'a etiqueta da prancha não voltou depois do F5: {rotulos}')
+        navegador.close()
+
+    for evento in eventos:
+        problemas.append(f'evento inesperado na prancha: {evento}')
+    print('retrato-app.py: inspetor da prancha conferido — célula de código, célula de figura, '
+          'volta e F5.')
+    return problemas
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description='Retrato estrutural do editor.')
     ap.add_argument('--porta', type=int, default=8802)
@@ -538,12 +659,14 @@ def main() -> int:
                     help='abre o teclado do MathLive e exige que ele não vire erro no editor')
     ap.add_argument('--conferir-zoom', action='store_true',
                     help='mede se "Encaixar" preenche a largura útil da área de trabalho')
+    ap.add_argument('--conferir-prancha', action='store_true',
+                    help='clica nas células da prancha e exige o painel certo no inspetor')
     args = ap.parse_args()
 
     if not (args.salvar or args.comparar or args.conferir_revista
-            or args.conferir_mathlive or args.conferir_zoom):
-        ap.error('use --salvar, --comparar, --conferir-revista, --conferir-mathlive '
-                 'e/ou --conferir-zoom')
+            or args.conferir_mathlive or args.conferir_zoom or args.conferir_prancha):
+        ap.error('use --salvar, --comparar, --conferir-revista, --conferir-mathlive, '
+                 '--conferir-zoom e/ou --conferir-prancha')
 
     servidor = subir_servidor(args.porta)
     try:
@@ -574,7 +697,17 @@ def main() -> int:
                 return 1
             print('retrato-app.py: Encaixar OK — preenche a largura útil.')
 
-        so_conferencia = args.conferir_revista or args.conferir_mathlive or args.conferir_zoom
+        if args.conferir_prancha:
+            problemas = conferir_prancha_celulas(args.porta)
+            if problemas:
+                print('INSPETOR DA PRANCHA REPROVADO:')
+                for p in problemas:
+                    print(f'  - {p}')
+                return 1
+            print('retrato-app.py: inspetor da prancha OK — a célula clicada manda no painel.')
+
+        so_conferencia = (args.conferir_revista or args.conferir_mathlive
+                          or args.conferir_zoom or args.conferir_prancha)
         retrato = None if so_conferencia and not (args.salvar or args.comparar) \
             else capturar(args.porta, interacoes=not args.sem_interacoes)
     finally:

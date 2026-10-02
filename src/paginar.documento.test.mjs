@@ -152,7 +152,8 @@ test('numeração: cada tipo conta na sua ordem, e a prancha numera o que está 
       bloco('e2', 'equacao', { latex: 'y=2', numerada: 'nao', etiqueta: '' }),
       bloco('pr1', 'prancha', {
         tema: 'claro', linhas: [
-          { id: 'l1', figura: { imagem: 'b.png', figuraLargura: '1', legendaFigura: 'B', credito: 'X' } },
+          { id: 'l1', figura: { imagem: 'b.png', figuraLargura: '1', legendaFigura: 'B', credito: 'X',
+            etiqueta: 'fig:prancha' } },
           { id: 'l2', codigo: { linguagem: 'C', codigo: 'y = 2', creditoPrograma: 'Y' } },
         ],
       }),
@@ -181,9 +182,13 @@ test('numeração: cada tipo conta na sua ordem, e a prancha numera o que está 
   assert.equal(r.numeros.get('e2'), '', 'equação não numerada fica sem número');
 
   // Rótulos: só os que têm etiqueta, e é o que o `\ref{}` resolve.
-  assert.deepEqual([...r.rotulos.keys()].sort(), ['eq:e', 'fig:a', 'tab:t']);
+  assert.deepEqual([...r.rotulos.keys()].sort(), ['eq:e', 'fig:a', 'fig:prancha', 'tab:t']);
   assert.equal(r.rotulos.get('fig:a').numero, '1');
   assert.equal(r.rotulos.get('fig:a').id, 'f1');
+  // A figura dentro da prancha também vira rótulo (o `\ref{}` do texto).
+  assert.equal(r.rotulos.get('fig:prancha').numero, '2');
+  assert.equal(r.rotulos.get('fig:prancha').id, 'pr1');
+  assert.equal(r.rotulos.get('fig:prancha').tipo, 'figura');
 });
 
 const DOCS = {

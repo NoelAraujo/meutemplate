@@ -73,6 +73,13 @@ const estadoDaTela = {
 
 /** Célula escolhida; os botões de estrutura atuam nessa posição. */
 let celulaTabela = null;
+/**
+ * Célula escolhida DENTRO de uma prancha: `{ id, linha, tipo }` ou null.
+ * Com ela o inspetor mostra os campos daquela figura/código em vez dos da
+ * prancha inteira. Quem grava é o `updateDados`, pelo caminho
+ * `linhas.<linha>.<tipo>.<campo>`.
+ */
+let celulaPrancha = null;
 /** Bloco que está piscando na folha: { id, ate } (ver `pintarPiscada`). */
 let piscada = null;
 /** Editores criados adiante, quando as funções de desenho já existem. */
@@ -348,9 +355,37 @@ $('#refs-todas').addEventListener('change', () => {
 /** Realce do bloco selecionado na folha, sem reconstruir as páginas. */
 function marcarSelecao() {
   elPaginas.querySelectorAll('[data-sel]').forEach((el) => el.removeAttribute('data-sel'));
+  // A célula também se solta quando não há mais bloco selecionado.
+  marcarCelulasPrancha();
   if (!st.selecao) return;
   elPaginas.querySelectorAll(`[data-id="${st.selecao}"][data-nome]`)
     .forEach((el) => el.setAttribute('data-sel', '1'));
+}
+
+/** Duas células são a mesma? (o `undefined` da lista vale como "nenhuma") */
+function mesmaCelula(a, b) {
+  if (!a || !b) return !a && !b;
+  return a.id === b.id && a.linha === b.linha && a.tipo === b.tipo;
+}
+
+/** Troca a célula escolhida. Devolve `true` se algo mudou. */
+function definirCelulaPrancha(nova) {
+  if (mesmaCelula(celulaPrancha, nova)) return false;
+  celulaPrancha = nova;
+  return true;
+}
+
+/**
+ * Realce da célula escolhida. A célula some quando o bloco selecionado deixa de
+ * ser a prancha dela (é o que evita o painel da célula voltar sozinho depois).
+ */
+function marcarCelulasPrancha() {
+  elPaginas.querySelectorAll('[data-celula-sel]')
+    .forEach((el) => el.removeAttribute('data-celula-sel'));
+  if (celulaPrancha && celulaPrancha.id !== st.selecao) celulaPrancha = null;
+  if (!celulaPrancha) return;
+  elPaginas.querySelector(`[data-celula-tipo="${celulaPrancha.tipo}"]`
+    + `[data-celula-linha="${celulaPrancha.linha}"]`)?.setAttribute('data-celula-sel', '1');
 }
 
 function preencherColuna(coluna, dados) {
@@ -407,13 +442,48 @@ elPaginas.addEventListener('click', (e) => {
   if (e.target.closest('[data-prancha-act], .prancha-opcoes, [data-tabela-act]')) return;
   const alvo = e.target.closest('[data-id]');
   if (!alvo) return;
-  if (e.target.closest('[data-campo]')) return;
+  // A célula da prancha é escolhida MESMO quando o clique cai num trecho
+  // editável (legenda, código): o painel da direita troca, mas as páginas NÃO
+  // são reconstruídas — isso mataria o cursor antes da primeira letra. Clique
+  // na imagem (não focável) também chega por aqui.
+  const celula = e.target.closest('[data-celula-tipo]');
+  const nova = celula
+    ? { id: alvo.dataset.id, linha: celula.dataset.celulaLinha, tipo: celula.dataset.celulaTipo }
+    : null;
+  if (e.target.closest('[data-campo]')) {
+    // O `focusin` do editar.js já selecionou o bloco; aqui só troca a célula.
+    if (definirCelulaPrancha(nova)) {
+      marcarCelulasPrancha();
+      inspetorUI.desenhar();
+    }
+    return;
+  }
   st.selecionar(alvo.dataset.id);
+  // DEPOIS de selecionar o bloco: o realce de célula descarta a escolha cujo
+  // bloco não é o selecionado, e é isso que mantém os dois em sincronia.
+  definirCelulaPrancha(nova);
   renderizar({ inspetor: true });
   // A linha pode estar em qualquer uma das duas listas (fluxo ou referências).
   (elLista.querySelector(`li[data-id="${alvo.dataset.id}"]`)
     || elListaRefs.querySelector(`li[data-id="${alvo.dataset.id}"]`))
     ?.scrollIntoView({ block: 'nearest' });
+});
+
+// Foco numa célula de prancha (clique ou Tab) também a escolhe. O microtask
+// espera o `focusin` do editar.js, que é quem seleciona o bloco.
+elPaginas.addEventListener('focusin', (e) => {
+  const celula = e.target.closest?.('[data-celula-tipo]');
+  if (!celula) return;
+  const nova = {
+    id: celula.dataset.id,
+    linha: celula.dataset.celulaLinha,
+    tipo: celula.dataset.celulaTipo,
+  };
+  queueMicrotask(() => {
+    if (st.selecao !== nova.id || !definirCelulaPrancha(nova)) return;
+    marcarCelulasPrancha();
+    inspetorUI.desenhar();
+  });
 });
 
 function marcarCelulasTabela() {
@@ -570,6 +640,9 @@ elPaginas.addEventListener('change', (e) => {
   st.checkpoint();
   st.updateDados(id, campo.dataset.pranchaKey, campo.value);
   st.selecionar(id);
+  // O inspetor mostra os MESMOS campos: sem este desenho o `<select>` de lá
+  // ficaria com o valor antigo até a próxima troca de seleção.
+  inspetorUI.desenhar();
   agendar();
 });
 
@@ -661,6 +734,13 @@ const inspetorUI = criarInspetor({
   elInspetor,
   paginas: elPaginas,
   rotulos: () => estadoDaTela.rotulos,
+  numeros: () => estadoDaTela.numeros,
+  celulaPrancha: () => celulaPrancha,
+  aoVoltarParaPrancha() {
+    if (!definirCelulaPrancha(null)) return;
+    marcarCelulasPrancha();
+    inspetorUI.desenhar();
+  },
   agendar,
   redesenhar: (opts) => renderizar(opts),
   aoEscolherImagem,

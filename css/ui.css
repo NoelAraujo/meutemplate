@@ -721,6 +721,10 @@ li.sortable-fallback .acoes, li.sortable-fallback .marca { display: none; }
   outline: 1px dashed var(--ui-acento); outline-offset: -1px;
   background: color-mix(in srgb, var(--ui-acento) 9%, transparent);
 }
+/* Célula escolhida dentro de uma prancha: o inspetor mostra os campos DELA. */
+.paginas .prancha-celula[data-celula-sel="1"] {
+  outline: 1px dashed var(--ui-acento); outline-offset: -1px;
+}
 
 .prancha-adicionar {
   position: absolute; bottom: -10mm; left: 0; right: 0;
@@ -987,6 +991,7 @@ li.sortable-fallback .acoes, li.sortable-fallback .marca { display: none; }
   }
   .prancha-editor [data-placeholder]:empty::before { content: '' !important; }
   .tabela-grade .tabela-celula-selecionada { outline: none; background: none; }
+  .paginas .prancha-celula[data-celula-sel="1"] { outline: none; }
   .prancha-editor [data-campo] { outline: none !important; }
   .modal, .aviso-rapido, .nav-paginas, .inserter-guia, .inserter-menu { display: none !important; }
   /* Frente 3: abas do painel e gaveta de referências não vão pro papel. */
