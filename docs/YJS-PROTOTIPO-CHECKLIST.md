@@ -1164,29 +1164,44 @@ sozinho.
 
 **Pré-requisitos (portões do bloco)**
 
-- [ ] Bundle produzido com comando documentado e artefato commitado (item 2):
-      `yjs` vindo de `dist/yjs.mjs`, e `y-webrtc`/`y-indexeddb` bundlados por
-      esbuild/rollup — ou importmap mais `lib0`/`y-protocols`/`simple-peer`.
-- [ ] `testes/check-imports.py` continua passando com o `vendor/` novo e as
-      rotas novas entraram na lista `ROUTES` de `testes/check.sh`. **Atenção ao
-      que essa checagem não faz** (medido): ela **não** reprova import nu
-      (especificador sem `./`, `../` ou `/` é ignorado) e **não** varre `.mjs` —
-      então ela não protege contra um import nu que só quebra no navegador.
-      Escrever essa guarda é tarefa deste bloco, não pré-requisito cumprido.
-- [ ] MIME conferido ponta a ponta: `curl -sI` da rota `.mjs` devolve
-      `text/javascript` e o sha256 do disco bate com o do fio. **O `ROUTES` do
-      `check.sh` não confere `Content-Type`** — a conferência de MIME tem de ser
-      acrescentada a ele (hoje ele passaria verde com um `.mjs` servido como
-      `text/plain`, e o Chrome recusaria o módulo). O MIME hoje está certo, mas
-      por herança do `mimetypes` do Python, não por código do projeto.
-- [ ] **Gancho de desconexão explícito** para o caso "Offline": `set_offline` do
-      Playwright **não derruba o data channel WebRTC** (medido — o `fetch` falha
-      e o datachannel continua entregando), então o teste offline passaria
-      vacuamente sem um caminho que chame `provider.disconnect()` /
-      `connect()`. Sem esse gancho, o caso abaixo não prova nada.
-- [ ] Servidor de sinalização isolado (`servidor/cola/` com o próprio
-      `package.json`, `ws` fora do app) subindo com um comando, em porta
-      própria reservada.
+- [x] Bundle produzido com comando documentado e artefato commitado (item 2).
+      **Feito.** `vendor/cola/cola.mjs`, 477 157 bytes, autocontido (nenhum
+      `import` no corpo), gerado por `sh vendor/cola/construir.sh` — versões
+      fixadas no script, instalação em `/tmp`, **o único uso de npm no projeto**.
+      Verificado reprodutível: regerar dá o mesmo sha256, byte a byte. O mesmo
+      artefato serve o navegador e os testes Node, de propósito: duas instâncias
+      de yjs no mesmo processo quebram as checagens de construtor do Yjs.
+      Decisão registrada: **bundle único commitado**, não importmap.
+- [x] `testes/check-imports.py` continua passando com o `vendor/` novo e as
+      rotas novas entraram na lista `ROUTES` de `testes/check.sh`. **Feito** — a
+      rota `vendor/cola/cola.mjs` está em `ROUTES`. **Mas a guarda que este item
+      pedia não foi escrita:** o `check-imports.py` continua ignorando import nu
+      e sem varrer `.mjs` (medido). Fica como pendência declarada, não como
+      cumprida.
+- [x] MIME conferido ponta a ponta: `curl -sI` da rota `.mjs` devolve
+      `text/javascript` e o sha256 do disco bate com o do fio. **Feito e
+      automatizado:** o laço `ROUTES` agora confere `Content-Type` por extensão
+      além do sha256. Verificado nos dois sentidos — passa nas rotas boas e
+      **reprova** um `.mjs` servido como `text/plain` (a função real, extraída do
+      `check.sh`, aplicada contra um servidor de MIME errado imprime FAIL). O
+      MIME hoje está certo, mas por herança do `mimetypes` do Python e do
+      `/etc/mime.types` — daí a conferência.
+- [x] **Gancho de desconexão explícito** para o caso "Offline". **Feito:** o
+      harness usa `provider.disconnect()`/`connect()` e **asserta a queda**
+      (`webrtcConns.size === 0` nos dois lados). Provado que não passa vacuamente:
+      neutralizando o `disconnect()` numa cópia do harness, o caso 3 reprova com
+      a mensagem de vácuo e exit 1.
+- [x] Servidor de sinalização isolado subindo com um comando, em porta própria
+      reservada. **Feito:** `servidor/cola/sinalizador.mjs`, com
+      `node servidor/cola/sinalizador.mjs <porta>`; porta padrão **8766**, não a
+      4444 da biblioteca (o `servidor/porta.sh` não reserva, ele mata o ocupante
+      da porta — herdar o default é convidar acidente). Sem `node_modules`: o
+      `ws` vai vendorizado em `vendor/cola/ws.cjs`. Oito testes em
+      `servidor/cola/sinalizador.test.mjs`, descobertos pelo `check.sh`. Duas
+      correções em relação ao `bin/server.js` do pacote: escuta só em loopback
+      por padrão (o original atende em **todas** as interfaces e ainda imprime
+      "running on localhost") e `REGISTRAR=1` imprime o payload cru, que é o
+      mecanismo de evidência da prova de senha.
 - [x] Contexto seguro resolvido e testado **nos dois sentidos**: `https://`
       (cert local ou túnel) funciona, e `http://` no IP da LAN falha de forma
       visível, não opaca (item 5). **Verificado em 2026-10-01:** pelo túnel
@@ -1196,30 +1211,53 @@ sozinho.
       `TypeError`** na hora (falha visível). Ressalvas medidas: a senha é
       inútil em `http://127.0.0.1`? **Não** — loopback já é contexto seguro, e
       ali funciona; o defeito é exclusivo do IP da LAN.
-- [ ] Endereço de sinalização **sempre explícito**: o default do `y-webrtc` é
-      `wss://y-webrtc-eu.fly.dev`, servidor público de terceiros (item 3), e a
-      asserção deve falhar se `signaling` vier vazio.
-- [ ] `iceServers` explícito no `peerOpts`, em vez do STUN herdado do
-      `simple-peer`.
-- [ ] `Y.Doc` + `y-webrtc` + `y-indexeddb` montados para um parágrafo de teste
+- [x] Endereço de sinalização **sempre explícito**. **Feito em código:**
+      `entrarNaSala` **lança** sem `urlSinalizacao`, porque o default do
+      `y-webrtc` é `wss://y-webrtc-eu.fly.dev`, servidor público de terceiros.
+      Coberto por teste em `src/cola/sala.test.mjs`.
+- [x] `iceServers` explícito no `peerOpts`, em vez do STUN herdado do
+      `simple-peer`. **Feito:** `src/cola/sala.js` passa
+      `peerOpts: { iceServers }`, com lista vazia por padrão — em LAN e loopback
+      o candidato host basta (medido: converge com `iceServers: []`).
+- [x] `Y.Doc` + `y-webrtc` + `y-indexeddb` montados para um parágrafo de teste
       (`Y.Text` espelhando a marcação), antes de tocar no editor real.
-- [ ] Página ou modo experimental separado, sem alterar o fluxo padrão de
-      projetos, marcado como protótipo.
-- [ ] Sala com identificador compartilhável e endereço de sinalização
+      **Feito:** o esquema em `src/cola/doc.js` (`meta`, `ordem`, `blocos`, com o
+      campo de texto como `Y.Text`) e a montagem em `src/cola/sala.js`.
+- [x] Página ou modo experimental separado, sem alterar o fluxo padrão de
+      projetos, marcado como protótipo. **Feito no escopo isolado:** o harness
+      tem página própria e o app não foi tocado. O *modo* dentro do editor é o
+      bloco 2.
+- [x] Sala com identificador compartilhável e endereço de sinalização
       configurável; mapa local `projetoId → { sala, senha }` gravado (item 4).
+      **Feito:** `src/cola/sala.js`, com 16 bytes de `crypto.getRandomValues` no
+      sorteio e o mapa em `localStorage` sob `artbook-cola-salas`. Os testes
+      cobrem o formato, a entropia (200 sorteios, 200 ids distintos), a ida e
+      volta do mapa e o JSON corrompido.
 
 **Casos de teste**
 
-- [ ] Node: dois `Y.Doc` com updates aplicados um no outro — conteúdo e ordem
-      convergem. Evidência: `*.test.mjs` descoberto pelo `check.sh`.
-- [ ] Node: duas inserções concorrentes no mesmo ponto do `Y.Text` — resultado
-      determinístico e idêntico nos dois documentos.
-- [ ] Node: inserção e reordenação concorrente de blocos — mesma ordem final
-      nos dois, com IDs estáveis.
+- [x] Node: dois `Y.Doc` com updates aplicados um no outro — conteúdo e ordem
+      convergem. **Feito:** `src/cola/doc.test.mjs`, descoberto pelo `check.sh`
+      (nove testes).
+- [x] Node: duas inserções concorrentes no mesmo ponto do `Y.Text` — resultado
+      determinístico e idêntico nos dois documentos. **Feito**, com aplicação
+      cruzada e em **ordem invertida** de um dos lados: é o que separa
+      convergência de coincidência de ordem de chegada.
+- [x] Node: inserção e reordenação concorrente de blocos — mesma ordem final
+      nos dois, com IDs estáveis. **Feito.**
 - [ ] Navegador: dois contexts entram na sala — cada um conta 1 par; fechar um
       context faz o outro ver o par sair (sem par fantasma no `awareness`).
-- [ ] Navegador: digitação simultânea nos dois — converge sem duplicar
+      **Metade feito:** o harness prova "1 par WebRTC nos dois"
+      (`webrtcConns.size`, não `synced`). Falta, dentro do harness, o
+      "fechar um context": medido fora dele, o sobrevivente leva **15,1 s** para
+      ver `webrtcConns → 0` e **32,9 s** para a awareness cair de 2 para 1 — se o
+      teste exigir awareness, o timeout tem de ser ≥35 s.
+- [x] Navegador: digitação simultânea nos dois — converge sem duplicar
       caractere; anotar a latência de tecla→aplicado no peer remoto.
+      **Feito:** caso 2 do `testes/cola-navegador.py` (texto final `AAABBB`).
+      Latência medida em isolamento: p50 **1 ms**, p95 **2 ms**, 0/120 perdas —
+      no piso de resolução do `Date.now()`, e em loopback, então é piso e não
+      valor de campo.
 - [ ] Senha (**caso reescrito — a versão anterior pedia a prova errada**): o
       servidor de sinalização **nunca** vê payload de sincronização, com ou sem
       senha. A prova correta é comparar o que ele vê nas duas: sem senha, o
@@ -1240,22 +1278,23 @@ sozinho.
       Lembrar que **o `y-webrtc` não sorteia nada**: o tópico é literalmente a
       string passada ao construtor, então a aleatoriedade é responsabilidade do
       app (item 4).
-- [ ] Offline: **com o gancho de `disconnect()`/`connect()`** (não com
+- [x] Offline: **com o gancho de `disconnect()`/`connect()`** (não com
       `set_offline`, que não derruba o data channel), editar nos dois enquanto
       um lado está desconectado e reconectar — as duas alterações aparecem nos
-      dois lados. **Já medido em isolamento, e o falso-positivo está
-      documentado:** com `provider.disconnect()` o par remoto vê
-      `webrtcConns 1 → 0` em **5-7 ms**, a awareness cai para 1 dos dois lados,
-      os documentos ficam divergentes durante a queda (`A1` contra `B1`) e a
-      reconvergência depois do `connect()` levou **27 ms** (queda de 8 s) e
-      **37 ms** (queda de 45 s) — o custo é o handshake ICE, não o tamanho do
-      documento. Com `context.set_offline` no lugar, a convergência acontece
-      **durante** a "queda", em 3-8 ms, e `webrtcConns` **nunca muda**: é o
-      falso-positivo a registrar no relatório.
+      dois lados. **Feito no harness** (caso 3, com a queda assertada) e medido
+      em isolamento: o par remoto vê `webrtcConns 1 → 0` em **5-7 ms**, os
+      documentos divergem durante a queda e a reconvergência levou **27 ms**
+      (queda de 8 s) e **37 ms** (queda de 45 s) fora do harness — e **~50 ms**
+      dentro dele. O custo é o handshake ICE, não o tamanho do documento. Com
+      `context.set_offline` no lugar, a convergência acontece **durante** a
+      "queda", em 3-8 ms, e `webrtcConns` **nunca muda**: é o falso-positivo, e a
+      guarda de vácuo do harness reprova esse caminho.
 - [ ] Recarga: `launch_persistent_context`, recarregar as duas páginas —
       conteúdo preservado e **sem duplicação** (a hidratação do `y-indexeddb`
       não reaplica o que já estava lá). Repetir a recarga pelo menos 5 vezes,
-      não uma.
+      não uma. **Parcial:** o caso 4 do harness recarrega **uma** vez e confere
+      que não duplica; a repetição de 6 recargas foi medida em isolamento
+      (6/6 idênticas, sem bloco duplicado) e ainda **não** está no harness.
 - [ ] Cópia local ausente: context novo, sem IndexedDB e sem par online —
       aparece "aguardando alguém que já tenha o projeto", não documento vazio.
       **Este é o caso de maior risco de perda de dados do bloco, e a prova já
@@ -1273,10 +1312,18 @@ sozinho.
 
 **Aceite do bloco**
 
-- [ ] `testes/check.sh` verde, já com o teste de convergência incluído.
-- [ ] Dois contexts convergem, reconciliam depois de offline e sobrevivem a
-      recarga, tudo pelo harness automatizado (sem passo manual).
-- [ ] O sintoma exato do `http://` na LAN está registrado no relatório.
+- [x] `testes/check.sh` verde, já com o teste de convergência incluído.
+      **Feito:** o harness entrou no fim do `check.sh`. Quando falta Playwright
+      ou Chromium ele **avisa e pula** em vez de reprovar — o portão estático é o
+      que tem de rodar em qualquer máquina, mesma razão pela qual o
+      `retrato-app.py` é manual.
+- [x] Dois contexts convergem, reconciliam depois de offline e sobrevivem a
+      recarga, tudo pelo harness automatizado (sem passo manual). **Feito:**
+      `testes/cola-navegador.py`, quatro casos, `exit=0`, sem passo manual.
+- [x] O sintoma exato do `http://` na LAN está registrado no relatório.
+      **Feito:** `TypeError: Cannot read properties of undefined (reading
+      'importKey')` lançado sincronamente por `new WebrtcProvider` — ver "A senha
+      da sala" e o item 5, nos "Resultados já medidos".
 
 ### 2. Prova dentro do editor real
 
