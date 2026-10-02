@@ -1,0 +1,115 @@
+// filepath: web/src/zoom.test.mjs
+//
+// Os dois encaixes são conta pura: dá para provar no Node, sem navegador, que
+// eles nunca estouram o espaço e que fazem o que prometem. O que só o navegador
+// pode dizer (o CSS aplicado, a barra de rolagem) é o
+// `retrato-app.py --conferir-zoom`.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  ZOOM_MAX, ZOOM_MIN, larguraDoAlvo, zoomDeLargura, zoomDePagina,
+} from './zoom.mjs';
+
+// Medidas do livro (artbook.css), em px a 96dpi — as mesmas que o app lê do CSS.
+const PAPEL_W = 176 * 96 / 25.4;   // 665.2
+const PAPEL_H = 240 * 96 / 25.4;   // 907.1
+const GAP = 6 * 96 / 25.4;
+
+const LARGA = 1400;
+const ALTA = 1000;
+
+test('larguraDoAlvo: uma folha; em revista, a abertura inteira', () => {
+  assert.equal(larguraDoAlvo({ papelW: PAPEL_W }), PAPEL_W);
+  assert.equal(larguraDoAlvo({ papelW: PAPEL_W, gap: GAP, revista: true }),
+    2 * PAPEL_W + GAP);
+});
+
+test('zoomDeLargura: preenche toda a largura útil', () => {
+  // 1000px de área: a proporção (1,50) fica DENTRO dos limites do zoom, então
+  // dá para exigir que a folha encoste na borda útil.
+  const z = zoomDeLargura({ largura: 1000, papelW: PAPEL_W });
+  assert.ok(Math.abs(z * PAPEL_W - 1000) <= 1, `sobraram ${1000 - z * PAPEL_W}px`);
+});
+
+test('zoomDeLargura: acima do teto do zoom, para de crescer (e sobra espaço)', () => {
+  // É o caso que faz o "Encaixar na largura" NÃO encostar na borda numa janela
+  // muito larga: o `ZOOM_MAX` manda antes. Fica registrado para ninguém achar
+  // que é defeito de conta.
+  const z = zoomDeLargura({ largura: 1400, papelW: PAPEL_W });
+  assert.equal(z, ZOOM_MAX);
+  assert.ok(z * PAPEL_W < 1400);
+});
+
+test('zoomDeLargura: NUNCA passa da largura (o truncamento no milésimo)', () => {
+  // Varre larguras que produzem dízimas: o erro de arredondamento é o que
+  // abriria barra de rolagem horizontal.
+  for (let largura = 300; largura <= 2200; largura += 7) {
+    const z = zoomDeLargura({ largura, papelW: PAPEL_W });
+    assert.ok(z * PAPEL_W <= largura, `largura ${largura}: folha com ${z * PAPEL_W}px`);
+  }
+});
+
+test('zoomDeLargura: em revista o alvo é a abertura', () => {
+  const uma = zoomDeLargura({ largura: LARGA, papelW: PAPEL_W });
+  const duas = zoomDeLargura({ largura: LARGA, papelW: PAPEL_W, gap: GAP, revista: true });
+  assert.ok(duas < uma, 'a abertura é mais larga: o zoom tem de ser menor');
+  assert.ok(duas * (2 * PAPEL_W + GAP) <= LARGA);
+});
+
+test('zoomDePagina: cabe na largura E na altura', () => {
+  for (const [largura, altura] of [[LARGA, ALTA], [LARGA, 500], [700, 1400], [420, 380]]) {
+    const z = zoomDePagina({ largura, altura, papelW: PAPEL_W, papelH: PAPEL_H });
+    assert.ok(z * PAPEL_W <= largura + 1e-9, `${largura}x${altura}: estourou a largura`);
+    assert.ok(z * PAPEL_H <= altura + 1e-9, `${largura}x${altura}: estourou a altura`);
+  }
+});
+
+test('zoomDePagina: numa janela BAIXA quem manda é a altura', () => {
+  const baixa = 620;
+  const z = zoomDePagina({ largura: LARGA, altura: baixa, papelW: PAPEL_W, papelH: PAPEL_H });
+  // Enche a altura (é ela que limita), e sobra largura de propósito.
+  assert.ok(Math.abs(z * PAPEL_H - baixa) <= 1, `altura usada: ${z * PAPEL_H}`);
+  assert.ok(z * PAPEL_W < LARGA - 100, 'numa janela baixa a página não usa a largura toda');
+  // E é justamente aí que ele difere do encaixe na largura.
+  const porLargura = zoomDeLargura({ largura: LARGA, papelW: PAPEL_W });
+  assert.ok(z < porLargura, 'página inteira tem de encolher mais que a largura');
+});
+
+test('zoomDePagina: numa janela ESTREITA quem manda é a largura', () => {
+  const estreita = 520;
+  const z = zoomDePagina({ largura: estreita, altura: 2000, papelW: PAPEL_W, papelH: PAPEL_H });
+  assert.ok(Math.abs(z * PAPEL_W - estreita) <= 1);
+  assert.ok(z * PAPEL_H < 2000 - 100);
+});
+
+test('zoomDePagina: em REVISTA ele mira UMA folha, não a abertura', () => {
+  // É a diferença que faz o item do menu ter efeito em revista: com a abertura
+  // como alvo, a largura manda em quase toda janela e os dois modos dariam o
+  // MESMO zoom (o item pareceria morto). Aqui a página cabe inteira e aparece
+  // maior que no encaixe de largura.
+  const janela = { largura: LARGA, altura: ALTA, papelW: PAPEL_W, papelH: PAPEL_H };
+  const pagina = zoomDePagina(janela);
+  const abertura = zoomDeLargura({ largura: LARGA, papelW: PAPEL_W, gap: GAP, revista: true });
+  assert.ok(pagina * PAPEL_W <= LARGA, 'uma página tem de caber na largura');
+  assert.ok(pagina * PAPEL_H <= ALTA, 'uma página tem de caber na altura');
+  assert.ok(pagina > abertura,
+    `em revista a página inteira (${pagina}) tem de ser MAIOR que a abertura (${abertura})`);
+  // E o resultado não pode depender do vão: ele não entra nesta conta.
+  assert.equal(zoomDePagina(janela), pagina);
+});
+
+test('os dois respeitam os limites do zoom', () => {
+  const minusculo = { largura: 10, altura: 10, papelW: PAPEL_W, papelH: PAPEL_H };
+  assert.equal(zoomDePagina(minusculo), ZOOM_MIN);
+  assert.equal(zoomDeLargura({ largura: 10, papelW: PAPEL_W }), ZOOM_MIN);
+  const enorme = { largura: 9000, altura: 9000, papelW: PAPEL_W, papelH: PAPEL_H };
+  assert.equal(zoomDePagina(enorme), ZOOM_MAX);
+  assert.equal(zoomDeLargura({ largura: 9000, papelW: PAPEL_W }), ZOOM_MAX);
+});
+
+test('área escondida (0x0): devolve o mínimo, sem NaN nem divisão por zero', () => {
+  const z = zoomDePagina({ largura: 0, altura: 0, papelW: PAPEL_W, papelH: PAPEL_H });
+  assert.ok(Number.isFinite(z));
+  assert.equal(z, ZOOM_MIN);
+});

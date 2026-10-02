@@ -468,14 +468,18 @@ def conferir_mathlive(porta: int) -> list[str]:
 
 
 def conferir_zoom(porta: int) -> list[str]:
-    """Confere que "Encaixar" PREENCHE a largura, medindo a geometria no navegador.
+    """Confere os DOIS encaixes ("Encaixar na largura" e "Página inteira").
 
     O retrato compara `innerHTML` e o zoom é só CSS: ele seria cego a isto. Aqui
-    se mede a largura real da `.lupa` contra a largura útil da `.area`:
-      * janela larga: a folha cresce para ocupar o espaço (zoom > 100%), sem
-        estourar a largura (nada de barra horizontal);
-      * janela estreita: encolhe (< 100%) e continua preenchendo;
-      * depois de mexer no zoom à mão, "Encaixar" volta ao valor encaixado.
+    se mede a geometria de verdade no navegador:
+
+      * largura: o alvo ocupa toda a largura útil (folha, ou abertura em
+        revista), sem barra horizontal;
+      * página: UMA folha inteira cabe, nos dois modos de exibição — e em
+        revista ela aparece MAIOR que no encaixe de largura, que é justamente o
+        que faz o item do menu ter efeito ali (mirado na abertura, os dois modos
+        dariam o mesmo número em quase toda janela e o item pareceria morto);
+      * mexer no +/− deixa o encaixe "livre", e escolher um modo o traz de volta.
     """
     from playwright.sync_api import sync_playwright
 
@@ -483,27 +487,67 @@ def conferir_zoom(porta: int) -> list[str]:
     MEDIR = """() => {
         const area = document.querySelector('.area');
         const s = getComputedStyle(area);
-        const uteis = area.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+        const arred = (v) => Math.round(v * 10) / 10;
+        const papel = document.querySelector('.papel');
+        const r = papel ? papel.getBoundingClientRect() : null;
         return {
+            revista: document.documentElement.dataset.revista === 'sim',
             zoom: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--zoom')),
-            uteis: Math.round(uteis),
-            lupa: document.querySelector('.lupa').getBoundingClientRect().width,
+            uteisW: arred(area.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)),
+            uteisH: arred(area.clientHeight - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom)),
+            lupa: arred(document.querySelector('.lupa').getBoundingClientRect().width),
+            folhaW: r ? arred(r.width) : 0,
+            folhaH: r ? arred(r.height) : 0,
             estouro: area.scrollWidth - area.clientWidth,
+            modo: document.getElementById('zoom-modo').textContent,
+            marcadoLargura: document.getElementById('zoom-largura').getAttribute('aria-checked'),
+            marcadoPagina: document.getElementById('zoom-pagina').getAttribute('aria-checked'),
+            valorLargura: document.getElementById('valor-zoom-largura').textContent,
+            valorPagina: document.getElementById('valor-zoom-pagina').textContent,
         };
     }"""
     problemas: list[str] = []
 
+    def escolher(pg, item: str) -> None:
+        """Escolhe um modo pelo MENU, como o usuário faz (abre e clica)."""
+        pg.click('#abrir-menu-zoom')
+        pg.click(f'#{item}')
+        pg.wait_for_timeout(200)
+
     def conferir_preenche(medida, onde):
-        if medida['lupa'] > medida['uteis'] + 1:
+        if medida['lupa'] > medida['uteisW'] + 1:
             problemas.append(
-                f'{onde}: a folha ({medida["lupa"]:.1f}px) passou da largura útil '
-                f'({medida["uteis"]}px) — abriria barra horizontal')
-        if medida['lupa'] < medida['uteis'] - 3:
+                f'{onde}: o alvo ({medida["lupa"]:.1f}px) passou da largura útil '
+                f'({medida["uteisW"]}px) — abriria barra horizontal')
+        if medida['lupa'] < medida['uteisW'] - 3:
             problemas.append(
-                f'{onde}: a folha ({medida["lupa"]:.1f}px) não preenche a largura útil '
-                f'({medida["uteis"]}px) — sobram {medida["uteis"] - medida["lupa"]:.1f}px')
+                f'{onde}: o alvo ({medida["lupa"]:.1f}px) não preenche a largura útil '
+                f'({medida["uteisW"]}px) — sobram {medida["uteisW"] - medida["lupa"]:.1f}px')
         if medida['estouro'] > 0:
             problemas.append(f'{onde}: a área estourou {medida["estouro"]}px na horizontal')
+
+    def conferir_pagina_inteira(medida, onde):
+        if medida['folhaW'] > medida['uteisW'] + 1:
+            problemas.append(f'{onde}: a página ({medida["folhaW"]:.1f}px) passou da largura útil')
+        if medida['folhaH'] > medida['uteisH'] + 1:
+            problemas.append(
+                f'{onde}: a página ({medida["folhaH"]:.1f}px de altura) passou da altura útil '
+                f'({medida["uteisH"]}px) — não é "página inteira"')
+        # Alguma das duas dimensões tem de estar ENCOSTANDO: senão o zoom ficou
+        # pequeno à toa e a página não está sendo mostrada do tamanho possível.
+        colada = min(medida['uteisW'] - medida['folhaW'], medida['uteisH'] - medida['folhaH'])
+        if colada > 4:
+            problemas.append(
+                f'{onde}: a página caberia maior (sobram {colada:.1f}px no lado que limita)')
+
+    def conferir_estado(medida, modo, onde):
+        if medida['modo'] != modo:
+            problemas.append(f'{onde}: o gatilho diz {medida["modo"]!r}, esperado {modo!r}')
+        for chave, esperado in (('marcadoLargura', modo == 'Largura'),
+                                ('marcadoPagina', modo == 'Página inteira')):
+            if (medida[chave] == 'true') != esperado:
+                problemas.append(f'{onde}: o item {"da largura" if chave.endswith("Largura") else "de página"} '
+                                 f'ficou marcado={medida[chave]}')
 
     with sync_playwright() as p:
         navegador = p.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
@@ -513,30 +557,73 @@ def conferir_zoom(porta: int) -> list[str]:
         pg.reload(wait_until='networkidle')
         carregar_exemplo(pg)
 
-        largo = pg.evaluate(MEDIR)
-        conferir_preenche(largo, 'janela 1500px')
-        if largo['zoom'] <= 1:
+        # --- 1. página única -------------------------------------------------
+        largura = pg.evaluate(MEDIR)
+        conferir_preenche(largura, 'folha única, 1500px')
+        conferir_estado(largura, 'Largura', 'ao abrir')
+        if largura['zoom'] <= 1:
             problemas.append(
-                f'janela 1500px: o zoom ficou em {largo["zoom"]:.3f}; "Encaixar" devia '
-                'passar de 100% para preencher o espaço que sobra')
+                f'folha única, 1500px: o zoom ficou em {largura["zoom"]:.3f}; o encaixe na '
+                'largura devia passar de 100% para preencher o espaço que sobra')
 
-        # Zoom manual para longe do encaixado; "Encaixar" tem de trazer de volta.
-        for _ in range(3):
-            pg.eval_on_selector('#zoom-menos', 'el => el.click()')
+        escolher(pg, 'zoom-pagina')
+        pagina = pg.evaluate(MEDIR)
+        conferir_pagina_inteira(pagina, 'folha única, 1500px')
+        conferir_estado(pagina, 'Página inteira', 'depois de escolher página inteira')
+
+        # --- 2. revista: os dois modos têm de DIFERIR ------------------------
+        pg.click('#abrir-menu-exibicao')
+        pg.click('#revista')
+        pg.wait_for_timeout(500)
+        escolher(pg, 'zoom-largura')
+        largura_rev = pg.evaluate(MEDIR)
+        conferir_preenche(largura_rev, 'revista, 1500px')
+        conferir_estado(largura_rev, 'Largura', 'revista')
+        escolher(pg, 'zoom-pagina')
+        pagina_rev = pg.evaluate(MEDIR)
+        conferir_pagina_inteira(pagina_rev, 'revista, 1500px')
+        if pagina_rev['zoom'] <= largura_rev['zoom'] + 0.01:
+            problemas.append(
+                f'em revista o "página inteira" ({pagina_rev["zoom"]:.3f}) tem de ser MAIOR que o '
+                f'"largura" ({largura_rev["zoom"]:.3f}) — senão o item não faz efeito, que foi '
+                f'exatamente o defeito relatado')
+        # E numa janela BAIXA a altura tem de mandar, encolhendo de verdade.
+        pg.set_viewport_size({'width': 1500, 'height': 560})
+        pg.wait_for_timeout(500)
+        baixa = pg.evaluate(MEDIR)
+        conferir_pagina_inteira(baixa, 'revista, janela baixa (560px)')
+        if baixa['zoom'] >= pagina_rev['zoom']:
+            problemas.append(
+                f'na janela baixa o "página inteira" devia encolher mais: '
+                f'{baixa["zoom"]:.3f} vs {pagina_rev["zoom"]:.3f}')
+        pg.set_viewport_size({'width': 1500, 'height': 1200})
+        pg.wait_for_timeout(400)
+
+        # --- 3. zoom manual deixa o encaixe "livre" --------------------------
+        escolher(pg, 'zoom-pagina')
+        pg.eval_on_selector('#zoom-menos', 'el => el.click()')
         pg.wait_for_timeout(150)
-        manual = pg.evaluate(MEDIR)
-        pg.eval_on_selector('#zoom-ajustar', 'el => el.click()')
-        pg.wait_for_timeout(150)
+        livre = pg.evaluate(MEDIR)
+        if livre['modo'] != 'livre':
+            problemas.append(f'depois do +/− o gatilho devia dizer "livre", diz {livre["modo"]!r}')
+        if livre['marcadoLargura'] == 'true' or livre['marcadoPagina'] == 'true':
+            problemas.append('depois do +/− nenhum modo pode ficar marcado')
+        if livre['valorLargura'] != '—' or livre['valorPagina'] != '—':
+            problemas.append('depois do +/− os valores dos modos deviam virar "—"')
+
+        # Escolher um modo traz o encaixe de volta.
+        escolher(pg, 'zoom-pagina')
         voltou = pg.evaluate(MEDIR)
-        if manual['zoom'] == largo['zoom']:
-            problemas.append('o zoom manual não mudou nada (os botões +/− não respondem)')
-        if abs(voltou['zoom'] - largo['zoom']) > 0.002:
+        if abs(voltou['zoom'] - pagina_rev['zoom']) > 0.002:
             problemas.append(
-                f'"Encaixar" devia voltar ao zoom encaixado ({largo["zoom"]:.3f}), '
+                f'escolher "página inteira" devia voltar a {pagina_rev["zoom"]:.3f}, '
                 f'ficou {voltou["zoom"]:.3f}')
-        conferir_preenche(voltou, 'depois de "Encaixar"')
 
-        # Janela estreita: encolhe e continua preenchendo, agora pelo automático.
+        # --- 4. janela estreita: o encaixe na largura acompanha --------------
+        pg.click('#abrir-menu-exibicao')
+        pg.click('#revista')
+        pg.wait_for_timeout(400)
+        escolher(pg, 'zoom-largura')
         pg.set_viewport_size({'width': 900, 'height': 1000})
         pg.wait_for_timeout(500)
         estreito = pg.evaluate(MEDIR)
@@ -546,8 +633,9 @@ def conferir_zoom(porta: int) -> list[str]:
         conferir_preenche(estreito, 'janela 900px')
         navegador.close()
 
-    print(f'retrato-app.py: zoom conferido — 1500px {largo["zoom"] * 100:.0f}%, '
-          f'900px {estreito["zoom"] * 100:.0f}%')
+    print(f'retrato-app.py: encaixes conferidos — folha única 1500px '
+          f'{largura["zoom"] * 100:.0f}% / página {pagina["zoom"] * 100:.0f}%; '
+          f'revista {largura_rev["zoom"] * 100:.0f}% / página {pagina_rev["zoom"] * 100:.0f}%')
     return problemas
 
 
@@ -709,7 +797,8 @@ def main() -> int:
                 for p in problemas:
                     print(f'  - {p}')
                 return 1
-            print('retrato-app.py: Encaixar OK — preenche a largura útil.')
+            print('retrato-app.py: encaixes OK — a largura preenche (folha ou abertura) e a '
+                  'página inteira cabe uma folha, diferindo da largura em revista.')
 
         if args.conferir_prancha:
             problemas = conferir_prancha_celulas(args.porta)

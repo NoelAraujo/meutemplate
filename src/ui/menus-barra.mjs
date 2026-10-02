@@ -3,6 +3,7 @@
 const menus = [
   ['abrir-menu-exportar', 'menu-exportar'],
   ['abrir-menu-exibicao', 'menu-exibicao'],
+  ['abrir-menu-zoom', 'menu-zoom'],
 ].map(([botaoId, menuId]) => ({
   botao: document.getElementById(botaoId),
   menu: document.getElementById(menuId),

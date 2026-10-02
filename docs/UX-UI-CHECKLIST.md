@@ -66,7 +66,8 @@ gestão robusta de imagens por projeto, navegação ágil e interface limpa.
     - Botão primário **Salvar** (`Ctrl+S`)
     - Botão dropdown **Exportar**
     - Botão dropdown **Exibição**
-    - Controles de zoom compactados (`−`, `%`, `+`, `Encaixar`)
+    - Controles de zoom compactados (`−`, `%`, `+`, dropdown **Encaixe** com
+      *largura* e *página inteira*)
 - [x] **2.4 Acessibilidade e Teclado:**
   - [x] Fechar menus com tecla `Esc` ou clique fora.
   - [x] Foco e navegação com setas do teclado.

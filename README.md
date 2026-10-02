@@ -150,6 +150,7 @@ o que roda o editor inteiro.
 | `src/exemplo.js` | A Aula 01 transcrita, para comparar com o `main.pdf` |
 | `src/esc.js` | Escapar texto para HTML |
 | `src/bancada.mjs` | Estado da bancada (tema e painel), **puro**: sem DOM, sem `localStorage` |
+| `src/zoom.mjs` | As contas dos dois encaixes (largura / página inteira), **puro**: sem DOM |
 | `src/bancada.js` | Liga os controles da bancada: o botão de tema e o recolher do painel |
 | `src/test-dom.mjs` | DOM falso para os testes rodarem no Node |
 | `src/blocks/registry.js` | Catálogo dos tipos de bloco: campos, vãos e comandos LaTeX |
@@ -317,6 +318,25 @@ JavaScript, em `paginar.js`:
 
 O zoom é um `transform: scale()`, não um `zoom`: assim a medida que o paginador
 lê é a mesma que o navegador desenha.
+
+O botão **Encaixe** da barra tem dois modos, porque "caber" quer dizer duas
+coisas diferentes — e a diferença aparece em quase toda janela:
+
+| Modo | O que faz |
+|---|---|
+| **Encaixar na largura** | O que se está lendo ocupa toda a largura útil: a folha — ou a **abertura** (duas folhas + o vão), em revista. Numa janela baixa, a página passa do fundo e o resto se lê rolando. |
+| **Página inteira** | **Uma página** cabe inteira, na largura e na altura, nos dois modos de exibição. Em revista a companheira fica fora do quadro. |
+
+O gatilho mostra o modo ativo (ou `livre`, depois de mexer no `+`/`−`), e o item
+ativo mostra a ampliação que ele produziu. As duas contas moram em `src/zoom.mjs`
+(módulo puro, com teste em `zoom.test.mjs`) e o `retrato-app.py --conferir-zoom`
+mede o resultado no navegador.
+
+Detalhe que vale estar escrito, porque já confundiu: em revista o alvo do
+encaixe de **largura** é a abertura, e o da **página inteira** é uma folha. Se o
+"página inteira" também mirasse a abertura, ele daria o *mesmo* número do
+encaixe na largura em quase toda janela (a abertura é larga demais para a altura
+chegar a limitar) e o item do menu pareceria não fazer nada.
 
 ## Tipos de bloco
 
@@ -857,7 +877,7 @@ Comparar só faz sentido enquanto o conteúdo for o mesmo: use o botão
 | Trocar de coluna | seletor no inspetor (nota lateral, citação, figura, código) |
 | Desfazer / refazer | `Ctrl+Z` / `Ctrl+Shift+Z` (ou `Ctrl+Y`) |
 | Texto literal (espaços/quebras como digitados) | botão `texto literal` na barra |
-| Zoom | `−`, `+`, `encaixar` |
+| Zoom | `−`, `+`, e o menu **Encaixe** (largura / página inteira) |
 | Exportar o texto do livro | botão `.tex` (baixa o capítulo com `gridstart`/`gridmid`/`gridend`) |
 | Gerar PDF | botão `PDF` (ou `Ctrl+P`): cada folha sai como uma página de 176×240mm, sem margem, **com** o degradê do cartão de código |
 | Salvar | automático em `localStorage` |

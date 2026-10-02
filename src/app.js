@@ -19,6 +19,7 @@ import { blocks } from './blocks/registry.js';
 import { novaLinhaPrancha, normalizarPrancha } from './blocks/prancha.mjs';
 import { executarAcaoDaTabela, modeloDaTabela } from './blocks/tabela.mjs';
 import { paginar, limparCacheDeMedidas, pxDe } from './paginar.js';
+import { ZOOM_MAX, ZOOM_MIN, zoomDeLargura, zoomDePagina } from './zoom.mjs';
 import * as st from './state.js';
 import { exemploAula01 } from './exemplo.js';
 import { criarEditor } from './editar.js';
@@ -827,65 +828,118 @@ inserterInline = criarInserterInline({
 // ---------------------------------------------------------------------------
 // Zoom
 // ---------------------------------------------------------------------------
-const PAPEL_PX = 176 * 96 / 25.4;
-/** Limites do zoom: abaixo disso a folha não é legível; acima, é só lupa. */
-const ZOOM_MIN = 0.3;
-const ZOOM_MAX = 2;
+// Duas noções de "caber", escolhidas no menu "Encaixe" da barra. A conta das
+// duas mora em `zoom.mjs` (pura, com teste de Node); aqui só se lê o CSS, se
+// escolhe o modo e se escreve `--zoom`.
 let zoom = 1;
-let modoEncaixe = true;
+/** 'largura' | 'pagina' | null — `null` é o zoom livre (depois do +/−). */
+let modoDeEncaixe = 'largura';
 
 function aplicarZoom() {
   zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom));
   document.documentElement.style.setProperty('--zoom', String(zoom));
   const v = $('#zoom-val');
   if (v) v.textContent = `${Math.round(zoom * 100)}%`;
+  pintarMenuDeZoom();
+}
+
+/** O gatilho diz o modo ativo (ou "livre"), e o item ativo mostra a ampliação
+ *  que ele produziu — sem isso o menu não responde "em que modo eu estou?". */
+function pintarMenuDeZoom() {
+  const ROTULO = { largura: 'Largura', pagina: 'Página inteira' };
+  const elModo = $('#zoom-modo');
+  if (elModo) elModo.textContent = ROTULO[modoDeEncaixe] || 'livre';
+  for (const [id, modo] of [['#zoom-largura', 'largura'], ['#zoom-pagina', 'pagina']]) {
+    const botao = $(id);
+    if (!botao) continue;
+    const ativo = modoDeEncaixe === modo ? 'true' : 'false';
+    botao.setAttribute('aria-checked', ativo);
+    botao.setAttribute('aria-pressed', ativo);
+    const valor = $(`#valor-zoom-${modo}`);
+    if (valor) valor.textContent = modoDeEncaixe === modo ? `${Math.round(zoom * 100)}%` : '—';
+  }
+}
+
+/** Medidas do alvo, lidas do `:root` do artbook.css — uma verdade só. */
+function medidasDaFolha() {
+  const raiz = getComputedStyle(document.documentElement);
+  return {
+    papelW: pxDe(raiz.getPropertyValue('--papel-w')),
+    papelH: pxDe(raiz.getPropertyValue('--papel-h')),
+    gap: pxDe(raiz.getPropertyValue('--spread-gap')),
+    revista: document.documentElement.dataset.revista === 'sim',
+  };
+}
+
+/** O espaço útil da área de trabalho, descontado o padding (e a barra de
+ *  rolagem, que já sai do `clientWidth`). */
+function espacoDaArea() {
+  const estilos = getComputedStyle(elArea);
+  return {
+    largura: elArea.clientWidth - parseFloat(estilos.paddingLeft) - parseFloat(estilos.paddingRight),
+    altura: elArea.clientHeight - parseFloat(estilos.paddingTop) - parseFloat(estilos.paddingBottom),
+  };
 }
 
 /**
- * Ajusta o zoom para a folha PREENCHER a largura da área de trabalho.
+ * Encaixa a folha no modo pedido (o ativo, por padrão).
  *
- * Encaixar é preencher, não só caber: numa janela larga a folha cresce para
- * ocupar o espaço que sobra (passa de 100%) e numa estreita encolhe. O teto é o
- * limite geral do zoom (`ZOOM_MAX`). No modo revista o alvo é a abertura
- * inteira — as duas folhas mais o vão —, que é o que precisa caber lado a lado.
+ * "Encaixar na largura" é PREENCHER, não só caber: numa janela larga o alvo
+ * cresce para ocupar o espaço que sobra (até o teto do zoom) e numa estreita
+ * encolhe. O alvo é a folha — ou a ABERTURA inteira, em revista, que é o que se
+ * lê lado a lado.
+ *
+ * "Página inteira" é o menor entre caber na largura e caber na altura de UMA
+ * folha, nos dois modos de exibição: em revista ele mostra uma página toda (a
+ * companheira fica fora do quadro). Mirar a abertura aqui seria o mesmo número
+ * do encaixe na largura em quase toda janela, e o item pareceria morto.
  */
-function encaixar() {
-  const estilos = getComputedStyle(elArea);
-  const disponivel = elArea.clientWidth - parseFloat(estilos.paddingLeft) - parseFloat(estilos.paddingRight);
-  const revista = document.documentElement.dataset.revista === 'sim';
-  const largura = revista
-    ? 2 * PAPEL_PX + pxDe(getComputedStyle(document.documentElement).getPropertyValue('--spread-gap'))
-    : PAPEL_PX;
-  // `Math.max(1, ...)` evita divisão por zero com a área escondida. O piso em
-  // milésimos garante que a folha NUNCA fique um fio mais larga que o espaço
-  // (o arredondamento do navegador abriria uma barra de rolagem horizontal).
-  const proporcao = Math.max(1, disponivel) / largura;
-  const ajustado = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.floor(proporcao * 1000) / 1000));
-  if (ajustado === zoom) return;
+function encaixar(modo = modoDeEncaixe) {
+  modoDeEncaixe = modo;
+  if (!modo) { pintarMenuDeZoom(); return; }
+  const folha = medidasDaFolha();
+  const area = espacoDaArea();
+  const ajustado = modo === 'pagina'
+    ? zoomDePagina({ largura: area.largura, altura: area.altura,
+      papelW: folha.papelW, papelH: folha.papelH, min: ZOOM_MIN, max: ZOOM_MAX })
+    : zoomDeLargura({ largura: area.largura, ...folha, min: ZOOM_MIN, max: ZOOM_MAX });
+  if (ajustado === zoom) { pintarMenuDeZoom(); return; }
   zoom = ajustado;
   aplicarZoom();
 }
 
-$('#zoom-mais').addEventListener('click', () => { modoEncaixe = false; zoom += 0.1; aplicarZoom(); });
-$('#zoom-menos').addEventListener('click', () => { modoEncaixe = false; zoom -= 0.1; aplicarZoom(); });
-$('#zoom-ajustar').addEventListener('click', () => { modoEncaixe = true; encaixar(); });
+/** O zoom passou a ser escolha à mão: o encaixe deixa de mandar. */
+function zoomLivre(incremento) {
+  modoDeEncaixe = null;
+  zoom += incremento;
+  aplicarZoom();
+}
+
+$('#zoom-mais').addEventListener('click', () => zoomLivre(0.1));
+$('#zoom-menos').addEventListener('click', () => zoomLivre(-0.1));
+$('#zoom-largura').addEventListener('click', () => encaixar('largura'));
+$('#zoom-pagina').addEventListener('click', () => encaixar('pagina'));
+pintarMenuDeZoom();
 let larguraObservada = null;
+let alturaObservada = null;
 let encaixeAgendado = false;
 new ResizeObserver(([entrada]) => {
   // Escrever --zoom dentro do callback pode mudar o tamanho observado de novo
   // no mesmo ciclo de layout e disparar o erro de loop do ResizeObserver.
   const largura = entrada.contentRect.width;
-  if (largura === larguraObservada) return;
+  const altura = entrada.contentRect.height;
+  if (largura === larguraObservada && altura === alturaObservada) return;
   larguraObservada = largura;
-  if (encaixeAgendado || !modoEncaixe) return;
+  alturaObservada = altura;
+  if (encaixeAgendado || !modoDeEncaixe) return;
   encaixeAgendado = true;
   requestAnimationFrame(() => {
     encaixeAgendado = false;
-    if (modoEncaixe) encaixar();
+    if (modoDeEncaixe) encaixar();
   });
 }).observe(elArea);
 window.addEventListener('artbook:revista', (evento) => {
-  if (modoEncaixe) encaixar();
+  if (modoDeEncaixe) encaixar();
   const numero = evento.detail?.pagina;
   if (!numero) return;
   requestAnimationFrame(() => {

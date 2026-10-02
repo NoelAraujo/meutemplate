@@ -109,7 +109,10 @@ body {
   width: 38px; text-align: center; font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
-.barra-zoom #zoom-ajustar { padding: 0 7px; font-size: 11px; }
+.barra-zoom .barra-menu-trigger { padding: 0 7px; font-size: 11px; gap: 5px; }
+/* O menu do encaixe é curto de propósito: dois itens e o valor do ativo. */
+.barra-popover-zoom { width: 226px; }
+.barra-popover-zoom button > span:first-child { white-space: normal; }
 .barra-menu { position: relative; }
 .barra-menu-trigger { display: inline-flex; align-items: center; gap: 8px; }
 .barra-menu-trigger span { color: var(--ui-suave); font-size: 10px; }

@@ -77,7 +77,25 @@
       <button id="zoom-menos" class="icone" type="button" title="Diminuir zoom" aria-label="Diminuir zoom">−</button>
       <span id="zoom-val" aria-live="off">100%</span>
       <button id="zoom-mais" class="icone" type="button" title="Aumentar zoom" aria-label="Aumentar zoom">+</button>
-      <button id="zoom-ajustar" type="button" title="Encaixar a largura da janela">Encaixar</button>
+      <!-- Encaixe: DUAS noções de "caber" que dão zoom diferente em quase toda
+           janela — largura (a folha ocupa a largura útil; numa janela baixa, lê-se
+           rolando) e página inteira (a folha toda aparece de uma vez). O rótulo do
+           gatilho mostra o modo ativo. -->
+      <div class="barra-menu">
+        <button id="abrir-menu-zoom" class="barra-menu-trigger" type="button"
+                aria-haspopup="menu" aria-expanded="false" aria-controls="menu-zoom"
+                title="Como a folha se encaixa na janela">Encaixe <span id="zoom-modo">Largura</span> <span aria-hidden="true">▾</span></button>
+        <div id="menu-zoom" class="barra-popover barra-popover-zoom" role="menu" aria-label="Encaixe da folha" hidden>
+          <button id="zoom-largura" type="button" role="menuitemcheckbox" aria-checked="true" aria-pressed="true"
+                  title="O que se está lendo ocupa toda a largura: a folha — ou a abertura, em revista">
+            <span>Encaixar na largura</span><span class="barra-menu-valor" id="valor-zoom-largura">ativo</span>
+          </button>
+          <button id="zoom-pagina" type="button" role="menuitemcheckbox" aria-checked="false" aria-pressed="false"
+                  title="Uma página inteira de cada vez — em revista, a companheira fica fora do quadro">
+            <span>Página inteira</span><span class="barra-menu-valor" id="valor-zoom-pagina">—</span>
+          </button>
+        </div>
+      </div>
     </div>
   </header>
 

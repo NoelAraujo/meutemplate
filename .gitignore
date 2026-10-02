@@ -1,3 +1,8 @@
 # Pastas e arquivos locais de dados do usuário e testes
 projetos/
 
+
+# Bytecode do Python (o check-figura.py e o retrato-app.py são importados por
+# sondas locais); o sync do Overleaf já ignora __pycache__/ sempre.
+__pycache__/
+*.pyc
