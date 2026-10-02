@@ -733,6 +733,12 @@ span[contenteditable]:empty { display: inline-block; min-width: 1px; min-height:
   width: var(--mancha-w); height: var(--mancha-h);
   display: flex; justify-content: space-between; align-items: center;
 }
+/* Prancha SANGRADA: o conteúdo ocupa o papel inteiro, por baixo das margens da
+   mancha (é o `sangrar` do `.cls`). O fólio não entra — a página é toda imagem. */
+.papel-prancha-sangrada .prancha-conteudo {
+  top: 0; left: 0;
+  width: var(--papel-w); height: var(--papel-h);
+}
 .prancha-editor { width: 100%; }
 .prancha-editor > .prancha-titulo { text-align: center; position: relative; }
 .prancha-linhas { display: flex; flex-direction: column; gap: 18pt; }
@@ -744,15 +750,15 @@ span[contenteditable]:empty { display: inline-block; min-width: 1px; min-height:
    nos de colunas, cada coluna é uma pilha independente (é o que o mosaico
    precisa e a grade de linhas do .cls não sabe fazer).
    --------------------------------------------------------------------------- */
-.prancha-grade { display: flex; flex-direction: column; gap: 18pt; }
+.prancha-grade { display: flex; flex-direction: column; gap: var(--prancha-vao, 18pt); }
 .prancha-grade-linha {
   display: grid; grid-template-columns: repeat(12, 1fr);
-  column-gap: 4mm; align-items: start;
+  column-gap: var(--prancha-vao, 4mm); align-items: start;
 }
 .prancha-grade .prancha-slot { min-width: 0; }
-.prancha-colunas { display: flex; gap: 4mm; align-items: flex-start; }
+.prancha-colunas { display: flex; gap: var(--prancha-vao, 4mm); align-items: flex-start; }
 .prancha-coluna {
-  min-width: 0; display: flex; flex-direction: column; gap: 18pt;
+  min-width: 0; display: flex; flex-direction: column; gap: var(--prancha-vao, 18pt);
 }
 /* A figura na dobra: a imagem inteira entra com o DOBRO da mancha e a página
    mostra só a sua metade — a ímpar a esquerda, a par a direita. É o mesmo
@@ -779,7 +785,13 @@ span[contenteditable]:empty { display: inline-block; min-width: 1px; min-height:
 }
 .prancha-editor[data-recorte="sim"] > .prancha-grade,
 .prancha-editor[data-recorte="sim"] > .prancha-colunas {
-  flex: 1 1 auto; min-height: 0; padding-bottom: 18pt;
+  flex: 1 1 auto; min-height: 0; padding-bottom: var(--prancha-vao, 18pt);
+}
+/* Numa prancha SANGRADA o `.tex` estende a caixa pelo vão final (que cai fora do
+   papel): aqui a grade já ocupa o papel inteiro, então não há folga a reservar. */
+.papel-prancha-sangrada .prancha-editor[data-recorte="sim"] > .prancha-grade,
+.papel-prancha-sangrada .prancha-editor[data-recorte="sim"] > .prancha-colunas {
+  padding-bottom: 0;
 }
 .prancha-editor[data-recorte="sim"] > .prancha-grade {
   display: flex; flex-direction: column;

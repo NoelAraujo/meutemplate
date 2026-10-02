@@ -262,6 +262,37 @@ test('recorte nas colunas: cada coluna e uma celula com as figuras num vbox da a
   assert.ok(!tex.includes('minipage'), 'a coluna com recorte nao usa minipage');
 });
 
+test('mosaico em faixas: uma pranchalinha de 12 colunas por figura, sem teto', () => {
+  const figuras = [1, 2, 3, 4].map((n) => figuraMockup(n));
+  const tex = gerarTeX(doc([pranchaMockup('faixas', 4, { linhas: figuras })]), new Map());
+  assert.equal((tex.match(/\\begin\{pranchalinha\}/g) || []).length, 4, 'uma faixa por figura');
+  assert.equal((tex.match(/\\begin\{pranchacelula\}\{12\}/g) || []).length, 4);
+  assert.equal((tex.match(/\\includegraphics\[width=\\linewidth\]/g) || []).length, 4,
+    'todas as figuras entram: o modelo nao tem teto');
+  // O modelo nasce mais colado que o livro (2mm em vez de 18pt entre faixas).
+  assert.ok(tex.includes('\\begin{prancha}[tema=claro,vao=2mm,entrelinhas=2mm]'));
+
+  // Com recorte, as faixas dividem a mancha igualmente.
+  const recortado = gerarTeX(doc([comRecorte('faixas', 4, { linhas: figuras })]), new Map());
+  assert.ok(recortado.includes('\\setlength{\\pranchagradealtura}{\\dimexpr(\\pranchagradebase-4\\dimexpr2mm\\relax)/4\\relax}'));
+  assert.equal((recortado.match(/\[altura=\\pranchagradealtura\]/g) || []).length, 4);
+});
+
+test('vao das figuras: o autor manda, valor estranho cai no padrao do livro', () => {
+  const figuras = [1, 2].map((n) => figuraMockup(n));
+  const comVao = (vao) => gerarTeX(doc([pranchaMockup('grade-2x2', 2, { vao, linhas: figuras })]), new Map());
+  assert.ok(comVao('0').includes('[tema=claro,vao=0mm,entrelinhas=0mm]'),
+    'zero = figuras coladas (o mosaico de faixas usa isso)');
+  assert.ok(comVao('3,5').includes('vao=3.5mm'), 'aceita virgula e converte para ponto');
+  assert.ok(comVao('6pt').includes('vao=6pt'), 'aceita outra unidade');
+  const estranho = comVao('grande');
+  assert.ok(estranho.includes('\\begin{prancha}[tema=claro]'), 'sem vao escrito, sem opcao');
+  const estranhoRecortado = gerarTeX(
+    doc([comRecorte('grade-2x2', 2, { vao: 'grande', linhas: figuras })]), new Map());
+  assert.ok(estranhoRecortado.includes('\\pranchalinhasep'),
+    'e a conta volta para o padrao do livro');
+});
+
 test('recorte com titulo: o titulo e medido e descontado da altura da grade', () => {
   const tex = gerarTeX(doc([comRecorte('grade-2x2', 4, {
     mostrarTitulo: true, numero: '7', titulo: 'Com título',

@@ -729,6 +729,8 @@
 \newif\ifprancha@ativa
 \newif\ifprancha@emlinha
 \newif\ifprancha@emcelula
+% `sangrar': a prancha ocupa o PAPEL inteiro, por baixo das margens da mancha.
+\newif\ifprancha@sangrar
 % Impede que um valor como 2.5 vire duas colunas e imprima ".5" na página.
 \ExplSyntaxOn
 \cs_new_protected:Npn \prancha@inteiro #1#2
@@ -756,7 +758,8 @@
   alinhamento/.is choice,
   alinhamento/t/.code=\def\prancha@alinhamento{t},
   alinhamento/c/.code=\def\prancha@alinhamento{c},
-  alinhamento/b/.code=\def\prancha@alinhamento{b}}
+  alinhamento/b/.code=\def\prancha@alinhamento{b},
+  sangrar/.is if=prancha@sangrar}
 \pgfkeys{/artbook/linha/.is family, /artbook/linha,
   altura/.code=\setlength{\prancha@linhaaltura}{#1},
   vao/.code=\setlength{\prancha@vao}{#1},
@@ -779,33 +782,70 @@
   \ifprancha@ativa\prancha@erro{Pranchas aninhadas nao sao permitidas}\fi
   \ifartbook@grid\prancha@erro{Chame a prancha fora de gridstart/gridend}\fi
   \prancha@ativatrue
+  \prancha@sangrarfalse
   \pgfkeys{/artbook/prancha/.cd,largura=\textwidth,altura=\textheight,
     colunas=12,vao=4mm,entrelinhas=\pranchalinhasep,
-    raio=\pranchacodradius,tema=claro,alinhamento=c,#1}%
+    raio=\pranchacodradius,tema=claro,alinhamento=c,sangrar=false,#1}%
+  % SANGRA: o padrão da largura e da altura passa a ser o PAPEL inteiro (o que
+  % o autor escrever à mão continua valendo).
+  \ifprancha@sangrar
+    \ifdim\prancha@largura=\textwidth \setlength{\prancha@largura}{\paperwidth}\fi
+    \ifdim\prancha@altura=\textheight \setlength{\prancha@altura}{\paperheight}\fi
+  \fi
   \ifnum\prancha@colunas<1 \prancha@erro{O grid precisa de ao menos uma coluna}\fi
   \ifdim\prancha@largura>0pt\else\prancha@erro{Largura deve ser positiva}\fi
   \ifdim\prancha@altura>0pt\else\prancha@erro{Altura deve ser positiva}\fi
-  \ifdim\prancha@largura>\textwidth
-    \prancha@erro{A largura da prancha excede a mancha de texto}\fi
-  \ifdim\prancha@altura>\textheight
-    \prancha@erro{A altura da prancha excede a mancha de texto}\fi
+  \ifprancha@sangrar\else
+    \ifdim\prancha@largura>\textwidth
+      \prancha@erro{A largura da prancha excede a mancha de texto}\fi
+    \ifdim\prancha@altura>\textheight
+      \prancha@erro{A altura da prancha excede a mancha de texto}\fi
+  \fi
   % Congela as opções de cada página ANTES de entrar na fila.
   \edef\prancha@ajustes{\noexpand\thispagestyle{\prancha@estilo}}%
   \ifx\prancha@fundo\@empty\else
     \edef\prancha@ajustes{\noexpand\thispagestyle{\prancha@estilo}%
       \noexpand\AddToShipoutPictureBG*{\noexpand\pranchabg{\the\dimexpr\prancha@raio\relax}}}%
   \fi
-  \global\setbox\prancha@caixa\vbox to\textheight\bgroup
-    \noindent
-    \begin{minipage}[c][\prancha@altura][\prancha@alinhamento]{\prancha@largura}%
-      \color{\prancha@cor}%
-      \setbox\prancha@conteudo\vbox\bgroup
-        \ignorespaces
+  \ifprancha@sangrar
+    % A caixa do `\@outputpage` começa na mancha (24mm do topo, 20mm da
+    % esquerda): os saltos negativos ancoram o conteúdo no canto do PAPEL, por
+    % baixo das margens. O `\vbox to\paperheight` de dentro fixa a ALTURA da
+    % caixa — sem ele o TeX ancora pela linha de base do primeiro pedaço e o
+    % conteúdo desce ~1,7mm (medido no PDF). O `\hss` absorve a largura do papel;
+    % sem ele seria um `Overfull \hbox` do tamanho da sangria.
+    \global\setbox\prancha@caixa\vbox to\paperheight\bgroup
+      \parskip=0pt
+      % A `minipage` abre um parágrafo com o `\hsize` de FORA (a mancha): sem
+      % isto a linha do papel (176mm) estoura os 136mm em 40mm de `Overfull
+      % \hbox` — medido. O `\textwidth` acompanha porque é ele que a `minipage`
+      % copia para dentro.
+      \hsize=\paperwidth \linewidth=\paperwidth \textwidth=\paperwidth
+      \noindent\hbox to0pt\bgroup\hskip-\dimexpr\bookmargin\relax
+        \vbox to\paperheight\bgroup
+          \vskip-\dimexpr\booktop\relax
+          \begin{minipage}[t][\prancha@altura][\prancha@alinhamento]{\prancha@largura}%
+            \color{\prancha@cor}%
+            \setbox\prancha@conteudo\vbox\bgroup
+              \ignorespaces
+  \else
+    \global\setbox\prancha@caixa\vbox to\textheight\bgroup
+      \noindent
+      \begin{minipage}[c][\prancha@altura][\prancha@alinhamento]{\prancha@largura}%
+        \color{\prancha@cor}%
+        \setbox\prancha@conteudo\vbox\bgroup
+          \ignorespaces
+  \fi
 }{%
         \par\egroup
       \prancha@verificaaltura\prancha@conteudo\prancha@altura
       \unvbox\prancha@conteudo
     \end{minipage}%
+  \ifprancha@sangrar
+          \vss
+        \egroup
+      \hss\egroup
+  \fi
     \par\vss
   \egroup
   \expandafter\prancha@registrar\expandafter{\prancha@ajustes}%

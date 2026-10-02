@@ -5,8 +5,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  MODELO, MODELOS, capacidadeDoModelo, linhasComFigura, modeloPorId, normalizarPrancha,
-  novaLinhaPrancha, repartirEmColunas,
+  MODELO, MODELOS, capacidadeDoModelo, gradeDoModelo, linhasComFigura, modeloPorId,
+  normalizarPrancha, novaLinhaPrancha, recorteAtivo, repartirEmColunas,
 } from './prancha.mjs';
 
 const figura = (imagem) => ({ imagem, figuraLargura: '1', legendaFigura: '', credito: '', etiqueta: '' });
@@ -49,6 +49,18 @@ test('linhasComFigura pega só quem tem figura, na ordem', () => {
   const dados = { linhas: [linha('l1', 'a.png'), { id: 'l2', figura: null, codigo: {} }, linha('l3', 'b.png')] };
   assert.deepEqual(linhasComFigura(dados).map((l) => l.id), ['l1', 'l3']);
   assert.deepEqual(linhasComFigura({}), []);
+});
+
+test('o mosaico em faixas cresce: uma linha de largura inteira por figura', () => {
+  const modelo = modeloPorId(MODELO.FAIXAS);
+  assert.deepEqual(gradeDoModelo(modelo, 2), [[12], [12]]);
+  assert.deepEqual(gradeDoModelo(modelo, 4), [[12], [12], [12], [12]]);
+  assert.deepEqual(gradeDoModelo(modelo, 0), []);
+  // Ele desenha TODAS as figuras: sem teto, sem aviso de capacidade.
+  assert.equal(capacidadeDoModelo(modelo), null);
+  assert.equal(recorteAtivo({ modelo: MODELO.FAIXAS, recorte: true }), true);
+  // Os modelos de grade continuam com a grade fixa, mesmo com mais figuras.
+  assert.deepEqual(gradeDoModelo(modeloPorId(MODELO.GRADE_2X2), 9), [[6, 6], [6, 6]]);
 });
 
 test('o mosaico deixa a primeira figura sozinha e empilha o resto na outra coluna', () => {

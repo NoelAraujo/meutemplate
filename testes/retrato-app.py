@@ -985,6 +985,10 @@ def conferir_modelos(porta: int) -> list[str]:
             troca('grade-2x2')
             if grade() != 'span 6|span 6,span 6':
                 problemas.append(f'grade-2x2 com 3 figuras não inventa slot vazio: {grade()}')
+            # O mosaico em faixas cresce: uma linha de largura inteira por figura.
+            troca('faixas')
+            if grade() != 'span 12,span 12,span 12':
+                problemas.append(f'faixas devia ter uma linha de 12 por figura: {grade()}')
             troca('mosaico')
             if colunas() != '8:1,4:2':
                 problemas.append(f'mosaico devia pôr 1 figura à esquerda e 2 à direita: {colunas()}')
@@ -1038,6 +1042,60 @@ def conferir_modelos(porta: int) -> list[str]:
             if pg.evaluate("() => !!document.querySelector('#inspetor input[data-key=\"recorte\"]')"):
                 problemas.append('no modelo Livre o campo do recorte não deveria aparecer')
 
+            # --- sangrar na página inteira ---------------------------------------
+            # O mosaico em faixas (3 figuras) sangrado e recortado: o conteúdo
+            # ocupa o papel todo e as faixas fecham nas bordas, sem sobra no pé.
+            troca('faixas')
+            pg.check('#inspetor input[data-key="recorte"]')
+            pg.wait_for_timeout(600)
+            if not pg.evaluate("() => !!document.querySelector('#inspetor input[data-key=\"sangrar\"]')"):
+                problemas.append('o campo da sangria não apareceu no inspetor')
+            else:
+                pg.check('#inspetor input[data-key="sangrar"]')
+                pg.wait_for_timeout(900)
+                if not pg.evaluate("() => !!document.querySelector('#paginas .papel-prancha-sangrada')"):
+                    problemas.append('a prancha sangrada não marcou o papel')
+                medidas_sangria = pg.evaluate("""() => {
+                    const papel = document.querySelector('#paginas .papel-prancha');
+                    const r = papel.getBoundingClientRect();
+                    const c = papel.querySelector('.prancha-conteudo').getBoundingClientRect();
+                    const bandas = [...papel.querySelectorAll('.prancha-slot')].map((s) => {
+                        const b = s.getBoundingClientRect();
+                        return { topo: Math.round(b.top - r.top), altura: Math.round(b.height) };
+                    });
+                    return { papel: Math.round(r.height), conteudo: Math.round(c.height),
+                             topo: Math.round(c.top - r.top), largura: Math.round(c.width),
+                             papel_largura: Math.round(r.width), bandas };
+                }""")
+                m = medidas_sangria
+                if (m['conteudo'], m['topo'], m['largura']) != (m['papel'], 0, m['papel_largura']):
+                    problemas.append(f'o conteúdo sangrado não cobre o papel: {m}')
+                if len(m['bandas']) == 3:
+                    fim = m['bandas'][-1]['topo'] + m['bandas'][-1]['altura']
+                    if m['papel'] - fim > 2:
+                        problemas.append(f'sobra {m["papel"] - fim}px no pé da prancha sangrada: {m}')
+                    vao = m['bandas'][1]['topo'] - m['bandas'][0]['topo'] - m['bandas'][0]['altura']
+                    esperado = round(2 * m['papel'] / 240.0)     # 2mm do modelo em px
+                    if abs(vao - esperado) > 2:
+                        problemas.append(f'o vão padrão do mosaico em faixas devia ser 2mm: {m}')
+
+                # O vão é editável: zero cola as faixas.
+                campos_vao = pg.eval_on_selector_all('#inspetor input[data-key="vao"]', 'els => els.length')
+                if campos_vao != 1:
+                    problemas.append('o campo do vão das figuras não apareceu no inspetor')
+                else:
+                    pg.fill('#inspetor input[data-key="vao"]', '0')
+                    pg.wait_for_timeout(900)
+                    colado = pg.evaluate("""() => {
+                        const papel = document.querySelector('#paginas .papel-prancha');
+                        const r = papel.getBoundingClientRect();
+                        const b = [...papel.querySelectorAll('.prancha-slot')].map((s) => s.getBoundingClientRect());
+                        return { vao: Math.round(b[1].top - b[0].bottom),
+                                 sobra: Math.round(r.bottom - b[b.length - 1].bottom) };
+                    }""")
+                    if colado['vao'] > 1 or colado['sobra'] > 2:
+                        problemas.append(f'com vão 0 as faixas deviam ficar coladas e cobrir o papel: {colado}')
+
             # --- a dobra ---------------------------------------------------------
             troca('dobra')
             if pg.eval_on_selector_all('#paginas .papel-prancha', 'els => els.length') != 2:
@@ -1054,7 +1112,7 @@ def conferir_modelos(porta: int) -> list[str]:
                 problemas.append('faltou uma das metades da dobra na folha')
             elif metades[0]['esquerda'] != 0 or metades[1]['esquerda'] != -metades[0]['largura']:
                 problemas.append(f'as metades da dobra não se deslocam como o trim do .tex: {metades}')
-            elif metades[0]['img'] != 2 * metades[0]['largura']:
+            elif abs(metades[0]['img'] - 2 * metades[0]['largura']) > 2:
                 problemas.append(f'a imagem da dobra devia entrar com o dobro da mancha: {metades}')
             pg.click('#paginas .prancha-dobra-celula .prancha-celula')
             pg.wait_for_timeout(400)

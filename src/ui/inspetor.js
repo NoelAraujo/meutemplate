@@ -26,7 +26,7 @@
 
 import * as st from '../state.js';
 import { blocks } from '../blocks/registry.js';
-import { MODELOS, capacidadeDoModelo, linhasComFigura, modeloAceitaRecorte, modeloPorId } from '../blocks/prancha.mjs';
+import { MODELOS, capacidadeDoModelo, gradeDoModelo, linhasComFigura, modeloAceitaRecorte, modeloPorId } from '../blocks/prancha.mjs';
 import { COLUNA, DATA_ATTR, TIPO_BLOCO, TIPO_CAMPO, TIPO_LINHA_PRANCHA } from '../constants.js';
 import { esc } from '../esc.js';
 import { GRUPOS_ABERTOS_PADRAO, agruparEmSecoes } from './grupos.js';
@@ -239,9 +239,11 @@ export function criarInspetor({
     const celulas = (quantas, proporcoes) => Array.from({ length: quantas },
       (_, i) => `<span class="md-celula" style="flex:${proporcoes ? proporcoes[i] : 1}"></span>`).join('');
     const grupo = (dentro, largura) => `<span class="md-grupo"${largura ? ` style="flex:${largura}"` : ''}>${dentro}</span>`;
-    if (m.tipo === 'grade') {
+    if (m.tipo === 'grade' || m.tipo === 'faixas') {
+      // O `faixas` cresce com as figuras; na miniatura vale o desenho de duas.
       return '<span class="modelo-desenho md-grade">'
-        + m.grade.map((spans) => grupo(celulas(spans.length, spans))).join('') + '</span>';
+        + gradeDoModelo(m, 2).map((spans) => grupo(celulas(spans.length, spans))).join('')
+        + '</span>';
     }
     if (m.tipo === 'colunas') {
       return '<span class="modelo-desenho md-colunas">'
@@ -379,11 +381,15 @@ export function criarInspetor({
   function htmlDoBloco(b, def) {
     // Campos com `inline: true` são editados na própria folha: aqui não aparecem,
     // para não existirem dois lugares dizendo a mesma coisa. O recorte só vale
-    // nos mockups de célula fixa (grade e colunas): no Livre e na dobra ele não
-    // faria sentido, e o campo nem aparece.
-    const aceitaRecorte = b.tipo === TIPO_BLOCO.PRANCHA
-      && modeloAceitaRecorte(modeloPorId(b.dados.modelo));
-    const campos = def.fields.filter((f) => !f.inline && (f.key !== 'recorte' || aceitaRecorte));
+    // nos mockups de célula fixa (grade e colunas), e o vão só nos mockups: no
+    // Livre as linhas têm as proporções próprias, e os campos nem aparecem.
+    const modelo = b.tipo === TIPO_BLOCO.PRANCHA ? modeloPorId(b.dados.modelo) : null;
+    const campos = def.fields.filter((f) => {
+      if (f.inline) return false;
+      if (f.key === 'recorte') return !!modelo && modeloAceitaRecorte(modelo);
+      if (f.key === 'vao') return !!modelo && modelo.tipo !== 'livre';
+      return true;
+    });
     const temInline = def.fields.some((f) => f.inline) || b.tipo === TIPO_BLOCO.PRANCHA;
     let html = `<p class="vazio"><b>${esc(def.label)}</b></p>`;
 

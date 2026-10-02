@@ -610,6 +610,7 @@ fazem. Os onze modelos:
 | Grade 3×2 | 6 | 4 + 4 + 4, duas linhas |
 | Grade 2×3 | 6 | 6 + 6, três linhas |
 | Grade 3×3 | 9 | 4 + 4 + 4, três linhas |
+| Mosaico em faixas | — | uma figura por linha, cada uma na largura inteira (cresce com as figuras) |
 | Mosaico | 5 | uma grande à esquerda (8), as outras empilhadas à direita (4) |
 | Coluna dupla | 6 | duas colunas verticais independentes (6 + 6) |
 | Figura na dobra | 1 | a mesma imagem partida entre as DUAS páginas do par |
@@ -637,6 +638,20 @@ figura para cobrir a caixa e corta o que sobra com o `\clipbox` do `trimclip` �
 o pacote só entra no preâmbulo quando alguma prancha pede recorte. As faixas
 têm altura fixa (a mancha dividida pelas linhas do modelo), o que é o que faz
 todas as células ficarem iguais.
+
+**Sangrar na página inteira** (o campo ao lado) faz o conteúdo ocupar o PAPEL
+todo — 176×240 mm, por baixo das margens da mancha — e a página sai sem fólio.
+No `.tex` é a opção `sangrar` do `.cls`: a largura e a altura padrão passam a ser
+as do papel e o conteúdo é ancorado no canto superior esquerdo. Com recorte as
+faixas fecham exatamente nas bordas (o `.cls` deixa um vão depois da última
+linha, e ele cai fora do papel); sem recorte, o conteúdo fica centrado na
+vertical, como nas outras páginas.
+
+**Vão entre as figuras** (em mm, ex.: `2`) troca de uma vez o espaço entre as
+faixas e entre as colunas — na folha e no `.tex` (`vao` e `entrelinhas` do
+`.cls`). Vazio, vale o padrão do livro (4 mm na horizontal, 18 pt entre linhas);
+o mosaico em faixas nasce com 2 mm, mais colado. Valor que não dá para ler cai no
+padrão, em vez de quebrar o `.tex`.
 
 **A figura na dobra** é um caso à parte: a prancha vira duas páginas seguidas e
 a imagem, uma só, entra com o dobro da mancha — a página ímpar mostra a metade

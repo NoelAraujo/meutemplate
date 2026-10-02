@@ -36,6 +36,7 @@ export const MODELO = {
   GRADE_3X2: 'grade-3x2',
   GRADE_2X3: 'grade-2x3',
   GRADE_3X3: 'grade-3x3',
+  FAIXAS: 'faixas',
   MOSAICO: 'mosaico',
   COLUNA_DUPLA: 'coluna-dupla',
   DOBRA: 'dobra',
@@ -61,6 +62,9 @@ export const MODELOS = [
     grade: [[6, 6], [6, 6], [6, 6]], capacidade: 6 },
   { id: MODELO.GRADE_3X3, rotulo: 'Grade 3×3', tipo: 'grade',
     grade: [[4, 4, 4], [4, 4, 4], [4, 4, 4]], capacidade: 9 },
+  { id: MODELO.FAIXAS, rotulo: 'Mosaico em faixas', tipo: 'faixas', capacidade: null,
+    vaoPadrao: '2',
+    dica: 'uma figura por linha, cada uma ocupando a largura inteira' },
   { id: MODELO.MOSAICO, rotulo: 'Mosaico', tipo: 'colunas', colunas: [8, 4], destaque: true,
     capacidade: 5, dica: '1 grande à esquerda, as outras empilhadas à direita' },
   { id: MODELO.COLUNA_DUPLA, rotulo: 'Coluna dupla', tipo: 'colunas', colunas: [6, 6],
@@ -94,7 +98,19 @@ export function ehModeloDobra(modelo) {
  * automático faz sentido: no Livre as linhas têm a altura do conteúdo.
  */
 export function modeloAceitaRecorte(modelo) {
-  return modelo?.tipo === 'grade' || modelo?.tipo === 'colunas';
+  return ['grade', 'colunas', 'faixas'].includes(modelo?.tipo);
+}
+
+/**
+ * A grade EFETIVA do modelo para `quantas` figuras.
+ *
+ * O `faixas` é a grade que cresce: uma linha de 12 colunas por figura (duas
+ * figuras → duas faixas de largura inteira; três → três). Os demais têm grade
+ * fixa e desenham só o que cabe nela.
+ */
+export function gradeDoModelo(modelo, quantas) {
+  if (modelo?.tipo === 'faixas') return Array.from({ length: quantas }, () => [12]);
+  return modelo?.grade || [];
 }
 
 /**
@@ -106,6 +122,32 @@ export function modeloAceitaRecorte(modelo) {
  */
 export function recorteAtivo(dados) {
   return !!dados?.recorte && modeloAceitaRecorte(modeloPorId(dados.modelo));
+}
+
+/**
+ * O vão entre as figuras da prancha, como o `.tex`/o CSS precisam: um literal
+ * TeX (`2mm`) ou null quando vale o padrão do livro (4mm na horizontal e
+ * `\pranchalinhasep` entre linhas).
+ *
+ * O autor escreve em `dados.vao` (mm, e aceita `2mm`/`6pt`); vazio, vale o que o
+ * MODELO sugere (`vaoPadrao` — o mosaico em faixas nasce mais colado). Valor que
+ * não dá para ler cai no padrão do livro, em vez de quebrar o `.tex`.
+ */
+export function vaoTeX(dados, modelo) {
+  const bruto = String(dados?.vao ?? '').trim() || String(modelo?.vaoPadrao ?? '').trim();
+  const m = /^([0-9]+(?:[.,][0-9]+)?)\s*(mm|pt|cm)?$/i.exec(bruto);
+  if (!m) return null;
+  return m[1].replace(',', '.') + (m[2] || 'mm');
+}
+
+/**
+ * A prancha SANGRA na página inteira? Ligado, o conteúdo ocupa o papel todo
+ * (176×240mm), por baixo das margens da mancha — a largura e a altura deixam de
+ * ser as da mancha. É o `sangrar` do `.cls`, que também vira `estilo=empty` (uma
+ * página inteira de imagem não leva fólio).
+ */
+export function sangrarAtivo(dados) {
+  return !!dados?.sangrar;
 }
 
 /**
@@ -192,6 +234,8 @@ export function normalizarPrancha(b) {
   if (b.tipo !== TIPO_BLOCO.PRANCHA) return b;
   if (!MODELOS.some((m) => m.id === b.dados.modelo)) b.dados.modelo = MODELO.LIVRE;
   if (b.dados.recorte === undefined) b.dados.recorte = false;
+  if (b.dados.sangrar === undefined) b.dados.sangrar = false;
+  if (b.dados.vao === undefined) b.dados.vao = '';
   if (Array.isArray(b.dados.linhas)) { completarCelulas(b.dados.linhas); return b; }
   const d = b.dados;
   const temCodigoAntigo = !!String(d.codigo || '').trim();

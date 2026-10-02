@@ -253,10 +253,13 @@ function desenharFolhas(paginas) {
       sec.classList.add('papel-prancha');
       const escura = p.prancha.escuro;
       sec.classList.add(escura ? 'papel-prancha-escura' : 'papel-prancha-clara');
+      // Sangrada: o conteúdo ocupa o papel todo, por baixo das margens da mancha
+      // (é o `sangrar` do `.cls`), e a página não leva fólio.
+      if (p.prancha.sangrar) sec.classList.add('papel-prancha-sangrada');
       const raio = Number(p.prancha.raio) || 0.62;
       sec.style.setProperty('--prancha-raio', `${(raio * 240).toFixed(2)}mm`);
       sec.innerHTML = (escura ? '<div class="prancha-fundo"></div>' : '')
-        + (escura ? '' : folioHTML(p))
+        + (escura || p.prancha.sangrar ? '' : folioHTML(p))
         + `<div class="prancha-conteudo">${p.prancha.html}</div>`;
       frag.appendChild(sec);
       continue;

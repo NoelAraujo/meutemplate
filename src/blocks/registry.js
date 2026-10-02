@@ -27,8 +27,9 @@ import { fatiaDePalavras, fatiaDeLinhas, fatiaDeItens } from '../paginar.js';
 import { htmlMatematica } from '../matematica.js';
 import { htmlDoQuadro, normalizarFigura } from '../math/figuras.js';
 import { modeloDaTabela, gradeDaTabelaHTML, gradeDaTabelaTeX, textoQuebravelTeX } from './tabela.mjs';
-import { PADRAO_CREDITO, MODELO, capacidadeDoModelo, linhasComFigura, modeloPorId,
-  novaLinhaPrancha, normalizarPrancha, recorteAtivo, repartirEmColunas } from './prancha.mjs';
+import { PADRAO_CREDITO, MODELO, capacidadeDoModelo, gradeDoModelo, linhasComFigura, modeloPorId,
+  novaLinhaPrancha, normalizarPrancha, recorteAtivo, repartirEmColunas, sangrarAtivo,
+  vaoTeX } from './prancha.mjs';
 import {
   COLUNA,
   TIPO_CAMPO,
@@ -346,11 +347,13 @@ function corpoLivreDaPrancha(b, ctx) {
   return '<div class="prancha-linhas">' + linhas + '</div>';
 }
 
-/** O corpo de um modelo de grade: as figuras nos slots, na ordem de leitura. */
+/** O corpo de um modelo de grade: as figuras nos slots, na ordem de leitura.
+ *  O `faixas` entra aqui com a grade que cresce (uma linha por figura). */
 function corpoGradeDaPrancha(b, ctx, modelo) {
   const figuras = linhasComFigura(b.dados);
+  const grade = gradeDoModelo(modelo, figuras.length);
   let k = 0;
-  const linhas = modelo.grade.map((spans) => {
+  const linhas = grade.map((spans) => {
     const celulas = [];
     for (const span of spans) {
       const linha = figuras[k];
@@ -406,8 +409,13 @@ function adicionarDaPrancha(modelo) {
 
 /** O editor de UMA página de prancha — o que o paginador desenha no papel. */
 function editorDaPrancha(b, ctx, corpo, modelo) {
+  // O vão vira variável de CSS (as mesmas medidas do `.tex`): a grade da folha
+  // usa `--prancha-vao` onde o `.cls` usa `vao`/`entrelinhas`.
+  const vao = vaoTeX(b.dados, modelo);
+  const estilo = vao && modelo.tipo !== 'livre' ? ' style="--prancha-vao:' + esc(vao) + '"' : '';
   return '<div class="prancha-editor" data-id="' + b.id + '" data-nome="Prancha" data-modelo="'
-    + esc(modelo.id) + '"' + (recorteAtivo(b.dados) ? ' data-recorte="sim"' : '') + '>'
+    + esc(modelo.id) + '"' + estilo + (recorteAtivo(b.dados) ? ' data-recorte="sim"' : '')
+    + (sangrarAtivo(b.dados) ? ' data-sangrar="sim"' : '') + '>'
     + tituloDaPrancha(b, ctx)
     + avisoDaCapacidade(modelo, linhasComFigura(b.dados).length)
     + corpo
@@ -421,7 +429,7 @@ function editorDaPrancha(b, ctx, corpo, modelo) {
 function htmlDaPrancha(b, ctx) {
   const modelo = modeloPorId(b.dados.modelo);
   const corpo = modelo.tipo === 'colunas' ? corpoColunasDaPrancha(b, ctx, modelo)
-    : modelo.tipo === 'grade' ? corpoGradeDaPrancha(b, ctx, modelo)
+    : ['grade', 'faixas'].includes(modelo.tipo) ? corpoGradeDaPrancha(b, ctx, modelo)
       : corpoLivreDaPrancha(b, ctx);
   return editorDaPrancha(b, ctx, corpo, modelo);
 }
@@ -461,6 +469,40 @@ function htmlDaDobra(b, ctx, lado) {
     + '</div>';
 }
 
+/** O vão entre as figuras no TeX: o literal do autor (ou do modelo) ou o
+ *  `\pranchalinhasep` do livro. Vale só nos mockups — o Livre tem as proporções
+ *  próprias (46%/50% com 4% de vão). */
+function vaoDaPrancha(d, modelo) {
+  if (modelo.tipo === 'livre') return '\\pranchalinhasep';
+  return vaoTeX(d, modelo) || '\\pranchalinhasep';
+}
+
+/** O vão como fator de um `\dimexpr`: um registro entra direto, um literal
+ *  precisa do `\dimexpr` para virar dimensão. */
+function vaoComoFator(vao) {
+  return vao.startsWith('\\') ? vao : '\\dimexpr' + vao + '\\relax';
+}
+
+/** As opções do `\begin{prancha}`: o tema, o vão e, quando a página é inteira, a
+ *  sangria — que vem DEPOIS do tema, porque é ele quem define o estilo.
+ *
+ *  Com sangria E recorte, a altura ganha a entrelinha final: o `.cls` deixa um
+ *  vão depois da última faixa, e sem essa folga as faixas fechariam a mancha
+ *  (não o papel), deixando uma tira branca no pé. */
+function opcoesTeXDaPrancha(d, escuro) {
+  const modelo = modeloPorId(d.modelo);
+  const vao = vaoDaPrancha(d, modelo);
+  const partes = ['tema=' + (escuro ? 'escuro' : 'claro')];
+  if (vao !== '\\pranchalinhasep') partes.push('vao=' + vao, 'entrelinhas=' + vao);
+  if (sangrarAtivo(d)) {
+    partes.push('sangrar', 'estilo=empty');
+    if (recorteAtivo(d)) {
+      partes.push('altura=\\dimexpr\\paperheight+' + vaoComoFator(vao) + '\\relax');
+    }
+  }
+  return partes.join(',');
+}
+
 /** O título da prancha em TeX, sem o `center` em volta (o recorte o mede). */
 function tituloTeXDaPrancha(d, escuro) {
   return escuro
@@ -493,19 +535,27 @@ function temTituloDaPrancha(d) {
  */
 function medidasTeXDaGrade(d, escuro, n = null) {
   const partes = ['\\lineskip=0pt \\lineskiplimit=0pt'];
+  const vao = vaoDaPrancha(d, modeloPorId(d.modelo));
+  // Numa prancha sangrada a altura disponível é a do PAPEL, não a da mancha — e,
+  // com recorte, mais o vão final (que cai fora do papel): é o que faz as faixas
+  // fecharem exatamente na borda.
+  const sangrar = sangrarAtivo(d);
+  const disponivel = sangrar && recorteAtivo(d)
+    ? '\\dimexpr\\paperheight+' + vaoComoFator(vao) + '\\relax'
+    : (sangrar ? '\\paperheight' : '\\textheight');
   if (temTituloDaPrancha(d)) {
     partes.push('\\setbox\\pranchagradetitulo=\\vbox{\\begin{center}'
       + tituloTeXDaPrancha(d, escuro) + '\\end{center}}',
-    '\\setlength{\\pranchagradebase}{\\dimexpr\\textheight-\\ht\\pranchagradetitulo'
+    '\\setlength{\\pranchagradebase}{\\dimexpr' + disponivel + '-\\ht\\pranchagradetitulo'
       + '-\\dp\\pranchagradetitulo-10pt\\relax}');
   } else {
-    partes.push('\\setlength{\\pranchagradebase}{\\textheight}');
+    partes.push('\\setlength{\\pranchagradebase}{' + disponivel + '}');
   }
   partes.push('\\setlength{\\pranchacolunaaltura}{\\dimexpr\\pranchagradebase'
-    + '-\\pranchalinhasep\\relax}');
+    + '-' + vaoComoFator(vao) + '\\relax}');
   if (n) {
     partes.push('\\setlength{\\pranchagradealtura}{\\dimexpr(\\pranchagradebase-'
-      + n + '\\pranchalinhasep)/' + n + '\\relax}');
+      + n + vaoComoFator(vao) + ')/' + n + '\\relax}');
   }
   return partes;
 }
@@ -547,7 +597,7 @@ function celulaTeXDaFigura(linha, recorte = false) {
 function toTeXDaLivre(b) {
   const d = b.dados;
   const escuro = d.tema !== 'claro';
-  const partes = ['\\begin{prancha}[tema=' + (escuro ? 'escuro' : 'claro') + ']'];
+  const partes = ['\\begin{prancha}[' + opcoesTeXDaPrancha(d, escuro) + ']'];
   const cabecalho = cabecalhoTeXDaPrancha(d, escuro);
   if (cabecalho) partes.push(cabecalho);
   for (const linha of d.linhas || []) {
@@ -597,7 +647,8 @@ function toTeXDaLivre(b) {
   return partes.join('\n');
 }
 
-/** O `.tex` de um modelo de grade: uma `pranchalinha` por linha do mockup. */
+/** O `.tex` de um modelo de grade: uma `pranchalinha` por linha do mockup.
+ *  O `faixas` entra aqui com a grade que cresce (uma linha de 12 por figura). */
 function toTeXDaGrade(b, modelo) {
   const d = b.dados;
   const escuro = d.tema !== 'claro';
@@ -607,7 +658,7 @@ function toTeXDaGrade(b, modelo) {
   // cálculo da altura: as que sobram ficam de fora da conta.
   const linhas = [];
   let k = 0;
-  for (const spans of modelo.grade) {
+  for (const spans of gradeDoModelo(modelo, figuras.length)) {
     const celulas = [];
     for (const span of spans) {
       const linha = figuras[k];
@@ -617,7 +668,7 @@ function toTeXDaGrade(b, modelo) {
     }
     if (celulas.length) linhas.push(celulas);
   }
-  const partes = ['\\begin{prancha}[tema=' + (escuro ? 'escuro' : 'claro') + ']'];
+  const partes = ['\\begin{prancha}[' + opcoesTeXDaPrancha(d, escuro) + ']'];
   if (recorte) {
     partes.push(...medidasTeXDaGrade(d, escuro, linhas.length), ...tituloMedidoTeX(d));
   } else {
@@ -651,13 +702,13 @@ function toTeXDaColunas(b, modelo) {
   const escuro = d.tema !== 'claro';
   const colunas = repartirEmColunas(linhasComFigura(d), modelo);
   const recorte = recorteAtivo(d);
-  const partes = ['\\begin{prancha}[tema=' + (escuro ? 'escuro' : 'claro') + ']'];
+  const partes = ['\\begin{prancha}[' + opcoesTeXDaPrancha(d, escuro) + ']'];
   if (recorte) {
     partes.push(...medidasTeXDaGrade(d, escuro), ...tituloMedidoTeX(d));
     partes.push('\\begin{pranchalinha}');
     colunas.forEach((linhas, i) => {
       partes.push('\\begin{pranchacelula}{' + modelo.colunas[i] + '}');
-      partes.push(...celulaTeXDaColunaRecortada(linhas));
+      partes.push(...celulaTeXDaColunaRecortada(linhas, vaoDaPrancha(d, modelo)));
       partes.push('\\end{pranchacelula}');
     });
     partes.push('\\end{pranchalinha}', '\\end{prancha}');
@@ -669,7 +720,7 @@ function toTeXDaColunas(b, modelo) {
   // 1,5% da mancha fica para o vão entre as colunas (o `\hfill`).
   const minipaginas = colunas.map((linhas, i) => {
     const fracao = (modelo.colunas[i] / 12 - 0.015).toFixed(3);
-    const dentro = linhas.map((linha, j) => (j ? '\\par\\vspace{18pt}\n' : '')
+    const dentro = linhas.map((linha, j) => (j ? '\\par\\vspace{' + vaoDaPrancha(d, modelo) + '}\n' : '')
       + celulaTeXDaFigura(linha).join('\n')).join('\n');
     return '\\begin{minipage}[t]{' + fracao + '\\linewidth}\n' + dentro + '\n\\end{minipage}';
   });
@@ -679,15 +730,15 @@ function toTeXDaColunas(b, modelo) {
 }
 
 /** Uma coluna do mockup com recorte: as figuras empilhadas num `\vbox to`. */
-function celulaTeXDaColunaRecortada(linhas) {
+function celulaTeXDaColunaRecortada(linhas, vao) {
   const partes = [];
   if (!linhas.length) return partes;
   const k = linhas.length;
   partes.push('\\setlength{\\pranchagradealtura}{\\dimexpr(\\pranchagradebase-'
-    + k + '\\pranchalinhasep)/' + k + '\\relax}');
+    + k + vaoComoFator(vao) + ')/' + k + '\\relax}');
   partes.push('\\vbox to\\pranchacolunaaltura{%');
   linhas.forEach((linha, j) => {
-    if (j) partes.push('\\vskip\\pranchalinhasep');
+    if (j) partes.push('\\vskip' + vao);
     partes.push('\\hbox{' + celulaTeXDaFigura(linha, true).join('') + '}%');
   });
   partes.push('\\vss}%');
@@ -721,7 +772,7 @@ function toTeXDaDobra(b) {
       '\\setlength{\\pranchadobrameia}{0.5\\pranchadobrameia}');
   }
   for (const lado of ['esquerda', 'direita']) {
-    const corpo = ['\\begin{prancha}[tema=' + (escuro ? 'escuro' : 'claro') + ']'];
+    const corpo = ['\\begin{prancha}[' + opcoesTeXDaPrancha(d, escuro) + ']'];
     if (lado === 'esquerda') {
       const cabecalho = cabecalhoTeXDaPrancha(d, escuro);
       if (cabecalho) corpo.push(cabecalho);
@@ -741,7 +792,7 @@ function toTeXDaDobra(b) {
 
 function toTeXDaPrancha(b) {
   const modelo = modeloPorId(b.dados.modelo);
-  if (modelo.tipo === 'grade') return toTeXDaGrade(b, modelo);
+  if (['grade', 'faixas'].includes(modelo.tipo)) return toTeXDaGrade(b, modelo);
   if (modelo.tipo === 'colunas') return toTeXDaColunas(b, modelo);
   if (modelo.tipo === 'dobra') return toTeXDaDobra(b);
   return toTeXDaLivre(b);
@@ -1102,6 +1153,10 @@ export const blocks = {
         dica: 'o mockup distribui as figuras na mancha; "Livre" são as linhas de figura e código' },
       { key: 'recorte', label: 'Recortar para preencher a célula', tipo: 'alternancia',
         dica: 'corta o excesso de cada figura para todas ficarem do mesmo tamanho (os mockups de grade e de colunas)' },
+      { key: 'vao', label: 'Vão entre as figuras', tipo: TIPO_CAMPO.TEXTO,
+        dica: 'em mm (ex.: 2); vazio = o padrão do livro (4mm na horizontal, 18pt entre linhas). Vale nos mockups de figura' },
+      { key: 'sangrar', label: 'Sangrar na página inteira', tipo: 'alternancia',
+        dica: 'o conteúdo ocupa o papel todo (176×240mm), por baixo das margens da mancha — a página sai sem fólio' },
       { key: 'tema', label: 'Fundo da página', tipo: TIPO_CAMPO.ESCOLHA,
         opcoes: [['escuro', 'degradê escuro'], ['claro', 'branco']] },
     ],
@@ -1131,6 +1186,8 @@ export const blocks = {
     defaults: {
       modelo: MODELO.LIVRE,
       recorte: false,
+      sangrar: false,
+      vao: '',
       tema: 'escuro',
       mostrarTitulo: false,
       numero: '',
@@ -1154,14 +1211,15 @@ export const blocks = {
     fatias: (b, ctx) => {
       const base = { tipo: TIPO_BLOCO.PRANCHA, id: b.id, nome: 'Prancha', html: '', notas: [], fatiar: null };
       const escuro = b.dados.tema !== 'claro';
+      const sangrar = sangrarAtivo(b.dados);
       const modelo = modeloPorId(b.dados.modelo);
       if (modelo.tipo === 'dobra') {
         return ['esquerda', 'direita'].map((lado) => ({
           ...base,
-          prancha: { escuro, raio: '0.62', dobra: lado, html: htmlDaDobra(b, ctx, lado) },
+          prancha: { escuro, raio: '0.62', sangrar, dobra: lado, html: htmlDaDobra(b, ctx, lado) },
         }));
       }
-      return [{ ...base, prancha: { escuro, raio: '0.62', html: htmlDaPrancha(b, ctx) } }];
+      return [{ ...base, prancha: { escuro, raio: '0.62', sangrar, html: htmlDaPrancha(b, ctx) } }];
     },
     toTeX: (b) => toTeXDaPrancha(b),
     resumo: (b) => String(b.dados.titulo || b.dados.numero || '').trim(),
