@@ -234,9 +234,10 @@ export function criarListasDeBlocos({
     const id = li.dataset.id;
     const act = e.target.closest('button[data-act]')?.dataset.act;
     if (!act) {
-      st.selecionar(id);
-      redesenhar({ inspetor: true });
-      destacar(id);
+      // A linha do BLOCO (e não uma célula): o painel volta a ser o do bloco
+      // inteiro — a célula escolhida antes não manda mais. É o mesmo caminho da
+      // célula, com `linha` nula.
+      selecionarCelula(id, null, null);
       return;
     }
     if (act === 'up')   st.moveBlock(id, -1);

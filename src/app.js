@@ -509,14 +509,46 @@ $('#refs-todas').addEventListener('change', () => {
   renderizar({ inspetor: true });
 });
 
+/** O elemento da célula escolhida da prancha, ou null. */
+function elementoDaCelulaPrancha() {
+  if (!celulaPrancha) return null;
+  return elPaginas.querySelector(`[data-celula-tipo="${celulaPrancha.tipo}"]`
+    + `[data-celula-linha="${celulaPrancha.linha}"]`);
+}
+
+/** O elemento está DENTRO de outro que também carrega o id deste bloco? */
+function dentroDoMesmoBloco(el, id) {
+  for (let pai = el.parentElement; pai; pai = pai.parentElement) {
+    if (pai.dataset?.id === id) return true;
+  }
+  return false;
+}
+
+/**
+ * Os elementos da folha que representam um bloco — UM por bloco.
+ *
+ * Dentro de uma PRANCHA o `data-id` se repete de propósito: o editor, cada
+ * linha e cada célula levam o id da prancha, porque é ele que diz a qual bloco
+ * elas pertencem. Marcar todos acendia a página inteira (era o "destaque
+ * amarelo em todos os objetos"): o realce do bloco é do elemento MAIS EXTERNO.
+ *
+ * E quando o autor escolheu uma CÉLULA (clique na figura ou no código, na folha
+ * ou na lista da esquerda), quem acende é ela — não a página toda.
+ */
+function alvosDoBloco(id) {
+  if (!id) return [];
+  const celula = celulaPrancha?.id === id ? elementoDaCelulaPrancha() : null;
+  if (celula) return [celula];
+  return [...elPaginas.querySelectorAll('[data-id][data-nome]')]
+    .filter((el) => el.dataset.id === id && !dentroDoMesmoBloco(el, id));
+}
+
 /** Realce do bloco selecionado na folha, sem reconstruir as páginas. */
 function marcarSelecao() {
   elPaginas.querySelectorAll('[data-sel]').forEach((el) => el.removeAttribute('data-sel'));
   // A célula também se solta quando não há mais bloco selecionado.
   marcarCelulasPrancha();
-  if (!st.selecao) return;
-  elPaginas.querySelectorAll(`[data-id="${st.selecao}"][data-nome]`)
-    .forEach((el) => el.setAttribute('data-sel', '1'));
+  for (const el of alvosDoBloco(st.selecao)) el.setAttribute('data-sel', '1');
 }
 
 /** Duas células são a mesma? (o `undefined` da lista vale como "nenhuma") */
@@ -541,8 +573,7 @@ function marcarCelulasPrancha() {
     .forEach((el) => el.removeAttribute('data-celula-sel'));
   if (celulaPrancha && celulaPrancha.id !== st.selecao) celulaPrancha = null;
   if (!celulaPrancha) return;
-  elPaginas.querySelector(`[data-celula-tipo="${celulaPrancha.tipo}"]`
-    + `[data-celula-linha="${celulaPrancha.linha}"]`)?.setAttribute('data-celula-sel', '1');
+  elementoDaCelulaPrancha()?.setAttribute('data-celula-sel', '1');
 }
 
 function preencherColuna(coluna, dados) {
@@ -830,7 +861,7 @@ elPaginas.addEventListener('change', (e) => {
 function destacarNaFolha(id) {
   if (!id) return;
   piscada = { id, ate: Date.now() + 1900 };
-  const primeiro = elPaginas.querySelector(`[data-id="${id}"][data-nome]`);
+  const primeiro = alvosDoBloco(id)[0];
   if (primeiro) rolarAteBloco(primeiro, 'smooth');
   pintarPiscada();
 }
@@ -874,7 +905,7 @@ function rolarAtePagina(numero) {
 function pintarPiscada() {
   if (!piscada) return;
   if (Date.now() > piscada.ate) { piscada = null; return; }
-  const alvos = elPaginas.querySelectorAll(`[data-id="${piscada.id}"][data-nome]`);
+  const alvos = alvosDoBloco(piscada.id);
   // O desenho troca os nós e cancela a rolagem suave que estava em curso
   // (a animação perde o alvo). Se o bloco saiu de vista, rola de novo — sem
   // animação, para não brigar com o que já andou.

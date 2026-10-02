@@ -481,6 +481,14 @@ meio da área e o bloco pisca duas vezes (só cor e sombra — nada que mude a
 altura, porque a paginação já foi medida). Vale também para mover e duplicar:
 você vê onde o bloco foi parar.
 
+**A piscada acende UMA coisa só.** Dentro de uma prancha o `data-id` se repete de
+propósito — o editor, cada linha e cada célula o carregam, porque é ele que diz a
+qual bloco elas pertencem. Marcar todos acendia a página inteira ("destaque
+amarelo em todos os objetos"); o alvo agora é o elemento **mais externo** do
+bloco e, quando o autor escolheu uma **célula**, é ela que acende no lugar da
+página. Clicar na linha do BLOCO (e não numa célula) devolve o painel da prancha
+inteira.
+
 Dois detalhes de implementação, porque os dois já morderam:
 
 - **A rolagem é calculada à mão**, com retângulos, em vez de `scrollIntoView`:

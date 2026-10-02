@@ -876,6 +876,30 @@ def conferir_prancha_celulas(porta: int) -> list[str]:
             if not pg.evaluate(temBloco):
                 problemas.append('Ctrl+Z não trouxe a imagem do bloco Figura de volta')
 
+        # --- o realce é de UMA coisa só --------------------------------------
+        # O `data-id` da prancha se REPETE na folha: o editor, cada linha e cada
+        # célula o carregam (é ele que diz a qual bloco pertencem). Marcar todos
+        # acendia a página inteira — era o "destaque amarelo em todos os
+        # objetos". Escolher uma célula acende só ela; a prancha inteira, só
+        # quando é o bloco que está selecionado.
+        def acesos() -> list[str]:
+            return pg.eval_on_selector_all('#paginas .piscando',
+                                           'els => els.map((e) => e.className)')
+
+        pg.locator('#lista-blocos .linha-filha').first.click()
+        pg.wait_for_timeout(400)
+        luzes = acesos()
+        if len(luzes) != 1 or 'prancha-celula' not in luzes[0]:
+            problemas.append(f'escolher uma célula devia acender SÓ ela, acendeu: {luzes}')
+
+        dona = pg.evaluate(
+            "() => document.querySelector('#lista-blocos .prancha-filhos')?.dataset.dona")
+        pg.locator(f'#lista-blocos li[data-id="{dona}"] > .rot').first.click()
+        pg.wait_for_timeout(400)
+        luzes = acesos()
+        if len(luzes) != 1 or 'prancha-editor' not in luzes[0]:
+            problemas.append(f'escolher a prancha devia acender só a página, acendeu: {luzes}')
+
         # --- persistência ----------------------------------------------------
         pg.reload(wait_until='networkidle')
         pg.wait_for_function('() => !!window.__artbook', timeout=15000)
