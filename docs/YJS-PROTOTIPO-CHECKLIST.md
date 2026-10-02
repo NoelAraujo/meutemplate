@@ -282,6 +282,13 @@ em repouso".
    sala.
    *Depende de:* 1 — só faz sentido nomear e comparar a sala depois de saber
    quem a cria.
+   **Medido:** o tópico que o servidor de sinalização vê é **literalmente a
+   string passada ao construtor** (`Room.name = name`, `topic: room.name`) — o
+   `y-webrtc` **não sorteia nem deriva nada**; o único valor aleatório que ele
+   cria é o `peerId` (UUID v4). Passar o `projetoId` como nome de sala entrega o
+   `projetoId` ao servidor. A aleatoriedade é responsabilidade do app, e o
+   default de `signaling` apontando para servidor de terceiros (item 3) torna
+   isso mais urgente, não menos.
 
 5. **Contexto seguro (HTTPS/TLS) — pré-requisito do `password`.** O
    `WebrtcProvider` deriva a chave da senha com `crypto.subtle` (PBKDF2 mais
@@ -323,6 +330,14 @@ em repouso".
    *Depende de:* 4 e 5 — o segredo é atributo da sala e só funciona em
    contexto seguro. É decisão de fundação porque o `password` do
    `WebrtcProvider` entra desde o primeiro teste (bloco 1 do checklist).
+   **Medido, e o item precisa dizer isto:** trocar a senha **revoga acesso
+   futuro de forma efetiva** — com senhas diferentes os dois lados não
+   negociam (`peers = 0`, sem corrupção). Mas a falha é **silenciosa** na UI: só
+   aparece um `unhandledrejection: OperationError` no lado que tenta decifrar, e
+   nada do lado do outro; o `connected` continua `true` porque o WebSocket de
+   sinalização está aberto. Quem for revogado mantém o que já sincronizou —
+   trocar a senha não apaga cópia local de ninguém. Avisar "senha incorreta" é
+   trabalho de aplicação, não da biblioteca.
 
 7. **Versão do Yjs no formato.** Updates de CRDT não são compatíveis
    entre versões principais. `meta.versaoFormato` (já previsto na API)
@@ -443,6 +458,12 @@ em repouso".
     a decisão do item deixa de ser adivinhação — resta escolher o que fazer com
     o número, e isso é produto. Consequência de escala a não esquecer: abas
     ligadas por `BroadcastChannel` **não** ocupam vaga de `maxConns`.
+    **E foi medido:** duas abas do mesmo context sincronizam sem travar
+    (`webrtcConns = 0` nos dois, `bcConns = 1` em cada, convergência em ~4 ms),
+    e um terceiro context vê as duas como **dois** clientIDs no awareness e
+    **um** `bcPeer` — cada aba mantém uma única conexão WebRTC, com ele. Não há
+    travamento de aba, então a opção "travar uma das abas" não é necessária por
+    limitação técnica.
 
 ### D. Robustez — só testável com A–C de pé
 
@@ -595,10 +616,16 @@ Regras de bolso iniciais (ajustar com os dados medidos, não fixar de antemão):
   especificação — updates do Yjs, transferência de figuras e voz já trafegam
   cifrados P2P automaticamente. Na malha `y-webrtc` não há intermediário que
   leia o conteúdo.
-- O `y-webrtc` aceita `password` no `WebrtcProvider`: cifra também as
-  mensagens de sincronização que passam pelo servidor de sinalização (que, sem
-  senha, veria o conteúdo em claro). Exige contexto seguro: a derivação da
-  chave usa `crypto.subtle`, que não existe em `http://` fora de `localhost`
+- O `y-webrtc` aceita `password` no `WebrtcProvider`, mas **não é o que este
+  documento dizia** (medido, ver "A senha da sala: o que ela protege de
+  verdade"): ele cifra as mensagens que passam pela **sinalização** e pelo
+  **BroadcastChannel** — nunca a carga do documento entre pares, que vai em
+  claro no datachannel e cuja confidencialidade ali é só do DTLS. E o payload
+  de sincronização **nunca passa pelo servidor de sinalização**: por lá só
+  trafegam `announce`, SDP e ICE. O que a senha esconde do servidor é o
+  **UUID do peer e o SDP completo** (IPs locais, credenciais ICE, fingerprint) —
+  valor real de privacidade, mas outro valor. Exige contexto seguro: a derivação
+  da chave usa `crypto.subtle`, que não existe em `http://` fora de `localhost`
   (item 5).
 - Relay por WSS (previsto para acesso remoto) cifra o trecho PC↔relay.
 
@@ -647,8 +674,13 @@ Regras de bolso iniciais (ajustar com os dados medidos, não fixar de antemão):
   Na malha P2P não precisa: o SRTP já é ponta-a-ponta.
 
 Recomendação para o protótipo: WebCrypto puro (ou @noble/ciphers, ~3 KB, se
-quiser XChaCha20) + `password` do y-webrtc desde o dia 1. libsodium/wasm só se
-a gestão de chaves evoluir para exigir KDF forte (Argon2id).
+quiser XChaCha20) + `password` do y-webrtc desde o dia 1 — **sabendo o que o
+`password` é e o que não é** (medido acima): ele esconde metadados do servidor
+de sinalização e cifra o BroadcastChannel, mas **não** é E2E da carga, porque
+esta já vai cifrada pelo DTLS e a senha não toca nela. E2E de aplicação de
+verdade é o que a subseção anterior descreve, e só passa a importar se o
+transporte virar relay. libsodium/wasm só se a gestão de chaves evoluir para
+exigir KDF forte (Argon2id).
 
 ## Chamada de voz na sala (opcional, pós-Marco B)
 
@@ -751,7 +783,7 @@ retomar.**
 
 ### O portão de risco passou: seguir com o `y-webrtc`
 
-| Configuração | `peers > 0` nos dois | convergência |
+| Configuração | par WebRTC nos dois | convergência |
 |---|---|---|
 | headless, sem flag, STUN default | sim | sim |
 | `iceServers: []` | sim | sim |
@@ -782,11 +814,21 @@ RSS). `set_offline` bloqueia o `fetch` e o JS da página continua rodando.
 
 ### Quatro afirmações deste documento estavam erradas
 
-1. **`synced` é vacuamente verdadeiro.** `checkIsSynced`
+1. **`synced` é vacuamente verdadeiro — e `peers > 0` pelo `awareness` chega
+   com ~15 s de atraso.** `checkIsSynced`
    (`y-webrtc/src/y-webrtc.js:39-54`) inicializa `let synced = true` e itera as
-   conexões; com zero pares o laço não roda e ele emite `synced: true`. O
-   `get connected()` é só `room !== null && shouldConnect`. **`peers > 0` é a
-   única asserção válida** — vale para todos os casos abaixo.
+   conexões; com zero pares o laço não roda e ele emite `synced: true`. E o
+   `get connected()` é só `room !== null && shouldConnect`. Pior: o estado
+   inicial do `awareness` tem clock `0`, e `applyAwarenessUpdate` exige
+   `currClock < clock` — `0 < 0` é falso, então **o par rejeita esse estado em
+   silêncio**. O clock local só é renovado pelo `_checkInterval` quando o estado
+   passa de 15 s. Medido: `awareness.getStates().size - 1 > 0` levou de **14,84
+   a 15,15 s** para ficar verdadeiro, embora a conexão WebRTC existisse em ~40
+   ms. Depois de um `setLocalStateField` explícito, o **outro** lado passa a ver
+   2 mas o lado que mudou continua vendo 1 (o caminho WebRTC do `y-webrtc` não
+   tem consulta/resposta de awareness). **O indicador confiável é
+   `provider.room.webrtcConns.size > 0`**, não `synced` nem a contagem de
+   awareness — que, aliás, é a que a UI usaria para dizer "1 par conectado".
 2. **O sintoma do `password` em `http://` não é silencioso.** Em vez de
    `connected: true` com zero pares e nenhum erro, `new WebrtcProvider(...)`
    **lança sincronamente** `TypeError: Cannot read properties of undefined
@@ -903,6 +945,86 @@ que é seguro editar — falta o predicado do "não sei".
 - Colateral: cada abertura de página grava 1 registro de 2 B sem nenhuma edição
   (`y-indexeddb` l.87), depois colapsado pelo trim.
 
+### A senha da sala: o que ela protege de verdade (medido)
+
+A premissa anterior deste documento — "a senha cifra o payload de sincronização
+que passa pelo servidor" — está **errada em dois pontos**, e a correção muda o
+que se pode prometer.
+
+**O payload de sincronização nunca passa pelo servidor de sinalização.** Por lá
+só trafegam `announce`, `signal` (SDP) e ICE. O texto do documento não aparece
+no servidor **nem com senha nem sem**.
+
+**A senha não cifra a carga entre pares.** Interceptando `channel.send()` do
+datachannel **antes do DTLS**, o texto vai em claro nas duas configurações
+(medido com e sem senha, e também pelo túnel `https://`). A confidencialidade
+P2P é do **DTLS**, não da senha. A fonte confere: `broadcastRoomMessage()` chama
+`broadcastWebrtcConn(room, m)` sem `cryptoutils.encrypt`; só
+`broadcastBcMessage` (BroadcastChannel) e `publishSignalingMessage`
+(sinalização) usam `room.key`.
+
+**O que a senha realmente compra**, comparando o que o servidor vê na mesma
+sala:
+
+- Sem senha, ele lê o `announce` com o UUID do peer e o `signal` com o **SDP
+  inteiro** — IPs locais, `ice-pwd` e fingerprint, em claro.
+- Com senha, `data` é um envelope AES-GCM
+  (`074145532d47434d0c…` = prefixo, IV, ciphertext): UUID e SDP ficam
+  escondidos dele.
+
+Ou seja: a senha protege **metadados** (e o BroadcastChannel), não o conteúdo
+do documento — que aliás já estava protegido do servidor de qualquer forma.
+Continua valendo a pena: esconder IPs internos e credenciais ICE de um servidor
+de terceiros é privacidade real. Mas o relatório não pode afirmar mais do que
+isso.
+
+**Senha errada:** os dois lados não negociam (`peers = 0`), **sem corrupção** —
+o AES-GCM falha na autenticação antes de qualquer merge. A falha é silenciosa:
+um `unhandledrejection: OperationError` no lado que tenta decifrar, nada no
+outro, e a UI segue mostrando conexão. Serve como porteiro, não como aviso.
+
+### Métricas medidas (loopback, dois contexts, `y-indexeddb` desligado)
+
+Números de piso, não de campo — sem STUN/TURN, sem rede real, mesma máquina.
+Servem para comparar depois e para não decidir no escuro.
+
+| grandeza | medida |
+|---|---|
+| Latência tecla→aplicado no par | p50 **1 ms**, p95 **2 ms**, máx 2 ms, 0/120 perdas |
+| Piso de resolução | `Date.now()` quantiza em 1 ms — p50/p95 estão **no piso** |
+| Update de 1 caractere | **18 B** |
+| Update de 10 caracteres | **29 B** |
+| Update de bloco JSON (144 B de texto) | **164 B** |
+| Sessão de 120 teclas | 2 161 B de updates; **5 042 B no fio = 42 B/tecla** |
+| Estado completo | ~**1,00 B por caractere** + ~19 B fixos (linear) |
+| State vector | 7-8 B, praticamente constante |
+| Entrada de um par novo (join) | p50 **142 ms** (135-143 ms) |
+
+Três leituras que mudam decisão:
+
+- **O tráfego é o dobro do update.** O peer que **não editou nada** envia
+  exatamente os mesmos bytes de volta: `_docUpdateHandler` do `y-webrtc` não
+  filtra origem e re-broadcasta updates que acabou de receber (o eco volta e é
+  descartado como duplicata). Cabecalho do y-webrtc: 3 B por mensagem. Numa
+  malha isso tende a ~(N−1)² — **não medido**, só projetado.
+- **Teclar é caro por caractere.** 18 B por tecla contra ~1 B por caractere no
+  estado completo: editar avulso custa ~18× o mesmo conteúdo em lote. Isso é
+  argumento a favor do delta local já ser pequeno e contra reescrita de texto
+  inteiro (item 10).
+- **A pegadinha do `Y.Text.insert`:** o terceiro argumento é **`attributes`**,
+  não a origem. Marcar origem exige `doc.transact(fn, origemLocal)`. Um binder
+  que passe a origem no `insert` (como um harness desta rodada fez, e teve de
+  refazer todas as medições) contamina o documento com formatação e faz o
+  update local parecer remoto.
+
+**Duas abas do mesmo context (item 14, medido):** sincronizam **sem travar**,
+por `BroadcastChannel` — `webrtcConns = 0` dos dois lados e `bcConns = 1` em
+cada. Reconhecimento em ~95 ms, texto convergido em ~4 ms. Com um terceiro
+context observando, ele vê **3 clientIDs distintos**: as duas abas contam como
+**dois** no awareness e como **um** `bcPeer`, e cada aba mantém 1 conexão WebRTC
+(com o terceiro) — ou seja, abas ligadas por `BroadcastChannel` não ocupam vaga
+de malha.
+
 ### Bloqueadores que as provas revelaram
 
 - **O bundle é obrigatório, não opcional.** Só o `yjs` publica ESM de navegador
@@ -951,7 +1073,8 @@ Checagem de superfície contra yjs 13.6.33, y-webrtc 10.3.0 e y-indexeddb
   duas sessões idênticas podem terminar com números de conexão diferentes.
 - O docstring do `get connected()` diz, na fonte, que ele "não significa estar
   conectado a nenhum par físico" e "não muda a menos que você chame
-  `disconnect()`" — corrobora por que `peers > 0` é a única asserção válida.
+  `disconnect()`" — corrobora por que a contagem do `awareness` não serve como
+  prova e por que o indicador tem de ser `webrtcConns.size`.
 - O default de `signaling` é `wss://y-webrtc-eu.fly.dev`, servidor público de
   terceiros: precisa ser sempre explícito (ver item 3).
 
@@ -987,14 +1110,16 @@ Roda local, sem segundo dispositivo, sem privilégio e fora do repositório.
       **Feito.** O `bin/server.js` já vem no pacote `y-webrtc`
       (`y-webrtc-signaling`, porta default 4444 via `$PORT`) — não foi preciso
       escrever servidor.
-- [x] Abrir dois *contexts* isolados do Playwright e confirmar `peers > 0` nos
+- [x] Abrir dois *contexts* isolados do Playwright e confirmar par nos
       dois — `connected: true` não serve de prova (o provider fica "conectado"
-      mesmo sem par nenhum), e **`synced` também não**: `checkIsSynced`
-      (`y-webrtc.js:39-54`) emite `synced: true` com zero conexões. `peers > 0`
-      é a única asserção válida.
-      **Feito, 1/1 par nos dois lados**, em seis configurações (headless e
-      headful, mDNS ligado e desligado, `iceServers: []` e STUN default, e dois
-      *processos* de browser separados). Nenhuma flag foi necessária.
+      mesmo sem par nenhum), **`synced` também não** (`checkIsSynced` emite
+      `synced: true` com zero conexões) e **a contagem do `awareness` é pior
+      ainda**: o estado inicial tem clock `0` e é rejeitado em silêncio pelo
+      par, então ela só fica correta depois de ~15 s. O indicador válido é
+      **`provider.room.webrtcConns.size > 0`**.
+      **Feito, 1/1 par WebRTC nos dois lados**, em seis configurações (headless
+      e headful, mDNS ligado e desligado, `iceServers: []` e STUN default, e
+      dois *processos* de browser separados). Nenhuma flag foi necessária.
 - [x] Confirmar convergência de um `Y.Text` com digitação simultânea.
       Evidência: `testes/cola-navegador.py`. **Feito** — as duas strings finais
       idênticas (`AAABBB`), sem caractere duplicado nem perdido. **Pendência de
@@ -1041,9 +1166,18 @@ sozinho.
 - [ ] Servidor de sinalização isolado (`servidor/cola/` com o próprio
       `package.json`, `ws` fora do app) subindo com um comando, em porta
       própria reservada.
-- [ ] Contexto seguro resolvido e testado **nos dois sentidos**: `https://`
+- [x] Contexto seguro resolvido e testado **nos dois sentidos**: `https://`
       (cert local ou túnel) funciona, e `http://` no IP da LAN falha de forma
-      visível, não opaca (item 5).
+      visível, não opaca (item 5). **Verificado em 2026-10-01:** pelo túnel
+      `https://` do ngrok o provider conecta e converge com senha
+      (`isSecureContext=true`, `crypto.subtle` presente, sinalização em `wss:`);
+      em `http://` no IP da LAN, `new WebrtcProvider` com senha **lança
+      `TypeError`** na hora (falha visível). Ressalvas medidas: a senha é
+      inútil em `http://127.0.0.1`? **Não** — loopback já é contexto seguro, e
+      ali funciona; o defeito é exclusivo do IP da LAN.
+- [ ] Endereço de sinalização **sempre explícito**: o default do `y-webrtc` é
+      `wss://y-webrtc-eu.fly.dev`, servidor público de terceiros (item 3), e a
+      asserção deve falhar se `signaling` vier vazio.
 - [ ] `iceServers` explícito no `peerOpts`, em vez do STUN herdado do
       `simple-peer`.
 - [ ] `Y.Doc` + `y-webrtc` + `y-indexeddb` montados para um parágrafo de teste
@@ -1065,11 +1199,26 @@ sozinho.
       context faz o outro ver o par sair (sem par fantasma no `awareness`).
 - [ ] Navegador: digitação simultânea nos dois — converge sem duplicar
       caractere; anotar a latência de tecla→aplicado no peer remoto.
-- [ ] Senha: sem `password`, o log do servidor de sinalização mostra o payload
-      de sincronização; com `password`, mostra ciphertext (AES-GCM). Guardar as
-      duas saídas como evidência.
+- [ ] Senha (**caso reescrito — a versão anterior pedia a prova errada**): o
+      servidor de sinalização **nunca** vê payload de sincronização, com ou sem
+      senha. A prova correta é comparar o que ele vê nas duas: sem senha, o
+      `announce` traz o UUID do peer e o `signal` traz o SDP inteiro (IPs,
+      `ice-pwd`, fingerprint) **em claro**; com senha, `data` é um envelope
+      AES-GCM. Guardar as duas saídas. E provar o que a senha **não** faz:
+      interceptar `channel.send()` do datachannel antes do DTLS e mostrar o
+      texto ainda em claro — a confidencialidade P2P é do DTLS, não da senha.
+      (Já medido em isolamento; ver "A senha da sala", nos "Resultados já
+      medidos".)
+- [ ] Senha errada: dois peers com senhas diferentes não devem negociar
+      (`peers = 0`), **sem corrupção** — e registrar que a falha é **silenciosa**
+      na UI (só um `unhandledrejection: OperationError` no lado que tenta
+      decifrar). Se o produto quiser avisar "senha incorreta", isso tem de ser
+      construído.
 - [ ] Metadados: o log do servidor mostra ID de sala **aleatório**, nunca o
       `projetoId`; reabrir a página reencontra a mesma sala pelo mapa local.
+      Lembrar que **o `y-webrtc` não sorteia nada**: o tópico é literalmente a
+      string passada ao construtor, então a aleatoriedade é responsabilidade do
+      app (item 4).
 - [ ] Offline: **com o gancho de `disconnect()`/`connect()`** (não com
       `set_offline`, que não derruba o data channel), editar nos dois enquanto
       um lado está desconectado e reconectar — as duas alterações aparecem nos
