@@ -1,0 +1,509 @@
+#!/usr/bin/env python3
+"""filepath: web/testes/check-figura.py
+Prova das figuras Plotly em Chromium headless. Irmão do `retrato-app.py`: sobe
+o `serve.py` sozinho, abre a página no navegador de verdade e julga o que
+voltou. Nenhum mock de DOM: o Plotly desenha mesmo.
+
+Duas frentes independentes:
+
+    --conferir-motor   carrega /testes/motor.html e confere, para um corpus de
+                       equações, (a) quais tipos de figura cada uma oferece e
+                       (b) que TODOS eles desenham SVG sem erro de console.
+                       Prova o artefato `vendor/nuwell-plot/motor.mjs` sozinho.
+
+    --conferir-fluxo   abre o editor, cria um bloco Equação, gera a figura pelo
+                       painel direito, confere que a folha mostra o gráfico no
+                       lugar da equação com a equação na legenda, e que o F5
+                       traz tudo de volta.
+
+Uso:
+    ./web/testes/check-figura.py --conferir-motor
+    ./web/testes/check-figura.py --conferir-fluxo
+    CHROME=/usr/bin/chromium ./web/testes/check-figura.py --conferir-motor
+
+Requer: chromium (ou CHROME=...) e playwright (Python).
+"""
+from __future__ import annotations
+
+import argparse
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+WEB = Path(__file__).resolve().parent.parent
+CHROME_PADRAO = '/usr/bin/chromium-browser'
+
+# O Chromium headless desenha 3D com WebGL por software; sem estas duas flags as
+# superfícies e o campo vetorial saem em branco (ou o contexto WebGL falha).
+FLAGS = ['--no-sandbox', '--enable-unsafe-swiftshader', '--use-gl=swiftshader']
+
+# O que cada equação DEVE oferecer. É a mesma tabela do teste de Node
+# (`src/math/figuras.test.mjs`): aqui ela é desenhada, lá é só classificada —
+# se as duas divergirem, uma das duas está errada.
+ESPERADO = {
+    r'y = x^2': ['explicit_2d'],
+    r'x^2 + y^2 = 1': ['explicit_2d'],
+    r'r = 2\cos\theta': ['polar'],
+    r'z = x^2 - y^2': ['surface_3d', 'contour_map'],
+    r'\frac{dy}{dx} = y - x': ['ode_1st'],
+    r'\frac{d^2y}{dx^2} + y = 0': ['ode_2nd'],
+    r'\int_0^1 x^2\,dx': ['definite_integral'],
+    r'\int x^2\,dx': ['indefinite_integral'],
+    r'\vec{F}(x,y) = (y, -x)': ['vector_field_2d'],
+    r'2x + 3y \le 6': ['linear_constraint'],
+    # A EDP de calor NÃO é "plotável" pelo analyzeMathInput e mesmo assim tem
+    # figura: quem manda é a lista do registry (ver o comentário no motor).
+    r'\frac{\partial u}{\partial t} = \alpha \frac{\partial^2 u}{\partial x^2}': ['pde_heat'],
+    # Recusas: sem opção e COM motivo.
+    r'x = 3': [],
+    r'\begin{bmatrix}1&2\\3&4\end{bmatrix}': [],
+    r'\begin{align} a &= b \\ c &= d \end{align}': [],
+}
+
+# As três recusas: exigem motivo não vazio.
+RECUSAS = [r'x = 3', r'\begin{bmatrix}1&2\\3&4\end{bmatrix}',
+           r'\begin{align} a &= b \\ c &= d \end{align}']
+
+
+def subir_servidor(porta: int) -> subprocess.Popen:
+    proc = subprocess.Popen(
+        [sys.executable, str(WEB / 'servidor' / 'serve.py'), str(porta)],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    for _ in range(40):
+        try:
+            urllib.request.urlopen(f'http://127.0.0.1:{porta}/', timeout=1).read(1)
+            return proc
+        except Exception:
+            time.sleep(0.25)
+    proc.terminate()
+    raise SystemExit(f'check-figura.py: o servidor não subiu na porta {porta}')
+
+
+def abrir_navegador():
+    from playwright.sync_api import sync_playwright
+
+    chrome = __import__('os').environ.get('CHROME', CHROME_PADRAO)
+    p = sync_playwright().start()
+    navegador = p.chromium.launch(executable_path=chrome, args=FLAGS)
+    return p, navegador
+
+
+def conferir_motor(porta: int) -> list[str]:
+    """Classificação + desenho de cada tipo, no navegador."""
+    problemas: list[str] = []
+
+    p, navegador = abrir_navegador()
+    try:
+        pg = navegador.new_page(viewport={'width': 1200, 'height': 900})
+        eventos: list[str] = []
+        pg.on('pageerror', lambda e: eventos.append(f'pageerror: {e}'))
+        pg.on('console', lambda m: eventos.append(f'console.{m.type}: {m.text}')
+              if m.type == 'error' else None)
+
+        pg.goto(f'http://127.0.0.1:{porta}/testes/motor.html')
+        pg.wait_for_function("() => window.__motor && window.__motor.estado !== 'iniciado'",
+                             timeout=120000)
+        relatorio = pg.evaluate('window.__motor')
+        navegador.close()
+    finally:
+        p.stop()
+
+    if relatorio.get('estado') != 'ok':
+        problemas.append(f'a sonda não terminou: {relatorio.get("erro")}')
+        return problemas
+
+    vistos = {caso['eq']: caso for caso in relatorio['casos']}
+    if set(vistos) != set(ESPERADO):
+        problemas.append(f'corpus sondado diferente do esperado: {sorted(vistos)}')
+        return problemas
+
+    for eq, tipos in ESPERADO.items():
+        caso = vistos[eq]
+        if caso['opcoes'] != tipos:
+            problemas.append(f'{eq!r}: tipos {caso["opcoes"]}, esperado {tipos}')
+            continue
+        if eq in RECUSAS and not caso['motivo']:
+            problemas.append(f'{eq!r}: recusou sem dizer o motivo')
+        if not tipos and caso['motivo']:
+            continue
+        for render in caso['render']:
+            if render['erro']:
+                problemas.append(f'{eq!r} [{render["id"]}]: {render["erro"]}')
+            elif not render['svg']:
+                problemas.append(f'{eq!r} [{render["id"]}]: desenhou sem SVG')
+            elif render['tracos'] == 0:
+                problemas.append(f'{eq!r} [{render["id"]}]: SVG sem nenhum traço')
+            elif not render['limpou']:
+                problemas.append(f'{eq!r} [{render["id"]}]: limparFigura deixou lixo no quadro')
+
+    for evento in eventos:
+        problemas.append(f'evento inesperado: {evento}')
+
+    total = sum(len(c['render']) for c in relatorio['casos'])
+    if not problemas:
+        print(f'check-figura.py: motor OK — {len(relatorio["casos"])} equações, '
+              f'{total} figuras desenhadas no navegador.')
+    return problemas
+
+
+# ---------------------------------------------------------------------------
+# Frente 2: a folha
+# ---------------------------------------------------------------------------
+# Documento injetado pelo MESMO caminho que o editor usa para reabrir um projeto
+# (`localStorage['artbook-doc-v2']`, lido por `state.carregar`). Assim a prova da
+# folha não depende de nenhum painel: ela começa de um documento já pronto.
+#
+#   eq-fig    equação COM figura (o gráfico tem de tomar o lugar dela)
+#   eq-comum  equação SEM figura (tem de sair como sempre saiu)
+#   par-mat   parágrafo com `$$...$$` (regra: só o BLOCO Equação tem figura)
+DOC_DA_FOLHA = {
+    'blocks': [
+        {
+            'id': 'eq-fig', 'tipo': 'equacao', 'coluna': 'texto',
+            'dados': {'latex': 'y = x^2', 'numerada': 'nao', 'etiqueta': '',
+                      'figura': {'tipo': 'explicit_2d', 'altura': 60}},
+        },
+        {
+            'id': 'eq-comum', 'tipo': 'equacao', 'coluna': 'texto',
+            'dados': {'latex': 'r = 2\\cos\\theta', 'numerada': 'nao', 'etiqueta': ''},
+        },
+        {
+            'id': 'par-mat', 'tipo': 'paragrafo', 'coluna': 'texto',
+            'dados': {'texto': 'A equação no meio do texto: $$z = x^2 - y^2$$ e segue.'},
+        },
+    ],
+    'literal': False,
+    'nocite': False,
+}
+
+MEDIR_FOLHA = """() => {
+    const figura = document.querySelector('#paginas figure.equacao-figura');
+    const quadro = figura?.querySelector('.equacao-plot');
+    const legenda = figura?.querySelector('figcaption.legenda');
+    const comum = document.querySelector('#paginas .mat-bloco[data-id="eq-comum"]');
+    const noParagrafo = document.querySelector('#paginas [data-id="par-mat"] figure.equacao-figura');
+    const paragEquacao = document.querySelector('#paginas [data-id="par-mat"] [data-tex]');
+    return {
+        temFigura: !!figura,
+        temSvg: !!figura?.querySelector('.plot-vivo .main-svg'),
+        tracos: figura?.querySelectorAll('.plot-vivo path').length ?? 0,
+        temEquacaoNaLegenda: !!legenda?.querySelector('[data-tex]'),
+        texDaLegenda: legenda?.querySelector('[data-tex]')?.dataset.tex ?? null,
+        campoDaLegenda: legenda?.querySelector('[data-tex]')?.dataset.campo ?? null,
+        // A equação NÃO pode continuar no fluxo como bloco (ela virou legenda).
+        equacaoNoFluxo: !!document.querySelector('#paginas .mat-bloco[data-id="eq-fig"]'),
+        alturaQuadro: quadro ? parseFloat(getComputedStyle(quadro).height) : 0,
+        // 60mm em px, a 96dpi (o mesmo número que o CSS resolve).
+        alturaEsperada: 60 * 96 / 25.4,
+        equacaoComumIntacta: !!comum,
+        figuraNoParagrafo: !!noParagrafo,
+        equacaoDoParagrafo: !!paragEquacao,
+        quadros: document.querySelectorAll('#paginas [data-plot-id]').length,
+        paginas: window.__artbook?.paginas?.length ?? 0,
+    };
+}"""
+
+
+def conferir_folha(porta: int) -> list[str]:
+    """A folha desenhada a partir de um documento que JÁ tem figura."""
+    import json
+    import os
+
+    from playwright.sync_api import sync_playwright
+
+    chrome = os.environ.get('CHROME', CHROME_PADRAO)
+    problemas: list[str] = []
+
+    with sync_playwright() as p:
+        navegador = p.chromium.launch(executable_path=chrome, args=FLAGS)
+        pg = navegador.new_page(viewport={'width': 1500, 'height': 1200})
+        eventos: list[str] = []
+        pg.on('pageerror', lambda e: eventos.append(f'pageerror: {e}'))
+        pg.on('console', lambda m: eventos.append(f'console.{m.type}: {m.text}')
+              if m.type == 'error' else None)
+
+        pg.goto(f'http://127.0.0.1:{porta}/', wait_until='networkidle')
+        pg.evaluate('localStorage.clear()')
+        pg.evaluate('(doc) => localStorage.setItem("artbook-doc-v2", JSON.stringify(doc))',
+                    DOC_DA_FOLHA)
+        pg.reload(wait_until='networkidle')
+        pg.wait_for_function('() => !!window.__artbook', timeout=20000)
+        # O motor (6 MB) carrega sob demanda e o Plotly desenha depois: espera o
+        # SVG aparecer em vez de dormir um tempo fixo.
+        try:
+            pg.wait_for_selector('#paginas figure.equacao-figura .plot-vivo .main-svg',
+                                 timeout=60000)
+        except Exception as erro:
+            problemas.append(f'o gráfico não apareceu na folha: {erro}')
+        medidas = pg.evaluate(MEDIR_FOLHA)
+        navegador.close()
+
+    if not medidas['temFigura']:
+        problemas.append('o bloco com figura não virou `figure.equacao-figura`')
+        return problemas
+    if not medidas['temSvg']:
+        problemas.append('o quadro não tem Plotly desenhado (.main-svg ausente)')
+    if medidas['tracos'] == 0:
+        problemas.append('o gráfico desenhado não tem nenhum traço')
+    if not medidas['temEquacaoNaLegenda']:
+        problemas.append('a equação original não está na legenda da figura')
+    elif medidas['texDaLegenda'] != 'y = x^2':
+        problemas.append(f'a legenda mostra {medidas["texDaLegenda"]!r}, esperado "y = x^2"')
+    if medidas['campoDaLegenda'] != 'latex':
+        problemas.append(f'a legenda devia ter data-campo="latex", tem '
+                         f'{medidas["campoDaLegenda"]!r} (clicar nela abre o editor)')
+    if medidas['equacaoNoFluxo']:
+        problemas.append('a equação continuou no fluxo: ela devia ter virado legenda')
+    if abs(medidas['alturaQuadro'] - medidas['alturaEsperada']) > 1:
+        problemas.append(f'o quadro mede {medidas["alturaQuadro"]:.1f}px e a altura fixa de '
+                         f'60mm vale {medidas["alturaEsperada"]:.1f}px — a altura tem de ser '
+                         f'determinística, senão a paginação erra')
+    if not medidas['equacaoComumIntacta']:
+        problemas.append('a equação SEM figura deixou de ser desenhada como antes')
+    if medidas['figuraNoParagrafo']:
+        problemas.append('um `$$...$$` de parágrafo ganhou figura: a regra é só o BLOCO Equação')
+    if not medidas['equacaoDoParagrafo']:
+        problemas.append('a equação do parágrafo sumiu da folha')
+    if medidas['quadros'] != 1:
+        problemas.append(f'há {medidas["quadros"]} quadros na folha, esperado 1')
+    if medidas['paginas'] < 1:
+        problemas.append('o documento não paginou')
+
+    for evento in eventos:
+        problemas.append(f'evento inesperado: {evento}')
+
+    if not problemas:
+        print(f'check-figura.py: folha OK — gráfico no lugar da equação '
+              f'({medidas["tracos"]} traços, quadro de {medidas["alturaQuadro"]:.0f}px), '
+              f'equação na legenda, `$$...$$` de parágrafo sem figura.')
+    return problemas
+
+
+# ---------------------------------------------------------------------------
+# Frente 3: o fluxo no editor (painel direito + painel flutuante)
+# ---------------------------------------------------------------------------
+# Documento inicial: um BLOCO Equação (que ganha a opção) e um parágrafo com
+# `$$...$$` (que NÃO ganha — é equação no meio do texto).
+DOC_DO_FLUXO = {
+    'blocks': [
+        {'id': 'eq1', 'tipo': 'equacao', 'coluna': 'texto',
+         'dados': {'latex': 'y = x^2', 'numerada': 'nao', 'etiqueta': ''}},
+        {'id': 'par1', 'tipo': 'paragrafo', 'coluna': 'texto',
+         'dados': {'texto': 'No meio do texto vale $$\\int_0^1 x^2\\,dx$$ e segue.'}},
+    ],
+    'literal': False,
+    'nocite': False,
+}
+
+MEDIDAS_DO_FLUXO = """() => {
+    const caixa = document.querySelector('#inspetor [data-figura-caixa]');
+    const quadro = document.querySelector('#paginas .equacao-plot');
+    return {
+        temCaixa: !!caixa,
+        temBotaoGerar: !!document.querySelector('#inspetor [data-figura-act="aplicar"]'),
+        rotuloDoBotao: document.querySelector('#inspetor [data-figura-act="aplicar"]')?.textContent?.trim() ?? '',
+        temRemover: !!document.querySelector('#inspetor [data-figura-act="remover"]'),
+        opcoes: [...document.querySelectorAll('#inspetor [data-figura-tipo] option')]
+            .map((o) => o.textContent.trim()),
+        temTipo: !!document.querySelector('#inspetor [data-figura-tipo]'),
+        alturaDoQuadro: quadro ? parseFloat(getComputedStyle(quadro).height) : 0,
+        temFigura: !!document.querySelector('#paginas .equacao-figura'),
+        temSvg: !!document.querySelector('#paginas .equacao-figura .plot-vivo .main-svg'),
+        equacaoNaLegenda: document.querySelector('#paginas .equacao-figura figcaption [data-tex]')
+            ?.dataset.tex ?? null,
+        equacaoNoFluxo: !!document.querySelector('#paginas .mat-bloco[data-id="eq1"]'),
+        matDoParagrafo: !!document.querySelector('#paginas [data-id="par1"] [data-tex]'),
+    };
+}"""
+
+
+def _mm_em_px(mm: float) -> float:
+    return mm * 96 / 25.4
+
+
+def clicar_na_folha(pg, seletor: str) -> None:
+    """Clica num trecho da FOLHA sem esbarrar no guia de inserção.
+
+    O `+` do `inserter-inline` aparece sobre o bloco sob o cursor e intercepta o
+    clique do Playwright ("subtree intercepts pointer events"). O app escuta
+    `pointerdown` (é ali que ele guarda o retângulo da equação clicada) e
+    `click`; disparar os dois no alvo reproduz o gesto sem hit-test.
+    """
+    pg.dispatch_event(seletor, 'pointerdown', {'bubbles': True})
+    pg.dispatch_event(seletor, 'click', {'bubbles': True})
+
+
+def conferir_fluxo(porta: int) -> list[str]:
+    """Gera, troca a altura, remove e recarrega — pelos DOIS painéis."""
+    import os
+
+    from playwright.sync_api import sync_playwright
+
+    chrome = os.environ.get('CHROME', CHROME_PADRAO)
+    problemas: list[str] = []
+
+    with sync_playwright() as p:
+        navegador = p.chromium.launch(executable_path=chrome, args=FLAGS)
+        pg = navegador.new_page(viewport={'width': 1500, 'height': 1200})
+        eventos: list[str] = []
+        pg.on('pageerror', lambda e: eventos.append(f'pageerror: {e}'))
+        pg.on('console', lambda m: eventos.append(f'console.{m.type}: {m.text}')
+              if m.type == 'error' else None)
+
+        pg.goto(f'http://127.0.0.1:{porta}/', wait_until='networkidle')
+        pg.evaluate('localStorage.clear()')
+        pg.evaluate('(doc) => localStorage.setItem("artbook-doc-v2", JSON.stringify(doc))',
+                    DOC_DO_FLUXO)
+        pg.reload(wait_until='networkidle')
+        pg.wait_for_function('() => !!window.__artbook', timeout=20000)
+
+        # --- 1. o painel direito oferece as figuras do BLOCO Equação --------
+        pg.wait_for_selector('#inspetor [data-figura-act="aplicar"]', timeout=60000)
+        inicio = pg.evaluate(MEDIDAS_DO_FLUXO)
+        if not inicio['temCaixa']:
+            problemas.append('o painel direito não mostrou a caixa da figura')
+        if not inicio['temTipo']:
+            problemas.append('o painel direito não mostrou o seletor de tipo')
+        if 'Gráfico 2D' not in ' '.join(inicio['opcoes']):
+            problemas.append(f'as opções não trazem o "Gráfico 2D": {inicio["opcoes"]}')
+        if inicio['rotuloDoBotao'] != 'Gerar figura':
+            problemas.append(f'o botão devia dizer "Gerar figura", diz {inicio["rotuloDoBotao"]!r}')
+        if inicio['temRemover']:
+            problemas.append('não pode haver "Remover figura" antes de gerar')
+        if inicio['temFigura']:
+            problemas.append('a folha já veio com figura, sem ninguém gerar')
+
+        # --- 2. equação NO MEIO DO TEXTO não oferece figura -----------------
+        clicar_na_folha(pg, '#paginas [data-id="par1"] [data-tex]')
+        pg.wait_for_timeout(400)
+        if not pg.evaluate("() => document.getElementById('mat-painel').hidden === false"):
+            problemas.append('clicar na equação do parágrafo não abriu o painel flutuante')
+        if not pg.evaluate("() => document.getElementById('mat-figura').hidden"):
+            problemas.append('a caixa de figura apareceu para uma equação no meio do texto')
+        pg.keyboard.press('Escape')
+        pg.wait_for_timeout(300)
+
+        # --- 3. o painel FLUTUANTE gera a figura ----------------------------
+        clicar_na_folha(pg, '#paginas .mat-bloco[data-id="eq1"]')
+        pg.wait_for_timeout(400)
+        if pg.evaluate("() => document.getElementById('mat-figura').hidden"):
+            problemas.append('a caixa de figura não apareceu no painel flutuante do BLOCO Equação')
+        if not pg.evaluate(
+                "() => !!document.querySelector('#mat-figura [data-figura-act=\"aplicar\"]')"):
+            problemas.append('o painel flutuante não ofereceu "Gerar figura"')
+        pg.click('#mat-figura [data-figura-act="aplicar"]')
+        pg.wait_for_selector('#paginas .equacao-figura .plot-vivo .main-svg', timeout=60000)
+
+        gerado = pg.evaluate(MEDIDAS_DO_FLUXO)
+        if not gerado['temSvg']:
+            problemas.append('a folha não desenhou o gráfico depois de gerar')
+        if gerado['equacaoNaLegenda'] != 'y = x^2':
+            problemas.append(f'a legenda não traz a equação: {gerado["equacaoNaLegenda"]!r}')
+        if gerado['equacaoNoFluxo']:
+            problemas.append('a equação continuou no fluxo depois de virar figura')
+        if abs(gerado['alturaDoQuadro'] - _mm_em_px(60)) > 1:
+            problemas.append(f'o quadro devia medir {_mm_em_px(60):.0f}px (60mm), '
+                             f'mediu {gerado["alturaDoQuadro"]:.0f}px')
+        # O painel direito tem de saber do que o flutuante fez.
+        if gerado['rotuloDoBotao'] != 'Trocar figura' or not gerado['temRemover']:
+            problemas.append(f'o painel direito não acompanhou: botão '
+                             f'{gerado["rotuloDoBotao"]!r}, remover={gerado["temRemover"]}')
+
+        # --- 4. a altura, pelo painel direito -------------------------------
+        pg.select_option('#inspetor [data-figura-altura]', '80')
+        try:
+            pg.wait_for_function(
+                "(mm) => { const q = document.querySelector('#paginas .equacao-plot');"
+                " return !!q && Math.abs(parseFloat(getComputedStyle(q).height) - mm) <= 1; }",
+                arg=_mm_em_px(80), timeout=20000)
+        except Exception:
+            problemas.append('mudar a altura no painel direito não mudou o quadro da folha')
+
+        # --- 5. F5: a figura volta ------------------------------------------
+        pg.reload(wait_until='networkidle')
+        pg.wait_for_function('() => !!window.__artbook', timeout=20000)
+        pg.wait_for_selector('#paginas .equacao-figura .plot-vivo .main-svg', timeout=60000)
+        depois = pg.evaluate(MEDIDAS_DO_FLUXO)
+        if depois['equacaoNaLegenda'] != 'y = x^2':
+            problemas.append('depois do F5 a figura perdeu a equação da legenda')
+        if abs(depois['alturaDoQuadro'] - _mm_em_px(80)) > 1:
+            problemas.append(f'depois do F5 o quadro mede {depois["alturaDoQuadro"]:.0f}px, '
+                             f'esperado {_mm_em_px(80):.0f}px')
+
+        # --- 6. remover: a equação volta ao lugar dela ----------------------
+        pg.wait_for_selector('#inspetor [data-figura-act="remover"]', timeout=20000)
+        pg.click('#inspetor [data-figura-act="remover"]')
+        try:
+            pg.wait_for_function(
+                "() => !document.querySelector('#paginas .equacao-figura')"
+                " && !!document.querySelector('#paginas .mat-bloco[data-id=\"eq1\"]')",
+                timeout=20000)
+        except Exception:
+            problemas.append('remover a figura não devolveu a equação para a folha')
+        final = pg.evaluate(MEDIDAS_DO_FLUXO)
+        if final['temFigura']:
+            problemas.append('a figura continuou na folha depois de removida')
+        if final['rotuloDoBotao'] != 'Gerar figura':
+            problemas.append(f'depois de remover, o botão devia voltar a "Gerar figura", '
+                             f'está {final["rotuloDoBotao"]!r}')
+
+        navegador.close()
+
+    for evento in eventos:
+        problemas.append(f'evento inesperado: {evento}')
+
+    if not problemas:
+        print('check-figura.py: fluxo OK — painel direito e painel flutuante geram a figura, '
+              'a altura vale, o F5 traz de volta e remover devolve a equação; '
+              'equação no meio do texto não oferece figura.')
+    return problemas
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description='Prova as figuras Plotly no navegador.')
+    ap.add_argument('--porta', type=int, default=8803)
+    ap.add_argument('--conferir-motor', action='store_true',
+                    help='classifica um corpus e desenha todos os tipos (sonda do motor)')
+    ap.add_argument('--conferir-folha', action='store_true',
+                    help='abre um documento já com figura e confere a folha: gráfico no '
+                         'lugar da equação e a equação na legenda')
+    ap.add_argument('--conferir-fluxo', action='store_true',
+                    help='gera a figura pelo painel do editor e confere a folha')
+    args = ap.parse_args()
+
+    if not (args.conferir_motor or args.conferir_folha or args.conferir_fluxo):
+        ap.error('use --conferir-motor, --conferir-folha e/ou --conferir-fluxo')
+
+    servidor = subir_servidor(args.porta)
+    try:
+        if args.conferir_motor:
+            problemas = conferir_motor(args.porta)
+            if problemas:
+                print('MOTOR DE FIGURAS REPROVADO:')
+                for p in problemas:
+                    print(f'  - {p}')
+                return 1
+        if args.conferir_folha:
+            problemas = conferir_folha(args.porta)
+            if problemas:
+                print('FOLHA COM FIGURA REPROVADA:')
+                for p in problemas:
+                    print(f'  - {p}')
+                return 1
+        if args.conferir_fluxo:
+            problemas = conferir_fluxo(args.porta)
+            if problemas:
+                print('FLUXO DA FIGURA REPROVADO:')
+                for p in problemas:
+                    print(f'  - {p}')
+                return 1
+    finally:
+        servidor.terminate()
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

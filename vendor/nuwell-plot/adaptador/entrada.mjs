@@ -1,0 +1,140 @@
+// filepath: web/vendor/nuwell-plot/adaptador/entrada.mjs
+// ============================================================================
+// ENTRADA DO MOTOR DE FIGURAS — o único arquivo desta pasta que é escrito à
+// mão. Ele monta, sobre as fontes copiadas em `../origem/`, a API que o editor
+// consome:
+//
+//   opcoesDaEquacao(latex)  -> { plotavel, motivo, opcoes: [{ id, label, candidate }] }
+//   desenharFigura(quadro, candidate, ajustes) -> Promise
+//
+// Por que existe: as fontes do nuwell são um app React com registry próprio
+// (álgebra, matriz, simplex, limite, somatório…) e um carregador de Plotly por
+// chunk dinâmico. Aqui nada disso serve: o editor é ESM puro, sem bundler, e
+// só quer as figuras. As três adaptações ficam AQUI, para as fontes copiadas
+// continuarem conferíveis contra o original:
+//
+//   1. o Plotly é carregado SOB DEMANDA pelo próprio runtime do motor
+//      (`ensurePlotly`), e não com um `import` estático no topo: o corpo do
+//      plotly.js referencia `self` ao carregar, o que quebra o Node — e sem
+//      carregar no Node não haveria teste de classificação fora do navegador.
+//      Esbuild inlina o chunk dinâmico no mesmo arquivo, então continua sendo
+//      um artefato só e sem ida à rede;
+//   2. o registry registra SÓ os tipos de figura (`plot-types.js`); as famílias
+//      de álgebra/matriz ficam de fora, e com elas some meia dúzia de módulos;
+//   3. o tema vem do editor (`--ui-*`, `data-tema`), não do CSS do nuwell.
+//
+// `executePlot` sobrescreve `this.settings` com `candidate.settings`; por isso
+// o tema é injetado numa CÓPIA do candidate, e não no motor.
+// ============================================================================
+
+import { ensurePlotly, requirePlotly } from '../origem/lib/math/math-engine/runtime.ts';
+import { EquationTypeRegistry } from '../origem/lib/math/math-engine/equation-type-registry.js';
+import { analyzeMathInput } from '../origem/lib/math/math-engine/analysis.js';
+import { AdvancedPlotEngine } from '../origem/lib/math/math-engine/plot-engine.js';
+import {
+  Explicit2DType,
+  PolarType,
+  Surface3DType,
+  Surface3DPMType,
+  ContourMapType,
+  Parametric2DType,
+  Parametric3DType,
+  ParametricSurface3DType,
+  LinearConstraintType,
+  VectorField2DType,
+  VectorField3DType,
+  ODE1stOrderType,
+  ODE2ndOrderType,
+  HeatPDEType,
+  DefiniteIntegralType,
+  IndefiniteIntegralType,
+} from '../origem/lib/math/math-engine/types/plot-types.js';
+
+// O Plotly entra pelo `ensurePlotly()` do runtime do motor (ver a nota 1 no
+// topo): nada de `import` estático, para o módulo continuar carregável no Node.
+
+/** Mesma ordem de prioridade do `default-registry.js` do nuwell, só com as
+ *  famílias que desenham figura (as de álgebra/matriz ficaram de fora). */
+const TIPOS = [
+  new DefiniteIntegralType(),        // 88
+  new IndefiniteIntegralType(),      // 86
+  new HeatPDEType(),                 // 80
+  new ODE2ndOrderType(),             // 77
+  new ODE1stOrderType(),             // 75
+  new VectorField3DType(),           // 57
+  new VectorField2DType(),           // 55
+  new ParametricSurface3DType(),     // 53
+  new Parametric3DType(),            // 52
+  new Parametric2DType(),            // 50
+  new LinearConstraintType(),        // 45
+  new Surface3DPMType(),             // 42
+  new Surface3DType(),               // 40
+  new ContourMapType(),              // 39
+  new PolarType(),                   // 30
+  new Explicit2DType(),              // 20
+];
+
+const registry = new EquationTypeRegistry(analyzeMathInput, null);
+TIPOS.forEach((tipo) => registry.register(tipo));
+
+/** O `rejection.reason` do motor é HTML (`<b>…</b>`): aqui ele vira texto puro,
+ *  porque quem o exibe é o inspetor, que escapa tudo o que recebe. */
+function soTexto(html) {
+  return String(html ?? '').replace(/<[^>]*>/g, '').trim();
+}
+
+/**
+ * As figuras que esta equação pode virar.
+ *
+ * `plotavel` NÃO é o critério de "tem figura": a EDP de calor, por exemplo, sai
+ * do `analyzeMathInput` como não plotável e mesmo assim tem candidato
+ * (`HeatPDEType` tem caminho estrutural próprio). Quem manda é a lista.
+ *
+ * @param {string} latex
+ * @returns {{plotavel: boolean, motivo: string, opcoes: Array<{id:string,label:string,confianca:number,candidate:object}>}}
+ */
+export function opcoesDaEquacao(latex) {
+  const analise = analyzeMathInput(String(latex ?? ''));
+  return {
+    plotavel: !!analise.plotable,
+    motivo: soTexto(analise.rejection?.reason),
+    opcoes: registry.classify(String(latex ?? '')).map((d) => ({
+      id: d.type.id,
+      label: d.type.buttonLabel(d.params),
+      confianca: d.confidence,
+      candidate: d.params.candidate,
+    })),
+  };
+}
+
+/** Tema padrão do quadro: a folha é papel branco e a tinta é a do livro. */
+const TEMA_DO_EDITOR = {
+  theme: 'light',
+  accent: 'amber',
+  palette: 'bicolor',
+  zoom: 1,
+};
+
+/**
+ * Desenha a figura no quadro. É assíncrona porque a primeira chamada carrega o
+ * Plotly (inlinado no bundle, mas inicializado sob demanda).
+ *
+ * @param {HTMLElement} quadro
+ * @param {object} candidate  vindo de `opcoesDaEquacao().opcoes[].candidate`
+ * @param {object} [ajustes]  sobrescreve o tema (ex.: `{ theme: 'dark' }`)
+ */
+export async function desenharFigura(quadro, candidate, ajustes = {}) {
+  await ensurePlotly();
+  const motor = new AdvancedPlotEngine(quadro);
+  return motor.executePlot({
+    ...candidate,
+    settings: { ...TEMA_DO_EDITOR, ...(candidate?.settings || {}), ...ajustes },
+  });
+}
+
+/** Apaga o gráfico e libera o que o Plotly pendurou no nó. */
+export function limparFigura(quadro) {
+  if (!quadro) return;
+  try { requirePlotly().purge(quadro); } catch { /* Plotly nunca carregou */ }
+  quadro.innerHTML = '';
+}

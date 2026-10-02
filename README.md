@@ -141,6 +141,9 @@ o que roda o editor inteiro.
 | `src/editar.js` | Edição na folha: DOM ↔ marcação, cursor que sobrevive ao redesenho, normalização dos dois modos |
 | `src/formatar.js` | Barra de formato na seleção (negrito, itálico, sublinhado, riscado…) |
 | `src/matematica.js` | Equações: desenho estático, troca do `$...$` certo, painel do MathLive |
+| `src/math/figuras.js` | Ponte para o motor de figuras: forma do campo `figura`, quadro da folha, cache de candidatos e de quadros vivos |
+| `src/ui/figura-controles.mjs` | O controle de figura (tipo, altura, gerar/remover) — o MESMO nos dois painéis |
+| `src/ui/figura-plot.mjs` | Satélite que desenha (ou move) os gráficos na folha depois de cada redesenho |
 | `src/bibliografia.js` | Citação autor-data (NBR 10520), entrada ABNT (NBR 6023) e o `.bib` |
 | `src/exportar.js` | Geração do `.tex` e do `.bib` (botões ".tex", ".bib" e o pacote LaTeX) |
 | `src/projeto.mjs` | Formato do `projeto.json`: serializar, validar, migrar, abrir |
@@ -161,11 +164,14 @@ o que roda o editor inteiro.
 | `servidor/porta.sh` | `liberar_porta`: encerra quem ocupa a porta (usado pelo `abrir.sh` e pelo `check.sh`) |
 | `testes/check.sh` | Sintaxe ESM, testes unitários, imports, HTML, CSS, rotas, imagens, projetos e exportação |
 | `testes/check-*.py` | As partes do `check.sh`: imports, HTML, envio de imagem, projetos |
+| `testes/check-figura.py` | Figuras Plotly em Chromium headless: o motor sozinho, a folha e o fluxo dos painéis |
+| `testes/motor.html` | Sonda do motor (página de teste, não é rota do editor) |
 | `testes/retrato-app.py` | Retrato do editor rodando num Chromium, para provar que uma refatoração não mudou a tela |
 | `testes/comparar.py` | Comparação visual contra o `main.pdf` (lado a lado e sobreposição) |
 | `docs/` | `PERSISTENCIA-CHECKLIST.md` e `CLEAN_CODE_GUIDE.md` |
 | `vendor/sortable/` | SortableJS 1.15.7 (MIT): arrastar para reordenar |
 | `vendor/mathlive/` | MathLive 0.110.0 (MIT): só o `.mjs`, o CSS estático e as fontes |
+| `vendor/nuwell-plot/` | Motor de figuras do nuwell-frontend + Plotly/mathjs/nerdamer, num só `motor.mjs` gerado por `construir.sh` (ver o README da pasta) |
 
 ### Temas da bancada
 
@@ -696,6 +702,71 @@ equação acompanha o corpo do texto — numa nota lateral de 8pt ela sai menor,
 como no TeX. O MathLive é vendorizado (1,2MB com as fontes) para o editor não
 depender de CDN.
 
+### Figura de uma equação (Plotly)
+
+Um **bloco Equação** pode virar figura. O gráfico é desenhado com o
+[Plotly](https://plotly.com/javascript/) pelo motor de figuras que veio do
+nuwell-frontend (`vendor/nuwell-plot/`; o README da pasta explica a procedência,
+as versões fixadas e como regerar o bundle).
+
+**Onde fica a opção.** No painel da direita ("Editar bloco") e no painel
+flutuante da equação, os dois com o mesmo controle: um seletor com os tipos que
+aquela equação aceita, o botão **Gerar figura** e, depois de gerada, a altura do
+quadro e o **Remover figura**.
+
+**Quais equações têm a opção.** Só o **bloco Equação**. `$x=3$` no meio do texto
+e `$$x=3$$` dentro de um parágrafo **não** ganham — a regra é "não é equação no
+meio do texto".
+
+**Quais figuras aparecem.** O motor classifica o LaTeX e devolve os tipos
+possíveis, cada um com o rótulo do botão:
+
+| Equação | Figuras oferecidas |
+|---|---|
+| `y = x^2` | Gráfico 2D |
+| `r = 2\cos\theta` | Curva Polar |
+| `z = x^2 - y^2` | Superfície 3D **e** Mapa de Contorno |
+| `\frac{dy}{dx} = y - x` | EDO 1ª Ordem — Campo de Direções |
+| `\int_0^1 x^2\,dx` | Integral Definida |
+| `\vec F(x,y) = (y,-x)` | Campo Vetorial 2D |
+| `2x + 3y \le 6` | Semiplano / Restrição 2D |
+| `x = 3` | **nenhuma** — e o painel diz o motivo |
+
+Quando não há figura, o painel explica a recusa em vez de sumir: "o lado direito
+`3` nao parece uma expressao matematica interessante para plot".
+
+**Na folha, a figura TOMA O LUGAR da equação, e a equação vira a legenda** dela
+— como uma figura de livro cuja legenda é a própria fórmula. Clicar na legenda
+abre o editor de equação, igual a clicar na equação abria.
+
+O gráfico é **interativo** (zoom, hover, girar os 3D). Isso tem uma consequência
+técnica que vale registrar: a folha é reconstruída inteira a cada redesenho, e
+um componente vivo dentro dela seria destruído a cada tecla digitada. Quem
+resolve é o satélite `src/ui/figura-plot.mjs`, no mesmo padrão do navegador de
+páginas: ele observa `#paginas` e, a cada desenho, **move o nó já desenhado** de
+volta para o quadro (preservando o zoom do usuário) em vez de chamar o Plotly de
+novo. O que sai da folha é purgado com `Plotly.purge`.
+
+A altura do quadro é **fixa em mm** (`--plot-altura`), e isso não é estética: o
+paginador mede cada bloco num medidor sem gráfico dentro, e um quadro de altura
+variável mediria diferente nos dois lugares.
+
+**O `.tex` continua saindo com a equação.** A figura é só do editor: o pacote
+LaTeX e o PDF do Overleaf trazem `\[ y = x^2 \]` (ou o `equation` numerado), não
+o gráfico. O painel diz isso em voz alta para ninguém procurar o gráfico no PDF.
+
+Três detalhes de operação:
+
+- **A equação pode ser editada com a figura no lugar.** Se o tipo escolhido
+  deixar de servir depois da edição, o quadro avisa e o painel sugere gerar de
+  novo; nada é apagado sozinho.
+- **O motor só carrega quando é preciso.** São 6 MB (`mathjs` + `nerdamer` +
+  Plotly) num `import()` dinâmico, na primeira vez que uma figura é pedida ou
+  desenhada. Quem não usa figura não paga.
+- **Regerar o motor:** `./web/vendor/nuwell-plot/construir.sh` (usa npm num
+  diretório temporário, como o `vendor/cola/`). O script confere sozinho que o
+  artefato ficou autocontido e que classifica.
+
 ### Imprimir (PDF) com as cores
 
 O papel leva `print-color-adjust: exact` em tudo (`.papel, .papel *`): é o que
@@ -721,11 +792,25 @@ inteiro com a opção ligada ou desligada).
 ./web/testes/check.sh          # estático + servidor (exit != 0 se algo falhar)
 ```
 
-Roda cinco verificações: sintaxe de cada `.js` como ESM (o `node --check`
-sozinho é cego para módulos), imports resolvendo para arquivos existentes,
-`<script src>`/`<link href>` do HTML existindo, `url()` do CSS (os `.otf`)
-existindo, e um smoke test de servidor comparando o `sha256` do disco com o do
-que foi servido. Se algo reprovar, o relatório diz o quê.
+Roda cinco verificações: sintaxe de cada `.js` **e `.mjs`** como ESM (o
+`node --check` sozinho é cego para módulos), imports resolvendo para arquivos
+existentes (`.ts` só vale dentro da árvore vendorizada do motor de figuras, onde
+quem resolve é o esbuild), `<script src>`/`<link href>` do HTML existindo,
+`url()` do CSS (os `.otf`) existindo, e um smoke test de servidor comparando o
+`sha256` do disco com o do que foi servido. Se algo reprovar, o relatório diz
+o quê.
+
+As figuras Plotly têm prova própria, em Chromium headless — três frentes
+independentes, que dá para rodar uma de cada vez:
+
+```sh
+./web/testes/check-figura.py --conferir-motor   # classificação + os 12 desenhos
+./web/testes/check-figura.py --conferir-folha   # gráfico no lugar da equação
+./web/testes/check-figura.py --conferir-fluxo   # os dois painéis, do gerar ao remover
+```
+
+O `--conferir-motor` abre `testes/motor.html`, que é sonda e não rota do editor:
+útil para separar "o motor quebrou" de "o editor quebrou".
 
 ```sh
 python3 web/servidor/serve.py 8801 &

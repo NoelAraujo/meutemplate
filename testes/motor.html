@@ -1,0 +1,102 @@
+<!doctype html>
+<!-- filepath: web/testes/motor.html
+     SONDA DO MOTOR DE FIGURAS — página de teste, não é rota do editor.
+
+     Carrega o artefato vendorizado e faz o que o editor fará: classifica uma
+     lista de equações e desenha TODOS os candidatos de cada uma num quadro de
+     tamanho fixo. O relatório vai para `window.__motor`, e quem julga é o
+     `testes/check-figura.py` (Chromium headless). Assim a asserção fica no
+     Python, que é onde as outras provas do projeto já moram.
+
+     Rodar à mão: `./web/abrir.sh` e abrir /testes/motor.html — o relatório sai
+     no console e em `window.__motor`. -->
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Sem isto o Chromium pede /favicon.ico, leva 404 e o teste (que exige
+       console de erro ZERO) reprova por um motivo que não é do motor. -->
+  <link rel="icon" href="data:,">
+  <title>motor de figuras · sonda</title>
+  <style>
+    body { margin: 0; font: 13px system-ui, sans-serif; }
+    .alvo { width: 520px; height: 340px; }
+  </style>
+</head>
+<body>
+  <div id="palco"></div>
+  <script type="module">
+    import { opcoesDaEquacao, desenharFigura, limparFigura } from '../vendor/nuwell-plot/motor.mjs';
+
+    // Mesmo corpus da prova de Node (src/math/figuras.test.mjs): aqui ele é
+    // DESENHADO, lá ele é só classificado.
+    const CASOS = [
+      'y = x^2',
+      'x^2 + y^2 = 1',
+      'r = 2\\cos\\theta',
+      'z = x^2 - y^2',
+      '\\frac{dy}{dx} = y - x',
+      '\\frac{d^2y}{dx^2} + y = 0',
+      '\\int_0^1 x^2\\,dx',
+      '\\int x^2\\,dx',
+      '\\vec{F}(x,y) = (y, -x)',
+      '2x + 3y \\le 6',
+      '\\frac{\\partial u}{\\partial t} = \\alpha \\frac{\\partial^2 u}{\\partial x^2}',
+      // recusas
+      'x = 3',
+      '\\begin{bmatrix}1&2\\\\3&4\\end{bmatrix}',
+      '\\begin{align} a &= b \\\\ c &= d \\end{align}',
+    ];
+
+    const palco = document.getElementById('palco');
+
+    async function desenharUm(candidate) {
+      const quadro = document.createElement('div');
+      quadro.className = 'alvo';
+      palco.appendChild(quadro);
+      const registro = { svg: false, tracos: 0, erro: null, limpou: false };
+      try {
+        await desenharFigura(quadro, candidate);
+        registro.svg = !!quadro.querySelector('.main-svg');
+        registro.tracos = quadro.querySelectorAll('path').length;
+        limparFigura(quadro);
+        registro.limpou = quadro.innerHTML === '';
+      } catch (e) {
+        registro.erro = String((e && e.message) || e);
+      }
+      quadro.remove();
+      return registro;
+    }
+
+    async function rodar() {
+      const casos = [];
+      for (const eq of CASOS) {
+        const info = opcoesDaEquacao(eq);
+        const registro = {
+          eq,
+          plotavel: info.plotavel,
+          motivo: info.motivo,
+          opcoes: info.opcoes.map((o) => o.id),
+          render: [],
+        };
+        for (const opcao of info.opcoes) {
+          registro.render.push({ id: opcao.id, label: opcao.label, ...(await desenharUm(opcao.candidate)) });
+        }
+        casos.push(registro);
+      }
+      return casos;
+    }
+
+    window.__motor = { estado: 'iniciado', casos: [] };
+    try {
+      window.__motor.casos = await rodar();
+      window.__motor.estado = 'ok';
+      console.log('motor.html: ok —', window.__motor.casos.length, 'equações sondadas');
+    } catch (e) {
+      window.__motor.estado = 'erro';
+      window.__motor.erro = String((e && e.stack) || e);
+      console.error('motor.html: falhou —', window.__motor.erro);
+    }
+  </script>
+</body>
+</html>

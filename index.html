@@ -191,6 +191,11 @@
       <button id="mat-concluir" class="principal" type="button" title="Gravar e voltar para a folha">concluir</button>
     </div>
     <math-field id="mat-campo" class="mat-campo"></math-field>
+    <!-- Figura da equação (Plotly). Só aparece para o BLOCO Equação — uma
+         equação no meio do texto não ganha a opção. Preenchido por
+         matematica.js com ui/figura-controles.mjs (o MESMO controle do painel
+         direito). -->
+    <div id="mat-figura" class="mat-figura" hidden></div>
     <div class="mat-dica">Digite LaTeX (<code>\beta</code>, <code>\frac{1}{2}</code>) ou
       use a barra do teclado. <code>Esc</code> conclui. Para trocar tudo, use
       <b>limpar</b> antes de digitar. No texto: <code>$x=3$</code> na linha,
@@ -271,6 +276,11 @@
        MutationObserver em #paginas para se re-apertar a cada redesenho do app,
        então não exige acoplamento direto com src/app.js. -->
   <script type="module" src="src/ui/navegador-paginas.mjs"></script>
+  <!-- Figuras Plotly das equações. Mesmo padrão do navegador de páginas: a
+       folha é reconstruída a cada redesenho, e este satélite redesenha (ou
+       MOVE, para não perder o zoom do usuário) os gráficos depois. O motor do
+       nuwell só é carregado quando a folha tiver alguma figura. -->
+  <script type="module" src="src/ui/figura-plot.mjs"></script>
   <!-- Painel esquerdo dinâmico (Frente 3 do checklist): abas Estrutura/Inserir,
        badge de página e gaveta de referências. Satélite igual ao navegador. -->
   <script type="module" src="src/ui/painel-tabs.mjs"></script>

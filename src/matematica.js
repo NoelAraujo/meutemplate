@@ -25,6 +25,10 @@
 import { convertLatexToMarkup, MathfieldElement } from '../vendor/mathlive/mathlive.mjs';
 import * as st from './state.js';
 import { esc } from './esc.js';
+import { TIPO_BLOCO } from './constants.js';
+import {
+  acaoDoEvento, avisarMudancaDeEquacao, figuraDaAcao, htmlDoControle, opcoesPara, tipoEscolhido,
+} from './ui/figura-controles.mjs';
 
 // ---------------------------------------------------------------------------
 // Configuração do MathLive
@@ -127,9 +131,76 @@ export function criarEditorMatematico({ paginas, redesenhar, aoSelecionar }) {
   const painel = document.getElementById('mat-painel');
   const campo = document.getElementById('mat-campo');
   const lixeira = document.getElementById('mat-remover');
+  const elFigura = document.getElementById('mat-figura');
   let alvo = null;         // { id, campo, indice, tex, exibicao }
   let rascunho = '';
   let retangulo = null;    // guardado no pointerdown
+
+  // --- figura da equação (Plotly) ------------------------------------------
+  // Só o BLOCO Equação oferece figura: `indice !== null` quer dizer `$...$` ou
+  // `$$...$$` dentro de um texto, e aí o controle nem aparece. O HTML e a
+  // leitura do evento vêm do MESMO módulo que o painel direito usa.
+  let cargaFigura = { estado: 'carregando' };
+  let latexDaCarga = null;
+
+  function alvoDeFigura() {
+    if (!alvo || alvo.indice !== null) return null;
+    const b = st.blocoPorId(alvo.id);
+    return b && b.tipo === TIPO_BLOCO.EQUACAO ? b : null;
+  }
+
+  function pintarFigura() {
+    const b = alvoDeFigura();
+    if (!elFigura) return;
+    if (!b) { elFigura.hidden = true; elFigura.innerHTML = ''; return; }
+    elFigura.hidden = false;
+    elFigura.innerHTML = htmlDoControle({
+      figura: b.dados.figura,
+      latex: b.dados.latex,
+      carga: cargaFigura,
+    });
+  }
+
+  function carregarFigura() {
+    const b = alvoDeFigura();
+    if (!b) return;
+    const latex = String(b.dados.latex ?? '').trim();
+    if (latexDaCarga === latex) return;      // já buscado (ou buscando) este LaTeX
+    latexDaCarga = latex;
+    cargaFigura = { estado: 'carregando' };
+    pintarFigura();
+    opcoesPara(latex).then((resultado) => {
+      // A equação pode ter mudado (ou o painel fechado) enquanto o motor vinha.
+      if (latexDaCarga !== latex || !alvoDeFigura()) return;
+      cargaFigura = resultado.erro
+        ? { estado: 'erro', mensagem: resultado.erro }
+        : { estado: 'pronto', opcoes: resultado.opcoes, motivo: resultado.motivo };
+      pintarFigura();
+    });
+  }
+
+  function aplicarFigura(evento) {
+    const acao = acaoDoEvento(evento);
+    const b = alvoDeFigura();
+    if (!acao || !b) return;
+    const decisao = figuraDaAcao({
+      acao: acao.acao,
+      altura: acao.altura,
+      tipo: tipoEscolhido(elFigura),
+      figura: b.dados.figura,
+    });
+    if (!decisao.mudou) return;
+    st.checkpoint();
+    st.updateDados(b.id, 'figura', decisao.figura);
+    redesenhar();
+    pintarFigura();
+    // O painel direito mostra a MESMA figura: sem o aviso ele ficaria com o
+    // botão velho ("Gerar figura" com a figura já na folha).
+    avisarMudancaDeEquacao();
+  }
+
+  elFigura?.addEventListener('click', aplicarFigura);
+  elFigura?.addEventListener('change', aplicarFigura);
 
   function posicionar(r) {
     const largura = painel.offsetWidth || 420;
@@ -159,6 +230,12 @@ export function criarEditorMatematico({ paginas, redesenhar, aoSelecionar }) {
     lixeira.hidden = !alvo.id;
     painel.hidden = false;
     posicionar(r);
+    // A caixa da figura depende de QUAL equação foi clicada: é aqui que se
+    // descobre se ela é um bloco (só bloco tem figura).
+    latexDaCarga = null;
+    cargaFigura = { estado: 'carregando' };
+    pintarFigura();
+    carregarFigura();
     campo.focus();
   }
 
@@ -176,8 +253,13 @@ export function criarEditorMatematico({ paginas, redesenhar, aoSelecionar }) {
     const mudou = novo !== tex.trim();
     alvo = null;
     painel.hidden = true;
+    // A equação mudou (ou pode ter mudado): o painel direito mostra as figuras
+    // DELA, e precisa saber. Fechar sem gravar também avisa — o texto de lá
+    // pode ter sido trocado por fora.
+    latexDaCarga = null;
+    if (elFigura) { elFigura.hidden = true; elFigura.innerHTML = ''; }
     if (window.mathVirtualKeyboard) window.mathVirtualKeyboard.hide();
-    if (!gravar || !id || !mudou) return;
+    if (!gravar || !id || !mudou) { avisarMudancaDeEquacao(); return; }
     const bloco = st.blocoPorId(id);
     if (!bloco) return;
     st.checkpoint();
@@ -188,6 +270,7 @@ export function criarEditorMatematico({ paginas, redesenhar, aoSelecionar }) {
       st.updateDados(id, nomeCampo, trocarMatematica(bruto, indice, novo));
     }
     redesenhar();
+    avisarMudancaDeEquacao();
   }
 
   /** Apaga a equação: some do texto, sem deixar `$$` órfão. */
@@ -196,6 +279,8 @@ export function criarEditorMatematico({ paginas, redesenhar, aoSelecionar }) {
     const { id, campo: nomeCampo, indice } = alvo;
     alvo = null;
     painel.hidden = true;
+    latexDaCarga = null;
+    if (elFigura) { elFigura.hidden = true; elFigura.innerHTML = ''; }
     const bloco = st.blocoPorId(id);
     if (bloco && indice !== null) {
       st.checkpoint();

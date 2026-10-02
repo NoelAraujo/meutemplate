@@ -35,6 +35,11 @@ fail=0
 # de ESM. Verificado: um state.js corrompido passava em verde como .js e
 # falhava como .mjs (mesmos bytes). O navegador carrega os arquivos como
 # MÓDULOS, então checamos com cópias .mjs — única forma fiel sem navegador.
+#
+# Os `.mjs` JÁ são módulos para o Node: vão direto, sem cópia. Antes desta
+# linha eles não eram checados por ninguém, e `src/ui/figura-plot.mjs` e o
+# motor vendorizado (`vendor/nuwell-plot/motor.mjs`) só apareceriam quebrados
+# dentro do navegador.
 blue "[1/4] Sintaxe JavaScript (parse ESM, como o navegador)"
 TMPD=$(mktemp -d)
 for f in $(find web -name '*.js' | sort); do
@@ -47,8 +52,17 @@ for f in $(find web -name '*.js' | sort); do
         fail=1
     fi
 done
+for f in $(find web -name '*.mjs' | sort); do
+    if out=$(node --check "$f" 2>&1); then
+        echo "  ok    $f"
+    else
+        red "  FAIL  $f"
+        echo "$out" | sed 's/^/    /' | head -8
+        fail=1
+    fi
+done
 rm -rf "$TMPD"
-[ $fail -eq 0 ] && green "  todos os .js parseiam como ESM"
+[ $fail -eq 0 ] && green "  todos os .js e .mjs parseiam como ESM"
 # Testes de unidade: todo *.test.mjs do web/ roda. A descoberta é automática de
 # propósito — assim acrescentar um teste não exige editar este arquivo, e dois
 # trabalhos em paralelo não brigam por ele.
@@ -120,12 +134,15 @@ ROUTES=("index.html" "css/artbook.css" "css/ui.css" \
         "src/state.js" "src/paginar.js" "src/esc.js" "src/exportar.js" "src/projeto.mjs" \
         "src/ui/palette.js" "src/ui/listas.js" "src/ui/inspetor.js" "src/ui/persistencia.mjs" \
         "src/inline.js" "src/exemplo.js" "src/editar.js" "src/matematica.js" "src/formatar.js" \
+        "src/math/figuras.js" "src/ui/figura-controles.mjs" "src/ui/figura-plot.mjs" \
         "src/blocks/registry.js" \
         "vendor/mathlive/mathlive.mjs" "vendor/mathlive/mathlive-static.css" \
         "vendor/sortable/sortable.esm.js" \
         "vendor/mathlive/fonts/KaTeX_Main-Regular.woff2" \
         "vendor/cola/cola.mjs" \
-        "testes/check-imports.py" "testes/check-html.py")
+        "vendor/nuwell-plot/motor.mjs" \
+        "testes/check-imports.py" "testes/check-html.py" "testes/check-figura.py" \
+        "testes/motor.html")
 
 # Content-Type esperado por extensão. O sha256 igual NÃO diz nada sobre isto:
 # um `.mjs` servido como text/plain mantém o laço abaixo verde, enquanto o

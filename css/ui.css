@@ -672,6 +672,30 @@ li.sortable-fallback .acoes, li.sortable-fallback .marca { display: none; }
 .mat-dica { font-size: 11px; color: var(--ui-suave); line-height: 1.4; margin-top: 6px; }
 .mat-dica code { background: #efece6; padding: 0 3px; border-radius: 2px; }
 
+/* ----- figura da equação (Plotly) -----------------------------------------
+   O MESMO controle (`ui/figura-controles.mjs`) serve o painel direito e o
+   painel flutuante da equação. Por isso as regras são genéricas — presas a
+   `.figura-campo`, não ao `#inspetor` —, senão os dois divergiriam. */
+.figura-campo { display: grid; gap: 5px; }
+.figura-campo .campo-rotulo {
+  font-size: var(--ui-fonte-rotulo); text-transform: uppercase;
+  letter-spacing: .07em; font-weight: 700; color: var(--ui-suave);
+}
+.figura-campo select { width: 100%; }
+.figura-campo .figura-acoes { display: flex; flex-wrap: wrap; gap: 5px; }
+.figura-campo .figura-acoes button { flex: 1 1 auto; }
+/* O tipo guardado deixou de servir (a equação mudou): é aviso, não erro. */
+.figura-campo .ajuda-aviso { color: var(--ui-acento); }
+
+/* A caixa no painel flutuante fica entre a barra de botões e o campo. */
+.mat-figura {
+  margin-bottom: 6px; padding: 6px;
+  background: var(--ui-fundo);
+  border: 1px solid var(--ui-linha); border-radius: 3px;
+}
+.mat-figura[hidden] { display: none; }
+.mat-figura .ajuda { font-size: 11px; color: var(--ui-suave); line-height: 1.4; }
+
 /* Medidor do paginador: fora da tela, nunca visível.
    Precisa do MESMO contexto tipográfico do papel (.papel em artbook.css),
    senão a altura medida não é a altura desenhada. */

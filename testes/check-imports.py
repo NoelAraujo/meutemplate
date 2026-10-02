@@ -13,6 +13,14 @@ ROOT = Path(__file__).resolve().parent.parent   # web/
 # Inclui web/ mas ignora o que começa com ponto
 JS_FILES = sorted(p for p in ROOT.rglob('*.js') if not any(part.startswith('.') for part in p.parts))
 
+# A árvore vendorizada do motor de figuras é FONTE TypeScript: quem gera o
+# artefato que o navegador carrega (`vendor/nuwell-plot/motor.mjs`) é o
+# `construir.sh`, com esbuild. Ali, `../parse/patterns` resolve para
+# `patterns.ts` — e é o esbuild que resolve. FORA dessa árvore, `.ts` NÃO é
+# resolução válida: um módulo do app que importasse um `.ts` quebraria no
+# navegador, e este check tem de continuar reprovando isso.
+ORIGEM_VENDOR = (ROOT / 'vendor' / 'nuwell-plot' / 'origem').resolve()
+
 # import x from "./y"; export x from "./y"; import "./y"; também pega bare specifiers.
 IMPORT_RE = re.compile(
     r'(?:import|export)\s+(?:[^"\']*\s+from\s+)?(["\'])([^"\']+)\1'
@@ -23,13 +31,22 @@ def resolve(specifier: str, from_file: Path) -> Path | None:
     base = (from_file.parent / specifier).resolve()
     if base.suffix:
         return base if base.exists() else None
-    # sem extensão: tentar .js / .mjs / index.js
-    for ext in ('.js', '.mjs'):
+    # sem extensão: tentar .js / .mjs / index.js (mais .ts na árvore vendorizada)
+    extensoes = ['.js', '.mjs']
+    indices = ['index.js', 'index.mjs']
+    try:
+        dentro_do_vendor = from_file.resolve().is_relative_to(ORIGEM_VENDOR)
+    except (OSError, ValueError):
+        dentro_do_vendor = False
+    if dentro_do_vendor:
+        extensoes += ['.ts', '.tsx']
+        indices += ['index.ts', 'index.tsx']
+    for ext in extensoes:
         cand = base.with_suffix(ext)
         if cand.exists():
             return cand
     if base.is_dir():
-        for entry in ('index.js', 'index.mjs'):
+        for entry in indices:
             cand = base / entry
             if cand.exists():
                 return cand

@@ -26,10 +26,13 @@
 
 import * as st from '../state.js';
 import { blocks } from '../blocks/registry.js';
-import { COLUNA, DATA_ATTR, TIPO_BLOCO, TIPO_LINHA_PRANCHA } from '../constants.js';
+import { COLUNA, DATA_ATTR, TIPO_BLOCO, TIPO_CAMPO, TIPO_LINHA_PRANCHA } from '../constants.js';
 import { esc } from '../esc.js';
 import { GRUPOS_ABERTOS_PADRAO, agruparEmSecoes } from './grupos.js';
 import { ACOES_INLINE, calcularEstatisticasTexto, htmlEstatisticas, htmlBarraSintaxe } from './inspetor-stats.mjs';
+import {
+  acaoDoEvento, aoMudarEquacao, figuraDaAcao, htmlDoControle, opcoesPara, tipoEscolhido,
+} from './figura-controles.mjs';
 
 /**
  * @param {object} opts
@@ -50,6 +53,79 @@ export function criarInspetor({
   agendar, redesenhar, aoEscolherImagem,
 }) {
   let versaoImagem = 0;
+
+  // -------------------------------------------------------------------------
+  // Figura da equação (Plotly) — ver ui/figura-controles.mjs
+  // -------------------------------------------------------------------------
+  // O bloco Equação é o ÚNICO que oferece figura, e só ele: `$...$` no meio do
+  // texto e `$$...$$` dentro de um parágrafo não ganham a opção.
+  //
+  // A lista de figuras vem do motor (6 MB, carregado na primeira vez), então o
+  // desenho é em duas etapas: a caixa sai já com "procurando…" e, quando a
+  // resposta chega, troca-se SÓ a caixa — nunca o inspetor inteiro, que pode
+  // estar com o cursor num campo.
+  const cargasDaFigura = new Map();   // id do bloco -> estado da carga
+  const buscandoFigura = new Set();   // `${id}\0${latex}` em andamento
+
+  function alvoDaFigura() {
+    const b = st.blocoPorId(st.selecao);
+    return b && b.tipo === TIPO_BLOCO.EQUACAO ? b : null;
+  }
+
+  function caixaDaFigura(b) {
+    return htmlDoControle({
+      figura: b.dados.figura,
+      latex: b.dados.latex,
+      carga: cargasDaFigura.get(b.id) || { estado: 'carregando' },
+    });
+  }
+
+  function repintarCaixaDaFigura() {
+    const caixa = elInspetor.querySelector('[data-figura-caixa]');
+    const b = alvoDaFigura();
+    if (!caixa || !b) return;
+    caixa.outerHTML = caixaDaFigura(b);
+  }
+
+  /** Busca (uma vez por LaTeX) as figuras que a equação aceita. */
+  function buscarFigurasDaEquacao(b) {
+    if (!b) return;
+    const latex = String(b.dados.latex ?? '').trim();
+    const chave = `${b.id}\u0000${latex}`;
+    if (buscandoFigura.has(chave)) return;
+    buscandoFigura.add(chave);
+    const anterior = cargasDaFigura.get(b.id);
+    if (anterior?.latex !== latex) {
+      cargasDaFigura.set(b.id, { estado: 'carregando', latex });
+      repintarCaixaDaFigura();
+    }
+    opcoesPara(latex).then((resultado) => {
+      buscandoFigura.delete(chave);
+      // A equação pode ter mudado (ou o bloco sumido) enquanto o motor carregava.
+      const atual = st.blocoPorId(b.id);
+      if (!atual || String(atual.dados.latex ?? '').trim() !== latex) return;
+      cargasDaFigura.set(b.id, resultado.erro
+        ? { estado: 'erro', mensagem: resultado.erro, latex }
+        : { estado: 'pronto', opcoes: resultado.opcoes, motivo: resultado.motivo, latex });
+      repintarCaixaDaFigura();
+    });
+  }
+
+  /** Grava a figura decidida pela ação e redesenha a folha e a caixa. */
+  function aplicarAcaoDeFigura(b, acao) {
+    const decisao = figuraDaAcao({
+      acao: acao.acao,
+      altura: acao.altura,
+      tipo: tipoEscolhido(elInspetor),
+      figura: b.dados.figura,
+    });
+    if (!decisao.mudou) return;
+    st.checkpoint();
+    st.updateDados(b.id, 'figura', decisao.figura);
+    // `inspetor: true` porque a caixa precisa voltar com o botão certo
+    // ("Gerar figura" vira "Trocar figura", e a altura aparece).
+    redesenhar({ inspetor: true });
+  }
 
   function urlSeguraImagem(caminho) {
     try {
@@ -246,7 +322,17 @@ export function criarInspetor({
     }
     const coluna = campoColuna(def, b);
     if (coluna) itens.push({ chave: 'coluna', html: coluna });
-    for (const f of campos) itens.push({ chave: f.key, html: campoHTML(f, b.dados[f.key] ?? '') });
+    for (const f of campos) {
+      // O campo `figura` é o único COMPOSTO (dois `<select>` e dois botões, com
+      // estado de carregamento): não cabe no `campoHTML`, que desenha um
+      // controle por vez.
+      itens.push({
+        chave: f.key,
+        html: f.tipo === TIPO_CAMPO.FIGURA
+          ? caixaDaFigura(b)
+          : campoHTML(f, b.dados[f.key] ?? ''),
+      });
+    }
 
     html += agruparEmSecoes(itens, abertos);
     const textoComAtalhos = b.tipo === TIPO_BLOCO.PARAGRAFO || b.tipo === TIPO_BLOCO.CITACAO || b.tipo === TIPO_BLOCO.NOTA_LATERAL;
@@ -270,6 +356,9 @@ export function criarInspetor({
     const def = blocks[b.tipo];
     const celula = celulaEscolhida(b, def);
     elInspetor.innerHTML = celula ? htmlDaCelula(b, def, celula) : htmlDoBloco(b, def);
+    // A caixa da figura já saiu (com "procurando…" ou com o que estava em
+    // cache); aqui se dispara a busca das opções, se ainda não houver.
+    if (!celula && b.tipo === TIPO_BLOCO.EQUACAO) buscarFigurasDaEquacao(b);
     if (celula) {
       const imagem = celula.tipo === TIPO_LINHA_PRANCHA.FIGURA
         ? String(st.lerDados(b, `linhas.${celula.linha}.figura.imagem`) || '') : '';
@@ -316,6 +405,13 @@ export function criarInspetor({
   elInspetor.addEventListener('click', (e) => {
     // A volta é do app (ele é quem guarda a célula escolhida); ele redesenha.
     if (e.target.closest('[data-voltar-prancha]')) { aoVoltarParaPrancha(); return; }
+    // Figura da equação: gerar, trocar ou remover.
+    const acaoFigura = acaoDoEvento(e);
+    if (acaoFigura) {
+      const b = alvoDaFigura();
+      if (b) aplicarAcaoDeFigura(b, acaoFigura);
+      return;
+    }
     const atalho = e.target.closest('button[data-ins-acao]');
     if (atalho) {
       const acao = ACOES_INLINE.find((item) => item.id === atalho.dataset.insAcao);
@@ -356,8 +452,29 @@ export function criarInspetor({
   });
 
   elInspetor.addEventListener('change', (e) => {
+    // Altura do quadro da figura: aplica na hora (é ajuste de desenho, não
+    // escolha de conteúdo).
+    const acaoFigura = acaoDoEvento(e);
+    if (acaoFigura) {
+      const b = alvoDaFigura();
+      if (b) aplicarAcaoDeFigura(b, acaoFigura);
+      return;
+    }
     const input = e.target.closest('[data-upload-key]');
     if (input && st.selecao) aoEscolherImagem(st.selecao, input.dataset.uploadKey, input);
+  });
+
+  // A equação (ou a figura dela) pode ter sido mexida no painel flutuante: as
+  // opções — e o botão — são outros. Refaz só a caixa, sem tocar no resto do
+  // inspetor (o cursor pode estar num campo).
+  aoMudarEquacao(() => {
+    const b = alvoDaFigura();
+    if (!b) return;
+    repintarCaixaDaFigura();
+    const latex = String(b.dados.latex ?? '').trim();
+    if (cargasDaFigura.get(b.id)?.latex === latex) return;
+    cargasDaFigura.delete(b.id);
+    buscarFigurasDaEquacao(b);
   });
 
   return { desenhar };

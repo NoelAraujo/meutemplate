@@ -22,6 +22,10 @@ export const TIPO_CAMPO = {
   TEXTO: 'texto',
   AREA: 'area',
   ESCOLHA: 'escolha',
+  // Campo composto: o controle de figura da equação (painel direito e painel
+  // flutuante). Não é um `<input>` — é uma caixa com `<select>` e botões, e por
+  // isso tem tratamento próprio no inspetor (ver ui/figura-controles.mjs).
+  FIGURA: 'figura',
 };
 
 // ---------------------------------------------------------------------------

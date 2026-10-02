@@ -100,6 +100,20 @@ def clicar_no_menu(pg, seletor: str) -> None:
     pg.click(seletor)
 
 
+def clicar_na_folha(pg, seletor: str) -> None:
+    """Clica num trecho da FOLHA driblando o guia de inserção.
+
+    O `+` do `inserter-inline` (ui/inserter-inline.js) vive numa linha de altura
+    ZERO na borda do bloco sob o cursor, com o botão de 25px centrado nela. Num
+    bloco mais baixo que isso — uma Seção tem 25px — o botão cobre o MEIO do
+    bloco, e o `pg.click` do Playwright (que clica no centro) é interceptado:
+    "subtree intercepts pointer events", e a execução morria em timeout. O app
+    escuta `pointerdown` e `click`; disparar os dois no alvo reproduz o gesto.
+    """
+    pg.dispatch_event(seletor, 'pointerdown', {'bubbles': True})
+    pg.dispatch_event(seletor, 'click', {'bubbles': True})
+
+
 def subir_servidor(porta: int) -> subprocess.Popen:
     proc = subprocess.Popen(
         [sys.executable, str(WEB / 'servidor' / 'serve.py'), str(porta)],
@@ -203,7 +217,7 @@ def capturar(porta: int, interacoes: bool) -> dict:
             # na folha, seleção na lista, e um campo do inspetor.
             pg.click('#lista-blocos li[data-id="ex007"]')
             pg.wait_for_timeout(250)
-            pg.click('#paginas [data-id="ex012"]')
+            clicar_na_folha(pg, '#paginas [data-id="ex012"]')
             pg.wait_for_timeout(250)
             campos = pg.eval_on_selector_all(
                 '#inspetor input, #inspetor textarea, #inspetor select', 'els => els.length')

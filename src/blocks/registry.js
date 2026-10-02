@@ -25,6 +25,7 @@
 import { analisar, palavras, html, paragrafos, textoSimples, paraLaTeX } from '../inline.js';
 import { fatiaDePalavras, fatiaDeLinhas, fatiaDeItens } from '../paginar.js';
 import { htmlMatematica } from '../matematica.js';
+import { htmlDoQuadro, normalizarFigura } from '../math/figuras.js';
 import { modeloDaTabela, gradeDaTabelaHTML, gradeDaTabelaTeX, textoQuebravelTeX } from './tabela.mjs';
 import { PADRAO_CREDITO, novaLinhaPrancha, normalizarPrancha } from './prancha.mjs';
 import {
@@ -391,6 +392,33 @@ function toTeXDaPrancha(b) {
 }
 
 // ===========================================================================
+// A equação COM figura (o bloco Equação quando tem `dados.figura`)
+// ===========================================================================
+/**
+ * O gráfico toma o lugar da equação, e a EQUAÇÃO VIRA A LEGENDA da figura.
+ *
+ * O quadro (`htmlDoQuadro`) é um espaço de altura fixa: quem desenha o Plotly
+ * dentro dele é o satélite `ui/figura-plot.mjs`, DEPOIS da paginação — um
+ * componente interativo não pode ser medido nem reconstruído pelo paginador.
+ *
+ * A legenda reusa o MESMO `htmlMatematica` de antes, com o mesmo `data-tex` e
+ * `data-campo`: clicar nela abre o editor de equação, e o `.tex` continua
+ * saindo com a equação (a figura é só do editor).
+ */
+function htmlDaEquacaoComFigura(b, ctx, tex, figura) {
+  const equacao = htmlMatematica(tex, {
+    exibicao: true,
+    bloco: false,
+    numero: ctx.numeros.get(b.id) || '',
+    atributos: `${attr(b, blocks.equacao)} data-campo="latex"`,
+  });
+  return `<figure class="equacao-figura"${attr(b, blocks.equacao)}>`
+    + htmlDoQuadro({ id: b.id, tipo: figura.tipo, tex, altura: figura.altura })
+    + `<figcaption class="legenda">${equacao}</figcaption>`
+    + '</figure>';
+}
+
+// ===========================================================================
 // Os blocos
 // ===========================================================================
 export const blocks = {
@@ -659,6 +687,10 @@ export const blocks = {
     label: 'Equação',
     fields: [
       { key: 'latex', label: 'LaTeX', tipo: TIPO_CAMPO.AREA, inline: true },
+      // A figura TOMA O LUGAR da equação na folha, e a equação vira a legenda
+      // dela — por isso o campo vem logo depois do LaTeX, e não no fim.
+      { key: 'figura', label: 'Figura (Plotly)', tipo: TIPO_CAMPO.FIGURA,
+        dica: 'a equação vira legenda da figura; o .tex continua saindo com a equação' },
       { key: 'numerada', label: 'Numerada', tipo: TIPO_CAMPO.ESCOLHA, opcoes: [['nao', 'não'], ['sim', 'sim']],
         dica: 'numerar é o que permite citar a equação com \\ref{}' },
       CAMPO_ETIQUETA,
@@ -672,14 +704,17 @@ export const blocks = {
     espacos: { antes: 10, depois: 10 },
     fatias: (b, ctx) => {
       const tex = String(b.dados.latex || '').trim();
+      const figura = normalizarFigura(b.dados.figura);
       return [{
         tipo: TIPO_BLOCO.EQUACAO, id: b.id, nome: 'Equação',
-        html: htmlMatematica(tex, {
-          exibicao: true,
-          bloco: true,
-          numero: ctx.numeros.get(b.id) || '',
-          atributos: `${attr(b, blocks.equacao)} data-campo="latex"`,
-        }),
+        html: figura
+          ? htmlDaEquacaoComFigura(b, ctx, tex, figura)
+          : htmlMatematica(tex, {
+            exibicao: true,
+            bloco: true,
+            numero: ctx.numeros.get(b.id) || '',
+            atributos: `${attr(b, blocks.equacao)} data-campo="latex"`,
+          }),
         notas: [], fatiar: null,
       }];
     },

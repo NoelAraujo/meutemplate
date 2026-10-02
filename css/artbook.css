@@ -147,6 +147,36 @@
      sobram 5,79mm = 11,5pt. (Em TeX o vão é \chapterheadbelow 10pt + \parskip
      5pt, mas o \parskip é engolido pelo início do paracol: o PDF manda.) */
   --abaixo-capitulo: 11.5pt;
+
+  /* ------------------------------------------------------------------------
+     Tokens que o MOTOR DE FIGURAS lê (vendor/nuwell-plot).
+
+     O motor foi escrito para o app do nuwell e procura `--color-*`,
+     `--chart-*` e `--viz-*` no `documentElement` — não no quadro. Então estes
+     valores moram aqui, no `:root`, e traduzem a paleta do LIVRO (tinta, nota
+     cinza, régua, mostarda) para o vocabulário dele.
+
+     São literais de propósito: `getComputedStyle().getPropertyValue()` de uma
+     custom property devolve o valor já substituído, mas escrever `var(--ink)`
+     aqui esconderia de quem lê que estes números são os do papel. Se um token
+     do livro mudar, mude o par aqui também.
+     ------------------------------------------------------------------------ */
+  --color-surface:          #ffffff;   /* o papel */
+  --color-background:       #ffffff;
+  --color-text:             #2B2B2B;   /* --ink */
+  --color-text-secondary:   #5A5A5A;   /* --notegray */
+  --color-border:           #9A9A9A;   /* --rulegray */
+  --chart-grid:             rgba(43, 43, 43, 0.16);
+  --chart-zeroline:         rgba(43, 43, 43, 0.38);
+  --chart-3d-contour:       rgba(43, 43, 43, 0.35);
+  /* Escala sequencial (mapa de contorno, calor): do barro ao mostarda. */
+  --viz-neg-strong:         #B85C38;
+  --viz-neg-mid:            #D9886A;
+  --viz-neg-soft:           #F4C6B8;
+  --viz-zero:               #F3F5F7;
+  --viz-pos-soft:           #F2E3BE;
+  --viz-pos-mid:            #DDB264;
+  --viz-pos-strong:         #C68A1E;   /* --mustard */
 }
 
 /* ==========================================================================
@@ -585,6 +615,41 @@ span[contenteditable]:empty { display: inline-block; min-width: 1px; min-height:
 .mat-num {
   position: absolute; right: 0; top: 50%; transform: translateY(-50%);
   font-size: var(--corpo);
+}
+
+/* --------------------------------------------------------------------------
+   Equação que virou FIGURA (Plotly) — o gráfico toma o lugar da equação e a
+   equação vira a legenda (ver `htmlDaEquacaoComFigura` no registry).
+
+   A ALTURA DO QUADRO É FIXA (`--plot-altura`), e isso não é estética: o
+   paginador mede cada fatia no `#medidor`, que tem a largura da coluna mas
+   nenhum gráfico dentro. Um quadro de altura dependente do conteúdo mediria
+   diferente no medidor e na folha, e a paginação sairia errada. Quem escreve o
+   gráfico dentro do quadro é o satélite `ui/figura-plot.mjs`, DEPOIS da
+   paginação — um componente interativo não pode ser medido pelo paginador.
+   -------------------------------------------------------------------------- */
+.equacao-figura { margin: 0; }
+.equacao-figura .equacao-plot {
+  height: var(--plot-altura, 60mm);
+  width: 100%;
+  /* A folha é papel: o gráfico é recortado pela coluna, nunca vaza. */
+  overflow: hidden;
+}
+.equacao-figura .plot-vivo { width: 100%; height: 100%; }
+/* A equação na legenda: centralizada (era assim que ela aparecia na folha),
+   na tinta do livro, sem a margem de display que ela tinha como bloco. */
+.equacao-figura .legenda { text-align: center; }
+.equacao-figura .legenda .mat-exibicao { margin: 2pt 0 0; color: var(--ink); }
+.equacao-figura .legenda .mat-num { color: var(--ink); font-size: var(--nota); }
+/* Tipo de figura que a equação deixou de oferecer (o LaTeX mudou por baixo).
+   O quadro mantém a altura, então a folha não se mexe ao consertar. */
+.plot-indisponivel {
+  display: flex; align-items: center; justify-content: center;
+  height: 100%; padding: 0 8pt;
+  border: var(--fio) dashed var(--rulegray);
+  color: var(--notegray);
+  font-size: var(--nota); line-height: var(--nota-ent);
+  text-align: center;
 }
 
 /* --------------------------------------------------------------------------
