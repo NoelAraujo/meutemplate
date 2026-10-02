@@ -23,6 +23,7 @@ Uso:
     # Para essas há asserções de GEOMETRIA, medidas no navegador:
     python3 web/testes/retrato-app.py --conferir-revista
     python3 web/testes/retrato-app.py --conferir-mathlive
+    python3 web/testes/retrato-app.py --conferir-zoom
 
 Sai com código 1 se algum painel divergir, se uma asserção falhar, ou se houver
 erro de console.
@@ -420,6 +421,90 @@ def conferir_mathlive(porta: int) -> list[str]:
     return problemas
 
 
+def conferir_zoom(porta: int) -> list[str]:
+    """Confere que "Encaixar" PREENCHE a largura, medindo a geometria no navegador.
+
+    O retrato compara `innerHTML` e o zoom é só CSS: ele seria cego a isto. Aqui
+    se mede a largura real da `.lupa` contra a largura útil da `.area`:
+      * janela larga: a folha cresce para ocupar o espaço (zoom > 100%), sem
+        estourar a largura (nada de barra horizontal);
+      * janela estreita: encolhe (< 100%) e continua preenchendo;
+      * depois de mexer no zoom à mão, "Encaixar" volta ao valor encaixado.
+    """
+    from playwright.sync_api import sync_playwright
+
+    chrome = os.environ.get('CHROME', '/usr/bin/chromium-browser')
+    MEDIR = """() => {
+        const area = document.querySelector('.area');
+        const s = getComputedStyle(area);
+        const uteis = area.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+        return {
+            zoom: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--zoom')),
+            uteis: Math.round(uteis),
+            lupa: document.querySelector('.lupa').getBoundingClientRect().width,
+            estouro: area.scrollWidth - area.clientWidth,
+        };
+    }"""
+    problemas: list[str] = []
+
+    def conferir_preenche(medida, onde):
+        if medida['lupa'] > medida['uteis'] + 1:
+            problemas.append(
+                f'{onde}: a folha ({medida["lupa"]:.1f}px) passou da largura útil '
+                f'({medida["uteis"]}px) — abriria barra horizontal')
+        if medida['lupa'] < medida['uteis'] - 3:
+            problemas.append(
+                f'{onde}: a folha ({medida["lupa"]:.1f}px) não preenche a largura útil '
+                f'({medida["uteis"]}px) — sobram {medida["uteis"] - medida["lupa"]:.1f}px')
+        if medida['estouro'] > 0:
+            problemas.append(f'{onde}: a área estourou {medida["estouro"]}px na horizontal')
+
+    with sync_playwright() as p:
+        navegador = p.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
+        pg = navegador.new_page(viewport={'width': 1500, 'height': 1200})
+        pg.goto(f'http://127.0.0.1:{porta}/', wait_until='networkidle')
+        pg.evaluate('localStorage.clear()')
+        pg.reload(wait_until='networkidle')
+        carregar_exemplo(pg)
+
+        largo = pg.evaluate(MEDIR)
+        conferir_preenche(largo, 'janela 1500px')
+        if largo['zoom'] <= 1:
+            problemas.append(
+                f'janela 1500px: o zoom ficou em {largo["zoom"]:.3f}; "Encaixar" devia '
+                'passar de 100% para preencher o espaço que sobra')
+
+        # Zoom manual para longe do encaixado; "Encaixar" tem de trazer de volta.
+        for _ in range(3):
+            pg.eval_on_selector('#zoom-menos', 'el => el.click()')
+        pg.wait_for_timeout(150)
+        manual = pg.evaluate(MEDIR)
+        pg.eval_on_selector('#zoom-ajustar', 'el => el.click()')
+        pg.wait_for_timeout(150)
+        voltou = pg.evaluate(MEDIR)
+        if manual['zoom'] == largo['zoom']:
+            problemas.append('o zoom manual não mudou nada (os botões +/− não respondem)')
+        if abs(voltou['zoom'] - largo['zoom']) > 0.002:
+            problemas.append(
+                f'"Encaixar" devia voltar ao zoom encaixado ({largo["zoom"]:.3f}), '
+                f'ficou {voltou["zoom"]:.3f}')
+        conferir_preenche(voltou, 'depois de "Encaixar"')
+
+        # Janela estreita: encolhe e continua preenchendo, agora pelo automático.
+        pg.set_viewport_size({'width': 900, 'height': 1000})
+        pg.wait_for_timeout(500)
+        estreito = pg.evaluate(MEDIR)
+        if estreito['zoom'] >= 1:
+            problemas.append(
+                f'janela 900px: o zoom ficou em {estreito["zoom"]:.3f}, devia encolher para < 1')
+        conferir_preenche(estreito, 'janela 900px')
+        navegador.close()
+
+    print(f'retrato-app.py: zoom conferido — 1500px {largo["zoom"] * 100:.0f}%, '
+          f'900px {estreito["zoom"] * 100:.0f}%')
+    return problemas
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description='Retrato estrutural do editor.')
     ap.add_argument('--porta', type=int, default=8802)
@@ -431,11 +516,14 @@ def main() -> int:
                     help='mede a geometria das colunas com o modo revista ligado e desligado')
     ap.add_argument('--conferir-mathlive', action='store_true',
                     help='abre o teclado do MathLive e exige que ele não vire erro no editor')
+    ap.add_argument('--conferir-zoom', action='store_true',
+                    help='mede se "Encaixar" preenche a largura útil da área de trabalho')
     args = ap.parse_args()
 
     if not (args.salvar or args.comparar or args.conferir_revista
-            or args.conferir_mathlive):
-        ap.error('use --salvar, --comparar, --conferir-revista e/ou --conferir-mathlive')
+            or args.conferir_mathlive or args.conferir_zoom):
+        ap.error('use --salvar, --comparar, --conferir-revista, --conferir-mathlive '
+                 'e/ou --conferir-zoom')
 
     servidor = subir_servidor(args.porta)
     try:
@@ -457,7 +545,16 @@ def main() -> int:
                 return 1
             print('retrato-app.py: teclado do MathLive OK — abre sem erro no banner.')
 
-        so_conferencia = args.conferir_revista or args.conferir_mathlive
+        if args.conferir_zoom:
+            problemas = conferir_zoom(args.porta)
+            if problemas:
+                print('ENCAIXAR REPROVADO:')
+                for p in problemas:
+                    print(f'  - {p}')
+                return 1
+            print('retrato-app.py: Encaixar OK — preenche a largura útil.')
+
+        so_conferencia = args.conferir_revista or args.conferir_mathlive or args.conferir_zoom
         retrato = None if so_conferencia and not (args.salvar or args.comparar) \
             else capturar(args.porta, interacoes=not args.sem_interacoes)
     finally:

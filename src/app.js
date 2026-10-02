@@ -740,16 +740,27 @@ inserterInline = criarInserterInline({
 // Zoom
 // ---------------------------------------------------------------------------
 const PAPEL_PX = 176 * 96 / 25.4;
+/** Limites do zoom: abaixo disso a folha não é legível; acima, é só lupa. */
+const ZOOM_MIN = 0.3;
+const ZOOM_MAX = 2;
 let zoom = 1;
 let modoEncaixe = true;
 
 function aplicarZoom() {
-  zoom = Math.min(2, Math.max(0.3, zoom));
+  zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom));
   document.documentElement.style.setProperty('--zoom', String(zoom));
   const v = $('#zoom-val');
   if (v) v.textContent = `${Math.round(zoom * 100)}%`;
 }
 
+/**
+ * Ajusta o zoom para a folha PREENCHER a largura da área de trabalho.
+ *
+ * Encaixar é preencher, não só caber: numa janela larga a folha cresce para
+ * ocupar o espaço que sobra (passa de 100%) e numa estreita encolhe. O teto é o
+ * limite geral do zoom (`ZOOM_MAX`). No modo revista o alvo é a abertura
+ * inteira — as duas folhas mais o vão —, que é o que precisa caber lado a lado.
+ */
 function encaixar() {
   const estilos = getComputedStyle(elArea);
   const disponivel = elArea.clientWidth - parseFloat(estilos.paddingLeft) - parseFloat(estilos.paddingRight);
@@ -757,9 +768,13 @@ function encaixar() {
   const largura = revista
     ? 2 * PAPEL_PX + pxDe(getComputedStyle(document.documentElement).getPropertyValue('--spread-gap'))
     : PAPEL_PX;
-  const novoZoom = Math.min(1, Math.max(1, disponivel) / largura);
-  if (novoZoom === zoom) return;
-  zoom = novoZoom;
+  // `Math.max(1, ...)` evita divisão por zero com a área escondida. O piso em
+  // milésimos garante que a folha NUNCA fique um fio mais larga que o espaço
+  // (o arredondamento do navegador abriria uma barra de rolagem horizontal).
+  const proporcao = Math.max(1, disponivel) / largura;
+  const ajustado = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.floor(proporcao * 1000) / 1000));
+  if (ajustado === zoom) return;
+  zoom = ajustado;
   aplicarZoom();
 }
 
