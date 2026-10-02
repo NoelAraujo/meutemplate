@@ -34,6 +34,7 @@ import {
   limparFigura,
   normalizarFigura,
 } from '../math/figuras.js';
+import { opcoesEfetivas } from '../math/figuras-opcoes.mjs';
 
 const SEL_PAGINAS = '#paginas';
 const SEL_QUADRO = '[data-plot-id]';
@@ -93,6 +94,7 @@ export function criarFiguraPlot({
       id: bloco.id,
       tipo: figura.tipo,
       altura: figura.altura,
+      opcoes: figura.opcoes,
       tex: String(bloco.dados.latex || '').trim(),
     };
   }
@@ -121,8 +123,15 @@ export function criarFiguraPlot({
     const no = document.createElement('div');
     no.className = 'plot-vivo';
     el.replaceChildren(no);
+    // As configurações vão para o motor com o PADRÃO do tipo por baixo e o que
+    // o usuário mexeu por cima — o padrão depende do candidato (escala igual em
+    // cônica e em 3D, não em função explícita e integral; ver figuras-opcoes).
+    const ajustes = {
+      theme: TEMA_DO_PAPEL,
+      ...opcoesEfetivas({ tipo: config.tipo, candidate: candidato, opcoes: config.opcoes }),
+    };
     try {
-      await desenharFigura(no, candidato, { theme: TEMA_DO_PAPEL });
+      await desenharFigura(no, candidato, ajustes);
     } catch (erro) {
       no.remove();
       mostrarIndisponivel(el, 'Não foi possível desenhar a figura.');

@@ -142,6 +142,7 @@ o que roda o editor inteiro.
 | `src/formatar.js` | Barra de formato na seleção (negrito, itálico, sublinhado, riscado…) |
 | `src/matematica.js` | Equações: desenho estático, troca do `$...$` certo, painel do MathLive |
 | `src/math/figuras.js` | Ponte para o motor de figuras: forma do campo `figura`, quadro da folha, cache de candidatos e de quadros vivos |
+| `src/math/figuras-opcoes.mjs` | As configurações da figura (quais existem, para que tipo, o que é padrão), espelhadas do nuwell — **puro** |
 | `src/ui/figura-controles.mjs` | O controle de figura (tipo, altura, gerar/remover) — o MESMO nos dois painéis |
 | `src/ui/figura-plot.mjs` | Satélite que desenha (ou move) os gráficos na folha depois de cada redesenho |
 | `src/bibliografia.js` | Citação autor-data (NBR 10520), entrada ABNT (NBR 6023) e o `.bib` |
@@ -765,7 +766,46 @@ gráfico. Clicar nele abre o editor de equação, igual a clicar na equação ab
 
 O `N` sai da **contagem de figuras do documento**, a mesma dos blocos Figura e
 das células de figura da prancha: uma equação com figura, no meio de duas
-figuras PNG, é a "Figura 2" e as vizinhas viram 1 e 3. A etiqueta do bloco passa
+figuras PNG, é a "Figura 2" e as vizinhas viram 1 e 3.
+
+#### Configurações da figura
+
+Aberta a figura, o painel da direita (e o flutuante) ganha **Configurações da
+figura**: as mesmas opções que o app do nuwell oferece no menu "Configurações"
+dele, com os mesmos nomes. Quais aparecem **depende do tipo** — uma reta não tem
+escala de cores, uma superfície tem:
+
+| Opção | Tipos |
+|---|---|
+| Mostrar Grade de Fundo | todos |
+| Mostrar Numeração dos Eixos | todos |
+| Mostrar Legenda da Figura | curvas, polares, paramétricas, EDOs, integrais |
+| Manter Proporção 1:1 dos Eixos | 2D, EDOs, integrais, campo vetorial 2D |
+| Mostrar Grade sobre a Superfície | 3D |
+| Mostrar Escala de Cores (Colormap) | 3D, mapa de contorno, EDP |
+| Esquema de Cores do Gráfico | 3D, mapa de contorno, EDP (25 paletas) |
+| Enquadrar a janela (`x`/`y` mínimo e máximo) | curvas, polares, restrição linear, EDOs, integrais |
+| Recorte da malha (`domain`, `u`/`v`/`z`) | superfícies, contorno, EDP, campos vetoriais |
+
+Três coisas que valem saber, e que vêm do comportamento do nuwell:
+
+- **A proporção 1:1 é por tipo, e o padrão não é sempre "ligado".** Em cônicas,
+  paramétricas e 3D o padrão é 1:1 (um círculo tem de parecer redondo; em 3D é
+  1:1:1, "esfera redonda"). Em **funções explícitas, polares, EDOs, integrais e
+  campos vetoriais o padrão é DESLIGADO** — forçar 1:1 estoura o eixo X para
+  caber a altura e a curva vira um risco no centro. Era o defeito que aparecia
+  na figura da integral.
+- **"Enquadrar" e "recorte" são coisas diferentes.** A janela só mexe no range
+  do gráfico (não reamostra nada); o recorte substitui o domínio da malha
+  amostrada. Os campos vazios significam **automático**.
+- **A janela quer o PAR.** O motor manda `null` no lado que ficou vazio, e o
+  Plotly volta ao automático quando um dos lados é nulo: preencher só `x
+  mínimo` não muda o desenho. Preencha mínimo e máximo.
+
+O que o documento guarda é **só o que você mudou** — uma figura no padrão não
+ocupa espaço no `projeto.json`, e um padrão melhor pode chegar depois a quem
+nunca mexeu naquele campo. O que não é oferecido para o tipo é descartado ao
+carregar, então um `.json` editado à mão não deixa a figura torta. A etiqueta do bloco passa
 a valer como etiqueta de **figura** enquanto houver figura (é o que o `\ref` no
 texto mostra), embora o `.tex` continue saindo com a equação — a nota abaixo
 explica essa assimetria.
@@ -844,6 +884,7 @@ independentes, que dá para rodar uma de cada vez:
 ./web/testes/check-figura.py --conferir-motor   # classificação + os 12 desenhos
 ./web/testes/check-figura.py --conferir-folha   # gráfico no lugar da equação
 ./web/testes/check-figura.py --conferir-fluxo   # os dois painéis, do gerar ao remover
+./web/testes/check-figura.py --conferir-opcoes  # as configurações: padrão, efeito e F5
 ```
 
 O `--conferir-motor` abre `testes/motor.html`, que é sonda e não rota do editor:

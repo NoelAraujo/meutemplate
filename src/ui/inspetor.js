@@ -111,20 +111,31 @@ export function criarInspetor({
     });
   }
 
-  /** Grava a figura decidida pela ação e redesenha a folha e a caixa. */
+  /** O candidato do tipo escolhido: é dele que sai o padrão do `enforce1to1` e
+   *  o nome das variáveis dos campos de janela/domínio. */
+  function candidatoDaFigura(b, tipo) {
+    return cargasDaFigura.get(b.id)?.opcoes?.find((o) => o.id === tipo)?.candidate ?? null;
+  }
+
+  /** Grava a figura decidida pela ação e redesenha a folha — e a caixa, quando
+   *  a ação muda o que ela mostra (gerar, trocar de tipo, remover, altura). Uma
+   *  CONFIGURAÇÃO não remonta a caixa: os controles já mostram o que o usuário
+   *  acabou de mexer, e remontar tiraria o foco de quem alterna várias
+   *  caixinhas seguidas. */
   function aplicarAcaoDeFigura(b, acao) {
     const decisao = figuraDaAcao({
       acao: acao.acao,
       altura: acao.altura,
       tipo: tipoEscolhido(elInspetor),
       figura: b.dados.figura,
+      chave: acao.chave,
+      valor: acao.valor,
+      candidate: candidatoDaFigura(b, b.dados.figura?.tipo),
     });
     if (!decisao.mudou) return;
     st.checkpoint();
     st.updateDados(b.id, 'figura', decisao.figura);
-    // `inspetor: true` porque a caixa precisa voltar com o botão certo
-    // ("Gerar figura" vira "Trocar figura", e a altura aparece).
-    redesenhar({ inspetor: true });
+    redesenhar(decisao.repintar ? { inspetor: true } : undefined);
   }
 
   function urlSeguraImagem(caminho) {

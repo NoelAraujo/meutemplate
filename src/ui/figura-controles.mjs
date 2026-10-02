@@ -12,6 +12,7 @@
 // ============================================================================
 
 import { ALTURAS, ALTURA_PADRAO, normalizarFigura } from '../math/figuras.js';
+import { camposDoTipo, opcoesAlteradas, opcoesEfetivas } from '../math/figuras-opcoes.mjs';
 import { esc } from '../esc.js';
 
 /** Teto do cache de opções. Um documento longo não pode crescer sem fim. */
@@ -132,8 +133,49 @@ export function htmlDoControle({ figura = null, latex = '', carga = { estado: 'c
     + (atual ? '<button type="button" data-figura-act="remover">Remover figura</button>' : '')
     + '</div>'
     + sumiu
+    + (atual ? configuracoesHTML(atual, opcoes) : '')
     + `<div class="ajuda">${AJUDA_FINAL}</div>`,
   );
+}
+
+/**
+ * O bloco "Configurações da figura": os campos que o nuwell oferece para este
+ * tipo (ver `figuras-opcoes.mjs`), com o valor que está valendo agora.
+ *
+ * Fechado por padrão: são até nove controles, e o painel precisa continuar
+ * curto para quem só quer gerar a figura. Ele é montado a partir do candidato
+ * porque o padrão de um dos campos (`enforce1to1`) depende dele, e os campos
+ * numéricos ganham o nome da variável da equação.
+ */
+function configuracoesHTML(atual, opcoesDaCarga) {
+  const candidato = opcoesDaCarga.find((o) => o.id === atual.tipo)?.candidate ?? null;
+  const campos = camposDoTipo(atual.tipo, candidato);
+  if (!campos.length) return '';
+  const efetivas = opcoesEfetivas({ tipo: atual.tipo, candidate: candidato, opcoes: atual.opcoes });
+  const linhas = campos.map((campo) => {
+    const chave = esc(campo.chave);
+    if (campo.tipo === 'alternancia') {
+      return `<label class="figura-opcao"${campo.dica ? ` title="${esc(campo.dica)}"` : ''}>`
+        + `<input type="checkbox" data-figura-opcao="${chave}"`
+        + `${efetivas[campo.chave] ? ' checked' : ''}> ${esc(campo.label)}</label>`;
+    }
+    if (campo.tipo === 'paleta') {
+      const itens = campo.opcoes.map((p) => `<option value="${esc(p.valor)}"`
+        + `${p.valor === efetivas[campo.chave] ? ' selected' : ''}>${esc(p.label)}</option>`).join('');
+      return '<label class="figura-opcao-linha">'
+        + `<span class="campo-rotulo">${esc(campo.label)}</span>`
+        + `<select data-figura-opcao="${chave}">${itens}</select></label>`;
+    }
+    // Numérico: o valor MOSTRADO é o que o usuário digitou (o delta), e não o
+    // efetivo — vazio é "automático", e é isso que o campo tem de dizer.
+    const valor = atual.opcoes?.[campo.chave] ?? '';
+    return `<label class="figura-opcao-linha"${campo.dica ? ` title="${esc(campo.dica)}"` : ''}>`
+      + `<span class="campo-rotulo">${esc(campo.label)}</span>`
+      + `<input type="text" inputmode="decimal" data-figura-opcao="${chave}"`
+      + ` value="${esc(valor)}" placeholder="${esc(campo.placeholder || 'auto')}"></label>`;
+  });
+  return '<details class="figura-config"><summary>Configurações da figura</summary>'
+    + `<div class="figura-config-corpo">${linhas.join('')}</div></details>`;
 }
 
 function caixa(miolo) {
@@ -156,6 +198,17 @@ export function acaoDoEvento(evento) {
   if (evento?.type === 'change') {
     const seletorAltura = alvo?.closest?.('[data-figura-altura]');
     if (seletorAltura) return { acao: 'altura', altura: Number(seletorAltura.value) };
+    // Configuração da figura (grade, legenda, 1:1, paleta, janela/domínio).
+    // Só no `change` de propósito: um campo numérico disparando a cada tecla
+    // redesenha o gráfico a cada tecla.
+    const opcao = alvo?.closest?.('[data-figura-opcao]');
+    if (opcao) {
+      return {
+        acao: 'opcao',
+        chave: opcao.dataset.figuraOpcao,
+        valor: opcao.type === 'checkbox' ? opcao.checked : opcao.value,
+      };
+    }
   }
   return null;
 }
@@ -168,28 +221,54 @@ export function tipoEscolhido(raiz) {
 /**
  * Decide o efeito de uma ação sobre o bloco.
  *
- * Devolve `{ mudou, figura }`:
+ * Devolve `{ mudou, figura, repintar }`:
  *   `mudou: false`          nada a fazer (ex.: mudar a altura sem figura);
  *   `figura: undefined`     REMOVER a figura — `undefined` e não `null` de
  *                           propósito: `JSON.stringify` some com a chave, e o
  *                           documento salvo volta a ser o de um bloco comum;
- *   `figura: {tipo,altura}` gravar esta figura.
+ *   `figura: {tipo,…}`      gravar esta figura;
+ *   `repintar`              se o PAINEL precisa ser remontado. Uma configuração
+ *                           não precisa (os controles já mostram o que o usuário
+ *                           acabou de mexer) — e remontar tiraria o foco de quem
+ *                           está alternando várias caixinhas seguidas.
  *
  * Quem grava é o painel, com o `state` dele.
+ *
+ * @param {object} entrada
+ * @param {string} entrada.acao
+ * @param {object|null} [entrada.figura]  o `dados.figura` atual (cru)
+ * @param {string} [entrada.tipo]         tipo escolhido no `<select>` (ação aplicar)
+ * @param {number} [entrada.altura]
+ * @param {string} [entrada.chave]        chave da configuração (ação opcao)
+ * @param {*}      [entrada.valor]        valor dela
+ * @param {object|null} [entrada.candidate]  para o padrão do `enforce1to1`
  */
-export function figuraDaAcao({ acao, altura, tipo, figura }) {
+export function figuraDaAcao({ acao, altura, tipo, figura, chave, valor, candidate = null }) {
   const atual = normalizarFigura(figura);
-  if (acao === 'remover') return { mudou: !!atual, figura: undefined };
+  const semMudanca = { mudou: false, figura: undefined, repintar: false };
+  if (acao === 'remover') return { mudou: !!atual, figura: undefined, repintar: !!atual };
   if (acao === 'altura') {
-    if (!atual) return { mudou: false, figura: undefined };
+    if (!atual) return semMudanca;
     const nova = Number.isFinite(altura) ? altura : atual.altura;
-    return { mudou: true, figura: { tipo: atual.tipo, altura: nova } };
+    return { mudou: true, figura: { ...atual, altura: nova }, repintar: true };
+  }
+  if (acao === 'opcao') {
+    if (!atual || !chave) return semMudanca;
+    const mexidas = { ...atual.opcoes, [chave]: valor };
+    const delta = opcoesAlteradas({ tipo: atual.tipo, candidate, opcoes: mexidas });
+    return { mudou: true, figura: { ...atual, opcoes: delta }, repintar: false };
   }
   if (acao === 'aplicar') {
     const escolhido = String(tipo ?? '').trim();
-    if (!escolhido) return { mudou: false, figura: undefined };
-    if (atual && atual.tipo === escolhido) return { mudou: false, figura: undefined };
-    return { mudou: true, figura: { tipo: escolhido, altura: atual?.altura ?? ALTURA_PADRAO } };
+    if (!escolhido) return semMudanca;
+    if (atual && atual.tipo === escolhido) return semMudanca;
+    // Tipo novo, opções de volta ao padrão: as chaves de um tipo não valem para
+    // o outro, e `normalizarFigura` descartaria o resto de qualquer forma.
+    return {
+      mudou: true,
+      figura: { tipo: escolhido, altura: atual?.altura ?? ALTURA_PADRAO, opcoes: {} },
+      repintar: true,
+    };
   }
-  return { mudou: false, figura: undefined };
+  return semMudanca;
 }

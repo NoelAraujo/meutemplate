@@ -1,0 +1,273 @@
+// filepath: web/src/math/figuras-opcoes.test.mjs
+//
+// A tabela de configurações é DADO copiado do nuwell: o risco não é ela
+// "quebrar", é divergir do motor em silêncio (um campo que a UI mostra e o
+// motor ignora, um padrão trocado). Este teste prende as duas pontas:
+//
+//   * as chaves oferecidas são exatamente as que o motor lê em `settings`;
+//   * o padrão do `enforce1to1` segue o candidato (o defeito da integral);
+//   * o delta gravado no documento não guarda o que é padrão.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+
+import {
+  AUTO, CAMPOS, CAMPOS_POR_TIPO, PALETAS, camposDoTipo, candidatoPedeEscalaIgual,
+  normalizarOpcoes, opcoesAlteradas, opcoesEfetivas, paletaValida,
+} from './figuras-opcoes.mjs';
+
+const AQUI = dirname(fileURLToPath(import.meta.url));
+const RAIZ = join(AQUI, '..', '..');
+
+/** Os tipos que o nosso registry registra (os que podem virar figura). */
+const TIPOS = [
+  'explicit_2d', 'polar', 'surface_3d', 'surface_3d_pm', 'contour_map',
+  'parametric_2d', 'parametric_3d', 'parametric_surface_3d', 'linear_constraint',
+  'vector_field_2d', 'vector_field_3d', 'ode_1st', 'ode_2nd', 'pde_heat',
+  'definite_integral', 'indefinite_integral',
+];
+
+// ---------------------------------------------------------------------------
+// O contrato com o MOTOR
+// ---------------------------------------------------------------------------
+
+test('toda chave oferecida é lida pelo motor (settings.<chave>)', () => {
+  // Varre a árvore vendorizada procurando `settings.<chave>`: se a UI mostra um
+  // campo que o motor nunca lê, é o "digitei e não mudou nada".
+  const fontes = [
+    'vendor/nuwell-plot/origem/lib/math/math-engine/plot-engine-core.js',
+    'vendor/nuwell-plot/origem/lib/math/math-engine/plots/basic-plots.js',
+    'vendor/nuwell-plot/origem/lib/math/math-engine/plots/vector-plots.js',
+    'vendor/nuwell-plot/origem/lib/math/math-engine/plots/pde-plots.js',
+    'vendor/nuwell-plot/origem/lib/math/math-engine/plots/integral-plots.js',
+  ].map((rel) => readFileSync(join(RAIZ, rel), 'utf8')).join('\n');
+  for (const chave of Object.keys(CAMPOS)) {
+    if (chave === 'palette') {
+      assert.match(fontes, /settings\.palette/, 'o motor tem de ler settings.palette');
+      continue;
+    }
+    assert.ok(new RegExp(`settings\\.${chave}\\b`).test(fontes),
+      `o motor não lê settings.${chave} — não ofereça esse campo`);
+  }
+});
+
+test('toda chave de CAMPOS_POR_TIPO existe em CAMPOS', () => {
+  for (const [tipo, chaves] of Object.entries(CAMPOS_POR_TIPO)) {
+    for (const chave of chaves) {
+      assert.ok(CAMPOS[chave], `${tipo}: chave desconhecida ${chave}`);
+    }
+  }
+});
+
+test('todo tipo registrado tem campos, e nenhum fica com lista vazia', () => {
+  for (const tipo of TIPOS) {
+    const campos = camposDoTipo(tipo, null);
+    assert.ok(campos.length > 0, `${tipo} ficou sem nenhuma configuração`);
+  }
+});
+
+test('tipo fora do mapa recebe TODOS os campos (como no nuwell)', () => {
+  const campos = camposDoTipo('linear_constraint', null).map((c) => c.chave);
+  for (const chave of Object.keys(CAMPOS)) {
+    assert.ok(campos.includes(chave), `faltou ${chave} no tipo fora do mapa`);
+  }
+});
+
+test('showTitle NÃO é oferecido: o motor não lê, e aqui a equação é a legenda', () => {
+  for (const tipo of TIPOS) {
+    assert.ok(!camposDoTipo(tipo, null).some((c) => c.chave === 'showTitle'),
+      `${tipo} ofereceu showTitle`);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// O padrão do enforce1to1 (o defeito da integral)
+// ---------------------------------------------------------------------------
+
+test('a integral definida NÃO força 1:1 por padrão', () => {
+  // Forçar 1:1 num `\int_0^1 x^2 dx` estoura o X para caber a altura e a curva
+  // vira um risco no centro — foi o defeito relatado na figura da integral.
+  const campos = camposDoTipo('definite_integral', { type: 'definite_integral', indepVar: 'x' });
+  const um = campos.find((c) => c.chave === 'enforce1to1');
+  assert.equal(um.padrao, false);
+  assert.equal(opcoesEfetivas({ tipo: 'definite_integral' }).enforce1to1, false);
+});
+
+test('função explícita também não; cônica e 3D sim (a política do nuwell)', () => {
+  assert.equal(opcoesEfetivas({ tipo: 'explicit_2d' }).enforce1to1, false);
+  assert.equal(opcoesEfetivas({ tipo: 'polar' }).enforce1to1, false);
+  assert.equal(opcoesEfetivas({ tipo: 'surface_3d' }).enforce1to1, true);
+  assert.equal(opcoesEfetivas({ tipo: 'contour_map' }).enforce1to1, true);
+  assert.equal(opcoesEfetivas({ tipo: 'pde_heat' }).enforce1to1, true);
+  assert.equal(opcoesEfetivas({ tipo: 'parametric_2d' }).enforce1to1, true);
+  assert.equal(opcoesEfetivas({ tipo: 'vector_field_2d' }).enforce1to1, false);
+});
+
+test('candidato com equalScale: true vence o tipo', () => {
+  // É como o solver de cônicas do nuwell pede escala igual.
+  assert.equal(candidatoPedeEscalaIgual({ type: 'line_2d', equalScale: true }), true);
+  assert.equal(candidatoPedeEscalaIgual({ type: 'line_2d' }), false);
+  assert.equal(candidatoPedeEscalaIgual(null), false);
+  assert.equal(opcoesEfetivas({ tipo: 'explicit_2d', candidate: { type: 'line_2d', equalScale: true } })
+    .enforce1to1, true);
+});
+
+test('o que o usuário escolheu vence o padrão do tipo', () => {
+  assert.equal(opcoesEfetivas({ tipo: 'surface_3d', opcoes: { enforce1to1: false } }).enforce1to1, false);
+  assert.equal(opcoesEfetivas({ tipo: 'definite_integral', opcoes: { enforce1to1: true } }).enforce1to1, true);
+});
+
+test('o enforce1to1 do PADRÃO vale mesmo quando o tipo não mostra o campo', () => {
+  // `contour_map` e `pde_heat` não oferecem o campo e são 1:1 por natureza: o
+  // padrão tem de chegar ao motor de qualquer jeito.
+  assert.ok(!camposDoTipo('contour_map', null).some((c) => c.chave === 'enforce1to1'));
+  assert.equal(opcoesEfetivas({ tipo: 'contour_map' }).enforce1to1, true);
+});
+
+// ---------------------------------------------------------------------------
+// O 3D troca o rótulo
+// ---------------------------------------------------------------------------
+
+test('em 3D o rótulo do 1:1 fala em 1:1:1 (esfera redonda)', () => {
+  const campo = camposDoTipo('surface_3d', null).find((c) => c.chave === 'enforce1to1');
+  assert.match(campo.label, /1:1:1/);
+  assert.match(campo.label, /esfera redonda/);
+  const plano = camposDoTipo('explicit_2d', null).find((c) => c.chave === 'enforce1to1');
+  assert.equal(plano.label, 'Manter Proporção 1:1 dos Eixos');
+});
+
+// ---------------------------------------------------------------------------
+// Janela (enquadrar) x domínio (recortar)
+// ---------------------------------------------------------------------------
+
+test('2D ganha os quatro campos de JANELA, com o nome da variável', () => {
+  const campos = camposDoTipo('definite_integral', { type: 'definite_integral', indepVar: 'x' });
+  const numericos = campos.filter((c) => c.tipo === 'numero');
+  assert.deepEqual(numericos.map((c) => c.chave),
+    ['windowXMin', 'windowXMax', 'windowYMin', 'windowYMax']);
+  assert.ok(numericos.every((c) => c.semantics === 'window'));
+  assert.equal(numericos[0].label, 'x mínimo');
+  assert.equal(numericos[0].placeholder, AUTO);
+});
+
+test('superfície ganha os campos de DOMÍNIO da malha, com u/v do candidato', () => {
+  const campos = camposDoTipo('surface_3d', { vars: ['u', 'v'] });
+  const numericos = campos.filter((c) => c.tipo === 'numero');
+  assert.deepEqual(numericos.map((c) => c.chave),
+    ['domainXMin', 'domainXMax', 'domainYMin', 'domainYMax']);
+  assert.ok(numericos.every((c) => c.semantics === 'domain'));
+  assert.equal(numericos[0].label, 'u mínimo');
+  assert.equal(numericos[2].label, 'v mínimo');
+});
+
+test('o campo vetorial 3D ganha também o par de Z', () => {
+  const chaves = camposDoTipo('vector_field_3d', { vars: ['x', 'y', 'z'] })
+    .filter((c) => c.tipo === 'numero').map((c) => c.chave);
+  assert.deepEqual(chaves,
+    ['domainXMin', 'domainXMax', 'domainYMin', 'domainYMax', 'domainZMin', 'domainZMax']);
+});
+
+test('quem não é janela nem malha não ganha campo numérico', () => {
+  // Ex.: a restrição linear é janela (está em WINDOW_2D), mas a polar também é;
+  // quem não está em nenhum dos dois conjuntos fica sem numéricos.
+  const semNumericos = TIPOS.filter((t) => camposDoTipo(t, null).every((c) => c.tipo !== 'numero'));
+  assert.deepEqual(semNumericos, []);
+});
+
+// ---------------------------------------------------------------------------
+// O que vai para o motor e o que vai para o documento
+// ---------------------------------------------------------------------------
+
+test('opcoesEfetivas: todo campo oferecido sai com valor definido', () => {
+  for (const tipo of TIPOS) {
+    const efetivas = opcoesEfetivas({ tipo, candidate: { vars: ['x', 'y'] } });
+    for (const campo of camposDoTipo(tipo, { vars: ['x', 'y'] })) {
+      if (campo.tipo === 'numero') continue;
+      assert.notEqual(efetivas[campo.chave], undefined,
+        `${tipo}: ${campo.chave} saiu indefinido para o motor`);
+    }
+  }
+});
+
+test('campo numérico vazio não entra (vazio é "automático", quem decide é o motor)', () => {
+  const efetivas = opcoesEfetivas({ tipo: 'definite_integral', opcoes: { windowXMin: '' } });
+  assert.ok(!('windowXMin' in efetivas));
+  const comValor = opcoesEfetivas({ tipo: 'definite_integral', opcoes: { windowXMin: '-2' } });
+  assert.equal(comValor.windowXMin, '-2');
+});
+
+test('opcoesAlteradas guarda só o que difere do padrão', () => {
+  // Nada mexido: delta vazio.
+  assert.deepEqual(opcoesAlteradas({ tipo: 'explicit_2d', opcoes: {} }), {});
+  // Mexido: só a chave mexida.
+  assert.deepEqual(
+    opcoesAlteradas({ tipo: 'explicit_2d', opcoes: { showGrid: false, showLegend: true } }),
+    { showGrid: false });
+  // Igual ao padrão do TIPO (e não ao global): `enforce1to1: true` numa
+  // superfície é padrão, então não vai para o documento.
+  assert.deepEqual(opcoesAlteradas({ tipo: 'surface_3d', opcoes: { enforce1to1: true } }), {});
+  // E na integral o mesmo `true` É alteração (lá o padrão é desligado).
+  assert.deepEqual(opcoesAlteradas({ tipo: 'definite_integral', opcoes: { enforce1to1: true } }),
+    { enforce1to1: true });
+  // Número preenchido entra; vazio não.
+  assert.deepEqual(opcoesAlteradas({ tipo: 'definite_integral', opcoes: { windowXMin: ' 2 ', windowXMax: '' } }),
+    { windowXMin: '2' });
+});
+
+test('volta-e-volta: o delta guardado reconstrói as efetivas', () => {
+  const escolhidas = { showGrid: false, showLegend: false, enforce1to1: true, windowXMin: '-3' };
+  const delta = opcoesAlteradas({ tipo: 'definite_integral', opcoes: escolhidas });
+  const efetivas = opcoesEfetivas({ tipo: 'definite_integral', opcoes: delta });
+  for (const [chave, valor] of Object.entries(escolhidas)) {
+    assert.equal(efetivas[chave], valor, `${chave} não voltou`);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Saneamento e paletas
+// ---------------------------------------------------------------------------
+
+test('normalizarOpcoes: descarta o que o TIPO não oferece, e converte número', () => {
+  // A superfície usa `domain*` (recorte) e não `window*` (enquadrar), não tem
+  // legenda, e tem paleta.
+  const limpo = normalizarOpcoes('surface_3d', {
+    showGrid: false,          // fica
+    domainYMax: 5,            // fica, virando texto
+    windowXMin: '3',          // a superfície não tem janela
+    showLegend: true,         // a superfície não oferece legenda
+    showTitle: true,          // ninguém oferece (o motor não lê)
+    paletteInvalida: 'x',     // chave desconhecida
+  });
+  assert.deepEqual(limpo, { showGrid: false, domainYMax: '5' });
+});
+
+test('normalizarOpcoes: valor com tipo errado não entra', () => {
+  assert.deepEqual(normalizarOpcoes('explicit_2d', {
+    showGrid: 'sim',          // alternância exige booleano
+    enforce1to1: 1,           // idem
+  }), {});
+  assert.deepEqual(normalizarOpcoes('surface_3d', { palette: 42 }), {});
+});
+
+test('normalizarOpcoes: paleta só entra se for oferecida', () => {
+  assert.deepEqual(normalizarOpcoes('surface_3d', { palette: 'viridis' }), { palette: 'viridis' });
+  assert.deepEqual(normalizarOpcoes('surface_3d', { palette: 'turbo' }), {});
+  assert.deepEqual(normalizarOpcoes('surface_3d', { palette: 'viridis_reversed' }),
+    { palette: 'viridis_reversed' });
+});
+
+test('normalizarOpcoes: número vira texto, e lixo não entra', () => {
+  assert.deepEqual(normalizarOpcoes('definite_integral', { windowXMin: -2, windowXMax: 'abc' }),
+    { windowXMin: '-2' });
+});
+
+test('paletaValida cobre a lista do nuwell', () => {
+  assert.ok(PALETAS.length >= 20, 'a lista de paletas veio curta demais');
+  for (const p of PALETAS) {
+    assert.ok(paletaValida(p.valor), `${p.valor} devia ser válida`);
+    assert.ok(p.label && p.label !== p.valor, `${p.valor} ficou sem rótulo`);
+  }
+  assert.ok(!paletaValida('turbo'));
+});

@@ -20,6 +20,7 @@
 // ============================================================================
 
 import { esc } from '../esc.js';
+import { normalizarOpcoes } from './figuras-opcoes.mjs';
 
 // ---------------------------------------------------------------------------
 // O campo `dados.figura`
@@ -41,11 +42,20 @@ const ALTURA_MAX = 160;
  *
  * Um `tipo` vazio é tratado como ausente: sem tipo não há o que desenhar, e
  * deixar passar faria o satélite pedir um candidato que não existe.
+ *
+ * `opcoes` guarda só o que o usuário MEXEU nas configurações (ver
+ * `figuras-opcoes.mjs`); o que é padrão do tipo não vai para o documento. Aqui
+ * ele é saneado contra o tipo: chave que o tipo não conhece, ou valor com o
+ * tipo errado, cai fora em vez de virar figura torta.
  */
 export function normalizarFigura(figura) {
   const tipo = String(figura?.tipo ?? '').trim();
   if (!tipo) return null;
-  return { tipo, altura: alturaValida(figura?.altura) };
+  return {
+    tipo,
+    altura: alturaValida(figura?.altura),
+    opcoes: normalizarOpcoes(tipo, figura?.opcoes),
+  };
 }
 
 /** Altura em mm, dentro dos limites. Valor ausente/ inválido cai no padrão. */
@@ -62,10 +72,22 @@ export function alturaValida(valor) {
  *
  * O `id` entra porque dois blocos com a mesma equação e o mesmo tipo têm a
  * mesma figura, mas o nó vivo não pode ser compartilhado por dois quadros.
+ * As `opcoes` entram porque mexer numa configuração (desligar a grade, trocar a
+ * paleta) muda o desenho sem mexer em nada mais.
  */
-export function assinaturaDoQuadro({ id, tipo, tex, altura, tema }) {
+export function assinaturaDoQuadro({ id, tipo, tex, altura, tema, opcoes }) {
   const a = alturaValida(altura);
-  return [id ?? '', tipo ?? '', a, tema ?? 'light', String(tex ?? '').trim()].join('\u0001');
+  return [id ?? '', tipo ?? '', a, tema ?? 'light', String(tex ?? '').trim(),
+    assinaturaDasOpcoes(opcoes)].join('\u0001');
+}
+
+/** As opções em texto estável (chave ordenada): a mesma figura, a mesma
+ *  assinatura, independentemente da ordem em que as chaves foram gravadas. */
+function assinaturaDasOpcoes(opcoes) {
+  if (!opcoes || typeof opcoes !== 'object') return '';
+  return Object.keys(opcoes).sort()
+    .map((chave) => `${chave}=${String(opcoes[chave])}`)
+    .join('&');
 }
 
 /**

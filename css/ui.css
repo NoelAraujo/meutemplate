@@ -695,6 +695,38 @@ li.sortable-fallback .acoes, li.sortable-fallback .marca { display: none; }
 /* O tipo guardado deixou de servir (a equação mudou): é aviso, não erro. */
 .figura-campo .ajuda-aviso { color: var(--ui-acento); }
 
+/* As configurações da figura (grade, legenda, 1:1, paleta, janela/domínio).
+   Fechadas por padrão: são até nove controles, e o painel precisa continuar
+   curto para quem só quer gerar a figura. */
+.figura-config {
+  margin-top: 4px;
+  border: 1px solid var(--ui-linha);
+  border-radius: var(--ui-raio);
+  background: var(--ui-painel-2);
+}
+.figura-config > summary {
+  padding: 6px 8px; cursor: pointer;
+  font-size: var(--ui-fonte-rotulo); text-transform: uppercase;
+  letter-spacing: .07em; font-weight: 700; color: var(--ui-suave);
+}
+.figura-config > summary:hover { color: var(--ui-acento); }
+.figura-config[open] > summary { border-bottom: 1px solid var(--ui-linha); }
+.figura-config-corpo { display: grid; gap: 6px; padding: 8px; }
+/* Caixinha e rótulo na mesma linha: são opções de ligar/desligar, e uma por
+   linha faria a lista parecer três vezes maior do que é. */
+.figura-opcao {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 12px; color: var(--ui-texto); cursor: pointer;
+}
+.figura-opcao input { margin: 0; accent-color: var(--ui-acento); }
+.figura-opcao-linha { display: grid; gap: 3px; }
+.figura-opcao-linha .campo-rotulo {
+  font-size: var(--ui-fonte-rotulo); text-transform: uppercase;
+  letter-spacing: .07em; font-weight: 700; color: var(--ui-suave);
+}
+.figura-opcao-linha select,
+.figura-opcao-linha input { width: 100%; }
+
 /* A caixa no painel flutuante fica entre a barra de botões e o campo. */
 .mat-figura {
   margin-bottom: 6px; padding: 6px;

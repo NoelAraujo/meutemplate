@@ -61,11 +61,21 @@ test('normalizarFigura: tipo válido ganha a altura padrão', () => {
   assert.deepEqual(normalizarFigura({ tipo: 'explicit_2d' }), {
     tipo: 'explicit_2d',
     altura: ALTURA_PADRAO,
+    opcoes: {},
   });
   assert.deepEqual(normalizarFigura({ tipo: 'polar', altura: 70 }), {
     tipo: 'polar',
     altura: 70,
+    opcoes: {},
   });
+});
+
+test('normalizarFigura: as opções são saneadas contra o tipo', () => {
+  // `windowXMin` é campo da reta (janela); `palette` NÃO é (só 3D/contorno).
+  assert.deepEqual(
+    normalizarFigura({ tipo: 'explicit_2d', opcoes: { showGrid: false, windowXMin: -2, palette: 'viridis' } }),
+    { tipo: 'explicit_2d', altura: ALTURA_PADRAO, opcoes: { showGrid: false, windowXMin: '-2' } });
+  assert.deepEqual(normalizarFigura({ tipo: 'surface_3d', opcoes: 'lixo' }).opcoes, {});
 });
 
 test('alturaValida: prende entre 20 e 160 mm e cai no padrão com lixo', () => {
@@ -107,6 +117,13 @@ test('assinaturaDoQuadro: muda com tipo, tex, altura e tema; estável no resto',
   assert.notEqual(assinaturaDoQuadro({ ...base, altura: 70 }), assinatura);
   assert.notEqual(assinaturaDoQuadro({ ...base, tema: 'dark' }), assinatura);
   assert.notEqual(assinaturaDoQuadro({ ...base, id: 'b2' }), assinatura);
+  // Mexer numa CONFIGURAÇÃO muda o desenho, então muda a assinatura.
+  assert.notEqual(assinaturaDoQuadro({ ...base, opcoes: { showGrid: false } }), assinatura);
+  // E a ordem das chaves não pode mudar a assinatura (senão o nó vivo seria
+  // redesenhado à toa depois de um documento recarregado).
+  assert.equal(
+    assinaturaDoQuadro({ ...base, opcoes: { showGrid: false, showLegend: true } }),
+    assinaturaDoQuadro({ ...base, opcoes: { showLegend: true, showGrid: false } }));
   // Espaço em volta do LaTeX não é mudança.
   assert.equal(assinaturaDoQuadro({ ...base, tex: '  r = 2  ' }), assinatura);
   // Altura inválida cai no padrão: 60 e "lixo" assinam igual.

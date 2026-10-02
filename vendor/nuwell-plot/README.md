@@ -72,6 +72,7 @@ refaça-as.
 | Desenho | `./web/testes/check-figura.py --conferir-motor` | Os 12 tipos desenham SVG no Chromium, sem erro de console |
 | Folha | `./web/testes/check-figura.py --conferir-folha` | O gráfico toma o lugar da equação e a equação vira a legenda |
 | Fluxo | `./web/testes/check-figura.py --conferir-fluxo` | Painel direito e painel flutuante geram, trocam a altura, removem; o F5 traz de volta |
+| Configurações | `./web/testes/check-figura.py --conferir-opcoes` | A integral nasce sem 1:1, ligar o 1:1 vira `scaleanchor`, desligar a legenda tira a legenda, a janela chega ao Plotly, o F5 traz tudo |
 
 Medições registradas (Chromium headless, `--use-gl=swiftshader`):
 
@@ -83,6 +84,25 @@ Medições registradas (Chromium headless, `--use-gl=swiftshader`):
   `analyzeMathInput` e mesmo assim tem candidato (`pde_heat` — caminho
   estrutural próprio). Por isso a UI decide pela **lista do registry**, nunca
   pelo booleano `plotable`.
+
+## O que veio do nuwell e NÃO está nesta árvore
+
+A **tabela de configurações da figura** (grade, legenda, proporção 1:1, paleta,
+janela e recorte da malha) não é motor: no nuwell ela mora na UI, em
+`src/components/overlays/shared/figureConfig/figureConfigSchemas.ts`, junto com o
+modal React e as chaves de i18n. Ela foi espelhada — e não copiada — em
+`web/src/math/figuras-opcoes.mjs`, com duas traduções:
+
+* o `showTitle` ficou de fora (é campo exclusivo do overlay no nuwell, e aqui a
+  equação é a legenda — o motor também não lê `settings.showTitle`);
+* os ids de tipo seguem o registry do editor (`ode_1st`/`ode_2nd` no lugar de
+  `ode_1st_order`/`ode_2nd_order`).
+
+A política do padrão do `enforce1to1` veio de
+`src/lib/math/overlays/plot/candidateAspect.ts`. É ela que explica por que uma
+integral nasce SEM escala 1:1 e uma superfície nasce com — e é o teste
+`figuras-opcoes.test.mjs` que prende as duas pontas (a chave oferecida é lida
+pelo motor; o padrão segue o candidato).
 
 ## Licenças
 

@@ -519,6 +519,175 @@ def conferir_fluxo(porta: int) -> list[str]:
     return problemas
 
 
+# ---------------------------------------------------------------------------
+# Frente 4: as configurações da figura (importadas do nuwell)
+# ---------------------------------------------------------------------------
+# Uma integral definida, que é o caso que o usuário pegou: o padrão do nuwell
+# para ela é SEM escala 1:1 (forçar 1:1 estoura o X para caber a altura e a
+# curva vira um risco no centro).
+DOC_DAS_OPCOES = {
+    'blocks': [
+        {'id': 'eq-int', 'tipo': 'equacao', 'coluna': 'texto',
+         'dados': {'latex': '\\int_0^1 x^3 - 2x + 1\\,dx', 'numerada': 'nao', 'etiqueta': '',
+                   'figura': {'tipo': 'definite_integral', 'altura': 60}}},
+    ],
+    'literal': False,
+    'nocite': False,
+}
+
+# Lê o que o Plotly REALMENTE desenhou: `_fullLayout` é o layout resolvido.
+MEDIR_OPCOES = """() => {
+    const gd = document.querySelector('#paginas .equacao-plot .plot-vivo');
+    const fl = gd && gd._fullLayout;
+    const caixa = document.querySelector('#inspetor [data-figura-caixa]');
+    return {
+        temPlot: !!fl,
+        scaleanchor: fl?.xaxis?.scaleanchor ?? null,
+        aspectoY: fl?.yaxis?.scaleanchor ?? null,
+        rangeX: fl?.xaxis?.range ? [+fl.xaxis.range[0].toFixed(3), +fl.xaxis.range[1].toFixed(3)] : null,
+        temLegenda: !!gd?.querySelector('.legend'),
+        temGrade: !!gd?.querySelector('.ygrid'),
+        // O bloco de configurações do painel, com os campos do tipo.
+        temConfig: !!caixa?.querySelector('.figura-config'),
+        campos: [...(caixa?.querySelectorAll('[data-figura-opcao]') ?? [])]
+            .map((el) => el.dataset.figuraOpcao),
+        marcados: [...(caixa?.querySelectorAll('input[type=checkbox][data-figura-opcao]') ?? [])]
+            .filter((el) => el.checked).map((el) => el.dataset.figuraOpcao),
+    };
+}"""
+
+
+def conferir_opcoes(porta: int) -> list[str]:
+    """As configurações da figura: padrão certo, efeito no desenho e persistência."""
+    import os
+
+    from playwright.sync_api import sync_playwright
+
+    chrome = os.environ.get('CHROME', CHROME_PADRAO)
+    problemas: list[str] = []
+
+    def esperar(pg, expressao: str, onde: str) -> None:
+        """Espera o satélite redesenhar (ele desenha em rAF, e é assíncrono)."""
+        try:
+            pg.wait_for_function(expressao, timeout=20000)
+        except Exception:
+            problemas.append(f'{onde}: o desenho não chegou ao estado esperado')
+
+    with sync_playwright() as p:
+        navegador = p.chromium.launch(executable_path=chrome, args=FLAGS)
+        pg = navegador.new_page(viewport={'width': 1500, 'height': 1200})
+        eventos: list[str] = []
+        pg.on('pageerror', lambda e: eventos.append(f'pageerror: {e}'))
+        pg.on('console', lambda m: eventos.append(f'console.{m.type}: {m.text}')
+              if m.type == 'error' else None)
+
+        pg.goto(f'http://127.0.0.1:{porta}/', wait_until='networkidle')
+        pg.evaluate('localStorage.clear()')
+        pg.evaluate('(doc) => localStorage.setItem("artbook-doc-v2", JSON.stringify(doc))',
+                    DOC_DAS_OPCOES)
+        pg.reload(wait_until='networkidle')
+        pg.wait_for_selector('#paginas .equacao-figura .plot-vivo .main-svg', timeout=60000)
+        pg.wait_for_timeout(400)
+
+        # --- 1. o padrão do nuwell: integral SEM 1:1 -------------------------
+        inicial = pg.evaluate(MEDIR_OPCOES)
+        if not inicial['temPlot']:
+            problemas.append('não achei o layout do Plotly para medir (._fullLayout)')
+            return problemas
+        if inicial['scaleanchor'] == 'y':
+            problemas.append(
+                'a integral nasceu com escala 1:1 FORÇADA (xaxis.scaleanchor="y"): é o '
+                'defeito relatado — o padrão do nuwell para integral é desligado')
+        if not inicial['temLegenda']:
+            problemas.append('a legenda devia estar desenhada por padrão')
+        if not inicial['temGrade']:
+            problemas.append('a grade devia estar desenhada por padrão')
+
+        # --- 2. o painel oferece os campos do TIPO ---------------------------
+        if not inicial['temConfig']:
+            problemas.append('o painel não mostrou o bloco "Configurações da figura"')
+            return problemas
+        esperados = {'showGrid', 'showAxisLabels', 'showLegend', 'enforce1to1',
+                     'windowXMin', 'windowXMax', 'windowYMin', 'windowYMax'}
+        faltando = esperados - set(inicial['campos'])
+        if faltando:
+            problemas.append(f'faltaram campos de configuração na integral: {sorted(faltando)}')
+        if 'palette' in inicial['campos']:
+            problemas.append('a integral não tem escala de cores — palette não devia aparecer')
+        if 'enforce1to1' in inicial['marcados']:
+            problemas.append('a caixinha do 1:1 devia estar DESMARCADA na integral')
+
+        pg.click('#inspetor .figura-config > summary')
+        pg.wait_for_timeout(200)
+
+        # --- 3. desligar a legenda muda o desenho ---------------------------
+        pg.click('#inspetor [data-figura-opcao="showLegend"]')
+        esperar(pg, "() => !document.querySelector('#paginas .plot-vivo .legend')",
+                'desligar a legenda')
+        guardado = pg.evaluate('() => JSON.parse(localStorage.getItem("artbook-doc-v2"))'
+                               '.blocks[0].dados.figura')
+        if guardado.get('opcoes') != {'showLegend': False}:
+            problemas.append(f'o documento devia guardar só o delta, guardou '
+                             f'{guardado.get("opcoes")}')
+
+        # --- 4. ligar o 1:1 muda o layout do Plotly --------------------------
+        pg.click('#inspetor [data-figura-opcao="enforce1to1"]')
+        esperar(pg,
+                "() => document.querySelector('#paginas .plot-vivo')"
+                "?._fullLayout?.xaxis?.scaleanchor === 'y'",
+                'ligar o 1:1')
+        ligado = pg.evaluate(MEDIR_OPCOES)
+        if ligado['scaleanchor'] != 'y':
+            problemas.append('com o 1:1 ligado o eixo tinha de ter scaleanchor="y"')
+        if not ligado['temGrade']:
+            problemas.append('desligar a legenda não podia desligar a grade')
+
+        # --- 5. a janela chega ao motor --------------------------------------
+        # O PAR completo: o motor manda `null` no lado vazio, e o Plotly volta ao
+        # automático quando um dos lados é nulo — preencher só um lado não muda
+        # nada. (É o mesmo que o schema do nuwell documenta para o domínio.)
+        for campo, valor in (('windowXMin', '-2'), ('windowXMax', '3')):
+            pg.fill(f'#inspetor [data-figura-opcao="{campo}"]', valor)
+            pg.eval_on_selector(f'#inspetor [data-figura-opcao="{campo}"]',
+                                "el => el.dispatchEvent(new Event('change', { bubbles: true }))")
+        esperar(pg,
+                "() => { const f = document.querySelector('#paginas .plot-vivo')?._fullLayout;"
+                " return !!f?.xaxis?.range && Math.abs(f.xaxis.range[0] + 2) < 0.01"
+                " && Math.abs(f.xaxis.range[1] - 3) < 0.01; }",
+                'janela x = [-2, 3]')
+        comJanela = pg.evaluate(MEDIR_OPCOES)
+        if not comJanela['rangeX'] or abs(comJanela['rangeX'][0] + 2) > 0.01 \
+                or abs(comJanela['rangeX'][1] - 3) > 0.01:
+            problemas.append(f'a janela não foi aplicada: rangeX={comJanela["rangeX"]}')
+        if comJanela['temLegenda']:
+            problemas.append('a legenda voltou sozinha depois de mexer na janela')
+
+        # --- 6. F5: as configurações voltam -------------------------------
+        pg.reload(wait_until='networkidle')
+        pg.wait_for_selector('#paginas .equacao-figura .plot-vivo .main-svg', timeout=60000)
+        pg.wait_for_timeout(400)
+        depois = pg.evaluate(MEDIR_OPCOES)
+        if depois['scaleanchor'] != 'y':
+            problemas.append('depois do F5 o 1:1 não voltou')
+        if depois['temLegenda']:
+            problemas.append('depois do F5 a legenda voltou (o delta se perdeu)')
+        if not depois['rangeX'] or abs(depois['rangeX'][0] + 2) > 0.01 \
+                or abs(depois['rangeX'][1] - 3) > 0.01:
+            problemas.append(f'depois do F5 a janela se perdeu: {depois["rangeX"]}')
+
+        navegador.close()
+
+    for evento in eventos:
+        problemas.append(f'evento inesperado: {evento}')
+
+    if not problemas:
+        print('check-figura.py: opções OK — a integral nasce SEM 1:1, o painel oferece os '
+              'campos do tipo, ligar o 1:1 vira scaleanchor, desligar a legenda tira a '
+              'legenda, a janela x chega ao Plotly e o F5 traz tudo; o documento guarda '
+              'só o delta.')
+    return problemas
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description='Prova as figuras Plotly no navegador.')
     ap.add_argument('--porta', type=int, default=8803)
@@ -529,10 +698,14 @@ def main() -> int:
                          'lugar da equação e a equação na legenda')
     ap.add_argument('--conferir-fluxo', action='store_true',
                     help='gera a figura pelo painel do editor e confere a folha')
+    ap.add_argument('--conferir-opcoes', action='store_true',
+                    help='as configurações da figura: padrão do tipo, efeito no desenho e persistência')
     args = ap.parse_args()
 
-    if not (args.conferir_motor or args.conferir_folha or args.conferir_fluxo):
-        ap.error('use --conferir-motor, --conferir-folha e/ou --conferir-fluxo')
+    if not (args.conferir_motor or args.conferir_folha or args.conferir_fluxo
+            or args.conferir_opcoes):
+        ap.error('use --conferir-motor, --conferir-folha, --conferir-fluxo e/ou '
+                 '--conferir-opcoes')
 
     servidor = subir_servidor(args.porta)
     try:
@@ -550,6 +723,14 @@ def main() -> int:
                 for p in problemas:
                     print(f'  - {p}')
                 return 1
+        if args.conferir_opcoes:
+            problemas = conferir_opcoes(args.porta)
+            if problemas:
+                print('CONFIGURAÇÕES DA FIGURA REPROVADAS:')
+                for p in problemas:
+                    print(f'  - {p}')
+                return 1
+
         if args.conferir_fluxo:
             problemas = conferir_fluxo(args.porta)
             if problemas:

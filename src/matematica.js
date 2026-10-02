@@ -188,12 +188,18 @@ export function criarEditorMatematico({ paginas, redesenhar, aoSelecionar }) {
       altura: acao.altura,
       tipo: tipoEscolhido(elFigura),
       figura: b.dados.figura,
+      chave: acao.chave,
+      valor: acao.valor,
+      candidate: cargaFigura.opcoes?.find((o) => o.id === b.dados.figura?.tipo)?.candidate ?? null,
     });
     if (!decisao.mudou) return;
     st.checkpoint();
     st.updateDados(b.id, 'figura', decisao.figura);
     redesenhar();
-    pintarFigura();
+    // Uma configuração não remonta a caixa (o controle já mostra o novo valor, e
+    // remontar tiraria o foco de quem alterna caixinhas); gerar, trocar de tipo,
+    // remover e mudar a altura remontam.
+    if (decisao.repintar) pintarFigura();
     // O painel direito mostra a MESMA figura: sem o aviso ele ficaria com o
     // botão velho ("Gerar figura" com a figura já na folha).
     avisarMudancaDeEquacao();
