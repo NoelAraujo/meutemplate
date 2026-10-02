@@ -10,93 +10,904 @@ WebSocket, sem persistência, é aceitável para os PCs se encontrarem. Os dados
 duráveis devem ficar nos próprios PCs. Este documento pede **um protótipo para
 validar Yjs**, não a migração completa do editor.
 
-O editor atual usa `src/state.js` para manter `doc.blocks` e salvar um snapshot
-em `localStorage`; `src/ui/persistencia.mjs` também salva `projeto.json` pelo
-`servidor/serve.py`. O texto é editado na folha em `src/editar.js`, convertido
-de volta para marcação e paginado por `src/app.js` e `src/paginar.js`. Figuras
-guardam um caminho `imagens/<nome>`; o upload atual passa por `src/app.js` e
-`servidor/serve.py`. Essas rotas não devem virar a fonte de verdade da sala
-colaborativa. Evite que o autosave de snapshots sobrescreva alterações remotas.
+O editor atual usa `src/state.js` para manter `doc.blocks` (IDs de bloco já são
+estáveis, gerados aleatoriamente) e salvar um snapshot em `localStorage` na
+chave `artbook-doc-v2` (via `salvar()`, chamado a cada renderização em
+`src/app.js`); `src/ui/persistencia.mjs` também salva `projeto.json` pelo
+`servidor/serve.py` com autosave de 1200 ms via `PUT /api/projetos/{id}`
+(com `If-Match`/revisão). O desfazer/refazer é por snapshot inteiro
+(`src/state.js`, pilha de 120) — simples, mas propenso a misturar entradas
+remotas no histórico se plugado ingenuamente. O texto é editado na folha em
+`src/editar.js` (contenteditable), convertido de volta para marcação por
+`paraMarcacao()` e paginado por `src/app.js` e `src/paginar.js`; **o
+texto-fonte guardado no estado é a marcação (`dados.texto`), não o HTML**. Um
+bloco pode aparecer fatiado em vários nós quando cruza páginas. Figuras guardam
+um caminho `imagens/<nome>`; o upload atual é `POST /api/imagens` (limite
+40 MB, nome = sha256) via `src/app.js` e `servidor/serve.py`. Essas rotas não
+devem virar a fonte de verdade da sala colaborativa. Evite que o autosave de
+snapshots sobrescreva alterações remotas — hoje o PUT grava o documento inteiro
+por cima, e a proteção por revisão só detecta corrida, não faz merge.
+
+Detalhes de infraestrutura relevantes: o projeto não tem `package.json` nem
+build — é ES modules nativos com imports relativos (`vendor/mathlive`,
+`vendor/sortable`), sem importmap; o `servidor/serve.py` é HTTP puro,
+escuta apenas em `127.0.0.1`, não tem suporte a WebSocket e não
+persiste sessão; não há IndexedDB, Service Worker nem pub-sub de documento. A
+suíte em `testes/check.sh` é Node + checks estáticos, mas existe
+`testes/retrato-app.py`, que executa o app num Chromium headless via Playwright
+— há como testar no navegador de verdade (ver "Laboratório de teste").
 
 ## Desenho proposto
 
 - Um `Y.Doc` por projeto/sala. Ordem dos blocos em estrutura compartilhada;
   texto editável em `Y.Text`, com IDs estáveis para os blocos. Transmitir
   alterações incrementais, nunca o `projeto.json` inteiro a cada tecla.
-- `y-indexeddb` guarda a cópia do documento em cada navegador. `y-webrtc`
-  conecta os participantes; um servidor de sinalização apenas ajuda a formar
-  a conexão, sem persistir conteúdo. O site ainda pode ser servido por HTTP.
+- O `Y.Text` de cada bloco espelha a **string de marcação** (`dados.texto`),
+  não o HTML renderizado; cada PC deriva o HTML localmente para exibição.
+  Evite regravar o `Y.Text` inteiro a cada tecla por causa do vaivém
+  DOM↔marcação — o binder deve aplicar só o delta.
+- `y-indexeddb` guarda a cópia do documento em cada navegador (será o
+  primeiro uso de IndexedDB no projeto). `y-webrtc` conecta os participantes;
+  um servidor de sinalização (processo separado do `serve.py`, por exemplo o
+  `y-webrtc-server` em outra porta) apenas ajuda a formar a conexão, sem
+  persistir conteúdo. Na rede local, o teste pode começar em `localhost`
+  (`serve.py` precisará escutar em `0.0.0.0` para dois PCs); atenção: fora de
+  `localhost` não há contexto seguro, e sem ele o `password` do provider não
+  funciona — HTTPS deixa de ser "acesso remoto" e vira pré-requisito do teste
+  em dois PCs (item 5), com a sinalização em WSS.
+- Conferir o MIME com que `serve.py` serve arquivos `.mjs` (depende do
+  `mimetypes` do sistema; se vier `application/octet-stream`, o navegador
+  recusa o módulo). Neste ambiente já está resolvido — o `mimetypes` do
+  Python 3.14 devolve `text/javascript` para `.mjs` —, mas isso é do sistema,
+  não do projeto: a lista `ROUTES` de `testes/check.sh` é a rede de segurança.
 - A paginação e o HTML continuam locais em cada PC. Presença e cursores são
-  estados temporários; o conteúdo do documento é persistido localmente.
+  estados temporários (`awareness` do y-webrtc basta para contar pares); o
+  conteúdo do documento é persistido localmente.
 - Figuras não entram como bytes no `Y.Doc`: ele guarda hash, nome/tipo e
   referência. Cada PC solicita o arquivo ausente a um par conectado, confere
   o hash e o salva em armazenamento local. A prévia pode usar uma URL de objeto;
-  a exportação precisa continuar capaz de montar `imagens/<nome>`.
+  a exportação precisa continuar capaz de montar `imagens/<nome>`. `y-webrtc`
+  sincroniza o documento; a transferência de arquivos precisa de um canal
+  próprio (por exemplo, uma biblioteca de transferência WebRTC).
+- Não há pub-sub de documento no app: para aplicar updates remotos, basta
+  atualizar o estado e chamar `renderizar()` diretamente, como as ações da UI
+  já fazem.
+
+## Esboço de API do módulo colaborativo
+
+Provável, não contratual — o protótipo pode divergir, mas mantenha os pontos
+de contato com o código existente. Módulo novo em `src/cola/`, carregado como
+ESM sem build, seguindo o estilo do projeto (nomes em português, eventos
+customizados `artbook:*` no `document`, como o `artbook:revista` existente).
+
+**Estrutura do `Y.Doc` por sala:**
+
+```
+meta      → Y.Map    { projetoId, versaoFormato }
+ordem     → Y.Array  [idBloco, ...]          (espelha a ordem de doc.blocks)
+blocos    → Y.Map    idBloco → Y.Map { tipo, dados: Y.Map { texto: Y.Text, ... } }
+```
+
+`doc.blocks` local continua sendo o que a UI renderiza; o `Y.Doc` é a fonte
+compartilhada a partir da qual o estado local é derivado.
+
+**`src/cola/sala.js` — ciclo de vida da sala**
+
+```js
+entrarNaSala({ projetoId, urlSinalizacao, sala? }) → Promise<Sala>
+  // sala: ler do mapa local `projetoId → { sala, senha }`; se não houver,
+  // sortear um ID aleatório e gravar (não derivar de projetoId — item 4).
+  // Cria Y.Doc, conecta WebrtcProvider +
+  // IndexeddbProvider (nome do banco: `artbook-cola-<projetoId>`) e hidrata
+  // doc.blocks quando o provider local estiver pronto.
+sairDaSala() → Promise<void>
+sala.modo → 'observando' | 'editando' | 'offline'
+```
+
+Eventos no `document`: `artbook:cola-conexao` (`{ estado, pares }`, com
+contagem vinda do `awareness` do y-webrtc), `artbook:cola-doc-pronto`
+(cópia local do y-indexeddb carregada — pré-requisito para editar sem
+reescrever o que veio do par), `artbook:cola-erro`.
+
+**`src/cola/doc.js` — ligação entre `Y.Doc` e `src/state.js`**
+
+```js
+ligarBloco(idBloco, campo = 'texto') → { obter() → string, inserir(delta) }
+  // binder por bloco: edição local aplica delta no Y.Text com
+  // transact(doc, origemLocal); observador do Y.Text aplica alterações
+  // remotas em dados[campo] e dispara renderizar() (debounce, como app.js).
+const origemLocal = 'artbook-cola'  // tag de origem: dentro do observer,
+  // ignora updates com essa origem para não reenviar em ciclo nem poluir
+  // o undo/redo (que continua snapshot inteiro por ora).
+aplicarRemotas() → void  // chamado pelo observer: Y.Doc → state.doc.blocks
+desligarBloco(idBloco) → void
+```
+
+Seleção/cursor: reusar `guardarCaret`/`restaurarCaret` de `src/editar.js`
+antes/depois de aplicar update remoto; só não reconstruir o campo ativo.
+
+**`src/cola/modo.js` — comportamento por modo (single source of truth)**
+
+```js
+definirModo('local' | 'colaborativo')
+noModoColaborativo() → boolean
+```
+
+No modo `colaborativo`, o gate desativa: snapshot `artbook-doc-v2`
+(`state.salvar`), autosave/agendamento de `src/ui/persistencia.mjs`, o
+`PUT /api/projetos/{id}` e o `POST /api/imagens` de `guardarImagem()`.
+Volta ao modo `local` ao sair da sala (aí o fluxo antigo reassume). Idealmente
+implementado como early-return nessas funções, não como remoção de código —
+o modo local deve continuar funcionando intacto.
+
+**`src/cola/figuras.js` — transferência sob demanda (canal próprio)**
+
+```js
+publicarFigura(hash, bytes, { nome, tipo, tamanho }) → void
+  // anuncia disponibilidade no Y.Doc: figuras → Y.Map
+  //   hash → { nome, tipo, tamanho, detentores: Y.Array [peerId] }
+solicitarFigura(hash) → Promise<Blob>
+  // pede ao detentor via canal de dados WebRTC (biblioteca de transferência
+  // P2P), em partes com progresso (evento `artbook:cola-figura-progresso`);
+  // confere tamanho e sha256 antes de resolver; grava em IndexedDB
+  // (`artbook-midia`) para não retransferir após recarregar.
+estadoFigura(hash) → 'local' | 'transferindo' | 'aguardando-par' | 'erro'
+  // 'aguardando-par' quando nenhum detentor está online → prévia com
+  // placeholder; exportar só monta imagens/<nome> para figuras 'local'.
+aoReceberPedido(callback) → void  // lado do detentor: responde com os bytes
+```
+
+**Boot em modo colaborativo** (`src/app.js`): o `restaurarUltimoProjeto()` de
+`src/ui/persistencia.mjs` é substituído por `entrarNaSala()`; o GET
+`/api/projetos/{id}` não roda, então o servidor nunca vê o documento. Se o
+`y-indexeddb` estiver vazio e nenhum par estiver online, mostrar estado
+"aguardando alguém que já tenha o projeto" em vez de abrir vazio.
 
 **Limite inevitável:** sem cópia central, um PC novo só recebe o projeto quando
 algum PC que já o possui estiver online. Se todos perderem suas cópias locais,
 não haverá de onde recuperar o projeto. Armazenamento do navegador também não
 substitui um backup exportável.
 
+## Pontos abertos para discussão
+
+Pontos que vão aparecer durante a implementação — anotar antes de começar
+para não tropeçar neles em pleno teste. A lista vem de escolhas de design
+(acesso, identidade, backup) que ficaram subentendidas nas seções acima.
+
+**Ordem por prioridade arquitetural, não por gravidade percebida.** Os itens
+abaixo estão agrupados por dependência: um grupo só entra em discussão depois
+que o anterior estiver fechado, e dentro do grupo cada item declara do que
+depende. A regra é literal — se o item 1 não estiver resolvido, os itens 2 em
+diante não têm sobre o que decidir; um item marcado com *Depende de* não pode
+ser fechado antes do item citado. As seções que vêm depois desta
+(Escalabilidade, Criptografia, Voz, Marcos) tratam de problemas que só existem
+depois que a sala e o documento compartilhado estiverem de pé — a exceção é a
+senha da sala, decidida no item 6 e detalhada em "Criptografia em trânsito e
+em repouso".
+
+### A. Fundação — sem isso não existe sala nem documento
+
+1. **Como o projeto existente entra na sala pela primeira vez.** O checklist
+   presume a sala pronta, mas não diz como um `projeto.json` atual vira o
+   `Y.Doc` inicial: quem abre primeiro cria a sala a partir da cópia local?
+   E se dois PCs abrirem "primeiro" ao mesmo tempo — duas salas com mesmo
+   ID, o CRDT faz merge, mas vale explicitar o critério (o que vence quando
+   ambas as cópias estão vazias de `Y.Doc` e cheias de `localStorage`?).
+   *Depende de:* nada. Bloqueia todos os itens seguintes.
+
+2. **Vendorizar não é copiar arquivo — decidir o bundle.** Conferido nos
+   pacotes publicados: só o `yjs` traz um ESM de arquivo único
+   (`dist/yjs.mjs`, ~300 KB), vendorizável no padrão de `vendor/mathlive`;
+   `y-webrtc` e `y-indexeddb` publicam apenas `.cjs` mais `src/` com imports
+   nus (`lib0/websocket`, `simple-peer/simplepeer.min.js`, `y-protocols/sync`),
+   que não resolvem no navegador sem importmap nem bundler. Escolher entre
+   (a) um bundle único commitado, gerado uma vez por esbuild/rollup, ou
+   (b) importmap mais `lib0`/`y-protocols`/`simple-peer` vendorizados soltos.
+   Dois efeitos no harness: `testes/check-imports.py` varre todo `.js`/`.mjs`
+   sob `web/` e resolve imports relativamente, então import nu reprova o
+   `check.sh`; e a lista `ROUTES` do `check.sh` precisa ganhar as rotas novas
+   (o que ajuda — ela compara sha256 do disco com o do fio e pega MIME errado
+   de `.mjs` de ponta a ponta). Registrar também o risco: o `y-webrtc` depende
+   de `simple-peer` (abandonado em ~2021, e a seção de voz manda evitar).
+   *Depende de:* nada. É o primeiro código do protótipo (bloco 1 do checklist).
+
+3. **Servidor de sinalização: processo, dependência e ICE.** É um segundo
+   processo, sem persistência. O `bin/server.js` do `y-webrtc` precisa de
+   `ws` — é o único lugar do projeto onde npm aparece, então isolar (por
+   exemplo `servidor/cola/` com o próprio `package.json`) para não contaminar
+   a regra "sem npm" do app; hoje o `web/abrir.sh` sobe só o `serve.py`, então
+   decidir se ele passa a subir os dois (reservando a porta, como
+   `servidor/porta.sh` já faz) ou se a sinalização fica como comando separado
+   documentado. E o `y-webrtc` não traz STUN próprio: repassa `peerOpts` ao
+   `simple-peer`, cujo padrão aponta para `stun.l.google.com` e Twilio — em
+   LAN sem internet isso vira espera de timeout, então explicitar `iceServers`
+   (vazio/host-only no teste local, coturn depois).
+   *Depende de:* 2 — as bibliotecas precisam estar vendorizadas para o teste.
+
+4. **Colisão e identidade da sala.** Dois projetos distintos abertos com o
+   mesmo identificador = desastre silencioso: as duas histórias se fundem sem
+   aviso. Guardar um hash do conteúdo no `meta` do `Y.Doc` e comparar na
+   conexão — divergência avisa antes de misturar. Aqui também se resolve a
+   contradição do documento: o esboço de API diz "sala padrão derivada de
+   `projetoId`", enquanto a seção de criptografia e o checklist pedem ID
+   aleatório (para o servidor de sinalização não enxergar o nome do projeto).
+   Com ID aleatório é preciso um mapa local persistido
+   `projetoId → { sala, senha }`, senão reabrir o projeto não reencontra a
+   sala.
+   *Depende de:* 1 — só faz sentido nomear e comparar a sala depois de saber
+   quem a cria.
+
+5. **Contexto seguro (HTTPS/TLS) — pré-requisito do `password`.** O
+   `WebrtcProvider` deriva a chave da senha com `crypto.subtle` (PBKDF2 mais
+   AES-GCM, em `src/crypto.js`) e só abre a sala dentro de `key.then(...)`.
+   `crypto.subtle` não existe fora de contexto seguro, e o checklist manda
+   testar em dois PCs com o `serve.py` em `0.0.0.0` — `http://` num IP de LAN,
+   onde a promise nunca resolve: `connected: true`, zero pares, nenhum erro na
+   tela. Vale igualmente para o sha256 das figuras e para qualquer plano de E2E
+   com WebCrypto. Decidir antes do primeiro teste: certificado local
+   (mkcert/self-signed) servido pelo `serve.py`, túnel, ou a flag de origem
+   insegura do navegador — lembrando que página HTTPS não pode falar `ws://`
+   (mixed content) e que a sinalização passará a exigir WSS. No laboratório, o
+   túnel HTTPS resolve isso para o teste remoto (ver "Laboratório de teste"),
+   mas não para o cenário de dois PCs na LAN em `http://`, que é o caso real.
+   *Depende de:* 3 — o certificado é do mesmo endereço que serve app e
+   sinalização.
+
+6. **Acesso à sala = qualquer um com o link.** Sem contas, convite é
+   compartilhar o link (e a senha). Revogar alguém é trocar a senha — e a
+   chave nova precisa chegar a quem deve ficar. Resumir como "controle de
+   acesso = posse do segredo" e registrar a consequência: o link é a
+   credencial, perdê-lo vaza o documento.
+   *Depende de:* 4 e 5 — o segredo é atributo da sala e só funciona em
+   contexto seguro. É decisão de fundação porque o `password` do
+   `WebrtcProvider` entra desde o primeiro teste (bloco 1 do checklist).
+
+7. **Versão do Yjs no formato.** Updates de CRDT não são compatíveis
+   entre versões principais. `meta.versaoFormato` (já previsto na API)
+   precisa guardar a versão do `yjs` no momento da criação, para
+   recusar joins incompatíveis em vez de corromper o documento
+   silenciosamente.
+   *Depende de:* 4 — o `meta` é escrito uma única vez, na criação da sala;
+   sem identidade de sala não há onde gravar a versão.
+
+### B. Escopo do documento e o binder
+
+8. **Os outros campos do documento.** O estado não é só `blocks` — também
+   `literal` e `nocite` (`src/state.js`). O protótipo sincroniza esses
+   campos também ou declara explicitamente fora do escopo? Hoje está
+   subentendido, precisa ser dito.
+   *Depende de:* 1 — a hidratação inicial é o que define quais campos têm
+   lugar no `Y.Doc`.
+
+9. **Identidade e autoria.** CRDT atribui `clientID` aleatório por sessão,
+   não dá para saber quem escreveu o quê de forma durável. Mínimo viável:
+   nome/cor via `awareness` (efêmero, barato). Atribuição por parágrafo
+   exigiria atributos no `Y.Text` (`Y.Map` por trecho com autor) — fora do
+   protótipo, mas registrar como decisão consciente no relatório.
+   *Depende de:* 8 — a resposta decide se o schema (já fechado no item
+   anterior) carrega atributos por trecho ou não; é a última chance de mudar
+   o schema sem migração.
+
+10. **De onde sai o delta do binder.** O documento exige aplicar só o delta no
+    `Y.Text`, mas `paraMarcacao()` devolve a string inteira — falta nomear o
+    mecanismo (diff de prefixo/sufixo contra um espelho local, ou
+    `Y.Text.diff` com uma biblioteca de delta), senão o binder reescreve o
+    texto todo a cada tecla, que é justamente o vaivém que o desenho proíbe.
+    Junto disso: adiar a aplicação de update remoto enquanto o campo está em
+    composição (`isComposing`, teclas mortas de acento, IME), que é o que
+    quebra o cursor de quem digita `´`, `` ` `` e `~`.
+    *Depende de:* 8 — o mecanismo segue o schema fechado no item anterior.
+
+### C. Comportamento no modo colaborativo
+
+11. **Desfazer/refazer contra updates remotos.** O desfazer atual troca
+    `doc.blocks` inteiro por um snapshot antigo (`src/state.js`). Em modo
+    colaborativo, um Ctrl+Z local depois de edições remotas empurra o snapshot
+    velho como edição local no `Y.Text` — apaga o que o par escreveu, para
+    todos. Não basta ignorar a origem no histórico: decidir entre
+    `Y.UndoManager` com `trackedOrigins` (desfazer por autor) ou desligar
+    desfazer/refazer enquanto se está na sala, e registrar a escolha no bloco 2
+    do checklist.
+    *Depende de:* 8 e 10 — precisa do schema e da tag de origem do binder.
+
+12. **Backup e exportação com figuras vindas por P2P.** Com autosave e `PUT`
+    desligados, a única cópia durável é o `IndexedDB` de cada par — mais
+    frágil que o fluxo atual, e a exportação periódica `.zip`/`.tex` segue
+    sendo o backup. Só que `servidor/serve.py` monta o pacote com o tex/bib
+    vindos do cliente mas busca `artbook.cls`, `fonts/` e `imagens/` no disco
+    do servidor, devolvendo `X-Artbook-Faltando`: figura recebida por P2P vive
+    no `IndexedDB` e sai faltando no zip — justamente o backup em que este item
+    confia. Resolver com pacote montado no cliente (biblioteca de zip
+    vendorizada) ou aceitar e documentar a exportação parcial. Vale o item de
+    checklist: lembrar de exportar antes de fechar a sala.
+    *Depende de:* 8 e do bloco 3 do checklist — só há o que exportar depois que
+    o documento compartilhado e as figuras locais existem.
+
+13. **Saída da sala: o gate fica no boot, não no salvamento.** Desligar
+    `state.salvar()` (snapshot `artbook-doc-v2`) junto com o `PUT` faz o modo
+    local reabrir o snapshot antigo ao sair da sala — o projeto "volta no
+    tempo". O gate deve valer para a *restauração* (boot) e para o `PUT`; o
+    espelho local pode continuar sendo escrito, porque é local e não fere a
+    premissa.
+    *Depende de:* 8 — o gate incide sobre o mesmo estado que o binder hidrata.
+
+14. **Múltiplas abas do mesmo usuário.** Hoje o app carrega `localStorage`
+    por aba. Em modo colaborativo, duas abas com o mesmo projeto se veem
+    pelo `BroadcastChannel` do `y-webrtc` — definir se isso é aceitável
+    (espelhamento), se trava uma das abas, ou se cada aba entra como par
+    separado.
+    *Depende de:* 4 e 9 — exige saber qual é a identidade de uma sessão antes
+    de decidir se duas abas são um par ou dois.
+
+### D. Robustez — só testável com A–C de pé
+
+15. **Sleep/wake e troca de rede.** Notebook dormindo mata conexões P2P
+    silenciosamente — como o app detecta (`iceConnectionState` em
+    `disconnected`/`closed` por mais de N ms) e dispara a reconexão? Trocar
+    de WiFi para cabo no meio da edição é o cenário mais comum de "parou
+    de funcionar e ninguém sabe por quê". Vale um teste automatizado que
+    derruba a interface e mede o tempo até a reconvergência.
+    *Depende de:* 11–14 — o transporte só se testa com a sala, o schema e o
+    modo colaborativo funcionando. É o cenário de falha mais frequente, por
+    isso vem antes da recuperação destrutiva.
+
+16. **Recuperação destrutiva.** Apagar/corromper o `IndexedDB` e ressincronizar
+    da rede (cobre "navegador novo + disco cheio"); um par com cópia muito
+    antiga reconectando a uma sala evoluída — o Yjs lida, mas vale um teste
+    explícito para não virar surpresa na primeira vez que acontecer.
+    *Depende de:* 15 — recuperar uma cópia perdida pressupõe que a reconexão
+    já é confiável.
+
+17. **Durabilidade local: `persist()` e fechamento da aba.** Sem
+    `navigator.storage.persist()`, o navegador pode evictar o `IndexedDB` sob
+    pressão de disco — e "os dados duráveis ficam nos PCs" passa a ser
+    best-effort. Além disso, o `y-indexeddb` grava update por transação
+    assíncrona: fechar a aba logo depois de digitar, com todos os pares
+    saindo, pode perder as últimas teclas. Pedir persistência, usar
+    `estimate()` para mostrar a cota e testar o fechamento abrupto.
+    *Depende de:* 12 — é a mesma garantia durável em que o backup se apoia.
+
+### E. Operação e decisão de produto — só depois de o protótipo provar valor
+
+18. **Custos operacionais.** VPS pequeno para sinalização é irrisório
+    (centenas de salas por mês cabem em instância de US$ 5); TURN é
+    variável por banda relayada e é o item a orçar com cuidado; PartyKit
+    ou similar entram na conta só se migrar para relay.
+    *Depende de:* as métricas do bloco 4 do checklist (fração de pares que
+    precisa de TURN, bytes relayados); sem números medidos o orçamento é
+    chute.
+
+19. **Caminho pós-protótipo.** O que sobra para virar produto depois do
+    Marco B: integrar todos os blocos (não só Parágrafo), presença
+    visível, gestão de chaves, backup automático, e o eventual relay
+    para ≥10 pares. O relatório já pede esforço estimado — uma lista
+    honesta desses marcos ajuda a decidir se o protótipo vale virar
+    investimento.
+    *Depende de:* 18 e do relatório do Marco B — o caminho pós-protótipo só
+    se decide com os custos reais na mão.
+
+## Escalabilidade — problemas esperados, ferramentas e métricas
+
+### Problemas esperados
+
+1. **Malha WebRTC cresce em O(n²):** o `y-webrtc` conecta cada par a todos os
+   outros. Na prática, ~6–10 pares por sala já degradam (latência de
+   convergência, falhas de ICE, gasto de CPU por conexão).
+2. **Servidor de sinalização como gargalo:** o `y-webrtc-server` é um processo
+   único em memória. Não persiste conteúdo (ok pela premissa), mas com muitas
+   salas ou entradas simultâneas vira ponto de indisponibilidade.
+3. **Awareness em malha:** updates de presença a cada movimento de cursor são
+   replicados para todos os pares — tráfego desproporcional com muitos pares.
+4. **Crescimento do `Y.Doc`:** o histórico de deleções (delete set) faz o
+   estado codificado crescer mesmo com o texto estável; documentos longos e
+   muito editados pesam e encarecem cada join.
+5. **Cota de armazenamento do navegador:** o `y-indexeddb` acumula updates;
+   navegadores limitam/evictam IndexedDB sob pressão de disco.
+6. **Burst de sincronização:** cada novo par recebe o estado inteiro; N entradas
+   simultâneas multiplicam o tráfego (em malha, saem do detentor).
+7. **Figuras P2P:** o detentor original vira gargalo de upload — todo par novo
+   baixa os bytes dele.
+8. **Custo de merge:** aplicar updates é proporcional ao tamanho do documento;
+   repaginação a cada alteração remota agrava em docs grandes.
+
+### Ferramentas e saídas possíveis
+
+- **Manter `y-webrtc` (malha)** para o protótipo e salas pequenas: zero
+  infraestrutura, zero persistência. É o ponto de partida.
+- **Relay efêmero (topologia estrela):** `y-websocket`, Hocuspocus ou PartyKit
+  segurando o `Y.Doc` apenas em memória, sem disco — se o relay cair, os pares
+  ainda têm cópia local e um novo relay reconstrói a sala. Continua dentro da
+  premissa (servidor não guarda nada durável). PartyKit (Cloudflare Durable
+  Objects) dá uma sala por objeto e escala horizontalmente.
+- **Várias instâncias de relay:** `y-redis` para sincronizar relays entre si,
+  com roteamento "sala afetiva" no balanceador.
+- **TURN (ex.: coturn):** necessário quando a conexão direta falha (rede
+  simétrica, CGNAT). A fração de pares que precisa de TURN é um custo
+  recorrente de banda — medir antes de decidir.
+- **Compactação periódica:** rebase com `Y.snapshot`/`encodeStateAsUpdate` e
+  limpeza dos updates antigos do `y-indexeddb` (o par mais antigo da sala pode
+  publicar o snapshot de base).
+- **Figuras:** depois de baixar, cada par vira seed (modelo torrent), aliviando
+  o detentor original. Aceitar um objeto de armazenamento (S3/MinIO) para
+  figuras é uma decisão de produto que **viola a premissa atual** — só
+  reavalie com dados.
+
+### Largura de banda no servidor
+
+Verificado no [código-fonte do y-webrtc](https://github.com/yjs/y-webrtc/blob/master/src/y-webrtc.js): na malha, o servidor de sinalização carrega apenas `subscribe`/`announce`/`signal` (SDP/ICE) — poucos KB por entrada, sem tráfego contínuo. Updates e awareness vão só para as conexões WebRTC (P2P) e para o BroadcastChannel (abas na mesma máquina, quando `filterBcConns`, padrão `true`). Ou seja: **o custo de banda do servidor é essencialmente TURN + sinalização**, e o gargalo do `y-webrtc-server` é conexões simultâneas (escalar com mais instâncias, não com mais banda).
+
+- **`maxConns` do provider (padrão 20–35, aleatório)** já limita o tamanho da malha por par — conhecer esse teto ao definir o limite de usuários; pares além dele podem ficar sem conexão até vagarem.
+- **TURN é o único custo grande de banda.** Alavancas: STUN primeiro, TURN só como último recurso; preferir TURN/UDP (TCP/TLS quase dobra o overhead); IPv6 quando disponível (muitos pares conectam direto sem relay); coturn com cotas por usuário.
+- **Awareness com throttle** (≥ 100–150 ms) reduz proporcionalmente também o que o TURN teria que relayar.
+- **Voz — Opus DTX** (supressão de silêncio): corta ~50%+ dos bytes de áudio em silêncio; na malha reduz o upload de cada par, no TURN reduz o relay.
+- **Figuras com seeding**: cada par que baixou vira fonte, sem custo de servidor.
+- **Se migrar para relay** (y-websocket/Hocuspocus/PartyKit), aí os updates cruzam o servidor. Minimização, em ordem de impacto: manter sync incremental (só estado cheio no join), transações que agrupam updates por mensagem, awareness com throttle, sem eco ao remetente, fanout via `y-redis` com afinidade de sala. `permessage-deflate` tem ganho marginal em updates binários pequenos e custa CPU — avaliar com dados.
+
+### Se for impor limite de usuários: métricas para decidir
+
+Instrumentar no protótipo (tudo acessível via eventos/timing do Yjs e do
+provider — nada disso existe hoje, é parte da prova):
+
+- Nº de pares por sala (via `awareness`) e distribuição ao longo do tempo.
+- Bytes/s de updates por sala e tamanho do estado codificado (state vector) —
+  define o custo de cada join e o teto prático de crescimento.
+- **Latência de convergência p50/p95:** tempo da tecla local até aparecer
+  aplicada no par remoto — a métrica principal de experiência.
+- Tempo de sync de um par novo (join time), do pedido ao `synced`.
+- Taxa de falha de ICE / fração de pares que só conecta via TURN, com bytes
+  relayados (coturn expõe estatísticas de tráfego) — o custo real de banda do
+  servidor.
+- Uso de IndexedDB e memória do `Y.Doc` após N edições (crescimento real).
+- Mensagens/s no servidor de sinalização por sala.
+
+Regras de bolso iniciais (ajustar com os dados medidos, não fixar de antemão):
+
+- Malha `y-webrtc`: teto de **6–10 pares por sala**; com ≥5 pares, se
+  convergência p95 > ~500 ms ou join time > ~5 s, bloquear novos entrantes
+  ou migrar a sala para relay.
+- Awareness: desligar ou aplicar throttle ≥ 100–150 ms acima de ~8 pares.
+- Documento: se o estado codificado > ~1–2 MB ou join time crescer de forma
+  sustentada, introduzir compactação periódica (rebase).
+- Decisão malha × relay: migrar quando a fração de salas com >10 pares passar
+  de ~20%, ou quando pares via TURN passar de ~20–30% (custo de banda deixa a
+  malha cara e o relay passa a ser mais barato que TURN para todos).
+
+## Criptografia em trânsito e em repouso
+
+**Já criptografado (sem trabalho):**
+
+- Canais de dados WebRTC usam DTLS e mídia usa SRTP por obrigação de
+  especificação — updates do Yjs, transferência de figuras e voz já trafegam
+  cifrados P2P automaticamente. Na malha `y-webrtc` não há intermediário que
+  leia o conteúdo.
+- O `y-webrtc` aceita `password` no `WebrtcProvider`: cifra também as
+  mensagens de sincronização que passam pelo servidor de sinalização (que, sem
+  senha, veria o conteúdo em claro). Exige contexto seguro: a derivação da
+  chave usa `crypto.subtle`, que não existe em `http://` fora de `localhost`
+  (item 5).
+- Relay por WSS (previsto para acesso remoto) cifra o trecho PC↔relay.
+
+**Gap real — E2E na camada de aplicação:**
+
+- TLS/WSS é por trecho: um relay (`y-websocket`/Hocuspocus) **vê o documento em
+  claro na própria memória**. Se o modelo de ameaças excluir o operador do
+  relay, cifrar os updates do Yjs (e o awareness) com **AES-GCM via WebCrypto**
+  — API nativa do navegador, sem dependência nova. Chave da sala compartilhada
+  fora de banda: fragmento da URL (`#chave=...`, que não chega ao servidor) ou
+  derivada de senha (PBKDF2). Na malha isso é opcional; importa sobretudo se
+  migrar para relay. Referência: discussão da comunidade Yjs sobre E2E.
+
+**Limites honestos (registrar no relatório, não resolver no protótipo):**
+
+- Em repouso, `y-indexeddb` e localStorage ficam em claro no disco — a fronteira
+  é a criptografia de disco do SO; cifrar o armazenamento local quebraria o
+  sync incremental.
+- Gestão de chaves é a parte difícil: rotação, entrada de membro novo, ausência
+  de forward secrecy. Mínimo aceitável: senha de sala + confiança no primeiro
+  uso (TOFU).
+- Metadados: o servidor de sinalização enxerga nomes de sala — usar ID de sala
+  aleatório em vez de derivar de `projetoId`.
+
+**Ferramentas, por camada:**
+
+- **WebCrypto API (`crypto.subtle`)** — nativa do navegador: AES-GCM, PBKDF2,
+  HKDF, ECDH. Cobre o caso do protótipo (cifrar updates com chave de sala
+  derivada de senha) sem vendorizar nada, e roda em hardware — o estudo do
+  CryptPad mediu WebCrypto AES-GCM praticamente instantâneo contra ~60 ms do
+  TweetNaCl/libsodium.js em JS puro.
+- **@noble/ciphers** — auditada, ~3 KB gzip, AES-GCM/ChaCha20/XChaCha20; ESM
+  puro, trivial de vendorizar em `vendor/` (XChaCha20 permite nonce aleatório
+  sem contador). **@noble/curves** — X25519/Ed25519 se evoluir para troca de
+  chaves assimétrica.
+- **libsodium.js** — canivete suíço (secretbox, sealed box, Argon2id pronto
+  para KDF forte); mais pesado (build wasm), maduro (CVE de validação de ponto
+  Ed25519 em 2025, já corrigido). **TweetNaCl** — minimalista, usado pelo
+  CryptPad, mas lento em JS puro.
+- **Sem "yjs-encrypted" maduro:** a prática recomendada pela comunidade Yjs é
+  cifrar a carga das mensagens no próprio provider (é o que a seção descreve).
+  **Matrix-CRDT** é provider Yjs pronto com E2E (Olm/Megolm) sobre Matrix —
+  boa referência de arquitetura, mas exige servidor Matrix (fora da premissa).
+- **Voz em SFU (futuro):** Insertable Streams (`RTCRtpScriptTransform`) cifra o
+  frame codificado antes do SFU — o que Jitsi/LiveKit usam para E2E de mídia.
+  Na malha P2P não precisa: o SRTP já é ponta-a-ponta.
+
+Recomendação para o protótipo: WebCrypto puro (ou @noble/ciphers, ~3 KB, se
+quiser XChaCha20) + `password` do y-webrtc desde o dia 1. libsodium/wasm só se
+a gestão de chaves evoluir para exigir KDF forte (Argon2id).
+
+## Chamada de voz na sala (opcional, pós-Marco B)
+
+Voz é o caso mais simples de WebRTC e reaproveita a infraestrutura da sala:
+o navegador entrega captura (`getUserMedia({audio: true})`), codec Opus
+(~20–30 kbps por stream) e cancelamento de eco/supressão de ruído por padrão.
+A premissa "sem servidor central" se mantém: o áudio flui P2P, usando o mesmo
+servidor de sinalização (as mensagens de oferta/resposta podem circular pelo
+mesmo WebSocket do y-webrtc) e o mesmo STUN/TURN.
+
+Detalhes importantes:
+
+- O `y-webrtc` é só dados — não carrega mídia. A voz exige `RTCPeerConnection`s
+  próprios, um por par, com o *perfect negotiation pattern* de boilerplate.
+  Em vanilla JS são ~150–250 linhas sem dependência nova (estilo do projeto).
+- Malha de áudio serve bem até ~4–6 pares (upload de cada par cresce ×(n−1));
+  acima disso, a saída é SFU self-hosted (LiveKit, mais leve; Jitsi, pesado).
+  É o mesmo limite da malha de dados — as métricas de ICE/TURN já previstas
+  informam essa decisão.
+- Renegociação ao entrar/sair de pares durante a chamada é a maior parte da
+  complexidade; mudo é `track.enabled = false`; "quem está falando" sai barato
+  via Web Audio API (`AnalyserNode`).
+- Bibliotecas: PeerJS segue ativo, mas traz sinalização própria/cloud;
+  simple-peer está abandonado (~2021) — evitar. Atenção: o `y-webrtc` depende
+  dele (item 2 dos pontos abertos); é risco assumido do protótipo, não
+  detalhe da voz.
+
+## Laboratório de teste (quando faltar dispositivo, rede ou privilégio)
+
+O que dá para validar sem segundo dispositivo, sem servidor e sem senha de
+administrador — e o que usar quando faltar alguma dessas três coisas. Nada
+disto é arquitetura: o laboratório é efêmero e não guarda documento.
+
+**Já existe nesta máquina (verificado):** Node 24 e npm funcionando sem
+privilégio (basta `npm i` local para bundlar com `esbuild` e para subir a
+sinalização com `ws`); Playwright lançando o Chrome do sistema, com o
+precedente `testes/retrato-app.py` já executando o app em Chromium headless;
+ngrok 3.36.1 instalado, com o `serve.py` do projeto rodando em `127.0.0.1` (o
+túnel conecta nele sem mexer no bind); 8 núcleos e memória para vários
+Chromium em paralelo.
+
+**Dois pares sem segundo dispositivo.** Dois *contexts* isolados do Playwright
+são dois pares — cada um com seu IndexedDB e seu `localStorage` — ligados pelo
+caminho real de WebRTC; duas abas no *mesmo* context exercitam o caminho do
+`BroadcastChannel` (item 14). `context.set_offline(true/false)` cobre o ciclo
+desconectar → editar nos dois → reconectar do Marco A, e
+`launch_persistent_context` cobre a recarga com IndexedDB preservado.
+
+**Dispositivo ou rede real — ngrok.** O túnel dá TLS válido (resolve o contexto
+seguro do item 5 no teste remoto, porque o `crypto.subtle` passa a existir),
+deixa o outro dispositivo entrar mesmo em 4G e cria a assimetria de NAT que a
+LAN não tem — peer atrás do NAT de casa contra peer em outra rede, que é o que
+permite medir a fração de TURN. O inspector em `127.0.0.1:4040` registra toda
+requisição HTTP e serve de prova de que nenhum endpoint recebeu documento ou
+bytes de figura. Sem conta, o `cloudflared` em quick tunnel faz o mesmo
+(binário baixa sem privilégio); `tailscale` não está instalado.
+
+**Railway também serve.** O CLI tem `ssh` e `logs`, então dá para subir e
+iterar de fora; é bom para sinalização WebSocket, para o app estático com TLS
+de verdade e para um peer headless remoto — dois peers automatizados em redes
+diferentes, sem humano. Ressalva a verificar antes de contar com ele: a rede
+pública é TCP/HTTP com TLS na borda, então **UDP para coturn precisa ser
+testado** (um eco UDP responde isso em minutos); o caminho garantido é TURN
+sobre TCP/TLS na 443, com overhead maior — que é justamente o número a medir.
+
+**Regra de segurança: não tunelar o `serve.py` inteiro.** Ele expõe API sem
+autenticação — listar, ler, gravar e apagar projetos, enviar e remover imagens,
+exportar. Para o teste, subir um servidor mínimo (estático + sinalização) em
+porta separada, com túnel de vida curta. Isso ainda força a decisão certa do
+modo colaborativo: bootar sem a API de projetos.
+
+**O que o laboratório não resolve:** julgamento de experiência (sensação ao
+digitar, layout paginado), voz (precisa de microfone e de ouvido humano),
+comportamento das operadoras reais e navegadores fora da matriz (WebKit/iOS,
+sem aparelho). Instalações com privilégio (`dnf install coturn`, dependências
+do WebKit) dependem do dono da máquina.
+
 ## Checklist de implementação do protótipo
+
+**Como usar.** Cada bloco é um portão: não comece o seguinte sem os itens de
+*pré-requisito* e *aceite* do anterior marcados. Cada caso descreve a ação, o
+resultado esperado e onde fica a evidência — item sem evidência anotada não
+conta como feito. `- [ ]` pendente, `- [x]` feito; quando um caso falhar, abra
+um item novo em "Pontos abertos" em vez de reescrever o caso.
+
+### 0. Portão de risco — o transporte ainda existe?
+
+Objetivo: decidir se o `y-webrtc` serve **antes** de investir em vendorização.
+Roda local, sem segundo dispositivo, sem privilégio e fora do repositório.
+
+- [ ] Bundlar `yjs` + `y-webrtc` + `simple-peer` + `ws` num diretório de
+      rascunho (ex.: `/tmp/cola-spike`) e servir uma página mínima.
+- [ ] Subir o servidor de sinalização local e confirmar no log que os dois
+      clientes entram na mesma sala.
+- [ ] Abrir dois *contexts* isolados do Playwright e confirmar `peers > 0` nos
+      dois — `connected: true` não serve de prova (o provider fica "conectado"
+      mesmo sem par nenhum).
+- [ ] Confirmar `synced` nos dois lados e convergência de um `Y.Text` com
+      digitação simultânea. Evidência: `testes/cola-navegador.py`.
+- [ ] Registrar a versão do Chrome e a data do veredito — ele envelhece.
+- [ ] **Decisão registrada:** se o `simple-peer` falhar no Chrome atual, parar
+      aqui e escolher entre remendar/forkar, migrar para relay efêmero
+      (`y-websocket`, Hocuspocus, PartyKit) ou abandonar o protótipo. Não
+      seguir para o bloco 1 sem essa decisão escrita.
 
 ### 1. Prova isolada de sincronização
 
-- [ ] Criar uma página ou modo experimental separado, sem alterar o fluxo
-      padrão de projetos; indicar claramente que é um protótipo.
-- [ ] Criar e entrar numa sala por identificador compartilhável; permitir
-      configurar o endereço do servidor de sinalização.
-- [ ] Usar `Y.Doc` + `y-webrtc` + `y-indexeddb` para um parágrafo de teste.
-- [ ] Mostrar estados úteis: conexão, pares conectados e cópia local carregada.
-- [ ] Abrir a sala em dois perfis de navegador isolados e depois em dois PCs;
-      digitar nos dois ao mesmo tempo e confirmar que o texto converge.
-- [ ] Desconectar um PC, editar em ambos, reconectar e confirmar que ambas as
-      alterações aparecem. Recarregar as páginas e repetir.
+Objetivo: provar CRDT e transporte fora do editor, com harness que roda
+sozinho.
+
+**Pré-requisitos (portões do bloco)**
+
+- [ ] Bundle produzido com comando documentado e artefato commitado (item 2):
+      `yjs` vindo de `dist/yjs.mjs`, e `y-webrtc`/`y-indexeddb` bundlados por
+      esbuild/rollup — ou importmap mais `lib0`/`y-protocols`/`simple-peer`.
+- [ ] `testes/check-imports.py` passa com o `vendor/` novo (import nu reprova)
+      e as rotas novas entraram na lista `ROUTES` de `testes/check.sh`.
+- [ ] MIME conferido ponta a ponta: `curl -sI` da rota `.mjs` devolve
+      `text/javascript` e o sha256 do disco bate com o do fio.
+- [ ] Servidor de sinalização isolado (`servidor/cola/` com o próprio
+      `package.json`, `ws` fora do app) subindo com um comando, em porta
+      própria reservada.
+- [ ] Contexto seguro resolvido e testado **nos dois sentidos**: `https://`
+      (cert local ou túnel) funciona, e `http://` no IP da LAN falha de forma
+      visível, não opaca (item 5).
+- [ ] `iceServers` explícito no `peerOpts`, em vez do STUN herdado do
+      `simple-peer`.
+- [ ] `Y.Doc` + `y-webrtc` + `y-indexeddb` montados para um parágrafo de teste
+      (`Y.Text` espelhando a marcação), antes de tocar no editor real.
+- [ ] Página ou modo experimental separado, sem alterar o fluxo padrão de
+      projetos, marcado como protótipo.
+- [ ] Sala com identificador compartilhável e endereço de sinalização
+      configurável; mapa local `projetoId → { sala, senha }` gravado (item 4).
+
+**Casos de teste**
+
+- [ ] Node: dois `Y.Doc` com updates aplicados um no outro — conteúdo e ordem
+      convergem. Evidência: `*.test.mjs` descoberto pelo `check.sh`.
+- [ ] Node: duas inserções concorrentes no mesmo ponto do `Y.Text` — resultado
+      determinístico e idêntico nos dois documentos.
+- [ ] Node: inserção e reordenação concorrente de blocos — mesma ordem final
+      nos dois, com IDs estáveis.
+- [ ] Navegador: dois contexts entram na sala — cada um conta 1 par; fechar um
+      context faz o outro ver o par sair (sem par fantasma no `awareness`).
+- [ ] Navegador: digitação simultânea nos dois — converge sem duplicar
+      caractere; anotar a latência de tecla→aplicado no peer remoto.
+- [ ] Senha: sem `password`, o log do servidor de sinalização mostra o payload
+      de sincronização; com `password`, mostra ciphertext (AES-GCM). Guardar as
+      duas saídas como evidência.
+- [ ] Metadados: o log do servidor mostra ID de sala **aleatório**, nunca o
+      `projetoId`; reabrir a página reencontra a mesma sala pelo mapa local.
+- [ ] Offline: `set_offline(true)`, editar nos dois, `set_offline(false)` — as
+      duas alterações aparecem nos dois lados.
+- [ ] Recarga: `launch_persistent_context`, recarregar as duas páginas —
+      conteúdo preservado e **sem duplicação** (a hidratação do `y-indexeddb`
+      não reaplica o que já estava lá).
+- [ ] Cópia local ausente: context novo, sem IndexedDB e sem par online —
+      aparece "aguardando alguém que já tenha o projeto", não documento vazio.
+- [ ] Estados úteis na tela: conexão, pares conectados e cópia local carregada.
+- [ ] Duas abas do mesmo perfil (caminho `BroadcastChannel`) — o comportamento
+      escolhido no item 14 está aplicado e registrado.
+
+**Aceite do bloco**
+
+- [ ] `testes/check.sh` verde, já com o teste de convergência incluído.
+- [ ] Dois contexts convergem, reconciliam depois de offline e sobrevivem a
+      recarga, tudo pelo harness automatizado (sem passo manual).
+- [ ] O sintoma exato do `http://` na LAN está registrado no relatório.
 
 ### 2. Prova dentro do editor real
 
-- [ ] Adaptar **um bloco Parágrafo** existente para que suas edições locais
-      alterem `Y.Text` e alterações remotas apareçam na folha.
-- [ ] Preservar seleção e cursor durante atualização remota e repaginação;
-      evitar reconstruir o campo que está recebendo digitação a cada tecla.
-- [ ] Distinguir a origem local da remota para não reenviar a mesma alteração
-      em ciclo nem criar entradas indevidas no histórico de desfazer.
-- [ ] Impedir, somente no modo colaborativo, que `localStorage`, autosave do
-      projeto ou `PUT /api/projetos/...` substituam o documento compartilhado.
-- [ ] Validar inserção e reordenação concorrente de dois blocos simples,
-      mantendo IDs estáveis e a mesma ordem após reconexão.
+Objetivo: um bloco Parágrafo real editável pelos dois, sem depredar a folha.
+
+**Pré-requisitos (portões do bloco)**
+
+- [ ] Bloco 1 aceito.
+- [ ] Bloco Parágrafo escolhido, com ID estável, sabendo que ele pode aparecer
+      fatiado entre páginas.
+- [ ] Tag de origem (`origemLocal`) definida, sem colidir com as origens que
+      `src/state.js` já usa.
+- [ ] Decisão do desfazer tomada (item 11): `Y.UndoManager` com
+      `trackedOrigins` **ou** desfazer/refazer desligado na sala.
+- [ ] Gate do modo colaborativo definido na *restauração* e no `PUT`, com o
+      espelho local continuando a ser escrito (item 13).
+
+**Casos de teste**
+
+- [ ] Edição local aplica **só o delta** no `Y.Text` — medir o número de
+      operações por tecla e provar que a string inteira não é reescrita.
+- [ ] Update remoto com o campo ativo: o texto chega e o **caret não pula**
+      (comparar a posição antes/depois); a seleção sobrevive à repaginação.
+- [ ] Bloco fatiado entre páginas: a repaginação não regenera o `Y.Text`.
+- [ ] Conversão DOM↔marcação não gera update espúrio — com o documento parado,
+      o contador de updates fica em zero.
+- [ ] Acentos e composição: digitar `´`+`a` e `~`+`a` enquanto chega update
+      remoto — nenhum caractere duplicado, perdido ou fora de ordem
+      (`isComposing` respeitado).
+- [ ] Sem eco: a origem local não reentra no observer; nenhum ciclo de update
+      com o documento ocioso.
+- [ ] Desfazer local **depois** de edição remota não apaga o que o par escreveu
+      (comportamento escolhido acima).
+- [ ] Inserção e reordenação concorrente de dois blocos simples — ordem
+      converge, IDs estáveis, nenhum bloco duplicado, inclusive após
+      reconexão.
+- [ ] Gate ativo: em modo colaborativo nenhuma escrita do snapshot
+      `artbook-doc-v2` sobrescreve o documento, nenhum autosave dispara e
+      nenhum `PUT /api/projetos/{id}` aparece no log do servidor.
+- [ ] Saída da sala: ao voltar ao modo local, o projeto reabre com o conteúdo
+      atual, não com o snapshot antigo (item 13).
+
+**Aceite do bloco**
+
+- [ ] Dois contexts editando o mesmo Parágrafo por vários minutos: sem perda,
+      sem duplicação, sem eco e sem undo destrutivo.
+- [ ] A paginação converge ao mesmo layout nos dois — comparar o hash da
+      paginação, no espírito do que `testes/retrato-app.py` faz com o HTML.
 
 ### 3. Prova de figura sob demanda
 
-- [ ] Guardar no documento compartilhado apenas a referência por hash e os
-      metadados da figura; manter o arquivo fora do `Y.Doc`.
-- [ ] Fazer um PC adicionar uma imagem e o outro pedir seus bytes ao par que
-      a possui. Transferir em partes, com progresso e limite de memória.
-- [ ] Conferir tamanho/hash no destino antes de exibir; guardar a imagem
-      localmente para não transferi-la de novo após recarregar a página.
-- [ ] Mostrar um estado de “imagem aguardando transferência” quando o par
-      detentor estiver offline; verificar a prévia e a exportação após receber.
-- [ ] Confirmar que o servidor de sinalização não recebe nem guarda o arquivo.
+Objetivo: a figura sai de um PC e chega ao outro sem passar por servidor.
+
+**Pré-requisitos (portões do bloco)**
+
+- [ ] Bloco 2 aceito.
+- [ ] Canal de transferência decidido (biblioteca P2P ou implementação própria
+      sobre `RTCDataChannel`) e limite de memória do receptor definido.
+- [ ] Nome do banco local de mídia definido (`artbook-midia`).
+- [ ] Decisão do pacote de exportação tomada (item 12): zip montado no cliente
+      **ou** exportação parcial aceita e documentada.
+
+**Casos de teste**
+
+- [ ] `POST /api/imagens` desligado no modo colaborativo — o log do servidor
+      não registra upload durante o teste.
+- [ ] O `Y.Doc` guarda só hash, nome, tipo e tamanho: conferir o tamanho do
+      estado codificado antes e depois de anexar (não deve crescer em MB).
+- [ ] PC A anexa uma imagem; PC B recebe a referência e pede os bytes ao par.
+- [ ] Transferência em partes, com progresso visível e pico de memória do
+      receptor dentro do limite definido.
+- [ ] Destino confere tamanho e sha256 **antes** de exibir; hash divergente vira
+      estado de erro, nunca imagem renderizada.
+- [ ] Bytes gravados no IndexedDB: recarregar o PC B não retransfere (o log do
+      detentor não registra novo pedido).
+- [ ] Detentor offline: aparece "aguardando transferência" com placeholder e a
+      exportação avisa; quando o detentor volta, a transferência conclui sem
+      recarregar a página.
+- [ ] Exportação `.zip` com a figura recebida por P2P: conferir se o arquivo
+      está dentro do pacote; se não estiver, registrar o `X-Artbook-Faltando` e
+      a decisão tomada.
+- [ ] Nem o servidor de sinalização nem o `serve.py` receberam bytes da figura
+      — provar por log e, no laboratório, pelo inspector do túnel.
+
+**Aceite do bloco**
+
+- [ ] Figura criada em um PC aparece no outro e continua disponível após
+      recarregar, sem nenhum byte de imagem cruzando o servidor.
 
 ### 4. Verificação e relatório
 
-- [ ] Registrar passos reproduzíveis para testar em dois PCs na mesma rede e
-      em redes diferentes; anotar quando a conexão direta exigir relay TURN.
-- [ ] Testar edições simultâneas, reconexão, recarga, fechamento de um PC e
-      imagem que existe inicialmente em apenas um PC.
+Objetivo: transformar o que funcionou em números e limites declarados.
+
+**Testes de campo (precisam de dispositivo ou rede real — ver "Laboratório de teste")**
+
+- [ ] Dois PCs na **mesma rede** em `http://`: registrar o sintoma exato do
+      contexto inseguro e o bind do `serve.py` em `0.0.0.0`.
+- [ ] Dois PCs em **redes diferentes** (ngrok ou Railway, com um deles no 4G):
+      confirmar convergência e anotar se a conexão direta bastou.
+- [ ] Um PC com a imagem e outro sem: transferência, recarga e fechamento de um
+      PC no meio.
+- [ ] Edições simultâneas, reconexão e recarga no cenário real, não só no
+      harness.
+- [ ] Anotar o MIME de `.mjs` e o bind do servidor em cada cenário.
+
+**Durabilidade**
+
+- [ ] `navigator.storage.persist()` chamado e cota lida com `estimate()`;
+      registrar o valor e se a persistência foi concedida.
+- [ ] Fechar a aba logo depois de digitar, com os pares saindo: conferir se as
+      últimas teclas sobreviveram no `IndexedDB` (item 17).
+- [ ] Exportar o `.zip` antes de fechar a sala e conferir que as figuras
+      recebidas por P2P estão dentro dele (item 12) — é o backup que sobra.
+
+**Métricas a instrumentar e anotar**
+
+- [ ] Pares por sala e distribuição ao longo do tempo (via `awareness`).
+- [ ] Bytes/s de updates por sala e tamanho do estado codificado (state vector).
+- [ ] Latência de convergência p50/p95 (tecla local → aplicada no par).
+- [ ] Tempo de sync de um par novo (join time, até `synced`).
+- [ ] Falhas de ICE e fração de pares que só conectou via TURN, com bytes
+      relayados.
+- [ ] Uso de IndexedDB e memória do `Y.Doc` após N edições (crescimento real).
+- [ ] Mensagens/s no servidor de sinalização por sala.
+- [ ] Comparar cada número com as regras de bolso da seção de escalabilidade e
+      registrar onde elas erraram.
+
+**Prova negativa e relatório**
+
 - [ ] Demonstrar que nenhum endpoint de persistência do servidor recebeu o
-      documento ou os bytes da figura durante o teste colaborativo.
-- [ ] Relatar o que funcionou, o que falhou, limitações de rede/armazenamento e
-      o esforço estimado para integrar todos os tipos de bloco.
+      documento ou os bytes da figura (log do `serve.py` + inspector do túnel).
+- [ ] Relatar o que funcionou e o que falhou, com o teste que prova cada um.
+- [ ] Registrar a postura de criptografia: o que ficou cifrado em trânsito
+      (DTLS/SRTP, senha da sala, WSS), o que não foi resolvido (E2E de
+      aplicação, repouso, gestão de chaves) e sob qual modelo de ameaças isso é
+      aceitável.
+- [ ] Estimar o esforço para integrar todos os tipos de bloco (não só
+      Parágrafo) e listar o que sobra para produto (item 19).
+- [ ] Fechar o veredito: limite de usuários por sala e decisão malha × relay,
+      com os números na mão.
 
-## Critério para considerar o protótipo validado
+### 5. Opcional — chamada de voz na sala (só após o Marco B)
 
-Dois PCs conseguem editar simultaneamente o mesmo parágrafo, ficar offline e
-reconciliar as alterações ao voltar; inserem/reordenam blocos sem perder dados;
-uma figura criada em um PC aparece no outro por transferência sob demanda; cada
-PC recupera sua cópia local após recarregar. O servidor de sinalização não
-persiste documento nem imagem. Se algum desses itens falhar, registrar a falha
-antes de ampliar a integração.
+- [ ] Criar `src/cola/voz.js` com o botão "entrar na chamada": `getUserMedia`
+      de áudio, um `RTCPeerConnection` por par (perfect negotiation),
+      sinalização pelo mesmo WebSocket do `y-webrtc`. Sem dependência nova.
+- [ ] Mecânica primeiro com dispositivo falso
+      (`--use-fake-device-for-media-stream`): entrar, sair e renegociar sem
+      erro de console nos dois lados.
+- [ ] Tratar entrada e saída de pares durante a chamada (renegociação), com
+      mudo (`track.enabled`) e indicador de "quem está falando"
+      (`AnalyserNode`).
+- [ ] Medir e anotar por par: codec, bitrate de upload, RTT, jitter e perda
+      (`getStats`), com 2 pares e com 4–6 pares.
+- [ ] Fração de conexões que precisou de TURN e bytes relayados.
+- [ ] Teste humano em dois dispositivos com voz real: registrar a avaliação de
+      quem falou e de quem ouviu — aqui o julgamento é humano, não métrica.
+- [ ] Veredito: a malha de áudio basta ou se justifica SFU (LiveKit), com os
+      números acima.
+
+## Marcos de validação
+
+Os marcos são os pontos de decisão do projeto: cada um fecha quando os blocos
+de checklist indicados tiverem o *aceite* marcado e a evidência registrada.
+
+**Marco A — Yjs validado** (blocos 0, 1 e 2)
+
+Dois PCs editam simultaneamente o mesmo parágrafo, ficam offline e reconciliam
+as alterações ao voltar. A inserção e a ordenação de blocos convergem, e cada
+PC recupera sua cópia local após recarregar. A convergência também é coberta
+pelo teste automatizado de dois `Y.Doc` no Node.
+
+- [ ] Portão 0 passou: `y-webrtc`/`simple-peer` funcionam no Chrome atual — ou a
+      alternativa (fork ou relay) está decidida.
+- [ ] Bloco 1 aceito, com o harness automatizado rodando no `check.sh`.
+- [ ] Bloco 2 aceito: Parágrafo real sem perda, sem eco e sem undo destrutivo.
+- [ ] Veredito escrito: Yjs serve ao editor, sim ou não, e o que provou isso.
+
+**Marco B — arquitetura completa validada** (bloco 3 e prova negativa do 4)
+
+Uma figura criada em um PC aparece no outro por transferência sob demanda e
+continua disponível após recarregar. O servidor de sinalização não persiste
+documento nem imagem.
+
+- [ ] Bloco 3 aceito: a figura chega, é conferida por hash e sobrevive a
+      recarregar.
+- [ ] Nenhum endpoint do servidor recebeu documento ou bytes (log do `serve.py`
+      mais inspector do túnel).
+- [ ] Decisão do pacote de exportação aplicada: zip no cliente ou lacuna
+      documentada.
+- [ ] Se algum item falhar, a falha está registrada antes de ampliar a
+      integração.
+
+**Marco C — números na mesa** (bloco 4)
+
+- [ ] Métricas instrumentadas e anotadas (p50/p95, join time, bytes/s, ICE/TURN,
+      IndexedDB).
+- [ ] Limite de usuários por sala declarado, com as regras de bolso ajustadas ao
+      que foi medido.
+- [ ] Decisão malha × relay tomada com os números.
+- [ ] Relatório de criptografia, limitações e esforço fechado.
+
+**Marco D — voz (opcional, bloco 5)**
+
+- [ ] Chamada funcionando entre dois dispositivos com voz real.
+- [ ] Veredito malha × SFU registrado.
 
 ## Fora do escopo desta prova
 
@@ -111,3 +922,8 @@ garantia de acesso ao projeto quando nenhum PC detentor estiver online.
 - [y-indexeddb: persistência local](https://docs.yjs.dev/ecosystem/database-provider/y-indexeddb)
 - [Yjs: posições relativas para cursores](https://docs.yjs.dev/api/relative-positions)
 - [MDN: canais de dados WebRTC](https://developer.mozilla.org/en-US/docs/Web/API/WebRTC_API/Using_data_channels)
+- [MDN: `Crypto.subtle` exige contexto seguro](https://developer.mozilla.org/en-US/docs/Web/API/Crypto/subtle)
+- [Playwright para Python](https://playwright.dev/python/) — harness de navegador
+- [ngrok: túnel e inspector](https://ngrok.com/docs) — ver "Laboratório de teste"
+- [Railway CLI: `ssh` e `logs`](https://docs.railway.com/cli/ssh)
+- [cloudflared: quick tunnel sem conta](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/)
