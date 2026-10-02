@@ -159,18 +159,37 @@ for r in "${ROUTES[@]}"; do
     fi
 done
 
-# As fontes do livro NÃO ficam em web/: o serve.py as serve de ../fonts.
-# Se esta rota falhar, o @font-face não carrega e a folha sai em Arial.
-FONTE="fonts/texgyreheros-regular.otf"
-code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/$FONTE")
-disk_hash=$(sha256sum "$ROOT/$FONTE" 2>/dev/null | awk '{print $1}')
-wire_hash=$(curl -s "http://127.0.0.1:$PORT/$FONTE" | sha256sum | awk '{print $1}')
-if [ "$code" = "200" ] && [ "$disk_hash" = "$wire_hash" ]; then
-    echo "  ok    /$FONTE -> 200, sha256 bate (servido de ../fonts)"
-else
-    red "  FAIL  /$FONTE -> HTTP $code, disco=$disk_hash servido=$wire_hash"
-    fail=1
-fi
+# As fontes do livro são uma cópia fiel versionada em web/fonts/ (ver o README
+# de lá). Duas checagens, e a segunda é a que importa a longo prazo:
+#   1. o servidor entrega o arquivo — se falhar, o @font-face não carrega e a
+#      folha sai em Arial;
+#   2. o que ele entrega é IDÊNTICO ao original do projeto LaTeX em ../fonts/.
+#      Sem esta segunda, editar um lado e esquecer o outro deixaria o PDF com
+#      uma fonte e a tela com outra, em silêncio.
+for fonte in texgyreheros-regular texgyreheros-bold texgyreheros-italic texgyreheros-bolditalic; do
+    rel="fonts/$fonte.otf"
+    code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/$rel")
+    original=$(sha256sum "$ROOT/$rel" 2>/dev/null | awk '{print $1}')
+    copia=$(sha256sum "$WEB/$rel" 2>/dev/null | awk '{print $1}')
+    servido=$(curl -s "http://127.0.0.1:$PORT/$rel" | sha256sum | awk '{print $1}')
+    if [ "$code" != "200" ]; then
+        red "  FAIL  /$rel → HTTP $code (o @font-face não carrega; a folha sai em Arial)"
+        fail=1
+    elif [ "$servido" != "$copia" ]; then
+        red "  FAIL  /$rel → servido difere de web/$rel (disco=$copia servido=$servido)"
+        fail=1
+    elif [ -z "$original" ]; then
+        echo "  ok    /$rel → 200, sha256 bate (sem o projeto LaTeX ao lado para comparar)"
+    elif [ "$copia" != "$original" ]; then
+        red "  FAIL  /$rel → a cópia DIVERGE do original em ../fonts/"
+        red "        copia=$copia"
+        red "        original=$original"
+        red "        recopie com: cp -p fonts/*.otf web/fonts/"
+        fail=1
+    else
+        echo "  ok    /$rel → 200, sha256 bate com o original LaTeX"
+    fi
+done
 
 if ! python3 "$WEB/testes/check-upload.py" "$PORT"; then
     red "  FAIL  envio de imagem"

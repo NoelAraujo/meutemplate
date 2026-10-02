@@ -36,10 +36,15 @@ import subprocess
 
 LIMITE_IMAGEM = 40 * 1024 * 1024
 
-# ROOT é a pasta web/ (a raiz das URLs). PROJ é a pasta do projeto: as fontes
-# do livro ficam em ../fonts e o artbook.cls as carrega de lá — sem esta
-# segunda raiz o @font-face de artbook.css não acha os .otf e o navegador cai
-# em Arial/DejaVu (um dos defeitos da versão anterior).
+# ROOT é a pasta web/ (a raiz das URLs). PROJ é a pasta do projeto LaTeX, ao
+# lado: o `artbook.cls` carrega as fontes de ../fonts e o pacote de exportação
+# precisa delas de lá.
+#
+# As fontes do @font-face NÃO vêm mais de PROJ: há uma cópia fiel versionada em
+# web/fonts/ (ver web/fonts/README.md), e `translate_path` procura em ROOT
+# primeiro. O fallback para PROJ continua aqui para o resto — `imagens/` do
+# main.tex, por exemplo — e para quem clonar o repositório antes da cópia
+# existir. A divergência entre a cópia e a origem é pega pelo `check.sh`.
 ROOT = Path(__file__).resolve().parent.parent   # este arquivo mora em web/servidor/
 PROJ = ROOT.parent
 DIRETORIO_PROJETOS = ROOT / 'projetos'
@@ -224,8 +229,10 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
     def translate_path(self, path):
         """Resolve a URL em web/ primeiro e, se não existir, na raiz do projeto.
 
-        Assim `/fonts/texgyreheros-regular.otf` funciona sem duplicar os .otf
-        dentro de web/ e sem mudar nenhuma URL da aplicação.
+        A ordem importa: `/fonts/texgyreheros-regular.otf` agora é encontrado
+        dentro de `web/` (a cópia versionada, ver web/fonts/README.md) e o
+        fallback para PROJ fica para o resto. Também é o que faz a página
+        funcionar em hospedagem estática, onde este arquivo nem existe.
         """
         rel = unquote(urlsplit(path).path).lstrip('/')
         for base in (ROOT, PROJ):
