@@ -28,7 +28,7 @@ import { htmlMatematica } from '../matematica.js';
 import { htmlDoQuadro, normalizarFigura } from '../math/figuras.js';
 import { modeloDaTabela, gradeDaTabelaHTML, gradeDaTabelaTeX, textoQuebravelTeX } from './tabela.mjs';
 import { PADRAO_CREDITO, MODELO, capacidadeDoModelo, linhasComFigura, modeloPorId,
-  novaLinhaPrancha, normalizarPrancha, repartirEmColunas } from './prancha.mjs';
+  novaLinhaPrancha, normalizarPrancha, recorteAtivo, repartirEmColunas } from './prancha.mjs';
 import {
   COLUNA,
   TIPO_CAMPO,
@@ -407,7 +407,7 @@ function adicionarDaPrancha(modelo) {
 /** O editor de UMA página de prancha — o que o paginador desenha no papel. */
 function editorDaPrancha(b, ctx, corpo, modelo) {
   return '<div class="prancha-editor" data-id="' + b.id + '" data-nome="Prancha" data-modelo="'
-    + esc(modelo.id) + '">'
+    + esc(modelo.id) + '"' + (recorteAtivo(b.dados) ? ' data-recorte="sim"' : '') + '>'
     + tituloDaPrancha(b, ctx)
     + avisoDaCapacidade(modelo, linhasComFigura(b.dados).length)
     + corpo
@@ -461,17 +461,59 @@ function htmlDaDobra(b, ctx, lado) {
     + '</div>';
 }
 
+/** O título da prancha em TeX, sem o `center` em volta (o recorte o mede). */
+function tituloTeXDaPrancha(d, escuro) {
+  return escuro
+    ? '\\pranchacodTitulo{' + paraLaTeX(d.numero || '') + '}{' + paraLaTeX(d.titulo || '') + '}'
+    : '{\\color{mustard}\\bfseries\\small ' + paraLaTeX(d.numero || '')
+      + '}\\hspace{6pt}{\\color{ink}\\bfseries\\normalsize ' + paraLaTeX(d.titulo || '') + '}';
+}
+
 /** O cabeçalho em TeX (o título da prancha), comum a todos os modelos. */
 function cabecalhoTeXDaPrancha(d, escuro) {
   const temNumero = !!String(d.numero || '').trim();
   const temTitulo = !!String(d.titulo || '').trim();
   if (!mostrarTituloDaPrancha(d) || (!temNumero && !temTitulo)) return '';
-  return escuro
-    ? '\\begin{center}\\pranchacodTitulo{' + paraLaTeX(d.numero || '') + '}{'
-      + paraLaTeX(d.titulo || '') + '}\\end{center}'
-    : '\\begin{center}{\\color{mustard}\\bfseries\\small ' + paraLaTeX(d.numero || '')
-      + '}\\hspace{6pt}{\\color{ink}\\bfseries\\normalsize '
-      + paraLaTeX(d.titulo || '') + '}\\end{center}';
+  return '\\begin{center}' + tituloTeXDaPrancha(d, escuro) + '\\end{center}';
+}
+
+/** A prancha tem título para desenhar? */
+function temTituloDaPrancha(d) {
+  return !!cabecalhoTeXDaPrancha(d, true);
+}
+
+/**
+ * As medidas do recorte, comuns à grade e às colunas.
+ *
+ * `\pranchagradebase` é a mancha MENOS o título (medido no `\vbox`); a altura de
+ * cada faixa é `(base − n·entrelinhas)/n` — o `.cls` deixa um `\pranchalinhasep`
+ * depois de CADA linha, inclusive a última. `\pranchacolunaaltura` é o que sobra
+ * para a coluna (base menos a entrelinha final). O `\lineskip` do TeX some entre
+ * as linhas do vbox e faria a composição passar 1pt por linha (medido).
+ */
+function medidasTeXDaGrade(d, escuro, n = null) {
+  const partes = ['\\lineskip=0pt \\lineskiplimit=0pt'];
+  if (temTituloDaPrancha(d)) {
+    partes.push('\\setbox\\pranchagradetitulo=\\vbox{\\begin{center}'
+      + tituloTeXDaPrancha(d, escuro) + '\\end{center}}',
+    '\\setlength{\\pranchagradebase}{\\dimexpr\\textheight-\\ht\\pranchagradetitulo'
+      + '-\\dp\\pranchagradetitulo-10pt\\relax}');
+  } else {
+    partes.push('\\setlength{\\pranchagradebase}{\\textheight}');
+  }
+  partes.push('\\setlength{\\pranchacolunaaltura}{\\dimexpr\\pranchagradebase'
+    + '-\\pranchalinhasep\\relax}');
+  if (n) {
+    partes.push('\\setlength{\\pranchagradealtura}{\\dimexpr(\\pranchagradebase-'
+      + n + '\\pranchalinhasep)/' + n + '\\relax}');
+  }
+  return partes;
+}
+
+/** O título já medido, na folha (com o mesmo vão de 10pt do `.cls`). */
+function tituloMedidoTeX(d) {
+  return temTituloDaPrancha(d)
+    ? ['\\usebox{\\pranchagradetitulo}\\par\\vspace{10pt}'] : [];
 }
 
 /** O contador e a etiqueta da figura: é o que faz o `\ref` do texto apontar
@@ -482,13 +524,23 @@ function contadorTeXDaFigura(figura) {
 }
 
 /** O desenho de UMA figura nos modelos de mockup: a célula inteira, sem legenda
- *  (o autor pediu a disposição; legenda e crédito continuam guardados). */
-function celulaTeXDaFigura(linha) {
+ *  (o autor pediu a disposição; legenda e crédito continuam guardados).
+ *
+ *  Com o recorte automático, a imagem COBRE a célula (`\pranchacobrir`) em vez de
+ *  entrar pela largura: é o que deixa todas do mesmo tamanho. */
+function celulaTeXDaFigura(linha, recorte = false) {
   const imagem = String(linha.figura?.imagem || '').trim();
-  const partes = [];
-  if (imagem) partes.push('\\centering\\includegraphics[width=\\linewidth]{' + imagem + '}');
-  partes.push(contadorTeXDaFigura(linha.figura));
-  return partes;
+  const contador = contadorTeXDaFigura(linha.figura);
+  if (!imagem) return [contador];
+  // Com recorte o contador vem ANTES do desenho: depois dele, o `\par` do fim da
+  // célula fecharia uma segunda linha vazia e a célula ficaria 12,24pt (uma
+  // entrelinha) mais alta que a faixa — medido no PDF, era o que estourava a
+  // altura da linha.
+  if (recorte) {
+    return [contador,
+      '\\centering\\pranchacobrir{\\linewidth}{\\pranchagradealtura}{' + imagem + '}'];
+  }
+  return ['\\centering\\includegraphics[width=\\linewidth]{' + imagem + '}', contador];
 }
 
 /** O `.tex` do modelo Livre — as linhas de figura e código de sempre. */
@@ -550,9 +602,10 @@ function toTeXDaGrade(b, modelo) {
   const d = b.dados;
   const escuro = d.tema !== 'claro';
   const figuras = linhasComFigura(d);
-  const partes = ['\\begin{prancha}[tema=' + (escuro ? 'escuro' : 'claro') + ']'];
-  const cabecalho = cabecalhoTeXDaPrancha(d, escuro);
-  if (cabecalho) partes.push(cabecalho);
+  const recorte = recorteAtivo(d);
+  // As linhas que REALMENTE saem (sem figura não há célula) — é o `n` do
+  // cálculo da altura: as que sobram ficam de fora da conta.
+  const linhas = [];
   let k = 0;
   for (const spans of modelo.grade) {
     const celulas = [];
@@ -560,26 +613,56 @@ function toTeXDaGrade(b, modelo) {
       const linha = figuras[k];
       if (!linha) break;
       k += 1;
-      celulas.push('\\begin{pranchacelula}{' + span + '}',
-        ...celulaTeXDaFigura(linha), '\\end{pranchacelula}');
+      celulas.push({ span, linha });
     }
-    if (!celulas.length) continue;
-    partes.push('\\begin{pranchalinha}', ...celulas, '\\end{pranchalinha}');
+    if (celulas.length) linhas.push(celulas);
+  }
+  const partes = ['\\begin{prancha}[tema=' + (escuro ? 'escuro' : 'claro') + ']'];
+  if (recorte) {
+    partes.push(...medidasTeXDaGrade(d, escuro, linhas.length), ...tituloMedidoTeX(d));
+  } else {
+    const cabecalho = cabecalhoTeXDaPrancha(d, escuro);
+    if (cabecalho) partes.push(cabecalho);
+  }
+  for (const celulas of linhas) {
+    partes.push('\\begin{pranchalinha}' + (recorte ? '[altura=\\pranchagradealtura]' : ''));
+    for (const { span, linha } of celulas) {
+      partes.push('\\begin{pranchacelula}{' + span + '}',
+        ...celulaTeXDaFigura(linha, recorte), '\\end{pranchacelula}');
+    }
+    partes.push('\\end{pranchalinha}');
   }
   partes.push('\\end{prancha}');
   return partes.join('\n');
 }
 
 /**
- * O `.tex` de um modelo de colunas: uma célula de 12 colunas com uma `minipage`
- * por coluna (a grade de linhas do `.cls` não sabe empilhar sem alinhar as
- * linhas — é justamente o que o mosaico precisa).
+ * O `.tex` de um modelo de colunas — as figuras empilhadas dentro de cada
+ * coluna, sem alinhar as linhas entre elas (é o que o mosaico precisa e a grade
+ * de linhas do `.cls` não sabe fazer sozinha).
+ *
+ * Sem recorte, as colunas são `minipage` lado a lado (a altura vem do conteúdo).
+ * Com recorte, cada coluna é uma CÉLULA da classe com um `\vbox to` da altura da
+ * mancha: o `to` é o que fixa a altura da coluna — empilhar com `\par\vspace`
+ * solto somava 1pt por figura e estourava a página (medido no PDF).
  */
 function toTeXDaColunas(b, modelo) {
   const d = b.dados;
   const escuro = d.tema !== 'claro';
   const colunas = repartirEmColunas(linhasComFigura(d), modelo);
+  const recorte = recorteAtivo(d);
   const partes = ['\\begin{prancha}[tema=' + (escuro ? 'escuro' : 'claro') + ']'];
+  if (recorte) {
+    partes.push(...medidasTeXDaGrade(d, escuro), ...tituloMedidoTeX(d));
+    partes.push('\\begin{pranchalinha}');
+    colunas.forEach((linhas, i) => {
+      partes.push('\\begin{pranchacelula}{' + modelo.colunas[i] + '}');
+      partes.push(...celulaTeXDaColunaRecortada(linhas));
+      partes.push('\\end{pranchacelula}');
+    });
+    partes.push('\\end{pranchalinha}', '\\end{prancha}');
+    return partes.join('\n');
+  }
   const cabecalho = cabecalhoTeXDaPrancha(d, escuro);
   if (cabecalho) partes.push(cabecalho);
   partes.push('\\begin{pranchalinha}', '\\begin{pranchacelula}{12}', '\\noindent');
@@ -593,6 +676,22 @@ function toTeXDaColunas(b, modelo) {
   partes.push(minipaginas.join('\\hfill\n'));
   partes.push('\\end{pranchacelula}', '\\end{pranchalinha}', '\\end{prancha}');
   return partes.join('\n');
+}
+
+/** Uma coluna do mockup com recorte: as figuras empilhadas num `\vbox to`. */
+function celulaTeXDaColunaRecortada(linhas) {
+  const partes = [];
+  if (!linhas.length) return partes;
+  const k = linhas.length;
+  partes.push('\\setlength{\\pranchagradealtura}{\\dimexpr(\\pranchagradebase-'
+    + k + '\\pranchalinhasep)/' + k + '\\relax}');
+  partes.push('\\vbox to\\pranchacolunaaltura{%');
+  linhas.forEach((linha, j) => {
+    if (j) partes.push('\\vskip\\pranchalinhasep');
+    partes.push('\\hbox{' + celulaTeXDaFigura(linha, true).join('') + '}%');
+  });
+  partes.push('\\vss}%');
+  return partes;
 }
 
 /**
@@ -1001,6 +1100,8 @@ export const blocks = {
     fields: [
       { key: 'modelo', label: 'Modelo da página', tipo: 'modelos',
         dica: 'o mockup distribui as figuras na mancha; "Livre" são as linhas de figura e código' },
+      { key: 'recorte', label: 'Recortar para preencher a célula', tipo: 'alternancia',
+        dica: 'corta o excesso de cada figura para todas ficarem do mesmo tamanho (os mockups de grade e de colunas)' },
       { key: 'tema', label: 'Fundo da página', tipo: TIPO_CAMPO.ESCOLHA,
         opcoes: [['escuro', 'degradê escuro'], ['claro', 'branco']] },
     ],
@@ -1029,6 +1130,7 @@ export const blocks = {
     dicaInline: 'Escreva legendas, créditos e código na própria página. Use + título se precisar de cabeçalho. Os outros botões acrescentam ou removem linhas; abra “imagem” para escolher um arquivo e ajustar a largura, ou “código” para escolher a linguagem. Clique numa célula para editar só ela no painel da direita. No painel, o Modelo da página troca as linhas por um mockup que distribui as figuras na mancha.',
     defaults: {
       modelo: MODELO.LIVRE,
+      recorte: false,
       tema: 'escuro',
       mostrarTitulo: false,
       numero: '',

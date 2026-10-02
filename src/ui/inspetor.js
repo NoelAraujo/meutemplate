@@ -26,7 +26,7 @@
 
 import * as st from '../state.js';
 import { blocks } from '../blocks/registry.js';
-import { MODELOS, capacidadeDoModelo, linhasComFigura, modeloPorId } from '../blocks/prancha.mjs';
+import { MODELOS, capacidadeDoModelo, linhasComFigura, modeloAceitaRecorte, modeloPorId } from '../blocks/prancha.mjs';
 import { COLUNA, DATA_ATTR, TIPO_BLOCO, TIPO_CAMPO, TIPO_LINHA_PRANCHA } from '../constants.js';
 import { esc } from '../esc.js';
 import { GRUPOS_ABERTOS_PADRAO, agruparEmSecoes } from './grupos.js';
@@ -378,8 +378,12 @@ export function criarInspetor({
   /** O formulário do bloco inteiro (o caminho de sempre). */
   function htmlDoBloco(b, def) {
     // Campos com `inline: true` são editados na própria folha: aqui não aparecem,
-    // para não existirem dois lugares dizendo a mesma coisa.
-    const campos = def.fields.filter((f) => !f.inline);
+    // para não existirem dois lugares dizendo a mesma coisa. O recorte só vale
+    // nos mockups de célula fixa (grade e colunas): no Livre e na dobra ele não
+    // faria sentido, e o campo nem aparece.
+    const aceitaRecorte = b.tipo === TIPO_BLOCO.PRANCHA
+      && modeloAceitaRecorte(modeloPorId(b.dados.modelo));
+    const campos = def.fields.filter((f) => !f.inline && (f.key !== 'recorte' || aceitaRecorte));
     const temInline = def.fields.some((f) => f.inline) || b.tipo === TIPO_BLOCO.PRANCHA;
     let html = `<p class="vazio"><b>${esc(def.label)}</b></p>`;
 

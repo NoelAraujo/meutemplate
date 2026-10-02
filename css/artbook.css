@@ -767,6 +767,37 @@ span[contenteditable]:empty { display: inline-block; min-width: 1px; min-height:
   color: var(--notegray); font-size: var(--nota); line-height: 1.35;
 }
 .papel-prancha-escura .prancha-modelo-aviso { color: var(--pc-text); }
+/* ---------------------------------------------------------------------------
+   Recorte automático: a grade ocupa a mancha inteira e cada figura PREENCHE a
+   sua célula, com o excesso cortado no centro — o `object-fit: cover` daqui é o
+   `\pranchacobrir` (trimclip) do `.tex`. O `padding-bottom: 18pt` é o
+   `\pranchalinhasep` que o `.cls` deixa DEPOIS da última linha: sem ele a folha
+   ficaria alguns pontos mais alta que o PDF.
+   --------------------------------------------------------------------------- */
+.prancha-editor[data-recorte="sim"] {
+  align-self: stretch; display: flex; flex-direction: column;
+}
+.prancha-editor[data-recorte="sim"] > .prancha-grade,
+.prancha-editor[data-recorte="sim"] > .prancha-colunas {
+  flex: 1 1 auto; min-height: 0; padding-bottom: 18pt;
+}
+.prancha-editor[data-recorte="sim"] > .prancha-grade {
+  display: flex; flex-direction: column;
+}
+.prancha-editor[data-recorte="sim"] .prancha-grade-linha { flex: 1 1 0; min-height: 0; }
+.prancha-editor[data-recorte="sim"] > .prancha-colunas { align-items: stretch; }
+.prancha-editor[data-recorte="sim"] .prancha-coluna > .prancha-slot {
+  flex: 1 1 0; min-height: 0;
+}
+.prancha-editor[data-recorte="sim"] .prancha-slot,
+.prancha-editor[data-recorte="sim"] .prancha-celula,
+.prancha-editor[data-recorte="sim"] .prancha-imagem,
+.prancha-editor[data-recorte="sim"] .prancha-imagem-wrap {
+  height: 100%; min-height: 0;
+}
+.prancha-editor[data-recorte="sim"] .prancha-imagem img {
+  width: 100%; height: 100%; object-fit: cover;
+}
 .prancha-linha {
   width: 100%; display: grid;
   grid-template-columns: 46% 50%;

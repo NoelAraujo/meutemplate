@@ -90,6 +90,60 @@ export function ehModeloDobra(modelo) {
 }
 
 /**
+ * O modelo distribui as figuras em células de tamanho fixo? Só nesses o recorte
+ * automático faz sentido: no Livre as linhas têm a altura do conteúdo.
+ */
+export function modeloAceitaRecorte(modelo) {
+  return modelo?.tipo === 'grade' || modelo?.tipo === 'colunas';
+}
+
+/**
+ * O recorte automático está LIGADO nesta prancha?
+ *
+ * Ligado, cada figura preenche a sua célula e o excesso é cortado (centralizado)
+ * — todas ficam do mesmo tamanho. É o `object-fit: cover` da folha e o
+ * `\pranchacobrir` do `.tex` (ver `TEX_RECORTE`).
+ */
+export function recorteAtivo(dados) {
+  return !!dados?.recorte && modeloAceitaRecorte(modeloPorId(dados.modelo));
+}
+
+/**
+ * O que o `.tex` precisa para o recorte: o `trimclip` (pelo `\clipbox`) e a
+ * macro que escala a imagem para COBRIR a caixa e corta o excesso, centralizado.
+ * Entra no preâmbulo só quando alguma prancha do documento pede recorte.
+ *
+ * A metade que sobra sai de SUBTRAÇÕES de dimensões (o `\dimexpr` só divide por
+ * número): por isso a macro escala por largura, refaz por altura se ficou baixa
+ * e só então mede a sobra — comparar as razões direto estouraria o `\dimexpr`
+ * (400pt × 100pt já passa do limite de 16383pt).
+ */
+export const TEX_RECORTE = [
+  '\\usepackage{trimclip}',
+  '\\newsavebox{\\pranchacaixa}',
+  '\\newsavebox{\\pranchacoberta}',
+  '\\newsavebox{\\pranchagradetitulo}',
+  '\\newlength{\\pranchasobrax}',
+  '\\newlength{\\pranchasobray}',
+  '\\newlength{\\pranchagradebase}',
+  '\\newlength{\\pranchagradealtura}',
+  '\\newlength{\\pranchacolunaaltura}',
+  '% \\pranchacobrir{<largura>}{<altura>}{<arquivo>}: cobre a caixa, corta o excesso.',
+  '\\newcommand{\\pranchacobrir}[3]{%',
+  '  \\sbox{\\pranchacaixa}{\\includegraphics{#3}}%',
+  '  \\setbox\\pranchacoberta=\\hbox{\\resizebox{#1}{!}{\\usebox{\\pranchacaixa}}}%',
+  '  \\ifdim\\dimexpr\\ht\\pranchacoberta+\\dp\\pranchacoberta\\relax<#2\\relax',
+  '    \\setbox\\pranchacoberta=\\hbox{\\resizebox{!}{#2}{\\usebox{\\pranchacaixa}}}%',
+  '  \\fi',
+  '  \\setlength{\\pranchasobrax}{\\dimexpr(\\wd\\pranchacoberta-#1)/2\\relax}%',
+  '  \\ifdim\\pranchasobrax<0pt\\setlength{\\pranchasobrax}{0pt}\\fi',
+  '  \\setlength{\\pranchasobray}{\\dimexpr(\\ht\\pranchacoberta+\\dp\\pranchacoberta-#2)/2\\relax}%',
+  '  \\ifdim\\pranchasobray<0pt\\setlength{\\pranchasobray}{0pt}\\fi',
+  '  \\clipbox{\\pranchasobrax{} \\pranchasobray{} \\pranchasobrax{} \\pranchasobray{}}{\\usebox{\\pranchacoberta}}%',
+  '}',
+].join('\n') + '\n';
+
+/**
  * Reparte as figuras nas colunas de um modelo `colunas`.
  *
  * Com `destaque`, a PRIMEIRA figura fica sozinha na primeira coluna (é a
@@ -137,6 +191,7 @@ function completarCelulas(linhas) {
 export function normalizarPrancha(b) {
   if (b.tipo !== TIPO_BLOCO.PRANCHA) return b;
   if (!MODELOS.some((m) => m.id === b.dados.modelo)) b.dados.modelo = MODELO.LIVRE;
+  if (b.dados.recorte === undefined) b.dados.recorte = false;
   if (Array.isArray(b.dados.linhas)) { completarCelulas(b.dados.linhas); return b; }
   const d = b.dados;
   const temCodigoAntigo = !!String(d.codigo || '').trim();

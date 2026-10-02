@@ -14,6 +14,7 @@
 // ============================================================================
 
 import { blocks } from './blocks/registry.js';
+import { TEX_RECORTE, recorteAtivo } from './blocks/prancha.mjs';
 import { bibtexDe, chavesCitadas, chaveDeOrdem } from './bibliografia.js';
 import { COLUNA, TIPO_BLOCO } from './constants.js';
 
@@ -42,10 +43,14 @@ export function gerarBib(doc) {
 function preambulo(doc) {
   const temTabela = doc.blocks.some((b) => b.tipo === TIPO_BLOCO.TABELA);
   const temListrada = doc.blocks.some((b) => b.tipo === TIPO_BLOCO.TABELA && b.dados.listrada);
+  // O recorte automático das pranchas precisa do `trimclip` e da macro
+  // `\pranchacobrir` — só entram quando alguma prancha pede recorte.
+  const temRecorte = doc.blocks.some((b) => b.tipo === TIPO_BLOCO.PRANCHA && recorteAtivo(b.dados));
   return '% Gerado pelo editor web/ do projeto. Compila com artbook.cls.\n'
     + '\\documentclass{artbook}\n'
     + (temTabela ? '\\usepackage{array}\n\\usepackage{seqsplit}\n' : '')
-    + (temListrada ? '\\usepackage{colortbl}\n' : '');
+    + (temListrada ? '\\usepackage{colortbl}\n' : '')
+    + (temRecorte ? TEX_RECORTE : '');
 }
 
 /** O corpo: cada capítulo cercado pela grade, e o que fica fora dela. */

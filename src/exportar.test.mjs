@@ -219,3 +219,57 @@ test('a dobra sem imagem ainda sai como duas páginas (o autor ainda vai escolhe
   assert.equal((tex.match(/\\begin\{prancha\}/g) || []).length, 2);
   assert.ok(!tex.includes('\\includegraphics'), 'sem imagem, sem includegraphics');
 });
+
+// --- o recorte automático (figuras do mesmo tamanho) ---------------------------
+
+const comRecorte = (modelo, quantas, extra = {}) =>
+  b('p1', 'prancha', { modelo, recorte: true, tema: 'claro', linhas: [], ...extra });
+
+test('recorte: o trimclip e a macro \pranchacobrir entram no preâmbulo so quando alguem pede', () => {
+  const semRecorte = gerarTeX(doc([pranchaMockup('grade-2x2', 4)]), new Map());
+  assert.ok(!semRecorte.includes('trimclip'), 'sem recorte, sem pacote novo');
+  assert.ok(!semRecorte.includes('\\pranchacobrir'));
+
+  const com = gerarTeX(doc([comRecorte('grade-2x2', 4,
+    { linhas: [1, 2, 3, 4].map((n) => figuraMockup(n)) })]), new Map());
+  assert.ok(com.includes('\\usepackage{trimclip}'));
+  assert.ok(com.includes('\\newcommand{\\pranchacobrir}[3]'));
+  assert.ok(com.includes('\\clipbox{'), 'o corte centralizado e do trimclip');
+});
+
+test('recorte na grade: cada linha vira uma faixa de altura fixa e a figura cobre a celula', () => {
+  const tex = gerarTeX(doc([comRecorte('grade-3x2', 6,
+    { linhas: [1, 2, 3, 4, 5, 6].map((n) => figuraMockup(n)) })]), new Map());
+  assert.ok(tex.includes('\\lineskip=0pt \\lineskiplimit=0pt'),
+    'sem isso o TeX soma 1pt por faixa e a prancha estoura');
+  assert.ok(tex.includes('\\setlength{\\pranchagradealtura}{\\dimexpr(\\pranchagradebase-2\\pranchalinhasep)/2\\relax}'),
+    'duas faixas: o .cls deixa uma entrelinha depois de cada uma');
+  assert.equal((tex.match(/\\begin\{pranchalinha\}\[altura=\\pranchagradealtura\]/g) || []).length, 2);
+  assert.equal((tex.match(/\\pranchacobrir\{\\linewidth\}\{\\pranchagradealtura\}/g) || []).length, 6);
+  assert.ok(!tex.includes('\\includegraphics[width=\\linewidth]'),
+    'com recorte a imagem nao entra pela largura');
+});
+
+test('recorte nas colunas: cada coluna e uma celula com as figuras num vbox da altura da mancha', () => {
+  const tex = gerarTeX(doc([comRecorte('mosaico', 3,
+    { linhas: [1, 2, 3].map((n) => figuraMockup(n)) })]), new Map());
+  assert.ok(tex.includes('\\setlength{\\pranchacolunaaltura}{\\dimexpr\\pranchagradebase-\\pranchalinhasep\\relax}'));
+  assert.equal((tex.match(/\\vbox to\\pranchacolunaaltura\{%/g) || []).length, 2,
+    'uma caixa por coluna');
+  assert.equal((tex.match(/\\hbox\{\\refstepcounter\{figure\}/g) || []).length, 3,
+    'uma figura por hbox, empilhadas com \\vskip');
+  assert.ok(tex.includes('\\vskip\\pranchalinhasep'), 'o vao entre as figuras da coluna');
+  assert.ok(!tex.includes('minipage'), 'a coluna com recorte nao usa minipage');
+});
+
+test('recorte com titulo: o titulo e medido e descontado da altura da grade', () => {
+  const tex = gerarTeX(doc([comRecorte('grade-2x2', 4, {
+    mostrarTitulo: true, numero: '7', titulo: 'Com título',
+    linhas: [1, 2, 3, 4].map((n) => figuraMockup(n)),
+  })]), new Map());
+  assert.ok(tex.includes('\\setbox\\pranchagradetitulo=\\vbox{\\begin{center}'
+    + '{\\color{mustard}\\bfseries\\small 7}\\hspace{6pt}'
+    + '{\\color{ink}\\bfseries\\normalsize Com título}\\end{center}}'));
+  assert.ok(tex.includes('-\\ht\\pranchagradetitulo-\\dp\\pranchagradetitulo-10pt'));
+  assert.ok(tex.includes('\\usebox{\\pranchagradetitulo}'), 'o titulo ja medido vai para a folha');
+});

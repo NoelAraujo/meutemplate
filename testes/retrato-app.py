@@ -993,6 +993,51 @@ def conferir_modelos(porta: int) -> list[str]:
                     "() => document.querySelector('#inspetor').textContent"):
                 problemas.append('o inspetor não avisou que sobram figuras para o modelo')
 
+            # --- o recorte automático ---------------------------------------------
+            # Duas figuras de proporções bem diferentes: sem recorte as alturas
+            # divergem; com recorte cada imagem preenche a sua célula (mesmo
+            # tamanho), como o `\pranchacobrir` do .tex.
+            deitada = Path(tmp) / 'deitada.png'
+            retrato = Path(tmp) / 'retrato.png'
+            png_de_duas_cores(deitada, 900, 300)
+            png_de_duas_cores(retrato, 400, 800)
+            troca('duas')
+            uploads = pg.query_selector_all('#paginas input[data-prancha-upload]')
+            uploads[0].set_input_files(str(deitada))
+            pg.wait_for_timeout(1200)
+            uploads = pg.query_selector_all('#paginas input[data-prancha-upload]')
+            uploads[1].set_input_files(str(retrato))
+            pg.wait_for_timeout(1200)
+
+            def medidas() -> list:
+                return pg.evaluate("""() => [...document.querySelectorAll('#paginas .prancha-slot')]
+                    .map((s) => {
+                        const img = s.querySelector('img');
+                        if (!img) return null;
+                        const r = s.getBoundingClientRect();
+                        const i = img.getBoundingClientRect();
+                        return { celula: [Math.round(r.width), Math.round(r.height)],
+                                 imagem: [Math.round(i.width), Math.round(i.height)] };
+                    })""")
+
+            sem = medidas()
+            if len(sem) != 2 or None in sem or sem[0]['imagem'][1] == sem[1]['imagem'][1]:
+                problemas.append(f'sem recorte, as duas figuras deviam ter alturas diferentes: {sem}')
+            if not pg.evaluate("() => !!document.querySelector('#inspetor input[data-key=\"recorte\"]')"):
+                problemas.append('o campo do recorte não apareceu no inspetor (modelo de grade)')
+            else:
+                pg.check('#inspetor input[data-key="recorte"]')
+                pg.wait_for_timeout(800)
+                com = medidas()
+                if None in com or any(abs(m['celula'][0] - m['imagem'][0]) > 1
+                                      or abs(m['celula'][1] - m['imagem'][1]) > 1 for m in com):
+                    problemas.append(f'com recorte a imagem devia preencher a célula: {com}')
+                if len(com) != 2 or com[0]['celula'] != com[1]['celula']:
+                    problemas.append(f'com recorte as células deviam ser do mesmo tamanho: {com}')
+            troca('livre')
+            if pg.evaluate("() => !!document.querySelector('#inspetor input[data-key=\"recorte\"]')"):
+                problemas.append('no modelo Livre o campo do recorte não deveria aparecer')
+
             # --- a dobra ---------------------------------------------------------
             troca('dobra')
             if pg.eval_on_selector_all('#paginas .papel-prancha', 'els => els.length') != 2:

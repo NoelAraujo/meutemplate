@@ -628,6 +628,16 @@ vira uma `pranchalinha`, e cada figura uma `pranchacelula{n}` com a imagem em
 `width=\linewidth`; o mosaico e a coluna dupla, que empilham figuras sem
 alinhar as linhas, saem como duas `minipage` dentro de uma célula de 12.
 
+**Recortar para preencher a célula** (o campo ao lado do Modelo) deixa as
+figuras do MESMO tamanho: cada uma preenche a sua célula e o excesso é cortado
+no centro, em vez de a imagem entrar pela largura e sobrar altura. Vale nos
+modelos de grade e de colunas; no Livre e na dobra o campo nem aparece. Na folha
+é o `object-fit: cover` da célula; no `.tex`, a macro `\pranchacobrir` escala a
+figura para cobrir a caixa e corta o que sobra com o `\clipbox` do `trimclip` —
+o pacote só entra no preâmbulo quando alguma prancha pede recorte. As faixas
+têm altura fixa (a mancha dividida pelas linhas do modelo), o que é o que faz
+todas as células ficarem iguais.
+
 **A figura na dobra** é um caso à parte: a prancha vira duas páginas seguidas e
 a imagem, uma só, entra com o dobro da mancha — a página ímpar mostra a metade
 esquerda e a par a direita. No `.tex` o recorte é `graphicx` puro
