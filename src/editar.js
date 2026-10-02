@@ -397,6 +397,15 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar }) {
     if (!el || el.hasAttribute(DATA_ATTR.TEX)) return;
     const campo = el.dataset.campo;
     if (e.key === 'Escape') { e.preventDefault(); el.blur(); return; }
+    // Código: negrito/itálico/sublinhado não existem no `lstlisting` — e a barra
+    // de formato nem aparece ali. Sem isto o navegador enfia um `<b>` no `<pre>`
+    // (visível até o próximo redesenho) que não vira marca nenhuma. Só sem Shift:
+    // Ctrl+Shift+I é o devtools e Ctrl+Shift+U é o unicode do IBus no Linux.
+    if (TEXTO_CRU.has(nomeCampo(campo)) && (e.ctrlKey || e.metaKey) && !e.shiftKey
+        && ['b', 'i', 'u'].includes(String(e.key).toLowerCase())) {
+      e.preventDefault();
+      return;
+    }
     if (e.key !== 'Enter') return;
     if (UMA_LINHA.has(nomeCampo(campo)) || campo === CAMPO_NOTAS) { e.preventDefault(); el.blur(); return; }
     if (TEXTO_CRU.has(nomeCampo(campo))) return;                  // linha nova: natural

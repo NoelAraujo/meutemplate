@@ -6,7 +6,7 @@
 // trecho, com os comandos do livro: negrito, itálico, sublinhado, riscado,
 // termo-chave e código.
 //
-// Três detalhes que decidem se isso funciona ou não:
+// Quatro detalhes que decidem se isso funciona ou não:
 //
 // 1. O BOTÃO NÃO PODE ROUBAR A SELEÇÃO. Ao clicar num botão, o `mousedown`
 //    padrão do navegador colapsa a seleção antes do `click` chegar — o comando
@@ -22,12 +22,31 @@
 //    `editar.js` converte de volta para `**`, `*`, `__`, `~~` — ou desfazer,
 //    partindo o elemento em três quando a seleção pega só um pedaço dele.
 //
-// 3. O ESTADO PRECISA SER AVISADO. Nem todo comando dispara `input` sozinho, e
+// 3. NEM TODO LUGAR ACEITA FORMATO. Os comandos valem para PROSA: o parágrafo,
+//    o título, a nota, a legenda, o crédito. No código (bloco `codigo` e as
+//    listagens da prancha) eles não têm sentido — o texto vira `lstlisting`, que
+//    não interpreta marcação. Nesses campos a barra fica escondida (ver
+//    `campoAceitaFormato`).
+//
+// 4. O ESTADO PRECISA SER AVISADO. Nem todo comando dispara `input` sozinho, e
 //    sem isso a marcação do bloco não seria atualizada. Depois de cada comando
 //    a barra emite um `input` no campo — o mesmo caminho de quando se digita.
 // ============================================================================
 
-import { DATA_ATTR, CLASSE_CSS } from './constants.js';
+import { DATA_ATTR, CLASSE_CSS, ehCampoTextoCru } from './constants.js';
+
+/**
+ * O campo aceita formatação inline?
+ *
+ * Código NÃO aceita: o bloco `codigo` e as listagens da prancha viram
+ * `lstlisting` no `.tex`, que não interpreta marcação — um `**negrito**` ali
+ * sairia como asteriscos literais no PDF. Como a folha mostra o `<pre>` cru, a
+ * barra não teria nem onde segurar a marca. Por isso ela nem aparece.
+ *
+ * O `data-campo` de uma listagem da prancha é um caminho
+ * (`linhas.<id>.codigo.codigo`); `ehCampoTextoCru` olha o último segmento.
+ */
+export const campoAceitaFormato = (campo) => !ehCampoTextoCru(campo);
 
 /**
  * Cada formato e a tag que o representa.
@@ -175,8 +194,10 @@ export function criarBarraDeFormato({ paginas, area }) {
     let no = range.commonAncestorContainer;
     if (no.nodeType === Node.TEXT_NODE) no = no.parentElement;
     const campo = no?.closest?.('[data-campo]');
-    // Equação e citação/referência não são texto editável à mão.
+    // Equação e citação/referência não são texto editável à mão; código não
+    // aceita marcação inline (a barra nem aparece).
     if (!campo || campo.hasAttribute(DATA_ATTR.TEX)) return null;
+    if (!campoAceitaFormato(campo.dataset.campo)) return null;
     return campo;
   }
 

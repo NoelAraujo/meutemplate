@@ -158,8 +158,17 @@ export const CREDITO_PADRAO = 'Autoria Própria';
 // ---------------------------------------------------------------------------
 export const ehColunaTexto = (coluna) => coluna === COLUNA.TEXTO;
 export const ehColunaNota = (coluna) => coluna === COLUNA.NOTA;
-export const ehCampoUmaLinha = (campo) => CAMPO_UMA_LINHA.includes(campo);
-export const ehCampoTextoCru = (campo) => CAMPO_TEXTO_CRU.includes(campo);
+
+/**
+ * Último segmento de um caminho de campo: `linhas.<id>.codigo.codigo` -> `codigo`.
+ *
+ * O `data-campo` de uma listagem da prancha é um CAMINHO (o `editar.js` precisa
+ * dele inteiro para gravar no lugar certo); quem decide o comportamento é o
+ * campo final. Comparar o caminho inteiro deixaria passar um `codigo` aninhado.
+ */
+export const nomeDoCampo = (campo) => String(campo || '').split('.').at(-1);
+export const ehCampoUmaLinha = (campo) => CAMPO_UMA_LINHA.includes(nomeDoCampo(campo));
+export const ehCampoTextoCru = (campo) => CAMPO_TEXTO_CRU.includes(nomeDoCampo(campo));
 
 // Freeze os objetos para evitar mutação acidental
 Object.freeze(COLUNA);
