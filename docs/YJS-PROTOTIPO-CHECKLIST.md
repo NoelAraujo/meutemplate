@@ -476,6 +476,18 @@ em repouso".
     *Depende de:* 11–14 — o transporte só se testa com a sala, o schema e o
     modo colaborativo funcionando. É o cenário de falha mais frequente, por
     isso vem antes da recuperação destrutiva.
+    **Já há números para comparar.** Reconexão do transporte depois de uma queda
+    forçada: `webrtcConns 1 → 0` em 5-7 ms no lado remoto, reconvergência em
+    **27-37 ms**. Reconexão da sinalização é automática e barata: o
+    `bin/server.js` pinga a cada **30 s** e derruba quem não responde, mas o
+    cliente só materializa o `close` quando a rede volta, e o
+    `lib0/websocket.js` reabre em **~1 ms** com backoff
+    `min(log10(n+1)*1200, 2500)` ms — sem ninguém chamar `connect()`. E o lado
+    feio, que é o que este item existe para consertar: quando um par **fecha o
+    context**, o sobrevivente leva **15,1 s** para ver `webrtcConns → 0` e
+    **32,9 s** para a awareness cair de 2 para 1. Ou seja, há **meio minuto de
+    par fantasma** — se a UI mostrar "quem está na sala", ela mente por 33
+    segundos. É o alvo do detector de `iceConnectionState` que este item pede.
 
 16. **Recuperação destrutiva.** Apagar/corromper o `IndexedDB` e ressincronizar
     da rede (cobre "navegador novo + disco cheio"); um par com cópia muito
@@ -864,10 +876,14 @@ RSS). `set_offline` bloqueia o `fetch` e o JS da página continua rodando.
 ### O que o laboratório não consegue fazer
 
 - **`set_offline` não derruba o data channel WebRTC.** Com o `fetch` bloqueado
-  nos dois lados, o datachannel continua entregando e o `iceConnectionState`
-  fica `connected`. O caso "Offline" do bloco 1 passaria **vacuamente**:
-  falso-positivo. O ciclo offline tem de ser exercido por gancho explícito
-  (`provider.disconnect()` / `connect()`), o que vira pré-requisito.
+  nos dois lados e `navigator.onLine = false`, o datachannel continua
+  entregando (convergência em 3-8 ms **durante** a queda), `webrtcConns` nunca
+  muda de 1 e o `iceConnectionState` fica `connected` o tempo todo. O WebSocket
+  de sinalização também sobrevive: ficou `readyState = 1` por **45 s** de
+  offline, sem um único evento `close`. O caso "Offline" do bloco 1 passaria
+  **vacuamente**: falso-positivo demonstrado. O ciclo offline tem de ser
+  exercido por gancho explícito (`provider.disconnect()` / `connect()`), com o
+  qual a queda é real e medida.
 - **`navigator.storage.persist()` devolve `false` em todas as configurações
   testadas** (context efêmero e persistente, Chromium e Chrome do sistema).
   Não é verificável no harness: o item 17 vira best-effort medido em perfil
@@ -1227,8 +1243,15 @@ sozinho.
 - [ ] Offline: **com o gancho de `disconnect()`/`connect()`** (não com
       `set_offline`, que não derruba o data channel), editar nos dois enquanto
       um lado está desconectado e reconectar — as duas alterações aparecem nos
-      dois lados. Anotar o tempo de reconvergência. Sem o gancho, este caso
-      passa vacuamente: registrar o falso-positivo no relatório.
+      dois lados. **Já medido em isolamento, e o falso-positivo está
+      documentado:** com `provider.disconnect()` o par remoto vê
+      `webrtcConns 1 → 0` em **5-7 ms**, a awareness cai para 1 dos dois lados,
+      os documentos ficam divergentes durante a queda (`A1` contra `B1`) e a
+      reconvergência depois do `connect()` levou **27 ms** (queda de 8 s) e
+      **37 ms** (queda de 45 s) — o custo é o handshake ICE, não o tamanho do
+      documento. Com `context.set_offline` no lugar, a convergência acontece
+      **durante** a "queda", em 3-8 ms, e `webrtcConns` **nunca muda**: é o
+      falso-positivo a registrar no relatório.
 - [ ] Recarga: `launch_persistent_context`, recarregar as duas páginas —
       conteúdo preservado e **sem duplicação** (a hidratação do `y-indexeddb`
       não reaplica o que já estava lá). Repetir a recarga pelo menos 5 vezes,
