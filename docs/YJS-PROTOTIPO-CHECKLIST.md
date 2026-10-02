@@ -51,9 +51,13 @@ suíte em `testes/check.sh` é Node + checks estáticos, mas existe
   um servidor de sinalização (processo separado do `serve.py`, por exemplo o
   `y-webrtc-server` em outra porta) apenas ajuda a formar a conexão, sem
   persistir conteúdo. Na rede local, o teste pode começar em `localhost`
-  (`serve.py` precisará escutar em `0.0.0.0` para dois PCs); atenção: fora de
-  `localhost` não há contexto seguro, e sem ele o `password` do provider não
-  funciona — HTTPS deixa de ser "acesso remoto" e vira pré-requisito do teste
+  (`serve.py` precisará escutar em `0.0.0.0` para dois PCs — hoje ele faz bind
+  fixo em `127.0.0.1`); atenção: fora de
+  `localhost` não há contexto seguro, e sem ele o `password` do provider
+  **lança um `TypeError` sincronamente** ao construir o provider, em vez de
+  falhar em silêncio (medido — ver "Resultados já medidos"). Note que
+  `http://127.0.0.1` **é** contexto seguro, então o defeito só aparece no IP da
+  LAN: HTTPS deixa de ser "acesso remoto" e vira pré-requisito do teste
   em dois PCs (item 5), com a sinalização em WSS.
 - Conferir o MIME com que `serve.py` serve arquivos `.mjs` (depende do
   `mimetypes` do sistema; se vier `application/octet-stream`, o navegador
@@ -203,12 +207,20 @@ em repouso".
    que não resolvem no navegador sem importmap nem bundler. Escolher entre
    (a) um bundle único commitado, gerado uma vez por esbuild/rollup, ou
    (b) importmap mais `lib0`/`y-protocols`/`simple-peer` vendorizados soltos.
-   Dois efeitos no harness: `testes/check-imports.py` varre todo `.js`/`.mjs`
-   sob `web/` e resolve imports relativamente, então import nu reprova o
-   `check.sh`; e a lista `ROUTES` do `check.sh` precisa ganhar as rotas novas
-   (o que ajuda — ela compara sha256 do disco com o do fio e pega MIME errado
-   de `.mjs` de ponta a ponta). Registrar também o risco: o `y-webrtc` depende
-   de `simple-peer` (abandonado em ~2021, e a seção de voz manda evitar).
+   Dois efeitos no harness — e **um deles este documento descrevia errado**
+   (ver "Resultados já medidos"): o `testes/check-imports.py` **não** reprova
+   import nu, porque especificador sem `./`, `../` ou `/` é ignorado, e ele
+   varre só `.js`; o bundle novo em `vendor/` passa sem editar allowlist (não
+   existe allowlist). O que ele **não** faz é proteger contra alguém
+   reintroduzir um import nu que só quebra no navegador — essa guarda precisa
+   ser escrita. A lista `ROUTES` do `check.sh` precisa ganhar as rotas novas,
+   mas ela só compara sha256 do disco com o do fio: **não confere
+   `Content-Type`**, então conferir o MIME de `.mjs` é item separado. Números
+   medidos: bundle com esbuild = **466,3 KiB (96,1 KiB gzip), zero flags** —
+   nada de remendo de builtin do Node. Registrar também o risco: o `y-webrtc`
+   depende de `simple-peer` (abandonado em ~2021, e a seção de voz manda
+   evitar) — a prova mostrou que ele **funciona** hoje no Chrome 154, mas isso
+   é dívida de manutenção, não bug.
    *Depende de:* nada. É o primeiro código do protótipo (bloco 1 do checklist).
 
 3. **Servidor de sinalização: processo, dependência e ICE.** É um segundo
@@ -223,6 +235,10 @@ em repouso".
    LAN sem internet isso vira espera de timeout, então explicitar `iceServers`
    (vazio/host-only no teste local, coturn depois).
    *Depende de:* 2 — as bibliotecas precisam estar vendorizadas para o teste.
+   **Confirmado na prova:** o `bin/server.js` **já existe** dentro do pacote
+   `y-webrtc` (nome `y-webrtc-signaling`), com porta default 4444 lida de
+   `$PORT` — **não é preciso escrever servidor**. A decisão que sobra é só se o
+   `abrir.sh` sobe os dois processos.
 
 4. **Colisão e identidade da sala.** Dois projetos distintos abertos com o
    mesmo identificador = desastre silencioso: as duas histórias se fundem sem
@@ -241,10 +257,18 @@ em repouso".
    `WebrtcProvider` deriva a chave da senha com `crypto.subtle` (PBKDF2 mais
    AES-GCM, em `src/crypto.js`) e só abre a sala dentro de `key.then(...)`.
    `crypto.subtle` não existe fora de contexto seguro, e o checklist manda
-   testar em dois PCs com o `serve.py` em `0.0.0.0` — `http://` num IP de LAN,
-   onde a promise nunca resolve: `connected: true`, zero pares, nenhum erro na
-   tela. Vale igualmente para o sha256 das figuras e para qualquer plano de E2E
-   com WebCrypto. Decidir antes do primeiro teste: certificado local
+   testar em dois PCs com o `serve.py` em `0.0.0.0` — `http://` num IP de LAN.
+   **Medido (o texto anterior estava errado):** não é `connected: true` com
+   zero pares em silêncio — `new WebrtcProvider(...)` **lança sincronamente**
+   `TypeError: Cannot read properties of undefined (reading 'importKey')`,
+   porque `deriveKey` é uma arrow não-`async` chamada dentro do construtor. Só
+   vira silêncio se o app engolir o throw, e aí a UI mostra "sem provider" para
+   sempre. Duas consequências que o teste tem de declarar: **`http://127.0.0.1`
+   é contexto seguro** (loopback), então a senha funciona para quem desenvolve
+   e falha só no IP da LAN; e **sem `password` a origem insegura conecta
+   normalmente** — o que quebra é exclusivamente o caminho da senha. Vale
+   igualmente para o sha256 das figuras e para qualquer plano de E2E com
+   WebCrypto. Decidir antes do primeiro teste: certificado local
    (mkcert/self-signed) servido pelo `serve.py`, túnel, ou a flag de origem
    insegura do navegador — lembrando que página HTTPS não pode falar `ws://`
    (mixed content) e que a sinalização passará a exigir WSS. No laboratório, o
@@ -309,6 +333,14 @@ em repouso".
     desfazer/refazer enquanto se está na sala, e registrar a escolha no bloco 2
     do checklist.
     *Depende de:* 8 e 10 — precisa do schema e da tag de origem do binder.
+    **Confirmado na auditoria do código:** `undo()` e `redo()` trocam
+    `doc.blocks`, `doc.literal` e `doc.nocite` inteiros pelo `JSON.parse` de um
+    snapshot (`snapshot()` em `src/state.js`), sem nenhum delta. O que o item
+    chama de "tag de origem" **não existe hoje** — a string `origemLocal` não
+    aparece em lugar nenhum do projeto, e não há nenhuma origem de edição em
+    `src/state.js`; o campo `origem` que existe é do contexto de renderização
+    (`{ id, campo }`). Não há colisão a evitar, mas convém não confundir os dois
+    conceitos.
 
 12. **Backup e exportação com figuras vindas por P2P.** Com autosave e `PUT`
     desligados, a única cópia durável é o `IndexedDB` de cada par — mais
@@ -330,6 +362,16 @@ em repouso".
     espelho local pode continuar sendo escrito, porque é local e não fere a
     premissa.
     *Depende de:* 8 — o gate incide sobre o mesmo estado que o binder hidrata.
+    **Pontos exatos a desligar (auditados; citar o símbolo, não a linha, porque
+    o arquivo está em movimento):** o snapshot sai de `st.salvar()`, chamado em
+    `src/app.js` e em `src/editar.js` (no `blur`, para campos de texto cru); o
+    autosave é `agendarAutoSalvar()` / `salvarAgora()` em
+    `src/ui/persistencia.mjs`, com a espera em `ESPERA_AUTO_SALVAR = 1200` ms; a
+    gravação no servidor é o `api('PUT', rotaProjeto(...))` dentro de
+    `salvarAgora()`, mais um `fetch(rotaProjeto(...))` no caminho de
+    fechamento da aba; e o envio de figura é o `fetch('/api/imagens', ...)` em
+    `src/app.js`. É essa lista que o modo colaborativo tem de emudecer — sem
+    esquecer o caminho de fechamento, que é o mais fácil de passar batido.
 
 14. **Múltiplas abas do mesmo usuário.** Hoje o app carrega `localStorage`
     por aba. Em modo colaborativo, duas abas com o mesmo projeto se veem
@@ -365,6 +407,14 @@ em repouso".
     assíncrona: fechar a aba logo depois de digitar, com todos os pares
     saindo, pode perder as últimas teclas. Pedir persistência, usar
     `estimate()` para mostrar a cota e testar o fechamento abrupto.
+    **Medido — este item não pode ser portão:** `navigator.storage.persist()`
+    devolveu `false` em **todas** as configurações testadas (context efêmero,
+    context persistente, Chromium e Chrome do sistema), então o harness não
+    consegue provar persistência concedida; isso passa a best-effort, medido em
+    perfil humano. E a perda por fechamento abrupto é **dependente de carga**:
+    um bulk de 500 `put` sem `await` perdeu 500/500, mas um `put` único pequeno
+    sobreviveu — o teste não pode afirmar "sempre salva". Falta medir
+    especificamente `page.close()` logo após digitar (só `reload` foi testado).
     *Depende de:* 12 — é a mesma garantia durável em que o backup se apoia.
 
 ### E. Operação e decisão de produto — só depois de o protótipo provar valor
@@ -571,9 +621,14 @@ disto é arquitetura: o laboratório é efêmero e não guarda documento.
 privilégio (basta `npm i` local para bundlar com `esbuild` e para subir a
 sinalização com `ws`); Playwright lançando o Chrome do sistema, com o
 precedente `testes/retrato-app.py` já executando o app em Chromium headless;
-ngrok 3.36.1 instalado, com o `serve.py` do projeto rodando em `127.0.0.1` (o
-túnel conecta nele sem mexer no bind); 8 núcleos e memória para vários
-Chromium em paralelo.
+ngrok instalado (3.39.11, com authtoken já configurado), com o `serve.py` do
+projeto rodando em `127.0.0.1` (o túnel conecta nele sem mexer no bind); 8
+núcleos e memória para vários Chromium em paralelo.
+
+**Playwright sem navegador próprio (verificado):** `~/.cache/ms-playwright` não
+existe nesta máquina — `chromium.launch()` puro falha com `Executable doesn't
+exist`. Todo lançamento precisa de
+`executable_path="/usr/bin/chromium-browser"` (ou `google-chrome`).
 
 **Dois pares sem segundo dispositivo.** Dois *contexts* isolados do Playwright
 são dois pares — cada um com seu IndexedDB e seu `localStorage` — ligados pelo
@@ -589,7 +644,12 @@ LAN não tem — peer atrás do NAT de casa contra peer em outra rede, que é o 
 permite medir a fração de TURN. O inspector em `127.0.0.1:4040` registra toda
 requisição HTTP e serve de prova de que nenhum endpoint recebeu documento ou
 bytes de figura. Sem conta, o `cloudflared` em quick tunnel faz o mesmo
-(binário baixa sem privilégio); `tailscale` não está instalado.
+(binário baixa sem privilégio); `tailscale` não está instalado. **Medido:** o
+TLS do quick tunnel é válido (`curl -sI` → HTTP/2 200, `ssl_verify_result=0`,
+sem `-k`) e a origem é contexto seguro; o free tier serve um *interstitial*
+para User-Agent de navegador, que se contorna com o cabeçalho
+`ngrok-skip-browser-warning: true` (não relaxa o TLS). Formato do endereço:
+`https://<três-palavras>.ngrok-free.dev`.
 
 **Railway também serve.** O CLI tem `ssh` e `logs`, então dá para subir e
 iterar de fora; é bom para sinalização WebSocket, para o app estático com TLS
@@ -611,6 +671,131 @@ comportamento das operadoras reais e navegadores fora da matriz (WebKit/iOS,
 sem aparelho). Instalações com privilégio (`dnf install coturn`, dependências
 do WebKit) dependem do dono da máquina.
 
+## Resultados já medidos (2026-10-01)
+
+Cinco provas pequenas e independentes rodaram antes de escrever qualquer
+código. O que elas estabeleceram, o que derrubaram deste documento e o que
+travou. Elas vivem em `/tmp/cola-provas/`, que é **efêmero**: o que virar teste
+permanente tem de ser commitado em `testes/` (o laboratório não guarda
+documento, mas a memória entre sessões é o repositório).
+
+**Versões do veredito:** yjs 13.6.33 · y-webrtc 10.3.0 · simple-peer 9.11.1 ·
+y-indexeddb 9.0.12 · ws 8.22.0 · esbuild 0.28.2 · Chromium 154.0.8037.57
+(Fedora 44), em 2026-10-01. **O veredito envelhece — reconferir antes de
+retomar.**
+
+### O portão de risco passou: seguir com o `y-webrtc`
+
+| Configuração | `peers > 0` nos dois | convergência |
+|---|---|---|
+| headless, sem flag, STUN default | sim | sim |
+| `iceServers: []` | sim | sim |
+| mDNS desabilitado | sim | sim |
+| headful (`DISPLAY=:0`) | sim | sim |
+| dois **processos** de browser | sim | sim |
+
+Nenhuma das hipóteses de falha se confirmou. mDNS **não** foi a causa
+(candidatos `.local` estão presentes e conecta assim mesmo); headless **não**
+foi; STUN é desnecessário em loopback. **esbuild não precisou de flag nenhuma**
+— as ocorrências de `global` no bundle são `typeof`-guardadas, então o risco de
+"remendar builtin do Node" não existe. E o `bin/server.js` **já vem dentro do
+pacote** `y-webrtc` (porta default 4444, configurável por `$PORT`): não é
+preciso escrever servidor de sinalização.
+
+Ressalva: isto é **dois pares na mesma máquina**. Duas máquinas físicas na LAN
+não foi testado — é o único cenário em que mDNS ainda poderia morder.
+
+### Capacidades do harness confirmadas
+
+Dois `new_context()` isolados são dois pares de verdade (IndexedDB e
+`localStorage` separados, cada um sobrevive à recarga);
+`launch_persistent_context` preserva o IndexedDB ao **fechar e reabrir o
+navegador**; duas abas do mesmo context compartilham IndexedDB e conversam por
+`BroadcastChannel` (o caminho do item 14 é exercitável — a *decisão* é que é de
+produto); 4 contexts simultâneos rodam sem interferência (2,38 s, +1,9 GB de
+RSS). `set_offline` bloqueia o `fetch` e o JS da página continua rodando.
+
+### Quatro afirmações deste documento estavam erradas
+
+1. **`synced` é vacuamente verdadeiro.** `checkIsSynced`
+   (`y-webrtc/src/y-webrtc.js:39-54`) inicializa `let synced = true` e itera as
+   conexões; com zero pares o laço não roda e ele emite `synced: true`. O
+   `get connected()` é só `room !== null && shouldConnect`. **`peers > 0` é a
+   única asserção válida** — vale para todos os casos abaixo.
+2. **O sintoma do `password` em `http://` não é silencioso.** Em vez de
+   `connected: true` com zero pares e nenhum erro, `new WebrtcProvider(...)`
+   **lança sincronamente** `TypeError: Cannot read properties of undefined
+   (reading 'importKey')`: `deriveKey` (`lib0/crypto/aes-gcm.js:112`) é uma
+   arrow **não-`async`** que toca `crypto.subtle.importKey` no corpo, e o
+   construtor a chama (`y-webrtc.js:625`), sem `try/catch`. Só fica silencioso
+   se o app engolir o throw — e aí a UI lê "sem provider" para sempre,
+   indistinguível de "ainda não chegou par". **O silêncio seria do app, não do
+   `y-webrtc`.** Ainda: **`http://127.0.0.1` É contexto seguro** (loopback é
+   *potentially trustworthy*), então a senha funciona para quem desenvolve e
+   falha apenas no IP da LAN: "funciona na minha máquina" é estrutural, não
+   mistério. E sem `password` a origem insegura conecta normalmente — o que
+   quebra é **exclusivamente** o caminho da senha.
+3. **`testes/check-imports.py` não rejeita import nu.** Especificador que não
+   começa com `./`, `../` ou `/` leva `continue`: é **ignorado, não
+   reprovado**. E o script varre só `.js` (`rglob('*.js')`), deixando todos os
+   `.mjs` fora da checagem — o passo 1 do `check.sh` usa `find web -name
+   '*.js'` e tem o mesmo ponto cego. Efeito prático: um bundle novo em
+   `vendor/` **passa sem editar nada** (não existe lista fechada), mas nada
+   impede alguém de introduzir um import nu que só quebra no navegador.
+4. **O laço `ROUTES` do `check.sh` não confere `Content-Type`.** Ele compara
+   código 200 e sha256 (linhas 128-138) — sha256 igual não diz nada sobre MIME.
+   Um `.mjs` servido como `text/plain` mantém o `check.sh` verde enquanto o
+   Chrome recusa o módulo (`Failed to load module script: Expected a
+   JavaScript-or-Wasm module script but the server responded with a MIME type
+   of "text/plain"`). **Conferir MIME é item novo, não herdado.**
+
+### O que o laboratório não consegue fazer
+
+- **`set_offline` não derruba o data channel WebRTC.** Com o `fetch` bloqueado
+  nos dois lados, o datachannel continua entregando e o `iceConnectionState`
+  fica `connected`. O caso "Offline" do bloco 1 passaria **vacuamente**:
+  falso-positivo. O ciclo offline tem de ser exercido por gancho explícito
+  (`provider.disconnect()` / `connect()`), o que vira pré-requisito.
+- **`navigator.storage.persist()` devolve `false` em todas as configurações
+  testadas** (context efêmero e persistente, Chromium e Chrome do sistema).
+  Não é verificável no harness: o item 17 vira best-effort medido em perfil
+  humano, não portão.
+- **Perda de escrita não confirmada é dependente de carga**: um bulk de 500
+  `put` sem `await` perdeu 500/500, mas um `put` único pequeno sobreviveu. O
+  teste não pode exigir nem "sempre perde" nem "sempre salva". (`page.close()`
+  logo após digitar continua não testado — só se testou `reload`.)
+- **Julgamento humano continua fora**: sensação ao digitar, layout paginado,
+  voz real, operadoras e navegadores fora da matriz.
+
+### Bloqueadores que as provas revelaram
+
+- **O bundle é obrigatório, não opcional.** Só o `yjs` publica ESM de navegador
+  (`dist/yjs.mjs`, ~300 KB). `y-webrtc` e `y-indexeddb` publicam apenas `.cjs`
+  mais `src/` com imports nus (`lib0/*`, `y-protocols/*`,
+  `simple-peer/simplepeer.min.js`); `lib0/dist` e `y-protocols/dist` são 100%
+  `.cjs` e o `simple-peer` só traz CJS + UMD. Import nu no Chrome falha com
+  `Failed to resolve module specifier "yjs"`. Bundle medido com esbuild:
+  **466,3 KiB (477 490 bytes), 96,1 KiB gzip**.
+- **`servidor/serve.py` faz bind fixo em `127.0.0.1`**
+  (`ThreadingHTTPServer(('127.0.0.1', port), NoCacheHandler)`): o teste de dois
+  PCs na LAN do bloco 4 é impossível sem tornar o host configurável. É edição
+  no repositório — decisão, não teste.
+- **O MIME de `.mjs` está certo, mas por herança.** O `serve.py` só registra
+  `.otf`/`.ttf`; o `text/javascript` vem do `mimetypes` da stdlib do Python
+  (3.14) e de `/etc/mime.types`. Depende da versão do Python e do sistema, não
+  de código do projeto — por isso o `check.sh` precisa conferir o cabeçalho em
+  vez de confiar nele.
+
+### Um nome que estava errado no papel
+
+O código **não tem nenhuma noção de origem de edição**: `src/state.js` não usa
+tag de origem nenhuma, e a string `origemLocal` **não existe** no projeto. O
+`origem` que aparece em `src/blocks/inline.js`, `src/blocks/registry.js` e
+`src/paginar.js` é o contexto de *renderização* (`{ id, campo }` — de onde o nó
+veio na folha), conceito diferente. Escolher um discriminador novo para o
+binder é livre: não há nada com que colidir. (O nome `origemLocal` pode ser
+mantido, mas convém não confundir os dois conceitos no código.)
+
 ## Checklist de implementação do protótipo
 
 **Como usar.** Cada bloco é um portão: não comece o seguinte sem os itens de
@@ -624,20 +809,38 @@ um item novo em "Pontos abertos" em vez de reescrever o caso.
 Objetivo: decidir se o `y-webrtc` serve **antes** de investir em vendorização.
 Roda local, sem segundo dispositivo, sem privilégio e fora do repositório.
 
-- [ ] Bundlar `yjs` + `y-webrtc` + `simple-peer` + `ws` num diretório de
+- [x] Bundlar `yjs` + `y-webrtc` + `simple-peer` + `ws` num diretório de
       rascunho (ex.: `/tmp/cola-spike`) e servir uma página mínima.
-- [ ] Subir o servidor de sinalização local e confirmar no log que os dois
+      **Feito em 2026-10-01.** Bundle esbuild de 466,3 KiB (96,1 KiB gzip),
+      **zero flags** — nenhum remendo de builtin do Node foi necessário.
+- [x] Subir o servidor de sinalização local e confirmar no log que os dois
       clientes entram na mesma sala.
-- [ ] Abrir dois *contexts* isolados do Playwright e confirmar `peers > 0` nos
+      **Feito.** O `bin/server.js` já vem no pacote `y-webrtc`
+      (`y-webrtc-signaling`, porta default 4444 via `$PORT`) — não foi preciso
+      escrever servidor.
+- [x] Abrir dois *contexts* isolados do Playwright e confirmar `peers > 0` nos
       dois — `connected: true` não serve de prova (o provider fica "conectado"
-      mesmo sem par nenhum).
-- [ ] Confirmar `synced` nos dois lados e convergência de um `Y.Text` com
-      digitação simultânea. Evidência: `testes/cola-navegador.py`.
-- [ ] Registrar a versão do Chrome e a data do veredito — ele envelhece.
-- [ ] **Decisão registrada:** se o `simple-peer` falhar no Chrome atual, parar
-      aqui e escolher entre remendar/forkar, migrar para relay efêmero
-      (`y-websocket`, Hocuspocus, PartyKit) ou abandonar o protótipo. Não
-      seguir para o bloco 1 sem essa decisão escrita.
+      mesmo sem par nenhum), e **`synced` também não**: `checkIsSynced`
+      (`y-webrtc.js:39-54`) emite `synced: true` com zero conexões. `peers > 0`
+      é a única asserção válida.
+      **Feito, 1/1 par nos dois lados**, em seis configurações (headless e
+      headful, mDNS ligado e desligado, `iceServers: []` e STUN default, e dois
+      *processos* de browser separados). Nenhuma flag foi necessária.
+- [x] Confirmar convergência de um `Y.Text` com digitação simultânea.
+      Evidência: `testes/cola-navegador.py`. **Feito** — as duas strings finais
+      idênticas (`AAABBB`), sem caractere duplicado nem perdido. **Pendência de
+      harness:** o script ainda não foi commitado em `testes/`; hoje a prova
+      vive em `/tmp/cola-provas/s1-portao/`.
+- [x] Registrar a versão do Chrome e a data do veredito — ele envelhece.
+      **Feito:** Chromium 154.0.8037.57 (Fedora 44), 2026-10-01, com yjs
+      13.6.33 · y-webrtc 10.3.0 · simple-peer 9.11.1 · y-indexeddb 9.0.12 ·
+      ws 8.22.0 · esbuild 0.28.2.
+- [x] **Decisão registrada:** o `simple-peer` **não falhou**. Seguir com o
+      `y-webrtc`, com a dívida anotada (dependência abandonada em ~2021) e sem
+      gastar tempo com shims de bundler ou flags de mDNS/headless. O portão do
+      bloco 1 está **liberado**. Ressalva declarada: a prova foi de dois pares
+      **na mesma máquina** — duas máquinas físicas na LAN não foi testado, e é
+      o único cenário em que mDNS ainda poderia morder.
 
 ### 1. Prova isolada de sincronização
 
@@ -649,10 +852,23 @@ sozinho.
 - [ ] Bundle produzido com comando documentado e artefato commitado (item 2):
       `yjs` vindo de `dist/yjs.mjs`, e `y-webrtc`/`y-indexeddb` bundlados por
       esbuild/rollup — ou importmap mais `lib0`/`y-protocols`/`simple-peer`.
-- [ ] `testes/check-imports.py` passa com o `vendor/` novo (import nu reprova)
-      e as rotas novas entraram na lista `ROUTES` de `testes/check.sh`.
+- [ ] `testes/check-imports.py` continua passando com o `vendor/` novo e as
+      rotas novas entraram na lista `ROUTES` de `testes/check.sh`. **Atenção ao
+      que essa checagem não faz** (medido): ela **não** reprova import nu
+      (especificador sem `./`, `../` ou `/` é ignorado) e **não** varre `.mjs` —
+      então ela não protege contra um import nu que só quebra no navegador.
+      Escrever essa guarda é tarefa deste bloco, não pré-requisito cumprido.
 - [ ] MIME conferido ponta a ponta: `curl -sI` da rota `.mjs` devolve
-      `text/javascript` e o sha256 do disco bate com o do fio.
+      `text/javascript` e o sha256 do disco bate com o do fio. **O `ROUTES` do
+      `check.sh` não confere `Content-Type`** — a conferência de MIME tem de ser
+      acrescentada a ele (hoje ele passaria verde com um `.mjs` servido como
+      `text/plain`, e o Chrome recusaria o módulo). O MIME hoje está certo, mas
+      por herança do `mimetypes` do Python, não por código do projeto.
+- [ ] **Gancho de desconexão explícito** para o caso "Offline": `set_offline` do
+      Playwright **não derruba o data channel WebRTC** (medido — o `fetch` falha
+      e o datachannel continua entregando), então o teste offline passaria
+      vacuamente sem um caminho que chame `provider.disconnect()` /
+      `connect()`. Sem esse gancho, o caso abaixo não prova nada.
 - [ ] Servidor de sinalização isolado (`servidor/cola/` com o próprio
       `package.json`, `ws` fora do app) subindo com um comando, em porta
       própria reservada.
@@ -685,14 +901,23 @@ sozinho.
       duas saídas como evidência.
 - [ ] Metadados: o log do servidor mostra ID de sala **aleatório**, nunca o
       `projetoId`; reabrir a página reencontra a mesma sala pelo mapa local.
-- [ ] Offline: `set_offline(true)`, editar nos dois, `set_offline(false)` — as
-      duas alterações aparecem nos dois lados.
+- [ ] Offline: **com o gancho de `disconnect()`/`connect()`** (não com
+      `set_offline`, que não derruba o data channel), editar nos dois enquanto
+      um lado está desconectado e reconectar — as duas alterações aparecem nos
+      dois lados. Anotar o tempo de reconvergência. Sem o gancho, este caso
+      passa vacuamente: registrar o falso-positivo no relatório.
 - [ ] Recarga: `launch_persistent_context`, recarregar as duas páginas —
       conteúdo preservado e **sem duplicação** (a hidratação do `y-indexeddb`
-      não reaplica o que já estava lá).
+      não reaplica o que já estava lá). Repetir a recarga pelo menos 5 vezes,
+      não uma.
 - [ ] Cópia local ausente: context novo, sem IndexedDB e sem par online —
       aparece "aguardando alguém que já tenha o projeto", não documento vazio.
+      **Este é o caso de maior risco de perda de dados do bloco**: se não der
+      para distinguir "vazio porque é novo" de "vazio porque o par não chegou",
+      quem entra na sala vê folha em branco e pode digitar por cima.
 - [ ] Estados úteis na tela: conexão, pares conectados e cópia local carregada.
+      Lembrar que **nem `connected` nem `synced` dizem a verdade sozinhos** —
+      mostre contagem de pares e o estado da cópia local.
 - [ ] Duas abas do mesmo perfil (caminho `BroadcastChannel`) — o comportamento
       escolhido no item 14 está aplicado e registrado.
 
@@ -798,7 +1023,13 @@ Objetivo: transformar o que funcionou em números e limites declarados.
 **Testes de campo (precisam de dispositivo ou rede real — ver "Laboratório de teste")**
 
 - [ ] Dois PCs na **mesma rede** em `http://`: registrar o sintoma exato do
-      contexto inseguro e o bind do `serve.py` em `0.0.0.0`.
+      contexto inseguro e o bind do `serve.py` em `0.0.0.0`. **Bloqueado hoje:**
+      o `serve.py` faz bind fixo em `127.0.0.1`
+      (`ThreadingHTTPServer(('127.0.0.1', port), ...)`) — sem tornar o host
+      configurável, este teste não roda. A edição é pré-requisito, e não é
+      trivial: expor a API sem autenticação na LAN é o que a regra de segurança
+      do laboratório proíbe, então o host configurável deve vir junto com um
+      modo que sirva só o estático.
 - [ ] Dois PCs em **redes diferentes** (ngrok ou Railway, com um deles no 4G):
       confirmar convergência e anotar se a conexão direta bastou.
 - [ ] Um PC com a imagem e outro sem: transferência, recarga e fechamento de um
