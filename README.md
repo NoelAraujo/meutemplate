@@ -736,8 +736,19 @@ Quando não há figura, o painel explica a recusa em vez de sumir: "o lado direi
 `3` nao parece uma expressao matematica interessante para plot".
 
 **Na folha, a figura TOMA O LUGAR da equação, e a equação vira a legenda** dela
-— como uma figura de livro cuja legenda é a própria fórmula. Clicar na legenda
-abre o editor de equação, igual a clicar na equação abria.
+— na **mesma convenção das outras figuras**: rótulo `Figura N` em
+negrito-itálico sublinhado, travessão, o crédito (editável na folha, como no
+bloco Figura) e o texto recuado 0,5cm pelo `\captionlegendindent`. O que vai no
+lugar do texto é o desenho da equação, começando no MESMO recuo da legenda de
+uma figura comum — não centralizado, que era o que o empurrava para a direita do
+gráfico. Clicar nele abre o editor de equação, igual a clicar na equação abria.
+
+O `N` sai da **contagem de figuras do documento**, a mesma dos blocos Figura e
+das células de figura da prancha: uma equação com figura, no meio de duas
+figuras PNG, é a "Figura 2" e as vizinhas viram 1 e 3. A etiqueta do bloco passa
+a valer como etiqueta de **figura** enquanto houver figura (é o que o `\ref` no
+texto mostra), embora o `.tex` continue saindo com a equação — a nota abaixo
+explica essa assimetria.
 
 O gráfico é **interativo** (zoom, hover, girar os 3D). Isso tem uma consequência
 técnica que vale registrar: a folha é reconstruída inteira a cada redesenho, e
@@ -754,6 +765,12 @@ variável mediria diferente nos dois lugares.
 **O `.tex` continua saindo com a equação.** A figura é só do editor: o pacote
 LaTeX e o PDF do Overleaf trazem `\[ y = x^2 \]` (ou o `equation` numerado), não
 o gráfico. O painel diz isso em voz alta para ninguém procurar o gráfico no PDF.
+
+Isso deixa **uma assimetria de propósito**: na folha o bloco se apresenta como
+"Figura N" (e o `\ref` no texto concorda com o que você vê), mas o PDF traz a
+equação com "Equação M". Enquanto a figura não for para o `.tex`, é o preço de o
+editor mostrar o que você desenhou; se um dia a figura for exportada como PNG, a
+assimetria some sozinha.
 
 Três detalhes de operação:
 

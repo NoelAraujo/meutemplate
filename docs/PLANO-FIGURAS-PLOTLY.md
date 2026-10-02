@@ -205,6 +205,28 @@ medidor tem a largura da coluna e é medido fora do zoom, e um quadro de altura 
 mede igual nos dois lugares. Um gráfico cuja altura dependesse do conteúdo
 (circular) quebraria a paginação.
 
+### 6.2.1 A legenda na convenção do livro (correção pedida depois)
+
+A primeira versão da legenda era só a equação centralizada embaixo do quadro —
+nada de "Figura N", nada de crédito. Ficou visivelmente diferente de uma figura
+comum, e foi o primeiro retorno do usuário. Agora:
+
+* o bloco **entra na contagem de figuras do documento** (`paginar.js`,
+  `numeradores.equacao`): a mesma dos blocos Figura e das células de prancha, o
+  que faz o "Figura N" bater com o resto do livro;
+* a legenda usa o `legendaHTML` (o mesmo da figura e da tabela): rótulo +
+  travessão + **crédito editável na folha** + texto recuado 0,5cm;
+* o TEXTO da legenda é o desenho da equação, e por isso **não** é editável ali
+  (quem edita é o painel do MathLive): `legendaHTML(..., { textoEditavel: false })`;
+* a fórmula começa no **mesmo recuo** do texto da legenda de uma figura comum
+  (`\captionlegendindent`). Ela, por natureza, é `text-align: center` e tem
+  margem de display — o CSS de `.equacao-figura .legenda .texto` desfaz os dois,
+  senão ela saía centralizada dentro do recuo, 0,25cm à direita do gráfico.
+
+Fica uma assimetria assumida: a etiqueta do bloco passa a ser registrada como
+**figura** (o `\ref` no texto concorda com a folha), mas o `.tex` continua
+saindo com a equação — enquanto a figura não for exportada, é o preço.
+
 ### 6.3 Remover / trocar
 
 * **Remover figura**: apaga `dados.figura` e a equação volta ao lugar dela. Botão no

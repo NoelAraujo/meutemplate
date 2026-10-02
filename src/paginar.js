@@ -26,6 +26,7 @@
 import { palavras, htmlDePalavras, analisar } from './inline.js';
 import { chavesCitadas, desambiguar, entradaABNT, chaveDeOrdem } from './bibliografia.js';
 import { CLASSE_CSS, COLUNA, MEDICAO, TIPO_BLOCO } from './constants.js';
+import { normalizarFigura } from './math/figuras.js';
 
 const PX_POR_MM = MEDICAO.PX_POR_MM;
 
@@ -408,6 +409,16 @@ function numerarBlocos(doc) {
       registrarRotulo(b.dados.etiqueta, 'tabela', 'Tabela', String(contagem.tabela), b.id);
     },
     equacao(b) {
+      // Com figura, o bloco vira FIGURA na folha e entra na MESMA contagem das
+      // outras (o bloco Figura e as células de prancha): é o que faz o "Figura
+      // N" da legenda bater com o resto do livro. O número da equação deixa de
+      // existir aqui — a equação agora é a legenda, não um display numerado.
+      if (normalizarFigura(b.dados.figura)) {
+        contagem.figura += 1;
+        numeros.set(b.id, `Figura ${contagem.figura}`);
+        registrarRotulo(b.dados.etiqueta, 'figura', 'Figura', String(contagem.figura), b.id);
+        return;
+      }
       // Equação só ganha número se for para ser citada: rótulo preenchido ou
       // "numerada = sim". É o `equation` x `\[ \]` do LaTeX.
       const numerada = String(b.dados.numerada || 'nao') === 'sim'

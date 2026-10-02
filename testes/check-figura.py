@@ -175,6 +175,14 @@ DOC_DA_FOLHA = {
             'id': 'par-mat', 'tipo': 'paragrafo', 'coluna': 'texto',
             'dados': {'texto': 'A equação no meio do texto: $$z = x^2 - y^2$$ e segue.'},
         },
+        # Figura convencional (PNG): existe para provar que a figura da equação
+        # entra na MESMA contagem e na MESMA convenção de legenda que ela.
+        {
+            'id': 'fig-png', 'tipo': 'figura', 'coluna': 'texto',
+            'dados': {'imagem': 'testes/_prancha_fig.png',
+                      'legenda': 'Uma figura convencional, vinda de um PNG.',
+                      'credito': 'Autoria Própria', 'etiqueta': 'fig:png'},
+        },
     ],
     'literal': False,
     'nocite': False,
@@ -184,9 +192,14 @@ MEDIR_FOLHA = """() => {
     const figura = document.querySelector('#paginas figure.equacao-figura');
     const quadro = figura?.querySelector('.equacao-plot');
     const legenda = figura?.querySelector('figcaption.legenda');
+    const texto = legenda?.querySelector('.texto');
+    const formula = legenda?.querySelector('.mat-exibicao');
     const comum = document.querySelector('#paginas .mat-bloco[data-id="eq-comum"]');
     const noParagrafo = document.querySelector('#paginas [data-id="par-mat"] figure.equacao-figura');
     const paragEquacao = document.querySelector('#paginas [data-id="par-mat"] [data-tex]');
+    const png = document.querySelector('#paginas figure.figura');
+    const pngTexto = png?.querySelector('figcaption .texto');
+    const pngRotulo = png?.querySelector('figcaption .rotulo');
     return {
         temFigura: !!figura,
         temSvg: !!figura?.querySelector('.plot-vivo .main-svg'),
@@ -194,6 +207,13 @@ MEDIR_FOLHA = """() => {
         temEquacaoNaLegenda: !!legenda?.querySelector('[data-tex]'),
         texDaLegenda: legenda?.querySelector('[data-tex]')?.dataset.tex ?? null,
         campoDaLegenda: legenda?.querySelector('[data-tex]')?.dataset.campo ?? null,
+        // A legenda na convenção do .cls: rótulo + travessão + crédito.
+        rotulo: legenda?.querySelector('.rotulo')?.textContent ?? null,
+        temTravessao: !!legenda?.querySelector('.travessao'),
+        credito: legenda?.querySelector('.credito')?.textContent ?? null,
+        creditoEditavel: legenda?.querySelector('.credito')?.getAttribute('contenteditable') === 'true',
+        textoEditavel: texto?.getAttribute('contenteditable') === 'true',
+        rotuloDaFiguraPng: pngRotulo?.textContent ?? null,
         // A equação NÃO pode continuar no fluxo como bloco (ela virou legenda).
         equacaoNoFluxo: !!document.querySelector('#paginas .mat-bloco[data-id="eq-fig"]'),
         alturaQuadro: quadro ? parseFloat(getComputedStyle(quadro).height) : 0,
@@ -204,6 +224,12 @@ MEDIR_FOLHA = """() => {
         equacaoDoParagrafo: !!paragEquacao,
         quadros: document.querySelectorAll('#paginas [data-plot-id]').length,
         paginas: window.__artbook?.paginas?.length ?? 0,
+        // Alinhamento: a fórmula começa no MESMO recuo do texto de legenda da
+        // figura convencional (o `\\captionlegendindent` de 0,5cm).
+        formulaEsq: formula ? +formula.getBoundingClientRect().left.toFixed(1) : null,
+        textoEsq: texto ? +texto.getBoundingClientRect().left.toFixed(1) : null,
+        pngTextoEsq: pngTexto ? +pngTexto.getBoundingClientRect().left.toFixed(1) : null,
+        numeros: [...(window.__artbook?.numeros ?? [])],
     };
 }"""
 
@@ -256,6 +282,34 @@ def conferir_folha(porta: int) -> list[str]:
     if medidas['campoDaLegenda'] != 'latex':
         problemas.append(f'a legenda devia ter data-campo="latex", tem '
                          f'{medidas["campoDaLegenda"]!r} (clicar nela abre o editor)')
+    # --- a legenda na convenção do .cls, igual à de uma figura comum ---------
+    if medidas['rotulo'] != 'Figura 1':
+        problemas.append(f'a legenda devia começar com "Figura 1", começa '
+                         f'{medidas["rotulo"]!r}')
+    if not medidas['temTravessao']:
+        problemas.append('falta o travessão entre o rótulo e o crédito')
+    if medidas['credito'] != 'Autoria Própria':
+        problemas.append(f'o crédito devia ser "Autoria Própria", é {medidas["credito"]!r}')
+    if not medidas['creditoEditavel']:
+        problemas.append('o crédito devia ser editável na folha, como no bloco Figura')
+    if medidas['textoEditavel']:
+        problemas.append('o texto da legenda é a EQUAÇÃO: não pode ser editável '
+                         '(quem edita é o painel do MathLive)')
+    # A figura da equação entra na MESMA contagem das figuras comuns.
+    if medidas['rotuloDaFiguraPng'] != 'Figura 2':
+        problemas.append(f'a figura PNG devia ser a "Figura 2" (a da equação é a 1), '
+                         f'veio {medidas["rotuloDaFiguraPng"]!r}')
+    # --- alinhamento: a fórmula no recuo da legenda --------------------------
+    if medidas['textoEsq'] is None or medidas['formulaEsq'] is None:
+        problemas.append('não achei o texto/formula da legenda para medir o alinhamento')
+    else:
+        if abs(medidas['formulaEsq'] - medidas['textoEsq']) > 1:
+            problemas.append(f'a fórmula começa em x={medidas["formulaEsq"]} e o texto da '
+                             f'legenda em x={medidas["textoEsq"]}: ela tem de começar no '
+                             f'MESMO recuo (nada de centralizar dentro do recuo)')
+        if abs(medidas['textoEsq'] - medidas['pngTextoEsq']) > 1:
+            problemas.append(f'o recuo da legenda da equação (x={medidas["textoEsq"]}) difere '
+                             f'do da legenda da figura comum (x={medidas["pngTextoEsq"]})')
     if medidas['equacaoNoFluxo']:
         problemas.append('a equação continuou no fluxo: ela devia ter virado legenda')
     if abs(medidas['alturaQuadro'] - medidas['alturaEsperada']) > 1:
@@ -279,7 +333,9 @@ def conferir_folha(porta: int) -> list[str]:
     if not problemas:
         print(f'check-figura.py: folha OK — gráfico no lugar da equação '
               f'({medidas["tracos"]} traços, quadro de {medidas["alturaQuadro"]:.0f}px), '
-              f'equação na legenda, `$$...$$` de parágrafo sem figura.')
+              f'legenda na convenção ({medidas["rotulo"]} -- {medidas["credito"]}, fórmula no '
+              f'recuo do \\captionlegendindent), contagem de figuras compartilhada com a '
+              f'figura PNG, e `$$...$$` de parágrafo sem figura.')
     return problemas
 
 

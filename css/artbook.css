@@ -636,11 +636,17 @@ span[contenteditable]:empty { display: inline-block; min-width: 1px; min-height:
   overflow: hidden;
 }
 .equacao-figura .plot-vivo { width: 100%; height: 100%; }
-/* A equação na legenda: centralizada (era assim que ela aparecia na folha),
-   na tinta do livro, sem a margem de display que ela tinha como bloco. */
-.equacao-figura .legenda { text-align: center; }
-.equacao-figura .legenda .mat-exibicao { margin: 2pt 0 0; color: var(--ink); }
-.equacao-figura .legenda .mat-num { color: var(--ink); font-size: var(--nota); }
+/* A legenda é a MESMA das outras figuras (`legendaHTML`): rótulo + travessão +
+   crédito, e o texto recuado 0,5cm. O que muda é o que vai no TEXTO — o desenho
+   da equação, que é display math e por isso já nasce `text-align: center` e com
+   margem de display. Aqui ele volta a se comportar como o TEXTO de uma legenda:
+   começa no mesmo recuo do `\captionlegendindent`, alinhado à esquerda como o
+   texto da Figura ao lado, em vez de centralizado no bloco recuado (o que o
+   empurrava 0,25cm para a direita do gráfico). */
+.equacao-figura .legenda .texto { text-align: left; }
+.equacao-figura .legenda .texto .mat-exibicao {
+  margin: 0; text-align: left; color: var(--ink);
+}
 /* Tipo de figura que a equação deixou de oferecer (o LaTeX mudou por baixo).
    O quadro mantém a altura, então a folha não se mexe ao consertar. */
 .plot-indisponivel {

@@ -187,15 +187,20 @@ export function realcar(linha, linguagem) {
  * `\citeonline{chave}` — que é o que o próprio `.cls` documenta
  * ("Adaptado de \citeonline{chave}"). Vazio, o travessão some junto: quem não
  * tem crédito não fica com um " -- " órfão na legenda.
+ *
+ * `textoEditavel: false` é para a legenda cujo texto NÃO se escreve ali: a
+ * figura da equação usa o próprio desenho da equação como legenda, e ele é
+ * editado no painel do MathLive (clicando nele), não a golpes de teclado dentro
+ * da legenda. O crédito continua editável na folha, como no bloco Figura.
  */
-function legendaHTML(b, ctx, rotulo, texto, campoLegenda = 'legenda') {
+function legendaHTML(b, ctx, rotulo, texto, campoLegenda = 'legenda', { textoEditavel = true } = {}) {
   const credito = creditoDe(b);
   const parte = credito
     ? '<span class="travessao"> -- </span>'
       + `<span class="credito"${editavel(b, 'credito')}>${comMarcas(credito, ctx, b, 'credito')}</span>`
     : `<span class="travessao"> -- </span><span class="credito"${editavel(b, 'credito')}></span>`;
   return `<figcaption class="legenda"><span class="rotulo">${rotulo}</span>${parte}`
-    + `<span class="texto"${editavel(b, campoLegenda)}>${texto}</span>`
+    + `<span class="texto"${textoEditavel ? editavel(b, campoLegenda) : ''}>${texto}</span>`
     + '</figcaption>';
 }
 
@@ -397,24 +402,28 @@ function toTeXDaPrancha(b) {
 /**
  * O gráfico toma o lugar da equação, e a EQUAÇÃO VIRA A LEGENDA da figura.
  *
+ * A legenda é a MESMA das outras figuras (`legendaHTML`): rótulo "Figura N" em
+ * negrito-itálico sublinhado, travessão, crédito editável na folha, e o texto
+ * embaixo recuado 0,5cm. O que muda é o TEXTO: em vez de uma legenda escrita à
+ * mão, é o desenho da equação — por isso ele não é editável ali (quem edita é o
+ * painel do MathLive, clicando nele) e não leva o número da equação, que agora
+ * é o número da figura.
+ *
  * O quadro (`htmlDoQuadro`) é um espaço de altura fixa: quem desenha o Plotly
  * dentro dele é o satélite `ui/figura-plot.mjs`, DEPOIS da paginação — um
  * componente interativo não pode ser medido nem reconstruído pelo paginador.
- *
- * A legenda reusa o MESMO `htmlMatematica` de antes, com o mesmo `data-tex` e
- * `data-campo`: clicar nela abre o editor de equação, e o `.tex` continua
- * saindo com a equação (a figura é só do editor).
  */
 function htmlDaEquacaoComFigura(b, ctx, tex, figura) {
   const equacao = htmlMatematica(tex, {
     exibicao: true,
     bloco: false,
-    numero: ctx.numeros.get(b.id) || '',
     atributos: `${attr(b, blocks.equacao)} data-campo="latex"`,
   });
+  const legenda = legendaHTML(b, ctx, esc(ctx.numeros.get(b.id) || 'Figura'),
+    equacao, 'latex', { textoEditavel: false });
   return `<figure class="equacao-figura"${attr(b, blocks.equacao)}>`
     + htmlDoQuadro({ id: b.id, tipo: figura.tipo, tex, altura: figura.altura })
-    + `<figcaption class="legenda">${equacao}</figcaption>`
+    + legenda
     + '</figure>';
 }
 
