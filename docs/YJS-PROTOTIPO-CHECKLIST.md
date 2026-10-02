@@ -82,7 +82,12 @@ suíte em `testes/check.sh` é Node + checks estáticos, mas existe
 Provável, não contratual — o protótipo pode divergir, mas mantenha os pontos
 de contato com o código existente. Módulo novo em `src/cola/`, carregado como
 ESM sem build, seguindo o estilo do projeto (nomes em português, eventos
-customizados `artbook:*` no `document`, como o `artbook:revista` existente).
+customizados `artbook:*` **no `window`**, como o `artbook:revista` existente —
+conferido: `src/bancada.js` faz `window.dispatchEvent` e os ouvintes em
+`src/app.js` e `src/ui/navegador-paginas.mjs` escutam `window`; este documento
+dizia `document`, e seguir isso criaria eventos que ninguém recebe. Hoje
+`artbook:revista` é o **único** evento `artbook:*` do projeto, então é ele que
+define a convenção).
 
 **Estrutura do `Y.Doc` por sala:**
 
@@ -129,6 +134,9 @@ desligarBloco(idBloco) → void
 
 Seleção/cursor: reusar `guardarCaret`/`restaurarCaret` de `src/editar.js`
 antes/depois de aplicar update remoto; só não reconstruir o campo ativo.
+**Conferido:** as duas funções existem e são exportadas (`src/editar.js`), e já
+são usadas assim no caminho de redesenho do próprio editor — guardar antes,
+redesenhar, restaurar depois. O plano de reúso é sólido.
 
 **`src/cola/modo.js` — comportamento por modo (single source of truth)**
 
@@ -239,6 +247,22 @@ em repouso".
    `y-webrtc` (nome `y-webrtc-signaling`), com porta default 4444 lida de
    `$PORT` — **não é preciso escrever servidor**. A decisão que sobra é só se o
    `abrir.sh` sobe os dois processos.
+   **Cuidado com a porta 4444 (verificado):** a disciplina de porta do projeto
+   (`servidor/porta.sh`) não reserva — ela **mata quem estiver escutando**
+   (`liberar_porta`, TERM e depois KILL). Isso é seguro para a 8765, que é o
+   próprio servidor do app, mas adotar o default 4444 para a sinalização é
+   convidar acidente: é porta que outras ferramentas usam. Na própria rodada de
+   provas isto aconteceu — dois sinalizadores disputaram a 4444 e um teve de
+   migrar para 4455. Escolher uma porta reservada explícita, diferente do
+   default da biblioteca, e nunca chamar `liberar_porta` nela sem checar
+   `porta_em_uso` antes.
+   **E o default da sinalização é de terceiros (verificado no fonte de
+   `y-webrtc` 10.3.0):** quem não passa `signaling` fica apontado para
+   `wss://y-webrtc-eu.fly.dev`, um servidor público operado por outros. Como
+   esta seção já decide que a sala é derivada de um ID aleatório justamente
+   para o servidor não enxergar o nome do projeto, esse default anula a
+   decisão em silêncio. **`signaling` tem de ser sempre explícito**, e uma
+   asserção do harness deveria falhar se ele vier vazio.
 
 4. **Colisão e identidade da sala.** Dois projetos distintos abertos com o
    mesmo identificador = desastre silencioso: as duas histórias se fundem sem
@@ -314,9 +338,15 @@ em repouso".
 
 10. **De onde sai o delta do binder.** O documento exige aplicar só o delta no
     `Y.Text`, mas `paraMarcacao()` devolve a string inteira — falta nomear o
-    mecanismo (diff de prefixo/sufixo contra um espelho local, ou
-    `Y.Text.diff` com uma biblioteca de delta), senão o binder reescreve o
+    mecanismo (diff de prefixo/sufixo contra um espelho local, ou delta
+    explícito), senão o binder reescreve o
     texto todo a cada tecla, que é justamente o vaivém que o desenho proíbe.
+    **Corrigido: `Y.Text.diff` não existe.** Conferido em yjs 13.6.33 —
+    `Y.Text.prototype.diff` é `undefined`. O que existe é
+    `Y.Text.toDelta()` / `applyDelta()` (representação em deltas, não diff) e
+    `Y.diffUpdate()`, que compara **updates**, não strings. Ou seja: o diff de
+    texto tem de vir de fora — prefixo/sufixo contra um espelho local é a via
+    sem dependência nova, que é o que o estilo do projeto pede.
     Junto disso: adiar a aplicação de update remoto enquanto o campo está em
     composição (`isComposing`, teclas mortas de acento, IME), que é o que
     quebra o cursor de quem digita `´`, `` ` `` e `~`.
@@ -354,6 +384,14 @@ em repouso".
     checklist: lembrar de exportar antes de fechar a sala.
     *Depende de:* 8 e do bloco 3 do checklist — só há o que exportar depois que
     o documento compartilhado e as figuras locais existem.
+    **Confirmado na leitura de `_exportar_pacote`:** o zip recebe `artbook.cls`
+    e `fonts/*.otf` lidos do disco do servidor e as imagens procuradas por
+    `achar_imagem(nome, projeto)`; o que não é encontrado entra em `faltando` e
+    sai no cabeçalho `X-Artbook-Faltando`. **Nuance que vale anotar:** o
+    `faltando` só rastreia **imagens** — se o `artbook.cls` não estiver no disco
+    do servidor, ele é simplesmente omitido do zip (`if classe.is_file()`) sem
+    entrar na lista de faltantes. Ou seja, o aviso que este item usa como
+    sinal de "backup incompleto" é cego para a classe.
 
 13. **Saída da sala: o gate fica no boot, não no salvamento.** Desligar
     `state.salvar()` (snapshot `artbook-doc-v2`) junto com o `PUT` faz o modo
@@ -380,6 +418,17 @@ em repouso".
     separado.
     *Depende de:* 4 e 9 — exige saber qual é a identidade de uma sessão antes
     de decidir se duas abas são um par ou dois.
+    **O comportamento default já está medido no fonte (y-webrtc 10.3.0):**
+    `filterBcConns` vem `true`, e com ele um anúncio de sinalização vindo de um
+    par que já está no `BroadcastChannel` é **descartado**
+    (`y-webrtc.js:502` pula quando `room.bcConns.has(data.from)`). Ou seja: por
+    padrão, duas abas do mesmo navegador **não** formam conexão WebRTC entre si
+    — sincronizam só pelo `BroadcastChannel`, e o provider reporta esses pares
+    à parte, no campo `bcPeers` do evento `peers` (linhas 110 e 220). Isso
+    resolve o como medir: a UI pode contar `peers` e `bcPeers` separadamente e
+    a decisão do item deixa de ser adivinhação — resta escolher o que fazer com
+    o número, e isso é produto. Consequência de escala a não esquecer: abas
+    ligadas por `BroadcastChannel` **não** ocupam vaga de `maxConns`.
 
 ### D. Robustez — só testável com A–C de pé
 
@@ -744,10 +793,12 @@ RSS). `set_offline` bloqueia o `fetch` e o JS da página continua rodando.
    impede alguém de introduzir um import nu que só quebra no navegador.
 4. **O laço `ROUTES` do `check.sh` não confere `Content-Type`.** Ele compara
    código 200 e sha256 (linhas 128-138) — sha256 igual não diz nada sobre MIME.
-   Um `.mjs` servido como `text/plain` mantém o `check.sh` verde enquanto o
-   Chrome recusa o módulo (`Failed to load module script: Expected a
-   JavaScript-or-Wasm module script but the server responded with a MIME type
-   of "text/plain"`). **Conferir MIME é item novo, não herdado.**
+   **Demonstrado, não só lido:** com um servidor que serve `.mjs` como
+   `text/plain`, uma réplica exata do laço imprime
+   `ok    /prova.mjs → 200, sha256 bate` — passa verde. Enquanto isso o Chrome
+   recusa o módulo (`Failed to load module script: Expected a JavaScript-or-Wasm
+   module script but the server responded with a MIME type of "text/plain"`).
+   **Conferir MIME é item novo, não herdado.**
 
 ### O que o laboratório não consegue fazer
 
@@ -785,6 +836,39 @@ RSS). `set_offline` bloqueia o `fetch` e o JS da página continua rodando.
   (3.14) e de `/etc/mime.types`. Depende da versão do Python e do sistema, não
   de código do projeto — por isso o `check.sh` precisa conferir o cabeçalho em
   vez de confiar nele.
+
+### A paginação não depende do modo (confirmado, e de propósito)
+
+A palavra `revista` aparece em `src/paginar.js` **só em comentários** — não há
+nenhuma decisão de código que olhe o modo. `numerarFolios` calcula **os dois**
+textos de fólio para toda página (`folio` e `folioSimples`) e quem escolhe qual
+mostrar é o CSS, via o atributo `data-revista` no `<html>` (ligado por
+`src/bancada.mjs`). O comentário no arquivo diz o motivo: trocar de modo não
+deve exigir repaginar. Consequência útil para o bloco 2: **o hash da paginação é
+independente do modo**, então a comparação de convergência entre os dois pares
+não precisa fixar o modo de exibição antes de comparar.
+
+### A API esboçada existe? (conferido nos pacotes instalados)
+
+Checagem de superfície contra yjs 13.6.33, y-webrtc 10.3.0 e y-indexeddb
+9.0.12 — tudo o que o esboço acima usa existe, **com uma exceção**:
+
+- Existem: `Y.Doc`/`Map`/`Array`/`Text`, `Y.transact`, `Y.applyUpdate`,
+  `Y.encodeStateAsUpdate`, `Y.encodeStateVector`, `Y.UndoManager` (e a opção
+  `trackedOrigins` é real, não inventada), as opções do provider `signaling`,
+  `password`, `awareness`, `peerOpts`, `maxConns`, `filterBcConns`, e em
+  `IndexeddbPersistence` o `whenSynced`, `clearData()` e `destroy()`.
+- **Não existe `Y.Text.diff`** — o item 10 citava essa API como opção. O que há
+  é `toDelta()`/`applyDelta()` (deltas, não diff) e `Y.diffUpdate()` (compara
+  updates, não strings).
+- **`maxConns` default é `20 + random(0..15)`**, sorteado por cliente. É ponto
+  de partida para o teto de malha da seção de escalabilidade, e explica por que
+  duas sessões idênticas podem terminar com números de conexão diferentes.
+- O docstring do `get connected()` diz, na fonte, que ele "não significa estar
+  conectado a nenhum par físico" e "não muda a menos que você chame
+  `disconnect()`" — corrobora por que `peers > 0` é a única asserção válida.
+- O default de `signaling` é `wss://y-webrtc-eu.fly.dev`, servidor público de
+  terceiros: precisa ser sempre explícito (ver item 3).
 
 ### Um nome que estava errado no papel
 
