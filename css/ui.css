@@ -470,6 +470,11 @@ li.sortable-fallback .acoes, li.sortable-fallback .marca { display: none; }
   font-size: 11px; letter-spacing: .04em; color: var(--ui-suave);
   max-height: calc(100% - 120px); overflow: hidden;
 }
+/* O rótulo não pode encostar no botão que abre o painel. No painel DIREITO quem
+   separa é a marca do bloco (10px acima dela); no ESQUERDO não há marca, e o
+   texto vertical ficava colado no filete do botão — 0px medidos. A folga é a
+   mesma dos dois lados de propósito: os dois trilhos são o mesmo componente. */
+.trilho .abrir-painel + .rotulo-vertical { margin-top: 10px; }
 
 /* O painel esquerdo usa o mesmo trilho, com estado independente do direito. */
 .painel-esq-topo {

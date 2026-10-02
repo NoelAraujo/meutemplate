@@ -639,6 +639,92 @@ def conferir_zoom(porta: int) -> list[str]:
     return problemas
 
 
+def conferir_trilhos(porta: int) -> list[str]:
+    """Confere a GEOMETRIA dos trilhos com os dois painéis recolhidos.
+
+    Os trilhos são só CSS: o retrato (que compara `innerHTML`) é cego para eles.
+    O que se mede aqui é o que se vê:
+
+      * o rótulo vertical não pode encostar no botão que abre o painel — no
+        painel esquerdo não há marca de bloco no meio, e o texto ficava colado
+        no filete do botão (0px medidos, contra 10px no direito);
+      * nos DOIS trilhos a folga entre o botão e o primeiro elemento abaixo dele
+        é a mesma: são o mesmo componente, e divergir é o defeito;
+      * o rótulo fica centralizado na largura do trilho (48px).
+    """
+    from playwright.sync_api import sync_playwright
+
+    chrome = os.environ.get('CHROME', '/usr/bin/chromium-browser')
+    MEDIR = """() => {
+        const med = (sel) => {
+            const trilho = document.querySelector(sel);
+            if (!trilho || !trilho.offsetParent) return null;
+            const r = trilho.getBoundingClientRect();
+            const botao = trilho.querySelector('.abrir-painel').getBoundingClientRect();
+            const rotulo = trilho.querySelector('.rotulo-vertical').getBoundingClientRect();
+            const marca = trilho.querySelector('.marca-bloco');
+            const marcaR = marca && marca.checkVisibility()
+                ? marca.getBoundingClientRect() : null;
+            // O primeiro elemento DEPOIS do botão (a marca, quando visível; o
+            // rótulo, quando não há marca).
+            const seguinte = marcaR || rotulo;
+            return {
+                largura: Math.round(r.width),
+                folga: Math.round(seguinte.top - botao.bottom),
+                rotuloCentro: Math.round(rotulo.left + rotulo.width / 2),
+                trilhoCentro: Math.round(r.left + r.width / 2),
+                temMarca: !!marcaR,
+            };
+        };
+        return { esq: med('.trilho-esq'), dir: med('#trilho') };
+    }"""
+    problemas: list[str] = []
+
+    with sync_playwright() as p:
+        navegador = p.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
+        pg = navegador.new_page(viewport={'width': 1500, 'height': 1000})
+        pg.goto(f'http://127.0.0.1:{porta}/', wait_until='networkidle')
+        pg.evaluate('localStorage.clear()')
+        pg.reload(wait_until='networkidle')
+        carregar_exemplo(pg)
+        pg.click('#recolher-painel-esq')
+        pg.click('#recolher-painel')
+        pg.wait_for_timeout(400)
+        medida = pg.evaluate(MEDIR)
+        navegador.close()
+
+    for nome, chave in (('esquerdo', 'esq'), ('direito', 'dir')):
+        m = medida[chave]
+        if not m:
+            problemas.append(f'o trilho {nome} não apareceu com o painel recolhido')
+            continue
+        if m['folga'] < 8:
+            problemas.append(
+                f'trilho {nome}: o rótulo está a {m["folga"]}px do botão — encosta. '
+                f'O mínimo é 8px (o direito usa 10)')
+        if abs(m['rotuloCentro'] - m['trilhoCentro']) > 3:
+            problemas.append(
+                f'trilho {nome}: o rótulo está fora do centro '
+                f'(centro do rótulo {m["rotuloCentro"]}, do trilho {m["trilhoCentro"]})')
+
+    esq, dir_ = medida['esq'], medida['dir']
+    if esq and dir_:
+        if esq['folga'] != dir_['folga']:
+            problemas.append(
+                f'os trilhos divergem: folga {esq["folga"]}px à esquerda e '
+                f'{dir_["folga"]}px à direita — são o mesmo componente')
+        # Com o exemplo carregado há bloco selecionado: a marca do trilho
+        # direito tem de estar à vista (é ela que diz o que está selecionado).
+        if not dir_['temMarca']:
+            problemas.append('com um bloco selecionado, a marca do trilho direito devia '
+                             'aparecer — é ela que diz o que está selecionado')
+
+    if not problemas:
+        print(f'retrato-app.py: trilhos OK — folga de {esq["folga"]}px nos dois, rótulo '
+              f'centralizado em {esq["largura"]}px de trilho.')
+    return problemas
+
+
 def conferir_prancha_celulas(porta: int) -> list[str]:
     """Confere que o inspetor segue a CÉLULA clicada dentro de uma prancha.
 
@@ -763,12 +849,15 @@ def main() -> int:
                     help='mede se "Encaixar" preenche a largura útil da área de trabalho')
     ap.add_argument('--conferir-prancha', action='store_true',
                     help='clica nas células da prancha e exige o painel certo no inspetor')
+    ap.add_argument('--conferir-trilhos', action='store_true',
+                    help='mede a folga e o centro do rótulo nos dois trilhos recolhidos')
     args = ap.parse_args()
 
     if not (args.salvar or args.comparar or args.conferir_revista
-            or args.conferir_mathlive or args.conferir_zoom or args.conferir_prancha):
+            or args.conferir_mathlive or args.conferir_zoom or args.conferir_prancha
+            or args.conferir_trilhos):
         ap.error('use --salvar, --comparar, --conferir-revista, --conferir-mathlive, '
-                 '--conferir-zoom e/ou --conferir-prancha')
+                 '--conferir-zoom, --conferir-prancha e/ou --conferir-trilhos')
 
     servidor = subir_servidor(args.porta)
     try:
@@ -799,6 +888,14 @@ def main() -> int:
                 return 1
             print('retrato-app.py: encaixes OK — a largura preenche (folha ou abertura) e a '
                   'página inteira cabe uma folha, diferindo da largura em revista.')
+
+        if args.conferir_trilhos:
+            problemas = conferir_trilhos(args.porta)
+            if problemas:
+                print('TRILHOS REPROVADOS:')
+                for p in problemas:
+                    print(f'  - {p}')
+                return 1
 
         if args.conferir_prancha:
             problemas = conferir_prancha_celulas(args.porta)
