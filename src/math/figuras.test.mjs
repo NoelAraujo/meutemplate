@@ -24,6 +24,9 @@ import {
 /** equação -> ids dos tipos de figura esperados. */
 const CORPUS = {
   'y = x^2': ['explicit_2d'],
+  // A forma que o usuário escreve primeiro: notação de função. O parser
+  // aceita `f(x) = 3x` como reta (o `f(x)` é o nome do lado esquerdo).
+  'f(x) = 3x': ['explicit_2d'],
   'x^2 + y^2 = 1': ['explicit_2d'],
   'r = 2\\cos\\theta': ['polar'],
   'z = x^2 - y^2': ['surface_3d', 'contour_map'],

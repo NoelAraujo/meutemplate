@@ -44,6 +44,7 @@ FLAGS = ['--no-sandbox', '--enable-unsafe-swiftshader', '--use-gl=swiftshader']
 # se as duas divergirem, uma das duas está errada.
 ESPERADO = {
     r'y = x^2': ['explicit_2d'],
+    r'f(x) = 3x': ['explicit_2d'],
     r'x^2 + y^2 = 1': ['explicit_2d'],
     r'r = 2\cos\theta': ['polar'],
     r'z = x^2 - y^2': ['surface_3d', 'contour_map'],
