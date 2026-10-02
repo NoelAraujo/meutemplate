@@ -172,12 +172,18 @@
 }
 
 /* --------------------------------------------------------------------------
-   Fólio do spread (l.189-220). A régua é desenhada em TODA página; o número
-   só aparece quando o .cls manda:
-     par  -> "n-1--n"  (alinhado à direita, régua encostando no fio esquerdo)
-     ímpar-> nada, se a página seguinte tem fólio; "n" se for a última;
-             "n--n+1" se a seguinte não tem fólio (prancha escura)
-   Aqui todas as páginas têm fólio, então ímpar = vazio (ou o número, na última).
+   Fólio (l.189-220). A régua é desenhada em TODA página; o número depende do
+   modo de exibição:
+
+     PÁGINA SIMPLES -> a folha inteira é desenhada como uma PAR: régua sangrando
+       até a borda esquerda do papel (x=0) e terminando a 156mm, número alinhado
+       à direita, e CADA página leva o PRÓPRIO número (n).
+     REVISTA        -> o fólio de abertura do .cls: a PAR leva "n-1--n" e a
+       ÍMPAR leva nada (ou "n" na última, ou "n--n+1" quando a seguinte não tem
+       fólio), com a régua começando na margem e o número à esquerda.
+
+   O `paginar.js` calcula os DOIS textos (`folio` e `folioSimples`) e o CSS
+   escolhe qual mostrar: trocar de modo não precisa repaginar.
    -------------------------------------------------------------------------- */
 .folio {
   position: absolute;
@@ -192,26 +198,35 @@
 .folio .regua {
   position: absolute;
   top: 0;
+  /* Padrão (página simples): sangra até a borda esquerda do papel, como na par. */
+  left: calc(-1 * var(--folio-bleed));
   height: var(--fio);
   width: var(--folio-largura);
   background: var(--rulegray);
 }
-.papel[data-paridade="par"] .folio .regua   { left: calc(-1 * var(--folio-bleed)); }
-.papel[data-paridade="impar"] .folio .regua { left: 0; }
 .folio .numero {
   padding-top: var(--folio-vão);
   display: block;
   text-align: right;
 }
-.papel[data-paridade="impar"] .folio .numero { text-align: left; }
-.folio .numero:empty { padding-top: 0; }
+/* Qual dos dois números aparece: o próprio (simples) ou o de abertura (revista). */
+.folio .numero .revista { display: none; }
+html[data-revista="sim"] .folio .numero .revista { display: inline; }
+html[data-revista="sim"] .folio .numero .simples { display: none; }
+
+/* Modo revista: a página ÍMPAR volta ao desenho de ímpar do .cls. */
+html[data-revista="sim"] .papel[data-paridade="impar"] .folio .regua { left: 0; }
+html[data-revista="sim"] .papel[data-paridade="impar"] .folio .numero { text-align: left; }
 
 /* ==========================================================================
    Grade de duas colunas (l.960-965)
    ========================================================================== */
 .grade {
   display: grid;
-  grid-template-columns: var(--col-nota) var(--gutter) var(--col-texto);
+  /* Padrão (modo página simples): leitura à ESQUERDA, notas à direita — a
+     folha inteira é desenhada como uma página par. O modo revista inverte
+     a ÍMPAR. */
+  grid-template-columns: var(--col-texto) var(--gutter) var(--col-nota);
   /* A linha tem de ter a ALTURA DA GRADE, não a do conteúdo: sem o minmax(0,1fr)
      a linha cresce com o texto e a coluna nunca corta o que sobra. */
   grid-template-rows: minmax(0, 1fr);
@@ -223,14 +238,22 @@
      não escapam da coluna (é o que o paracol faz com o \vbox da coluna). */
   min-width: 0;
   overflow: hidden;              /* a sobra fica escondida em vez de vazar */
+  /* Linha explícita. O `grid-column` das duas colunas é fixado abaixo e no DOM
+     a NOTA vem primeiro: o posicionamento automático do grid não anda para trás,
+     então sem fixar a linha a coluna de TEXTO cai numa SEGUNDA linha da grade —
+     empurrada para baixo pela altura da coluna de notas (e cortada, pelo
+     overflow acima). Era o "bloco que desce" no modo revista, na página em que o
+     texto vai para a coluna 1 e a nota para a 3. */
+  grid-row: 1;
 }
-.grade > .coluna-nota  { grid-column: 1; }
-.grade > .coluna-texto { grid-column: 3; }
+.grade > .coluna-texto { grid-column: 1; }
+.grade > .coluna-nota  { grid-column: 3; }
 
-/* --- Modo revista: espelha a grade nas páginas PARES -----------------------
-   A página ÍMPAR não muda (nota à esquerda, leitura à direita) — é o que o
-   usuário pediu, e é o que mantém a numeração ímpar como está. Na PAR, a
-   coluna de leitura vai para a esquerda e a de notas para a direita.
+/* --- Modo revista: espelha a grade nas páginas ÍMPARES ---------------------
+   A página PAR é a do modo simples (leitura à esquerda, notas à direita). Na
+   ÍMPAR, a coluna de notas volta para a esquerda e a de leitura para a direita:
+   é o desenho do .cls para a página ímpar, e é o que deixa o par de páginas
+   espelhado numa abertura.
 
    Não basta inverter `grid-template-columns`: o posicionamento das colunas é
    explícito (`grid-column: 1` / `3`, acima), então as DUAS coisas têm de rodar
@@ -238,12 +261,13 @@
 
    Ligado por `data-revista="sim"` no `<html>` (ver `bancada.mjs`). ATENÇÃO: o
    `artbook.cls` é `oneside`, com margens e grade simétricas; o PDF exportado
-   continua com a nota sempre à esquerda. Isto é exibição na tela. */
-html[data-revista="sim"] .papel[data-paridade="par"] .grade {
-  grid-template-columns: var(--col-texto) var(--gutter) var(--col-nota);
+   continua com a nota sempre à esquerda. Isto é exibição na tela — e o
+   `Imprimir / PDF` do navegador imprime o que está na tela. */
+html[data-revista="sim"] .papel[data-paridade="impar"] .grade {
+  grid-template-columns: var(--col-nota) var(--gutter) var(--col-texto);
 }
-html[data-revista="sim"] .papel[data-paridade="par"] .grade > .coluna-nota  { grid-column: 3; }
-html[data-revista="sim"] .papel[data-paridade="par"] .grade > .coluna-texto { grid-column: 1; }
+html[data-revista="sim"] .papel[data-paridade="impar"] .grade > .coluna-nota  { grid-column: 1; }
+html[data-revista="sim"] .papel[data-paridade="impar"] .grade > .coluna-texto { grid-column: 3; }
 
 /* ==========================================================================
    Peças do livro

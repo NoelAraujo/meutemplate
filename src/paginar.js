@@ -694,7 +694,22 @@ function montarPaginas({ capitulos, M, registry, avisos }) {
   return paginas;
 }
 
-/** Numeração dos fólios (l.189-202 do .cls). */
+/**
+ * Numeração dos fólios (l.189-202 do .cls).
+ *
+ * Saem DOIS textos por página, porque quem escolhe qual mostrar é o modo de
+ * exibição — e essa escolha é do CSS, para trocar de modo não precisar
+ * repaginar (ver o bloco `.folio` no `artbook.css`):
+ *
+ *   folio        -> fólio de abertura do .cls, usado no modo revista: a par leva
+ *                   "n-1–n"; a ímpar fica vazia, ou "n" se for a última, ou
+ *                   "n–n+1" quando a seguinte não tem fólio.
+ *   folioSimples -> o PRÓPRIO número (n), usado no modo página simples, em que
+ *                   toda folha é desenhada como uma página par.
+ *
+ * Página sem fólio (prancha escura, `\thispagestyle{empty}`) não leva nenhum dos
+ * dois: nem régua, nem número.
+ */
 function numerarFolios(paginas) {
   const total = paginas.length;
   paginas.forEach((p, idx) => {
@@ -703,7 +718,8 @@ function numerarFolios(paginas) {
     p.paridade = n % 2 === 0 ? 'par' : 'impar';
     // A página pode já ter sido marcada como sem fólio (prancha escura, que usa
     // \thispagestyle{empty}): aí ela não leva régua nem número.
-    if (p.semFolio) { p.folio = ''; return; }
+    if (p.semFolio) { p.folio = ''; p.folioSimples = ''; return; }
+    p.folioSimples = `${n}`;
     if (n % 2 === 0) p.folio = `${n - 1}–${n}`;
     else if (n === total) p.folio = `${n}`;
     // Ímpar com a página seguinte sem fólio: o par sai nela (l.189-202 do .cls).

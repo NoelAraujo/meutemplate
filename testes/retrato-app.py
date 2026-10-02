@@ -298,9 +298,14 @@ def conferir_revista(porta: int) -> list[str]:
     exercita a cadeia inteira (botão -> estado -> atributo no <html> -> CSS).
 
     Esperado:
-      * desligado: em TODA página a coluna de notas fica à esquerda da de texto;
-      * ligado: ÍMPAR não muda; PAR inverte (texto à esquerda, notas à direita),
-        e a coluna de texto continua sendo a mais LARGA.
+      * PÁGINA SIMPLES (desligado): em TODA página o texto fica à ESQUERDA e as
+        notas à direita — a folha inteira é desenhada como uma página par;
+      * REVISTA (ligado): a PAR continua assim; a ÍMPAR espelha (notas à
+        esquerda, texto à direita);
+      * a coluna de texto é a mais LARGA, nos dois modos;
+      * em TODA página (nos dois modos) as duas colunas começam na MESMA linha
+        da grade — é o que a inversão do modo revista quebrava, jogando a coluna
+        de texto para uma segunda linha e empurrando os blocos para o pé.
     """
     from playwright.sync_api import sync_playwright
 
@@ -311,7 +316,9 @@ def conferir_revista(porta: int) -> list[str]:
         const a = n.getBoundingClientRect(), b = t.getBoundingClientRect();
         return { pagina: p.dataset.pagina, paridade: p.dataset.paridade,
                  notaX: Math.round(a.x), textoX: Math.round(b.x),
-                 notaW: Math.round(a.width), textoW: Math.round(b.width) };
+                 notaW: Math.round(a.width), textoW: Math.round(b.width),
+                 notaTop: Math.round(a.top), textoTop: Math.round(b.top),
+                 linhas: getComputedStyle(p.querySelector('.grade')).gridTemplateRows };
     }).filter(Boolean)"""
 
     problemas: list[str] = []
@@ -335,23 +342,36 @@ def conferir_revista(porta: int) -> list[str]:
     if atributo != 'sim':
         problemas.append(f'o clique em #revista devia deixar data-revista="sim", ficou {atributo!r}')
 
-    def conferir(medidas, esperado_par_invertida):
+    def conferir(medidas, texto_esquerda):
+        """`texto_esquerda` diz, por paridade, onde a coluna de leitura deve
+        estar: no modo simples vale para toda página; no revista, só na par."""
         for m in medidas:
             invertida = m['textoX'] < m['notaX']
-            quer_invertida = esperado_par_invertida and m['paridade'] == 'par'
+            quer_invertida = texto_esquerda(m['paridade'])
             if invertida != quer_invertida:
                 problemas.append(
                     f'página {m["pagina"]} ({m["paridade"]}): colunas '
-                    f'{"invertidas" if invertida else "normais"}, esperado '
-                    f'{"invertidas" if quer_invertida else "normais"} '
+                    f'{"com texto à esquerda" if invertida else "com notas à esquerda"}, esperado '
+                    f'{"texto à esquerda" if quer_invertida else "notas à esquerda"} '
                     f'[nota x={m["notaX"]} w={m["notaW"]} | texto x={m["textoX"]} w={m["textoW"]}]')
             if m['textoW'] <= m['notaW']:
                 problemas.append(
                     f'página {m["pagina"]}: a coluna de texto ({m["textoW"]}px) tem de ser '
                     f'mais larga que a de notas ({m["notaW"]}px)')
+            # As duas colunas moram na MESMA linha da grade. Na página em que a
+            # grade se inverte (a ímpar do modo revista) o `grid-column` das duas
+            # troca, e como o DOM traz a nota primeiro o posicionamento
+            # automático jogava a coluna de TEXTO para uma segunda linha —
+            # empurrada para baixo pela altura da nota. Ver o `grid-row: 1` em
+            # `.grade > .coluna` (artbook.css).
+            if abs(m['notaTop'] - m['textoTop']) > 1:
+                problemas.append(
+                    f'página {m["pagina"]} ({m["paridade"]}): as duas colunas têm de começar na '
+                    f'mesma linha; nota top={m["notaTop"]}, texto top={m["textoTop"]} '
+                    f'(linhas da grade: {m["linhas"]})')
 
-    conferir(desligado, esperado_par_invertida=False)
-    conferir(ligado, esperado_par_invertida=True)
+    conferir(desligado, texto_esquerda=lambda _paridade: True)
+    conferir(ligado, texto_esquerda=lambda paridade: paridade == 'par')
 
     n_par = sum(1 for m in ligado if m['paridade'] == 'par')
     n_impar = sum(1 for m in ligado if m['paridade'] == 'impar')

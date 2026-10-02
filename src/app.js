@@ -208,10 +208,18 @@ function renderizar({ inspetor = false, ordemTemporaria = null } = {}) {
 // ---------------------------------------------------------------------------
 // Folhas de papel
 // ---------------------------------------------------------------------------
-/** O fólio (régua + número) de uma folha. Página sem número sai sem nada. */
+/**
+ * O fólio (régua + número) de uma folha. Página sem número sai sem nada.
+ *
+ * Os DOIS textos vão para o DOM e o CSS mostra o que o modo pede (ver `.folio`
+ * no `artbook.css`): no modo página simples vale o PRÓPRIO número
+ * (`folioSimples`); no revista, o fólio de abertura (`folio`). Assim alternar o
+ * modo não custa uma repaginação.
+ */
 function folioHTML(p) {
   return `<div class="folio" aria-hidden="true"><div class="regua"></div>`
-    + `<div class="numero">${esc(p.folio)}</div></div>`;
+    + `<div class="numero"><span class="revista">${esc(p.folio)}</span>`
+    + `<span class="simples">${esc(p.folioSimples)}</span></div></div>`;
 }
 
 function desenharFolhas(paginas) {
@@ -223,7 +231,7 @@ function desenharFolhas(paginas) {
   // DENTRO dele (o `#vazio` é movido para a mancha no fim do laço).
   const emBranco = paginas.length === 0;
   const lista = emBranco
-    ? [{ numero: 1, paridade: 'impar', folio: '',
+    ? [{ numero: 1, paridade: 'impar', folio: '', folioSimples: '',
          nota: { itens: [], rodape: [] }, texto: { itens: [], rodape: [] } }]
     : paginas;
   for (const p of lista) {

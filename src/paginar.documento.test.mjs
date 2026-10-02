@@ -264,11 +264,19 @@ for (const [nome, montar] of Object.entries(DOCS)) {
     for (const [idx, p] of r.paginas.entries()) {
       const n = idx + 1;
       const total = r.paginas.length;
-      if (p.semFolio) assert.equal(p.folio, '', `página ${n}: prancha escura não leva fólio`);
-      else if (n % 2 === 0) assert.equal(p.folio, `${n - 1}–${n}`, `página ${n} (par)`);
-      else if (n === total) assert.equal(p.folio, `${n}`, `página ${n} (última ímpar)`);
-      else if (r.paginas[idx + 1]?.semFolio) assert.equal(p.folio, `${n}–${n + 1}`, `página ${n} (seguida de sem fólio)`);
-      else assert.equal(p.folio, '', `página ${n} (ímpar sem par)`);
+      if (p.semFolio) {
+        // Prancha escura (`\thispagestyle{empty}`): não leva régua nem número.
+        assert.equal(p.folio, '', `página ${n}: prancha escura não leva fólio`);
+        assert.equal(p.folioSimples, '', `página ${n}: prancha escura não leva número`);
+      } else {
+        // O modo página simples numera TODA página com o próprio número.
+        assert.equal(p.folioSimples, `${n}`, `página ${n}: modo simples usa o próprio número`);
+        // O `folio` é o de abertura do .cls, que o modo revista mostra.
+        if (n % 2 === 0) assert.equal(p.folio, `${n - 1}–${n}`, `página ${n} (par)`);
+        else if (n === total) assert.equal(p.folio, `${n}`, `página ${n} (última ímpar)`);
+        else if (r.paginas[idx + 1]?.semFolio) assert.equal(p.folio, `${n}–${n + 1}`, `página ${n} (seguida de sem fólio)`);
+        else assert.equal(p.folio, '', `página ${n} (ímpar sem par)`);
+      }
 
       const temConteudo = p.prancha || p.capitulo
         || p.nota?.itens?.length || p.texto?.itens?.length
