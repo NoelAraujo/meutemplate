@@ -201,6 +201,28 @@ if ! python3 "$WEB/testes/check-projetos.py" "$PORT"; then
     fail=1
 fi
 
+# Convergência em dois navegadores — é o aceite do bloco 1 do protótipo
+# colaborativo (docs/YJS-PROTOTIPO-CHECKLIST.md): dois contexts isolados
+# entram na mesma sala, sincronizam por WebRTC, divergem ao desconectar e
+# reconvergem, e recarregam sem duplicar.
+#
+# Precisa de Playwright e de um Chromium. Quando faltam, AVISA e pula em vez de
+# reprovar: o portão estático acima é o que tem de rodar em qualquer máquina, e
+# é pela mesma razão que o `retrato-app.py` é manual.
+if python3 -c 'import playwright' >/dev/null 2>&1 && [ -x /usr/bin/chromium-browser ]; then
+    LOG_COLA=$(mktemp)
+    if timeout 300 python3 "$WEB/testes/cola-navegador.py" > "$LOG_COLA" 2>&1; then
+        echo "  ok    dois navegadores convergem (testes/cola-navegador.py)"
+    else
+        red "  FAIL  dois navegadores NÃO convergiram"
+        sed 's/^/    /' "$LOG_COLA" | tail -25
+        fail=1
+    fi
+    rm -f "$LOG_COLA"
+else
+    echo "  aviso  Playwright ou Chromium ausente: pulei o teste de dois navegadores"
+fi
+
 if [ $fail -eq 0 ]; then
     green "OK: todas as verificações passaram."
     exit 0
