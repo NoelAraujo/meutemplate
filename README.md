@@ -109,7 +109,6 @@ implementação:
 ```
 web/
 ├── index.html      a bancada: barra, paleta, lista de blocos, folha, inspetor
-├── temas.html      mockup de três temas da bancada (só CSS)
 ├── abrir.sh        sobe o servidor e abre o navegador
 ├── css/            estilos
 ├── src/            o código do editor, com os testes ao lado (*.test.mjs)
@@ -131,7 +130,6 @@ o que roda o editor inteiro.
 | Arquivo | O que faz |
 |---|---|
 | `index.html` | Bancada: barra, paleta, lista de blocos, folha, inspetor |
-| `temas.html` | Mockup de **três temas da bancada** (só CSS): comparação lado a lado, sem tocar no livro |
 | `abrir.sh` | Libera a porta, sobe o servidor e abre o navegador, esperando tudo responder antes |
 | `css/artbook.css` | **O livro**: fontes, papel, grade, fólio, tipos. Só papel |
 | `css/ui.css` | **A bancada**: temas, painéis, botões, zoom, medidor, janelas, estilos de impressão |
@@ -171,12 +169,16 @@ o que roda o editor inteiro.
 
 ### Temas da bancada
 
-`temas.html` é uma página **independente** (não carrega o `app.js`) com a mesma
-bancada desenhada três vezes: *Editorial claro*, *Bancada escura* e *Prancheta
-técnica*. A folha lá dentro é HTML de verdade, copiado do editor, e não muda em
-nenhum dos três — o que muda é o chrome em volta.
+Os três temas da bancada — *Editorial claro*, *Bancada escura* e *Prancheta
+técnica* — foram desenhados num mockup (`temas.html`, página independente que
+não carregava o `app.js`), **removido do repositório**. O que ele propunha fica
+registrado nesta seção: a folha era HTML de verdade, copiado do editor, e não
+mudava em nenhum dos três — o que muda é o chrome em volta. Para reler o
+mockup, ele continua no histórico do git: `git log --diff-filter=D -- temas.html`
+acha o commit da remoção e `git show <commit>^:web/temas.html` devolve o
+arquivo.
 
-O que o mockup propõe, além da cor:
+O que o mockup propunha, além da cor:
 
 - `--ui-controle` (27px) como altura única de botão, campo e linha da lista;
 - ritmo vertical de 8px nos painéis, com `h2` sublinhado em vez de margens soltas;
@@ -204,9 +206,10 @@ baixo do topo (e uma galeria com as sete paradas, lado a lado):
 A antiga era a 1 com o canto arredondado: o `inset` herda a curva do
 `border-radius` e a barra sai torta.
 
-Para adotar um tema: copiar o bloco `[data-tema="x"]` e o bloco "bancada nova" do
-`temas.html` para o `:root` e para as regras correspondentes do `ui.css`. O HTML
-não muda — os dois lados usam as mesmas classes.
+Para adotar um tema: acrescentar um bloco `:root[data-tema="x"]` no `ui.css`,
+seguindo o do `escuro`, que já está lá — e as regras correspondentes. O HTML não
+muda: os dois lados usam as mesmas classes. (O mockup removido trazia os blocos
+prontos dos três temas; eles continuam no histórico do git.)
 
 #### O inspetor (lado direito)
 
@@ -217,8 +220,8 @@ repetem em **todo** bloco ("o texto é editado na folha" e a legenda de marcaç�
 inline). Ou seja: o painel quase nunca enche, fica 87% vazio no caso comum, e
 mesmo assim come 312px de largura o tempo todo.
 
-A seção "Lado direito: seis arranjos" do `temas.html` mostra o mesmo bloco em
-seis arranjos, com a altura de conteúdo medida em cada um:
+O mockup removido media o mesmo bloco em seis arranjos de inspetor, com a altura
+de conteúdo em cada um:
 
 | # | Arranjo | Conteúdo | Efeito |
 |---|---|---|---|

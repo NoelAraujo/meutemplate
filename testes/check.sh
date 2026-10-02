@@ -115,7 +115,7 @@ fi
 # Confirma que o que o servidor entrega tem o MESMO SHA256 do disco.
 # Sem isso, o navegador pode estar lendo de cache e o navegador pode estar
 # reportando um erro de sintaxe de uma versão antiga.
-ROUTES=("index.html" "temas.html" "css/artbook.css" "css/ui.css" \
+ROUTES=("index.html" "css/artbook.css" "css/ui.css" \
         "src/app.js" "src/bancada.js" "src/bancada.mjs" \
         "src/state.js" "src/paginar.js" "src/esc.js" "src/exportar.js" "src/projeto.mjs" \
         "src/ui/palette.js" "src/ui/listas.js" "src/ui/inspetor.js" "src/ui/persistencia.mjs" \
