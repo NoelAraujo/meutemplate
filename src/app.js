@@ -29,7 +29,7 @@ import { criarPaleta } from './ui/palette.js';
 import { criarListasDeBlocos } from './ui/listas.js';
 import { criarInspetor } from './ui/inspetor.js';
 import { criarInserterInline } from './ui/inserter-inline.js';
-import { COLUNA, CLASSE_CSS, TIPO_BLOCO } from './constants.js';
+import { COLUNA, CLASSE_CSS, TIPO_BLOCO, TIPO_LINHA_PRANCHA } from './constants.js';
 import { esc } from './esc.js';
 import { gerarBib, gerarTeX, referenciasCitadas } from './exportar.js';
 import { inicializarPersistencia, agendarAutoSalvar, idProjetoAberto, avisoRapido } from './ui/persistencia.mjs';
@@ -991,9 +991,56 @@ $('#bib').addEventListener('click', () => baixar('referencias.bib', gerarBib(st.
 // ---------------------------------------------------------------------------
 // Teclado
 // ---------------------------------------------------------------------------
+/**
+ * O campo de imagem do que está selecionado, ou null.
+ *
+ * "Selecionar a imagem" é clicar nela: o clique seleciona o bloco Figura ou a
+ * célula da prancha. A célula escolhida manda — é a figura que está sob o
+ * cursor —; sem ela, vale o bloco Figura.
+ */
+function imagemSelecionada() {
+  const b = st.blocoPorId(st.selecao);
+  if (!b) return null;
+  if (celulaPrancha?.id === b.id && celulaPrancha.tipo === TIPO_LINHA_PRANCHA.FIGURA) {
+    const chave = `linhas.${celulaPrancha.linha}.figura.imagem`;
+    return String(st.lerDados(b, chave) || '').trim() ? { id: b.id, chave } : null;
+  }
+  if (b.tipo === TIPO_BLOCO.FIGURA && String(b.dados.imagem || '').trim()) {
+    return { id: b.id, chave: 'imagem' };
+  }
+  return null;
+}
+
+/** O foco está num campo que digita? Então a tecla é dele, não do editor. */
+function digitando() {
+  const el = document.activeElement;
+  return !!el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
+}
+
+/**
+ * Delete (ou Backspace) com uma imagem selecionada LIMPA a imagem.
+ *
+ * O bloco fica onde está: o que sai é o arquivo, e o `✕` continua sendo o
+ * caminho para remover a linha/célula inteira. Com a célula da prancha
+ * escolhida, limpa só aquela figura do modelo.
+ */
+function limparImagemSelecionada() {
+  if (digitando()) return false;
+  const alvo = imagemSelecionada();
+  if (!alvo) return false;
+  st.checkpoint();
+  st.updateDados(alvo.id, alvo.chave, '');
+  renderizar({ inspetor: true });
+  status('imagem removida', 'ok', 'Ctrl+Z traz a imagem de volta.');
+  return true;
+}
+
 document.addEventListener('keydown', (e) => {
   const mod = e.ctrlKey || e.metaKey;
-  if (!mod) return;
+  if (!mod) {
+    if ((e.key === 'Delete' || e.key === 'Backspace') && limparImagemSelecionada()) e.preventDefault();
+    return;
+  }
   if (e.key === 'z' || e.key === 'Z') {
     e.preventDefault();
     (e.shiftKey ? st.redo() : st.undo());

@@ -564,7 +564,8 @@ Com a prancha selecionada, o inspetor oferece a escolha do fundo: degradê escur
 papel, como em `artbook.cls`. **Clique numa célula** (a figura ou o código) e o
 painel da direita passa a editar só ela — linguagem do código, etiqueta, largura,
 imagem e crédito —, com o botão **← Opções da prancha** para voltar. A célula
-escolhida fica contornada de tracejado na folha.
+escolhida fica contornada de tracejado na folha. Com a figura selecionada,
+`Delete` limpa só o arquivo daquela imagem (o `Ctrl+Z` traz de volta).
 
 Na parte inferior da prancha, os botões **+ figura e código**, **+ figura** e
 **+ código** acrescentam linhas empilhadas. Uma linha com os dois usa 46% da
@@ -968,6 +969,7 @@ Comparar só faz sentido enquanto o conteúdo for o mesmo: use o botão
 | Criar bloco | botão na paleta (o bloco novo nasce selecionado) |
 | Editar o texto | clique na folha e digite (ver "Editar", acima) |
 | Selecionar | clique na lista (o bloco pisca e a folha rola até ele) ou no bloco na folha |
+| Limpar a imagem selecionada | clique na imagem (ou na célula da prancha) e `Delete` — o bloco fica, só o arquivo sai; `Ctrl+Z` traz de volta |
 | Reordenar | arraste a linha na lista (ou use `↑ ↓`) |
 | Mover / duplicar / excluir | botões na lista (`↑ ↓ ⎘ ✕`), que aparecem com o ponteiro em cima da linha |
 | Trocar de coluna | seletor no inspetor (nota lateral, citação, figura, código) |

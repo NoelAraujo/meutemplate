@@ -737,6 +737,8 @@ def conferir_prancha_celulas(porta: int) -> list[str]:
       * a etiqueta da figura virando rótulo do documento (o `\\ref{}` resolve);
       * a escolha sobrevivendo ao F5 (o campo `etiqueta` foi criado depois).
     """
+    import tempfile
+
     from playwright.sync_api import sync_playwright
 
     chrome = os.environ.get('CHROME', '/usr/bin/chromium-browser')
@@ -782,6 +784,13 @@ def conferir_prancha_celulas(porta: int) -> list[str]:
                 problemas.append('trocar a linguagem no inspetor não chegou à folha')
 
         # --- célula de figura ------------------------------------------------
+        # A célula precisa de uma imagem para o Delete ter o que limpar: o PNG
+        # de duas cores que a dobra também usa.
+        with tempfile.TemporaryDirectory() as tmp:
+            imagem = Path(tmp) / 'fig.png'
+            png_de_duas_cores(imagem)
+            pg.set_input_files('#paginas input[data-prancha-upload$=".figura.imagem"]', str(imagem))
+            pg.wait_for_timeout(1200)
         pg.click('#paginas [data-celula-tipo="figura"] .prancha-imagem')
         pg.wait_for_timeout(300)
         html = painel()
@@ -799,6 +808,31 @@ def conferir_prancha_celulas(porta: int) -> list[str]:
             rotulos = pg.evaluate('() => [...window.__artbook.rotulos].map(([k]) => k)')
             if 'fig:prancha-teste' not in rotulos:
                 problemas.append(f'a etiqueta da figura não virou rótulo do documento: {rotulos}')
+
+        # --- Delete limpa a imagem da célula; Ctrl+Z traz de volta -----------
+        # O clique na imagem tira o foco do campo do inspetor (a tecla é do
+        # editor, não de quem está digitando).
+        pg.click('#paginas [data-celula-tipo="figura"] .prancha-imagem')
+        pg.wait_for_timeout(300)
+        tem = "() => !!document.querySelector('#paginas [data-celula-tipo=\"figura\"] img')"
+        if not pg.evaluate(tem):
+            problemas.append('a imagem de prova não chegou à célula da figura')
+        else:
+            pg.keyboard.press('Delete')
+            pg.wait_for_timeout(700)
+            if pg.evaluate(tem):
+                problemas.append('Delete com a célula escolhida não limpou a imagem')
+            pg.keyboard.press('Control+z')
+            pg.wait_for_timeout(800)
+            if not pg.evaluate(tem):
+                problemas.append('Ctrl+Z não trouxe a imagem da célula de volta')
+            # Com o cursor DENTRO de um campo, a tecla é do campo: a imagem fica.
+            pg.click('#paginas [data-celula-tipo="figura"] .legenda .texto')
+            pg.wait_for_timeout(300)
+            pg.keyboard.press('Delete')
+            pg.wait_for_timeout(500)
+            if not pg.evaluate(tem):
+                problemas.append('Delete com o cursor num campo de texto limpou a imagem')
 
         # --- volta para a prancha -------------------------------------------
         pg.click('#inspetor [data-voltar-prancha]')
@@ -818,6 +852,29 @@ def conferir_prancha_celulas(porta: int) -> list[str]:
         if not pg.evaluate("() => !!document.querySelector("
                            "'#paginas [data-celula-sel=\"1\"][data-celula-tipo=\"figura\"]')"):
             problemas.append('com outro bloco selecionado, a célula não ficou realçada')
+
+        # --- o bloco Figura também limpa com Delete --------------------------
+        # (por último: criar o bloco pela paleta troca a seleção e o painel)
+        pg.evaluate("""() => [...document.querySelectorAll('#paleta button')]
+            .find((x) => /^figura/i.test(x.textContent.trim())).click()""")
+        pg.wait_for_timeout(800)
+        with tempfile.TemporaryDirectory() as tmp:
+            imagem = Path(tmp) / 'fig.png'
+            png_de_duas_cores(imagem)
+            pg.set_input_files('#inspetor input[data-upload-key="imagem"]', str(imagem))
+            pg.wait_for_timeout(1200)
+        temBloco = "() => !!document.querySelector('#paginas .figura img')"
+        if not pg.evaluate(temBloco):
+            problemas.append('a imagem do bloco Figura não chegou à folha')
+        else:
+            pg.keyboard.press('Delete')
+            pg.wait_for_timeout(700)
+            if pg.evaluate(temBloco):
+                problemas.append('Delete com o bloco Figura selecionado não limpou a imagem')
+            pg.keyboard.press('Control+z')
+            pg.wait_for_timeout(800)
+            if not pg.evaluate(temBloco):
+                problemas.append('Ctrl+Z não trouxe a imagem do bloco Figura de volta')
 
         # --- persistência ----------------------------------------------------
         pg.reload(wait_until='networkidle')
