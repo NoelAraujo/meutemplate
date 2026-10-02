@@ -191,6 +191,31 @@ test('numeração: cada tipo conta na sua ordem, e a prancha numera o que está 
   assert.equal(r.rotulos.get('fig:prancha').tipo, 'figura');
 });
 
+test('numeração: número escrito no capítulo vira prefixo das seções', () => {
+  definirEscalaDeLinha(1);
+  limparCacheDeMedidas();
+  const r = paginar({
+    blocks: [
+      bloco('c1', 'capitulo', { numero: '4', prefixo: '', titulo: 'Capítulo renumerado' }),
+      bloco('s1', 'secao', { titulo: 'Primeira' }),
+      bloco('s2', 'secao', { titulo: 'Segunda' }),
+      // O campo "Prefixo" continua mandando quando preenchido.
+      bloco('c2', 'capitulo', { numero: 'Aula 01', prefixo: '01', titulo: 'Com prefixo' }),
+      bloco('s3', 'secao', { titulo: 'Terceira' }),
+      // Sem número e sem prefixo, vale a ordem do livro.
+      bloco('c3', 'capitulo', { numero: '', prefixo: '', titulo: 'Sem número' }),
+      bloco('s4', 'secao', { titulo: 'Quarta' }),
+    ],
+    literal: false, nocite: false,
+  }, blocks);
+
+  assert.equal(r.numeros.get('c1'), '4', 'o cabeçalho mostra o número escrito à mão');
+  assert.equal(r.numeros.get('s1'), '4.1', 'a seção segue o número do capítulo');
+  assert.equal(r.numeros.get('s2'), '4.2', 'e continua a contagem dentro dele');
+  assert.equal(r.numeros.get('s3'), '01.1', 'o prefixo explícito continua vencendo o número');
+  assert.equal(r.numeros.get('s4'), '3.1', 'sem número nem prefixo, vale a ordem do livro');
+});
+
 const DOCS = {
   'exemplo da aula 01': () => ({ blocks: exemploAula01(), literal: false, nocite: false }),
   'vazio': () => ({ blocks: [], literal: false, nocite: false }),

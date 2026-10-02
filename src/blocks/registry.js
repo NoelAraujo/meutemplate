@@ -438,7 +438,8 @@ export const blocks = {
     categoria: 'abertura',
     fields: [
       { key: 'numero',  label: 'Número',  tipo: TIPO_CAMPO.TEXTO, inline: true },
-      { key: 'prefixo', label: 'Prefixo das seções', tipo: TIPO_CAMPO.TEXTO, dica: 'vazio = número do capítulo na ordem' },
+      { key: 'prefixo', label: 'Prefixo das seções', tipo: TIPO_CAMPO.TEXTO,
+        dica: 'vazio = número escrito no capítulo; sem número, a ordem do livro (1, 2, …)' },
       { key: 'titulo',  label: 'Título',  tipo: TIPO_CAMPO.TEXTO, inline: true },
     ],
     defaults: { numero: '', prefixo: '', titulo: 'Novo capítulo' },

@@ -359,6 +359,19 @@ function numerarBlocos(doc) {
     }
     return '1';
   };
+  /**
+   * O prefixo das seções de um capítulo, em ordem de precedência:
+   *   1. o campo "Prefixo das seções", quando o autor o preenche (é o que
+   *      permite "Aula 01" → seções "01.1");
+   *   2. o NÚMERO escrito no capítulo — se o autor troca "1" por "4" à mão, as
+   *      seções acompanham ("4.1"), que é o que se espera do número visível;
+   *   3. a contagem na ordem do livro, quando não há número nem prefixo.
+   */
+  const prefixoDoCapitulo = (b) => {
+    const escrito = String(b.dados.prefixo || '').trim();
+    if (escrito) return escrito;
+    return String(b.dados.numero || '').trim() || String(contagem.capitulo);
+  };
 
   /**
    * Como cada tipo NUMERADO se conta. Tipo fora desta tabela não é numerado —
@@ -370,7 +383,7 @@ function numerarBlocos(doc) {
     capitulo(b) {
       contagem.capitulo += 1;
       contagem.secao = 0;
-      prefixo.set(b.id, (b.dados.prefixo || '').trim() || String(contagem.capitulo));
+      prefixo.set(b.id, prefixoDoCapitulo(b));
       numeros.set(b.id, b.dados.numero || String(contagem.capitulo));
     },
     secao(b) {
