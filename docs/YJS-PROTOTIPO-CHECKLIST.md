@@ -174,6 +174,12 @@ aoReceberPedido(callback) → void  // lado do detentor: responde com os bytes
 `/api/projetos/{id}` não roda, então o servidor nunca vê o documento. Se o
 `y-indexeddb` estiver vazio e nenhum par estiver online, mostrar estado
 "aguardando alguém que já tenha o projeto" em vez de abrir vazio.
+**O predicado exato foi medido** (ver "O vazio ambíguo"): enquanto
+`persistSynced === true && roomSynced === false`, o app **não sabe** se o
+projeto está vazio ou se o par não chegou — esse é o estado de espera, e
+`synced` só vira `true` depois de um `syncStep2` de algum par, então "vazio
+confirmado" não existe sem par. Esperar o evento `synced` sem timeout trava
+para sempre (`null` eterno).
 
 **Limite inevitável:** sem cópia central, um PC novo só recebe o projeto quando
 algum PC que já o possui estiver online. Se todos perderem suas cópias locais,
@@ -295,7 +301,15 @@ em repouso".
    WebCrypto. Decidir antes do primeiro teste: certificado local
    (mkcert/self-signed) servido pelo `serve.py`, túnel, ou a flag de origem
    insegura do navegador — lembrando que página HTTPS não pode falar `ws://`
-   (mixed content) e que a sinalização passará a exigir WSS. No laboratório, o
+   (mixed content) e que a sinalização passará a exigir WSS. **Tentativa de
+   verificar isso em 2026-10-01: inconclusiva.** Com `https://` de certificado
+   self-signed aceito por flag, o `ws://` **abriu** para o IP da LAN, sem
+   bloqueio (e para loopback também, mas aí já se esperava: loopback é
+   *potentially trustworthy* e não conta como conteúdo misto). O resultado não
+   fecha a questão porque o bypass de certificado pode ter desativado a própria
+   checagem de conteúdo misto — para decidir, é preciso TLS de verdade (túnel).
+   **Manter WSS como requisito**, que é a hipótese segura, e tratar a afirmação
+   como não verificada. No laboratório, o
    túnel HTTPS resolve isso para o teste remoto (ver "Laboratório de teste"),
    mas não para o cenário de dois PCs na LAN em `http://`, que é o caso real.
    *Depende de:* 3 — o certificado é do mesmo endereço que serve app e
@@ -460,10 +474,12 @@ em repouso".
     devolveu `false` em **todas** as configurações testadas (context efêmero,
     context persistente, Chromium e Chrome do sistema), então o harness não
     consegue provar persistência concedida; isso passa a best-effort, medido em
-    perfil humano. E a perda por fechamento abrupto é **dependente de carga**:
-    um bulk de 500 `put` sem `await` perdeu 500/500, mas um `put` único pequeno
-    sobreviveu — o teste não pode afirmar "sempre salva". Falta medir
-    especificamente `page.close()` logo após digitar (só `reload` foi testado).
+    perfil humano. E a perda por fechamento abrupto **não se confirmou**: com
+    `page.close()` a 5-10 ms da última tecla foram 0/5 perdas, e com `SIGKILL`
+    nos renderers 0/3 — a transação do IndexedDB já emitida é concluída pelo
+    processo do navegador. O teste não pode afirmar que perde (nem que sempre
+    salva: num bulk de 500 `put` sem `await` foi 500/500 de perda). Números de
+    crescimento e cota em "Resultados já medidos".
     *Depende de:* 12 — é a mesma garantia durável em que o backup se apoia.
 
 ### E. Operação e decisão de produto — só depois de o protótipo provar valor
@@ -812,11 +828,80 @@ RSS). `set_offline` bloqueia o `fetch` e o JS da página continua rodando.
   Não é verificável no harness: o item 17 vira best-effort medido em perfil
   humano, não portão.
 - **Perda de escrita não confirmada é dependente de carga**: um bulk de 500
-  `put` sem `await` perdeu 500/500, mas um `put` único pequeno sobreviveu. O
-  teste não pode exigir nem "sempre perde" nem "sempre salva". (`page.close()`
-  logo após digitar continua não testado — só se testou `reload`.)
+  `put` sem `await` perdeu 500/500, mas um `put` único pequeno sobreviveu. Já o
+  caso que o item 17 temia — fechar a aba logo depois de digitar — **não perde**:
+  0/5 com `page.close()` a 5-10 ms da última tecla e 0/3 com `SIGKILL` nos
+  renderers, porque a transação já emitida é concluída pelo processo do
+  navegador. O teste não pode exigir nenhum dos dois extremos.
 - **Julgamento humano continua fora**: sensação ao digitar, layout paginado,
   voz real, operadoras e navegadores fora da matriz.
+
+### O vazio ambíguo — o achado mais grave (medido)
+
+O caso "Cópia local ausente" do bloco 1 existia para não abrir folha em branco
+para quem entra na sala. A prova mostrou que **as bibliotecas não dão esse sinal
+sozinhas** — e que o risco é real.
+
+Cenário A: sala que nunca teve conteúdo, aberta sozinha. Cenário B: sala **com**
+conteúdo, cujo autor gravou e fechou o navegador, aberta num dispositivo limpo,
+com o autor offline. Dez segundos de observação, estado final **idêntico em 15
+de 16 campos**:
+
+```
+texto="" len=0 | persistSynced=true | providerSynced=null | roomSynced=false
+peers=0 webrtcConns=0 awarenessSize=1 | connected=true sigReadyState=[1]
+idb_updates=1 idb_bytesUpdates=2 | updateSize=2 | erros=[]
+```
+
+O único campo que difere é o **nome do banco** IndexedDB — que é o nome da sala,
+já conhecido pelo app e sem relação nenhuma com conteúdo.
+
+**Mecanismo:** `checkIsSynced` (`y-webrtc.js:43`) só roda ao receber `syncStep2`
+(`:138`) ou no fechamento de uma conexão WebRTC (`:223`). Com zero pares ele
+**nunca roda**, então `room.synced` fica `false` e o evento `synced` **nunca é
+emitido** — medido como `null`, não `false`. O sinalizador também não guarda
+estado de sala: a única mensagem nos dois casos é o `announce` de volta com
+`"clients": 1` (assinantes conectados naquele instante).
+
+**Consequências que o desenho tem de assumir:**
+
+- `persistSynced === true && roomSynced === false` é um estado **"não sei"**
+  confiável. Nesse estado o app mostra "aguardando alguém que já tenha o
+  projeto" — **nunca** folha em branco editável.
+- **Não existe "vazio confirmado" sem par.** `synced` só vira `true` depois de
+  um `syncStep2` de algum par, então o app **jamais** pode concluir sozinho que
+  o projeto está vazio.
+- Esperar o evento `synced` sem timeout **trava para sempre** (`null` eterno) em
+  vez de mostrar o estado de espera.
+- Via construtiva: `IndexeddbPersistence.set()` no store `custom` sobrevive ao
+  reload (gravou-se `projeto_visto` e ele reapareceu) e serve como "este
+  dispositivo já viu o projeto". **Isso não resolve o cenário B** — primeira vez
+  no dispositivo *e* par offline. Para esse caso só um marcador fora do
+  dispositivo (metadado no back-end, ou publicado na sala).
+- O sinal que distingue é presença de par, e ele é **tardio**: no cenário em que
+  o autor voltou online, o conteúdo apareceu **14,91 s** depois.
+
+Ou seja: o evento `artbook:cola-doc-pronto` do esboço **não basta** para decidir
+que é seguro editar — falta o predicado do "não sei".
+
+### Durabilidade e tamanho (medido)
+
+- **Fechar a aba logo depois de digitar não perdeu nada**: 0/5 perdas com
+  `page.close()` a 5-10 ms da última tecla, e **0/3** até com `SIGKILL` nos
+  renderers. A transação do IndexedDB já emitida é concluída pelo processo do
+  navegador — não morre junto com o renderer. **A hipótese do item 17 estava
+  errada**, e o teste não deve afirmar que perde.
+- **Hidratação idempotente:** 6/6 recargas com texto final idêntico e nenhum
+  bloco duplicado; 3/3 com o `y-webrtc` ligado. Fechar e reabrir o navegador
+  (mesmo `user_data_dir`) também preserva sem duplicar.
+- **Crescimento linear**, ~46 B de disco por caractere; de 500 a 3000 inserções
+  a razão entre `usage` e estado codificado ficou entre 43,5× e 46×.
+- **Cota ≈ 10,0 GiB**; `persist()` e `persisted()` = `false` (reconfirmado).
+- O `trim` do `y-indexeddb` (`PREFERRED_TRIM_SIZE = 500`) colapsa os registros,
+  mas o `usage` **sobe** no mesmo instante (347 KB para um estado de 9,7 KB),
+  porque o LevelDB não devolve espaço na hora — não confundir com vazamento.
+- Colateral: cada abertura de página grava 1 registro de 2 B sem nenhuma edição
+  (`y-indexeddb` l.87), depois colapsado pelo trim.
 
 ### Bloqueadores que as provas revelaram
 
@@ -996,9 +1081,13 @@ sozinho.
       não uma.
 - [ ] Cópia local ausente: context novo, sem IndexedDB e sem par online —
       aparece "aguardando alguém que já tenha o projeto", não documento vazio.
-      **Este é o caso de maior risco de perda de dados do bloco**: se não der
-      para distinguir "vazio porque é novo" de "vazio porque o par não chegou",
-      quem entra na sala vê folha em branco e pode digitar por cima.
+      **Este é o caso de maior risco de perda de dados do bloco, e a prova já
+      mostrou que ele é armadilha:** em isolamento, uma sala nova e uma sala com
+      conteúdo cujo autor está offline produzem estado **idêntico em 15 de 16
+      campos**. As bibliotecas não distinguem os dois. O predicado seguro é
+      `persistSynced === true && roomSynced === false` → "não sei" → tela de
+      espera; e note que **não existe "vazio confirmado" sem par**. Pormenores e
+      números em "O vazio ambíguo", nos "Resultados já medidos".
 - [ ] Estados úteis na tela: conexão, pares conectados e cópia local carregada.
       Lembrar que **nem `connected` nem `synced` dizem a verdade sozinhos** —
       mostre contagem de pares e o estado da cópia local.
