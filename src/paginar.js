@@ -643,8 +643,12 @@ function distribuirColuna({ fatias, largura, capPrimeira, M, registry, avisos })
 
       if (!avancou && pag.itens.length === 0) {
         // não cabe nem numa página vazia: coloca assim mesmo (o .cls deixaria
-        // estourar a caixa) e avisa.
-        avisos.push(`bloco "${f.nome || f.tipo}" é mais alto que a coluna (${Math.round(f.altura)}px > ${Math.round(capacidade)}px)`);
+        // estourar a caixa) e avisa — com o caminho da solução quando ele
+        // existe: a figura tem campo de largura no painel.
+        const dica = f.tipo === TIPO_BLOCO.FIGURA
+          ? ': diminua a imagem (campo "Largura do desenho") ou divida-a'
+          : ': diminua ou divida o conteúdo';
+        avisos.push(`bloco "${f.nome || f.tipo}" é mais alto que a coluna (${Math.round(f.altura)}px > ${Math.round(capacidade)}px)${dica}`);
         pag.itens.push({ f, gap: 0 });
         pag.usado += f.altura;
         pag.notas.push(...novas);

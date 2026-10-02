@@ -320,6 +320,29 @@ JavaScript, em `paginar.js`:
 O zoom é um `transform: scale()`, não um `zoom`: assim a medida que o paginador
 lê é a mesma que o navegador desenha.
 
+**O tamanho das imagens entra na conta.** O medidor vê o HTML do bloco antes de
+a imagem carregar, e um `<img>` sem dimensões não tem altura: a Figura media
+**46px** e desenhava **613px**. Com isso o paginador achava que tudo caberia e a
+última figura da página saía **cortada** no pé — foi o defeito relatado. A defesa
+tem três partes:
+
+1. ao subir uma imagem, o editor mede o arquivo (`createImageBitmap`) e guarda
+   `imagemLargura`/`imagemAltura` no bloco — é dado derivado, sem passo de
+   desfazer;
+2. a folha escreve esses números como `width`/`height` do `<img>`, e o navegador
+   reserva a proporção **antes** de carregar (a boa prática de sempre, aqui com
+   consequência direta na paginação);
+3. documento antigo (ou imagem que chegou por outro caminho) aprende quando a
+   imagem carrega: o editor grava as dimensões, esquece o cache de medidas e
+   repagina **uma vez**. É o `observarImagens` do `app.js`.
+
+O que não couber numa página vazia continua sendo colocado (o `.cls` também
+deixaria estourar a caixa), mas agora **com aviso na tela**, não só no console:
+`bloco "Figura" é mais alto que a coluna (1552px > 741px): diminua a imagem
+(campo "Largura do desenho") ou divida-a`. A prova das duas invariantes — medida
+= desenhada e nada passando do fim da coluna — está em
+`check-figura.py --conferir-folha`.
+
 O botão **Encaixe** da barra tem dois modos, porque "caber" quer dizer duas
 coisas diferentes — e a diferença aparece em quase toda janela:
 
@@ -535,6 +558,17 @@ Três decisões que valem saber:
 
 Figura sem imagem não gera `\includegraphics{}` (que o LaTeX recusa): sai só a
 legenda, e o documento continua compilando.
+
+**O tamanho do desenho** é o campo **Largura do desenho (% da coluna)** no
+inspetor: `50` (ou `0.5`, ou `50%`) deixa a figura com metade da coluna, e vazio
+vale a coluna inteira. A largura é um TETO, não uma largura fixa — o valor nunca
+*estica* uma imagem pequena; serve para diminuir. Na folha é um `max-width` no
+envelope da imagem, e no `.tex` sai `\includegraphics[width=0.5\linewidth]{...}`.
+Sem largura escolhida o `.tex` continua saindo como sempre saiu (o
+`\includegraphics{...}` com o tamanho do arquivo), então documento antigo
+recompila igual. O mesmo campo existe na célula de figura da prancha, e ali ele
+já valia na folha — agora vale no `.tex` dos mockups também, que saíam sempre com
+`\linewidth`.
 
 ### Código: linha longa
 

@@ -207,7 +207,10 @@ function legendaHTML(b, ctx, rotulo, texto, campoLegenda = 'legenda', { textoEdi
 }
 
 /**
- * Largura do desenho da prancha, como FRAÇÃO da coluna.
+ * Largura do desenho, como FRAÇÃO da coluna (0 a 1).
+ *
+ * Aceita `0.8`, `80%` e `80` — número acima de 1 é porcentagem, porque é assim
+ * que o autor escreve ("80"). Vazio, zero ou lixo vale 1 (a coluna inteira).
  *
  * O `#4` do `\pranchacodigoAbre` é TeX livre; na prática o autor escreve
  * `\includegraphics[width=0.8\linewidth]{...}`, porque um PNG não tem tamanho
@@ -215,9 +218,32 @@ function legendaHTML(b, ctx, rotulo, texto, campoLegenda = 'legenda', { textoEdi
  * resolução declarada no arquivo). Explicitar a fração resolve os dois lados.
  */
 function larguraDaFigura(dados) {
-  const n = Number(String(dados.figuraLargura ?? '1').replace(',', '.').replace('%', '').trim());
+  const bruto = String(dados.figuraLargura ?? '').replace('%', '').replace(',', '.').trim();
+  if (!bruto) return 1;
+  const n = Number(bruto);
   if (!Number.isFinite(n) || n <= 0) return 1;
-  return Math.min(n, 1);
+  return Math.min(n > 1 ? n / 100 : n, 1);
+}
+
+/**
+ * As dimensões INTRÍNSECAS da imagem, em pixels, quando o documento as conhece.
+ *
+ * Sem elas o `<img>` só tem tamanho depois de carregar, e o `#medidor` mede a
+ * figura com 46px (a legenda) enquanto a folha desenha 613px — a paginação
+ * inteira sai errada e a última figura da página aparece cortada. Com os
+ * atributos `width`/`height`, o navegador reserva a altura certa já no primeiro
+ * desenho (é a mesma razão pela qual a boa prática manda escrevê-los no HTML).
+ */
+function medidasDaImagem(dados) {
+  const largura = Math.round(Number(dados.imagemLargura) || 0);
+  const altura = Math.round(Number(dados.imagemAltura) || 0);
+  return largura > 0 && altura > 0 ? { largura, altura } : null;
+}
+
+/** Os atributos `width`/`height` do `<img>` (vazios em documento antigo). */
+function attrMedidas(dados) {
+  const m = medidasDaImagem(dados);
+  return m ? ` width="${m.largura}" height="${m.altura}"` : '';
 }
 
 // (novaLinhaPrancha e normalizarPrancha estão em ./prancha.mjs — ver nota
@@ -234,9 +260,9 @@ const attrCelula = (linha, tipo) => ` data-celula-linha="${linha.id}" data-celul
 const mostrarTituloDaPrancha = (dados) => dados.mostrarTitulo === undefined
   ? !!String(dados.numero || dados.titulo || '').trim() : !!dados.mostrarTitulo;
 
-function desenhoDaPrancha(imagem, largura) {
+function desenhoDaPrancha(imagem, largura, dados) {
   return imagem
-    ? `<div class="prancha-imagem-wrap" style="width:${(largura * 100).toFixed(4)}%"><img src="${esc(imagem)}" alt="" onerror="this.closest('.prancha-imagem-wrap')?.classList.add('ausente')"><div class="aviso-imagem-ausente" aria-live="polite"><span class="icone-alerta">⚠</span> <span class="texto-alerta">Imagem não encontrada</span><code class="caminho-alerta">${esc(imagem)}</code></div></div>`
+    ? `<div class="prancha-imagem-wrap" style="width:${(largura * 100).toFixed(4)}%"><img src="${esc(imagem)}" alt=""${attrMedidas(dados || {})} onerror="this.closest('.prancha-imagem-wrap')?.classList.add('ausente')"><div class="aviso-imagem-ausente" aria-live="polite"><span class="icone-alerta">⚠</span> <span class="texto-alerta">Imagem não encontrada</span><code class="caminho-alerta">${esc(imagem)}</code></div></div>`
     : '<div class="sem-imagem">(figura)</div>';
 }
 
@@ -301,7 +327,7 @@ function celulaDaFigura(b, ctx, linha, { legenda = false, largura = false } = {}
   return '<div class="prancha-celula prancha-figura" data-id="' + b.id + '" data-nome="Figura"'
     + attrCelula(linha, TIPO_LINHA_PRANCHA.FIGURA) + '>'
     + '<div class="prancha-imagem">'
-    + desenhoDaPrancha(imagem, legenda ? larguraDaFigura(f) : 1) + '</div>'
+    + desenhoDaPrancha(imagem, legenda ? larguraDaFigura(f) : 1, f) + '</div>'
     + (legenda
       ? '<figcaption class="legenda"><span class="rotulo">' + nome + '</span>'
         + '<span class="travessao">' + (credito ? ' -- ' : '') + '</span>'
@@ -582,15 +608,19 @@ function celulaTeXDaFigura(linha, recorte = false) {
   const imagem = String(linha.figura?.imagem || '').trim();
   const contador = contadorTeXDaFigura(linha.figura);
   if (!imagem) return [contador];
+  // A largura da célula vale no `.tex` também (antes ela só existia na folha:
+  // o PDF saía sempre com `\linewidth` e o autor não tinha como diminuir).
+  const largura = larguraDaFigura(linha.figura);
+  const medida = largura < 1 ? `${largura}\\linewidth` : '\\linewidth';
   // Com recorte o contador vem ANTES do desenho: depois dele, o `\par` do fim da
   // célula fecharia uma segunda linha vazia e a célula ficaria 12,24pt (uma
   // entrelinha) mais alta que a faixa — medido no PDF, era o que estourava a
   // altura da linha.
   if (recorte) {
     return [contador,
-      '\\centering\\pranchacobrir{\\linewidth}{\\pranchagradealtura}{' + imagem + '}'];
+      '\\centering\\pranchacobrir{' + medida + '}{\\pranchagradealtura}{' + imagem + '}'];
   }
-  return ['\\centering\\includegraphics[width=\\linewidth]{' + imagem + '}', contador];
+  return ['\\centering\\includegraphics[width=' + medida + ']{' + imagem + '}', contador];
 }
 
 /** O `.tex` do modelo Livre — as linhas de figura e código de sempre. */
@@ -1169,8 +1199,9 @@ export const blocks = {
       [TIPO_LINHA_PRANCHA.FIGURA]: [
         { key: 'imagem', label: 'Imagem', tipo: 'arquivo', dica: 'escolha uma imagem do computador' },
         { key: 'legendaFigura', label: 'Legenda', tipo: TIPO_CAMPO.AREA, inline: true },
-        { key: 'figuraLargura', label: 'Largura (0 a 1)', tipo: TIPO_CAMPO.TEXTO,
-          dica: 'fração da coluna ocupada pela imagem — ex.: 0.8' },
+        { key: 'figuraLargura', label: 'Largura do desenho (% da célula)', tipo: TIPO_CAMPO.TEXTO,
+          dica: 'ex.: 50 (ou 0.5) para a metade da célula. Vazio = o tamanho do arquivo, '
+            + 'limitado à célula; o valor nunca aumenta a imagem' },
         { key: 'credito', label: 'Crédito', tipo: TIPO_CAMPO.TEXTO,
           dica: 'aceita \\citeonline{chave}. Vazio: sai sem crédito' },
         CAMPO_ETIQUETA,
@@ -1324,12 +1355,16 @@ export const blocks = {
     label: 'Figura',
     fields: [
       { key: 'imagem', label: 'Imagem', tipo: 'arquivo', dica: 'escolha uma imagem do computador' },
+      { key: 'figuraLargura', label: 'Largura do desenho (% da coluna)', tipo: TIPO_CAMPO.TEXTO,
+        dica: 'ex.: 50 (ou 0.5) para a metade da coluna. Vazio = o tamanho do arquivo, '
+          + 'limitado à coluna; o valor nunca aumenta a imagem' },
       { key: 'legenda', label: 'Legenda', tipo: TIPO_CAMPO.AREA, inline: true },
       { key: 'credito', label: 'Crédito', tipo: TIPO_CAMPO.TEXTO,
         dica: 'aceita \\citeonline{chave} — ex.: Adaptado de \\citeonline{backus1978}. Vazio: sai sem crédito' },
       CAMPO_ETIQUETA,
     ],
-    defaults: { imagem: '', legenda: 'O que o desenho mostra.', credito: CREDITO_PADRAO, etiqueta: '' },
+    defaults: { imagem: '', figuraLargura: '', legenda: 'O que o desenho mostra.',
+      credito: CREDITO_PADRAO, etiqueta: '' },
     colunaPadrao: COLUNA.TEXTO,
     trocaColuna: true,
     espacos: { antes: 10, depois: 10 },
@@ -1337,8 +1372,12 @@ export const blocks = {
     fatias: (b, ctx) => {
       const rotulo = ctx.numeros.get(b.id) || 'Figura';
       const img = (b.dados.imagem || '').trim();
+      // A largura é um TETO (`max-width`), e não uma largura fixa: assim uma
+      // imagem menor que a coluna não é esticada — o campo só diminui.
+      const largura = larguraDaFigura(b.dados);
+      const estilo = largura < 1 ? ` style="max-width:${(largura * 100).toFixed(4)}%"` : '';
       const dentro = img
-        ? `<div class="figura-imagem-wrap"><img src="${esc(img)}" alt="${esc(textoSimples(b.dados.legenda || ''))}" onerror="this.closest('.figura-imagem-wrap')?.classList.add('ausente')"><div class="aviso-imagem-ausente" aria-live="polite"><span class="icone-alerta">⚠</span> <span class="texto-alerta">Imagem não encontrada</span><code class="caminho-alerta">${esc(img)}</code></div></div>`
+        ? `<div class="figura-imagem-wrap"${estilo}><img src="${esc(img)}" alt="${esc(textoSimples(b.dados.legenda || ''))}"${attrMedidas(b.dados)} onerror="this.closest('.figura-imagem-wrap')?.classList.add('ausente')"><div class="aviso-imagem-ausente" aria-live="polite"><span class="icone-alerta">⚠</span> <span class="texto-alerta">Imagem não encontrada</span><code class="caminho-alerta">${esc(img)}</code></div></div>`
         : '<div class="sem-imagem">(figura)</div>';
       const legenda = paragrafos(b.dados.legenda, ctx.literal)
         .map((p) => comMarcas(p, ctx, b, 'legenda'))
@@ -1369,10 +1408,15 @@ export const blocks = {
       // Figura sem imagem não gera `\includegraphics{}` (que o LaTeX recusa):
       // sai só a legenda, para o documento continuar compilando.
       const imagem = String(b.dados.imagem || '').trim();
+      // A fração só aparece quando o autor DIMINUIU a figura: sem ela o `.tex`
+      // segue com o `\includegraphics{}` de sempre (o tamanho do arquivo), e o
+      // documento que já existia continua saindo igual.
+      const largura = larguraDaFigura(b.dados);
+      const opcao = largura < 1 ? `[width=${largura}\\linewidth]` : '';
       return `\\begin{sidefigure}\n`
         + '  \\refstepcounter{figure}'
         + (etiqueta ? `\\label{${etiqueta}}` : '') + '\n'
-        + (imagem ? `  \\includegraphics{${imagem}}\n` : '')
+        + (imagem ? `  \\includegraphics${opcao}{${imagem}}\n` : '')
         + linha
         + '\\end{sidefigure}';
     },

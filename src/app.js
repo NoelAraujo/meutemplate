@@ -176,6 +176,11 @@ function renderizar({ inspetor = false, ordemTemporaria = null } = {}) {
     const porId = previa ? new Map(st.doc.blocks.map((b) => [b.id, b])) : null;
     const blocosDaPrevia = previa ? ordemTemporaria.map((id) => porId.get(id)) : null;
     if (previa && (blocosDaPrevia.length !== st.doc.blocks.length || blocosDaPrevia.some((b) => !b))) return;
+    // ANTES de paginar: as imagens que esta sessão já mediu ganham o seu
+    // `width`/`height` no documento. O paginador mede cada bloco antes de a
+    // imagem carregar, e sem as dimensões um `<img>` mede 46px (a legenda)
+    // enquanto a folha desenha 613px — a última figura da página saía cortada.
+    if (!previa) aplicarMedidasConhecidas();
     resultado = paginar(previa ? { ...st.doc, blocks: blocosDaPrevia } : st.doc, blocks);
   } catch (err) {
     // A paginação falhou (bloco quebrado, por exemplo). Os painéis ainda são
@@ -190,7 +195,10 @@ function renderizar({ inspetor = false, ordemTemporaria = null } = {}) {
   }
   estadoDaTela.numeros = resultado.numeros;
   estadoDaTela.rotulos = resultado.rotulos || new Map();
-  if (resultado.avisos.length) console.warn('[artbook]', ...resultado.avisos);
+  if (resultado.avisos.length) {
+    console.warn('[artbook]', ...resultado.avisos);
+    avisarPaginacao(resultado.avisos);
+  }
   // Gancho de depuração: o comparar.py e o console do navegador leem daqui o
   // que o paginador decidiu (alturas medidas, vãos, capacidade de cada folha).
   window.__artbook = resultado;
@@ -211,6 +219,151 @@ function renderizar({ inspetor = false, ordemTemporaria = null } = {}) {
   st.salvar();
   // Grava o projeto aberto se o documento mudou (ui/persistencia.mjs compara).
   agendarAutoSalvar();
+  // Depois de desenhar: aprende o tamanho das imagens que ainda não têm, para a
+  // PRÓXIMA paginação já contar com elas.
+  observarImagens();
+}
+
+// ---------------------------------------------------------------------------
+// O tamanho das imagens (e por que ele importa para a paginação)
+// ---------------------------------------------------------------------------
+// O paginador mede cada bloco num `#medidor` invisível, ANTES de a imagem
+// carregar. Sem dimensões conhecidas, um `<img>` não tem altura: a Figura mede
+// 46px (a legenda) e desenha 613px. O paginador então acha que tudo coube, e a
+// última figura da página aparece CORTADA no pé — foi o defeito relatado.
+//
+// A defesa é escrever `width`/`height` no `<img>` (o navegador reserva a
+// proporção antes de carregar). As dimensões vêm de dois lugares:
+//   1. do ARQUIVO, na hora de subir a imagem (`guardarImagem`) — o caminho
+//      normal, que já deixa a primeira paginação certa;
+//   2. do PRÓPRIO desenho, quando a imagem carrega — é o que conserta documento
+//      antigo (ou vindo de outro lugar), com UM redesenho.
+// `src` identifica a imagem: o servidor grava com nome derivado do conteúdo, e
+// o mesmo arquivo vale para todo bloco que o use.
+
+/** Dimensões já conhecidas nesta sessão: `src` → { largura, altura }. */
+const medidasPorImagem = new Map();
+
+/** O desenho já pediu um redesenho para aprender este `src`? (evita laço) */
+const aprendizadosEmCurso = new Set();
+
+/** Guarda as dimensões de uma imagem que a sessão acabou de conhecer. */
+function memorizarMedidas(src, largura, altura) {
+  if (!src || !(largura > 0) || !(altura > 0)) return;
+  medidasPorImagem.set(String(src), { largura: Math.round(largura), altura: Math.round(altura) });
+}
+
+/** O bloco/célula dono de um `<img>` da folha, com o caminho do campo. */
+function donoDaImagem(img) {
+  const alvo = img.closest('[data-id]');
+  if (!alvo) return null;
+  const celula = img.closest('[data-celula-linha]');
+  const linha = celula?.dataset.celulaLinha;
+  return {
+    blocoId: alvo.dataset.id,
+    campo: linha ? `linhas.${linha}.figura` : null,
+  };
+}
+
+/** Os dados de figura (do bloco ou da célula) de um `<img>`, ou null. */
+function dadosDaImagem(img) {
+  const dono = donoDaImagem(img);
+  const bloco = dono && st.blocoPorId(dono.blocoId);
+  if (!bloco) return null;
+  if (!dono.campo) return bloco.tipo === TIPO_BLOCO.FIGURA ? bloco.dados : null;
+  return st.linhasDaPrancha(dono.blocoId)?.find((l) => `linhas.${l.id}.figura` === dono.campo)?.figura || null;
+}
+
+/** Grava as dimensões num bloco/célula (sem checkpoint: é dado derivado). */
+function gravarMedidas(img, medidas) {
+  const dono = donoDaImagem(img);
+  if (!dono || !medidas) return false;
+  const prefixo = dono.campo ? `${dono.campo}.` : '';
+  st.updateDados(dono.blocoId, `${prefixo}imagemLargura`, medidas.largura);
+  st.updateDados(dono.blocoId, `${prefixo}imagemAltura`, medidas.altura);
+  return true;
+}
+
+/** Uma figura (bloco ou célula) ainda sem as dimensões da imagem. */
+function semMedidas(imagem, dados) {
+  if (!imagem || !dados) return false;
+  return !(Number(dados.imagemLargura) > 0 && Number(dados.imagemAltura) > 0);
+}
+
+/**
+ * Injeta no documento as dimensões que a sessão já conhece — roda ANTES de
+ * paginar, para o primeiro desenho depois de subir uma imagem já sair certo.
+ */
+function aplicarMedidasConhecidas() {
+  const aplicar = (imagem, dados) => {
+    if (!semMedidas(imagem, dados)) return;
+    const medidas = medidasPorImagem.get(String(imagem));
+    if (medidas) {
+      dados.imagemLargura = medidas.largura;
+      dados.imagemAltura = medidas.altura;
+    }
+  };
+  for (const b of st.doc.blocks) {
+    if (b.tipo === TIPO_BLOCO.FIGURA) {
+      aplicar(String(b.dados.imagem || '').trim(), b.dados);
+    } else if (b.tipo === TIPO_BLOCO.PRANCHA) {
+      for (const linha of b.dados.linhas || []) {
+        if (linha?.figura) aplicar(String(linha.figura.imagem || '').trim(), linha.figura);
+      }
+    }
+  }
+}
+
+/**
+ * Olha as imagens da folha que ainda não têm dimensões: as que já carregaram
+ * ensinam agora (e pedem UM redesenho), as outras ensinam quando carregarem.
+ */
+function observarImagens() {
+  for (const img of elPaginas.querySelectorAll('.figura img, .prancha-figura img')) {
+    const src = img.getAttribute('src') || '';
+    const dados = dadosDaImagem(img);
+    if (!semMedidas(src, dados)) continue;
+    if (medidasPorImagem.has(src)) continue;
+    if (img.complete) {
+      // `complete` também é verdadeiro para imagem quebrada: o `naturalWidth`
+      // zero é que diz que não há o que aprender (e o aviso já está na folha).
+      if (!img.naturalWidth || !img.naturalHeight) continue;
+      memorizarMedidas(src, img.naturalWidth, img.naturalHeight);
+      if (!gravarMedidas(img, medidasPorImagem.get(src))) continue;
+      if (aprendizadosEmCurso.has(src)) continue;
+      aprendizadosEmCurso.add(src);
+      // A paginação desta passagem contou com a altura errada: refaz uma vez.
+      limparCacheDeMedidas();
+      queueMicrotask(() => renderizar());
+      continue;
+    }
+    img.addEventListener('load', () => {
+      if (!img.naturalWidth || !img.naturalHeight) return;
+      memorizarMedidas(src, img.naturalWidth, img.naturalHeight);
+      const dono = donoDaImagem(img);
+      const bloco = dono && st.blocoPorId(dono.blocoId);
+      if (!bloco) return;
+      gravarMedidas(img, medidasPorImagem.get(src));
+      if (aprendizadosEmCurso.has(src)) return;
+      aprendizadosEmCurso.add(src);
+      limparCacheDeMedidas();
+      renderizar();
+    }, { once: true });
+  }
+}
+
+/**
+ * Avisa na tela o que a paginação reclamou (bloco mais alto que a coluna, por
+ * exemplo). Antes isso ia só para o console, e o autor descobria o problema
+ * vendo a figura cortada na folha. Repetição do MESMO aviso não vira spam: só a
+ * mensagem nova aparece.
+ */
+let ultimoAvisoDePaginacao = '';
+function avisarPaginacao(avisos) {
+  const texto = avisos.join(' · ');
+  if (!texto || texto === ultimoAvisoDePaginacao) return;
+  ultimoAvisoDePaginacao = texto;
+  avisoRapido(`Paginação: ${texto}`, 8000);
 }
 
 // ---------------------------------------------------------------------------
@@ -586,9 +739,12 @@ async function guardarImagem(arquivo) {
   if (!arquivo.type.startsWith('image/')) throw new Error('Escolha um arquivo de imagem.');
   if (arquivo.size > 40 * 1024 * 1024) throw new Error('A imagem deve ter no máximo 40 MB.');
   let imagem = arquivo;
-  if (arquivo.type !== 'image/png' && arquivo.type !== 'image/jpeg') {
-    const bitmap = await createImageBitmap(arquivo);
-    try {
+  // O TAMANHO da imagem é medido sempre, mesmo quando o arquivo sobe como está:
+  // é ele que faz a paginação contar com a figura certa antes de a imagem
+  // carregar (ver `observarImagens`). Decodificar também serve à conversão.
+  const bitmap = await createImageBitmap(arquivo);
+  try {
+    if (arquivo.type !== 'image/png' && arquivo.type !== 'image/jpeg') {
       const tela = document.createElement('canvas');
       tela.width = bitmap.width;
       tela.height = bitmap.height;
@@ -599,28 +755,29 @@ async function guardarImagem(arquivo) {
         (blob) => blob ? resolve(blob) : reject(new Error('Não foi possível converter a imagem.')),
         'image/png',
       ));
-    } finally {
-      bitmap.close();
     }
+    if (imagem.size > 40 * 1024 * 1024) throw new Error('A imagem convertida excede 40 MB.');
+    const resposta = await fetch('/api/imagens', {
+      method: 'POST',
+      // Com projeto aberto, o servidor grava a imagem dentro da pasta dele.
+      headers: { 'X-Artbook-Upload': '1', 'X-Artbook-Projeto': idProjetoAberto() ?? '', 'Content-Type': imagem.type },
+      body: imagem,
+    });
+    if (!resposta.headers.get('Content-Type')?.includes('application/json')) {
+      throw new Error('Este servidor não aceita imagens. Abra o editor com ./web/abrir.sh e use o endereço mostrado.');
+    }
+    let dados;
+    try {
+      dados = await resposta.json();
+    } catch {
+      throw new Error('O servidor respondeu com dados inválidos. Reinicie o editor com ./web/abrir.sh.');
+    }
+    if (!resposta.ok || !dados.url) throw new Error(dados.erro || 'Não foi possível salvar a imagem.');
+    memorizarMedidas(dados.url, bitmap.width, bitmap.height);
+    return dados.url;
+  } finally {
+    bitmap.close();
   }
-  if (imagem.size > 40 * 1024 * 1024) throw new Error('A imagem convertida excede 40 MB.');
-  const resposta = await fetch('/api/imagens', {
-    method: 'POST',
-    // Com projeto aberto, o servidor grava a imagem dentro da pasta dele.
-    headers: { 'X-Artbook-Upload': '1', 'X-Artbook-Projeto': idProjetoAberto() ?? '', 'Content-Type': imagem.type },
-    body: imagem,
-  });
-  if (!resposta.headers.get('Content-Type')?.includes('application/json')) {
-    throw new Error('Este servidor não aceita imagens. Abra o editor com ./web/abrir.sh e use o endereço mostrado.');
-  }
-  let dados;
-  try {
-    dados = await resposta.json();
-  } catch {
-    throw new Error('O servidor respondeu com dados inválidos. Reinicie o editor com ./web/abrir.sh.');
-  }
-  if (!resposta.ok || !dados.url) throw new Error(dados.erro || 'Não foi possível salvar a imagem.');
-  return dados.url;
 }
 
 async function aoEscolherImagem(id, campo, input) {

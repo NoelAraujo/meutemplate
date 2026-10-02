@@ -164,6 +164,63 @@ test('figura de prancha com etiqueta sai com \\label (o \\ref do texto resolve)'
     'o contador e o label saem juntos, na mesma linha');
 });
 
+// --- o tamanho do desenho (bloco Figura e célula da prancha) ------------------
+// A largura é a MESMA nos dois lados: o campo do inspetor diminui a figura na
+// folha e no `.tex`. Aceita `0.5`, `50` e `50%`.
+
+test('a largura do bloco Figura vira \\includegraphics[width=...] e o padrao nao muda', () => {
+  const daLargura = (v) => gerarTeX(doc([
+    b('f1', 'figura', { imagem: 'figs/a.png', figuraLargura: v, legenda: 'A.', credito: '' }),
+  ]), new Map());
+
+  // Sem largura escolhida, o `.tex` sai como sempre saiu: o tamanho do arquivo.
+  assert.ok(daLargura('').includes('\\includegraphics{figs/a.png}'),
+    'sem largura o desenho sai sem opção');
+  assert.ok(daLargura('1').includes('\\includegraphics{figs/a.png}'),
+    'a coluna inteira também não escreve opção');
+  for (const valor of ['0.5', '50', '50%']) {
+    assert.ok(daLargura(valor).includes('\\includegraphics[width=0.5\\linewidth]{figs/a.png}'),
+      `a largura ${valor} devia sair como meia coluna`);
+  }
+  // Valor ilegível cai na coluna inteira em vez de virar figura torta.
+  assert.ok(daLargura('grande').includes('\\includegraphics{figs/a.png}'));
+});
+
+test('a largura da célula da prancha vale no .tex (antes so existia na folha)', () => {
+  // O modelo Livre já levava a largura ao `.tex`; o que faltava era o caminho
+  // dos MOCKUPS (grade, colunas, faixas), que saía sempre com `\linewidth`.
+  const tex = gerarTeX(doc([
+    b('p1', 'prancha', {
+      tema: 'claro',
+      linhas: [
+        { id: 'l1', figura: { imagem: 'figs/a.png', figuraLargura: '50', etiqueta: '' } },
+        { id: 'l2', figura: { imagem: 'figs/b.png', figuraLargura: '1', etiqueta: '' } },
+      ],
+    }),
+  ]), new Map());
+
+  assert.ok(tex.includes('\\includegraphics[width=0.5\\linewidth]{figs/a.png}'),
+    'a célula em 50% sai com meia largura');
+  assert.ok(tex.includes('\\includegraphics[width=1\\linewidth]{figs/b.png}'),
+    'a célula sem largura escolhida continua saindo com a largura inteira');
+
+  const mockup = gerarTeX(doc([
+    b('p1', 'prancha', {
+      modelo: 'grade-2x2', tema: 'claro',
+      linhas: [
+        { id: 'l1', figura: { imagem: 'figs/a.png', figuraLargura: '50', etiqueta: '' } },
+        { id: 'l2', figura: { imagem: 'figs/b.png', figuraLargura: '1', etiqueta: '' } },
+        { id: 'l3', figura: { imagem: 'figs/c.png', etiqueta: '' } },
+        { id: 'l4', figura: { imagem: 'figs/d.png', etiqueta: '' } },
+      ],
+    }),
+  ]), new Map());
+  assert.ok(mockup.includes('\\includegraphics[width=0.5\\linewidth]{figs/a.png}'),
+    'no mockup a célula em 50% também diminui');
+  assert.equal((mockup.match(/\\includegraphics\[width=\\linewidth\]/g) || []).length, 3,
+    'as outras células seguem com a largura inteira');
+});
+
 // --- os modelos da prancha (mockups de figura) --------------------------------
 
 const figuraMockup = (n, extra = {}) => ({ id: 'l' + n, figura: { imagem: `f${n}.png`, etiqueta: '', ...extra } });

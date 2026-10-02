@@ -175,10 +175,25 @@ test('blocosDaLinha devolve os dois blocos de uma linha "figura e código"', () 
 test('ida e volta linha <-> bloco preserva o que a prancha sabe desenhar', () => {
   const bloco = {
     tipo: TIPO_BLOCO.FIGURA,
-    dados: { imagem: 'a.png', legenda: 'Curva', credito: 'C', etiqueta: 'fig:x' },
+    dados: { imagem: 'a.png', legenda: 'Curva', credito: 'C', etiqueta: 'fig:x', figuraLargura: '' },
   };
   const [volta] = blocosDaLinha(linhaDoBloco(bloco));
   assert.deepEqual(volta, bloco);
+
+  // A largura e o tamanho da imagem viajam com a figura: o arrasto leva os dois
+  // de um lado para o outro (é o que mantém a célula medida certo lá dentro).
+  const comLargura = {
+    tipo: TIPO_BLOCO.FIGURA,
+    dados: { imagem: 'a.png', legenda: '', credito: 'C', etiqueta: '', figuraLargura: '50',
+      imagemLargura: 900, imagemAltura: 1200 },
+  };
+  assert.deepEqual(blocosDaLinha(linhaDoBloco(comLargura)), [comLargura]);
+
+  // O padrão da célula ('1') volta como campo vazio: bloco sem largura escolhida
+  // não ganha campo à toa.
+  const celula = linhaDoBloco(bloco);
+  assert.equal(celula.figura.figuraLargura, '1');
+  assert.equal(blocosDaLinha(celula)[0].dados.figuraLargura, '');
 
   const programa = {
     tipo: TIPO_BLOCO.CODIGO,

@@ -226,6 +226,16 @@ DOC_DA_FOLHA = {
                       'legenda': 'Uma figura convencional, vinda de um PNG.',
                       'credito': 'Autoria Própria', 'etiqueta': 'fig:png'},
         },
+        # Figura ALTA (900×1200), no fim de propósito: é ela que ocupa quase uma
+        # página inteira. Sem as dimensões do arquivo ela mediria 46px e desenharia
+        # ~500px, empurrando o conteúdo para fora da coluna — é o defeito que a
+        # conferência das medidas (e do fim da coluna) tem de pegar.
+        {
+            'id': 'fig-alta', 'tipo': 'figura', 'coluna': 'texto',
+            'dados': {'imagem': 'testes/_alta.png',
+                      'legenda': 'Uma figura alta, que sozinha quase enche a coluna.',
+                      'credito': 'Autoria Própria', 'etiqueta': ''},
+        },
     ],
     'literal': False,
     'nocite': False,
@@ -273,8 +283,73 @@ MEDIR_FOLHA = """() => {
         textoEsq: texto ? +texto.getBoundingClientRect().left.toFixed(1) : null,
         pngTextoEsq: pngTexto ? +pngTexto.getBoundingClientRect().left.toFixed(1) : null,
         numeros: [...(window.__artbook?.numeros ?? [])],
+        // A medida do paginador contra o desenho, página por página.
+        paginasMedidas: (window.__artbook?.paginas ?? []).map((p, i) => {
+            const papel = document.querySelectorAll('#paginas .papel')[i];
+            const mancha = papel?.querySelector('.mancha')?.getBoundingClientRect();
+            const itensPagina = p.texto?.itens ?? [];
+            const desenhados = [...(papel?.querySelectorAll('.coluna-texto .fluxo > *') ?? [])];
+            let fundo = 0;
+            for (const el of papel?.querySelectorAll('.coluna .fluxo > *, .coluna .rodape') ?? []) {
+                fundo = Math.max(fundo, el.getBoundingClientRect().bottom);
+            }
+            return {
+                n: i + 1,
+                itens: itensPagina.map((it, j) => ({
+                    nome: it.f.nome || it.f.tipo,
+                    altura: Math.round(it.f.altura),
+                    desenhada: desenhados[j]?.offsetHeight ?? -1,
+                })),
+                fundoConteudo: Math.round(fundo),
+                fundoMancha: mancha ? Math.round(mancha.bottom) : 0,
+            };
+        }),
     };
 }"""
+
+
+# A altura que o paginador MEDIU para cada bloco tem de bater com a que a folha
+# DESENHA (`offsetHeight` é px de layout, sem o `transform` do zoom). É esta
+# igualdade que garante que a figura não é medida antes de a imagem carregar —
+# e, portanto, que nada fica cortado no pé da página.
+ESPERAR_MEDIDAS = """() => {
+    const paginas = window.__artbook?.paginas ?? [];
+    const papeis = [...document.querySelectorAll('#paginas .papel')];
+    if (!paginas.length || paginas.length !== papeis.length) return false;
+    return paginas.every((p, i) => {
+        const itens = p.texto?.itens ?? [];
+        const desenhados = [...papeis[i].querySelectorAll('.coluna-texto .fluxo > *')];
+        if (itens.length !== desenhados.length) return false;
+        return itens.every((it, j) => Math.abs(it.f.altura - desenhados[j].offsetHeight) <= 2);
+    });
+}"""
+
+
+def conferir_medidas(medidas: dict) -> list[str]:
+    """A medida do paginador contra o desenho, e o conteúdo dentro da página.
+
+    Duas invariantes que o retrato não enxerga (ele compara telas, e as duas
+    telas podem estar erradas do mesmo jeito):
+
+    1. o paginador mede cada bloco num `#medidor` ANTES de a imagem carregar —
+       sem as dimensões do arquivo, a Figura mede 46px e desenha 613px;
+    2. o que não cabe vai para a página seguinte. Somando as alturas medidas, o
+       conteúdo de cada página tem de caber na coluna.
+    """
+    problemas: list[str] = []
+    for pagina in medidas.get('paginasMedidas') or []:
+        for item in pagina['itens']:
+            if abs(item['altura'] - item['desenhada']) > 2:
+                problemas.append(
+                    f'página {pagina["n"]}: o paginador mediu {item["altura"]}px para '
+                    f'{item["nome"]!r} e a folha desenha {item["desenhada"]}px '
+                    '(a figura com imagem é medida antes de a imagem carregar)')
+        if pagina['fundoConteudo'] > pagina['fundoMancha'] + 1:
+            problemas.append(
+                f'página {pagina["n"]}: o conteúdo passa {pagina["fundoConteudo"] - pagina["fundoMancha"]}px '
+                'do fim da coluna — a última figura sai cortada (ela tinha de ir para '
+                'a página seguinte)')
+    return problemas
 
 
 def conferir_folha(porta: int) -> list[str]:
@@ -308,6 +383,14 @@ def conferir_folha(porta: int) -> list[str]:
                                  timeout=60000)
         except Exception as erro:
             problemas.append(f'o gráfico não apareceu na folha: {erro}')
+        # A FIGURA COM IMAGEM depende de a imagem carregar para o paginador saber
+        # a altura dela: espera a medida bater com o desenho antes de julgar
+        # (documento injetado não traz as dimensões — quem as aprende é a folha).
+        try:
+            pg.wait_for_function(ESPERAR_MEDIDAS, timeout=20000)
+        except Exception:
+            problemas.append('a altura medida da figura não convergiu para a desenhada: '
+                             'o paginador mede o `<img>` antes de ele carregar')
         medidas = pg.evaluate(MEDIR_FOLHA)
         navegador.close()
 
@@ -369,6 +452,7 @@ def conferir_folha(porta: int) -> list[str]:
         problemas.append(f'há {medidas["quadros"]} quadros na folha, esperado 1')
     if medidas['paginas'] < 1:
         problemas.append('o documento não paginou')
+    problemas.extend(conferir_medidas(medidas))
 
     for evento in eventos:
         problemas.append(f'evento inesperado: {evento}')
@@ -378,7 +462,8 @@ def conferir_folha(porta: int) -> list[str]:
               f'({medidas["tracos"]} traços, quadro de {medidas["alturaQuadro"]:.0f}px), '
               f'legenda na convenção ({medidas["rotulo"]} -- {medidas["credito"]}, fórmula no '
               f'recuo do \\captionlegendindent), contagem de figuras compartilhada com a '
-              f'figura PNG, e `$$...$$` de parágrafo sem figura.')
+              f'figura PNG, `$$...$$` de parágrafo sem figura, e a medida do paginador '
+              f'batendo com o desenho em todas as páginas.')
     return problemas
 
 

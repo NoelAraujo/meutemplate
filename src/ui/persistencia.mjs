@@ -208,13 +208,18 @@ function confirmar({ titulo, texto, botoes }) {
 const avisar = (titulo, texto) => confirmar({ titulo, texto, botoes: [{ valor: true, rotulo: 'ok', principal: true }] });
 
 let timerAviso = null;
-/** Mensagem curta no rodapé, que some sozinha. Para o que não pede decisão. */
-export function avisoRapido(texto) {
+/**
+ * Mensagem curta no rodapé, que some sozinha. Para o que não pede decisão.
+ *
+ * `ms` existe para quem precisa de mais tempo do que os 2,8s padrão: um aviso
+ * de paginação é texto para ler, e não um "salvo!".
+ */
+export function avisoRapido(texto, ms = 2800) {
   const el = $('aviso-rapido');
   el.textContent = texto;
   el.hidden = false;
   clearTimeout(timerAviso);
-  timerAviso = setTimeout(() => { el.hidden = true; }, 2800);
+  timerAviso = setTimeout(() => { el.hidden = true; }, ms);
 }
 
 /**

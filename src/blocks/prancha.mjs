@@ -250,6 +250,10 @@ export function novaLinhaPrancha(tipo = 'par') {
     id: novoIdLinha(),
     figura: tipo === TIPO_LINHA_PRANCHA.CODIGO ? null : {
       imagem: '', figuraLargura: '1', legendaFigura: '', credito: PADRAO_CREDITO, etiqueta: '',
+      // Tamanho intrínseco do arquivo, aprendido quando a imagem é escolhida ou
+      // carregada: é ele que faz o paginador medir a célula certa (ver
+      // `observarImagens` no app.js). Zero = ainda não sei.
+      imagemLargura: 0, imagemAltura: 0,
     },
     codigo: tipo === TIPO_LINHA_PRANCHA.FIGURA ? null : {
       linguagem: LINGUAGEM.JULIA, codigo: '', creditoPrograma: PADRAO_CREDITO,
@@ -280,9 +284,15 @@ export function linhaDoBloco(b) {
     return {
       id: novoIdLinha(),
       figura: {
-        imagem: d.imagem || '', figuraLargura: '1',
+        // A largura escolhida no bloco vale na célula (o mesmo campo, do outro
+        // lado do arrasto); sem ela, a célula nasce com a coluna inteira.
+        imagem: d.imagem || '', figuraLargura: d.figuraLargura || '1',
         legendaFigura: d.legenda || '', credito: d.credito ?? PADRAO_CREDITO,
         etiqueta: d.etiqueta || '',
+        // O tamanho da imagem viaja com ela: sem isso a célula que chega do
+        // fluxo voltaria a ser medida errada até a imagem carregar.
+        imagemLargura: Number(d.imagemLargura) || 0,
+        imagemAltura: Number(d.imagemAltura) || 0,
       },
       codigo: null,
     };
@@ -307,13 +317,20 @@ export function linhaDoBloco(b) {
 export function blocoDaLinha(linha) {
   if (linha?.figura) {
     const f = linha.figura;
-    return {
-      tipo: TIPO_BLOCO.FIGURA,
-      dados: {
-        imagem: f.imagem || '', legenda: f.legendaFigura || '',
-        credito: f.credito ?? PADRAO_CREDITO, etiqueta: f.etiqueta || '',
-      },
+    // A largura só vira campo quando DIFERE do padrão (a coluna inteira): o
+    // bloco que sai da prancha sai igual ao que entrou, sem campo novo à toa.
+    const largura = !f.figuraLargura || Number(f.figuraLargura) === 1 ? '' : f.figuraLargura;
+    const dados = {
+      imagem: f.imagem || '', legenda: f.legendaFigura || '',
+      credito: f.credito ?? PADRAO_CREDITO, etiqueta: f.etiqueta || '',
+      figuraLargura: largura,
     };
+    // O tamanho da imagem só viaja quando é conhecido — zero é "ainda não sei".
+    if (Number(f.imagemLargura) > 0 && Number(f.imagemAltura) > 0) {
+      dados.imagemLargura = Math.round(Number(f.imagemLargura));
+      dados.imagemAltura = Math.round(Number(f.imagemAltura));
+    }
+    return { tipo: TIPO_BLOCO.FIGURA, dados };
   }
   if (linha?.codigo) {
     const c = linha.codigo;
@@ -342,11 +359,17 @@ export function blocosDaLinha(linha) {
     .map(blocoDaLinha);
 }
 
-/** Campo que passou a existir depois: sem ele o inspetor não grava a etiqueta
- *  (`updateDados` só aceita chave que já existe na célula). */
+/**
+ * Campos que passaram a existir depois: sem eles o inspetor não grava a etiqueta
+ * (`updateDados` só aceita chave que já existe na célula) — e o mesmo vale para
+ * as dimensões da imagem, que o editor aprende sozinho depois de desenhar.
+ */
 function completarCelulas(linhas) {
   for (const linha of linhas) {
-    if (linha?.figura && linha.figura.etiqueta === undefined) linha.figura.etiqueta = '';
+    if (!linha?.figura) continue;
+    if (linha.figura.etiqueta === undefined) linha.figura.etiqueta = '';
+    if (linha.figura.imagemLargura === undefined) linha.figura.imagemLargura = 0;
+    if (linha.figura.imagemAltura === undefined) linha.figura.imagemAltura = 0;
   }
 }
 
