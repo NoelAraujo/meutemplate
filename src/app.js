@@ -94,7 +94,23 @@ function status(texto, classe, titulo = '') {
   elStatus.className = `status status-${classe}`;
   elStatus.title = titulo;
 }
-window.addEventListener('error', (e) => mostrarErro(`${e.message || e} (${e.filename || '?'}:${e.lineno || '?'})`));
+/**
+ * Aviso de layout do navegador, não falha do editor.
+ *
+ * "ResizeObserver loop completed with undelivered notifications" nasce quando um
+ * observador gera novas medições enquanto entrega as anteriores. Aqui quem faz
+ * isso é o `ResizeObserver` INTERNO do MathLive, medindo o teclado virtual
+ * enquanto ele abre — medido no navegador, a `.area` e o `--zoom` não mudam
+ * nesse momento, então o encaixe do editor não tem culpa. Vai para o console
+ * como aviso e NÃO acende o banner de erro.
+ */
+const ehAvisoDeLayout = (msg) => /ResizeObserver loop/i.test(String(msg || ''));
+
+window.addEventListener('error', (e) => {
+  const msg = `${e.message || e} (${e.filename || '?'}:${e.lineno || '?'})`;
+  if (ehAvisoDeLayout(msg)) { console.warn('[artbook]', msg); return; }
+  mostrarErro(msg);
+});
 window.addEventListener('unhandledrejection', (e) => mostrarErro(`Promise rejeitada: ${e.reason?.message || e.reason}`));
 $('#erro-fechar')?.addEventListener('click', () => { elBanner.hidden = true; });
 

@@ -22,6 +22,7 @@ Uso:
     # Funcionalidade só de CSS não muda innerHTML, então o retrato é cego a ela.
     # Para essas há asserções de GEOMETRIA, medidas no navegador:
     python3 web/testes/retrato-app.py --conferir-revista
+    python3 web/testes/retrato-app.py --conferir-mathlive
 
 Sai com código 1 se algum painel divergir, se uma asserção falhar, ou se houver
 erro de console.
@@ -33,6 +34,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -72,6 +74,30 @@ RETRATO_JS = """() => {
 }""" % json.dumps(PAINEIS)
 
 
+# Menus da barra (ui/menus-barra.mjs): os itens só ficam visíveis com o menu
+# aberto, e nem `pg.click` nem o olho humano alcançam um elemento invisível.
+GATILHO_DO_MENU = {
+    'menu-exportar': 'abrir-menu-exportar',
+    'menu-exibicao': 'abrir-menu-exibicao',
+}
+
+
+def clicar_no_menu(pg, seletor: str) -> None:
+    """Abre o menu dono do item e clica nele DE VERDADE.
+
+    `#exemplo`, `#tex`, `#bib` e `#revista` moram dentro de dropdowns: antes do
+    refactor da barra eram botões soltos e o `pg.click` funcionava. Aqui se
+    reproduz o gesto completo (abrir o menu, clicar no item), em vez de disparar
+    um `click` sintético — assim o teste também exercita o menu.
+    """
+    menu = pg.eval_on_selector(seletor, "el => el.closest('[role=\"menu\"]')?.id || ''")
+    gatilho = GATILHO_DO_MENU.get(menu)
+    if not gatilho:
+        raise SystemExit(f'retrato-app.py: {seletor} não está em um menu conhecido')
+    pg.click(f'#{gatilho}')
+    pg.click(seletor)
+
+
 def subir_servidor(porta: int) -> subprocess.Popen:
     proc = subprocess.Popen(
         [sys.executable, str(WEB / 'servidor' / 'serve.py'), str(porta)],
@@ -85,6 +111,28 @@ def subir_servidor(porta: int) -> subprocess.Popen:
             time.sleep(0.25)
     proc.terminate()
     raise SystemExit(f'retrato-app.py: o servidor não subiu na porta {porta}')
+
+
+def carregar_exemplo(pg) -> None:
+    """Carrega a Aula 01 e espera a paginação."""
+    clicar_no_menu(pg, '#exemplo')
+    pg.wait_for_function('() => !!window.__artbook', timeout=15000)
+    pg.wait_for_timeout(700)
+
+
+def inserir_equacao(pg) -> None:
+    """A Aula 01 não traz equação; quem cria uma é a paleta."""
+    pg.evaluate("""() => {
+        const b = [...document.querySelectorAll('#paleta button')]
+            .find((x) => /equa/i.test(x.textContent || ''));
+        if (!b) throw new Error('botão "Equação" não encontrado na paleta');
+        b.click();
+    }""")
+    pg.wait_for_timeout(500)
+    # A paleta já abre o painel; se por algum motivo não abriu, clica na equação.
+    if pg.evaluate("() => document.getElementById('mat-painel').hidden"):
+        pg.eval_on_selector('#paginas [data-tex]', 'el => el.click()')
+        pg.wait_for_timeout(300)
 
 
 def capturar(porta: int, interacoes: bool) -> dict:
@@ -115,9 +163,7 @@ def capturar(porta: int, interacoes: bool) -> dict:
         pg.reload(wait_until='networkidle')
         # O exemplo dá um documento com todos os tipos de bloco e é determinístico
         # (ids ex001..ex035), então serve de retrato.
-        pg.click('#exemplo')
-        pg.wait_for_function('() => !!window.__artbook', timeout=15000)
-        pg.wait_for_timeout(700)
+        carregar_exemplo(pg)
 
         # O inspetor é montado a partir dos campos que CADA tipo declara no
         # registry, então um retrato de um tipo só não cobre quase nada: uma
@@ -157,8 +203,8 @@ def capturar(porta: int, interacoes: bool) -> dict:
 
         # Exportar exercita `gerarTeX`/`gerarBib`, que não mexem na tela mas
         # produzem arquivo — e é o que o usuário baixa.
-        pg.click('#tex')
-        pg.click('#bib')
+        clicar_no_menu(pg, '#tex')
+        clicar_no_menu(pg, '#bib')
         pg.wait_for_timeout(200)
 
         retrato = pg.evaluate(RETRATO_JS)
@@ -274,12 +320,10 @@ def conferir_revista(porta: int) -> list[str]:
         pg.goto(f'http://127.0.0.1:{porta}/', wait_until='networkidle')
         pg.evaluate('localStorage.clear()')
         pg.reload(wait_until='networkidle')
-        pg.click('#exemplo')
-        pg.wait_for_function('() => !!window.__artbook', timeout=15000)
-        pg.wait_for_timeout(700)
+        carregar_exemplo(pg)
 
         desligado = pg.evaluate(MEDIR)
-        pg.click('#revista')
+        clicar_no_menu(pg, '#revista')
         pg.wait_for_timeout(200)
         ligado = pg.evaluate(MEDIR)
         atributo = pg.evaluate("() => document.documentElement.dataset.revista")
@@ -314,6 +358,68 @@ def conferir_revista(porta: int) -> list[str]:
     return problemas
 
 
+def conferir_mathlive(porta: int) -> list[str]:
+    """Confere que abrir o teclado do MathLive não vira erro no editor.
+
+    O teclado virtual do MathLive mede a si mesmo com um `ResizeObserver`
+    PRÓPRIO; o navegador emite "ResizeObserver loop completed with undelivered
+    notifications" durante a abertura. É aviso de layout do navegador, não falha
+    do editor: a `.area` e o `--zoom` não mudam nesse instante (medido aqui), ou
+    seja, o encaixe do editor não participa. O aviso pode ir para o console, mas
+    NÃO pode acender o banner nem marcar `status = erro`.
+    """
+    from playwright.sync_api import sync_playwright
+
+    chrome = os.environ.get('CHROME', '/usr/bin/chromium-browser')
+    problemas: list[str] = []
+    with sync_playwright() as p:
+        navegador = p.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
+        pg = navegador.new_page(viewport={'width': 1500, 'height': 1200})
+        eventos: list[str] = []
+        pg.on('pageerror', lambda e: eventos.append(f'pageerror: {e}'))
+        pg.on('console', lambda m: eventos.append(f'console.{m.type}: {m.text}')
+              if m.type == 'error' else None)
+
+        pg.goto(f'http://127.0.0.1:{porta}/', wait_until='networkidle')
+        pg.evaluate('localStorage.clear()')
+        pg.reload(wait_until='networkidle')
+        carregar_exemplo(pg)
+        inserir_equacao(pg)
+
+        medir = """() => ({
+            largura: document.querySelector('.area').clientWidth,
+            zoom: getComputedStyle(document.documentElement).getPropertyValue('--zoom'),
+            bannerOculto: document.getElementById('erro-modulo').hidden,
+            status: document.getElementById('status').textContent,
+        })"""
+        antes = pg.evaluate(medir)
+        eventos.clear()
+        pg.eval_on_selector('#mat-teclado', 'el => el.click()')
+        pg.wait_for_timeout(1500)
+        depois = pg.evaluate(medir)
+        visivel = pg.evaluate(
+            "() => !!(window.mathVirtualKeyboard && window.mathVirtualKeyboard.visible)")
+        navegador.close()
+
+    if not visivel:
+        problemas.append('o teclado do MathLive não abriu depois do clique em #mat-teclado')
+    if not depois['bannerOculto']:
+        problemas.append('o banner de erro acendeu ao abrir o teclado do MathLive')
+    if depois['status'] == 'erro':
+        problemas.append('o status virou "erro" ao abrir o teclado do MathLive')
+    for evento in eventos:
+        # O aviso do ResizeObserver pode sair no console: é do navegador/MathLive.
+        if re.search(r'ResizeObserver loop', evento):
+            continue
+        problemas.append(f'evento inesperado ao abrir o teclado: {evento}')
+    if (antes['largura'], antes['zoom']) != (depois['largura'], depois['zoom']):
+        problemas.append(
+            f'a .area/--zoom mudou ao abrir o teclado '
+            f'({antes["largura"]}px/{antes["zoom"]} → {depois["largura"]}px/{depois["zoom"]}): '
+            'o encaixe do editor está no meio do loop')
+    return problemas
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description='Retrato estrutural do editor.')
     ap.add_argument('--porta', type=int, default=8802)
@@ -323,10 +429,13 @@ def main() -> int:
                     help='só carrega o exemplo (não clica em nada)')
     ap.add_argument('--conferir-revista', action='store_true',
                     help='mede a geometria das colunas com o modo revista ligado e desligado')
+    ap.add_argument('--conferir-mathlive', action='store_true',
+                    help='abre o teclado do MathLive e exige que ele não vire erro no editor')
     args = ap.parse_args()
 
-    if not args.salvar and not args.comparar and not args.conferir_revista:
-        ap.error('use --salvar, --comparar e/ou --conferir-revista')
+    if not (args.salvar or args.comparar or args.conferir_revista
+            or args.conferir_mathlive):
+        ap.error('use --salvar, --comparar, --conferir-revista e/ou --conferir-mathlive')
 
     servidor = subir_servidor(args.porta)
     try:
@@ -337,9 +446,19 @@ def main() -> int:
                 for p in problemas:
                     print(f'  - {p}')
                 return 1
-            if not args.salvar and not args.comparar:
-                print('retrato-app.py: modo revista OK — par invertida, ímpar intacta.')
-        retrato = None if args.conferir_revista and not (args.salvar or args.comparar) \
+            print('retrato-app.py: modo revista OK — par invertida, ímpar intacta.')
+
+        if args.conferir_mathlive:
+            problemas = conferir_mathlive(args.porta)
+            if problemas:
+                print('TECLADO DO MATHLIVE REPROVADO:')
+                for p in problemas:
+                    print(f'  - {p}')
+                return 1
+            print('retrato-app.py: teclado do MathLive OK — abre sem erro no banner.')
+
+        so_conferencia = args.conferir_revista or args.conferir_mathlive
+        retrato = None if so_conferencia and not (args.salvar or args.comparar) \
             else capturar(args.porta, interacoes=not args.sem_interacoes)
     finally:
         servidor.terminate()
