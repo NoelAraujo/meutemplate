@@ -139,6 +139,8 @@ def conferir_motor(porta: int) -> list[str]:
                 problemas.append(f'{eq!r} [{render["id"]}]: SVG sem nenhum traço')
             elif not render['limpou']:
                 problemas.append(f'{eq!r} [{render["id"]}]: limparFigura deixou lixo no quadro')
+            else:
+                problemas.extend(conferir_margens(eq, render))
 
     for evento in eventos:
         problemas.append(f'evento inesperado: {evento}')
@@ -146,7 +148,48 @@ def conferir_motor(porta: int) -> list[str]:
     total = sum(len(c['render']) for c in relatorio['casos'])
     if not problemas:
         print(f'check-figura.py: motor OK — {len(relatorio["casos"])} equações, '
-              f'{total} figuras desenhadas no navegador.')
+              f'{total} figuras desenhadas no navegador, margens vazias devolvidas ao desenho.')
+    return problemas
+
+
+# Quanto o desenho pode ficar longe do topo do quadro. O adaptador devolve ao
+# desenho a faixa do título (12px); a folga existe para o rótulo do tick mais
+# alto, que é desenhado centrado na linha de cima.
+TOPO_MAXIMO = 24
+# Fração mínima do quadro que a área de desenho tem de ocupar. Antes do
+# adaptador, a ODE de 1ª ordem desenhava 89px dos 265 do quadro (34%): o resto
+# era a faixa de 100px do título que o motor não desenha.
+AREA_MINIMA = 0.55
+
+
+def conferir_margens(eq: str, render: dict) -> list[str]:
+    """As faixas VAZIAS acima e abaixo do desenho.
+
+    O motor traz do nuwell as margens padrão do Plotly — 100px em cima para o
+    título e 80px embaixo para a legenda —, e neste editor o título é a própria
+    equação (que sai como legenda da figura) e muitas figuras não têm legenda.
+    O adaptador (`vendor/nuwell-plot/adaptador/entrada.mjs`) devolve as duas ao
+    desenho; aqui se mede que a devolução aconteceu e que nada ficou cortado.
+    """
+    problemas: list[str] = []
+    geo = render.get('geo')
+    if not geo or geo.get('topo') is None:
+        return problemas     # 3D: o Plotly não expõe a área de desenho em px
+    onde = f'{eq!r} [{render["id"]}]'
+    if geo['topo'] > TOPO_MAXIMO:
+        problemas.append(f'{onde}: o desenho começa a {geo["topo"]}px do topo do quadro '
+                         f'(máximo {TOPO_MAXIMO}) — é a faixa vazia do título')
+    if geo['rotuloTopo'] is not None and geo['rotuloTopo'] < 0:
+        problemas.append(f'{onde}: o rótulo do tick mais alto sai {abs(geo["rotuloTopo"])}px '
+                         'acima do quadro (o topo ficou curto)')
+    if geo['area'] and geo['svg']['h']:
+        fracao = geo['area']['h'] / geo['svg']['h']
+        if fracao < AREA_MINIMA:
+            problemas.append(f'{onde}: o desenho ocupa {fracao * 100:.0f}% da altura do quadro '
+                             f'(mínimo {AREA_MINIMA * 100:.0f}%)')
+    for folga in geo['legendas']:
+        if folga < -1:
+            problemas.append(f'{onde}: a legenda sai {abs(folga)}px abaixo do quadro')
     return problemas
 
 
@@ -637,7 +680,11 @@ def conferir_opcoes(porta: int) -> list[str]:
 
         # --- 3. desligar a legenda muda o desenho ---------------------------
         pg.click('#inspetor [data-figura-opcao="showLegend"]')
-        esperar(pg, "() => !document.querySelector('#paginas .plot-vivo .legend')",
+        # A espera é pelo DESENHO novo, e não só pela ausência da legenda: entre
+        # o redesenho da folha e a passagem do satélite não existe `.plot-vivo`
+        # nenhum, e "não tem legenda" já é verdade — a medida sairia vazia.
+        esperar(pg, "() => { const gd = document.querySelector('#paginas .plot-vivo');"
+                   " return !!gd && !gd.querySelector('.legend') && !!gd._fullLayout?._size; }",
                 'desligar a legenda')
         guardado = pg.evaluate('() => JSON.parse(localStorage.getItem("artbook-doc-v2"))'
                                '.blocks[0].dados.figura')

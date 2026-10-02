@@ -51,15 +51,46 @@
 
     const palco = document.getElementById('palco');
 
+    /**
+     * A GEOMETRIA do que foi desenhado, em px.
+     *
+     * `topo`/`base` são as faixas VAZIAS que o Plotly reserva acima e abaixo da
+     * área de desenho: o motor as deixa no padrão dele (100px para o título e
+     * 80px para a legenda) e o adaptador as devolve ao desenho quando não há
+     * título nem legenda. Sem medir isto, uma faixa branca enorme no topo da
+     * figura — que foi o defeito relatado na folha — passava despercebida.
+     */
+    function geometria(quadro) {
+      const svg = quadro.querySelector('svg.main-svg');
+      if (!svg) return null;
+      const caixa = svg.getBoundingClientRect();
+      const area = quadro.querySelector('rect.nsewdrag');
+      const areaCaixa = area?.getBoundingClientRect();
+      const rotulos = [...quadro.querySelectorAll('.ytick text')].map((el) => el.getBoundingClientRect());
+      return {
+        svg: { w: +caixa.width.toFixed(1), h: +caixa.height.toFixed(1) },
+        topo: areaCaixa ? +(areaCaixa.top - caixa.top).toFixed(1) : null,
+        base: areaCaixa ? +(caixa.bottom - areaCaixa.bottom).toFixed(1) : null,
+        area: areaCaixa ? { w: +areaCaixa.width.toFixed(1), h: +areaCaixa.height.toFixed(1) } : null,
+        // Quanto o rótulo do tick mais alto sobe acima do topo do SVG (negativo
+        // = cortado fora).
+        rotuloTopo: rotulos.length ? +Math.min(...rotulos.map((b) => b.top - caixa.top)).toFixed(1) : null,
+        // Folga de cada legenda até o fundo do SVG (negativo = para fora).
+        legendas: [...quadro.querySelectorAll('.legend')]
+          .map((el) => +(caixa.bottom - el.getBoundingClientRect().bottom).toFixed(1)),
+      };
+    }
+
     async function desenharUm(candidate) {
       const quadro = document.createElement('div');
       quadro.className = 'alvo';
       palco.appendChild(quadro);
-      const registro = { svg: false, tracos: 0, erro: null, limpou: false };
+      const registro = { svg: false, tracos: 0, erro: null, limpou: false, geo: null };
       try {
         await desenharFigura(quadro, candidate);
         registro.svg = !!quadro.querySelector('.main-svg');
         registro.tracos = quadro.querySelectorAll('path').length;
+        registro.geo = geometria(quadro);
         limparFigura(quadro);
         registro.limpou = quadro.innerHTML === '';
       } catch (e) {

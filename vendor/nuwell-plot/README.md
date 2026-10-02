@@ -43,11 +43,17 @@ adaptações moram todas em `adaptador/entrada.mjs`:
    limite, somatório) ficam de fora, e com elas some meia dúzia de módulos que o
    editor não usa;
 3. o tema vem de fora (`settings.theme`), com a paleta do **papel** do livro;
-4. `devolverRodapeSemLegenda` — desenhada a figura, se NÃO existe `.legend`, o
-   rodapé de 80px que o motor reserva para ela volta para o desenho via
-   `automargin` (medido: o desenho passa de 98 para 172px dos 227 do quadro).
-   A pergunta é feita ao desenho, e não à configuração, porque mapa de contorno
-   e EDP não têm legenda nenhuma e sofrem do mesmo rodapé vazio.
+4. `devolverMargensVazias` — desenhada a figura, devolve ao desenho as faixas que
+   o Plotly reserva para o que NÃO existe: o **rodapé de 80px** da legenda (via
+   `automargin`; medido: o desenho passa de 98 para 172px dos 227 do quadro) e a
+   faixa de **100px do título**, que no nuwell é o título do overlay ("Click to
+   enter Plot title") e aqui não existe — a equação é a legenda da figura
+   (medido: numa figura de 70mm o desenho só começava a 100px do topo, e a ODE
+   de 1ª ordem ocupava 89px dos 265 do quadro). A pergunta é feita ao DESENHO
+   (existe `.legend`? o `.g-gtitle` tem texto?), e não à configuração, porque
+   mapa de contorno e EDP não têm legenda nenhuma e sofrem do mesmo rodapé
+   vazio, e porque há tipos que passam `title` no layout (campo vetorial, EDP) e
+   mesmo assim saem sem título desenhado.
 
 A única coisa que o editor precisou acrescentar às fontes é o teste que elas não
 traziam: o `check-imports.py` aprendeu a resolver `.ts` **dentro desta árvore**
@@ -74,7 +80,7 @@ refaça-as.
 |---|---|---|
 | Bundle autocontido | `construir.sh` (dentro do próprio script) | Não sobrou `import` nu; carrega no Node |
 | Classificação | `node src/math/figuras.test.mjs` | O corpus de 14 equações dá os tipos esperados, e as recusas vêm com motivo |
-| Desenho | `./web/testes/check-figura.py --conferir-motor` | Os 12 tipos desenham SVG no Chromium, sem erro de console |
+| Desenho | `./web/testes/check-figura.py --conferir-motor` | Os 12 tipos desenham SVG no Chromium, sem erro de console, e o desenho ocupa o quadro: o topo começa a menos de 24px e a área passa de 55% da altura (as faixas vazias do título e da legenda voltaram) |
 | Folha | `./web/testes/check-figura.py --conferir-folha` | O gráfico toma o lugar da equação e a equação vira a legenda |
 | Fluxo | `./web/testes/check-figura.py --conferir-fluxo` | Painel direito e painel flutuante geram, trocam a altura, removem; o F5 traz de volta |
 | Configurações | `./web/testes/check-figura.py --conferir-opcoes` | A integral nasce sem 1:1, ligar o 1:1 vira `scaleanchor`, desligar a legenda tira a legenda, a janela chega ao Plotly, o F5 traz tudo |
@@ -85,6 +91,10 @@ Medições registradas (Chromium headless, `--use-gl=swiftshader`):
 * corpus do motor: **14 equações, 12 figuras desenhadas**, zero erro de página
   (só o 404 do favicon, que `testes/motor.html` evita com `<link rel="icon"
   href="data:,">`);
+* faixas vazias devolvidas, num quadro de 342×265 (a coluna do livro a 125%):
+  ODE de 1ª ordem de **89 para 164px** de desenho (o topo ia de 100 para 12px),
+  integral indefinida de 147 para 164, explícita de 165 para 173, campo vetorial
+  de 172 para 230. O quadro NÃO muda de altura — a paginação não sente;
 * tipos que só o Plotly resolve: a **EDP de calor é `plotable: false`** no
   `analyzeMathInput` e mesmo assim tem candidato (`pde_heat` — caminho
   estrutural próprio). Por isso a UI decide pela **lista do registry**, nunca

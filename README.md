@@ -915,6 +915,17 @@ Três coisas que valem saber, e que vêm do comportamento do nuwell:
   devolve o espaço com `automargin`, e o desenho passa a usar 172px — a legenda
   da figura no livro fica logo abaixo do gráfico, sem faixa em branco. O quadro
   em si NÃO muda de altura, então a paginação continua previsível.
+- **Sem título, a faixa de cima também volta.** O Plotly reserva **100px no
+  topo** para o título (no nuwell o overlay tem um: "Click to enter Plot
+  title"). Aqui o título é a própria equação, que sai como legenda da figura, e
+  nenhum tipo desenha título — mas a faixa continuava reservada: numa figura de
+  70mm (265px) o desenho só começava a **100px** do topo e a ODE de 1ª ordem
+  ocupava 89px dos 265 (34%), com um vão branco enorme entre ela e o bloco
+  anterior. O editor devolve a faixa (12px, a folga do rótulo do tick mais
+  alto) e o desenho passa a ocupar 164px dos 265. Vale igual para as figuras que
+  pediam 20/32/70px de topo (integral, explícita, campo vetorial). A sonda do
+  motor (`testes/motor.html` + `check-figura.py --conferir-motor`) mede as duas
+  faixas em todos os tipos e reprova o desenho que não começa junto do topo.
 
 O que o documento guarda é **só o que você mudou** — uma figura no padrão não
 ocupa espaço no `projeto.json`, e um padrão melhor pode chegar depois a quem

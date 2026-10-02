@@ -116,34 +116,58 @@ const TEMA_DO_EDITOR = {
 };
 
 /**
- * Devolve ao desenho o rodapé que o Plotly reserva para uma legenda que não
- * existe.
+ * Devolve ao desenho as margens que o Plotly reserva para o que NÃO existe: a
+ * legenda (embaixo) e o título (em cima).
  *
- * O motor deixa `margin.b = 80` (o padrão do Plotly) porque lá embaixo vai a
- * legenda horizontal (`y: -0.18`). Sem legenda — desligada na configuração, ou
- * simplesmente porque a figura não tem traço com nome —, esses 80px ficam
- * VAZIOS: medido no navegador, o desenho só crescia de 98 para 115px dos 227 do
- * quadro, e a legenda da figura no livro ficava longe do gráfico por causa da
- * faixa em branco.
+ * RODAPÉ — o motor deixa `margin.b = 80` (o padrão do Plotly) porque lá embaixo
+ * vai a legenda horizontal (`y: -0.18`). Sem legenda — desligada na
+ * configuração, ou simplesmente porque a figura não tem traço com nome —, esses
+ * 80px ficam VAZIOS: medido no navegador, o desenho só crescia de 98 para 115px
+ * dos 227 do quadro, e a legenda da figura no livro ficava longe do gráfico por
+ * causa da faixa em branco.
  *
  * `automargin` deixa o PRÓPRIO Plotly calcular o que os rótulos e o título do
  * eixo precisam. O `MARGEM_MINIMA` não é medida de layout: é a folga para o
  * descender das fontes — com zero, o automargin do Plotly encosta o rótulo na
  * borda e o último pixel fica fora do quadro (medido: 0,8px).
  *
- * A pergunta é feita ao DESENHO (existe `.legend`?), e não à configuração: há
- * figuras sem legenda nenhuma em que `showLegend` nem é oferecido (mapa de
- * contorno, EDP) e que sofrem do mesmo rodapé vazio.
+ * TOPO — o motor deixa `margin.t = 100` (o padrão do Plotly) porque no nuwell o
+ * título do overlay mora ali ("Click to enter Plot title"). Aqui o título é a
+ * própria EQUAÇÃO, que sai como legenda da figura, e o motor não desenha título
+ * nenhum (medido: `.g-gtitle` existe, mas sem texto). Os 100px do topo ficam
+ * VAZIOS: numa figura de 70mm (265px) o desenho só começava a 100px do topo —
+ * o gráfico espremido embaixo e uma faixa branca enorme entre ele e o bloco
+ * anterior, que é o que o autor via na folha.
+ *
+ * A pergunta é feita ao DESENHO (existe `.legend`? o `.g-gtitle` tem texto?), e
+ * não à configuração: há figuras sem legenda nenhuma em que `showLegend` nem é
+ * oferecido (mapa de contorno, EDP), e há tipos que passam `title` no layout
+ * (campo vetorial, EDP) e mesmo assim saem sem título desenhado.
  */
 const MARGEM_MINIMA = 4;
+/** Folga do topo: a METADE do rótulo do tick mais alto, que o Plotly desenha
+ *  centrado na linha de cima — com zero, o rótulo sai cortado. */
+const MARGEM_DO_TOPO = 12;
 
-async function devolverRodapeSemLegenda(quadro) {
-  if (!quadro || quadro.querySelector('.legend')) return;
+/** O desenho tem título? O grupo `.g-gtitle` existe sempre (vazio sem título). */
+function temTituloDesenhado(quadro) {
+  return !!String(quadro?.querySelector('.g-gtitle')?.textContent || '').trim();
+}
+
+async function devolverMargensVazias(quadro) {
+  if (!quadro) return;
+  const ajustes = {};
+  if (!quadro.querySelector('.legend')) {
+    ajustes['margin.b'] = MARGEM_MINIMA;
+    ajustes['xaxis.automargin'] = true;
+  }
+  if (!temTituloDesenhado(quadro)) ajustes['margin.t'] = MARGEM_DO_TOPO;
+  if (!Object.keys(ajustes).length) return;
   const Plotly = requirePlotly();
   try {
-    await Plotly.relayout(quadro, { 'margin.b': MARGEM_MINIMA, 'xaxis.automargin': true });
+    await Plotly.relayout(quadro, ajustes);
   } catch {
-    // Plotly antigo sem `automargin`: fica o rodapé padrão, que é feio mas não
+    // Plotly antigo sem `automargin`: fica a margem padrão, que é feia mas não
     // quebra nada.
   }
 }
@@ -163,7 +187,7 @@ export async function desenharFigura(quadro, candidate, ajustes = {}) {
     ...candidate,
     settings: { ...TEMA_DO_EDITOR, ...(candidate?.settings || {}), ...ajustes },
   });
-  await devolverRodapeSemLegenda(quadro);
+  await devolverMargensVazias(quadro);
   return desenhado;
 }
 
