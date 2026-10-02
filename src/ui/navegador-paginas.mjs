@@ -38,6 +38,17 @@ export function clampIndice(total, i) {
   return i | 0;
 }
 
+/** As aberturas são 1–2, 3–4, 5–6… */
+export function inicioDaAbertura(indice) {
+  return indice <= 0 ? 0 : 2 * Math.floor(indice / 2);
+}
+
+export function indiceAberturaAdjacente(indice, passo) {
+  const inicio = inicioDaAbertura(indice);
+  if (passo < 0) return Math.max(0, inicio - 2);
+  return inicio + 2;
+}
+
 /**
  * Lê o número do input de salto. Devolve 1-based (cap em `total`) ou `null`
  * se vazio / não-numérico / menor que 1.
@@ -107,12 +118,45 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
   let indiceVisivel = 0;
 
   function areaScroll() { return document.querySelector(SEL_AREA); }
+  function revistaAtiva() { return document.documentElement.dataset.revista === 'sim'; }
+  function indiceDeNavegacao(i) { return revistaAtiva() ? inicioDaAbertura(i) : i; }
+
+  // Em uma abertura as duas folhas têm a mesma altura e interseção. Usamos a
+  // linha cujo centro está mais perto do centro visível da área.
+  function atualizarAberturaVisivel() {
+    const area = areaScroll();
+    if (!area || !paginas.length) return;
+    const rArea = area.getBoundingClientRect();
+    const centro = (rArea.top + rArea.bottom) / 2;
+    let melhor = null;
+    for (let i = 0; i < paginas.length; i += 2) {
+      const r = paginas[i].getBoundingClientRect();
+      const distancia = Math.abs((r.top + r.bottom) / 2 - centro);
+      if (!melhor || distancia < melhor.distancia) melhor = { indice: i, distancia };
+    }
+    if (melhor && melhor.indice !== indiceVisivel) {
+      indiceVisivel = melhor.indice;
+      pintar();
+    }
+  }
+
+  let quadroRolagem = null;
+  function aoRolar() {
+    if (!revistaAtiva() || quadroRolagem !== null) return;
+    quadroRolagem = requestAnimationFrame(() => {
+      quadroRolagem = null;
+      atualizarAberturaVisivel();
+    });
+  }
 
   function rolarPara(i) {
-    if (!paginas[i]) return;
+    const alvo = indiceDeNavegacao(i);
+    if (!paginas[alvo]) return;
     const area = areaScroll();
     if (!area) return;
-    area.scrollTo({ top: alvoScrollPara(area, paginas[i]), behavior: 'smooth' });
+    indiceVisivel = alvo;
+    pintar();
+    area.scrollTo({ top: alvoScrollPara(area, paginas[alvo]), behavior: 'smooth' });
   }
 
   function pintar() {
@@ -120,10 +164,20 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
     elInput.value = total ? String(indiceVisivel + 1) : '';
     elInput.placeholder = total ? '' : '—';
     const semTotal = !total;
-    elBtnAnt.disabled = semTotal || indiceVisivel <= 0;
-    elBtnPro.disabled = semTotal || indiceVisivel >= total - 1;
+    const anterior = revistaAtiva() ? indiceAberturaAdjacente(indiceVisivel, -1) : indiceVisivel - 1;
+    const proxima = revistaAtiva() ? indiceAberturaAdjacente(indiceVisivel, 1) : indiceVisivel + 1;
+    elBtnAnt.disabled = semTotal || anterior < 0 || anterior === indiceVisivel;
+    elBtnPro.disabled = semTotal || proxima >= total;
     elCartao.setAttribute('aria-disabled', String(semTotal));
     elInput.disabled = semTotal;
+    if (revistaAtiva() && total) {
+      const primeira = indiceVisivel + 1;
+      const ultima = Math.min(total, primeira + 1);
+      elCartao.title = primeira === ultima ? `Página ${primeira} de ${total}`
+        : `Páginas ${primeira}–${ultima} de ${total}`;
+    } else {
+      elCartao.title = 'Clique no número para ir a uma página (Enter salta; Esc cancela)';
+    }
   }
 
   // ---- observadores ----------------------------------------------------
@@ -134,10 +188,11 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
   function amarrar() {
     soltar();
     total = paginas.length;
-    indiceVisivel = clampIndice(total, indiceVisivel);
+    indiceVisivel = indiceDeNavegacao(clampIndice(total, indiceVisivel));
     if (!total) { pintar(); return; }
     const root = areaScroll();
     io = new IntersectionObserver((entradas) => {
+      if (revistaAtiva()) { aoRolar(); return; }
       // Pega a folha visível com maior fatia da área: a mais "central".
       let melhor = null;
       for (const e of entradas) {
@@ -145,7 +200,7 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
         if (!melhor || e.intersectionRatio > melhor.intersectionRatio) melhor = e;
       }
       if (!melhor) return;
-      const idx = Number(melhor.target.dataset.navIdx);
+      const idx = indiceDeNavegacao(Number(melhor.target.dataset.navIdx));
       if (Number.isFinite(idx) && idx !== indiceVisivel) {
         indiceVisivel = idx;
         pintar();
@@ -170,8 +225,10 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
 
   // ---- eventos do widget ------------------------------------------------
 
-  elBtnAnt.addEventListener('click', () => rolarPara(clampIndice(total, indiceVisivel - 1)));
-  elBtnPro.addEventListener('click', () => rolarPara(clampIndice(total, indiceVisivel + 1)));
+  elBtnAnt.addEventListener('click', () => rolarPara(revistaAtiva()
+    ? indiceAberturaAdjacente(indiceVisivel, -1) : clampIndice(total, indiceVisivel - 1)));
+  elBtnPro.addEventListener('click', () => rolarPara(revistaAtiva()
+    ? indiceAberturaAdjacente(indiceVisivel, 1) : clampIndice(total, indiceVisivel + 1)));
 
   // O input É a UI: digitar um número + Enter salta; Esc cancela a edição
   // (volta o valor ao atual). O input também escuta o ciclo de vida do
@@ -215,12 +272,19 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
     const moEspera = new MutationObserver(() => { if (iniciar()) moEspera.disconnect(); });
     moEspera.observe(document.documentElement, { childList: true, subtree: true });
   }
+  const areaObservada = areaScroll();
+  areaObservada?.addEventListener('scroll', aoRolar, { passive: true });
+  const aoTrocarRevista = () => { amarrar(); aoRolar(); };
+  window.addEventListener('artbook:revista', aoTrocarRevista);
 
   return {
     el: nav,
     destruir() {
       soltar();
       if (mo) { mo.disconnect(); mo = null; }
+      if (quadroRolagem !== null) cancelAnimationFrame(quadroRolagem);
+      areaObservada?.removeEventListener('scroll', aoRolar);
+      window.removeEventListener('artbook:revista', aoTrocarRevista);
       nav.remove();
     },
     /** Força uma re-leitura dos nós (útil em testes). */

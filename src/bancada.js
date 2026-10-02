@@ -2,10 +2,7 @@
 // ============================================================================
 // BANCADA (ligação) — põe o estado de `bancada.mjs` na tela.
 //
-// Três controles, nada mais:
-//   #tema            botão da barra: claro <-> escuro (Bancada escura)
-//   #recolher-painel botão no título do painel direito: recolhe para o trilho
-//   #abrir-painel    botão do trilho: devolve o painel
+// O tema, a revista e os dois painéis têm controles independentes.
 //
 // O trilho mostra o bloco selecionado. Quem diz qual é o bloco é a lista da
 // esquerda (`#lista-blocos`), e é ela que este módulo observa — assim nada aqui
@@ -19,11 +16,13 @@ import {
   CHAVE_BANCADA,
   atributosDaBancada,
   alternarPainel,
+  alternarPainelEsq,
   alternarRevista,
   alternarTema,
   letraDoBloco,
   normalizarBancada,
   painelRecolhido,
+  painelEsqRecolhido,
   revistaLigada,
   temaEscuro,
 } from './bancada.mjs';
@@ -35,6 +34,8 @@ const elTema = $('#tema');
 const elRevista = $('#revista');
 const elRecolher = $('#recolher-painel');
 const elAbrir = $('#abrir-painel');
+const elRecolherEsq = $('#recolher-painel-esq');
+const elAbrirEsq = $('#abrir-painel-esq');
 const elMarca = $('#trilho-marca');
 const elRotulo = $('#trilho-rotulo');
 const elLista = $('#lista-blocos');
@@ -56,7 +57,7 @@ function salvar() {
   } catch { /* cota cheia ou modo privado: a bancada funciona sem lembrar */ }
 }
 
-/** Um lugar só escreve no DOM: os dois atributos do `<html>` e os dois botões. */
+/** Aplica o estado da bancada ao DOM e aos controles. */
 function aplicar() {
   for (const [nome, valor] of Object.entries(atributosDaBancada(estado))) {
     elRaiz.setAttribute(nome, valor);
@@ -73,6 +74,9 @@ function aplicar() {
   const recolhido = painelRecolhido(estado);
   elRecolher.setAttribute('aria-expanded', String(!recolhido));
   elAbrir.setAttribute('aria-expanded', String(!recolhido));
+  const esquerdoRecolhido = painelEsqRecolhido(estado);
+  elRecolherEsq.setAttribute('aria-expanded', String(!esquerdoRecolhido));
+  elAbrirEsq.setAttribute('aria-expanded', String(!esquerdoRecolhido));
 
   const revista = revistaLigada(estado);
   elRevista?.setAttribute('aria-pressed', String(revista));
@@ -80,11 +84,9 @@ function aplicar() {
   $('#valor-revista').textContent = revista ? 'Ligado' : 'Desligado';
   if (elRevista) {
     elRevista.title = revista
-      ? 'Modo revista LIGADO: nas páginas pares a coluna de leitura vai para a esquerda '
-        + 'e a de notas para a direita. As ímpares não mudam. Clique para voltar à grade '
-        + 'simétrica. (O PDF exportado continua simétrico: quem decide é o artbook.cls.)'
-      : 'Modo revista: espelha as colunas nas páginas PARES — leitura à esquerda, notas à '
-        + 'direita. As páginas ímpares ficam como estão.';
+      ? 'Modo revista ligado: páginas 1–2, 3–4 e seguintes lado a lado. '
+        + 'As páginas pares têm as colunas espelhadas. Clique para voltar às folhas individuais.'
+      : 'Modo revista: mostra duas páginas lado a lado e espelha as colunas nas páginas pares.';
   }
   salvar();
 }
@@ -109,8 +111,19 @@ elTema?.addEventListener('click', () => {
 });
 
 elRevista?.addEventListener('click', () => {
+  const area = $('.area');
+  const centro = area?.getBoundingClientRect().top + (area?.clientHeight || 0) / 2;
+  const folhas = [...document.querySelectorAll('#paginas .papel')];
+  const visivel = folhas.reduce((melhor, folha) => {
+    const r = folha.getBoundingClientRect();
+    const distancia = Math.abs((r.top + r.bottom) / 2 - centro);
+    return !melhor || distancia < melhor.distancia ? { folha, distancia } : melhor;
+  }, null);
   estado = alternarRevista(estado);
   aplicar();
+  window.dispatchEvent(new CustomEvent('artbook:revista', {
+    detail: { pagina: visivel?.folha.dataset.pagina },
+  }));
 });
 
 elRecolher?.addEventListener('click', () => {
@@ -120,6 +133,16 @@ elRecolher?.addEventListener('click', () => {
 
 elAbrir?.addEventListener('click', () => {
   estado = alternarPainel(estado);
+  aplicar();
+});
+
+elRecolherEsq?.addEventListener('click', () => {
+  estado = alternarPainelEsq(estado);
+  aplicar();
+});
+
+elAbrirEsq?.addEventListener('click', () => {
+  estado = alternarPainelEsq(estado);
   aplicar();
 });
 

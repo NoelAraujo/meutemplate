@@ -24,17 +24,79 @@ import { blocks } from '../blocks/registry.js';
 import { COLUNA } from '../constants.js';
 import { esc } from '../esc.js';
 import { GRUPOS_ABERTOS_PADRAO, agruparEmSecoes } from './grupos.js';
+import { ACOES_INLINE, calcularEstatisticasTexto, htmlEstatisticas, htmlBarraSintaxe } from './inspetor-stats.mjs';
 
 /**
  * @param {object} opts
  * @param {HTMLElement} opts.elInspetor
+ * @param {HTMLElement} opts.paginas       folhas editáveis
  * @param {() => Map} opts.rotulos       etiquetas do documento (do paginador)
  * @param {() => void} opts.agendar      redesenho adiado, para a digitação
  * @param {(opts?: object) => void} opts.redesenhar
  * @param {(id: string, campo: string, input: HTMLElement) => void} opts.aoEscolherImagem
  * @returns {{desenhar: () => void}}
  */
-export function criarInspetor({ elInspetor, rotulos, agendar, redesenhar, aoEscolherImagem }) {
+export function criarInspetor({ elInspetor, paginas, rotulos, agendar, redesenhar, aoEscolherImagem }) {
+  let versaoImagem = 0;
+
+  function urlSeguraImagem(caminho) {
+    try {
+      const url = new URL(caminho, document.baseURI);
+      return ['http:', 'https:'].includes(url.protocol) ? url.href : null;
+    } catch { return null; }
+  }
+
+  function cartaoImagem(caminho, campo) {
+    const url = urlSeguraImagem(caminho);
+    const preview = url
+      ? `<img class="inspetor-imagem-preview" src="${esc(url)}" alt="Prévia da figura">`
+      : '<div class="ajuda">Caminho da imagem inválido.</div>';
+    const original = url
+      ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Ver original</a>` : '';
+    return `<div class="inspetor-imagem" data-imagem-cartao>`
+      + preview
+      + '<div class="inspetor-imagem-meta" aria-live="polite">Carregando dimensões e tamanho…</div>'
+      + '<div class="inspetor-imagem-acoes">'
+      + `<button type="button" data-upload-select="${esc(campo)}">Trocar imagem</button>`
+      + original + '</div></div>';
+  }
+
+  function carregarMetadadosImagem(caminho, versao) {
+    const cartao = elInspetor.querySelector('[data-imagem-cartao]');
+    if (!cartao) return;
+    const meta = cartao.querySelector('.inspetor-imagem-meta');
+    const preview = cartao.querySelector('img');
+    const url = urlSeguraImagem(caminho);
+    if (!url || !preview) { meta.textContent = 'Imagem indisponível'; return; }
+
+    let dimensoes = 'dimensões indisponíveis';
+    let tamanho = 'tamanho indisponível';
+    const atual = () => versao === versaoImagem && cartao.isConnected;
+    const mostrar = () => { if (atual()) meta.textContent = `${dimensoes} · ${tamanho}`; };
+    const pronta = () => {
+      dimensoes = preview.naturalWidth && preview.naturalHeight
+        ? `${preview.naturalWidth} × ${preview.naturalHeight} px` : 'imagem não encontrada';
+      mostrar();
+    };
+    preview.addEventListener('load', pronta, { once: true });
+    preview.addEventListener('error', pronta, { once: true });
+    if (preview.complete) pronta();
+    fetch(url, { method: 'HEAD' }).then((resposta) => {
+      const bytes = Number(resposta.headers.get('Content-Length'));
+      if (resposta.ok && Number.isFinite(bytes) && bytes > 0) {
+        tamanho = `${(bytes / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} KB`;
+      }
+      mostrar();
+    }).catch(mostrar);
+  }
+
+  function atualizarEstatisticas() {
+    const b = st.blocoPorId(st.selecao);
+    const cartao = elInspetor.querySelector('.inspetor-stats');
+    if (cartao && b && (b.tipo === 'paragrafo' || b.tipo === 'citacao')) {
+      cartao.outerHTML = htmlEstatisticas(calcularEstatisticasTexto(b.dados.texto));
+    }
+  }
   /** Lista as etiquetas do documento, para copiar no `\ref{}` do texto. */
   function ajudaEtiquetas() {
     const atuais = rotulos();
@@ -89,7 +151,8 @@ export function criarInspetor({ elInspetor, rotulos, agendar, redesenhar, aoEsco
     }
     if (f.tipo === 'arquivo') {
       return `<div class="campo"><label>${esc(f.label)}</label>`
-        + `<button type="button" data-upload-select="${esc(f.key)}">${v ? 'Trocar imagem' : 'Escolher imagem'}</button>`
+        + (v ? cartaoImagem(String(v), f.key)
+          : `<button type="button" data-upload-select="${esc(f.key)}">Escolher imagem</button>`)
         + `<input type="file" accept="image/*" hidden data-upload-key="${esc(f.key)}">`
         + (v ? `<div class="ajuda">${esc(v)}</div>` : '')
         + `${ajuda}</div>`;
@@ -99,6 +162,7 @@ export function criarInspetor({ elInspetor, rotulos, agendar, redesenhar, aoEsco
   }
 
   function desenhar() {
+    const versao = ++versaoImagem;
     const b = st.blocoPorId(st.selecao);
     if (!b) {
       elInspetor.innerHTML = '<p class="vazio">Clique num bloco da lista (ou numa folha) para editar.</p>'
@@ -118,6 +182,9 @@ export function criarInspetor({ elInspetor, rotulos, agendar, redesenhar, aoEsco
           + 'Enter começa outro parágrafo.')
         + '</div>';
     }
+    if (b.tipo === 'paragrafo' || b.tipo === 'citacao') {
+      html += htmlEstatisticas(calcularEstatisticasTexto(b.dados.texto));
+    }
     if (b.tipo === 'referencia') {
       html += '<div class="ajuda" style="margin-bottom:8px">A entrada só aparece na página de '
         + 'Referências se alguém a citar no texto com <code>\\cite{' + esc(b.dados.chave || 'chave')
@@ -135,10 +202,15 @@ export function criarInspetor({ elInspetor, rotulos, agendar, redesenhar, aoEsco
     for (const f of campos) itens.push({ chave: f.key, html: campoHTML(f, b.dados[f.key] ?? '') });
 
     html += agruparEmSecoes(itens, abertos);
+    const textoComAtalhos = b.tipo === 'paragrafo' || b.tipo === 'citacao' || b.tipo === 'nota-lateral';
+    if (textoComAtalhos) {
+      html += htmlBarraSintaxe();
+    }
     // A legenda de marcação inline é cartão de referência, não campo: fica fora
     // das seções, no fim.
-    html += ajudaInline();
+    if (!textoComAtalhos) html += ajudaInline();
     elInspetor.innerHTML = html;
+    if (b.tipo === 'figura' && b.dados.imagem) carregarMetadadosImagem(b.dados.imagem, versao);
   }
 
   function aoEditarCampo(e) {
@@ -162,7 +234,46 @@ export function criarInspetor({ elInspetor, rotulos, agendar, redesenhar, aoEsco
 
   elInspetor.addEventListener('input', aoEditarCampo);
 
+  // O texto da folha atualiza o state sem reconstruir o inspetor. Atualizamos
+  // apenas este cartão, depois do listener de input do editor em #paginas.
+  document.addEventListener('input', (e) => {
+    if (paginas.contains(e.target) && e.target.closest?.('[data-id]')?.dataset.id === st.selecao) {
+      atualizarEstatisticas();
+    }
+  });
+
+  // Preserva o caret da folha no clique dos atalhos, como a barra de formato.
+  elInspetor.addEventListener('mousedown', (e) => {
+    if (e.target.closest('button[data-ins-acao]')) e.preventDefault();
+  });
+
   elInspetor.addEventListener('click', (e) => {
+    const atalho = e.target.closest('button[data-ins-acao]');
+    if (atalho) {
+      const acao = ACOES_INLINE.find((item) => item.id === atalho.dataset.insAcao);
+      const selecao = window.getSelection();
+      const range = selecao?.rangeCount ? selecao.getRangeAt(0) : null;
+      const inicio = range?.startContainer.nodeType === Node.TEXT_NODE
+        ? range.startContainer.parentElement : range?.startContainer;
+      const campo = inicio?.closest?.('[data-campo][contenteditable="true"]');
+      if (!acao || !campo || !paginas.contains(campo) || campo.dataset.id !== st.selecao
+          || !campo.contains(range.endContainer) || campo.hasAttribute('data-tex')) return;
+
+      const prefixo = document.createTextNode(acao.prefixo);
+      const sufixo = document.createTextNode(acao.sufixo);
+      const conteudo = range.collapsed ? document.createTextNode(acao.exemplo) : range.extractContents();
+      const trecho = document.createDocumentFragment();
+      trecho.append(prefixo, conteudo, sufixo);
+      range.insertNode(trecho);
+      const novaSelecao = document.createRange();
+      novaSelecao.setStartAfter(prefixo);
+      novaSelecao.setEndBefore(sufixo);
+      selecao.removeAllRanges();
+      selecao.addRange(novaSelecao);
+      campo.focus({ preventScroll: true });
+      campo.dispatchEvent(new Event('input', { bubbles: true }));
+      return;
+    }
     const escolher = e.target.closest('[data-upload-select]');
     if (escolher) {
       elInspetor.querySelector(`[data-upload-key="${escolher.dataset.uploadSelect}"]`)?.click();

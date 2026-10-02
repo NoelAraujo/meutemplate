@@ -1,7 +1,6 @@
 // filepath: web/src/bancada.mjs
 // ============================================================================
-// BANCADA — o estado da interface: tema (claro/escuro) e painel direito
-// (aberto/recolhido).
+// BANCADA — o estado da interface: tema e painéis laterais.
 //
 // Módulo PURO: não toca no DOM nem no localStorage. Recebe lixo e devolve
 // estado válido, para o módulo de DOM (`bancada.js`) ficar só com a ligação —
@@ -26,6 +25,7 @@ export const CHAVE_BANCADA = 'artbook-bancada-v1';
 export const BANCADA_PADRAO = Object.freeze({
   tema: TEMA.CLARO,        // Editorial claro é o padrão
   painel: PAINEL.ABERTO,
+  painelEsq: PAINEL.ABERTO,
   // Revista desligada: o padrão é a grade simétrica, igual ao .cls.
   revista: REVISTA.NAO,
 });
@@ -45,6 +45,7 @@ export function normalizarBancada(bruto) {
   return {
     tema: umDe(objeto.tema, TEMA, BANCADA_PADRAO.tema),
     painel: umDe(objeto.painel, PAINEL, BANCADA_PADRAO.painel),
+    painelEsq: umDe(objeto.painelEsq, PAINEL, BANCADA_PADRAO.painelEsq),
     revista: umDe(objeto.revista, REVISTA, BANCADA_PADRAO.revista),
   };
 }
@@ -78,6 +79,18 @@ export function painelRecolhido(estado) {
   return estado.painel === PAINEL.RECOLHIDO;
 }
 
+/** O painel esquerdo alterna sem alterar o estado do painel direito. */
+export function alternarPainelEsq(estado) {
+  return {
+    ...estado,
+    painelEsq: estado.painelEsq === PAINEL.RECOLHIDO ? PAINEL.ABERTO : PAINEL.RECOLHIDO,
+  };
+}
+
+export function painelEsqRecolhido(estado) {
+  return estado.painelEsq === PAINEL.RECOLHIDO;
+}
+
 /** Modo revista ligado/desligado. Não muta a entrada. */
 export function alternarRevista(estado) {
   return {
@@ -101,11 +114,12 @@ export function rotuloDoTema(estado) {
   return temaEscuro(estado) ? 'claro' : 'escuro';
 }
 
-/** Atributos que o `<html>` recebe. O CSS lê exatamente estes três. */
+/** Atributos que o `<html>` recebe para tema, painéis e revista. */
 export function atributosDaBancada(estado) {
   return {
     'data-tema': estado.tema,
     'data-painel': estado.painel,
+    'data-painel-esq': estado.painelEsq,
     'data-revista': estado.revista,
   };
 }

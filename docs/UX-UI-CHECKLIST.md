@@ -15,7 +15,7 @@ gestão robusta de imagens por projeto, navegação ágil e interface limpa.
 | **Frente 3** | Painel Esquerdo com Abas & Badges | ✅ Concluída | 3 / 3 |
 | **Frente 4** | Inserter Inline na Folha (`+` entre blocos) | ✅ Concluída | 2 / 2 |
 | **Frente 5** | Navegador Flutuante de Páginas | ✅ Concluída | 2 / 2 |
-| **Frente 6** | Inspetor Inteligente & Estatísticas | ⏳ Pendente | 0 / 3 |
+| **Frente 6** | Inspetor Inteligente & Estatísticas | ✅ Concluída | 3 / 3 |
 | **Frente 7** | Verificação, Testes & TeX | ⏳ Pendente | 0 / 3 |
 
 ---
@@ -111,14 +111,14 @@ gestão robusta de imagens por projeto, navegação ágil e interface limpa.
 
 ## 🔍 Frente 6: Inspetor Inteligente & Estatísticas
 
-- [ ] **6.1 Estatísticas de Leitura para Texto (Parágrafos e Citações):**
-  - [ ] Contagem de palavras e caracteres do parágrafo selecionado.
-  - [ ] Estimativa de tempo de leitura.
-- [ ] **6.2 Guia Visual de Sintaxe Inline:**
-  - [ ] Botões de ação rápida para inserir marcações no cursor (`**negrito**`, `*itálico*`, `_keyterm_`, `[^nota]`, `$equação$`, `\cite`).
-- [ ] **6.3 Cartão de Imagem no Bloco Figura:**
-  - [ ] Exibir thumbnail da imagem no inspetor, dimensões em pixels (LxA) e peso em KB.
-  - [ ] Botão "Trocar imagem" e botão "Ver original".
+- [x] **6.1 Estatísticas de Leitura para Texto (Parágrafos e Citações):**
+  - [x] Contagem de palavras e caracteres do texto selecionado, atualizada durante a edição.
+  - [x] Estimativa de tempo de leitura.
+- [x] **6.2 Guia Visual de Sintaxe Inline:**
+  - [x] Botões de ação rápida para inserir marcações no cursor (`**negrito**`, `*itálico*`, `==termo==`, `~nota~`, `$equação$`, `\cite{chave}`).
+- [x] **6.3 Cartão de Imagem no Bloco Figura:**
+  - [x] Exibir thumbnail da imagem no inspetor, dimensões em pixels (LxA) e peso em KB.
+  - [x] Botão "Trocar imagem" e link "Ver original".
 
 ---
 
@@ -136,6 +136,7 @@ gestão robusta de imagens por projeto, navegação ágil e interface limpa.
 
 ## 📝 Histórico de Atualizações
 
+- **2026-10-01:** Frente 6 concluída: estatísticas atualizadas na edição de parágrafos e citações, atalhos de marcação no cursor e cartão de figura com dimensões, tamanho e ações. A notação dos atalhos segue o parser existente (`==termo==` e `~nota~`).
 - **2026-10-01:** Frente 3 concluída: novo módulo `src/ui/painel-tabs.mjs` que reorganiza o painel esquerdo em abas **Estrutura / Inserir**, adiciona badge `pág. N` em cada bloco da lista (mapeamento `id → pagina` lido de `window.__artbook.paginas`), com clique que centraliza a folha na área via `rolarFolhaPara` (mesma fórmula de retângulos do `rolarAteBloco`), e envelopa `#painel-referencias` em um `<details>` ("Referências ABNT") dentro da aba Estrutura. Estilos em `css/ui.css` (some no `@media print` junto com `.nav-paginas`). Testes puros em `src/ui/painel-tabs.test.mjs` (`idParaPaginas`, `rotuloBadge`, `rolarFolhaPara` — 7/7). Import lazy do registry para não quebrar o Node. Plugado em `index.html` sem tocar `src/app.js` (satélite).
 - **2026-10-01:** Frente 5 concluída: novo módulo `src/ui/navegador-paginas.mjs` (canto inferior direito, `▲ pág. X de Y ▼` com salto direto via input numérico), alimentado por `MutationObserver` em `#paginas` e `IntersectionObserver` com folga `-20%/-55%`. Estilos em `css/ui.css` (some no `@media print`). Testes puros em `src/ui/navegador-paginas.test.mjs` (`alvoScrollPara`, `clampIndice`, `lerIndiceSalto`). Plugado em `index.html` sem tocar `src/app.js` (satélite, igual à paleta/inspetor).
 - **2026-10-01:** Criação do checklist mestre de UX, UI e Mídia após reorganização dos arquivos em subpastas (`src/`, `css/`, `servidor/`, `testes/`, `docs/`).

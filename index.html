@@ -17,6 +17,7 @@
   <!-- ordem importa: artbook.css define as variáveis de medida que ui.css usa -->
   <link rel="stylesheet" href="css/artbook.css">
   <link rel="stylesheet" href="css/ui.css">
+  <link rel="stylesheet" href="css/inspetor.css">
   <!-- MathLive vendorizado (MIT): fontes e regras do desenho estático das
        equações. O editor interativo vem do .mjs, importado por matematica.js. -->
   <link rel="stylesheet" href="vendor/mathlive/mathlive-static.css">
@@ -87,6 +88,17 @@
 
   <main class="app">
     <aside class="painel painel-esq">
+      <div class="painel-esq-topo">
+        <button id="recolher-painel-esq" class="recolher-painel recolher-painel-esq" type="button"
+                aria-expanded="true" aria-controls="paleta lista-blocos"
+                aria-label="Recolher painel de estrutura e inserção"
+                title="Recolher o painel de estrutura e inserção">
+          <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+            <path d="m10 3.5-4.5 4.5 4.5 4.5" fill="none" stroke="currentColor"
+                  stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
       <h2>Adicionar bloco</h2>
       <!-- Preenchido pelo app.js em grupos de categoria (ver paletaPorCategoria) -->
       <div id="paleta"></div>
@@ -107,6 +119,13 @@
           listar todas (mesmo sem citar)
         </label>
       </div>
+      <div class="trilho trilho-esq">
+        <button id="abrir-painel-esq" class="abrir-painel" type="button"
+                aria-expanded="false" aria-controls="paleta lista-blocos"
+                aria-label="Abrir painel de estrutura e inserção"
+                title="Abrir o painel de estrutura e inserção">›</button>
+        <div class="rotulo-vertical">Estrutura · Inserir</div>
+      </div>
     </aside>
 
     <section class="area">
@@ -118,10 +137,17 @@
     </section>
 
     <aside class="painel painel-dir">
-      <h2>Editar bloco
+      <h2 class="painel-dir-titulo">
         <button id="recolher-painel" class="recolher-painel" type="button"
                 aria-expanded="true" aria-controls="inspetor"
-                title="Recolher o painel (a folha ganha a largura)">›</button>
+                aria-label="Recolher painel de edição"
+                title="Recolher o painel (a folha ganha a largura)">
+          <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+            <path d="m6 3.5 4.5 4.5L6 12.5" fill="none" stroke="currentColor"
+                  stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <span>Editar bloco</span>
       </h2>
       <!-- Recolhido, o painel vira este trilho. Ele fica DENTRO do painel para
            o `#inspetor` não mudar de lugar no DOM; quem mostra um ou outro é o

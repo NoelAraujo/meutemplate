@@ -1,0 +1,67 @@
+/* Cartões e ações do inspetor (Frente 6). */
+#inspetor .inspetor-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin: 0 0 12px;
+}
+#inspetor .inspetor-stats > div {
+  min-width: 0;
+  padding: 8px 4px;
+  text-align: center;
+  background: var(--ui-painel-2);
+  border: 1px solid var(--ui-linha);
+  border-radius: var(--ui-raio);
+}
+#inspetor .inspetor-stats strong,
+#inspetor .inspetor-stats span { display: block; }
+#inspetor .inspetor-stats strong {
+  color: var(--ui-texto);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+#inspetor .inspetor-stats span {
+  color: var(--ui-suave);
+  font-size: 10px;
+}
+#inspetor .inspetor-rotulo {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--ui-suave);
+  font-size: var(--ui-fonte-rotulo);
+  font-weight: 700;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+#inspetor .barra-sintaxe-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#inspetor .barra-sintaxe-inline button { min-width: 30px; font-size: 11px; }
+#inspetor .barra-sintaxe-inline button:focus-visible,
+#inspetor .inspetor-imagem-acoes a:focus-visible {
+  outline: 2px solid var(--ui-acento);
+  outline-offset: 2px;
+}
+#inspetor .barra-sintaxe-inline + .ajuda { margin: 5px 0 0; }
+#inspetor .inspetor-imagem {
+  display: grid;
+  gap: 8px;
+  padding: 8px;
+  background: var(--ui-painel-2);
+  border: 1px solid var(--ui-linha);
+  border-radius: var(--ui-raio);
+}
+#inspetor .inspetor-imagem-preview {
+  display: block;
+  width: 100%;
+  max-height: 180px;
+  object-fit: contain;
+  background: var(--ui-painel);
+  border-radius: var(--ui-raio);
+}
+#inspetor .inspetor-imagem-meta { color: var(--ui-suave); font-size: 11px; }
+#inspetor .inspetor-imagem-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#inspetor .inspetor-imagem-acoes a { color: var(--ui-acento); font-size: 12px; }
+@media print { #inspetor .inspetor-stats, #inspetor .barra-sintaxe-inline, #inspetor .inspetor-imagem { display: none !important; } }

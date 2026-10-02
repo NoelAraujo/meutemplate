@@ -13,20 +13,22 @@ import {
   REVISTA,
   TEMA,
   alternarPainel,
+  alternarPainelEsq,
   alternarRevista,
   alternarTema,
   atributosDaBancada,
   letraDoBloco,
   normalizarBancada,
   painelRecolhido,
+  painelEsqRecolhido,
   revistaLigada,
   rotuloDoTema,
   temaEscuro,
 } from './bancada.mjs';
 
-test('padrão é a bancada clara, painel aberto e revista desligada', () => {
+test('padrão é a bancada clara, painéis abertos e revista desligada', () => {
   assert.deepEqual(BANCADA_PADRAO, {
-    tema: TEMA.CLARO, painel: PAINEL.ABERTO, revista: REVISTA.NAO,
+    tema: TEMA.CLARO, painel: PAINEL.ABERTO, painelEsq: PAINEL.ABERTO, revista: REVISTA.NAO,
   });
 });
 
@@ -38,7 +40,7 @@ test('lixo vira o padrão, sem estourar', () => {
 });
 
 test('valor desconhecido cai no padrão, campo a campo', () => {
-  const padrao = { revista: REVISTA.NAO };
+  const padrao = { painelEsq: PAINEL.ABERTO, revista: REVISTA.NAO };
   assert.deepEqual(
     normalizarBancada({ tema: 'azul', painel: 'recolhido' }),
     { tema: TEMA.CLARO, painel: PAINEL.RECOLHIDO, ...padrao },
@@ -50,12 +52,12 @@ test('valor desconhecido cai no padrão, campo a campo', () => {
   // Revista com valor inventado volta para desligado, sem derrubar o resto.
   assert.deepEqual(
     normalizarBancada({ tema: TEMA.ESCURO, painel: PAINEL.ABERTO, revista: 'mais-ou-menos' }),
-    { tema: TEMA.ESCURO, painel: PAINEL.ABERTO, revista: REVISTA.NAO },
+    { tema: TEMA.ESCURO, painel: PAINEL.ABERTO, painelEsq: PAINEL.ABERTO, revista: REVISTA.NAO },
   );
 });
 
 test('o que foi salvo como JSON volta igual', () => {
-  const estado = { tema: TEMA.ESCURO, painel: PAINEL.RECOLHIDO, revista: REVISTA.SIM };
+  const estado = { tema: TEMA.ESCURO, painel: PAINEL.RECOLHIDO, painelEsq: PAINEL.RECOLHIDO, revista: REVISTA.SIM };
   assert.deepEqual(normalizarBancada(JSON.stringify(estado)), estado);
 });
 
@@ -71,11 +73,21 @@ test('alternar o painel vai e volta', () => {
   assert.equal(alternarPainel(recolhido).painel, PAINEL.ABERTO);
 });
 
+test('painel esquerdo recolhe independentemente e o estado antigo abre por padrão', () => {
+  const esquerdo = alternarPainelEsq(BANCADA_PADRAO);
+  assert.equal(esquerdo.painelEsq, PAINEL.RECOLHIDO);
+  assert.equal(esquerdo.painel, PAINEL.ABERTO);
+  assert.equal(painelEsqRecolhido(esquerdo), true);
+  assert.equal(alternarPainelEsq(esquerdo).painelEsq, PAINEL.ABERTO);
+  assert.equal(normalizarBancada('{"painel":"recolhido"}').painelEsq, PAINEL.ABERTO);
+});
+
 test('alternar não muta o estado recebido', () => {
   const antes = { ...BANCADA_PADRAO };
   const copia = { ...antes };
   alternarTema(antes);
   alternarPainel(antes);
+  alternarPainelEsq(antes);
   assert.deepEqual(antes, copia);
 });
 
@@ -84,10 +96,11 @@ test('os dois eixos são independentes', () => {
   // trilho era um "arranjo" e não um estado à parte.
   const estado = alternarPainel(alternarTema(BANCADA_PADRAO));
   assert.deepEqual(estado, {
-    tema: TEMA.ESCURO, painel: PAINEL.RECOLHIDO, revista: REVISTA.NAO,
+    tema: TEMA.ESCURO, painel: PAINEL.RECOLHIDO, painelEsq: PAINEL.ABERTO, revista: REVISTA.NAO,
   });
   assert.equal(alternarTema(estado).painel, PAINEL.RECOLHIDO);
   assert.equal(alternarPainel(estado).tema, TEMA.ESCURO);
+  assert.equal(alternarPainelEsq(estado).painel, PAINEL.RECOLHIDO);
 });
 
 test('os atalhos concordam com o estado', () => {
@@ -95,6 +108,7 @@ test('os atalhos concordam com o estado', () => {
   assert.equal(temaEscuro(alternarTema(BANCADA_PADRAO)), true);
   assert.equal(painelRecolhido(BANCADA_PADRAO), false);
   assert.equal(painelRecolhido(alternarPainel(BANCADA_PADRAO)), true);
+  assert.equal(painelEsqRecolhido(BANCADA_PADRAO), false);
   assert.equal(revistaLigada(BANCADA_PADRAO), false);
   assert.equal(revistaLigada(alternarRevista(BANCADA_PADRAO)), true);
 });
@@ -102,7 +116,7 @@ test('os atalhos concordam com o estado', () => {
 test('o modo revista vai e volta, e não mexe nos outros eixos', () => {
   const ligado = alternarRevista(alternarTema(BANCADA_PADRAO));
   assert.deepEqual(ligado, {
-    tema: TEMA.ESCURO, painel: PAINEL.ABERTO, revista: REVISTA.SIM,
+    tema: TEMA.ESCURO, painel: PAINEL.ABERTO, painelEsq: PAINEL.ABERTO, revista: REVISTA.SIM,
   });
   assert.equal(alternarRevista(ligado).revista, REVISTA.NAO, 'alternar duas vezes volta ao início');
   // Ligar a revista não pode mexer em tema nem painel.
@@ -125,15 +139,17 @@ test('o rótulo do botão diz para onde o clique leva', () => {
   assert.equal(rotuloDoTema(alternarTema(BANCADA_PADRAO)), 'claro');
 });
 
-test('os atributos do <html> são sempre estes três', () => {
+test('os atributos do <html> refletem os quatro estados da interface', () => {
   assert.deepEqual(atributosDaBancada(BANCADA_PADRAO), {
     'data-tema': 'claro',
     'data-painel': 'aberto',
+    'data-painel-esq': 'aberto',
     'data-revista': 'nao',
   });
   assert.deepEqual(atributosDaBancada(alternarPainel(alternarTema(BANCADA_PADRAO))), {
     'data-tema': 'escuro',
     'data-painel': 'recolhido',
+    'data-painel-esq': 'aberto',
     'data-revista': 'nao',
   });
 });

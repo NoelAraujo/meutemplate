@@ -3,7 +3,7 @@
 //
 // A integração com `IntersectionObserver` / `MutationObserver` é browser-only
 // e fica verificada manualmente via `./abrir.sh`: este arquivo cobre só as
-// três funções puras que decidem saltos e clamps.
+// funções puras que decidem saltos, aberturas e limites.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,6 +11,8 @@ import assert from 'node:assert/strict';
 import {
   alvoScrollPara,
   clampIndice,
+  indiceAberturaAdjacente,
+  inicioDaAbertura,
   lerIndiceSalto,
 } from './navegador-paginas.mjs';
 
@@ -64,6 +66,14 @@ test('clampIndice respeita os extremos e total=0', () => {
   assert.equal(clampIndice(5, 99), 4);
   assert.equal(clampIndice(NaN, 3), 0);
   assert.equal(clampIndice(5, NaN), 0);
+});
+
+test('modo revista navega pelas aberturas 1–2, 3–4, 5–6', () => {
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map(inicioDaAbertura), [0, 0, 2, 2, 4, 4]);
+  assert.equal(indiceAberturaAdjacente(0, 1), 2);
+  assert.equal(indiceAberturaAdjacente(3, 1), 4);
+  assert.equal(indiceAberturaAdjacente(4, -1), 2);
+  assert.equal(indiceAberturaAdjacente(1, -1), 0);
 });
 
 test('lerIndiceSalto aceita 1..total e rejeita o resto', () => {

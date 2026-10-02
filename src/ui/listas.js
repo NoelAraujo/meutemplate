@@ -25,11 +25,12 @@ import { esc } from '../esc.js';
  * @param {() => Map} opts.numeros        numeração atual (do paginador)
  * @param {() => Array} opts.referenciasCitadas  referências que entram na lista
  * @param {(opts?: object) => void} opts.redesenhar
+ * @param {(ids: string[]) => void} opts.previsualizarOrdem  atualiza as folhas durante o arrasto
  * @param {(id: string) => void} opts.destacar  realce na folha
  * @returns {{desenhar: Function, ligarArrasto: Function, estaArrastando: () => boolean}}
  */
 export function criarListasDeBlocos({
-  elLista, elListaRefs, numeros, referenciasCitadas, redesenhar, destacar,
+  elLista, elListaRefs, numeros, referenciasCitadas, redesenhar, previsualizarOrdem, destacar,
 }) {
   // Um arrasto termina com um clique; sem esta trava o bloco seria selecionado
   // logo depois de solto, e o clique poderia cair num botão da linha.
@@ -113,6 +114,13 @@ export function criarListasDeBlocos({
 
   /** Arrastar para reordenar (SortableJS, vendorizado). */
   function ligarArrasto() {
+    function ordemDasListas() {
+      return [
+        ...[...elLista.children].map((li) => li.dataset.id),
+        ...[...elListaRefs.children].map((li) => li.dataset.id),
+      ];
+    }
+
     const comum = {
       animation: 140,
       // `forceFallback`: o arrasto nativo do HTML5 desenha um fantasma que é uma
@@ -127,17 +135,16 @@ export function criarListasDeBlocos({
       chosenClass: 'arrastando',
       dragClass: 'arrastando-ativo',
       onStart: () => { arrastando = true; },
+      // O Sortable já moveu a linha no DOM quando emite `change`. A folha pode
+      // acompanhar essa ordem sem reconstruir a lista que está sob o ponteiro.
+      onChange: () => previsualizarOrdem(ordemDasListas()),
       onEnd: () => {
         arrastando = false;
         arrastouRecentemente = true;
         setTimeout(() => { arrastouRecentemente = false; }, 250);
         // A ordem do livro são os DOIS grupos: o fluxo na ordem da lista, e as
         // referências depois (elas não caem no meio do texto).
-        const ordem = [
-          ...[...elLista.children].map((li) => li.dataset.id),
-          ...[...elListaRefs.children].map((li) => li.dataset.id),
-        ];
-        st.reordenar(ordem);
+        st.reordenar(ordemDasListas());
         redesenhar({ inspetor: true });
       },
     };

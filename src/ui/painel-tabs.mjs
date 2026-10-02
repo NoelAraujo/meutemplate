@@ -153,9 +153,11 @@ export function criarPainelTabs({ raiz = typeof document !== 'undefined' ? docum
     `<button type="button" class="painel-tab" role="tab" data-tab="${ABA_INSERIR}" aria-selected="false"`,
     `        title="Catálogo de blocos por categoria">+ inserir</button>`,
   ].join('');
-  // Insere como PRIMEIRO filho do painel, antes do <h2>Adicionar bloco</h2>.
-  // A aba fica colada no topo do painel, com o resto da UI rolando embaixo.
-  painel.prepend(tabs);
+  // As abas vêm antes do botão de recolher na mesma linha do cabeçalho.
+  // Fixtures sem o cabeçalho usam o painel direto.
+  const topo = painel.querySelector('.painel-esq-topo');
+  if (topo) topo.prepend(tabs);
+  else painel.prepend(tabs);
 
   // A paleta original é o conteúdo da aba "Inserir". Quando ela não estiver
   // ativa, escondemos a paleta inteira (incluindo o <h2>) — o app ainda pode

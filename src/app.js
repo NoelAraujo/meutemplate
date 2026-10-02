@@ -131,13 +131,14 @@ function agendar() {
   }, 120);
 }
 
-function renderizar({ inspetor = false } = {}) {
+function renderizar({ inspetor = false, ordemTemporaria = null } = {}) {
+  const previa = ordemTemporaria !== null;
   // Um desenho explícito já resolve o que o editor tinha agendado.
   editor?.cancelarPendente();
   // Nada de reconstruir o DOM com um arrasto em andamento: o Sortable perde o
-  // elemento que está na mão dele (o fantasma trava e o navegador estoura).
-  // Quem redesenha no fim é o próprio arrasto (ver `onEnd` em ui/listas.js).
-  if (listas.estaArrastando()) return;
+  // elemento que está na mão dele. A prévia redesenha só as folhas; ao soltar,
+  // o arrasto grava a ordem e faz o desenho completo.
+  if (listas.estaArrastando() && !previa) return;
   let resultado;
   try {
     st.doc.blocks.forEach(normalizarPrancha);
@@ -146,14 +147,19 @@ function renderizar({ inspetor = false } = {}) {
         bloco.dados.tabela = modeloDaTabela(bloco.dados.tabela);
       }
     });
-    resultado = paginar(st.doc, blocks);
+    const porId = previa ? new Map(st.doc.blocks.map((b) => [b.id, b])) : null;
+    const blocosDaPrevia = previa ? ordemTemporaria.map((id) => porId.get(id)) : null;
+    if (previa && (blocosDaPrevia.length !== st.doc.blocks.length || blocosDaPrevia.some((b) => !b))) return;
+    resultado = paginar(previa ? { ...st.doc, blocks: blocosDaPrevia } : st.doc, blocks);
   } catch (err) {
     // A paginação falhou (bloco quebrado, por exemplo). Os painéis ainda são
     // desenhados: sem isso o usuário não teria como chegar ao bloco culpado
     // para consertá-lo, porque o inspetor ficaria vazio.
     mostrarErro(`paginação: ${err && err.message || err}`);
-    listas.desenhar();
-    if (inspetor) inspetorUI.desenhar();
+    if (!previa) {
+      listas.desenhar();
+      if (inspetor) inspetorUI.desenhar();
+    }
     return;
   }
   estadoDaTela.numeros = resultado.numeros;
@@ -165,6 +171,7 @@ function renderizar({ inspetor = false } = {}) {
 
   desenharFolhas(resultado.paginas);
   marcarCelulasTabela();
+  if (previa) return;
   desenharPainelReferencias();
   // O painel de equação aponta para um nó que acabou de ser trocado: reancora
   // (ou fecha, se a equação sumiu) em vez de deixar a caixa apontando para o
@@ -244,10 +251,13 @@ function desenharFolhas(paginas) {
   marcarSelecao();
   pintarPiscada();          // o desenho trocou os nós: a piscada precisa voltar
 
-  // Altura total empilhada (para a lupa saber quanto reservar na tela).
+  // A lupa reserva a altura do fluxo simples e das aberturas de revista.
   const vao = 8; // mm entre folhas (igual ao .paginas .papel do artbook.css)
   const altura = lista.length * 240 + (lista.length - 1) * vao;
   document.documentElement.style.setProperty('--altura-livro', `${altura}mm`);
+  const aberturas = Math.ceil(lista.length / 2);
+  const alturaRevista = aberturas * 240 + (aberturas - 1) * vao;
+  document.documentElement.style.setProperty('--altura-revista', `${alturaRevista}mm`);
 }
 
 /**
@@ -357,6 +367,7 @@ const listas = criarListasDeBlocos({
   numeros: () => estadoDaTela.numeros,
   referenciasCitadas: () => referenciasCitadas(st.doc),
   redesenhar: (opts) => renderizar(opts),
+  previsualizarOrdem: (ids) => renderizar({ ordemTemporaria: ids }),
   destacar: (id) => destacarNaFolha(id),
 });
 
@@ -610,6 +621,7 @@ function selecionarDoEditor(id) {
 // `ui/inspetor.js`. Aqui se ligam as pontas que são do app.
 const inspetorUI = criarInspetor({
   elInspetor,
+  paginas: elPaginas,
   rotulos: () => estadoDaTela.rotulos,
   agendar,
   redesenhar: (opts) => renderizar(opts),
@@ -709,15 +721,48 @@ function aplicarZoom() {
 }
 
 function encaixar() {
-  const disponivel = elArea.clientWidth - 40; // padding do .area
-  zoom = Math.min(1, disponivel / PAPEL_PX);
+  const estilos = getComputedStyle(elArea);
+  const disponivel = elArea.clientWidth - parseFloat(estilos.paddingLeft) - parseFloat(estilos.paddingRight);
+  const revista = document.documentElement.dataset.revista === 'sim';
+  const largura = revista
+    ? 2 * PAPEL_PX + pxDe(getComputedStyle(document.documentElement).getPropertyValue('--spread-gap'))
+    : PAPEL_PX;
+  const novoZoom = Math.min(1, Math.max(1, disponivel) / largura);
+  if (novoZoom === zoom) return;
+  zoom = novoZoom;
   aplicarZoom();
 }
 
 $('#zoom-mais').addEventListener('click', () => { modoEncaixe = false; zoom += 0.1; aplicarZoom(); });
 $('#zoom-menos').addEventListener('click', () => { modoEncaixe = false; zoom -= 0.1; aplicarZoom(); });
 $('#zoom-ajustar').addEventListener('click', () => { modoEncaixe = true; encaixar(); });
-window.addEventListener('resize', () => { if (modoEncaixe) encaixar(); });
+let larguraObservada = null;
+let encaixeAgendado = false;
+new ResizeObserver(([entrada]) => {
+  // Escrever --zoom dentro do callback pode mudar o tamanho observado de novo
+  // no mesmo ciclo de layout e disparar o erro de loop do ResizeObserver.
+  const largura = entrada.contentRect.width;
+  if (largura === larguraObservada) return;
+  larguraObservada = largura;
+  if (encaixeAgendado || !modoEncaixe) return;
+  encaixeAgendado = true;
+  requestAnimationFrame(() => {
+    encaixeAgendado = false;
+    if (modoEncaixe) encaixar();
+  });
+}).observe(elArea);
+window.addEventListener('artbook:revista', (evento) => {
+  if (modoEncaixe) encaixar();
+  const numero = evento.detail?.pagina;
+  if (!numero) return;
+  requestAnimationFrame(() => {
+    const folha = elPaginas.querySelector(`.papel[data-pagina="${numero}"]`);
+    if (!folha) return;
+    const area = elArea.getBoundingClientRect();
+    const papel = folha.getBoundingClientRect();
+    elArea.scrollTop += papel.top - area.top - 20;
+  });
+});
 
 // ---------------------------------------------------------------------------
 // Ações da barra

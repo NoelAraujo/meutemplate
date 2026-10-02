@@ -24,7 +24,7 @@
   --ui-erro:         #b3261e;
 
   /* medida e ritmo */
-  --ui-painel-esq: 244px;
+  --ui-painel-esq: 280px;
   --ui-painel-dir: 324px;
   --ui-raio:       5px;
   --ui-ritmo:      8px;         /* passo vertical dos painéis */
@@ -37,6 +37,10 @@
 
   --zoom: 1;                    /* mexido pelo app.js */
   --altura-livro: 240mm;        /* altura total das folhas empilhadas (mm) */
+  --altura-revista: 240mm;      /* altura das aberturas de duas folhas */
+  --spread-gap: 6mm;            /* vão entre as folhas da mesma abertura */
+  --spread-row-gap: 8mm;        /* vão entre aberturas */
+  --largura-spread: calc(var(--papel-w) + var(--papel-w) + var(--spread-gap));
 }
 
 /* --- Bancada escura (o botão #tema liga este bloco) ----------------------
@@ -219,6 +223,7 @@ textarea { resize: vertical; min-height: 4.5em; line-height: 1.45; }
   border-right: 1px solid var(--ui-linha);
 }
 .painel-dir { border-right: 0; border-left: 1px solid var(--ui-linha); }
+.painel-esq { position: relative; }
 .painel h2 {
   /* Linha: nome à esquerda, controle (o recolher) à direita. */
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -227,6 +232,7 @@ textarea { resize: vertical; min-height: 4.5em; line-height: 1.45; }
   margin: calc(var(--ui-ritmo) * 2.5) 0 var(--ui-ritmo);
   padding-bottom: 5px; border-bottom: 1px solid var(--ui-linha);
 }
+.painel-dir-titulo { justify-content: flex-start !important; }
 .painel h2:first-child { margin-top: 0; }
 .painel .dica { font-size: 11.5px; color: var(--ui-suave); margin: 0 0 var(--ui-ritmo); line-height: 1.45; }
 .painel .dica code, #inspetor .ajuda code {
@@ -383,17 +389,19 @@ textarea { resize: vertical; min-height: 4.5em; line-height: 1.45; }
    o que está selecionado. */
 .trilho { display: none; }
 .recolher-painel {
-  flex: 0 0 auto; min-height: 20px; height: 20px; width: 20px; padding: 0;
-  font-size: 12px; line-height: 1; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  flex: 0 0 22px; min-height: 22px; height: 22px; width: 22px; padding: 0;
+  font-size: 12px; line-height: 0; border-radius: 50%;
   color: var(--ui-suave); background: transparent; border-color: var(--ui-linha-forte);
 }
+.recolher-painel svg { display: block; flex: none; }
 .recolher-painel:hover { color: var(--ui-acento); border-color: var(--ui-acento); }
 
 :root[data-painel="recolhido"] { --ui-painel-dir: 48px; }
 :root[data-painel="recolhido"] .painel-dir { padding: 0; }
 :root[data-painel="recolhido"] .painel-dir > h2,
 :root[data-painel="recolhido"] .painel-dir #inspetor { display: none; }
-:root[data-painel="recolhido"] .trilho {
+:root[data-painel="recolhido"] .painel-dir .trilho {
   display: flex; flex-direction: column; align-items: center;
   width: 100%; height: 100%;
   background: var(--ui-painel-2);
@@ -419,10 +427,36 @@ textarea { resize: vertical; min-height: 4.5em; line-height: 1.45; }
   max-height: calc(100% - 120px); overflow: hidden;
 }
 
+/* O painel esquerdo usa o mesmo trilho, com estado independente do direito. */
+.painel-esq-topo {
+  display: flex;
+  align-items: center;
+  margin: calc(var(--ui-ritmo) * -2) calc(var(--ui-ritmo) * -1.5) var(--ui-ritmo);
+  background: var(--ui-painel);
+  border-bottom: 1px solid var(--ui-linha);
+}
+.recolher-painel-esq { margin: 0 8px 0 0; }
+.recolher-painel-esq {
+  width: 22px; min-width: 22px; height: 22px; min-height: 22px;
+  padding: 0;
+}
+.painel-esq-topo .painel-tabs {
+  flex: 1; min-width: 0; margin: 0; padding: 0 8px; border-bottom: 0;
+}
+.painel-esq-topo .painel-tab { white-space: nowrap; }
+:root[data-painel-esq="recolhido"] { --ui-painel-esq: 48px; }
+:root[data-painel-esq="recolhido"] .painel-esq { padding: 0; }
+:root[data-painel-esq="recolhido"] .painel-esq > :not(.trilho-esq) { display: none !important; }
+:root[data-painel-esq="recolhido"] .painel-esq .trilho-esq {
+  display: flex; flex-direction: column; align-items: center;
+  width: 100%; height: 100%;
+  background: var(--ui-painel-2);
+}
+
 /* ----- área do papel ----------------------------------------------------- */
 .area {
-  overflow: auto; padding: 26px 26px 34px;
-  display: flex; justify-content: center; align-items: flex-start;
+  overflow: auto; scrollbar-gutter: stable; padding: 26px 26px 34px;
+  display: flex; justify-content: safe center; align-items: flex-start;
   background: var(--ui-fundo);
 }
 .painel, .area { scrollbar-width: thin; scrollbar-color: var(--ui-linha-forte) transparent; }
@@ -438,6 +472,23 @@ textarea { resize: vertical; min-height: 4.5em; line-height: 1.45; }
   width: var(--papel-w);
   transform: scale(var(--zoom));
   transform-origin: 0 0;
+}
+
+/* Uma abertura por linha: 1–2, 3–4, sem folha vazia na primeira abertura. */
+@media screen {
+  :root[data-revista="sim"] .lupa {
+    width: calc(var(--largura-spread) * var(--zoom));
+    height: calc(var(--altura-revista) * var(--zoom));
+  }
+  :root[data-revista="sim"] .paginas {
+    display: grid;
+    width: var(--largura-spread);
+    grid-template-columns: var(--papel-w) var(--papel-w);
+    grid-auto-rows: var(--papel-h);
+    column-gap: var(--spread-gap);
+    row-gap: var(--spread-row-gap);
+  }
+  :root[data-revista="sim"] .paginas .papel { margin-bottom: 0; }
 }
 
 /* Inserção no fluxo: camada fixa fora do papel, sem ocupar espaço na página. */
@@ -800,6 +851,102 @@ textarea { resize: vertical; min-height: 4.5em; line-height: 1.45; }
   background: var(--ui-acento-fraco); border-color: var(--ui-acento);
   color: var(--ui-acento);
 }
+
+/* --- Painel esquerdo: abas (Frente 3 do checklist) --------------------
+   Duas abas no topo do painel: "≡ estrutura" (lista) e "+ inserir" (paleta).
+   Os conteúdos já existem no DOM (#paleta, #lista-blocos); a aba só troca o
+   `hidden` entre eles. Fica da bancada, some na impressão. */
+.painel-tabs {
+  display: flex;
+  gap: 0;
+  margin: calc(var(--ui-ritmo) * -2) calc(var(--ui-ritmo) * -1.5)
+          var(--ui-ritmo);
+  padding: 0 calc(var(--ui-ritmo) * 1.5);
+  border-bottom: 1px solid var(--ui-linha);
+  background: var(--ui-painel);
+}
+.painel-tab {
+  flex: 1 1 0;
+  min-height: 34px;
+  padding: 0 8px;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  font: var(--ui-fonte-rotulo) 'TeX Gyre Heros', sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .07em;
+  font-weight: 700;
+  color: var(--ui-suave);
+  cursor: pointer;
+}
+.painel-tab:hover {
+  background: var(--ui-acento-fraco);
+  color: var(--ui-acento);
+  border-color: var(--ui-acento);
+}
+.painel-tab[aria-selected="true"] {
+  color: var(--ui-acento);
+  border-bottom-color: var(--ui-acento);
+}
+
+/* Conteúdo das abas: o JS aplica `.hidden` (`display:none`) no que não
+   pertence à aba ativa. Mantém `display` original nos estados visíveis. */
+.painel-tab-conteudo[hidden] { display: none !important; }
+
+/* Badge de página na linha do bloco (Frente 3.2). Discreto, fica à direita
+   antes das ações para não cobrir nada. */
+.painel-badge-pag {
+  display: inline-flex; align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  margin-right: 2px;
+  font: 700 10px/1 'TeX Gyre Heros', sans-serif;
+  letter-spacing: .03em;
+  color: var(--ui-suave);
+  background: var(--ui-painel-2);
+  border: 1px solid var(--ui-linha);
+  border-radius: 9px;
+  cursor: pointer;
+  user-select: none;
+}
+.painel-badge-pag:hover {
+  background: var(--ui-acento-fraco);
+  border-color: var(--ui-acento);
+  color: var(--ui-acento);
+}
+
+/* Gaveta de Referências ABNT (Frente 3.3). O `<details>` envelopa o
+   #painel-referencias que o app.js mantém. O sumário fica parecido com um
+   <h2> do painel, mas com o triângulo de disclosure ao lado. */
+.painel-gaveta-refs {
+  margin: calc(var(--ui-ritmo) * 2) 0;
+  border-top: 1px solid var(--ui-linha);
+}
+.painel-gaveta-refs > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: var(--ui-ritmo) 0 5px;
+  font: var(--ui-fonte-rotulo) 'TeX Gyre Heros', sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .07em;
+  font-weight: 700;
+  color: var(--ui-suave);
+  border-bottom: 1px solid var(--ui-linha);
+}
+.painel-gaveta-refs > summary::-webkit-details-marker { display: none; }
+.painel-gaveta-refs > summary::before {
+  content: '▸';
+  display: inline-block;
+  margin-right: 6px;
+  transition: transform .15s ease;
+  color: var(--ui-acento);
+}
+.painel-gaveta-refs[open] > summary::before { transform: rotate(90deg); }
+.painel-gaveta-refs > summary:hover { color: var(--ui-acento); }
+.painel-gaveta-refs > #painel-referencias {
+  padding: var(--ui-ritmo) 0;
+}
 @media print {
   body { display: block; overflow: visible; background: #fff; }
   .barra, .painel, .erro-modulo, .vazio-folha { display: none !important; }
@@ -823,6 +970,8 @@ textarea { resize: vertical; min-height: 4.5em; line-height: 1.45; }
   .tabela-grade .tabela-celula-selecionada { outline: none; background: none; }
   .prancha-editor [data-campo] { outline: none !important; }
   .modal, .aviso-rapido, .nav-paginas, .inserter-guia, .inserter-menu { display: none !important; }
+  /* Frente 3: abas do painel e gaveta de referências não vão pro papel. */
+  .painel-tabs, .painel-gaveta-refs { display: none !important; }
 }
 
 /* --- Projeto: chip da barra ----------------------------------------------
