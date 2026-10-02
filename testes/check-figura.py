@@ -540,8 +540,21 @@ MEDIR_OPCOES = """() => {
     const gd = document.querySelector('#paginas .equacao-plot .plot-vivo');
     const fl = gd && gd._fullLayout;
     const caixa = document.querySelector('#inspetor [data-figura-caixa]');
+    const quadro = document.querySelector('#paginas .equacao-plot');
+    const base = quadro?.getBoundingClientRect().top ?? 0;
+    // O texto mais BAIXO do desenho: é ele que seria cortado se o rodapé
+    // encolhesse demais. Tudo aqui está na mesma escala (a folha é um
+    // `transform`), então as distâncias comparam direto.
+    const textos = [...(gd?.querySelectorAll('.main-svg text') ?? [])]
+        .map((el) => el.getBoundingClientRect().bottom - base);
+    const legenda = gd?.querySelector('.legend')?.getBoundingClientRect();
     return {
         temPlot: !!fl,
+        alturaQuadro: quadro ? quadro.getBoundingClientRect().height : 0,
+        alturaDesenho: fl?._size?.h ?? null,
+        margemBaixo: fl?.margin?.b ?? null,
+        fundoDoTexto: textos.length ? +Math.max(...textos).toFixed(1) : null,
+        baseDaLegenda: legenda ? +(legenda.bottom - base).toFixed(1) : null,
         scaleanchor: fl?.xaxis?.scaleanchor ?? null,
         aspectoY: fl?.yaxis?.scaleanchor ?? null,
         rangeX: fl?.xaxis?.range ? [+fl.xaxis.range[0].toFixed(3), +fl.xaxis.range[1].toFixed(3)] : null,
@@ -602,6 +615,8 @@ def conferir_opcoes(porta: int) -> list[str]:
             problemas.append('a legenda devia estar desenhada por padrão')
         if not inicial['temGrade']:
             problemas.append('a grade devia estar desenhada por padrão')
+        if inicial['baseDaLegenda'] and inicial['baseDaLegenda'] > inicial['alturaQuadro'] - 1:
+            problemas.append('com legenda, ela passou do quadro')
 
         # --- 2. o painel oferece os campos do TIPO ---------------------------
         if not inicial['temConfig']:
@@ -630,6 +645,30 @@ def conferir_opcoes(porta: int) -> list[str]:
             problemas.append(f'o documento devia guardar só o delta, guardou '
                              f'{guardado.get("opcoes")}')
 
+        # --- 3b. o rodapé da legenda volta para o desenho --------------------
+        # Sem legenda, o rodapé de 80px do Plotly fica VAZIO e o desenho não
+        # cresce: era a faixa em branco que empurrava a legenda da figura para
+        # longe do gráfico.
+        semLegenda = pg.evaluate(MEDIR_OPCOES)
+        if semLegenda['margemBaixo'] != 4:
+            problemas.append(f'sem legenda o rodapé devia ser 4 (automargin + a folga do '
+                             f'descender), é {semLegenda["margemBaixo"]}')
+        if semLegenda['alturaDesenho'] <= inicial['alturaDesenho'] * 1.3:
+            problemas.append(
+                f'o desenho não cresceu no lugar da legenda: {inicial["alturaDesenho"]}px '
+                f'antes, {semLegenda["alturaDesenho"]}px depois')
+        # E o que sobrou de rodapé tem de caber: nada de cortar os rótulos.
+        if semLegenda['fundoDoTexto'] is None:
+            problemas.append('não achei texto no desenho para medir o recorte')
+        elif semLegenda['fundoDoTexto'] > semLegenda['alturaQuadro'] - 2:
+            problemas.append(
+                f'o texto mais baixo ({semLegenda["fundoDoTexto"]:.1f}px) passou do quadro '
+                f'({semLegenda["alturaQuadro"]:.1f}px): o rodapé encolheu demais')
+        # O quadro em si NÃO muda de altura: é ele que a paginação mede.
+        if abs(semLegenda['alturaQuadro'] - inicial['alturaQuadro']) > 1:
+            problemas.append('a altura do quadro mudou ao desligar a legenda: a paginação '
+                             'tem de continuar previsível')
+
         # --- 4. ligar o 1:1 muda o layout do Plotly --------------------------
         pg.click('#inspetor [data-figura-opcao="enforce1to1"]')
         esperar(pg,
@@ -642,7 +681,22 @@ def conferir_opcoes(porta: int) -> list[str]:
         if not ligado['temGrade']:
             problemas.append('desligar a legenda não podia desligar a grade')
 
+        # Voltar ao padrão do tipo tem de SAIR do documento (o delta guarda só o
+        # que difere do padrão).
+        pg.click('#inspetor [data-figura-opcao="enforce1to1"]')
+        esperar(pg,
+                "() => document.querySelector('#paginas .plot-vivo')"
+                "?._fullLayout?.xaxis?.scaleanchor !== 'y'",
+                'desligar o 1:1 de volta')
+        delta = pg.evaluate('() => JSON.parse(localStorage.getItem("artbook-doc-v2"))'
+                            '.blocks[0].dados.figura.opcoes')
+        if 'enforce1to1' in (delta or {}):
+            problemas.append(f'voltar ao padrão devia tirar a chave do documento: {delta}')
+
         # --- 5. a janela chega ao motor --------------------------------------
+        # (Depois de desligar o 1:1 de propósito: com `scaleanchor`, o Plotly
+        # EXPANDE o range para satisfazer a proporção, e a medida do teste
+        # passaria a medir o Plotly, não a nossa janela.)
         # O PAR completo: o motor manda `null` no lado vazio, e o Plotly volta ao
         # automático quando um dos lados é nulo — preencher só um lado não muda
         # nada. (É o mesmo que o schema do nuwell documenta para o domínio.)
@@ -667,8 +721,9 @@ def conferir_opcoes(porta: int) -> list[str]:
         pg.wait_for_selector('#paginas .equacao-figura .plot-vivo .main-svg', timeout=60000)
         pg.wait_for_timeout(400)
         depois = pg.evaluate(MEDIR_OPCOES)
-        if depois['scaleanchor'] != 'y':
-            problemas.append('depois do F5 o 1:1 não voltou')
+        if depois['scaleanchor'] == 'y':
+            problemas.append('depois do F5 o 1:1 voltou — mas ele tinha sido desligado '
+                             '(é o padrão da integral), então não devia estar no documento')
         if depois['temLegenda']:
             problemas.append('depois do F5 a legenda voltou (o delta se perdeu)')
         if not depois['rangeX'] or abs(depois['rangeX'][0] + 2) > 0.01 \
@@ -683,8 +738,8 @@ def conferir_opcoes(porta: int) -> list[str]:
     if not problemas:
         print('check-figura.py: opções OK — a integral nasce SEM 1:1, o painel oferece os '
               'campos do tipo, ligar o 1:1 vira scaleanchor, desligar a legenda tira a '
-              'legenda, a janela x chega ao Plotly e o F5 traz tudo; o documento guarda '
-              'só o delta.')
+              'legenda E devolve o rodapé ao desenho (sem cortar rótulo), a janela x '
+              'chega ao Plotly e o F5 traz tudo; o documento guarda só o delta.')
     return problemas
 
 

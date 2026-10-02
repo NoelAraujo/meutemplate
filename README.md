@@ -370,7 +370,10 @@ opção também vale para o `.tex` exportado e usa o amarelo claro do código.
 
 A numeração (1.1, Programa 3, Figura 2) é calculada a cada renderização, como o
 LaTeX faz: mover ou apagar um bloco renumera o resto. O prefixo das seções vem
-do campo "Prefixo" do capítulo — vazio usa o número do capítulo na ordem.
+do campo **Prefixo** do capítulo; vazio, ele usa o **número escrito no capítulo**
+— trocar "1" por "4" à mão faz as seções virarem 4.1, 4.2… — e, sem número
+nenhum, a ordem do livro. É por isso que um capítulo rotulado "Aula 01" declara
+o prefixo `01` quando quer seções "01.1".
 
 ### Marcação inline
 
@@ -800,7 +803,15 @@ Três coisas que valem saber, e que vêm do comportamento do nuwell:
   amostrada. Os campos vazios significam **automático**.
 - **A janela quer o PAR.** O motor manda `null` no lado que ficou vazio, e o
   Plotly volta ao automático quando um dos lados é nulo: preencher só `x
-  mínimo` não muda o desenho. Preencha mínimo e máximo.
+  mínimo` não muda o desenho. Preencha mínimo e máximo. E com o **1:1 ligado**
+  o Plotly *expande* o range que você pediu para satisfazer a proporção — é
+  comportamento dele, não da janela.
+- **Sem legenda, o rodapé volta para o desenho.** O Plotly reserva 80px embaixo
+  para a legenda horizontal; desligada a legenda, essa faixa ficava vazia e o
+  gráfico não crescia (medido: 98px de desenho em 227px de quadro). O editor
+  devolve o espaço com `automargin`, e o desenho passa a usar 172px — a legenda
+  da figura no livro fica logo abaixo do gráfico, sem faixa em branco. O quadro
+  em si NÃO muda de altura, então a paginação continua previsível.
 
 O que o documento guarda é **só o que você mudou** — uma figura no padrão não
 ocupa espaço no `projeto.json`, e um padrão melhor pode chegar depois a quem

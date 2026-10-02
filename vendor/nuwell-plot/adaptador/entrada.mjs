@@ -116,20 +116,55 @@ const TEMA_DO_EDITOR = {
 };
 
 /**
+ * Devolve ao desenho o rodapé que o Plotly reserva para uma legenda que não
+ * existe.
+ *
+ * O motor deixa `margin.b = 80` (o padrão do Plotly) porque lá embaixo vai a
+ * legenda horizontal (`y: -0.18`). Sem legenda — desligada na configuração, ou
+ * simplesmente porque a figura não tem traço com nome —, esses 80px ficam
+ * VAZIOS: medido no navegador, o desenho só crescia de 98 para 115px dos 227 do
+ * quadro, e a legenda da figura no livro ficava longe do gráfico por causa da
+ * faixa em branco.
+ *
+ * `automargin` deixa o PRÓPRIO Plotly calcular o que os rótulos e o título do
+ * eixo precisam. O `MARGEM_MINIMA` não é medida de layout: é a folga para o
+ * descender das fontes — com zero, o automargin do Plotly encosta o rótulo na
+ * borda e o último pixel fica fora do quadro (medido: 0,8px).
+ *
+ * A pergunta é feita ao DESENHO (existe `.legend`?), e não à configuração: há
+ * figuras sem legenda nenhuma em que `showLegend` nem é oferecido (mapa de
+ * contorno, EDP) e que sofrem do mesmo rodapé vazio.
+ */
+const MARGEM_MINIMA = 4;
+
+async function devolverRodapeSemLegenda(quadro) {
+  if (!quadro || quadro.querySelector('.legend')) return;
+  const Plotly = requirePlotly();
+  try {
+    await Plotly.relayout(quadro, { 'margin.b': MARGEM_MINIMA, 'xaxis.automargin': true });
+  } catch {
+    // Plotly antigo sem `automargin`: fica o rodapé padrão, que é feio mas não
+    // quebra nada.
+  }
+}
+
+/**
  * Desenha a figura no quadro. É assíncrona porque a primeira chamada carrega o
  * Plotly (inlinado no bundle, mas inicializado sob demanda).
  *
  * @param {HTMLElement} quadro
  * @param {object} candidate  vindo de `opcoesDaEquacao().opcoes[].candidate`
- * @param {object} [ajustes]  sobrescreve o tema (ex.: `{ theme: 'dark' }`)
+ * @param {object} [ajustes]  sobrescreve o tema e as configurações da figura
  */
 export async function desenharFigura(quadro, candidate, ajustes = {}) {
   await ensurePlotly();
   const motor = new AdvancedPlotEngine(quadro);
-  return motor.executePlot({
+  const desenhado = await motor.executePlot({
     ...candidate,
     settings: { ...TEMA_DO_EDITOR, ...(candidate?.settings || {}), ...ajustes },
   });
+  await devolverRodapeSemLegenda(quadro);
+  return desenhado;
 }
 
 /** Apaga o gráfico e libera o que o Plotly pendurou no nó. */

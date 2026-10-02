@@ -42,7 +42,12 @@ adaptações moram todas em `adaptador/entrada.mjs`:
    famílias de álgebra/matriz (determinante, Gauss, simplex, Newton-Raphson,
    limite, somatório) ficam de fora, e com elas some meia dúzia de módulos que o
    editor não usa;
-3. o tema vem de fora (`settings.theme`), com a paleta do **papel** do livro.
+3. o tema vem de fora (`settings.theme`), com a paleta do **papel** do livro;
+4. `devolverRodapeSemLegenda` — desenhada a figura, se NÃO existe `.legend`, o
+   rodapé de 80px que o motor reserva para ela volta para o desenho via
+   `automargin` (medido: o desenho passa de 98 para 172px dos 227 do quadro).
+   A pergunta é feita ao desenho, e não à configuração, porque mapa de contorno
+   e EDP não têm legenda nenhuma e sofrem do mesmo rodapé vazio.
 
 A única coisa que o editor precisou acrescentar às fontes é o teste que elas não
 traziam: o `check-imports.py` aprendeu a resolver `.ts` **dentro desta árvore**
