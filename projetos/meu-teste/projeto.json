@@ -36,7 +36,7 @@
         "legenda": "O que a tabela mostra.",
         "credito": "Autoria Própria",
         "etiqueta": "",
-        "listrada": false,
+        "listrada": true,
         "tabela": {
           "linhas": [
             [
@@ -46,6 +46,22 @@
             [
               "valor 1",
               "valor 2"
+            ],
+            [
+              "",
+              ""
+            ],
+            [
+              "",
+              ""
+            ],
+            [
+              "",
+              ""
+            ],
+            [
+              "",
+              ""
             ]
           ]
         }
@@ -59,6 +75,65 @@
         "legenda": "O que o desenho mostra.",
         "credito": "Autoria Própria",
         "etiqueta": ""
+      },
+      "coluna": "texto"
+    },
+    {
+      "id": "bn4ags4y6",
+      "tipo": "capitulo",
+      "dados": {
+        "numero": "",
+        "prefixo": "",
+        "titulo": "Novo capítulo"
+      }
+    },
+    {
+      "id": "b2m6ydue7",
+      "tipo": "capitulo",
+      "dados": {
+        "numero": "",
+        "prefixo": "",
+        "titulo": "Novo capítulo"
+      }
+    },
+    {
+      "id": "b11026tn5",
+      "tipo": "secao",
+      "dados": {
+        "titulo": "Nova seção"
+      }
+    },
+    {
+      "id": "bv0tv3lzn",
+      "tipo": "paragrafo",
+      "dados": {
+        "texto": "Escreva aqui. Uma linha em branco começa outro parágrafo."
+      }
+    },
+    {
+      "id": "bcjykrgu8",
+      "tipo": "figura",
+      "dados": {
+        "imagem": "",
+        "legenda": "O que o desenho mostra.",
+        "credito": "Autoria Própria",
+        "etiqueta": ""
+      }
+    },
+    {
+      "id": "b7x8l4k40",
+      "tipo": "secao",
+      "dados": {
+        "titulo": "Nova seção"
+      }
+    },
+    {
+      "id": "beon16ipk",
+      "tipo": "capitulo",
+      "dados": {
+        "numero": "",
+        "prefixo": "",
+        "titulo": "Novo capítulo"
       }
     }
   ]

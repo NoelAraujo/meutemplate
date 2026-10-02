@@ -4,20 +4,20 @@
 const STORAGE_KEY = 'artbook-mockup-blocos-por-pagina-v1';
 
 const BLOCKS = {
-  b1: { kind: 'chapter', icon: 'T', label: 'Capítulo', summary: 'A forma de ver', body: 'A forma de ver' },
-  b2: { kind: 'text', icon: '¶', label: 'Parágrafo', summary: 'Toda página começa…', body: 'Toda página começa com uma escolha: o que merece atenção e o que pode ficar em silêncio. O espaço entre as ideias também faz parte da história.' },
-  b3: { kind: 'image', icon: '▧', label: 'Figura', summary: 'Luz sobre papel', body: 'Figura 1 · Luz sobre papel' },
-  b4: { kind: 'section', icon: '§', label: 'Seção', summary: 'Um ritmo para a leitura', body: 'Um ritmo para a leitura' },
-  b5: { kind: 'text', icon: '¶', label: 'Parágrafo', summary: 'Uma boa estrutura…', body: 'Uma boa estrutura dá ao leitor uma direção clara. Os blocos podem mudar de lugar, mas o caminho entre eles precisa continuar legível.' },
-  b6: { kind: 'quote', icon: '“', label: 'Citação', summary: 'A página é um espaço…', body: 'A página é um espaço que organiza o olhar antes mesmo de começar a leitura.' },
-  b7: { kind: 'code', icon: '</>', label: 'Código', summary: 'page.blocks.map(…)', body: 'const paginas = documento.map((pagina) =>\n  pagina.blocks.map(renderizarBloco));' },
-  b8: { kind: 'text', icon: '¶', label: 'Parágrafo', summary: 'Cada bloco encontra…', body: 'Cada bloco encontra seu lugar na sequência. Mover uma ideia para outra página pode mudar o ritmo de todo o documento.' },
+  b1: { kind: 'chapter', label: 'Capítulo', summary: 'A forma de ver', body: 'A forma de ver' },
+  b2: { kind: 'text', label: 'Parágrafo', summary: 'Toda página começa…', body: 'Toda página começa com uma escolha: o que merece atenção e o que pode ficar em silêncio. O espaço entre as ideias também faz parte da história.' },
+  b3: { kind: 'image', label: 'Figura', summary: 'Luz sobre papel', body: 'Figura 1 · Luz sobre papel' },
+  b4: { kind: 'section', label: 'Seção', summary: 'Um ritmo para a leitura', body: 'Um ritmo para a leitura' },
+  b5: { kind: 'text', label: 'Parágrafo', summary: 'Uma boa estrutura…', body: 'Uma boa estrutura dá ao leitor uma direção clara. Os blocos podem mudar de lugar, mas o caminho entre eles precisa continuar legível.' },
+  b6: { kind: 'quote', label: 'Citação', summary: 'A página é um espaço…', body: 'A página é um espaço que organiza o olhar antes mesmo de começar a leitura.' },
+  b7: { kind: 'code', label: 'Código', summary: 'page.blocks.map(…)', body: 'const paginas = documento.map((pagina) =>\n  pagina.blocks.map(renderizarBloco));' },
+  b8: { kind: 'text', label: 'Parágrafo', summary: 'Cada bloco encontra…', body: 'Cada bloco encontra seu lugar na sequência. Mover uma ideia para outra página pode mudar o ritmo de todo o documento.' },
 };
 
 const EXAMPLE_PAGES = [
-  { id: 'p1', title: 'Abertura', blocks: ['b1', 'b2', 'b3'] },
-  { id: 'p2', title: 'Argumento', blocks: ['b4', 'b5', 'b6'] },
-  { id: 'p3', title: 'Notas finais', blocks: ['b7', 'b8'] },
+  { id: 'p1', blocks: ['b1', 'b2', 'b3'] },
+  { id: 'p2', blocks: ['b4', 'b5', 'b6'] },
+  { id: 'p3', blocks: ['b7', 'b8'] },
 ];
 
 const pageList = document.querySelector('#page-list');
@@ -35,7 +35,7 @@ function loadPages() {
     const pageIds = new Set();
     const blockIds = new Set();
     for (const page of stored) {
-      if (!page || typeof page.id !== 'string' || typeof page.title !== 'string'
+      if (!page || typeof page.id !== 'string'
         || !Array.isArray(page.blocks) || pageIds.has(page.id)) return cloneExample();
       pageIds.add(page.id);
       for (const id of page.blocks) {
@@ -43,7 +43,9 @@ function loadPages() {
         blockIds.add(id);
       }
     }
-    return blockIds.size === Object.keys(BLOCKS).length ? stored : cloneExample();
+    return blockIds.size === Object.keys(BLOCKS).length
+      ? stored.map((page) => ({ id: page.id, blocks: [...page.blocks] }))
+      : cloneExample();
   } catch {
     return cloneExample();
   }
@@ -60,8 +62,8 @@ function node(tag, className, text) {
   return element;
 }
 
-function pageName(page, index) {
-  return `Página ${String(index + 1).padStart(2, '0')} · ${page.title}`;
+function pageName(index) {
+  return `Página ${String(index + 1).padStart(2, '0')}`;
 }
 
 let pages = loadPages();
@@ -73,6 +75,7 @@ dropMarker.setAttribute('aria-hidden', 'true');
 
 function renderSidebar() {
   const fragment = document.createDocumentFragment();
+  let ordinal = 0;
   pages.forEach((page, index) => {
     const group = node('section', 'page-group');
     group.dataset.pageId = page.id;
@@ -80,25 +83,20 @@ function renderSidebar() {
     const header = node('button', 'page-header');
     header.type = 'button';
     header.dataset.pageId = page.id;
-    header.append(node('span', 'page-number', String(index + 1).padStart(2, '0')));
-    const meta = node('span', 'page-meta');
-    meta.append(node('strong', '', page.title));
-    meta.append(node('small', '', `${page.blocks.length} ${page.blocks.length === 1 ? 'bloco' : 'blocos'}`));
-    header.append(meta, node('span', 'page-chevron', '›'));
+    header.append(node('strong', 'page-title', pageName(index)), node('span', 'page-chevron', '›'));
     group.append(header);
 
     const list = node('ol', 'block-list');
-    list.setAttribute('aria-label', `Blocos da ${pageName(page, index)}`);
+    list.setAttribute('aria-label', `Blocos da ${pageName(index)}`);
     page.blocks.forEach((id) => {
       const block = BLOCKS[id];
       const row = node('li', 'block-row');
       row.dataset.id = id;
-      row.dataset.kind = block.kind;
       row.draggable = true;
       row.tabIndex = 0;
       row.setAttribute('role', 'button');
       row.setAttribute('aria-label', `${block.label}: ${block.summary}. Arraste para mover.`);
-      row.append(node('span', 'grip', '⠿'), node('span', 'block-icon', block.icon));
+      row.append(node('span', 'block-index', String(++ordinal)));
       const copy = node('span', 'block-copy');
       copy.append(node('strong', '', block.label), node('small', '', block.summary));
       row.append(copy);
@@ -115,7 +113,7 @@ function renderSidebar() {
   destination.replaceChildren(node('option', '', 'Escolha uma página'));
   destination.firstElementChild.value = '';
   pages.forEach((page, index) => {
-    const option = node('option', '', pageName(page, index));
+    const option = node('option', '', pageName(index));
     option.value = page.id;
     destination.append(option);
   });
@@ -152,13 +150,13 @@ function renderSheets(displayPages = pages) {
     const card = node('article', 'sheet-card');
     card.dataset.pageId = page.id;
     const label = node('div', 'sheet-label');
-    label.append(node('strong', '', pageName(page, index)));
+    label.append(node('strong', '', pageName(index)));
     label.append(node('span', '', `${page.blocks.length} ${page.blocks.length === 1 ? 'bloco' : 'blocos'}`));
     card.append(label);
 
     const paper = node('div', 'sheet-paper');
     const masthead = node('div', 'paper-masthead');
-    masthead.append(node('span', '', 'ARTBOOK / DOCUMENTO'), node('span', '', page.title));
+    masthead.append(node('span', '', 'ARTBOOK / DOCUMENTO'), node('span', '', pageName(index)));
     paper.append(masthead);
     const content = node('div', 'paper-content');
     if (page.blocks.length) page.blocks.forEach((id) => content.append(paperBlock(id)));
@@ -290,7 +288,7 @@ pageList.addEventListener('drop', (event) => {
   savePages();
   renderAll();
   const index = pages.findIndex((page) => page.id === targetPage);
-  announcement.textContent = `${BLOCKS[movedId].label} movido para ${pageName(pages[index], index)}.`;
+  announcement.textContent = `${BLOCKS[movedId].label} movido para ${pageName(index)}.`;
 });
 
 pageList.addEventListener('dragend', finishDrag);
@@ -301,13 +299,13 @@ sheetGrid.addEventListener('click', (event) => {
 });
 
 document.querySelector('#add-page-button').addEventListener('click', () => {
-  const page = { id: `p${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, title: 'Nova página', blocks: [] };
+  const page = { id: `p${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, blocks: [] };
   pages.push(page);
   currentPageId = page.id;
   savePages();
   renderAll();
   showPage(page.id);
-  announcement.textContent = `${pageName(page, pages.length - 1)} adicionada.`;
+  announcement.textContent = `${pageName(pages.length - 1)} adicionada.`;
 });
 
 document.querySelector('#move-button').addEventListener('click', () => {
@@ -322,7 +320,7 @@ document.querySelector('#move-button').addEventListener('click', () => {
   renderAll();
   showPage(targetPage.id);
   const index = pages.indexOf(targetPage);
-  announcement.textContent = `${BLOCKS[selectedId].label} movido para ${pageName(targetPage, index)}.`;
+  announcement.textContent = `${BLOCKS[selectedId].label} movido para ${pageName(index)}.`;
 });
 
 document.querySelector('#reset-button').addEventListener('click', () => {
