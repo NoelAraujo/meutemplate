@@ -124,16 +124,38 @@ ROUTES=("index.html" "css/artbook.css" "css/ui.css" \
         "vendor/mathlive/mathlive.mjs" "vendor/mathlive/mathlive-static.css" \
         "vendor/sortable/sortable.esm.js" \
         "vendor/mathlive/fonts/KaTeX_Main-Regular.woff2" \
+        "vendor/cola/cola.mjs" \
         "testes/check-imports.py" "testes/check-html.py")
+
+# Content-Type esperado por extensão. O sha256 igual NÃO diz nada sobre isto:
+# um `.mjs` servido como text/plain mantém o laço abaixo verde, enquanto o
+# Chrome recusa o módulo ("Expected a JavaScript-or-Wasm module script but the
+# server responded with a MIME type of \"text/plain\"") — verificado. O MIME de
+# `.mjs` neste servidor vem do `mimetypes` do Python, não de código do projeto,
+# então conferir é a única forma de não depender da versão do interpretador.
+tipo_esperado() {
+    case "$1" in
+        *.mjs|*.js) echo 'javascript' ;;
+        *.css)      echo 'text/css' ;;
+        *.html)     echo 'text/html' ;;
+        *)          echo '' ;;
+    esac
+}
+
 for r in "${ROUTES[@]}"; do
     disk_hash=$(sha256sum "$WEB/$r" 2>/dev/null | awk '{print $1}')
     wire_hash=$(curl -s "http://127.0.0.1:$PORT/$r" | sha256sum | awk '{print $1}')
     code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/$r")
-    if [ "$code" = "200" ] && [ "$disk_hash" = "$wire_hash" ]; then
-        echo "  ok    /$r → 200, sha256 bate"
-    else
+    esperado=$(tipo_esperado "$r")
+    tipo=$(curl -sI "http://127.0.0.1:$PORT/$r" | grep -i '^Content-Type:' | tr -d '\r' | cut -d' ' -f2-)
+    if [ "$code" != "200" ] || [ "$disk_hash" != "$wire_hash" ]; then
         red "  FAIL  /$r → HTTP $code, disco=$disk_hash servido=$wire_hash"
         fail=1
+    elif [ -n "$esperado" ] && ! printf '%s' "$tipo" | grep -qi "$esperado"; then
+        red "  FAIL  /$r → Content-Type '$tipo', esperado '$esperado'"
+        fail=1
+    else
+        echo "  ok    /$r → 200, sha256 bate${esperado:+, $tipo}"
     fi
 done
 
