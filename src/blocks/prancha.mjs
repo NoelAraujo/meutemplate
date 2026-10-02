@@ -10,8 +10,8 @@
 
 import { CREDITO_PADRAO, LINGUAGEM, TIPO_BLOCO, TIPO_LINHA_PRANCHA } from '../constants.js';
 
-/** O crédito padrão do `.cls` (`\sidecaptioncredit` l.376, `\codigocredit`
- *  l.462): é este texto que o autor troca ou apaga. */
+/** O crédito padrão do `.cls` (`\sidecaptioncredit` l.367, `\codigocredit`
+ *  l.453): é este texto que o autor troca ou apaga. */
 export const PADRAO_CREDITO = CREDITO_PADRAO;
 
 /** Cria uma linha com duas células ou uma célula só. */

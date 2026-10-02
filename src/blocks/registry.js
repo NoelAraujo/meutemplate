@@ -124,7 +124,7 @@ const OPCOES_LINGUAGEM = [
 ];
 
 // ---------------------------------------------------------------------------
-// Realce de código (mesmo vocabulário de cores do listings: l.476-496)
+// Realce de código (mesmo vocabulário de cores do listings: l.467-487)
 // ---------------------------------------------------------------------------
 const PALAVRAS = {
   [LINGUAGEM.JULIA]: ['function', 'end', 'for', 'in', 'if', 'else', 'elseif', 'return', 'while', 'using', 'import', 'begin', 'let', 'local', 'global', 'const', 'struct', 'mutable', 'do', 'break', 'continue', 'module', 'true', 'false', 'nothing', 'macro', 'quote', 'try', 'catch', 'finally', 'where', '@threads', '@spawn', '@time', '@elapsed', '@btime', '@benchmark', '@views', '@inbounds', '@simd', '@assert', '@sync'],
@@ -179,7 +179,7 @@ export function realcar(linha, linguagem) {
 }
 
 /**
- * Linha de legenda na convenção do .cls (l.377-387): rótulo + travessão +
+ * Linha de legenda na convenção do .cls (l.368-378): rótulo + travessão +
  * crédito, e o texto embaixo.
  *
  * O crédito é TEXTO MARCADO: aceita `**negrito**` e, principalmente,
@@ -395,7 +395,7 @@ function toTeXDaPrancha(b) {
 // ===========================================================================
 export const blocks = {
 
-  // --- \chapterhead (l.923-927) — fora do fluxo, abre página ---------------
+  // --- \chapterhead (l.914-918) — fora do fluxo, abre página ---------------
   capitulo: {
     label: 'Cabeçalho de capítulo',
     categoria: 'abertura',
@@ -420,7 +420,7 @@ export const blocks = {
     resumo: (b) => b.dados.titulo,
   },
 
-  // --- \subheading (l.945-952) --------------------------------------------
+  // --- \subheading (l.936-943) --------------------------------------------
   secao: {
     categoria: 'texto',
     label: 'Seção',
@@ -433,7 +433,7 @@ export const blocks = {
     // base a linha de base (12,24 da entrelinha + 10,8 de vão). A régua fica a
     // 3,5pt da linha de base e o texto seguinte começa 17,35pt depois dela.
     espacos: { antes: 11, depois: 6.6 },
-    // \needspace{10\baselineskip} (l.946): o título tem de arrastar consigo
+    // \needspace{10\baselineskip} (l.937): o título tem de arrastar consigo
     // as 10 linhas seguintes, senão muda de página.
     precisaDepois: 10,
     fatias: (b, ctx) => [{
@@ -530,7 +530,7 @@ export const blocks = {
     resumo: (b) => `${String(b.dados.itens || '').split('\n').filter(Boolean).length} item(ns)`,
   },
 
-  // --- \begin{sideblock} (l.346-359) — aceita as duas colunas ------------
+  // --- \begin{sideblock} (l.337-350) — aceita as duas colunas ------------
   'nota-lateral': {
     label: 'Nota lateral',
     categoria: 'aparte',
@@ -544,7 +544,7 @@ export const blocks = {
     // MEDIDO: nota->nota = 23,7pt de linha de base (8,74 da entrelinha + 15);
     // parágrafo->nota = 15,6pt (10,44 + 5,2) -> "antes" 6pt.
     espacos: { antes: 6, depois: 15 },
-    precisaDepois: 3,          // \needspace{3\baselineskip} (l.348)
+    precisaDepois: 3,          // \needspace{3\baselineskip} (l.339)
     fatias: (b, ctx) => {
       const titulo = (b.dados.titulo || '').trim();
       const contadorMat = { prox: 0 };
@@ -568,7 +568,7 @@ export const blocks = {
     resumo: (b) => `${b.dados.titulo || ''} ${textoSimples(b.dados.corpo || '').slice(0, 40)}`.trim(),
   },
 
-  // --- \begin{pullquote} + \quoteauthor (l.306-309) -----------------------
+  // --- \begin{pullquote} + \quoteauthor (l.297-300) -----------------------
   citacao: {
     categoria: 'aparte',
     label: 'Citação destacada',
@@ -580,7 +580,7 @@ export const blocks = {
     colunaPadrao: COLUNA.NOTA,
     trocaColuna: true,
     espacos: { antes: 6, depois: 6 },
-    precisaDepois: 4,          // \needspace{4\baselineskip} (l.307)
+    precisaDepois: 4,          // \needspace{4\baselineskip} (l.298)
     fatias: (b, ctx) => [{
       tipo: TIPO_BLOCO.CITACAO, id: b.id, nome: 'Citação destacada', campoNota: 'texto',
       html: `<blockquote class="citacao"${attr(b, blocks.citacao)}>`
@@ -595,7 +595,7 @@ export const blocks = {
     resumo: (b) => textoSimples(b.dados.texto).slice(0, 50),
   },
 
-  // --- cartão de código (l.476-536) ---------------------------------------
+  // --- cartão de código (l.467-527) ---------------------------------------
   codigo: {
     categoria: 'ilustracao',
     label: 'Código',
@@ -615,7 +615,7 @@ export const blocks = {
     trocaColuna: true,
     // o .cls: before = \addvspace{6pt} + \needspace{6\baselineskip}, after 6pt
     espacos: { antes: 6, depois: 6 },
-    precisaDepois: 6,          // \needspace{6\baselineskip} (l.525)
+    precisaDepois: 6,          // \needspace{6\baselineskip} (l.516)
     fatias: (b, ctx) => {
       const linguagem = b.dados.linguagem || '';
       const linhas = String(b.dados.codigo || '').replace(/\t/g, '    ').split('\n');
@@ -639,7 +639,7 @@ export const blocks = {
     toTeX: (b) => {
       const lang = b.dados.linguagem ? `[${b.dados.linguagem}]` : '';
       const credito = creditoDe(b);
-      // O crédito "Programa N" usa o contador `codigo` do .cls (l.461), o mesmo
+      // O crédito "Programa N" usa o contador `codigo` do .cls (l.452), o mesmo
       // que o `codepage` usa: o número é dinâmico no PDF, igual ao da folha.
       const complemento = credito ? ` -- ${paraLaTeX(credito)}` : '';
       return `\\begin{codigo}${lang}\n${b.dados.codigo}\n\\end{codigo}\n`
@@ -850,7 +850,7 @@ export const blocks = {
     foraDoFluxo: true,
   },
 
-  // --- \begin{sidefigure} + \sidecaption (l.377-398) ----------------------
+  // --- \begin{sidefigure} + \sidecaption (l.368-389) ----------------------
   figura: {
     categoria: 'ilustracao',
     label: 'Figura',
@@ -865,7 +865,7 @@ export const blocks = {
     colunaPadrao: COLUNA.TEXTO,
     trocaColuna: true,
     espacos: { antes: 10, depois: 10 },
-    precisaDepois: 4,          // \needspace{4\baselineskip} (l.393)
+    precisaDepois: 4,          // \needspace{4\baselineskip} (l.384)
     fatias: (b, ctx) => {
       const rotulo = ctx.numeros.get(b.id) || 'Figura';
       const img = (b.dados.imagem || '').trim();
@@ -890,7 +890,7 @@ export const blocks = {
       // `\refstepcounter{figure}` + `\label{}`: é o que faz o número da figura
       // ser dinâmico no PDF, como é na folha. A legenda usa `\thefigure`.
       // Com crédito, usa o `\sidecaption` do .cls e redefine
-      // `\sidecaptioncredit` (l.376), que é o crédito oficial dele. Sem
+      // `\sidecaptioncredit` (l.367), que é o crédito oficial dele. Sem
       // crédito, escreve a linha à mão para não sobrar o travessão.
       const linha = credito
         ? `  \\renewcommand{\\sidecaptioncredit}{${paraLaTeX(credito)}}\n`
