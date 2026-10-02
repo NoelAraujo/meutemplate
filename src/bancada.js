@@ -64,24 +64,28 @@ function aplicar() {
   }
 
   const escuro = temaEscuro(estado);
-  $('#valor-tema').textContent = escuro ? 'Bancada escura' : 'Editorial claro';
-  elTema.setAttribute('aria-pressed', String(escuro));
-  elTema.setAttribute('aria-checked', String(escuro));
-  elTema.title = escuro
-    ? 'Voltar para a bancada clara (Editorial claro)'
-    : 'Bancada escura: chrome grafite, a folha como única coisa clara da tela';
+  const elValorTema = $('#valor-tema');
+  if (elValorTema) elValorTema.textContent = escuro ? 'Bancada escura' : 'Editorial claro';
+  elTema?.setAttribute('aria-pressed', String(escuro));
+  elTema?.setAttribute('aria-checked', String(escuro));
+  if (elTema) {
+    elTema.title = escuro
+      ? 'Voltar para a bancada clara (Editorial claro)'
+      : 'Bancada escura: chrome grafite, a folha como única coisa clara da tela';
+  }
 
   const recolhido = painelRecolhido(estado);
-  elRecolher.setAttribute('aria-expanded', String(!recolhido));
-  elAbrir.setAttribute('aria-expanded', String(!recolhido));
+  elRecolher?.setAttribute('aria-expanded', String(!recolhido));
+  elAbrir?.setAttribute('aria-expanded', String(!recolhido));
   const esquerdoRecolhido = painelEsqRecolhido(estado);
-  elRecolherEsq.setAttribute('aria-expanded', String(!esquerdoRecolhido));
-  elAbrirEsq.setAttribute('aria-expanded', String(!esquerdoRecolhido));
+  elRecolherEsq?.setAttribute('aria-expanded', String(!esquerdoRecolhido));
+  elAbrirEsq?.setAttribute('aria-expanded', String(!esquerdoRecolhido));
 
   const revista = revistaLigada(estado);
   elRevista?.setAttribute('aria-pressed', String(revista));
   elRevista?.setAttribute('aria-checked', String(revista));
-  $('#valor-revista').textContent = revista ? 'Ligado' : 'Desligado';
+  const elValorRevista = $('#valor-revista');
+  if (elValorRevista) elValorRevista.textContent = revista ? 'Ligado' : 'Desligado';
   if (elRevista) {
     elRevista.title = revista
       ? 'Modo revista ligado: páginas 1–2, 3–4 e seguintes lado a lado. '

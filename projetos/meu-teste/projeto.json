@@ -13,23 +13,6 @@
       }
     },
     {
-      "id": "b9pnlfils",
-      "tipo": "equacao",
-      "dados": {
-        "latex": "x = 3",
-        "numerada": "nao",
-        "etiqueta": ""
-      }
-    },
-    {
-      "id": "bf1l47fmn",
-      "tipo": "nota-lateral",
-      "dados": {
-        "titulo": "Observação",
-        "corpo": "Conteúdo da nota lateral."
-      }
-    },
-    {
       "id": "bd6ov7405",
       "tipo": "tabela",
       "dados": {
@@ -68,6 +51,15 @@
       }
     },
     {
+      "id": "b9pnlfils",
+      "tipo": "equacao",
+      "dados": {
+        "latex": "x = 3",
+        "numerada": "nao",
+        "etiqueta": ""
+      }
+    },
+    {
       "id": "b6roxm8q4",
       "tipo": "figura",
       "dados": {
@@ -85,6 +77,13 @@
         "numero": "",
         "prefixo": "",
         "titulo": "Novo capítulo"
+      }
+    },
+    {
+      "id": "b7x8l4k40",
+      "tipo": "secao",
+      "dados": {
+        "titulo": "Nova seção"
       }
     },
     {
@@ -121,10 +120,11 @@
       }
     },
     {
-      "id": "b7x8l4k40",
-      "tipo": "secao",
+      "id": "bf1l47fmn",
+      "tipo": "nota-lateral",
       "dados": {
-        "titulo": "Nova seção"
+        "titulo": "Observação",
+        "corpo": "Conteúdo da nota lateral."
       }
     },
     {

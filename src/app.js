@@ -28,7 +28,7 @@ import { criarPaleta } from './ui/palette.js';
 import { criarListasDeBlocos } from './ui/listas.js';
 import { criarInspetor } from './ui/inspetor.js';
 import { criarInserterInline } from './ui/inserter-inline.js';
-import { COLUNA, CLASSE_CSS } from './constants.js';
+import { COLUNA, CLASSE_CSS, TIPO_BLOCO } from './constants.js';
 import { esc } from './esc.js';
 import { gerarBib, gerarTeX, referenciasCitadas } from './exportar.js';
 import { inicializarPersistencia, agendarAutoSalvar, idProjetoAberto, avisoRapido } from './ui/persistencia.mjs';
@@ -145,7 +145,7 @@ function renderizar({ inspetor = false, ordemTemporaria = null } = {}) {
   try {
     st.doc.blocks.forEach(normalizarPrancha);
     st.doc.blocks.forEach((bloco) => {
-      if (bloco.tipo === 'tabela' && typeof bloco.dados.tabela === 'string') {
+      if (bloco.tipo === TIPO_BLOCO.TABELA && typeof bloco.dados.tabela === 'string') {
         bloco.dados.tabela = modeloDaTabela(bloco.dados.tabela);
       }
     });
@@ -299,7 +299,7 @@ function colherNotas(paginas) {
  */
 function desenharPainelReferencias() {
   const painel = $('#painel-referencias');
-  const total = st.doc.blocks.filter((b) => b.tipo === 'referencia').length;
+  const total = st.doc.blocks.filter((b) => b.tipo === TIPO_BLOCO.REFERENCIA).length;
   painel.hidden = total === 0;
   if (!total) return;
   $('#refs-todas').checked = !!st.doc.nocite;
@@ -420,7 +420,7 @@ elPaginas.addEventListener('click', (e) => {
   if (!botao || botao.disabled) return;
   const id = botao.closest('.tabela')?.dataset.id;
   const bloco = st.blocoPorId(id);
-  if (!bloco || bloco.tipo !== 'tabela') return;
+  if (!bloco || bloco.tipo !== TIPO_BLOCO.TABELA) return;
   const resultado = executarAcaoDaTabela(bloco.dados.tabela, botao.dataset.tabelaAct,
     celulaTabela?.id === id ? celulaTabela : null);
   if (!resultado) return;
@@ -443,7 +443,7 @@ elPaginas.addEventListener('click', (e) => {
   }
   const id = botao.closest('.prancha-editor')?.dataset.id;
   const b = st.blocoPorId(id);
-  if (!b || b.tipo !== 'prancha') return;
+  if (!b || b.tipo !== TIPO_BLOCO.PRANCHA) return;
   const linhas = b.dados.linhas;
   const indice = linhas.findIndex((linha) => linha.id === botao.dataset.linha);
   const acao = botao.dataset.pranchaAct;
@@ -542,7 +542,7 @@ elPaginas.addEventListener('change', (e) => {
   if (!campo) return;
   const id = campo.closest('.prancha-editor')?.dataset.id;
   const b = st.blocoPorId(id);
-  if (!b || b.tipo !== 'prancha') return;
+  if (!b || b.tipo !== TIPO_BLOCO.PRANCHA) return;
   st.checkpoint();
   st.updateDados(id, campo.dataset.pranchaKey, campo.value);
   st.selecionar(id);
@@ -703,8 +703,8 @@ inserterInline = criarInserterInline({
     renderizar({ inspetor: true });
     const bloco = elPaginas.querySelector(`[data-id="${id}"][data-nome]`);
     if (bloco) rolarAteBloco(bloco, 'auto');
-    if (tipo === 'equacao') { editorMat.abrirBloco(id); return; }
-    const campo = (tipo === 'nota-lateral'
+    if (tipo === TIPO_BLOCO.EQUACAO) { editorMat.abrirBloco(id); return; }
+    const campo = (tipo === TIPO_BLOCO.NOTA_LATERAL
       ? elPaginas.querySelector(`[data-id="${id}"][data-campo="corpo"][contenteditable="true"]`)
       : null) || elPaginas.querySelector(`[data-id="${id}"][data-campo][contenteditable="true"]`);
     if (campo) {

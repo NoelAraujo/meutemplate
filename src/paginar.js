@@ -25,7 +25,7 @@
 
 import { palavras, htmlDePalavras, analisar } from './inline.js';
 import { chavesCitadas, desambiguar, entradaABNT, chaveDeOrdem } from './bibliografia.js';
-import { CLASSE_CSS, COLUNA, MEDICAO } from './constants.js';
+import { CLASSE_CSS, COLUNA, MEDICAO, TIPO_BLOCO } from './constants.js';
 
 const PX_POR_MM = MEDICAO.PX_POR_MM;
 
@@ -316,7 +316,7 @@ function textosDoDocumento(blocks) {
     if (typeof v === 'string') textos.push(v);
     else if (v && typeof v === 'object') Object.values(v).forEach(visitar);
   };
-  for (const b of blocks) if (b.tipo !== 'referencia') visitar(b.dados);
+  for (const b of blocks) if (b.tipo !== TIPO_BLOCO.REFERENCIA) visitar(b.dados);
   return textos;
 }
 
@@ -427,7 +427,7 @@ function numerarBlocos(doc) {
  */
 function montarCitacoes(doc) {
   const todasAsRefs = doc.blocks
-    .filter((b) => b.tipo === 'referencia')
+    .filter((b) => b.tipo === TIPO_BLOCO.REFERENCIA)
     .map((b) => ({ ...b.dados, id: b.id }));
   const citadas = new Set(chavesCitadas(textosDoDocumento(doc.blocks)));
   // `\nocite{*}` (o botão "listar todas"): entra tudo, citado ou não.
@@ -451,7 +451,7 @@ function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas, citac
   const capitulos = [];
   let atual = { cabecalho: null, nota: [], texto: [] };
   for (const b of doc.blocks) {
-    if (b.tipo === 'capitulo') {
+    if (b.tipo === TIPO_BLOCO.CAPITULO) {
       if (atual.cabecalho || atual.nota.length || atual.texto.length) capitulos.push(atual);
       // O cabeçalho já vira HTML pronto: a página de Referências usa o mesmo
       // caminho, com um título que não é bloco.
@@ -478,7 +478,7 @@ function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas, citac
       const itens = palavras(pedacos);
       return fatiaDePalavras({
         base: {
-          tipo: 'paragrafo', id: r.id, nome: 'Referência',
+          tipo: TIPO_BLOCO.PARAGRAFO, id: r.id, nome: 'Referência',
           atributos: ` data-id="${r.id}" data-nome="Referência" data-campo="detalhes"`,
           classe: 'par', campoNota: 'detalhes', ctx: ctxRef,
         },

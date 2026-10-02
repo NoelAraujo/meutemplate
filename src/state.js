@@ -90,7 +90,10 @@ export function addBlock(tipo, dados, coluna) {
 }
 
 /** Insere no fluxo na posição indicada, com o mesmo histórico de addBlock. */
-export function insertBlockAt(indice, tipo, dados, coluna) {
+export function insertBlockAt(indiceOuParams, tipoArg, dadosArg, colunaArg) {
+  const { indice, tipo, dados, coluna } = (typeof indiceOuParams === 'object' && indiceOuParams !== null)
+    ? indiceOuParams
+    : { indice: indiceOuParams, tipo: tipoArg, dados: dadosArg, coluna: colunaArg };
   checkpoint();
   const id = novoId();
   const bloco = { id, tipo, dados: dados || {} };

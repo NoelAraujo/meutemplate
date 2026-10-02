@@ -391,7 +391,7 @@ export const blocks = {
     colunaPadrao: COLUNA.TEXTO,
     espacos: { antes: 0, depois: 0 },
     fatias: (b, ctx) => [{
-      tipo: 'capitulo', id: b.id, nome: 'Cabeçalho de capítulo',
+      tipo: TIPO_BLOCO.CAPITULO, id: b.id, nome: 'Cabeçalho de capítulo',
       html: `<header class="capitulo"${attr(b, blocks.capitulo)}>`
         + `<span class="num"${editavel(b, 'numero')}>${esc(ctx.numeros.get(b.id) || b.dados.numero || '')}</span>`
         + `<span class="tit"${editavel(b, 'titulo')}>`
@@ -420,7 +420,7 @@ export const blocks = {
     // as 10 linhas seguintes, senão muda de página.
     precisaDepois: 10,
     fatias: (b, ctx) => [{
-      tipo: 'secao', id: b.id, nome: 'Seção',
+      tipo: TIPO_BLOCO.SECAO, id: b.id, nome: 'Seção',
       html: `<header class="secao"${attr(b, blocks.secao)}>`
         + `<span class="num">${esc(ctx.numeros.get(b.id) || '')}</span>`
         + `<span class="tit"${editavel(b, 'titulo')}>`
@@ -455,7 +455,7 @@ export const blocks = {
         const itens = palavras(pedacos);
         return fatiaDePalavras({
           base: {
-            tipo: 'paragrafo', id: b.id, nome: 'Parágrafo',
+            tipo: TIPO_BLOCO.PARAGRAFO, id: b.id, nome: 'Parágrafo',
             atributos: `${attr(b, blocks.paragrafo)}${editavel(b, 'texto')}`,
             classe: ctx.literal ? 'par par-literal' : 'par',
             campoNota: 'texto', ctx: meio(ctx, b, 'texto'),
@@ -496,7 +496,7 @@ export const blocks = {
       if (!itens.length) itens.push({ html: '', notas: [] });
       return [fatiaDeItens({
         base: {
-          tipo: 'lista', id: b.id, nome: 'Lista',
+          tipo: TIPO_BLOCO.LISTA, id: b.id, nome: 'Lista',
           atributos: `${attr(b, blocks.lista)}${editavel(b, 'itens')}`,
           campoNota: 'itens',
           ordenada: b.dados.marcada === 'nao',
@@ -538,7 +538,7 @@ export const blocks = {
         return `<p${classe}>${html(pedacos, contexto)}</p>`;
       }).join('');
       return [{
-        tipo: 'nota-lateral', id: b.id, nome: 'Nota lateral',
+        tipo: TIPO_BLOCO.NOTA_LATERAL, id: b.id, nome: 'Nota lateral',
         atributos: attr(b, blocks['nota-lateral']), campoNota: 'corpo',
         html: `<aside class="nota-lateral"${attr(b, blocks['nota-lateral'])}>`
           + (titulo ? `<div class="titulo"${editavel(b, 'titulo')}>${esc(titulo)}</div>` : '')
@@ -565,7 +565,7 @@ export const blocks = {
     espacos: { antes: 6, depois: 6 },
     precisaDepois: 4,          // \needspace{4\baselineskip} (l.307)
     fatias: (b, ctx) => [{
-      tipo: 'citacao', id: b.id, nome: 'Citação destacada', campoNota: 'texto',
+      tipo: TIPO_BLOCO.CITACAO, id: b.id, nome: 'Citação destacada', campoNota: 'texto',
       html: `<blockquote class="citacao"${attr(b, blocks.citacao)}>`
         + `<div class="texto"${editavel(b, 'texto')}>`
         + `${comMarcas(b.dados.texto, ctx, b, 'texto')}</div>`
@@ -607,7 +607,7 @@ export const blocks = {
       const realcadas = linhas.map((l) => (linguagem ? realcar(l, linguagem) : esc(l)));
       return [fatiaDeLinhas({
         base: {
-          tipo: 'codigo', id: b.id, nome: 'Código',
+          tipo: TIPO_BLOCO.CODIGO, id: b.id, nome: 'Código',
           atributos: attr(b, blocks.codigo),
           editavel: editavel(b, 'codigo'),
           campoNota: 'codigo',
@@ -656,7 +656,7 @@ export const blocks = {
     fatias: (b, ctx) => {
       const tex = String(b.dados.latex || '').trim();
       return [{
-        tipo: 'equacao', id: b.id, nome: 'Equação',
+        tipo: TIPO_BLOCO.EQUACAO, id: b.id, nome: 'Equação',
         html: htmlMatematica(tex, {
           exibicao: true,
           bloco: true,
@@ -705,7 +705,7 @@ export const blocks = {
     foraDaGrade: true,
     espacos: { antes: 0, depois: 0 },
     fatias: (b, ctx) => [{
-      tipo: 'prancha', id: b.id, nome: 'Prancha',
+      tipo: TIPO_BLOCO.PRANCHA, id: b.id, nome: 'Prancha',
       html: '',                    // não é desenhada em coluna: é página inteira
       prancha: {
         escuro: b.dados.tema !== 'claro',
@@ -759,7 +759,7 @@ export const blocks = {
         + '<button type="button" data-tabela-act="remover-coluna" title="Remover coluna da célula selecionada" aria-label="Remover coluna"'
         + (colunas > 1 ? '' : ' disabled') + '>✕</button></span></div>';
       return [{
-        tipo: 'tabela', id: b.id, nome: 'Tabela',
+        tipo: TIPO_BLOCO.TABELA, id: b.id, nome: 'Tabela',
         html: `<figure class="tabela"${attr(b, blocks.tabela)}>${acoes}`
           + grade + `${legenda}</figure>`,
         notas: [], fatiar: null,
@@ -817,12 +817,12 @@ export const blocks = {
     label: 'Figura',
     fields: [
       { key: 'imagem', label: 'Imagem', tipo: 'arquivo', dica: 'escolha uma imagem do computador' },
-      { key: 'legenda', label: 'Legenda', tipo: 'area', inline: true },
-      { key: 'credito', label: 'Crédito', tipo: 'texto',
+      { key: 'legenda', label: 'Legenda', tipo: TIPO_CAMPO.AREA, inline: true },
+      { key: 'credito', label: 'Crédito', tipo: TIPO_CAMPO.TEXTO,
         dica: 'aceita \\citeonline{chave} — ex.: Adaptado de \\citeonline{backus1978}. Vazio: sai sem crédito' },
       CAMPO_ETIQUETA,
     ],
-    defaults: { imagem: '', legenda: 'O que o desenho mostra.', credito: 'Autoria Própria', etiqueta: '' },
+    defaults: { imagem: '', legenda: 'O que o desenho mostra.', credito: CREDITO_PADRAO, etiqueta: '' },
     colunaPadrao: COLUNA.TEXTO,
     trocaColuna: true,
     espacos: { antes: 10, depois: 10 },
@@ -837,7 +837,7 @@ export const blocks = {
         .map((p) => comMarcas(p, ctx, b, 'legenda'))
         .join(ctx.literal ? '\n' : ' ');
       return [{
-        tipo: 'figura', id: b.id, nome: 'Figura', campoNota: 'legenda',
+        tipo: TIPO_BLOCO.FIGURA, id: b.id, nome: 'Figura', campoNota: 'legenda',
         html: `<figure class="figura"${attr(b, blocks.figura)}>${dentro}`
           + legendaHTML(b, ctx, esc(rotulo), legenda)
           + '</figure>',

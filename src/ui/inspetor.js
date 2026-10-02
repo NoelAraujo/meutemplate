@@ -21,7 +21,7 @@
 
 import * as st from '../state.js';
 import { blocks } from '../blocks/registry.js';
-import { COLUNA } from '../constants.js';
+import { COLUNA, DATA_ATTR, TIPO_BLOCO } from '../constants.js';
 import { esc } from '../esc.js';
 import { GRUPOS_ABERTOS_PADRAO, agruparEmSecoes } from './grupos.js';
 import { ACOES_INLINE, calcularEstatisticasTexto, htmlEstatisticas, htmlBarraSintaxe } from './inspetor-stats.mjs';
@@ -93,7 +93,7 @@ export function criarInspetor({ elInspetor, paginas, rotulos, agendar, redesenha
   function atualizarEstatisticas() {
     const b = st.blocoPorId(st.selecao);
     const cartao = elInspetor.querySelector('.inspetor-stats');
-    if (cartao && b && (b.tipo === 'paragrafo' || b.tipo === 'citacao')) {
+    if (cartao && b && (b.tipo === TIPO_BLOCO.PARAGRAFO || b.tipo === TIPO_BLOCO.CITACAO)) {
       cartao.outerHTML = htmlEstatisticas(calcularEstatisticasTexto(b.dados.texto));
     }
   }
@@ -173,7 +173,7 @@ export function criarInspetor({ elInspetor, paginas, rotulos, agendar, redesenha
     // Campos com `inline: true` são editados na própria folha: aqui não aparecem,
     // para não existirem dois lugares dizendo a mesma coisa.
     const campos = def.fields.filter((f) => !f.inline);
-    const temInline = def.fields.some((f) => f.inline) || b.tipo === 'prancha';
+    const temInline = def.fields.some((f) => f.inline) || b.tipo === TIPO_BLOCO.PRANCHA;
     let html = `<p class="vazio"><b>${esc(def.label)}</b></p>`;
 
     if (temInline) {
@@ -182,10 +182,10 @@ export function criarInspetor({ elInspetor, paginas, rotulos, agendar, redesenha
           + 'Enter começa outro parágrafo.')
         + '</div>';
     }
-    if (b.tipo === 'paragrafo' || b.tipo === 'citacao') {
+    if (b.tipo === TIPO_BLOCO.PARAGRAFO || b.tipo === TIPO_BLOCO.CITACAO) {
       html += htmlEstatisticas(calcularEstatisticasTexto(b.dados.texto));
     }
-    if (b.tipo === 'referencia') {
+    if (b.tipo === TIPO_BLOCO.REFERENCIA) {
       html += '<div class="ajuda" style="margin-bottom:8px">A entrada só aparece na página de '
         + 'Referências se alguém a citar no texto com <code>\\cite{' + esc(b.dados.chave || 'chave')
         + '}</code>.</div>';
@@ -202,7 +202,7 @@ export function criarInspetor({ elInspetor, paginas, rotulos, agendar, redesenha
     for (const f of campos) itens.push({ chave: f.key, html: campoHTML(f, b.dados[f.key] ?? '') });
 
     html += agruparEmSecoes(itens, abertos);
-    const textoComAtalhos = b.tipo === 'paragrafo' || b.tipo === 'citacao' || b.tipo === 'nota-lateral';
+    const textoComAtalhos = b.tipo === TIPO_BLOCO.PARAGRAFO || b.tipo === TIPO_BLOCO.CITACAO || b.tipo === TIPO_BLOCO.NOTA_LATERAL;
     if (textoComAtalhos) {
       html += htmlBarraSintaxe();
     }
@@ -210,7 +210,7 @@ export function criarInspetor({ elInspetor, paginas, rotulos, agendar, redesenha
     // das seções, no fim.
     if (!textoComAtalhos) html += ajudaInline();
     elInspetor.innerHTML = html;
-    if (b.tipo === 'figura' && b.dados.imagem) carregarMetadadosImagem(b.dados.imagem, versao);
+    if (b.tipo === TIPO_BLOCO.FIGURA && b.dados.imagem) carregarMetadadosImagem(b.dados.imagem, versao);
   }
 
   function aoEditarCampo(e) {
@@ -257,7 +257,7 @@ export function criarInspetor({ elInspetor, paginas, rotulos, agendar, redesenha
         ? range.startContainer.parentElement : range?.startContainer;
       const campo = inicio?.closest?.('[data-campo][contenteditable="true"]');
       if (!acao || !campo || !paginas.contains(campo) || campo.dataset.id !== st.selecao
-          || !campo.contains(range.endContainer) || campo.hasAttribute('data-tex')) return;
+          || !campo.contains(range.endContainer) || campo.hasAttribute(DATA_ATTR.TEX)) return;
 
       const prefixo = document.createTextNode(acao.prefixo);
       const sufixo = document.createTextNode(acao.sufixo);

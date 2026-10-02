@@ -22,24 +22,6 @@
       }
     },
     {
-      "id": "bfvwp7v8s",
-      "tipo": "figura",
-      "dados": {
-        "imagem": "imagens/a1ea9894dc2614ec3f8e869c.png",
-        "legenda": "O que o desenho mostra.",
-        "credito": "Autoria Própria",
-        "etiqueta": ""
-      }
-    },
-    {
-      "id": "bf1l47fmn",
-      "tipo": "nota-lateral",
-      "dados": {
-        "titulo": "Observação",
-        "corpo": "Conteúdo da nota lateral."
-      }
-    },
-    {
       "id": "bd6ov7405",
       "tipo": "tabela",
       "dados": {
@@ -98,6 +80,13 @@
       }
     },
     {
+      "id": "b7x8l4k40",
+      "tipo": "secao",
+      "dados": {
+        "titulo": "Nova seção"
+      }
+    },
+    {
       "id": "b2m6ydue7",
       "tipo": "capitulo",
       "dados": {
@@ -131,10 +120,11 @@
       }
     },
     {
-      "id": "b7x8l4k40",
-      "tipo": "secao",
+      "id": "bf1l47fmn",
+      "tipo": "nota-lateral",
       "dados": {
-        "titulo": "Nova seção"
+        "titulo": "Observação",
+        "corpo": "Conteúdo da nota lateral."
       }
     },
     {

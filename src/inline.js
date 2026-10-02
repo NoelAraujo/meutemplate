@@ -49,7 +49,7 @@ const DELIMITADORES = [
 
 import { htmlMatematica } from './matematica.js';
 import { RE_CITACAO, textoDaCitacaoMultipla } from './bibliografia.js';
-import { COLUNA } from './constants.js';
+import { COLUNA, TIPO_BLOCO } from './constants.js';
 import { esc } from './esc.js';
 
 /**
@@ -166,7 +166,7 @@ function varrer(txt, marcas, saida, contador, contadorMat, prof) {
 function textoDaReferencia(rotulo, eq, rotulos) {
   const alvo = rotulos?.get(rotulo);
   if (!alvo) return '??';                       // mesma promessa do LaTeX
-  if (eq || alvo.tipo === 'equacao') return `(${alvo.numero})`;
+  if (eq || alvo.tipo === TIPO_BLOCO.EQUACAO) return `(${alvo.numero})`;
   return `${alvo.nome} ${alvo.numero}`;
 }
 

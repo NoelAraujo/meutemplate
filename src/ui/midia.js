@@ -6,6 +6,8 @@
 // Frentes 1.3 e 1.4 do UX-UI-CHECKLIST.
 // ============================================================================
 
+import { CREDITO_PADRAO, TIPO_BLOCO } from '../constants.js';
+
 /**
  * Acha o índice onde o novo bloco de imagem deve ser inserido:
  * logo após o bloco selecionado atualmente, ou no final da lista.
@@ -24,7 +26,7 @@ export function criarDadosFigura(caminhoImagem, legenda = 'O que o desenho mostr
   return {
     imagem: caminhoImagem,
     legenda,
-    credito: 'Autoria Própria',
+    credito: CREDITO_PADRAO,
     etiqueta: '',
   };
 }
@@ -79,7 +81,7 @@ export function inicializarMidia({
       const blocoAtual = selecao ? st.blocoPorId(selecao) : null;
 
       // Se já estiver com um bloco Figura selecionado e vazio, preenche ele
-      if (blocoAtual && blocoAtual.tipo === 'figura' && !blocoAtual.dados.imagem) {
+      if (blocoAtual && blocoAtual.tipo === TIPO_BLOCO.FIGURA && !blocoAtual.dados.imagem) {
         st.checkpoint();
         st.updateDados(blocoAtual.id, 'imagem', caminho);
         renderizar({ inspetor: true });
@@ -89,7 +91,7 @@ export function inicializarMidia({
 
       // Senão, insere um novo bloco Figura logo após o selecionado
       const indice = indiceInsercao(st.doc.blocks, selecao);
-      const novoId = st.insertBlockAt(indice, 'figura', criarDadosFigura(caminho));
+      const novoId = st.insertBlockAt(indice, TIPO_BLOCO.FIGURA, criarDadosFigura(caminho));
       renderizar({ inspetor: true });
 
       const elNovo = document.querySelector(`[data-id="${novoId}"]`);
@@ -148,7 +150,7 @@ export function inicializarMidia({
       // Se soltou em cima de um bloco Figura existente, atualiza ele
       const alvoFigura = e.target.closest('.figura');
       const idAlvo = alvoFigura?.dataset.id;
-      if (idAlvo && st.blocoPorId(idAlvo)?.tipo === 'figura') {
+      if (idAlvo && st.blocoPorId(idAlvo)?.tipo === TIPO_BLOCO.FIGURA) {
         st.checkpoint();
         st.updateDados(idAlvo, 'imagem', caminho);
         st.selecionar(idAlvo);
@@ -161,7 +163,7 @@ export function inicializarMidia({
       const blocoMaisProximo = e.target.closest('[data-id]');
       const idProximo = blocoMaisProximo?.dataset.id || st.selecao;
       const indice = indiceInsercao(st.doc.blocks, idProximo);
-      const novoId = st.insertBlockAt(indice, 'figura', criarDadosFigura(caminho));
+      const novoId = st.insertBlockAt(indice, TIPO_BLOCO.FIGURA, criarDadosFigura(caminho));
       renderizar({ inspetor: true });
 
       const elNovo = document.querySelector(`[data-id="${novoId}"]`);

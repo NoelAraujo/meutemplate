@@ -15,7 +15,7 @@
 
 import { blocks } from './blocks/registry.js';
 import { bibtexDe, chavesCitadas, chaveDeOrdem } from './bibliografia.js';
-import { COLUNA } from './constants.js';
+import { COLUNA, TIPO_BLOCO } from './constants.js';
 
 /**
  * Referências que entram na lista, na ordem alfabética da ABNT: as citadas e,
@@ -23,10 +23,10 @@ import { COLUNA } from './constants.js';
  */
 export function referenciasCitadas(doc) {
   const refs = doc.blocks
-    .filter((b) => b.tipo === 'referencia')
+    .filter((b) => b.tipo === TIPO_BLOCO.REFERENCIA)
     .map((b) => ({ ...b.dados, id: b.id }));
   const citadas = new Set(chavesCitadas(doc.blocks
-    .filter((b) => b.tipo !== 'referencia')
+    .filter((b) => b.tipo !== TIPO_BLOCO.REFERENCIA)
     .flatMap((b) => Object.values(b.dados).filter((v) => typeof v === 'string'))));
   return refs
     .filter((r) => doc.nocite || citadas.has(String(r.chave || '').trim()))
@@ -40,8 +40,8 @@ export function gerarBib(doc) {
 
 /** Preâmbulo: a classe e os pacotes que o corpo vai exigir. */
 function preambulo(doc) {
-  const temTabela = doc.blocks.some((b) => b.tipo === 'tabela');
-  const temListrada = doc.blocks.some((b) => b.tipo === 'tabela' && b.dados.listrada);
+  const temTabela = doc.blocks.some((b) => b.tipo === TIPO_BLOCO.TABELA);
+  const temListrada = doc.blocks.some((b) => b.tipo === TIPO_BLOCO.TABELA && b.dados.listrada);
   return '% Gerado pelo editor web/ do projeto. Compila com artbook.cls.\n'
     + '\\documentclass{artbook}\n'
     + (temTabela ? '\\usepackage{array}\n\\usepackage{seqsplit}\n' : '')
@@ -69,7 +69,7 @@ function corpo(doc, ctx) {
     if (!def) continue;
     // Capítulo e o que está fora da grade fecham o capítulo corrente e saem
     // sozinhos, sem coluna.
-    if (b.tipo === 'capitulo') {
+    if (b.tipo === TIPO_BLOCO.CAPITULO) {
       fecharCapitulo();
       partes.push(def.toTeX(b, ctx), '');
       capitulo = { nota: [], texto: [] };
@@ -103,7 +103,7 @@ function rodapeDeReferencias(doc) {
  * aqui permite exportar uma prancha isolada sem criar uma folha em branco.
  */
 function descargaDePranchas(doc) {
-  if (!doc.blocks.some((b) => b.tipo === 'prancha')) return '';
+  if (!doc.blocks.some((b) => b.tipo === TIPO_BLOCO.PRANCHA)) return '';
   return '\n\\clearpage\n\\makeatletter\n'
     + '\\ifx\\prancha@pendentes\\@empty\\else\n'
     + '  \\global\\prancha@emitindotrue\n'

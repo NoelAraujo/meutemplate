@@ -11,13 +11,13 @@
 // ============================================================================
 
 /** Valores de `data-tema` no `<html>`. */
-export const TEMA = { CLARO: 'claro', ESCURO: 'escuro' };
+export const TEMA = Object.freeze({ CLARO: 'claro', ESCURO: 'escuro' });
 
 /** Valores de `data-painel` no `<html>`. */
-export const PAINEL = { ABERTO: 'aberto', RECOLHIDO: 'recolhido' };
+export const PAINEL = Object.freeze({ ABERTO: 'aberto', RECOLHIDO: 'recolhido' });
 
 /** Valores de `data-revista` no `<html>`. */
-export const REVISTA = { SIM: 'sim', NAO: 'nao' };
+export const REVISTA = Object.freeze({ SIM: 'sim', NAO: 'nao' });
 
 /** Chave do `localStorage`. Versionada: mudou a forma, muda a chave. */
 export const CHAVE_BANCADA = 'artbook-bancada-v1';
@@ -139,6 +139,3 @@ export function letraDoBloco(rotulo) {
   return texto ? [...texto][0].toUpperCase() : '';
 }
 
-Object.freeze(TEMA);
-Object.freeze(PAINEL);
-Object.freeze(REVISTA);

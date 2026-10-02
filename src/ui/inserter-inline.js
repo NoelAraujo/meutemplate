@@ -5,7 +5,10 @@ import { blocks } from '../blocks/registry.js';
 const TIPOS_RAPIDOS = ['paragrafo', 'secao', 'codigo', 'equacao', 'figura', 'nota-lateral'];
 
 /** Encontra uma borda de bloco na coluna sob o ponteiro. */
-export function bordaDeInsercao(paginas, x, y, blocos) {
+export function bordaDeInsercao(paginasOuParams, xArg, yArg, blocosArg) {
+  const { paginas, x, y, blocos } = (typeof paginasOuParams === 'object' && paginasOuParams !== null && !('nodeType' in paginasOuParams))
+    ? paginasOuParams
+    : { paginas: paginasOuParams, x: xArg, y: yArg, blocos: blocosArg };
   const alvo = document.elementFromPoint(x, y);
   const papel = alvo?.closest?.('.papel');
   if (!papel || !paginas.contains(papel)) return null;
@@ -101,7 +104,7 @@ export function criarInserterInline({ paginas, area, blocos, aoAdicionar }) {
     if (!menu.hidden) return;
     if (guia.contains(evento.target)) return;
     if (!paginas.contains(evento.target)) { fechar(); return; }
-    const candidata = bordaDeInsercao(paginas, evento.clientX, evento.clientY, blocos());
+    const candidata = bordaDeInsercao({ paginas, x: evento.clientX, y: evento.clientY, blocos: blocos() });
     if (candidata) mostrar(candidata);
     else fechar();
   });

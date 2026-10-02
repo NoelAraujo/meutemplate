@@ -30,7 +30,7 @@
 
 import * as st from './state.js';
 import { atualizarCelulaDaTabela } from './blocks/tabela.mjs';
-import { CAMPO_UMA_LINHA, CAMPO_TEXTO_CRU, CAMPO_NOTAS } from './constants.js';
+import { CAMPO_UMA_LINHA, CAMPO_TEXTO_CRU, CAMPO_NOTAS, DATA_ATTR, CLASSE_CSS } from './constants.js';
 
 /** Campos em que Enter confirma, inclusive células de tabela (linhas usam os botões). */
 const UMA_LINHA = new Set(CAMPO_UMA_LINHA);
@@ -53,7 +53,7 @@ export function paraMarcacao(raiz, notas, literal = false) {
   // Equação: o LaTeX está no data-tex; descer no HTML do MathLive devolveria
   // uma sopa de spans. Na raiz (uma fatia que É a equação) volta o LaTeX puro;
   // como filho, volta com os cifrões que a marcação usa.
-  if (raiz.hasAttribute?.('data-tex')) return raiz.dataset.tex || '';
+  if (raiz.hasAttribute?.(DATA_ATTR.TEX)) return raiz.dataset.tex || '';
   let saida = '';
   for (const filho of raiz.childNodes) {
     if (filho.nodeType === 3) {                       // texto
@@ -62,19 +62,19 @@ export function paraMarcacao(raiz, notas, literal = false) {
     }
     if (filho.nodeType !== 1) continue;               // comentário, etc.
     // Citação e referência: a fonte está no data-*, não no texto renderizado.
-    if (filho.hasAttribute('data-cite')) {
-      const chaves = filho.getAttribute('data-cite');
-      saida += filho.hasAttribute('data-citeonline') ? `\\citeonline{${chaves}}` : `\\cite{${chaves}}`;
+    if (filho.hasAttribute(DATA_ATTR.CITE)) {
+      const chaves = filho.getAttribute(DATA_ATTR.CITE);
+      saida += filho.hasAttribute(DATA_ATTR.CITEONLINE) ? `\\citeonline{${chaves}}` : `\\cite{${chaves}}`;
       continue;
     }
-    if (filho.hasAttribute('data-ref')) {
-      const alvo = filho.getAttribute('data-ref');
-      saida += filho.hasAttribute('data-refeq') ? `\\eqref{${alvo}}` : `\\ref{${alvo}}`;
+    if (filho.hasAttribute(DATA_ATTR.REF)) {
+      const alvo = filho.getAttribute(DATA_ATTR.REF);
+      saida += filho.hasAttribute(DATA_ATTR.REFEQ) ? `\\eqref{${alvo}}` : `\\ref{${alvo}}`;
       continue;
     }
-    if (filho.hasAttribute('data-tex')) {
+    if (filho.hasAttribute(DATA_ATTR.TEX)) {
       const tex = filho.dataset.tex || '';
-      const exibicao = filho.classList.contains('mat-bloco') || filho.classList.contains('mat-exibicao');
+      const exibicao = filho.classList.contains(CLASSE_CSS.MAT_BLOCO) || filho.classList.contains(CLASSE_CSS.MAT_EXIBICAO);
       saida += exibicao ? `$$${tex}$$` : `$${tex}$`;
       continue;
     }
@@ -349,7 +349,7 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar }) {
   // --- eventos -------------------------------------------------------------
   paginas.addEventListener('focusin', (e) => {
     const el = e.target.closest?.('[data-campo]');
-    if (!el || el.hasAttribute('data-tex')) return;   // equação: outro editor
+    if (!el || el.hasAttribute(DATA_ATTR.TEX)) return;   // equação: outro editor
     ativo = { el, id: el.dataset.id, campo: el.dataset.campo, mudou: false };
     // Código: o realce de sintaxe atrapalha a digitação (o `<span>` do realce
     // captura a tecla). Troca pelo texto puro; o realce volta no redesenho.
@@ -362,7 +362,7 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar }) {
 
   paginas.addEventListener('input', (e) => {
     const el = e.target.closest?.('[data-campo]');
-    if (!el || el.hasAttribute('data-tex')) return;
+    if (!el || el.hasAttribute(DATA_ATTR.TEX)) return;
     if (!ativo || ativo.el !== el) ativo = { el, id: el.dataset.id, campo: el.dataset.campo, mudou: false };
     if (!ativo.mudou) { st.checkpoint(); ativo.mudou = true; }   // um desfazer por sessão
     aplicar(el);
@@ -374,7 +374,7 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar }) {
   // precisamos saber para ONDE o foco foi antes de decidir redesenhar.
   paginas.addEventListener('focusout', (e) => {
     const el = e.target.closest?.('[data-campo]');
-    if (!el || redesenhando || el.hasAttribute('data-tex')) return;
+    if (!el || redesenhando || el.hasAttribute(DATA_ATTR.TEX)) return;
     aplicar(el);
     clearTimeout(timer);
     // Passou de um campo da folha para outro: redesenhar AGORA destruiria o
@@ -394,7 +394,7 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar }) {
 
   paginas.addEventListener('keydown', (e) => {
     const el = e.target.closest?.('[data-campo]');
-    if (!el || el.hasAttribute('data-tex')) return;
+    if (!el || el.hasAttribute(DATA_ATTR.TEX)) return;
     const campo = el.dataset.campo;
     if (e.key === 'Escape') { e.preventDefault(); el.blur(); return; }
     if (e.key !== 'Enter') return;

@@ -8,26 +8,28 @@
 // MathLive -> HTMLElement, indisponível fora do navegador).
 // ============================================================================
 
+import { CREDITO_PADRAO, LINGUAGEM, TIPO_BLOCO, TIPO_LINHA_PRANCHA } from '../constants.js';
+
 /** O crédito padrão do `.cls` (`\sidecaptioncredit` l.376, `\codigocredit`
  *  l.462): é este texto que o autor troca ou apaga. */
-export const PADRAO_CREDITO = 'Autoria Própria';
+export const PADRAO_CREDITO = CREDITO_PADRAO;
 
 /** Cria uma linha com duas células ou uma célula só. */
 export function novaLinhaPrancha(tipo = 'par') {
   return {
     id: 'l' + Math.random().toString(36).slice(2, 10),
-    figura: tipo === 'codigo' ? null : {
+    figura: tipo === TIPO_LINHA_PRANCHA.CODIGO ? null : {
       imagem: '', figuraLargura: '1', legendaFigura: '', credito: PADRAO_CREDITO,
     },
-    codigo: tipo === 'figura' ? null : {
-      linguagem: 'Julia', codigo: '', creditoPrograma: PADRAO_CREDITO,
+    codigo: tipo === TIPO_LINHA_PRANCHA.FIGURA ? null : {
+      linguagem: LINGUAGEM.JULIA, codigo: '', creditoPrograma: PADRAO_CREDITO,
     },
   };
 }
 
 /** Documentos salvos antes da edição por linhas continuam editáveis. */
 export function normalizarPrancha(b) {
-  if (b.tipo !== 'prancha' || Array.isArray(b.dados.linhas)) return b;
+  if (b.tipo !== TIPO_BLOCO.PRANCHA || Array.isArray(b.dados.linhas)) return b;
   const d = b.dados;
   const temCodigoAntigo = !!String(d.codigo || '').trim();
   const linha = novaLinhaPrancha(temCodigoAntigo ? 'par' : 'figura');

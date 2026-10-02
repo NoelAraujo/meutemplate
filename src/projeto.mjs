@@ -16,10 +16,11 @@
 // ============================================================================
 
 import { normalizarPrancha } from './blocks/prancha.mjs';
+import { COLUNA, TIPO_BLOCO } from './constants.js';
 
 export const VERSAO_ATUAL = 2;
 
-const COLUNAS_VALIDAS = new Set(['texto', 'nota']);
+const COLUNAS_VALIDAS = new Set([COLUNA.TEXTO, COLUNA.NOTA]);
 
 /** Projeto serializado a partir do documento aberto. Não muta o documento. */
 export function serializar(doc) {
@@ -63,8 +64,8 @@ function errosDeCaminho(caminho, onde) {
 
 /** Campos de imagem de um bloco, com rótulo para a mensagem de erro. */
 function camposDeImagem(b) {
-  if (b.tipo === 'figura') return [[b.dados?.imagem, `bloco ${b.id ?? '?'} (figura): imagem`]];
-  if (b.tipo === 'prancha') {
+  if (b.tipo === TIPO_BLOCO.FIGURA) return [[b.dados?.imagem, `bloco ${b.id ?? '?'} (figura): imagem`]];
+  if (b.tipo === TIPO_BLOCO.PRANCHA) {
     return (Array.isArray(b.dados?.linhas) ? b.dados.linhas : []).flatMap((l) => (
       l?.figura ? [[l.figura.imagem, `bloco ${b.id ?? '?'} (prancha, linha ${l.id}): imagem`]] : []
     ));
@@ -145,7 +146,7 @@ export function migrar(projeto, registry) {
   // pré-linhas) perderia a migração. Também cobre projetos que já tinham
   // `versao` mas foram salvos por um caminho que não passava por ela.
   for (const b of Array.isArray(p.blocks) ? p.blocks : []) {
-    if (b && b.tipo === 'prancha' && !Array.isArray(b.dados?.linhas)) {
+    if (b && b.tipo === TIPO_BLOCO.PRANCHA && !Array.isArray(b.dados?.linhas)) {
       normalizarPrancha(b);
       alteracoes.push(`${b.id}: prancha normalizada para o formato de linhas`);
     }

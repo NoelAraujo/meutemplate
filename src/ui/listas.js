@@ -23,6 +23,7 @@ import Sortable from '../../vendor/sortable/sortable.esm.js';
 import * as st from '../state.js';
 import { blocks } from '../blocks/registry.js';
 import { esc } from '../esc.js';
+import { TIPO_BLOCO } from '../constants.js';
 import { agruparPorPagina, idParaPaginas } from './paginas-dos-blocos.mjs';
 
 /**
@@ -70,7 +71,7 @@ export function criarListasDeBlocos({
     const frag = document.createDocumentFragment();
     let ordem = 0;
     for (const grupo of grupos) {
-      const linhas = grupo.ids.map((id) => linhaDeBloco(porId.get(id), ++ordem, ctx, citadas));
+      const linhas = grupo.ids.map((id) => linhaDeBloco({ b: porId.get(id), ordem: ++ordem, ctx, citadas }));
       frag.appendChild(grupoDePagina(grupo.pagina, linhas));
     }
     elLista.appendChild(frag);
@@ -78,7 +79,7 @@ export function criarListasDeBlocos({
 
     elListaRefs.innerHTML = '';
     const fragRefs = document.createDocumentFragment();
-    deFora.forEach((b, i) => fragRefs.appendChild(linhaDeBloco(b, i + 1, ctx, citadas)));
+    deFora.forEach((b, i) => fragRefs.appendChild(linhaDeBloco({ b, ordem: i + 1, ctx, citadas })));
     elListaRefs.appendChild(fragRefs);
   }
 
@@ -106,14 +107,14 @@ export function criarListasDeBlocos({
   }
 
   /** Uma linha da lista de blocos (serve para as duas listas). */
-  function linhaDeBloco(b, ordem, ctx, citadas) {
+  function linhaDeBloco({ b, ordem, ctx, citadas }) {
     const def = blocks[b.tipo];
     let resumo = '';
     try { resumo = def.resumo ? def.resumo(b, ctx) : ''; } catch { resumo = ''; }
     // Na linha de uma referência, diga se ela está citada: sem citação, a entrada
     // NÃO aparece na página de Referências.
     let marca = '';
-    if (b.tipo === 'referencia') {
+    if (b.tipo === TIPO_BLOCO.REFERENCIA) {
       const citada = citadas.has(String(b.dados.chave || '').trim());
       marca = citada
         ? '<span class="marca marca-citada" title="Citada: entra na página de Referências">citada</span>'

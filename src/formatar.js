@@ -27,6 +27,8 @@
 //    a barra emite um `input` no campo — o mesmo caminho de quando se digita.
 // ============================================================================
 
+import { DATA_ATTR, CLASSE_CSS } from './constants.js';
+
 /**
  * Cada formato e a tag que o representa.
  *
@@ -38,7 +40,7 @@ const FORMATOS = {
   italic:    { tag: 'em' },
   underline: { tag: 'u' },
   strike:    { tag: 's' },
-  keyterm:   { tag: 'span', classe: 'keyterm' },
+  keyterm:   { tag: 'span', classe: CLASSE_CSS.KEYTERM },
   code:      { tag: 'code' },
 };
 
@@ -174,7 +176,7 @@ export function criarBarraDeFormato({ paginas, area }) {
     if (no.nodeType === Node.TEXT_NODE) no = no.parentElement;
     const campo = no?.closest?.('[data-campo]');
     // Equação e citação/referência não são texto editável à mão.
-    if (!campo || campo.hasAttribute('data-tex')) return null;
+    if (!campo || campo.hasAttribute(DATA_ATTR.TEX)) return null;
     return campo;
   }
 
