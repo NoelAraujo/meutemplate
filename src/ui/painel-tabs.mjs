@@ -4,16 +4,14 @@
 //
 //   3.1 Abas no topo do painel: Estrutura (lista reordenável, 100% da altura)
 //                                  Inserir (catálogo por categoria).
-//   3.2 Badge de página na lista: cada linha ganha `pág. X` discreto; clicar
-//       rola a folha até o bloco (scroll suave via retângulos).
+//   3.2 Página na lista: hoje são os cabeçalhos de página do agrupamento
+//       feito por ui/listas.js (as funções puras daqui seguem exportadas).
 //   3.3 Gaveta de Referências ABNT: <details> dentro da aba Estrutura,
 //       reusando o #painel-referencias que o app.js já mantém.
 //
 // SATÉLITE, zero alteração no `app.js`:
 //   * a paleta, a lista e o painel de refs já existem no DOM. As abas apenas
 //     reorganizam a propriedade deles (mostram/ocultam via `[hidden]`);
-//   * o mapeamento `id -> pagina` sai de `window.__artbook.paginas`, que o
-//     app.js já expõe para depuração. Mesmo consumidor do `comparar.py`;
 //   * as categorias de blocos vêm de `blocks/paletaPorCategoria()` — reuso
 //     direto, sem duplicar a fonte da verdade.
 //
@@ -28,41 +26,9 @@
 // Funções puras (testáveis sem DOM).
 // ---------------------------------------------------------------------------
 
-/**
- * Mapa `id -> primeira pagina (1-based)` em que cada bloco aparece.
- *
- * Cada fatia guarda `base.id` (o id do bloco original). A primeira ocorrência
- * numa página é a que vale: se o bloco foi cortado, a primeira página é a que
- * tem o `<span data-id>` mais próximo do topo. Cobertura: colunas nota + texto,
- * todas as páginas (inclusive pranchas, que não usam colunas mas expõem o
- * `data-id` no HTML que o paginador monta).
- *
- * @param {Array<object>} paginas paginas - saída de `src/paginar.js`
- * @returns {Map<string, number>}
- */
-export function idParaPaginas(paginas) {
-  const mapa = new Map();
-  if (!Array.isArray(paginas)) return mapa;
-  for (let i = 0; i < paginas.length; i += 1) {
-    const p = paginas[i];
-    const numero = p.numero || (i + 1);
-    // Coluna nota + coluna texto.
-    for (const coluna of [p.nota, p.texto]) {
-      if (!coluna) continue;
-      for (const item of coluna.itens || []) {
-        const id = item?.f?.base?.id;
-        if (id && !mapa.has(id)) mapa.set(id, numero);
-      }
-    }
-    // Pranchas: o HTML delas é montado em `desenharFolhas` mas já traz
-    // `data-id` por linha/célula. Como ainda não há `pag.prancha.id` no
-    // resultado, mantemos o id do bloco-base na lista de fólios do paginador.
-    if (p.prancha && p.prancha.origemId) {
-      if (!mapa.has(p.prancha.origemId)) mapa.set(p.prancha.origemId, numero);
-    }
-  }
-  return mapa;
-}
+// `idParaPaginas` mora em `paginas-dos-blocos.mjs` (a lista de blocos agrupa
+// por página com ele); reexportado aqui para quem já importava deste módulo.
+export { idParaPaginas } from './paginas-dos-blocos.mjs';
 
 /**
  * Versão DOM: pega o NÓ `<section class="papel" data-id="...">` mais próximo de
@@ -110,8 +76,6 @@ const SEL_PALETA       = '#paleta';
 const SEL_LISTA        = '#lista-blocos';
 const SEL_PAINEL_ESQ   = '.painel-esq';
 const SEL_REFS_PAINEL  = '#painel-referencias';
-const SEL_PAGINAS      = '#paginas';
-const SEL_AREA         = '.area';
 const ABA_INSERIR      = 'inserir';
 const ABA_ESTRUTURA    = 'estrutura';
 const CHAVE_ABA        = 'artbook.aba-painel-esq';
@@ -212,54 +176,8 @@ export function criarPainelTabs({ raiz = typeof document !== 'undefined' ? docum
   aplicarAba(abaInicial);
 
   // ---- Badge de página (3.2) -------------------------------------------
-
-  const moLista = new MutationObserver(() => repintar());
-  moLista.observe(elLista, { childList: true });
-
-  let ultimaPaginaTotal = -1;
-  function repintar() {
-    const paginas = (typeof window !== 'undefined' && window.__artbook?.paginas) || null;
-    if (!paginas || !paginas.length) return;
-    if (paginas.length === ultimaPaginaTotal) {
-      // Mesmo total — re-aperta as badges para cobrir o caso de reordenar
-      // sem mudar o número de páginas (raro, mas barato).
-    }
-    ultimaPaginaTotal = paginas.length;
-    const mapa = idParaPaginas(paginas);
-    for (const li of elLista.querySelectorAll('li[data-id]')) {
-      const badge = rotuloBadge(mapa, li.dataset.id);
-      let slot = li.querySelector('.painel-badge-pag');
-      if (!badge) {
-        slot?.remove();
-        continue;
-      }
-      if (!slot) {
-        slot = document.createElement('span');
-        slot.className = 'painel-badge-pag';
-        slot.title = 'Ir para esta página';
-        // Encaixa à direita, junto da <span class="ord">. Coloca antes do
-        // contêiner de ações para o hover delas não cobrir o badge.
-        li.insertBefore(slot, li.querySelector('.acoes') || null);
-      }
-      slot.textContent = badge;
-    }
-  }
-
-  // Clique na badge (delegação): rola até a página mapeada.
-  elLista.addEventListener('click', (ev) => {
-    const badge = ev.target.closest('.painel-badge-pag');
-    if (!badge) return;
-    ev.stopPropagation();
-    const li = badge.closest('li[data-id]');
-    if (!li) return;
-    const paginas = window.__artbook?.paginas;
-    const mapa = paginas ? idParaPaginas(paginas) : null;
-    const n = mapa?.get(li.dataset.id);
-    if (!n) return;
-    const secao = secaoPorPagina(document.querySelector(SEL_PAGINAS), n);
-    const area = document.querySelector(SEL_AREA);
-    if (secao && area) rolarFolhaPara(area, secao);
-  });
+  // Substituída pelos cabeçalhos de página da própria lista (ui/listas.js
+  // agrupa os blocos por página, e clicar no cabeçalho rola até a folha).
 
   // ---- Gaveta de Referências (3.3) -------------------------------------
 
@@ -283,24 +201,9 @@ export function criarPainelTabs({ raiz = typeof document !== 'undefined' ? docum
     });
   }
 
-  // Re-aperta quando o paginador roda (`window.__artbook` muda).
-  const moArtbook = new MutationObserver(repintar);
-  if (typeof document !== 'undefined') {
-    // Repinta quando o `__artbook` realmente muda (curto-circuito por total já
-    // cobre o caso comum: o paginador expõe um novo objeto a cada renderizar).
-    moArtbook.observe(document.documentElement, { childList: true, subtree: true });
-  }
-  // E re-pinta uma vez no boot (o app.js pode já ter publicado um __artbook).
-  queueMicrotask(repintar);
-
   return {
     tabsEl: tabs,
     gavetaEl: gaveta,
-    repintar,
-    destruir() {
-      moLista.disconnect();
-      moArtbook.disconnect();
-    },
   };
 }
 

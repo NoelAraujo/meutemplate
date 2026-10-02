@@ -67,6 +67,8 @@ const estadoDaTela = {
   notas: new Map(),
   /** etiqueta -> { tipo, nome, numero }: as etiquetas `\label{}` do documento. */
   rotulos: new Map(),
+  /** As páginas do último desenho completo: a lista de blocos agrupa por elas. */
+  paginas: [],
 };
 
 /** Célula escolhida; os botões de estrutura atuam nessa posição. */
@@ -172,6 +174,7 @@ function renderizar({ inspetor = false, ordemTemporaria = null } = {}) {
   desenharFolhas(resultado.paginas);
   marcarCelulasTabela();
   if (previa) return;
+  estadoDaTela.paginas = resultado.paginas;
   desenharPainelReferencias();
   // O painel de equação aponta para um nó que acabou de ser trocado: reancora
   // (ou fecha, se a equação sumiu) em vez de deixar a caixa apontando para o
@@ -365,10 +368,12 @@ const listas = criarListasDeBlocos({
   elLista,
   elListaRefs,
   numeros: () => estadoDaTela.numeros,
+  paginas: () => estadoDaTela.paginas,
   referenciasCitadas: () => referenciasCitadas(st.doc),
   redesenhar: (opts) => renderizar(opts),
   previsualizarOrdem: (ids) => renderizar({ ordemTemporaria: ids }),
   destacar: (id) => destacarNaFolha(id),
+  irParaPagina: (numero) => rolarAtePagina(numero),
 });
 
 // Clicar num bloco dentro da folha também seleciona. Dentro de um trecho
@@ -579,6 +584,15 @@ function rolarAteBloco(el, comportamento = 'smooth') {
   const a = elArea.getBoundingClientRect();
   const alvo = elArea.scrollTop + (r.top - a.top) + r.height / 2 - a.height / 2;
   elArea.scrollTo({ top: Math.max(0, alvo), behavior: comportamento });
+}
+
+/** Rola a área do papel até o topo da folha `numero` (cabeçalho da lista). */
+function rolarAtePagina(numero) {
+  const folha = elPaginas.querySelector(`.papel[data-pagina="${numero}"]`);
+  if (!folha) return;
+  const r = folha.getBoundingClientRect();
+  const a = elArea.getBoundingClientRect();
+  elArea.scrollTo({ top: Math.max(0, elArea.scrollTop + r.top - a.top - 20), behavior: 'smooth' });
 }
 
 /**

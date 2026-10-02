@@ -259,7 +259,7 @@ textarea { resize: vertical; min-height: 4.5em; line-height: 1.45; }
 
 /* Lista de blocos, na ordem do livro. */
 .lista-blocos { list-style: none; margin: 0; padding: 0; }
-.lista-blocos li {
+.lista-blocos li[data-id] {
   position: relative;
   display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 6px;
   align-items: center;
@@ -268,22 +268,35 @@ textarea { resize: vertical; min-height: 4.5em; line-height: 1.45; }
   cursor: grab; font-size: 12.5px; color: var(--ui-texto);
   user-select: none;
 }
-.lista-blocos li:hover { background: var(--ui-painel-2); }
-.lista-blocos li:active { cursor: grabbing; }
+.lista-blocos li[data-id]:hover { background: var(--ui-painel-2); }
+.lista-blocos li[data-id]:active { cursor: grabbing; }
 
 /* Estados do arrasto (SortableJS). */
-.lista-blocos li.arrastando-fantasma { opacity: .35; background: var(--ui-acento-fraco); }
-.lista-blocos li.arrastando { background: var(--ui-acento-fraco); border-color: var(--ui-acento); }
-.lista-blocos li.arrastando-ativo { box-shadow: var(--ui-sombra-alta); }
+.lista-blocos li[data-id].arrastando-fantasma { opacity: .35; background: var(--ui-acento-fraco); }
+.lista-blocos li[data-id].arrastando { background: var(--ui-acento-fraco); border-color: var(--ui-acento); }
+.lista-blocos li[data-id].arrastando-ativo { box-shadow: var(--ui-sombra-alta); }
+/* O clone que segue o ponteiro mora no <body> (`fallbackOnBody`), fora da
+   `.lista-blocos`: sem regra própria ele saía cru, com as ações à mostra. */
+li.sortable-fallback {
+  display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 6px;
+  align-items: center; padding: 0 6px; list-style: none;
+  color: var(--ui-texto); background: var(--ui-painel);
+  border: 1px solid var(--ui-acento); border-radius: var(--ui-raio);
+  box-shadow: var(--ui-sombra-alta); font-size: 12.5px;
+}
+li.sortable-fallback .ord { color: var(--ui-acento); font-size: 10px; font-weight: 700; text-align: right; }
+li.sortable-fallback .rot { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+li.sortable-fallback .rot span { color: var(--ui-suave); }
+li.sortable-fallback .acoes, li.sortable-fallback .marca { display: none; }
 /* Realce do bloco selecionado: CONTORNO de acento com o NÚMERO aceso, sem
    fundo. Nada de `box-shadow: inset` — o inset herda a curva do canto e a
    barra sai torta (era o defeito do desenho anterior). */
-.lista-blocos li[aria-selected="true"] {
+.lista-blocos li[data-id][aria-selected="true"] {
   background: transparent;
   border-color: var(--ui-acento);
   box-shadow: var(--ui-sombra);
 }
-.lista-blocos li[aria-selected="true"] .ord {
+.lista-blocos li[data-id][aria-selected="true"] .ord {
   color: var(--ui-acento); font-weight: 700;
 }
 .lista-blocos .ord { color: var(--ui-suave); font-size: 10px; text-align: right;
@@ -310,7 +323,7 @@ textarea { resize: vertical; min-height: 4.5em; line-height: 1.45; }
    rolagem e piscada. Com quatro botões de 20px ela ocupa os ~90px da direita
    numa linha de 219px, e o meio fica livre. Um quinto botão exige conferir. */
 .lista-blocos .acoes button { width: 20px; min-width: 20px; padding: 0; font-size: 11px; }
-.lista-blocos li:hover .acoes { visibility: visible; }
+.lista-blocos li[data-id]:hover .acoes { visibility: visible; }
 /* Só os BOTÕES são alvo de clique. A faixa continua `pointer-events: none`, e o
    `auto` volta em cada botão: sem isto a faixa (que cresce para a esquerda,
    sobre a linha) engolia o clique do MEIO da linha — o teste de arrasto, o de
@@ -320,6 +333,34 @@ textarea { resize: vertical; min-height: 4.5em; line-height: 1.45; }
   min-height: 20px; height: 20px; line-height: 1.2;
   background: var(--ui-painel); box-shadow: var(--ui-sombra);
 }
+
+/* Lista do fluxo agrupada por página (ui/listas.js). As páginas são do
+   paginador: o grupo diz onde cada bloco COMEÇA, e arrastar um bloco para o
+   grupo de outra página só muda a ordem dele no livro. */
+.pagina-grupo {
+  margin-bottom: 6px; padding: 2px 4px 4px;
+  border: 1px solid transparent; border-radius: calc(var(--ui-raio) + 3px);
+  transition: background .15s, border-color .15s;
+}
+/* A página do bloco selecionado. */
+.pagina-grupo.pagina-atual {
+  background: color-mix(in srgb, var(--ui-painel-2) 60%, transparent);
+  border-color: var(--ui-linha);
+}
+/* Onde o bloco arrastado vai cair. */
+.pagina-grupo.pagina-alvo { background: var(--ui-acento-fraco); border-color: var(--ui-acento); }
+.pagina-cabecalho {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  min-height: 0; padding: 5px 6px 6px;
+  color: var(--ui-texto); background: transparent; border: 0; box-shadow: none;
+  font-size: 11.5px; font-weight: 700; text-align: left;
+}
+.pagina-cabecalho:hover { color: var(--ui-acento); background: transparent; }
+.pagina-alvo .pagina-cabecalho { color: var(--ui-acento); }
+.pagina-titulo { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pagina-seta { color: var(--ui-suave); font-size: 15px; line-height: 1; }
+/* `min-height`: a página que perdeu o único bloco no arrasto ainda recebe a soltura. */
+.pagina-blocos { list-style: none; min-height: 6px; margin: 0; padding: 0 0 0 12px; }
 
 /* Caixinha das referências (na barra da esquerda). */
 .refs { margin-top: 14px; border-top: 1px solid var(--ui-linha); padding-top: 8px; }
@@ -893,28 +934,6 @@ textarea { resize: vertical; min-height: 4.5em; line-height: 1.45; }
 /* Conteúdo das abas: o JS aplica `.hidden` (`display:none`) no que não
    pertence à aba ativa. Mantém `display` original nos estados visíveis. */
 .painel-tab-conteudo[hidden] { display: none !important; }
-
-/* Badge de página na linha do bloco (Frente 3.2). Discreto, fica à direita
-   antes das ações para não cobrir nada. */
-.painel-badge-pag {
-  display: inline-flex; align-items: center;
-  height: 18px;
-  padding: 0 6px;
-  margin-right: 2px;
-  font: 700 10px/1 'TeX Gyre Heros', sans-serif;
-  letter-spacing: .03em;
-  color: var(--ui-suave);
-  background: var(--ui-painel-2);
-  border: 1px solid var(--ui-linha);
-  border-radius: 9px;
-  cursor: pointer;
-  user-select: none;
-}
-.painel-badge-pag:hover {
-  background: var(--ui-acento-fraco);
-  border-color: var(--ui-acento);
-  color: var(--ui-acento);
-}
 
 /* Gaveta de Referências ABNT (Frente 3.3). O `<details>` envelopa o
    #painel-referencias que o app.js mantém. O sumário fica parecido com um

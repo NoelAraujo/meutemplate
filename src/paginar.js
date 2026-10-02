@@ -456,7 +456,7 @@ function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas, citac
       // O cabeçalho já vira HTML pronto: a página de Referências usa o mesmo
       // caminho, com um título que não é bloco.
       atual = {
-        cabecalho: { html: registry.capitulo.fatias(b, ctx)[0].html },
+        cabecalho: { html: registry.capitulo.fatias(b, ctx)[0].html, id: b.id },
         nota: [],
         texto: [],
       };
@@ -567,7 +567,8 @@ function distribuirColuna({ fatias, largura, capPrimeira, M, registry, avisos })
           // Abre a página do cabeçalho de capítulo, para ele não se perder.
           saidas.push({ itens: [], rodape: [], notas: [], usado: 0 });
         }
-        pag.pranchaDepois = f.prancha;
+        // O id do bloco vai junto: a lista de blocos agrupa por página por ele.
+        pag.pranchaDepois = { ...f.prancha, origemId: f.base?.id ?? f.id };
         i += 1;
         break;
       }
@@ -680,7 +681,7 @@ function montarPaginas({ capitulos, M, registry, avisos }) {
       // dela — é o mesmo motivo pelo qual o `.cls` não cria página vazia.
       if (!tp.itens.length && !nota.itens.length && !nota.rodape?.length && !cabecalho) continue;
       iNota += 1;
-      paginas.push({ capitulo: cabecalho, nota, texto: tp });
+      paginas.push({ capitulo: cabecalho, capituloId: cabecalho ? cap.cabecalho.id : undefined, nota, texto: tp });
       primeira = false;
     }
     while (iNota < colunas.nota.length) {
