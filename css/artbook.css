@@ -736,6 +736,37 @@ span[contenteditable]:empty { display: inline-block; min-width: 1px; min-height:
 .prancha-editor { width: 100%; }
 .prancha-editor > .prancha-titulo { text-align: center; position: relative; }
 .prancha-linhas { display: flex; flex-direction: column; gap: 18pt; }
+/* ---------------------------------------------------------------------------
+   Modelos da prancha (os mockups de figura)
+   A MESMA grade do .cls: 12 colunas, vão de 4mm entre células da linha e 18pt
+   entre linhas (`\prancha@vao` e `\pranchalinhasep`). Nos modelos de grade cada
+   figura é um slot com o `grid-column: span n` que o registry escreve inline;
+   nos de colunas, cada coluna é uma pilha independente (é o que o mosaico
+   precisa e a grade de linhas do .cls não sabe fazer).
+   --------------------------------------------------------------------------- */
+.prancha-grade { display: flex; flex-direction: column; gap: 18pt; }
+.prancha-grade-linha {
+  display: grid; grid-template-columns: repeat(12, 1fr);
+  column-gap: 4mm; align-items: start;
+}
+.prancha-grade .prancha-slot { min-width: 0; }
+.prancha-colunas { display: flex; gap: 4mm; align-items: flex-start; }
+.prancha-coluna {
+  min-width: 0; display: flex; flex-direction: column; gap: 18pt;
+}
+/* A figura na dobra: a imagem inteira entra com o DOBRO da mancha e a página
+   mostra só a sua metade — a ímpar a esquerda, a par a direita. É o mesmo
+   recorte que o `trim`+`clip` do .tex faz no PDF. */
+.prancha-dobra-celula { width: 100%; }
+.prancha-dobra { width: 100%; overflow: hidden; }
+.prancha-dobra img { display: block; width: 200%; max-width: none; height: auto; }
+.prancha-dobra-direita img { margin-left: -100%; }
+.prancha-modelo-aviso {
+  margin: 0 0 10pt; padding: 4pt 6pt;
+  border: var(--fio) solid var(--mustard);
+  color: var(--notegray); font-size: var(--nota); line-height: 1.35;
+}
+.papel-prancha-escura .prancha-modelo-aviso { color: var(--pc-text); }
 .prancha-linha {
   width: 100%; display: grid;
   grid-template-columns: 46% 50%;

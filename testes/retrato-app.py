@@ -25,6 +25,7 @@ Uso:
     python3 web/testes/retrato-app.py --conferir-mathlive
     python3 web/testes/retrato-app.py --conferir-zoom
     python3 web/testes/retrato-app.py --conferir-prancha
+    python3 web/testes/retrato-app.py --conferir-modelos
 
 Sai com código 1 se algum painel divergir, se uma asserção falhar, ou se houver
 erro de console.
@@ -834,6 +835,138 @@ def conferir_prancha_celulas(porta: int) -> list[str]:
     return problemas
 
 
+def png_de_duas_cores(caminho: Path, largura: int = 900, altura: int = 300) -> None:
+    """Escreve um PNG com a metade esquerda vermelha e a direita azul.
+
+    Serve à conferência da dobra: cada página tem de mostrar UMA cor só. Sai à
+    mão (zlib + struct) para o teste não depender de Pillow — o projeto já exige
+    playwright, mas não uma biblioteca de imagem.
+    """
+    import struct
+    import zlib
+
+    def bloco(tipo: bytes, dados: bytes) -> bytes:
+        corpo = tipo + dados
+        return struct.pack('>I', len(dados)) + corpo + struct.pack('>I', zlib.crc32(corpo) & 0xffffffff)
+
+    ihdr = struct.pack('>IIBBBBB', largura, altura, 8, 2, 0, 0, 0)
+    linhas = b''
+    for _ in range(altura):
+        linhas += b'\x00' + bytes((220, 30, 30)) * (largura // 2) + bytes((30, 60, 220)) * (largura - largura // 2)
+    caminho.write_bytes(b'\x89PNG\r\n\x1a\n' + bloco(b'IHDR', ihdr)
+                        + bloco(b'IDAT', zlib.compress(linhas)) + bloco(b'IEND', b''))
+
+
+def conferir_modelos(porta: int) -> list[str]:
+    """Confere os mockups da prancha: o seletor, a grade de cada modelo e a dobra.
+
+    O retrato compara `innerHTML` e seria cego a isto: qual modelo está escolhido
+    é estado do `app.js`, e a dobra depende de geometria (a imagem entra com o
+    DOBRO da mancha e cada página mostra a sua metade). Aqui se mede no navegador
+    de verdade, com a mesma imagem de prova que o `.tex` usa.
+    """
+    import tempfile
+
+    from playwright.sync_api import sync_playwright
+
+    chrome = os.environ.get('CHROME', '/usr/bin/chromium-browser')
+    problemas: list[str] = []
+    with tempfile.TemporaryDirectory() as tmp:
+        imagem = Path(tmp) / 'dobra.png'
+        png_de_duas_cores(imagem)
+        with sync_playwright() as p:
+            navegador = p.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
+            pg = navegador.new_page(viewport={'width': 1500, 'height': 1200})
+            eventos: list[str] = []
+            pg.on('pageerror', lambda e: eventos.append(f'pageerror: {e}'))
+            pg.on('console', lambda m: eventos.append(f'console.{m.type}: {m.text}')
+                  if m.type == 'error' else None)
+
+            pg.goto(f'http://127.0.0.1:{porta}/', wait_until='networkidle')
+            pg.evaluate('localStorage.clear()')
+            pg.reload(wait_until='networkidle')
+            carregar_exemplo(pg)
+            inserir_prancha(pg)
+            pg.set_input_files('#paginas input[data-prancha-upload$=".figura.imagem"]', str(imagem))
+            pg.wait_for_timeout(1200)
+            if not pg.evaluate("() => !!document.querySelector('#paginas .prancha-figura img')"):
+                problemas.append('a imagem da prancha não chegou à folha')
+
+            def troca(modelo: str) -> None:
+                pg.click(f'#inspetor button[data-modelo="{modelo}"]')
+                pg.wait_for_timeout(700)
+
+            def grade() -> str:
+                return pg.evaluate(
+                    "() => [...document.querySelectorAll('#paginas .prancha-grade-linha')]"
+                    ".map((l) => [...l.children].map((s) => s.style.gridColumn).join('|')).join(',')")
+
+            def colunas() -> str:
+                return pg.evaluate(
+                    "() => [...document.querySelectorAll('#paginas .prancha-coluna')]"
+                    ".map((c) => c.style.flex.split(' ')[0] + ':' + c.children.length).join(',')")
+
+            modelos = pg.eval_on_selector_all('#inspetor button[data-modelo]',
+                                              'els => els.map((e) => e.dataset.modelo)')
+            if len(modelos) < 10:
+                problemas.append(f'o inspetor não mostrou a página de mockups: {modelos}')
+            if pg.evaluate("() => document.querySelector('#inspetor button[data-modelo=\"livre\"]')"
+                           ".getAttribute('aria-pressed')") != 'true':
+                problemas.append('o modelo Livre não aparece marcado no inspetor')
+
+            # Uma figura só: destaque-2 tem de mostrar 12 e o resto vazio.
+            troca('destaque-2')
+            if grade() != 'span 12':
+                problemas.append(f'destaque-2 com 1 figura devia ter só a célula 12: {grade()}')
+            pg.click('#paginas [data-prancha-act="adicionar-figura"]')
+            pg.wait_for_timeout(300)
+            pg.click('#paginas [data-prancha-act="adicionar-figura"]')
+            pg.wait_for_timeout(300)
+            troca('destaque-2')
+            if grade() != 'span 12,span 6|span 6':
+                problemas.append(f'destaque-2 com 3 figuras: {grade()}')
+            troca('grade-2x2')
+            if grade() != 'span 6|span 6,span 6':
+                problemas.append(f'grade-2x2 com 3 figuras não inventa slot vazio: {grade()}')
+            troca('mosaico')
+            if colunas() != '8:1,4:2':
+                problemas.append(f'mosaico devia pôr 1 figura à esquerda e 2 à direita: {colunas()}')
+            troca('unica')
+            if 'desenha 1 figura' not in pg.evaluate(
+                    "() => document.querySelector('#inspetor').textContent"):
+                problemas.append('o inspetor não avisou que sobram figuras para o modelo')
+
+            # --- a dobra ---------------------------------------------------------
+            troca('dobra')
+            if pg.eval_on_selector_all('#paginas .papel-prancha', 'els => els.length') != 2:
+                problemas.append('a figura na dobra não virou duas páginas')
+            metades = pg.evaluate("""() => ['esquerda', 'direita'].map((lado) => {
+                const caixa = document.querySelector(`#paginas .prancha-dobra-${lado}`);
+                if (!caixa) return null;
+                const r = caixa.getBoundingClientRect();
+                const i = caixa.querySelector('img').getBoundingClientRect();
+                return { largura: Math.round(r.width), esquerda: Math.round(i.left - r.left),
+                         img: Math.round(i.width) };
+            })""")
+            if None in metades:
+                problemas.append('faltou uma das metades da dobra na folha')
+            elif metades[0]['esquerda'] != 0 or metades[1]['esquerda'] != -metades[0]['largura']:
+                problemas.append(f'as metades da dobra não se deslocam como o trim do .tex: {metades}')
+            elif metades[0]['img'] != 2 * metades[0]['largura']:
+                problemas.append(f'a imagem da dobra devia entrar com o dobro da mancha: {metades}')
+            pg.click('#paginas .prancha-dobra-celula .prancha-celula')
+            pg.wait_for_timeout(400)
+            if 'não desenha legendas' not in pg.evaluate(
+                    "() => document.querySelector('#inspetor').textContent"):
+                problemas.append('o painel da célula não avisou que o mockup não desenha legenda')
+            navegador.close()
+
+    for evento in eventos:
+        problemas.append(f'evento inesperado nos modelos: {evento}')
+    print('retrato-app.py: modelos da prancha conferidos — grade, colunas, aviso e dobra (2 páginas).')
+    return problemas
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description='Retrato estrutural do editor.')
     ap.add_argument('--porta', type=int, default=8802)
@@ -849,15 +982,17 @@ def main() -> int:
                     help='mede se "Encaixar" preenche a largura útil da área de trabalho')
     ap.add_argument('--conferir-prancha', action='store_true',
                     help='clica nas células da prancha e exige o painel certo no inspetor')
+    ap.add_argument('--conferir-modelos', action='store_true',
+                    help='troca os mockups da prancha e mede a grade, o aviso e a figura na dobra')
     ap.add_argument('--conferir-trilhos', action='store_true',
                     help='mede a folga e o centro do rótulo nos dois trilhos recolhidos')
     args = ap.parse_args()
 
     if not (args.salvar or args.comparar or args.conferir_revista
             or args.conferir_mathlive or args.conferir_zoom or args.conferir_prancha
-            or args.conferir_trilhos):
+            or args.conferir_modelos or args.conferir_trilhos):
         ap.error('use --salvar, --comparar, --conferir-revista, --conferir-mathlive, '
-                 '--conferir-zoom, --conferir-prancha e/ou --conferir-trilhos')
+                 '--conferir-zoom, --conferir-prancha, --conferir-modelos e/ou --conferir-trilhos')
 
     servidor = subir_servidor(args.porta)
     try:
@@ -906,8 +1041,18 @@ def main() -> int:
                 return 1
             print('retrato-app.py: inspetor da prancha OK — a célula clicada manda no painel.')
 
+        if args.conferir_modelos:
+            problemas = conferir_modelos(args.porta)
+            if problemas:
+                print('MODELOS DA PRANCHA REPROVADOS:')
+                for p in problemas:
+                    print(f'  - {p}')
+                return 1
+            print('retrato-app.py: modelos da prancha OK — grade, colunas e dobra em duas páginas.')
+
         so_conferencia = (args.conferir_revista or args.conferir_mathlive
-                          or args.conferir_zoom or args.conferir_prancha)
+                          or args.conferir_zoom or args.conferir_prancha
+                          or args.conferir_modelos or args.conferir_trilhos)
         retrato = None if so_conferencia and not (args.salvar or args.comparar) \
             else capturar(args.porta, interacoes=not args.sem_interacoes)
     finally:

@@ -27,7 +27,8 @@ import { fatiaDePalavras, fatiaDeLinhas, fatiaDeItens } from '../paginar.js';
 import { htmlMatematica } from '../matematica.js';
 import { htmlDoQuadro, normalizarFigura } from '../math/figuras.js';
 import { modeloDaTabela, gradeDaTabelaHTML, gradeDaTabelaTeX, textoQuebravelTeX } from './tabela.mjs';
-import { PADRAO_CREDITO, novaLinhaPrancha, normalizarPrancha } from './prancha.mjs';
+import { PADRAO_CREDITO, MODELO, capacidadeDoModelo, linhasComFigura, modeloPorId,
+  novaLinhaPrancha, normalizarPrancha, repartirEmColunas } from './prancha.mjs';
 import {
   COLUNA,
   TIPO_CAMPO,
@@ -262,60 +263,79 @@ function listagemDaPrancha(b, ctx, linha, numero) {
     + '</div>';
 }
 
-function htmlDaPrancha(b, ctx) {
-  const d = b.dados;
-  const comTitulo = mostrarTituloDaPrancha(d);
-  const titulo = comTitulo ? '<div class="prancha-titulo"><span class="num"'
-    + editavel(b, 'numero') + ' data-placeholder="Número">' + esc(d.numero || '') + '</span>'
-    + '<span class="tit"' + editavel(b, 'titulo') + ' data-placeholder="Título da prancha">'
-    + comMarcas(d.titulo || '', ctx, b, 'titulo') + '</span>'
-    + '<button type="button" class="prancha-remover-titulo" data-prancha-act="remover-titulo" aria-label="Remover título" title="Remover título">✕</button>'
-    + '</div>' : '';
-  const linhas = (d.linhas || []).map((linha) => {
-    let figura = '';
-    let codigo = '';
-    if (linha.figura) {
-      const f = linha.figura;
-      const imagem = String(f.imagem || '').trim();
-      const legendaCampo = caminhoLinha(linha, 'figura', 'legendaFigura');
-      const creditoCampo = caminhoLinha(linha, 'figura', 'credito');
-      const credito = creditoLinha(f);
-      const nome = esc(ctx.numeros.get(b.id + ':' + linha.id + ':figura') || 'Figura');
-      figura = '<div class="prancha-celula prancha-figura" data-id="' + b.id + '" data-nome="Figura"'
-        + attrCelula(linha, TIPO_LINHA_PRANCHA.FIGURA) + '>'
-        + '<div class="prancha-imagem">' + desenhoDaPrancha(imagem, larguraDaFigura(f)) + '</div>'
-        + '<figcaption class="legenda"><span class="rotulo">' + nome + '</span>'
+// ---------------------------------------------------------------------------
+// Prancha: o desenho na folha e o `.tex` correspondente
+// ---------------------------------------------------------------------------
+
+/** O `<details>` de opções de uma figura: escolher/trocar a imagem e, no modelo
+ *  Livre, a largura do desenho dentro da célula. */
+function opcoesDaFigura(linha, imagem, comLargura) {
+  return '<details class="prancha-opcoes"><summary>imagem</summary>'
+    + '<button type="button" data-prancha-act="escolher-imagem">'
+    + (imagem ? 'Trocar imagem' : 'Escolher imagem') + '</button>'
+    + '<input type="file" accept="image/*" hidden data-prancha-upload="'
+    + esc(caminhoLinha(linha, 'figura', 'imagem')) + '">'
+    + (comLargura
+      ? '<label>Largura (0 a 1)<input type="text" data-prancha-key="'
+        + esc(caminhoLinha(linha, 'figura', 'figuraLargura')) + '" value="'
+        + esc(linha.figura.figuraLargura || '1') + '"></label>'
+      : '')
+    + '</details>';
+}
+
+/**
+ * A célula de UMA figura da prancha.
+ *
+ * No modelo Livre ela leva a legenda (rótulo, crédito e texto, editáveis na
+ * folha) e a largura própria; nos mockups a figura ocupa a célula inteira e a
+ * legenda fica de fora — nesses modelos o que o autor quer é a disposição.
+ */
+function celulaDaFigura(b, ctx, linha, { legenda = false, largura = false } = {}) {
+  const f = linha.figura;
+  const imagem = String(f.imagem || '').trim();
+  const nome = esc(ctx.numeros.get(b.id + ':' + linha.id + ':figura') || 'Figura');
+  const legendaCampo = caminhoLinha(linha, 'figura', 'legendaFigura');
+  const creditoCampo = caminhoLinha(linha, 'figura', 'credito');
+  const credito = creditoLinha(f);
+  return '<div class="prancha-celula prancha-figura" data-id="' + b.id + '" data-nome="Figura"'
+    + attrCelula(linha, TIPO_LINHA_PRANCHA.FIGURA) + '>'
+    + '<div class="prancha-imagem">'
+    + desenhoDaPrancha(imagem, legenda ? larguraDaFigura(f) : 1) + '</div>'
+    + (legenda
+      ? '<figcaption class="legenda"><span class="rotulo">' + nome + '</span>'
         + '<span class="travessao">' + (credito ? ' -- ' : '') + '</span>'
         + '<span class="credito"' + editavel(b, creditoCampo) + ' data-placeholder="Crédito">'
         + (credito ? comMarcas(credito, ctx, b, creditoCampo) : '') + '</span>'
         + '<span class="texto"' + editavel(b, legendaCampo) + ' data-placeholder="Digite a legenda">'
         + comMarcas(f.legendaFigura || '', ctx, b, legendaCampo) + '</span></figcaption>'
-        + '<details class="prancha-opcoes"><summary>imagem</summary>'
-        + '<button type="button" data-prancha-act="escolher-imagem">'
-        + (imagem ? 'Trocar imagem' : 'Escolher imagem') + '</button>'
-        + '<input type="file" accept="image/*" hidden data-prancha-upload="'
-        + esc(caminhoLinha(linha, 'figura', 'imagem')) + '">'
-        + '<label>Largura (0 a 1)<input type="text" data-prancha-key="'
-        + esc(caminhoLinha(linha, 'figura', 'figuraLargura')) + '" value="'
-        + esc(f.figuraLargura || '1') + '"></label></details>'
-        + '<button type="button" class="prancha-remover" data-prancha-act="remover-figura" data-linha="'
-        + linha.id + '" aria-label="Remover figura" title="Remover figura">✕</button></div>';
-    }
-    if (linha.codigo) {
-      const c = linha.codigo;
-      const nome = ctx.numeros.get(b.id + ':' + linha.id + ':codigo') || 'Programa';
-      codigo = '<div class="prancha-celula prancha-codigo" data-id="' + b.id + '" data-nome="Código"'
-        + attrCelula(linha, TIPO_LINHA_PRANCHA.CODIGO) + '>'
-        + listagemDaPrancha(b, ctx, linha, nome)
-        + '<details class="prancha-opcoes"><summary>código</summary>'
-        + '<label>Linguagem<select data-prancha-key="' + esc(caminhoLinha(linha, 'codigo', 'linguagem')) + '">'
-        + OPCOES_LINGUAGEM
-          .map(([v, rot]) => '<option value="' + v + '"' + (c.linguagem === v ? ' selected' : '') + '>'
-            + rot + '</option>').join('')
-        + '</select></label></details>'
-        + '<button type="button" class="prancha-remover" data-prancha-act="remover-codigo" data-linha="'
-        + linha.id + '" aria-label="Remover código" title="Remover código">✕</button></div>';
-    }
+      : '')
+    + opcoesDaFigura(linha, imagem, largura)
+    + '<button type="button" class="prancha-remover" data-prancha-act="remover-figura" data-linha="'
+    + linha.id + '" aria-label="Remover figura" title="Remover figura">✕</button></div>';
+}
+
+/** A célula de código da prancha — só existe no modelo Livre. */
+function celulaDoCodigo(b, ctx, linha) {
+  const c = linha.codigo;
+  const nome = ctx.numeros.get(b.id + ':' + linha.id + ':codigo') || 'Programa';
+  return '<div class="prancha-celula prancha-codigo" data-id="' + b.id + '" data-nome="Código"'
+    + attrCelula(linha, TIPO_LINHA_PRANCHA.CODIGO) + '>'
+    + listagemDaPrancha(b, ctx, linha, nome)
+    + '<details class="prancha-opcoes"><summary>código</summary>'
+    + '<label>Linguagem<select data-prancha-key="' + esc(caminhoLinha(linha, 'codigo', 'linguagem')) + '">'
+    + OPCOES_LINGUAGEM
+      .map(([v, rot]) => '<option value="' + v + '"' + (c.linguagem === v ? ' selected' : '') + '>'
+        + rot + '</option>').join('')
+    + '</select></label></details>'
+    + '<button type="button" class="prancha-remover" data-prancha-act="remover-codigo" data-linha="'
+    + linha.id + '" aria-label="Remover código" title="Remover código">✕</button></div>';
+}
+
+/** O corpo do modelo Livre: uma linha por vez, com figura e/ou código. */
+function corpoLivreDaPrancha(b, ctx) {
+  const linhas = (b.dados.linhas || []).map((linha) => {
+    const figura = linha.figura ? celulaDaFigura(b, ctx, linha, { legenda: true, largura: true }) : '';
+    const codigo = linha.codigo ? celulaDoCodigo(b, ctx, linha) : '';
     return '<div class="prancha-linha' + (!linha.figura || !linha.codigo ? ' prancha-linha-unica' : '')
       + '" data-id="' + b.id + '" data-nome="Linha da prancha">'
       + '<div class="prancha-linha-acoes">'
@@ -323,29 +343,161 @@ function htmlDaPrancha(b, ctx) {
       + '<button type="button" data-prancha-act="descer" data-linha="' + linha.id + '" title="Descer linha">↓</button>'
       + '</div>' + figura + codigo + '</div>';
   }).join('');
-  return '<div class="prancha-editor" data-id="' + b.id + '" data-nome="Prancha">' + titulo
-    + '<div class="prancha-linhas">' + linhas + '</div>'
+  return '<div class="prancha-linhas">' + linhas + '</div>';
+}
+
+/** O corpo de um modelo de grade: as figuras nos slots, na ordem de leitura. */
+function corpoGradeDaPrancha(b, ctx, modelo) {
+  const figuras = linhasComFigura(b.dados);
+  let k = 0;
+  const linhas = modelo.grade.map((spans) => {
+    const celulas = [];
+    for (const span of spans) {
+      const linha = figuras[k];
+      if (!linha) break;
+      k += 1;
+      celulas.push('<div class="prancha-slot" style="grid-column: span ' + span + '">'
+        + celulaDaFigura(b, ctx, linha) + '</div>');
+    }
+    return celulas.length ? '<div class="prancha-grade-linha">' + celulas.join('') + '</div>' : '';
+  }).filter(Boolean).join('');
+  return '<div class="prancha-grade">' + linhas + '</div>';
+}
+
+/** O corpo de um modelo de colunas: cada coluna empilha as suas figuras. */
+function corpoColunasDaPrancha(b, ctx, modelo) {
+  const colunas = repartirEmColunas(linhasComFigura(b.dados), modelo);
+  return '<div class="prancha-colunas">' + colunas.map((linhas, i) => (
+    '<div class="prancha-coluna" style="flex: ' + modelo.colunas[i] + ' 1 0">'
+    + linhas.map((linha) => '<div class="prancha-slot">' + celulaDaFigura(b, ctx, linha) + '</div>').join('')
+    + '</div>'
+  )).join('') + '</div>';
+}
+
+/** O aviso das figuras que o modelo não desenha (elas continuam guardadas). */
+function avisoDaCapacidade(modelo, quantas) {
+  const capacidade = capacidadeDoModelo(modelo);
+  if (capacidade === null || quantas <= capacidade) return '';
+  return '<div class="prancha-modelo-aviso"><b>' + esc(modelo.rotulo) + '</b> desenha '
+    + capacidade + ' figura(s) e a prancha tem ' + quantas + ': as que sobram ficam guardadas '
+    + 'até você trocar o modelo.</div>';
+}
+
+/** O título editável na folha (opcional, em todos os modelos). */
+function tituloDaPrancha(b, ctx) {
+  const d = b.dados;
+  if (!mostrarTituloDaPrancha(d)) return '';
+  return '<div class="prancha-titulo"><span class="num"'
+    + editavel(b, 'numero') + ' data-placeholder="Número">' + esc(d.numero || '') + '</span>'
+    + '<span class="tit"' + editavel(b, 'titulo') + ' data-placeholder="Título da prancha">'
+    + comMarcas(d.titulo || '', ctx, b, 'titulo') + '</span>'
+    + '<button type="button" class="prancha-remover-titulo" data-prancha-act="remover-titulo" aria-label="Remover título" title="Remover título">✕</button>'
+    + '</div>';
+}
+
+/** Os botões de acrescentar: só o modelo Livre acrescenta código. */
+function adicionarDaPrancha(modelo) {
+  return modelo.tipo === 'livre'
+    ? '<button type="button" data-prancha-act="adicionar-par">+ figura e código</button>'
+      + '<button type="button" data-prancha-act="adicionar-figura">+ figura</button>'
+      + '<button type="button" data-prancha-act="adicionar-codigo">+ código</button>'
+    : '<button type="button" data-prancha-act="adicionar-figura">+ figura</button>';
+}
+
+/** O editor de UMA página de prancha — o que o paginador desenha no papel. */
+function editorDaPrancha(b, ctx, corpo, modelo) {
+  return '<div class="prancha-editor" data-id="' + b.id + '" data-nome="Prancha" data-modelo="'
+    + esc(modelo.id) + '">'
+    + tituloDaPrancha(b, ctx)
+    + avisoDaCapacidade(modelo, linhasComFigura(b.dados).length)
+    + corpo
     + '<div class="prancha-adicionar">'
-    + (!comTitulo ? '<button type="button" data-prancha-act="adicionar-titulo">+ título</button>' : '')
-    + '<button type="button" data-prancha-act="adicionar-par">+ figura e código</button>'
-    + '<button type="button" data-prancha-act="adicionar-figura">+ figura</button>'
-    + '<button type="button" data-prancha-act="adicionar-codigo">+ código</button>'
+    + (!mostrarTituloDaPrancha(b.dados)
+      ? '<button type="button" data-prancha-act="adicionar-titulo">+ título</button>' : '')
+    + adicionarDaPrancha(modelo)
     + '</div></div>';
 }
 
-function toTeXDaPrancha(b) {
+function htmlDaPrancha(b, ctx) {
+  const modelo = modeloPorId(b.dados.modelo);
+  const corpo = modelo.tipo === 'colunas' ? corpoColunasDaPrancha(b, ctx, modelo)
+    : modelo.tipo === 'grade' ? corpoGradeDaPrancha(b, ctx, modelo)
+      : corpoLivreDaPrancha(b, ctx);
+  return editorDaPrancha(b, ctx, corpo, modelo);
+}
+
+/**
+ * UMA das metades da figura na dobra.
+ *
+ * A figura inteira é desenhada com o DOBRO da largura da mancha e a página
+ * mostra só a sua metade (o `overflow: hidden` do CSS): a página ímpar do par
+ * fica com a metade esquerda e a par com a direita — exatamente o que o `.tex`
+ * recorta com `trim`+`clip`. Ver `toTeXDaDobra`.
+ */
+function htmlDaDobra(b, ctx, lado) {
+  const linha = linhasComFigura(b.dados)[0];
+  const imagem = String(linha?.figura?.imagem || '').trim();
+  const desenho = imagem
+    ? '<div class="prancha-dobra prancha-dobra-' + lado + '"><img src="' + esc(imagem)
+      + '" alt="" onerror="this.closest(\'.prancha-dobra\')?.classList.add(\'ausente\')">'
+      + '<div class="aviso-imagem-ausente" aria-live="polite"><span class="icone-alerta">⚠</span> '
+      + '<span class="texto-alerta">Imagem não encontrada</span>'
+      + '<code class="caminho-alerta">' + esc(imagem) + '</code></div></div>'
+    : '<div class="sem-imagem">(figura)</div>';
+  const celula = linha
+    ? '<div class="prancha-celula prancha-figura" data-id="' + b.id + '" data-nome="Figura"'
+      + attrCelula(linha, TIPO_LINHA_PRANCHA.FIGURA) + '>' + desenho
+      + opcoesDaFigura(linha, imagem, false)
+      + '<button type="button" class="prancha-remover" data-prancha-act="remover-figura" data-linha="'
+      + linha.id + '" aria-label="Remover figura" title="Remover figura">✕</button></div>'
+    : '<div class="sem-imagem">(escolha uma imagem para a dobra)</div>';
+  return '<div class="prancha-editor" data-id="' + b.id + '" data-nome="Prancha" data-modelo="'
+    + esc(MODELO.DOBRA) + '" data-dobra="' + lado + '">'
+    + (lado === 'esquerda' ? tituloDaPrancha(b, ctx) + avisoDaCapacidade(modeloPorId(MODELO.DOBRA), linhasComFigura(b.dados).length) : '')
+    + '<div class="prancha-dobra-celula">' + celula + '</div>'
+    + (lado === 'esquerda'
+      ? '<div class="prancha-adicionar"><button type="button" data-prancha-act="adicionar-figura">+ figura</button></div>'
+      : '')
+    + '</div>';
+}
+
+/** O cabeçalho em TeX (o título da prancha), comum a todos os modelos. */
+function cabecalhoTeXDaPrancha(d, escuro) {
+  const temNumero = !!String(d.numero || '').trim();
+  const temTitulo = !!String(d.titulo || '').trim();
+  if (!mostrarTituloDaPrancha(d) || (!temNumero && !temTitulo)) return '';
+  return escuro
+    ? '\\begin{center}\\pranchacodTitulo{' + paraLaTeX(d.numero || '') + '}{'
+      + paraLaTeX(d.titulo || '') + '}\\end{center}'
+    : '\\begin{center}{\\color{mustard}\\bfseries\\small ' + paraLaTeX(d.numero || '')
+      + '}\\hspace{6pt}{\\color{ink}\\bfseries\\normalsize '
+      + paraLaTeX(d.titulo || '') + '}\\end{center}';
+}
+
+/** O contador e a etiqueta da figura: é o que faz o `\ref` do texto apontar
+ *  para a figura da prancha, como no bloco Figura. */
+function contadorTeXDaFigura(figura) {
+  const etiqueta = String(figura?.etiqueta || '').trim();
+  return '\\refstepcounter{figure}' + (etiqueta ? '\\label{' + etiqueta + '}' : '');
+}
+
+/** O desenho de UMA figura nos modelos de mockup: a célula inteira, sem legenda
+ *  (o autor pediu a disposição; legenda e crédito continuam guardados). */
+function celulaTeXDaFigura(linha) {
+  const imagem = String(linha.figura?.imagem || '').trim();
+  const partes = [];
+  if (imagem) partes.push('\\centering\\includegraphics[width=\\linewidth]{' + imagem + '}');
+  partes.push(contadorTeXDaFigura(linha.figura));
+  return partes;
+}
+
+/** O `.tex` do modelo Livre — as linhas de figura e código de sempre. */
+function toTeXDaLivre(b) {
   const d = b.dados;
   const escuro = d.tema !== 'claro';
-  const opcoes = 'tema=' + (escuro ? 'escuro' : 'claro');
-  const partes = ['\\begin{prancha}[' + opcoes + ']'];
-  if (mostrarTituloDaPrancha(d) && (String(d.numero || '').trim() || String(d.titulo || '').trim())) {
-    partes.push(escuro
-      ? '\\begin{center}\\pranchacodTitulo{' + paraLaTeX(d.numero || '') + '}{'
-        + paraLaTeX(d.titulo || '') + '}\\end{center}'
-      : '\\begin{center}{\\color{mustard}\\bfseries\\small ' + paraLaTeX(d.numero || '')
-        + '}\\hspace{6pt}{\\color{ink}\\bfseries\\normalsize '
-        + paraLaTeX(d.titulo || '') + '}\\end{center}');
-  }
+  const partes = ['\\begin{prancha}[tema=' + (escuro ? 'escuro' : 'claro') + ']'];
+  const cabecalho = cabecalhoTeXDaPrancha(d, escuro);
+  if (cabecalho) partes.push(cabecalho);
   for (const linha of d.linhas || []) {
     const par = !!linha.figura && !!linha.codigo;
     partes.push('\\begin{pranchalinha}[vao=' + (par ? '0.04\\linewidth' : '0pt') + ',depois=18pt]');
@@ -356,10 +508,7 @@ function toTeXDaPrancha(b) {
         + (par ? 6 : 12) + '}');
       if (imagem) partes.push('\\begin{center}\\includegraphics[width=' + larguraDaFigura(f)
         + '\\linewidth]{' + imagem + '}\\end{center}');
-      const etiqueta = String(f.etiqueta || '').trim();
-      // `\refstepcounter{figure}` + `\label{}`: é o que faz o `\ref{fig:x}` do
-      // texto apontar para a figura da prancha, como no bloco Figura.
-      partes.push('\\refstepcounter{figure}' + (etiqueta ? '\\label{' + etiqueta + '}' : ''));
+      partes.push(contadorTeXDaFigura(f));
       const credito = creditoLinha(f).trim();
       const rotulo = 'Figura \\thefigure';
       const legenda = paraLaTeX(f.legendaFigura || '');
@@ -394,6 +543,109 @@ function toTeXDaPrancha(b) {
   }
   partes.push('\\end{prancha}');
   return partes.join('\n');
+}
+
+/** O `.tex` de um modelo de grade: uma `pranchalinha` por linha do mockup. */
+function toTeXDaGrade(b, modelo) {
+  const d = b.dados;
+  const escuro = d.tema !== 'claro';
+  const figuras = linhasComFigura(d);
+  const partes = ['\\begin{prancha}[tema=' + (escuro ? 'escuro' : 'claro') + ']'];
+  const cabecalho = cabecalhoTeXDaPrancha(d, escuro);
+  if (cabecalho) partes.push(cabecalho);
+  let k = 0;
+  for (const spans of modelo.grade) {
+    const celulas = [];
+    for (const span of spans) {
+      const linha = figuras[k];
+      if (!linha) break;
+      k += 1;
+      celulas.push('\\begin{pranchacelula}{' + span + '}',
+        ...celulaTeXDaFigura(linha), '\\end{pranchacelula}');
+    }
+    if (!celulas.length) continue;
+    partes.push('\\begin{pranchalinha}', ...celulas, '\\end{pranchalinha}');
+  }
+  partes.push('\\end{prancha}');
+  return partes.join('\n');
+}
+
+/**
+ * O `.tex` de um modelo de colunas: uma célula de 12 colunas com uma `minipage`
+ * por coluna (a grade de linhas do `.cls` não sabe empilhar sem alinhar as
+ * linhas — é justamente o que o mosaico precisa).
+ */
+function toTeXDaColunas(b, modelo) {
+  const d = b.dados;
+  const escuro = d.tema !== 'claro';
+  const colunas = repartirEmColunas(linhasComFigura(d), modelo);
+  const partes = ['\\begin{prancha}[tema=' + (escuro ? 'escuro' : 'claro') + ']'];
+  const cabecalho = cabecalhoTeXDaPrancha(d, escuro);
+  if (cabecalho) partes.push(cabecalho);
+  partes.push('\\begin{pranchalinha}', '\\begin{pranchacelula}{12}', '\\noindent');
+  // 1,5% da mancha fica para o vão entre as colunas (o `\hfill`).
+  const minipaginas = colunas.map((linhas, i) => {
+    const fracao = (modelo.colunas[i] / 12 - 0.015).toFixed(3);
+    const dentro = linhas.map((linha, j) => (j ? '\\par\\vspace{18pt}\n' : '')
+      + celulaTeXDaFigura(linha).join('\n')).join('\n');
+    return '\\begin{minipage}[t]{' + fracao + '\\linewidth}\n' + dentro + '\n\\end{minipage}';
+  });
+  partes.push(minipaginas.join('\\hfill\n'));
+  partes.push('\\end{pranchacelula}', '\\end{pranchalinha}', '\\end{prancha}');
+  return partes.join('\n');
+}
+
+/**
+ * O `.tex` da figura na dobra: DUAS páginas, a ímpar com a metade esquerda da
+ * imagem e a par com a direita.
+ *
+ * O recorte é `graphicx` puro: a imagem entra com `width=\linewidth` e o
+ * `trim`+`clip` tira a metade que não é daquela página. O `trim` é medido em
+ * unidades NATIVAS da imagem (bp), então a metade sai da largura natural, que o
+ * `\settowidth` mede — compilado e conferido no PDF: as duas metades saem
+ * exatas, sem sobra nem repetição na dobra.
+ */
+function toTeXDaDobra(b) {
+  const d = b.dados;
+  const escuro = d.tema !== 'claro';
+  const figura = linhasComFigura(d)[0]?.figura;
+  const imagem = String(figura?.imagem || '').trim();
+  const metade = '\\the\\pranchadobrameia\\space';
+  const recorte = (trim) => '\\begingroup\\edef\\pranchadobrafatiado{\\noexpand\\includegraphics'
+    + '[width=\\linewidth, trim=' + trim + ', clip]{' + imagem + '}}\\pranchadobrafatiado\\endgroup';
+  const partes = [];
+  if (imagem) {
+    // Uma medida só, compartilhada pelas duas páginas (a guarda evita
+    // redefinir o comprimento quando há mais de uma prancha na dobra).
+    partes.push('\\ifdefined\\pranchadobrameia\\else\\newlength{\\pranchadobrameia}\\fi',
+      '\\settowidth{\\pranchadobrameia}{\\includegraphics{' + imagem + '}}',
+      '\\setlength{\\pranchadobrameia}{0.5\\pranchadobrameia}');
+  }
+  for (const lado of ['esquerda', 'direita']) {
+    const corpo = ['\\begin{prancha}[tema=' + (escuro ? 'escuro' : 'claro') + ']'];
+    if (lado === 'esquerda') {
+      const cabecalho = cabecalhoTeXDaPrancha(d, escuro);
+      if (cabecalho) corpo.push(cabecalho);
+    }
+    corpo.push('\\begin{pranchalinha}', '\\begin{pranchacelula}{12}');
+    if (imagem) {
+      corpo.push(lado === 'esquerda'
+        ? recorte('0pt 0pt ' + metade + ' 0pt')     // tira a metade direita
+        : recorte(metade + ' 0pt 0pt 0pt'));        // tira a metade esquerda
+    }
+    if (lado === 'esquerda') corpo.push(contadorTeXDaFigura(figura));
+    corpo.push('\\end{pranchacelula}', '\\end{pranchalinha}', '\\end{prancha}');
+    partes.push(corpo.join('\n'));
+  }
+  return partes.join('\n');
+}
+
+function toTeXDaPrancha(b) {
+  const modelo = modeloPorId(b.dados.modelo);
+  if (modelo.tipo === 'grade') return toTeXDaGrade(b, modelo);
+  if (modelo.tipo === 'colunas') return toTeXDaColunas(b, modelo);
+  if (modelo.tipo === 'dobra') return toTeXDaDobra(b);
+  return toTeXDaLivre(b);
 }
 
 // ===========================================================================
@@ -741,11 +993,14 @@ export const blocks = {
     resumo: (b) => String(b.dados.latex || '').trim(),
   },
 
-  // Prancha: linhas de figura e código sobre fundo claro ou escuro.
+  // Prancha: a página inteira, em modelo livre (linhas de figura e código) ou
+  // num dos mockups de figura (grade, colunas, figura na dobra).
   prancha: {
     label: 'Prancha (página inteira)',
     categoria: 'prancha',
     fields: [
+      { key: 'modelo', label: 'Modelo da página', tipo: 'modelos',
+        dica: 'o mockup distribui as figuras na mancha; "Livre" são as linhas de figura e código' },
       { key: 'tema', label: 'Fundo da página', tipo: TIPO_CAMPO.ESCOLHA,
         opcoes: [['escuro', 'degradê escuro'], ['claro', 'branco']] },
     ],
@@ -771,8 +1026,9 @@ export const blocks = {
           dica: 'aceita \\citeonline{chave}. Vazio: sai sem crédito' },
       ],
     },
-    dicaInline: 'Escreva legendas, créditos e código na própria página. Use + título se precisar de cabeçalho. Os outros botões acrescentam ou removem linhas; abra “imagem” para escolher um arquivo e ajustar a largura, ou “código” para escolher a linguagem. Clique numa célula para editar só ela no painel da direita.',
+    dicaInline: 'Escreva legendas, créditos e código na própria página. Use + título se precisar de cabeçalho. Os outros botões acrescentam ou removem linhas; abra “imagem” para escolher um arquivo e ajustar a largura, ou “código” para escolher a linguagem. Clique numa célula para editar só ela no painel da direita. No painel, o Modelo da página troca as linhas por um mockup que distribui as figuras na mancha.',
     defaults: {
+      modelo: MODELO.LIVRE,
       tema: 'escuro',
       mostrarTitulo: false,
       numero: '',
@@ -788,16 +1044,23 @@ export const blocks = {
     colunaPadrao: COLUNA.TEXTO,
     foraDaGrade: true,
     espacos: { antes: 0, depois: 0 },
-    fatias: (b, ctx) => [{
-      tipo: TIPO_BLOCO.PRANCHA, id: b.id, nome: 'Prancha',
-      html: '',                    // não é desenhada em coluna: é página inteira
-      prancha: {
-        escuro: b.dados.tema !== 'claro',
-        raio: '0.62',
-        html: htmlDaPrancha(b, ctx),
-      },
-      notas: [], fatiar: null,
-    }],
+    /**
+     * A prancha vira uma folha inteira (`p.prancha`). O modelo da dobra vira
+     * DUAS: uma ímpar (metade esquerda da figura) e a par seguinte (a direita),
+     * como o par de páginas do livro — cada uma com o seu `dobra`.
+     */
+    fatias: (b, ctx) => {
+      const base = { tipo: TIPO_BLOCO.PRANCHA, id: b.id, nome: 'Prancha', html: '', notas: [], fatiar: null };
+      const escuro = b.dados.tema !== 'claro';
+      const modelo = modeloPorId(b.dados.modelo);
+      if (modelo.tipo === 'dobra') {
+        return ['esquerda', 'direita'].map((lado) => ({
+          ...base,
+          prancha: { escuro, raio: '0.62', dobra: lado, html: htmlDaDobra(b, ctx, lado) },
+        }));
+      }
+      return [{ ...base, prancha: { escuro, raio: '0.62', html: htmlDaPrancha(b, ctx) } }];
+    },
     toTeX: (b) => toTeXDaPrancha(b),
     resumo: (b) => String(b.dados.titulo || b.dados.numero || '').trim(),
   },

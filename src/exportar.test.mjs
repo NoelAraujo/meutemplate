@@ -163,3 +163,59 @@ test('figura de prancha com etiqueta sai com \\label (o \\ref do texto resolve)'
   assert.ok(tex.includes('\\refstepcounter{figure}\\label{fig:prancha}'),
     'o contador e o label saem juntos, na mesma linha');
 });
+
+// --- os modelos da prancha (mockups de figura) --------------------------------
+
+const figuraMockup = (n, extra = {}) => ({ id: 'l' + n, figura: { imagem: `f${n}.png`, etiqueta: '', ...extra } });
+const pranchaMockup = (modelo, quantas, extra = {}) => b('p1', 'prancha', {
+  modelo, tema: 'claro', linhas: Array.from({ length: quantas }, (_, i) => figuraMockup(i + 1)), ...extra,
+});
+
+test('modelo de grade: uma pranchalinha por linha do mockup, com os spans do modelo', () => {
+  const tex = gerarTeX(doc([pranchaMockup('grade-2x2', 4)]), new Map());
+  assert.equal((tex.match(/\\begin\{pranchalinha\}/g) || []).length, 2);
+  assert.equal((tex.match(/\\begin\{pranchacelula\}\{6\}/g) || []).length, 4);
+  assert.equal((tex.match(/\\includegraphics\[width=\\linewidth\]/g) || []).length, 4);
+  // Mockup não desenha legenda: nada de sidecaption/caption.
+  assert.ok(!tex.includes('\\sidecaption'), 'sem legenda nos mockups');
+  assert.ok(!tex.includes('\\refstepcounter{figure}\\label'), 'sem etiqueta, sem label');
+});
+
+test('modelo de grade ignora as figuras que não cabem e não inventa célula', () => {
+  // Três figuras num modelo de dois slots: a terceira fica guardada.
+  const tex = gerarTeX(doc([pranchaMockup('grade-2x2', 3)]), new Map());
+  assert.equal((tex.match(/\\includegraphics/g) || []).length, 3);
+  assert.ok(tex.includes('f1.png') && tex.includes('f2.png') && tex.includes('f3.png'));
+  assert.ok(!tex.includes('f4.png'));
+});
+
+test('modelo de colunas: uma minipage por coluna, com as figuras empilhadas', () => {
+  const tex = gerarTeX(doc([pranchaMockup('mosaico', 3)]), new Map());
+  assert.equal((tex.match(/\\begin\{minipage\}\[t\]\{/g) || []).length, 2);
+  assert.ok(tex.includes('\\hfill'), 'as colunas ficam lado a lado');
+  assert.equal((tex.match(/\\includegraphics\[width=\\linewidth\]/g) || []).length, 3);
+  // Mosaico: a primeira figura sozinha na coluna da esquerda (8/12).
+  assert.ok(tex.includes('\\begin{minipage}[t]{0.652\\linewidth}'));
+});
+
+test('figura na dobra: duas páginas, a ímpar com a metade esquerda e a par com a direita', () => {
+  const tex = gerarTeX(doc([b('p1', 'prancha', {
+    modelo: 'dobra', tema: 'claro',
+    linhas: [figuraMockup(1, { imagem: 'dobra.png', etiqueta: 'fig:dobra' })],
+  })]), new Map());
+  assert.equal((tex.match(/\\begin\{prancha\}/g) || []).length, 2, 'duas páginas');
+  assert.ok(tex.includes('\\settowidth{\\pranchadobrameia}{\\includegraphics{dobra.png}}'),
+    'a metade sai da largura NATURAL da imagem (o trim do graphicx é em bp)');
+  assert.ok(tex.includes('trim=0pt 0pt \\the\\pranchadobrameia\\space 0pt, clip'),
+    'página ímpar: tira a metade direita');
+  assert.ok(tex.includes('trim=\\the\\pranchadobrameia\\space 0pt 0pt 0pt, clip'),
+    'página par: tira a metade esquerda');
+  assert.equal((tex.match(/\\refstepcounter\{figure\}/g) || []).length, 1, 'é UMA figura');
+  assert.equal((tex.match(/\\label\{fig:dobra\}/g) || []).length, 1);
+});
+
+test('a dobra sem imagem ainda sai como duas páginas (o autor ainda vai escolher)', () => {
+  const tex = gerarTeX(doc([b('p1', 'prancha', { modelo: 'dobra', tema: 'claro', linhas: [] })]), new Map());
+  assert.equal((tex.match(/\\begin\{prancha\}/g) || []).length, 2);
+  assert.ok(!tex.includes('\\includegraphics'), 'sem imagem, sem includegraphics');
+});

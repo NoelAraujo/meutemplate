@@ -655,7 +655,12 @@ function distribuirColuna({ fatias, largura, capPrimeira, M, registry, avisos })
     }
 
     if (!pag.itens.length && !pag.pranchaDepois && i < fatias.length) break;  // segurança
-    saidas.push(pag);
+    // Página vazia entre DUAS pranchas seguidas não existe: no .cls as duas saem
+    // coladas. A figura na dobra depende disso — as duas metades têm de ficar
+    // vizinhas, e a coluna de notas atravessa as duas.
+    const entrePranchas = !pag.itens.length && !pag.notas.length
+      && !!saidas[saidas.length - 1]?.prancha;
+    if (!entrePranchas) saidas.push(pag);
     if (pag.pranchaDepois) {
       // A folha da prancha entra na fila desta coluna também, para as duas
       // colunas casarem na hora de montar as páginas.
@@ -693,6 +698,14 @@ function montarPaginas({ capitulos, M, registry, avisos }) {
     let primeira = true;
     for (const tp of colunas.texto) {
       if (tp.prancha) {
+        // A figura na dobra é UMA imagem partida entre as duas páginas do par:
+        // a ímpar recebe a metade esquerda e a par a direita. Se a primeira
+        // metade cair numa página par, no livro as duas saem trocadas — é o
+        // que este aviso diz (o editor não inventa uma página para consertar).
+        if (tp.prancha.dobra === 'esquerda' && (paginas.length + 1) % 2 === 0) {
+          avisos.push('a figura na dobra começa numa página par: no livro as metades saem trocadas '
+            + '(a página da esquerda mostra a metade direita). Encaixe a prancha numa página ímpar.');
+        }
         // Página inteira: sem colunas. As duas entram vazias para a folha ter a
         // MESMA forma das outras (o resto do app percorre `p.nota`/`p.texto`).
         paginas.push({

@@ -407,6 +407,38 @@ li.sortable-fallback .acoes, li.sortable-fallback .marca { display: none; }
 #inspetor .grupo-corpo { padding: 8px 8px 0; }
 #inspetor .grupo-corpo > .campo:last-child { margin-bottom: calc(var(--ui-ritmo) * 1.25); }
 
+/* --- modelos da prancha (a "página mockup" do inspetor) -------------------
+   Cada botão desenha a PRÓPRIA grade do modelo: as proporções vêm dos spans,
+   então o desenho não pode divergir do que a folha e o .tex fazem. */
+#inspetor .modelos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+#inspetor .modelo {
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 4px; cursor: pointer; text-align: left; min-width: 0;
+}
+#inspetor .modelo[aria-pressed="true"] {
+  border-color: var(--ui-acento);
+  background: color-mix(in srgb, var(--ui-acento) 15%, transparent);
+}
+#inspetor .modelo-nome { font-size: 9.5px; line-height: 1.2; color: var(--ui-suave); }
+#inspetor .modelo[aria-pressed="true"] .modelo-nome { color: var(--ui-texto); }
+.modelo-desenho {
+  display: flex; gap: 2px; height: 26px; padding: 2px;
+  border-radius: 2px; color: var(--ui-texto);
+  background: color-mix(in srgb, var(--ui-texto) 8%, transparent);
+}
+.modelo-desenho.md-grade, .modelo-desenho.md-livre { flex-direction: column; }
+.modelo-desenho .md-grupo { display: flex; gap: 2px; flex: 1; min-width: 0; min-height: 0; }
+.modelo-desenho.md-colunas .md-grupo,
+.modelo-desenho.md-dobra .md-grupo { flex-direction: column; }
+.modelo-desenho .md-celula {
+  flex: 1; min-height: 0; min-width: 0;
+  background: currentColor; opacity: .38; border-radius: 1px;
+}
+/* A dobra: a linha tracejada entre as duas páginas do par. */
+.modelo-desenho.md-dobra .md-grupo:not(:last-child) {
+  border-right: 1px dashed currentColor; padding-right: 2px;
+}
+
 #inspetor .campo { margin-bottom: calc(var(--ui-ritmo) * 1.25); }
 #inspetor .campo > label {
   display: block; font-size: var(--ui-fonte-rotulo); text-transform: uppercase;
@@ -1050,7 +1082,8 @@ li.sortable-fallback .acoes, li.sortable-fallback .marca { display: none; }
   .paginas .papel { box-shadow: none !important; }
   .tabela-acoes, .prancha-adicionar, .prancha-linha-acoes, .prancha-remover, .prancha-opcoes,
   .prancha-remover-titulo,
-  .prancha-aviso {
+  .prancha-aviso,
+  .prancha-modelo-aviso {
     display: none !important;
   }
   .prancha-editor [data-placeholder]:empty::before { content: '' !important; }

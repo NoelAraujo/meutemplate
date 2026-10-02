@@ -1,11 +1,23 @@
 // filepath: web/src/blocks/prancha.mjs
 // ============================================================================
-// LINHAS DA PRANCHA — criação e normalização de blocos prancha.
+// LINHAS E MODELOS DA PRANCHA — criação, mockups e normalização de pranchas.
 //
 // Módulo PURO (sem DOM nem MathLive) de propósito: a persistência precisa
 // normalizar pranchas antigas ao migrar projetos, e isso só é testável no
 // Node se o código não depender do registry (que importa matematica.js ->
 // MathLive -> HTMLElement, indisponível fora do navegador).
+//
+// Os MODELOS são a "página mockup" da prancha: cada um diz como as figuras se
+// distribuem na mancha. A grade é a mesma do `artbook.cls` (12 colunas), então
+// o que a folha desenha é o que o `.tex` exporta:
+//
+//   tipo 'grade'   -> `grade` é a lista de LINHAS; cada linha é a lista de
+//                     spans (1..12) das células. Uma célula por figura, na
+//                     ordem em que as figuras aparecem nas linhas da prancha.
+//   tipo 'colunas' -> `colunas` é a largura (em colunas de 12) de cada coluna
+//                     vertical; as figuras se empilham dentro delas.
+//   tipo 'dobra'   -> uma figura só, partida ao meio entre as duas páginas do
+//                     par (a dobra): metade na página ímpar, metade na par.
 // ============================================================================
 
 import { CREDITO_PADRAO, LINGUAGEM, TIPO_BLOCO, TIPO_LINHA_PRANCHA } from '../constants.js';
@@ -13,6 +25,91 @@ import { CREDITO_PADRAO, LINGUAGEM, TIPO_BLOCO, TIPO_LINHA_PRANCHA } from '../co
 /** O crédito padrão do `.cls` (`\sidecaptioncredit` l.367, `\codigocredit`
  *  l.453): é este texto que o autor troca ou apaga. */
 export const PADRAO_CREDITO = CREDITO_PADRAO;
+
+/** Identificadores dos modelos. O id vai para o documento salvo. */
+export const MODELO = {
+  LIVRE: 'livre',
+  UNICA: 'unica',
+  DUAS: 'duas',
+  DESTAQUE_2: 'destaque-2',
+  GRADE_2X2: 'grade-2x2',
+  GRADE_3X2: 'grade-3x2',
+  GRADE_2X3: 'grade-2x3',
+  GRADE_3X3: 'grade-3x3',
+  MOSAICO: 'mosaico',
+  COLUNA_DUPLA: 'coluna-dupla',
+  DOBRA: 'dobra',
+};
+
+/**
+ * Os mockups, na ordem em que o inspetor os mostra. `capacidade` é quantas
+ * figuras o modelo desenha (null = sem limite); o que passar disso fica de fora
+ * — o inspetor avisa.
+ */
+export const MODELOS = [
+  { id: MODELO.LIVRE, rotulo: 'Livre (linhas)', tipo: 'livre', capacidade: null,
+    dica: 'as linhas de figura e código de sempre' },
+  { id: MODELO.UNICA, rotulo: 'Figura única', tipo: 'grade', grade: [[12]], capacidade: 1 },
+  { id: MODELO.DUAS, rotulo: 'Duas colunas', tipo: 'grade', grade: [[6, 6]], capacidade: 2 },
+  { id: MODELO.DESTAQUE_2, rotulo: 'Destaque + 2', tipo: 'grade',
+    grade: [[12], [6, 6]], capacidade: 3 },
+  { id: MODELO.GRADE_2X2, rotulo: 'Grade 2×2', tipo: 'grade',
+    grade: [[6, 6], [6, 6]], capacidade: 4 },
+  { id: MODELO.GRADE_3X2, rotulo: 'Grade 3×2', tipo: 'grade',
+    grade: [[4, 4, 4], [4, 4, 4]], capacidade: 6 },
+  { id: MODELO.GRADE_2X3, rotulo: 'Grade 2×3', tipo: 'grade',
+    grade: [[6, 6], [6, 6], [6, 6]], capacidade: 6 },
+  { id: MODELO.GRADE_3X3, rotulo: 'Grade 3×3', tipo: 'grade',
+    grade: [[4, 4, 4], [4, 4, 4], [4, 4, 4]], capacidade: 9 },
+  { id: MODELO.MOSAICO, rotulo: 'Mosaico', tipo: 'colunas', colunas: [8, 4], destaque: true,
+    capacidade: 5, dica: '1 grande à esquerda, as outras empilhadas à direita' },
+  { id: MODELO.COLUNA_DUPLA, rotulo: 'Coluna dupla', tipo: 'colunas', colunas: [6, 6],
+    capacidade: 6, dica: 'duas colunas verticais independentes' },
+  { id: MODELO.DOBRA, rotulo: 'Figura na dobra (2 páginas)', tipo: 'dobra', paginas: 2,
+    capacidade: 1, dica: 'uma figura partida entre as duas páginas do par' },
+];
+
+/** O modelo pelo id, com o Livre como rede: documento antigo não quebra. */
+export function modeloPorId(id) {
+  return MODELOS.find((m) => m.id === id) || MODELOS[0];
+}
+
+/** Quantas figuras o modelo desenha (null = sem limite). */
+export function capacidadeDoModelo(modelo) {
+  return modelo?.capacidade ?? null;
+}
+
+/** As linhas da prancha que TÊM figura, na ordem em que são desenhadas. */
+export function linhasComFigura(dados) {
+  return (dados?.linhas || []).filter((linha) => linha?.figura);
+}
+
+/** O modelo pede o par de páginas da dobra? */
+export function ehModeloDobra(modelo) {
+  return modelo?.tipo === 'dobra';
+}
+
+/**
+ * Reparte as figuras nas colunas de um modelo `colunas`.
+ *
+ * Com `destaque`, a PRIMEIRA figura fica sozinha na primeira coluna (é a
+ * grande do mosaico) e as demais se dividem nas colunas seguintes; sem ele, a
+ * divisão é equilibrada. Devolve uma lista de listas.
+ */
+export function repartirEmColunas(figuras, modelo) {
+  const larguras = modelo?.colunas || [];
+  const colunas = larguras.map(() => []);
+  if (!figuras.length || !colunas.length) return colunas;
+  if (modelo.destaque) {
+    colunas[0].push(figuras[0]);
+    const resto = figuras.slice(1);
+    const demais = Math.max(1, colunas.length - 1);
+    resto.forEach((figura, i) => colunas[1 + (i % demais)].push(figura));
+    return colunas;
+  }
+  figuras.forEach((figura, i) => colunas[i % colunas.length].push(figura));
+  return colunas;
+}
 
 /** Cria uma linha com duas células ou uma célula só. */
 export function novaLinhaPrancha(tipo = 'par') {
@@ -35,9 +132,11 @@ function completarCelulas(linhas) {
   }
 }
 
-/** Documentos salvos antes da edição por linhas continuam editáveis. */
+/** Documentos salvos antes da edição por linhas (ou antes dos modelos)
+ *  continuam editáveis. */
 export function normalizarPrancha(b) {
   if (b.tipo !== TIPO_BLOCO.PRANCHA) return b;
+  if (!MODELOS.some((m) => m.id === b.dados.modelo)) b.dados.modelo = MODELO.LIVRE;
   if (Array.isArray(b.dados.linhas)) { completarCelulas(b.dados.linhas); return b; }
   const d = b.dados;
   const temCodigoAntigo = !!String(d.codigo || '').trim();
@@ -58,3 +157,7 @@ export function normalizarPrancha(b) {
   d.mostrarTitulo = !!String(d.numero || d.titulo || '').trim();
   return b;
 }
+
+Object.freeze(MODELO);
+MODELOS.forEach(Object.freeze);
+Object.freeze(MODELOS);

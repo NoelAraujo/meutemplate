@@ -191,6 +191,56 @@ test('numeração: cada tipo conta na sua ordem, e a prancha numera o que está 
   assert.equal(r.rotulos.get('fig:prancha').tipo, 'figura');
 });
 
+test('figura na dobra: as duas metades saem em páginas vizinhas, sem página no meio', () => {
+  definirEscalaDeLinha(1);
+  limparCacheDeMedidas();
+  const dobra = (id = 'p1') => bloco(id, 'prancha', {
+    modelo: 'dobra', tema: 'claro',
+    linhas: [{ id: 'l1', figura: { imagem: 'dobra.png', figuraLargura: '1', legendaFigura: '',
+      credito: '', etiqueta: 'fig:dobra' } }],
+  });
+  const r = paginar({
+    blocks: [
+      bloco('c1', 'capitulo', { numero: '4', prefixo: '', titulo: 'Dobra' }),
+      bloco('t1', 'paragrafo', { texto: 'Antes da dobra. '.repeat(30) }),
+      dobra(),
+      bloco('t2', 'paragrafo', { texto: 'Depois da dobra. '.repeat(30) }),
+    ],
+    literal: false, nocite: false,
+  }, blocks);
+
+  const indices = r.paginas.map((p, i) => (p.prancha ? i : -1)).filter((i) => i >= 0);
+  assert.equal(indices.length, 2, 'a dobra ocupa DUAS páginas de prancha');
+  assert.equal(indices[1], indices[0] + 1, 'as duas metades têm de ficar vizinhas');
+  assert.equal(r.paginas[indices[0]].prancha.dobra, 'esquerda');
+  assert.equal(r.paginas[indices[1]].prancha.dobra, 'direita');
+  // O contador da figura anda UMA vez: a imagem é uma só, partida ao meio.
+  assert.equal(r.numeros.get('p1:l1:figura'), 'Figura 1');
+  assert.equal(r.rotulos.get('fig:dobra').numero, '1');
+});
+
+test('figura na dobra que começa em página par avisa que as metades saem trocadas', () => {
+  definirEscalaDeLinha(1);
+  limparCacheDeMedidas();
+  const r = paginar({
+    blocks: [
+      bloco('c1', 'capitulo', { numero: '1', prefixo: '', titulo: 'Abre' }),
+      bloco('t1', 'paragrafo', { texto: 'Uma página curta. ' }),
+      bloco('p1', 'prancha', {
+        modelo: 'dobra', tema: 'claro',
+        linhas: [{ id: 'l1', figura: { imagem: 'dobra.png', figuraLargura: '1', legendaFigura: '',
+          credito: '', etiqueta: '' } }],
+      }),
+    ],
+    literal: false, nocite: false,
+  }, blocks);
+
+  const primeira = r.paginas.findIndex((p) => p.prancha?.dobra === 'esquerda');
+  assert.equal(primeira, 1, 'a dobra começa na página 2 (par)');
+  assert.ok(r.avisos.some((a) => /dobra começa numa página par/.test(a)),
+    `esperava o aviso da dobra; veio: ${JSON.stringify(r.avisos)}`);
+});
+
 test('numeração: número escrito no capítulo vira prefixo das seções', () => {
   definirEscalaDeLinha(1);
   limparCacheDeMedidas();

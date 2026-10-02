@@ -26,6 +26,7 @@
 
 import * as st from '../state.js';
 import { blocks } from '../blocks/registry.js';
+import { MODELOS, capacidadeDoModelo, linhasComFigura, modeloPorId } from '../blocks/prancha.mjs';
 import { COLUNA, DATA_ATTR, TIPO_BLOCO, TIPO_CAMPO, TIPO_LINHA_PRANCHA } from '../constants.js';
 import { esc } from '../esc.js';
 import { GRUPOS_ABERTOS_PADRAO, agruparEmSecoes } from './grupos.js';
@@ -229,6 +230,44 @@ export function criarInspetor({
       + '</div></div>';
   }
 
+  /**
+   * O mini-desenho de um modelo, montado a partir da própria especificação: as
+   * células saem com a proporção dos spans e as colunas com a largura real. É o
+   * "mockup" que o autor escolhe — o desenho não pode divergir da grade.
+   */
+  function desenhoDoModelo(m) {
+    const celulas = (quantas, proporcoes) => Array.from({ length: quantas },
+      (_, i) => `<span class="md-celula" style="flex:${proporcoes ? proporcoes[i] : 1}"></span>`).join('');
+    const grupo = (dentro, largura) => `<span class="md-grupo"${largura ? ` style="flex:${largura}"` : ''}>${dentro}</span>`;
+    if (m.tipo === 'grade') {
+      return '<span class="modelo-desenho md-grade">'
+        + m.grade.map((spans) => grupo(celulas(spans.length, spans))).join('') + '</span>';
+    }
+    if (m.tipo === 'colunas') {
+      return '<span class="modelo-desenho md-colunas">'
+        + m.colunas.map((largura, i) => grupo(celulas(m.destaque && i === 0 ? 1 : 2), largura)).join('')
+        + '</span>';
+    }
+    if (m.tipo === 'dobra') {
+      return '<span class="modelo-desenho md-dobra">'
+        + grupo(celulas(1)) + grupo(celulas(1)) + '</span>';
+    }
+    return '<span class="modelo-desenho md-livre">'
+      + grupo(celulas(1)) + grupo(celulas(2)) + '</span>';
+  }
+
+  /** O seletor visual de modelos: a "página mockup" da prancha. */
+  function campoModelos(f, v) {
+    const atual = modeloPorId(v).id;
+    return `<div class="campo"><label>${esc(f.label)}</label>`
+      + '<div class="modelos">'
+      + MODELOS.map((m) => `<button type="button" class="modelo" data-modelo="${esc(m.id)}"`
+        + ` aria-pressed="${m.id === atual}" title="${esc(m.dica || m.rotulo)}">`
+        + desenhoDoModelo(m)
+        + `<span class="modelo-nome">${esc(m.rotulo)}</span></button>`).join('')
+      + `</div>${f.dica ? `<div class="ajuda">${f.dica}</div>` : ''}</div>`;
+  }
+
   /** O HTML de UM campo, conforme o `tipo` declarado no registry.
    *
    *  `chave` é o caminho no documento (`data-key`): num bloco é a própria
@@ -236,6 +275,7 @@ export function criarInspetor({
    *  caminho que o `updateDados` do state já entende. */
   function campoHTML(f, v, chave = f.key) {
     const ajuda = f.dica ? `<div class="ajuda">${f.dica}</div>` : '';
+    if (f.tipo === 'modelos') return campoModelos(f, v);
     if (f.tipo === 'area') {
       const linhas = Math.min(24, Math.max(4, String(v).split('\n').length + 1));
       return `<div class="campo"><label>${esc(f.label)}</label>`
@@ -278,17 +318,28 @@ export function criarInspetor({
     [TIPO_LINHA_PRANCHA.CODIGO]: 'Código da prancha',
   };
 
+  /** Num mockup a legenda não é desenhada na folha: o campo sai do painel da
+   *  célula (senão o painel prometeria um texto que não aparece). */
+  function camposDaCelula(def, celula, modelo) {
+    const campos = def.camposCelula[celula.tipo];
+    return modelo.tipo === 'livre' ? campos : campos.filter((f) => f.key !== 'legendaFigura');
+  }
+
   /** O painel de UMA célula da prancha: só os campos dela e a volta. */
   function htmlDaCelula(b, def, celula) {
     const prefixo = `linhas.${celula.linha}.${celula.tipo}.`;
-    const campos = def.camposCelula[celula.tipo];
+    const modelo = modeloPorId(b.dados.modelo);
+    const campos = camposDaCelula(def, celula, modelo);
     const numero = numeros().get(`${b.id}:${celula.linha}:${celula.tipo}`);
     const escritos = campos.filter((f) => f.inline).map((f) => esc(f.label)).join(' e ');
+    const notaModelo = modelo.tipo === 'livre' ? ''
+      : ` O modelo <b>${esc(modelo.rotulo)}</b> não desenha legendas — a etiqueta continua`
+        + ' valendo para o <code>\\ref{}</code> no texto.';
     let html = `<p class="vazio"><b>${esc(NOME_CELULA[celula.tipo] || 'Célula da prancha')}</b>`
       + (numero ? ` — ${esc(numero)}` : '') + '</p>'
       + '<div class="ajuda" style="margin-bottom:8px">'
       + (escritos ? `O texto de <b>${escritos}</b> é escrito na folha. ` : '')
-      + 'Este painel vale só para esta célula.</div>'
+      + 'Este painel vale só para esta célula.' + notaModelo + '</div>'
       + '<div class="campo"><button type="button" data-voltar-prancha>← Opções da prancha</button></div>';
     const itens = [];
     if (campos.some((f) => f.key === 'etiqueta')) {
@@ -300,6 +351,28 @@ export function criarInspetor({
       itens.push({ chave: f.key, html: campoHTML(f, st.lerDados(b, chave) ?? '', chave) });
     }
     return html + agruparEmSecoes(itens, abertos);
+  }
+
+  /**
+   * O que o modelo escolhido faz com o que está guardado na prancha: figuras
+   * que não cabem no mockup e células de código (que só o modelo Livre desenha).
+   * É aviso, não perda — nada é apagado do documento.
+   */
+  function avisoDoModeloDaPrancha(b) {
+    const modelo = modeloPorId(b.dados.modelo);
+    const figuras = linhasComFigura(b.dados).length;
+    const capacidade = capacidadeDoModelo(modelo);
+    const notas = [];
+    if (capacidade !== null && figuras > capacidade) {
+      notas.push(`<b>${esc(modelo.rotulo)}</b> desenha ${capacidade} figura(s) e a prancha tem `
+        + `${figuras}: as que sobram ficam guardadas até você trocar o modelo.`);
+    }
+    const codigos = (b.dados.linhas || []).filter((l) => l?.codigo).length;
+    if (codigos && modelo.tipo !== 'livre') {
+      notas.push(`${codigos} célula(s) de código ficam guardadas — elas só aparecem no modelo Livre.`);
+    }
+    if (!notas.length) return '';
+    return `<div class="ajuda" style="margin-bottom:8px">${notas.join(' ')}</div>`;
   }
 
   /** O formulário do bloco inteiro (o caminho de sempre). */
@@ -324,6 +397,7 @@ export function criarInspetor({
         + 'Referências se alguém a citar no texto com <code>\\cite{' + esc(b.dados.chave || 'chave')
         + '}</code>.</div>';
     }
+    if (b.tipo === TIPO_BLOCO.PRANCHA) html += avisoDoModeloDaPrancha(b);
     // Itens na ordem em que devem aparecer DENTRO da seção; o agrupador só
     // distribui. A ajuda das etiquetas é do campo `etiqueta`, por isso entra
     // como item dele em vez de solta no topo.
@@ -416,6 +490,17 @@ export function criarInspetor({
   elInspetor.addEventListener('click', (e) => {
     // A volta é do app (ele é quem guarda a célula escolhida); ele redesenha.
     if (e.target.closest('[data-voltar-prancha]')) { aoVoltarParaPrancha(); return; }
+    // Modelo da prancha: troca o mockup e REPAGINA (a folha muda de desenho).
+    const btnModelo = e.target.closest('button[data-modelo]');
+    if (btnModelo) {
+      const bloco = st.blocoPorId(st.selecao);
+      if (!bloco || bloco.tipo !== TIPO_BLOCO.PRANCHA) return;
+      if (modeloPorId(bloco.dados.modelo).id === btnModelo.dataset.modelo) return;
+      st.checkpoint();
+      st.updateDados(bloco.id, 'modelo', btnModelo.dataset.modelo);
+      redesenhar({ inspetor: true });
+      return;
+    }
     // Figura da equação: gerar, trocar ou remover.
     const acaoFigura = acaoDoEvento(e);
     if (acaoFigura) {

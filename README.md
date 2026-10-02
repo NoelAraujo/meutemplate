@@ -592,6 +592,50 @@ Documentos salvos com o modelo antigo de prancha são convertidos para uma
 linha editável ao abrir. Se o conteúdo ultrapassar a altura da página, o editor
 mostra um aviso para dividi-lo entre pranchas.
 
+### Modelos da prancha (os mockups)
+
+No inspetor, **Modelo da página** troca o modelo livre por um mockup que
+distribui as figuras na mancha. O seletor mostra o desenho de cada um, montado a
+partir da própria grade — o desenho não pode divergir do que a folha e o `.tex`
+fazem. Os onze modelos:
+
+| Modelo | Figuras | Disposição |
+|---|---|---|
+| Livre (linhas) | — | as linhas de figura e código de sempre |
+| Figura única | 1 | a mancha inteira |
+| Duas colunas | 2 | 6 + 6 |
+| Destaque + 2 | 3 | uma de 12 em cima, duas de 6 embaixo |
+| Grade 2×2 | 4 | 6 + 6, duas linhas |
+| Grade 3×2 | 6 | 4 + 4 + 4, duas linhas |
+| Grade 2×3 | 6 | 6 + 6, três linhas |
+| Grade 3×3 | 9 | 4 + 4 + 4, três linhas |
+| Mosaico | 5 | uma grande à esquerda (8), as outras empilhadas à direita (4) |
+| Coluna dupla | 6 | duas colunas verticais independentes (6 + 6) |
+| Figura na dobra | 1 | a mesma imagem partida entre as DUAS páginas do par |
+
+As figuras vêm das linhas da prancha, na ordem: a primeira figura da lista ocupa
+o primeiro slot, e assim por diante. Nos mockups **a legenda não é desenhada** —
+o autor pediu a disposição, e o crédito/legenda continuam guardados no documento
+(caso volte ao modelo Livre). A **etiqueta** continua valendo: o `\label{}` sai
+igual, e o `\ref{}` do texto resolve. Células de código e figuras que não cabem
+no modelo **ficam guardadas**, com aviso no inspetor e na folha — trocar de
+modelo não perde nada.
+
+A grade é a mesma do `.cls`: 12 colunas, vão de 4 mm entre células da linha e
+18 pt entre linhas (`\prancha@vao` e `\pranchalinhasep`). Cada linha do mockup
+vira uma `pranchalinha`, e cada figura uma `pranchacelula{n}` com a imagem em
+`width=\linewidth`; o mosaico e a coluna dupla, que empilham figuras sem
+alinhar as linhas, saem como duas `minipage` dentro de uma célula de 12.
+
+**A figura na dobra** é um caso à parte: a prancha vira duas páginas seguidas e
+a imagem, uma só, entra com o dobro da mancha — a página ímpar mostra a metade
+esquerda e a par a direita. No `.tex` o recorte é `graphicx` puro
+(`trim`+`clip`), com a metade tirada da largura NATURAL da imagem, medida com
+`\settowidth` (o `trim` é em unidades nativas). Conferido no PDF: as duas
+metades saem exatas, sem sobra nem repetição. Como a dobra depende da paridade,
+o editor avisa quando a primeira metade cai numa página par — no livro as duas
+sairiam trocadas.
+
 ### Citar e referenciar
 
 A citação é escrita no texto **como no LaTeX** — o comando fica na marcação e o
