@@ -66,9 +66,9 @@ export const MODELOS = [
     vaoPadrao: '2',
     dica: 'uma figura por linha, cada uma ocupando a largura inteira' },
   { id: MODELO.MOSAICO, rotulo: 'Mosaico', tipo: 'colunas', colunas: [8, 4], destaque: true,
-    capacidade: 5, dica: '1 grande à esquerda, as outras empilhadas à direita' },
+    capacidade: null, dica: '1 grande à esquerda, as outras empilhadas à direita' },
   { id: MODELO.COLUNA_DUPLA, rotulo: 'Coluna dupla', tipo: 'colunas', colunas: [6, 6],
-    capacidade: 6, dica: 'duas colunas verticais independentes' },
+    capacidade: null, dica: 'duas colunas verticais independentes' },
   { id: MODELO.DOBRA, rotulo: 'Figura na dobra (2 páginas)', tipo: 'dobra', paginas: 2,
     capacidade: 1, dica: 'uma figura partida entre as duas páginas do par' },
 ];
@@ -81,6 +81,38 @@ export function modeloPorId(id) {
 /** Quantas figuras o modelo desenha (null = sem limite). */
 export function capacidadeDoModelo(modelo) {
   return modelo?.capacidade ?? null;
+}
+
+/**
+ * A ESCADA DE MOSAICOS: a ordem em que a prancha sobe de degrau quando chega
+ * mais figura do que o modelo atual desenha. Vai da figura única ao mosaico em
+ * faixas (que cresce sozinho, uma faixa por figura).
+ *
+ * Os modelos de colunas (Mosaico e Coluna dupla) ficam de fora: eles empilham
+ * quantas figuras vierem, então já aceitam qualquer quantidade. A dobra também
+ * fica: é uma figura só, partida entre duas páginas.
+ */
+export const ESCADA = [MODELO.UNICA, MODELO.DUAS, MODELO.DESTAQUE_2, MODELO.GRADE_2X2,
+  MODELO.GRADE_3X2, MODELO.GRADE_3X3, MODELO.FAIXAS];
+
+/**
+ * O modelo que a prancha deve ter para desenhar `quantas` figuras sem deixar
+ * nenhuma de fora.
+ *
+ * Regra: o modelo ATUAL manda — foi o autor que o escolheu. Só quando ele não
+ * comporta todas as figuras é que a prancha sobe a escada, degrau a degrau, até
+ * o primeiro que caiba. Modelo sem limite (Livre, colunas, faixas) nunca muda;
+ * modelo que já comporta também não.
+ */
+export function modeloParaFiguras(quantas, atualId) {
+  const atual = modeloPorId(atualId);
+  const capacidade = capacidadeDoModelo(atual);
+  if (capacidade === null || quantas <= capacidade) return atual.id;
+  const proximo = ESCADA.map(modeloPorId).find((m) => {
+    const c = capacidadeDoModelo(m);
+    return c === null || quantas <= c;
+  });
+  return (proximo || atual).id;
 }
 
 /** As linhas da prancha que TÊM figura, na ordem em que são desenhadas. */
@@ -207,10 +239,15 @@ export function repartirEmColunas(figuras, modelo) {
   return colunas;
 }
 
+/** Id de uma linha da prancha (mesmo formato que `novaLinhaPrancha` usa). */
+export function novoIdLinha() {
+  return 'l' + Math.random().toString(36).slice(2, 10);
+}
+
 /** Cria uma linha com duas células ou uma célula só. */
 export function novaLinhaPrancha(tipo = 'par') {
   return {
-    id: 'l' + Math.random().toString(36).slice(2, 10),
+    id: novoIdLinha(),
     figura: tipo === TIPO_LINHA_PRANCHA.CODIGO ? null : {
       imagem: '', figuraLargura: '1', legendaFigura: '', credito: PADRAO_CREDITO, etiqueta: '',
     },
@@ -218,6 +255,91 @@ export function novaLinhaPrancha(tipo = 'par') {
       linguagem: LINGUAGEM.JULIA, codigo: '', creditoPrograma: PADRAO_CREDITO,
     },
   };
+}
+
+/** O tipo da linha (`figura`/`codigo`), ou null se a linha está vazia. */
+export function tipoDaLinha(linha) {
+  if (linha?.figura) return TIPO_LINHA_PRANCHA.FIGURA;
+  if (linha?.codigo) return TIPO_LINHA_PRANCHA.CODIGO;
+  return null;
+}
+
+/**
+ * A linha de prancha equivalente a um bloco do fluxo — é o que permite
+ * ARRASTAR uma Figura (ou um Programa) da lista para dentro de uma prancha.
+ * Devolve null para os tipos que não viram célula.
+ *
+ * O que não existe do lado da célula fica para trás de propósito: a célula é o
+ * que a prancha sabe desenhar (o título e a quebra de linha do programa, por
+ * exemplo, não têm equivalente na prancha).
+ */
+export function linhaDoBloco(b) {
+  if (!b?.dados) return null;
+  const d = b.dados;
+  if (b.tipo === TIPO_BLOCO.FIGURA) {
+    return {
+      id: novoIdLinha(),
+      figura: {
+        imagem: d.imagem || '', figuraLargura: '1',
+        legendaFigura: d.legenda || '', credito: d.credito ?? PADRAO_CREDITO,
+        etiqueta: d.etiqueta || '',
+      },
+      codigo: null,
+    };
+  }
+  if (b.tipo === TIPO_BLOCO.CODIGO) {
+    return {
+      id: novoIdLinha(),
+      figura: null,
+      codigo: {
+        linguagem: d.linguagem || LINGUAGEM.JULIA, codigo: d.codigo || '',
+        creditoPrograma: d.credito ?? PADRAO_CREDITO,
+      },
+    };
+  }
+  return null;
+}
+
+/**
+ * O caminho de volta: o bloco do fluxo equivalente a uma linha, para quando a
+ * célula é arrastada para FORA da prancha. Devolve `{ tipo, dados }` ou null.
+ */
+export function blocoDaLinha(linha) {
+  if (linha?.figura) {
+    const f = linha.figura;
+    return {
+      tipo: TIPO_BLOCO.FIGURA,
+      dados: {
+        imagem: f.imagem || '', legenda: f.legendaFigura || '',
+        credito: f.credito ?? PADRAO_CREDITO, etiqueta: f.etiqueta || '',
+      },
+    };
+  }
+  if (linha?.codigo) {
+    const c = linha.codigo;
+    return {
+      tipo: TIPO_BLOCO.CODIGO,
+      dados: {
+        linguagem: c.linguagem || LINGUAGEM.JULIA, titulo: '',
+        credito: c.creditoPrograma ?? PADRAO_CREDITO, quebra: 'sim',
+        codigo: c.codigo || '',
+      },
+    };
+  }
+  return null;
+}
+
+/**
+ * Os blocos equivalentes a uma linha (0, 1 ou 2). A linha do modelo Livre pode
+ * ter AS DUAS células, figura e código lado a lado: nesse caso saem dois blocos,
+ * na ordem em que aparecem na página — assim arrastar a linha para fora da
+ * prancha não perde nada.
+ */
+export function blocosDaLinha(linha) {
+  if (!linha) return [];
+  return [linha.figura ? { figura: linha.figura } : null, linha.codigo ? { codigo: linha.codigo } : null]
+    .filter(Boolean)
+    .map(blocoDaLinha);
 }
 
 /** Campo que passou a existir depois: sem ele o inspetor não grava a etiqueta

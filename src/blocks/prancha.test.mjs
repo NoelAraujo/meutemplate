@@ -5,9 +5,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  MODELO, MODELOS, capacidadeDoModelo, gradeDoModelo, linhasComFigura, modeloPorId,
-  normalizarPrancha, novaLinhaPrancha, recorteAtivo, repartirEmColunas,
+  ESCADA, MODELO, MODELOS, blocosDaLinha, capacidadeDoModelo, gradeDoModelo, linhaDoBloco,
+  linhasComFigura, modeloParaFiguras, modeloPorId, normalizarPrancha, novaLinhaPrancha,
+  recorteAtivo, repartirEmColunas,
 } from './prancha.mjs';
+import { TIPO_BLOCO } from '../constants.js';
 
 const figura = (imagem) => ({ imagem, figuraLargura: '1', legendaFigura: '', credito: '', etiqueta: '' });
 const linha = (id, imagem) => ({ id, figura: figura(imagem), codigo: null });
@@ -27,9 +29,10 @@ test('a capacidade declarada é o número de slots do modelo', () => {
     const slots = modelo.grade.flat().length;
     assert.equal(modelo.capacidade, slots, `${modelo.id}: capacidade ≠ slots`);
   }
-  // Os modelos de colunas desenham TODAS as figuras que couberem; a capacidade
-  // é o teto que o aviso usa.
-  assert.equal(capacidadeDoModelo(modeloPorId(MODELO.MOSAICO)), 5);
+  // Os modelos de colunas desenham TODAS as figuras (as colunas empilham), então
+  // não têm teto — nem aviso de capacidade.
+  assert.equal(capacidadeDoModelo(modeloPorId(MODELO.MOSAICO)), null);
+  assert.equal(capacidadeDoModelo(modeloPorId(MODELO.COLUNA_DUPLA)), null);
   assert.equal(capacidadeDoModelo(modeloPorId(MODELO.LIVRE)), null);
 });
 
@@ -82,4 +85,104 @@ test('novaLinhaPrancha cria a célula de figura com a etiqueta e a de código va
   const soCodigo = novaLinhaPrancha('codigo');
   assert.equal(soCodigo.figura, null);
   assert.ok(soCodigo.codigo.linguagem);
+});
+
+// ---------------------------------------------------------------------------
+// A ESCADA DE MOSAICOS — é ela que arrasta a prancha para o degrau seguinte
+// quando entra mais figura do que o modelo desenha.
+// ---------------------------------------------------------------------------
+
+test('a escada sobe UM degrau por vez, até o primeiro modelo que caiba', () => {
+  assert.deepEqual(ESCADA, [MODELO.UNICA, MODELO.DUAS, MODELO.DESTAQUE_2, MODELO.GRADE_2X2,
+    MODELO.GRADE_3X2, MODELO.GRADE_3X3, MODELO.FAIXAS]);
+  // Figura única (1) com a segunda figura: sobe para "duas colunas", não para
+  // uma grade maior — um degrau de cada vez.
+  assert.equal(modeloParaFiguras(2, MODELO.UNICA), MODELO.DUAS);
+  assert.equal(modeloParaFiguras(3, MODELO.DUAS), MODELO.DESTAQUE_2);
+  assert.equal(modeloParaFiguras(4, MODELO.DESTAQUE_2), MODELO.GRADE_2X2);
+  assert.equal(modeloParaFiguras(5, MODELO.GRADE_2X2), MODELO.GRADE_3X2);
+  // Sete figuras não cabem nas grades (6, 6, 9 ficam no caminho): o primeiro que
+  // cabe é a grade 3×3.
+  assert.equal(modeloParaFiguras(7, MODELO.GRADE_2X2), MODELO.GRADE_3X3);
+  // Dez não cabem em nenhuma grade: acaba no mosaico em faixas, que cresce.
+  assert.equal(modeloParaFiguras(10, MODELO.GRADE_3X3), MODELO.FAIXAS);
+});
+
+test('a escada nunca desce nem mexe em quem já comporta', () => {
+  // O modelo do autor manda: se ele desenha todas as figuras, ninguém o troca.
+  assert.equal(modeloParaFiguras(2, MODELO.GRADE_3X3), MODELO.GRADE_3X3);
+  assert.equal(modeloParaFiguras(9, MODELO.GRADE_3X3), MODELO.GRADE_3X3);
+  // Modelo sem teto (Livre, colunas, faixas) nunca sobe: já aceita qualquer uma.
+  for (const id of [MODELO.LIVRE, MODELO.MOSAICO, MODELO.COLUNA_DUPLA, MODELO.FAIXAS]) {
+    assert.equal(modeloParaFiguras(12, id), id, `${id} não devia mudar`);
+  }
+  // A dobra é uma figura só: com a segunda, ela sai da dobra para a escada.
+  assert.equal(modeloParaFiguras(1, MODELO.DOBRA), MODELO.DOBRA);
+  assert.equal(modeloParaFiguras(2, MODELO.DOBRA), MODELO.DUAS);
+});
+
+// ---------------------------------------------------------------------------
+// LINHA <-> BLOCO — o que permite arrastar uma figura da lista para dentro da
+// prancha e a célula de volta para o fluxo.
+// ---------------------------------------------------------------------------
+
+test('linhaDoBloco leva a figura e o programa do fluxo para dentro da prancha', () => {
+  const daFigura = linhaDoBloco({
+    tipo: TIPO_BLOCO.FIGURA,
+    dados: { imagem: 'a.png', legenda: 'O desenho.', credito: 'Fulano', etiqueta: 'fig:a' },
+  });
+  assert.equal(daFigura.figura.imagem, 'a.png');
+  assert.equal(daFigura.figura.legendaFigura, 'O desenho.');
+  assert.equal(daFigura.figura.etiqueta, 'fig:a');
+  assert.equal(daFigura.codigo, null);
+  assert.ok(daFigura.id.startsWith('l'));
+
+  const doCodigo = linhaDoBloco({
+    tipo: TIPO_BLOCO.CODIGO,
+    dados: { linguagem: 'Python', codigo: 'print(1)', credito: 'Fulano', titulo: 'x', quebra: 'nao' },
+  });
+  assert.equal(doCodigo.figura, null);
+  assert.equal(doCodigo.codigo.linguagem, 'Python');
+  assert.equal(doCodigo.codigo.codigo, 'print(1)');
+  assert.equal(doCodigo.codigo.creditoPrograma, 'Fulano');
+
+  // Parágrafo, equação, outra prancha: não viram célula.
+  assert.equal(linhaDoBloco({ tipo: TIPO_BLOCO.PARAGRAFO, dados: {} }), null);
+  assert.equal(linhaDoBloco({ tipo: TIPO_BLOCO.PRANCHA, dados: {} }), null);
+  assert.equal(linhaDoBloco(null), null);
+});
+
+test('blocosDaLinha devolve os dois blocos de uma linha "figura e código"', () => {
+  const linhaPar = {
+    id: 'l1',
+    figura: { imagem: 'a.png', figuraLargura: '1', legendaFigura: 'Curva', credito: 'C', etiqueta: 'fig:x' },
+    codigo: { linguagem: 'Julia', codigo: 'f(x) = x', creditoPrograma: 'C2' },
+  };
+  const blocos = blocosDaLinha(linhaPar);
+  assert.deepEqual(blocos.map((b) => b.tipo), [TIPO_BLOCO.FIGURA, TIPO_BLOCO.CODIGO]);
+  assert.equal(blocos[0].dados.imagem, 'a.png');
+  assert.equal(blocos[0].dados.legenda, 'Curva');
+  assert.equal(blocos[0].dados.etiqueta, 'fig:x');
+  assert.equal(blocos[1].dados.codigo, 'f(x) = x');
+  assert.equal(blocos[1].dados.credito, 'C2');
+  assert.equal(blocos[1].dados.quebra, 'sim');
+  // A linha só com figura vira um bloco só; a vazia, nenhum.
+  assert.deepEqual(blocosDaLinha({ id: 'l2', figura: linhaPar.figura, codigo: null }).map((b) => b.tipo),
+    [TIPO_BLOCO.FIGURA]);
+  assert.deepEqual(blocosDaLinha({ id: 'l3', figura: null, codigo: null }), []);
+});
+
+test('ida e volta linha <-> bloco preserva o que a prancha sabe desenhar', () => {
+  const bloco = {
+    tipo: TIPO_BLOCO.FIGURA,
+    dados: { imagem: 'a.png', legenda: 'Curva', credito: 'C', etiqueta: 'fig:x' },
+  };
+  const [volta] = blocosDaLinha(linhaDoBloco(bloco));
+  assert.deepEqual(volta, bloco);
+
+  const programa = {
+    tipo: TIPO_BLOCO.CODIGO,
+    dados: { linguagem: 'Python', titulo: '', credito: 'C2', quebra: 'sim', codigo: 'print(1)' },
+  };
+  assert.deepEqual(blocosDaLinha(linhaDoBloco(programa)), [programa]);
 });
