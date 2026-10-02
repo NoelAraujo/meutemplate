@@ -14,19 +14,19 @@
  *   l.102     \footnoterulewidth = 0,35\textwidth
  *   l.104-107 coluna estreita: \sideblockskip 10pt, título->conteúdo 2pt, entrelinha 0,92
  *   l.109-112 \chapterheadbelow 10pt, \subheadingabove 6pt, rulegap 1pt, below 5pt
- *   l.114-115 \gridratio 0,3 e \gridsep 0,05\textwidth
- *   l.117-119 corpo: \parskip 5pt, \linespread 1,02, emergencystretch 2,5em
- *   l.121-127 prancha: raio fixo, transbordo, colunas e vão entre linhas
- *   l.129-132 código: numbersep 8pt, boxleft 12pt
- *   l.230-235 badge da nota de rodapé: 8pt de diâmetro, vão 3pt
- *   l.258-282 nota de rodapé: régua mostarda, badge, indentação pendente
- *   l.288     \keyterm = negrito + sublinhado
- *   l.297-309 \bio e pullquote (coluna estreita, itálico, 8pt)
- *   l.346-398 sideblock / sidecaption / sidefigure
- *   l.458-459 degradê do cartão de código e cor de string
- *   l.476-496 estilo da listagem (números em \tiny cinza, palavra-chave mostarda)
- *   l.923-952 \chapterhead (\LARGE) e \subheading (\small + \normalsize + régua)
- *   l.960-965 grade de duas colunas (paracol, columnratio 0,3)
+ *   l.118-120 \gridratio 0,3 (notas) e \gridsep 0,05\textwidth
+ *   l.122-124 corpo: \parskip 5pt, \linespread 1,02, emergencystretch 2,5em
+ *   l.126-132 prancha: raio fixo, transbordo, colunas e vão entre linhas
+ *   l.134-137 código: numbersep 8pt, boxleft 12pt
+ *   l.221-226 badge da nota de rodapé: 8pt de diâmetro, vão 3pt
+ *   l.249-273 nota de rodapé: régua mostarda, badge, indentação pendente
+ *   l.279     \keyterm = negrito + sublinhado
+ *   l.288-300 \bio e pullquote (coluna estreita, itálico, 8pt)
+ *   l.337-389 sideblock / sidecaption / sidefigure
+ *   l.449-450 degradê do cartão de código e cor de string
+ *   l.467-487 estilo da listagem (números em \tiny cinza, palavra-chave mostarda)
+ *   l.914-943 \chapterhead (\LARGE) e \subheading (\small + \normalsize + régua)
+ *   l.955-960 grade: paracol, 1ª coluna = LEITURA (0,7), 2ª = notas (0,3)
  *
  * Sobre fontes: o .cls usa TeX Gyre Heros (clone do Helvetica Neue) carregada
  * dos .otf em `fonts/`. Sem @font-face o navegador cai em Arial/DejaVu e o
@@ -59,7 +59,7 @@
 }
 
 :root {
-  /* --- cores (l.82-85 e l.458-459) ------------------------------------- */
+  /* --- cores (l.82-85 e l.449-450) ------------------------------------- */
   --mustard:    #C68A1E;
   --ink:        #2B2B2B;
   --rulegray:   #9A9A9A;
@@ -68,7 +68,7 @@
   --codebottom: #EFE7DA;   /* bottom color do cartão de código */
   --codestring: #4A6B32;   /* stringstyle (oliva) */
 
-  /* --- prancha (l.658-664 do .cls) ------------------------------------- */
+  /* --- prancha (l.649-655 do .cls) ------------------------------------- */
   --pc-in:    #59506E;     /* pcin  — centro do degradê */
   --pc-out:   #1C1A22;     /* pcout — borda */
   --pc-text:  #EDE7DD;     /* pctext */
@@ -88,16 +88,17 @@
   --mancha-w: 136mm;                    /* 176 - 2*20 */
   --mancha-h: 196mm;                    /* 240 - 24 - 20 */
 
-  /* --- grade (l.114-115, 960-961) --------------------------------------
+  /* --- grade (l.118-120, 955-956) --------------------------------------
      136mm livres, separados pelo gutter de 0,05\textwidth = 6,8mm.
-     coluna estreita = 0,3 x (136-6,8) = 38,76mm; leitura = 90,44mm.
-     Conferido no main.pdf: a régua da seção começa em x=65,52mm e termina
-     em 155,94mm (20mm de margem + 38,76 + 6,8 = 65,56). */
+     A coluna de LEITURA é a primeira (larga, 0,7 x (136-6,8) = 90,44mm) e a de
+     NOTAS a segunda (estreita, 0,3 = 38,76mm).
+     Conferido no main.pdf: a régua da seção (que mora na coluna de leitura) vai
+     de x=19,9mm a 110,1mm — a margem de 20mm mais os 90,44mm da coluna. */
   --gutter:     6.8mm;
   --col-nota:   38.76mm;
   --col-texto:  90.44mm;
 
-  /* --- fio e fólio (l.94 e l.212-220) ----------------------------------
+  /* --- fio e fólio (l.94 e l.204-210) ----------------------------------
      A régua do fólio fica no meio da margem de topo. Medido no PDF:
      y = 13,71mm do alto do papel; largura 156mm (= mancha 136 + foliobleed 20).
      Em página par ela começa no fio do papel (x=0) e termina onde termina o
@@ -105,13 +106,13 @@
   --fio:          0.3pt;
   --folio-topo:   13.71mm;
   /* `\foliorulesep` (l.96) + o `\parskip` que o TeX insere depois do `\par`
-     que fecha a linha da régua (`\bodyparskip` 5pt, l.118). Medido no main.pdf:
+     que fecha a linha da régua (`\bodyparskip` 5pt, l.123). Medido no main.pdf:
      a linha de base do número fica 13,65pt abaixo do fio. */
   --folio-vão:    7pt;
   --folio-largura: 156mm;
   --folio-bleed:  20mm;
 
-  /* --- tipos (l.117-119; extarticle 10pt) ------------------------------
+  /* --- tipos (l.122-124; extarticle 10pt) ------------------------------
      \normalsize 10pt/12pt, \small 9pt/11pt, \footnotesize 8pt/9,5pt,
      \LARGE 17,28pt/22pt — todos multiplicados por \linespread{1,02}.
      A coluna estreita troca a entrelinha por 0,92 (l.106-107). */
@@ -172,7 +173,7 @@
 }
 
 /* --------------------------------------------------------------------------
-   Fólio (l.189-220). A régua é desenhada em TODA página; o número depende do
+   Fólio (l.195 e 204-210). A régua é desenhada em TODA página; o número depende do
    modo de exibição:
 
      PÁGINA SIMPLES -> a folha inteira é desenhada como uma PAR: régua sangrando
@@ -219,7 +220,7 @@ html[data-revista="sim"] .papel[data-paridade="impar"] .folio .regua { left: 0; 
 html[data-revista="sim"] .papel[data-paridade="impar"] .folio .numero { text-align: left; }
 
 /* ==========================================================================
-   Grade de duas colunas (l.960-965)
+   Grade de duas colunas (l.955-960)
    ========================================================================== */
 .grade {
   display: grid;
@@ -273,7 +274,7 @@ html[data-revista="sim"] .papel[data-paridade="impar"] .grade > .coluna-texto { 
    Peças do livro
    ========================================================================== */
 
-/* Cabeçalho de capítulo (l.923-927): número mostarda + título, \LARGE,
+/* Cabeçalho de capítulo (l.914-918): número mostarda + título, \LARGE,
    \hspace{10pt}, sem régua. Abre página nova. */
 .capitulo {
   font-size: var(--capitulo);
@@ -285,7 +286,7 @@ html[data-revista="sim"] .papel[data-paridade="impar"] .grade > .coluna-texto { 
 .capitulo .num { color: var(--mustard); }
 .capitulo .tit { margin-left: 10pt; }
 
-/* Cabeçalho de seção (l.945-952): número \small mostardo, título
+/* Cabeçalho de seção (l.936-943): número \small mostardo, título
    \normalsize, régua de 0,3pt em modo vertical logo abaixo do título
    (3,1pt da linha de base) e 5pt até o texto. */
 .secao {
@@ -307,7 +308,7 @@ html[data-revista="sim"] .papel[data-paridade="impar"] .grade > .coluna-texto { 
 .par {
   margin: 0;
   text-align: justify;
-  orphans: 2; widows: 2;   /* widowpenalty/clubpenalty = 10000 (l.973-974) */
+  orphans: 2; widows: 2;   /* widowpenalty/clubpenalty = 10000 (l.968-969) */
 }
 
 /* Modo literal (botão "texto literal"): o texto sai exatamente como digitado.
@@ -324,7 +325,7 @@ html[data-revista="sim"] .papel[data-paridade="impar"] .grade > .coluna-texto { 
 .lista li { margin-bottom: 2pt; text-align: justify; }
 .lista li:last-child { margin-bottom: 0; }
 
-/* --- coluna estreita (l.297-359) ------------------------------------------
+/* --- coluna estreita (l.288-350) ------------------------------------------
    Título em negrito na cor do texto, corpo em \footnotesize cinza,
    entrelinha 0,92, justificado. Sem régua (removida a pedido). */
 .nota-lateral {
@@ -345,7 +346,7 @@ html[data-revista="sim"] .papel[data-paridade="impar"] .grade > .coluna-texto { 
 .nota-lateral > .conteudo p { margin: 0 0 3pt; }   /* \parskip 3pt dentro do sideblock */
 .nota-lateral > .conteudo p:last-child { margin-bottom: 0; }
 
-/* Citação destacada (l.306-309): itálico, 8pt, na cor do texto. */
+/* Citação destacada (l.297-300): itálico, 8pt, na cor do texto. */
 .citacao {
   margin: 0;
   font-size: var(--nota);
@@ -361,7 +362,7 @@ html[data-revista="sim"] .papel[data-paridade="impar"] .grade > .coluna-texto { 
   text-align: left;
 }
 
-/* --- figura e legenda (l.377-398) ----------------------------------------
+/* --- figura e legenda (l.368-389) ----------------------------------------
    Desenho centralizado; legenda na convenção: rótulo em negrito-itálico
    sublinhado + travessão + crédito, e o texto justificado recuado 0,5cm. */
 .figura { margin: 0; text-align: center; }
@@ -421,7 +422,7 @@ html[data-revista="sim"] .papel[data-paridade="impar"] .grade > .coluna-texto { 
 .legenda .rotulo { font-weight: 700; font-style: italic; text-decoration: underline; }
 .legenda .texto  { display: block; margin-left: 0.5cm; margin-top: 2pt; }  /* \captionlegendindent */
 
-/* --- cartão de código (l.476-496) ----------------------------------------
+/* --- cartão de código (l.467-487) ----------------------------------------
    Fundo em degradê claro/quente, cantos 4pt, filete cinza de 0,3pt, números
    de linha em \tiny cinza, palavra-chave mostarda em negrito, comentário
    cinza-itálico, string oliva. */
@@ -479,7 +480,7 @@ html[data-revista="sim"] .papel[data-paridade="impar"] .grade > .coluna-texto { 
    porque o crédito "Programa N" é escrito no papel, não sobre o degradê. */
 .bloco-codigo { margin: 0; }
 
-/* Crédito "Programa N -- Autoria Própria" (l.528-536). */
+/* Crédito "Programa N -- Autoria Própria" (l.519-527). */
 .credito-programa {
   font-size: var(--nota); line-height: var(--nota-ent);
   color: var(--notegray);
@@ -488,7 +489,7 @@ html[data-revista="sim"] .papel[data-paridade="impar"] .grade > .coluna-texto { 
 }
 .credito-programa .rotulo { font-weight: 700; font-style: italic; text-decoration: underline; }
 
-/* --- notas de rodapé (l.258-282) -----------------------------------------
+/* --- notas de rodapé (l.249-273) -----------------------------------------
    Empurradas para o pé da página; régua mostarda de 0,35 da coluna; no
    texto o marcador é mostarda em negrito; na nota o número veste o badge
    circular de 8pt com indentação pendente (badge + 3pt). */
@@ -625,11 +626,11 @@ span[contenteditable]:empty { display: inline-block; min-width: 1px; min-height:
   .credito:empty::before { content: ''; }
 }
 
-/* \keyterm (l.288): negrito + sublinhado. */
+/* \keyterm (l.279): negrito + sublinhado. */
 .keyterm { font-weight: 700; text-decoration: underline; }
 
 /* ==========================================================================
-   Prancha — página inteira (l.639-716 e l.917 ss. do .cls)
+   Prancha — página inteira (l.630-707 e l.908 ss. do .cls)
    --------------------------------------------------------------------------
    O fundo é um degradê radial do centro para as bordas: `\shade[inner
    color=pcin, outer color=pcout] circle (raio)`, com o raio padrão de 0,62 da
@@ -685,10 +686,10 @@ span[contenteditable]:empty { display: inline-block; min-width: 1px; min-height:
 .papel-prancha-clara .codigo-escuro .ln { color: var(--rulegray); }
 /* \pranchafig (sem código): uma coluna, na mancha inteira, centrada na
    vertical como o `\vbox to\textheight{\null\vfill ... \vfill\null}` do .cls
-   (l.622-623 e l.627-637). O desenho vai centrado e a legenda 10pt abaixo. */
+   (l.613-614 e l.618-628). O desenho vai centrado e a legenda 10pt abaixo. */
 .papel-prancha-clara .prancha-conteudo { justify-content: center; }
 /* O conteúdo sai 2,78mm ABAIXO do centro da mancha: o `\vbox to\textheight` do
-   `\pranchafig` abre com `\vskip\topskip` (l.622) e ainda leva os `\null` das
+   `\pranchafig` abre com `\vskip\topskip` (l.613) e ainda leva os `\null` das
    pontas. Medido no PDF do .cls: desenho em 64,18mm e legenda em 178,31mm.
    O vão do desenho para a legenda é o `\vspace{10pt}` do `\pranchacorpo` mais
    o `\topsep`+`\parskip` que o `\end{center}` deixa atrás (medido: 22,5pt). */
@@ -767,7 +768,7 @@ span[contenteditable]:empty { display: inline-block; min-width: 1px; min-height:
   font-size: 7pt;                     /* \scriptsize no corpo de 10pt */
   line-height: 8.16pt;                /* 8pt x \bodylinespread 1,02 */
   color: var(--pc-text);
-  white-space: pre-wrap;              /* breaklines=true (l.682) */
+  white-space: pre-wrap;              /* breaklines=true (l.673) */
   overflow-wrap: anywhere;
   text-align: left;
   tab-size: 4;

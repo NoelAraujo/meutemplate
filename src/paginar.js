@@ -346,9 +346,10 @@ function numerarBlocos(doc) {
   // correm pelo documento inteiro, como no LaTeX.
   const contagem = { capitulo: 0, secao: 0, figura: 0, programa: 0, equacao: 0, tabela: 0 };
 
-  const registrarRotulo = (b, tipo, nome, numero) => {
-    const chave = String(b.dados.etiqueta || '').trim();
-    if (chave) rotulos.set(chave, { tipo, nome, numero, id: b.id });
+  /** Etiqueta escrita pelo usuário -> o que o `\ref{}` resolve. */
+  const registrarRotulo = (etiqueta, tipo, nome, numero, id) => {
+    const chave = String(etiqueta || '').trim();
+    if (chave) rotulos.set(chave, { tipo, nome, numero, id });
   };
   const prefixoAtual = () => {
     for (let i = doc.blocks.length - 1; i >= 0; i -= 1) {
@@ -378,7 +379,7 @@ function numerarBlocos(doc) {
     figura(b) {
       contagem.figura += 1;
       numeros.set(b.id, `Figura ${contagem.figura}`);
-      registrarRotulo(b, 'figura', 'Figura', String(contagem.figura));
+      registrarRotulo(b.dados.etiqueta, 'figura', 'Figura', String(contagem.figura), b.id);
     },
     codigo(b) {
       contagem.programa += 1;
@@ -386,11 +387,14 @@ function numerarBlocos(doc) {
     },
     prancha(b) {
       // A prancha não recebe número próprio: ela numera as figuras e os
-      // programas que estão DENTRO dela, com chave composta.
+      // programas que estão DENTRO dela, com chave composta. A etiqueta da
+      // célula vira rótulo do documento, como a do bloco Figura.
       for (const linha of b.dados.linhas || []) {
         if (linha.figura) {
           contagem.figura += 1;
           numeros.set(`${b.id}:${linha.id}:figura`, `Figura ${contagem.figura}`);
+          registrarRotulo(linha.figura.etiqueta, 'figura', 'Figura',
+            String(contagem.figura), b.id);
         }
         if (linha.codigo) {
           contagem.programa += 1;
@@ -401,7 +405,7 @@ function numerarBlocos(doc) {
     tabela(b) {
       contagem.tabela += 1;
       numeros.set(b.id, `Tabela ${contagem.tabela}`);
-      registrarRotulo(b, 'tabela', 'Tabela', String(contagem.tabela));
+      registrarRotulo(b.dados.etiqueta, 'tabela', 'Tabela', String(contagem.tabela), b.id);
     },
     equacao(b) {
       // Equação só ganha número se for para ser citada: rótulo preenchido ou
@@ -411,7 +415,7 @@ function numerarBlocos(doc) {
       if (!numerada) { numeros.set(b.id, ''); return; }
       contagem.equacao += 1;
       numeros.set(b.id, String(contagem.equacao));
-      registrarRotulo(b, 'equacao', 'Equação', String(contagem.equacao));
+      registrarRotulo(b.dados.etiqueta, 'equacao', 'Equação', String(contagem.equacao), b.id);
     },
   };
 
@@ -695,17 +699,19 @@ function montarPaginas({ capitulos, M, registry, avisos }) {
 }
 
 /**
- * Numeração dos fólios (l.189-202 do .cls).
+ * Numeração dos fólios. O `.cls` numera TODA página com o próprio número
+ * (l.195): é o desenho da página par, que o editor chama de modo página simples.
  *
  * Saem DOIS textos por página, porque quem escolhe qual mostrar é o modo de
  * exibição — e essa escolha é do CSS, para trocar de modo não precisar
  * repaginar (ver o bloco `.folio` no `artbook.css`):
  *
- *   folio        -> fólio de abertura do .cls, usado no modo revista: a par leva
- *                   "n-1–n"; a ímpar fica vazia, ou "n" se for a última, ou
- *                   "n–n+1" quando a seguinte não tem fólio.
- *   folioSimples -> o PRÓPRIO número (n), usado no modo página simples, em que
- *                   toda folha é desenhada como uma página par.
+ *   folioSimples -> o PRÓPRIO número (n). É o que o `.cls` faz e o que o modo
+ *                   página simples mostra.
+ *   folio        -> o fólio de abertura ("n-1–n" na par), que só existe no modo
+ *                   revista do editor: com as duas páginas lado a lado, o
+ *                   intervalo diz o que a página sozinha não diria. NÃO tem
+ *                   equivalente na classe — é convenção de tela.
  *
  * Página sem fólio (prancha escura, `\thispagestyle{empty}`) não leva nenhum dos
  * dois: nem régua, nem número.
@@ -722,7 +728,7 @@ function numerarFolios(paginas) {
     p.folioSimples = `${n}`;
     if (n % 2 === 0) p.folio = `${n - 1}–${n}`;
     else if (n === total) p.folio = `${n}`;
-    // Ímpar com a página seguinte sem fólio: o par sai nela (l.189-202 do .cls).
+    // Ímpar com a página seguinte sem fólio: o par sai nela (modo revista).
     else if (paginas[idx + 1]?.semFolio) p.folio = `${n}–${n + 1}`;
     else p.folio = '';
   });

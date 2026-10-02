@@ -52,27 +52,32 @@ Os números não foram escolhidos: saem do `.cls` (com a linha citada no código
 ou foram **medidos no `main.pdf`** renderizado a 300 dpi. As duas fontes estão
 anotadas em `artbook.css` e `blocks/registry.js`.
 
+A classe está versionada em `referencia/artbook.cls` — uma **cópia de leitura**,
+posta aqui só para que as linhas citadas possam ser conferidas sem abrir o
+projeto LaTeX (ver `referencia/README.md`; a fonte é `../../artbook.cls`).
+
 | Item | Valor | Origem |
 |---|---|---|
 | Papel | 176×240mm, branco | `.cls` l.48-49; medido: o degradê `#FCF6EA→#EFE7DA` é do **cartão de código**, não do papel |
 | Margens | 24mm topo, 20mm base e laterais | `.cls` l.50-55 |
 | Mancha | 136×196mm | 176−2×20 por 240−24−20 |
-| Coluna de notas | 38,76mm | `\gridratio` 0,3 sobre (136−6,8) |
+| Coluna de notas | 38,76mm | `\gridratio` 0,3 sobre (136−6,8); é a SEGUNDA coluna (à direita) |
 | Gutter | 6,8mm | `\gridsep` 0,05\textwidth |
-| Coluna de leitura | 90,44mm | conferido: a régua da seção começa em x=65,52mm no PDF |
+| Coluna de leitura | 90,44mm | `\gridratiotexto` 0,7 sobre (136−6,8); é a PRIMEIRA coluna (à esquerda) desde que o `.cls` passou a seguir o modo página simples |
 | Fio | 0,3pt cinza `#9A9A9A` | `.cls` l.94 |
 | Fólio | régua a 13,71mm do topo, 156mm de largura; número 13,65pt abaixo do fio | medido no PDF; largura = mancha 136 + `\foliobleed` 20; o vão é `\foliorulesep` 2pt + o `\parskip` que o `\par` da régua deixa (5pt) |
-| Corpo | 10pt / 12,24pt, `\parskip` 5pt | `.cls` l.117-119 |
+| Corpo | 10pt / 12,24pt, `\parskip` 5pt | `.cls` l.122-124 |
 | Coluna estreita | 8pt / 8,74pt (0,92 de entrelinha) | `.cls` l.106-107 |
 | Seção | número `\small` mostarda + título `\normalsize` + régua a 3,5pt da linha de base | medido |
-| Capítulo | número mostarda + título em `\LARGE` (17,28pt), sem régua | `.cls` l.923-952 |
-| Nota de rodapé | régua mostarda de 0,35 da coluna, badge circular de 8pt, indentação pendente | `.cls` l.258-282 |
+| Capítulo | número mostarda + título em `\LARGE` (17,28pt), sem régua | `.cls` l.914-943 |
+| Nota de rodapé | régua mostarda de 0,35 da coluna, badge circular de 8pt, indentação pendente | `.cls` l.249-273 |
 
-A régua do fólio muda de lado conforme a paridade, como no `.cls` l.189-220:
-em página par ela vai do fio esquerdo do papel até o fim do texto e o número
-sai à direita; em ímpar, começa na margem e vai até o fio direito. O número só
-aparece onde o `.cls` manda — página ímpar fica sem número, porque o par
-seguinte mostra o intervalo ("1–2").
+O fólio segue o **modo página simples**, que é o padrão do editor e o que o
+`.cls` produz (l.195 e l.204-210): a régua sangra até a borda esquerda do papel
+(x=0) e vai até o fim da mancha, o número sai à direita, e **toda página leva o
+próprio número**. No modo revista — só tela — a página ímpar espelha (régua
+começando na margem, número à esquerda) e a par mostra o fólio de abertura
+("1–2"), que é convenção do editor e não existe na classe.
 
 ### O que NÃO fica igual
 
@@ -497,7 +502,7 @@ legenda, e o documento continua compilando.
 
 O cartão de código **quebra as linhas longas por padrão**, e isso é fidelidade,
 não gosto: as duas listagens do `.cls` pedem `breaklines=true`
-(`artbookcode` l.485 e `pranchacode` l.682). Antes desta opção o cartão
+(`artbookcode` l.476 e `pranchacode` l.673). Antes desta opção o cartão
 *engolia* o resto da linha (o `overflow: hidden` do cartão), o que era pior do
 que não quebrar.
 

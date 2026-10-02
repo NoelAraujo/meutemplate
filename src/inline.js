@@ -5,7 +5,7 @@
 //   **negrito**   ->  \textbf{}       <b>
 //   *itálico*     ->  \emph{}         <em>
 //   `código`      ->  \texttt{}       <code>
-//   ==keyterm==   ->  \keyterm{}      negrito + sublinhado (l.288 do .cls)
+//   ==keyterm==   ->  \keyterm{}      negrito + sublinhado (l.279 do .cls)
 //   __sublinhado__->  \uline{}        sublinhado (ulem, já carregado pelo .cls)
 //   ~~riscado~~   ->  \sout{}         riscado (ulem)
 //   ~nota~        ->  \footnote{}     marcador mostarda + nota no pé da página
