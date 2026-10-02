@@ -892,6 +892,270 @@ def conferir_prancha_celulas(porta: int) -> list[str]:
     return problemas
 
 
+def arrastar_com_mouse(pg, origem: str, destino: str) -> bool:
+    """Arrasta uma linha da barra lateral com o mouse de VERDADE.
+
+    O Sortable roda com `forceFallback` (eventos de ponteiro), então o gesto tem
+    de ser real: `mouse.down`, um primeiro movimento que passe da tolerância de
+    3px e o caminho até o alvo. Um `dispatch_event('dragstart')` não serve — o
+    fallback não escuta os eventos nativos de HTML5.
+    """
+    pg.locator(origem).first.scroll_into_view_if_needed()
+    pg.wait_for_timeout(120)
+    o = pg.locator(origem).first.bounding_box()
+    d = pg.locator(destino).first.bounding_box()
+    if not o or not d:
+        return False
+    pg.mouse.move(o['x'] + o['width'] / 2, o['y'] + o['height'] / 2)
+    pg.mouse.down()
+    pg.mouse.move(o['x'] + o['width'] / 2, o['y'] + o['height'] / 2 + 14, steps=6)
+    pg.mouse.move(d['x'] + d['width'] / 2, d['y'] + d['height'] / 2, steps=24)
+    pg.wait_for_timeout(200)
+    pg.mouse.up()
+    pg.wait_for_timeout(700)
+    return True
+
+
+def conferir_prancha_arvore(porta: int) -> list[str]:
+    """Confere os blocos DENTRO da prancha na barra lateral: a sublista e o arrasto.
+
+    A sublista das células é o que liga a barra à prancha, e o arrasto atravessa
+    três fronteiras que nenhum teste de unidade alcança (o Sortable move a linha
+    de verdade no DOM e quem lê o resultado é o `aplicarArvore` do `ui/listas.js`):
+      * um bloco Figura do fluxo PARA DENTRO da prancha — e a prancha sobe um
+        degrau da escada de mosaicos quando o modelo não comportava mais figuras;
+      * uma célula PARA FORA, virando blocos do fluxo (a linha "figura e código"
+        vira DOIS blocos: a figura e o programa);
+      * os botões ↑↓↗ de cada célula e o Ctrl+Z, que tem de desfazer o arrasto
+        inteiro de uma vez só.
+    """
+    from playwright.sync_api import sync_playwright
+
+    chrome = os.environ.get('CHROME', '/usr/bin/chromium-browser')
+    problemas: list[str] = []
+    with sync_playwright() as p:
+        navegador = p.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
+        pg = navegador.new_page(viewport={'width': 1500, 'height': 1200})
+        eventos: list[str] = []
+        pg.on('pageerror', lambda e: eventos.append(f'pageerror: {e}'))
+        pg.on('console', lambda m: eventos.append(f'console.{m.type}: {m.text}')
+              if m.type == 'error' else None)
+
+        pg.goto(f'http://127.0.0.1:{porta}/', wait_until='networkidle')
+        pg.evaluate('localStorage.clear()')
+        pg.reload(wait_until='networkidle')
+        # Documento VAZIO: com a Aula 01 carregada a prancha fica fora da dobra e
+        # o arrasto não teria para onde ir. Duas pranchas e uma figura bastam.
+        clicar_no_menu(pg, '#limpar')
+        pg.wait_for_timeout(500)
+
+        def da_paleta(nome: str) -> None:
+            pg.evaluate("""(nome) => [...document.querySelectorAll('#paleta button')]
+                .find((x) => new RegExp('^' + nome, 'i').test(x.textContent)).click()""", nome)
+            pg.wait_for_timeout(900)
+
+        da_paleta('prancha')
+        da_paleta('figura')
+
+        def estado() -> dict:
+            return pg.evaluate("""() => ({
+                modelo: document.querySelector('#paginas .prancha-editor')?.dataset.modelo,
+                celulas: [...document.querySelectorAll('#lista-blocos .linha-filha')]
+                    .map((e) => e.dataset.linha),
+                blocos: [...document.querySelectorAll('#lista-blocos li[data-id]')]
+                    .map((e) => e.querySelector('.rot b')?.textContent),
+            })""")
+
+        if not pg.evaluate("() => !!document.querySelector('#lista-blocos .prancha-filhos')"):
+            problemas.append('a prancha não mostrou a sublista das células na barra lateral')
+            navegador.close()
+            for evento in eventos:
+                problemas.append(f'evento inesperado na árvore da prancha: {evento}')
+            return problemas
+
+        dona = pg.evaluate(
+            "() => document.querySelector('#lista-blocos .prancha-filhos').dataset.dona")
+        # A prancha nasce com UMA linha (figura e código, os dois vazios): é ela
+        # que tem de aparecer na sublista, com os botões de mexer nela.
+        if len(estado()['celulas']) != 1:
+            problemas.append(f'a prancha devia começar com 1 célula na lista: {estado()}')
+        botoes = pg.eval_on_selector_all('#lista-blocos .linha-filha button[data-act]',
+                                         'els => els.map((e) => e.dataset.act)')
+        if sorted(botoes) != ['del', 'down', 'out', 'up']:
+            problemas.append(f'os botões da célula na lista não são os quatro esperados: {botoes}')
+
+        # Degrau mais baixo da escada: uma figura só.
+        pg.locator(f'#lista-blocos li[data-id="{dona}"] > .rot').first.click()
+        pg.wait_for_timeout(400)
+        if pg.locator('#inspetor [data-voltar-prancha]').count():
+            pg.locator('#inspetor [data-voltar-prancha]').first.click()
+            pg.wait_for_timeout(300)
+        pg.locator('#inspetor button[data-modelo="unica"]').first.click()
+        pg.wait_for_timeout(800)
+
+        def id_do_bloco(nome: str) -> str | None:
+            return pg.evaluate("""(nome) => [...document.querySelectorAll('#lista-blocos li[data-id]')]
+                .find((x) => x.querySelector('.rot b')?.textContent === nome)?.dataset.id""", nome)
+
+        # --- figura do fluxo PARA DENTRO da prancha --------------------------
+        figura = id_do_bloco('Figura')
+        if not figura:
+            problemas.append('a figura criada pela paleta não apareceu na lista')
+        elif not arrastar_com_mouse(pg, f'#lista-blocos li[data-id="{figura}"]',
+                                    f'#lista-blocos .prancha-filhos[data-dona="{dona}"]'):
+            problemas.append('não achei a figura ou a prancha para arrastar')
+        else:
+            depois = estado()
+            if 'Figura' in depois['blocos']:
+                problemas.append('a figura continuou no fluxo depois de solta na prancha')
+            if len(depois['celulas']) != 2:
+                problemas.append(f'a prancha devia ficar com 2 células na lista: {depois}')
+            if depois['modelo'] != 'duas':
+                problemas.append('a prancha não subiu a escada de "unica" para "duas": '
+                                 f'{depois["modelo"]}')
+            if pg.evaluate("""() => [...document.querySelectorAll('#lista-blocos .linha-filha')]
+                    .some((l) => (l.querySelector('.rot span')?.textContent || '')
+                        .includes('célula vazia'))"""):
+                problemas.append('a célula que chegou ficou sem conteúdo na lista')
+
+            # --- Ctrl+Z: o arrasto inteiro volta de uma vez ------------------
+            pg.keyboard.press('Control+z')
+            pg.wait_for_timeout(900)
+            voltou = estado()
+            if 'Figura' not in voltou['blocos'] or len(voltou['celulas']) != 1:
+                problemas.append(f'Ctrl+Z não desfez o arrasto inteiro: {voltou}')
+            if voltou['modelo'] != 'unica':
+                problemas.append(f'Ctrl+Z não devolveu o modelo anterior: {voltou["modelo"]}')
+            # ... e refaz, para conferir os caminhos que seguem.
+            arrastar_com_mouse(pg, f'#lista-blocos li[data-id="{figura}"]',
+                               f'#lista-blocos .prancha-filhos[data-dona="{dona}"]')
+
+        # --- ↑↓ trocam as células de lugar dentro da prancha -----------------
+        ordem = estado()['celulas']
+        if len(ordem) == 2:
+            pg.locator('#lista-blocos .linha-filha').first.hover()
+            pg.locator('#lista-blocos .linha-filha button[data-act="down"]').first.click()
+            pg.wait_for_timeout(700)
+            nova = estado()['celulas']
+            if nova != [ordem[1], ordem[0]]:
+                problemas.append(f'o botão ↓ não trocou as células de lugar: {ordem} -> {nova}')
+            # A volta é o ↑ na linha que desceu (a primeira já está no topo).
+            pg.locator(f'#lista-blocos .linha-filha[data-linha="{ordem[0]}"] button[data-act="up"]') \
+                .first.click()
+            pg.wait_for_timeout(700)
+            if estado()['celulas'] != ordem:
+                problemas.append('o botão ↑ não devolveu as células à ordem original')
+
+        # --- a célula clicada na lista abre o painel dela --------------------
+        if pg.locator('#lista-blocos .linha-filha').count():
+            pg.locator('#lista-blocos .linha-filha').first.click()
+            pg.wait_for_timeout(600)
+            if 'Figura da prancha' not in pg.evaluate(
+                    "() => document.querySelector('#inspetor').innerHTML"):
+                problemas.append('clicar na célula da lista não abriu o painel dela no inspetor')
+            if not pg.evaluate("() => !!document.querySelector('#paginas [data-celula-sel]')"):
+                problemas.append('a célula escolhida na lista não ficou realçada na folha')
+
+        # --- célula PARA FORA da prancha -------------------------------------
+        # A prancha sozinha na lista não dá para onde soltar (a sublista ocupa a
+        # linha inteira): um parágrafo abaixo dela abre o lugar do fluxo.
+        da_paleta('parágrafo')
+        paragrafo = id_do_bloco('Parágrafo')
+        # A primeira linha da prancha é "figura e código": ao sair, vira DOIS blocos.
+        if not arrastar_com_mouse(pg, '#lista-blocos .linha-filha',
+                                  f'#lista-blocos li[data-id="{paragrafo}"]'):
+            problemas.append('não achei a célula ou a lista do fluxo para arrastar')
+        else:
+            depois = estado()
+            if len(depois['celulas']) != 1:
+                problemas.append(f'a prancha devia ficar com 1 célula: {depois}')
+            if depois['blocos'].count('Figura') != 1 or depois['blocos'].count('Código') != 1:
+                problemas.append('a linha "figura e código" devia virar dois blocos no fluxo: '
+                                 f'{depois["blocos"]}')
+
+            # --- o botão ↗ tira a última célula sem arrasto ------------------
+            pg.locator('#lista-blocos .linha-filha').first.hover()
+            pg.locator('#lista-blocos .linha-filha button[data-act="out"]').first.click()
+            pg.wait_for_timeout(800)
+            fim = estado()
+            if fim['celulas']:
+                problemas.append(f'a prancha ficou com célula depois do botão ↗: {fim}')
+            if len(fim['blocos']) <= len(depois['blocos']):
+                problemas.append('o botão ↗ não pôs o bloco no fluxo')
+
+            # --- um PARÁGRAFO não entra na prancha ---------------------------
+            # A prancha recebe o que vira célula (figura e programa); os outros
+            # tipos ficam no fluxo, mesmo soltos em cima da sublista.
+            arrastar_com_mouse(pg, f'#lista-blocos li[data-id="{paragrafo}"]',
+                               f'#lista-blocos .prancha-filhos[data-dona="{dona}"]')
+            recusado = estado()
+            if 'Parágrafo' not in recusado['blocos']:
+                problemas.append('o parágrafo sumiu do fluxo ao ser solto na prancha')
+            if recusado['celulas']:
+                problemas.append('um parágrafo virou célula da prancha: só figura e programa entram')
+
+        # --- uma célula passa de uma prancha para OUTRA ----------------------
+        # A figura do fluxo entra na prancha nova e volta para a primeira: o que
+        # sai de uma sublista tem de ENTRAR na outra, sem sumir no caminho.
+        da_paleta('prancha')
+        donas = pg.eval_on_selector_all('#lista-blocos .prancha-filhos',
+                                        'els => els.map((e) => e.dataset.dona)')
+        outra = next((d for d in donas if d != dona), None)
+        figura = id_do_bloco('Figura')
+        if not outra or not figura:
+            problemas.append('não achei a segunda prancha e a figura para o arrasto entre pranchas')
+        else:
+            arrastar_com_mouse(pg, f'#lista-blocos li[data-id="{figura}"]',
+                               f'#lista-blocos .prancha-filhos[data-dona="{outra}"]')
+            quantas = pg.evaluate("""(d) => document.querySelectorAll(
+                '.prancha-filhos[data-dona="' + d + '"] .linha-filha').length""", outra)
+            # A prancha nova nasce com UMA linha em branco: com a figura, duas.
+            if quantas != 2:
+                problemas.append(f'a figura não entrou na segunda prancha (células: {quantas})')
+            linha = pg.evaluate("""(d) => {
+                const ls = [...document.querySelectorAll(
+                    '.prancha-filhos[data-dona="' + d + '"] .linha-filha')];
+                const cheia = ls.find((l) => !(l.querySelector('.rot span')?.textContent || '')
+                    .includes('célula vazia'));
+                return cheia ? cheia.dataset.linha : null;
+            }""", outra)
+            if not linha:
+                problemas.append('a célula da figura não apareceu na sublista da segunda prancha')
+            else:
+                figuras = estado()['blocos'].count('Figura')
+                arrastar_com_mouse(pg, f'#lista-blocos .linha-filha[data-linha="{linha}"]',
+                                   f'#lista-blocos .prancha-filhos[data-dona="{dona}"]')
+                contagem = pg.evaluate("""(ids) => Object.fromEntries(ids.map((d) => [d,
+                    document.querySelectorAll('.prancha-filhos[data-dona="' + d + '"] .linha-filha').length]))""",
+                    [dona, outra])
+                if contagem.get(dona) != 1 or contagem.get(outra) != 1:
+                    problemas.append(f'a célula não mudou de prancha como devia: {contagem}')
+                if estado()['blocos'].count('Figura') != figuras:
+                    problemas.append('a célula virou bloco do fluxo ao mudar de prancha')
+
+        # --- uma REFERÊNCIA não passa para o fluxo ---------------------------
+        # Ela mora na lista de baixo (não cai no meio do texto): mesmo solta em
+        # cima da lista do fluxo, tem de voltar para lá.
+        antes = estado()['blocos']
+        da_paleta('referência')
+        if not pg.evaluate("() => !!document.querySelector('#lista-referencias li[data-id]')"):
+            problemas.append('a referência não apareceu na lista de referências')
+        else:
+            # A caixa das referências só aparece quando existe alguma.
+            pg.evaluate("() => { const r = document.querySelector('.refs'); if (r) r.hidden = false; }")
+            arrastar_com_mouse(pg, '#lista-referencias li[data-id]', '#lista-blocos .pagina-blocos')
+            if estado()['blocos'] != antes:
+                problemas.append('uma referência entrou no fluxo do livro')
+
+        navegador.close()
+
+    for evento in eventos:
+        problemas.append(f'evento inesperado na árvore da prancha: {evento}')
+    print('retrato-app.py: árvore da prancha conferida — sublista, arrasto para dentro '
+          '(com a escada de modelos), para fora, ↑↓↗ e Ctrl+Z.')
+    return problemas
+
+
 def png_de_duas_cores(caminho: Path, largura: int = 900, altura: int = 300) -> None:
     """Escreve um PNG com a metade esquerda vermelha e a direita azul.
 
@@ -1144,15 +1408,18 @@ def main() -> int:
                     help='clica nas células da prancha e exige o painel certo no inspetor')
     ap.add_argument('--conferir-modelos', action='store_true',
                     help='troca os mockups da prancha e mede a grade, o aviso e a figura na dobra')
+    ap.add_argument('--conferir-arvore', action='store_true',
+                    help='arrasta figuras para dentro/fora da prancha pela barra lateral')
     ap.add_argument('--conferir-trilhos', action='store_true',
                     help='mede a folga e o centro do rótulo nos dois trilhos recolhidos')
     args = ap.parse_args()
 
     if not (args.salvar or args.comparar or args.conferir_revista
             or args.conferir_mathlive or args.conferir_zoom or args.conferir_prancha
-            or args.conferir_modelos or args.conferir_trilhos):
+            or args.conferir_modelos or args.conferir_arvore or args.conferir_trilhos):
         ap.error('use --salvar, --comparar, --conferir-revista, --conferir-mathlive, '
-                 '--conferir-zoom, --conferir-prancha, --conferir-modelos e/ou --conferir-trilhos')
+                 '--conferir-zoom, --conferir-prancha, --conferir-modelos, --conferir-arvore '
+                 'e/ou --conferir-trilhos')
 
     servidor = subir_servidor(args.porta)
     try:
@@ -1210,9 +1477,18 @@ def main() -> int:
                 return 1
             print('retrato-app.py: modelos da prancha OK — grade, colunas e dobra em duas páginas.')
 
+        if args.conferir_arvore:
+            problemas = conferir_prancha_arvore(args.porta)
+            if problemas:
+                print('ÁRVORE DA PRANCHA REPROVADA:')
+                for p in problemas:
+                    print(f'  - {p}')
+                return 1
+
         so_conferencia = (args.conferir_revista or args.conferir_mathlive
                           or args.conferir_zoom or args.conferir_prancha
-                          or args.conferir_modelos or args.conferir_trilhos)
+                          or args.conferir_modelos or args.conferir_arvore
+                          or args.conferir_trilhos)
         retrato = None if so_conferencia and not (args.salvar or args.comparar) \
             else capturar(args.porta, interacoes=not args.sem_interacoes)
     finally:

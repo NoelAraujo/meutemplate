@@ -11,6 +11,16 @@
 // arrastar um bloco para o grupo de outra página só muda a ordem dele no livro,
 // e o próximo desenho refaz os grupos com as páginas novas.
 //
+// A PRANCHA mostra as CÉLULAS dela numa sublista indentada (uma linha por linha
+// da prancha), e é por ali que o autor arrasta:
+//   * uma Figura ou um Programa do fluxo PARA DENTRO da prancha (a célula entra
+//     na posição em que foi solta e a prancha sobe a escada de mosaicos se o
+//     modelo não comportar mais figuras — ver `modeloParaFiguras`);
+//   * uma célula PARA FORA, que vira bloco do fluxo no lugar em que foi solta
+//     (uma linha "figura e código" vira dois blocos: um de cada);
+//   * uma célula de uma prancha PARA OUTRA;
+//   * e as células ENTRE SI, para trocar a ordem dentro da prancha.
+//
 // O que este módulo NÃO faz sozinho, e por isso recebe pronto:
 //   * a numeração atual dos blocos e as páginas (vêm do paginador, mudam a
 //     cada desenho);
@@ -23,7 +33,11 @@ import Sortable from '../../vendor/sortable/sortable.esm.js';
 import * as st from '../state.js';
 import { blocks } from '../blocks/registry.js';
 import { esc } from '../esc.js';
-import { TIPO_BLOCO } from '../constants.js';
+import { textoSimples } from '../inline.js';
+import { TIPO_BLOCO, TIPO_LINHA_PRANCHA } from '../constants.js';
+import {
+  blocosDaLinha, linhaDoBloco, linhasComFigura, modeloParaFiguras, tipoDaLinha,
+} from '../blocks/prancha.mjs';
 import { agruparPorPagina, idParaPaginas } from './paginas-dos-blocos.mjs';
 
 /**
@@ -34,14 +48,17 @@ import { agruparPorPagina, idParaPaginas } from './paginas-dos-blocos.mjs';
  * @param {() => Array|null} opts.paginas  páginas do último desenho (do paginador)
  * @param {(numero: number) => void} opts.irParaPagina  rola a folha até a página
  * @param {() => Array} opts.referenciasCitadas  referências que entram na lista
+ * @param {() => object|null} opts.celulaAtual   célula escolhida no painel (do app)
  * @param {(opts?: object) => void} opts.redesenhar
  * @param {(ids: string[]) => void} opts.previsualizarOrdem  atualiza as folhas durante o arrasto
  * @param {(id: string) => void} opts.destacar  realce na folha
+ * @param {(id: string, linha: string, tipo: string) => void} opts.selecionarCelula
+ *        escolhe a célula clicada na lista (o app abre o painel dela)
  * @returns {{desenhar: Function, ligarArrasto: Function, estaArrastando: () => boolean}}
  */
 export function criarListasDeBlocos({
-  elLista, elListaRefs, numeros, paginas, referenciasCitadas, redesenhar, previsualizarOrdem,
-  destacar, irParaPagina,
+  elLista, elListaRefs, numeros, paginas, referenciasCitadas, celulaAtual, redesenhar,
+  previsualizarOrdem, destacar, irParaPagina, selecionarCelula,
 }) {
   // Um arrasto termina com um clique; sem esta trava o bloco seria selecionado
   // logo depois de solto, e o clique poderia cair num botão da linha.
@@ -50,7 +67,7 @@ export function criarListasDeBlocos({
   let arrastando = false;
   /** As listas de cada página são recriadas a cada desenho, e o Sortable junto. */
   let opcoesDoArrasto = null;
-  let sortablesDasPaginas = [];
+  let sortablesDasListas = [];
 
   /**
    * Desenha as DUAS listas: os blocos do fluxo do livro (na ordem do livro) e,
@@ -75,7 +92,7 @@ export function criarListasDeBlocos({
       frag.appendChild(grupoDePagina(grupo.pagina, linhas));
     }
     elLista.appendChild(frag);
-    ligarArrastoDasPaginas();
+    ligarArrastoDasListas();
 
     elListaRefs.innerHTML = '';
     const fragRefs = document.createDocumentFragment();
@@ -131,7 +148,63 @@ export function criarListasDeBlocos({
       + '<button class="icone" data-act="dup"  title="Duplicar">⎘</button>'
       + '<button class="icone" data-act="del"  title="Excluir">✕</button>'
       + '</span>';
+    // A prancha abre a sublista das células dela embaixo do próprio nome.
+    if (b.tipo === TIPO_BLOCO.PRANCHA) li.appendChild(listaDeCelulas(b, ctx));
     return li;
+  }
+
+  /**
+   * A sublista com as LINHAS da prancha (as células dela, na ordem da página).
+   * É a lista que recebe e devolve blocos no arrasto.
+   */
+  function listaDeCelulas(b, ctx) {
+    const ol = document.createElement('ol');
+    ol.className = 'prancha-filhos';
+    ol.dataset.dona = b.id;
+    ol.setAttribute('aria-label', 'Conteúdo da prancha');
+    (b.dados.linhas || []).forEach((linha, i) => ol.appendChild(linhaDeCelula(b, linha, i + 1, ctx)));
+    return ol;
+  }
+
+  /** Uma linha (célula) dentro da prancha, na lista da barra. */
+  function linhaDeCelula(b, linha, ordem, ctx) {
+    const li = document.createElement('li');
+    li.className = 'linha-filha';
+    li.dataset.linha = linha.id;
+    li.dataset.dona = b.id;
+    // A linha do modelo Livre pode ter figura E código: o rótulo diz os dois.
+    const nome = linha.figura && linha.codigo ? 'Figura + Programa'
+      : (linha.figura ? 'Figura' : (linha.codigo ? 'Programa' : 'Célula'));
+    const atual = celulaAtual?.();
+    li.setAttribute('aria-selected', String(!!atual && atual.id === b.id && atual.linha === linha.id));
+    li.innerHTML = `<span class="ord" title="Arraste para mover dentro da prancha">${ordem}</span>`
+      + `<span class="rot"><b>${esc(nome)}</b> <span>${esc(resumoDaLinha(b, linha, ctx))}</span></span>`
+      + '<span class="acoes">'
+      + '<button class="icone" data-act="up"   title="Subir na prancha">↑</button>'
+      + '<button class="icone" data-act="down" title="Descer na prancha">↓</button>'
+      + '<button class="icone" data-act="out"  title="Tirar da prancha (vira bloco do fluxo)">↗</button>'
+      + '<button class="icone" data-act="del"  title="Remover da prancha">✕</button>'
+      + '</span>';
+    return li;
+  }
+
+  /**
+   * O resumo de uma linha da prancha: o número que ela tem na folha (Figura 3,
+   * Programa 2 — vem do paginador, igual ao do PDF) e o começo do texto.
+   */
+  function resumoDaLinha(b, linha, ctx) {
+    const partes = [];
+    if (linha.figura) {
+      const nome = ctx.numeros.get(`${b.id}:${linha.id}:figura`) || 'Figura';
+      const texto = textoSimples(linha.figura.legendaFigura || '').slice(0, 30);
+      partes.push(texto ? `${nome} · ${texto}` : nome);
+    }
+    if (linha.codigo) {
+      const nome = ctx.numeros.get(`${b.id}:${linha.id}:codigo`) || 'Programa';
+      const primeira = String(linha.codigo.codigo || '').split('\n')[0].slice(0, 24);
+      partes.push(`${nome} · ${linha.codigo.linguagem || 'texto'}${primeira ? ` · ${primeira}` : ''}`);
+    }
+    return partes.join('  +  ') || 'célula vazia';
   }
 
   function aoClicar(e) {
@@ -139,6 +212,21 @@ export function criarListasDeBlocos({
     const cabecalho = e.target.closest('.pagina-cabecalho');
     if (cabecalho) {
       irParaPagina(Number(cabecalho.closest('.pagina-grupo').dataset.pagina));
+      return;
+    }
+    // Célula da prancha: tem tratamento próprio (o painel abre NA célula).
+    const filha = e.target.closest('li[data-linha]');
+    if (filha) {
+      const dona = filha.dataset.dona;
+      const act = e.target.closest('button[data-act]')?.dataset.act;
+      if (!act) {
+        selecionarCelula(dona, filha.dataset.linha, tipoEscolhido(filha.dataset.linha, dona));
+        return;
+      }
+      if (act === 'up' || act === 'down') st.moverLinha(filha.dataset.linha, act === 'up' ? -1 : 1);
+      if (act === 'del') st.tirarLinha(filha.dataset.linha);
+      if (act === 'out') tirarDaPrancha(dona, filha.dataset.linha);
+      redesenhar({ inspetor: true });
       return;
     }
     const li = e.target.closest('li[data-id]');
@@ -160,6 +248,31 @@ export function criarListasDeBlocos({
     if (act !== 'del') destacar(st.selecao);
   }
 
+  /** Qual célula da linha o painel deve abrir: a figura, se houver. */
+  function tipoEscolhido(linhaId, pranchaId) {
+    const linha = st.linhasDaPrancha(pranchaId)?.find((l) => l.id === linhaId);
+    return tipoDaLinha(linha) || TIPO_LINHA_PRANCHA.FIGURA;
+  }
+
+  /**
+   * Tira a linha da prancha e põe os blocos dela no fluxo, logo DEPOIS da
+   * prancha (é o mesmo que arrastar a célula para fora, sem o mouse). Um clique
+   * é um passo do desfazer, então o checkpoint é UM.
+   */
+  function tirarDaPrancha(pranchaId, linhaId) {
+    const prancha = st.blocoPorId(pranchaId);
+    if (!prancha) return;
+    st.checkpoint();
+    const achada = st.tirarLinha(linhaId, { semHistorico: true });
+    if (!achada) return;
+    const indice = st.doc.blocks.findIndex((b) => b.id === prancha.id);
+    blocosDaLinha(achada.linha).forEach((conv, i) => {
+      st.insertBlockAt({
+        indice: indice + 1 + i, tipo: conv.tipo, dados: conv.dados, semHistorico: true,
+      });
+    });
+  }
+
   // As duas listas (fluxo e referências) respondem igual.
   elLista.addEventListener('click', aoClicar);
   elListaRefs.addEventListener('click', aoClicar);
@@ -174,17 +287,54 @@ export function criarListasDeBlocos({
   }
 
   /**
-   * Uma instância do Sortable por página, todas no MESMO grupo: o bloco passa
-   * de uma página para a outra. As antigas morrem junto com as listas delas.
+   * A ordem do fluxo é a das linhas no DOM, atravessando os grupos de página. As
+   * células da prancha NÃO entram: elas moram na sublista (não têm `data-id`).
    */
-  function ligarArrastoDasPaginas() {
-    sortablesDasPaginas.forEach((s) => s.destroy());
-    sortablesDasPaginas = [];
+  function ordemDasListas() {
+    return [
+      ...[...elLista.querySelectorAll('li[data-id]')].map((li) => li.dataset.id),
+      ...[...elListaRefs.children].map((li) => li.dataset.id),
+    ];
+  }
+
+  /**
+   * O que pode ser solto em cada lista (o `put` do Sortable).
+   *
+   * Sem esta função o grupo `fluxo` deixaria passar QUALQUER coisa entre as
+   * listas dele: uma Referência (que mora na lista de baixo) entraria no meio do
+   * texto só por estar no mesmo grupo.
+   */
+  function aceitaNaLista(alvo, el) {
+    const celula = el.classList.contains('linha-filha');
+    if (alvo.classList.contains('prancha-filhos')) {
+      // Dentro da prancha: uma célula (reordenar ou mudar de prancha) ou um
+      // bloco que vire célula (figura/programa). Um parágrafo não entra.
+      if (celula) return true;
+      return !!linhaDoBloco(st.blocoPorId(el.dataset.id));
+    }
+    // Nas listas do fluxo: os blocos do fluxo e as células que saem da prancha.
+    if (celula) return true;
+    const def = blocks[st.blocoPorId(el.dataset.id)?.tipo];
+    return !!def && !def.foraDoFluxo;
+  }
+
+  /**
+   * Uma instância do Sortable por lista, todas no MESMO grupo: o bloco passa de
+   * uma página para a outra, entra na prancha e sai dela. As antigas morrem
+   * junto com as listas delas.
+   */
+  function ligarArrastoDasListas() {
+    sortablesDasListas.forEach((s) => s.destroy());
+    sortablesDasListas = [];
     if (!opcoesDoArrasto) return;
-    for (const ol of elLista.querySelectorAll('.pagina-blocos')) {
-      sortablesDasPaginas.push(Sortable.create(ol, {
+    const listas = [
+      ...elLista.querySelectorAll('.pagina-blocos'),
+      ...elLista.querySelectorAll('.prancha-filhos'),
+    ];
+    for (const ol of listas) {
+      sortablesDasListas.push(Sortable.create(ol, {
         ...opcoesDoArrasto,
-        group: 'fluxo',
+        group: { name: 'fluxo', put: (to, from, el) => aceitaNaLista(to.el, el) },
         onStart: (e) => { opcoesDoArrasto.onStart(e); marcarAlvo(e.from); },
         onMove: (e) => { marcarAlvo(e.to); },
         onEnd: (e) => { marcarAlvo(null); opcoesDoArrasto.onEnd(e); },
@@ -194,14 +344,6 @@ export function criarListasDeBlocos({
 
   /** Arrastar para reordenar (SortableJS, vendorizado). */
   function ligarArrasto() {
-    // A ordem do fluxo é a das linhas no DOM, atravessando os grupos de página.
-    function ordemDasListas() {
-      return [
-        ...[...elLista.querySelectorAll('li[data-id]')].map((li) => li.dataset.id),
-        ...[...elListaRefs.children].map((li) => li.dataset.id),
-      ];
-    }
-
     const comum = {
       animation: 140,
       // `forceFallback`: o arrasto nativo do HTML5 desenha um fantasma que é uma
@@ -218,27 +360,121 @@ export function criarListasDeBlocos({
       onStart: () => { arrastando = true; },
       // O Sortable já moveu a linha no DOM quando emite `change`. A folha pode
       // acompanhar essa ordem sem reconstruir a lista que está sob o ponteiro.
-      onChange: () => previsualizarOrdem(ordemDasListas()),
+      // Uma CÉLULA não muda a ordem do livro: só a soltura muda (e aí a folha é
+      // reconstruída de qualquer jeito, porque a prancha mudou de conteúdo).
+      onChange: (e) => {
+        if (!e.item.dataset.id) return;
+        previsualizarOrdem(ordemDasListas());
+      },
       onEnd: () => {
         arrastando = false;
         arrastouRecentemente = true;
         setTimeout(() => { arrastouRecentemente = false; }, 250);
-        // A ordem do livro são os DOIS grupos: o fluxo na ordem da lista, e as
-        // referências depois (elas não caem no meio do texto).
-        // Em microtask: o redesenho destrói as listas das páginas e o Sortable
-        // delas, e o Sortable ainda trabalha (save, limpeza) depois do `end`.
+        // Em microtask: o redesenho destrói as listas e o Sortable delas, e o
+        // Sortable ainda trabalha (save, limpeza) depois do `end`.
         queueMicrotask(() => {
-          st.reordenar(ordemDasListas());
-          redesenhar({ inspetor: true });
+          const resultado = aplicarArvore();
+          // Soltar numa prancha abre o painel da célula que chegou; soltar uma
+          // célula no fluxo deixa o bloco novo selecionado.
+          if (resultado.celula) selecionarCelula(resultado.celula.id, resultado.celula.linha, resultado.celula.tipo);
+          else redesenhar({ inspetor: true });
         });
       },
     };
     // Grupos diferentes: um parágrafo não pode ser solto dentro da lista de
-    // referências, nem uma referência dentro do fluxo. As listas do fluxo
-    // (uma por página) são ligadas a cada desenho.
+    // referências, nem uma referência dentro do fluxo. As listas do fluxo e as
+    // sublistas das pranchas são ligadas a cada desenho.
     opcoesDoArrasto = comum;
-    ligarArrastoDasPaginas();
+    ligarArrastoDasListas();
     Sortable.create(elListaRefs, { ...comum, group: 'referencias' });
+  }
+
+  /**
+   * Lê a ÁRVORE QUE FICOU NO DOM depois de um arrasto e aplica no documento.
+   *
+   * O Sortable move a linha de verdade (inclusive entre listas), então o DOM é a
+   * fonte da verdade do que o autor fez; aqui só traduzimos isso em mudanças de
+   * estado. UM checkpoint no começo: um arrasto é UM passo do desfazer, por mais
+   * células que ele mexa.
+   *
+   * A ordem das duas passagens importa, e por isso as linhas são lidas de uma
+   * FOTOGRAFIA do documento tirada antes de tudo: uma linha que sai da prancha A
+   * para a prancha B não está mais em A quando a sublista de B for lida, e a
+   * fotografia evita que ela se perca no caminho.
+   */
+  function aplicarArvore() {
+    st.checkpoint();
+    const ctx = { numeros: numeros() };
+    const resultado = { celula: null };
+    const linhasDoDocumento = new Map();
+    for (const b of st.doc.blocks) {
+      for (const linha of b.dados?.linhas || []) linhasDoDocumento.set(linha.id, linha);
+    }
+
+    // 1) Uma célula que ficou no FLUXO vira bloco (uma linha "figura e código"
+    //    vira dois, na ordem: a figura e depois o programa). Ela simplesmente
+    //    não entra em nenhuma sublista, então sai da prancha na passagem 2.
+    for (const li of elLista.querySelectorAll('li[data-linha]')) {
+      if (li.closest('.prancha-filhos')) continue;
+      const linha = linhasDoDocumento.get(li.dataset.linha);
+      const conversao = linha ? blocosDaLinha(linha) : [];
+      if (!conversao.length) { li.remove(); continue; }
+      let ancora = li;
+      conversao.forEach((conv, i) => {
+        const id = st.insertBlockAt({
+          indice: st.doc.blocks.length, tipo: conv.tipo, dados: conv.dados, semHistorico: true,
+        });
+        if (i > 0) {
+          const novo = linhaDeBloco({ b: st.blocoPorId(id), ordem: 0, ctx, citadas: new Set() });
+          ancora.after(novo);
+          ancora = novo;
+        } else {
+          // A ordem final vem do DOM: a linha solta já está no lugar certo.
+          li.dataset.id = id;
+          delete li.dataset.linha;
+          delete li.dataset.dona;
+        }
+      });
+    }
+
+    // 2) Cada sublista de prancha refaz as linhas dela na ordem do DOM — é o que
+    //    reordena as células, muda uma de prancha e recebe o bloco que virou
+    //    célula. As linhas que não estão em nenhuma sublista ficam de fora.
+    for (const ol of elLista.querySelectorAll('.prancha-filhos')) {
+      const dona = ol.dataset.dona;
+      const novas = [];
+      for (const li of [...ol.children]) {
+        if (li.dataset.linha) {
+          const linha = linhasDoDocumento.get(li.dataset.linha);
+          if (linha) novas.push(linha);
+        } else if (li.dataset.id) {
+          const bloco = st.blocoPorId(li.dataset.id);
+          const linha = bloco && linhaDoBloco(bloco);
+          if (!linha) continue;
+          st.removeBlock(bloco.id, { semHistorico: true });
+          novas.push(linha);
+          resultado.celula = { id: dona, linha: linha.id, tipo: tipoDaLinha(linha) };
+        }
+      }
+      st.definirLinhas(dona, novas, { semHistorico: true });
+      subirEscada(dona);
+    }
+
+    // 3) A ordem do livro são os DOIS grupos: o fluxo na ordem da lista, e as
+    //    referências depois (elas não caem no meio do texto).
+    st.reordenar(ordemDasListas(), { semHistorico: true });
+    return resultado;
+  }
+
+  /**
+   * Sobe a escada de mosaicos quando a prancha passou a ter mais figuras do que
+   * o modelo atual desenha (ver `modeloParaFiguras` em blocks/prancha.mjs).
+   */
+  function subirEscada(pranchaId) {
+    const b = st.blocoPorId(pranchaId);
+    if (!b) return;
+    const modelo = modeloParaFiguras(linhasComFigura(b.dados).length, b.dados.modelo);
+    if (modelo !== b.dados.modelo) st.updateDados(pranchaId, 'modelo', modelo);
   }
 
   return { desenhar, ligarArrasto, estaArrastando: () => arrastando };

@@ -11,7 +11,7 @@
 // O que continua guardado no bloco é a COLUNA (a grade do .cls tem duas).
 // ============================================================================
 
-import { TIPO_LINHA_PRANCHA } from './constants.js';
+import { TIPO_BLOCO, TIPO_LINHA_PRANCHA } from './constants.js';
 
 export const doc = {
   blocks: [],      // [{ id, tipo, dados, coluna }]
@@ -91,10 +91,10 @@ export function addBlock(tipo, dados, coluna) {
 
 /** Insere no fluxo na posição indicada, com o mesmo histórico de addBlock. */
 export function insertBlockAt(indiceOuParams, tipoArg, dadosArg, colunaArg) {
-  const { indice, tipo, dados, coluna } = (typeof indiceOuParams === 'object' && indiceOuParams !== null)
+  const { indice, tipo, dados, coluna, semHistorico } = (typeof indiceOuParams === 'object' && indiceOuParams !== null)
     ? indiceOuParams
     : { indice: indiceOuParams, tipo: tipoArg, dados: dadosArg, coluna: colunaArg };
-  checkpoint();
+  if (!semHistorico) checkpoint();
   const id = novoId();
   const bloco = { id, tipo, dados: dados || {} };
   if (coluna) bloco.coluna = coluna;
@@ -104,10 +104,14 @@ export function insertBlockAt(indiceOuParams, tipoArg, dadosArg, colunaArg) {
   return id;
 }
 
-export function removeBlock(id) {
+/**
+ * Remove um bloco. `semHistorico` é para quem já fez UM checkpoint e vai mexer
+ * em vários blocos (o arrasto de uma célula para dentro/fora da prancha).
+ */
+export function removeBlock(id, { semHistorico = false } = {}) {
   const i = doc.blocks.findIndex((b) => b.id === id);
   if (i < 0) return;
-  checkpoint();
+  if (!semHistorico) checkpoint();
   doc.blocks.splice(i, 1);
   if (selecao === id) selecao = doc.blocks[Math.min(i, doc.blocks.length - 1)]?.id ?? null;
 }
@@ -125,7 +129,7 @@ export function moveBlock(id, delta) {
  * para o fim, na ordem em que já estava). É o que o arrasto da barra lateral
  * chama depois de soltar.
  */
-export function reordenar(ids) {
+export function reordenar(ids, { semHistorico = false } = {}) {
   const restantes = new Map(doc.blocks.map((b) => [b.id, b]));
   const novo = [];
   for (const id of ids) {
@@ -134,7 +138,7 @@ export function reordenar(ids) {
   }
   for (const b of restantes.values()) novo.push(b);
   if (novo.length !== doc.blocks.length) return false;
-  checkpoint();
+  if (!semHistorico) checkpoint();
   doc.blocks = novo;
   return true;
 }
@@ -177,6 +181,64 @@ export function setColuna(id, coluna) {
 }
 
 export function blocoPorId(id) { return doc.blocks.find((b) => b.id === id) || null; }
+
+// ---------------------------------------------------------------------------
+// LINHAS DA PRANCHA (as células) — o arrasto e os botões da barra lateral.
+//
+// Quem mexe numa linha sozinha (o ✕ e o ↗ da lista) faz o checkpoint normal. O
+// ARRASTO, que mexe em várias de uma vez, faz UM checkpoint no começo e passa
+// `semHistorico: true` no resto: um arrasto é UM passo do desfazer.
+// ---------------------------------------------------------------------------
+
+/** A prancha (bloco) dona da linha, ou null. */
+export function pranchaDaLinha(linhaId) {
+  return doc.blocks.find((b) => b.dados?.linhas?.some((l) => l?.id === linhaId)) || null;
+}
+
+/** A lista VIVA das linhas da prancha (quem reescreve é o `definirLinhas`). */
+export function linhasDaPrancha(id) {
+  const linhas = blocoPorId(id)?.dados?.linhas;
+  return Array.isArray(linhas) ? linhas : null;
+}
+
+/**
+ * Tira a linha de QUALQUER prancha e devolve `{ linha, pranchaId, indice }`.
+ * A busca é no documento todo porque o arrasto pode mudá-la de dona (de uma
+ * prancha para outra).
+ */
+export function tirarLinha(linhaId, { semHistorico = false } = {}) {
+  for (const b of doc.blocks) {
+    const linhas = b.dados?.linhas;
+    if (!Array.isArray(linhas)) continue;
+    const i = linhas.findIndex((l) => l?.id === linhaId);
+    if (i < 0) continue;
+    if (!semHistorico) checkpoint();
+    return { linha: linhas.splice(i, 1)[0], pranchaId: b.id, indice: i };
+  }
+  return null;
+}
+
+/** Troca todas as linhas da prancha pela lista nova (a ordem que veio do DOM). */
+export function definirLinhas(pranchaId, linhas, { semHistorico = false } = {}) {
+  const b = blocoPorId(pranchaId);
+  if (!b || b.tipo !== TIPO_BLOCO.PRANCHA || !Array.isArray(linhas)) return false;
+  if (!semHistorico) checkpoint();
+  b.dados.linhas = linhas;
+  return true;
+}
+
+/** Move a linha uma posição (os botões ↑↓ da lista). */
+export function moverLinha(linhaId, delta) {
+  const b = pranchaDaLinha(linhaId);
+  const linhas = b?.dados?.linhas;
+  if (!linhas) return false;
+  const i = linhas.findIndex((l) => l?.id === linhaId);
+  const j = i + delta;
+  if (i < 0 || j < 0 || j >= linhas.length) return false;
+  checkpoint();
+  [linhas[i], linhas[j]] = [linhas[j], linhas[i]];
+  return true;
+}
 
 // ---------------------------------------------------------------------------
 // Persistência (sobrevive ao F5).

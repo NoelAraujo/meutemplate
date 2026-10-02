@@ -448,7 +448,10 @@ vendorizado em `vendor/sortable/`, MIT). Cada lista é um grupo próprio: um
 parágrafo não pode ser solto dentro das referências, nem o contrário. Os botões
 da linha (`↑ ↓ ⎘ ✕`) não iniciam arrasto. O arrasto usa o modo *fallback* do
 Sortable de propósito: o arrasto nativo do HTML5 desenha um fantasma que é uma
-captura da tela e ignora as nossas classes de estilo.
+captura da tela e ignora as nossas classes de estilo. Uma **prancha** abre a
+sublista das células dela na mesma lista, e é por ali que se arrasta uma figura
+para dentro, para fora e de uma prancha para outra (ver *As células da prancha na
+barra lateral*).
 
 **Clicar na lista chama o olho para o bloco.** A folha **rola até ele** ficar no
 meio da área e o bloco pisca duas vezes (só cor e sombra — nada que mude a
@@ -611,8 +614,8 @@ fazem. Os onze modelos:
 | Grade 2×3 | 6 | 6 + 6, três linhas |
 | Grade 3×3 | 9 | 4 + 4 + 4, três linhas |
 | Mosaico em faixas | — | uma figura por linha, cada uma na largura inteira (cresce com as figuras) |
-| Mosaico | 5 | uma grande à esquerda (8), as outras empilhadas à direita (4) |
-| Coluna dupla | 6 | duas colunas verticais independentes (6 + 6) |
+| Mosaico | — | uma grande à esquerda (8), as outras empilhadas à direita (4) |
+| Coluna dupla | — | duas colunas verticais independentes (6 + 6) |
 | Figura na dobra | 1 | a mesma imagem partida entre as DUAS páginas do par |
 
 As figuras vêm das linhas da prancha, na ordem: a primeira figura da lista ocupa
@@ -661,6 +664,36 @@ esquerda e a par a direita. No `.tex` o recorte é `graphicx` puro
 metades saem exatas, sem sobra nem repetição. Como a dobra depende da paridade,
 o editor avisa quando a primeira metade cai numa página par — no livro as duas
 sairiam trocadas.
+
+### As células da prancha na barra lateral
+
+A prancha aparece na lista da esquerda com as células dela numa **sublista
+indentada**: uma linha por linha da prancha, com o número que ela tem no PDF
+(Figura 3, Programa 2), o começo da legenda e os botões **↑**, **↓**, **↗** e
+**✕**. Clicar numa célula da sublista faz o mesmo que clicar nela na folha: abre
+o painel daquela célula no inspetor.
+
+A sublista é o caminho do ARRASTO, nos dois sentidos — e é ela que decide onde
+cada coisa fica:
+
+| Arrasto | O que acontece |
+|---|---|
+| Figura ou Programa do fluxo → para dentro da prancha | vira célula na posição em que foi solto; o bloco sai do fluxo |
+| Célula → para o fluxo | vira bloco (uma linha "figura e código" vira DOIS: a figura e o programa) |
+| Célula de uma prancha → para outra prancha | muda de dona, sem passar pelo fluxo |
+| Célula → dentro da mesma prancha | troca a ordem das linhas |
+| Parágrafo, equação, tabela… → para dentro da prancha | não entra: só figura e programa viram célula |
+
+O **↗** faz o mesmo que arrastar a célula para fora, sem o mouse: os blocos
+entram logo DEPOIS da prancha. O **✕** apaga a célula de vez. O arrasto inteiro é
+UM passo do `Ctrl+Z`, por mais células que ele mexa.
+
+Quando a prancha fica com mais figuras do que o modelo desenha, ela sobe **um
+degrau** da escada de mosaicos — `Figura única → Duas colunas → Destaque + 2 →
+Grade 2×2 → Grade 3×2 → Grade 3×3 → Mosaico em faixas` — até o primeiro que
+comporte todas. O modelo que o autor escolheu nunca é trocado por outro que já
+sirva, ninguém desce a escada, e os modelos sem teto (Livre, Mosaico, Coluna
+dupla, Faixas) nunca mudam.
 
 ### Citar e referenciar
 
@@ -997,6 +1030,8 @@ Comparar só faz sentido enquanto o conteúdo for o mesmo: use o botão
 | Limpar a imagem selecionada | clique na imagem (ou na célula da prancha) e `Delete` — o bloco fica, só o arquivo sai; `Ctrl+Z` traz de volta |
 | Reordenar | arraste a linha na lista (ou use `↑ ↓`) |
 | Mover / duplicar / excluir | botões na lista (`↑ ↓ ⎘ ✕`), que aparecem com o ponteiro em cima da linha |
+| Pôr uma figura (ou um programa) dentro da prancha | arraste o bloco para a sublista da prancha |
+| Tirar uma célula da prancha | arraste-a para o fluxo, ou use `↗` na linha dela (`✕` apaga) |
 | Trocar de coluna | seletor no inspetor (nota lateral, citação, figura, código) |
 | Desfazer / refazer | `Ctrl+Z` / `Ctrl+Shift+Z` (ou `Ctrl+Y`) |
 | Texto literal (espaços/quebras como digitados) | botão `texto literal` na barra |

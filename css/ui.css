@@ -365,6 +365,36 @@ li.sortable-fallback .acoes, li.sortable-fallback .marca { display: none; }
 /* `min-height`: a página que perdeu o único bloco no arrasto ainda recebe a soltura. */
 .pagina-blocos { list-style: none; min-height: 6px; margin: 0; padding: 0 0 0 12px; }
 
+/* As CÉLULAS da prancha (ui/listas.js): a sublista indentada, com a mesma cara
+   das linhas de bloco. É por ela que se arrasta uma figura para dentro, para
+   fora e de uma prancha para outra. A linha vertical mostra que elas estão
+   DENTRO da prancha, e não no fluxo do livro. */
+/* A sublista ocupa a LARGURA TODA da linha (a linha do bloco é uma grade de três
+   colunas: número, rótulo e ações). Sem o `grid-column` ela cairia na terceira
+   coluna, ao lado do rótulo, e comeria a largura dele. */
+.prancha-filhos {
+  grid-column: 1 / -1;
+  list-style: none; min-height: 6px; margin: 2px 0 4px 6px; padding: 0 0 0 8px;
+  border-left: 2px solid var(--ui-linha);
+}
+.lista-blocos .linha-filha {
+  position: relative;
+  display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 6px;
+  align-items: center;
+  min-height: var(--ui-controle); padding: 0 6px;
+  border: 1px solid transparent; border-radius: var(--ui-raio);
+  cursor: grab; font-size: 12.5px; color: var(--ui-texto);
+  user-select: none;
+}
+.lista-blocos .linha-filha:hover { background: var(--ui-painel-2); }
+.lista-blocos .linha-filha:active { cursor: grabbing; }
+/* A célula escolhida no painel: contorno de acento, como o bloco selecionado. */
+.lista-blocos .linha-filha[aria-selected="true"] { border-color: var(--ui-acento); }
+.lista-blocos .linha-filha[aria-selected="true"] .ord { color: var(--ui-acento); font-weight: 700; }
+.lista-blocos .linha-filha.arrastando-fantasma { opacity: .35; background: var(--ui-acento-fraco); }
+.lista-blocos .linha-filha.arrastando { background: var(--ui-acento-fraco); border-color: var(--ui-acento); }
+.lista-blocos .linha-filha:hover .acoes { visibility: visible; }
+
 /* Caixinha das referências (na barra da esquerda). */
 .refs { margin-top: 14px; border-top: 1px solid var(--ui-linha); padding-top: 8px; }
 .refs[hidden] { display: none; }

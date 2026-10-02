@@ -433,11 +433,24 @@ const listas = criarListasDeBlocos({
   numeros: () => estadoDaTela.numeros,
   paginas: () => estadoDaTela.paginas,
   referenciasCitadas: () => referenciasCitadas(st.doc),
+  celulaAtual: () => celulaPrancha,
   redesenhar: (opts) => renderizar(opts),
   previsualizarOrdem: (ids) => renderizar({ ordemTemporaria: ids }),
   destacar: (id) => destacarNaFolha(id),
   irParaPagina: (numero) => rolarAtePagina(numero),
+  selecionarCelula: (id, linha, tipo) => selecionarCelulaDaLinha(id, linha, tipo),
 });
+
+/**
+ * Escolhe uma célula a partir da BARRA LATERAL: seleciona a prancha e abre o
+ * painel daquela célula — o mesmo estado que clicar nela na folha produz.
+ */
+function selecionarCelulaDaLinha(pranchaId, linhaId, tipo) {
+  st.selecionar(pranchaId);
+  definirCelulaPrancha(linhaId ? { id: pranchaId, linha: linhaId, tipo } : null);
+  renderizar({ inspetor: true });
+  destacarNaFolha(pranchaId);
+}
 
 // Clicar num bloco dentro da folha também seleciona. Dentro de um trecho
 // editável NÃO redeselha: o `focusin` do editar.js já selecionou o bloco, e
