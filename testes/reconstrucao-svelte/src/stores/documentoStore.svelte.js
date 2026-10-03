@@ -1,0 +1,160 @@
+import {
+  STATUS_SALVAMENTO,
+  FORMATO_PAGINA,
+  ABA_PAINEL,
+  TIPO_BLOCO,
+  COLUNA,
+  ESTADO_VOIP
+} from '../constants.js';
+import { projetoService } from '../services/projetoService.js';
+import { CONFIG } from '../services/config.js';
+
+/**
+ * Store reativa do Documento.
+ * Responsável pelo estado local da UI; persistência e colaboração
+ * devem ser conduzidas pelos serviços correspondentes.
+ */
+class DocumentoStore {
+  nomeProjeto = $state('TCC Engenharia 2026');
+  statusSalvamento = $state(STATUS_SALVAMENTO.SALVO);
+  formatoPagina = $state(FORMATO_PAGINA.ARTBOOK);
+  zoom = $state(100);
+  abaPainel = $state(ABA_PAINEL.ESTRUTURA);
+  blocoSelecionadoId = $state(1);
+  proximoId = $state(6);
+
+  blocos = $state([
+    { id: 1, tipo: TIPO_BLOCO.CAPITULO, titulo: 'Introdução e Objetivos', nivel: 1 },
+    { id: 2, tipo: TIPO_BLOCO.PARAGRAFO, texto: 'Este trabalho propõe um modelo matemático para análise estrutural de componentes aeroespaciais.', coluna: COLUNA.TEXTO },
+    { id: 3, tipo: TIPO_BLOCO.FIGURA, legenda: 'Esquema cinemático do elemento.', arquivo: 'imagens/esquema.png', credito: 'Produção própria.' },
+    { id: 4, tipo: TIPO_BLOCO.EQUACAO, expressao: '\\nabla \\times \\mathbf{E} = -\\frac{\\partial \\mathbf{B}}{\\partial t}', numero: '1.1' },
+    { id: 5, tipo: TIPO_BLOCO.CITACAO, autor: 'SILVA, J.', ano: '2024', texto: 'A precisão numérica depende da discretização adequada.' }
+  ]);
+
+  salaColaboracao = $state(null);
+  projetoAtivoId = $state(null);
+
+  get blocoSelecionado() {
+    return this.blocos.find((b) => b.id === this.blocoSelecionadoId) || null;
+  }
+
+  async carregarProjeto(id) {
+    if (!id) return;
+    const projeto = await projetoService.carregar(id);
+    this.projetoAtivoId = id;
+    this.nomeProjeto = projeto.nome;
+    // Em integração futura, aqui preencheríamos this.blocos com projeto.blocks
+  }
+
+  selecionarBloco(id) {
+    this.blocoSelecionadoId = id;
+  }
+
+  reordenarBlocos(oldIndex, newIndex) {
+    if (oldIndex === newIndex || oldIndex < 0 || newIndex < 0) return;
+    if (oldIndex >= this.blocos.length || newIndex >= this.blocos.length) return;
+
+    const novoArray = [...this.blocos];
+    const [removido] = novoArray.splice(oldIndex, 1);
+    novoArray.splice(newIndex, 0, removido);
+    this.blocos = novoArray;
+    this.marcarAlterado();
+  }
+
+  adicionarBloco(tipo) {
+    const novo = this.#criarBlocoVazio(tipo);
+    this.blocos.push(novo);
+    this.blocoSelecionadoId = novo.id;
+    this.marcarAlterado();
+  }
+
+  removerBloco(id) {
+    const idx = this.blocos.findIndex((b) => b.id === id);
+    if (idx === -1) return;
+
+    this.blocos = this.blocos.filter((b) => b.id !== id);
+    if (this.blocoSelecionadoId === id) {
+      this.blocoSelecionadoId = this.blocos[idx] ? this.blocos[idx].id : this.blocos[0]?.id || null;
+    }
+    this.marcarAlterado();
+  }
+
+  atualizarBloco(id, patch) {
+    const idx = this.blocos.findIndex((b) => b.id === id);
+    if (idx === -1) return;
+
+    this.blocos[idx] = { ...this.blocos[idx], ...patch };
+    this.marcarAlterado();
+  }
+
+  marcarAlterado() {
+    this.statusSalvamento = STATUS_SALVAMENTO.EDITANDO;
+  }
+
+  async salvar() {
+    this.statusSalvamento = STATUS_SALVAMENTO.SALVANDO;
+    try {
+      if (CONFIG.USE_MOCK_BACKEND === false && this.projetoAtivoId) {
+        await projetoService.salvar(this.projetoAtivoId, {
+          nome: this.nomeProjeto,
+          blocks: this.blocos,
+          modificadoEm: new Date().toISOString()
+        });
+      } else {
+        await this.#simularPersistencia();
+      }
+      this.statusSalvamento = STATUS_SALVAMENTO.SALVO;
+    } catch {
+      this.statusSalvamento = STATUS_SALVAMENTO.CONFLITO;
+    }
+  }
+
+  iniciarSalaColaborativa() {
+    this.salaColaboracao = {
+      id: 'sala-' + Math.random().toString(36).slice(2, 7),
+      estado: ESTADO_VOIP.ATIVO,
+      participantes: 2
+    };
+  }
+
+  encerrarSalaColaborativa() {
+    this.salaColaboracao = null;
+  }
+
+  trocarFormato(formato) {
+    if (!Object.values(FORMATO_PAGINA).includes(formato)) return;
+    this.formatoPagina = formato;
+  }
+
+  trocarAba(aba) {
+    if (!Object.values(ABA_PAINEL).includes(aba)) return;
+    this.abaPainel = aba;
+  }
+
+  #criarBlocoVazio(tipo) {
+    const id = this.proximoId++;
+    const base = { id, tipo, coluna: COLUNA.TEXTO };
+
+    switch (tipo) {
+      case TIPO_BLOCO.PARAGRAFO:
+        return { ...base, texto: 'Novo parágrafo editável.' };
+      case TIPO_BLOCO.SECAO:
+      case TIPO_BLOCO.CAPITULO:
+        return { ...base, titulo: 'Novo Título', nivel: 1 };
+      case TIPO_BLOCO.FIGURA:
+        return { ...base, legenda: 'Legenda da nova figura.', arquivo: '', credito: '' };
+      case TIPO_BLOCO.EQUACAO:
+        return { ...base, expressao: 'f(x) = x^2', numero: '' };
+      case TIPO_BLOCO.CITACAO:
+        return { ...base, texto: '', autor: '', ano: '' };
+      default:
+        return { ...base, texto: '' };
+    }
+  }
+
+  #simularPersistencia() {
+    return new Promise((resolve) => setTimeout(resolve, 400));
+  }
+}
+
+export const docStore = new DocumentoStore();
