@@ -1423,12 +1423,14 @@ os bytes são enviados pelo canal WebRTC. O limite de arquivo recebido está em
 memória ainda precisa ser medido e esta escolha não fecha o portão de memória.
 Não há autenticação/senha neste canal experimental: usar somente em laboratório
 local. **Teste local executado:** `python3 testes/cola-figuras-navegador.py`
-abriu dois contexts Chromium, transferiu um PNG pelo canal P2P, conferiu
-SHA-256 e prévia; após recarga, o receptor reutilizou a cópia IndexedDB sem
-solicitar nova transferência. O harness também confirmou zero `POST`/`PUT` para
-`/api/imagens` e, com `REGISTRAR=1`, não encontrou nome nem bytes do PNG nos
-logs do sinalizador. Ainda faltam medir o pico de memória e testar em duas
-máquinas/rede real. Exportação ZIP também não está implementada.
+abriu dois contexts Chromium e transferiu 120.068 bytes em três partes, com
+progresso, SHA-256 e prévia; o estado codificado do `Y.Doc` cresceu só 193 bytes.
+Após recarga, o receptor reutilizou a cópia IndexedDB sem nova transferência;
+apagando essa cópia e desligando o detentor, o harness observou "Aguardando um
+par". Também confirmou zero `POST`/`PUT` para `/api/imagens` e, com
+`REGISTRAR=1`, não encontrou nome nem bytes do PNG nos logs do sinalizador.
+Ainda faltam medir o pico de memória e testar em duas máquinas/rede real.
+Exportação ZIP também não está implementada.
 
 **Pré-requisitos (portões do bloco)**
 
@@ -1443,28 +1445,35 @@ máquinas/rede real. Exportação ZIP também não está implementada.
 
 - [ ] `POST /api/imagens` desligado no modo colaborativo — o log do servidor
       não registra upload durante o teste.
-- [ ] O `Y.Doc` guarda só hash, nome, tipo e tamanho: conferir o tamanho do
-      estado codificado antes e depois de anexar (não deve crescer em MB).
+- [x] O `Y.Doc` guarda só hash, nome, tipo e tamanho: no harness, anexar
+      120.068 bytes cresceu o update codificado do `Y.Doc` em 193 bytes.
 - [x] PC A anexa uma imagem; PC B recebe a referência e pede os bytes ao par.
       **Feito no teste local:** dois contexts Chromium e `RTCDataChannel`
       dedicado (`testes/cola-figuras-navegador.py`).
-- [ ] Transferência em partes, com progresso visível e pico de memória do
-      receptor dentro do limite definido.
+- [x] Transferência em partes, com progresso visível — caso local de 120.068
+      bytes, três partes e logs nos dois peers.
+- [ ] Pico de memória do receptor dentro do limite definido.
 - [x] Destino confere tamanho e sha256 **antes** de exibir uma imagem válida
       (caso de sucesso local, dois browsers).
-- [ ] Hash/tamanho divergente vira estado de erro, nunca imagem renderizada.
+- [x] Hash/tamanho divergente é rejeitado antes de gravar/exibir: `node
+      src/cola/figuras.test.mjs` cobre bytes alterados, arquivo truncado e tamanho
+      anunciado incorreto; o recebimento emite erro e retorna antes da prévia.
 - [x] Bytes gravados no IndexedDB: recarregar o PC B não retransfere (o log do
       detentor não registra novo pedido).
       **Feito:** após recarga, o teste recebe o estado `Guardada localmente` e
       exibe a prévia sem uma nova transferência.
 - [ ] Detentor offline: aparece "aguardando transferência" com placeholder e a
-      exportação avisa; quando o detentor volta, a transferência conclui sem
-      recarregar a página.
+      exportação avisa.
+- [x] Sem detentor e sem cópia local, o receptor mostra "Aguardando um par";
+      coberto após recarga no teste de dois navegadores.
+- [ ] Quando o detentor volta, a transferência conclui sem recarregar a página.
 - [ ] Exportação `.zip` com a figura recebida por P2P: conferir se o arquivo
       está dentro do pacote; se não estiver, registrar o `X-Artbook-Faltando` e
       a decisão tomada.
 - [ ] Nem o servidor de sinalização nem o `serve.py` receberam bytes da figura
-      — provar por log e, no laboratório, pelo inspector do túnel.
+      — o harness local confirmou ausência de `POST`/`PUT` para `/api/imagens` e
+      ausência do nome e do conteúdo do PNG nos logs `REGISTRAR=1`; falta a
+      prova em rede real pelo inspector do túnel.
 
 **Aceite do bloco**
 

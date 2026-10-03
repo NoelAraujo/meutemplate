@@ -1,5 +1,6 @@
 import { entrarNaSala } from '../src/cola/sala.js';
 import { criarCanalFiguras, LIMITE_FIGURA_BYTES } from '../src/cola/figuras.js';
+import { Y } from '../vendor/cola/cola.mjs';
 
 const $ = (seletor) => document.querySelector(seletor);
 const logEl = $('#log');
@@ -89,6 +90,7 @@ $('#entrar').addEventListener('click', async () => {
             identidade: { nome: 'laboratório' },
         });
         canal = criarCanalFiguras({ doc: sessao.doc, sala: sessao.nome, urlSinalizacao: sessao.urlSinalizacao, aoAtualizar });
+        window.__tamanhoEstadoYjs = () => Y.encodeStateAsUpdate(sessao.doc).byteLength;
         $('#sair').disabled = false;
         $('#arquivo').disabled = false;
         const refs = [...canal.referencias.entries()];

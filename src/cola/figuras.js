@@ -29,6 +29,11 @@ const transacao = async (modo, fn) => {
 const hex = (bytes) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
 const hashBlob = async (blob) => hex(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()));
 
+/** Valida o arquivo completo antes de guardá-lo ou gerar a prévia. */
+export async function arquivoIntegro(blob, tamanho, hash) {
+    return blob instanceof Blob && blob.size === tamanho && await hashBlob(blob) === hash;
+}
+
 /** Canal experimental para uma sala; requer um Y.Doc e o sinalizador y-webrtc. */
 export function criarCanalFiguras({ doc, sala, urlSinalizacao, aoAtualizar = () => {} }) {
     if (!doc || !sala || !urlSinalizacao) throw new Error('doc, sala e urlSinalizacao são obrigatórios');
@@ -96,7 +101,7 @@ export function criarCanalFiguras({ doc, sala, urlSinalizacao, aoAtualizar = () 
                 if (!item || item.hash !== msg.hash) return;
                 recebimentos.delete(peerId);
                 const blob = new Blob(item.partes, { type: item.mime || 'application/octet-stream' });
-                if (blob.size !== item.tamanho || await hashBlob(blob) !== item.hash) {
+                if (!(await arquivoIntegro(blob, item.tamanho, item.hash))) {
                     emitir('erro', { mensagem: 'Tamanho ou SHA-256 divergente; arquivo descartado', hash: item.hash });
                     return;
                 }
