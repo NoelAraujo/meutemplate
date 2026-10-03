@@ -236,6 +236,9 @@ export async function entrarNaSala({
 
     registrarDiagnostico('sala', 'entrada-iniciada', {
         usarIndexeddb,
+        projetoId,
+        nomeDaSala,
+        urlSinalizacao,
         quantidadeIceServers: iceServers.length,
         salaNova: !sala && !lembrado?.sala,
     });
@@ -255,6 +258,18 @@ export async function entrarNaSala({
         if (persistencia) await persistencia.destroy();
         throw erro;
     }
+    provider.signalingConns?.forEach((conn) => {
+        conn.on('connect', () => {
+            registrarDiagnostico('sinalizacao', 'websocket-conectado', { url: conn.url, sala: nomeDaSala });
+        });
+        conn.on('disconnect', (evento) => {
+            registrarDiagnostico('sinalizacao', 'websocket-desconectado', {
+                url: conn.url,
+                sala: nomeDaSala,
+                motivo: evento?.reason || 'conexão perdida ou servidor offline',
+            });
+        });
+    });
     provider.on('status', ({ status } = {}) => {
         registrarDiagnostico('sala', 'status-provider', { status: String(status || 'desconhecido') });
     });

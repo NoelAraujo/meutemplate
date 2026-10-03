@@ -22,11 +22,19 @@
 import { Y } from '../../vendor/cola/cola.mjs';
 
 /** Versão do ESQUEMA (não do yjs). Muda quando o formato do Y.Doc mudar. */
-export const VERSAO_FORMATO = 3;
+export const VERSAO_FORMATO = 4;
 
 /** Campos de `dados` que viram `Y.Text`. O resto vai como valor simples. */
-export const CAMPOS_TEXTO_PADRAO = ['texto', 'codigo'];
-export const VERSAO_FORMATO_ANTERIOR = 2;
+export const CAMPOS_TEXTO_PADRAO = Object.freeze([
+    'texto', 'codigo', 'titulo', 'numero', 'prefixo', 'itens', 'corpo',
+    'autor', 'credito', 'legenda', 'etiqueta', 'latex', 'bibtex', 'chave',
+    'ano', 'detalhes', 'curso', 'orientador', 'coorientador', 'dataAprovacao',
+    'dedicatoria', 'agradecimentos', 'epigrafe', 'autorEpigrafe', 'resumo',
+    'palavrasChave', 'abstract', 'keywords', 'siglas', 'simbolos',
+    'figuraLargura', 'vao', 'folhas', 'assuntosCip',
+    ...Array.from({ length: 5 }, (_, i) => [`enderecoAutor${i + 1}`, `localAutor${i + 1}`]).flat(),
+]);
+export const VERSAO_FORMATO_ANTERIOR = 3;
 
 /**
  * A tag de origem das edições deste módulo. O binder do editor usará a sua, e é
@@ -79,13 +87,14 @@ export function conferirCompatibilidade(doc) {
  * Migra esquemas locais anteriores sem descartar texto nem IDs.
  * Deve rodar depois da hidratação do IndexedDB e antes de conectar o provider,
  * para que nenhum peer de outra versão veja um estado parcialmente migrado.
- * v1 ainda precisa reconstruir posições; v2 só converte o campo de código
- * para Y.Text, como já era o caso com `texto`.
+ * v1 também reconstrói posições. Em v1/v2/v3, converte os textos de topo
+ * (títulos, conteúdo, legendas e pré-textuais) para Y.Text. Tipos Y.Text já
+ * existentes mantêm sua identidade, conteúdo e histórico.
  */
 export function migrarFormatoLegado(doc) {
     const m = meta(doc);
     const versaoAnterior = m.get('versaoFormato');
-    if (versaoAnterior !== 1 && versaoAnterior !== VERSAO_FORMATO_ANTERIOR) return false;
+    if (![1, 2, VERSAO_FORMATO_ANTERIOR].includes(versaoAnterior)) return false;
 
     const mapa = blocos(doc);
     const ids = [];
@@ -108,11 +117,14 @@ export function migrarFormatoLegado(doc) {
         if (versaoAnterior === 1) ids.forEach((id, posicao) => mapa.get(id).set('posicao', posicao));
         for (const [, bloco] of mapa.entries()) {
             const dados = bloco.get('dados');
-            const codigo = dados instanceof Y.Map ? dados.get('codigo') : null;
-            if (typeof codigo !== 'string') continue;
-            const texto = new Y.Text();
-            if (codigo) texto.insert(0, codigo);
-            dados.set('codigo', texto);
+            if (!(dados instanceof Y.Map)) continue;
+            for (const campo of CAMPOS_TEXTO_PADRAO) {
+                const valor = dados.get(campo);
+                if (typeof valor !== 'string') continue;
+                const texto = new Y.Text();
+                if (valor) texto.insert(0, valor);
+                dados.set(campo, texto);
+            }
         }
         m.set('migradoDeFormato', versaoAnterior);
         m.set('versaoFormato', VERSAO_FORMATO);
@@ -131,7 +143,7 @@ const paraDados = (dados, camposTexto) => {
             // Valor simples (string, número, booleano, lista). Objeto aninhado
             // entra como valor atômico de propósito: não há merge fino dentro
             // dele, e o protótipo só precisa dos campos de topo.
-            alvo.set(chave, valor);
+            alvo.set(chave, structuredClone(valor));
         }
     }
     return alvo;
@@ -156,6 +168,7 @@ export function inserirBloco(doc, bloco, indice = null, camposTexto = CAMPOS_TEX
             ['tipo', tipo],
             ['posicao', 0],
             ['dados', paraDados(dados, camposTexto)],
+            ...(bloco.coluna == null ? [] : [['coluna', bloco.coluna]]),
         ]));
         // O bloco já foi criado acima; retire-o da lista antes de calcular a
         // posição para não inserir seu ID duas vezes no array temporário.
@@ -213,10 +226,12 @@ export function lerBloco(doc, id) {
     const mapaDados = bruto.get('dados');
     if (mapaDados) {
         mapaDados.forEach((valor, chave) => {
-            dados[chave] = valor instanceof Y.Text ? valor.toString() : valor;
+            dados[chave] = valor instanceof Y.Text ? valor.toString() : structuredClone(valor);
         });
     }
-    return { id, tipo: bruto.get('tipo'), dados };
+    return { id, tipo: bruto.get('tipo'), dados,
+        ...(bruto.has('coluna') ? { coluna: bruto.get('coluna') } : {}),
+    };
 }
 
 /** O documento inteiro como lista de blocos, na ordem. */

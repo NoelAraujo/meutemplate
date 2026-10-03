@@ -4,6 +4,7 @@
 import {
   ORIGEM_LOCAL, idsNaOrdem, inserirBloco, moverBloco, removerBloco,
 } from './doc.js';
+import { publicarDadosEstruturais } from './dados.js';
 
 /** Publica inclusões, remoções e reordenações da lista local no Y.Doc. */
 export function publicarEstrutura(doc, blocosLocais) {
@@ -14,6 +15,7 @@ export function publicarEstrutura(doc, blocosLocais) {
     }
     blocosLocais.forEach((bloco, indice) => {
       if (!inserirBloco(doc, bloco, indice)) moverBloco(doc, bloco.id, indice);
+      publicarDadosEstruturais(doc, bloco);
     });
   }, ORIGEM_LOCAL);
 }

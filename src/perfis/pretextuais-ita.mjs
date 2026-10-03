@@ -2,6 +2,7 @@ import { normalizarFigura } from '../math/figuras.js';
 import { htmlFolhasIniciaisIta } from './pretextuais-ita-folhas.mjs';
 import { dividirListaIta } from './pretextuais-ita-listas.mjs';
 import { tituloDaFiguraComposta } from './figura-composta-ita.mjs';
+import { registrarDiagnostico } from '../diagnostico.mjs';
 
 const texto = (valor) => String(valor ?? '').trim();
 const esc = (valor) => String(valor ?? '').replace(/[&<>\"]/g, (c) => (
@@ -25,13 +26,16 @@ export function removerAutor(autores, indice) {
   if (!Number.isInteger(indice) || indice < 0 || indice >= lista.length || lista.length <= 1) return lista;
   return lista.filter((_, i) => i !== indice);
 }
-function editavel(id, campo, valor, placeholder = '', { unica = false, tag = 'span' } = {}) {
+function editavel(id, campo, valor, placeholder = '', { unica = false, tag = 'span', comodidade = '' } = {}) {
   const classe = unica ? ' pretextual-uma-linha' : '';
   const attrUnica = unica ? ' data-pretextual-uma-linha="true"' : '';
   const vazio = !String(valor ?? '').trim();
   const pendente = vazio ? ' data-pretextual-pendente="true"' : '';
   const textoSeguro = esc(valor).replace(/\r?\n/gu, '<br>');
-  return `<${tag} class="pretextual-editavel${classe}" data-id="${esc(id)}" data-campo="${esc(campo)}" data-pretextual-direct="true"${attrUnica}${pendente} contenteditable="true" spellcheck="false"${vazio && placeholder ? ` data-placeholder="${esc(placeholder)}"` : ''}>${textoSeguro}</${tag}>`;
+  const attrDica = placeholder ? ` data-dica="${esc(placeholder)}" title="${esc(placeholder)}"` : '';
+  const attrPlaceholder = (vazio && placeholder) ? ` data-placeholder="${esc(placeholder)}"` : '';
+  const attrComodidade = comodidade ? ` data-comodidade="${esc(comodidade)}"` : '';
+  return `<${tag} class="pretextual-editavel${classe}" data-id="${esc(id)}" data-campo="${esc(campo)}" data-pretextual-direct="true"${attrUnica}${pendente}${attrDica}${attrPlaceholder}${attrComodidade} contenteditable="true" spellcheck="false">${textoSeguro}</${tag}>`;
 }
 function autoresEditaveis(id, autores, { controles = false } = {}) {
   const html = autores.map((autor, indice) => `<div class="pretextual-linha-autor">${editavel(id, `autores.${indice}`, autor, 'Nome completo do(a) autor(a)', { unica: true })}${controles && autores.length > 1 ? `<button type="button" data-pretextual-act="remover-autor" data-id="${esc(id)}" data-autor-indice="${indice}" aria-label="Remover aluno ${indice + 1}">×</button>` : ''}</div>`).join('');
@@ -76,25 +80,71 @@ function paginasDeLista(id, titulo, entradas, classes = 'lista') {
   });
 }
 
+export function temCoorientadorAtivo(dados = {}) {
+  if (typeof dados.temCoorientador === 'boolean') return dados.temCoorientador;
+  return Boolean(dados.coorientador && String(dados.coorientador).trim());
+}
+
+export function paginaOpcionalAtiva(dados = {}, chave) {
+  const prop = `tem${chave[0].toUpperCase()}${chave.slice(1)}`;
+  if (typeof dados[prop] === 'boolean') return dados[prop];
+  return true;
+}
+
 /** Gera em cada composição as folhas iniciais usando os dados atuais do trabalho. */
 export function gerarPaginasPretextuaisIta({ id = '', blocks = [], dados = {}, numeros = new Map(), temReferencias = false } = {}) {
   const autores = normalizarAutores(dados);
   const ed = (campo, valor, placeholder, opcoes) => editavel(id, campo, valor, placeholder, opcoes);
-  const iniciais = htmlFolhasIniciaisIta({ autores, dados, ed,
+  const temCoorientador = temCoorientadorAtivo(dados);
+  const iniciais = htmlFolhasIniciaisIta({
+    id, autores, dados, ed,
     autoresHTML: autoresEditaveis(id, autores),
-    autoresCapaHTML: autoresEditaveis(id, autores, { controles: true }) });
+    autoresCapaHTML: autoresEditaveis(id, autores, { controles: true }),
+    temCoorientador,
+  });
+
+  const temDedicatoria = paginaOpcionalAtiva(dados, 'dedicatoria');
+  const temAgradecimentos = paginaOpcionalAtiva(dados, 'agradecimentos');
+  const temEpigrafe = paginaOpcionalAtiva(dados, 'epigrafe');
+
+  const btnOcultar = (act, rotulo) => (
+    `<button type="button" class="pretextual-ocultar-pagina" data-pretextual-act="${esc(act)}" data-id="${esc(id)}" aria-label="Ocultar ${rotulo}">Ocultar página</button>`
+  );
+
   const paginas = [
     emPagina('capa', iniciais.capa, `capa autores-${autores.length}`),
     emPagina('rosto', iniciais.rosto, `rosto autores-${autores.length}`),
     emPagina('ficha', iniciais.ficha, `ficha autores-${autores.length}`),
     emPagina('aprovacao', iniciais.aprovacao, 'aprovacao'),
-    emPagina('dedicatoria', `<p>${ed('dedicatoria', dados.dedicatoria || '', 'Dedicatória — opcional', { tag: 'span' })}</p>`, 'dedicatoria'),
-    emPagina('agradecimentos', `<h1>Agradecimentos</h1><p>${ed('agradecimentos', dados.agradecimentos || '', 'Agradecimentos — escreva aqui o texto.')}</p>`, 'agradecimentos'),
-    emPagina('epigrafe', `<blockquote>${ed('epigrafe', dados.epigrafe || '', 'Epígrafe — opcional')}<cite>${ed('autorEpigrafe', dados.autorEpigrafe || '', 'Autor da citação', { unica: true })}</cite></blockquote>`, 'epigrafe'),
-    emPagina('folha-em-branco', '', 'folha-em-branco'),
+  ];
+
+  if (temDedicatoria) {
+    paginas.push(emPagina('dedicatoria',
+      `${btnOcultar('desativar-dedicatoria', 'dedicatória')}<p>${ed('dedicatoria', dados.dedicatoria || '', 'Dedicatória — opcional', { tag: 'span' })}</p>`,
+      'dedicatoria'));
+  }
+  if (temAgradecimentos) {
+    paginas.push(emPagina('agradecimentos',
+      `${btnOcultar('desativar-agradecimentos', 'agradecimentos')}<h1>Agradecimentos</h1><p>${ed('agradecimentos', dados.agradecimentos || '', 'Agradecimentos — escreva aqui o texto.')}</p>`,
+      'agradecimentos'));
+  }
+  if (temEpigrafe) {
+    paginas.push(emPagina('epigrafe',
+      `${btnOcultar('desativar-epigrafe', 'epígrafe')}<blockquote>${ed('epigrafe', dados.epigrafe || '', 'Epígrafe — opcional')}<cite>${ed('autorEpigrafe', dados.autorEpigrafe || '', 'Autor da citação', { unica: true })}</cite></blockquote>`,
+      'epigrafe'));
+  }
+
+  registrarDiagnostico('pretextual', 'contagem-folhas', {
+    qtdAntesResumo: paginas.length,
+    temDedicatoria,
+    temAgradecimentos,
+    temEpigrafe,
+  });
+
+  paginas.push(
     emPagina('resumo', `<h1>Resumo</h1><p>${ed('resumo', dados.resumo || '', 'Escreva aqui o resumo do trabalho.')}</p><p><b>Palavras-chave:</b> ${ed('palavrasChave', dados.palavrasChave || '', 'palavra-chave 1. palavra-chave 2.')}</p>`, 'resumo'),
     emPagina('abstract', `<h1>Abstract</h1><p>${ed('abstract', dados.abstract || '', 'Write the abstract here.')}</p><p><b>Keywords:</b> ${ed('keywords', dados.keywords || '', 'keyword 1. keyword 2.')}</p>`, 'abstract'),
-  ];
+  );
 
   const figuras = [];
   const tabelas = [];
@@ -147,6 +197,10 @@ export function gerarPaginasPretextuaisIta({ id = '', blocks = [], dados = {}, n
   const entradas = entradasSumario.length ? entradasSumario
     : ['<li class="sumario-vazio"><span>O sumário será preenchido conforme você adicionar capítulos e seções.</span></li>'];
   paginas.push(...paginasDeLista('sumario', 'Sumário', entradas, 'sumario'));
+  registrarDiagnostico('pretextual', 'paginas-geradas', {
+    total: paginas.length,
+    ids: paginas.map((p) => p.id),
+  });
   return paginas;
 }
 
@@ -161,19 +215,40 @@ export function atualizarPaginasReferenciadas(paginas) {
     }
     if (pagina.prancha?.origemId) porBloco.set(pagina.prancha.origemId, pagina.numero);
   }
+  const totalFolhas = paginas.length;
   for (const pagina of paginas) {
     if (!pagina.paginaEspecial) continue;
     pagina.paginaEspecial.html = pagina.paginaEspecial.html.replace(
       /<b data-ref-page="([^"]+)"><\/b>/gu,
       (_marcacao, id) => `<b data-ref-page="${id}">${esc(porBloco.get(id) || '')}</b>`,
     );
+    if (totalFolhas > 0) {
+      pagina.paginaEspecial.html = pagina.paginaEspecial.html.replace(
+        /(data-campo="folhas"[^>]*)>(\s*<\/span>)/gu,
+        (_match, p1, p2) => `${p1.replace(/\s+data-pretextual-pendente="true"/gu, '')}>${totalFolhas}${p2}`,
+      );
+    }
   }
   return porBloco;
 }
 
 export const defaultsPretextuaisIta = {
   autores: [''], titulo: '', curso: '', ano: '', orientador: '', coorientador: '',
+  temCoorientador: false,
+  temDedicatoria: true,
+  temAgradecimentos: true,
+  temEpigrafe: true,
   dataAprovacao: '',
   dedicatoria: '', agradecimentos: '', epigrafe: '', autorEpigrafe: '', resumo: '',
   palavrasChave: '', abstract: '', keywords: '', siglas: '', simbolos: '',
 };
+
+export const CURSOS_ITA = Object.freeze([
+  'Curso de Engenharia Aeronáutica',
+  'Curso de Engenharia Aeroespacial',
+  'Curso de Engenharia Eletrônica',
+  'Curso de Engenharia Mecânica-Aeronáutica',
+  'Curso de Engenharia Civil-Aeronáutica',
+  'Curso de Engenharia de Computação',
+]);
+

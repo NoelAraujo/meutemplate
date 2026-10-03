@@ -1,8 +1,61 @@
 // Composição das quatro primeiras folhas, a partir das medidas do Modelo_TG.pdf.
 // Todos os valores do trabalho continuam sendo editados no bloco pré-textual.
-export function htmlFolhasIniciaisIta({ autores, dados, ed, autoresHTML, autoresCapaHTML }) {
+
+export function formatarNomeReferencia(nomeCompleto, { maiusculas = true } = {}) {
+  const limpo = String(nomeCompleto ?? '').trim();
+  if (!limpo) return '';
+  if (limpo.includes(',')) {
+    const [sobrenome, ...prenomes] = limpo.split(',');
+    const s = sobrenome.trim();
+    const p = prenomes.join(',').trim();
+    const sFormatado = maiusculas ? s.toUpperCase() : (s[0].toUpperCase() + s.slice(1).toLowerCase());
+    return p ? `${sFormatado}, ${p}` : sFormatado;
+  }
+  const partes = limpo.split(/\s+/u);
+  if (partes.length === 1) {
+    return maiusculas ? partes[0].toUpperCase() : (partes[0][0].toUpperCase() + partes[0].slice(1).toLowerCase());
+  }
+  const agnomes = new Set(['filho', 'junior', 'júnior', 'neto', 'sobrinho', 'segundo', 'terceiro']);
+  let sobrenome = partes[partes.length - 1];
+  let prenomes = partes.slice(0, -1);
+  if (agnomes.has(sobrenome.toLowerCase()) && partes.length > 2) {
+    sobrenome = `${partes[partes.length - 2]} ${sobrenome}`;
+    prenomes = partes.slice(0, -2);
+  }
+  const sobrenomeFinal = maiusculas
+    ? sobrenome.toUpperCase()
+    : sobrenome.split(/\s+/u).map((p) => p[0].toUpperCase() + p.slice(1).toLowerCase()).join(' ');
+  return `${sobrenomeFinal}, ${prenomes.join(' ')}`;
+}
+
+export function formatarAutoresReferencia(autores, { maiusculas = true } = {}) {
+  const lista = (Array.isArray(autores) ? autores : [autores])
+    .map((a) => String(a ?? '').trim())
+    .filter(Boolean);
+  if (!lista.length) return '';
+  return lista.map((nome) => formatarNomeReferencia(nome, { maiusculas })).join('; ');
+}
+
+export function nomeDoCursoSemPrefixo(curso) {
+  return String(curso ?? '').replace(/^\s*Curso\s+de\s+/iu, '').trim();
+}
+
+export function cursoComPrefixo(curso) {
+  const c = String(curso ?? '').trim();
+  if (!c) return '';
+  if (/^curso\s+de\s+/iu.test(c)) return c;
+  return `Curso de ${c}`;
+}
+
+export function htmlFolhasIniciaisIta({ autores, dados, ed, autoresHTML, autoresCapaHTML, id = '', temCoorientador = false }) {
+  const esc = (valor) => String(valor ?? '').replace(/[&<>\"]/g, (c) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]
+  ));
   const titulo = () => ed('titulo', dados.titulo || '', 'Título do Trabalho de Graduação');
-  const curso = () => ed('curso', dados.curso || '', 'Curso de Engenharia [nome do curso]');
+  const cursoCapaValor = dados.curso ? cursoComPrefixo(dados.curso) : '';
+  const cursoRostoValor = dados.curso ? nomeDoCursoSemPrefixo(dados.curso) : '';
+  const cursoCapa = () => ed('curso', cursoCapaValor, 'Curso de Engenharia [nome do curso]', { comodidade: 'curso-ita' });
+  const cursoRosto = () => ed('curso', cursoRostoValor, 'Engenharia [nome do curso]', { comodidade: 'curso-ita' });
   const ano = () => ed('ano', dados.ano || '', '20XX', { unica: true });
   const autor = (i) => ed(`autores.${i}`, autores[i], 'Nome completo do(a) autor(a)', { unica: true });
   const nomes = () => autores.map((_, i) => autor(i)).join('; ');
@@ -12,25 +65,40 @@ export function htmlFolhasIniciaisIta({ autores, dados, ed, autoresHTML, autores
   const assinatura = (nome, papel) => `<div class="bloco-assinatura"><div class="linha-assinatura" aria-hidden="true"></div><p>${nome}</p><p>${papel}</p></div>`;
   const assinaturas = autores.map((_, i) => assinatura(autor(i), 'Autor(a)'));
   assinaturas.push(assinatura(orientador(), 'Orientador(a)'));
-  if (dados.coorientador) assinaturas.push(assinatura(coorientador(), 'Co-orientador(a)'));
+  if (temCoorientador) assinaturas.push(assinatura(coorientador(), 'Co-orientador(a)'));
+
+  const coorientadorHTML = temCoorientador
+    ? `<div class="coorientadores"><p>Co-orientador(a)</p><div class="linha-coorientador">${coorientador()}<button type="button" class="pretextual-remover-coorientador" data-pretextual-act="remover-coorientador" data-id="${esc(id)}" aria-label="Remover co-orientador(a)" title="Remover co-orientador(a)">×</button></div></div>`
+    : `<div class="coorientadores coorientador-vazio"><button type="button" class="pretextual-adicionar-coorientador" data-pretextual-act="adicionar-coorientador" data-id="${esc(id)}">+ Adicionar co-orientador(a)</button></div>`;
+
+  const autoresRef = () => {
+    const formatado = formatarAutoresReferencia(autores, { maiusculas: true });
+    return formatado ? esc(formatado) : autor(0);
+  };
+  const autorCip0 = () => (autores[0] ? esc(formatarNomeReferencia(autores[0], { maiusculas: false })) : autor(0));
+  const cursoLimpo = () => esc(nomeDoCursoSemPrefixo(dados.curso || 'Engenharia [nome do curso]'));
+  const graduacaoCurso = () => {
+    const nomeCurso = nomeDoCursoSemPrefixo(dados.curso || '');
+    return nomeCurso ? `Graduação em ${esc(nomeCurso)}` : 'Graduação em Engenharia [nome do curso]';
+  };
 
   return {
     capa: `<header>Instituto Tecnológico de Aeronáutica</header>
       <img class="marca-ita" src="mockup-tcc/sections/ita-logo.png" alt="Marca do ITA">
       <div class="autores autores-capa">${autoresCapaHTML}</div>
       <h1>${titulo()}</h1><p class="tipo-trabalho">Trabalho de Graduação</p>
-      <p class="ano-capa">${ano()}</p><footer>${curso()}</footer>`,
+      <p class="ano-capa">${ano()}</p><footer>${cursoCapa()}</footer>`,
     rosto: `<div class="autores">${autoresHTML}</div><h1>${titulo()}</h1>
       <div class="orientadores"><p>Orientador(a)</p><p>${orientador()}</p>
-      <div class="coorientadores"><p>Co-orientador(a)</p><p>${coorientador()}</p></div></div>
-      <p class="curso-rosto">${curso()}</p>
+      ${coorientadorHTML}</div>
+      <p class="curso-rosto">${cursoRosto()}</p>
       <footer><p>São José dos Campos</p><p>Instituto Tecnológico de Aeronáutica</p><p class="ano-rosto">${ano()}</p></footer>`,
     ficha: `<h1>Dados Internacionais de Catalogação-na-Publicação (CIP)<br>Divisão de Informação e Documentação</h1>
-      <section class="caixa-cip"><p>${autor(0)}.<br>${titulo()} / ${nomes()}. — São José dos Campos, ${ano()}.<br>
-      ${folhas()} f.<br>Trabalho de Graduação — ${curso()} — Instituto Tecnológico de Aeronáutica, ${ano()}.<br>
-      Orientador(a): ${orientador()}. Co-orientador(a): ${coorientador()}.</p>
+      <section class="caixa-cip"><p>${autorCip0()}.<br>${titulo()} / ${nomes()}. — São José dos Campos, ${ano()}.<br>
+      ${folhas()} f.<br>Trabalho de Graduação — ${cursoLimpo()} — Instituto Tecnológico de Aeronáutica, ${ano()}.<br>
+      Orientador(a): ${orientador()}.${temCoorientador ? ` Co-orientador(a): ${coorientador()}.` : ''}</p>
       <p class="assuntos-cip">${ed('assuntosCip', dados.assuntosCip || '', '1. [Palavra-chave 1]. 2. [Palavra-chave 2]. 3. [Palavra-chave 3].')} Instituto Tecnológico de Aeronáutica. Título.</p></section>
-      <section class="referencia-cip"><h2>REFERÊNCIA BIBLIOGRÁFICA</h2><p>${nomes()}. <b>${titulo()}.</b> ${ano()}. ${folhas()} f. Trabalho de Graduação — ${curso()} — Instituto Tecnológico de Aeronáutica, São José dos Campos, ${ano()}.</p></section>
+      <section class="referencia-cip"><h2>REFERÊNCIA BIBLIOGRÁFICA</h2><p>${autoresRef()}. <b>${titulo()}.</b> ${ano()}. ${folhas()} f. Trabalho de Conclusão de Curso. (${graduacaoCurso()}) – Instituto Tecnológico de Aeronáutica, São José dos Campos, ${ano()}.</p></section>
       <section class="cessao-cip"><h2>CESSÃO DE DIREITOS</h2>
       <p><span class="rotulo-cip">NOME DO(S) AUTOR(ES):</span> ${nomes()}</p>
       <p><span class="rotulo-cip">TÍTULO DO TRABALHO:</span> ${titulo()}</p>

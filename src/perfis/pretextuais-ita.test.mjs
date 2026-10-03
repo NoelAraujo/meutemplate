@@ -10,7 +10,7 @@ test('gera a estrutura-base do pré-textual, sem listas de figuras/tabelas vazia
   const paginas = gerarPaginasPretextuaisIta({ blocks: [] });
   assert.deepEqual(paginas.map((p) => p.id), [
     'capa', 'rosto', 'ficha', 'aprovacao', 'dedicatoria', 'agradecimentos',
-    'epigrafe', 'folha-em-branco', 'resumo', 'abstract', 'sumario',
+    'epigrafe', 'resumo', 'abstract', 'sumario',
   ]);
   assert.equal(paginas.some((p) => p.id === 'lista-figuras'), false);
   assert.equal(paginas.some((p) => p.id === 'lista-tabelas'), false);
@@ -89,3 +89,138 @@ test('indica campos em branco e deixa a data da aprovação editável na folha I
   assert.match(aprovacao, /data-campo="dataAprovacao"[^>]*data-pretextual-pendente="true"/);
   assert.match(aprovacao, /data-placeholder="XX de \[mês\]"/);
 });
+
+test('CURSOS_ITA lista os cursos canônicos de graduação e campo curso traz data-comodidade', async () => {
+  const { CURSOS_ITA } = await import('./pretextuais-ita.mjs');
+  assert.equal(CURSOS_ITA.length, 6);
+  assert.ok(CURSOS_ITA.includes('Curso de Engenharia Aeronáutica'));
+  assert.ok(CURSOS_ITA.includes('Curso de Engenharia Aeroespacial'));
+  assert.ok(CURSOS_ITA.includes('Curso de Engenharia Eletrônica'));
+  assert.ok(CURSOS_ITA.includes('Curso de Engenharia Mecânica-Aeronáutica'));
+  assert.ok(CURSOS_ITA.includes('Curso de Engenharia Civil-Aeronáutica'));
+  assert.ok(CURSOS_ITA.includes('Curso de Engenharia de Computação'));
+
+  const paginas = gerarPaginasPretextuaisIta({ id: 'pre-1', blocks: [], dados: {} });
+  const capa = paginas.find((p) => p.id === 'capa').html;
+  assert.match(capa, /data-campo="curso"[^>]*data-comodidade="curso-ita"/);
+});
+
+test('co-orientador é opcional: exibe botão quando inativo e campo com remover quando ativo', async () => {
+  const { temCoorientadorAtivo } = await import('./pretextuais-ita.mjs');
+  assert.equal(temCoorientadorAtivo({}), false);
+  assert.equal(temCoorientadorAtivo({ temCoorientador: true }), true);
+  assert.equal(temCoorientadorAtivo({ temCoorientador: false, coorientador: 'Prof. Dr. Fulano' }), false);
+  assert.equal(temCoorientadorAtivo({ coorientador: 'Prof. Dr. Fulano' }), true);
+
+  // Inativo
+  const semCo = gerarPaginasPretextuaisIta({ id: 'pre-1', blocks: [], dados: { temCoorientador: false } });
+  const rostoSem = semCo.find((p) => p.id === 'rosto').html;
+  const fichaSem = semCo.find((p) => p.id === 'ficha').html;
+  const aprovSem = semCo.find((p) => p.id === 'aprovacao').html;
+  assert.match(rostoSem, /data-pretextual-act="adicionar-coorientador"/);
+  assert.doesNotMatch(fichaSem, /Co-orientador\(a\):/);
+  assert.doesNotMatch(aprovSem, /Co-orientador\(a\)/);
+
+  // Ativo
+  const comCo = gerarPaginasPretextuaisIta({ id: 'pre-1', blocks: [], dados: { temCoorientador: true, coorientador: 'Profa. Dra. Maria' } });
+  const rostoCom = comCo.find((p) => p.id === 'rosto').html;
+  const fichaCom = comCo.find((p) => p.id === 'ficha').html;
+  const aprovCom = comCo.find((p) => p.id === 'aprovacao').html;
+  assert.match(rostoCom, /data-pretextual-act="remover-coorientador"/);
+  assert.match(rostoCom, /Profa\. Dra\. Maria/);
+  assert.match(fichaCom, /Co-orientador\(a\):/);
+  assert.match(aprovCom, /Co-orientador\(a\)/);
+});
+
+test('páginas opcionais (dedicatória, agradecimentos, epígrafe) podem ser desativadas sem folhas fantasmas', async () => {
+  // Todas ativas (padrão)
+  const padrao = gerarPaginasPretextuaisIta({ id: 'pre-1', blocks: [], dados: {} });
+  const idsPadrao = padrao.map((p) => p.id);
+  assert.ok(idsPadrao.includes('dedicatoria'));
+  assert.ok(idsPadrao.includes('agradecimentos'));
+  assert.ok(idsPadrao.includes('epigrafe'));
+  assert.equal(idsPadrao.includes('folha-em-branco'), false);
+  assert.equal(idsPadrao[7], 'resumo');
+
+  // Desativar dedicatória
+  const semDed = gerarPaginasPretextuaisIta({ id: 'pre-1', blocks: [], dados: { temDedicatoria: false } });
+  const idsSemDed = semDed.map((p) => p.id);
+  assert.equal(idsSemDed.includes('dedicatoria'), false);
+  assert.ok(idsSemDed.includes('agradecimentos'));
+  assert.ok(idsSemDed.includes('epigrafe'));
+  assert.equal(idsSemDed.includes('folha-em-branco'), false);
+  assert.equal(idsSemDed[4], 'agradecimentos');
+  assert.equal(idsSemDed[6], 'resumo');
+
+  // Desativar todas as 3 opcionais
+  const semTodas = gerarPaginasPretextuaisIta({
+    id: 'pre-1', blocks: [],
+    dados: { temDedicatoria: false, temAgradecimentos: false, temEpigrafe: false },
+  });
+  const idsSemTodas = semTodas.map((p) => p.id);
+  assert.equal(idsSemTodas.includes('dedicatoria'), false);
+  assert.equal(idsSemTodas.includes('agradecimentos'), false);
+  assert.equal(idsSemTodas.includes('epigrafe'), false);
+  assert.equal(idsSemTodas.includes('folha-em-branco'), false);
+  assert.equal(idsSemTodas[4], 'resumo');
+});
+
+test('formata autores conforme regras ABNT e Modelo_TG.pdf (sobrenome em maiúsculas na referência)', async () => {
+  const { formatarNomeReferencia, formatarAutoresReferencia } = await import('./pretextuais-ita-folhas.mjs');
+  assert.equal(formatarNomeReferencia('Carlos Eduardo dos Santos'), 'SANTOS, Carlos Eduardo dos');
+  assert.equal(formatarNomeReferencia('Carlos Eduardo dos Santos', { maiusculas: false }), 'Santos, Carlos Eduardo dos');
+  assert.equal(formatarNomeReferencia('João da Silva Filho'), 'SILVA FILHO, João da');
+  assert.equal(formatarNomeReferencia('Santos, Carlos Eduardo'), 'SANTOS, Carlos Eduardo');
+  assert.equal(formatarNomeReferencia('Alan Turing'), 'TURING, Alan');
+
+  const autores = ['Carlos Eduardo dos Santos', 'Maria Aparecida da Silva'];
+  assert.equal(
+    formatarAutoresReferencia(autores),
+    'SANTOS, Carlos Eduardo dos; SILVA, Maria Aparecida da',
+  );
+
+  const paginas = gerarPaginasPretextuaisIta({
+    id: 'pre-1', blocks: [],
+    dados: {
+      autores,
+      titulo: 'Análise Estrutural',
+      curso: 'Curso de Engenharia Aeronáutica',
+      ano: '2026',
+    },
+  });
+  const ficha = paginas.find((p) => p.id === 'ficha').html;
+  // Na referência bibliográfica, sobrenomes em maiúsculas e graduação no curso
+  assert.match(ficha, /SANTOS, Carlos Eduardo dos; SILVA, Maria Aparecida da/);
+  assert.match(ficha, /Trabalho de Conclusão de Curso\. \(Graduação em Engenharia Aeronáutica\)/);
+  // Na ficha CIP, primeiro autor com inicial maiúscula
+  assert.match(ficha, /Santos, Carlos Eduardo dos\./);
+});
+
+test('curso adapta prefixo na capa e remove na folha de rosto conforme Modelo_TG.pdf', () => {
+  const paginas = gerarPaginasPretextuaisIta({
+    id: 'pre-1', blocks: [],
+    dados: { curso: 'Curso de Engenharia Civil-Aeronáutica' },
+  });
+  const capa = paginas.find((p) => p.id === 'capa').html;
+  const rosto = paginas.find((p) => p.id === 'rosto').html;
+
+  // Capa mantém "Curso de Engenharia..."
+  assert.match(capa, /Curso de Engenharia Civil-Aeronáutica/);
+  // Folha de rosto exibe apenas "Engenharia Civil-Aeronáutica" (sem o prefixo "Curso de")
+  assert.match(rosto, /class="curso-rosto"[^>]*>.*Engenharia Civil-Aeronáutica/);
+  assert.doesNotMatch(rosto, /class="curso-rosto"[^>]*>.*Curso de Engenharia/);
+});
+
+test('atualizarPaginasReferenciadas injeta contagem total de folhas na ficha catalográfica', async () => {
+  const { atualizarPaginasReferenciadas } = await import('./pretextuais-ita.mjs');
+  const paginas = gerarPaginasPretextuaisIta({
+    id: 'pre-1', blocks: [],
+    dados: { titulo: 'Trabalho Exemplo' },
+  });
+  // 10 páginas pré-textuais geradas (capa, rosto, ficha, aprovacao, dedicatoria, agradecimentos, epigrafe, resumo, abstract, sumario)
+  atualizarPaginasReferenciadas(paginas);
+  const ficha = paginas.find((p) => p.id === 'ficha').paginaEspecial.html;
+  assert.match(ficha, /data-campo="folhas"[^>]*>10<\/span>/);
+});
+
+

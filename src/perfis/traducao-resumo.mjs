@@ -1,5 +1,4 @@
-export const MODELO_TRADUCAO_RESUMO = 'onnx-community/opus-mt-ROMANCE-en';
-export const URL_TRANSFORMERS_JS = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1';
+import { traduzirComBergamot } from './traducao-bergamot.mjs';
 
 export function podeGerarAbstract({ resumo, abstract, emAndamento = false }) {
   return !emAndamento && Boolean(String(resumo ?? '').trim())
@@ -31,19 +30,7 @@ export async function gerarAbstract({
   return { gerado: true, texto };
 }
 
-let pipelinePendente;
-
 /** Carrega a biblioteca e os pesos só quando a pessoa pede a tradução. */
 export async function traduzirResumoLocal(texto, { progresso } = {}) {
-  pipelinePendente ||= import(URL_TRANSFORMERS_JS)
-    .then(({ pipeline }) => pipeline('translation', MODELO_TRADUCAO_RESUMO, {
-      dtype: 'q8',
-      progress_callback: progresso,
-    }))
-    .catch((erro) => {
-      pipelinePendente = null;
-      throw erro;
-    });
-  const tradutor = await pipelinePendente;
-  return extrairTraducao(await tradutor(texto));
+  return traduzirComBergamot(texto, { progresso });
 }

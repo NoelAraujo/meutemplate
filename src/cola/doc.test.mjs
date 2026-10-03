@@ -237,7 +237,7 @@ test('texto de parágrafo e código são Y.Text; metadados continuam simples', (
     assert.ok(textoDe(doc, 'c1', 'codigo') instanceof Y.Text, 'o código tem de ser Y.Text');
     assert.equal(blocos(doc).get('c1').get('dados').get('linguagem'), 'julia');
     assert.deepEqual(Object.keys(lerBloco(doc, 'c1').dados).sort(), ['codigo', 'linguagem', 'linhas']);
-    assert.deepEqual(CAMPOS_TEXTO_PADRAO, ['texto', 'codigo']);
+    assert.ok(CAMPOS_TEXTO_PADRAO.includes('titulo'));
     assert.equal(lerBloco(doc, 'c1').dados.codigo, 'print(1)');
     assert.equal(ordem(doc).length, 1);
 });
@@ -306,7 +306,7 @@ test('remoção concorrente com movimento não deixa posição órfã', () => {
     assert.equal(blocos(b).has('y'), false);
 });
 
-test('migra cópia local v1 para v3 sem perder texto e limpa IDs repetidos', () => {
+test('migra cópia local v1 para o formato atual sem perder texto e limpa IDs repetidos', () => {
     const doc = criarDoc();
     doc.getMap('meta').set('projetoId', 'legado-1');
     doc.getMap('meta').set('versaoFormato', 1);
@@ -329,7 +329,7 @@ test('migra cópia local v1 para v3 sem perder texto e limpa IDs repetidos', () 
     assert.equal(migrarFormatoLegado(doc), false, 'a migração é idempotente');
 });
 
-test('migra o campo codigo legado de string atômica para Y.Text no formato 3', () => {
+test('migra o campo codigo legado de string atômica para Y.Text no formato atual', () => {
     const doc = criarDoc();
     const m = meta(doc);
     m.set('projetoId', 'legado-codigo');
