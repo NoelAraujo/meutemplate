@@ -14,7 +14,7 @@ gestão robusta de imagens por projeto, navegação ágil e interface limpa.
 | **Frente 2** | Barra Superior & Menus Dropdown | ✅ Concluída | 4 / 4 |
 | **Frente 3** | Painel Esquerdo com Abas & Badges | ✅ Concluída | 3 / 3 |
 | **Frente 4** | Inserter Inline na Folha (`+` entre blocos) | ✅ Concluída | 2 / 2 |
-| **Frente 5** | Navegador Flutuante de Páginas | ✅ Concluída | 2 / 2 |
+| **Frente 5** | Navegador Flutuante de Páginas | ✅ Concluída | 3 / 3 |
 | **Frente 6** | Inspetor Inteligente & Estatísticas | ✅ Concluída | 3 / 3 |
 | **Frente 7** | Verificação, Testes & TeX | ⏳ Pendente | 0 / 3 |
 
@@ -107,6 +107,11 @@ gestão robusta de imagens por projeto, navegação ágil e interface limpa.
   - [x] Atualização automática durante a rolagem com `IntersectionObserver`.
 - [x] **5.2 Salto Direto de Página:**
   - [x] Clicar no número da página permite digitar ou escolher diretamente a folha para onde rolar.
+- [x] **5.3 Memória da Página (F5):**
+  - [x] Gravar a folha visível E o ponto dentro dela (px de layout) em `artbook-leitura-v1`, a cada troca de página e depois da rolagem.
+  - [x] No boot, voltar para lá (a cada desenho, até o leitor mexer), com o documento que encolheu caindo na última folha.
+  - [x] Lembrar também o ZOOM (`artbook-zoom-v1`), para a folha voltar no mesmo tamanho — sem isso o retorno à posição caía noutra parte da página.
+  - [x] Prova de ponta a ponta em `retrato-app.py --conferir-leitura` (salta para a 3 e recarrega).
 
 ---
 

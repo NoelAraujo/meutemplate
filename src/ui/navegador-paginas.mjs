@@ -13,7 +13,13 @@
 // fatia razoável da área, não no limiar de 1 pixel — decisão coerente com a
 // piscada e o realce do inspetor.
 //
-// FRENTE 5 do UX-UI-CHECKLIST (5.1 widget + 5.2 salto direto).
+// A página visível também é MEMÓRIA: `#paginas` nasce vazio (quem pagina é o
+// JavaScript) e o navegador não restaura a rolagem de uma área que só ganha
+// altura depois — sem isto, o F5 voltava sempre para a primeira folha. A
+// posição mora numa chave própria do `localStorage` (a do LEITOR, não a do
+// livro) e é restaurada a cada desenho do boot, até o leitor mexer.
+//
+// FRENTE 5 do UX-UI-CHECKLIST (5.1 widget, 5.2 salto direto, 5.3 memória).
 // ============================================================================
 
 /**
@@ -58,6 +64,55 @@ export function lerIndiceSalto(texto, total) {
   if (!Number.isFinite(n) || n < 1) return null;
   if (n > total) return total;
   return n;
+}
+
+// --- a memória da página ---------------------------------------------------
+//
+// Chave do `localStorage`. Versionada, como as outras do editor: mudou a forma,
+// muda a chave (`artbook-doc-v2`, `artbook-bancada-v1`).
+export const CHAVE_LEITURA = 'artbook-leitura-v1';
+
+/**
+ * Índice 0-based a partir do que estava salvo — `{ indice }`, o número cru ou a
+ * string de JSON de qualquer um dos dois. Devolve `null` quando não há posição
+ * válida.
+ *
+ * "Sem memória" e "a primeira página" NÃO podem virar o mesmo valor: se o lixo
+ * caísse em 0, um documento recém-aberto saltaria para a página 1 achando que
+ * estava voltando para onde o leitor parou.
+ */
+export function indiceDeLeitura(bruto) {
+  const dado = typeof bruto === 'string' ? tentarJson(bruto) : bruto;
+  const n = dado && typeof dado === 'object' ? dado.indice : dado;
+  return Number.isInteger(n) && n >= 0 ? n : null;
+}
+
+/**
+ * O DESLOCAMENTO do leitor dentro da folha, em px de layout (sem o zoom): 0
+ * quando não há memória ou o valor é lixo.
+ *
+ * É o que faz o F5 voltar ao mesmo PONTO da página, e não só à página — a folha
+ * é longa e quem estava lendo o pé dela não quer cair no meio. Fica em px de
+ * layout porque o zoom pode ter mudado entre as duas visitas: quem multiplica
+ * pelo zoom atual é o `rolarPara`.
+ */
+export function deslocamentoDeLeitura(bruto) {
+  const dado = typeof bruto === 'string' ? tentarJson(bruto) : bruto;
+  const n = dado && typeof dado === 'object' ? dado.deslocamento : null;
+  return Number.isFinite(n) ? n : 0;
+}
+
+/** O que vai para o `localStorage`. Índice negativo (lixo) vira 0. */
+export function leituraDeIndice(indice, deslocamento = 0) {
+  const d = Number(deslocamento);
+  return JSON.stringify({
+    indice: Math.max(0, indice | 0),
+    deslocamento: Number.isFinite(d) ? Math.round(d * 100) / 100 : 0,
+  });
+}
+
+function tentarJson(texto) {
+  try { return JSON.parse(texto); } catch { return null; }
 }
 
 // ---------------------------------------------------------------------------
@@ -116,6 +171,89 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
   let total = 0;
   /** 0-based; o `IntersectionObserver` é quem atualiza. */
   let indiceVisivel = 0;
+  /**
+   * Página a que o F5 tem de voltar (0-based), lida UMA vez, ou `null`. É um
+   * valor à parte de `indiceVisivel` de propósito: o clamp de um desenho
+   * passageiro (documento ainda carregando, menos folhas por um instante) não
+   * pode apagar a memória.
+   */
+  const posicaoSalva = lerLeituraSalva();
+  /** O ponto DENTRO da folha salva (px de layout, sem o zoom). */
+  const deslocamentoSalvo = lerDeslocamentoSalvo();
+  /**
+   * O ponto em que o leitor está AGORA (mesma unidade do salvo). Guardado à
+   * parte porque o zoom é aplicado com o topo do documento como âncora: ao
+   * mudar o zoom, a vista escorrega sozinha, e é este valor — o de antes da
+   * mudança — que devolve o leitor ao mesmo trecho da folha.
+   */
+  let deslocamentoAtual = deslocamentoSalvo;
+  /**
+   * O restauro manda até o LEITOR mexer. O boot desenha mais de uma vez (as
+   * fontes de matemática, o projeto que chega do disco) e cada desenho troca os
+   * nós: restaurar uma vez só deixaria a página certa por acaso.
+   */
+  let restauroArmado = posicaoSalva != null && posicaoSalva > 0;
+
+  function lerLeituraSalva() {
+    try { return indiceDeLeitura(globalThis.localStorage?.getItem(CHAVE_LEITURA)); }
+    catch { return null; }   // modo privado: sem memória, e sem quebrar o boot
+  }
+
+  function lerDeslocamentoSalvo() {
+    try { return deslocamentoDeLeitura(globalThis.localStorage?.getItem(CHAVE_LEITURA)); }
+    catch { return 0; }
+  }
+
+  /** O zoom em vigor, lido do CSS (é lá que o `app.js` o escreve). */
+  function zoomAtual() {
+    const bruto = getComputedStyle(document.documentElement).getPropertyValue('--zoom');
+    const n = parseFloat(bruto);
+    return Number.isFinite(n) && n > 0 ? n : 1;
+  }
+
+  /**
+   * O deslocamento do leitor dentro da folha visível, em px de LAYOUT (dividido
+   * pelo zoom): assim ele sobrevive a uma mudança de zoom entre as visitas.
+   */
+  function deslocamentoDaFolha() {
+    const area = areaScroll();
+    const folha = paginas[indiceVisivel];
+    if (!area || !folha) return 0;
+    return (area.scrollTop - alvoScrollPara(area, folha)) / zoomAtual();
+  }
+
+  function gravarLeitura(indice, deslocamento = 0) {
+    try {
+      globalThis.localStorage?.setItem(CHAVE_LEITURA, leituraDeIndice(indice, deslocamento));
+    } catch { /* cota cheia ou modo privado: o widget funciona sem lembrar */ }
+  }
+
+  /** Grava a posição de leitura inteira: a folha E o ponto dentro dela. */
+  function memorizar() {
+    if (restauroArmado) return;   // o leitor ainda não tomou a frente
+    deslocamentoAtual = deslocamentoDaFolha();
+    gravarLeitura(indiceVisivel, deslocamentoAtual);
+  }
+
+  /**
+   * O leitor tomou a frente (rolou, clicou, digitou). Sem isto, cada redesenho
+   * puxaria de volta a página salva e brigaria com quem está lendo.
+   */
+  function desarmar() { restauroArmado = false; }
+
+  /**
+   * Nova página visível: pinta e grava a memória. Enquanto o restauro está
+   * armado, quem manda é a página salva — o observador só volta a decidir depois
+   * do primeiro gesto do leitor (ver `desarmar`). Sem esta guarda, um documento
+   * ou zoom em que a folha restaurada ocupa pouca área faria o widget piscar
+   * para a folha vizinha já no boot.
+   */
+  function definirVisivel(i) {
+    if (!Number.isFinite(i) || i === indiceVisivel || restauroArmado) return;
+    indiceVisivel = i;
+    pintar();
+    memorizar();
+  }
 
   function areaScroll() { return document.querySelector(SEL_AREA); }
   function revistaAtiva() { return document.documentElement.dataset.revista === 'sim'; }
@@ -134,10 +272,7 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
       const distancia = Math.abs((r.top + r.bottom) / 2 - centro);
       if (!melhor || distancia < melhor.distancia) melhor = { indice: i, distancia };
     }
-    if (melhor && melhor.indice !== indiceVisivel) {
-      indiceVisivel = melhor.indice;
-      pintar();
-    }
+    if (melhor) definirVisivel(melhor.indice);
   }
 
   let quadroRolagem = null;
@@ -149,14 +284,35 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
     });
   }
 
-  function rolarPara(i) {
+  let timerLeitura = null;
+  function aoRolarLeitura() {
+    if (restauroArmado) return;   // ainda não é o leitor quem manda
+    clearTimeout(timerLeitura);
+    timerLeitura = setTimeout(memorizar, 250);
+  }
+
+  function rolarPara(i, comportamento = 'smooth', deslocamento = 0) {
     const alvo = indiceDeNavegacao(i);
     if (!paginas[alvo]) return;
     const area = areaScroll();
     if (!area) return;
-    indiceVisivel = alvo;
-    pintar();
-    area.scrollTo({ top: alvoScrollPara(area, paginas[alvo]), behavior: 'smooth' });
+    if (alvo !== indiceVisivel) {
+      indiceVisivel = alvo;
+      pintar();
+      if (!restauroArmado) memorizar();
+    }
+    const ponto = alvoScrollPara(area, paginas[alvo]) + deslocamento * zoomAtual();
+    area.scrollTo({ top: Math.max(0, ponto), behavior: comportamento });
+  }
+
+  /**
+   * Volta para a página da memória — sem animação, para o leitor cair direto
+   * nela. Roda a cada recolhida de nós enquanto o leitor não mexeu (ver
+   * `restauroArmado`).
+   */
+  function restaurar() {
+    if (!restauroArmado || posicaoSalva == null || !total) return;
+    rolarPara(clampIndice(total, posicaoSalva), 'auto', deslocamentoSalvo);
   }
 
   function pintar() {
@@ -200,11 +356,7 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
         if (!melhor || e.intersectionRatio > melhor.intersectionRatio) melhor = e;
       }
       if (!melhor) return;
-      const idx = indiceDeNavegacao(Number(melhor.target.dataset.navIdx));
-      if (Number.isFinite(idx) && idx !== indiceVisivel) {
-        indiceVisivel = idx;
-        pintar();
-      }
+      definirVisivel(indiceDeNavegacao(Number(melhor.target.dataset.navIdx)));
     }, {
       root: root || null,
       // Folga no topo (-20%) e no fundo (-55%): a troca acontece quando a
@@ -221,14 +373,15 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
     paginas = host ? Array.from(host.querySelectorAll(SEL_FOLHA)) : [];
     if (indiceVisivel >= paginas.length) indiceVisivel = 0;
     amarrar();
+    restaurar();
   }
 
   // ---- eventos do widget ------------------------------------------------
 
-  elBtnAnt.addEventListener('click', () => rolarPara(revistaAtiva()
-    ? indiceAberturaAdjacente(indiceVisivel, -1) : clampIndice(total, indiceVisivel - 1)));
-  elBtnPro.addEventListener('click', () => rolarPara(revistaAtiva()
-    ? indiceAberturaAdjacente(indiceVisivel, 1) : clampIndice(total, indiceVisivel + 1)));
+  elBtnAnt.addEventListener('click', () => { desarmar(); rolarPara(revistaAtiva()
+    ? indiceAberturaAdjacente(indiceVisivel, -1) : clampIndice(total, indiceVisivel - 1)); });
+  elBtnPro.addEventListener('click', () => { desarmar(); rolarPara(revistaAtiva()
+    ? indiceAberturaAdjacente(indiceVisivel, 1) : clampIndice(total, indiceVisivel + 1)); });
 
   // O input É a UI: digitar um número + Enter salta; Esc cancela a edição
   // (volta o valor ao atual). O input também escuta o ciclo de vida do
@@ -238,6 +391,7 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
   elInput.addEventListener('keydown', (ev) => {
     if (ev.key === 'Enter') {
       ev.preventDefault();
+      desarmar();
       const n = lerIndiceSalto(elInput.value, total);
       if (n != null) rolarPara(n - 1);
       elInput.blur();
@@ -252,7 +406,7 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
     // (e ainda salta se for válido).
     if (!total) { elInput.value = ''; return; }
     const n = lerIndiceSalto(elInput.value, total);
-    if (n != null && n - 1 !== indiceVisivel) rolarPara(n - 1);
+    if (n != null && n - 1 !== indiceVisivel) { desarmar(); rolarPara(n - 1); }
     elInput.value = String(indiceVisivel + 1);
   });
 
@@ -274,8 +428,30 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
   }
   const areaObservada = areaScroll();
   areaObservada?.addEventListener('scroll', aoRolar, { passive: true });
+  // O `aoRolar` acima só cuida da revista; ESTE grava a memória da leitura
+  // (folha + ponto dentro dela) depois que o leitor para de rolar.
+  areaObservada?.addEventListener('scroll', aoRolarLeitura, { passive: true });
+  // Qualquer gesto do leitor desarma o restauro (ver `desarmar`): `wheel` e
+  // `touchstart` cobrem a rolagem, `pointerdown` o clique (inclusive na barra
+  // de rolagem, no widget e no papel) e `keydown` o teclado. A captura no
+  // `window` é de propósito: o clique pode cair fora da área do papel.
+  areaObservada?.addEventListener('wheel', desarmar, { passive: true });
+  areaObservada?.addEventListener('touchstart', desarmar, { passive: true });
+  window.addEventListener('pointerdown', desarmar, true);
+  window.addEventListener('keydown', desarmar, true);
   const aoTrocarRevista = () => { amarrar(); aoRolar(); };
   window.addEventListener('artbook:revista', aoTrocarRevista);
+  // O zoom muda o TAMANHO da folha, e com ele o alvo de rolagem que o restauro
+  // calculou. Enquanto o leitor não mexeu, re-ancora a página salva no zoom
+  // novo: sem isto o F5 caía na folha certa, mas olhando outra parte dela.
+  const aoTrocarZoom = () => {
+    // No boot quem manda é a posição salva; depois dele, o ponto em que o
+    // leitor estava — sem isto o `+`/`−` empurrava a folha e a vista ia parar
+    // noutra página, arrastando a memória junto.
+    if (restauroArmado) restaurar();
+    else rolarPara(indiceVisivel, 'auto', deslocamentoAtual);
+  };
+  window.addEventListener('artbook:zoom', aoTrocarZoom);
 
   return {
     el: nav,
@@ -284,7 +460,14 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
       if (mo) { mo.disconnect(); mo = null; }
       if (quadroRolagem !== null) cancelAnimationFrame(quadroRolagem);
       areaObservada?.removeEventListener('scroll', aoRolar);
+      areaObservada?.removeEventListener('scroll', aoRolarLeitura);
+      areaObservada?.removeEventListener('wheel', desarmar);
+      areaObservada?.removeEventListener('touchstart', desarmar);
+      window.removeEventListener('pointerdown', desarmar, true);
+      window.removeEventListener('keydown', desarmar, true);
       window.removeEventListener('artbook:revista', aoTrocarRevista);
+      window.removeEventListener('artbook:zoom', aoTrocarZoom);
+      clearTimeout(timerLeitura);
       nav.remove();
     },
     /** Força uma re-leitura dos nós (útil em testes). */

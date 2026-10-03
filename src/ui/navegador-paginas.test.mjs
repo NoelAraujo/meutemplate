@@ -12,7 +12,10 @@ import {
   alvoScrollPara,
   clampIndice,
   indiceAberturaAdjacente,
+  indiceDeLeitura,
   inicioDaAbertura,
+  deslocamentoDeLeitura,
+  leituraDeIndice,
   lerIndiceSalto,
 } from './navegador-paginas.mjs';
 
@@ -88,4 +91,46 @@ test('lerIndiceSalto aceita 1..total e rejeita o resto', () => {
   assert.equal(lerIndiceSalto('  4  ', 7), 4);  // tolera espaços
   assert.equal(lerIndiceSalto('4.5', 7), 4);    // parseInt trunca
   assert.equal(lerIndiceSalto(null, 7), null);
+});
+
+test('indiceDeLeitura lê o que foi salvo e recusa o resto com null', () => {
+  // As formas válidas: o JSON da chave, o número cru e a string dele.
+  assert.equal(indiceDeLeitura({ indice: 2 }), 2);
+  assert.equal(indiceDeLeitura('{"indice":2}'), 2);
+  assert.equal(indiceDeLeitura(2), 2);
+  assert.equal(indiceDeLeitura('2'), 2);
+  // ZERO é uma posição válida (página 1), NÃO "sem memória".
+  assert.equal(indiceDeLeitura({ indice: 0 }), 0);
+  assert.equal(indiceDeLeitura(0), 0);
+  // Lixo: o `null` é o que impede o boot de saltar para a página 1 por engano.
+  assert.equal(indiceDeLeitura(null), null);
+  assert.equal(indiceDeLeitura(undefined), null);
+  assert.equal(indiceDeLeitura(''), null);
+  assert.equal(indiceDeLeitura('{quebrado'), null);
+  assert.equal(indiceDeLeitura(-1), null);
+  assert.equal(indiceDeLeitura(2.5), null);
+  assert.equal(indiceDeLeitura({}), null);
+  assert.equal(indiceDeLeitura({ indice: '2' }), null);
+});
+
+test('leituraDeIndice grava em JSON e volta inteiro', () => {
+  assert.equal(indiceDeLeitura(leituraDeIndice(4)), 4);
+  assert.equal(indiceDeLeitura(leituraDeIndice(0)), 0);
+  assert.equal(indiceDeLeitura(leituraDeIndice(-3)), 0);   // negativo nunca sai
+  assert.equal(indiceDeLeitura(leituraDeIndice(2.9)), 2);  // trunca
+});
+
+test('a memória guarda também o PONTO dentro da folha (px de layout)', () => {
+  // O F5 volta ao mesmo trecho da página, não só à página: quem estava lendo o
+  // pé de uma folha longa não quer cair no meio dela.
+  assert.equal(deslocamentoDeLeitura(leituraDeIndice(4, 137.91)), 137.91);
+  assert.equal(deslocamentoDeLeitura(leituraDeIndice(4, -80.5)), -80.5);
+  assert.equal(deslocamentoDeLeitura(leituraDeIndice(4)), 0);        // sem ponto
+  // Lixo não vira deslocamento: 0 é o centro da folha.
+  for (const lixo of [null, undefined, '', '{quebrado', 'texto', { indice: 2 }, { deslocamento: 'longe' }]) {
+    assert.equal(deslocamentoDeLeitura(lixo), 0, `${JSON.stringify(lixo)} devia dar 0`);
+  }
+  // O índice continua valendo sozinho (documento salvo antes do ponto existir).
+  assert.equal(indiceDeLeitura('{"indice":2}'), 2);
+  assert.equal(deslocamentoDeLeitura('{"indice":2}'), 0);
 });

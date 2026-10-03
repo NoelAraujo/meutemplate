@@ -19,7 +19,10 @@ import { blocks } from './blocks/registry.js';
 import { novaLinhaPrancha, normalizarPrancha } from './blocks/prancha.mjs';
 import { executarAcaoDaTabela, modeloDaTabela } from './blocks/tabela.mjs';
 import { paginar, limparCacheDeMedidas, pxDe } from './paginar.js';
-import { ZOOM_MAX, ZOOM_MIN, zoomDeLargura, zoomDePagina } from './zoom.mjs';
+import {
+  CHAVE_ZOOM, ZOOM_MAX, ZOOM_MIN, normalizarZoomSalvo, zoomDeLargura, zoomDePagina,
+  zoomSalvo as zoomSalvoDe,
+} from './zoom.mjs';
 import * as st from './state.js';
 import { exemploAula01 } from './exemplo.js';
 import { criarEditor } from './editar.js';
@@ -1036,9 +1039,31 @@ inserterInline = criarInserterInline({
 // Duas noções de "caber", escolhidas no menu "Encaixe" da barra. A conta das
 // duas mora em `zoom.mjs` (pura, com teste de Node); aqui só se lê o CSS, se
 // escolhe o modo e se escreve `--zoom`.
+//
+// O zoom é MEMÓRIA: mora numa chave própria do `localStorage` (a do LEITOR, como
+// a página em que ele parou) e volta no F5. Sem isso o recarregamento caía
+// sempre no encaixe padrão, e a folha em outro tamanho estragava também o
+// retorno à posição de leitura — a área visível passava a cobrir outra parte da
+// página.
 let zoom = 1;
 /** 'largura' | 'pagina' | null — `null` é o zoom livre (depois do +/−). */
 let modoDeEncaixe = 'largura';
+
+function lerZoomSalvo() {
+  try { return normalizarZoomSalvo(localStorage.getItem(CHAVE_ZOOM)); }
+  catch { return { modo: null, zoom: null, valido: false }; }   // modo privado
+}
+
+const zoomSalvo = lerZoomSalvo();
+if (zoomSalvo.valido) {
+  modoDeEncaixe = zoomSalvo.modo;                 // null = livre
+  if (zoomSalvo.zoom != null) zoom = zoomSalvo.zoom;
+}
+
+function gravarZoom() {
+  try { localStorage.setItem(CHAVE_ZOOM, zoomSalvoDe({ modo: modoDeEncaixe, zoom })); }
+  catch { /* cota cheia ou modo privado: o zoom funciona sem lembrar */ }
+}
 
 function aplicarZoom() {
   zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom));
@@ -1046,6 +1071,11 @@ function aplicarZoom() {
   const v = $('#zoom-val');
   if (v) v.textContent = `${Math.round(zoom * 100)}%`;
   pintarMenuDeZoom();
+  gravarZoom();
+  // Quem guarda a POSIÇÃO de leitura (o navegador de páginas) precisa saber que
+  // o tamanho da folha mudou: o alvo de rolagem dele foi calculado no zoom
+  // antigo. Aviso, e não chamada direta, porque o app.js não conhece o widget.
+  window.dispatchEvent(new CustomEvent('artbook:zoom', { detail: { zoom, modo: modoDeEncaixe } }));
 }
 
 /** O gatilho diz o modo ativo (ou "livre"), e o item ativo mostra a ampliação
@@ -1124,7 +1154,9 @@ $('#zoom-mais').addEventListener('click', () => zoomLivre(0.1));
 $('#zoom-menos').addEventListener('click', () => zoomLivre(-0.1));
 $('#zoom-largura').addEventListener('click', () => encaixar('largura'));
 $('#zoom-pagina').addEventListener('click', () => encaixar('pagina'));
-pintarMenuDeZoom();
+// Aplica já o que veio da memória: com zoom LIVRE o número tem de valer antes
+// do primeiro desenho (com modo de encaixe, o `encaixar()` do boot recalcula).
+aplicarZoom();
 let larguraObservada = null;
 let alturaObservada = null;
 let encaixeAgendado = false;

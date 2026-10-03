@@ -26,6 +26,7 @@ Uso:
     python3 web/testes/retrato-app.py --conferir-zoom
     python3 web/testes/retrato-app.py --conferir-prancha
     python3 web/testes/retrato-app.py --conferir-modelos
+    python3 web/testes/retrato-app.py --conferir-leitura
 
 Sai com código 1 se algum painel divergir, se uma asserção falhar, ou se houver
 erro de console.
@@ -637,6 +638,109 @@ def conferir_zoom(porta: int) -> list[str]:
     print(f'retrato-app.py: encaixes conferidos — folha única 1500px '
           f'{largura["zoom"] * 100:.0f}% / página {pagina["zoom"] * 100:.0f}%; '
           f'revista {largura_rev["zoom"] * 100:.0f}% / página {pagina_rev["zoom"] * 100:.0f}%')
+    return problemas
+
+
+def conferir_leitura(porta: int) -> list[str]:
+    """A memória da página: o F5 volta para a folha em que o leitor parou.
+
+    Era um defeito invisível aos testes de unidade: `#paginas` nasce vazio (o
+    motor pagina em JS, e o boot desenha mais de uma vez), então o navegador não
+    tem o que restaurar e recarregar voltava sempre para a primeira folha. Aqui
+    se salta para a página 3 pelo próprio widget, RECARREGA de verdade e se
+    exige a MESMA página — a que o widget mostra e a que está na área visível.
+    """
+    from playwright.sync_api import sync_playwright
+
+    chrome = os.environ.get('CHROME', '/usr/bin/chromium-browser')
+    problemas: list[str] = []
+    with sync_playwright() as p:
+        navegador = p.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
+        pg = navegador.new_page(viewport={'width': 1500, 'height': 1000})
+        eventos: list[str] = []
+        pg.on('pageerror', lambda e: eventos.append(f'pageerror: {e}'))
+        pg.on('console', lambda m: eventos.append(f'console.{m.type}: {m.text}')
+              if m.type == 'error' else None)
+
+        pg.goto(f'http://127.0.0.1:{porta}/', wait_until='networkidle')
+        pg.evaluate('localStorage.clear()')
+        pg.reload(wait_until='networkidle')
+        carregar_exemplo(pg)
+
+        def pagina_do_widget() -> int:
+            return int(pg.evaluate(
+                "() => Number(document.querySelector('.nav-paginas-atual').value) || 0"))
+
+        if pg.eval_on_selector_all('#paginas .papel', 'els => els.length') < 3:
+            problemas.append('a Aula 01 devia ter pelo menos 3 folhas para a memória da página')
+
+        # O caminho do leitor: salta pelo número do widget.
+        pg.fill('.nav-paginas-atual', '3')
+        pg.press('.nav-paginas-atual', 'Enter')
+        pg.wait_for_timeout(900)
+        if pagina_do_widget() != 3:
+            problemas.append(f'o salto do widget não chegou à página 3: {pagina_do_widget()}')
+        salvo = pg.evaluate("() => localStorage.getItem('artbook-leitura-v1')")
+        indice_salvo = json.loads(salvo)['indice'] if salvo else None
+        if indice_salvo != 2:
+            problemas.append(f'a página 3 devia ficar salva como índice 2: {salvo!r}')
+
+        # O F5 de verdade: mesmo contexto, mesmo localStorage.
+        pg.reload(wait_until='networkidle')
+        pg.wait_for_function('() => !!window.__artbook', timeout=15000)
+        pg.wait_for_timeout(1500)   # o boot ainda desenha uma segunda vez
+        depois = pagina_do_widget()
+        if depois != 3:
+            problemas.append(f'depois do F5 o widget mostra a página {depois}, não a 3')
+        visivel = pg.evaluate("""() => {
+            const area = document.querySelector('.area');
+            const folha = document.querySelector('#paginas .papel[data-pagina="3"]');
+            if (!area || !folha) return null;
+            const a = area.getBoundingClientRect();
+            const f = folha.getBoundingClientRect();
+            return { scrollTop: Math.round(area.scrollTop),
+                     topo: Math.round(f.top - a.top),
+                     base: Math.round(f.bottom - a.top),
+                     altura: Math.round(a.height) };
+        }""")
+        if not visivel:
+            problemas.append('depois do F5 faltou a folha 3 ou a área do papel')
+        elif visivel['scrollTop'] == 0:
+            problemas.append(f'o F5 não rolou a área (scrollTop 0): {visivel}')
+        elif visivel['base'] <= 0 or visivel['topo'] >= visivel['altura']:
+            problemas.append(f'a folha 3 não ficou dentro da área visível: {visivel}')
+
+        # --- a rolagem do leitor (não o widget) também é memória ------------
+        # O gesto REAL: a roda passa páginas, o `IntersectionObserver` decide
+        # qual está visível e a memória acompanha — é o caso relatado ("estava
+        # lendo a 3 e o F5 voltava para a 1").
+        caixa = pg.locator('.area').bounding_box()
+        pg.mouse.move(caixa['x'] + caixa['width'] / 2, caixa['y'] + caixa['height'] / 2)
+        pg.mouse.wheel(0, 2600)
+        pg.wait_for_timeout(1500)
+        rolada = pagina_do_widget()
+        if rolada <= 3:
+            problemas.append(f'a roda do mouse não passou da página 3: {rolada}')
+        salvo = pg.evaluate("() => localStorage.getItem('artbook-leitura-v1')")
+        indice_salvo = json.loads(salvo)['indice'] if salvo else None
+        if indice_salvo != rolada - 1:
+            problemas.append(f'a rolagem devia salvar a página {rolada} '
+                             f'(índice {rolada - 1}): {salvo!r}')
+
+        pg.reload(wait_until='networkidle')
+        pg.wait_for_function('() => !!window.__artbook', timeout=15000)
+        pg.wait_for_timeout(1500)
+        voltou_rolagem = pagina_do_widget()
+        if voltou_rolagem != rolada:
+            problemas.append(f'depois do F5 da rolagem o widget mostra a página '
+                             f'{voltou_rolagem}, não a {rolada}')
+        navegador.close()
+
+    for evento in eventos:
+        problemas.append(f'evento inesperado na memória da página: {evento}')
+    if not problemas:
+        print('retrato-app.py: memória da página OK — o F5 volta para a folha 3, '
+              'com o widget e a área de acordo.')
     return problemas
 
 
@@ -1436,14 +1540,17 @@ def main() -> int:
                     help='arrasta figuras para dentro/fora da prancha pela barra lateral')
     ap.add_argument('--conferir-trilhos', action='store_true',
                     help='mede a folga e o centro do rótulo nos dois trilhos recolhidos')
+    ap.add_argument('--conferir-leitura', action='store_true',
+                    help='salta para a página 3, recarrega e exige o mesmo lugar na volta')
     args = ap.parse_args()
 
     if not (args.salvar or args.comparar or args.conferir_revista
             or args.conferir_mathlive or args.conferir_zoom or args.conferir_prancha
-            or args.conferir_modelos or args.conferir_arvore or args.conferir_trilhos):
+            or args.conferir_modelos or args.conferir_arvore or args.conferir_trilhos
+            or args.conferir_leitura):
         ap.error('use --salvar, --comparar, --conferir-revista, --conferir-mathlive, '
-                 '--conferir-zoom, --conferir-prancha, --conferir-modelos, --conferir-arvore '
-                 'e/ou --conferir-trilhos')
+                 '--conferir-zoom, --conferir-prancha, --conferir-modelos, --conferir-arvore, '
+                 '--conferir-trilhos e/ou --conferir-leitura')
 
     servidor = subir_servidor(args.porta)
     try:
@@ -1509,10 +1616,18 @@ def main() -> int:
                     print(f'  - {p}')
                 return 1
 
+        if args.conferir_leitura:
+            problemas = conferir_leitura(args.porta)
+            if problemas:
+                print('MEMÓRIA DA PÁGINA REPROVADA:')
+                for p in problemas:
+                    print(f'  - {p}')
+                return 1
+
         so_conferencia = (args.conferir_revista or args.conferir_mathlive
                           or args.conferir_zoom or args.conferir_prancha
                           or args.conferir_modelos or args.conferir_arvore
-                          or args.conferir_trilhos)
+                          or args.conferir_trilhos or args.conferir_leitura)
         retrato = None if so_conferencia and not (args.salvar or args.comparar) \
             else capturar(args.porta, interacoes=not args.sem_interacoes)
     finally:

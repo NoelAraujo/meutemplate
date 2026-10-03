@@ -76,3 +76,54 @@ export function zoomDePagina({ largura, altura, papelW, papelH,
   const porAltura = espaco(altura) / Math.max(1, papelH);
   return aoLimite(Math.min(porLargura, porAltura), min, max);
 }
+
+// ---------------------------------------------------------------------------
+// A MEMÓRIA do zoom
+// ---------------------------------------------------------------------------
+// O zoom é do LEITOR, como a página em que ele parou (`artbook-leitura-v1`), e
+// mora numa chave própria. Sem isto o F5 voltava sempre no encaixe padrão — com
+// a folha em OUTRO tamanho, o que também estragava o retorno à posição de
+// leitura, porque a área visível passava a cobrir outra parte da página.
+//
+// A forma guardada é `{ modo, zoom }`:
+//   * `modo` 'largura'/'pagina' — o encaixe MANDA, e o número é recalculado do
+//     tamanho da janela (guardar o número seria errado: a janela pode ter
+//     mudado);
+//   * `modo: null` — zoom LIVRE (o autor mexeu no +/−): vale o número.
+export const CHAVE_ZOOM = 'artbook-zoom-v1';
+
+/** Os modos de encaixe aceitos na memória. */
+const MODOS = ['largura', 'pagina'];
+
+/**
+ * A memória saneada a partir de qualquer entrada (objeto, JSON quebrado, valor
+ * de outra versão). Sem memória válida, vale o padrão: encaixe na largura.
+ *
+ * @returns {{modo: string|null, zoom: number|null}}
+ */
+export function normalizarZoomSalvo(bruto) {
+  const objeto = typeof bruto === 'string' ? tentarJson(bruto) : bruto;
+  if (!objeto || typeof objeto !== 'object') return { modo: null, zoom: null, valido: false };
+  const numero = Number(objeto.zoom);
+  const zoom = Number.isFinite(numero) && numero > 0
+    ? Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, numero)) : null;
+  // `modo` ausente e `modo: null` são a MESMA coisa aqui: zoom livre. Quem não
+  // tem memória nenhuma é o `valido: false` (aí vale o encaixe padrão).
+  const modo = MODOS.includes(objeto.modo) ? objeto.modo : null;
+  if (!modo && zoom == null) return { modo: null, zoom: null, valido: false };
+  return { modo, zoom, valido: true };
+}
+
+/** O que vai para o `localStorage`: `{ modo, zoom }`. */
+export function zoomSalvo({ modo = null, zoom = 1 } = {}) {
+  const numero = Number(zoom);
+  return JSON.stringify({
+    modo: MODOS.includes(modo) ? modo : null,
+    zoom: Number.isFinite(numero) && numero > 0
+      ? Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, numero)) : 1,
+  });
+}
+
+function tentarJson(texto) {
+  try { return JSON.parse(texto); } catch { return null; }
+}

@@ -8,7 +8,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  ZOOM_MAX, ZOOM_MIN, larguraDoAlvo, zoomDeLargura, zoomDePagina,
+  CHAVE_ZOOM, ZOOM_MAX, ZOOM_MIN, larguraDoAlvo, normalizarZoomSalvo, zoomDeLargura,
+  zoomDePagina, zoomSalvo,
 } from './zoom.mjs';
 
 // Medidas do livro (artbook.css), em px a 96dpi — as mesmas que o app lê do CSS.
@@ -112,4 +113,32 @@ test('área escondida (0x0): devolve o mínimo, sem NaN nem divisão por zero', 
   const z = zoomDePagina({ largura: 0, altura: 0, papelW: PAPEL_W, papelH: PAPEL_H });
   assert.ok(Number.isFinite(z));
   assert.equal(z, ZOOM_MIN);
+});
+
+// --- a MEMÓRIA do zoom (o F5 volta com o mesmo modo e a mesma ampliação) ------
+
+test('a memória do zoom guarda o modo e o número, e volta inteira', () => {
+  assert.deepEqual(normalizarZoomSalvo(zoomSalvo({ modo: 'pagina', zoom: 0.985 })),
+    { modo: 'pagina', zoom: 0.985, valido: true });
+  // Zoom LIVRE é `modo: null` — o número manda.
+  assert.deepEqual(normalizarZoomSalvo(zoomSalvo({ modo: null, zoom: 1.4 })),
+    { modo: null, zoom: 1.4, valido: true });
+});
+
+test('memória inválida não inventa posição: manda o padrão do editor', () => {
+  for (const lixo of [null, undefined, '', '{quebrado', '[]', 42, 'texto']) {
+    assert.equal(normalizarZoomSalvo(lixo).valido, false, `${JSON.stringify(lixo)} devia ser inválido`);
+  }
+  // Objeto com modo desconhecido e sem número também não vale.
+  assert.equal(normalizarZoomSalvo({ modo: 'diagonal' }).valido, false);
+  assert.equal(normalizarZoomSalvo({ zoom: 'muito' }).valido, false);
+});
+
+test('o número é preso aos limites do zoom, e o modo desconhecido cai em livre', () => {
+  assert.deepEqual(normalizarZoomSalvo({ modo: 'diagonal', zoom: 9 }),
+    { modo: null, zoom: ZOOM_MAX, valido: true });
+  assert.deepEqual(normalizarZoomSalvo({ modo: 'largura', zoom: 0.01 }),
+    { modo: 'largura', zoom: ZOOM_MIN, valido: true });
+  // O `zoomSalvo` também não deixa sair número fora da faixa.
+  assert.equal(normalizarZoomSalvo(zoomSalvo({ modo: 'largura', zoom: 99 })).zoom, ZOOM_MAX);
 });

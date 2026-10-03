@@ -163,6 +163,7 @@ o que roda o editor inteiro.
 | `src/ui/inspetor.js` | O painel "Editar bloco" |
 | `src/ui/grupos.js` | Agrupamento dos campos do inspetor |
 | `src/ui/persistencia.mjs` | Projetos em disco: chip da barra, janela de projetos, salvamento automático, conflitos, exportação |
+| `src/ui/navegador-paginas.mjs` | O widget `▲ pág. X de Y ▼` e a memória da página (`artbook-leitura-v1`) que o F5 restaura |
 | `servidor/serve.py` | Servidor local anti-cache: rotas `/fonts/`, imagens, projetos e pacote LaTeX |
 | `servidor/porta.sh` | `liberar_porta`: encerra quem ocupa a porta (usado pelo `abrir.sh` e pelo `check.sh`) |
 | `testes/check.sh` | Sintaxe ESM, testes unitários, imports, HTML, CSS, rotas, imagens, projetos e exportação |
@@ -364,6 +365,43 @@ encaixe de **largura** é a abertura, e o da **página inteira** é uma folha. S
 "página inteira" também mirasse a abertura, ele daria o *mesmo* número do
 encaixe na largura em quase toda janela (a abertura é larga demais para a altura
 chegar a limitar) e o item do menu pareceria não fazer nada.
+
+### A memória da página (o F5 volta onde você parou)
+
+`#paginas` nasce vazio — quem pagina é o JavaScript, e o boot desenha mais de
+uma vez (as fontes de matemática, o projeto que chega do disco). Sem altura no
+primeiro instante, o navegador não tem o que restaurar: recarregar voltava
+sempre para a primeira folha. O editor agora guarda a **página visível** a cada
+troca e o F5 volta para ela, com a folha centralizada — o mesmo alvo do salto do
+widget flutuante (`▲ pág. X de Y ▼`, à direita embaixo).
+
+| O quê | Valor |
+|---|---|
+| Chave | `artbook-leitura-v1` do `localStorage` (versionada, como as outras) |
+| O que guarda | o índice 0-based da folha visível **e o ponto dentro dela** (px de layout) — a abertura, no modo revista |
+| Quando grava | a cada troca de página (rolagem, `▲`/`▼`, salto pelo número) e 250 ms depois do último scroll |
+| Quando restaura | a cada desenho do boot, **até o leitor mexer** (rolar, clicar, digitar) |
+
+A posição é do **leitor**, não do livro: mora fora do `projeto.json`, como as
+escolhas da bancada. O restauro é reaplicado enquanto o leitor não toma a frente
+porque o boot redesenha e cada desenho troca os nós — restaurar uma vez só
+deixaria a página certa por acaso. Documento que encolheu cai na última folha, e
+o valor salvo é só um índice: `null` (sem memória) e `0` (página 1) são coisas
+diferentes. Enquanto o restauro está armado o `IntersectionObserver` não decide:
+se a folha salva ocupasse pouca área, o widget piscaria para a vizinha já no
+boot. O primeiro gesto do leitor — rolar, clicar, digitar — devolve a decisão ao
+observador, que passa a gravar a página nova. A prova está em
+`retrato-app.py --conferir-leitura`, que salta para a página 3, recarrega de
+verdade e depois rola com a roda para conferir o caminho do gesto.
+
+O **ponto dentro da folha** é guardado em px de layout (sem o zoom), então uma
+mudança de zoom entre as duas visitas não desloca a leitura — quem multiplica
+pelo `--zoom` de agora é o `rolarPara`. E o **zoom também é memória**
+(`artbook-zoom-v1`, em `src/zoom.mjs`): o encaixe (`largura`/`página`) volta pelo
+nome e o zoom livre pelo número, porque guardar o número de um encaixe seria
+errado — a janela pode ter mudado. Sem isso o F5 reabria a folha noutro tamanho,
+e a área visível passava a cobrir outra parte dela. O `artbook:zoom` avisa o
+widget quando o tamanho muda; o app.js não conhece o widget, só o evento.
 
 ## Tipos de bloco
 
