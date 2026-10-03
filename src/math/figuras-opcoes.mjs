@@ -57,8 +57,10 @@ export const CAMPOS_POR_TIPO = {
   parametric_2d: ['showGrid', 'showAxisLabels', 'showLegend', 'enforce1to1'],
   'ode_1st': ['showGrid', 'showAxisLabels', 'showLegend', 'enforce1to1'],
   'ode_2nd': ['showGrid', 'showAxisLabels', 'showLegend', 'enforce1to1'],
-  // Campo vetorial 2D: um campo só, a legenda não é desenhada pelo motor.
-  vector_field_2d: ['showGrid', 'showAxisLabels', 'enforce1to1'],
+  // `vector_field_2d` NÃO entra aqui: ele tem esquema especializado
+  // (`ESQUEMAS_ESPECIALIZADOS`), quem manda em `camposDoTipo`. A entrada
+  // genérica que existia neste lugar (`showGrid`, `showAxisLabels`,
+  // `enforce1to1`) era dado morto e divergia do que o painel mostra.
   definite_integral: ['showGrid', 'showAxisLabels', 'showLegend', 'enforce1to1'],
   indefinite_integral: ['showGrid', 'showAxisLabels', 'showLegend', 'enforce1to1'],
   // 3D: grade da superfície, escala de cores e a caixa 1:1:1.

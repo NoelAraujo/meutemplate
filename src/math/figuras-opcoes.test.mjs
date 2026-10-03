@@ -14,9 +14,9 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 import {
-  AUTO, CAMPOS, CAMPOS_DO_CAMPO_VETORIAL, CAMPOS_POR_TIPO, PALETAS, camposDoTipo,
-  candidatoPedeEscalaIgual, normalizarOpcoes, numeroDaFaixa, opcoesAlteradas,
-  opcoesEfetivas, paletaValida, tituloDasConfiguracoes,
+  AUTO, CAMPOS, CAMPOS_DO_CAMPO_VETORIAL, CAMPOS_POR_TIPO, ESQUEMAS_ESPECIALIZADOS,
+  PALETAS, camposDoTipo, candidatoPedeEscalaIgual, normalizarOpcoes, numeroDaFaixa,
+  opcoesAlteradas, opcoesEfetivas, paletaValida, tituloDasConfiguracoes,
 } from './figuras-opcoes.mjs';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
@@ -59,6 +59,16 @@ test('toda chave de CAMPOS_POR_TIPO existe em CAMPOS', () => {
     for (const chave of chaves) {
       assert.ok(CAMPOS[chave], `${tipo}: chave desconhecida ${chave}`);
     }
+  }
+});
+
+test('tipo com esquema especializado não volta para o recorte genérico', () => {
+  // A entrada genérica de um tipo especializado é dado MORTO: `camposDoTipo`
+  // sai antes de olhar a tabela, e a lista divergia do painel sem ninguém
+  // perceber (foi o caso do `vector_field_2d`).
+  for (const tipo of Object.keys(ESQUEMAS_ESPECIALIZADOS)) {
+    assert.ok(!(tipo in CAMPOS_POR_TIPO),
+      `${tipo}: tem esquema especializado, então a entrada em CAMPOS_POR_TIPO é dado morto`);
   }
 });
 
