@@ -1,11 +1,12 @@
 <script>
+  import MenuVoz from './MenuVoz.svelte';
   import { docStore } from '../stores/documentoStore.svelte.js';
   import { authStore } from '../stores/authStore.svelte.js';
   import { exportService } from '../services/exportService.js';
   import { CONFIG } from '../services/config.js';
   import { STATUS_SALVAMENTO, FORMATO_PAGINA } from '../constants.js';
 
-  let { onAbrirProjetos, onAbrirAuth, onAbrirCheckout } = $props();
+  let { onAbrirProjetos, onAbrirAuth, onAbrirCheckout, onAbrirConta } = $props();
 
   let menuAberto = $state(null); // 'arquivo' | 'documento' | 'colaboracao' | null
 
@@ -120,45 +121,8 @@
       {/if}
     </div>
 
-    <!-- Menu Colaboração & VOIP -->
-    <div class="barra-menu">
-      <button
-        type="button"
-        class="barra-menu-trigger"
-        class:ativo={menuAberto === 'colaboracao'}
-        class:em-chamada={!!docStore.salaColaboracao}
-        onclick={() => alternarMenu('colaboracao')}
-      >
-        {#if docStore.salaColaboracao}
-          <span class="bolinha-verde"></span> 🎙️ Em Chamada ({docStore.salaColaboracao.participantes})
-        {:else}
-          Colaboração <span class="seta">▾</span>
-        {/if}
-      </button>
-      {#if menuAberto === 'colaboracao'}
-        <div class="barra-popover" role="menu">
-          {#if docStore.salaColaboracao}
-            <div class="card-voip-info">
-              <div class="voip-head">
-                <span class="bolinha-verde"></span>
-                <strong>Sala: {docStore.salaColaboracao.id}</strong>
-              </div>
-              <p>Chamada VOIP P2P ativa. Áudio e texto sincronizados em tempo real sem cadastro.</p>
-            </div>
-            <div class="barra-menu-separador"></div>
-            <button type="button" class="btn-perigo" onclick={() => { docStore.encerrarSalaColaborativa(); fecharMenus(); }}>
-              Encerrar Chamada
-            </button>
-          {:else}
-            <p class="barra-menu-titulo">Edição em equipe & Voz</p>
-            <button type="button" onclick={() => { docStore.iniciarSalaColaborativa(); fecharMenus(); }}>
-              🎙️ Iniciar Sala com VOIP (Grátis)
-            </button>
-            <p class="menu-nota">Sem cadastro. Qualquer pessoa com o link entra na chamada de voz.</p>
-          {/if}
-        </div>
-      {/if}
-    </div>
+    <!-- Serviço real de voz, independente da persistência da Etapa E. -->
+    <MenuVoz />
   </nav>
 
   <!-- Chip de Projeto & Botão Salvar -->
@@ -188,20 +152,19 @@
   <!-- Gestão de Conta e Pagamento (Freemium Zero-Login) -->
   <div class="barra-conta">
     {#if authStore.isLogado}
-      <div class="conta-usuario">
+      <button type="button" class="conta-usuario" onclick={onAbrirConta} title="Abrir perfil e assinatura">
         <span class="avatar-editorial">{authStore.usuario.nome[0].toUpperCase()}</span>
         <span class="usuario-email">{authStore.usuario.email}</span>
         {#if authStore.isPro}
           <span class="chip-pro-badge">PRO ⭐</span>
         {:else}
-          <button type="button" class="btn-upgrade-mini" onclick={onAbrirCheckout}>Assinar Pro</button>
+          <span class="chip-pro-mini">Pro</span>
         {/if}
-        <button type="button" class="btn-sair" title="Sair da conta" onclick={() => authStore.logout()}>sair</button>
-      </div>
+      </button>
     {:else}
       <div class="conta-anonima">
         <span class="chip-free">100% Gratuito</span>
-        <button type="button" class="btn-login-outline" onclick={onAbrirAuth}>Entrar</button>
+        <button type="button" class="btn-login-outline" onclick={onAbrirConta}>Conta</button>
         <button type="button" class="btn-upgrade" onclick={onAbrirCheckout}>Seja Pro</button>
       </div>
     {/if}
@@ -496,6 +459,13 @@
     padding: 3px 10px;
     border-radius: 20px;
     font-size: 12px;
+    cursor: pointer;
+    font-family: inherit;
+    color: var(--ui-texto);
+  }
+  .conta-usuario:hover {
+    border-color: var(--ui-acento);
+    background: var(--ui-painel);
   }
   .avatar-editorial {
     width: 20px;
@@ -534,5 +504,13 @@
     cursor: pointer;
     font-size: 11px;
     text-decoration: underline;
+  }
+  .chip-pro-mini {
+    background: var(--mustard);
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 4px;
   }
 </style>

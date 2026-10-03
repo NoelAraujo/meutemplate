@@ -92,12 +92,13 @@ def rodar_bateria_testes():
         # ----------------------------------------------------------------------
         # CENÁRIO 1: Renderização estrutural
         # ----------------------------------------------------------------------
-        print("\n   [Cenário 1] Verificando montagem da Barra, Painel e Folha...")
+        print("\n   [Cenário 1] Verificando montagem da Barra, Painel e Folha real...")
         try:
             esperar_visivel(page, ".barra")
             esperar_visivel(page, ".painel")
-            esperar_visivel(page, ".folha-papel")
-            passou = True
+            # A folha agora é renderizada pelo motor Vanilla (artbook.css / tg-ita.css)
+            page.wait_for_selector(".papel", timeout=10000)
+            passou = page.locator(".papel").count() >= 1
         except Exception as e:
             print(f"   ❌ Falha: {e}")
             screenshot_em_falha(page, "cenario1")
@@ -108,10 +109,15 @@ def rodar_bateria_testes():
         # ----------------------------------------------------------------------
         # CENÁRIO 2: Seleção + reatividade bidirecional
         # ----------------------------------------------------------------------
-        print("\n   [Cenário 2] Seleção mantendo aba + edição no inspetor refletindo na folha...")
+        print("\n   [Cenário 2] Seleção mantendo aba + edição no inspetor refletindo na folha real...")
         try:
-            page.click(".bloco-artbook.tipo-paragrafo")
-            esperar_visivel(page, ".bloco-artbook.tipo-paragrafo.selecionado")
+            # Clica no primeiro parágrafo renderizado pelo motor Vanilla
+            page.click(".coluna-texto .par")
+            page.wait_for_timeout(200)
+
+            id_selecionado = page.evaluate("""() => window.__testeSvelte.docStore.blocoSelecionadoId""")
+            id_do_par = page.eval_on_selector(".coluna-texto .par", "el => el.dataset.id")
+            selecao_ok = id_selecionado and id_selecionado == id_do_par
 
             # Verifica que a aba ativa continua Estrutura
             aba_ativa = page.inner_text(".tab-btn.ativo")
@@ -122,10 +128,11 @@ def rodar_bateria_testes():
 
             novo_texto = "Texto de teste automatizado via Svelte 5."
             page.fill(".form-inspetor textarea", novo_texto)
-            page.wait_for_timeout(400)
+            page.wait_for_timeout(500)
 
-            texto_na_folha = page.inner_text(".bloco-artbook.tipo-paragrafo .paragrafo-corpo")
-            passou = continua_estrutura and (novo_texto in texto_na_folha)
+            # O motor real renderiza o parágrafo com classe .par
+            texto_na_folha = page.inner_text(".coluna-texto .par")
+            passou = selecao_ok and continua_estrutura and (novo_texto in texto_na_folha)
         except Exception as e:
             print(f"   ❌ Falha: {e}")
             screenshot_em_falha(page, "cenario2")
@@ -136,20 +143,23 @@ def rodar_bateria_testes():
         # ----------------------------------------------------------------------
         # CENÁRIO 3: Reordenação de blocos (programática)
         # ----------------------------------------------------------------------
-        print("\n   [Cenário 3] Reordenação programática de blocos...")
+        print("\n   [Cenário 3] Reordenação programática de blocos na folha real...")
         try:
             page.click("button:has-text('Estrutura')")
             page.wait_for_timeout(200)
 
+            # A ordem reflete a do motor Vanilla (state.js); os blocos são
+            # filhos diretos de .coluna-texto > .fluxo.
             ordem_antes = page.eval_on_selector_all(
-                ".mancha-conteudo .bloco-artbook",
-                "els => els.map(e => e.dataset.blocoId)"
+                ".coluna-texto .fluxo > [data-id]",
+                "els => els.map(e => e.dataset.id)"
             )
-            page.evaluate("window.__testeSvelte.docStore.reordenarBlocos(0, 1)")
-            page.wait_for_timeout(300)
+            # Índices 1 e 2 (parágrafo/figura) — o capítulo abre página e fica fora do .fluxo
+            page.evaluate("window.__testeSvelte.docStore.reordenarBlocos(1, 2)")
+            page.wait_for_timeout(600)
             ordem_depois = page.eval_on_selector_all(
-                ".mancha-conteudo .bloco-artbook",
-                "els => els.map(e => e.dataset.blocoId)"
+                ".coluna-texto .fluxo > [data-id]",
+                "els => els.map(e => e.dataset.id)"
             )
             passou = ordem_antes != ordem_depois and len(ordem_depois) == len(ordem_antes)
         except Exception as e:
@@ -197,14 +207,14 @@ def rodar_bateria_testes():
         # ----------------------------------------------------------------------
         # CENÁRIO 4: Inserção via paleta
         # ----------------------------------------------------------------------
-        print("\n   [Cenário 4] Inserção dinâmica de bloco via paleta...")
+        print("\n   [Cenário 4] Inserção dinâmica de bloco via paleta na folha real...")
         try:
-            qtd_inicial = len(page.query_selector_all(".mancha-conteudo .bloco-artbook"))
+            qtd_inicial = page.locator(".coluna-texto .fluxo > [data-id]").count()
             page.click("button:has-text('+ Inserir')")
             page.wait_for_timeout(200)
             page.click(".paleta-card:has-text('Equação')")
-            page.wait_for_timeout(400)
-            qtd_final = len(page.query_selector_all(".mancha-conteudo .bloco-artbook"))
+            page.wait_for_timeout(600)
+            qtd_final = page.locator(".coluna-texto .fluxo > [data-id]").count()
             passou = qtd_final == qtd_inicial + 1
         except Exception as e:
             print(f"   ❌ Falha: {e}")
@@ -251,8 +261,12 @@ def rodar_bateria_testes():
             # Após login, o App deve reabrir o checkout automaticamente
             esperar_visivel(page, ".modal-card:has-text('Assinatura')", timeout=6000)
 
+            # Segue para o passo de pagamento e concorda com os termos
+            page.click('[data-testid="continuar-planos"]')
+            page.click('[data-testid="termos"]')
+
             # Confirma pagamento
-            page.click(".btn-checkout")
+            page.click('[data-testid="pagar-agora"]')
             esperar_visivel(page, ".chip-pro-badge", timeout=6000)
             tem_badge_pro = page.is_visible(".chip-pro-badge")
             passou = checkout_aberto and tem_badge_pro
@@ -270,21 +284,30 @@ def rodar_bateria_testes():
         paginas_inicial = 0
         paginas_final = 0
         try:
-            page.click("button:has-text('Mostrar motor real')")
-            esperar_visivel(page, ".area-motor-real")
-            # Aguardar o carregamento do motor Vanilla (import dinâmico) e a folha real.
             page.wait_for_selector(".papel", timeout=10000)
             paginas_inicial = page.locator(".papel").count()
 
-            # Forçar multipaginação: adicionar dezenas de parágrafos via paleta.
-            page.click("button:has-text('+ INSERIR')")
-            page.wait_for_timeout(200)
+            # Forçar multipaginação: adicionar dezenas de parágrafos via docStore.
             for _ in range(40):
-                page.click(".paleta-card:has-text('Parágrafo')")
-                page.wait_for_timeout(80)
-            page.wait_for_timeout(600)
+                page.evaluate("() => window.__testeSvelte.docStore.adicionarBloco('paragrafo')")
+                page.wait_for_timeout(40)
+            page.wait_for_timeout(800)
             paginas_final = page.locator(".papel").count()
-            passou = paginas_inicial >= 1 and paginas_final > paginas_inicial
+
+            # Perfil do documento: data-perfil-documento liga os CSS reais (tg-ita.css)
+            page.evaluate("() => window.__testeSvelte.docStore.trocarFormato('tg-ita')")
+            page.wait_for_timeout(400)
+            perfil = page.evaluate("() => document.documentElement.dataset.perfilDocumento")
+            fonte_tgita = page.evaluate("""() => {
+              const p = document.querySelector('.coluna-texto .par');
+              return p ? getComputedStyle(p).fontFamily : '';
+            }""")
+            page.evaluate("() => window.__testeSvelte.docStore.trocarFormato('artbook')")
+            page.wait_for_timeout(400)
+            perfil_artbook = page.evaluate("() => document.documentElement.dataset.perfilDocumento")
+            print(f"      perfil tg-ita: {perfil}, fonte .par: {fonte_tgita[:40]}, volta: {perfil_artbook}")
+            passou = (paginas_inicial >= 1 and paginas_final > paginas_inicial
+                      and perfil == 'tg-ita' and perfil_artbook == 'artbook')
         except Exception as e:
             print(f"   ❌ Falha: {e}")
             screenshot_em_falha(page, "cenario7")
@@ -298,10 +321,7 @@ def rodar_bateria_testes():
         print("\n   [Cenário 8] Edição real na folha (editar.js) preservando estado...")
         texto_alvo = f"TEXTO EDITADO {int(time.time())}"
         try:
-            # Garantir que o motor real está visível
-            if not page.locator(".area-motor-real").is_visible():
-                page.click("button:has-text('Mostrar motor real')")
-                page.wait_for_selector(".papel", timeout=10000)
+            page.wait_for_selector(".papel", timeout=10000)
 
             # Editar via JS: contenteditable + dispatch input (como o editar.js espera)
             resultado = page.evaluate(f'''() => {{
@@ -333,9 +353,7 @@ def rodar_bateria_testes():
         print("\n   [Cenário 9] Undo/Redo real na folha (Ctrl+Z / Ctrl+Y)...")
         texto_alvo = f"TEXTO UNDO {int(time.time())}"
         try:
-            if not page.locator(".area-motor-real").is_visible():
-                page.click("button:has-text('Mostrar motor real')")
-                page.wait_for_selector(".papel", timeout=10000)
+            page.wait_for_selector(".papel", timeout=10000)
 
             # Editar
             page.evaluate(f'''() => {{
@@ -373,21 +391,21 @@ def rodar_bateria_testes():
         # ----------------------------------------------------------------------
         # CENÁRIO 10: Stress — paginar muitos blocos em tempo hábil
         # ----------------------------------------------------------------------
-        print("\n   [Cenário 10] Stress: inserir blocos até 20+ páginas e medir paginação...")
+        print("\n   [Cenário 10] Stress: inserir blocos até 18+ páginas e medir paginação...")
+        paginas_finais = 0
+        tamanho_motor = 0
         try:
-            if not page.locator(".area-motor-real").is_visible():
-                page.click("button:has-text('Mostrar motor real')")
-                page.wait_for_selector(".papel", timeout=10000)
+            page.wait_for_selector(".papel", timeout=10000)
 
-            # Inserir 500 parágrafos via docStore para forçar ~20+ páginas
+            # Inserir 500 parágrafos via docStore para forçar ~18+ páginas
             for _ in range(500):
                 page.evaluate('() => window.__testeSvelte.docStore.adicionarBloco("paragrafo")')
-                page.wait_for_timeout(12)
+                page.wait_for_timeout(8)
 
             # Aguardar repaginação final
-            page.wait_for_timeout(4000)
+            page.wait_for_timeout(3000)
             paginas_finais = page.locator(".papel").count()
-            tamanho_motor = page.locator(".fluxo [data-id]").count()
+            tamanho_motor = page.locator(".papel [data-id]").count()
             print(f"      paginas: {paginas_finais}, blocos na folha: {tamanho_motor}")
             passou = paginas_finais >= 18  # 500+ parágrafos devem gerar ~18+ páginas
         except Exception as e:

@@ -95,36 +95,60 @@
           {#if b.tipo === TIPO_BLOCO.SECAO || b.tipo === TIPO_BLOCO.CAPITULO}
             <label class="campo">
               <span>Título</span>
-              <input type="text" bind:value={b.titulo} oninput={() => docStore.marcarAlterado()} />
+              <input
+                type="text"
+                value={b.titulo}
+                oninput={(e) => docStore.atualizarBloco(b.id, { titulo: e.target.value })}
+              />
             </label>
           {/if}
 
           {#if b.texto !== undefined}
             <label class="campo">
               <span>Texto</span>
-              <textarea rows="5" bind:value={b.texto} oninput={() => docStore.marcarAlterado()}></textarea>
+              <textarea
+                rows="5"
+                value={b.texto}
+                oninput={(e) => docStore.atualizarBloco(b.id, { texto: e.target.value })}
+              ></textarea>
             </label>
           {/if}
 
           {#if b.tipo === TIPO_BLOCO.FIGURA}
             <label class="campo">
               <span>Legenda da Figura</span>
-              <input type="text" bind:value={b.legenda} oninput={() => docStore.marcarAlterado()} />
+              <input
+                type="text"
+                value={b.legenda}
+                oninput={(e) => docStore.atualizarBloco(b.id, { legenda: e.target.value })}
+              />
             </label>
             <label class="campo">
               <span>Crédito / Fonte</span>
-              <input type="text" bind:value={b.credito} oninput={() => docStore.marcarAlterado()} />
+              <input
+                type="text"
+                value={b.credito}
+                oninput={(e) => docStore.atualizarBloco(b.id, { credito: e.target.value })}
+              />
             </label>
           {/if}
 
           {#if b.tipo === TIPO_BLOCO.EQUACAO}
             <label class="campo">
               <span>Expressão LaTeX</span>
-              <input type="text" bind:value={b.expressao} oninput={() => docStore.marcarAlterado()} />
+              <input
+                type="text"
+                value={b.expressao}
+                oninput={(e) => docStore.atualizarBloco(b.id, { expressao: e.target.value })}
+              />
             </label>
             <label class="campo">
               <span>Número</span>
-              <input type="text" bind:value={b.numero} oninput={() => docStore.marcarAlterado()} />
+              <input
+                type="text"
+                value={b.numero}
+                oninput={(e) => docStore.atualizarBloco(b.id, { numero: e.target.value })}
+              />
             </label>
           {/if}
 

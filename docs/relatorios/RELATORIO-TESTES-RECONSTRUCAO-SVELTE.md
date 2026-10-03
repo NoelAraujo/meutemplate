@@ -10,7 +10,7 @@ Reconstruir gradualmente a interface do Artbook Editor em Svelte 5 + Vite, prese
 
 ### 1.1 Decisão arquitetural: híbrido comprovado
 
-**O plano é híbrido por desenho e o protótipo o comprovou.** A Etapa D foi fechada: `src/motor/adapterVanilla.js` integra `state.js`, `paginar.js`, `editar.js` e `blocks/registry.js` do editor real dentro de um contêiner Svelte (`EditorFolhaReal.svelte`). Testes E2E aprovam multipaginação (40 parágrafos de 1 para 2 páginas), edição real, undo/redo e stress de 549 blocos/19 páginas.
+**O plano é híbrido por desenho e o protótipo o comprovou.** A Etapa D foi fechada e a folha principal agora é o motor real: `EditorCompleto.svelte` compõe a casca Svelte com `EditorFolhaReal.svelte`, que monta `src/motor/adapterVanilla.js` (`state.js` + `paginar.js` + `editar.js` + `blocks/registry.js`). A folha usa os CSS reais (`artbook.css`/`tg-ita.css`) e troca de perfil via `document.documentElement.dataset.perfilDocumento`. Testes E2E aprovam multipaginação, edição real, undo/redo, perfis e stress de 552 blocos/20 páginas.
 
 O que o benchmark corrigido (seção 7 e `BENCHMARK-SVELTE-VS-VANILLA.md`) mostrou com 1.000 blocos:
 
@@ -67,11 +67,12 @@ Todos os caminhos desta tabela são relativos a `testes/reconstrucao-svelte/`.
 | `src/acoes/sortable.js` | Action única de arrasto para árvore e folha | Ao integrar o motor Vanilla, a folha deixa de usar esta action |
 | `CHECKPOINTS.md` | Progresso por etapa e comandos de execução | Atualizar a cada entrega |
 | `src/App.svelte` | Monta componentes e controla abertura dos modais | Expõe `window.__testeSvelte`; retorno automático ao checkout ainda vazio |
-| `src/stores/documentoStore.svelte.js` | Blocos de exemplo, seleção, aba, formato e estado de salvamento | Documento simplificado e persistência/colaboração simuladas |
+| `src/stores/documentoStore.svelte.js` | Projeção Svelte de `state.doc`, seleção, aba, formato e salvamento | Delega mutações ao motor (`adicionarBloco`, `reordenar`, `atualizarDados`, `definirColuna`, `definirPerfil`) |
 | `src/stores/authStore.svelte.js` | Estado de usuário e Pro | Login e ativação feitos em memória com timers |
-| `src/componentes/BarraSuperior.svelte` | Menus, salvar, projetos e conta | Exportações usam `alert`; salvar usa simulação |
-| `src/componentes/PainelLateral.svelte` | Estrutura, paleta, inspetor e Sortable | Compartilha a store de demonstração com a folha |
-| `src/componentes/EditorFolhaHibrido.svelte` | Folha de exemplo, edição de texto e Sortable | Renderiza blocos com `{#each}` do Svelte; ainda não incorpora o motor Vanilla |
+| `src/componentes/BarraSuperior.svelte` | Menus, salvar, projetos e conta | Exportações ligadas ao `exportService` real |
+| `src/componentes/PainelLateral.svelte` | Estrutura, paleta, inspetor e Sortable | Inspetor escreve no motor via `atualizarBloco`; árvore arrasta `state.doc` |
+| `src/componentes/EditorCompleto.svelte` | Casca do editor: barra + painel + folha real | Chama `docStore.ligarMotor` no mount |
+| `src/componentes/EditorFolhaReal.svelte` | Folha real renderizada pelo motor Vanilla | Monta `adapterVanilla` em contêiner e liga `editar.js` |
 | `src/componentes/ModalProjetos.svelte` | Buscar/criar/abrir/excluir projetos de exemplo | Lista em memória; abrir só altera o nome do projeto |
 | `src/componentes/ModalAuth.svelte` | Formulário de login/cadastro | Ambos os modos chamam o mesmo login simulado |
 | `src/componentes/ModalCheckout.svelte` | Seleção visual de plano e Pix/cartão | Não envia plano/método a gateway nem confirma webhook |
@@ -86,11 +87,11 @@ Dependências regularizadas nesta rodada: `node_modules` próprio e `package-loc
 | Fluxo | Implementado no experimento | Ainda falta demonstrar/integrar |
 |---|---|---|
 | Barra e menus | Abrir/fechar menus e atualizar rótulos reativos | Paridade com ações reais e navegação por teclado |
-| Seleção | Clicar no bloco atualiza seleção sem trocar a aba | Paridade com seleção/foco do editor real |
-| Inspetor | Editar campos modifica o bloco da store e a folha | Preservar histórico, colaboração e caret na integração |
-| Inserção/remoção | Modifica array em memória | Tipos completos e dados do modelo real |
-| Reordenação | Store muda ordem; Sortable está ligado à folha e árvore | Teste real de ponteiro e convivência entre Sortable e DOM Svelte |
-| Folha | Exemplos de capítulo, parágrafo, figura, equação e citação | Paginação multipágina, notas, pranchas, referências e perfis completos |
+| Seleção | Clique na folha real dispara `aoSelecionar` do `editar.js` e atualiza a store | Paridade total de foco/verificação visual |
+| Inspetor | Edita `state.doc` via `docStore.atualizarBloco` → `updateDados`/`setColuna` | Campos avançados (figura, tabela) ainda limitados à projeção |
+| Inserção/remoção | `st.addBlock`/`st.removeBlock` no documento real | Paleta de tipos ainda é a simplificada do protótipo |
+| Reordenação | Store computa nova ordem e chama `st.reordenar` no motor | Drag na folha real (reordenar pelo papel) não implementado |
+| Folha | Motor Vanilla real: `paginar.js` + `artbook.css`/`tg-ita.css`, `data-perfil-documento` | Pranchas e blocos especiais dependem do tipo real; perfis validados por teste |
 | Equação | Mostra expressão em `<code>` | Renderização matemática equivalente à aplicação principal |
 | Figura | Placeholder com nome de arquivo e legenda | Upload e exibição da mídia real |
 | Formato | Alterna classes de folha Artbook/A4 | Aplicação completa do perfil TG ITA e seus elementos pré-textuais |

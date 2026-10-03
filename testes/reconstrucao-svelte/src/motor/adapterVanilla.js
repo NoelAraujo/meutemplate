@@ -279,6 +279,7 @@ export class MotorVanillaAdapter {
     const blocosReais = converterBlocosParaReal(blocosSvelte);
     st.carregarDocumento({ blocks: blocosReais });
     limparCacheDeMedidas();
+    this.#emitir();
   }
 
   /**
@@ -364,6 +365,47 @@ export class MotorVanillaAdapter {
   }
 
   // ------------------------------------------------------------------
+  // Operações do documento para a UI Svelte usar o motor como fonte
+  // de verdade.
+  // ------------------------------------------------------------------
+
+  adicionarBloco(tipo, dados = {}, coluna = '') {
+    const id = st.addBlock(tipo, dados, coluna || undefined);
+    this.renderizar();
+    this.#emitir();
+    return id;
+  }
+
+  removerBloco(id) {
+    st.removeBlock(String(id));
+    this.renderizar();
+    this.#emitir();
+  }
+
+  reordenar(ids) {
+    st.reordenar(ids.map(String));
+    this.renderizar();
+    this.#emitir();
+  }
+
+  selecionar(id) {
+    st.selecionar(String(id));
+  }
+
+  definirColuna(id, coluna) {
+    st.setColuna(String(id), coluna);
+    this.renderizar();
+    this.#emitir();
+  }
+
+  definirPerfil(id) {
+    st.definirEstilo({ id, versao: 1 });
+    limparCacheDeMedidas();
+    this.renderizar();
+    this.#emitir();
+  }
+
+  // ------------------------------------------------------------------
   // Persistência (Etapa E): o documento real é a única fonte de verdade.
   // ------------------------------------------------------------------
 
@@ -387,6 +429,7 @@ export class MotorVanillaAdapter {
     st.carregarDocumento(r.doc);
     limparCacheDeMedidas();
     this.renderizar();
+    this.#emitir();
     return { ok: true, migracoes: r.migracoes };
   }
 
@@ -426,6 +469,12 @@ export class MotorVanillaAdapter {
       };
     } catch (erro) {
       return { erro: erro.message };
+    }
+  }
+
+  #emitir(extra = {}) {
+    for (const cb of this.#callbacks) {
+      cb({ tipo: 'mudanca', ...extra });
     }
   }
 

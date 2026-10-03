@@ -30,19 +30,23 @@ Legenda:
 - [x] Verificação de DOM pós-operação aprovada em ambos os ramos
 - [x] Relatório atualizado com análise corrigida
 
-## Etapa D — Integrar folha/paginação Vanilla real
+## Etapa D — Integrar folha/paginação Vanilla real ✅
 - [x] `src/motor/adapterVanilla.js` importa `state.js`, `paginar.js` e `blocks/registry.js`
 - [x] Adaptador inicializa `state.carregarDocumento({ blocks })` e chama `paginar()`
-- [x] Componente `EditorFolhaReal.svelte` monta o motor dentro de contêiner Svelte
-- [x] `App.svelte` permite alternar entre folha Svelte e folha real
-- [x] CSS variables reais (`--papel-w`, `--mancha-w`, etc.) adicionadas ao tema
-- [x] Teste valida paginação real indo de 1 para 2 páginas ao inserir blocos
+- [x] `EditorCompleto.svelte` compõe Barra + Painel + `EditorFolhaReal` (motor real como folha principal)
+- [x] `EditorFolhaReal.svelte` monta o motor dentro de contêiner Svelte
+- [x] CSS reais carregados: `artbook.css` + `tg-ita.css` (folha) e tema Svelte da casca
+- [x] `document.documentElement.dataset.perfilDocumento` liga `tg-ita.css` ao trocar formato
+- [x] `docStore` delega adicionar/remover/reordenar/editar ao motor; adapter emite `change`
+- [x] Inspetor edita `state.doc` via `docStore.atualizarBloco` → `updateDados`/`setColuna`
+- [x] Seleção na folha real sincroniza com `docStore` (`aoSelecionar` do `editar.js`)
 - [x] Edição real via `editar.js` ligada ao contêiner
 - [x] Undo/Redo real (Ctrl+Z / Ctrl+Y) via `state.undo`/`state.redo`
 - [x] Renderização visual fiel usando `artbook.css` real e HTML do `fatias`
 - [x] Fontes MathLive copiadas para `public/assets/vendor/mathlive/fonts`
-- [x] Stress test: 549 blocos paginados em 19 páginas
-- [ ] 🟢 Etapa D fechada
+- [x] Stress test: 549+ blocos paginados em 20 páginas
+- [x] `EditorFolhaHibrido.svelte` (folha simplificada) removido
+- [x] Suíte isolada adaptada aos seletores reais (`.papel`, `.fluxo > [data-id]`): 11/11
 
 ## Etapa E — Persistência e exportação reais ✅
 - [x] Estrutura de serviço criada com métodos `listar/criar/carregar/salvar/excluir/renomear`
@@ -74,14 +78,16 @@ existem no frontend Vanilla atual. A decisão de migração continua válida
 - [x] Decisão de migração baseada em evidências: híbrido aprovado (D + E)
 
 ## O que já funciona
-- Interface Svelte completa com barra, painel, inspetor e folha
+- Interface Svelte completa com barra, painel, inspetor e folha real (`artbook.css`/`tg-ita.css`)
+- Folha principal é o motor Vanilla real (`state.js` + `paginar.js` + `editar.js`), não um renderer paralelo
+- Perfil Artbook ↔ TG ITA alterna `data-perfil-documento` e os estilos reais
 - Seleção de bloco sem pular aba + edição refletindo na folha
-- Reordenação programática e arrasto real com mouse
-- Inserção dinâmica de blocos
+- Reordenação programática e arrasto real com mouse na árvore
+- Inserção dinâmica de blocos (motor real + projeção para a árvore)
 - VOIP simulado sem login
 - Login sob demanda + checkout Pro com retomada automática
 - Arquitetura de serviços isolada (API client, auth, projetos, pagamento)
-- Persistência: estrutura pronta para o backend real via `USE_MOCK_BACKEND=false`
+- Persistência real com backend (`USE_MOCK_BACKEND=false`): CRUD + exportação .tex/.bib/.zip
 
 ## Decisão: continuar? (ver RELATORIO seção 1.1)
 - O plano é **híbrido** (casca Svelte + folha Vanilla) e o protótipo **comprovou o conceito**.
@@ -99,8 +105,8 @@ existem no frontend Vanilla atual. A decisão de migração continua válida
 ## Débitos técnicos conhecidos
 - Repetição de ciclos Sortable/Svelte (Etapa B) ainda sem teste de divergência.
 - Code-splitting mais fino do chunk do motor real (~900 KB).
-- `docStore.blocos` é projeção do doc real; edição pela árvore/inspetor ainda
-  é o modelo simplificado (a folha real usa `state.doc`).
+- `docStore.blocos` é projeção do doc real (`state.doc` continua a fonte de verdade);
+  operações Svelte delegam ao adapter e ressincronizam via `change`/re-leitura.
 
 ## Como executar
 ```bash

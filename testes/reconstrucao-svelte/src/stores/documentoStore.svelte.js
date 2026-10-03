@@ -24,6 +24,9 @@ class DocumentoStore {
   blocoSelecionadoId = $state(1);
   proximoId = $state(6);
 
+  #motor = null;
+  #desinscreverMotor = null;
+
   blocos = $state([
     { id: 1, tipo: TIPO_BLOCO.CAPITULO, titulo: 'Introdução e Objetivos', nivel: 1 },
     { id: 2, tipo: TIPO_BLOCO.PARAGRAFO, texto: 'Este trabalho propõe um modelo matemático para análise estrutural de componentes aeroespaciais.', coluna: COLUNA.TEXTO },
@@ -40,6 +43,18 @@ class DocumentoStore {
     return this.blocos.find((b) => b.id === this.blocoSelecionadoId) || null;
   }
 
+  async ligarMotor(motor) {
+    if (this.#motor) return;
+    this.#motor = motor;
+    this.#desinscreverMotor = motor.on('change', () => {
+      this.blocos = motor.blocosParaUI();
+    });
+    motor.inicializar(this.blocos);
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.perfilDocumento = this.formatoPagina;
+    }
+  }
+
   async carregarProjeto(id) {
     if (!id) return;
     const resposta = await projetoService.carregar(id);
@@ -54,17 +69,32 @@ class DocumentoStore {
       if (!aberto.ok) throw new Error(aberto.erros.join('; '));
       this.projetoRevisao = resposta.revisao;
       this.blocos = motor.blocosParaUI();
+      const estilo = motor.documento().estilo?.id;
+      if (estilo && Object.values(FORMATO_PAGINA).includes(estilo)) {
+        this.trocarFormato(estilo);
+      }
       this.statusSalvamento = STATUS_SALVAMENTO.SALVO;
     }
   }
 
   selecionarBloco(id) {
     this.blocoSelecionadoId = id;
+    if (this.#motor) this.#motor.selecionar(id);
   }
 
   reordenarBlocos(oldIndex, newIndex) {
     if (oldIndex === newIndex || oldIndex < 0 || newIndex < 0) return;
     if (oldIndex >= this.blocos.length || newIndex >= this.blocos.length) return;
+
+    if (this.#motor) {
+      const novo = [...this.blocos];
+      const [removido] = novo.splice(oldIndex, 1);
+      novo.splice(newIndex, 0, removido);
+      this.#motor.reordenar(novo.map((b) => b.id));
+      this.blocos = this.#motor.blocosParaUI();
+      this.marcarAlterado();
+      return;
+    }
 
     const novoArray = [...this.blocos];
     const [removido] = novoArray.splice(oldIndex, 1);
@@ -75,6 +105,15 @@ class DocumentoStore {
 
   adicionarBloco(tipo) {
     const novo = this.#criarBlocoVazio(tipo);
+
+    if (this.#motor) {
+      const { id, tipo: _, coluna, ...dados } = novo;
+      const idReal = this.#motor.adicionarBloco(tipo, dados, coluna === COLUNA.NOTA ? 'nota' : '');
+      this.blocoSelecionadoId = idReal;
+      this.marcarAlterado();
+      return;
+    }
+
     this.blocos.push(novo);
     this.blocoSelecionadoId = novo.id;
     this.marcarAlterado();
@@ -84,6 +123,16 @@ class DocumentoStore {
     const idx = this.blocos.findIndex((b) => b.id === id);
     if (idx === -1) return;
 
+    if (this.#motor) {
+      this.#motor.removerBloco(id);
+      this.blocos = this.#motor.blocosParaUI();
+      if (this.blocoSelecionadoId === id) {
+        this.blocoSelecionadoId = this.blocos[idx]?.id ?? this.blocos[0]?.id ?? null;
+      }
+      this.marcarAlterado();
+      return;
+    }
+
     this.blocos = this.blocos.filter((b) => b.id !== id);
     if (this.blocoSelecionadoId === id) {
       this.blocoSelecionadoId = this.blocos[idx] ? this.blocos[idx].id : this.blocos[0]?.id || null;
@@ -92,6 +141,20 @@ class DocumentoStore {
   }
 
   atualizarBloco(id, patch) {
+    if (this.#motor) {
+      const tipo = this.blocos.find((b) => b.id === id)?.tipo;
+      for (const [campo, valor] of Object.entries(patch)) {
+        if (campo === 'coluna') {
+          this.#motor.definirColuna(id, valor === COLUNA.NOTA ? 'nota' : 'texto');
+          continue;
+        }
+        this.#motor.atualizarDados(id, this.#mapearCampoReal(campo, tipo), valor);
+      }
+      this.blocos = this.#motor.blocosParaUI();
+      this.marcarAlterado();
+      return;
+    }
+
     const idx = this.blocos.findIndex((b) => b.id === id);
     if (idx === -1) return;
 
@@ -142,11 +205,21 @@ class DocumentoStore {
   trocarFormato(formato) {
     if (!Object.values(FORMATO_PAGINA).includes(formato)) return;
     this.formatoPagina = formato;
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.perfilDocumento = formato;
+    }
+    if (this.#motor) this.#motor.definirPerfil(formato);
   }
 
   trocarAba(aba) {
     if (!Object.values(ABA_PAINEL).includes(aba)) return;
     this.abaPainel = aba;
+  }
+
+  #mapearCampoReal(campo, tipo) {
+    if (campo === 'arquivo' && tipo === TIPO_BLOCO.FIGURA) return 'imagem';
+    if (campo === 'expressao' && tipo === TIPO_BLOCO.EQUACAO) return 'latex';
+    return campo;
   }
 
   #criarBlocoVazio(tipo) {

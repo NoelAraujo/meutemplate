@@ -62,6 +62,10 @@ class AuthStore {
   ativarPro() {
     return authService.ativarPlanoPro();
   }
+
+  atualizarNome(nome) {
+    return authService.atualizarNome(nome);
+  }
 }
 
 export const authStore = new AuthStore();

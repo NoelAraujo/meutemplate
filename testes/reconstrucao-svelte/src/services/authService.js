@@ -83,6 +83,14 @@ class AuthService {
     return true;
   }
 
+  atualizarNome(nome) {
+    if (!this.#usuario) return false;
+    this.#usuario = { ...this.#usuario, nome };
+    this.#persistir();
+    this.#notificar();
+    return true;
+  }
+
   aoMudar(callback) {
     this.#ouvintes.push(callback);
     return () => {
