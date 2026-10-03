@@ -251,5 +251,5 @@ export async function entrarNaSala({
             if (persistencia) await persistencia.destroy();
         },
     };
-    return sala_;
+    return sessao;
 }
