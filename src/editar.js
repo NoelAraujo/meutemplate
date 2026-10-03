@@ -337,7 +337,18 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
         .join('\n');
     }
     const separador = st.doc.literal ? '\n' : (campo === 'legenda' ? ' ' : '\n\n');
-    return partes.map((parte) => paraMarcacao(parte, notas(), st.doc.literal)).join(separador);
+    return partes.map((parte, indice) => {
+      const texto = paraMarcacao(parte, notas(), st.doc.literal);
+      if (indice === 0) return texto;
+      // O paginador desenha cada continuação em outro <p>. Isso é uma quebra
+      // visual de página, não um novo parágrafo do documento. O espaço exato
+      // fica no atributo porque a fatia do topo da página não o renderiza.
+      const espacoContinuacao = parte.dataset.continuacaoDe;
+      if (espacoContinuacao != null) {
+        return `${decodeURIComponent(espacoContinuacao)}${texto}`;
+      }
+      return `${separador}${texto}`;
+    }).join('');
   }
 
   // --- redesenho com pausa -------------------------------------------------

@@ -308,6 +308,10 @@ const apiColaboracaoTeste = {
     }
     return identidadesTextoColaborativo.get(texto);
   },
+  textoCompartilhado: (id) => salaColaborativa?.sessao
+    ? textoCola(salaColaborativa.sessao.doc, id, 'texto')?.toString() ?? null
+    : null,
+  textoLocal: (id) => String(st.blocoPorId(id)?.dados?.texto ?? ''),
 };
 window.__artbookCollab = apiColaboracaoTeste;
 

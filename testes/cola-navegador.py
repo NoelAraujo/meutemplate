@@ -609,7 +609,8 @@ def caso_8_entrada_na_sala(browser, porta_serv: int, sig_url: str) -> tuple[bool
         context.close()
 
 
-def caso_9_editor_real(browser, porta_serv: int, sig_url: str, timeout: float) -> tuple[bool, str]:
+def caso_9_editor_real(browser, porta_serv: int, sig_url: str, timeout: float,
+                       stress_edicoes: int = 0) -> tuple[bool, str]:
     """Caso 9: edição simultânea pelo contenteditable real da aplicação."""
     contexto_a = browser.new_context()
     contexto_b = browser.new_context()
@@ -722,6 +723,28 @@ def caso_9_editor_real(browser, porta_serv: int, sig_url: str, timeout: float) -
         if not posicao_antes['ativo'] or not posicao_depois['ativo'] or not posicao_depois['colapsado'] or posicao_depois['offset'] != posicao_antes['offset']:
             return False, f'caret mudou no update remoto: antes={posicao_antes!r}, depois={posicao_depois!r}'
 
+        # Também preserva uma seleção de intervalo já marcada pelo usuário.
+        selecao_antes = pagina_b.locator(seletor).evaluate("""el => {
+            el.focus(); const no = el.firstChild; const r = document.createRange();
+            r.setStart(no, 0); r.setEnd(no, Math.min(5, no.length));
+            const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+            return s.toString();
+        }""")
+        pagina_a.locator(seletor).evaluate("""el => {
+            el.focus(); const r = document.createRange(); r.selectNodeContents(el); r.collapse(false);
+            const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+            document.execCommand('insertText', false, ' [SELECAO-REMOTA]');
+        }""")
+        if not esperar_expr(pagina_b, "() => document.querySelector('[data-id=\"paragrafo-colaborativo\"][data-campo=\"texto\"]').textContent.includes('[SELECAO-REMOTA]')", timeout):
+            return False, 'update remoto durante seleção não chegou ao outro editor'
+        selecao_depois = pagina_b.locator(seletor).evaluate("""el => ({
+            ativo: document.activeElement === el,
+            texto: getSelection().toString(),
+            colapsado: getSelection().isCollapsed,
+        })""")
+        if not selecao_depois['ativo'] or selecao_depois['colapsado'] or selecao_depois['texto'] != selecao_antes:
+            return False, f'a seleção de intervalo não sobreviveu ao update: antes={selecao_antes!r}, depois={selecao_depois!r}'
+
         # Simula o ciclo de composição do navegador: B mantém uma composição
         # local; enquanto ela está aberta chega uma edição remota de A; ao
         # compositionend o redesenho deve conter as duas sem reordenar/perder.
@@ -795,17 +818,111 @@ def caso_9_editor_real(browser, porta_serv: int, sig_url: str, timeout: float) -
         identidade_texto_depois = pagina_a.evaluate("id => window.__artbookCollab.identidadeTexto(id)", 'paragrafo-fatiado')
         if identidade_texto_depois != identidade_texto_antes:
             return False, f'a repaginação substituiu a instância Y.Text: antes={identidade_texto_antes}, depois={identidade_texto_depois}'
+        hash_layout = """async () => {
+            const paginas = [...document.querySelectorAll('#paginas .papel')].map(p =>
+                (p.querySelector('.mancha')?.innerText || '').replace(/\\u200b/g, '').replace(/\\u00a0/g, ' '));
+            const bytes = new TextEncoder().encode(JSON.stringify(paginas));
+            const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+            return {
+                paginas: paginas.length,
+                caracteresPorPagina: paginas.map(texto => texto.length),
+                hash: [...digest].map(x => x.toString(16).padStart(2, '0')).join(''),
+            };
+        }"""
+        layout_a = pagina_a.evaluate(hash_layout)
+        layout_b = pagina_b.evaluate(hash_layout)
+        if layout_a != layout_b:
+            return False, f'paginação divergiu: A={layout_a!r}, B={layout_b!r}'
 
+        edicoes_stress = 0
+        latencias_stress: list[float] = []
+        log_stress: list[dict] = []
+        if stress_edicoes > 0:
+            for indice in range(stress_edicoes):
+                marcador = f'[STRESS-{indice}]'
+                origem, destino = ((pagina_a, pagina_b) if indice % 2 == 0
+                                   else (pagina_b, pagina_a))
+                ops_destino_antes = destino.evaluate("() => window.__artbookCollab.estado().atualizacoesTexto")
+                inicio = time.perf_counter()
+                try:
+                    origem.locator(seletor).last.evaluate("""(el, marcador) => {
+                        el.focus(); const r = document.createRange(); r.selectNodeContents(el); r.collapse(false);
+                        const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+                        document.execCommand('insertText', false, ' ' + marcador);
+                    }""", marcador)
+                except Exception as erro:
+                    return False, f'erro aplicando {marcador}: {erro}; log={log_stress[-10:]!r}'
+
+                pred_stress = f"() => [...document.querySelectorAll('[data-id=\"paragrafo-colaborativo\"][data-campo=\"texto\"]')].some(el => el.textContent.includes('{marcador}'))"
+                if not esperar_expr(destino, pred_stress, min(8.0, timeout)):
+                    origem_diag = origem.evaluate("id => ({ estado: window.__artbookCollab.estado(), y: window.__artbookCollab.textoCompartilhado(id), local: window.__artbookCollab.textoLocal(id) })", 'paragrafo-colaborativo')
+                    destino_diag = destino.evaluate("id => ({ estado: window.__artbookCollab.estado(), y: window.__artbookCollab.textoCompartilhado(id), local: window.__artbookCollab.textoLocal(id) })", 'paragrafo-colaborativo')
+                    return False, f'{marcador} não chegou ao peer; origem={origem_diag!r}; destino={destino_diag!r}; log={log_stress[-10:]!r}'
+
+                latencia_ms = (time.perf_counter() - inicio) * 1000
+                latencias_stress.append(latencia_ms)
+                origem_diag = origem.evaluate("id => ({ estado: window.__artbookCollab.estado(), y: window.__artbookCollab.textoCompartilhado(id), local: window.__artbookCollab.textoLocal(id) })", 'paragrafo-colaborativo')
+                destino_diag = destino.evaluate("id => ({ estado: window.__artbookCollab.estado(), y: window.__artbookCollab.textoCompartilhado(id), local: window.__artbookCollab.textoLocal(id) })", 'paragrafo-colaborativo')
+                # A paginação remove o espaço inicial da fatia que começa no
+                # alto da página. Ao remontar a sequência visual, recoloque
+                # um separador entre fatias; comparar textContent cru marcava
+                # falsos erros como "palavra[STRESS-164]" na borda da página.
+                dom_origem = ' '.join(origem.locator(seletor).all_text_contents()).replace('\u200b', '').replace('\xa0', ' ')
+                dom_destino = ' '.join(destino.locator(seletor).all_text_contents()).replace('\u200b', '').replace('\xa0', ' ')
+                evento = { 'n': indice, 'origem': origem_diag['estado']['sala'],
+                           'latencia_ms': round(latencia_ms, 1),
+                           'ops_destino': destino_diag['estado']['atualizacoesTexto'] }
+                log_stress.append(evento)
+                for lado, diag, dom in (('origem', origem_diag, dom_origem), ('peer', destino_diag, dom_destino)):
+                    if diag['y'] != diag['local'] or diag['y'] != dom:
+                        return False, f'divergência de texto no {lado} após {marcador}; evento={evento!r}; diag={diag!r}; dom={dom!r}; log={log_stress[-10:]!r}'
+                    if diag['y'].count(marcador) != 1:
+                        return False, f'{marcador} perdido/duplicado no Y.Text do {lado}; evento={evento!r}; diag={diag!r}; log={log_stress[-10:]!r}'
+                if destino_diag['estado']['atualizacoesTexto'] != ops_destino_antes:
+                    return False, f'eco local no peer após {marcador}; antes={ops_destino_antes}; depois={destino_diag["estado"]["atualizacoesTexto"]}; log={log_stress[-10:]!r}'
+                edicoes_stress += 1
+
+            texto_stress_a = origem_diag['y'] if origem is pagina_a else destino_diag['y']
+            texto_stress_b = destino_diag['y'] if destino is pagina_b else origem_diag['y']
+            posicoes = [texto_stress_a.find(f'[STRESS-{i}]') for i in range(edicoes_stress)]
+            if any(pos < 0 for pos in posicoes) or posicoes != sorted(posicoes):
+                return False, f'ordem/perda nos marcadores após stress: posições={posicoes!r}; log={log_stress[-10:]!r}'
+            # A repaginação local tem debounce; espere a condição observável
+            # (hash igual) em vez de impor um tempo fixo de descanso.
+            deadline_layout = time.monotonic() + min(6.0, timeout)
+            hash_stress_a = hash_stress_b = None
+            while time.monotonic() < deadline_layout:
+                hash_stress_a = pagina_a.evaluate(hash_layout)
+                hash_stress_b = pagina_b.evaluate(hash_layout)
+                if hash_stress_a == hash_stress_b:
+                    break
+                time.sleep(0.05)
+            if hash_stress_a != hash_stress_b:
+                return False, f'layout divergente após {edicoes_stress} edições: A={hash_stress_a!r}, B={hash_stress_b!r}; log={log_stress[-10:]!r}'
+            layout_a = hash_stress_a
+            ordenadas = sorted(latencias_stress)
+            p50 = ordenadas[len(ordenadas) // 2]
+            p95 = ordenadas[min(len(ordenadas) - 1, int(len(ordenadas) * 0.95))]
+            log_resumo = f'{edicoes_stress} edições instrumentadas, latência P50={p50:.1f}ms/P95={p95:.1f}ms'
+        else:
+            log_resumo = 'stress instrumentado não solicitado'
+
+        final_a = ' '.join(pagina_a.locator(seletor).all_text_contents()).replace('\u200b', '').replace('\xa0', ' ')
+        final_b = ' '.join(pagina_b.locator(seletor).all_text_contents()).replace('\u200b', '').replace('\xa0', ' ')
+        if final_a != final_b:
+            return False, f'texto final divergente antes de sair: A={final_a!r}, B={final_b!r}'
         pagina_b.evaluate("async () => window.__artbookCollab.sairDaSala()")
         salvo_ao_sair = json.loads(pagina_b.evaluate("() => localStorage.getItem('artbook-doc-v2')"))
-        if salvo_ao_sair.get('blocks', [{}])[0].get('dados', {}).get('texto') != final_b:
-            return False, 'ao sair, o snapshot local não recebeu a versão colaborativa atual'
+        texto_snapshot = salvo_ao_sair.get('blocks', [{}])[0].get('dados', {}).get('texto', '')
+        normalizar_snapshot = lambda texto: ' '.join(str(texto).replace('\u200b', '').replace('\xa0', ' ').split())
+        if normalizar_snapshot(texto_snapshot) != normalizar_snapshot(final_b):
+            return False, f'ao sair, snapshot divergiu: DOM={len(final_b)} chars/{final_b[-100:]!r}; snapshot={len(texto_snapshot)} chars/{texto_snapshot[-100:]!r}'
         pagina_b.reload(wait_until='domcontentloaded')
         pagina_b.wait_for_selector('[data-id="paragrafo-colaborativo"][data-campo="texto"]', timeout=30000)
-        reaberto = pagina_b.locator('[data-id="paragrafo-colaborativo"][data-campo="texto"]').inner_text().replace('\u200b', '').replace('\xa0', ' ')
+        reaberto = ' '.join(pagina_b.locator('[data-id="paragrafo-colaborativo"][data-campo="texto"]').all_text_contents()).replace('\u200b', '').replace('\xa0', ' ')
         if reaberto != final_b:
             return False, f'após sair e recarregar, o snapshot abriu conteúdo antigo: {reaberto!r}'
-        return True, f'editor real convergiu; snapshot antigo vencido, caret, parágrafo fatiado, composição, undo/redo, ausência de eco, saída e gate de autosave passaram: {final_a!r}'
+        return True, f'editor real convergiu; caret/seleção, parágrafo fatiado, layout SHA-256={layout_a["hash"]}, composição, undo/redo, ausência de eco, saída e gate de autosave passaram; {log_resumo}: {final_a!r}'
     finally:
         contexto_a.close()
         contexto_b.close()
@@ -828,6 +945,8 @@ def main() -> int:
                     help='timeout em segundos para queda e reconvergência no caso 3 (default: 20)')
     ap.add_argument('--somente-editor', action='store_true',
                     help='executa apenas o caso 9 de integração com o editor real')
+    ap.add_argument('--edicoes-stress', type=int, default=0,
+                    help='número de edições alternadas instrumentadas no caso 9 (default: 0)')
     args = ap.parse_args()
 
     # A 8765 é o serve.py do usuário (abrir.sh); nunca tocar.
@@ -856,7 +975,8 @@ def main() -> int:
             if args.somente_editor:
                 resultados.append((
                     'caso 9 — dois editores reais compartilham parágrafo via Y.Text',
-                    *caso_9_editor_real(browser, porta_serv, sig_url, args.timeout_conexao),
+                    *caso_9_editor_real(browser, porta_serv, sig_url, args.timeout_conexao,
+                                        args.edicoes_stress),
                 ))
             else:
                 resultados.append((
@@ -893,7 +1013,8 @@ def main() -> int:
                 ))
                 resultados.append((
                     'caso 9 — dois editores reais compartilham parágrafo via Y.Text',
-                    *caso_9_editor_real(browser, porta_serv, sig_url, args.timeout_conexao),
+                    *caso_9_editor_real(browser, porta_serv, sig_url, args.timeout_conexao,
+                                        args.edicoes_stress),
                 ))
 
             browser.close()

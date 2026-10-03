@@ -192,11 +192,14 @@ export function fatiaDePalavras({ base, itens, de, ate, continua }) {
     // descarta o ZWSP ao gravar.
     return texto + '\u200b';
   };
+  const atributoContinuacao = de > 0
+    ? ` data-continuacao-de="${encodeURIComponent(itens[de]?.espaco || '')}"`
+    : '';
   const fatia = {
     ...base,
     get html() {
       const just = continua ? ' style="text-align-last:justify"' : '';
-      return `<p class="${base.classe || 'par'}"${base.atributos || ''}${just}>${corpo()}</p>`;
+      return `<p class="${base.classe || 'par'}"${base.atributos || ''}${atributoContinuacao}${just}>${corpo()}</p>`;
     },
     get notas() {
       return itens.slice(de, ate).filter((p) => p.fn != null).map((p) => ({ n: p.fn, texto: p.nota }));

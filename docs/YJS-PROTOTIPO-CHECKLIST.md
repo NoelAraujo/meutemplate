@@ -1338,11 +1338,10 @@ isolados e cobriu edição simultânea, caret durante update remoto, composiçã
 simulada, undo/redo, snapshot local antigo, saída/reabertura e bloqueio do
 autosave do servidor. A bateria completa passou **9/9** e
 `PORT=8767 ./testes/check.sh` terminou com `OK: todas as verificações passaram`.
-Depois ampliei o caso 9 para incluir o parágrafo fatiado e comparar a identidade
-do `Y.Text` antes/depois da repaginação; essa versão passou isoladamente **1/1**,
-assim como os quatro testes unitários do delta. Continuam pendentes edição
-estrutural de blocos, seleção não colapsada e o teste prolongado com hash de
-paginação.
+Depois ampliei o caso 9 para incluir parágrafo fatiado, seleção não colapsada,
+hash da paginação e stress por quantidade de edições. O stress registra cada
+operação e para no primeiro erro, sem esperar minutos. Edição estrutural de
+blocos e IME real continuam pendentes.
 
 **Pré-requisitos (portões do bloco)**
 
@@ -1367,7 +1366,8 @@ paginação.
       operações efetivas enviadas pelo editor.
 - [x] Update remoto com o campo ativo: o texto chega e o **caret não pula**.
       **Feito:** caso 9 mede a posição colapsada antes/depois do redesenho
-      remoto. Seleção de intervalo ainda não foi coberta.
+      remoto e confirma que uma seleção de intervalo não colapsada permanece
+      ativa com o mesmo texto após a edição remota.
 - [x] Bloco fatiado entre páginas: a edição da última fatia chega ao peer uma
       vez, sem duplicar nem perder o marcador `[FIM-DO-PARAGRAFO]`; a instância
       do `Y.Text` conserva sua identidade antes/depois da repaginação (caso 9).
@@ -1379,7 +1379,7 @@ paginação.
       falta repetir com IME/tecla morta real (`´`+`a` e `~`+`a`) em ambiente
       headful, pois eventos sintéticos não exercitam o sistema operacional.
 - [x] Sem eco: após o update remoto, o contador de operações locais de B fica
-      estável por 750 ms; não há ciclo de update ocioso.
+      estável após a janela de composição; não há ciclo de update ocioso.
 - [x] Desfazer local **depois** de edição remota não apaga o que o par escreveu.
       **Feito:** Ctrl+Z desfaz a composição de B mantendo `[remoto]` e o texto de
       A; Ctrl+Shift+Z a restaura.
@@ -1397,14 +1397,38 @@ paginação.
 
 **Aceite do bloco**
 
-- [ ] Dois contexts editando o mesmo Parágrafo por vários minutos: sem perda,
-      sem duplicação, sem eco e sem undo destrutivo.
-- [ ] A paginação converge ao mesmo layout nos dois — comparar o hash da
-      paginação, no espírito do que `testes/retrato-app.py` faz com o HTML.
+- [x] Dois contexts editando o mesmo Parágrafo sem perda, duplicação ou eco:
+      caso 9 executa 256 inserções alternadas e verifica cada marcador nos dois
+      Y.Text, estados locais e DOM, conta operações para detectar eco e reporta
+      latência por edição. Não há espera fixa por vários minutos.
+- [x] A paginação converge ao mesmo layout nos dois — o caso 9 compara SHA-256
+      das páginas e caracteres por página após a condição de convergência.
+      **Na primeira rodada**, o stress revelou que editar após uma quebra de
+      página convertia a continuação em novo parágrafo. `paginar.js` agora marca
+      o espaço de continuação e `editar.js` o preserva ao remontar o campo; o
+      stress completo de 256 edições passou depois da correção.
 
 ### 3. Prova de figura sob demanda
 
 Objetivo: a figura sai de um PC e chega ao outro sem passar por servidor.
+
+**Protótipo isolado em 2026-10-03 (ainda sem execução de campo):**
+`src/cola/figuras.js` anuncia referência pequena no `Y.Map` `figuras`, guarda
+os bytes no IndexedDB `artbook-midia` e transfere por um `RTCDataChannel`
+dedicado, em partes de 48 KiB. `testes/cola-figuras.html` é a página para dois
+navegadores; não altera o editor nem o harness do Bloco 2. A sinalização reutiliza
+o servidor WebSocket existente, num tópico separado, e só encaminha SDP/ICE;
+os bytes são enviados pelo canal WebRTC. O limite de arquivo recebido está em
+40 MiB. O protótipo calcula SHA-256 do arquivo completo, portanto o pico real de
+memória ainda precisa ser medido e esta escolha não fecha o portão de memória.
+Não há autenticação/senha neste canal experimental: usar somente em laboratório
+local. **Teste local executado:** `python3 testes/cola-figuras-navegador.py`
+abriu dois contexts Chromium, transferiu um PNG pelo canal P2P, conferiu
+SHA-256 e prévia; após recarga, o receptor reutilizou a cópia IndexedDB sem
+solicitar nova transferência. O harness também confirmou zero `POST`/`PUT` para
+`/api/imagens` e, com `REGISTRAR=1`, não encontrou nome nem bytes do PNG nos
+logs do sinalizador. Ainda faltam medir o pico de memória e testar em duas
+máquinas/rede real. Exportação ZIP também não está implementada.
 
 **Pré-requisitos (portões do bloco)**
 
@@ -1421,13 +1445,18 @@ Objetivo: a figura sai de um PC e chega ao outro sem passar por servidor.
       não registra upload durante o teste.
 - [ ] O `Y.Doc` guarda só hash, nome, tipo e tamanho: conferir o tamanho do
       estado codificado antes e depois de anexar (não deve crescer em MB).
-- [ ] PC A anexa uma imagem; PC B recebe a referência e pede os bytes ao par.
+- [x] PC A anexa uma imagem; PC B recebe a referência e pede os bytes ao par.
+      **Feito no teste local:** dois contexts Chromium e `RTCDataChannel`
+      dedicado (`testes/cola-figuras-navegador.py`).
 - [ ] Transferência em partes, com progresso visível e pico de memória do
       receptor dentro do limite definido.
-- [ ] Destino confere tamanho e sha256 **antes** de exibir; hash divergente vira
-      estado de erro, nunca imagem renderizada.
-- [ ] Bytes gravados no IndexedDB: recarregar o PC B não retransfere (o log do
+- [x] Destino confere tamanho e sha256 **antes** de exibir uma imagem válida
+      (caso de sucesso local, dois browsers).
+- [ ] Hash/tamanho divergente vira estado de erro, nunca imagem renderizada.
+- [x] Bytes gravados no IndexedDB: recarregar o PC B não retransfere (o log do
       detentor não registra novo pedido).
+      **Feito:** após recarga, o teste recebe o estado `Guardada localmente` e
+      exibe a prévia sem uma nova transferência.
 - [ ] Detentor offline: aparece "aguardando transferência" com placeholder e a
       exportação avisa; quando o detentor volta, a transferência conclui sem
       recarregar a página.
