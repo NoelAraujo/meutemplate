@@ -44,7 +44,7 @@ import {
   lerBlocks as lerBlocosCola, meta as metaCola, textoDe as textoCola,
 } from './cola/doc.js';
 import { entrarNaSala, sortearSala } from './cola/sala.js';
-import { aplicarDeltaYText } from './cola/ponte.mjs';
+import { aplicarDeltaYText, deltaDeTexto } from './cola/ponte.mjs';
 import { definirModoColaborativo, noModoColaborativo } from './cola/modo.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -176,6 +176,55 @@ function atualizarTextoCompartilhado(id, campo, valor) {
   const operacoes = aplicarDeltaYText(texto, valor, ORIGEM_LOCAL);
   atualizacoesTextoColaborativo += operacoes;
   return operacoes;
+}
+
+function iniciarComposicaoColaborativa(id, campo, _valor, inicio, fim) {
+  if (!salaColaborativa?.editavel || campo !== 'texto') return null;
+  const ytext = textoCola(salaColaborativa.sessao.doc, id, campo);
+  if (!ytext || inicio > ytext.length || fim > ytext.length) return null;
+  return {
+    id,
+    campo,
+    base: ytext.toString(),
+    remocaoOriginal: fim - inicio,
+    inicio: Y.createRelativePositionFromTypeIndex(ytext, inicio, -1),
+    fim: Y.createRelativePositionFromTypeIndex(ytext, fim, -1),
+  };
+}
+
+function finalizarComposicaoColaborativa(composicao, id, campo, valor) {
+  if (!salaColaborativa?.editavel || composicao.id !== id || composicao.campo !== campo
+      || campo !== 'texto') return false;
+  const sessao = salaColaborativa.sessao;
+  const ytext = textoCola(sessao.doc, id, campo);
+  if (!ytext) return false;
+  const delta = deltaDeTexto(composicao.base, valor);
+  if (delta.remover === 0 && delta.inserir === '') return true;
+  // As posições relativas preservam a intenção do cursor ao longo de updates
+  // recebidos durante a composição. Assoc=-1 ancora no caractere anterior:
+  // uma inserção remota simultânea no mesmo limite fica depois do texto local.
+  // Se o usuário iniciou a composição sobre seleção, a substituição local
+  // remove o intervalo mapeado inteiro; inserts remotos que surgiram DENTRO
+  // dessa seleção durante a composição seguem a política local-wins.
+  const inicio = Y.createAbsolutePositionFromRelativePosition(composicao.inicio, sessao.doc);
+  const fim = Y.createAbsolutePositionFromRelativePosition(composicao.fim, sessao.doc);
+  if (!inicio || !fim || inicio.type !== ytext || fim.type !== ytext || fim.index < inicio.index) {
+    console.warn('[cola] posição IME deixou de existir; composição não aplicada', { id, campo });
+    return false;
+  }
+  if (delta.remover !== composicao.remocaoOriginal) {
+    console.warn('[cola] delta IME divergiu da seleção capturada; composição não aplicada', {
+      id, campo, delta, intervalo: [inicio.index, fim.index],
+    });
+    return false;
+  }
+  ytext.doc.transact(() => {
+    if (fim.index > inicio.index) ytext.delete(inicio.index, fim.index - inicio.index);
+    if (delta.inserir) ytext.insert(inicio.index, delta.inserir);
+  }, ORIGEM_LOCAL);
+  atualizacoesTextoColaborativo += Number(fim.index > inicio.index) + Number(delta.inserir.length > 0);
+  hidratarEstadoColaborativo(sessao);
+  return true;
 }
 
 async function iniciarSala({ sala, projetoId, urlSinalizacao, criar = false }) {
@@ -1267,6 +1316,8 @@ editor = criarEditor({
   notas: () => estadoDaTela.notas,
   aoSelecionar: selecionarDoEditor,
   aoEditar: (id, campo, valor) => atualizarTextoCompartilhado(id, campo, valor),
+  aoIniciarComposicao: iniciarComposicaoColaborativa,
+  aoFinalizarComposicao: finalizarComposicaoColaborativa,
   podeEditar: () => !noModoColaborativo() || !!salaColaborativa?.editavel,
 });
 

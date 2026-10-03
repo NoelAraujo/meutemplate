@@ -1356,8 +1356,9 @@ autosave do servidor. A bateria completa passou **9/9** e
 `PORT=8767 ./testes/check.sh` terminou com `OK: todas as verificações passaram`.
 Depois ampliei o caso 9 para incluir parágrafo fatiado, seleção não colapsada,
 hash da paginação e stress por quantidade de edições. O stress registra cada
-operação e para no primeiro erro, sem esperar minutos. Edição estrutural de
-blocos e IME real continuam pendentes.
+operação e para no primeiro erro, sem esperar minutos. As teclas mortas XKB
+headful já foram exercitadas; edição estrutural e integração com engine IBus
+externo continuam pendentes.
 
 **Pré-requisitos (portões do bloco)**
 
@@ -1390,10 +1391,16 @@ blocos e IME real continuam pendentes.
 - [x] Conversão/hidratação inicial não gera update espúrio. **Feito:** no caso
       9, os dois editores começam com zero operações locais no binder antes da
       primeira digitação.
-- [ ] Acentos e composição: o caso 9 simula `compositionstart/end`, insere
-      `á` localmente enquanto chega `[remoto]` e confirma que ambos sobrevivem;
-      falta repetir com IME/tecla morta real (`´`+`a` e `~`+`a`) em ambiente
-      headful, pois eventos sintéticos não exercitam o sistema operacional.
+- [x] Teclas mortas XKB em Chromium headful: `testes/cola-ime-headful.py` envia
+      `dead_acute`+`a` e `dead_tilde`+`a` por XTest ao Xwayland sob `us(intl)`;
+      o navegador gera `compositionstart/update/end`, preserva uma edição remota
+      durante a composição e ambos os peers convergem para `á`/`ã`. É input
+      injetado no servidor gráfico e processado por XKB, não Playwright
+      `Keyboard`, teclado físico nem teste de método IBus externo.
+- [ ] IME externo e sobreposição de seleção: falta validar um engine IBus real.
+      Se uma edição remota cair dentro da seleção que está sendo substituída
+      pelo IME, a política atual é local-wins para todo o intervalo mapeado; esse
+      conflito concorrente ainda não tem teste dedicado.
 - [x] Sem eco: após o update remoto, o contador de operações locais de B fica
       estável após a janela de composição; não há ciclo de update ocioso.
 - [x] Desfazer local **depois** de edição remota não apaga o que o par escreveu.

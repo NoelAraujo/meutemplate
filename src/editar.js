@@ -264,12 +264,14 @@ export function restaurarCaret(paginas, p) {
  * @param {() => void} opcoes.aoSelecionar chamado quando um bloco é clicado
  * @returns {{redesenharComCaret:Function}}
  */
-export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar, podeEditar }) {
+export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar, podeEditar,
+                              aoIniciarComposicao, aoFinalizarComposicao }) {
   let ativo = null;          // { id, campo, el, mudou }
   let timer = null;
   let redesenhando = false;  // estamos nós trocando o DOM
   let compondo = false;      // tecla morta / IME em andamento
   let remotoPendente = false;
+  let composicaoColaborativa = null;
   let forcarLeitura = false;
 
   function leituraAtiva() { return forcarLeitura || (podeEditar && !podeEditar()); }
@@ -351,6 +353,30 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
     }).join('');
   }
 
+  function offsetFonteNoCampo(el, node, offset) {
+    const bloco = st.blocoPorId(el.dataset.id);
+    if (!bloco) return null;
+    const campo = el.dataset.campo;
+    const seletor = `[data-id="${bloco.id}"][data-campo="${campo}"]`;
+    const partes = [...paginas.querySelectorAll(seletor)]
+      .filter((parte) => !parte.parentElement?.closest(seletor));
+    const indice = partes.indexOf(el);
+    if (indice < 0) return null;
+    let antes = 0;
+    const separador = st.doc.literal ? '\n' : (campo === 'legenda' ? ' ' : '\n\n');
+    for (let i = 0; i < indice; i += 1) {
+      antes += paraMarcacao(partes[i], notas(), st.doc.literal).length;
+      const continuacao = partes[i + 1].dataset.continuacaoDe;
+      antes += continuacao != null ? decodeURIComponent(continuacao).length : separador.length;
+    }
+    const prefixo = document.createRange();
+    prefixo.selectNodeContents(el);
+    prefixo.setEnd(node, offset);
+    const recipiente = el.cloneNode(false);
+    recipiente.append(prefixo.cloneContents());
+    return antes + paraMarcacao(recipiente, notas(), st.doc.literal).length;
+  }
+
   // --- redesenho com pausa -------------------------------------------------
   function claro() { clearTimeout(timer); }
 
@@ -387,6 +413,10 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
   paginas.addEventListener('input', (e) => {
     const el = e.target.closest?.('[data-campo]');
     if (!el || el.hasAttribute(DATA_ATTR.TEX)) return;
+    // O DOM contém texto de pré-edição enquanto o sistema compõe uma tecla
+    // morta/IME. Não o grave sobre o estado que pode já conter updates remotos;
+    // a composição final é aplicada pelo callback colaborativo no compositionend.
+    if (compondo && composicaoColaborativa) return;
     if (leituraAtiva()) { redesenharComCaret(); return; }
     if (!ativo || ativo.el !== el) ativo = { el, id: el.dataset.id, campo: el.dataset.campo, mudou: false };
     if (!ativo.mudou) { st.checkpoint(); ativo.mudou = true; }   // um desfazer por sessão
@@ -449,14 +479,41 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
     document.execCommand('insertHTML', false, '<br><br>\u200b');
   });
 
-  paginas.addEventListener('compositionstart', () => { compondo = true; });
-  paginas.addEventListener('compositionend', () => {
+  paginas.addEventListener('compositionstart', (e) => {
+    compondo = true;
+    const el = e.target.closest?.('[data-campo]');
+    const sel = window.getSelection();
+    if (!el || el.hasAttribute(DATA_ATTR.TEX) || !sel?.rangeCount
+        || !el.contains(sel.anchorNode) || !el.contains(sel.focusNode)) return;
+    const bloco = st.blocoPorId(el.dataset.id);
+    if (!bloco) return;
+    const range = sel.getRangeAt(0);
+    const inicio = offsetFonteNoCampo(el, range.startContainer, range.startOffset);
+    const fim = offsetFonteNoCampo(el, range.endContainer, range.endOffset);
+    if (inicio == null || fim == null) return;
+    composicaoColaborativa = aoIniciarComposicao?.(
+      bloco.id, el.dataset.campo, valorDoCampo(bloco, el.dataset.campo), inicio, fim,
+    ) ?? null;
+  });
+  paginas.addEventListener('compositionend', (e) => {
+    const el = e.target.closest?.('[data-campo]');
+    let aplicouComposicao = false;
+    if (composicaoColaborativa && el) {
+      const bloco = st.blocoPorId(el.dataset.id);
+      if (bloco) {
+        aplicouComposicao = !!aoFinalizarComposicao?.(
+          composicaoColaborativa, bloco.id, el.dataset.campo,
+          valorDoCampo(bloco, el.dataset.campo),
+        );
+      }
+    }
+    composicaoColaborativa = null;
     compondo = false;
     if (remotoPendente) {
       remotoPendente = false;
       redesenharComCaret();
     }
-    agendar();
+    if (!aplicouComposicao) agendar();
   });
 
   function redesenharComCaret() {
