@@ -273,20 +273,20 @@ function desenhoDaPrancha(imagem, largura, dados) {
  * artbook.css. Por isso não há espaços depois do `<span>`: quem posiciona o
  * código é o `padding-left` do `pre`.
  */
-function listagemDaPrancha(b, ctx, linha, numero) {
+function listagemDaPrancha({ bloco, ctx, linha, numero }) {
   const dados = linha.codigo;
   const campo = caminhoLinha(linha, 'codigo', 'codigo');
   const linhas = String(dados.codigo || '').replace(/\t/g, '    ').split('\n');
   while (linhas.length && linhas[linhas.length - 1].trim() === '') linhas.pop();
-  return `<pre class="codigo-escuro"${editavel(b, campo)} data-placeholder="Digite o código aqui">`
+  return `<pre class="codigo-escuro"${editavel(bloco, campo)} data-placeholder="Digite o código aqui">`
     + linhas.map((l, k) => `<span class="ln">${k + 1}</span>`
       + (dados.linguagem ? realcar(l, dados.linguagem) : esc(l))).join('\n')
     + '</pre>'
     + `<div class="credito-programa">`
     + `<span class="rotulo">${esc(numero)}</span>`
     + `<span class="travessao"> -- </span>`
-    + `<span class="credito"${editavel(b, caminhoLinha(linha, 'codigo', 'creditoPrograma'))}>`
-    + `${dados.creditoPrograma ? comMarcas({ texto: dados.creditoPrograma, ctx, bloco: b, campo: caminhoLinha(linha, 'codigo', 'creditoPrograma') }) : ''}</span>`
+    + `<span class="credito"${editavel(bloco, caminhoLinha(linha, 'codigo', 'creditoPrograma'))}>`
+    + `${dados.creditoPrograma ? comMarcas({ texto: dados.creditoPrograma, ctx, bloco, campo: caminhoLinha(linha, 'codigo', 'creditoPrograma') }) : ''}</span>`
     + '</div>';
 }
 
@@ -317,24 +317,24 @@ function opcoesDaFigura(linha, imagem, comLargura) {
  * folha) e a largura própria; nos mockups a figura ocupa a célula inteira e a
  * legenda fica de fora — nesses modelos o que o autor quer é a disposição.
  */
-function celulaDaFigura(b, ctx, linha, { legenda = false, largura = false } = {}) {
+function celulaDaFigura({ bloco, ctx, linha, legenda = false, largura = false }) {
   const f = linha.figura;
   const imagem = String(f.imagem || '').trim();
-  const nome = esc(ctx.numeros.get(b.id + ':' + linha.id + ':figura') || 'Figura');
+  const nome = esc(ctx.numeros.get(bloco.id + ':' + linha.id + ':figura') || 'Figura');
   const legendaCampo = caminhoLinha(linha, 'figura', 'legendaFigura');
   const creditoCampo = caminhoLinha(linha, 'figura', 'credito');
   const credito = creditoLinha(f);
-  return '<div class="prancha-celula prancha-figura" data-id="' + b.id + '" data-nome="Figura"'
+  return '<div class="prancha-celula prancha-figura" data-id="' + bloco.id + '" data-nome="Figura"'
     + attrCelula(linha, TIPO_LINHA_PRANCHA.FIGURA) + '>'
     + '<div class="prancha-imagem">'
     + desenhoDaPrancha(imagem, legenda ? larguraDaFigura(f) : 1, f) + '</div>'
     + (legenda
       ? '<figcaption class="legenda"><span class="rotulo">' + nome + '</span>'
         + '<span class="travessao">' + (credito ? ' -- ' : '') + '</span>'
-        + '<span class="credito"' + editavel(b, creditoCampo) + ' data-placeholder="Crédito">'
-        + (credito ? comMarcas({ texto: credito, ctx, bloco: b, campo: creditoCampo }) : '') + '</span>'
-        + '<span class="texto"' + editavel(b, legendaCampo) + ' data-placeholder="Digite a legenda">'
-        + comMarcas({ texto: f.legendaFigura || '', ctx, bloco: b, campo: legendaCampo }) + '</span></figcaption>'
+        + '<span class="credito"' + editavel(bloco, creditoCampo) + ' data-placeholder="Crédito">'
+        + (credito ? comMarcas({ texto: credito, ctx, bloco, campo: creditoCampo }) : '') + '</span>'
+        + '<span class="texto"' + editavel(bloco, legendaCampo) + ' data-placeholder="Digite a legenda">'
+        + comMarcas({ texto: f.legendaFigura || '', ctx, bloco, campo: legendaCampo }) + '</span></figcaption>'
       : '')
     + opcoesDaFigura(linha, imagem, largura)
     + '<button type="button" class="prancha-remover" data-prancha-act="remover-figura" data-linha="'
@@ -347,7 +347,7 @@ function celulaDoCodigo(b, ctx, linha) {
   const nome = ctx.numeros.get(b.id + ':' + linha.id + ':codigo') || 'Programa';
   return '<div class="prancha-celula prancha-codigo" data-id="' + b.id + '" data-nome="Código"'
     + attrCelula(linha, TIPO_LINHA_PRANCHA.CODIGO) + '>'
-    + listagemDaPrancha(b, ctx, linha, nome)
+    + listagemDaPrancha({ bloco: b, ctx, linha, numero: nome })
     + '<details class="prancha-opcoes"><summary>código</summary>'
     + '<label>Linguagem<select data-prancha-key="' + esc(caminhoLinha(linha, 'codigo', 'linguagem')) + '">'
     + OPCOES_LINGUAGEM
@@ -361,7 +361,7 @@ function celulaDoCodigo(b, ctx, linha) {
 /** O corpo do modelo Livre: uma linha por vez, com figura e/ou código. */
 function corpoLivreDaPrancha(b, ctx) {
   const linhas = (b.dados.linhas || []).map((linha) => {
-    const figura = linha.figura ? celulaDaFigura(b, ctx, linha, { legenda: true, largura: true }) : '';
+    const figura = linha.figura ? celulaDaFigura({ bloco: b, ctx, linha, legenda: true, largura: true }) : '';
     const codigo = linha.codigo ? celulaDoCodigo(b, ctx, linha) : '';
     return '<div class="prancha-linha' + (!linha.figura || !linha.codigo ? ' prancha-linha-unica' : '')
       + '" data-id="' + b.id + '" data-nome="Linha da prancha">'
@@ -386,7 +386,7 @@ function corpoGradeDaPrancha(b, ctx, modelo) {
       if (!linha) break;
       k += 1;
       celulas.push('<div class="prancha-slot" style="grid-column: span ' + span + '">'
-        + celulaDaFigura(b, ctx, linha) + '</div>');
+        + celulaDaFigura({ bloco: b, ctx, linha }) + '</div>');
     }
     return celulas.length ? '<div class="prancha-grade-linha">' + celulas.join('') + '</div>' : '';
   }).filter(Boolean).join('');
@@ -398,7 +398,7 @@ function corpoColunasDaPrancha(b, ctx, modelo) {
   const colunas = repartirEmColunas(linhasComFigura(b.dados), modelo);
   return '<div class="prancha-colunas">' + colunas.map((linhas, i) => (
     '<div class="prancha-coluna" style="flex: ' + modelo.colunas[i] + ' 1 0">'
-    + linhas.map((linha) => '<div class="prancha-slot">' + celulaDaFigura(b, ctx, linha) + '</div>').join('')
+    + linhas.map((linha) => '<div class="prancha-slot">' + celulaDaFigura({ bloco: b, ctx, linha }) + '</div>').join('')
     + '</div>'
   )).join('') + '</div>';
 }
@@ -434,19 +434,19 @@ function adicionarDaPrancha(modelo) {
 }
 
 /** O editor de UMA página de prancha — o que o paginador desenha no papel. */
-function editorDaPrancha(b, ctx, corpo, modelo) {
+function editorDaPrancha({ bloco, ctx, corpo, modelo }) {
   // O vão vira variável de CSS (as mesmas medidas do `.tex`): a grade da folha
   // usa `--prancha-vao` onde o `.cls` usa `vao`/`entrelinhas`.
-  const vao = vaoTeX(b.dados, modelo);
+  const vao = vaoTeX(bloco.dados, modelo);
   const estilo = vao && modelo.tipo !== 'livre' ? ' style="--prancha-vao:' + esc(vao) + '"' : '';
-  return '<div class="prancha-editor" data-id="' + b.id + '" data-nome="Prancha" data-modelo="'
-    + esc(modelo.id) + '"' + estilo + (recorteAtivo(b.dados) ? ' data-recorte="sim"' : '')
-    + (sangrarAtivo(b.dados) ? ' data-sangrar="sim"' : '') + '>'
-    + tituloDaPrancha(b, ctx)
-    + avisoDaCapacidade(modelo, linhasComFigura(b.dados).length)
+  return '<div class="prancha-editor" data-id="' + bloco.id + '" data-nome="Prancha" data-modelo="'
+    + esc(modelo.id) + '"' + estilo + (recorteAtivo(bloco.dados) ? ' data-recorte="sim"' : '')
+    + (sangrarAtivo(bloco.dados) ? ' data-sangrar="sim"' : '') + '>'
+    + tituloDaPrancha(bloco, ctx)
+    + avisoDaCapacidade(modelo, linhasComFigura(bloco.dados).length)
     + corpo
     + '<div class="prancha-adicionar">'
-    + (!mostrarTituloDaPrancha(b.dados)
+    + (!mostrarTituloDaPrancha(bloco.dados)
       ? '<button type="button" data-prancha-act="adicionar-titulo">+ título</button>' : '')
     + adicionarDaPrancha(modelo)
     + '</div></div>';
@@ -457,7 +457,7 @@ function htmlDaPrancha(b, ctx) {
   const corpo = modelo.tipo === 'colunas' ? corpoColunasDaPrancha(b, ctx, modelo)
     : ['grade', 'faixas'].includes(modelo.tipo) ? corpoGradeDaPrancha(b, ctx, modelo)
       : corpoLivreDaPrancha(b, ctx);
-  return editorDaPrancha(b, ctx, corpo, modelo);
+  return editorDaPrancha({ bloco: b, ctx, corpo, modelo });
 }
 
 /**
@@ -855,16 +855,16 @@ function toTeXDaPrancha(b) {
  * dentro dele é o satélite `ui/figura-plot.mjs`, DEPOIS da paginação — um
  * componente interativo não pode ser medido nem reconstruído pelo paginador.
  */
-function htmlDaEquacaoComFigura(b, ctx, tex, figura) {
+function htmlDaEquacaoComFigura({ bloco, ctx, tex, figura }) {
   const equacao = htmlMatematica(tex, {
     exibicao: true,
     bloco: false,
-    atributos: `${attr(b, blocks.equacao)} data-campo="latex"`,
+    atributos: `${attr(bloco, blocks.equacao)} data-campo="latex"`,
   });
-  const legenda = legendaHTML({ bloco: b, ctx, rotulo: esc(ctx.numeros.get(b.id) || 'Figura'),
+  const legenda = legendaHTML({ bloco, ctx, rotulo: esc(ctx.numeros.get(bloco.id) || 'Figura'),
     texto: equacao, campoLegenda: 'latex', textoEditavel: false });
-  return `<figure class="equacao-figura"${attr(b, blocks.equacao)}>`
-    + htmlDoQuadro({ id: b.id, tipo: figura.tipo, tex, altura: figura.altura })
+  return `<figure class="equacao-figura"${attr(bloco, blocks.equacao)}>`
+    + htmlDoQuadro({ id: bloco.id, tipo: figura.tipo, tex, altura: figura.altura })
     + legenda
     + '</figure>';
 }
@@ -939,8 +939,8 @@ function equacaoComoBloco(tex, { numerada, etiqueta }) {
  * figura — é a assimetria que existia entre a tela e o PDF que deixou de
  * existir aqui.
  */
-function toTeXDaEquacaoComFigura(b, tex, etiqueta, png) {
-  const credito = creditoDe(b);
+function toTeXDaEquacaoComFigura({ bloco, tex, etiqueta, png }) {
+  const credito = creditoDe(bloco);
   const legenda = `$\\displaystyle ${equacaoEmModoMatematico(tex)}$`;
   const linha = credito
     ? `  \\renewcommand{\\sidecaptioncredit}{${paraLaTeX(credito)}}\n`
@@ -1246,7 +1246,7 @@ export const blocks = {
       return [{
         tipo: TIPO_BLOCO.EQUACAO, id: b.id, nome: 'Equação',
         html: figura
-          ? htmlDaEquacaoComFigura(b, ctx, tex, figura)
+          ? htmlDaEquacaoComFigura({ bloco: b, ctx, tex, figura })
           : htmlMatematica(tex, {
             exibicao: true,
             bloco: true,
@@ -1266,7 +1266,7 @@ export const blocks = {
       // ser plotável), cai no comportamento de sempre: a equação.
       const png = normalizarFigura(b.dados.figura)
         ? String(b.dados.figuraPng?.caminho || '').trim() : '';
-      if (png) return toTeXDaEquacaoComFigura(b, tex, etiqueta, png);
+      if (png) return toTeXDaEquacaoComFigura({ bloco: b, tex, etiqueta, png });
       if (b.coluna === COLUNA.NOTA) return `\\sideequation{${equacaoEmModoMatematico(tex)}}`;
       return equacaoComoBloco(tex, { numerada, etiqueta });
     },

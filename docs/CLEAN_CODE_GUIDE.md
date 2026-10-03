@@ -436,6 +436,14 @@ ganho não paga o risco.
 ### Fase 6: Parameter Sprawl (✅ COMPLETADA)
 - [x] `fatiaDePalavras`, `fatiaDeLinhas`, `fatiaDeItens` → options object
 - [x] `htmlDePalavras`, `varrer` — ver nota abaixo
+- [x] Construtores de HTML/TeX de `blocks/registry.js` — `celulaDaFigura`,
+      `listagemDaPrancha`, `editorDaPrancha`, `htmlDaEquacaoComFigura` e
+      `toTeXDaEquacaoComFigura` → options object. Os cinco tinham 4 parâmetros, e
+      a chamada `celulaDaFigura(b, ctx, linha, { legenda, largura })` não dizia o
+      que o primeiro nem o quarto queriam dizer. Ao converter, o corpo tem de
+      renomear o parâmetro antigo (`b` → `bloco`) por INTEIRO: uma referência
+      esquecida só aparece quando o caminho roda — foi o que os testes de
+      paginação pegaram.
 - [ ] Criar interfaces TypeScript (se adotar TS) — fora de escopo, o projeto é JS puro
 
 As três construtoras de fatia passaram a receber um objeto nomeado:
