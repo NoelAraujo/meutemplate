@@ -42,6 +42,11 @@ class Handler(SimpleHTTPRequestHandler):
 server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
 Thread(target=server.serve_forever, daemon=True).start()
 errors = []
+
+def escolher_perfil(page, perfil):
+    page.locator('#abrir-menu-documento').click()
+    page.locator(f'#menu-documento [data-perfil="{perfil}"]').click()
+
 try:
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=CHROME, headless=True,
@@ -59,7 +64,7 @@ try:
         artbook_width = page.locator('.papel').first.evaluate('(el) => parseFloat(getComputedStyle(el).width)')
         assert abs(artbook_width - 176 / 25.4 * 96) < 1, artbook_width
 
-        page.locator('#estilo-documento').select_option('tg-ita')
+        escolher_perfil(page, 'tg-ita')
         page.wait_for_function("document.documentElement.dataset.perfilDocumento === 'tg-ita'")
         page.wait_for_function("document.querySelector('.papel')?.getBoundingClientRect().width > 790")
         assert page.locator('.papel .coluna-nota').first.is_hidden()
@@ -135,7 +140,7 @@ try:
         assert page.locator('.papel-pretextual-aprovacao [data-campo="dataAprovacao"]').inner_text() == '12 de maio'
         # Pranchas de todos os layouts devem perder a folha estilizada, sem
         # perder imagens, códigos, legendas, etiquetas ou dados para a volta.
-        page.locator('#estilo-documento').select_option('artbook')
+        escolher_perfil(page, 'artbook')
         page.wait_for_function("document.documentElement.dataset.perfilDocumento === 'artbook'")
         original = page.evaluate("""async () => {
             const st = await import('./src/state.js');
@@ -157,7 +162,7 @@ try:
             ] });
             return JSON.stringify(st.doc.blocks);
         }""")
-        page.locator('#estilo-documento').select_option('tg-ita')
+        escolher_perfil(page, 'tg-ita')
         page.wait_for_function("document.querySelectorAll('.subfigura-ita').length === 31")
         assert page.locator('.papel-prancha, .prancha-editor, .prancha-conteudo').count() == 0
         assert page.locator('#paleta button').filter(has_text='Prancha').count() == 0
@@ -190,7 +195,7 @@ try:
         codigo.fill('print("editado")')
         page.wait_for_function("document.querySelector('pre[data-campo=\"linhas.l0.codigo.codigo\"][data-id=\"pr-0\"]')?.textContent.includes('editado')")
         page.locator('.papel .figura-composta-ita').first.screenshot(path='/tmp/ita-figura-composta.png')
-        page.locator('#estilo-documento').select_option('artbook')
+        escolher_perfil(page, 'artbook')
         page.wait_for_function("document.querySelector('.prancha-editor') !== null")
         assert page.locator('#paleta button').filter(has_text='Prancha').count() == 1
         preserved = page.evaluate("""async () => {

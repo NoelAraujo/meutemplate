@@ -790,9 +790,11 @@ def caso_13_figuras_no_editor(browser, porta_serv: int, sig_url: str,
             if not esperar_expr(pagina, '() => window.__artbookCollab.estado().paresFiguras > 0', timeout):
                 return False, f'peer {lado} não abriu canal P2P de figuras'
 
+        a.locator('#abrir-menu-colaboracao').click()
         botao = a.locator('#adicionar-figura-colaborativa')
         if botao.is_hidden() or botao.is_disabled():
             return False, 'ação Compartilhar figura não ficou disponível no editor colaborativo'
+        a.keyboard.press('Escape')
         a.locator('#arquivo-figura-colaborativa').set_input_files({
             'name': 'teste-local.png', 'mimeType': 'image/png', 'buffer': png,
         })
@@ -901,7 +903,7 @@ def caso_11_migracao_indexeddb_v1(browser, porta_serv: int,
           };
         }""", { 'url': sig_url })
         esperado = {
-            'versaoAposMigrar': 2,
+            'versaoAposMigrar': 4,
             'ordemAposMigrar': ['p2', 'p1'],
             'textoAposMigrar': ['segundo', 'primeiro'],
         }
@@ -911,14 +913,14 @@ def caso_11_migracao_indexeddb_v1(browser, porta_serv: int,
                               esperado=valor, resultado=resultado, erros=erros)
                 return False, f'{chave} divergiu: esperado={valor!r}; resultado={resultado!r}; erros={erros!r}'
         segunda = resultado['segundaLeitura']
-        if (not resultado['compatibilidade'].get('ok') or segunda.get('versao') != 2
+        if (not resultado['compatibilidade'].get('ok') or segunda.get('versao') != 4
                 or segunda.get('marcador') != 1 or segunda.get('ordem') != ['p2', 'p1']
-                or not resultado['topico'].startswith('artbook-formato-2:')
+                or not resultado['topico'].startswith('artbook-formato-4:')
                 or segunda.get('topico') != resultado['topico']):
             registrar_log('migracao-v1-v2', 'falha-reabertura', resultado=resultado, erros=erros)
             return False, f'migração/reabertura incompatível: {resultado!r}; erros={erros!r}'
         registrar_log('migracao-v1-v2', 'sucesso', resultado=resultado, erros=erros)
-        return True, (f'IndexedDB v1 migrado e reaberto em formato 2; ordem={segunda["ordem"]!r}; '
+        return True, (f'IndexedDB v1 migrado e reaberto em formato 4; ordem={segunda["ordem"]!r}; '
                       f'tópico de rede isolado={resultado["topico"]!r}')
     finally:
         context.close()
@@ -985,6 +987,8 @@ def caso_9_editor_real(browser, porta_serv: int, sig_url: str, timeout: float,
         pagina_a.wait_for_selector('[data-id="codigo-colaborativo"][data-campo="codigo"]', timeout=30000)
         criado = pagina_a.evaluate("url => window.__artbookCollab.criarSala(url)", sig_url)
         link = criado['link']
+        if pagina_a.url != link:
+            return False, f'criar sala não manteve o convite na URL do host: esperado={link!r}, atual={pagina_a.url!r}'
         pagina_b.goto(link, wait_until='domcontentloaded')
         try:
             pagina_b.wait_for_function("() => !!window.__artbookCollab", timeout=30000)
@@ -1011,6 +1015,18 @@ def caso_9_editor_real(browser, porta_serv: int, sig_url: str, timeout: float,
         for lado, resumo in (('A', status_a), ('B', status_b)):
             if resumo['estado'] != 'pronto' or '1 par' not in resumo['texto'] or 'cópia local pronta' not in resumo['texto']:
                 return False, f'indicador {lado} incompleto: {resumo!r}'
+
+        # O host usa o mesmo convite que compartilhou: hard refresh deve
+        # reabrir esta sala automaticamente, sem criar outra pelo botão.
+        pagina_a.reload(wait_until='domcontentloaded')
+        try:
+            pagina_a.wait_for_function("() => !!window.__artbookCollab", timeout=30000)
+        except Exception:
+            return False, f'host não reiniciou após hard refresh: {erros_browser[-8:]!r}'
+        if not esperar_expr(pagina_a, pred, timeout):
+            return False, f'host não retomou a sala pelo convite após hard refresh: {pagina_a.locator("#status-colaboracao").get_attribute("title")!r}'
+        if not esperar_expr(pagina_a, expr_status, timeout):
+            return False, f'host não retomou o status pronto após hard refresh: {pagina_a.locator("#status-colaboracao").get_attribute("title")!r}'
         seletor = '[data-id="paragrafo-colaborativo"][data-campo="texto"][contenteditable="true"]'
         if pagina_a.locator(seletor).inner_text().replace('\u200b', '') != 'Texto inicial' or pagina_b.locator(seletor).inner_text().replace('\u200b', '') != 'Texto inicial':
             texto_a = pagina_a.locator(seletor).inner_text().replace('\u200b', '')
@@ -1046,10 +1062,12 @@ def caso_9_editor_real(browser, porta_serv: int, sig_url: str, timeout: float,
 
         # O perfil é metadado do documento, tanto na entrada quanto quando
         # alguém o troca durante a sala.
-        pagina_a.locator('#estilo-documento').select_option('artbook')
+        pagina_a.locator('#abrir-menu-documento').click()
+        pagina_a.locator('#menu-documento [data-perfil="artbook"]').click()
         if not esperar_expr(pagina_b, "() => document.documentElement.dataset.perfilDocumento === 'artbook'", timeout):
             return False, 'a troca de perfil durante a colaboração não chegou ao convidado'
-        pagina_a.locator('#estilo-documento').select_option('tg-ita')
+        pagina_a.locator('#abrir-menu-documento').click()
+        pagina_a.locator('#menu-documento [data-perfil="tg-ita"]').click()
         if not esperar_expr(pagina_b, "() => document.documentElement.dataset.perfilDocumento === 'tg-ita'", timeout):
             return False, 'a troca de volta para TG ITA não chegou ao convidado'
 
@@ -1080,6 +1098,8 @@ def caso_9_editor_real(browser, porta_serv: int, sig_url: str, timeout: float,
         texto_a = pagina_a.locator(seletor).inner_text().replace('\u200b', '').replace('\xa0', ' ')
         texto_b = pagina_b.locator(seletor).inner_text().replace('\u200b', '').replace('\xa0', ' ')
         if texto_a != texto_b or texto_a.count('Ana') != 1 or texto_a.count('Beto') != 1:
+            for lado, pagina in [('A',pagina_a),('B',pagina_b)]:
+                registrar_log('editor-real','divergencia-concorrente',lado=lado, estado=pagina.evaluate("() => ({local:window.__artbookCollab.textoLocal('paragrafo-colaborativo'),compartilhado:window.__artbookCollab.textoCompartilhado('paragrafo-colaborativo'),html:document.querySelector('[data-id=\"paragrafo-colaborativo\"][data-campo=\"texto\"]').innerHTML,diagnosticos:window.artbookDiagnosticos?.listar().slice(-15)})"))
             return False, f'divergência ou eco no editor real: A={texto_a!r}, B={texto_b!r}'
         if not pagina_a.evaluate("() => window.__artbookCollab.estado().atualizacoesTexto > 0"):
             return False, 'o editor não enviou deltas locais para Y.Text'
@@ -1421,7 +1441,7 @@ def main() -> int:
     ap.add_argument('--somente-copia-ausente', action='store_true',
                     help='executa apenas o caso 10 de convidado sem cópia local')
     ap.add_argument('--somente-migracao-v1', action='store_true',
-                    help='executa apenas o caso 11 de migração IndexedDB v1 para v2')
+                    help='executa apenas o caso 11 de migração IndexedDB v1 para o formato atual (4)')
     ap.add_argument('--somente-capacidade', action='store_true',
                     help='executa apenas o caso 12 do limite de 10 participantes')
     ap.add_argument('--somente-figuras-editor', action='store_true',
@@ -1466,7 +1486,7 @@ def main() -> int:
                 ))
             elif args.somente_migracao_v1:
                 resultados.append((
-                    'caso 11 — IndexedDB formato 1 migra para 2 antes da conexão',
+                    'caso 11 — IndexedDB formato 1 migra para 4 antes da conexão',
                     *caso_11_migracao_indexeddb_v1(browser, porta_serv, sig_url),
                 ))
             elif args.somente_capacidade:
@@ -1522,7 +1542,7 @@ def main() -> int:
                     *caso_10_copia_local_ausente(browser, porta_serv, sig_url, args.timeout_conexao),
                 ))
                 resultados.append((
-                    'caso 11 — IndexedDB formato 1 migra para 2 antes da conexão',
+                    'caso 11 — IndexedDB formato 1 migra para 4 antes da conexão',
                     *caso_11_migracao_indexeddb_v1(browser, porta_serv, sig_url),
                 ))
 

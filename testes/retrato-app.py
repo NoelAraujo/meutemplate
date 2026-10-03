@@ -83,6 +83,8 @@ RETRATO_JS = """() => {
 GATILHO_DO_MENU = {
     'menu-exportar': 'abrir-menu-exportar',
     'menu-exibicao': 'abrir-menu-exibicao',
+    'menu-documento': 'abrir-menu-documento',
+    'menu-colaboracao': 'abrir-menu-colaboracao',
 }
 
 
@@ -512,7 +514,7 @@ def conferir_zoom(porta: int) -> list[str]:
 
     def escolher(pg, item: str) -> None:
         """Escolhe um modo pelo MENU, como o usuário faz (abre e clica)."""
-        pg.click('#abrir-menu-zoom')
+        pg.click('#abrir-menu-exibicao')
         pg.click(f'#{item}')
         pg.wait_for_timeout(200)
 

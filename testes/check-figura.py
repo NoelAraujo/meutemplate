@@ -909,7 +909,9 @@ def clicar_no_menu(pg, seletor: str) -> None:
     """Os botões `.tex`, `.bib` e o pacote moram num dropdown: abre e clica."""
     menu = pg.eval_on_selector(seletor, "el => el.closest('[role=\"menu\"]')?.id || ''")
     gatilho = {'menu-exportar': 'abrir-menu-exportar',
-               'menu-exibicao': 'abrir-menu-exibicao'}.get(menu)
+               'menu-exibicao': 'abrir-menu-exibicao',
+               'menu-documento': 'abrir-menu-documento',
+               'menu-colaboracao': 'abrir-menu-colaboracao'}.get(menu)
     if not gatilho:
         raise SystemExit(f'check-figura.py: {seletor} não está em um menu conhecido')
     pg.click(f'#{gatilho}')

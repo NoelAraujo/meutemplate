@@ -1,0 +1,1295 @@
+{
+  "blocos": [
+    {
+      "id": "auditoria-capitulo",
+      "tipo": "capitulo",
+      "campos": [
+        "numero",
+        "prefixo",
+        "titulo"
+      ]
+    },
+    {
+      "id": "auditoria-secao",
+      "tipo": "secao",
+      "campos": [
+        "titulo"
+      ]
+    },
+    {
+      "id": "auditoria-paragrafo",
+      "tipo": "paragrafo",
+      "campos": [
+        "texto"
+      ]
+    },
+    {
+      "id": "auditoria-lista",
+      "tipo": "lista",
+      "campos": [
+        "itens",
+        "marcada"
+      ]
+    },
+    {
+      "id": "auditoria-nota-lateral",
+      "tipo": "nota-lateral",
+      "campos": [
+        "titulo",
+        "corpo"
+      ]
+    },
+    {
+      "id": "auditoria-citacao",
+      "tipo": "citacao",
+      "campos": [
+        "texto",
+        "autor"
+      ]
+    },
+    {
+      "id": "auditoria-codigo",
+      "tipo": "codigo",
+      "campos": [
+        "linguagem",
+        "titulo",
+        "credito",
+        "quebra",
+        "codigo"
+      ]
+    },
+    {
+      "id": "auditoria-equacao",
+      "tipo": "equacao",
+      "campos": [
+        "latex",
+        "numerada",
+        "etiqueta"
+      ]
+    },
+    {
+      "id": "auditoria-prancha",
+      "tipo": "prancha",
+      "campos": [
+        "modelo",
+        "recorte",
+        "sangrar",
+        "vao",
+        "tema",
+        "mostrarTitulo",
+        "numero",
+        "titulo",
+        "linhas"
+      ]
+    },
+    {
+      "id": "auditoria-tabela",
+      "tipo": "tabela",
+      "campos": [
+        "legenda",
+        "credito",
+        "etiqueta",
+        "listrada",
+        "tabela"
+      ]
+    },
+    {
+      "id": "auditoria-referencia",
+      "tipo": "referencia",
+      "campos": [
+        "bibtex",
+        "chave",
+        "autor",
+        "titulo",
+        "ano",
+        "detalhes"
+      ]
+    },
+    {
+      "id": "auditoria-figura",
+      "tipo": "figura",
+      "campos": [
+        "imagem",
+        "figuraLargura",
+        "legenda",
+        "credito",
+        "etiqueta"
+      ]
+    },
+    {
+      "id": "auditoria-pretextuais-ita",
+      "tipo": "pretextuais-ita",
+      "campos": [
+        "autores",
+        "titulo",
+        "curso",
+        "ano",
+        "orientador",
+        "coorientador",
+        "dataAprovacao",
+        "dedicatoria",
+        "agradecimentos",
+        "epigrafe",
+        "autorEpigrafe",
+        "resumo",
+        "palavrasChave",
+        "abstract",
+        "keywords",
+        "siglas",
+        "simbolos"
+      ]
+    }
+  ],
+  "edicoes": [
+    {
+      "perfil": "tg-ita",
+      "tipo": "capitulo",
+      "campo": "numero",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "capitulo",
+      "campo": "titulo",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "capitulo",
+      "campo": "prefixo",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "secao",
+      "campo": "titulo",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "secao",
+      "campo": "titulo",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "paragrafo",
+      "campo": "texto",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "lista",
+      "campo": "itens",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "lista",
+      "campo": "marcada",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "nota-lateral",
+      "campo": "titulo",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "nota-lateral",
+      "campo": "corpo",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "nota-lateral",
+      "campo": "coluna",
+      "via": "inspetor-coluna",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "nota-lateral",
+      "campo": "coluna",
+      "via": "inspetor-coluna",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "citacao",
+      "campo": "texto",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "citacao",
+      "campo": "autor",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "citacao",
+      "campo": "coluna",
+      "via": "inspetor-coluna",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "citacao",
+      "campo": "coluna",
+      "via": "inspetor-coluna",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "codigo",
+      "campo": "codigo",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "codigo",
+      "campo": "credito",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "codigo",
+      "campo": "linguagem",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "codigo",
+      "campo": "titulo",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "codigo",
+      "campo": "codigo",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "codigo",
+      "campo": "quebra",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "codigo",
+      "campo": "credito",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "codigo",
+      "campo": "coluna",
+      "via": "inspetor-coluna",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "codigo",
+      "campo": "coluna",
+      "via": "inspetor-coluna",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "equacao",
+      "campo": "latex",
+      "via": "mathlive",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "equacao",
+      "campo": "numerada",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "equacao",
+      "campo": "etiqueta",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "equacao",
+      "campo": "coluna",
+      "via": "inspetor-coluna",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "equacao",
+      "campo": "coluna",
+      "via": "inspetor-coluna",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "prancha",
+      "campo": "titulo",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "prancha",
+      "campo": "linhas.l0.figura.legendaFigura",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "prancha",
+      "campo": "linhas.l0.figura.credito",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "prancha",
+      "campo": "linhas.l0.codigo.codigo",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "prancha",
+      "campo": "linhas.l0.codigo.creditoPrograma",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "prancha",
+      "campo": "titulo",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "prancha",
+      "campo": "linhas.l0.figura.figuraLargura",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "prancha",
+      "campo": "linhas.l0.figura.credito",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "prancha",
+      "campo": "linhas.l0.figura.etiqueta",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "prancha",
+      "campo": "linhas.l0.codigo.linguagem",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "prancha",
+      "campo": "linhas.l0.codigo.creditoPrograma",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "tabela",
+      "campo": "tabela",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "tabela",
+      "campo": "legenda",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "tabela",
+      "campo": "credito",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "tabela",
+      "campo": "listrada",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "tabela",
+      "campo": "credito",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "tabela",
+      "campo": "etiqueta",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "tabela",
+      "campo": "tabela",
+      "via": "celula-0-0",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "tabela",
+      "campo": "tabela",
+      "via": "celula-0-1",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "tabela",
+      "campo": "tabela",
+      "via": "celula-1-0",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "tabela",
+      "campo": "tabela",
+      "via": "celula-1-1",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "tabela",
+      "campo": "tabela",
+      "via": "adicionar-linha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "tabela",
+      "campo": "tabela",
+      "via": "adicionar-coluna",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "tabela",
+      "campo": "tabela",
+      "via": "remover-coluna",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "tabela",
+      "campo": "tabela",
+      "via": "remover-linha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "referencia",
+      "campo": "bibtex",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "figura",
+      "campo": "legenda",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "figura",
+      "campo": "credito",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "figura",
+      "campo": "figuraLargura",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "figura",
+      "campo": "credito",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "figura",
+      "campo": "etiqueta",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "figura",
+      "campo": "coluna",
+      "via": "inspetor-coluna",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "figura",
+      "campo": "coluna",
+      "via": "inspetor-coluna",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "pretextuais-ita",
+      "campo": "autores.0",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "pretextuais-ita",
+      "campo": "titulo",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "pretextuais-ita",
+      "campo": "ano",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "pretextuais-ita",
+      "campo": "curso",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "pretextuais-ita",
+      "campo": "orientador",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "pretextuais-ita",
+      "campo": "coorientador",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "pretextuais-ita",
+      "campo": "folhas",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "pretextuais-ita",
+      "campo": "assuntosCip",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "pretextuais-ita",
+      "campo": "enderecoAutor1",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "pretextuais-ita",
+      "campo": "localAutor1",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "pretextuais-ita",
+      "campo": "dataAprovacao",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "pretextuais-ita",
+      "campo": "dedicatoria",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "pretextuais-ita",
+      "campo": "agradecimentos",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "pretextuais-ita",
+      "campo": "epigrafe",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "pretextuais-ita",
+      "campo": "autorEpigrafe",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "pretextuais-ita",
+      "campo": "resumo",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "pretextuais-ita",
+      "campo": "palavrasChave",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "pretextuais-ita",
+      "campo": "abstract",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "pretextuais-ita",
+      "campo": "keywords",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "pretextuais-ita",
+      "campo": "autores",
+      "via": "adicionar-autor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "pretextuais-ita",
+      "campo": "autores.1",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "pretextuais-ita",
+      "campo": "autores",
+      "via": "remover-autor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "tg-ita",
+      "tipo": "pretextuais-ita",
+      "campo": "titulo",
+      "via": "convidado-folha-de-rosto",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "capitulo",
+      "campo": "numero",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "capitulo",
+      "campo": "titulo",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "capitulo",
+      "campo": "prefixo",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "secao",
+      "campo": "titulo",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "secao",
+      "campo": "titulo",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "paragrafo",
+      "campo": "texto",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "lista",
+      "campo": "itens",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "lista",
+      "campo": "marcada",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "nota-lateral",
+      "campo": "titulo",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "nota-lateral",
+      "campo": "corpo",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "nota-lateral",
+      "campo": "coluna",
+      "via": "inspetor-coluna",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "nota-lateral",
+      "campo": "coluna",
+      "via": "inspetor-coluna",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "citacao",
+      "campo": "texto",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "citacao",
+      "campo": "autor",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "citacao",
+      "campo": "coluna",
+      "via": "inspetor-coluna",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "citacao",
+      "campo": "coluna",
+      "via": "inspetor-coluna",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "codigo",
+      "campo": "codigo",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "codigo",
+      "campo": "credito",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "codigo",
+      "campo": "linguagem",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "codigo",
+      "campo": "titulo",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "codigo",
+      "campo": "codigo",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "codigo",
+      "campo": "quebra",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "codigo",
+      "campo": "credito",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "codigo",
+      "campo": "coluna",
+      "via": "inspetor-coluna",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "codigo",
+      "campo": "coluna",
+      "via": "inspetor-coluna",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "equacao",
+      "campo": "latex",
+      "via": "mathlive",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "equacao",
+      "campo": "numerada",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "equacao",
+      "campo": "etiqueta",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "equacao",
+      "campo": "coluna",
+      "via": "inspetor-coluna",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "equacao",
+      "campo": "coluna",
+      "via": "inspetor-coluna",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "prancha",
+      "campo": "linhas.l0.figura.credito",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "prancha",
+      "campo": "linhas.l0.figura.legendaFigura",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "prancha",
+      "campo": "linhas.l0.codigo.codigo",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "prancha",
+      "campo": "linhas.l0.codigo.creditoPrograma",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "prancha",
+      "campo": "sangrar",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "prancha",
+      "campo": "tema",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "prancha",
+      "campo": "linhas.l0.figura.figuraLargura",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "prancha",
+      "campo": "linhas.l0.figura.credito",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "prancha",
+      "campo": "linhas.l0.figura.etiqueta",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "prancha",
+      "campo": "linhas.l0.codigo.linguagem",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "prancha",
+      "campo": "linhas.l0.codigo.creditoPrograma",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "tabela",
+      "campo": "tabela",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "tabela",
+      "campo": "credito",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "tabela",
+      "campo": "legenda",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "tabela",
+      "campo": "listrada",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "tabela",
+      "campo": "credito",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "tabela",
+      "campo": "etiqueta",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "tabela",
+      "campo": "tabela",
+      "via": "celula-0-0",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "tabela",
+      "campo": "tabela",
+      "via": "celula-0-1",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "tabela",
+      "campo": "tabela",
+      "via": "celula-1-0",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "tabela",
+      "campo": "tabela",
+      "via": "celula-1-1",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "tabela",
+      "campo": "tabela",
+      "via": "adicionar-linha-evento-dom",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "tabela",
+      "campo": "tabela",
+      "via": "adicionar-coluna-evento-dom",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "tabela",
+      "campo": "tabela",
+      "via": "remover-coluna-evento-dom",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "tabela",
+      "campo": "tabela",
+      "via": "remover-linha-evento-dom",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "referencia",
+      "campo": "bibtex",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "figura",
+      "campo": "credito",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "figura",
+      "campo": "legenda",
+      "via": "folha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "figura",
+      "campo": "figuraLargura",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "figura",
+      "campo": "credito",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "figura",
+      "campo": "etiqueta",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "figura",
+      "campo": "coluna",
+      "via": "inspetor-coluna",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "figura",
+      "campo": "coluna",
+      "via": "inspetor-coluna",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "prancha",
+      "campo": "modelo",
+      "via": "modelo-prancha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "prancha",
+      "campo": "modelo",
+      "via": "modelo-prancha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "prancha",
+      "campo": "modelo",
+      "via": "modelo-prancha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "prancha",
+      "campo": "modelo",
+      "via": "modelo-prancha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "prancha",
+      "campo": "modelo",
+      "via": "modelo-prancha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "prancha",
+      "campo": "modelo",
+      "via": "modelo-prancha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "prancha",
+      "campo": "modelo",
+      "via": "modelo-prancha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "prancha",
+      "campo": "modelo",
+      "via": "modelo-prancha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "prancha",
+      "campo": "modelo",
+      "via": "modelo-prancha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "prancha",
+      "campo": "modelo",
+      "via": "modelo-prancha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "prancha",
+      "campo": "modelo",
+      "via": "modelo-prancha",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "prancha",
+      "campo": "recorte",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "prancha",
+      "campo": "vao",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "prancha",
+      "campo": "sangrar",
+      "via": "inspetor",
+      "resultado": "passou"
+    },
+    {
+      "perfil": "artbook",
+      "tipo": "prancha",
+      "campo": "tema",
+      "via": "inspetor",
+      "resultado": "passou"
+    }
+  ],
+  "errosJavaScript": [],
+  "reabertura": "passou"
+}

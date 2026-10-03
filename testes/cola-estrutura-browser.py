@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Dois contexts Chromium exercitam estrutura Yjs formato 2 no editor.
+"""Dois contexts Chromium exercitam estrutura Yjs formato 4 no editor.
 
 Uso: python3 testes/cola-estrutura-browser.py
 
@@ -145,8 +145,8 @@ def main() -> int:
             wait(a, '() => window.__artbookCollab.estado().editavel')
             wait(b, '() => window.__artbookCollab.estado().editavel')
             fmt = a.evaluate("async () => (await import('/src/cola/doc.js')).VERSAO_FORMATO")
-            if fmt != 2:
-                raise AssertionError(f'build não está no formato 2: {fmt}')
+            if fmt != 4:
+                raise AssertionError(f'build não está no formato 4: {fmt}')
             wait(a, '() => JSON.stringify(window.__artbookCollab.ordem()) === JSON.stringify(window.__artbookCollab.ordemLocal())')
             wait(b, '() => JSON.stringify(window.__artbookCollab.ordem()) === JSON.stringify(window.__artbookCollab.ordemLocal())')
             log('sala-pronta', formato=fmt, estado_a=state(a), estado_b=state(b))
