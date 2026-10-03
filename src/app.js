@@ -434,7 +434,9 @@ function atualizarBotoesSala() {
   $('#exemplo').disabled = bloqueado;
   $('#limpar').disabled = bloqueado;
   elPaleta.inert = bloqueado;
-  elLista.inert = bloqueado;
+  const estruturalBloqueado = bloqueado && !salaColaborativa?.editavel;
+  elLista.inert = estruturalBloqueado;
+  elListaRefs.inert = estruturalBloqueado;
   elInspetor.inert = bloqueado;
   elPaginas.querySelectorAll('button, input, select, textarea').forEach((el) => {
     el.disabled = bloqueado;
@@ -1395,7 +1397,8 @@ inserterInline = criarInserterInline({
   area: elArea,
   blocos: () => st.doc.blocks,
   aoAdicionar(tipo, indice) {
-    if (salaColaborativa?.editavel) {
+    if (noModoColaborativo()) {
+      if (!salaColaborativa?.editavel) return;
       const id = inserirBlocoEstrutural(tipo, indice);
       if (!id) return;
       const bloco = elPaginas.querySelector(`[data-id="${id}"][data-nome]`);
