@@ -78,9 +78,9 @@ function meio(ctx, b, campo) {
 /**
  * HTML a partir de um texto marcado (aplica a sintaxe de inline.js).
  */
-function comMarcas(texto, ctx, b, campo, contadorMat = null) {
+function comMarcas({ texto, ctx, bloco, campo, contadorMat = null }) {
   const { pedacos } = analisar(texto, ctx.contadorNotas, contadorMat || { prox: 0 });
-  return html(pedacos, meio(ctx, b, campo));
+  return html(pedacos, meio(ctx, bloco, campo));
 }
 
 /** O crédito padrão (`PADRAO_CREDITO`) e a normalização de prancha legada
@@ -107,7 +107,7 @@ function creditoDoPrograma(b, ctx) {
   const numero = esc(ctx.numeros.get(b.id) || 'Programa');
   const credito = creditoDe(b);
   const dono = editavel(b, 'credito');
-  const corpo = credito ? comMarcas(credito, ctx, b, 'credito') : '';
+  const corpo = credito ? comMarcas({ texto: credito, ctx, bloco: b, campo: 'credito' }) : '';
   return `<div class="credito-programa"><span class="rotulo">${numero}</span>`
     + `<span class="travessao"> -- </span><span class="credito"${dono}>${corpo}</span></div>`;
 }
@@ -199,7 +199,7 @@ function legendaHTML(b, ctx, rotulo, texto, campoLegenda = 'legenda', { textoEdi
   const credito = creditoDe(b);
   const parte = credito
     ? '<span class="travessao"> -- </span>'
-      + `<span class="credito"${editavel(b, 'credito')}>${comMarcas(credito, ctx, b, 'credito')}</span>`
+      + `<span class="credito"${editavel(b, 'credito')}>${comMarcas({ texto: credito, ctx, bloco: b, campo: 'credito' })}</span>`
     : `<span class="travessao"> -- </span><span class="credito"${editavel(b, 'credito')}></span>`;
   return `<figcaption class="legenda"><span class="rotulo">${rotulo}</span>${parte}`
     + `<span class="texto"${textoEditavel ? editavel(b, campoLegenda) : ''}>${texto}</span>`
@@ -286,7 +286,7 @@ function listagemDaPrancha(b, ctx, linha, numero) {
     + `<span class="rotulo">${esc(numero)}</span>`
     + `<span class="travessao"> -- </span>`
     + `<span class="credito"${editavel(b, caminhoLinha(linha, 'codigo', 'creditoPrograma'))}>`
-    + `${dados.creditoPrograma ? comMarcas(dados.creditoPrograma, ctx, b, caminhoLinha(linha, 'codigo', 'creditoPrograma')) : ''}</span>`
+    + `${dados.creditoPrograma ? comMarcas({ texto: dados.creditoPrograma, ctx, bloco: b, campo: caminhoLinha(linha, 'codigo', 'creditoPrograma') }) : ''}</span>`
     + '</div>';
 }
 
@@ -332,9 +332,9 @@ function celulaDaFigura(b, ctx, linha, { legenda = false, largura = false } = {}
       ? '<figcaption class="legenda"><span class="rotulo">' + nome + '</span>'
         + '<span class="travessao">' + (credito ? ' -- ' : '') + '</span>'
         + '<span class="credito"' + editavel(b, creditoCampo) + ' data-placeholder="Crédito">'
-        + (credito ? comMarcas(credito, ctx, b, creditoCampo) : '') + '</span>'
+        + (credito ? comMarcas({ texto: credito, ctx, bloco: b, campo: creditoCampo }) : '') + '</span>'
         + '<span class="texto"' + editavel(b, legendaCampo) + ' data-placeholder="Digite a legenda">'
-        + comMarcas(f.legendaFigura || '', ctx, b, legendaCampo) + '</span></figcaption>'
+        + comMarcas({ texto: f.legendaFigura || '', ctx, bloco: b, campo: legendaCampo }) + '</span></figcaption>'
       : '')
     + opcoesDaFigura(linha, imagem, largura)
     + '<button type="button" class="prancha-remover" data-prancha-act="remover-figura" data-linha="'
@@ -419,7 +419,7 @@ function tituloDaPrancha(b, ctx) {
   return '<div class="prancha-titulo"><span class="num"'
     + editavel(b, 'numero') + ' data-placeholder="Número">' + esc(d.numero || '') + '</span>'
     + '<span class="tit"' + editavel(b, 'titulo') + ' data-placeholder="Título da prancha">'
-    + comMarcas(d.titulo || '', ctx, b, 'titulo') + '</span>'
+    + comMarcas({ texto: d.titulo || '', ctx, bloco: b, campo: 'titulo' }) + '</span>'
     + '<button type="button" class="prancha-remover-titulo" data-prancha-act="remover-titulo" aria-label="Remover título" title="Remover título">✕</button>'
     + '</div>';
 }
@@ -978,7 +978,7 @@ export const blocks = {
       html: `<header class="capitulo"${attr(b, blocks.capitulo)}>`
         + `<span class="num"${editavel(b, 'numero')}>${esc(ctx.numeros.get(b.id) || b.dados.numero || '')}</span>`
         + `<span class="tit"${editavel(b, 'titulo')}>`
-        + `${comMarcas(b.dados.titulo, ctx, b, 'titulo')}</span></header>`,
+        + `${comMarcas({ texto: b.dados.titulo, ctx, bloco: b, campo: 'titulo' })}</span></header>`,
       notas: [], fatiar: null,
     }],
     toTeX: (b, ctx) => `\\clearpage\n\\chapterhead{${ctx.numeros.get(b.id) || b.dados.numero || ''}}`
@@ -1007,7 +1007,7 @@ export const blocks = {
       html: `<header class="secao"${attr(b, blocks.secao)}>`
         + `<span class="num">${esc(ctx.numeros.get(b.id) || '')}</span>`
         + `<span class="tit"${editavel(b, 'titulo')}>`
-        + `${comMarcas(b.dados.titulo, ctx, b, 'titulo')}</span></header>`,
+        + `${comMarcas({ texto: b.dados.titulo, ctx, bloco: b, campo: 'titulo' })}</span></header>`,
       notas: [], fatiar: null,
     }],
     toTeX: (b, ctx) => `\\subheading{${ctx.numeros.get(b.id) || ''}}{${paraLaTeX(b.dados.titulo || '')}}`,
@@ -1151,7 +1151,7 @@ export const blocks = {
       tipo: TIPO_BLOCO.CITACAO, id: b.id, nome: 'Citação destacada', campoNota: 'texto',
       html: `<blockquote class="citacao"${attr(b, blocks.citacao)}>`
         + `<div class="texto"${editavel(b, 'texto')}>`
-        + `${comMarcas(b.dados.texto, ctx, b, 'texto')}</div>`
+        + `${comMarcas({ texto: b.dados.texto, ctx, bloco: b, campo: 'texto' })}</div>`
         + (b.dados.autor ? `<div class="autor"${editavel(b, 'autor')}>${esc(b.dados.autor)}</div>` : '')
         + '</blockquote>',
       notas: [], fatiar: null,
@@ -1382,11 +1382,11 @@ export const blocks = {
       const { linhas } = modeloDaTabela(b.dados.tabela);
       const colunas = linhas[0].length;
       const grade = gradeDaTabelaHTML(b.dados.tabela,
-        (celula) => comMarcas(celula, ctx, b, 'tabela'),
+        (celula) => comMarcas({ texto: celula, ctx, bloco: b, campo: 'tabela' }),
         (i, j) => `${editavel(b, 'tabela')} data-tabela-celula data-tabela-linha="${i}" data-tabela-coluna="${j}"`,
         !!b.dados.listrada);
       const legenda = legendaHTML(b, ctx, esc(`Tabela ${numero}`),
-        paragrafos(b.dados.legenda, ctx.literal).map((t) => comMarcas(t, ctx, b, 'legenda')).join(' '));
+        paragrafos(b.dados.legenda, ctx.literal).map((t) => comMarcas({ texto: t, ctx, bloco: b, campo: 'legenda' })).join(' '));
       const acoes = '<div class="tabela-acoes" role="group" aria-label="Editar estrutura da tabela">'
         + '<span class="tabela-acoes-grupo">linhas '
         + '<button type="button" data-tabela-act="adicionar-linha" title="Inserir linha abaixo da célula selecionada" aria-label="Inserir linha abaixo">+</button>'
@@ -1479,7 +1479,7 @@ export const blocks = {
         ? `<div class="figura-imagem-wrap"${estilo}><img src="${esc(img)}" alt="${esc(textoSimples(b.dados.legenda || ''))}"${attrMedidas(b.dados)} onerror="this.closest('.figura-imagem-wrap')?.classList.add('ausente')"><div class="aviso-imagem-ausente" aria-live="polite"><span class="icone-alerta">⚠</span> <span class="texto-alerta">Imagem não encontrada</span><code class="caminho-alerta">${esc(img)}</code></div></div>`
         : '<div class="sem-imagem">(figura)</div>';
       const legenda = paragrafos(b.dados.legenda, ctx.literal)
-        .map((p) => comMarcas(p, ctx, b, 'legenda'))
+        .map((p) => comMarcas({ texto: p, ctx, bloco: b, campo: 'legenda' }))
         .join(ctx.literal ? '\n' : ' ');
       return [{
         tipo: TIPO_BLOCO.FIGURA, id: b.id, nome: 'Figura', campoNota: 'legenda',
