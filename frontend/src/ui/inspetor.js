@@ -60,7 +60,7 @@ function controlesOrientador(dados, pessoa) {
     + `<div class="campo"><label for="${titulacaoKey}">Titulação do ${pessoaLabel}</label>`
     + `<select id="${titulacaoKey}" class="campo" data-key="${titulacaoKey}">`
     + TITULACOES_ORIENTADOR.map(t => `<option value="${esc(t.valor)}"${t.valor === (dados[titulacaoKey] || '') ? ' selected' : ''}>${esc(t.label)}</option>`).join('')
-    + `</select><p class="ajuda">Aplicada antes do nome nas folhas. Deixe apenas o nome no campo editável.</p></div>`;
+    + '</select></div>';
 }
 
 /**
@@ -455,9 +455,7 @@ export function criarInspetor({
           + '<label for="pretextual-curso-select">Curso de Graduação</label>'
           + `<select id="pretextual-curso-select" class="campo" data-key="curso" data-pretextual-curso>`
           + `${opcaoVazia}${opcoesCurso}${opcaoPersonalizada}`
-          + '</select>'
-          + '<p class="ajuda">Escolha o curso do ITA ou edite diretamente na folha de capa/rosto.</p>'
-          + '</div>');
+          + '</select></div>');
 
         const temCoorientador = temCoorientadorAtivo(b.dados);
         const temDedicatoria = paginaOpcionalAtiva(b.dados, 'dedicatoria');
@@ -470,9 +468,7 @@ export function criarInspetor({
           + '<label class="rotulo-checkbox">'
           + `<input type="checkbox" data-key="temCoorientador"${temCoorientador ? ' checked' : ''}>`
           + ' <span>Incluir co-orientador(a)</span>'
-          + '</label>'
-          + '<p class="ajuda">Adiciona o co-orientador na Folha de Rosto, Ficha e Aprovação.</p>'
-          + '</div>'
+          + '</label></div>'
           + (temCoorientador ? controlesOrientador(b.dados, 'coorientador') : ''));
 
         const listas = entradasListasIta({ blocks: st.doc.blocks, dados: b.dados, numeros: numeros() });
@@ -482,23 +478,20 @@ export function criarInspetor({
           + `<label class="rotulo-checkbox"><input type="checkbox" data-key="temDedicatoria"${temDedicatoria ? ' checked' : ''}> <span>Dedicatória</span></label>`
           + `<label class="rotulo-checkbox"><input type="checkbox" data-key="temAgradecimentos"${temAgradecimentos ? ' checked' : ''}> <span>Agradecimentos</span></label>`
           + `<label class="rotulo-checkbox"><input type="checkbox" data-key="temEpigrafe"${temEpigrafe ? ' checked' : ''}> <span>Epígrafe</span></label>`
-          + '</div>'
-          + '<p class="ajuda">Marque ou desmarque para incluir páginas opcionais no trabalho.</p>'
-          + '</div>'
+          + '</div></div>'
           + '<div class="campo pretextual-listas-opcionais"><label>Listas opcionais</label>';
         for (const lista of LISTAS_OPCIONAIS_ITA) {
           const prop = `tem${lista.chave[0].toUpperCase()}${lista.chave.slice(1)}`;
           const ativa = listaOpcionalAtiva(b.dados, lista.chave, listas[lista.chave]);
           opcoesPaginas += `<label class="rotulo-checkbox"><input type="checkbox" data-key="${prop}"${ativa ? ' checked' : ''}> <span>${esc(lista.titulo)}</span></label>`;
         }
-        opcoesPaginas += '<p class="ajuda">Figuras e tabelas acompanham o documento. Siglas e símbolos são preenchidos diretamente nas respectivas páginas.</p></div>';
+        opcoesPaginas += '</div>';
         html += grupoPretextual('pretextual-paginas', 'Páginas e listas', opcoesPaginas);
 
         const elegivel = podeGerarAbstract({ resumo: b.dados.resumo, abstract: b.dados.abstract });
         html += grupoPretextual('pretextual-traducao', 'Tradução automática',
           '<div class="campo traducao-resumo">'
           + `<button type="button" data-gerar-abstract${elegivel ? '' : ' disabled'}>Gerar Abstract a partir do Resumo</button>`
-          + '<p class="ajuda">Tradução automática: o texto precisa de revisão humana. Clique no texto da página Abstract para editar e corrigir.</p>'
           + `<p class="ajuda" data-traducao-status aria-live="polite">${elegivel
             ? 'A tradução roda neste navegador. O modelo será baixado e guardado em cache na primeira vez.'
             : (String(b.dados.abstract ?? '').trim()
