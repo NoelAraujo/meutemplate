@@ -1,0 +1,260 @@
+{
+  "medido_em": "2026-10-03T04:29:22.694291+00:00",
+  "chromium": "154.0.8037.57",
+  "webp_wasm": "@jsquash/webp 1.5.0 / libwebp",
+  "png_wasm": "@jsquash/oxipng 2.3.0 / level 3",
+  "observacao": "Uma rodada por configuração; tamanho em bytes, tempo de encode em ms.",
+  "resultados": [
+    {
+      "name": "_alta.png [testes/_alta.png]",
+      "width": 900,
+      "height": 1200,
+      "original": 8784,
+      "gzip": {
+        "bytes": 207,
+        "ms": 4.9
+      },
+      "oxipng_level3": {
+        "bytes": 569,
+        "ms": 340.8
+      },
+      "canvas_webp": {
+        "q90": {
+          "mime": "image/webp",
+          "bytes": 2922,
+          "ms": 32.7
+        },
+        "q80": {
+          "mime": "image/webp",
+          "bytes": 2744,
+          "ms": 37.1
+        },
+        "q70": {
+          "mime": "image/webp",
+          "bytes": 2750,
+          "ms": 30.1
+        }
+      },
+      "libwebp_wasm": {
+        "q90_m0": {
+          "bytes": 10252,
+          "ms": 35.5
+        },
+        "q90_m4": {
+          "bytes": 2440,
+          "ms": 44.1
+        },
+        "q80_m4": {
+          "bytes": 2262,
+          "ms": 38.7
+        },
+        "q80_m6": {
+          "bytes": 2262,
+          "ms": 46.5
+        }
+      }
+    },
+    {
+      "name": "_prancha_fig.png [testes/_prancha_fig.png]",
+      "width": 844,
+      "height": 729,
+      "original": 34273,
+      "gzip": {
+        "bytes": 34272,
+        "ms": 1.7
+      },
+      "oxipng_level3": {
+        "bytes": 27978,
+        "ms": 1183.1
+      },
+      "canvas_webp": {
+        "q90": {
+          "mime": "image/webp",
+          "bytes": 10108,
+          "ms": 27.2
+        },
+        "q80": {
+          "mime": "image/webp",
+          "bytes": 7604,
+          "ms": 20.5
+        },
+        "q70": {
+          "mime": "image/webp",
+          "bytes": 6258,
+          "ms": 21.5
+        }
+      },
+      "libwebp_wasm": {
+        "q90_m0": {
+          "bytes": 13548,
+          "ms": 11.7
+        },
+        "q90_m4": {
+          "bytes": 9622,
+          "ms": 35.6
+        },
+        "q80_m4": {
+          "bytes": 7120,
+          "ms": 27
+        },
+        "q80_m6": {
+          "bytes": 6972,
+          "ms": 32.8
+        }
+      }
+    },
+    {
+      "name": "a1ea9894dc2614ec3f8e869c.png [projetos/aula-02/imagens/a1ea9894dc2614ec3f8e869c.png]",
+      "width": 386,
+      "height": 300,
+      "original": 122017,
+      "gzip": {
+        "bytes": 122075,
+        "ms": 2.8
+      },
+      "oxipng_level3": {
+        "bytes": 100442,
+        "ms": 369.8
+      },
+      "canvas_webp": {
+        "q90": {
+          "mime": "image/webp",
+          "bytes": 11706,
+          "ms": 7.9
+        },
+        "q80": {
+          "mime": "image/webp",
+          "bytes": 7144,
+          "ms": 6.9
+        },
+        "q70": {
+          "mime": "image/webp",
+          "bytes": 5666,
+          "ms": 6.6
+        }
+      },
+      "libwebp_wasm": {
+        "q90_m0": {
+          "bytes": 12532,
+          "ms": 4
+        },
+        "q90_m4": {
+          "bytes": 11200,
+          "ms": 9.8
+        },
+        "q80_m4": {
+          "bytes": 6688,
+          "ms": 8.8
+        },
+        "q80_m6": {
+          "bytes": 6446,
+          "ms": 13.9
+        }
+      }
+    },
+    {
+      "name": "01-tipografica.png [output/capas/01-tipografica.png]",
+      "width": 1536,
+      "height": 1024,
+      "original": 1689140,
+      "gzip": {
+        "bytes": 1464335,
+        "ms": 31.3
+      },
+      "oxipng_level3": {
+        "bytes": 1264785,
+        "ms": 4875.8
+      },
+      "canvas_webp": {
+        "q90": {
+          "mime": "image/webp",
+          "bytes": 39150,
+          "ms": 74.6
+        },
+        "q80": {
+          "mime": "image/webp",
+          "bytes": 22034,
+          "ms": 65.4
+        },
+        "q70": {
+          "mime": "image/webp",
+          "bytes": 17892,
+          "ms": 62.4
+        }
+      },
+      "libwebp_wasm": {
+        "q90_m0": {
+          "bytes": 44498,
+          "ms": 30.1
+        },
+        "q90_m4": {
+          "bytes": 39006,
+          "ms": 101
+        },
+        "q80_m4": {
+          "bytes": 21708,
+          "ms": 90.3
+        },
+        "q80_m6": {
+          "bytes": 20792,
+          "ms": 119.4
+        }
+      }
+    },
+    {
+      "name": "04-modernismo-suico.png [output/capas/04-modernismo-suico.png]",
+      "width": 1075,
+      "height": 1464,
+      "original": 1347702,
+      "gzip": {
+        "bytes": 1335536,
+        "ms": 23.2
+      },
+      "oxipng_level3": {
+        "bytes": 1187189,
+        "ms": 5564.9
+      },
+      "canvas_webp": {
+        "q90": {
+          "mime": "image/webp",
+          "bytes": 34706,
+          "ms": 74.5
+        },
+        "q80": {
+          "mime": "image/webp",
+          "bytes": 15732,
+          "ms": 67.6
+        },
+        "q70": {
+          "mime": "image/webp",
+          "bytes": 12694,
+          "ms": 65.5
+        }
+      },
+      "libwebp_wasm": {
+        "q90_m0": {
+          "bytes": 39112,
+          "ms": 28.6
+        },
+        "q90_m4": {
+          "bytes": 34496,
+          "ms": 102.6
+        },
+        "q80_m4": {
+          "bytes": 15162,
+          "ms": 95.2
+        },
+        "q80_m6": {
+          "bytes": 14466,
+          "ms": 122.5
+        }
+      }
+    },
+    {
+      "name": "synthetic-1MiB",
+      "original": 1048576,
+      "gzip_zeros": 1051,
+      "gzip_random": 1048919
+    }
+  ]
+}

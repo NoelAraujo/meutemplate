@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<title>Benchmark local de compactação de figuras</title>
+<body><p id="estado">Carregando codecs WASM…</p>
+<script type="module">
+  import './codec/entry.js';
+  import './codec/webp-entry.js';
+  document.querySelector('#estado').textContent = 'pronto';
+  window.benchReady = true;
+</script>
+</body>
+</html>
