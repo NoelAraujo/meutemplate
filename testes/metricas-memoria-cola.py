@@ -28,6 +28,16 @@ const doc = new Y.Doc();
 const texto = doc.getText('texto');
 const dbName = 'metricas-yjs-' + crypto.randomUUID();
 const persist = new IndexeddbPersistence(dbName, doc);
+const persistenciaStorage = (async () => {
+  const storage = navigator.storage;
+  if (!storage) return { suportado: false };
+  const antes = await storage.persisted?.().catch(() => null) ?? null;
+  let solicitada = null;
+  try { solicitada = await storage.persist?.() ?? null; }
+  catch (erro) { return { suportado: true, antes, erro: `${erro.name}: ${erro.message}` }; }
+  const depois = await storage.persisted?.().catch(() => null) ?? null;
+  return { suportado: true, antes, solicitada, depois };
+})();
 await persist.whenSynced;
 const heap = () => performance.memory?.usedJSHeapSize ?? null;
 const medicao = async () => {
@@ -41,6 +51,7 @@ const medicao = async () => {
   });
   const bytesIDB = linhas.reduce((n, v) => n + (v?.byteLength ?? v?.length ?? 0), 0);
   const storage = await navigator.storage?.estimate?.().catch(() => null);
+  const persistencia = await persistenciaStorage;
   const updates = Y.encodeStateAsUpdate(doc);
   const vector = Y.encodeStateVector(doc);
   return {
@@ -54,6 +65,7 @@ const medicao = async () => {
     heapJS: heap(),
     storageUsoOrigem: storage?.usage ?? null,
     storageCotaOrigem: storage?.quota ?? null,
+    storagePersistencia: persistencia,
   };
 };
 window.__medicaoPronta = true;

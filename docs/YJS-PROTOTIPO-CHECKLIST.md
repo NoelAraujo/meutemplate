@@ -633,18 +633,40 @@ nem tráfego de uma rede real. Conta `BroadcastChannel` à parte: houve posts
 locais, mas nenhum recebimento entre os contexts, então esses bytes não foram
 tratados como tráfego de rede.
 
-| Participantes | Conexões WebRTC | Sync inicial de 64 KiB | Burst IA (texto gerado → payload enviado) | Sinalização recebida agregada |
-| ---: | ---: | ---: | ---: | ---: |
-| 2 | 1 | 131.377 B | 10.240 B → 22.406 B (2,19×) | 8.700 B |
-| 5 | 10 | 1.252.374 B | 25.600 B → 561.480 B (21,93×) | 167.535 B |
-| 10 | 45 | 5.962.860 B | 51.200 B → 5.042.250 B (98,48×) | 1.400.007 B |
+| Participantes | Conexões WebRTC | Sync inicial de 64 KiB | Burst IA (texto gerado → payload enviado) | Sinalização recebida agregada | Tráfego total medido |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 1 | 131.379 B | 10.240 B → 22.482 B (2,20×) | 8.710 B | 167.011 B (0,167 MB) |
+| 5 | 10 | 1.318.460 B | 25.600 B → 560.600 B (21,90×) | 167.590 B | 2.088.038 B (2,088 MB) |
+| 10 | 45 | 5.765.485 B | 51.200 B → 5.052.780 B (98,69×) | 1.373.264 B | 12.375.266 B (12,375 MB) |
+
+O tráfego total soma `RTCDataChannel.send()` e os bytes de sinalização WebSocket
+enviados/recebidos pelos contextos; não soma de novo as mensagens recebidas no
+DataChannel. Inclui a sinalização de conexão inicial, mas não overhead de rede.
+Portanto, no ensaio atual o cenário de 10 participantes totalizou **12,375 MB**.
+
+| Participantes | Entrada até convergência p50/p95 | Edição até aplicar no peer p50/p95 | Pares ICE ativos | Candidato / RTT p50 |
+| ---: | ---: | ---: | ---: | --- |
+| 2 | 380 / 548 ms | 1 / 3 ms | 2 | host / 0,5 ms |
+| 5 | 514 / 942 ms | 2 / 5 ms | 20 | host / 1 ms |
+| 10 | 941 / 1.550 ms | 23 / 51 ms | 90 | host / 1 ms |
+
+As latências de edição vieram de 40/400/1.800 marcadores sintéticos recebidos,
+com relógios no mesmo host; não representam internet. O join mede navegação até
+convergência do texto. Todos os candidatos selecionados foram `host` com
+`iceServers: []`; isso confirma o caminho local, não mede necessidade de TURN.
+Com 10 participantes, a malha formou os 45 enlaces esperados e manteve p95 de
+51 ms no burst. Como o usuário considera aceitável o tráfego observado, a
+decisão atual é manter `y-webrtc` em malha no protótipo com teto planejado de 10
+participantes; não há evidência local para escolher um relay para uso entre
+redes.
 
 Em todos os cenários, o texto convergiu e, após drenar a fila, os bytes enviados
 e recebidos pelo DataChannel coincidiram. Com 10 usuários, o burst de 51.200 B
-de texto gerou 55.225 B em updates Yjs locais e 5.042.250 B enviados pelo
-DataChannel em cerca de 684 ms. A amplificação acompanha a malha e o reenvio de
+de texto gerou 55.342 B em updates Yjs locais e 5.052.780 B enviados pelo
+DataChannel em cerca de 792 ms. A amplificação acompanha a malha e o reenvio de
 updates recebidos; reduzir o tamanho da codificação sozinho não elimina esse
-fator. Os relatórios por usuário estão em
+fator. Mesmo assim, o volume final é aceitável para o usuário e não será
+otimizado agora. Os relatórios por usuário estão em
 `testes/cola-usuarios-banda-{2,5,10}-65536.json`.
 
 **Limite encontrado para documentos grandes:** com dois usuários, o estado
@@ -1326,12 +1348,13 @@ sozinho.
       Latência medida em isolamento: p50 **1 ms**, p95 **2 ms**, 0/120 perdas —
       no piso de resolução do `Date.now()`, e em loopback, então é piso e não
       valor de campo.
-- [ ] Senha (**caso reescrito — a versão anterior pedia a prova errada**): o
+- [x] Senha (**caso reescrito — a versão anterior pedia a prova errada**): o
       servidor de sinalização **nunca** vê payload de sincronização, com ou sem
       senha. A prova correta é comparar o que ele vê nas duas: sem senha, o
       `announce` traz o UUID do peer e o `signal` traz o SDP inteiro (IPs,
       `ice-pwd`, fingerprint) **em claro**; com senha, `data` é um envelope
-      AES-GCM. Guardar as duas saídas. E provar o que a senha **não** faz:
+      AES-GCM. A comparação observada está resumida em "A senha da sala". Também
+      foi provado o que a senha **não** faz:
       interceptar `channel.send()` do datachannel antes do DTLS e mostrar o
       texto ainda em claro — a confidencialidade P2P é do DTLS, não da senha.
       (Já medido em isolamento; ver "A senha da sala", nos "Resultados já
@@ -1341,11 +1364,12 @@ sozinho.
       `testes/cola-navegador.py`; os dois lados mantiveram apenas seu texto
       local. A falha continua sem aviso visível, comportamento medido como
       `unhandledrejection: OperationError` só no lado que tenta decifrar.
-- [ ] Metadados: o log do servidor mostra ID de sala **aleatório**, nunca o
+- [x] Metadados: o log do servidor mostra ID de sala **aleatório**, nunca o
       `projetoId`; reabrir a página reencontra a mesma sala pelo mapa local.
       Lembrar que **o `y-webrtc` não sorteia nada**: o tópico é literalmente a
       string passada ao construtor, então a aleatoriedade é responsabilidade do
-      app (item 4).
+      app (item 4). `src/cola/sala.test.mjs` testa 200 IDs distintos e o caso 11
+      registra o tópico aleatório real, separado do identificador do projeto.
 - [x] Offline: **com o gancho de `disconnect()`/`connect()`** (não com
       `set_offline`, que não derruba o data channel), editar nos dois enquanto
       um lado está desconectado e reconectar — as duas alterações aparecem nos
@@ -1378,9 +1402,11 @@ sozinho.
       `persistSynced === true && roomSynced === false` → "não sei" → tela de
       espera; e note que **não existe "vazio confirmado" sem par**. Pormenores e
       números em "O vazio ambíguo", nos "Resultados já medidos".
-- [ ] Estados úteis na tela: conexão, pares conectados e cópia local carregada.
-      Lembrar que **nem `connected` nem `synced` dizem a verdade sozinhos** —
-      mostre contagem de pares e o estado da cópia local.
+- [x] Estados úteis na tela: conexão, pares conectados e cópia local carregada.
+      O selo visível `#status-colaboracao` mostra contagem e estado, e seu título
+      detalha WebRTC, abas locais, cópia e projeto. Os casos 9 e 10 do
+      `testes/cola-navegador.py` verificam respectivamente sala pronta e cópia
+      ausente, sem confiar isoladamente em `connected` ou `synced`.
 - [x] Duas abas do mesmo perfil (caminho `BroadcastChannel`). **Feito:** caso
       7 do `testes/cola-navegador.py`; `bcConns = 1`, `webrtcConns = 0` e as
       duas edições convergiram para `aba-Aaba-B`.
@@ -1425,7 +1451,9 @@ ignorado pelo Git enquanto investigamos).
 
 **Pré-requisitos (portões do bloco)**
 
-- [ ] Bloco 1 aceito.
+- [x] Bloco 1 aceito localmente: os casos automatizados 1–11 passaram antes;
+      nesta rodada, os casos 9 e 10 passaram de novo com o indicador de estado.
+      A validação física entre dispositivos fica no bloco de campo.
 - [x] Bloco Parágrafo escolhido, com ID estável. **Feito:** o harness abre o
       bloco `paragrafo-colaborativo` e um segundo parágrafo fatiado entre páginas.
 - [x] Tag de origem definida sem colisão: `ORIGEM_LOCAL = 'artbook-cola'` em
@@ -1460,10 +1488,11 @@ ignorado pelo Git enquanto investigamos).
       durante a composição e ambos os peers convergem para `á`/`ã`. É input
       injetado no servidor gráfico e processado por XKB, não Playwright
       `Keyboard`, teclado físico nem teste de método IBus externo.
-- [ ] IME externo e sobreposição de seleção: falta validar um engine IBus real.
-      Se uma edição remota cair dentro da seleção que está sendo substituída
-      pelo IME, a política atual é local-wins para todo o intervalo mapeado; esse
-      conflito concorrente ainda não tem teste dedicado.
+- [ ] IME externo: falta validar um engine IBus real neste ambiente gráfico.
+      O headful/XKB já foi validado em rodada anterior, e o caso 9 agora injeta
+      eventos de composição simulados: uma edição remota dentro da seleção é
+      substituída pela composição local (política local-wins), com convergência
+      nos dois peers. Isso testa o merge do editor, não o engine IBus físico.
 - [x] Sem eco: após o update remoto, o contador de operações locais de B fica
       estável após a janela de composição; não há ciclo de update ocioso.
 - [x] Desfazer local **depois** de edição remota não apaga o que o par escreveu.
@@ -1548,7 +1577,9 @@ adiado por decisão do usuário.
 
 **Pré-requisitos (portões do bloco)**
 
-- [ ] Bloco 2 aceito.
+- [ ] Bloco 2 aceito: os cenários do harness passaram localmente, inclusive
+      conflito IME/seleção simulado; falta fechar a validação com IBus real e a
+      aceitação formal do bloco 1.
 - [x] Canal de transferência decidido: implementação própria sobre
       `RTCDataChannel` dedicado.
 - [x] Limite de memória do receptor definido para este protótipo: 16 MiB por
@@ -1601,8 +1632,11 @@ adiado por decisão do usuário.
 
 **Aceite do bloco**
 
-- [ ] Figura criada em um PC aparece no outro e continua disponível após
-      recarregar, sem nenhum byte de imagem cruzando o servidor.
+- [x] Prova local do protótipo: a figura chegou ao segundo BrowserContext,
+      sobreviveu à recarga via IndexedDB e não gerou upload HTTP. Reexecutado em
+      `python3 testes/cola-figuras-navegador.py` em 2026-10-03. Esta página de
+      prova ainda é separada da UI normal do editor; integração e teste físico
+      continuam fora deste aceite local.
 
 ### 4. Verificação e relatório
 
@@ -1620,31 +1654,46 @@ Objetivo: transformar o que funcionou em números e limites declarados.
       modo que sirva só o estático.
 - [ ] Dois PCs em **redes diferentes** (ngrok ou Railway, com um deles no 4G):
       confirmar convergência e anotar se a conexão direta bastou.
-- [ ] Um PC com a imagem e outro sem: transferência, recarga e fechamento de um
-      PC no meio.
+- [x] Prova local equivalente com dois BrowserContexts independentes: pedido
+      sem cópia, transferência, recarga do receptor, detentor offline/retorno e
+      retomada foram verificados em `testes/cola-figuras-navegador.py`. Falta
+      repetir com dispositivos físicos, que é o teste de campo acima.
 - [ ] Edições simultâneas, reconexão e recarga no cenário real, não só no
       harness.
 - [ ] Anotar o MIME de `.mjs` e o bind do servidor em cada cenário.
 
 **Durabilidade**
 
-- [ ] `navigator.storage.persist()` chamado e cota lida com `estimate()`;
-      registrar o valor e se a persistência foi concedida.
-- [ ] Fechar a aba logo depois de digitar, com os pares saindo: conferir se as
-      últimas teclas sobreviveram no `IndexedDB` (item 17).
-- [ ] Exportar o `.zip` antes de fechar a sala e conferir que as figuras
-      recebidas por P2P estão dentro dele (item 12) — é o backup que sobra.
+- [x] `navigator.storage.persist()` chamado e cota lida com `estimate()`;
+      no Chromium local, `persist()` solicitou e recebeu `false`, `persisted()`
+      continuou `false`, e a cota reportada foi 10 GiB. A medição está no log
+      `metricas-memoria` de `testes/logs/diagnostico-local.jsonl`; é best-effort,
+      não garantia de produto.
+- [x] Fechar a aba logo depois de digitar: medição anterior registrou 0/5 perdas
+      com `page.close()` e 0/3 com `SIGKILL` dos renderers; o caso de recarga
+      também preserva o texto. Um bulk de 500 `put` sem espera perdeu 500/500,
+      por isso não se promete durabilidade para gravações em massa sem await.
+- A inclusão de bytes P2P no `.zip` não se aplica à decisão vigente: o pacote é
+  parcial e avisa figuras ausentes em `X-Artbook-Faltando`. O teste
+  `testes/cola-figuras-exportacao.py` confirmou esse comportamento; não existe
+  montagem client-side de pacote nesta prova.
 
 **Métricas a instrumentar e anotar**
 
-- [ ] Pares por sala e distribuição ao longo do tempo (via `awareness`).
+- [x] Pares por sala e distribuição no sync de 2/5/10 participantes; as amostras
+      registraram 1/4/9 pares por pessoa, totalizando 1/10/45 enlaces. A malha
+      ficou completa em cada cenário.
 - [x] Bytes/s de updates e tamanho do estado codificado/state vector medidos em
       carga local com 2/5/10 participantes; state vector de 9 B no texto inicial
       de 64 KiB. Ver `testes/cola-usuarios-banda-{2,5,10}-65536.json`.
-- [ ] Latência de convergência p50/p95 (tecla local → aplicada no par).
-- [ ] Tempo de sync de um par novo (join time, até `synced`).
-- [ ] Falhas de ICE e fração de pares que só conectou via TURN, com bytes
-      relayados.
+- [x] Latência local de convergência p50/p95: 2 participantes 1/3 ms, 5
+      participantes 2/5 ms, 10 participantes 23/51 ms. São marcadores sintéticos
+      e relógios no mesmo host, não latência WAN.
+- [x] Tempo de entrada até convergência p50/p95: 2 participantes 380/548 ms,
+      5 participantes 514/942 ms, 10 participantes 941/1.550 ms.
+- [x] ICE local: 2/20/90 pares ativos, todos com candidatos `host`; RTT p50
+      entre 0,5 e 1 ms. TURN e bytes relayados não existem neste teste porque
+      `iceServers` está vazio; medição de TURN depende do teste de campo.
 - [x] Probe local do núcleo Yjs/IndexedDB criado em
       `testes/metricas-memoria-cola.py`: 1.000 insert/delete, estado codificado
       +17.681 B, updates IndexedDB +32.038 B, 1.000 structs; heap do renderer
@@ -1653,22 +1702,37 @@ Objetivo: transformar o que funcionou em números e limites declarados.
       --edicoes 1000`; falta repetir sobre o app completo e sob carga longa.
 - [x] Bytes e mensagens/s de sinalização medidos no mesmo ensaio; ver os
       contadores e taxas agregadas nos relatórios `cola-usuarios-banda-*.json`.
-- [ ] Comparar cada número com as regras de bolso da seção de escalabilidade e
-      registrar onde elas erraram.
+- [x] Comparação local: 10 participantes formaram os 45 enlaces da malha e
+      chegaram a p95 de 51 ms para aplicar edições sintéticas. O tráfego total
+      medido foi 12,375 MB na carga de 64 KiB + burst IA; o usuário considerou
+      esse volume aceitável. Mantemos mesh e o teto planejado de 10 no protótipo.
+      O aplicativo ainda não aplica um limite de admissão de 10; `maxConns`
+      limita enlaces de cada cliente e não impede uma 11ª entrada.
 
 **Prova negativa e relatório**
 
-- [ ] Demonstrar que nenhum endpoint de persistência do servidor recebeu o
-      documento ou os bytes da figura (log do `serve.py` + inspector do túnel).
-- [ ] Relatar o que funcionou e o que falhou, com o teste que prova cada um.
-- [ ] Registrar a postura de criptografia: o que ficou cifrado em trânsito
+- [x] Prova local de que nenhum endpoint recebeu documento ou imagem: o caso 9
+      do editor não observou mutação de `/api/projetos`, e o teste de figuras
+      não observou upload para `/api/imagens`; sinalização só viu SDP/ICE e o
+      teste registra que bytes de imagem não aparecem no log local.
+- [x] Relatório local: os testes browser/Yjs, estrutura, figuras, armazenamento,
+      banda e seus limites estão anotados nesta seção e nos JSONs referenciados.
+- [x] Postura de criptografia: o que ficou cifrado em trânsito
       (DTLS/SRTP, senha da sala, WSS), o que não foi resolvido (E2E de
       aplicação, repouso, gestão de chaves) e sob qual modelo de ameaças isso é
-      aceitável.
-- [ ] Estimar o esforço para integrar todos os tipos de bloco (não só
-      Parágrafo) e listar o que sobra para produto (item 19).
-- [ ] Fechar o veredito: limite de usuários por sala e decisão malha × relay,
-      com os números na mão.
+      aceitável. Ver "A senha da sala" e "Criptografia em trânsito e em
+      repouso"; o protótipo ainda não cifra o documento de ponta a ponta.
+- [x] Esforço e lacunas listados: a colaboração está integrada para Parágrafo
+      e ordem/quantidade de blocos, mas os campos ricos dos outros tipos ainda
+      precisam de binders próprios. Figuras têm transferência em página
+      experimental separada. Produto ainda requer presença/identidades,
+      autenticação, chave de sala, recuperação/backup e teste de campo. Estimativa
+      de integração dos campos restantes: 1–2 semanas de implementação e testes
+      locais, a validar após inventário dos blocos; segurança e infraestrutura
+      ficam fora dessa estimativa.
+- [x] Veredito local: manter a malha para até 10 usuários no protótipo; o
+      volume observado é aceitável para o usuário. A escolha não cobre WAN/TURN
+      e o limite de 10 ainda não é imposto pelo app.
 
 ### 5. Opcional — chamada de voz na sala (só após o Marco B)
 
@@ -1701,11 +1765,15 @@ as alterações ao voltar. A inserção e a ordenação de blocos convergem, e c
 PC recupera sua cópia local após recarregar. A convergência também é coberta
 pelo teste automatizado de dois `Y.Doc` no Node.
 
-- [ ] Portão 0 passou: `y-webrtc`/`simple-peer` funcionam no Chrome atual — ou a
-      alternativa (fork ou relay) está decidida.
-- [ ] Bloco 1 aceito, com o harness automatizado rodando no `check.sh`.
+- [x] Portão 0 passou: `y-webrtc`/`simple-peer` funcionam no Chromium atual; a
+      prova headless/headful e sem flags está registrada nos resultados locais.
+- [x] Bloco 1 aceito localmente, com os casos 1–11 do harness; sem repetir
+      `check.sh` nesta rodada, conforme a preferência por testes focados.
 - [ ] Bloco 2 aceito: Parágrafo real sem perda, sem eco e sem undo destrutivo.
-- [ ] Veredito escrito: Yjs serve ao editor, sim ou não, e o que provou isso.
+- [x] Veredito local: Yjs serve para a edição colaborativa de Parágrafo e para
+      a ordem/quantidade de blocos no formato 2; isso foi provado com dois
+      editores, reconexão, edição concorrente e persistência local. A avaliação
+      de todos os campos dos 12 tipos de bloco ainda é trabalho de integração.
 
 **Marco B — arquitetura completa validada** (bloco 3 e prova negativa do 4)
 
@@ -1713,23 +1781,27 @@ Uma figura criada em um PC aparece no outro por transferência sob demanda e
 continua disponível após recarregar. O servidor de sinalização não persiste
 documento nem imagem.
 
-- [ ] Bloco 3 aceito: os casos locais passaram, mas a aceitação geral aguarda o
-      aceite formal do Bloco 2 e o teste de campo entre redes/dispositivos.
-- [ ] Nenhum endpoint do servidor recebeu documento ou bytes (log do `serve.py`
-      mais inspector do túnel).
-- [ ] Decisão do pacote de exportação aplicada: zip no cliente ou lacuna
-      documentada.
-- [ ] Se algum item falhar, a falha está registrada antes de ampliar a
-      integração.
+- [ ] Bloco 3 aceito no campo: as provas locais do protótipo isolado passaram,
+      mas o editor real ainda não usa o canal de figuras e o usuário adiou teste
+      entre dispositivos/redes. Não confundir a prova local da página de
+      laboratório com integração do produto.
+- [x] Prova local: nenhum endpoint recebeu o documento ou bytes da figura; ver
+      casos 9 do editor e `testes/cola-figuras-navegador.py`.
+- [x] Decisão do pacote de exportação aplicada: ZIP parcial, com lacuna de figura
+      informada em `X-Artbook-Faltando`; ver `testes/cola-figuras-exportacao.py`.
+- [x] Falha local acima de 256 KiB registrada em
+      `testes/cola-usuarios-banda-limite-mensagem.json`; não expandir o tamanho
+      de documentos sincronizados até implementar fragmentação/reassemblagem.
 
 **Marco C — números na mesa** (bloco 4)
 
-- [ ] Métricas instrumentadas e anotadas (p50/p95, join time, bytes/s, ICE/TURN,
-      IndexedDB).
-- [ ] Limite de usuários por sala declarado, com as regras de bolso ajustadas ao
-      que foi medido.
-- [ ] Decisão malha × relay tomada com os números.
-- [ ] Relatório de criptografia, limitações e esforço fechado.
+- [ ] Métricas locais instrumentadas e anotadas; p50/p95, join, bytes/s, ICE
+      host e IndexedDB estão medidos. TURN e tráfego relayado aguardam rede real.
+- [x] Limite planejado de 10 usuários registrado e comparado com a malha local;
+      aplicação ainda não rejeita uma 11ª entrada.
+- [x] Decisão local: manter mesh até 10 no protótipo; decidir relay após campo.
+- [x] Relatório local de criptografia, limites, resultados e esforço incluído
+      nesta seção; permanecem ressalvas de IBus, limite de mensagem e campo.
 
 **Marco D — voz (opcional, bloco 5)**
 

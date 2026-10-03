@@ -1,5 +1,5 @@
 {
-  "medido_em": "2026-10-03T07:49:18.492582+00:00",
+  "medido_em": "2026-10-03T08:13:12.823199+00:00",
   "usuarios_simultaneos": 10,
   "limite_planejado_usuarios_por_sala": 10,
   "ambiente": "loopback; BrowserContexts isolados; WebRTC mesh; contadores BroadcastChannel separados",
@@ -14,35 +14,70 @@
   "chromium": "154.0.8037.57",
   "sync_inicial": {
     "estado_convergente": true,
-    "duracao_segundos": 1.368,
+    "duracao_segundos": 1.403,
     "mensagens_entregues": true,
     "confirmacao_entrega": {
-      "enviados": 5962860,
-      "recebidos": 5962860,
-      "mensagens_enviadas": 633,
-      "mensagens_recebidas": 633
+      "enviados": 5765485,
+      "recebidos": 5765485,
+      "mensagens_enviadas": 629,
+      "mensagens_recebidas": 629
     },
     "bytes_estado_yjs": 65556,
     "bytes_vetor_estado_yjs": 9,
     "trafego_agregado": {
-      "dataChannelEnviados": 5962860,
-      "dataChannelRecebidos": 5962860,
-      "mensagensDataChannelEnviadas": 633,
-      "mensagensDataChannelRecebidas": 633,
-      "broadcastChannelEnviados": 662152,
+      "dataChannelEnviados": 5765485,
+      "dataChannelRecebidos": 5765485,
+      "mensagensDataChannelEnviadas": 629,
+      "mensagensDataChannelRecebidas": 629,
+      "broadcastChannelEnviados": 662130,
       "broadcastChannelRecebidos": 0,
-      "sinalizacaoEnviada": 186304,
-      "sinalizacaoRecebida": 1400007,
-      "mensagensSinalizacaoEnviadas": 386,
-      "mensagensSinalizacaoRecebidas": 2756,
+      "sinalizacaoEnviada": 183737,
+      "sinalizacaoRecebida": 1373264,
+      "mensagensSinalizacaoEnviadas": 380,
+      "mensagensSinalizacaoRecebidas": 2695,
       "updatesYjsLocais": 0,
       "updatesYjsRemotos": 9,
       "bytesYjsLocais": 0,
       "bytesYjsRemotos": 590004
     },
-    "bytes_datachannel_enviados_por_segundo": 4360354.54,
-    "mensagens_sinalizacao_por_segundo_agregadas": 2297.59,
-    "fator_trafego_vs_estado_yjs": 90.96,
+    "bytes_datachannel_enviados_por_segundo": 4109517.51,
+    "mensagens_sinalizacao_por_segundo_agregadas": 2191.8,
+    "fator_trafego_vs_estado_yjs": 87.95,
+    "tempo_join_ate_sync_ms_por_usuario": [
+      1712.05,
+      1352.84,
+      1227.34,
+      1114.07,
+      1002.27,
+      879.77,
+      758.94,
+      620.68,
+      470.12,
+      326.91
+    ],
+    "tempo_join_ate_sync_ms": {
+      "n": 10,
+      "p50": 941.02,
+      "p95": 1550.41
+    },
+    "conexoes_webrtc_por_usuario": {
+      "min": 9,
+      "max": 9,
+      "distribuicao": {
+        "9": 10
+      }
+    },
+    "ice": {
+      "pares_selecionados": 90,
+      "tipos_local": [
+        "host"
+      ],
+      "tipos_remoto": [
+        "host"
+      ],
+      "rtt_ms_p50": 1.0,
+      "nota": "loopback, iceServers vazio; tipo host valida o cenário local, não estima necessidade de TURN em WAN"
+    },
     "por_usuario": [
       {
         "usuario": "u01",
@@ -53,63 +88,63 @@
         "bytesVetorEstadoYjs": 9,
         "pares": [
           {
-            "id": "fe6231fa-cd87-4b30-bb57-4799bb7fa005",
+            "id": "08a4e8d3-cfb9-4094-9515-22053d55db92",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "e49682dc-db13-489e-86b2-115b07a3d544",
+            "id": "ec5d2c72-d899-49f3-b801-8892f760e234",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "6e59e771-303c-4fa7-97d3-64438f124a91",
+            "id": "fe560417-6bcd-4ce8-95da-a1b05f359f1e",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "bf0f1f30-7177-4e22-90c6-c61b6a4dc44f",
+            "id": "e0f7b40f-af92-4fae-a04c-741fbd9fbbf9",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "bdd67f42-1003-45d1-975a-50ebd1b27f95",
+            "id": "81789e72-555a-418a-a524-7fd1b8637f15",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "8ca6c976-fe42-4a3f-9d82-c3aad5a7adb2",
+            "id": "df7fae65-85d4-40c2-8a80-78ceb6005a77",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "2fd72142-b9f8-4181-b4cd-d718d8e40b58",
+            "id": "7c61484a-c770-4a79-becf-3aed63b4d732",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "330517b4-d07f-43ee-8258-63865d6a102c",
+            "id": "9b92180d-b775-4b1d-bdad-6a782cd2f6ef",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "331a58d3-e107-4a99-86b6-a1704e2a802c",
+            "id": "332f2b10-e8e1-4c9d-b089-7d9c93a1b959",
             "conectado": true,
             "canal": null,
             "estado": null,
@@ -120,61 +155,143 @@
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0,
+                "bytesEnviados": 900,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 774,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0,
+                "bytesEnviados": 648,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 504,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 378,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 252,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 126,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 0,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 73426,
+                "bytesRecebidos": 74092
+              }
+            ]
           }
         ],
+        "latenciasConvergenciaMs": [],
         "trafego": {
-          "dataChannelEnviados": 595366,
-          "dataChannelRecebidos": 597359,
+          "dataChannelEnviados": 595348,
+          "dataChannelRecebidos": 596827,
           "mensagensDataChannelEnviadas": 72,
-          "mensagensDataChannelRecebidas": 80,
-          "broadcastChannelEnviados": 66228,
+          "mensagensDataChannelRecebidas": 79,
+          "broadcastChannelEnviados": 66226,
           "broadcastChannelRecebidos": 0,
           "mensagensBroadcastRecebidas": 0,
-          "sinalizacaoEnviada": 22276,
-          "sinalizacaoRecebida": 190229,
+          "sinalizacaoEnviada": 22260,
+          "sinalizacaoRecebida": 187590,
           "mensagensSinalizacaoEnviadas": 47,
-          "mensagensSinalizacaoRecebidas": 376,
+          "mensagensSinalizacaoRecebidas": 370,
           "updatesYjsLocais": 0,
           "updatesYjsRemotos": 0,
           "bytesYjsLocais": 0,
@@ -192,63 +309,63 @@
         "bytesVetorEstadoYjs": 9,
         "pares": [
           {
-            "id": "974409cf-a1d7-448d-adcc-f8c91415cb11",
+            "id": "b05f8ba2-8066-49f3-8760-07472683d72c",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "e49682dc-db13-489e-86b2-115b07a3d544",
+            "id": "ec5d2c72-d899-49f3-b801-8892f760e234",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "6e59e771-303c-4fa7-97d3-64438f124a91",
+            "id": "fe560417-6bcd-4ce8-95da-a1b05f359f1e",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "bf0f1f30-7177-4e22-90c6-c61b6a4dc44f",
+            "id": "e0f7b40f-af92-4fae-a04c-741fbd9fbbf9",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "bdd67f42-1003-45d1-975a-50ebd1b27f95",
+            "id": "81789e72-555a-418a-a524-7fd1b8637f15",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "8ca6c976-fe42-4a3f-9d82-c3aad5a7adb2",
+            "id": "df7fae65-85d4-40c2-8a80-78ceb6005a77",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "2fd72142-b9f8-4181-b4cd-d718d8e40b58",
+            "id": "7c61484a-c770-4a79-becf-3aed63b4d732",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "330517b4-d07f-43ee-8258-63865d6a102c",
+            "id": "9b92180d-b775-4b1d-bdad-6a782cd2f6ef",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "331a58d3-e107-4a99-86b6-a1704e2a802c",
+            "id": "332f2b10-e8e1-4c9d-b089-7d9c93a1b959",
             "conectado": true,
             "canal": null,
             "estado": null,
@@ -259,61 +376,143 @@
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 74201,
+                "bytesRecebidos": 73140
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 774,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0,
+                "bytesEnviados": 664,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 504,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 378,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 252,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 126,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 0,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 73442,
+                "bytesRecebidos": 74143
+              }
+            ]
           }
         ],
+        "latenciasConvergenciaMs": [],
         "trafego": {
-          "dataChannelEnviados": 595363,
-          "dataChannelRecebidos": 597081,
+          "dataChannelEnviados": 529789,
+          "dataChannelRecebidos": 597232,
           "mensagensDataChannelEnviadas": 73,
           "mensagensDataChannelRecebidas": 79,
-          "broadcastChannelEnviados": 66225,
+          "broadcastChannelEnviados": 66223,
           "broadcastChannelRecebidos": 0,
           "mensagensBroadcastRecebidas": 0,
-          "sinalizacaoEnviada": 20981,
-          "sinalizacaoRecebida": 190083,
-          "mensagensSinalizacaoEnviadas": 44,
-          "mensagensSinalizacaoRecebidas": 375,
+          "sinalizacaoEnviada": 21416,
+          "sinalizacaoRecebida": 187444,
+          "mensagensSinalizacaoEnviadas": 45,
+          "mensagensSinalizacaoRecebidas": 369,
           "updatesYjsLocais": 0,
           "updatesYjsRemotos": 1,
           "bytesYjsLocais": 0,
@@ -331,63 +530,63 @@
         "bytesVetorEstadoYjs": 9,
         "pares": [
           {
-            "id": "974409cf-a1d7-448d-adcc-f8c91415cb11",
+            "id": "b05f8ba2-8066-49f3-8760-07472683d72c",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "fe6231fa-cd87-4b30-bb57-4799bb7fa005",
+            "id": "08a4e8d3-cfb9-4094-9515-22053d55db92",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "6e59e771-303c-4fa7-97d3-64438f124a91",
+            "id": "fe560417-6bcd-4ce8-95da-a1b05f359f1e",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "bf0f1f30-7177-4e22-90c6-c61b6a4dc44f",
+            "id": "e0f7b40f-af92-4fae-a04c-741fbd9fbbf9",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "bdd67f42-1003-45d1-975a-50ebd1b27f95",
+            "id": "81789e72-555a-418a-a524-7fd1b8637f15",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "8ca6c976-fe42-4a3f-9d82-c3aad5a7adb2",
+            "id": "df7fae65-85d4-40c2-8a80-78ceb6005a77",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "2fd72142-b9f8-4181-b4cd-d718d8e40b58",
+            "id": "7c61484a-c770-4a79-becf-3aed63b4d732",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "330517b4-d07f-43ee-8258-63865d6a102c",
+            "id": "9b92180d-b775-4b1d-bdad-6a782cd2f6ef",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "331a58d3-e107-4a99-86b6-a1704e2a802c",
+            "id": "332f2b10-e8e1-4c9d-b089-7d9c93a1b959",
             "conectado": true,
             "canal": null,
             "estado": null,
@@ -398,61 +597,143 @@
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 74060,
+                "bytesRecebidos": 73111
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 74148,
+                "bytesRecebidos": 73194
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0,
+                "bytesEnviados": 664,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 504,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 378,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 252,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 126,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 0,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 73441,
+                "bytesRecebidos": 74108
+              }
+            ]
           }
         ],
+        "latenciasConvergenciaMs": [],
         "trafego": {
-          "dataChannelEnviados": 595468,
-          "dataChannelRecebidos": 597305,
+          "dataChannelEnviados": 529781,
+          "dataChannelRecebidos": 597006,
           "mensagensDataChannelEnviadas": 72,
-          "mensagensDataChannelRecebidas": 77,
-          "broadcastChannelEnviados": 66222,
+          "mensagensDataChannelRecebidas": 76,
+          "broadcastChannelEnviados": 66220,
           "broadcastChannelRecebidos": 0,
           "mensagensBroadcastRecebidas": 0,
-          "sinalizacaoEnviada": 20540,
-          "sinalizacaoRecebida": 186243,
+          "sinalizacaoEnviada": 20542,
+          "sinalizacaoRecebida": 183173,
           "mensagensSinalizacaoEnviadas": 43,
-          "mensagensSinalizacaoRecebidas": 367,
+          "mensagensSinalizacaoRecebidas": 360,
           "updatesYjsLocais": 0,
           "updatesYjsRemotos": 1,
           "bytesYjsLocais": 0,
@@ -470,63 +751,63 @@
         "bytesVetorEstadoYjs": 9,
         "pares": [
           {
-            "id": "fe6231fa-cd87-4b30-bb57-4799bb7fa005",
+            "id": "b05f8ba2-8066-49f3-8760-07472683d72c",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "974409cf-a1d7-448d-adcc-f8c91415cb11",
+            "id": "08a4e8d3-cfb9-4094-9515-22053d55db92",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "e49682dc-db13-489e-86b2-115b07a3d544",
+            "id": "ec5d2c72-d899-49f3-b801-8892f760e234",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "bf0f1f30-7177-4e22-90c6-c61b6a4dc44f",
+            "id": "e0f7b40f-af92-4fae-a04c-741fbd9fbbf9",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "bdd67f42-1003-45d1-975a-50ebd1b27f95",
+            "id": "81789e72-555a-418a-a524-7fd1b8637f15",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "8ca6c976-fe42-4a3f-9d82-c3aad5a7adb2",
+            "id": "df7fae65-85d4-40c2-8a80-78ceb6005a77",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "2fd72142-b9f8-4181-b4cd-d718d8e40b58",
+            "id": "7c61484a-c770-4a79-becf-3aed63b4d732",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "330517b4-d07f-43ee-8258-63865d6a102c",
+            "id": "9b92180d-b775-4b1d-bdad-6a782cd2f6ef",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "331a58d3-e107-4a99-86b6-a1704e2a802c",
+            "id": "332f2b10-e8e1-4c9d-b089-7d9c93a1b959",
             "conectado": true,
             "canal": null,
             "estado": null,
@@ -537,61 +818,143 @@
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 74078,
+                "bytesRecebidos": 73199
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 74011,
+                "bytesRecebidos": 73218
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 74213,
+                "bytesRecebidos": 73234
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 504,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 378,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 252,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 126,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 0,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 0,
+                "bytesRecebidos": 0
+              }
+            ]
           }
         ],
+        "latenciasConvergenciaMs": [],
         "trafego": {
-          "dataChannelEnviados": 595857,
-          "dataChannelRecebidos": 596739,
+          "dataChannelEnviados": 595501,
+          "dataChannelRecebidos": 596661,
           "mensagensDataChannelEnviadas": 72,
           "mensagensDataChannelRecebidas": 73,
-          "broadcastChannelEnviados": 66220,
+          "broadcastChannelEnviados": 66218,
           "broadcastChannelRecebidos": 0,
           "mensagensBroadcastRecebidas": 0,
-          "sinalizacaoEnviada": 19665,
-          "sinalizacaoRecebida": 177832,
+          "sinalizacaoEnviada": 19668,
+          "sinalizacaoRecebida": 174762,
           "mensagensSinalizacaoEnviadas": 41,
-          "mensagensSinalizacaoRecebidas": 350,
+          "mensagensSinalizacaoRecebidas": 343,
           "updatesYjsLocais": 0,
           "updatesYjsRemotos": 1,
           "bytesYjsLocais": 0,
@@ -609,63 +972,63 @@
         "bytesVetorEstadoYjs": 9,
         "pares": [
           {
-            "id": "fe6231fa-cd87-4b30-bb57-4799bb7fa005",
+            "id": "ec5d2c72-d899-49f3-b801-8892f760e234",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "974409cf-a1d7-448d-adcc-f8c91415cb11",
+            "id": "08a4e8d3-cfb9-4094-9515-22053d55db92",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "e49682dc-db13-489e-86b2-115b07a3d544",
+            "id": "b05f8ba2-8066-49f3-8760-07472683d72c",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "6e59e771-303c-4fa7-97d3-64438f124a91",
+            "id": "fe560417-6bcd-4ce8-95da-a1b05f359f1e",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "bdd67f42-1003-45d1-975a-50ebd1b27f95",
+            "id": "81789e72-555a-418a-a524-7fd1b8637f15",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "8ca6c976-fe42-4a3f-9d82-c3aad5a7adb2",
+            "id": "df7fae65-85d4-40c2-8a80-78ceb6005a77",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "2fd72142-b9f8-4181-b4cd-d718d8e40b58",
+            "id": "7c61484a-c770-4a79-becf-3aed63b4d732",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "330517b4-d07f-43ee-8258-63865d6a102c",
+            "id": "9b92180d-b775-4b1d-bdad-6a782cd2f6ef",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "331a58d3-e107-4a99-86b6-a1704e2a802c",
+            "id": "332f2b10-e8e1-4c9d-b089-7d9c93a1b959",
             "conectado": true,
             "canal": null,
             "estado": null,
@@ -676,61 +1039,143 @@
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0,
+                "bytesEnviados": 74149,
+                "bytesRecebidos": 73271
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0,
+                "bytesEnviados": 74183,
+                "bytesRecebidos": 73275
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0,
+                "bytesEnviados": 74284,
+                "bytesRecebidos": 73340
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0,
+                "bytesEnviados": 74182,
+                "bytesRecebidos": 73256
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 378,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 252,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 126,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 0,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 0,
+                "bytesRecebidos": 0
+              }
+            ]
           }
         ],
+        "latenciasConvergenciaMs": [],
         "trafego": {
-          "dataChannelEnviados": 596013,
-          "dataChannelRecebidos": 596115,
+          "dataChannelEnviados": 530664,
+          "dataChannelRecebidos": 596605,
           "mensagensDataChannelEnviadas": 70,
           "mensagensDataChannelRecebidas": 69,
-          "broadcastChannelEnviados": 66217,
+          "broadcastChannelEnviados": 66214,
           "broadcastChannelRecebidos": 0,
           "mensagensBroadcastRecebidas": 0,
-          "sinalizacaoEnviada": 18803,
-          "sinalizacaoRecebida": 165280,
+          "sinalizacaoEnviada": 18791,
+          "sinalizacaoRecebida": 162216,
           "mensagensSinalizacaoEnviadas": 39,
-          "mensagensSinalizacaoRecebidas": 325,
+          "mensagensSinalizacaoRecebidas": 318,
           "updatesYjsLocais": 0,
           "updatesYjsRemotos": 1,
           "bytesYjsLocais": 0,
@@ -748,63 +1193,63 @@
         "bytesVetorEstadoYjs": 9,
         "pares": [
           {
-            "id": "974409cf-a1d7-448d-adcc-f8c91415cb11",
+            "id": "b05f8ba2-8066-49f3-8760-07472683d72c",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "e49682dc-db13-489e-86b2-115b07a3d544",
+            "id": "08a4e8d3-cfb9-4094-9515-22053d55db92",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "fe6231fa-cd87-4b30-bb57-4799bb7fa005",
+            "id": "fe560417-6bcd-4ce8-95da-a1b05f359f1e",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "6e59e771-303c-4fa7-97d3-64438f124a91",
+            "id": "ec5d2c72-d899-49f3-b801-8892f760e234",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "bf0f1f30-7177-4e22-90c6-c61b6a4dc44f",
+            "id": "e0f7b40f-af92-4fae-a04c-741fbd9fbbf9",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "8ca6c976-fe42-4a3f-9d82-c3aad5a7adb2",
+            "id": "df7fae65-85d4-40c2-8a80-78ceb6005a77",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "2fd72142-b9f8-4181-b4cd-d718d8e40b58",
+            "id": "7c61484a-c770-4a79-becf-3aed63b4d732",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "330517b4-d07f-43ee-8258-63865d6a102c",
+            "id": "9b92180d-b775-4b1d-bdad-6a782cd2f6ef",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "331a58d3-e107-4a99-86b6-a1704e2a802c",
+            "id": "332f2b10-e8e1-4c9d-b089-7d9c93a1b959",
             "conectado": true,
             "canal": null,
             "estado": null,
@@ -815,61 +1260,143 @@
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 73855,
+                "bytesRecebidos": 73329
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 72158,
+                "bytesRecebidos": 4506
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 74118,
+                "bytesRecebidos": 73329
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 72206,
+                "bytesRecebidos": 4558
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 72171,
+                "bytesRecebidos": 4542
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 252,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 126,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 0,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 0,
+                "bytesRecebidos": 0
+              }
+            ]
           }
         ],
+        "latenciasConvergenciaMs": [],
         "trafego": {
-          "dataChannelEnviados": 596160,
-          "dataChannelRecebidos": 596165,
-          "mensagensDataChannelEnviadas": 65,
-          "mensagensDataChannelRecebidas": 65,
-          "broadcastChannelEnviados": 66214,
+          "dataChannelEnviados": 595600,
+          "dataChannelRecebidos": 399134,
+          "mensagensDataChannelEnviadas": 64,
+          "mensagensDataChannelRecebidas": 63,
+          "broadcastChannelEnviados": 66212,
           "broadcastChannelRecebidos": 0,
           "mensagensBroadcastRecebidas": 0,
-          "sinalizacaoEnviada": 17947,
-          "sinalizacaoRecebida": 148594,
+          "sinalizacaoEnviada": 17951,
+          "sinalizacaoRecebida": 145534,
           "mensagensSinalizacaoEnviadas": 37,
-          "mensagensSinalizacaoRecebidas": 292,
+          "mensagensSinalizacaoRecebidas": 285,
           "updatesYjsLocais": 0,
           "updatesYjsRemotos": 1,
           "bytesYjsLocais": 0,
@@ -887,63 +1414,63 @@
         "bytesVetorEstadoYjs": 9,
         "pares": [
           {
-            "id": "6e59e771-303c-4fa7-97d3-64438f124a91",
+            "id": "fe560417-6bcd-4ce8-95da-a1b05f359f1e",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "bf0f1f30-7177-4e22-90c6-c61b6a4dc44f",
+            "id": "e0f7b40f-af92-4fae-a04c-741fbd9fbbf9",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "e49682dc-db13-489e-86b2-115b07a3d544",
+            "id": "08a4e8d3-cfb9-4094-9515-22053d55db92",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "974409cf-a1d7-448d-adcc-f8c91415cb11",
+            "id": "b05f8ba2-8066-49f3-8760-07472683d72c",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "bdd67f42-1003-45d1-975a-50ebd1b27f95",
+            "id": "ec5d2c72-d899-49f3-b801-8892f760e234",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "fe6231fa-cd87-4b30-bb57-4799bb7fa005",
+            "id": "81789e72-555a-418a-a524-7fd1b8637f15",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "2fd72142-b9f8-4181-b4cd-d718d8e40b58",
+            "id": "7c61484a-c770-4a79-becf-3aed63b4d732",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "330517b4-d07f-43ee-8258-63865d6a102c",
+            "id": "9b92180d-b775-4b1d-bdad-6a782cd2f6ef",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "331a58d3-e107-4a99-86b6-a1704e2a802c",
+            "id": "332f2b10-e8e1-4c9d-b089-7d9c93a1b959",
             "conectado": true,
             "canal": null,
             "estado": null,
@@ -954,61 +1481,143 @@
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.004,
+                "bytesEnviados": 74171,
+                "bytesRecebidos": 73385
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.005,
+                "bytesEnviados": 74171,
+                "bytesRecebidos": 73367
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.005,
+                "bytesEnviados": 74202,
+                "bytesRecebidos": 73402
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.004,
+                "bytesEnviados": 74221,
+                "bytesRecebidos": 73401
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.005,
+                "bytesEnviados": 74221,
+                "bytesRecebidos": 73400
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.005,
+                "bytesEnviados": 73845,
+                "bytesRecebidos": 73383
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 176,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 50,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 0,
+                "bytesRecebidos": 0
+              }
+            ]
           }
         ],
+        "latenciasConvergenciaMs": [],
         "trafego": {
-          "dataChannelEnviados": 597327,
-          "dataChannelRecebidos": 596265,
-          "mensagensDataChannelEnviadas": 63,
+          "dataChannelEnviados": 596964,
+          "dataChannelRecebidos": 596243,
+          "mensagensDataChannelEnviadas": 62,
           "mensagensDataChannelRecebidas": 59,
-          "broadcastChannelEnviados": 66211,
+          "broadcastChannelEnviados": 66209,
           "broadcastChannelRecebidos": 0,
           "mensagensBroadcastRecebidas": 0,
-          "sinalizacaoEnviada": 17081,
-          "sinalizacaoRecebida": 127773,
+          "sinalizacaoEnviada": 17075,
+          "sinalizacaoRecebida": 124708,
           "mensagensSinalizacaoEnviadas": 35,
-          "mensagensSinalizacaoRecebidas": 251,
+          "mensagensSinalizacaoRecebidas": 244,
           "updatesYjsLocais": 0,
           "updatesYjsRemotos": 1,
           "bytesYjsLocais": 0,
@@ -1026,63 +1635,63 @@
         "bytesVetorEstadoYjs": 9,
         "pares": [
           {
-            "id": "fe6231fa-cd87-4b30-bb57-4799bb7fa005",
+            "id": "08a4e8d3-cfb9-4094-9515-22053d55db92",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "bf0f1f30-7177-4e22-90c6-c61b6a4dc44f",
+            "id": "b05f8ba2-8066-49f3-8760-07472683d72c",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "bdd67f42-1003-45d1-975a-50ebd1b27f95",
+            "id": "e0f7b40f-af92-4fae-a04c-741fbd9fbbf9",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "e49682dc-db13-489e-86b2-115b07a3d544",
+            "id": "81789e72-555a-418a-a524-7fd1b8637f15",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "974409cf-a1d7-448d-adcc-f8c91415cb11",
+            "id": "fe560417-6bcd-4ce8-95da-a1b05f359f1e",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "6e59e771-303c-4fa7-97d3-64438f124a91",
+            "id": "ec5d2c72-d899-49f3-b801-8892f760e234",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "8ca6c976-fe42-4a3f-9d82-c3aad5a7adb2",
+            "id": "df7fae65-85d4-40c2-8a80-78ceb6005a77",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "330517b4-d07f-43ee-8258-63865d6a102c",
+            "id": "9b92180d-b775-4b1d-bdad-6a782cd2f6ef",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "331a58d3-e107-4a99-86b6-a1704e2a802c",
+            "id": "332f2b10-e8e1-4c9d-b089-7d9c93a1b959",
             "conectado": true,
             "canal": null,
             "estado": null,
@@ -1093,61 +1702,143 @@
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 74155,
+                "bytesRecebidos": 73439
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 73743,
+                "bytesRecebidos": 73440
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 73725,
+                "bytesRecebidos": 73439
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 73725,
+                "bytesRecebidos": 73473
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 73726,
+                "bytesRecebidos": 73441
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 73727,
+                "bytesRecebidos": 73441
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 73728,
+                "bytesRecebidos": 73475
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 50,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 0,
+                "bytesRecebidos": 0
+              }
+            ]
           }
         ],
+        "latenciasConvergenciaMs": [],
         "trafego": {
-          "dataChannelEnviados": 596064,
-          "dataChannelRecebidos": 595293,
-          "mensagensDataChannelEnviadas": 56,
+          "dataChannelEnviados": 595640,
+          "dataChannelRecebidos": 595275,
+          "mensagensDataChannelEnviadas": 52,
           "mensagensDataChannelRecebidas": 51,
-          "broadcastChannelEnviados": 66208,
+          "broadcastChannelEnviados": 66205,
           "broadcastChannelRecebidos": 0,
           "mensagensBroadcastRecebidas": 0,
-          "sinalizacaoEnviada": 16214,
-          "sinalizacaoRecebida": 102821,
+          "sinalizacaoEnviada": 16211,
+          "sinalizacaoRecebida": 99751,
           "mensagensSinalizacaoEnviadas": 33,
-          "mensagensSinalizacaoRecebidas": 202,
+          "mensagensSinalizacaoRecebidas": 195,
           "updatesYjsLocais": 0,
           "updatesYjsRemotos": 1,
           "bytesYjsLocais": 0,
@@ -1165,63 +1856,63 @@
         "bytesVetorEstadoYjs": 9,
         "pares": [
           {
-            "id": "fe6231fa-cd87-4b30-bb57-4799bb7fa005",
+            "id": "08a4e8d3-cfb9-4094-9515-22053d55db92",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "bf0f1f30-7177-4e22-90c6-c61b6a4dc44f",
+            "id": "ec5d2c72-d899-49f3-b801-8892f760e234",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "e49682dc-db13-489e-86b2-115b07a3d544",
+            "id": "e0f7b40f-af92-4fae-a04c-741fbd9fbbf9",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "6e59e771-303c-4fa7-97d3-64438f124a91",
+            "id": "b05f8ba2-8066-49f3-8760-07472683d72c",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "8ca6c976-fe42-4a3f-9d82-c3aad5a7adb2",
+            "id": "df7fae65-85d4-40c2-8a80-78ceb6005a77",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "bdd67f42-1003-45d1-975a-50ebd1b27f95",
+            "id": "fe560417-6bcd-4ce8-95da-a1b05f359f1e",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "974409cf-a1d7-448d-adcc-f8c91415cb11",
+            "id": "7c61484a-c770-4a79-becf-3aed63b4d732",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "2fd72142-b9f8-4181-b4cd-d718d8e40b58",
+            "id": "81789e72-555a-418a-a524-7fd1b8637f15",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "331a58d3-e107-4a99-86b6-a1704e2a802c",
+            "id": "332f2b10-e8e1-4c9d-b089-7d9c93a1b959",
             "conectado": true,
             "canal": null,
             "estado": null,
@@ -1232,61 +1923,143 @@
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 74143,
+                "bytesRecebidos": 73495
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 74142,
+                "bytesRecebidos": 73478
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 74142,
+                "bytesRecebidos": 73480
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 74192,
+                "bytesRecebidos": 73562
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 74207,
+                "bytesRecebidos": 73514
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 73691,
+                "bytesRecebidos": 73495
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 73690,
+                "bytesRecebidos": 73498
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 73657,
+                "bytesRecebidos": 73497
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 0,
+                "bytesRecebidos": 0
+              }
+            ]
           }
         ],
+        "latenciasConvergenciaMs": [],
         "trafego": {
-          "dataChannelEnviados": 597496,
-          "dataChannelRecebidos": 595278,
+          "dataChannelEnviados": 597468,
+          "dataChannelRecebidos": 595260,
           "mensagensDataChannelEnviadas": 49,
           "mensagensDataChannelRecebidas": 44,
-          "broadcastChannelEnviados": 66205,
+          "broadcastChannelEnviados": 66203,
           "broadcastChannelRecebidos": 0,
           "mensagensBroadcastRecebidas": 0,
-          "sinalizacaoEnviada": 18326,
-          "sinalizacaoRecebida": 73721,
-          "mensagensSinalizacaoEnviadas": 38,
-          "mensagensSinalizacaoRecebidas": 145,
+          "sinalizacaoEnviada": 15342,
+          "sinalizacaoRecebida": 70662,
+          "mensagensSinalizacaoEnviadas": 31,
+          "mensagensSinalizacaoRecebidas": 138,
           "updatesYjsLocais": 0,
           "updatesYjsRemotos": 1,
           "bytesYjsLocais": 0,
@@ -1304,63 +2077,63 @@
         "bytesVetorEstadoYjs": 9,
         "pares": [
           {
-            "id": "bdd67f42-1003-45d1-975a-50ebd1b27f95",
+            "id": "fe560417-6bcd-4ce8-95da-a1b05f359f1e",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "fe6231fa-cd87-4b30-bb57-4799bb7fa005",
+            "id": "81789e72-555a-418a-a524-7fd1b8637f15",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "e49682dc-db13-489e-86b2-115b07a3d544",
+            "id": "df7fae65-85d4-40c2-8a80-78ceb6005a77",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "8ca6c976-fe42-4a3f-9d82-c3aad5a7adb2",
+            "id": "b05f8ba2-8066-49f3-8760-07472683d72c",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "974409cf-a1d7-448d-adcc-f8c91415cb11",
+            "id": "ec5d2c72-d899-49f3-b801-8892f760e234",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "2fd72142-b9f8-4181-b4cd-d718d8e40b58",
+            "id": "e0f7b40f-af92-4fae-a04c-741fbd9fbbf9",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "6e59e771-303c-4fa7-97d3-64438f124a91",
+            "id": "08a4e8d3-cfb9-4094-9515-22053d55db92",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "330517b4-d07f-43ee-8258-63865d6a102c",
+            "id": "7c61484a-c770-4a79-becf-3aed63b4d732",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "bf0f1f30-7177-4e22-90c6-c61b6a4dc44f",
+            "id": "9b92180d-b775-4b1d-bdad-6a782cd2f6ef",
             "conectado": true,
             "canal": null,
             "estado": null,
@@ -1371,59 +2144,141 @@
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 74146,
+                "bytesRecebidos": 73442
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 74094,
+                "bytesRecebidos": 73409
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 74146,
+                "bytesRecebidos": 73440
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 74092,
+                "bytesRecebidos": 73426
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 74108,
+                "bytesRecebidos": 73441
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 74143,
+                "bytesRecebidos": 73442
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 74143,
+                "bytesRecebidos": 73442
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 73553,
+                "bytesRecebidos": 73426
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 73553,
+                "bytesRecebidos": 73425
+              }
+            ]
           }
         ],
+        "latenciasConvergenciaMs": [],
         "trafego": {
-          "dataChannelEnviados": 597746,
-          "dataChannelRecebidos": 595260,
-          "mensagensDataChannelEnviadas": 41,
+          "dataChannelEnviados": 598730,
+          "dataChannelRecebidos": 595242,
+          "mensagensDataChannelEnviadas": 43,
           "mensagensDataChannelRecebidas": 36,
-          "broadcastChannelEnviados": 66202,
+          "broadcastChannelEnviados": 66200,
           "broadcastChannelRecebidos": 0,
           "mensagensBroadcastRecebidas": 0,
-          "sinalizacaoEnviada": 14471,
-          "sinalizacaoRecebida": 37431,
+          "sinalizacaoEnviada": 14481,
+          "sinalizacaoRecebida": 37424,
           "mensagensSinalizacaoEnviadas": 29,
           "mensagensSinalizacaoRecebidas": 73,
           "updatesYjsLocais": 0,
@@ -1438,21 +2293,21 @@
   },
   "burst_edicoes_ia": {
     "estado_convergente": true,
-    "duracao_ate_convergencia_segundos": 0.684,
+    "duracao_ate_convergencia_segundos": 0.792,
     "mensagens_entregues": true,
     "confirmacao_entrega": {
-      "enviados": 5042250,
-      "recebidos": 5042250,
+      "enviados": 5052780,
+      "recebidos": 5052780,
       "mensagens_enviadas": 18000,
       "mensagens_recebidas": 18000
     },
     "texto_final_caracteres": 116736,
     "trafego_agregado": {
-      "dataChannelEnviados": 5042250,
-      "dataChannelRecebidos": 5042250,
+      "dataChannelEnviados": 5052780,
+      "dataChannelRecebidos": 5052780,
       "mensagensDataChannelEnviadas": 18000,
       "mensagensDataChannelRecebidas": 18000,
-      "broadcastChannelEnviados": 560250,
+      "broadcastChannelEnviados": 561420,
       "broadcastChannelRecebidos": 0,
       "sinalizacaoEnviada": 0,
       "sinalizacaoRecebida": 0,
@@ -1460,81 +2315,88 @@
       "mensagensSinalizacaoRecebidas": 0,
       "updatesYjsLocais": 200,
       "updatesYjsRemotos": 1800,
-      "bytesYjsLocais": 55225,
-      "bytesYjsRemotos": 497025
+      "bytesYjsLocais": 55342,
+      "bytesYjsRemotos": 498078
     },
-    "bytes_yjs_locais_por_segundo": 80680.96,
-    "bytes_yjs_remotos_por_segundo": 726128.64,
+    "bytes_yjs_locais_por_segundo": 69835.73,
+    "bytes_yjs_remotos_por_segundo": 628521.53,
     "fator_trafego_vs_updates_yjs_locais": 91.3,
-    "fator_trafego_vs_texto_gerado": 98.48,
-    "bytes_datachannel_enviados_por_segundo": 7366474.83,
+    "fator_trafego_vs_texto_gerado": 98.69,
+    "latencia_convergencia_update_ms": {
+      "n": 1800,
+      "p50": 23.0,
+      "p95": 51.0,
+      "max": 74,
+      "nota": "Date.now da edição sintética até o observer Y.Text do peer local; relógios no mesmo host"
+    },
+    "bytes_datachannel_enviados_por_segundo": 6376071.66,
     "por_usuario": [
       {
         "usuario": "u01",
         "conexoes": 9,
         "caracteres": 116736,
-        "bytesEstadoYjs": 118439,
-        "hashTexto": "b0362561402eb6831fdbe93936c1ce9dd119ee2a98659a6a481ded067550180e",
-        "bytesVetorEstadoYjs": 72,
+        "bytesEstadoYjs": 118907,
+        "hashTexto": "a01de7a076fa55d48fc5b59506aa17864e8fa2ae8dd3507f69b96762ce38a953",
+        "bytesVetorEstadoYjs": 70,
         "pares": [
           {
-            "id": "fe6231fa-cd87-4b30-bb57-4799bb7fa005",
+            "id": "08a4e8d3-cfb9-4094-9515-22053d55db92",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "e49682dc-db13-489e-86b2-115b07a3d544",
+            "id": "ec5d2c72-d899-49f3-b801-8892f760e234",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "6e59e771-303c-4fa7-97d3-64438f124a91",
+            "id": "fe560417-6bcd-4ce8-95da-a1b05f359f1e",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "bf0f1f30-7177-4e22-90c6-c61b6a4dc44f",
+            "id": "e0f7b40f-af92-4fae-a04c-741fbd9fbbf9",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "bdd67f42-1003-45d1-975a-50ebd1b27f95",
+            "id": "81789e72-555a-418a-a524-7fd1b8637f15",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "8ca6c976-fe42-4a3f-9d82-c3aad5a7adb2",
+            "id": "df7fae65-85d4-40c2-8a80-78ceb6005a77",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "2fd72142-b9f8-4181-b4cd-d718d8e40b58",
+            "id": "7c61484a-c770-4a79-becf-3aed63b4d732",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "330517b4-d07f-43ee-8258-63865d6a102c",
+            "id": "9b92180d-b775-4b1d-bdad-6a782cd2f6ef",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "331a58d3-e107-4a99-86b6-a1704e2a802c",
+            "id": "332f2b10-e8e1-4c9d-b089-7d9c93a1b959",
             "conectado": true,
             "canal": null,
             "estado": null,
@@ -1545,55 +2407,318 @@
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0,
+                "bytesEnviados": 73062,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.06,
+                "bytesEnviados": 72696,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.06,
+                "bytesEnviados": 72432,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.086,
+                "bytesEnviados": 72512,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.025,
+                "bytesEnviados": 72280,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 72514,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 72114,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 72234,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 72324,
+                "bytesRecebidos": 0
+              }
+            ]
           }
         ],
+        "latenciasConvergenciaMs": [
+          2,
+          2,
+          3,
+          3,
+          4,
+          4,
+          4,
+          6,
+          6,
+          4,
+          4,
+          4,
+          5,
+          7,
+          7,
+          7,
+          8,
+          8,
+          9,
+          11,
+          10,
+          10,
+          14,
+          14,
+          17,
+          16,
+          19,
+          15,
+          18,
+          20,
+          20,
+          21,
+          23,
+          22,
+          28,
+          29,
+          9,
+          12,
+          15,
+          16,
+          16,
+          19,
+          24,
+          24,
+          24,
+          18,
+          18,
+          18,
+          20,
+          21,
+          21,
+          27,
+          31,
+          31,
+          15,
+          16,
+          16,
+          21,
+          23,
+          26,
+          27,
+          26,
+          28,
+          13,
+          17,
+          16,
+          19,
+          20,
+          21,
+          26,
+          27,
+          29,
+          15,
+          16,
+          20,
+          25,
+          26,
+          27,
+          31,
+          34,
+          35,
+          17,
+          21,
+          19,
+          26,
+          28,
+          28,
+          34,
+          35,
+          35,
+          18,
+          21,
+          19,
+          27,
+          30,
+          31,
+          35,
+          36,
+          38,
+          18,
+          22,
+          18,
+          26,
+          27,
+          29,
+          33,
+          34,
+          12,
+          35,
+          15,
+          13,
+          21,
+          22,
+          22,
+          28,
+          28,
+          28,
+          11,
+          13,
+          13,
+          22,
+          22,
+          24,
+          6,
+          32,
+          8,
+          11,
+          32,
+          33,
+          23,
+          23,
+          24,
+          8,
+          10,
+          36,
+          35,
+          16,
+          36,
+          28,
+          28,
+          30,
+          9,
+          10,
+          16,
+          41,
+          41,
+          42,
+          2,
+          28,
+          6,
+          10,
+          30,
+          31,
+          39,
+          41,
+          39,
+          21,
+          25,
+          25,
+          4,
+          9,
+          11,
+          35,
+          38,
+          41,
+          6,
+          12,
+          43,
+          45,
+          45,
+          25,
+          63,
+          64,
+          65,
+          51,
+          52,
+          53,
+          66,
+          65,
+          67
+        ],
         "trafego": {
-          "dataChannelEnviados": 504225,
-          "dataChannelRecebidos": 504225,
+          "dataChannelEnviados": 505278,
+          "dataChannelRecebidos": 505278,
           "mensagensDataChannelEnviadas": 1800,
           "mensagensDataChannelRecebidas": 1800,
-          "broadcastChannelEnviados": 56025,
+          "broadcastChannelEnviados": 56142,
           "broadcastChannelRecebidos": 0,
           "mensagensBroadcastRecebidas": 0,
           "sinalizacaoEnviada": 0,
@@ -1602,8 +2727,8 @@
           "mensagensSinalizacaoRecebidas": 0,
           "updatesYjsLocais": 20,
           "updatesYjsRemotos": 180,
-          "bytesYjsLocais": 5545,
-          "bytesYjsRemotos": 49680,
+          "bytesYjsLocais": 5560,
+          "bytesYjsRemotos": 49782,
           "erros": [],
           "errosEnvioDataChannel": []
         }
@@ -1612,68 +2737,68 @@
         "usuario": "u02",
         "conexoes": 9,
         "caracteres": 116736,
-        "bytesEstadoYjs": 118439,
-        "hashTexto": "b0362561402eb6831fdbe93936c1ce9dd119ee2a98659a6a481ded067550180e",
-        "bytesVetorEstadoYjs": 72,
+        "bytesEstadoYjs": 118907,
+        "hashTexto": "a01de7a076fa55d48fc5b59506aa17864e8fa2ae8dd3507f69b96762ce38a953",
+        "bytesVetorEstadoYjs": 70,
         "pares": [
           {
-            "id": "974409cf-a1d7-448d-adcc-f8c91415cb11",
+            "id": "b05f8ba2-8066-49f3-8760-07472683d72c",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "e49682dc-db13-489e-86b2-115b07a3d544",
+            "id": "ec5d2c72-d899-49f3-b801-8892f760e234",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "6e59e771-303c-4fa7-97d3-64438f124a91",
+            "id": "fe560417-6bcd-4ce8-95da-a1b05f359f1e",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "bf0f1f30-7177-4e22-90c6-c61b6a4dc44f",
+            "id": "e0f7b40f-af92-4fae-a04c-741fbd9fbbf9",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "bdd67f42-1003-45d1-975a-50ebd1b27f95",
+            "id": "81789e72-555a-418a-a524-7fd1b8637f15",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "8ca6c976-fe42-4a3f-9d82-c3aad5a7adb2",
+            "id": "df7fae65-85d4-40c2-8a80-78ceb6005a77",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "2fd72142-b9f8-4181-b4cd-d718d8e40b58",
+            "id": "7c61484a-c770-4a79-becf-3aed63b4d732",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "330517b4-d07f-43ee-8258-63865d6a102c",
+            "id": "9b92180d-b775-4b1d-bdad-6a782cd2f6ef",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "331a58d3-e107-4a99-86b6-a1704e2a802c",
+            "id": "332f2b10-e8e1-4c9d-b089-7d9c93a1b959",
             "conectado": true,
             "canal": null,
             "estado": null,
@@ -1684,55 +2809,318 @@
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 146071,
+                "bytesRecebidos": 73140
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.058,
+                "bytesEnviados": 72786,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.065,
+                "bytesEnviados": 72756,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.082,
+                "bytesEnviados": 72614,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.024,
+                "bytesEnviados": 72456,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 72406,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 72288,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 71960,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 72268,
+                "bytesRecebidos": 0
+              }
+            ]
           }
         ],
+        "latenciasConvergenciaMs": [
+          1,
+          2,
+          3,
+          4,
+          4,
+          5,
+          6,
+          6,
+          6,
+          4,
+          4,
+          5,
+          6,
+          7,
+          8,
+          8,
+          9,
+          10,
+          9,
+          11,
+          12,
+          12,
+          12,
+          14,
+          16,
+          17,
+          20,
+          15,
+          18,
+          18,
+          18,
+          19,
+          21,
+          27,
+          26,
+          28,
+          9,
+          10,
+          15,
+          16,
+          17,
+          19,
+          24,
+          24,
+          25,
+          17,
+          18,
+          20,
+          20,
+          22,
+          22,
+          31,
+          31,
+          31,
+          15,
+          15,
+          17,
+          21,
+          23,
+          24,
+          27,
+          28,
+          30,
+          14,
+          16,
+          15,
+          20,
+          21,
+          21,
+          30,
+          29,
+          30,
+          18,
+          16,
+          17,
+          24,
+          25,
+          26,
+          34,
+          35,
+          37,
+          18,
+          21,
+          19,
+          26,
+          27,
+          28,
+          37,
+          35,
+          37,
+          18,
+          18,
+          18,
+          28,
+          28,
+          31,
+          35,
+          36,
+          37,
+          17,
+          22,
+          19,
+          25,
+          28,
+          29,
+          32,
+          35,
+          13,
+          15,
+          35,
+          13,
+          20,
+          21,
+          22,
+          28,
+          28,
+          28,
+          13,
+          13,
+          14,
+          22,
+          22,
+          23,
+          6,
+          6,
+          32,
+          12,
+          33,
+          33,
+          22,
+          23,
+          25,
+          7,
+          9,
+          35,
+          16,
+          36,
+          38,
+          28,
+          28,
+          30,
+          8,
+          12,
+          15,
+          42,
+          41,
+          42,
+          3,
+          28,
+          6,
+          10,
+          30,
+          31,
+          41,
+          39,
+          40,
+          21,
+          22,
+          25,
+          5,
+          8,
+          11,
+          38,
+          39,
+          42,
+          8,
+          41,
+          17,
+          42,
+          42,
+          25,
+          63,
+          64,
+          49,
+          70,
+          52,
+          53,
+          66,
+          68,
+          72
+        ],
         "trafego": {
-          "dataChannelEnviados": 504225,
-          "dataChannelRecebidos": 504225,
+          "dataChannelEnviados": 505278,
+          "dataChannelRecebidos": 505278,
           "mensagensDataChannelEnviadas": 1800,
           "mensagensDataChannelRecebidas": 1800,
-          "broadcastChannelEnviados": 56025,
+          "broadcastChannelEnviados": 56142,
           "broadcastChannelRecebidos": 0,
           "mensagensBroadcastRecebidas": 0,
           "sinalizacaoEnviada": 0,
@@ -1741,8 +3129,8 @@
           "mensagensSinalizacaoRecebidas": 0,
           "updatesYjsLocais": 20,
           "updatesYjsRemotos": 180,
-          "bytesYjsLocais": 5520,
-          "bytesYjsRemotos": 49705,
+          "bytesYjsLocais": 5536,
+          "bytesYjsRemotos": 49806,
           "erros": [],
           "errosEnvioDataChannel": []
         }
@@ -1751,68 +3139,68 @@
         "usuario": "u03",
         "conexoes": 9,
         "caracteres": 116736,
-        "bytesEstadoYjs": 118439,
-        "hashTexto": "b0362561402eb6831fdbe93936c1ce9dd119ee2a98659a6a481ded067550180e",
-        "bytesVetorEstadoYjs": 72,
+        "bytesEstadoYjs": 118907,
+        "hashTexto": "a01de7a076fa55d48fc5b59506aa17864e8fa2ae8dd3507f69b96762ce38a953",
+        "bytesVetorEstadoYjs": 70,
         "pares": [
           {
-            "id": "974409cf-a1d7-448d-adcc-f8c91415cb11",
+            "id": "b05f8ba2-8066-49f3-8760-07472683d72c",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "fe6231fa-cd87-4b30-bb57-4799bb7fa005",
+            "id": "08a4e8d3-cfb9-4094-9515-22053d55db92",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "6e59e771-303c-4fa7-97d3-64438f124a91",
+            "id": "fe560417-6bcd-4ce8-95da-a1b05f359f1e",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "bf0f1f30-7177-4e22-90c6-c61b6a4dc44f",
+            "id": "e0f7b40f-af92-4fae-a04c-741fbd9fbbf9",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "bdd67f42-1003-45d1-975a-50ebd1b27f95",
+            "id": "81789e72-555a-418a-a524-7fd1b8637f15",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "8ca6c976-fe42-4a3f-9d82-c3aad5a7adb2",
+            "id": "df7fae65-85d4-40c2-8a80-78ceb6005a77",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "2fd72142-b9f8-4181-b4cd-d718d8e40b58",
+            "id": "7c61484a-c770-4a79-becf-3aed63b4d732",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "330517b4-d07f-43ee-8258-63865d6a102c",
+            "id": "9b92180d-b775-4b1d-bdad-6a782cd2f6ef",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "331a58d3-e107-4a99-86b6-a1704e2a802c",
+            "id": "332f2b10-e8e1-4c9d-b089-7d9c93a1b959",
             "conectado": true,
             "canal": null,
             "estado": null,
@@ -1823,55 +3211,318 @@
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 146066,
+                "bytesRecebidos": 73111
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 146074,
+                "bytesRecebidos": 73194
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.06,
+                "bytesEnviados": 72970,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.082,
+                "bytesEnviados": 72548,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.025,
+                "bytesEnviados": 72760,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 72750,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 72538,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 72292,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 72344,
+                "bytesRecebidos": 0
+              }
+            ]
           }
         ],
+        "latenciasConvergenciaMs": [
+          2,
+          2,
+          2,
+          3,
+          3,
+          4,
+          6,
+          6,
+          6,
+          2,
+          5,
+          6,
+          6,
+          6,
+          6,
+          7,
+          9,
+          8,
+          8,
+          10,
+          10,
+          12,
+          12,
+          15,
+          16,
+          17,
+          20,
+          15,
+          18,
+          18,
+          18,
+          24,
+          25,
+          27,
+          27,
+          28,
+          11,
+          10,
+          15,
+          16,
+          18,
+          18,
+          24,
+          25,
+          27,
+          17,
+          20,
+          18,
+          20,
+          20,
+          21,
+          27,
+          31,
+          31,
+          15,
+          16,
+          15,
+          22,
+          23,
+          23,
+          26,
+          30,
+          30,
+          16,
+          16,
+          15,
+          19,
+          20,
+          20,
+          26,
+          29,
+          30,
+          16,
+          19,
+          17,
+          24,
+          25,
+          26,
+          31,
+          35,
+          37,
+          18,
+          19,
+          24,
+          26,
+          27,
+          28,
+          35,
+          35,
+          37,
+          19,
+          20,
+          22,
+          27,
+          28,
+          29,
+          35,
+          37,
+          38,
+          17,
+          19,
+          24,
+          25,
+          28,
+          28,
+          34,
+          14,
+          13,
+          34,
+          35,
+          14,
+          22,
+          22,
+          23,
+          28,
+          28,
+          29,
+          13,
+          13,
+          13,
+          21,
+          22,
+          23,
+          6,
+          7,
+          11,
+          32,
+          32,
+          33,
+          23,
+          23,
+          25,
+          7,
+          9,
+          35,
+          16,
+          36,
+          37,
+          28,
+          29,
+          30,
+          8,
+          10,
+          18,
+          41,
+          41,
+          42,
+          3,
+          28,
+          30,
+          7,
+          30,
+          11,
+          38,
+          39,
+          39,
+          22,
+          22,
+          24,
+          5,
+          11,
+          11,
+          35,
+          39,
+          47,
+          6,
+          37,
+          17,
+          42,
+          45,
+          27,
+          62,
+          64,
+          49,
+          70,
+          51,
+          51,
+          65,
+          69,
+          72
+        ],
         "trafego": {
-          "dataChannelEnviados": 504225,
-          "dataChannelRecebidos": 504225,
+          "dataChannelEnviados": 505278,
+          "dataChannelRecebidos": 505278,
           "mensagensDataChannelEnviadas": 1800,
           "mensagensDataChannelRecebidas": 1800,
-          "broadcastChannelEnviados": 56025,
+          "broadcastChannelEnviados": 56142,
           "broadcastChannelRecebidos": 0,
           "mensagensBroadcastRecebidas": 0,
           "sinalizacaoEnviada": 0,
@@ -1880,8 +3531,8 @@
           "mensagensSinalizacaoRecebidas": 0,
           "updatesYjsLocais": 20,
           "updatesYjsRemotos": 180,
-          "bytesYjsLocais": 5520,
-          "bytesYjsRemotos": 49705,
+          "bytesYjsLocais": 5536,
+          "bytesYjsRemotos": 49806,
           "erros": [],
           "errosEnvioDataChannel": []
         }
@@ -1890,68 +3541,68 @@
         "usuario": "u04",
         "conexoes": 9,
         "caracteres": 116736,
-        "bytesEstadoYjs": 118439,
-        "hashTexto": "b0362561402eb6831fdbe93936c1ce9dd119ee2a98659a6a481ded067550180e",
-        "bytesVetorEstadoYjs": 72,
+        "bytesEstadoYjs": 118907,
+        "hashTexto": "a01de7a076fa55d48fc5b59506aa17864e8fa2ae8dd3507f69b96762ce38a953",
+        "bytesVetorEstadoYjs": 70,
         "pares": [
           {
-            "id": "fe6231fa-cd87-4b30-bb57-4799bb7fa005",
+            "id": "b05f8ba2-8066-49f3-8760-07472683d72c",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "974409cf-a1d7-448d-adcc-f8c91415cb11",
+            "id": "08a4e8d3-cfb9-4094-9515-22053d55db92",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "e49682dc-db13-489e-86b2-115b07a3d544",
+            "id": "ec5d2c72-d899-49f3-b801-8892f760e234",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "bf0f1f30-7177-4e22-90c6-c61b6a4dc44f",
+            "id": "e0f7b40f-af92-4fae-a04c-741fbd9fbbf9",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "bdd67f42-1003-45d1-975a-50ebd1b27f95",
+            "id": "81789e72-555a-418a-a524-7fd1b8637f15",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "8ca6c976-fe42-4a3f-9d82-c3aad5a7adb2",
+            "id": "df7fae65-85d4-40c2-8a80-78ceb6005a77",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "2fd72142-b9f8-4181-b4cd-d718d8e40b58",
+            "id": "7c61484a-c770-4a79-becf-3aed63b4d732",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "330517b4-d07f-43ee-8258-63865d6a102c",
+            "id": "9b92180d-b775-4b1d-bdad-6a782cd2f6ef",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "331a58d3-e107-4a99-86b6-a1704e2a802c",
+            "id": "332f2b10-e8e1-4c9d-b089-7d9c93a1b959",
             "conectado": true,
             "canal": null,
             "estado": null,
@@ -1962,55 +3613,318 @@
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.042,
+                "bytesEnviados": 146290,
+                "bytesRecebidos": 73199
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.039,
+                "bytesEnviados": 145881,
+                "bytesRecebidos": 73218
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.047,
+                "bytesEnviados": 146281,
+                "bytesRecebidos": 73234
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.086,
+                "bytesEnviados": 72780,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.023,
+                "bytesEnviados": 72726,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 72380,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 72440,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 72262,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 71990,
+                "bytesRecebidos": 0
+              }
+            ]
           }
         ],
+        "latenciasConvergenciaMs": [
+          2,
+          2,
+          2,
+          3,
+          4,
+          4,
+          6,
+          6,
+          6,
+          4,
+          4,
+          5,
+          6,
+          6,
+          6,
+          9,
+          8,
+          10,
+          8,
+          11,
+          12,
+          13,
+          12,
+          14,
+          15,
+          16,
+          20,
+          17,
+          18,
+          19,
+          19,
+          20,
+          24,
+          27,
+          28,
+          11,
+          30,
+          11,
+          14,
+          16,
+          17,
+          20,
+          23,
+          23,
+          28,
+          20,
+          18,
+          19,
+          20,
+          21,
+          22,
+          30,
+          30,
+          14,
+          31,
+          16,
+          18,
+          21,
+          22,
+          26,
+          27,
+          26,
+          30,
+          16,
+          14,
+          17,
+          19,
+          21,
+          21,
+          29,
+          30,
+          30,
+          15,
+          16,
+          19,
+          23,
+          24,
+          27,
+          33,
+          34,
+          36,
+          17,
+          17,
+          24,
+          25,
+          28,
+          28,
+          35,
+          36,
+          18,
+          37,
+          17,
+          22,
+          26,
+          29,
+          29,
+          35,
+          37,
+          38,
+          21,
+          19,
+          18,
+          26,
+          28,
+          29,
+          12,
+          35,
+          33,
+          12,
+          16,
+          36,
+          20,
+          21,
+          22,
+          28,
+          28,
+          29,
+          13,
+          12,
+          15,
+          22,
+          23,
+          24,
+          5,
+          7,
+          32,
+          32,
+          13,
+          33,
+          22,
+          23,
+          25,
+          7,
+          9,
+          36,
+          38,
+          17,
+          38,
+          28,
+          28,
+          8,
+          31,
+          9,
+          17,
+          41,
+          41,
+          42,
+          3,
+          5,
+          29,
+          30,
+          30,
+          11,
+          39,
+          41,
+          41,
+          22,
+          24,
+          25,
+          5,
+          9,
+          8,
+          34,
+          38,
+          47,
+          8,
+          14,
+          41,
+          42,
+          43,
+          27,
+          63,
+          63,
+          70,
+          51,
+          54,
+          54,
+          67,
+          68,
+          73
+        ],
         "trafego": {
-          "dataChannelEnviados": 504225,
-          "dataChannelRecebidos": 504225,
+          "dataChannelEnviados": 505278,
+          "dataChannelRecebidos": 505278,
           "mensagensDataChannelEnviadas": 1800,
           "mensagensDataChannelRecebidas": 1800,
-          "broadcastChannelEnviados": 56025,
+          "broadcastChannelEnviados": 56142,
           "broadcastChannelRecebidos": 0,
           "mensagensBroadcastRecebidas": 0,
           "sinalizacaoEnviada": 0,
@@ -2019,8 +3933,8 @@
           "mensagensSinalizacaoRecebidas": 0,
           "updatesYjsLocais": 20,
           "updatesYjsRemotos": 180,
-          "bytesYjsLocais": 5520,
-          "bytesYjsRemotos": 49705,
+          "bytesYjsLocais": 5536,
+          "bytesYjsRemotos": 49806,
           "erros": [],
           "errosEnvioDataChannel": []
         }
@@ -2029,68 +3943,68 @@
         "usuario": "u05",
         "conexoes": 9,
         "caracteres": 116736,
-        "bytesEstadoYjs": 118439,
-        "hashTexto": "b0362561402eb6831fdbe93936c1ce9dd119ee2a98659a6a481ded067550180e",
-        "bytesVetorEstadoYjs": 72,
+        "bytesEstadoYjs": 118907,
+        "hashTexto": "a01de7a076fa55d48fc5b59506aa17864e8fa2ae8dd3507f69b96762ce38a953",
+        "bytesVetorEstadoYjs": 70,
         "pares": [
           {
-            "id": "fe6231fa-cd87-4b30-bb57-4799bb7fa005",
+            "id": "ec5d2c72-d899-49f3-b801-8892f760e234",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "974409cf-a1d7-448d-adcc-f8c91415cb11",
+            "id": "08a4e8d3-cfb9-4094-9515-22053d55db92",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "e49682dc-db13-489e-86b2-115b07a3d544",
+            "id": "b05f8ba2-8066-49f3-8760-07472683d72c",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "6e59e771-303c-4fa7-97d3-64438f124a91",
+            "id": "fe560417-6bcd-4ce8-95da-a1b05f359f1e",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "bdd67f42-1003-45d1-975a-50ebd1b27f95",
+            "id": "81789e72-555a-418a-a524-7fd1b8637f15",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "8ca6c976-fe42-4a3f-9d82-c3aad5a7adb2",
+            "id": "df7fae65-85d4-40c2-8a80-78ceb6005a77",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "2fd72142-b9f8-4181-b4cd-d718d8e40b58",
+            "id": "7c61484a-c770-4a79-becf-3aed63b4d732",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "330517b4-d07f-43ee-8258-63865d6a102c",
+            "id": "9b92180d-b775-4b1d-bdad-6a782cd2f6ef",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "331a58d3-e107-4a99-86b6-a1704e2a802c",
+            "id": "332f2b10-e8e1-4c9d-b089-7d9c93a1b959",
             "conectado": true,
             "canal": null,
             "estado": null,
@@ -2101,55 +4015,318 @@
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.059,
+                "bytesEnviados": 146477,
+                "bytesRecebidos": 73271
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.057,
+                "bytesEnviados": 146407,
+                "bytesRecebidos": 73275
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.058,
+                "bytesEnviados": 146476,
+                "bytesRecebidos": 73340
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.058,
+                "bytesEnviados": 146472,
+                "bytesRecebidos": 73256
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.02,
+                "bytesEnviados": 72670,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 72320,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 72344,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 72222,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 72198,
+                "bytesRecebidos": 0
+              }
+            ]
           }
         ],
+        "latenciasConvergenciaMs": [
+          2,
+          2,
+          3,
+          4,
+          4,
+          5,
+          6,
+          6,
+          6,
+          4,
+          4,
+          7,
+          6,
+          8,
+          8,
+          8,
+          9,
+          9,
+          8,
+          11,
+          14,
+          14,
+          14,
+          17,
+          16,
+          17,
+          17,
+          17,
+          19,
+          20,
+          20,
+          21,
+          26,
+          27,
+          27,
+          9,
+          28,
+          12,
+          17,
+          16,
+          19,
+          23,
+          23,
+          27,
+          28,
+          17,
+          18,
+          18,
+          20,
+          20,
+          29,
+          30,
+          30,
+          31,
+          15,
+          16,
+          16,
+          22,
+          23,
+          26,
+          28,
+          30,
+          33,
+          17,
+          16,
+          15,
+          19,
+          21,
+          29,
+          27,
+          29,
+          30,
+          16,
+          19,
+          17,
+          24,
+          26,
+          33,
+          33,
+          36,
+          36,
+          18,
+          18,
+          21,
+          27,
+          28,
+          35,
+          37,
+          36,
+          18,
+          37,
+          24,
+          23,
+          28,
+          29,
+          37,
+          36,
+          39,
+          21,
+          39,
+          19,
+          18,
+          28,
+          30,
+          34,
+          33,
+          13,
+          34,
+          15,
+          36,
+          14,
+          20,
+          22,
+          28,
+          30,
+          30,
+          30,
+          11,
+          15,
+          14,
+          22,
+          22,
+          6,
+          8,
+          33,
+          12,
+          32,
+          32,
+          33,
+          22,
+          25,
+          8,
+          9,
+          14,
+          36,
+          38,
+          36,
+          39,
+          28,
+          7,
+          31,
+          9,
+          16,
+          39,
+          42,
+          41,
+          2,
+          43,
+          29,
+          10,
+          7,
+          31,
+          38,
+          39,
+          38,
+          41,
+          22,
+          25,
+          5,
+          9,
+          8,
+          36,
+          35,
+          39,
+          47,
+          6,
+          41,
+          17,
+          23,
+          44,
+          61,
+          62,
+          64,
+          68,
+          49,
+          49,
+          70,
+          69,
+          69,
+          73
+        ],
         "trafego": {
-          "dataChannelEnviados": 504225,
-          "dataChannelRecebidos": 504225,
+          "dataChannelEnviados": 505278,
+          "dataChannelRecebidos": 505278,
           "mensagensDataChannelEnviadas": 1800,
           "mensagensDataChannelRecebidas": 1800,
-          "broadcastChannelEnviados": 56025,
+          "broadcastChannelEnviados": 56142,
           "broadcastChannelRecebidos": 0,
           "mensagensBroadcastRecebidas": 0,
           "sinalizacaoEnviada": 0,
@@ -2158,8 +4335,8 @@
           "mensagensSinalizacaoRecebidas": 0,
           "updatesYjsLocais": 20,
           "updatesYjsRemotos": 180,
-          "bytesYjsLocais": 5520,
-          "bytesYjsRemotos": 49705,
+          "bytesYjsLocais": 5516,
+          "bytesYjsRemotos": 49826,
           "erros": [],
           "errosEnvioDataChannel": []
         }
@@ -2168,68 +4345,68 @@
         "usuario": "u06",
         "conexoes": 9,
         "caracteres": 116736,
-        "bytesEstadoYjs": 118439,
-        "hashTexto": "b0362561402eb6831fdbe93936c1ce9dd119ee2a98659a6a481ded067550180e",
-        "bytesVetorEstadoYjs": 72,
+        "bytesEstadoYjs": 118907,
+        "hashTexto": "a01de7a076fa55d48fc5b59506aa17864e8fa2ae8dd3507f69b96762ce38a953",
+        "bytesVetorEstadoYjs": 70,
         "pares": [
           {
-            "id": "974409cf-a1d7-448d-adcc-f8c91415cb11",
+            "id": "b05f8ba2-8066-49f3-8760-07472683d72c",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "e49682dc-db13-489e-86b2-115b07a3d544",
+            "id": "08a4e8d3-cfb9-4094-9515-22053d55db92",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "fe6231fa-cd87-4b30-bb57-4799bb7fa005",
+            "id": "fe560417-6bcd-4ce8-95da-a1b05f359f1e",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "6e59e771-303c-4fa7-97d3-64438f124a91",
+            "id": "ec5d2c72-d899-49f3-b801-8892f760e234",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "bf0f1f30-7177-4e22-90c6-c61b6a4dc44f",
+            "id": "e0f7b40f-af92-4fae-a04c-741fbd9fbbf9",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "8ca6c976-fe42-4a3f-9d82-c3aad5a7adb2",
+            "id": "df7fae65-85d4-40c2-8a80-78ceb6005a77",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "2fd72142-b9f8-4181-b4cd-d718d8e40b58",
+            "id": "7c61484a-c770-4a79-becf-3aed63b4d732",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "330517b4-d07f-43ee-8258-63865d6a102c",
+            "id": "9b92180d-b775-4b1d-bdad-6a782cd2f6ef",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "331a58d3-e107-4a99-86b6-a1704e2a802c",
+            "id": "332f2b10-e8e1-4c9d-b089-7d9c93a1b959",
             "conectado": true,
             "canal": null,
             "estado": null,
@@ -2240,55 +4417,318 @@
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.063,
+                "bytesEnviados": 146363,
+                "bytesRecebidos": 73329
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.062,
+                "bytesEnviados": 144232,
+                "bytesRecebidos": 4506
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.063,
+                "bytesEnviados": 146600,
+                "bytesRecebidos": 73329
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.063,
+                "bytesEnviados": 144554,
+                "bytesRecebidos": 4558
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.045,
+                "bytesEnviados": 144617,
+                "bytesRecebidos": 4542
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 72430,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 72542,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 72596,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 72276,
+                "bytesRecebidos": 0
+              }
+            ]
           }
         ],
+        "latenciasConvergenciaMs": [
+          2,
+          2,
+          2,
+          5,
+          4,
+          5,
+          6,
+          6,
+          7,
+          6,
+          6,
+          7,
+          6,
+          8,
+          8,
+          9,
+          10,
+          11,
+          8,
+          12,
+          13,
+          14,
+          16,
+          16,
+          17,
+          17,
+          19,
+          17,
+          17,
+          20,
+          21,
+          25,
+          25,
+          26,
+          7,
+          31,
+          30,
+          12,
+          15,
+          15,
+          20,
+          23,
+          24,
+          27,
+          28,
+          18,
+          17,
+          19,
+          20,
+          22,
+          29,
+          29,
+          30,
+          30,
+          13,
+          16,
+          18,
+          23,
+          25,
+          26,
+          29,
+          30,
+          33,
+          14,
+          17,
+          17,
+          22,
+          23,
+          28,
+          29,
+          27,
+          29,
+          16,
+          17,
+          20,
+          27,
+          28,
+          33,
+          33,
+          36,
+          36,
+          17,
+          21,
+          20,
+          27,
+          28,
+          34,
+          35,
+          36,
+          18,
+          36,
+          16,
+          20,
+          27,
+          30,
+          36,
+          35,
+          39,
+          21,
+          39,
+          18,
+          20,
+          25,
+          27,
+          34,
+          33,
+          12,
+          34,
+          15,
+          36,
+          14,
+          21,
+          22,
+          28,
+          29,
+          30,
+          30,
+          12,
+          15,
+          14,
+          21,
+          24,
+          7,
+          7,
+          30,
+          33,
+          12,
+          33,
+          34,
+          23,
+          23,
+          9,
+          10,
+          14,
+          36,
+          38,
+          36,
+          39,
+          29,
+          30,
+          10,
+          9,
+          16,
+          39,
+          42,
+          42,
+          43,
+          4,
+          5,
+          29,
+          29,
+          10,
+          38,
+          41,
+          39,
+          21,
+          41,
+          25,
+          6,
+          9,
+          8,
+          35,
+          40,
+          43,
+          45,
+          10,
+          12,
+          40,
+          23,
+          45,
+          61,
+          62,
+          67,
+          69,
+          51,
+          51,
+          69,
+          70,
+          70,
+          73
+        ],
         "trafego": {
-          "dataChannelEnviados": 504225,
-          "dataChannelRecebidos": 504225,
+          "dataChannelEnviados": 505278,
+          "dataChannelRecebidos": 505278,
           "mensagensDataChannelEnviadas": 1800,
           "mensagensDataChannelRecebidas": 1800,
-          "broadcastChannelEnviados": 56025,
+          "broadcastChannelEnviados": 56142,
           "broadcastChannelRecebidos": 0,
           "mensagensBroadcastRecebidas": 0,
           "sinalizacaoEnviada": 0,
@@ -2297,8 +4737,8 @@
           "mensagensSinalizacaoRecebidas": 0,
           "updatesYjsLocais": 20,
           "updatesYjsRemotos": 180,
-          "bytesYjsLocais": 5520,
-          "bytesYjsRemotos": 49705,
+          "bytesYjsLocais": 5536,
+          "bytesYjsRemotos": 49806,
           "erros": [],
           "errosEnvioDataChannel": []
         }
@@ -2307,68 +4747,68 @@
         "usuario": "u07",
         "conexoes": 9,
         "caracteres": 116736,
-        "bytesEstadoYjs": 118439,
-        "hashTexto": "b0362561402eb6831fdbe93936c1ce9dd119ee2a98659a6a481ded067550180e",
-        "bytesVetorEstadoYjs": 72,
+        "bytesEstadoYjs": 118907,
+        "hashTexto": "a01de7a076fa55d48fc5b59506aa17864e8fa2ae8dd3507f69b96762ce38a953",
+        "bytesVetorEstadoYjs": 70,
         "pares": [
           {
-            "id": "6e59e771-303c-4fa7-97d3-64438f124a91",
+            "id": "fe560417-6bcd-4ce8-95da-a1b05f359f1e",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "bf0f1f30-7177-4e22-90c6-c61b6a4dc44f",
+            "id": "e0f7b40f-af92-4fae-a04c-741fbd9fbbf9",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "e49682dc-db13-489e-86b2-115b07a3d544",
+            "id": "08a4e8d3-cfb9-4094-9515-22053d55db92",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "974409cf-a1d7-448d-adcc-f8c91415cb11",
+            "id": "b05f8ba2-8066-49f3-8760-07472683d72c",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "bdd67f42-1003-45d1-975a-50ebd1b27f95",
+            "id": "ec5d2c72-d899-49f3-b801-8892f760e234",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "fe6231fa-cd87-4b30-bb57-4799bb7fa005",
+            "id": "81789e72-555a-418a-a524-7fd1b8637f15",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "2fd72142-b9f8-4181-b4cd-d718d8e40b58",
+            "id": "7c61484a-c770-4a79-becf-3aed63b4d732",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "330517b4-d07f-43ee-8258-63865d6a102c",
+            "id": "9b92180d-b775-4b1d-bdad-6a782cd2f6ef",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "331a58d3-e107-4a99-86b6-a1704e2a802c",
+            "id": "332f2b10-e8e1-4c9d-b089-7d9c93a1b959",
             "conectado": true,
             "canal": null,
             "estado": null,
@@ -2379,55 +4819,318 @@
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.082,
+                "bytesEnviados": 146299,
+                "bytesRecebidos": 73385
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.074,
+                "bytesEnviados": 146639,
+                "bytesRecebidos": 73367
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.083,
+                "bytesEnviados": 146700,
+                "bytesRecebidos": 73402
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.083,
+                "bytesEnviados": 146771,
+                "bytesRecebidos": 73401
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.083,
+                "bytesEnviados": 146739,
+                "bytesRecebidos": 73400
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.073,
+                "bytesEnviados": 146059,
+                "bytesRecebidos": 73383
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 72658,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 72084,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 72436,
+                "bytesRecebidos": 0
+              }
+            ]
           }
         ],
+        "latenciasConvergenciaMs": [
+          2,
+          3,
+          4,
+          4,
+          4,
+          4,
+          5,
+          7,
+          7,
+          2,
+          6,
+          6,
+          6,
+          9,
+          9,
+          10,
+          10,
+          11,
+          10,
+          13,
+          12,
+          14,
+          14,
+          17,
+          17,
+          18,
+          20,
+          15,
+          18,
+          18,
+          24,
+          23,
+          25,
+          28,
+          28,
+          31,
+          11,
+          11,
+          13,
+          19,
+          21,
+          26,
+          26,
+          26,
+          26,
+          16,
+          17,
+          21,
+          20,
+          22,
+          29,
+          30,
+          30,
+          32,
+          16,
+          17,
+          16,
+          21,
+          24,
+          25,
+          29,
+          30,
+          33,
+          16,
+          15,
+          14,
+          21,
+          22,
+          28,
+          27,
+          30,
+          29,
+          15,
+          19,
+          17,
+          25,
+          26,
+          34,
+          35,
+          36,
+          17,
+          17,
+          38,
+          24,
+          28,
+          28,
+          35,
+          35,
+          36,
+          36,
+          20,
+          18,
+          22,
+          30,
+          32,
+          37,
+          36,
+          39,
+          39,
+          18,
+          18,
+          23,
+          25,
+          30,
+          34,
+          12,
+          33,
+          14,
+          35,
+          36,
+          14,
+          21,
+          22,
+          28,
+          29,
+          30,
+          30,
+          11,
+          13,
+          12,
+          23,
+          24,
+          6,
+          8,
+          33,
+          11,
+          33,
+          33,
+          34,
+          23,
+          26,
+          8,
+          10,
+          35,
+          16,
+          37,
+          40,
+          39,
+          8,
+          30,
+          31,
+          9,
+          16,
+          43,
+          42,
+          42,
+          2,
+          43,
+          5,
+          29,
+          30,
+          10,
+          38,
+          39,
+          38,
+          39,
+          23,
+          26,
+          4,
+          8,
+          13,
+          34,
+          38,
+          43,
+          45,
+          6,
+          14,
+          40,
+          44,
+          27,
+          61,
+          66,
+          67,
+          51,
+          72,
+          53,
+          67,
+          69,
+          69,
+          72
+        ],
         "trafego": {
-          "dataChannelEnviados": 504225,
-          "dataChannelRecebidos": 504225,
+          "dataChannelEnviados": 505278,
+          "dataChannelRecebidos": 505278,
           "mensagensDataChannelEnviadas": 1800,
           "mensagensDataChannelRecebidas": 1800,
-          "broadcastChannelEnviados": 56025,
+          "broadcastChannelEnviados": 56142,
           "broadcastChannelRecebidos": 0,
           "mensagensBroadcastRecebidas": 0,
           "sinalizacaoEnviada": 0,
@@ -2436,8 +5139,8 @@
           "mensagensSinalizacaoRecebidas": 0,
           "updatesYjsLocais": 20,
           "updatesYjsRemotos": 180,
-          "bytesYjsLocais": 5520,
-          "bytesYjsRemotos": 49705,
+          "bytesYjsLocais": 5536,
+          "bytesYjsRemotos": 49806,
           "erros": [],
           "errosEnvioDataChannel": []
         }
@@ -2446,68 +5149,68 @@
         "usuario": "u08",
         "conexoes": 9,
         "caracteres": 116736,
-        "bytesEstadoYjs": 118439,
-        "hashTexto": "b0362561402eb6831fdbe93936c1ce9dd119ee2a98659a6a481ded067550180e",
-        "bytesVetorEstadoYjs": 72,
+        "bytesEstadoYjs": 118907,
+        "hashTexto": "a01de7a076fa55d48fc5b59506aa17864e8fa2ae8dd3507f69b96762ce38a953",
+        "bytesVetorEstadoYjs": 70,
         "pares": [
           {
-            "id": "fe6231fa-cd87-4b30-bb57-4799bb7fa005",
+            "id": "08a4e8d3-cfb9-4094-9515-22053d55db92",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "bf0f1f30-7177-4e22-90c6-c61b6a4dc44f",
+            "id": "b05f8ba2-8066-49f3-8760-07472683d72c",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "bdd67f42-1003-45d1-975a-50ebd1b27f95",
+            "id": "e0f7b40f-af92-4fae-a04c-741fbd9fbbf9",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "e49682dc-db13-489e-86b2-115b07a3d544",
+            "id": "81789e72-555a-418a-a524-7fd1b8637f15",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "974409cf-a1d7-448d-adcc-f8c91415cb11",
+            "id": "fe560417-6bcd-4ce8-95da-a1b05f359f1e",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "6e59e771-303c-4fa7-97d3-64438f124a91",
+            "id": "ec5d2c72-d899-49f3-b801-8892f760e234",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "8ca6c976-fe42-4a3f-9d82-c3aad5a7adb2",
+            "id": "df7fae65-85d4-40c2-8a80-78ceb6005a77",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "330517b4-d07f-43ee-8258-63865d6a102c",
+            "id": "9b92180d-b775-4b1d-bdad-6a782cd2f6ef",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "331a58d3-e107-4a99-86b6-a1704e2a802c",
+            "id": "332f2b10-e8e1-4c9d-b089-7d9c93a1b959",
             "conectado": true,
             "canal": null,
             "estado": null,
@@ -2518,55 +5221,318 @@
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 146591,
+                "bytesRecebidos": 73439
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 146223,
+                "bytesRecebidos": 73440
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 146247,
+                "bytesRecebidos": 73439
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 146289,
+                "bytesRecebidos": 73473
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 146108,
+                "bytesRecebidos": 73441
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 146109,
+                "bytesRecebidos": 73441
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 146212,
+                "bytesRecebidos": 73475
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 72262,
+                "bytesRecebidos": 0
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 72516,
+                "bytesRecebidos": 0
+              }
+            ]
           }
         ],
+        "latenciasConvergenciaMs": [
+          3,
+          3,
+          3,
+          4,
+          4,
+          5,
+          6,
+          6,
+          6,
+          2,
+          6,
+          8,
+          8,
+          10,
+          10,
+          10,
+          10,
+          11,
+          10,
+          14,
+          14,
+          16,
+          15,
+          17,
+          19,
+          18,
+          20,
+          21,
+          21,
+          21,
+          24,
+          25,
+          25,
+          30,
+          31,
+          30,
+          10,
+          15,
+          18,
+          19,
+          21,
+          26,
+          25,
+          26,
+          26,
+          19,
+          19,
+          21,
+          21,
+          23,
+          29,
+          32,
+          32,
+          32,
+          18,
+          18,
+          21,
+          22,
+          25,
+          28,
+          28,
+          30,
+          31,
+          15,
+          17,
+          22,
+          22,
+          23,
+          28,
+          29,
+          29,
+          32,
+          15,
+          17,
+          25,
+          26,
+          27,
+          34,
+          35,
+          35,
+          18,
+          39,
+          20,
+          27,
+          27,
+          30,
+          35,
+          36,
+          36,
+          36,
+          23,
+          21,
+          27,
+          30,
+          32,
+          36,
+          38,
+          38,
+          38,
+          19,
+          19,
+          25,
+          29,
+          29,
+          35,
+          13,
+          36,
+          34,
+          13,
+          36,
+          21,
+          23,
+          23,
+          28,
+          29,
+          29,
+          30,
+          11,
+          13,
+          21,
+          23,
+          24,
+          7,
+          33,
+          9,
+          33,
+          34,
+          34,
+          23,
+          24,
+          26,
+          7,
+          12,
+          37,
+          39,
+          38,
+          39,
+          29,
+          8,
+          30,
+          31,
+          10,
+          41,
+          44,
+          42,
+          43,
+          3,
+          6,
+          30,
+          32,
+          32,
+          41,
+          40,
+          41,
+          41,
+          23,
+          23,
+          26,
+          6,
+          11,
+          37,
+          40,
+          43,
+          45,
+          10,
+          14,
+          40,
+          43,
+          47,
+          65,
+          65,
+          67,
+          51,
+          72,
+          53,
+          55,
+          67,
+          69,
+          67,
+          72
+        ],
         "trafego": {
-          "dataChannelEnviados": 504225,
-          "dataChannelRecebidos": 504225,
+          "dataChannelEnviados": 505278,
+          "dataChannelRecebidos": 505278,
           "mensagensDataChannelEnviadas": 1800,
           "mensagensDataChannelRecebidas": 1800,
-          "broadcastChannelEnviados": 56025,
+          "broadcastChannelEnviados": 56142,
           "broadcastChannelRecebidos": 0,
           "mensagensBroadcastRecebidas": 0,
           "sinalizacaoEnviada": 0,
@@ -2575,8 +5541,8 @@
           "mensagensSinalizacaoRecebidas": 0,
           "updatesYjsLocais": 20,
           "updatesYjsRemotos": 180,
-          "bytesYjsLocais": 5520,
-          "bytesYjsRemotos": 49705,
+          "bytesYjsLocais": 5514,
+          "bytesYjsRemotos": 49828,
           "erros": [],
           "errosEnvioDataChannel": []
         }
@@ -2585,68 +5551,68 @@
         "usuario": "u09",
         "conexoes": 9,
         "caracteres": 116736,
-        "bytesEstadoYjs": 118439,
-        "hashTexto": "b0362561402eb6831fdbe93936c1ce9dd119ee2a98659a6a481ded067550180e",
-        "bytesVetorEstadoYjs": 72,
+        "bytesEstadoYjs": 118907,
+        "hashTexto": "a01de7a076fa55d48fc5b59506aa17864e8fa2ae8dd3507f69b96762ce38a953",
+        "bytesVetorEstadoYjs": 70,
         "pares": [
           {
-            "id": "fe6231fa-cd87-4b30-bb57-4799bb7fa005",
+            "id": "08a4e8d3-cfb9-4094-9515-22053d55db92",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "bf0f1f30-7177-4e22-90c6-c61b6a4dc44f",
+            "id": "ec5d2c72-d899-49f3-b801-8892f760e234",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "e49682dc-db13-489e-86b2-115b07a3d544",
+            "id": "e0f7b40f-af92-4fae-a04c-741fbd9fbbf9",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "6e59e771-303c-4fa7-97d3-64438f124a91",
+            "id": "b05f8ba2-8066-49f3-8760-07472683d72c",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "8ca6c976-fe42-4a3f-9d82-c3aad5a7adb2",
+            "id": "df7fae65-85d4-40c2-8a80-78ceb6005a77",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "bdd67f42-1003-45d1-975a-50ebd1b27f95",
+            "id": "fe560417-6bcd-4ce8-95da-a1b05f359f1e",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "974409cf-a1d7-448d-adcc-f8c91415cb11",
+            "id": "7c61484a-c770-4a79-becf-3aed63b4d732",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "2fd72142-b9f8-4181-b4cd-d718d8e40b58",
+            "id": "81789e72-555a-418a-a524-7fd1b8637f15",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "331a58d3-e107-4a99-86b6-a1704e2a802c",
+            "id": "332f2b10-e8e1-4c9d-b089-7d9c93a1b959",
             "conectado": true,
             "canal": null,
             "estado": null,
@@ -2657,55 +5623,318 @@
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 146357,
+                "bytesRecebidos": 73495
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 146632,
+                "bytesRecebidos": 73478
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 146458,
+                "bytesRecebidos": 73480
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 146814,
+                "bytesRecebidos": 73562
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 146743,
+                "bytesRecebidos": 73514
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 146093,
+                "bytesRecebidos": 73495
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 146134,
+                "bytesRecebidos": 73498
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 146225,
+                "bytesRecebidos": 73497
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.002,
+                "bytesEnviados": 72670,
+                "bytesRecebidos": 0
+              }
+            ]
           }
         ],
+        "latenciasConvergenciaMs": [
+          2,
+          3,
+          3,
+          3,
+          5,
+          4,
+          5,
+          6,
+          6,
+          4,
+          7,
+          8,
+          9,
+          9,
+          10,
+          10,
+          12,
+          11,
+          12,
+          14,
+          14,
+          15,
+          14,
+          19,
+          19,
+          20,
+          20,
+          17,
+          20,
+          22,
+          24,
+          23,
+          29,
+          29,
+          30,
+          11,
+          30,
+          15,
+          17,
+          18,
+          20,
+          26,
+          25,
+          26,
+          26,
+          19,
+          21,
+          19,
+          21,
+          23,
+          28,
+          32,
+          32,
+          32,
+          16,
+          18,
+          22,
+          22,
+          26,
+          28,
+          28,
+          30,
+          31,
+          16,
+          15,
+          21,
+          22,
+          23,
+          28,
+          32,
+          30,
+          32,
+          19,
+          19,
+          26,
+          26,
+          26,
+          34,
+          34,
+          35,
+          18,
+          38,
+          22,
+          27,
+          27,
+          28,
+          35,
+          36,
+          38,
+          40,
+          21,
+          21,
+          27,
+          29,
+          32,
+          36,
+          38,
+          38,
+          38,
+          23,
+          19,
+          27,
+          28,
+          30,
+          35,
+          36,
+          34,
+          13,
+          17,
+          36,
+          22,
+          22,
+          23,
+          29,
+          29,
+          29,
+          31,
+          13,
+          13,
+          23,
+          23,
+          24,
+          33,
+          9,
+          13,
+          33,
+          33,
+          34,
+          25,
+          24,
+          26,
+          12,
+          16,
+          37,
+          37,
+          38,
+          39,
+          29,
+          30,
+          31,
+          10,
+          16,
+          41,
+          44,
+          42,
+          43,
+          6,
+          30,
+          11,
+          32,
+          32,
+          39,
+          41,
+          43,
+          41,
+          23,
+          23,
+          25,
+          11,
+          13,
+          38,
+          37,
+          42,
+          49,
+          14,
+          43,
+          44,
+          47,
+          27,
+          65,
+          65,
+          65,
+          49,
+          72,
+          53,
+          55,
+          67,
+          67,
+          68,
+          73
+        ],
         "trafego": {
-          "dataChannelEnviados": 504225,
-          "dataChannelRecebidos": 504225,
+          "dataChannelEnviados": 505278,
+          "dataChannelRecebidos": 505278,
           "mensagensDataChannelEnviadas": 1800,
           "mensagensDataChannelRecebidas": 1800,
-          "broadcastChannelEnviados": 56025,
+          "broadcastChannelEnviados": 56142,
           "broadcastChannelRecebidos": 0,
           "mensagensBroadcastRecebidas": 0,
           "sinalizacaoEnviada": 0,
@@ -2714,8 +5943,8 @@
           "mensagensSinalizacaoRecebidas": 0,
           "updatesYjsLocais": 20,
           "updatesYjsRemotos": 180,
-          "bytesYjsLocais": 5520,
-          "bytesYjsRemotos": 49705,
+          "bytesYjsLocais": 5536,
+          "bytesYjsRemotos": 49806,
           "erros": [],
           "errosEnvioDataChannel": []
         }
@@ -2724,68 +5953,68 @@
         "usuario": "u10",
         "conexoes": 9,
         "caracteres": 116736,
-        "bytesEstadoYjs": 118439,
-        "hashTexto": "b0362561402eb6831fdbe93936c1ce9dd119ee2a98659a6a481ded067550180e",
-        "bytesVetorEstadoYjs": 72,
+        "bytesEstadoYjs": 118907,
+        "hashTexto": "a01de7a076fa55d48fc5b59506aa17864e8fa2ae8dd3507f69b96762ce38a953",
+        "bytesVetorEstadoYjs": 70,
         "pares": [
           {
-            "id": "bdd67f42-1003-45d1-975a-50ebd1b27f95",
+            "id": "fe560417-6bcd-4ce8-95da-a1b05f359f1e",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "fe6231fa-cd87-4b30-bb57-4799bb7fa005",
+            "id": "81789e72-555a-418a-a524-7fd1b8637f15",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "e49682dc-db13-489e-86b2-115b07a3d544",
+            "id": "df7fae65-85d4-40c2-8a80-78ceb6005a77",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "8ca6c976-fe42-4a3f-9d82-c3aad5a7adb2",
+            "id": "b05f8ba2-8066-49f3-8760-07472683d72c",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "974409cf-a1d7-448d-adcc-f8c91415cb11",
+            "id": "ec5d2c72-d899-49f3-b801-8892f760e234",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "2fd72142-b9f8-4181-b4cd-d718d8e40b58",
+            "id": "e0f7b40f-af92-4fae-a04c-741fbd9fbbf9",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "6e59e771-303c-4fa7-97d3-64438f124a91",
+            "id": "08a4e8d3-cfb9-4094-9515-22053d55db92",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "330517b4-d07f-43ee-8258-63865d6a102c",
+            "id": "7c61484a-c770-4a79-becf-3aed63b4d732",
             "conectado": true,
             "canal": null,
             "estado": null,
             "ice": null
           },
           {
-            "id": "bf0f1f30-7177-4e22-90c6-c61b6a4dc44f",
+            "id": "9b92180d-b775-4b1d-bdad-6a782cd2f6ef",
             "conectado": true,
             "canal": null,
             "estado": null,
@@ -2796,55 +6025,318 @@
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 146528,
+                "bytesRecebidos": 73442
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 146464,
+                "bytesRecebidos": 73409
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 146670,
+                "bytesRecebidos": 73440
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 146696,
+                "bytesRecebidos": 73426
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 146708,
+                "bytesRecebidos": 73441
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 147019,
+                "bytesRecebidos": 73442
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 146475,
+                "bytesRecebidos": 73442
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 146039,
+                "bytesRecebidos": 73426
+              }
+            ]
           },
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 146123,
+                "bytesRecebidos": 73425
+              }
+            ]
           }
         ],
+        "latenciasConvergenciaMs": [
+          2,
+          2,
+          2,
+          3,
+          4,
+          4,
+          6,
+          7,
+          7,
+          6,
+          7,
+          8,
+          8,
+          8,
+          9,
+          8,
+          8,
+          10,
+          14,
+          15,
+          15,
+          16,
+          19,
+          19,
+          19,
+          20,
+          20,
+          17,
+          20,
+          21,
+          20,
+          22,
+          29,
+          29,
+          30,
+          11,
+          32,
+          12,
+          18,
+          18,
+          20,
+          24,
+          24,
+          28,
+          29,
+          20,
+          19,
+          21,
+          22,
+          23,
+          32,
+          32,
+          32,
+          32,
+          16,
+          17,
+          24,
+          24,
+          27,
+          28,
+          28,
+          31,
+          31,
+          16,
+          18,
+          20,
+          22,
+          23,
+          30,
+          32,
+          30,
+          32,
+          17,
+          22,
+          26,
+          27,
+          29,
+          34,
+          34,
+          35,
+          37,
+          20,
+          22,
+          27,
+          28,
+          29,
+          36,
+          38,
+          39,
+          20,
+          40,
+          22,
+          30,
+          31,
+          32,
+          36,
+          38,
+          38,
+          39,
+          24,
+          20,
+          27,
+          29,
+          30,
+          36,
+          35,
+          14,
+          35,
+          17,
+          37,
+          21,
+          22,
+          23,
+          29,
+          29,
+          30,
+          31,
+          13,
+          14,
+          23,
+          24,
+          24,
+          7,
+          33,
+          11,
+          32,
+          33,
+          34,
+          25,
+          24,
+          27,
+          8,
+          17,
+          37,
+          39,
+          38,
+          39,
+          29,
+          30,
+          9,
+          32,
+          17,
+          41,
+          44,
+          42,
+          43,
+          4,
+          29,
+          10,
+          31,
+          32,
+          40,
+          43,
+          41,
+          42,
+          23,
+          25,
+          25,
+          6,
+          11,
+          35,
+          38,
+          41,
+          50,
+          8,
+          43,
+          44,
+          44,
+          27,
+          66,
+          64,
+          66,
+          70,
+          53,
+          53,
+          55,
+          67,
+          68,
+          70,
+          74
+        ],
         "trafego": {
-          "dataChannelEnviados": 504225,
-          "dataChannelRecebidos": 504225,
+          "dataChannelEnviados": 505278,
+          "dataChannelRecebidos": 505278,
           "mensagensDataChannelEnviadas": 1800,
           "mensagensDataChannelRecebidas": 1800,
-          "broadcastChannelEnviados": 56025,
+          "broadcastChannelEnviados": 56142,
           "broadcastChannelRecebidos": 0,
           "mensagensBroadcastRecebidas": 0,
           "sinalizacaoEnviada": 0,
@@ -2853,8 +6345,8 @@
           "mensagensSinalizacaoRecebidas": 0,
           "updatesYjsLocais": 20,
           "updatesYjsRemotos": 180,
-          "bytesYjsLocais": 5520,
-          "bytesYjsRemotos": 49705,
+          "bytesYjsLocais": 5536,
+          "bytesYjsRemotos": 49806,
           "erros": [],
           "errosEnvioDataChannel": []
         }

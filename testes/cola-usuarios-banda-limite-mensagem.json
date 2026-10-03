@@ -1,5 +1,5 @@
 {
-  "medido_em": "2026-10-03T07:51:38.758706+00:00",
+  "medido_em": "2026-10-03T08:20:16.058120+00:00",
   "usuarios_simultaneos": 2,
   "limite_planejado_usuarios_por_sala": 10,
   "ambiente": "loopback; BrowserContexts isolados; WebRTC mesh; contadores BroadcastChannel separados",
@@ -29,7 +29,7 @@
         "bytesVetorEstadoYjs": 9,
         "pares": [
           {
-            "id": "882940d3-edeb-4bbd-8f7b-7002e9748ded",
+            "id": "3673590f-9379-425f-9870-aca087016c32",
             "conectado": true,
             "canal": null,
             "estado": null,
@@ -40,21 +40,31 @@
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0,
+                "bytesEnviados": 2598,
+                "bytesRecebidos": 2769
+              }
+            ]
           }
         ],
+        "latenciasConvergenciaMs": [],
         "trafego": {
-          "dataChannelEnviados": 130,
-          "dataChannelRecebidos": 127,
+          "dataChannelEnviados": 129,
+          "dataChannelRecebidos": 182,
           "mensagensDataChannelEnviadas": 3,
           "mensagensDataChannelRecebidas": 4,
-          "broadcastChannelEnviados": 262364,
+          "broadcastChannelEnviados": 262363,
           "broadcastChannelRecebidos": 0,
           "mensagensBroadcastRecebidas": 0,
-          "sinalizacaoEnviada": 2229,
-          "sinalizacaoRecebida": 3993,
-          "mensagensSinalizacaoEnviadas": 6,
-          "mensagensSinalizacaoRecebidas": 9,
+          "sinalizacaoEnviada": 2648,
+          "sinalizacaoRecebida": 4421,
+          "mensagensSinalizacaoEnviadas": 7,
+          "mensagensSinalizacaoRecebidas": 10,
           "updatesYjsLocais": 0,
           "updatesYjsRemotos": 0,
           "bytesYjsLocais": 0,
@@ -80,7 +90,7 @@
         "bytesVetorEstadoYjs": 1,
         "pares": [
           {
-            "id": "aa646d33-0344-468b-89b0-4c451e975911",
+            "id": "f3c0f479-0c03-4116-a2ea-aff17b7cdee0",
             "conectado": true,
             "canal": null,
             "estado": null,
@@ -91,21 +101,31 @@
           {
             "estado": "connected",
             "ice": "connected",
-            "maxMessageSize": 262144
+            "maxMessageSize": 262144,
+            "pares": [
+              {
+                "local": "host",
+                "remoto": "host",
+                "rttSegundos": 0.001,
+                "bytesEnviados": 2769,
+                "bytesRecebidos": 2598
+              }
+            ]
           }
         ],
+        "latenciasConvergenciaMs": [],
         "trafego": {
-          "dataChannelEnviados": 127,
-          "dataChannelRecebidos": 130,
+          "dataChannelEnviados": 182,
+          "dataChannelRecebidos": 129,
           "mensagensDataChannelEnviadas": 4,
           "mensagensDataChannelRecebidas": 3,
-          "broadcastChannelEnviados": 192,
+          "broadcastChannelEnviados": 190,
           "broadcastChannelRecebidos": 0,
           "mensagensBroadcastRecebidas": 0,
-          "sinalizacaoEnviada": 1788,
-          "sinalizacaoRecebida": 3847,
+          "sinalizacaoEnviada": 1785,
+          "sinalizacaoRecebida": 4275,
           "mensagensSinalizacaoEnviadas": 5,
-          "mensagensSinalizacaoRecebidas": 8,
+          "mensagensSinalizacaoRecebidas": 9,
           "updatesYjsLocais": 0,
           "updatesYjsRemotos": 0,
           "bytesYjsLocais": 0,

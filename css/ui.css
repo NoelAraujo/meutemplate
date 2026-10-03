@@ -194,6 +194,20 @@ textarea { resize: vertical; min-height: 4.5em; line-height: 1.45; }
 .status-carregando { color: var(--ui-suave); }
 .status-ok   { color: var(--ui-ok);   background: #e8f5e9; }
 .status-erro { color: var(--ui-erro); background: #fdecea; }
+.status-colaboracao {
+  display: inline-flex; align-items: center; gap: 5px;
+  max-width: min(38vw, 360px); overflow: hidden; text-overflow: ellipsis;
+  color: var(--ui-suave); font-size: 11px; white-space: nowrap;
+  padding: 3px 8px; border: 1px solid var(--ui-linha); border-radius: 20px;
+}
+.status-colaboracao[hidden] { display: none; }
+.status-colaboracao::before {
+  content: ''; flex: 0 0 6px; width: 6px; height: 6px; border-radius: 50%; background: currentColor;
+}
+.status-colaboracao[data-estado="pronto"] { color: var(--ui-ok); border-color: currentColor; }
+.status-colaboracao[data-estado="aguardando"],
+.status-colaboracao[data-estado="conectando"] { color: var(--ui-acento); border-color: currentColor; }
+.status-colaboracao[data-estado="erro"] { color: var(--ui-erro); border-color: currentColor; }
 .barra #status {
   position: absolute;
   width: 1px; height: 1px; margin: -1px; padding: 0;

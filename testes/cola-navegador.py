@@ -656,6 +656,8 @@ def caso_10_copia_local_ausente(browser, porta_serv: int, sig_url: str,
             registrar_log('copia-local-ausente', 'falha-status', sala=criada['sala'],
                           estado_host=estado_host, diagnostico=diagnostico, erros=erros)
             return False, f'ausência não foi mostrada como espera: {diagnostico!r}'
+        if not esperar_expr(convidado, "() => { const e = document.querySelector('#status-colaboracao'); return !!e && !e.hidden && e.dataset.estado === 'aguardando' && e.textContent.includes('aguardando projeto'); }", timeout):
+            return False, f'indicador colaborativo não explicou a cópia ausente: {convidado.locator("#status-colaboracao").evaluate("e => ({texto:e.textContent, title:e.title, estado:e.dataset.estado})")!r}'
         estado_convidado = convidado.evaluate("() => window.__artbookCollab.estado()")
         editaveis = convidado.locator('#paginas [data-campo][contenteditable="true"]').count()
         if estado_convidado.get('editavel') or editaveis:
@@ -831,6 +833,17 @@ def caso_9_editor_real(browser, porta_serv: int, sig_url: str, timeout: float,
             return False, f'host não ficou editável; api={api!r}; erros={erros_browser[-8:]!r}'
         if not esperar_expr(pagina_b, pred, timeout):
             return False, f'convidado não recebeu o documento; estado={pagina_b.evaluate("() => window.__artbookCollab.estado()")!r}'
+        indicador = pagina_a.locator('#status-colaboracao')
+        expr_status = "() => { const e = document.querySelector('#status-colaboracao'); return !!e && !e.hidden && e.dataset.estado === 'pronto' && e.textContent.includes('cópia local pronta'); }"
+        if not esperar_expr(pagina_a, expr_status, timeout):
+            return False, f'indicador colaborativo do host não mostrou pares e cópia local: {pagina_a.evaluate("() => ({texto: document.querySelector(\'#status-colaboracao\')?.textContent, title: document.querySelector(\'#status-colaboracao\')?.title, estado: document.querySelector(\'#status-colaboracao\')?.dataset.estado})")!r}'
+        if not esperar_expr(pagina_b, expr_status, timeout):
+            return False, f'indicador colaborativo do convidado não mostrou pares e cópia local: {pagina_b.evaluate("() => ({texto: document.querySelector(\'#status-colaboracao\')?.textContent, title: document.querySelector(\'#status-colaboracao\')?.title, estado: document.querySelector(\'#status-colaboracao\')?.dataset.estado})")!r}'
+        status_a = indicador.evaluate("el => ({texto: el.textContent, title: el.title, estado: el.dataset.estado})")
+        status_b = pagina_b.locator('#status-colaboracao').evaluate("el => ({texto: el.textContent, title: el.title, estado: el.dataset.estado})")
+        for lado, resumo in (('A', status_a), ('B', status_b)):
+            if resumo['estado'] != 'pronto' or '1 par' not in resumo['texto'] or 'cópia local pronta' not in resumo['texto']:
+                return False, f'indicador {lado} incompleto: {resumo!r}'
         seletor = '[data-id="paragrafo-colaborativo"][data-campo="texto"][contenteditable="true"]'
         if pagina_a.locator(seletor).inner_text().replace('\u200b', '') != 'Texto inicial' or pagina_b.locator(seletor).inner_text().replace('\u200b', '') != 'Texto inicial':
             texto_a = pagina_a.locator(seletor).inner_text().replace('\u200b', '')
@@ -1090,12 +1103,40 @@ def caso_9_editor_real(browser, porta_serv: int, sig_url: str, timeout: float,
         else:
             log_resumo = 'stress instrumentado não solicitado'
 
+        # Conflito raro de composição sobre seleção: o IME substitui "xy"
+        # enquanto o peer insere "R" no meio da seleção. Eventos de composição
+        # são disparados pelo harness (não por um engine IBus); este caso testa
+        # a política de merge do editor, enquanto o teste headful cobre XKB.
+        pagina_a.locator(seletor).fill('xy')
+        if not esperar_expr(pagina_a, "() => window.__artbookCollab.textoCompartilhado('paragrafo-colaborativo') === 'xy'", 5):
+            return False, 'não conseguiu preparar o texto xy para o conflito IME/seleção'
+        if not esperar_expr(pagina_b, "() => window.__artbookCollab.textoCompartilhado('paragrafo-colaborativo') === 'xy'", 5):
+            return False, 'peer não convergiu para xy antes do conflito IME/seleção'
+        pagina_b.locator(seletor).evaluate("el => { el.focus(); const r=document.createRange(); r.selectNodeContents(el); const s=getSelection(); s.removeAllRanges(); s.addRange(r); el.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true,data:''})); }")
+        pagina_a.locator(seletor).evaluate("el => { const n=el.firstChild; const r=document.createRange(); r.setStart(n,1); r.collapse(true); const s=getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand('insertText',false,'R'); }")
+        if not esperar_expr(pagina_b, "() => window.__artbookCollab.textoCompartilhado('paragrafo-colaborativo') === 'xRy'", 5):
+            return False, 'a edição remota não chegou dentro da seleção durante a composição simulada'
+        pagina_b.locator(seletor).evaluate("el => { el.textContent='á'; el.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertCompositionText',data:'á',isComposing:true})); el.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true,data:'á'})); }")
+        resultado_ime = "() => ({ y: window.__artbookCollab.textoCompartilhado('paragrafo-colaborativo'), local: window.__artbookCollab.textoLocal('paragrafo-colaborativo') })"
+        if not esperar_expr(pagina_a, "() => window.__artbookCollab.textoCompartilhado('paragrafo-colaborativo') === 'á'", 5):
+            registrar_log('editor-real', 'falha-conflito-ime-selecao', resultado=pagina_b.evaluate(resultado_ime))
+            return False, f'composição não substituiu a seleção e a edição remota: {pagina_b.evaluate(resultado_ime)!r}'
+        if pagina_a.evaluate("() => window.__artbookCollab.textoCompartilhado('paragrafo-colaborativo')") != 'á':
+            return False, 'peer A não convergiu após o conflito IME/seleção'
+        if not esperar_expr(pagina_a, "() => document.querySelector('[data-id=paragrafo-colaborativo][data-campo=texto]')?.textContent.replace(/\\u200b/g,'') === 'á'", 5):
+            diagnostico_ime = pagina_a.evaluate("() => ({dom: document.querySelector('[data-id=paragrafo-colaborativo][data-campo=texto]')?.textContent, y: window.__artbookCollab.textoCompartilhado('paragrafo-colaborativo'), local: window.__artbookCollab.textoLocal('paragrafo-colaborativo'), erros: window.artbookDiagnosticos?.listar?.().slice(-5)})")
+            registrar_log('editor-real', 'falha-dom-conflito-ime-selecao', diagnostico=diagnostico_ime)
+            return False, f'DOM do peer A não refletiu o texto final do conflito IME/seleção: {diagnostico_ime!r}'
+        registrar_log('editor-real', 'conflito-ime-selecao', resultado=pagina_b.evaluate(resultado_ime), politica='local-wins')
+
         final_a = ' '.join(pagina_a.locator(seletor).all_text_contents()).replace('\u200b', '').replace('\xa0', ' ')
         final_b = ' '.join(pagina_b.locator(seletor).all_text_contents()).replace('\u200b', '').replace('\xa0', ' ')
         if final_a != final_b:
             registrar_log('editor-real', 'texto_final_divergente', A=final_a[-400:], B=final_b[-400:])
             return False, f'texto final divergente antes de sair: A={final_a!r}, B={final_b!r}'
         pagina_b.evaluate("async () => window.__artbookCollab.sairDaSala()")
+        if not pagina_b.locator('#status-colaboracao').is_hidden():
+            return False, 'indicador colaborativo continuou visível depois de sair da sala'
         salvo_ao_sair = json.loads(pagina_b.evaluate("() => localStorage.getItem('artbook-doc-v2')"))
         texto_snapshot = salvo_ao_sair.get('blocks', [{}])[0].get('dados', {}).get('texto', '')
         normalizar_snapshot = lambda texto: ' '.join(str(texto).replace('\u200b', '').replace('\xa0', ' ').split())
@@ -1111,7 +1152,7 @@ def caso_9_editor_real(browser, porta_serv: int, sig_url: str, timeout: float,
                       hash_layout=layout_a['hash'], resumo=log_resumo,
                       atualizacoes_A=pagina_a.evaluate("() => window.__artbookCollab.estado().atualizacoesTexto"),
                       atualizacoes_B=pagina_b.evaluate("() => window.__artbookCollab.estado().atualizacoesTexto"))
-        return True, f'editor real convergiu; caret/seleção, parágrafo fatiado, layout SHA-256={layout_a["hash"]}, composição, undo/redo, ausência de eco, saída e gate de autosave passaram; {log_resumo}: {final_a!r}'
+        return True, f'editor real convergiu; caret/seleção, parágrafo fatiado, layout SHA-256={layout_a["hash"]}, composição XKB e conflito IME/seleção simulado, undo/redo, ausência de eco, saída e gate de autosave passaram; {log_resumo}: {final_a!r}'
     finally:
         contexto_a.close()
         contexto_b.close()

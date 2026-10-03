@@ -128,6 +128,18 @@ const usuario = params.get('usuario');
 const doc = new Y.Doc();
 const texto = doc.getText('texto');
 if (params.get('semear') === '1') texto.insert(0, 'L'.repeat(Number(params.get('base'))));
+const latenciasConvergenciaMs = [];
+const marcadoresVistos = new Set();
+texto.observe(evento => {
+  for (const parte of evento.delta) {
+    if (typeof parte.insert !== 'string') continue;
+    for (const match of parte.insert.matchAll(/\n<(u\d+):\d{2}@([0-9]+)>/g)) {
+      if (match[1] === usuario || marcadoresVistos.has(match[0])) continue;
+      marcadoresVistos.add(match[0]);
+      latenciasConvergenciaMs.push(Math.max(0, Date.now() - Number(match[2])));
+    }
+  }
+});
 let provider;
 doc.on('update', (update, origem) => {
   if (origem === 'edicao-ia') {
@@ -157,21 +169,47 @@ window.__benchmark = {
   estado: async () => {
     const estado = Y.encodeStateAsUpdate(doc);
     const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto.toString()));
+    const transportes = await Promise.all(window.__pcs.map(async pc => {
+      try {
+        const stats = await pc.getStats();
+        const registros = [...stats.values()];
+        const candidatos = new Map(registros
+          .filter(x => x.type === 'local-candidate' || x.type === 'remote-candidate')
+          .map(x => [x.id, x.candidateType ?? null]));
+        const paresCandidatos = registros.filter(x => x.type === 'candidate-pair');
+        const selecionado = paresCandidatos.find(x => x.selected)
+          ?? paresCandidatos.filter(x => x.nominated && x.state === 'succeeded')
+            .sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))[0];
+        const paresIce = selecionado ? [{
+          local: candidatos.get(selecionado.localCandidateId) ?? null,
+          remoto: candidatos.get(selecionado.remoteCandidateId) ?? null,
+          rttSegundos: selecionado.currentRoundTripTime ?? null,
+          bytesEnviados: selecionado.bytesSent ?? null,
+          bytesRecebidos: selecionado.bytesReceived ?? null,
+        }] : [];
+        return {estado: pc.connectionState, ice: pc.iceConnectionState,
+          maxMessageSize: pc.sctp?.maxMessageSize ?? null, pares: paresIce};
+      } catch (erro) {
+        return {estado: pc.connectionState, ice: pc.iceConnectionState,
+          erro: `${erro.name}: ${erro.message}`, pares: []};
+      }
+    }));
     return {usuario, conexoes: window.__benchmark.conexoes(), caracteres: texto.length,
       bytesEstadoYjs: estado.byteLength,
       hashTexto: [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, '0')).join(''),
       bytesVetorEstadoYjs: Y.encodeStateVector(doc).byteLength,
       pares: window.__benchmark.pares(),
-      transportes: window.__pcs.map(pc => ({estado: pc.connectionState, ice: pc.iceConnectionState,
-        maxMessageSize: pc.sctp?.maxMessageSize ?? null})),
+      transportes,
+      latenciasConvergenciaMs: [...latenciasConvergenciaMs],
       trafego: window.__trafegoSnapshot()};
   },
   agendarEdicoesIa: (inicioMs, edicoes, bytesPorEdicao) => {
     burstPromise = new Promise(resolve => {
       const executar = indice => {
         doc.transact(() => {
-          const marcador = `\n<${usuario}:${String(indice).padStart(2, '0')}>`;
-          texto.insert(texto.length, marcador + 'x'.repeat(Math.max(0, bytesPorEdicao - marcador.length)));
+          const marcador = `\n<${usuario}:${String(indice).padStart(2, '0')}@${Date.now()}>`;
+          const preenchimento = Math.max(0, bytesPorEdicao - new TextEncoder().encode(marcador).byteLength);
+          texto.insert(texto.length, marcador + 'x'.repeat(preenchimento));
         }, 'edicao-ia');
         if (indice + 1 < edicoes) setTimeout(() => executar(indice + 1), 20);
         else resolve(true);
@@ -202,6 +240,19 @@ def soma_metricas(estados: list[dict]) -> dict:
         'updatesYjsLocais', 'updatesYjsRemotos', 'bytesYjsLocais', 'bytesYjsRemotos'
     )
     return {chave: sum(e['trafego'][chave] for e in estados) for chave in chaves}
+
+
+def percentil(valores: list[float], p: float) -> float | None:
+    """Percentil linear inclusivo, com amostras ordenadas."""
+    if not valores:
+        return None
+    ordenados = sorted(valores)
+    posicao = (len(ordenados) - 1) * p
+    base = int(posicao)
+    fracao = posicao - base
+    if base + 1 == len(ordenados):
+        return float(ordenados[base])
+    return ordenados[base] * (1 - fracao) + ordenados[base + 1] * fracao
 
 
 def aguardar_dreno(paginas, segundos=4):
@@ -276,6 +327,7 @@ def main():
     pw = None
     contextos = []
     paginas = []
+    instantes_entrada = []
     erros_browser = []
     sala = f'banda-yjs-10-{time.time_ns()}'
     resultado = {
@@ -345,6 +397,7 @@ def main():
                 'sala': sala, 'sinalizacao': f'ws://127.0.0.1:{ws_port}',
                 'usuario': f'u{numero:02d}', 'maxConns': usuarios - 1,
                 'base': texto_inicial, 'semear': '1' if semear else '0'})
+            instantes_entrada.append(time.monotonic())
             pagina.goto(f'http://127.0.0.1:{http_port}/__banda_yjs__?{params}')
             pagina.wait_for_function('() => window.__benchmarkPronto', timeout=10000)
             contextos.append(contexto)
@@ -366,6 +419,10 @@ def main():
         assert len(hashes_iniciais) == 1, 'os usuários divergiram após o sync inicial'
         duracao_sync = max(.001, time.monotonic() - inicio_sync)
         metricas_sync = soma_metricas(inicial)
+        fim_sync = time.monotonic()
+        duracao_por_usuario_ms = [round((fim_sync - inicio) * 1000, 2) for inicio in instantes_entrada]
+        conexoes_por_usuario = [e['conexoes'] for e in inicial]
+        candidatos_ice = [par for e in inicial for pc in e['transportes'] for par in pc.get('pares', [])]
         resultado['sync_inicial'] = {
             'estado_convergente': True,
             'duracao_segundos': round(duracao_sync, 3),
@@ -380,6 +437,25 @@ def main():
                 duracao_sync, 2),
             'fator_trafego_vs_estado_yjs': round(
                 metricas_sync['dataChannelEnviados'] / max(1, inicial[0]['bytesEstadoYjs']), 2),
+            'tempo_join_ate_sync_ms_por_usuario': duracao_por_usuario_ms,
+            'tempo_join_ate_sync_ms': {
+                'n': len(duracao_por_usuario_ms),
+                'p50': round(percentil(duracao_por_usuario_ms, .50), 2),
+                'p95': round(percentil(duracao_por_usuario_ms, .95), 2),
+            },
+            'conexoes_webrtc_por_usuario': {
+                'min': min(conexoes_por_usuario), 'max': max(conexoes_por_usuario),
+                'distribuicao': {str(n): conexoes_por_usuario.count(n) for n in sorted(set(conexoes_por_usuario))},
+            },
+            'ice': {
+                'pares_selecionados': len(candidatos_ice),
+                'tipos_local': sorted({p['local'] for p in candidatos_ice if p['local']}),
+                'tipos_remoto': sorted({p['remoto'] for p in candidatos_ice if p['remoto']}),
+                'rtt_ms_p50': round(percentil([p['rttSegundos'] * 1000 for p in candidatos_ice
+                                                if p['rttSegundos'] is not None], .50), 2)
+                              if any(p['rttSegundos'] is not None for p in candidatos_ice) else None,
+                'nota': 'loopback, iceServers vazio; tipo host valida o cenário local, não estima necessidade de TURN em WAN',
+            },
             'por_usuario': inicial,
         }
         print(f'OK: {usuarios} usuários formaram {usuarios * (usuarios - 1) // 2} conexões WebRTC e sincronizaram o texto inicial', flush=True)
@@ -410,6 +486,7 @@ def main():
         assert all(e['caracteres'] == esperado for e in estados), [e['caracteres'] for e in estados]
         duracao_burst = max(.001, time.time() - inicio_burst)
         metricas_burst = soma_metricas(estados)
+        latencias = [v for e in estados for v in e['latenciasConvergenciaMs']]
         resultado['burst_edicoes_ia'] = {
             'estado_convergente': True,
             'duracao_ate_convergencia_segundos': round(duracao_burst, 3),
@@ -424,6 +501,13 @@ def main():
             'fator_trafego_vs_texto_gerado': round(
                 metricas_burst['dataChannelEnviados'] /
                 max(1, usuarios * EDICOES_IA_POR_USUARIO * BYTES_POR_EDICAO_IA), 2),
+            'latencia_convergencia_update_ms': {
+                'n': len(latencias),
+                'p50': round(percentil(latencias, .50), 2) if latencias else None,
+                'p95': round(percentil(latencias, .95), 2) if latencias else None,
+                'max': max(latencias) if latencias else None,
+                'nota': 'Date.now da edição sintética até o observer Y.Text do peer local; relógios no mesmo host',
+            },
             'bytes_datachannel_enviados_por_segundo': round(
                 metricas_burst['dataChannelEnviados'] / duracao_burst, 2),
             'por_usuario': estados,

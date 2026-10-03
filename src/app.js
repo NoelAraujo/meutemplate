@@ -125,6 +125,38 @@ function status(texto, classe, titulo = '') {
   elStatus.title = titulo;
 }
 
+function atualizarStatusColaboracao() {
+  const indicador = $('#status-colaboracao');
+  if (!indicador) return;
+  const sessao = salaColaborativa?.sessao;
+  const ativo = noModoColaborativo();
+  indicador.hidden = !ativo;
+  if (!ativo) return;
+
+  const pares = sessao?.pares() ?? 0;
+  const abas = sessao?.abasLocais() ?? 0;
+  const copiaPronta = !!salaColaborativa?.copiaLocalPronta;
+  const projetoPronto = !!salaColaborativa?.hidratada;
+  let estado = 'conectando';
+  let texto = 'conectando · carregando cópia local';
+  if (sessao && copiaPronta && !projetoPronto) {
+    estado = 'aguardando';
+    texto = `${pares} ${pares === 1 ? 'par' : 'pares'} · aguardando projeto`;
+  } else if (sessao && copiaPronta && projetoPronto) {
+    estado = 'pronto';
+    texto = `${pares} ${pares === 1 ? 'par' : 'pares'} · cópia local pronta`;
+  }
+  indicador.dataset.estado = estado;
+  indicador.textContent = texto;
+  indicador.title = [
+    `Sala: ${sessao?.nome ?? 'conectando'}`,
+    `Pares WebRTC: ${pares}`,
+    `Abas deste navegador: ${abas}`,
+    `Cópia local: ${copiaPronta ? 'carregada' : 'carregando'}`,
+    `Projeto compartilhado: ${projetoPronto ? 'disponível' : 'aguardando um par'}`,
+  ].join(' · ');
+}
+
 function instalarDesfazerColaborativo(docCompartilhado) {
   undoColaborativo?.destroy();
   const escopo = lerBlocosCola(docCompartilhado)
@@ -154,6 +186,7 @@ function hidratarEstadoColaborativo(sessao) {
     atualizarBotaoLiteral();
     renderizar({ inspetor: true });
     status('sala colaborativa', 'ok', `Sala ${sessao.nome}; ${sessao.pares()} par(es) conectado(s).`);
+    atualizarStatusColaboracao();
     return true;
   }
 
@@ -279,9 +312,13 @@ function finalizarComposicaoColaborativa(composicao, id, campo, valor) {
 async function iniciarSala({ sala, projetoId, urlSinalizacao, criar = false }) {
   if (salaColaborativa?.sessao) await sairDaSala();
   definirModoColaborativo(true);
-  salaColaborativa = { editavel: false, hidratada: false, criar, sessao: null, aoUpdate: null };
+  salaColaborativa = {
+    editavel: false, hidratada: false, copiaLocalPronta: false,
+    criar, sessao: null, aoUpdate: null,
+  };
   editor?.atualizarLeitura();
   atualizarBotoesSala();
+  atualizarStatusColaboracao();
   status('conectando', 'carregando', `Conectando à sala ${sala}…`);
 
   try {
@@ -294,12 +331,16 @@ async function iniciarSala({ sala, projetoId, urlSinalizacao, criar = false }) {
     });
     salaColaborativa.sessao = sessao;
     salaColaborativa.convite = new URL(location.href).href;
+    sessao.provider.on('status', atualizarStatusColaboracao);
     sessao.provider.on('peers', () => {
       if (noModoColaborativo()) {
         status('sala colaborativa', 'ok', `Sala ${sessao.nome}; ${sessao.pares()} par(es) conectado(s).`);
+        atualizarStatusColaboracao();
       }
     });
     await sessao.quandoCopiaLocal();
+    salaColaborativa.copiaLocalPronta = true;
+    atualizarStatusColaboracao();
     const meta = metaCola(sessao.doc);
     if (!sessao.compatibilidade().ok) throw new Error(sessao.compatibilidade().motivo);
 
@@ -322,6 +363,7 @@ async function iniciarSala({ sala, projetoId, urlSinalizacao, criar = false }) {
       salaColaborativa.editavel = false;
       editor?.atualizarLeitura();
       status('aguardando', 'offline', 'A cópia compartilhada ainda não chegou. Esta página está em modo de leitura.');
+      atualizarStatusColaboracao();
     }
     window.__artbookCollab = apiColaboracaoTeste;
     atualizarBotoesSala();
@@ -370,6 +412,7 @@ async function sairDaSala() {
   salaColaborativa = null;
   atualizarBotoesSala();
   definirModoColaborativo(false);
+  atualizarStatusColaboracao();
   st.carregarDocumento({
     blocks: structuredClone(st.doc.blocks), literal: st.doc.literal, nocite: st.doc.nocite,
   });
