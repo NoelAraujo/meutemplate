@@ -1,0 +1,178 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Laboratório isolado de voz WebRTC</title>
+<h1>Laboratório isolado de voz WebRTC</h1>
+<p id="status">inicializando</p>
+<audio id="remoto" autoplay></audio>
+<script type="module">
+const id = new URLSearchParams(location.search).get('id');
+const solicitarDtx = new URLSearchParams(location.search).get('dtx') === '1';
+const ptimeSolicitado = Number(new URLSearchParams(location.search).get('ptime') || 0);
+const events = [];
+const pcs = new Map();
+const outbox = [];
+window.emitSignal = (to, signal) => outbox.push({ to, signal });
+window.drainSignals = () => outbox.splice(0);
+const audio = document.querySelector('#remoto');
+let stream;
+function sdpComPreferencias(sdp) {
+  const linhas = sdp.split(/\r\n|\n/);
+  if (solicitarDtx) {
+    const rtpmap = linhas.find((linha) => /^a=rtpmap:\d+ opus\/48000/i.test(linha));
+    if (!rtpmap) throw new Error('Opus ausente do SDP');
+    const payload = rtpmap.match(/^a=rtpmap:(\d+)/)[1];
+    const indiceFmtp = linhas.findIndex((linha) => linha.startsWith(`a=fmtp:${payload} `));
+    if (indiceFmtp >= 0) {
+      if (!/\busedtx=/.test(linhas[indiceFmtp])) linhas[indiceFmtp] += ';usedtx=1';
+    } else {
+      linhas.splice(linhas.indexOf(rtpmap) + 1, 0, `a=fmtp:${payload} usedtx=1`);
+    }
+  }
+  if (ptimeSolicitado) {
+    const inicioAudio = linhas.findIndex((linha) => linha.startsWith('m=audio '));
+    if (inicioAudio < 0) throw new Error('m=audio ausente do SDP');
+    let fimAudio = linhas.findIndex((linha, indice) => indice > inicioAudio && linha.startsWith('m='));
+    if (fimAudio < 0) fimAudio = linhas.length;
+    if (fimAudio === linhas.length && linhas.at(-1) === '') fimAudio -= 1;
+    const indicePtime = linhas.findIndex((linha, indice) => indice > inicioAudio && indice < fimAudio && linha.startsWith('a=ptime:'));
+    if (indicePtime >= 0) linhas[indicePtime] = `a=ptime:${ptimeSolicitado}`;
+    else linhas.splice(fimAudio, 0, `a=ptime:${ptimeSolicitado}`);
+  }
+  return linhas.join('\r\n');
+}
+function log(evento, dados = {}) {
+  const item = { instante: new Date().toISOString(), id, evento, ...dados };
+  events.push(item);
+  document.querySelector('#status').textContent = `${evento}: ${JSON.stringify(dados)}`;
+  window.dispatchEvent(new CustomEvent('voz:log', { detail: item }));
+}
+function pcPara(par) {
+  if (pcs.has(par)) return pcs.get(par);
+  const pc = new RTCPeerConnection({ iceServers: [] });
+  const state = { pc, makingOffer: false, ignoreOffer: false, polite: id > par };
+  pcs.set(par, state);
+  for (const track of stream.getTracks()) pc.addTrack(track, stream);
+  pc.onicecandidate = ({ candidate }) => {
+    if (candidate) window.emitSignal(par, { type: 'candidate', candidate });
+  };
+  pc.ontrack = ({ streams }) => {
+    audio.srcObject = streams[0];
+    audio.play().catch((e) => log('autoplay-falhou', { name: e.name }));
+    log('faixa-remota', { kind: streams[0]?.getAudioTracks()[0]?.kind || 'desconhecido' });
+  };
+  pc.onconnectionstatechange = () => log('estado-conexao', { state: pc.connectionState });
+  pc.oniceconnectionstatechange = () => log('estado-ice', { state: pc.iceConnectionState });
+  pc.onnegotiationneeded = async () => {
+    try {
+      state.makingOffer = true;
+      await pc.setLocalDescription();
+      window.emitSignal(par, { type: 'description', description: pc.localDescription });
+      log('oferta-enviada', { sdpType: pc.localDescription.type });
+    } catch (e) { log('erro-negociacao', { name: e.name, message: e.message }); }
+    finally { state.makingOffer = false; }
+  };
+  log('par-criado', { polite: state.polite });
+  return state;
+}
+window.receiveSignal = async (de, msg) => {
+  const { pc, polite, makingOffer } = pcPara(de);
+  try {
+    if (msg.type === 'bye') {
+      pc.close();
+      log('saida-remota', { peer: de });
+      return;
+    }
+    if (msg.type === 'candidate') {
+      try { await pc.addIceCandidate(msg.candidate); }
+      catch (e) { if (!pcs.get(de).ignoreOffer) throw e; }
+      return;
+    }
+    const description = msg.description;
+    const readyForOffer = !makingOffer && (pc.signalingState === 'stable' || pcs.get(de).settingRemoteAnswer);
+    const offerCollision = description.type === 'offer' && !readyForOffer;
+    pcs.get(de).ignoreOffer = !polite && offerCollision;
+    if (pcs.get(de).ignoreOffer) { log('oferta-colidente-ignorada'); return; }
+    pcs.get(de).settingRemoteAnswer = description.type === 'answer';
+    await pc.setRemoteDescription(solicitarDtx || ptimeSolicitado ? { type: description.type, sdp: sdpComPreferencias(description.sdp) } : description);
+    pcs.get(de).settingRemoteAnswer = false;
+    if (description.type === 'offer') {
+      await pc.setLocalDescription();
+      window.emitSignal(de, { type: 'description', description: pc.localDescription });
+      log('resposta-enviada');
+    }
+  } catch (e) { log('erro-sinalizacao', { name: e.name, message: e.message, type: msg.type }); }
+};
+window.beginCall = (peer) => pcPara(peer);
+window.isConnected = () => [...pcs.values()].some(({ pc }) => pc.connectionState === 'connected');
+window.connectionState = (peer) => pcs.get(peer)?.pc.connectionState || 'closed';
+window.errors = () => events.filter((e) => e.evento.startsWith('erro-'));
+window.dtxSolicitadoEmTodos = () => [...pcs.values()].every(({ pc }) => pc.remoteDescription?.sdp.includes('usedtx=1'));
+window.ptimeSolicitadoEmTodos = () => [...pcs.values()].every(({ pc }) => pc.remoteDescription?.sdp.includes(`a=ptime:${ptimeSolicitado}`));
+window.gravarAudioRemoto = (duracaoMs = 3000) => new Promise((resolve, reject) => {
+  if (!audio.srcObject) return reject(new Error('faixa remota indisponível'));
+  const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : 'audio/webm';
+  const gravador = new MediaRecorder(audio.srcObject, { mimeType });
+  const partes = [];
+  gravador.ondataavailable = (event) => { if (event.data.size) partes.push(event.data); };
+  gravador.onerror = () => reject(gravador.error || new Error('falha ao gravar áudio'));
+  gravador.onstop = async () => {
+    const blob = new Blob(partes, { type: mimeType });
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    let binario = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) binario += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    resolve({ mimeType, tamanho: bytes.length, base64: btoa(binario) });
+  };
+  gravador.start();
+  setTimeout(() => gravador.stop(), duracaoMs);
+});
+window.snapshot = async () => {
+  const results = [];
+  for (const [peer, { pc }] of pcs) {
+    const stats = await pc.getStats();
+    const byId = new Map([...stats.values()].map((item) => [item.id, item]));
+    let inbound = null, outbound = null, candidatePair = null, codec = null;
+    const transports = [];
+    for (const s of stats.values()) {
+      if (s.type === 'inbound-rtp' && s.kind === 'audio') inbound = { bytes: s.bytesReceived, packets: s.packetsReceived, lost: s.packetsLost, jitter: s.jitter };
+      if (s.type === 'outbound-rtp' && s.kind === 'audio') outbound = { bytes: s.bytesSent, packets: s.packetsSent };
+      if (s.type === 'candidate-pair' && s.state === 'succeeded' && s.nominated) {
+        candidatePair = {
+          rtt: s.currentRoundTripTime,
+          localCandidateType: byId.get(s.localCandidateId)?.candidateType || null,
+          remoteCandidateType: byId.get(s.remoteCandidateId)?.candidateType || null,
+          localAddress: byId.get(s.localCandidateId)?.address || null,
+          remoteAddress: byId.get(s.remoteCandidateId)?.address || null,
+          bytesSent: s.bytesSent,
+          bytesReceived: s.bytesReceived,
+        };
+      }
+      if (s.type === 'codec' && s.mimeType?.toLowerCase().includes('audio')) codec = s.mimeType;
+      if (s.type === 'transport') transports.push({ dtlsState: s.dtlsState, iceState: s.iceState, srtpCipher: s.srtpCipher || null, dtlsCipher: s.dtlsCipher || null, bytesSent: s.bytesSent, bytesReceived: s.bytesReceived, packetsSent: s.packetsSent, packetsReceived: s.packetsReceived });
+    }
+    results.push({ peer, connectionState: pc.connectionState, iceConnectionState: pc.iceConnectionState, signalingState: pc.signalingState, inbound, outbound, candidatePair, codec, transports, iceServersConfigured: pc.getConfiguration().iceServers.length, muted: stream.getAudioTracks()[0]?.enabled === false });
+  }
+  return { id, measuredAt: performance.now(), events, peers: results };
+};
+window.setMuted = (muted) => { for (const track of stream.getAudioTracks()) track.enabled = !muted; log('mute-alterado', { muted }); };
+window.setMaxBitrate = async (bitsPorSegundo) => {
+  const efetivos = [];
+  for (const { pc } of pcs.values()) {
+    for (const sender of pc.getSenders()) {
+      if (sender.track?.kind !== 'audio') continue;
+      const parametros = sender.getParameters();
+      if (parametros.encodings.length !== 1) throw new Error(`encodings inesperados: ${parametros.encodings.length}`);
+      parametros.encodings[0].maxBitrate = bitsPorSegundo;
+      await sender.setParameters(parametros);
+      efetivos.push(sender.getParameters().encodings[0].maxBitrate);
+    }
+  }
+  log('bitrate-maximo-aplicado', { solicitado: bitsPorSegundo, efetivos });
+  return efetivos;
+};
+window.closePeer = (peer) => { window.emitSignal(peer, { type: 'bye' }); pcs.get(peer)?.pc.close(); pcs.delete(peer); log('par-fechado', { peer }); };
+try {
+  stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: false });
+  const s = stream.getAudioTracks()[0]?.getSettings() || {};
+  log('captura-iniciada', { tracks: stream.getAudioTracks().length, settings: { sampleRate: s.sampleRate, channelCount: s.channelCount, echoCancellation: s.echoCancellation, noiseSuppression: s.noiseSuppression } });
+} catch (e) { log('falha-captura', { name: e.name, message: e.message }); }
+</script>

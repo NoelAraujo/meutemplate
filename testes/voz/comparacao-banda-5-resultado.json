@@ -1,0 +1,1031 @@
+{
+  "utc": "2026-10-03T05:09:19.485352+00:00",
+  "participantes": 5,
+  "conexoes_direcionais": 20,
+  "pares_webrtc": 10,
+  "duracao_alvo_segundos": 6.0,
+  "ambiente": "5 contextos Chromium em um computador, microfone falso, ICE sem STUN/TURN",
+  "fases": [
+    {
+      "cenario": "padrao",
+      "maxBitratePorFluxo": null,
+      "participantesMudos": 0,
+      "upload_total_audio_mbps": 0.497,
+      "upload_total_transporte_mbps": 0.908,
+      "upload_total_estimado_ip_udp_mbps": 1.303,
+      "upload_transporte_por_pessoa_kbps": {
+        "min": 181.04,
+        "media": 181.55,
+        "max": 181.86
+      },
+      "upload_estimado_ip_udp_por_pessoa_kbps": {
+        "min": 250.24,
+        "media": 260.51,
+        "max": 280.61
+      },
+      "pessoas": [
+        {
+          "id": "p00",
+          "conexoes": [
+            {
+              "par": "p01",
+              "upload_audio_kbps": 25.03,
+              "upload_transporte_kbps": 45.5,
+              "upload_estimado_ip_udp_kbps": 60.02,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p02",
+              "upload_audio_kbps": 24.58,
+              "upload_transporte_kbps": 45.09,
+              "upload_estimado_ip_udp_kbps": 59.61,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p03",
+              "upload_audio_kbps": 25.05,
+              "upload_transporte_kbps": 45.61,
+              "upload_estimado_ip_udp_kbps": 70.58,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p04",
+              "upload_audio_kbps": 25.05,
+              "upload_transporte_kbps": 45.5,
+              "upload_estimado_ip_udp_kbps": 60.03,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            }
+          ],
+          "duracao_segundos": 6.061,
+          "upload_audio_kbps": 99.7,
+          "upload_transporte_kbps": 181.71,
+          "upload_estimado_ip_udp_kbps": 250.24,
+          "download_audio_kbps": 99.51,
+          "erros_navegador": []
+        },
+        {
+          "id": "p01",
+          "conexoes": [
+            {
+              "par": "p00",
+              "upload_audio_kbps": 25.06,
+              "upload_transporte_kbps": 45.66,
+              "upload_estimado_ip_udp_kbps": 60.22,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p02",
+              "upload_audio_kbps": 24.56,
+              "upload_transporte_kbps": 45.03,
+              "upload_estimado_ip_udp_kbps": 59.55,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p03",
+              "upload_audio_kbps": 25.03,
+              "upload_transporte_kbps": 45.7,
+              "upload_estimado_ip_udp_kbps": 60.29,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p04",
+              "upload_audio_kbps": 24.56,
+              "upload_transporte_kbps": 45.23,
+              "upload_estimado_ip_udp_kbps": 70.25,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            }
+          ],
+          "duracao_segundos": 6.062,
+          "upload_audio_kbps": 99.2,
+          "upload_transporte_kbps": 181.61,
+          "upload_estimado_ip_udp_kbps": 250.31,
+          "download_audio_kbps": 100.33,
+          "erros_navegador": []
+        },
+        {
+          "id": "p02",
+          "conexoes": [
+            {
+              "par": "p00",
+              "upload_audio_kbps": 24.66,
+              "upload_transporte_kbps": 45.26,
+              "upload_estimado_ip_udp_kbps": 59.83,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p01",
+              "upload_audio_kbps": 25.07,
+              "upload_transporte_kbps": 45.68,
+              "upload_estimado_ip_udp_kbps": 60.24,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p03",
+              "upload_audio_kbps": 24.75,
+              "upload_transporte_kbps": 45.3,
+              "upload_estimado_ip_udp_kbps": 70.27,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p04",
+              "upload_audio_kbps": 25.04,
+              "upload_transporte_kbps": 45.61,
+              "upload_estimado_ip_udp_kbps": 70.57,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            }
+          ],
+          "duracao_segundos": 6.06,
+          "upload_audio_kbps": 99.52,
+          "upload_transporte_kbps": 181.86,
+          "upload_estimado_ip_udp_kbps": 260.91,
+          "download_audio_kbps": 98.51,
+          "erros_navegador": []
+        },
+        {
+          "id": "p03",
+          "conexoes": [
+            {
+              "par": "p00",
+              "upload_audio_kbps": 24.98,
+              "upload_transporte_kbps": 45.41,
+              "upload_estimado_ip_udp_kbps": 70.26,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p01",
+              "upload_audio_kbps": 24.98,
+              "upload_transporte_kbps": 45.59,
+              "upload_estimado_ip_udp_kbps": 70.57,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p02",
+              "upload_audio_kbps": 24.56,
+              "upload_transporte_kbps": 45.04,
+              "upload_estimado_ip_udp_kbps": 69.95,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p04",
+              "upload_audio_kbps": 24.6,
+              "upload_transporte_kbps": 44.99,
+              "upload_estimado_ip_udp_kbps": 69.84,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            }
+          ],
+          "duracao_segundos": 6.058,
+          "upload_audio_kbps": 99.12,
+          "upload_transporte_kbps": 181.04,
+          "upload_estimado_ip_udp_kbps": 280.61,
+          "download_audio_kbps": 99.88,
+          "erros_navegador": []
+        },
+        {
+          "id": "p04",
+          "conexoes": [
+            {
+              "par": "p00",
+              "upload_audio_kbps": 24.67,
+              "upload_transporte_kbps": 45.05,
+              "upload_estimado_ip_udp_kbps": 69.9,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p01",
+              "upload_audio_kbps": 25.0,
+              "upload_transporte_kbps": 45.49,
+              "upload_estimado_ip_udp_kbps": 60.03,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p02",
+              "upload_audio_kbps": 24.67,
+              "upload_transporte_kbps": 45.23,
+              "upload_estimado_ip_udp_kbps": 70.21,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p03",
+              "upload_audio_kbps": 25.09,
+              "upload_transporte_kbps": 45.76,
+              "upload_estimado_ip_udp_kbps": 60.37,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            }
+          ],
+          "duracao_segundos": 6.058,
+          "upload_audio_kbps": 99.44,
+          "upload_transporte_kbps": 181.55,
+          "upload_estimado_ip_udp_kbps": 260.5,
+          "download_audio_kbps": 99.22,
+          "erros_navegador": []
+        }
+      ]
+    },
+    {
+      "cenario": "max16k",
+      "maxBitratePorFluxo": 16000,
+      "participantesMudos": 0,
+      "upload_total_audio_mbps": 0.25,
+      "upload_total_transporte_mbps": 0.63,
+      "upload_total_estimado_ip_udp_mbps": 0.996,
+      "upload_transporte_por_pessoa_kbps": {
+        "min": 125.58,
+        "media": 125.92,
+        "max": 126.13
+      },
+      "upload_estimado_ip_udp_por_pessoa_kbps": {
+        "min": 189.39,
+        "media": 199.2,
+        "max": 218.62
+      },
+      "pessoas": [
+        {
+          "id": "p00",
+          "conexoes": [
+            {
+              "par": "p01",
+              "upload_audio_kbps": 12.65,
+              "upload_transporte_kbps": 31.64,
+              "upload_estimado_ip_udp_kbps": 45.13,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p02",
+              "upload_audio_kbps": 12.08,
+              "upload_transporte_kbps": 31.13,
+              "upload_estimado_ip_udp_kbps": 44.66,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p03",
+              "upload_audio_kbps": 12.65,
+              "upload_transporte_kbps": 31.7,
+              "upload_estimado_ip_udp_kbps": 54.9,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p04",
+              "upload_audio_kbps": 12.65,
+              "upload_transporte_kbps": 31.6,
+              "upload_estimado_ip_udp_kbps": 45.09,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            }
+          ],
+          "duracao_segundos": 6.059,
+          "upload_audio_kbps": 50.03,
+          "upload_transporte_kbps": 126.08,
+          "upload_estimado_ip_udp_kbps": 189.79,
+          "download_audio_kbps": 50.04,
+          "erros_navegador": []
+        },
+        {
+          "id": "p01",
+          "conexoes": [
+            {
+              "par": "p00",
+              "upload_audio_kbps": 12.71,
+              "upload_transporte_kbps": 31.77,
+              "upload_estimado_ip_udp_kbps": 45.3,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p02",
+              "upload_audio_kbps": 12.14,
+              "upload_transporte_kbps": 31.17,
+              "upload_estimado_ip_udp_kbps": 44.7,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p03",
+              "upload_audio_kbps": 12.7,
+              "upload_transporte_kbps": 31.73,
+              "upload_estimado_ip_udp_kbps": 45.25,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p04",
+              "upload_audio_kbps": 12.14,
+              "upload_transporte_kbps": 31.02,
+              "upload_estimado_ip_udp_kbps": 54.14,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            }
+          ],
+          "duracao_segundos": 6.061,
+          "upload_audio_kbps": 49.68,
+          "upload_transporte_kbps": 125.69,
+          "upload_estimado_ip_udp_kbps": 189.39,
+          "download_audio_kbps": 51.05,
+          "erros_navegador": []
+        },
+        {
+          "id": "p02",
+          "conexoes": [
+            {
+              "par": "p00",
+              "upload_audio_kbps": 12.24,
+              "upload_transporte_kbps": 31.22,
+              "upload_estimado_ip_udp_kbps": 44.71,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p01",
+              "upload_audio_kbps": 12.8,
+              "upload_transporte_kbps": 31.9,
+              "upload_estimado_ip_udp_kbps": 45.43,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p03",
+              "upload_audio_kbps": 12.24,
+              "upload_transporte_kbps": 31.26,
+              "upload_estimado_ip_udp_kbps": 54.45,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p04",
+              "upload_audio_kbps": 12.79,
+              "upload_transporte_kbps": 31.72,
+              "upload_estimado_ip_udp_kbps": 54.85,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            }
+          ],
+          "duracao_segundos": 6.059,
+          "upload_audio_kbps": 50.07,
+          "upload_transporte_kbps": 126.1,
+          "upload_estimado_ip_udp_kbps": 199.45,
+          "download_audio_kbps": 48.63,
+          "erros_navegador": []
+        },
+        {
+          "id": "p03",
+          "conexoes": [
+            {
+              "par": "p00",
+              "upload_audio_kbps": 12.8,
+              "upload_transporte_kbps": 31.93,
+              "upload_estimado_ip_udp_kbps": 55.18,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p01",
+              "upload_audio_kbps": 12.8,
+              "upload_transporte_kbps": 32.04,
+              "upload_estimado_ip_udp_kbps": 55.36,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p02",
+              "upload_audio_kbps": 12.23,
+              "upload_transporte_kbps": 31.27,
+              "upload_estimado_ip_udp_kbps": 54.46,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p04",
+              "upload_audio_kbps": 12.24,
+              "upload_transporte_kbps": 30.88,
+              "upload_estimado_ip_udp_kbps": 53.63,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            }
+          ],
+          "duracao_segundos": 6.061,
+          "upload_audio_kbps": 50.07,
+          "upload_transporte_kbps": 126.13,
+          "upload_estimado_ip_udp_kbps": 218.62,
+          "download_audio_kbps": 50.34,
+          "erros_navegador": []
+        },
+        {
+          "id": "p04",
+          "conexoes": [
+            {
+              "par": "p00",
+              "upload_audio_kbps": 12.23,
+              "upload_transporte_kbps": 31.1,
+              "upload_estimado_ip_udp_kbps": 54.22,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p01",
+              "upload_audio_kbps": 12.8,
+              "upload_transporte_kbps": 31.71,
+              "upload_estimado_ip_udp_kbps": 45.2,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p02",
+              "upload_audio_kbps": 12.23,
+              "upload_transporte_kbps": 31.04,
+              "upload_estimado_ip_udp_kbps": 54.1,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p03",
+              "upload_audio_kbps": 12.8,
+              "upload_transporte_kbps": 31.73,
+              "upload_estimado_ip_udp_kbps": 45.22,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            }
+          ],
+          "duracao_segundos": 6.062,
+          "upload_audio_kbps": 50.07,
+          "upload_transporte_kbps": 125.58,
+          "upload_estimado_ip_udp_kbps": 198.74,
+          "download_audio_kbps": 49.75,
+          "erros_navegador": []
+        }
+      ]
+    },
+    {
+      "cenario": "max12k",
+      "maxBitratePorFluxo": 12000,
+      "participantesMudos": 0,
+      "upload_total_audio_mbps": 0.212,
+      "upload_total_transporte_mbps": 0.584,
+      "upload_total_estimado_ip_udp_mbps": 0.944,
+      "upload_transporte_por_pessoa_kbps": {
+        "min": 116.36,
+        "media": 116.87,
+        "max": 117.13
+      },
+      "upload_estimado_ip_udp_por_pessoa_kbps": {
+        "min": 179.52,
+        "media": 188.89,
+        "max": 208.35
+      },
+      "pessoas": [
+        {
+          "id": "p00",
+          "conexoes": [
+            {
+              "par": "p01",
+              "upload_audio_kbps": 10.73,
+              "upload_transporte_kbps": 29.2,
+              "upload_estimado_ip_udp_kbps": 42.44,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p02",
+              "upload_audio_kbps": 10.66,
+              "upload_transporte_kbps": 29.17,
+              "upload_estimado_ip_udp_kbps": 42.34,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p03",
+              "upload_audio_kbps": 10.73,
+              "upload_transporte_kbps": 29.36,
+              "upload_estimado_ip_udp_kbps": 52.19,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p04",
+              "upload_audio_kbps": 10.73,
+              "upload_transporte_kbps": 29.27,
+              "upload_estimado_ip_udp_kbps": 42.55,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            }
+          ],
+          "duracao_segundos": 6.057,
+          "upload_audio_kbps": 42.84,
+          "upload_transporte_kbps": 117.01,
+          "upload_estimado_ip_udp_kbps": 179.52,
+          "download_audio_kbps": 42.21,
+          "erros_navegador": []
+        },
+        {
+          "id": "p01",
+          "conexoes": [
+            {
+              "par": "p00",
+              "upload_audio_kbps": 10.71,
+              "upload_transporte_kbps": 29.44,
+              "upload_estimado_ip_udp_kbps": 42.8,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p02",
+              "upload_audio_kbps": 10.61,
+              "upload_transporte_kbps": 29.16,
+              "upload_estimado_ip_udp_kbps": 42.4,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p03",
+              "upload_audio_kbps": 10.71,
+              "upload_transporte_kbps": 29.3,
+              "upload_estimado_ip_udp_kbps": 42.58,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p04",
+              "upload_audio_kbps": 10.61,
+              "upload_transporte_kbps": 29.15,
+              "upload_estimado_ip_udp_kbps": 51.86,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            }
+          ],
+          "duracao_segundos": 6.053,
+          "upload_audio_kbps": 42.64,
+          "upload_transporte_kbps": 117.05,
+          "upload_estimado_ip_udp_kbps": 179.65,
+          "download_audio_kbps": 42.5,
+          "erros_navegador": []
+        },
+        {
+          "id": "p02",
+          "conexoes": [
+            {
+              "par": "p00",
+              "upload_audio_kbps": 10.52,
+              "upload_transporte_kbps": 29.06,
+              "upload_estimado_ip_udp_kbps": 42.31,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p01",
+              "upload_audio_kbps": 10.56,
+              "upload_transporte_kbps": 29.12,
+              "upload_estimado_ip_udp_kbps": 42.34,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p03",
+              "upload_audio_kbps": 10.52,
+              "upload_transporte_kbps": 29.46,
+              "upload_estimado_ip_udp_kbps": 52.43,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p04",
+              "upload_audio_kbps": 10.56,
+              "upload_transporte_kbps": 29.15,
+              "upload_estimado_ip_udp_kbps": 51.93,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            }
+          ],
+          "duracao_segundos": 6.052,
+          "upload_audio_kbps": 42.16,
+          "upload_transporte_kbps": 116.8,
+          "upload_estimado_ip_udp_kbps": 189.01,
+          "download_audio_kbps": 42.32,
+          "erros_navegador": []
+        },
+        {
+          "id": "p03",
+          "conexoes": [
+            {
+              "par": "p00",
+              "upload_audio_kbps": 10.59,
+              "upload_transporte_kbps": 29.21,
+              "upload_estimado_ip_udp_kbps": 51.98,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p01",
+              "upload_audio_kbps": 10.59,
+              "upload_transporte_kbps": 29.37,
+              "upload_estimado_ip_udp_kbps": 52.2,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p02",
+              "upload_audio_kbps": 10.58,
+              "upload_transporte_kbps": 29.34,
+              "upload_estimado_ip_udp_kbps": 52.24,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p04",
+              "upload_audio_kbps": 10.58,
+              "upload_transporte_kbps": 29.21,
+              "upload_estimado_ip_udp_kbps": 51.92,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            }
+          ],
+          "duracao_segundos": 6.053,
+          "upload_audio_kbps": 42.36,
+          "upload_transporte_kbps": 117.13,
+          "upload_estimado_ip_udp_kbps": 208.35,
+          "download_audio_kbps": 42.62,
+          "erros_navegador": []
+        },
+        {
+          "id": "p04",
+          "conexoes": [
+            {
+              "par": "p00",
+              "upload_audio_kbps": 10.42,
+              "upload_transporte_kbps": 29.05,
+              "upload_estimado_ip_udp_kbps": 51.76,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p01",
+              "upload_audio_kbps": 10.64,
+              "upload_transporte_kbps": 29.03,
+              "upload_estimado_ip_udp_kbps": 42.16,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p02",
+              "upload_audio_kbps": 10.42,
+              "upload_transporte_kbps": 28.89,
+              "upload_estimado_ip_udp_kbps": 51.34,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p03",
+              "upload_audio_kbps": 10.64,
+              "upload_transporte_kbps": 29.4,
+              "upload_estimado_ip_udp_kbps": 42.68,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            }
+          ],
+          "duracao_segundos": 6.054,
+          "upload_audio_kbps": 42.12,
+          "upload_transporte_kbps": 116.36,
+          "upload_estimado_ip_udp_kbps": 187.94,
+          "download_audio_kbps": 42.47,
+          "erros_navegador": []
+        }
+      ]
+    },
+    {
+      "cenario": "max12k_4mudos",
+      "maxBitratePorFluxo": 12000,
+      "participantesMudos": 4,
+      "upload_total_audio_mbps": 0.149,
+      "upload_total_transporte_mbps": 0.525,
+      "upload_total_estimado_ip_udp_mbps": 0.884,
+      "upload_transporte_por_pessoa_kbps": {
+        "min": 101.32,
+        "media": 104.93,
+        "max": 117.77
+      },
+      "upload_estimado_ip_udp_por_pessoa_kbps": {
+        "min": 163.99,
+        "media": 176.86,
+        "max": 193.48
+      },
+      "pessoas": [
+        {
+          "id": "p00",
+          "conexoes": [
+            {
+              "par": "p01",
+              "upload_audio_kbps": 10.81,
+              "upload_transporte_kbps": 29.56,
+              "upload_estimado_ip_udp_kbps": 42.81,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p02",
+              "upload_audio_kbps": 10.61,
+              "upload_transporte_kbps": 29.34,
+              "upload_estimado_ip_udp_kbps": 42.59,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p03",
+              "upload_audio_kbps": 10.81,
+              "upload_transporte_kbps": 29.47,
+              "upload_estimado_ip_udp_kbps": 51.92,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p04",
+              "upload_audio_kbps": 10.81,
+              "upload_transporte_kbps": 29.4,
+              "upload_estimado_ip_udp_kbps": 42.62,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            }
+          ],
+          "duracao_segundos": 6.053,
+          "upload_audio_kbps": 43.05,
+          "upload_transporte_kbps": 117.77,
+          "upload_estimado_ip_udp_kbps": 179.93,
+          "download_audio_kbps": 27.61,
+          "erros_navegador": []
+        },
+        {
+          "id": "p01",
+          "conexoes": [
+            {
+              "par": "p00",
+              "upload_audio_kbps": 7.2,
+              "upload_transporte_kbps": 26.21,
+              "upload_estimado_ip_udp_kbps": 39.56,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p02",
+              "upload_audio_kbps": 5.98,
+              "upload_transporte_kbps": 24.61,
+              "upload_estimado_ip_udp_kbps": 37.71,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p03",
+              "upload_audio_kbps": 7.2,
+              "upload_transporte_kbps": 25.83,
+              "upload_estimado_ip_udp_kbps": 39.03,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p04",
+              "upload_audio_kbps": 5.98,
+              "upload_transporte_kbps": 24.92,
+              "upload_estimado_ip_udp_kbps": 47.68,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            }
+          ],
+          "duracao_segundos": 6.056,
+          "upload_audio_kbps": 26.38,
+          "upload_transporte_kbps": 101.57,
+          "upload_estimado_ip_udp_kbps": 163.99,
+          "download_audio_kbps": 31.17,
+          "erros_navegador": []
+        },
+        {
+          "id": "p02",
+          "conexoes": [
+            {
+              "par": "p00",
+              "upload_audio_kbps": 5.98,
+              "upload_transporte_kbps": 24.77,
+              "upload_estimado_ip_udp_kbps": 38.01,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p01",
+              "upload_audio_kbps": 7.2,
+              "upload_transporte_kbps": 26.06,
+              "upload_estimado_ip_udp_kbps": 39.33,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p03",
+              "upload_audio_kbps": 5.98,
+              "upload_transporte_kbps": 24.93,
+              "upload_estimado_ip_udp_kbps": 47.75,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p04",
+              "upload_audio_kbps": 7.2,
+              "upload_transporte_kbps": 26.1,
+              "upload_estimado_ip_udp_kbps": 48.92,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            }
+          ],
+          "duracao_segundos": 6.057,
+          "upload_audio_kbps": 26.37,
+          "upload_transporte_kbps": 101.86,
+          "upload_estimado_ip_udp_kbps": 174.02,
+          "download_audio_kbps": 29.79,
+          "erros_navegador": []
+        },
+        {
+          "id": "p03",
+          "conexoes": [
+            {
+              "par": "p00",
+              "upload_audio_kbps": 7.22,
+              "upload_transporte_kbps": 26.27,
+              "upload_estimado_ip_udp_kbps": 49.2,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p01",
+              "upload_audio_kbps": 7.2,
+              "upload_transporte_kbps": 26.06,
+              "upload_estimado_ip_udp_kbps": 48.86,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p02",
+              "upload_audio_kbps": 6.0,
+              "upload_transporte_kbps": 24.9,
+              "upload_estimado_ip_udp_kbps": 47.71,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p04",
+              "upload_audio_kbps": 6.0,
+              "upload_transporte_kbps": 24.91,
+              "upload_estimado_ip_udp_kbps": 47.71,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            }
+          ],
+          "duracao_segundos": 6.062,
+          "upload_audio_kbps": 26.41,
+          "upload_transporte_kbps": 102.14,
+          "upload_estimado_ip_udp_kbps": 193.48,
+          "download_audio_kbps": 29.95,
+          "erros_navegador": []
+        },
+        {
+          "id": "p04",
+          "conexoes": [
+            {
+              "par": "p00",
+              "upload_audio_kbps": 7.2,
+              "upload_transporte_kbps": 25.77,
+              "upload_estimado_ip_udp_kbps": 48.14,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p01",
+              "upload_audio_kbps": 6.0,
+              "upload_transporte_kbps": 24.83,
+              "upload_estimado_ip_udp_kbps": 38.1,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p02",
+              "upload_audio_kbps": 7.2,
+              "upload_transporte_kbps": 25.89,
+              "upload_estimado_ip_udp_kbps": 48.57,
+              "versao_ip": 6,
+              "codec": "audio/opus",
+              "ice": "host"
+            },
+            {
+              "par": "p03",
+              "upload_audio_kbps": 6.0,
+              "upload_transporte_kbps": 24.83,
+              "upload_estimado_ip_udp_kbps": 38.1,
+              "versao_ip": 4,
+              "codec": "audio/opus",
+              "ice": "host"
+            }
+          ],
+          "duracao_segundos": 6.061,
+          "upload_audio_kbps": 26.4,
+          "upload_transporte_kbps": 101.32,
+          "upload_estimado_ip_udp_kbps": 172.9,
+          "download_audio_kbps": 29.96,
+          "erros_navegador": []
+        }
+      ]
+    }
+  ],
+  "tempo_total_teste_segundos": 32.1
+}
