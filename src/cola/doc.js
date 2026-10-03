@@ -5,8 +5,7 @@
 // Estrutura (a do esboço em docs/YJS-PROTOTIPO-CHECKLIST.md):
 //
 //   meta   → Y.Map    { projetoId, versaoFormato, versaoYjs }
-//   ordem  → Y.Array  [idBloco, ...]      espelha a ordem de doc.blocks
-//   blocos → Y.Map    idBloco → Y.Map { tipo, dados: Y.Map }
+//   blocos → Y.Map    idBloco → Y.Map { tipo, posicao, dados: Y.Map }
 //
 // O texto de um bloco mora em `blocos.get(id).get('dados').get(campo)`, como
 // `Y.Text` — é o que permite aplicar delta em vez de reescrever a string
@@ -23,7 +22,7 @@
 import { Y } from '../../vendor/cola/cola.mjs';
 
 /** Versão do ESQUEMA (não do yjs). Muda quando o formato do Y.Doc mudar. */
-export const VERSAO_FORMATO = 1;
+export const VERSAO_FORMATO = 2;
 
 /** Campos de `dados` que viram `Y.Text`. O resto vai como valor simples. */
 export const CAMPOS_TEXTO_PADRAO = ['texto'];
@@ -42,7 +41,6 @@ export const VERSAO_YJS = '13.6.33';
 export const criarDoc = () => new Y.Doc();
 
 export const meta = (doc) => doc.getMap('meta');
-export const ordem = (doc) => doc.getArray('ordem');
 export const blocos = (doc) => doc.getMap('blocos');
 
 /**
@@ -110,27 +108,32 @@ export function inserirBloco(doc, bloco, indice = null, camposTexto = CAMPOS_TEX
         blocos(doc).set(id, new Y.Map([
             ['id', id],
             ['tipo', tipo],
+            ['posicao', 0],
             ['dados', paraDados(dados, camposTexto)],
         ]));
-        const lista = ordem(doc);
-        const onde = indice === null || indice === undefined || indice > lista.length
-            ? lista.length
+        // O bloco já foi criado acima; retire-o da lista antes de calcular a
+        // posição para não inserir seu ID duas vezes no array temporário.
+        const ids = idsNaOrdem(doc).filter((blocoId) => blocoId !== id);
+        const onde = indice === null || indice === undefined || indice > ids.length
+            ? ids.length
             : Math.max(0, indice);
-        lista.insert(onde, [id]);
+        ids.splice(onde, 0, id);
+        ids.forEach((blocoId, posicao) => blocos(doc).get(blocoId).set('posicao', posicao));
     }, ORIGEM_LOCAL);
     return true;
 }
 
 /** Move o bloco para a posição `indice`. No-op se o id não existe. */
 export function moverBloco(doc, id, indice) {
-    const lista = ordem(doc);
-    const atual = lista.toArray().indexOf(id);
+    const ids = idsNaOrdem(doc);
+    const atual = ids.indexOf(id);
     if (atual === -1) return false;
-    const destino = Math.max(0, Math.min(indice, lista.length - 1));
+    const destino = Math.max(0, Math.min(indice, ids.length - 1));
     if (atual === destino) return true;
     doc.transact(() => {
-        lista.delete(atual, 1);
-        lista.insert(destino, [id]);
+        ids.splice(atual, 1);
+        ids.splice(destino, 0, id);
+        ids.forEach((blocoId, posicao) => blocos(doc).get(blocoId).set('posicao', posicao));
     }, ORIGEM_LOCAL);
     return true;
 }
@@ -139,16 +142,19 @@ export function moverBloco(doc, id, indice) {
 export function removerBloco(doc, id) {
     if (!blocos(doc).has(id)) return false;
     doc.transact(() => {
-        const lista = ordem(doc);
-        const onde = lista.toArray().indexOf(id);
-        if (onde !== -1) lista.delete(onde, 1);
         blocos(doc).delete(id);
     }, ORIGEM_LOCAL);
     return true;
 }
 
-/** Ids na ordem corrente. É contra isto que os testes de convergência comparam. */
-export const idsNaOrdem = (doc) => ordem(doc).toArray();
+/** IDs ordenados pela posição gravada no próprio bloco, com desempate estável. */
+export const idsNaOrdem = (doc) => [...blocos(doc).entries()]
+    .map(([id, bloco]) => [id, Number(bloco.get('posicao') ?? Number.MAX_SAFE_INTEGER)])
+    .sort(([idA, posA], [idB, posB]) => posA - posB || idA.localeCompare(idB))
+    .map(([id]) => id);
+
+/** Alias semântico para leitores que precisam da ordem, não do tipo Yjs usado. */
+export const ordem = idsNaOrdem;
 
 /**
  * Devolve o bloco como objeto simples, com os `Y.Text` já como string.
