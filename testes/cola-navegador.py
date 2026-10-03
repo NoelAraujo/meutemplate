@@ -771,8 +771,11 @@ def caso_9_editor_real(browser, porta_serv: int, sig_url: str, timeout: float,
             return t.includes('á') && t.includes('[remoto]');
         }""", timeout):
             return False, 'composição/acento ou update remoto foi perdido'
+        contagem_b_apos_composicao = pagina_b.evaluate("() => window.__artbookCollab.estado().atualizacoesTexto")
+        if contagem_b_apos_composicao <= contagem_b_antes_remoto:
+            return False, 'a composição local não atualizou Y.Text'
         time.sleep(0.75)
-        if pagina_b.evaluate("() => window.__artbookCollab.estado().atualizacoesTexto") != contagem_b_antes_remoto:
+        if pagina_b.evaluate("() => window.__artbookCollab.estado().atualizacoesTexto") != contagem_b_apos_composicao:
             return False, 'update recebido provocou eco/ciclo de update de volta para Y.Text'
 
         # Ctrl+Z de B desfaz sua composição local, sem apagar as inserções
