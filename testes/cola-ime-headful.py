@@ -18,6 +18,7 @@ from playwright.sync_api import sync_playwright
 
 import importlib.util
 from pathlib import Path
+from log_diagnostico import registrar_log
 
 HARNESS = Path(__file__).with_name('cola-navegador.py')
 spec = importlib.util.spec_from_file_location('cola_navegador', HARNESS)
@@ -99,6 +100,12 @@ def main() -> int:
             ctx_a, ctx_b = browser.new_context(), browser.new_context()
             contexts.extend([ctx_a, ctx_b])
             a, b = ctx_a.new_page(), ctx_b.new_page()
+            for lado, page in (('A', a), ('B', b)):
+                page.on('console', lambda msg, lado=lado: registrar_log(
+                    'ime-headful', 'console', lado=lado, tipo=msg.type, mensagem=msg.text)
+                    if msg.type in ('warning', 'error') else None)
+                page.on('pageerror', lambda erro, lado=lado: registrar_log(
+                    'ime-headful', 'pageerror', lado=lado, erro=str(erro)))
             block = [{'id': 'ime-probe', 'tipo': 'paragrafo',
                       'dados': {'texto': 'Teste IME'}}]
             snapshot = json.dumps({'blocks': block, 'literal': False, 'nocite': False})
@@ -126,6 +133,7 @@ def main() -> int:
             # composition is open, then type a to commit á through Chromium.
             kb.press('dead_acute')
             during = b.evaluate('() => ({events: window.__imeEvents, text: document.querySelector("[data-id=ime-probe][data-campo=texto]").textContent})')
+            registrar_log('ime-headful', 'dead_acute_composicao_iniciada', eventos=during['events'], dom=during['text'])
             if not any(e['type'] == 'compositionstart' for e in during['events']):
                 active = subprocess.run(['xprop', '-root', '_NET_ACTIVE_WINDOW'],
                                         text=True, capture_output=True).stdout.strip()
@@ -141,6 +149,9 @@ def main() -> int:
                                            'estadoA': a.evaluate('() => window.__artbookCollab.estado()'),
                                            'estadoB': b.evaluate('() => window.__artbookCollab.estado()')}))
             state_during = b.evaluate("() => ({dom: document.querySelector('[data-id=ime-probe][data-campo=texto]').textContent, y: window.__artbookCollab.textoCompartilhado('ime-probe'), local: window.__artbookCollab.textoLocal('ime-probe'), events: window.__imeEvents})")
+            registrar_log('ime-headful', 'update_remoto_durante_composicao',
+                          dom=state_during['dom'], y=state_during['y'],
+                          local=state_during['local'], eventos=state_during['events'])
             b.bring_to_front(); kb.press('a')
             if not h.esperar_expr(b, "() => document.querySelector('[data-id=ime-probe][data-campo=texto]').textContent.includes('á')", 10):
                 raise RuntimeError(f'accent did not commit in editor: {b.evaluate("() => document.querySelector(\'[data-id=ime-probe][data-campo=texto]\').textContent")!r}')
@@ -157,6 +168,8 @@ def main() -> int:
                 raise RuntimeError('dead_tilde + a did not sync ã to the peer')
             text_a = a.locator(sel).inner_text().replace('\u200b', '')
             text_b = b.locator(sel).inner_text().replace('\u200b', '')
+            registrar_log('ime-headful', 'resultado_final', converge=text_a == text_b,
+                          texto_A=text_a, texto_B=text_b, eventos=b.evaluate('() => window.__imeEvents'))
             if text_a != text_b or ' [remoto]' not in text_a or 'á' not in text_a or 'ã' not in text_a:
                 raise RuntimeError(f'text diverged or accent/remote edit lost: A={text_a!r}, B={text_b!r}; during={state_during!r}; after={b.evaluate("() => ({dom: document.querySelector('[data-id=ime-probe][data-campo=texto]').textContent, y: window.__artbookCollab.textoCompartilhado('ime-probe'), local: window.__artbookCollab.textoLocal('ime-probe'), events: window.__imeEvents})")!r}')
             print('PASS: headful Chromium + XKB dead_acute/dead_tilde injected through XTest; '
@@ -196,4 +209,8 @@ def main() -> int:
 
 
 if __name__ == '__main__':
-    raise SystemExit(main())
+    try:
+        raise SystemExit(main())
+    except Exception as erro:
+        registrar_log('ime-headful', 'falha', erro=repr(erro))
+        raise

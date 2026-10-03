@@ -93,9 +93,16 @@ define a convenção).
 
 ```
 meta      → Y.Map    { projetoId, versaoFormato }
-ordem     → Y.Array  [idBloco, ...]          (espelha a ordem de doc.blocks)
-blocos    → Y.Map    idBloco → Y.Map { tipo, dados: Y.Map { texto: Y.Text, ... } }
+blocos    → Y.Map    idBloco → Y.Map { tipo, posicao, dados: Y.Map { texto: Y.Text, ... } }
 ```
+
+`versaoFormato` agora é `2`. A ordem é calculada por `posicao` em cada bloco,
+com desempate por ID; isso evita IDs repetidos quando peers movem o mesmo bloco
+concorrentemente. A `Y.Array ordem` de documentos v1 é mantida no histórico Yjs,
+mas não é mais lida. Ao carregar um IndexedDB v1, o app preenche `posicao` e
+atualiza o meta para v2 antes de conectar. O tópico WebRTC recebe o prefixo
+`artbook-formato-2:` para impedir que uma aba ainda aberta com código antigo
+misture updates com o esquema novo.
 
 `doc.blocks` local continua sendo o que a UI renderiza; o `Y.Doc` é a fonte
 compartilhada a partir da qual o estado local é derivado.
@@ -106,9 +113,8 @@ compartilhada a partir da qual o estado local é derivado.
 entrarNaSala({ projetoId, urlSinalizacao, sala? }) → Promise<Sala>
   // sala: ler do mapa local `projetoId → { sala, senha }`; se não houver,
   // sortear um ID aleatório e gravar (não derivar de projetoId — item 4).
-  // Cria Y.Doc, conecta WebrtcProvider +
-  // IndexeddbProvider (nome do banco: `artbook-cola-<projetoId>`) e hidrata
-  // doc.blocks quando o provider local estiver pronto.
+  // Carrega IndexedDB (`artbook-cola-<projetoId>`), migra v1→v2 se necessário,
+  // depois conecta WebrtcProvider no tópico versionado e hidrata doc.blocks.
 sairDaSala() → Promise<void>
 sala.modo → 'observando' | 'editando' | 'offline'
 ```
@@ -1308,8 +1314,15 @@ sozinho.
       recargas em dois contexts isolados com IndexedDB; texto final
       `AAAABBBB`, uma ocorrência de cada edição. O teste cobre recarga da
       página no mesmo processo do navegador.
-- [ ] Cópia local ausente: context novo, sem IndexedDB e sem par online —
-      aparece "aguardando alguém que já tenha o projeto", não documento vazio.
+- [x] Cópia local ausente: context novo, sem IndexedDB e sem par online —
+      permanece em modo somente leitura, sem campo de edição nem conteúdo
+      fabricado. **Feito:** caso 10 de `testes/cola-navegador.py` cria a sala
+      com conteúdo, fecha o único autor e abre o convite num perfil novo. O
+      convidado fica `editavel=false`, sem pares e sem nenhum
+      `[data-campo][contenteditable=true]`; o status mostra `AGUARDANDO` e o
+      `title` informa que a cópia compartilhada ainda não chegou. Execução
+      focada: 1/1 passou; evidência append-only em
+      `testes/logs/diagnostico-local.jsonl`.
       **Este é o caso de maior risco de perda de dados do bloco, e a prova já
       mostrou que ele é armadilha:** em isolamento, uma sala nova e uma sala com
       conteúdo cujo autor está offline produzem estado **idêntico em 15 de 16
@@ -1406,10 +1419,18 @@ externo continuam pendentes.
 - [x] Desfazer local **depois** de edição remota não apaga o que o par escreveu.
       **Feito:** Ctrl+Z desfaz a composição de B mantendo `[remoto]` e o texto de
       A; Ctrl+Shift+Z a restaura.
-- [ ] Inserção e reordenação concorrente de dois blocos simples — ordem
+- [x] Inserção e reordenação concorrente de dois blocos simples — ordem
       converge, IDs estáveis, nenhum bloco duplicado, inclusive após
-      reconexão. Ainda não implementado: operações estruturais permanecem
-      bloqueadas durante a sala e não são mescladas pelo Yjs.
+      reconexão. **Feito no formato 2 integrado:** `testes/cola-estrutura-browser.py`
+      testa dois Chromium locais; move e insere pela UI, depois desconecta ambos,
+      faz inserções simultâneas no mesmo índice e movimentos opostos do mesmo
+      ID, confirma divergência local e reconvergência ao reconectar. Os IDs
+      ficam únicos e o DOM da lista bate com o Y.Doc nos dois peers. Passaram
+      14 testes de documento, 2 de publicação estrutural e o browser test.
+- [x] Migração de dados locais v1→v2 antes da conexão. **Feito e testado:** o
+      caso 11 de `testes/cola-navegador.py` semeia um IndexedDB v1, preserva os
+      textos e a ordem (removendo IDs repetidos), migra o meta, encerra e reabre
+      a sessão já em v2. O tópico inclui a versão do formato.
 - [x] Gate ativo: o snapshot local antigo do convidado não sobrescreve o
       documento compartilhado e não há `POST`/`PUT`/`PATCH`/`DELETE` em
       `/api/projetos` durante a sala (caso 9). O espelho local é atualizado ao

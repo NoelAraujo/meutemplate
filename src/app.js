@@ -42,9 +42,11 @@ import { Y } from '../vendor/cola/cola.mjs';
 import {
   ORIGEM_LOCAL, inserirBloco as inserirBlocoCola,
   lerBlocks as lerBlocosCola, meta as metaCola, textoDe as textoCola,
+  idsNaOrdem as idsNaOrdemCola,
 } from './cola/doc.js';
 import { entrarNaSala, sortearSala } from './cola/sala.js';
 import { aplicarDeltaYText, deltaDeTexto } from './cola/ponte.mjs';
+import { publicarEstrutura } from './cola/estrutura.js';
 import { definirModoColaborativo, noModoColaborativo } from './cola/modo.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -155,8 +157,25 @@ function hidratarEstadoColaborativo(sessao) {
     return true;
   }
 
+  const remotos = lerBlocosCola(sessao.doc);
+  const locais = st.doc.blocks;
+  const estruturaMudou = remotos.length !== locais.length
+    || remotos.some((bloco, indice) => bloco.id !== locais[indice]?.id || bloco.tipo !== locais[indice]?.tipo);
+  if (estruturaMudou) {
+    const selecao = st.selecao;
+    st.carregarDocumento({
+      blocks: remotos,
+      literal: !!meta.get('literal'),
+      nocite: !!meta.get('nocite'),
+    });
+    if (selecao && remotos.some((bloco) => bloco.id === selecao)) st.selecionar(selecao);
+    instalarDesfazerColaborativo(sessao.doc);
+    renderizar({ inspetor: true });
+    return true;
+  }
+
   let mudou = false;
-  for (const blocoRemoto of lerBlocosCola(sessao.doc)) {
+  for (const blocoRemoto of remotos) {
     if (blocoRemoto.tipo !== TIPO_BLOCO.PARAGRAFO) continue;
     const local = st.blocoPorId(blocoRemoto.id);
     if (!local || local.tipo !== TIPO_BLOCO.PARAGRAFO) continue;
@@ -167,6 +186,36 @@ function hidratarEstadoColaborativo(sessao) {
   }
   if (mudou) editor?.redesenharRemoto();
   return mudou;
+}
+
+/** Reproduz no Y.Doc alterações locais de ordem/quantidade dos blocos. */
+function publicarEstruturaColaborativa() {
+  if (!salaColaborativa?.editavel) return false;
+  publicarEstrutura(salaColaborativa.sessao.doc, st.doc.blocks);
+  return true;
+}
+
+function inserirBlocoEstrutural(tipo, indice) {
+  if (!salaColaborativa?.editavel || !blocks[tipo]) return null;
+  const id = st.insertBlockAt(indice, tipo, structuredClone(blocks[tipo].defaults));
+  publicarEstruturaColaborativa();
+  renderizar({ inspetor: true });
+  return id;
+}
+
+function moverBlocoEstrutural(id, indice) {
+  if (!salaColaborativa?.editavel) return false;
+  const atual = st.doc.blocks.findIndex((bloco) => bloco.id === id);
+  if (atual < 0) return false;
+  const destino = Math.max(0, Math.min(Math.trunc(indice), st.doc.blocks.length - 1));
+  if (atual !== destino) {
+    st.checkpoint();
+    const [bloco] = st.doc.blocks.splice(atual, 1);
+    st.doc.blocks.splice(destino, 0, bloco);
+  }
+  publicarEstruturaColaborativa();
+  renderizar({ inspetor: true });
+  return true;
 }
 
 function atualizarTextoCompartilhado(id, campo, valor) {
@@ -361,6 +410,15 @@ const apiColaboracaoTeste = {
     ? textoCola(salaColaborativa.sessao.doc, id, 'texto')?.toString() ?? null
     : null,
   textoLocal: (id) => String(st.blocoPorId(id)?.dados?.texto ?? ''),
+  desconectar: () => salaColaborativa?.sessao?.desconectar(),
+  reconectar: () => salaColaborativa?.sessao?.reconectar(),
+  // Ferramentas focadas para validar operações estruturais entre editores.
+  inserirBloco: inserirBlocoEstrutural,
+  moverBloco: moverBlocoEstrutural,
+  ordem: () => salaColaborativa?.sessao
+    ? idsNaOrdemCola(salaColaborativa.sessao.doc)
+    : st.doc.blocks.map((bloco) => bloco.id),
+  ordemLocal: () => st.doc.blocks.map((bloco) => bloco.id),
 };
 window.__artbookCollab = apiColaboracaoTeste;
 
@@ -378,7 +436,9 @@ function atualizarBotoesSala() {
   $('#exemplo').disabled = bloqueado;
   $('#limpar').disabled = bloqueado;
   elPaleta.inert = bloqueado;
-  elLista.inert = bloqueado;
+  const estruturalBloqueado = bloqueado && !salaColaborativa?.editavel;
+  elLista.inert = estruturalBloqueado;
+  elListaRefs.inert = estruturalBloqueado;
   elInspetor.inert = bloqueado;
   elPaginas.querySelectorAll('button, input, select, textarea').forEach((el) => {
     el.disabled = bloqueado;
@@ -922,6 +982,7 @@ const listas = criarListasDeBlocos({
   destacar: (id) => destacarNaFolha(id),
   irParaPagina: (numero) => rolarAtePagina(numero),
   selecionarCelula: (id, linha, tipo) => selecionarCelulaDaLinha(id, linha, tipo),
+  aoMudarEstrutura: publicarEstruturaColaborativa,
 });
 
 /**
@@ -1338,6 +1399,15 @@ inserterInline = criarInserterInline({
   area: elArea,
   blocos: () => st.doc.blocks,
   aoAdicionar(tipo, indice) {
+    if (noModoColaborativo()) {
+      if (!salaColaborativa?.editavel) return;
+      const id = inserirBlocoEstrutural(tipo, indice);
+      if (!id) return;
+      const bloco = elPaginas.querySelector(`[data-id="${id}"][data-nome]`);
+      if (bloco) rolarAteBloco(bloco, 'auto');
+      if (tipo === TIPO_BLOCO.EQUACAO) { editorMat.abrirBloco(id); return; }
+      return;
+    }
     const id = st.insertBlockAt(indice, tipo, structuredClone(blocks[tipo].defaults));
     renderizar({ inspetor: true });
     const bloco = elPaginas.querySelector(`[data-id="${id}"][data-nome]`);

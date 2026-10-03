@@ -24,6 +24,7 @@ import { serializar, abrir } from '../projeto.mjs';
 import { blocks } from '../blocks/registry.js';
 import { gerarBib, gerarTeX } from '../exportar.js';
 import { noModoColaborativo } from '../cola/modo.js';
+import { registrarDiagnostico } from '../diagnostico.mjs';
 
 const API = '/api/projetos';
 const ESPERA_AUTO_SALVAR = 1200; // ms depois da última alteração
@@ -93,15 +94,27 @@ async function api(metodo, url, { corpo, revisao } = {}) {
       body: corpo === undefined ? undefined : JSON.stringify(corpo),
     });
   } catch {
+    registrarDiagnostico('persistencia', 'falha-rede', { metodo, rota: url.startsWith(API) ? 'projetos' : 'outra' });
     throw new ErroApi('Sem conexão com o servidor do editor. O serve.py ainda está rodando?', 0);
   }
   let dados = null;
   try { dados = await resposta.json(); } catch { /* corpo vazio ou HTML */ }
   if (!resposta.ok) {
+    registrarDiagnostico('persistencia', 'resposta-http-erro', {
+      metodo,
+      status: resposta.status,
+      rota: url.startsWith(API) ? 'projetos' : 'outra',
+    });
     throw new ErroApi(dados?.erro || `Erro ${resposta.status} do servidor`, resposta.status);
   }
   const etag = resposta.headers.get('ETag');
-  return { dados, revisao: etag ? etag.replaceAll('"', '') : dados?.revisao ?? null };
+  const revisaoResposta = etag ? etag.replaceAll('"', '') : dados?.revisao ?? null;
+  registrarDiagnostico('persistencia', 'resposta-http-ok', {
+    metodo,
+    rota: url.startsWith(API) ? 'projetos' : 'outra',
+    temRevisao: Boolean(revisaoResposta),
+  });
+  return { dados, revisao: revisaoResposta };
 }
 
 const MENSAGEM_SERVIDOR_ANTIGO =
@@ -331,6 +344,11 @@ async function salvarAgora({ forcar = false, perguntar = true } = {}) {
 
   definirEstado('salvando');
   const alvo = projeto;
+  const inicioSalvamento = performance.now();
+  registrarDiagnostico('persistencia', 'salvamento-iniciado', {
+    tamanhoBytes: new TextEncoder().encode(texto).byteLength,
+    forcado: forcar,
+  });
   salvando = (async () => {
     try {
       const { revisao } = await api('PUT', rotaProjeto(alvo.id), {
@@ -342,9 +360,18 @@ async function salvarAgora({ forcar = false, perguntar = true } = {}) {
       ultimoSalvo = texto;
       lembrar();
       definirEstado('salvo');
+      registrarDiagnostico('persistencia', 'salvamento-concluido', {
+        duracaoMs: Math.round(performance.now() - inicioSalvamento),
+        temRevisao: Boolean(revisao),
+      });
       return true;
     } catch (e) {
       if (projeto !== alvo) return false;
+      registrarDiagnostico('persistencia', 'falha-salvamento', {
+        status: Number(e?.status || 0),
+        nomeErro: e?.name || 'Error',
+        duracaoMs: Math.round(performance.now() - inicioSalvamento),
+      });
       if (e.status === 409) {
         definirEstado('conflito');
         if (perguntar) resolverConflito();
@@ -825,10 +852,12 @@ async function exportarLatex() {
 async function restaurarUltimoProjeto() {
   const anterior = lembrado();
   if (!anterior?.id) { definirEstado('sem-projeto'); return; }
+  registrarDiagnostico('persistencia', 'restauracao-iniciada');
   let resposta;
   try {
     resposta = await api('GET', rotaProjeto(anterior.id));
   } catch {
+    registrarDiagnostico('persistencia', 'falha-restauracao');
     projeto = null;
     lembrar();
     definirEstado('sem-projeto');
@@ -836,9 +865,13 @@ async function restaurarUltimoProjeto() {
     return;
   }
   const r = abrir(resposta.dados, blocks);
-  if (!r.ok) { projeto = null; lembrar(); definirEstado('sem-projeto'); return; }
+  if (!r.ok) {
+    registrarDiagnostico('persistencia', 'documento-restaurado-invalido');
+    projeto = null; lembrar(); definirEstado('sem-projeto'); return;
+  }
 
   if (resposta.revisao === anterior.revisao) {
+    registrarDiagnostico('persistencia', 'restauracao-revisao-igual');
     // O disco está como a gente deixou: o que está na tela (localStorage) é o
     // mais novo — pode ter edições dos últimos segundos antes de fechar a aba.
     projeto = { id: anterior.id, revisao: resposta.revisao };
@@ -848,6 +881,7 @@ async function restaurarUltimoProjeto() {
     return;
   }
   // O arquivo mudou desde a última vez: o disco manda.
+  registrarDiagnostico('persistencia', 'restauracao-revisao-alterada');
   projeto = { id: anterior.id, revisao: resposta.revisao };
   ultimoSalvo = instantaneo(r.doc);
   lembrar();

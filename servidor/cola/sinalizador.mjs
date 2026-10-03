@@ -36,6 +36,7 @@
 // ============================================================================
 
 import http from 'node:http';
+import { readFile } from 'node:fs/promises';
 import { WebSocketServer } from '../../vendor/cola/ws.cjs';
 
 // Mesmos valores do original. `pingTimeout` de 30 s é o que explica o par
@@ -47,14 +48,48 @@ const ABERTO = 1;
 const porta = Number(process.argv[2] || process.env.PORT || 8766);
 const host = process.env.HOST || '127.0.0.1';
 const registrar = process.env.REGISTRAR === '1';
+const servirDiagnostico = process.env.SERVIR_DIAGNOSTICO === '1';
+const arquivosDiagnostico = new Map([
+    ['/', ['testes/cola-remota.html', 'text/html; charset=utf-8']],
+    ['/testes/cola-remota.html', ['testes/cola-remota.html', 'text/html; charset=utf-8']],
+    ['/vendor/cola/cola.mjs', ['vendor/cola/cola.mjs', 'text/javascript; charset=utf-8']],
+]);
 
 const wss = new WebSocketServer({ noServer: true });
 
-const servidor = http.createServer((pedido, resposta) => {
-    // Mantido igual ao original: serve de health check ("o sinalizador está de
-    // pé?"). Não expõe estado de sala.
-    resposta.writeHead(200, { 'Content-Type': 'text/plain' });
-    resposta.end('okay');
+const servidor = http.createServer(async (pedido, resposta) => {
+    const caminho = new URL(pedido.url || '/', 'http://localhost').pathname;
+    if (caminho === '/health') {
+        resposta.writeHead(200, { 'Content-Type': 'text/plain' });
+        resposta.end('okay');
+        return;
+    }
+    if (servirDiagnostico && (pedido.method === 'GET' || pedido.method === 'HEAD')) {
+        const arquivo = arquivosDiagnostico.get(caminho);
+        if (arquivo) {
+            try {
+                const bytes = await readFile(new URL(`../../${arquivo[0]}`, import.meta.url));
+                resposta.writeHead(200, {
+                    'Content-Type': arquivo[1],
+                    'Content-Length': bytes.length,
+                    'Cache-Control': 'no-store',
+                    'X-Content-Type-Options': 'nosniff',
+                });
+                resposta.end(pedido.method === 'HEAD' ? undefined : bytes);
+                return;
+            } catch (erro) {
+                console.error('falha ao servir arquivo do diagnóstico:', erro);
+                resposta.writeHead(500);
+                resposta.end('erro interno');
+                return;
+            }
+        }
+    }
+    // O sinalizador tradicional expõe somente health check. No modo de
+    // diagnóstico Railway, os demais caminhos também são uma allowlist
+    // estrita; nenhuma API de projeto/imagem ou arquivo arbitrário é servido.
+    resposta.writeHead(servirDiagnostico ? 404 : 200, { 'Content-Type': 'text/plain' });
+    resposta.end(servirDiagnostico ? 'não encontrado' : 'okay');
 });
 
 /** tópico (nome da sala) -> conexões inscritas. Só em memória. */
@@ -174,5 +209,6 @@ servidor.listen(porta, host, () => {
     // escuta em todas as interfaces.
     const onde = host === '0.0.0.0' ? 'todas as interfaces (exposto na rede)' : host;
     console.log(`sinalizador: ouvindo em ${host}:${porta} — ${onde}`);
+    if (servirDiagnostico) console.log('sinalizador: servindo apenas a página diagnóstica e cola.mjs');
     if (registrar) console.log('sinalizador: REGISTRAR=1 — os payloads serão impressos');
 });

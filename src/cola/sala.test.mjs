@@ -25,6 +25,7 @@ import {
     estadoDeSala,
     mapaDeSalas,
     nomeDoBanco,
+    nomeDoTopico,
     sortearSala,
 } from './sala.js';
 
@@ -53,6 +54,11 @@ test('o id de sala é sorteado, longo e sem relação com o projeto', () => {
 test('o nome do banco local é por projeto, para não misturar salas', () => {
     assert.equal(nomeDoBanco('a'), 'artbook-cola-a');
     assert.notEqual(nomeDoBanco('a'), nomeDoBanco('b'));
+});
+
+test('o tópico de rede separa formato 2 de salas antigas sem mudar o convite', () => {
+    assert.equal(nomeDoTopico('sala-abc'), 'artbook-formato-2:sala-abc');
+    assert.notEqual(nomeDoTopico('sala-abc'), 'sala-abc');
 });
 
 test('o mapa local grava, lê e esquece', () => {

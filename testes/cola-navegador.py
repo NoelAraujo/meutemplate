@@ -35,6 +35,8 @@ O que este script prova (com browser real, dois contexts isolados):
   9. Dois apps reais do projeto compartilham um parágrafo Y.Text: edição
       simultânea, caret sob update remoto, composição simulada, undo/redo,
       snapshot local antigo, saída/reabertura e gate de autosave.
+  10. Um perfil novo entra com o único autor offline: não recebe conteúdo
+       fabricado nem libera campos de edição sem uma cópia compartilhada.
 
 O que este script ainda NÃO cobre:
   - Latência sob carga, reconexão automática do sinalizador, peers > 2,
@@ -57,6 +59,7 @@ instalado em Python3.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import shutil
@@ -67,6 +70,7 @@ import sys
 import time
 import urllib.request
 from pathlib import Path
+from log_diagnostico import registrar_log
 
 RAIZ = Path(__file__).resolve().parent.parent          # web/testes/.. -> web/
 SINALIZADOR = RAIZ / 'servidor' / 'cola' / 'sinalizador.mjs'
@@ -609,19 +613,178 @@ def caso_8_entrada_na_sala(browser, porta_serv: int, sig_url: str) -> tuple[bool
         context.close()
 
 
+def caso_10_copia_local_ausente(browser, porta_serv: int, sig_url: str,
+                                timeout: float) -> tuple[bool, str]:
+    """Um convidado sem cópia não deve abrir um documento vazio editável."""
+    contexto_host = browser.new_context()
+    contexto_convidado = browser.new_context()
+    host = contexto_host.new_page()
+    convidado = contexto_convidado.new_page()
+    erros: list[str] = []
+    for lado, pagina in (('host', host), ('convidado', convidado)):
+        pagina.on('pageerror', lambda erro, lado=lado: erros.append(f'{lado}: {erro}'))
+    url_app = f'http://127.0.0.1:{porta_serv}/app.html'
+    snapshot = json.dumps({
+        'blocks': [{ 'id': 'conteudo-offline', 'tipo': 'paragrafo',
+                     'dados': { 'texto': 'CONTEUDO-QUE-NAO-PODE-SUMIR' } }],
+        'literal': False, 'nocite': False,
+    })
+    contexto_host.add_init_script(
+        "localStorage.setItem('artbook-doc-v2', " + json.dumps(snapshot) + ");")
+    try:
+        host.goto(url_app, wait_until='domcontentloaded')
+        host.wait_for_function("() => !!window.__artbookCollab", timeout=30000)
+        host.wait_for_selector('[data-id="conteudo-offline"][data-campo="texto"]', timeout=30000)
+        criada = host.evaluate("url => window.__artbookCollab.criarSala(url)", sig_url)
+        if not esperar_expr(host, "() => window.__artbookCollab.estado().editavel", timeout):
+            return False, f'host não inicializou conteúdo: status={host.locator("#status").inner_text()!r}'
+        estado_host = host.evaluate("() => window.__artbookCollab.estado()")
+        # Fechar o host elimina o único peer que poderia fornecer o documento.
+        contexto_host.close()
+        convidado.goto(criada['link'], wait_until='domcontentloaded')
+        convidado.wait_for_function("() => !!window.__artbookCollab", timeout=30000)
+        if not esperar_expr(convidado, "() => window.__artbookCollab.estado().ativo", timeout):
+            return False, f'convidado não entrou no modo colaborativo; erros={erros!r}'
+        pred_status = "() => document.querySelector('#status')?.title.includes('cópia compartilhada')"
+        if not esperar_expr(convidado, pred_status, timeout):
+            diagnostico = convidado.evaluate("""() => ({
+                rotulo: document.querySelector('#status')?.innerText,
+                detalhe: document.querySelector('#status')?.title,
+                classe: document.querySelector('#status')?.className,
+                api: window.__artbookCollab.estado(),
+            })""")
+            registrar_log('copia-local-ausente', 'falha-status', sala=criada['sala'],
+                          estado_host=estado_host, diagnostico=diagnostico, erros=erros)
+            return False, f'ausência não foi mostrada como espera: {diagnostico!r}'
+        estado_convidado = convidado.evaluate("() => window.__artbookCollab.estado()")
+        editaveis = convidado.locator('#paginas [data-campo][contenteditable="true"]').count()
+        if estado_convidado.get('editavel') or editaveis:
+            return False, (f'convidado sem cópia ficou editável: estado={estado_convidado!r}; '
+                           f'contenteditables={editaveis}')
+        if convidado.locator('[data-id="conteudo-offline"]').count():
+            return False, 'o convidado viu conteúdo que não recebeu de nenhum peer'
+        registrar_log('copia-local-ausente', 'aguardando-sem-peer', sala=criada['sala'],
+                      estado_host=estado_host, estado_convidado=estado_convidado,
+                      contenteditables=editaveis, erros=erros)
+        return True, (f'host offline e novo perfil sem IndexedDB: convidado ficou somente leitura; '
+                      f'editavel={estado_convidado.get("editavel")!r}; '
+                      f'status={convidado.locator("#status").inner_text()!r}')
+    finally:
+        try:
+            contexto_host.close()
+        except Exception:
+            pass
+        contexto_convidado.close()
+
+
+def caso_11_migracao_indexeddb_v1(browser, porta_serv: int,
+                                 sig_url: str) -> tuple[bool, str]:
+    """Uma cópia persistida v1 é migrada antes de entrar na sala v2."""
+    context = browser.new_context()
+    page = context.new_page()
+    erros: list[str] = []
+    page.on('pageerror', lambda erro: erros.append(str(erro)))
+    try:
+        page.goto(f'http://127.0.0.1:{porta_serv}/app.html', wait_until='domcontentloaded')
+        page.wait_for_function("() => !!window.__artbookCollab", timeout=30000)
+        resultado = page.evaluate("""async ({ url }) => {
+          const { Y, IndexeddbPersistence } = await import('/cola/cola.mjs');
+          const { entrarNaSala, nomeDoBanco } = await import('/src/cola/sala.js');
+          const projetoId = 'migracao-v1-' + crypto.randomUUID();
+          const sala = 'sala-' + crypto.randomUUID().replaceAll('-', '');
+          const antigo = new Y.Doc();
+          const meta = antigo.getMap('meta');
+          meta.set('projetoId', projetoId);
+          meta.set('versaoFormato', 1);
+          meta.set('versaoYjs', '13.6.33');
+          const blocos = antigo.getMap('blocos');
+          for (const [id, texto] of [['p2', 'segundo'], ['p1', 'primeiro']]) {
+            const dados = new Y.Map();
+            const campo = new Y.Text();
+            campo.insert(0, texto);
+            dados.set('texto', campo);
+            blocos.set(id, new Y.Map([
+              ['id', id], ['tipo', 'paragrafo'], ['dados', dados],
+            ]));
+          }
+          antigo.getArray('ordem').insert(0, ['p2', 'p1', 'p2']);
+          const bancoAntigo = new IndexeddbPersistence(nomeDoBanco(projetoId), antigo);
+          await bancoAntigo.whenSynced;
+          await bancoAntigo.destroy();
+
+          const sessao = await entrarNaSala({
+            projetoId, sala, urlSinalizacao: url, usarIndexeddb: true,
+          });
+          const versaoAposMigrar = sessao.doc.getMap('meta').get('versaoFormato');
+          const ordemAposMigrar = (await import('/src/cola/doc.js')).idsNaOrdem(sessao.doc);
+          const textoAposMigrar = (await import('/src/cola/doc.js')).lerBlocks(sessao.doc)
+            .map(bloco => bloco.dados.texto);
+          const topico = sessao.topico;
+          const compatibilidade = sessao.compatibilidade();
+          await sessao.sair();
+
+          const recarregada = await entrarNaSala({
+            projetoId, sala, urlSinalizacao: url, usarIndexeddb: true,
+          });
+          const segundaLeitura = {
+            versao: recarregada.doc.getMap('meta').get('versaoFormato'),
+            marcador: recarregada.doc.getMap('meta').get('migradoDeFormato'),
+            ordem: (await import('/src/cola/doc.js')).idsNaOrdem(recarregada.doc),
+            topico: recarregada.topico,
+          };
+          await recarregada.sair();
+          return {
+            projetoId, sala, versaoAposMigrar, ordemAposMigrar,
+            textoAposMigrar, topico, compatibilidade, segundaLeitura,
+          };
+        }""", { 'url': sig_url })
+        esperado = {
+            'versaoAposMigrar': 2,
+            'ordemAposMigrar': ['p2', 'p1'],
+            'textoAposMigrar': ['segundo', 'primeiro'],
+        }
+        for chave, valor in esperado.items():
+            if resultado.get(chave) != valor:
+                registrar_log('migracao-v1-v2', 'falha', chave=chave,
+                              esperado=valor, resultado=resultado, erros=erros)
+                return False, f'{chave} divergiu: esperado={valor!r}; resultado={resultado!r}; erros={erros!r}'
+        segunda = resultado['segundaLeitura']
+        if (not resultado['compatibilidade'].get('ok') or segunda.get('versao') != 2
+                or segunda.get('marcador') != 1 or segunda.get('ordem') != ['p2', 'p1']
+                or not resultado['topico'].startswith('artbook-formato-2:')
+                or segunda.get('topico') != resultado['topico']):
+            registrar_log('migracao-v1-v2', 'falha-reabertura', resultado=resultado, erros=erros)
+            return False, f'migração/reabertura incompatível: {resultado!r}; erros={erros!r}'
+        registrar_log('migracao-v1-v2', 'sucesso', resultado=resultado, erros=erros)
+        return True, (f'IndexedDB v1 migrado e reaberto em formato 2; ordem={segunda["ordem"]!r}; '
+                      f'tópico de rede isolado={resultado["topico"]!r}')
+    finally:
+        context.close()
+
+
 def caso_9_editor_real(browser, porta_serv: int, sig_url: str, timeout: float,
                        stress_edicoes: int = 0) -> tuple[bool, str]:
     """Caso 9: edição simultânea pelo contenteditable real da aplicação."""
+    registrar_log('editor-real', 'inicio', stress_edicoes=stress_edicoes, sinalizador=sig_url)
     contexto_a = browser.new_context()
     contexto_b = browser.new_context()
     pagina_a = contexto_a.new_page()
     pagina_b = contexto_b.new_page()
     mutacoes_api: list[str] = []
     erros_browser: list[str] = []
-    for page in (pagina_a, pagina_b):
-        page.on('pageerror', lambda erro: erros_browser.append(f'pageerror: {erro}'))
-        page.on('console', lambda msg: erros_browser.append(f'console: {msg.text}') if msg.type == 'error' else None)
-        page.on('requestfailed', lambda req: erros_browser.append(f'requestfailed: {req.url}'))
+    for lado, page in (('A', pagina_a), ('B', pagina_b)):
+        page.on('pageerror', lambda erro, lado=lado: (
+            erros_browser.append(f'pageerror: {erro}'),
+            registrar_log('editor-real', 'pageerror', lado=lado, erro=str(erro)),
+        ))
+        page.on('console', lambda msg, lado=lado: (
+            erros_browser.append(f'console: {msg.text}'),
+            registrar_log('editor-real', 'console_error', lado=lado, mensagem=msg.text),
+        ) if msg.type == 'error' else None)
+        page.on('requestfailed', lambda req, lado=lado: (
+            erros_browser.append(f'requestfailed: {req.url}'),
+            registrar_log('editor-real', 'request_failed', lado=lado, url=req.url, erro=req.failure),
+        ))
     pagina_a.on('request', lambda req: mutacoes_api.append(req.method)
                 if '/api/projetos' in req.url and req.method in ('POST', 'PUT', 'PATCH', 'DELETE') else None)
     pagina_b.on('request', lambda req: mutacoes_api.append(req.method)
@@ -876,12 +1039,29 @@ def caso_9_editor_real(browser, porta_serv: int, sig_url: str, timeout: float,
                            'latencia_ms': round(latencia_ms, 1),
                            'ops_destino': destino_diag['estado']['atualizacoesTexto'] }
                 log_stress.append(evento)
+                registrar_log(
+                    'editor-stress', 'edicao', **evento,
+                    y_chars=len(destino_diag['y']),
+                    y_sha256=hashlib.sha256(destino_diag['y'].encode()).hexdigest()[:16],
+                    ytext_local_igual=destino_diag['y'] == destino_diag['local'],
+                    dom_chars=len(dom_destino),
+                    dom_sha256=hashlib.sha256(dom_destino.encode()).hexdigest()[:16],
+                )
                 for lado, diag, dom in (('origem', origem_diag, dom_origem), ('peer', destino_diag, dom_destino)):
                     if diag['y'] != diag['local'] or diag['y'] != dom:
+                        registrar_log('editor-stress', 'divergencia', n=indice, lado=lado,
+                                      marcador=marcador, y=diag['y'][-240:],
+                                      local=diag['local'][-240:], dom=dom[-240:], estado=diag['estado'])
                         return False, f'divergência de texto no {lado} após {marcador}; evento={evento!r}; diag={diag!r}; dom={dom!r}; log={log_stress[-10:]!r}'
                     if diag['y'].count(marcador) != 1:
+                        registrar_log('editor-stress', 'marcador_perdido_duplicado', n=indice,
+                                      lado=lado, marcador=marcador,
+                                      ocorrencias=diag['y'].count(marcador),
+                                      y=diag['y'][-240:], estado=diag['estado'])
                         return False, f'{marcador} perdido/duplicado no Y.Text do {lado}; evento={evento!r}; diag={diag!r}; log={log_stress[-10:]!r}'
                 if destino_diag['estado']['atualizacoesTexto'] != ops_destino_antes:
+                    registrar_log('editor-stress', 'eco', n=indice, antes=ops_destino_antes,
+                                  depois=destino_diag['estado']['atualizacoesTexto'], estado=destino_diag['estado'])
                     return False, f'eco local no peer após {marcador}; antes={ops_destino_antes}; depois={destino_diag["estado"]["atualizacoesTexto"]}; log={log_stress[-10:]!r}'
                 edicoes_stress += 1
 
@@ -913,6 +1093,7 @@ def caso_9_editor_real(browser, porta_serv: int, sig_url: str, timeout: float,
         final_a = ' '.join(pagina_a.locator(seletor).all_text_contents()).replace('\u200b', '').replace('\xa0', ' ')
         final_b = ' '.join(pagina_b.locator(seletor).all_text_contents()).replace('\u200b', '').replace('\xa0', ' ')
         if final_a != final_b:
+            registrar_log('editor-real', 'texto_final_divergente', A=final_a[-400:], B=final_b[-400:])
             return False, f'texto final divergente antes de sair: A={final_a!r}, B={final_b!r}'
         pagina_b.evaluate("async () => window.__artbookCollab.sairDaSala()")
         salvo_ao_sair = json.loads(pagina_b.evaluate("() => localStorage.getItem('artbook-doc-v2')"))
@@ -924,7 +1105,12 @@ def caso_9_editor_real(browser, porta_serv: int, sig_url: str, timeout: float,
         pagina_b.wait_for_selector('[data-id="paragrafo-colaborativo"][data-campo="texto"]', timeout=30000)
         reaberto = ' '.join(pagina_b.locator('[data-id="paragrafo-colaborativo"][data-campo="texto"]').all_text_contents()).replace('\u200b', '').replace('\xa0', ' ')
         if reaberto != final_b:
+            registrar_log('editor-real', 'snapshot_divergente', dom=final_b[-400:], snapshot=texto_snapshot[-400:])
             return False, f'após sair e recarregar, o snapshot abriu conteúdo antigo: {reaberto!r}'
+        registrar_log('editor-real', 'concluido', edicoes=edicoes_stress,
+                      hash_layout=layout_a['hash'], resumo=log_resumo,
+                      atualizacoes_A=pagina_a.evaluate("() => window.__artbookCollab.estado().atualizacoesTexto"),
+                      atualizacoes_B=pagina_b.evaluate("() => window.__artbookCollab.estado().atualizacoesTexto"))
         return True, f'editor real convergiu; caret/seleção, parágrafo fatiado, layout SHA-256={layout_a["hash"]}, composição, undo/redo, ausência de eco, saída e gate de autosave passaram; {log_resumo}: {final_a!r}'
     finally:
         contexto_a.close()
@@ -948,6 +1134,10 @@ def main() -> int:
                     help='timeout em segundos para queda e reconvergência no caso 3 (default: 20)')
     ap.add_argument('--somente-editor', action='store_true',
                     help='executa apenas o caso 9 de integração com o editor real')
+    ap.add_argument('--somente-copia-ausente', action='store_true',
+                    help='executa apenas o caso 10 de convidado sem cópia local')
+    ap.add_argument('--somente-migracao-v1', action='store_true',
+                    help='executa apenas o caso 11 de migração IndexedDB v1 para v2')
     ap.add_argument('--edicoes-stress', type=int, default=0,
                     help='número de edições alternadas instrumentadas no caso 9 (default: 0)')
     args = ap.parse_args()
@@ -980,6 +1170,16 @@ def main() -> int:
                     'caso 9 — dois editores reais compartilham parágrafo via Y.Text',
                     *caso_9_editor_real(browser, porta_serv, sig_url, args.timeout_conexao,
                                         args.edicoes_stress),
+                ))
+            elif args.somente_copia_ausente:
+                resultados.append((
+                    'caso 10 — convidado sem cópia local aguarda em modo somente leitura',
+                    *caso_10_copia_local_ausente(browser, porta_serv, sig_url, args.timeout_conexao),
+                ))
+            elif args.somente_migracao_v1:
+                resultados.append((
+                    'caso 11 — IndexedDB formato 1 migra para 2 antes da conexão',
+                    *caso_11_migracao_indexeddb_v1(browser, porta_serv, sig_url),
                 ))
             else:
                 resultados.append((
@@ -1019,6 +1219,14 @@ def main() -> int:
                     *caso_9_editor_real(browser, porta_serv, sig_url, args.timeout_conexao,
                                         args.edicoes_stress),
                 ))
+                resultados.append((
+                    'caso 10 — convidado sem cópia local aguarda em modo somente leitura',
+                    *caso_10_copia_local_ausente(browser, porta_serv, sig_url, args.timeout_conexao),
+                ))
+                resultados.append((
+                    'caso 11 — IndexedDB formato 1 migra para 2 antes da conexão',
+                    *caso_11_migracao_indexeddb_v1(browser, porta_serv, sig_url),
+                ))
 
             browser.close()
             browser = None
@@ -1050,6 +1258,7 @@ def main() -> int:
 
     # saída no estilo do projeto
     for nome, ok, detalhe in resultados:
+        registrar_log('cola-navegador', 'caso', nome=nome, passou=ok, detalhe=detalhe[:12000])
         rotulo = '  ok  ' if ok else '  FAIL'
         print(f'{rotulo}  {nome}: {detalhe}')
 

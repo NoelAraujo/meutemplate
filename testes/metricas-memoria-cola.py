@@ -19,6 +19,7 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
 CHROME = '/usr/bin/chromium-browser'
+from log_diagnostico import registrar_log
 
 HTML = r'''<!doctype html><meta charset="utf-8"><title>métricas Yjs</title>
 <script type="module">
@@ -98,6 +99,7 @@ def main() -> int:
         ap.error('--edicoes precisa ser >= 1')
     if not Path(CHROME).exists():
         ap.error(f'Chromium não encontrado em {CHROME}')
+    registrar_log('metricas-memoria', 'inicio', edicoes=args.edicoes)
 
     with tempfile.TemporaryDirectory(prefix='metricas-yjs-') as tmp:
         root = Path(tmp)
@@ -115,6 +117,8 @@ def main() -> int:
                 browser = pw.chromium.launch(executable_path=CHROME, args=['--no-sandbox', '--enable-precise-memory-info'])
                 page = browser.new_page()
                 page.on('console', lambda msg: print(msg.text, flush=True) if 'progresso' in msg.text else None)
+                page.on('console', lambda msg: registrar_log(
+                    'metricas-memoria', 'progresso', mensagem=msg.text) if 'progresso' in msg.text else None)
                 page.goto(f'http://127.0.0.1:{porta}/', wait_until='load')
                 page.wait_for_function('window.__medicaoPronta === true')
                 cdp = page.context.new_cdp_session(page)
@@ -138,6 +142,7 @@ def main() -> int:
                     'notaHeap': 'performance.memory e JSHeapUsedSize medem o heap do renderer inteiro (e podem diferir por GC); não isolam o Y.Doc. Update codificado e IndexedDB são medidas diretas.',
                 }
                 print(json.dumps(relatorio, ensure_ascii=False, indent=2))
+                registrar_log('metricas-memoria', 'resultado', **relatorio)
                 browser.close()
                 browser = None
         finally:

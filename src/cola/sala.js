@@ -26,13 +26,20 @@
 
 import { WebrtcProvider, IndexeddbPersistence } from '../../vendor/cola/cola.mjs';
 
-import { criarDoc, conferirCompatibilidade, inicializarMeta } from './doc.js';
+import {
+    criarDoc, conferirCompatibilidade, inicializarMeta, migrarFormatoLegado,
+    VERSAO_FORMATO,
+} from './doc.js';
+import { registrarDiagnostico } from '../diagnostico.mjs';
 
 /** Chave do mapa local `projetoId → { sala, senha }`. */
 export const CHAVE_MAPA = 'artbook-cola-salas';
 
 /** Nome do banco local de cada projeto (`y-indexeddb`). */
 export const nomeDoBanco = (projetoId) => `artbook-cola-${projetoId}`;
+
+/** Isola clientes desta versão de convites antigos ainda abertos no navegador. */
+export const nomeDoTopico = (sala) => `artbook-formato-${VERSAO_FORMATO}:${sala}`;
 
 /**
  * Em LAN e loopback o candidato host basta — medido: dois pares convergem com
@@ -184,13 +191,86 @@ export async function entrarNaSala({
     const senhaUsada = senha ?? lembrado?.senha ?? null;
 
     const documento = doc || criarDoc();
-    inicializarMeta(documento, { projetoId });
+    let persistencia = null;
+    let persistSynced = !usarIndexeddb;
+    let quandoCopiaLocal = Promise.resolve();
+    if (usarIndexeddb) {
+        persistencia = new IndexeddbPersistence(nomeDoBanco(projetoId), documento);
+        quandoCopiaLocal = persistencia.whenSynced.then(() => {
+            persistSynced = true;
+            registrarDiagnostico('sala', 'sincronizacao-local');
+        }, (erro) => {
+            registrarDiagnostico('sala', 'falha-sincronizacao-local', {
+                nomeErro: erro?.name || 'Error',
+                mensagem: String(erro?.message || erro).slice(0, 240),
+            });
+            throw erro;
+        });
+        quandoCopiaLocal.catch(() => {});
+        // Primeiro restaura e migra a cópia local; só então entra na rede.
+        // Assim uma sala v1 nunca recebe um Y.Doc v2 a meio da migração.
+        try {
+            await quandoCopiaLocal;
+        } catch (erro) {
+            await persistencia.destroy();
+            throw erro;
+        }
+    }
 
-    const provider = new WebrtcProvider(nomeDaSala, documento, {
-        signaling: [urlSinalizacao],
-        password: senhaUsada,
-        // Explícito, para não herdar o STUN do `simple-peer` (Google/Twilio).
-        peerOpts: { iceServers },
+    const migrouFormato = migrarFormatoLegado(documento);
+    if (migrouFormato) {
+        registrarDiagnostico('sala', 'migracao-formato-local', {
+            de: 1,
+            para: VERSAO_FORMATO,
+            blocos: documento.getMap('blocos').size,
+        });
+    }
+    inicializarMeta(documento, { projetoId });
+    const compatibilidade = conferirCompatibilidade(documento);
+    if (!compatibilidade.ok) {
+        if (persistencia) await persistencia.destroy();
+        throw new Error(compatibilidade.motivo);
+    }
+    const topico = nomeDoTopico(nomeDaSala);
+
+    registrarDiagnostico('sala', 'entrada-iniciada', {
+        usarIndexeddb,
+        quantidadeIceServers: iceServers.length,
+        salaNova: !sala && !lembrado?.sala,
+    });
+    let provider;
+    try {
+        provider = new WebrtcProvider(topico, documento, {
+            signaling: [urlSinalizacao],
+            password: senhaUsada,
+            // Explícito, para não herdar o STUN do `simple-peer` (Google/Twilio).
+            peerOpts: { iceServers },
+        });
+    } catch (erro) {
+        registrarDiagnostico('sala', 'falha-criar-provider', {
+            nomeErro: erro?.name || 'Error',
+            mensagem: String(erro?.message || erro).slice(0, 240),
+        });
+        if (persistencia) await persistencia.destroy();
+        throw erro;
+    }
+    provider.on('status', ({ status } = {}) => {
+        registrarDiagnostico('sala', 'status-provider', { status: String(status || 'desconhecido') });
+    });
+    provider.on('synced', ({ state } = {}) => {
+        registrarDiagnostico('sala', 'sincronizacao-remota', { sincronizado: state !== false });
+    });
+    provider.on('connection-error', (erro) => {
+        registrarDiagnostico('sala', 'falha-conexao-par', {
+            nomeErro: erro?.name || 'Error',
+            mensagem: String(erro?.message || erro).slice(0, 240),
+        });
+    });
+    provider.on('peers', ({ webrtcPeers, webrtcPeersCount, bcPeers } = {}) => {
+        registrarDiagnostico('sala', 'pares-atualizados', {
+            paresWebrtc: Number(webrtcPeersCount ?? webrtcPeers?.length ?? 0),
+            abasLocais: Number(bcPeers?.length ?? 0),
+        });
     });
 
     // Publicar a identidade conserta a contagem de pares: o estado inicial do
@@ -199,23 +279,12 @@ export async function entrarNaSala({
     // lados, fica certa em ~10 ms (medido).
     if (identidade) provider.awareness.setLocalStateField('usuario', identidade);
 
-    let persistencia = null;
-    let persistSynced = !usarIndexeddb;
-    let quandoCopiaLocal = Promise.resolve();
-    if (usarIndexeddb) {
-        persistencia = new IndexeddbPersistence(nomeDoBanco(projetoId), documento);
-        // Não esperamos aqui: quem entra pode ficar off-line, e travar a entrada
-        // até a cópia local carregar seria pior. O estado é consultado por
-        // `estado()`.
-        quandoCopiaLocal = persistencia.whenSynced.then(() => { persistSynced = true; });
-        quandoCopiaLocal.catch(() => {});
-    }
-
     mapa.gravar(projetoId, { sala: nomeDaSala, senha: senhaUsada });
 
     const sessao = {
         projetoId,
         nome: nomeDaSala,
+        topico,
         senha: senhaUsada,
         doc: documento,
         provider,
@@ -244,11 +313,18 @@ export async function entrarNaSala({
         compatibilidade: () => conferirCompatibilidade(documento),
 
         /** Desconectar sem destruir — é o gancho do ciclo offline. */
-        desconectar: () => provider.disconnect(),
-        reconectar: () => provider.connect(),
+        desconectar() {
+            registrarDiagnostico('sala', 'desconectar');
+            return provider.disconnect();
+        },
+        reconectar() {
+            registrarDiagnostico('sala', 'reconectar');
+            return provider.connect();
+        },
 
         /** Sair de vez: derruba provedor e persistência, preserva o mapa local. */
         async sair() {
+            registrarDiagnostico('sala', 'sair');
             provider.disconnect();
             provider.destroy();
             if (persistencia) await persistencia.destroy();

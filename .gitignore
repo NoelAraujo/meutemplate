@@ -7,6 +7,9 @@ projetos/
 __pycache__/
 *.pyc
 
+# Logs locais de diagnóstico, append-only durante investigações.
+testes/logs/
+
 # Capas de teste geradas por image_gen (mockups + os prompts). São material de
 # avaliação, não fonte do editor: ficam no disco, fora do histórico.
 output/

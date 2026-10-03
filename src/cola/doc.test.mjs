@@ -30,6 +30,8 @@ import {
     lerBloco,
     lerBlocks,
     moverBloco,
+    migrarFormatoLegado,
+    meta,
     ordem,
     removerBloco,
     sincronizar,
@@ -237,4 +239,99 @@ test('o campo de texto é mesmo um Y.Text, e os outros campos vão simples', () 
     assert.deepEqual(Object.keys(lerBloco(doc, 'c1').dados).sort(), ['linguagem', 'linhas', 'texto']);
     assert.equal(CAMPOS_TEXTO_PADRAO[0], 'texto');
     assert.equal(ordem(doc).length, 1);
+});
+
+test('movimentos concorrentes do mesmo bloco não criam IDs duplicados', () => {
+    const { a, b } = doisPares();
+    for (const id of ['x', 'y', 'z']) {
+        inserirBloco(a, { id, tipo: 'paragrafo', dados: { texto: id } });
+    }
+    sincronizar(a, b);
+    const updatesA = gravador(a);
+    const updatesB = gravador(b);
+
+    moverBloco(a, 'y', 0);
+    moverBloco(b, 'y', 2);
+    for (const { u } of [...updatesB].reverse()) Y.applyUpdate(a, u);
+    for (const { u } of [...updatesA].reverse()) Y.applyUpdate(b, u);
+
+    assert.deepEqual(idsNaOrdem(a), idsNaOrdem(b), 'os dois peers convergem');
+    assert.equal(ordem(a).length, 3, 'o estado autoritativo mantém uma posição por ID');
+    assert.equal(new Set(idsNaOrdem(a)).size, 3, 'a ordem lógica não duplica IDs');
+    assert.deepEqual([...idsNaOrdem(a)].sort(), ['x', 'y', 'z']);
+});
+
+test('reconexão e replay de updates não duplicam movimentos concorrentes', () => {
+    const { a, b } = doisPares();
+    for (const id of ['x', 'y', 'z']) {
+        inserirBloco(a, { id, tipo: 'paragrafo', dados: { texto: id } });
+    }
+    sincronizar(a, b);
+    const updatesA = gravador(a);
+    const updatesB = gravador(b);
+
+    // Os peers movem o mesmo bloco enquanto desconectados.
+    moverBloco(a, 'y', 0);
+    moverBloco(b, 'y', 2);
+    for (const { u } of [...updatesB].reverse()) Y.applyUpdate(a, u);
+    for (const { u } of [...updatesA].reverse()) Y.applyUpdate(b, u);
+
+    // Modelo de entrega repetida durante reconexão: Yjs precisa ser idempotente.
+    for (const { u } of updatesA) Y.applyUpdate(b, u);
+    for (const { u } of updatesB) Y.applyUpdate(a, u);
+
+    assert.deepEqual(idsNaOrdem(a), idsNaOrdem(b), 'a ordem reconectada converge');
+    assert.equal(ordem(a).length, 3, 'não existe slot estrutural duplicado');
+    assert.equal(new Set(idsNaOrdem(a)).size, 3, 'o replay não duplica IDs');
+});
+
+test('remoção concorrente com movimento não deixa posição órfã', () => {
+    const { a, b } = doisPares();
+    for (const id of ['x', 'y', 'z']) {
+        inserirBloco(a, { id, tipo: 'paragrafo', dados: { texto: id } });
+    }
+    sincronizar(a, b);
+    const updatesA = gravador(a);
+    const updatesB = gravador(b);
+
+    removerBloco(a, 'y');
+    moverBloco(b, 'y', 2);
+    for (const { u } of updatesB) Y.applyUpdate(a, u);
+    for (const { u } of updatesA) Y.applyUpdate(b, u);
+
+    assert.deepEqual(idsNaOrdem(a), idsNaOrdem(b));
+    assert.deepEqual(idsNaOrdem(a).sort(), ['x', 'z']);
+    assert.equal(blocos(a).has('y'), false);
+    assert.equal(blocos(b).has('y'), false);
+});
+
+test('migra cópia local v1 para v2 sem perder texto e limpa IDs repetidos', () => {
+    const doc = criarDoc();
+    doc.getMap('meta').set('projetoId', 'legado-1');
+    doc.getMap('meta').set('versaoFormato', 1);
+    const mapa = blocos(doc);
+    for (const [id, texto] of [['b', 'texto B'], ['a', 'texto A'], ['c', 'órfão']]) {
+        const dados = new Y.Map();
+        const ytext = new Y.Text();
+        ytext.insert(0, texto);
+        dados.set('texto', ytext);
+        mapa.set(id, new Y.Map([['id', id], ['tipo', 'paragrafo'], ['dados', dados]]));
+    }
+    doc.getArray('ordem').insert(0, ['b', 'a', 'b']);
+
+    assert.equal(migrarFormatoLegado(doc), true);
+    assert.equal(conferirCompatibilidade(doc).ok, true);
+    assert.deepEqual(idsNaOrdem(doc), ['b', 'a', 'c']);
+    assert.deepEqual(lerBlocks(doc).map((bloco) => bloco.dados.texto), ['texto B', 'texto A', 'órfão']);
+    assert.equal(doc.getMap('meta').get('migradoDeFormato'), 1);
+    assert.equal(doc.getArray('ordem').length, 3, 'histórico legado permanece intacto');
+    assert.equal(migrarFormatoLegado(doc), false, 'a migração é idempotente');
+});
+
+test('formato desconhecido não é migrado automaticamente', () => {
+    const doc = criarDoc();
+    inicializarMeta(doc, { projetoId: 'futuro', versaoFormato: 3 });
+    assert.equal(migrarFormatoLegado(doc), false);
+    assert.equal(conferirCompatibilidade(doc).ok, false);
+    assert.equal(meta(doc).get('versaoFormato'), 3);
 });
