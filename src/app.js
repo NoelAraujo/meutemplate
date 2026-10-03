@@ -161,31 +161,32 @@ function agendar() {
   }, 120);
 }
 
-function renderizar({ inspetor = false, ordemTemporaria = null } = {}) {
-  const previa = ordemTemporaria !== null;
+function renderizar({ inspetor = false, documentoTemporario = null } = {}) {
+  const previa = documentoTemporario !== null;
   // Um desenho explícito já resolve o que o editor tinha agendado.
   editor?.cancelarPendente();
   // Nada de reconstruir o DOM com um arrasto em andamento: o Sortable perde o
-  // elemento que está na mão dele. A prévia redesenha só as folhas; ao soltar,
-  // o arrasto grava a ordem e faz o desenho completo.
+  // elemento que está na mão dele. A prévia redesenha só as FOLHAS — com o
+  // documento que o arrasto está propondo, blocos novos inclusive; ao soltar, o
+  // arrasto grava e faz o desenho completo.
   if (listas.estaArrastando() && !previa) return;
   let resultado;
   try {
-    st.doc.blocks.forEach(normalizarPrancha);
-    st.doc.blocks.forEach((bloco) => {
+    // A prévia desenha o documento PROPOSTO; o documento de verdade só é tocado
+    // na soltura (o plano do arrasto o aplica de uma vez).
+    const docDoDesenho = previa ? { ...st.doc, blocks: documentoTemporario } : st.doc;
+    docDoDesenho.blocks.forEach(normalizarPrancha);
+    docDoDesenho.blocks.forEach((bloco) => {
       if (bloco.tipo === TIPO_BLOCO.TABELA && typeof bloco.dados.tabela === 'string') {
         bloco.dados.tabela = modeloDaTabela(bloco.dados.tabela);
       }
     });
-    const porId = previa ? new Map(st.doc.blocks.map((b) => [b.id, b])) : null;
-    const blocosDaPrevia = previa ? ordemTemporaria.map((id) => porId.get(id)) : null;
-    if (previa && (blocosDaPrevia.length !== st.doc.blocks.length || blocosDaPrevia.some((b) => !b))) return;
     // ANTES de paginar: as imagens que esta sessão já mediu ganham o seu
     // `width`/`height` no documento. O paginador mede cada bloco antes de a
     // imagem carregar, e sem as dimensões um `<img>` mede 46px (a legenda)
     // enquanto a folha desenha 613px — a última figura da página saía cortada.
     if (!previa) aplicarMedidasConhecidas();
-    resultado = paginar(previa ? { ...st.doc, blocks: blocosDaPrevia } : st.doc, blocks);
+    resultado = paginar(docDoDesenho, blocks);
   } catch (err) {
     // A paginação falhou (bloco quebrado, por exemplo). Os painéis ainda são
     // desenhados: sem isso o usuário não teria como chegar ao bloco culpado
@@ -623,7 +624,7 @@ const listas = criarListasDeBlocos({
   referenciasCitadas: () => referenciasCitadas(st.doc),
   celulaAtual: () => celulaPrancha,
   redesenhar: (opts) => renderizar(opts),
-  previsualizarOrdem: (ids) => renderizar({ ordemTemporaria: ids }),
+  previsualizarDocumento: (blocos) => renderizar({ documentoTemporario: blocos }),
   destacar: (id) => destacarNaFolha(id),
   irParaPagina: (numero) => rolarAtePagina(numero),
   selecionarCelula: (id, linha, tipo) => selecionarCelulaDaLinha(id, linha, tipo),

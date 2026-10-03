@@ -1020,13 +1020,16 @@ def conferir_prancha_celulas(porta: int) -> list[str]:
     return problemas
 
 
-def arrastar_com_mouse(pg, origem: str, destino: str) -> bool:
+def arrastar_com_mouse(pg, origem: str, destino: str, ao_segurar=None) -> bool:
     """Arrasta uma linha da barra lateral com o mouse de VERDADE.
 
     O Sortable roda com `forceFallback` (eventos de ponteiro), então o gesto tem
     de ser real: `mouse.down`, um primeiro movimento que passe da tolerância de
     3px e o caminho até o alvo. Um `dispatch_event('dragstart')` não serve — o
     fallback não escuta os eventos nativos de HTML5.
+
+    `ao_segurar` roda com o botão ainda pressionado, a meio gesto: é onde se
+    prova que a PRÉVIA acompanha o arrasto, e não só a soltura.
     """
     pg.locator(origem).first.scroll_into_view_if_needed()
     pg.wait_for_timeout(120)
@@ -1039,6 +1042,8 @@ def arrastar_com_mouse(pg, origem: str, destino: str) -> bool:
     pg.mouse.move(o['x'] + o['width'] / 2, o['y'] + o['height'] / 2 + 14, steps=6)
     pg.mouse.move(d['x'] + d['width'] / 2, d['y'] + d['height'] / 2, steps=24)
     pg.wait_for_timeout(200)
+    if ao_segurar:
+        ao_segurar()
     pg.mouse.up()
     pg.wait_for_timeout(700)
     return True
@@ -1190,8 +1195,19 @@ def conferir_prancha_arvore(porta: int) -> list[str]:
         da_paleta('parágrafo')
         paragrafo = id_do_bloco('Parágrafo')
         # A primeira linha da prancha é "figura e código": ao sair, vira DOIS blocos.
+        # A FOLHA ACOMPANHA O ARRASTO: a meio gesto a figura já está desenhada no
+        # fluxo (a prévia desenha o documento que a árvore representa agora), e
+        # não só depois de soltar.
+        def conferir_previa() -> None:
+            no_fluxo = pg.evaluate(
+                "() => document.querySelectorAll('#paginas figure.figura').length")
+            if no_fluxo != 1:
+                problemas.append('a meio arrasto a folha devia já mostrar a figura no fluxo; '
+                                 f'mostrou {no_fluxo}')
+
         if not arrastar_com_mouse(pg, '#lista-blocos .linha-filha',
-                                  f'#lista-blocos li[data-id="{paragrafo}"]'):
+                                  f'#lista-blocos li[data-id="{paragrafo}"]',
+                                  ao_segurar=conferir_previa):
             problemas.append('não achei a célula ou a lista do fluxo para arrastar')
         else:
             depois = estado()

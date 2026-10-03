@@ -37,7 +37,12 @@ let _undo = [];
 let _redo = [];
 
 const snapshot = () => JSON.stringify({ blocks: doc.blocks, literal: doc.literal, nocite: doc.nocite });
-const novoId = () => 'b' + Math.random().toString(36).slice(2, 10);
+
+/**
+ * Id de bloco novo. Exportado porque o arrasto monta o PLANO antes de gravar:
+ * ele precisa dos ids para montar o documento temporário da prévia.
+ */
+export const novoIdBloco = () => 'b' + Math.random().toString(36).slice(2, 10);
 
 export function selecionar(id) { selecao = id; }
 
@@ -95,7 +100,7 @@ export function insertBlockAt(indiceOuParams, tipoArg, dadosArg, colunaArg) {
     ? indiceOuParams
     : { indice: indiceOuParams, tipo: tipoArg, dados: dadosArg, coluna: colunaArg };
   if (!semHistorico) checkpoint();
-  const id = novoId();
+  const id = novoIdBloco();
   const bloco = { id, tipo, dados: dados || {} };
   if (coluna) bloco.coluna = coluna;
   const posicao = Math.max(0, Math.min(doc.blocks.length, Math.trunc(indice) || 0));
@@ -148,7 +153,7 @@ export function duplicateBlock(id) {
   if (i < 0) return;
   checkpoint();
   const copia = structuredClone(doc.blocks[i]);
-  copia.id = novoId();
+  copia.id = novoIdBloco();
   doc.blocks.splice(i + 1, 0, copia);
   selecao = copia.id;
 }
@@ -292,4 +297,18 @@ export function substituir(blocks) {
   checkpoint();
   doc.blocks = blocks;
   selecao = blocks[0]?.id ?? null;
+}
+
+/**
+ * Instala um documento inteiro de uma vez, com UM checkpoint — é o commit do
+ * arrasto, que monta o plano antes (`planoDaArvore`, em `ui/listas.js`) e só
+ * aqui encosta no estado. Diferente de `substituir`, respeita a seleção que o
+ * plano decidiu (o bloco novo que chegou do fluxo, ou a prancha que recebeu a
+ * célula).
+ */
+export function aplicarBlocos(blocks, { selecao: novaSelecao } = {}) {
+  checkpoint();
+  doc.blocks = blocks;
+  if (novaSelecao !== undefined) selecao = novaSelecao;
+  if (!doc.blocks.some((b) => b.id === selecao)) selecao = doc.blocks[0]?.id ?? null;
 }

@@ -524,6 +524,15 @@ sublista das células dela na mesma lista, e é por ali que se arrasta uma figur
 para dentro, para fora e de uma prancha para outra (ver *As células da prancha na
 barra lateral*).
 
+**A folha acompanha o arrasto.** Durante o gesto o desenho não é só a ordem nova:
+a `ui/listas.js` traduz a **árvore que está no DOM** num documento temporário
+(`planoDaArvore`) e a folha desenha esse documento — então uma célula que sai da
+prancha já aparece como bloco no fluxo (e um bloco que entra já aparece como
+célula) **antes de soltar**. O documento de verdade só é tocado na soltura, com
+UM checkpoint: um arrasto é UM passo do `Ctrl+Z`, por mais células que ele mexa.
+Antes disso a prévia só sabia PERMUTAR blocos de topo — uma célula nem pedia
+desenho, e um bloco entrando numa prancha aparecia como reordenação.
+
 **Clicar na lista chama o olho para o bloco.** A folha **rola até ele** ficar no
 meio da área e o bloco pisca duas vezes (só cor e sombra — nada que mude a
 altura, porque a paginação já foi medida). Vale também para mover e duplicar:
