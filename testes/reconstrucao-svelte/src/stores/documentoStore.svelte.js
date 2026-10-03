@@ -110,19 +110,25 @@ class DocumentoStore {
   }
 
   adicionarBloco(tipo) {
-    const novo = this.#criarBlocoVazio(tipo);
-
     if (this.#motor) {
-      const { id, tipo: _, coluna, ...dados } = novo;
-      const idReal = this.#motor.adicionarBloco(tipo, dados, coluna === COLUNA.NOTA ? 'nota' : '');
+      // Defaults reais do registry, como a paleta do editor.
+      const idReal = this.#motor.adicionarBloco(tipo);
+      this.blocos = this.#motor.blocosParaUI();
       this.blocoSelecionadoId = idReal;
       this.marcarAlterado();
       return;
     }
 
+    const novo = this.#criarBlocoVazio(tipo);
     this.blocos.push(novo);
     this.blocoSelecionadoId = novo.id;
     this.marcarAlterado();
+  }
+
+  /** Paleta agrupada por categoria (igual ao #paleta do editor real). */
+  paleta() {
+    if (this.#motor) return this.#motor.paleta();
+    return [{ nome: 'Blocos', tipos: PALETA_BLOCOS.map((i) => ({ tipo: i.tipo, label: i.rotulo, title: '' })) }];
   }
 
   removerBloco(id) {

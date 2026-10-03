@@ -1,6 +1,6 @@
 <script>
   import { docStore } from '../stores/documentoStore.svelte.js';
-  import { ABA_PAINEL, PALETA_BLOCOS, TIPO_BLOCO, FORMATO_PAGINA } from '../constants.js';
+  import { ABA_PAINEL, TIPO_BLOCO, FORMATO_PAGINA } from '../constants.js';
   import { criarSortable } from '../acoes/sortable.js';
 
   const sortableLista = criarSortable({
@@ -69,28 +69,31 @@
       </div>
 
     {:else if docStore.abaPainel === ABA_PAINEL.INSERIR}
-      <div class="secao-titulo">Paleta de Blocos</div>
-      <div class="paleta-grid">
+      <div class="secao-titulo">Adicionar bloco</div>
+      <div class="paleta">
         {#if docStore.formatoPagina === FORMATO_PAGINA.TG_ITA}
+          <div class="paleta-grupo">Trabalho de Graduação · ITA</div>
           <button
             type="button"
-            class="paleta-card paleta-pretextual"
+            class="paleta-pretextuais"
             onclick={() => docStore.inserirPretextuais()}
-            title="Insere capa, folha de rosto, dedicatória, resumo e listas do modelo TG ITA"
+            title="Adiciona capa, folhas iniciais, resumos, listas necessárias e sumário em uma ação"
           >
-            <span class="icone">✦</span>
-            <span class="nome">Páginas pré-textuais · TG ITA</span>
+            Inserir páginas pré-textuais
           </button>
         {/if}
-        {#each PALETA_BLOCOS as item}
-          <button
-            type="button"
-            class="paleta-card"
-            onclick={() => docStore.adicionarBloco(item.tipo)}
-          >
-            <span class="icone">{item.icone}</span>
-            <span class="nome">{item.rotulo}</span>
-          </button>
+        {#each docStore.paleta() as grupo}
+          <div class="paleta-grupo">{grupo.nome}</div>
+          {#each grupo.tipos as item}
+            <button
+              type="button"
+              class="paleta-item"
+              title={item.title}
+              onclick={() => docStore.adicionarBloco(item.tipo)}
+            >
+              {item.label}
+            </button>
+          {/each}
         {/each}
       </div>
 
@@ -323,38 +326,61 @@
   }
 
   /* Paleta */
-  .paleta-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
+  /* Paleta em grupos de categoria, como o #paleta do ui.css. */
+  .paleta {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
   }
-  .paleta-card {
+  .paleta-grupo {
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: .07em;
+    font-weight: 700;
+    color: var(--ui-suave);
+    margin: 12px 0 1px;
+  }
+  .paleta-grupo:first-child {
+    margin-top: 0;
+  }
+  .paleta-item {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 10px 12px;
-    background: var(--ui-painel-2);
-    border: 1px solid var(--ui-linha);
+    width: 100%;
+    text-align: left;
+    margin: 0;
+    padding: 6px 10px 6px 8px;
+    font-size: 12.5px;
+    font-family: inherit;
+    color: var(--ui-texto);
+    background: transparent;
+    border: 1px solid transparent;
     border-radius: var(--ui-raio);
     cursor: pointer;
-    font-family: inherit;
+  }
+  .paleta-item::before {
+    content: '+';
+    display: inline-block;
+    width: 14px;
+    color: var(--ui-acento);
+    font-weight: 700;
+  }
+  .paleta-item:hover {
+    background: var(--ui-painel-2);
+    border-color: var(--ui-linha);
+  }
+  .paleta-pretextuais {
+    width: 100%;
+    margin: 0 0 8px;
+    padding: 9px 10px;
     text-align: left;
-  }
-  .paleta-card:hover {
-    background: var(--ui-acento-fraco);
-    border-color: var(--ui-acento);
-  }
-  .paleta-card .icone {
-    font-size: 16px;
-  }
-  .paleta-card .nome {
-    font-size: 12px;
-    font-weight: 600;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
     color: var(--ui-texto);
-  }
-  .paleta-pretextual {
-    grid-column: 1 / -1;
-    border-color: var(--ui-acento);
+    cursor: pointer;
+    border-radius: var(--ui-raio);
+    border: 1px solid var(--ui-acento);
     background: var(--ui-acento-fraco);
   }
 

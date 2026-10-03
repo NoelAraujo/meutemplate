@@ -17,7 +17,8 @@
  *   mas não em efeitos visuais avançados (piscada, zoom, cursor de colaboração).
  */
 import * as st from '../../../../frontend/src/state.js';
-import { blocks } from '../../../../frontend/src/blocks/registry.js';
+import { blocks, paletaPorCategoria } from '../../../../frontend/src/blocks/registry.js';
+import { COLUNA } from '../../../../frontend/src/constants.js';
 import { paginar, limparCacheDeMedidas } from '../../../../frontend/src/paginar.js';
 import { esc } from '../../../../frontend/src/esc.js';
 import { criarEditor } from '../../../../frontend/src/editar.js';
@@ -371,11 +372,35 @@ export class MotorVanillaAdapter {
   // de verdade.
   // ------------------------------------------------------------------
 
-  adicionarBloco(tipo, dados = {}, coluna = '') {
-    const id = st.addBlock(tipo, dados, coluna || undefined);
+  adicionarBloco(tipo, dados = null, coluna = '') {
+    // Defaults do registry, como o `aoAdicionar` da paleta real.
+    const iniciais = dados ?? structuredClone(blocks[tipo]?.defaults ?? {});
+    const id = st.addBlock(tipo, iniciais, coluna || undefined);
     this.renderizar();
     this.#emitir();
     return id;
+  }
+
+  /**
+   * Paleta agrupada por categoria (ordem do `paletaPorCategoria` real), com
+   * rótulo e dica de coluna por bloco — a mesma informação do `#paleta` do app.
+   * No perfil TG ITA, `prancha` sai da lista, como em `palette.js`.
+   */
+  paleta() {
+    const ita = st.doc.estilo?.id === 'tg-ita';
+    return paletaPorCategoria()
+      .map(({ nome, tipos }) => ({
+        nome,
+        tipos: tipos
+          .filter((tipo) => !(ita && tipo === 'prancha'))
+          .map((tipo) => ({
+            tipo,
+            label: blocks[tipo].label,
+            title: `${blocks[tipo].colunaPadrao === COLUNA.NOTA ? 'Coluna de notas' : 'Coluna de leitura'}`
+              + (blocks[tipo].foraDoFluxo ? ' · fora do fluxo do livro' : ''),
+          })),
+      }))
+      .filter((grupo) => grupo.tipos.length);
   }
 
   removerBloco(id) {

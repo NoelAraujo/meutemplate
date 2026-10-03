@@ -212,7 +212,7 @@ def rodar_bateria_testes():
             qtd_inicial = page.locator(".coluna-texto .fluxo > [data-id]").count()
             page.click("button:has-text('+ Inserir')")
             page.wait_for_timeout(200)
-            page.click(".paleta-card:has-text('Equação')")
+            page.click(".paleta-item:has-text('Equação')")
             page.wait_for_timeout(600)
             qtd_final = page.locator(".coluna-texto .fluxo > [data-id]").count()
             passou = qtd_final == qtd_inicial + 1
