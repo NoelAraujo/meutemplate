@@ -10,6 +10,10 @@ __pycache__/
 # Logs locais de diagnóstico, append-only durante investigações.
 testes/logs/
 
+# Dependências e builds locais dos experimentos (devem ser reinstaladas via npm).
+**/node_modules/
+**/dist/
+
 # Capas de teste geradas por image_gen (mockups + os prompts). São material de
 # avaliação, não fonte do editor: ficam no disco, fora do histórico.
 output/
