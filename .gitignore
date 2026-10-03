@@ -6,3 +6,7 @@ projetos/
 # sondas locais); o sync do Overleaf já ignora __pycache__/ sempre.
 __pycache__/
 *.pyc
+
+# Capas de teste geradas por image_gen (mockups + os prompts). São material de
+# avaliação, não fonte do editor: ficam no disco, fora do histórico.
+output/
