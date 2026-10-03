@@ -31,6 +31,15 @@ export function registrarDiagnostico(area, evento, dados = {}) {
     if (typeof window !== 'undefined' && typeof CustomEvent !== 'undefined') {
         window.dispatchEvent(new CustomEvent('artbook:diagnostico', { detail: registro }));
     }
+    if (typeof console !== 'undefined') {
+        const ehFalha = evento.startsWith('falha') || evento.includes('erro') || String(dados?.erro || dados?.motivo || '').length > 0;
+        const ehAviso = evento.includes('aviso') || evento.includes('desconhecido');
+        const prefixo = `[artbook:${area}] ${evento}`;
+        if (ehFalha) console.error(prefixo, dados);
+        else if (ehAviso) console.warn(prefixo, dados);
+        else if (['sala', 'cola', 'cola-dados', 'editor', 'sinalizacao'].includes(area)) console.info(prefixo, dados);
+        else console.debug(prefixo, dados);
+    }
     return registro;
 }
 
@@ -42,10 +51,16 @@ export function exportarDiagnosticos() {
     return JSON.stringify(lerRegistros(), null, 2);
 }
 
+export function ultimosDiagnosticos(quantidade = 20) {
+    return lerRegistros().slice(-quantidade);
+}
+
 if (typeof window !== 'undefined' && !window.artbookDiagnosticos) {
     window.artbookDiagnosticos = Object.freeze({
         listar: lerRegistros,
+        ultimos: ultimosDiagnosticos,
         limpar: limparDiagnosticos,
         exportar: exportarDiagnosticos,
     });
 }
+

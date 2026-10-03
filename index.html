@@ -26,18 +26,83 @@
 </head>
 <body>
   <header class="barra">
-    <h1>artbook <small>· editor</small></h1>
-    <span id="status" class="status status-carregando" role="status" aria-live="polite" title="Carregando módulos…">carregando</span>
-    <span id="status-colaboracao" class="status-colaboracao" role="status" aria-live="polite" hidden></span>
-    <label class="grupo seletor-estilo" for="estilo-documento">
-      <span>Formatação</span>
-      <select id="estilo-documento" aria-label="Formatação do documento" title="Escolha a apresentação das páginas">
-        <option value="artbook">Artbook</option>
-        <option value="tg-ita">TG ITA</option>
-      </select>
-    </label>
-    <!-- Projeto: o chip diz QUAL arquivo está aberto e SE está salvo; clicar
-         nele abre a janela de projetos (src/ui/persistencia.mjs). -->
+    <div class="barra-marca">
+      <h1>artbook <small>· editor</small></h1>
+      <span id="status" class="status status-carregando" role="status" aria-live="polite" title="Carregando módulos…">carregando</span>
+    </div>
+    <nav class="barra-menus" aria-label="Ações do editor">
+      <div class="barra-menu">
+        <button id="abrir-menu-exportar" class="barra-menu-trigger" type="button"
+                aria-haspopup="menu" aria-expanded="false" aria-controls="menu-exportar">Arquivo <span aria-hidden="true">▾</span></button>
+        <div id="menu-exportar" class="barra-popover" role="menu" aria-label="Arquivo" hidden>
+          <button id="abrir-projetos" type="button" role="menuitem">Abrir projetos… <span>Ctrl+O</span></button>
+          <div class="barra-menu-separador" role="separator"></div>
+          <p class="barra-menu-titulo" role="presentation">Exportação</p>
+          <button id="exportar-latex" type="button" role="menuitem" title="Pacote compilável com classe, fontes e imagens">Pacote LaTeX <span>.zip</span></button>
+          <button id="tex" type="button" role="menuitem" title="Baixa o .tex dos blocos atuais">Código LaTeX <span>.tex</span></button>
+          <button id="bib" type="button" role="menuitem" title="Baixa o referencias.bib das entradas de Referência">Bibliografia <span>.bib</span></button>
+          <div class="barra-menu-separador" role="separator"></div>
+          <button id="imprimir" type="button" role="menuitem" title="Imprimir as folhas ou salvar em PDF">Imprimir / PDF <span>Ctrl+P</span></button>
+        </div>
+      </div>
+      <div class="barra-menu">
+        <button id="abrir-menu-documento" class="barra-menu-trigger" type="button"
+                aria-haspopup="menu" aria-expanded="false" aria-controls="menu-documento">Documento <span aria-hidden="true">▾</span></button>
+        <div id="menu-documento" class="barra-popover" role="menu" aria-label="Documento" hidden>
+          <p class="barra-menu-titulo" role="presentation">Formato da página</p>
+          <button type="button" role="menuitemradio" data-perfil="artbook" aria-checked="true"><span>Artbook</span><span>Livro editorial</span></button>
+          <button type="button" role="menuitemradio" data-perfil="tg-ita" aria-checked="false"><span>TG ITA</span><span>Acadêmico · A4</span></button>
+          <div class="barra-menu-separador" role="separator"></div>
+          <button id="literal" type="button" role="menuitemcheckbox" aria-checked="false" aria-pressed="false"
+                  title="Preserva espaços e quebras de linha exatas">
+            <span>Texto literal</span><span class="barra-menu-valor" id="valor-literal">Parágrafos LaTeX</span>
+          </button>
+          <div class="barra-menu-separador" role="separator"></div>
+          <button id="exemplo" type="button" role="menuitem" title="Carrega a Aula 01">Carregar aula exemplo</button>
+          <button id="limpar" class="barra-menu-perigo" type="button" role="menuitem" title="Esvazia o documento">Limpar documento</button>
+        </div>
+      </div>
+      <div class="barra-menu">
+        <button id="abrir-menu-exibicao" class="barra-menu-trigger" type="button"
+                aria-haspopup="menu" aria-expanded="false" aria-controls="menu-exibicao">Exibição <span aria-hidden="true">▾</span></button>
+        <div id="menu-exibicao" class="barra-popover" role="menu" aria-label="Exibição" hidden>
+          <p class="barra-menu-titulo" role="presentation">Encaixe · <span id="zoom-modo">Largura</span></p>
+          <button id="zoom-largura" type="button" role="menuitemradio" aria-checked="true" aria-pressed="true"
+                  title="Encaixar a folha ou a abertura de revista na largura disponível">
+            <span>Encaixar na largura</span><span class="barra-menu-valor" id="valor-zoom-largura">ativo</span>
+          </button>
+          <button id="zoom-pagina" type="button" role="menuitemradio" aria-checked="false" aria-pressed="false"
+                  title="Uma página inteira de cada vez">
+            <span>Página inteira</span><span class="barra-menu-valor" id="valor-zoom-pagina">—</span>
+          </button>
+          <div class="barra-menu-separador" role="separator"></div>
+          <p class="barra-menu-titulo" role="presentation">Bancada</p>
+          <button id="tema" type="button" role="menuitemcheckbox" aria-checked="false" aria-pressed="false">
+            <span>Tema escuro</span><span class="barra-menu-valor" id="valor-tema">Editorial claro</span>
+          </button>
+          <button id="revista" type="button" role="menuitemcheckbox" aria-checked="false" aria-pressed="false"
+                  title="Espelha as colunas nas páginas pares">
+            <span>Páginas lado a lado</span><span class="barra-menu-valor" id="valor-revista">Desligado</span>
+          </button>
+          <button id="empilhar-pretextuais" type="button" role="menuitemcheckbox" aria-checked="false" aria-pressed="false"
+                  title="Mantém a capa e a abertura do primeiro capítulo em foco">
+            <span>Empilhar pré-textuais</span><span class="barra-menu-valor" id="valor-empilhar-pretextuais">Desligado</span>
+          </button>
+        </div>
+      </div>
+      <div class="barra-menu">
+        <button id="abrir-menu-colaboracao" class="barra-menu-trigger" type="button"
+                aria-haspopup="menu" aria-expanded="false" aria-controls="menu-colaboracao">Colaboração <span id="colaboracao-indicador" class="barra-menu-presenca" aria-hidden="true" hidden></span><span aria-hidden="true">▾</span></button>
+        <div id="menu-colaboracao" class="barra-popover" role="menu" aria-label="Colaboração" hidden>
+          <p class="barra-menu-titulo" role="presentation">Edição em equipe</p>
+          <span id="status-colaboracao" class="status-colaboracao" role="status" aria-live="polite" hidden></span>
+          <button id="colaborar" type="button" role="menuitem" title="Criar uma sala ou copiar o convite">Criar sala de colaboração</button>
+          <button id="adicionar-figura-colaborativa" type="button" role="menuitem" title="Compartilhar uma figura com os participantes da sala" hidden disabled>Compartilhar figura</button>
+          <button id="sair-colaboracao" type="button" role="menuitem" title="Sair da sala e voltar ao modo local" hidden>Sair da sala</button>
+        </div>
+      </div>
+    </nav>
+    <span class="espaco"></span>
     <div class="grupo barra-projeto">
       <button id="projeto-chip" class="projeto-chip" type="button"
               title="Projetos: abrir, criar, renomear (Ctrl+O)" aria-haspopup="dialog">
@@ -46,70 +111,15 @@
         <span class="projeto-chip-revisao" id="projeto-revisao" hidden></span>
         <span class="projeto-chip-seta" aria-hidden="true">▾</span>
       </button>
-      <button id="colaborar" type="button" title="Criar uma sala de teste ou copiar o convite">Colaborar</button>
-      <button id="adicionar-figura-colaborativa" type="button" title="Compacta e compartilha uma figura diretamente com os pares" hidden disabled>Compartilhar figura</button>
-      <input id="arquivo-figura-colaborativa" type="file" accept="image/*" hidden>
-      <button id="sair-colaboracao" type="button" title="Sair da sala e voltar ao modo local" hidden>Sair da sala</button>
     </div>
-    <span class="espaco"></span>
-    <div class="grupo barra-acoes">
-      <button id="salvar-projeto" class="principal" type="button" title="Salvar (Ctrl+S)">Salvar</button>
-      <div class="barra-menu">
-        <button id="abrir-menu-exportar" class="barra-menu-trigger" type="button"
-                aria-haspopup="menu" aria-expanded="false" aria-controls="menu-exportar">Exportar <span aria-hidden="true">▾</span></button>
-        <div id="menu-exportar" class="barra-popover" role="menu" aria-label="Exportar e saídas" hidden>
-          <button id="exportar-latex" type="button" role="menuitem" title="Pacote compilável com classe, fontes e imagens">Exportar pacote LaTeX <span>.zip</span></button>
-          <button id="tex" type="button" role="menuitem" title="Baixa o .tex dos blocos atuais">Baixar <span>.tex</span></button>
-          <button id="bib" type="button" role="menuitem" title="Baixa o referencias.bib das entradas de Referência">Baixar <span>.bib</span></button>
-          <button id="imprimir" type="button" role="menuitem" title="Imprimir as folhas ou salvar em PDF">Imprimir / PDF</button>
-          <div class="barra-menu-separador" role="separator"></div>
-          <button id="exemplo" type="button" role="menuitem" title="Carrega a Aula 01">Carregar aula exemplo</button>
-          <button id="limpar" type="button" role="menuitem" title="Esvazia o documento">Limpar documento</button>
-        </div>
-      </div>
-      <div class="barra-menu">
-        <button id="abrir-menu-exibicao" class="barra-menu-trigger" type="button"
-                aria-haspopup="menu" aria-expanded="false" aria-controls="menu-exibicao">Exibição <span aria-hidden="true">▾</span></button>
-        <div id="menu-exibicao" class="barra-popover" role="menu" aria-label="Exibição e ajustes" hidden>
-          <button id="tema" type="button" role="menuitemcheckbox" aria-checked="false" aria-pressed="false">
-            <span>Tema</span><span class="barra-menu-valor" id="valor-tema">Editorial claro</span>
-          </button>
-          <button id="revista" type="button" role="menuitemcheckbox" aria-checked="false" aria-pressed="false"
-                  title="Espelha as colunas nas páginas pares">
-            <span>Modo revista</span><span class="barra-menu-valor" id="valor-revista">Desligado</span>
-          </button>
-          <button id="empilhar-pretextuais" type="button" role="menuitemcheckbox" aria-checked="false" aria-pressed="false"
-                  title="Mantém a capa e a abertura do primeiro capítulo em foco">
-            <span>Empilhar pré-textuais</span><span class="barra-menu-valor" id="valor-empilhar-pretextuais">Desligado</span>
-          </button>
-          <button id="literal" type="button" role="menuitemcheckbox" aria-checked="false" aria-pressed="false"
-                  title="Preserva espaços e quebras de linha exatas">
-            <span>Texto literal</span><span class="barra-menu-valor" id="valor-literal">Parágrafos LaTeX</span>
-          </button>
-        </div>
-      </div>
-    </div>
-    <div class="grupo barra-zoom" role="group" aria-label="Encaixe da folha">
-      <!-- Encaixe: DUAS noções de "caber" que dão zoom diferente em quase toda
-           janela — largura (a folha ocupa a largura útil; numa janela baixa, lê-se
-           rolando) e página inteira (a folha toda aparece de uma vez). O rótulo do
-           gatilho mostra o modo ativo. -->
-      <div class="barra-menu">
-        <button id="abrir-menu-zoom" class="barra-menu-trigger" type="button"
-                aria-haspopup="menu" aria-expanded="false" aria-controls="menu-zoom"
-                title="Como a folha se encaixa na janela">Encaixe <span id="zoom-modo">Largura</span> <span aria-hidden="true">▾</span></button>
-        <div id="menu-zoom" class="barra-popover barra-popover-zoom" role="menu" aria-label="Encaixe da folha" hidden>
-          <button id="zoom-largura" type="button" role="menuitemcheckbox" aria-checked="true" aria-pressed="true"
-                  title="O que se está lendo ocupa toda a largura: a folha — ou a abertura, em revista">
-            <span>Encaixar na largura</span><span class="barra-menu-valor" id="valor-zoom-largura">ativo</span>
-          </button>
-          <button id="zoom-pagina" type="button" role="menuitemcheckbox" aria-checked="false" aria-pressed="false"
-                  title="Uma página inteira de cada vez — em revista, a companheira fica fora do quadro">
-            <span>Página inteira</span><span class="barra-menu-valor" id="valor-zoom-pagina">—</span>
-          </button>
-        </div>
-      </div>
-    </div>
+    <button id="salvar-projeto" class="principal" type="button" title="Salvar (Ctrl+S)">Salvar</button>
+    <!-- O seletor é a ponte com a ativação de perfis; os controles visíveis são
+         as opções do menu Documento. -->
+    <select id="estilo-documento" aria-label="Formatação do documento" hidden>
+      <option value="artbook">Artbook</option>
+      <option value="tg-ita">TG ITA</option>
+    </select>
+    <input id="arquivo-figura-colaborativa" type="file" accept="image/*" hidden>
   </header>
 
   <!-- Banner de erro: sem ele, "módulo ES falhou" e "tudo funcionando" ficam
@@ -163,7 +173,7 @@
 
     <section class="area">
       <p id="vazio" class="vazio-folha">A folha está em branco. Use <strong>Adicionar bloco</strong> na esquerda
-        ou escolha <strong>Exportar → Carregar aula exemplo</strong> para ver a Aula 01.</p>
+        ou escolha <strong>Documento → Carregar aula exemplo</strong> para ver a Aula 01.</p>
       <div class="lupa">
         <div class="paginas" id="paginas"></div>
       </div>
@@ -325,5 +335,7 @@
        badge de página e gaveta de referências. Satélite igual ao navegador. -->
   <script type="module" src="src/ui/painel-tabs.mjs"></script>
   <script type="module" src="src/ui/empilhar-pretextuais.mjs"></script>
+  <script type="module" src="src/ui/tooltip-campos.mjs"></script>
+  <script type="module" src="src/ui/comodidades-campos.mjs"></script>
 </body>
 </html>

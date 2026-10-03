@@ -45,8 +45,9 @@ import {
   idsNaOrdem as idsNaOrdemCola,
 } from './cola/doc.js';
 import { entrarNaSala, sortearSala } from './cola/sala.js';
-import { aplicarDeltaYText, deltaDeTexto } from './cola/ponte.mjs';
+import { deltaDeTexto } from './cola/ponte.mjs';
 import { publicarEstrutura } from './cola/estrutura.js';
+import { publicarCampo, publicarColuna, valoresIguais } from './cola/dados.js';
 import { definirModoColaborativo, noModoColaborativo } from './cola/modo.js';
 import { criarCanalFiguras, LIMITE_FIGURA_BYTES } from './cola/figuras.js';
 import { CONFIGURACAO_WEBP_FIGURA, comprimirFiguraWebp } from './cola/compressao-figura.js';
@@ -110,6 +111,7 @@ let editorMat = null;
 let editor = null;
 let inserterInline = null;
 let salaColaborativa = null;
+st.observarDados(({ bloco, campo, escopo }) => publicarAlteracaoLocal(bloco, campo, escopo));
 let diagnosticoCursorPublicacao = null;
 const figurasP2P = criarResolutorFigurasP2P();
 let carregarCodecWebp = null;
@@ -349,7 +351,7 @@ async function hidratarEstadoColaborativo(sessao) {
   }
 
   let mudouTexto = false;
-  let mudouFigura = false;
+  let mudouSelecionado = false;
   const estiloMudou = st.doc.estilo?.id !== perfil.id || st.doc.estilo?.versao !== perfil.versao;
   if (estiloMudou) {
     st.definirEstilo(estiloDoPerfil(perfil), { semHistorico: true });
@@ -359,26 +361,29 @@ async function hidratarEstadoColaborativo(sessao) {
   for (const blocoRemoto of remotos) {
     const local = st.blocoPorId(blocoRemoto.id);
     if (!local || local.tipo !== blocoRemoto.tipo) continue;
-    for (const campo of ['texto', 'codigo']) {
-      if (!textoCola(sessao.doc, blocoRemoto.id, campo)) continue;
-      const texto = String(blocoRemoto.dados[campo] ?? '');
-      if (String(local.dados[campo] ?? '') === texto) continue;
-      st.updateDados(local.id, campo, texto);
+    for (const [campo, valor] of Object.entries(blocoRemoto.dados)) {
+      if (valoresIguais(local.dados[campo], valor)) continue;
+      st.updateDados(local.id, campo, structuredClone(valor), { remoto: true });
+      registrarDiagnostico('cola-dados', 'campo-recebido', {
+        id: local.id, tipo: local.tipo, campo,
+      });
       mudouTexto = true;
+      if (local.id === st.selecao) mudouSelecionado = true;
     }
-    if (blocoRemoto.tipo === TIPO_BLOCO.FIGURA) {
-      for (const campo of ['imagem', 'imagemLargura', 'imagemAltura']) {
-        const valor = blocoRemoto.dados[campo] ?? '';
-        if ((local.dados[campo] ?? '') === valor) continue;
-        st.updateDados(local.id, campo, valor);
-        mudouFigura = true;
-      }
+    if (local.coluna !== blocoRemoto.coluna) {
+      if (blocoRemoto.coluna == null) delete local.coluna;
+      else local.coluna = blocoRemoto.coluna;
+      mudouTexto = true;
+      if (local.id === st.selecao) mudouSelecionado = true;
     }
   }
-  if (mudouFigura || estiloMudou) renderizar({ inspetor: true });
-  else if (mudouTexto) editor?.redesenharRemoto();
+  if (estiloMudou) renderizar({ inspetor: true });
+  else if (mudouTexto) {
+    editor?.redesenharRemoto();
+    if (mudouSelecionado && !elInspetor.contains(document.activeElement)) inspetorUI.desenhar();
+  }
   atualizarCursoresRemotos(sessao);
-  return mudouTexto || mudouFigura || estiloMudou;
+  return mudouTexto || estiloMudou;
 }
 
 /** Reproduz no Y.Doc alterações locais de ordem/quantidade dos blocos. */
@@ -411,12 +416,14 @@ function moverBlocoEstrutural(id, indice) {
   return true;
 }
 
-function atualizarTextoCompartilhado(id, campo, valor) {
+function publicarAlteracaoLocal(bloco, campo, escopo = 'dados') {
   if (!salaColaborativa?.editavel) return 0;
-  const texto = textoCola(salaColaborativa.sessao.doc, id, campo);
-  if (!texto) return 0;
-  const operacoes = aplicarDeltaYText(texto, valor, ORIGEM_LOCAL);
-  atualizacoesTextoColaborativo += operacoes;
+  const doc = salaColaborativa.sessao.doc;
+  const operacoes = escopo === 'bloco' ? publicarColuna(doc, bloco) : publicarCampo(doc, bloco, campo);
+  if (textoCola(doc, bloco.id, campo)) atualizacoesTextoColaborativo += operacoes;
+  if (operacoes) registrarDiagnostico('cola-dados', 'campo-publicado', {
+    id: bloco.id, tipo: bloco.tipo, campo, escopo, campoDeTopo: campo.split('.')[0], operacoes,
+  });
   return operacoes;
 }
 
@@ -663,8 +670,13 @@ async function iniciarSala({ sala, projetoId, urlSinalizacao, criar = false }) {
     atualizarBotoesSala();
     return sessao;
   } catch (erro) {
-    await sairDaSala();
-    status('falha na sala', 'erro', erro.message || String(erro));
+    registrarDiagnostico('cola', 'falha-iniciar-sala', {
+      sala, projetoId, urlSinalizacao, criar,
+      mensagem: erro?.message || String(erro),
+    });
+    await sairDaSala({ limparUrl: !conviteColaboracao && !criar });
+    const aviso = `Falha ao conectar na sala (${urlSinalizacao}): ${erro.message || erro}`;
+    status('falha na sala', 'erro', aviso);
     throw erro;
   }
 }
@@ -672,20 +684,31 @@ async function iniciarSala({ sala, projetoId, urlSinalizacao, criar = false }) {
 async function criarSalaColaborativa(urlSinalizacao = 'ws://127.0.0.1:8766') {
   const sala = sortearSala();
   const projetoId = `artbook-${sala}`;
+  registrarDiagnostico('cola', 'criando-sala', { sala, projetoId, urlSinalizacao });
   const sessao = await iniciarSala({ sala, projetoId, urlSinalizacao, criar: true });
   const convite = new URL(location.href);
   convite.searchParams.set('cola', sessao.nome);
   convite.searchParams.set('projeto', projetoId);
   convite.searchParams.set('sinalizacao', urlSinalizacao);
   convite.searchParams.delete('papel');
+  // A própria aba que criou a sala também precisa conseguir voltar para ela
+  // após F5. Sem guardar o convite na URL, o host recarrega como documento
+  // local e precisa criar outra sala para retomar a colaboração.
+  history.replaceState(history.state, '', convite);
   salaColaborativa.convite = convite.href;
+  registrarDiagnostico('cola', 'sala-criada', { sala: sessao.nome, link: convite.href });
   return { sala: sessao.nome, link: convite.href };
 }
 
 async function entrarPeloConvite() {
   const urlSinalizacao = parametrosColaboracao.get('sinalizacao');
   const projetoId = parametrosColaboracao.get('projeto');
-  if (!urlSinalizacao || !projetoId) throw new Error('O link da sala está incompleto.');
+  registrarDiagnostico('cola', 'lendo-convite', {
+    sala: conviteColaboracao,
+    projetoId,
+    urlSinalizacao,
+  });
+  if (!urlSinalizacao || !projetoId) throw new Error('O link da sala está incompleto (faltam parâmetros na URL).');
   return iniciarSala({
     sala: conviteColaboracao,
     projetoId,
@@ -694,7 +717,7 @@ async function entrarPeloConvite() {
   });
 }
 
-async function sairDaSala() {
+async function sairDaSala({ limparUrl = true } = {}) {
   const atual = salaColaborativa;
   if (!atual) return;
   await atual.canalFiguras?.fechar();
@@ -715,10 +738,12 @@ async function sairDaSala() {
   });
   st.salvar();
   editor?.atualizarLeitura();
-  if (conviteColaboracao) {
+  if (limparUrl) {
     const url = new URL(location.href);
-    ['cola', 'projeto', 'sinalizacao'].forEach((chave) => url.searchParams.delete(chave));
-    history.replaceState(null, '', url);
+    if (url.searchParams.has('cola')) {
+      ['cola', 'projeto', 'sinalizacao'].forEach((chave) => url.searchParams.delete(chave));
+      history.replaceState(null, '', url);
+    }
   }
   renderizar({ inspetor: true });
   agendarAutoSalvar();
@@ -809,7 +834,7 @@ function atualizarBotoesSala() {
   const compartilharFigura = $('#adicionar-figura-colaborativa');
   if (!colaborar || !sair) return;
   const ativo = !!salaColaborativa?.sessao;
-  colaborar.textContent = ativo ? 'Copiar convite' : 'Colaborar';
+  colaborar.textContent = ativo ? 'Copiar convite' : 'Criar sala de colaboração';
   sair.hidden = !ativo;
   if (compartilharFigura) {
     compartilharFigura.hidden = !ativo;
@@ -827,10 +852,10 @@ function atualizarBotoesSala() {
   if (elEstilo) elEstilo.disabled = bloqueado && !salaColaborativa?.editavel;
   elLista.inert = estruturalBloqueado;
   elListaRefs.inert = estruturalBloqueado;
-  elInspetor.inert = bloqueado;
+  elInspetor.inert = estruturalBloqueado;
   elPaginas.querySelectorAll('button, input, select, textarea').forEach((el) => {
     if (el.dataset.disabledRegra === undefined) el.dataset.disabledRegra = String(el.disabled);
-    el.disabled = bloqueado || el.dataset.disabledRegra === 'true';
+    el.disabled = estruturalBloqueado || el.dataset.disabledRegra === 'true';
   });
   atualizarStatusColaboracao();
 }
@@ -1448,22 +1473,75 @@ elPaginas.addEventListener('click', (e) => {
     if (noModoColaborativo() && !salaColaborativa?.editavel) return;
     const bloco = st.blocoPorId(acaoPretextual.dataset.id);
     if (!bloco || bloco.tipo !== TIPO_BLOCO.PRETEXTUAIS_ITA) return;
-    const autores = normalizarAutores(bloco.dados);
-    const seguintes = acaoPretextual.dataset.pretextualAct === 'adicionar-autor'
-      ? adicionarAutor(autores)
-      : removerAutor(autores, Number(acaoPretextual.dataset.autorIndice));
-    if (seguintes.length === autores.length && seguintes.every((autor, i) => autor === autores[i])) return;
-    st.checkpoint();
-    st.updateDados(bloco.id, 'autores', seguintes);
-    publicarEstruturaColaborativa();
-    diagnosticarPerfil({ modulo: 'pretextuais-ita', etapa: acaoPretextual.dataset.pretextualAct,
-      perfil: 'tg-ita', quantidadeAutores: seguintes.length });
-    renderizar({ inspetor: true });
-    const novoIndice = acaoPretextual.dataset.pretextualAct === 'adicionar-autor' ? seguintes.length - 1 : null;
-    if (novoIndice != null) requestAnimationFrame(() => {
-      elPaginas.querySelector(`.papel-pretextual-capa [data-campo="autores.${novoIndice}"]`)?.focus();
-    });
-    return;
+    const act = acaoPretextual.dataset.pretextualAct;
+    if (act === 'adicionar-autor' || act === 'remover-autor') {
+      const autores = normalizarAutores(bloco.dados);
+      const seguintes = act === 'adicionar-autor'
+        ? adicionarAutor(autores)
+        : removerAutor(autores, Number(acaoPretextual.dataset.autorIndice));
+      if (seguintes.length === autores.length && seguintes.every((autor, i) => autor === autores[i])) return;
+      st.checkpoint();
+      st.updateDados(bloco.id, 'autores', seguintes);
+      publicarEstruturaColaborativa();
+      diagnosticarPerfil({ modulo: 'pretextuais-ita', etapa: act,
+        perfil: 'tg-ita', quantidadeAutores: seguintes.length });
+      renderizar({ inspetor: true });
+      const novoIndice = act === 'adicionar-autor' ? seguintes.length - 1 : null;
+      if (novoIndice != null) requestAnimationFrame(() => {
+        elPaginas.querySelector(`.papel-pretextual-capa [data-campo="autores.${novoIndice}"]`)?.focus();
+      });
+      return;
+    }
+
+    if (act === 'adicionar-coorientador') {
+      st.checkpoint();
+      st.updateDados(bloco.id, 'temCoorientador', true);
+      publicarEstruturaColaborativa();
+      renderizar({ inspetor: true });
+      requestAnimationFrame(() => {
+        elPaginas.querySelector('.papel-pretextual-rosto [data-campo="coorientador"]')?.focus();
+      });
+      return;
+    }
+
+    if (act === 'remover-coorientador') {
+      st.checkpoint();
+      st.updateDados(bloco.id, 'temCoorientador', false);
+      st.updateDados(bloco.id, 'coorientador', '');
+      publicarEstruturaColaborativa();
+      renderizar({ inspetor: true });
+      return;
+    }
+
+    if (act === 'desativar-dedicatoria') {
+      registrarDiagnostico('pretextual', 'acao-ocultar-folha', { pagina: 'dedicatoria', blocoId: bloco.id });
+      st.checkpoint();
+      st.updateDados(bloco.id, 'temDedicatoria', false);
+      st.salvar();
+      publicarEstruturaColaborativa();
+      renderizar({ inspetor: true });
+      return;
+    }
+
+    if (act === 'desativar-agradecimentos') {
+      registrarDiagnostico('pretextual', 'acao-ocultar-folha', { pagina: 'agradecimentos', blocoId: bloco.id });
+      st.checkpoint();
+      st.updateDados(bloco.id, 'temAgradecimentos', false);
+      st.salvar();
+      publicarEstruturaColaborativa();
+      renderizar({ inspetor: true });
+      return;
+    }
+
+    if (act === 'desativar-epigrafe') {
+      registrarDiagnostico('pretextual', 'acao-ocultar-folha', { pagina: 'epigrafe', blocoId: bloco.id });
+      st.checkpoint();
+      st.updateDados(bloco.id, 'temEpigrafe', false);
+      st.salvar();
+      publicarEstruturaColaborativa();
+      renderizar({ inspetor: true });
+      return;
+    }
   }
   if (e.target.closest('[data-prancha-act], .prancha-opcoes, [data-tabela-act]')) return;
   const alvo = e.target.closest('[data-id]');
@@ -1606,6 +1684,9 @@ elPaginas.addEventListener('click', (e) => {
   } else if (acao === 'remover-figura' || acao === 'remover-codigo') {
     linhas[indice][acao.slice('remover-'.length)] = null;
     if (!linhas[indice].figura && !linhas[indice].codigo) linhas.splice(indice, 1);
+  }
+  for (const campo of ['linhas', 'mostrarTitulo', 'numero', 'titulo']) {
+    st.updateDados(id, campo, b.dados[campo]);
   }
   st.selecionar(id);
   renderizar({ inspetor: true });
@@ -1920,7 +2001,6 @@ editor = criarEditor({
   redesenhar: () => renderizar(),
   notas: () => estadoDaTela.notas,
   aoSelecionar: selecionarDoEditor,
-  aoEditar: (id, campo, valor) => atualizarTextoCompartilhado(id, campo, valor),
   aoIniciarComposicao: iniciarComposicaoColaborativa,
   aoFinalizarComposicao: finalizarComposicaoColaborativa,
   aoSelecao: publicarCursorColaborativo,
@@ -1977,7 +2057,7 @@ inserterInline = criarInserterInline({
 // ---------------------------------------------------------------------------
 // Zoom
 // ---------------------------------------------------------------------------
-// Duas noções de "caber", escolhidas no menu "Encaixe" da barra. A conta das
+// Duas noções de "caber", escolhidas no menu "Exibição" da barra. A conta das
 // duas mora em `zoom.mjs` (pura, com teste de Node); aqui só se lê o CSS, se
 // escolhe o modo e se escreve `--zoom`.
 //

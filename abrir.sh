@@ -131,6 +131,10 @@ URL_SINALIZADOR="http://127.0.0.1:$PORTA_SINALIZADOR/health"
 if [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "$URL_SINALIZADOR")" = "200" ]; then
     verde "abrir.sh: sinalizador local já ativo em 127.0.0.1:$PORTA_SINALIZADOR"
 else
+    if ! liberar_porta "$PORTA_SINALIZADOR"; then
+        vermelho "abrir.sh: não consegui liberar a porta do sinalizador $PORTA_SINALIZADOR"
+        exit 1
+    fi
     if ! command -v node >/dev/null 2>&1; then
         vermelho 'abrir.sh: Node.js é necessário para iniciar a colaboração local'
         exit 1

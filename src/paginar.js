@@ -30,6 +30,7 @@ import { normalizarFigura } from './math/figuras.js';
 import { atualizarPaginasReferenciadas } from './perfis/pretextuais-ita.mjs';
 import { linhasComFigura } from './blocks/prancha.mjs';
 import { letraDaSubfigura } from './perfis/figura-composta-ita.mjs';
+import { registrarDiagnostico } from './diagnostico.mjs';
 
 const PX_POR_MM = MEDICAO.PX_POR_MM;
 
@@ -840,6 +841,15 @@ function numerarFolios(paginas) {
     // Ímpar com a página seguinte sem fólio: o par sai nela (modo revista).
     else if (paginas[idx + 1]?.semFolio) p.folio = `${n}–${n + 1}`;
     else p.folio = '';
+  });
+  registrarDiagnostico('paginador', 'numeracao-folios', {
+    total: paginas.length,
+    paginas: paginas.map((p) => ({
+      numero: p.numero,
+      id: p.paginaEspecial?.id || (p.prancha ? 'prancha' : (p.capituloId || 'texto')),
+      folio: p.folioSimples,
+      semFolio: Boolean(p.paginaEspecial?.semFolio || p.semFolio),
+    })),
   });
 }
 

@@ -31,6 +31,7 @@
 import * as st from './state.js';
 import { atualizarCelulaDaTabela } from './blocks/tabela.mjs';
 import { CAMPO_UMA_LINHA, CAMPO_TEXTO_CRU, CAMPO_NOTAS, DATA_ATTR, CLASSE_CSS } from './constants.js';
+import { registrarDiagnostico } from './diagnostico.mjs';
 
 /** Campos em que Enter confirma, inclusive células de tabela (linhas usam os botões). */
 const UMA_LINHA = new Set(CAMPO_UMA_LINHA);
@@ -179,6 +180,9 @@ export function trocarNota(marcado, indice, novoTexto) {
 
 /** Anota onde o cursor está, em coordenadas que sobrevivem ao redesenho. */
 export function guardarCaret(paginas, notas) {
+  // A seleção antiga da folha não deve roubar o foco de um formulário.
+  if (document.activeElement?.matches('input, textarea, select')
+      && !paginas.contains(document.activeElement)) return null;
   const sel = window.getSelection();
   if (!sel || !sel.rangeCount) return null;
   const range = sel.getRangeAt(0);
@@ -283,8 +287,9 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
   function atualizarLeitura() {
     const editavel = !leituraAtiva();
     paginas.querySelectorAll('[data-campo][contenteditable]').forEach((el) => {
-      el.contentEditable = editavel ? 'true' : 'false';
-      el.setAttribute('aria-readonly', editavel ? 'false' : 'true');
+      const digitar = editavel && !el.hasAttribute(DATA_ATTR.TEX);
+      el.contentEditable = digitar ? 'true' : 'false';
+      el.setAttribute('aria-readonly', digitar ? 'false' : 'true');
     });
   }
 
@@ -316,7 +321,9 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
     }
     if (el.hasAttribute('data-pretextual-direct')) {
       let valor = paraMarcacao(el, notas(), st.doc.literal);
-      if (el.hasAttribute('data-pretextual-uma-linha')) valor = valor.replace(/\s+/gu, ' ').trim();
+      if (el.hasAttribute('data-pretextual-uma-linha') || UMA_LINHA.has(nomeCampo(campo))) {
+        valor = valor.replace(/\s+/gu, ' ').trim();
+      }
       st.updateDados(bloco.id, campo, valor);
       return;
     }
@@ -342,6 +349,18 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
     // data-campo do parágrafo que a contém, e entraria duas vezes na conta.
     const partes = [...paginas.querySelectorAll(seletor)]
       .filter((el) => !el.parentElement?.closest(seletor));
+    if (!partes.length) return '';
+    // Folhas pré-textuais espelhadas (capa, rosto, ficha, aprovação) contêm cópias
+    // independentes do mesmo dado no DOM. Não são partes continuadas de parágrafo
+    // e jamais devem ser concatenadas entre si.
+    if (partes.some((parte) => parte.hasAttribute('data-pretextual-direct'))) {
+      const alvo = (ativo?.el && partes.includes(ativo.el)) ? ativo.el : partes[0];
+      let valor = paraMarcacao(alvo, notas(), st.doc.literal);
+      if (alvo.hasAttribute('data-pretextual-uma-linha') || UMA_LINHA.has(nomeCampo(campo))) {
+        valor = valor.replace(/\s+/gu, ' ').trim();
+      }
+      return valor;
+    }
     if (campo === 'itens') {
       return partes
         .flatMap((parte) => [...parte.querySelectorAll('li')])
@@ -368,7 +387,7 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
     if (!bloco) return null;
     const campo = el.dataset.campo;
     const seletor = `[data-id="${bloco.id}"][data-campo="${campo}"]`;
-    const partes = [...paginas.querySelectorAll(seletor)]
+    const partes = el.hasAttribute('data-pretextual-direct') ? [el] : [...paginas.querySelectorAll(seletor)]
       .filter((parte) => !parte.parentElement?.closest(seletor));
     const indice = partes.indexOf(el);
     if (indice < 0) return null;
@@ -664,8 +683,16 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
     const inicio = offsetFonteNoCampo(el, range.startContainer, range.startOffset);
     const fim = offsetFonteNoCampo(el, range.endContainer, range.endOffset);
     if (inicio == null || fim == null) return;
+    const valorBase = el.hasAttribute('data-pretextual-direct')
+      ? (el.hasAttribute('data-pretextual-uma-linha') || UMA_LINHA.has(nomeCampo(el.dataset.campo))
+          ? paraMarcacao(el, notas(), st.doc.literal).replace(/\s+/gu, ' ').trim()
+          : paraMarcacao(el, notas(), st.doc.literal))
+      : valorDoCampo(bloco, el.dataset.campo);
+    registrarDiagnostico('editor', 'ime-composicao-inicio', {
+      id: bloco.id, campo: el.dataset.campo, inicio, fim, tamanhoBase: valorBase.length,
+    });
     composicaoColaborativa = aoIniciarComposicao?.(
-      bloco.id, el.dataset.campo, valorDoCampo(bloco, el.dataset.campo), inicio, fim,
+      bloco.id, el.dataset.campo, valorBase, inicio, fim,
     ) ?? null;
   });
   paginas.addEventListener('compositionend', (e) => {
@@ -674,9 +701,17 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
     if (composicaoColaborativa && el) {
       const bloco = st.blocoPorId(el.dataset.id);
       if (bloco) {
+        const valorFinal = el.hasAttribute('data-pretextual-direct')
+          ? (el.hasAttribute('data-pretextual-uma-linha') || UMA_LINHA.has(nomeCampo(el.dataset.campo))
+              ? paraMarcacao(el, notas(), st.doc.literal).replace(/\s+/gu, ' ').trim()
+              : paraMarcacao(el, notas(), st.doc.literal))
+          : valorDoCampo(bloco, el.dataset.campo);
+        registrarDiagnostico('editor', 'ime-composicao-fim', {
+          id: bloco.id, campo: el.dataset.campo, tamanhoFinal: valorFinal.length,
+        });
         aplicouComposicao = !!aoFinalizarComposicao?.(
           composicaoColaborativa, bloco.id, el.dataset.campo,
-          valorDoCampo(bloco, el.dataset.campo),
+          valorFinal,
         );
       }
     }

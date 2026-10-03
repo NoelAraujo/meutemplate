@@ -1,18 +1,14 @@
 // Menus da barra. As ações continuam nos botões originais; este módulo cuida
-// apenas de abrir, fechar e navegar pelo menu com o teclado.
-const menus = [
-  ['abrir-menu-exportar', 'menu-exportar'],
-  ['abrir-menu-exibicao', 'menu-exibicao'],
-  ['abrir-menu-zoom', 'menu-zoom'],
-].map(([botaoId, menuId]) => ({
-  botao: document.getElementById(botaoId),
-  menu: document.getElementById(menuId),
+// da apresentação, navegação por teclado e sincronização dos controles.
+const menus = [...document.querySelectorAll('.barra-menu-trigger[aria-controls]')].map((botao) => ({
+  botao,
+  menu: document.getElementById(botao.getAttribute('aria-controls')),
 }));
 
 let aberto = null;
 
 function itens(menu) {
-  return [...menu.querySelectorAll('[role="menuitem"], [role="menuitemcheckbox"]')]
+  return [...menu.querySelectorAll('[role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]')]
     .filter((item) => !item.disabled && !item.hidden);
 }
 
@@ -30,18 +26,30 @@ function abrir(entrada, ultimo = false) {
   entrada.menu.hidden = false;
   entrada.botao.setAttribute('aria-expanded', 'true');
   aberto = entrada;
+  // O popover permanece dentro da janela, mesmo com a barra em duas linhas.
+  entrada.menu.style.left = '0px';
+  const rect = entrada.menu.getBoundingClientRect();
+  const deslocamento = Math.min(0, window.innerWidth - 12 - rect.right);
+  entrada.menu.style.left = `${Math.max(12 - rect.left, deslocamento)}px`;
   const opcoes = itens(entrada.menu);
   (ultimo ? opcoes.at(-1) : opcoes[0])?.focus();
 }
 
 for (const entrada of menus) {
   const { botao, menu } = entrada;
+  for (const item of menu.querySelectorAll('button')) item.tabIndex = -1;
   botao.addEventListener('click', () => {
     if (aberto === entrada) fechar({ restaurarFoco: true });
     else abrir(entrada);
   });
 
   botao.addEventListener('keydown', (evento) => {
+    if (evento.key === 'ArrowLeft' || evento.key === 'ArrowRight') {
+      evento.preventDefault();
+      const direcao = evento.key === 'ArrowRight' ? 1 : -1;
+      menus[(menus.indexOf(entrada) + direcao + menus.length) % menus.length].botao.focus();
+      return;
+    }
     if (evento.key !== 'ArrowDown' && evento.key !== 'ArrowUp') return;
     evento.preventDefault();
     abrir(entrada, evento.key === 'ArrowUp');
@@ -55,14 +63,21 @@ for (const entrada of menus) {
     else if (evento.key === 'ArrowUp') proximo = (atual - 1 + opcoes.length) % opcoes.length;
     else if (evento.key === 'Home') proximo = 0;
     else if (evento.key === 'End') proximo = opcoes.length - 1;
-    else if (evento.key === 'Tab') { fechar(); return; }
+    else if (evento.key === 'ArrowLeft' || evento.key === 'ArrowRight') {
+      evento.preventDefault();
+      const direcao = evento.key === 'ArrowRight' ? 1 : -1;
+      abrir(menus[(menus.indexOf(entrada) + direcao + menus.length) % menus.length]);
+      return;
+    }
+    else if (evento.key === 'Tab') { fechar({ restaurarFoco: true }); return; }
     else return;
     evento.preventDefault();
     opcoes[proximo]?.focus();
   });
 
   menu.addEventListener('click', (evento) => {
-    if (!evento.target.closest('button')) return;
+    const acao = evento.target.closest('button');
+    if (!acao || acao.disabled || acao.hasAttribute('data-manter-menu')) return;
     // A ação recebe o clique antes de o menu sumir. Se ela abriu um modal,
     // respeitamos o foco que o modal escolheu.
     fechar({ restaurarFoco: menu.contains(document.activeElement) });
@@ -72,6 +87,49 @@ for (const entrada of menus) {
 document.addEventListener('pointerdown', (evento) => {
   if (aberto && !aberto.menu.parentElement.contains(evento.target)) fechar();
 });
+
+window.addEventListener('resize', () => fechar());
+
+// As opções visíveis reutilizam a ativação e a janela de projetos existentes.
+// Sincronizar também o bloqueio mantém os menus fiéis ao modo colaborativo.
+const seletor = document.getElementById('estilo-documento');
+const projeto = document.getElementById('projeto-chip');
+function sincronizarAcoes() {
+  for (const opcao of document.querySelectorAll('[data-perfil]')) {
+    opcao.disabled = seletor.disabled;
+    const ativo = document.documentElement.dataset.perfilDocumento || seletor.value;
+    opcao.setAttribute('aria-checked', String(opcao.dataset.perfil === ativo));
+  }
+  document.getElementById('abrir-projetos').disabled = projeto.disabled;
+}
+for (const opcao of document.querySelectorAll('[data-perfil]')) {
+  opcao.addEventListener('click', () => {
+    if (seletor.disabled) return;
+    seletor.value = opcao.dataset.perfil;
+    seletor.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+}
+document.getElementById('abrir-projetos').addEventListener('click', () => projeto.click());
+seletor.addEventListener('change', sincronizarAcoes);
+new MutationObserver(sincronizarAcoes).observe(seletor, { attributes: true, attributeFilter: ['disabled'] });
+new MutationObserver(sincronizarAcoes).observe(projeto, { attributes: true, attributeFilter: ['disabled'] });
+new MutationObserver(sincronizarAcoes).observe(document.documentElement, {
+  attributes: true, attributeFilter: ['data-perfil-documento'],
+});
+sincronizarAcoes();
+
+const estadoSala = document.getElementById('status-colaboracao');
+const indicadorSala = document.getElementById('colaboracao-indicador');
+function sincronizarSala() {
+  indicadorSala.hidden = estadoSala.hidden;
+  indicadorSala.dataset.estado = estadoSala.dataset.estado || '';
+  document.getElementById('abrir-menu-colaboracao').title = estadoSala.hidden
+    ? 'Opções de edição em equipe' : estadoSala.title || estadoSala.textContent;
+}
+new MutationObserver(sincronizarSala).observe(estadoSala, {
+  attributes: true, attributeFilter: ['hidden', 'data-estado', 'title'], childList: true,
+});
+sincronizarSala();
 
 document.addEventListener('focusin', (evento) => {
   if (aberto && !aberto.menu.parentElement.contains(evento.target)) fechar();

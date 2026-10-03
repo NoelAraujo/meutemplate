@@ -33,6 +33,9 @@ import { esc } from '../esc.js';
 import {
   gerarAbstract, podeGerarAbstract, traduzirResumoLocal,
 } from '../perfis/traducao-resumo.mjs';
+import {
+  CURSOS_ITA, temCoorientadorAtivo, paginaOpcionalAtiva,
+} from '../perfis/pretextuais-ita.mjs';
 import { GRUPOS_ABERTOS_PADRAO, agruparEmSecoes } from './grupos.js';
 import { ACOES_INLINE, calcularEstatisticasTexto, htmlEstatisticas, htmlBarraSintaxe } from './inspetor-stats.mjs';
 import {
@@ -406,13 +409,54 @@ export function criarInspetor({
       const destacado = document.documentElement.dataset.pretextualDestaques === 'todos';
       html += `<div class="campo pretextual-destaques"><button type="button" class="pretextual-destaque-toggle" data-pretextual-destacar aria-pressed="${destacado}">${destacado ? 'Ocultar realce adicional' : 'Realçar campos editáveis'}</button></div>`;
       if (document.documentElement.dataset.perfilDocumento === 'tg-ita') {
+        const cursoAtual = String(b.dados.curso || '').trim();
+        const cursoConhecido = CURSOS_ITA.includes(cursoAtual);
+        const opcoesCurso = CURSOS_ITA.map((c) => (
+          `<option value="${esc(c)}"${c === cursoAtual ? ' selected' : ''}>${esc(c)}</option>`
+        )).join('');
+        const opcaoPersonalizada = (!cursoConhecido && cursoAtual)
+          ? `<option value="${esc(cursoAtual)}" data-custom="true" selected>Personalizado: ${esc(cursoAtual)}</option>`
+          : '';
+        const opcaoVazia = `<option value=""${!cursoAtual ? ' selected' : ''}>— Selecione um curso do ITA —</option>`;
+        html += '<div class="campo pretextual-curso-seletor">'
+          + '<label for="pretextual-curso-select">Curso de Graduação</label>'
+          + `<select id="pretextual-curso-select" class="entrada" data-key="curso" data-pretextual-curso>`
+          + `${opcaoVazia}${opcoesCurso}${opcaoPersonalizada}`
+          + '</select>'
+          + '<p class="ajuda">Escolha o curso do ITA ou edite diretamente na folha de capa/rosto.</p>'
+          + '</div>';
+
+        const temCoorientador = temCoorientadorAtivo(b.dados);
+        const temDedicatoria = paginaOpcionalAtiva(b.dados, 'dedicatoria');
+        const temAgradecimentos = paginaOpcionalAtiva(b.dados, 'agradecimentos');
+        const temEpigrafe = paginaOpcionalAtiva(b.dados, 'epigrafe');
+
+        html += '<div class="campo pretextual-coorientador-campo">'
+          + '<label class="rotulo-checkbox">'
+          + `<input type="checkbox" data-key="temCoorientador"${temCoorientador ? ' checked' : ''}>`
+          + ' <span>Incluir co-orientador(a)</span>'
+          + '</label>'
+          + '<p class="ajuda">Adiciona o co-orientador na Folha de Rosto, Ficha e Aprovação.</p>'
+          + '</div>';
+
+        html += '<div class="campo pretextual-paginas-opcionais">'
+          + '<label>Páginas Opcionais</label>'
+          + '<div class="opcoes-coluna" style="display:flex;flex-direction:column;gap:6px;margin:6px 0;">'
+          + `<label class="rotulo-checkbox"><input type="checkbox" data-key="temDedicatoria"${temDedicatoria ? ' checked' : ''}> <span>Dedicatória</span></label>`
+          + `<label class="rotulo-checkbox"><input type="checkbox" data-key="temAgradecimentos"${temAgradecimentos ? ' checked' : ''}> <span>Agradecimentos</span></label>`
+          + `<label class="rotulo-checkbox"><input type="checkbox" data-key="temEpigrafe"${temEpigrafe ? ' checked' : ''}> <span>Epígrafe</span></label>`
+          + '</div>'
+          + '<p class="ajuda">Marque ou desmarque para incluir páginas opcionais no trabalho.</p>'
+          + '</div>';
+
         const elegivel = podeGerarAbstract({ resumo: b.dados.resumo, abstract: b.dados.abstract });
         html += '<div class="campo traducao-resumo">'
           + `<button type="button" data-gerar-abstract${elegivel ? '' : ' disabled'}>Gerar Abstract a partir do Resumo</button>`
+          + '<p class="ajuda">Tradução automática: o texto precisa de revisão humana. Clique no texto da página Abstract para editar e corrigir.</p>'
           + `<p class="ajuda" data-traducao-status aria-live="polite">${elegivel
             ? 'A tradução roda neste navegador. O modelo será baixado e guardado em cache na primeira vez.'
             : (String(b.dados.abstract ?? '').trim()
-              ? 'O Abstract já tem conteúdo; a tradução não o substituirá.'
+              ? 'O Abstract está preenchido e pode ser editado diretamente na página. A tradução não substituirá seu texto.'
               : 'Preencha o Resumo para habilitar a tradução.')}</p></div>`;
       }
     }
@@ -489,6 +533,13 @@ export function criarInspetor({
     if (!b) return;
     if (campo.type === 'checkbox') st.checkpoint();
     const valor = campo.type === 'checkbox' ? campo.checked : campo.value;
+    registrarDiagnostico('inspetor', 'campo-alterado', {
+      blocoId: b.id,
+      tipo: b.tipo,
+      chave: campo.dataset.key,
+      tipoInput: campo.type,
+      valor,
+    });
     st.updateDados(b.id, campo.dataset.key, valor);
     if (b.tipo === TIPO_BLOCO.REFERENCIA && campo.dataset.key === 'bibtex') {
       const entrada = analisarBibTeX(campo.value);
@@ -501,7 +552,12 @@ export function criarInspetor({
         resumo.textContent = 'BibTeX incompleto ou inválido';
       }
     }
-    agendar();
+    if (campo.type === 'checkbox') {
+      st.salvar();
+      redesenhar({ inspetor: true });
+    } else {
+      agendar();
+    }
   }
 
   // Seções abertas. Precisa sobreviver ao `desenhar()`, senão trocar de bloco
@@ -523,8 +579,34 @@ export function criarInspetor({
     }
     const campoPretextual = e.target.closest?.('[data-pretextual-direct]');
     if (!campoPretextual || !paginas.contains(campoPretextual)
-        || campoPretextual.dataset.id !== st.selecao
-        || !['resumo', 'abstract'].includes(campoPretextual.dataset.campo)) return;
+        || campoPretextual.dataset.id !== st.selecao) return;
+
+    if (campoPretextual.dataset.campo === 'curso') {
+      const selectCurso = elInspetor.querySelector('[data-pretextual-curso]');
+      if (selectCurso) {
+        const bloco = st.blocoPorId(st.selecao);
+        const valorAtual = String(bloco?.dados?.curso || '').trim();
+        let opt = [...selectCurso.options].find((o) => o.value === valorAtual);
+        if (!opt && valorAtual) {
+          let optCustom = selectCurso.querySelector('option[data-custom]');
+          if (!optCustom) {
+            optCustom = document.createElement('option');
+            optCustom.dataset.custom = 'true';
+            selectCurso.appendChild(optCustom);
+          }
+          optCustom.value = valorAtual;
+          optCustom.textContent = `Personalizado: ${valorAtual}`;
+          selectCurso.value = valorAtual;
+        } else if (opt) {
+          selectCurso.value = valorAtual;
+        } else {
+          selectCurso.value = '';
+        }
+      }
+      return;
+    }
+
+    if (!['resumo', 'abstract'].includes(campoPretextual.dataset.campo)) return;
     const botao = elInspetor.querySelector('[data-gerar-abstract]');
     const bloco = st.blocoPorId(st.selecao);
     if (!botao || !bloco || botao.dataset.busy === 'true') return;
@@ -534,7 +616,7 @@ export function criarInspetor({
     if (status) status.textContent = elegivel
       ? 'A tradução roda neste navegador. O modelo será baixado e guardado em cache na primeira vez.'
       : (String(bloco.dados.abstract ?? '').trim()
-        ? 'O Abstract já tem conteúdo; a tradução não o substituirá.'
+        ? 'O Abstract está preenchido e pode ser editado diretamente na página. A tradução não substituirá seu texto.'
         : 'Preencha o Resumo para habilitar a tradução.');
   });
 
@@ -557,16 +639,23 @@ export function criarInspetor({
       botaoAbstract.dataset.busy = 'true';
       botaoAbstract.disabled = true;
       if (status) status.textContent = 'Preparando o modelo local e traduzindo… Na primeira vez, o download pode demorar.';
-      registrarDiagnostico({ modulo: 'traducao-resumo', etapa: 'inicio', perfil: 'tg-ita', caracteres: resumo.length });
+      registrarDiagnostico({ modulo: 'traducao-resumo', etapa: 'inicio', perfil: 'tg-ita', motor: 'bergamot', caracteres: resumo.length });
+      const inicioTraducao = performance.now();
       gerarAbstract({
         resumo,
         abstract: b.dados.abstract,
         getDados: () => st.blocoPorId(id)?.dados ?? {},
-        traduzir: traduzirResumoLocal,
+        traduzir: (texto) => traduzirResumoLocal(texto, {
+          progresso(evento) {
+            if (status?.isConnected) status.textContent = evento.status === 'download'
+              ? 'Baixando o modelo local de tradução…'
+              : 'Traduzindo neste navegador… O resultado precisará de revisão humana.';
+          },
+        }),
         gravar(texto) {
           st.checkpoint();
           st.updateDados(id, 'abstract', texto);
-          registrarDiagnostico({ modulo: 'traducao-resumo', etapa: 'concluida', perfil: 'tg-ita', caracteres: texto.length });
+          registrarDiagnostico({ modulo: 'traducao-resumo', etapa: 'concluida', perfil: 'tg-ita', motor: 'bergamot', caracteres: texto.length, duracaoMs: Math.round(performance.now() - inicioTraducao) });
           redesenhar({ inspetor: true });
         },
       }).then((resultado) => {
@@ -586,7 +675,7 @@ export function criarInspetor({
           });
         }
       }).catch((erro) => {
-        registrarDiagnostico({ modulo: 'traducao-resumo', etapa: 'falha-modelo', perfil: 'tg-ita', erro: String(erro?.message || erro).slice(0, 240) });
+        registrarDiagnostico({ modulo: 'traducao-resumo', etapa: 'falha-modelo', perfil: 'tg-ita', motor: 'bergamot', erro: String(erro?.message || erro).slice(0, 240) });
         if (status?.isConnected) status.textContent = 'Não foi possível carregar o tradutor. Verifique a conexão e tente novamente.';
         if (botaoAbstract.isConnected) {
           delete botaoAbstract.dataset.busy;
@@ -666,6 +755,7 @@ export function criarInspetor({
     }
     const input = e.target.closest('[data-upload-key]');
     if (input && st.selecao) aoEscolherImagem(st.selecao, input.dataset.uploadKey, input);
+    if (e.target.closest('[data-key]')) aoEditarCampo(e);
   });
 
   // A equação (ou a figura dela) pode ter sido mexida no painel flutuante: as

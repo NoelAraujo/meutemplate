@@ -183,7 +183,24 @@ export function duplicateBlock(id) {
   selecao = copia.id;
 }
 
-export function updateDados(id, campo, valor) {
+const observadoresDados = new Set();
+
+/** Observa alterações locais já aplicadas, inclusive campos aninhados. */
+export function observarDados(callback) {
+  observadoresDados.add(callback);
+  return () => observadoresDados.delete(callback);
+}
+
+export function updateDados(id, campo, valor, { remoto = false } = {}) {
+  const atualizado = aplicarDados(id, campo, valor);
+  if (atualizado && !remoto) {
+    const bloco = blocoPorId(id);
+    for (const callback of observadoresDados) callback({ bloco, campo });
+  }
+  return atualizado;
+}
+
+function aplicarDados(id, campo, valor) {
   const b = doc.blocks.find((x) => x.id === id);
   if (!b) return false;
   const indiceAutor = /^autores\.(\d+)$/u.exec(campo);
@@ -215,6 +232,8 @@ export function updateDados(id, campo, valor) {
 }
 
 export function lerDados(bloco, campo) {
+  const indiceAutor = /^autores\.(\d+)$/u.exec(campo);
+  if (indiceAutor) return bloco.dados.autores?.[Number(indiceAutor[1])];
   if (!campo.startsWith('linhas.')) return bloco.dados[campo];
   const [, linhaId, tipo, chave] = campo.split('.');
   return bloco.dados.linhas?.find((linha) => linha.id === linhaId)?.[tipo]?.[chave];
@@ -225,6 +244,7 @@ export function setColuna(id, coluna) {
   if (!b) return;
   checkpoint();
   b.coluna = coluna;
+  for (const callback of observadoresDados) callback({ bloco: b, campo: 'coluna', escopo: 'bloco' });
 }
 
 export function blocoPorId(id) { return doc.blocks.find((b) => b.id === id) || null; }

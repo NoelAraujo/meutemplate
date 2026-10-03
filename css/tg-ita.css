@@ -114,8 +114,20 @@ html[data-perfil-documento="tg-ita"] .pagina-pretextual h1 { position: absolute;
 html[data-perfil-documento="tg-ita"] .pagina-pretextual .pretextual-linha-autor { display: flex; align-items: baseline; justify-content: center; gap: 2mm; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual .pretextual-uma-linha { white-space: nowrap; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual [data-placeholder]:empty::before { content: attr(data-placeholder); color: #777; }
-html[data-perfil-documento="tg-ita"] .pagina-pretextual [data-pretextual-pendente="true"],
-html[data-perfil-documento="tg-ita"][data-pretextual-destaques="todos"] .pagina-pretextual [data-pretextual-direct] { color: #9b4b00; }
+html[data-perfil-documento="tg-ita"] .pagina-pretextual [data-pretextual-pendente="true"] { color: #9b4b00; }
+html[data-perfil-documento="tg-ita"][data-pretextual-destaques="todos"] .pagina-pretextual [data-pretextual-direct] {
+  color: #8c3e00;
+  background-color: rgba(245, 158, 11, 0.12);
+  outline: 1.5px dashed #d97706;
+  outline-offset: 2px;
+  border-radius: 2px;
+  transition: background-color 0.15s ease, outline-color 0.15s ease;
+}
+html[data-perfil-documento="tg-ita"][data-pretextual-destaques="todos"] .pagina-pretextual [data-pretextual-direct]:hover,
+html[data-perfil-documento="tg-ita"][data-pretextual-destaques="todos"] .pagina-pretextual [data-pretextual-direct]:focus {
+  background-color: rgba(245, 158, 11, 0.22);
+  outline: 2px solid #b45309;
+}
 html[data-perfil-documento="tg-ita"] .pagina-pretextual [data-pretextual-pendente="true"]:empty::before { color: inherit; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual button[data-pretextual-act] { font: 9pt Arial, sans-serif; }
 
@@ -137,13 +149,38 @@ html[data-perfil-documento="tg-ita"] .pagina-pretextual.capa footer { position: 
 
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.rosto { padding: 0; text-align: center; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.rosto .autores { position: absolute; left: 30mm; top: 35.8mm; width: 160mm; font-size: 16pt; line-height: 27.6pt; font-weight: 700; }
-html[data-perfil-documento="tg-ita"] .pagina-pretextual.rosto h1 { top: 67mm; font-size: 20pt; line-height: 23pt; }
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.rosto h1 { top: 67mm; font-size: 20pt; line-height: 23pt; text-transform: uppercase; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.rosto.autores-4 h1 { top: 79mm; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.rosto.autores-5 h1 { top: 89mm; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.rosto .orientadores { position: absolute; left: 30mm; top: 119mm; width: 160mm; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.rosto .coorientadores { margin-top: 22mm; }
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.rosto .linha-coorientador { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.rosto .pretextual-remover-coorientador {
+  background: transparent; border: 1px solid rgba(0, 0, 0, 0.2); border-radius: 50%;
+  width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center;
+  padding: 0; cursor: pointer; color: #64748b; font-size: 11px; line-height: 1; vertical-align: middle;
+}
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.rosto .pretextual-remover-coorientador:hover {
+  background: #fee2e2; border-color: #ef4444; color: #dc2626;
+}
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.rosto .pretextual-adicionar-coorientador {
+  margin-top: 4px; padding: 4px 8px; border-radius: 4px; border: 1px dashed #94a3b8;
+  background: #f8fafc; color: #475569; cursor: pointer; font-size: 11px;
+}
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.rosto .pretextual-adicionar-coorientador:hover {
+  background: #eff6ff; border-color: #3b82f6; color: #1d4ed8;
+}
+
+html[data-perfil-documento="tg-ita"] .pagina-pretextual .pretextual-ocultar-pagina {
+  position: absolute; top: 15mm; right: 20mm; padding: 3px 8px; border-radius: 4px;
+  border: 1px solid #cbd5e1; background: #ffffff; color: #64748b; cursor: pointer;
+  font-size: 10px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); z-index: 10;
+}
+html[data-perfil-documento="tg-ita"] .pagina-pretextual .pretextual-ocultar-pagina:hover {
+  background: #fef2f2; border-color: #f87171; color: #dc2626;
+}
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.rosto .curso-rosto { position: absolute; top: 207.3mm; left: 30mm; width: 160mm; font-size: 16pt; font-weight: 700; text-transform: uppercase; }
-html[data-perfil-documento="tg-ita"] .pagina-pretextual.rosto footer { position: absolute; top: 246mm; left: 30mm; width: 160mm; line-height: 13.8pt; }
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.rosto footer { position: absolute; top: 246mm; left: 30mm; width: 160mm; line-height: 13.8pt; text-transform: uppercase; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.rosto .ano-rosto { margin-top: 9mm; }
 
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.ficha { padding: 0; font-size: 12pt; line-height: 13.8pt; }
@@ -165,7 +202,7 @@ html[data-perfil-documento="tg-ita"] .pagina-pretextual.ficha:is(.autores-3,.aut
 }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.ficha:is(.autores-3,.autores-4,.autores-5) .cessao-cip { font-size: 10pt; line-height: 11.5pt; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual .linha-assinatura { border-top: .5pt solid #000; width: 96mm; margin: 0 auto; }
-html[data-perfil-documento="tg-ita"] .pagina-pretextual.aprovacao h1 { top: 28.7mm; font-size: 20pt; line-height: 23pt; }
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.aprovacao h1 { top: 28.7mm; font-size: 20pt; line-height: 23pt; text-transform: uppercase; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.aprovacao .descricao-aprovacao { position: absolute; top: 74mm; left: 30mm; width: 160mm; text-align: center; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.aprovacao .assinaturas { position: absolute; top: 94mm; left: 30mm; width: 160mm; display: grid; grid-auto-rows: 35mm; text-align: center; line-height: 13.8pt; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.aprovacao .assinaturas-4 { grid-auto-rows: 30mm; }
@@ -213,4 +250,95 @@ html[data-perfil-documento="tg-ita"] .pagina-pretextual.sumario .sumario-vazio {
   html[data-perfil-documento="tg-ita"][data-pretextual-destaques="todos"] .pagina-pretextual [data-pretextual-direct] {
     color: #000; background: transparent; box-shadow: none; text-decoration: none;
   }
+  #menu-comodidades-campo { display: none !important; }
 }
+
+/* Menu flutuante de comodidades e sugestões de campos pré-textuais */
+#menu-comodidades-campo {
+  position: fixed;
+  z-index: 10001;
+  display: none;
+  flex-direction: column;
+  background: #1e1e24;
+  color: #f1f5f9;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4), 0 2px 6px rgba(0, 0, 0, 0.25);
+  padding: 6px;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 13px;
+  line-height: 1.35;
+  box-sizing: border-box;
+  animation: comodidades-surgir 0.1s ease-out;
+}
+
+@keyframes comodidades-surgir {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.menu-comodidades-cabecalho {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 5px 8px 6px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  font-weight: 600;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #94a3b8;
+}
+
+.menu-comodidades-cabecalho small {
+  font-size: 10px;
+  color: #64748b;
+  font-weight: 400;
+}
+
+.menu-comodidades-lista {
+  list-style: none;
+  margin: 4px 0 0 0;
+  padding: 0;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.menu-comodidades-lista li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 5px;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.08s ease, color 0.08s ease;
+}
+
+.menu-comodidades-lista li:hover,
+.menu-comodidades-lista li.item-ativo {
+  background: #3b82f6;
+  color: #ffffff;
+}
+
+.menu-comodidades-lista li .item-icone {
+  font-size: 14px;
+  opacity: 0.85;
+}
+
+.menu-comodidades-lista li .item-texto {
+  flex: 1;
+  font-weight: 500;
+}
+
+.menu-comodidades-vazio {
+  padding: 12px 10px;
+  text-align: center;
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.menu-comodidades-vazio small {
+  color: #64748b;
+}
+

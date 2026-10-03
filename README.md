@@ -20,7 +20,7 @@ e `overleaf-workshop.ignore-patterns`). Nada daqui sobe.
 
 ## Apresentação das páginas
 
-O seletor **Formatação** troca a visualização entre **Artbook** e **TG ITA**.
+O menu **Documento → Formato da página** troca a visualização entre **Artbook** e **TG ITA**.
 Projetos antigos abrem em Artbook; a opção escolhida é salva com o projeto e
 pode ser desfeita/refeita. TG ITA usa A4 e composição de texto em uma coluna.
 Seu catálogo e a base CSS para perfis institucionais ficam em
@@ -71,10 +71,13 @@ sumário continuam em outra folha quando suas entradas ultrapassam a área útil
 inclusive quando títulos longos quebram em várias linhas.
 
 No inspetor das páginas pré-textuais, **Gerar Abstract a partir do Resumo** usa
-Transformers.js e o modelo Opus-MT para traduzir no navegador. A biblioteca e os
-pesos são baixados sob demanda e ficam no cache do navegador; o texto do trabalho
-não é enviado a um serviço de tradução. A ação só preenche um Abstract vazio e
-mantém o campo intacto se o Resumo mudar durante a tradução.
+Bergamot e o modelo PT→EN para traduzir no navegador. O motor WASM está em
+`vendor/bergamot`; os pesos são baixados sob demanda e guardados no Cache Storage
+quando disponível. O texto do trabalho não é enviado a um serviço de tradução.
+A ação só preenche um Abstract vazio e mantém o campo intacto se o Resumo mudar
+durante a tradução. O inspetor avisa que a tradução exige revisão humana;
+o Abstract permanece editável diretamente na página. O registro de diagnóstico
+inclui a duração e o motor utilizado, sem registrar o conteúdo do texto.
 
 O `abrir.sh` espera o servidor responder 200 **e** a rota das fontes responder
 200 antes de abrir a página (abrir antes disso mostra a folha em Arial e parece
@@ -103,6 +106,22 @@ coisas que o `python3 -m http.server` não faz:
 2. serve também a pasta `../fonts/`, onde estão os `.otf` da TeX Gyre Heros que
    o `artbook.cls` carrega. Sem essa rota o `@font-face` falha e a folha sai em
    Arial — que era um dos defeitos da versão anterior.
+
+## Barra superior
+
+A barra reúne as ações em quatro menus. O projeto aberto, o estado do
+salvamento e o botão **Salvar** continuam visíveis.
+
+| Menu | Opções |
+|---|---|
+| **Arquivo** | Abrir projetos, pacote LaTeX, arquivos `.tex` e `.bib`, impressão/PDF |
+| **Documento** | Formato Artbook/TG ITA, texto literal, aula exemplo, limpar documento |
+| **Exibição** | Zoom, encaixe, tema escuro, páginas lado a lado, empilhar pré-textuais |
+| **Colaboração** | Criar sala/copiar convite, compartilhar figura, sair da sala |
+
+Use as setas para navegar, `Esc` para fechar e `Tab` para seguir pela barra.
+Os controles `+` e `−` mantêm o menu aberto para ajustar o zoom várias vezes.
+Em janelas menores, a barra distribui identidade e menus em duas linhas.
 
 ## O contrato de fidelidade
 
@@ -413,7 +432,7 @@ deixaria estourar a caixa), mas agora **com aviso na tela**, não só no console
 = desenhada e nada passando do fim da coluna — está em
 `check-figura.py --conferir-folha`.
 
-O botão **Encaixe** da barra tem dois modos, porque "caber" quer dizer duas
+O menu **Exibição**, na seção **Zoom e encaixe**, tem dois modos, porque "caber" quer dizer duas
 coisas diferentes — e a diferença aparece em quase toda janela:
 
 | Modo | O que faz |
@@ -421,7 +440,7 @@ coisas diferentes — e a diferença aparece em quase toda janela:
 | **Encaixar na largura** | O que se está lendo ocupa toda a largura útil: a folha — ou a **abertura** (duas folhas + o vão), em revista. Numa janela baixa, a página passa do fundo e o resto se lê rolando. |
 | **Página inteira** | **Uma página** cabe inteira, na largura e na altura, nos dois modos de exibição. Em revista a companheira fica fora do quadro. |
 
-O gatilho mostra o modo ativo (ou `livre`, depois de mexer no `+`/`−`), e o item
+O controle de zoom mostra o modo ativo (ou `livre`, depois de mexer no `+`/`−`), e o item
 ativo mostra a ampliação que ele produziu. As duas contas moram em `src/zoom.mjs`
 (módulo puro, com teste em `zoom.test.mjs`) e o `retrato-app.py --conferir-zoom`
 mede o resultado no navegador.
@@ -951,7 +970,7 @@ A composição normal é a do LaTeX: espaços colapsam e uma linha em branco sep
 parágrafos. Isso é o certo para prosa, e errado para poema, letra de música,
 diagrama em espaços ou qualquer coisa com indentação.
 
-O botão **texto literal** da barra troca o modo do documento inteiro:
+A opção **Documento → Texto literal** troca o modo do documento inteiro:
 
 | | Desligado (padrão) | Ligado |
 |---|---|---|
@@ -1301,10 +1320,10 @@ Comparar só faz sentido enquanto o conteúdo for o mesmo: use o botão
 | Tirar uma célula da prancha | arraste-a para o fluxo, ou use `↗` na linha dela (`✕` apaga) |
 | Trocar de coluna | seletor no inspetor (nota lateral, citação, figura, código) |
 | Desfazer / refazer | `Ctrl+Z` / `Ctrl+Shift+Z` (ou `Ctrl+Y`) |
-| Texto literal (espaços/quebras como digitados) | botão `texto literal` na barra |
-| Zoom | `−`, `+`, e o menu **Encaixe** (largura / página inteira) |
-| Exportar o texto do livro | botão `.tex` (baixa o capítulo com `gridstart`/`gridmid`/`gridend`) |
-| Gerar PDF | botão `PDF` (ou `Ctrl+P`): cada folha sai como uma página de 176×240mm, sem margem, **com** o degradê do cartão de código |
+| Texto literal (espaços/quebras como digitados) | **Documento → Texto literal** |
+| Zoom | **Exibição → Zoom e encaixe** (`−`, `+`, largura / página inteira) |
+| Exportar o texto do livro | **Arquivo → Código LaTeX** (baixa o capítulo com `gridstart`/`gridmid`/`gridend`) |
+| Gerar PDF | **Arquivo → Imprimir / PDF** (ou `Ctrl+P`); usa o papel do perfil selecionado |
 | Salvar | automático em `localStorage` |
 
 O `.tex` exportado compila com o `artbook.cls`: conferido com `pdflatex` no

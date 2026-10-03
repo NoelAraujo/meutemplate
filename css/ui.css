@@ -85,79 +85,94 @@ body {
 
 /* ----- barra superior ---------------------------------------------------- */
 .barra {
-  display: flex; align-items: center; gap: 14px;
-  height: 46px; padding: 0 12px;
+  display: flex; align-items: center; gap: 12px;
+  min-height: 52px; padding: 8px 16px;
   background: var(--ui-painel);
   border-bottom: 1px solid var(--ui-linha);
   flex: 0 0 auto;
   position: relative; z-index: 600;
 }
-/* Separador entre os grupos de controle: a barra tem doze botões e sem isto
-   eles leem como uma fila só. */
-.barra .grupo + .grupo {
-  border-left: 1px solid var(--ui-linha);
-  padding-left: 14px;
-}
-.barra h1 { font-size: 14px; margin: 0; font-weight: 700; white-space: nowrap; }
-.barra h1 small { font-weight: 400; color: var(--ui-suave); }
+.barra-marca { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.barra h1 { font-size: 15px; margin: 0; font-weight: 700; letter-spacing: -.025em; white-space: nowrap; }
+.barra h1 small { font-size: 11px; font-weight: 400; color: var(--ui-suave); letter-spacing: 0; }
 .barra .espaco { flex: 1 1 auto; }
 .barra .grupo { display: flex; align-items: center; gap: 6px; }
-.seletor-estilo { flex: 0 0 auto; font-size: 11px; color: var(--ui-suave); }
-.seletor-estilo select { max-width: 112px; padding: 4px 20px 4px 7px; font: inherit; color: var(--ui-texto); }
-.seletor-estilo select:disabled { opacity: .65; }
 .barra-projeto { min-width: 0; }
-.barra-acoes, .barra-zoom { flex: 0 0 auto; }
-.barra-zoom { gap: 3px !important; }
-.barra-zoom #zoom-val {
-  width: 38px; text-align: center; font-size: 11px;
-  font-variant-numeric: tabular-nums;
-}
-.barra-zoom .barra-menu-trigger { padding: 0 7px; font-size: 11px; gap: 5px; }
-/* O menu do encaixe é curto de propósito: dois itens e o valor do ativo. */
-.barra-popover-zoom { width: 226px; }
-.barra-popover-zoom button > span:first-child { white-space: normal; }
+.barra .barra-projeto .projeto-chip { max-width: 240px; background: transparent; }
+.barra-menus { display: flex; align-items: center; gap: 2px; }
 .barra-menu { position: relative; }
-.barra-menu-trigger { display: inline-flex; align-items: center; gap: 8px; }
-.barra-menu-trigger span { color: var(--ui-suave); font-size: 10px; }
-.barra-menu-trigger[aria-expanded="true"] {
-  background: var(--ui-acento-fraco); border-color: var(--ui-acento);
+.barra .barra-menu-trigger {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 32px; padding: 0 9px;
+  background: transparent; border-color: transparent;
+  font-size: 12px; white-space: nowrap;
+}
+.barra-menu-trigger > span { color: var(--ui-suave); font-size: 9px; }
+.barra-menu-trigger .barra-menu-presenca { width: 6px; height: 6px; border-radius: 50%; background: var(--ui-acento); }
+.barra-menu-presenca[data-estado="pronto"] { background: var(--ui-ok); }
+.barra-menu-presenca[data-estado="erro"] { background: var(--ui-erro); }
+.barra .barra-menu-trigger:hover,
+.barra .barra-menu-trigger[aria-expanded="true"] {
+  background: var(--ui-acento-fraco); color: var(--ui-acento);
 }
 .barra-popover {
-  position: absolute; right: 0; top: calc(100% + 7px);
+  position: absolute; left: 0; top: calc(100% + 8px);
   display: grid; gap: 2px;
-  width: 246px; padding: 6px;
+  width: min(300px, calc(100vw - 24px)); padding: 7px;
+  max-height: calc(100dvh - 110px); overflow-y: auto;
   border: 1px solid var(--ui-linha-forte);
-  border-radius: calc(var(--ui-raio) + 3px);
+  border-radius: calc(var(--ui-raio) + 4px);
   background: var(--ui-painel);
   box-shadow: var(--ui-sombra-alta);
   z-index: 650;
 }
-.barra-popover[hidden] { display: none; }
+.barra-popover[hidden], .barra-popover [hidden] { display: none; }
 .barra-popover button {
   display: flex; align-items: center; justify-content: space-between; gap: 9px;
-  width: 100%; min-height: 33px; padding: 5px 9px;
+  width: 100%; min-height: 35px; padding: 6px 9px;
   border: 1px solid transparent; background: transparent;
-  text-align: left; white-space: nowrap;
+  font-size: 12px; text-align: left;
 }
 .barra-popover button:focus-visible, .barra-menu-trigger:focus-visible {
-  outline: 2px solid var(--ui-acento); outline-offset: 1px;
+  outline: 2px solid var(--ui-acento); outline-offset: -2px;
 }
 .barra-popover button:hover:not(:disabled),
 .barra-popover button:focus-visible { background: var(--ui-acento-fraco); border-color: transparent; }
-.barra-popover button > span:last-child { color: var(--ui-suave); font-size: 11px; }
+.barra-popover button > span:last-child { color: var(--ui-suave); font-size: 10px; white-space: nowrap; }
 .barra-popover .barra-menu-valor { font-variant-numeric: tabular-nums; }
-.barra-popover [role="menuitemcheckbox"]::before {
+.barra-popover :is([role="menuitemcheckbox"], [role="menuitemradio"])::before {
   content: '✓'; width: 13px; flex: 0 0 13px;
   color: var(--ui-acento); opacity: 0;
 }
-.barra-popover [role="menuitemcheckbox"][aria-checked="true"]::before { opacity: 1; }
-.barra-popover [role="menuitemcheckbox"] > span:first-child { flex: 1; }
-.barra-menu-separador { height: 1px; margin: 4px 6px; background: var(--ui-linha); }
-@media (max-width: 1050px) {
-  .barra { gap: 8px; }
-  .barra .grupo + .grupo { padding-left: 8px; }
+.barra-popover [aria-checked="true"]::before { opacity: 1; }
+.barra-popover :is([role="menuitemcheckbox"], [role="menuitemradio"]) > span:first-of-type { flex: 1; }
+.barra-menu-separador { height: 1px; margin: 5px 7px; background: var(--ui-linha); }
+.barra-menu-titulo {
+  margin: 5px 9px 3px; color: var(--ui-suave);
+  font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+}
+.barra-popover button.barra-menu-perigo { color: var(--ui-erro); }
+.barra-popover .status-colaboracao { max-width: 100%; margin: 2px 9px 6px; font-size: 11px; }
+@media (max-width: 1100px) {
+  .barra { gap: 8px; padding-inline: 12px; }
   .barra h1 small { display: none; }
-  .barra-projeto .projeto-chip { max-width: 195px; }
+  .barra .barra-projeto .projeto-chip { max-width: 190px; }
+}
+@media (max-width: 860px) {
+  .barra { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 5px 8px; padding: 7px 12px 4px; }
+  .barra-marca { grid-column: 1; grid-row: 1; }
+  .barra-projeto { grid-column: 2; grid-row: 1; justify-content: end; }
+  #salvar-projeto { grid-column: 3; grid-row: 1; }
+  .barra-menus { grid-column: 1 / -1; grid-row: 2; }
+  .barra .espaco { display: none; }
+  .barra .barra-projeto .projeto-chip { max-width: 100%; }
+}
+@media (max-width: 440px) {
+  .barra { padding-inline: 8px; }
+  .barra .barra-menu-trigger { padding-inline: 7px; font-size: 11px; gap: 4px; }
+  .barra-menus { justify-content: space-between; gap: 0; }
+  .barra .projeto-chip-estado { font-size: 0; gap: 0; }
+  .barra .projeto-chip-revisao { display: none; }
 }
 
 button, select {
@@ -197,6 +212,12 @@ textarea { resize: vertical; min-height: 4.5em; line-height: 1.45; }
 .status-carregando { color: var(--ui-suave); }
 .status-ok   { color: var(--ui-ok);   background: #e8f5e9; }
 .status-erro { color: var(--ui-erro); background: #fdecea; }
+.barra-marca .status {
+  font-size: 0; padding: 0; border: 0; background: transparent; gap: 0;
+}
+.barra-marca .status::before { width: 7px; height: 7px; }
+.barra-marca .status-erro { font-size: 10px; gap: 4px; max-width: 110px; overflow: hidden; }
+
 .status-colaboracao {
   display: inline-flex; align-items: center; gap: 5px;
   max-width: min(38vw, 360px); overflow: hidden; text-overflow: ellipsis;
