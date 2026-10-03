@@ -115,7 +115,7 @@ let promessaDoMotor = null;
 /** Carrega o motor uma única vez. As chamadas seguintes reusam a promessa. */
 export function carregarMotor() {
   if (!promessaDoMotor) {
-    promessaDoMotor = import(CAMINHO_DO_MOTOR).catch((erro) => {
+    promessaDoMotor = import(/* @vite-ignore */ CAMINHO_DO_MOTOR).catch((erro) => {
       // Sem reset, um erro de rede ficaria cacheado para sempre e a segunda
       // tentativa do usuário não tentaria de novo.
       promessaDoMotor = null;
