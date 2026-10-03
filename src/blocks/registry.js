@@ -195,14 +195,14 @@ export function realcar(linha, linguagem) {
  * editado no painel do MathLive (clicando nele), não a golpes de teclado dentro
  * da legenda. O crédito continua editável na folha, como no bloco Figura.
  */
-function legendaHTML(b, ctx, rotulo, texto, campoLegenda = 'legenda', { textoEditavel = true } = {}) {
-  const credito = creditoDe(b);
+function legendaHTML({ bloco, ctx, rotulo, texto, campoLegenda = 'legenda', textoEditavel = true }) {
+  const credito = creditoDe(bloco);
   const parte = credito
     ? '<span class="travessao"> -- </span>'
-      + `<span class="credito"${editavel(b, 'credito')}>${comMarcas({ texto: credito, ctx, bloco: b, campo: 'credito' })}</span>`
-    : `<span class="travessao"> -- </span><span class="credito"${editavel(b, 'credito')}></span>`;
+      + `<span class="credito"${editavel(bloco, 'credito')}>${comMarcas({ texto: credito, ctx, bloco, campo: 'credito' })}</span>`
+    : `<span class="travessao"> -- </span><span class="credito"${editavel(bloco, 'credito')}></span>`;
   return `<figcaption class="legenda"><span class="rotulo">${rotulo}</span>${parte}`
-    + `<span class="texto"${textoEditavel ? editavel(b, campoLegenda) : ''}>${texto}</span>`
+    + `<span class="texto"${textoEditavel ? editavel(bloco, campoLegenda) : ''}>${texto}</span>`
     + '</figcaption>';
 }
 
@@ -861,8 +861,8 @@ function htmlDaEquacaoComFigura(b, ctx, tex, figura) {
     bloco: false,
     atributos: `${attr(b, blocks.equacao)} data-campo="latex"`,
   });
-  const legenda = legendaHTML(b, ctx, esc(ctx.numeros.get(b.id) || 'Figura'),
-    equacao, 'latex', { textoEditavel: false });
+  const legenda = legendaHTML({ bloco: b, ctx, rotulo: esc(ctx.numeros.get(b.id) || 'Figura'),
+    texto: equacao, campoLegenda: 'latex', textoEditavel: false });
   return `<figure class="equacao-figura"${attr(b, blocks.equacao)}>`
     + htmlDoQuadro({ id: b.id, tipo: figura.tipo, tex, altura: figura.altura })
     + legenda
@@ -1385,8 +1385,8 @@ export const blocks = {
         (celula) => comMarcas({ texto: celula, ctx, bloco: b, campo: 'tabela' }),
         (i, j) => `${editavel(b, 'tabela')} data-tabela-celula data-tabela-linha="${i}" data-tabela-coluna="${j}"`,
         !!b.dados.listrada);
-      const legenda = legendaHTML(b, ctx, esc(`Tabela ${numero}`),
-        paragrafos(b.dados.legenda, ctx.literal).map((t) => comMarcas({ texto: t, ctx, bloco: b, campo: 'legenda' })).join(' '));
+      const legenda = legendaHTML({ bloco: b, ctx, rotulo: esc(`Tabela ${numero}`),
+        texto: paragrafos(b.dados.legenda, ctx.literal).map((t) => comMarcas({ texto: t, ctx, bloco: b, campo: 'legenda' })).join(' ') });
       const acoes = '<div class="tabela-acoes" role="group" aria-label="Editar estrutura da tabela">'
         + '<span class="tabela-acoes-grupo">linhas '
         + '<button type="button" data-tabela-act="adicionar-linha" title="Inserir linha abaixo da célula selecionada" aria-label="Inserir linha abaixo">+</button>'
@@ -1484,7 +1484,7 @@ export const blocks = {
       return [{
         tipo: TIPO_BLOCO.FIGURA, id: b.id, nome: 'Figura', campoNota: 'legenda',
         html: `<figure class="figura"${attr(b, blocks.figura)}>${dentro}`
-          + legendaHTML(b, ctx, esc(rotulo), legenda)
+          + legendaHTML({ bloco: b, ctx, rotulo: esc(rotulo), texto: legenda })
           + '</figure>',
         notas: [], fatiar: null,
       }];
