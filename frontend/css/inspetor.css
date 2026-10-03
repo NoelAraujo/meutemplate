@@ -47,6 +47,30 @@
 #inspetor .barra-sintaxe-inline + .ajuda { margin: 5px 0 0; }
 #inspetor .traducao-resumo { display: grid; gap: 6px; margin-top: 10px; }
 #inspetor .traducao-resumo [data-traducao-status] { margin: 0; }
+#inspetor .traducao-progresso {
+  display: block;
+  height: 6px;
+  margin-top: 6px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--ui-linha, #d8d2c4);
+}
+#inspetor .traducao-progresso > i {
+  display: block;
+  height: 100%;
+  background: var(--ui-acento);
+  border-radius: inherit;
+  transition: width .18s ease;
+}
+#inspetor .traducao-progresso.indeterminado > i {
+  width: 42%;
+  animation: traducao-vaivem 1.15s ease-in-out infinite alternate;
+}
+#inspetor .traducao-progresso-num { font-size: 11px; opacity: .85; }
+@keyframes traducao-vaivem {
+  from { transform: translateX(-10%); }
+  to { transform: translateX(150%); }
+}
 #inspetor .inspetor-imagem {
   display: grid;
   gap: 8px;

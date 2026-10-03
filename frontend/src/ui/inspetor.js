@@ -646,11 +646,31 @@ export function criarInspetor({
         abstract: b.dados.abstract,
         getDados: () => st.blocoPorId(id)?.dados ?? {},
         traduzir: (texto) => traduzirResumoLocal(texto, {
-          progresso(evento) {
-            if (status?.isConnected) status.textContent = evento.status === 'download'
-              ? 'Baixando o modelo local de tradução…'
-              : 'Traduzindo neste navegador… O resultado precisará de revisão humana.';
-          },
+          progresso: (() => {
+            let ultimoPct = -2, ultimoToque = 0;
+            return (evento) => {
+              if (!status?.isConnected) return;
+              if (evento.status === 'download') {
+                const pct = evento.total
+                  ? Math.min(100, Math.round(100 * evento.baixados / evento.total)) : -1;
+                // Os chunks chegam dezenas de vezes por segundo; a barra só
+                // redesenha quando o percentual muda (ou a cada 150 ms).
+                const agora = performance.now();
+                if (pct === ultimoPct && agora - ultimoToque < 150) return;
+                ultimoPct = pct; ultimoToque = agora;
+                const mb = evento.baixados
+                  ? ` ${(evento.baixados / 1048576).toFixed(1)} de ${(evento.total / 1048576).toFixed(0)} MB` : '';
+                status.innerHTML = 'Baixando o modelo local de tradução…'
+                  + `<span class="traducao-progresso${pct < 0 ? ' indeterminado' : ''}" role="progressbar" aria-valuemin="0" aria-valuemax="100"${pct >= 0 ? ` aria-valuenow="${pct}"` : ''}><i${pct >= 0 ? ` style="width:${pct}%"` : ''}></i></span>`
+                  + `<span class="traducao-progresso-num">${pct >= 0 ? pct + '%' : ''}${mb}</span>`;
+              } else {
+                ultimoPct = -2;
+                status.innerHTML = 'Traduzindo neste navegador…'
+                  + '<span class="traducao-progresso indeterminado" role="progressbar"><i></i></span>'
+                  + '<span class="traducao-progresso-num">O resultado precisará de revisão humana.</span>';
+              }
+            };
+          })(),
         }),
         gravar(texto) {
           st.checkpoint();
