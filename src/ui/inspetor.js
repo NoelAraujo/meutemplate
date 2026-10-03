@@ -211,15 +211,6 @@ export function criarInspetor({
     return `<div class="campo"><label>Etiquetas do documento</label><div class="ajuda">${lista}</div></div>`;
   }
 
-  function ajudaInline() {
-    return '<div class="campo"><label>Marcação inline</label><div class="ajuda">'
-      + '<code>**negrito**</code> · <code>*itálico*</code> · <code>`código`</code> · '
-      + '<code>==termo==</code> (negrito sublinhado, o <code>\\keyterm</code>) · '
-      + '<code>~nota~</code> (nota de rodapé) · '
-      + '<code>\\cite{chave}</code> · <code>\\citeonline{chave}</code> · '
-      + '<code>\\ref{fig:x}</code></div></div>';
-  }
-
   /** O controle de duas posições da coluna (só em bloco que aceita as duas). */
   function campoColuna(def, b) {
     if (!def.trocaColuna) return '';
@@ -393,11 +384,11 @@ export function criarInspetor({
     const temInline = def.fields.some((f) => f.inline) || b.tipo === TIPO_BLOCO.PRANCHA;
     let html = `<p class="vazio"><b>${esc(def.label)}</b></p>`;
 
-    if (temInline) {
-      html += '<div class="ajuda" style="margin-bottom:8px">'
-        + (def.dicaInline || 'O texto deste bloco é editado na folha: clique nele e digite. '
-          + 'Enter começa outro parágrafo.')
-        + '</div>';
+    // Só a dica PRÓPRIA do bloco (a da Prancha, a da Tabela…): a linha genérica
+    // "o texto é editado na folha" se repetia em todo bloco e foi removida — não
+    // valia uma vez por bloco, e o manual já diz isso.
+    if (temInline && def.dicaInline) {
+      html += `<div class="ajuda" style="margin-bottom:8px">${def.dicaInline}</div>`;
     }
     if (b.tipo === TIPO_BLOCO.PARAGRAFO || b.tipo === TIPO_BLOCO.CITACAO) {
       html += htmlEstatisticas(calcularEstatisticasTexto(b.dados.texto));
@@ -434,9 +425,6 @@ export function criarInspetor({
     if (textoComAtalhos) {
       html += htmlBarraSintaxe();
     }
-    // A legenda de marcação inline é cartão de referência, não campo: fica fora
-    // das seções, no fim.
-    if (!textoComAtalhos) html += ajudaInline();
     return html;
   }
 
@@ -444,8 +432,7 @@ export function criarInspetor({
     const versao = ++versaoImagem;
     const b = st.blocoPorId(st.selecao);
     if (!b) {
-      elInspetor.innerHTML = '<p class="vazio">Clique num bloco da lista (ou numa folha) para editar.</p>'
-        + ajudaInline();
+      elInspetor.innerHTML = '<p class="vazio">Clique num bloco da lista (ou numa folha) para editar.</p>';
       return;
     }
     const def = blocks[b.tipo];

@@ -227,8 +227,8 @@ prontos dos três temas; eles continuam no histórico do git.)
 
 Medido no editor de hoje, numa janela de 1500x1000 (o painel tem 954px de
 altura): um bloco **Código** pede 690px de inspetor; um **Parágrafo**, que não
-tem campo nenhum, pede 147px — e 92px desses 147 são dois textos fixos que se
-repetem em **todo** bloco ("o texto é editado na folha" e a legenda de marcação
+tem campo nenhum, pedia 147px — 92px desses 147 eram dois textos fixos que se
+repetiam em **todo** bloco ("o texto é editado na folha" e a legenda de marcação
 inline). Ou seja: o painel quase nunca enche, fica 87% vazio no caso comum, e
 mesmo assim come 312px de largura o tempo todo.
 
@@ -245,8 +245,12 @@ de conteúdo em cada um:
 | 4 | recolhível (tira de 46px) | — | a folha ganha 266px com o painel fechado |
 | 5 | barra de propriedades embaixo | 157px | o lado direito inteiro volta: +312px |
 
-Os dois textos fixos são os primeiros candidatos a sair: os dois valem uma vez,
-não uma vez por bloco. O lugar natural deles é um `?` na barra do topo.
+Os dois textos fixos **saíram**: o cartão "Marcação inline" e a linha "o texto é
+editado na folha" valiam uma vez, não uma vez por bloco, e o lugar deles é o
+manual (a seção *Marcação inline*, abaixo). Ficaram só as dicas próprias de cada
+bloco — a da Prancha, a da Tabela e a da Equação —, que dizem o que só aquele
+bloco tem. A barra **Inserir no texto** (as seis marcas nos blocos de prosa)
+continua, porque é controle, não legenda.
 
 A barra **Arranjo do lado direito** aplica o arranjo escolhido nos três temas ao
 mesmo tempo, na janela inteira — é o teste que mostra a folha ganhando largura
