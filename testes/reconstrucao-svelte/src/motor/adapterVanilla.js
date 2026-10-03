@@ -16,12 +16,13 @@
  * - A visualização é fiel na estrutura (folhas, colunas, blocos HTML reais),
  *   mas não em efeitos visuais avançados (piscada, zoom, cursor de colaboração).
  */
-import * as st from '../../../../src/state.js';
-import { blocks } from '../../../../src/blocks/registry.js';
-import { paginar, limparCacheDeMedidas } from '../../../../src/paginar.js';
-import { esc } from '../../../../src/esc.js';
-import { criarEditor } from '../../../../src/editar.js';
-import '../../../../css/artbook.css';
+import * as st from '../../../../frontend/src/state.js';
+import { blocks } from '../../../../frontend/src/blocks/registry.js';
+import { paginar, limparCacheDeMedidas } from '../../../../frontend/src/paginar.js';
+import { esc } from '../../../../frontend/src/esc.js';
+import { criarEditor } from '../../../../frontend/src/editar.js';
+import { abrir, serializar, paraNDJSON } from '../../../../frontend/src/projeto.mjs';
+import '../../../../frontend/css/artbook.css';
 
 /**
  * Converte blocos do modelo simplificado do protótipo Svelte para o formato
@@ -35,6 +36,20 @@ export function converterBlocosParaReal(blocosSvelte) {
     if (b.coluna) bloco.coluna = b.coluna;
     return bloco;
   });
+}
+
+/**
+ * Projeção inversa: blocos reais → modelo simplificado do protótipo.
+ * É fiel porque o modelo simples apenas "espalha" `dados` no topo; não serve
+ * para compor a árvore real, mas mantém a UI Svelte mostrando o que está no doc.
+ */
+export function converterBlocosParaSvelte(blocosReais) {
+  return blocosReais.map((b) => ({
+    id: b.id,
+    tipo: b.tipo,
+    ...(b.dados || {}),
+    ...(b.coluna ? { coluna: b.coluna } : {})
+  }));
 }
 
 function folioHTML(p) {
@@ -346,6 +361,53 @@ export class MotorVanillaAdapter {
    */
   atualizarDados(id, campo, valor) {
     return st.updateDados(String(id), campo, valor);
+  }
+
+  // ------------------------------------------------------------------
+  // Persistência (Etapa E): o documento real é a única fonte de verdade.
+  // ------------------------------------------------------------------
+
+  /** Documento real em memória (`state.doc`). */
+  documento() {
+    return st.doc;
+  }
+
+  /** Projeção dos blocos reais para o modelo simplificado da UI Svelte. */
+  blocosParaUI() {
+    return converterBlocosParaSvelte(st.doc.blocks);
+  }
+
+  /**
+   * Carrega um projeto NDJSON no motor real.
+   * Retorna { ok, erros, migracoes }; se falhar, o doc anterior é preservado.
+   */
+  carregarNDJSON(texto) {
+    const r = abrir(texto, blocks);
+    if (!r.ok) return { ok: false, erros: r.erros };
+    st.carregarDocumento(r.doc);
+    limparCacheDeMedidas();
+    this.renderizar();
+    return { ok: true, migracoes: r.migracoes };
+  }
+
+  /** NDJSON canônico do documento atual (mesmo formato de persistencia.mjs). */
+  serializarNDJSON() {
+    return paraNDJSON(serializar(st.doc));
+  }
+
+  /**
+   * Contexto de numeração (Map id → número de capítulo) exigido por gerarTeX.
+   */
+  ctxNumeros() {
+    return paginar(st.doc, blocks).numeros;
+  }
+
+  /** Desmonta o container sem matar a instância compartilhada. */
+  desmontar() {
+    this.#container = null;
+    this.#editor = null;
+    this.#removerKeydown?.();
+    this.#removerKeydown = null;
   }
 
   /**

@@ -5,7 +5,7 @@
  */
 
 function lerEnv(nome, padrao) {
-  if (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env[nome]) {
+  if (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env[nome] !== undefined) {
     return import.meta.env[nome];
   }
   if (typeof document !== 'undefined') {
@@ -16,9 +16,10 @@ function lerEnv(nome, padrao) {
 }
 
 export const CONFIG = Object.freeze({
-  // Em dev (vite dev server com proxy para 8765), usamos caminho relativo.
-  // Em produção/build isolado, aponta para o backend real.
-  API_BASE_URL: lerEnv('VITE_API_BASE_URL', import.meta.env?.DEV ? '/api' : 'http://127.0.0.1:8765'),
+  // Prefixo das URLs de API: vazio = mesmo origin (o proxy do dev/preview
+  // encaminha /api para o backend, sem CORS). Só aponte para uma URL absoluta
+  // se o frontend for servido por outro servidor SEM proxy.
+  API_BASE_URL: lerEnv('VITE_API_BASE_URL', ''),
   SINALIZADOR_WS_URL: lerEnv('VITE_SINALIZADOR_WS_URL', 'ws://127.0.0.1:8766'),
   AMBIENTE: lerEnv('VITE_AMBIENTE', 'development'),
   NOME_APLICACAO: 'Artbook Editor',

@@ -1,6 +1,8 @@
 <script>
   import { docStore } from '../stores/documentoStore.svelte.js';
   import { authStore } from '../stores/authStore.svelte.js';
+  import { exportService } from '../services/exportService.js';
+  import { CONFIG } from '../services/config.js';
   import { STATUS_SALVAMENTO, FORMATO_PAGINA } from '../constants.js';
 
   let { onAbrirProjetos, onAbrirAuth, onAbrirCheckout } = $props();
@@ -13,6 +15,28 @@
 
   function fecharMenus() {
     menuAberto = null;
+  }
+
+  async function exportar(tipo) {
+    if (CONFIG.USE_MOCK_BACKEND) {
+      alert('Exportação real exige o backend (rode com VITE_USE_MOCK_BACKEND=false).');
+      return;
+    }
+    try {
+      const nome = docStore.projetoAtivoId || 'capitulo';
+      if (tipo === 'zip') {
+        const { blob, nome: arquivo, faltando } = await exportService.zip(nome, docStore.projetoAtivoId);
+        exportService.baixar(blob, arquivo);
+        if (faltando.length) {
+          alert(`Pacote baixado, mas faltam imagens: ${faltando.join(', ')}`);
+        }
+      } else {
+        const r = tipo === 'tex' ? await exportService.tex(nome) : await exportService.bib(nome);
+        exportService.baixar(r.conteudo, r.nome, r.tipo);
+      }
+    } catch (e) {
+      alert(`Não foi possível exportar: ${e.message}`);
+    }
   }
 </script>
 
@@ -46,13 +70,13 @@
           </button>
           <div class="barra-menu-separador"></div>
           <p class="barra-menu-titulo">Exportação</p>
-          <button type="button" role="menuitem" onclick={() => { fecharMenus(); alert('Baixando pacote compilável .zip...'); }}>
+          <button type="button" role="menuitem" class="menu-exportar-zip" onclick={() => { fecharMenus(); exportar('zip'); }}>
             Pacote LaTeX <span>.zip</span>
           </button>
-          <button type="button" role="menuitem" onclick={() => { fecharMenus(); alert('Baixando capitulo.tex...'); }}>
+          <button type="button" role="menuitem" class="menu-exportar-tex" onclick={() => { fecharMenus(); exportar('tex'); }}>
             Código LaTeX <span>.tex</span>
           </button>
-          <button type="button" role="menuitem" onclick={() => { fecharMenus(); alert('Baixando referencias.bib...'); }}>
+          <button type="button" role="menuitem" class="menu-exportar-bib" onclick={() => { fecharMenus(); exportar('bib'); }}>
             Bibliografia <span>.bib</span>
           </button>
           <div class="barra-menu-separador"></div>

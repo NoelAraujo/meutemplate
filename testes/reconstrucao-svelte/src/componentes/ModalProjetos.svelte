@@ -1,6 +1,8 @@
 <script>
   import { docStore } from '../stores/documentoStore.svelte.js';
   import { projetoService } from '../services/projetoService.js';
+  import { obterMotor } from '../motor/motorReal.js';
+  import { CONFIG } from '../services/config.js';
 
   let { aberto = false, onFechar } = $props();
 
@@ -30,9 +32,21 @@
   async function criarProjeto() {
     const nome = novoNome.trim();
     if (!nome) return;
-    const projeto = await projetoService.criar(nome);
+    let ndjson = null;
+    if (CONFIG.USE_MOCK_BACKEND === false) {
+      const motor = await obterMotor();
+      // Se o motor ainda não foi montado, semeia o doc a partir da UI;
+      // se já tem documento carregado, grava exatamente o que está nele.
+      if (motor.documento().blocks.length === 0) {
+        motor.inicializar(docStore.blocos);
+      }
+      ndjson = motor.serializarNDJSON();
+    }
+    const projeto = await projetoService.criar(nome, ndjson);
     projetos = [projeto, ...projetos];
     docStore.nomeProjeto = projeto.nome;
+    docStore.projetoAtivoId = projeto.id;
+    docStore.projetoRevisao = projeto.revisao || null;
     novoNome = '';
   }
 

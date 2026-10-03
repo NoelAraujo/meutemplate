@@ -8,6 +8,7 @@ import {
 } from '../constants.js';
 import { projetoService } from '../services/projetoService.js';
 import { CONFIG } from '../services/config.js';
+import { obterMotor } from '../motor/motorReal.js';
 
 /**
  * Store reativa do Documento.
@@ -33,6 +34,7 @@ class DocumentoStore {
 
   salaColaboracao = $state(null);
   projetoAtivoId = $state(null);
+  projetoRevisao = $state(null);
 
   get blocoSelecionado() {
     return this.blocos.find((b) => b.id === this.blocoSelecionadoId) || null;
@@ -40,10 +42,20 @@ class DocumentoStore {
 
   async carregarProjeto(id) {
     if (!id) return;
-    const projeto = await projetoService.carregar(id);
+    const resposta = await projetoService.carregar(id);
     this.projetoAtivoId = id;
-    this.nomeProjeto = projeto.nome;
-    // Em integração futura, aqui preencheríamos this.blocos com projeto.blocks
+    this.nomeProjeto = resposta.nome || id;
+    if (resposta.texto) {
+      // Modo real: o NDJSON entra no motor Vanilla, que vira a fonte de
+      // verdade; a UI recebe a projeção (dados espalhados no topo) para que
+      // árvore/inspetor mostrem o mesmo conteúdo.
+      const motor = await obterMotor();
+      const aberto = motor.carregarNDJSON(resposta.texto);
+      if (!aberto.ok) throw new Error(aberto.erros.join('; '));
+      this.projetoRevisao = resposta.revisao;
+      this.blocos = motor.blocosParaUI();
+      this.statusSalvamento = STATUS_SALVAMENTO.SALVO;
+    }
   }
 
   selecionarBloco(id) {
@@ -95,11 +107,17 @@ class DocumentoStore {
     this.statusSalvamento = STATUS_SALVAMENTO.SALVANDO;
     try {
       if (CONFIG.USE_MOCK_BACKEND === false && this.projetoAtivoId) {
-        await projetoService.salvar(this.projetoAtivoId, {
-          nome: this.nomeProjeto,
-          blocks: this.blocos,
-          modificadoEm: new Date().toISOString()
+        const motor = await obterMotor();
+        // Se o motor nunca foi montado, o doc real ainda está vazio: semeia
+        // com o modelo da UI. Depois de montado, `state.doc` é a verdade.
+        if (motor.documento().blocks.length === 0) {
+          motor.inicializar(this.blocos);
+        }
+        const { revisao } = await projetoService.salvar(this.projetoAtivoId, {
+          ndjson: motor.serializarNDJSON(),
+          revisao: this.projetoRevisao
         });
+        this.projetoRevisao = revisao;
       } else {
         await this.#simularPersistencia();
       }

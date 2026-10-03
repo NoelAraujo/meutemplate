@@ -27,7 +27,7 @@ Conclusão: Svelte **não** justifica substituir o motor da folha. Justifica a c
 
 **Decisão final: continuar com a arquitetura híbrida.** Svelte fica na casca da UI; o motor de paginação/renderização/editação fica em Vanilla JS. Não é necessário reescrever paginação em Svelte.
 
-Ordem recomendada a partir daqui: **E (E2E com backend) → F (colaboração) → G (contas/checkout/migração)**.
+**Etapa E concluída.** Persistência (CRUD NDJSON + `ETag`/`If-Match`) e exportação (.tex/.bib/.zip reais) validadas em 10 cenários E2E contra `backend/serve.py` (`testes-backend-real.py`, 10/10). As etapas F (colaboração/VOIP) e G (conta/checkout) foram **descartadas**: são funcionalidades futuras que não existem nem no frontend Vanilla atual — não fazem parte da paridade. Com isso o protótipo está par a par com o editor atual; restam débitos técnicos (seção 11 e `testes/reconstrucao-svelte/CHECKPOINTS.md`).
 
 Este documento tem duas funções: registrar o que o experimento realmente demonstra e fornecer tarefas pequenas para um agente continuar o trabalho. Uma tarefa proposta abaixo não é uma implementação já existente.
 
@@ -94,9 +94,9 @@ Dependências regularizadas nesta rodada: `node_modules` próprio e `package-loc
 | Equação | Mostra expressão em `<code>` | Renderização matemática equivalente à aplicação principal |
 | Figura | Placeholder com nome de arquivo e legenda | Upload e exibição da mídia real |
 | Formato | Alterna classes de folha Artbook/A4 | Aplicação completa do perfil TG ITA e seus elementos pré-textuais |
-| Salvar | Aguarda 400 ms e mostra `salvo` | Gravar dados, detectar falha e reabrir documento idêntico |
-| Projetos | Lista fixa editável em memória | CRUD real e carregamento dos blocos/metadados |
-| Exportação | Alertas para ZIP, TEX e BIB; impressão chama `window.print()` | Downloads válidos e equivalência com exportação existente |
+| Salvar | Modo real: serializa `state.doc` → `PUT` NDJSON com `If-Match` (409 → `conflito`); mock mantém o timer | Falhas além do conflito (offline) só parcialmente exercitadas |
+| Projetos | Modo real: CRUD completo em `projetoService` (NDJSON + `ETag`, `?nome=` no criar) e abertura no motor Vanilla | — validado E2E (ver seção 11) |
+| Exportação | Modo real: `.tex`/`.bib` via `frontend/src/exportar.js`; `.zip` via `POST /api/exportar` com download | Compilação do .tex no pacote ainda não verificada |
 | Colaboração/VOIP | Cria objeto com sala aleatória, `voipAtivo: true` e dois participantes | WebSocket, Yjs, pares reais, microfone, áudio e latência |
 | Login/cadastro | Aceita campos preenchidos e cria usuário em memória | Serviços reais, sessão, erros e cadastro distinto |
 | Checkout | Após timer muda `usuario.plano` para `pro` | Gateway, confirmação no servidor, assinatura e falhas |
@@ -383,12 +383,26 @@ Se não executou um teste, escrever “não executado” e o motivo. Se apenas l
   - Bundle: chunk inicial ~123 KB, chunk do motor real ~907 KB (lazy-load).
   - 10/10 testes do `testes-isolados.py` passam.
 
-- **Etapa E (parcial)** — Persistência real
-  - `vite.config.js` adiciona proxy `/api` → `http://127.0.0.1:8765`.
-  - `config.js` distingue dev/prod e flag `USE_MOCK_BACKEND`.
-  - `projetoService.js` chama a API real quando `USE_MOCK_BACKEND=false` (métodos `listar`, `criar`, `carregar`, `salvar`, `excluir`, `renomear`).
-  - `documentoStore.salvar()` e `carregarProjeto()` encaminham para o serviço.
-  - **Pendente**: teste E2E com `servidor/serve.py` rodando (requer subir backend real).
+- **Etapa E (concluída)** — Persistência e exportação reais
+  - `vite.config.js`: proxy `/api` em dev **e** preview, alvo configurável por `VITE_BACKEND_URL`.
+  - `config.js`: `API_BASE_URL` relativo por padrão (`''`), evitando CORS; flag `USE_MOCK_BACKEND`.
+  - `projetoService.js` reescrito no contrato real do `backend/serve.py`: listagem `{projetos}`,
+    `POST ?nome=` com corpo NDJSON, `GET` → NDJSON + `ETag`, `PUT` NDJSON + `If-Match`
+    (409 → erro com `conflito`), `renomear` e `excluir`.
+  - `motorReal.js` (singleton) + adapter com `carregarNDJSON`, `serializarNDJSON`,
+    `blocosParaUI`, `ctxNumeros` e `desmontar`; `EditorFolhaReal` usa a instância compartilhada.
+  - `docStore.carregarProjeto` abre o NDJSON no motor (`abrir` de `projeto.mjs`) e projeta os
+    blocos para a UI; `docStore.salvar` serializa `state.doc` e envia `If-Match`.
+  - `exportService.js`: `.tex`/`.bib` gerados pelo `frontend/src/exportar.js` real; `.zip` via
+    `POST /api/exportar` (mesma rota do editor, com `X-Artbook-Faltando`).
+  - Menu Arquivo (.zip/.tex/.bib) ligado ao `exportService`; em modo mock avisa que exige backend.
+  - E2E `testes-backend-real.py`: sobe `backend/serve.py` em :8780, compila com
+    `VITE_USE_MOCK_BACKEND=false`, serve o build via `vite preview` e roda 10 cenários:
+    proxy, listar, criar, carregar, salvar via store, **reabrir idêntico** (edição → PUT → GET
+    compara o campo), renomear, exportar .tex/.bib/.zip (zip real ~280 KB), conflito 409 e
+    excluir. **Resultado: 10/10 aprovados.** Projetos de teste (prefixo `e2e-`) são removidos ao fim.
+  - Fix incluído: imports do adapter apontavam para `web/src/` antes da reorganização;
+    corrigidos para `web/frontend/src/`.
 
 **Arquivos alterados:**
 - `testes/reconstrucao-svelte/package.json`
@@ -408,13 +422,12 @@ Se não executou um teste, escrever “não executado” e o motivo. Se apenas l
 - `testes/reconstrucao-svelte/CHECKPOINTS.md` (novo)
 
 **Limitações e simulações remanescentes:**
-- VOIP é simulado (não integra `src/cola/` nem WebRTC real).
-- Checkout usa `paymentService` mock (sem gateway real).
-- Persistência real depende de `USE_MOCK_BACKEND=false` e backend ativo; não foi testada end-to-end nesta rodada.
-- Motor de paginação real (`paginar.js`, `editar.js`) ainda não foi integrado ao protótipo Svelte.
+- VOIP é simulado (não integra `frontend/src/cola/` nem WebRTC real) — descartado: nem o frontend Vanilla atual tem VOIP funcional; é funcionalidade futura.
+- Checkout usa `paymentService` mock (sem gateway real) — descartado: conta/checkout são funcionalidades futuras.
+- Com `USE_MOCK_BACKEND=false` a persistência e a exportação rodam contra `backend/serve.py` de verdade (10/10 cenários E2E); o modo mock continua default para os testes isolados.
 
 **Próxima etapa sugerida:**
-Subir `servidor/serve.py` e executar a suíte com `VITE_USE_MOCK_BACKEND=false` para validar a Etapa E completa. Em seguida, criar o adaptador do motor Vanilla para a Etapa D do plano.
+O protótipo está par a par com o editor atual nas funcionalidades que hoje existem. Próximos passos naturais são débitos técnicos: teste de divergência Sortable/Svelte em ciclos, code-splitting mais fino do chunk do motor (~900 KB) e compilação de verdade do .zip exportado com `xelatex`.
 
 ---
 
@@ -435,10 +448,10 @@ Estado da última rodada de trabalho (2026-10-03):
 - [x] Benchmark corrigido e repetido com verificação do DOM (`rodar-benchmark.py` — verificação OK).
 - [x] Folha Vanilla real integrada ao experimento (adapter + paginar.js + state.js) — concluída.
 - [x] Histórico (undo/redo), caret e edição via `editar.js` preservados em stress test — concluído.
-- [ ] Persistência/exportação reais validadas por reabertura e conteúdo dos arquivos — pendente.
-- [ ] Colaboração/áudio entre pares reais e latência validados — pendente.
-- [ ] Estresse de 50+ páginas e memória em ciclos validado — pendente.
-- [ ] Contratos de conta/checkout testados, com distinção entre mocks e serviços reais — pendente.
-- [ ] Evidências da Fase 0 consolidadas e aprovação de migração registrada — pendente.
+- [x] Persistência/exportação reais validadas por reabertura e conteúdo dos arquivos (`testes-backend-real.py` — 10/10, inclui reabrir idêntico e zip real).
+- [ ] Colaboração/áudio entre pares reais e latência validados — descartado (funcionalidade futura, inexistente no Vanilla atual).
+- [ ] Estresse de 50+ páginas e memória em ciclos validado — parcial (19 páginas/549 blocos aprovados; ciclos de memória pendentes).
+- [ ] Contratos de conta/checkout testados, com distinção entre mocks e serviços reais — descartado (funcionalidade futura).
+- [x] Evidências da Fase 0 consolidadas e aprovação de migração registrada — arquitetura híbrida aprovada por benchmark + E2E.
 
 A revisão atual altera apenas este relatório. Ela não implementa os itens pendentes nem altera a aplicação.

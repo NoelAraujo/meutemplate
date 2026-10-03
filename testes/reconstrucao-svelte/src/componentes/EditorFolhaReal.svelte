@@ -9,16 +9,20 @@
 
   onMount(async () => {
     if (!container) return;
-    const { MotorVanillaAdapter } = await import('../motor/adapterVanilla.js');
-    motor = new MotorVanillaAdapter();
-    motor.inicializar(blocos);
+    const { obterMotor } = await import('../motor/motorReal.js');
+    motor = await obterMotor();
+    // Só semeia o doc a partir da UI se o motor ainda não tiver um documento
+    // carregado (ex.: um projeto aberto do disco não pode ser sobrescrito).
+    if (motor.documento().blocks.length === 0) {
+      motor.inicializar(blocos);
+    }
     const desinscrever = motor.on('change', onChange);
     motor.montar(container, { modoRender: 'folha' });
     info = motor.info();
     carregando = false;
     return () => {
       desinscrever();
-      motor.destruir();
+      motor.desmontar();
       motor = null;
     };
   });

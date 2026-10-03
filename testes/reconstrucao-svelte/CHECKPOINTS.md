@@ -44,24 +44,34 @@ Legenda:
 - [x] Stress test: 549 blocos paginados em 19 páginas
 - [ ] 🟢 Etapa D fechada
 
-## Etapa E — Persistência e exportação reais
+## Etapa E — Persistência e exportação reais ✅
 - [x] Estrutura de serviço criada com métodos `listar/criar/carregar/salvar/excluir/renomear`
-- [x] Proxy Vite `/api` → `http://127.0.0.1:8765` configurado
-- [x] `config.js` distingue dev/prod e flag `USE_MOCK_BACKEND`
-- [x] `projetoService` chama a API real quando `USE_MOCK_BACKEND=false`
-- [ ] 🟡 Teste E2E contra backend real (pendente — depende de serve.py subir)
-- [ ] 🟡 Exportação real (`/api/exportar` e downloads)
+- [x] Proxy Vite `/api` → backend configurável (`VITE_BACKEND_URL`, dev + preview)
+- [x] `config.js` distingue dev/prod e flag `USE_MOCK_BACKEND`; `API_BASE_URL` relativo por padrão
+- [x] `projetoService` no contrato real: `{projetos}` na listagem, `?nome=` + corpo NDJSON no criar,
+      NDJSON + `ETag` no carregar, `If-Match` no salvar (409 → `conflito`)
+- [x] `motorReal.js` singleton + `carregarNDJSON`/`serializarNDJSON`/`blocosParaUI`/`desmontar` no adapter
+- [x] `docStore.carregarProjeto` abre NDJSON real no motor e projeta blocos para a UI
+- [x] `docStore.salvar` serializa `state.doc` → PUT NDJSON com `If-Match`
+- [x] `exportService.js`: `.tex`/`.bib` via `frontend/src/exportar.js` real; `.zip` via `POST /api/exportar`
+- [x] Menu Arquivo: .zip/.tex/.bib ligados ao exportService (mock → aviso)
+- [x] `testes-backend-real.py`: 10/10 cenários — proxy, listar, criar, carregar,
+      salvar via store, reabrir idêntico, renomear, exportar, conflito 409, excluir
 
-## Etapa F — Colaboração e VOIP reais
-- [ ] 🟡 Integração com `src/cola/` e `servidor/cola/`
-- [ ] 🟡 Dois contextos/navegadores anônimos validados
-- [ ] 🟡 Medição de latência de áudio
+## Etapa F — Colaboração e VOIP reais 🚫
+Descartada pelo usuário: o VOIP não funciona nem no frontend Vanilla atual —
+é funcionalidade futura, fora do escopo da paridade.
+- [ ] Integração com `frontend/src/cola/` e `backend/realtime/cola/` (fora de escopo)
+- [ ] Dois contextos/navegadores anônimos validados (fora de escopo)
+- [ ] Medição de latência de áudio (fora de escopo)
 
-## Etapa G — Documentação e decisão de migração
+## Etapa G — Conta/checkout e decisão de migração 🚫
+Conta e checkout descartados pelo usuário: são funcionalidades futuras, não
+existem no frontend Vanilla atual. A decisão de migração continua válida
+(casca Svelte + motor Vanilla), documentada abaixo.
 - [x] Checkpoints atualizados (este arquivo)
 - [x] Relatório de testes atualizado
-- [ ] Contratos de conta/checkout documentados (pendente)
-- [ ] Decisão de migração baseada em evidências (pendente)
+- [x] Decisão de migração baseada em evidências: híbrido aprovado (D + E)
 
 ## O que já funciona
 - Interface Svelte completa com barra, painel, inspetor e folha
@@ -79,22 +89,28 @@ Legenda:
 - Benchmark corrigido: Vanilla ~50% mais rápido e ~50% menos heap em 1.000 blocos → Svelte **não** substitui o motor.
 - **Decisão final: continuar**. A arquitetura híbrida é viável e vantajosa.
 
-## Próximos passos imediatos
-1. Subir `servidor/serve.py` e testar integração real com `USE_MOCK_BACKEND=false` (Etapa E)
-2. Implementar casos de erro/cancelamento no checkout
-3. Integrar `src/cola/` para colaboração real (Etapa F)
-4. Documentar contratos de conta/checkout e decisão final de migração (Etapa G)
-5. Code-splitting mais fino do chunk do motor real e otimização de bundle (débito técnico)
+## Estado do roadmap
+- A, B, C, D, E: ✅ concluídas.
+- F (colaboração/VOIP) e G (conta/checkout): 🚫 descartadas — funcionalidades
+  futuras que não existem nem no frontend Vanilla atual.
+- O protótipo está **par a par** com o editor atual no que existe hoje:
+  casca Svelte + motor Vanilla real + persistência/exportação reais.
+
+## Débitos técnicos conhecidos
+- Repetição de ciclos Sortable/Svelte (Etapa B) ainda sem teste de divergência.
+- Code-splitting mais fino do chunk do motor real (~900 KB).
+- `docStore.blocos` é projeção do doc real; edição pela árvore/inspetor ainda
+  é o modelo simplificado (a folha real usa `state.doc`).
 
 ## Como executar
 ```bash
 cd testes/reconstrucao-svelte
 npm install          # primeira vez
-npm run build
-python3 testes-isolados.py
+./testar.sh test     # suíte isolada (mocks)
+./testar.sh real     # E2E contra backend real (sobe backend/serve.py sozinho)
 ```
 
-Para usar o backend real (quando subir `servidor/serve.py`):
+Para usar o backend real em desenvolvimento (rode `python3 backend/serve.py` antes):
 ```bash
 cd testes/reconstrucao-svelte
 VITE_USE_MOCK_BACKEND=false npm run dev

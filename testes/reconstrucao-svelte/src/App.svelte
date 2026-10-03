@@ -8,6 +8,9 @@
   import ModalProjetos from './componentes/ModalProjetos.svelte';
   import { docStore } from './stores/documentoStore.svelte.js';
   import { authStore } from './stores/authStore.svelte.js';
+  import { projetoService } from './services/projetoService.js';
+  import { exportService } from './services/exportService.js';
+  import { obterMotor } from './motor/motorReal.js';
 
   let modalProjetosAberto = $state(false);
   let modalAuthAberto = $state(false);
@@ -46,6 +49,9 @@
       docStore,
       authStore,
       motorRealRef,
+      projetoService,
+      exportService,
+      obterMotor,
       abrirProjetos: () => modalProjetosAberto = true,
       abrirAuth: () => modalAuthAberto = true,
       abrirCheckout: abrirCheckout,
