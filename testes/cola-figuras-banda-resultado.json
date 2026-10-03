@@ -1,0 +1,357 @@
+{
+  "medido_em": "2026-10-03T05:17:47.545135+00:00",
+  "usuarios": 5,
+  "ambiente": "loopback; cinco BrowserContexts isolados; payload, sem overhead de rede",
+  "cenarios": [
+    {
+      "nome": "banda.png",
+      "bytes_arquivo": 34273,
+      "destinatarios": [
+        {
+          "usuario": 2,
+          "estado": "recebida",
+          "ms": 341,
+          "cache_repetido": {
+            "binario": 0,
+            "controle": 0,
+            "sinal": 0,
+            "sinalRecebido": 0,
+            "pedidos": 0,
+            "indisponivel": 0,
+            "ofertas": 0
+          }
+        },
+        {
+          "usuario": 3,
+          "estado": "recebida",
+          "ms": 329,
+          "cache_repetido": {
+            "binario": 0,
+            "controle": 0,
+            "sinal": 0,
+            "sinalRecebido": 0,
+            "pedidos": 0,
+            "indisponivel": 0,
+            "ofertas": 0
+          }
+        },
+        {
+          "usuario": 4,
+          "estado": "recebida",
+          "ms": 341,
+          "cache_repetido": {
+            "binario": 0,
+            "controle": 0,
+            "sinal": 0,
+            "sinalRecebido": 0,
+            "pedidos": 0,
+            "indisponivel": 0,
+            "ofertas": 0
+          }
+        },
+        {
+          "usuario": 5,
+          "estado": "recebida",
+          "ms": 332,
+          "cache_repetido": {
+            "binario": 0,
+            "controle": 0,
+            "sinal": 0,
+            "sinalRecebido": 0,
+            "pedidos": 0,
+            "indisponivel": 0,
+            "ofertas": 0
+          }
+        }
+      ],
+      "trafego": {
+        "binario": 342730,
+        "controle": 4352,
+        "sinal": 5977,
+        "sinalRecebido": 30305,
+        "pedidos": 16,
+        "indisponivel": 6,
+        "ofertas": 3
+      },
+      "yjs_crescimento_bytes": 193,
+      "por_usuario": [
+        {
+          "binario": 137092,
+          "controle": 932,
+          "sinal": 18431,
+          "sinalRecebido": 91484,
+          "pedidos": 0,
+          "indisponivel": 0,
+          "ofertas": 12,
+          "canaisAbertos": 4,
+          "erros": []
+        },
+        {
+          "binario": 102819,
+          "controle": 1059,
+          "sinal": 18435,
+          "sinalRecebido": 91484,
+          "pedidos": 4,
+          "indisponivel": 0,
+          "ofertas": 16,
+          "canaisAbertos": 4,
+          "erros": []
+        },
+        {
+          "binario": 68546,
+          "controle": 923,
+          "sinal": 18427,
+          "sinalRecebido": 88035,
+          "pedidos": 4,
+          "indisponivel": 1,
+          "ofertas": 8,
+          "canaisAbertos": 4,
+          "erros": []
+        },
+        {
+          "binario": 34273,
+          "controle": 787,
+          "sinal": 17464,
+          "sinalRecebido": 81635,
+          "pedidos": 4,
+          "indisponivel": 2,
+          "ofertas": 0,
+          "canaisAbertos": 4,
+          "erros": []
+        },
+        {
+          "binario": 0,
+          "controle": 651,
+          "sinal": 17446,
+          "sinalRecebido": 72115,
+          "pedidos": 4,
+          "indisponivel": 3,
+          "ofertas": 3,
+          "canaisAbertos": 4,
+          "erros": []
+        }
+      ]
+    },
+    {
+      "nome": "banda.webp",
+      "bytes_arquivo": 7604,
+      "destinatarios": [
+        {
+          "usuario": 2,
+          "estado": "recebida",
+          "ms": 340,
+          "cache_repetido": {
+            "binario": 0,
+            "controle": 0,
+            "sinal": 0,
+            "sinalRecebido": 0,
+            "pedidos": 0,
+            "indisponivel": 0,
+            "ofertas": 0
+          }
+        },
+        {
+          "usuario": 3,
+          "estado": "recebida",
+          "ms": 332,
+          "cache_repetido": {
+            "binario": 0,
+            "controle": 0,
+            "sinal": 0,
+            "sinalRecebido": 0,
+            "pedidos": 0,
+            "indisponivel": 0,
+            "ofertas": 0
+          }
+        },
+        {
+          "usuario": 4,
+          "estado": "recebida",
+          "ms": 338,
+          "cache_repetido": {
+            "binario": 0,
+            "controle": 0,
+            "sinal": 0,
+            "sinalRecebido": 0,
+            "pedidos": 0,
+            "indisponivel": 0,
+            "ofertas": 0
+          }
+        },
+        {
+          "usuario": 5,
+          "estado": "recebida",
+          "ms": 336,
+          "cache_repetido": {
+            "binario": 0,
+            "controle": 0,
+            "sinal": 0,
+            "sinalRecebido": 0,
+            "pedidos": 0,
+            "indisponivel": 0,
+            "ofertas": 0
+          }
+        }
+      ],
+      "trafego": {
+        "binario": 76040,
+        "controle": 4362,
+        "sinal": 20182,
+        "sinalRecebido": 102410,
+        "pedidos": 16,
+        "indisponivel": 6,
+        "ofertas": 10
+      },
+      "yjs_crescimento_bytes": 194,
+      "por_usuario": [
+        {
+          "binario": 167508,
+          "controle": 1868,
+          "sinal": 22468,
+          "sinalRecebido": 111966,
+          "pedidos": 0,
+          "indisponivel": 0,
+          "ofertas": 15,
+          "canaisAbertos": 4,
+          "erros": []
+        },
+        {
+          "binario": 125631,
+          "controle": 2121,
+          "sinal": 22473,
+          "sinalRecebido": 111966,
+          "pedidos": 8,
+          "indisponivel": 0,
+          "ofertas": 20,
+          "canaisAbertos": 4,
+          "erros": []
+        },
+        {
+          "binario": 83754,
+          "controle": 1848,
+          "sinal": 22463,
+          "sinalRecebido": 108517,
+          "pedidos": 8,
+          "indisponivel": 2,
+          "ofertas": 10,
+          "canaisAbertos": 4,
+          "erros": []
+        },
+        {
+          "binario": 41877,
+          "controle": 1575,
+          "sinal": 21502,
+          "sinalRecebido": 102117,
+          "pedidos": 8,
+          "indisponivel": 4,
+          "ofertas": 0,
+          "canaisAbertos": 4,
+          "erros": []
+        },
+        {
+          "binario": 0,
+          "controle": 1302,
+          "sinal": 21479,
+          "sinalRecebido": 92597,
+          "pedidos": 8,
+          "indisponivel": 6,
+          "ofertas": 4,
+          "canaisAbertos": 4,
+          "erros": []
+        }
+      ]
+    }
+  ],
+  "fonte_sha256_antes": "2e674d86dcc9bbf72a4013143a9a4fe52461a9e2d3dd45be2b055e44dca1b9f4",
+  "chromium": "154.0.8037.57",
+  "malha": [
+    {
+      "binario": 0,
+      "controle": 0,
+      "sinal": 9386,
+      "sinalRecebido": 44459,
+      "pedidos": 0,
+      "indisponivel": 0,
+      "ofertas": 5,
+      "canaisAbertos": 4,
+      "erros": []
+    },
+    {
+      "binario": 0,
+      "controle": 0,
+      "sinal": 9388,
+      "sinalRecebido": 44459,
+      "pedidos": 0,
+      "indisponivel": 0,
+      "ofertas": 7,
+      "canaisAbertos": 4,
+      "erros": []
+    },
+    {
+      "binario": 0,
+      "controle": 0,
+      "sinal": 9384,
+      "sinalRecebido": 41010,
+      "pedidos": 0,
+      "indisponivel": 0,
+      "ofertas": 3,
+      "canaisAbertos": 4,
+      "erros": []
+    },
+    {
+      "binario": 0,
+      "controle": 0,
+      "sinal": 9388,
+      "sinalRecebido": 34610,
+      "pedidos": 0,
+      "indisponivel": 0,
+      "ofertas": 0,
+      "canaisAbertos": 4,
+      "erros": []
+    },
+    {
+      "binario": 0,
+      "controle": 0,
+      "sinal": 6316,
+      "sinalRecebido": 25090,
+      "pedidos": 0,
+      "indisponivel": 0,
+      "ofertas": 1,
+      "canaisAbertos": 4,
+      "erros": []
+    }
+  ],
+  "ocioso_5s": {
+    "binario": 0,
+    "controle": 0,
+    "sinal": 40364,
+    "sinalRecebido": 204820,
+    "pedidos": 0,
+    "indisponivel": 0,
+    "ofertas": 20
+  },
+  "compressao": {
+    "png_bytes": 34273,
+    "webp_q80_bytes": 7604,
+    "reducao_pct": 77.81,
+    "qualidade_visual": "não avaliada; PNG real 844x729, sem redimensionar"
+  },
+  "funcionamento_completo": true,
+  "detentor_outro_par": {
+    "origem": 5,
+    "destinatario": 2,
+    "estado": "recebida",
+    "detentor_conectado": true,
+    "trafego": {
+      "binario": 34289,
+      "controle": 887,
+      "sinal": 0,
+      "sinalRecebido": 0,
+      "pedidos": 4,
+      "indisponivel": 3,
+      "ofertas": 0
+    }
+  },
+  "fonte_sha256_depois": "2e674d86dcc9bbf72a4013143a9a4fe52461a9e2d3dd45be2b055e44dca1b9f4",
+  "fonte_estavel": true
+}
