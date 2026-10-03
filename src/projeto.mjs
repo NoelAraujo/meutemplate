@@ -9,16 +9,21 @@
 //
 // Versões do formato:
 //   1 — o snapshot antigo do state.js: { literal, nocite, blocks } sem `versao`.
-//   2 — o atual: acrescenta `versao` e normaliza pranchas legadas (o formato
-//       por linhas já existia, mas sem garantia de `dados.linhas`).
+//   2 — acrescenta `versao` e normaliza pranchas legadas (o formato por linhas
+//       já existia, mas sem garantia de `dados.linhas`).
+//   3 — o atual: a Referência (ABNT) troca cinco campos por uma entrada BibTeX
+//       colada. A entrada das referências que já existiam é SINTETIZADA dos
+//       campos salvos — nunca o modelo do registry, que trocaria a chave citada
+//       por `chave2026` e sumiria com a citação.
 // Números de páginas/figuras NUNCA entram aqui: continuam derivados na
 // renderização, como manda o PERSISTENCIA-CHECKLIST.md.
 // ============================================================================
 
 import { normalizarPrancha } from './blocks/prancha.mjs';
+import { bibTeXLegado } from './bibtex.mjs';
 import { COLUNA, TIPO_BLOCO } from './constants.js';
 
-export const VERSAO_ATUAL = 2;
+export const VERSAO_ATUAL = 3;
 
 const COLUNAS_VALIDAS = new Set([COLUNA.TEXTO, COLUNA.NOTA]);
 
@@ -151,6 +156,22 @@ export function migrar(projeto, registry) {
       alteracoes.push(`${b.id}: prancha normalizada para o formato de linhas`);
     }
   }
+  // Versão 3: a Referência ganhou o campo `bibtex`. A entrada é sintetizada dos
+  // campos que já estavam salvos, e ANTES do preenchimento de defaults abaixo —
+  // senão o modelo do registry ocuparia o lugar e a chave citada (`\cite{}`)
+  // desapareceria do `.bib`. Referência que já tem entrada não é tocada.
+  if (p.versao < 3) {
+    for (const b of Array.isArray(p.blocks) ? p.blocks : []) {
+      if (!b || b.tipo !== TIPO_BLOCO.REFERENCIA) continue;
+      if (!b.dados || typeof b.dados !== 'object') continue;
+      if (String(b.dados.bibtex ?? '').trim()) continue;
+      const entrada = bibTeXLegado(b.dados);
+      if (entrada) {
+        b.dados.bibtex = entrada;
+        alteracoes.push(`${b.id}: entrada BibTeX sintetizada dos campos salvos`);
+      }
+    }
+  }
   if (p.versao === 1) {
     for (const b of Array.isArray(p.blocks) ? p.blocks : []) {
       const def = b && registry?.[b.tipo];
@@ -161,6 +182,11 @@ export function migrar(projeto, registry) {
     }
     p.versao = 2;
     alteracoes.push('versao 1 -> 2');
+  }
+  if (p.versao < 3) {
+    const de = p.versao;
+    p.versao = 3;
+    alteracoes.push(`versao ${de} -> 3`);
   }
   // A normalização também cobre projetos que já tinham `versao` mas salvos
   // por um caminho que não passava por ela (ex.: localStorage antigo).

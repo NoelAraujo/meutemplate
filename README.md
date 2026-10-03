@@ -418,7 +418,7 @@ widget quando o tamanho muda; o app.js não conhece o widget, só o evento.
 | Código | as duas | `codigo` (cartão com degradê, números de linha, com quebra de linha) |
 | Equação | as duas | `\[ ... \]` no corpo; `\sideequation{...}` na coluna estreita; com etiqueta vira `equation` |
 | Tabela | texto principal | `tabular` com `\hline`, nome e legenda abaixo |
-| Referência (ABNT) | fora do fluxo | vira `@misc` no `.bib` + a página `\referencias{...}` |
+| Referência (ABNT) | fora do fluxo | a entrada BibTeX colada vai ao `.bib` (a antiga, sem texto, vira `@misc`) + a página `\referencias{...}` |
 | Figura | as duas | `sidefigure` + `sidecaption` |
 | Nota lateral | as duas | `sideblock[título]` |
 

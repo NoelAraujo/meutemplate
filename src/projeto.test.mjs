@@ -24,7 +24,8 @@ const registry = {
   prancha: { defaults: { tema: 'escuro', mostrarTitulo: false, numero: '', titulo: '', linhas: [] } },
   tabela: { defaults: { legenda: 'O que a tabela mostra.', credito: 'Autoria Própria',
     etiqueta: '', listrada: false, tabela: { linhas: [['Coluna A', 'Coluna B'], ['valor 1', 'valor 2']] } } },
-  referencia: { defaults: { chave: 'chave2026', autor: 'SOBRENOME, Nome',
+  referencia: { defaults: { bibtex: '@misc{chave2026,\n  author = {SOBRENOME, Nome}\n}',
+    chave: 'chave2026', autor: 'SOBRENOME, Nome',
     titulo: 'Título da obra', ano: '2026', detalhes: 'Local: Editora.' } },
   figura: { defaults: { imagem: '', legenda: 'O que o desenho mostra.',
     credito: 'Autoria Própria', etiqueta: '' } },
@@ -56,7 +57,8 @@ function docCompleto() {
         numero: 'Prancha 1', titulo: 'Estudo', linhas: [linhaPrancha] } },
       { id: 'b10', tipo: 'tabela', dados: { legenda: 'Dados.', credito: '', etiqueta: 'tab:d',
         listrada: true, tabela: { linhas: [['A'], ['1']] } } },
-      { id: 'b11', tipo: 'referencia', dados: { chave: 'silva2020', autor: 'SILVA, João',
+      { id: 'b11', tipo: 'referencia', dados: { bibtex: '@misc{silva2020,\n  author = {SILVA, João}\n}',
+        chave: 'silva2020', autor: 'SILVA, João',
         titulo: 'Obra', ano: '2020', detalhes: 'São Paulo: Ed.' } },
       { id: 'b12', tipo: 'figura', dados: { imagem: 'figs/mapa.png', legenda: 'Mapa.',
         credito: '', etiqueta: 'fig:mapa' }, coluna: 'nota' },
@@ -247,6 +249,37 @@ test('migrar de um projeto já na versão atual é um no-op de conteúdo', () =>
   assert.equal(para, VERSAO_ATUAL);
   assert.deepEqual(projeto.blocks, atual.blocks);
   assert.equal(alteracoes.filter((a) => !a.includes('prancha normalizada')).length, 0);
+});
+
+test('projeto na versão 2 com Referência antiga abre e ganha a entrada sintetizada', () => {
+  // O campo `bibtex` entrou na versão 3. Sem a migração, o `validar` reprovaria
+  // com "campos obrigatórios ausentes: bibtex" e o projeto NÃO abriria.
+  const antigo = {
+    versao: 2,
+    blocks: [{ id: 'r1', tipo: 'referencia',
+      dados: { chave: 'silva2020', autor: 'SILVA, João', titulo: 'Obra', ano: '2020',
+        detalhes: 'São Paulo: Ed.' } }],
+  };
+  const r = abrir(antigo, registry);
+  assert.equal(r.ok, true, r.erros.join('\n'));
+  const entrada = r.doc.blocks[0].dados.bibtex;
+  assert.match(entrada, /@misc\{silva2020,/);
+  // A entrada vem dos campos salvos, NÃO do modelo do registry: com o modelo, a
+  // chave citada no texto (`silva2020`) sumiria do `.bib`.
+  assert.ok(!entrada.includes('chave2026'));
+});
+
+test('migrar v1 sintetiza a entrada em vez de injetar o modelo do registry', () => {
+  const legado = {
+    versao: 1,
+    blocks: [{ id: 'r1', tipo: 'referencia',
+      dados: { chave: 'souza2019', autor: 'SOUZA, Ana', titulo: 'Outra obra', ano: '2019',
+        detalhes: 'Rio de Janeiro: Ed.' } }],
+  };
+  const { projeto, alteracoes } = migrar(legado, registry);
+  assert.match(projeto.blocks[0].dados.bibtex, /@misc\{souza2019,/);
+  assert.ok(!projeto.blocks[0].dados.bibtex.includes('chave2026'));
+  assert.ok(alteracoes.some((a) => a.includes('entrada BibTeX sintetizada')));
 });
 
 // ---------------------------------------------------------------------------
