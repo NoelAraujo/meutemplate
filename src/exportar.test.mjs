@@ -269,6 +269,11 @@ test('figura na dobra: duas páginas, a ímpar com a metade esquerda e a par com
     'página par: tira a metade esquerda');
   assert.equal((tex.match(/\\refstepcounter\{figure\}/g) || []).length, 1, 'é UMA figura');
   assert.equal((tex.match(/\\label\{fig:dobra\}/g) || []).length, 1);
+  // A dobra tem UMA linha: o vão depois dela não separa nada e fazia a imagem
+  // que ocupa a mancha inteira estourar a altura (medido no .tex: 570,8pt de
+  // conteúdo num quadro de 557,7pt).
+  assert.equal((tex.match(/\\begin\{prancha\}\[tema=claro,entrelinhas=0mm\]/g) || []).length, 2,
+    'as duas páginas da dobra saem sem a entrelinha final');
 });
 
 test('a dobra sem imagem ainda sai como duas páginas (o autor ainda vai escolher)', () => {

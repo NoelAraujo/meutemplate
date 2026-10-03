@@ -279,8 +279,9 @@
 \newcommand{\keyterm}[1]{\textbf{\uline{#1}}}
 
 % Entrelinha da COLUNA ESTREITA (notas laterais, e os títulos delas: o \par
-% do título fica DENTRO do grupo, senão vale a entrelinha do texto normal). O padrao do LaTeX para
-% \footnotesize daria 9,6pt; aqui fica 8,8pt. E o unico numero a mexer ---
+% do título fica DENTRO do grupo, senão vale a entrelinha do texto normal). O
+% \footnotesize desta classe (extarticle 10pt) ja da 8pt, e o \linespread de
+% 0,92 leva a entrelinha a 8,83pt -- e o unico numero a mexer ---
 % vale para \bio, sideblock, pullquote e para a legenda de margem.
 
 % Side note for the RIGHT column: bold title, small text (sem régua: removida

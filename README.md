@@ -167,6 +167,8 @@ o que roda o editor inteiro.
 | `testes/check.sh` | Sintaxe ESM, testes unitários, imports, HTML, CSS, rotas, imagens, projetos e exportação |
 | `testes/check-*.py` | As partes do `check.sh`: imports, HTML, envio de imagem, projetos |
 | `testes/check-figura.py` | Figuras Plotly em Chromium headless: o motor sozinho, a folha e o fluxo dos painéis |
+| `testes/check-latex.py` | Compila com `xelatex` o `.tex` de TODOS os tipos de bloco e de todos os modelos de prancha, contra o `artbook.cls` do pacote |
+| `testes/gerar-auditoria.mjs` | Gera esse `.tex` pelo exportador de verdade (o corpus do `check-latex.py`) |
 | `testes/motor.html` | Sonda do motor (página de teste, não é rota do editor) |
 | `testes/retrato-app.py` | Retrato do editor rodando num Chromium, para provar que uma refatoração não mudou a tela |
 | `testes/comparar.py` | Comparação visual contra o `main.pdf` (lado a lado e sobreposição) |
@@ -702,10 +704,14 @@ padrão, em vez de quebrar o `.tex`.
 a imagem, uma só, entra com o dobro da mancha — a página ímpar mostra a metade
 esquerda e a par a direita. No `.tex` o recorte é `graphicx` puro
 (`trim`+`clip`), com a metade tirada da largura NATURAL da imagem, medida com
-`\settowidth` (o `trim` é em unidades nativas). Conferido no PDF: as duas
-metades saem exatas, sem sobra nem repetição. Como a dobra depende da paridade,
-o editor avisa quando a primeira metade cai numa página par — no livro as duas
-sairiam trocadas.
+`\settowidth` (o `trim` é em unidades nativas). As duas páginas saem com
+`entrelinhas=0mm`: a dobra tem UMA linha e nenhuma depois, e o vão final
+(`\pranchalinhasep`, 18pt) não separa nada — com ele, uma imagem que ocupa a
+mancha inteira estourava a altura disponível (medido: 570,8pt de conteúdo num
+quadro de 557,7pt). Conferido no PDF: cada página mostra a sua metade em
+**136,0 × 195,8 mm**, exatamente a mancha, e só uma cor. Como a dobra depende da
+paridade, o editor avisa quando a primeira metade cai numa página par — no livro
+as duas sairiam trocadas.
 
 ### As células da prancha na barra lateral
 
@@ -1056,6 +1062,22 @@ independentes, que dá para rodar uma de cada vez:
 
 O `--conferir-motor` abre `testes/motor.html`, que é sonda e não rota do editor:
 útil para separar "o motor quebrou" de "o editor quebrou".
+
+O `.tex` exportado tem prova própria contra a classe, e ela roda dentro do
+`check.sh` (pula com aviso se não houver `xelatex` na máquina):
+
+```sh
+./web/testes/check-latex.py          # compila o corpus de todos os blocos
+./web/testes/check-latex.py --manter # deixa a pasta para inspecionar o PDF
+```
+
+Ele gera, pelo exportador de verdade (`testes/gerar-auditoria.mjs`), um
+documento com **todos os tipos de bloco e todos os modelos de prancha** (as duas
+páginas da dobra inclusive), compila com `xelatex` + `bibtex` contra o
+`artbook.cls` que vai no pacote e reprova se houver erro, `Overfull \vbox`,
+citação não resolvida ou prancha mais alta que a coluna. É a diferença entre
+"o texto gerado está certo" (o que o `exportar.test.mjs` confere) e "o LaTeX de
+verdade aceita esse texto".
 
 ```sh
 python3 web/servidor/serve.py 8801 &

@@ -240,6 +240,19 @@ else
     echo "  aviso  Playwright ou Chromium ausente: pulei o teste de dois navegadores"
 fi
 
+# O .tex exportado compilando com o artbook.cls do próprio pacote: é a única
+# prova de que o que o editor gera é LaTeX que o xelatex aceita (os outros testes
+# conferem o TEXTO gerado, não o PDF). Pula com aviso quando não há xelatex.
+LOG_LATEX=$(mktemp)
+if timeout 600 python3 "$WEB/testes/check-latex.py" > "$LOG_LATEX" 2>&1; then
+    echo "  ok    o .tex de TODOS os blocos compila com o artbook.cls (xelatex)"
+else
+    red "  FAIL  LaTeX exportado NÃO compila"
+    sed 's/^/    /' "$LOG_LATEX" | tail -20
+    fail=1
+fi
+rm -f "$LOG_LATEX"
+
 if [ $fail -eq 0 ]; then
     green "OK: todas as verificações passaram."
     exit 0

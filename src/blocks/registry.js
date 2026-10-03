@@ -514,12 +514,22 @@ function vaoComoFator(vao) {
  *
  *  Com sangria E recorte, a altura ganha a entrelinha final: o `.cls` deixa um
  *  vão depois da última faixa, e sem essa folga as faixas fechariam a mancha
- *  (não o papel), deixando uma tira branca no pé. */
-function opcoesTeXDaPrancha(d, escuro) {
+ *  (não o papel), deixando uma tira branca no pé.
+ *
+ *  `semEntrelinhaFinal` é da DOBRA: ela tem uma linha só e nenhuma depois, então
+ *  o vão final (`\pranchalinhasep`, 18pt) não separa nada — e faz a imagem que
+ *  ocupa a mancha inteira estourar a altura disponível (medido no `.tex`:
+ *  570,8pt de conteúdo num quadro de 557,7pt). */
+function opcoesTeXDaPrancha(d, escuro, { semEntrelinhaFinal = false } = {}) {
   const modelo = modeloPorId(d.modelo);
   const vao = vaoDaPrancha(d, modelo);
   const partes = ['tema=' + (escuro ? 'escuro' : 'claro')];
   if (vao !== '\\pranchalinhasep') partes.push('vao=' + vao, 'entrelinhas=' + vao);
+  if (semEntrelinhaFinal) {
+    const i = partes.findIndex((p) => p.startsWith('entrelinhas='));
+    if (i >= 0) partes[i] = 'entrelinhas=0mm';
+    else partes.push('entrelinhas=0mm');
+  }
   if (sangrarAtivo(d)) {
     partes.push('sangrar', 'estilo=empty');
     if (recorteAtivo(d)) {
@@ -802,7 +812,7 @@ function toTeXDaDobra(b) {
       '\\setlength{\\pranchadobrameia}{0.5\\pranchadobrameia}');
   }
   for (const lado of ['esquerda', 'direita']) {
-    const corpo = ['\\begin{prancha}[' + opcoesTeXDaPrancha(d, escuro) + ']'];
+    const corpo = ['\\begin{prancha}[' + opcoesTeXDaPrancha(d, escuro, { semEntrelinhaFinal: true }) + ']'];
     if (lado === 'esquerda') {
       const cabecalho = cabecalhoTeXDaPrancha(d, escuro);
       if (cabecalho) corpo.push(cabecalho);
