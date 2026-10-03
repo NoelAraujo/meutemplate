@@ -9,7 +9,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { serializar, parsear, validar, migrar, abrir, VERSAO_ATUAL } from './projeto.mjs';
+import { serializar, paraNDJSON, parsear, validar, migrar, abrir, VERSAO_ATUAL } from './projeto.mjs';
 
 const registry = {
   capitulo: { defaults: { numero: '', prefixo: '', titulo: 'Novo capítulo' } },
@@ -29,6 +29,9 @@ const registry = {
     titulo: 'Título da obra', ano: '2026', detalhes: 'Local: Editora.' } },
   figura: { defaults: { imagem: '', legenda: 'O que o desenho mostra.',
     credito: 'Autoria Própria', etiqueta: '' } },
+  'pretextuais-ita': { defaults: { autor: '', autor2: '', titulo: '', curso: '', ano: '', orientador: '', coorientador: '',
+    dedicatoria: '', agradecimentos: '', epigrafe: '', autorEpigrafe: '', resumo: '', palavrasChave: '',
+    abstract: '', keywords: '', siglas: '', simbolos: '' } },
 };
 
 /** Documento com um bloco de cada tipo (exceto os dois de abertura,
@@ -62,6 +65,7 @@ function docCompleto() {
         titulo: 'Obra', ano: '2020', detalhes: 'São Paulo: Ed.' } },
       { id: 'b12', tipo: 'figura', dados: { imagem: 'figs/mapa.png', legenda: 'Mapa.',
         credito: '', etiqueta: 'fig:mapa' }, coluna: 'nota' },
+      { id: 'b13', tipo: 'pretextuais-ita', dados: { ...registry['pretextuais-ita'].defaults } },
     ],
   };
 }
@@ -79,12 +83,12 @@ test('serializar gera projeto com versão, opções e um bloco por entrada, sem 
   assert.equal(p.blocks.length, doc.blocks.length);
   // `coluna` só aparece quando difere do padrão do tipo.
   assert.deepEqual(p.blocks.map((b) => b.coluna ?? null),
-    [null, null, null, null, 'nota', null, null, null, null, null, null, 'nota']);
+    [null, null, null, null, 'nota', null, null, null, null, null, null, 'nota', null]);
   // Nada de numeração congelada: número de figura/página é derivado na
   // renderização, nunca gravado.
   for (const b of p.blocks) assert.equal(Object.hasOwn(b, 'numero'), false);
   // Não muta o documento.
-  assert.equal(doc.blocks.length, 12);
+  assert.equal(doc.blocks.length, 13);
 });
 
 test('serializar cobre todos os tipos do registry (nenhum tipo ficou de fora)', () => {
@@ -286,16 +290,19 @@ test('migrar v1 sintetiza a entrada em vez de injetar o modelo do registry', () 
 // Reabertura (o ciclo que o checklist manda testar: salvar -> abrir)
 // ---------------------------------------------------------------------------
 
-test('ciclo serializar -> JSON -> abrir preserva ids, ordem, dados e opções (todos os tipos)', () => {
+test('ciclo serializar -> NDJSON -> abrir preserva ids, ordem, dados e opções (todos os tipos)', () => {
   const doc = docCompleto();
-  const r = abrir(JSON.stringify(serializar(doc)), registry);
+  const r = abrir(paraNDJSON(serializar(doc)), registry);
   assert.equal(r.ok, true, r.erros.join('\n'));
-  assert.deepEqual(r.doc, { blocks: doc.blocks, literal: true, nocite: true });
+  assert.deepEqual(r.doc, {
+    blocks: doc.blocks, literal: true, nocite: true,
+    estilo: { id: 'artbook', versao: 1 }, metadadosAcademicos: {},
+  });
   // IDs preservados, na ordem.
   assert.deepEqual(r.doc.blocks.map((b) => b.id), doc.blocks.map((b) => b.id));
 });
 
-test('abrir aceita o formato legado e devolve o documento migrado', () => {
+test('abrir migra versão antiga do modelo quando armazenada em NDJSON', () => {
   const legado = {
     literal: true,
     nocite: false,
@@ -304,13 +311,44 @@ test('abrir aceita o formato legado e devolve o documento migrado', () => {
       { id: 'b2', tipo: 'tabela', dados: { legenda: 'L.', tabela: { linhas: [['A'], ['1']] } } },
     ],
   };
-  const r = abrir(JSON.stringify(legado), registry);
+  const r = abrir(paraNDJSON(legado), registry);
   assert.equal(r.ok, true, r.erros.join('\n'));
   assert.equal(r.doc.literal, true);
+  assert.deepEqual(r.doc.estilo, { id: 'artbook', versao: 1 });
+  assert.deepEqual(r.doc.metadadosAcademicos, {});
   assert.equal(Array.isArray(r.doc.blocks[0].dados.linhas), true);
   assert.equal(r.doc.blocks[0].dados.linhas[0].figura.imagem, 'figs/a.png');
   assert.equal(r.doc.blocks[1].dados.tabela.linhas[1][0], '1');
   assert.ok(r.migracoes.length > 0);
+});
+
+test('salvar e reabrir conserva perfil e metadados acadêmicos', () => {
+  const original = {
+    blocks: [{ id: 'p1', tipo: 'paragrafo', dados: { texto: 'Conteúdo intacto.' }, coluna: 'nota' }],
+    literal: true, nocite: false,
+    estilo: { id: 'tg-ita', versao: 1 },
+    metadadosAcademicos: { titulo: 'Trabalho exemplo', instituicao: 'ITA', campoFuturo: 'preservado' },
+  };
+  const salvo = serializar(original);
+  const aberto = abrir(paraNDJSON(salvo), registry);
+  assert.equal(aberto.ok, true, aberto.erros.join('\n'));
+  assert.deepEqual(aberto.doc.estilo, original.estilo);
+  assert.deepEqual(aberto.doc.metadadosAcademicos, original.metadadosAcademicos);
+  assert.deepEqual(aberto.doc.blocks, original.blocks);
+});
+
+test('perfil ausente migra para Artbook e perfil indisponível não abre nem descarta o projeto', () => {
+  const legado = serializar(docCompleto());
+  delete legado.estilo;
+  delete legado.metadadosAcademicos;
+  legado.versao = 3;
+  const migrado = abrir(legado, registry);
+  assert.equal(migrado.ok, true, migrado.erros.join('\n'));
+  assert.deepEqual(migrado.doc.estilo, { id: 'artbook', versao: 1 });
+  const futuro = abrir({ ...serializar(docCompleto()), estilo: { id: 'tg-inexistente', versao: 1 } }, registry);
+  assert.equal(futuro.ok, false);
+  assert.equal(futuro.doc, null);
+  assert.match(futuro.erros.join('\n'), /indisponível/);
 });
 
 test('abrir com arquivo corrompido, versão futura ou validação reprovada devolve doc null', () => {
@@ -320,12 +358,12 @@ test('abrir com arquivo corrompido, versão futura ou validação reprovada devo
   assert.equal(corrompido.doc, null);
   assert.match(corrompido.erros.join('\n'), /JSON inválido/);
 
-  const futuro = abrir(JSON.stringify({ ...serializar(docCompleto()), versao: 99 }), registry);
+  const futuro = abrir(paraNDJSON({ ...serializar(docCompleto()), versao: 99 }), registry);
   assert.equal(futuro.ok, false);
   assert.equal(futuro.doc, null);
   assert.match(futuro.erros.join('\n'), /mais nova que a suportada/);
 
-  const invalido = abrir(JSON.stringify({
+  const invalido = abrir(paraNDJSON({
     blocks: [{ id: 'b1', tipo: 'paragrafo', dados: { texto: 'ok' } },
       { id: 'b1', tipo: 'paragrafo', dados: { texto: 'duplicado' } }],
   }), registry);
@@ -334,9 +372,10 @@ test('abrir com arquivo corrompido, versão futura ou validação reprovada devo
   assert.match(invalido.erros.join('\n'), /id duplicado/);
 });
 
-test('parsear separa JSON quebrado de conteúdo que não é projeto', () => {
+test('parsear aceita NDJSON do projeto e rejeita JSON legado', () => {
   assert.equal(parsear('não-json').ok, false);
   assert.equal(parsear('"só uma string"').ok, false);
   assert.equal(parsear('[1,2]').ok, false);
-  assert.equal(parsear('{"blocks": []}').ok, true);
+  assert.equal(parsear('{"blocks": []}').ok, false);
+  assert.equal(parsear(paraNDJSON(serializar(docCompleto()))).ok, true);
 });

@@ -955,6 +955,9 @@ def caso_9_editor_real(browser, porta_serv: int, sig_url: str, timeout: float,
     bloco = [
         { 'id': 'paragrafo-colaborativo', 'tipo': 'paragrafo',
           'dados': { 'texto': 'Texto inicial' } },
+        { 'id': 'codigo-colaborativo', 'tipo': 'codigo',
+          'dados': { 'linguagem': 'julia', 'titulo': '', 'credito': '', 'quebra': 'sim',
+                     'codigo': 'println("código inicial")' } },
         { 'id': 'paragrafo-fatiado', 'tipo': 'paragrafo',
           'dados': { 'texto': 'palavra ' * 2400 } },
     ]
@@ -963,7 +966,8 @@ def caso_9_editor_real(browser, porta_serv: int, sig_url: str, timeout: float,
                      'dados': { 'texto': 'Este texto antigo não pode vencer' } }],
         'literal': False, 'nocite': False,
     })
-    snapshot_local = json.dumps({ 'blocks': bloco, 'literal': False, 'nocite': False })
+    snapshot_local = json.dumps({ 'blocks': bloco, 'literal': False, 'nocite': False,
+                                  'estilo': { 'id': 'tg-ita', 'versao': 1 } })
     contexto_a.add_init_script(
         "localStorage.setItem('artbook-doc-v2', " + json.dumps(snapshot_local) + ");")
     contexto_b.add_init_script(
@@ -978,6 +982,7 @@ def caso_9_editor_real(browser, porta_serv: int, sig_url: str, timeout: float,
             return False, f'app host não iniciou: {erros_browser[-8:]!r}; status={pagina_a.locator("#status").inner_text()!r}'
         pagina_a.evaluate("() => document.fonts.ready")
         pagina_a.wait_for_selector('[data-id="paragrafo-colaborativo"][data-campo="texto"]', timeout=30000)
+        pagina_a.wait_for_selector('[data-id="codigo-colaborativo"][data-campo="codigo"]', timeout=30000)
         criado = pagina_a.evaluate("url => window.__artbookCollab.criarSala(url)", sig_url)
         link = criado['link']
         pagina_b.goto(link, wait_until='domcontentloaded')
@@ -993,6 +998,8 @@ def caso_9_editor_real(browser, porta_serv: int, sig_url: str, timeout: float,
             return False, f'host não ficou editável; api={api!r}; erros={erros_browser[-8:]!r}'
         if not esperar_expr(pagina_b, pred, timeout):
             return False, f'convidado não recebeu o documento; estado={pagina_b.evaluate("() => window.__artbookCollab.estado()")!r}'
+        if not esperar_expr(pagina_b, "() => document.documentElement.dataset.perfilDocumento === 'tg-ita'", timeout):
+            return False, f'perfil TG ITA não chegou ao convidado: {pagina_b.evaluate("() => ({perfil: document.documentElement.dataset.perfilDocumento, seletor: document.querySelector(\'#estilo-documento\')?.value})")!r}'
         indicador = pagina_a.locator('#status-colaboracao')
         expr_status = "() => { const e = document.querySelector('#status-colaboracao'); return !!e && !e.hidden && e.dataset.estado === 'pronto' && e.textContent.includes('cópia local pronta'); }"
         if not esperar_expr(pagina_a, expr_status, timeout):
@@ -1013,6 +1020,49 @@ def caso_9_editor_real(browser, porta_serv: int, sig_url: str, timeout: float,
             return False, 'o snapshot local antigo do convidado sobreviveu à hidratação compartilhada'
         if pagina_a.evaluate("() => window.__artbookCollab.estado().atualizacoesTexto") != 0 or pagina_b.evaluate("() => window.__artbookCollab.estado().atualizacoesTexto") != 0:
             return False, 'a conversão/hidratação inicial gerou delta espúrio no Y.Text'
+
+        # Awareness transmite a posição do cursor e a seleção visual com
+        # identidade e cor estáveis para o outro editor.
+        pagina_a.locator(seletor).evaluate("""el => {
+            el.focus();
+            const texto = el.firstChild;
+            const range = document.createRange();
+            range.setStart(texto, 1); range.setEnd(texto, 5);
+            const selecao = getSelection(); selecao.removeAllRanges(); selecao.addRange(range);
+            document.dispatchEvent(new Event('selectionchange'));
+        }""")
+        if not esperar_expr(pagina_b, "() => document.querySelectorAll('.cola-cursor-remoto').length === 1", timeout):
+            diagnostico_cursor = {
+                'host': pagina_a.evaluate("() => ({active: document.activeElement?.outerHTML?.slice(0, 120), selection: getSelection()?.toString(), local: window.__artbookCollab.estado().diagnosticoSelecaoLocal, publicado: window.__artbookCollab.estado().diagnosticoCursorPublicacao, state: window.__artbookCollab.estado().awareness})"),
+                'guest': pagina_b.evaluate("() => ({state: window.__artbookCollab.estado().awareness, overlay: document.querySelector('.cola-camada-cursores')?.innerHTML})"),
+            }
+            return False, f'cursor remoto não apareceu: {diagnostico_cursor!r}'
+        cursor_remoto = pagina_b.locator('.cola-cursor-remoto').first
+        identidade_cursor = cursor_remoto.evaluate("el => ({nome: el.textContent, cor: el.style.getPropertyValue('--cursor-cor')})")
+        if not identidade_cursor['nome'].startswith('Editor ') or not identidade_cursor['cor'].startswith('hsl('):
+            return False, f'cursor remoto sem nome/cor: {identidade_cursor!r}'
+        if pagina_b.locator('.cola-selecao-remota').count() == 0:
+            return False, 'a seleção remota não foi destacada'
+
+        # O perfil é metadado do documento, tanto na entrada quanto quando
+        # alguém o troca durante a sala.
+        pagina_a.locator('#estilo-documento').select_option('artbook')
+        if not esperar_expr(pagina_b, "() => document.documentElement.dataset.perfilDocumento === 'artbook'", timeout):
+            return False, 'a troca de perfil durante a colaboração não chegou ao convidado'
+        pagina_a.locator('#estilo-documento').select_option('tg-ita')
+        if not esperar_expr(pagina_b, "() => document.documentElement.dataset.perfilDocumento === 'tg-ita'", timeout):
+            return False, 'a troca de volta para TG ITA não chegou ao convidado'
+
+        # O campo de código usa Y.Text e o binder envia suas edições em tempo
+        # real, assim como já fazia para texto de parágrafo.
+        codigo = '[data-id="codigo-colaborativo"][data-campo="codigo"][contenteditable="true"]'
+        updates_codigo_antes = pagina_b.evaluate("() => window.__artbookCollab.estado().atualizacoesTexto")
+        pagina_b.locator(codigo).fill('println("alterado por B")')
+        if not esperar_expr(pagina_a, "() => document.querySelector('[data-id=\"codigo-colaborativo\"][data-campo=\"codigo\"]')?.textContent.includes('alterado por B')", timeout):
+            return False, f'edição do código não chegou ao host: {pagina_a.locator(codigo).inner_text()!r}'
+        updates_codigo_depois = pagina_b.evaluate("() => window.__artbookCollab.estado().atualizacoesTexto")
+        if updates_codigo_depois <= updates_codigo_antes:
+            return False, 'o editor não enviou a edição do código para Y.Text'
 
         # Cada usuário insere no fim pelo contenteditable. As chamadas ficam
         # próximas para exercitar operações concorrentes de Y.Text.

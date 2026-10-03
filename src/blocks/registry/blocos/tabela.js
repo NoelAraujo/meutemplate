@@ -27,14 +27,14 @@ export const tabela = {
   colunaPadrao: COLUNA.TEXTO,
   espacos: { antes: 10, depois: 10 },
   fatias: (b, ctx) => {
-    const numero = ctx.numeros.get(b.id) || '';
+    const rotulo = ctx.numeros.get(b.id) || 'Tabela';
     const { linhas } = modeloDaTabela(b.dados.tabela);
     const colunas = linhas[0].length;
     const grade = gradeDaTabelaHTML(b.dados.tabela,
       (celula) => comMarcas({ texto: celula, ctx, bloco: b, campo: 'tabela' }),
       (i, j) => `${editavel(b, 'tabela')} data-tabela-celula data-tabela-linha="${i}" data-tabela-coluna="${j}"`,
       !!b.dados.listrada);
-    const legenda = legendaHTML({ bloco: b, ctx, rotulo: esc(`Tabela ${numero}`),
+    const legenda = legendaHTML({ bloco: b, ctx, rotulo: esc(rotulo),
       texto: paragrafos(b.dados.legenda, ctx.literal).map((t) => comMarcas({ texto: t, ctx, bloco: b, campo: 'legenda' })).join(' ') });
     const acoes = '<div class="tabela-acoes" role="group" aria-label="Editar estrutura da tabela">'
       + '<span class="tabela-acoes-grupo">linhas '

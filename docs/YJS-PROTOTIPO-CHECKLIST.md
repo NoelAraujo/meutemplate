@@ -13,7 +13,7 @@ validar Yjs**, não a migração completa do editor.
 O editor atual usa `src/state.js` para manter `doc.blocks` (IDs de bloco já são
 estáveis, gerados aleatoriamente) e salvar um snapshot em `localStorage` na
 chave `artbook-doc-v2` (via `salvar()`, chamado a cada renderização em
-`src/app.js`); `src/ui/persistencia.mjs` também salva `projeto.json` pelo
+`src/app.js`); `src/ui/persistencia.mjs` também salva `projeto.ndjson` pelo
 `servidor/serve.py` com autosave de 1200 ms via `PUT /api/projetos/{id}`
 (com `If-Match`/revisão). O desfazer/refazer é por snapshot inteiro
 (`src/state.js`, pilha de 120) — simples, mas propenso a misturar entradas
@@ -41,7 +41,7 @@ suíte em `testes/check.sh` é Node + checks estáticos, mas existe
 
 - Um `Y.Doc` por projeto/sala. Ordem dos blocos em estrutura compartilhada;
   texto editável em `Y.Text`, com IDs estáveis para os blocos. Transmitir
-  alterações incrementais, nunca o `projeto.json` inteiro a cada tecla.
+  alterações incrementais, nunca o `projeto.ndjson` inteiro a cada tecla.
 - O `Y.Text` de cada bloco espelha a **string de marcação** (`dados.texto`),
   não o HTML renderizado; cada PC deriva o HTML localmente para exibição.
   Evite regravar o `Y.Text` inteiro a cada tecla por causa do vaivém
@@ -92,17 +92,18 @@ define a convenção).
 **Estrutura do `Y.Doc` por sala:**
 
 ```
-meta      → Y.Map    { projetoId, versaoFormato }
-blocos    → Y.Map    idBloco → Y.Map { tipo, posicao, dados: Y.Map { texto: Y.Text, ... } }
+meta      → Y.Map    { projetoId, versaoFormato, estilo }
+blocos    → Y.Map    idBloco → Y.Map { tipo, posicao, dados: Y.Map { texto: Y.Text, codigo: Y.Text, ... } }
 ```
 
-`versaoFormato` agora é `2`. A ordem é calculada por `posicao` em cada bloco,
+`versaoFormato` agora é `3`. Texto de parágrafo e fonte do bloco Código são
+`Y.Text`; o perfil visual fica em `meta.estilo` e acompanha a sala. A ordem é calculada por `posicao` em cada bloco,
 com desempate por ID; isso evita IDs repetidos quando peers movem o mesmo bloco
 concorrentemente. A `Y.Array ordem` de documentos v1 é mantida no histórico Yjs,
-mas não é mais lida. Ao carregar um IndexedDB v1, o app preenche `posicao` e
-atualiza o meta para v2 antes de conectar. O tópico WebRTC recebe o prefixo
-`artbook-formato-2:` para impedir que uma aba ainda aberta com código antigo
-misture updates com o esquema novo.
+mas não é mais lida. Ao carregar um IndexedDB v1, o app preenche `posicao`; em
+v2, converte `codigo` atômico em `Y.Text`. As duas migrações atualizam o meta
+para v3 antes de conectar. O tópico WebRTC recebe o prefixo
+`artbook-formato-3:` para impedir mistura com abas de esquemas anteriores.
 
 `doc.blocks` local continua sendo o que a UI renderiza; o `Y.Doc` é a fonte
 compartilhada a partir da qual o estado local é derivado.
@@ -212,7 +213,7 @@ em repouso".
 ### A. Fundação — sem isso não existe sala nem documento
 
 1. **Como o projeto existente entra na sala pela primeira vez.** O checklist
-   presume a sala pronta, mas não diz como um `projeto.json` atual vira o
+   presume a sala pronta, mas não diz como um `projeto.ndjson` atual vira o
    `Y.Doc` inicial: quem abre primeiro cria a sala a partir da cópia local?
    E se dois PCs abrirem "primeiro" ao mesmo tempo — duas salas com mesmo
    ID, o CRDT faz merge, mas vale explicitar o critério (o que vence quando
@@ -1497,7 +1498,7 @@ diagnósticos append-only; `check.sh` não foi executado nesta rodada.
       A; Ctrl+Shift+Z a restaura.
 - [x] Inserção e reordenação concorrente de dois blocos simples — ordem
       converge, IDs estáveis, nenhum bloco duplicado, inclusive após
-      reconexão. **Feito no formato 2 integrado:** `testes/cola-estrutura-browser.py`
+      reconexão. **Feito no formato 3 integrado:** `testes/cola-estrutura-browser.py`
       testa dois Chromium locais; move e insere pela UI, depois desconecta ambos,
       faz inserções simultâneas no mesmo índice e movimentos opostos do mesmo
       ID, confirma divergência local e reconvergência ao reconectar. Os IDs
@@ -1729,8 +1730,9 @@ Objetivo: transformar o que funcionou em números e limites declarados.
       aceitável. Ver "A senha da sala" e "Criptografia em trânsito e em
       repouso"; o protótipo ainda não cifra o documento de ponta a ponta.
 - [x] Esforço e lacunas listados: a colaboração está integrada para Parágrafo,
-      ordem/quantidade de blocos e figuras; os campos ricos dos demais tipos
-      ainda precisam de binders próprios. Produto ainda requer presença/identidades,
+      conteúdo do bloco Código, perfil visual do documento, ordem/quantidade de
+      blocos e figuras. Os demais campos ricos ainda precisam de binders próprios.
+      Produto ainda requer presença/identidades,
       autenticação, chave de sala, recuperação/backup e teste de campo. Estimativa
       de integração dos campos restantes: 1–2 semanas de implementação e testes
       locais, a validar após inventário dos blocos; segurança e infraestrutura
@@ -1777,8 +1779,9 @@ pelo teste automatizado de dois `Y.Doc` no Node.
 - [x] Bloco 2 aceito localmente: Parágrafo real sem perda, sem eco e sem undo
       destrutivo em dois contexts. O teste de IBus externo não gerou eventos
       neste ambiente; validação com entrada IBus física continua pendente.
-- [x] Veredito local: Yjs serve para a edição colaborativa de Parágrafo e para
-      a ordem/quantidade de blocos no formato 2; isso foi provado com dois
+- [x] Veredito local: Yjs serve para a edição colaborativa de Parágrafo, do
+      código-fonte e do perfil visual, além da ordem/quantidade de blocos no
+      formato 3; isso foi provado com dois
       editores, reconexão, edição concorrente e persistência local. A avaliação
       de todos os campos dos 12 tipos de bloco ainda é trabalho de integração.
 

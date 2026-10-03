@@ -13,7 +13,7 @@ let aberto = null;
 
 function itens(menu) {
   return [...menu.querySelectorAll('[role="menuitem"], [role="menuitemcheckbox"]')]
-    .filter((item) => !item.disabled);
+    .filter((item) => !item.disabled && !item.hidden);
 }
 
 function fechar({ restaurarFoco = false } = {}) {

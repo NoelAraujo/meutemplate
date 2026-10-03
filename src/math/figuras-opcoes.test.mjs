@@ -375,7 +375,7 @@ test('faixa: o documento guarda o NÚMERO mexido, e o padrão não ocupa espaço
   assert.deepEqual(opcoesAlteradas({ tipo: 'vector_field_2d', opcoes: { particleCount: '2000' } }),
     { particleCount: 2000 });
   assert.deepEqual(opcoesAlteradas({ tipo: 'vector_field_2d', opcoes: { particleCount: 1400 } }), {},
-    'voltar ao padrão tira a chave do projeto.json');
+    'voltar ao padrão tira a chave do projeto.ndjson');
   assert.deepEqual(opcoesAlteradas({ tipo: 'vector_field_2d', opcoes: { useStreamlines: true } }),
     { useStreamlines: true });
 });

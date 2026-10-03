@@ -1,0 +1,129 @@
+/* Base de composição acadêmica de uma coluna. Instituições estendem os tokens
+   e componentes em um CSS próprio, sem alterar o seletor ou o paginador. */
+html[data-composicao="uma-coluna"] {
+  --papel-w: 210mm;
+  --papel-h: 297mm;
+  --m-topo: 30mm;
+  --m-base: 20mm;
+  --m-lat: 25mm;
+  --mancha-w: 165mm;
+  --mancha-h: 247mm;
+  --gutter: 0mm;
+  --col-nota: 0mm;
+  --col-texto: 165mm;
+  --corpo: 12pt;
+  --entrelinha: 20.7pt;
+  --parskip: 0pt;
+  --pequeno: 10pt;
+  --pequeno-ent: 13.8pt;
+  --nota: 10pt;
+  --nota-ent: 13.8pt;
+  --capitulo: 18pt;
+  --abaixo-capitulo: 12mm;
+  --fio: .5pt;
+  --folio-topo: 8.5mm;
+  --folio-largura: 0mm;
+  --folio-bleed: 0mm;
+  --ink: #000;
+  --rulegray: #000;
+  --notegray: #000;
+  --mustard: #000;
+  --mancha-font: 'Times New Roman', 'Liberation Serif', serif;
+}
+
+html[data-composicao="uma-coluna"] .papel {
+  overflow: hidden;
+  background: #fff;
+  color: #000;
+  font-family: var(--mancha-font);
+  font-size: var(--corpo);
+  line-height: var(--entrelinha);
+  text-align: justify;
+}
+
+html[data-composicao="uma-coluna"] .mancha {
+  top: var(--m-topo);
+  left: var(--m-lat);
+  width: var(--mancha-w);
+  height: var(--mancha-h);
+}
+
+html[data-composicao="uma-coluna"] .grade { display: block; min-height: 0; }
+html[data-composicao="uma-coluna"] .grade > .coluna-nota { display: none; }
+html[data-composicao="uma-coluna"] .grade > .coluna-texto {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  overflow: visible;
+}
+html[data-composicao="uma-coluna"] .coluna > .fluxo { display: block; }
+html[data-composicao="uma-coluna"] .folio {
+  top: var(--folio-topo);
+  left: var(--m-lat);
+  width: var(--mancha-w);
+  color: #000;
+  font-family: var(--mancha-font);
+  font-size: 12pt;
+  line-height: 13.8pt;
+  text-align: right;
+}
+html[data-composicao="uma-coluna"] .folio .regua { display: none; }
+html[data-composicao="uma-coluna"] .folio .numero { padding: 0; }
+html[data-composicao="uma-coluna"] .folio .numero .revista { display: none !important; }
+html[data-composicao="uma-coluna"] .folio .numero .simples { display: inline !important; }
+html[data-composicao="uma-coluna"] #medidor {
+  font-family: var(--mancha-font);
+  font-size: var(--corpo);
+  line-height: var(--entrelinha);
+  color: #000;
+  text-align: justify;
+}
+html[data-composicao="uma-coluna"] .capitulo {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: #000;
+  font-family: var(--mancha-font);
+  font-size: 18pt;
+  font-weight: 700;
+  line-height: 21.6pt;
+  text-align: left;
+}
+html[data-composicao="uma-coluna"] .capitulo .num { color: #000; }
+html[data-composicao="uma-coluna"] .capitulo .tit { margin-left: 6pt; }
+html[data-composicao="uma-coluna"] .secao {
+  margin: 8mm 0;
+  padding: 0;
+  border: 0;
+  color: #000;
+  font-family: var(--mancha-font);
+  font-size: 14pt;
+  font-weight: 700;
+  line-height: 16.8pt;
+}
+html[data-composicao="uma-coluna"] .secao .num { color: #000; font-size: inherit; line-height: inherit; }
+html[data-composicao="uma-coluna"] .secao .tit { margin-left: 6pt; }
+html[data-composicao="uma-coluna"] .par { text-indent: 12.5mm; }
+html[data-composicao="uma-coluna"] .par-literal { text-indent: 0; }
+html[data-composicao="uma-coluna"] .lista { padding-left: 12.5mm; }
+html[data-composicao="uma-coluna"] .nota-lateral,
+html[data-composicao="uma-coluna"] .citacao { font-size: 12pt; line-height: var(--entrelinha); color: #000; }
+html[data-composicao="uma-coluna"] .citacao .autor { text-align: right; }
+html[data-composicao="uma-coluna"] .legenda,
+html[data-composicao="uma-coluna"] .credito-programa { color: #000; font-size: 10pt; line-height: 13.8pt; }
+html[data-composicao="uma-coluna"] .legenda .rotulo,
+html[data-composicao="uma-coluna"] .credito-programa .rotulo { text-decoration: none; }
+html[data-composicao="uma-coluna"] .tabela-grade { border-color: #000; }
+html[data-composicao="uma-coluna"] .tabela-grade th,
+html[data-composicao="uma-coluna"] .tabela-grade td { background: #fff; }
+html[data-composicao="uma-coluna"] .codigo .cartao-codigo { background: #fff; color: #000; }
+html[data-composicao="uma-coluna"] .codigo .kw,
+html[data-composicao="uma-coluna"] .codigo .cm,
+html[data-composicao="uma-coluna"] .codigo .st,
+html[data-composicao="uma-coluna"] .codigo .ln { color: #000; }
+
+@page { size: A4; margin: 0; }
+@media print {
+  html[data-composicao="uma-coluna"] .paginas .papel { margin: 0; box-shadow: none; break-after: page; }
+  html[data-composicao="uma-coluna"] .paginas .papel:last-child { break-after: auto; }
+}

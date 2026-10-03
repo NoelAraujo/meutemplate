@@ -22,11 +22,11 @@
 import { Y } from '../../vendor/cola/cola.mjs';
 
 /** Versão do ESQUEMA (não do yjs). Muda quando o formato do Y.Doc mudar. */
-export const VERSAO_FORMATO = 2;
+export const VERSAO_FORMATO = 3;
 
 /** Campos de `dados` que viram `Y.Text`. O resto vai como valor simples. */
-export const CAMPOS_TEXTO_PADRAO = ['texto'];
-export const VERSAO_FORMATO_ANTERIOR = 1;
+export const CAMPOS_TEXTO_PADRAO = ['texto', 'codigo'];
+export const VERSAO_FORMATO_ANTERIOR = 2;
 
 /**
  * A tag de origem das edições deste módulo. O binder do editor usará a sua, e é
@@ -76,33 +76,45 @@ export function conferirCompatibilidade(doc) {
 }
 
 /**
- * Migra o esquema local v1 para v2 sem descartar texto nem IDs.
+ * Migra esquemas locais anteriores sem descartar texto nem IDs.
  * Deve rodar depois da hidratação do IndexedDB e antes de conectar o provider,
  * para que nenhum peer de outra versão veja um estado parcialmente migrado.
- * A Y.Array `ordem` fica no histórico imutável do Y.Doc; v2 passa a ignorá-la.
+ * v1 ainda precisa reconstruir posições; v2 só converte o campo de código
+ * para Y.Text, como já era o caso com `texto`.
  */
 export function migrarFormatoLegado(doc) {
     const m = meta(doc);
-    if (m.get('versaoFormato') !== VERSAO_FORMATO_ANTERIOR) return false;
+    const versaoAnterior = m.get('versaoFormato');
+    if (versaoAnterior !== 1 && versaoAnterior !== VERSAO_FORMATO_ANTERIOR) return false;
 
     const mapa = blocos(doc);
-    const vistos = new Set();
     const ids = [];
-    for (const id of doc.getArray('ordem').toArray()) {
-        if (mapa.has(id) && !vistos.has(id)) {
-            vistos.add(id);
-            ids.push(id);
+    if (versaoAnterior === 1) {
+        const vistos = new Set();
+        for (const id of doc.getArray('ordem').toArray()) {
+            if (mapa.has(id) && !vistos.has(id)) {
+                vistos.add(id);
+                ids.push(id);
+            }
         }
-    }
-    // Repara também estados antigos com IDs duplicados na Y.Array e preserva
-    // blocos órfãos, colocando-os no fim numa ordem determinística.
-    for (const [id] of [...mapa.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-        if (!vistos.has(id)) ids.push(id);
+        // Repara também estados antigos com IDs duplicados e preserva blocos
+        // órfãos, colocando-os no fim numa ordem determinística.
+        for (const [id] of [...mapa.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+            if (!vistos.has(id)) ids.push(id);
+        }
     }
 
     doc.transact(() => {
-        ids.forEach((id, posicao) => mapa.get(id).set('posicao', posicao));
-        m.set('migradoDeFormato', VERSAO_FORMATO_ANTERIOR);
+        if (versaoAnterior === 1) ids.forEach((id, posicao) => mapa.get(id).set('posicao', posicao));
+        for (const [, bloco] of mapa.entries()) {
+            const dados = bloco.get('dados');
+            const codigo = dados instanceof Y.Map ? dados.get('codigo') : null;
+            if (typeof codigo !== 'string') continue;
+            const texto = new Y.Text();
+            if (codigo) texto.insert(0, codigo);
+            dados.set('codigo', texto);
+        }
+        m.set('migradoDeFormato', versaoAnterior);
         m.set('versaoFormato', VERSAO_FORMATO);
     }, ORIGEM_LOCAL);
     return true;

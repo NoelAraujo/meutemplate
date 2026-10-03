@@ -7,7 +7,7 @@
 // e para isto rodar no Node (ver bancada.test.mjs).
 //
 // O estado NÃO é do livro: tema e painel são da bancada, então não entram no
-// `projeto.json` (ver PERSISTENCIA-CHECKLIST.md). Moram numa chave própria.
+// `projeto.ndjson` (ver PERSISTENCIA-CHECKLIST.md). Moram numa chave própria.
 // ============================================================================
 
 /** Valores de `data-tema` no `<html>`. */

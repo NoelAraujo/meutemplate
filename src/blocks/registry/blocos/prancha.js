@@ -4,6 +4,7 @@ import { COLUNA, TIPO_CAMPO, TIPO_BLOCO, TIPO_LINHA_PRANCHA, LINGUAGEM, CREDITO_
 import { CAMPO_ETIQUETA, OPCOES_LINGUAGEM } from '../comum.js';
 import { htmlDaDobra, htmlDaPrancha } from '../prancha-folha.js';
 import { toTeXDaPrancha } from '../prancha-tex.js';
+import { fatiasDaPranchaIta } from '../prancha-ita.js';
 
 // Prancha: a página inteira, em modelo livre (linhas de figura e código) ou
 // num dos mockups de figura (grade, colunas, figura na dobra).
@@ -72,6 +73,7 @@ export const prancha = {
    * como o par de páginas do livro — cada uma com o seu `dobra`.
    */
   fatias: (b, ctx) => {
+    if (ctx.documento?.estilo?.id === 'tg-ita') return fatiasDaPranchaIta(b, ctx);
     const base = { tipo: TIPO_BLOCO.PRANCHA, id: b.id, nome: 'Prancha', html: '', notas: [], fatiar: null };
     const escuro = b.dados.tema !== 'claro';
     const sangrar = sangrarAtivo(b.dados);

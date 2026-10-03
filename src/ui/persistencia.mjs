@@ -20,7 +20,7 @@
 // POST /api/projetos/{id}/renomear, POST /api/exportar, GET /api/status).
 // ============================================================================
 
-import { serializar, abrir } from '../projeto.mjs';
+import { serializar, paraNDJSON, abrir } from '../projeto.mjs';
 import { blocks } from '../blocks/registry.js';
 import { gerarBib, gerarTeX } from '../exportar.js';
 import { noModoColaborativo } from '../cola/modo.js';
@@ -36,7 +36,7 @@ const CHAVE_PROJETO = 'artbook-projeto-atual'; // { id, revisao }
 
 let app = null;            // { getDoc, getCtx, carregar } vindos do app.js
 let projeto = null;        // { id, revisao } do arquivo aberto, ou null
-let ultimoSalvo = null;    // JSON do que está no disco: diz se há alteração
+let ultimoSalvo = null;    // NDJSON do que está no disco: diz se há alteração
 let estado = 'sem-projeto';
 let detalheEstado = '';
 let timer = null;
@@ -50,7 +50,7 @@ let ordenacao = 'data';
 
 const $ = (id) => document.getElementById(id);
 const rotaProjeto = (id) => `${API}/${encodeURIComponent(id)}`;
-const instantaneo = (doc) => JSON.stringify(serializar(doc));
+const instantaneo = (doc) => paraNDJSON(serializar(doc));
 const temAlteracoes = () => !!app && instantaneo(app.getDoc()) !== ultimoSalvo;
 
 /** Id do projeto aberto, ou null. O envio de imagem usa: a imagem vai para dentro dele. */
@@ -81,24 +81,28 @@ class ErroApi extends Error {
   constructor(mensagem, status) { super(mensagem); this.status = status; }
 }
 
-/** fetch + JSON. Devolve `{ dados, revisao }`; lança ErroApi com a mensagem do servidor. */
-async function api(metodo, url, { corpo, revisao } = {}) {
+/** Fetch da API. Devolve JSON de controle ou NDJSON de projeto + revisão. */
+async function api(metodo, url, { corpo, revisao, ndjson = false } = {}) {
   const headers = {};
-  if (corpo !== undefined) headers['Content-Type'] = 'application/json';
+  if (corpo !== undefined) headers['Content-Type'] = ndjson
+    ? 'application/x-ndjson' : 'application/json';
   if (revisao) headers['If-Match'] = `"${revisao}"`;
   let resposta;
   try {
     resposta = await fetch(url, {
       method: metodo,
       headers,
-      body: corpo === undefined ? undefined : JSON.stringify(corpo),
+      body: corpo === undefined ? undefined : (ndjson ? corpo : JSON.stringify(corpo)),
     });
   } catch {
     registrarDiagnostico('persistencia', 'falha-rede', { metodo, rota: url.startsWith(API) ? 'projetos' : 'outra' });
     throw new ErroApi('Sem conexão com o servidor do editor. O serve.py ainda está rodando?', 0);
   }
   let dados = null;
-  try { dados = await resposta.json(); } catch { /* corpo vazio ou HTML */ }
+  try {
+    dados = (resposta.headers.get('Content-Type') || '').startsWith('application/x-ndjson')
+      ? await resposta.text() : await resposta.json();
+  } catch { /* corpo vazio ou HTML */ }
   if (!resposta.ok) {
     registrarDiagnostico('persistencia', 'resposta-http-erro', {
       metodo,
@@ -151,7 +155,7 @@ function definirEstado(novo, detalhe = '') {
   revisao.textContent = projeto?.revisao ? `rev. ${projeto.revisao.slice(0, 7)}` : '';
   revisao.title = projeto?.revisao ? `Revisão ${projeto.revisao}` : '';
 
-  const onde = projeto ? `${pasta}/${projeto.id}/projeto.json` : '';
+  const onde = projeto ? `${pasta}/${projeto.id}/projeto.ndjson` : '';
   const dicas = {
     'sem-projeto': 'Este documento ainda não está em nenhum projeto. Use "salvar" para dar um nome a ele.',
     salvo: `Salvo em ${onde}`,
@@ -336,7 +340,7 @@ async function salvarAgora({ forcar = false, perguntar = true } = {}) {
   }
 
   const conteudo = serializar(app.getDoc());
-  const texto = JSON.stringify(conteudo);
+  const texto = paraNDJSON(conteudo);
   if (!forcar && texto === ultimoSalvo) {
     definirEstado('salvo');
     return true;
@@ -352,7 +356,8 @@ async function salvarAgora({ forcar = false, perguntar = true } = {}) {
   salvando = (async () => {
     try {
       const { revisao } = await api('PUT', rotaProjeto(alvo.id), {
-        corpo: conteudo,
+        corpo: texto,
+        ndjson: true,
         revisao: forcar ? null : alvo.revisao,
       });
       if (projeto !== alvo) return true; // trocou de projeto no meio do caminho
@@ -394,7 +399,7 @@ async function resolverConflito() {
   const id = projeto.id;
   const escolha = await confirmar({
     titulo: 'O arquivo mudou fora do editor',
-    texto: `${PASTA_CURTA}/${id}/projeto.json foi alterado (por outra aba ou outro programa) depois que você o abriu. `
+    texto: `${PASTA_CURTA}/${id}/projeto.ndjson foi alterado (por outra aba ou outro programa) depois que você o abriu. `
       + 'O salvamento automático está pausado até você decidir.',
     botoes: [
       { valor: 'depois', rotulo: 'agora não' },
@@ -413,7 +418,7 @@ async function salvar() {
   if (!servidorOk) { await avisar('Não dá para salvar agora', motivoOffline); return; }
   if (!projeto) { await salvarComo(); return; }
   if (estado === 'conflito') { await resolverConflito(); return; }
-  if (await salvarAgora()) avisoRapido(`Salvo em ${projeto.id}/projeto.json`);
+  if (await salvarAgora()) avisoRapido(`Salvo em ${projeto.id}/projeto.ndjson`);
   else if (estado === 'erro') await avisar('Não foi possível salvar', detalheEstado);
 }
 
@@ -426,13 +431,16 @@ async function salvarComo() {
     titulo: projeto ? `Salvar “${projeto.id}” como…` : 'Salvar como projeto',
     botao: 'salvar',
     inicial: projeto ? `${projeto.id}-copia` : '',
-    previa: (id) => `Será salvo em ${PASTA_CURTA}/${id}/projeto.json`,
+    previa: (id) => `Será salvo em ${PASTA_CURTA}/${id}/projeto.ndjson`,
     executar: async (nome) => {
       const conteudo = serializar(doc);
-      const { dados } = await api('POST', API, { corpo: { nome, projeto: conteudo } });
+      const texto = paraNDJSON(conteudo);
+      const { dados } = await api('POST', `${API}?nome=${encodeURIComponent(nome)}`, {
+        corpo: texto, ndjson: true,
+      });
       clearTimeout(timer);
       projeto = { id: dados.id, revisao: dados.revisao };
-      ultimoSalvo = JSON.stringify(conteudo);
+      ultimoSalvo = texto;
       lembrar();
       definirEstado('salvo');
       return dados.id;
@@ -501,7 +509,12 @@ async function abrirProjeto(id, { semGuarda = false } = {}) {
   const r = abrir(resposta.dados, blocks);
   if (!r.ok) {
     await avisar(`“${id}” tem problemas`,
-      `${PASTA_CURTA}/${id}/projeto.json não pôde ser aberto: ${r.erros.join('; ')}. O documento da tela não foi alterado.`);
+      `${PASTA_CURTA}/${id}/projeto.ndjson não pôde ser aberto: ${r.erros.join('; ')}. O documento da tela não foi alterado.`);
+    return false;
+  }
+
+  if (app.preparar && !(await app.preparar(r.doc))) {
+    await avisar(`“${id}” não foi aberto`, 'A apresentação escolhida não pôde ser preparada. O documento atual continua aberto.');
     return false;
   }
 
@@ -510,7 +523,7 @@ async function abrirProjeto(id, { semGuarda = false } = {}) {
   // Antes de carregar: o carregar() renderiza, e a renderização compara com isto.
   ultimoSalvo = instantaneo(r.doc);
   lembrar();
-  app.carregar(r.doc);
+  if (app.carregar) await app.carregar(r.doc);
   definirEstado('salvo');
   fecharModal('modal-projetos');
   avisoRapido(`“${id}” aberto`);
@@ -539,14 +552,21 @@ async function novoProjeto() {
       if (projeto && temAlteracoes() && !(await salvarAgora({ perguntar: false }))) {
         throw new Error(`Não foi possível salvar “${projeto.id}” antes de criar o novo: ${detalheEstado || 'conflito'}.`);
       }
-      const novo = copiar ? app.getDoc() : { blocks: [], literal: false, nocite: false };
+      const atual = app.getDoc();
+      const novo = copiar ? atual : {
+        blocks: [], literal: false, nocite: false,
+        estilo: atual.estilo, metadadosAcademicos: atual.metadadosAcademicos,
+      };
       const conteudo = serializar(novo);
-      const { dados } = await api('POST', API, { corpo: { nome, projeto: conteudo } });
+      const texto = paraNDJSON(conteudo);
+      const { dados } = await api('POST', `${API}?nome=${encodeURIComponent(nome)}`, {
+        corpo: texto, ndjson: true,
+      });
       clearTimeout(timer);
       projeto = { id: dados.id, revisao: dados.revisao };
-      ultimoSalvo = JSON.stringify(conteudo);
+      ultimoSalvo = texto;
       lembrar();
-      if (!copiar) app.carregar(novo);
+      if (!copiar) await app.carregar(novo);
       definirEstado('salvo');
       return dados.id;
     },
@@ -748,7 +768,7 @@ async function renomear(p) {
 async function excluir(p) {
   const ok = await confirmar({
     titulo: `Excluir “${p.id}”?`,
-    texto: `A pasta ${PASTA_CURTA}/${p.id}/ será apagada do disco, com o projeto.json, as imagens e a cópia de segurança. `
+    texto: `A pasta ${PASTA_CURTA}/${p.id}/ será apagada do disco, com o projeto.ndjson, as imagens e a cópia de segurança. `
       + 'Isto não pode ser desfeito.'
       + (projeto?.id === p.id ? ' O documento continua na tela, mas sem projeto.' : ''),
     botoes: [
@@ -885,7 +905,7 @@ async function restaurarUltimoProjeto() {
   projeto = { id: anterior.id, revisao: resposta.revisao };
   ultimoSalvo = instantaneo(r.doc);
   lembrar();
-  app.carregar(r.doc);
+  await app.carregar(r.doc);
   definirEstado('salvo');
 }
 

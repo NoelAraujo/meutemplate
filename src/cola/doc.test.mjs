@@ -228,16 +228,17 @@ test('remoção concorrente com edição converge e não deixa bloco órfão', (
     assert.equal(lerBloco(a, 'p1'), null, 'não pode sobrar bloco órfão no mapa');
 });
 
-test('o campo de texto é mesmo um Y.Text, e os outros campos vão simples', () => {
+test('texto de parágrafo e código são Y.Text; metadados continuam simples', () => {
     const doc = criarDoc();
     inserirBloco(doc, {
         id: 'c1', tipo: 'codigo',
-        dados: { texto: 'print(1)', linguagem: 'julia', linhas: 1 },
+        dados: { codigo: 'print(1)', linguagem: 'julia', linhas: 1 },
     });
-    assert.ok(textoDe(doc, 'c1') instanceof Y.Text, 'o campo de texto tem de ser Y.Text');
+    assert.ok(textoDe(doc, 'c1', 'codigo') instanceof Y.Text, 'o código tem de ser Y.Text');
     assert.equal(blocos(doc).get('c1').get('dados').get('linguagem'), 'julia');
-    assert.deepEqual(Object.keys(lerBloco(doc, 'c1').dados).sort(), ['linguagem', 'linhas', 'texto']);
-    assert.equal(CAMPOS_TEXTO_PADRAO[0], 'texto');
+    assert.deepEqual(Object.keys(lerBloco(doc, 'c1').dados).sort(), ['codigo', 'linguagem', 'linhas']);
+    assert.deepEqual(CAMPOS_TEXTO_PADRAO, ['texto', 'codigo']);
+    assert.equal(lerBloco(doc, 'c1').dados.codigo, 'print(1)');
     assert.equal(ordem(doc).length, 1);
 });
 
@@ -305,7 +306,7 @@ test('remoção concorrente com movimento não deixa posição órfã', () => {
     assert.equal(blocos(b).has('y'), false);
 });
 
-test('migra cópia local v1 para v2 sem perder texto e limpa IDs repetidos', () => {
+test('migra cópia local v1 para v3 sem perder texto e limpa IDs repetidos', () => {
     const doc = criarDoc();
     doc.getMap('meta').set('projetoId', 'legado-1');
     doc.getMap('meta').set('versaoFormato', 1);
@@ -328,10 +329,28 @@ test('migra cópia local v1 para v2 sem perder texto e limpa IDs repetidos', () 
     assert.equal(migrarFormatoLegado(doc), false, 'a migração é idempotente');
 });
 
+test('migra o campo codigo legado de string atômica para Y.Text no formato 3', () => {
+    const doc = criarDoc();
+    const m = meta(doc);
+    m.set('projetoId', 'legado-codigo');
+    m.set('versaoFormato', 2);
+    const dados = new Y.Map([['codigo', 'println(1)'], ['linguagem', 'julia']]);
+    blocos(doc).set('c1', new Y.Map([
+        ['id', 'c1'], ['tipo', 'codigo'], ['posicao', 0], ['dados', dados],
+    ]));
+
+    assert.equal(migrarFormatoLegado(doc), true);
+    assert.ok(textoDe(doc, 'c1', 'codigo') instanceof Y.Text);
+    assert.equal(textoDe(doc, 'c1', 'codigo').toString(), 'println(1)');
+    assert.equal(lerBloco(doc, 'c1').dados.linguagem, 'julia');
+    assert.equal(m.get('migradoDeFormato'), 2);
+    assert.equal(conferirCompatibilidade(doc).ok, true);
+});
+
 test('formato desconhecido não é migrado automaticamente', () => {
     const doc = criarDoc();
-    inicializarMeta(doc, { projetoId: 'futuro', versaoFormato: 3 });
+    inicializarMeta(doc, { projetoId: 'futuro', versaoFormato: VERSAO_FORMATO + 1 });
     assert.equal(migrarFormatoLegado(doc), false);
     assert.equal(conferirCompatibilidade(doc).ok, false);
-    assert.equal(meta(doc).get('versaoFormato'), 3);
+    assert.equal(meta(doc).get('versaoFormato'), VERSAO_FORMATO + 1);
 });

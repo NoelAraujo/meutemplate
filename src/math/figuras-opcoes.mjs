@@ -324,7 +324,7 @@ export function opcoesEfetivas({ tipo, candidate = null, opcoes = {} } = {}) {
  *
  * Guardar a diferença (e não o retrato inteiro) é o que permite um padrão
  * melhor chegar depois a quem nunca mexeu naquele campo — e mantém o
- * `projeto.json` legível.
+ * `projeto.ndjson` legível.
  */
 export function opcoesAlteradas({ tipo, candidate = null, opcoes = {} } = {}) {
   const padroes = opcoesEfetivas({ tipo, candidate, opcoes: {} });
@@ -393,7 +393,7 @@ export function paletaValida(valor) {
 
 /**
  * Saneia o `opcoes` que veio do documento: só chaves que o tipo conhece, com o
- * valor no formato certo. Um `projeto.json` editado à mão (ou salvo por uma
+ * valor no formato certo. Um `projeto.ndjson` editado à mão (ou salvo por uma
  * versão futura) não pode virar figura torta nem derrubar o desenho.
  *
  * Campo numérico aceita texto e vira texto: quem converte é o motor

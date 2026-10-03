@@ -2,7 +2,7 @@
 
 Objetivo: permitir que um documento seja salvo em disco, reaberto no editor sem
 perder seus blocos e entregue a outra pessoa como um pacote LaTeX compilável.
-O arquivo do projeto (`projeto.json`) é a fonte dos dados; `.tex` e `.bib` são
+O arquivo do projeto (`projeto.ndjson`) é a fonte dos dados; `.tex` e `.bib` são
 gerados a partir dele.
 
 ---
@@ -10,18 +10,20 @@ gerados a partir dele.
 ## Status de Implementação
 
 ### ✅ Seção 1: Formato do projeto (COMPLETA)
-- [x] Definir `projeto.json` com `versao`, opções do documento (`literal`,
+- [x] Definir `projeto.ndjson` com `versao`, opções do documento (`literal`,
   `nocite`) e lista ordenada de blocos (`id`, `tipo`, `dados`, `coluna` quando
   aplicável).
+- [x] Codificar uma linha de cabeçalho (`f`, `v`, `l`, `n`, `p`, `m`) e uma
+  linha por bloco (`i`, `T`, `d`, `C`); o leitor rejeita arquivos JSON antigos.
 - [x] Documentar o esquema de cada tipo de bloco, inclusive linhas da prancha,
   células da tabela, referências e opções visuais.
 - [x] Usar caminhos relativos para imagens e outros arquivos do projeto;
   impedir caminhos absolutos ou que saiam da pasta do projeto.
 - [x] Preservar os IDs dos blocos ao abrir e validar IDs duplicados, tipos
   desconhecidos, campos obrigatórios e versões incompatíveis.
-- [x] Definir migrações de formato para que projetos antigos continuem abrindo
-  após mudanças no modelo. Números de páginas e de figuras continuam derivados
-  na renderização, sem serem gravados como dados permanentes.
+- [x] Manter migrações de versão do modelo de dados dentro do NDJSON. Não há
+  compatibilidade com o arquivo JSON anterior. Números de páginas e figuras
+  continuam derivados na renderização, sem serem gravados como dados permanentes.
 - [x] Definir o comportamento para arquivos ausentes ou corrompidos sem apagar
   o documento que já estiver aberto.
 
@@ -36,8 +38,8 @@ gerados a partir dele.
 - [x] Acrescentar ao servidor local (`serve.py`) rotas REST completas para criar,
   ler, atualizar, renomear e excluir projetos; validar o conteúdo e restringir a
   gravação à pasta autorizada (`web/projetos/`).
-- [x] Gravar `projeto.json` de forma atômica (arquivo temporário e substituição)
-  e manter backup recuperável da versão anterior (`projeto.json.backup`).
+- [x] Gravar `projeto.ndjson` de forma atômica (arquivo temporário e substituição)
+  e manter backup recuperável da versão anterior (`projeto.ndjson.backup`).
 - [x] Criar ações **Novo**, **Abrir projeto** (com busca e ordenação por data/nome),
   **Salvar** (`Ctrl+S`) e **Salvar como** (`Ctrl+Shift+S`), com nome e chip
   de status visíveis na barra do editor.
@@ -113,7 +115,7 @@ gerados a partir dele.
 ---
 
 ### ⚪ Seção 6: Opcional: exportação em Markdown (NÃO IMPLEMENTADO)
-- [ ] Gerar Markdown estruturado para leitura externa a partir de `projeto.json`.
+- [ ] Gerar Markdown estruturado para leitura externa a partir de `projeto.ndjson`.
   (Classificado como opcional de baixa prioridade, pois `.tex` e `.pdf` são as
   saídas primárias).
 
@@ -131,7 +133,7 @@ gerados a partir dele.
 ### Frontend de Persistência e Exportação
 - `src/ui/persistencia.mjs` — Controlador da UI de projetos (modais, busca, atalhos,
   autosave e exportação).
-- `projeto.mjs` — Esquema de dados, serialização e migrações do `projeto.json`.
+- `projeto.mjs` — Esquema de dados, serialização e migrações do `projeto.ndjson`.
 - `exportar.js` — Conversão da árvore de blocos para `.tex` e `.bib`.
 - `index.html` e `ui.css` — Elementos da interface, modais e estilos de status.
 
@@ -149,4 +151,4 @@ gerados a partir dele.
 2. **Teste de Compilação do ZIP Exportado:** Script para validar que o ZIP
    gerado compila diretamente com `xelatex` em diretório temporário.
 3. **Limpeza de Imagens Órfãs:** Utilitário ou ação manual para identificar
-   arquivos em `imagens/` que não estejam em nenhum `projeto.json`.
+   arquivos em `imagens/` que não estejam em nenhum `projeto.ndjson`.

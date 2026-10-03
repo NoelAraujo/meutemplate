@@ -58,6 +58,83 @@ test('artbook.css ainda define as medidas que o paginador lê', () => {
   }
 });
 
+test('composição acadêmica reúne todos os blocos no fluxo textual de uma coluna A4', () => {
+  instalarDomFalso({
+    '--papel-w': '210mm', '--papel-h': '297mm',
+    '--mancha-w': '165mm', '--mancha-h': '247mm',
+    '--col-nota': '0mm', '--col-texto': '165mm',
+    '--entrelinha': '20.7pt', '--nota-ent': '13.8pt',
+  });
+  const r = paginar({
+    literal: false,
+    nocite: false,
+    blocks: [
+      bloco('cap-a', 'capitulo', { numero: '', prefixo: '', titulo: 'Resultados' }),
+      bloco('not-a', 'nota-lateral', { titulo: 'Observação', corpo: 'Esta nota continua visível.' }, 'nota'),
+      bloco('par-a', 'paragrafo', { texto: 'Texto principal.' }),
+    ],
+  }, blocks, { composicao: 'uma-coluna' });
+  instalarDomFalso(MEDIDAS_DO_LIVRO);
+  assert.ok(r.paginas.length > 0);
+  for (const pagina of r.paginas) {
+    assert.equal(idsDosItens(pagina.nota).length, 0, 'o perfil acadêmico não deve criar coluna lateral');
+  }
+  const ids = r.paginas.flatMap((pagina) => idsDosItens(pagina.texto));
+  assert.ok(ids.includes('not-a'), 'nota convertida para conteúdo de fluxo');
+  assert.ok(ids.includes('par-a'));
+  const largura = r.paginas.flatMap((pagina) => pagina.texto.itens.map((item) => item.f.largura)).find(Boolean);
+  assert.ok(Math.abs(largura - (165 / 25.4) * 96) < 1e-9, 'a largura de medida é a mancha A4 de 165 mm');
+});
+
+test('páginas pré-textuais TG ITA viram folhas A4 inteiras com fólio romano e listas condicionais', async () => {
+  instalarDomFalso({
+    '--papel-w': '210mm', '--papel-h': '297mm', '--mancha-w': '165mm', '--mancha-h': '247mm',
+    '--col-nota': '0mm', '--col-texto': '165mm', '--entrelinha': '20.7pt', '--nota-ent': '13.8pt',
+  });
+  const { defaultsPretextuaisIta } = await import('./perfis/pretextuais-ita.mjs');
+  const r = paginar({ literal: false, nocite: false, blocks: [
+    bloco('pre', 'pretextuais-ita', structuredClone(defaultsPretextuaisIta)),
+    bloco('cap-ita', 'capitulo', { numero: '1', prefixo: '', titulo: 'Introdução' }),
+    bloco('f1', 'figura', { legenda: 'Diagrama do sistema', imagem: 'diagrama.png' }),
+    bloco('t1', 'tabela', { legenda: 'Dados comparativos', tabela: { linhas: [['A'], ['B']] } }),
+  ], estilo: { id: 'tg-ita', versao: 1 } }, blocks, { composicao: 'uma-coluna' });
+  const especiais = r.paginas.map((pagina) => pagina.paginaEspecial).filter(Boolean);
+  assert.equal(especiais.length, 13, '11 folhas base, mais as listas reais de figuras e tabelas');
+  assert.equal(especiais[0].id, 'capa');
+  assert.equal(r.paginas[0].folioSimples, '', 'a capa não mostra fólio');
+  assert.equal(r.paginas[1].folioSimples, '', 'folha de rosto não exibe fólio');
+  assert.equal(r.paginas[2].folioSimples, '', 'verso da folha de rosto não exibe fólio');
+  assert.equal(r.paginas[3].folioSimples, 'iv');
+  assert.equal(r.paginas[7].folioSimples, 'viii', 'folha em branco mantém o fólio do modelo');
+  assert.ok(especiais.some((pagina) => pagina.id === 'lista-figuras'));
+  assert.ok(especiais.some((pagina) => pagina.id === 'lista-tabelas'));
+  assert.match(especiais.find((pagina) => pagina.id === 'lista-figuras').html, /data-ref-page="f1">14</);
+  assert.match(especiais.find((pagina) => pagina.id === 'lista-tabelas').html, /data-ref-page="t1">14</);
+  assert.match(especiais.find((pagina) => pagina.id === 'sumario').html, /data-ref-page="cap-ita">14</,
+    'capítulo entra no sumário com a página do cabeçalho');
+  assert.ok(r.paginas.some((pagina) => idsDosItens(pagina.texto).includes('f1')));
+  const artbook = paginar({ literal: false, nocite: false, estilo: { id: 'artbook', versao: 1 }, blocks: [
+    bloco('pre', 'pretextuais-ita', structuredClone(defaultsPretextuaisIta)),
+    bloco('body', 'paragrafo', { texto: 'Corpo preservado.' }),
+  ] }, blocks);
+  assert.equal(artbook.paginas.some((pagina) => pagina.paginaEspecial), false,
+    'o atalho permanece invisível na apresentação Artbook');
+  instalarDomFalso(MEDIDAS_DO_LIVRO);
+});
+
+test('sumário TG ITA aponta para a página da bibliografia produzida', async () => {
+  const { defaultsPretextuaisIta } = await import('./perfis/pretextuais-ita.mjs');
+  const resultado = paginar({ estilo: { id: 'tg-ita', versao: 1 }, nocite: true, blocks: [
+    bloco('pre', 'pretextuais-ita', structuredClone(defaultsPretextuaisIta)),
+    bloco('cap', 'capitulo', { numero: '1', titulo: 'Introdução' }),
+    bloco('ref', 'referencia', { chave: 'silva2026', autor: 'SILVA, Ana', titulo: 'Obra consultada', ano: '2026' }),
+  ] }, blocks, { composicao: 'uma-coluna' });
+  const bibliografia = resultado.paginas.find((pagina) => pagina.capituloId === '__referencias');
+  const sumario = resultado.paginas.find((pagina) => pagina.paginaEspecial?.id === 'sumario');
+  assert.ok(bibliografia, 'bibliografia foi produzida');
+  assert.ok(sumario.paginaEspecial.html.includes(`data-ref-page="__referencias">${bibliografia.numero}</b>`));
+});
+
 // --- utilidades ------------------------------------------------------------
 
 const bloco = (id, tipo, dados, coluna) => ({ id, tipo, dados, ...(coluna ? { coluna } : {}) });

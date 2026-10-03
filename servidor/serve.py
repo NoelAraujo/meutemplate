@@ -19,7 +19,7 @@ Uso:
 """
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 import mimetypes
 import glob
 import hashlib
@@ -33,6 +33,11 @@ import unicodedata
 import zipfile
 import shutil
 import subprocess
+
+try:
+    from .projeto_ndjson import decodificar as decodificar_projeto_ndjson
+except ImportError:  # execução direta: python3 servidor/serve.py
+    from projeto_ndjson import decodificar as decodificar_projeto_ndjson
 
 LIMITE_IMAGEM = 40 * 1024 * 1024
 
@@ -121,9 +126,9 @@ def todas_imagens_em_uso():
     usadas = set()
     if DIRETORIO_PROJETOS.is_dir():
         for entrada in DIRETORIO_PROJETOS.iterdir():
-            if entrada.is_dir() and (entrada / 'projeto.json').is_file():
+            if entrada.is_dir() and (entrada / 'projeto.ndjson').is_file():
                 try:
-                    conteudo = json.loads((entrada / 'projeto.json').read_text(encoding='utf-8'))
+                    conteudo = decodificar_projeto_ndjson((entrada / 'projeto.ndjson').read_bytes())
                     usadas.update(imagens_usadas(conteudo))
                 except Exception:
                     pass
@@ -261,6 +266,16 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(corpo)
 
+    def responder_ndjson(self, codigo, conteudo, cabecalhos=None):
+        corpo = conteudo.encode('utf-8') if isinstance(conteudo, str) else conteudo
+        self.send_response(codigo)
+        self.send_header('Content-Type', 'application/x-ndjson; charset=utf-8')
+        self.send_header('Content-Length', str(len(corpo)))
+        for nome, valor in (cabecalhos or {}).items():
+            self.send_header(nome, valor)
+        self.end_headers()
+        self.wfile.write(corpo)
+
     def _caminho_projeto_seguro(self, id_projeto):
         """Verifica se o caminho do projeto é seguro (não sai de projetos/)."""
         if not id_projeto or id_projeto.startswith('.'):
@@ -288,13 +303,14 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
         return None
 
     @staticmethod
-    def _gravar_json_atomico(destino, dados):
+    def _gravar_ndjson_atomico(destino, texto):
         """Arquivo temporário na mesma pasta + os.replace: nunca meio-gravado."""
-        with tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=destino.parent,
+        bruto = texto.encode('utf-8') if isinstance(texto, str) else texto
+        with tempfile.NamedTemporaryFile('wb', dir=destino.parent,
                                          suffix='.tmp', delete=False) as arquivo:
             temporario = Path(arquivo.name)
             try:
-                json.dump(dados, arquivo, indent=2, ensure_ascii=False)
+                arquivo.write(bruto)
                 # NamedTemporaryFile nasce 0600; o projeto é um arquivo comum.
                 os.chmod(arquivo.name, 0o644)
             except BaseException:
@@ -303,7 +319,7 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
         os.replace(temporario, destino)
 
     def _ler_projeto(self, caminho):
-        """Lê projeto.json de forma segura."""
+        """Lê projeto.ndjson de forma segura."""
         lido = self._ler_projeto_com_revisao(caminho)
         return lido[0] if lido else None
 
@@ -312,9 +328,9 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
         """(projeto, revisão) ou None. A revisão é o hash dos bytes em disco:
         muda sempre que o arquivo muda, inclusive por fora do editor."""
         try:
-            bruto = (caminho / 'projeto.json').read_bytes()
-            projeto = json.loads(bruto)
-        except (OSError, ValueError):
+            bruto = (caminho / 'projeto.ndjson').read_bytes()
+            projeto = decodificar_projeto_ndjson(bruto)
+        except (OSError, ValueError, UnicodeDecodeError):
             return None
         if not isinstance(projeto, dict):
             return None
@@ -331,6 +347,16 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
         try:
             return json.loads(self.rfile.read(int(self.headers.get('Content-Length', '0'))))
         except ValueError:
+            return None
+
+    def _ler_corpo_projeto_ndjson(self):
+        """Corpo NDJSON do projeto; JSON antigo não faz parte do protocolo."""
+        if not (self.headers.get('Content-Type') or '').startswith('application/x-ndjson'):
+            return None
+        try:
+            bruto = self.rfile.read(int(self.headers.get('Content-Length', '0')))
+            return bruto, decodificar_projeto_ndjson(bruto)
+        except (ValueError, UnicodeDecodeError):
             return None
 
     @staticmethod
@@ -369,7 +395,7 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
                                 projetos.append({
                                     'id': entrada.name,
                                     'nome': entrada.name,
-                                    'modificado': (caminho_proj / 'projeto.json').stat().st_mtime,
+                                    'modificado': (caminho_proj / 'projeto.ndjson').stat().st_mtime,
                                     'versao': projeto.get('versao', 1),
                                     'blocos': len(blocos) if isinstance(blocos, list) else 0,
                                 })
@@ -389,7 +415,8 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
                     trazer_imagens(caminho_proj, projeto)
                 except OSError:
                     pass  # abrir não pode falhar por isso; a imagem segue servida de onde está
-                self.responder_json(200, projeto, {'ETag': f'"{revisao}"'})
+                self.responder_ndjson(200, (caminho_proj / 'projeto.ndjson').read_bytes(),
+                                      {'ETag': f'"{revisao}"'})
                 return
             self.responder_json(404, {'erro': 'Projeto não encontrado'})
             return
@@ -455,21 +482,18 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
         self.responder_json(201, {'url': 'imagens/' + nome})
 
     def _criar_projeto(self):
-        dados = self._ler_corpo_json()
-        if not isinstance(dados, dict):
-            self.responder_json(400, {'erro': 'Pedido inválido.'})
+        pedido = self._ler_corpo_projeto_ndjson()
+        if not pedido:
+            self.responder_json(400, {'erro': 'Envie o projeto no formato NDJSON.'})
             return
-        id_projeto = self._id_de_nome(dados.get('nome', ''))
+        bruto, conteudo = pedido
+        nome = parse_qs(urlsplit(self.path).query).get('nome', [''])[0]
+        id_projeto = self._id_de_nome(nome)
         caminho_proj = self._caminho_projeto_seguro(id_projeto)
         if not caminho_proj:
             self.responder_json(400, {'erro': 'Use ao menos uma letra ou número no nome.'})
             return
-        # Conteúdo inicial opcional: "salvar como" grava o documento atual numa
-        # ida só, sem um projeto vazio no meio do caminho.
-        conteudo = dados.get('projeto')
-        if conteudo is None:
-            conteudo = {'versao': 2, 'literal': False, 'nocite': False, 'blocks': []}
-        elif not (isinstance(conteudo, dict) and isinstance(conteudo.get('blocks'), list)):
+        if not isinstance(conteudo.get('blocks'), list):
             self.responder_json(400, {'erro': 'Conteúdo do projeto inválido.'})
             return
         try:
@@ -481,7 +505,7 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
         except OSError as e:
             self.responder_json(500, {'erro': f'Erro ao criar a pasta do projeto: {e}'})
             return
-        self._gravar_json_atomico(caminho_proj / 'projeto.json', conteudo)
+        self._gravar_ndjson_atomico(caminho_proj / 'projeto.ndjson', bruto)
         faltando = trazer_imagens(caminho_proj, conteudo)
         _, revisao = self._ler_projeto_com_revisao(caminho_proj)
         self.responder_json(201, {'id': id_projeto, 'revisao': revisao, 'imagensFaltando': faltando})
@@ -618,8 +642,12 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
         if not caminho_proj or not caminho_proj.is_dir():
             self.responder_json(404, {'erro': 'Projeto não encontrado'})
             return
-        dados = self._ler_corpo_json()
-        if not (isinstance(dados, dict) and isinstance(dados.get('blocks'), list)):
+        pedido = self._ler_corpo_projeto_ndjson()
+        if not pedido:
+            self.responder_json(400, {'erro': 'Envie o projeto no formato NDJSON.'})
+            return
+        bruto, dados = pedido
+        if not isinstance(dados.get('blocks'), list):
             self.responder_json(400, {'erro': 'Conteúdo do projeto inválido.'})
             return
         # If-Match: o editor diz qual revisão ele abriu. Se o arquivo mudou
@@ -633,11 +661,11 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
             })
             return
         try:
-            caminho_arquivo = caminho_proj / 'projeto.json'
+            caminho_arquivo = caminho_proj / 'projeto.ndjson'
             # Uma cópia da versão anterior, para recuperar à mão se preciso.
             if caminho_arquivo.exists():
-                shutil.copy2(caminho_arquivo, caminho_proj / 'projeto.json.backup')
-            self._gravar_json_atomico(caminho_arquivo, dados)
+                shutil.copy2(caminho_arquivo, caminho_proj / 'projeto.ndjson.backup')
+            self._gravar_ndjson_atomico(caminho_arquivo, bruto)
             faltando = trazer_imagens(caminho_proj, dados)
         except OSError as e:
             self.responder_json(500, {'erro': f'Erro ao salvar projeto: {e}'})

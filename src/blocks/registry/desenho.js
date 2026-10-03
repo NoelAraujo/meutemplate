@@ -5,6 +5,20 @@ import { realcar } from './realce.js';
 
 export function legendaHTML({ bloco, ctx, rotulo, texto, campoLegenda = 'legenda', textoEditavel = true }) {
   const credito = creditoDe(bloco);
+  if (ctx.documento?.estilo?.id === 'tg-ita') {
+    // O modelo ITA coloca título e fonte depois da identificação. Produção
+    // própria não recebe autocitação, embora o campo continue editável.
+    const autoriaPropria = credito.toLocaleLowerCase('pt-BR') === 'autoria própria';
+    const creditoVisivel = credito && !autoriaPropria;
+    const creditoHTML = creditoVisivel
+      ? ` (${comMarcas({ texto: credito, ctx, bloco, campo: 'credito' })})` : '';
+    return '<figcaption class="legenda legenda-ita">'
+      + `<span class="rotulo">${rotulo}</span>`
+      + '<span class="travessao"> - </span>'
+      + `<span class="texto"${textoEditavel ? editavel(bloco, campoLegenda) : ''}>${texto}</span>`
+      + `<span class="credito"${editavel(bloco, 'credito')}>${creditoHTML}</span>`
+      + '</figcaption>';
+  }
   const parte = credito
     ? '<span class="travessao"> -- </span>'
       + `<span class="credito"${editavel(bloco, 'credito')}>${comMarcas({ texto: credito, ctx, bloco, campo: 'credito' })}</span>`

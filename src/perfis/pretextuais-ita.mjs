@@ -1,0 +1,179 @@
+import { normalizarFigura } from '../math/figuras.js';
+import { htmlFolhasIniciaisIta } from './pretextuais-ita-folhas.mjs';
+import { dividirListaIta } from './pretextuais-ita-listas.mjs';
+import { tituloDaFiguraComposta } from './figura-composta-ita.mjs';
+
+const texto = (valor) => String(valor ?? '').trim();
+const esc = (valor) => String(valor ?? '').replace(/[&<>\"]/g, (c) => (
+  { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]
+));
+
+function par(valor) { return esc(texto(valor)); }
+const linhaUnica = (valor) => String(valor ?? '').replace(/\s+/gu, ' ').trim();
+export function normalizarAutores(dados = {}) {
+  const origem = Array.isArray(dados) ? dados : Array.isArray(dados.autores)
+    ? dados.autores : [dados.autor, dados.autor2].filter((valor) => valor != null && String(valor).trim());
+  const autores = origem.slice(0, 5).map(linhaUnica);
+  return autores.length ? autores : [''];
+}
+export function adicionarAutor(autores) {
+  const lista = normalizarAutores(autores);
+  return lista.length >= 5 ? lista : [...lista, ''];
+}
+export function removerAutor(autores, indice) {
+  const lista = normalizarAutores(autores);
+  if (!Number.isInteger(indice) || indice < 0 || indice >= lista.length || lista.length <= 1) return lista;
+  return lista.filter((_, i) => i !== indice);
+}
+function editavel(id, campo, valor, placeholder = '', { unica = false, tag = 'span' } = {}) {
+  const classe = unica ? ' pretextual-uma-linha' : '';
+  const attrUnica = unica ? ' data-pretextual-uma-linha="true"' : '';
+  const vazio = !String(valor ?? '').trim();
+  const pendente = vazio ? ' data-pretextual-pendente="true"' : '';
+  const textoSeguro = esc(valor).replace(/\r?\n/gu, '<br>');
+  return `<${tag} class="pretextual-editavel${classe}" data-id="${esc(id)}" data-campo="${esc(campo)}" data-pretextual-direct="true"${attrUnica}${pendente} contenteditable="true" spellcheck="false"${vazio && placeholder ? ` data-placeholder="${esc(placeholder)}"` : ''}>${textoSeguro}</${tag}>`;
+}
+function autoresEditaveis(id, autores, { controles = false } = {}) {
+  const html = autores.map((autor, indice) => `<div class="pretextual-linha-autor">${editavel(id, `autores.${indice}`, autor, 'Nome completo do(a) autor(a)', { unica: true })}${controles && autores.length > 1 ? `<button type="button" data-pretextual-act="remover-autor" data-id="${esc(id)}" data-autor-indice="${indice}" aria-label="Remover aluno ${indice + 1}">×</button>` : ''}</div>`).join('');
+  return html + (controles ? `<button type="button" class="pretextual-adicionar-autor" data-pretextual-act="adicionar-autor" data-id="${esc(id)}"${autores.length >= 5 ? ' disabled' : ''}>Adicionar aluno (${autores.length}/5)</button>` : '');
+}
+function item(titulo, numero = '', referencia = '') {
+  const ref = referencia ? ` data-ref-id="${esc(referencia)}"` : '';
+  const alvo = referencia ? ` data-ref-page="${esc(referencia)}"` : '';
+  return `<li${ref}><span>${esc(titulo)}</span><i aria-hidden="true"></i><b${alvo}>${esc(numero)}</b></li>`;
+}
+function itemSumario(bloco, numero, titulo) {
+  const id = esc(bloco.id);
+  const classe = bloco.tipo === 'secao' ? 'sumario-secao' : 'sumario-capitulo';
+  const semNumero = numero ? '' : ' sumario-sem-numero';
+  return `<li class="${classe}${semNumero}" data-ref-id="${id}">`
+    + `<span class="sumario-numero">${esc(numero)}</span>`
+    + `<span class="sumario-titulo">${esc(titulo)}</span>`
+    + '<i aria-hidden="true"></i>'
+    + `<b data-ref-page="${id}"></b></li>`;
+}
+function linhas(textoMultilinha) {
+  return String(textoMultilinha ?? '').split(/\r?\n/u).map((linha) => linha.trim()).filter(Boolean);
+}
+function numeroSemTipo(valor, tipo, fallback) {
+  return String(valor || fallback).replace(new RegExp(`^${tipo}\\s+`, 'u'), '');
+}
+function emPagina(id, conteudo, classes = '') {
+  return {
+    id, html: conteudo,
+    paginaEspecial: { id, html: conteudo, classes, semFolio: ['capa', 'rosto', 'ficha'].includes(id) },
+  };
+}
+function paginasDeLista(id, titulo, entradas, classes = 'lista') {
+  return dividirListaIta({ entradas, titulo, classes }).map((grupo, i) => {
+    const indice = i + 1;
+    const continuacao = indice > 1 ? ' (continuação)' : '';
+    const sumarioContinua = classes === 'sumario' && indice > 1;
+    const cabecalho = sumarioContinua ? '' : `<h1>${esc(titulo + continuacao)}</h1>`;
+    return emPagina(indice === 1 ? id : `${id}-${indice}`,
+      `${cabecalho}<ul>${grupo.join('')}</ul>`,
+      sumarioContinua ? `${classes} sumario-continuacao` : classes);
+  });
+}
+
+/** Gera em cada composição as folhas iniciais usando os dados atuais do trabalho. */
+export function gerarPaginasPretextuaisIta({ id = '', blocks = [], dados = {}, numeros = new Map(), temReferencias = false } = {}) {
+  const autores = normalizarAutores(dados);
+  const ed = (campo, valor, placeholder, opcoes) => editavel(id, campo, valor, placeholder, opcoes);
+  const iniciais = htmlFolhasIniciaisIta({ autores, dados, ed,
+    autoresHTML: autoresEditaveis(id, autores),
+    autoresCapaHTML: autoresEditaveis(id, autores, { controles: true }) });
+  const paginas = [
+    emPagina('capa', iniciais.capa, `capa autores-${autores.length}`),
+    emPagina('rosto', iniciais.rosto, `rosto autores-${autores.length}`),
+    emPagina('ficha', iniciais.ficha, `ficha autores-${autores.length}`),
+    emPagina('aprovacao', iniciais.aprovacao, 'aprovacao'),
+    emPagina('dedicatoria', `<p>${ed('dedicatoria', dados.dedicatoria || '', 'Dedicatória — opcional', { tag: 'span' })}</p>`, 'dedicatoria'),
+    emPagina('agradecimentos', `<h1>Agradecimentos</h1><p>${ed('agradecimentos', dados.agradecimentos || '', 'Agradecimentos — escreva aqui o texto.')}</p>`, 'agradecimentos'),
+    emPagina('epigrafe', `<blockquote>${ed('epigrafe', dados.epigrafe || '', 'Epígrafe — opcional')}<cite>${ed('autorEpigrafe', dados.autorEpigrafe || '', 'Autor da citação', { unica: true })}</cite></blockquote>`, 'epigrafe'),
+    emPagina('folha-em-branco', '', 'folha-em-branco'),
+    emPagina('resumo', `<h1>Resumo</h1><p>${ed('resumo', dados.resumo || '', 'Escreva aqui o resumo do trabalho.')}</p><p><b>Palavras-chave:</b> ${ed('palavrasChave', dados.palavrasChave || '', 'palavra-chave 1. palavra-chave 2.')}</p>`, 'resumo'),
+    emPagina('abstract', `<h1>Abstract</h1><p>${ed('abstract', dados.abstract || '', 'Write the abstract here.')}</p><p><b>Keywords:</b> ${ed('keywords', dados.keywords || '', 'keyword 1. keyword 2.')}</p>`, 'abstract'),
+  ];
+
+  const figuras = [];
+  const tabelas = [];
+  for (const bloco of blocks) {
+    if (bloco.tipo === 'figura') {
+      const legenda = texto(bloco.dados?.legenda);
+      const imagem = texto(bloco.dados?.imagem);
+      const legendaDeExemplo = ['O que o desenho mostra.', 'O desenho à esquerda.'].includes(legenda);
+      if (imagem || (legenda && !legendaDeExemplo)) figuras.push(item(`Figura ${numeroSemTipo(numeros.get(bloco.id), 'Figura', figuras.length + 1)} - ${legenda || 'sem legenda'}`, '', bloco.id));
+    } else if (bloco.tipo === 'equacao' && normalizarFigura(bloco.dados?.figura)) {
+      figuras.push(item(`Figura ${numeroSemTipo(numeros.get(bloco.id), 'Figura', figuras.length + 1)} - ${texto(bloco.dados?.legenda) || 'gráfico da equação'}`, '', bloco.id));
+    } else if (bloco.tipo === 'tabela') {
+      const legenda = texto(bloco.dados?.legenda);
+      if (legenda) tabelas.push(item(`Tabela ${numeroSemTipo(numeros.get(bloco.id), 'Tabela', tabelas.length + 1)} - ${legenda}`, '', bloco.id));
+    } else if (bloco.tipo === 'prancha') {
+      if (numeros.has(bloco.id)) {
+        figuras.push(item(`${numeros.get(bloco.id)} - ${tituloDaFiguraComposta(bloco.dados) || 'sem legenda'}`, '', bloco.id));
+        continue;
+      }
+      for (const linha of bloco.dados?.linhas || []) {
+        const legenda = texto(linha.figura?.legendaFigura);
+        const imagem = texto(linha.figura?.imagem);
+        if (linha.figura && (imagem || (legenda && !['O desenho à esquerda.', 'O que o desenho mostra.'].includes(legenda)))) {
+          figuras.push(item(`Figura ${numeroSemTipo(numeros.get(`${bloco.id}:${linha.id}:figura`), 'Figura', figuras.length + 1)} - ${legenda || 'sem legenda'}`, '', bloco.id));
+        }
+      }
+    }
+  }
+  if (figuras.length) paginas.push(...paginasDeLista('lista-figuras', 'Lista de Figuras', figuras));
+  if (tabelas.length) paginas.push(...paginasDeLista('lista-tabelas', 'Lista de Tabelas', tabelas));
+
+  const siglas = linhas(dados.siglas).map((linha) => {
+    const [codigo, ...descricao] = linha.split(/[—–-]/u);
+    return `<li><b>${esc(codigo.trim())}</b><span>${esc(descricao.join('—').trim())}</span></li>`;
+  });
+  if (siglas.length) paginas.push(...paginasDeLista('lista-siglas', 'Lista de Abreviaturas e Siglas', siglas, 'lista siglas'));
+  const simbolos = linhas(dados.simbolos).map((linha) => {
+    const [codigo, ...descricao] = linha.split(/[—–-]/u);
+    return `<li><b>${esc(codigo.trim())}</b><span>${esc(descricao.join('—').trim())}</span></li>`;
+  });
+  if (simbolos.length) paginas.push(...paginasDeLista('lista-simbolos', 'Lista de Símbolos', simbolos, 'lista siglas simbolos'));
+
+  const sumario = blocks.filter((bloco) => ['capitulo', 'secao'].includes(bloco.tipo));
+  const entradasSumario = sumario.map((bloco) => {
+    const nome = texto(bloco.dados?.titulo) || 'Sem título';
+    const numero = numeros.get(bloco.id) || '';
+    return itemSumario(bloco, numero, nome);
+  });
+  if (temReferencias) entradasSumario.push(itemSumario({ id: '__referencias', tipo: 'referencia' }, '', 'Referências'));
+  const entradas = entradasSumario.length ? entradasSumario
+    : ['<li class="sumario-vazio"><span>O sumário será preenchido conforme você adicionar capítulos e seções.</span></li>'];
+  paginas.push(...paginasDeLista('sumario', 'Sumário', entradas, 'sumario'));
+  return paginas;
+}
+
+export function atualizarPaginasReferenciadas(paginas) {
+  const porBloco = new Map();
+  for (const pagina of paginas) {
+    if (pagina.capituloId && !porBloco.has(pagina.capituloId)) {
+      porBloco.set(pagina.capituloId, pagina.numero);
+    }
+    for (const coluna of [pagina.nota, pagina.texto]) {
+      for (const { f } of coluna?.itens || []) if (!porBloco.has(f.id)) porBloco.set(f.id, pagina.numero);
+    }
+    if (pagina.prancha?.origemId) porBloco.set(pagina.prancha.origemId, pagina.numero);
+  }
+  for (const pagina of paginas) {
+    if (!pagina.paginaEspecial) continue;
+    pagina.paginaEspecial.html = pagina.paginaEspecial.html.replace(
+      /<b data-ref-page="([^"]+)"><\/b>/gu,
+      (_marcacao, id) => `<b data-ref-page="${id}">${esc(porBloco.get(id) || '')}</b>`,
+    );
+  }
+  return porBloco;
+}
+
+export const defaultsPretextuaisIta = {
+  autores: [''], titulo: '', curso: '', ano: '', orientador: '', coorientador: '',
+  dataAprovacao: '',
+  dedicatoria: '', agradecimentos: '', epigrafe: '', autorEpigrafe: '', resumo: '',
+  palavrasChave: '', abstract: '', keywords: '', siglas: '', simbolos: '',
+};

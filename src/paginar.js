@@ -27,6 +27,9 @@ import { palavras, htmlDePalavras, analisar } from './inline.js';
 import { chavesCitadas, desambiguar, entradaABNT, chaveDeOrdem } from './bibliografia.js';
 import { CLASSE_CSS, COLUNA, MEDICAO, TIPO_BLOCO } from './constants.js';
 import { normalizarFigura } from './math/figuras.js';
+import { atualizarPaginasReferenciadas } from './perfis/pretextuais-ita.mjs';
+import { linhasComFigura } from './blocks/prancha.mjs';
+import { letraDaSubfigura } from './perfis/figura-composta-ita.mjs';
 
 const PX_POR_MM = MEDICAO.PX_POR_MM;
 
@@ -346,9 +349,12 @@ function numerarBlocos(doc) {
   // rótulo escrito pelo usuário -> { tipo, nome, numero }: é o que resolve
   // `\ref{fig:x}` no texto e o `\label{}` do .tex exportado.
   const rotulos = new Map();
-  // Contadores por espécie. Só `secao` reinicia (a cada capítulo); os outros
-  // correm pelo documento inteiro, como no LaTeX.
+  // No Artbook, flutuantes e equações correm pelo documento inteiro. O perfil
+  // TG ITA também mantém a contagem de programas global, mas reinicia figuras,
+  // tabelas e equações em cada capítulo, como o exemplo 4.1 do modelo.
   const contagem = { capitulo: 0, secao: 0, figura: 0, programa: 0, equacao: 0, tabela: 0 };
+  const tgIta = doc.estilo?.id === 'tg-ita';
+  const contagemPorCapitulo = { figura: 0, equacao: 0, tabela: 0 };
 
   /** Etiqueta escrita pelo usuário -> o que o `\ref{}` resolve. */
   const registrarRotulo = (etiqueta, tipo, nome, numero, id) => {
@@ -375,6 +381,12 @@ function numerarBlocos(doc) {
     if (escrito) return escrito;
     return String(b.dados.numero || '').trim() || String(contagem.capitulo);
   };
+  const proximoNumero = (tipo) => {
+    contagem[tipo] += 1;
+    if (!tgIta) return String(contagem[tipo]);
+    contagemPorCapitulo[tipo] += 1;
+    return `${prefixoAtual()}.${contagemPorCapitulo[tipo]}`;
+  };
 
   /**
    * Como cada tipo NUMERADO se conta. Tipo fora desta tabela não é numerado —
@@ -386,6 +398,11 @@ function numerarBlocos(doc) {
     capitulo(b) {
       contagem.capitulo += 1;
       contagem.secao = 0;
+      if (tgIta) {
+        contagemPorCapitulo.figura = 0;
+        contagemPorCapitulo.equacao = 0;
+        contagemPorCapitulo.tabela = 0;
+      }
       prefixo.set(b.id, prefixoDoCapitulo(b));
       numeros.set(b.id, b.dados.numero || String(contagem.capitulo));
     },
@@ -394,24 +411,40 @@ function numerarBlocos(doc) {
       numeros.set(b.id, `${prefixoAtual()}.${contagem.secao}`);
     },
     figura(b) {
-      contagem.figura += 1;
-      numeros.set(b.id, `Figura ${contagem.figura}`);
-      registrarRotulo(b.dados.etiqueta, 'figura', 'Figura', String(contagem.figura), b.id);
+      const numero = proximoNumero('figura');
+      numeros.set(b.id, `Figura ${numero}`);
+      registrarRotulo(b.dados.etiqueta, 'figura', 'Figura', numero, b.id);
     },
     codigo(b) {
       contagem.programa += 1;
       numeros.set(b.id, `Programa ${contagem.programa}`);
     },
     prancha(b) {
+      if (tgIta) {
+        const figuras = linhasComFigura(b.dados);
+        if (figuras.length) {
+          const numero = proximoNumero('figura');
+          numeros.set(b.id, `Figura ${numero}`);
+          figuras.forEach((linha, i) => {
+            const parte = figuras.length > 1 ? `${numero}(${letraDaSubfigura(i)})` : numero;
+            numeros.set(`${b.id}:${linha.id}:figura`, `Figura ${parte}`);
+            registrarRotulo(linha.figura.etiqueta, 'figura', 'Figura', parte, b.id);
+          });
+        }
+        for (const linha of b.dados.linhas || []) {
+          if (linha.codigo) numeros.set(`${b.id}:${linha.id}:codigo`, `Programa ${++contagem.programa}`);
+        }
+        return;
+      }
       // A prancha não recebe número próprio: ela numera as figuras e os
       // programas que estão DENTRO dela, com chave composta. A etiqueta da
       // célula vira rótulo do documento, como a do bloco Figura.
       for (const linha of b.dados.linhas || []) {
         if (linha.figura) {
-          contagem.figura += 1;
-          numeros.set(`${b.id}:${linha.id}:figura`, `Figura ${contagem.figura}`);
+          const numero = proximoNumero('figura');
+          numeros.set(`${b.id}:${linha.id}:figura`, `Figura ${numero}`);
           registrarRotulo(linha.figura.etiqueta, 'figura', 'Figura',
-            String(contagem.figura), b.id);
+            numero, b.id);
         }
         if (linha.codigo) {
           contagem.programa += 1;
@@ -420,9 +453,9 @@ function numerarBlocos(doc) {
       }
     },
     tabela(b) {
-      contagem.tabela += 1;
-      numeros.set(b.id, `Tabela ${contagem.tabela}`);
-      registrarRotulo(b.dados.etiqueta, 'tabela', 'Tabela', String(contagem.tabela), b.id);
+      const numero = proximoNumero('tabela');
+      numeros.set(b.id, `Tabela ${numero}`);
+      registrarRotulo(b.dados.etiqueta, 'tabela', 'Tabela', numero, b.id);
     },
     equacao(b) {
       // Com figura, o bloco vira FIGURA na folha e entra na MESMA contagem das
@@ -430,19 +463,19 @@ function numerarBlocos(doc) {
       // N" da legenda bater com o resto do livro. O número da equação deixa de
       // existir aqui — a equação agora é a legenda, não um display numerado.
       if (normalizarFigura(b.dados.figura)) {
-        contagem.figura += 1;
-        numeros.set(b.id, `Figura ${contagem.figura}`);
-        registrarRotulo(b.dados.etiqueta, 'figura', 'Figura', String(contagem.figura), b.id);
+        const numero = proximoNumero('figura');
+        numeros.set(b.id, `Figura ${numero}`);
+        registrarRotulo(b.dados.etiqueta, 'figura', 'Figura', numero, b.id);
         return;
       }
-      // Equação só ganha número se for para ser citada: rótulo preenchido ou
-      // "numerada = sim". É o `equation` x `\[ \]` do LaTeX.
+      // No Artbook, equação só ganha número se for para ser citada: rótulo
+      // preenchido ou "numerada = sim". No TG ITA, todas são numeradas.
       const numerada = String(b.dados.numerada || 'nao') === 'sim'
         || String(b.dados.rotulo || '').trim() !== '';
-      if (!numerada) { numeros.set(b.id, ''); return; }
-      contagem.equacao += 1;
-      numeros.set(b.id, String(contagem.equacao));
-      registrarRotulo(b.dados.etiqueta, 'equacao', 'Equação', String(contagem.equacao), b.id);
+      if (!tgIta && !numerada) { numeros.set(b.id, ''); return; }
+      const numero = proximoNumero('equacao');
+      numeros.set(b.id, numero);
+      registrarRotulo(b.dados.etiqueta, 'equacao', 'Equação', numero, b.id);
     },
   };
 
@@ -478,7 +511,7 @@ function montarCitacoes(doc) {
  * Blocos -> capítulos, cada um com os dois maços de fatias (coluna de notas e
  * coluna de texto). A página de Referências entra como um capítulo a mais.
  */
-function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas, citacoes, rotulos }) {
+function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas, citacoes, rotulos, composicao }) {
   const capitulos = [];
   let atual = { cabecalho: null, nota: [], texto: [] };
   for (const b of doc.blocks) {
@@ -495,7 +528,7 @@ function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas, citac
     }
     const def = registry[b.tipo];
     if (!def) continue;
-    const col = b.coluna || def.colunaPadrao;
+    const col = composicao === 'uma-coluna' ? COLUNA.TEXTO : (b.coluna || def.colunaPadrao);
     const fatias = def.fatias(b, ctx);
     (col === COLUNA.NOTA ? atual.nota : atual.texto).push(...fatias);
   }
@@ -518,6 +551,7 @@ function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas, citac
     });
     capitulos.push({
       cabecalho: {
+        id: '__referencias',
         html: '<header class="capitulo capitulo-referencias">'
           + '<span class="tit">Referências</span></header>',
       },
@@ -591,6 +625,15 @@ function distribuirColuna({ fatias, largura, capPrimeira, M, registry, avisos })
     while (i < fatias.length) {
       const f = fatias[i];
 
+      // As folhas pré-textuais são páginas inteiras do modelo institucional:
+      // fecham o fluxo anterior e entram sem ocupar a mancha de texto.
+      if (f.paginaEspecial) {
+        if (pag.itens.length || pag.notas.length) break;
+        pag.paginaEspecial = f.paginaEspecial;
+        i += 1;
+        break;
+      }
+
       // Prancha: não ocupa coluna nenhuma. Ela fecha a página corrente e sai
       // como folha inteira logo depois — como a fila de pranchas do .cls.
       if (f.prancha) {
@@ -661,7 +704,7 @@ function distribuirColuna({ fatias, largura, capPrimeira, M, registry, avisos })
       break;                // fecha a página e continua na próxima
     }
 
-    if (!pag.itens.length && !pag.pranchaDepois && i < fatias.length) break;  // segurança
+    if (!pag.itens.length && !pag.pranchaDepois && !pag.paginaEspecial && i < fatias.length) break;  // segurança
     // Página vazia entre DUAS pranchas seguidas não existe: no .cls as duas saem
     // coladas. A figura na dobra depende disso — as duas metades têm de ficar
     // vizinhas, e a coluna de notas atravessa as duas.
@@ -681,7 +724,7 @@ function distribuirColuna({ fatias, largura, capPrimeira, M, registry, avisos })
  * Junta as duas colunas de cada capítulo em folhas. É aqui que a prancha vira
  * folha inteira e que a página vazia de abertura é descartada.
  */
-function montarPaginas({ capitulos, M, registry, avisos }) {
+function montarPaginas({ capitulos, M, registry, avisos, composicao = 'duas-colunas' }) {
   const paginas = [];
 
   for (const cap of capitulos) {
@@ -695,15 +738,24 @@ function montarPaginas({ capitulos, M, registry, avisos }) {
     }
     const capPrimeira = M.manchaH - alturaCabecalho;
 
-    const colunas = {
-      nota: distribuirColuna({ fatias: cap.nota, largura: M.colNota, capPrimeira, M, registry, avisos }),
-      texto: distribuirColuna({ fatias: cap.texto, largura: M.colTexto, capPrimeira, M, registry, avisos }),
-    };
+    const colunas = composicao === 'uma-coluna'
+      ? {
+        nota: [{ itens: [], rodape: [], notas: [], usado: 0 }],
+        texto: distribuirColuna({ fatias: cap.texto, largura: M.manchaW, capPrimeira, M, registry, avisos }),
+      }
+      : {
+        nota: distribuirColuna({ fatias: cap.nota, largura: M.colNota, capPrimeira, M, registry, avisos }),
+        texto: distribuirColuna({ fatias: cap.texto, largura: M.colTexto, capPrimeira, M, registry, avisos }),
+      };
     // A prancha ocupa a folha inteira: a coluna de notas NÃO gasta uma página
     // nela — o conteúdo dela atravessa a prancha e continua depois.
     let iNota = 0;
     let primeira = true;
     for (const tp of colunas.texto) {
+      if (tp.paginaEspecial) {
+        paginas.push({ paginaEspecial: tp.paginaEspecial, nota: { itens: [], rodape: [] }, texto: { itens: [], rodape: [] } });
+        continue;
+      }
       if (tp.prancha) {
         // A figura na dobra é UMA imagem partida entre as duas páginas do par:
         // a ímpar recebe a metade esquerda e a par a direita. Se a primeira
@@ -762,10 +814,23 @@ function montarPaginas({ capitulos, M, registry, avisos }) {
  */
 function numerarFolios(paginas) {
   const total = paginas.length;
+  const romano = (valor) => {
+    const pares = [[1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']];
+    let n = valor;
+    let resultado = '';
+    for (const [valorSimbolo, simbolo] of pares) while (n >= valorSimbolo) { resultado += simbolo; n -= valorSimbolo; }
+    return resultado;
+  };
   paginas.forEach((p, idx) => {
     const n = idx + 1;
     p.numero = n;
     p.paridade = n % 2 === 0 ? 'par' : 'impar';
+    if (p.paginaEspecial) {
+      if (p.paginaEspecial.semFolio) { p.folio = ''; p.folioSimples = ''; return; }
+      p.folio = romano(n);
+      p.folioSimples = p.folio;
+      return;
+    }
     // A página pode já ter sido marcada como sem fólio (prancha escura, que usa
     // \thispagestyle{empty}): aí ela não leva régua nem número.
     if (p.semFolio) { p.folio = ''; p.folioSimples = ''; return; }
@@ -783,7 +848,7 @@ function numerarFolios(paginas) {
  * @param {object} registry  catálogo de blocos
  * @returns {{paginas:Array, avisos:string[]}}
  */
-export function paginar(doc, registry) {
+export function paginar(doc, registry, { composicao = 'duas-colunas' } = {}) {
   const M = medidas();
   const avisos = [];
   const contadorNotas = { prox: 1 };
@@ -791,12 +856,13 @@ export function paginar(doc, registry) {
   const { numeros, rotulos } = numerarBlocos(doc);
   const { refsCitadas, citacoes } = montarCitacoes(doc);
   // `literal` vale para todo o documento: é o botão "texto literal" do editor.
-  const ctx = { numeros, contadorNotas, literal: !!doc.literal, citacoes, rotulos };
+  const ctx = { numeros, contadorNotas, literal: !!doc.literal, citacoes, rotulos, documento: doc, refsCitadas };
   const capitulos = montarCapitulos({
-    doc, registry, ctx, contadorNotas, refsCitadas, citacoes, rotulos,
+    doc, registry, ctx, contadorNotas, refsCitadas, citacoes, rotulos, composicao,
   });
-  const paginas = montarPaginas({ capitulos, M, registry, avisos });
+  const paginas = montarPaginas({ capitulos, M, registry, avisos, composicao });
   numerarFolios(paginas);
+  atualizarPaginasReferenciadas(paginas);
 
   return { paginas, avisos, numeros, rotulos, citacoes };
 }

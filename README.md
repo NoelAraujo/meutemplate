@@ -18,6 +18,64 @@ e `overleaf-workshop.ignore-patterns`). Nada daqui sobe.
 ./web/abrir.sh --sem-abrir  # só sobe; imprime o endereço
 ```
 
+## Apresentação das páginas
+
+O seletor **Formatação** troca a visualização entre **Artbook** e **TG ITA**.
+Projetos antigos abrem em Artbook; a opção escolhida é salva com o projeto e
+pode ser desfeita/refeita. TG ITA usa A4 e composição de texto em uma coluna.
+Seu catálogo e a base CSS para perfis institucionais ficam em
+`src/perfis/documento.mjs` e `css/academico.css`; para incluir outra instituição,
+adicione um perfil ao catálogo e um CSS próprio em `css/`.
+
+Essa troca muda a apresentação no editor e a impressão do navegador. A
+exportação do pacote LaTeX continua seguindo o formato Artbook nesta etapa.
+
+No perfil TG ITA, figuras, tabelas e equações seguem a seção 4.4 do
+`mockup-tcc/Trabalhos_de_graduacao/4.Modelo_TG.pdf`: figuras recebem
+identificação e título abaixo da imagem; tabelas recebem identificação e título
+acima da grade. Figuras e dados de tabelas podem informar a fonte na legenda;
+o crédito padrão de produção própria não é impresso. Figuras, tabelas e
+equações são numeradas por capítulo (`4.1`, por exemplo), e todas as equações
+exibem o número entre parênteses alinhado à direita.
+
+Ao trocar Artbook por TG ITA, as pranchas passam a figuras compostas no fluxo
+do texto: todas as imagens recebem identificação `(a)`, `(b)`, etc., com suas
+descrições e fontes na legenda abaixo. A composição recebe um único número
+de figura e uma única entrada na lista de figuras; etiquetas das partes
+resolvem, por exemplo, `4.1(a)`. Códigos entram como programas no fluxo, inclusive
+os que estavam ocultos em modelos de grade, mosaico ou dobra. As imagens são
+exibidas inteiras, sem sangria nem recorte; composições grandes continuam na
+página seguinte com a mesma numeração. O título da composição e as descrições
+das partes continuam editáveis. TG ITA não oferece modelos de prancha na paleta
+ou no inspetor; voltar para Artbook restaura a disposição original.
+
+A [NBR 14724:2024, seção 5.8](https://www.ccs.ufpb.br/coordfarm/wp-content/uploads/sites/21/sites/454/2026/03/ABNT_NBR_14724_2024-1.pdf)
+orienta a identificação e as informações explicativas das ilustrações, mas não
+define nessa seção a sequência `(a)`, `(b)` para subfiguras. Adotamos essa
+convenção para identificar as partes e explicá-las na legenda, conforme a
+orientação do [guia da FMUSP, seção 7.3](https://fm.usp.br/biblioteca/conteudo/biblioteca_244_manual_completo_2012.pdf).
+A posição abaixo e a dispensa de autocitação seguem a seção 4.4 do modelo
+TG ITA local, que registra sua diferença em relação à ABNT atual.
+
+No perfil TG ITA, a aba **Inserir** oferece **Inserir páginas pré-textuais**.
+O atalho cria capa, folha de rosto, CIP, aprovação, dedicatória, agradecimentos,
+epígrafe, resumos e sumário; os dados editáveis ficam no inspetor. Lista de
+figuras e lista de tabelas aparecem automaticamente quando há blocos desse tipo,
+e acompanham suas legendas e páginas. Siglas são opcionais: preencha uma por
+linha como `ITA — Instituto Tecnológico de Aeronáutica`.
+
+A composição das folhas iniciais usa as medidas do modelo registradas em
+`mockup-tcc/skill.md`. O sumário inclui capítulos, seções e as referências que
+forem impressas, com pontilhado e páginas calculadas pelo paginador. Listas e
+sumário continuam em outra folha quando suas entradas ultrapassam a área útil,
+inclusive quando títulos longos quebram em várias linhas.
+
+No inspetor das páginas pré-textuais, **Gerar Abstract a partir do Resumo** usa
+Transformers.js e o modelo Opus-MT para traduzir no navegador. A biblioteca e os
+pesos são baixados sob demanda e ficam no cache do navegador; o texto do trabalho
+não é enviado a um serviço de tradução. A ação só preenche um Abstract vazio e
+mantém o campo intacto se o Resumo mudar durante a tradução.
+
 O `abrir.sh` espera o servidor responder 200 **e** a rota das fontes responder
 200 antes de abrir a página (abrir antes disso mostra a folha em Arial e parece
 defeito de CSS). Se a porta já estiver ocupada, quem a ocupa é encerrado e o
@@ -120,7 +178,7 @@ web/
 ├── testes/         verificação de ponta a ponta e comparação com o PDF
 ├── docs/           checklists e guias
 ├── vendor/         bibliotecas de terceiros, sem alteração
-└── projetos/       os projetos salvos: projetos/<nome>/projeto.json + imagens/
+└── projetos/       os projetos salvos: projetos/<nome>/projeto.ndjson + imagens/
 ```
 
 A página fica na raiz porque é a URL `/` do servidor; `vendor/` e `projetos/`
@@ -150,7 +208,8 @@ o que roda o editor inteiro.
 | `src/ui/figura-export.mjs` | Gera o PNG de cada figura de equação (300 dpi) e o sobe antes de exportar o `.tex` |
 | `src/bibliografia.js` | Citação autor-data (NBR 10520), entrada ABNT (NBR 6023) e o `.bib` |
 | `src/exportar.js` | Geração do `.tex` e do `.bib` (botões ".tex", ".bib" e o pacote LaTeX) |
-| `src/projeto.mjs` | Formato do `projeto.json`: serializar, validar, migrar, abrir |
+| `src/projeto.mjs` | Formato do `projeto.ndjson`: serializar, validar, migrar, abrir |
+| `servidor/projeto_ndjson.py` | Codec NDJSON usado pelo servidor para indexar projetos e localizar imagens |
 | `src/exemplo.js` | A Aula 01 transcrita, para comparar com o `main.pdf` |
 | `src/esc.js` | Escapar texto para HTML |
 | `src/bancada.mjs` | Estado da bancada (tema e painel), **puro**: sem DOM, sem `localStorage` |
@@ -271,7 +330,7 @@ selecionado — que era o defeito da primeira versão.
 ### A bancada: tema e painel recolhível
 
 Duas coisas da bancada que são escolha do usuário, não do livro — por isso não
-entram no `projeto.json` (ver `PERSISTENCIA-CHECKLIST.md`). Moram na chave
+entram no `projeto.ndjson` (ver `PERSISTENCIA-CHECKLIST.md`). Moram na chave
 `artbook-bancada-v1` do `localStorage` e viram dois atributos no `<html>`:
 
 | Atributo | Valores | Quem lê |
@@ -389,7 +448,7 @@ widget flutuante (`▲ pág. X de Y ▼`, à direita embaixo).
 | Quando grava | a cada troca de página (rolagem, `▲`/`▼`, salto pelo número) e 250 ms depois do último scroll |
 | Quando restaura | a cada desenho do boot, **até o leitor mexer** (rolar, clicar, digitar) |
 
-A posição é do **leitor**, não do livro: mora fora do `projeto.json`, como as
+A posição é do **leitor**, não do livro: mora fora do `projeto.ndjson`, como as
 escolhas da bancada. O restauro é reaplicado enquanto o leitor não toma a frente
 porque o boot redesenha e cada desenho troca os nós — restaurar uma vez só
 deixaria a página certa por acaso. Documento que encolheu cai na última folha, e
@@ -474,6 +533,15 @@ exportado leva o comando LaTeX correspondente, não os asteriscos.
 
 O texto é editado **na folha**, não em campos laterais. Clique em qualquer
 trecho e digite.
+
+### Arquivo do projeto
+
+Os projetos são salvos como `projeto.ndjson`: a primeira linha guarda versão,
+opções e metadados; cada linha seguinte é um bloco. As chaves externas são
+curtas (`i` = id, `T` = tipo, `d` = dados, `C` = coluna), enquanto os campos
+dentro de `d` mantêm seus nomes completos. O arquivo pode ser aberto e editado
+como texto, uma linha por vez. O leitor espera esse formato e não abre os
+antigos `projeto.json`.
 
 | Ação | Como |
 |---|---|
@@ -1063,9 +1131,9 @@ Três coisas que valem saber, e que vêm do comportamento do nuwell:
   faixas em todos os tipos e reprova o desenho que não começa junto do topo.
 
 O que o documento guarda é **só o que você mudou** — uma figura no padrão não
-ocupa espaço no `projeto.json`, e um padrão melhor pode chegar depois a quem
+ocupa espaço no `projeto.ndjson`, e um padrão melhor pode chegar depois a quem
 nunca mexeu naquele campo. O que não é oferecido para o tipo é descartado ao
-carregar, então um `.json` editado à mão não deixa a figura torta. A etiqueta do bloco passa
+carregar, então um NDJSON editado à mão não deixa a figura torta. A etiqueta do bloco passa
 a valer como etiqueta de **figura** enquanto houver figura (é o que o `\ref` no
 texto mostra), embora o `.tex` continue saindo com a equação — a nota abaixo
 explica essa assimetria.

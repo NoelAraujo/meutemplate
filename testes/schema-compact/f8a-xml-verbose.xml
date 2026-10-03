@@ -1,0 +1,113 @@
+<projeto>
+<versao>2</versao>
+<literal>false</literal>
+<nocite>false</nocite>
+<blocos>
+<bloco>
+<id>brxwo8d2c</id>
+<tipo>capitulo</tipo>
+<dados>
+<numero>40</numero>
+<prefixo />
+<titulo>Novo capítulo</titulo>
+</dados>
+</bloco>
+<bloco>
+<id>bpzbah1z4</id>
+<tipo>secao</tipo>
+<dados>
+<titulo>Nova seção</titulo>
+</dados>
+</bloco>
+<bloco>
+<id>bjncy123p</id>
+<tipo>paragrafo</tipo>
+<dados>
+<texto>Escreva aqui. Uma linha em branco começa outro parágrafo.</texto>
+</dados>
+</bloco>
+<bloco>
+<id>b5p19hcb0</id>
+<tipo>equacao</tipo>
+<dados>
+<latex>y' = \sin(t) - 0.3y</latex>
+<numerada>nao</numerada>
+<etiqueta />
+<figura>
+<tipo>ode_1st</tipo>
+<altura>70</altura>
+<opcoes>
+<showLegend>false</showLegend>
+<windowYMin>0</windowYMin>
+<windowYMax>3</windowYMax>
+</opcoes>
+</figura>
+</dados>
+</bloco>
+<bloco>
+<id>b39d7ey60</id>
+<tipo>equacao</tipo>
+<dados>
+<latex>\int x^3 - 2x + 1 dx</latex>
+<numerada>nao</numerada>
+<etiqueta />
+<figura>
+<tipo>indefinite_integral</tipo>
+<altura>60</altura>
+<opcoes>
+<showLegend>false</showLegend>
+</opcoes>
+</figura>
+</dados>
+</bloco>
+<bloco>
+<id>bgl6e9bue</id>
+<tipo>referencia</tipo>
+<dados>
+<chave>chave2026</chave>
+<autor>SOBRENOME, Nome</autor>
+<titulo>Título da obra</titulo>
+<ano>2026</ano>
+<detalhes>Local: Editora.</detalhes>
+</dados>
+</bloco>
+<bloco>
+<id>b16flzp8p</id>
+<tipo>prancha</tipo>
+<dados>
+<tema>escuro</tema>
+<mostrarTitulo>false</mostrarTitulo>
+<numero />
+<titulo />
+<linhas>
+<bloco>
+<id>l0</id>
+<figura>
+<imagem />
+<figuraLargura>1</figuraLargura>
+<legendaFigura>O desenho à esquerda.</legendaFigura>
+<credito>Autoria Própria</credito>
+<etiqueta />
+</figura>
+<codigo>
+<linguagem>Julia</linguagem>
+<codigo>function curva(x)
+    return sin(x) / (1 + x^2)
+end</codigo>
+<creditoPrograma>Autoria Própria</creditoPrograma>
+</codigo>
+</bloco>
+</linhas>
+</dados>
+</bloco>
+<bloco>
+<id>bsbsh5wxw</id>
+<tipo>capitulo</tipo>
+<dados>
+<numero />
+<prefixo />
+<titulo>Novo capítulo</titulo>
+</dados>
+</bloco>
+</blocos>
+</projeto>

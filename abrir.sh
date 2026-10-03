@@ -24,8 +24,10 @@ AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RAIZ="$(cd "$AQUI/.." && pwd)"
 SERVE="$AQUI/servidor/serve.py"
 FONTE="fonts/texgyreheros-regular.otf"
+SINALIZADOR="$AQUI/servidor/cola/sinalizador.mjs"
 
 PORTA=8765
+PORTA_SINALIZADOR="${SINALIZADOR_PORTA:-8766}"
 ABRIR=1
 
 # --- argumentos ------------------------------------------------------------
@@ -91,11 +93,14 @@ fi
 
 URL="http://127.0.0.1:$PORTA/"
 PID=""
+PID_SINALIZADOR=""
 limpar() {
-    if [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null; then
-        kill "$PID" 2>/dev/null
-        wait "$PID" 2>/dev/null
-    fi
+    for processo in "$PID" "$PID_SINALIZADOR"; do
+        if [ -n "$processo" ] && kill -0 "$processo" 2>/dev/null; then
+            kill "$processo" 2>/dev/null
+            wait "$processo" 2>/dev/null
+        fi
+    done
 }
 # HUP também: fechar a janela do terminal manda SIGHUP, e sem isto o
 # servidor ficaria órfão segurando a porta.
@@ -120,6 +125,38 @@ if [ "$pronto" != "1" ]; then
     exit 1
 fi
 
+# O editor local usa um sinalizador WebSocket separado. Reaproveita um
+# sinalizador saudável já ativo; caso contrário, sobe um junto com o site.
+URL_SINALIZADOR="http://127.0.0.1:$PORTA_SINALIZADOR/health"
+if [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "$URL_SINALIZADOR")" = "200" ]; then
+    verde "abrir.sh: sinalizador local já ativo em 127.0.0.1:$PORTA_SINALIZADOR"
+else
+    if ! command -v node >/dev/null 2>&1; then
+        vermelho 'abrir.sh: Node.js é necessário para iniciar a colaboração local'
+        exit 1
+    fi
+    azul "abrir.sh: subindo o sinalizador local na porta $PORTA_SINALIZADOR"
+    node "$SINALIZADOR" "$PORTA_SINALIZADOR" >/dev/null 2>&1 &
+    PID_SINALIZADOR=$!
+    sinalizador_pronto=0
+    for _ in $(seq 1 25); do
+        if [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 1 "$URL_SINALIZADOR")" = "200" ]; then
+            sinalizador_pronto=1
+            break
+        fi
+        if ! kill -0 "$PID_SINALIZADOR" 2>/dev/null; then
+            vermelho "abrir.sh: o sinalizador encerrou ao subir na porta $PORTA_SINALIZADOR"
+            exit 1
+        fi
+        sleep 0.2
+    done
+    if [ "$sinalizador_pronto" != "1" ]; then
+        vermelho "abrir.sh: sinalizador não respondeu em $URL_SINALIZADOR"
+        exit 1
+    fi
+    verde "abrir.sh: sinalizador de colaboração ok em ws://127.0.0.1:$PORTA_SINALIZADOR"
+fi
+
 # Fontes: sem esta rota o @font-face falha e a folha sai em Arial.
 if url_ok "${URL}${FONTE}"; then
     verde "abrir.sh: servidor ok e fontes do livro ok"
@@ -138,5 +175,5 @@ else
     printf 'abrir.sh: %s\n' "$URL"
 fi
 
-printf '\033[34m%s\033[0m\n' "abrir.sh: Ctrl+C encerra o servidor"
+printf '\033[34m%s\033[0m\n' "abrir.sh: Ctrl+C encerra os servidores locais"
 wait "$PID"

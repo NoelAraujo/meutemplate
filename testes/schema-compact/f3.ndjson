@@ -1,0 +1,9 @@
+{"v":2,"l":false,"n":false}
+{"i":"brxwo8d2c","T":"c","d":{"numero":"40","prefixo":"","titulo":"Novo capítulo"}}
+{"i":"bpzbah1z4","T":"s","d":{"titulo":"Nova seção"}}
+{"i":"bjncy123p","T":"p","d":{"texto":"Escreva aqui. Uma linha em branco começa outro parágrafo."}}
+{"i":"b5p19hcb0","T":"e","d":{"latex":"y' = \\sin(t) - 0.3y","numerada":"nao","etiqueta":"","figura":{"tipo":"ode_1st","altura":70,"opcoes":{"showLegend":false,"windowYMin":"0","windowYMax":"3"}}}}
+{"i":"b39d7ey60","T":"e","d":{"latex":"\\int x^3 - 2x + 1 dx","numerada":"nao","etiqueta":"","figura":{"tipo":"indefinite_integral","altura":60,"opcoes":{"showLegend":false}}}}
+{"i":"bgl6e9bue","T":"r","d":{"chave":"chave2026","autor":"SOBRENOME, Nome","titulo":"Título da obra","ano":"2026","detalhes":"Local: Editora."}}
+{"i":"b16flzp8p","T":"P","d":{"tema":"escuro","mostrarTitulo":false,"numero":"","titulo":"","linhas":[{"id":"l0","figura":{"imagem":"","figuraLargura":"1","legendaFigura":"O desenho à esquerda.","credito":"Autoria Própria","etiqueta":""},"codigo":{"linguagem":"Julia","codigo":"function curva(x)\n    return sin(x) / (1 + x^2)\nend","creditoPrograma":"Autoria Própria"}}]}}
+{"i":"bsbsh5wxw","T":"c","d":{"numero":"","prefixo":"","titulo":"Novo capítulo"}}

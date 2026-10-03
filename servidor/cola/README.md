@@ -56,11 +56,13 @@ consequências já decididas no checklist:
 O servidor também não tem limite de conexões nem de tópicos. Para o protótipo em
 malha pequena, é aceitável; para produção, não.
 
-## O que ainda não está decidido
+## Uso local
 
-Se o `abrir.sh` passa a subir os dois processos (app e sinalização) ou se a
-sinalização continua sendo comando separado. Hoje é separado, de propósito: um
-sinalizador derrubado não deve impedir de abrir o editor local.
+`./abrir.sh` sobe o editor e o sinalizador local juntos, na porta 8766. Ao
+encerrar o script com Ctrl+C, os dois processos param. Se um sinalizador
+saudável já estiver ativo nessa porta, o script o reutiliza. Para subir apenas
+o sinalizador, ou escolher outra porta, use o comando independente acima; o
+editor aceita a URL correspondente no botão **Colaborar**.
 
 ## Testes
 

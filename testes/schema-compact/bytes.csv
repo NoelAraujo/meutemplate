@@ -1,0 +1,10 @@
+arquivo,descrição,bytes,vs original
+f1-min.json,JSON minificado,1396,-41.8%
+f2-shortkeys.json,Chaves/tipos 1 letra,1258,-47.6%
+f3.ndjson,JSON Lines (NDJSON),1253,-47.8%
+f4.csv,CSV,1372,-42.8%
+f5.msgpack,MessagePack,1087,-54.7%
+f6-template.json,Templates + diffs,1149,-52.1%
+f7.toon,TOON v1.0,1551,-35.3%
+f8a-xml-verbose.xml,XML verbose,1964,-18.1%
+f8b-xml-attrs.xml,XML com atributos,1859,-22.5%

@@ -1,22 +1,26 @@
-# Plano — estilos de documento e primeiro perfil TCC ABNT
+# Plano — estilos de documento e perfis institucionais
 
 > Data: 2026-10-02.
-> Status: planejamento; as interfaces e pastas propostas abaixo ainda não existem.
-> Escopo: permitir selecionar estilos de documento, preservar o Artbook atual e
-> implementar TCC ABNT como primeiro estilo adicional.
+> Status: seleção extensível implementada para Artbook e TG ITA; TG ITA já gera
+> folhas pré-textuais editáveis, sumário e listas condicionais no editor e na
+> impressão do navegador. A exportação acadêmica em LaTeX segue pendente.
+> Este documento começou como proposta para TCC ABNT; as seções seguintes são
+> requisitos e roteiro de evolução, salvo onde indicam explicitamente o que já existe.
 
 ## 1. Objetivo e limites
 
-O editor passa a oferecer um seletor de estilo do documento. Inicialmente haverá
-duas opções: **Artbook**, que reproduz o comportamento atual, e **TCC ABNT**, que
-apresenta o conteúdo como trabalho acadêmico e oferece sua estrutura específica.
+O editor oferece um seletor de apresentação do documento. As opções atuais são
+**Artbook**, que reproduz o comportamento existente, e **TG ITA**, baseado no
+modelo visual institucional registrado em `mockup-tcc/`. O catálogo aceita novos
+perfis e folhas CSS institucionais. A implementação atual troca a apresentação
+no editor e na impressão do navegador; a exportação LaTeX continua Artbook.
 
 O termo “estilo” na interface corresponde a um **perfil de documento** no código.
 Um perfil reúne aparência, composição de páginas e exportação. Apenas trocar CSS
 não atende ao caso: sair das duas colunas independentes do Artbook para o fluxo
 principal de um TCC exige mudar também a paginação e a organização do LaTeX.
 
-O objetivo imediato é manter dois perfis conhecidos e extensíveis. Um editor
+O objetivo é manter perfis conhecidos e extensíveis. Um editor
 visual de templates, upload de classes arbitrárias, execução de código da
 comunidade e catálogo público ficam para uma evolução posterior.
 

@@ -29,6 +29,13 @@
     <h1>artbook <small>· editor</small></h1>
     <span id="status" class="status status-carregando" role="status" aria-live="polite" title="Carregando módulos…">carregando</span>
     <span id="status-colaboracao" class="status-colaboracao" role="status" aria-live="polite" hidden></span>
+    <label class="grupo seletor-estilo" for="estilo-documento">
+      <span>Formatação</span>
+      <select id="estilo-documento" aria-label="Formatação do documento" title="Escolha a apresentação das páginas">
+        <option value="artbook">Artbook</option>
+        <option value="tg-ita">TG ITA</option>
+      </select>
+    </label>
     <!-- Projeto: o chip diz QUAL arquivo está aberto e SE está salvo; clicar
          nele abre a janela de projetos (src/ui/persistencia.mjs). -->
     <div class="grupo barra-projeto">
@@ -70,6 +77,10 @@
           <button id="revista" type="button" role="menuitemcheckbox" aria-checked="false" aria-pressed="false"
                   title="Espelha as colunas nas páginas pares">
             <span>Modo revista</span><span class="barra-menu-valor" id="valor-revista">Desligado</span>
+          </button>
+          <button id="empilhar-pretextuais" type="button" role="menuitemcheckbox" aria-checked="false" aria-pressed="false"
+                  title="Mantém a capa e a abertura do primeiro capítulo em foco">
+            <span>Empilhar pré-textuais</span><span class="barra-menu-valor" id="valor-empilhar-pretextuais">Desligado</span>
           </button>
           <button id="literal" type="button" role="menuitemcheckbox" aria-checked="false" aria-pressed="false"
                   title="Preserva espaços e quebras de linha exatas">
@@ -229,7 +240,7 @@
   <div id="medidor"></div>
 
   <!-- Janela de projetos: a única porta de entrada para os arquivos. Cada
-       projeto é uma pasta em web/projetos/ com um projeto.json dentro. -->
+       projeto é uma pasta em web/projetos/ com um projeto.ndjson dentro. -->
   <div id="modal-projetos" class="modal" hidden>
     <div class="modal-conteudo modal-grande" role="dialog" aria-modal="true" aria-labelledby="projetos-titulo">
       <div class="modal-topo">
@@ -307,5 +318,6 @@
   <!-- Painel esquerdo dinâmico (Frente 3 do checklist): abas Estrutura/Inserir,
        badge de página e gaveta de referências. Satélite igual ao navegador. -->
   <script type="module" src="src/ui/painel-tabs.mjs"></script>
+  <script type="module" src="src/ui/empilhar-pretextuais.mjs"></script>
 </body>
 </html>

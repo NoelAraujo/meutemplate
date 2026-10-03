@@ -142,8 +142,10 @@ export function criarListasDeBlocos({
     const li = document.createElement('li');
     li.dataset.id = b.id;
     li.setAttribute('aria-selected', String(b.id === st.selecao));
+    const nomeBloco = b.tipo === TIPO_BLOCO.PRANCHA && st.doc.estilo?.id === 'tg-ita'
+      ? 'Figura composta' : def.label;
     li.innerHTML = `<span class="ord" title="Arraste para mover">${ordem}</span>`
-      + `<span class="rot">${marca} <b>${esc(def.label)}</b> <span>${esc(resumo)}</span></span>`
+      + `<span class="rot">${marca} <b>${esc(nomeBloco)}</b> <span>${esc(resumo)}</span></span>`
       + '<span class="acoes">'
       + '<button class="icone" data-act="up"   title="Subir">↑</button>'
       + '<button class="icone" data-act="down" title="Descer">↓</button>'

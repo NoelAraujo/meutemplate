@@ -56,8 +56,8 @@ test('o nome do banco local é por projeto, para não misturar salas', () => {
     assert.notEqual(nomeDoBanco('a'), nomeDoBanco('b'));
 });
 
-test('o tópico de rede separa formato 2 de salas antigas sem mudar o convite', () => {
-    assert.equal(nomeDoTopico('sala-abc'), 'artbook-formato-2:sala-abc');
+test('o tópico de rede separa formato 3 de salas antigas sem mudar o convite', () => {
+    assert.equal(nomeDoTopico('sala-abc'), 'artbook-formato-3:sala-abc');
     assert.notEqual(nomeDoTopico('sala-abc'), 'sala-abc');
 });
 

@@ -1,0 +1,65 @@
+versao: 2
+literal: false
+nocite: false
+blocks[8]:
+  - id: brxwo8d2c
+    tipo: capitulo
+    dados:
+      numero: "40"
+      prefixo: ""
+      titulo: Novo capítulo
+  - id: bpzbah1z4
+    tipo: secao
+    dados:
+      titulo: Nova seção
+  - id: bjncy123p
+    tipo: paragrafo
+    dados:
+      texto: Escreva aqui. Uma linha em branco começa outro parágrafo.
+  - id: b5p19hcb0
+    tipo: equacao
+    dados:
+      latex: "y' = \\sin(t) - 0.3y"
+      numerada: nao
+      etiqueta: ""
+      figura:
+        tipo: ode_1st
+        altura: 70
+        opcoes:
+          showLegend: false
+          windowYMin: "0"
+          windowYMax: "3"
+  - id: b39d7ey60
+    tipo: equacao
+    dados:
+      latex: "\\int x^3 - 2x + 1 dx"
+      numerada: nao
+      etiqueta: ""
+      figura:
+        tipo: indefinite_integral
+        altura: 60
+        opcoes:
+          showLegend: false
+  - id: bgl6e9bue
+    tipo: referencia
+    dados:
+      chave: chave2026
+      autor: "SOBRENOME, Nome"
+      titulo: Título da obra
+      ano: "2026"
+      detalhes: "Local: Editora."
+  - id: b16flzp8p
+    tipo: prancha
+    dados:
+      tema: escuro
+      mostrarTitulo: false
+      numero: ""
+      titulo: ""
+      linhas[1]{id,figura{imagem,figuraLargura,legendaFigura,credito,etiqueta},codigo{linguagem,codigo,creditoPrograma}}:
+        l0,"","1",O desenho à esquerda.,Autoria Própria,"",Julia,"function curva(x)\n    return sin(x) / (1 + x^2)\nend",Autoria Própria
+  - id: bsbsh5wxw
+    tipo: capitulo
+    dados:
+      numero: ""
+      prefixo: ""
+      titulo: Novo capítulo

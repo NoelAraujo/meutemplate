@@ -265,7 +265,7 @@ export function restaurarCaret(paginas, p) {
  * @returns {{redesenharComCaret:Function}}
  */
 export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar, podeEditar,
-                              aoIniciarComposicao, aoFinalizarComposicao }) {
+                              aoIniciarComposicao, aoFinalizarComposicao, aoSelecao }) {
   let ativo = null;          // { id, campo, el, mudou }
   let timer = null;
   let redesenhando = false;  // estamos nós trocando o DOM
@@ -273,6 +273,10 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
   let remotoPendente = false;
   let composicaoColaborativa = null;
   let forcarLeitura = false;
+  let cursoresRemotos = [];
+  let camadaCursores = null;
+  let quadroSelecao = 0;
+  let diagnosticoSelecaoLocal = null;
 
   function leituraAtiva() { return forcarLeitura || (podeEditar && !podeEditar()); }
 
@@ -308,6 +312,12 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
       const tabela = atualizarCelulaDaTabela(bloco.dados.tabela,
         Number(el.dataset.tabelaLinha), Number(el.dataset.tabelaColuna), valor);
       if (tabela) st.updateDados(bloco.id, 'tabela', tabela);
+      return;
+    }
+    if (el.hasAttribute('data-pretextual-direct')) {
+      let valor = paraMarcacao(el, notas(), st.doc.literal);
+      if (el.hasAttribute('data-pretextual-uma-linha')) valor = valor.replace(/\s+/gu, ' ').trim();
+      st.updateDados(bloco.id, campo, valor);
       return;
     }
     if (TEXTO_CRU.has(nomeCampo(campo))) { st.updateDados(bloco.id, campo, textoDoPre(el)); return; }
@@ -377,6 +387,169 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
     return antes + paraMarcacao(recipiente, notas(), st.doc.literal).length;
   }
 
+  function segmentosTexto(el) {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const segmentos = [];
+    let total = 0;
+    let node;
+    while ((node = walker.nextNode())) {
+      segmentos.push({ node, inicio: total, fim: total + node.nodeValue.length });
+      total += node.nodeValue.length;
+    }
+    return { segmentos, total };
+  }
+
+  function pontoVisivel(mapa, offset) {
+    const indice = Math.max(0, Math.min(mapa.total, offset));
+    const trecho = mapa.segmentos.find((item) => indice <= item.fim);
+    if (!trecho) {
+      const ultimo = mapa.segmentos.at(-1);
+      return ultimo ? { node: ultimo.node, offset: ultimo.node.nodeValue.length } : null;
+    }
+    return { node: trecho.node, offset: Math.max(0, indice - trecho.inicio) };
+  }
+
+  function pontoFonte(el, alvo) {
+    const mapa = segmentosTexto(el);
+    if (!mapa.segmentos.length) return null;
+    let baixo = 0;
+    let alto = mapa.total;
+    let melhor = null;
+    while (baixo <= alto) {
+      const meio = Math.floor((baixo + alto) / 2);
+      const ponto = pontoVisivel(mapa, meio);
+      const indice = offsetFonteNoCampo(el, ponto.node, ponto.offset);
+      const distancia = Math.abs(indice - alvo);
+      if (!melhor || distancia < melhor.distancia) melhor = { ...ponto, indice, distancia };
+      if (indice < alvo) baixo = meio + 1;
+      else alto = meio - 1;
+    }
+    return melhor;
+  }
+
+  function limiteFonte(el) {
+    const mapa = segmentosTexto(el);
+    if (!mapa.segmentos.length) return null;
+    const inicio = pontoVisivel(mapa, 0);
+    const fim = pontoVisivel(mapa, mapa.total);
+    return {
+      inicio: offsetFonteNoCampo(el, inicio.node, inicio.offset),
+      fim: offsetFonteNoCampo(el, fim.node, fim.offset),
+    };
+  }
+
+  function caixaRemota(classe, rect, cursor, rotulo = false) {
+    if (!rect || (!rect.width && !rect.height)) return;
+    const item = document.createElement('div');
+    item.className = classe;
+    item.dataset.clientId = String(cursor.clientId);
+    item.style.setProperty('--cursor-cor', cursor.cor);
+    item.style.left = `${rect.left}px`;
+    item.style.top = `${rect.top}px`;
+    item.style.width = `${Math.max(classe === 'cola-cursor-remoto' ? 2 : 1, rect.width)}px`;
+    item.style.height = `${Math.max(1, rect.height)}px`;
+    item.title = cursor.nome;
+    if (rotulo) {
+      const etiqueta = document.createElement('span');
+      etiqueta.className = 'cola-cursor-remoto-nome';
+      etiqueta.textContent = cursor.nome;
+      item.append(etiqueta);
+    }
+    camadaCursores.append(item);
+  }
+
+  function desenharCursoresRemotos() {
+    if (!cursoresRemotos.length) {
+      camadaCursores?.remove();
+      camadaCursores = null;
+      return;
+    }
+    camadaCursores ||= (() => {
+      const camada = document.createElement('div');
+      camada.className = 'cola-camada-cursores';
+      document.body.append(camada);
+      return camada;
+    })();
+    camadaCursores.replaceChildren();
+    for (const cursor of cursoresRemotos) {
+      const campos = [...paginas.querySelectorAll('[data-id][data-campo]')]
+        .filter((el) => el.dataset.id === cursor.id && el.dataset.campo === cursor.campo);
+      const segmentos = campos.map((el) => ({ el, ...limiteFonte(el) }))
+        .filter((item) => Number.isFinite(item.inicio) && Number.isFinite(item.fim));
+      if (cursor.ancora !== cursor.cabeca) {
+        const inicio = Math.min(cursor.ancora, cursor.cabeca);
+        const fim = Math.max(cursor.ancora, cursor.cabeca);
+        for (const item of segmentos) {
+          const de = Math.max(inicio, item.inicio);
+          const ate = Math.min(fim, item.fim);
+          if (ate <= de) continue;
+          const a = pontoFonte(item.el, de);
+          const b = pontoFonte(item.el, ate);
+          if (!a || !b) continue;
+          const range = document.createRange();
+          range.setStart(a.node, a.offset);
+          range.setEnd(b.node, b.offset);
+          for (const rect of range.getClientRects()) caixaRemota('cola-selecao-remota', rect, cursor);
+        }
+      }
+      const item = segmentos.find((parte) => cursor.cabeca >= parte.inicio && cursor.cabeca <= parte.fim);
+      if (!item) continue;
+      const ponto = pontoFonte(item.el, cursor.cabeca);
+      if (!ponto) continue;
+      const range = document.createRange();
+      range.setStart(ponto.node, ponto.offset);
+      range.collapse(true);
+      let rect = range.getBoundingClientRect();
+      if (!rect.height) rect = item.el.getBoundingClientRect();
+      caixaRemota('cola-cursor-remoto', rect, cursor, true);
+    }
+  }
+
+  function publicarSelecaoLocal() {
+    if (!aoSelecao) return;
+    const selecao = window.getSelection();
+    const ancoraEl = selecao?.anchorNode
+      ? (selecao.anchorNode.nodeType === 1 ? selecao.anchorNode : selecao.anchorNode.parentElement)?.closest?.('[data-campo]')
+      : null;
+    const cabecaEl = selecao?.focusNode
+      ? (selecao.focusNode.nodeType === 1 ? selecao.focusNode : selecao.focusNode.parentElement)?.closest?.('[data-campo]')
+      : null;
+    const dentro = (el) => el && paginas.contains(el) && document.activeElement === el;
+    diagnosticoSelecaoLocal = {
+      rangeCount: selecao?.rangeCount || 0,
+      active: document.activeElement?.tagName || null,
+      anchor: ancoraEl ? { tag: ancoraEl.tagName, id: ancoraEl.dataset.id, campo: ancoraEl.dataset.campo,
+        active: document.activeElement === ancoraEl, dentro: paginas.contains(ancoraEl) } : null,
+      focus: cabecaEl ? { tag: cabecaEl.tagName, id: cabecaEl.dataset.id, campo: cabecaEl.dataset.campo,
+        active: document.activeElement === cabecaEl, dentro: paginas.contains(cabecaEl) } : null,
+      caracteresSelecionados: selecao?.toString().length || 0,
+    };
+    if (!selecao?.rangeCount || !dentro(ancoraEl) || !dentro(cabecaEl)
+        || ancoraEl.dataset.id !== cabecaEl.dataset.id
+        || ancoraEl.dataset.campo !== cabecaEl.dataset.campo) {
+      aoSelecao(null);
+      return;
+    }
+    aoSelecao({
+      id: ancoraEl.dataset.id,
+      campo: ancoraEl.dataset.campo,
+      ancora: offsetFonteNoCampo(ancoraEl, selecao.anchorNode, selecao.anchorOffset),
+      cabeca: offsetFonteNoCampo(cabecaEl, selecao.focusNode, selecao.focusOffset),
+    });
+  }
+
+  function agendarPublicacaoSelecao() {
+    if (!aoSelecao || quadroSelecao) return;
+    quadroSelecao = requestAnimationFrame(() => {
+      quadroSelecao = 0;
+      publicarSelecaoLocal();
+    });
+  }
+
+  document.addEventListener('selectionchange', agendarPublicacaoSelecao);
+  window.addEventListener('scroll', desenharCursoresRemotos, true);
+  window.addEventListener('resize', desenharCursoresRemotos);
+
   // --- redesenho com pausa -------------------------------------------------
   function claro() { clearTimeout(timer); }
 
@@ -422,9 +595,8 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
     if (!ativo.mudou) { st.checkpoint(); ativo.mudou = true; }   // um desfazer por sessão
     aplicar(el);
     const bloco = st.blocoPorId(el.dataset.id);
-    if (bloco?.tipo === 'paragrafo' && el.dataset.campo === 'texto') {
-      aoEditar?.(bloco.id, 'texto', String(bloco.dados.texto ?? ''));
-    }
+    if (bloco) aoEditar?.(bloco.id, el.dataset.campo,
+      String(st.lerDados(bloco, el.dataset.campo) ?? ''));
     if (TEXTO_CRU.has(nomeCampo(el.dataset.campo))) st.salvar(); // código: só no blur
     else agendar();
   });
@@ -467,6 +639,7 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
       return;
     }
     if (e.key !== 'Enter') return;
+    if (el.hasAttribute('data-pretextual-uma-linha')) { e.preventDefault(); el.blur(); return; }
     if (UMA_LINHA.has(nomeCampo(campo)) || campo === CAMPO_NOTAS) { e.preventDefault(); el.blur(); return; }
     if (TEXTO_CRU.has(nomeCampo(campo))) return;                  // linha nova: natural
     if (st.doc.literal) return;                                  // literal: Enter = quebra de linha
@@ -524,6 +697,7 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
       restaurarCaret(paginas, p);
     } finally {
       redesenhando = false;
+      desenharCursoresRemotos();
     }
   }
 
@@ -539,6 +713,12 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
       if (compondo) { remotoPendente = true; return; }
       redesenharComCaret();
     },
+    mostrarCursoresRemotos(cursores) {
+      cursoresRemotos = Array.isArray(cursores) ? cursores : [];
+      desenharCursoresRemotos();
+    },
+    reposicionarCursoresRemotos: desenharCursoresRemotos,
+    diagnosticoSelecaoLocal() { return diagnosticoSelecaoLocal; },
     /** Alterna o contenteditable ao entrar/sair da sala ou aguardar sync. */
     atualizarLeitura,
     forcarLeitura(ativo) { forcarLeitura = !!ativo; atualizarLeitura(); },

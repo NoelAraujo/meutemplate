@@ -1,0 +1,81 @@
+// Recolhe as páginas iniciais apenas na bancada. O documento e sua paginação
+// continuam completos para edição, navegação e impressão.
+const CHAVE = 'artbook-pretextuais-empilhados-v1';
+const raiz = document.documentElement;
+const paginas = document.getElementById('paginas');
+const botao = document.getElementById('empilhar-pretextuais');
+const valor = document.getElementById('valor-empilhar-pretextuais');
+
+function lerPreferencia() {
+  try { return localStorage.getItem(CHAVE) === 'sim'; } catch { return false; }
+}
+
+let ativo = lerPreferencia();
+
+function ajustarAltura(folhas) {
+  const visiveis = folhas.filter((folha) => !folha.classList.contains('pretextual-empilhada-oculta')).length;
+  const estilo = getComputedStyle(raiz);
+  const alturaFolha = parseFloat(estilo.getPropertyValue('--papel-h')) || 240;
+  const vao = 8;
+  const paginasVisiveis = Math.max(1, visiveis);
+  const alturaLivro = paginasVisiveis * alturaFolha + (paginasVisiveis - 1) * vao;
+  const aberturas = Math.ceil(paginasVisiveis / 2);
+  const alturaRevista = aberturas * alturaFolha + (aberturas - 1) * vao;
+  raiz.style.setProperty('--altura-livro', `${alturaLivro}mm`);
+  raiz.style.setProperty('--altura-revista', `${alturaRevista}mm`);
+}
+
+function atualizar() {
+  const folhas = [...paginas.querySelectorAll(':scope > .papel')];
+  const capa = folhas.findIndex((folha) => folha.classList.contains('papel-pretextual-capa'));
+  const primeiraAbertura = folhas.findIndex((folha) => folha.querySelector('.capitulo'));
+  const disponivel = raiz.dataset.perfilDocumento === 'tg-ita' && capa >= 0;
+
+  botao.hidden = !disponivel;
+  const recolher = ativo && disponivel;
+  raiz.toggleAttribute('data-pretextuais-empilhados', recolher);
+  for (const folha of folhas) {
+    folha.classList.remove('pretextual-empilhada-oculta');
+    folha.removeAttribute('data-pilha-quantidade');
+    folha.removeAttribute('data-pilha-rotulo');
+    folha.removeAttribute('aria-hidden');
+    folha.inert = false;
+  }
+
+  if (recolher) {
+    const fim = primeiraAbertura > capa ? primeiraAbertura : folhas.length;
+    const ocultas = folhas.slice(capa + 1, fim);
+    for (const folha of ocultas) {
+      folha.classList.add('pretextual-empilhada-oculta');
+      folha.setAttribute('aria-hidden', 'true');
+      folha.inert = true;
+    }
+    const quantidade = ocultas.length;
+    if (quantidade) {
+      folhas[capa].dataset.pilhaQuantidade = String(quantidade);
+      folhas[capa].dataset.pilhaRotulo = `${quantidade} ${quantidade === 1 ? 'página empilhada' : 'páginas empilhadas'}`;
+    }
+  }
+
+  botao.setAttribute('aria-pressed', String(recolher));
+  botao.setAttribute('aria-checked', String(recolher));
+  if (valor) valor.textContent = recolher ? 'Ligado' : 'Desligado';
+  botao.title = recolher
+    ? 'Mostrar novamente todas as páginas pré-textuais'
+    : 'Mantém a capa e a abertura do primeiro capítulo em foco';
+  ajustarAltura(folhas);
+}
+
+botao?.addEventListener('click', () => {
+  ativo = !ativo;
+  try { localStorage.setItem(CHAVE, ativo ? 'sim' : 'nao'); } catch { /* a opção segue ativa nesta sessão */ }
+  atualizar();
+});
+
+// O perfil e as páginas são trocados pelo app sem recarregar a página.
+new MutationObserver(atualizar).observe(paginas, { childList: true });
+new MutationObserver(atualizar).observe(raiz, {
+  attributes: true,
+  attributeFilter: ['data-perfil-documento', 'data-revista'],
+});
+atualizar();

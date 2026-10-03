@@ -45,6 +45,8 @@
   outline-offset: 2px;
 }
 #inspetor .barra-sintaxe-inline + .ajuda { margin: 5px 0 0; }
+#inspetor .traducao-resumo { display: grid; gap: 6px; margin-top: 10px; }
+#inspetor .traducao-resumo [data-traducao-status] { margin: 0; }
 #inspetor .inspetor-imagem {
   display: grid;
   gap: 8px;

@@ -44,6 +44,7 @@ export const TIPO_BLOCO = {
   CITACAO: 'citacao',
   REFERENCIA: 'referencia',
   PRANCHA: 'prancha',
+  PRETEXTUAIS_ITA: 'pretextuais-ita',
 };
 
 // ---------------------------------------------------------------------------

@@ -39,6 +39,7 @@ import { prancha } from './registry/blocos/prancha.js';
 import { tabela } from './registry/blocos/tabela.js';
 import { referencia } from './registry/blocos/referencia.js';
 import { figura } from './registry/blocos/figura.js';
+import { pretextuaisIta } from './registry/blocos/pretextuais-ita.js';
 import { agruparPorCategoria } from './registry/paleta.js';
 
 // A API pública é a mesma de antes do split: `blocks`, `paletaPorCategoria`,
@@ -59,6 +60,7 @@ export const blocks = {
   tabela,
   referencia,
   figura,
+  'pretextuais-ita': pretextuaisIta,
 };
 
 /** A paleta agrupada, na ordem das categorias (categoria sem bloco sai fora). */

@@ -1,6 +1,6 @@
 // filepath: web/src/projeto.mjs
 // ============================================================================
-// PROJETO — o formato `projeto.json`, a fonte dos dados do documento.
+// PROJETO — o formato `projeto.ndjson`, a fonte dos dados do documento.
 //
 // Módulo PURO (sem DOM, sem localStorage, sem registry importado): tudo aqui
 // recebe o que precisa por parâmetro, para rodar identicamente no navegador e
@@ -22,8 +22,19 @@
 import { normalizarPrancha } from './blocks/prancha.mjs';
 import { bibTeXLegado } from './bibtex.mjs';
 import { COLUNA, TIPO_BLOCO } from './constants.js';
+import { PERFIL_PADRAO, VERSAO_PERFIL, catalogoPadrao, validarSelecaoPerfil } from './perfis/documento.mjs';
 
-export const VERSAO_ATUAL = 3;
+export const VERSAO_ATUAL = 4;
+export const FORMATO_NDJSON = 'artbook/ndjson/1';
+
+const TIPO_PARA_CHAVE = {
+  capitulo: 'c', secao: 's', paragrafo: 'p', equacao: 'e', prancha: 'P',
+  tabela: 't', figura: 'f', codigo: 'k', referencia: 'r', lista: 'l',
+  'nota-lateral': 'n', citacao: 'q', 'pretextuais-ita': 'I',
+};
+const CHAVE_PARA_TIPO = Object.fromEntries(
+  Object.entries(TIPO_PARA_CHAVE).map(([tipo, chave]) => [chave, tipo]),
+);
 
 const COLUNAS_VALIDAS = new Set([COLUNA.TEXTO, COLUNA.NOTA]);
 
@@ -33,6 +44,8 @@ export function serializar(doc) {
     versao: VERSAO_ATUAL,
     literal: !!doc.literal,
     nocite: !!doc.nocite,
+    estilo: { ...(doc.estilo || { id: PERFIL_PADRAO, versao: VERSAO_PERFIL }) },
+    metadadosAcademicos: { ...(doc.metadadosAcademicos || {}) },
     blocks: doc.blocks.map((b) => ({
       id: b.id,
       tipo: b.tipo,
@@ -42,14 +55,70 @@ export function serializar(doc) {
   };
 }
 
-/** JSON de texto para projeto; `ok: false` sem exceção (arquivo corrompido). */
-export function parsear(texto) {
-  let projeto;
-  try { projeto = JSON.parse(texto); } catch (e) {
-    return { ok: false, erro: `JSON inválido: ${e.message}` };
+/** Codifica o objeto canônico como uma linha de cabeçalho + uma linha por bloco. */
+export function paraNDJSON(projeto) {
+  const cabecalho = {
+    f: FORMATO_NDJSON,
+    v: projeto.versao,
+    l: !!projeto.literal,
+    n: !!projeto.nocite,
+    p: projeto.estilo,
+    m: projeto.metadadosAcademicos,
+  };
+  const linhas = [JSON.stringify(cabecalho)];
+  for (const bloco of projeto.blocks || []) {
+    const registro = {
+      i: bloco.id,
+      T: TIPO_PARA_CHAVE[bloco.tipo] || bloco.tipo,
+      d: bloco.dados,
+      ...(bloco.coluna !== undefined ? { C: bloco.coluna } : {}),
+    };
+    linhas.push(JSON.stringify(registro));
   }
-  if (!projeto || typeof projeto !== 'object' || Array.isArray(projeto)) {
-    return { ok: false, erro: 'o arquivo não contém um projeto (objeto JSON)' };
+  return `${linhas.join('\n')}\n`;
+}
+
+/** NDJSON de projeto para objeto canônico; JSON antigo não é aceito. */
+export function parsear(texto) {
+  const linhas = String(texto).split(/\r?\n/).filter((linha) => linha.trim());
+  if (!linhas.length) return { ok: false, erro: 'arquivo NDJSON vazio' };
+  const lerLinha = (linha, numero) => {
+    try { return JSON.parse(linha); } catch (e) {
+      throw new Error(`linha ${numero}: JSON inválido (${e.message})`);
+    }
+  };
+  let cabecalho;
+  try { cabecalho = lerLinha(linhas[0], 1); } catch (e) {
+    return { ok: false, erro: `NDJSON inválido: ${e.message}` };
+  }
+  if (!cabecalho || typeof cabecalho !== 'object' || Array.isArray(cabecalho)
+      || cabecalho.f !== FORMATO_NDJSON) {
+    return { ok: false, erro: 'formato inválido: esperado cabeçalho artbook/ndjson/1' };
+  }
+  const projeto = {
+    versao: cabecalho.v,
+    literal: cabecalho.l,
+    nocite: cabecalho.n,
+    estilo: cabecalho.p,
+    metadadosAcademicos: cabecalho.m,
+    blocks: [],
+  };
+  for (let i = 1; i < linhas.length; i += 1) {
+    let registro;
+    try { registro = lerLinha(linhas[i], i + 1); } catch (e) {
+      return { ok: false, erro: `NDJSON inválido: ${e.message}` };
+    }
+    if (!registro || typeof registro !== 'object' || Array.isArray(registro)
+        || typeof registro.i !== 'string' || typeof registro.T !== 'string'
+        || !Object.hasOwn(registro, 'd')) {
+      return { ok: false, erro: `linha ${i + 1}: registro de bloco inválido` };
+    }
+    projeto.blocks.push({
+      id: registro.i,
+      tipo: CHAVE_PARA_TIPO[registro.T] || registro.T,
+      dados: registro.d,
+      ...(Object.hasOwn(registro, 'C') ? { coluna: registro.C } : {}),
+    });
   }
   return { ok: true, projeto };
 }
@@ -87,6 +156,13 @@ export function validar(projeto, registry) {
     return { ok: false, erros: ['o projeto não é um objeto'] };
   }
   const erros = [];
+  const estilo = validarSelecaoPerfil(catalogoPadrao, projeto.estilo ?? null);
+  if (!estilo.ok) erros.push(estilo.erro);
+  if (projeto.metadadosAcademicos !== undefined
+      && (!projeto.metadadosAcademicos || typeof projeto.metadadosAcademicos !== 'object'
+        || Array.isArray(projeto.metadadosAcademicos))) {
+    erros.push('metadadosAcademicos deve ser um objeto');
+  }
   const versao = projeto.versao ?? 1;
   if (!Number.isInteger(versao) || versao < 1) {
     erros.push(`versao inválida: ${JSON.stringify(projeto.versao)}`);
@@ -188,6 +264,19 @@ export function migrar(projeto, registry) {
     p.versao = 3;
     alteracoes.push(`versao ${de} -> 3`);
   }
+  if (p.versao < 4) {
+    p.estilo = { id: PERFIL_PADRAO, versao: VERSAO_PERFIL };
+    p.metadadosAcademicos = {};
+    alteracoes.push('perfil ausente migrado para Artbook');
+    p.versao = 4;
+    alteracoes.push('versao 3 -> 4');
+  } else {
+    if (!p.estilo) p.estilo = { id: PERFIL_PADRAO, versao: VERSAO_PERFIL };
+    if (!p.metadadosAcademicos || typeof p.metadadosAcademicos !== 'object' || Array.isArray(p.metadadosAcademicos)) {
+      p.metadadosAcademicos = {};
+      alteracoes.push('metadados acadêmicos inválidos reiniciados');
+    }
+  }
   // A normalização também cobre projetos que já tinham `versao` mas salvos
   // por um caminho que não passava por ela (ex.: localStorage antigo).
   return { projeto: p, de: projeto.versao ?? 1, para: p.versao, alteracoes };
@@ -215,6 +304,8 @@ export function abrir(textoOuProjeto, registry) {
       blocks: migrado.projeto.blocks,
       literal: !!migrado.projeto.literal,
       nocite: !!migrado.projeto.nocite,
+      estilo: migrado.projeto.estilo,
+      metadadosAcademicos: migrado.projeto.metadadosAcademicos,
     },
   };
 }

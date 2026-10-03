@@ -30,6 +30,9 @@ import { blocks } from '../blocks/registry.js';
 import { MODELOS, capacidadeDoModelo, gradeDoModelo, linhasComFigura, modeloAceitaRecorte, modeloPorId } from '../blocks/prancha.mjs';
 import { COLUNA, DATA_ATTR, TIPO_BLOCO, TIPO_CAMPO, TIPO_LINHA_PRANCHA } from '../constants.js';
 import { esc } from '../esc.js';
+import {
+  gerarAbstract, podeGerarAbstract, traduzirResumoLocal,
+} from '../perfis/traducao-resumo.mjs';
 import { GRUPOS_ABERTOS_PADRAO, agruparEmSecoes } from './grupos.js';
 import { ACOES_INLINE, calcularEstatisticasTexto, htmlEstatisticas, htmlBarraSintaxe } from './inspetor-stats.mjs';
 import {
@@ -47,12 +50,13 @@ import {
  * @param {() => void} opts.agendar      redesenho adiado, para a digitação
  * @param {(opts?: object) => void} opts.redesenhar
  * @param {(id: string, campo: string, input: HTMLElement) => void} opts.aoEscolherImagem
+ * @param {(evento: object) => void} opts.registrarDiagnostico
  * @returns {{desenhar: () => void}}
  */
 export function criarInspetor({
   elInspetor, paginas, rotulos, numeros = () => new Map(),
   celulaPrancha = () => null, aoVoltarParaPrancha = () => {},
-  agendar, redesenhar, aoEscolherImagem,
+  agendar, redesenhar, aoEscolherImagem, registrarDiagnostico = () => {},
 }) {
   let versaoImagem = 0;
 
@@ -316,7 +320,7 @@ export function criarInspetor({
    *  célula (senão o painel prometeria um texto que não aparece). */
   function camposDaCelula(def, celula, modelo) {
     const campos = def.camposCelula[celula.tipo];
-    return modelo.tipo === 'livre' ? campos : campos.filter((f) => f.key !== 'legendaFigura');
+    return st.doc.estilo?.id === 'tg-ita' || modelo.tipo === 'livre' ? campos : campos.filter((f) => f.key !== 'legendaFigura');
   }
 
   /** O painel de UMA célula da prancha: só os campos dela e a volta. */
@@ -326,15 +330,17 @@ export function criarInspetor({
     const campos = camposDaCelula(def, celula, modelo);
     const numero = numeros().get(`${b.id}:${celula.linha}:${celula.tipo}`);
     const escritos = campos.filter((f) => f.inline).map((f) => esc(f.label)).join(' e ');
-    const notaModelo = modelo.tipo === 'livre' ? ''
+    const tgIta = st.doc.estilo?.id === 'tg-ita';
+    const notaModelo = tgIta || modelo.tipo === 'livre' ? ''
       : ` O modelo <b>${esc(modelo.rotulo)}</b> não desenha legendas — a etiqueta continua`
         + ' valendo para o <code>\\ref{}</code> no texto.';
-    let html = `<p class="vazio"><b>${esc(NOME_CELULA[celula.tipo] || 'Célula da prancha')}</b>`
+    const nome = tgIta ? (celula.tipo === 'figura' ? 'Subfigura' : 'Código') : NOME_CELULA[celula.tipo];
+    let html = `<p class="vazio"><b>${esc(nome || 'Célula da prancha')}</b>`
       + (numero ? ` — ${esc(numero)}` : '') + '</p>'
       + '<div class="ajuda" style="margin-bottom:8px">'
       + (escritos ? `O texto de <b>${escritos}</b> é escrito na folha. ` : '')
       + 'Este painel vale só para esta célula.' + notaModelo + '</div>'
-      + '<div class="campo"><button type="button" data-voltar-prancha>← Opções da prancha</button></div>';
+      + `<div class="campo"><button type="button" data-voltar-prancha>← ${tgIta ? 'Figura composta' : 'Opções da prancha'}</button></div>`;
     const itens = [];
     if (campos.some((f) => f.key === 'etiqueta')) {
       itens.push({ chave: 'etiqueta', html: ajudaEtiquetas() });
@@ -353,6 +359,7 @@ export function criarInspetor({
    * É aviso, não perda — nada é apagado do documento.
    */
   function avisoDoModeloDaPrancha(b) {
+    if (st.doc.estilo?.id === 'tg-ita') return '';
     const modelo = modeloPorId(b.dados.modelo);
     const figuras = linhasComFigura(b.dados).length;
     const capacidade = capacidadeDoModelo(modelo);
@@ -376,20 +383,38 @@ export function criarInspetor({
     // nos mockups de célula fixa (grade e colunas), e o vão só nos mockups: no
     // Livre as linhas têm as proporções próprias, e os campos nem aparecem.
     const modelo = b.tipo === TIPO_BLOCO.PRANCHA ? modeloPorId(b.dados.modelo) : null;
-    const campos = def.fields.filter((f) => {
+    const compostaIta = modelo && st.doc.estilo?.id === 'tg-ita';
+    const definicaoCampos = compostaIta
+      ? [{ key: 'titulo', label: 'Título da figura composta', tipo: TIPO_CAMPO.TEXTO }]
+      : typeof def.fields === 'function' ? def.fields(b) : def.fields;
+    const campos = definicaoCampos.filter((f) => {
       if (f.inline) return false;
       if (f.key === 'recorte') return !!modelo && modeloAceitaRecorte(modelo);
       if (f.key === 'vao') return !!modelo && modelo.tipo !== 'livre';
       return true;
     });
-    const temInline = def.fields.some((f) => f.inline) || b.tipo === TIPO_BLOCO.PRANCHA;
-    let html = `<p class="vazio"><b>${esc(def.label)}</b></p>`;
+    const temInline = definicaoCampos.some((f) => f.inline) || b.tipo === TIPO_BLOCO.PRANCHA;
+    let html = `<p class="vazio"><b>${esc(compostaIta ? 'Figura composta' : def.label)}</b></p>`;
 
     // Só a dica PRÓPRIA do bloco (a da Prancha, a da Tabela…): a linha genérica
     // "o texto é editado na folha" se repetia em todo bloco e foi removida — não
     // valia uma vez por bloco, e o manual já diz isso.
-    if (temInline && def.dicaInline) {
+    if (temInline && def.dicaInline && !compostaIta) {
       html += `<div class="ajuda" style="margin-bottom:8px">${def.dicaInline}</div>`;
+    }
+    if (b.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA) {
+      const destacado = document.documentElement.dataset.pretextualDestaques === 'todos';
+      html += `<div class="campo pretextual-destaques"><button type="button" class="pretextual-destaque-toggle" data-pretextual-destacar aria-pressed="${destacado}">${destacado ? 'Ocultar realce adicional' : 'Realçar campos editáveis'}</button></div>`;
+      if (document.documentElement.dataset.perfilDocumento === 'tg-ita') {
+        const elegivel = podeGerarAbstract({ resumo: b.dados.resumo, abstract: b.dados.abstract });
+        html += '<div class="campo traducao-resumo">'
+          + `<button type="button" data-gerar-abstract${elegivel ? '' : ' disabled'}>Gerar Abstract a partir do Resumo</button>`
+          + `<p class="ajuda" data-traducao-status aria-live="polite">${elegivel
+            ? 'A tradução roda neste navegador. O modelo será baixado e guardado em cache na primeira vez.'
+            : (String(b.dados.abstract ?? '').trim()
+              ? 'O Abstract já tem conteúdo; a tradução não o substituirá.'
+              : 'Preencha o Resumo para habilitar a tradução.')}</p></div>`;
+      }
     }
     if (b.tipo === TIPO_BLOCO.PARAGRAFO || b.tipo === TIPO_BLOCO.CITACAO) {
       html += htmlEstatisticas(calcularEstatisticasTexto(b.dados.texto));
@@ -407,7 +432,7 @@ export function criarInspetor({
     // distribui. A ajuda das etiquetas é do campo `etiqueta`, por isso entra
     // como item dele em vez de solta no topo.
     const itens = [];
-    if (def.fields.some((f) => f.key === 'etiqueta')) {
+    if (definicaoCampos.some((f) => f.key === 'etiqueta')) {
       itens.push({ chave: 'etiqueta', html: ajudaEtiquetas() });
     }
     const coluna = campoColuna(def, b);
@@ -496,6 +521,21 @@ export function criarInspetor({
     if (paginas.contains(e.target) && e.target.closest?.('[data-id]')?.dataset.id === st.selecao) {
       atualizarEstatisticas();
     }
+    const campoPretextual = e.target.closest?.('[data-pretextual-direct]');
+    if (!campoPretextual || !paginas.contains(campoPretextual)
+        || campoPretextual.dataset.id !== st.selecao
+        || !['resumo', 'abstract'].includes(campoPretextual.dataset.campo)) return;
+    const botao = elInspetor.querySelector('[data-gerar-abstract]');
+    const bloco = st.blocoPorId(st.selecao);
+    if (!botao || !bloco || botao.dataset.busy === 'true') return;
+    const elegivel = podeGerarAbstract({ resumo: bloco.dados.resumo, abstract: bloco.dados.abstract });
+    botao.disabled = !elegivel;
+    const status = elInspetor.querySelector('[data-traducao-status]');
+    if (status) status.textContent = elegivel
+      ? 'A tradução roda neste navegador. O modelo será baixado e guardado em cache na primeira vez.'
+      : (String(bloco.dados.abstract ?? '').trim()
+        ? 'O Abstract já tem conteúdo; a tradução não o substituirá.'
+        : 'Preencha o Resumo para habilitar a tradução.');
   });
 
   // Preserva o caret da folha no clique dos atalhos, como a barra de formato.
@@ -506,6 +546,58 @@ export function criarInspetor({
   elInspetor.addEventListener('click', (e) => {
     // A volta é do app (ele é quem guarda a célula escolhida); ele redesenha.
     if (e.target.closest('[data-voltar-prancha]')) { aoVoltarParaPrancha(); return; }
+    const botaoAbstract = e.target.closest('[data-gerar-abstract]');
+    if (botaoAbstract) {
+      const b = st.blocoPorId(st.selecao);
+      if (!b || b.tipo !== TIPO_BLOCO.PRETEXTUAIS_ITA) return;
+      const id = b.id;
+      const resumo = String(b.dados.resumo ?? '').trim();
+      const status = elInspetor.querySelector('[data-traducao-status]');
+      if (!podeGerarAbstract({ resumo, abstract: b.dados.abstract })) return;
+      botaoAbstract.dataset.busy = 'true';
+      botaoAbstract.disabled = true;
+      if (status) status.textContent = 'Preparando o modelo local e traduzindo… Na primeira vez, o download pode demorar.';
+      registrarDiagnostico({ modulo: 'traducao-resumo', etapa: 'inicio', perfil: 'tg-ita', caracteres: resumo.length });
+      gerarAbstract({
+        resumo,
+        abstract: b.dados.abstract,
+        getDados: () => st.blocoPorId(id)?.dados ?? {},
+        traduzir: traduzirResumoLocal,
+        gravar(texto) {
+          st.checkpoint();
+          st.updateDados(id, 'abstract', texto);
+          registrarDiagnostico({ modulo: 'traducao-resumo', etapa: 'concluida', perfil: 'tg-ita', caracteres: texto.length });
+          redesenhar({ inspetor: true });
+        },
+      }).then((resultado) => {
+        if (resultado.gerado) return;
+        const mensagem = resultado.motivo === 'abstract-preenchido'
+          ? 'O Abstract foi preenchido durante a tradução; o texto existente foi preservado.'
+          : resultado.motivo === 'resumo-alterado'
+            ? 'O Resumo mudou durante a tradução. Gere novamente para usar a versão atual.'
+            : 'A tradução não retornou texto. Tente novamente.';
+        registrarDiagnostico({ modulo: 'traducao-resumo', etapa: 'nao-aplicada', perfil: 'tg-ita', motivo: resultado.motivo });
+        if (status?.isConnected) status.textContent = mensagem;
+        if (botaoAbstract.isConnected) {
+          delete botaoAbstract.dataset.busy;
+          botaoAbstract.disabled = !podeGerarAbstract({
+            resumo: st.blocoPorId(id)?.dados.resumo,
+            abstract: st.blocoPorId(id)?.dados.abstract,
+          });
+        }
+      }).catch((erro) => {
+        registrarDiagnostico({ modulo: 'traducao-resumo', etapa: 'falha-modelo', perfil: 'tg-ita', erro: String(erro?.message || erro).slice(0, 240) });
+        if (status?.isConnected) status.textContent = 'Não foi possível carregar o tradutor. Verifique a conexão e tente novamente.';
+        if (botaoAbstract.isConnected) {
+          delete botaoAbstract.dataset.busy;
+          botaoAbstract.disabled = !podeGerarAbstract({
+            resumo: st.blocoPorId(id)?.dados.resumo,
+            abstract: st.blocoPorId(id)?.dados.abstract,
+          });
+        }
+      });
+      return;
+    }
     // Modelo da prancha: troca o mockup e REPAGINA (a folha muda de desenho).
     const btnModelo = e.target.closest('button[data-modelo]');
     if (btnModelo) {

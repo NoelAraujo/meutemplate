@@ -102,6 +102,9 @@ body {
 .barra h1 small { font-weight: 400; color: var(--ui-suave); }
 .barra .espaco { flex: 1 1 auto; }
 .barra .grupo { display: flex; align-items: center; gap: 6px; }
+.seletor-estilo { flex: 0 0 auto; font-size: 11px; color: var(--ui-suave); }
+.seletor-estilo select { max-width: 112px; padding: 4px 20px 4px 7px; font: inherit; color: var(--ui-texto); }
+.seletor-estilo select:disabled { opacity: .65; }
 .barra-projeto { min-width: 0; }
 .barra-acoes, .barra-zoom { flex: 0 0 auto; }
 .barra-zoom { gap: 3px !important; }
@@ -208,6 +211,23 @@ textarea { resize: vertical; min-height: 4.5em; line-height: 1.45; }
 .status-colaboracao[data-estado="aguardando"],
 .status-colaboracao[data-estado="conectando"] { color: var(--ui-acento); border-color: currentColor; }
 .status-colaboracao[data-estado="erro"] { color: var(--ui-erro); border-color: currentColor; }
+.cola-camada-cursores { position: fixed; inset: 0; z-index: 1200; pointer-events: none; }
+.cola-cursor-remoto {
+  position: fixed; box-sizing: border-box; background: var(--cursor-cor);
+  min-height: 1em; border-radius: 1px; pointer-events: none;
+}
+.cola-cursor-remoto-nome {
+  position: absolute; left: -1px; bottom: 100%; max-width: 180px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 2px 5px; border-radius: 3px 3px 3px 0;
+  color: #fff; background: var(--cursor-cor); font: 11px/1.3 system-ui, sans-serif;
+  box-shadow: 0 1px 3px #0003;
+}
+.cola-selecao-remota {
+  position: fixed; box-sizing: border-box;
+  background: color-mix(in srgb, var(--cursor-cor) 25%, transparent);
+  pointer-events: none;
+}
 .barra #status {
   position: absolute;
   width: 1px; height: 1px; margin: -1px; padding: 0;
@@ -674,6 +694,35 @@ li.sortable-fallback .acoes, li.sortable-fallback .marca { display: none; }
    artbook.css. Sem ela a folha branca encosta no fundo e some. */
 .paginas .papel { box-shadow: var(--ui-sombra-papel); }
 
+/* Mockup de foco para TG ITA: as folhas recolhidas deixam a capa e a primeira
+   abertura do capítulo visíveis, com a quantidade indicada na própria capa. */
+@media screen {
+  :root[data-pretextuais-empilhados] .paginas > .papel.pretextual-empilhada-oculta {
+    display: none !important;
+  }
+  :root[data-pretextuais-empilhados] .papel-pretextual-capa[data-pilha-quantidade] {
+    box-shadow:
+      3px 3px 0 #d8d4cc,
+      6px 6px 0 #c9c4ba,
+      var(--ui-sombra-papel);
+  }
+  :root[data-pretextuais-empilhados] .papel-pretextual-capa[data-pilha-quantidade]::after {
+    content: attr(data-pilha-rotulo);
+    position: absolute;
+    right: 6mm;
+    bottom: 6mm;
+    z-index: 2;
+    padding: 2mm 3mm;
+    border: 1px solid #ded7ca;
+    border-radius: 999px;
+    background: #fcfbf8;
+    color: #514b42;
+    font: 10px/1.3 'TeX Gyre Heros', Helvetica, Arial, sans-serif;
+    text-align: center;
+    box-shadow: 0 2px 6px #00000018;
+  }
+}
+
 /* Realce do bloco sob o cursor / selecionado — outline não ocupa espaço. */
 .paginas .bloco { position: relative; }
 .paginas .bloco:hover { outline: 1px dashed color-mix(in srgb, var(--ui-acento) 55%, transparent); }
@@ -1076,6 +1125,10 @@ li.sortable-fallback .acoes, li.sortable-fallback .marca { display: none; }
   font-weight: 700;
   color: var(--ui-suave);
   cursor: pointer;
+}
+.paleta-pretextuais {
+  width: 100%; margin: 0 0 8px; padding: 9px 10px; text-align: left;
+  border-color: var(--ui-acento); background: var(--ui-acento-fraco); font-weight: 700;
 }
 .painel-tab:hover {
   background: var(--ui-acento-fraco);

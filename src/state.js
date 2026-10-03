@@ -12,6 +12,7 @@
 // ============================================================================
 
 import { TIPO_BLOCO, TIPO_LINHA_PRANCHA } from './constants.js';
+import { PERFIL_PADRAO, VERSAO_PERFIL } from './perfis/documento.mjs';
 
 export const doc = {
   blocks: [],      // [{ id, tipo, dados, coluna }]
@@ -28,6 +29,8 @@ export const doc = {
    * citadas — que é o comportamento do abntex2cite.
    */
   nocite: false,
+  estilo: { id: PERFIL_PADRAO, versao: VERSAO_PERFIL },
+  metadadosAcademicos: {},
 };
 
 /** id do bloco selecionado (só um por vez), ou null. */
@@ -36,7 +39,10 @@ export let selecao = null;
 let _undo = [];
 let _redo = [];
 
-const snapshot = () => JSON.stringify({ blocks: doc.blocks, literal: doc.literal, nocite: doc.nocite });
+const snapshot = () => JSON.stringify({
+  blocks: doc.blocks, literal: doc.literal, nocite: doc.nocite,
+  estilo: doc.estilo, metadadosAcademicos: doc.metadadosAcademicos,
+});
 
 /**
  * Id de bloco novo. Exportado porque o arrasto monta o PLANO antes de gravar:
@@ -60,6 +66,21 @@ export function alternarNocite() {
   return doc.nocite;
 }
 
+export function definirEstilo(estilo, { semHistorico = false } = {}) {
+  if (!estilo || typeof estilo.id !== 'string' || !Number.isInteger(estilo.versao)) return false;
+  if (doc.estilo?.id === estilo.id && doc.estilo?.versao === estilo.versao) return false;
+  if (!semHistorico) checkpoint();
+  doc.estilo = { id: estilo.id, versao: estilo.versao };
+  return true;
+}
+
+export function atualizarMetadadosAcademicos(campo, valor, { semHistorico = true } = {}) {
+  if (typeof campo !== 'string' || !campo || campo.includes('.')) return false;
+  if (!semHistorico) checkpoint();
+  doc.metadadosAcademicos = { ...doc.metadadosAcademicos, [campo]: String(valor ?? '') };
+  return true;
+}
+
 export function checkpoint() {
   _undo.push(snapshot());
   if (_undo.length > 120) _undo.shift();
@@ -73,6 +94,8 @@ export function undo() {
   doc.blocks = anterior.blocks;
   doc.literal = !!anterior.literal;
   doc.nocite = !!anterior.nocite;
+  doc.estilo = anterior.estilo || { id: PERFIL_PADRAO, versao: VERSAO_PERFIL };
+  doc.metadadosAcademicos = anterior.metadadosAcademicos || {};
   doc.nocite = !!anterior.nocite;
   if (!doc.blocks.some((b) => b.id === selecao)) selecao = null;
   return true;
@@ -85,6 +108,8 @@ export function redo() {
   doc.blocks = proximo.blocks;
   doc.literal = !!proximo.literal;
   doc.nocite = !!proximo.nocite;
+  doc.estilo = proximo.estilo || { id: PERFIL_PADRAO, versao: VERSAO_PERFIL };
+  doc.metadadosAcademicos = proximo.metadadosAcademicos || {};
   if (!doc.blocks.some((b) => b.id === selecao)) selecao = null;
   return true;
 }
@@ -161,6 +186,23 @@ export function duplicateBlock(id) {
 export function updateDados(id, campo, valor) {
   const b = doc.blocks.find((x) => x.id === id);
   if (!b) return false;
+  const indiceAutor = /^autores\.(\d+)$/u.exec(campo);
+  if (indiceAutor) {
+    const indice = Number(indiceAutor[1]);
+    if (!Array.isArray(b.dados.autores)) {
+      b.dados.autores = [b.dados.autor, b.dados.autor2].filter((autor) => autor != null && String(autor).trim()).slice(0, 5);
+      if (!b.dados.autores.length) b.dados.autores = [''];
+    }
+    if (indice > 4 || indice >= b.dados.autores.length) return false;
+    b.dados.autores[indice] = String(valor ?? '').replace(/\s+/gu, ' ').trim();
+    return true;
+  }
+  if (campo === 'autores') {
+    if (!Array.isArray(valor)) return false;
+    b.dados.autores = valor.slice(0, 5).map((autor) => String(autor ?? '').replace(/\s+/gu, ' ').trim());
+    if (!b.dados.autores.length) b.dados.autores = [''];
+    return true;
+  }
   if (campo.startsWith('linhas.')) {
     const [, linhaId, tipo, chave] = campo.split('.');
     const item = b.dados.linhas?.find((linha) => linha.id === linhaId)?.[tipo];
@@ -268,6 +310,8 @@ export function carregar(registry) {
     doc.blocks = anterior.blocks.filter((b) => b && registry[b.tipo] && typeof b.dados === 'object');
     doc.literal = !!anterior.literal;
     doc.nocite = !!anterior.nocite;
+    doc.estilo = anterior.estilo || { id: PERFIL_PADRAO, versao: VERSAO_PERFIL };
+    doc.metadadosAcademicos = anterior.metadadosAcademicos || {};
     selecao = doc.blocks[0]?.id ?? null;
     return doc.blocks.length > 0;
   } catch { return false; }
@@ -284,10 +328,12 @@ export function limpar() {
  * histórico novo: Ctrl+Z depois de abrir não pode trazer de volta o conteúdo
  * do projeto anterior — o salvamento automático o gravaria no projeto aberto.
  */
-export function carregarDocumento({ blocks, literal, nocite }) {
+export function carregarDocumento({ blocks, literal, nocite, estilo, metadadosAcademicos }) {
   doc.blocks = blocks;
   doc.literal = !!literal;
   doc.nocite = !!nocite;
+  doc.estilo = estilo || { id: PERFIL_PADRAO, versao: VERSAO_PERFIL };
+  doc.metadadosAcademicos = metadadosAcademicos || {};
   selecao = blocks[0]?.id ?? null;
   _undo = [];
   _redo = [];
