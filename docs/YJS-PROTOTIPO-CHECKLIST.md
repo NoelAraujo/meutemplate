@@ -414,15 +414,19 @@ em repouso".
     vindos do cliente mas busca `artbook.cls`, `fonts/` e `imagens/` no disco
     do servidor, devolvendo `X-Artbook-Faltando`: figura recebida por P2P vive
     no `IndexedDB` e sai faltando no zip — justamente o backup em que este item
-    confia. Resolver com pacote montado no cliente (biblioteca de zip
-    vendorizada) ou aceitar e documentar a exportação parcial. Vale o item de
-    checklist: lembrar de exportar antes de fechar a sala.
+    confia. **Decisão para o protótipo:** aceitar a exportação parcial e avisar
+    com `X-Artbook-Faltando`, em vez de adicionar agora um segundo montador de
+    ZIP no cliente. A figura P2P precisa ser exportada antes de fechar a sala;
+    se ainda não estiver no disco do servidor, o pacote não a contém.
     *Depende de:* 8 e do bloco 3 do checklist — só há o que exportar depois que
     o documento compartilhado e as figuras locais existem.
     **Confirmado na leitura de `_exportar_pacote`:** o zip recebe `artbook.cls`
     e `fonts/*.otf` lidos do disco do servidor e as imagens procuradas por
     `achar_imagem(nome, projeto)`; o que não é encontrado entra em `faltando` e
-    sai no cabeçalho `X-Artbook-Faltando`. **Nuance que vale anotar:** o
+    sai no cabeçalho `X-Artbook-Faltando`. O ensaio `python3
+    testes/cola-figuras-exportacao.py` confirmou que o ZIP conserva o `.tex`,
+    omite a figura P2P que não chegou ao servidor e lista seu caminho no
+    cabeçalho. **Nuance que vale anotar:** o
     `faltando` só rastreia **imagens** — se o `artbook.cls` não estiver no disco
     do servidor, ele é simplesmente omitido do zip (`if classe.is_file()`) sem
     entrar na lista de faltantes. Ou seja, o aviso que este item usa como
@@ -1456,15 +1460,25 @@ externo continuam pendentes.
 
 Objetivo: a figura sai de um PC e chega ao outro sem passar por servidor.
 
-**Protótipo isolado em 2026-10-03 (ainda sem execução de campo):**
+**Protótipo isolado em 2026-10-03 (testado em loopback; sem teste de campo):**
 `src/cola/figuras.js` anuncia referência pequena no `Y.Map` `figuras`, guarda
 os bytes no IndexedDB `artbook-midia` e transfere por um `RTCDataChannel`
 dedicado, em partes de 48 KiB. `testes/cola-figuras.html` é a página para dois
 navegadores; não altera o editor nem o harness do Bloco 2. A sinalização reutiliza
 o servidor WebSocket existente, num tópico separado, e só encaminha SDP/ICE;
-os bytes são enviados pelo canal WebRTC. O limite de arquivo recebido está em
-40 MiB. O protótipo calcula SHA-256 do arquivo completo, portanto o pico real de
-memória ainda precisa ser medido e esta escolha não fecha o portão de memória.
+os bytes são enviados pelo canal WebRTC. O limite foi reduzido de 40 MiB para
+16 MiB após medir o Chromium: com 40 MiB, o heap JavaScript chegou a 88.946.877
+bytes e a estimativa conservadora do pico transitório foi 120 MiB; em duas
+rodadas com 16 MiB, o heap ficou entre 38.481.889 e 43.458.137 bytes e a
+estimativa foi 48 MiB. A estimativa soma buffers
+de partes, Blob e buffer temporário de SHA-256; o heap não mede toda memória
+nativa e não garante o mesmo resultado em outros navegadores/dispositivos.
+**Decisão registrada:** aceitar perda visual e converter figuras para WebP no
+cliente antes de compartilhar, guardar e calcular o SHA-256, para reduzir a
+largura de banda. Ainda falta escolher a qualidade e ligar a conversão ao
+protótipo; a medição em Chromium mostrou reduções grandes em cinco PNGs reais.
+O benchmark reproduzível e os resultados estão em
+`testes/compactacao-figuras/` (`python3 testes/compactacao-figuras/bench.py`).
 Não há autenticação/senha neste canal experimental: usar somente em laboratório
 local. **Teste local executado:** `python3 testes/cola-figuras-navegador.py`
 abriu dois contexts Chromium e transferiu 120.068 bytes em três partes, com
@@ -1473,22 +1487,32 @@ Após recarga, o receptor reutilizou a cópia IndexedDB sem nova transferência;
 apagando essa cópia e desligando o detentor, o harness observou "Aguardando um
 par". Também confirmou zero `POST`/`PUT` para `/api/imagens` e, com
 `REGISTRAR=1`, não encontrou nome nem bytes do PNG nos logs do sinalizador.
-Ainda faltam medir o pico de memória e testar em duas máquinas/rede real.
-Exportação ZIP também não está implementada.
+O harness aceita `--tamanho-bytes` até 16 MiB, testa rejeição acima do limite e
+acumula eventos estruturados em `testes/logs/cola-figuras.jsonl`. Pedido feito
+sem par fica enfileirado; a volta do detentor retoma a transferência sem
+recarregar. Um ensaio com cinco contexts confirmou uma cópia binária por
+destinatário e zero ofertas SDP durante cinco segundos ociosos, depois de
+corrigir pedidos duplicados e renegociação periódica. O ZIP parcial está
+decidido e testado; não há montagem local do pacote. Teste entre redes fica
+adiado por decisão do usuário.
 
 **Pré-requisitos (portões do bloco)**
 
 - [ ] Bloco 2 aceito.
-- [ ] Canal de transferência decidido (biblioteca P2P ou implementação própria
-      sobre `RTCDataChannel`) e limite de memória do receptor definido.
-- [ ] Nome do banco local de mídia definido (`artbook-midia`).
-- [ ] Decisão do pacote de exportação tomada (item 12): zip montado no cliente
-      **ou** exportação parcial aceita e documentada.
+- [x] Canal de transferência decidido: implementação própria sobre
+      `RTCDataChannel` dedicado.
+- [x] Limite de memória do receptor definido para este protótipo: 16 MiB por
+      figura e estimativa de até 48 MiB transitórios; medido em Chromium, não
+      representa garantia para outros navegadores ou dispositivos.
+- [x] Nome do banco local de mídia definido (`artbook-midia`).
+- [x] Decisão do pacote de exportação tomada (item 12): aceitar exportação
+      parcial e avisar a figura ausente em `X-Artbook-Faltando`.
 
 **Casos de teste**
 
-- [ ] `POST /api/imagens` desligado no modo colaborativo — o log do servidor
-      não registra upload durante o teste.
+- [x] `POST /api/imagens` desligado no protótipo colaborativo: inspeção de
+      requisições no Chromium não encontrou `POST`/`PUT` para a rota; o harness
+      também captura page errors, console e falhas de rede.
 - [x] O `Y.Doc` guarda só hash, nome, tipo e tamanho: no harness, anexar
       120.068 bytes cresceu o update codificado do `Y.Doc` em 193 bytes.
 - [x] PC A anexa uma imagem; PC B recebe a referência e pede os bytes ao par.
@@ -1496,7 +1520,10 @@ Exportação ZIP também não está implementada.
       dedicado (`testes/cola-figuras-navegador.py`).
 - [x] Transferência em partes, com progresso visível — caso local de 120.068
       bytes, três partes e logs nos dois peers.
-- [ ] Pico de memória do receptor dentro do limite definido.
+- [x] Pico de memória dentro do orçamento estimado: arquivo de 16 MiB transferido
+      em partes; heap reportado pelo Chromium entre 38.481.889 e 43.458.137
+      bytes e estimativa conservadora de 48 MiB. Um ensaio a 40 MiB chegou a
+      88.946.877 bytes de heap e justificou baixar o limite.
 - [x] Destino confere tamanho e sha256 **antes** de exibir uma imagem válida
       (caso de sucesso local, dois browsers).
 - [x] Hash/tamanho divergente é rejeitado antes de gravar/exibir: `node
@@ -1506,18 +1533,19 @@ Exportação ZIP também não está implementada.
       detentor não registra novo pedido).
       **Feito:** após recarga, o teste recebe o estado `Guardada localmente` e
       exibe a prévia sem uma nova transferência.
-- [ ] Detentor offline: aparece "aguardando transferência" com placeholder e a
-      exportação avisa.
+- [x] Detentor offline: o protótipo deixa placeholder e mostra "Aguardando um
+      par"; a exportação parcial avisa a figura ausente pelo cabeçalho que a UI
+      já exibe em alerta (comprovado no teste HTTP do ZIP).
 - [x] Sem detentor e sem cópia local, o receptor mostra "Aguardando um par";
       coberto após recarga no teste de dois navegadores.
-- [ ] Quando o detentor volta, a transferência conclui sem recarregar a página.
-- [ ] Exportação `.zip` com a figura recebida por P2P: conferir se o arquivo
-      está dentro do pacote; se não estiver, registrar o `X-Artbook-Faltando` e
-      a decisão tomada.
-- [ ] Nem o servidor de sinalização nem o `serve.py` receberam bytes da figura
-      — o harness local confirmou ausência de `POST`/`PUT` para `/api/imagens` e
-      ausência do nome e do conteúdo do PNG nos logs `REGISTRAR=1`; falta a
-      prova em rede real pelo inspector do túnel.
+- [x] Quando o detentor volta, o pedido enfileirado retoma e a transferência
+      conclui sem recarregar nem clicar de novo.
+- [x] Exportação `.zip` de figura P2P ausente no servidor: o pacote omite os
+      bytes, preserva o `.tex`, responde `X-Artbook-Faltando` e a decisão de
+      exportação parcial está registrada.
+- [x] Prova local: a inspeção não viu requisição a `/api/imagens`, e os logs
+      `REGISTRAR=1` não contêm nome nem bytes da figura. A prova entre máquinas
+      e redes continua adiada até o teste de campo autorizado.
 
 **Aceite do bloco**
 
@@ -1630,8 +1658,8 @@ Uma figura criada em um PC aparece no outro por transferência sob demanda e
 continua disponível após recarregar. O servidor de sinalização não persiste
 documento nem imagem.
 
-- [ ] Bloco 3 aceito: a figura chega, é conferida por hash e sobrevive a
-      recarregar.
+- [ ] Bloco 3 aceito: os casos locais passaram, mas a aceitação geral aguarda o
+      aceite formal do Bloco 2 e o teste de campo entre redes/dispositivos.
 - [ ] Nenhum endpoint do servidor recebeu documento ou bytes (log do `serve.py`
       mais inspector do túnel).
 - [ ] Decisão do pacote de exportação aplicada: zip no cliente ou lacuna

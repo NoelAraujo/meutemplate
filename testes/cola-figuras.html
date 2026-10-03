@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
   <title>Laboratório P2P de figuras</title>
   <style>
     body { max-width: 900px; margin: 2rem auto; padding: 0 1rem; font: 16px/1.5 system-ui, sans-serif; }
@@ -26,6 +27,7 @@
     <label>WebSocket de sinalização<input id="sinalizacao" value="ws://127.0.0.1:8766"></label>
     <button id="entrar">Entrar na sala</button>
     <button id="sair" disabled>Sair</button>
+    <button id="baixar-diagnostico">Baixar diagnóstico</button>
   </div>
   <section>
     <h2>Enviar figura deste navegador</h2>
@@ -34,7 +36,7 @@
   <h2>Referências compartilhadas</h2>
   <ul id="figuras"></ul>
   <h2>Atividade</h2>
-  <pre id="log" role="status" aria-live="polite">Ainda fora da sala.</pre>
+  <pre id="log" role="status" aria-live="polite">Ainda fora da sala. Os eventos detalhados ficam disponíveis no diagnóstico JSONL.</pre>
   <script type="module" src="./cola-figuras.mjs"></script>
 </body>
 </html>

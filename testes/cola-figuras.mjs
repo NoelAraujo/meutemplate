@@ -5,6 +5,7 @@ import { Y } from '../vendor/cola/cola.mjs';
 const $ = (seletor) => document.querySelector(seletor);
 const logEl = $('#log');
 const lista = $('#figuras');
+window.__diagnosticosFiguras = [];
 let sessao = null;
 let canal = null;
 const urls = new Map();
@@ -62,7 +63,13 @@ function atualizarReferencias(refs) {
 }
 
 function aoAtualizar(evento) {
-    if (evento.tipo === 'referencias') atualizarReferencias(evento.figuras);
+    if (evento.tipo === 'diagnostico') {
+        window.__diagnosticosFiguras.push(evento);
+        if (['erro-recebimento', 'erro-negociacao', 'erro-ice', 'mensagem-invalida', 'sinalizacao-mensagem-invalida'].includes(evento.evento)
+            || evento.evento.includes('rejeitado') || evento.evento.includes('excedeu')) {
+            console.error('[cola-figuras]', evento);
+        }
+    } else if (evento.tipo === 'referencias') atualizarReferencias(evento.figuras);
     else if (evento.tipo === 'local' || evento.tipo === 'recebida') {
         const nome = evento.nome || 'figura';
         mostrarImagem(evento.hash, nome, evento.blob);
@@ -73,11 +80,24 @@ function aoAtualizar(evento) {
     } else if (evento.tipo === 'progresso-envio') {
         const pct = evento.total ? Math.floor(evento.enviado * 100 / evento.total) : 100;
         log(`Enviando ${evento.hash.slice(0, 12)}… ${pct}%`);
-    } else if (evento.tipo === 'aguardando-par') log(`Aguardando um par com a figura ${evento.hash.slice(0, 12)}…`);
+    } else if (evento.tipo === 'aguardando-par') {
+        const item = lista.querySelector(`[data-hash="${evento.hash}"]`);
+        if (item) item.querySelector('.estado').textContent = 'Aguardando transferência; a figura ainda não está neste navegador.';
+        log(`Aguardando um par com a figura ${evento.hash.slice(0, 12)}…`);
+    }
     else if (evento.tipo === 'canal' && evento.aberto) log('Canal WebRTC de figuras pronto.');
     else if (evento.tipo === 'conexao') log(`WebRTC: ${evento.estado}`);
     else if (evento.tipo === 'erro') log(`ERRO: ${evento.mensagem}`);
 }
+
+$('#baixar-diagnostico').addEventListener('click', () => {
+    const linhas = window.__diagnosticosFiguras.map((evento) => JSON.stringify(evento)).join('\n');
+    const blob = new Blob([linhas ? `${linhas}\n` : ''], { type: 'application/x-ndjson' });
+    const url = URL.createObjectURL(blob);
+    const link = Object.assign(document.createElement('a'), { href: url, download: 'diagnostico-cola-figuras.jsonl' });
+    link.click();
+    URL.revokeObjectURL(url);
+});
 
 $('#entrar').addEventListener('click', async () => {
     $('#entrar').disabled = true;
