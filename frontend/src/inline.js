@@ -9,6 +9,7 @@
 //   __sublinhado__->  \uline{}        sublinhado (ulem, já carregado pelo .cls)
 //   ~~riscado~~   ->  \sout{}         riscado (ulem)
 //   ~nota~        ->  \footnote{}     marcador mostarda + nota no pé da página
+//   \footnote{n}  ->  \footnote{}     mesmo destino: vale para quem vem do LaTeX
 //   $x=3$         ->  $x=3$           equação no meio da linha (MathLive)
 //   $$x=3$$       ->  \[x=3\]         equação em linha própria, centralizada
 //   \cite{a}      ->  (SILVA, 2020)   citação autor-data (ABNT NBR 10520)
@@ -33,6 +34,18 @@
  */
 const RE_CITE_INI = new RegExp('^' + RE_CITACAO.source);
 const RE_REF_INI = /^\\(eqref|ref)\{([^}]*)\}/;
+const CMD_FOOTNOTE = '\\footnote';
+
+/** Índice do `}` que fecha o `{` em `ini`, contando aninhamento (`\cite{}` dentro
+ *  de `\footnote{}`). -1 quando não fecha. */
+function fecharChaves(txt, ini) {
+  let prof = 0;
+  for (let k = ini; k < txt.length; k++) {
+    if (txt[k] === '{') prof++;
+    else if (txt[k] === '}' && --prof === 0) return k;
+  }
+  return -1;
+}
 
 // Ordem importa: '**' antes de '*', '$$' antes de '$' e '==' antes de '='.
 const DELIMITADORES = [
@@ -143,6 +156,17 @@ function varrer(txt, marcas, saida, contador, contadorMat, prof) {
         saida.push({ ref: ref[2].trim(), eq: ref[1] === 'eqref' });
         i += ref[0].length;
         continue;
+      }
+      // `\footnote{}` usa a mesma peça que `~nota~`; a chave é casada por
+      // aninhamento, porque a nota pode conter `\cite{}`/`$...$` dentro.
+      if (alvo.startsWith(CMD_FOOTNOTE + '{')) {
+        const fim = fecharChaves(alvo, CMD_FOOTNOTE.length);
+        if (fim > CMD_FOOTNOTE.length) {
+          despejar();
+          saida.push({ fn: contador.prox++, nota: alvo.slice(CMD_FOOTNOTE.length + 1, fim) });
+          i += fim + 1;
+          continue;
+        }
       }
     }
     for (const [delim, marca] of DELIMITADORES) {
@@ -292,7 +316,8 @@ export function textoSimples(marcado) {
     .replace(/\$\$([^$]+?)\$\$/g, '$1')
     .replace(/\$([^$\n]+?)\$/g, '$1')
     .replace(/\\(?:citeonline|cite)\{([^}]*)\}/g, '($1)')
-    .replace(/\\(?:eqref|ref)\{([^}]*)\}/g, '[$1]');
+    .replace(/\\(?:eqref|ref)\{([^}]*)\}/g, '[$1]')
+    .replace(/\\footnote\{([^}]*)\}/g, '[$1]');
 }
 
 /**
