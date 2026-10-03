@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """filepath: web/testes/cola-navegador.py
-Harness automatizado do bloco 1 do protótipo de edição colaborativa Yjs.
+Harness automatizado dos blocos 1 e 2 do protótipo de edição colaborativa Yjs.
 
 O que este script prova (com browser real, dois contexts isolados):
 
@@ -20,18 +20,28 @@ O que este script prova (com browser real, dois contexts isolados):
      datachannel continua entregando — sem desconectar de verdade, o teste
      passaria vacuamente. Por isso o caso 5 confere explicitamente que a
      queda foi observada; se não foi, FAIL com mensagem de vácuo.
-  4. Recarga sem duplicação: F5 nos dois lados, com `IndexeddbPersistence` num
-     nome de banco por sala; o texto continua idêntico e não dobrou.
-  5. Recusa a passar vacuamente: se o caso 3 não conseguir observar a queda
+  4. Seis recargas sem duplicação: F5 nos dois lados, com
+     `IndexeddbPersistence` num nome de banco por sala; o texto continua
+     idêntico e não dobra.
+  5. Fechamento de um context: o peer sobrevivente deixa de contar a conexão.
+  6. Senha errada: não forma par nem mescla conteúdo local.
+  7. Duas abas no mesmo perfil: sincronizam por `BroadcastChannel`, sem abrir
+     WebRTC entre si.
+  8. Entrada real em `src/cola/sala.js`: devolve sessão utilizável e permite
+     sair sem erro.
+  9. Recusa a passar vacuamente: se o caso 3 não conseguir observar a queda
      da conexão em pelo menos um dos lados, isso é FAIL explícito com
      mensagem dizendo que o teste seria vácuo.
+  9. Dois apps reais do projeto compartilham um parágrafo Y.Text: edição
+      simultânea, caret sob update remoto, composição simulada, undo/redo,
+      snapshot local antigo, saída/reabertura e gate de autosave.
 
-O que este script NÃO cobre (de propósito — fora do bloco 1):
+O que este script ainda NÃO cobre:
   - Latência sob carga, reconexão automática do sinalizador, peers > 2,
     WAN/STUN público, latência de digitação, edição simultânea na MESMA
     posição (a ordem consistente do Y.Text resolve, mas este harness não
     mede onde cada caractere foi parar).
-  - Modo headful (sempre headless para reprodutibilidade no laboratório).
+    - Modo headful (sempre headless para reprodutibilidade no laboratório).
   - Sinalizador com senha (o teste usa sala aberta; a senha é o que faz a
     sinalização cifrar o payload, provada em outra etapa do checklist).
 
@@ -47,6 +57,7 @@ instalado em Python3.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import shutil
 import signal
@@ -200,12 +211,19 @@ def porta_livre(inicio: int, proibidas: set[int]) -> int:
 
 
 def preparar_pagina() -> None:
-    """Escreve index.html e symlink para vendor/cola no diretório de trabalho."""
+    """Escreve index.html e symlinks para os módulos do projeto."""
     if DIR_PAGINA.exists():
         shutil.rmtree(DIR_PAGINA)
     DIR_PAGINA.mkdir(parents=True)
     # symlink para vendor/cola/ do projeto; a página importa /cola/cola.mjs.
     (DIR_PAGINA / 'cola').symlink_to(COLA.parent)
+    (DIR_PAGINA / 'src').symlink_to(RAIZ / 'src')
+    (DIR_PAGINA / 'vendor').symlink_to(RAIZ / 'vendor')
+    # A aplicação real e seus assets, usados pelo caso vertical do Bloco 2.
+    (DIR_PAGINA / 'css').symlink_to(RAIZ / 'css')
+    (DIR_PAGINA / 'fonts').symlink_to(RAIZ / 'fonts')
+    (DIR_PAGINA / 'imagens').symlink_to(RAIZ / 'imagens')
+    (DIR_PAGINA / 'app.html').symlink_to(RAIZ / 'index.html')
     (DIR_PAGINA / 'index.html').write_text(
         PAGINA_HTML.replace('__PROBE__', PROBE_JS), encoding='utf-8')
     SERVIDOR_SCRIPT.parent.mkdir(parents=True, exist_ok=True)
@@ -560,13 +578,246 @@ def caso_7_duas_abas(browser, porta_serv: int, sig_url: str, timeout: float) -> 
         context.close()
 
 
+def caso_8_entrada_na_sala(browser, porta_serv: int, sig_url: str) -> tuple[bool, str]:
+    """Caso 8: o módulo real do ciclo da sala devolve uma sessão fechável."""
+    context = browser.new_context()
+    page = context.new_page()
+    page.goto(f'http://127.0.0.1:{porta_serv}/index.html')
+    try:
+        page.wait_for_function('() => !!window.__pronto', timeout=20000)
+        resultado = page.evaluate("""async ({ url }) => {
+            const { entrarNaSala } = await import('/src/cola/sala.js');
+            const sessao = await entrarNaSala({
+                projetoId: 'teste-integracao-sala',
+                sala: 'teste-integracao-sala-' + crypto.randomUUID(),
+                urlSinalizacao: url,
+                usarIndexeddb: false,
+            });
+            const dados = {
+                projetoId: sessao.projetoId,
+                nome: sessao.nome,
+                pares: sessao.pares(),
+                estado: sessao.estado().estado,
+            };
+            await sessao.sair();
+            return dados;
+        }""", { 'url': sig_url })
+        if resultado.get('projetoId') != 'teste-integracao-sala' or not resultado.get('nome'):
+            return False, f'retorno inesperado de entrarNaSala: {resultado!r}'
+        return True, f"sessão {resultado['nome']!r} criada e encerrada; estado inicial {resultado['estado']}"
+    finally:
+        context.close()
+
+
+def caso_9_editor_real(browser, porta_serv: int, sig_url: str, timeout: float) -> tuple[bool, str]:
+    """Caso 9: edição simultânea pelo contenteditable real da aplicação."""
+    contexto_a = browser.new_context()
+    contexto_b = browser.new_context()
+    pagina_a = contexto_a.new_page()
+    pagina_b = contexto_b.new_page()
+    mutacoes_api: list[str] = []
+    erros_browser: list[str] = []
+    for page in (pagina_a, pagina_b):
+        page.on('pageerror', lambda erro: erros_browser.append(f'pageerror: {erro}'))
+        page.on('console', lambda msg: erros_browser.append(f'console: {msg.text}') if msg.type == 'error' else None)
+        page.on('requestfailed', lambda req: erros_browser.append(f'requestfailed: {req.url}'))
+    pagina_a.on('request', lambda req: mutacoes_api.append(req.method)
+                if '/api/projetos' in req.url and req.method in ('POST', 'PUT', 'PATCH', 'DELETE') else None)
+    pagina_b.on('request', lambda req: mutacoes_api.append(req.method)
+                if '/api/projetos' in req.url and req.method in ('POST', 'PUT', 'PATCH', 'DELETE') else None)
+    url_app = f'http://127.0.0.1:{porta_serv}/app.html'
+    bloco = [
+        { 'id': 'paragrafo-colaborativo', 'tipo': 'paragrafo',
+          'dados': { 'texto': 'Texto inicial' } },
+        { 'id': 'paragrafo-fatiado', 'tipo': 'paragrafo',
+          'dados': { 'texto': 'palavra ' * 2400 } },
+    ]
+    snapshot_obsoleto = json.dumps({
+        'blocks': [{ 'id': 'copia-local-antiga', 'tipo': 'paragrafo',
+                     'dados': { 'texto': 'Este texto antigo não pode vencer' } }],
+        'literal': False, 'nocite': False,
+    })
+    snapshot_local = json.dumps({ 'blocks': bloco, 'literal': False, 'nocite': False })
+    contexto_a.add_init_script(
+        "localStorage.setItem('artbook-doc-v2', " + json.dumps(snapshot_local) + ");")
+    contexto_b.add_init_script(
+        "if (!sessionStorage.getItem('collab-seed-done')) {"
+        + "localStorage.setItem('artbook-doc-v2', " + json.dumps(snapshot_obsoleto) + ");"
+        + "sessionStorage.setItem('collab-seed-done', '1'); }")
+    try:
+        pagina_a.goto(url_app, wait_until='domcontentloaded')
+        try:
+            pagina_a.wait_for_function("() => !!window.__artbookCollab", timeout=30000)
+        except Exception:
+            return False, f'app host não iniciou: {erros_browser[-8:]!r}; status={pagina_a.locator("#status").inner_text()!r}'
+        pagina_a.evaluate("() => document.fonts.ready")
+        pagina_a.wait_for_selector('[data-id="paragrafo-colaborativo"][data-campo="texto"]', timeout=30000)
+        criado = pagina_a.evaluate("url => window.__artbookCollab.criarSala(url)", sig_url)
+        link = criado['link']
+        pagina_b.goto(link, wait_until='domcontentloaded')
+        try:
+            pagina_b.wait_for_function("() => !!window.__artbookCollab", timeout=30000)
+        except Exception:
+            return False, f'app convidado não iniciou: {erros_browser[-8:]!r}; status={pagina_b.locator("#status").inner_text()!r}'
+        pagina_b.evaluate("() => document.fonts.ready")
+
+        pred = "() => window.__artbookCollab.estado().editavel === true"
+        if not esperar_expr(pagina_a, pred, timeout):
+            api = pagina_a.evaluate("() => ({ tipo: typeof window.__artbookCollab, chaves: Object.keys(window.__artbookCollab || {}), estadoTipo: typeof window.__artbookCollab?.estado, status: document.querySelector('#status')?.title, banner: document.querySelector('#erro-modulo')?.innerText })")
+            return False, f'host não ficou editável; api={api!r}; erros={erros_browser[-8:]!r}'
+        if not esperar_expr(pagina_b, pred, timeout):
+            return False, f'convidado não recebeu o documento; estado={pagina_b.evaluate("() => window.__artbookCollab.estado()")!r}'
+        seletor = '[data-id="paragrafo-colaborativo"][data-campo="texto"][contenteditable="true"]'
+        if pagina_a.locator(seletor).inner_text().replace('\u200b', '') != 'Texto inicial' or pagina_b.locator(seletor).inner_text().replace('\u200b', '') != 'Texto inicial':
+            texto_a = pagina_a.locator(seletor).inner_text().replace('\u200b', '')
+            texto_b = pagina_b.locator(seletor).inner_text().replace('\u200b', '')
+            return False, f'os dois editores não começaram com o mesmo parágrafo: A={texto_a!r}, B={texto_b!r}, estado A={pagina_a.evaluate("() => window.__artbookCollab.estado()")!r}, B={pagina_b.evaluate("() => window.__artbookCollab.estado()")!r}'
+        if pagina_b.locator('[data-id="copia-local-antiga"]').count() != 0:
+            return False, 'o snapshot local antigo do convidado sobreviveu à hidratação compartilhada'
+        if pagina_a.evaluate("() => window.__artbookCollab.estado().atualizacoesTexto") != 0 or pagina_b.evaluate("() => window.__artbookCollab.estado().atualizacoesTexto") != 0:
+            return False, 'a conversão/hidratação inicial gerou delta espúrio no Y.Text'
+
+        # Cada usuário insere no fim pelo contenteditable. As chamadas ficam
+        # próximas para exercitar operações concorrentes de Y.Text.
+        pagina_a.locator(seletor).evaluate("el => el.focus()")
+        pagina_a.locator(seletor).press('End')
+        pagina_b.locator(seletor).evaluate("el => el.focus()")
+        pagina_b.locator(seletor).press('End')
+        pagina_a.evaluate("() => setTimeout(() => document.execCommand('insertText', false, ' — Ana'), 100)")
+        pagina_b.evaluate("() => setTimeout(() => document.execCommand('insertText', false, ' — Beto'), 100)")
+
+        esperado_a = "() => document.querySelector('[data-id=\"paragrafo-colaborativo\"][data-campo=\"texto\"]').textContent.includes('— Beto')"
+        esperado_b = "() => document.querySelector('[data-id=\"paragrafo-colaborativo\"][data-campo=\"texto\"]').textContent.includes('— Ana')"
+        if not esperar_expr(pagina_a, esperado_a, timeout) or not esperar_expr(pagina_b, esperado_b, timeout):
+            return False, f'edições não convergiram: A={pagina_a.locator(seletor).inner_text()!r}, B={pagina_b.locator(seletor).inner_text()!r}'
+        texto_a = pagina_a.locator(seletor).inner_text().replace('\u200b', '').replace('\xa0', ' ')
+        texto_b = pagina_b.locator(seletor).inner_text().replace('\u200b', '').replace('\xa0', ' ')
+        if texto_a != texto_b or texto_a.count('Ana') != 1 or texto_a.count('Beto') != 1:
+            return False, f'divergência ou eco no editor real: A={texto_a!r}, B={texto_b!r}'
+        if not pagina_a.evaluate("() => window.__artbookCollab.estado().atualizacoesTexto > 0"):
+            return False, 'o editor não enviou deltas locais para Y.Text'
+
+        # O caret de B fica no meio do campo enquanto A faz uma edição remota.
+        # Mede a posição em caracteres antes/depois da repaginação remota.
+        posicao_antes = pagina_b.locator(seletor).evaluate("""el => {
+            el.focus(); const n = el.firstChild; const r = document.createRange();
+            r.setStart(n, Math.min(3, n.length)); r.collapse(true);
+            const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+            return { ativo: document.activeElement === el, offset: s.anchorOffset };
+        }""")
+        pagina_a.locator(seletor).evaluate("""el => {
+            el.focus(); const r = document.createRange(); r.selectNodeContents(el); r.collapse(false);
+            const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+            document.execCommand('insertText', false, ' — ação 🙂');
+        }""")
+        if not esperar_expr(pagina_b, "() => document.querySelector('[data-id=\"paragrafo-colaborativo\"][data-campo=\"texto\"]').textContent.includes('ação 🙂')", timeout):
+            return False, 'texto com acento/emoji não chegou ao outro editor'
+        posicao_depois = pagina_b.locator(seletor).evaluate("""el => {
+            const s = getSelection(); return {
+                ativo: document.activeElement === el,
+                offset: s.anchorNode?.parentElement?.closest('[data-campo=texto]') === el ? s.anchorOffset : -1,
+                colapsado: s.isCollapsed,
+            };
+        }""")
+        if not posicao_antes['ativo'] or not posicao_depois['ativo'] or not posicao_depois['colapsado'] or posicao_depois['offset'] != posicao_antes['offset']:
+            return False, f'caret mudou no update remoto: antes={posicao_antes!r}, depois={posicao_depois!r}'
+
+        # Simula o ciclo de composição do navegador: B mantém uma composição
+        # local; enquanto ela está aberta chega uma edição remota de A; ao
+        # compositionend o redesenho deve conter as duas sem reordenar/perder.
+        # Ultrapassa captureTimeout do Y.UndoManager para que esta ação seja um
+        # passo de histórico próprio, como uma nova sessão de digitação.
+        time.sleep(0.75)
+        pagina_b.locator(seletor).evaluate("""el => {
+            el.focus(); const r = document.createRange(); r.selectNodeContents(el); r.collapse(false);
+            const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+            el.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '' }));
+            document.execCommand('insertText', false, 'á');
+        }""")
+        contagem_b_antes_remoto = pagina_b.evaluate("() => window.__artbookCollab.estado().atualizacoesTexto")
+        pagina_a.locator(seletor).evaluate("""el => {
+            el.focus(); const r = document.createRange(); r.selectNodeContents(el); r.collapse(false);
+            const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+            document.execCommand('insertText', false, ' [remoto]');
+        }""")
+        if not esperar_expr(pagina_b, "() => window.__artbookCollab.estado().pares > 0", timeout):
+            return False, 'par WebRTC caiu antes da prova de composição'
+        pagina_b.locator(seletor).evaluate("el => el.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: 'á' }))")
+        if not esperar_expr(pagina_b, """() => {
+            const t = document.querySelector('[data-id=\"paragrafo-colaborativo\"][data-campo=\"texto\"]').textContent;
+            return t.includes('á') && t.includes('[remoto]');
+        }""", timeout):
+            return False, 'composição/acento ou update remoto foi perdido'
+        time.sleep(0.75)
+        if pagina_b.evaluate("() => window.__artbookCollab.estado().atualizacoesTexto") != contagem_b_antes_remoto:
+            return False, 'update recebido provocou eco/ciclo de update de volta para Y.Text'
+
+        # Ctrl+Z de B desfaz sua composição local, sem apagar as inserções
+        # remotas de A; Ctrl+Shift+Z a restaura, mantendo convergência.
+        pagina_b.locator(seletor).press('Control+z')
+        time.sleep(0.75)
+        texto_apos_undo = pagina_b.locator(seletor).inner_text().replace('\u200b', '').replace('\xa0', ' ')
+        if 'á' in texto_apos_undo:
+            return False, f'Y.UndoManager não desfez a composição local de B: {texto_apos_undo!r}'
+        if '[remoto]' not in texto_apos_undo or 'Ana' not in texto_apos_undo or 'ação' not in texto_apos_undo:
+            return False, f'undo local apagou conteúdo remoto: {texto_apos_undo!r}'
+        pagina_b.locator(seletor).press('Control+Shift+z')
+        if not esperar_expr(pagina_a, "() => document.querySelector('[data-id=\"paragrafo-colaborativo\"][data-campo=\"texto\"]').textContent.includes('á')", timeout):
+            return False, 'redo local não voltou a sincronizar a composição'
+
+        time.sleep(1.5)
+        if mutacoes_api:
+            return False, f'autosalvamento de projeto executado durante colaboração: {mutacoes_api!r}'
+        final_a = pagina_a.locator(seletor).inner_text().replace('\u200b', '').replace('\xa0', ' ')
+        final_b = pagina_b.locator(seletor).inner_text().replace('\u200b', '').replace('\xa0', ' ')
+        if final_a != final_b:
+            return False, f'texto final divergente: A={final_a!r}, B={final_b!r}'
+
+        # O segundo parágrafo é longo o bastante para virar várias fatias
+        # visuais. Editar sua última fatia deve atualizar o mesmo Y.Text, sem
+        # reconstruí-lo a partir de apenas uma página.
+        fatiado = '[data-id="paragrafo-fatiado"][data-campo="texto"][contenteditable="true"]'
+        if pagina_a.locator(fatiado).count() < 2 or pagina_b.locator(fatiado).count() < 2:
+            return False, f'o parágrafo longo não foi fatiado: A={pagina_a.locator(fatiado).count()} fatia(s), B={pagina_b.locator(fatiado).count()} fatia(s)'
+        identidade_texto_antes = pagina_a.evaluate("id => window.__artbookCollab.identidadeTexto(id)", 'paragrafo-fatiado')
+        pagina_a.locator(fatiado).last.evaluate("""el => {
+            el.focus(); const r = document.createRange(); r.selectNodeContents(el); r.collapse(false);
+            const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+            document.execCommand('insertText', false, ' [FIM-DO-PARAGRAFO]');
+        }""")
+        fatias_pagina = "[data-id=\"paragrafo-fatiado\"][data-campo=\"texto\"]"
+        if not esperar_expr(pagina_b, f"() => [...document.querySelectorAll('{fatias_pagina}')].some(el => el.textContent.includes('[FIM-DO-PARAGRAFO]'))", timeout):
+            return False, 'edição da última fatia não chegou ao peer'
+        texto_fatiado_a = ' '.join(pagina_a.locator(fatiado).all_text_contents()).replace('\u200b', '').replace('\xa0', ' ')
+        texto_fatiado_b = ' '.join(pagina_b.locator(fatiado).all_text_contents()).replace('\u200b', '').replace('\xa0', ' ')
+        if texto_fatiado_a.count('[FIM-DO-PARAGRAFO]') != 1 or texto_fatiado_b.count('[FIM-DO-PARAGRAFO]') != 1:
+            return False, 'a repaginação duplicou ou perdeu a edição da última fatia'
+        identidade_texto_depois = pagina_a.evaluate("id => window.__artbookCollab.identidadeTexto(id)", 'paragrafo-fatiado')
+        if identidade_texto_depois != identidade_texto_antes:
+            return False, f'a repaginação substituiu a instância Y.Text: antes={identidade_texto_antes}, depois={identidade_texto_depois}'
+
+        pagina_b.evaluate("async () => window.__artbookCollab.sairDaSala()")
+        salvo_ao_sair = json.loads(pagina_b.evaluate("() => localStorage.getItem('artbook-doc-v2')"))
+        if salvo_ao_sair.get('blocks', [{}])[0].get('dados', {}).get('texto') != final_b:
+            return False, 'ao sair, o snapshot local não recebeu a versão colaborativa atual'
+        pagina_b.reload(wait_until='domcontentloaded')
+        pagina_b.wait_for_selector('[data-id="paragrafo-colaborativo"][data-campo="texto"]', timeout=30000)
+        reaberto = pagina_b.locator('[data-id="paragrafo-colaborativo"][data-campo="texto"]').inner_text().replace('\u200b', '').replace('\xa0', ' ')
+        if reaberto != final_b:
+            return False, f'após sair e recarregar, o snapshot abriu conteúdo antigo: {reaberto!r}'
+        return True, f'editor real convergiu; snapshot antigo vencido, caret, parágrafo fatiado, composição, undo/redo, ausência de eco, saída e gate de autosave passaram: {final_a!r}'
+    finally:
+        contexto_a.close()
+        contexto_b.close()
+
+
 # ---------------------------------------------------------------------------
 # main
 # ---------------------------------------------------------------------------
 
 def main() -> int:
     ap = argparse.ArgumentParser(
-        description='Harness automatizado do bloco 1 do protótipo Yjs.')
+        description='Harness automatizado dos blocos 1 e 2 do protótipo Yjs.')
     ap.add_argument('--porta', type=int, default=None,
                     help='porta do servidor de arquivos (default: escolhe uma livre >=8800)')
     ap.add_argument('--sinalizador', type=int, default=None,
@@ -575,6 +826,8 @@ def main() -> int:
                     help='timeout em segundos para o caso 1 (default: 30)')
     ap.add_argument('--timeout-offline', type=float, default=20.0,
                     help='timeout em segundos para queda e reconvergência no caso 3 (default: 20)')
+    ap.add_argument('--somente-editor', action='store_true',
+                    help='executa apenas o caso 9 de integração com o editor real')
     args = ap.parse_args()
 
     # A 8765 é o serve.py do usuário (abrir.sh); nunca tocar.
@@ -599,35 +852,49 @@ def main() -> int:
             browser = pw.chromium.launch(
                 executable_path=CHROME, args=['--no-sandbox'])
 
-            # roda os casos. Cada caso abre contextos novos (par isolado).
-            resultados.append((
-                'caso 1 — conexão: dois contexts isolados, webrtcConns > 0 nos dois',
-                *caso_1_conexao(browser, porta_serv, sig_url, args.timeout_conexao),
-            ))
-            resultados.append((
-                'caso 2 — digitação simultânea converge sem duplicar nem perder',
-                *caso_2_convergencia(browser, porta_serv, sig_url),
-            ))
-            resultados.append((
-                'caso 3 — ciclo offline real (disconnect/connect com divergência)',
-                *caso_3_offline(browser, porta_serv, sig_url, args.timeout_offline),
-            ))
-            resultados.append((
-                'caso 4 — seis recargas via IndexeddbPersistence sem duplicar texto',
-                *caso_4_recarga(browser, porta_serv, sig_url),
-            ))
-            resultados.append((
-                'caso 5 — fechar um context remove o par no sobrevivente',
-                *caso_5_fechamento(browser, porta_serv, sig_url, max(35.0, args.timeout_conexao)),
-            ))
-            resultados.append((
-                'caso 6 — senha errada não conecta nem corrompe conteúdo',
-                *caso_6_senha_errada(browser, porta_serv, sig_url),
-            ))
-            resultados.append((
-                'caso 7 — duas abas sincronizam por BroadcastChannel',
-                *caso_7_duas_abas(browser, porta_serv, sig_url, args.timeout_conexao),
-            ))
+            # Cada caso abre contextos novos (par isolado).
+            if args.somente_editor:
+                resultados.append((
+                    'caso 9 — dois editores reais compartilham parágrafo via Y.Text',
+                    *caso_9_editor_real(browser, porta_serv, sig_url, args.timeout_conexao),
+                ))
+            else:
+                resultados.append((
+                    'caso 1 — conexão: dois contexts isolados, webrtcConns > 0 nos dois',
+                    *caso_1_conexao(browser, porta_serv, sig_url, args.timeout_conexao),
+                ))
+                resultados.append((
+                    'caso 2 — digitação simultânea converge sem duplicar nem perder',
+                    *caso_2_convergencia(browser, porta_serv, sig_url),
+                ))
+                resultados.append((
+                    'caso 3 — ciclo offline real (disconnect/connect com divergência)',
+                    *caso_3_offline(browser, porta_serv, sig_url, args.timeout_offline),
+                ))
+                resultados.append((
+                    'caso 4 — seis recargas via IndexeddbPersistence sem duplicar texto',
+                    *caso_4_recarga(browser, porta_serv, sig_url),
+                ))
+                resultados.append((
+                    'caso 5 — fechar um context remove o par no sobrevivente',
+                    *caso_5_fechamento(browser, porta_serv, sig_url, max(35.0, args.timeout_conexao)),
+                ))
+                resultados.append((
+                    'caso 6 — senha errada não conecta nem corrompe conteúdo',
+                    *caso_6_senha_errada(browser, porta_serv, sig_url),
+                ))
+                resultados.append((
+                    'caso 7 — duas abas sincronizam por BroadcastChannel',
+                    *caso_7_duas_abas(browser, porta_serv, sig_url, args.timeout_conexao),
+                ))
+                resultados.append((
+                    'caso 8 — entrarNaSala retorna e encerra uma sessão',
+                    *caso_8_entrada_na_sala(browser, porta_serv, sig_url),
+                ))
+                resultados.append((
+                    'caso 9 — dois editores reais compartilham parágrafo via Y.Text',
+                    *caso_9_editor_real(browser, porta_serv, sig_url, args.timeout_conexao),
+                ))
 
             browser.close()
             browser = None

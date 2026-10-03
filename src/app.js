@@ -38,6 +38,14 @@ import { gerarBib, gerarTeX, referenciasCitadas } from './exportar.js';
 import { inicializarPersistencia, agendarAutoSalvar, idProjetoAberto, avisoRapido } from './ui/persistencia.mjs';
 import { inicializarMidia } from './ui/midia.js';
 import { exportarFiguras } from './ui/figura-export.mjs';
+import { Y } from '../vendor/cola/cola.mjs';
+import {
+  ORIGEM_LOCAL, inserirBloco as inserirBlocoCola,
+  lerBlocks as lerBlocosCola, meta as metaCola, textoDe as textoCola,
+} from './cola/doc.js';
+import { entrarNaSala, sortearSala } from './cola/sala.js';
+import { aplicarDeltaYText } from './cola/ponte.mjs';
+import { definirModoColaborativo, noModoColaborativo } from './cola/modo.js';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -91,6 +99,14 @@ let piscada = null;
 let editorMat = null;
 let editor = null;
 let inserterInline = null;
+let salaColaborativa = null;
+let undoColaborativo = null;
+let atualizacoesTextoColaborativo = 0;
+const identidadesTextoColaborativo = new WeakMap();
+let proximaIdentidadeTexto = 1;
+const parametrosColaboracao = new URLSearchParams(location.search);
+const conviteColaboracao = parametrosColaboracao.get('cola');
+if (conviteColaboracao) definirModoColaborativo(true);
 
 // ---------------------------------------------------------------------------
 // Diagnóstico
@@ -105,6 +121,215 @@ function status(texto, classe, titulo = '') {
   elStatus.textContent = texto;
   elStatus.className = `status status-${classe}`;
   elStatus.title = titulo;
+}
+
+function instalarDesfazerColaborativo(docCompartilhado) {
+  undoColaborativo?.destroy();
+  const escopo = lerBlocosCola(docCompartilhado)
+    .filter((bloco) => bloco.tipo === TIPO_BLOCO.PARAGRAFO)
+    .map((bloco) => textoCola(docCompartilhado, bloco.id, 'texto'))
+    .filter(Boolean);
+  undoColaborativo = new Y.UndoManager(escopo, {
+    trackedOrigins: new Set([ORIGEM_LOCAL]),
+    captureTimeout: 500,
+  });
+}
+
+function hidratarEstadoColaborativo(sessao) {
+  const meta = metaCola(sessao.doc);
+  if (meta.get('conteudoInicializado') !== true) return false;
+
+  if (!salaColaborativa?.hidratada) {
+    st.carregarDocumento({
+      blocks: lerBlocosCola(sessao.doc),
+      literal: !!meta.get('literal'),
+      nocite: !!meta.get('nocite'),
+    });
+    instalarDesfazerColaborativo(sessao.doc);
+    salaColaborativa.hidratada = true;
+    salaColaborativa.editavel = true;
+    editor?.atualizarLeitura();
+    atualizarBotaoLiteral();
+    renderizar({ inspetor: true });
+    status('sala colaborativa', 'ok', `Sala ${sessao.nome}; ${sessao.pares()} par(es) conectado(s).`);
+    return true;
+  }
+
+  let mudou = false;
+  for (const blocoRemoto of lerBlocosCola(sessao.doc)) {
+    if (blocoRemoto.tipo !== TIPO_BLOCO.PARAGRAFO) continue;
+    const local = st.blocoPorId(blocoRemoto.id);
+    if (!local || local.tipo !== TIPO_BLOCO.PARAGRAFO) continue;
+    const texto = String(blocoRemoto.dados.texto ?? '');
+    if (String(local.dados.texto ?? '') === texto) continue;
+    st.updateDados(local.id, 'texto', texto);
+    mudou = true;
+  }
+  if (mudou) editor?.redesenharRemoto();
+  return mudou;
+}
+
+function atualizarTextoCompartilhado(id, campo, valor) {
+  if (!salaColaborativa?.editavel || campo !== 'texto') return 0;
+  const texto = textoCola(salaColaborativa.sessao.doc, id, campo);
+  if (!texto) return 0;
+  const operacoes = aplicarDeltaYText(texto, valor, ORIGEM_LOCAL);
+  atualizacoesTextoColaborativo += operacoes;
+  return operacoes;
+}
+
+async function iniciarSala({ sala, projetoId, urlSinalizacao, criar = false }) {
+  if (salaColaborativa?.sessao) await sairDaSala();
+  definirModoColaborativo(true);
+  salaColaborativa = { editavel: false, hidratada: false, criar, sessao: null, aoUpdate: null };
+  editor?.atualizarLeitura();
+  atualizarBotoesSala();
+  status('conectando', 'carregando', `Conectando à sala ${sala}…`);
+
+  try {
+    const sessao = await entrarNaSala({
+      projetoId,
+      sala,
+      urlSinalizacao,
+      usarIndexeddb: true,
+      identidade: { nome: 'Editor' },
+    });
+    salaColaborativa.sessao = sessao;
+    salaColaborativa.convite = new URL(location.href).href;
+    sessao.provider.on('peers', () => {
+      if (noModoColaborativo()) {
+        status('sala colaborativa', 'ok', `Sala ${sessao.nome}; ${sessao.pares()} par(es) conectado(s).`);
+      }
+    });
+    await sessao.quandoCopiaLocal();
+    const meta = metaCola(sessao.doc);
+    if (!sessao.compatibilidade().ok) throw new Error(sessao.compatibilidade().motivo);
+
+    if (criar && meta.get('conteudoInicializado') !== true) {
+      const blocosIniciais = structuredClone(st.doc.blocks);
+      sessao.doc.transact(() => {
+        blocosIniciais.forEach((bloco, indice) => inserirBlocoCola(sessao.doc, bloco, indice));
+        meta.set('literal', !!st.doc.literal);
+        meta.set('nocite', !!st.doc.nocite);
+        meta.set('conteudoInicializado', true);
+      }, ORIGEM_LOCAL);
+    }
+
+    salaColaborativa.aoUpdate = (_update, origem) => {
+      if (origem === ORIGEM_LOCAL) return;
+      hidratarEstadoColaborativo(sessao);
+    };
+    sessao.doc.on('update', salaColaborativa.aoUpdate);
+    if (!hidratarEstadoColaborativo(sessao)) {
+      salaColaborativa.editavel = false;
+      editor?.atualizarLeitura();
+      status('aguardando', 'offline', 'A cópia compartilhada ainda não chegou. Esta página está em modo de leitura.');
+    }
+    window.__artbookCollab = apiColaboracaoTeste;
+    atualizarBotoesSala();
+    return sessao;
+  } catch (erro) {
+    await sairDaSala();
+    status('falha na sala', 'erro', erro.message || String(erro));
+    throw erro;
+  }
+}
+
+async function criarSalaColaborativa(urlSinalizacao = 'ws://127.0.0.1:8766') {
+  const sala = sortearSala();
+  const projetoId = `artbook-${sala}`;
+  const sessao = await iniciarSala({ sala, projetoId, urlSinalizacao, criar: true });
+  const convite = new URL(location.href);
+  convite.searchParams.set('cola', sessao.nome);
+  convite.searchParams.set('projeto', projetoId);
+  convite.searchParams.set('sinalizacao', urlSinalizacao);
+  convite.searchParams.delete('papel');
+  salaColaborativa.convite = convite.href;
+  return { sala: sessao.nome, link: convite.href };
+}
+
+async function entrarPeloConvite() {
+  const urlSinalizacao = parametrosColaboracao.get('sinalizacao');
+  const projetoId = parametrosColaboracao.get('projeto');
+  if (!urlSinalizacao || !projetoId) throw new Error('O link da sala está incompleto.');
+  return iniciarSala({
+    sala: conviteColaboracao,
+    projetoId,
+    urlSinalizacao,
+    criar: false,
+  });
+}
+
+async function sairDaSala() {
+  const atual = salaColaborativa;
+  if (!atual) return;
+  if (atual.sessao) {
+    if (atual.aoUpdate) atual.sessao.doc.off('update', atual.aoUpdate);
+    await atual.sessao.sair();
+  }
+  undoColaborativo?.destroy();
+  undoColaborativo = null;
+  salaColaborativa = null;
+  atualizarBotoesSala();
+  definirModoColaborativo(false);
+  st.carregarDocumento({
+    blocks: structuredClone(st.doc.blocks), literal: st.doc.literal, nocite: st.doc.nocite,
+  });
+  st.salvar();
+  editor?.atualizarLeitura();
+  if (conviteColaboracao) {
+    const url = new URL(location.href);
+    ['cola', 'projeto', 'sinalizacao'].forEach((chave) => url.searchParams.delete(chave));
+    history.replaceState(null, '', url);
+  }
+  renderizar({ inspetor: true });
+  agendarAutoSalvar();
+  status('modo local', 'ok', 'A sala foi encerrada.');
+}
+
+const apiColaboracaoTeste = {
+  criarSala: criarSalaColaborativa,
+  entrarNaSala: entrarPeloConvite,
+  sairDaSala,
+  estado: () => ({
+    ativo: noModoColaborativo(),
+    editavel: !!salaColaborativa?.editavel,
+    sala: salaColaborativa?.sessao?.nome ?? null,
+    pares: salaColaborativa?.sessao?.pares() ?? 0,
+    atualizacoesTexto: atualizacoesTextoColaborativo,
+  }),
+  identidadeTexto: (id) => {
+    const texto = salaColaborativa?.sessao
+      ? textoCola(salaColaborativa.sessao.doc, id, 'texto')
+      : null;
+    if (!texto) return null;
+    if (!identidadesTextoColaborativo.has(texto)) {
+      identidadesTextoColaborativo.set(texto, proximaIdentidadeTexto++);
+    }
+    return identidadesTextoColaborativo.get(texto);
+  },
+};
+window.__artbookCollab = apiColaboracaoTeste;
+
+function atualizarBotoesSala() {
+  const colaborar = $('#colaborar');
+  const sair = $('#sair-colaboracao');
+  if (!colaborar || !sair) return;
+  const ativo = !!salaColaborativa?.sessao;
+  colaborar.textContent = ativo ? 'Copiar convite' : 'Colaborar';
+  sair.hidden = !ativo;
+  const bloqueado = noModoColaborativo();
+  $('#projeto-chip').disabled = bloqueado;
+  $('#salvar-projeto').disabled = bloqueado;
+  $('#literal').disabled = bloqueado;
+  $('#exemplo').disabled = bloqueado;
+  $('#limpar').disabled = bloqueado;
+  elPaleta.inert = bloqueado;
+  elLista.inert = bloqueado;
+  elInspetor.inert = bloqueado;
+  elPaginas.querySelectorAll('button, input, select, textarea').forEach((el) => {
+    el.disabled = bloqueado;
+  });
 }
 /**
  * Aviso de layout do navegador, não falha do editor.
@@ -215,6 +440,8 @@ function renderizar({ inspetor = false, documentoTemporario = null, seguir = nul
   if (previa) piscada = null;
 
   desenharFolhas(resultado.paginas);
+  atualizarBotoesSala();
+  editor?.atualizarLeitura();
   marcarCelulasTabela();
   // Prévia do arrasto: o desenho já está na folha, mas quem está com o bloco na
   // mão pode tê-lo levado para outra página — e a vista ficaria na de origem.
@@ -785,6 +1012,7 @@ elPaginas.addEventListener('click', (e) => {
 });
 
 async function guardarImagem(arquivo) {
+  if (noModoColaborativo()) throw new Error('O envio de imagens está desativado no protótipo colaborativo.');
   if (!arquivo) return null;
   if (!arquivo.type.startsWith('image/')) throw new Error('Escolha um arquivo de imagem.');
   if (arquivo.size > 40 * 1024 * 1024) throw new Error('A imagem deve ter no máximo 40 MB.');
@@ -1034,6 +1262,8 @@ editor = criarEditor({
   redesenhar: () => renderizar(),
   notas: () => estadoDaTela.notas,
   aoSelecionar: selecionarDoEditor,
+  aoEditar: (id, campo, valor) => atualizarTextoCompartilhado(id, campo, valor),
+  podeEditar: () => !noModoColaborativo() || !!salaColaborativa?.editavel,
 });
 
 // Barra de formato na seleção (negrito, itálico, sublinhado, riscado…).
@@ -1232,6 +1462,38 @@ window.addEventListener('artbook:revista', (evento) => {
 // ---------------------------------------------------------------------------
 // Ações da barra
 // ---------------------------------------------------------------------------
+$('#colaborar').addEventListener('click', async () => {
+  try {
+    if (salaColaborativa?.sessao) {
+      const link = salaColaborativa.convite || location.href;
+      try {
+        await navigator.clipboard.writeText(link);
+        avisoRapido('Convite copiado. Envie o link para quem vai editar.');
+      } catch {
+        window.prompt('Copie este link para compartilhar a sala:', link);
+      }
+      return;
+    }
+    const urlSinalizacao = window.prompt(
+      'Endereço do servidor de sinalização (para teste local, ws://127.0.0.1:8766):',
+      'ws://127.0.0.1:8766',
+    );
+    if (!urlSinalizacao) return;
+    const convite = await criarSalaColaborativa(urlSinalizacao.trim());
+    try { await navigator.clipboard.writeText(convite.link); }
+    catch { window.prompt('Sala criada. Copie e envie este link:', convite.link); }
+    status('sala criada', 'ok', `Sala ${convite.sala}; o convite está pronto para compartilhar.`);
+  } catch (erro) {
+    status('falha na sala', 'erro', erro.message || String(erro));
+    window.alert(`Não foi possível iniciar a sala: ${erro.message || erro}`);
+  }
+});
+
+$('#sair-colaboracao').addEventListener('click', async () => {
+  try { await sairDaSala(); }
+  catch (erro) { status('falha ao sair', 'erro', erro.message || String(erro)); }
+});
+
 $('#exemplo').addEventListener('click', () => {
   if (st.doc.blocks.length && !confirm('Substituir o documento atual pelo exemplo (Aula 01)?')) return;
   st.substituir(exemploAula01());
@@ -1343,7 +1605,7 @@ function digitando() {
  * escolhida, limpa só aquela figura do modelo.
  */
 function limparImagemSelecionada() {
-  if (digitando()) return false;
+  if (noModoColaborativo() || digitando()) return false;
   const alvo = imagemSelecionada();
   if (!alvo) return false;
   st.checkpoint();
@@ -1361,11 +1623,17 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.key === 'z' || e.key === 'Z') {
     e.preventDefault();
+    if (noModoColaborativo()) {
+      if (e.shiftKey) undoColaborativo?.redo();
+      else undoColaborativo?.undo();
+      return;
+    }
     (e.shiftKey ? st.redo() : st.undo());
     atualizarBotaoLiteral();
     renderizar({ inspetor: true });
   } else if (e.key === 'y' || e.key === 'Y') {
     e.preventDefault();
+    if (noModoColaborativo()) { undoColaborativo?.redo(); return; }
     st.redo();
     atualizarBotaoLiteral();
     renderizar({ inspetor: true });
@@ -1434,7 +1702,15 @@ function carregarDocumento(doc) {
     renderizar();
     status('ok', 'ok', `artbook · ${st.doc.blocks.length} bloco(s)`);
     // Inicializar UI de persistência
-    await inicializarPersistencia({ getDoc, getCtx, carregar: carregarDocumento, garantirFiguras: garantirFigurasParaExportar });
+    await inicializarPersistencia({
+      getDoc, getCtx, carregar: carregarDocumento,
+      garantirFiguras: garantirFigurasParaExportar,
+      restaurar: !conviteColaboracao,
+    });
+    if (conviteColaboracao) {
+      try { await entrarPeloConvite(); }
+      catch (erro) { status('falha na sala', 'erro', erro.message || String(erro)); }
+    }
     // Gestão de mídia: colar (Ctrl+V) e arrastar/soltar imagens
     inicializarMidia({
       area: elArea,

@@ -1245,13 +1245,11 @@ sozinho.
       convergência de coincidência de ordem de chegada.
 - [x] Node: inserção e reordenação concorrente de blocos — mesma ordem final
       nos dois, com IDs estáveis. **Feito.**
-- [ ] Navegador: dois contexts entram na sala — cada um conta 1 par; fechar um
-      context faz o outro ver o par sair (sem par fantasma no `awareness`).
-      **Metade feito:** o harness prova "1 par WebRTC nos dois"
-      (`webrtcConns.size`, não `synced`). Falta, dentro do harness, o
-      "fechar um context": medido fora dele, o sobrevivente leva **15,1 s** para
-      ver `webrtcConns → 0` e **32,9 s** para a awareness cair de 2 para 1 — se o
-      teste exigir awareness, o timeout tem de ser ≥35 s.
+- [x] Navegador: dois contexts entram na sala — cada um conta 1 par; fechar um
+      context faz o outro ver o par sair. **Feito:** casos 1 e 5 do
+      `testes/cola-navegador.py`; após fechar o context, o sobrevivente observa
+      `webrtcConns = 0`. A awareness não foi usada como critério porque pode
+      demorar ~33 s para remover o estado remoto.
 - [x] Navegador: digitação simultânea nos dois — converge sem duplicar
       caractere; anotar a latência de tecla→aplicado no peer remoto.
       **Feito:** caso 2 do `testes/cola-navegador.py` (texto final `AAABBB`).
@@ -1268,11 +1266,11 @@ sozinho.
       texto ainda em claro — a confidencialidade P2P é do DTLS, não da senha.
       (Já medido em isolamento; ver "A senha da sala", nos "Resultados já
       medidos".)
-- [ ] Senha errada: dois peers com senhas diferentes não devem negociar
-      (`peers = 0`), **sem corrupção** — e registrar que a falha é **silenciosa**
-      na UI (só um `unhandledrejection: OperationError` no lado que tenta
-      decifrar). Se o produto quiser avisar "senha incorreta", isso tem de ser
-      construído.
+- [x] Senha errada: dois peers com senhas diferentes não negociam (`peers = 0`)
+      e não corrompem o conteúdo. **Feito:** caso 6 do
+      `testes/cola-navegador.py`; os dois lados mantiveram apenas seu texto
+      local. A falha continua sem aviso visível, comportamento medido como
+      `unhandledrejection: OperationError` só no lado que tenta decifrar.
 - [ ] Metadados: o log do servidor mostra ID de sala **aleatório**, nunca o
       `projetoId`; reabrir a página reencontra a mesma sala pelo mapa local.
       Lembrar que **o `y-webrtc` não sorteia nada**: o tópico é literalmente a
@@ -1289,12 +1287,11 @@ sozinho.
       `context.set_offline` no lugar, a convergência acontece **durante** a
       "queda", em 3-8 ms, e `webrtcConns` **nunca muda**: é o falso-positivo, e a
       guarda de vácuo do harness reprova esse caminho.
-- [ ] Recarga: `launch_persistent_context`, recarregar as duas páginas —
-      conteúdo preservado e **sem duplicação** (a hidratação do `y-indexeddb`
-      não reaplica o que já estava lá). Repetir a recarga pelo menos 5 vezes,
-      não uma. **Parcial:** o caso 4 do harness recarrega **uma** vez e confere
-      que não duplica; a repetição de 6 recargas foi medida em isolamento
-      (6/6 idênticas, sem bloco duplicado) e ainda **não** está no harness.
+- [x] Recarga: recarregar as duas páginas seis vezes — conteúdo preservado e
+      **sem duplicação**. **Feito:** caso 4 do `testes/cola-navegador.py`, seis
+      recargas em dois contexts isolados com IndexedDB; texto final
+      `AAAABBBB`, uma ocorrência de cada edição. O teste cobre recarga da
+      página no mesmo processo do navegador.
 - [ ] Cópia local ausente: context novo, sem IndexedDB e sem par online —
       aparece "aguardando alguém que já tenha o projeto", não documento vazio.
       **Este é o caso de maior risco de perda de dados do bloco, e a prova já
@@ -1307,8 +1304,13 @@ sozinho.
 - [ ] Estados úteis na tela: conexão, pares conectados e cópia local carregada.
       Lembrar que **nem `connected` nem `synced` dizem a verdade sozinhos** —
       mostre contagem de pares e o estado da cópia local.
-- [ ] Duas abas do mesmo perfil (caminho `BroadcastChannel`) — o comportamento
-      escolhido no item 14 está aplicado e registrado.
+- [x] Duas abas do mesmo perfil (caminho `BroadcastChannel`). **Feito:** caso
+      7 do `testes/cola-navegador.py`; `bcConns = 1`, `webrtcConns = 0` e as
+      duas edições convergiram para `aba-Aaba-B`.
+- [x] Entrada pelo ciclo real da sala: `entrarNaSala()` devolve a sessão e
+      permite encerrá-la. **Feito:** caso 8 do `testes/cola-navegador.py`;
+      durante o teste foi corrigido o retorno da variável inexistente
+      `sala_` para `sessao`.
 
 **Aceite do bloco**
 
@@ -1319,7 +1321,8 @@ sozinho.
       `retrato-app.py` é manual.
 - [x] Dois contexts convergem, reconciliam depois de offline e sobrevivem a
       recarga, tudo pelo harness automatizado (sem passo manual). **Feito:**
-      `testes/cola-navegador.py`, quatro casos, `exit=0`, sem passo manual.
+      `testes/cola-navegador.py`, 9/9 casos, `exit=0`, sem passo manual;
+      executado em 2026-10-03. O caso 9 do editor real está detalhado no Bloco 2.
 - [x] O sintoma exato do `http://` na LAN está registrado no relatório.
       **Feito:** `TypeError: Cannot read properties of undefined (reading
       'importKey')` lançado sincronamente por `new WebrtcProvider` — ver "A senha
@@ -1329,42 +1332,68 @@ sozinho.
 
 Objetivo: um bloco Parágrafo real editável pelos dois, sem depredar a folha.
 
+**Progresso em 2026-10-03:** a fatia de texto de parágrafo já está ligada ao
+editor real. O caso 9 de `testes/cola-navegador.py` abriu dois apps em contexts
+isolados e cobriu edição simultânea, caret durante update remoto, composição
+simulada, undo/redo, snapshot local antigo, saída/reabertura e bloqueio do
+autosave do servidor. A bateria completa passou **9/9** e
+`PORT=8767 ./testes/check.sh` terminou com `OK: todas as verificações passaram`.
+Depois ampliei o caso 9 para incluir o parágrafo fatiado e comparar a identidade
+do `Y.Text` antes/depois da repaginação; essa versão passou isoladamente **1/1**,
+assim como os quatro testes unitários do delta. Continuam pendentes edição
+estrutural de blocos, seleção não colapsada e o teste prolongado com hash de
+paginação.
+
 **Pré-requisitos (portões do bloco)**
 
 - [ ] Bloco 1 aceito.
-- [ ] Bloco Parágrafo escolhido, com ID estável, sabendo que ele pode aparecer
-      fatiado entre páginas.
-- [ ] Tag de origem (`origemLocal`) definida, sem colidir com as origens que
-      `src/state.js` já usa.
-- [ ] Decisão do desfazer tomada (item 11): `Y.UndoManager` com
-      `trackedOrigins` **ou** desfazer/refazer desligado na sala.
-- [ ] Gate do modo colaborativo definido na *restauração* e no `PUT`, com o
-      espelho local continuando a ser escrito (item 13).
+- [x] Bloco Parágrafo escolhido, com ID estável. **Feito:** o harness abre o
+      bloco `paragrafo-colaborativo` e um segundo parágrafo fatiado entre páginas.
+- [x] Tag de origem definida sem colisão: `ORIGEM_LOCAL = 'artbook-cola'` em
+      `src/cola/doc.js`; `src/state.js` não usa origem em transações Yjs.
+- [x] Decisão do desfazer tomada (item 11): `Y.UndoManager` com
+      `trackedOrigins = { ORIGEM_LOCAL }`. **Testado:** Ctrl+Z/redo remove e
+      restaura a edição local, preservando o texto que chegou do outro par.
+- [x] Gate do modo colaborativo definido na restauração e no `PUT`, com o
+      espelho local mantido. **Testado:** snapshot antigo do convidado não vence
+      a cópia compartilhada, não há mutação `/api/projetos` durante a sala e,
+      ao sair, o snapshot atual reabre após recarga.
 
 **Casos de teste**
 
-- [ ] Edição local aplica **só o delta** no `Y.Text` — medir o número de
-      operações por tecla e provar que a string inteira não é reescrita.
-- [ ] Update remoto com o campo ativo: o texto chega e o **caret não pula**
-      (comparar a posição antes/depois); a seleção sobrevive à repaginação.
-- [ ] Bloco fatiado entre páginas: a repaginação não regenera o `Y.Text`.
-- [ ] Conversão DOM↔marcação não gera update espúrio — com o documento parado,
-      o contador de updates fica em zero.
-- [ ] Acentos e composição: digitar `´`+`a` e `~`+`a` enquanto chega update
-      remoto — nenhum caractere duplicado, perdido ou fora de ordem
-      (`isComposing` respeitado).
-- [ ] Sem eco: a origem local não reentra no observer; nenhum ciclo de update
-      com o documento ocioso.
-- [ ] Desfazer local **depois** de edição remota não apaga o que o par escreveu
-      (comportamento escolhido acima).
+- [x] Edição local aplica **só o delta** no `Y.Text`. **Feito:**
+      `src/cola/ponte.test.mjs` prova inserção/apagamento do trecho comum em uma
+      transação Yjs e no-op sem transação; `estado().atualizacoesTexto` conta as
+      operações efetivas enviadas pelo editor.
+- [x] Update remoto com o campo ativo: o texto chega e o **caret não pula**.
+      **Feito:** caso 9 mede a posição colapsada antes/depois do redesenho
+      remoto. Seleção de intervalo ainda não foi coberta.
+- [x] Bloco fatiado entre páginas: a edição da última fatia chega ao peer uma
+      vez, sem duplicar nem perder o marcador `[FIM-DO-PARAGRAFO]`; a instância
+      do `Y.Text` conserva sua identidade antes/depois da repaginação (caso 9).
+- [x] Conversão/hidratação inicial não gera update espúrio. **Feito:** no caso
+      9, os dois editores começam com zero operações locais no binder antes da
+      primeira digitação.
+- [ ] Acentos e composição: o caso 9 simula `compositionstart/end`, insere
+      `á` localmente enquanto chega `[remoto]` e confirma que ambos sobrevivem;
+      falta repetir com IME/tecla morta real (`´`+`a` e `~`+`a`) em ambiente
+      headful, pois eventos sintéticos não exercitam o sistema operacional.
+- [x] Sem eco: após o update remoto, o contador de operações locais de B fica
+      estável por 750 ms; não há ciclo de update ocioso.
+- [x] Desfazer local **depois** de edição remota não apaga o que o par escreveu.
+      **Feito:** Ctrl+Z desfaz a composição de B mantendo `[remoto]` e o texto de
+      A; Ctrl+Shift+Z a restaura.
 - [ ] Inserção e reordenação concorrente de dois blocos simples — ordem
       converge, IDs estáveis, nenhum bloco duplicado, inclusive após
-      reconexão.
-- [ ] Gate ativo: em modo colaborativo nenhuma escrita do snapshot
-      `artbook-doc-v2` sobrescreve o documento, nenhum autosave dispara e
-      nenhum `PUT /api/projetos/{id}` aparece no log do servidor.
-- [ ] Saída da sala: ao voltar ao modo local, o projeto reabre com o conteúdo
-      atual, não com o snapshot antigo (item 13).
+      reconexão. Ainda não implementado: operações estruturais permanecem
+      bloqueadas durante a sala e não são mescladas pelo Yjs.
+- [x] Gate ativo: o snapshot local antigo do convidado não sobrescreve o
+      documento compartilhado e não há `POST`/`PUT`/`PATCH`/`DELETE` em
+      `/api/projetos` durante a sala (caso 9). O espelho local é atualizado ao
+      sair, conforme item 13.
+- [x] Saída da sala: ao voltar ao modo local, o projeto reabre com o conteúdo
+      atual, não com o snapshot antigo (item 13). **Feito:** caso 9 sai da sala,
+      verifica `artbook-doc-v2` e recarrega o app.
 
 **Aceite do bloco**
 

@@ -23,6 +23,7 @@
 import { serializar, abrir } from '../projeto.mjs';
 import { blocks } from '../blocks/registry.js';
 import { gerarBib, gerarTeX } from '../exportar.js';
+import { noModoColaborativo } from '../cola/modo.js';
 
 const API = '/api/projetos';
 const ESPERA_AUTO_SALVAR = 1200; // ms depois da última alteração
@@ -293,6 +294,7 @@ function pedirNome({ titulo, botao, inicial = '', previa, opcao = null, executar
  * de fato difere do que está no disco (selecionar um bloco ou dar zoom não conta).
  */
 export function agendarAutoSalvar() {
+  if (noModoColaborativo()) return;
   if (!app) return;
   if (!projeto) { definirEstado(servidorOk ? 'sem-projeto' : 'offline'); return; }
   if (estado === 'conflito' || estado === 'salvando') return;
@@ -311,6 +313,7 @@ export function agendarAutoSalvar() {
  * (sem abrir uma janela por cima de outra).
  */
 async function salvarAgora({ forcar = false, perguntar = true } = {}) {
+  if (noModoColaborativo()) return false;
   clearTimeout(timer);
   timer = null;
   if (!projeto) return false;
@@ -379,6 +382,7 @@ async function resolverConflito() {
 
 /** Botão "salvar" / Ctrl+S. */
 async function salvar() {
+  if (noModoColaborativo()) return;
   if (!servidorOk) { await avisar('Não dá para salvar agora', motivoOffline); return; }
   if (!projeto) { await salvarComo(); return; }
   if (estado === 'conflito') { await resolverConflito(); return; }
@@ -388,6 +392,7 @@ async function salvar() {
 
 /** Cria um projeto com o documento da tela. Resolve true se salvou. */
 async function salvarComo() {
+  if (noModoColaborativo()) return false;
   if (!servidorOk) { await avisar('Não dá para salvar agora', motivoOffline); return false; }
   const doc = app.getDoc();
   const id = await pedirNome({
@@ -452,6 +457,7 @@ async function podeTrocarDocumento() {
 
 /** Abre um projeto do disco. Se o arquivo estiver com problema, nada muda na tela. */
 async function abrirProjeto(id, { semGuarda = false } = {}) {
+  if (noModoColaborativo()) return false;
   if (projeto?.id === id && !semGuarda) {
     fecharModal('modal-projetos');
     return true;
@@ -485,6 +491,7 @@ async function abrirProjeto(id, { semGuarda = false } = {}) {
 }
 
 async function novoProjeto() {
+  if (noModoColaborativo()) return;
   if (!servidorOk) { await avisar('Não dá para criar projetos agora', motivoOffline); return; }
   const doc = app.getDoc();
   const n = doc.blocks.length;
@@ -527,6 +534,7 @@ async function novoProjeto() {
 // ---------------------------------------------------------------------------
 
 async function abrirJanelaProjetos() {
+  if (noModoColaborativo()) return;
   abrirModal('modal-projetos');
   $('busca-projetos').value = '';
   $('projetos-pasta').textContent = pasta;
@@ -897,7 +905,7 @@ function ligarEventos() {
   // Fechar a aba com alteração ainda não gravada: tenta gravar (keepalive
   // deixa o pedido terminar mesmo com a página saindo) e pede confirmação.
   window.addEventListener('beforeunload', (e) => {
-    if (!projeto || !temAlteracoes()) return;
+    if (noModoColaborativo() || !projeto || !temAlteracoes()) return;
     try {
       fetch(rotaProjeto(projeto.id), {
         method: 'PUT',
@@ -932,5 +940,5 @@ export async function inicializarPersistencia(opcoes) {
     definirEstado('offline');
     return;
   }
-  await restaurarUltimoProjeto();
+  if (opcoes.restaurar !== false) await restaurarUltimoProjeto();
 }

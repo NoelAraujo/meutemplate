@@ -264,11 +264,23 @@ export function restaurarCaret(paginas, p) {
  * @param {() => void} opcoes.aoSelecionar chamado quando um bloco é clicado
  * @returns {{redesenharComCaret:Function}}
  */
-export function criarEditor({ paginas, redesenhar, notas, aoSelecionar }) {
+export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar, podeEditar }) {
   let ativo = null;          // { id, campo, el, mudou }
   let timer = null;
   let redesenhando = false;  // estamos nós trocando o DOM
   let compondo = false;      // tecla morta / IME em andamento
+  let remotoPendente = false;
+  let forcarLeitura = false;
+
+  function leituraAtiva() { return forcarLeitura || (podeEditar && !podeEditar()); }
+
+  function atualizarLeitura() {
+    const editavel = !leituraAtiva();
+    paginas.querySelectorAll('[data-campo][contenteditable]').forEach((el) => {
+      el.contentEditable = editavel ? 'true' : 'false';
+      el.setAttribute('aria-readonly', editavel ? 'false' : 'true');
+    });
+  }
 
   // --- ler o DOM e gravar no estado ---------------------------------------
   function aplicar(el) {
@@ -350,6 +362,7 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar }) {
   paginas.addEventListener('focusin', (e) => {
     const el = e.target.closest?.('[data-campo]');
     if (!el || el.hasAttribute(DATA_ATTR.TEX)) return;   // equação: outro editor
+    if (leituraAtiva()) { el.blur(); return; }
     ativo = { el, id: el.dataset.id, campo: el.dataset.campo, mudou: false };
     // Código: o realce de sintaxe atrapalha a digitação (o `<span>` do realce
     // captura a tecla). Troca pelo texto puro; o realce volta no redesenho.
@@ -363,9 +376,14 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar }) {
   paginas.addEventListener('input', (e) => {
     const el = e.target.closest?.('[data-campo]');
     if (!el || el.hasAttribute(DATA_ATTR.TEX)) return;
+    if (leituraAtiva()) { redesenharComCaret(); return; }
     if (!ativo || ativo.el !== el) ativo = { el, id: el.dataset.id, campo: el.dataset.campo, mudou: false };
     if (!ativo.mudou) { st.checkpoint(); ativo.mudou = true; }   // um desfazer por sessão
     aplicar(el);
+    const bloco = st.blocoPorId(el.dataset.id);
+    if (bloco?.tipo === 'paragrafo' && el.dataset.campo === 'texto') {
+      aoEditar?.(bloco.id, 'texto', String(bloco.dados.texto ?? ''));
+    }
     if (TEXTO_CRU.has(nomeCampo(el.dataset.campo))) st.salvar(); // código: só no blur
     else agendar();
   });
@@ -395,6 +413,7 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar }) {
   paginas.addEventListener('keydown', (e) => {
     const el = e.target.closest?.('[data-campo]');
     if (!el || el.hasAttribute(DATA_ATTR.TEX)) return;
+    if (leituraAtiva()) { e.preventDefault(); return; }
     const campo = el.dataset.campo;
     if (e.key === 'Escape') { e.preventDefault(); el.blur(); return; }
     // Código: negrito/itálico/sublinhado não existem no `lstlisting` — e a barra
@@ -420,22 +439,41 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar }) {
   });
 
   paginas.addEventListener('compositionstart', () => { compondo = true; });
-  paginas.addEventListener('compositionend', () => { compondo = false; agendar(); });
+  paginas.addEventListener('compositionend', () => {
+    compondo = false;
+    if (remotoPendente) {
+      remotoPendente = false;
+      redesenharComCaret();
+    }
+    agendar();
+  });
+
+  function redesenharComCaret() {
+    const p = guardarCaret(paginas, notas());
+    redesenhando = true;
+    try {
+      redesenhar();
+      restaurarCaret(paginas, p);
+    } finally {
+      redesenhando = false;
+    }
+  }
 
   return {
     /** Cancela um desenho agendado (quem vai desenhar agora é o chamador). */
     cancelarPendente: claro,
     /** Redesenha já, guardando e devolvendo o cursor (usado de fora). */
     redesenharComCaret() {
-      const p = guardarCaret(paginas, notas());
-      redesenhando = true;
-      try {
-        redesenhar();
-        restaurarCaret(paginas, p);
-      } finally {
-        redesenhando = false;
-      }
+      redesenharComCaret();
     },
+    /** Atualiza o campo após update remoto, sem trocar o DOM durante composição. */
+    redesenharRemoto() {
+      if (compondo) { remotoPendente = true; return; }
+      redesenharComCaret();
+    },
+    /** Alterna o contenteditable ao entrar/sair da sala ou aguardar sync. */
+    atualizarLeitura,
+    forcarLeitura(ativo) { forcarLeitura = !!ativo; atualizarLeitura(); },
     /** Bloco em edição agora (para o inspetor não roubar o foco). */
     emEdicao() { return ativo; },
   };

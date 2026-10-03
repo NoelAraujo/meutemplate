@@ -201,12 +201,14 @@ export async function entrarNaSala({
 
     let persistencia = null;
     let persistSynced = !usarIndexeddb;
+    let quandoCopiaLocal = Promise.resolve();
     if (usarIndexeddb) {
         persistencia = new IndexeddbPersistence(nomeDoBanco(projetoId), documento);
         // Não esperamos aqui: quem entra pode ficar off-line, e travar a entrada
         // até a cópia local carregar seria pior. O estado é consultado por
         // `estado()`.
-        persistencia.whenSynced.then(() => { persistSynced = true; }).catch(() => {});
+        quandoCopiaLocal = persistencia.whenSynced.then(() => { persistSynced = true; });
+        quandoCopiaLocal.catch(() => {});
     }
 
     mapa.gravar(projetoId, { sala: nomeDaSala, senha: senhaUsada });
@@ -218,6 +220,7 @@ export async function entrarNaSala({
         doc: documento,
         provider,
         persistencia,
+        quandoCopiaLocal: () => quandoCopiaLocal,
         urlSinalizacao,
 
         /** `webrtcConns` é o indicador válido; `awareness` não é (ver o cabeçalho). */
