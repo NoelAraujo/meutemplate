@@ -111,6 +111,8 @@ export function dadosDaEntradaBibTeX(entrada) {
   const c = entrada.campos;
   const fonteAutores = campo(c, 'author') || campo(c, 'editor');
   const autor = fonteAutores.split(/\s+and\s+/i).map((nome) => {
+    // As chaves internas do BibTeX indicam uma autoria institucional inteira.
+    if (/^\{.*\}$/u.test(nome)) return nome.slice(1, -1);
     const partes = nome.split(',').map((parte) => parte.trim());
     if (partes.length > 1) return `${partes[0]}, ${partes.slice(1).join(' ')}`;
     const palavras = nome.trim().split(/\s+/).filter(Boolean);
@@ -142,4 +144,77 @@ export function bibTeXLegado(ref = {}) {
   return `@misc{${safe(ref.chave) || 'semchave'},\n`
     + campos.map(([k, v]) => `  ${k.padEnd(largura)} = {${safe(v)}}`).join(',\n')
     + '\n}';
+}
+
+const MESES_ABNT = ['jan.', 'fev.', 'mar.', 'abr.', 'maio', 'jun.', 'jul.', 'ago.', 'set.', 'out.', 'nov.', 'dez.'];
+function dataABNT(valor) {
+  const iso = String(valor || '').match(/^(\d{4})-(\d{2})-(\d{2})$/u);
+  if (!iso) return valor;
+  const mes = MESES_ABNT[Number(iso[2]) - 1];
+  return mes ? `${Number(iso[3])} ${mes} ${iso[1]}` : valor;
+}
+
+/** Marcação da referência para os materiais disponíveis nos formulários. */
+export function entradaABNTBibTeX(entrada) {
+  const { tipo, campos } = entrada;
+  const get = nome => campo(campos, nome).replace(/\\([{}])/gu, '$1');
+  const autor = dadosDaEntradaBibTeX(entrada).autor.split(/;\s*/u).map(nome => {
+    const [sobrenome, ...resto] = nome.split(',');
+    return [sobrenome.toLocaleUpperCase('pt-BR'), ...resto].join(',');
+  }).join('; ');
+  const destaque = valor => {
+    const [principal, ...subtitulo] = String(valor || '').split(':');
+    return principal ? `**${principal.trim()}**${subtitulo.length ? `: ${subtitulo.join(':').trim()}` : ''}` : '';
+  };
+  const partes = [];
+  const adicionar = valor => { if (valor) partes.push(String(valor).replace(/[.\s]+$/u, '')); };
+  const local = get('address') || get('location');
+  const editora = get('publisher') || get('institution');
+  const data = dataABNT(get('date')) || [get('month'), get('year')].filter(Boolean).join(' ');
+  const imprenta = [local, editora].filter(Boolean).join(': ');
+  const edicao = get('edition');
+  const paginas = get('pages');
+  const paginacao = paginas ? `p. ${paginas.replace(/--?/gu, '–')}` : '';
+  const titulo = get('title');
+  adicionar(autor);
+  if (tipo === 'article') {
+    adicionar(titulo);
+    adicionar([destaque(get('journal') || get('journaltitle')), local,
+      get('volume') && `v. ${get('volume')}`, get('number') && `n. ${get('number')}`,
+      paginacao, data].filter(Boolean).join(', '));
+  } else if (['mastersthesis', 'phdthesis', 'monography'].includes(tipo)) {
+    adicionar(destaque(titulo));
+    adicionar(get('year'));
+    adicionar(get('pagetotal'));
+    const descricao = get('type') || ({ mastersthesis: 'Dissertação', phdthesis: 'Tese', monography: 'Trabalho de Conclusão de Curso' })[tipo];
+    adicionar([`${descricao}${get('school') ? ` – ${get('school')}` : ''}`,
+      local, get('defenseyear') || get('year')].filter(Boolean).join(', '));
+  } else if (['incollection', 'inbook', 'inproceedings'].includes(tipo)) {
+    adicionar(titulo);
+    if (tipo === 'inproceedings' && get('eventtitle')) {
+      adicionar('In: ' + [get('eventtitle').toLocaleUpperCase('pt-BR'),
+        get('eventnumber') && `${get('eventnumber').replace(/\.$/u, '')}.`,
+        get('eventyear'), get('venue')].filter(Boolean).join(', '));
+      adicionar(destaque(get('booktitle')));
+    } else {
+      const organizadores = get('editor').split(/\s+and\s+/iu).map(n => n.replace(/^\{(.*)\}$/u, '$1')).join('; ');
+      adicionar(`In: ${organizadores ? `${organizadores}. ` : ''}${destaque(get('booktitle'))}`);
+    }
+    if (edicao) adicionar(/^\d+$/u.test(edicao) ? `${edicao}. ed.` : edicao);
+    adicionar([imprenta, data].filter(Boolean).join(', '));
+    adicionar(paginacao);
+  } else {
+    const norma = tipo === 'manual' && get('number');
+    adicionar(destaque(norma ? `${get('number')}: ${titulo}` : titulo));
+    if (edicao) adicionar(/^\d+$/u.test(edicao) ? `${edicao}. ed.` : edicao);
+    if (tipo === 'misc' || tipo === 'online') adicionar(get('howpublished'));
+    adicionar([imprenta, data].filter(Boolean).join(', '));
+    if (tipo === 'techreport' && get('number')) adicionar(`(${get('number')})`);
+    if (tipo === 'misc' || tipo === 'online') adicionar(get('medium'));
+  }
+  if (get('doi')) adicionar(`DOI: ${get('doi')}`);
+  if (get('url')) adicionar(`Disponível em: ${get('url')}`);
+  if (get('urldate')) adicionar(`Acesso em: ${dataABNT(get('urldate'))}`);
+  adicionar(get('note'));
+  return partes.length ? partes.join('. ') + '.' : '(referência vazia)';
 }

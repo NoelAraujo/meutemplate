@@ -1,70 +1,48 @@
 <script>
-  import { onMount } from 'svelte';
-  import BarraSuperior from './BarraSuperior.svelte';
-  import PainelLateral from './PainelLateral.svelte';
-  import EditorFolhaReal from './EditorFolhaReal.svelte';
-  import { docStore } from '../stores/documentoStore.svelte.js';
-  import { obterMotor } from '../motor/motorReal.js';
-
-  let { onAbrirConta, onAbrirAuth, onAbrirCheckout, onAbrirProjetos } = $props();
-
-  let motorPronto = $state(false);
-
-  onMount(async () => {
-    const motor = await obterMotor();
-    await docStore.ligarMotor(motor);
-    motorPronto = true;
+  import { onMount, mount, unmount } from 'svelte';
+  import ContaEditor from './ContaEditor.svelte';
+  import { markupEditor, iniciarEditorCompleto } from '../motor/editorCompleto.js';
+  import { montarAbasEditor } from '../motor/inspetorEsquerdo.js';
+  let { onAbrirConta, onAbrirAuth, onAbrirCheckout } = $props();
+  let raiz;
+  let erro = $state('');
+  onMount(() => {
+    document.documentElement.dataset.editorSvelte = 'sim';
+    montarAbasEditor(raiz);
+    const conta = mount(ContaEditor, {
+      target: raiz.querySelector('#conta-editor-svelte'),
+      props: { onAbrirConta, onAbrirAuth, onAbrirCheckout },
+    });
+    iniciarEditorCompleto().catch(e => { erro = e.message; });
+    return () => {
+      unmount(conta);
+      delete document.documentElement.dataset.editorSvelte;
+    };
   });
 </script>
-
-<div class="aplicacao-root">
-  <BarraSuperior
-    onAbrirProjetos={onAbrirProjetos}
-    onAbrirAuth={onAbrirAuth}
-    onAbrirCheckout={onAbrirCheckout}
-    onAbrirConta={onAbrirConta}
-  />
-
-  <div class="corpo-layout">
-    <PainelLateral />
-    <div class="folha-areas">
-      {#if motorPronto}
-        <EditorFolhaReal />
-      {:else}
-        <div class="carregando-motor" role="status" aria-live="polite">
-          <span>Carregando motor de paginação…</span>
-        </div>
-      {/if}
-    </div>
-  </div>
-</div>
-
+<div class="editor-original-svelte" bind:this={raiz}>{@html markupEditor}</div>
+{#if erro}<p role="alert">{erro}</p>{/if}
 <style>
-  .aplicacao-root {
+  /* O body original é flex; a raiz Svelte precisa transmitir sua altura
+     limitada à bancada para que .area tenha scroll próprio. */
+  :global(body > #app) {
     display: flex;
     flex-direction: column;
-    height: 100vh;
-    width: 100vw;
-    overflow: hidden;
+    flex: 1 1 0;
+    min-height: 0;
+    min-width: 0;
   }
-  .corpo-layout {
-    display: flex;
-    flex: 1;
-    overflow: hidden;
+  .editor-original-svelte { display: contents; }
+  :global(html[data-editor-svelte="sim"] .nav-paginas) { right: 16px; }
+  @media print {
+    :global(body > #app) { display: block; }
   }
-  .folha-areas {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    position: relative;
-  }
-  .carregando-motor {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--ui-suave);
-    font-size: 13px;
-  }
+  :global(.app) { grid-template-columns: var(--ui-painel-esq) minmax(0, 1fr) !important; }
+  :global(.inspetor-esquerdo) { border: 0; padding: 0; }
+  :global(.inspetor-esquerdo[hidden]) { display: none !important; }
+  :global(.inspetor-esquerdo #inspetor) { display: block !important; }
+  :global(.inspetor-esquerdo .trilho),
+  :global(.inspetor-esquerdo .painel-dir-titulo) { display: none !important; }
+  :global(html[data-painel-esq="recolhido"] .app) { grid-template-columns: 48px minmax(0, 1fr) !important; }
+  :global(html[data-painel-esq="recolhido"] .painel-esq > [role="tabpanel"]) { display: none !important; }
 </style>

@@ -4,11 +4,40 @@ import {
   ABA_PAINEL,
   TIPO_BLOCO,
   COLUNA,
-  ESTADO_VOIP
+  PALETA_BLOCOS,
+  LATENCIA
 } from '../constants.js';
 import { projetoService } from '../services/projetoService.js';
 import { CONFIG } from '../services/config.js';
+import { simularLatencia } from '../services/latencia.js';
 import { obterMotor } from '../motor/motorReal.js';
+
+/** Conteúdo inicial do protótipo (antes de abrir qualquer projeto). */
+const BLOCOS_INICIAIS = [
+  { id: 1, tipo: TIPO_BLOCO.CAPITULO, titulo: 'Introdução e Objetivos', nivel: 1 },
+  { id: 2, tipo: TIPO_BLOCO.PARAGRAFO, texto: 'Este trabalho propõe um modelo matemático para análise estrutural de componentes aeroespaciais.', coluna: COLUNA.TEXTO },
+  { id: 3, tipo: TIPO_BLOCO.FIGURA, legenda: 'Esquema cinemático do elemento.', arquivo: 'imagens/esquema.png', credito: 'Produção própria.' },
+  { id: 4, tipo: TIPO_BLOCO.EQUACAO, expressao: '\\nabla \\times \\mathbf{E} = -\\frac{\\partial \\mathbf{B}}{\\partial t}', numero: '1.1' },
+  { id: 5, tipo: TIPO_BLOCO.CITACAO, autor: 'SILVA, J.', ano: '2024', texto: 'A precisão numérica depende da discretização adequada.' }
+];
+
+/** Campos iniciais por tipo — tabela no lugar de um switch de criação. */
+const CAMPOS_POR_TIPO = {
+  [TIPO_BLOCO.PARAGRAFO]: { texto: 'Novo parágrafo editável.' },
+  [TIPO_BLOCO.SECAO]: { titulo: 'Novo Título', nivel: 1 },
+  [TIPO_BLOCO.CAPITULO]: { titulo: 'Novo Título', nivel: 1 },
+  [TIPO_BLOCO.FIGURA]: { legenda: 'Legenda da nova figura.', arquivo: '', credito: '' },
+  [TIPO_BLOCO.EQUACAO]: { expressao: 'f(x) = x^2', numero: '' },
+  [TIPO_BLOCO.CITACAO]: { texto: '', autor: '', ano: '' }
+};
+
+/** Move um item de posição devolvendo uma lista nova (sem mutar a original). */
+function moverItem(lista, oldIndex, newIndex) {
+  const nova = [...lista];
+  const [removido] = nova.splice(oldIndex, 1);
+  nova.splice(newIndex, 0, removido);
+  return nova;
+}
 
 /**
  * Store reativa do Documento.
@@ -19,23 +48,15 @@ class DocumentoStore {
   nomeProjeto = $state('TCC Engenharia 2026');
   statusSalvamento = $state(STATUS_SALVAMENTO.SALVO);
   formatoPagina = $state(FORMATO_PAGINA.ARTBOOK);
-  zoom = $state(100);
   abaPainel = $state(ABA_PAINEL.ESTRUTURA);
   blocoSelecionadoId = $state(1);
-  proximoId = $state(6);
+  proximoId = $state(BLOCOS_INICIAIS.length + 1);
 
   #motor = null;
   #desinscreverMotor = null;
 
-  blocos = $state([
-    { id: 1, tipo: TIPO_BLOCO.CAPITULO, titulo: 'Introdução e Objetivos', nivel: 1 },
-    { id: 2, tipo: TIPO_BLOCO.PARAGRAFO, texto: 'Este trabalho propõe um modelo matemático para análise estrutural de componentes aeroespaciais.', coluna: COLUNA.TEXTO },
-    { id: 3, tipo: TIPO_BLOCO.FIGURA, legenda: 'Esquema cinemático do elemento.', arquivo: 'imagens/esquema.png', credito: 'Produção própria.' },
-    { id: 4, tipo: TIPO_BLOCO.EQUACAO, expressao: '\\nabla \\times \\mathbf{E} = -\\frac{\\partial \\mathbf{B}}{\\partial t}', numero: '1.1' },
-    { id: 5, tipo: TIPO_BLOCO.CITACAO, autor: 'SILVA, J.', ano: '2024', texto: 'A precisão numérica depende da discretização adequada.' }
-  ]);
+  blocos = $state(BLOCOS_INICIAIS.map((b) => ({ ...b })));
 
-  salaColaboracao = $state(null);
   projetoAtivoId = $state(null);
   projetoRevisao = $state(null);
 
@@ -57,21 +78,20 @@ class DocumentoStore {
     const resposta = await projetoService.carregar(id);
     this.projetoAtivoId = id;
     this.nomeProjeto = resposta.nome || id;
-    if (resposta.texto) {
-      // Modo real: o NDJSON entra no motor Vanilla, que vira a fonte de
-      // verdade; a UI recebe a projeção (dados espalhados no topo) para que
-      // árvore/inspetor mostrem o mesmo conteúdo.
-      const motor = await obterMotor();
-      const aberto = motor.carregarNDJSON(resposta.texto);
-      if (!aberto.ok) throw new Error(aberto.erros.join('; '));
-      this.projetoRevisao = resposta.revisao;
-      this.blocos = motor.blocosParaUI();
-      const estilo = motor.documento().estilo?.id;
-      if (estilo && Object.values(FORMATO_PAGINA).includes(estilo)) {
-        this.trocarFormato(estilo);
-      }
-      this.statusSalvamento = STATUS_SALVAMENTO.SALVO;
+    if (!resposta.texto) return;
+    // Modo real: o NDJSON entra no motor Vanilla, que vira a fonte de
+    // verdade; a UI recebe a projeção (dados espalhados no topo) para que
+    // árvore/inspetor mostrem o mesmo conteúdo.
+    const motor = await obterMotor();
+    const aberto = motor.carregarNDJSON(resposta.texto);
+    if (!aberto.ok) throw new Error(aberto.erros.join('; '));
+    this.projetoRevisao = resposta.revisao;
+    this.blocos = motor.blocosParaUI();
+    const estilo = motor.documento().estilo?.id;
+    if (estilo && Object.values(FORMATO_PAGINA).includes(estilo)) {
+      this.trocarFormato(estilo);
     }
+    this.statusSalvamento = STATUS_SALVAMENTO.SALVO;
   }
 
   selecionarBloco(id) {
@@ -92,20 +112,13 @@ class DocumentoStore {
     if (oldIndex === newIndex || oldIndex < 0 || newIndex < 0) return;
     if (oldIndex >= this.blocos.length || newIndex >= this.blocos.length) return;
 
+    const reordenados = moverItem(this.blocos, oldIndex, newIndex);
     if (this.#motor) {
-      const novo = [...this.blocos];
-      const [removido] = novo.splice(oldIndex, 1);
-      novo.splice(newIndex, 0, removido);
-      this.#motor.reordenar(novo.map((b) => b.id));
+      this.#motor.reordenar(reordenados.map((b) => b.id));
       this.blocos = this.#motor.blocosParaUI();
-      this.marcarAlterado();
-      return;
+    } else {
+      this.blocos = reordenados;
     }
-
-    const novoArray = [...this.blocos];
-    const [removido] = novoArray.splice(oldIndex, 1);
-    novoArray.splice(newIndex, 0, removido);
-    this.blocos = novoArray;
     this.marcarAlterado();
   }
 
@@ -120,7 +133,7 @@ class DocumentoStore {
     }
 
     const novo = this.#criarBlocoVazio(tipo);
-    this.blocos.push(novo);
+    this.blocos = [...this.blocos, novo];
     this.blocoSelecionadoId = novo.id;
     this.marcarAlterado();
   }
@@ -128,7 +141,10 @@ class DocumentoStore {
   /** Paleta agrupada por categoria (igual ao #paleta do editor real). */
   paleta() {
     if (this.#motor) return this.#motor.paleta();
-    return [{ nome: 'Blocos', tipos: PALETA_BLOCOS.map((i) => ({ tipo: i.tipo, label: i.rotulo, title: '' })) }];
+    return [{
+      nome: 'Blocos',
+      tipos: PALETA_BLOCOS.map((i) => ({ tipo: i.tipo, label: i.rotulo, title: '' }))
+    }];
   }
 
   removerBloco(id) {
@@ -138,39 +154,33 @@ class DocumentoStore {
     if (this.#motor) {
       this.#motor.removerBloco(id);
       this.blocos = this.#motor.blocosParaUI();
-      if (this.blocoSelecionadoId === id) {
-        this.blocoSelecionadoId = this.blocos[idx]?.id ?? this.blocos[0]?.id ?? null;
-      }
-      this.marcarAlterado();
-      return;
+    } else {
+      this.blocos = this.blocos.filter((b) => b.id !== id);
     }
-
-    this.blocos = this.blocos.filter((b) => b.id !== id);
     if (this.blocoSelecionadoId === id) {
-      this.blocoSelecionadoId = this.blocos[idx] ? this.blocos[idx].id : this.blocos[0]?.id || null;
+      this.blocoSelecionadoId = this.blocos[idx]?.id ?? this.blocos[0]?.id ?? null;
     }
     this.marcarAlterado();
   }
 
   atualizarBloco(id, patch) {
-    if (this.#motor) {
-      const tipo = this.blocos.find((b) => b.id === id)?.tipo;
-      for (const [campo, valor] of Object.entries(patch)) {
-        if (campo === 'coluna') {
-          this.#motor.definirColuna(id, valor === COLUNA.NOTA ? 'nota' : 'texto');
-          continue;
-        }
-        this.#motor.atualizarDados(id, this.#mapearCampoReal(campo, tipo), valor);
-      }
-      this.blocos = this.#motor.blocosParaUI();
+    if (!this.#motor) {
+      const idx = this.blocos.findIndex((b) => b.id === id);
+      if (idx === -1) return;
+      this.blocos[idx] = { ...this.blocos[idx], ...patch };
       this.marcarAlterado();
       return;
     }
 
-    const idx = this.blocos.findIndex((b) => b.id === id);
-    if (idx === -1) return;
-
-    this.blocos[idx] = { ...this.blocos[idx], ...patch };
+    const tipo = this.blocos.find((b) => b.id === id)?.tipo;
+    for (const [campo, valor] of Object.entries(patch)) {
+      if (campo === 'coluna') {
+        this.#motor.definirColuna(id, valor === COLUNA.NOTA ? COLUNA.NOTA : COLUNA.TEXTO);
+        continue;
+      }
+      this.#motor.atualizarDados(id, this.#mapearCampoReal(campo, tipo), valor);
+    }
+    this.blocos = this.#motor.blocosParaUI();
     this.marcarAlterado();
   }
 
@@ -181,37 +191,11 @@ class DocumentoStore {
   async salvar() {
     this.statusSalvamento = STATUS_SALVAMENTO.SALVANDO;
     try {
-      if (CONFIG.USE_MOCK_BACKEND === false && this.projetoAtivoId) {
-        const motor = await obterMotor();
-        // Se o motor nunca foi montado, o doc real ainda está vazio: semeia
-        // com o modelo da UI. Depois de montado, `state.doc` é a verdade.
-        if (motor.documento().blocks.length === 0) {
-          motor.inicializar(this.blocos);
-        }
-        const { revisao } = await projetoService.salvar(this.projetoAtivoId, {
-          ndjson: motor.serializarNDJSON(),
-          revisao: this.projetoRevisao
-        });
-        this.projetoRevisao = revisao;
-      } else {
-        await this.#simularPersistencia();
-      }
+      await this.#persistir();
       this.statusSalvamento = STATUS_SALVAMENTO.SALVO;
     } catch {
       this.statusSalvamento = STATUS_SALVAMENTO.CONFLITO;
     }
-  }
-
-  iniciarSalaColaborativa() {
-    this.salaColaboracao = {
-      id: 'sala-' + Math.random().toString(36).slice(2, 7),
-      estado: ESTADO_VOIP.ATIVO,
-      participantes: 2
-    };
-  }
-
-  encerrarSalaColaborativa() {
-    this.salaColaboracao = null;
   }
 
   trocarFormato(formato) {
@@ -226,6 +210,23 @@ class DocumentoStore {
     this.abaPainel = aba;
   }
 
+  async #persistir() {
+    if (CONFIG.USE_MOCK_BACKEND !== false || !this.projetoAtivoId) {
+      return simularLatencia(LATENCIA.SALVAR_PROTOTIPO);
+    }
+    const motor = await obterMotor();
+    // Se o motor nunca foi montado, o doc real ainda está vazio: semeia
+    // com o modelo da UI. Depois de montado, `state.doc` é a verdade.
+    if (motor.documento().blocks.length === 0) {
+      motor.inicializar(this.blocos);
+    }
+    const { revisao } = await projetoService.salvar(this.projetoAtivoId, {
+      ndjson: motor.serializarNDJSON(),
+      revisao: this.projetoRevisao
+    });
+    this.projetoRevisao = revisao;
+  }
+
   #mapearCampoReal(campo, tipo) {
     if (campo === 'arquivo' && tipo === TIPO_BLOCO.FIGURA) return 'imagem';
     if (campo === 'expressao' && tipo === TIPO_BLOCO.EQUACAO) return 'latex';
@@ -234,27 +235,8 @@ class DocumentoStore {
 
   #criarBlocoVazio(tipo) {
     const id = this.proximoId++;
-    const base = { id, tipo, coluna: COLUNA.TEXTO };
-
-    switch (tipo) {
-      case TIPO_BLOCO.PARAGRAFO:
-        return { ...base, texto: 'Novo parágrafo editável.' };
-      case TIPO_BLOCO.SECAO:
-      case TIPO_BLOCO.CAPITULO:
-        return { ...base, titulo: 'Novo Título', nivel: 1 };
-      case TIPO_BLOCO.FIGURA:
-        return { ...base, legenda: 'Legenda da nova figura.', arquivo: '', credito: '' };
-      case TIPO_BLOCO.EQUACAO:
-        return { ...base, expressao: 'f(x) = x^2', numero: '' };
-      case TIPO_BLOCO.CITACAO:
-        return { ...base, texto: '', autor: '', ano: '' };
-      default:
-        return { ...base, texto: '' };
-    }
-  }
-
-  #simularPersistencia() {
-    return new Promise((resolve) => setTimeout(resolve, 400));
+    const campos = CAMPOS_POR_TIPO[tipo] || { texto: '' };
+    return { id, tipo, coluna: COLUNA.TEXTO, ...campos };
   }
 }
 

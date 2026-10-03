@@ -105,10 +105,40 @@ existem no frontend Vanilla atual. A decisão de migração continua válida
   casca Svelte + motor Vanilla real + persistência/exportação reais.
 
 ## Débitos técnicos conhecidos
-- Repetição de ciclos Sortable/Svelte (Etapa B) ainda sem teste de divergência.
 - Code-splitting mais fino do chunk do motor real (~900 KB).
 - `docStore.blocos` é projeção do doc real (`state.doc` continua a fonte de verdade);
   operações Svelte delegam ao adapter e ressincronizam via `change`/re-leitura.
+- A paridade testa o caminho felizes; edição no inspetor por gesto de UI ainda
+  não tem cenário próprio.
+
+## Pente fino de clean code no protótipo Svelte ✅
+
+Revisão do diretório `src/` segundo `docs/guias/CLEAN_CODE_GUIDE.md`.
+
+- **Código morto removido:** `BarraSuperior.svelte`, `PainelLateral.svelte`,
+  `MenuVoz.svelte` e `EditorFolhaReal.svelte` não eram importados por nada — a
+  montagem é híbrida (`EditorCompleto.svelte` injeta o `frontend/index.html`
+  real). Saíram junto `acoes/sortable.js`, `vendor/sortable.esm.js`,
+  `services/vozService.js`, `estilos/artbook-tema.css` (o tema real vem de
+  `frontend/css/ui.css` + `artbook.css`) e a simulação de sala do `docStore`.
+- **Magic strings → constantes:** etapas do checkout, plano/status do usuário,
+  mensagens de erro e todas as latências mock foram para `constants.js`
+  (`ETAPA_CHECKOUT`, `USUARIO`, `MENSAGEM`, `LATENCIA`, `MESES_ASSINATURA`).
+- **Duplicação:** `Modal.svelte` + `estilos/modal.css` passaram a ser o único
+  dono do chrome dos quatro modais; `simularLatencia` virou módulo próprio;
+  `erroDaResposta` ficou só no `apiClient`; login/cadastro compartilham
+  `#autenticar`; `moverItem` substituiu o splice repetido da store.
+- **Funções longas/quebradas:** `desenharFolhasNoContainer` virou
+  `folhaPretextual`/`folhaPrancha`/`folhaComum`/`reservarAlturasDaBancada`;
+  `montarAbasEditor` virou cinco funções com nome.
+- **Bugs latentes corrigidos:** `docStore.paleta()` referenciava `PALETA_BLOCOS`
+  sem importar; `ModalProjetos.excluirProjeto` chamava `e.stopPropagation()` num
+  evento inexistente; `config.lerEnv` lia `dataset.configName` fixo;
+  `limpar_projetos_e2e` apagava qualquer projeto `e2e-*` (agora só `e2e-svelte*`).
+
+**Verificação:** `npm run build`, `python3 testes-isolados.py` (reescrito para a
+montagem híbrida, 8/8), `python3 testes-paridade.py` (101 IDs + abas, edição,
+foco, scroll e pré-textuais), `testes-exemplo-tg-ita.py` e `testes-insercao.py`.
 
 ## Como executar
 ```bash

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="320" viewBox="0 0 640 320" role="img" aria-labelledby="titulo">
+<title id="titulo">Esquema de uma folha de palmeira com folíolos</title><rect width="640" height="320" rx="12" fill="#edf5e9"/>
+<path d="M100 254Q300 140 533 60" stroke="#577e35" stroke-width="8" fill="none"/>
+<g fill="#4b8c47"><path d="M174 214Q126 105 115 100Q224 128 210 195Z"/><path d="M249 176Q199 68 188 60Q304 90 282 161Z"/><path d="M327 140Q281 30 270 23Q379 57 360 125Z"/><path d="M400 110Q365 24 354 15Q449 51 429 98Z"/><path d="M195 203Q222 286 234 295Q285 254 233 185Z"/><path d="M272 166Q307 248 321 258Q364 213 308 150Z"/><path d="M350 131Q387 210 401 221Q442 174 387 116Z"/><path d="M425 100Q463 166 477 177Q510 133 461 87Z"/></g>
+<text x="40" y="45" fill="#284535" font-family="sans-serif" font-size="18">Folíolos distribuídos ao longo do eixo da folha</text>
+</svg>

@@ -283,6 +283,46 @@ function processar(bloco) {
 - Criar DTOs (Data Transfer Objects) para interfaces
 - Esconder implementação interna
 
+## 8. Dependências de ordem explícitas na interface
+
+**Regra:** toda operação que mede posições para rolar, focar, selecionar ou
+posicionar um controle deve executar depois das atualizações que afetam essas
+medidas. Essa ordem deve aparecer no fluxo do código e no contrato das funções.
+
+A sequência para o editor é: **montar páginas → aplicar a apresentação final
+(empilhamento, visibilidade e alturas) → medir → rolar ou focar**.
+
+Critérios para implementação e revisão:
+
+- Um fluxo explícito deve coordenar as etapas dependentes, mesmo quando cada
+  etapa pertence a um módulo diferente. Extrair módulos deve preservar essa ordem.
+- Uma função que entrega páginas prontas para navegação deve aplicar também as
+  transformações da bancada necessárias para calcular suas coordenadas. Se
+  houver uma dependência assíncrona, deve oferecer uma conclusão explícita que
+  o chamador aguarda antes de medir.
+- `MutationObserver`, eventos e callbacks podem reagir a mudanças, mas não
+  devem ser o único caminho para uma etapa exigida pela operação em andamento.
+  Uma notificação pendente não significa que o layout já está pronto.
+- Não resolver essa dependência com um atraso arbitrário em `setTimeout` ou
+  com um `requestAnimationFrame` sem identificar o que precisa terminar. Para
+  fontes, imagens ou transições que afetam a medida, aguardar a conclusão
+  correspondente. Não é necessário aguardar recursos que não afetam o destino.
+- Testar o controle que dispara a operação e as opções de apresentação que
+  alteram a geometria. Conferir tanto a posição do bloco no documento quanto
+  sua visibilidade e a rolagem após as atualizações agendadas. Um bloco criado
+  no índice correto não prova que a navegação está correta.
+
+**Caso que motivou a regra:** ao adicionar Código pelo `+` entre os blocos 8 e
+9, os vizinhos e o índice estavam corretos. Porém, a rolagem era calculada antes
+de o `MutationObserver` recolher novamente os pré-textuais empilhados. A área
+saltava para o fim do documento. `desenharFolhas()` passou a chamar
+`atualizarEmpilhamentoPretextuais()` antes de reaplicar destaques ou permitir
+que a inserção medisse o destino.
+
+**Regressão:** [testes-insercao-empilhada.py](../../testes/reconstrucao-svelte/testes-insercao-empilhada.py)
+exercita o `+` da folha e a paleta lateral, com o empilhamento ligado e desligado,
+e verifica vizinhos, código visível, rolagem e desfazer.
+
 ## Plano de Refatoração Prioritário
 
 ### Fase 1: Constantes (✅ COMPLETADA)
@@ -526,3 +566,115 @@ Três observações, nenhuma delas era bug em produção:
 3. **`Object.freeze(TEMA)` / `Object.freeze(PAINEL)` ficam no fim do arquivo**,
    ~80 linhas depois das declarações. Congelar junto da declaração deixa a
    intenção onde ela é lida.
+
+---
+
+# Apêndice — pente fino do protótipo Svelte (`testes/reconstrucao-svelte/src`)
+
+O guia acima foi escrito para o editor Vanilla. Esta seção aplica os MESMOS
+critérios ao protótipo híbrido (casca Svelte + motor Vanilla), que tem código
+próprio em `testes/reconstrucao-svelte/src`.
+
+## O que a revisão encontrou
+
+| Item do guia | Onde | O que foi feito |
+|---|---|---|
+| Código morto | 4 componentes + 3 módulos | Removidos (ver abaixo) |
+| Magic strings | checkout, auth, serviços, store | `ETAPA_CHECKOUT`, `USUARIO`, `MENSAGEM`, `LATENCIA` |
+| Copy-paste | modais, serviços, store | `Modal.svelte` + `modal.css`, `latencia.js`, `erroDaResposta` |
+| Funções longas | `adapterVanilla.js`, `inspetorEsquerdo.js` | Quebradas em funções nomeadas |
+| Nesting / lookup | `documentoStore.#criarBlocoVazio` | Tabela `CAMPOS_POR_TIPO` |
+
+## 1. Código morto (o achado maior)
+
+A montagem atual é híbrida: `EditorCompleto.svelte` injeta o `frontend/index.html`
+real e deixa o runtime Vanilla cuidar do documento. Isso deixou órfãos ~1.100
+linhas da UI simplificada anterior — nenhum arquivo as importava:
+
+`BarraSuperior.svelte`, `PainelLateral.svelte`, `MenuVoz.svelte`,
+`EditorFolhaReal.svelte`, `acoes/sortable.js`, `vendor/sortable.esm.js`,
+`services/vozService.js` e `estilos/artbook-tema.css` (o tema real vem de
+`frontend/css/ui.css` + `artbook.css`, que definem os mesmos `--ui-*`,
+`--papel-*`, `* { box-sizing }` e `@font-face`).
+
+Também saiu a simulação de sala do `docStore` (`salaColaboracao`,
+`iniciarSalaColaborativa`, `encerrarSalaColaborativa`) e a constante
+`ESTADO_VOIP`: o único consumidor era o `MenuVoz`.
+
+**Lição:** um "componente" só é código se alguém o monta. O `CHECKPOINTS.md`
+ainda listava essa camada como entregue; o teste E2E que a exercitava
+(`testes-isolados.py`) estava quebrado havia tempo justamente por isso.
+
+## 2. Magic strings viram constantes
+
+Antes espalhadas pelos componentes e serviços:
+
+```javascript
+// ❌ Antes
+let etapa = $state('planos');
+if (b.coluna === 'texto') { ... }
+this.#usuario = { ...this.#usuario, plano: 'pro', status: 'active' };
+setTimeout(() => URL.revokeObjectURL(url), 10000);
+
+// ✅ Depois
+let etapa = $state(ETAPA_CHECKOUT.PLANOS);
+if (b.coluna === COLUNA.TEXTO) { ... }
+this.#usuario = { ...this.#usuario, plano: USUARIO.PLANO_PRO, status: USUARIO.STATUS_ATIVO };
+setTimeout(() => URL.revokeObjectURL(url), LATENCIA.REVOGAR_BLOB);
+```
+
+## 3. Duplicação
+
+- **Chrome dos modais.** Os quatro modais repetiam backdrop, card, cabeçalho,
+  `.campo` e `.alerta-erro` no próprio `<style>`, além de repetir o
+  `onclick` de parar propagação e o `Escape`. Agora há `Modal.svelte` (estrutura
+  e comportamento) + `estilos/modal.css` (visual comum), com modificadores
+  `.modal-card--auth|projetos|conta|checkout` para o que realmente difere.
+- **Latência mock.** `simularLatencia` existia copiada em `authService`,
+  `projetoService`, `paymentService` e na store; virou `services/latencia.js`.
+- **Tradução de erro HTTP.** `projetoService` e `exportService` montavam o
+  próprio `Error` a partir da `Response`; agora usam `erroDaResposta` do
+  `apiClient`, que é o único lugar que marca `conflito` no 409.
+- **Login/cadastro.** `AuthService.login` e `registrar` eram o mesmo corpo;
+  viraram `#autenticar(email, senha, nome)`.
+- **Reordenação.** A store repetia o `splice`/`splice` nos dois ramos (com e sem
+  motor); virou `moverItem(lista, oldIndex, newIndex)`.
+
+## 4. Funções longas
+
+- `desenharFolhasNoContainer` (~60 linhas, três `continue`) virou
+  `folhaPretextual`, `folhaPrancha`, `folhaComum`, `folhaEmBranco` e
+  `reservarAlturasDaBancada`; os números soltos (`8` mm de vão, `0.62` de raio,
+  `240` mm de papel) viraram constantes nomeadas.
+- `montarAbasEditor` virou `moverPaineisOriginais`, `criarBarraDeAbas`,
+  `criarAtivador`, `ligarNavegacao` e `indiceDaTecla` — o `% 3` e o `+ 2` do
+  teclado deixaram de ser números mágicos.
+
+## 5. Bugs latentes corrigidos
+
+- `docStore.paleta()` usava `PALETA_BLOCOS` **sem importar** → `ReferenceError`
+  no caminho sem motor.
+- `ModalProjetos.excluirProjeto(id, e)` chamava `e.stopPropagation()` com `e`
+  `undefined` (o template chamava só com o `id`).
+- `config.lerEnv` lia `el.dataset.configName` fixo, em vez da chave derivada do
+  nome (`VITE_USE_MOCK_BACKEND` → `configViteUseMockBackend`).
+- `testes-backend-real.py` apagava **qualquer** projeto `e2e-*` da pasta
+  compartilhada; agora rastreia só os IDs que a execução criou/renomeou.
+
+## 6. O que NÃO foi mudado (de propósito)
+
+- **`colherNotas` (adapterVanilla.js).** O aninhamento
+  páginas → coluna → fatia → nota é o formato dos dados, não uma condição mal
+  escrita; aplainar esconderia isso — mesma decisão já registrada na Fase 5.
+- **`window.__testeSvelte`.** É a superfície de teste do protótipo
+  (`testes-paridade.py`, `testes-backend-real.py` dependem dela). Continua.
+- **`docStore` como projeção.** No modo híbrido o documento real é `state.doc`;
+  a store segue sendo a projeção da UI. O débito está documentado em
+  `CHECKPOINTS.md`, não é estilo.
+
+## 7. Verificação
+
+`npm run build`, `python3 testes-isolados.py` (reescrito para a montagem
+híbrida, 8/8), `python3 testes-paridade.py` (101 IDs, abas, edição, foco,
+scroll e pré-textuais), `testes-exemplo-tg-ita.py`, `testes-insercao.py` e
+`testes-backend-real.py` (10/10).

@@ -18,7 +18,7 @@ export const pretextuaisIta = {
       blocks: ctx.documento?.blocks || [],
       dados: b.dados,
       numeros: ctx.numeros,
-      temReferencias: !!ctx.refsCitadas?.length,
+      temReferencias: !!ctx.refsCitadas?.length || ctx.documento?.estilo?.id === 'tg-ita',
     }).map(({ paginaEspecial }) => ({
       tipo: TIPO_BLOCO.PRETEXTUAIS_ITA,
       id: b.id,

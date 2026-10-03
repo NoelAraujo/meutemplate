@@ -1,0 +1,31 @@
+\documentclass[12pt, a4paper, twoside]{article}  % twoside para margens espelhadas
+\input{configurações}
+
+
+\begin{document}
+
+\input{01-capa} \cleardoublepage  % garante que o próximo elemento começa no anverso
+\input{02-folhaRosto}
+\input{03-fichaCatalografica} 
+\input{04-fichaAprovação} \cleardoublepage
+\input{05-listasElementos} \cleardoublepage
+\input{06-resumo} \cleardoublepage
+
+\newpage
+\tableofcontents
+% Remove o número da página do sumário
+\thispagestyle{empty}
+\newpage
+
+
+\input{07-introdução}
+\input{08-revisaoLiteratura}
+\input{09-materiaisMetodos}
+
+
+\clearpage
+\phantomsection
+\addcontentsline{toc}{section}{  \hspace{1em} REFERÊNCIAS}
+\bibliography{referencias}
+
+\end{document}

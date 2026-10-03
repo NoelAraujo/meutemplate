@@ -120,7 +120,7 @@ def clicar_na_folha(pg, seletor: str) -> None:
 
 def subir_servidor(porta: int) -> subprocess.Popen:
     proc = subprocess.Popen(
-        [sys.executable, str(WEB / 'servidor' / 'serve.py'), str(porta)],
+        [sys.executable, str(WEB / 'backend' / 'serve.py'), str(porta)],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )
     for _ in range(40):
@@ -134,8 +134,15 @@ def subir_servidor(porta: int) -> subprocess.Popen:
 
 
 def carregar_exemplo(pg) -> None:
-    """Carrega a Aula 01 e espera a paginação."""
-    clicar_no_menu(pg, '#exemplo')
+    """Mantém a Aula 01 como fixture visual, independente do exemplo do menu."""
+    pg.evaluate("""async () => {
+        const { exemploAula01 } = await import('/src/exemplo-aula01.js');
+        localStorage.setItem('artbook-doc-v2', JSON.stringify({
+            blocks: exemploAula01(), literal: false, nocite: false,
+            estilo: { id: 'artbook', versao: 1 }, metadadosAcademicos: {},
+        }));
+    }""")
+    pg.reload(wait_until='load')
     pg.wait_for_function('() => !!window.__artbook', timeout=15000)
     pg.wait_for_timeout(700)
 
@@ -743,6 +750,445 @@ def conferir_leitura(porta: int) -> list[str]:
     if not problemas:
         print('retrato-app.py: memória da página OK — o F5 volta para a folha 3, '
               'com o widget e a área de acordo.')
+    return problemas
+
+
+def conferir_chip_paginas(porta: int) -> list[str]:
+    """O chip de páginas: número grande de verdade e largura por dígitos.
+
+    Dois defeitos que o retrato (que compara `innerHTML`) não vê, porque são de
+    CSS: (1) o `input[type=number]` genérico do `ui.css` era MAIS específico que
+    a classe do número (0,1,1 contra 0,1,0), então o "número grande" nunca
+    aparecia — o campo saía com a fonte herdada de 13px, a borda e o `padding`
+    do formulário, e o número era cortado já no segundo dígito; (2) a pílula
+    tinha largura fixa de 52px, o que corta o número a partir de três dígitos
+    (um trabalho de 100+ páginas). Aqui se mede o que o leitor vê:
+
+      * o campo veste o número grande (20px, peso 700) sem a moldura do
+        formulário — quem desenha a caixa é o cartão do topo;
+      * o número NUNCA é cortado: para 1, 2, 3 e 4 dígitos o texto cabe na
+        largura do campo com folga;
+      * a pílula CRESCE com os dígitos (e para de crescer quando eles param);
+      * o "de N" do total também cabe, no pior caso (4 dígitos);
+      * o `--nav-digitos` que o JS escreve acompanha o TOTAL da paginação.
+    """
+    from playwright.sync_api import sync_playwright
+
+    chrome = os.environ.get('CHROME', '/usr/bin/chromium-browser')
+    # A medida é sempre a mesma: o texto do número com a fonte REAL do campo
+    # (um `<span>` escondido com o mesmo `font`), contra a largura do campo.
+    MEDIR = """(valores) => {
+        const nav = document.querySelector('.nav-paginas');
+        const inp = nav.querySelector('.nav-paginas-atual');
+        const tot = nav.querySelector('.nav-paginas-total');
+        const cs = getComputedStyle(inp);
+        const med = document.createElement('span');
+        med.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;font:'
+            + cs.fontStyle + ' ' + cs.fontVariant + ' ' + cs.fontWeight + ' '
+            + cs.fontSize + '/' + cs.lineHeight + ' ' + cs.fontFamily
+            + ';letter-spacing:' + cs.letterSpacing;
+        document.body.appendChild(med);
+        const largura = (t) => { med.textContent = t; return med.getBoundingClientRect().width; };
+        // O estado REAL do chip, antes de mexer no campo: quantas páginas o
+        // paginador desenhou e quantos dígitos o JS pediu para a pílula.
+        const totalPaginas = document.querySelectorAll('#paginas .papel').length;
+        const digitosDoTotal = nav.style.getPropertyValue('--nav-digitos');
+        const casos = [];
+        for (const v of valores) {
+            inp.value = v;
+            inp.dispatchEvent(new Event('input', { bubbles: true }));
+            casos.push({
+                valor: v,
+                digitos: nav.style.getPropertyValue('--nav-digitos'),
+                pílula: inp.getBoundingClientRect().width,
+                texto: largura(v),
+            });
+        }
+        // O rótulo do total no pior caso, com a fonte dele.
+        const cst = getComputedStyle(tot);
+        const medT = document.createElement('span');
+        medT.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;font:'
+            + cst.fontWeight + ' ' + cst.fontSize + ' ' + cst.fontFamily;
+        document.body.appendChild(medT);
+        medT.textContent = 'de 1500';
+        const larguraRotulo = medT.getBoundingClientRect().width;
+        med.remove(); medT.remove();
+        return {
+            estilo: {
+                fontSize: cs.fontSize, fontWeight: cs.fontWeight,
+                borda: cs.borderTopWidth, fundo: cs.backgroundColor, padding: cs.padding,
+            },
+            casos,
+            pílula: nav.getBoundingClientRect().width,
+            rótuloTotal: larguraRotulo,
+            totalPaginas,
+            digitosDoTotal,
+        };
+    }"""
+    problemas: list[str] = []
+    with sync_playwright() as p:
+        navegador = p.chromium.launch(executable_path=chrome, args=['--no-sandbox'])
+        pg = navegador.new_page(viewport={'width': 1500, 'height': 1000})
+        eventos: list[str] = []
+        pg.on('pageerror', lambda e: eventos.append(f'pageerror: {e}'))
+        pg.goto(f'http://127.0.0.1:{porta}/', wait_until='networkidle')
+        pg.wait_for_selector('.nav-paginas', timeout=20000)
+        carregar_exemplo(pg)
+        pg.wait_for_selector('.nav-paginas-atual', timeout=15000)
+
+        m = pg.evaluate(MEDIR, ['1', '15', '150', '1500', '9999'])
+
+        # 1. O número grande de verdade, sem a moldura do formulário genérico.
+        if m['estilo']['fontSize'] != '20px' or m['estilo']['fontWeight'] != '700':
+            problemas.append(
+                f'o número do chip não é o grande: {m["estilo"]["fontSize"]}/'
+                f'{m["estilo"]["fontWeight"]} (esperado 20px/700) — o '
+                f'`input[type=number]` genérico venceu a classe .nav-paginas-atual')
+        if m['estilo']['borda'] != '0px':
+            problemas.append(f'o campo do chip ficou com a borda do formulário: {m["estilo"]["borda"]}')
+        if m['estilo']['fundo'] not in ('rgba(0, 0, 0, 0)', 'transparent'):
+            problemas.append(f'o campo do chip ficou com o fundo do formulário: {m["estilo"]["fundo"]}')
+        if m['estilo']['padding'] != '0px':
+            problemas.append(f'o campo do chip ficou com o padding do formulário: {m["estilo"]["padding"]}')
+
+        # 2. Nenhum número cortado, em nenhuma quantidade de dígitos.
+        for caso in m['casos']:
+            sobra = caso['pílula'] - caso['texto']
+            if sobra < 2:
+                problemas.append(
+                    f'o número "{caso["valor"]}" ({caso["texto"]:.1f}px) não cabe no campo '
+                    f'({caso["pílula"]:.1f}px): sobram {sobra:.1f}px')
+
+        # 3. A pílula cresce com os dígitos — e para quando eles param.
+        larguras = [c['pílula'] for c in m['casos'][:4]]
+        if not all(b >= a for a, b in zip(larguras, larguras[1:])):
+            problemas.append(f'a pílula não cresce com os dígitos: {larguras}')
+        if larguras[2] <= larguras[1] or larguras[3] <= larguras[2]:
+            problemas.append(f'3 e 4 dígitos deviam alargar a pílula: {larguras}')
+        if m['casos'][4]['pílula'] != larguras[3]:
+            problemas.append('a pílula cresceu além de 4 dígitos (o total já não manda)')
+        if m['casos'][0]['pílula'] != m['casos'][1]['pílula']:
+            problemas.append('1 e 2 dígitos deviam caber na pílula compacta de sempre')
+
+        # 4. O rótulo do total cabe na pílula, no pior caso.
+        if m['rótuloTotal'] > m['pílula'] - 24:
+            problemas.append(
+                f'o "de 1500" ({m["rótuloTotal"]:.1f}px) não cabe no cartão '
+                f'({m["pílula"]:.1f}px menos as molduras)')
+
+        # 5. O `--nav-digitos` sai do TOTAL da paginação (o pior caso de salto).
+        esperado = len(str(m['totalPaginas']))
+        if m['digitosDoTotal'] != str(esperado):
+            problemas.append(
+                f'--nav-digitos saiu "{m["digitosDoTotal"]}" para {m["totalPaginas"]} '
+                f'páginas (esperado "{esperado}")')
+
+        navegador.close()
+
+    for evento in eventos:
+        problemas.append(f'evento inesperado no chip de páginas: {evento}')
+    if not problemas:
+        print('retrato-app.py: chip de páginas OK — número grande (20px/700) sem a moldura do '
+              'formulário e largura acompanhando os dígitos, sem cortar 1, 2, 3 ou 4 dígitos.')
+    return problemas
+
+
+def conferir_espacos(porta: int) -> list[str]:
+    """Os vãos dos títulos da composição acadêmica contra o MODELO do ITA.
+
+    O material de regras do ITA não fala de vãos de título, então o alvo é o
+    próprio `4.Modelo_TG.pdf` (o documento que o TG deve reproduzir). Os três
+    números abaixo foram medidos lá na página 24, de TINTA a tinta: a faixa de
+    cada linha de texto no PNG do PDF (`pdftoppm -r 150`), com o mesmo método
+    que este teste aplica à folha do editor.
+
+    Aqui se carrega um documento com o TEXTO EXATO daquela página (mesma
+    mancha, mesma fonte, mesmas quebras) e se mede o que o editor desenha:
+
+      * última linha do texto -> título de seção;
+      * título de seção -> primeira linha do texto;
+      * título de capítulo -> título de seção.
+
+    A régua é a mesma nos dois lados, então o que se compara é a distância de
+    tinta a tinta — que é o que o olho vê. Tolerância de 0,35 mm: o próprio
+    modelo varia isso entre parágrafos (a linha anterior a um título pode ter
+    ou não acento), e a medida é feita por pixel.
+    """
+    import io
+    import pathlib
+
+    from PIL import Image
+    from playwright.sync_api import sync_playwright
+
+    # O texto da p. 24 do modelo (transcrito do próprio PDF).
+    P1 = ('Todas as folhas do trabalho, a partir da folha de rosto, inclusive, devem ser contadas '
+          'sequencialmente. A Folha de Registro no fim do trabalho não conta para a numeração. Da '
+          'Folha de aprovação, inclusive, a numeração é sequencial em algarismos romanos. A partir '
+          'da Introdução continua a numeração sequencial em algarismos arábicos no canto superior '
+          'direito da folha, a 2 cm da borda superior, ficando o último algarismo a 2 cm da borda '
+          'direita da folha. Apêndice(s) e Anexo(s) seguem a numeração sequencial em algarismos '
+          'arábicos. A apresentação do texto do TG deve obedecer à ordem dos elementos descritos '
+          'na Tabela 3.1.')
+    P2 = ('O documento deve ser redigido em papel branco A4 medindo (21,0 cm x 29,7cm) com margem '
+          'esquerda e superior de 3,0 cm e margem direita e inferior de 2,0 cm. A fonte é Times New '
+          'Roman em cor preta, tamanho 12 para o texto e tamanho 10 para citações longas. O espaço '
+          'entrelinhas é de 1,5 linhas. Espaços especiais devem ser usados para a capa e as páginas '
+          'de rosto, verso e banca, conforme as primeiras páginas deste documento.')
+    P3 = ('No texto das referências, utiliza-se o espaço simples, e deixa-se uma linha em branco '
+          'entre uma referência e outra. O alinhamento é à esquerda, não há recuo de parágrafo e '
+          'não é justificado. (ABNT, 2025, p.5).')
+    documento = {
+        'blocks': [
+            {'id': 'c1', 'tipo': 'capitulo', 'dados': {'numero': '4', 'prefixo': '4', 'titulo': 'Formatação'}},
+            {'id': 's1', 'tipo': 'secao', 'dados': {'titulo': 'Paginação'}},
+            {'id': 'p1', 'tipo': 'paragrafo', 'dados': {'texto': P1}},
+            {'id': 's2', 'tipo': 'secao', 'dados': {'titulo': 'Formatação do texto'}},
+            {'id': 'p2', 'tipo': 'paragrafo', 'dados': {'texto': P2}},
+            {'id': 'p3', 'tipo': 'paragrafo', 'dados': {'texto': P3}},
+        ],
+        'literal': False, 'nocite': False, 'estilo': {'id': 'tg-ita', 'versao': 1},
+    }
+    # Alvos medidos no modelo (mm, de tinta a tinta).
+    ALVOS = {
+        'capitulo -> secao': 17.77,
+        'texto -> secao': 14.72,
+        'secao -> texto': 15.73,
+    }
+    MEDIR = """() => {
+        const raiz = getComputedStyle(document.documentElement);
+        const papel = document.querySelector('#paginas .papel');
+        const pr = papel.getBoundingClientRect();
+        const pxMm = pr.height / parseFloat(raiz.getPropertyValue('--papel-h'));
+        const mm = (v) => +((v - pr.top) / pxMm).toFixed(3);
+        return [...papel.querySelectorAll('.capitulo, .secao, .par')].map((el) => {
+            const rg = document.createRange(); rg.selectNodeContents(el);
+            return {
+                tipo: el.classList.contains('capitulo') ? 'capitulo'
+                    : (el.classList.contains('secao') ? 'secao' : 'par'),
+                topo: mm(el.getBoundingClientRect().top),
+                linhas: [...rg.getClientRects()].map((r) => mm(r.top)),
+            };
+        });
+    }"""
+
+    def faixas_de_tinta(png: bytes):
+        """As faixas (topo em mm) de cada linha desenhada, na mancha."""
+        im = Image.open(io.BytesIO(png)).convert('L')
+        largura, altura = im.size
+        mm_px = 297.0 / altura
+        px = im.load()
+        x0, x1 = int(25.6 / mm_px), int(184.4 / mm_px)
+        tinta = [sum(1 for x in range(x0, x1, 2) if px[x, y] < 150) for y in range(altura)]
+        faixas, dentro = [], None
+        for y, n in enumerate(tinta):
+            if n >= 3 and dentro is None:
+                dentro = y
+            elif n < 3 and dentro is not None:
+                if (y - dentro) * mm_px >= 0.6:
+                    faixas.append(dentro * mm_px)
+                dentro = None
+        return faixas
+
+    def tinta_de(faixas, topo_caixa):
+        """A faixa da linha cuja CAIXA começa em `topo_caixa` (a tinta começa um
+        pouco abaixo do topo da caixa: meia-entrelinha + ombro da fonte)."""
+        for t in faixas:
+            if topo_caixa - 0.6 <= t <= topo_caixa + 3.6:
+                return t
+        return None
+
+    problemas: list[str] = []
+    with sync_playwright() as p:
+        navegador = p.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/chromium-browser'),
+                                      args=['--no-sandbox'])
+        # A folha tem de CABER na viewport: assim o print do elemento não é
+        # costurado (o Playwright corta a imagem quando o elemento é maior que a
+        # janela) e a medida sai inteira.
+        pg = navegador.new_page(viewport={'width': 1500, 'height': 1200}, device_scale_factor=4)
+        eventos: list[str] = []
+        pg.on('pageerror', lambda e: eventos.append(f'pageerror: {e}'))
+        pg.on('dialog', lambda d: d.accept())
+        pg.goto(f'http://127.0.0.1:{porta}/', wait_until='load')
+        pg.wait_for_selector('.papel', timeout=20000)
+        pg.evaluate("(doc) => { localStorage.clear(); localStorage.setItem('artbook-doc-v2', JSON.stringify(doc)); }",
+                    documento)
+        pg.reload(wait_until='load')
+        pg.wait_for_function("() => document.documentElement.dataset.composicao === 'uma-coluna'", timeout=20000)
+        pg.wait_for_timeout(900)
+        blocos = pg.evaluate(MEDIR)
+        png = pg.locator('#paginas .papel').first.screenshot()
+        navegador.close()
+
+    faixas = faixas_de_tinta(png)
+    cap = [b for b in blocos if b['tipo'] == 'capitulo']
+    sec = [b for b in blocos if b['tipo'] == 'secao']
+    par = [b for b in blocos if b['tipo'] == 'par']
+    medidas: dict[str, float] = {}
+    try:
+        medidas['capitulo -> secao'] = round(tinta_de(faixas, sec[0]['topo']) - tinta_de(faixas, cap[0]['topo']), 2)
+        medidas['texto -> secao'] = round(tinta_de(faixas, sec[1]['topo']) - tinta_de(faixas, par[0]['linhas'][-1]), 2)
+        medidas['secao -> texto'] = round(tinta_de(faixas, par[1]['linhas'][0]) - tinta_de(faixas, sec[1]['topo']), 2)
+    except TypeError:
+        problemas.append('não consegui casar as faixas de tinta com as caixas dos blocos '
+                         f'(faixas medidas: {[round(f, 2) for f in faixas]})')
+    for nome, alvo in ALVOS.items():
+        valor = medidas.get(nome)
+        if valor is None:
+            continue
+        if abs(valor - alvo) > 0.35:
+            problemas.append(f'{nome}: o editor desenha {valor:.2f} mm e o modelo do ITA tem '
+                             f'{alvo:.2f} mm (diferença {valor - alvo:+.2f} mm)')
+
+    for evento in eventos:
+        problemas.append(f'evento inesperado nos vãos: {evento}')
+    if not problemas:
+        print('retrato-app.py: vãos dos títulos OK — ' + '; '.join(
+            f'{k} {v:.2f} mm (modelo {ALVOS[k]:.2f})' for k, v in medidas.items()))
+    return problemas
+
+
+def conferir_registro(porta: int) -> list[str]:
+    """A FOLHA DE REGISTRO DO DOCUMENTO — a última folha do TG.
+
+    O formulário é o `2.Folha_de_registro_(TG).doc` do ITA (doze campos numa
+    tabela de quatro colunas) e o desenho é o do `mockup-tcc/skill.md`: folha A4
+    com a caixa interna em x 25–184mm e y 38–257mm (159×219mm). O que se mede
+    aqui é o que o autor vê na folha:
+
+      * a folha existe, é a ÚLTIMA do documento e se chama "Folha de Registro
+        do Documento" (é o `data-nome` que a lista de blocos e a navegação leem);
+      * a caixa do formulário tem as medidas do modelo — o `table-layout: fixed`
+        é o que a segura; sem ele o navegador redimensiona a tabela pelo conteúdo
+        e a caixa muda de tamanho (era o defeito anotado no `skill.md`);
+      * os DOZE rótulos do formulário estão na folha, e o campo 4 (nº de páginas)
+        recebe o total SEM contar esta folha;
+      * a folha não leva fólio e não entra no sumário;
+      * o interruptor do inspetor ("Folha de Registro do Documento", na seção
+        Páginas pós-textuais) tira a folha do documento.
+    """
+    from playwright.sync_api import sync_playwright
+
+    ROTULOS = ['FOLHA DE REGISTRO DO DOCUMENTO', '1. CLASSIFICAÇÃO/TIPO', '2. DATA',
+               '3. REGISTRO N°', '4. N° DE PÁGINAS', '5. TÍTULO E SUBTÍTULO',
+               '6. AUTOR(ES)', '7. INSTITUIÇÃO(ÕES)/ÓRGÃO(S) INTERNO(S)/DIVISÃO(ÕES)',
+               '8. PALAVRAS-CHAVE SUGERIDAS PELO AUTOR', '9. PALAVRAS-CHAVE RESULTANTES DE INDEXAÇÃO',
+               '10. APRESENTAÇÃO', '11. RESUMO', '12. GRAU DE SIGILO']
+    MEDIR = """() => {
+        const folhas = [...document.querySelectorAll('#paginas .papel')];
+        const ultima = folhas[folhas.length - 1];
+        const papel = ultima.getBoundingClientRect();
+        const pxMm = papel.height
+            / parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--papel-h'));
+        const mm = (v) => +(v / pxMm).toFixed(2);
+        const tabela = ultima.querySelector('.folha-registro');
+        const r = tabela ? tabela.getBoundingClientRect() : null;
+        const sumario = [...document.querySelectorAll('#paginas .pagina-pretextual.sumario')]
+            .map((s) => s.innerText || '').join(' ');
+        return {
+            total: folhas.length,
+            temTabela: !!tabela,
+            nome: ultima.querySelector('[data-nome]')?.dataset.nome || null,
+            aria: ultima.querySelector('[aria-label]')?.getAttribute('aria-label') || null,
+            classes: [...ultima.classList].join(' '),
+            folio: (ultima.querySelector('.folio .numero')?.innerText || '').trim(),
+            caixa: r ? { esq: mm(r.left - papel.left), topo: mm(r.top - papel.top),
+                         largura: mm(r.width), altura: mm(r.height) } : null,
+            colunas: tabela
+                ? [...tabela.querySelectorAll('.registro-identificacao td')]
+                    .map((td) => mm(td.getBoundingClientRect().width))
+                : [],
+            rotulos: tabela
+                ? [...tabela.querySelectorAll('th, strong')]
+                    .map((s) => s.textContent.replace(/\\s+/gu, ' ').trim().replace(/:$/u, ''))
+                : [],
+            paginas: (ultima.querySelector('[data-campo="paginasRegistro"]')?.innerText || '').trim(),
+            noSumario: /Folha de Registro/i.test(sumario),
+        };
+    }"""
+    problemas: list[str] = []
+    with sync_playwright() as p:
+        navegador = p.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/chromium-browser'),
+                                      args=['--no-sandbox'])
+        pg = navegador.new_page(viewport={'width': 1600, 'height': 1200})
+        eventos: list[str] = []
+        pg.on('pageerror', lambda e: eventos.append(f'pageerror: {e}'))
+        pg.goto(f'http://127.0.0.1:{porta}/', wait_until='networkidle')
+        # O `carregar_exemplo` do retrato é a Aula 01 (fixture visual, perfil
+        # Artbook). Aqui o documento é o EXEMPLO do menu — o TG ITA sobre
+        # palmeiras, que é quem tem bloco pré-textual e, com ele, as folhas
+        # geradas e a Folha de Registro. É o caminho do usuário: menu Documento.
+        clicar_no_menu(pg, '#exemplo')
+        pg.wait_for_function(
+            "() => document.querySelector('#lista-blocos li[data-id^=\"palmeiras-\"]')"
+            " && document.documentElement.dataset.composicao === 'uma-coluna'", timeout=20000)
+        pg.wait_for_timeout(900)
+
+        m = pg.evaluate(MEDIR)
+        if not m['temTabela']:
+            problemas.append('a última folha não é a Folha de Registro (nenhuma `.folha-registro`)')
+        if m['aria'] != '__registro':
+            problemas.append(f'a última folha devia ser a `__registro`: veio {m["aria"]!r}')
+        if m['nome'] != 'Folha de Registro do Documento':
+            problemas.append(f'o nome da folha saiu {m["nome"]!r}')
+        if m['folio']:
+            problemas.append(f'a Folha de Registro não leva fólio: veio {m["folio"]!r}')
+        if m['noSumario']:
+            problemas.append('a Folha de Registro entrou no sumário (não deve)')
+        if m['caixa']:
+            esperado = {'esq': 25.0, 'topo': 38.0, 'largura': 159.0, 'altura': 219.0}
+            for chave, alvo in esperado.items():
+                if abs(m['caixa'][chave] - alvo) > 0.25:
+                    problemas.append(f'a caixa do formulário tem {chave}={m["caixa"][chave]}mm '
+                                     f'(o modelo pede {alvo}mm)')
+        # A linha 1–4 é a única com as QUATRO células: são elas que definem as
+        # colunas do formulário. Com `table-layout: fixed` as quatro ficam iguais
+        # (159/4 = 39,75mm); sem ele o navegador as dimensiona pelo conteúdo e o
+        # formulário do modelo deixa de ser reproduzido — é o defeito que o
+        # `skill.md` manda não deixar acontecer.
+        if m['colunas']:
+            if len(m['colunas']) != 4:
+                problemas.append(f'a linha 1–4 devia ter quatro células: veio {len(m["colunas"])}')
+            for i, largura in enumerate(m['colunas'], 1):
+                if abs(largura - 39.75) > 0.6:
+                    problemas.append(f'a {i}ª coluna do formulário tem {largura}mm '
+                                     f'(as quatro iguais de 159mm dão 39,75mm)')
+
+        for rotulo in ROTULOS:
+            # O cabeçalho traz a instrução vermelha junto ("FOLHA DE REGISTRO DO
+            # DOCUMENTO (ver instruções no capítulo 7)"): a comparação é por
+            # começo de rótulo.
+            if not any(texto.startswith(rotulo) for texto in m['rotulos']):
+                problemas.append(f'faltou o rótulo do formulário: {rotulo}')
+        if m['paginas'] != str(m['total'] - 1):
+            problemas.append(f'o campo "nº de páginas" devia ser {m["total"] - 1} '
+                             f'(total sem contar esta folha): veio {m["paginas"]!r}')
+
+        # O interruptor do inspetor tira a folha (e o total cai com ela).
+        # Selecionar o bloco pré-textual na lista da esquerda; a aba Inspetor é
+        # a que mostra os campos dele.
+        pg.click('#lista-blocos li[data-id]:first-child')
+        pg.wait_for_selector('#inspetor input[data-key="temFolhaRegistro"]', state='attached', timeout=15000)
+        pg.evaluate("""() => {
+            const grupo = document.querySelector('#inspetor details[data-grupo="pretextual-paginas"]');
+            if (grupo) grupo.open = true;
+        }""")
+        pg.click('#inspetor input[data-key="temFolhaRegistro"]')
+        pg.wait_for_timeout(900)
+        desligada = pg.evaluate(MEDIR)
+        if desligada['temTabela']:
+            problemas.append('com o interruptor desligado a Folha de Registro continuou no documento')
+        if desligada['total'] != m['total'] - 1:
+            problemas.append(f'desligar a folha devia tirar UMA folha: {m["total"]} -> {desligada["total"]}')
+
+        navegador.close()
+
+    for evento in eventos:
+        problemas.append(f'evento inesperado na Folha de Registro: {evento}')
+    if not problemas:
+        caixa = m['caixa'] or {}
+        print(f'retrato-app.py: Folha de Registro OK — última folha (a {m["total"]}ª), caixa de '
+              f'{caixa.get("largura")}×{caixa.get("altura")}mm em ({caixa.get("esq")}, {caixa.get("topo")}), '
+              f'12 campos, nº de páginas {m["paginas"]}, sem fólio, fora do sumário, e o interruptor tira a folha.')
     return problemas
 
 
@@ -1607,15 +2053,23 @@ def main() -> int:
                     help='mede a folga e o centro do rótulo nos dois trilhos recolhidos')
     ap.add_argument('--conferir-leitura', action='store_true',
                     help='salta para a página 3, recarrega e exige o mesmo lugar na volta')
+    ap.add_argument('--conferir-chip', action='store_true',
+                    help='mede o número grande do chip de páginas e a largura por dígitos')
+    ap.add_argument('--conferir-espacos', action='store_true',
+                    help='mede os vãos dos títulos da composição acadêmica contra o modelo do ITA')
+    ap.add_argument('--conferir-registro', action='store_true',
+                    help='mede a Folha de Registro do Documento (última folha, sem fólio, fora do sumário)')
     args = ap.parse_args()
 
     if not (args.salvar or args.comparar or args.conferir_revista
             or args.conferir_mathlive or args.conferir_zoom or args.conferir_prancha
             or args.conferir_modelos or args.conferir_arvore or args.conferir_trilhos
-            or args.conferir_leitura):
+            or args.conferir_leitura or args.conferir_chip or args.conferir_espacos
+            or args.conferir_registro):
         ap.error('use --salvar, --comparar, --conferir-revista, --conferir-mathlive, '
                  '--conferir-zoom, --conferir-prancha, --conferir-modelos, --conferir-arvore, '
-                 '--conferir-trilhos e/ou --conferir-leitura')
+                 '--conferir-trilhos, --conferir-leitura, --conferir-chip, '
+                 '--conferir-espacos e/ou --conferir-registro')
 
     servidor = subir_servidor(args.porta)
     try:
@@ -1689,10 +2143,36 @@ def main() -> int:
                     print(f'  - {p}')
                 return 1
 
+        if args.conferir_chip:
+            problemas = conferir_chip_paginas(args.porta)
+            if problemas:
+                print('CHIP DE PÁGINAS REPROVADO:')
+                for p in problemas:
+                    print(f'  - {p}')
+                return 1
+
+        if args.conferir_espacos:
+            problemas = conferir_espacos(args.porta)
+            if problemas:
+                print('VÃOS DOS TÍTULOS REPROVADOS:')
+                for p in problemas:
+                    print(f'  - {p}')
+                return 1
+
+        if args.conferir_registro:
+            problemas = conferir_registro(args.porta)
+            if problemas:
+                print('FOLHA DE REGISTRO REPROVADA:')
+                for p in problemas:
+                    print(f'  - {p}')
+                return 1
+
         so_conferencia = (args.conferir_revista or args.conferir_mathlive
                           or args.conferir_zoom or args.conferir_prancha
                           or args.conferir_modelos or args.conferir_arvore
-                          or args.conferir_trilhos or args.conferir_leitura)
+                          or args.conferir_trilhos or args.conferir_leitura
+                          or args.conferir_chip or args.conferir_espacos
+                          or args.conferir_registro)
         retrato = None if so_conferencia and not (args.salvar or args.comparar) \
             else capturar(args.porta, interacoes=not args.sem_interacoes)
     finally:

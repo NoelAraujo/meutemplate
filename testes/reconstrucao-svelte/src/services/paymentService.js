@@ -1,5 +1,6 @@
-import { requisicaoJson } from './apiClient.js';
+import { LATENCIA, MENSAGEM } from '../constants.js';
 import { authService } from './authService.js';
+import { simularLatencia } from './latencia.js';
 
 /**
  * Serviço de pagamentos e assinaturas.
@@ -14,7 +15,7 @@ class PaymentService {
    */
   async iniciarCheckout(plano, metodo) {
     if (!authService.estaLogado()) {
-      throw new Error('Usuário não autenticado');
+      throw new Error(MENSAGEM.USUARIO_NAO_AUTENTICADO);
     }
 
     // return requisicaoJson('/api/pagamentos/checkout', {
@@ -22,7 +23,7 @@ class PaymentService {
     //   corpo: { plano, metodo }
     // });
 
-    await this.#latencia(400);
+    await simularLatencia(LATENCIA.PAGAMENTO);
     return { checkoutUrl: '#mock-checkout', plano, metodo, status: 'pendente' };
   }
 
@@ -36,14 +37,10 @@ class PaymentService {
     //   corpo: { plano }
     // });
 
-    await this.#latencia(300);
+    await simularLatencia(LATENCIA.CONFIRMACAO);
     const ativado = authService.ativarPlanoPro();
-    if (!ativado) throw new Error('Não foi possível ativar o plano');
+    if (!ativado) throw new Error(MENSAGEM.PLANO_NAO_ATIVADO);
     return { sucesso: true, plano };
-  }
-
-  #latencia(ms) {
-    return new Promise((resolve) => setTimeout(resolve, ms));
   }
 }
 

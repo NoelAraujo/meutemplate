@@ -155,23 +155,32 @@ export function textoDoPre(el) {
 // Estado <- DOM
 // ---------------------------------------------------------------------------
 
-/** Índice da ocorrência `k` de `~nota~` num texto marcado (para trocar a nota). */
+/** Troca a nota na ordem do campo, preservando sua sintaxe original. */
 export function trocarNota(marcado, indice, novoTexto) {
-  const re = /~([^~]*)~/g;
+  const re = /\\footnote\{|~([^~]+)~/g;
   let i = 0;
-  let ultimo = 0;
-  let saida = '';
-  let achou = false;
   let m;
   while ((m = re.exec(marcado)) !== null) {
+    const comando = m[0] === '\\footnote{';
+    const inicio = m.index + (comando ? m[0].length : 1);
+    let fim = re.lastIndex - 1;
+    if (comando) {
+      let profundidade = 1;
+      fim = inicio;
+      while (fim < marcado.length && profundidade > 0) {
+        if (marcado[fim] === '{') profundidade += 1;
+        else if (marcado[fim] === '}') profundidade -= 1;
+        if (profundidade > 0) fim += 1;
+      }
+      if (profundidade > 0) continue;
+      re.lastIndex = fim + 1;
+    }
     if (i === indice) {
-      saida += marcado.slice(ultimo, m.index) + `~${novoTexto}~`;
-      ultimo = m.index + m[0].length;
-      achou = true;
+      return marcado.slice(0, inicio) + novoTexto + marcado.slice(fim);
     }
     i += 1;
   }
-  return achou ? saida + marcado.slice(ultimo) : marcado;
+  return marcado;
 }
 
 // ---------------------------------------------------------------------------
@@ -244,10 +253,12 @@ export function restaurarCaret(paginas, p) {
     if (fim) range.setEnd(fim[0], fim[1]);
     else range.collapse(true);
   }
+  // Reaplique o foco antes da seleção: Chromium pode mover o caret para o
+  // início/fim do contenteditable quando ele recebe foco depois do range.
+  if (document.activeElement !== alvo) alvo.focus({ preventScroll: true });
   const sel = window.getSelection();
   sel.removeAllRanges();
   sel.addRange(range);
-  if (document.activeElement !== alvo) alvo.focus({ preventScroll: true });
   // O desenho trocou os nós: quem depende da seleção (a barra de formato)
   // precisa saber que ela foi recolocada nos nós novos.
   document.dispatchEvent(new Event('selectionchange'));

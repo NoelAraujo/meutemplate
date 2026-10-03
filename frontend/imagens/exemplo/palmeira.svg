@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="320" viewBox="0 0 640 320" role="img" aria-labelledby="titulo">
+<title id="titulo">Ilustração esquemática de uma palmeira</title>
+<rect width="640" height="320" rx="12" fill="#edf5e9"/>
+<ellipse cx="320" cy="288" rx="130" ry="16" fill="#c4d9b6"/>
+<path d="M299 285 Q313 196 311 93 L333 91 Q336 201 322 285Z" fill="#997348"/>
+<path d="M304 263L325 258 M307 239L327 234 M310 215L330 210 M312 191L332 186 M313 167L332 162 M313 143L332 138" stroke="#d9b480" stroke-width="5"/>
+<g fill="#3e7e46"><path d="M320 92Q206 9 114 113Q214 70 320 92Z"/><path d="M320 92Q200 80 145 193Q239 112 320 92Z"/><path d="M320 92Q276 4 216 21Q270 41 320 92Z"/><path d="M320 92Q418 5 532 112Q428 68 320 92Z"/><path d="M320 92Q449 90 488 192Q407 119 320 92Z"/><path d="M320 92Q357 8 419 24Q366 47 320 92Z"/></g>
+<g fill="#b88b36"><circle cx="315" cy="110" r="11"/><circle cx="333" cy="114" r="10"/><circle cx="302" cy="123" r="9"/></g>
+<g font-family="sans-serif" font-size="16" fill="#284535"><text x="45" y="48">Copa de folhas</text><text x="420" y="235">Estipe</text><text x="435" y="145">Frutos</text></g>
+<g stroke="#58785d" fill="none"><path d="M154 48L218 78"/><path d="M414 230L333 222"/><path d="M428 143L345 118"/></g>
+</svg>

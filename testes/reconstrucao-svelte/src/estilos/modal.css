@@ -1,0 +1,111 @@
+/* filepath: web/testes/reconstrucao-svelte/src/estilos/modal.css
+   Chrome compartilhado dos modais (backdrop, card, cabeçalho e campos).
+   Antes, cada um dos quatro modais repetia estas regras no próprio <style>;
+   agora há um dono. Os ajustes de tamanho são modificadores do card. */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(46, 43, 38, 0.45);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.modal-card {
+  background: var(--ui-painel);
+  border: 1px solid var(--ui-linha-forte);
+  border-radius: 8px;
+  padding: 24px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.18);
+}
+
+/* Modificadores de tamanho por modal — o que realmente difere entre eles. */
+.modal-card--auth { width: 440px; }
+.modal-card--projetos {
+  width: 490px;
+  padding: 22px;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+}
+.modal-card--conta { width: 480px; max-height: 84vh; overflow-y: auto; }
+.modal-card--checkout { width: 560px; max-height: 90vh; overflow-y: auto; }
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 16px;
+}
+
+.badge-editorial {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--mustard);
+  display: block;
+  margin-bottom: 3px;
+}
+
+.modal-titulo-box h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ui-texto);
+}
+
+.btn-fechar {
+  background: transparent;
+  border: none;
+  font-size: 20px;
+  cursor: pointer;
+  color: var(--ui-suave);
+  line-height: 1;
+}
+.btn-fechar:hover { color: var(--ui-texto); }
+
+.modal-sub {
+  font-size: 12px;
+  color: var(--ui-suave);
+  margin: 0 0 18px;
+  line-height: 1.45;
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ui-suave);
+}
+.campo input,
+.campo select {
+  padding: 8px 10px;
+  background: #ffffff;
+  border: 1px solid var(--ui-linha-forte);
+  border-radius: var(--ui-raio);
+  font-size: 13px;
+  color: var(--ui-texto);
+  font-family: inherit;
+}
+.campo input:focus,
+.campo select:focus {
+  border-color: var(--ui-acento);
+  outline: none;
+  box-shadow: 0 0 0 2px var(--ui-acento-fraco);
+}
+
+.alerta-erro {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: var(--ui-erro);
+  padding: 8px 12px;
+  border-radius: 4px;
+  font-size: 12px;
+}

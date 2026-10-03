@@ -529,9 +529,10 @@ html[data-revista="sim"] .papel[data-paridade="impar"] .grade > .coluna-texto { 
 .credito-programa .rotulo { font-weight: 700; font-style: italic; text-decoration: underline; }
 
 /* --- notas de rodapé (l.249-273) -----------------------------------------
-   Empurradas para o pé da página; régua mostarda de 0,35 da coluna; no
-   texto o marcador é mostarda em negrito; na nota o número veste o badge
-   circular de 8pt com indentação pendente (badge + 3pt). */
+   Empurradas para o pé da página; régua mostarda de 0,35 da coluna (a ABNT
+   manda 5 cm na composição acadêmica — ver `academico.css`); no texto o
+   marcador é mostarda em negrito; na nota o número veste o badge circular de
+   8pt com indentação pendente (badge + vão de 3pt). */
 .rodape {
   flex: 0 0 auto;
   margin-top: auto;              /* cola no pé da coluna */
@@ -547,7 +548,10 @@ html[data-revista="sim"] .papel[data-paridade="impar"] .grade > .coluna-texto { 
   background: var(--mustard);
 }
 .rodape .nota { margin-top: 4pt; padding-left: 11pt; text-indent: -11pt; }
-.rodape .badge { text-indent: 0; }
+/* O badge (8pt) mais este vão (3pt) dão os 11pt da indentação pendente: o texto
+   começa exatamente onde as linhas seguintes alinham e não encosta no círculo.
+   É o `\footerbadgegap` da classe (o `\hspace` do `\@makefntext`). */
+.rodape .badge { text-indent: 0; margin-right: 3pt; }
 
 /* Marcador no texto e badge do pé: o mesmo círculo mostarda de 8pt. */
 .badge {

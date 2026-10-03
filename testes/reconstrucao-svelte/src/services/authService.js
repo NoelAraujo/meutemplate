@@ -1,4 +1,5 @@
-import { CHAVE_LOCAL_STORAGE } from '../constants.js';
+import { CHAVE_LOCAL_STORAGE, ERRO_AUTH, LATENCIA, USUARIO } from '../constants.js';
+import { simularLatencia } from './latencia.js';
 
 /**
  * Serviço de autenticação.
@@ -27,48 +28,15 @@ class AuthService {
   }
 
   eAssinantePro() {
-    return this.#usuario?.plano === 'pro' && this.#usuario?.status === 'active';
+    return this.#usuario?.plano === USUARIO.PLANO_PRO && this.#usuario?.status === USUARIO.STATUS_ATIVO;
   }
 
-  async login(email, senha) {
-    if (!email || !senha) {
-      throw new Error('Preencha e-mail e senha.');
-    }
-
-    // Mock controlado: em produção substituir por requisição ao backend.
-    await this.#simularLatencia(300);
-
-    const usuario = {
-      id: 'usr_' + Math.random().toString(36).slice(2, 9),
-      email,
-      nome: email.split('@')[0],
-      plano: 'free',
-      status: 'active'
-    };
-
-    const token = 'mock-jwt-' + Math.random().toString(36).slice(2);
-    this.#definirSessao(token, usuario);
-    return usuario;
+  login(email, senha) {
+    return this.#autenticar(email, senha, null);
   }
 
-  async registrar(email, senha, nome) {
-    if (!email || !senha) {
-      throw new Error('Preencha e-mail e senha.');
-    }
-
-    await this.#simularLatencia(300);
-
-    const usuario = {
-      id: 'usr_' + Math.random().toString(36).slice(2, 9),
-      email,
-      nome: nome || email.split('@')[0],
-      plano: 'free',
-      status: 'active'
-    };
-
-    const token = 'mock-jwt-' + Math.random().toString(36).slice(2);
-    this.#definirSessao(token, usuario);
-    return usuario;
+  registrar(email, senha, nome) {
+    return this.#autenticar(email, senha, nome);
   }
 
   logout() {
@@ -76,19 +44,11 @@ class AuthService {
   }
 
   ativarPlanoPro() {
-    if (!this.#usuario) return false;
-    this.#usuario = { ...this.#usuario, plano: 'pro', status: 'active' };
-    this.#persistir();
-    this.#notificar();
-    return true;
+    return this.#atualizarUsuario({ plano: USUARIO.PLANO_PRO, status: USUARIO.STATUS_ATIVO });
   }
 
   atualizarNome(nome) {
-    if (!this.#usuario) return false;
-    this.#usuario = { ...this.#usuario, nome };
-    this.#persistir();
-    this.#notificar();
-    return true;
+    return this.#atualizarUsuario({ nome });
   }
 
   aoMudar(callback) {
@@ -96,6 +56,34 @@ class AuthService {
     return () => {
       this.#ouvintes = this.#ouvintes.filter((cb) => cb !== callback);
     };
+  }
+
+  /**
+   * Caminho único de login/cadastro: valida, simula a rede, cria a sessão mock.
+   * `nome` nulo usa a parte local do e-mail (comportamento do login).
+   */
+  async #autenticar(email, senha, nome) {
+    if (!email || !senha) {
+      throw new Error(ERRO_AUTH.CREDENCIAIS);
+    }
+    // Mock controlado: em produção substituir por requisição ao backend.
+    await simularLatencia(LATENCIA.AUTENTICAR);
+    this.#definirSessao('mock-jwt-' + Math.random().toString(36).slice(2), {
+      id: 'usr_' + Math.random().toString(36).slice(2, 9),
+      email,
+      nome: nome || email.split('@')[0],
+      plano: USUARIO.PLANO_FREE,
+      status: USUARIO.STATUS_ATIVO
+    });
+    return this.#usuario;
+  }
+
+  #atualizarUsuario(patch) {
+    if (!this.#usuario) return false;
+    this.#usuario = { ...this.#usuario, ...patch };
+    this.#persistir();
+    this.#notificar();
+    return true;
   }
 
   #definirSessao(token, usuario) {
@@ -125,13 +113,12 @@ class AuthService {
   #restaurarSessao() {
     const token = localStorage.getItem(CHAVE_LOCAL_STORAGE.TOKEN);
     const raw = localStorage.getItem(CHAVE_LOCAL_STORAGE.USUARIO);
-    if (token && raw) {
-      try {
-        this.#token = token;
-        this.#usuario = JSON.parse(raw);
-      } catch {
-        this.#limparSessao();
-      }
+    if (!token || !raw) return;
+    try {
+      this.#token = token;
+      this.#usuario = JSON.parse(raw);
+    } catch {
+      this.#limparSessao();
     }
   }
 
@@ -139,10 +126,6 @@ class AuthService {
     for (const cb of this.#ouvintes) {
       cb(this.#usuario);
     }
-  }
-
-  #simularLatencia(ms) {
-    return new Promise((resolve) => setTimeout(resolve, ms));
   }
 }
 

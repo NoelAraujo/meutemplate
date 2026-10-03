@@ -4,6 +4,7 @@ import { instalarDomFalso } from '../test-dom.mjs';
 instalarDomFalso();
 const {
   gerarPaginasPretextuaisIta, normalizarAutores, adicionarAutor, removerAutor,
+  paginaFolhaRegistroIta, atualizarPaginasReferenciadas, PAGINA_FOLHA_REGISTRO_ITA,
 } = await import('./pretextuais-ita.mjs');
 
 const bloco = (tipo, id, dados) => ({ tipo, id, dados });
@@ -264,4 +265,69 @@ test('nome legado com titulação continua intacto e sem prefixo automático', (
   const paginas = gerarPaginasPretextuaisIta({ blocks: [], dados: { orientador: 'Profa. Dra. Ana Silva' } });
   const rosto = paginas.find(p => p.id === 'rosto').paginaEspecial.html;
   assert.equal(rosto.split('Profa. Dra.').length - 1, 1);
+});
+
+test('Folha de Registro: os doze campos saem dos dados do trabalho e sem fólio', () => {
+  const dados = {
+    titulo: 'Palmeiras: estrutura e dados', autores: ['Ana Clara Oliveira', 'Lucas Pereira Santos'],
+    curso: 'Curso de Engenharia de Computação', ano: '2026',
+    orientador: 'Marina Costa', orientadorGenero: 'feminino', orientadorTitulacao: 'doutor',
+    coorientador: 'João Souza', palavrasChave: '1. Palmeiras. 2. Dados.', resumo: 'Resumo do trabalho.',
+  };
+  const pagina = paginaFolhaRegistroIta({ id: 'pre', dados });
+  assert.equal(pagina.id, PAGINA_FOLHA_REGISTRO_ITA);
+  assert.equal(pagina.titulo, 'Folha de Registro do Documento');
+  assert.equal(pagina.paginaEspecial.semFolio, true);
+  const html = pagina.paginaEspecial.html;
+  // Os rótulos do formulário oficial (2.Folha_de_registro_(TG).doc).
+  for (const rotulo of ['FOLHA DE REGISTRO DO DOCUMENTO', '1. CLASSIFICAÇÃO/TIPO', '2. DATA',
+    '3. REGISTRO N°', '4. N° DE PÁGINAS', '5. TÍTULO E SUBTÍTULO', '6. AUTOR(ES)',
+    '7. INSTITUIÇÃO(ÕES)/ÓRGÃO(S) INTERNO(S)/DIVISÃO(ÕES)', '8. PALAVRAS-CHAVE SUGERIDAS PELO AUTOR',
+    '9. PALAVRAS-CHAVE RESULTANTES DE INDEXAÇÃO', '10. APRESENTAÇÃO', '11. RESUMO',
+    '12. GRAU DE SIGILO']) {
+    assert.ok(html.includes(rotulo), `faltou o rótulo: ${rotulo}`);
+  }
+  // Os valores vêm dos dados, e a instituição e as opções são fixas do modelo.
+  for (const valor of ['Palmeiras: estrutura e dados', 'Ana Clara Oliveira', 'Lucas Pereira Santos',
+    'Engenharia de Computação', 'Marina Costa', 'João Souza', 'Resumo do trabalho.',
+    'Instituto Tecnológico de Aeronáutica - ITA', '( X ) OSTENSIVO', '( X ) Nacional',
+    'doc.pt@ita.br']) {
+    assert.ok(html.includes(valor), `faltou o valor: ${valor}`);
+  }
+  // A caixa é a do modelo: quatro colunas, cabeçalho e campos 5-12 em colspan=4.
+  assert.match(html, /table-layout|folha-registro/u);
+  assert.equal((html.match(/colspan="4"/gu) || []).length, 9);
+  // Orientadora vira "Profa. Dra." como nas outras folhas.
+  assert.ok(html.includes('Profa. Dra.'));
+});
+
+test('Folha de Registro: o interruptor do inspetor desliga a folha', () => {
+  assert.equal(paginaFolhaRegistroIta({ id: 'pre', dados: { temFolhaRegistro: false } }), null);
+  assert.ok(paginaFolhaRegistroIta({ id: 'pre', dados: {} }));
+});
+
+test('Folha de Registro: não entra no sumário', () => {
+  const paginas = gerarPaginasPretextuaisIta({
+    blocks: [bloco('capitulo', 'c1', { titulo: 'Introdução' })],
+    dados: { temFolhaRegistro: true },
+  });
+  const sumario = paginas.find((p) => p.id === 'sumario');
+  assert.doesNotMatch(sumario.html, /Folha de Registro/u);
+  assert.equal(paginas.some((p) => p.id === PAGINA_FOLHA_REGISTRO_ITA), false);
+});
+
+test('Folha de Registro: o campo 4 recebe o total sem contar a própria folha', () => {
+  const pagina = paginaFolhaRegistroIta({ id: 'pre', dados: {} });
+  pagina.numero = 12;
+  const paginas = [{ numero: 1 }, { numero: 11 }, { numero: 12, paginaEspecial: pagina.paginaEspecial }];
+  atualizarPaginasReferenciadas(paginas);
+  assert.match(pagina.paginaEspecial.html, /data-campo="paginasRegistro"[^>]*>2</u);
+  assert.doesNotMatch(pagina.paginaEspecial.html, /data-pretextual-pendente="true"[^>]*data-campo="paginasRegistro"/u);
+});
+
+test('Folha de Registro: valor já digitado não é sobrescrito pelo paginador', () => {
+  const pagina = paginaFolhaRegistroIta({ id: 'pre', dados: { paginasRegistro: '99' } });
+  pagina.numero = 3;
+  atualizarPaginasReferenciadas([{ numero: 1 }, { numero: 2 }, { numero: 3, paginaEspecial: pagina.paginaEspecial }]);
+  assert.match(pagina.paginaEspecial.html, /data-campo="paginasRegistro"[^>]*>99</u);
 });

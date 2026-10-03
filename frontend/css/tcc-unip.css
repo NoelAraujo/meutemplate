@@ -1,0 +1,239 @@
+/* TemplateTCC_Unip_Noel: article[12pt,a4paper,twoside] + configurações.tex.
+ * Ordem: artbook.css → academico.css → tcc-unip.css.
+ * Escopo: html[data-perfil-documento="tcc-unip"][data-composicao="uma-coluna"].
+ * Não carregar tg-ita.css como base institucional.
+ * Medidas em cm/mm são físicas. TeX pt = 1/72.27 in; CSS pt = 1/72 in.
+ * Os valores tipográficos abaixo convertem TeX pt por 72/72.27.
+ * Análise, limites e fontes: mockup-tcc/unip/SKILL.md e references/formatacao.md.
+ */
+html[data-perfil-documento="tcc-unip"] {
+  /* geometry: top=3cm, bottom=2cm, inner=3cm, outer=2cm (config l.46). */
+  --papel-w: 210mm;
+  --papel-h: 297mm;
+  --m-topo: 30mm;
+  --m-base: 20mm;
+  --m-lat: 30mm;
+  --mancha-w: 160mm;
+  --mancha-h: 247mm;
+  --gutter: 0mm;
+  --col-nota: 0mm;
+  --col-texto: 160mm;
+  --mancha-font: Arial, 'Liberation Sans', sans-serif;
+
+  /* article/size12.clo: normalsize 12/14.5, linespread{1.5} (l.6–8). */
+  --corpo: 11.9552pt;
+  --entrelinha: 21.6687pt;
+  --parskip: 0pt;
+  --capitulo: var(--corpo);
+  /* small: 10.95/13.6 em citacaodireta; footnotesize: 10/11. */
+  --pequeno: 10.9091pt;
+  --pequeno-ent: 13.5492pt;
+  --nota: 9.9626pt;
+  --nota-ent: 10.9589pt;
+  --unip-simples: 14.4458pt;
+  --unip-indent: 12.5mm;
+  --unip-float-gap: 7.9701pt;
+  /* Cabeçalho: 30mm - headsep 25pt - headheight 15pt (l.34–46).
+   * A posição da tinta depende da fonte; referência com Liberation Sans:
+   * baseline do fólio y=19.685mm, conforme ensaio em references/formatacao.md. */
+  --folio-topo: 15.9416mm;
+  --folio-largura: 160mm;
+  --folio-bleed: 0mm;
+  --fio: .5pt;
+  --ink: #000;
+  --mustard: #000;
+  --notegray: #000;
+  --rulegray: #000;
+}
+
+/* Espelhamento físico, independente da escolha de visualização lado a lado. */
+html[data-perfil-documento="tcc-unip"] .papel {
+  --unip-esquerda: 30mm;
+  --unip-direita: 20mm;
+  flex-shrink: 0;
+}
+html[data-perfil-documento="tcc-unip"] .papel[data-paridade="par"] {
+  --unip-esquerda: 20mm;
+  --unip-direita: 30mm;
+}
+html[data-perfil-documento="tcc-unip"] .mancha {
+  left: var(--unip-esquerda);
+  right: var(--unip-direita);
+  width: var(--mancha-w);
+}
+html[data-perfil-documento="tcc-unip"] .folio {
+  left: var(--unip-esquerda);
+  right: var(--unip-direita);
+  width: var(--mancha-w);
+  height: 14.94396pt;
+  font: var(--corpo)/var(--unip-simples) var(--mancha-font);
+  text-align: right;
+}
+html[data-perfil-documento="tcc-unip"] .folio .numero { text-align: inherit; }
+html[data-perfil-documento="tcc-unip"] .papel[data-paridade="par"] .folio { text-align: left; }
+html[data-perfil-documento="tcc-unip"] .folio .regua { display: none; }
+/* plain e empty ficam sem número; a decisão semântica vem do paginador. */
+html[data-perfil-documento="tcc-unip"] .papel:is([data-estilo-pagina="plain"], [data-estilo-pagina="empty"]) .folio {
+  display: none;
+}
+
+/* titlesec: section/subsection normalsize, bold, raggedright (l.81–94).
+ * Os blocos capitulo/secao do editor representam esses dois níveis.
+ * Os vãos do motor não são definidos por este CSS; ver a skill. */
+html[data-perfil-documento="tcc-unip"] :is(.capitulo, .secao) {
+  padding: 0;
+  border: 0;
+  font: 700 var(--corpo)/var(--entrelinha) var(--mancha-font);
+  color: #000;
+  text-align: left;
+  text-transform: none;
+}
+html[data-perfil-documento="tcc-unip"] .secao { margin: 0; }
+html[data-perfil-documento="tcc-unip"] :is(.capitulo, .secao) .num {
+  font: inherit;
+  color: inherit;
+}
+html[data-perfil-documento="tcc-unip"] :is(.capitulo, .secao) .tit {
+  margin-left: 1em;
+}
+html[data-perfil-documento="tcc-unip"] :is(.capitulo-referencias, .unip-titulo-sem-numero) {
+  text-align: center;
+}
+html[data-perfil-documento="tcc-unip"] :is(.capitulo-referencias, .unip-titulo-sem-numero) .tit {
+  margin-left: 0;
+}
+html[data-perfil-documento="tcc-unip"] .par { text-indent: var(--unip-indent); }
+html[data-perfil-documento="tcc-unip"] .par-literal { text-indent: 0; }
+
+/* citacaodireta: adjustwidth{4cm}{0cm}, spacing{1}, small (l.97–106).
+ * A primeira linha não ganha um segundo recuo no primeiro parágrafo da
+ * lista interna do adjustwidth. Parágrafos seguintes mantêm parindent. */
+html[data-perfil-documento="tcc-unip"] .citacao {
+  margin: 0 0 0 40mm;
+  padding: 0;
+  font: var(--pequeno)/var(--pequeno-ent) var(--mancha-font);
+  text-align: justify;
+  color: #000;
+}
+html[data-perfil-documento="tcc-unip"] .citacao .texto { text-indent: 0; }
+html[data-perfil-documento="tcc-unip"] .citacao .texto p { margin: 0; text-indent: 0; }
+html[data-perfil-documento="tcc-unip"] .citacao .texto p + p { text-indent: var(--unip-indent); }
+html[data-perfil-documento="tcc-unip"] .citacao .autor {
+  font: inherit;
+  text-decoration: none;
+  text-align: right;
+}
+
+/* caption: labelsep=endash (l.24–25); setspace torna floats simples.
+ * O template não fixa aqui posição, fonte menor ou negrito da legenda.
+ * Mantém-se a posição do HTML. CSS não muda rótulos ou contadores. */
+html[data-perfil-documento="tcc-unip"] .legenda {
+  font: var(--corpo)/var(--unip-simples) var(--mancha-font);
+  color: #000;
+  text-align: center;
+}
+html[data-perfil-documento="tcc-unip"] .legenda .rotulo {
+  font: inherit;
+  text-decoration: none;
+}
+html[data-perfil-documento="tcc-unip"] .legenda .texto {
+  display: inline;
+  margin: 0;
+}
+html[data-perfil-documento="tcc-unip"] .legenda .credito {
+  font: inherit;
+  color: inherit;
+}
+html[data-perfil-documento="tcc-unip"] .legenda .unip-fonte {
+  display: block;
+  text-align: left;
+}
+html[data-perfil-documento="tcc-unip"] .legenda.unip-legenda-multilinha { text-align: justify; }
+html[data-perfil-documento="tcc-unip"] .unip-float {
+  margin-block: var(--unip-float-gap);
+}
+
+/* Resumo sem indentação (l.114–119), sem tomar emprestadas posições ITA. */
+html[data-perfil-documento="tcc-unip"] .unip-resumo :is(p, .par) { text-indent: 0; }
+html[data-perfil-documento="tcc-unip"] .unip-resumo { margin-bottom: 1em; }
+
+/* tocloft: títulos normalsize/bold/centrados, entradas sem recuo (l.49–78).
+ * .unip-lista-numero recebe do modelo "Figura X." / "Tabela X." (l.139–147).
+ * Números, maiúsculas e texto dos títulos pertencem ao HTML, não a CSS. */
+html[data-perfil-documento="tcc-unip"] .unip-lista-titulo {
+  font: 700 var(--corpo)/var(--entrelinha) var(--mancha-font);
+  text-align: center;
+  margin: 0 0 1em;
+}
+html[data-perfil-documento="tcc-unip"] .unip-lista {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+html[data-perfil-documento="tcc-unip"] .unip-lista li {
+  display: flex;
+  align-items: baseline;
+  gap: .25em;
+  margin: 0;
+  padding: 0;
+  text-indent: 0;
+}
+html[data-perfil-documento="tcc-unip"] .unip-lista-numero { flex: 0 0 5em; }
+html[data-perfil-documento="tcc-unip"] .unip-lista-texto { min-width: 0; }
+html[data-perfil-documento="tcc-unip"] .unip-pontilhado {
+  flex: 1 0 4mm;
+  border-bottom: 1px dotted currentColor;
+  transform: translateY(-.15em);
+}
+html[data-perfil-documento="tcc-unip"] .unip-lista-pagina { flex: 0 0 auto; }
+
+/* Mesmo HTML acadêmico para equações; números usam a fonte institucional. */
+html[data-perfil-documento="tcc-unip"] .mat-num {
+  font-family: var(--mancha-font);
+  color: #000;
+}
+
+/* Defaults de article/size12.clo: footnotesize 10/11 pt, filete com 40%
+ * da coluna, skip\footins natural 10.8 pt. Sem badge editorial Artbook. */
+html[data-perfil-documento="tcc-unip"] .rodape {
+  padding-top: 10.7597pt;
+  font: var(--nota)/var(--nota-ent) var(--mancha-font);
+}
+html[data-perfil-documento="tcc-unip"] .rodape .regua {
+  width: 40%;
+  height: .3985pt;
+  background: #000;
+}
+html[data-perfil-documento="tcc-unip"] .rodape .nota {
+  padding-left: 1.8em;
+  text-indent: -1.8em;
+}
+html[data-perfil-documento="tcc-unip"] .rodape .badge {
+  width: 1.8em;
+  height: auto;
+  border-radius: 0;
+  background: transparent;
+  color: #000;
+  font-size: .8em;
+  line-height: 0;
+  font-weight: 400;
+  text-align: right;
+  padding-right: .2em;
+  vertical-align: super;
+}
+html[data-perfil-documento="tcc-unip"] .fnmark {
+  font-weight: 400;
+  color: #000;
+}
+
+@media print {
+  html[data-perfil-documento="tcc-unip"] .paginas .papel {
+    width: 210mm;
+    height: 297mm;
+    margin: 0;
+    box-shadow: none;
+    break-inside: avoid;
+    break-after: page;
+  }
+  html[data-perfil-documento="tcc-unip"] .paginas .papel:last-child { break-after: auto; }
+}

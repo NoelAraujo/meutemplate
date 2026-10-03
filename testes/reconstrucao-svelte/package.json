@@ -4,10 +4,11 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "node dev-com-colaboracao.mjs dev",
     "build": "vite build",
     "test": "python3 testes-isolados.py",
-    "preview": "vite preview"
+    "test:collab": "npm run build && python3 ../../testes/cola-navegador.py --somente-editor --svelte-dist dist",
+    "preview": "node dev-com-colaboracao.mjs preview"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^4.0.0",

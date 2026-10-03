@@ -28,6 +28,15 @@ WEB = AQUI.parent.parent
 PORTA_BACKEND = 8780
 PORTA_PREVIEW = 5212
 PREFIXO = 'e2e-svelte'
+# IDs criados (ou renomeados) por ESTA execução. A limpeza apaga só estes: o
+# protótipo compartilha a pasta `projetos/` com o editor real, então varrer por
+# prefixo poderia remover trabalho de terceiros.
+IDS_DESTA_EXECUCAO = set()
+
+
+def registrar_id(id_projeto):
+    if id_projeto:
+        IDS_DESTA_EXECUCAO.add(id_projeto)
 
 
 def env_real():
@@ -89,18 +98,22 @@ def iniciar_preview():
 
 
 def limpar_projetos_e2e():
-    """Remove do disco todos os projetos criados pela suíte (prefixo e2e-svelte-)."""
+    """Remove do disco apenas os projetos criados por esta execução.
+
+    A lista de IDs é preenchida conforme a suíte cria/renomeia projetos; se ela
+    estiver vazia (ex.: falha antes do primeiro cenário), nada é apagado.
+    """
+    if not IDS_DESTA_EXECUCAO:
+        return
     try:
-        with urllib.request.urlopen(
-            f'http://127.0.0.1:{PORTA_BACKEND}/api/projetos', timeout=5
-        ) as r:
-            projetos = json.loads(r.read())['projetos']
-        for p in projetos:
-            if p['id'].startswith('e2e-'):
-                req = urllib.request.Request(
-                    f"http://127.0.0.1:{PORTA_BACKEND}/api/projetos/{p['id']}",
-                    method='DELETE')
+        for id_projeto in IDS_DESTA_EXECUCAO:
+            req = urllib.request.Request(
+                f"http://127.0.0.1:{PORTA_BACKEND}/api/projetos/{id_projeto}",
+                method='DELETE')
+            try:
                 urllib.request.urlopen(req, timeout=5)
+            except Exception:
+                pass  # já excluído pelo cenário S10
     except Exception:
         pass
 
@@ -121,6 +134,7 @@ def rodar_cenarios(page):
     resultados = []
 
     def avaliar(rotulo, corpo_js, checar):
+        r = None
         try:
             r = page.evaluate(f"async () => {{ const T = window.__testeSvelte; {corpo_js} }}")
             passou = bool(checar(r))
@@ -130,6 +144,7 @@ def rodar_cenarios(page):
             screenshot_em_falha(page, rotulo[:20].replace(' ', '_'))
             passou = False
         resultados.append((rotulo, passou))
+        return r
 
     # -- S1: proxy /api → backend real -------------------------------------
     avaliar(
@@ -144,7 +159,7 @@ def rodar_cenarios(page):
         lambda r: isinstance(r, list))
 
     # -- S3: criar projeto (POST ?nome= com corpo NDJSON) -------------------
-    avaliar(
+    criado = avaliar(
         "S3: criar() grava projeto no disco",
         f"""
         const motor = await T.obterMotor();
@@ -157,6 +172,7 @@ def rodar_cenarios(page):
         """,
         lambda r: isinstance(r.get('id'), str) and r['id'].startswith(PREFIXO)
         and bool(r.get('revisao')))
+    registrar_id(criado.get('id') if isinstance(criado, dict) else None)
 
     # -- S4: carregar (GET → NDJSON + ETag) ---------------------------------
     avaliar(
@@ -196,7 +212,7 @@ def rodar_cenarios(page):
         lambda r: r.get('salvo') == r.get('novoValor'))
 
     # -- S7: renomear -------------------------------------------------------
-    avaliar(
+    renomeado = avaliar(
         "S7: renomear() muda o id do projeto",
         f"""
         const r = await T.projetoService.renomear(T.docStore.projetoAtivoId, {nome_renomeado!r});
@@ -205,6 +221,8 @@ def rodar_cenarios(page):
         return {{ novo: r, presente: lista.map(p => p.id) }};
         """,
         lambda r: r.get('novo', {}).get('id') and r['novo']['id'] in r.get('presente', []))
+    if isinstance(renomeado, dict):
+        registrar_id(renomeado.get('novo', {}).get('id'))
 
     # -- S8: exportar .tex / .bib / .zip reais -------------------------------
     avaliar(

@@ -127,6 +127,10 @@ export function insertBlockAt(indiceOuParams, tipoArg, dadosArg, colunaArg) {
   if (!semHistorico) checkpoint();
   const id = novoIdBloco();
   const bloco = { id, tipo, dados: dados || {} };
+  if (tipo === TIPO_BLOCO.REFERENCIA && !bloco.dados.bibtex && !bloco.dados.titulo) {
+    bloco.dados.chave ||= id;
+    bloco.dados.modoReferencia ||= 'livro';
+  }
   if (coluna) bloco.coluna = coluna;
   const posicao = Math.max(0, Math.min(doc.blocks.length, Math.trunc(indice) || 0));
   doc.blocks.splice(posicao, 0, bloco);

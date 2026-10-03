@@ -1,6 +1,6 @@
 // filepath: web/src/blocks/registry/paleta.js
 
-export const ordemDaPaleta = ['capitulo', 'secao', 'paragrafo', 'lista', 'codigo', 'equacao',
+export const ordemDaPaleta = ['capitulo', 'secao', 'subsecao', 'subsubsecao', 'paragrafo', 'lista', 'codigo', 'equacao',
   'tabela', 'figura', 'prancha', 'nota-lateral', 'citacao', 'referencia'];
 
 /**

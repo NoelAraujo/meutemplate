@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { appendFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 
@@ -18,8 +19,31 @@ const proxyApi = {
   }
 };
 
+// O runtime Vanilla guarda nós e handlers globais durante toda a página.
+// HMR do shell os troca sem executar novamente os imports já em cache.
+function recarregarEditorHibrido() {
+  const frontend = fileURLToPath(new URL('../../frontend/', import.meta.url));
+  const shell = fileURLToPath(new URL('./src/', import.meta.url));
+  return {
+    name: 'recarregar-editor-hibrido',
+    enforce: 'pre',
+    configureServer(server) {
+      // Só metadados de inserção; permite investigar a aba real do usuário.
+      server.ws.on('artbook:insercao', (registro) => {
+        if (registro?.area !== 'insercao') return;
+        appendFileSync('/tmp/artbook-insercao-5200.jsonl', JSON.stringify(registro) + '\n');
+      });
+    },
+    handleHotUpdate({ file, server }) {
+      if (!(file.startsWith(shell) || file.startsWith(frontend)) || !/\.(?:svelte|html|m?js)$/.test(file)) return;
+      server.ws.send({ type: 'full-reload' });
+      return [];
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [svelte()],
+  plugins: [recarregarEditorHibrido(), svelte()],
   server: {
     port: 5200,
     host: '127.0.0.1',

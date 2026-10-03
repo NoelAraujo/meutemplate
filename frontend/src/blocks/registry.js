@@ -28,7 +28,7 @@
 // ============================================================================
 
 import { capitulo } from './registry/blocos/capitulo.js';
-import { secao } from './registry/blocos/secao.js';
+import { secao, subsecao, subsubsecao } from './registry/blocos/secao.js';
 import { paragrafo } from './registry/blocos/paragrafo.js';
 import { lista } from './registry/blocos/lista.js';
 import { notaLateral } from './registry/blocos/nota-lateral.js';
@@ -50,6 +50,8 @@ export { ordemDaPaleta, CATEGORIAS } from './registry/paleta.js';
 export const blocks = {
   capitulo,
   secao,
+  subsecao,
+  subsubsecao,
   paragrafo,
   lista,
   'nota-lateral': notaLateral,

@@ -1,29 +1,20 @@
 <script>
+  import Modal from './Modal.svelte';
+  import QrSimulado from './QrSimulado.svelte';
   import { authStore } from '../stores/authStore.svelte.js';
   import { paymentService } from '../services/paymentService.js';
-  import { PLANO, METODO_PAGAMENTO } from '../constants.js';
+  import { ETAPA_CHECKOUT, LATENCIA, METODO_PAGAMENTO, PLANO } from '../constants.js';
 
   let { aberto = false, onFechar, onPrecisaLogin } = $props();
 
-  let planoSelecionado = $state(PLANO.TCC_PASS);
-  let metodoPagamento = $state(METODO_PAGAMENTO.PIX);
-  let etapa = $state('planos');
-  let erro = $state('');
+  const TITULOS = {
+    [ETAPA_CHECKOUT.PLANOS]: 'Assinatura & Recursos Pro',
+    [ETAPA_CHECKOUT.PAGAMENTO]: 'Pagamento',
+    [ETAPA_CHECKOUT.SUCESSO]: 'Pagamento Confirmado',
+    [ETAPA_CHECKOUT.ERRO]: 'Falha no Pagamento'
+  };
 
-  // Campos do mockup de pagamento
-  let titular = $state('');
-  let numeroCartao = $state('');
-  let validade = $state('');
-  let cvv = $state('');
-  let cpf = $state('');
-  let parcelas = $state('1');
-  let aceitouTermos = $state(false);
-  let codigoPix = $state('');
-
-  let processando = $state(false);
-  let comprovante = $state(null);
-
-  const planos = {
+  const PLANOS = {
     [PLANO.TCC_PASS]: {
       nome: 'TCC Pass',
       descricao: '6 meses · ideal para o semestre letivo',
@@ -40,20 +31,46 @@
     }
   };
 
-  function abrirLogin() {
-    onPrecisaLogin();
-  }
+  const PARCELAS = [1, 2, 3];
+  const MIN_DIGITOS_CARTAO = 14;
+  const MIN_DIGITOS_CPF = 11;
+  const MIN_DIGITOS_CVV = 3;
+
+  let planoSelecionado = $state(PLANO.TCC_PASS);
+  let metodoPagamento = $state(METODO_PAGAMENTO.PIX);
+  let etapa = $state(ETAPA_CHECKOUT.PLANOS);
+  let erro = $state('');
+
+  // Campos do mockup de pagamento
+  let titular = $state('');
+  let numeroCartao = $state('');
+  let validade = $state('');
+  let cvv = $state('');
+  let cpf = $state('');
+  let parcelas = $state('1');
+  let aceitouTermos = $state(false);
+  let codigoPix = $state('');
+
+  let processando = $state(false);
+  let comprovante = $state(null);
+
+  const planoAtual = $derived(PLANOS[planoSelecionado]);
 
   function irParaPagamento() {
-    etapa = 'pagamento';
+    etapa = ETAPA_CHECKOUT.PAGAMENTO;
     erro = '';
     gerarCodigoPix();
   }
 
   function voltarParaPlanos() {
-    etapa = 'planos';
+    etapa = ETAPA_CHECKOUT.PLANOS;
     erro = '';
     comprovante = null;
+  }
+
+  function cancelar() {
+    onFechar();
+    setTimeout(voltarParaPlanos, LATENCIA.ANIMACAO_MODAL);
   }
 
   function gerarCodigoPix() {
@@ -68,17 +85,18 @@
     return valor.replace(/\D/g, '').replace(/(\d{2})(\d{0,2})/, '$1/$2').slice(0, 5);
   }
 
-  function podePagar() {
-    if (!aceitouTermos) return false;
-    if (metodoPagamento === METODO_PAGAMENTO.CARTAO) {
-      return titular.trim() && numeroCartao.replace(/\D/g, '').length >= 14 && validade.length === 5 && cvv.length >= 3 && cpf.length >= 11;
-    }
-    return true;
+  function cartaoPreenchido() {
+    return titular.trim() !== ''
+      && numeroCartao.replace(/\D/g, '').length >= MIN_DIGITOS_CARTAO
+      && validade.length === 5
+      && cvv.length >= MIN_DIGITOS_CVV
+      && cpf.length >= MIN_DIGITOS_CPF;
   }
 
-  function cancelar() {
-    onFechar();
-    setTimeout(() => { etapa = 'planos'; comprovante = null; erro = ''; }, 300);
+  function podePagar() {
+    if (!aceitouTermos) return false;
+    if (metodoPagamento === METODO_PAGAMENTO.CARTAO) return cartaoPreenchido();
+    return true;
   }
 
   async function concluirPagamento() {
@@ -86,7 +104,6 @@
       onPrecisaLogin();
       return;
     }
-
     if (!podePagar()) {
       erro = 'Preencha todos os campos e aceite os termos para continuar.';
       return;
@@ -98,286 +115,199 @@
       await paymentService.iniciarCheckout(planoSelecionado, metodoPagamento);
       await paymentService.confirmarPagamento(planoSelecionado);
       authStore.ativarPro();
-      comprovante = {
-        plano: planos[planoSelecionado],
-        metodo: metodoPagamento,
-        transacao: 'TXN-' + Math.random().toString(36).slice(2, 10).toUpperCase(),
-        email: authStore.usuario.email,
-        data: new Date().toLocaleString('pt-BR'),
-        parcelas: metodoPagamento === METODO_PAGAMENTO.CARTAO ? parcelas : null
-      };
-      etapa = 'sucesso';
+      comprovante = montarComprovante();
+      etapa = ETAPA_CHECKOUT.SUCESSO;
     } catch (err) {
       erro = err.message || 'Não foi possível processar o pagamento. Tente novamente.';
-      etapa = 'erro';
+      etapa = ETAPA_CHECKOUT.ERRO;
     } finally {
       processando = false;
     }
   }
+
+  function montarComprovante() {
+    return {
+      plano: planoAtual,
+      metodo: metodoPagamento,
+      transacao: 'TXN-' + Math.random().toString(36).slice(2, 10).toUpperCase(),
+      email: authStore.usuario.email,
+      data: new Date().toLocaleString('pt-BR'),
+      parcelas: metodoPagamento === METODO_PAGAMENTO.CARTAO ? parcelas : null
+    };
+  }
 </script>
 
-{#if aberto}
-  <div class="modal-backdrop" onclick={cancelar} role="presentation">
-    <div
-      class="modal-card"
-      onclick={(e) => e.stopPropagation()}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="titulo-checkout"
-      tabindex="-1"
-      onkeydown={(e) => e.key === 'Escape' && cancelar()}
-    >
-      <div class="modal-header">
-        <div class="modal-titulo-box">
-          <span class="badge-editorial">CONVENIÊNCIA DE SERVIDOR</span>
-          <h3 id="titulo-checkout">
-            {#if etapa === 'planos'}Assinatura & Recursos Pro{/if}
-            {#if etapa === 'pagamento'}Pagamento{/if}
-            {#if etapa === 'sucesso'}Pagamento Confirmado{/if}
-            {#if etapa === 'erro'}Falha no Pagamento{/if}
-          </h3>
-        </div>
-        <button type="button" class="btn-fechar" onclick={cancelar}>×</button>
+<Modal
+  {aberto}
+  {onFechar}
+  classes="modal-card--checkout"
+  etiqueta="CONVENIÊNCIA DE SERVIDOR"
+  titulo={TITULOS[etapa]}
+  tituloId="titulo-checkout"
+>
+  {#if etapa === ETAPA_CHECKOUT.PLANOS}
+    <p class="modal-sub">
+      Recursos Pro são conveniências de servidor: compilação remota, backup na nuvem e ficha catalográfica oficial.
+      Edição, exportação local e voz P2P permanecem gratuitos.
+    </p>
+
+    {#if !authStore.isLogado}
+      <div class="aviso-login">
+        <span>ℹ️ Identificação necessária para emissão de licença e nota fiscal.</span>
+        <button type="button" class="btn-aviso-login" onclick={onPrecisaLogin}>Entrar / Cadastrar</button>
       </div>
+    {/if}
 
-      {#if etapa === 'planos'}
-        <p class="modal-sub">
-          Recursos Pro são conveniências de servidor: compilação remota, backup na nuvem e ficha catalográfica oficial.
-          Edição, exportação local e voz P2P permanecem gratuitos.
-        </p>
-
-        {#if !authStore.isLogado}
-          <div class="aviso-login">
-            <span>ℹ️ Identificação necessária para emissão de licença e nota fiscal.</span>
-            <button type="button" class="btn-aviso-login" onclick={abrirLogin}>Entrar / Cadastrar</button>
-          </div>
-        {/if}
-
-        <div class="planos-grid">
-          {#each Object.entries(planos) as [id, plano] (id)}
-            <button
-              type="button"
-              class="plano-card"
-              class:selecionado={planoSelecionado === id}
-              class:destaque={plano.destaque}
-              onclick={() => planoSelecionado = id}
-              aria-pressed={planoSelecionado === id}
-            >
-              {#if plano.destaque}<span class="plano-badge">Mais Escolhido</span>{/if}
-              <h4>{plano.nome}</h4>
-              <div class="preco">R$ {plano.preco} <span>/ {plano.periodo}</span></div>
-              <p class="plano-descricao">{plano.descricao}</p>
-              <ul>
-                <li>✓ Compilação TeX Live remota</li>
-                <li>✓ Backup na nuvem multi-device</li>
-                <li>✓ Ficha catalográfica oficial ABNT</li>
-              </ul>
-            </button>
-          {/each}
-        </div>
-
-        <div class="checkout-footer">
-          <button type="button" class="btn-checkout" data-testid="continuar-planos" onclick={irParaPagamento}>
-            Continuar com {planos[planoSelecionado].nome}
-          </button>
-        </div>
-      {/if}
-
-      {#if etapa === 'pagamento'}
-        <div class="resumo-pedido">
-          <h4>Resumo do pedido</h4>
-          <div class="resumo-linha">
-            <span>{planos[planoSelecionado].nome}</span>
-            <strong>R$ {planos[planoSelecionado].preco.toFixed(2)}</strong>
-          </div>
-          <div class="resumo-linha">
-            <span>Recorrência</span>
-            <span>{planos[planoSelecionado].periodo}</span>
-          </div>
-        </div>
-
-        <div class="metodos-pagamento">
-          <span class="metodo-label">Forma de pagamento</span>
-          <div class="opcoes-pagamento">
-            <button
-              type="button"
-              class:ativo={metodoPagamento === METODO_PAGAMENTO.PIX}
-              onclick={() => { metodoPagamento = METODO_PAGAMENTO.PIX; gerarCodigoPix(); }}
-              aria-pressed={metodoPagamento === METODO_PAGAMENTO.PIX}
-            >⚡ Pix</button>
-            <button
-              type="button"
-              class:ativo={metodoPagamento === METODO_PAGAMENTO.CARTAO}
-              onclick={() => metodoPagamento = METODO_PAGAMENTO.CARTAO}
-              aria-pressed={metodoPagamento === METODO_PAGAMENTO.CARTAO}
-            >💳 Cartão</button>
-          </div>
-        </div>
-
-        {#if metodoPagamento === METODO_PAGAMENTO.PIX}
-          <div class="pagamento-pix">
-            <div class="qr-placeholder" aria-hidden="true">
-              <svg viewBox="0 0 100 100" width="120" height="120">
-                <rect width="100" height="100" fill="#fff"/>
-                <rect x="10" y="10" width="25" height="25" fill="#2e2b26"/>
-                <rect x="65" y="10" width="25" height="25" fill="#2e2b26"/>
-                <rect x="10" y="65" width="25" height="25" fill="#2e2b26"/>
-                <rect x="18" y="18" width="9" height="9" fill="#fff"/>
-                <rect x="73" y="18" width="9" height="9" fill="#fff"/>
-                <rect x="18" y="73" width="9" height="9" fill="#fff"/>
-                <rect x="40" y="18" width="5" height="5" fill="#2e2b26"/>
-                <rect x="50" y="28" width="5" height="5" fill="#2e2b26"/>
-                <rect x="40" y="38" width="5" height="5" fill="#2e2b26"/>
-                <rect x="55" y="48" width="5" height="5" fill="#2e2b26"/>
-                <rect x="40" y="58" width="5" height="5" fill="#2e2b26"/>
-                <rect x="65" y="65" width="20" height="5" fill="#2e2b26"/>
-                <rect x="65" y="75" width="15" height="5" fill="#2e2b26"/>
-                <rect x="80" y="75" width="5" height="10" fill="#2e2b26"/>
-              </svg>
-              <span class="qr-legenda">QR Code simulado para teste</span>
-            </div>
-            <label class="campo">
-              <span>Código Pix copia-e-cola</span>
-              <input type="text" readonly value={codigoPix} />
-            </label>
-          </div>
-        {:else}
-          <div class="formulario-cartao">
-            <label class="campo">
-              <span>Nome no cartão</span>
-              <input type="text" bind:value={titular} placeholder="Como aparece no cartão" />
-            </label>
-            <label class="campo">
-              <span>Número do cartão</span>
-              <input type="text" value={numeroCartao} oninput={(e) => numeroCartao = formatarCartao(e.target.value)} placeholder="0000 0000 0000 0000" />
-            </label>
-            <div class="form-linha">
-              <label class="campo metade">
-                <span>Validade</span>
-                <input type="text" value={validade} oninput={(e) => validade = formatarValidade(e.target.value)} placeholder="MM/AA" maxlength="5" />
-              </label>
-              <label class="campo metade">
-                <span>CVV</span>
-                <input type="text" bind:value={cvv} placeholder="123" maxlength="4" />
-              </label>
-            </div>
-            <label class="campo">
-              <span>CPF/CNPJ do titular</span>
-              <input type="text" bind:value={cpf} placeholder="000.000.000-00" maxlength="18" />
-            </label>
-            <label class="campo">
-              <span>Parcelas</span>
-              <select bind:value={parcelas}>
-                <option value="1">1x de R$ {planos[planoSelecionado].preco.toFixed(2)} sem juros</option>
-                <option value="2">2x de R$ {(planos[planoSelecionado].preco / 2).toFixed(2)} sem juros</option>
-                <option value="3">3x de R$ {(planos[planoSelecionado].preco / 3).toFixed(2)} sem juros</option>
-              </select>
-            </label>
-          </div>
-        {/if}
-
-        {#if erro}
-          <div class="alerta-erro" role="alert">{erro}</div>
-        {/if}
-
-        <label class="termos">
-          <input type="checkbox" bind:checked={aceitouTermos} data-testid="termos" />
-          <span>Li e aceito os <button type="button" class="link-termos" onclick={(e) => e.preventDefault()}>termos de uso</button> e a <button type="button" class="link-termos" onclick={(e) => e.preventDefault()}>política de privacidade</button>. Cobrança simulada neste protótipo.</span>
-        </label>
-
-        <div class="botoes-pagamento">
-          <button type="button" class="btn-voltar" onclick={voltarParaPlanos}>Voltar aos planos</button>
-          <button type="button" class="btn-checkout" data-testid="pagar-agora" disabled={processando || !podePagar()} onclick={concluirPagamento}>
-            {#if processando}Processando…{:else}Pagar agora{/if}
-          </button>
-        </div>
-      {/if}
-
-      {#if etapa === 'sucesso' && comprovante}
-        <div class="sucesso-box">
-          <div class="icone-sucesso">🎉</div>
-          <h4>Assinatura ativada!</h4>
-          <p>O plano <strong>{comprovante.plano.nome}</strong> foi ativado para <strong>{comprovante.email}</strong>.</p>
-          <div class="comprovante">
-            <div class="comp-linha"><span>Transação</span><strong>{comprovante.transacao}</strong></div>
-            <div class="comp-linha"><span>Forma</span><strong>{comprovante.metodo.toUpperCase()}</strong></div>
-            {#if comprovante.parcelas}<div class="comp-linha"><span>Parcelas</span><strong>{comprovante.parcelas}x</strong></div>{/if}
-            <div class="comp-linha"><span>Data</span><strong>{comprovante.data}</strong></div>
-          </div>
-          <button type="button" class="btn-checkout" onclick={cancelar}>Começar a usar o Pro</button>
-        </div>
-      {/if}
-
-      {#if etapa === 'erro'}
-        <div class="erro-box">
-          <div class="icone-erro">⚠️</div>
-          <h4>Pagamento não aprovado</h4>
-          <p>{erro}</p>
-          <div class="botoes-pagamento">
-            <button type="button" class="btn-voltar" onclick={voltarParaPlanos}>Trocar plano</button>
-            <button type="button" class="btn-checkout" onclick={() => { etapa = 'pagamento'; erro = ''; }}>Tentar novamente</button>
-          </div>
-        </div>
-      {/if}
+    <div class="planos-grid">
+      {#each Object.entries(PLANOS) as [id, plano] (id)}
+        <button
+          type="button"
+          class="plano-card"
+          class:selecionado={planoSelecionado === id}
+          class:destaque={plano.destaque}
+          onclick={() => planoSelecionado = id}
+          aria-pressed={planoSelecionado === id}
+        >
+          {#if plano.destaque}<span class="plano-badge">Mais Escolhido</span>{/if}
+          <h4>{plano.nome}</h4>
+          <div class="preco">R$ {plano.preco} <span>/ {plano.periodo}</span></div>
+          <p class="plano-descricao">{plano.descricao}</p>
+          <ul>
+            <li>✓ Compilação TeX Live remota</li>
+            <li>✓ Backup na nuvem multi-device</li>
+            <li>✓ Ficha catalográfica oficial ABNT</li>
+          </ul>
+        </button>
+      {/each}
     </div>
-  </div>
-{/if}
+
+    <div class="checkout-footer">
+      <button type="button" class="btn-checkout" data-testid="continuar-planos" onclick={irParaPagamento}>
+        Continuar com {planoAtual.nome}
+      </button>
+    </div>
+  {/if}
+
+  {#if etapa === ETAPA_CHECKOUT.PAGAMENTO}
+    <div class="resumo-pedido">
+      <h4>Resumo do pedido</h4>
+      <div class="resumo-linha">
+        <span>{planoAtual.nome}</span>
+        <strong>R$ {planoAtual.preco.toFixed(2)}</strong>
+      </div>
+      <div class="resumo-linha">
+        <span>Recorrência</span>
+        <span>{planoAtual.periodo}</span>
+      </div>
+    </div>
+
+    <div class="metodos-pagamento">
+      <span class="metodo-label">Forma de pagamento</span>
+      <div class="opcoes-pagamento">
+        <button
+          type="button"
+          class:ativo={metodoPagamento === METODO_PAGAMENTO.PIX}
+          onclick={() => { metodoPagamento = METODO_PAGAMENTO.PIX; gerarCodigoPix(); }}
+          aria-pressed={metodoPagamento === METODO_PAGAMENTO.PIX}
+        >⚡ Pix</button>
+        <button
+          type="button"
+          class:ativo={metodoPagamento === METODO_PAGAMENTO.CARTAO}
+          onclick={() => metodoPagamento = METODO_PAGAMENTO.CARTAO}
+          aria-pressed={metodoPagamento === METODO_PAGAMENTO.CARTAO}
+        >💳 Cartão</button>
+      </div>
+    </div>
+
+    {#if metodoPagamento === METODO_PAGAMENTO.PIX}
+      <div class="pagamento-pix">
+        <QrSimulado />
+        <label class="campo">
+          <span>Código Pix copia-e-cola</span>
+          <input type="text" readonly value={codigoPix} />
+        </label>
+      </div>
+    {:else}
+      <div class="formulario-cartao">
+        <label class="campo">
+          <span>Nome no cartão</span>
+          <input type="text" bind:value={titular} placeholder="Como aparece no cartão" />
+        </label>
+        <label class="campo">
+          <span>Número do cartão</span>
+          <input type="text" value={numeroCartao} oninput={(e) => numeroCartao = formatarCartao(e.target.value)} placeholder="0000 0000 0000 0000" />
+        </label>
+        <div class="form-linha">
+          <label class="campo metade">
+            <span>Validade</span>
+            <input type="text" value={validade} oninput={(e) => validade = formatarValidade(e.target.value)} placeholder="MM/AA" maxlength="5" />
+          </label>
+          <label class="campo metade">
+            <span>CVV</span>
+            <input type="text" bind:value={cvv} placeholder="123" maxlength="4" />
+          </label>
+        </div>
+        <label class="campo">
+          <span>CPF/CNPJ do titular</span>
+          <input type="text" bind:value={cpf} placeholder="000.000.000-00" maxlength="18" />
+        </label>
+        <label class="campo">
+          <span>Parcelas</span>
+          <select bind:value={parcelas}>
+            {#each PARCELAS as n (n)}
+              <option value={String(n)}>{n}x de R$ {(planoAtual.preco / n).toFixed(2)} sem juros</option>
+            {/each}
+          </select>
+        </label>
+      </div>
+    {/if}
+
+    {#if erro}
+      <div class="alerta-erro" role="alert">{erro}</div>
+    {/if}
+
+    <label class="termos">
+      <input type="checkbox" bind:checked={aceitouTermos} data-testid="termos" />
+      <span>Li e aceito os <button type="button" class="link-termos" onclick={(e) => e.preventDefault()}>termos de uso</button> e a <button type="button" class="link-termos" onclick={(e) => e.preventDefault()}>política de privacidade</button>. Cobrança simulada neste protótipo.</span>
+    </label>
+
+    <div class="botoes-pagamento">
+      <button type="button" class="btn-voltar" onclick={voltarParaPlanos}>Voltar aos planos</button>
+      <button type="button" class="btn-checkout" data-testid="pagar-agora" disabled={processando || !podePagar()} onclick={concluirPagamento}>
+        {#if processando}Processando…{:else}Pagar agora{/if}
+      </button>
+    </div>
+  {/if}
+
+  {#if etapa === ETAPA_CHECKOUT.SUCESSO && comprovante}
+    <div class="sucesso-box">
+      <div class="icone-sucesso">🎉</div>
+      <h4>Assinatura ativada!</h4>
+      <p>O plano <strong>{comprovante.plano.nome}</strong> foi ativado para <strong>{comprovante.email}</strong>.</p>
+      <div class="comprovante">
+        <div class="comp-linha"><span>Transação</span><strong>{comprovante.transacao}</strong></div>
+        <div class="comp-linha"><span>Forma</span><strong>{comprovante.metodo.toUpperCase()}</strong></div>
+        {#if comprovante.parcelas}<div class="comp-linha"><span>Parcelas</span><strong>{comprovante.parcelas}x</strong></div>{/if}
+        <div class="comp-linha"><span>Data</span><strong>{comprovante.data}</strong></div>
+      </div>
+      <button type="button" class="btn-checkout" onclick={cancelar}>Começar a usar o Pro</button>
+    </div>
+  {/if}
+
+  {#if etapa === ETAPA_CHECKOUT.ERRO}
+    <div class="erro-box">
+      <div class="icone-erro">⚠️</div>
+      <h4>Pagamento não aprovado</h4>
+      <p>{erro}</p>
+      <div class="botoes-pagamento">
+        <button type="button" class="btn-voltar" onclick={voltarParaPlanos}>Trocar plano</button>
+        <button type="button" class="btn-checkout" onclick={() => { etapa = ETAPA_CHECKOUT.PAGAMENTO; erro = ''; }}>Tentar novamente</button>
+      </div>
+    </div>
+  {/if}
+</Modal>
 
 <style>
-  .modal-backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(46, 43, 38, 0.45);
-    backdrop-filter: blur(2px);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 1000;
-  }
-  .modal-card {
-    background: var(--ui-painel);
-    border: 1px solid var(--ui-linha-forte);
-    border-radius: 8px;
-    width: 560px;
-    max-height: 90vh;
-    overflow-y: auto;
-    padding: 24px;
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.18);
-  }
-  .modal-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    margin-bottom: 16px;
-  }
-  .badge-editorial {
-    font-size: 9.5px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    color: var(--mustard);
-    display: block;
-    margin-bottom: 3px;
-  }
-  .modal-titulo-box h3 {
-    margin: 0;
-    font-size: 18px;
-    font-weight: 700;
-    color: var(--ui-texto);
-  }
-  .btn-fechar {
-    background: transparent;
-    border: none;
-    font-size: 20px;
-    cursor: pointer;
-    color: var(--ui-suave);
-    line-height: 1;
-  }
-  .modal-sub {
-    font-size: 12px;
-    color: var(--ui-suave);
-    margin: 0 0 16px;
-    line-height: 1.45;
-  }
   .aviso-login {
     background: var(--ui-acento-fraco);
     border: 1px solid var(--mustard);
@@ -532,47 +462,11 @@
     gap: 12px;
     margin-bottom: 16px;
   }
-  .qr-placeholder {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 6px;
-  }
-  .qr-legenda {
-    font-size: 10px;
-    color: var(--ui-suave);
-  }
   .formulario-cartao {
     display: flex;
     flex-direction: column;
     gap: 12px;
     margin-bottom: 16px;
-  }
-  .campo {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--ui-suave);
-  }
-  .campo input,
-  .campo select {
-    padding: 8px 10px;
-    background: #ffffff;
-    border: 1px solid var(--ui-linha-forte);
-    border-radius: var(--ui-raio);
-    font-size: 13px;
-    color: var(--ui-texto);
-    font-family: inherit;
-  }
-  .campo input:focus,
-  .campo select:focus {
-    border-color: var(--ui-acento);
-    outline: none;
-    box-shadow: 0 0 0 2px var(--ui-acento-fraco);
   }
   .form-linha {
     display: grid;
@@ -601,12 +495,6 @@
     cursor: pointer;
   }
   .alerta-erro {
-    background: #fef2f2;
-    border: 1px solid #fecaca;
-    color: var(--ui-erro);
-    padding: 10px 12px;
-    border-radius: 4px;
-    font-size: 12px;
     margin-bottom: 12px;
   }
   .botoes-pagamento {

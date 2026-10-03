@@ -27,7 +27,8 @@ import { palavras, htmlDePalavras, analisar } from './inline.js';
 import { chavesCitadas, desambiguar, entradaABNT, chaveDeOrdem } from './bibliografia.js';
 import { CLASSE_CSS, COLUNA, MEDICAO, TIPO_BLOCO } from './constants.js';
 import { normalizarFigura } from './math/figuras.js';
-import { atualizarPaginasReferenciadas } from './perfis/pretextuais-ita.mjs';
+import { atualizarPaginasReferenciadas, gerarPaginasPosTextuaisIta, paginaFolhaRegistroIta } from './perfis/pretextuais-ita.mjs';
+import { ESPACOS_ACADEMICO } from './perfis/espacos-academico.mjs';
 import { linhasComFigura } from './blocks/prancha.mjs';
 import { letraDaSubfigura } from './perfis/figura-composta-ita.mjs';
 import { registrarDiagnostico } from './diagnostico.mjs';
@@ -353,7 +354,7 @@ function numerarBlocos(doc) {
   // No Artbook, flutuantes e equações correm pelo documento inteiro. O perfil
   // TG ITA também mantém a contagem de programas global, mas reinicia figuras,
   // tabelas e equações em cada capítulo, como o exemplo 4.1 do modelo.
-  const contagem = { capitulo: 0, secao: 0, figura: 0, programa: 0, equacao: 0, tabela: 0 };
+  const contagem = { capitulo: 0, secao: 0, subsecao: 0, subsubsecao: 0, figura: 0, programa: 0, equacao: 0, tabela: 0 };
   const tgIta = doc.estilo?.id === 'tg-ita';
   const contagemPorCapitulo = { figura: 0, equacao: 0, tabela: 0 };
 
@@ -399,6 +400,8 @@ function numerarBlocos(doc) {
     capitulo(b) {
       contagem.capitulo += 1;
       contagem.secao = 0;
+      contagem.subsecao = 0;
+      contagem.subsubsecao = 0;
       if (tgIta) {
         contagemPorCapitulo.figura = 0;
         contagemPorCapitulo.equacao = 0;
@@ -409,7 +412,18 @@ function numerarBlocos(doc) {
     },
     secao(b) {
       contagem.secao += 1;
+      contagem.subsecao = 0;
+      contagem.subsubsecao = 0;
       numeros.set(b.id, `${prefixoAtual()}.${contagem.secao}`);
+    },
+    subsecao(b) {
+      contagem.subsecao += 1;
+      contagem.subsubsecao = 0;
+      numeros.set(b.id, `${prefixoAtual()}.${contagem.secao}.${contagem.subsecao}`);
+    },
+    subsubsecao(b) {
+      contagem.subsubsecao += 1;
+      numeros.set(b.id, `${prefixoAtual()}.${contagem.secao}.${contagem.subsecao}.${contagem.subsubsecao}`);
     },
     figura(b) {
       const numero = proximoNumero('figura');
@@ -536,7 +550,8 @@ function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas, citac
   if (atual.cabecalho || atual.nota.length || atual.texto.length) capitulos.push(atual);
 
   // --- página de Referências (como o \referencias{referencias} do .cls) -----
-  if (refsCitadas.length) {
+  const tgIta = doc.estilo?.id === 'tg-ita';
+  if (refsCitadas.length || tgIta) {
     const ctxRef = { origem: null, literal: false, citacoes, rotulos };
     const fatias = refsCitadas.map((r) => {
       const { pedacos } = analisar(entradaABNT(r), contadorNotas, { prox: 0 });
@@ -560,6 +575,81 @@ function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas, citac
       texto: fatias,
     });
   }
+  if (tgIta) {
+    const blocoPretextual = doc.blocks.find((bloco) => bloco.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA);
+    for (const pagina of gerarPaginasPosTextuaisIta({
+      id: blocoPretextual?.id || '',
+      dados: blocoPretextual?.dados || {},
+    })) {
+      const escHtml = (valor) => String(valor ?? '').replace(/[&<>"]/gu, (caractere) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;',
+      })[caractere]);
+      const tituloCampo = `<span data-id="${escHtml(pagina.blocoId)}" data-campo="${pagina.tituloCampo}" data-pretextual-direct="true" data-placeholder="${pagina.singular} A — título" contenteditable="true" spellcheck="false">${escHtml(pagina.textoTitulo)}</span>`;
+      let texto = [];
+      if (pagina.texto.trim()) {
+        const { pedacos } = analisar(pagina.texto, contadorNotas, { prox: 0 });
+        const itens = palavras(pedacos);
+        texto = [fatiaDePalavras({
+          base: {
+            tipo: TIPO_BLOCO.PARAGRAFO,
+            id: pagina.id,
+            nome: pagina.titulo,
+            atributos: ` data-id="${escHtml(pagina.blocoId)}" data-nome="${escHtml(pagina.titulo)}" data-campo="${pagina.campo}" contenteditable="true" spellcheck="false"`,
+            classe: 'par',
+            campoNota: pagina.campo,
+            ctx: { origem: null, literal: !!doc.literal, citacoes, rotulos },
+          },
+          itens,
+          de: 0,
+          ate: itens.length,
+          continua: false,
+        })];
+      } else {
+        const placeholder = `Escreva aqui o conteúdo de ${pagina.titulo.toLowerCase()}.`;
+        texto = [{
+          id: pagina.id,
+          tipo: TIPO_BLOCO.PARAGRAFO,
+          nome: pagina.titulo,
+          html: `<p class="par" data-id="${escHtml(pagina.blocoId)}" data-nome="${escHtml(pagina.titulo)}" data-campo="${pagina.campo}" data-placeholder="${escHtml(placeholder)}" contenteditable="true" spellcheck="false"></p>`,
+          notas: [],
+          fatiar: null,
+        }];
+      }
+      capitulos.push({
+        cabecalho: {
+          id: pagina.id,
+          html: `<header class="capitulo capitulo-pos-textual"><span class="tit">${tituloCampo}</span></header>`,
+        },
+        texto,
+        nota: [],
+      });
+    }
+
+    // --- Folha de Registro do Documento: a ÚLTIMA folha do TG --------------
+    // Não é capítulo (não entra no sumário) nem texto: é uma folha de
+    // formulário, como as pré-textuais, e sem fólio. Ver
+    // `perfis/pretextuais-ita-folhas.mjs` (o formulário) e o `tg-ita.css`.
+    const registro = paginaFolhaRegistroIta({
+      id: blocoPretextual?.id || '',
+      dados: blocoPretextual?.dados || {},
+    });
+    if (registro) {
+      const idBloco = blocoPretextual?.id || '';
+      capitulos.push({
+        cabecalho: null,
+        nota: [],
+        texto: [{
+          id: registro.id,
+          tipo: TIPO_BLOCO.PRETEXTUAIS_ITA,
+          nome: registro.titulo,
+          html: `<div data-id="${idBloco}" data-nome="${registro.titulo}"></div>`,
+          notas: [],
+          fatiar: null,
+          paginaEspecial: { ...registro.paginaEspecial, blocoId: idBloco },
+        }],
+      });
+    }
+  }
   return capitulos;
 }
 
@@ -575,8 +665,12 @@ function medirFatias(fatias, largura, linha) {
 /** Altura do rodapé de notas: ele empurra o texto, então entra na conta. */
 function alturaRodape(notas, largura) {
   if (!notas.length) return 0;
+  // O HTML tem de ser o MESMO que `preencherColuna` desenha (app.js): badge
+  // colado no texto, sem espaço — quem separa os dois é o `margin-right` de
+  // `.rodape .badge`. Com um espaço a mais aqui, a medida saía maior que o
+  // desenho e a última palavra da nota podia quebrar em linha diferente.
   const html = `<div class="rodape"><div class="regua"></div>${
-    notas.map((nt) => `<div class="${CLASSE_CSS.NOTA}"><span class="badge">${nt.n}</span> ${nt.texto}</div>`).join('')
+    notas.map((nt) => `<div class="${CLASSE_CSS.NOTA}"><span class="badge">${nt.n}</span><span class="texto">${nt.texto}</span></div>`).join('')
   }</div>`;
   return medir(html, largura).altura;
 }
@@ -608,9 +702,8 @@ function cortarParaCaber({ fatia, pag, gap, espaco, largura, linha, fatias, indi
  * Distribui UMA coluna em páginas de coluna (`{ itens, rodape, notas, usado }`),
  * intercalando a folha inteira da prancha quando ela aparece.
  */
-function distribuirColuna({ fatias, largura, capPrimeira, M, registry, avisos }) {
+function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos }) {
   medirFatias(fatias, largura, M.linha);
-  const espacos = espacosDe(registry);      // a tabela já é cacheada lá dentro
   const saidas = [];
   let i = 0;
   let guarda = 0;
@@ -738,15 +831,18 @@ function montarPaginas({ capitulos, M, registry, avisos, composicao = 'duas-colu
       alturaCabecalho = m + pxDe(getComputedStyle(document.documentElement).getPropertyValue('--abaixo-capitulo') || '11.5pt');
     }
     const capPrimeira = M.manchaH - alturaCabecalho;
+    // A tabela de vãos é a da COMPOSIÇÃO: a do livro (registry) ou a medida no
+    // modelo do ITA (`espacos-academico.mjs`). Uma consulta por capítulo.
+    const espacos = espacosDe(registry, composicao);
 
     const colunas = composicao === 'uma-coluna'
       ? {
         nota: [{ itens: [], rodape: [], notas: [], usado: 0 }],
-        texto: distribuirColuna({ fatias: cap.texto, largura: M.manchaW, capPrimeira, M, registry, avisos }),
+        texto: distribuirColuna({ fatias: cap.texto, largura: M.manchaW, capPrimeira, M, espacos, avisos }),
       }
       : {
-        nota: distribuirColuna({ fatias: cap.nota, largura: M.colNota, capPrimeira, M, registry, avisos }),
-        texto: distribuirColuna({ fatias: cap.texto, largura: M.colTexto, capPrimeira, M, registry, avisos }),
+        nota: distribuirColuna({ fatias: cap.nota, largura: M.colNota, capPrimeira, M, espacos, avisos }),
+        texto: distribuirColuna({ fatias: cap.texto, largura: M.colTexto, capPrimeira, M, espacos, avisos }),
       };
     // A prancha ocupa a folha inteira: a coluna de notas NÃO gasta uma página
     // nela — o conteúdo dela atravessa a prancha e continua depois.
@@ -879,17 +975,25 @@ export function paginar(doc, registry, { composicao = 'duas-colunas' } = {}) {
 
 
 // A tabela de espaços vive no registry (uma verdade só); este acessador evita
-// repetir a montagem dela em cada chamada de `distribuir`.
-let _espacosCache = null;
-function espacosDe(registry) {
-  if (!_espacosCache) {
-    _espacosCache = {};
+// repetir a montagem dela em cada chamada de `distribuir`. São DUAS tabelas (o
+// livro e o acadêmico — ver `perfis/espacos-academico.mjs`), uma por composição.
+const _espacosCache = new Map();
+function espacosDe(registry, composicao = 'duas-colunas') {
+  if (!_espacosCache.has(composicao)) {
+    const tabela = {};
     for (const [tipo, def] of Object.entries(registry)) {
-      _espacosCache[tipo] = { ...(def.espacos || { antes: 0, depois: 0 }), precisaDepois: def.precisaDepois || 0 };
+      tabela[tipo] = { ...(def.espacos || { antes: 0, depois: 0 }), precisaDepois: def.precisaDepois || 0 };
     }
+    const troca = composicao === 'uma-coluna' ? ESPACOS_ACADEMICO : null;
+    for (const [tipo, vao] of Object.entries(troca || {})) {
+      // Só troca o vão; `precisaDepois` (o `\needspace` do bloco) continua o do
+      // registry — ele é do TIPO de bloco, não da composição.
+      if (tabela[tipo]) tabela[tipo] = { ...tabela[tipo], ...vao };
+    }
+    _espacosCache.set(composicao, tabela);
   }
-  return _espacosCache;
+  return _espacosCache.get(composicao);
 }
-export function limparEspacos() { _espacosCache = null; }
+export function limparEspacos() { _espacosCache.clear(); }
 
 export { analisar, palavras };

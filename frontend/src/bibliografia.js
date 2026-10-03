@@ -22,7 +22,7 @@
 // resultado final é o `abntex2cite`.
 // ============================================================================
 
-import { analisarBibTeX } from './bibtex.mjs';
+import { analisarBibTeX, entradaABNTBibTeX } from './bibtex.mjs';
 
 /** `\cite{a,b}` e `\citeonline{a}` — uma verdade só para parser e varredura. */
 export const RE_CITACAO = /\\(citeonline|cite)\{([^}]*)\}/;
@@ -159,6 +159,8 @@ export function desambiguar(refs) {
 
 /** Entrada da lista, em marcação (o `*Título*` sai em negrito, como na ABNT). */
 export function entradaABNT(ref) {
+  const entrada = analisarBibTeX(ref.bibtex);
+  if (entrada) return entradaABNTBibTeX(entrada);
   const autor = String(ref.autor ?? '').trim();
   const titulo = String(ref.titulo ?? '').trim();
   const detalhes = String(ref.detalhes ?? '').trim();

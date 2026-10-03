@@ -1,4 +1,5 @@
 import { authService } from '../services/authService.js';
+import { USUARIO } from '../constants.js';
 
 /**
  * Store reativa de autenticação.
@@ -10,10 +11,8 @@ class AuthStore {
   carregando = $state(false);
   erro = $state('');
 
-  #cancelarOuvinte;
-
   constructor() {
-    this.#cancelarOuvinte = authService.aoMudar((usuario) => {
+    authService.aoMudar((usuario) => {
       this.usuario = usuario;
       if (!usuario) this.erro = '';
     });
@@ -24,35 +23,15 @@ class AuthStore {
   }
 
   get isPro() {
-    return this.usuario?.plano === 'pro';
+    return this.usuario?.plano === USUARIO.PLANO_PRO;
   }
 
-  async login(email, senha) {
-    this.carregando = true;
-    this.erro = '';
-    try {
-      await authService.login(email, senha);
-      return true;
-    } catch (err) {
-      this.erro = err.message;
-      return false;
-    } finally {
-      this.carregando = false;
-    }
+  login(email, senha) {
+    return this.#executar(() => authService.login(email, senha));
   }
 
-  async registrar(email, senha, nome) {
-    this.carregando = true;
-    this.erro = '';
-    try {
-      await authService.registrar(email, senha, nome);
-      return true;
-    } catch (err) {
-      this.erro = err.message;
-      return false;
-    } finally {
-      this.carregando = false;
-    }
+  registrar(email, senha, nome) {
+    return this.#executar(() => authService.registrar(email, senha, nome));
   }
 
   logout() {
@@ -65,6 +44,21 @@ class AuthStore {
 
   atualizarNome(nome) {
     return authService.atualizarNome(nome);
+  }
+
+  /** Executa uma operação de sessão traduzindo falha em estado de erro da UI. */
+  async #executar(operacao) {
+    this.carregando = true;
+    this.erro = '';
+    try {
+      await operacao();
+      return true;
+    } catch (err) {
+      this.erro = err.message;
+      return false;
+    } finally {
+      this.carregando = false;
+    }
   }
 }
 

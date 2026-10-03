@@ -217,7 +217,7 @@ def porta_livre(inicio: int, proibidas: set[int]) -> int:
     raise SystemExit(f'cola-navegador: nenhuma porta livre a partir de {inicio}')
 
 
-def preparar_pagina() -> None:
+def preparar_pagina(app_dist: Path | None = None) -> None:
     """Escreve index.html e symlinks para os módulos do projeto."""
     if DIR_PAGINA.exists():
         shutil.rmtree(DIR_PAGINA)
@@ -231,7 +231,13 @@ def preparar_pagina() -> None:
     (DIR_PAGINA / 'fonts').symlink_to(FRONTEND / 'fonts')
     if (FRONTEND / 'imagens').exists():
         (DIR_PAGINA / 'imagens').symlink_to(FRONTEND / 'imagens')
-    (DIR_PAGINA / 'app.html').symlink_to(FRONTEND / 'index.html')
+    if app_dist:
+        if not (app_dist / 'index.html').is_file() or not (app_dist / 'assets').is_dir():
+            raise SystemExit(f'cola-navegador: build do app incompleto em {app_dist}')
+        (DIR_PAGINA / 'app.html').symlink_to(app_dist / 'index.html')
+        (DIR_PAGINA / 'assets').symlink_to(app_dist / 'assets')
+    else:
+        (DIR_PAGINA / 'app.html').symlink_to(FRONTEND / 'index.html')
     (DIR_PAGINA / 'index.html').write_text(
         PAGINA_HTML.replace('__PROBE__', PROBE_JS), encoding='utf-8')
     SERVIDOR_SCRIPT.parent.mkdir(parents=True, exist_ok=True)
@@ -929,7 +935,7 @@ def caso_11_migracao_indexeddb_v1(browser, porta_serv: int,
 
 
 def caso_9_editor_real(browser, porta_serv: int, sig_url: str, timeout: float,
-                       stress_edicoes: int = 0) -> tuple[bool, str]:
+                       stress_edicoes: int = 0, svelte: bool = False) -> tuple[bool, str]:
     """Caso 9: edição simultânea pelo contenteditable real da aplicação."""
     registrar_log('editor-real', 'inicio', stress_edicoes=stress_edicoes, sinalizador=sig_url)
     contexto_a = browser.new_context()
@@ -985,13 +991,21 @@ def caso_9_editor_real(browser, porta_serv: int, sig_url: str, timeout: float,
         except Exception:
             status = pagina_a.locator("#status").text_content(timeout=1000) if pagina_a.locator("#status").count() else None
             return False, f'app host não iniciou: {erros_browser[-8:]!r}; status={status!r}'
+        if svelte:
+            pagina_a.wait_for_selector('.editor-original-svelte', timeout=10000)
+        pagina_a.on('dialog', lambda dialog: dialog.accept(sig_url)
+                    if dialog.type == 'prompt' else dialog.accept())
         pagina_a.evaluate("() => document.fonts.ready")
         pagina_a.wait_for_selector('[data-id="paragrafo-colaborativo"][data-campo="texto"]', timeout=30000)
         pagina_a.wait_for_selector('[data-id="codigo-colaborativo"][data-campo="codigo"]', timeout=30000)
-        criado = pagina_a.evaluate("url => window.__artbookCollab.criarSala(url)", sig_url)
-        link = criado['link']
-        if pagina_a.url != link:
-            return False, f'criar sala não manteve o convite na URL do host: esperado={link!r}, atual={pagina_a.url!r}'
+        pred = "() => window.__artbookCollab.estado().editavel === true"
+        pagina_a.locator('#abrir-menu-colaboracao').click()
+        pagina_a.locator('#colaborar').click()
+        if not esperar_expr(pagina_a, pred, timeout):
+            return False, f'host não entrou na sala pelo menu: {pagina_a.locator("#status-colaboracao").text_content()!r}'
+        link = pagina_a.url
+        if 'cola=' not in link or 'sinalizacao=' not in link:
+            return False, f'criar sala não publicou o convite na URL do host: {link!r}'
         pagina_b.goto(link, wait_until='domcontentloaded')
         try:
             pagina_b.wait_for_function("() => !!window.__artbookCollab", timeout=30000)
@@ -1000,7 +1014,6 @@ def caso_9_editor_real(browser, porta_serv: int, sig_url: str, timeout: float,
             return False, f'app convidado não iniciou: {erros_browser[-8:]!r}; status={status!r}'
         pagina_b.evaluate("() => document.fonts.ready")
 
-        pred = "() => window.__artbookCollab.estado().editavel === true"
         if not esperar_expr(pagina_a, pred, timeout):
             api = pagina_a.evaluate("() => ({ tipo: typeof window.__artbookCollab, chaves: Object.keys(window.__artbookCollab || {}), estadoTipo: typeof window.__artbookCollab?.estado, status: document.querySelector('#status')?.title, banner: document.querySelector('#erro-modulo')?.innerText })")
             return False, f'host não ficou editável; api={api!r}; erros={erros_browser[-8:]!r}'
@@ -1452,6 +1465,8 @@ def main() -> int:
                     help='executa apenas o caso 13 de figura P2P integrada ao editor')
     ap.add_argument('--edicoes-stress', type=int, default=0,
                     help='número de edições alternadas instrumentadas no caso 9 (default: 0)')
+    ap.add_argument('--svelte-dist', type=Path, default=None,
+                    help='testa a build Svelte servida de dist/, em vez do frontend Vanilla')
     args = ap.parse_args()
 
     # A 8765 é o serve.py do usuário (abrir.sh); nunca tocar.
@@ -1460,7 +1475,7 @@ def main() -> int:
     porta_sig = args.sinalizador or porta_livre(9100, proibidas | {porta_serv})
     sig_url = f'ws://127.0.0.1:{porta_sig}'
 
-    preparar_pagina()
+    preparar_pagina(args.svelte_dist.resolve() if args.svelte_dist else None)
 
     sinalizador: subprocess.Popen | None = None
     servidor: subprocess.Popen | None = None
@@ -1481,7 +1496,7 @@ def main() -> int:
                 resultados.append((
                     'caso 9 — dois editores reais compartilham parágrafo via Y.Text',
                     *caso_9_editor_real(browser, porta_serv, sig_url, args.timeout_conexao,
-                                        args.edicoes_stress),
+                                        args.edicoes_stress, bool(args.svelte_dist)),
                 ))
             elif args.somente_copia_ausente:
                 resultados.append((

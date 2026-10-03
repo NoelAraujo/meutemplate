@@ -1,0 +1,29 @@
+\newpage
+\section{MATERIAIS E MÉTODOS}
+
+
+
+
+\begin{table}[!htb]
+    \centering
+    \begin{threeparttable}
+        \caption{Comparativo de desempenho dos modelos na base Ninapro DB1.}
+        \label{tab:resultados_modelos}
+        \begin{tabular}{lcccc}
+            \toprule
+            Classificador & Acurácia média (\%) & Precisão & Recall & F1-score \\
+            \midrule
+            LDA              & 71,30 & 0,75 & 0,71 & 0,70 \\
+            SVM              & 77,35 & 0,80 & 0,78 & 0,78 \\
+            1D CNN           & 82,71 & 0,82 & 0,82 & 0,81 \\
+            \textbf{2D CNN}  & \textbf{83,98} & \textbf{0,84} & \textbf{0,84} & \textbf{0,83} \\
+            LSTM             & 82,53 & 0,79 & 0,78 & 0,78 \\
+            CNN-LSTM         & 81,39 & 0,82 & 0,81 & 0,81 \\
+            \bottomrule
+        \end{tabular}
+        \begin{tablenotes}[flushleft]
+            \footnotesize
+            \item Fonte: Autoria Própria.
+        \end{tablenotes}
+    \end{threeparttable}
+\end{table}

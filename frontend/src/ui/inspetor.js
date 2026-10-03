@@ -26,7 +26,13 @@ import { TITULACOES_ORIENTADOR } from '../perfis/orientacao-ita.mjs';
 // ============================================================================
 
 import * as st from '../state.js';
+import { catalogoPadrao, resolverPerfil } from '../perfis/documento.mjs';
 import { analisarBibTeX, bibTeXLegado, dadosDaEntradaBibTeX } from '../bibtex.mjs';
+import { entradaABNT } from '../bibliografia.js';
+import {
+  TIPOS_REFERENCIA, modoDaReferencia, entradaDaReferencia, htmlControlesReferencia,
+  bibtexDoFormulario, pendenciasReferencia,
+} from './referencia-controles.mjs';
 import { blocks } from '../blocks/registry.js';
 import { MODELOS, capacidadeDoModelo, gradeDoModelo, linhasComFigura, modeloAceitaRecorte, modeloPorId } from '../blocks/prancha.mjs';
 import { COLUNA, DATA_ATTR, TIPO_BLOCO, TIPO_CAMPO, TIPO_LINHA_PRANCHA } from '../constants.js';
@@ -36,7 +42,7 @@ import {
 } from '../perfis/traducao-resumo.mjs';
 import {
   CURSOS_ITA, temCoorientadorAtivo, paginaOpcionalAtiva,
-  LISTAS_OPCIONAIS_ITA, listaOpcionalAtiva, entradasListasIta,
+  LISTAS_OPCIONAIS_ITA, listaOpcionalAtiva, entradasListasIta, PAGINAS_POS_TEXTUAIS_ITA,
 } from '../perfis/pretextuais-ita.mjs';
 import { especializacaoDoCurso } from '../perfis/pretextuais-ita-folhas.mjs';
 import { GRUPOS_ABERTOS_PADRAO, agruparEmSecoes } from './grupos.js';
@@ -240,9 +246,13 @@ export function criarInspetor({
     return `<div class="campo"><label>Etiquetas do documento</label><div class="ajuda">${lista}</div></div>`;
   }
 
-  /** O controle de duas posições da coluna (só em bloco que aceita as duas). */
+  function usaUmaColuna() {
+    return resolverPerfil(catalogoPadrao, st.doc)?.composicao === 'uma-coluna';
+  }
+
+  /** A escolha de coluna só existe nas apresentações com duas colunas. */
   function campoColuna(def, b) {
-    if (!def.trocaColuna) return '';
+    if (!def.trocaColuna || usaUmaColuna()) return '';
     const atual = b.coluna || def.colunaPadrao;
     return '<div class="campo"><label>Coluna</label><div class="colunas">'
       + `<button data-coluna="texto" aria-pressed="${atual === COLUNA.TEXTO}">texto principal</button>`
@@ -413,6 +423,8 @@ export function criarInspetor({
       : typeof def.fields === 'function' ? def.fields(b) : def.fields;
     const campos = definicaoCampos.filter((f) => {
       if (f.inline) return false;
+      // O CSS acadêmico mantém todas as células com fundo branco.
+      if (b.tipo === TIPO_BLOCO.TABELA && f.key === 'listrada' && usaUmaColuna()) return false;
       if (f.key === 'recorte') return !!modelo && modeloAceitaRecorte(modelo);
       if (f.key === 'vao') return !!modelo && modelo.tipo !== 'livre';
       return true;
@@ -492,6 +504,20 @@ export function criarInspetor({
           + `<input id="pretextual-fonte-siglas" type="number" min="8" max="20" step="0.5" data-key="tamanhoFonteSiglasPt" value="${esc(b.dados.tamanhoFonteSiglasPt ?? 12)}">`
           + '</div>';
         opcoesPaginas += '</div>';
+        opcoesPaginas += '<div class="campo pretextual-pos-textuais"><label>Páginas pós-textuais</label>'
+          + '<div class="opcoes-coluna" style="display:flex;flex-direction:column;gap:6px;margin:6px 0;">';
+        for (const pagina of PAGINAS_POS_TEXTUAIS_ITA) {
+          const prop = `tem${pagina.chave[0].toUpperCase()}${pagina.chave.slice(1)}`;
+          const ativa = b.dados[prop] === true;
+          opcoesPaginas += `<label class="rotulo-checkbox"><input type="checkbox" data-key="${prop}"${ativa ? ' checked' : ''}> <span>${esc(pagina.titulo)}</span></label>`;
+        }
+        // A Folha de Registro é a última folha do TG e é obrigatória na versão
+        // final; por isso nasce LIGADA (a diferença das listas acima, que só
+        // entram quando o autor marca). O interruptor é para o rascunho.
+        const registroAtivo = b.dados.temFolhaRegistro !== false;
+        opcoesPaginas += '<label class="rotulo-checkbox"><input type="checkbox" data-key="temFolhaRegistro"'
+          + `${registroAtivo ? ' checked' : ''}> <span>Folha de Registro do Documento</span></label>`;
+        opcoesPaginas += '</div></div>';
         html += grupoPretextual('pretextual-paginas', 'Páginas e listas', opcoesPaginas);
 
         const elegivel = podeGerarAbstract({ resumo: b.dados.resumo, abstract: b.dados.abstract });
@@ -509,12 +535,18 @@ export function criarInspetor({
       html += htmlEstatisticas(calcularEstatisticasTexto(b.dados.texto));
     }
     if (b.tipo === TIPO_BLOCO.REFERENCIA) {
-      const bibtex = String(b.dados.bibtex || '').trim() || bibTeXLegado(b.dados);
+      const bibtex = String(b.dados.bibtex || '').trim() || bibTeXLegado({ ...b.dados, chave: b.dados.chave || b.id });
       const entrada = analisarBibTeX(bibtex);
       const chave = entrada?.chave || b.dados.chave || 'chave';
       html += '<div class="ajuda" style="margin-bottom:8px">A chave reconhecida é '
         + `<span data-bibtex-resumo><code>\\cite{${esc(chave)}}</code></span>. `
         + 'A referência só aparece na lista quando é citada no texto.</div>';
+      html += htmlControlesReferencia(b);
+      if (modoDaReferencia(b) === 'bibtex') {
+        html += campoHTML(def.fields[0], bibtex);
+      }
+      return html + '<div class="referencia-previa"><span class="inspetor-rotulo">Prévia da referência</span>'
+        + '<p data-referencia-previa></p></div>';
     }
     if (b.tipo === TIPO_BLOCO.PRANCHA) html += avisoDoModeloDaPrancha(b);
     // Itens na ordem em que devem aparecer DENTRO da seção; o agrupador só
@@ -559,6 +591,7 @@ export function criarInspetor({
     const def = blocks[b.tipo];
     const celula = celulaEscolhida(b, def);
     elInspetor.innerHTML = celula ? htmlDaCelula(b, def, celula) : htmlDoBloco(b, def);
+    if (b.tipo === TIPO_BLOCO.REFERENCIA) atualizarResumoReferencia(b);
     // A caixa da figura já saiu (com "procurando…" ou com o que estava em
     // cache); aqui se dispara a busca das opções, se ainda não houver.
     if (!celula && b.tipo === TIPO_BLOCO.EQUACAO) buscarFigurasDaEquacao(b);
@@ -571,7 +604,50 @@ export function criarInspetor({
     }
   }
 
+  function valoresReferencia() {
+    return Object.fromEntries([...elInspetor.querySelectorAll('[data-referencia-campo]')]
+      .map(campo => [campo.dataset.referenciaCampo, campo.value]));
+  }
+
+  function atualizarResumoReferencia(b) {
+    const previa = elInspetor.querySelector('[data-referencia-previa]');
+    if (previa) previa.textContent = entradaABNT(b.dados).replace(/\*\*/gu, '');
+    const pendencias = elInspetor.querySelector('[data-referencia-pendencias]');
+    const tipo = TIPOS_REFERENCIA.find(t => t.id === modoDaReferencia(b));
+    if (pendencias && tipo) {
+      pendencias.textContent = pendenciasReferencia({ tipo, valores: valoresReferencia(),
+        chaves: st.doc.blocks.filter(outro => outro.tipo === TIPO_BLOCO.REFERENCIA && outro.id !== b.id)
+          .map(outro => entradaDaReferencia(outro).chave) });
+    }
+  }
+
+  function editarReferenciaGuiada(e) {
+    if (!e.target.closest('[data-referencia-campo], [data-referencia-autoria]')) return false;
+    const b = st.blocoPorId(st.selecao);
+    if (!b || b.tipo !== TIPO_BLOCO.REFERENCIA) return false;
+    const tipo = TIPOS_REFERENCIA.find(t => t.id === modoDaReferencia(b));
+    if (!tipo) return false;
+    const institucional = elInspetor.querySelector('[data-referencia-autoria]')?.value === 'entidade';
+    const bibtex = bibtexDoFormulario({ entrada: entradaDaReferencia(b), tipo,
+      valores: valoresReferencia(), institucional });
+    if (bibtex) {
+      st.updateDados(b.id, 'modoReferencia', tipo.id);
+      st.updateDados(b.id, 'autoriaInstitucional', institucional);
+      st.updateDados(b.id, 'bibtex', bibtex);
+      const entrada = analisarBibTeX(bibtex);
+      if (entrada) {
+        for (const [chave, valor] of Object.entries(dadosDaEntradaBibTeX(entrada))) st.updateDados(b.id, chave, valor);
+        const resumo = elInspetor.querySelector('[data-bibtex-resumo]');
+        if (resumo) resumo.innerHTML = `<code>\\cite{${esc(entrada.chave)}}</code>`;
+      }
+      agendar();
+    }
+    atualizarResumoReferencia(b);
+    return true;
+  }
+
   function aoEditarCampo(e) {
+    if (editarReferenciaGuiada(e)) return;
     const campo = e.target.closest('[data-key]');
     if (!campo) return;
     const b = st.blocoPorId(st.selecao);
@@ -597,6 +673,7 @@ export function criarInspetor({
       } else if (resumo) {
         resumo.textContent = 'BibTeX incompleto ou inválido';
       }
+      atualizarResumoReferencia(b);
     }
     if (campo.type === 'checkbox') {
       st.salvar();
@@ -672,6 +749,18 @@ export function criarInspetor({
   });
 
   elInspetor.addEventListener('click', (e) => {
+    const tipoReferencia = e.target.closest('[data-referencia-tipo]');
+    if (tipoReferencia) {
+      const b = st.blocoPorId(st.selecao);
+      const modo = tipoReferencia.dataset.referenciaTipo;
+      if (!b || b.tipo !== TIPO_BLOCO.REFERENCIA
+          || !(modo === 'bibtex' || TIPOS_REFERENCIA.some(t => t.id === modo))) return;
+      st.checkpoint();
+      st.updateDados(b.id, 'modoReferencia', modo);
+      st.salvar();
+      redesenhar({ inspetor: true });
+      return;
+    }
     // A volta é do app (ele é quem guarda a célula escolhida); ele redesenha.
     if (e.target.closest('[data-voltar-prancha]')) { aoVoltarParaPrancha(); return; }
     const botaoAbstract = e.target.closest('[data-gerar-abstract]');
@@ -803,7 +892,7 @@ export function criarInspetor({
       return;
     }
     const btn = e.target.closest('button[data-coluna]');
-    if (!btn) return;
+    if (!btn || usaUmaColuna()) return;
     const b = st.blocoPorId(st.selecao);
     if (!b) return;
     st.setColuna(b.id, btn.dataset.coluna);
@@ -811,6 +900,11 @@ export function criarInspetor({
   });
 
   elInspetor.addEventListener('change', (e) => {
+    if (e.target.closest('[data-referencia-autoria]')) {
+      st.checkpoint();
+      editarReferenciaGuiada(e);
+      return;
+    }
     // Altura do quadro da figura: aplica na hora (é ajuste de desenho, não
     // escolha de conteúdo).
     const acaoFigura = acaoDoEvento(e);

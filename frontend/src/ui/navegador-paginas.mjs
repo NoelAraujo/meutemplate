@@ -66,6 +66,18 @@ export function lerIndiceSalto(texto, total) {
   return n;
 }
 
+/**
+ * Quantos dígitos o chip de páginas precisa mostrar: o maior entre o TOTAL da
+ * paginação e a página em que o leitor está (o índice é 0-based, o número
+ * mostrado é `indice + 1`). O CSS lê isto em `--nav-digitos` para alargar a
+ * pílula — com 100+ páginas o número deixa de ser cortado, e com 1–2 dígitos o
+ * chip continua do tamanho de sempre.
+ */
+export function digitosDoChip(total, indice) {
+  const maior = Math.max(Number(total) || 0, (Number(indice) || 0) + 1, 1);
+  return String(maior).length;
+}
+
 // --- a memória da página ---------------------------------------------------
 //
 // Chave do `localStorage`. Versionada, como as outras do editor: mudou a forma,
@@ -199,7 +211,11 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
    * fontes de matemática, o projeto que chega do disco) e cada desenho troca os
    * nós: restaurar uma vez só deixaria a página certa por acaso.
    */
-  let restauroArmado = posicaoSalva != null && posicaoSalva > 0;
+  let restauroArmado = posicaoSalva != null;
+  // A área ganha altura depois do boot do Svelte. A restauração nativa pode
+  // chegar depois da nossa e recolocar a barra na posição do DOM anterior.
+  const restauroNativo = globalThis.history?.scrollRestoration;
+  if (restauroNativo != null) globalThis.history.scrollRestoration = 'manual';
 
   function lerLeituraSalva() {
     try { return indiceDeLeitura(globalThis.localStorage?.getItem(CHAVE_LEITURA)); }
@@ -238,6 +254,11 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
   /** Grava a posição de leitura inteira: a folha E o ponto dentro dela. */
   function memorizar() {
     if (restauroArmado) return;   // o leitor ainda não tomou a frente
+    const indice = indiceNaVista();
+    if (indice !== indiceVisivel) {
+      indiceVisivel = indice;
+      pintar();
+    }
     deslocamentoAtual = deslocamentoDaFolha();
     gravarLeitura(indiceVisivel, deslocamentoAtual);
   }
@@ -268,26 +289,31 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
 
   // Em uma abertura as duas folhas têm a mesma altura e interseção. Usamos a
   // linha cujo centro está mais perto do centro visível da área.
-  function atualizarAberturaVisivel() {
+  function indiceNaVista() {
     const area = areaScroll();
-    if (!area || !paginas.length) return;
+    if (!area || !paginas.length) return indiceVisivel;
     const rArea = area.getBoundingClientRect();
     const centro = (rArea.top + rArea.bottom) / 2;
     let melhor = null;
-    for (let i = 0; i < paginas.length; i += 2) {
+    for (let i = 0; i < paginas.length; i += revistaAtiva() ? 2 : 1) {
       const r = paginas[i].getBoundingClientRect();
+      if (r.bottom <= rArea.top || r.top >= rArea.bottom) continue;
       const distancia = Math.abs((r.top + r.bottom) / 2 - centro);
       if (!melhor || distancia < melhor.distancia) melhor = { indice: i, distancia };
     }
-    if (melhor) definirVisivel(melhor.indice);
+    return melhor?.indice ?? indiceVisivel;
+  }
+
+  function atualizarPaginaVisivel() {
+    definirVisivel(indiceNaVista());
   }
 
   let quadroRolagem = null;
   function aoRolar() {
-    if (!revistaAtiva() || quadroRolagem !== null) return;
+    if (restauroArmado || quadroRolagem !== null) return;
     quadroRolagem = requestAnimationFrame(() => {
       quadroRolagem = null;
-      atualizarAberturaVisivel();
+      atualizarPaginaVisivel();
     });
   }
 
@@ -306,7 +332,6 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
     if (alvo !== indiceVisivel) {
       indiceVisivel = alvo;
       pintar();
-      if (!restauroArmado) memorizar();
     }
     const ponto = alvoScrollPara(area, paginas[alvo]) + deslocamento * zoomAtual();
     area.scrollTo({ top: Math.max(0, ponto), behavior: comportamento });
@@ -322,10 +347,24 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
     rolarPara(clampIndice(total, posicaoSalva), 'auto', deslocamentoSalvo);
   }
 
+  /**
+   * Escreve `--nav-digitos` na pílula. Quem decide a largura é o CSS (ver
+   * `.nav-paginas` em `ui.css`); aqui só se conta quantos dígitos o chip tem de
+   * aguentar: o total da paginação — que é o pior caso de um salto — e o que o
+   * leitor está DIGITANDO agora (ele pode escrever um número maior que o total
+   * antes do Enter; sem isto o número sairia cortado durante a digitação).
+   */
+  function ajustarLarguraDoChip() {
+    const digitados = String(elInput.value).replace(/\D/g, '').length;
+    const digitos = Math.max(digitosDoChip(total, indiceVisivel), digitados);
+    nav.style.setProperty('--nav-digitos', String(digitos));
+  }
+
   function pintar() {
     elTotal.textContent = `de ${total}`;
     elInput.value = total ? String(indiceVisivel + 1) : '';
     elInput.placeholder = total ? '' : '—';
+    ajustarLarguraDoChip();
     const semTotal = !total;
     const anterior = revistaAtiva() ? indiceAberturaAdjacente(indiceVisivel, -1) : indiceVisivel - 1;
     const proxima = revistaAtiva() ? indiceAberturaAdjacente(indiceVisivel, 1) : indiceVisivel + 1;
@@ -354,16 +393,10 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
     indiceVisivel = indiceDeNavegacao(clampIndice(total, indiceVisivel));
     if (!total) { pintar(); return; }
     const root = areaScroll();
-    io = new IntersectionObserver((entradas) => {
-      if (revistaAtiva()) { aoRolar(); return; }
-      // Pega a folha visível com maior fatia da área: a mais "central".
-      let melhor = null;
-      for (const e of entradas) {
-        if (!e.isIntersecting) continue;
-        if (!melhor || e.intersectionRatio > melhor.intersectionRatio) melhor = e;
-      }
-      if (!melhor) return;
-      definirVisivel(indiceDeNavegacao(Number(melhor.target.dataset.navIdx)));
+    io = new IntersectionObserver(() => {
+      // As entradas contêm apenas as folhas que mudaram de interseção. Elas
+      // não são uma fotografia de todas as folhas visíveis após um salto.
+      atualizarPaginaVisivel();
     }, {
       root: root || null,
       // Folga no topo (-20%) e no fundo (-55%): a troca acontece quando a
@@ -395,6 +428,9 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
   // foco: ganha foco seleciona tudo; perde foco re-pinta com o estado real.
   elInput.max = total ? String(total) : '';
   elInput.addEventListener('focus', () => { if (total) elInput.select(); });
+  // Cada tecla re-mede a pílula: o número que está sendo digitado pode ter mais
+  // dígitos que a página atual e não pode sair cortado.
+  elInput.addEventListener('input', ajustarLarguraDoChip);
   elInput.addEventListener('keydown', (ev) => {
     if (ev.key === 'Enter') {
       ev.preventDefault();
@@ -438,6 +474,9 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
   // O `aoRolar` acima só cuida da revista; ESTE grava a memória da leitura
   // (folha + ponto dentro dela) depois que o leitor para de rolar.
   areaObservada?.addEventListener('scroll', aoRolarLeitura, { passive: true });
+  const concluirLeitura = () => { clearTimeout(timerLeitura); memorizar(); };
+  areaObservada?.addEventListener('scrollend', concluirLeitura);
+  window.addEventListener('pagehide', concluirLeitura);
   // Qualquer gesto do leitor desarma o restauro (ver `desarmar`): `wheel` e
   // `touchstart` cobrem a rolagem, `pointerdown` o clique (inclusive na barra
   // de rolagem, no widget e no papel) e `keydown` o teclado. A captura no
@@ -468,6 +507,8 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
       if (quadroRolagem !== null) cancelAnimationFrame(quadroRolagem);
       areaObservada?.removeEventListener('scroll', aoRolar);
       areaObservada?.removeEventListener('scroll', aoRolarLeitura);
+      areaObservada?.removeEventListener('scrollend', concluirLeitura);
+      window.removeEventListener('pagehide', concluirLeitura);
       areaObservada?.removeEventListener('wheel', desarmar);
       areaObservada?.removeEventListener('touchstart', desarmar);
       window.removeEventListener('pointerdown', desarmar, true);
@@ -475,6 +516,7 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
       window.removeEventListener('artbook:revista', aoTrocarRevista);
       window.removeEventListener('artbook:zoom', aoTrocarZoom);
       clearTimeout(timerLeitura);
+      if (restauroNativo != null) globalThis.history.scrollRestoration = restauroNativo;
       if (controlesZoom && origemZoom) {
         controlesZoom.hidden = true;
         origemZoom.insertBefore(controlesZoom, proximoZoom?.parentNode === origemZoom ? proximoZoom : null);

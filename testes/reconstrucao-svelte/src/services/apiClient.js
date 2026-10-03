@@ -41,9 +41,18 @@ export async function requisicao(caminho, { metodo = 'GET', corpo, headers = {},
  */
 export async function requisicaoJson(caminho, opcoes = {}) {
   const res = await requisicao(caminho, opcoes);
-  if (!res.ok) {
-    const erro = await res.text().catch(() => 'Erro desconhecido');
-    throw new Error(`HTTP ${res.status}: ${erro}`);
-  }
+  if (!res.ok) throw await erroDaResposta(res);
   return res.status === 204 ? null : res.json();
+}
+
+/**
+ * Converte uma resposta HTTP malsucedida em Error, preservando a mensagem do
+ * backend e marcando `conflito` no 409 (revisão divergente do projeto).
+ * Único ponto de tradução resposta→erro; exportService e projetoService usam.
+ */
+export async function erroDaResposta(res) {
+  const corpo = await res.json().catch(() => null);
+  const erro = new Error(corpo?.erro || `HTTP ${res.status}`);
+  if (res.status === 409) erro.conflito = true;
+  return erro;
 }

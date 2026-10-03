@@ -57,6 +57,19 @@ orientação do [guia da FMUSP, seção 7.3](https://fm.usp.br/biblioteca/conteu
 A posição abaixo e a dispensa de autocitação seguem a seção 4.4 do modelo
 TG ITA local, que registra sua diferença em relação à ABNT atual.
 
+**O corpo e os vãos de título do TG ITA saem do próprio modelo.** O modelo
+(`mockup-tcc/Trabalhos_de_graduacao/4.Modelo_TG.pdf`, seção 4.2) diz "Times New
+Roman, tamanho 12 para o texto e 10 para citações longas" e "o espaço entrelinhas
+é de 1,5 linhas" — que em Times 12 é 20,7pt, exatamente o `--entrelinha` do
+`academico.css` (medido no PDF, linha a linha: 20,66pt de passo). Os títulos não
+têm regra escrita no material do ITA, então os vãos foram medidos de tinta a
+tinta na página 24 do modelo e valem no editor por uma tabela própria
+(`src/perfis/espacos-academico.mjs`), porque a do livro (`blocks/registry.js`) é
+a do artbook, com corpo de 10pt: o texto → título de seção tem 14,7mm, o título
+→ texto 15,7mm e o título de capítulo → seção 17,8mm. Quem prova é
+`testes/retrato-app.py --conferir-espacos`, que carrega o texto exato daquela
+página e mede as faixas de tinta na folha desenhada.
+
 No perfil TG ITA, a aba **Inserir** oferece **Inserir páginas pré-textuais**.
 O atalho cria capa, folha de rosto, CIP, aprovação, dedicatória, agradecimentos,
 epígrafe, resumos e sumário; os dados editáveis ficam no inspetor. Lista de
@@ -69,6 +82,18 @@ A composição das folhas iniciais usa as medidas do modelo registradas em
 forem impressas, com pontilhado e páginas calculadas pelo paginador. Listas e
 sumário continuam em outra folha quando suas entradas ultrapassam a área útil,
 inclusive quando títulos longos quebram em várias linhas.
+
+Depois das referências, o TG ITA ganha as **páginas pós-textuais** (Apêndices,
+Anexos e Glossário, cada uma ligada por um interruptor no inspetor) e, sempre por
+último, a **Folha de Registro do Documento** — o formulário de doze campos que a
+Biblioteca preenche (campos 2, 3 e 9) e que fecha a versão final. Ela é obrigatória
+na versão final, por isso nasce ligada; o interruptor
+**Folha de Registro do Documento** (seção Páginas pós-textuais) a tira enquanto o
+trabalho é rascunho. A folha não leva fólio, não entra no sumário e o campo 4
+(nº de páginas) recebe o total sem contar a própria folha. O formulário é o
+`2.Folha_de_registro_(TG).doc` do ITA, com a caixa interna em x 25–184mm e
+y 38–257mm (159×219mm) do `mockup-tcc/skill.md`; quem prova é
+`testes/retrato-app.py --conferir-registro`.
 
 No inspetor das páginas pré-textuais, **Gerar Abstract a partir do Resumo** usa
 Bergamot e o modelo PT→EN para traduzir no navegador. O motor WASM está em
@@ -148,6 +173,7 @@ projeto LaTeX (ver `referencia/README.md`; a fonte é `../../artbook.cls`).
 | Seção | número `\small` mostarda + título `\normalsize` + régua a 3,5pt da linha de base | medido |
 | Capítulo | número mostarda + título em `\LARGE` (17,28pt), sem régua | `.cls` l.914-943 |
 | Nota de rodapé | régua mostarda de 0,35 da coluna, badge circular de 8pt, indentação pendente | `.cls` l.249-273 |
+| Nota de rodapé (TG ITA) | no pé da mancha, filete de 5 cm a partir da margem esquerda, espaço simples, badge + vão de 3pt | ABNT NBR 14724:2024, 5.2.1; provado por `testes/check-rodape.py` |
 
 O fólio segue o **modo página simples**, que é o padrão do editor e o que o
 `.cls` produz (l.195 e l.204-210): a régua sangra até a borda esquerda do papel
@@ -405,6 +431,16 @@ JavaScript, em `paginar.js`:
    sai com o HTML fechado e a última linha justificada, como no TeX;
 4. notas de rodapé vão para o pé da página em que o marcador caiu e comem
    espaço das linhas seguintes, exatamente como o `\footnoteplacement{p}`.
+
+No perfil **TG ITA** a nota de rodapé segue a ABNT, e não o livro: o material de
+regras do ITA não trata do assunto, então valem a NBR 14724:2024, 5.2.1 —
+digitada **dentro das margens**, no pé da página, separada do texto por um
+espaço simples e por um **filete de 5 cm a partir da margem esquerda**, com a
+segunda linha da nota alinhada abaixo da primeira letra da primeira palavra
+(badge de 8pt + vão de 3pt), sem espaço entre as notas e com fonte menor
+(10pt contra os 12pt do corpo). No Artbook o filete continua sendo 0,35 da
+coluna, como o `\footnoterulewidth` da classe. A prova é
+`testes/check-rodape.py`, que mede a folha desenhada nas duas composições.
 
 O zoom é um `transform: scale()`, não um `zoom`: assim a medida que o paginador
 lê é a mesma que o navegador desenha.

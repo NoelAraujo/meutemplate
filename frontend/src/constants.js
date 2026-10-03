@@ -34,6 +34,8 @@ export const TIPO_CAMPO = {
 export const TIPO_BLOCO = {
   CAPITULO: 'capitulo',
   SECAO: 'secao',
+  SUBSECAO: 'subsecao',
+  SUBSUBSECAO: 'subsubsecao',
   PARAGRAFO: 'paragrafo',
   LISTA: 'lista',
   CODIGO: 'codigo',

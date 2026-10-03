@@ -7,6 +7,25 @@ import assert from 'node:assert/strict';
 import { instalarDomFalso } from './test-dom.mjs';
 instalarDomFalso();
 const { analisar, html, textoSimples, paraLaTeX } = await import('./inline.js');
+const { trocarNota } = await import('./editar.js');
+
+test('editar o rodapé preserva a inicial maiúscula em notas LaTeX', () => {
+  assert.equal(trocarNota('Texto \\footnote{primeira nota}.', 0, 'Primeira nota'),
+    'Texto \\footnote{Primeira nota}.');
+});
+
+test('editar notas respeita a ordem entre sintaxe LaTeX e til', () => {
+  const fonte = 'a \\footnote{um} b ~dois~ c \\footnote{três}';
+  assert.equal(trocarNota(fonte, 1, 'Dois'),
+    'a \\footnote{um} b ~Dois~ c \\footnote{três}');
+  assert.equal(trocarNota(fonte, 2, 'Três'),
+    'a \\footnote{um} b ~dois~ c \\footnote{Três}');
+});
+
+test('editar nota LaTeX com chaves aninhadas preserva o restante do campo', () => {
+  assert.equal(trocarNota('a \\footnote{ver \\cite{silva2020}} fim', 0,
+    'Ver \\cite{silva2020}'), 'a \\footnote{Ver \\cite{silva2020}} fim');
+});
 
 test('\\footnote{} cria a mesma peça de nota que ~...~', () => {
   const porTil = analisar('antes ~nota A~ depois');

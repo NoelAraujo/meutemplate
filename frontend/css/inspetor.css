@@ -1,4 +1,14 @@
 /* Cartões e ações do inspetor (Frente 6). */
+#inspetor .referencia-tipos { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 12px; }
+#inspetor .referencia-tipos button { font-size: 11px; }
+#inspetor .referencia-tipos button[aria-pressed="true"] {
+  border-color: var(--ui-acento);
+  background: var(--ui-painel-2);
+  font-weight: 700;
+}
+#inspetor .referencia-previa { margin-top: 12px; padding: 10px; border: 1px solid var(--ui-linha); border-radius: var(--ui-raio); }
+#inspetor .referencia-previa p { margin: 0; overflow-wrap: anywhere; line-height: 1.5; }
+#inspetor .referencia-pendencias { margin: 8px 0; }
 #inspetor .inspetor-stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

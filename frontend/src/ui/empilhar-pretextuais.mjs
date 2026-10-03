@@ -25,7 +25,7 @@ function ajustarAltura(folhas) {
   raiz.style.setProperty('--altura-revista', `${alturaRevista}mm`);
 }
 
-function atualizar() {
+export function atualizarEmpilhamentoPretextuais() {
   const folhas = [...paginas.querySelectorAll(':scope > .papel')];
   const capa = folhas.findIndex((folha) => folha.classList.contains('papel-pretextual-capa'));
   const primeiraAbertura = folhas.findIndex((folha) => folha.querySelector('.capitulo'));
@@ -80,13 +80,13 @@ function atualizar() {
 botao?.addEventListener('click', () => {
   ativo = !ativo;
   try { localStorage.setItem(CHAVE, ativo ? 'sim' : 'nao'); } catch { /* a opção segue ativa nesta sessão */ }
-  atualizar();
+  atualizarEmpilhamentoPretextuais();
 });
 
 // O perfil e as páginas são trocados pelo app sem recarregar a página.
-new MutationObserver(atualizar).observe(paginas, { childList: true });
-new MutationObserver(atualizar).observe(raiz, {
+new MutationObserver(atualizarEmpilhamentoPretextuais).observe(paginas, { childList: true });
+new MutationObserver(atualizarEmpilhamentoPretextuais).observe(raiz, {
   attributes: true,
   attributeFilter: ['data-perfil-documento', 'data-revista'],
 });
-atualizar();
+atualizarEmpilhamentoPretextuais();

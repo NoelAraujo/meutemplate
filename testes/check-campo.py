@@ -59,7 +59,7 @@ CAMPOS_ESPERADOS = [
 
 def subir_servidor(porta: int) -> subprocess.Popen:
     proc = subprocess.Popen(
-        [sys.executable, str(WEB / 'servidor' / 'serve.py'), str(porta)],
+        [sys.executable, str(WEB / 'backend' / 'serve.py'), str(porta)],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )
     for _ in range(40):

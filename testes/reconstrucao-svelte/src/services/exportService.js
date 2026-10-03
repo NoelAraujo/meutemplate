@@ -1,5 +1,9 @@
-import { requisicao } from './apiClient.js';
+import { requisicao, erroDaResposta } from './apiClient.js';
+import { LATENCIA, MENSAGEM } from '../constants.js';
 import { obterMotor } from '../motor/motorReal.js';
+
+const NOME_PADRAO = 'capitulo';
+const NOME_PADRAO_BIB = 'referencias';
 
 /**
  * Serviço de exportação.
@@ -14,7 +18,7 @@ class ExportService {
     const motor = await obterMotor();
     const doc = motor.documento();
     if (!doc.blocks.length) {
-      throw new Error('O documento está vazio: nada para exportar.');
+      throw new Error(MENSAGEM.DOCUMENTO_VAZIO);
     }
     const { gerarTeX, gerarBib } = await import('../../../../frontend/src/exportar.js');
     return { tex: gerarTeX(doc, motor.ctxNumeros()), bib: gerarBib(doc) };
@@ -23,13 +27,13 @@ class ExportService {
   /** Gera o .tex e devolve {nome, conteudo} para a UI baixar como quiser. */
   async tex(nome) {
     const { tex } = await this.#gerarConteudo();
-    return { nome: `${nome || 'capitulo'}.tex`, conteudo: tex, tipo: 'application/x-tex' };
+    return { nome: `${nome || NOME_PADRAO}.tex`, conteudo: tex, tipo: 'application/x-tex' };
   }
 
   /** Gera o .bib (vazio se o documento não tiver referências). */
   async bib(nome) {
     const { bib } = await this.#gerarConteudo();
-    return { nome: `${nome || 'referencias'}.bib`, conteudo: bib, tipo: 'application/x-bibtex' };
+    return { nome: `${nome || NOME_PADRAO_BIB}.bib`, conteudo: bib, tipo: 'application/x-bibtex' };
   }
 
   /**
@@ -37,17 +41,15 @@ class ExportService {
    * .tex referencia e não existem no disco.
    */
   async zip(nome, projetoId = null) {
+    const nomeArquivo = nome || NOME_PADRAO;
     const { tex, bib } = await this.#gerarConteudo();
     const res = await requisicao('/api/exportar', {
       metodo: 'POST',
-      corpo: { nome: nome || 'capitulo', projeto: projetoId, tex, bib }
+      corpo: { nome: nomeArquivo, projeto: projetoId, tex, bib }
     });
-    if (!res.ok) {
-      const corpo = await res.json().catch(() => null);
-      throw new Error(corpo?.erro || `Erro ${res.status} do servidor`);
-    }
+    if (!res.ok) throw await erroDaResposta(res);
     const faltando = JSON.parse(res.headers.get('X-Artbook-Faltando') || '[]');
-    return { blob: await res.blob(), nome: `${nome || 'capitulo'}.zip`, faltando };
+    return { blob: await res.blob(), nome: `${nomeArquivo}.zip`, faltando };
   }
 
   /** Dispara o download no navegador. */
@@ -58,7 +60,7 @@ class ExportService {
     document.body.append(link);
     link.click();
     link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    setTimeout(() => URL.revokeObjectURL(url), LATENCIA.REVOGAR_BLOB);
   }
 }
 

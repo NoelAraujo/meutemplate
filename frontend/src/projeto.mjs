@@ -248,14 +248,18 @@ export function migrar(projeto, registry) {
       }
     }
   }
-  if (p.versao === 1) {
-    for (const b of Array.isArray(p.blocks) ? p.blocks : []) {
-      const def = b && registry?.[b.tipo];
-      if (!def?.defaults || !b.dados || typeof b.dados !== 'object') continue;
-      for (const [k, v] of Object.entries(def.defaults)) {
-        if (!(k in b.dados)) { b.dados[k] = v; alteracoes.push(`${b.id}: campo ${k} preenchido com o padrão`); }
-      }
+  // Campos que o tipo ganhou DEPOIS de o bloco ter sido salvo entram com o
+  // padrão do registry — em qualquer versão, não só na 1. Sem isto um projeto
+  // v4 gravado antes de `temFolhaRegistro` existir virava "campos obrigatórios
+  // ausentes" no validar e o arquivo inteiro não abria.
+  for (const b of Array.isArray(p.blocks) ? p.blocks : []) {
+    const def = b && registry?.[b.tipo];
+    if (!def?.defaults || !b.dados || typeof b.dados !== 'object') continue;
+    for (const [k, v] of Object.entries(def.defaults)) {
+      if (!(k in b.dados)) { b.dados[k] = structuredClone(v); alteracoes.push(`${b.id}: campo ${k} preenchido com o padrão`); }
     }
+  }
+  if (p.versao === 1) {
     p.versao = 2;
     alteracoes.push('versao 1 -> 2');
   }

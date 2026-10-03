@@ -30,7 +30,7 @@ case "${1:-test}" in
   debug)
     matar_portas
     cd "$DIR" && npm run build >/dev/null 2>&1
-    (npx vite preview --port 5210 &)
+    (npm run preview -- --port 5210 &)
     sleep 2
     echo "Preview em http://127.0.0.1:5210 — Ctrl+C para sair"
     wait

@@ -16,7 +16,6 @@
   let modalContaAberto = $state(false);
   let checkoutPendente = $state(false);
 
-
   function fecharTodos() {
     modalProjetosAberto = false;
     modalAuthAberto = false;
@@ -24,9 +23,19 @@
     modalContaAberto = false;
   }
 
+  function abrirProjetos() {
+    fecharTodos();
+    modalProjetosAberto = true;
+  }
+
   function abrirConta() {
     fecharTodos();
     modalContaAberto = true;
+  }
+
+  function abrirAuth() {
+    fecharTodos();
+    modalAuthAberto = true;
   }
 
   function abrirCheckout() {
@@ -34,31 +43,39 @@
     modalCheckoutAberto = true;
   }
 
+  /** Do checkout sem sessão: guarda a intenção e pede login antes. */
   function precisaLogin() {
     checkoutPendente = true;
     modalCheckoutAberto = false;
     modalAuthAberto = true;
   }
 
-  function onLoginSucesso() {
-    modalAuthAberto = false;
-    if (checkoutPendente) {
-      modalCheckoutAberto = true;
-      checkoutPendente = false;
-    }
+  /** Troca Conta → Auth sem sair do fluxo de conta. */
+  function trocarContaPorAuth() {
+    modalContaAberto = false;
+    modalAuthAberto = true;
   }
 
+  function onLoginSucesso() {
+    modalAuthAberto = false;
+    if (!checkoutPendente) return;
+    modalCheckoutAberto = true;
+    checkoutPendente = false;
+  }
+
+  // Superfície de testes do protótipo (ver testes/reconstrucao-svelte).
   if (typeof window !== 'undefined') {
     window.__testeSvelte = {
       docStore,
       authStore,
-
       projetoService,
       exportService,
       obterMotor,
-      abrirProjetos: () => modalProjetosAberto = true,
-      abrirAuth: () => modalAuthAberto = true,
-      abrirCheckout: abrirCheckout,
+      abrirProjetos,
+      abrirAuth,
+      abrirCheckout,
+      runtimeEditor: 'original-hibrido',
+      storeDoPrototipo: true,
       editorCompleto: true
     };
   }
@@ -66,32 +83,31 @@
 
 <EditorCompleto
   onAbrirConta={abrirConta}
-  onAbrirAuth={() => { fecharTodos(); modalAuthAberto = true; }}
+  onAbrirAuth={abrirAuth}
   onAbrirCheckout={abrirCheckout}
-  onAbrirProjetos={() => modalProjetosAberto = true}
+  onAbrirProjetos={abrirProjetos}
 />
 
-  <ModalConta
-    aberto={modalContaAberto}
-    onFechar={() => modalContaAberto = false}
-    onAbrirCheckout={abrirCheckout}
-    onAbrirAuth={() => { modalContaAberto = false; modalAuthAberto = true; }}
-  />
+<ModalConta
+  aberto={modalContaAberto}
+  onFechar={() => modalContaAberto = false}
+  onAbrirCheckout={abrirCheckout}
+  onAbrirAuth={trocarContaPorAuth}
+/>
 
-  <ModalProjetos
-    aberto={modalProjetosAberto}
-    onFechar={() => modalProjetosAberto = false}
-  />
+<ModalProjetos
+  aberto={modalProjetosAberto}
+  onFechar={() => modalProjetosAberto = false}
+/>
 
-  <ModalAuth
-    aberto={modalAuthAberto}
-    onFechar={() => modalAuthAberto = false}
-    onSucesso={onLoginSucesso}
-  />
+<ModalAuth
+  aberto={modalAuthAberto}
+  onFechar={() => modalAuthAberto = false}
+  onSucesso={onLoginSucesso}
+/>
 
-  <ModalCheckout
-    aberto={modalCheckoutAberto}
-    onFechar={() => modalCheckoutAberto = false}
-    onPrecisaLogin={precisaLogin}
-  />
-
+<ModalCheckout
+  aberto={modalCheckoutAberto}
+  onFechar={() => modalCheckoutAberto = false}
+  onPrecisaLogin={precisaLogin}
+/>

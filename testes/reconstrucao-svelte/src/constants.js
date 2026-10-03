@@ -53,10 +53,18 @@ export const PLANO = {
   FREE: 'free'
 };
 
-export const ESTADO_VOIP = {
-  INATIVO: 'inativo',
-  CONECTANDO: 'conectando',
-  ATIVO: 'ativo',
+/** Plano e situação gravados no usuário autenticado (authService). */
+export const USUARIO = {
+  PLANO_FREE: 'free',
+  PLANO_PRO: 'pro',
+  STATUS_ATIVO: 'active'
+};
+
+/** Etapas do modal de checkout — usadas como máquina de estados da UI. */
+export const ETAPA_CHECKOUT = {
+  PLANOS: 'planos',
+  PAGAMENTO: 'pagamento',
+  SUCESSO: 'sucesso',
   ERRO: 'erro'
 };
 
@@ -73,6 +81,33 @@ export const ERRO_AUTH = {
   CREDENCIAIS: 'Preencha e-mail e senha.',
   GENERICO: 'Não foi possível realizar a operação. Tente novamente.'
 };
+
+/** Mensagens de erro de domínio, sem repetição literal pelos serviços. */
+export const MENSAGEM = {
+  PROJETO_NAO_ENCONTRADO: 'Projeto não encontrado',
+  USUARIO_NAO_AUTENTICADO: 'Usuário não autenticado',
+  PLANO_NAO_ATIVADO: 'Não foi possível ativar o plano',
+  DOCUMENTO_VAZIO: 'O documento está vazio: nada para exportar.'
+};
+
+/** Latências simuladas dos serviços mock (ms) — nenhuma solta no corpo. */
+export const LATENCIA = {
+  LISTAR: 80,
+  CRIAR: 120,
+  CARREGAR: 100,
+  SALVAR: 100,
+  EXCLUIR: 100,
+  RENOMEAR: 100,
+  AUTENTICAR: 300,
+  PAGAMENTO: 400,
+  CONFIRMACAO: 300,
+  SALVAR_PROTOTIPO: 400,
+  ANIMACAO_MODAL: 300,
+  REVOGAR_BLOB: 10000
+};
+
+/** Meses de validade exibidos para a assinatura Pro (apenas demonstração). */
+export const MESES_ASSINATURA = 6;
 
 export const CHAVE_LOCAL_STORAGE = {
   TOKEN: 'artbook_auth_token',

@@ -26,6 +26,8 @@ export function criarPaleta({ elPaleta, aoAdicionar, aoInserirPretextuais, prete
     const def = blocks[tipo];
     if (!def) return;
     const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.tipo = tipo;
     b.textContent = def.label;
     b.title = `${def.colunaPadrao === COLUNA.NOTA ? 'Coluna de notas' : 'Coluna de leitura'}`
       + (def.foraDoFluxo ? ' · fora do fluxo do livro' : '');

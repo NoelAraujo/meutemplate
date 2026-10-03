@@ -24,14 +24,15 @@ import {
   zoomSalvo as zoomSalvoDe,
 } from './zoom.mjs';
 import * as st from './state.js';
-import { exemploAula01 } from './exemplo.js';
+import { exemploPalmeiras } from './exemplo.js';
 import { criarEditor } from './editar.js';
 import { criarEditorMatematico, FONTES_MATEMATICAS } from './matematica.js';
 import { criarBarraDeFormato } from './formatar.js';
 import { criarPaleta } from './ui/palette.js';
 import { criarListasDeBlocos } from './ui/listas.js';
 import { criarInspetor } from './ui/inspetor.js';
-import { criarInserterInline } from './ui/inserter-inline.js';
+import { criarInserterInline, dividirParagrafoNaBorda, destinoDaPaleta } from './ui/inserter-inline.js';
+import { atualizarEmpilhamentoPretextuais } from './ui/empilhar-pretextuais.mjs';
 import { COLUNA, CLASSE_CSS, TIPO_BLOCO, TIPO_LINHA_PRANCHA } from './constants.js';
 import { esc } from './esc.js';
 import { gerarBib, gerarTeX, referenciasCitadas } from './exportar.js';
@@ -847,6 +848,9 @@ function atualizarBotoesSala() {
   $('#literal').disabled = bloqueado;
   $('#exemplo').disabled = bloqueado;
   $('#limpar').disabled = bloqueado;
+  if (elPaleta.inert !== bloqueado) {
+    diagnosticarInsercao('bloqueio-paleta-alterado', { bloqueada: bloqueado });
+  }
   elPaleta.inert = bloqueado;
   const estruturalBloqueado = bloqueado && !salaColaborativa?.editavel;
   if (elEstilo) elEstilo.disabled = bloqueado && !salaColaborativa?.editavel;
@@ -882,10 +886,32 @@ $('#erro-fechar')?.addEventListener('click', () => { elBanner.hidden = true; });
 // ---------------------------------------------------------------------------
 // Paleta
 // ---------------------------------------------------------------------------
+function diagnosticarInsercao(evento, dados = {}) {
+  registrarDiagnostico('insercao', evento, {
+    editor: document.documentElement.dataset.editorSvelte === 'sim' ? 'svelte' : 'vanilla',
+    colaborativo: noModoColaborativo(),
+    editavel: !noModoColaborativo() || !!salaColaborativa?.editavel,
+    paletaInerte: elPaleta.inert,
+    paletaConectada: elPaleta.isConnected,
+    quantidade: st.doc.blocks.length,
+    selecionado: st.selecao,
+    ...dados,
+  });
+}
+
+// A captura permite reconhecer um clique que não chegou ao handler do botão.
+elPaleta.addEventListener('click', (e) => {
+  const botao = e.target.closest('button');
+  if (botao) diagnosticarInsercao('clique-paleta', {
+    tipo: botao.dataset.tipo || TIPO_BLOCO.PRETEXTUAIS_ITA,
+  });
+}, true);
+
 const paleta = criarPaleta({
   elPaleta,
   pretextuaisAtivo: () => document.documentElement.dataset.perfilDocumento === 'tg-ita',
   aoInserirPretextuais() {
+    diagnosticarInsercao('pretextuais-iniciados');
     const existente = st.doc.blocks.find((bloco) => bloco.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA);
     if (existente) {
       st.selecionar(existente.id);
@@ -911,13 +937,40 @@ const paleta = criarPaleta({
     avisoRapido('Páginas pré-textuais inseridas. Preencha os campos no painel à direita.');
   },
   aoAdicionar(tipo, defaults) {
-    st.addBlock(tipo, defaults);
-    renderizar({ inspetor: true });
-    // rola até o bloco novo
-    elLista.querySelector(`li[data-id="${st.selecao}"]`)?.scrollIntoView({ block: 'nearest' });
+    diagnosticarInsercao('adicao-iniciada', { tipo });
+    try {
+      const destino = destinoDaPaleta({ paginas: elPaginas, area: elArea,
+        blocos: st.doc.blocks, selecao: st.selecao });
+      diagnosticarInsercao('destino-na-vista', { tipo, ...destino, scrollAntes: elArea.scrollTop });
+      const corte = dividirParagrafoNaBorda({ paginas: elPaginas, blocos: st.doc.blocks,
+        divisao: destino.divisao, notas: estadoDaTela.notas, literal: st.doc.literal });
+      st.checkpoint();
+      if (corte) {
+        st.updateDados(corte.bloco.id, 'texto', corte.antes);
+        st.insertBlockAt({ indice: destino.indice, tipo: TIPO_BLOCO.PARAGRAFO,
+          dados: { ...structuredClone(corte.bloco.dados), texto: corte.depois },
+          coluna: corte.bloco.coluna, semHistorico: true });
+      }
+      const id = st.insertBlockAt({ indice: destino.indice, tipo, dados: defaults, semHistorico: true });
+      piscada = null;
+      const renderizado = renderizar({ inspetor: true });
+      elLista.querySelector(`li[data-id="${st.selecao}"]`)?.scrollIntoView({ block: 'nearest' });
+      // A bibliografia é desenhada no fim; adicioná-la não muda a página lida.
+      const alvo = tipo !== TIPO_BLOCO.REFERENCIA ? alvosDoBloco(id)[0] : null;
+      if (alvo) revelarBloco(alvo);
+      elPaginas.querySelector(`[data-id="${id}"][data-campo][contenteditable="true"]`)
+        ?.focus({ preventScroll: true });
+      diagnosticarInsercao(renderizado ? 'adicao-concluida' : 'falha-renderizacao', {
+        tipo, id, scrollDepois: elArea.scrollTop,
+      });
+    } catch (erro) {
+      diagnosticarInsercao('falha-adicao', { tipo, erro: String(erro?.message || erro) });
+      throw erro;
+    }
   },
 });
 paleta.desenhar();
+diagnosticarInsercao('paleta-pronta', { botoes: elPaleta.querySelectorAll('button').length });
 
 // ---------------------------------------------------------------------------
 // Render
@@ -1217,7 +1270,7 @@ function desenharFolhas(paginas) {
     if (p.paginaEspecial) {
       sec.classList.add('papel-pretextual', `papel-pretextual-${p.paginaEspecial.id}`);
       sec.innerHTML = folioHTML(p)
-        + `<article class="pagina-pretextual ${p.paginaEspecial.classes || ''}" data-id="${esc(p.paginaEspecial.blocoId || '')}" data-nome="Páginas pré-textuais · TG ITA" aria-label="${p.paginaEspecial.id}">${p.paginaEspecial.html}</article>`;
+        + `<article class="pagina-pretextual ${p.paginaEspecial.classes || ''}" data-id="${esc(p.paginaEspecial.blocoId || '')}" data-nome="${esc(p.paginaEspecial.titulo || 'Páginas pré-textuais · TG ITA')}" aria-label="${p.paginaEspecial.id}">${p.paginaEspecial.html}</article>`;
       frag.appendChild(sec);
       continue;
     }
@@ -1262,7 +1315,6 @@ function desenharFolhas(paginas) {
   }
   estadoDaTela.notas = colherNotas(lista);
   marcarSelecao();
-  pintarPiscada();          // o desenho trocou os nós: a piscada precisa voltar
 
   // A lupa reserva a altura do fluxo simples e das aberturas de revista.
   const vao = 8; // mm entre folhas (igual ao .paginas .papel do artbook.css)
@@ -1272,6 +1324,11 @@ function desenharFolhas(paginas) {
   const aberturas = Math.ceil(lista.length / 2);
   const alturaRevista = aberturas * alturaPapelMm + (aberturas - 1) * vao;
   document.documentElement.style.setProperty('--altura-revista', `${alturaRevista}mm`);
+  // As coordenadas usadas pela inserção precisam refletir a bancada final.
+  // Esperar o MutationObserver deixava as páginas iniciais abertas durante
+  // revelarBloco(), que então rolava milhares de pixels além do destino.
+  atualizarEmpilhamentoPretextuais();
+  pintarPiscada();          // reaplica o destaque com as páginas já recolhidas
 }
 
 /**
@@ -1458,7 +1515,11 @@ const listas = criarListasDeBlocos({
 function selecionarCelulaDaLinha(pranchaId, linhaId, tipo) {
   st.selecionar(pranchaId);
   definirCelulaPrancha(linhaId ? { id: pranchaId, linha: linhaId, tipo } : null);
-  renderizar({ inspetor: true });
+  // Selecionar não muda a composição. Trocar as folhas aqui interrompia a
+  // rolagem e invalidava os nós que o navegador de páginas estava observando.
+  listas.desenhar();
+  inspetorUI.desenhar();
+  marcarSelecao();
   destacarNaFolha(pranchaId);
 }
 
@@ -1859,7 +1920,7 @@ function destacarNaFolha(id) {
   if (!id) return;
   piscada = { id, ate: Date.now() + 1900 };
   const primeiro = alvosDoBloco(id)[0];
-  if (primeiro) rolarAteBloco(primeiro, 'smooth');
+  if (primeiro) rolarAteBloco(primeiro, 'auto');
   pintarPiscada();
 }
 
@@ -1883,6 +1944,21 @@ function rolarAteBloco(el, comportamento = 'smooth') {
   const a = elArea.getBoundingClientRect();
   const alvo = elArea.scrollTop + (r.top - a.top) + r.height / 2 - a.height / 2;
   elArea.scrollTo({ top: Math.max(0, alvo), behavior: comportamento });
+}
+
+/** Mostra o bloco recém-criado sem recentralizar a folha quando ele já cabe na vista. */
+function revelarBloco(el) {
+  const r = el.getBoundingClientRect();
+  const a = elArea.getBoundingClientRect();
+  let deslocamento = 0;
+  if (r.top < a.top) deslocamento = r.top - a.top;
+  else if (r.bottom > a.bottom) {
+    // Um componente maior que a vista precisa mostrar seu início, não o fim.
+    deslocamento = r.height > a.height ? r.top - a.top : r.bottom - a.bottom;
+  }
+  if (deslocamento) {
+    elArea.scrollTo({ top: Math.max(0, elArea.scrollTop + deslocamento), behavior: 'auto' });
+  }
 }
 
 /**
@@ -1947,6 +2023,7 @@ function pintarPiscada() {
 function selecionarDoEditor(id) {
   if (!id || st.selecao === id) return;
   st.selecionar(id);
+  diagnosticarInsercao('selecao-na-folha', { id });
   listas.desenhar();
   inspetorUI.desenhar();
   marcarSelecao();
@@ -2035,20 +2112,38 @@ inserterInline = criarInserterInline({
   paginas: elPaginas,
   area: elArea,
   blocos: () => st.doc.blocks,
-  aoAdicionar(tipo, indice) {
-    if (noModoColaborativo()) {
-      if (!salaColaborativa?.editavel) return;
-      const id = inserirBlocoEstrutural(tipo, indice);
-      if (!id) return;
-      const bloco = elPaginas.querySelector(`[data-id="${id}"][data-nome]`);
-      if (bloco) rolarAteBloco(bloco, 'auto');
-      if (tipo === TIPO_BLOCO.EQUACAO) { editorMat.abrirBloco(id); return; }
-      return;
-    }
-    const id = st.insertBlockAt(indice, tipo, structuredClone(blocks[tipo].defaults));
+  aoAdicionar(tipo, indice, divisao) {
+    if (noModoColaborativo() && !salaColaborativa?.editavel) return;
+    diagnosticarInsercao('inline-iniciada', { origem: 'inline', tipo, indice, divisao,
+      anterior: st.doc.blocks[indice - 1]?.id ?? null,
+      posterior: st.doc.blocks[indice]?.id ?? null, scrollAntes: elArea.scrollTop });
+    const corte = dividirParagrafoNaBorda({ paginas: elPaginas, blocos: st.doc.blocks,
+      divisao, notas: estadoDaTela.notas, literal: st.doc.literal });
+    diagnosticarInsercao('inline-corte', { tipo, divisao, corteAplicado: !!corte });
+    st.checkpoint();
+    let id;
+    const inserir = () => {
+      if (corte) {
+        st.updateDados(corte.bloco.id, 'texto', corte.antes);
+        st.insertBlockAt({ indice, tipo: TIPO_BLOCO.PARAGRAFO,
+          dados: { ...structuredClone(corte.bloco.dados), texto: corte.depois },
+          coluna: corte.bloco.coluna, semHistorico: true });
+      }
+      id = st.insertBlockAt({ indice, tipo, dados: structuredClone(blocks[tipo].defaults), semHistorico: true });
+      if (noModoColaborativo()) publicarEstruturaColaborativa();
+    };
+    if (noModoColaborativo()) salaColaborativa.sessao.doc.transact(inserir, ORIGEM_LOCAL);
+    else inserir();
+    piscada = null;
     renderizar({ inspetor: true });
     const bloco = elPaginas.querySelector(`[data-id="${id}"][data-nome]`);
-    if (bloco) rolarAteBloco(bloco, 'auto');
+    if (bloco) revelarBloco(bloco);
+    const posicao = st.doc.blocks.findIndex((b) => b.id === id);
+    diagnosticarInsercao('inline-concluida', { origem: 'inline', tipo, id, indice: posicao,
+      anterior: st.doc.blocks[posicao - 1]?.id ?? null,
+      posterior: st.doc.blocks[posicao + 1]?.id ?? null,
+      pagina: bloco?.closest('.papel')?.dataset.pagina ?? null,
+      scrollDepois: elArea.scrollTop });
     if (tipo === TIPO_BLOCO.EQUACAO) { editorMat.abrirBloco(id); return; }
     const campo = (tipo === TIPO_BLOCO.NOTA_LATERAL
       ? elPaginas.querySelector(`[data-id="${id}"][data-campo="corpo"][contenteditable="true"]`)
@@ -2061,7 +2156,7 @@ inserterInline = criarInserterInline({
       selecao.removeAllRanges();
       selecao.addRange(faixa);
     } else {
-      elInspetor.querySelector('input[data-key], textarea[data-key]')?.focus();
+      elInspetor.querySelector('input[data-key], textarea[data-key]')?.focus({ preventScroll: true });
     }
   },
 });
@@ -2256,11 +2351,32 @@ $('#sair-colaboracao').addEventListener('click', async () => {
   catch (erro) { status('falha ao sair', 'erro', erro.message || String(erro)); }
 });
 
-$('#exemplo').addEventListener('click', () => {
-  if (st.doc.blocks.length && !confirm('Substituir o documento atual pelo exemplo (Aula 01)?')) return;
-  st.substituir(exemploAula01());
+$('#exemplo').addEventListener('click', async () => {
+  if (st.doc.blocks.length && !confirm('Substituir o documento atual pelo exemplo TG ITA sobre palmeiras?')) return;
+  const documento = exemploPalmeiras();
+  if (!await prepararDocumento(documento)) {
+    avisoRapido('Não foi possível carregar o estilo TG ITA.');
+    return;
+  }
+  st.substituir(documento.blocks);
+  st.definirEstilo(documento.estilo, { semHistorico: true });
+  st.doc.literal = documento.literal;
+  st.doc.nocite = documento.nocite;
+  st.doc.metadadosAcademicos = documento.metadadosAcademicos;
+  piscada = null;
+  sincronizarPerfilDoDocumento();
+  limparCacheDeMedidas();
   atualizarBotaoLiteral();
-  renderizar({ inspetor: true });
+  if (!renderizar({ inspetor: true })) {
+    st.undo();
+    sincronizarPerfilDoDocumento();
+    limparCacheDeMedidas();
+    atualizarBotaoLiteral();
+    renderizar({ inspetor: true });
+    return;
+  }
+  elArea.scrollTo({ top: 0, behavior: 'auto' });
+  status('exemplo TG ITA', 'ok', 'Documento demonstrativo sobre palmeiras.');
 });
 
 $('#limpar').addEventListener('click', () => {

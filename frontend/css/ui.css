@@ -1057,7 +1057,12 @@ li.sortable-fallback .acoes, li.sortable-fallback .marca { display: none; }
 .nav-paginas {
   position: fixed; right: calc(var(--ui-painel-dir) + 10px); bottom: 22px;
   display: inline-flex; flex-direction: column; align-items: stretch; gap: 4px;
-  width: 52px;
+  /* A pílula cresce com a QUANTIDADE DE DÍGITOS que o chip pode mostrar (o
+     total da paginação e o que o leitor está digitando, em `--nav-digitos`,
+     escrito pelo `navegador-paginas.mjs` a cada desenho). Com 1–2 dígitos ela
+     fica nos 52px de sempre; com 100+ páginas alarga em vez de cortar o
+     número. O piso de 52px é o que o rótulo do zoom ("125%") exige. */
+  width: max(52px, calc(26px + var(--nav-digitos, 2) * 11.5px));
   padding: 8px 6px;
   background: color-mix(in srgb, var(--ui-painel) 94%, transparent);
   border: 1px solid var(--ui-linha);
@@ -1098,23 +1103,29 @@ li.sortable-fallback .acoes, li.sortable-fallback .marca { display: none; }
   background: var(--ui-acento-fraco);
   border-color: var(--ui-acento);
 }
-.nav-paginas-atual {
+/* O `input[type=number]` genérico deste arquivo (topo, "input[type=text],
+   input[type=number], textarea…") é mais específico do que uma classe sozinha
+   — 0,1,1 contra 0,1,0 — e por isso o número grande nunca aparecia: o campo
+   saía com a fonte herdada (13px), a borda e o `padding` do formulário, e o
+   número já era cortado a partir do SEGUNDO dígito. O seletor com o `input`
+   empata em especificidade com o genérico e vence por vir depois. */
+input.nav-paginas-atual {
   /* Apaga a aparência de input: sem borda, sem fundo, sem spinner. É só o
      número grande. */
   -moz-appearance: textfield;
-  width: 100%;
+  width: 100%; padding: 0; border: 0; border-radius: 0;
   font: 700 20px/1 'TeX Gyre Heros', Helvetica, Arial, sans-serif;
   letter-spacing: -.01em;
   color: var(--ui-texto);
   text-align: center;
-  background: transparent; border: 0; padding: 0;
+  background: transparent;
 }
-.nav-paginas-atual::-webkit-outer-spin-button,
-.nav-paginas-atual::-webkit-inner-spin-button {
+input.nav-paginas-atual::-webkit-outer-spin-button,
+input.nav-paginas-atual::-webkit-inner-spin-button {
   -webkit-appearance: none; margin: 0;
 }
-.nav-paginas-atual:focus { outline: none; }
-.nav-paginas-atual:disabled { color: var(--ui-suave); }
+input.nav-paginas-atual:focus { outline: none; }
+input.nav-paginas-atual:disabled { color: var(--ui-suave); }
 .nav-paginas-total {
   margin-top: 2px;
   font-size: 9.5px;

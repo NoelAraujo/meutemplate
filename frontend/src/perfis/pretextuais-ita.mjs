@@ -1,5 +1,5 @@
 import { normalizarFigura } from '../math/figuras.js';
-import { htmlFolhasIniciaisIta } from './pretextuais-ita-folhas.mjs';
+import { htmlFolhasIniciaisIta, htmlFolhaRegistroIta } from './pretextuais-ita-folhas.mjs';
 import { dividirListaIta } from './pretextuais-ita-listas.mjs';
 import { tituloDaFiguraComposta } from './figura-composta-ita.mjs';
 import { registrarDiagnostico } from '../diagnostico.mjs';
@@ -49,7 +49,8 @@ function item(titulo, numero = '', referencia = '') {
 }
 function itemSumario(bloco, numero, titulo) {
   const id = esc(bloco.id);
-  const classe = bloco.tipo === 'secao' ? 'sumario-secao' : 'sumario-capitulo';
+  const classe = ['secao', 'subsecao', 'subsubsecao'].includes(bloco.tipo)
+    ? `sumario-${bloco.tipo}` : 'sumario-capitulo';
   const semNumero = numero ? '' : ' sumario-sem-numero';
   return `<li class="${classe}${semNumero}" data-ref-id="${id}">`
     + `<span class="sumario-numero">${esc(numero)}</span>`
@@ -135,6 +136,61 @@ export const LISTAS_OPCIONAIS_ITA = [
   { chave: 'listaSiglas', id: 'lista-siglas', titulo: 'Lista de Abreviaturas e Siglas', classes: 'lista siglas' },
   { chave: 'listaSimbolos', id: 'lista-simbolos', titulo: 'Lista de Símbolos', classes: 'lista siglas simbolos' },
 ];
+
+export const PAGINAS_POS_TEXTUAIS_ITA = [
+  { chave: 'apendices', titulo: 'Apêndices', singular: 'Apêndice', tituloCampo: 'tituloApendices', campo: 'apendices' },
+  { chave: 'anexos', titulo: 'Anexos', singular: 'Anexo', tituloCampo: 'tituloAnexos', campo: 'anexos' },
+  { chave: 'glossario', titulo: 'Glossário', singular: 'Glossário', tituloCampo: 'tituloGlossario', campo: 'glossario' },
+];
+
+/** Seções pós-textuais opcionais do TG ITA; Referências são obrigatórias. */
+export function gerarPaginasPosTextuaisIta({ id = '', dados = {} } = {}) {  return PAGINAS_POS_TEXTUAIS_ITA
+    .filter(({ chave }) => dados[`tem${chave[0].toUpperCase()}${chave.slice(1)}`] === true)
+    .map(({ chave, titulo, singular, tituloCampo, campo }) => {
+      const tituloPagina = texto(dados[tituloCampo]) || titulo;
+      return {
+        id: `__${chave}`,
+        titulo: tituloPagina,
+        singular,
+        tituloCampo,
+        textoTitulo: String(dados[tituloCampo] || ''),
+        campo,
+        texto: String(dados[campo] || ''),
+        blocoId: id,
+      };
+    });
+}
+
+/** Id da folha de registro no paginador (a última folha, fora da numeração). */
+export const PAGINA_FOLHA_REGISTRO_ITA = '__registro';
+
+/**
+ * A Folha de Registro do Documento é a última folha do TG: obrigatória na versão
+ * final (é o que o modelo do ITA diz), fora da numeração e do sumário. Nasce
+ * junto com o bloco de páginas pré-textuais de quem tem o perfil TG ITA; o
+ * interruptor `temFolhaRegistro` do inspetor desliga enquanto o trabalho é
+ * rascunho. Devolve `null` quando desligada.
+ */
+export function folhaRegistroAtiva(dados = {}) {
+  return dados.temFolhaRegistro !== false;
+}
+
+export function paginaFolhaRegistroIta({ id = '', dados = {} } = {}) {
+  if (!folhaRegistroAtiva(dados)) return null;
+  const ed = (campo, valor, placeholder, opcoes) => editavel(id, campo, valor, placeholder, opcoes);
+  const pagina = emPagina(PAGINA_FOLHA_REGISTRO_ITA,
+    htmlFolhaRegistroIta({ id, dados, ed }), 'folha-registro-pagina');
+  // Sem fólio: o formulário é preenchido pela Biblioteca e não conta na
+  // numeração (as outras folhas sem fólio são capa, rosto e ficha).
+  pagina.paginaEspecial.semFolio = true;
+  // O `titulo` é o que a folha usa como `data-nome` (e a lista de blocos e a
+  // navegação leem dali): sem ele a última folha apareceria como "Páginas
+  // pré-textuais · TG ITA", que é o rótulo do bloco inteiro.
+  pagina.paginaEspecial.titulo = 'Folha de Registro do Documento';
+  pagina.titulo = 'Folha de Registro do Documento';
+  pagina.blocoId = id;
+  return pagina;
+}
 
 export function listaOpcionalAtiva(dados, chave, entradas = []) {
   const prop = `tem${chave[0].toUpperCase()}${chave.slice(1)}`;
@@ -251,13 +307,16 @@ export function gerarPaginasPretextuaisIta({ id = '', blocks = [], dados = {}, n
     }
   }
 
-  const sumario = blocks.filter((bloco) => ['capitulo', 'secao'].includes(bloco.tipo));
+  const sumario = blocks.filter((bloco) => ['capitulo', 'secao', 'subsecao', 'subsubsecao'].includes(bloco.tipo));
   const entradasSumario = sumario.map((bloco) => {
     const nome = texto(bloco.dados?.titulo) || 'Sem título';
     const numero = numeros.get(bloco.id) || '';
     return itemSumario(bloco, numero, nome);
   });
   if (temReferencias) entradasSumario.push(itemSumario({ id: '__referencias', tipo: 'referencia' }, '', 'Referências'));
+  for (const pagina of gerarPaginasPosTextuaisIta({ id, dados })) {
+    entradasSumario.push(itemSumario({ id: pagina.id, tipo: 'pos-textual' }, '', pagina.titulo));
+  }
   const entradas = entradasSumario.length ? entradasSumario
     : ['<li class="sumario-vazio"><span>O sumário será preenchido conforme você adicionar capítulos e seções.</span></li>'];
   paginas.push(...paginasDeLista('sumario', 'Sumário', entradas, 'sumario'));
@@ -282,6 +341,12 @@ export function atualizarPaginasReferenciadas(paginas) {
   const totalFolhas = paginas.length;
   for (const pagina of paginas) {
     if (!pagina.paginaEspecial) continue;
+    if (pagina.paginaEspecial.id?.startsWith('__')) {
+      porBloco.set(pagina.paginaEspecial.id, pagina.numero);
+    }
+  }
+  for (const pagina of paginas) {
+    if (!pagina.paginaEspecial) continue;
     pagina.paginaEspecial.html = pagina.paginaEspecial.html.replace(
       /<b data-ref-page="([^"]+)"><\/b>/gu,
       (_marcacao, id) => `<b data-ref-page="${id}">${esc(porBloco.get(id) || '')}</b>`,
@@ -290,6 +355,12 @@ export function atualizarPaginasReferenciadas(paginas) {
       pagina.paginaEspecial.html = pagina.paginaEspecial.html.replace(
         /(data-campo="folhas"[^>]*)>(\s*<\/span>)/gu,
         (_match, p1, p2) => `${p1.replace(/\s+data-pretextual-pendente="true"/gu, '')}>${totalFolhas}${p2}`,
+      );
+      // A Folha de Registro é a última folha e pede o total SEM se contar
+      // (campo 4 do formulário): o `-1` é ela mesma.
+      pagina.paginaEspecial.html = pagina.paginaEspecial.html.replace(
+        /(data-campo="paginasRegistro"[^>]*)>(\s*<\/span>)/gu,
+        (_match, p1, p2) => `${p1.replace(/\s+data-pretextual-pendente="true"/gu, '')}>${Math.max(0, totalFolhas - 1)}${p2}`,
       );
     }
   }
@@ -308,6 +379,11 @@ export const defaultsPretextuaisIta = {
   dedicatoria: '', agradecimentos: '', epigrafe: '', autorEpigrafe: '', resumo: '',
   palavrasChave: '', abstract: '', keywords: '', siglas: '', simbolos: '',
   larguraColunaSimbolosMm: 12.5, tamanhoFonteSiglasPt: 12,
+  temApendices: false, tituloApendices: '', apendices: '',
+  temAnexos: false, tituloAnexos: '', anexos: '',
+  temGlossario: false, tituloGlossario: '', glossario: '',
+  // A Folha de Registro é obrigatória na versão final do TG: nasce ligada.
+  temFolhaRegistro: true, paginasRegistro: '', registroNacional: '', registroSigilo: '',
 };
 
 export const CURSOS_ITA = Object.freeze([

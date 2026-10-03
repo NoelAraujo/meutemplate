@@ -30,3 +30,24 @@ export const secao = {
   toTeX: (b, ctx) => `\\subheading{${ctx.numeros.get(b.id) || ''}}{${paraLaTeX(b.dados.titulo || '')}}`,
   resumo: (b, ctx) => `${ctx.numeros.get(b.id) || ''} ${b.dados.titulo}`,
 };
+
+/** Subníveis compartilham a edição e o comportamento de quebra da seção. */
+function criarSubnivel(tipo, label) {
+  const def = {
+    ...secao,
+    label,
+    defaults: { titulo: `Nova ${label.toLocaleLowerCase('pt-BR')}` },
+    fatias: (b, ctx) => [{
+      tipo, id: b.id, nome: label,
+      html: `<header class="secao ${tipo}"${attr(b, def)}>`
+        + `<span class="num">${esc(ctx.numeros.get(b.id) || '')}</span>`
+        + `<span class="tit"${editavel(b, 'titulo')}>`
+        + `${comMarcas({ texto: b.dados.titulo, ctx, bloco: b, campo: 'titulo' })}</span></header>`,
+      notas: [], fatiar: null,
+    }],
+  };
+  return def;
+}
+
+export const subsecao = criarSubnivel(TIPO_BLOCO.SUBSECAO, 'Subseção');
+export const subsubsecao = criarSubnivel(TIPO_BLOCO.SUBSUBSECAO, 'Subsubseção');

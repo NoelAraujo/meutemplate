@@ -268,6 +268,24 @@ else
     echo "  aviso  Playwright ou Chromium ausente: pulei a prova do campo vetorial"
 fi
 
+# A prova do RODAPÉ DE NOTAS nas duas composições: no pé da mancha (dentro das
+# margens), filete de 5 cm do ABNT no perfil acadêmico (o material do ITA não
+# trata do assunto) e badge com o vão da classe. Mede a folha de verdade; quando
+# faltam as dependências, AVISA e pula.
+if python3 -c 'import playwright' >/dev/null 2>&1 && [ -x /usr/bin/chromium-browser ]; then
+    LOG_RODAPE=$(mktemp)
+    if timeout 300 python3 "$WEB/testes/check-rodape.py" > "$LOG_RODAPE" 2>&1; then
+        echo "  ok    rodapé de notas no pé da mancha (testes/check-rodape.py)"
+    else
+        red "  FAIL  rodapé de notas REPROVADO"
+        sed 's/^/    /' "$LOG_RODAPE" | tail -25
+        fail=1
+    fi
+    rm -f "$LOG_RODAPE"
+else
+    echo "  aviso  Playwright ou Chromium ausente: pulei a prova do rodapé de notas"
+fi
+
 # O .tex exportado compilando com o artbook.cls do próprio pacote: é a única
 # prova de que o que o editor gera é LaTeX que o xelatex aceita (os outros testes
 # conferem o TEXTO gerado, não o PDF). Pula com aviso quando não há xelatex.

@@ -54,8 +54,7 @@ export function cursoComPrefixo(curso) {
   return `Curso de ${c}`;
 }
 
-export function htmlFolhasIniciaisIta({ autores, dados, ed, autoresHTML, autoresCapaHTML, id = '', temCoorientador = false }) {
-  const esc = (valor) => String(valor ?? '').replace(/[&<>\"]/g, (c) => (
+export function htmlFolhasIniciaisIta({ autores, dados, ed, autoresHTML, autoresCapaHTML, id = '', temCoorientador = false }) {  const esc = (valor) => String(valor ?? '').replace(/[&<>\"]/g, (c) => (
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]
   ));
   const titulo = () => ed('titulo', dados.titulo || '', 'Título do Trabalho de Graduação');
@@ -121,4 +120,72 @@ export function htmlFolhasIniciaisIta({ autores, dados, ed, autoresHTML, autores
       <div class="assinaturas assinaturas-${assinaturas.length}">${assinaturas.join('')}</div>
       <footer>São José dos Campos, ${ed('dataAprovacao', dados.dataAprovacao || '', 'XX de [mês]', { unica: true })} de ${ano()}</footer>`,
   };
+}
+
+/**
+ * A FOLHA DE REGISTRO DO DOCUMENTO — a última folha do TG, fora da numeração e
+ * do sumário. O formulário é o `2.Folha_de_registro_(TG).doc` do modelo do ITA
+ * (o arquivo oficial, convertido pelo LibreOffice para conferência): doze campos
+ * numa tabela de quatro colunas, cabeçalho e campos 5–12 em `colspan="4"`, e só
+ * a linha 1–4 com as quatro células.
+ *
+ * Geometria e desenho vêm do `mockup-tcc/sections/10-pos-textuais.html` e do
+ * `mockup-tcc/skill.md`: folha A4, caixa interna em x 25–184mm / y 38–257mm
+ * (159×219mm), rótulos de 8pt, valores de 9–10pt, resumo com passo de 17,3pt,
+ * grade preta de .75pt. Quem prova é
+ * `testes/retrato-app.py --conferir-registro`.
+ *
+ * Campos que a Biblioteca preenche (2, 3 e 9) saem com a instrução oficial do
+ * formulário; os outros vêm dos dados do trabalho e continuam editáveis na
+ * folha, como o resto das páginas do TG.
+ */
+export function htmlFolhaRegistroIta({ id = '', dados = {}, ed = () => '' }) {
+  const esc = (valor) => String(valor ?? '').replace(/[&<>\"]/g, (c) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]
+  ));
+  const autores = (Array.isArray(dados.autores) ? dados.autores : [])
+    .map((a) => String(a ?? '').trim()).filter(Boolean);
+  const nomes = autores.length
+    ? autores.map((_, i) => ed(`autores.${i}`, autores[i], 'Nome completo do(a) autor(a)', { unica: true })).join('<br>')
+    : ed('autores.0', '', 'Nome completo do(a) autor(a)', { unica: true });
+  const curso = nomeDoCursoSemPrefixo(dados.curso || '');
+  const orientacao = apresentacaoOrientador(dados);
+  const temCoorientador = Boolean(String(dados.coorientador || '').trim());
+  const coorientacao = apresentacaoOrientador({ ...dados, orientacaoPessoa: 'coorientador' });
+  const campo = (rotulo, conteudo, classe = '') => (
+    `<tr class="${classe}"><td class="campo-registro" colspan="4">`
+    + `<strong>${esc(rotulo)}</strong>${conteudo}</td></tr>`
+  );
+  return `<table class="folha-registro" aria-label="Folha de Registro do Documento">
+    <colgroup><col><col><col><col></colgroup>
+    <tbody>
+      <tr class="registro-cabecalho"><th colspan="4" scope="colgroup">FOLHA DE REGISTRO DO DOCUMENTO
+        <small>(ver instruções no capítulo 7)</small></th></tr>
+      <tr class="registro-identificacao">
+        <td><strong>1. CLASSIFICAÇÃO/TIPO</strong>TC</td>
+        <td><strong>2. DATA</strong><em>deixe em branco</em></td>
+        <td><strong>3. REGISTRO N°</strong><em>deixe em branco</em></td>
+        <td><strong>4. N° DE PÁGINAS</strong>${ed('paginasRegistro', dados.paginasRegistro || '', 'Número total, da folha de rosto até a última', { unica: true })}</td>
+      </tr>
+      ${campo('5. TÍTULO E SUBTÍTULO:', `<p>${ed('titulo', dados.titulo || '', 'Título do Trabalho de Graduação')}</p>`, 'registro-linha-5')}
+      ${campo('6. AUTOR(ES):', `<p>${nomes}</p>`, 'registro-linha-6')}
+      ${campo('7. INSTITUIÇÃO(ÕES)/ÓRGÃO(S) INTERNO(S)/DIVISÃO(ÕES):', '<p>Instituto Tecnológico de Aeronáutica - ITA</p>', 'registro-linha-7')}
+      ${campo('8. PALAVRAS-CHAVE SUGERIDAS PELO AUTOR:', `<p>${ed('palavrasChave', dados.palavrasChave || '', 'palavra-chave 1. palavra-chave 2.')}</p>`, 'registro-linha-8')}
+      ${campo('9. PALAVRAS-CHAVE RESULTANTES DE INDEXAÇÃO:', '<p><em>Solicite o preenchimento dos campos 2, 3 e 9 — envie este formulário para doc.pt@ita.br</em></p>', 'registro-linha-9')}
+      ${campo('10. APRESENTAÇÃO:', '<p class="sigilo">'
+        + `${ed('registroNacional', dados.registroNacional || '( X ) Nacional', '( X ) Nacional     ( ) Internacional', { unica: true })}</p>`
+        + `<p>ITA, São José dos Campos. Curso de Graduação em ${curso
+          ? ed('curso', curso, 'Engenharia [nome do curso]', { comodidade: 'curso-ita' })
+          : ed('curso', '', 'Engenharia [nome do curso]', { comodidade: 'curso-ita' })}. `
+        + `Orientador(es): ${orientacao.titulo ? `${esc(orientacao.titulo)} ` : ''}`
+        + `${ed('orientador', dados.orientador || '', `Nome completo ${orientacao.papel === 'Orientadora' ? 'da orientadora' : 'do orientador'}`)}`
+        + (temCoorientador
+          ? `; coorientador(es): ${coorientacao.titulo ? `${esc(coorientacao.titulo)} ` : ''}`
+            + `${ed('coorientador', dados.coorientador || '', 'Nome completo do(a) co-orientador(a)')}`
+          : '')
+        + `. Publicado em ${ed('ano', dados.ano || '', '20XX', { unica: true })}.</p>`, 'registro-linha-10')}
+      ${campo('11. RESUMO:', `<p>${ed('resumo', dados.resumo || '', 'Reproduza aqui o resumo do Trabalho de Graduação.')}</p>`, 'registro-linha-11 resumo')}
+      ${campo('12. GRAU DE SIGILO:', `<p class="sigilo">${ed('registroSigilo', dados.registroSigilo || '( X ) OSTENSIVO     ( ) RESERVADO     ( ) SECRETO', '( X ) OSTENSIVO   ( ) RESERVADO   ( ) SECRETO', { unica: true })}</p>`, 'registro-linha-12')}
+    </tbody>
+  </table>`;
 }

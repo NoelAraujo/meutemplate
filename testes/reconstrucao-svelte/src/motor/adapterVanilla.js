@@ -2,39 +2,44 @@
  * Adaptador do motor Vanilla real para o protótipo Svelte.
  *
  * Responsabilidades:
- * 1. Usar `src/state.js` como única fonte de verdade do documento (não o modelo
- *    simplificado do protótipo).
- * 2. Chamar `src/paginar.js` e `src/blocks/registry.js` para obter a distribuição
- *    real das páginas.
+ * 1. Usar `frontend/src/state.js` como única fonte de verdade do documento
+ *    (não o modelo simplificado do protótipo).
+ * 2. Chamar `frontend/src/paginar.js` e `frontend/src/blocks/registry.js` para
+ *    obter a distribuição real das páginas.
  * 3. Renderizar a folha real dentro de um container Svelte, reproduzindo o
- *    desenho de `src/app.js` (desenharFolhas + preencherColuna) em versão mínima.
+ *    desenho de `frontend/src/app.js` (desenharFolhas + preencherColuna).
  * 4. Permitir edição de campos via `state.updateDados` e repaginar.
  *
  * Limitações desta fase:
- * - O desenho segue o layout real, mas ainda não incorpora `editar.js`,
- *   caret/undo colaborativo, notas de rodapé editáveis ou seleção de bloco.
- * - A visualização é fiel na estrutura (folhas, colunas, blocos HTML reais),
- *   mas não em efeitos visuais avançados (piscada, zoom, cursor de colaboração).
+ * - O desenho segue o layout real, mas ainda não incorpora efeitos visuais
+ *   avançados (piscada, zoom, cursor de colaboração).
  */
 import * as st from '../../../../frontend/src/state.js';
 import { blocks, paletaPorCategoria } from '../../../../frontend/src/blocks/registry.js';
-import { COLUNA } from '../../../../frontend/src/constants.js';
+import { COLUNA, TIPO_BLOCO } from '../../../../frontend/src/constants.js';
 import { paginar, limparCacheDeMedidas } from '../../../../frontend/src/paginar.js';
 import { esc } from '../../../../frontend/src/esc.js';
 import { criarEditor } from '../../../../frontend/src/editar.js';
 import { abrir, serializar, paraNDJSON } from '../../../../frontend/src/projeto.mjs';
 import { catalogoPadrao, resolverPerfil, estiloDoPerfil } from '../../../../frontend/src/perfis/documento.mjs';
+import { FORMATO_PAGINA } from '../constants.js';
 import '../../../../frontend/css/artbook.css';
+
+/** Vão entre folhas, igual ao `.paginas .papel` do artbook.css. */
+const VAO_ENTRE_FOLHAS_MM = 8;
+/** Altura usada quando `--papel-h` não está no CSS (mm). */
+const ALTURA_PAPEL_PADRAO_MM = 240;
+/** Raio padrão de recorte da prancha, em fração da altura do papel. */
+const RAIO_PRANCHA_PADRAO = 0.62;
 
 /**
  * Converte blocos do modelo simplificado do protótipo Svelte para o formato
- * real de `src/state.js` ({ id, tipo, dados, coluna }).
+ * real de `state.js` ({ id, tipo, dados, coluna }).
  */
 export function converterBlocosParaReal(blocosSvelte) {
   return blocosSvelte.map((b) => {
     const { tipo, id, ...campos } = b;
-    const dados = { ...campos };
-    const bloco = { id: String(id), tipo, dados };
+    const bloco = { id: String(id), tipo, dados: { ...campos } };
     if (b.coluna) bloco.coluna = b.coluna;
     return bloco;
   });
@@ -42,8 +47,8 @@ export function converterBlocosParaReal(blocosSvelte) {
 
 /**
  * Projeção inversa: blocos reais → modelo simplificado do protótipo.
- * É fiel porque o modelo simples apenas "espalha" `dados` no topo; não serve
- * para compor a árvore real, mas mantém a UI Svelte mostrando o que está no doc.
+ * O modelo simples apenas "espalha" `dados` no topo; não serve para compor a
+ * árvore real, mas mantém a UI Svelte mostrando o que está no documento.
  */
 export function converterBlocosParaSvelte(blocosReais) {
   return blocosReais.map((b) => ({
@@ -54,6 +59,14 @@ export function converterBlocosParaSvelte(blocosReais) {
   }));
 }
 
+/** Altura do papel em mm, lida do tema com um padrão seguro. */
+function alturaPapelMm() {
+  const valor = parseFloat(
+    getComputedStyle(document.documentElement).getPropertyValue('--papel-h')
+  );
+  return valor || ALTURA_PAPEL_PADRAO_MM;
+}
+
 function folioHTML(p) {
   return `<div class="folio" aria-hidden="true"><div class="regua"></div>`
     + `<div class="numero"><span class="revista">${esc(p.folio)}</span>`
@@ -62,7 +75,7 @@ function folioHTML(p) {
 
 /**
  * Preenche uma coluna do livro (texto ou nota) com os itens do paginador.
- * Reproduz `preencherColuna` de `src/app.js`.
+ * Reproduz `preencherColuna` de `frontend/src/app.js`.
  */
 function preencherColuna(coluna, dados) {
   if (!dados || !dados.itens.length) return;
@@ -80,7 +93,7 @@ function preencherColuna(coluna, dados) {
   }
   coluna.appendChild(fluxo);
 
-  if (dados.rodape && dados.rodape.length) {
+  if (dados.rodape?.length) {
     const rod = document.createElement('div');
     rod.className = 'rodape';
     rod.innerHTML = '<div class="regua"></div>' + dados.rodape.map((nt) => (
@@ -92,144 +105,98 @@ function preencherColuna(coluna, dados) {
   }
 }
 
-/**
- * Desenha as folhas paginadas no container, reproduzindo `desenharFolhas` de
- * `src/app.js` sem os efeitos colaterais globais (inserterInline, marcarSelecao,
- * pintarPiscada, etc.).
- */
-function desenharFolhasNoContainer(container, paginas) {
-  container.innerHTML = '';
-  const frag = document.createDocumentFragment();
+/** `<section class="papel">` com os data-attributes comuns a toda folha. */
+function novaFolha(p) {
+  const sec = document.createElement('section');
+  sec.className = 'papel';
+  sec.dataset.paridade = p.paridade;
+  sec.dataset.pagina = String(p.numero);
+  sec.dataset.estiloDocumento = document.documentElement.dataset.perfilDocumento || FORMATO_PAGINA.ARTBOOK;
+  return sec;
+}
 
-  const emBranco = paginas.length === 0;
-  const lista = emBranco
-    ? [{ numero: 1, paridade: 'impar', folio: '', folioSimples: '',
-         nota: { itens: [], rodape: [] }, texto: { itens: [], rodape: [] } }]
-    : paginas;
+/** Folha de página pré-textual (capa, rosto, ficha…), que traz o próprio HTML. */
+function folhaPretextual(p) {
+  const especial = p.paginaEspecial;
+  const sec = novaFolha(p);
+  sec.classList.add('papel-pretextual', `papel-pretextual-${especial.id}`);
+  sec.innerHTML = folioHTML(p)
+    + `<article class="pagina-pretextual ${especial.classes || ''}" data-id="${esc(especial.blocoId || '')}" data-nome="Páginas pré-textuais · TG ITA" aria-label="${especial.id}">${especial.html}</article>`;
+  return sec;
+}
 
-  for (const p of lista) {
-    const sec = document.createElement('section');
-    sec.className = 'papel';
-    sec.dataset.paridade = p.paridade;
-    sec.dataset.pagina = String(p.numero);
-    sec.dataset.estiloDocumento = document.documentElement.dataset.perfilDocumento || 'artbook';
+/** Folha de prancha: fundo opcional, sangria e recorte por raio. */
+function folhaPrancha(p) {
+  const { escuro, sangrar, raio, html } = p.prancha;
+  const sec = novaFolha(p);
+  sec.classList.add('papel-prancha', escuro ? 'papel-prancha-escura' : 'papel-prancha-clara');
+  if (sangrar) sec.classList.add('papel-prancha-sangrada');
+  const proporcao = Number(raio) || RAIO_PRANCHA_PADRAO;
+  sec.style.setProperty('--prancha-raio', `${(proporcao * alturaPapelMm()).toFixed(2)}mm`);
+  sec.innerHTML = (escuro ? '<div class="prancha-fundo"></div>' : '')
+    + (escuro || sangrar ? '' : folioHTML(p))
+    + `<div class="prancha-conteudo">${html}</div>`;
+  return sec;
+}
 
-    if (p.paginaEspecial) {
-      sec.classList.add('papel-pretextual', `papel-pretextual-${p.paginaEspecial.id}`);
-      sec.innerHTML = folioHTML(p)
-        + `<article class="pagina-pretextual ${p.paginaEspecial.classes || ''}" data-id="${esc(p.paginaEspecial.blocoId || '')}" data-nome="Páginas pré-textuais · TG ITA" aria-label="${p.paginaEspecial.id}">${p.paginaEspecial.html}</article>`;
-      frag.appendChild(sec);
-      continue;
-    }
+/** Folha comum: fólio, mancha, capítulo e as duas colunas da grade. */
+function folhaComum(p) {
+  const sec = novaFolha(p);
+  sec.innerHTML = folioHTML(p)
+    + `<div class="mancha">${p.capitulo || ''}<div class="grade">`
+    + `<div class="coluna coluna-nota"></div><div class="coluna coluna-texto"></div>`
+    + '</div></div>';
+  preencherColuna(sec.querySelector('.coluna-nota'), p.nota);
+  preencherColuna(sec.querySelector('.coluna-texto'), p.texto);
+  return sec;
+}
 
-    if (p.prancha) {
-      sec.classList.add('papel-prancha');
-      const escura = p.prancha.escuro;
-      sec.classList.add(escura ? 'papel-prancha-escura' : 'papel-prancha-clara');
-      if (p.prancha.sangrar) sec.classList.add('papel-prancha-sangrada');
-      const raio = Number(p.prancha.raio) || 0.62;
-      const alturaPapelMm = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--papel-h')) || 240;
-      sec.style.setProperty('--prancha-raio', `${(raio * alturaPapelMm).toFixed(2)}mm`);
-      sec.innerHTML = (escura ? '<div class="prancha-fundo"></div>' : '')
-        + (escura || p.prancha.sangrar ? '' : folioHTML(p))
-        + `<div class="prancha-conteudo">${p.prancha.html}</div>`;
-      frag.appendChild(sec);
-      continue;
-    }
+function folhaEmBranco() {
+  return folhaComum({
+    numero: 1,
+    paridade: 'impar',
+    folio: '',
+    folioSimples: '',
+    nota: { itens: [], rodape: [] },
+    texto: { itens: [], rodape: [] }
+  });
+}
 
-    sec.innerHTML = folioHTML(p)
-      + `<div class="mancha">${p.capitulo || ''}<div class="grade">`
-      + `<div class="coluna coluna-nota"></div><div class="coluna coluna-texto"></div>`
-      + '</div></div>';
-    preencherColuna(sec.querySelector('.coluna-nota'), p.nota);
-    preencherColuna(sec.querySelector('.coluna-texto'), p.texto);
-    frag.appendChild(sec);
-  }
-
-  container.appendChild(frag);
-
-  // A lupa reserva a altura do fluxo simples e das aberturas de revista.
-  const vao = 8; // mm entre folhas (igual ao .paginas .papel do artbook.css)
-  const alturaPapelMm = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--papel-h')) || 240;
-  const altura = lista.length * alturaPapelMm + (lista.length - 1) * vao;
+/** Reserva a altura da bancada (fluxo simples e aberturas de revista), em mm. */
+function reservarAlturasDaBancada(quantidade) {
+  const papel = alturaPapelMm();
+  const altura = quantidade * papel + (quantidade - 1) * VAO_ENTRE_FOLHAS_MM;
   document.documentElement.style.setProperty('--altura-livro', `${altura}mm`);
-  const aberturas = Math.ceil(lista.length / 2);
-  const alturaRevista = aberturas * alturaPapelMm + (aberturas - 1) * vao;
+  const aberturas = Math.ceil(quantidade / 2);
+  const alturaRevista = aberturas * papel + (aberturas - 1) * VAO_ENTRE_FOLHAS_MM;
   document.documentElement.style.setProperty('--altura-revista', `${alturaRevista}mm`);
 }
 
 /**
- * Renderiza uma página de resumo quando não há blocos (para diagnóstico/teste).
+ * Desenha as folhas paginadas no container, reproduzindo `desenharFolhas` de
+ * `frontend/src/app.js` sem os efeitos colaterais globais (inserterInline,
+ * marcarSelecao, pintarPiscada, etc.).
  */
-function renderizarPaginas(container, { paginas, avisos }) {
+function desenharFolhasNoContainer(container, paginas) {
   container.innerHTML = '';
-
-  if (!paginas.length) {
-    container.innerHTML = '<p class="motor-aviso">Documento vazio.</p>';
-    return;
-  }
-
+  const lista = paginas.length ? paginas : [null];
   const frag = document.createDocumentFragment();
 
-  paginas.forEach((pag, i) => {
-    const sec = document.createElement('section');
-    sec.className = 'motor-pagina';
-    sec.dataset.pagina = String(pag.numero || i + 1);
-
-    const titulo = document.createElement('h4');
-    titulo.className = 'motor-pagina-titulo';
-    titulo.textContent = `Página ${pag.numero || i + 1}`;
-    sec.appendChild(titulo);
-
-    const grade = document.createElement('div');
-    grade.className = 'motor-grade';
-
-    const colTexto = document.createElement('div');
-    colTexto.className = 'motor-coluna motor-coluna-texto';
-    (pag.texto?.itens || []).forEach(({ f }) => {
-      colTexto.appendChild(criarNoBloco(f));
-    });
-
-    const colNota = document.createElement('div');
-    colNota.className = 'motor-coluna motor-coluna-nota';
-    (pag.nota?.itens || []).forEach(({ f }) => {
-      colNota.appendChild(criarNoBloco(f));
-    });
-
-    grade.appendChild(colTexto);
-    grade.appendChild(colNota);
-    sec.appendChild(grade);
-    frag.appendChild(sec);
-  });
+  for (const p of lista) {
+    if (!p) frag.appendChild(folhaEmBranco());
+    else if (p.paginaEspecial) frag.appendChild(folhaPretextual(p));
+    else if (p.prancha) frag.appendChild(folhaPrancha(p));
+    else frag.appendChild(folhaComum(p));
+  }
 
   container.appendChild(frag);
-
-  if (avisos.length) {
-    const ul = document.createElement('ul');
-    ul.className = 'motor-avisos';
-    avisos.forEach((aviso) => {
-      const li = document.createElement('li');
-      li.textContent = aviso;
-      ul.appendChild(li);
-    });
-    container.appendChild(ul);
-  }
-}
-
-function criarNoBloco(fatia) {
-  const div = document.createElement('div');
-  div.className = `motor-bloco motor-bloco-${fatia.tipo}`;
-  div.dataset.id = fatia.id;
-  div.dataset.tipo = fatia.tipo;
-  div.dataset.campo = fatia.campoNota || 'texto';
-  div.textContent = `${fatia.nome || fatia.tipo} (${fatia.id})`;
-  return div;
+  reservarAlturasDaBancada(lista.length);
 }
 
 /**
  * Coleta as notas de rodapé das páginas, retornando Map<number, {texto,id,campo,indice}>
- * como `colherNotas` de `src/app.js`. É necessária para `criarEditor` resolver
- * qual bloco/campo receber edições vindas de notas.
+ * como `colherNotas` de `frontend/src/app.js`. É necessária para `criarEditor`
+ * resolver qual bloco/campo receber edições vindas de notas.
  */
 function colherNotas(paginas) {
   const mapa = new Map();
@@ -243,7 +210,7 @@ function colherNotas(paginas) {
           mapa.set(nt.n, {
             texto: nt.texto,
             id: f.id,
-            campo: f.campoNota || 'texto',
+            campo: f.campoNota || COLUNA.TEXTO,
             indice: vistos.length,
           });
           vistos.push(nt.n);
@@ -259,7 +226,6 @@ export class MotorVanillaAdapter {
   #container = null;
   #removerObservador = null;
   #callbacks = new Set();
-  #modoRender = 'folha'; // 'folha' | 'resumo'
   #editor = null;
   #notas = new Map();
   #selecionarCallback = null;
@@ -278,8 +244,7 @@ export class MotorVanillaAdapter {
    * Substitui o documento em memória (`state.doc.blocks`).
    */
   inicializar(blocosSvelte) {
-    const blocosReais = converterBlocosParaReal(blocosSvelte);
-    st.carregarDocumento({ blocks: blocosReais });
+    st.carregarDocumento({ blocks: converterBlocosParaReal(blocosSvelte) });
     limparCacheDeMedidas();
     this.#emitir();
   }
@@ -287,12 +252,11 @@ export class MotorVanillaAdapter {
   /**
    * Monta o adapter num container do DOM (gerenciado pelo Svelte).
    * @param {HTMLElement} container
-   * @param {{ modoRender?: 'folha'|'resumo', aoSelecionar?: (id: string) => void }} [opcoes]
+   * @param {{ aoSelecionar?: (id: string) => void }} [opcoes]
    */
-  montar(container, { modoRender = 'folha', aoSelecionar = null } = {}) {
+  montar(container, { aoSelecionar = null } = {}) {
     if (!container) throw new Error('Container do motor Vanilla é obrigatório');
     this.#container = container;
-    this.#modoRender = modoRender;
     this.#selecionarCallback = aoSelecionar;
     this.sincronizarPerfilNaTela();
     this.renderizar();
@@ -317,17 +281,20 @@ export class MotorVanillaAdapter {
         this.#callbacks.forEach((cb) => cb({ tipo: 'editar', id, campo, valor }));
       },
     });
+    this.#ligarAtalhosUndoRedo();
+  }
 
-    // Ctrl+Z / Ctrl+Y para desfazer/refazer no documento real.
+  /** Ctrl+Z / Ctrl+Shift+Z e Ctrl+Y para desfazer/refazer no documento real. */
+  #ligarAtalhosUndoRedo() {
     const aoKeydown = (e) => {
-      const mod = e.ctrlKey || e.metaKey;
-      if (!mod) return;
-      if (e.key === 'z' || e.key === 'Z') {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const tecla = e.key.toLowerCase();
+      if (tecla === 'z') {
         e.preventDefault();
         if (e.shiftKey) st.redo();
         else st.undo();
         this.renderizar();
-      } else if (e.key === 'y' || e.key === 'Y') {
+      } else if (tecla === 'y') {
         e.preventDefault();
         st.redo();
         this.renderizar();
@@ -346,15 +313,9 @@ export class MotorVanillaAdapter {
     try {
       const resultado = paginar(st.doc, blocks);
       this.#notas = colherNotas(resultado.paginas);
-      if (this.#modoRender === 'folha') {
-        desenharFolhasNoContainer(this.#container, resultado.paginas);
-      } else {
-        renderizarPaginas(this.#container, resultado);
-      }
+      desenharFolhasNoContainer(this.#container, resultado.paginas);
       // A edição real (editar.js) precisa re-ser ligada após redesenhar o DOM.
-      if (this.#modoRender === 'folha' && !this.#editor) {
-        this.#ligarEditor();
-      }
+      if (!this.#editor) this.#ligarEditor();
     } catch (erro) {
       this.#container.innerHTML = `<p class="motor-erro">Erro na paginação: ${erro.message}</p>`;
     }
@@ -384,15 +345,15 @@ export class MotorVanillaAdapter {
   /**
    * Paleta agrupada por categoria (ordem do `paletaPorCategoria` real), com
    * rótulo e dica de coluna por bloco — a mesma informação do `#paleta` do app.
-   * No perfil TG ITA, `prancha` sai da lista, como em `palette.js`.
+   * No perfil TG ITA, `prancha` sai da lista, como em `ui/palette.js`.
    */
   paleta() {
-    const ita = st.doc.estilo?.id === 'tg-ita';
+    const ita = st.doc.estilo?.id === FORMATO_PAGINA.TG_ITA;
     return paletaPorCategoria()
       .map(({ nome, tipos }) => ({
         nome,
         tipos: tipos
-          .filter((tipo) => !(ita && tipo === 'prancha'))
+          .filter((tipo) => !(ita && tipo === TIPO_BLOCO.PRANCHA))
           .map((tipo) => ({
             tipo,
             label: blocks[tipo].label,
@@ -453,7 +414,7 @@ export class MotorVanillaAdapter {
   }
 
   // ------------------------------------------------------------------
-  // Persistência (Etapa E): o documento real é a única fonte de verdade.
+  // Persistência: o documento real é a única fonte de verdade.
   // ------------------------------------------------------------------
 
   /** Documento real em memória (`state.doc`). */
@@ -498,14 +459,14 @@ export class MotorVanillaAdapter {
    * `aoInserirPretextuais` do app.js. Se já existir, só seleciona o bloco.
    */
   inserirPretextuais() {
-    const existente = st.doc.blocks.find((b) => b.tipo === 'pretextuais-ita');
+    const existente = st.doc.blocks.find((b) => b.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA);
     if (existente) {
       st.selecionar(existente.id);
       this.#selecionarCallback?.(existente.id);
       return existente.id;
     }
-    const id = st.insertBlockAt(0, 'pretextuais-ita',
-      structuredClone(blocks['pretextuais-ita'].defaults));
+    const id = st.insertBlockAt(0, TIPO_BLOCO.PRETEXTUAIS_ITA,
+      structuredClone(blocks[TIPO_BLOCO.PRETEXTUAIS_ITA].defaults));
     this.renderizar();
     this.#emitir();
     return id;
@@ -519,9 +480,7 @@ export class MotorVanillaAdapter {
     this.#removerKeydown = null;
   }
 
-  /**
-   * Retorna informações do documento real.
-   */
+  /** Informações do documento real (blocos, páginas, avisos, numeração). */
   info() {
     try {
       const { paginas, avisos, numeros, rotulos, citacoes } = paginar(st.doc, blocks);
@@ -538,14 +497,15 @@ export class MotorVanillaAdapter {
     }
   }
 
-  #emitir(extra = {}) {
+  #emitir() {
     for (const cb of this.#callbacks) {
-      cb({ tipo: 'mudanca', ...extra });
+      cb({ tipo: 'mudanca' });
     }
   }
 
   on(evento, callback) {
-    if (evento === 'change') this.#callbacks.add(callback);
+    if (evento !== 'change') return () => {};
+    this.#callbacks.add(callback);
     return () => this.#callbacks.delete(callback);
   }
 

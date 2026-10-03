@@ -1,0 +1,151 @@
+% ------ Formatação básica ------
+\usepackage[alf, abnt-emphasize=bf]{abntex2cite} % Pacote abntex2cite com a opção alf (alfabética) para citação autor-data
+\usepackage{myurlstyle} % retira o <> de URL nas referências
+\usepackage[main=brazil]{babel}
+\usepackage{fontspec} % para fonte ser Arial
+\setmainfont{Arial}
+
+\linespread{1.5} % para espaçamento entre linhas ser 1.5
+
+\usepackage{pdfpages} % para inserir ficha catalografica
+
+\usepackage{xurl} % quebrar links URL grandes nas referencias
+% NÃO pode colocar o pacote 'hyperref', 
+% pq ele não entende o que fazer com os URL quebrados
+
+
+\usepackage{emptypage} % pagina em branco do preambulo não ter numeração visivel
+
+% ------ Colocar figuras ------
+\usepackage{graphicx} % para figuras
+\usepackage{float} % permite usar [H]
+\usepackage{placeins} % permite usar \FloatBarrier
+
+\usepackage{caption} % para legenda ficar com "-" e não ":"
+\captionsetup{labelsep=endash}
+
+
+
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}   % espaço entre float no topo/fundo e texto
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}       % espaço para floats no meio do texto
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}        % espaço entre dois floats seguidos
+
+
+% ------ Numero da pagina no lado direito superior ------
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{} % Limpa todos os campos de cabeçalho e rodapé
+\fancyheadoffset[R]{0cm} % Cria um deslocamento de 2cm para a direita no cabeçalho
+\renewcommand{\headrulewidth}{0pt} % Remove a linha horizontal no cabeçalho
+\fancyhead[RO]{\thepage} % anverso (odd): canto superior direito
+\fancyhead[LE]{\thepage} % verso (even): canto superior esquerdo
+
+
+% ------ Ajustar altura do cabeçalho e margens ------
+\setlength{\headheight}{15pt} 
+\usepackage[twoside, top=3cm, bottom=2cm, inner=3cm, outer=2cm]{geometry}
+
+
+% ------ Mudanças no sumário e Listas ------
+\usepackage{tocloft}
+\renewcommand{\cftsecleader}{\cftdotfill{\cftdotsep}} % pontilhado na introdução, revisão bibliográfica (nos "capitulos" que são "seções")
+
+% Remover recuo para cada nível de seção
+\setlength{\cftsecindent}{0pt}      % Seções
+\setlength{\cftsubsecindent}{0pt}   % Subseções
+\setlength{\cftsubsubsecindent}{0pt} % Subsubseções
+
+% Centralizar a formatação dos títulos gerenciados pelo tocloft
+\renewcommand{\cfttoctitlefont}{\hfill\normalsize\bfseries}
+\renewcommand{\cftaftertoctitle}{\hfill}
+
+\renewcommand{\cftloftitlefont}{\hfill\normalsize\bfseries}
+\renewcommand{\cftafterloftitle}{\hfill}
+
+\renewcommand{\cftlottitlefont}{\hfill\normalsize\bfseries}
+\renewcommand{\cftafterlottitle}{\hfill}
+
+
+% ------ Correção do Babel para Títulos em Maiúsculo ------
+\addto\captionsbrazil{%
+  \renewcommand{\figurename}{Figura}
+  \renewcommand{\contentsname}{SUMÁRIO}
+  \renewcommand{\listfigurename}{LISTA DE FIGURAS}
+  \renewcommand{\listtablename}{LISTA DE TABELAS}
+  % Estes não são controlados pelo tocloft, então o \centerline é mantido
+  \renewcommand{\refname}{\centerline{REFERÊNCIAS}}
+  \renewcommand{\abstractname}{\centerline{RESUMO}}
+}
+
+
+% ------ Alinhamento de Títulos e Seções à Esquerda ------
+\usepackage{titlesec}
+\titleformat{\section}
+{\normalfont\normalsize\bfseries\raggedright}
+{\thesection}{1em}{}
+
+\titleformat{\subsection}
+{\normalfont\normalsize\bfseries\raggedright}
+{\thesubsection}{1em}{}
+
+% Alinhamento de Títulos Sem Numeração Centralizados
+\titleformat{name=\section,numberless}
+{\normalfont\normalsize\bfseries\centering}
+{}{0em}{}
+
+
+% ------ Ambiente personalizado citacao direta  ------
+% --- para citações com mais de três linhas, com recuo de 4cm da margem esquerda ---
+\usepackage{changepage}
+\usepackage{setspace}
+\newenvironment{citacaodireta}
+{\begin{adjustwidth}{4cm}{0cm}
+\begin{spacing}{1.0}
+\small}
+{\end{spacing}
+\end{adjustwidth}}
+
+
+
+% ------ Configuração geral da indentação ------
+\usepackage{indentfirst}
+\setlength{\parindent}{1.25cm} % Define indentação padrão para o documento
+
+% Ambiente personalizado para resumo/abstract sem indentação
+\newenvironment{resumosemindent}{%
+  \setlength{\parindent}{0pt}% Remove indentação dentro do ambiente
+}{%
+  \par\vspace{1em}% Espaço após o resumo
+}
+
+
+% ------ Para deixar alinhado legenda e fonte da tabela ------
+\usepackage{booktabs}
+\usepackage{threeparttable}
+
+% Suprimir o número que aparecia no rodapé central das páginas
+% Faz o estilo "plain" ficar igual ao "empty" (sem número em nenhuma posição)
+\fancypagestyle{plain}{
+    \fancyhf{}
+    \renewcommand{\headrulewidth}{0pt}
+    \renewcommand{\footrulewidth}{0pt}
+}
+
+% centralizar o sumpario
+\renewcommand{\cfttoctitlefont}{\hfill\normalsize\bfseries}
+\renewcommand{\cftaftertoctitle}{\hfill\null}
+
+
+% ------ Lista de Figuras e Tabelas com "Figura X.", e não apenas o numero da figura ------
+
+\renewcommand{\cftfigpresnum}{Figura~}
+\renewcommand{\cftfigaftersnum}{.\ }
+\setlength{\cftfignumwidth}{5em}
+
+\renewcommand{\cfttabpresnum}{Tabela~}
+\renewcommand{\cfttabaftersnum}{.\ }
+\setlength{\cfttabnumwidth}{5em}
+
+
+
+

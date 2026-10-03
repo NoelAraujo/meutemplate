@@ -9,10 +9,21 @@ function lerEnv(nome, padrao) {
     return import.meta.env[nome];
   }
   if (typeof document !== 'undefined') {
-    const el = document.querySelector(`[data-config-${nome.toLowerCase().replace(/_/g, '-')}]`);
-    if (el) return el.dataset.configName;
+    const el = document.querySelector(`[data-config-${paraAtributo(nome)}]`);
+    if (el) return el.dataset[paraChaveDataset(nome)];
   }
   return padrao;
+}
+
+/** VITE_USE_MOCK_BACKEND → vite-use-mock-backend (data-config-*). */
+function paraAtributo(nome) {
+  return nome.toLowerCase().replace(/_/g, '-');
+}
+
+/** VITE_USE_MOCK_BACKEND → configViteUseMockBackend (dataset). */
+function paraChaveDataset(nome) {
+  const partes = nome.toLowerCase().split('_').map((p) => p[0].toUpperCase() + p.slice(1));
+  return `config${partes.join('')}`;
 }
 
 export const CONFIG = Object.freeze({

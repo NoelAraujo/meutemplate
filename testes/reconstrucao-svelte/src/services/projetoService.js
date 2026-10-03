@@ -1,5 +1,7 @@
-import { requisicao, requisicaoJson } from './apiClient.js';
+import { requisicao, requisicaoJson, erroDaResposta } from './apiClient.js';
 import { CONFIG } from './config.js';
+import { LATENCIA, MENSAGEM } from '../constants.js';
+import { simularLatencia } from './latencia.js';
 
 /**
  * Serviço de projetos.
@@ -35,7 +37,7 @@ class ProjetoService {
         blocos: p.blocos ?? 0
       }));
     }
-    await this.#latencia(80);
+    await simularLatencia(LATENCIA.LISTAR);
     return [...this.#projetos];
   }
 
@@ -60,7 +62,7 @@ class ProjetoService {
         blocos: contarBlocos(ndjson)
       };
     }
-    await this.#latencia(120);
+    await simularLatencia(LATENCIA.CRIAR);
     const id = nome.toLowerCase().replace(/[^a-z0-9]/g, '-');
     const projeto = { id, nome, modificado: 'Agora', blocos: contarBlocos(ndjson) || 1 };
     this.#projetos.unshift(projeto);
@@ -78,7 +80,7 @@ class ProjetoService {
       const revisao = (res.headers.get('ETag') || '').replace(/"/g, '') || null;
       return { id, texto: await res.text(), revisao };
     }
-    await this.#latencia(100);
+    await simularLatencia(LATENCIA.CARREGAR);
     const projeto = this.#projetos.find((p) => p.id === id);
     if (!projeto) throw new Error('Projeto não encontrado');
     return { id, nome: projeto.nome, texto: null, revisao: null };
@@ -102,9 +104,9 @@ class ProjetoService {
       const dados = await res.json();
       return { salvo: dados.salvo, revisao: dados.revisao };
     }
-    await this.#latencia(100);
+    await simularLatencia(LATENCIA.SALVAR);
     const idx = this.#projetos.findIndex((p) => p.id === id);
-    if (idx === -1) throw new Error('Projeto não encontrado');
+    if (idx === -1) throw new Error(MENSAGEM.PROJETO_NAO_ENCONTRADO);
     this.#projetos[idx] = { ...this.#projetos[idx], modificado: 'Agora' };
     return { salvo: true, revisao: null };
   }
@@ -115,7 +117,7 @@ class ProjetoService {
       if (!res.ok) throw await erroDaResposta(res);
       return res.json();
     }
-    await this.#latencia(100);
+    await simularLatencia(LATENCIA.EXCLUIR);
     this.#projetos = this.#projetos.filter((p) => p.id !== id);
   }
 
@@ -128,7 +130,7 @@ class ProjetoService {
       });
       return res; // {id: novoId}
     }
-    await this.#latencia(100);
+    await simularLatencia(LATENCIA.RENOMEAR);
     const projeto = this.#projetos.find((p) => p.id === id);
     if (projeto) {
       projeto.nome = novoNome;
@@ -136,18 +138,6 @@ class ProjetoService {
     }
     return { id };
   }
-
-  #latencia(ms) {
-    return new Promise((resolve) => setTimeout(resolve, ms));
-  }
-}
-
-async function erroDaResposta(res) {
-  let corpo;
-  try { corpo = await res.json(); } catch { corpo = null; }
-  const erro = new Error(corpo?.erro || `HTTP ${res.status}`);
-  if (res.status === 409) erro.conflito = true;
-  return erro;
 }
 
 function formatarModificado(mtime) {
