@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<!-- filepath: web/mockup-tcc/sections/08-textuais.html
+     Mockup autônomo dos elementos textuais do Trabalho de Graduação (TG)
+     (Introdução + Desenvolvimento com seções + Conclusão), inspirado no Modelo
+     de TG do ITA. Páginas A4 com continuações: fundo cinza claro, folha
+     branca centralizada com sombra dupla. Sem JS, sem dependências externas, sem fontes vinculadas
+     (Times New Roman com fallback para Liberation Serif / serif). -->
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Elementos textuais · Mockup de Trabalho de Graduação (ITA)</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../ita-document.css">
+</head>
+<body class="ita-textual ita-secao-08">
+  <main class="deck" aria-label="Elementos textuais do Trabalho de Graduação">
+
+    <!-- =====================================================================
+         Página 1 — 1 Introdução. O fólio arábico real depende da contagem
+         das páginas pré-textuais do TG integral, ausentes neste fragmento.
+         ===================================================================== -->
+    <article aria-label="1 Introdução" class="pagina" data-page="16"><h1 class="h1">1&nbsp;Introdução</h1>
+      <p>
+        As transações financeiras movimentadas por meios eletrônicos
+        cresceram de forma expressiva nas últimas décadas, impulsionadas
+        pela popularização do comércio eletrônico, dos pagamentos
+        instantâneos via Pix e dos serviços bancários ofertados por
+        aplicativos móveis. De acordo com o FEBRABAN (2024), as perdas
+        com fraudes digitais no Brasil ultrapassaram R$&nbsp;12 bilhões
+        em 2023, configurando um cenário em que a segurança das
+        operações de pagamento se tornou questão estratégica para
+        instituições financeiras, comércios e consumidores finais. A
+        detecção precoce de comportamentos fraudulentos é, nesse
+        contexto, um dos pilares para a sustentabilidade do sistema
+        financeiro digital e para a manutenção da confiança do usuário.
+      </p>
+      <p>
+        Tradicionalmente, a identificação de transações suspeitas
+        baseava-se em regras estáticas, definidas por analistas de risco
+        a partir de heurísticas e limiares operacionais. Tais regras,
+        embora úteis em cenários bem comportados, mostram-se frágeis
+        diante da sofisticação crescente das fraudes, que se adaptam
+        rapidamente para contorná-las. Conforme Smith (2021, p.&nbsp;45),
+        "a velocidade de propagação das fraudes exige mecanismos
+        automatizados de resposta", uma vez que o volume de transações
+        a ser analisado em tempo real inviabiliza a tomada de decisão
+        exclusivamente humana. Nesse cenário, algoritmos de aprendizado
+        de máquina surgem como alternativa capaz de aprender padrões a
+        partir de exemplos históricos e generalizar o conhecimento para
+        novas ocorrências.
+      </p>
+      <p>
+        Diante desse panorama, este trabalho se propõe a investigar
+        como algoritmos supervisionados de aprendizado de máquina podem
+        contribuir para a detecção de fraudes em transações de cartão de
+        crédito, comparando o desempenho de quatro modelos amplamente
+        adotados na literatura — Árvore de Decisão, Random Forest,
+        XGBoost e LightGBM — sobre um conjunto de dados público de
+        cartões de crédito europeus, marcado por forte desbalanceamento
+        entre as classes. O objetivo geral é avaliar a eficácia desses
+        modelos na tarefa de classificação binária de transações
+        fraudulentas, à luz de métricas robustas como precision, recall,
+        F1-score e AUC-ROC. Como objetivos específicos, busca-se:
+        caracterizar o problema e o dataset utilizado; aplicar técnicas
+        de pré-processamento e balanceamento via SMOTE; comparar
+        empiricamente os algoritmos selecionados; e, por fim, discutir
+        limitações e possibilidades de extensão do estudo.
+      </p></article>
+      <article aria-label="1 Introdução — continuação 1" class="pagina" data-page="17"><p>
+        A justificativa para o tema reside na relevância econômica e
+        social do combate às fraudes, na maturidade alcançada pelas
+        técnicas de aprendizado supervisionado e na disponibilidade
+        crescente de dados rotulados que viabilizam sua aplicação em
+        larga escala. A estrutura deste trabalho encontra-se organizada
+        da seguinte forma: a Seção&nbsp;2 apresenta o referencial
+        teórico e a metodologia adotada, detalhando os algoritmos, as
+        métricas e o tratamento do desbalanceamento; a Seção&nbsp;3
+        discute os resultados obtidos; e, por fim, a Seção&nbsp;4
+        reúne as conclusões, limitações e sugestões para trabalhos
+        futuros.
+      </p></article>
+
+    <!-- =====================================================================
+         Página 2 — 2 Desenvolvimento (abertura) + 2.1 Referencial teórico
+         + 2.1.1 Aprendizado de máquina supervisionado.
+         Inclui uma citação direta longa (NBR 10520:2023).
+         ===================================================================== -->
+    <article aria-label="2 Desenvolvimento — abertura e referencial teórico" class="pagina" data-page="18"><h1 class="h1">2&nbsp;Desenvolvimento</h1>
+      <p>
+        A presente seção reúne o referencial teórico que sustenta a
+        pesquisa e a descrição detalhada da metodologia empregada na
+        condução dos experimentos. Inicialmente, são apresentados os
+        conceitos fundamentais de aprendizado de máquina supervisionado,
+        os algoritmos de árvore de decisão e os métodos de ensemble
+        utilizados na comparação. Em seguida, são descritas as métricas
+        de avaliação adotadas, as etapas de pré-processamento dos dados
+        e o protocolo experimental, de modo a permitir a reprodutibilidade
+        dos resultados. Por fim, são discutidos os achados à luz da
+        literatura especializada.
+      </p>
+      <h2 class="h2">2.1&nbsp;Referencial teórico</h2>
+      <h3 class="h3">2.1.1&nbsp;Aprendizado de máquina supervisionado</h3>
+      <p>
+        O aprendizado de máquina é uma subdisciplina da inteligência
+        artificial dedicada ao desenvolvimento de algoritmos capazes de
+        extrair padrões a partir de dados e utilizá-los para realizar
+        predições sobre novas instâncias (Géron, 2019). Dentro desse
+        campo, o paradigma supervisionado se destaca por utilizar
+        exemplos rotulados — pares <em>(x, y)</em> em que <em>x</em>
+        representa o conjunto de atributos e <em>y</em> o rótulo
+        desejado — para induzir uma função <em>f: X → Y</em> que
+        generalize o mapeamento para dados não vistos durante o
+        treinamento. Conforme Goodfellow, Bengio e Courville (2016), o
+        aprendizado supervisionado visa justamente construir modelos
+        preditivos a partir de pares de exemplos entrada-saída,
+        ajustando seus parâmetros internos pela minimização de uma
+        função de perda que quantifica o erro entre a predição e o
+        rótulo verdadeiro.
+      </p>
+      <p>
+        No contexto da detecção de fraudes em transações financeiras,
+        o problema é formulado como uma tarefa de classificação
+        binária: para cada transação, o modelo deve decidir entre as
+        classes <em>legítima</em> e <em>fraudulenta</em>. Um dos
+        principais desafios dessa tarefa é o desbalanceamento extremo
+        entre as classes, fenômeno no qual as transações legítimas
+        ocorrem em frequência muito superior à das fraudulentas,
+        prejudicando o aprendizado dos classificadores convencionais.
+        Esse cenário é sintetizado por Chawla <span class="italico">et al.</span> (2002, p.&nbsp;323):
+      </p></article>
+      <article aria-label="2 Desenvolvimento — abertura e referencial teórico — continuação 1" class="pagina" data-page="19"><div class="citacao-longa">
+        O desbalanceamento de classes é um dos maiores desafios em
+        problemas de detecção de fraudes, uma vez que transações
+        legítimas são ordens de grandeza mais frequentes do que as
+        fraudulentas. Técnicas como o SMOTE (Synthetic Minority
+        Over-sampling Technique) têm se mostrado eficazes na geração
+        sintética de exemplos da classe minoritária, ampliando o
+        espaço de decisão do classificador sem simplesmente replicar
+        observações existentes, e permitindo, dessa maneira, tratar a
+        assimetria modificada.
+        <span class="fonte">(CHAWLA <span class="italico">et al.</span>, 2002, p.&nbsp;323)</span>
+      </div>
+      <p>
+        No presente trabalho, optou-se por tratar o desbalanceamento
+        exclusivamente por meio do SMOTE aplicado ao conjunto de
+        treinamento, preservando a distribuição original no conjunto
+        de teste, de modo a obter estimativas realistas do desempenho
+        em produção.
+      </p></article>
+
+    <!-- =====================================================================
+         Página 3 — 2.1.2 Árvores de decisão (com Figura 1) + 2.1.3 Ensembles.
+         ===================================================================== -->
+    <article aria-label="Árvores de decisão e ensembles" class="pagina" data-page="20"><h3 class="h3">2.1.2&nbsp;Árvores de decisão</h3>
+      <p>
+        As árvores de decisão são modelos preditivos que representam o
+        conhecimento por meio de uma sequência de decisões binárias
+        organizadas em estrutura hierárquica, na qual cada nó interno
+        corresponde a um teste sobre um atributo da instância, cada
+        ramo representa o resultado do teste e cada nó folha expressa
+        uma decisão ou valor predito (Quinlan, 1993). Algoritmos
+        clássicos como ID3, C4.5 e CART diferem, sobretudo, no critério
+        utilizado para seleção de atributos — ganho de informação,
+        razão de ganho e índice Gini, respectivamente — e na estratégia
+        de poda adotada para mitigar o sobreajuste.
+      </p>
+      <p>
+        A Figura&nbsp;1 sintetiza, de forma esquemática, o fluxo
+        metodológico empregado neste trabalho, desde a aquisição do
+        dataset até a avaliação final dos modelos.
+      </p>
+      <figure class="figura">
+        <div class="placeholder" aria-hidden="true">[ Fluxograma da metodologia proposta ]</div>
+        <figcaption class="legenda">
+          <strong>Figura 1</strong> — Fluxograma da metodologia proposta
+        </figcaption>
+      </figure>
+      <p>
+        Entre as principais vantagens das árvores de decisão estão a
+        interpretabilidade do modelo resultante, a baixa exigência de
+        normalização dos dados e a capacidade de lidar com atributos
+        categóricos e numéricos sem tratamento adicional. Por outro
+        lado, árvores profundas são notoriamente instáveis: pequenas
+        variações no conjunto de treinamento podem produzir estruturas
+        bastante distintas, o que limita seu desempenho preditivo
+        isolado em problemas complexos.
+      </p></article>
+      <article aria-label="Árvores de decisão e ensembles — continuação 1" class="pagina" data-page="21"><h3 class="h3">2.1.3&nbsp;Métodos de ensemble</h3>
+      <p>
+        Métodos de ensemble combinam múltiplos modelos fracos,
+        treinados de forma independente ou sequencial, com o objetivo
+        de produzir uma predição agregada mais robusta e precisa do
+        que a de qualquer modelo individual. Breiman (2001, p.&nbsp;5)
+        propôs o algoritmo Random Forest como uma combinação de
+        árvores de decisão treinadas sobre subconjuntos aleatórios do
+        dataset, com divisão de nós restrita a subconjuntos aleatórios
+        de atributos, reduzindo a correlação entre as árvores e,
+        consequentemente, a variância do ensemble. A predição final é
+        obtida por votação majoritária no caso de classificação ou pela
+        média das predições no caso de regressão.
+      </p>
+      <p>
+        Em paralelo aos métodos baseados em <em>bagging</em>, surgiram
+        algoritmos baseados em <em>boosting</em>, que constroem modelos
+        sequenciais, atribuindo pesos maiores às instâncias
+        incorretamente classificadas nas iterações anteriores. O
+        XGBoost, proposto por Chen e Guestrin (2016), implementa uma
+        versão regularizada e eficiente do <em>gradient boosting</em>,
+        com sparsity-aware split finding e paralelização que viabiliza
+        seu uso em larga escala. O LightGBM, por sua vez, introduziu as
+        técnicas GOSS (<em>Gradient-based One-Side Sampling</em>) e EFB
+        (<em>Exclusive Feature Bundling</em>), que reduzem
+        significativamente o custo computacional em datasets de alta
+        dimensionalidade e grande volume (Ke <span class="italico">et al.</span>, 2017). Esses
+        quatro algoritmos — Árvore de Decisão, Random Forest, XGBoost e
+        LightGBM — constituem o conjunto de modelos comparados neste
+        estudo.
+      </p></article>
+
+    <!-- =====================================================================
+         Página 4 — 2.1.4 Métricas de avaliação + 2.2 Metodologia + 2.2.1
+         Descrição do dataset (com Tabela 1).
+         ===================================================================== -->
+    <article aria-label="Métricas de avaliação e descrição do dataset" class="pagina" data-page="22"><h3 class="h3">2.1.4&nbsp;Métricas de avaliação</h3>
+      <p>
+        Em problemas de classificação binária com classes desbalanceadas,
+        a acurácia global é uma métrica enganosa, uma vez que um modelo
+        que classifica todas as transações como legítimas obteria
+        acurácia superior a 99,8% sem identificar nenhuma fraude. Por
+        essa razão, este trabalho adota métricas que ponderam
+        separadamente os erros cometidos em cada classe. A <em>precision</em>
+        mede, entre as transações apontadas como fraudulentas, a fração
+        que de fato o é; o <em>recall</em> mede, entre todas as
+        transações fraudulentas reais, a fração que foi corretamente
+        identificada. O <em>F1-score</em> combina ambas em uma média
+        harmônica, e a <em>AUC-ROC</em> avalia a capacidade
+        discriminativa do classificador independentemente do limiar de
+        decisão escolhido (Han; Pei; Tong, 2023).
+      </p>
+      <p>
+        A <em>matriz de confusão</em> complementa a análise ao
+        apresentar, de forma desagregada, os verdadeiros positivos,
+        falsos positivos, verdadeiros negativos e falsos negativos
+        produzidos pelo classificador, permitindo avaliar o custo
+        operacional de cada tipo de erro no contexto do problema.
+      </p>
+      <h2 class="h2">2.2&nbsp;Metodologia</h2>
+      <h3 class="h3">2.2.1&nbsp;Descrição do dataset</h3>
+      <p>
+        O dataset utilizado neste trabalho corresponde ao conjunto de
+        dados públicos de transações de cartão de crédito europeus
+        disponibilizado por Dal Pozzolo <span class="italico">et al.</span> (2015), amplamente
+        utilizado na literatura de detecção de fraudes. Conforme o
+        estudo de Dal Pozzolo <span class="italico">et al.</span> (2015, p.&nbsp;4), os principais desafios do problema
+        são o desbalanceamento e a natureza temporal das transações. As
+        31 características disponíveis são resultado de uma
+        transformação por Análise de Componentes Principais (PCA), de
+        modo que os nomes originais dos atributos foram preservados
+        apenas como V1, V2, …, V28, acompanhados das variáveis
+        <em>Time</em> e <em>Amount</em>. A Tabela&nbsp;1 sintetiza as
+        principais características do conjunto de dados.
+      </p></article>
+      <article aria-label="Métricas de avaliação e descrição do dataset — continuação 1" class="pagina" data-page="23"><table class="tabela" aria-describedby="legenda-tabela-1">
+        <caption id="legenda-tabela-1">
+          <strong>Tabela 1</strong> — Características do dataset utilizado
+        </caption>
+        <thead>
+          <tr>
+            <th>Característica</th>
+            <th class="num">Valor</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Número de amostras (transações)</td><td class="num">284.807</td></tr>
+          <tr><td>Número de atributos (entradas)</td><td class="num">30</td></tr>
+          <tr><td>Transações fraudulentas</td><td class="num">492 (0,172%)</td></tr>
+          <tr><td>Transações legítimas</td><td class="num">284.315 (99,828%)</td></tr>
+          <tr><td>Taxa de desbalanceamento</td><td class="num">1 : 578</td></tr>
+        </tbody>
+      </table><span class="legenda"><strong>Fonte:</strong> Dal Pozzolo <span class="italico">et al.</span> (2015).</span></article>
+
+    <!-- =====================================================================
+         Página 5 — 2.2.2 Pré-processamento + 2.2.3 Configuração
+         experimental + 2.3 Resultados e discussão + 2.3.1 Análise
+         comparativa (com Tabela 2).
+         ===================================================================== -->
+    <article aria-label="Pré-processamento, configuração experimental e resultados" class="pagina" data-page="24"><h3 class="h3">2.2.2&nbsp;Pré-processamento e tratamento do desbalanceamento</h3>
+      <p>
+        Inicialmente, os atributos <em>Time</em> e <em>Amount</em> foram
+        normalizados por meio de <em>robust scaling</em>, técnica que
+        utiliza a mediana e o intervalo interquartil, conferindo menor
+        sensibilidade a outliers do que a padronização clássica. Os
+        atributos resultantes da PCA já se encontram aproximadamente
+        centrados e escalados, não demandando transformações
+        adicionais. Em seguida, o conjunto de dados foi particionado em
+        treino e teste na proporção 70/30, preservando a estratificação
+        original da variável alvo por meio de amostragem estratificada.
+      </p>
+      <p>
+        O desbalanceamento foi tratado exclusivamente sobre o conjunto
+        de treinamento por meio do algoritmo SMOTE (Chawla <span class="italico">et al.</span>,
+        2002), com k = 5 vizinhos mais próximos e razão de
+        balanceamento que conduz a classe minoritária a 10% do tamanho
+        da classe majoritária, evitando a geração excessiva de
+        exemplos sintéticos que poderia introduzir ruído e prejudicar a
+        generalização. O conjunto de teste permaneceu com a
+        distribuição original das classes, de modo que as métricas
+        refletem o desempenho esperado em produção.
+      </p>
+      <h3 class="h3">2.2.3&nbsp;Configuração experimental</h3>
+      <p>
+        Os hiperparâmetros de cada modelo foram ajustados por meio de
+        busca em grade (<em>grid search</em>) com validação cruzada
+        estratificada em 5 folds, empregando o F1-score da classe
+        minoritária como critério de seleção. A busca foi conduzida
+        sobre espaços de valores previamente reportados na literatura,
+        priorizando configurações que ofereçam bom equilíbrio entre
+        viés e variância. Todos os experimentos foram implementados em
+        Python 3.11, utilizando as bibliotecas scikit-learn 1.4,
+        imbalanced-learn 0.12, xgboost 2.0 e lightgbm 4.3, com seeds
+        fixadas para garantir a reprodutibilidade dos resultados.
+      </p></article>
+      <article aria-label="Pré-processamento, configuração experimental e resultados — continuação 1" class="pagina" data-page="25"><h2 class="h2">2.3&nbsp;Resultados e discussão</h2>
+      <h3 class="h3">2.3.1&nbsp;Análise comparativa dos modelos</h3>
+      <p>
+        A Tabela&nbsp;2 apresenta os resultados médios obtidos pelos
+        quatro algoritmos ao final do processo de ajuste de
+        hiperparâmetros, considerando validação cruzada estratificada
+        em 5 folds. Observa-se que os modelos de ensemble Random
+        Forest, XGBoost e LightGBM superaram consistentemente a
+        Árvore de Decisão em todas as métricas avaliadas, em linha com
+        o reportado por Dal Pozzolo <span class="italico">et al.</span> (2015) e por outros
+        estudos comparativos recentes (Prusti; Das, 2023).
+      </p>
+      <table class="tabela" aria-describedby="legenda-tabela-2">
+        <caption id="legenda-tabela-2">
+          <strong>Tabela 2</strong> — Comparação de métricas dos modelos no conjunto de teste
+        </caption>
+        <thead>
+          <tr>
+            <th>Modelo</th>
+            <th class="num">Precision</th>
+            <th class="num">Recall</th>
+            <th class="num">F1-score</th>
+            <th class="num">AUC-ROC</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Árvore de Decisão</td><td class="num">0,872</td><td class="num">0,841</td><td class="num">0,856</td><td class="num">0,914</td></tr>
+          <tr><td>Random Forest</td><td class="num">0,951</td><td class="num">0,923</td><td class="num">0,937</td><td class="num">0,981</td></tr>
+          <tr><td>XGBoost</td><td class="num">0,963</td><td class="num">0,914</td><td class="num">0,938</td><td class="num">0,983</td></tr>
+          <tr><td>LightGBM</td><td class="num">0,958</td><td class="num">0,918</td><td class="num">0,938</td><td class="num">0,982</td></tr>
+        </tbody>
+      </table><span class="legenda"><strong>Fonte:</strong> elaborado pelo autor (2024).</span><p>
+        O XGBoost alcançou a maior <em>precision</em> entre os modelos
+        avaliados, indicando que, entre as transações que classifica
+        como fraudulentas, a proporção de acertos é a mais elevada. A
+        Random Forest obteve o melhor <em>recall</em>, sugerindo uma
+        maior sensibilidade para detectar efetivamente as transações
+        fraudulentas. Os modelos XGBoost e LightGBM empataram em
+        F1-score (0,938), com AUC-ROC marginalmente superior para o
+        XGBoost, resultado consistente com a literatura que aponta o
+        <em>gradient boosting</em> como estado da arte em tarefas
+        tabulares (Grinsztajn; Oyallon; Varoquaux, 2022).
+      </p></article>
+
+    <!-- =====================================================================
+         Página 6 — 2.3.2 Análise de erros e limitações + 3 Conclusão.
+         ===================================================================== -->
+    <article aria-label="Análise de erros, limitações e conclusão" class="pagina" data-page="26"><h3 class="h3">2.3.2&nbsp;Análise de erros e limitações</h3>
+      <p>
+        A análise da matriz de confusão obtida pelo XGBoost no conjunto
+        de teste revela que os falsos negativos — transações
+        fraudulentas não detectadas — concentram-se majoritariamente
+        em valores monetários reduzidos, possivelmente em razão da
+        similaridade estatística com transações legítimas de pequeno
+        valor. Esse comportamento é consistente com a literatura, que
+        aponta para a maior dificuldade de detecção de fraudes
+        pulverizadas, cuja finalidade é evadir sistemas baseados em
+        limiares de valor. Por outro lado, os falsos positivos
+        tendem a ocorrer em transações de alto valor realizadas em
+        horários atípicos, sugerindo que o modelo poderia se beneficiar
+        de features comportamentais adicionais, como frequência de uso
+        por titular e geolocalização consolidada.
+      </p>
+      <p>
+        Entre as limitações do presente estudo, destaca-se o emprego de
+        um dataset público anonimizado, que impossibilita a incorporação
+        de variáveis comportamentais e contextuais disponíveis em
+        ambientes produtivos. Adicionalmente, a transformação por PCA
+        compromete a interpretabilidade dos atributos originais, o que
+        limita a realização de análises de erro qualitativas mais
+        aprofundadas. Por fim, os experimentos foram conduzidos em um
+        ambiente <em>offline</em>, sem incorporar os custos de latência
+        nem os requisitos de explicabilidade exigidos por sistemas
+        regulados.
+      </p>
+      <h1 class="h1 titulo-conclusao">3&nbsp;Conclusão</h1>
+      <p>
+        O presente trabalho investigou a aplicação de algoritmos
+        supervisionados de aprendizado de máquina — Árvore de Decisão,
+        Random Forest, XGBoost e LightGBM — na detecção de transações
+        fraudulentas de cartão de crédito, utilizando o conhecido
+        dataset público europeu e tratamento do desbalanceamento via
+        SMOTE. Os resultados confirmaram a hipótese central da
+        pesquisa, ao evidenciar que os métodos de ensemble superam a
+        Árvore de Decisão simples em todas as métricas avaliadas,
+        alcançando F1-score superior a 0,93 e AUC-ROC acima de 0,98 no
+        conjunto de teste, em consonância com a literatura recente.
+      </p></article>
+      <article aria-label="Análise de erros, limitações e conclusão — continuação 1" class="pagina" data-page="27"><p>
+        Em relação aos objetivos específicos, o estudo caracterizou o
+        problema e o dataset, implementou um pipeline reprodutível de
+        pré-processamento e balanceamento, configurou os modelos
+        mediante busca em grade com validação cruzada e comparou
+        empiricamente os algoritmos selecionados, atendendo às etapas
+        previstas. A principal contribuição reside na disponibilização
+        de uma baseline experimental rigorosa, com seeds fixadas e
+        pipelines versionados, que pode servir de referência para
+        estudos futuros que incorporem técnicas mais sofisticadas.
+      </p>
+      <p>
+        Como limitações, destacam-se o tamanho e a opacidade do dataset
+        público utilizado, que impede a incorporação de variáveis
+        comportamentais e contextuais, além da ausência de avaliação de
+        custo computacional e latência em cenários de produção. Como
+        sugestões para trabalhos futuros, recomenda-se: a incorporação
+        de features comportamentais obtidas junto a instituições
+        financeiras parceiras; a avaliação de técnicas de detecção de
+        anomalias não supervisionadas e semi-supervisionadas, que
+        prescindem de exemplos rotulados de fraude; o estudo de
+        estratégias de <em>concept drift</em>, dado que os padrões de
+        fraude evoluem continuamente; e a análise de métodos
+        explicáveis, como SHAP e LIME, de modo a tornar as decisões do
+        modelo auditáveis e alinhadas a requisitos regulatórios.
+      </p></article>
+
+  </main>
+</body>
+</html>
