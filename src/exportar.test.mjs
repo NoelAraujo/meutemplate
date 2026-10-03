@@ -218,6 +218,64 @@ test('o PNG da equação vale na coluna de notas também', () => {
   assert.ok(!tex.includes('\\sideequation'), 'e não como sideequation');
 });
 
+// --- equação que é um AMBIENTE de várias linhas -------------------------------
+// `align*` e companhia são de EXIBIÇÃO: aninhá-los noutro modo matemático dá
+// "Erroneous nesting of equation structures" no amsmath. O tex tem de sair como
+// está no bloco (o ambiente já é display) e virar `aligned`/`gathered` quando
+// precisa entrar numa legenda ou num `\sideequation`.
+
+const ALIGN = '\\begin{align*} x &= 1 \\\\ y &= 2 \\end{align*}';
+
+test('equação com align* sai COMO ESTÁ no bloco (nada de \\[ \\] em volta)', () => {
+  const tex = gerarTeX(doc([
+    b('eq1', 'equacao', { latex: ALIGN, numerada: 'nao', etiqueta: '' }),
+  ]), new Map());
+
+  assert.ok(tex.includes(ALIGN), 'o ambiente sai inteiro, como o autor escreveu');
+  assert.ok(!tex.includes('\\[ \\begin{align*}'), 'e NÃO embrulhado em \\[ \\]');
+  assert.ok(!tex.includes('\\begin{equation}'), 'nem dentro de um equation');
+});
+
+test('equação com align* numerada: o * sai (é ele que impede a numeração) e a etiqueta entra', () => {
+  const tex = gerarTeX(doc([
+    b('eq1', 'equacao', { latex: ALIGN, numerada: 'sim', etiqueta: 'eq:al' }),
+  ]), new Map());
+
+  assert.ok(tex.includes('\\begin{align}\\label{eq:al}'), 'vira `align` (numerado) com o label');
+  assert.ok(tex.includes('\\end{align}'), 'e fecha no mesmo ambiente');
+  assert.ok(!tex.includes('align*'), 'o asterisco não sobra');
+});
+
+test('a equação com align* vira `aligned` na legenda da figura', () => {
+  const tex = gerarTeX(doc([
+    b('eq1', 'equacao', { latex: ALIGN, numerada: 'nao', etiqueta: '', credito: '',
+      figura: { tipo: 'explicit_2d', altura: 60 },
+      figuraPng: { assinatura: 'x', caminho: 'imagens/al.png' } }),
+  ]), new Map());
+
+  assert.ok(tex.includes('$\\displaystyle \\begin{aligned} x &= 1 \\\\ y &= 2 \\end{aligned}$'),
+    'a legenda leva o IRMÃO INTERNO (aligned), que vive dentro de $…$');
+  assert.ok(!tex.includes('align*'), 'o ambiente de exibição não entra na legenda');
+});
+
+test('a equação com align* vira `aligned` no \\sideequation (coluna de notas)', () => {
+  const tex = gerarTeX(doc([
+    b('eq1', 'equacao', { latex: ALIGN, numerada: 'nao', etiqueta: '' }, COLUNA.NOTA),
+  ]), new Map());
+
+  assert.ok(tex.includes('\\sideequation{\\begin{aligned} x &= 1 \\\\ y &= 2 \\end{aligned}}'),
+    'o sideequation embrulha em $…$: o ambiente tem de ser o interno');
+});
+
+test('matriz e cases (que já vivem em modo matemático) passam intactos', () => {
+  const tex = gerarTeX(doc([
+    b('eq1', 'equacao', { latex: 'A = \\begin{bmatrix} 1 & 2 \\\\ 3 & 4 \\end{bmatrix}',
+      numerada: 'nao', etiqueta: '' }),
+  ]), new Map());
+  assert.ok(tex.includes('\\[ A = \\begin{bmatrix}'),
+    'matriz não é ambiente de exibição: continua embrulhada normalmente');
+});
+
 test('a largura do bloco Figura vira \\includegraphics[width=...] e o padrao nao muda', () => {
   const daLargura = (v) => gerarTeX(doc([
     b('f1', 'figura', { imagem: 'figs/a.png', figuraLargura: v, legenda: 'A.', credito: '' }),

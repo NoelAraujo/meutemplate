@@ -92,11 +92,36 @@ function quadroVivo(paginas, b, figura) {
 }
 
 /**
+ * O ESTADO da vista que o autor mexeu com o mouse — e que não está na
+ * configuração do bloco: o zoom/pan dos eixos (2D) e a câmera (3D), mais as
+ * séries que ele escondeu na legenda.
+ *
+ * Ele entra na ASSINATURA porque é o que a captura leva: sem isso, exportar de
+ * novo depois de dar zoom reaproveitava o PNG antigo — o defeito relatado. Os
+ * números vão com 5 algarismos significativos para o ruído do autoscale não
+ * disparar uma regeração a cada exportação.
+ */
+function estadoDaVista(vivo) {
+  const fl = vivo?._fullLayout;
+  if (!fl) return 'limpo';
+  const n = (v) => (Number.isFinite(Number(v)) ? Number(Number(v).toPrecision(5)) : String(v));
+  const partes = [];
+  for (const nome of ['xaxis', 'yaxis', 'zaxis']) {
+    const r = fl[nome]?.range;
+    if (Array.isArray(r) && r.length === 2) partes.push(`${nome}:${n(r[0])},${n(r[1])}`);
+  }
+  const olho = fl.scene?.camera?.eye;
+  if (olho) partes.push(`olho:${n(olho.x)},${n(olho.y)},${n(olho.z)}`);
+  const tracos = (vivo._fullData || []).map((t) => (t.visible === false ? '0' : '1')).join('');
+  if (tracos) partes.push(`tracos:${tracos}`);
+  return partes.join('|') || 'limpo';
+}
+
+/**
  * O PNG do gráfico deste bloco, no tamanho e na resolução pedidos.
  * Usa o quadro da folha quando ele existe (é o estado que o autor vê).
  */
-async function pngDoBloco(b, figura, { paginas, largura, altura, escala }) {
-  const vivo = quadroVivo(paginas, b, figura);
+async function pngDoBloco(b, figura, { vivo, largura, altura, escala }) {
   if (vivo) return imagemDoQuadro(vivo, { largura, altura, escala });
 
   const candidato = await candidatoPara(figura.tex, figura.tipo);
@@ -143,10 +168,14 @@ export async function exportarFiguras(doc, { paginas, guardarImagem, aviso = () 
 
     const largura = larguraDaColuna(b.coluna);
     const altura = alturaDoQuadro(figura.altura);
+    // O quadro vivo (o que o autor está vendo) entra na conta ANTES da
+    // assinatura: o estado da vista dele — zoom, câmera — é parte do que a
+    // captura leva.
+    const vivo = quadroVivo(paginas, b, figura);
     const assinatura = [
       assinaturaDoQuadro({ id: b.id, tipo: figura.tipo, tex: figura.tex, altura: figura.altura,
         tema: TEMA_DO_PAPEL, opcoes: figura.opcoes }),
-      `${Math.round(largura)}x${Math.round(altura)}`, DPI,
+      `${Math.round(largura)}x${Math.round(altura)}`, DPI, estadoDaVista(vivo),
     ].join('\u0001');
 
     const guardado = b.dados.figuraPng;
@@ -156,7 +185,7 @@ export async function exportarFiguras(doc, { paginas, guardarImagem, aviso = () 
     }
 
     try {
-      const dataUrl = await pngDoBloco(b, figura, { paginas, largura, altura, escala });
+      const dataUrl = await pngDoBloco(b, figura, { vivo, largura, altura, escala });
       const caminho = await guardarImagem(await blobDoDataUrl(dataUrl));
       if (!caminho) throw new Error('o servidor não devolveu o caminho da imagem');
       b.dados.figuraPng = {

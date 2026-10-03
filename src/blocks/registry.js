@@ -870,6 +870,65 @@ function htmlDaEquacaoComFigura(b, ctx, tex, figura) {
 }
 
 /**
+ * Ambiente de VÁRIAS LINHAS cujo irmão INTERNO é quem vive dentro de outro modo
+ * matemático.
+ *
+ * `align*` e companhia são ambientes de EXIBIÇÃO: aninhá-los noutro ambiente de
+ * equação — ou dentro de `$…$` — o amsmath recusa ("Erroneous nesting of equation
+ * structures", "\begin{align*} allowed only in paragraph mode"). E é justamente
+ * o que a legenda da figura (`$…$`) e o `\sideequation` (que embrulha em
+ * `$\displaystyle …$`) fazem. O próprio amsmath aponta a saída: o ambiente vira
+ * o seu irmão interno, `aligned`/`gathered`.
+ */
+const IRMAO_INTERNO = {
+  align: 'aligned', 'align*': 'aligned',
+  alignat: 'alignedat', 'alignat*': 'alignedat',
+  flalign: 'aligned', 'flalign*': 'aligned',
+  eqnarray: 'aligned', 'eqnarray*': 'aligned',
+  equation: 'aligned', 'equation*': 'aligned',
+  gather: 'gathered', 'gather*': 'gathered',
+  multline: 'gathered', 'multline*': 'gathered',
+};
+
+/** O ambiente que envolve TODO o tex, ou null (`\begin{matrix}` NÃO conta: ele
+ *  já vive em modo matemático e pode ser aninhado). */
+function ambienteDeExibicao(tex) {
+  const m = /^\s*\\begin\{([a-zA-Z]+\*?)\}([\s\S]*)\\end\{\1\}\s*$/.exec(tex);
+  if (!m || !IRMAO_INTERNO[m[1]]) return null;
+  return { nome: m[1], corpo: m[2] };
+}
+
+/**
+ * O tex pronto para ir DENTRO de outro modo matemático (`$…$`, `\sideequation`).
+ * Fórmula solta sai como está; ambiente de exibição vira o irmão interno.
+ */
+function equacaoEmModoMatematico(tex) {
+  const env = ambienteDeExibicao(tex);
+  if (!env) return tex;
+  const interno = IRMAO_INTERNO[env.nome];
+  return `\\begin{${interno}}${env.corpo}\\end{${interno}}`;
+}
+
+/**
+ * O tex da equação como BLOCO (o caminho sem figura). Ambiente de várias linhas
+ * já é display por si: sai como está, sem `\[ … \]` em volta (que o aninharia).
+ * Se o autor numerou e o ambiente é uma variante com `*`, o `*` sai — é ele que
+ * impede a numeração — e a etiqueta entra logo depois do `\begin`.
+ */
+function equacaoComoBloco(tex, { numerada, etiqueta }) {
+  const env = ambienteDeExibicao(tex);
+  if (env) {
+    const nome = numerada && env.nome.endsWith('*') ? env.nome.slice(0, -1) : env.nome;
+    const corpo = nome === env.nome ? tex : `\\begin{${nome}}${env.corpo}\\end{${nome}}`;
+    if (!numerada || !etiqueta) return corpo;
+    return corpo.replace(`\\begin{${nome}}`, `\\begin{${nome}}\\label{${etiqueta}}`);
+  }
+  // Numerada: ambiente `equation` do amsmath, que é quem numera e resolve o
+  // `\eqref{}`. Sem número: `\[ … \]`, como o `$$…$$`.
+  if (!numerada) return `\\[ ${tex} \\]`;
+  return `\\begin{equation}${etiqueta ? `\\label{${etiqueta}}` : ''}\n  ${tex}\n\\end{equation}`;
+}
+/**
  * O `.tex` do bloco Equação COM figura: o PNG no lugar da equação, a equação na
  * legenda e o bloco na contagem das FIGURAS — a mesma convenção que a folha
  * desenha (e a mesma do bloco Figura: `sidefigure` + `\sidecaption`).
@@ -882,7 +941,7 @@ function htmlDaEquacaoComFigura(b, ctx, tex, figura) {
  */
 function toTeXDaEquacaoComFigura(b, tex, etiqueta, png) {
   const credito = creditoDe(b);
-  const legenda = `$\\displaystyle ${tex}$`;
+  const legenda = `$\\displaystyle ${equacaoEmModoMatematico(tex)}$`;
   const linha = credito
     ? `  \\renewcommand{\\sidecaptioncredit}{${paraLaTeX(credito)}}\n`
       + `  \\sidecaption[Figura \\thefigure]{${legenda}}\n`
@@ -1208,11 +1267,8 @@ export const blocks = {
       const png = normalizarFigura(b.dados.figura)
         ? String(b.dados.figuraPng?.caminho || '').trim() : '';
       if (png) return toTeXDaEquacaoComFigura(b, tex, etiqueta, png);
-      if (b.coluna === COLUNA.NOTA) return `\\sideequation{${tex}}`;
-      // Numerada: ambiente `equation` do amsmath, que é quem numera e resolve
-      // o `\\eqref{}`. Sem número: `\\[ \\]`, como o `$$...$$`.
-      if (!numerada) return `\\[ ${tex} \\]`;
-      return `\\begin{equation}${etiqueta ? `\\label{${etiqueta}}` : ''}\n  ${tex}\n\\end{equation}`;
+      if (b.coluna === COLUNA.NOTA) return `\\sideequation{${equacaoEmModoMatematico(tex)}}`;
+      return equacaoComoBloco(tex, { numerada, etiqueta });
     },
     resumo: (b) => String(b.dados.latex || '').trim(),
   },

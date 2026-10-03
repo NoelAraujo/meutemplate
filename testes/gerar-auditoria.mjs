@@ -88,6 +88,16 @@ const doc = {
     // E a equação com figura SEM o PNG (o fallback: sai como equação).
     b('eq-fig-sem-png', 'equacao', { latex: 'y = x^2', numerada: 'nao', etiqueta: '',
       figura: { tipo: 'explicit_2d', altura: 50 } }),
+    // Equação que é um AMBIENTE de várias linhas, nos dois caminhos: solta (o
+    // ambiente já é display) e na legenda da figura (vira `aligned`, senão o
+    // amsmath recusa com "Erroneous nesting of equation structures").
+    b('eq-align', 'equacao', { latex: '\\begin{align*} a &= b \\\\ c &= d \\end{align*}',
+      numerada: 'nao', etiqueta: '' }),
+    b('eq-align-fig', 'equacao', { latex: '\\begin{align*} e &= f \\\\ g &= h \\end{align*}',
+      numerada: 'nao', etiqueta: 'fig:align', credito: 'Autoria Própria',
+      figura: { tipo: 'explicit_2d', altura: 50 },
+      figuraPng: { assinatura: 'auditoria', caminho: 'imagens/fig.png',
+        largura: 1068, altura: 709, dpi: 300 } }),
     b('tb1', 'tabela', { listrada: true, legenda: 'Uma tabela.', credito: 'Autoria Própria',
       etiqueta: 'tab:x', tabela: { linhas: [['a', 'b'], ['c', 'd']], cabecalho: true } }),
     b('fg1', 'figura', { imagem: 'imagens/fig.png', figuraLargura: '70', legenda: 'Uma figura.',

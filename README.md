@@ -859,6 +859,17 @@ caber nos 38,76mm.
 num painel flutuante, com barra de símbolos, teclado virtual e LaTeX de ida e
 volta. `Esc` ou **concluir** grava e volta para a folha.
 
+**Ambiente de várias linhas** (`\begin{align*}…\end{align*}`, `gather`, `multline`)
+é aceito no campo LaTeX, e o `.tex` trata cada caso: como BLOCO ele sai **como
+está** — o ambiente já é display, e embrulhá-lo em `\[ … \]` ou num `equation`
+daria o erro *"Erroneous nesting of equation structures"* do amsmath. Onde ele
+precisa entrar DENTRO de outro modo matemático — a legenda da figura (`$…$`) e o
+`\sideequation` da coluna estreita — ele vira o **irmão interno**
+(`aligned`/`gathered`), que é a saída que o próprio amsmath sugere. Ambiente com
+`*` que o autor numerou perde o asterisco (é ele que impede a numeração) e a
+etiqueta entra logo depois do `\begin`. Matriz e `cases` não são afetados: já
+vivem em modo matemático. O `check-latex.py` compila os dois caminhos.
+
 Três detalhes que valem saber:
 
 - **`limpar` antes de trocar tudo.** Selecionar tudo (`Ctrl+A`) e digitar um
@@ -1019,8 +1030,11 @@ Quatro decisões que valem saber:
   redesenhada no mesmo tamanho — e aí sai no estado das configurações, porque o
   zoom vive só no nó, não no documento.
 - **Assinatura.** O caminho do PNG fica no bloco junto com a assinatura do
-  quadro (equação + tipo + altura + opções + tema + tamanho + dpi): exportar de
-  novo sem mexer no gráfico **não regenera nem sobe nada**.
+  quadro: equação + tipo + altura + opções + tema + tamanho + dpi **+ o estado da
+  vista** (zoom/pan dos eixos, câmera do 3D e as séries escondidas na legenda).
+  Exportar de novo sem mexer em nada **não regenera nem sobe nada**; dar zoom e
+  exportar de novo gera outro PNG, com o zoom — foi um defeito real: sem o estado
+  na assinatura, a segunda exportação reaproveitava a imagem antiga.
 - **Se o PNG não puder ser gerado** (o motor não carregou, a equação deixou de
   ser plotável), a exportação continua e aquele bloco sai como equação, com
   aviso na tela — melhor um `.tex` que compila do que um pacote quebrado.

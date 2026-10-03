@@ -898,17 +898,11 @@ DOC_DO_PNG = {
 COLUNA_MM, DPI = 90.44, 300
 
 
-def ler_png_do_servidor(porta: int, caminho: str) -> tuple[bytes, int, int] | None:
-    """Baixa um `imagens/<nome>` e devolve (bytes, largura, altura) do IHDR."""
-    try:
-        with urllib.request.urlopen(f'http://127.0.0.1:{porta}/{caminho}', timeout=10) as r:
-            dados = r.read()
-    except Exception:
-        return None
+def medidas_do_png(dados: bytes) -> tuple[int, int] | None:
+    """(largura, altura) do IHDR, ou None se não for PNG."""
     if not dados.startswith(b'\x89PNG\r\n\x1a\n'):
         return None
-    largura, altura = struct.unpack('>II', dados[16:24])
-    return dados, largura, altura
+    return struct.unpack('>II', dados[16:24])
 
 
 def clicar_no_menu(pg, seletor: str) -> None:
@@ -960,10 +954,48 @@ def conferir_png(porta: int) -> list[str]:
                 problemas.append(f'{rotulo}: o download do .tex não aconteceu ({erro})')
                 return None
 
+        def arquivos() -> set:
+            return set(pasta_imagens.glob('*')) if pasta_imagens.is_dir() else set()
+
+        def baixar(caminho_rel: str) -> bytes | None:
+            """Baixa o PNG pelo MESMO servidor/sessão que recebeu o upload."""
+            if not caminho_rel:
+                return None
+            resposta = pg.request.get(f'http://127.0.0.1:{porta}/{caminho_rel}')
+            return resposta.body() if resposta.status == 200 else None
+
         tex = exportar('primeira exportação')
-        depois_da_primeira = set(pasta_imagens.glob('*')) if pasta_imagens.is_dir() else set()
+        depois_da_primeira = arquivos()
         tex2 = exportar('segunda exportação')
-        depois_da_segunda = set(pasta_imagens.glob('*')) if pasta_imagens.is_dir() else set()
+        depois_da_segunda = arquivos()
+
+        # --- ZOOM na folha, e exporta de novo --------------------------------
+        # O que o autor viu: deu zoom no gráfico e o PNG saiu sem ele. A captura
+        # é do quadro vivo, então o ESTADO da vista (zoom/câmera) tem de entrar
+        # na assinatura — senão a segunda exportação reaproveita o PNG antigo.
+        caixa = pg.locator('#paginas .equacao-plot .plot-vivo').first.bounding_box()
+        if caixa:
+            pg.mouse.move(caixa['x'] + caixa['width'] * 0.3, caixa['y'] + caixa['height'] * 0.3)
+            pg.mouse.down()
+            pg.mouse.move(caixa['x'] + caixa['width'] * 0.75, caixa['y'] + caixa['height'] * 0.75, steps=12)
+            pg.mouse.up()
+            pg.wait_for_timeout(700)
+        mais_zoom = pg.evaluate('''() => {
+            const gd = document.querySelector('#paginas .equacao-plot .plot-vivo');
+            return gd?._fullLayout ? gd._fullLayout.xaxis.range.slice() : null;
+        }''')
+        tex3 = exportar('exportação com zoom')
+        depois_do_zoom = arquivos()
+
+        def caminho_no_tex(texto: str | None) -> str | None:
+            achado = re.search(r'\\includegraphics\[width=\\linewidth\]\{(imagens/[A-Za-z0-9._-]+)\}',
+                               texto or '')
+            return achado.group(1) if achado else None
+
+        caminho = caminho_no_tex(tex)
+        caminho3 = caminho_no_tex(tex3)
+        png_sem_zoom = baixar(caminho)
+        png_com_zoom = baixar(caminho3)
         navegador.close()
 
     if tex is None:
@@ -979,20 +1011,18 @@ def conferir_png(porta: int) -> list[str]:
     if '\\begin{equation}' in tex or '\\[ ' in tex:
         problemas.append('a equação continuou saindo solta no .tex, além da figura')
 
-    achado = re.search(r'\\includegraphics\[width=\\linewidth\]\{(imagens/[A-Za-z0-9._-]+)\}', tex)
-    if not achado:
+    if not caminho:
         problemas.append('o .tex não citou nenhuma imagem para a figura da equação')
         for evento in eventos:
             problemas.append(f'evento inesperado: {evento}')
         return problemas
-    caminho = achado.group(1)
 
     # --- o PNG existe, é PNG e está em 300 dpi ------------------------------
-    lido = ler_png_do_servidor(porta, caminho)
+    lido = medidas_do_png(png_sem_zoom) if png_sem_zoom else None
     if lido is None:
-        problemas.append(f'{caminho} não existe no servidor (ou não é PNG)')
+        problemas.append(f'{caminho} não veio do servidor (ou não é PNG)')
     else:
-        _, largura, altura = lido
+        largura, altura = lido
         esperado = COLUNA_MM / 25.4 * DPI
         if abs(largura - esperado) > esperado * 0.05:
             problemas.append(f'o PNG saiu com {largura}px de largura: em {DPI} dpi a coluna de '
@@ -1002,7 +1032,7 @@ def conferir_png(porta: int) -> list[str]:
             problemas.append(f'a proporção do PNG ({proporcao:.3f}) não é a do quadro '
                              f'({60 / COLUNA_MM:.3f}): a altura da figura sairia diferente da folha')
 
-    # --- a segunda exportação NÃO regera (a assinatura guarda) --------------
+    # --- exportar de novo SEM mexer no gráfico não regera -------------------
     if tex2 and tex2 != tex:
         problemas.append('a segunda exportação mudou o .tex: a imagem devia ser reaproveitada '
                          '(mesma assinatura, mesmo caminho)')
@@ -1011,6 +1041,23 @@ def conferir_png(porta: int) -> list[str]:
         problemas.append('a segunda exportação gerou imagem nova ('
                          + ', '.join(sorted(a.name for a in novas)) + '): o caminho guardado '
                          'no documento devia ser reaproveitado')
+
+    # --- depois do ZOOM, o PNG é outro (o zoom vai junto) -------------------
+    if not caminho3:
+        problemas.append('a exportação com zoom não citou imagem no .tex')
+    else:
+        if caminho3 == caminho:
+            problemas.append('depois do zoom o .tex continuou apontando o MESMO PNG: o zoom não '
+                             'entrou na assinatura e a captura saiu velha (o defeito relatado)')
+        # A imagem pode já existir no servidor (mesmo conteúdo = mesmo nome,
+        # derivado do hash): o que importa é o CAMINHO ter mudado e o PNG ser
+        # outro.
+        if png_com_zoom is None:
+            problemas.append(f'{caminho3} (o PNG com zoom) não veio do servidor')
+        elif png_sem_zoom is not None and png_com_zoom == png_sem_zoom:
+            problemas.append('o PNG com zoom saiu idêntico ao de antes do zoom')
+        elif mais_zoom is None:
+            problemas.append('não consegui medir o zoom na folha (o arrasto não pegou)')
 
     # O PNG gerado é da prova, não do livro: some junto com o teste.
     for arquivo in set(pasta_imagens.glob('*')) - antes if pasta_imagens.is_dir() else []:
