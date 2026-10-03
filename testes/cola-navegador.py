@@ -73,8 +73,9 @@ from pathlib import Path
 from log_diagnostico import registrar_log
 
 RAIZ = Path(__file__).resolve().parent.parent          # web/testes/.. -> web/
-SINALIZADOR = RAIZ / 'servidor' / 'cola' / 'sinalizador.mjs'
-COLA = RAIZ / 'vendor' / 'cola' / 'cola.mjs'
+SINALIZADOR = RAIZ / 'backend' / 'realtime' / 'cola' / 'sinalizador.mjs'
+FRONTEND = RAIZ / 'frontend'
+COLA = FRONTEND / 'vendor' / 'cola' / 'cola.mjs'
 
 CHROME = '/usr/bin/chromium-browser'
 
@@ -223,13 +224,14 @@ def preparar_pagina() -> None:
     DIR_PAGINA.mkdir(parents=True)
     # symlink para vendor/cola/ do projeto; a página importa /cola/cola.mjs.
     (DIR_PAGINA / 'cola').symlink_to(COLA.parent)
-    (DIR_PAGINA / 'src').symlink_to(RAIZ / 'src')
-    (DIR_PAGINA / 'vendor').symlink_to(RAIZ / 'vendor')
+    (DIR_PAGINA / 'src').symlink_to(FRONTEND / 'src')
+    (DIR_PAGINA / 'vendor').symlink_to(FRONTEND / 'vendor')
     # A aplicação real e seus assets, usados pelo caso vertical do Bloco 2.
-    (DIR_PAGINA / 'css').symlink_to(RAIZ / 'css')
-    (DIR_PAGINA / 'fonts').symlink_to(RAIZ / 'fonts')
-    (DIR_PAGINA / 'imagens').symlink_to(RAIZ / 'imagens')
-    (DIR_PAGINA / 'app.html').symlink_to(RAIZ / 'index.html')
+    (DIR_PAGINA / 'css').symlink_to(FRONTEND / 'css')
+    (DIR_PAGINA / 'fonts').symlink_to(FRONTEND / 'fonts')
+    if (FRONTEND / 'imagens').exists():
+        (DIR_PAGINA / 'imagens').symlink_to(FRONTEND / 'imagens')
+    (DIR_PAGINA / 'app.html').symlink_to(FRONTEND / 'index.html')
     (DIR_PAGINA / 'index.html').write_text(
         PAGINA_HTML.replace('__PROBE__', PROBE_JS), encoding='utf-8')
     SERVIDOR_SCRIPT.parent.mkdir(parents=True, exist_ok=True)
@@ -981,7 +983,8 @@ def caso_9_editor_real(browser, porta_serv: int, sig_url: str, timeout: float,
         try:
             pagina_a.wait_for_function("() => !!window.__artbookCollab", timeout=30000)
         except Exception:
-            return False, f'app host não iniciou: {erros_browser[-8:]!r}; status={pagina_a.locator("#status").inner_text()!r}'
+            status = pagina_a.locator("#status").text_content(timeout=1000) if pagina_a.locator("#status").count() else None
+            return False, f'app host não iniciou: {erros_browser[-8:]!r}; status={status!r}'
         pagina_a.evaluate("() => document.fonts.ready")
         pagina_a.wait_for_selector('[data-id="paragrafo-colaborativo"][data-campo="texto"]', timeout=30000)
         pagina_a.wait_for_selector('[data-id="codigo-colaborativo"][data-campo="codigo"]', timeout=30000)
@@ -993,7 +996,8 @@ def caso_9_editor_real(browser, porta_serv: int, sig_url: str, timeout: float,
         try:
             pagina_b.wait_for_function("() => !!window.__artbookCollab", timeout=30000)
         except Exception:
-            return False, f'app convidado não iniciou: {erros_browser[-8:]!r}; status={pagina_b.locator("#status").inner_text()!r}'
+            status = pagina_b.locator("#status").text_content(timeout=1000) if pagina_b.locator("#status").count() else None
+            return False, f'app convidado não iniciou: {erros_browser[-8:]!r}; status={status!r}'
         pagina_b.evaluate("() => document.fonts.ready")
 
         pred = "() => window.__artbookCollab.estado().editavel === true"
