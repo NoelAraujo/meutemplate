@@ -1,3 +1,4 @@
+import './src/estilos/artbook-tema.css';
 import { mount } from 'svelte';
 import App from './src/App.svelte';
 

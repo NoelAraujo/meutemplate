@@ -22,6 +22,7 @@ import { paginar, limparCacheDeMedidas } from '../../../../frontend/src/paginar.
 import { esc } from '../../../../frontend/src/esc.js';
 import { criarEditor } from '../../../../frontend/src/editar.js';
 import { abrir, serializar, paraNDJSON } from '../../../../frontend/src/projeto.mjs';
+import { catalogoPadrao, resolverPerfil, estiloDoPerfil } from '../../../../frontend/src/perfis/documento.mjs';
 import '../../../../frontend/css/artbook.css';
 
 /**
@@ -292,6 +293,7 @@ export class MotorVanillaAdapter {
     this.#container = container;
     this.#modoRender = modoRender;
     this.#selecionarCallback = aoSelecionar;
+    this.sincronizarPerfilNaTela();
     this.renderizar();
     return this;
   }
@@ -399,10 +401,30 @@ export class MotorVanillaAdapter {
   }
 
   definirPerfil(id) {
-    st.definirEstilo({ id, versao: 1 });
+    const perfil = resolverPerfil(catalogoPadrao, { id }) || catalogoPadrao[0];
+    st.definirEstilo(estiloDoPerfil(perfil));
+    this.#fixarPerfilNaTela(perfil);
     limparCacheDeMedidas();
     this.renderizar();
     this.#emitir();
+  }
+
+  /**
+   * Replica `sincronizarPerfilDoDocumento` do app.js: resolve o `doc.estilo`
+   * atual e fixa `data-perfil-documento`/`data-composicao` no <html>.
+   * Necessário após montar o contêiner e após `carregarNDJSON`.
+   */
+  sincronizarPerfilNaTela() {
+    const perfil = resolverPerfil(catalogoPadrao, st.doc.estilo) || catalogoPadrao[0];
+    this.#fixarPerfilNaTela(perfil);
+    limparCacheDeMedidas();
+    return perfil;
+  }
+
+  #fixarPerfilNaTela(perfil) {
+    if (typeof document === 'undefined') return;
+    document.documentElement.dataset.perfilDocumento = perfil.id;
+    document.documentElement.dataset.composicao = perfil.composicao;
   }
 
   // ------------------------------------------------------------------
@@ -427,6 +449,7 @@ export class MotorVanillaAdapter {
     const r = abrir(texto, blocks);
     if (!r.ok) return { ok: false, erros: r.erros };
     st.carregarDocumento(r.doc);
+    this.sincronizarPerfilNaTela();
     limparCacheDeMedidas();
     this.renderizar();
     this.#emitir();

@@ -3,6 +3,7 @@
   // Importa as folhas reais do editor Vanilla para que o motor renderize com
   // a formatação fiel (Artbook e TG ITA).
   import '../../../../frontend/css/artbook.css';
+  import '../../../../frontend/css/academico.css';
   import '../../../../frontend/css/tg-ita.css';
   import { docStore } from '../stores/documentoStore.svelte.js';
 

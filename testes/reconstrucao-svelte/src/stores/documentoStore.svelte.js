@@ -50,9 +50,6 @@ class DocumentoStore {
       this.blocos = motor.blocosParaUI();
     });
     motor.inicializar(this.blocos);
-    if (typeof document !== 'undefined') {
-      document.documentElement.dataset.perfilDocumento = this.formatoPagina;
-    }
   }
 
   async carregarProjeto(id) {
@@ -205,9 +202,7 @@ class DocumentoStore {
   trocarFormato(formato) {
     if (!Object.values(FORMATO_PAGINA).includes(formato)) return;
     this.formatoPagina = formato;
-    if (typeof document !== 'undefined') {
-      document.documentElement.dataset.perfilDocumento = formato;
-    }
+    // O adapter fixa data-perfil-documento/data-composicao pelo catálogo real.
     if (this.#motor) this.#motor.definirPerfil(formato);
   }
 
