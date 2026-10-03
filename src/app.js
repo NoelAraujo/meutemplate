@@ -417,6 +417,9 @@ const apiColaboracaoTeste = {
     ? idsNaOrdemCola(salaColaborativa.sessao.doc)
     : st.doc.blocks.map((bloco) => bloco.id),
   ordemLocal: () => st.doc.blocks.map((bloco) => bloco.id),
+  // Controla o transporte no teste de operações simultâneas (sem peers ativos).
+  desconectar: () => salaColaborativa?.sessao?.desconectar(),
+  reconectar: () => salaColaborativa?.sessao?.reconectar(),
 };
 window.__artbookCollab = apiColaboracaoTeste;
 

@@ -1,5 +1,6 @@
 # Pastas e arquivos locais de dados do usuário e testes
 projetos/
+testes/logs/
 
 
 # Bytecode do Python (o check-figura.py e o retrato-app.py são importados por
