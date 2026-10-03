@@ -344,10 +344,40 @@ html[data-perfil-documento="tg-ita"] .pagina-pretextual.sumario .sumario-vazio {
   color: #64748b;
 }
 
-html[data-perfil-documento="tg-ita"] .pagina-pretextual.conteudo-lista-editavel [data-campo="siglas"],
-html[data-perfil-documento="tg-ita"] .pagina-pretextual.conteudo-lista-editavel [data-campo="simbolos"] {
-  display: block;
-  min-height: 18pt;
-  white-space: pre-wrap;
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.lista.siglas .tabela-lista-sem-bordas {
+  width: 100%;
+  table-layout: fixed;
+  border: 0;
+  border-collapse: collapse;
+  border-spacing: 0;
+  margin: 0;
+  padding: 0;
+}
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.lista.siglas .tabela-lista-sem-bordas td {
+  border: 0 !important;
+  outline: 0;
+  padding: 0;
+  vertical-align: baseline;
   text-align: left;
+  line-height: 27.6pt;
+  background: transparent;
+}
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.lista.siglas .tabela-lista-sem-bordas.siglas td {
+  font-size: var(--ita-tamanho-fonte-siglas, 12pt);
+}
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.lista.siglas .tabela-lista-sem-bordas.siglas td:first-child { width: 37.5mm; }
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.lista.siglas .tabela-lista-sem-bordas.simbolos td:first-child { width: var(--ita-largura-coluna-simbolos, 12.5mm); }
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.lista.siglas .lista-opcional { color: #c00; }
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.lista.siglas .tabela-lista-sem-bordas td[contenteditable="true"]:focus {
+  outline: 1px dotted var(--ui-acento);
+  outline-offset: 1px;
+}
+html[data-perfil-documento="tg-ita"] .pretextual-adicionar-linha-lista {
+  margin-top: 4mm;
+  padding: 2px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--ui-acento);
+  font: 9pt Arial, sans-serif;
+  cursor: pointer;
 }

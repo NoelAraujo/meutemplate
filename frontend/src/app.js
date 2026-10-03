@@ -1474,6 +1474,18 @@ elPaginas.addEventListener('click', (e) => {
     const bloco = st.blocoPorId(acaoPretextual.dataset.id);
     if (!bloco || bloco.tipo !== TIPO_BLOCO.PRETEXTUAIS_ITA) return;
     const act = acaoPretextual.dataset.pretextualAct;
+    if (act === 'adicionar-linha-lista') {
+      const campo = acaoPretextual.dataset.campoLista;
+      if (!['siglas', 'simbolos'].includes(campo)) return;
+      const atual = String(bloco.dados[campo] || '').trimEnd();
+      const linhasAtuais = atual ? atual.split(/\r?\n/u).length : 0;
+      st.checkpoint();
+      st.updateDados(bloco.id, campo, `${atual}${atual ? '\n' : ''} — `);
+      publicarEstruturaColaborativa();
+      renderizar();
+      requestAnimationFrame(() => elPaginas.querySelector(`[data-campo="${campo}.${linhasAtuais}.codigo"]`)?.focus());
+      return;
+    }
     if (act === 'adicionar-autor' || act === 'remover-autor') {
       const autores = normalizarAutores(bloco.dados);
       const seguintes = act === 'adicionar-autor'

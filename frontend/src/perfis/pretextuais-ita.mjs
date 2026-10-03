@@ -3,6 +3,7 @@ import { htmlFolhasIniciaisIta } from './pretextuais-ita-folhas.mjs';
 import { dividirListaIta } from './pretextuais-ita-listas.mjs';
 import { tituloDaFiguraComposta } from './figura-composta-ita.mjs';
 import { registrarDiagnostico } from '../diagnostico.mjs';
+import { htmlMatematica } from '../matematica.js';
 
 const texto = (valor) => String(valor ?? '').trim();
 const esc = (valor) => String(valor ?? '').replace(/[&<>\"]/g, (c) => (
@@ -56,6 +57,42 @@ function itemSumario(bloco, numero, titulo) {
     + '<i aria-hidden="true"></i>'
     + `<b data-ref-page="${id}"></b></li>`;
 }
+function htmlCodigoLista(valor, campo) {
+  if (campo !== 'simbolos') return esc(valor);
+  try {
+    // Scan the source directly so only valid inline/display math is rendered.
+    const regex = new RegExp('\\$\\$([\\s\\S]+?)\\$\\$|\\$([^$\\n]+?)\\$', 'gu');
+    let saida = '';
+    let ultimo = 0;
+    let match;
+    while ((match = regex.exec(String(valor ?? ''))) !== null) {
+      saida += esc(String(valor).slice(ultimo, match.index));
+      saida += htmlMatematica(match[1] || match[2], { exibicao: !!match[1] });
+      ultimo = regex.lastIndex;
+    }
+    return saida + esc(String(valor ?? '').slice(ultimo));
+  } catch {
+    return esc(valor);
+  }
+}
+function tabelaEditavelLista(id, campo, conteudo, dados = {}) {
+  const nome = campo === 'siglas' ? 'sigla' : 'símbolo';
+  const linhasConteudo = String(conteudo || '').split(/\r?\n/u)
+    .filter((linha) => linha.trim())
+    .map((linha) => {
+      const partes = linha.split(/\s*[—–]\s*|\s+-\s+/u);
+      return [partes.shift() || '', partes.join(' — ') || ''];
+    });
+  if (!linhasConteudo.length) linhasConteudo.push(['', '']);
+  const html = linhasConteudo.map(([codigo, descricao], indice) => (
+    `<tr><td data-id="${esc(id)}" data-campo="${campo}.${indice}.codigo" aria-label="${nome} ${indice + 1}" contenteditable="true" spellcheck="false">${htmlCodigoLista(codigo, campo)}</td>`
+      + `<td data-id="${esc(id)}" data-campo="${campo}.${indice}.descricao" aria-label="Descrição do ${nome} ${indice + 1}" contenteditable="true" spellcheck="false">${esc(descricao)}</td></tr>`
+  )).join('');
+  const larguraSimbolos = Math.min(50, Math.max(8, Number(dados.larguraColunaSimbolosMm) || 12.5));
+  const fonteSiglas = Math.min(20, Math.max(8, Number(dados.tamanhoFonteSiglasPt) || 12));
+  return `<table class="tabela-lista-sem-bordas ${campo}" style="--ita-largura-coluna-simbolos:${larguraSimbolos}mm;--ita-tamanho-fonte-siglas:${fonteSiglas}pt"><tbody>${html}</tbody></table>`
+    + `<button type="button" class="pretextual-adicionar-linha-lista" data-pretextual-act="adicionar-linha-lista" data-id="${esc(id)}" data-campo-lista="${campo}">+ Adicionar ${nome}</button>`;
+}
 function linhas(textoMultilinha) {
   return String(textoMultilinha ?? '').split(/\r?\n/u).map((linha) => linha.trim()).filter(Boolean);
 }
@@ -73,7 +110,8 @@ function paginasDeLista(id, titulo, entradas, classes = 'lista') {
     const indice = i + 1;
     const continuacao = indice > 1 ? ' (continuação)' : '';
     const sumarioContinua = classes === 'sumario' && indice > 1;
-    const cabecalho = sumarioContinua ? '' : `<h1>${esc(titulo + continuacao)}</h1>`;
+    const opcional = ['lista-figuras', 'lista-tabelas', 'lista-siglas', 'lista-simbolos'].includes(id);
+    const cabecalho = sumarioContinua ? '' : `<h1>${esc(titulo + continuacao)}${opcional ? ' <span class="lista-opcional">(opcional)</span>' : ''}</h1>`;
     return emPagina(indice === 1 ? id : `${id}-${indice}`,
       `${cabecalho}<ul>${grupo.join('')}</ul>`,
       sumarioContinua ? `${classes} sumario-continuacao` : classes);
@@ -204,8 +242,8 @@ export function gerarPaginasPretextuaisIta({ id = '', blocks = [], dados = {}, n
     if (!listaOpcionalAtiva(dados, lista.chave, entradas)) continue;
     if (lista.chave === 'listaSiglas' || lista.chave === 'listaSimbolos') {
       const campo = lista.chave === 'listaSiglas' ? 'siglas' : 'simbolos';
-      const conteudo = ed(campo, dados[campo] || '', 'Uma entrada por linha: SIGLA — descrição.');
-      paginas.push(emPagina(lista.id, `<h1>${esc(lista.titulo)}</h1><div class=\"conteudo-lista-editavel\">${conteudo}</div>`, `${lista.classes} conteudo-lista-editavel`));
+      const tabela = tabelaEditavelLista(id, campo, dados[campo], dados);
+      paginas.push(emPagina(lista.id, `<h1>${esc(lista.titulo)} <span class="lista-opcional">(opcional)</span></h1>${tabela}`, lista.classes));
     } else if (entradas.length) {
       paginas.push(...paginasDeLista(lista.id, lista.titulo, entradas, lista.classes));
     } else {
@@ -269,6 +307,7 @@ export const defaultsPretextuaisIta = {
   dataAprovacao: '',
   dedicatoria: '', agradecimentos: '', epigrafe: '', autorEpigrafe: '', resumo: '',
   palavrasChave: '', abstract: '', keywords: '', siglas: '', simbolos: '',
+  larguraColunaSimbolosMm: 12.5, tamanhoFonteSiglasPt: 12,
 };
 
 export const CURSOS_ITA = Object.freeze([

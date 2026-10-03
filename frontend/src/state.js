@@ -203,6 +203,20 @@ export function updateDados(id, campo, valor, { remoto = false } = {}) {
 function aplicarDados(id, campo, valor) {
   const b = doc.blocks.find((x) => x.id === id);
   if (!b) return false;
+  const parteLista = /^(siglas|simbolos)\.(\d+)\.(codigo|descricao)$/u.exec(campo);
+  if (parteLista) {
+    const [, chave, indiceTexto, parte] = parteLista;
+    const indice = Number(indiceTexto);
+    const linhas = String(b.dados[chave] || '').split(/\r?\n/u).filter((linha) => linha.trim())
+      .map((linha) => {
+        const [codigo, ...descricao] = linha.split(/\s*[—–]\s*|\s+-\s+/u);
+        return [codigo || '', descricao.join(' — ') || ''];
+      });
+    while (linhas.length <= indice) linhas.push(['', '']);
+    linhas[indice][parte === 'codigo' ? 0 : 1] = String(valor ?? '').replace(/\s+/gu, ' ').trim();
+    b.dados[chave] = linhas.map(([codigo, descricao]) => `${codigo} — ${descricao}`).join('\n');
+    return true;
+  }
   const indiceAutor = /^autores\.(\d+)$/u.exec(campo);
   if (indiceAutor) {
     const indice = Number(indiceAutor[1]);
@@ -232,6 +246,13 @@ function aplicarDados(id, campo, valor) {
 }
 
 export function lerDados(bloco, campo) {
+  const parteLista = /^(siglas|simbolos)\.(\d+)\.(codigo|descricao)$/u.exec(campo);
+  if (parteLista) {
+    const [, chave, indiceTexto, parte] = parteLista;
+    const linha = String(bloco.dados[chave] || '').split(/\r?\n/u).filter((valor) => valor.trim())[Number(indiceTexto)] || '';
+    const [codigo, ...descricao] = linha.split(/\s*[—–]\s*|\s+-\s+/u);
+    return parte === 'codigo' ? codigo || '' : descricao.join(' — ') || '';
+  }
   const indiceAutor = /^autores\.(\d+)$/u.exec(campo);
   if (indiceAutor) return bloco.dados.autores?.[Number(indiceAutor[1])];
   if (!campo.startsWith('linhas.')) return bloco.dados[campo];

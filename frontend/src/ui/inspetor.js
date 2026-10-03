@@ -485,6 +485,12 @@ export function criarInspetor({
           const ativa = listaOpcionalAtiva(b.dados, lista.chave, listas[lista.chave]);
           opcoesPaginas += `<label class="rotulo-checkbox"><input type="checkbox" data-key="${prop}"${ativa ? ' checked' : ''}> <span>${esc(lista.titulo)}</span></label>`;
         }
+        opcoesPaginas += '<div class="pretextual-ajustes-listas">'
+          + '<label for="pretextual-largura-simbolos">Largura da coluna de símbolos (mm)</label>'
+          + `<input id="pretextual-largura-simbolos" type="number" min="8" max="50" step="0.5" data-key="larguraColunaSimbolosMm" value="${esc(b.dados.larguraColunaSimbolosMm ?? 12.5)}">`
+          + '<label for="pretextual-fonte-siglas">Tamanho do texto de abreviaturas e siglas (pt)</label>'
+          + `<input id="pretextual-fonte-siglas" type="number" min="8" max="20" step="0.5" data-key="tamanhoFonteSiglasPt" value="${esc(b.dados.tamanhoFonteSiglasPt ?? 12)}">`
+          + '</div>';
         opcoesPaginas += '</div>';
         html += grupoPretextual('pretextual-paginas', 'Páginas e listas', opcoesPaginas);
 
@@ -571,7 +577,8 @@ export function criarInspetor({
     const b = st.blocoPorId(st.selecao);
     if (!b) return;
     if (campo.type === 'checkbox') st.checkpoint();
-    const valor = campo.type === 'checkbox' ? campo.checked : campo.value;
+    const valor = campo.type === 'checkbox' ? campo.checked
+      : campo.type === 'number' ? Number(campo.value) : campo.value;
     registrarDiagnostico('inspetor', 'campo-alterado', {
       blocoId: b.id,
       tipo: b.tipo,

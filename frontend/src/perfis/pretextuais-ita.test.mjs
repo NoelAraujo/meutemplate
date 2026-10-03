@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {
+import { instalarDomFalso } from '../test-dom.mjs';
+instalarDomFalso();
+const {
   gerarPaginasPretextuaisIta, normalizarAutores, adicionarAutor, removerAutor,
-} from './pretextuais-ita.mjs';
+} = await import('./pretextuais-ita.mjs');
 
 const bloco = (tipo, id, dados) => ({ tipo, id, dados });
 
@@ -58,6 +60,21 @@ test('lista opcional de siglas aparece quando tem conteúdo', () => {
   } });
   assert.match(paginas.find((p) => p.id === 'lista-siglas')?.html || '', /Instituto Tecnológico/);
   assert.match(paginas.find((p) => p.id === 'lista-simbolos')?.html || '', /parâmetro de regularização/);
+});
+
+test('listas aceitam largura e fonte configuráveis e renderizam LaTeX nos símbolos', () => {
+  const paginas = gerarPaginasPretextuaisIta({ blocks: [], dados: {
+    siglas: 'ITA — Instituto Tecnológico de Aeronáutica',
+    simbolos: '$\\alpha$ — ângulo de ataque',
+    larguraColunaSimbolosMm: 18,
+    tamanhoFonteSiglasPt: 14,
+  } });
+  const simbolos = paginas.find((p) => p.id === 'lista-simbolos').html;
+  const siglas = paginas.find((p) => p.id === 'lista-siglas').html;
+  assert.match(simbolos, /--ita-largura-coluna-simbolos:18mm/);
+  assert.match(simbolos, /class="mat" data-tex="\\alpha" contenteditable="false"/);
+  assert.match(simbolos, /ângulo de ataque/);
+  assert.match(siglas, /--ita-tamanho-fonte-siglas:14pt/);
 });
 
 test('autores têm uma linha por pessoa, preservam compatibilidade e param em cinco', () => {
