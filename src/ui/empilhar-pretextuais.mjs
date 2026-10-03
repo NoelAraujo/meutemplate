@@ -40,6 +40,7 @@ function atualizar() {
     folha.removeAttribute('data-pilha-rotulo');
     folha.removeAttribute('aria-hidden');
     folha.inert = false;
+    folha.querySelector('.pretextuais-leque')?.remove();
   }
 
   if (recolher) {
@@ -54,6 +55,16 @@ function atualizar() {
     if (quantidade) {
       folhas[capa].dataset.pilhaQuantidade = String(quantidade);
       folhas[capa].dataset.pilhaRotulo = `${quantidade} ${quantidade === 1 ? 'página empilhada' : 'páginas empilhadas'}`;
+      const leque = document.createElement('div');
+      leque.className = 'pretextuais-leque';
+      leque.setAttribute('aria-hidden', 'true');
+      const angulos = [[3], [-3, 3], [-5, 0, 5], [-5, -2.5, 2.5, 5]][Math.min(quantidade, 4) - 1];
+      for (const angulo of angulos) {
+        const folha = document.createElement('span');
+        folha.style.setProperty('--leque-angulo', `${angulo}deg`);
+        leque.appendChild(folha);
+      }
+      folhas[capa].prepend(leque);
     }
   }
 

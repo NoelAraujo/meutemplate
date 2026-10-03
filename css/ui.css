@@ -694,24 +694,49 @@ li.sortable-fallback .acoes, li.sortable-fallback .marca { display: none; }
    artbook.css. Sem ela a folha branca encosta no fundo e some. */
 .paginas .papel { box-shadow: var(--ui-sombra-papel); }
 
-/* Mockup de foco para TG ITA: as folhas recolhidas deixam a capa e a primeira
-   abertura do capítulo visíveis, com a quantidade indicada na própria capa. */
+/* Folhas decorativas do leque ficam fora do fluxo e da impressão. */
+.pretextuais-leque { display: none; }
 @media screen {
   :root[data-pretextuais-empilhados] .paginas > .papel.pretextual-empilhada-oculta {
     display: none !important;
   }
   :root[data-pretextuais-empilhados] .papel-pretextual-capa[data-pilha-quantidade] {
-    box-shadow:
-      3px 3px 0 #d8d4cc,
-      6px 6px 0 #c9c4ba,
-      var(--ui-sombra-papel);
+    overflow: visible;
+    isolation: isolate;
+    box-shadow: none;
+  }
+  :root[data-pretextuais-empilhados] .pretextuais-leque {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+  .pretextuais-leque > span {
+    position: absolute;
+    inset: 0;
+    background: #fff;
+    border: 1px solid #d8d4cc;
+    border-radius: 2px;
+    transform-origin: 50% 100%;
+    transform: rotate(var(--leque-angulo));
+    box-shadow: 0 2px 5px #00000018, 0 6px 14px #00000012;
+  }
+  :root[data-pretextuais-empilhados] .papel-pretextual-capa[data-pilha-quantidade] > .pagina-pretextual {
+    z-index: 1;
+    background: #fff;
+    overflow: hidden;
+    box-shadow: var(--ui-sombra-papel);
+  }
+  :root[data-pretextuais-empilhados] .papel-pretextual-capa[data-pilha-quantidade] > .folio {
+    z-index: 2;
   }
   :root[data-pretextuais-empilhados] .papel-pretextual-capa[data-pilha-quantidade]::after {
     content: attr(data-pilha-rotulo);
     position: absolute;
     right: 6mm;
     bottom: 6mm;
-    z-index: 2;
+    z-index: 3;
     padding: 2mm 3mm;
     border: 1px solid #ded7ca;
     border-radius: 999px;
