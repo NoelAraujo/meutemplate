@@ -768,6 +768,22 @@ pública é TCP/HTTP com TLS na borda, então **UDP para coturn precisa ser
 testado** (um eco UDP responde isso em minutos); o caminho garantido é TURN
 sobre TCP/TLS na 443, com overhead maior — que é justamente o número a medir.
 
+**Preparação local (sem deploy):** `testes/cola-remota.html` é uma página
+diagnóstica estática, isolada da API de projetos. Ela recebe a URL `wss://`
+do sinalizador e a sala pelos campos ou parâmetros `sig`/`sala`, registra
+updates e candidatos ICE e permite inserir marcadores. Para o teste de campo,
+servir essa página e `vendor/cola/cola.mjs` por HTTPS acessível aos dois PCs;
+abrir a mesma URL e sala em redes distintas, inserir marcadores em ambos e
+guardar os painéis de conexão/ICE e a igualdade final do texto.
+`localCandidateType` e `remoteCandidateType` iguais a `host` indicam caminho
+direto; `relay` indicaria TURN. O
+teste local com dois contexts validou a página e a sincronização básica, mas
+não substitui essa medição entre redes. Nesta máquina o executável `railway`
+não está instalado e não há sessão CLI detectável, então nenhum recurso
+Railway foi criado nem publicado. Instalação oficial do CLI, se o usuário
+quiser habilitar essa etapa: `npm i -g @railway/cli`; depois autenticar com
+`railway login` e linkar um projeto de teste antes de qualquer `railway up`.
+
 **Regra de segurança: não tunelar o `serve.py` inteiro.** Ele expõe API sem
 autenticação — listar, ler, gravar e apagar projetos, enviar e remover imagens,
 exportar. Para o teste, subir um servidor mínimo (estático + sinalização) em
@@ -1519,7 +1535,12 @@ Objetivo: transformar o que funcionou em números e limites declarados.
 - [ ] Tempo de sync de um par novo (join time, até `synced`).
 - [ ] Falhas de ICE e fração de pares que só conectou via TURN, com bytes
       relayados.
-- [ ] Uso de IndexedDB e memória do `Y.Doc` após N edições (crescimento real).
+- [x] Probe local do núcleo Yjs/IndexedDB criado em
+      `testes/metricas-memoria-cola.py`: 1.000 insert/delete, estado codificado
+      +17.681 B, updates IndexedDB +32.038 B, 1.000 structs; heap do renderer
+      registrado antes/depois (é uma proxy do browser inteiro, não memória
+      isolada do Y.Doc). Executar com `python3 testes/metricas-memoria-cola.py
+      --edicoes 1000`; falta repetir sobre o app completo e sob carga longa.
 - [ ] Mensagens/s no servidor de sinalização por sala.
 - [ ] Comparar cada número com as regras de bolso da seção de escalabilidade e
       registrar onde elas erraram.
@@ -1621,4 +1642,5 @@ garantia de acesso ao projeto quando nenhum PC detentor estiver online.
 - [Playwright para Python](https://playwright.dev/python/) — harness de navegador
 - [ngrok: túnel e inspector](https://ngrok.com/docs) — ver "Laboratório de teste"
 - [Railway CLI: `ssh` e `logs`](https://docs.railway.com/cli/ssh)
+- [Railway CLI: instalação](https://docs.railway.com/cli)
 - [cloudflared: quick tunnel sem conta](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/)

@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagnóstico remoto Yjs</title>
+<style>
+body { max-width: 850px; margin: 2rem auto; padding: 0 1rem; font: 16px system-ui; }
+label { display: block; margin: .8rem 0; }
+input { box-sizing: border-box; width: 100%; padding: .5rem; }
+button { padding: .55rem .8rem; margin: .4rem .3rem .4rem 0; }
+pre { white-space: pre-wrap; background: #f3f3f3; padding: 1rem; min-height: 4rem; }
+#texto { min-height: 9rem; }
+</style>
+<h1>Diagnóstico remoto Yjs</h1>
+<p>Abra esta mesma página em dois dispositivos e use a mesma sala e URL WSS. O painel mostra conexão WebRTC, edits recebidos, estado codificado e candidatos ICE.</p>
+<label>URL do sinalizador WebSocket (wss://)<input id="sig" value="wss://SEU-SERVICO.up.railway.app"></label>
+<label>Sala<input id="sala" autocomplete="off"></label>
+<label>ICE STUN (em branco = testar conexão sem STUN)<input id="stun" value="stun:stun.l.google.com:19302"></label>
+<label>Identificação deste dispositivo<input id="nome" autocomplete="off"></label>
+<button id="entrar">Entrar / reconectar</button><button id="sair" disabled>Sair</button>
+<p><label>Texto compartilhado<textarea id="texto" disabled></textarea></label></p>
+<button id="editar" disabled>Inserir marcador de teste</button>
+<h2>Diagnóstico</h2><pre id="estado">Aguardando entrada.</pre>
+<pre id="log" aria-live="polite"></pre>
+<script type="module">
+import { Y, WebrtcProvider } from '../vendor/cola/cola.mjs';
+
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const random = crypto.randomUUID();
+if (params.has('sig')) $('sig').value = params.get('sig');
+if (params.has('sala')) $('sala').value = params.get('sala');
+if (!$('sala').value) $('sala').value = `teste-${random}`;
+$('nome').value = `${navigator.platform || 'peer'}-${random.slice(0, 6)}`;
+let doc = null, textoY = null, provider = null, atualizacoesLocais = 0, atualizacoesRemotas = 0;
+let bytesLocais = 0, bytesRemotos = 0, ultimoUpdateLocal = 0;
+const linhas = [];
+function registrar(evento, dados = {}) {
+  const linha = { hora: new Date().toISOString(), evento, ...dados };
+  linhas.push(linha);
+  if (linhas.length > 100) linhas.shift();
+  $('log').textContent = linhas.map(x => JSON.stringify(x)).join('\n');
+}
+async function snapshot() {
+  if (!doc) return { conectado: false };
+  const room = provider.room;
+  let candidatos = [];
+  if (room?.webrtcConns) {
+    for (const [peer, conn] of room.webrtcConns) {
+      const pc = conn?._pc || conn?.peer?._pc || conn?._pc;
+      if (!pc?.getStats) continue;
+      try {
+        const stats = await pc.getStats();
+        candidatos.push({ peer, state: pc.connectionState, ice: pc.iceConnectionState,
+          pairs: [...stats.values()].filter(s => s.type === 'candidate-pair' && s.state === 'succeeded')
+          .map(s => {
+            const local = stats.get(s.localCandidateId), remote = stats.get(s.remoteCandidateId);
+            return { nominated: s.nominated, protocol: s.protocol,
+              localCandidateType: local?.candidateType, remoteCandidateType: remote?.candidateType,
+              currentRoundTripTime: s.currentRoundTripTime };
+          }) });
+      } catch (e) { candidatos.push({ peer, erroStats: String(e) }); }
+    }
+  }
+  const update = Y.encodeStateAsUpdate(doc);
+  return {
+    sala: $('sala').value,
+    nome: $('nome').value,
+    signalingWebSocket: provider.wsconnected,
+    conexoesWebRTC: room?.webrtcConns?.size ?? 0,
+    presencas: provider.awareness.getStates().size,
+    textoCaracteres: textoY.length,
+    bytesUpdateYjs: update.byteLength,
+    bytesAtualizacoesLocais: bytesLocais,
+    bytesAtualizacoesRemotas: bytesRemotos,
+    atualizacoesLocais,
+    atualizacoesRemotas,
+    ultimaEdicaoLocalMs: ultimoUpdateLocal || null,
+    candidatos,
+  };
+}
+async function atualizarEstado() { $('estado').textContent = JSON.stringify(await snapshot(), null, 2); }
+$('entrar').onclick = async () => {
+  if (provider) return;
+  const sinal = $('sig').value.trim();
+  const wsLocal = /^ws:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(sinal);
+  if (!/^wss:\/\//.test(sinal) && !wsLocal) { alert('Use uma URL wss:// para o teste remoto seguro (ws:// só funciona em localhost).'); return; }
+  doc = new Y.Doc();
+  textoY = doc.getText('texto');
+  const stun = $('stun').value.trim();
+  const peerOpts = { iceServers: stun ? [{ urls: stun }] : [] };
+  provider = new WebrtcProvider($('sala').value.trim(), doc, { signaling: [sinal], peerOpts });
+  provider.awareness.setLocalStateField('diagnostico', { nome: $('nome').value, iniciado: Date.now() });
+  doc.on('update', (update, origin) => {
+    if (origin === 'local') { atualizacoesLocais++; bytesLocais += update.byteLength; ultimoUpdateLocal = performance.now(); }
+    else { atualizacoesRemotas++; bytesRemotos += update.byteLength; }
+    $('texto').value = textoY.toString();
+    registrar('update', { remoto: origin === 'remoto', bytes: update.byteLength, caracteres: textoY.length });
+  });
+  provider.on('status', status => registrar('signaling-status', status));
+  provider.on('peers', peers => registrar('peers', { peers }));
+  provider.on('connection-error', error => registrar('connection-error', { error: String(error) }));
+  $('texto').disabled = false; $('editar').disabled = false; $('entrar').disabled = true; $('sair').disabled = false;
+  registrar('joined', { sala: $('sala').value, signaling: sinal, iceServers: peerOpts.iceServers });
+  atualizarEstado();
+};
+$('editar').onclick = () => {
+  const marcador = `[${$('nome').value} ${new Date().toISOString()}]`;
+  textoY.insert(textoY.length, `\n${marcador}`);
+};
+$('texto').oninput = () => {
+  if (!textoY) return;
+  const atual = textoY.toString(), novo = $('texto').value;
+  let prefixo = 0;
+  while (prefixo < atual.length && prefixo < novo.length && atual[prefixo] === novo[prefixo]) prefixo++;
+  let sufixo = 0;
+  while (sufixo < atual.length - prefixo && sufixo < novo.length - prefixo && atual.at(-1-sufixo) === novo.at(-1-sufixo)) sufixo++;
+  doc.transact(() => {
+    if (atual.length - prefixo - sufixo) textoY.delete(prefixo, atual.length - prefixo - sufixo);
+    const inserido = novo.slice(prefixo, novo.length - sufixo);
+    if (inserido) textoY.insert(prefixo, inserido);
+  }, 'local');
+};
+$('sair').onclick = () => {
+  provider?.destroy(); provider = null; doc?.destroy(); doc = null; textoY = null;
+  $('texto').disabled = true; $('editar').disabled = true; $('entrar').disabled = false; $('sair').disabled = true;
+  $('estado').textContent = 'Saiu da sala.'; registrar('left');
+};
+setInterval(() => { if (provider) atualizarEstado(); }, 1000);
+window.__diagnosticoYjs = { snapshot, linhas };
+</script>
+</html>
