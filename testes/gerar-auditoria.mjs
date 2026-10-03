@@ -79,8 +79,15 @@ const doc = {
     b('cd1', 'codigo', { linguagem: 'Python', titulo: 'Exemplo', credito: 'Autoria Própria',
       quebra: 'sim', codigo: 'print("oi")\nprint("tchau")' }),
     b('eq1', 'equacao', { latex: 'y = x^2', numerada: 'sim', etiqueta: 'eq:x' }),
-    b('eq-fig', 'equacao', { latex: '\\int_0^1 x^2\\,dx', numerada: 'nao', etiqueta: '',
-      figura: { tipo: 'definite_integral', altura: 60 } }),
+    // A equação COM figura e COM o PNG que a exportação gera: é o caminho novo,
+    // em que o bloco sai como `sidefigure` e a equação vira a legenda.
+    b('eq-fig', 'equacao', { latex: '\\int_0^1 x^2\\,dx', numerada: 'nao', etiqueta: 'fig:eq',
+      credito: 'Autoria Própria', figura: { tipo: 'definite_integral', altura: 60 },
+      figuraPng: { assinatura: 'auditoria', caminho: 'imagens/fig.png',
+        largura: 1068, altura: 709, dpi: 300 } }),
+    // E a equação com figura SEM o PNG (o fallback: sai como equação).
+    b('eq-fig-sem-png', 'equacao', { latex: 'y = x^2', numerada: 'nao', etiqueta: '',
+      figura: { tipo: 'explicit_2d', altura: 50 } }),
     b('tb1', 'tabela', { listrada: true, legenda: 'Uma tabela.', credito: 'Autoria Própria',
       etiqueta: 'tab:x', tabela: { linhas: [['a', 'b'], ['c', 'd']], cabecalho: true } }),
     b('fg1', 'figura', { imagem: 'imagens/fig.png', figuraLargura: '70', legenda: 'Uma figura.',

@@ -197,3 +197,30 @@ export function limparFigura(quadro) {
   try { requirePlotly().purge(quadro); } catch { /* Plotly nunca carregou */ }
   quadro.innerHTML = '';
 }
+
+/**
+ * A IMAGEM do quadro desenhado, como PNG em `data:` URL — é o que o editor
+ * exporta para o `.tex` levar a figura em vez da equação.
+ *
+ * `Plotly.toImage` redesenha o gráfico no tamanho pedido e reamostra, então o
+ * `largura`/`altura` são os px de CSS (o tamanho que o quadro tem na folha) e o
+ * `escala` multiplica só os PIXELS da imagem. Para 300 dpi num quadro de 96 px
+ * por polegada (que é o que o CSS do editor assume), `escala = 300/96`.
+ *
+ * A captura é do estado ATUAL do quadro: se o autor deu zoom ou arrastou o
+ * gráfico, é isso que sai — o `.tex` fica com a mesma cara da tela.
+ *
+ * @param {HTMLElement} quadro
+ * @param {{largura:number, altura:number, escala?:number}} tamanho
+ * @returns {Promise<string>} data URL (`data:image/png;base64,…`)
+ */
+export async function pngDoQuadro(quadro, { largura, altura, escala = 1 } = {}) {
+  if (!quadro) throw new Error('pngDoQuadro: sem quadro');
+  const Plotly = requirePlotly();
+  return Plotly.toImage(quadro, {
+    format: 'png',
+    width: Math.max(1, Math.round(largura || quadro.offsetWidth || 1)),
+    height: Math.max(1, Math.round(altura || quadro.offsetHeight || 1)),
+    scale: escala > 0 ? escala : 1,
+  });
+}

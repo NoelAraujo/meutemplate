@@ -147,6 +147,18 @@ export async function limparFigura(quadro) {
   motor.limparFigura(quadro);
 }
 
+/**
+ * A IMAGEM do quadro desenhado (PNG em `data:` URL) — é o que o `.tex` leva no
+ * lugar da equação. Carrega o motor se ainda não estiver carregado.
+ *
+ * @param {HTMLElement} quadro
+ * @param {{largura:number, altura:number, escala:number}} tamanho px de CSS + escala
+ */
+export async function imagemDoQuadro(quadro, tamanho) {
+  const motor = await carregarMotor();
+  return motor.pngDoQuadro(quadro, tamanho);
+}
+
 // ---------------------------------------------------------------------------
 // Cache de candidatos
 // ---------------------------------------------------------------------------

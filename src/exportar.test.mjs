@@ -17,6 +17,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const { gerarTeX, gerarBib, referenciasCitadas } = await import('./exportar.js');
+const { COLUNA } = await import('./constants.js');
 
 const b = (id, tipo, dados, coluna) => ({ id, tipo, dados, ...(coluna ? { coluna } : {}) });
 const doc = (blocks, extra = {}) => ({ blocks, nocite: false, ...extra });
@@ -167,6 +168,55 @@ test('figura de prancha com etiqueta sai com \\label (o \\ref do texto resolve)'
 // --- o tamanho do desenho (bloco Figura e célula da prancha) ------------------
 // A largura é a MESMA nos dois lados: o campo do inspetor diminui a figura na
 // folha e no `.tex`. Aceita `0.5`, `50` e `50%`.
+
+// --- a figura da equação no .tex (o PNG gerado na exportação) -----------------
+// Sem o PNG, o bloco sai como equação (o comportamento de sempre). COM o PNG —
+// que o editor gera e sobe antes de exportar —, a figura toma o lugar da
+// equação, a equação vira a legenda e o bloco entra na contagem das FIGURAS,
+// como na folha.
+
+test('equação COM figura e SEM o PNG continua saindo como equação (o fallback)', () => {
+  const tex = gerarTeX(doc([
+    b('eq1', 'equacao', { latex: 'y = x^2', numerada: 'nao', etiqueta: '',
+      figura: { tipo: 'explicit_2d', altura: 60 } }),
+    b('eq2', 'equacao', { latex: 'z = x', numerada: 'sim', etiqueta: 'eq:z' }),
+  ]), new Map());
+
+  assert.ok(tex.includes('\\[ y = x^2 \\]'), 'sem PNG, a equação sai como sempre');
+  assert.ok(tex.includes('\\begin{equation}\\label{eq:z}'), 'a numerada também');
+  assert.ok(!tex.includes('sidefigure'), 'nenhuma figura inventada');
+});
+
+test('equação com o PNG do gráfico sai como FIGURA, com a equação na legenda', () => {
+  const tex = gerarTeX(doc([
+    b('eq1', 'equacao', { latex: 'y = x^2', numerada: 'nao', etiqueta: 'fig:eq',
+      credito: 'Autoria Própria',
+      figura: { tipo: 'explicit_2d', altura: 60 },
+      figuraPng: { assinatura: 'x', caminho: 'imagens/abc123.png', largura: 1068, altura: 709, dpi: 300 } }),
+  ]), new Map());
+
+  assert.ok(tex.includes('\\begin{sidefigure}'), 'a figura usa o ambiente da classe');
+  assert.ok(tex.includes('\\refstepcounter{figure}\\label{fig:eq}'),
+    'o contador e a etiqueta saem juntos — a etiqueta é de FIGURA, como na folha');
+  assert.ok(tex.includes('\\includegraphics[width=\\linewidth]{imagens/abc123.png}'),
+    'o PNG entra na largura da coluna (a altura vem da proporção do quadro)');
+  assert.ok(tex.includes('$\\displaystyle y = x^2$'), 'a equação vira o texto da legenda');
+  assert.ok(!tex.includes('\\[ y = x^2 \\]'), 'e não sai como equação solta');
+  assert.ok(!tex.includes('\\begin{equation}'), 'nem como equação numerada');
+});
+
+test('o PNG da equação vale na coluna de notas também', () => {
+  const tex = gerarTeX(doc([
+    b('eq1', 'equacao', { latex: 'y = x^2', numerada: 'nao', etiqueta: '',
+      figura: { tipo: 'explicit_2d', altura: 40 },
+      figuraPng: { assinatura: 'x', caminho: 'imagens/nota.png' } },
+    COLUNA.NOTA),
+  ]), new Map());
+
+  assert.ok(tex.includes('\\includegraphics[width=\\linewidth]{imagens/nota.png}'),
+    'na coluna estreita a figura sai com a largura da coluna dela');
+  assert.ok(!tex.includes('\\sideequation'), 'e não como sideequation');
+});
 
 test('a largura do bloco Figura vira \\includegraphics[width=...] e o padrao nao muda', () => {
   const daLargura = (v) => gerarTeX(doc([

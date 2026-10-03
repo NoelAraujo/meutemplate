@@ -757,6 +757,17 @@ async function exportarLatex() {
   const botao = $('exportar-latex');
   botao.disabled = true;
   try {
+    // ANTES do .tex: as figuras de equação viram PNG e vão para `imagens/` do
+    // projeto — é o que faz o pacote levar o gráfico (e não a equação) e o PDF
+    // sair igual à folha. Sem servidor não há como subir imagem, e aí o `.tex`
+    // sai com a equação, como antes.
+    if (servidorOk && app.garantirFiguras) {
+      const figuras = await app.garantirFiguras();
+      if (figuras?.falhas?.length) {
+        avisoRapido(`Sem a figura de ${figuras.falhas.length} equação(ões): `
+          + `${figuras.falhas[0].motivo} — no .tex elas saem como equação.`, 6000);
+      }
+    }
     let resposta;
     try {
       resposta = await fetch('/api/exportar', {

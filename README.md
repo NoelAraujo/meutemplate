@@ -145,6 +145,7 @@ o que roda o editor inteiro.
 | `src/math/figuras-opcoes.mjs` | As configurações da figura (quais existem, para que tipo, o que é padrão), espelhadas do nuwell — **puro** |
 | `src/ui/figura-controles.mjs` | O controle de figura (tipo, altura, gerar/remover) — o MESMO nos dois painéis |
 | `src/ui/figura-plot.mjs` | Satélite que desenha (ou move) os gráficos na folha depois de cada redesenho |
+| `src/ui/figura-export.mjs` | Gera o PNG de cada figura de equação (300 dpi) e o sobe antes de exportar o `.tex` |
 | `src/bibliografia.js` | Citação autor-data (NBR 10520), entrada ABNT (NBR 6023) e o `.bib` |
 | `src/exportar.js` | Geração do `.tex` e do `.bib` (botões ".tex", ".bib" e o pacote LaTeX) |
 | `src/projeto.mjs` | Formato do `projeto.json`: serializar, validar, migrar, abrir |
@@ -995,15 +996,38 @@ A altura do quadro é **fixa em mm** (`--plot-altura`), e isso não é estética
 paginador mede cada bloco num medidor sem gráfico dentro, e um quadro de altura
 variável mediria diferente nos dois lugares.
 
-**O `.tex` continua saindo com a equação.** A figura é só do editor: o pacote
-LaTeX e o PDF do Overleaf trazem `\[ y = x^2 \]` (ou o `equation` numerado), não
-o gráfico. O painel diz isso em voz alta para ninguém procurar o gráfico no PDF.
+**O `.tex` leva a FIGURA**, e não a equação. Na exportação (o botão `.tex` e o
+pacote `.zip`), cada bloco Equação com figura vira um **PNG** gerado pelo próprio
+Plotly e sobe para `imagens/` do projeto — o mesmo caminho de qualquer imagem
+escolhida à mão, então o pacote a leva junto e o PDF fica **igual à folha**: o
+gráfico no lugar da equação, a equação como legenda e o bloco na contagem das
+**figuras** (`sidefigure` + `\sidecaption`, com `\refstepcounter{figure}` e o
+`\label{}` da etiqueta). Antes disso o PDF trazia `\[ y = x^2 \]` e o bloco
+contava como "Equação M", enquanto a tela dizia "Figura N": **a assimetria entre
+a tela e o PDF acabou.**
 
-Isso deixa **uma assimetria de propósito**: na folha o bloco se apresenta como
-"Figura N" (e o `\ref` no texto concorda com o que você vê), mas o PDF traz a
-equação com "Equação M". Enquanto a figura não for para o `.tex`, é o preço de o
-editor mostrar o que você desenhou; se um dia a figura for exportada como PNG, a
-assimetria some sozinha.
+Quatro decisões que valem saber:
+
+- **300 dpi.** O quadro tem tamanho físico conhecido (a largura da coluna × a
+  altura que você escolheu, em mm), e o CSS do editor desenha 96 px por
+  polegada; o PNG sai com `escala = 300/96` — 1068 px de largura numa coluna de
+  texto de 90,44 mm. O `.tex` entra com `width=\linewidth`, então a altura no
+  papel vem da proporção do PNG, que é a do quadro.
+- **É o que está na tela.** Se você deu zoom ou arrastou o gráfico, é isso que
+  vai para o PNG: o quadro vivo da folha é reusado. Se ele não estiver mais no
+  documento (o satélite guarda no máximo 12 gráficos vivos), a figura é
+  redesenhada no mesmo tamanho — e aí sai no estado das configurações, porque o
+  zoom vive só no nó, não no documento.
+- **Assinatura.** O caminho do PNG fica no bloco junto com a assinatura do
+  quadro (equação + tipo + altura + opções + tema + tamanho + dpi): exportar de
+  novo sem mexer no gráfico **não regenera nem sobe nada**.
+- **Se o PNG não puder ser gerado** (o motor não carregou, a equação deixou de
+  ser plotável), a exportação continua e aquele bloco sai como equação, com
+  aviso na tela — melhor um `.tex` que compila do que um pacote quebrado.
+
+O `.tex` e o `.zip` viraram **assíncronos** por causa disso: os dois esperam as
+figuras antes de gerar o arquivo (com "gerando as figuras…" no rodapé). O `.bib`
+não mudou.
 
 Três detalhes de operação:
 
@@ -1058,6 +1082,7 @@ independentes, que dá para rodar uma de cada vez:
 ./web/testes/check-figura.py --conferir-folha   # gráfico no lugar da equação
 ./web/testes/check-figura.py --conferir-fluxo   # os dois painéis, do gerar ao remover
 ./web/testes/check-figura.py --conferir-opcoes  # as configurações: padrão, efeito e F5
+./web/testes/check-figura.py --conferir-png     # exporta e confere a figura no .tex
 ```
 
 O `--conferir-motor` abre `testes/motor.html`, que é sonda e não rota do editor:

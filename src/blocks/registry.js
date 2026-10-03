@@ -869,6 +869,33 @@ function htmlDaEquacaoComFigura(b, ctx, tex, figura) {
     + '</figure>';
 }
 
+/**
+ * O `.tex` do bloco Equação COM figura: o PNG no lugar da equação, a equação na
+ * legenda e o bloco na contagem das FIGURAS — a mesma convenção que a folha
+ * desenha (e a mesma do bloco Figura: `sidefigure` + `\sidecaption`).
+ *
+ * A equação entra na legenda como `$\displaystyle …$` porque é assim que ela
+ * aparece embaixo do gráfico na folha (display math, mas dentro do texto da
+ * legenda). E, enquanto houver figura, `numerada` não vale: quem numera é a
+ * figura — é a assimetria que existia entre a tela e o PDF que deixou de
+ * existir aqui.
+ */
+function toTeXDaEquacaoComFigura(b, tex, etiqueta, png) {
+  const credito = creditoDe(b);
+  const legenda = `$\\displaystyle ${tex}$`;
+  const linha = credito
+    ? `  \\renewcommand{\\sidecaptioncredit}{${paraLaTeX(credito)}}\n`
+      + `  \\sidecaption[Figura \\thefigure]{${legenda}}\n`
+    : '  {\\justifying\\footnotesize\\color{notegray}%\n'
+      + '   \\noindent\\textbf{\\textit{\\uline{Figura \\thefigure}}}\\par\n'
+      + `   \\vspace{2pt}\\leftskip=\\captionlegendindent\\relax ${legenda}\\par}\n`;
+  return `\\begin{sidefigure}\n`
+    + '  \\refstepcounter{figure}' + (etiqueta ? `\\label{${etiqueta}}` : '') + '\n'
+    + `  \\includegraphics[width=\\linewidth]{${png}}\n`
+    + linha
+    + '\\end{sidefigure}';
+}
+
 // ===========================================================================
 // Os blocos
 // ===========================================================================
@@ -1142,9 +1169,9 @@ export const blocks = {
       // A figura TOMA O LUGAR da equação na folha, e a equação vira a legenda
       // dela — por isso o campo vem logo depois do LaTeX, e não no fim.
       { key: 'figura', label: 'Figura (Plotly)', tipo: TIPO_CAMPO.FIGURA,
-        dica: 'a equação vira legenda da figura; o .tex continua saindo com a equação' },
+        dica: 'a equação vira legenda da figura; na exportação o gráfico vira imagem e o .tex o leva' },
       { key: 'numerada', label: 'Numerada', tipo: TIPO_CAMPO.ESCOLHA, opcoes: [['nao', 'não'], ['sim', 'sim']],
-        dica: 'numerar é o que permite citar a equação com \\ref{}' },
+        dica: 'numerar é o que permite citar a equação com \\ref{}; com figura quem numera é a figura' },
       CAMPO_ETIQUETA,
     ],
     defaults: { latex: 'x = 3', numerada: 'nao', etiqueta: '' },
@@ -1174,6 +1201,13 @@ export const blocks = {
       const tex = String(b.dados.latex || '').trim();
       const etiqueta = (b.dados.etiqueta || '').trim();
       const numerada = String(b.dados.numerada || 'nao') === 'sim' || !!etiqueta;
+      // Com figura, quem manda é a FIGURA: o PNG gerado na exportação entra no
+      // lugar da equação e a equação vira a legenda — o mesmo que a folha
+      // desenha. Sem o PNG (exportação sem o motor, ou uma equação que deixou de
+      // ser plotável), cai no comportamento de sempre: a equação.
+      const png = normalizarFigura(b.dados.figura)
+        ? String(b.dados.figuraPng?.caminho || '').trim() : '';
+      if (png) return toTeXDaEquacaoComFigura(b, tex, etiqueta, png);
       if (b.coluna === COLUNA.NOTA) return `\\sideequation{${tex}}`;
       // Numerada: ambiente `equation` do amsmath, que é quem numera e resolve
       // o `\\eqref{}`. Sem número: `\\[ \\]`, como o `$$...$$`.

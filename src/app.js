@@ -34,6 +34,7 @@ import { esc } from './esc.js';
 import { gerarBib, gerarTeX, referenciasCitadas } from './exportar.js';
 import { inicializarPersistencia, agendarAutoSalvar, idProjetoAberto, avisoRapido } from './ui/persistencia.mjs';
 import { inicializarMidia } from './ui/midia.js';
+import { exportarFiguras } from './ui/figura-export.mjs';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -1183,7 +1184,47 @@ function baixar(nome, texto, tipo) {
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 
-$('#tex').addEventListener('click', () => baixar('capitulo.tex', gerarTeX(st.doc, estadoDaTela.numeros), 'text/x-tex'));
+/**
+ * Gera (e sobe) os PNGs das figuras de equação que ainda não estão em dia.
+ *
+ * É o passo que faz o `.tex` sair com o GRÁFICO no lugar da equação, igual à
+ * folha: cada bloco Equação com figura vira uma imagem em `imagens/`, e o
+ * pacote a leva junto. O que já está em dia (mesma assinatura) não é refeito.
+ *
+ * Devolve o resultado: quantas gerou, quantas já estavam prontas e as falhas —
+ * uma figura que não pôde ser gerada NÃO impede a exportação, ela cai no
+ * comportamento antigo (a equação).
+ */
+async function garantirFigurasParaExportar() {
+  const resultado = await exportarFiguras(st.doc, {
+    paginas: elPaginas,
+    guardarImagem,
+    aviso: (msg) => console.warn('[artbook]', msg),
+  });
+  if (resultado.geradas) {
+    // O caminho do PNG vive no documento: salva para ele não se perder.
+    st.salvar();
+    agendarAutoSalvar();
+  }
+  return resultado;
+}
+
+/** Avisa (sem travar a exportação) das figuras que não puderam ser geradas. */
+function avisarFigurasQueFalharam(resultado) {
+  if (!resultado.falhas.length) return;
+  const quantas = resultado.falhas.length;
+  avisoRapido(`Sem a figura de ${quantas === 1 ? 'uma equação' : `${quantas} equações`}: `
+    + `${resultado.falhas[0].motivo} — no .tex ${quantas === 1 ? 'ela sai' : 'elas saem'} como equação.`,
+  6000);
+}
+
+$('#tex').addEventListener('click', async () => {
+  status('gerando as figuras…', 'aviso');
+  const figuras = await garantirFigurasParaExportar();
+  avisarFigurasQueFalharam(figuras);
+  baixar('capitulo.tex', gerarTeX(st.doc, estadoDaTela.numeros), 'text/x-tex');
+  status('ok', 'ok', figuras.geradas ? `capitulo.tex baixado (+${figuras.geradas} figura(s))` : 'capitulo.tex baixado');
+});
 
 // O .bib anda junto com o .tex: `\cite{}` só resolve com o arquivo ao lado.
 $('#bib').addEventListener('click', () => baixar('referencias.bib', gerarBib(st.doc), 'text/plain'));
@@ -1320,7 +1361,7 @@ function carregarDocumento(doc) {
     renderizar();
     status('ok', 'ok', `artbook · ${st.doc.blocks.length} bloco(s)`);
     // Inicializar UI de persistência
-    await inicializarPersistencia({ getDoc, getCtx, carregar: carregarDocumento });
+    await inicializarPersistencia({ getDoc, getCtx, carregar: carregarDocumento, garantirFiguras: garantirFigurasParaExportar });
     // Gestão de mídia: colar (Ctrl+V) e arrastar/soltar imagens
     inicializarMidia({
       area: elArea,

@@ -72,7 +72,8 @@ export function rotuloDoTipo(opcoes, tipo) {
   return opcoes.find((o) => o.id === tipo)?.label ?? String(tipo ?? '');
 }
 
-const AJUDA_FINAL = 'A figura é só do editor: o .tex e o .zip continuam saindo com a equação.';
+const AJUDA_FINAL = 'A figura vai para o .tex como imagem (PNG em 300 dpi, gerado na exportação): '
+  + 'o PDF sai igual à folha, com a equação na legenda.';
 
 /**
  * O HTML do controle.

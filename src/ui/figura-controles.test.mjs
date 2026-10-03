@@ -73,7 +73,7 @@ test('sem figura: oferece o tipo e o botão "Gerar figura", sem altura', () => {
   assert.match(html, /value="explicit_2d" selected/);
 });
 
-test('com figura: troca, remove, ajusta altura e avisa que é só do editor', () => {
+test('com figura: troca, remove, ajusta altura e diz que a figura vai para o .tex', () => {
   const html = htmlDoControle({
     latex: 'y = x^2',
     figura: { tipo: 'explicit_2d', altura: 70 },
@@ -83,7 +83,7 @@ test('com figura: troca, remove, ajusta altura e avisa que é só do editor', ()
   assert.match(html, /data-figura-act="remover">Remover figura/);
   assert.match(html, /data-figura-altura/);
   assert.match(html, /value="70" selected/, 'a altura guardada é a que aparece');
-  assert.match(html, /o \.tex e o \.zip continuam saindo com a equação/);
+  assert.match(html, /vai para o \.tex como imagem/);
 });
 
 test('com figura: o tipo guardado é o que vem selecionado', () => {

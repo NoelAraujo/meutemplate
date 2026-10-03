@@ -26,6 +26,8 @@ Requer: chromium (ou CHROME=...) e playwright (Python).
 from __future__ import annotations
 
 import argparse
+import re
+import struct
 import subprocess
 import sys
 import time
@@ -875,6 +877,153 @@ def conferir_opcoes(porta: int) -> list[str]:
     return problemas
 
 
+# ---------------------------------------------------------------------------
+# Frente 5: a figura da equação no .tex (o PNG gerado na exportação)
+# ---------------------------------------------------------------------------
+# Documento com UMA equação que tem figura. Sem PNG gerado, o `.tex` sairia com
+# a equação; com ele, o bloco vira figura (o gráfico no lugar, a equação na
+# legenda) — é o que faz o PDF ficar igual à folha.
+DOC_DO_PNG = {
+    'blocks': [
+        {'id': 'eq-png', 'tipo': 'equacao', 'coluna': 'texto',
+         'dados': {'latex': "y' = -y", 'numerada': 'nao', 'etiqueta': 'fig:png',
+                   'credito': 'Autoria Própria',
+                   'figura': {'tipo': 'ode_1st', 'altura': 60}}},
+    ],
+    'literal': False,
+    'nocite': False,
+}
+
+# A largura da coluna de texto em mm (a mesma do CSS) e a resolução pedida.
+COLUNA_MM, DPI = 90.44, 300
+
+
+def ler_png_do_servidor(porta: int, caminho: str) -> tuple[bytes, int, int] | None:
+    """Baixa um `imagens/<nome>` e devolve (bytes, largura, altura) do IHDR."""
+    try:
+        with urllib.request.urlopen(f'http://127.0.0.1:{porta}/{caminho}', timeout=10) as r:
+            dados = r.read()
+    except Exception:
+        return None
+    if not dados.startswith(b'\x89PNG\r\n\x1a\n'):
+        return None
+    largura, altura = struct.unpack('>II', dados[16:24])
+    return dados, largura, altura
+
+
+def clicar_no_menu(pg, seletor: str) -> None:
+    """Os botões `.tex`, `.bib` e o pacote moram num dropdown: abre e clica."""
+    menu = pg.eval_on_selector(seletor, "el => el.closest('[role=\"menu\"]')?.id || ''")
+    gatilho = {'menu-exportar': 'abrir-menu-exportar',
+               'menu-exibicao': 'abrir-menu-exibicao'}.get(menu)
+    if not gatilho:
+        raise SystemExit(f'check-figura.py: {seletor} não está em um menu conhecido')
+    pg.click(f'#{gatilho}')
+    pg.click(seletor)
+
+
+def conferir_png(porta: int) -> list[str]:
+    """A exportação gera o PNG da figura da equação e o `.tex` o cita."""
+    import json
+
+    from playwright.sync_api import sync_playwright
+
+    chrome = __import__('os').environ.get('CHROME', CHROME_PADRAO)
+    problemas: list[str] = []
+    pasta_imagens = WEB / 'imagens'
+    antes = set(pasta_imagens.glob('*')) if pasta_imagens.is_dir() else set()
+
+    with sync_playwright() as p:
+        navegador = p.chromium.launch(executable_path=chrome, args=FLAGS)
+        pg = navegador.new_page(viewport={'width': 1500, 'height': 1200}, accept_downloads=True)
+        eventos: list[str] = []
+        pg.on('pageerror', lambda e: eventos.append(f'pageerror: {e}'))
+        pg.on('console', lambda m: eventos.append(f'console.{m.type}: {m.text}')
+              if m.type == 'error' else None)
+
+        pg.goto(f'http://127.0.0.1:{porta}/', wait_until='networkidle')
+        pg.evaluate('localStorage.clear()')
+        pg.evaluate('(doc) => localStorage.setItem("artbook-doc-v2", JSON.stringify(doc))',
+                    DOC_DO_PNG)
+        pg.reload(wait_until='networkidle')
+        pg.wait_for_selector('#paginas .equacao-plot .plot-vivo .main-svg', timeout=60000)
+        pg.wait_for_timeout(400)
+
+        def exportar(rotulo: str) -> str | None:
+            """Clica no botão .tex e devolve o texto baixado."""
+            try:
+                with pg.expect_download(timeout=90000) as info:
+                    clicar_no_menu(pg, '#tex')
+                caminho = info.value.path()
+                return Path(caminho).read_text(encoding='utf-8') if caminho else None
+            except Exception as erro:
+                problemas.append(f'{rotulo}: o download do .tex não aconteceu ({erro})')
+                return None
+
+        tex = exportar('primeira exportação')
+        depois_da_primeira = set(pasta_imagens.glob('*')) if pasta_imagens.is_dir() else set()
+        tex2 = exportar('segunda exportação')
+        depois_da_segunda = set(pasta_imagens.glob('*')) if pasta_imagens.is_dir() else set()
+        navegador.close()
+
+    if tex is None:
+        for evento in eventos:
+            problemas.append(f'evento inesperado: {evento}')
+        return problemas
+
+    # --- o .tex cita o PNG, como FIGURA -------------------------------------
+    if '\\begin{sidefigure}' not in tex:
+        problemas.append('o .tex não trouxe a figura da equação (sem sidefigure)')
+    if '$\\displaystyle ' not in tex:
+        problemas.append('a equação não foi para a legenda da figura')
+    if '\\begin{equation}' in tex or '\\[ ' in tex:
+        problemas.append('a equação continuou saindo solta no .tex, além da figura')
+
+    achado = re.search(r'\\includegraphics\[width=\\linewidth\]\{(imagens/[A-Za-z0-9._-]+)\}', tex)
+    if not achado:
+        problemas.append('o .tex não citou nenhuma imagem para a figura da equação')
+        for evento in eventos:
+            problemas.append(f'evento inesperado: {evento}')
+        return problemas
+    caminho = achado.group(1)
+
+    # --- o PNG existe, é PNG e está em 300 dpi ------------------------------
+    lido = ler_png_do_servidor(porta, caminho)
+    if lido is None:
+        problemas.append(f'{caminho} não existe no servidor (ou não é PNG)')
+    else:
+        _, largura, altura = lido
+        esperado = COLUNA_MM / 25.4 * DPI
+        if abs(largura - esperado) > esperado * 0.05:
+            problemas.append(f'o PNG saiu com {largura}px de largura: em {DPI} dpi a coluna de '
+                             f'{COLUNA_MM}mm pede ~{esperado:.0f}px')
+        proporcao = altura / largura
+        if abs(proporcao - 60 / COLUNA_MM) > 0.05:
+            problemas.append(f'a proporção do PNG ({proporcao:.3f}) não é a do quadro '
+                             f'({60 / COLUNA_MM:.3f}): a altura da figura sairia diferente da folha')
+
+    # --- a segunda exportação NÃO regera (a assinatura guarda) --------------
+    if tex2 and tex2 != tex:
+        problemas.append('a segunda exportação mudou o .tex: a imagem devia ser reaproveitada '
+                         '(mesma assinatura, mesmo caminho)')
+    novas = depois_da_segunda - depois_da_primeira
+    if novas:
+        problemas.append('a segunda exportação gerou imagem nova ('
+                         + ', '.join(sorted(a.name for a in novas)) + '): o caminho guardado '
+                         'no documento devia ser reaproveitado')
+
+    # O PNG gerado é da prova, não do livro: some junto com o teste.
+    for arquivo in set(pasta_imagens.glob('*')) - antes if pasta_imagens.is_dir() else []:
+        arquivo.unlink(missing_ok=True)
+
+    for evento in eventos:
+        problemas.append(f'evento inesperado: {evento}')
+    if not problemas:
+        print(f'check-figura.py: figura no .tex OK — o PNG ({caminho}) entra como FIGURA, '
+              f'a equação vira legenda e exportar de novo não regera.')
+    return problemas
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description='Prova as figuras Plotly no navegador.')
     ap.add_argument('--porta', type=int, default=8803)
@@ -887,12 +1036,14 @@ def main() -> int:
                     help='gera a figura pelo painel do editor e confere a folha')
     ap.add_argument('--conferir-opcoes', action='store_true',
                     help='as configurações da figura: padrão do tipo, efeito no desenho e persistência')
+    ap.add_argument('--conferir-png', action='store_true',
+                    help='exporta o .tex e confere que a figura da equação virou PNG e entrou nele')
     args = ap.parse_args()
 
     if not (args.conferir_motor or args.conferir_folha or args.conferir_fluxo
-            or args.conferir_opcoes):
-        ap.error('use --conferir-motor, --conferir-folha, --conferir-fluxo e/ou '
-                 '--conferir-opcoes')
+            or args.conferir_opcoes or args.conferir_png):
+        ap.error('use --conferir-motor, --conferir-folha, --conferir-fluxo, '
+                 '--conferir-opcoes e/ou --conferir-png')
 
     servidor = subir_servidor(args.porta)
     try:
@@ -922,6 +1073,14 @@ def main() -> int:
             problemas = conferir_fluxo(args.porta)
             if problemas:
                 print('FLUXO DA FIGURA REPROVADO:')
+                for p in problemas:
+                    print(f'  - {p}')
+                return 1
+
+        if args.conferir_png:
+            problemas = conferir_png(args.porta)
+            if problemas:
+                print('FIGURA DA EQUAÇÃO NO .TEX REPROVADA:')
                 for p in problemas:
                     print(f'  - {p}')
                 return 1

@@ -25,8 +25,9 @@ de "esta equação é plotável?" e o desenho com Plotly — e ligá-lo ao edito
   legenda** da figura;
 * a opção existe **só no bloco Equação** (equação em linha própria). `$…$` no meio
   do texto e `$$…$$` dentro de um parágrafo **não** ganham a opção;
-* a figura é **interativa** (zoom, hover, girar 3D) e **não vai para o `.tex`/.zip**:
-  o PDF do Overleaf continua saindo com a equação, como hoje.
+* a figura é **interativa** (zoom, hover, girar 3D) e **vai para o `.tex`/.zip**
+  como imagem — ver a nota de 2026-10-02 no fim desta seção: na primeira versão
+  ela ficava só no editor, e o PDF saía com a equação.
 
 ## 2. Decisões fechadas
 
@@ -256,12 +257,20 @@ Nas fontes copiadas, **nada**. Só no `adaptador/` e no `web/`:
 
 ## 8. Exportação — o que fica de fora (e por que)
 
-`toTeX` do bloco Equação **não muda**: o `.tex`/`.zip` continua saindo com a
-equação (com `\label{}`/`equation` quando numerada). A figura é só do editor; o PDF
-do Overleaf mostra a equação, não o gráfico. Isso é o que a decisão "só interativo"
-implica, e vai **escrito no painel** ("a figura é só do editor; o `.tex` sai com a
-equação") para ninguém procurar o gráfico no PDF. Nenhum arquivo de imagem é
-criado, nenhuma rota do `serve.py` muda.
+> **Atualizado em 2026-10-02.** Como estava: o `toTeX` do bloco Equação não
+> mudava, e o `.tex`/`.zip` saía com a equação (com `\label{}`/`equation` quando
+> numerada) — a figura era só do editor, e o PDF do Overleaf mostrava a equação,
+> não o gráfico. O autor pediu o contrário: **na exportação o gráfico vira um PNG
+> de 300 dpi** (subido para `imagens/`, como qualquer imagem), e o bloco sai como
+> `sidefigure` com a equação na legenda e `\refstepcounter{figure}` — a mesma
+> convenção da folha, o que também acaba com a assimetria de numeração (a tela
+> dizia "Figura N" e o PDF "Equação M"). Quem faz isso é
+> `src/ui/figura-export.mjs`, chamado pelos botões `.tex` e `.zip` (que ficaram
+> assíncronos); o desenho é capturado do quadro vivo da folha (com o zoom que o
+> autor deixou) e a assinatura do bloco evita regerar o que não mudou. Sem PNG
+> (motor fora do ar, equação deixou de ser plotável), o bloco volta a sair como
+> equação. A prova é `check-figura.py --conferir-png`, que exporta de verdade e
+> confere o PNG no `.tex` e no disco.
 
 ## 9. Testes independentes, por parte
 
