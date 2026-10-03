@@ -173,12 +173,84 @@ function camposNumericos(tipo, candidate) {
   return [];
 }
 
+// ---------------------------------------------------------------------------
+// Esquemas ESPECIALIZADOS — por VIEW, e não pelo tipo do candidato
+// ---------------------------------------------------------------------------
+// Nem toda figura do nuwell passa pelo `getPlotSchemaForType`. O CAMPO VETORIAL
+// 2D tem esquema PRÓPRIO (`VECTOR_FIELD_SCHEMA` + `getVectorFieldSchema`) porque
+// quem o desenha não é o motor Plotly, e sim o motor de CANVAS com partículas
+// (`vendor/.../vector-field/vector-field-engine.js`). As chaves abaixo são as
+// PROPRIEDADES que aquele motor lê — há um teste que varre o fonte vendorizado e
+// reprova campo que o motor ignora, que é o defeito de "mexi e não mudou nada".
+//
+// O recorte é o do `getVectorFieldSchema('inline')`: fora o `showTitle` (só
+// existe no overlay do nuwell — a figura da folha não tem cabeçalho, porque a
+// equação é a legenda) e dentro os quatro `domain*`, que vêm do esquema por tipo
+// (é o `getVectorFieldSchema` que os anexa, ver `figureConfigSchemas.ts`).
+
+/** Um controle deslizante, com faixa e passo — o `type: 'range'` do nuwell. */
+function campoFaixa(chave, label, { padrao, min, max, passo, unidade, dica } = {}) {
+  return { chave, tipo: 'faixa', label, padrao, min, max, passo, unidade, dica };
+}
+
+/** As configurações do Campo Vetorial 2D, na ordem do nuwell. */
+export const CAMPOS_DO_CAMPO_VETORIAL = [
+  { chave: 'showFieldLines', tipo: 'alternancia', label: 'Linhas de fundo (campo estático)',
+    padrao: true,
+    dica: 'A grade de setas que mostra a direção do campo em cada ponto, por baixo das partículas.' },
+  campoFaixa('fieldDensity', 'Densidade das linhas de fundo',
+    { padrao: 18, min: 8, max: 32, passo: 1 }),
+  { chave: 'useStreamlines', tipo: 'alternancia', label: 'Linhas de corrente (Jobard–Lefer)',
+    padrao: false,
+    dica: 'Troca as partículas animadas por linhas de corrente estáticas de espaçamento '
+      + 'constante — a geometria do campo fica mais fácil de ler sem o rastro por cima.' },
+  { chave: 'showGrid', tipo: 'alternancia', label: 'Mostrar grade cartesiana', padrao: true },
+  { chave: 'palette', tipo: 'paleta', label: 'Paleta de Cores', padrao: 'bicolor' },
+  campoFaixa('particleCount', 'Quantidade de Partículas',
+    { padrao: 1400, min: 100, max: 4000, passo: 100 }),
+  campoFaixa('particleSpeed', 'Velocidade do Fluxo',
+    { padrao: 1, min: 0.1, max: 3, passo: 0.1, unidade: 'x' }),
+  campoFaixa('trailLength', 'Comprimento do Rastro',
+    { padrao: 0.92, min: 0.5, max: 0.99, passo: 0.01 }),
+  campoFaixa('domain', 'Domínio (±)',
+    { padrao: 4, min: 0.3, max: 30, passo: 0.1 }),
+  { chave: 'showLegend', tipo: 'alternancia', label: 'Mostrar legenda', padrao: true },
+  { chave: 'powerSaveMode', tipo: 'alternancia', label: 'Limitar taxa de quadros (30 FPS)',
+    padrao: true },
+];
+
+/**
+ * Tipo do registry -> esquema especializado. Quem não está aqui usa o recorte
+ * genérico (`CAMPOS_POR_TIPO`), que é o caminho de sempre.
+ */
+export const ESQUEMAS_ESPECIALIZADOS = {
+  vector_field_2d: {
+    titulo: 'Configurações do Campo Vetorial',
+    campos: CAMPOS_DO_CAMPO_VETORIAL,
+  },
+};
+
+/** O título do bloco de configurações deste tipo (o do nuwell), ou `null`. */
+export function tituloDasConfiguracoes(tipo) {
+  return ESQUEMAS_ESPECIALIZADOS[String(tipo ?? '')]?.titulo ?? null;
+}
+
 /**
  * Os campos que a interface deve mostrar para este tipo, na ordem.
  * @param {string} tipo id do registry (ex.: 'definite_integral')
  * @param {object|null} candidate o candidato escolhido (pelos nomes das variáveis)
  */
 export function camposDoTipo(tipo, candidate = null) {
+  // Especializado (campo vetorial 2D): o esquema da VIEW manda, e os numéricos
+  // de domínio continuam vindo do tipo — é o mesmo `concat` do
+  // `getVectorFieldSchema` do nuwell. A lista de paletas entra aqui, e não na
+  // tabela, porque `PALETAS` é declarada mais abaixo (e a tabela é dado puro).
+  const especial = ESQUEMAS_ESPECIALIZADOS[tipo];
+  if (especial) {
+    const campos = especial.campos.map((campo) => (campo.tipo === 'paleta'
+      ? { ...campo, opcoes: PALETAS } : campo));
+    return [...campos, ...camposNumericos(tipo, candidate)];
+  }
   const chaves = CAMPOS_POR_TIPO[tipo] || Object.keys(CAMPOS);
   const tresD = TIPOS_3D.has(tipo);
   const campos = chaves.map((chave) => {
@@ -199,6 +271,19 @@ export function camposDoTipo(tipo, candidate = null) {
 }
 
 /**
+ * O número de um campo de FAIXA (`range`): fora da faixa é aparado, e lixo cai
+ * no padrão. Vazio também — no nuwell o `<input type="range">` nunca fica vazio,
+ * e um documento editado à mão não pode virar um campo com `NaN`.
+ */
+export function numeroDaFaixa(campo, bruto) {
+  const texto = String(bruto ?? '').replace(',', '.').trim();
+  if (texto === '') return campo.padrao;
+  const n = Number(texto);
+  if (!Number.isFinite(n)) return campo.padrao;
+  return Math.min(campo.max, Math.max(campo.min, n));
+}
+
+/**
  * As opções que vão para o motor: o padrão de cada campo que o tipo oferece, o
  * `enforce1to1` do tipo (que vale MESMO quando o tipo não mostra o campo —
  * `contour_map` e `pde_heat` não o mostram e são 1:1 por natureza), e por cima
@@ -211,6 +296,13 @@ export function opcoesEfetivas({ tipo, candidate = null, opcoes = {} } = {}) {
   for (const campo of camposDoTipo(tipo, candidate)) {
     if (campo.chave === 'enforce1to1') continue;
     const escolhido = opcoes?.[campo.chave];
+    if (campo.tipo === 'faixa') {
+      // A faixa vai para o motor como NÚMERO: o motor compara com `!==` e faz
+      // conta com ela (a string '18' passaria na comparação por acidente e
+      // quebraria a aritmética adiante).
+      efetivas[campo.chave] = numeroDaFaixa(campo, escolhido);
+      continue;
+    }
     if (campo.tipo === 'numero') {
       // Vazio é "automático": a chave nem entra, e o motor decide o recorte.
       const texto = String(escolhido ?? '').trim();
@@ -238,6 +330,13 @@ export function opcoesAlteradas({ tipo, candidate = null, opcoes = {} } = {}) {
   for (const campo of camposDoTipo(tipo, candidate)) {
     const valor = opcoes?.[campo.chave];
     if (valor === undefined) continue;
+    if (campo.tipo === 'faixa') {
+      // O delta guarda o NÚMERO aparado (é o que `opcoesEfetivas` devolve), e só
+      // quando difere do padrão do tipo — voltar ao padrão tira a chave.
+      const n = numeroDaFaixa(campo, valor);
+      if (n !== padroes[campo.chave]) delta[campo.chave] = n;
+      continue;
+    }
     if (campo.tipo === 'numero') {
       if (String(valor).trim() !== '') delta[campo.chave] = String(valor).trim();
       continue;
@@ -309,6 +408,14 @@ export function normalizarOpcoes(tipo, opcoes) {
       if (typeof valor === 'boolean') limpo[chave] = valor;
     } else if (campo.tipo === 'paleta') {
       if (paletaValida(valor)) limpo[chave] = String(valor);
+    } else if (campo.tipo === 'faixa') {
+      // A faixa é o único campo que vira NÚMERO no documento (o `numero` guarda
+      // texto de propósito: vazio é "automático" e quem interpreta é o motor).
+      const texto = String(valor ?? '').replace(',', '.').trim();
+      const n = Number(texto);
+      if (texto !== '' && Number.isFinite(n)) {
+        limpo[chave] = Math.min(campo.max, Math.max(campo.min, n));
+      }
     } else {
       const texto = String(valor ?? '').trim();
       if (texto !== '' && Number.isFinite(Number(texto))) limpo[chave] = texto;

@@ -78,7 +78,16 @@ import('$DESTINO').then((motor) => {
     if (nada.opcoes.length) throw new Error('x = 3 devia ficar sem opcao');
     if (!nada.motivo) throw new Error('x = 3 devia trazer motivo');
     if (typeof motor.desenharFigura !== 'function') throw new Error('sem desenharFigura');
-    console.log('construir.sh: ok — motor.mjs carrega, classifica e explica a recusa');
+    // O motor de CANVAS do campo vetorial tem de estar NESTE bundle, e a parte
+    // pura dele (candidato -> spec) tem de rodar sem DOM: e o que prova que as
+    // fontes de vector-field/ e ode-field/ entraram no fecho.
+    if (typeof motor.criarCampoVetorial !== 'function') throw new Error('sem criarCampoVetorial');
+    const campo = motor.campoVetorialDoCandidato({ type: 'vector_field_2d', exprs: ['y', '-x'], vars: ['x', 'y'] });
+    if (campo.error) throw new Error('campo vetorial recusou o candidato: ' + campo.error);
+    if (Math.abs(campo.spec.fnP(2, 3) - 3) > 1e-9) throw new Error('P(y,-x) em (2,3) devia ser 3');
+    if (Math.abs(campo.spec.fnQ(2, 3) + 2) > 1e-9) throw new Error('Q(y,-x) em (2,3) devia ser -2');
+    if (!(motor.MAX_DOMAIN > motor.MIN_DOMAIN)) throw new Error('MIN/MAX_DOMAIN nao exportados');
+    console.log('construir.sh: ok — motor.mjs carrega, classifica, explica a recusa e traz o campo vetorial');
 })"
 
 echo "construir.sh: gerado $DESTINO ($(wc -c < "$DESTINO") bytes)"

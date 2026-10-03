@@ -265,3 +265,87 @@ test('opcao: uma configuração PRESERVA a altura e as outras configurações', 
   assert.equal(decisao.figura.altura, 70);
   assert.deepEqual(decisao.figura.opcoes, { showGrid: false, showLegend: false });
 });
+
+// ---------------------------------------------------------------------------
+// O esquema ESPECIALIZADO (campo vetorial 2D) no painel
+// ---------------------------------------------------------------------------
+// O tipo deixa de usar o recorte genérico e passa a mostrar o esquema da VIEW do
+// nuwell — com título próprio e as barras (`range`) que só ele tem.
+
+const OPCOES_CAMPO = [{
+  id: 'vector_field_2d',
+  label: 'Campo Vetorial 2D',
+  candidate: { type: 'vector_field_2d', exprs: ['y', '-x'], vars: ['x', 'y'] },
+}];
+
+/** O HTML do painel para um campo vetorial já gerado. */
+function painelDoCampoVetorial(figura = { tipo: 'vector_field_2d', altura: 70 }) {
+  return htmlDoControle({
+    latex: '\\vec{F}(x,y) = (y, -x)',
+    figura,
+    carga: { estado: 'pronto', opcoes: OPCOES_CAMPO },
+  });
+}
+
+test('campo vetorial 2D: o título do bloco é o do nuwell', () => {
+  assert.match(painelDoCampoVetorial(), /Configurações do Campo Vetorial/);
+  // O genérico continua genérico.
+  const generico = htmlDoControle({
+    latex: 'y = x^2',
+    figura: { tipo: 'explicit_2d', altura: 70 },
+    carga: { estado: 'pronto', opcoes: OPCOES },
+  });
+  assert.match(generico, /Configurações da figura/);
+});
+
+test('campo vetorial 2D: as barras saem com faixa, passo e o valor que vale', () => {
+  const html = painelDoCampoVetorial();
+  assert.match(html, /data-figura-opcao="particleCount" min="100" max="4000" step="100" value="1400"/);
+  assert.match(html, /data-figura-opcao="fieldDensity" min="8" max="32" step="1" value="18"/);
+  assert.match(html, /data-figura-opcao="trailLength" min="0.5" max="0.99" step="0.01" value="0.92"/);
+  assert.match(html, /data-figura-opcao="domain" min="0.3" max="30" step="0.1" value="4"/);
+  // A unidade acompanha o número, no rótulo e no `oninput` que o mantém vivo.
+  assert.match(html, /data-figura-opcao="particleSpeed"[^>]*value="1"[^>]*oninput=/);
+  assert.match(html, /<output class="figura-opcao-valor">1x<\/output>/);
+  // Um valor guardado é o que aparece, e não o padrão.
+  assert.match(painelDoCampoVetorial({ tipo: 'vector_field_2d', altura: 70, opcoes: { particleCount: 2600 } }),
+    /data-figura-opcao="particleCount"[^>]*value="2600"/);
+});
+
+test('campo vetorial 2D: as caixinhas e a paleta dele, e SÓ ele', () => {
+  const html = painelDoCampoVetorial();
+  assert.match(html, /data-figura-opcao="showFieldLines" checked/);
+  assert.match(html, /data-figura-opcao="showGrid" checked/);
+  assert.match(html, /data-figura-opcao="powerSaveMode" checked/);
+  assert.match(html, /data-figura-opcao="useStreamlines">/, 'as linhas de corrente nascem desligadas');
+  assert.match(html, /data-figura-opcao="palette"[^>]*>[\s\S]*?value="bicolor" selected/);
+  // O que o nuwell NÃO oferece no campo vetorial não pode aparecer.
+  assert.ok(!html.includes('data-figura-opcao="enforce1to1"'));
+  assert.ok(!html.includes('data-figura-opcao="showAxisLabels"'));
+  assert.ok(!html.includes('data-figura-opcao="windowXMin"'));
+  // E o domínio da amostra continua oferecido (vem do esquema por tipo).
+  assert.match(html, /data-figura-opcao="domainXMin"/);
+});
+
+test('campo vetorial 2D: mexer na barra grava NÚMERO, não texto', () => {
+  const acao = acaoDoEvento(evento('change', '[data-figura-opcao]',
+    { figuraOpcao: 'particleCount', valor: '2600' }));
+  assert.deepEqual(acao, { acao: 'opcao', chave: 'particleCount', valor: '2600' });
+
+  const decisao = figuraDaAcao({
+    acao: 'opcao', chave: 'particleCount', valor: '2600',
+    figura: { tipo: 'vector_field_2d', altura: 70 },
+    candidate: OPCOES_CAMPO[0].candidate,
+  });
+  assert.equal(decisao.repintar, false, 'mexer numa barra não remonta o painel');
+  assert.deepEqual(decisao.figura.opcoes, { particleCount: 2600 });
+  assert.equal(typeof decisao.figura.opcoes.particleCount, 'number');
+
+  // Voltar ao padrão tira a chave do documento.
+  const padrao = figuraDaAcao({
+    acao: 'opcao', chave: 'particleCount', valor: '1400',
+    figura: { tipo: 'vector_field_2d', altura: 70 },
+    candidate: OPCOES_CAMPO[0].candidate,
+  });
+  assert.deepEqual(padrao.figura.opcoes, {});
+});

@@ -788,6 +788,18 @@ li.sortable-fallback .acoes, li.sortable-fallback .marca { display: none; }
 }
 .figura-opcao-linha select,
 .figura-opcao-linha input { width: 100%; }
+/* A barra (`range`) e o número na MESMA linha: o valor é a legenda do controle,
+   e uma linha só para ele desperdiçaria a altura do painel. O rótulo continua
+   ocupando a linha inteira, como nos outros campos. */
+.figura-opcao-faixa {
+  grid-template-columns: 1fr auto; align-items: center; column-gap: 8px;
+}
+.figura-opcao-faixa .campo-rotulo { grid-column: 1 / -1; }
+.figura-opcao-faixa input[type="range"] { accent-color: var(--ui-acento); }
+.figura-opcao-valor {
+  font-variant-numeric: tabular-nums; font-size: 12px; color: var(--ui-texto);
+  min-width: 3.5em; text-align: right;
+}
 
 /* A caixa no painel flutuante fica entre a barra de botões e o campo. */
 .mat-figura {

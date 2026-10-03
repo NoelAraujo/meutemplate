@@ -636,6 +636,38 @@ span[contenteditable]:empty { display: inline-block; min-width: 1px; min-height:
   overflow: hidden;
 }
 .equacao-figura .plot-vivo { width: 100%; height: 100%; }
+
+/* --- o CAMPO VETORIAL 2D, que não é Plotly --------------------------------
+   Ele é um canvas animado — dois, na verdade: o fundo (grade, eixos, campo
+   estático/linhas de corrente) e as partículas. A superfície leva o que sobra da
+   altura FIXA do quadro (a legenda fica embaixo, e é ela que decide se sobra
+   menos), e as camadas ficam empilhadas sobre ela; quem escreve o tamanho delas
+   em px é o motor, em `handleResize()`.
+
+   Os tokens `--canvas-*` são a TINTA do desenho: o motor os lê do próprio host
+   (`readCanvasTheme`) e, sem eles, cairia num cinza-azulado genérico. Aqui eles
+   falam a língua do livro. */
+.equacao-figura .campo-superficie {
+  position: relative; flex: 1 1 auto; min-height: 0;
+  --canvas-bg: #ffffff;
+  --canvas-grid-line: rgba(43, 43, 43, 0.10);
+  --canvas-grid-line-strong: rgba(43, 43, 43, 0.30);
+  --canvas-axis-text: var(--notegray);
+}
+.equacao-figura .campo-vivo {
+  display: flex; flex-direction: column;
+  width: 100%; height: 100%;
+}
+.equacao-figura .campo-camada { position: absolute; inset: 0; display: block; }
+.equacao-figura .campo-legenda {
+  flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center;
+  gap: 2pt 10pt; padding-top: 3pt;
+  font-size: var(--nota); line-height: var(--nota-ent); color: var(--notegray);
+}
+/* `[hidden]` precisa vencer o `display: flex` acima. */
+.equacao-figura .campo-legenda[hidden] { display: none; }
+.equacao-figura .campo-legenda-item { display: inline-flex; align-items: center; gap: 4pt; }
+.equacao-figura .campo-legenda-cor { width: 20pt; height: 3pt; border-radius: 2pt; }
 /* A legenda é a MESMA das outras figuras (`legendaHTML`): rótulo + travessão +
    crédito, e o texto recuado 0,5cm. O que muda é o que vai no TEXTO — o desenho
    da equação, que é display math e por isso já nasce `text-align: center` e com

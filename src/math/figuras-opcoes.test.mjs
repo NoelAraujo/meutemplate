@@ -14,8 +14,9 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 import {
-  AUTO, CAMPOS, CAMPOS_POR_TIPO, PALETAS, camposDoTipo, candidatoPedeEscalaIgual,
-  normalizarOpcoes, opcoesAlteradas, opcoesEfetivas, paletaValida,
+  AUTO, CAMPOS, CAMPOS_DO_CAMPO_VETORIAL, CAMPOS_POR_TIPO, PALETAS, camposDoTipo,
+  candidatoPedeEscalaIgual, normalizarOpcoes, numeroDaFaixa, opcoesAlteradas,
+  opcoesEfetivas, paletaValida, tituloDasConfiguracoes,
 } from './figuras-opcoes.mjs';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
@@ -270,4 +271,124 @@ test('paletaValida cobre a lista do nuwell', () => {
     assert.ok(p.label && p.label !== p.valor, `${p.valor} ficou sem rótulo`);
   }
   assert.ok(!paletaValida('turbo'));
+});
+
+// ---------------------------------------------------------------------------
+// O esquema ESPECIALIZADO do campo vetorial 2D
+// ---------------------------------------------------------------------------
+// Ele não passa pelo `getPlotSchemaForType` do nuwell: quem desenha é o motor de
+// CANVAS (`vector-field-engine.js`), e as chaves são as propriedades DAQUELE
+// motor. O teste varre o fonte vendorizado pelo mesmo motivo do contrato do
+// topo: um campo que a UI mostra e o desenho ignora é "mexi e não mudou nada".
+
+/** Chaves que o desenho não lê — quem as lê é o APP (com a razão de cada uma). */
+const CHAVES_DO_APP = new Map([
+  ['showLegend', 'a legenda é montada pelo editor, a partir do `legendModel()` do motor'],
+  ['domainXMin', 'vira `xMin` no `setViewBounds` — quem traduz é a fiação do app'],
+  ['domainXMax', 'vira `xMax` no `setViewBounds`'],
+  ['domainYMin', 'vira `yMin` no `setViewBounds`'],
+  ['domainYMax', 'vira `yMax` no `setViewBounds`'],
+]);
+
+test('campo vetorial 2D usa o esquema da VIEW, e não o recorte genérico', () => {
+  const chaves = camposDoTipo('vector_field_2d', { vars: ['x', 'y'] }).map((c) => c.chave);
+  assert.deepEqual(chaves, [
+    'showFieldLines', 'fieldDensity', 'useStreamlines', 'showGrid', 'palette',
+    'particleCount', 'particleSpeed', 'trailLength', 'domain', 'showLegend',
+    'powerSaveMode',
+    // Os quatro `domain*` continuam vindo do esquema por tipo: é o `concat` que
+    // o próprio `getVectorFieldSchema` faz.
+    'domainXMin', 'domainXMax', 'domainYMin', 'domainYMax',
+  ]);
+  assert.equal(tituloDasConfiguracoes('vector_field_2d'), 'Configurações do Campo Vetorial');
+  assert.equal(tituloDasConfiguracoes('explicit_2d'), null);
+});
+
+test('campo vetorial 2D: cada chave da UI é lida pelo motor de canvas (ou pelo app)', () => {
+  const fonte = readFileSync(join(RAIZ,
+    'vendor/nuwell-plot/origem/lib/math/vector-field/vector-field-engine.js'), 'utf8');
+  for (const campo of CAMPOS_DO_CAMPO_VETORIAL) {
+    if (CHAVES_DO_APP.has(campo.chave)) continue;
+    assert.ok(new RegExp(`\\b${campo.chave}\\b`).test(fonte),
+      `o motor do campo vetorial não lê ${campo.chave} — não ofereça esse campo`);
+  }
+  // A lista de exceções não pode envelhecer: se a chave passar a ser lida pelo
+  // motor, ela sai daqui. (`showLegend` é a única que o motor DECLARA sem usar.)
+  for (const chave of CHAVES_DO_APP.keys()) {
+    const lida = new RegExp(`\\bthis\\.${chave}\\b`).test(fonte);
+    assert.ok(!lida || chave === 'showLegend',
+      `${chave} agora é lida pelo motor: tire da lista de chaves do app`);
+  }
+});
+
+test('campo vetorial 2D: os padrões são os do nuwell', () => {
+  const efetivas = opcoesEfetivas({ tipo: 'vector_field_2d' });
+  assert.equal(efetivas.showFieldLines, true);
+  assert.equal(efetivas.fieldDensity, 18);
+  assert.equal(efetivas.useStreamlines, false);
+  assert.equal(efetivas.showGrid, true);
+  assert.equal(efetivas.palette, 'bicolor');
+  assert.equal(efetivas.particleCount, 1400);
+  assert.equal(efetivas.particleSpeed, 1);
+  assert.equal(efetivas.trailLength, 0.92);
+  assert.equal(efetivas.domain, 4);
+  assert.equal(efetivas.showLegend, true);
+  assert.equal(efetivas.powerSaveMode, true);
+});
+
+test('campo vetorial 2D NÃO oferece o que o nuwell não oferece nele', () => {
+  // O esquema da view substitui o recorte por tipo: `showAxisLabels` e
+  // `enforce1to1` não existem no campo vetorial do nuwell.
+  const chaves = camposDoTipo('vector_field_2d', null).map((c) => c.chave);
+  for (const fora of ['showTitle', 'showAxisLabels', 'enforce1to1', 'showColorbar', 'windowXMin']) {
+    assert.ok(!chaves.includes(fora), `${fora} não é do esquema do campo vetorial`);
+  }
+  // O 3D continua no recorte genérico (lá quem desenha ainda é o Plotly).
+  const tresD = camposDoTipo('vector_field_3d', null).map((c) => c.chave);
+  assert.ok(tresD.includes('showAxisLabels') && tresD.includes('showColorbar'));
+});
+
+test('faixa: o valor vai ao motor como NÚMERO, aparado na faixa', () => {
+  const campo = CAMPOS_DO_CAMPO_VETORIAL.find((c) => c.chave === 'particleCount');
+  assert.equal(numeroDaFaixa(campo, '3000'), 3000);
+  assert.equal(numeroDaFaixa(campo, 3000), 3000);
+  assert.equal(numeroDaFaixa(campo, '99999'), 4000, 'acima do teto apara no teto');
+  assert.equal(numeroDaFaixa(campo, '1'), 100, 'abaixo do piso apara no piso');
+  assert.equal(numeroDaFaixa(campo, 'abc'), campo.padrao, 'lixo cai no padrão');
+  assert.equal(numeroDaFaixa(campo, ''), campo.padrao, 'vazio cai no padrão');
+  const efetivas = opcoesEfetivas({ tipo: 'vector_field_2d', opcoes: { particleCount: '2000' } });
+  assert.equal(efetivas.particleCount, 2000);
+  assert.equal(typeof efetivas.particleCount, 'number');
+});
+
+test('faixa: o documento guarda o NÚMERO mexido, e o padrão não ocupa espaço', () => {
+  assert.deepEqual(opcoesAlteradas({ tipo: 'vector_field_2d', opcoes: { particleCount: '2000' } }),
+    { particleCount: 2000 });
+  assert.deepEqual(opcoesAlteradas({ tipo: 'vector_field_2d', opcoes: { particleCount: 1400 } }), {},
+    'voltar ao padrão tira a chave do projeto.json');
+  assert.deepEqual(opcoesAlteradas({ tipo: 'vector_field_2d', opcoes: { useStreamlines: true } }),
+    { useStreamlines: true });
+});
+
+test('faixa: o documento carregado é saneado (número, faixa e chave do tipo)', () => {
+  assert.deepEqual(normalizarOpcoes('vector_field_2d', {
+    particleCount: '2000',   // fica, como número
+    trailLength: 9,          // apara no teto (0.99)
+    domain: 'abc',           // lixo
+    showAxisLabels: true,    // o tipo não oferece mais
+    palette: 'turbo',        // paleta fora da lista
+  }), { particleCount: 2000, trailLength: 0.99 });
+});
+
+test('a configuração do campo vetorial volta-e-volta pelo delta', () => {
+  const escolhidas = {
+    showFieldLines: false, fieldDensity: 24, useStreamlines: true, showGrid: false,
+    palette: 'viridis', particleCount: 800, particleSpeed: 2.5, trailLength: 0.8,
+    domain: 6, showLegend: false, powerSaveMode: false, domainXMin: '-3',
+  };
+  const delta = opcoesAlteradas({ tipo: 'vector_field_2d', opcoes: escolhidas });
+  const efetivas = opcoesEfetivas({ tipo: 'vector_field_2d', opcoes: delta });
+  for (const [chave, valor] of Object.entries(escolhidas)) {
+    assert.equal(efetivas[chave], valor, `${chave} não voltou`);
+  }
 });

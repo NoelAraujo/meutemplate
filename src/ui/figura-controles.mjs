@@ -12,7 +12,9 @@
 // ============================================================================
 
 import { ALTURAS, ALTURA_PADRAO, normalizarFigura } from '../math/figuras.js';
-import { camposDoTipo, opcoesAlteradas, opcoesEfetivas } from '../math/figuras-opcoes.mjs';
+import {
+  camposDoTipo, numeroDaFaixa, opcoesAlteradas, opcoesEfetivas, tituloDasConfiguracoes,
+} from '../math/figuras-opcoes.mjs';
 import { esc } from '../esc.js';
 
 /** Teto do cache de opções. Um documento longo não pode crescer sem fim. */
@@ -143,6 +145,11 @@ export function htmlDoControle({ figura = null, latex = '', carga = { estado: 'c
  * O bloco "Configurações da figura": os campos que o nuwell oferece para este
  * tipo (ver `figuras-opcoes.mjs`), com o valor que está valendo agora.
  *
+ * Quem decide a LISTA é o `camposDoTipo`: o recorte genérico por tipo, ou o
+ * esquema especializado da view (o campo vetorial 2D tem o dele, com título
+ * próprio). Aqui só se desenha — quatro formas: caixinha, paleta, faixa
+ * (`range`, com o número ao lado) e o campo numérico de texto ("auto").
+ *
  * Fechado por padrão: são até nove controles, e o painel precisa continuar
  * curto para quem só quer gerar a figura. Ele é montado a partir do candidato
  * porque o padrão de um dos campos (`enforce1to1`) depende dele, e os campos
@@ -167,6 +174,21 @@ function configuracoesHTML(atual, opcoesDaCarga) {
         + `<span class="campo-rotulo">${esc(campo.label)}</span>`
         + `<select data-figura-opcao="${chave}">${itens}</select></label>`;
     }
+    if (campo.tipo === 'faixa') {
+      // O `<output>` anda junto com o arrasto pelo `oninput`: o `change` só chega
+      // no fim do gesto (e é ele que grava — um `input` a cada pixel gravaria e
+      // repaginararia a cada quadro). Só o NÚMERO mostrado é atualizado aqui.
+      const valor = numeroDaFaixa(campo, efetivas[campo.chave]);
+      const sufixo = campo.unidade ? esc(campo.unidade) : '';
+      return `<label class="figura-opcao-linha figura-opcao-faixa"`
+        + `${campo.dica ? ` title="${esc(campo.dica)}"` : ''}>`
+        + `<span class="campo-rotulo">${esc(campo.label)}</span>`
+        + `<input type="range" data-figura-opcao="${chave}"`
+        + ` min="${esc(campo.min)}" max="${esc(campo.max)}" step="${esc(campo.passo)}"`
+        + ` value="${esc(valor)}"`
+        + ` oninput="this.nextElementSibling.value=this.value+'${sufixo}'">`
+        + `<output class="figura-opcao-valor">${esc(valor)}${sufixo}</output></label>`;
+    }
     // Numérico: o valor MOSTRADO é o que o usuário digitou (o delta), e não o
     // efetivo — vazio é "automático", e é isso que o campo tem de dizer.
     const valor = atual.opcoes?.[campo.chave] ?? '';
@@ -175,7 +197,10 @@ function configuracoesHTML(atual, opcoesDaCarga) {
       + `<input type="text" inputmode="decimal" data-figura-opcao="${chave}"`
       + ` value="${esc(valor)}" placeholder="${esc(campo.placeholder || 'auto')}"></label>`;
   });
-  return '<details class="figura-config"><summary>Configurações da figura</summary>'
+  // O título é o do nuwell quando o tipo tem esquema próprio (o campo vetorial
+  // chama o bloco de "Configurações do Campo Vetorial"); no resto, o genérico.
+  const titulo = tituloDasConfiguracoes(atual.tipo) || 'Configurações da figura';
+  return `<details class="figura-config"><summary>${esc(titulo)}</summary>`
     + `<div class="figura-config-corpo">${linhas.join('')}</div></details>`;
 }
 

@@ -985,19 +985,28 @@ figuras PNG, é a "Figura 2" e as vizinhas viram 1 e 3.
 Aberta a figura, o painel da direita (e o flutuante) ganha **Configurações da
 figura**: as mesmas opções que o app do nuwell oferece no menu "Configurações"
 dele, com os mesmos nomes. Quais aparecem **depende do tipo** — uma reta não tem
-escala de cores, uma superfície tem:
+escala de cores, uma superfície tem. (O **campo vetorial 2D** é o caso à parte:
+ele não usa este recorte por tipo, e sim o esquema da view; ver a nota abaixo da
+tabela.)
 
 | Opção | Tipos |
 |---|---|
 | Mostrar Grade de Fundo | todos |
 | Mostrar Numeração dos Eixos | todos |
 | Mostrar Legenda da Figura | curvas, polares, paramétricas, EDOs, integrais |
-| Manter Proporção 1:1 dos Eixos | 2D, EDOs, integrais, campo vetorial 2D |
+| Manter Proporção 1:1 dos Eixos | 2D, EDOs, integrais |
 | Mostrar Grade sobre a Superfície | 3D |
 | Mostrar Escala de Cores (Colormap) | 3D, mapa de contorno, EDP |
 | Esquema de Cores do Gráfico | 3D, mapa de contorno, EDP (25 paletas) |
 | Enquadrar a janela (`x`/`y` mínimo e máximo) | curvas, polares, restrição linear, EDOs, integrais |
 | Recorte da malha (`domain`, `u`/`v`/`z`) | superfícies, contorno, EDP, campos vetoriais |
+
+O **campo vetorial 2D** não entra nesse recorte: o painel mostra o **esquema da
+view** do nuwell ("Configurações do Campo Vetorial") — linhas de fundo e
+densidade, linhas de corrente de Jobard–Lefer, grade, paleta, partículas,
+velocidade, rastro, domínio, legenda e o limite de FPS. Ele também não é Plotly:
+quem desenha é o motor de **canvas** (ver abaixo). Por isso o tipo não oferece o
+1:1 nem a numeração dos eixos do recorte genérico.
 
 Três coisas que valem saber, e que vêm do comportamento do nuwell:
 
@@ -1048,6 +1057,16 @@ resolve é o satélite `src/ui/figura-plot.mjs`, no mesmo padrão do navegador d
 páginas: ele observa `#paginas` e, a cada desenho, **move o nó já desenhado** de
 volta para o quadro (preservando o zoom do usuário) em vez de chamar o Plotly de
 novo. O que sai da folha é purgado com `Plotly.purge`.
+
+O **campo vetorial 2D** foge disso em dois pontos: quem desenha é o motor de
+CANVAS (`src/math/figuras-campo.mjs`), não o Plotly, e o descarte é
+`engine.destroy()`. A MESMA montagem serve à folha e à exportação do PNG —
+superfície com as duas camadas e a legenda —, porque duas versões divergiriam e
+o PDF passaria a mentir sobre o que o autor vê. O satélite nasce **parado** e só
+anima com a figura à vista (`IntersectionObserver`), e a roda do mouse e a barra
+de Espaço ficam com a folha: o construtor do motor as registraria e roubaria a
+página, que é um texto editável. O enquadramento fica com os campos do painel,
+que são persistidos.
 
 A altura do quadro é **fixa em mm** (`--plot-altura`), e isso não é estética: o
 paginador mede cada bloco num medidor sem gráfico dentro, e um quadro de altura

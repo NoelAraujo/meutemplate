@@ -49,6 +49,12 @@ import {
   DefiniteIntegralType,
   IndefiniteIntegralType,
 } from '../origem/lib/math/math-engine/types/plot-types.js';
+// O CAMPO VETORIAL 2D não é Plotly: é um motor de CANVAS com partículas
+// (`vector-field-engine.js`), o mesmo que o nuwell usa no overlay e na figura
+// inline do slide. Ele entra no MESMO bundle de propósito — precisa do `mathjs`
+// que já está aqui, e um segundo artefato carregaria uma segunda cópia dele.
+import { VectorFieldEngine, MIN_DOMAIN, MAX_DOMAIN } from '../origem/lib/math/vector-field/vector-field-engine.js';
+import { vectorFieldFromCandidate } from '../origem/lib/math/vector-field/vector-field-from-candidate.js';
 
 // O Plotly entra pelo `ensurePlotly()` do runtime do motor (ver a nota 1 no
 // topo): nada de `import` estático, para o módulo continuar carregável no Node.
@@ -148,6 +154,29 @@ const MARGEM_MINIMA = 4;
 /** Folga do topo: a METADE do rótulo do tick mais alto, que o Plotly desenha
  *  centrado na linha de cima — com zero, o rótulo sai cortado. */
 const MARGEM_DO_TOPO = 12;
+/**
+ * Abaixo desta largura (px de CSS) o quadro é uma COLUNA ESTREITA — a de notas do
+ * livro tem 38,76mm ≈ 146px, contra os 90,44mm ≈ 342px da coluna de texto.
+ *
+ * O número existe por causa das margens LATERAIS do Plotly, que são fixas (80px
+ * de cada lado) e não vêm de configuração nenhuma: num quadro de 146px elas
+ * deixavam **2px** de área de desenho (medido no Chromium), e a figura da
+ * lateral saía como um risco vertical. O corte é entre as duas colunas do livro,
+ * e não um limiar de estética: 240px está muito acima de 146 e muito abaixo de
+ * 342.
+ */
+const LARGURA_DE_COLUNA_ESTREITA = 240;
+/**
+ * A reserva da DIREITA na coluna estreita, em px.
+ *
+ * O `automargin` resolve o lado ESQUERDO (ele cresce para caber os rótulos do Y,
+ * medido: de 4 para ~24px), mas NÃO o direito: o ÚLTIMO rótulo do X fica
+ * centrado no fim da área de desenho e metade dele passa da borda — e, com a
+ * margem direita pequena, o Plotly simplesmente o DESCARTA (medido: o "10" saía
+ * com `display: none` e a régua terminava no "5"). Esta reserva é a metade do
+ * rótulo mais largo que aparece num eixo numérico desta largura, com folga.
+ */
+const MARGEM_DIREITA_ESTREITA = 18;
 
 /** O desenho tem título? O grupo `.g-gtitle` existe sempre (vazio sem título). */
 function temTituloDesenhado(quadro) {
@@ -162,6 +191,19 @@ async function devolverMargensVazias(quadro) {
     ajustes['xaxis.automargin'] = true;
   }
   if (!temTituloDesenhado(quadro)) ajustes['margin.t'] = MARGEM_DO_TOPO;
+
+  // Coluna estreita: as margens laterais fixas comem o quadro, então elas passam
+  // a ser dimensionadas pelos RÓTULOS em vez de 80px cravados. Na coluna de
+  // texto nada muda: lá os 80px deixam 182px de desenho, que é o enquadramento
+  // já conferido nas provas registradas no README.
+  const largura = Math.round(quadro.clientWidth || 0);
+  if (largura > 0 && largura < LARGURA_DE_COLUNA_ESTREITA) {
+    ajustes['margin.l'] = MARGEM_MINIMA;
+    ajustes['margin.r'] = MARGEM_DIREITA_ESTREITA;
+    ajustes['xaxis.automargin'] = true;
+    ajustes['yaxis.automargin'] = true;
+  }
+
   if (!Object.keys(ajustes).length) return;
   const Plotly = requirePlotly();
   try {
@@ -223,4 +265,47 @@ export async function pngDoQuadro(quadro, { largura, altura, escala = 1 } = {}) 
     height: Math.max(1, Math.round(altura || quadro.offsetHeight || 1)),
     scale: escala > 0 ? escala : 1,
   });
+}
+
+// ---------------------------------------------------------------------------
+// Campo vetorial 2D — o motor de CANVAS (não é Plotly)
+// ---------------------------------------------------------------------------
+// A API é a mínima que o editor precisa: traduzir o candidato em `spec` (puro,
+// roda no Node) e construir o motor sobre um host com dois canvas. Quem manda
+// na vida do motor — quando começa, quando para, quando é destruído — é o
+// satélite `src/ui/figura-plot.mjs`, e não este adaptador.
+//
+// `criarCampoVetorial` DESFAZ a interação que o motor registra no construtor
+// (`wheel` com `preventDefault`, pan pelo ponteiro e a barra de Espaço no
+// documento). Isso é política do EDITOR, e não do motor: a folha é um texto que
+// se digita, e o `keydown` do motor só ignora `INPUT/SELECT/TEXTAREA` — o texto
+// da folha é `contenteditable`, então o Espaço seria engolido no meio de uma
+// frase, e a roda do mouse deixaria de rolar a página. O enquadramento fica com
+// os campos `domain`/`domain*` do painel, que são persistidos no documento.
+
+export { MIN_DOMAIN, MAX_DOMAIN };
+
+/**
+ * O candidato `vector_field_2d` -> `spec` do motor, ou `{ erro }` em texto.
+ * Devolve `{ spec }` com `exprs`, `vars`, `fnP` e `fnQ`. Puro: não toca no DOM.
+ *
+ * @param {object} candidate vindo de `opcoesDaEquacao().opcoes[].candidate`
+ * @returns {{spec: object}|{error: string}}
+ */
+export function campoVetorialDoCandidato(candidate) {
+  return vectorFieldFromCandidate(candidate);
+}
+
+/**
+ * Cria o motor de canvas sobre um host com dois canvas (fundo e partículas).
+ *
+ * @param {object} opcoes `{ host, backgroundCanvas, particleCanvas, onLegendChange, onPausedChange }`
+ * @returns {object} o `VectorFieldEngine` (com `setFieldSpec`, `start`, `stop`,
+ *   `destroy`, `handleResize`, `setStreamlines`, `legendModel`, …)
+ */
+export function criarCampoVetorial(opcoes) {
+  const motor = new VectorFieldEngine(opcoes);
+  // A folha não rouba roda nem Espaço da página — ver a nota acima.
+  motor.teardownInteraction?.();
+  return motor;
 }

@@ -134,14 +134,70 @@ export async function opcoesDaEquacao(latex) {
   return motor.opcoesDaEquacao(latex);
 }
 
-/** Desenha a figura no quadro. O motor carrega o Plotly na primeira chamada. */
+/**
+ * Os tipos desenhados pelo motor de CANVAS (o campo vetorial 2D), e não pelo
+ * Plotly. Quem despacha por eles é o `desenharFigura` abaixo; o satélite separa
+ * os dois caminhos antes, porque na folha o ciclo de vida do canvas é dele.
+ */
+export const TIPOS_DE_CANVAS = new Set(['vector_field_2d']);
+
+/** Quantos quadros a captura avulsa integra antes de tirar o PNG. */
+const QUADROS_DA_CAPTURA = 10;
+
+/**
+ * Desenha a figura no quadro.
+ *
+ * Despacha pelo TIPO: o campo vetorial não é Plotly, é o motor de canvas (ver
+ * `figuras-campo.mjs`) — e quem chama isto sem saber o tipo (a exportação, que
+ * monta um palco avulso para tirar o PNG) recebe o desenho certo de qualquer
+ * forma.
+ */
 export async function desenharFigura(quadro, candidate, ajustes = {}) {
+  if (TIPOS_DE_CANVAS.has(String(candidate?.type ?? ''))) {
+    // Import dinâmico de propósito: `figuras-campo.mjs` importa daqui, e um
+    // `import` estático fecharia um ciclo entre os dois módulos.
+    const { montarCampo } = await import('./figuras-campo.mjs');
+    return desenharCampoAvulso(quadro, candidate, ajustes, montarCampo);
+  }
   const motor = await carregarMotor();
   return motor.desenharFigura(quadro, candidate, ajustes);
 }
 
-/** Apaga o gráfico e libera o que o Plotly pendurou no nó. */
+/**
+ * Monta o campo vetorial num quadro AVULSO (fora da folha) e o deixa pronto para
+ * a captura.
+ *
+ * As regras de layout do campo estão presas a `.equacao-figura` — é o quadro da
+ * folha que o CSS Dimensiona —, então num palco avulso a classe entra à mão;
+ * sem ela a superfície mediria zero e o motor desistiria.
+ *
+ * A captura usa um quadro DETERMINÍSTICO: pausado e avançado à mão, o PNG sai
+ * igual toda vez (não depende de quantos `requestAnimationFrame` couberam).
+ */
+async function desenharCampoAvulso(quadro, candidate, ajustes, montarCampo) {
+  quadro.classList.add('equacao-figura');
+  const no = document.createElement('div');
+  no.className = 'plot-vivo campo-vivo';
+  quadro.replaceChildren(no);
+
+  const montado = await montarCampo(no, { candidato: candidate, ajustes });
+  if (montado.error) throw new Error(montado.error);
+  montado.engine.isPaused = true;
+  for (let i = 0; i < QUADROS_DA_CAPTURA; i += 1) montado.engine.stepFrame();
+  quadro._campoVetorial = {
+    engine: montado.engine,
+    destruir() {
+      montado.engine.destroy();
+      quadro._campoVetorial = null;
+    },
+  };
+  return montado;
+}
+
+/** Apaga a figura e libera o que ficou pendurado no nó — do Plotly ou do canvas. */
 export async function limparFigura(quadro) {
+  const campo = quadro?._campoVetorial;
+  if (campo) { campo.destruir(); return; }
   if (!quadro || !promessaDoMotor) return;
   const motor = await promessaDoMotor;
   motor.limparFigura(quadro);
@@ -151,12 +207,46 @@ export async function limparFigura(quadro) {
  * A IMAGEM do quadro desenhado (PNG em `data:` URL) — é o que o `.tex` leva no
  * lugar da equação. Carrega o motor se ainda não estiver carregado.
  *
+ * O campo vetorial é canvas, e não Plotly: a captura dele é a composição das duas
+ * camadas (mais a legenda), e não um `Plotly.toImage`.
+ *
  * @param {HTMLElement} quadro
  * @param {{largura:number, altura:number, escala:number}} tamanho px de CSS + escala
  */
 export async function imagemDoQuadro(quadro, tamanho) {
+  if (quadro?._campoVetorial) {
+    const { pngDoCampo } = await import('./figuras-campo.mjs');
+    return pngDoCampo(quadro, { escala: Number(tamanho?.escala) || 1 });
+  }
   const motor = await carregarMotor();
   return motor.pngDoQuadro(quadro, tamanho);
+}
+
+// ---------------------------------------------------------------------------
+// Campo vetorial 2D — o motor de CANVAS (o mesmo bundle, outro motor)
+// ---------------------------------------------------------------------------
+// O campo vetorial não é Plotly: é o `VectorFieldEngine`, que anima partículas
+// num canvas. As duas funções abaixo são a única porta para ele; quem cuida da
+// VIDA do motor (começar, parar, destruir) é o satélite `ui/figura-plot.mjs`.
+
+/**
+ * O candidato `vector_field_2d` -> `spec` do motor de canvas.
+ * Devolve `{ spec }` ou `{ error }` (a mensagem do motor, quando o par (P, Q)
+ * não compila). Não toca no DOM.
+ */
+export async function campoVetorialDoCandidato(candidate) {
+  const motor = await carregarMotor();
+  return motor.campoVetorialDoCandidato(candidate);
+}
+
+/**
+ * Cria o motor de canvas sobre um host com dois canvas (fundo e partículas).
+ * O motor já vem SEM a interação de roda/pan/Espaço — a folha é um texto que se
+ * digita (ver a nota no adaptador).
+ */
+export async function criarCampoVetorial(opcoes) {
+  const motor = await carregarMotor();
+  return motor.criarCampoVetorial(opcoes);
 }
 
 // ---------------------------------------------------------------------------
