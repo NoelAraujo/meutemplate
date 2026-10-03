@@ -281,9 +281,8 @@ function atualizarStatusColaboracao() {
 
 function instalarDesfazerColaborativo(docCompartilhado) {
   undoColaborativo?.destroy();
-  const escopo = lerBlocosCola(docCompartilhado).flatMap((bloco) =>
-    Object.keys(bloco.dados || {}).map((campo) => textoCola(docCompartilhado, bloco.id, campo))
-      .filter(Boolean));
+  // A raiz existe também numa sala vazia e inclui os futuros blocos e textos.
+  const escopo = mapaBlocosCola(docCompartilhado);
   undoColaborativo = new Y.UndoManager(escopo, {
     trackedOrigins: new Set([ORIGEM_LOCAL]),
     captureTimeout: 500,
@@ -682,7 +681,38 @@ async function iniciarSala({ sala, projetoId, urlSinalizacao, criar = false }) {
   }
 }
 
-async function criarSalaColaborativa(urlSinalizacao = 'ws://127.0.0.1:8766') {
+async function conviteParaCompartilhar(link) {
+  const convite = new URL(link);
+  const local = ['localhost', '127.0.0.1', '[::1]'];
+  if (!local.includes(convite.hostname)) return convite.href;
+  try {
+    const resposta = await fetch('/__artbook/colaboracao');
+    if (!resposta.ok) return convite.href;
+    const rede = await resposta.json();
+    if (!rede) return convite.href;
+    const compartilhavel = new URL(rede.urlEditor);
+    compartilhavel.search = convite.search;
+    const sinalizacao = new URL(convite.searchParams.get('sinalizacao'));
+    if (local.includes(sinalizacao.hostname)
+      && sinalizacao.port === new URL(rede.urlSinalizacaoLocal).port) {
+      compartilhavel.searchParams.set('sinalizacao', rede.urlSinalizacao);
+    }
+    return compartilhavel.href;
+  } catch { return convite.href; }
+}
+
+async function criarSalaColaborativa(urlSinalizacao = null) {
+  let rede = null;
+  if (!urlSinalizacao) {
+    try {
+      const resposta = await fetch('/__artbook/colaboracao');
+      if (resposta.ok) rede = await resposta.json();
+    } catch { /* Servidores sem acesso LAN usam o endereço da página. */ }
+    const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+    urlSinalizacao = rede
+      ? (local ? rede.urlSinalizacaoLocal : rede.urlSinalizacao)
+      : `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.hostname}:8766`;
+  }
   const sala = sortearSala();
   const projetoId = `artbook-${sala}`;
   registrarDiagnostico('cola', 'criando-sala', { sala, projetoId, urlSinalizacao });
@@ -696,9 +726,12 @@ async function criarSalaColaborativa(urlSinalizacao = 'ws://127.0.0.1:8766') {
   // após F5. Sem guardar o convite na URL, o host recarrega como documento
   // local e precisa criar outra sala para retomar a colaboração.
   history.replaceState(history.state, '', convite);
-  salaColaborativa.convite = convite.href;
-  registrarDiagnostico('cola', 'sala-criada', { sala: sessao.nome, link: convite.href });
-  return { sala: sessao.nome, link: convite.href };
+  const compartilhavel = rede ? new URL(rede.urlEditor) : new URL(convite);
+  compartilhavel.search = convite.search;
+  if (rede) compartilhavel.searchParams.set('sinalizacao', rede.urlSinalizacao);
+  salaColaborativa.convite = compartilhavel.href;
+  registrarDiagnostico('cola', 'sala-criada', { sala: sessao.nome, link: compartilhavel.href });
+  return { sala: sessao.nome, link: compartilhavel.href };
 }
 
 async function entrarPeloConvite() {
@@ -848,11 +881,11 @@ function atualizarBotoesSala() {
   $('#literal').disabled = bloqueado;
   $('#exemplo').disabled = bloqueado;
   $('#limpar').disabled = bloqueado;
-  if (elPaleta.inert !== bloqueado) {
-    diagnosticarInsercao('bloqueio-paleta-alterado', { bloqueada: bloqueado });
-  }
-  elPaleta.inert = bloqueado;
   const estruturalBloqueado = bloqueado && !salaColaborativa?.editavel;
+  if (elPaleta.inert !== estruturalBloqueado) {
+    diagnosticarInsercao('bloqueio-paleta-alterado', { bloqueada: estruturalBloqueado });
+  }
+  elPaleta.inert = estruturalBloqueado;
   if (elEstilo) elEstilo.disabled = bloqueado && !salaColaborativa?.editavel;
   elLista.inert = estruturalBloqueado;
   elListaRefs.inert = estruturalBloqueado;
@@ -937,6 +970,7 @@ const paleta = criarPaleta({
     avisoRapido('Páginas pré-textuais inseridas. Preencha os campos no painel à direita.');
   },
   aoAdicionar(tipo, defaults) {
+    if (noModoColaborativo() && !salaColaborativa?.editavel) return;
     diagnosticarInsercao('adicao-iniciada', { tipo });
     try {
       const destino = destinoDaPaleta({ paginas: elPaginas, area: elArea,
@@ -945,13 +979,19 @@ const paleta = criarPaleta({
       const corte = dividirParagrafoNaBorda({ paginas: elPaginas, blocos: st.doc.blocks,
         divisao: destino.divisao, notas: estadoDaTela.notas, literal: st.doc.literal });
       st.checkpoint();
-      if (corte) {
-        st.updateDados(corte.bloco.id, 'texto', corte.antes);
-        st.insertBlockAt({ indice: destino.indice, tipo: TIPO_BLOCO.PARAGRAFO,
-          dados: { ...structuredClone(corte.bloco.dados), texto: corte.depois },
-          coluna: corte.bloco.coluna, semHistorico: true });
-      }
-      const id = st.insertBlockAt({ indice: destino.indice, tipo, dados: defaults, semHistorico: true });
+      let id;
+      const inserir = () => {
+        if (corte) {
+          st.updateDados(corte.bloco.id, 'texto', corte.antes);
+          st.insertBlockAt({ indice: destino.indice, tipo: TIPO_BLOCO.PARAGRAFO,
+            dados: { ...structuredClone(corte.bloco.dados), texto: corte.depois },
+            coluna: corte.bloco.coluna, semHistorico: true });
+        }
+        id = st.insertBlockAt({ indice: destino.indice, tipo, dados: defaults, semHistorico: true });
+        if (noModoColaborativo()) publicarEstruturaColaborativa();
+      };
+      if (noModoColaborativo()) salaColaborativa.sessao.doc.transact(inserir, ORIGEM_LOCAL);
+      else inserir();
       piscada = null;
       const renderizado = renderizar({ inspetor: true });
       elLista.querySelector(`li[data-id="${st.selecao}"]`)?.scrollIntoView({ block: 'nearest' });
@@ -2322,7 +2362,10 @@ window.addEventListener('artbook:revista', (evento) => {
 $('#colaborar').addEventListener('click', async () => {
   try {
     if (salaColaborativa?.sessao) {
-      const link = salaColaborativa.convite || location.href;
+      // Após F5, o endereço do anfitrião ainda pode ser localhost. O convite
+      // copiado precisa recuperar o endereço da LAN sem trocar a sala.
+      const link = await conviteParaCompartilhar(salaColaborativa.convite || location.href);
+      salaColaborativa.convite = link;
       try {
         await navigator.clipboard.writeText(link);
         avisoRapido('Convite copiado. Envie o link para quem vai editar.');
@@ -2331,12 +2374,7 @@ $('#colaborar').addEventListener('click', async () => {
       }
       return;
     }
-    const urlSinalizacao = window.prompt(
-      'Endereço do servidor de sinalização (para teste local, ws://127.0.0.1:8766):',
-      'ws://127.0.0.1:8766',
-    );
-    if (!urlSinalizacao) return;
-    const convite = await criarSalaColaborativa(urlSinalizacao.trim());
+    const convite = await criarSalaColaborativa();
     try { await navigator.clipboard.writeText(convite.link); }
     catch { window.prompt('Sala criada. Copie e envie este link:', convite.link); }
     status('sala criada', 'ok', `Sala ${convite.sala}; o convite está pronto para compartilhar.`);
