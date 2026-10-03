@@ -1,0 +1,19 @@
+{
+  "pten": {
+    "vocab": {
+      "name": "https://bergamot.s3.amazonaws.com/models/pten/vocab.pten.spm",
+      "size": 812889,
+      "expectedSha256Hash": "8389979e3c965688b07aeb712a7e44406e5dcdb2b84087229d26fcc71448c4ed"
+    },
+    "lex": {
+      "name": "https://bergamot.s3.amazonaws.com/models/pten/lex.50.50.pten.s2t.bin",
+      "size": 5001420,
+      "expectedSha256Hash": "212ed0ae44a6f920cd6d17ca02f0a523ba6c4b0ef5078ae310c20bc4c51484c5"
+    },
+    "model": {
+      "name": "https://bergamot.s3.amazonaws.com/models/pten/model.pten.intgemm.alphas.bin",
+      "size": 17140836,
+      "expectedSha256Hash": "6c3b7af01772022a19712410c63342ba581468c2f1aac34d7488409c4043e697"
+    }
+  }
+}
