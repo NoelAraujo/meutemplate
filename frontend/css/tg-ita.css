@@ -131,10 +131,12 @@ html[data-perfil-documento="tg-ita"][data-pretextual-destaques="todos"] .pagina-
 html[data-perfil-documento="tg-ita"] .pagina-pretextual [data-pretextual-pendente="true"]:empty::before { color: inherit; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual button[data-pretextual-act] { font: 9pt Arial, sans-serif; }
 
-/* Capa: moldura e eixo próprios do modelo, sem distribuição automática. */
+/* Capa: moldura e eixo próprios do modelo, sem distribuição automática.
+   Cabeçalho a 30,5mm: alinha a tinta ao PDF Modelo_TG a 144dpi;
+   28,7mm fazia o nome da instituição cruzar a borda superior. */
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.capa { padding: 0; text-align: center; --capa-titulo-topo: 140mm; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.capa::before { content: ''; position: absolute; left: 26mm; top: 30mm; width: 166.8mm; height: 244.5mm; border: .5pt solid #000; pointer-events: none; }
-html[data-perfil-documento="tg-ita"] .pagina-pretextual.capa header { position: absolute; left: 26mm; top: 28.7mm; width: 166.8mm; font: 700 20pt/23pt 'Times New Roman', 'Liberation Serif', serif; text-transform: uppercase; }
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.capa header { position: absolute; left: 26mm; top: 30.5mm; width: 166.8mm; font: 700 20pt/23pt 'Times New Roman', 'Liberation Serif', serif; text-transform: uppercase; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.capa .marca-ita { position: absolute; left: 67.8mm; top: 64.3mm; width: 83.1mm; height: auto; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.capa .autores-capa { position: absolute; left: 29.5mm; top: 120.8mm; width: 160mm; font-size: 16pt; line-height: 18.4pt; font-weight: 700; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.capa .pretextual-adicionar-autor { position: absolute; top: -10mm; left: 50%; transform: translateX(-50%); white-space: nowrap; }
@@ -342,3 +344,10 @@ html[data-perfil-documento="tg-ita"] .pagina-pretextual.sumario .sumario-vazio {
   color: #64748b;
 }
 
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.conteudo-lista-editavel [data-campo="siglas"],
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.conteudo-lista-editavel [data-campo="simbolos"] {
+  display: block;
+  min-height: 18pt;
+  white-space: pre-wrap;
+  text-align: left;
+}

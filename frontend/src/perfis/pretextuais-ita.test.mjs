@@ -118,8 +118,8 @@ test('co-orientador é opcional: exibe botão quando inativo e campo com remover
   const fichaSem = semCo.find((p) => p.id === 'ficha').html;
   const aprovSem = semCo.find((p) => p.id === 'aprovacao').html;
   assert.match(rostoSem, /data-pretextual-act="adicionar-coorientador"/);
-  assert.doesNotMatch(fichaSem, /Co-orientador\(a\):/);
-  assert.doesNotMatch(aprovSem, /Co-orientador\(a\)/);
+  assert.doesNotMatch(fichaSem, /Co-orientador/);
+  assert.doesNotMatch(aprovSem, /Co-orientador/);
 
   // Ativo
   const comCo = gerarPaginasPretextuaisIta({ id: 'pre-1', blocks: [], dados: { temCoorientador: true, coorientador: 'Profa. Dra. Maria' } });
@@ -128,8 +128,8 @@ test('co-orientador é opcional: exibe botão quando inativo e campo com remover
   const aprovCom = comCo.find((p) => p.id === 'aprovacao').html;
   assert.match(rostoCom, /data-pretextual-act="remover-coorientador"/);
   assert.match(rostoCom, /Profa\. Dra\. Maria/);
-  assert.match(fichaCom, /Co-orientador\(a\):/);
-  assert.match(aprovCom, /Co-orientador\(a\)/);
+  assert.match(fichaCom, /Co-orientador:/);
+  assert.match(aprovCom, /Co-orientador/);
 });
 
 test('páginas opcionais (dedicatória, agradecimentos, epígrafe) podem ser desativadas sem folhas fantasmas', async () => {
@@ -224,3 +224,27 @@ test('atualizarPaginasReferenciadas injeta contagem total de folhas na ficha cat
 });
 
 
+
+test('gênero e titulação do orientador aparecem nas três folhas sem alterar o nome', () => {
+  for (const [genero, papel, titulo] of [
+    ['masculino', 'Orientador', 'Prof. Dr.'],
+    ['feminino', 'Orientadora', 'Profa. Dra.'],
+  ]) {
+    const dados = { orientador: 'Alex Silva', orientadorGenero: genero, orientadorTitulacao: 'doutor' };
+    const paginas = gerarPaginasPretextuaisIta({ id: 'pre', blocks: [], dados });
+    for (const id of ['rosto', 'ficha', 'aprovacao']) {
+      const html = paginas.find(p => p.id === id).paginaEspecial.html;
+      assert.ok(html.includes(papel), id);
+      assert.ok(html.includes(titulo), id);
+      assert.ok(html.includes('Alex Silva'), id);
+      assert.ok(!html.includes('Orientador(a)'), id);
+    }
+    assert.equal(dados.orientador, 'Alex Silva');
+  }
+});
+
+test('nome legado com titulação continua intacto e sem prefixo automático', () => {
+  const paginas = gerarPaginasPretextuaisIta({ blocks: [], dados: { orientador: 'Profa. Dra. Ana Silva' } });
+  const rosto = paginas.find(p => p.id === 'rosto').paginaEspecial.html;
+  assert.equal(rosto.split('Profa. Dra.').length - 1, 1);
+});

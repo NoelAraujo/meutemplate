@@ -1,3 +1,4 @@
+import { TITULACOES_ORIENTADOR } from '../perfis/orientacao-ita.mjs';
 // filepath: web/src/ui/inspetor.js
 // ============================================================================
 // O INSPETOR — o formulário do bloco selecionado.
@@ -35,6 +36,7 @@ import {
 } from '../perfis/traducao-resumo.mjs';
 import {
   CURSOS_ITA, temCoorientadorAtivo, paginaOpcionalAtiva,
+  LISTAS_OPCIONAIS_ITA, listaOpcionalAtiva, entradasListasIta,
 } from '../perfis/pretextuais-ita.mjs';
 import { especializacaoDoCurso } from '../perfis/pretextuais-ita-folhas.mjs';
 import { GRUPOS_ABERTOS_PADRAO, agruparEmSecoes } from './grupos.js';
@@ -42,6 +44,24 @@ import { ACOES_INLINE, calcularEstatisticasTexto, htmlEstatisticas, htmlBarraSin
 import {
   acaoDoEvento, aoMudarEquacao, figuraDaAcao, htmlDoControle, opcoesPara, tipoEscolhido,
 } from './figura-controles.mjs';
+
+function controlesOrientador(dados, pessoa) {
+  const co = pessoa === 'coorientador';
+  const pessoaLabel = co ? 'coorientador' : 'orientador';
+  const generoKey = co ? 'coorientadorGenero' : 'orientadorGenero';
+  const titulacaoKey = co ? 'coorientadorTitulacao' : 'orientadorTitulacao';
+  const genero = dados[generoKey] === 'feminino' ? 'feminino' : 'masculino';
+  return '<div class="campo">'
+    + `<label for="${generoKey}">Gênero do ${pessoaLabel}</label>`
+    + `<select id="${generoKey}" class="campo" data-key="${generoKey}">`
+    + `<option value="masculino"${genero === 'masculino' ? ' selected' : ''}>Masculino — ${co ? 'Co-orientador' : 'Orientador'}</option>`
+    + `<option value="feminino"${genero === 'feminino' ? ' selected' : ''}>Feminino — ${co ? 'Co-orientadora' : 'Orientadora'}</option>`
+    + '</select></div>'
+    + `<div class="campo"><label for="${titulacaoKey}">Titulação do ${pessoaLabel}</label>`
+    + `<select id="${titulacaoKey}" class="campo" data-key="${titulacaoKey}">`
+    + TITULACOES_ORIENTADOR.map(t => `<option value="${esc(t.valor)}"${t.valor === (dados[titulacaoKey] || '') ? ' selected' : ''}>${esc(t.label)}</option>`).join('')
+    + `</select><p class="ajuda">Aplicada antes do nome nas folhas. Deixe apenas o nome no campo editável.</p></div>`;
+}
 
 /**
  * @param {object} opts
@@ -410,6 +430,17 @@ export function criarInspetor({
       const destacado = document.documentElement.dataset.pretextualDestaques === 'todos';
       html += `<div class="campo pretextual-destaques"><button type="button" class="pretextual-destaque-toggle" data-pretextual-destacar aria-pressed="${destacado}">${destacado ? 'Ocultar realce adicional' : 'Realçar campos editáveis'}</button></div>`;
       if (document.documentElement.dataset.perfilDocumento === 'tg-ita') {
+        // Os grupos dobráveis usam o mesmo .grupo-campos da figura; o id entra
+        // em `abertos` no toggle e sobrevive ao redesenho. Se nenhum grupo do
+        // bloco estiver aberto, o primeiro abre — regra do agruparEmSecoes.
+        const idsPretextual = ['pretextual-conteudo', 'pretextual-orientacao', 'pretextual-paginas', 'pretextual-traducao'];
+        const grupoPretextual = (id, nome, corpo) => {
+          const aberta = abertos.has(id)
+            || (id === idsPretextual[0] && !idsPretextual.some((g) => abertos.has(g)));
+          return `<details class="grupo-campos" data-grupo="${id}"${aberta ? ' open' : ''}>`
+            + `<summary>${nome}</summary><div class="grupo-corpo">${corpo}</div></details>`;
+        };
+
         const cursoAtual = String(b.dados.curso || '').trim();
         const cursoConhecido = CURSOS_ITA.includes(cursoAtual);
         const opcoesCurso = CURSOS_ITA.map((c) => (
@@ -419,28 +450,33 @@ export function criarInspetor({
           ? `<option value="${esc(cursoAtual)}" data-custom="true" selected>Personalizado: ${esc(cursoAtual)}</option>`
           : '';
         const opcaoVazia = `<option value=""${!cursoAtual ? ' selected' : ''}>— Selecione um curso do ITA —</option>`;
-        html += '<div class="campo pretextual-curso-seletor">'
+        html += grupoPretextual('pretextual-conteudo', 'Conteúdo',
+          '<div class="campo pretextual-curso-seletor">'
           + '<label for="pretextual-curso-select">Curso de Graduação</label>'
           + `<select id="pretextual-curso-select" class="campo" data-key="curso" data-pretextual-curso>`
           + `${opcaoVazia}${opcoesCurso}${opcaoPersonalizada}`
           + '</select>'
           + '<p class="ajuda">Escolha o curso do ITA ou edite diretamente na folha de capa/rosto.</p>'
-          + '</div>';
+          + '</div>');
 
         const temCoorientador = temCoorientadorAtivo(b.dados);
         const temDedicatoria = paginaOpcionalAtiva(b.dados, 'dedicatoria');
         const temAgradecimentos = paginaOpcionalAtiva(b.dados, 'agradecimentos');
         const temEpigrafe = paginaOpcionalAtiva(b.dados, 'epigrafe');
 
-        html += '<div class="campo pretextual-coorientador-campo">'
+        html += grupoPretextual('pretextual-orientacao', 'Orientação',
+          controlesOrientador(b.dados, 'orientador')
+          + '<div class="campo pretextual-coorientador-campo">'
           + '<label class="rotulo-checkbox">'
           + `<input type="checkbox" data-key="temCoorientador"${temCoorientador ? ' checked' : ''}>`
           + ' <span>Incluir co-orientador(a)</span>'
           + '</label>'
           + '<p class="ajuda">Adiciona o co-orientador na Folha de Rosto, Ficha e Aprovação.</p>'
-          + '</div>';
+          + '</div>'
+          + (temCoorientador ? controlesOrientador(b.dados, 'coorientador') : ''));
 
-        html += '<div class="campo pretextual-paginas-opcionais">'
+        const listas = entradasListasIta({ blocks: st.doc.blocks, dados: b.dados, numeros: numeros() });
+        let opcoesPaginas = '<div class="campo pretextual-paginas-opcionais">'
           + '<label>Páginas Opcionais</label>'
           + '<div class="opcoes-coluna" style="display:flex;flex-direction:column;gap:6px;margin:6px 0;">'
           + `<label class="rotulo-checkbox"><input type="checkbox" data-key="temDedicatoria"${temDedicatoria ? ' checked' : ''}> <span>Dedicatória</span></label>`
@@ -448,17 +484,26 @@ export function criarInspetor({
           + `<label class="rotulo-checkbox"><input type="checkbox" data-key="temEpigrafe"${temEpigrafe ? ' checked' : ''}> <span>Epígrafe</span></label>`
           + '</div>'
           + '<p class="ajuda">Marque ou desmarque para incluir páginas opcionais no trabalho.</p>'
-          + '</div>';
+          + '</div>'
+          + '<div class="campo pretextual-listas-opcionais"><label>Listas opcionais</label>';
+        for (const lista of LISTAS_OPCIONAIS_ITA) {
+          const prop = `tem${lista.chave[0].toUpperCase()}${lista.chave.slice(1)}`;
+          const ativa = listaOpcionalAtiva(b.dados, lista.chave, listas[lista.chave]);
+          opcoesPaginas += `<label class="rotulo-checkbox"><input type="checkbox" data-key="${prop}"${ativa ? ' checked' : ''}> <span>${esc(lista.titulo)}</span></label>`;
+        }
+        opcoesPaginas += '<p class="ajuda">Figuras e tabelas acompanham o documento. Siglas e símbolos são preenchidos diretamente nas respectivas páginas.</p></div>';
+        html += grupoPretextual('pretextual-paginas', 'Páginas e listas', opcoesPaginas);
 
         const elegivel = podeGerarAbstract({ resumo: b.dados.resumo, abstract: b.dados.abstract });
-        html += '<div class="campo traducao-resumo">'
+        html += grupoPretextual('pretextual-traducao', 'Tradução automática',
+          '<div class="campo traducao-resumo">'
           + `<button type="button" data-gerar-abstract${elegivel ? '' : ' disabled'}>Gerar Abstract a partir do Resumo</button>`
           + '<p class="ajuda">Tradução automática: o texto precisa de revisão humana. Clique no texto da página Abstract para editar e corrigir.</p>'
           + `<p class="ajuda" data-traducao-status aria-live="polite">${elegivel
             ? 'A tradução roda neste navegador. O modelo será baixado e guardado em cache na primeira vez.'
             : (String(b.dados.abstract ?? '').trim()
               ? 'O Abstract está preenchido e pode ser editado diretamente na página. A tradução não substituirá seu texto.'
-              : 'Preencha o Resumo para habilitar a tradução.')}</p></div>`;
+              : 'Preencha o Resumo para habilitar a tradução.')}</p></div>`);
       }
     }
     if (b.tipo === TIPO_BLOCO.PARAGRAFO || b.tipo === TIPO_BLOCO.CITACAO) {

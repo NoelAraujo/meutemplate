@@ -91,6 +91,58 @@ export function paginaOpcionalAtiva(dados = {}, chave) {
   return true;
 }
 
+export const LISTAS_OPCIONAIS_ITA = [
+  { chave: 'listaFiguras', id: 'lista-figuras', titulo: 'Lista de Figuras', classes: 'lista' },
+  { chave: 'listaTabelas', id: 'lista-tabelas', titulo: 'Lista de Tabelas', classes: 'lista' },
+  { chave: 'listaSiglas', id: 'lista-siglas', titulo: 'Lista de Abreviaturas e Siglas', classes: 'lista siglas' },
+  { chave: 'listaSimbolos', id: 'lista-simbolos', titulo: 'Lista de Símbolos', classes: 'lista siglas simbolos' },
+];
+
+export function listaOpcionalAtiva(dados, chave, entradas = []) {
+  const prop = `tem${chave[0].toUpperCase()}${chave.slice(1)}`;
+  return typeof dados[prop] === 'boolean' ? dados[prop] : entradas.length > 0;
+}
+
+export function entradasListasIta({ blocks = [], dados = {}, numeros = new Map() } = {}) {
+  const figuras = [];
+  const tabelas = [];
+  for (const bloco of blocks) {
+    if (bloco.tipo === 'figura') {
+      const legenda = texto(bloco.dados?.legenda);
+      const imagem = texto(bloco.dados?.imagem);
+      const legendaDeExemplo = ['O que o desenho mostra.', 'O desenho à esquerda.'].includes(legenda);
+      if (imagem || (legenda && !legendaDeExemplo)) figuras.push(item(`Figura ${numeroSemTipo(numeros.get(bloco.id), 'Figura', figuras.length + 1)} - ${legenda || 'sem legenda'}`, '', bloco.id));
+    } else if (bloco.tipo === 'equacao' && normalizarFigura(bloco.dados?.figura)) {
+      figuras.push(item(`Figura ${numeroSemTipo(numeros.get(bloco.id), 'Figura', figuras.length + 1)} - ${texto(bloco.dados?.legenda) || 'gráfico da equação'}`, '', bloco.id));
+    } else if (bloco.tipo === 'tabela') {
+      const legenda = texto(bloco.dados?.legenda);
+      if (legenda) tabelas.push(item(`Tabela ${numeroSemTipo(numeros.get(bloco.id), 'Tabela', tabelas.length + 1)} - ${legenda}`, '', bloco.id));
+    } else if (bloco.tipo === 'prancha') {
+      if (numeros.has(bloco.id)) {
+        figuras.push(item(`${numeros.get(bloco.id)} - ${tituloDaFiguraComposta(bloco.dados) || 'sem legenda'}`, '', bloco.id));
+        continue;
+      }
+      for (const linha of bloco.dados?.linhas || []) {
+        const legenda = texto(linha.figura?.legendaFigura);
+        const imagem = texto(linha.figura?.imagem);
+        if (linha.figura && (imagem || (legenda && !['O desenho à esquerda.', 'O que o desenho mostra.'].includes(legenda)))) {
+          figuras.push(item(`Figura ${numeroSemTipo(numeros.get(`${bloco.id}:${linha.id}:figura`), 'Figura', figuras.length + 1)} - ${legenda || 'sem legenda'}`, '', bloco.id));
+        }
+      }
+    }
+  }
+  const siglas = linhas(dados.siglas).map((linha) => {
+    const [codigo, ...descricao] = linha.split(/[—–-]/u);
+    return `<li><b>${esc(codigo.trim())}</b><span>${esc(descricao.join('—').trim())}</span></li>`;
+  });
+  const simbolos = linhas(dados.simbolos).map((linha) => {
+    const [codigo, ...descricao] = linha.split(/[—–-]/u);
+    return `<li><b>${esc(codigo.trim())}</b><span>${esc(descricao.join('—').trim())}</span></li>`;
+  });
+
+  return { listaFiguras: figuras, listaTabelas: tabelas, listaSiglas: siglas, listaSimbolos: simbolos };
+}
+
 /** Gera em cada composição as folhas iniciais usando os dados atuais do trabalho. */
 export function gerarPaginasPretextuaisIta({ id = '', blocks = [], dados = {}, numeros = new Map(), temReferencias = false } = {}) {
   const autores = normalizarAutores(dados);
@@ -146,46 +198,20 @@ export function gerarPaginasPretextuaisIta({ id = '', blocks = [], dados = {}, n
     emPagina('abstract', `<h1>Abstract</h1><p>${ed('abstract', dados.abstract || '', 'Write the abstract here.')}</p><p><b>Keywords:</b> ${ed('keywords', dados.keywords || '', 'keyword 1. keyword 2.')}</p>`, 'abstract'),
   );
 
-  const figuras = [];
-  const tabelas = [];
-  for (const bloco of blocks) {
-    if (bloco.tipo === 'figura') {
-      const legenda = texto(bloco.dados?.legenda);
-      const imagem = texto(bloco.dados?.imagem);
-      const legendaDeExemplo = ['O que o desenho mostra.', 'O desenho à esquerda.'].includes(legenda);
-      if (imagem || (legenda && !legendaDeExemplo)) figuras.push(item(`Figura ${numeroSemTipo(numeros.get(bloco.id), 'Figura', figuras.length + 1)} - ${legenda || 'sem legenda'}`, '', bloco.id));
-    } else if (bloco.tipo === 'equacao' && normalizarFigura(bloco.dados?.figura)) {
-      figuras.push(item(`Figura ${numeroSemTipo(numeros.get(bloco.id), 'Figura', figuras.length + 1)} - ${texto(bloco.dados?.legenda) || 'gráfico da equação'}`, '', bloco.id));
-    } else if (bloco.tipo === 'tabela') {
-      const legenda = texto(bloco.dados?.legenda);
-      if (legenda) tabelas.push(item(`Tabela ${numeroSemTipo(numeros.get(bloco.id), 'Tabela', tabelas.length + 1)} - ${legenda}`, '', bloco.id));
-    } else if (bloco.tipo === 'prancha') {
-      if (numeros.has(bloco.id)) {
-        figuras.push(item(`${numeros.get(bloco.id)} - ${tituloDaFiguraComposta(bloco.dados) || 'sem legenda'}`, '', bloco.id));
-        continue;
-      }
-      for (const linha of bloco.dados?.linhas || []) {
-        const legenda = texto(linha.figura?.legendaFigura);
-        const imagem = texto(linha.figura?.imagem);
-        if (linha.figura && (imagem || (legenda && !['O desenho à esquerda.', 'O que o desenho mostra.'].includes(legenda)))) {
-          figuras.push(item(`Figura ${numeroSemTipo(numeros.get(`${bloco.id}:${linha.id}:figura`), 'Figura', figuras.length + 1)} - ${legenda || 'sem legenda'}`, '', bloco.id));
-        }
-      }
+  const listas = entradasListasIta({ blocks, dados, numeros });
+  for (const lista of LISTAS_OPCIONAIS_ITA) {
+    const entradas = listas[lista.chave];
+    if (!listaOpcionalAtiva(dados, lista.chave, entradas)) continue;
+    if (lista.chave === 'listaSiglas' || lista.chave === 'listaSimbolos') {
+      const campo = lista.chave === 'listaSiglas' ? 'siglas' : 'simbolos';
+      const conteudo = ed(campo, dados[campo] || '', 'Uma entrada por linha: SIGLA — descrição.');
+      paginas.push(emPagina(lista.id, `<h1>${esc(lista.titulo)}</h1><div class=\"conteudo-lista-editavel\">${conteudo}</div>`, `${lista.classes} conteudo-lista-editavel`));
+    } else if (entradas.length) {
+      paginas.push(...paginasDeLista(lista.id, lista.titulo, entradas, lista.classes));
+    } else {
+      paginas.push(emPagina(lista.id, `<h1>${esc(lista.titulo)}</h1>`, lista.classes));
     }
   }
-  if (figuras.length) paginas.push(...paginasDeLista('lista-figuras', 'Lista de Figuras', figuras));
-  if (tabelas.length) paginas.push(...paginasDeLista('lista-tabelas', 'Lista de Tabelas', tabelas));
-
-  const siglas = linhas(dados.siglas).map((linha) => {
-    const [codigo, ...descricao] = linha.split(/[—–-]/u);
-    return `<li><b>${esc(codigo.trim())}</b><span>${esc(descricao.join('—').trim())}</span></li>`;
-  });
-  if (siglas.length) paginas.push(...paginasDeLista('lista-siglas', 'Lista de Abreviaturas e Siglas', siglas, 'lista siglas'));
-  const simbolos = linhas(dados.simbolos).map((linha) => {
-    const [codigo, ...descricao] = linha.split(/[—–-]/u);
-    return `<li><b>${esc(codigo.trim())}</b><span>${esc(descricao.join('—').trim())}</span></li>`;
-  });
-  if (simbolos.length) paginas.push(...paginasDeLista('lista-simbolos', 'Lista de Símbolos', simbolos, 'lista siglas simbolos'));
 
   const sumario = blocks.filter((bloco) => ['capitulo', 'secao'].includes(bloco.tipo));
   const entradasSumario = sumario.map((bloco) => {
@@ -233,7 +259,9 @@ export function atualizarPaginasReferenciadas(paginas) {
 }
 
 export const defaultsPretextuaisIta = {
-  autores: [''], titulo: '', curso: '', ano: '', orientador: '', coorientador: '',
+  autores: [''], titulo: '', curso: '', ano: String(new Date().getFullYear()), orientador: '', coorientador: '',
+  orientadorGenero: 'masculino', orientadorTitulacao: '',
+  coorientadorGenero: 'masculino', coorientadorTitulacao: '',
   temCoorientador: false,
   temDedicatoria: true,
   temAgradecimentos: true,
@@ -251,4 +279,3 @@ export const CURSOS_ITA = Object.freeze([
   'Curso de Engenharia Civil-Aeronáutica',
   'Curso de Engenharia de Computação',
 ]);
-

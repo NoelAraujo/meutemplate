@@ -116,7 +116,7 @@ export const CAMPO_UMA_LINHA = [
 // ---------------------------------------------------------------------------
 // Campos cujo texto vem de <pre> (espaço e quebra contam)
 // ---------------------------------------------------------------------------
-export const CAMPO_TEXTO_CRU = ['codigo'];
+export const CAMPO_TEXTO_CRU = ['codigo', 'siglas', 'simbolos'];
 
 // ---------------------------------------------------------------------------
 // Campo especial para notas de rodapé
