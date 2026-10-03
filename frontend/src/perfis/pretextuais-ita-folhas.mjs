@@ -1,3 +1,4 @@
+import { apresentacaoOrientador } from './orientacao-ita.mjs';
 // Composição das quatro primeiras folhas, a partir das medidas do Modelo_TG.pdf.
 // Todos os valores do trabalho continuam sendo editados no bloco pré-textual.
 
@@ -40,6 +41,12 @@ export function nomeDoCursoSemPrefixo(curso) {
   return String(curso ?? '').replace(/^\s*Curso\s+de\s+/iu, '').trim();
 }
 
+// Rótulo curto para seletores apertados ("Mecânica-Aeronáutica"); o valor
+// gravado e o texto das folhas continuam sendo o nome completo do curso.
+export function especializacaoDoCurso(curso) {
+  return nomeDoCursoSemPrefixo(curso).replace(/^Engenharia\s+(?:de\s+)?/iu, '');
+}
+
 export function cursoComPrefixo(curso) {
   const c = String(curso ?? '').trim();
   if (!c) return '';
@@ -59,12 +66,14 @@ export function htmlFolhasIniciaisIta({ autores, dados, ed, autoresHTML, autores
   const ano = () => ed('ano', dados.ano || '', '20XX', { unica: true });
   const autor = (i) => ed(`autores.${i}`, autores[i], 'Nome completo do(a) autor(a)', { unica: true });
   const nomes = () => autores.map((_, i) => autor(i)).join('; ');
-  const orientador = () => ed('orientador', dados.orientador || '', 'Titulação e nome completo do(a) orientador(a)');
+  const orientacao = apresentacaoOrientador(dados);
+  const orientador = () => (orientacao.titulo ? `${esc(orientacao.titulo)} ` : '')
+    + ed('orientador', dados.orientador || '', `Nome completo ${orientacao.papel === 'Orientadora' ? 'da orientadora' : 'do orientador'}`);
   const coorientador = () => ed('coorientador', dados.coorientador || '', 'Nome completo do(a) coorientador(a)');
   const folhas = () => ed('folhas', dados.folhas || '', '[número de folhas]', { unica: true });
   const assinatura = (nome, papel) => `<div class="bloco-assinatura"><div class="linha-assinatura" aria-hidden="true"></div><p>${nome}</p><p>${papel}</p></div>`;
   const assinaturas = autores.map((_, i) => assinatura(autor(i), 'Autor(a)'));
-  assinaturas.push(assinatura(orientador(), 'Orientador(a)'));
+  assinaturas.push(assinatura(orientador(), orientacao.papel));
   if (temCoorientador) assinaturas.push(assinatura(coorientador(), 'Co-orientador(a)'));
 
   const coorientadorHTML = temCoorientador
@@ -89,14 +98,14 @@ export function htmlFolhasIniciaisIta({ autores, dados, ed, autoresHTML, autores
       <h1>${titulo()}</h1><p class="tipo-trabalho">Trabalho de Graduação</p>
       <p class="ano-capa">${ano()}</p><footer>${cursoCapa()}</footer>`,
     rosto: `<div class="autores">${autoresHTML}</div><h1>${titulo()}</h1>
-      <div class="orientadores"><p>Orientador(a)</p><p>${orientador()}</p>
+      <div class="orientadores"><p>${orientacao.papel}</p><p>${orientador()}</p>
       ${coorientadorHTML}</div>
       <p class="curso-rosto">${cursoRosto()}</p>
       <footer><p>São José dos Campos</p><p>Instituto Tecnológico de Aeronáutica</p><p class="ano-rosto">${ano()}</p></footer>`,
     ficha: `<h1>Dados Internacionais de Catalogação-na-Publicação (CIP)<br>Divisão de Informação e Documentação</h1>
       <section class="caixa-cip"><p>${autorCip0()}.<br>${titulo()} / ${nomes()}. — São José dos Campos, ${ano()}.<br>
       ${folhas()} f.<br>Trabalho de Graduação — ${cursoLimpo()} — Instituto Tecnológico de Aeronáutica, ${ano()}.<br>
-      Orientador(a): ${orientador()}.${temCoorientador ? ` Co-orientador(a): ${coorientador()}.` : ''}</p>
+      ${orientacao.papel}: ${orientador()}.${temCoorientador ? ` Co-orientador(a): ${coorientador()}.` : ''}</p>
       <p class="assuntos-cip">${ed('assuntosCip', dados.assuntosCip || '', '1. [Palavra-chave 1]. 2. [Palavra-chave 2]. 3. [Palavra-chave 3].')} Instituto Tecnológico de Aeronáutica. Título.</p></section>
       <section class="referencia-cip"><h2>REFERÊNCIA BIBLIOGRÁFICA</h2><p>${autoresRef()}. <b>${titulo()}.</b> ${ano()}. ${folhas()} f. Trabalho de Conclusão de Curso. (${graduacaoCurso()}) – Instituto Tecnológico de Aeronáutica, São José dos Campos, ${ano()}.</p></section>
       <section class="cessao-cip"><h2>CESSÃO DE DIREITOS</h2>

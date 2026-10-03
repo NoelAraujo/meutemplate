@@ -36,6 +36,7 @@ import {
 import {
   CURSOS_ITA, temCoorientadorAtivo, paginaOpcionalAtiva,
 } from '../perfis/pretextuais-ita.mjs';
+import { especializacaoDoCurso } from '../perfis/pretextuais-ita-folhas.mjs';
 import { GRUPOS_ABERTOS_PADRAO, agruparEmSecoes } from './grupos.js';
 import { ACOES_INLINE, calcularEstatisticasTexto, htmlEstatisticas, htmlBarraSintaxe } from './inspetor-stats.mjs';
 import {
@@ -412,7 +413,7 @@ export function criarInspetor({
         const cursoAtual = String(b.dados.curso || '').trim();
         const cursoConhecido = CURSOS_ITA.includes(cursoAtual);
         const opcoesCurso = CURSOS_ITA.map((c) => (
-          `<option value="${esc(c)}"${c === cursoAtual ? ' selected' : ''}>${esc(c)}</option>`
+          `<option value="${esc(c)}" title="${esc(c)}"${c === cursoAtual ? ' selected' : ''}>${esc(especializacaoDoCurso(c))}</option>`
         )).join('');
         const opcaoPersonalizada = (!cursoConhecido && cursoAtual)
           ? `<option value="${esc(cursoAtual)}" data-custom="true" selected>Personalizado: ${esc(cursoAtual)}</option>`
@@ -420,7 +421,7 @@ export function criarInspetor({
         const opcaoVazia = `<option value=""${!cursoAtual ? ' selected' : ''}>— Selecione um curso do ITA —</option>`;
         html += '<div class="campo pretextual-curso-seletor">'
           + '<label for="pretextual-curso-select">Curso de Graduação</label>'
-          + `<select id="pretextual-curso-select" class="entrada" data-key="curso" data-pretextual-curso>`
+          + `<select id="pretextual-curso-select" class="campo" data-key="curso" data-pretextual-curso>`
           + `${opcaoVazia}${opcoesCurso}${opcaoPersonalizada}`
           + '</select>'
           + '<p class="ajuda">Escolha o curso do ITA ou edite diretamente na folha de capa/rosto.</p>'
