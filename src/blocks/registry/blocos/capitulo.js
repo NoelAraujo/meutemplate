@@ -1,0 +1,30 @@
+// filepath: web/src/blocks/registry/blocos/capitulo.js
+import { paraLaTeX } from '../../../inline.js';
+import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.js';
+import { attr, comMarcas, editavel, esc } from '../comum.js';
+
+// --- \chapterhead (l.914-918) — fora do fluxo, abre página ---------------
+export const capitulo = {
+  label: 'Cabeçalho de capítulo',
+  categoria: 'abertura',
+  fields: [
+    { key: 'numero',  label: 'Número',  tipo: TIPO_CAMPO.TEXTO, inline: true },
+    { key: 'prefixo', label: 'Prefixo das seções', tipo: TIPO_CAMPO.TEXTO,
+      dica: 'vazio = número escrito no capítulo; sem número, a ordem do livro (1, 2, …)' },
+    { key: 'titulo',  label: 'Título',  tipo: TIPO_CAMPO.TEXTO, inline: true },
+  ],
+  defaults: { numero: '', prefixo: '', titulo: 'Novo capítulo' },
+  colunaPadrao: COLUNA.TEXTO,
+  espacos: { antes: 0, depois: 0 },
+  fatias: (b, ctx) => [{
+    tipo: TIPO_BLOCO.CAPITULO, id: b.id, nome: 'Cabeçalho de capítulo',
+    html: `<header class="capitulo"${attr(b, capitulo)}>`
+      + `<span class="num"${editavel(b, 'numero')}>${esc(ctx.numeros.get(b.id) || b.dados.numero || '')}</span>`
+      + `<span class="tit"${editavel(b, 'titulo')}>`
+      + `${comMarcas({ texto: b.dados.titulo, ctx, bloco: b, campo: 'titulo' })}</span></header>`,
+    notas: [], fatiar: null,
+  }],
+  toTeX: (b, ctx) => `\\clearpage\n\\chapterhead{${ctx.numeros.get(b.id) || b.dados.numero || ''}}`
+    + `{${paraLaTeX(b.dados.titulo || '')}}`,
+  resumo: (b) => b.dados.titulo,
+};

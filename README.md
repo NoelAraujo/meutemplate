@@ -112,7 +112,9 @@ web/
 ├── abrir.sh        sobe o servidor e abre o navegador
 ├── css/            estilos
 ├── src/            o código do editor, com os testes ao lado (*.test.mjs)
-│   ├── blocks/     os tipos de bloco
+│   ├── blocks/     os tipos de bloco — `registry.js` é o barrel, e cada tipo
+│   │               mora em `registry/blocos/<tipo>.js`, com os helpers
+│   │               compartilhados em `registry/`
 │   └── ui/         painéis e janelas da bancada
 ├── servidor/       servidor local (Python) e o utilitário de porta
 ├── testes/         verificação de ponta a ponta e comparação com o PDF
@@ -155,7 +157,8 @@ o que roda o editor inteiro.
 | `src/zoom.mjs` | As contas dos dois encaixes (largura / página inteira), **puro**: sem DOM |
 | `src/bancada.js` | Liga os controles da bancada: o botão de tema e o recolher do painel |
 | `src/test-dom.mjs` | DOM falso para os testes rodarem no Node |
-| `src/blocks/registry.js` | Catálogo dos tipos de bloco: campos, vãos e comandos LaTeX |
+| `src/blocks/registry.js` | O catálogo: monta `blocks` a partir de `registry/blocos/<tipo>.js` (um arquivo por tipo) e reexporta a API (`paletaPorCategoria`, `realcar`, `ordemDaPaleta`, `CATEGORIAS`) |
+| `src/blocks/registry/` | Os helpers do catálogo: `comum` (data-*, edição, marcação, crédito), `realce`, `desenho`, `prancha-folha`, `prancha-tex`, `equacao-figura` e `paleta` |
 | `src/blocks/tabela.mjs` | Modelo de células, edição estrutural e geração da grade HTML/LaTeX |
 | `src/blocks/prancha.mjs` | Normalização das pranchas (página inteira) |
 | `src/ui/palette.js` | A paleta "Adicionar bloco" |

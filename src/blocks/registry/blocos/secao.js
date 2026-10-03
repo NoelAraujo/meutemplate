@@ -1,0 +1,32 @@
+// filepath: web/src/blocks/registry/blocos/secao.js
+import { paraLaTeX } from '../../../inline.js';
+import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.js';
+import { attr, comMarcas, editavel, esc } from '../comum.js';
+
+// --- \subheading (l.936-943) --------------------------------------------
+export const secao = {
+  categoria: 'texto',
+  label: 'Seção',
+  fields: [
+    { key: 'titulo', label: 'Título', tipo: TIPO_CAMPO.TEXTO },
+  ],
+  defaults: { titulo: 'Nova seção' },
+  colunaPadrao: COLUNA.TEXTO,
+  // MEDIDO no PDF: última linha do parágrafo -> título = 23,05pt de linha de
+  // base a linha de base (12,24 da entrelinha + 10,8 de vão). A régua fica a
+  // 3,5pt da linha de base e o texto seguinte começa 17,35pt depois dela.
+  espacos: { antes: 11, depois: 6.6 },
+  // \needspace{10\baselineskip} (l.937): o título tem de arrastar consigo
+  // as 10 linhas seguintes, senão muda de página.
+  precisaDepois: 10,
+  fatias: (b, ctx) => [{
+    tipo: TIPO_BLOCO.SECAO, id: b.id, nome: 'Seção',
+    html: `<header class="secao"${attr(b, secao)}>`
+      + `<span class="num">${esc(ctx.numeros.get(b.id) || '')}</span>`
+      + `<span class="tit"${editavel(b, 'titulo')}>`
+      + `${comMarcas({ texto: b.dados.titulo, ctx, bloco: b, campo: 'titulo' })}</span></header>`,
+    notas: [], fatiar: null,
+  }],
+  toTeX: (b, ctx) => `\\subheading{${ctx.numeros.get(b.id) || ''}}{${paraLaTeX(b.dados.titulo || '')}}`,
+  resumo: (b, ctx) => `${ctx.numeros.get(b.id) || ''} ${b.dados.titulo}`,
+};

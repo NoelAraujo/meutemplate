@@ -1,0 +1,99 @@
+// filepath: web/src/blocks/registry/desenho.js
+import { PADRAO_CREDITO } from '../prancha.mjs';
+import { comMarcas, creditoDe, editavel, esc } from './comum.js';
+import { realcar } from './realce.js';
+
+export function legendaHTML({ bloco, ctx, rotulo, texto, campoLegenda = 'legenda', textoEditavel = true }) {
+  const credito = creditoDe(bloco);
+  const parte = credito
+    ? '<span class="travessao"> -- </span>'
+      + `<span class="credito"${editavel(bloco, 'credito')}>${comMarcas({ texto: credito, ctx, bloco, campo: 'credito' })}</span>`
+    : `<span class="travessao"> -- </span><span class="credito"${editavel(bloco, 'credito')}></span>`;
+  return `<figcaption class="legenda"><span class="rotulo">${rotulo}</span>${parte}`
+    + `<span class="texto"${textoEditavel ? editavel(bloco, campoLegenda) : ''}>${texto}</span>`
+    + '</figcaption>';
+}
+
+/**
+ * Largura do desenho, como FRAÇÃO da coluna (0 a 1).
+ *
+ * Aceita `0.8`, `80%` e `80` — número acima de 1 é porcentagem, porque é assim
+ * que o autor escreve ("80"). Vazio, zero ou lixo vale 1 (a coluna inteira).
+ *
+ * O `#4` do `\pranchacodigoAbre` é TeX livre; na prática o autor escreve
+ * `\includegraphics[width=0.8\linewidth]{...}`, porque um PNG não tem tamanho
+ * físico confiável (o navegador desenha 1 pixel = 1/96in, o LaTeX usa a
+ * resolução declarada no arquivo). Explicitar a fração resolve os dois lados.
+ */
+export function larguraDaFigura(dados) {
+  const bruto = String(dados.figuraLargura ?? '').replace('%', '').replace(',', '.').trim();
+  if (!bruto) return 1;
+  const n = Number(bruto);
+  if (!Number.isFinite(n) || n <= 0) return 1;
+  return Math.min(n > 1 ? n / 100 : n, 1);
+}
+
+/**
+ * As dimensões INTRÍNSECAS da imagem, em pixels, quando o documento as conhece.
+ *
+ * Sem elas o `<img>` só tem tamanho depois de carregar, e o `#medidor` mede a
+ * figura com 46px (a legenda) enquanto a folha desenha 613px — a paginação
+ * inteira sai errada e a última figura da página aparece cortada. Com os
+ * atributos `width`/`height`, o navegador reserva a altura certa já no primeiro
+ * desenho (é a mesma razão pela qual a boa prática manda escrevê-los no HTML).
+ */
+function medidasDaImagem(dados) {
+  const largura = Math.round(Number(dados.imagemLargura) || 0);
+  const altura = Math.round(Number(dados.imagemAltura) || 0);
+  return largura > 0 && altura > 0 ? { largura, altura } : null;
+}
+
+/** Os atributos `width`/`height` do `<img>` (vazios em documento antigo). */
+export function attrMedidas(dados) {
+  const m = medidasDaImagem(dados);
+  return m ? ` width="${m.largura}" height="${m.altura}"` : '';
+}
+
+// (novaLinhaPrancha e normalizarPrancha estão em ./prancha.mjs — ver nota
+// perto dos imports.)
+
+export const caminhoLinha = (linha, tipo, campo) => `linhas.${linha.id}.${tipo}.${campo}`;
+export const creditoLinha = (dados) => dados.credito === undefined ? PADRAO_CREDITO : String(dados.credito);
+
+/** data-* que diz ao clique QUAL célula da prancha foi escolhida — é por ele
+ *  que o inspetor sabe mostrar os campos daquela figura ou daquele código. */
+export const attrCelula = (linha, tipo) => ` data-celula-linha="${linha.id}" data-celula-tipo="${tipo}"`;
+
+/** O desenho de uma prancha, na largura que o campo pedir. */
+export const mostrarTituloDaPrancha = (dados) => dados.mostrarTitulo === undefined
+  ? !!String(dados.numero || dados.titulo || '').trim() : !!dados.mostrarTitulo;
+
+export function desenhoDaPrancha(imagem, largura, dados) {
+  return imagem
+    ? `<div class="prancha-imagem-wrap" style="width:${(largura * 100).toFixed(4)}%"><img src="${esc(imagem)}" alt=""${attrMedidas(dados || {})} onerror="this.closest('.prancha-imagem-wrap')?.classList.add('ausente')"><div class="aviso-imagem-ausente" aria-live="polite"><span class="icone-alerta">⚠</span> <span class="texto-alerta">Imagem não encontrada</span><code class="caminho-alerta">${esc(imagem)}</code></div></div>`
+    : '<div class="sem-imagem">(figura)</div>';
+}
+
+/** As linhas do campo `codigo`, com o realce da linguagem e a faixa do número.
+ *
+ * O número da linha vive numa faixa fixa de `\pranchacodexleftmargin` (13pt)
+ * com `\pranchacodenumbersep` (6pt) de respiro — ver `.codigo-escuro .ln` no
+ * artbook.css. Por isso não há espaços depois do `<span>`: quem posiciona o
+ * código é o `padding-left` do `pre`.
+ */
+export function listagemDaPrancha({ bloco, ctx, linha, numero }) {
+  const dados = linha.codigo;
+  const campo = caminhoLinha(linha, 'codigo', 'codigo');
+  const linhas = String(dados.codigo || '').replace(/\t/g, '    ').split('\n');
+  while (linhas.length && linhas[linhas.length - 1].trim() === '') linhas.pop();
+  return `<pre class="codigo-escuro"${editavel(bloco, campo)} data-placeholder="Digite o código aqui">`
+    + linhas.map((l, k) => `<span class="ln">${k + 1}</span>`
+      + (dados.linguagem ? realcar(l, dados.linguagem) : esc(l))).join('\n')
+    + '</pre>'
+    + `<div class="credito-programa">`
+    + `<span class="rotulo">${esc(numero)}</span>`
+    + `<span class="travessao"> -- </span>`
+    + `<span class="credito"${editavel(bloco, caminhoLinha(linha, 'codigo', 'creditoPrograma'))}>`
+    + `${dados.creditoPrograma ? comMarcas({ texto: dados.creditoPrograma, ctx, bloco, campo: caminhoLinha(linha, 'codigo', 'creditoPrograma') }) : ''}</span>`
+    + '</div>';
+}
