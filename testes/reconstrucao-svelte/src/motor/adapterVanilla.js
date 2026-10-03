@@ -468,6 +468,24 @@ export class MotorVanillaAdapter {
     return paginar(st.doc, blocks).numeros;
   }
 
+  /**
+   * Insere a estrutura pré-textual do TG ITA no início do documento, como o
+   * `aoInserirPretextuais` do app.js. Se já existir, só seleciona o bloco.
+   */
+  inserirPretextuais() {
+    const existente = st.doc.blocks.find((b) => b.tipo === 'pretextuais-ita');
+    if (existente) {
+      st.selecionar(existente.id);
+      this.#selecionarCallback?.(existente.id);
+      return existente.id;
+    }
+    const id = st.insertBlockAt(0, 'pretextuais-ita',
+      structuredClone(blocks['pretextuais-ita'].defaults));
+    this.renderizar();
+    this.#emitir();
+    return id;
+  }
+
   /** Desmonta o container sem matar a instância compartilhada. */
   desmontar() {
     this.#container = null;

@@ -79,6 +79,15 @@ class DocumentoStore {
     if (this.#motor) this.#motor.selecionar(id);
   }
 
+  inserirPretextuais() {
+    if (!this.#motor) return null;
+    const id = this.#motor.inserirPretextuais();
+    this.blocos = this.#motor.blocosParaUI();
+    this.blocoSelecionadoId = id;
+    this.marcarAlterado();
+    return id;
+  }
+
   reordenarBlocos(oldIndex, newIndex) {
     if (oldIndex === newIndex || oldIndex < 0 || newIndex < 0) return;
     if (oldIndex >= this.blocos.length || newIndex >= this.blocos.length) return;

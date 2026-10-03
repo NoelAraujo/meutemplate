@@ -35,8 +35,10 @@ Legenda:
 - [x] Adaptador inicializa `state.carregarDocumento({ blocks })` e chama `paginar()`
 - [x] `EditorCompleto.svelte` compõe Barra + Painel + `EditorFolhaReal` (motor real como folha principal)
 - [x] `EditorFolhaReal.svelte` monta o motor dentro de contêiner Svelte
-- [x] CSS reais carregados: `artbook.css` + `tg-ita.css` (folha) e tema Svelte da casca
-- [x] `document.documentElement.dataset.perfilDocumento` liga `tg-ita.css` ao trocar formato
+- [x] CSS reais carregados: `artbook.css` + `academico.css` + `tg-ita.css` (folha) e tema Svelte da casca
+- [x] `data-perfil-documento` + `data-composicao` fixados pelo catálogo real (`perfis/documento.mjs`)
+- [x] Estrutura `.area > .lupa > .paginas` com zoom de encaixe na largura (`--zoom`)
+- [x] Paleta mostra "Páginas pré-textuais · TG ITA" quando o perfil é tg-ita
 - [x] `docStore` delega adicionar/remover/reordenar/editar ao motor; adapter emite `change`
 - [x] Inspetor edita `state.doc` via `docStore.atualizarBloco` → `updateDados`/`setColuna`
 - [x] Seleção na folha real sincroniza com `docStore` (`aoSelecionar` do `editar.js`)

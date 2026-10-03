@@ -1,6 +1,6 @@
 <script>
   import { docStore } from '../stores/documentoStore.svelte.js';
-  import { ABA_PAINEL, PALETA_BLOCOS, TIPO_BLOCO } from '../constants.js';
+  import { ABA_PAINEL, PALETA_BLOCOS, TIPO_BLOCO, FORMATO_PAGINA } from '../constants.js';
   import { criarSortable } from '../acoes/sortable.js';
 
   const sortableLista = criarSortable({
@@ -71,6 +71,17 @@
     {:else if docStore.abaPainel === ABA_PAINEL.INSERIR}
       <div class="secao-titulo">Paleta de Blocos</div>
       <div class="paleta-grid">
+        {#if docStore.formatoPagina === FORMATO_PAGINA.TG_ITA}
+          <button
+            type="button"
+            class="paleta-card paleta-pretextual"
+            onclick={() => docStore.inserirPretextuais()}
+            title="Insere capa, folha de rosto, dedicatória, resumo e listas do modelo TG ITA"
+          >
+            <span class="icone">✦</span>
+            <span class="nome">Páginas pré-textuais · TG ITA</span>
+          </button>
+        {/if}
         {#each PALETA_BLOCOS as item}
           <button
             type="button"
@@ -340,6 +351,11 @@
     font-size: 12px;
     font-weight: 600;
     color: var(--ui-texto);
+  }
+  .paleta-pretextual {
+    grid-column: 1 / -1;
+    border-color: var(--ui-acento);
+    background: var(--ui-acento-fraco);
   }
 
   /* Inspetor */

@@ -294,20 +294,32 @@ def rodar_bateria_testes():
             page.wait_for_timeout(800)
             paginas_final = page.locator(".papel").count()
 
-            # Perfil do documento: data-perfil-documento liga os CSS reais (tg-ita.css)
+            # Perfil do documento: data-perfil-documento + data-composicao ligam os CSS reais
             page.evaluate("() => window.__testeSvelte.docStore.trocarFormato('tg-ita')")
-            page.wait_for_timeout(400)
+            page.wait_for_timeout(500)
             perfil = page.evaluate("() => document.documentElement.dataset.perfilDocumento")
+            composicao = page.evaluate("() => document.documentElement.dataset.composicao")
             fonte_tgita = page.evaluate("""() => {
               const p = document.querySelector('.coluna-texto .par');
               return p ? getComputedStyle(p).fontFamily : '';
             }""")
+
+            # Páginas pré-textuais do TG ITA (capa, folha de rosto, resumo...)
+            id_pretextual = page.evaluate("() => window.__testeSvelte.docStore.inserirPretextuais()")
+            page.wait_for_timeout(800)
+            qtd_pretextual = page.locator(".papel-pretextual").count()
+
+            # Limpa o bloco pré-textual e volta ao perfil padrão
+            if id_pretextual:
+                page.evaluate(f"() => window.__testeSvelte.docStore.removerBloco('{id_pretextual}')")
+                page.wait_for_timeout(400)
             page.evaluate("() => window.__testeSvelte.docStore.trocarFormato('artbook')")
             page.wait_for_timeout(400)
             perfil_artbook = page.evaluate("() => document.documentElement.dataset.perfilDocumento")
-            print(f"      perfil tg-ita: {perfil}, fonte .par: {fonte_tgita[:40]}, volta: {perfil_artbook}")
+            print(f"      perfil tg-ita: {perfil}/{composicao}, fonte .par: {fonte_tgita[:40]}, pretextuais: {qtd_pretextual}, volta: {perfil_artbook}")
             passou = (paginas_inicial >= 1 and paginas_final > paginas_inicial
-                      and perfil == 'tg-ita' and perfil_artbook == 'artbook')
+                      and perfil == 'tg-ita' and composicao == 'uma-coluna'
+                      and qtd_pretextual >= 1 and perfil_artbook == 'artbook')
         except Exception as e:
             print(f"   ❌ Falha: {e}")
             screenshot_em_falha(page, "cenario7")
