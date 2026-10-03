@@ -60,6 +60,7 @@ import { agruparPorPagina, idParaPaginas } from './paginas-dos-blocos.mjs';
 export function criarListasDeBlocos({
   elLista, elListaRefs, numeros, paginas, referenciasCitadas, celulaAtual, redesenhar,
   previsualizarDocumento, destacar, irParaPagina, selecionarCelula,
+  aoMudarEstrutura = () => {},
 }) {
   // Um arrasto termina com um clique; sem esta trava o bloco seria selecionado
   // logo depois de solto, e o clique poderia cair num botão da linha.
@@ -227,6 +228,7 @@ export function criarListasDeBlocos({
       if (act === 'up' || act === 'down') st.moverLinha(filha.dataset.linha, act === 'up' ? -1 : 1);
       if (act === 'del') st.tirarLinha(filha.dataset.linha);
       if (act === 'out') tirarDaPrancha(dona, filha.dataset.linha);
+      if (act === 'up' || act === 'down' || act === 'del' || act === 'out') aoMudarEstrutura();
       redesenhar({ inspetor: true });
       return;
     }
@@ -245,6 +247,7 @@ export function criarListasDeBlocos({
     if (act === 'down') st.moveBlock(id, +1);
     if (act === 'dup')  st.duplicateBlock(id);
     if (act === 'del')  st.removeBlock(id);
+    if (act === 'up' || act === 'down' || act === 'dup' || act === 'del') aoMudarEstrutura();
     redesenhar({ inspetor: true });
     // mover/duplicar: mostra onde foi parar
     if (act !== 'del') destacar(st.selecao);
@@ -385,6 +388,7 @@ export function criarListasDeBlocos({
         // Sortable ainda trabalha (save, limpeza) depois do `end`.
         queueMicrotask(() => {
           const resultado = aplicarArvore();
+          aoMudarEstrutura();
           // Soltar numa prancha abre o painel da célula que chegou; soltar uma
           // célula no fluxo deixa o bloco novo selecionado.
           if (resultado.celula) selecionarCelula(resultado.celula.id, resultado.celula.linha, resultado.celula.tipo);
