@@ -45,32 +45,12 @@ gestão robusta de imagens por projeto, navegação ágil e interface limpa.
 
 ## 🧭 Frente 2: Barra Superior & Menus Dropdown
 
-- [x] **2.1 Menu Dropdown «Exportar & Saídas»:**
-  - [x] Agrupar em um único menu suspenso:
-    - 📦 *Exportar Pacote LaTeX (.zip)*
-    - 📄 *Baixar .tex*
-    - 📚 *Baixar .bib*
-    - 🖨️ *Imprimir / PDF*
-  - [x] Separador de ações secundárias:
-    - 🧪 *Carregar Aula Exemplo*
-    - 🗑️ *Limpar Documento*
-- [x] **2.2 Menu Dropdown «Exibição / Ajustes»:**
-  - [x] Agrupar em menu popover:
-    - 🌙 *Tema:* Editorial Claro / Bancada Escura
-    - 📖 *Modo Revista:* Espelhar colunas nas páginas pares
-    - 🔤 *Texto Literal:* Preservar quebras exatas vs. parágrafos LaTeX
-- [x] **2.3 Barra Principal Enxuta e Prioritária:**
-  - [x] Deixar visíveis na barra somente:
-    - Identidade: `artbook · editor`
-    - Chip do Projeto (nome + status de salvamento + revisão)
-    - Botão primário **Salvar** (`Ctrl+S`)
-    - Botão dropdown **Exportar**
-    - Botão dropdown **Exibição**
-    - Controles de zoom compactados (`−`, `%`, `+`, dropdown **Encaixe** com
-      *largura* e *página inteira*)
-- [x] **2.4 Acessibilidade e Teclado:**
-  - [x] Fechar menus com tecla `Esc` ou clique fora.
-  - [x] Foco e navegação com setas do teclado.
+- [x] **2.1 Arquivo:** abrir projetos, exportar pacote LaTeX, baixar `.tex`/`.bib` e imprimir/PDF.
+- [x] **2.2 Documento:** escolher formato Artbook/TG ITA, texto literal, aula exemplo e limpar documento.
+- [x] **2.3 Exibição:** zoom e encaixe, tema escuro, páginas lado a lado e empilhar pré-textuais.
+- [x] **2.4 Colaboração:** criar sala/copiar convite, compartilhar figura e sair; indicador de conexão no gatilho.
+- [x] **2.5 Barra Principal:** identidade, quatro menus, projeto e botão Salvar; duas linhas em janelas menores.
+- [x] **2.6 Acessibilidade:** setas, Home/End, Tab e Esc; foco respeitado ao abrir modais; itens ocultos/desabilitados ignorados.
 
 ---
 
