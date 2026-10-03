@@ -799,10 +799,14 @@ A citação é escrita no texto **como no LaTeX** — o comando fica na marcaç�
 | `\cite{a,b}` | (SILVA, 2020; SOUZA, 2019) | igual |
 | `\cite{naoexiste}` | (naoexiste?) | igual — chave errada fica visível, como o `?` do BibTeX |
 
-A entrada mora no bloco **Referência (ABNT)** (paleta), com os campos que a
-NBR 6023 pede: chave, autores, título, ano e o resto (local, editora, páginas).
-Ela não é desenhada no meio do texto: vira a página **Referências** no fim do
-livro, com as entradas em ordem alfabética de sobrenome e o ano desambiguado
+A entrada mora no bloco **Referência (ABNT)** (paleta): cole uma entrada BibTeX
+completa em um único campo. O editor reconhece a chave para o `\cite{...}` e
+extrai autoria, título, ano e dados editoriais para a referência na folha. O
+`.bib` preserva os campos da entrada original, como periódico, páginas e DOI.
+Referências antigas continuam editáveis: o painel monta uma entrada BibTeX a
+partir dos campos já salvos.
+Essa entrada não é desenhada no meio do texto: vira a página **Referências** no
+fim do livro, com as entradas em ordem alfabética de sobrenome e o ano desambiguado
 (`2020a`, `2020b`) quando o mesmo autor tem duas obras no mesmo ano.
 
 **Só entram na lista as obras citadas** — é o comportamento do BibTeX e do

@@ -136,6 +136,17 @@ test('gerarBib traz o cabeçalho de instruções e só as citadas', () => {
   assert.ok(!bib.includes('silva2020'), 'referência não citada não entra no .bib');
 });
 
+test('gerarBib preserva a entrada BibTeX colada para uma referência citada', () => {
+  const entrada = '@article{paralelo2024,\n  author = {Ana Souza},\n  title = {Execução paralela},\n  year = {2024},\n  journal = {Revista HPC},\n  doi = {10.1234/exemplo}\n}';
+  const d = doc([
+    b('r1', 'referencia', { chave: 'paralelo2024', autor: 'Souza, Ana', titulo: 'Execução paralela', ano: '2024', detalhes: 'Revista HPC', bibtex: entrada }),
+    b('t1', 'paragrafo', { texto: 'Veja \\cite{paralelo2024}.' }),
+  ]);
+  const bib = gerarBib(d);
+  assert.ok(bib.includes(entrada));
+  assert.ok(bib.includes('doi = {10.1234/exemplo}'));
+});
+
 // --- pranchas ----------------------------------------------------------------
 
 test('prancha descarrega a fila do .cls (senão a prancha isolada não sai)', () => {

@@ -22,6 +22,8 @@
 // resultado final é o `abntex2cite`.
 // ============================================================================
 
+import { analisarBibTeX } from './bibtex.mjs';
+
 /** `\cite{a,b}` e `\citeonline{a}` — uma verdade só para parser e varredura. */
 export const RE_CITACAO = /\\(citeonline|cite)\{([^}]*)\}/;
 
@@ -204,6 +206,8 @@ export function bibtexDe(refs) {
     '',
   ].join('\n');
   const entradas = refs.map((r) => {
+    const original = String(r.bibtex ?? '').trim();
+    if (original && analisarBibTeX(original)) return original;
     const campos = [
       ['author', bib(r.autor)],
       ['title', bib(r.titulo)],

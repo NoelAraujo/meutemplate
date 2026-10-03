@@ -25,6 +25,7 @@
 // ============================================================================
 
 import * as st from '../state.js';
+import { analisarBibTeX, bibTeXLegado, dadosDaEntradaBibTeX } from '../bibtex.mjs';
 import { blocks } from '../blocks/registry.js';
 import { MODELOS, capacidadeDoModelo, gradeDoModelo, linhasComFigura, modeloAceitaRecorte, modeloPorId } from '../blocks/prancha.mjs';
 import { COLUNA, DATA_ATTR, TIPO_BLOCO, TIPO_CAMPO, TIPO_LINHA_PRANCHA } from '../constants.js';
@@ -394,9 +395,12 @@ export function criarInspetor({
       html += htmlEstatisticas(calcularEstatisticasTexto(b.dados.texto));
     }
     if (b.tipo === TIPO_BLOCO.REFERENCIA) {
-      html += '<div class="ajuda" style="margin-bottom:8px">A entrada só aparece na página de '
-        + 'Referências se alguém a citar no texto com <code>\\cite{' + esc(b.dados.chave || 'chave')
-        + '}</code>.</div>';
+      const bibtex = String(b.dados.bibtex || '').trim() || bibTeXLegado(b.dados);
+      const entrada = analisarBibTeX(bibtex);
+      const chave = entrada?.chave || b.dados.chave || 'chave';
+      html += '<div class="ajuda" style="margin-bottom:8px">A chave reconhecida é '
+        + `<span data-bibtex-resumo><code>\\cite{${esc(chave)}}</code></span>. `
+        + 'A referência só aparece na lista quando é citada no texto.</div>';
     }
     if (b.tipo === TIPO_BLOCO.PRANCHA) html += avisoDoModeloDaPrancha(b);
     // Itens na ordem em que devem aparecer DENTRO da seção; o agrupador só
@@ -412,11 +416,14 @@ export function criarInspetor({
       // O campo `figura` é o único COMPOSTO (dois `<select>` e dois botões, com
       // estado de carregamento): não cabe no `campoHTML`, que desenha um
       // controle por vez.
+      const valor = b.tipo === TIPO_BLOCO.REFERENCIA && f.key === 'bibtex'
+        ? (String(b.dados.bibtex || '').trim() || bibTeXLegado(b.dados))
+        : (b.dados[f.key] ?? '');
       itens.push({
         chave: f.key,
         html: f.tipo === TIPO_CAMPO.FIGURA
           ? caixaDaFigura(b)
-          : campoHTML(f, b.dados[f.key] ?? ''),
+          : campoHTML(f, valor),
       });
     }
 
@@ -456,7 +463,19 @@ export function criarInspetor({
     const b = st.blocoPorId(st.selecao);
     if (!b) return;
     if (campo.type === 'checkbox') st.checkpoint();
-    st.updateDados(b.id, campo.dataset.key, campo.type === 'checkbox' ? campo.checked : campo.value);
+    const valor = campo.type === 'checkbox' ? campo.checked : campo.value;
+    st.updateDados(b.id, campo.dataset.key, valor);
+    if (b.tipo === TIPO_BLOCO.REFERENCIA && campo.dataset.key === 'bibtex') {
+      const entrada = analisarBibTeX(campo.value);
+      const resumo = elInspetor.querySelector('[data-bibtex-resumo]');
+      if (entrada) {
+        const dados = dadosDaEntradaBibTeX(entrada);
+        for (const [chave, reconhecido] of Object.entries(dados)) st.updateDados(b.id, chave, reconhecido);
+        if (resumo) resumo.innerHTML = `<code>\\cite{${esc(entrada.chave)}}</code> · ${esc(entrada.tipo)}`;
+      } else if (resumo) {
+        resumo.textContent = 'BibTeX incompleto ou inválido';
+      }
+    }
     agendar();
   }
 

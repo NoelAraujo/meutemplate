@@ -1426,13 +1426,12 @@ export const blocks = {
     categoria: 'referencia',
     label: 'Referência (ABNT)',
     fields: [
-      { key: 'chave', label: 'Chave', tipo: TIPO_CAMPO.TEXTO, dica: 'usada no \\cite{chave} — ex.: silva2020' },
-      { key: 'autor', label: 'Autor(es)', tipo: TIPO_CAMPO.TEXTO, dica: 'SOBRENOME, Nome; outro autor depois de ;' },
-      { key: 'titulo', label: 'Título', tipo: TIPO_CAMPO.TEXTO },
-      { key: 'ano', label: 'Ano', tipo: TIPO_CAMPO.TEXTO },
-      { key: 'detalhes', label: 'Local, editora, páginas, URL…', tipo: TIPO_CAMPO.AREA },
+      { key: 'bibtex', label: 'Entrada BibTeX', tipo: TIPO_CAMPO.AREA,
+        dica: 'Cole a entrada completa. A chave, autoria, título, ano e dados editoriais são reconhecidos automaticamente.' },
     ],
     defaults: {
+      bibtex: '@book{chave2026,\n  author    = {SOBRENOME, Nome},\n  title     = {Título da obra},\n  year      = {2026},\n  address   = {Local},\n  publisher = {Editora}\n}',
+      // Campos derivados mantêm projetos e citações antigas compatíveis.
       chave: 'chave2026',
       autor: 'SOBRENOME, Nome',
       titulo: 'Título da obra',
