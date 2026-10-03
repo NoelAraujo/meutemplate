@@ -308,6 +308,7 @@ export function criarCanalFiguras({ doc, sala, urlSinalizacao, aoAtualizar = () 
 
     return {
         referencias: refs,
+        conexoes: () => [...peers.values()].filter(({ dc }) => dc?.readyState === 'open').length,
         async publicarFigura(arquivo) {
             if (!(arquivo instanceof Blob) || arquivo.size > MAX_BYTES) throw new Error(`Escolha um arquivo de até ${MAX_BYTES} bytes`);
             diagnostico('publicacao-iniciada', { nome: arquivo.name || 'figura', bytes: arquivo.size, heapUsadoBytes: performance.memory?.usedJSHeapSize ?? null });

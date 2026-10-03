@@ -569,9 +569,10 @@ em repouso".
    repaginação a cada alteração remota agrava em docs grandes.
 
 **Limite escolhido pelo usuário:** no máximo **10 participantes simultâneos por
-sala**. O ensaio abaixo cobre esse tamanho. Esse limite ainda não é imposto pelo
-app: `maxConns` limita quantos pares cada navegador conecta, não quantas pessoas
-entram na sala; um bloqueio real requer admissão no sinalizador.
+sala**. O ensaio abaixo cobre esse tamanho. O sinalizador aplica esse teto por
+inscrição no tópico (uma sessão/aba conta como participante), recusa novas
+inscrições e libera a vaga quando uma conexão sai. Isso não equivale a limitar
+identidades autenticadas, que ainda não existem no protótipo.
 
 ### Ferramentas e saídas possíveis
 
@@ -669,15 +670,16 @@ fator. Mesmo assim, o volume final é aceitável para o usuário e não será
 otimizado agora. Os relatórios por usuário estão em
 `testes/cola-usuarios-banda-{2,5,10}-65536.json`.
 
-**Limite encontrado para documentos grandes:** com dois usuários, o estado
-inicial de 65.536 caracteres sincronizou. Com 262.144 caracteres, o update
-codificado gerou uma mensagem de 262.169 B. O Chromium reportou
-`maxMessageSize = 262.144`; `RTCDataChannel.send()` rejeitou a mensagem por
-exceder o limite, e o segundo usuário ficou com texto vazio. O ensaio detecta a
-falha imediatamente e guarda a medição em
-`testes/cola-usuarios-banda-limite-mensagem.json`. Antes de usar documentos
-desse tamanho, o transporte precisa dividir updates grandes em partes e
-remontá-los antes de `Y.applyUpdate`.
+**Limite de mensagem resolvido localmente:** o primeiro ensaio registrou que
+262.144 caracteres geravam um update de 262.169 B, acima do
+`maxMessageSize = 262.144` do Chromium. O transporte agora divide mensagens
+Yjs acima de 60 KiB e as remonta antes de `Y.applyUpdate`. Repeti a carga com
+262.144 caracteres e com 1.048.576 caracteres: ambos convergiram, incluindo
+20 edições por usuário, sem erros de navegador. Falhas de envio ou remontagem
+emitem avisos estruturados `[y-webrtc-fragment]` no console. Os relatórios novos estão em
+`testes/cola-usuarios-banda-fragmentacao-262144.json` e
+`testes/cola-usuarios-banda-fragmentacao-1048576.json`; o relatório histórico da falha fica preservado em
+`testes/cola-usuarios-banda-limite-mensagem.json`.
 
 Regras de bolso iniciais (ajustar com os dados medidos, não fixar de antemão):
 
@@ -1435,19 +1437,15 @@ sozinho.
 
 Objetivo: um bloco Parágrafo real editável pelos dois, sem depredar a folha.
 
-**Progresso em 2026-10-03:** a fatia de texto de parágrafo já está ligada ao
-editor real. O caso 9 de `testes/cola-navegador.py` abriu dois apps em contexts
-isolados e cobriu edição simultânea, caret durante update remoto, composição
-simulada, undo/redo, snapshot local antigo, saída/reabertura e bloqueio do
-autosave do servidor. A bateria completa passou **9/9** e
-`PORT=8767 ./testes/check.sh` terminou com `OK: todas as verificações passaram`.
-Depois ampliei o caso 9 para incluir parágrafo fatiado, seleção não colapsada,
-hash da paginação e stress por quantidade de edições. O stress registra cada
-operação e para no primeiro erro, sem esperar minutos. As teclas mortas XKB
-headful já foram exercitadas; edição estrutural e integração com engine IBus
-externo continuam pendentes. O caso 9 preserva eventos de erro/console e cada
-edição instrumentada em `testes/logs/diagnostico-local.jsonl` (append-only,
-ignorado pelo Git enquanto investigamos).
+**Progresso em 2026-10-03:** o caso 9 de `testes/cola-navegador.py` cobre dois
+editores reais em contexts isolados: edição simultânea, caret, seleção,
+composição, undo/redo, persistência, saída e autosave. O stress de 256 edições
+passou. O teste XKB headful passou; tentei também o engine IBus m17n instalado,
+mas o XTest não produziu eventos de teclado/composição no Chromium neste
+ambiente, registrado em `testes/logs/diagnostico-local.jsonl`. Os casos 12 e 13
+testam o teto de participantes e a figura pela UI real, inclusive recarga.
+Testes focados de Node passaram **44/44**. Os harnesses registram erros e
+diagnósticos append-only; `check.sh` não foi executado nesta rodada.
 
 **Pré-requisitos (portões do bloco)**
 
@@ -1488,11 +1486,10 @@ ignorado pelo Git enquanto investigamos).
       durante a composição e ambos os peers convergem para `á`/`ã`. É input
       injetado no servidor gráfico e processado por XKB, não Playwright
       `Keyboard`, teclado físico nem teste de método IBus externo.
-- [ ] IME externo: falta validar um engine IBus real neste ambiente gráfico.
-      O headful/XKB já foi validado em rodada anterior, e o caso 9 agora injeta
-      eventos de composição simulados: uma edição remota dentro da seleção é
-      substituída pela composição local (política local-wins), com convergência
-      nos dois peers. Isso testa o merge do editor, não o engine IBus físico.
+- [ ] IME externo: XKB e composição simulada passaram, mas o teste com IBus
+      m17n não gerou eventos no DOM do Chromium (sem `keydown`/`composition*`),
+      apesar de o engine estar ativo e a página focada. É uma limitação deste
+      ambiente gráfico; o diagnóstico está em `testes/logs/diagnostico-local.jsonl`.
 - [x] Sem eco: após o update remoto, o contador de operações locais de B fica
       estável após a janela de composição; não há ciclo de update ocioso.
 - [x] Desfazer local **depois** de edição remota não apaga o que o par escreveu.
@@ -1535,12 +1532,14 @@ ignorado pelo Git enquanto investigamos).
 
 Objetivo: a figura sai de um PC e chega ao outro sem passar por servidor.
 
-**Protótipo isolado em 2026-10-03 (testado em loopback; sem teste de campo):**
+**Integração local em 2026-10-03 (testada em loopback; sem teste de campo):**
 `src/cola/figuras.js` anuncia referência pequena no `Y.Map` `figuras`, guarda
 os bytes no IndexedDB `artbook-midia` e transfere por um `RTCDataChannel`
-dedicado, em partes de 48 KiB. `testes/cola-figuras.html` é a página para dois
-navegadores; não altera o editor nem o harness do Bloco 2. A sinalização reutiliza
-o servidor WebSocket existente, num tópico separado, e só encaminha SDP/ICE;
+dedicado, em partes de 48 KiB. `testes/cola-figuras.html` continua disponível
+como laboratório. A UI do editor também já permite anexar figura colaborativa:
+compacta em q40, grava a referência no Y.Doc e resolve a cópia local de Blob
+sem mudar o documento persistido. A sinalização reutiliza o servidor WebSocket
+existente, num tópico separado, e só encaminha SDP/ICE;
 os bytes são enviados pelo canal WebRTC. O limite foi reduzido de 40 MiB para
 16 MiB após medir o Chromium: com 40 MiB, o heap JavaScript chegou a 88.946.877
 bytes e a estimativa conservadora do pico transitório foi 120 MiB; em duas
@@ -1577,9 +1576,10 @@ adiado por decisão do usuário.
 
 **Pré-requisitos (portões do bloco)**
 
-- [ ] Bloco 2 aceito: os cenários do harness passaram localmente, inclusive
-      conflito IME/seleção simulado; falta fechar a validação com IBus real e a
-      aceitação formal do bloco 1.
+- [x] Bloco 2 passou localmente: os cenários do harness passaram, inclusive
+      conflito IME/seleção simulado. O engine IBus real segue pendente por
+      limitação de injeção de teclado neste ambiente; isso não invalida XKB nem
+      a composição simulada, mas requer validação quando houver entrada IBus.
 - [x] Canal de transferência decidido: implementação própria sobre
       `RTCDataChannel` dedicado.
 - [x] Limite de memória do receptor definido para este protótipo: 16 MiB por
@@ -1632,11 +1632,12 @@ adiado por decisão do usuário.
 
 **Aceite do bloco**
 
-- [x] Prova local do protótipo: a figura chegou ao segundo BrowserContext,
-      sobreviveu à recarga via IndexedDB e não gerou upload HTTP. Reexecutado em
-      `python3 testes/cola-figuras-navegador.py` em 2026-10-03. Esta página de
-      prova ainda é separada da UI normal do editor; integração e teste físico
-      continuam fora deste aceite local.
+- [x] Integração local no editor: `python3 testes/cola-navegador.py
+      --somente-figuras-editor` compactou via UI, transferiu aos pares, renderizou
+      Blob local nos dois editores, reabriu do IndexedDB depois de recarga e não
+      enviou bytes a `/api/imagens`. O laboratório isolado também continua
+      passando em `python3 testes/cola-figuras-navegador.py`. Só o teste físico
+      entre dispositivos/redes permanece para o campo.
 
 ### 4. Verificação e relatório
 
@@ -1694,20 +1695,25 @@ Objetivo: transformar o que funcionou em números e limites declarados.
 - [x] ICE local: 2/20/90 pares ativos, todos com candidatos `host`; RTT p50
       entre 0,5 e 1 ms. TURN e bytes relayados não existem neste teste porque
       `iceServers` está vazio; medição de TURN depende do teste de campo.
-- [x] Probe local do núcleo Yjs/IndexedDB criado em
-      `testes/metricas-memoria-cola.py`: 1.000 insert/delete, estado codificado
-      +17.681 B, updates IndexedDB +32.038 B, 1.000 structs; heap do renderer
-      registrado antes/depois (é uma proxy do browser inteiro, não memória
-      isolada do Y.Doc). Executar com `python3 testes/metricas-memoria-cola.py
-      --edicoes 1000`; falta repetir sobre o app completo e sob carga longa.
+- [x] Memória medida no núcleo e no editor real: o probe
+      `testes/metricas-memoria-cola.py --edicoes 1000` registrou +17.681 B no
+      update Yjs e +32.038 B no IndexedDB. No editor, dois Chromium aplicaram
+      1.000 edições colaborativas; p50/p95 de convergência 24,9/40,2 ms,
+      update Yjs +22.383 B, IndexedDB +32.870 B, 1.000 structs e heap do
+      renderer +34.639.675 B. Esse heap é uma proxy do renderer inteiro, não
+      memória isolada do Y.Doc. Log append-only em
+      `testes/logs/diagnostico-local.jsonl`; cargas prolongadas acima de 1.000
+      edições continuam sem medição.
 - [x] Bytes e mensagens/s de sinalização medidos no mesmo ensaio; ver os
       contadores e taxas agregadas nos relatórios `cola-usuarios-banda-*.json`.
 - [x] Comparação local: 10 participantes formaram os 45 enlaces da malha e
       chegaram a p95 de 51 ms para aplicar edições sintéticas. O tráfego total
       medido foi 12,375 MB na carga de 64 KiB + burst IA; o usuário considerou
       esse volume aceitável. Mantemos mesh e o teto planejado de 10 no protótipo.
-      O aplicativo ainda não aplica um limite de admissão de 10; `maxConns`
-      limita enlaces de cada cliente e não impede uma 11ª entrada.
+      O sinalizador agora rejeita a 11ª inscrição por tópico; o caso 12 abre 11
+      contexts Chromium e confirma que os dez primeiros editam e o 11º fica
+      somente leitura, com aviso visível. A unidade do teto é inscrição/sessão
+      no tópico, não identidade autenticada de pessoa.
 
 **Prova negativa e relatório**
 
@@ -1722,17 +1728,16 @@ Objetivo: transformar o que funcionou em números e limites declarados.
       aplicação, repouso, gestão de chaves) e sob qual modelo de ameaças isso é
       aceitável. Ver "A senha da sala" e "Criptografia em trânsito e em
       repouso"; o protótipo ainda não cifra o documento de ponta a ponta.
-- [x] Esforço e lacunas listados: a colaboração está integrada para Parágrafo
-      e ordem/quantidade de blocos, mas os campos ricos dos outros tipos ainda
-      precisam de binders próprios. Figuras têm transferência em página
-      experimental separada. Produto ainda requer presença/identidades,
+- [x] Esforço e lacunas listados: a colaboração está integrada para Parágrafo,
+      ordem/quantidade de blocos e figuras; os campos ricos dos demais tipos
+      ainda precisam de binders próprios. Produto ainda requer presença/identidades,
       autenticação, chave de sala, recuperação/backup e teste de campo. Estimativa
       de integração dos campos restantes: 1–2 semanas de implementação e testes
       locais, a validar após inventário dos blocos; segurança e infraestrutura
       ficam fora dessa estimativa.
-- [x] Veredito local: manter a malha para até 10 usuários no protótipo; o
-      volume observado é aceitável para o usuário. A escolha não cobre WAN/TURN
-      e o limite de 10 ainda não é imposto pelo app.
+- [x] Veredito local: manter a malha para até 10 sessões no protótipo; o
+      volume observado é aceitável para o usuário. A escolha não cobre WAN/TURN;
+      a admissão local aplica o teto no servidor de sinalização.
 
 ### 5. Opcional — chamada de voz na sala (só após o Marco B)
 
@@ -1767,9 +1772,11 @@ pelo teste automatizado de dois `Y.Doc` no Node.
 
 - [x] Portão 0 passou: `y-webrtc`/`simple-peer` funcionam no Chromium atual; a
       prova headless/headful e sem flags está registrada nos resultados locais.
-- [x] Bloco 1 aceito localmente, com os casos 1–11 do harness; sem repetir
+- [x] Bloco 1 aceito localmente, com os casos 1–13 do harness; sem repetir
       `check.sh` nesta rodada, conforme a preferência por testes focados.
-- [ ] Bloco 2 aceito: Parágrafo real sem perda, sem eco e sem undo destrutivo.
+- [x] Bloco 2 aceito localmente: Parágrafo real sem perda, sem eco e sem undo
+      destrutivo em dois contexts. O teste de IBus externo não gerou eventos
+      neste ambiente; validação com entrada IBus física continua pendente.
 - [x] Veredito local: Yjs serve para a edição colaborativa de Parágrafo e para
       a ordem/quantidade de blocos no formato 2; isso foi provado com dois
       editores, reconexão, edição concorrente e persistência local. A avaliação
@@ -1781,27 +1788,27 @@ Uma figura criada em um PC aparece no outro por transferência sob demanda e
 continua disponível após recarregar. O servidor de sinalização não persiste
 documento nem imagem.
 
-- [ ] Bloco 3 aceito no campo: as provas locais do protótipo isolado passaram,
-      mas o editor real ainda não usa o canal de figuras e o usuário adiou teste
-      entre dispositivos/redes. Não confundir a prova local da página de
-      laboratório com integração do produto.
+- [x] Bloco 3 aceito localmente: a UI real do editor envia figura q40 por P2P,
+      ambos editores renderizam e a recarga recupera a cópia IndexedDB. O teste
+      físico entre dispositivos/redes foi adiado pelo usuário e permanece como
+      validação de campo.
 - [x] Prova local: nenhum endpoint recebeu o documento ou bytes da figura; ver
       casos 9 do editor e `testes/cola-figuras-navegador.py`.
 - [x] Decisão do pacote de exportação aplicada: ZIP parcial, com lacuna de figura
       informada em `X-Artbook-Faltando`; ver `testes/cola-figuras-exportacao.py`.
-- [x] Falha local acima de 256 KiB registrada em
-      `testes/cola-usuarios-banda-limite-mensagem.json`; não expandir o tamanho
-      de documentos sincronizados até implementar fragmentação/reassemblagem.
+- [x] Fragmentação/reassemblagem de updates maiores que 60 KiB implementada e
+      testada com 256 KiB e 1 MiB, mais edições concorrentes; relatório da falha
+      anterior preservado em `testes/cola-usuarios-banda-limite-mensagem.json`.
 
 **Marco C — números na mesa** (bloco 4)
 
-- [ ] Métricas locais instrumentadas e anotadas; p50/p95, join, bytes/s, ICE
-      host e IndexedDB estão medidos. TURN e tráfego relayado aguardam rede real.
-- [x] Limite planejado de 10 usuários registrado e comparado com a malha local;
-      aplicação ainda não rejeita uma 11ª entrada.
+- [x] Métricas locais instrumentadas e anotadas; p50/p95, join, bytes/s, ICE
+      host e IndexedDB foram medidos. TURN e tráfego relayado aguardam rede real.
+- [x] Limite de 10 inscrições por tópico aplicado no servidor; o caso 12
+      confirmou a recusa visível do 11º contexto e a liberação de vaga.
 - [x] Decisão local: manter mesh até 10 no protótipo; decidir relay após campo.
 - [x] Relatório local de criptografia, limites, resultados e esforço incluído
-      nesta seção; permanecem ressalvas de IBus, limite de mensagem e campo.
+      nesta seção; permanecem ressalvas de IBus, memória prolongada e campo.
 
 **Marco D — voz (opcional, bloco 5)**
 

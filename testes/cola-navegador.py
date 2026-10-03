@@ -188,6 +188,8 @@ class H(SimpleHTTPRequestHandler):
     def guess_type(self, path):
         if path.endswith('.mjs'):
             return 'text/javascript'
+        if path.endswith('.wasm'):
+            return 'application/wasm'
         return super().guess_type(path)
 
 
@@ -679,6 +681,164 @@ def caso_10_copia_local_ausente(browser, porta_serv: int, sig_url: str,
         contexto_convidado.close()
 
 
+def caso_12_limite_participantes(browser, porta_serv: int, sig_url: str,
+                                  timeout: float) -> tuple[bool, str]:
+    """O 11º contexto é recusado pelo sinalizador e recebe aviso legível."""
+    url_app = f'http://127.0.0.1:{porta_serv}/app.html'
+    snapshot = json.dumps({
+        'blocks': [{ 'id': 'limite-conteudo', 'tipo': 'paragrafo',
+                     'dados': { 'texto': 'TESTE-LIMITE-DE-PARTICIPANTES' } }],
+        'literal': False, 'nocite': False,
+    })
+    contextos = []
+    paginas = []
+    erros: list[str] = []
+    try:
+        for indice in range(11):
+            contexto = browser.new_context()
+            contexto.add_init_script(
+                "localStorage.setItem('artbook-doc-v2', " + json.dumps(snapshot) + ");")
+            pagina = contexto.new_page()
+            pagina.on('pageerror', lambda erro, i=indice: erros.append(f'peer {i + 1}: {erro}'))
+            contextos.append(contexto)
+            paginas.append(pagina)
+
+        host = paginas[0]
+        host.goto(url_app, wait_until='domcontentloaded')
+        host.wait_for_function('() => !!window.__artbookCollab', timeout=30000)
+        criada = host.evaluate('url => window.__artbookCollab.criarSala(url)', sig_url)
+        if not esperar_expr(host, '() => window.__artbookCollab.estado().editavel', timeout):
+            return False, 'host não iniciou a sala colaborativa'
+
+        for indice, pagina in enumerate(paginas[1:], start=2):
+            pagina.goto(criada['link'], wait_until='domcontentloaded')
+            pagina.wait_for_function('() => !!window.__artbookCollab', timeout=30000)
+            if indice <= 10:
+                if not esperar_expr(pagina, '() => window.__artbookCollab.estado().editavel', timeout):
+                    diag = pagina.evaluate("() => ({estado: window.__artbookCollab.estado(), badge: document.querySelector('#status-colaboracao')?.textContent})")
+                    registrar_log('limite-participantes', 'peer-aceito-nao-sincronizou', indice=indice,
+                                  diagnostico=diag, erros=erros)
+                    return False, f'participante {indice}/10 não entrou: {diag!r}'
+                registrar_log('limite-participantes', 'peer-aceito', indice=indice,
+                              pares=pagina.evaluate('() => window.__artbookCollab.estado().pares'))
+            else:
+                pred = "() => { const e = document.querySelector('#status-colaboracao'); return !!e && !e.hidden && e.dataset.estado === 'erro' && e.textContent.includes('limite 10'); }"
+                if not esperar_expr(pagina, pred, min(timeout, 8)):
+                    diag = pagina.evaluate("() => ({estado: window.__artbookCollab.estado(), badge: document.querySelector('#status-colaboracao')?.textContent, title: document.querySelector('#status-colaboracao')?.title})")
+                    registrar_log('limite-participantes', '11o-sem-recusa-visivel', diagnostico=diag,
+                                  erros=erros)
+                    return False, f'11º participante não recebeu a recusa legível: {diag!r}'
+                if pagina.evaluate('() => window.__artbookCollab.estado().editavel'):
+                    return False, '11º participante foi liberado para edição'
+                registrar_log('limite-participantes', '11o-recusado',
+                              badge=pagina.locator('#status-colaboracao').inner_text(),
+                              title=pagina.locator('#status-colaboracao').get_attribute('title'))
+        return True, '10 contextos entraram; o 11º ficou somente leitura e viu o limite explícito.'
+    except Exception as erro:
+        registrar_log('limite-participantes', 'falha', erro=str(erro), erros=erros,
+                      paginas=[p.url for p in paginas])
+        return False, f'{erro}; erros={erros!r}'
+    finally:
+        for contexto in contextos:
+            contexto.close()
+
+
+def caso_13_figuras_no_editor(browser, porta_serv: int, sig_url: str,
+                              timeout: float) -> tuple[bool, str]:
+    """Publica q40 pela UI do editor e confere renderização P2P nos dois peers."""
+    import struct
+    import zlib
+
+    def bloco_png(tipo: bytes, dados: bytes) -> bytes:
+        corpo = tipo + dados
+        return struct.pack('>I', len(dados)) + corpo + struct.pack('>I', zlib.crc32(corpo) & 0xffffffff)
+
+    largura, altura = 64, 48
+    linha = b'\x00' + bytes((220, 30, 30)) * (largura // 2) + bytes((30, 60, 220)) * (largura // 2)
+    png = (b'\x89PNG\r\n\x1a\n'
+           + bloco_png(b'IHDR', struct.pack('>IIBBBBB', largura, altura, 8, 2, 0, 0, 0))
+           + bloco_png(b'IDAT', zlib.compress(linha * altura))
+           + bloco_png(b'IEND', b''))
+    url_app = f'http://127.0.0.1:{porta_serv}/app.html'
+    snapshot = json.dumps({
+        'blocks': [{ 'id': 'conteudo-figura-p2p', 'tipo': 'paragrafo',
+                     'dados': { 'texto': 'Teste de figura colaborativa.' } }],
+        'literal': False, 'nocite': False,
+    })
+    contexto_a = browser.new_context()
+    contexto_b = browser.new_context()
+    a, b = contexto_a.new_page(), contexto_b.new_page()
+    requisicoes: list[tuple[str, str]] = []
+    erros: list[str] = []
+    for lado, pagina in (('A', a), ('B', b)):
+        pagina.on('request', lambda req: requisicoes.append((req.method, req.url)))
+        pagina.on('pageerror', lambda erro, lado=lado: erros.append(f'{lado}: {erro}'))
+        pagina.on('console', lambda msg, lado=lado: erros.append(f'{lado}: {msg.text}') if msg.type == 'error' else None)
+    contexto_a.add_init_script(
+        "localStorage.setItem('artbook-doc-v2', " + json.dumps(snapshot) + ");")
+    try:
+        a.goto(url_app, wait_until='domcontentloaded')
+        a.wait_for_function('() => !!window.__artbookCollab', timeout=30000)
+        sala = a.evaluate('url => window.__artbookCollab.criarSala(url)', sig_url)
+        if not esperar_expr(a, '() => window.__artbookCollab.estado().editavel', timeout):
+            return False, 'host não iniciou a sala para o teste de figura'
+        b.goto(sala['link'], wait_until='domcontentloaded')
+        b.wait_for_function('() => !!window.__artbookCollab', timeout=30000)
+        for lado, pagina in (('A', a), ('B', b)):
+            if not esperar_expr(pagina, '() => window.__artbookCollab.estado().editavel', timeout):
+                return False, f'peer {lado} não sincronizou o documento'
+            if not esperar_expr(pagina, '() => window.__artbookCollab.estado().paresFiguras > 0', timeout):
+                return False, f'peer {lado} não abriu canal P2P de figuras'
+
+        botao = a.locator('#adicionar-figura-colaborativa')
+        if botao.is_hidden() or botao.is_disabled():
+            return False, 'ação Compartilhar figura não ficou disponível no editor colaborativo'
+        a.locator('#arquivo-figura-colaborativa').set_input_files({
+            'name': 'teste-local.png', 'mimeType': 'image/png', 'buffer': png,
+        })
+        seletor = '#paginas .figura img'
+        if not esperar_expr(a, f"() => {{ const i=document.querySelector('{seletor}'); return !!i && i.complete && i.naturalWidth > 0; }}", min(timeout, 15)):
+            diag = a.evaluate("() => ({status: document.querySelector('#status')?.title, blocks: [...document.querySelectorAll('#lista-blocos li')].map(e=>e.innerText), errors: window.artbookDiagnosticos?.listar?.().slice(-8)})")
+            registrar_log('figuras-editor', 'falha-render-host', diagnostico=diag, erros=erros)
+            return False, f'figura q40 não renderizou no host: {diag!r}'
+        if not esperar_expr(b, f"() => {{ const i=document.querySelector('{seletor}'); return !!i && i.complete && i.naturalWidth > 0; }}", min(timeout, 15)):
+            diag = b.evaluate("() => ({status: document.querySelector('#status')?.title, badge: document.querySelector('#status-colaboracao')?.title, blocks: [...document.querySelectorAll('#lista-blocos li')].map(e=>e.innerText), state: window.__artbookCollab.estado(), errors: window.artbookDiagnosticos?.listar?.().slice(-8)})")
+            registrar_log('figuras-editor', 'falha-render-peer', diagnostico=diag, erros=erros)
+            return False, f'figura P2P não renderizou no peer: {diag!r}'
+
+        for lado, pagina in (('A', a), ('B', b)):
+            resultado = pagina.evaluate("""() => {
+              const img = document.querySelector('#paginas .figura img');
+              return { src: img?.src, largura: img?.naturalWidth, estado: window.__artbookCollab.estado() };
+            }""")
+            if not resultado['src'].startswith('blob:') or resultado['largura'] < 1 or len(resultado['estado']['hashesFiguras']) != 1:
+                return False, f'peer {lado} não desenhou de URL Blob local: {resultado!r}'
+
+        # A recarga prova a parte durável da integração: a referência no Y.Doc
+        # e os bytes no IndexedDB devem reconstruir a prévia local sem o host.
+        b.reload(wait_until='domcontentloaded')
+        b.wait_for_function('() => !!window.__artbookCollab', timeout=30000)
+        if not esperar_expr(b, '() => window.__artbookCollab.estado().editavel', timeout):
+            return False, 'peer não reabriu a sala a partir do convite após recarregar'
+        if not esperar_expr(b, f"() => {{ const i=document.querySelector('{seletor}'); return !!i && i.complete && i.naturalWidth > 0 && i.src.startsWith('blob:'); }}", min(timeout, 15)):
+            diag = b.evaluate("() => ({status: document.querySelector('#status')?.title, state: window.__artbookCollab.estado(), errors: window.artbookDiagnosticos?.listar?.().slice(-8)})")
+            registrar_log('figuras-editor', 'falha-recarga-peer', diagnostico=diag, erros=erros)
+            return False, f'figura não reabriu de cópias locais após recarga: {diag!r}'
+        proibidas = [(metodo, url) for metodo, url in requisicoes if '/api/imagens' in url and metodo in ('POST', 'PUT')]
+        if proibidas:
+            return False, f'a UI colaborativa enviou bytes ao servidor: {proibidas!r}'
+        registrar_log('figuras-editor', 'passou', sala=sala['sala'], hashes=a.evaluate('() => window.__artbookCollab.estado().hashesFiguras'),
+                      requisicoesImagem=proibidas, erros=erros)
+        return True, 'q40 saiu pela UI, o Y.Doc guardou a referência e os dois editores renderizaram suas cópias Blob locais sem upload HTTP.'
+    except Exception as erro:
+        registrar_log('figuras-editor', 'falha', erro=str(erro), erros=erros,
+                      requisicoes=requisicoes[-30:])
+        return False, f'{erro}; erros={erros!r}'
+    finally:
+        contexto_a.close()
+        contexto_b.close()
+
+
 def caso_11_migracao_indexeddb_v1(browser, porta_serv: int,
                                  sig_url: str) -> tuple[bool, str]:
     """Uma cópia persistida v1 é migrada antes de entrar na sala v2."""
@@ -1016,7 +1176,9 @@ def caso_9_editor_real(browser, porta_serv: int, sig_url: str, timeout: float,
         edicoes_stress = 0
         latencias_stress: list[float] = []
         log_stress: list[dict] = []
+        metricas_memoria = None
         if stress_edicoes > 0:
+            metricas_antes = pagina_a.evaluate('() => window.__artbookCollab.metricas()')
             for indice in range(stress_edicoes):
                 marcador = f'[STRESS-{indice}]'
                 origem, destino = ((pagina_a, pagina_b) if indice % 2 == 0
@@ -1099,35 +1261,64 @@ def caso_9_editor_real(browser, porta_serv: int, sig_url: str, timeout: float,
             ordenadas = sorted(latencias_stress)
             p50 = ordenadas[len(ordenadas) // 2]
             p95 = ordenadas[min(len(ordenadas) - 1, int(len(ordenadas) * 0.95))]
-            log_resumo = f'{edicoes_stress} edições instrumentadas, latência P50={p50:.1f}ms/P95={p95:.1f}ms'
+            metricas_depois = pagina_a.evaluate('() => window.__artbookCollab.metricas()')
+            metricas_memoria = {
+                'antes': metricas_antes,
+                'depois': metricas_depois,
+                'delta': {
+                    chave: metricas_depois[chave] - metricas_antes[chave]
+                    for chave in ('bytesUpdateYjs', 'bytesStateVector', 'structs', 'bytesIndexedDBUpdates', 'registrosIndexedDB')
+                    if metricas_antes[chave] is not None and metricas_depois[chave] is not None
+                },
+                'deltaHeapJS': metricas_depois['heapJS'] - metricas_antes['heapJS']
+                    if metricas_antes['heapJS'] is not None and metricas_depois['heapJS'] is not None else None,
+            }
+            registrar_log('editor-memoria', 'resultado', edicoes=edicoes_stress, **metricas_memoria)
+            log_resumo = (f'{edicoes_stress} edições instrumentadas, latência P50={p50:.1f}ms/P95={p95:.1f}ms; '
+                          f"Y.Doc +{metricas_memoria['delta'].get('bytesUpdateYjs', 0)} B, "
+                          f"IndexedDB +{metricas_memoria['delta'].get('bytesIndexedDBUpdates', 0)} B")
         else:
             log_resumo = 'stress instrumentado não solicitado'
 
         # Conflito raro de composição sobre seleção: o IME substitui "xy"
-        # enquanto o peer insere "R" no meio da seleção. Eventos de composição
-        # são disparados pelo harness (não por um engine IBus); este caso testa
-        # a política de merge do editor, enquanto o teste headful cobre XKB.
-        pagina_a.locator(seletor).fill('xy')
-        if not esperar_expr(pagina_a, "() => window.__artbookCollab.textoCompartilhado('paragrafo-colaborativo') === 'xy'", 5):
+        # enquanto o peer insere "R" no meio da seleção. Use um parágrafo curto
+        # próprio: o texto de stress pode estar dividido em várias fatias e um
+        # seletor pelo id passa a resolver vários contenteditables.
+        indice_ime = pagina_a.evaluate("() => window.__artbookCollab.ordemLocal().length")
+        id_ime = pagina_a.evaluate("indice => window.__artbookCollab.inserirBloco('paragrafo', indice)", indice_ime)
+        if not id_ime:
+            registrar_log('editor-real', 'falha-preparacao-ime', motivo='não foi possível inserir parágrafo isolado', indice=indice_ime)
+            return False, 'não foi possível inserir parágrafo isolado para o conflito IME/seleção'
+        seletor_ime = f'[data-id="{id_ime}"][data-campo="texto"][contenteditable="true"]'
+        if not esperar_expr(pagina_a, f"() => document.querySelectorAll('{seletor_ime}').length === 1", 5):
+            registrar_log('editor-real', 'falha-preparacao-ime', motivo='parágrafo isolado ausente no host', id=id_ime)
+            return False, f'parágrafo isolado {id_ime} não apareceu no host'
+        if not esperar_expr(pagina_b, f"() => document.querySelectorAll('{seletor_ime}').length === 1", 5):
+            registrar_log('editor-real', 'falha-preparacao-ime', motivo='parágrafo isolado ausente no peer', id=id_ime)
+            return False, f'parágrafo isolado {id_ime} não apareceu no peer'
+        pagina_a.locator(seletor_ime).fill('xy')
+        if not esperar_expr(pagina_a, f"() => window.__artbookCollab.textoCompartilhado('{id_ime}') === 'xy'", 5):
+            registrar_log('editor-real', 'falha-preparacao-ime', id=id_ime,
+                          estado=pagina_a.evaluate("id => ({ texto: window.__artbookCollab.textoCompartilhado(id), local: window.__artbookCollab.textoLocal(id) })", id_ime))
             return False, 'não conseguiu preparar o texto xy para o conflito IME/seleção'
-        if not esperar_expr(pagina_b, "() => window.__artbookCollab.textoCompartilhado('paragrafo-colaborativo') === 'xy'", 5):
+        if not esperar_expr(pagina_b, f"() => window.__artbookCollab.textoCompartilhado('{id_ime}') === 'xy'", 5):
             return False, 'peer não convergiu para xy antes do conflito IME/seleção'
-        pagina_b.locator(seletor).evaluate("el => { el.focus(); const r=document.createRange(); r.selectNodeContents(el); const s=getSelection(); s.removeAllRanges(); s.addRange(r); el.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true,data:''})); }")
-        pagina_a.locator(seletor).evaluate("el => { const n=el.firstChild; const r=document.createRange(); r.setStart(n,1); r.collapse(true); const s=getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand('insertText',false,'R'); }")
-        if not esperar_expr(pagina_b, "() => window.__artbookCollab.textoCompartilhado('paragrafo-colaborativo') === 'xRy'", 5):
+        pagina_b.locator(seletor_ime).evaluate("el => { el.focus(); const r=document.createRange(); r.selectNodeContents(el); const s=getSelection(); s.removeAllRanges(); s.addRange(r); el.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true,data:''})); }")
+        pagina_a.locator(seletor_ime).evaluate("el => { const n=el.firstChild; const r=document.createRange(); r.setStart(n,1); r.collapse(true); const s=getSelection(); s.removeAllRanges(); s.addRange(r); document.execCommand('insertText',false,'R'); }")
+        if not esperar_expr(pagina_b, f"() => window.__artbookCollab.textoCompartilhado('{id_ime}') === 'xRy'", 5):
             return False, 'a edição remota não chegou dentro da seleção durante a composição simulada'
-        pagina_b.locator(seletor).evaluate("el => { el.textContent='á'; el.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertCompositionText',data:'á',isComposing:true})); el.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true,data:'á'})); }")
-        resultado_ime = "() => ({ y: window.__artbookCollab.textoCompartilhado('paragrafo-colaborativo'), local: window.__artbookCollab.textoLocal('paragrafo-colaborativo') })"
-        if not esperar_expr(pagina_a, "() => window.__artbookCollab.textoCompartilhado('paragrafo-colaborativo') === 'á'", 5):
-            registrar_log('editor-real', 'falha-conflito-ime-selecao', resultado=pagina_b.evaluate(resultado_ime))
-            return False, f'composição não substituiu a seleção e a edição remota: {pagina_b.evaluate(resultado_ime)!r}'
-        if pagina_a.evaluate("() => window.__artbookCollab.textoCompartilhado('paragrafo-colaborativo')") != 'á':
+        pagina_b.locator(seletor_ime).evaluate("el => { el.textContent='á'; el.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertCompositionText',data:'á',isComposing:true})); el.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true,data:'á'})); }")
+        resultado_ime = f"id => ({{ y: window.__artbookCollab.textoCompartilhado(id), local: window.__artbookCollab.textoLocal(id) }})"
+        if not esperar_expr(pagina_a, f"() => window.__artbookCollab.textoCompartilhado('{id_ime}') === 'á'", 5):
+            registrar_log('editor-real', 'falha-conflito-ime-selecao', resultado=pagina_b.evaluate(resultado_ime, id_ime))
+            return False, f'composição não substituiu a seleção e a edição remota: {pagina_b.evaluate(resultado_ime, id_ime)!r}'
+        if pagina_a.evaluate("id => window.__artbookCollab.textoCompartilhado(id)", id_ime) != 'á':
             return False, 'peer A não convergiu após o conflito IME/seleção'
-        if not esperar_expr(pagina_a, "() => document.querySelector('[data-id=paragrafo-colaborativo][data-campo=texto]')?.textContent.replace(/\\u200b/g,'') === 'á'", 5):
-            diagnostico_ime = pagina_a.evaluate("() => ({dom: document.querySelector('[data-id=paragrafo-colaborativo][data-campo=texto]')?.textContent, y: window.__artbookCollab.textoCompartilhado('paragrafo-colaborativo'), local: window.__artbookCollab.textoLocal('paragrafo-colaborativo'), erros: window.artbookDiagnosticos?.listar?.().slice(-5)})")
+        if not esperar_expr(pagina_a, f"() => document.querySelector('{seletor_ime}')?.textContent.replace(/\\u200b/g,'') === 'á'", 5):
+            diagnostico_ime = pagina_a.evaluate("id => ({dom: document.querySelector(`[data-id=\"${id}\"][data-campo=texto]`)?.textContent, y: window.__artbookCollab.textoCompartilhado(id), local: window.__artbookCollab.textoLocal(id), erros: window.artbookDiagnosticos?.listar?.().slice(-5)})", id_ime)
             registrar_log('editor-real', 'falha-dom-conflito-ime-selecao', diagnostico=diagnostico_ime)
             return False, f'DOM do peer A não refletiu o texto final do conflito IME/seleção: {diagnostico_ime!r}'
-        registrar_log('editor-real', 'conflito-ime-selecao', resultado=pagina_b.evaluate(resultado_ime), politica='local-wins')
+        registrar_log('editor-real', 'conflito-ime-selecao', resultado=pagina_b.evaluate(resultado_ime, id_ime), politica='local-wins')
 
         final_a = ' '.join(pagina_a.locator(seletor).all_text_contents()).replace('\u200b', '').replace('\xa0', ' ')
         final_b = ' '.join(pagina_b.locator(seletor).all_text_contents()).replace('\u200b', '').replace('\xa0', ' ')
@@ -1150,9 +1341,11 @@ def caso_9_editor_real(browser, porta_serv: int, sig_url: str, timeout: float,
             return False, f'após sair e recarregar, o snapshot abriu conteúdo antigo: {reaberto!r}'
         registrar_log('editor-real', 'concluido', edicoes=edicoes_stress,
                       hash_layout=layout_a['hash'], resumo=log_resumo,
+                      metricas_memoria=metricas_memoria,
                       atualizacoes_A=pagina_a.evaluate("() => window.__artbookCollab.estado().atualizacoesTexto"),
                       atualizacoes_B=pagina_b.evaluate("() => window.__artbookCollab.estado().atualizacoesTexto"))
-        return True, f'editor real convergiu; caret/seleção, parágrafo fatiado, layout SHA-256={layout_a["hash"]}, composição XKB e conflito IME/seleção simulado, undo/redo, ausência de eco, saída e gate de autosave passaram; {log_resumo}: {final_a!r}'
+        amostra_final = final_a if not edicoes_stress else f'{len(final_a)} caracteres; final={final_a[-180:]!r}'
+        return True, f'editor real convergiu; caret/seleção, parágrafo fatiado, layout SHA-256={layout_a["hash"]}, composição XKB e conflito IME/seleção simulado, undo/redo, ausência de eco, saída e gate de autosave passaram; {log_resumo}; texto={amostra_final}'
     finally:
         contexto_a.close()
         contexto_b.close()
@@ -1179,6 +1372,10 @@ def main() -> int:
                     help='executa apenas o caso 10 de convidado sem cópia local')
     ap.add_argument('--somente-migracao-v1', action='store_true',
                     help='executa apenas o caso 11 de migração IndexedDB v1 para v2')
+    ap.add_argument('--somente-capacidade', action='store_true',
+                    help='executa apenas o caso 12 do limite de 10 participantes')
+    ap.add_argument('--somente-figuras-editor', action='store_true',
+                    help='executa apenas o caso 13 de figura P2P integrada ao editor')
     ap.add_argument('--edicoes-stress', type=int, default=0,
                     help='número de edições alternadas instrumentadas no caso 9 (default: 0)')
     args = ap.parse_args()
@@ -1221,6 +1418,16 @@ def main() -> int:
                 resultados.append((
                     'caso 11 — IndexedDB formato 1 migra para 2 antes da conexão',
                     *caso_11_migracao_indexeddb_v1(browser, porta_serv, sig_url),
+                ))
+            elif args.somente_capacidade:
+                resultados.append((
+                    'caso 12 — limite de 10 participantes e recusa visível do 11º',
+                    *caso_12_limite_participantes(browser, porta_serv, sig_url, args.timeout_conexao),
+                ))
+            elif args.somente_figuras_editor:
+                resultados.append((
+                    'caso 13 — enviar e renderizar figura P2P pela UI do editor',
+                    *caso_13_figuras_no_editor(browser, porta_serv, sig_url, args.timeout_conexao),
                 ))
             else:
                 resultados.append((

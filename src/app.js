@@ -40,7 +40,7 @@ import { inicializarMidia } from './ui/midia.js';
 import { exportarFiguras } from './ui/figura-export.mjs';
 import { Y } from '../vendor/cola/cola.mjs';
 import {
-  ORIGEM_LOCAL, inserirBloco as inserirBlocoCola,
+  ORIGEM_LOCAL, inserirBloco as inserirBlocoCola, blocos as mapaBlocosCola,
   lerBlocks as lerBlocosCola, meta as metaCola, textoDe as textoCola,
   idsNaOrdem as idsNaOrdemCola,
 } from './cola/doc.js';
@@ -48,6 +48,9 @@ import { entrarNaSala, sortearSala } from './cola/sala.js';
 import { aplicarDeltaYText, deltaDeTexto } from './cola/ponte.mjs';
 import { publicarEstrutura } from './cola/estrutura.js';
 import { definirModoColaborativo, noModoColaborativo } from './cola/modo.js';
+import { criarCanalFiguras, LIMITE_FIGURA_BYTES } from './cola/figuras.js';
+import { CONFIGURACAO_WEBP_FIGURA, comprimirFiguraWebp } from './cola/compressao-figura.js';
+import { caminhoFiguraP2P, criarResolutorFigurasP2P, hashDaFiguraP2P } from './cola/figuras-editor.mjs';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -102,6 +105,8 @@ let editorMat = null;
 let editor = null;
 let inserterInline = null;
 let salaColaborativa = null;
+const figurasP2P = criarResolutorFigurasP2P();
+let carregarCodecWebp = null;
 let undoColaborativo = null;
 let atualizacoesTextoColaborativo = 0;
 const identidadesTextoColaborativo = new WeakMap();
@@ -139,7 +144,11 @@ function atualizarStatusColaboracao() {
   const projetoPronto = !!salaColaborativa?.hidratada;
   let estado = 'conectando';
   let texto = 'conectando · carregando cópia local';
-  if (sessao && copiaPronta && !projetoPronto) {
+  const limite = salaColaborativa?.limiteParticipantes;
+  if (limite) {
+    estado = 'erro';
+    texto = `sala cheia · limite ${limite}`;
+  } else if (sessao && copiaPronta && !projetoPronto) {
     estado = 'aguardando';
     texto = `${pares} ${pares === 1 ? 'par' : 'pares'} · aguardando projeto`;
   } else if (sessao && copiaPronta && projetoPronto) {
@@ -154,6 +163,7 @@ function atualizarStatusColaboracao() {
     `Abas deste navegador: ${abas}`,
     `Cópia local: ${copiaPronta ? 'carregada' : 'carregando'}`,
     `Projeto compartilhado: ${projetoPronto ? 'disponível' : 'aguardando um par'}`,
+    ...(limite ? [`Limite de participantes: ${limite}`] : []),
   ].join(' · ');
 }
 
@@ -208,17 +218,27 @@ function hidratarEstadoColaborativo(sessao) {
   }
 
   let mudou = false;
+  let mudouFigura = false;
   for (const blocoRemoto of remotos) {
-    if (blocoRemoto.tipo !== TIPO_BLOCO.PARAGRAFO) continue;
     const local = st.blocoPorId(blocoRemoto.id);
-    if (!local || local.tipo !== TIPO_BLOCO.PARAGRAFO) continue;
-    const texto = String(blocoRemoto.dados.texto ?? '');
-    if (String(local.dados.texto ?? '') === texto) continue;
-    st.updateDados(local.id, 'texto', texto);
-    mudou = true;
+    if (!local || local.tipo !== blocoRemoto.tipo) continue;
+    if (blocoRemoto.tipo === TIPO_BLOCO.PARAGRAFO) {
+      const texto = String(blocoRemoto.dados.texto ?? '');
+      if (String(local.dados.texto ?? '') === texto) continue;
+      st.updateDados(local.id, 'texto', texto);
+      mudou = true;
+    } else if (blocoRemoto.tipo === TIPO_BLOCO.FIGURA) {
+      for (const campo of ['imagem', 'imagemLargura', 'imagemAltura']) {
+        const valor = blocoRemoto.dados[campo] ?? '';
+        if ((local.dados[campo] ?? '') === valor) continue;
+        st.updateDados(local.id, campo, valor);
+        mudouFigura = true;
+      }
+    }
   }
-  if (mudou) editor?.redesenharRemoto();
-  return mudou;
+  if (mudouFigura) renderizar({ inspetor: true });
+  else if (mudou) editor?.redesenharRemoto();
+  return mudou || mudouFigura;
 }
 
 /** Reproduz no Y.Doc alterações locais de ordem/quantidade dos blocos. */
@@ -309,6 +329,35 @@ function finalizarComposicaoColaborativa(composicao, id, campo, valor) {
   return true;
 }
 
+function atualizarCanalFiguras(evento) {
+  if (evento.tipo === 'diagnostico') {
+    if (/erro|rejeitado|limite|falha/.test(evento.evento || '')) {
+      registrarDiagnostico('cola-figuras', evento.evento || 'falha', {
+        peerId: evento.peerId, hash: evento.hash, bytes: evento.bytes,
+        mensagem: evento.mensagem, estado: evento.estado,
+      });
+    }
+    return;
+  }
+  if (evento.tipo === 'referencias') {
+    const canal = salaColaborativa?.canalFiguras;
+    if (!canal) return;
+    for (const [hash] of evento.figuras || []) {
+      canal.solicitarFigura(hash).catch((erro) => registrarDiagnostico('cola-figuras', 'falha-pedido', {
+        hash, mensagem: String(erro?.message || erro).slice(0, 180),
+      }));
+    }
+    return;
+  }
+  if (evento.tipo === 'local' || evento.tipo === 'recebida') {
+    figurasP2P.definir(evento.hash, evento.blob);
+    registrarDiagnostico('cola-figuras', evento.tipo === 'local' ? 'figura-local-pronta' : 'figura-recebida', {
+      hash: evento.hash, bytes: evento.blob?.size, mime: evento.blob?.type,
+    });
+    renderizar({ inspetor: true });
+  }
+}
+
 async function iniciarSala({ sala, projetoId, urlSinalizacao, criar = false }) {
   if (salaColaborativa?.sessao) await sairDaSala();
   definirModoColaborativo(true);
@@ -328,9 +377,27 @@ async function iniciarSala({ sala, projetoId, urlSinalizacao, criar = false }) {
       urlSinalizacao,
       usarIndexeddb: true,
       identidade: { nome: 'Editor' },
+      aoExcederCapacidade: ({ maximum }) => {
+        if (!salaColaborativa) return;
+        salaColaborativa.limiteParticipantes = maximum;
+        salaColaborativa.editavel = false;
+        editor?.atualizarLeitura();
+        atualizarStatusColaboracao();
+        atualizarBotoesSala();
+        status('sala cheia', 'erro', `A sala já atingiu o limite de ${maximum} participantes.`);
+      },
     });
     salaColaborativa.sessao = sessao;
     salaColaborativa.convite = new URL(location.href).href;
+    salaColaborativa.canalFiguras = criarCanalFiguras({
+      doc: sessao.doc, sala: sessao.nome, urlSinalizacao: sessao.urlSinalizacao,
+      aoAtualizar: atualizarCanalFiguras,
+    });
+    for (const [hash] of salaColaborativa.canalFiguras.referencias.entries()) {
+      salaColaborativa.canalFiguras.solicitarFigura(hash).catch((erro) => registrarDiagnostico('cola-figuras', 'falha-pedido-inicial', {
+        hash, mensagem: String(erro?.message || erro).slice(0, 180),
+      }));
+    }
     sessao.provider.on('status', atualizarStatusColaboracao);
     sessao.provider.on('peers', () => {
       if (noModoColaborativo()) {
@@ -403,6 +470,7 @@ async function entrarPeloConvite() {
 async function sairDaSala() {
   const atual = salaColaborativa;
   if (!atual) return;
+  await atual.canalFiguras?.fechar();
   if (atual.sessao) {
     if (atual.aoUpdate) atual.sessao.doc.off('update', atual.aoUpdate);
     await atual.sessao.sair();
@@ -437,8 +505,43 @@ const apiColaboracaoTeste = {
     editavel: !!salaColaborativa?.editavel,
     sala: salaColaborativa?.sessao?.nome ?? null,
     pares: salaColaborativa?.sessao?.pares() ?? 0,
+    paresFiguras: salaColaborativa?.canalFiguras?.conexoes() ?? 0,
+    limiteParticipantes: salaColaborativa?.limiteParticipantes ?? null,
+    hashesFiguras: salaColaborativa?.canalFiguras
+      ? [...salaColaborativa.canalFiguras.referencias.keys()] : [],
     atualizacoesTexto: atualizacoesTextoColaborativo,
   }),
+  metricas: async () => {
+    const sessao = salaColaborativa?.sessao;
+    if (!sessao) return null;
+    const doc = sessao.doc;
+    let bytesIndexedDBUpdates = null;
+    let registrosIndexedDB = null;
+    const db = sessao.persistencia?.db;
+    if (db) {
+      const tx = db.transaction(['updates'], 'readonly');
+      const req = tx.objectStore('updates').getAll();
+      const linhas = await new Promise((resolve, reject) => {
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+        tx.onabort = () => reject(tx.error || new Error('Leitura IndexedDB cancelada'));
+      });
+      registrosIndexedDB = linhas.length;
+      bytesIndexedDBUpdates = linhas.reduce((soma, item) => soma + (item?.byteLength ?? item?.length ?? 0), 0);
+    }
+    const storage = await navigator.storage?.estimate?.().catch(() => null);
+    return {
+      bytesUpdateYjs: Y.encodeStateAsUpdate(doc).byteLength,
+      bytesStateVector: Y.encodeStateVector(doc).byteLength,
+      structs: [...doc.store.clients.values()].reduce((soma, itens) => soma + itens.length, 0),
+      clientesComStructs: doc.store.clients.size,
+      bytesIndexedDBUpdates,
+      registrosIndexedDB,
+      heapJS: performance.memory?.usedJSHeapSize ?? null,
+      storageUsoOrigem: storage?.usage ?? null,
+      storageCotaOrigem: storage?.quota ?? null,
+    };
+  },
   identidadeTexto: (id) => {
     const texto = salaColaborativa?.sessao
       ? textoCola(salaColaborativa.sessao.doc, id, 'texto')
@@ -468,10 +571,16 @@ window.__artbookCollab = apiColaboracaoTeste;
 function atualizarBotoesSala() {
   const colaborar = $('#colaborar');
   const sair = $('#sair-colaboracao');
+  const compartilharFigura = $('#adicionar-figura-colaborativa');
   if (!colaborar || !sair) return;
   const ativo = !!salaColaborativa?.sessao;
   colaborar.textContent = ativo ? 'Copiar convite' : 'Colaborar';
   sair.hidden = !ativo;
+  if (compartilharFigura) {
+    compartilharFigura.hidden = !ativo;
+    compartilharFigura.disabled = !salaColaborativa?.editavel
+      || !salaColaborativa?.canalFiguras || !!salaColaborativa?.limiteParticipantes;
+  }
   const bloqueado = noModoColaborativo();
   $('#projeto-chip').disabled = bloqueado;
   $('#salvar-projeto').disabled = bloqueado;
@@ -486,6 +595,7 @@ function atualizarBotoesSala() {
   elPaginas.querySelectorAll('button, input, select, textarea').forEach((el) => {
     el.disabled = bloqueado;
   });
+  atualizarStatusColaboracao();
 }
 /**
  * Aviso de layout do navegador, não falha do editor.
@@ -555,7 +665,11 @@ function renderizar({ inspetor = false, documentoTemporario = null, seguir = nul
   try {
     // A prévia desenha o documento PROPOSTO; o documento de verdade só é tocado
     // na soltura (o plano do arrasto o aplica de uma vez).
-    const docDoDesenho = previa ? { ...st.doc, blocks: documentoTemporario } : st.doc;
+    const fonteDesenho = previa ? { ...st.doc, blocks: documentoTemporario } : st.doc;
+    const docDoDesenho = {
+      ...fonteDesenho,
+      blocks: figurasP2P.prepararBlocos(fonteDesenho.blocks),
+    };
     docDoDesenho.blocks.forEach(normalizarPrancha);
     docDoDesenho.blocks.forEach((bloco) => {
       if (bloco.tipo === TIPO_BLOCO.TABELA && typeof bloco.dados.tabela === 'string') {
@@ -1169,9 +1283,31 @@ elPaginas.addEventListener('click', (e) => {
 });
 
 async function guardarImagem(arquivo) {
-  if (noModoColaborativo()) throw new Error('O envio de imagens está desativado no protótipo colaborativo.');
   if (!arquivo) return null;
   if (!arquivo.type.startsWith('image/')) throw new Error('Escolha um arquivo de imagem.');
+  if (noModoColaborativo()) {
+    const canal = salaColaborativa?.canalFiguras;
+    if (!canal) throw new Error('O canal P2P de figuras ainda não está pronto.');
+    if (arquivo.size > LIMITE_FIGURA_BYTES) {
+      throw new Error(`A imagem original deve ter até ${Math.round(LIMITE_FIGURA_BYTES / 1024 / 1024)} MiB para ser compactada com segurança.`);
+    }
+    carregarCodecWebp ||= import('./cola/codec/webp-entry.js').then(() => window.encodeWebpWasm);
+    const codificar = await carregarCodecWebp;
+    const conversao = await comprimirFiguraWebp(arquivo, codificar, CONFIGURACAO_WEBP_FIGURA);
+    if (conversao.arquivo.size > LIMITE_FIGURA_BYTES) {
+      throw new Error('A figura WebP compactada excede o limite de transferência de 16 MiB.');
+    }
+    const referencia = await canal.publicarFigura(conversao.arquivo);
+    const caminho = caminhoFiguraP2P(referencia.hash);
+    memorizarMedidas(caminho, conversao.largura, conversao.altura);
+    registrarDiagnostico('cola-figuras', 'compressao-publicacao', {
+      hash: referencia.hash, mime: conversao.arquivo.type,
+      bytesOriginais: conversao.bytesOriginais, bytesCompactados: conversao.bytesCompactados,
+      qualidade: conversao.qualidade, metodo: conversao.metodo,
+      duracaoMs: conversao.duracaoMs,
+    });
+    return caminho;
+  }
   if (arquivo.size > 40 * 1024 * 1024) throw new Error('A imagem deve ter no máximo 40 MB.');
   let imagem = arquivo;
   // O TAMANHO da imagem é medido sempre, mesmo quando o arquivo sobe como está:
@@ -1214,6 +1350,41 @@ async function guardarImagem(arquivo) {
     bitmap.close();
   }
 }
+
+$('#adicionar-figura-colaborativa')?.addEventListener('click', () => {
+  $('#arquivo-figura-colaborativa')?.click();
+});
+
+$('#arquivo-figura-colaborativa')?.addEventListener('change', async (evento) => {
+  const input = evento.currentTarget;
+  const arquivo = input.files?.[0];
+  input.value = '';
+  if (!arquivo || !salaColaborativa?.editavel) return;
+  try {
+    status('compactando figura', 'aviso', 'Preparando WebP q40 para transferência P2P.');
+    const caminho = await guardarImagem(arquivo);
+    const hash = hashDaFiguraP2P(caminho);
+    if (!hash) throw new Error('A publicação P2P não devolveu uma referência válida.');
+    const id = inserirBlocoEstrutural(TIPO_BLOCO.FIGURA, st.doc.blocks.length);
+    if (!id) throw new Error('Não foi possível inserir o bloco Figura no documento compartilhado.');
+    st.checkpoint();
+    st.updateDados(id, 'imagem', caminho);
+    const registro = mapaBlocosCola(salaColaborativa.sessao.doc).get(id);
+    if (!registro) throw new Error('O bloco Figura não apareceu no Y.Doc.');
+    salaColaborativa.sessao.doc.transact(() => {
+      registro.get('dados').set('imagem', caminho);
+    }, ORIGEM_LOCAL);
+    renderizar({ inspetor: true });
+    status('figura compartilhada', 'ok', 'A referência está no documento; os bytes seguem pelo canal P2P.');
+    registrarDiagnostico('cola-figuras', 'bloco-inserido', { id, hash });
+  } catch (erro) {
+    registrarDiagnostico('cola-figuras', 'falha-publicar-pela-ui', {
+      nomeErro: erro?.name || 'Error', mensagem: String(erro?.message || erro).slice(0, 240),
+    });
+    status('falha ao compartilhar figura', 'erro', String(erro?.message || erro));
+    avisoRapido(`Não foi possível compartilhar a figura: ${erro?.message || erro}`, 7000);
+  }
+});
 
 async function aoEscolherImagem(id, campo, input) {
   const arquivo = input.files?.[0];

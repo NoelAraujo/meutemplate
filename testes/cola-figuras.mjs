@@ -2,7 +2,7 @@ import { entrarNaSala } from '../src/cola/sala.js';
 import { criarCanalFiguras, LIMITE_FIGURA_BYTES } from '../src/cola/figuras.js';
 import { CONFIGURACAO_WEBP_FIGURA, comprimirFiguraWebp } from '../src/cola/compressao-figura.js';
 import { Y } from '../vendor/cola/cola.mjs';
-import './compactacao-figuras/codec/webp-entry.js';
+import '../src/cola/codec/webp-entry.js';
 
 const $ = (seletor) => document.querySelector(seletor);
 const logEl = $('#log');

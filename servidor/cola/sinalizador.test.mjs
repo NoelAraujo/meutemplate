@@ -186,6 +186,46 @@ test('depois de unsubscribe o par para de receber, e o remetente continua recebe
     }
 });
 
+test('limita cada tópico a 10 participantes e libera vaga quando uma conexão sai', async () => {
+    const topico = `sala-limite-${Date.now()}`;
+    const clientes = await Promise.all(Array.from({ length: 11 }, () => abrir(porta)));
+    const monitor11 = coletar(clientes[10]);
+    const monitor1 = coletar(clientes[0]);
+    try {
+        for (const cliente of clientes.slice(0, 10)) await inscrever(cliente, topico);
+        clientes[10].send(JSON.stringify({ type: 'subscribe', topics: [topico] }));
+        await espera(80);
+        assert.deepEqual(monitor11.recebidas.filter((m) => m.type === 'room-full'), [
+            { type: 'room-full', topic: topico, maximum: 10 },
+        ]);
+
+        clientes[0].send(JSON.stringify({
+            type: 'publish', topic: topico, data: { type: 'announce', from: 'par-existente' },
+        }));
+        await espera(80);
+        assert.equal(monitor1.recebidas.at(-1)?.clients, 10,
+            'a conexão recusada não deve alterar a contagem dos participantes aceitos');
+        assert.equal(monitor11.recebidas.some((m) => m.type === 'publish'), false,
+            'a conexão recusada não recebe sinalização da sala');
+
+        clientes[0].close();
+        await espera(80);
+        clientes[10].send(JSON.stringify({ type: 'subscribe', topics: [topico] }));
+        await espera(80);
+        assert.equal(monitor11.recebidas.filter((m) => m.type === 'room-full').length, 1,
+            'a vaga liberada deve aceitar o novo participante');
+        clientes[10].send(JSON.stringify({
+            type: 'publish', topic: topico, data: { type: 'announce', from: 'par-novo' },
+        }));
+        await espera(80);
+        assert.equal(monitor1.recebidas.filter((m) => m.type === 'publish').length, 1,
+            'a conexão que saiu não pode receber depois da reconexão do novo participante');
+    } finally {
+        monitor11.parar(); monitor1.parar();
+        clientes.forEach((cliente) => cliente.close());
+    }
+});
+
 test('com REGISTRAR=1 o payload cru vai para o log', async () => {
     // Este é o mecanismo de evidência da prova de senha do bloco 1: sem senha o
     // `announce`/`signal` aparece em claro no log; com senha, `data` é um

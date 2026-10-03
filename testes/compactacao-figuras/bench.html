@@ -5,7 +5,7 @@
 <body><p id="estado">Carregando codecs WASM…</p>
 <script type="module">
   import './codec/entry.js';
-  import './codec/webp-entry.js';
+  import '../../src/cola/codec/webp-entry.js';
   document.querySelector('#estado').textContent = 'pronto';
   window.benchReady = true;
 </script>

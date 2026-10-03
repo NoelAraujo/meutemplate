@@ -178,6 +178,7 @@ export async function entrarNaSala({
     identidade = null,
     usarIndexeddb = true,
     armazenamento = globalThis.localStorage,
+    aoExcederCapacidade = () => {},
 } = {}) {
     if (!projetoId) throw new Error('entrarNaSala: preciso do projetoId');
     if (!urlSinalizacao) {
@@ -265,6 +266,11 @@ export async function entrarNaSala({
             nomeErro: erro?.name || 'Error',
             mensagem: String(erro?.message || erro).slice(0, 240),
         });
+    });
+    provider.on('room-full', ({ topic, maximum } = {}) => {
+        const evento = { topico: topic || topico, maximum: Number(maximum) || 10 };
+        registrarDiagnostico('sala', 'limite-participantes', evento);
+        aoExcederCapacidade(evento);
     });
     provider.on('peers', ({ webrtcPeers, webrtcPeersCount, bcPeers } = {}) => {
         registrarDiagnostico('sala', 'pares-atualizados', {

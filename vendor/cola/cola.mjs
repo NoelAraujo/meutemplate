@@ -12995,19 +12995,93 @@ var readPeerMessage = (peerConn, buf) => {
     checkIsSynced(room);
   });
 };
+// SCTP negotiates a per-message ceiling (262144 B in the local Chromium
+// run). Split large Yjs protocol messages before simple-peer calls send(),
+// then restore the original bytes before the protocol decoder sees them.
+var YJS_FRAME_MAGIC = 1095914566; // "ARTF"
+var YJS_FRAME_HEADER = 16;
+var YJS_FRAME_BYTES = 60 * 1024;
+var yjsFrameId = 0;
+var fragmentYjsMessage = (message) => {
+  const bytes = message instanceof Uint8Array ? message : toUint8Array(message);
+  if (bytes.byteLength <= YJS_FRAME_BYTES) return [bytes];
+  const payloadBytes = YJS_FRAME_BYTES - YJS_FRAME_HEADER;
+  const count = Math.ceil(bytes.byteLength / payloadBytes);
+  if (count > 65535) throw new Error(`Yjs update exceeds fragment count limit: ${bytes.byteLength} bytes`);
+  const id = ++yjsFrameId >>> 0;
+  const frames = [];
+  for (let index = 0; index < count; index++) {
+    const start = index * payloadBytes;
+    const payload = bytes.subarray(start, Math.min(start + payloadBytes, bytes.byteLength));
+    const frame = new Uint8Array(YJS_FRAME_HEADER + payload.byteLength);
+    const view = new DataView(frame.buffer);
+    view.setUint32(0, YJS_FRAME_MAGIC);
+    view.setUint32(4, id);
+    view.setUint16(8, index);
+    view.setUint16(10, count);
+    view.setUint32(12, bytes.byteLength);
+    frame.set(payload, YJS_FRAME_HEADER);
+    frames.push(frame);
+  }
+  return frames;
+};
+var joinYjsMessageFragment = (peerConn, message) => {
+  const bytes = message instanceof Uint8Array ? message : new Uint8Array(message);
+  if (bytes.byteLength < YJS_FRAME_HEADER || new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(0) !== YJS_FRAME_MAGIC) return bytes;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const id = view.getUint32(4);
+  const index = view.getUint16(8);
+  const count = view.getUint16(10);
+  const totalBytes = view.getUint32(12);
+  if (count < 2 || index >= count || totalBytes > 64 * 1024 * 1024) {
+    console.warn("[y-webrtc-fragment] fragmento-rejeitado", { id, index, count, totalBytes, frameBytes: bytes.byteLength });
+    return null;
+  }
+  const fragments = peerConn._yjsFragments || (peerConn._yjsFragments = new Map());
+  let state = fragments.get(id);
+  if (!state) {
+    state = { count, totalBytes, parts: new Array(count), received: 0, bytes: 0 };
+    fragments.set(id, state);
+  }
+  if (state.count !== count || state.totalBytes !== totalBytes) {
+    fragments.delete(id);
+    console.warn("[y-webrtc-fragment] metadados-divergentes", { id, esperado: [state.count, state.totalBytes], recebido: [count, totalBytes] });
+    return null;
+  }
+  if (state.parts[index]) return null;
+  const part = bytes.slice(YJS_FRAME_HEADER);
+  state.parts[index] = part;
+  state.received++;
+  state.bytes += part.byteLength;
+  if (state.received !== count) return null;
+  fragments.delete(id);
+  if (state.bytes !== totalBytes) {
+    console.warn("[y-webrtc-fragment] tamanho-divergente", { id, esperado: totalBytes, recebido: state.bytes });
+    return null;
+  }
+  const joined = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of state.parts) {
+    joined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return joined;
+};
 var sendWebrtcConn = (webrtcConn, encoder) => {
   log("send message to ", BOLD, webrtcConn.remotePeerId, UNBOLD, GREY, " (", webrtcConn.room.name, ")", UNCOLOR);
   try {
-    webrtcConn.peer.send(toUint8Array(encoder));
+    for (const frame of fragmentYjsMessage(encoder)) webrtcConn.peer.send(frame);
   } catch (e) {
+    console.warn("[y-webrtc-fragment] falha-envio", { peerId: webrtcConn.remotePeerId, mensagem: e?.message || String(e) });
   }
 };
 var broadcastWebrtcConn = (room, m) => {
   log("broadcast message in ", BOLD, room.name, UNBOLD);
   room.webrtcConns.forEach((conn) => {
     try {
-      conn.peer.send(m);
+      for (const frame of fragmentYjsMessage(m)) conn.peer.send(frame);
     } catch (e) {
+      console.warn("[y-webrtc-fragment] falha-broadcast", { peerId: conn.remotePeerId, mensagem: e?.message || String(e) });
     }
   });
 };
@@ -13073,7 +13147,9 @@ var WebrtcConn = class {
       announceSignalingInfo(room);
     });
     this.peer.on("data", (data) => {
-      const answer = readPeerMessage(this, data);
+      const mensagem = joinYjsMessageFragment(this, data);
+      if (!mensagem) return;
+      const answer = readPeerMessage(this, mensagem);
       if (answer !== null) {
         sendWebrtcConn(this, answer);
       }
@@ -13252,6 +13328,16 @@ var SignalingConn = class extends WebsocketClient {
     });
     this.on("message", (m) => {
       switch (m.type) {
+        case "room-full": {
+          const room = rooms.get(m.topic);
+          if (room != null) {
+            room.provider.emit("room-full", [{
+              topic: m.topic,
+              maximum: Number(m.maximum) || null
+            }]);
+          }
+          break;
+        }
         case "publish": {
           const roomName = m.topic;
           const room = rooms.get(roomName);

@@ -47,6 +47,7 @@ const ABERTO = 1;
 
 const porta = Number(process.argv[2] || process.env.PORT || 8766);
 const host = process.env.HOST || '127.0.0.1';
+const maxParticipantes = Math.max(1, Number(process.env.MAX_PARTICIPANTES) || 10);
 const registrar = process.env.REGISTRAR === '1';
 const servirDiagnostico = process.env.SERVIR_DIAGNOSTICO === '1';
 const arquivosDiagnostico = new Map([
@@ -149,8 +150,14 @@ const aoConectar = (conexao) => {
         case 'subscribe':
             (mensagem.topics || []).forEach((nome) => {
                 if (typeof nome !== 'string') return;
-                if (!topicos.has(nome)) topicos.set(nome, new Set());
-                topicos.get(nome).add(conexao);
+                const assinantes = topicos.get(nome) || new Set();
+                if (!assinantes.has(conexao) && assinantes.size >= maxParticipantes) {
+                    enviar(conexao, { type: 'room-full', topic: nome, maximum: maxParticipantes });
+                    console.warn(JSON.stringify({ evento: 'sala-cheia', topic: nome, maximum: maxParticipantes }));
+                    return;
+                }
+                if (!topicos.has(nome)) topicos.set(nome, assinantes);
+                assinantes.add(conexao);
                 inscritos.add(nome);
             });
             break;
@@ -158,7 +165,11 @@ const aoConectar = (conexao) => {
         case 'unsubscribe':
             (mensagem.topics || []).forEach((nome) => {
                 const assinantes = topicos.get(nome);
-                if (assinantes) assinantes.delete(conexao);
+                if (assinantes) {
+                    assinantes.delete(conexao);
+                    if (assinantes.size === 0) topicos.delete(nome);
+                }
+                inscritos.delete(nome);
             });
             break;
 
