@@ -568,6 +568,11 @@ em repouso".
 8. **Custo de merge:** aplicar updates é proporcional ao tamanho do documento;
    repaginação a cada alteração remota agrava em docs grandes.
 
+**Limite escolhido pelo usuário:** no máximo **10 participantes simultâneos por
+sala**. O ensaio abaixo cobre esse tamanho. Esse limite ainda não é imposto pelo
+app: `maxConns` limita quantos pares cada navegador conecta, não quantas pessoas
+entram na sala; um bloqueio real requer admissão no sinalizador.
+
 ### Ferramentas e saídas possíveis
 
 - **Manter `y-webrtc` (malha)** para o protótipo e salas pequenas: zero
@@ -603,8 +608,8 @@ Verificado no [código-fonte do y-webrtc](https://github.com/yjs/y-webrtc/blob/m
 
 ### Se for impor limite de usuários: métricas para decidir
 
-Instrumentar no protótipo (tudo acessível via eventos/timing do Yjs e do
-provider — nada disso existe hoje, é parte da prova):
+Instrumentar no protótipo (parte destas medições já existe; os itens abaixo
+marcados ainda estão pendentes):
 
 - Nº de pares por sala (via `awareness`) e distribuição ao longo do tempo.
 - Bytes/s de updates por sala e tamanho do estado codificado (state vector) —
@@ -617,6 +622,40 @@ provider — nada disso existe hoje, é parte da prova):
   servidor.
 - Uso de IndexedDB e memória do `Y.Doc` após N edições (crescimento real).
 - Mensagens/s no servidor de sinalização por sala.
+
+**Medição local em 2026-10-03:** `python3 testes/cola-usuarios-banda.py
+--usuarios N` abre até 10 BrowserContexts isolados, sem STUN, e forma uma malha
+WebRTC completa. Cada cenário sincroniza um `Y.Text` inicial de 65.536
+caracteres e depois simula 20 edições de 256 caracteres por usuário, a cada
+20 ms. O teste conta o payload aceito por `RTCDataChannel.send()` e as mensagens
+WebSocket de sinalização. Não inclui cabeçalhos UDP/IP/DTLS/SCTP, retransmissões
+nem tráfego de uma rede real. Conta `BroadcastChannel` à parte: houve posts
+locais, mas nenhum recebimento entre os contexts, então esses bytes não foram
+tratados como tráfego de rede.
+
+| Participantes | Conexões WebRTC | Sync inicial de 64 KiB | Burst IA (texto gerado → payload enviado) | Sinalização recebida agregada |
+| ---: | ---: | ---: | ---: | ---: |
+| 2 | 1 | 131.377 B | 10.240 B → 22.406 B (2,19×) | 8.700 B |
+| 5 | 10 | 1.252.374 B | 25.600 B → 561.480 B (21,93×) | 167.535 B |
+| 10 | 45 | 5.962.860 B | 51.200 B → 5.042.250 B (98,48×) | 1.400.007 B |
+
+Em todos os cenários, o texto convergiu e, após drenar a fila, os bytes enviados
+e recebidos pelo DataChannel coincidiram. Com 10 usuários, o burst de 51.200 B
+de texto gerou 55.225 B em updates Yjs locais e 5.042.250 B enviados pelo
+DataChannel em cerca de 684 ms. A amplificação acompanha a malha e o reenvio de
+updates recebidos; reduzir o tamanho da codificação sozinho não elimina esse
+fator. Os relatórios por usuário estão em
+`testes/cola-usuarios-banda-{2,5,10}-65536.json`.
+
+**Limite encontrado para documentos grandes:** com dois usuários, o estado
+inicial de 65.536 caracteres sincronizou. Com 262.144 caracteres, o update
+codificado gerou uma mensagem de 262.169 B. O Chromium reportou
+`maxMessageSize = 262.144`; `RTCDataChannel.send()` rejeitou a mensagem por
+exceder o limite, e o segundo usuário ficou com texto vazio. O ensaio detecta a
+falha imediatamente e guarda a medição em
+`testes/cola-usuarios-banda-limite-mensagem.json`. Antes de usar documentos
+desse tamanho, o transporte precisa dividir updates grandes em partes e
+remontá-los antes de `Y.applyUpdate`.
 
 Regras de bolso iniciais (ajustar com os dados medidos, não fixar de antemão):
 
@@ -1599,7 +1638,9 @@ Objetivo: transformar o que funcionou em números e limites declarados.
 **Métricas a instrumentar e anotar**
 
 - [ ] Pares por sala e distribuição ao longo do tempo (via `awareness`).
-- [ ] Bytes/s de updates por sala e tamanho do estado codificado (state vector).
+- [x] Bytes/s de updates e tamanho do estado codificado/state vector medidos em
+      carga local com 2/5/10 participantes; state vector de 9 B no texto inicial
+      de 64 KiB. Ver `testes/cola-usuarios-banda-{2,5,10}-65536.json`.
 - [ ] Latência de convergência p50/p95 (tecla local → aplicada no par).
 - [ ] Tempo de sync de um par novo (join time, até `synced`).
 - [ ] Falhas de ICE e fração de pares que só conectou via TURN, com bytes
@@ -1610,7 +1651,8 @@ Objetivo: transformar o que funcionou em números e limites declarados.
       registrado antes/depois (é uma proxy do browser inteiro, não memória
       isolada do Y.Doc). Executar com `python3 testes/metricas-memoria-cola.py
       --edicoes 1000`; falta repetir sobre o app completo e sob carga longa.
-- [ ] Mensagens/s no servidor de sinalização por sala.
+- [x] Bytes e mensagens/s de sinalização medidos no mesmo ensaio; ver os
+      contadores e taxas agregadas nos relatórios `cola-usuarios-banda-*.json`.
 - [ ] Comparar cada número com as regras de bolso da seção de escalabilidade e
       registrar onde elas erraram.
 

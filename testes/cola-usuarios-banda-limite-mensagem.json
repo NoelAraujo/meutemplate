@@ -1,0 +1,119 @@
+{
+  "medido_em": "2026-10-03T07:51:38.758706+00:00",
+  "usuarios_simultaneos": 2,
+  "limite_planejado_usuarios_por_sala": 10,
+  "ambiente": "loopback; BrowserContexts isolados; WebRTC mesh; contadores BroadcastChannel separados",
+  "carga": {
+    "texto_inicial_caracteres": 262144,
+    "edicoes_ia_por_usuario": 20,
+    "bytes_por_edicao_ia": 256,
+    "intervalo_entre_edicoes_ms": 20
+  },
+  "unidade": "bytes de payload aceitos por send() do navegador; sem overhead UDP/IP/DTLS/SCTP nem retransmissões",
+  "medicao_recebimento_datachannel_disponivel": null,
+  "chromium": "154.0.8037.57",
+  "erro": {
+    "tipo": "AssertionError",
+    "mensagem": "falha explícita ao enviar pelo DataChannel: [(1, {'bytes': 262169, 'mensagem': \"TypeError: Failed to execute 'send' on 'RTCDataChannel': Trying to send message larger than max-message-size\"})]"
+  },
+  "erros_browser": [],
+  "diagnostico_falha": [
+    {
+      "usuario": 1,
+      "estado": {
+        "usuario": "u01",
+        "conexoes": 1,
+        "caracteres": 262144,
+        "bytesEstadoYjs": 262164,
+        "hashTexto": "af8ce11ea954b085f6d9e583a2a1e2511ace249b18e9559776513e97aa92d255",
+        "bytesVetorEstadoYjs": 9,
+        "pares": [
+          {
+            "id": "882940d3-edeb-4bbd-8f7b-7002e9748ded",
+            "conectado": true,
+            "canal": null,
+            "estado": null,
+            "ice": null
+          }
+        ],
+        "transportes": [
+          {
+            "estado": "connected",
+            "ice": "connected",
+            "maxMessageSize": 262144
+          }
+        ],
+        "trafego": {
+          "dataChannelEnviados": 130,
+          "dataChannelRecebidos": 127,
+          "mensagensDataChannelEnviadas": 3,
+          "mensagensDataChannelRecebidas": 4,
+          "broadcastChannelEnviados": 262364,
+          "broadcastChannelRecebidos": 0,
+          "mensagensBroadcastRecebidas": 0,
+          "sinalizacaoEnviada": 2229,
+          "sinalizacaoRecebida": 3993,
+          "mensagensSinalizacaoEnviadas": 6,
+          "mensagensSinalizacaoRecebidas": 9,
+          "updatesYjsLocais": 0,
+          "updatesYjsRemotos": 0,
+          "bytesYjsLocais": 0,
+          "bytesYjsRemotos": 0,
+          "erros": [],
+          "errosEnvioDataChannel": [
+            {
+              "bytes": 262169,
+              "mensagem": "TypeError: Failed to execute 'send' on 'RTCDataChannel': Trying to send message larger than max-message-size"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "usuario": 2,
+      "estado": {
+        "usuario": "u02",
+        "conexoes": 1,
+        "caracteres": 0,
+        "bytesEstadoYjs": 2,
+        "hashTexto": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "bytesVetorEstadoYjs": 1,
+        "pares": [
+          {
+            "id": "aa646d33-0344-468b-89b0-4c451e975911",
+            "conectado": true,
+            "canal": null,
+            "estado": null,
+            "ice": null
+          }
+        ],
+        "transportes": [
+          {
+            "estado": "connected",
+            "ice": "connected",
+            "maxMessageSize": 262144
+          }
+        ],
+        "trafego": {
+          "dataChannelEnviados": 127,
+          "dataChannelRecebidos": 130,
+          "mensagensDataChannelEnviadas": 4,
+          "mensagensDataChannelRecebidas": 3,
+          "broadcastChannelEnviados": 192,
+          "broadcastChannelRecebidos": 0,
+          "mensagensBroadcastRecebidas": 0,
+          "sinalizacaoEnviada": 1788,
+          "sinalizacaoRecebida": 3847,
+          "mensagensSinalizacaoEnviadas": 5,
+          "mensagensSinalizacaoRecebidas": 8,
+          "updatesYjsLocais": 0,
+          "updatesYjsRemotos": 0,
+          "bytesYjsLocais": 0,
+          "bytesYjsRemotos": 0,
+          "erros": [],
+          "errosEnvioDataChannel": []
+        }
+      }
+    }
+  ]
+}
