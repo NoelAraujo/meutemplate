@@ -7,7 +7,10 @@ export async function carregarArquivoModelo(url, { cache, baixar, progresso = ()
   try { cached = await cache?.match(url); } catch { /* usa o download */ }
   if (cached) return cached.arrayBuffer();
   progresso({ status: 'download' });
-  const buffer = await baixar();
+  const buffer = await baixar().catch((erro) => {
+    console.error('[traducao-bergamot] falha ao baixar o arquivo do modelo:', url, erro);
+    throw erro;
+  });
   try { await cache?.put(url, new Response(buffer)); } catch { /* pesos continuam disponíveis em RAM */ }
   return buffer;
 }
@@ -47,10 +50,19 @@ async function baixarEmFluxo(backing, url, checksum, extra, progresso) {
 }
 
 export function criarTradutorBergamot({
-  // @vite-ignore: o translator precisa dos arquivos irmãos (worker + wasm) por
-  // URL em runtime; qualquer reescrita de caminho os perderia. Serve.py e o
-  // public/ do Vite expõem /vendor/bergamot/ a partir da raiz do editor.
-  carregarBiblioteca = () => import(/* @vite-ignore */ '/vendor/bergamot/translator.js'),
+  // Especificador em variável (não literal) + @vite-ignore: o translator
+  // precisa dos arquivos irmãos (worker + wasm) por URL em runtime; bundling
+  // ou reescrita de asset os perderia. Em dev o resultado é /@fs/... (módulo
+  // via fs.allow); no build e no serve.py é /vendor/bergamot/translator.js.
+  // O catch registra a URL efetiva: o erro do import() dinâmico é genérico.
+  carregarBiblioteca = () => {
+    const especificador = '../../vendor/bergamot/translator.js';
+    const url = new URL(especificador, import.meta.url).href;
+    return import(/* @vite-ignore */ url).catch((erro) => {
+      console.error('[traducao-bergamot] falha ao importar o tradutor de', url, erro);
+      throw erro;
+    });
+  },
   abrirCache = () => globalThis.caches?.open(CACHE),
 } = {}) {
   let pendente;
@@ -87,9 +99,15 @@ export function criarTradutorBergamot({
       }
       const options = { registryUrl: REGISTRO, downloadTimeout: 120000, pivotLanguage: null };
       const backing = new BackingComCache(options);
-      await backing.getTranslationModel({ from: 'pt', to: 'en' });
+      try {
+        await backing.getTranslationModel({ from: 'pt', to: 'en' });
+      } catch (erro) {
+        console.error('[traducao-bergamot] falha ao carregar o modelo (registry ou download):', erro);
+        throw erro;
+      }
       const translator = new LatencyOptimisedTranslator(options, backing);
       try { await translator.worker; } catch (error) {
+        console.error('[traducao-bergamot] falha ao iniciar o worker de tradução:', error);
         await translator.delete();
         throw error;
       }
