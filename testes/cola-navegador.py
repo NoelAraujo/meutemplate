@@ -79,6 +79,7 @@ const params = new URLSearchParams(location.search);
 const room = params.get('room') || 'sala';
 const sig = params.get('sig') || 'ws://127.0.0.1:9000';
 const tag = params.get('tag') || 'X';
+const password = params.get('pw') || null;
 const db = 'cola-' + room;
 
 const doc = new Y.Doc();
@@ -87,7 +88,7 @@ const ytext = doc.getText('texto');
 // esperado — não acrescenta caractere algum.
 ytext.insert(0, '');
 
-const provider = new WebrtcProvider(room, doc, { signaling: [sig] });
+const provider = new WebrtcProvider(room, doc, { signaling: [sig], password });
 const persist = new IndexeddbPersistence(db, doc);
 
 // dá um clock não-zero no awareness; sem isso a contagem pelo awareness fica
@@ -117,6 +118,7 @@ window.__probe = {
   tag,
   texto,
   conns,
+  bcConns: () => (provider.room ? provider.room.bcConns.size : 0),
   digitar: (s) => { ytext.insert(ytext.length, s); return ytext.toString(); },
   desconectar: () => { provider.disconnect(); return { conns: conns() }; },
   reconectar: () => {
@@ -272,15 +274,18 @@ def esperar_expr(pg, expr_js: str, timeout: float) -> bool:
     return False
 
 
-def abrir_par(browser, porta_serv: int, sala: str, sig_url: str, tag_a: str, tag_b: str):
+def abrir_par(browser, porta_serv: int, sala: str, sig_url: str, tag_a: str, tag_b: str,
+              pw_a: str | None = None, pw_b: str | None = None):
     """Abre dois contexts isolados, cada um com uma página na sala `sala`."""
     cA = browser.new_context()
     cB = browser.new_context()
     pA = cA.new_page()
     pB = cB.new_page()
     url_base = f'http://127.0.0.1:{porta_serv}/index.html'
-    pA.goto(f'{url_base}?room={sala}&sig={sig_url}&tag={tag_a}')
-    pB.goto(f'{url_base}?room={sala}&sig={sig_url}&tag={tag_b}')
+    extra_a = f'&pw={pw_a}' if pw_a else ''
+    extra_b = f'&pw={pw_b}' if pw_b else ''
+    pA.goto(f'{url_base}?room={sala}&sig={sig_url}&tag={tag_a}{extra_a}')
+    pB.goto(f'{url_base}?room={sala}&sig={sig_url}&tag={tag_b}{extra_b}')
     pA.wait_for_function('() => !!window.__pronto', timeout=20000)
     pB.wait_for_function('() => !!window.__pronto', timeout=20000)
     return cA, cB, pA, pB
@@ -438,27 +443,30 @@ def caso_4_recarga(browser, porta_serv: int, sig_url: str) -> tuple[bool, str]:
         if ta_antes != tb_antes or ta_antes.count('AAAA') != 1 or ta_antes.count('BBBB') != 1:
             return False, f'pré-recarga divergente: A={ta_antes!r} B={tb_antes!r}'
 
-        # recarrega. wait_until='networkidle' espera os módulos baixarem; depois
-        # esperamos a janela __pronto ficar disponível, sinal de que a página
-        # (re)montou o probe.
-        pA.reload(wait_until='networkidle')
-        pB.reload(wait_until='networkidle')
-        pA.wait_for_function('() => !!window.__pronto', timeout=20000)
-        pB.wait_for_function('() => !!window.__pronto', timeout=20000)
+        # Repete seis vezes: uma única recarga não pega a reaplicação duplicada
+        # que pode aparecer só depois de hidratar de novo o IndexedDB.
+        for rodada in range(1, 7):
+            pA.reload(wait_until='networkidle')
+            pB.reload(wait_until='networkidle')
+            pA.wait_for_function('() => !!window.__pronto', timeout=20000)
+            pB.wait_for_function('() => !!window.__pronto', timeout=20000)
+            pA.evaluate('() => window.__probe.persistPronto()')
+            pB.evaluate('() => window.__probe.persistPronto()')
 
-        # espera IndexedDB terminar de carregar; depois espera reconexão.
-        pA.evaluate('() => window.__probe.persistPronto()')
-        pB.evaluate('() => window.__probe.persistPronto()')
+            if not esperar_expr(pA, '() => window.__probe.conns() > 0', 30):
+                ca = pA.evaluate('() => window.__probe.conns()')
+                return False, f'após recarga {rodada} A não reconectou (conns={ca})'
+            if not esperar_expr(pB, '() => window.__probe.conns() > 0', 30):
+                cb = pB.evaluate('() => window.__probe.conns()')
+                return False, f'após recarga {rodada} B não reconectou (conns={cb})'
 
-        if not esperar_expr(pA, '() => window.__probe.conns() > 0', 30):
-            ca = pA.evaluate('() => window.__probe.conns()')
-            return False, f'após recarga A não reconectou (conns={ca})'
-        if not esperar_expr(pB, '() => window.__probe.conns() > 0', 30):
-            cb = pB.evaluate('() => window.__probe.conns()')
-            return False, f'após recarga B não reconectou (conns={cb})'
-
-        # pequena pausa para o sync assentar
-        time.sleep(1.5)
+            time.sleep(0.25)
+            ta = pA.evaluate('() => window.__probe.texto()')
+            tb = pB.evaluate('() => window.__probe.texto()')
+            if ta != tb or ta.count('AAAA') != 1 or ta.count('BBBB') != 1:
+                return False, (
+                    f'após recarga {rodada} houve divergência/duplicação: '
+                    f'A={ta!r} B={tb!r}')
 
         ta = pA.evaluate('() => window.__probe.texto()')
         tb = pB.evaluate('() => window.__probe.texto()')
@@ -467,10 +475,89 @@ def caso_4_recarga(browser, porta_serv: int, sig_url: str) -> tuple[bool, str]:
         if ta.count('AAAA') != 1 or ta.count('BBBB') != 1:
             return False, f'após recarga duplicou (AAAA={ta.count("AAAA")}x BBBB={ta.count("BBBB")}x): {ta!r}'
 
-        return True, f'após recarga: texto {ta!r}, sem duplicação'
+        return True, f'após 6 recargas: texto {ta!r}, sem duplicação'
     finally:
         cA.close()
         cB.close()
+
+
+def caso_5_fechamento(browser, porta_serv: int, sig_url: str, timeout: float) -> tuple[bool, str]:
+    """Caso 5: fechar um context remove o par do peer que continua aberto."""
+    sala = f't5-{int(time.time() * 1000)}'
+    cA, cB, pA, pB = abrir_par(browser, porta_serv, sala, sig_url, 'A', 'B')
+    try:
+        if not esperar_expr(pA, '() => window.__probe.conns() > 0', 30):
+            return False, 'par A não conectou'
+        if not esperar_expr(pB, '() => window.__probe.conns() > 0', 30):
+            return False, 'par B não conectou'
+        cA.close()
+        if not esperar_expr(pB, '() => window.__probe.conns() === 0', timeout):
+            return False, f'o peer sobrevivente ainda conta {pB.evaluate("() => window.__probe.conns()")} par(es)'
+        return True, 'o peer sobrevivente observou webrtcConns = 0 após fechar o outro context'
+    finally:
+        try:
+            cA.close()
+        except Exception:
+            pass
+        cB.close()
+
+
+def caso_6_senha_errada(browser, porta_serv: int, sig_url: str) -> tuple[bool, str]:
+    """Caso 6: senhas diferentes não formam par nem mesclam documentos."""
+    sala = f't6-{int(time.time() * 1000)}'
+    cA, cB, pA, pB = abrir_par(
+        browser, porta_serv, sala, sig_url, 'A', 'B', 'senha-correta', 'senha-incorreta')
+    try:
+        pA.evaluate("() => window.__probe.digitar('somente-A')")
+        pB.evaluate("() => window.__probe.digitar('somente-B')")
+        time.sleep(4.0)
+        ca = pA.evaluate('() => window.__probe.conns()')
+        cb = pB.evaluate('() => window.__probe.conns()')
+        ta = pA.evaluate('() => window.__probe.texto()')
+        tb = pB.evaluate('() => window.__probe.texto()')
+        if ca != 0 or cb != 0:
+            return False, f'senhas diferentes negociaram par: A={ca} B={cb}'
+        if ta != 'somente-A' or tb != 'somente-B':
+            return False, f'conteúdo foi mesclado ou alterado: A={ta!r} B={tb!r}'
+        return True, '0 pares nos dois lados; conteúdos locais separados e íntegros'
+    finally:
+        cA.close()
+        cB.close()
+
+
+def caso_7_duas_abas(browser, porta_serv: int, sig_url: str, timeout: float) -> tuple[bool, str]:
+    """Caso 7: duas páginas no mesmo perfil sincronizam por BroadcastChannel."""
+    sala = f't7-{int(time.time() * 1000)}'
+    context = browser.new_context()
+    pA = context.new_page()
+    pB = context.new_page()
+    url_base = f'http://127.0.0.1:{porta_serv}/index.html'
+    pA.goto(f'{url_base}?room={sala}&sig={sig_url}&tag=A')
+    pB.goto(f'{url_base}?room={sala}&sig={sig_url}&tag=B')
+    try:
+        pA.wait_for_function('() => !!window.__pronto', timeout=20000)
+        pB.wait_for_function('() => !!window.__pronto', timeout=20000)
+        if not esperar_expr(pA, '() => window.__probe.bcConns() === 1', timeout):
+            return False, f'aba A não viu bcConns=1 (bc={pA.evaluate("() => window.__probe.bcConns()")})'
+        if not esperar_expr(pB, '() => window.__probe.bcConns() === 1', timeout):
+            return False, f'aba B não viu bcConns=1 (bc={pB.evaluate("() => window.__probe.bcConns()")})'
+        ca = pA.evaluate('() => window.__probe.conns()')
+        cb = pB.evaluate('() => window.__probe.conns()')
+        if ca != 0 or cb != 0:
+            return False, f'as duas abas abriram WebRTC entre si: A={ca} B={cb}'
+        pA.evaluate("() => window.__probe.digitar('aba-A')")
+        pB.evaluate("() => window.__probe.digitar('aba-B')")
+        if not esperar_expr(pA, "() => window.__probe.texto().includes('aba-B')", timeout):
+            return False, 'aba A não recebeu edição da aba B'
+        if not esperar_expr(pB, "() => window.__probe.texto().includes('aba-A')", timeout):
+            return False, 'aba B não recebeu edição da aba A'
+        ta = pA.evaluate('() => window.__probe.texto()')
+        tb = pB.evaluate('() => window.__probe.texto()')
+        if ta != tb or ta.count('aba-A') != 1 or ta.count('aba-B') != 1:
+            return False, f'divergência/duplicação entre abas: A={ta!r} B={tb!r}'
+        return True, f'bcConns=1, webrtcConns=0, texto convergido {ta!r}'
+    finally:
+        context.close()
 
 
 # ---------------------------------------------------------------------------
@@ -526,8 +613,20 @@ def main() -> int:
                 *caso_3_offline(browser, porta_serv, sig_url, args.timeout_offline),
             ))
             resultados.append((
-                'caso 4 — recarga via IndexeddbPersistence sem duplicar texto',
+                'caso 4 — seis recargas via IndexeddbPersistence sem duplicar texto',
                 *caso_4_recarga(browser, porta_serv, sig_url),
+            ))
+            resultados.append((
+                'caso 5 — fechar um context remove o par no sobrevivente',
+                *caso_5_fechamento(browser, porta_serv, sig_url, max(35.0, args.timeout_conexao)),
+            ))
+            resultados.append((
+                'caso 6 — senha errada não conecta nem corrompe conteúdo',
+                *caso_6_senha_errada(browser, porta_serv, sig_url),
+            ))
+            resultados.append((
+                'caso 7 — duas abas sincronizam por BroadcastChannel',
+                *caso_7_duas_abas(browser, porta_serv, sig_url, args.timeout_conexao),
             ))
 
             browser.close()
