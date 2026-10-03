@@ -130,7 +130,7 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
 
   const nav = document.createElement('nav');
   nav.className = 'nav-paginas';
-  nav.setAttribute('aria-label', 'Navegar pelas páginas');
+  nav.setAttribute('aria-label', 'Navegação de páginas e zoom');
   nav.innerHTML = [
     // Cartão no topo: input numérico grande (o número é SEMPRE editável) com o
     // total pequeno logo abaixo. Não tem mais "modo salto" — o input É a UI.
@@ -159,6 +159,13 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
     '  </svg>',
     '</button>',
   ].join('');
+  const controlesZoom = document.getElementById('controles-zoom');
+  const origemZoom = controlesZoom?.parentNode;
+  const proximoZoom = controlesZoom?.nextSibling;
+  if (controlesZoom) {
+    controlesZoom.hidden = false;
+    nav.appendChild(controlesZoom);
+  }
   raiz.appendChild(nav);
 
   const elCartao = nav.querySelector('[data-nav="num"]');
@@ -468,6 +475,10 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
       window.removeEventListener('artbook:revista', aoTrocarRevista);
       window.removeEventListener('artbook:zoom', aoTrocarZoom);
       clearTimeout(timerLeitura);
+      if (controlesZoom && origemZoom) {
+        controlesZoom.hidden = true;
+        origemZoom.insertBefore(controlesZoom, proximoZoom?.parentNode === origemZoom ? proximoZoom : null);
+      }
       nav.remove();
     },
     /** Força uma re-leitura dos nós (útil em testes). */

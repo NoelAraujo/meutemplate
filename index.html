@@ -89,10 +89,7 @@
         </div>
       </div>
     </div>
-    <div class="grupo barra-zoom" role="group" aria-label="Zoom da folha">
-      <button id="zoom-menos" class="icone" type="button" title="Diminuir zoom" aria-label="Diminuir zoom">−</button>
-      <span id="zoom-val" aria-live="off">100%</span>
-      <button id="zoom-mais" class="icone" type="button" title="Aumentar zoom" aria-label="Aumentar zoom">+</button>
+    <div class="grupo barra-zoom" role="group" aria-label="Encaixe da folha">
       <!-- Encaixe: DUAS noções de "caber" que dão zoom diferente em quase toda
            janela — largura (a folha ocupa a largura útil; numa janela baixa, lê-se
            rolando) e página inteira (a folha toda aparece de uma vez). O rótulo do
@@ -300,6 +297,15 @@
   </div>
 
   <div id="aviso-rapido" class="aviso-rapido" role="status" aria-live="polite" hidden></div>
+
+  <!-- O navegador de páginas incorpora estes controles no seu card. Os IDs
+       preservam os handlers de zoom do app e o indicador de porcentagem. -->
+  <div id="controles-zoom" class="nav-paginas-zoom" role="group" aria-label="Zoom da folha" hidden>
+    <hr class="nav-paginas-sep" aria-hidden="true">
+    <button id="zoom-mais" class="nav-paginas-btn" type="button" title="Aumentar zoom" aria-label="Aumentar zoom">+</button>
+    <span id="zoom-val" aria-live="polite">100%</span>
+    <button id="zoom-menos" class="nav-paginas-btn" type="button" title="Diminuir zoom" aria-label="Diminuir zoom">−</button>
+  </div>
 
   <!-- A bancada (tema e painel) é independente do documento: um módulo só
        para ela, carregado ao lado do app.js. -->

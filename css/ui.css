@@ -1123,6 +1123,16 @@ li.sortable-fallback .acoes, li.sortable-fallback .marca { display: none; }
   color: var(--ui-acento);
 }
 
+.nav-paginas-zoom {
+  display: flex; flex-direction: column; gap: 4px;
+}
+.nav-paginas-zoom[hidden] { display: none; }
+.nav-paginas-zoom .nav-paginas-btn { font-size: 18px; }
+.nav-paginas-zoom #zoom-val {
+  font-size: 10.5px; line-height: 20px;
+  text-align: center; color: var(--ui-suave);
+}
+
 /* --- Painel esquerdo: abas (Frente 3 do checklist) --------------------
    Duas abas no topo do painel: "≡ estrutura" (lista) e "+ inserir" (paleta).
    Os conteúdos já existem no DOM (#paleta, #lista-blocos); a aba só troca o
