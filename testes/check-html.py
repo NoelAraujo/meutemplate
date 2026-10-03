@@ -7,12 +7,12 @@ import re, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent   # web/
-HTML = ROOT / 'index.html'
+HTML = ROOT / 'frontend' / 'index.html'
 
 ATTR_RE = re.compile(r'<(script|link)\b[^>]*?\b(src|href)=["\']([^"\']+)["\']', re.IGNORECASE)
 # url(...) dentro de CSS: é assim que o @font-face acha os .otf de ../fonts.
 URL_RE = re.compile(r'url\(\s*["\']?([^"\')]+)["\']?\s*\)')
-CSS_FILES = ('css/artbook.css', 'css/ui.css')
+CSS_FILES = ('frontend/css/artbook.css', 'frontend/css/ui.css')
 
 def main() -> int:
     if not HTML.exists():

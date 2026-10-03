@@ -22,7 +22,7 @@ from playwright.sync_api import sync_playwright
 
 RAIZ = Path(__file__).resolve().parent.parent
 CHROME = '/usr/bin/chromium-browser'
-SINALIZADOR = RAIZ / 'servidor/cola/sinalizador.mjs'
+SINALIZADOR = RAIZ / 'backend/realtime/cola/sinalizador.mjs'
 PNG = base64.b64decode(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/gT8AAAAASUVORK5CYII='
 )

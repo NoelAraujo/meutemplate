@@ -76,7 +76,7 @@ def main():
     thread_http = threading.Thread(target=servidor_http.serve_forever, daemon=True)
     thread_http.start()
     proc_ws = subprocess.Popen(
-        ['node', str(RAIZ / 'servidor/cola/sinalizador.mjs'), str(porta_ws)],
+        ['node', str(RAIZ / 'backend/realtime/cola/sinalizador.mjs'), str(porta_ws)],
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         env={**os.environ, 'REGISTRAR': '1'},
     )

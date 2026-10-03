@@ -1,4 +1,4 @@
-// filepath: web/servidor/cola/sinalizador.mjs
+// filepath: web/backend/realtime/cola/sinalizador.mjs
 // ============================================================================
 // Sinalização do protótipo de edição colaborativa.
 //
@@ -17,7 +17,7 @@
 // O que este arquivo muda em relação ao `bin/server.js` do pacote:
 //
 //   1. **Porta padrão 8766, não 4444.** A 4444 é o default da biblioteca e é
-//      porta que outras ferramentas usam; `servidor/porta.sh` não reserva porta,
+//      porta que outras ferramentas usam; `backend/porta.sh` não reserva porta,
 //      ele MATA quem estiver escutando, então herdar o default é convidar
 //      acidente (ver o item 3 do checklist).
 //   2. **Bind em 127.0.0.1 por padrão.** O original faz `server.listen(port)`,
@@ -31,13 +31,13 @@
 //      AES-GCM. Sem essa opção o servidor não registra conteúdo algum.
 //
 // Uso:
-//   node servidor/cola/sinalizador.mjs [porta]
-//   PORT=8766 HOST=0.0.0.0 REGISTRAR=1 node servidor/cola/sinalizador.mjs
+//   node backend/realtime/cola/sinalizador.mjs [porta]
+//   PORT=8766 HOST=0.0.0.0 REGISTRAR=1 node backend/realtime/cola/sinalizador.mjs
 // ============================================================================
 
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { WebSocketServer } from '../../vendor/cola/ws.cjs';
+import { WebSocketServer } from '../../../frontend/vendor/cola/ws.cjs';
 
 // Mesmos valores do original. `pingTimeout` de 30 s é o que explica o par
 // fantasma medido no checklist: o servidor só derruba quem não responde ao

@@ -14,7 +14,7 @@
 #
 # O item 4 sobe um serve.py próprio em PORT (padrão 8765). Quem estiver na
 # porta é encerrado antes: testar contra um servidor que já rodava seria
-# testar o código de quando ele subiu, não o do disco (ver servidor/porta.sh).
+# testar o código de quando ele subiu, não o do disco (ver backend/porta.sh).
 
 set -u
 
@@ -22,8 +22,8 @@ cd "$(dirname "$0")/../.."
 ROOT="$(pwd)"
 WEB="$ROOT/web"
 PORT="${PORT:-8765}"
-# shellcheck source=../servidor/porta.sh
-. "$WEB/servidor/porta.sh"
+# shellcheck source=../backend/porta.sh
+. "$WEB/backend/porta.sh"
 
 red()   { printf '\033[31m%s\033[0m\n' "$*"; }
 green() { printf '\033[32m%s\033[0m\n' "$*"; }
@@ -92,7 +92,7 @@ PID=
 ENCERRADO=
 cleanup() {
     [ -n "$PID" ] && kill "$PID" 2>/dev/null
-    [ -n "$ENCERRADO" ] && blue "  (o servidor que estava na porta $PORT foi encerrado; rode ./web/abrir.sh para voltar a editar)"
+    [ -n "$ENCERRADO" ] && blue "  (o servidor que estava na porta $PORT foi encerrado; rode ./web/scripts/abrir.sh para voltar a editar)"
 }
 trap cleanup EXIT
 
@@ -103,7 +103,7 @@ fi
 
 # serve.py manda Cache-Control: no-store em todas as respostas. É o que
 # mata o bug de "navegador serviu versão antiga".
-python3 "$WEB/servidor/serve.py" "$PORT" >/dev/null 2>&1 &
+python3 "$WEB/backend/serve.py" "$PORT" >/dev/null 2>&1 &
 PID=$!
 # Aguarda o servidor estar pronto (até 3 s)
 ready=
@@ -159,8 +159,17 @@ tipo_esperado() {
     esac
 }
 
+caminho_disco() {
+    local r="$1"
+    if [[ "$r" == testes/* ]]; then
+        echo "$WEB/$r"
+    else
+        echo "$WEB/frontend/$r"
+    fi
+}
+
 for r in "${ROUTES[@]}"; do
-    disk_hash=$(sha256sum "$WEB/$r" 2>/dev/null | awk '{print $1}')
+    disk_hash=$(sha256sum "$(caminho_disco "$r")" 2>/dev/null | awk '{print $1}')
     wire_hash=$(curl -s "http://127.0.0.1:$PORT/$r" | sha256sum | awk '{print $1}')
     code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/$r")
     esperado=$(tipo_esperado "$r")
@@ -176,7 +185,7 @@ for r in "${ROUTES[@]}"; do
     fi
 done
 
-# As fontes do livro são uma cópia fiel versionada em web/fonts/ (ver o README
+# As fontes do livro são uma cópia fiel versionada em web/frontend/fonts/ (ver o README
 # de lá). Duas checagens, e a segunda é a que importa a longo prazo:
 #   1. o servidor entrega o arquivo — se falhar, o @font-face não carrega e a
 #      folha sai em Arial;
@@ -187,13 +196,13 @@ for fonte in texgyreheros-regular texgyreheros-bold texgyreheros-italic texgyreh
     rel="fonts/$fonte.otf"
     code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/$rel")
     original=$(sha256sum "$ROOT/$rel" 2>/dev/null | awk '{print $1}')
-    copia=$(sha256sum "$WEB/$rel" 2>/dev/null | awk '{print $1}')
+    copia=$(sha256sum "$WEB/frontend/$rel" 2>/dev/null | awk '{print $1}')
     servido=$(curl -s "http://127.0.0.1:$PORT/$rel" | sha256sum | awk '{print $1}')
     if [ "$code" != "200" ]; then
         red "  FAIL  /$rel → HTTP $code (o @font-face não carrega; a folha sai em Arial)"
         fail=1
     elif [ "$servido" != "$copia" ]; then
-        red "  FAIL  /$rel → servido difere de web/$rel (disco=$copia servido=$servido)"
+        red "  FAIL  /$rel → servido difere de web/frontend/$rel (disco=$copia servido=$servido)"
         fail=1
     elif [ -z "$original" ]; then
         echo "  ok    /$rel → 200, sha256 bate (sem o projeto LaTeX ao lado para comparar)"
@@ -201,7 +210,7 @@ for fonte in texgyreheros-regular texgyreheros-bold texgyreheros-italic texgyreh
         red "  FAIL  /$rel → a cópia DIVERGE do original em ../fonts/"
         red "        copia=$copia"
         red "        original=$original"
-        red "        recopie com: cp -p fonts/*.otf web/fonts/"
+        red "        recopie com: cp -p fonts/*.otf web/frontend/fonts/"
         fail=1
     else
         echo "  ok    /$rel → 200, sha256 bate com o original LaTeX"

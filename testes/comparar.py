@@ -14,7 +14,7 @@ O que ele faz:
   4. imprime a diferença média da sobreposição, para acompanhar a evolução.
 
 Uso:
-    python3 web/servidor/serve.py 8801 &          # o script NÃO sobe servidor
+    python3 web/backend/serve.py 8801 &          # o script NÃO sobe servidor
     python3 web/testes/comparar.py --porta 8801
     python3 web/testes/comparar.py --paginas 1,2,3 --saida /tmp/artbook-cmp
 
@@ -130,7 +130,7 @@ def sobrepor(a: Path, b: Path, saida: Path) -> float:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--porta', type=int, default=8801, help='porta do web/servidor/serve.py (padrão 8801)')
+    ap.add_argument('--porta', type=int, default=8801, help='porta do web/backend/serve.py (padrão 8801)')
     ap.add_argument('--paginas', default='1,2,3', help='páginas a comparar (padrão 1,2,3)')
     ap.add_argument('--saida', default=str(RAIZ / 'web' / 'comparacao'), help='pasta das imagens')
     args = ap.parse_args()

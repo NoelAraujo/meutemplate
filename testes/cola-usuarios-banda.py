@@ -370,7 +370,7 @@ def main():
             ('127.0.0.1', http_port), functools.partial(Handler, directory=str(RAIZ)))
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
         sinalizador = subprocess.Popen(
-            ['node', str(RAIZ / 'servidor/cola/sinalizador.mjs'), str(ws_port)],
+            ['node', str(RAIZ / 'backend/realtime/cola/sinalizador.mjs'), str(ws_port)],
             env={**os.environ, 'HOST': '127.0.0.1', 'REGISTRAR': '0'},
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(100):

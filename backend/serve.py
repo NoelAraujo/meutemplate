@@ -14,8 +14,8 @@ Rotas de persistência:
 - POST /api/exportar - Pacote LaTeX (.zip) a partir do .tex/.bib gerados no editor
 
 Uso:
-    ./web/abrir.sh                      # o jeito normal: libera a porta e sobe
-    python3 web/servidor/serve.py [PORTA]    # padrão 8765
+    ./web/scripts/abrir.sh                      # o jeito normal: libera a porta e sobe
+    python3 web/backend/serve.py [PORTA]    # padrão 8765
 """
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -41,18 +41,17 @@ except ImportError:  # execução direta: python3 servidor/serve.py
 
 LIMITE_IMAGEM = 40 * 1024 * 1024
 
-# ROOT é a pasta web/ (a raiz das URLs). PROJ é a pasta do projeto LaTeX, ao
-# lado: o `artbook.cls` carrega as fontes de ../fonts e o pacote de exportação
-# precisa delas de lá.
+# ROOT é a pasta web/frontend/ (a raiz dos assets). PROJ é a pasta do projeto
+# LaTeX, ao lado: o `artbook.cls` carrega as fontes de ../fonts e o pacote de
+# exportação precisa delas de lá.
 #
-# As fontes do @font-face NÃO vêm mais de PROJ: há uma cópia fiel versionada em
-# web/fonts/ (ver web/fonts/README.md), e `translate_path` procura em ROOT
-# primeiro. O fallback para PROJ continua aqui para o resto — `imagens/` do
-# main.tex, por exemplo — e para quem clonar o repositório antes da cópia
-# existir. A divergência entre a cópia e a origem é pega pelo `check.sh`.
-ROOT = Path(__file__).resolve().parent.parent   # este arquivo mora em web/servidor/
-PROJ = ROOT.parent
-DIRETORIO_PROJETOS = ROOT / 'projetos'
+# As fontes do @font-face vêm de web/frontend/fonts/ (ver
+# frontend/fonts/README.md), e `translate_path` procura em ROOT primeiro. O
+# fallback para PROJ continua aqui para o resto — `imagens/` do main.tex, por
+# exemplo — e para quem clonar o repositório antes da cópia existir.
+ROOT = Path(__file__).resolve().parent.parent / 'frontend'  # web/backend/ → web/ → web/frontend
+PROJ = ROOT.parent.parent  # web/frontend/ → web/ → exemplo_default/
+DIRETORIO_PROJETOS = ROOT.parent / 'projetos'  # web/frontend/ → web/ → web/projetos
 
 # Imagens. Cada projeto guarda as suas em projetos/<id>/imagens/, e o bloco
 # grava só o caminho relativo "imagens/<nome>" — o mesmo que o .tex usa, então

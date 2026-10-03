@@ -51,7 +51,7 @@ def main() -> int:
     porta = porta_livre()
     env = {**os.environ, 'HOST': '127.0.0.1', 'SERVIR_DIAGNOSTICO': '1'}
     proc = subprocess.Popen(
-        ['node', str(RAIZ / 'servidor/cola/sinalizador.mjs'), str(porta)],
+        ['node', str(RAIZ / 'backend/realtime/cola/sinalizador.mjs'), str(porta)],
         cwd=RAIZ, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT,
     )
     browser = None
@@ -62,7 +62,7 @@ def main() -> int:
         assert status(f'{base}/') == 200
         assert status(f'{base}/vendor/cola/cola.mjs') == 200
         assert status(f'{base}/api/projetos') == 404
-        assert status(f'{base}/servidor/serve.py') == 404
+        assert status(f'{base}/backend/serve.py') == 404
         with sync_playwright() as pw:
             browser = pw.chromium.launch(executable_path=CHROME, args=['--no-sandbox'])
             ctx_a, ctx_b = browser.new_context(), browser.new_context()

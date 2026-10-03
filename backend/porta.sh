@@ -1,4 +1,4 @@
-# filepath: web/servidor/porta.sh
+# filepath: web/backend/porta.sh
 # ============================================================================
 # `liberar_porta PORTA`: encerra quem estiver escutando na porta, para o
 # abrir.sh e o check.sh subirem o serve.py ATUAL sempre na mesma porta.

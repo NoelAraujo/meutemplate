@@ -19,7 +19,7 @@ JS_FILES = sorted(p for p in ROOT.rglob('*.js') if not any(part.startswith('.') 
 # `patterns.ts` — e é o esbuild que resolve. FORA dessa árvore, `.ts` NÃO é
 # resolução válida: um módulo do app que importasse um `.ts` quebraria no
 # navegador, e este check tem de continuar reprovando isso.
-ORIGEM_VENDOR = (ROOT / 'vendor' / 'nuwell-plot' / 'origem').resolve()
+ORIGEM_VENDOR = (ROOT / 'frontend' / 'vendor' / 'nuwell-plot' / 'origem').resolve()
 
 # import x from "./y"; export x from "./y"; import "./y"; também pega bare specifiers.
 IMPORT_RE = re.compile(

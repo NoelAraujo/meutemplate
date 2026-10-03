@@ -15,7 +15,7 @@ from urllib.error import URLError
 from urllib.request import Request, urlopen
 
 RAIZ = Path(__file__).resolve().parent.parent
-SERVIDOR = RAIZ / 'servidor/serve.py'
+SERVIDOR = RAIZ / 'backend/serve.py'
 LOG = RAIZ / 'testes/logs/cola-figuras.jsonl'
 
 

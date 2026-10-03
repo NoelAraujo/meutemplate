@@ -16,7 +16,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { WebSocket } from '../../vendor/cola/ws.cjs';
+import { WebSocket } from '../../../frontend/vendor/cola/ws.cjs';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const SERVIDOR = path.join(AQUI, 'sinalizador.mjs');

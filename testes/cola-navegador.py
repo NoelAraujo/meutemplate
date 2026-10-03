@@ -170,7 +170,7 @@ __PROBE__
 """
 
 # Mini servidor HTTP só para esta página + o bundle do projeto. O do projeto
-# (`servidor/serve.py`) é mais complexo (rotas de API, exportação LaTeX) e
+# (`backend/serve.py`) é mais complexo (rotas de API, exportação LaTeX) e
 # não precisamos disso aqui; este é o equivalente a `python3 -m http.server`.
 #
 # O override de `.mjs` fica por robustez, não porque o Python erre: nesta
@@ -259,7 +259,7 @@ def subir_servidor_arquivos(porta: int) -> subprocess.Popen:
 
 
 def subir_sinalizador(porta: int) -> subprocess.Popen:
-    """Sobe o sinalizador do projeto (servidor/cola/sinalizador.mjs)."""
+    """Sobe o sinalizador do projeto (backend/realtime/cola/sinalizador.mjs)."""
     proc = subprocess.Popen(
         ['node', str(SINALIZADOR), str(porta)],
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT,

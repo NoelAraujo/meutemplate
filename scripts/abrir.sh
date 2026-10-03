@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# filepath: web/abrir.sh
+# filepath: web/scripts/abrir.sh
 # ============================================================================
 # Sobe o servidor do editor e abre a página no navegador. Um comando só.
 #
-#   ./web/abrir.sh                 # porta 8765
-#   ./web/abrir.sh 9000            # porta escolhida
-#   ./web/abrir.sh --sem-abrir     # sobe o servidor e só imprime o endereço
-#   ./web/abrir.sh --porta 9000 --sem-abrir
+#   ./web/scripts/abrir.sh                 # porta 8765
+#   ./web/scripts/abrir.sh 9000            # porta escolhida
+#   ./web/scripts/abrir.sh --sem-abrir     # sobe o servidor e só imprime o endereço
+#   ./web/scripts/abrir.sh --porta 9000 --sem-abrir
 #
 # O servidor fica em PRIMEIRO PLANO de propósito: Ctrl+C encerra e libera a
 # porta. O navegador abre depois que o servidor responde 200 e depois que a
@@ -15,16 +15,16 @@
 #
 # Se a porta já estiver em uso, quem a ocupa é encerrado e o serve.py sobe de
 # novo: assim o servidor é sempre o código atual, sempre na mesma porta (ver
-# servidor/porta.sh para o porquê).
+# backend/porta.sh para o porquê).
 # ============================================================================
 
 set -u
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RAIZ="$(cd "$AQUI/.." && pwd)"
-SERVE="$AQUI/servidor/serve.py"
+SERVE="$RAIZ/backend/serve.py"
 FONTE="fonts/texgyreheros-regular.otf"
-SINALIZADOR="$AQUI/servidor/cola/sinalizador.mjs"
+SINALIZADOR="$RAIZ/backend/realtime/cola/sinalizador.mjs"
 
 PORTA=8765
 PORTA_SINALIZADOR="${SINALIZADOR_PORTA:-8766}"
@@ -49,8 +49,8 @@ verde()    { printf '\033[32m%s\033[0m\n' "$*"; }
 azul()     { printf '\033[34m%s\033[0m\n' "$*"; }
 
 # --- utilidades ------------------------------------------------------------
-# shellcheck source=servidor/porta.sh
-. "$AQUI/servidor/porta.sh"
+# shellcheck source=backend/porta.sh
+. "$RAIZ/backend/porta.sh"
 
 url_ok() {
     [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "$1")" = "200" ]
