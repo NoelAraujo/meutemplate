@@ -50,7 +50,8 @@ import { agruparPorPagina, idParaPaginas } from './paginas-dos-blocos.mjs';
  * @param {() => Array} opts.referenciasCitadas  referências que entram na lista
  * @param {() => object|null} opts.celulaAtual   célula escolhida no painel (do app)
  * @param {(opts?: object) => void} opts.redesenhar
- * @param {(blocos: Array) => void} opts.previsualizarDocumento  atualiza as folhas durante o arrasto
+ * @param {(blocos: Array, opts?: {seguir: string|null}) => void} opts.previsualizarDocumento
+ *        desenha as folhas durante o arrasto (`seguir` = o bloco que a vista acompanha)
  * @param {(id: string) => void} opts.destacar  realce na folha
  * @param {(id: string, linha: string, tipo: string) => void} opts.selecionarCelula
  *        escolhe a célula clicada na lista (o app abre o painel dela)
@@ -369,8 +370,12 @@ export function criarListasDeBlocos({
       // quando o que mudou foi a ESTRUTURA (célula saindo da prancha, bloco
       // entrando nela), e não só a ordem. A lista sob o ponteiro não é
       // reconstruída: só as folhas.
-      onChange: () => {
-        previsualizarDocumento(planoDaArvore().blocks);
+      //
+      // `seguir` é o bloco que está NA MÃO: o app rola até ele quando ele cai
+      // fora da vista (é o que faz a TELA acompanhar, e não só o desenho).
+      onChange: (e) => {
+        const plano = planoDaArvore({ arrastado: e.item });
+        previsualizarDocumento(plano.blocks, { seguir: plano.seguir });
       },
       onEnd: () => {
         arrastando = false;
@@ -412,9 +417,11 @@ export function criarListasDeBlocos({
    * para a prancha B não está mais em A quando a sublista de B for lida, e a
    * fotografia evita que ela se perca no caminho.
    *
-   * @returns {{blocks: Array, celula: object|null, selecao: string|null}}
+   * @param {object} [opts]
+   * @param {HTMLElement} [opts.arrastado] a linha que está na mão do autor
+   * @returns {{blocks: Array, celula: object|null, selecao: string|null, seguir: string|null}}
    */
-  function planoDaArvore() {
+  function planoDaArvore({ arrastado = null } = {}) {
     const blocos = structuredClone(st.doc.blocks);
     const celula = { valor: null };
     let selecao = st.selecao;
@@ -474,7 +481,26 @@ export function criarListasDeBlocos({
       blocks: reordenarLocal(blocos, ordemDaArvore(novosPorLinha)),
       celula: celula.valor,
       selecao,
+      seguir: idSeguido(arrastado, novosPorLinha),
     };
+  }
+
+  /**
+   * O bloco que a FOLHA deve acompanhar no desenho da prévia — o que está na mão
+   * do autor, já convertido para o documento do plano.
+   *
+   * A linha que ficou no fluxo vira bloco(s) com ids NOVOS: é o primeiro deles
+   * (a figura, quando a linha é "figura e código"). A que entrou numa prancha
+   * perdeu o id de bloco do fluxo — quem se acompanha é a PRANCHA que a recebeu,
+   * que é onde ela vai aparecer. Sem isto a vista ficava parada na página de onde
+   * o bloco saiu.
+   */
+  function idSeguido(arrastado, novosPorLinha) {
+    if (!arrastado) return null;
+    const dona = arrastado.closest('.prancha-filhos')?.dataset.dona;
+    if (dona) return dona;
+    if (arrastado.dataset.linha) return novosPorLinha.get(arrastado.dataset.linha)?.[0] ?? null;
+    return arrastado.dataset.id || null;
   }
 
   /** Reordena blocos pelos ids, como o `st.reordenar` (o que não está na lista vai ao fim). */

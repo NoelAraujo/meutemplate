@@ -533,6 +533,14 @@ UM checkpoint: um arrasto é UM passo do `Ctrl+Z`, por mais células que ele mex
 Antes disso a prévia só sabia PERMUTAR blocos de topo — uma célula nem pedia
 desenho, e um bloco entrando numa prancha aparecia como reordenação.
 
+E a **vista** acompanha também: o plano diz qual bloco está na mão (`seguir`) e o
+`garantirNaVista` do `app.js` traz para a área a **página em que ele vai cair**
+quando ela está fora de vista — sem isso quem arrastava uma figura da prancha
+para outra página continuava olhando a página de origem. Um arrasto também apaga
+a **piscada** que sobrou de um clique na lista: ela é o "olhe aqui" de 1,9 s e,
+reaplicada a cada desenho, puxaria a folha de volta para o bloco clicado — no
+meio do gesto e na soltura.
+
 **Clicar na lista chama o olho para o bloco.** A folha **rola até ele** ficar no
 meio da área e o bloco pisca duas vezes (só cor e sombra — nada que mude a
 altura, porque a paginação já foi medida). Vale também para mover e duplicar:

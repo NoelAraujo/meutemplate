@@ -161,7 +161,7 @@ function agendar() {
   }, 120);
 }
 
-function renderizar({ inspetor = false, documentoTemporario = null } = {}) {
+function renderizar({ inspetor = false, documentoTemporario = null, seguir = null } = {}) {
   const previa = documentoTemporario !== null;
   // Um desenho explícito já resolve o que o editor tinha agendado.
   editor?.cancelarPendente();
@@ -208,9 +208,21 @@ function renderizar({ inspetor = false, documentoTemporario = null } = {}) {
   // que o paginador decidiu (alturas medidas, vãos, capacidade de cada folha).
   window.__artbook = resultado;
 
+  // Quem está com uma linha na MÃO manda mais que o "olhe aqui" da piscada: ela
+  // é de um clique anterior (a da lista acende por 1,9 s) e, reaplicada a cada
+  // desenho, puxaria a folha de volta para o bloco clicado — no meio do arrasto e
+  // na soltura, justamente quando o autor está olhando para onde o bloco vai.
+  if (previa) piscada = null;
+
   desenharFolhas(resultado.paginas);
   marcarCelulasTabela();
-  if (previa) return;
+  // Prévia do arrasto: o desenho já está na folha, mas quem está com o bloco na
+  // mão pode tê-lo levado para outra página — e a vista ficaria na de origem.
+  if (previa) {
+    const alvo = seguir ? alvosDoBloco(seguir)[0] : null;
+    if (alvo) garantirNaVista(alvo);
+    return;
+  }
   estadoDaTela.paginas = resultado.paginas;
   desenharPainelReferencias();
   // O painel de equação aponta para um nó que acabou de ser trocado: reancora
@@ -624,7 +636,9 @@ const listas = criarListasDeBlocos({
   referenciasCitadas: () => referenciasCitadas(st.doc),
   celulaAtual: () => celulaPrancha,
   redesenhar: (opts) => renderizar(opts),
-  previsualizarDocumento: (blocos) => renderizar({ documentoTemporario: blocos }),
+  previsualizarDocumento: (blocos, opts) => renderizar({
+    documentoTemporario: blocos, seguir: opts?.seguir ?? null,
+  }),
   destacar: (id) => destacarNaFolha(id),
   irParaPagina: (numero) => rolarAtePagina(numero),
   selecionarCelula: (id, linha, tipo) => selecionarCelulaDaLinha(id, linha, tipo),
@@ -891,6 +905,32 @@ function rolarAteBloco(el, comportamento = 'smooth') {
   const a = elArea.getBoundingClientRect();
   const alvo = elArea.scrollTop + (r.top - a.top) + r.height / 2 - a.height / 2;
   elArea.scrollTo({ top: Math.max(0, alvo), behavior: comportamento });
+}
+
+/**
+ * A FOLHA ACOMPANHA O ARRASTO: traz para a vista o bloco que está na mão do
+ * autor — e, com ele, a página em que ele vai cair.
+ *
+ * A prévia redesenha as folhas a cada passo do gesto, mas o desenho sozinho não
+ * bastava: quem arrastava uma figura da prancha para outra página continuava
+ * olhando a página de origem, e só via o resultado depois de soltar. Seguir o
+ * bloco pelo CENTRO a cada passo seria pior — ele anda junto com o ponteiro e a
+ * folha viveria escorregando; por isso só se mexe quando ele sai de vista, e a
+ * página inteira (quando cabe na área) é que entra: é a unidade que o autor
+ * perde de vista. Num zoom em que a página não cabe, centra-se o bloco.
+ *
+ * Idempotente de propósito: com o alvo já visível não há rolagem, e repetir a
+ * chamada com o desenho parado não move nada.
+ */
+function garantirNaVista(el) {
+  if (visivelNaArea(el)) return;
+  const a = elArea.getBoundingClientRect();
+  const pagina = el.closest('.papel')?.getBoundingClientRect();
+  if (pagina && pagina.height <= a.height) {
+    elArea.scrollTo({ top: Math.max(0, elArea.scrollTop + pagina.top - a.top - 8), behavior: 'auto' });
+    return;
+  }
+  rolarAteBloco(el, 'auto');
 }
 
 /** Rola a área do papel até o topo da folha `numero` (cabeçalho da lista). */

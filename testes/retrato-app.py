@@ -1130,14 +1130,54 @@ def conferir_prancha_arvore(porta: int) -> list[str]:
             return pg.evaluate("""(nome) => [...document.querySelectorAll('#lista-blocos li[data-id]')]
                 .find((x) => x.querySelector('.rot b')?.textContent === nome)?.dataset.id""", nome)
 
+        def visivel(seletor: str):
+            """Quanto do elemento está dentro da ÁREA DO PAPEL (1 = inteiro) e em
+            que página ele está. É a medida de "a folha acompanha o arrasto": o
+            bloco que está na mão tem de estar à vista a meio gesto."""
+            return pg.evaluate("""(sel) => {
+                const el = document.querySelector(sel);
+                if (!el) return null;
+                const r = el.getBoundingClientRect();
+                const a = document.querySelector('.area').getBoundingClientRect();
+                const visto = Math.min(r.bottom, a.bottom) - Math.max(r.top, a.top);
+                return { pagina: el.closest('.papel')?.dataset.pagina ?? null,
+                         fracao: Math.round(Math.max(0, visto) / r.height * 100) / 100 };
+            }""", seletor)
+
         # --- figura do fluxo PARA DENTRO da prancha --------------------------
+        # A prancha ocupa uma folha inteira, então a figura do fluxo nasce na
+        # página SEGUINTE. Um parágrafo fica no fluxo para essa página continuar
+        # existindo depois do arrasto: sem ele o documento encolheria a uma folha
+        # só e o navegador GRAMPEARIA a rolagem — a vista voltaria para a prancha
+        # sem que o editor tivesse feito nada, e o teste passaria à toa.
+        da_paleta('parágrafo')
+        paragrafo = id_do_bloco('Parágrafo')
         figura = id_do_bloco('Figura')
         if not figura:
             problemas.append('a figura criada pela paleta não apareceu na lista')
-        elif not arrastar_com_mouse(pg, f'#lista-blocos li[data-id="{figura}"]',
-                                    f'#lista-blocos .prancha-filhos[data-dona="{dona}"]'):
-            problemas.append('não achei a figura ou a prancha para arrastar')
         else:
+            # O cenário: a vista vai para a página da figura, para o arrasto
+            # provar que a folha VOLTA para a prancha que recebe a célula.
+            pg.evaluate("() => { document.querySelector('.area').scrollTop = 1e6; }")
+            pg.wait_for_timeout(500)
+            fora = visivel('#paginas .prancha-editor')
+            if fora and fora['fracao'] > 0.1:
+                problemas.append(f'o cenário do arrasto para dentro não pôs a prancha fora da '
+                                 f'vista: {fora}')
+
+            def conferir_previa_dentro() -> None:
+                vista = visivel('#paginas .prancha-editor')
+                if not vista or vista['fracao'] < 0.8:
+                    problemas.append('a meio arrasto a folha devia estar na página da prancha que '
+                                     f'recebe a célula: {vista}')
+
+            if not arrastar_com_mouse(pg, f'#lista-blocos li[data-id="{figura}"]',
+                                      f'#lista-blocos .prancha-filhos[data-dona="{dona}"]',
+                                      ao_segurar=conferir_previa_dentro):
+                problemas.append('não achei a figura ou a prancha para arrastar')
+                figura = None
+
+        if figura:
             depois = estado()
             if 'Figura' in depois['blocos']:
                 problemas.append('a figura continuou no fluxo depois de solta na prancha')
@@ -1190,20 +1230,21 @@ def conferir_prancha_arvore(porta: int) -> list[str]:
                 problemas.append('a célula escolhida na lista não ficou realçada na folha')
 
         # --- célula PARA FORA da prancha -------------------------------------
-        # A prancha sozinha na lista não dá para onde soltar (a sublista ocupa a
-        # linha inteira): um parágrafo abaixo dela abre o lugar do fluxo.
-        da_paleta('parágrafo')
-        paragrafo = id_do_bloco('Parágrafo')
-        # A primeira linha da prancha é "figura e código": ao sair, vira DOIS blocos.
-        # A FOLHA ACOMPANHA O ARRASTO: a meio gesto a figura já está desenhada no
-        # fluxo (a prévia desenha o documento que a árvore representa agora), e
-        # não só depois de soltar.
+        # O parágrafo (que já está no fluxo) abre o lugar onde a célula será
+        # solta — e fica na página SEGUINTE. A primeira linha da prancha é "figura
+        # e código": ao sair, vira DOIS blocos no fluxo. A FOLHA ACOMPANHA O
+        # ARRASTO: a meio gesto a figura já está desenhada no fluxo (a prévia
+        # desenha o documento que a árvore representa agora) E à vista — sem o
+        # `garantirNaVista` a vista ficava na página de onde ela saiu, e o autor só
+        # via o resultado depois de soltar.
         def conferir_previa() -> None:
-            no_fluxo = pg.evaluate(
-                "() => document.querySelectorAll('#paginas figure.figura').length")
-            if no_fluxo != 1:
-                problemas.append('a meio arrasto a folha devia já mostrar a figura no fluxo; '
-                                 f'mostrou {no_fluxo}')
+            vista = visivel('#paginas figure.figura')
+            if not vista:
+                problemas.append('a meio arrasto a folha devia já mostrar a figura no fluxo')
+            elif vista['fracao'] < 1:
+                problemas.append('a meio arrasto a folha não acompanhou o arrasto: a figura que '
+                                 f'está na mão ficou fora da vista (página {vista["pagina"]}, '
+                                 f'{vista["fracao"] * 100:.0f}% dela visível)')
 
         if not arrastar_com_mouse(pg, '#lista-blocos .linha-filha',
                                   f'#lista-blocos li[data-id="{paragrafo}"]',
@@ -1216,6 +1257,12 @@ def conferir_prancha_arvore(porta: int) -> list[str]:
             if depois['blocos'].count('Figura') != 1 or depois['blocos'].count('Código') != 1:
                 problemas.append('a linha "figura e código" devia virar dois blocos no fluxo: '
                                  f'{depois["blocos"]}')
+            # Soltar não devolve a vista para a página de onde o bloco saiu — nem
+            # para o bloco que a piscada de um clique anterior apontava (era o que
+            # acontecia: a piscada vencia na soltura e a figura sumia da vista).
+            solta = visivel('#paginas figure.figura')
+            if not solta or solta['fracao'] < 1:
+                problemas.append(f'a soltura tirou a figura da vista: {solta}')
 
             # --- o botão ↗ tira a última célula sem arrasto ------------------
             pg.locator('#lista-blocos .linha-filha').first.hover()
