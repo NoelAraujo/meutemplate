@@ -33,10 +33,10 @@ Este documento tem duas funções: registrar o que o experimento realmente demon
 
 Leia também:
 
-- [Plano de separação frontend/backend](PLANO-SEPARACAO-FRONTEND-BACKEND.md): fases, APIs e critérios gerais.
+- [Plano de separação frontend/backend](../arquitetura/PLANO-SEPARACAO-FRONTEND-BACKEND.md): fases, APIs e critérios gerais.
 - [Benchmark Svelte/Vanilla](BENCHMARK-SVELTE-VS-VANILLA.md): números históricos, sujeitos às ressalvas da seção 7.
-- [Checklist de UX/UI](UX-UI-CHECKLIST.md): funcionalidades e regressões do editor existente.
-- [Guia de código](CLEAN_CODE_GUIDE.md): convenções do projeto.
+- [Checklist de UX/UI](../checklists/UX-UI-CHECKLIST.md): funcionalidades e regressões do editor existente.
+- [Guia de código](../guias/CLEAN_CODE_GUIDE.md): convenções do projeto.
 
 O plano de separação estabelece que a mudança física de diretórios depende da conclusão e aprovação dos testes preliminares. Continuar os experimentos isolados não exige mover `src/`, `css/`, `vendor/` ou o servidor.
 
