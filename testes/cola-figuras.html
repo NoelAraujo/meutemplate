@@ -20,7 +20,7 @@
 </head>
 <body>
   <h1>Laboratório P2P de figuras</h1>
-  <p>Abra esta página em dois perfis ou navegadores, use a mesma sala e sinalizador. O sinalizador encaminha somente a negociação; os bytes da imagem devem seguir por WebRTC.</p>
+  <p>Abra esta página em dois perfis ou navegadores, use a mesma sala e sinalizador. O sinalizador encaminha somente a negociação; os bytes da imagem devem seguir por WebRTC. Por padrão, a imagem é convertida para WebP q40 antes de calcular o hash e compartilhar.</p>
   <p>Suba o sinalizador com <code>node servidor/cola/sinalizador.mjs</code> e o site com <code>./abrir.sh</code>. Depois abra <code>/testes/cola-figuras.html</code>.</p>
   <div class="linha">
     <label>Sala compartilhada<input id="sala" value="prova-figuras-1"></label>
@@ -31,6 +31,7 @@
   </div>
   <section>
     <h2>Enviar figura deste navegador</h2>
+    <label class="compactar"><input id="compactar" type="checkbox" checked> Converter para WebP q40 antes de compartilhar</label>
     <input id="arquivo" type="file" accept="image/*" disabled>
   </section>
   <h2>Referências compartilhadas</h2>

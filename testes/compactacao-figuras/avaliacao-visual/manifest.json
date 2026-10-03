@@ -1,0 +1,454 @@
+{
+  "gerado_em": "2026-10-03T05:47:14.589441+00:00",
+  "chromium": "154.0.8037.57",
+  "codec": "@jsquash/webp 1.5.0 / libwebp WASM, método 4",
+  "nota": "Q100 também é lossy; avaliação visual humana necessária.",
+  "preferencia_visual_inicial": "Q40 parece ideal para as amostras avaliadas pelo usuário; não generalizar sem testar outros tipos de imagem.",
+  "amostras": [
+    {
+      "slug": "cores-planas",
+      "titulo": "_alta.png",
+      "arquivo": "testes/_alta.png",
+      "original": "cores-planas.original.png",
+      "width": 900,
+      "height": 1200,
+      "original_bytes": 8784,
+      "original_sha256": "30e32a4e17d2077df7098aca3b7a273d7eab6c06fdec8a7dd70302ddf1f5e8d7",
+      "variantes": [
+        {
+          "qualidade": 0,
+          "arquivo": "cores-planas.q0.webp",
+          "bytes": 2696,
+          "reducao_percentual": 69.31,
+          "sha256": "d6902e5441ce28352d0d2fff3cc77277ad28ce1a52e2a5e3b105ee4dccbc2623"
+        },
+        {
+          "qualidade": 10,
+          "arquivo": "cores-planas.q10.webp",
+          "bytes": 2688,
+          "reducao_percentual": 69.4,
+          "sha256": "e8ed80c299096c933c7ad5286cf63fcb9e821ff35c7c8717961ffdd2a2168701"
+        },
+        {
+          "qualidade": 20,
+          "arquivo": "cores-planas.q20.webp",
+          "bytes": 2616,
+          "reducao_percentual": 70.22,
+          "sha256": "3fdd6ecb3e79729319b0904d5f4f226b8403d540211b28eab01bdf7b96241b80"
+        },
+        {
+          "qualidade": 30,
+          "arquivo": "cores-planas.q30.webp",
+          "bytes": 2292,
+          "reducao_percentual": 73.91,
+          "sha256": "6d1cbd48d173f189800936a27d3a06eecf21f11a433003f98ea5876571df922e"
+        },
+        {
+          "qualidade": 40,
+          "arquivo": "cores-planas.q40.webp",
+          "bytes": 2488,
+          "reducao_percentual": 71.68,
+          "sha256": "83b27de21ba2a7c7c4efb6f9fcd1c28662366ad2872844d2fe236914129f2fd3"
+        },
+        {
+          "qualidade": 50,
+          "arquivo": "cores-planas.q50.webp",
+          "bytes": 2378,
+          "reducao_percentual": 72.93,
+          "sha256": "e2a78f9f555920e537a295ae0c9dceac1ed1c721f81bbfc9ce382c237a809e6e"
+        },
+        {
+          "qualidade": 60,
+          "arquivo": "cores-planas.q60.webp",
+          "bytes": 2420,
+          "reducao_percentual": 72.45,
+          "sha256": "107997e2fc3ef33f129811b58edd5098b1a195e44328359a67fee881371ec5bb"
+        },
+        {
+          "qualidade": 70,
+          "arquivo": "cores-planas.q70.webp",
+          "bytes": 2268,
+          "reducao_percentual": 74.18,
+          "sha256": "ec3949c59ce18e699af60337c912390d8a2fb696db2af2def8744290c70cd3fe"
+        },
+        {
+          "qualidade": 80,
+          "arquivo": "cores-planas.q80.webp",
+          "bytes": 2262,
+          "reducao_percentual": 74.25,
+          "sha256": "2e50f0c211e543f0d4b9ed86c1aa6995d46fad7274947e0555f6bd065c9d939a"
+        },
+        {
+          "qualidade": 90,
+          "arquivo": "cores-planas.q90.webp",
+          "bytes": 2440,
+          "reducao_percentual": 72.22,
+          "sha256": "c96eb2869f6e5d3ac190ddcfa3e4f54bd51f6976b3814958a9eca00b407c49f1"
+        },
+        {
+          "qualidade": 100,
+          "arquivo": "cores-planas.q100.webp",
+          "bytes": 2102,
+          "reducao_percentual": 76.07,
+          "sha256": "9c3327ab747c763aabd1271f08db027aa52344a7f2f5281197e2441213163962"
+        }
+      ]
+    },
+    {
+      "slug": "grafico-curva",
+      "titulo": "_prancha_fig.png",
+      "arquivo": "testes/_prancha_fig.png",
+      "original": "grafico-curva.original.png",
+      "width": 844,
+      "height": 729,
+      "original_bytes": 34273,
+      "original_sha256": "e15c8b42bea03575d5439e798641ed0bf9ea7217935d433f40bf3a02bfe3ab2e",
+      "variantes": [
+        {
+          "qualidade": 0,
+          "arquivo": "grafico-curva.q0.webp",
+          "bytes": 2540,
+          "reducao_percentual": 92.59,
+          "sha256": "4a6d856333f9744349787b40595092af404d8123cbe153433f8b1bad8cb25dbc"
+        },
+        {
+          "qualidade": 10,
+          "arquivo": "grafico-curva.q10.webp",
+          "bytes": 3506,
+          "reducao_percentual": 89.77,
+          "sha256": "5f85d68752e5823159c52341081463238e6c8dccd8e4374f9921d78dcacdf946"
+        },
+        {
+          "qualidade": 20,
+          "arquivo": "grafico-curva.q20.webp",
+          "bytes": 3856,
+          "reducao_percentual": 88.75,
+          "sha256": "6a56bc34321b754c0e18bf18ee1fcdcbdff58f981a24cacb1aab13dd956de6e4"
+        },
+        {
+          "qualidade": 30,
+          "arquivo": "grafico-curva.q30.webp",
+          "bytes": 4170,
+          "reducao_percentual": 87.83,
+          "sha256": "4d011bc6b52e9e0ce9766134223a08093070beb624994aea7da96a6a282163ba"
+        },
+        {
+          "qualidade": 40,
+          "arquivo": "grafico-curva.q40.webp",
+          "bytes": 4746,
+          "reducao_percentual": 86.15,
+          "sha256": "cdb626038845aa04de77ad0e93d3240363307254d5663cb44cb5d7a961559c28"
+        },
+        {
+          "qualidade": 50,
+          "arquivo": "grafico-curva.q50.webp",
+          "bytes": 5216,
+          "reducao_percentual": 84.78,
+          "sha256": "f2d5b8bc143592bc5c5300d616e9bd3e31df94b59d954b7f1b1b6fb4c8208481"
+        },
+        {
+          "qualidade": 60,
+          "arquivo": "grafico-curva.q60.webp",
+          "bytes": 5540,
+          "reducao_percentual": 83.84,
+          "sha256": "0b52a2a29eb54688683e410e955b7f7a13bb2da4b95271e1ca072cc24327c423"
+        },
+        {
+          "qualidade": 70,
+          "arquivo": "grafico-curva.q70.webp",
+          "bytes": 5784,
+          "reducao_percentual": 83.12,
+          "sha256": "e448a8df003fec1eed85b479814115e79cba9d0132e92df4db2ac6d85c783d49"
+        },
+        {
+          "qualidade": 80,
+          "arquivo": "grafico-curva.q80.webp",
+          "bytes": 7120,
+          "reducao_percentual": 79.23,
+          "sha256": "da75b32042fdf100bb1079a7ec266798ec8cb9a5e15ee3990cec795f5f302993"
+        },
+        {
+          "qualidade": 90,
+          "arquivo": "grafico-curva.q90.webp",
+          "bytes": 9622,
+          "reducao_percentual": 71.93,
+          "sha256": "3d3afb30acdcd07bec0674aa04cc31ed447eb9aeeaaef5c89af3cb2d0e886feb"
+        },
+        {
+          "qualidade": 100,
+          "arquivo": "grafico-curva.q100.webp",
+          "bytes": 14772,
+          "reducao_percentual": 56.9,
+          "sha256": "9b2b6f99480c9a71eaa9d47c145414a7e38e94e341d55ee826673fb304c45579"
+        }
+      ]
+    },
+    {
+      "slug": "imagem-projeto-aula-02",
+      "titulo": "a1ea9894dc2614ec3f8e869c.png",
+      "arquivo": "projetos/aula-02/imagens/a1ea9894dc2614ec3f8e869c.png",
+      "original": "imagem-projeto-aula-02.original.png",
+      "width": 386,
+      "height": 300,
+      "original_bytes": 122017,
+      "original_sha256": "a1ea9894dc2614ec3f8e869ca622fa8b4a59b944d8a11d9fbfe88e2e77a1ab90",
+      "variantes": [
+        {
+          "qualidade": 0,
+          "arquivo": "imagem-projeto-aula-02.q0.webp",
+          "bytes": 1284,
+          "reducao_percentual": 98.95,
+          "sha256": "11e8c5d3b44512d5c852232f93f373ecbd6b7ac8c5cc1893996e88ae63c406f4"
+        },
+        {
+          "qualidade": 10,
+          "arquivo": "imagem-projeto-aula-02.q10.webp",
+          "bytes": 2324,
+          "reducao_percentual": 98.1,
+          "sha256": "d322e0d98f2e154e35091b6811f2109e3115adc0a7cda88ea98567ca74ef3bb1"
+        },
+        {
+          "qualidade": 20,
+          "arquivo": "imagem-projeto-aula-02.q20.webp",
+          "bytes": 2790,
+          "reducao_percentual": 97.71,
+          "sha256": "02e60a33c304a9757d3cc25d329b432ff5afacb3ff2c8a4ad4d429fcd161ada6"
+        },
+        {
+          "qualidade": 30,
+          "arquivo": "imagem-projeto-aula-02.q30.webp",
+          "bytes": 3218,
+          "reducao_percentual": 97.36,
+          "sha256": "3020fe782daafb14b4f607584fe54cc8cdd3f8cd23d8086d688e895499163fff"
+        },
+        {
+          "qualidade": 40,
+          "arquivo": "imagem-projeto-aula-02.q40.webp",
+          "bytes": 3698,
+          "reducao_percentual": 96.97,
+          "sha256": "7e15e62a037fbc6d1aaeef6d40dfb6f5a634bcfbfbc571d94568e7bf3c6c74cb"
+        },
+        {
+          "qualidade": 50,
+          "arquivo": "imagem-projeto-aula-02.q50.webp",
+          "bytes": 4200,
+          "reducao_percentual": 96.56,
+          "sha256": "84b4a90edc88d7f9f7a6d5a0b8cce4ee92d1c5d5f70fdfd83172f985b8fa6c9a"
+        },
+        {
+          "qualidade": 60,
+          "arquivo": "imagem-projeto-aula-02.q60.webp",
+          "bytes": 4704,
+          "reducao_percentual": 96.14,
+          "sha256": "46c9b7cc31046053cdc3739623899a01b98f68efc36347c86cb291ebb9b96c55"
+        },
+        {
+          "qualidade": 70,
+          "arquivo": "imagem-projeto-aula-02.q70.webp",
+          "bytes": 5188,
+          "reducao_percentual": 95.75,
+          "sha256": "2296952d1b6e2b26e8273bdd7d56ea29b3fa63c6c209f032a4bc7697e8f2bf8f"
+        },
+        {
+          "qualidade": 80,
+          "arquivo": "imagem-projeto-aula-02.q80.webp",
+          "bytes": 6688,
+          "reducao_percentual": 94.52,
+          "sha256": "2daa11a82f21bc1a2b8f01d0d6288f17be06c0e4edb5a08a32e51a995ba6d87a"
+        },
+        {
+          "qualidade": 90,
+          "arquivo": "imagem-projeto-aula-02.q90.webp",
+          "bytes": 11200,
+          "reducao_percentual": 90.82,
+          "sha256": "d50e7512e4e5e8f425ddc0cd22f23e8d9799cd0d28637402c7bf3fb402c3646d"
+        },
+        {
+          "qualidade": 100,
+          "arquivo": "imagem-projeto-aula-02.q100.webp",
+          "bytes": 24338,
+          "reducao_percentual": 80.05,
+          "sha256": "4f3e47d35d97f26d6c53ad6838135c3466719153a7fbce69675f453967877a44"
+        }
+      ]
+    },
+    {
+      "slug": "capa-tipografica",
+      "titulo": "01-tipografica.png",
+      "arquivo": "output/capas/01-tipografica.png",
+      "original": "capa-tipografica.original.png",
+      "width": 1536,
+      "height": 1024,
+      "original_bytes": 1689140,
+      "original_sha256": "8a4cb39b28eddb171c22ae407960716e9e9b17fb974f9be31fbea09a3cd12b4c",
+      "variantes": [
+        {
+          "qualidade": 0,
+          "arquivo": "capa-tipografica.q0.webp",
+          "bytes": 6648,
+          "reducao_percentual": 99.61,
+          "sha256": "4e5be4024c8131ff0158e215ef532302da081f01ea87365e3479143d94a182b8"
+        },
+        {
+          "qualidade": 10,
+          "arquivo": "capa-tipografica.q10.webp",
+          "bytes": 9716,
+          "reducao_percentual": 99.42,
+          "sha256": "ab2a9216afc6e6b17c8cb01f92c06b08f0851e36679321619fcf7af1edc5a983"
+        },
+        {
+          "qualidade": 20,
+          "arquivo": "capa-tipografica.q20.webp",
+          "bytes": 10678,
+          "reducao_percentual": 99.37,
+          "sha256": "5cf41c70cf6d620693bb747674ce9c84321aece22a93feff0877157023920e5b"
+        },
+        {
+          "qualidade": 30,
+          "arquivo": "capa-tipografica.q30.webp",
+          "bytes": 11916,
+          "reducao_percentual": 99.29,
+          "sha256": "7becedc658cf13104af13ddc154145dcde1ab421ccdebd7b4c59cdf4baa5b08e"
+        },
+        {
+          "qualidade": 40,
+          "arquivo": "capa-tipografica.q40.webp",
+          "bytes": 13204,
+          "reducao_percentual": 99.22,
+          "sha256": "93815865e7411240d39da21ae0e1204ab3345cbbe9d26f36c9a6e32ceea1bc2a"
+        },
+        {
+          "qualidade": 50,
+          "arquivo": "capa-tipografica.q50.webp",
+          "bytes": 14492,
+          "reducao_percentual": 99.14,
+          "sha256": "0bfd951e0ab673c166fcda0ca871f9adc569bab5f9c78af77d54fb734e58afee"
+        },
+        {
+          "qualidade": 60,
+          "arquivo": "capa-tipografica.q60.webp",
+          "bytes": 15780,
+          "reducao_percentual": 99.07,
+          "sha256": "09291b4f4f50891f398030ebb2febb293eb4a18e5ca4876c5cef7e4bf5c95a4f"
+        },
+        {
+          "qualidade": 70,
+          "arquivo": "capa-tipografica.q70.webp",
+          "bytes": 17352,
+          "reducao_percentual": 98.97,
+          "sha256": "00e6d004532d680b40f42e120748293291bb0861ff0e14c248d5597b9495a8d5"
+        },
+        {
+          "qualidade": 80,
+          "arquivo": "capa-tipografica.q80.webp",
+          "bytes": 21708,
+          "reducao_percentual": 98.71,
+          "sha256": "96a488960d7d04a2c6b3f4c1f9dc2bd280dbd6561629ad7ffc45f038ab2f60db"
+        },
+        {
+          "qualidade": 90,
+          "arquivo": "capa-tipografica.q90.webp",
+          "bytes": 39006,
+          "reducao_percentual": 97.69,
+          "sha256": "766e24d87f66039620c73993fc5a4fb8ebaa8dc3a2229623aa86edb428efe23c"
+        },
+        {
+          "qualidade": 100,
+          "arquivo": "capa-tipografica.q100.webp",
+          "bytes": 176818,
+          "reducao_percentual": 89.53,
+          "sha256": "8028e1d7ea5676b16754cc3a3a2979a6e86e08459ad30cebc8b818bed8b09ce7"
+        }
+      ]
+    },
+    {
+      "slug": "capa-modernismo-suico",
+      "titulo": "04-modernismo-suico.png",
+      "arquivo": "output/capas/04-modernismo-suico.png",
+      "original": "capa-modernismo-suico.original.png",
+      "width": 1075,
+      "height": 1464,
+      "original_bytes": 1347702,
+      "original_sha256": "49e955cb4ed98e2e93d0a989384566467f037c8ea9e4874e0454cbf6f96e4aa0",
+      "variantes": [
+        {
+          "qualidade": 0,
+          "arquivo": "capa-modernismo-suico.q0.webp",
+          "bytes": 6046,
+          "reducao_percentual": 99.55,
+          "sha256": "aa792439006cbbf585e035cb2165206f3cfc3d038b69abaab69f813c47e9db5d"
+        },
+        {
+          "qualidade": 10,
+          "arquivo": "capa-modernismo-suico.q10.webp",
+          "bytes": 7710,
+          "reducao_percentual": 99.43,
+          "sha256": "325dd5903710097ac8149858e84455bf561b32dc689f6e5393dfb830afd6c8ac"
+        },
+        {
+          "qualidade": 20,
+          "arquivo": "capa-modernismo-suico.q20.webp",
+          "bytes": 8442,
+          "reducao_percentual": 99.37,
+          "sha256": "96ac011c37424ee8257542549360f87444b5e1386543aedf308c8cc1c1965caa"
+        },
+        {
+          "qualidade": 30,
+          "arquivo": "capa-modernismo-suico.q30.webp",
+          "bytes": 8824,
+          "reducao_percentual": 99.35,
+          "sha256": "1f62e7959d2216389c0271914798e4e8389dc590871facf957a55054f61c9484"
+        },
+        {
+          "qualidade": 40,
+          "arquivo": "capa-modernismo-suico.q40.webp",
+          "bytes": 9486,
+          "reducao_percentual": 99.3,
+          "sha256": "d9609670ad42d4a55e1bdb5d08fee8d827731dcfb2d07b541dcdacf910b788df"
+        },
+        {
+          "qualidade": 50,
+          "arquivo": "capa-modernismo-suico.q50.webp",
+          "bytes": 10696,
+          "reducao_percentual": 99.21,
+          "sha256": "5b9bc9d85c3ad7c7a9d0b9b7913033b256e1c68a605fbadcb46fcee47dcca72f"
+        },
+        {
+          "qualidade": 60,
+          "arquivo": "capa-modernismo-suico.q60.webp",
+          "bytes": 11388,
+          "reducao_percentual": 99.16,
+          "sha256": "fc85c828088e775ef7ceba718da83adee69623be3844f460b67685b79a3c43a2"
+        },
+        {
+          "qualidade": 70,
+          "arquivo": "capa-modernismo-suico.q70.webp",
+          "bytes": 12182,
+          "reducao_percentual": 99.1,
+          "sha256": "613dc1d4ea813a386963ec89480daea553931d6cbbc0d909e9a5af4ce8bb6cbf"
+        },
+        {
+          "qualidade": 80,
+          "arquivo": "capa-modernismo-suico.q80.webp",
+          "bytes": 15162,
+          "reducao_percentual": 98.87,
+          "sha256": "9a1f83974138b76b7172a1c0d703e36865edd03fd8ee55d3f4cc848063dc1344"
+        },
+        {
+          "qualidade": 90,
+          "arquivo": "capa-modernismo-suico.q90.webp",
+          "bytes": 34496,
+          "reducao_percentual": 97.44,
+          "sha256": "ed5c212751a6dc54244443ee1fcfdef224182f238188b2c09eedac47eb0191fb"
+        },
+        {
+          "qualidade": 100,
+          "arquivo": "capa-modernismo-suico.q100.webp",
+          "bytes": 171634,
+          "reducao_percentual": 87.26,
+          "sha256": "98a8a3e22313dbdd4513dc5f0bdebe93c3547e92b491a4a2f322c4436695fac4"
+        }
+      ]
+    }
+  ]
+}

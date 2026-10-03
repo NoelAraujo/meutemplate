@@ -1,6 +1,8 @@
 import { entrarNaSala } from '../src/cola/sala.js';
 import { criarCanalFiguras, LIMITE_FIGURA_BYTES } from '../src/cola/figuras.js';
+import { CONFIGURACAO_WEBP_FIGURA, comprimirFiguraWebp } from '../src/cola/compressao-figura.js';
 import { Y } from '../vendor/cola/cola.mjs';
+import './compactacao-figuras/codec/webp-entry.js';
 
 const $ = (seletor) => document.querySelector(seletor);
 const logEl = $('#log');
@@ -111,6 +113,18 @@ $('#entrar').addEventListener('click', async () => {
         });
         canal = criarCanalFiguras({ doc: sessao.doc, sala: sessao.nome, urlSinalizacao: sessao.urlSinalizacao, aoAtualizar });
         window.__tamanhoEstadoYjs = () => Y.encodeStateAsUpdate(sessao.doc).byteLength;
+        window.__figurasMeta = () => [...canal.referencias.entries()];
+        window.__limiteFiguraBytes = LIMITE_FIGURA_BYTES;
+        window.__figuraLocalBase64 = async (hash) => {
+            const blob = await canal.obterLocal(hash);
+            if (!blob) return null;
+            const bytes = new Uint8Array(await blob.arrayBuffer());
+            let binario = '';
+            for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+                binario += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+            }
+            return btoa(binario);
+        };
         $('#sair').disabled = false;
         $('#arquivo').disabled = false;
         const refs = [...canal.referencias.entries()];
@@ -129,7 +143,33 @@ $('#arquivo').addEventListener('change', async (ev) => {
     const arquivo = ev.target.files?.[0];
     if (!arquivo || !canal) return;
     try {
-        const meta = await canal.publicarFigura(arquivo);
+        let paraCompartilhar = arquivo;
+        if ($('#compactar').checked) {
+            if (arquivo.size > LIMITE_FIGURA_BYTES) {
+                throw new Error(`Escolha um arquivo de até ${LIMITE_FIGURA_BYTES} bytes`);
+            }
+            const conversao = await comprimirFiguraWebp(arquivo, window.encodeWebpWasm, CONFIGURACAO_WEBP_FIGURA);
+            paraCompartilhar = conversao.arquivo;
+            const evento = {
+                tipo: 'diagnostico',
+                instante: new Date().toISOString(),
+                evento: 'compressao-webp-concluida',
+                original: arquivo.name,
+                arquivo: conversao.arquivo.name,
+                mime: conversao.arquivo.type,
+                largura: conversao.largura,
+                altura: conversao.altura,
+                bytesOriginais: conversao.bytesOriginais,
+                bytesCompactados: conversao.bytesCompactados,
+                qualidade: conversao.qualidade,
+                metodo: conversao.metodo,
+                duracaoMs: conversao.duracaoMs,
+                heapUsadoBytes: performance.memory?.usedJSHeapSize ?? null,
+            };
+            window.__diagnosticosFiguras.push(evento);
+            log(`WebP q${conversao.qualidade}: ${arquivo.name} · ${conversao.bytesOriginais.toLocaleString()} → ${conversao.bytesCompactados.toLocaleString()} bytes · ${conversao.duracaoMs} ms.`);
+        }
+        const meta = await canal.publicarFigura(paraCompartilhar);
         log(`Anunciada ${meta.nome} · ${meta.hash} · ${meta.tamanho} bytes.`);
     } catch (erro) { log(`Falha ao guardar: ${erro.message}`); }
     ev.target.value = '';

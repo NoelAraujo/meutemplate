@@ -59,8 +59,10 @@ def main():
 
     class Handler(http.server.SimpleHTTPRequestHandler):
         def guess_type(self, path):
-            if path.endswith('.mjs'):
+            if path.endswith(('.mjs', '.js')):
                 return 'text/javascript'
+            if path.endswith('.wasm'):
+                return 'application/wasm'
             return super().guess_type(path)
 
         def log_message(self, *_args):
@@ -81,6 +83,7 @@ def main():
     browser = None
     paginas_diagnostico = []
     erros_browser = []
+    webp_base64 = None
     execucao = f'teste-figuras-{time.time_ns()}'
     diagnosticos_gravados = False
     try:
@@ -103,6 +106,7 @@ def main():
             for pagina in (a, b):
                 pagina.locator('#sala').fill(room)
                 pagina.locator('#sinalizacao').fill(sig)
+                pagina.locator('#compactar').uncheck()
                 pagina.locator('#entrar').click()
             a.get_by_text('Canal WebRTC de figuras pronto.').wait_for(timeout=30000)
             b.get_by_text('Canal WebRTC de figuras pronto.').wait_for(timeout=30000)
@@ -172,6 +176,27 @@ def main():
             a.get_by_text('Falha ao guardar: Escolha um arquivo de até 16777216 bytes').wait_for(timeout=10000)
             assert a.locator('#figuras li').count() == 1, 'arquivo acima do limite foi anunciado'
             print('OK: arquivo acima de 16 MiB é rejeitado antes de anunciar metadados')
+
+            # Fluxo padrão: converter para q40 antes do hash, metadata e envio.
+            a.locator('#compactar').check()
+            png_real = (RAIZ / 'testes/_prancha_fig.png').read_bytes()
+            a.locator('#arquivo').set_input_files({
+                'name': 'curva.png', 'mimeType': 'image/png', 'buffer': png_real,
+            })
+            li_webp = b.locator('#figuras li').filter(has_text='curva.webp')
+            li_webp.wait_for(timeout=20000)
+            meta_webp = a.evaluate("""() => window.__figurasMeta().map(([, meta]) => meta).find(meta => meta.nome === 'curva.webp')""")
+            assert meta_webp and meta_webp['mime'] == 'image/webp', meta_webp
+            assert meta_webp['tamanho'] < len(png_real), (meta_webp, len(png_real))
+            webp_base64 = a.evaluate("(hash) => window.__figuraLocalBase64(hash)", meta_webp['hash'])
+            assert webp_base64, 'WebP q40 não encontrado no armazenamento local'
+            conversao = a.evaluate("""() => window.__diagnosticosFiguras.findLast(e => e.evento === 'compressao-webp-concluida')""")
+            assert conversao and conversao['qualidade'] == 40 and conversao['bytesCompactados'] == meta_webp['tamanho'], conversao
+            li_webp.get_by_role('button', name='Solicitar ao par').click()
+            b.get_by_text('Recebida e conferida: curva.webp').wait_for(timeout=20000)
+            assert li_webp.locator('code').inner_text() == meta_webp['hash']
+            assert li_webp.locator('img').count() == 1
+            print(f"OK: q40 gerou {meta_webp['tamanho']} bytes WebP, calculou hash depois da conversão e transferiu a prévia")
             assert not any(method in {'POST', 'PUT'} and '/api/imagens' in url for method, url in requests)
             print('OK: nenhum upload HTTP para /api/imagens')
             assert not erros_browser, erros_browser
@@ -190,8 +215,11 @@ def main():
             browser = None
         proc_ws.terminate()
         sinalizacao = proc_ws.communicate(timeout=3)[0]
-        assert b'pixel.png' not in sinalizacao and base64.b64encode(imagem_teste) not in sinalizacao
-        print('OK: nome e bytes da imagem não aparecem nos logs do sinalizador')
+        assert b'pixel.png' not in sinalizacao, 'nome PNG apareceu nos logs de sinalização'
+        assert base64.b64encode(imagem_teste) not in sinalizacao, 'bytes PNG apareceram nos logs de sinalização'
+        assert b'curva.webp' not in sinalizacao, 'nome WebP apareceu nos logs de sinalização'
+        assert webp_base64.encode('ascii') not in sinalizacao, 'bytes WebP q40 apareceram nos logs de sinalização'
+        print('OK: nomes e bytes PNG/WebP não aparecem nos logs do sinalizador')
         return 0
     except Exception as erro:
         if not diagnosticos_gravados:

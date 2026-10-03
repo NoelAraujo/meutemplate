@@ -793,6 +793,11 @@ não está instalado e não há sessão CLI detectável, então nenhum recurso
 Railway foi criado nem publicado. Instalação oficial do CLI, se o usuário
 quiser habilitar essa etapa: `npm i -g @railway/cli`; depois autenticar com
 `railway login` e linkar um projeto de teste antes de qualquer `railway up`.
+Por decisão do usuário, a etapa entre redes/dispositivos fica adiada; por ora
+executamos apenas dois contexts locais. `SERVIR_DIAGNOSTICO=1` no sinalizador
+local serve só `/`, a página diagnóstica e o bundle `cola.mjs`; o teste
+`python3 testes/cola-remota-navegador.py` confirma sincronização WebRTC entre
+dois contexts e recebe 404 para a API de projetos e caminhos arbitrários.
 
 **Regra de segurança: não tunelar o `serve.py` inteiro.** Ele expõe API sem
 autenticação — listar, ler, gravar e apagar projetos, enviar e remover imagens,
@@ -1375,7 +1380,9 @@ Depois ampliei o caso 9 para incluir parágrafo fatiado, seleção não colapsad
 hash da paginação e stress por quantidade de edições. O stress registra cada
 operação e para no primeiro erro, sem esperar minutos. As teclas mortas XKB
 headful já foram exercitadas; edição estrutural e integração com engine IBus
-externo continuam pendentes.
+externo continuam pendentes. O caso 9 preserva eventos de erro/console e cada
+edição instrumentada em `testes/logs/diagnostico-local.jsonl` (append-only,
+ignorado pelo Git enquanto investigamos).
 
 **Pré-requisitos (portões do bloco)**
 
@@ -1473,12 +1480,13 @@ rodadas com 16 MiB, o heap ficou entre 38.481.889 e 43.458.137 bytes e a
 estimativa foi 48 MiB. A estimativa soma buffers
 de partes, Blob e buffer temporário de SHA-256; o heap não mede toda memória
 nativa e não garante o mesmo resultado em outros navegadores/dispositivos.
-**Decisão registrada:** aceitar perda visual e converter figuras para WebP no
-cliente antes de compartilhar, guardar e calcular o SHA-256, para reduzir a
-largura de banda. Ainda falta escolher a qualidade e ligar a conversão ao
-protótipo; a medição em Chromium mostrou reduções grandes em cinco PNGs reais.
-O benchmark reproduzível e os resultados estão em
-`testes/compactacao-figuras/` (`python3 testes/compactacao-figuras/bench.py`).
+**Decisão registrada:** converter para WebP no cliente antes de compartilhar,
+guardar e calcular o SHA-256. Após comparar q0–q100 em cinco imagens, o usuário
+considerou q40 ideal para essas amostras. O protótipo usa libwebp WASM, método 4;
+qualidade e método ficam concentrados em `src/cola/compressao-figura.js` para
+facilitar ajustes. A conversão está ativa por padrão na página de prova. O
+benchmark e a galeria visual reproduzíveis ficam em
+`testes/compactacao-figuras/`.
 Não há autenticação/senha neste canal experimental: usar somente em laboratório
 local. **Teste local executado:** `python3 testes/cola-figuras-navegador.py`
 abriu dois contexts Chromium e transferiu 120.068 bytes em três partes, com
@@ -1486,8 +1494,11 @@ progresso, SHA-256 e prévia; o estado codificado do `Y.Doc` cresceu só 193 byt
 Após recarga, o receptor reutilizou a cópia IndexedDB sem nova transferência;
 apagando essa cópia e desligando o detentor, o harness observou "Aguardando um
 par". Também confirmou zero `POST`/`PUT` para `/api/imagens` e, com
-`REGISTRAR=1`, não encontrou nome nem bytes do PNG nos logs do sinalizador.
-O harness aceita `--tamanho-bytes` até 16 MiB, testa rejeição acima do limite e
+`REGISTRAR=1`, não encontrou nome nem bytes do PNG nem do WebP q40 nos logs do
+sinalizador.
+Com q40 ativo, o ensaio converteu a prancha PNG de 34.273 para 4.746 bytes
+WebP antes do hash, metadados e armazenamento; o outro peer recebeu, validou o
+hash e exibiu a prévia. O harness aceita `--tamanho-bytes` até 16 MiB, testa rejeição acima do limite e
 acumula eventos estruturados em `testes/logs/cola-figuras.jsonl`. Pedido feito
 sem par fica enfileirado; a volta do detentor retoma a transferência sem
 recarregar. Um ensaio com cinco contexts confirmou uma cópia binária por
@@ -1515,6 +1526,8 @@ adiado por decisão do usuário.
       também captura page errors, console e falhas de rede.
 - [x] O `Y.Doc` guarda só hash, nome, tipo e tamanho: no harness, anexar
       120.068 bytes cresceu o update codificado do `Y.Doc` em 193 bytes.
+- [x] WebP q40 ocorre antes de calcular o hash e publicar metadados: PNG de
+      34.273 bytes virou WebP de 4.746 bytes, transferido e validado no peer.
 - [x] PC A anexa uma imagem; PC B recebe a referência e pede os bytes ao par.
       **Feito no teste local:** dois contexts Chromium e `RTCDataChannel`
       dedicado (`testes/cola-figuras-navegador.py`).
@@ -1544,8 +1557,8 @@ adiado por decisão do usuário.
       bytes, preserva o `.tex`, responde `X-Artbook-Faltando` e a decisão de
       exportação parcial está registrada.
 - [x] Prova local: a inspeção não viu requisição a `/api/imagens`, e os logs
-      `REGISTRAR=1` não contêm nome nem bytes da figura. A prova entre máquinas
-      e redes continua adiada até o teste de campo autorizado.
+      `REGISTRAR=1` não contêm nome nem bytes das figuras PNG e WebP q40. A prova
+      entre máquinas e redes continua adiada até o teste de campo autorizado.
 
 **Aceite do bloco**
 

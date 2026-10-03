@@ -47,8 +47,10 @@ def main():
 
     class Handler(http.server.SimpleHTTPRequestHandler):
         def guess_type(self, path):
-            if path.endswith('.mjs'):
+            if path.endswith(('.mjs', '.js')):
                 return 'text/javascript'
+            if path.endswith('.wasm'):
+                return 'application/wasm'
             return super().guess_type(path)
 
         def log_message(self, *_args):
@@ -95,6 +97,7 @@ def main():
                 contexts.append(context)
                 page = context.new_page()
                 page.goto(url, wait_until='domcontentloaded')
+                page.locator('#compactar').uncheck()
                 page.locator('#sala').fill(sala)
                 page.locator('#sinalizacao').fill(sig)
                 # Dispara sem aguardar navegação automática do Playwright; a

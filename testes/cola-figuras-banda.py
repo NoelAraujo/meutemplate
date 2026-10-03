@@ -112,7 +112,11 @@ def main():
 
     class Handler(http.server.SimpleHTTPRequestHandler):
         def guess_type(self, path):
-            return 'text/javascript' if path.endswith('.mjs') else super().guess_type(path)
+            if path.endswith(('.mjs', '.js')):
+                return 'text/javascript'
+            if path.endswith('.wasm'):
+                return 'application/wasm'
+            return super().guess_type(path)
 
         def log_message(self, *_args):
             pass
@@ -148,6 +152,7 @@ def main():
                 ctx.add_init_script(INSTRUMENTACAO)
                 p = ctx.new_page()
                 p.goto(f'http://127.0.0.1:{http_port}/testes/cola-figuras.html')
+                p.locator('#compactar').uncheck()
                 p.locator('#sala').fill(sala)
                 p.locator('#sinalizacao').fill(f'ws://127.0.0.1:{ws_port}')
                 p.evaluate("document.querySelector('#entrar').click()")
