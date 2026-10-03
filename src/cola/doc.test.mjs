@@ -238,3 +238,67 @@ test('o campo de texto é mesmo um Y.Text, e os outros campos vão simples', () 
     assert.equal(CAMPOS_TEXTO_PADRAO[0], 'texto');
     assert.equal(ordem(doc).length, 1);
 });
+
+test('movimentos concorrentes do mesmo bloco não criam IDs duplicados', () => {
+    const { a, b } = doisPares();
+    for (const id of ['x', 'y', 'z']) {
+        inserirBloco(a, { id, tipo: 'paragrafo', dados: { texto: id } });
+    }
+    sincronizar(a, b);
+    const updatesA = gravador(a);
+    const updatesB = gravador(b);
+
+    moverBloco(a, 'y', 0);
+    moverBloco(b, 'y', 2);
+    for (const { u } of [...updatesB].reverse()) Y.applyUpdate(a, u);
+    for (const { u } of [...updatesA].reverse()) Y.applyUpdate(b, u);
+
+    assert.deepEqual(idsNaOrdem(a), idsNaOrdem(b), 'os dois peers convergem');
+    assert.equal(ordem(a).length, 3, 'o estado autoritativo mantém uma posição por ID');
+    assert.equal(new Set(idsNaOrdem(a)).size, 3, 'a ordem lógica não duplica IDs');
+    assert.deepEqual([...idsNaOrdem(a)].sort(), ['x', 'y', 'z']);
+});
+
+test('reconexão e replay de updates não duplicam movimentos concorrentes', () => {
+    const { a, b } = doisPares();
+    for (const id of ['x', 'y', 'z']) {
+        inserirBloco(a, { id, tipo: 'paragrafo', dados: { texto: id } });
+    }
+    sincronizar(a, b);
+    const updatesA = gravador(a);
+    const updatesB = gravador(b);
+
+    // Os peers movem o mesmo bloco enquanto desconectados.
+    moverBloco(a, 'y', 0);
+    moverBloco(b, 'y', 2);
+    for (const { u } of [...updatesB].reverse()) Y.applyUpdate(a, u);
+    for (const { u } of [...updatesA].reverse()) Y.applyUpdate(b, u);
+
+    // Modelo de entrega repetida durante reconexão: Yjs precisa ser idempotente.
+    for (const { u } of updatesA) Y.applyUpdate(b, u);
+    for (const { u } of updatesB) Y.applyUpdate(a, u);
+
+    assert.deepEqual(idsNaOrdem(a), idsNaOrdem(b), 'a ordem reconectada converge');
+    assert.equal(ordem(a).length, 3, 'não existe slot estrutural duplicado');
+    assert.equal(new Set(idsNaOrdem(a)).size, 3, 'o replay não duplica IDs');
+});
+
+test('remoção concorrente com movimento não deixa posição órfã', () => {
+    const { a, b } = doisPares();
+    for (const id of ['x', 'y', 'z']) {
+        inserirBloco(a, { id, tipo: 'paragrafo', dados: { texto: id } });
+    }
+    sincronizar(a, b);
+    const updatesA = gravador(a);
+    const updatesB = gravador(b);
+
+    removerBloco(a, 'y');
+    moverBloco(b, 'y', 2);
+    for (const { u } of updatesB) Y.applyUpdate(a, u);
+    for (const { u } of updatesA) Y.applyUpdate(b, u);
+
+    assert.deepEqual(idsNaOrdem(a), idsNaOrdem(b));
+    assert.deepEqual(idsNaOrdem(a).sort(), ['x', 'z']);
+    assert.equal(blocos(a).has('y'), false);
+    assert.equal(blocos(b).has('y'), false);
+});
