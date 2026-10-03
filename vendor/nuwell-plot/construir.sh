@@ -38,6 +38,17 @@ for obrigatorio in "$AQUI/origem/lib/math/math-engine/plot-engine.js" \
     fi
 done
 
+# As fontes de `origem/` são cópias VERBATIM (as adaptações moram todas no
+# adaptador): conferir o registro antes de bundlar evita gerar o motor a partir
+# de uma árvore editada por engano. `origem.sha256` cobre os 53 arquivos,
+# inclusive os 7 do motor de canvas.
+if ! ( cd "$AQUI" && sha256sum -c --quiet origem.sha256 ); then
+    echo "construir.sh: origem/ divergiu de origem.sha256 — recopie as fontes do nuwell" >&2
+    echo "             ou, se a mudança é intencional, regrave o registro com:" >&2
+    echo "             (cd vendor/nuwell-plot && find origem -type f -print0 | sort -z | xargs -0 sha256sum > origem.sha256)" >&2
+    exit 1
+fi
+
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 cd "$TMP"

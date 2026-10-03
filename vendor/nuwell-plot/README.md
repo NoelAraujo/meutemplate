@@ -14,6 +14,7 @@ Ele é carregado por `import()` dinâmico na primeira figura
 vendor/nuwell-plot/
 ├── origem/       53 fontes copiadas VERBATIM do nuwell-frontend
 │                 (46 do motor Plotly + 7 do motor de CANVAS do campo vetorial)
+├── origem.sha256 o registro de integridade dessas 53 fontes
 ├── adaptador/    entrada.mjs — o único arquivo escrito à mão
 ├── construir.sh  regenera o motor.mjs (npm num tmp, esbuild)
 ├── motor.mjs     ARTEFATO — não editar à mão
@@ -31,6 +32,18 @@ vendor/nuwell-plot/
 | Fecho (canvas) | `vector-field/{vector-field-engine,field-expressions,vector-field-from-candidate}.js`, `ode-field/{palette,ode-math,streamlines}.js`, `shared/heatmap-palettes.ts` |
 | Dependências fixadas | `plotly.js-dist-min@3.6.0`, `mathjs@15.2.0`, `nerdamer@1.1.13`, `esbuild@0.27.7` |
 | Tamanho do artefato | 6 080 656 bytes (com o motor de canvas e o `pngDoQuadro` dentro) |
+
+A integridade da cópia está registrada em **`origem.sha256`** — uma linha por
+arquivo de `origem/`, as 53 (inclusive as 7 do motor de canvas), no formato do
+`sha256sum`:
+
+```sh
+cd vendor/nuwell-plot && sha256sum -c origem.sha256
+```
+
+O `construir.sh` confere o registro antes de gerar o `motor.mjs` e recusa a
+árvore que divergiu — as fontes são cópias VERBATIM, e as adaptações moram todas
+no adaptador.
 
 As fontes foram copiadas **sem uma vírgula de diferença** de propósito: assim dá
 para reaplicar um patch do nuwell com `diff` e ver exatamente o que mudou. As

@@ -134,7 +134,7 @@ ROUTES=("index.html" "css/artbook.css" "css/ui.css" \
         "src/state.js" "src/paginar.js" "src/esc.js" "src/exportar.js" "src/projeto.mjs" \
         "src/ui/palette.js" "src/ui/listas.js" "src/ui/inspetor.js" "src/ui/persistencia.mjs" \
         "src/inline.js" "src/exemplo.js" "src/editar.js" "src/matematica.js" "src/formatar.js" \
-        "src/math/figuras.js" "src/ui/figura-controles.mjs" "src/ui/figura-plot.mjs" \
+        "src/math/figuras.js" "src/math/figuras-campo.mjs" "src/ui/figura-controles.mjs" "src/ui/figura-plot.mjs" \
         "src/blocks/registry.js" \
         "vendor/mathlive/mathlive.mjs" "vendor/mathlive/mathlive-static.css" \
         "vendor/sortable/sortable.esm.js" \
@@ -238,6 +238,25 @@ if python3 -c 'import playwright' >/dev/null 2>&1 && [ -x /usr/bin/chromium-brow
     rm -f "$LOG_COLA"
 else
     echo "  aviso  Playwright ou Chromium ausente: pulei o teste de dois navegadores"
+fi
+
+# A prova do CAMPO VETORIAL 2D — o motor de CANVAS, que não é Plotly e por isso
+# não é coberto pelo check-figura.py: painel pelo esquema da view, as duas
+# camadas desenhando, a animação, as opções chegando ao motor, a barra de Espaço
+# preservada para a folha, a coluna de notas sem corte de rótulo e o PNG da
+# exportação. Mesmas dependências do teste acima; quando faltam, AVISA e pula.
+if python3 -c 'import playwright' >/dev/null 2>&1 && [ -x /usr/bin/chromium-browser ]; then
+    LOG_CAMPO=$(mktemp)
+    if timeout 300 python3 "$WEB/testes/check-campo.py" > "$LOG_CAMPO" 2>&1; then
+        echo "  ok    campo vetorial 2D no canvas (testes/check-campo.py)"
+    else
+        red "  FAIL  campo vetorial 2D REPROVADO"
+        sed 's/^/    /' "$LOG_CAMPO" | tail -25
+        fail=1
+    fi
+    rm -f "$LOG_CAMPO"
+else
+    echo "  aviso  Playwright ou Chromium ausente: pulei a prova do campo vetorial"
 fi
 
 # O .tex exportado compilando com o artbook.cls do próprio pacote: é a única
