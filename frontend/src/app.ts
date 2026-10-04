@@ -21,7 +21,6 @@ import { modeloDaTabela } from './blocks/tabela.mts';
 import { paginar, limparCacheDeMedidas } from './paginar.ts';
 import { criarControleDeZoom } from './ui/zoom.ts';
 import * as st from './state.ts';
-import { exemploPalmeiras } from './exemplo.ts';
 import { criarEditor } from './editar.ts';
 import { criarEditorMatematico, FONTES_MATEMATICAS } from './matematica.ts';
 import { criarBarraDeFormato } from './formatar.ts';
@@ -29,13 +28,11 @@ import { criarPaleta } from './ui/palette.ts';
 import { criarInspetor } from './ui/inspetor.ts';
 import { criarInserterInline, dividirParagrafoNaBorda, destinoDaPaleta } from './ui/inserter-inline.ts';
 import type { DestinoPosTextual, DivisaDeParagrafo } from './ui/inserter-inline.ts';
-import { TIPO_BLOCO, TIPO_LINHA_PRANCHA } from './constants.ts';
-import { gerarBib, gerarTeX } from './exportar.ts';
+import { TIPO_BLOCO } from './constants.ts';
 import { inicializarPersistencia, agendarAutoSalvar, avisoRapido } from './ui/persistencia.mts';
 import type { DocumentoSerializavel } from './projeto.mts';
 import type { BlocoEstado } from './state.ts';
 import { inicializarMidia } from './ui/midia.ts';
-import { exportarFiguras } from './ui/figura-export.mts';
 import { ORIGEM_LOCAL, meta as metaCola } from './cola/doc.ts';
 import { definirModoColaborativo, noModoColaborativo } from './cola/modo.ts';
 import { catalogoPadrao, resolverPerfil, estiloDoPerfil } from './perfis/documento.mts';
@@ -48,6 +45,7 @@ import { criarColaboracao } from './app/colaboracao.ts';
 import { criarFolhas } from './app/folhas.ts';
 import { criarImagens } from './app/imagens.ts';
 import { criarLista } from './app/lista.ts';
+import { criarBarra } from './app/barra.ts';
 import { alvosDoBloco, definirCelulaPrancha, marcarCelulasPrancha, rolarAteBloco, revelarBloco, garantirNaVista } from './app/selecao.ts';
 import { $, elArea, elBanner, elContagem, elEstilo, elInspetor, elLista, elListaPretextuais, elLiteral, elPaginas, elPaleta, elVazio } from './app/dom.ts';
 
@@ -616,207 +614,10 @@ const controleDeZoom = criarControleDeZoom({
   obterStorage: () => window.localStorage,
 });
 
-// ---------------------------------------------------------------------------
-// Ações da barra
-// ---------------------------------------------------------------------------
-$('#colaborar').addEventListener('click', async () => {
-  try {
-    if (estado.salaColaborativa?.sessao) {
-      // Após F5, o endereço do anfitrião ainda pode ser localhost. O convite
-      // copiado precisa recuperar o endereço da LAN sem trocar a sala.
-      const link = await colaboracao.conviteParaCompartilhar(estado.salaColaborativa.convite || location.href);
-      estado.salaColaborativa.convite = link;
-      try {
-        await navigator.clipboard.writeText(link);
-        avisoRapido('Convite copiado. Envie o link para quem vai editar.');
-      } catch {
-        window.prompt('Copie este link para compartilhar a sala:', link);
-      }
-      return;
-    }
-    const convite = await colaboracao.criarSalaColaborativa();
-    try { await navigator.clipboard.writeText(convite.link); }
-    catch { window.prompt('Sala criada. Copie e envie este link:', convite.link); }
-    status('sala criada', 'ok', `Sala ${convite.sala}; o convite está pronto para compartilhar.`);
-  } catch (erro) {
-    status('falha na sala', 'erro', (erro as Error).message || String(erro));
-    window.alert(`Não foi possível iniciar a sala: ${(erro as Error | null)?.message || erro}`);
-  }
-});
-
-$('#sair-colaboracao').addEventListener('click', async () => {
-  try { await colaboracao.sairDaSala(); }
-  catch (erro) { status('falha ao sair', 'erro', (erro as Error).message || String(erro)); }
-});
-
-$('#exemplo').addEventListener('click', async () => {
-  if (st.doc.blocks.length && !confirm('Substituir o documento atual pelo exemplo TG ITA sobre palmeiras?')) return;
-  const documento = exemploPalmeiras();
-  if (!await prepararDocumento(documento)) {
-    avisoRapido('Não foi possível carregar o estilo TG ITA.');
-    return;
-  }
-  st.substituir(documento.blocks);
-  st.definirEstilo(documento.estilo, { semHistorico: true });
-  st.doc.literal = documento.literal;
-  st.doc.nocite = documento.nocite;
-  st.doc.metadadosAcademicos = documento.metadadosAcademicos;
-  estado.piscada = null;
-  sincronizarPerfilDoDocumento();
-  limparCacheDeMedidas();
-  atualizarBotaoLiteral();
-  if (!renderizar({ inspetor: true })) {
-    st.undo();
-    sincronizarPerfilDoDocumento();
-    limparCacheDeMedidas();
-    atualizarBotaoLiteral();
-    renderizar({ inspetor: true });
-    return;
-  }
-  elArea.scrollTo({ top: 0, behavior: 'auto' });
-  status('exemplo TG ITA', 'ok', 'Documento demonstrativo sobre palmeiras.');
-});
-
-$('#limpar').addEventListener('click', () => {
-  if (!st.doc.blocks.length) return;
-  if (!confirm('Apagar todos os blocos?')) return;
-  st.limpar();
-  renderizar({ inspetor: true });
-});
-
-$('#imprimir').addEventListener('click', () => window.print());
-
-function baixar(nome: string, texto: BlobPart, tipo: string) {
-  const blob = new Blob([texto], { type: `${tipo};charset=utf-8` });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = nome;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-}
-
-/**
- * Gera (e sobe) os PNGs das figuras de equação que ainda não estão em dia.
- *
- * É o passo que faz o `.tex` sair com o GRÁFICO no lugar da equação, igual à
- * folha: cada bloco Equação com figura vira uma imagem em `imagens/`, e o
- * pacote a leva junto. O que já está em dia (mesma assinatura) não é refeito.
- *
- * Devolve o resultado: quantas gerou, quantas já estavam prontas e as falhas —
- * uma figura que não pôde ser gerada NÃO impede a exportação, ela cai no
- * comportamento antigo (a equação).
- */
-async function garantirFigurasParaExportar() {
-  const resultado = await exportarFiguras(st.doc, {
-    paginas: elPaginas,
-    guardarImagem: imagens.guardarImagem,
-    aviso: (msg) => console.warn('[artbook]', msg),
-  });
-  if (resultado.geradas) {
-    // O caminho do PNG vive no documento: salva para ele não se perder.
-    st.salvar();
-    agendarAutoSalvar();
-  }
-  return resultado;
-}
-
-/** Avisa (sem travar a exportação) das figuras que não puderam ser geradas. */
-function avisarFigurasQueFalharam(resultado: { geradas?: number; prontas?: number; falhas: { motivo?: string }[] }) {
-  if (!resultado.falhas.length) return;
-  const quantas = resultado.falhas.length;
-  avisoRapido(`Sem a figura de ${quantas === 1 ? 'uma equação' : `${quantas} equações`}: `
-    + `${resultado.falhas[0].motivo} — no .tex ${quantas === 1 ? 'ela sai' : 'elas saem'} como equação.`,
-  6000);
-}
-
-$('#tex').addEventListener('click', async () => {
-  status('gerando as figuras…', 'aviso');
-  const figuras = await garantirFigurasParaExportar();
-  avisarFigurasQueFalharam(figuras);
-  baixar('capitulo.tex', gerarTeX(st.doc, estado.tela.numeros), 'text/x-tex');
-  status('ok', 'ok', figuras.geradas ? `capitulo.tex baixado (+${figuras.geradas} figura(s))` : 'capitulo.tex baixado');
-});
-
-// O .bib anda junto com o .tex: `\cite{}` só resolve com o arquivo ao lado.
-$('#bib').addEventListener('click', () => baixar('referencias.bib', gerarBib(st.doc), 'text/plain'));
-
-// A exportação (.tex e .bib) fica em `exportar.js`: lá ela não toca no DOM,
-// então o arquivo gerado pode ser testado no Node (exportar.test.mjs).
-
-
-// ---------------------------------------------------------------------------
-// Teclado
-// ---------------------------------------------------------------------------
-/**
- * O campo de imagem do que está selecionado, ou null.
- *
- * "Selecionar a imagem" é clicar nela: o clique seleciona o bloco Figura ou a
- * célula da prancha. A célula escolhida manda — é a figura que está sob o
- * cursor —; sem ela, vale o bloco Figura.
- */
-function imagemSelecionada() {
-  const b = st.blocoPorId(st.selecao);
-  if (!b) return null;
-  if (estado.celulaPrancha?.id === b.id && estado.celulaPrancha.tipo === TIPO_LINHA_PRANCHA.FIGURA) {
-    const chave = `linhas.${estado.celulaPrancha.linha}.figura.imagem`;
-    return String(st.lerDados(b, chave) || '').trim() ? { id: b.id, chave } : null;
-  }
-  if (b.tipo === TIPO_BLOCO.FIGURA && String(b.dados.imagem || '').trim()) {
-    return { id: b.id, chave: 'imagem' };
-  }
-  return null;
-}
-
-/** O foco está num campo que digita? Então a tecla é dele, não do editor. */
-function digitando() {
-  const el = document.activeElement;
-  return !!el && ((el as HTMLElement).isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
-}
-
-/**
- * Delete (ou Backspace) com uma imagem selecionada LIMPA a imagem.
- *
- * O bloco fica onde está: o que sai é o arquivo, e o `✕` continua sendo o
- * caminho para remover a linha/célula inteira. Com a célula da prancha
- * escolhida, limpa só aquela figura do modelo.
- */
-function limparImagemSelecionada() {
-  if (noModoColaborativo() || digitando()) return false;
-  const alvo = imagemSelecionada();
-  if (!alvo) return false;
-  st.checkpoint();
-  st.updateDados(alvo.id, alvo.chave, '');
-  renderizar({ inspetor: true });
-  status('imagem removida', 'ok', 'Ctrl+Z traz a imagem de volta.');
-  return true;
-}
-
-document.addEventListener('keydown', (e) => {
-  const mod = e.ctrlKey || e.metaKey;
-  if (!mod) {
-    if ((e.key === 'Delete' || e.key === 'Backspace') && limparImagemSelecionada()) e.preventDefault();
-    return;
-  }
-  if (e.key === 'z' || e.key === 'Z') {
-    e.preventDefault();
-    if (noModoColaborativo()) {
-      if (e.shiftKey) estado.undoColaborativo?.redo();
-      else estado.undoColaborativo?.undo();
-      return;
-    }
-    if (e.shiftKey) st.redo();
-    else st.undo();
-    sincronizarPerfilDoDocumento();
-    atualizarBotaoLiteral();
-    renderizar({ inspetor: true });
-  } else if (e.key === 'y' || e.key === 'Y') {
-    e.preventDefault();
-    if (noModoColaborativo()) { estado.undoColaborativo?.redo(); return; }
-    st.redo();
-    sincronizarPerfilDoDocumento();
-    atualizarBotaoLiteral();
-    renderizar({ inspetor: true });
-  }
+const barra = criarBarra({
+  renderizar, agendar, colaboracao, imagens, status, mostrarErro,
+  atualizarBotaoLiteral, sincronizarPerfilDoDocumento, diagnosticarPerfil,
+  prepararDocumento,
 });
 
 // ---------------------------------------------------------------------------
@@ -926,7 +727,7 @@ async function carregarDocumento(doc: DocumentoSerializavel) {
     // Inicializar UI de persistência
     await inicializarPersistencia({
       getDoc, getCtx, carregar: carregarDocumento, preparar: prepararDocumento,
-      garantirFiguras: garantirFigurasParaExportar,
+      garantirFiguras: barra.garantirFigurasParaExportar,
       restaurar: !estado.conviteColaboracao,
     });
     if (estado.conviteColaboracao) {
