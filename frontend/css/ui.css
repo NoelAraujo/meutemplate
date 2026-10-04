@@ -433,6 +433,107 @@ li.sortable-fallback .acoes, li.sortable-fallback .marca { display: none; }
 /* `min-height`: a página que perdeu o único bloco no arrasto ainda recebe a soltura. */
 .pagina-blocos { list-style: none; min-height: 6px; margin: 0; padding: 0 0 0 12px; }
 
+/* --- ÁRVORE DA LISTA (ui/arvore-blocos.mts) ------------------------------
+   A lista do fluxo deixou de ser plana: capítulo → seção → página → blocos.
+   Capítulo e seção são BLOCOS de verdade, então a linha do cabeçalho é a linha
+   do bloco — mesmo grid, mesmas ações, mesma seleção, mesmo arrasto — e ganha
+   só a seta de abrir/fechar à esquerda (a `.ord` cede 20px de recuo para ela).
+   Nada aqui muda o que a lista SIGNIFICA: a ordem do DOM continua sendo a ordem
+   do livro, e `.pagina-blocos` continua sendo o container que o Sortable pega. */
+.lista-blocos li[data-id].nivel {
+  padding-left: 20px;
+  grid-template-rows: var(--ui-controle) auto;
+}
+.lista-blocos li[data-id].nivel > .chev,
+.pagina-grupo.nivel > .chev {
+  position: absolute; left: 1px; top: 0;
+  width: 18px; height: var(--ui-controle);
+  display: grid; place-items: center;
+  padding: 0; border: 0; background: transparent; box-shadow: none;
+  color: var(--ui-suave); font-size: 9px; line-height: 1;
+}
+.lista-blocos li[data-id].nivel > .chev::before,
+.pagina-grupo.nivel > .chev::before {
+  content: "\25B6"; display: block;
+  transition: transform .2s cubic-bezier(.25,.8,.3,1);
+}
+.lista-blocos li[data-id].nivel > .chev[aria-expanded="true"]::before,
+.pagina-grupo.nivel > .chev[aria-expanded="true"]::before { transform: rotate(90deg); }
+.lista-blocos li[data-id].nivel > .chev:hover,
+.pagina-grupo.nivel > .chev:hover { color: var(--ui-acento); }
+
+/* O envelope dos filhos ocupa a LINHA TODA do grid da linha do bloco (a linha
+   é um grid de três colunas: número, rótulo e ações). */
+.lista-blocos li[data-id].nivel > .filhos { grid-column: 1 / -1; grid-row: 2; }
+
+/* Capítulo fala mais alto que a seção; a seção, mais que o bloco. */
+.lista-blocos li[data-id].cap > .rot b { font-size: 13px; }
+.lista-blocos li[data-id].cap > .ord { color: var(--ui-acento); font-weight: 700; }
+.lista-blocos li[data-id].sec > .rot b { font-weight: 600; }
+
+/* A página dentro da árvore: a seta entra no recuo do próprio cabeçalho. */
+.pagina-grupo.nivel { position: relative; }
+.pagina-grupo.nivel > .pagina-cabecalho { padding-left: 22px; }
+
+/* A ABERTURA ANIMADA. `grid-template-rows: 0fr -> 1fr` anima a altura sem
+   medir nada em JS, e o `overflow: hidden` do filho recorta durante o
+   movimento. O `visibility` com atraso tira o conteúdo recolhido da ordem de
+   foco e da árvore de acessibilidade — sem ele o Tab entraria em botões que
+   ninguém vê. O atraso é o tempo da animação: o conteúdo só some depois que a
+   linha terminou de fechar. */
+.filhos {
+  display: grid; grid-template-rows: 0fr;
+  transition: grid-template-rows .26s cubic-bezier(.25,.8,.3,1);
+}
+.filhos > * {
+  overflow: hidden; min-height: 0;
+  visibility: hidden; opacity: 0;
+  transition: opacity .18s ease, visibility 0s linear .26s;
+}
+li.nivel.aberto > .filhos { grid-template-rows: 1fr; }
+li.nivel.aberto > .filhos > * {
+  visibility: visible; opacity: 1;
+  transition: opacity .22s ease .04s, visibility 0s linear 0s;
+}
+.nivel-filhos { list-style: none; margin: 0; padding: 0 0 0 12px; }
+
+/* Sem filhos a seta some — não há o que abrir. */
+li.nivel:not(:has(> .filhos > ol > *)) > .chev { visibility: hidden; }
+
+/* Fixado pela seta: a única marcação de grupo que pinta de acento. */
+li.nivel.fixado > .chev { color: var(--ui-acento); }
+
+/* SEGURANDO: a linha sob o botão pressionado. É o aviso de que ela é pegável —
+   e as ações da linha aparecem junto, que é a outra coisa que dá para fazer
+   com ela. */
+.lista-blocos li[data-id].segurando { background: var(--ui-acento-fraco); border-color: var(--ui-acento); }
+.lista-blocos li.segurando .acoes { visibility: visible; }
+.lista-blocos li.segurando > .ord { color: var(--ui-acento); font-weight: 700; }
+.lista-blocos li.linha-filha.segurando { background: var(--ui-acento-fraco); border-color: var(--ui-acento); }
+
+/* O bloco que acabou de mudar de lugar PISCA no acento. É o "olhe aqui": sem
+   ele, depois de soltar em outro ponto o autor fica sem saber para onde
+   olhar. */
+@keyframes bloco-destacado {
+  0%, 55% { background: var(--ui-acento-fraco); border-color: var(--ui-acento); }
+  100%    { background: transparent; border-color: transparent; }
+}
+.lista-blocos li[data-id].destacado { animation: bloco-destacado 2.4s ease-out; }
+.lista-blocos li[data-id].destacado > .ord { color: var(--ui-acento); font-weight: 700; }
+
+/* Onde um cabeçalho ou grupo solto vai cair (o `.pagina-grupo` já tem a dele). */
+.lista-blocos li[data-id].nivel.pagina-alvo { background: var(--ui-acento-fraco); border-color: var(--ui-acento); }
+
+/* A expansão do arrasto é instantânea de propósito: ela precisa ser medida e
+   compensada no mesmo quadro (ver `abrirTudoAte`). E o fecho do que o arrasto
+   abriu é mais lento que o normal: são muitos grupos se fechando de uma vez,
+   e no ritmo comum isso lê como solavanco. */
+.lista-blocos.sem-animacao .filhos,
+.lista-blocos.sem-animacao .filhos > * { transition: none !important; }
+.lista-blocos.assentando .filhos { transition: grid-template-rows .5s cubic-bezier(.3,.7,.2,1); }
+.lista-blocos.assentando .filhos > * { transition: opacity .42s ease, visibility 0s linear .5s; }
+
+
 /* As CÉLULAS da prancha (ui/listas.js): a sublista indentada, com a mesma cara
    das linhas de bloco. É por ela que se arrasta uma figura para dentro, para
    fora e de uma prancha para outra. A linha vertical mostra que elas estão

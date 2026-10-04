@@ -39,8 +39,21 @@ import {
   blocosDaLinha, linhaDoBloco, linhasComFigura, modeloParaFiguras, tipoDaLinha,
   type LinhaPrancha,
 } from '../blocks/prancha.mts';
-import { agruparPorPagina, idParaPaginas, type PaginaPaginada } from './paginas-dos-blocos.mts';
+import { idParaPaginas, type GrupoDePagina, type PaginaPaginada } from './paginas-dos-blocos.mts';
+import { montarArvore } from './arvore-blocos.mts';
 import { gerarPaginasPosTextuaisUnip } from '../perfis/pretextuais-unip.mts';
+
+/** A seta de abrir/fechar de uma linha com filhos. */
+const SETA_DA_LINHA = '<button type="button" class="chev" aria-expanded="false" '
+  + 'aria-label="Abrir ou fechar" title="Abrir ou fechar"></button>';
+
+/** Os botões de ação de uma linha (bloco, capítulo ou seção — é o mesmo). */
+const ACOES_DA_LINHA = '<span class="acoes">'
+  + '<button class="icone" data-act="up"   title="Subir">↑</button>'
+  + '<button class="icone" data-act="down" title="Descer">↓</button>'
+  + '<button class="icone" data-act="dup"  title="Duplicar">⎘</button>'
+  + '<button class="icone" data-act="del"  title="Excluir">✕</button>'
+  + '</span>';
 
 /** O destino pós-textual que um bloco declara nos próprios dados. */
 export interface PosTextualDoBloco {
@@ -137,6 +150,8 @@ interface EventoDoSortable {
   item: HTMLElement;
   from: HTMLElement;
   to: HTMLElement;
+  oldIndex?: number;
+  newIndex?: number;
 }
 
 /** As opções comuns do arrasto, guardadas para religar as listas a cada desenho. */
@@ -164,6 +179,23 @@ export function criarListasDeBlocos({
   /** As listas de cada página são recriadas a cada desenho, e o Sortable junto. */
   let opcoesDoArrasto: OpcoesDeArrasto | null = null;
   let sortablesDasListas: SortableCriado[] = [];
+  /** Os blocos do fluxo do ÚLTIMO desenho, por id (o cabeçalho consulta aqui). */
+  let porIdDoFluxo = new Map<string, BlocoDaLista>();
+
+  // --- O estado do abrir/fechar da árvore -------------------------------------
+  // Quatro motivos para uma linha de grupo estar aberta — e só UM deles pinta:
+  //   fixados  — o autor fixou pela seta. Pinta de acento (foi escolha dele).
+  //   hover    — só porque o cursor está em cima; sair de cima fecha.
+  //   contexto — o caminho até o bloco que mudou ou está selecionado. NÃO
+  //              pinta: o destaque é do bloco, e acender o capítulo e a seção
+  //              junto embaralha a leitura de onde ele caiu.
+  //   pousando — a árvore inteira aberta, enquanto um bloco está na mão (e
+  //              depois de soltar, até o mouse sair do painel).
+  const fixados = new Set<string>();
+  const hover = new Set<string>();
+  const contexto = new Set<string>();
+  const pousando = new Set<string>();
+  let destacadoTimer: number | undefined;
 
   /**
    * Desenha as DUAS listas: os blocos do fluxo do livro (na ordem do livro) e,
@@ -221,8 +253,17 @@ export function criarListasDeBlocos({
 
     // Os blocos pós-textuais são desenhados em grupos próprios abaixo, mas
     // usam o mesmo renderer de linha que os blocos do fluxo principal.
-    const porId = new Map(todosDoFluxo.map((b) => [b.id, b]));
-    const grupos = agruparPorPagina(doFluxo.map((b) => b.id), idParaPaginas(paginas()));
+    porIdDoFluxo = new Map(todosDoFluxo.map((b) => [b.id, b]));
+    // A árvore: capítulo → seção → página → blocos. O capítulo e a seção são
+    // BLOCOS do documento (têm id, seleção, arrasto e ações), então a linha do
+    // cabeçalho é a linha deles; `arvore-blocos.mts` só diz onde cada um abre
+    // grupo. A página continua vindo do paginador.
+    const arvore = montarArvore(doFluxo.map((b) => b.id), nivelDoCabecalho, idParaPaginas(paginas()));
+    // A árvore nasce RECOLHIDA e reabre só o que os conjuntos guardam, então o
+    // documento encolhe e cresce no mesmo desenho: sem a fotografia da rolagem
+    // a vista voltaria sempre ao topo.
+    const scroller = elLista.closest('.painel');
+    const rolagem = scroller?.scrollTop ?? 0;
     elLista.innerHTML = '';
     const frag = document.createDocumentFragment();
     let ordem = 0;
@@ -234,10 +275,27 @@ export function criarListasDeBlocos({
         + '<button type="button" data-adicionar-pos-textual="anexo">+ Novo anexo</button></div>';
       frag.appendChild(comandos);
     }
-    for (const grupo of grupos) {
-      const linhas = grupo.ids.map((id) => linhaDeBloco({ b: porId.get(id), ordem: ++ordem, ctx, citadas }));
-      frag.appendChild(grupoDePagina(grupo.pagina, linhas));
-    }
+    // `ordem` é a numeração das linhas (1..N, na ordem do livro), e por isso o
+    // contador vive aqui: os grupos são desenhados em profundidade, mas a
+    // contagem atravessa a árvore inteira.
+    const linhasDe = (grupo: GrupoDePagina): HTMLLIElement[] =>
+      grupo.ids.map((id) => linhaDeBloco({ b: porIdDoFluxo.get(id), ordem: ++ordem, ctx, citadas }));
+    const noDeSecao = (secao: { id: string; paginas: GrupoDePagina[] }): HTMLLIElement => {
+      const li = linhaDeCabecalho(secao.id, 'sec', ctx);
+      const ol = li.querySelector<HTMLElement>('.filhos > ol')!;
+      for (const grupo of secao.paginas) ol.appendChild(grupoDePagina(grupo.pagina, linhasDe(grupo)));
+      return li;
+    };
+    const noDeCapitulo = (cap: { id: string; avulsas: GrupoDePagina[]; secoes: { id: string; paginas: GrupoDePagina[] }[] }): HTMLLIElement => {
+      const li = linhaDeCabecalho(cap.id, 'cap', ctx);
+      const ol = li.querySelector<HTMLElement>('.filhos > ol')!;
+      for (const grupo of cap.avulsas) ol.appendChild(grupoDePagina(grupo.pagina, linhasDe(grupo)));
+      for (const secao of cap.secoes) ol.appendChild(noDeSecao(secao));
+      return li;
+    };
+    for (const grupo of arvore.soltos) frag.appendChild(grupoDePagina(grupo.pagina, linhasDe(grupo)));
+    for (const secao of arvore.secoesSoltas) frag.appendChild(noDeSecao(secao));
+    for (const cap of arvore.capitulos) frag.appendChild(noDeCapitulo(cap));
     if (unipAtivo && pretextuais.length) {
       const estrutura = pretextuais[0];
       const mapaPaginas = idParaPaginas(paginas());
@@ -270,8 +328,7 @@ export function criarListasDeBlocos({
         const label = `${pos.titulo}${ativo ? '' : ' · desativado'}`;
         for (const pagina of paginasDaSecao.keys()) {
           const ids = pertencentes.filter((b) => pagina === null || mapaPaginas.get(b.id) === pagina).map((b) => b.id);
-          const linhas = ids.map((id) => linhaDeBloco({ b: porId.get(id), ordem: ++ordem, ctx, citadas }));
-          frag.appendChild(grupoDePagina(pagina, linhas, {
+          frag.appendChild(grupoDePagina(pagina, linhasDe({ pagina: pagina ?? null, ids }), {
             posTextual: { id: estrutura.id, campo: pos.campo, grupo: pos.grupo, letra: pos.letra,
               tipoElemento: pos.tipoElemento, marcadorId: marker?.id },
             titulo: `${label}${pagina ? ` · página ${String(pagina).padStart(2, '0')}` : ''}`,
@@ -282,10 +339,179 @@ export function criarListasDeBlocos({
     elLista.appendChild(frag);
     ligarArrastoDasListas();
 
+    // A árvore foi recriada recolhida; os conjuntos reabrem o que sobreviveu.
+    // SEM ANIMAÇÃO: quem chamou mede posições logo em seguida (o
+    // `garantirVisivel` depois de soltar cairia num documento que ainda ia
+    // crescer, e a rolagem erraria por milhares de pixels).
+    elLista.classList.add('sem-animacao');
+    // As chaves que morreram no redesenho (o primeiro bloco da página mudou,
+    // o grupo virou outro) não podem ficar presas nos conjuntos.
+    const vivas = new Set([...elLista.querySelectorAll('li.nivel')].map((li) => chaveDe(li)));
+    for (const set of [fixados, contexto, pousando]) {
+      for (const chave of [...set]) if (!vivas.has(chave)) set.delete(chave);
+    }
+    // O que está sob o cursor não fecha no redesenho: `:hover` atravessa a
+    // reconstrução do DOM, e os ancestrais do elemento sob o ponteiro casam
+    // junto — é exatamente o caminho que o hover mantinha aberto.
+    hover.clear();
+    for (const li of elLista.querySelectorAll('li.nivel:hover')) {
+      const chave = chaveDe(li);
+      if (chave) hover.add(chave);
+    }
+    // E o caminho até o bloco selecionado fica sempre aberto — é o que a lista
+    // plana garantia de graça.
+    for (const sel of elLista.querySelectorAll('li[aria-selected="true"]')) abrirCaminho(sel, contexto);
+    sincronizar();
+    // ORDEM IMPORTA: abrir ANTES de repor a rolagem. Com a árvore recolhida
+    // não há altura para rolar e o valor se perde — depois, abrir tudo deixa a
+    // vista no topo e quem chamou precisa rolar de novo: era isso que fazia a
+    // tela pular.
+    if (scroller) scroller.scrollTop = rolagem;
+    requestAnimationFrame(() => elLista.classList.remove('sem-animacao'));
+
     elListaRefs.innerHTML = '';
     const fragRefs = document.createDocumentFragment();
     deFora.forEach((b, i) => fragRefs.appendChild(linhaDeBloco({ b, ordem: i + 1, ctx, citadas })));
     elListaRefs.appendChild(fragRefs);
+  }
+
+  /**
+   * O que um id é, do ponto de vista da árvore. Os três níveis de seção andam
+   * juntos: `subsecao` e `subsubsecao` compartilham o comportamento da seção
+   * (ver `criarSubnivel` em blocks/registry/blocos/secao.ts), e o número que os
+   * separa já vem do paginador.
+   */
+  function nivelDoCabecalho(id: string): 'cap' | 'sec' | null {
+    const tipo = porIdDoFluxo.get(id)?.tipo;
+    if (tipo === TIPO_BLOCO.CAPITULO) return 'cap';
+    if (tipo === TIPO_BLOCO.SECAO || tipo === TIPO_BLOCO.SUBSECAO || tipo === TIPO_BLOCO.SUBSUBSECAO) return 'sec';
+    return null;
+  }
+
+  // --- Abrir e fechar a árvore ----------------------------------------------
+  // As chaves são estáveis entre redesenhos: o id do bloco para capítulo e
+  // seção, o id do PRIMEIRO bloco do grupo para a página (o número muda a cada
+  // paginação). O prefixo separa os dois espaços de nomes.
+  const chaveDe = (li: Element | null | undefined): string | null => {
+    const el = li as HTMLElement | null | undefined;
+    if (el?.dataset.id) return `i:${el.dataset.id}`;
+    if (el?.dataset.grupo) return `g:${el.dataset.grupo}`;
+    return null;
+  };
+
+  /** Aplica os conjuntos ao DOM: `.aberto`, a seta e o `.fixado` de cada grupo. */
+  function sincronizar(): void {
+    for (const li of elLista.querySelectorAll<HTMLElement>('li.nivel')) {
+      const chev = li.querySelector<HTMLElement>(':scope > .chev');
+      if (!chev) continue;              // grupo sem cabeçalho: sempre aberto
+      const chave = chaveDe(li);
+      const temFilhos = !!li.querySelector(':scope > .filhos > ol > *');
+      const aberto = temFilhos && !!chave
+        && (fixados.has(chave) || hover.has(chave) || contexto.has(chave) || pousando.has(chave));
+      chev.setAttribute('aria-expanded', String(aberto));
+      li.classList.toggle('aberto', aberto);
+      if (chave) li.classList.toggle('fixado', fixados.has(chave));
+    }
+  }
+
+  /** Põe `el` (se for um nível) e todos os `.nivel` ancestrais em `destino`. */
+  function abrirCaminho(el: Element | null | undefined, destino: Set<string>): boolean {
+    let mudou = false;
+    let alvo = el?.classList.contains('nivel') ? el : el?.closest('li.nivel');
+    while (alvo) {
+      const chave = chaveDe(alvo);
+      if (chave && !destino.has(chave)) { destino.add(chave); mudou = true; }
+      alvo = alvo.parentElement?.closest('li.nivel');
+    }
+    return mudou;
+  }
+
+  /** Tira do `hover` a linha que o cursor deixou e tudo o que está dentro dela. */
+  function fecharSubarvore(li: Element): boolean {
+    let mudou = false;
+    const propria = chaveDe(li);
+    if (propria && hover.delete(propria)) mudou = true;
+    for (const d of li.querySelectorAll('li.nivel')) {
+      const chave = chaveDe(d);
+      if (chave && hover.delete(chave)) mudou = true;
+    }
+    return mudou;
+  }
+
+  /**
+   * Só rola o painel se a linha estiver FORA da vista — e o mínimo para ela
+   * entrar. Nada de centralizar: o drop acontece onde o mouse está, e rolar
+   * depois tiraria o bloco debaixo do cursor. Feito na mão porque os grupos
+   * animados têm `overflow: hidden`, e o `scrollIntoView` também rola ESSES
+   * contêineres por dentro — o conteúdo sairia do lugar.
+   */
+  function garantirVisivel(li: HTMLElement): void {
+    const painel = elLista.closest('.painel');
+    if (!painel) return;
+    const r = li.getBoundingClientRect();
+    const p = painel.getBoundingClientRect();
+    if (r.top < p.top + 8) painel.scrollTop += r.top - p.top - 8;
+    else if (r.bottom > p.bottom - 8) painel.scrollTop += r.bottom - p.bottom + 8;
+  }
+
+  /**
+   * Depois de uma mexida, abre o caminho até o bloco (em `contexto`, que não
+   * pinta) e o faz piscar — o "olhe aqui" sem mover a tela.
+   */
+  function mostrarDepoisDeMover(id: string | null | undefined): void {
+    if (!id) return;
+    const li = elLista.querySelector<HTMLElement>(`li[data-id="${id}"]`);
+    if (!li) return;
+    abrirCaminho(li, contexto);
+    sincronizar();
+    garantirVisivel(li);
+    window.clearTimeout(destacadoTimer);
+    for (const el of elLista.querySelectorAll('.destacado')) el.classList.remove('destacado');
+    void li.offsetWidth;                  // reinicia a animação se for a mesma linha
+    li.classList.add('destacado');
+    destacadoTimer = window.setTimeout(() => li.classList.remove('destacado'), 2500);
+  }
+
+  /**
+   * Abre a árvore INTEIRA de uma vez — segurar um bloco ou começar o arrasto.
+   *
+   * O custo é o reflow: abrir tudo empurraria a linha que está na mão para
+   * longe do cursor, e a posição que o autor mirava deixaria de valer. Duas
+   * medidas resolvem: a expansão é instantânea (`.sem-animacao`, para dar para
+   * medir), e o `scrollTop` é corrigido na mesma medida em que o conteúdo
+   * cresceu acima dela. A linha fica PARADA na tela; só o entorno se acomoda.
+   */
+  function abrirTudoAte(ancora: HTMLElement | null): void {
+    if (pousando.size) return;          // já está aberto: não compensa de novo
+    const scroller = elLista.closest('.painel');
+    elLista.classList.add('sem-animacao');
+    pousando.clear();
+    for (const li of elLista.querySelectorAll<HTMLElement>('li.nivel')) {
+      if (!li.querySelector(':scope > .filhos > ol > *')) continue;
+      const chave = chaveDe(li);
+      if (chave) pousando.add(chave);
+    }
+    const antes = ancora?.getBoundingClientRect().top;
+    sincronizar();
+    if (ancora && antes !== undefined && scroller) {
+      scroller.scrollTop += ancora.getBoundingClientRect().top - antes;
+    }
+    requestAnimationFrame(() => elLista.classList.remove('sem-animacao'));
+  }
+
+  /** Fecha o que o arrasto abriu, mais devagar que o normal: são muitos grupos
+   *  se fechando de uma vez, e no ritmo comum isso lê como solavanco. */
+  function fecharPousando(): void {
+    if (!pousando.size) return;
+    elLista.classList.add('assentando');
+    pousando.clear();
+    sincronizar();
+    window.setTimeout(() => elLista.classList.remove('assentando'), 620);
+  }
+
+  /** Tira a cara de "pegada" de todas as linhas (pointerup/cancel/dragend). */
+  function limparPegada(): void {
+    for (const el of elLista.querySelectorAll('.segurando')) el.classList.remove('segurando');
   }
 
   /** Conta as folhas iniciais do documento, inclusive versos em branco UNIP. */
@@ -313,7 +539,11 @@ export function criarListasDeBlocos({
     } = {},
   ): HTMLLIElement {
     const li = document.createElement('li');
-    li.className = 'pagina-grupo';
+    li.className = 'pagina-grupo nivel';
+    // A chave do abrir/fechar é o PRIMEIRO bloco do grupo, e não o número da
+    // página: o número muda a cada edição (o paginador refaz as páginas), e a
+    // página aberta fecharia sozinha no meio do trabalho.
+    li.dataset.grupo = linhas[0]?.dataset.id || `p${pagina}`;
     if (posTextual) {
       li.classList.add('pagina-grupo-pos-textual');
       li.dataset.posTextualId = posTextual.id;
@@ -327,17 +557,48 @@ export function criarListasDeBlocos({
     if (pagina !== null || posTextual?.marcadorId) {
       li.dataset.pagina = String(pagina);
       const nome = titulo || `Página ${String(pagina).padStart(2, '0')}`;
-      li.innerHTML = `<button type="button" class="pagina-cabecalho" title="${posTextual?.marcadorId ? 'Selecionar elemento pós-textual' : 'Ir para esta página'}">`
+      li.innerHTML = SETA_DA_LINHA
+        + `<button type="button" class="pagina-cabecalho" title="${posTextual?.marcadorId ? 'Selecionar elemento pós-textual' : 'Ir para esta página'}">`
         + `<span class="pagina-titulo">${esc(nome)}</span><span class="pagina-seta" aria-hidden="true">›</span>`
         + '</button>';
     } else if (titulo) {
-      li.innerHTML = `<div class="pagina-cabecalho pagina-cabecalho-pos-textual"><span class="pagina-titulo">${esc(titulo)}</span></div>`;
+      li.innerHTML = SETA_DA_LINHA
+        + `<div class="pagina-cabecalho pagina-cabecalho-pos-textual"><span class="pagina-titulo">${esc(titulo)}</span></div>`;
+    } else {
+      // Sem cabeçalho não há como reabrir: o grupo fica aberto para sempre.
+      li.classList.add('aberto');
     }
     const ol = document.createElement('ol');
     ol.className = 'pagina-blocos';
     if (pagina !== null) ol.setAttribute('aria-label', `Blocos da página ${pagina}`);
     for (const linha of linhas) ol.appendChild(linha);
-    li.appendChild(ol);
+    // O envelope `.filhos` é quem anima a altura ao abrir e fechar (ver ui.css).
+    const filhos = document.createElement('div');
+    filhos.className = 'filhos';
+    filhos.appendChild(ol);
+    li.appendChild(filhos);
+    return li;
+  }
+
+  /**
+   * A linha de um CAPÍTULO ou de uma SEÇÃO. É a linha do BLOCO — mesmo grid,
+   * mesmas ações, mesma seleção, mesmo arrasto — com a seta de abrir/fechar à
+   * esquerda e o envelope dos filhos. O número sai do paginador: é o mesmo que
+   * aparece no PDF.
+   */
+  function linhaDeCabecalho(id: string, nivel: 'cap' | 'sec', ctx: Ctx): HTMLLIElement {
+    const b = porIdDoFluxo.get(id);
+    const li = document.createElement('li');
+    li.dataset.id = id;
+    li.className = `nivel ${nivel}`;
+    li.setAttribute('aria-selected', String(id === st.selecao));
+    const numero = String(ctx.numeros.get(id) || b?.dados?.numero || '');
+    const titulo = String(b?.dados?.titulo ?? '');
+    li.innerHTML = SETA_DA_LINHA
+      + `<span class="ord">${esc(numero)}</span>`
+      + `<span class="rot"><b>${esc(titulo)}</b></span>`
+      + ACOES_DA_LINHA
+      + '<div class="filhos"><ol class="nivel-filhos"></ol></div>';
     return li;
   }
 
@@ -367,12 +628,7 @@ export function criarListasDeBlocos({
       ? 'Figura composta' : def.label;
     li.innerHTML = `<span class="ord" title="Arraste para mover">${ordem}</span>`
       + `<span class="rot">${marca} <b>${esc(nomeBloco)}</b> <span>${esc(resumo)}</span></span>`
-      + '<span class="acoes">'
-      + '<button class="icone" data-act="up"   title="Subir">↑</button>'
-      + '<button class="icone" data-act="down" title="Descer">↓</button>'
-      + '<button class="icone" data-act="dup"  title="Duplicar">⎘</button>'
-      + '<button class="icone" data-act="del"  title="Excluir">✕</button>'
-      + '</span>';
+      + ACOES_DA_LINHA;
     // A prancha abre a sublista das células dela embaixo do próprio nome.
     if (b!.tipo === TIPO_BLOCO.PRANCHA) li.appendChild(listaDeCelulas(b!, ctx));
     return li;
@@ -440,6 +696,17 @@ export function criarListasDeBlocos({
       aoAdicionarPosTextual(adicionarPosTextual.dataset.adicionarPosTextual);
       return;
     }
+    // A seta fixa o grupo aberto (desfaz no segundo clique): é o único jeito
+    // de deixar um nível aberto sem manter o cursor em cima.
+    const chev = alvo?.closest<HTMLElement>('.chev');
+    if (chev) {
+      const chave = chaveDe(chev.closest('li.nivel'));
+      if (chave) {
+        if (fixados.has(chave)) fixados.delete(chave); else fixados.add(chave);
+        sincronizar();
+      }
+      return;
+    }
     const cabecalho = alvo?.closest<HTMLElement>('.pagina-cabecalho');
     if (cabecalho) {
       const grupo = cabecalho.closest<HTMLElement>('.pagina-grupo');
@@ -476,14 +743,39 @@ export function criarListasDeBlocos({
       selecionarCelula(id, null, null);
       return;
     }
+    // Antes do excluir: o grupo da página pode ganhar outra chave no redesenho
+    // (o primeiro bloco dela acabou de sair), então guarda o caminho ACIMA dela
+    // e o vizinho, que sobrevive — é como o lugar da ação não se fecha.
+    const caminhoDoExcluido: string[] = [];
+    let vizinhoDoExcluido: HTMLElement | null = null;
+    if (act === 'del') {
+      vizinhoDoExcluido = (li.nextElementSibling ?? li.previousElementSibling) as HTMLElement | null;
+      for (let a = li.closest('li.nivel')?.parentElement?.closest('li.nivel'); a;
+        a = a.parentElement?.closest('li.nivel')) {
+        const chave = chaveDe(a);
+        if (chave) caminhoDoExcluido.push(chave);
+      }
+    }
     if (act === 'up')   st.moveBlock(id, -1);
     if (act === 'down') st.moveBlock(id, +1);
     if (act === 'dup')  st.duplicateBlock(id);
     if (act === 'del')  st.removeBlock(id);
     if (act === 'up' || act === 'down' || act === 'dup' || act === 'del') aoMudarEstrutura();
     redesenhar({ inspetor: true });
+    if (act === 'del') {
+      for (const chave of caminhoDoExcluido) contexto.add(chave);
+      const ref = vizinhoDoExcluido?.dataset.id
+        ? elLista.querySelector(`li[data-id="${vizinhoDoExcluido.dataset.id}"]`)
+        : vizinhoDoExcluido?.dataset.grupo
+          ? elLista.querySelector(`li[data-grupo="${vizinhoDoExcluido.dataset.grupo}"]`)
+          : null;
+      if (ref) abrirCaminho(ref, contexto);
+      sincronizar();
+      return;
+    }
     // mover/duplicar: mostra onde foi parar
-    if (act !== 'del') destacar(st.selecao);
+    destacar(st.selecao);
+    mostrarDepoisDeMover(st.selecao);
   }
 
   /** Qual célula da linha o painel deve abrir: a figura, se houver. */
@@ -519,10 +811,66 @@ export function criarListasDeBlocos({
   elListaPretextuais?.addEventListener('click', aoClicar);
   elListaRefs.addEventListener('click', aoClicar);
 
-  /** Destaca o grupo da página onde o bloco vai cair (ou nenhum, com `null`). */
+  // --- O HOVER abre o nível sob o cursor; sair de cima fecha. Como cada `li`
+  // contém os próprios filhos, mover o cursor PARA DENTRO do que abriu mantém
+  // aberto. Durante um arrasto o ponteiro dispara mouseover/mouseout à vontade
+  // (o conteúdo cresce embaixo dele) — sem a guarda `arrastando` o próprio
+  // gesto apagava a expansão que o arrasto tinha acabado de criar.
+  elLista.addEventListener('mouseover', (e) => {
+    if (arrastando) return;
+    const li = (e.target as Element | null)?.closest('li.nivel');
+    if (li && abrirCaminho(li, hover)) sincronizar();
+  });
+  elLista.addEventListener('mouseout', (e) => {
+    if (arrastando) return;
+    const li = (e.target as Element | null)?.closest('li.nivel');
+    if (!li || (e.relatedTarget instanceof Node && li.contains(e.relatedTarget))) return;
+    if (fecharSubarvore(li)) sincronizar();
+  });
+  // Tirar o mouse do painel é o gesto que fecha o que o arrasto abriu — sem
+  // isto a árvore ficaria aberta para sempre depois de soltar.
+  elLista.addEventListener('mouseleave', () => {
+    if (arrastando || (!hover.size && !fixados.size && !contexto.size && !pousando.size)) return;
+    hover.clear(); fixados.clear(); contexto.clear();
+    if (pousando.size) { fecharPousando(); return; }
+    sincronizar();
+  });
+  // O teclado percorre a árvore pelo mesmo caminho do cursor.
+  elLista.addEventListener('focusin', (e) => {
+    if (arrastando) return;
+    const li = (e.target as Element | null)?.closest('li.nivel');
+    if (li && abrirCaminho(li, hover)) sincronizar();
+  });
+  elLista.addEventListener('focusout', (e) => {
+    if (arrastando) return;
+    const li = (e.target as Element | null)?.closest('li.nivel');
+    if (!li || (e.relatedTarget instanceof Node && li.contains(e.relatedTarget))) return;
+    if (fecharSubarvore(li)) sincronizar();
+  });
+
+  /**
+   * SEGURAR já basta. Antes só o ARRASTO abria o resto do documento, então o
+   * autor precisava arrastar às cegas para descobrir que a linha era pegável.
+   * O `pointerdown` abre tudo na hora, com a MESMA âncora do arrasto (a linha
+   * sob o cursor não se mexe), e a linha ganha a cara de "pegada" — com as
+   * ações à mostra — enquanto o botão estiver pressionado.
+   */
+  elLista.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || arrastando) return;
+    const alvo = e.target as Element | null;
+    if (alvo?.closest('.acoes, .chev, .pagina-cabecalho, [data-adicionar-pos-textual]')) return;
+    const li = alvo?.closest<HTMLElement>('li[data-id], li.linha-filha');
+    if (!li) return;
+    li.classList.add('segurando');
+    abrirTudoAte(li);
+  });
+  window.addEventListener('pointerup', limparPegada);
+  window.addEventListener('pointercancel', limparPegada);
+
+  /** Destaca o grupo onde a linha vai cair: a página ou o cabeçalho (ou nada). */
   function marcarAlvo(lista: Element | null | undefined): void {
-    const alvo = lista?.closest('.pagina-grupo') || null;
-    for (const grupo of elLista.querySelectorAll('.pagina-grupo.pagina-alvo')) {
+    const alvo = lista?.closest('.pagina-grupo, li.nivel') || null;
+    for (const grupo of elLista.querySelectorAll('.pagina-alvo')) {
       if (grupo !== alvo) grupo.classList.remove('pagina-alvo');
     }
     alvo?.classList.add('pagina-alvo');
@@ -564,6 +912,11 @@ export function criarListasDeBlocos({
       if (celula) return true;
       return !!linhaDoBloco(st.blocoPorId(el.dataset.id) as BlocoDaLista | null);
     }
+    // Um grupo de página inteiro só se move entre os outros grupos e os
+    // cabeçalhos — nunca para dentro de uma lista de blocos ou de uma prancha.
+    if (alvo === elLista || alvo.classList.contains('nivel-filhos')) {
+      return celula || !!el.dataset.id || el.classList.contains('pagina-grupo');
+    }
     // Nas listas do fluxo: os blocos do fluxo e as células que saem da prancha.
     if (celula) return true;
     const bloco = st.blocoPorId(el.dataset.id) as BlocoDaLista | null;
@@ -573,8 +926,10 @@ export function criarListasDeBlocos({
 
   /**
    * Uma instância do Sortable por lista, todas no MESMO grupo: o bloco passa de
-   * uma página para a outra, entra na prancha e sai dela. As antigas morrem
-   * junto com as listas delas.
+   * uma página para a outra, entra na prancha e sai dela, e os cabeçalhos e os
+   * grupos de página se movem entre si nos níveis de cima (a própria
+   * `elLista` e as `.nivel-filhos` são listas do grupo `fluxo`). As antigas
+   * morrem junto com as listas delas.
    */
   function ligarArrastoDasListas(): void {
     sortablesDasListas.forEach((s) => s.destroy());
@@ -582,12 +937,18 @@ export function criarListasDeBlocos({
     const comum = opcoesDoArrasto;
     if (!comum) return;
     const listas = [
+      elLista,
+      ...elLista.querySelectorAll<HTMLElement>('.nivel-filhos'),
       ...elLista.querySelectorAll<HTMLElement>('.pagina-blocos'),
       ...elLista.querySelectorAll<HTMLElement>('.prancha-filhos'),
     ];
     for (const ol of listas) {
+      // Nos níveis de grupo os itens pegáveis são os cabeçalhos e as páginas;
+      // a linha de comandos pós-textuais e os espaços não se movem.
+      const ehGrupo = ol === elLista || ol.classList.contains('nivel-filhos');
       sortablesDasListas.push(Sortable.create(ol, {
         ...comum,
+        ...(ehGrupo ? { draggable: 'li.nivel, li.pagina-grupo' } : {}),
         group: { name: 'fluxo', put: (to: { el: Element }, from: unknown, el: HTMLElement) => aceitaNaLista(to.el, el) },
         onStart: (e: EventoDoSortable) => { comum.onStart(e); marcarAlvo(e.from); },
         onMove: (e: EventoDoSortable) => { marcarAlvo(e.to); },
@@ -606,12 +967,13 @@ export function criarListasDeBlocos({
       forceFallback: true,
       fallbackOnBody: true,      // o clone não fica preso no painel que rola
       fallbackTolerance: 3,      // tremor de clique não vira arrasto
-      filter: '.acoes',          // os botões da linha não iniciam arrasto
+      // Os botões, a seta e o cabeçalho da página (que navega) não arrastam.
+      filter: '.acoes, .chev, .pagina-cabecalho',
       preventOnFilter: true,
       ghostClass: 'arrastando-fantasma',
       chosenClass: 'arrastando',
       dragClass: 'arrastando-ativo',
-      onStart: () => { arrastando = true; },
+      onStart: (e) => { arrastando = true; abrirTudoAte(e.item); },
       // O Sortable já moveu a linha no DOM quando emite `change`. A folha passa
       // a acompanhar o documento que a ÁRVORE representa AGORA — inclusive
       // quando o que mudou foi a ESTRUTURA (célula saindo da prancha, bloco
@@ -624,19 +986,26 @@ export function criarListasDeBlocos({
         const plano = planoDaArvore({ arrastado: e.item });
         previsualizarDocumento(plano.blocks, { seguir: plano.seguir });
       },
-      onEnd: () => {
+      onEnd: (e) => {
         arrastando = false;
         arrastouRecentemente = true;
         setTimeout(() => { arrastouRecentemente = false; }, 250);
+        limparPegada();
+        // Soltou DE VERDADE (mudou de lista ou de lugar): a árvore fica aberta
+        // e o bloco pisca — quem fecha é o mouseleave do painel. Cancelou
+        // (mesma posição, fora de qualquer lista): fecha na hora.
+        const pousou = e.from !== e.to || e.oldIndex !== e.newIndex;
         // Em microtask: o redesenho destrói as listas e o Sortable delas, e o
         // Sortable ainda trabalha (save, limpeza) depois do `end`.
         queueMicrotask(() => {
-          const resultado = aplicarArvore();
+          const resultado = aplicarArvore(e.item);
           aoMudarEstrutura();
           // Soltar numa prancha abre o painel da célula que chegou; soltar uma
           // célula no fluxo deixa o bloco novo selecionado.
           if (resultado.celula) selecionarCelula(resultado.celula.id, resultado.celula.linha, resultado.celula.tipo);
           else redesenhar({ inspetor: true });
+          if (pousou) mostrarDepoisDeMover(resultado.seguir ?? resultado.celula?.id);
+          else fecharPousando();
         });
       },
     };
@@ -724,16 +1093,16 @@ export function criarListasDeBlocos({
     //    referências depois (elas não caem no meio do texto).
     const blocksOrdenados = reordenarLocal(blocos, ordemDaArvore(novosPorLinha));
     for (const grupo of elLista.querySelectorAll<HTMLElement>('.pagina-grupo[data-pos-textual-campo]')) {
-      for (const li of grupo.querySelector(':scope > .pagina-blocos')?.children || []) {
+      for (const li of grupo.querySelectorAll(':scope .pagina-blocos > li[data-id]')) {
         const bloco = blocksOrdenados.find((b) => b.id === (li as HTMLElement).dataset.id);
         if (bloco) bloco.dados._posTextual = { id: grupo.dataset.posTextualId, campo: grupo.dataset.posTextualCampo,
           grupo: grupo.dataset.posTextualGrupo, letra: grupo.dataset.posTextualLetra, tipoElemento: grupo.dataset.posTextualTipo };
       }
     }
-    const posTextualIds = new Set([...elLista.querySelectorAll<HTMLElement>('.pagina-grupo[data-pos-textual-campo] > .pagina-blocos > li[data-id]')]
+    const posTextualIds = new Set([...elLista.querySelectorAll<HTMLElement>('.pagina-grupo[data-pos-textual-campo] .pagina-blocos > li[data-id]')]
       .map((li) => li.dataset.id));
     for (const grupo of elLista.querySelectorAll<HTMLElement>('.pagina-grupo:not([data-pos-textual-campo])')) {
-      for (const li of grupo.querySelector(':scope > .pagina-blocos')?.children || []) {
+      for (const li of grupo.querySelectorAll(':scope .pagina-blocos > li[data-id]')) {
         const bloco = blocksOrdenados.find((b) => b.id === (li as HTMLElement).dataset.id);
         if (bloco && !posTextualIds.has(bloco.id)) delete bloco.dados._posTextual;
       }
@@ -780,10 +1149,10 @@ export function criarListasDeBlocos({
    * Solta o arrasto: grava o plano de uma vez. UM checkpoint no começo — um
    * arrasto é UM passo do desfazer, por mais células que ele mexa.
    */
-  function aplicarArvore(): { celula: CelulaEscolhida | null } {
-    const plano = planoDaArvore();
+  function aplicarArvore(arrastado: HTMLElement | null = null): { celula: CelulaEscolhida | null; seguir: string | null } {
+    const plano = planoDaArvore({ arrastado });
     st.aplicarBlocos(plano.blocks, { selecao: plano.selecao });
-    return { celula: plano.celula };
+    return { celula: plano.celula, seguir: plano.seguir };
   }
 
   /**
