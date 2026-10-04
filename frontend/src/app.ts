@@ -20,12 +20,10 @@ import { novaLinhaPrancha, normalizarPrancha } from './blocks/prancha.mts';
 import type { LinhaPrancha } from './blocks/prancha.mts';
 import { executarAcaoDaTabela, modeloDaTabela } from './blocks/tabela.mts';
 import { paginar, limparCacheDeMedidas } from './paginar.ts';
-import type { PaginaFinal, Nota, Fatia } from './paginar.ts';
 import { criarControleDeZoom } from './ui/zoom.ts';
 import * as st from './state.ts';
 import { exemploPalmeiras } from './exemplo.ts';
 import { criarEditor } from './editar.ts';
-import type { MapaNotas } from './editar.ts';
 import { criarEditorMatematico, FONTES_MATEMATICAS } from './matematica.ts';
 import { criarBarraDeFormato } from './formatar.ts';
 import { criarPaleta } from './ui/palette.ts';
@@ -33,9 +31,7 @@ import { criarListasDeBlocos } from './ui/listas.ts';
 import { criarInspetor } from './ui/inspetor.ts';
 import { criarInserterInline, dividirParagrafoNaBorda, destinoDaPaleta } from './ui/inserter-inline.ts';
 import type { DestinoPosTextual, DivisaDeParagrafo } from './ui/inserter-inline.ts';
-import { atualizarEmpilhamentoPretextuais } from './ui/empilhar-pretextuais.mts';
-import { COLUNA, TIPO_BLOCO, TIPO_LINHA_PRANCHA } from './constants.ts';
-import { esc } from './esc.ts';
+import { TIPO_BLOCO, TIPO_LINHA_PRANCHA } from './constants.ts';
 import { gerarBib, gerarTeX, referenciasCitadas } from './exportar.ts';
 import { inicializarPersistencia, agendarAutoSalvar, idProjetoAberto, avisoRapido } from './ui/persistencia.mts';
 import type { DocumentoSerializavel } from './projeto.mts';
@@ -56,7 +52,8 @@ import { normalizarAutores, adicionarAutor, removerAutor } from './perfis/pretex
 import { estado } from './app/estado.ts';
 import { diagnosticarInsercao, ehAvisoDeLayout, mostrarErro, status } from './app/diagnostico.ts';
 import { criarColaboracao } from './app/colaboracao.ts';
-import type { CelulaPrancha } from './app/estado.ts';
+import { criarFolhas } from './app/folhas.ts';
+import { alvosDoBloco, marcarSelecao, celulaPranchaDe, definirCelulaPrancha, marcarCelulasPrancha, destacarNaFolha, rolarAteBloco, revelarBloco, garantirNaVista, rolarAtePagina } from './app/selecao.ts';
 import { $, elArea, elBanner, elContagem, elEstilo, elInspetor, elLista, elListaPretextuais, elListaRefs, elLiteral, elPaginas, elPainelPretextuais, elPaleta, elVazio } from './app/dom.ts';
 
 
@@ -379,8 +376,8 @@ function renderizar({ inspetor = false, documentoTemporario = null, seguir = nul
   // na soltura, justamente quando o autor está olhando para onde o bloco vai.
   if (previa) estado.piscada = null;
 
-  if (estado.editor) estado.editor.executarRedesenho(() => desenharFolhas(resultado.paginas));
-  else desenharFolhas(resultado.paginas);
+  if (estado.editor) estado.editor.executarRedesenho(() => folhas.desenharFolhas(resultado.paginas));
+  else folhas.desenharFolhas(resultado.paginas);
   estado.editor?.reposicionarCursoresRemotos();
   colaboracao.atualizarBotoesSala();
   estado.editor?.atualizarLeitura();
@@ -393,7 +390,7 @@ function renderizar({ inspetor = false, documentoTemporario = null, seguir = nul
     return;
   }
   estado.tela.paginas = resultado.paginas;
-  desenharPainelReferencias();
+  folhas.desenharPainelReferencias();
   // O painel de equação aponta para um nó que acabou de ser trocado: reancora
   // (ou fecha, se a equação sumiu) em vez de deixar a caixa apontando para o
   // nada. Ele NÃO fecha a cada tecla digitada no texto, só quando a âncora some.
@@ -565,260 +562,8 @@ function avisarPaginacao(avisos: string[]) {
  * (`folioSimples`); no revista, o fólio de abertura (`folio`). Assim alternar o
  * modo não custa uma repaginação.
  */
-function folioHTML(p: Pick<PaginaFinal, "folio" | "folioSimples">) {
-  return `<div class="folio" aria-hidden="true"><div class="regua"></div>`
-    + `<div class="numero"><span class="revista">${esc(p.folio)}</span>`
-    + `<span class="simples">${esc(p.folioSimples)}</span></div></div>`;
-}
 
-function desenharFolhas(paginas: PaginaFinal[]) {
-  estado.inserterInline?.fechar();
-  elPaginas.innerHTML = '';
-  const frag = document.createDocumentFragment();
-  // Documento sem bloco nenhum: o papel aparece assim mesmo, em branco. É o
-  // chão onde o usuário vai começar, e o aviso de "folha em branco" mora
-  // DENTRO dele (o `#vazio` é movido para a mancha no fim do laço).
-  const emBranco = paginas.length === 0;
-  const lista = emBranco
-    ? [{ numero: 1, paridade: 'impar', folio: '', folioSimples: '',
-         nota: { itens: [], rodape: [] }, texto: { itens: [], rodape: [] } }]
-    : paginas;
-  for (const p of lista) {
-    const sec = document.createElement('section');
-    sec.className = 'papel';
-    sec.dataset.paridade = p.paridade;
-    sec.dataset.pagina = String(p.numero);
-    sec.dataset.estiloDocumento = document.documentElement.dataset.perfilDocumento || 'artbook';
-
-    if (p.paginaEmBrancoUnip) {
-      sec.classList.add('papel-em-branco-unip');
-      frag.appendChild(sec);
-      continue;
-    }
-
-    if (p.paginaEspecial) {
-      sec.classList.add('papel-pretextual', `papel-pretextual-${p.paginaEspecial.id}`);
-      sec.innerHTML = folioHTML(p)
-        + `<article class="pagina-pretextual ${p.paginaEspecial.classes || ''}" data-id="${esc(p.paginaEspecial.blocoId || '')}" data-nome="${esc(p.paginaEspecial.titulo || 'Páginas pré-textuais · TG ITA')}" aria-label="${p.paginaEspecial.id}">${p.paginaEspecial.html}</article>`;
-      frag.appendChild(sec);
-      continue;
-    }
-
-    // O tema da prancha define o fundo e a presença do fólio.
-    if (p.prancha) {
-      sec.classList.add('papel-prancha');
-      const escura = p.prancha.escuro;
-      sec.classList.add(escura ? 'papel-prancha-escura' : 'papel-prancha-clara');
-      // Sangrada: o conteúdo ocupa o papel todo, por baixo das margens da mancha
-      // (é o `sangrar` do `.cls`), e a página não leva fólio.
-      if (p.prancha.sangrar) sec.classList.add('papel-prancha-sangrada');
-      const raio = Number(p.prancha.raio) || 0.62;
-      const alturaPapelMm = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--papel-h')) || 240;
-      sec.style.setProperty('--prancha-raio', `${(raio * alturaPapelMm).toFixed(2)}mm`);
-      sec.innerHTML = (escura ? '<div class="prancha-fundo"></div>' : '')
-        + (escura || p.prancha.sangrar ? '' : folioHTML(p))
-        + `<div class="prancha-conteudo">${p.prancha.html}</div>`;
-      frag.appendChild(sec);
-      continue;
-    }
-
-    sec.innerHTML = folioHTML(p)
-      + `<div class="mancha">${p.capitulo || ''}<div class="grade">`
-      + `<div class="coluna coluna-nota"></div><div class="coluna coluna-texto"></div>`
-      + '</div></div>';
-    preencherColuna(sec.querySelector('.coluna-nota'), p.nota);
-    preencherColuna(sec.querySelector('.coluna-texto'), p.texto);
-    if (emBranco) sec.querySelector('.mancha')?.prepend(elVazio);
-    frag.appendChild(sec);
-  }
-  elPaginas.appendChild(frag);
-  for (const papel of elPaginas.querySelectorAll('.papel-prancha')) {
-    const area = papel.querySelector('.prancha-conteudo');
-    const conteudo = papel.querySelector('.prancha-editor');
-    if (conteudo && area && conteudo.getBoundingClientRect().height > area.getBoundingClientRect().height) {
-      const aviso = document.createElement('div');
-      aviso.className = 'prancha-aviso';
-      aviso.textContent = 'O conteúdo excede esta página. Divida as linhas em outra prancha.';
-      papel.appendChild(aviso);
-    }
-  }
-  estado.tela.notas = colherNotas(lista);
-  marcarSelecao();
-
-  // A lupa reserva a altura do fluxo simples e das aberturas de revista.
-  const vao = 8; // mm entre folhas (igual ao .paginas .papel do artbook.css)
-  const alturaPapelMm = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--papel-h')) || 240;
-  const altura = lista.length * alturaPapelMm + (lista.length - 1) * vao;
-  document.documentElement.style.setProperty('--altura-livro', `${altura}mm`);
-  const aberturas = Math.ceil(lista.length / 2);
-  const alturaRevista = aberturas * alturaPapelMm + (aberturas - 1) * vao;
-  document.documentElement.style.setProperty('--altura-revista', `${alturaRevista}mm`);
-  // As coordenadas usadas pela inserção precisam refletir a bancada final.
-  // Esperar o MutationObserver deixava as páginas iniciais abertas durante
-  // revelarBloco(), que então rolava milhares de pixels além do destino.
-  atualizarEmpilhamentoPretextuais();
-  pintarPiscada();          // reaplica o destaque com as páginas já recolhidas
-}
-
-/**
- * Mapa das notas de rodapé desenhadas: número -> onde ela mora na marcação.
- * O índice é a ordem de aparição dentro do CAMPO (o `~...~` de ordem `indice`),
- * que é o que o `editar.js` precisa para trocar só aquela nota.
- */
-function colherNotas(paginas: PaginaFinal[]): MapaNotas {
-  const mapa = new Map();
-  const porBloco = new Map();
-  for (const pag of paginas) {
-    for (const coluna of [pag.nota, pag.texto]) {
-      for (const { f } of coluna?.itens || []) {
-        for (const nt of f.notas || []) {
-          if (mapa.has(nt.n)) continue;
-          const vistos = porBloco.get(f.id) || [];
-          mapa.set(nt.n, {
-            texto: nt.texto,
-            id: f.id,
-            campo: f.campoNota || COLUNA.TEXTO,
-            indice: vistos.length,
-          });
-          vistos.push(nt.n);
-          porBloco.set(f.id, vistos);
-        }
-      }
-    }
-  }
-  return mapa;
-}
-
-/**
- * Caixinha das referências: diz quantas entram na lista e oferece o
- * `\nocite{*}`. Ela existe para responder "por que não apareceu a página de
- * Referências?" sem o usuário ter de adivinhar.
- */
-function desenharPainelReferencias() {
-  const painel = $('#painel-referencias');
-  const total = st.doc.blocks.filter((b) => b.tipo === TIPO_BLOCO.REFERENCIA).length;
-  painel.hidden = total === 0;
-  if (!total) return;
-  $<HTMLInputElement>('#refs-todas').checked = !!st.doc.nocite;
-  const citadas = referenciasCitadas(st.doc).length;
-  let texto;
-  if (st.doc.nocite) {
-    texto = `${total} referência(s), todas listadas (<code>\\nocite{*}</code>).`;
-  } else if (citadas === 0) {
-    texto = `${total} referência(s), nenhuma citada — a página de Referências aparece `
-      + `quando alguém cita. Escreva <code>\\cite{chave}</code> no texto.`;
-  } else {
-    texto = `${citadas} de ${total} citada(s). Só as citadas entram na página de Referências.`;
-  }
-  $('#refs-resumo').innerHTML = texto;
-}
-
-$('#refs-todas').addEventListener('change', () => {
-  st.alternarNocite();
-  renderizar({ inspetor: true });
-});
-
-/** O elemento da célula escolhida da prancha, ou null. */
-function elementoDaCelulaPrancha() {
-  if (!estado.celulaPrancha) return null;
-  return elPaginas.querySelector(`[data-celula-tipo="${estado.celulaPrancha.tipo}"]`
-    + `[data-celula-linha="${estado.celulaPrancha.linha}"]`);
-}
-
-/** O elemento está DENTRO de outro que também carrega o id deste bloco? */
-function dentroDoMesmoBloco(el: Element, id: string | null | undefined) {
-  for (let pai = el.parentElement; pai; pai = pai.parentElement) {
-    if (pai.dataset?.id === id) return true;
-  }
-  return false;
-}
-
-/**
- * Os elementos da folha que representam um bloco — UM por bloco.
- *
- * Dentro de uma PRANCHA o `data-id` se repete de propósito: o editor, cada
- * linha e cada célula levam o id da prancha, porque é ele que diz a qual bloco
- * elas pertencem. Marcar todos acendia a página inteira (era o "destaque
- * amarelo em todos os objetos"): o realce do bloco é do elemento MAIS EXTERNO.
- *
- * E quando o autor escolheu uma CÉLULA (clique na figura ou no código, na folha
- * ou na lista da esquerda), quem acende é ela — não a página toda.
- */
-function alvosDoBloco(id: string | null | undefined) {
-  if (!id) return [];
-  const celula = estado.celulaPrancha?.id === id ? elementoDaCelulaPrancha() : null;
-  if (celula) return [celula];
-  return [...elPaginas.querySelectorAll('[data-id][data-nome]')]
-    .filter((el) => (el as HTMLElement).dataset.id === id && !dentroDoMesmoBloco(el, id));
-}
-
-/** Realce do bloco selecionado na folha, sem reconstruir as páginas. */
-function marcarSelecao() {
-  elPaginas.querySelectorAll('[data-sel]').forEach((el: { removeAttribute: (arg0: string) => any; }) => el.removeAttribute('data-sel'));
-  // A célula também se solta quando não há mais bloco selecionado.
-  marcarCelulasPrancha();
-  for (const el of alvosDoBloco(st.selecao)) el.setAttribute('data-sel', '1');
-}
-
-/** Traduz o `data-celula-tipo` do DOM na célula tipada, ou null. */
-function celulaPranchaDe(id: string | null | undefined, linha: string | null | undefined, tipo: string | null | undefined): CelulaPrancha | null {
-  if (!id || !linha) return null;
-  if (tipo !== TIPO_LINHA_PRANCHA.FIGURA && tipo !== TIPO_LINHA_PRANCHA.CODIGO) return null;
-  return { id, linha, tipo };
-}
-
-/** Duas células são a mesma? (o `undefined` da lista vale como "nenhuma") */
-function mesmaCelula(a: CelulaPrancha | null | undefined, b: CelulaPrancha | null | undefined) {
-  if (!a || !b) return !a && !b;
-  return a.id === b.id && a.linha === b.linha && a.tipo === b.tipo;
-}
-
-/** Troca a célula escolhida. Devolve `true` se algo mudou. */
-function definirCelulaPrancha(nova: CelulaPrancha | null | undefined) {
-  if (mesmaCelula(estado.celulaPrancha, nova)) return false;
-  estado.celulaPrancha = nova ?? null;
-  return true;
-}
-
-/**
- * Realce da célula escolhida. A célula some quando o bloco selecionado deixa de
- * ser a prancha dela (é o que evita o painel da célula voltar sozinho depois).
- */
-function marcarCelulasPrancha() {
-  elPaginas.querySelectorAll('[data-celula-sel]')
-    .forEach((el) => el.removeAttribute('data-celula-sel'));
-  if (estado.celulaPrancha && estado.celulaPrancha.id !== st.selecao) estado.celulaPrancha = null;
-  if (!estado.celulaPrancha) return;
-  elementoDaCelulaPrancha()?.setAttribute('data-celula-sel', '1');
-}
-
-function preencherColuna(coluna: Element | null, dados: { itens: { f: Fatia; gap: number }[]; rodape?: Nota[] } | undefined) {
-  if (!coluna || !dados || !dados.itens.length) return;
-  const fluxo = document.createElement('div');
-  fluxo.className = 'fluxo';
-  for (const { f, gap } of dados.itens) {
-    const tpl = document.createElement('template');
-    tpl.innerHTML = f.html.trim();
-    const el = tpl.content.firstElementChild;
-    if (!el) continue;
-    // O vão é o MESMO número que o paginador usou para decidir o encaixe.
-(el as HTMLElement).style.marginTop = `${gap}px`;
-    (el as HTMLElement).style.marginBottom = '0px';
-    fluxo.appendChild(el);
-  }
-  coluna.appendChild(fluxo);
-
-  if (dados.rodape && dados.rodape.length) {
-    const rod = document.createElement('div');
-    rod.className = 'rodape';
-    rod.innerHTML = '<div class="regua"></div>' + dados.rodape.map((nt) => (
-      `<div class="nota"><span class="badge">${esc(nt.n)}</span>`
-      + `<span class="texto" data-nota="${esc(nt.n)}" data-campo="nota"`
-      + ` contenteditable="true" spellcheck="false">${nt.texto}</span></div>`
-    )).join('');
-    coluna.appendChild(rod);
-  }
-}
+const folhas = criarFolhas({ renderizar });
 
 // ---------------------------------------------------------------------------
 // Lista de blocos
@@ -1253,110 +998,6 @@ elPaginas.addEventListener('change', (e) => {
  * É a sincronia pedida: clicar na lista da esquerda tem de chamar o olho para
  * o lugar certo do texto, mesmo que o bloco esteja em outra página ou fora da
  * tela. O realce de seleção (contorno mostarda) marca; a piscada avisa.
- */
-function destacarNaFolha(id: string | null | undefined) {
-  if (!id) return;
-  estado.piscada = { id, ate: Date.now() + 1900 };
-  const primeiro = alvosDoBloco(id)[0];
-  if (primeiro) rolarAteBloco(primeiro, 'auto');
-  pintarPiscada();
-}
-
-/** O bloco está inteiro dentro da área visível do papel? */
-function visivelNaArea(el: Element) {
-  const r = el.getBoundingClientRect();
-  const a = elArea.getBoundingClientRect();
-  return r.top >= a.top - 2 && r.bottom <= a.bottom + 2;
-}
-
-/**
- * Rola a área do papel até o bloco ficar no meio dela.
- *
- * A conta é feita à mão, com retângulos, em vez de `scrollIntoView`: assim o
- * alvo é só a área do papel (o `scrollIntoView` mexe em todo ancestral que
- * rola) e o `transform: scale` do zoom entra sozinho, porque os retângulos já
- * vêm na escala da tela.
- */
-function rolarAteBloco(el: Element, comportamento: ScrollBehavior = 'smooth') {
-  const r = el.getBoundingClientRect();
-  const a = elArea.getBoundingClientRect();
-  const alvo = elArea.scrollTop + (r.top - a.top) + r.height / 2 - a.height / 2;
-  elArea.scrollTo({ top: Math.max(0, alvo), behavior: comportamento });
-}
-
-/** Mostra o bloco recém-criado sem recentralizar a folha quando ele já cabe na vista. */
-function revelarBloco(el: Element) {
-  const r = el.getBoundingClientRect();
-  const a = elArea.getBoundingClientRect();
-  let deslocamento = 0;
-  if (r.top < a.top) deslocamento = r.top - a.top;
-  else if (r.bottom > a.bottom) {
-    // Um componente maior que a vista precisa mostrar seu início, não o fim.
-    deslocamento = r.height > a.height ? r.top - a.top : r.bottom - a.bottom;
-  }
-  if (deslocamento) {
-    elArea.scrollTo({ top: Math.max(0, elArea.scrollTop + deslocamento), behavior: 'auto' });
-  }
-}
-
-/**
- * A FOLHA ACOMPANHA O ARRASTO: traz para a vista o bloco que está na mão do
- * autor — e, com ele, a página em que ele vai cair.
- *
- * A prévia redesenha as folhas a cada passo do gesto, mas o desenho sozinho não
- * bastava: quem arrastava uma figura da prancha para outra página continuava
- * olhando a página de origem, e só via o resultado depois de soltar. Seguir o
- * bloco pelo CENTRO a cada passo seria pior — ele anda junto com o ponteiro e a
- * folha viveria escorregando; por isso só se mexe quando ele sai de vista, e a
- * página inteira (quando cabe na área) é que entra: é a unidade que o autor
- * perde de vista. Num zoom em que a página não cabe, centra-se o bloco.
- *
- * Idempotente de propósito: com o alvo já visível não há rolagem, e repetir a
- * chamada com o desenho parado não move nada.
- */
-function garantirNaVista(el: Element) {
-  if (visivelNaArea(el)) return;
-  const a = elArea.getBoundingClientRect();
-  const pagina = el.closest('.papel')?.getBoundingClientRect();
-  if (pagina && pagina.height <= a.height) {
-    elArea.scrollTo({ top: Math.max(0, elArea.scrollTop + pagina.top - a.top - 8), behavior: 'auto' });
-    return;
-  }
-  rolarAteBloco(el, 'auto');
-}
-
-/** Rola a área do papel até o topo da folha `numero` (cabeçalho da lista). */
-function rolarAtePagina(numero: number | string) {
-  const folha = elPaginas.querySelector(`.papel[data-pagina="${numero}"]`);
-  if (!folha) return;
-  const r = folha.getBoundingClientRect();
-  const a = elArea.getBoundingClientRect();
-  elArea.scrollTo({ top: Math.max(0, elArea.scrollTop + r.top - a.top - 20), behavior: 'smooth' });
-}
-
-/**
- * (Re)aplica a piscada nos nós atuais. Chamada também a cada desenho, porque o
- * redesenho troca os elementos: sem isso, qualquer desenho pendente (o atraso
- * de 450 ms da digitação, por exemplo) apagaria a piscada no meio dela.
- */
-function pintarPiscada() {
-  if (!estado.piscada) return;
-  if (Date.now() > estado.piscada.ate) { estado.piscada = null; return; }
-  const alvos = alvosDoBloco(estado.piscada.id);
-  // O desenho troca os nós e cancela a rolagem suave que estava em curso
-  // (a animação perde o alvo). Se o bloco saiu de vista, rola de novo — sem
-  // animação, para não brigar com o que já andou.
-  if (alvos[0] && !visivelNaArea(alvos[0])) rolarAteBloco(alvos[0], 'auto');
-  for (const el of alvos) {
-    if (el.classList.contains('piscando')) continue;
-    el.classList.add('piscando');
-    el.addEventListener('animationend', () => el.classList.remove('piscando'), { once: true });
-  }
-}
-
-/**
- * Seleção vinda do foco na folha: mexe só na lista, no inspetor e no realce.
- * Nada de `renderizar()` — as páginas não podem ser trocadas agora.
  */
 function selecionarDoEditor(id: string | null | undefined) {
   if (!id || st.selecao === id) return;

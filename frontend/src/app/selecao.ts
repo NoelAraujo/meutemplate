@@ -1,0 +1,207 @@
+// filepath: web/src/app/selecao.ts
+// ============================================================================
+// SELEÇÃO, REALCE E ROLAGEM NA FOLHA.
+//
+// Onde o bloco está desenhado, qual célula de prancha está escolhida, o realce
+// da seleção, a piscada de "achei" e as rolagens que trazem o bloco para a
+// vista. Nada aqui redesenha as páginas: quem chama o render é o orquestrador.
+// ============================================================================
+
+import { elArea, elPaginas } from './dom.ts';
+import { estado } from './estado.ts';
+import type { CelulaPrancha } from './estado.ts';
+import * as st from '../state.ts';
+import { TIPO_LINHA_PRANCHA } from '../constants.ts';
+
+function elementoDaCelulaPrancha() {
+  if (!estado.celulaPrancha) return null;
+  return elPaginas.querySelector(`[data-celula-tipo="${estado.celulaPrancha.tipo}"]`
+    + `[data-celula-linha="${estado.celulaPrancha.linha}"]`);
+}
+
+/** O elemento está DENTRO de outro que também carrega o id deste bloco? */
+function dentroDoMesmoBloco(el: Element, id: string | null | undefined) {
+  for (let pai = el.parentElement; pai; pai = pai.parentElement) {
+    if (pai.dataset?.id === id) return true;
+  }
+  return false;
+}
+
+/**
+ * Os elementos da folha que representam um bloco — UM por bloco.
+ *
+ * Dentro de uma PRANCHA o `data-id` se repete de propósito: o editor, cada
+ * linha e cada célula levam o id da prancha, porque é ele que diz a qual bloco
+ * elas pertencem. Marcar todos acendia a página inteira (era o "destaque
+ * amarelo em todos os objetos"): o realce do bloco é do elemento MAIS EXTERNO.
+ *
+ * E quando o autor escolheu uma CÉLULA (clique na figura ou no código, na folha
+ * ou na lista da esquerda), quem acende é ela — não a página toda.
+ */
+function alvosDoBloco(id: string | null | undefined) {
+  if (!id) return [];
+  const celula = estado.celulaPrancha?.id === id ? elementoDaCelulaPrancha() : null;
+  if (celula) return [celula];
+  return [...elPaginas.querySelectorAll('[data-id][data-nome]')]
+    .filter((el) => (el as HTMLElement).dataset.id === id && !dentroDoMesmoBloco(el, id));
+}
+
+/** Realce do bloco selecionado na folha, sem reconstruir as páginas. */
+function marcarSelecao() {
+  elPaginas.querySelectorAll('[data-sel]').forEach((el: { removeAttribute: (arg0: string) => any; }) => el.removeAttribute('data-sel'));
+  // A célula também se solta quando não há mais bloco selecionado.
+  marcarCelulasPrancha();
+  for (const el of alvosDoBloco(st.selecao)) el.setAttribute('data-sel', '1');
+}
+
+/** Traduz o `data-celula-tipo` do DOM na célula tipada, ou null. */
+function celulaPranchaDe(id: string | null | undefined, linha: string | null | undefined, tipo: string | null | undefined): CelulaPrancha | null {
+  if (!id || !linha) return null;
+  if (tipo !== TIPO_LINHA_PRANCHA.FIGURA && tipo !== TIPO_LINHA_PRANCHA.CODIGO) return null;
+  return { id, linha, tipo };
+}
+
+/** Duas células são a mesma? (o `undefined` da lista vale como "nenhuma") */
+function mesmaCelula(a: CelulaPrancha | null | undefined, b: CelulaPrancha | null | undefined) {
+  if (!a || !b) return !a && !b;
+  return a.id === b.id && a.linha === b.linha && a.tipo === b.tipo;
+}
+
+/** Troca a célula escolhida. Devolve `true` se algo mudou. */
+function definirCelulaPrancha(nova: CelulaPrancha | null | undefined) {
+  if (mesmaCelula(estado.celulaPrancha, nova)) return false;
+  estado.celulaPrancha = nova ?? null;
+  return true;
+}
+
+/**
+ * Realce da célula escolhida. A célula some quando o bloco selecionado deixa de
+ * ser a prancha dela (é o que evita o painel da célula voltar sozinho depois).
+ */
+function marcarCelulasPrancha() {
+  elPaginas.querySelectorAll('[data-celula-sel]')
+    .forEach((el) => el.removeAttribute('data-celula-sel'));
+  if (estado.celulaPrancha && estado.celulaPrancha.id !== st.selecao) estado.celulaPrancha = null;
+  if (!estado.celulaPrancha) return;
+  elementoDaCelulaPrancha()?.setAttribute('data-celula-sel', '1');
+}
+
+
+function destacarNaFolha(id: string | null | undefined) {
+  if (!id) return;
+  estado.piscada = { id, ate: Date.now() + 1900 };
+  const primeiro = alvosDoBloco(id)[0];
+  if (primeiro) rolarAteBloco(primeiro, 'auto');
+  pintarPiscada();
+}
+
+/** O bloco está inteiro dentro da área visível do papel? */
+function visivelNaArea(el: Element) {
+  const r = el.getBoundingClientRect();
+  const a = elArea.getBoundingClientRect();
+  return r.top >= a.top - 2 && r.bottom <= a.bottom + 2;
+}
+
+/**
+ * Rola a área do papel até o bloco ficar no meio dela.
+ *
+ * A conta é feita à mão, com retângulos, em vez de `scrollIntoView`: assim o
+ * alvo é só a área do papel (o `scrollIntoView` mexe em todo ancestral que
+ * rola) e o `transform: scale` do zoom entra sozinho, porque os retângulos já
+ * vêm na escala da tela.
+ */
+function rolarAteBloco(el: Element, comportamento: ScrollBehavior = 'smooth') {
+  const r = el.getBoundingClientRect();
+  const a = elArea.getBoundingClientRect();
+  const alvo = elArea.scrollTop + (r.top - a.top) + r.height / 2 - a.height / 2;
+  elArea.scrollTo({ top: Math.max(0, alvo), behavior: comportamento });
+}
+
+/** Mostra o bloco recém-criado sem recentralizar a folha quando ele já cabe na vista. */
+function revelarBloco(el: Element) {
+  const r = el.getBoundingClientRect();
+  const a = elArea.getBoundingClientRect();
+  let deslocamento = 0;
+  if (r.top < a.top) deslocamento = r.top - a.top;
+  else if (r.bottom > a.bottom) {
+    // Um componente maior que a vista precisa mostrar seu início, não o fim.
+    deslocamento = r.height > a.height ? r.top - a.top : r.bottom - a.bottom;
+  }
+  if (deslocamento) {
+    elArea.scrollTo({ top: Math.max(0, elArea.scrollTop + deslocamento), behavior: 'auto' });
+  }
+}
+
+/**
+ * A FOLHA ACOMPANHA O ARRASTO: traz para a vista o bloco que está na mão do
+ * autor — e, com ele, a página em que ele vai cair.
+ *
+ * A prévia redesenha as folhas a cada passo do gesto, mas o desenho sozinho não
+ * bastava: quem arrastava uma figura da prancha para outra página continuava
+ * olhando a página de origem, e só via o resultado depois de soltar. Seguir o
+ * bloco pelo CENTRO a cada passo seria pior — ele anda junto com o ponteiro e a
+ * folha viveria escorregando; por isso só se mexe quando ele sai de vista, e a
+ * página inteira (quando cabe na área) é que entra: é a unidade que o autor
+ * perde de vista. Num zoom em que a página não cabe, centra-se o bloco.
+ *
+ * Idempotente de propósito: com o alvo já visível não há rolagem, e repetir a
+ * chamada com o desenho parado não move nada.
+ */
+function garantirNaVista(el: Element) {
+  if (visivelNaArea(el)) return;
+  const a = elArea.getBoundingClientRect();
+  const pagina = el.closest('.papel')?.getBoundingClientRect();
+  if (pagina && pagina.height <= a.height) {
+    elArea.scrollTo({ top: Math.max(0, elArea.scrollTop + pagina.top - a.top - 8), behavior: 'auto' });
+    return;
+  }
+  rolarAteBloco(el, 'auto');
+}
+
+/** Rola a área do papel até o topo da folha `numero` (cabeçalho da lista). */
+function rolarAtePagina(numero: number | string) {
+  const folha = elPaginas.querySelector(`.papel[data-pagina="${numero}"]`);
+  if (!folha) return;
+  const r = folha.getBoundingClientRect();
+  const a = elArea.getBoundingClientRect();
+  elArea.scrollTo({ top: Math.max(0, elArea.scrollTop + r.top - a.top - 20), behavior: 'smooth' });
+}
+
+/**
+ * (Re)aplica a piscada nos nós atuais. Chamada também a cada desenho, porque o
+ * redesenho troca os elementos: sem isso, qualquer desenho pendente (o atraso
+ * de 450 ms da digitação, por exemplo) apagaria a piscada no meio dela.
+ */
+function pintarPiscada() {
+  if (!estado.piscada) return;
+  if (Date.now() > estado.piscada.ate) { estado.piscada = null; return; }
+  const alvos = alvosDoBloco(estado.piscada.id);
+  // O desenho troca os nós e cancela a rolagem suave que estava em curso
+  // (a animação perde o alvo). Se o bloco saiu de vista, rola de novo — sem
+  // animação, para não brigar com o que já andou.
+  if (alvos[0] && !visivelNaArea(alvos[0])) rolarAteBloco(alvos[0], 'auto');
+  for (const el of alvos) {
+    if (el.classList.contains('piscando')) continue;
+    el.classList.add('piscando');
+    el.addEventListener('animationend', () => el.classList.remove('piscando'), { once: true });
+  }
+}
+
+/**
+ * Seleção vinda do foco na folha: mexe só na lista, no inspetor e no realce.
+ * Nada de `renderizar()` — as páginas não podem ser trocadas agora.
+ */
+
+export {
+  alvosDoBloco,
+  marcarSelecao,
+  celulaPranchaDe,
+  definirCelulaPrancha,
+  marcarCelulasPrancha,
+  destacarNaFolha,
+  rolarAteBloco,
+  revelarBloco,
+  garantirNaVista,
+  rolarAtePagina,
+  pintarPiscada,
+};

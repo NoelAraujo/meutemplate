@@ -1,0 +1,214 @@
+// filepath: web/src/app/folhas.ts
+// ============================================================================
+// AS FOLHAS DE PAPEL — o desenho do que o paginador decidiu.
+//
+// `desenharFolhas` monta as `<section class="papel">` (comum, pré-textual,
+// prancha, em branco), `preencherColuna` distribui as fatias na coluna, e
+// `colherNotas` monta o mapa das notas de rodapé desenhadas. É fábrica só por
+// causa de `desenharPainelReferencias`, que pede um redesenho ao orquestrador.
+// ============================================================================
+
+import { $, elPaginas, elVazio } from './dom.ts';
+import { estado } from './estado.ts';
+import * as st from '../state.ts';
+import { esc } from '../esc.ts';
+import { referenciasCitadas } from '../exportar.ts';
+import { atualizarEmpilhamentoPretextuais } from '../ui/empilhar-pretextuais.mts';
+import { marcarSelecao, pintarPiscada } from './selecao.ts';
+import { COLUNA, TIPO_BLOCO } from '../constants.ts';
+import type { Fatia, Nota, PaginaFinal } from '../paginar.ts';
+import type { MapaNotas } from '../editar.ts';
+
+/** O que o desenho das folhas precisa do ponto de entrada. */
+export interface DepsDasFolhas {
+  renderizar(opcoes?: { inspetor?: boolean }): boolean | undefined;
+}
+
+export function criarFolhas(deps: DepsDasFolhas) {
+function folioHTML(p: Pick<PaginaFinal, "folio" | "folioSimples">) {
+  return `<div class="folio" aria-hidden="true"><div class="regua"></div>`
+    + `<div class="numero"><span class="revista">${esc(p.folio)}</span>`
+    + `<span class="simples">${esc(p.folioSimples)}</span></div></div>`;
+}
+
+function desenharFolhas(paginas: PaginaFinal[]) {
+  estado.inserterInline?.fechar();
+  elPaginas.innerHTML = '';
+  const frag = document.createDocumentFragment();
+  // Documento sem bloco nenhum: o papel aparece assim mesmo, em branco. É o
+  // chão onde o usuário vai começar, e o aviso de "folha em branco" mora
+  // DENTRO dele (o `#vazio` é movido para a mancha no fim do laço).
+  const emBranco = paginas.length === 0;
+  const lista = emBranco
+    ? [{ numero: 1, paridade: 'impar', folio: '', folioSimples: '',
+         nota: { itens: [], rodape: [] }, texto: { itens: [], rodape: [] } }]
+    : paginas;
+  for (const p of lista) {
+    const sec = document.createElement('section');
+    sec.className = 'papel';
+    sec.dataset.paridade = p.paridade;
+    sec.dataset.pagina = String(p.numero);
+    sec.dataset.estiloDocumento = document.documentElement.dataset.perfilDocumento || 'artbook';
+
+    if (p.paginaEmBrancoUnip) {
+      sec.classList.add('papel-em-branco-unip');
+      frag.appendChild(sec);
+      continue;
+    }
+
+    if (p.paginaEspecial) {
+      sec.classList.add('papel-pretextual', `papel-pretextual-${p.paginaEspecial.id}`);
+      sec.innerHTML = folioHTML(p)
+        + `<article class="pagina-pretextual ${p.paginaEspecial.classes || ''}" data-id="${esc(p.paginaEspecial.blocoId || '')}" data-nome="${esc(p.paginaEspecial.titulo || 'Páginas pré-textuais · TG ITA')}" aria-label="${p.paginaEspecial.id}">${p.paginaEspecial.html}</article>`;
+      frag.appendChild(sec);
+      continue;
+    }
+
+    // O tema da prancha define o fundo e a presença do fólio.
+    if (p.prancha) {
+      sec.classList.add('papel-prancha');
+      const escura = p.prancha.escuro;
+      sec.classList.add(escura ? 'papel-prancha-escura' : 'papel-prancha-clara');
+      // Sangrada: o conteúdo ocupa o papel todo, por baixo das margens da mancha
+      // (é o `sangrar` do `.cls`), e a página não leva fólio.
+      if (p.prancha.sangrar) sec.classList.add('papel-prancha-sangrada');
+      const raio = Number(p.prancha.raio) || 0.62;
+      const alturaPapelMm = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--papel-h')) || 240;
+      sec.style.setProperty('--prancha-raio', `${(raio * alturaPapelMm).toFixed(2)}mm`);
+      sec.innerHTML = (escura ? '<div class="prancha-fundo"></div>' : '')
+        + (escura || p.prancha.sangrar ? '' : folioHTML(p))
+        + `<div class="prancha-conteudo">${p.prancha.html}</div>`;
+      frag.appendChild(sec);
+      continue;
+    }
+
+    sec.innerHTML = folioHTML(p)
+      + `<div class="mancha">${p.capitulo || ''}<div class="grade">`
+      + `<div class="coluna coluna-nota"></div><div class="coluna coluna-texto"></div>`
+      + '</div></div>';
+    preencherColuna(sec.querySelector('.coluna-nota'), p.nota);
+    preencherColuna(sec.querySelector('.coluna-texto'), p.texto);
+    if (emBranco) sec.querySelector('.mancha')?.prepend(elVazio);
+    frag.appendChild(sec);
+  }
+  elPaginas.appendChild(frag);
+  for (const papel of elPaginas.querySelectorAll('.papel-prancha')) {
+    const area = papel.querySelector('.prancha-conteudo');
+    const conteudo = papel.querySelector('.prancha-editor');
+    if (conteudo && area && conteudo.getBoundingClientRect().height > area.getBoundingClientRect().height) {
+      const aviso = document.createElement('div');
+      aviso.className = 'prancha-aviso';
+      aviso.textContent = 'O conteúdo excede esta página. Divida as linhas em outra prancha.';
+      papel.appendChild(aviso);
+    }
+  }
+  estado.tela.notas = colherNotas(lista);
+  marcarSelecao();
+
+  // A lupa reserva a altura do fluxo simples e das aberturas de revista.
+  const vao = 8; // mm entre folhas (igual ao .paginas .papel do artbook.css)
+  const alturaPapelMm = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--papel-h')) || 240;
+  const altura = lista.length * alturaPapelMm + (lista.length - 1) * vao;
+  document.documentElement.style.setProperty('--altura-livro', `${altura}mm`);
+  const aberturas = Math.ceil(lista.length / 2);
+  const alturaRevista = aberturas * alturaPapelMm + (aberturas - 1) * vao;
+  document.documentElement.style.setProperty('--altura-revista', `${alturaRevista}mm`);
+  // As coordenadas usadas pela inserção precisam refletir a bancada final.
+  // Esperar o MutationObserver deixava as páginas iniciais abertas durante
+  // revelarBloco(), que então rolava milhares de pixels além do destino.
+  atualizarEmpilhamentoPretextuais();
+  pintarPiscada();          // reaplica o destaque com as páginas já recolhidas
+}
+
+/**
+ * Mapa das notas de rodapé desenhadas: número -> onde ela mora na marcação.
+ * O índice é a ordem de aparição dentro do CAMPO (o `~...~` de ordem `indice`),
+ * que é o que o `editar.js` precisa para trocar só aquela nota.
+ */
+function colherNotas(paginas: PaginaFinal[]): MapaNotas {
+  const mapa = new Map();
+  const porBloco = new Map();
+  for (const pag of paginas) {
+    for (const coluna of [pag.nota, pag.texto]) {
+      for (const { f } of coluna?.itens || []) {
+        for (const nt of f.notas || []) {
+          if (mapa.has(nt.n)) continue;
+          const vistos = porBloco.get(f.id) || [];
+          mapa.set(nt.n, {
+            texto: nt.texto,
+            id: f.id,
+            campo: f.campoNota || COLUNA.TEXTO,
+            indice: vistos.length,
+          });
+          vistos.push(nt.n);
+          porBloco.set(f.id, vistos);
+        }
+      }
+    }
+  }
+  return mapa;
+}
+
+/**
+ * Caixinha das referências: diz quantas entram na lista e oferece o
+ * `\nocite{*}`. Ela existe para responder "por que não apareceu a página de
+ * Referências?" sem o usuário ter de adivinhar.
+ */
+function desenharPainelReferencias() {
+  const painel = $('#painel-referencias');
+  const total = st.doc.blocks.filter((b) => b.tipo === TIPO_BLOCO.REFERENCIA).length;
+  painel.hidden = total === 0;
+  if (!total) return;
+  $<HTMLInputElement>('#refs-todas').checked = !!st.doc.nocite;
+  const citadas = referenciasCitadas(st.doc).length;
+  let texto;
+  if (st.doc.nocite) {
+    texto = `${total} referência(s), todas listadas (<code>\\nocite{*}</code>).`;
+  } else if (citadas === 0) {
+    texto = `${total} referência(s), nenhuma citada — a página de Referências aparece `
+      + `quando alguém cita. Escreva <code>\\cite{chave}</code> no texto.`;
+  } else {
+    texto = `${citadas} de ${total} citada(s). Só as citadas entram na página de Referências.`;
+  }
+  $('#refs-resumo').innerHTML = texto;
+}
+
+$('#refs-todas').addEventListener('change', () => {
+  st.alternarNocite();
+  deps.renderizar({ inspetor: true });
+});
+
+/** O elemento da célula escolhida da prancha, ou null. */
+function preencherColuna(coluna: Element | null, dados: { itens: { f: Fatia; gap: number }[]; rodape?: Nota[] } | undefined) {
+  if (!coluna || !dados || !dados.itens.length) return;
+  const fluxo = document.createElement('div');
+  fluxo.className = 'fluxo';
+  for (const { f, gap } of dados.itens) {
+    const tpl = document.createElement('template');
+    tpl.innerHTML = f.html.trim();
+    const el = tpl.content.firstElementChild;
+    if (!el) continue;
+    // O vão é o MESMO número que o paginador usou para decidir o encaixe.
+(el as HTMLElement).style.marginTop = `${gap}px`;
+    (el as HTMLElement).style.marginBottom = '0px';
+    fluxo.appendChild(el);
+  }
+  coluna.appendChild(fluxo);
+
+  if (dados.rodape && dados.rodape.length) {
+    const rod = document.createElement('div');
+    rod.className = 'rodape';
+    rod.innerHTML = '<div class="regua"></div>' + dados.rodape.map((nt) => (
+      `<div class="nota"><span class="badge">${esc(nt.n)}</span>`
+      + `<span class="texto" data-nota="${esc(nt.n)}" data-campo="nota"`
+      + ` contenteditable="true" spellcheck="false">${nt.texto}</span></div>`
+    )).join('');
+    coluna.appendChild(rod);
+  }
+}
+
+  return {
+    desenharFolhas,
+    desenharPainelReferencias,
+  };
+}
