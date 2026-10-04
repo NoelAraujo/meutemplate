@@ -97,31 +97,34 @@ objetivo.
 - [x] Verificar manualmente no Chromium os modos Largura, Página inteira e Livre.
 - [ ] Repetir E2E de upload e metadados de imagem no harness atual; a tentativa
   desta sessão excedeu o timeout durante o upload.
-- [ ] Automatizar testes de integração da chamada de voz entre pares; a suíte
-  atual de reconstrução não valida áudio WebRTC.
+- [x] Automatizar testes de integração da chamada de voz entre pares em
+  `testes/reconstrucao-svelte/testes-voz-real.py`: três participantes trocaram
+  RTP nos dois sentidos sem STUN/TURN; mute, saída/reentrada, permissão negada
+  e falha do sinalizador também passaram.
 
 ### Escopo ativo reservado para agentes
 
-- [ ] **[EM ANDAMENTO — M2]** Migrar o helper de DOM falso dos testes
-  `frontend/src/test-dom.mjs` para `.mts`, tipando medidas, elementos simulados,
-  variáveis CSS e instalação dos globais. Atualizar os imports dos testes que o
-  consomem. Arquivos reservados: `src/test-dom.mjs`/`.mts` e imports diretos nos
-  testes consumidores; agente atual: Codex.
+- [x] **[CONCLUÍDO — M2]** `src/test-dom.mjs` migrado para `.mts`, com tipos para
+  medidas CSS, altura/HTML, elemento DOM simulado e instalação dos globais.
+  Imports atualizados nos sete testes consumidores. Typecheck isolado do helper,
+  ESLint focado, 88 testes Node relacionados e 8 cenários Chromium passaram.
+  O typecheck global está acompanhando migrações paralelas e aponta erros em
+  `ui/inspetor.ts`, fora deste lote.
 
-- [ ] **[LIBERADO — U2c]** `frontend/src/editar.js` (781 l) segue em JavaScript.
-  A reserva anterior (`editar_ts`) foi **liberada**: quem a fez encerrou o
-  trabalho por decisão do usuário, e o arquivo **não foi iniciado**. Fica livre
-  para o próximo agente; consumidores diretos: `src/app.js`,
-  `src/ui/inserter-inline.ts` e `svelte/src/motor/adapterVanilla.ts`.
+- [x] **[CONCLUÍDO — U2c]** `frontend/src/editar.js` migrado para `.ts`, com
+  tipos para conversões DOM↔marcação, caret, listeners e callbacks. Mantido
+  `editar.js` como shim de compatibilidade enquanto os consumidores migravam.
+  Typecheck filtrado sem erros em `editar.ts` e `inline.test.mjs` passou (9/9).
 - [ ] **[RESERVADO — A1]** `frontend/src/app.js` passa a ser o escopo do agente
   que encerrou os lotes de UI (combinado com o usuário: só `app.js` daqui pra
   frente). A migração dele continua sendo a **última**, porque coordena todas as
   áreas — e agora está bloqueada pelo typecheck em andamento de `inspetor.ts`.
-- [ ] **[EM ANDAMENTO — U2b]** Migrar `frontend/src/ui/inspetor.js` para
+- [ ] **[EM ANDAMENTO — U2e]** Migrar `frontend/src/ui/inspetor.js` para
   `.ts`, tipando o contrato injetado pelo app, os controles DOM e as integrações
-  de bloco/perfil. Arquivos reservados: `src/ui/inspetor.js`/`.ts`; o import em
-  `src/app.js` será atualizado após o lote U2c, que também edita esse arquivo.
-  Agente atual: Codex.
+  de bloco/perfil. Arquivos reservados: `src/ui/inspetor.ts` e
+  `src/ui/inspetor.js` como shim transitório; `src/app.js` continua reservado
+  para A1. O shim reexporta o módulo TS até a limpeza do import na integração.
+  Agente atual: Codex. Typecheck e integração ainda pendentes.
 
 - [x] **[CONCLUÍDO — U2d]** `ui/persistencia.mjs` migrado para `.mts` (projetos
   em disco: chip de estado, autosave com debounce, modais, listagem, exportação
@@ -149,6 +152,40 @@ objetivo.
   `bancada.js` como entrada fina de efeitos colaterais para os pontos de entrada
   existentes, inclusive `editorCompleto.ts`; o módulo puro segue em
   `bancada.mts`. Arquivos reservados: `src/bancada.js`/`.ts`.
+
+- [x] **[CONCLUÍDO — S1]** `frontend/src/state.js` migrado para `state.ts` após
+  mapear app, edição, matemática, listas, inspetor, persistência e adapter como
+  consumidores. Tipos explícitos para blocos, documento, snapshots, seleção,
+  histórico, opções e eventos de observação; dados externos ficam como
+  `unknown`/`Record<string, unknown>` até serem validados. Imports de produção e
+  testes atualizados. ESLint focado, build e 2 suítes próximas (dados de cola e
+  estado de perfil) passaram; E2E do editor (8 cenários) passou. O typecheck
+  global ainda aponta erros em `ui/inspetor.ts` (U2e em andamento).
+
+- [x] **[CONCLUÍDO — S3a]** `frontend/src/paginar.js` migrado para `paginar.ts`
+  (medidor/cache, fatias de palavras/linhas/itens, numeração, montagem de
+  capítulos/páginas, fólios e tabela de espaços), com os contratos `Fatia` e
+  `MedidasPagina`. Imports atualizados em `adapterVanilla.ts`, `ui/zoom.ts`,
+  `blocks/registry/{prancha-ita.ts,blocos/paragrafo.ts,blocos/lista.ts,
+  blocos/codigo.ts}` e nos três testes de paginação. **Shim:**
+  `paginar.js` fica como entrada fina (`export * from './paginar.ts'`) porque
+  `app.js` (reservado para A1) ainda o importa por nome; a limpeza do shim
+  entra no A1. Antigo arquivado em
+  `.../originais-pre-migracao-lote17-2026-10-04.tar.gz`. Verificações: typecheck
+  limpo no arquivo, lint, build e suíte de paginação no baseline conhecido
+  (4 falhas preexistentes de `paginar*`).
+
+- [x] **[CONCLUÍDO — S3b]** `paginar.ts` (1193 l) dividido em `paginar/`:
+  `tipos.ts` (`Fatia`/`MedidasPagina`/`Nota`/`Rotulo`/`PaginaFinal`),
+  `medidas.ts` (`pxDe`/`medidas` + o `Medidor`), `fatias.ts` (as três fatias),
+  `numeracao.ts` (numeração e citações), `espacos.ts` (vãos/`\needspace`),
+  `capitulos.ts` (blocos → capítulos) e `paginas.ts` (distribuição de coluna,
+  montagem das folhas e fólios). `paginar.ts` ficou como **fachada** (68 l):
+  reexporta a MESMA superfície pública (`pxDe`, `medidas`, `medir`,
+  `limparCacheDeMedidas`, `fatiaDe*`, `paginar`, `limparEspacos`, `analisar`,
+  `palavras` e os tipos) e mantém o orquestrador `paginar()`. Nenhum consumidor
+  precisou mudar. Verificações: typecheck limpo, lint, build, 8 cenários do
+  navegador e suíte unitária no baseline (408 testes, 7 falhas preexistentes).
 
 - [x] **[CONCLUÍDO — M1]** `frontend/src/matematica.js` migrado para `.ts`.
   Tipos adicionados para renderização, alvo do editor MathLive, bloco de equação,
@@ -262,8 +299,9 @@ objetivo.
   migrado para `.ts`, com contratos para contexto da sala, estado/participantes,
   pares WebRTC e validação das mensagens recebidas; import e estado tipado em
   `svelte/src/componentes/ChamadaVoz.svelte`. Verificação: typecheck global
-  passou. A integração automatizada entre dois participantes continua como
-  item de verificação abaixo.
+  passou. Integração em `testes/reconstrucao-svelte/testes-voz-real.py` validou
+  áudio RTP nos dois sentidos entre três participantes, mute, saída/reentrada,
+  permissão negada e falha do sinalizador.
 
 - [x] **[CONCLUÍDO — R2d]** `perfis/pretextuais-unip.mjs` migrado para `.mts`,
   com tipos para os dados do bloco (`DadosPretextuaisUnip`, com os campos de
@@ -409,16 +447,16 @@ arquivos separados.
 | --- | --- | --- | --- |
 | T0 | TypeScript estrito, ESLint TS, typecheck/build | — | **[CONCLUÍDO]** Base disponível para todos os lotes. |
 | T1 | Contratos do Y.Doc, bloco-base e tipos do bundle Yjs | T0 | Yjs básico **[CONCLUÍDO]** em `cola/doc.ts`; contrato completo de blocos ainda deve ser refinado pelo domínio. |
-| P1 | Utilitários matemáticos, constantes e funções puras remanescentes | T0 | **[PAR: puros]** Arquivos independentes; atualize imports e testes do próprio módulo. |
-| P2 | Parser BibTeX e utilitários de bibliografia sem dependência de UI | T0 | **[PAR: puros]** Pode rodar junto de P1; exportação final aguarda os tipos de blocos. |
-| C1 | Ciclo de vida de sala e tipo público de sessão | T1 | **[SERIAL]** Primeiro defina `SalaSessao`, identidade e ICE que serão consumidos por voz e figuras. |
-| C2 | Canal de transferência de figuras | T1 + contratos de sinalização de C1 | **[PAR: colaboração]** Pode rodar junto de C3 depois que os tipos compartilhados estiverem congelados; arquivos próprios. |
-| C3 | Sinalização e mídia de voz WebRTC | C1 + contrato de mensagens de colaboração | **[PAR: colaboração]** Pode rodar junto de C2 depois do contrato; precisa de testes de pares/ICE próprios. |
-| B1 | Tipos dos dados de bloco e interface dos renderizadores | T1 | **[SERIAL]** Definir a união de tipos dos blocos antes de migrar o registro. |
-| B2 | Registro central e adaptadores de renderização | B1 | **[SERIAL]** O registro importa a maioria dos blocos; mantenha um responsável. |
-| B3 | Módulos de blocos por família | B1 + contrato estável do registro | **[PAR: blocos]** Divida por arquivos/famílias sem compartilhar o mesmo registro ou arquivo. |
-| R1 | Contratos de perfil e ativação do documento | B1 | **[SERIAL]** Defina entrada/saída comuns dos perfis. |
-| R2 | Perfis por família (ITA, UNIP, tradução, prancha) | R1 | **[PAR: perfis]** Um agente por família e arquivos exclusivos. |
+| P1 | Utilitários matemáticos, constantes e funções puras remanescentes | T0 | **[CONCLUÍDO]** Matemática e utilitários puros de produção migrados; codecs vendorizados/gerados permanecem JavaScript. |
+| P2 | Parser BibTeX e utilitários de bibliografia sem dependência de UI | T0 | **[CONCLUÍDO]** `bibtex.mts`, `bibliografia.ts`, `inline.ts` e helpers puros de cola migrados; imports atualizados. |
+| C1 | Ciclo de vida de sala e tipo público de sessão | T1 | **[CONCLUÍDO]** `cola/sala.ts` e superfície Yjs para provider/persistência declaradas. |
+| C2 | Canal de transferência de figuras | T1 + contratos de sinalização de C1 | **[CONCLUÍDO]** `cola/figuras.ts` e `figuras-editor.mts`, com formatos de rede/persistência tipados. |
+| C3 | Sinalização e mídia de voz WebRTC | C1 + contrato de mensagens de colaboração | **[CONCLUÍDO]** `cola/voz.ts` e integração de áudio com três participantes verificadas no Chromium. |
+| B1 | Tipos dos dados de bloco e interface dos renderizadores | T1 | **[PARCIAL]** Cada bloco tem contratos locais em `registry/comum.ts`; a união discriminada de dados ainda precisa ser refinada. |
+| B2 | Registro central e adaptadores de renderização | B1 | **[CONCLUÍDO — B2a]** `blocks/registry.ts` compõe o catálogo tipado e importa os renderizadores TS. |
+| B3 | Módulos de blocos por família | B1 + contrato estável do registro | **[CONCLUÍDO]** `blocks/` está 100% em TS; contratos comuns ainda podem ser refinados em B1. |
+| R1 | Contratos de perfil e ativação do documento | B1 | **[CONCLUÍDO]** `perfis/documento.mts` e `ativacao.mts` definem catálogo, seleção e resultado da ativação. |
+| R2 | Perfis por família (ITA, UNIP, tradução, prancha) | R1 | **[CONCLUÍDO]** Módulos de perfil de produção migrados por família; imports atualizados. |
 | U1 | Helpers de UI isolados (stats, controles, menus, mídia) | T0 e contratos consumidos por cada helper | **[PAR: UI isolada]** `inspetor-stats.mts`, `figura-controles.mts`, `painel-tabs.mts`, `navegador-paginas.mts`, `menus-barra.mts`, `tooltip-campos.mts`, `comodidades-campos.mts` e `empilhar-pretextuais.mts` concluídos. |
 | D1 | Diagnóstico local e seus consumidores | T0 | **[CONCLUÍDO]** `diagnostico.mts`, imports e testes de storage/evento. |
 | U1d | Agrupamento por página e controles de referência | T0 | **[CONCLUÍDO]** `paginas-dos-blocos.mts` e `referencia-controles.mts` com teste novo; `listas.js`/`inspetor.js` liberados para P2. |
@@ -434,10 +472,10 @@ arquivos separados.
 | U2a | Listas da barra (fluxo e referências) | T0 | **[CONCLUÍDO]** `listas.ts` (versão final de Codex; colisão registrada acima). |
 | U2c | Editor de texto da folha | T0 | **[CONCLUÍDO]** `editar.ts`; `editar.js` é shim de compatibilidade. |
 | U2 | Inspetor, listas e persistência | B2 + R1 + T1 conforme o fluxo | **[PAR: UI de domínio]** Podem ser agentes separados depois de publicados os contratos; cada um fica no seu módulo e testes. |
-| S1 | Estado central e ações/invariantes | B1 + contratos de documento | **[SERIAL]** Centraliza muitos consumidores; um agente por vez. |
+| S1 | Estado central e ações/invariantes | B1 + contratos de documento | **[EM ANDAMENTO — S1]** Migração serial ativa; reservar `state.js`/`.ts` para um agente por vez. |
 | S2 | Edição, seleção e histórico | S1 + B1 | **[DEP]** Pode paralelizar com paginação somente após definir interfaces estáveis e manter arquivos/testes separados. |
 | S3 | Paginação e medidas do documento | B1 + S1 | **[DEP]** Pode paralelizar com S2 após contrato; testes de layout/navegador próprios. |
-| E1 | Exportação TeX/BibTeX e bibliografia final | B1 + P2 + R1 | **[DEP]** Conversores puros de BibTeX podem começar antes; geração completa espera modelo de bloco/perfil. |
+| E1 | Exportação TeX/BibTeX e bibliografia final | B1 + P2 + R1 | **[CONCLUÍDO — E1a]** `exportar.ts`, `bibliografia.ts` e `bibtex.mts`; documento exportável e referências tipados. |
 | A1 | Orquestração de `app.js` e imports de entrada | C1–C3, B2–B3, R1–R2, S1–S3, U2, E1 | **[ÚLTIMO]** Um agente integra `app.js` depois que as APIs das áreas estiverem estáveis. |
 
 #### Lotes paralelos que já podem ser distribuídos
@@ -572,17 +610,17 @@ sem preservar os fluxos existentes.
   ou gerado fora da migração.
 - [ ] Preservar exatamente os formatos persistidos e de rede, ou fornecer uma
   migração de formato versionada com testes de compatibilidade.
-- [ ] Definir tipos para mensagens de sinalização, identidade, estado da sala e
+- [x] Definir tipos para mensagens de sinalização, identidade, estado da sala e
   configuração ICE.
-- [ ] Converter `sala.js`, `voz.js` e `figuras.js` depois que esses contratos
+- [x] Converter `sala.js`, `voz.js` e `figuras.js` depois que esses contratos
   estiverem definidos.
-- [ ] Tipar fronteiras não confiáveis como `unknown` e validar mensagens JSON
+- [x] Tipar fronteiras não confiáveis como `unknown` e validar mensagens JSON
   recebidas antes de tratá-las como mensagens válidas.
-- [ ] Verificar criação/entrada/saída de sala, reconexão, sincronização e chamada
-  entre dois participantes; os testes atuais do editor não cobrem áudio WebRTC.
-- [ ] Cobrir conexões com mais de dois participantes, encerramento de chamada,
+- [x] Verificar criação/entrada/saída de sala, reconexão, sincronização e chamada
+  entre participantes no Chromium integrado.
+- [x] Cobrir conexões com mais de dois participantes, encerramento de chamada,
   permissão de microfone negada e comportamento sem TURN, quando aplicável.
-- [ ] Manter dependências vendorizadas e código gerado em JavaScript.
+- [x] Manter dependências vendorizadas e código gerado em JavaScript.
 
 ### 4. Blocos e perfis — [B1 → B2 → B3; R1 → R2]
 
@@ -610,7 +648,7 @@ sem preservar os fluxos existentes.
 - [ ] Refatorar `inspetor.js`, `listas.js` e `editar.js` antes ou durante a
   migração quando o inventário demonstrar responsabilidades que possam ser
   separadas com contratos simples.
-- [ ] Migrar `state.js` depois de mapear quem pode ler e alterar cada parte do
+- [x] Migrar `state.js` depois de mapear quem pode ler e alterar cada parte do
   estado; documentar ações e invariantes em vez de apenas tipar objetos mutáveis.
 - [ ] Migrar paginação depois de tipar os contratos de bloco e documento; manter
   regras de layout testáveis fora do DOM quando possível.

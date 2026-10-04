@@ -1,0 +1,355 @@
+// filepath: web/src/paginar/paginas.ts
+// ============================================================================
+// PÁGINAS — dos maços de fatias às folhas numeradas.
+//
+// `distribuirColuna` enche UMA coluna (`{ itens, rodape, notas, usado }`),
+// cortando blocos que não cabem e respeitando `\needspace`; `montarPaginas` junta
+// as duas colunas de cada capítulo em folhas (é onde a prancha vira folha inteira
+// e a página vazia de abertura é descartada); `numerarFolios` escreve os dois
+// textos de fólio (o número e o intervalo do modo revista).
+// ============================================================================
+
+import { CLASSE_CSS, TIPO_BLOCO } from '../constants.ts';
+import { registrarDiagnostico } from '../diagnostico.mts';
+import { medir, pxDe } from './medidas.ts';
+import { espacosDe, vao } from './espacos.ts';
+import type { Fatia, MedidasPagina } from './tipos.ts';
+
+/** Fixa largura, altura e entrelinha em cada fatia — é o que `fatiar` usa. */
+function medirFatias(fatias: Fatia[], largura: number, linha: number): void {
+  for (const f of fatias) {
+    f.largura = largura;
+    f.altura = medir(f.html, largura).altura;
+    f.linhaAltura = f.linhaAltura || linha;
+  }
+}
+
+/** Altura do rodapé de notas: ele empurra o texto, então entra na conta. */
+function alturaRodape(notas: any[], largura: number): number {
+  if (!notas.length) return 0;
+  // O HTML tem de ser o MESMO que `preencherColuna` desenha (app.js): badge
+  // colado no texto, sem espaço — quem separa os dois é o `margin-right` de
+  // `.rodape .badge`. Com um espaço a mais aqui, a medida saía maior que o
+  // desenho e a última palavra da nota podia quebrar em linha diferente.
+  const html = `<div class="rodape"><div class="regua"></div>${
+    notas.map((nt) => `<div class="${CLASSE_CSS.NOTA}"><span class="badge">${nt.n}</span><span class="texto">${nt.texto}</span></div>`).join('')
+  }</div>`;
+  return medir(html, largura).altura;
+}
+
+/**
+ * O bloco não coube: tenta cortá-lo em `espaco`. Em caso de corte, empurra a
+ * `parte` para a página e deixa o `resto` na fila de fatias.
+ * @returns o novo índice em `fatias` (ou `null` se não houve corte)
+ */
+function cortarParaCaber({ fatia, pag, gap, espaco, largura, linha, fatias, indice }: {
+  fatia: Fatia;
+  pag: any;
+  gap: number;
+  espaco: number;
+  largura: number;
+  linha: number;
+  fatias: Fatia[];
+  indice: number;
+}): number | null {
+  const corte = fatia.fatiar ? fatia.fatiar(espaco) : null;
+  if (!corte) return null;
+  corte.parte.largura = largura;
+  corte.parte.altura = medir(corte.parte.html, largura).altura;
+  corte.parte.linhaAltura = corte.parte.linhaAltura || linha;
+  pag.itens.push({ f: corte.parte, gap });
+  pag.usado += gap + corte.parte.altura;
+  pag.notas.push(...(corte.parte.notas || []).filter((nt: any) => !pag.notas.some((j: any) => j.n === nt.n)));
+  pag.rodape = pag.notas.slice();
+  if (!corte.resto) return indice + 1;
+  corte.resto.largura = largura;
+  corte.resto.altura = medir(corte.resto.html, largura).altura;
+  corte.resto.linhaAltura = corte.resto.linhaAltura || linha;
+  fatias[indice] = corte.resto;
+  return indice;
+}
+
+/**
+ * Distribui UMA coluna em páginas de coluna (`{ itens, rodape, notas, usado }`),
+ * intercalando a folha inteira da prancha quando ela aparece.
+ */
+function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos }: {
+  fatias: Fatia[];
+  largura: number;
+  capPrimeira: number;
+  M: MedidasPagina;
+  espacos: any;
+  avisos: string[];
+}): any[] {
+  medirFatias(fatias, largura, M.linha);
+  const saidas: any[] = [];
+  let i = 0;
+  let guarda = 0;
+
+  while (i < fatias.length) {
+    guarda += 1;
+    if (guarda > 20000) { avisos.push('paginação interrompida (laço)'); break; }
+    const primeiraPagina = saidas.length === 0;
+    const capacidade = primeiraPagina ? capPrimeira : M.manchaH;
+    const pag: any = { itens: [], rodape: [], notas: [], usado: 0 };
+    let avancou = false;
+
+    while (i < fatias.length) {
+      const f = fatias[i];
+
+      // As folhas pré-textuais são páginas inteiras do modelo institucional:
+      // fecham o fluxo anterior e entram sem ocupar a mancha de texto.
+      if (f.paginaEspecial) {
+        if (pag.itens.length || pag.notas.length) break;
+        pag.paginaEspecial = f.paginaEspecial;
+        i += 1;
+        break;
+      }
+
+      // Prancha: não ocupa coluna nenhuma. Ela fecha a página corrente e sai
+      // como folha inteira logo depois — como a fila de pranchas do .cls.
+      if (f.prancha) {
+        if (!saidas.length && !pag.itens.length) {
+          // Abre a página do cabeçalho de capítulo, para ele não se perder.
+          saidas.push({ itens: [], rodape: [], notas: [], usado: 0 });
+        }
+        // O id do bloco vai junto: a lista de blocos agrupa por página por ele.
+        pag.pranchaDepois = { ...f.prancha, origemId: f.base?.id ?? f.id };
+        i += 1;
+        break;
+      }
+
+      const anterior = pag.itens.length ? pag.itens[pag.itens.length - 1].f : null;
+      // A tabela `espacos` está em pontos (como o .cls); a conta de encaixe
+      // é em px. Sem esta conversão o vão entraria 0,75x menor.
+      const gapPt = anterior
+        ? vao(espacos, anterior.tipo ?? '', f.tipo ?? '')
+        : (primeiraPagina ? (espacos[f.tipo ?? '']?.antes ?? 0) : 0);
+      const gap = pxDe(`${gapPt}pt`);
+
+      const novas = (f.notas || []).filter((nt: any) => !pag.notas.some((j: any) => j.n === nt.n));
+      const hRodape = alturaRodape(pag.notas.concat(novas), largura);
+      const disponivel = capacidade - pag.usado - hRodape;
+
+      // \needspace{n\baselineskip}: o bloco só entra se, além dele, ainda
+      // couberem n linhas do que vem depois (é o que impede um título de
+      // seção de ficar sozinho no pé da página). Se não houver nada depois,
+      // a exigência cai — em TeX o efeito seria só uma página a mais.
+      const precisa = espacos[f.tipo ?? '']?.precisaDepois || 0;
+      const exigido = (precisa && i < fatias.length - 1) ? precisa * M.linha : 0;
+
+      if (f.altura! + gap + exigido <= disponivel) {
+        pag.itens.push({ f, gap });
+        pag.usado += gap + f.altura!;
+        pag.notas.push(...novas);
+        pag.rodape = pag.notas.slice();
+        i += 1;
+        avancou = true;
+        continue;
+      }
+
+      // não coube: tenta cortar
+      const novoIndice = cortarParaCaber({
+        fatia: f, pag, gap, espaco: disponivel - gap,
+        largura, linha: M.linha, fatias, indice: i,
+      });
+      if (novoIndice !== null) {
+        i = novoIndice;
+        avancou = true;
+        break;              // a página encheu
+      }
+
+      if (!avancou && pag.itens.length === 0) {
+        // não cabe nem numa página vazia: coloca assim mesmo (o .cls deixaria
+        // estourar a caixa) e avisa — com o caminho da solução quando ele
+        // existe: a figura tem campo de largura no painel.
+        const dica = f.tipo === TIPO_BLOCO.FIGURA
+          ? ': diminua a imagem (campo "Largura do desenho") ou divida-a'
+          : ': diminua ou divida o conteúdo';
+        avisos.push(`bloco "${f.nome || f.tipo}" é mais alto que a coluna (${Math.round(f.altura!)}px > ${Math.round(capacidade)}px)${dica}`);
+        pag.itens.push({ f, gap: 0 });
+        pag.usado += f.altura!;
+        pag.notas.push(...novas);
+        pag.rodape = pag.notas.slice();
+        i += 1;
+      }
+      break;                // fecha a página e continua na próxima
+    }
+
+    if (!pag.itens.length && !pag.pranchaDepois && !pag.paginaEspecial && i < fatias.length) break;  // segurança
+    // Página vazia entre DUAS pranchas seguidas não existe: no .cls as duas saem
+    // coladas. A figura na dobra depende disso — as duas metades têm de ficar
+    // vizinhas, e a coluna de notas atravessa as duas.
+    const entrePranchas = !pag.itens.length && !pag.notas.length
+      && !!saidas[saidas.length - 1]?.prancha;
+    if (!entrePranchas) saidas.push(pag);
+    if (pag.pranchaDepois) {
+      // A folha da prancha entra na fila desta coluna também, para as duas
+      // colunas casarem na hora de montar as páginas.
+      saidas.push({ itens: [], rodape: [], notas: [], usado: 0, prancha: pag.pranchaDepois });
+    }
+  }
+  return saidas.length ? saidas : [{ itens: [], rodape: [] }];
+}
+
+/**
+ * Junta as duas colunas de cada capítulo em folhas. É aqui que a prancha vira
+ * folha inteira e que a página vazia de abertura é descartada.
+ */
+export function montarPaginas({ capitulos, M, registry, avisos, composicao = 'duas-colunas', perfil = '' }: any): any[] {
+  const paginas: any[] = [];
+
+  for (const cap of capitulos) {
+    if (perfil === 'tcc-unip' && cap.cabecalho && paginas.length % 2 === 1) {
+      paginas.push({ itens: [], rodape: [], notas: [], usado: 0, semFolio: true, paginaEmBrancoUnip: true });
+    }
+    // altura do cabeçalho de capítulo (se houver)
+    let alturaCabecalho = 0;
+    let htmlCabecalho: string | null = null;
+    if (cap.cabecalho) {
+      htmlCabecalho = cap.cabecalho.html;
+      const m = medir(htmlCabecalho!, M.manchaW).altura;
+      alturaCabecalho = m + pxDe(getComputedStyle(document.documentElement).getPropertyValue('--abaixo-capitulo') || '11.5pt');
+    }
+    const capPrimeira = M.manchaH - alturaCabecalho;
+    // A tabela de vãos é a da COMPOSIÇÃO: a do livro (registry) ou a medida no
+    // modelo do ITA (`espacos-academico.mts`). Uma consulta por capítulo.
+    const espacos = espacosDe(registry, composicao);
+
+    const colunas = composicao === 'uma-coluna'
+      ? {
+        nota: [{ itens: [], rodape: [], notas: [], usado: 0 }],
+        texto: distribuirColuna({ fatias: cap.texto, largura: M.manchaW, capPrimeira, M, espacos, avisos }),
+      }
+      : {
+        nota: distribuirColuna({ fatias: cap.nota, largura: M.colNota, capPrimeira, M, espacos, avisos }),
+        texto: distribuirColuna({ fatias: cap.texto, largura: M.colTexto, capPrimeira, M, espacos, avisos }),
+      };
+    // A prancha ocupa a folha inteira: a coluna de notas NÃO gasta uma página
+    // nela — o conteúdo dela atravessa a prancha e continua depois.
+    let iNota = 0;
+    let primeira = true;
+    for (const tp of colunas.texto) {
+      if (tp.paginaEspecial) {
+        if (perfil === 'tcc-unip') {
+          const proximaParidade = (paginas.length + 1) % 2 === 0 ? 'par' : 'impar';
+          const alvo = tp.paginaEspecial.paridadeAlvo || 'impar';
+          if (proximaParidade !== alvo) paginas.push({
+            itens: [], rodape: [], notas: [], usado: 0, semFolio: true, paginaEmBrancoUnip: true,
+            nota: { itens: [], rodape: [] }, texto: { itens: [], rodape: [] },
+          });
+        }
+        paginas.push({ paginaEspecial: tp.paginaEspecial, nota: { itens: [], rodape: [] }, texto: { itens: [], rodape: [] } });
+        continue;
+      }
+      if (tp.prancha) {
+        // A figura na dobra é UMA imagem partida entre as duas páginas do par:
+        // a ímpar recebe a metade esquerda e a par a direita. Se a primeira
+        // metade cair numa página par, no livro as duas saem trocadas — é o
+        // que este aviso diz (o editor não inventa uma página para consertar).
+        if (tp.prancha.dobra === 'esquerda' && (paginas.length + 1) % 2 === 0) {
+          avisos.push('a figura na dobra começa numa página par: no livro as metades saem trocadas '
+            + '(a página da esquerda mostra a metade direita). Encaixe a prancha numa página ímpar.');
+        }
+        // Página inteira: sem colunas. As duas entram vazias para a folha ter a
+        // MESMA forma das outras (o resto do app percorre `p.nota`/`p.texto`).
+        paginas.push({
+          prancha: tp.prancha, semFolio: tp.prancha.escuro, numero: 0,
+          nota: { itens: [], rodape: [] }, texto: { itens: [], rodape: [] },
+        });
+        continue;
+      }
+      const nota = colunas.nota[iNota] || { itens: [], rodape: [] };
+      const cabecalho = primeira ? htmlCabecalho : null;
+      // Página sem nada NÃO é página: ela nasce quando o capítulo abre com uma
+      // prancha (o `distribuir` reserva a folha do cabeçalho antes dela) e o
+      // cabeçalho não existe. O número do fólio também não pode andar por causa
+      // dela — é o mesmo motivo pelo qual o `.cls` não cria página vazia.
+      if (!tp.itens.length && !nota.itens.length && !nota.rodape?.length && !cabecalho) continue;
+      iNota += 1;
+      paginas.push({ capitulo: cabecalho, capituloId: cabecalho ? cap.cabecalho.id : undefined, nota, texto: tp });
+      primeira = false;
+    }
+    while (iNota < colunas.nota.length) {
+      const nota = colunas.nota[iNota++];
+      if (!nota.itens.length && !nota.rodape?.length) continue;
+      paginas.push({ nota, texto: { itens: [], rodape: [] } });
+    }
+  }
+
+  return paginas;
+}
+
+/**
+ * Numeração dos fólios. O `.cls` numera TODA página com o próprio número
+ * (l.195): é o desenho da página par, que o editor chama de modo página simples.
+ *
+ * Saem DOIS textos por página, porque quem escolhe qual mostrar é o modo de
+ * exibição — e essa escolha é do CSS, para trocar de modo não precisar
+ * repaginar (ver o bloco `.folio` no `artbook.css`):
+ *
+ *   folioSimples -> o PRÓPRIO número (n). É o que o `.cls` faz e o que o modo
+ *                   página simples mostra.
+ *   folio        -> o fólio de abertura ("n-1–n" na par), que só existe no modo
+ *                   revista do editor: com as duas páginas lado a lado, o
+ *                   intervalo diz o que a página sozinha não diria. NÃO tem
+ *                   equivalente na classe — é convenção de tela.
+ *
+ * Página sem fólio (prancha escura, `\thispagestyle{empty}`) não leva nenhum dos
+ * dois: nem régua, nem número.
+ */
+export function numerarFolios(paginas: any[], perfil = ''): void {
+  const total = paginas.length;
+  const romano = (valor: number): string => {
+    const pares: Array<[number, string]> = [[1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']];
+    let n = valor;
+    let resultado = '';
+    for (const [valorSimbolo, simbolo] of pares) while (n >= valorSimbolo) { resultado += simbolo; n -= valorSimbolo; }
+    return resultado;
+  };
+  paginas.forEach((p, idx) => {
+    const n = idx + 1;
+    p.numero = n;
+    p.paridade = n % 2 === 0 ? 'par' : 'impar';
+    if (perfil === 'tcc-unip') {
+      if (p.paginaEspecial) {
+        p.folio = ''; p.folioSimples = '';
+        return;
+      }
+      const contadasAntes = paginas.slice(0, idx).reduce((soma: number, anterior: any) => {
+        if (anterior.paginaEspecial) return soma + (anterior.paginaEspecial.contaFolha === false ? 0 : 1);
+        return soma + 1;
+      }, 0);
+      const numeroImpressao = contadasAntes + 1;
+      p.numeroImpresso = numeroImpressao;
+      p.folioSimples = String(numeroImpressao);
+      p.folio = String(numeroImpressao);
+      if (p.semFolio) { p.folio = ''; p.folioSimples = ''; }
+      return;
+    }
+    if (p.paginaEspecial) {
+      if (p.paginaEspecial.semFolio) { p.folio = ''; p.folioSimples = ''; return; }
+      p.folio = romano(n);
+      p.folioSimples = p.folio;
+      return;
+    }
+    // A página pode já ter sido marcada como sem fólio (prancha escura, que usa
+    // \thispagestyle{empty}): aí ela não leva régua nem número.
+    if (p.semFolio) { p.folio = ''; p.folioSimples = ''; return; }
+    p.folioSimples = `${n}`;
+    if (n % 2 === 0) p.folio = `${n - 1}–${n}`;
+    else if (n === total) p.folio = `${n}`;
+    // Ímpar com a página seguinte sem fólio: o par sai nela (modo revista).
+    else if (paginas[idx + 1]?.semFolio) p.folio = `${n}–${n + 1}`;
+    else p.folio = '';
+  });
+  registrarDiagnostico('paginador', 'numeracao-folios', {
+    total: paginas.length,
+    paginas: paginas.map((p) => ({
+      numero: p.numero,
+      id: p.paginaEspecial?.id || (p.prancha ? 'prancha' : (p.capituloId || 'texto')),
+      folio: p.folioSimples,
+      semFolio: Boolean(p.paginaEspecial?.semFolio || p.semFolio),
+    })),
+  });
+}

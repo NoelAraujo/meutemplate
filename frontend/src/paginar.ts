@@ -1,0 +1,67 @@
+// filepath: web/src/paginar.ts
+// ============================================================================
+// O PAGINADOR — distribui os blocos em folhas de 176x240mm.
+//
+// Por que existe: o `artbook.cls` não é uma coluna de texto. É uma grade de
+// duas colunas independentes (paracol) que quebram em páginas, com um fólio no
+// topo de cada folha e notas de rodapé que empurram o texto. Fazer isso com CSS
+// (multi-column/overflow) não dá: o navegador não pagina. Então a conta é feita
+// aqui, em milímetros e pontos tirados do próprio CSS (ver `medidas()`), e o
+// resultado é uma lista de páginas que o app.js desenha.
+//
+// Como a medida é feita: um `#medidor` invisível, com a largura exata da coluna,
+// recebe o HTML do bloco e devolve offsetHeight/getBoundingClientRect. Como o
+// medidor NUNCA é escalado (o zoom do editor é um `transform`, que não mexe no
+// layout), a medida que o paginador usa é a mesma que o navegador desenha.
+//
+// Regras copiadas do .cls:
+//   * \clearpage antes de cada \chapterhead -> capítulo abre página.
+//   * \needspace -> um título de seção não fica órfão no pé (10 \baselineskip);
+//     um sideblock precisa de 3, pullquote/sidefigure de 4, código de 6.
+//   * widowpenalty/clubpenalty = 10000 -> nenhum parágrafo deixa 1 linha sozinha.
+//   * \footnoteplacement{p} -> a nota vai no pé da PÁGINA, numeração contínua.
+//   * \addvspace -> o vão entre dois blocos é o MAIOR dos dois (ver `espacos`).
+//
+// Este arquivo é só a MONTAGEM: `paginar()` encadeia as etapas, na mesma ordem
+// de antes. Cada etapa tem o seu módulo em `paginar/` — medidas (`pxDe`,
+// `medidas`, o medidor), fatias (os cortes), numeração/citações, espaços, e a
+// montagem de capítulos e páginas. Os contratos ficam em `paginar/tipos.ts`.
+// ============================================================================
+
+import { medidas } from './paginar/medidas.ts';
+import { numerarBlocos, montarCitacoes } from './paginar/numeracao.ts';
+import { montarCapitulos } from './paginar/capitulos.ts';
+import { montarPaginas, numerarFolios } from './paginar/paginas.ts';
+import { atualizarPaginasReferenciadas } from './perfis/pretextuais-ita.mts';
+
+export { pxDe, medir, limparCacheDeMedidas } from './paginar/medidas.ts';
+export { medidas };
+export { fatiaDePalavras, fatiaDeLinhas, fatiaDeItens } from './paginar/fatias.ts';
+export { limparEspacos } from './paginar/espacos.ts';
+export type { Fatia, MedidasPagina, Nota, Rotulo, PaginaFinal } from './paginar/tipos.ts';export { analisar, palavras } from './inline.ts';
+
+export function paginar(doc: any, registry: any, { composicao = 'duas-colunas' }: { composicao?: string } = {}): {
+  paginas: any[];
+  avisos: string[];
+  numeros: Map<string, string>;
+  rotulos: Map<string, any>;
+  citacoes: Map<string, any>;
+} {
+  const M = medidas();
+  const avisos: string[] = [];
+  const contadorNotas = { prox: 1 };
+
+  const { numeros, rotulos } = numerarBlocos(doc);
+  const { refsCitadas, citacoes } = montarCitacoes(doc);
+  // `literal` vale para todo o documento: é o botão "texto literal" do editor.
+  const ctx = { numeros, contadorNotas, literal: !!doc.literal, citacoes, rotulos, documento: doc, refsCitadas };
+  const capitulos = montarCapitulos({
+    doc, registry, ctx, contadorNotas, refsCitadas, citacoes, rotulos, composicao,
+  });
+  const perfil = doc.estilo?.id || '';
+  const paginas = montarPaginas({ capitulos, M, registry, avisos, composicao, perfil });
+  numerarFolios(paginas, perfil);
+  atualizarPaginasReferenciadas(paginas, { numeroImpresso: perfil === 'tcc-unip' });
+
+  return { paginas, avisos, numeros, rotulos, citacoes };
+}
