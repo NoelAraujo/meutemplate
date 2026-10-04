@@ -1,4 +1,4 @@
-// filepath: web/src/ui/comodidades-campos.mjs
+// filepath: web/src/ui/comodidades-campos.mts
 // ============================================================================
 // Comodidades para campos editáveis das folhas pré-textuais.
 //
@@ -12,13 +12,15 @@ import { CURSOS_ITA } from '../perfis/pretextuais-ita.mjs';
 import { CURSOS_UNIP } from '../perfis/cursos-unip.mts';
 import * as st from '../state.js';
 
-const paginas = document.getElementById('paginas');
-let menu = null;
-let campoAlvo = null;
-let indiceAtivo = -1;
-let itensFiltrados = [];
+type Catalogo = { titulo: string; itens: readonly string[] };
 
-function obterCatalogoParaCampo(el) {
+const paginas = document.getElementById('paginas');
+let menu: HTMLDivElement | null = null;
+let campoAlvo: HTMLElement | null = null;
+let indiceAtivo = -1;
+let itensFiltrados: string[] = [];
+
+function obterCatalogoParaCampo(el: Element | null): Catalogo | null {
   if (!el) return null;
   const comodidade = el.getAttribute('data-comodidade');
   const campo = el.getAttribute('data-campo');
@@ -38,7 +40,7 @@ function obterCatalogoParaCampo(el) {
   return null;
 }
 
-function normalizarTexto(txt) {
+function normalizarTexto(txt: string | null | undefined): string {
   return String(txt ?? '')
     .toLowerCase()
     .normalize('NFD')
@@ -46,7 +48,7 @@ function normalizarTexto(txt) {
     .trim();
 }
 
-function criarMenu() {
+function criarMenu(): HTMLDivElement {
   if (menu) return menu;
   menu = document.createElement('div');
   menu.id = 'menu-comodidades-campo';
@@ -57,12 +59,14 @@ function criarMenu() {
   document.body.appendChild(menu);
 
   // Evita que o clique no menu desfoque o campo antes de registrar a seleção
-  menu.addEventListener('mousedown', (e) => {
+  menu.addEventListener('mousedown', (e: MouseEvent) => {
     e.preventDefault();
   });
 
-  menu.addEventListener('click', (e) => {
-    const itemEl = e.target.closest('[data-indice]');
+  menu.addEventListener('click', (e: MouseEvent) => {
+    const target = e.target;
+    if (!(target instanceof Element)) return;
+    const itemEl = target.closest<HTMLElement>('[data-indice]');
     if (!itemEl) return;
     const indice = Number(itemEl.dataset.indice);
     if (!Number.isNaN(indice) && itensFiltrados[indice]) {
@@ -73,7 +77,7 @@ function criarMenu() {
   return menu;
 }
 
-function fecharMenu() {
+function fecharMenu(): void {
   if (!menu || menu.style.display === 'none') return;
   menu.style.display = 'none';
   menu.setAttribute('aria-hidden', 'true');
@@ -82,7 +86,7 @@ function fecharMenu() {
   itensFiltrados = [];
 }
 
-function selecionarOpcao(valor) {
+function selecionarOpcao(valor: string): void {
   if (!campoAlvo) return;
   const blocoId = campoAlvo.dataset.id;
   const campo = campoAlvo.dataset.campo;
@@ -113,7 +117,7 @@ function selecionarOpcao(valor) {
   fecharMenu();
 }
 
-function reposicionar() {
+function reposicionar(): void {
   if (!campoAlvo || !menu || menu.style.display === 'none') return;
   const rect = campoAlvo.getBoundingClientRect();
   if (rect.width === 0 && rect.height === 0) {
@@ -143,11 +147,11 @@ function reposicionar() {
   menu.style.minWidth = `${Math.round(menuWidth)}px`;
 }
 
-function renderizarMenu(catalogo, filtro = '') {
+function renderizarMenu(catalogo: Catalogo, filtro = ''): void {
   const m = criarMenu();
   const busca = normalizarTexto(filtro);
 
-  itensFiltrados = catalogo.itens.filter((item) => {
+  itensFiltrados = catalogo.itens.filter((item: string) => {
     if (!busca) return true;
     return normalizarTexto(item).includes(busca);
   });
@@ -184,7 +188,7 @@ function renderizarMenu(catalogo, filtro = '') {
   if (itemAtivoEl) itemAtivoEl.scrollIntoView({ block: 'nearest' });
 }
 
-function abrirParaCampo(el) {
+function abrirParaCampo(el: HTMLElement): void {
   const catalogo = obterCatalogoParaCampo(el);
   if (!catalogo) {
     fecharMenu();
@@ -200,19 +204,28 @@ function abrirParaCampo(el) {
 }
 
 if (paginas) {
-  paginas.addEventListener('focusin', (e) => {
-    const el = e.target.closest?.('[data-comodidade], [data-campo="curso"]');
+  paginas.addEventListener('focusin', (e: FocusEvent) => {
+    const target = e.target;
+    const el = target instanceof Element
+      ? target.closest<HTMLElement>('[data-comodidade], [data-campo="curso"]')
+      : null;
     if (el) abrirParaCampo(el);
     else fecharMenu();
   });
 
-  paginas.addEventListener('click', (e) => {
-    const el = e.target.closest?.('[data-comodidade], [data-campo="curso"]');
+  paginas.addEventListener('click', (e: MouseEvent) => {
+    const target = e.target;
+    const el = target instanceof Element
+      ? target.closest<HTMLElement>('[data-comodidade], [data-campo="curso"]')
+      : null;
     if (el) abrirParaCampo(el);
   });
 
-  paginas.addEventListener('input', (e) => {
-    const el = e.target.closest?.('[data-comodidade], [data-campo="curso"]');
+  paginas.addEventListener('input', (e: Event) => {
+    const target = e.target;
+    const el = target instanceof Element
+      ? target.closest<HTMLElement>('[data-comodidade], [data-campo="curso"]')
+      : null;
     if (!el) return;
     if (el !== campoAlvo) campoAlvo = el;
     const catalogo = obterCatalogoParaCampo(el);
@@ -222,8 +235,11 @@ if (paginas) {
   });
 }
 
-document.addEventListener('keydown', (e) => {
-  const alvo = campoAlvo || document.activeElement?.closest?.('[data-comodidade], [data-campo="curso"]');
+document.addEventListener('keydown', (e: KeyboardEvent) => {
+  const ativo = document.activeElement;
+  const alvo = campoAlvo || (ativo instanceof Element
+    ? ativo.closest<HTMLElement>('[data-comodidade], [data-campo="curso"]')
+    : null);
   if (!alvo || !menu || menu.style.display === 'none') return;
 
   if (e.key === 'ArrowDown') {
@@ -231,13 +247,15 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     e.stopPropagation();
     indiceAtivo = (indiceAtivo + 1) % itensFiltrados.length;
-    renderizarMenu(obterCatalogoParaCampo(alvo), alvo.textContent || '');
+    const catalogo = obterCatalogoParaCampo(alvo);
+    if (catalogo) renderizarMenu(catalogo, alvo.textContent || '');
   } else if (e.key === 'ArrowUp') {
     if (!itensFiltrados.length) return;
     e.preventDefault();
     e.stopPropagation();
     indiceAtivo = (indiceAtivo - 1 + itensFiltrados.length) % itensFiltrados.length;
-    renderizarMenu(obterCatalogoParaCampo(alvo), alvo.textContent || '');
+    const catalogo = obterCatalogoParaCampo(alvo);
+    if (catalogo) renderizarMenu(catalogo, alvo.textContent || '');
   } else if (e.key === 'Enter') {
     if (itensFiltrados.length && indiceAtivo >= 0 && itensFiltrados[indiceAtivo]) {
       e.preventDefault();
@@ -251,15 +269,17 @@ document.addEventListener('keydown', (e) => {
   }
 }, true);
 
-document.addEventListener('click', (e) => {
+document.addEventListener('click', (e: MouseEvent) => {
   if (!campoAlvo || !menu) return;
-  if (menu.contains(e.target) || campoAlvo.contains(e.target)) return;
+  const target = e.target;
+  if (!(target instanceof Node)) return;
+  if (menu.contains(target) || campoAlvo.contains(target)) return;
   fecharMenu();
 });
 
 window.addEventListener('resize', reposicionar);
 document.addEventListener('scroll', reposicionar, true);
 
-export function fecharComodidades() {
+export function fecharComodidades(): void {
   fecharMenu();
 }

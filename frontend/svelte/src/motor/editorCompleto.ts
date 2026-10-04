@@ -73,6 +73,6 @@ export function iniciarEditorCompleto(): Promise<void> {
     // As três abas são montadas pelo shell Svelte (incluindo Inspetor).
     await import('../../../src/ui/empilhar-pretextuais.mjs');
     await import('../../../src/ui/tooltip-campos.mts');
-    await import('../../../src/ui/comodidades-campos.mjs');
+    await import('../../../src/ui/comodidades-campos.mts');
   })();
 }
