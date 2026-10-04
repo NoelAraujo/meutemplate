@@ -3,7 +3,7 @@ import { htmlFolhasIniciaisIta, htmlFolhaRegistroIta } from './pretextuais-ita-f
 import { dividirListaIta } from './pretextuais-ita-listas.mts';
 import { tituloDaFiguraComposta } from './figura-composta-ita.mts';
 import { registrarDiagnostico } from '../diagnostico.mts';
-import { htmlMatematica } from '../matematica.js';
+import { htmlMatematica } from '../matematica.ts';
 
 const texto = (valor) => String(valor ?? '').trim();
 const esc = (valor) => String(valor ?? '').replace(/[&<>\"]/g, (c) => (

@@ -23,7 +23,7 @@ import { criarControleDeZoom } from './ui/zoom.ts';
 import * as st from './state.js';
 import { exemploPalmeiras } from './exemplo.ts';
 import { criarEditor } from './editar.js';
-import { criarEditorMatematico, FONTES_MATEMATICAS } from './matematica.js';
+import { criarEditorMatematico, FONTES_MATEMATICAS } from './matematica.ts';
 import { criarBarraDeFormato } from './formatar.ts';
 import { criarPaleta } from './ui/palette.js';
 import { criarListasDeBlocos } from './ui/listas.js';

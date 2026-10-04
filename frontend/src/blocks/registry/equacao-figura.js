@@ -1,6 +1,6 @@
 // filepath: web/src/blocks/registry/equacao-figura.js
 import { paraLaTeX } from '../../inline.js';
-import { htmlMatematica } from '../../matematica.js';
+import { htmlMatematica } from '../../matematica.ts';
 import { htmlDoQuadro } from '../../math/figuras.js';
 import { attr, creditoDe, esc } from './comum.js';
 import { legendaHTML, identificacaoIlustracaoUnipHTML, fonteIlustracaoUnipHTML } from './desenho.js';

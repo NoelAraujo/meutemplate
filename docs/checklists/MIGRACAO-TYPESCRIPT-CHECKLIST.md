@@ -87,6 +87,14 @@ objetivo.
   atual de reconstrução não valida áudio WebRTC.
 
 ### Escopo ativo reservado para agentes
+- [x] **[CONCLUÍDO — M1]** `frontend/src/matematica.js` migrado para `.ts`.
+  Tipos adicionados para renderização, alvo do editor MathLive, bloco de equação,
+  estado dos controles Plotly e elementos/eventos DOM. Imports diretos atualizados
+  em `app.js`, `inline.js`, renderizadores de bloco e perfil ITA; UNIP já consumia
+  `matematica.ts`. Build, ESLint focado, 25 testes relacionados e 8 cenários
+  Chromium passaram. O typecheck global permanece bloqueado por erros em
+  `bancada.ts` e `ui/listas.ts`, fora deste lote.
+
 
 - [x] **[CONCLUÍDO — R2d]** `perfis/pretextuais-unip.mjs` migrado para `.mts`,
   com tipos para os dados do bloco (`DadosPretextuaisUnip`, com os campos de

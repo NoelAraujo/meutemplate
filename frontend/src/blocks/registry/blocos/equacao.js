@@ -1,5 +1,5 @@
 // filepath: web/src/blocks/registry/blocos/equacao.js
-import { htmlMatematica } from '../../../matematica.js';
+import { htmlMatematica } from '../../../matematica.ts';
 import { normalizarFigura } from '../../../math/figuras.js';
 import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
 import { CAMPO_ETIQUETA, attr, creditoDe } from '../comum.js';
