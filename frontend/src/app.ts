@@ -20,12 +20,12 @@ import { novaLinhaPrancha, normalizarPrancha } from './blocks/prancha.mts';
 import type { LinhaPrancha } from './blocks/prancha.mts';
 import { executarAcaoDaTabela, modeloDaTabela } from './blocks/tabela.mts';
 import { paginar, limparCacheDeMedidas } from './paginar.ts';
-import type { PaginaFinal, Rotulo, Nota, Fatia } from './paginar.ts';
+import type { PaginaFinal, Nota, Fatia } from './paginar.ts';
 import { criarControleDeZoom } from './ui/zoom.ts';
 import * as st from './state.ts';
 import { exemploPalmeiras } from './exemplo.ts';
 import { criarEditor } from './editar.ts';
-import type { Nota as NotaDeRodape, MapaNotas, SelecaoLocal } from './editar.ts';
+import type { MapaNotas, SelecaoLocal } from './editar.ts';
 import { criarEditorMatematico, FONTES_MATEMATICAS } from './matematica.ts';
 import { criarBarraDeFormato } from './formatar.ts';
 import { criarPaleta } from './ui/palette.ts';
@@ -55,75 +55,23 @@ import { publicarCampo, publicarColuna, valoresIguais } from './cola/dados.ts';
 import { definirModoColaborativo, noModoColaborativo } from './cola/modo.ts';
 import { criarCanalFiguras, LIMITE_FIGURA_BYTES } from './cola/figuras.ts';
 import { CONFIGURACAO_WEBP_FIGURA, comprimirFiguraWebp } from './cola/compressao-figura.ts';
-import { caminhoFiguraP2P, criarResolutorFigurasP2P, hashDaFiguraP2P } from './cola/figuras-editor.mts';
+import { caminhoFiguraP2P, hashDaFiguraP2P } from './cola/figuras-editor.mts';
 import { catalogoPadrao, resolverPerfil, estiloDoPerfil } from './perfis/documento.mts';
 import type { PerfilDocumento } from './perfis/documento.mts';
 import { criarAtivadorPerfis } from './perfis/ativacao.mts';
 import { registrarDiagnostico } from './diagnostico.mts';
 import { normalizarAutores, adicionarAutor, removerAutor } from './perfis/pretextuais-ita.mts';
+import { estado } from './app/estado.ts';
+import type { CelulaPrancha, SessaoCola } from './app/estado.ts';
+import {
+  $, elArea, elBanner, elContagem, elEstilo, elInspetor, elLista, elListaPretextuais,
+  elListaRefs, elLiteral, elPaginas, elPainelPretextuais, elPaleta, elStatus, elVazio,
+} from './app/dom.ts';
 
 const URL_SINALIZADOR_CONFIGURADA = import.meta.env?.VITE_SINALIZADOR_WS_URL || '';
 
-const $ = <T extends Element = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 
-const elStatus   = $('#status');
-const elEstilo = $<HTMLSelectElement>('#estilo-documento');
-const elBanner   = $('#erro-modulo');
-const elPaleta   = $('#paleta');
-const elLista    = $('#lista-blocos');
-const elPainelPretextuais = $('#painel-pretextuais');
-const elListaPretextuais = $('#lista-pretextuais');
-const elListaRefs = $('#lista-referencias');
-const elContagem = $('#contagem');
-const elInspetor = $('#inspetor')!;
-const elPaginas  = $('#paginas')!;
-const elVazio    = $('#vazio');
-const elArea     = $('.area')!;
-
-/**
- * O que a ÚLTIMA renderização decidiu e os painéis leem depois.
- *
- * Os três andam juntos porque descrevem o mesmo desenho: a numeração dos blocos,
- * as etiquetas `\label{}` e o mapa das notas de rodapé. Eram três `let` soltos
- * atualizados em dois lugares diferentes (`renderizar` e `desenharFolhas`), e
- * uma atualização parcial deixaria a lista numerando por uma paginação e o
- * inspetor mostrando as etiquetas de outra. Como valor único, troca-se de uma vez.
- */
-const estadoDaTela = {
-  numeros: new Map<string, string>(),
-  /**
-   * número da nota -> { texto, id do bloco, campo, índice dentro do campo }.
-   * É o que permite editar a nota no pé da página e gravar de volta no `~...~`
-   * certo do texto.
-   */
-  notas: new Map<number, NotaDeRodape>() as MapaNotas,
-  /** etiqueta -> { tipo, nome, numero }: as etiquetas `\label{}` do documento. */
-  rotulos: new Map<string, Rotulo>(),
-  /** As páginas do último desenho completo: a lista de blocos agrupa por elas. */
-  paginas: [] as PaginaFinal[],
-};
-
-/** Célula escolhida; os botões de estrutura atuam nessa posição. */
-let celulaTabela: { id: string | null; linha?: number; coluna?: number } | null = null;
-/**
- * Célula escolhida DENTRO de uma prancha: `{ id, linha, tipo }` ou null.
- * Com ela o inspetor mostra os campos daquela figura/código em vez dos da
- * prancha inteira. Quem grava é o `updateDados`, pelo caminho
- * `linhas.<linha>.<tipo>.<campo>`.
- */
-let celulaPrancha: { id: string; linha: string; tipo: 'figura' | 'codigo' } | null = null;
-/** Bloco que está piscando na folha: { id, ate } (ver `pintarPiscada`). */
-let piscada: { id: string; ate: number } | null = null;
-/** Editores criados adiante, quando as funções de desenho já existem. */
-let editorMat: ReturnType<typeof criarEditorMatematico> | null = null;
-let editor: ReturnType<typeof criarEditor> | null = null;
-let inserterInline: ReturnType<typeof criarInserterInline> | null = null;
-let salaColaborativa: SalaColaborativa | null = null;
 st.observarDados(({ bloco, campo, escopo }) => publicarAlteracaoLocal(bloco!, campo, escopo));
-let diagnosticoCursorPublicacao: {
-  cursor: SelecaoLocal | null; editavel: boolean; motivo: string | null; tamanhoTexto?: number;
-} | null = null;
-type SessaoCola = Awaited<ReturnType<typeof entrarNaSala>>;
 
 /** Estado de uma composição IME em curso: o texto-base e as âncoras relativas
  *  que sobrevivem aos updates remotos recebidos durante a digitação. */
@@ -146,28 +94,7 @@ interface PosTextualMarcado {
   marcador?: boolean;
 }
 
-interface SalaColaborativa {
-  editavel: boolean;
-  hidratada: boolean;
-  copiaLocalPronta: boolean;
-  criar: boolean;
-  sessao: SessaoCola | null;
-  aoUpdate: ((update: unknown, origem: string) => void) | null;
-  aoAwareness?: () => void;
-  convite?: string;
-  limiteParticipantes?: number;
-  canalFiguras?: ReturnType<typeof criarCanalFiguras>;
-}
-
-const figurasP2P = criarResolutorFigurasP2P();
-let carregarCodecWebp: Promise<NonNullable<typeof window.encodeWebpWasm>> | null = null;
-let undoColaborativo: Y.UndoManager | null = null;
-let atualizacoesTextoColaborativo = 0;
-const identidadesTextoColaborativo = new WeakMap<object, number>();
-let proximaIdentidadeTexto = 1;
-const parametrosColaboracao = new URLSearchParams(location.search);
-const conviteColaboracao = parametrosColaboracao.get('cola');
-if (conviteColaboracao) definirModoColaborativo(true);
+if (estado.conviteColaboracao) definirModoColaborativo(true);
 
 /** O Y.Doc guarda `coluna` ausente como `null`; o estado usa `undefined`. */
 const blocosDaSala = (doc: Parameters<typeof lerBlocosCola>[0]) => lerBlocosCola(doc)
@@ -245,9 +172,9 @@ const ativarPerfil = criarAtivadorPerfis({
       renderizar({ inspetor: true });
       throw new Error('a composição rejeitou o perfil solicitado');
     }
-    if (salaColaborativa?.editavel) {
-      salaColaborativa.sessao!.doc.transact(() => {
-        metaCola(salaColaborativa!.sessao!.doc).set('estilo', estiloDoPerfil(perfil));
+    if (estado.salaColaborativa?.editavel) {
+      estado.salaColaborativa.sessao!.doc.transact(() => {
+        metaCola(estado.salaColaborativa!.sessao!.doc).set('estilo', estiloDoPerfil(perfil));
       }, ORIGEM_LOCAL);
     }
     st.salvar();
@@ -268,7 +195,7 @@ elEstilo?.addEventListener('change', async () => {
   const pedido = elEstilo.value;
   diagnosticarPerfil({ modulo: 'perfil-documento', etapa: 'selecao', perfil: pedido });
   const resultado = await ativarPerfil(pedido);
-  elEstilo.disabled = noModoColaborativo() && !salaColaborativa?.editavel;
+  elEstilo.disabled = noModoColaborativo() && !estado.salaColaborativa?.editavel;
   if (!resultado.ok) {
     const anterior = resolverPerfil(catalogoPadrao, document.documentElement.dataset.perfilDocumento);
     elEstilo.value = anterior?.id || 'artbook';
@@ -295,29 +222,29 @@ function status(texto: string, classe: string, titulo = '') {
 function atualizarStatusColaboracao() {
   const indicador = $('#status-colaboracao');
   if (!indicador) return;
-  const sessao = salaColaborativa?.sessao;
+  const sessao = estado.salaColaborativa?.sessao;
   const ativo = noModoColaborativo();
   indicador.hidden = !ativo;
   if (!ativo) return;
 
   const pares = sessao?.pares() ?? 0;
   const abas = sessao?.abasLocais() ?? 0;
-  const copiaPronta = !!salaColaborativa?.copiaLocalPronta;
-  const projetoPronto = !!salaColaborativa?.hidratada;
-  let estado = 'conectando';
+  const copiaPronta = !!estado.salaColaborativa?.copiaLocalPronta;
+  const projetoPronto = !!estado.salaColaborativa?.hidratada;
+  let rotulo = 'conectando';
   let texto = 'conectando · carregando cópia local';
-  const limite = salaColaborativa?.limiteParticipantes;
+  const limite = estado.salaColaborativa?.limiteParticipantes;
   if (limite) {
-    estado = 'erro';
+    rotulo = 'erro';
     texto = `sala cheia · limite ${limite}`;
   } else if (sessao && copiaPronta && !projetoPronto) {
-    estado = 'aguardando';
+    rotulo = 'aguardando';
     texto = `${pares} ${pares === 1 ? 'par' : 'pares'} · aguardando projeto`;
   } else if (sessao && copiaPronta && projetoPronto) {
-    estado = 'pronto';
+    rotulo = 'pronto';
     texto = `${pares} ${pares === 1 ? 'par' : 'pares'} · cópia local pronta`;
   }
-  indicador.dataset.estado = estado;
+  indicador.dataset.estado = rotulo;
   indicador.textContent = texto;
   indicador.title = [
     `Sala: ${sessao?.nome ?? 'conectando'}`,
@@ -330,10 +257,10 @@ function atualizarStatusColaboracao() {
 }
 
 function instalarDesfazerColaborativo(docCompartilhado: Y.Doc) {
-  undoColaborativo?.destroy();
+  estado.undoColaborativo?.destroy();
   // A raiz existe também numa sala vazia e inclui os futuros blocos e textos.
   const escopo = mapaBlocosCola(docCompartilhado);
-  undoColaborativo = new Y.UndoManager(escopo, {
+  estado.undoColaborativo = new Y.UndoManager(escopo, {
     trackedOrigins: new Set([ORIGEM_LOCAL]),
     captureTimeout: 500,
 });
@@ -352,13 +279,13 @@ async function hidratarEstadoColaborativo(sessao: SessaoCola) {
     mensagem: String((erro as { message?: string })?.message || erro).slice(0, 180) });
     return false;
   }
-  if (salaColaborativa?.sessao !== sessao) return false;
+  if (estado.salaColaborativa?.sessao !== sessao) return false;
   const estiloAtualizado = (meta.get('estilo') as { id?: string; versao?: unknown } | undefined) || estiloDoPerfil(catalogoPadrao[0]);
   if (estiloAtualizado.id !== estiloRemoto.id || estiloAtualizado.versao !== estiloRemoto.versao) {
     return hidratarEstadoColaborativo(sessao);
   }
 
-  if (!salaColaborativa?.hidratada) {
+  if (!estado.salaColaborativa?.hidratada) {
     st.carregarDocumento({
       blocks: blocosDaSala(sessao.doc),
       literal: !!meta.get('literal'),
@@ -368,9 +295,9 @@ async function hidratarEstadoColaborativo(sessao: SessaoCola) {
     fixarPerfilNaTela(perfil);
     limparCacheDeMedidas();
     instalarDesfazerColaborativo(sessao.doc);
-    salaColaborativa!.hidratada = true;
-    salaColaborativa!.editavel = true;
-    editor?.atualizarLeitura();
+    estado.salaColaborativa!.hidratada = true;
+    estado.salaColaborativa!.editavel = true;
+    estado.editor?.atualizarLeitura();
     atualizarBotaoLiteral();
     renderizar({ inspetor: true });
     atualizarCursoresRemotos(sessao);
@@ -429,7 +356,7 @@ async function hidratarEstadoColaborativo(sessao: SessaoCola) {
   }
   if (estiloMudou) renderizar({ inspetor: true });
   else if (mudouTexto) {
-    editor?.redesenharRemoto();
+    estado.editor?.redesenharRemoto();
     if (mudouSelecionado && !elInspetor.contains(document.activeElement)) inspetorUI.desenhar();
   }
   atualizarCursoresRemotos(sessao);
@@ -438,13 +365,13 @@ async function hidratarEstadoColaborativo(sessao: SessaoCola) {
 
 /** Reproduz no Y.Doc alterações locais de ordem/quantidade dos blocos. */
 function publicarEstruturaColaborativa() {
-  if (!salaColaborativa?.editavel) return false;
-  publicarEstrutura(salaColaborativa.sessao!.doc, st.doc.blocks);
+  if (!estado.salaColaborativa?.editavel) return false;
+  publicarEstrutura(estado.salaColaborativa.sessao!.doc, st.doc.blocks);
   return true;
 }
 
 function inserirBlocoEstrutural(tipo: string, indice: number) {
-  if (!salaColaborativa?.editavel || !(blocks as Record<string, { defaults: Record<string, any> }>)[tipo]) return null;
+  if (!estado.salaColaborativa?.editavel || !(blocks as Record<string, { defaults: Record<string, any> }>)[tipo]) return null;
   const id = st.insertBlockAt(indice, tipo, structuredClone((blocks as Record<string, { defaults: Record<string, any> }>)[tipo].defaults));
   publicarEstruturaColaborativa();
   renderizar({ inspetor: true });
@@ -467,7 +394,7 @@ function inserirBlocoNoPosTextual(tipo: string | undefined, indice: number, dest
     if (noModoColaborativo()) publicarEstruturaColaborativa();
   };
   st.checkpoint();
-  if (noModoColaborativo()) salaColaborativa!.sessao!.doc.transact(inserir, ORIGEM_LOCAL);
+  if (noModoColaborativo()) estado.salaColaborativa!.sessao!.doc.transact(inserir, ORIGEM_LOCAL);
   else inserir();
   renderizar({ inspetor: true });
   const bloco = elPaginas.querySelector(`[data-id="${id}"][data-nome]`);
@@ -486,7 +413,7 @@ function inserirBlocoNoPosTextual(tipo: string | undefined, indice: number, dest
 }
 
 function adicionarElementoPosTextual(tipoElemento: string | undefined) {
-  if (!['apendice', 'anexo'].includes(tipoElemento!) || (noModoColaborativo() && !salaColaborativa?.editavel)) return;
+  if (!['apendice', 'anexo'].includes(tipoElemento!) || (noModoColaborativo() && !estado.salaColaborativa?.editavel)) return;
   let pre = st.doc.blocks.find((b) => b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP);
   const usados = new Set(st.doc.blocks.map((b) => b.dados?._posTextual as PosTextualMarcado | undefined)
     .filter((pos): pos is PosTextualMarcado => !!pos?.marcador && pos.tipoElemento === tipoElemento)
@@ -518,7 +445,7 @@ function adicionarElementoPosTextual(tipoElemento: string | undefined) {
     if (noModoColaborativo()) publicarEstruturaColaborativa();
   };
   st.checkpoint();
-  if (noModoColaborativo()) salaColaborativa!.sessao!.doc.transact(criar, ORIGEM_LOCAL);
+  if (noModoColaborativo()) estado.salaColaborativa!.sessao!.doc.transact(criar, ORIGEM_LOCAL);
   else criar();
   renderizar({ inspetor: true });
   const titulo = elPaginas.querySelector(`[data-id="${id}"][data-campo="titulo"]`);
@@ -526,7 +453,7 @@ function adicionarElementoPosTextual(tipoElemento: string | undefined) {
 }
 
 function moverBlocoEstrutural(id: string, indice: number) {
-  if (!salaColaborativa?.editavel) return false;
+  if (!estado.salaColaborativa?.editavel) return false;
   const atual = st.doc.blocks.findIndex((bloco) => bloco.id === id);
   if (atual < 0) return false;
   const destino = Math.max(0, Math.min(Math.trunc(indice), st.doc.blocks.length - 1));
@@ -541,10 +468,10 @@ function moverBlocoEstrutural(id: string, indice: number) {
 }
 
 function publicarAlteracaoLocal(bloco: BlocoEstado, campo: string, escopo = 'dados') {
-  if (!salaColaborativa?.editavel) return 0;
-  const doc = salaColaborativa.sessao!.doc;
+  if (!estado.salaColaborativa?.editavel) return 0;
+  const doc = estado.salaColaborativa.sessao!.doc;
   const operacoes = escopo === 'bloco' ? publicarColuna(doc, bloco) : publicarCampo(doc, bloco, campo);
-  if (textoCola(doc, bloco.id, campo)) atualizacoesTextoColaborativo += operacoes;
+  if (textoCola(doc, bloco.id, campo)) estado.atualizacoesTextoColaborativo += operacoes;
   if (operacoes) registrarDiagnostico('cola-dados', 'campo-publicado', {
     id: bloco.id, tipo: bloco.tipo, campo, escopo, campoDeTopo: campo.split('.')[0], operacoes,
   });
@@ -568,17 +495,17 @@ function decodificarPosicaoCursor(texto: Y.Text, codificada: string, doc: Y.Doc)
 }
 
 function publicarCursorColaborativo(cursor: SelecaoLocal | null) {
-  const sessao = salaColaborativa?.sessao;
-  const editavel = !!salaColaborativa?.editavel;
-  diagnosticoCursorPublicacao = { cursor, editavel, motivo: null };
+  const sessao = estado.salaColaborativa?.sessao;
+  const editavel = !!estado.salaColaborativa?.editavel;
+  estado.diagnosticoCursorPublicacao = { cursor, editavel, motivo: null };
   if (!editavel || !cursor) {
-    diagnosticoCursorPublicacao.motivo = !editavel ? 'sala-nao-editavel' : 'selecao-fora-do-campo';
+    estado.diagnosticoCursorPublicacao.motivo = !editavel ? 'sala-nao-editavel' : 'selecao-fora-do-campo';
     sessao?.provider.awareness.setLocalStateField('cursor', null);
     return;
   }
   const texto = textoCola(sessao!.doc, cursor.id!, cursor.campo);
   if (!texto) {
-    diagnosticoCursorPublicacao.motivo = 'texto-colaborativo-ausente';
+    estado.diagnosticoCursorPublicacao.motivo = 'texto-colaborativo-ausente';
     sessao!.provider.awareness.setLocalStateField('cursor', null);
     return;
   }
@@ -589,11 +516,11 @@ function publicarCursorColaborativo(cursor: SelecaoLocal | null) {
     ancora: codificarPosicaoCursor(texto, limitar(cursor.ancora ?? 0)),
     cabeca: codificarPosicaoCursor(texto, limitar(cursor.cabeca ?? 0)),
   });
-  diagnosticoCursorPublicacao = { ...diagnosticoCursorPublicacao, motivo: 'publicado', tamanhoTexto: texto.length };
+  estado.diagnosticoCursorPublicacao = { ...estado.diagnosticoCursorPublicacao, motivo: 'publicado', tamanhoTexto: texto.length };
 }
 
 function atualizarCursoresRemotos(sessao: SessaoCola) {
-  if (salaColaborativa?.sessao !== sessao) return;
+  if (estado.salaColaborativa?.sessao !== sessao) return;
   const awareness = sessao.provider.awareness;
   const cursores = [];
   for (const [clientId, estado] of awareness.getStates()) {
@@ -616,7 +543,7 @@ function atualizarCursoresRemotos(sessao: SessaoCola) {
         ? usuario.cor : `hsl(${(clientId * 137.508) % 360} 72% 40%)`,
     });
   }
-  editor?.mostrarCursoresRemotos(cursores);
+  estado.editor?.mostrarCursoresRemotos(cursores);
 }
 
 function identidadeColaborativa() {
@@ -629,8 +556,8 @@ function identidadeColaborativa() {
 }
 
 function iniciarComposicaoColaborativa(id: string, campo: string | undefined, _valor: string, inicio: number, fim: number): ComposicaoColaborativa | null {
-  if (!salaColaborativa?.editavel) return null;
-  const ytext = textoCola(salaColaborativa.sessao!.doc, id, campo);
+  if (!estado.salaColaborativa?.editavel) return null;
+  const ytext = textoCola(estado.salaColaborativa.sessao!.doc, id, campo);
   if (!ytext || inicio > ytext.length || fim > ytext.length) return null;
   return {
     id,
@@ -650,8 +577,8 @@ function ehComposicaoColaborativa(valor: unknown): valor is ComposicaoColaborati
 
 function finalizarComposicaoColaborativa(composicao: unknown, id: string, campo: string | undefined, valor: string) {
   if (!ehComposicaoColaborativa(composicao)) return false;
-  if (!salaColaborativa?.editavel || composicao.id !== id || composicao.campo !== campo) return false;
-  const sessao = salaColaborativa.sessao!;
+  if (!estado.salaColaborativa?.editavel || composicao.id !== id || composicao.campo !== campo) return false;
+  const sessao = estado.salaColaborativa.sessao!;
   const ytext = textoCola(sessao.doc, id, campo);
   if (!ytext) return false;
   const delta = deltaDeTexto(composicao.base, valor);
@@ -678,7 +605,7 @@ const inicio = Y.createAbsolutePositionFromRelativePosition(composicao.inicio, s
     if (fim.index > inicio.index) ytext.delete(inicio.index, fim.index - inicio.index);
     if (delta.inserir) ytext.insert(inicio.index, delta.inserir);
   }, ORIGEM_LOCAL);
-  atualizacoesTextoColaborativo += Number(fim.index > inicio.index) + Number(delta.inserir.length > 0);
+  estado.atualizacoesTextoColaborativo += Number(fim.index > inicio.index) + Number(delta.inserir.length > 0);
   void hidratarEstadoColaborativo(sessao).catch((erro) => {
     registrarDiagnostico('cola', 'falha-hidratacao-composicao', {
       mensagem: String(erro?.message || erro).slice(0, 180),
@@ -698,7 +625,7 @@ function atualizarCanalFiguras(evento: { tipo: string; [campo: string]: any }) {
     return;
   }
   if (evento.tipo === 'referencias') {
-    const canal = salaColaborativa?.canalFiguras;
+    const canal = estado.salaColaborativa?.canalFiguras;
     if (!canal) return;
     for (const [hash] of evento.figuras || []) {
       canal.solicitarFigura(hash).catch((erro: Error) => registrarDiagnostico('cola-figuras', 'falha-pedido', {
@@ -708,7 +635,7 @@ function atualizarCanalFiguras(evento: { tipo: string; [campo: string]: any }) {
     return;
   }
   if (evento.tipo === 'local' || evento.tipo === 'recebida') {
-    figurasP2P.definir(evento.hash, evento.blob);
+    estado.figurasP2P.definir(evento.hash, evento.blob);
     registrarDiagnostico('cola-figuras', evento.tipo === 'local' ? 'figura-local-pronta' : 'figura-recebida', {
       hash: evento.hash, bytes: evento.blob?.size, mime: evento.blob?.type,
     });
@@ -717,13 +644,13 @@ function atualizarCanalFiguras(evento: { tipo: string; [campo: string]: any }) {
 }
 
 async function iniciarSala({ sala, projetoId, urlSinalizacao, criar = false, iceServers = [] }: { sala?: string | null; projetoId: string; urlSinalizacao?: string | null; criar?: boolean; iceServers?: readonly RTCIceServer[] }) {
-  if (salaColaborativa?.sessao) await sairDaSala();
+  if (estado.salaColaborativa?.sessao) await sairDaSala();
   definirModoColaborativo(true);
-  salaColaborativa = {
+  estado.salaColaborativa = {
     editavel: false, hidratada: false, copiaLocalPronta: false,
     criar, sessao: null, aoUpdate: null,
   };
-  editor?.atualizarLeitura();
+  estado.editor?.atualizarLeitura();
   atualizarBotoesSala();
   atualizarStatusColaboracao();
   status('conectando', 'carregando', `Conectando à sala ${sala}…`);
@@ -737,16 +664,16 @@ async function iniciarSala({ sala, projetoId, urlSinalizacao, criar = false, ice
       usarIndexeddb: true,
       identidade: identidadeColaborativa(),
       aoExcederCapacidade: ({ maximum }: { maximum?: number }) => {
-        if (!salaColaborativa) return;
-        salaColaborativa.limiteParticipantes = maximum;
-        salaColaborativa.editavel = false;
-        editor?.atualizarLeitura();
+        if (!estado.salaColaborativa) return;
+        estado.salaColaborativa.limiteParticipantes = maximum;
+        estado.salaColaborativa.editavel = false;
+        estado.editor?.atualizarLeitura();
         atualizarStatusColaboracao();
         atualizarBotoesSala();
         status('sala cheia', 'erro', `A sala já atingiu o limite de ${maximum} participantes.`);
       },
     });
-    salaColaborativa.sessao = sessao;
+    estado.salaColaborativa.sessao = sessao;
     window.dispatchEvent(new CustomEvent('artbook:sala-voz', { detail: {
       ativa: true,
       topico: sessao.topico,
@@ -755,15 +682,15 @@ async function iniciarSala({ sala, projetoId, urlSinalizacao, criar = false, ice
       iceServers: sessao.iceServers,
       nome: sessao.provider.awareness.getLocalState()?.usuario?.nome || 'Editor',
     } }));
-    salaColaborativa.aoAwareness = () => atualizarCursoresRemotos(sessao);
-    sessao.provider.awareness.on('change', salaColaborativa.aoAwareness);
-    salaColaborativa.convite = new URL(location.href).href;
-    salaColaborativa.canalFiguras = criarCanalFiguras({
+    estado.salaColaborativa.aoAwareness = () => atualizarCursoresRemotos(sessao);
+    sessao.provider.awareness.on('change', estado.salaColaborativa.aoAwareness);
+    estado.salaColaborativa.convite = new URL(location.href).href;
+    estado.salaColaborativa.canalFiguras = criarCanalFiguras({
       doc: sessao.doc, sala: sessao.nome, urlSinalizacao: sessao.urlSinalizacao,
       aoAtualizar: atualizarCanalFiguras,
     });
-    for (const [hash] of salaColaborativa.canalFiguras.referencias.entries()) {
-      salaColaborativa.canalFiguras.solicitarFigura(hash).catch((erro: Error) => registrarDiagnostico('cola-figuras', 'falha-pedido-inicial', {
+    for (const [hash] of estado.salaColaborativa.canalFiguras.referencias.entries()) {
+      estado.salaColaborativa.canalFiguras.solicitarFigura(hash).catch((erro: Error) => registrarDiagnostico('cola-figuras', 'falha-pedido-inicial', {
         hash, mensagem: String(erro?.message || erro).slice(0, 180),
       }));
     }
@@ -775,7 +702,7 @@ async function iniciarSala({ sala, projetoId, urlSinalizacao, criar = false, ice
       }
     });
     await sessao.quandoCopiaLocal();
-    salaColaborativa.copiaLocalPronta = true;
+    estado.salaColaborativa.copiaLocalPronta = true;
     atualizarStatusColaboracao();
     const meta = metaCola(sessao.doc);
     if (!sessao.compatibilidade().ok) throw new Error(sessao.compatibilidade().motivo);
@@ -799,11 +726,11 @@ async function iniciarSala({ sala, projetoId, urlSinalizacao, criar = false, ice
         });
       });
     };
-    salaColaborativa.aoUpdate = aoUpdate;
+    estado.salaColaborativa.aoUpdate = aoUpdate;
     sessao.doc.on('update', aoUpdate);
     if (!await hidratarEstadoColaborativo(sessao)) {
-      salaColaborativa.editavel = false;
-      editor?.atualizarLeitura();
+      estado.salaColaborativa.editavel = false;
+      estado.editor?.atualizarLeitura();
       status('aguardando', 'offline', 'A cópia compartilhada ainda não chegou. Esta página está em modo de leitura.');
       atualizarStatusColaboracao();
     }
@@ -815,7 +742,7 @@ async function iniciarSala({ sala, projetoId, urlSinalizacao, criar = false, ice
     sala, projetoId, urlSinalizacao, criar,
     mensagem: (erro as Error | null)?.message || String(erro),
 });
-    await sairDaSala({ limparUrl: !conviteColaboracao && !criar });
+    await sairDaSala({ limparUrl: !estado.conviteColaboracao && !criar });
     const aviso = `Falha ao conectar na sala (${urlSinalizacao}): ${(erro as Error | null)?.message || erro}`;
     status('falha na sala', 'erro', aviso);
     throw erro;
@@ -889,23 +816,23 @@ async function criarSalaColaborativa(urlSinalizacao = null) {
   const compartilhavel = rede ? new URL(rede.urlEditor) : new URL(convite);
   compartilhavel.search = convite.search;
   if (rede) compartilhavel.searchParams.set('sinalizacao', rede.urlSinalizacao);
-  salaColaborativa!.convite = compartilhavel.href;
+  estado.salaColaborativa!.convite = compartilhavel.href;
   registrarDiagnostico('cola', 'sala-criada', { sala: sessao.nome, link: compartilhavel.href });
   return { sala: sessao.nome, link: compartilhavel.href };
 }
 
 async function entrarPeloConvite() {
-  const urlSinalizacao = parametrosColaboracao.get('sinalizacao');
-  const projetoId = parametrosColaboracao.get('projeto');
+  const urlSinalizacao = estado.parametrosColaboracao.get('sinalizacao');
+  const projetoId = estado.parametrosColaboracao.get('projeto');
   registrarDiagnostico('cola', 'lendo-convite', {
-    sala: conviteColaboracao,
+    sala: estado.conviteColaboracao,
     projetoId,
     urlSinalizacao,
   });
   if (!urlSinalizacao || !projetoId) throw new Error('O link da sala está incompleto (faltam parâmetros na URL).');
   const { iceServers } = await configuracaoTempoReal();
   return iniciarSala({
-    sala: conviteColaboracao,
+    sala: estado.conviteColaboracao,
     projetoId,
     urlSinalizacao,
     criar: false,
@@ -914,7 +841,7 @@ async function entrarPeloConvite() {
 }
 
 async function sairDaSala({ limparUrl = true } = {}) {
-  const atual = salaColaborativa;
+  const atual = estado.salaColaborativa;
   if (!atual) return;
   window.dispatchEvent(new CustomEvent('artbook:sala-voz', { detail: { ativa: false } }));
   await atual.canalFiguras?.fechar();
@@ -923,10 +850,10 @@ async function sairDaSala({ limparUrl = true } = {}) {
     if (atual.aoUpdate) atual.sessao.doc.off('update', atual.aoUpdate);
     await atual.sessao.sair();
   }
-  editor?.mostrarCursoresRemotos([]);
-  undoColaborativo?.destroy();
-  undoColaborativo = null;
-  salaColaborativa = null;
+  estado.editor?.mostrarCursoresRemotos([]);
+  estado.undoColaborativo?.destroy();
+  estado.undoColaborativo = null;
+  estado.salaColaborativa = null;
   atualizarBotoesSala();
   definirModoColaborativo(false);
   atualizarStatusColaboracao();
@@ -934,7 +861,7 @@ async function sairDaSala({ limparUrl = true } = {}) {
     blocks: structuredClone(st.doc.blocks), literal: st.doc.literal, nocite: st.doc.nocite,
   });
   st.salvar();
-  editor?.atualizarLeitura();
+  estado.editor?.atualizarLeitura();
   if (limparUrl) {
     const url = new URL(location.href);
     if (url.searchParams.has('cola')) {
@@ -953,23 +880,23 @@ const apiColaboracaoTeste = {
     sairDaSala,
     estado: () => ({
         ativo: noModoColaborativo(),
-        editavel: !!salaColaborativa?.editavel,
-        diagnosticoSelecaoLocal: editor?.diagnosticoSelecaoLocal() ?? null,
-        diagnosticoCursorPublicacao,
-        sala: salaColaborativa?.sessao?.nome ?? null,
-        pares: salaColaborativa?.sessao?.pares() ?? 0,
-        awareness: salaColaborativa?.sessao
-            ? [...salaColaborativa.sessao.provider.awareness.getStates()].map(([clientId, estado]) => ({
+        editavel: !!estado.salaColaborativa?.editavel,
+        diagnosticoSelecaoLocal: estado.editor?.diagnosticoSelecaoLocal() ?? null,
+        diagnosticoCursorPublicacao: estado.diagnosticoCursorPublicacao,
+        sala: estado.salaColaborativa?.sessao?.nome ?? null,
+        pares: estado.salaColaborativa?.sessao?.pares() ?? 0,
+        awareness: estado.salaColaborativa?.sessao
+            ? [...estado.salaColaborativa.sessao.provider.awareness.getStates()].map(([clientId, estado]) => ({
                 clientId, usuario: estado.usuario || null, cursor: estado.cursor || null,
             })) : [],
-        paresFiguras: salaColaborativa?.canalFiguras?.conexoes() ?? 0,
-        limiteParticipantes: salaColaborativa?.limiteParticipantes ?? null,
-        hashesFiguras: salaColaborativa?.canalFiguras
-            ? [...salaColaborativa.canalFiguras.referencias.keys()] : [],
-        atualizacoesTexto: atualizacoesTextoColaborativo,
+        paresFiguras: estado.salaColaborativa?.canalFiguras?.conexoes() ?? 0,
+        limiteParticipantes: estado.salaColaborativa?.limiteParticipantes ?? null,
+        hashesFiguras: estado.salaColaborativa?.canalFiguras
+            ? [...estado.salaColaborativa.canalFiguras.referencias.keys()] : [],
+        atualizacoesTexto: estado.atualizacoesTextoColaborativo,
     }),
     metricas: async () => {
-        const sessao = salaColaborativa?.sessao;
+        const sessao = estado.salaColaborativa?.sessao;
         if (!sessao)
             return null;
         const doc = sessao.doc;
@@ -1001,27 +928,27 @@ const apiColaboracaoTeste = {
         };
     },
     identidadeTexto: (id: string) => {
-        const texto = salaColaborativa?.sessao
-            ? textoCola(salaColaborativa.sessao.doc, id, 'texto')
+        const texto = estado.salaColaborativa?.sessao
+            ? textoCola(estado.salaColaborativa.sessao.doc, id, 'texto')
             : null;
         if (!texto)
             return null;
-        if (!identidadesTextoColaborativo.has(texto)) {
-            identidadesTextoColaborativo.set(texto, proximaIdentidadeTexto++);
+        if (!estado.identidadesTextoColaborativo.has(texto)) {
+            estado.identidadesTextoColaborativo.set(texto, estado.proximaIdentidadeTexto++);
         }
-        return identidadesTextoColaborativo.get(texto);
+        return estado.identidadesTextoColaborativo.get(texto);
     },
-    textoCompartilhado: (id: string) => salaColaborativa?.sessao
-        ? textoCola(salaColaborativa.sessao.doc, id, 'texto')?.toString() ?? null
+    textoCompartilhado: (id: string) => estado.salaColaborativa?.sessao
+        ? textoCola(estado.salaColaborativa.sessao.doc, id, 'texto')?.toString() ?? null
         : null,
     textoLocal: (id: string) => String(st.blocoPorId(id)?.dados?.texto ?? ''),
-    desconectar: () => salaColaborativa?.sessao?.desconectar(),
-    reconectar: () => salaColaborativa?.sessao?.reconectar(),
+    desconectar: () => estado.salaColaborativa?.sessao?.desconectar(),
+    reconectar: () => estado.salaColaborativa?.sessao?.reconectar(),
     // Ferramentas focadas para validar operações estruturais entre editores.
     inserirBloco: inserirBlocoEstrutural,
     moverBloco: moverBlocoEstrutural,
-    ordem: () => salaColaborativa?.sessao
-        ? idsNaOrdemCola(salaColaborativa.sessao.doc)
+    ordem: () => estado.salaColaborativa?.sessao
+        ? idsNaOrdemCola(estado.salaColaborativa.sessao.doc)
         : st.doc.blocks.map((bloco) => bloco.id),
     ordemLocal: () => st.doc.blocks.map((bloco) => bloco.id),
 };
@@ -1032,13 +959,13 @@ function atualizarBotoesSala() {
   const sair = $('#sair-colaboracao');
   const compartilharFigura = $('#adicionar-figura-colaborativa');
   if (!colaborar || !sair) return;
-  const ativo = !!salaColaborativa?.sessao;
+  const ativo = !!estado.salaColaborativa?.sessao;
   colaborar.textContent = ativo ? 'Copiar convite' : 'Criar sala de colaboração';
   sair.hidden = !ativo;
   if (compartilharFigura) {
     compartilharFigura.hidden = !ativo;
-    (compartilharFigura as HTMLButtonElement).disabled = !salaColaborativa?.editavel
-    || !salaColaborativa?.canalFiguras || !!salaColaborativa?.limiteParticipantes;
+    (compartilharFigura as HTMLButtonElement).disabled = !estado.salaColaborativa?.editavel
+    || !estado.salaColaborativa?.canalFiguras || !!estado.salaColaborativa?.limiteParticipantes;
   }
   const bloqueado = noModoColaborativo();
   $<HTMLButtonElement>('#projeto-chip').disabled = bloqueado;
@@ -1046,12 +973,12 @@ function atualizarBotoesSala() {
   $<HTMLButtonElement>('#literal').disabled = bloqueado;
   $<HTMLButtonElement>('#exemplo').disabled = bloqueado;
   $<HTMLButtonElement>('#limpar').disabled = bloqueado;
-  const estruturalBloqueado = bloqueado && !salaColaborativa?.editavel;
+  const estruturalBloqueado = bloqueado && !estado.salaColaborativa?.editavel;
   if (elPaleta.inert !== estruturalBloqueado) {
     diagnosticarInsercao('bloqueio-paleta-alterado', { bloqueada: estruturalBloqueado });
   }
   elPaleta.inert = estruturalBloqueado;
-  if (elEstilo) elEstilo.disabled = bloqueado && !salaColaborativa?.editavel;
+  if (elEstilo) elEstilo.disabled = bloqueado && !estado.salaColaborativa?.editavel;
   elLista.inert = estruturalBloqueado;
   elListaRefs.inert = estruturalBloqueado;
   elInspetor.inert = estruturalBloqueado;
@@ -1088,7 +1015,7 @@ function diagnosticarInsercao(evento: string, dados: Record<string, unknown> = {
   registrarDiagnostico('insercao', evento, {
     editor: document.documentElement.dataset.editorSvelte === 'sim' ? 'svelte' : 'vanilla',
     colaborativo: noModoColaborativo(),
-    editavel: !noModoColaborativo() || !!salaColaborativa?.editavel,
+    editavel: !noModoColaborativo() || !!estado.salaColaborativa?.editavel,
     paletaInerte: elPaleta.inert,
     paletaConectada: elPaleta.isConnected,
     quantidade: st.doc.blocks.length,
@@ -1141,7 +1068,7 @@ const paleta = criarPaleta({
       : 'Páginas pré-textuais inseridas. Preencha os campos no painel à direita.');
   },
   aoAdicionar(tipo, defaults) {
-    if (noModoColaborativo() && !salaColaborativa?.editavel) return;
+    if (noModoColaborativo() && !estado.salaColaborativa?.editavel) return;
     diagnosticarInsercao('adicao-iniciada', { tipo });
     try {
       const destino = destinoDaPaleta({ paginas: elPaginas, area: elArea,
@@ -1149,7 +1076,7 @@ const paleta = criarPaleta({
       diagnosticarInsercao('destino-na-vista', { tipo, ...destino, scrollAntes: elArea.scrollTop });
       if (inserirBlocoNoPosTextual(tipo, destino.indice, destino.posTextual, defaults)) return;
       const corte = dividirParagrafoNaBorda({ paginas: elPaginas, blocos: st.doc.blocks,
-        divisao: destino.divisao, notas: estadoDaTela.notas, literal: st.doc.literal });
+        divisao: destino.divisao, notas: estado.tela.notas, literal: st.doc.literal });
       st.checkpoint();
       let id;
       const inserir = () => {
@@ -1162,9 +1089,9 @@ const paleta = criarPaleta({
         id = st.insertBlockAt({ indice: destino.indice, tipo, dados: defaults, semHistorico: true });
         if (noModoColaborativo()) publicarEstruturaColaborativa();
       };
-      if (noModoColaborativo()) salaColaborativa!.sessao!.doc.transact(inserir, ORIGEM_LOCAL);
+      if (noModoColaborativo()) estado.salaColaborativa!.sessao!.doc.transact(inserir, ORIGEM_LOCAL);
       else inserir();
-      piscada = null;
+      estado.piscada = null;
       const renderizado = renderizar({ inspetor: true });
       elLista.querySelector(`li[data-id="${st.selecao}"]`)?.scrollIntoView({ block: 'nearest' });
       // A bibliografia é desenhada no fim; adicioná-la não muda a página lida.
@@ -1186,7 +1113,6 @@ diagnosticarInsercao('paleta-pronta', { botoes: elPaleta.querySelectorAll('butto
 // ---------------------------------------------------------------------------
 // Render
 // ---------------------------------------------------------------------------
-let _agendado: ReturnType<typeof setTimeout> | undefined;
 
 /**
  * Redesenha em 120 ms (digitar não precisa paginar a cada tecla).
@@ -1197,9 +1123,9 @@ let _agendado: ReturnType<typeof setTimeout> | undefined;
  * destruiria o campo em edição — e o texto digitado depois disso se perderia.
  */
 function agendar() {
-  clearTimeout(_agendado);
-  _agendado = setTimeout(() => {
-    if (editor) editor.redesenharComCaret();
+  clearTimeout(estado.agendado);
+  estado.agendado = setTimeout(() => {
+    if (estado.editor) estado.editor.redesenharComCaret();
     else renderizar();
   }, 120);
 }
@@ -1207,7 +1133,7 @@ function agendar() {
 function renderizar({ inspetor = false, documentoTemporario = null, seguir = null }: { inspetor?: boolean; documentoTemporario?: BlocoEstado[] | null; seguir?: string | null } = {}) {
   const previa = documentoTemporario !== null;
   // Um desenho explícito já resolve o que o editor tinha agendado.
-  editor?.cancelarPendente();
+  estado.editor?.cancelarPendente();
   // Nada de reconstruir o DOM com um arrasto em andamento: o Sortable perde o
   // elemento que está na mão dele. A prévia redesenha só as FOLHAS — com o
   // documento que o arrasto está propondo, blocos novos inclusive; ao soltar, o
@@ -1221,7 +1147,7 @@ function renderizar({ inspetor = false, documentoTemporario = null, seguir = nul
     const fonteDesenho = previa ? { ...st.doc, blocks: documentoTemporario } : st.doc;
     const docDoDesenho = {
       ...fonteDesenho,
-      blocks: figurasP2P.prepararBlocos(fonteDesenho.blocks),
+      blocks: estado.figurasP2P.prepararBlocos(fonteDesenho.blocks),
     };
     docDoDesenho.blocks.forEach(normalizarPrancha);
     docDoDesenho.blocks.forEach((bloco) => {
@@ -1253,8 +1179,8 @@ function renderizar({ inspetor = false, documentoTemporario = null, seguir = nul
     }
     return false;
   }
-  estadoDaTela.numeros = resultado.numeros;
-  estadoDaTela.rotulos = resultado.rotulos || new Map();
+  estado.tela.numeros = resultado.numeros;
+  estado.tela.rotulos = resultado.rotulos || new Map();
   if (resultado.avisos.length) {
     console.warn('[artbook]', ...resultado.avisos);
     avisarPaginacao(resultado.avisos);
@@ -1267,13 +1193,13 @@ function renderizar({ inspetor = false, documentoTemporario = null, seguir = nul
   // é de um clique anterior (a da lista acende por 1,9 s) e, reaplicada a cada
   // desenho, puxaria a folha de volta para o bloco clicado — no meio do arrasto e
   // na soltura, justamente quando o autor está olhando para onde o bloco vai.
-  if (previa) piscada = null;
+  if (previa) estado.piscada = null;
 
-  if (editor) editor.executarRedesenho(() => desenharFolhas(resultado.paginas));
+  if (estado.editor) estado.editor.executarRedesenho(() => desenharFolhas(resultado.paginas));
   else desenharFolhas(resultado.paginas);
-  editor?.reposicionarCursoresRemotos();
+  estado.editor?.reposicionarCursoresRemotos();
   atualizarBotoesSala();
-  editor?.atualizarLeitura();
+  estado.editor?.atualizarLeitura();
   marcarCelulasTabela();
   // Prévia do arrasto: o desenho já está na folha, mas quem está com o bloco na
   // mão pode tê-lo levado para outra página — e a vista ficaria na de origem.
@@ -1282,12 +1208,12 @@ function renderizar({ inspetor = false, documentoTemporario = null, seguir = nul
     if (alvo) garantirNaVista(alvo);
     return;
   }
-  estadoDaTela.paginas = resultado.paginas;
+  estado.tela.paginas = resultado.paginas;
   desenharPainelReferencias();
   // O painel de equação aponta para um nó que acabou de ser trocado: reancora
   // (ou fecha, se a equação sumiu) em vez de deixar a caixa apontando para o
   // nada. Ele NÃO fecha a cada tecla digitada no texto, só quando a âncora some.
-  editorMat?.reancorar();
+  estado.editorMat?.reancorar();
   listas.desenhar();
   if (inspetor) inspetorUI.desenhar();
   elVazio.hidden = st.doc.blocks.length > 0;
@@ -1321,15 +1247,13 @@ function renderizar({ inspetor = false, documentoTemporario = null, seguir = nul
 // o mesmo arquivo vale para todo bloco que o use.
 
 /** Dimensões já conhecidas nesta sessão: `src` → { largura, altura }. */
-const medidasPorImagem = new Map<string, { largura: number; altura: number }>();
 
 /** O desenho já pediu um redesenho para aprender este `src`? (evita laço) */
-const aprendizadosEmCurso = new Set();
 
 /** Guarda as dimensões de uma imagem que a sessão acabou de conhecer. */
 function memorizarMedidas(src: string, largura: number, altura: number) {
   if (!src || !(largura > 0) || !(altura > 0)) return;
-  medidasPorImagem.set(String(src), { largura: Math.round(largura), altura: Math.round(altura) });
+  estado.medidasPorImagem.set(String(src), { largura: Math.round(largura), altura: Math.round(altura) });
 }
 
 /** O bloco/célula dono de um `<img>` da folha, com o caminho do campo. */
@@ -1376,7 +1300,7 @@ function semMedidas(imagem: string, dados: Record<string, any> | null) {
 function aplicarMedidasConhecidas() {
   const aplicar = (imagem: string, dados: Record<string, any>) => {
     if (!semMedidas(imagem, dados)) return;
-    const medidas = medidasPorImagem.get(String(imagem));
+    const medidas = estado.medidasPorImagem.get(String(imagem));
     if (medidas) {
       dados.imagemLargura = medidas.largura;
       dados.imagemAltura = medidas.altura;
@@ -1404,15 +1328,15 @@ function observarImagens() {
     const src = img.getAttribute('src') || '';
     const dados = dadosDaImagem(img);
     if (!semMedidas(src, dados)) continue;
-    if (medidasPorImagem.has(src)) continue;
+    if (estado.medidasPorImagem.has(src)) continue;
     if ((img as HTMLImageElement).complete) {
       // `complete` também é verdadeiro para imagem quebrada: o `naturalWidth`
       // zero é que diz que não há o que aprender (e o aviso já está na folha).
       if (!(img as HTMLImageElement).naturalWidth || !(img as HTMLImageElement).naturalHeight) continue;
       memorizarMedidas(src, (img as HTMLImageElement).naturalWidth, (img as HTMLImageElement).naturalHeight);
-      if (!gravarMedidas(img, medidasPorImagem.get(src))) continue;
-      if (aprendizadosEmCurso.has(src)) continue;
-      aprendizadosEmCurso.add(src);
+      if (!gravarMedidas(img, estado.medidasPorImagem.get(src))) continue;
+      if (estado.aprendizadosEmCurso.has(src)) continue;
+      estado.aprendizadosEmCurso.add(src);
       // A paginação desta passagem contou com a altura errada: refaz uma vez.
       limparCacheDeMedidas();
       queueMicrotask(() => renderizar());
@@ -1424,9 +1348,9 @@ function observarImagens() {
       const dono = donoDaImagem(img);
       const bloco = dono && st.blocoPorId(dono.blocoId);
       if (!bloco) return;
-      gravarMedidas(img, medidasPorImagem.get(src));
-      if (aprendizadosEmCurso.has(src)) return;
-      aprendizadosEmCurso.add(src);
+      gravarMedidas(img, estado.medidasPorImagem.get(src));
+      if (estado.aprendizadosEmCurso.has(src)) return;
+      estado.aprendizadosEmCurso.add(src);
       limparCacheDeMedidas();
       renderizar();
     }, { once: true });
@@ -1439,11 +1363,10 @@ function observarImagens() {
  * vendo a figura cortada na folha. Repetição do MESMO aviso não vira spam: só a
  * mensagem nova aparece.
  */
-let ultimoAvisoDePaginacao = '';
 function avisarPaginacao(avisos: string[]) {
   const texto = avisos.join(' · ');
-  if (!texto || texto === ultimoAvisoDePaginacao) return;
-  ultimoAvisoDePaginacao = texto;
+  if (!texto || texto === estado.ultimoAvisoDePaginacao) return;
+  estado.ultimoAvisoDePaginacao = texto;
   avisoRapido(`Paginação: ${texto}`, 8000);
 }
 
@@ -1465,7 +1388,7 @@ function folioHTML(p: Pick<PaginaFinal, "folio" | "folioSimples">) {
 }
 
 function desenharFolhas(paginas: PaginaFinal[]) {
-  inserterInline?.fechar();
+  estado.inserterInline?.fechar();
   elPaginas.innerHTML = '';
   const frag = document.createDocumentFragment();
   // Documento sem bloco nenhum: o papel aparece assim mesmo, em branco. É o
@@ -1535,7 +1458,7 @@ function desenharFolhas(paginas: PaginaFinal[]) {
       papel.appendChild(aviso);
     }
   }
-  estadoDaTela.notas = colherNotas(lista);
+  estado.tela.notas = colherNotas(lista);
   marcarSelecao();
 
   // A lupa reserva a altura do fluxo simples e das aberturas de revista.
@@ -1613,9 +1536,9 @@ $('#refs-todas').addEventListener('change', () => {
 
 /** O elemento da célula escolhida da prancha, ou null. */
 function elementoDaCelulaPrancha() {
-  if (!celulaPrancha) return null;
-  return elPaginas.querySelector(`[data-celula-tipo="${celulaPrancha.tipo}"]`
-    + `[data-celula-linha="${celulaPrancha.linha}"]`);
+  if (!estado.celulaPrancha) return null;
+  return elPaginas.querySelector(`[data-celula-tipo="${estado.celulaPrancha.tipo}"]`
+    + `[data-celula-linha="${estado.celulaPrancha.linha}"]`);
 }
 
 /** O elemento está DENTRO de outro que também carrega o id deste bloco? */
@@ -1639,7 +1562,7 @@ function dentroDoMesmoBloco(el: Element, id: string | null | undefined) {
  */
 function alvosDoBloco(id: string | null | undefined) {
   if (!id) return [];
-  const celula = celulaPrancha?.id === id ? elementoDaCelulaPrancha() : null;
+  const celula = estado.celulaPrancha?.id === id ? elementoDaCelulaPrancha() : null;
   if (celula) return [celula];
   return [...elPaginas.querySelectorAll('[data-id][data-nome]')]
     .filter((el) => (el as HTMLElement).dataset.id === id && !dentroDoMesmoBloco(el, id));
@@ -1652,8 +1575,6 @@ function marcarSelecao() {
   marcarCelulasPrancha();
   for (const el of alvosDoBloco(st.selecao)) el.setAttribute('data-sel', '1');
 }
-
-type CelulaPrancha = { id: string; linha: string; tipo: 'figura' | 'codigo' };
 
 /** Traduz o `data-celula-tipo` do DOM na célula tipada, ou null. */
 function celulaPranchaDe(id: string | null | undefined, linha: string | null | undefined, tipo: string | null | undefined): CelulaPrancha | null {
@@ -1670,8 +1591,8 @@ function mesmaCelula(a: CelulaPrancha | null | undefined, b: CelulaPrancha | nul
 
 /** Troca a célula escolhida. Devolve `true` se algo mudou. */
 function definirCelulaPrancha(nova: CelulaPrancha | null | undefined) {
-  if (mesmaCelula(celulaPrancha, nova)) return false;
-  celulaPrancha = nova ?? null;
+  if (mesmaCelula(estado.celulaPrancha, nova)) return false;
+  estado.celulaPrancha = nova ?? null;
   return true;
 }
 
@@ -1682,8 +1603,8 @@ function definirCelulaPrancha(nova: CelulaPrancha | null | undefined) {
 function marcarCelulasPrancha() {
   elPaginas.querySelectorAll('[data-celula-sel]')
     .forEach((el) => el.removeAttribute('data-celula-sel'));
-  if (celulaPrancha && celulaPrancha.id !== st.selecao) celulaPrancha = null;
-  if (!celulaPrancha) return;
+  if (estado.celulaPrancha && estado.celulaPrancha.id !== st.selecao) estado.celulaPrancha = null;
+  if (!estado.celulaPrancha) return;
   elementoDaCelulaPrancha()?.setAttribute('data-celula-sel', '1');
 }
 
@@ -1727,10 +1648,10 @@ const listas = criarListasDeBlocos({
   elPainelPretextuais,
   elListaPretextuais,
   elListaRefs,
-  numeros: () => estadoDaTela.numeros,
-  paginas: () => estadoDaTela.paginas,
+  numeros: () => estado.tela.numeros,
+  paginas: () => estado.tela.paginas,
   referenciasCitadas: () => referenciasCitadas(st.doc),
-  celulaAtual: () => celulaPrancha,
+  celulaAtual: () => estado.celulaPrancha,
   redesenhar: (opts) => renderizar(opts),
   previsualizarDocumento: (blocos, opts) => renderizar({
     documentoTemporario: blocos as BlocoEstado[], seguir: opts?.seguir ?? null,
@@ -1765,7 +1686,7 @@ elPaginas.addEventListener('click', (e) => {
   if (acaoPretextual) {
     e.preventDefault();
     e.stopImmediatePropagation();
-    if (noModoColaborativo() && !salaColaborativa?.editavel) return;
+    if (noModoColaborativo() && !estado.salaColaborativa?.editavel) return;
     const bloco = st.blocoPorId(acaoPretextual.dataset.id);
     if (!bloco || (bloco.tipo !== TIPO_BLOCO.PRETEXTUAIS_ITA && bloco.tipo !== TIPO_BLOCO.PRETEXTUAIS_UNIP)) return;
     const act = acaoPretextual.dataset.pretextualAct;
@@ -1918,8 +1839,8 @@ elPaginas.addEventListener('focusin', (e) => {
 function marcarCelulasTabela() {
   elPaginas.querySelectorAll('.tabela-celula-selecionada')
     .forEach((celula) => celula.classList.remove('tabela-celula-selecionada'));
-  if (!celulaTabela) return;
-  const { id, linha, coluna } = celulaTabela;
+  if (!estado.celulaTabela) return;
+  const { id, linha, coluna } = estado.celulaTabela;
   if (st.selecao !== id) return;
   elPaginas.querySelector(`.tabela[data-id="${id}"] [data-tabela-linha="${linha}"][data-tabela-coluna="${coluna}"]`)
     ?.classList.add('tabela-celula-selecionada');
@@ -1929,7 +1850,7 @@ elPaginas.addEventListener('focusin', (e) => {
   const celula = (e.target as HTMLElement).closest<HTMLElement>('[data-tabela-celula]');
   if (!celula) return;
   const id = celula.dataset.id;
-  celulaTabela = {
+  estado.celulaTabela = {
     id: id ?? null,
     linha: Number(celula.dataset.tabelaLinha),
     coluna: Number(celula.dataset.tabelaColuna),
@@ -1944,17 +1865,17 @@ elPaginas.addEventListener('click', (e) => {
   const id = botao.closest<HTMLElement>('.tabela')?.dataset.id;
   const bloco = st.blocoPorId(id);
   if (!bloco || bloco.tipo !== TIPO_BLOCO.TABELA) return;
-  const selecionada = celulaTabela && celulaTabela.id === id
-    && celulaTabela.linha !== undefined && celulaTabela.coluna !== undefined
-    ? { linha: celulaTabela.linha, coluna: celulaTabela.coluna } : null;
+  const selecionada = estado.celulaTabela && estado.celulaTabela.id === id
+    && estado.celulaTabela.linha !== undefined && estado.celulaTabela.coluna !== undefined
+    ? { linha: estado.celulaTabela.linha, coluna: estado.celulaTabela.coluna } : null;
   const resultado = executarAcaoDaTabela(bloco.dados.tabela, botao.dataset.tabelaAct!, selecionada);
   if (!resultado) return;
   st.checkpoint();
   st.updateDados(id ?? null, 'tabela', resultado.tabela);
-  celulaTabela = { id: id ?? null, ...resultado.celula };
+  estado.celulaTabela = { id: id ?? null, ...resultado.celula };
   st.selecionar(id ?? null);
   renderizar({ inspetor: true });
-  const alvo = celulaTabela!;
+  const alvo = estado.celulaTabela!;
   elPaginas.querySelector<HTMLElement>(`.tabela[data-id="${id}"] [data-tabela-linha="${alvo.linha}"][data-tabela-coluna="${alvo.coluna}"]`)?.focus({ preventScroll: true });
 });
 
@@ -2001,13 +1922,13 @@ async function guardarImagem(arquivo: File | Blob): Promise<string | null> {
   if (!arquivo) return null;
   if (!arquivo.type.startsWith('image/')) throw new Error('Escolha um arquivo de imagem.');
   if (noModoColaborativo()) {
-    const canal = salaColaborativa?.canalFiguras;
+    const canal = estado.salaColaborativa?.canalFiguras;
     if (!canal) throw new Error('O canal P2P de figuras ainda não está pronto.');
     if (arquivo.size > LIMITE_FIGURA_BYTES) {
       throw new Error(`A imagem original deve ter até ${Math.round(LIMITE_FIGURA_BYTES / 1024 / 1024)} MiB para ser compactada com segurança.`);
     }
-    carregarCodecWebp ||= import('./cola/codec/webp-entry.js').then(() => window.encodeWebpWasm);
-    const codificar = await carregarCodecWebp;
+    estado.carregarCodecWebp ||= import('./cola/codec/webp-entry.js').then(() => window.encodeWebpWasm);
+    const codificar = await estado.carregarCodecWebp;
     const conversao = await comprimirFiguraWebp(arquivo, codificar, CONFIGURACAO_WEBP_FIGURA);
     if (conversao.arquivo.size > LIMITE_FIGURA_BYTES) {
       throw new Error('A figura WebP compactada excede o limite de transferência de 16 MiB.');
@@ -2074,7 +1995,7 @@ $('#arquivo-figura-colaborativa')?.addEventListener('change', async (evento) => 
   const input = evento.currentTarget as HTMLInputElement;
   const arquivo = input.files?.[0];
   input.value = '';
-  if (!arquivo || !salaColaborativa?.editavel) return;
+  if (!arquivo || !estado.salaColaborativa?.editavel) return;
   try {
     status('compactando figura', 'aviso', 'Preparando WebP q40 para transferência P2P.');
     const caminho = await guardarImagem(arquivo);
@@ -2084,9 +2005,9 @@ $('#arquivo-figura-colaborativa')?.addEventListener('change', async (evento) => 
     if (!id) throw new Error('Não foi possível inserir o bloco Figura no documento compartilhado.');
     st.checkpoint();
     st.updateDados(id, 'imagem', caminho);
-    const registro = mapaBlocosCola(salaColaborativa!.sessao!.doc).get(id);
+    const registro = mapaBlocosCola(estado.salaColaborativa!.sessao!.doc).get(id);
     if (!registro) throw new Error('O bloco Figura não apareceu no Y.Doc.');
-    salaColaborativa!.sessao!.doc.transact(() => {
+    estado.salaColaborativa!.sessao!.doc.transact(() => {
       const dados = registro.get('dados');
       if (dados instanceof Y.Map) dados.set('imagem', caminho);
     }, ORIGEM_LOCAL);
@@ -2151,7 +2072,7 @@ elPaginas.addEventListener('change', (e) => {
  */
 function destacarNaFolha(id: string | null | undefined) {
   if (!id) return;
-  piscada = { id, ate: Date.now() + 1900 };
+  estado.piscada = { id, ate: Date.now() + 1900 };
   const primeiro = alvosDoBloco(id)[0];
   if (primeiro) rolarAteBloco(primeiro, 'auto');
   pintarPiscada();
@@ -2235,9 +2156,9 @@ function rolarAtePagina(numero: number | string) {
  * de 450 ms da digitação, por exemplo) apagaria a piscada no meio dela.
  */
 function pintarPiscada() {
-  if (!piscada) return;
-  if (Date.now() > piscada.ate) { piscada = null; return; }
-  const alvos = alvosDoBloco(piscada.id);
+  if (!estado.piscada) return;
+  if (Date.now() > estado.piscada.ate) { estado.piscada = null; return; }
+  const alvos = alvosDoBloco(estado.piscada.id);
   // O desenho troca os nós e cancela a rolagem suave que estava em curso
   // (a animação perde o alvo). Se o bloco saiu de vista, rola de novo — sem
   // animação, para não brigar com o que já andou.
@@ -2271,9 +2192,9 @@ function selecionarDoEditor(id: string | null | undefined) {
 const inspetorUI = criarInspetor({
   elInspetor,
   paginas: elPaginas,
-  rotulos: () => estadoDaTela.rotulos,
-  numeros: () => estadoDaTela.numeros,
-  celulaPrancha: () => celulaPrancha,
+  rotulos: () => estado.tela.rotulos,
+  numeros: () => estado.tela.numeros,
+  celulaPrancha: () => estado.celulaPrancha,
   aoVoltarParaPrancha() {
     if (!definirCelulaPrancha(null)) return;
     marcarCelulasPrancha();
@@ -2296,7 +2217,6 @@ const inspetorUI = criarInspetor({
 // ---------------------------------------------------------------------------
 // Modo literal: preserva espaços e quebras de linha como digitados
 // ---------------------------------------------------------------------------
-const elLiteral = $('#literal');
 
 function atualizarBotaoLiteral() {
   const ligado = !!st.doc.literal;
@@ -2319,22 +2239,22 @@ elLiteral.addEventListener('click', () => {
 // ---------------------------------------------------------------------------
 // Edição na folha (editar.js): clique no texto e digite
 // ---------------------------------------------------------------------------
-editor = criarEditor({
+estado.editor = criarEditor({
   paginas: elPaginas,
   redesenhar: () => renderizar(),
-  notas: () => estadoDaTela.notas,
+  notas: () => estado.tela.notas,
   aoSelecionar: selecionarDoEditor,
   aoIniciarComposicao: iniciarComposicaoColaborativa,
   aoFinalizarComposicao: finalizarComposicaoColaborativa,
   aoSelecao: publicarCursorColaborativo,
-  podeEditar: () => !noModoColaborativo() || !!salaColaborativa?.editavel,
+  podeEditar: () => !noModoColaborativo() || !!estado.salaColaborativa?.editavel,
 });
 
 // Barra de formato na seleção (negrito, itálico, sublinhado, riscado…).
 criarBarraDeFormato({ paginas: elPaginas, area: elArea });
 
 // Editor de equação (MathLive): clique numa equação da folha abre o painel.
-editorMat = criarEditorMatematico({
+estado.editorMat = criarEditorMatematico({
   paginas: elPaginas,
   redesenhar: () => renderizar(),
   aoSelecionar: selecionarDoEditor,
@@ -2342,19 +2262,19 @@ editorMat = criarEditorMatematico({
 
 // O guia vive fora da folha para não afetar a paginação. A posição vem do
 // bloco desenhado, mas a inserção usa a ordem real de st.doc.blocks.
-inserterInline = criarInserterInline({
+estado.inserterInline = criarInserterInline({
   paginas: elPaginas,
   area: elArea,
   blocos: () => st.doc.blocks,
   aoAdicionar(tipo: string | undefined, indice: number, divisao: DivisaDeParagrafo | null | undefined, posTextual: DestinoPosTextual | null | undefined) {
     if (!tipo) return;
-    if (noModoColaborativo() && !salaColaborativa?.editavel) return;
+    if (noModoColaborativo() && !estado.salaColaborativa?.editavel) return;
     if (inserirBlocoNoPosTextual(tipo, indice, posTextual, (blocks as Record<string, { defaults: Record<string, any> }>)[tipo]?.defaults || {})) return;
     diagnosticarInsercao('inline-iniciada', { origem: 'inline', tipo, indice, divisao,
     anterior: st.doc.blocks[indice - 1]?.id ?? null,
     posterior: st.doc.blocks[indice]?.id ?? null, scrollAntes: elArea.scrollTop });
     const corte = dividirParagrafoNaBorda({ paginas: elPaginas, blocos: st.doc.blocks,
-      divisao, notas: estadoDaTela.notas, literal: st.doc.literal });
+      divisao, notas: estado.tela.notas, literal: st.doc.literal });
     diagnosticarInsercao('inline-corte', { tipo, divisao, corteAplicado: !!corte });
     st.checkpoint();
     let id: string | null | undefined;
@@ -2368,9 +2288,9 @@ inserterInline = criarInserterInline({
       id = st.insertBlockAt({ indice, tipo, dados: structuredClone((blocks as Record<string, { defaults: Record<string, any> }>)[tipo!].defaults), semHistorico: true });
       if (noModoColaborativo()) publicarEstruturaColaborativa();
     };
-    if (noModoColaborativo()) salaColaborativa!.sessao!.doc.transact(inserir, ORIGEM_LOCAL);
+    if (noModoColaborativo()) estado.salaColaborativa!.sessao!.doc.transact(inserir, ORIGEM_LOCAL);
     else inserir();
-    piscada = null;
+    estado.piscada = null;
     renderizar({ inspetor: true });
     const bloco = elPaginas.querySelector(`[data-id="${id}"][data-nome]`);
     if (bloco) revelarBloco(bloco);
@@ -2380,7 +2300,7 @@ inserterInline = criarInserterInline({
     posterior: st.doc.blocks[posicao + 1]?.id ?? null,
     pagina: (bloco?.closest('.papel') as HTMLElement | null)?.dataset.pagina ?? null,
     scrollDepois: elArea.scrollTop });
-    if (tipo === TIPO_BLOCO.EQUACAO) { editorMat.abrirBloco(id!); return; }
+    if (tipo === TIPO_BLOCO.EQUACAO) { estado.editorMat?.abrirBloco(id!); return; }
     const campo = (tipo === TIPO_BLOCO.NOTA_LATERAL
       ?
         elPaginas.querySelector(`[data-id="${id}"][data-campo="corpo"][contenteditable="true"]`)
@@ -2414,11 +2334,11 @@ const controleDeZoom = criarControleDeZoom({
 // ---------------------------------------------------------------------------
 $('#colaborar').addEventListener('click', async () => {
   try {
-    if (salaColaborativa?.sessao) {
+    if (estado.salaColaborativa?.sessao) {
       // Após F5, o endereço do anfitrião ainda pode ser localhost. O convite
       // copiado precisa recuperar o endereço da LAN sem trocar a sala.
-      const link = await conviteParaCompartilhar(salaColaborativa.convite || location.href);
-      salaColaborativa.convite = link;
+      const link = await conviteParaCompartilhar(estado.salaColaborativa.convite || location.href);
+      estado.salaColaborativa.convite = link;
       try {
         await navigator.clipboard.writeText(link);
         avisoRapido('Convite copiado. Envie o link para quem vai editar.');
@@ -2454,7 +2374,7 @@ $('#exemplo').addEventListener('click', async () => {
   st.doc.literal = documento.literal;
   st.doc.nocite = documento.nocite;
   st.doc.metadadosAcademicos = documento.metadadosAcademicos;
-  piscada = null;
+  estado.piscada = null;
   sincronizarPerfilDoDocumento();
   limparCacheDeMedidas();
   atualizarBotaoLiteral();
@@ -2526,7 +2446,7 @@ $('#tex').addEventListener('click', async () => {
   status('gerando as figuras…', 'aviso');
   const figuras = await garantirFigurasParaExportar();
   avisarFigurasQueFalharam(figuras);
-  baixar('capitulo.tex', gerarTeX(st.doc, estadoDaTela.numeros), 'text/x-tex');
+  baixar('capitulo.tex', gerarTeX(st.doc, estado.tela.numeros), 'text/x-tex');
   status('ok', 'ok', figuras.geradas ? `capitulo.tex baixado (+${figuras.geradas} figura(s))` : 'capitulo.tex baixado');
 });
 
@@ -2550,8 +2470,8 @@ $('#bib').addEventListener('click', () => baixar('referencias.bib', gerarBib(st.
 function imagemSelecionada() {
   const b = st.blocoPorId(st.selecao);
   if (!b) return null;
-  if (celulaPrancha?.id === b.id && celulaPrancha.tipo === TIPO_LINHA_PRANCHA.FIGURA) {
-    const chave = `linhas.${celulaPrancha.linha}.figura.imagem`;
+  if (estado.celulaPrancha?.id === b.id && estado.celulaPrancha.tipo === TIPO_LINHA_PRANCHA.FIGURA) {
+    const chave = `linhas.${estado.celulaPrancha.linha}.figura.imagem`;
     return String(st.lerDados(b, chave) || '').trim() ? { id: b.id, chave } : null;
   }
   if (b.tipo === TIPO_BLOCO.FIGURA && String(b.dados.imagem || '').trim()) {
@@ -2593,8 +2513,8 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'z' || e.key === 'Z') {
     e.preventDefault();
     if (noModoColaborativo()) {
-      if (e.shiftKey) undoColaborativo?.redo();
-      else undoColaborativo?.undo();
+      if (e.shiftKey) estado.undoColaborativo?.redo();
+      else estado.undoColaborativo?.undo();
       return;
     }
     if (e.shiftKey) st.redo();
@@ -2604,7 +2524,7 @@ document.addEventListener('keydown', (e) => {
     renderizar({ inspetor: true });
   } else if (e.key === 'y' || e.key === 'Y') {
     e.preventDefault();
-    if (noModoColaborativo()) { undoColaborativo?.redo(); return; }
+    if (noModoColaborativo()) { estado.undoColaborativo?.redo(); return; }
     st.redo();
     sincronizarPerfilDoDocumento();
     atualizarBotaoLiteral();
@@ -2640,8 +2560,8 @@ function getDoc() {
  */
 function getCtx() {
   return {
-    numeros: estadoDaTela.numeros,
-    rotulos: estadoDaTela.rotulos,
+    numeros: estado.tela.numeros,
+    rotulos: estado.tela.rotulos,
   };
 }
 
@@ -2720,9 +2640,9 @@ async function carregarDocumento(doc: DocumentoSerializavel) {
     await inicializarPersistencia({
       getDoc, getCtx, carregar: carregarDocumento, preparar: prepararDocumento,
       garantirFiguras: garantirFigurasParaExportar,
-      restaurar: !conviteColaboracao,
+      restaurar: !estado.conviteColaboracao,
     });
-    if (conviteColaboracao) {
+    if (estado.conviteColaboracao) {
       try { await entrarPeloConvite(); }
       catch (erro) { status('falha na sala', 'erro', (erro as Error).message || String(erro)); }
     }
