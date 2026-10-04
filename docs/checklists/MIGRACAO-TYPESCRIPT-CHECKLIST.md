@@ -62,6 +62,11 @@ objetivo.
   e teste.
 - [x] Migrar `ui/painel-tabs.mjs` para `.mts`, mantendo auto-montagem e
   tipando estado das abas, storage e integração DOM; atualizar HTML de entrada.
+- [x] Migrar `ui/navegador-paginas.mjs` para `.mts`, tipar o estado e a API do
+  widget, e atualizar os scripts de entrada Vanilla e Svelte.
+- [x] Migrar `ui/paginas-dos-blocos.mjs` e `ui/referencia-controles.mjs` para
+  `.mts`, tipando a página do paginador e o formulário de referências; somar um
+  teste focado para `referencia-controles` e atualizar os imports consumidores.
 - [x] Passar typecheck, lint, build e suíte do navegador (8 cenários) após o lote;
   120 testes unitários próximos também passaram.
 - [x] Verificar manualmente no Chromium os modos Largura, Página inteira e Livre.
@@ -78,19 +83,33 @@ objetivo.
   imports atualizados e 29 testes focados passando.
 - [x] **[CONCLUÍDO — U1b]** `painel-tabs.mjs` migrado para `.mts`, com entrada
   HTML e teste atualizados; 7 testes focados passaram.
-- [ ] **[EM ANDAMENTO — U1c]** Migrar `frontend/src/ui/navegador-paginas.mjs`
-  para `.mts`. Arquivos reservados: `src/ui/navegador-paginas.mjs`/`.mts`,
-  `src/ui/navegador-paginas.test.mjs`, `frontend/editor.html` (script de
-  entrada) e `svelte/src/motor/editorCompleto.ts` (import dinâmico); próximo
-  agente: `navegador_paginas_ts`.
-- [ ] **[EM ANDAMENTO — P2]** Migrar módulos puros e helpers de cola pequenos
-  do `frontend/src`: `bibliografia.js`, `inline.js`, `math/figuras.js`,
-  `math/figuras-campo.mjs`, `projeto.mjs`, `cola/ponte.mjs` e `cola/modo.js`.
-  Arquivos reservados: `src/bibliografia.js`/`src/bibliografia.mts`,
-  `src/inline.js`/`src/inline.ts`, `src/math/figuras.js`/`src/math/figuras.ts`,
-  `src/math/figuras-campo.mjs`/`src/math/figuras-campo.mts`,
-  `src/projeto.mjs`/`src/projeto.mts`, `src/cola/ponte.mjs`/`src/cola/ponte.mts`
-  e `src/cola/modo.js`/`src/cola/modo.ts`; agente atual: `migrador_puros`.
+- [x] **[CONCLUÍDO — U1c]** `navegador-paginas.mjs` migrado para `.mts`, com
+  entradas Vanilla/Svelte e teste atualizados; 9 testes focados passaram.
+- [ ] **[EM ANDAMENTO — U1d]** Migrar `frontend/src/ui/menus-barra.mjs` para
+  `.mts`. Arquivos reservados: `src/ui/menus-barra.mjs`/`.mts`,
+  `src/ui/menus-barra.test.mjs` (novo, se necessário), `frontend/editor.html` e
+  `svelte/src/motor/editorCompleto.ts`; próximo agente: `menus_barra_ts`.
+- [ ] **[EM ANDAMENTO — P2]** Módulos puros e helpers de cola pequenos do
+  `frontend/src`. **Concluídos:** `cola/modo.ts`, `cola/ponte.mts`,
+  `math/figuras-campo.mts` e `math/figuras.ts` (imports atualizados; typecheck,
+  lint, build e testes de `figuras`/`ponte` passam). Os `.js`/`.mjs` antigos
+  foram arquivados em
+  `teste/conversao-typescript/backup-js/originais-pre-migracao-p2-2026-10-04.tar.gz`
+  e removidos. **Em migração agora:** `bibliografia.js` e `inline.js` (U1d
+  liberou `ui/listas.js` e `ui/inspetor.js`). **Bloqueado por U1c:**
+  `projeto.mjs` (consumidor reservado `ui/navegador-paginas.mts`). Arquivos
+  reservados restantes: `src/bibliografia.js`/`src/bibliografia.mts`,
+  `src/inline.js`/`src/inline.ts` e `src/projeto.mjs`/`src/projeto.mts`;
+  agente atual: `migrador_puros`.
+- [x] **[CONCLUÍDO — U1d]** `paginas-dos-blocos.mjs` e
+  `referencia-controles.mjs` migrados para `.mts`, com tipos para a página do
+  paginador, o bloco `referencia` e o formulário; imports atualizados em
+  `ui/listas.js`, `ui/painel-tabs.mts`, `ui/inspetor.js` e no teste. Adicionado
+  `ui/referencia-controles.test.mjs` (8 testes focados, que antes não existia).
+  Verificações: typecheck limpo nos arquivos do lote, lint, build e suíte do
+  navegador (8 cenários) passam; suíte unitária mantém o baseline (4 falhas de
+  paginação + 3 de `traducao-resumo`). Os consumidores reservados
+  `src/ui/listas.js` e `src/ui/inspetor.js` estão liberados para o lote P2.
 - Para delegar outro lote agora, escolha arquivos fora dessa lista. O lote
   anterior (`tabela.mts`, `inspetor-stats.mts` e `traducao-bergamot.mts`) já
   passou pelas verificações e está no working tree, aguardando organização em
@@ -130,8 +149,9 @@ arquivos separados.
 | B3 | Módulos de blocos por família | B1 + contrato estável do registro | **[PAR: blocos]** Divida por arquivos/famílias sem compartilhar o mesmo registro ou arquivo. |
 | R1 | Contratos de perfil e ativação do documento | B1 | **[SERIAL]** Defina entrada/saída comuns dos perfis. |
 | R2 | Perfis por família (ITA, UNIP, tradução, prancha) | R1 | **[PAR: perfis]** Um agente por família e arquivos exclusivos. |
-| U1 | Helpers de UI isolados (stats, controles, menus, mídia) | T0 e contratos consumidos por cada helper | **[PAR: UI isolada]** `inspetor-stats.mts`, `figura-controles.mts` e `painel-tabs.mts` concluídos; `navegador-paginas.mts` em andamento no escopo U1c acima. |
+| U1 | Helpers de UI isolados (stats, controles, menus, mídia) | T0 e contratos consumidos por cada helper | **[PAR: UI isolada]** `inspetor-stats.mts`, `figura-controles.mts`, `painel-tabs.mts` e `navegador-paginas.mts` concluídos; `menus-barra.mts` em andamento no escopo U1d acima. |
 | D1 | Diagnóstico local e seus consumidores | T0 | **[CONCLUÍDO]** `diagnostico.mts`, imports e testes de storage/evento. |
+| U1d | Agrupamento por página e controles de referência | T0 | **[CONCLUÍDO]** `paginas-dos-blocos.mts` e `referencia-controles.mts` com teste novo; `listas.js`/`inspetor.js` liberados para P2. |
 | U2 | Inspetor, listas e persistência | B2 + R1 + T1 conforme o fluxo | **[PAR: UI de domínio]** Podem ser agentes separados depois de publicados os contratos; cada um fica no seu módulo e testes. |
 | S1 | Estado central e ações/invariantes | B1 + contratos de documento | **[SERIAL]** Centraliza muitos consumidores; um agente por vez. |
 | S2 | Edição, seleção e histórico | S1 + B1 | **[DEP]** Pode paralelizar com paginação somente após definir interfaces estáveis e manter arquivos/testes separados. |

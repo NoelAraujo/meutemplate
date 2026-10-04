@@ -1,4 +1,4 @@
-// filepath: web/src/ui/navegador-paginas.mjs
+// filepath: web/src/ui/navegador-paginas.mts
 // ============================================================================
 // NAVEGADOR FLUTUANTE DE PÁGINAS — chip no canto inferior direito da área do
 // papel: `▲ pág. X de Y ▼` com salto direto.
@@ -27,7 +27,15 @@
  * Mesma conta que `rolarAteBloco` em `app.js`: retângulos crus, sem
  * `scrollIntoView`, para o `transform: scale` do zoom entrar sozinho.
  */
-export function alvoScrollPara(area, folha) {
+export interface ElementoComRetangulo {
+  getBoundingClientRect(): Pick<DOMRect, 'top' | 'height'>;
+}
+
+export interface AreaComRolagem extends ElementoComRetangulo {
+  scrollTop: number;
+}
+
+export function alvoScrollPara(area: AreaComRolagem, folha: ElementoComRetangulo): number {
   const r = folha.getBoundingClientRect();
   const a = area.getBoundingClientRect();
   if (!a.height) return 0;
@@ -36,7 +44,7 @@ export function alvoScrollPara(area, folha) {
 }
 
 /** Devolve `i` no intervalo `[0, total-1]`; `0` quando `total <= 0`. */
-export function clampIndice(total, i) {
+export function clampIndice(total: number, i: number): number {
   if (!Number.isFinite(total) || total < 1) return 0;
   if (!Number.isFinite(i)) return 0;
   if (i < 0) return 0;
@@ -45,11 +53,11 @@ export function clampIndice(total, i) {
 }
 
 /** As aberturas são 1–2, 3–4, 5–6… */
-export function inicioDaAbertura(indice) {
+export function inicioDaAbertura(indice: number): number {
   return indice <= 0 ? 0 : 2 * Math.floor(indice / 2);
 }
 
-export function indiceAberturaAdjacente(indice, passo) {
+export function indiceAberturaAdjacente(indice: number, passo: number): number {
   const inicio = inicioDaAbertura(indice);
   if (passo < 0) return Math.max(0, inicio - 2);
   return inicio + 2;
@@ -59,7 +67,7 @@ export function indiceAberturaAdjacente(indice, passo) {
  * Lê o número do input de salto. Devolve 1-based (cap em `total`) ou `null`
  * se vazio / não-numérico / menor que 1.
  */
-export function lerIndiceSalto(texto, total) {
+export function lerIndiceSalto(texto: unknown, total: number): number | null {
   const n = parseInt(String(texto ?? '').trim(), 10);
   if (!Number.isFinite(n) || n < 1) return null;
   if (n > total) return total;
@@ -73,7 +81,7 @@ export function lerIndiceSalto(texto, total) {
  * pílula — com 100+ páginas o número deixa de ser cortado, e com 1–2 dígitos o
  * chip continua do tamanho de sempre.
  */
-export function digitosDoChip(total, indice) {
+export function digitosDoChip(total: number, indice: number): number {
   const maior = Math.max(Number(total) || 0, (Number(indice) || 0) + 1, 1);
   return String(maior).length;
 }
@@ -93,10 +101,15 @@ export const CHAVE_LEITURA = 'artbook-leitura-v1';
  * caísse em 0, um documento recém-aberto saltaria para a página 1 achando que
  * estava voltando para onde o leitor parou.
  */
-export function indiceDeLeitura(bruto) {
+interface DadoLeitura {
+  indice?: unknown;
+  deslocamento?: unknown;
+}
+
+export function indiceDeLeitura(bruto: unknown): number | null {
   const dado = typeof bruto === 'string' ? tentarJson(bruto) : bruto;
-  const n = dado && typeof dado === 'object' ? dado.indice : dado;
-  return Number.isInteger(n) && n >= 0 ? n : null;
+  const n = dado && typeof dado === 'object' ? (dado as DadoLeitura).indice : dado;
+  return typeof n === 'number' && Number.isInteger(n) && n >= 0 ? n : null;
 }
 
 /**
@@ -108,14 +121,14 @@ export function indiceDeLeitura(bruto) {
  * layout porque o zoom pode ter mudado entre as duas visitas: quem multiplica
  * pelo zoom atual é o `rolarPara`.
  */
-export function deslocamentoDeLeitura(bruto) {
+export function deslocamentoDeLeitura(bruto: unknown): number {
   const dado = typeof bruto === 'string' ? tentarJson(bruto) : bruto;
-  const n = dado && typeof dado === 'object' ? dado.deslocamento : null;
-  return Number.isFinite(n) ? n : 0;
+  const n = dado && typeof dado === 'object' ? (dado as DadoLeitura).deslocamento : null;
+  return typeof n === 'number' && Number.isFinite(n) ? n : 0;
 }
 
 /** O que vai para o `localStorage`. Índice negativo (lixo) vira 0. */
-export function leituraDeIndice(indice, deslocamento = 0) {
+export function leituraDeIndice(indice: number, deslocamento = 0): string {
   const d = Number(deslocamento);
   return JSON.stringify({
     indice: Math.max(0, indice | 0),
@@ -123,7 +136,7 @@ export function leituraDeIndice(indice, deslocamento = 0) {
   });
 }
 
-function tentarJson(texto) {
+function tentarJson(texto: string): unknown {
   try { return JSON.parse(texto); } catch { return null; }
 }
 
@@ -137,7 +150,25 @@ const SEL_AREA    = '.area';
  * Constrói o widget e devolve uma API pequena (útil para testes).
  * Sem argumentos: monta em `document.body`.
  */
-export function criarNavegador({ raiz = typeof document !== 'undefined' ? document.body : null } = {}) {
+export interface EstadoNavegadorPaginas {
+  total: number;
+  indice: number;
+}
+
+export interface NavegadorPaginas {
+  el: HTMLElement;
+  destruir(): void;
+  sincronizar(): void;
+  estado(): EstadoNavegadorPaginas;
+}
+
+export interface OpcoesNavegadorPaginas {
+  raiz?: ParentNode | null;
+}
+
+export function criarNavegador(
+  { raiz = typeof document !== 'undefined' ? document.body : null }: OpcoesNavegadorPaginas = {},
+): NavegadorPaginas | null {
   if (!raiz) return null; // ambiente sem DOM (ex.: testes unitários sem mock).
 
   const nav = document.createElement('nav');
@@ -180,13 +211,13 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
   }
   raiz.appendChild(nav);
 
-  const elCartao = nav.querySelector('[data-nav="num"]');
-  const elInput  = nav.querySelector('[data-nav="atual"]');
-  const elTotal  = nav.querySelector('[data-nav="total"]');
-  const elBtnAnt = nav.querySelector('[data-nav="ant"]');
-  const elBtnPro = nav.querySelector('[data-nav="pro"]');
+  const elCartao = nav.querySelector<HTMLElement>('[data-nav="num"]')!;
+  const elInput  = nav.querySelector<HTMLInputElement>('[data-nav="atual"]')!;
+  const elTotal  = nav.querySelector<HTMLElement>('[data-nav="total"]')!;
+  const elBtnAnt = nav.querySelector<HTMLButtonElement>('[data-nav="ant"]')!;
+  const elBtnPro = nav.querySelector<HTMLButtonElement>('[data-nav="pro"]')!;
   /** `<section class="papel">` atualmente em `#paginas`. */
-  let paginas = [];
+  let paginas: HTMLElement[] = [];
   let total = 0;
   /** 0-based; o `IntersectionObserver` é quem atualiza. */
   let indiceVisivel = 0;
@@ -245,7 +276,7 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
     return (area.scrollTop - alvoScrollPara(area, folha)) / zoomAtual();
   }
 
-  function gravarLeitura(indice, deslocamento = 0) {
+  function gravarLeitura(indice: number, deslocamento = 0): void {
     try {
       globalThis.localStorage?.setItem(CHAVE_LEITURA, leituraDeIndice(indice, deslocamento));
     } catch { /* cota cheia ou modo privado: o widget funciona sem lembrar */ }
@@ -276,16 +307,16 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
    * ou zoom em que a folha restaurada ocupa pouca área faria o widget piscar
    * para a folha vizinha já no boot.
    */
-  function definirVisivel(i) {
+  function definirVisivel(i: number): void {
     if (!Number.isFinite(i) || i === indiceVisivel || restauroArmado) return;
     indiceVisivel = i;
     pintar();
     memorizar();
   }
 
-  function areaScroll() { return document.querySelector(SEL_AREA); }
+  function areaScroll(): HTMLElement | null { return document.querySelector<HTMLElement>(SEL_AREA); }
   function revistaAtiva() { return document.documentElement.dataset.revista === 'sim'; }
-  function indiceDeNavegacao(i) { return revistaAtiva() ? inicioDaAbertura(i) : i; }
+  function indiceDeNavegacao(i: number): number { return revistaAtiva() ? inicioDaAbertura(i) : i; }
 
   // Em uma abertura as duas folhas têm a mesma altura e interseção. Usamos a
   // linha cujo centro está mais perto do centro visível da área.
@@ -294,7 +325,7 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
     if (!area || !paginas.length) return indiceVisivel;
     const rArea = area.getBoundingClientRect();
     const centro = (rArea.top + rArea.bottom) / 2;
-    let melhor = null;
+    let melhor: { indice: number; distancia: number } | null = null;
     for (let i = 0; i < paginas.length; i += revistaAtiva() ? 2 : 1) {
       const r = paginas[i].getBoundingClientRect();
       if (r.bottom <= rArea.top || r.top >= rArea.bottom) continue;
@@ -308,7 +339,7 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
     definirVisivel(indiceNaVista());
   }
 
-  let quadroRolagem = null;
+  let quadroRolagem: number | null = null;
   function aoRolar() {
     if (restauroArmado || quadroRolagem !== null) return;
     quadroRolagem = requestAnimationFrame(() => {
@@ -317,14 +348,14 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
     });
   }
 
-  let timerLeitura = null;
+  let timerLeitura: number | null = null;
   function aoRolarLeitura() {
     if (restauroArmado) return;   // ainda não é o leitor quem manda
-    clearTimeout(timerLeitura);
+    if (timerLeitura !== null) clearTimeout(timerLeitura);
     timerLeitura = setTimeout(memorizar, 250);
   }
 
-  function rolarPara(i, comportamento = 'smooth', deslocamento = 0) {
+  function rolarPara(i: number, comportamento: ScrollBehavior = 'smooth', deslocamento = 0): void {
     const alvo = indiceDeNavegacao(i);
     if (!paginas[alvo]) return;
     const area = areaScroll();
@@ -384,7 +415,7 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
 
   // ---- observadores ----------------------------------------------------
 
-  let io = null;
+  let io: IntersectionObserver | null = null;
   function soltar() { if (io) { io.disconnect(); io = null; } }
 
   function amarrar() {
@@ -393,7 +424,7 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
     indiceVisivel = indiceDeNavegacao(clampIndice(total, indiceVisivel));
     if (!total) { pintar(); return; }
     const root = areaScroll();
-    io = new IntersectionObserver(() => {
+    const observador = new IntersectionObserver(() => {
       // As entradas contêm apenas as folhas que mudaram de interseção. Elas
       // não são uma fotografia de todas as folhas visíveis após um salto.
       atualizarPaginaVisivel();
@@ -404,13 +435,14 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
       rootMargin: '-20% 0px -55% 0px',
       threshold: [0, 0.25, 0.5, 0.75, 1],
     });
-    paginas.forEach((p, i) => { p.dataset.navIdx = String(i); io.observe(p); });
+    io = observador;
+    paginas.forEach((p, i) => { p.dataset.navIdx = String(i); observador.observe(p); });
     pintar();
   }
 
   function recoletar() {
-    const host = document.querySelector(SEL_PAGINAS);
-    paginas = host ? Array.from(host.querySelectorAll(SEL_FOLHA)) : [];
+    const host = document.querySelector<HTMLElement>(SEL_PAGINAS);
+    paginas = host ? Array.from(host.querySelectorAll<HTMLElement>(SEL_FOLHA)) : [];
     if (indiceVisivel >= paginas.length) indiceVisivel = 0;
     amarrar();
     restaurar();
@@ -455,9 +487,9 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
 
   // ---- amarração ao documento ------------------------------------------
 
-  let mo = null;
+  let mo: MutationObserver | null = null;
   function iniciar() {
-    const host = document.querySelector(SEL_PAGINAS);
+    const host = document.querySelector<HTMLElement>(SEL_PAGINAS);
     if (!host) return false;
     recoletar();
     mo = new MutationObserver(recoletar);
@@ -474,7 +506,10 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
   // O `aoRolar` acima só cuida da revista; ESTE grava a memória da leitura
   // (folha + ponto dentro dela) depois que o leitor para de rolar.
   areaObservada?.addEventListener('scroll', aoRolarLeitura, { passive: true });
-  const concluirLeitura = () => { clearTimeout(timerLeitura); memorizar(); };
+  const concluirLeitura = () => {
+    if (timerLeitura !== null) clearTimeout(timerLeitura);
+    memorizar();
+  };
   areaObservada?.addEventListener('scrollend', concluirLeitura);
   window.addEventListener('pagehide', concluirLeitura);
   // Qualquer gesto do leitor desarma o restauro (ver `desarmar`): `wheel` e
@@ -515,7 +550,7 @@ export function criarNavegador({ raiz = typeof document !== 'undefined' ? docume
       window.removeEventListener('keydown', desarmar, true);
       window.removeEventListener('artbook:revista', aoTrocarRevista);
       window.removeEventListener('artbook:zoom', aoTrocarZoom);
-      clearTimeout(timerLeitura);
+      if (timerLeitura !== null) clearTimeout(timerLeitura);
       if (restauroNativo != null) globalThis.history.scrollRestoration = restauroNativo;
       if (controlesZoom && origemZoom) {
         controlesZoom.hidden = true;

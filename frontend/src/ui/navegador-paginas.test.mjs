@@ -17,7 +17,7 @@ import {
   deslocamentoDeLeitura,
   leituraDeIndice,
   lerIndiceSalto,
-} from './navegador-paginas.mjs';
+} from './navegador-paginas.mts';
 
 test('alvoScrollPara centraliza a folha na área visível', () => {
   const area = {
