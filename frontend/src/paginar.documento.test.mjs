@@ -40,8 +40,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const { paginar, limparCacheDeMedidas } = await import('./paginar.js');
-const { blocks } = await import('./blocks/registry.js');
-const { exemploAula01 } = await import('./exemplo-aula01.js');
+const { blocks } = await import('./blocks/registry.ts');
+const { exemploAula01 } = await import('./exemplo-aula01.ts');
 
 test('artbook.css ainda define as medidas que o paginador lê', () => {
   // Este é o único teste do arquivo que olha o CSS de verdade: se uma variável

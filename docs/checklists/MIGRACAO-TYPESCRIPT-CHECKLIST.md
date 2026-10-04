@@ -88,6 +88,12 @@ objetivo.
 
 ### Escopo ativo reservado para agentes
 
+- [ ] **[EM ANDAMENTO — D3]** Migrar o documento de fidelidade da Aula 01
+  `frontend/src/exemplo-aula01.js` para `.ts`, tipando os blocos de exemplo e
+  mantendo a geração de IDs determinística por chamada. Arquivos reservados:
+  `src/exemplo-aula01.js`/`.ts` e `src/paginar.documento.test.mjs`; agente atual:
+  Codex.
+
 - [ ] **[EM ANDAMENTO — D2]** Migrar o documento demonstrativo
   `frontend/src/exemplo.js` para `.ts`, tipando a criação dos blocos e o
   documento retornado. Arquivos reservados: `src/exemplo.js`/`.ts` e o import

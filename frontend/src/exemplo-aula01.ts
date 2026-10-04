@@ -13,23 +13,31 @@
 // ============================================================================
 
 import { COLUNA, CREDITO_PADRAO, TIPO_BLOCO } from './constants.ts';
+import type { TipoBloco } from './constants.ts';
+
+type BlocoAula = {
+  id: string;
+  tipo: TipoBloco;
+  coluna?: (typeof COLUNA)[keyof typeof COLUNA];
+  dados: Record<string, unknown>;
+};
 
 let n = 0;
 const id = () => `ex${String(++n).padStart(3, '0')}`;
-const par = (texto) => ({ id: id(), tipo: TIPO_BLOCO.PARAGRAFO, dados: { texto } });
-const sec = (titulo) => ({ id: id(), tipo: TIPO_BLOCO.SECAO, dados: { titulo } });
-const nota = (titulo, corpo) => ({ id: id(), tipo: TIPO_BLOCO.NOTA_LATERAL, dados: { titulo, corpo } });
+const par = (texto: string): BlocoAula => ({ id: id(), tipo: TIPO_BLOCO.PARAGRAFO, dados: { texto } });
+const sec = (titulo: string): BlocoAula => ({ id: id(), tipo: TIPO_BLOCO.SECAO, dados: { titulo } });
+const nota = (titulo: string, corpo: string): BlocoAula => ({ id: id(), tipo: TIPO_BLOCO.NOTA_LATERAL, dados: { titulo, corpo } });
 // No .tex o mesmo ambiente serve nas duas colunas: antes do \gridmid ele vai
 // para a margem; depois, fica ancorado no ponto do texto. Estas são do corpo.
-const notaCorpo = (titulo, corpo) => ({ id: id(), tipo: TIPO_BLOCO.NOTA_LATERAL, coluna: COLUNA.TEXTO, dados: { titulo, corpo } });
-const codigo = (linguagem, texto, titulo = '') => ({
+const notaCorpo = (titulo: string, corpo: string): BlocoAula => ({ id: id(), tipo: TIPO_BLOCO.NOTA_LATERAL, coluna: COLUNA.TEXTO, dados: { titulo, corpo } });
+const codigo = (linguagem: string, texto: string, titulo = ''): BlocoAula => ({
   id: id(), tipo: TIPO_BLOCO.CODIGO,
   dados: { linguagem, titulo, credito: CREDITO_PADRAO, quebra: 'sim', codigo: texto },
 });
 
-export function exemploAula01() {
+export function exemploAula01(): BlocoAula[] {
   n = 0;
-  return [
+  const blocos: BlocoAula[] = [
     { id: id(), tipo: TIPO_BLOCO.CAPITULO, dados: { numero: 'Aula 01', prefixo: '01', titulo: 'O que pode ser feito ao mesmo tempo?' } },
 
     nota('O problema',
@@ -99,4 +107,5 @@ melhor = argmin(tempos)`, 'Simulações independentes'),
       'B pode começar porque seu desenho e suas condições de uso já estão disponíveis, e seu cálculo não usa o resultado de A. A decisão final ainda precisa dos resultados de C e D. Para aproveitar vários núcleos, o programa precisa distribuir essas simulações independentes e reunir seus resultados antes de concluir a escolha.'),
     par('Se você consegue apontar essas relações no desenho, atingiu o objetivo desta aula. A pergunta que vamos levar para os próximos problemas é: **qual parte do cálculo já tem tudo de que precisa para começar?**'),
   ];
+  return blocos;
 }

@@ -21,7 +21,7 @@ import { executarAcaoDaTabela, modeloDaTabela } from './blocks/tabela.mts';
 import { paginar, limparCacheDeMedidas } from './paginar.js';
 import { criarControleDeZoom } from './ui/zoom.ts';
 import * as st from './state.js';
-import { exemploPalmeiras } from './exemplo.js';
+import { exemploPalmeiras } from './exemplo.ts';
 import { criarEditor } from './editar.js';
 import { criarEditorMatematico, FONTES_MATEMATICAS } from './matematica.js';
 import { criarBarraDeFormato } from './formatar.ts';

@@ -1,23 +1,39 @@
 // Documento demonstrativo de TG ITA. Dados, pessoas e referências são fictícios.
-// A Aula 01 usada nos testes de fidelidade permanece em exemplo-aula01.js.
+// A Aula 01 usada nos testes de fidelidade fica em exemplo-aula01.ts.
 import { COLUNA, CREDITO_PADRAO, TIPO_BLOCO, LINGUAGEM } from './constants.ts';
+import type { TipoBloco } from './constants.ts';
 import { analisarBibTeX, dadosDaEntradaBibTeX } from './bibtex.mts';
 
 const PALMEIRA = new URL('../imagens/exemplo/palmeira.svg', import.meta.url).href;
 const FOLHA = new URL('../imagens/exemplo/folha.svg', import.meta.url).href;
 
-export function exemploPalmeiras() {
+type BlocoExemplo = {
+  id: string;
+  tipo: TipoBloco;
+  coluna: (typeof COLUNA)[keyof typeof COLUNA];
+  dados: Record<string, unknown>;
+};
+
+type DocumentoExemplo = {
+  blocks: BlocoExemplo[];
+  literal: false;
+  nocite: false;
+  estilo: { id: 'tg-ita'; versao: 1 };
+  metadadosAcademicos: Record<string, never>;
+};
+
+export function exemploPalmeiras(): DocumentoExemplo {
   let sequencia = 0;
   const ano = String(new Date().getFullYear());
-  const bloco = (tipo, dados) => ({ id: `palmeiras-${++sequencia}`, tipo, coluna: COLUNA.TEXTO, dados });
-  const par = (texto) => bloco(TIPO_BLOCO.PARAGRAFO, { texto });
-  const sec = (titulo) => bloco(TIPO_BLOCO.SECAO, { titulo });
-  const cap = (titulo) => bloco(TIPO_BLOCO.CAPITULO, { numero: '', prefixo: '', titulo });
-  const codigo = (linguagem, titulo, texto, quebra = 'sim') => bloco(TIPO_BLOCO.CODIGO,
+  const bloco = (tipo: TipoBloco, dados: Record<string, unknown>): BlocoExemplo => ({ id: `palmeiras-${++sequencia}`, tipo, coluna: COLUNA.TEXTO, dados });
+  const par = (texto: string) => bloco(TIPO_BLOCO.PARAGRAFO, { texto });
+  const sec = (titulo: string) => bloco(TIPO_BLOCO.SECAO, { titulo });
+  const cap = (titulo: string) => bloco(TIPO_BLOCO.CAPITULO, { numero: '', prefixo: '', titulo });
+  const codigo = (linguagem: string, titulo: string, texto: string, quebra = 'sim') => bloco(TIPO_BLOCO.CODIGO,
     { linguagem, titulo, codigo: texto, credito: CREDITO_PADRAO, quebra });
-  const figura = (imagem, legenda, etiqueta, figuraLargura = '80') => bloco(TIPO_BLOCO.FIGURA,
+  const figura = (imagem: string, legenda: string, etiqueta: string, figuraLargura = '80') => bloco(TIPO_BLOCO.FIGURA,
     { imagem, imagemLargura: 640, imagemAltura: 320, legenda, etiqueta, figuraLargura, credito: CREDITO_PADRAO });
-  const referencia = (chave, titulo) => {
+  const referencia = (chave: string, titulo: string) => {
     const bibtex = `@book{${chave},\n  author = {Equipe Editorial},\n  title = {${titulo}},\n  year = {${ano}},\n  address = {São José dos Campos},\n  publisher = {Acervo fictício do documento demonstrativo}\n}`;
     return bloco(TIPO_BLOCO.REFERENCIA, { bibtex, ...dadosDaEntradaBibTeX(analisarBibTeX(bibtex)) });
   };
