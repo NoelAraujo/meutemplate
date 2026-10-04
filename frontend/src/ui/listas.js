@@ -39,7 +39,7 @@ import {
   blocosDaLinha, linhaDoBloco, linhasComFigura, modeloParaFiguras, tipoDaLinha,
 } from '../blocks/prancha.mjs';
 import { agruparPorPagina, idParaPaginas } from './paginas-dos-blocos.mjs';
-import { gerarPaginasPosTextuaisUnip } from '../perfis/pretextuais-unip.mjs';
+import { gerarPaginasPosTextuaisUnip } from '../perfis/pretextuais-unip.mts';
 
 /**
  * @param {object} opts

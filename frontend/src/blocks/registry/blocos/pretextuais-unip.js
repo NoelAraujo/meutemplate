@@ -1,5 +1,5 @@
 import { COLUNA, TIPO_BLOCO } from '../../../constants.ts';
-import { defaultsPretextuaisUnip, gerarPaginasPretextuaisUnip } from '../../../perfis/pretextuais-unip.mjs';
+import { defaultsPretextuaisUnip, gerarPaginasPretextuaisUnip } from '../../../perfis/pretextuais-unip.mts';
 
 export const pretextuaisUnip = {
   categoria: 'abertura',

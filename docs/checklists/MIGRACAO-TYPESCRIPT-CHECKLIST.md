@@ -88,6 +88,15 @@ objetivo.
 
 ### Escopo ativo reservado para agentes
 
+- [x] **[CONCLUÍDO — R2d]** `perfis/pretextuais-unip.mjs` migrado para `.mts`,
+  com tipos para os dados do bloco (`DadosPretextuaisUnip`, com os campos de
+  orientação tipados para `apresentacaoOrientador`), os blocos consultados
+  (`BlocoPretextual`/`LinhaPranchaPretextual`), as folhas geradas e os elementos
+  pós-textuais. Imports atualizados em `ui/listas.js`, `paginar.js` e
+  `blocks/registry/blocos/pretextuais-unip.ts`. Verificações: typecheck global
+  limpo, lint limpo, build passa; suíte unitária mantém o baseline exato (408
+  testes, 7 falhas preexistentes — 4 de `paginar` + 3 de `traducao-resumo`).
+
 - [ ] **[EM ANDAMENTO — U1j]** Migrar o wiring DOM de `frontend/src/bancada.js`
   para `.ts`, tipando controles, persistência e observação da lista. Manter
   `bancada.js` como entrada fina de efeitos colaterais para os pontos de entrada

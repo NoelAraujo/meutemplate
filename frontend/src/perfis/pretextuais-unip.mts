@@ -1,26 +1,110 @@
+// filepath: frontend/src/perfis/pretextuais-unip.mts
 import { apresentacaoOrientador } from './orientacao-ita.mts';
-import { htmlMatematica } from '../matematica.js';
-import { normalizarAutores } from './pretextuais-ita.mjs';
-import { formatarNomeReferencia } from './pretextuais-ita-folhas.mjs';
+import type { DadosOrientacaoIta, GeneroOrientacao } from './orientacao-ita.mts';
+import { htmlMatematica } from '../matematica.ts';
+import { normalizarAutores } from './pretextuais-ita.mts';
+import { formatarNomeReferencia } from './pretextuais-ita-folhas.mts';
 
-const esc = (valor) => String(valor ?? '').replace(/[&<>\"]/g, (c) => (
-  { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]
+/** Dados do bloco pré-textual UNIP. O schema é dinâmico; os campos de
+ *  orientação têm tipo próprio porque `apresentacaoOrientador` os consome. */
+export interface DadosPretextuaisUnip {
+  [campo: string]: unknown;
+  orientacaoPessoa?: 'orientador' | 'coorientador';
+  orientadorGenero?: GeneroOrientacao;
+  coorientadorGenero?: GeneroOrientacao;
+  orientadorTitulacao?: string;
+  coorientadorTitulacao?: string;
+}
+
+/** Linha (célula) de uma prancha, como o perfil UNIP a consulta. */
+interface LinhaPranchaPretextual {
+  id?: string;
+  figura?: { imagem?: unknown };
+}
+
+/** Referência pós-textual gravada nos dados de um bloco. */
+interface PosTextualUnip {
+  marcador?: unknown;
+  tipoElemento?: string;
+  letra?: unknown;
+  grupo?: string;
+  campo?: string;
+}
+
+/** Bloco do documento consultado pelo perfil (só o que este módulo lê). */
+export interface BlocoPretextual {
+  id: string;
+  tipo: string;
+  dados?: {
+    [campo: string]: unknown;
+    linhas?: LinhaPranchaPretextual[];
+    _posTextual?: PosTextualUnip;
+  };
+}
+
+/** Uma folha pré-textual gerada para o paginador. */
+interface PaginaPretextualUnip {
+  id: string;
+  paginaEspecial: {
+    id: string;
+    titulo: string;
+    html: string;
+    classes: string;
+    blocoId: string;
+    semFolio: boolean;
+    contaFolha: boolean;
+    paridadeAlvo: string;
+  };
+}
+
+/** Um elemento pós-textual (apêndice/anexo) descrito para a lista e o sumário. */
+export interface PaginaPosTextualUnip {
+  id: string;
+  grupo: string;
+  letra: string;
+  tipoElemento: string;
+  titulo: string;
+  tituloCampo: string;
+  campo: string;
+  textoTitulo: string;
+  texto: string;
+  blocoId: string;
+  tituloDireto: boolean;
+}
+
+interface OpcoesPaginasUnip {
+  id?: string;
+  blocks?: BlocoPretextual[];
+  dados?: DadosPretextuaisUnip;
+  numeros?: Map<string, unknown>;
+  temReferencias?: boolean;
+}
+
+interface OpcoesPosTextuaisUnip {
+  id?: string;
+  dados?: DadosPretextuaisUnip;
+  blocos?: BlocoPretextual[];
+  incluirDesativados?: boolean;
+}
+
+const esc = (valor: unknown): string => String(valor ?? '').replace(/[&<>"]/g, (c) => (
+  { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string
 ));
-const texto = (valor) => String(valor ?? '').trim();
+const texto = (valor: unknown): string => String(valor ?? '').trim();
 
-function editavel(id, campo, valor, dica, tag = 'span') {
+function editavel(id: string, campo: string, valor: unknown, dica: string, tag = 'span'): string {
   const vazio = !texto(valor);
   const placeholder = vazio ? ` data-placeholder="${esc(dica)}"` : '';
   const pendente = vazio ? ' data-pretextual-pendente="true"' : '';
   return `<${tag} class="pretextual-editavel" data-id="${esc(id)}" data-campo="${esc(campo)}" data-pretextual-direct="true"${placeholder}${pendente} contenteditable="true" spellcheck="false">${esc(valor).replace(/\r?\n/gu, '<br>')}</${tag}>`;
 }
 
-function campoPalavrasChave(id, campo, valor, dica) {
+function campoPalavrasChave(id: string, campo: string, valor: unknown, dica: string): string {
   return editavel(id, campo, valor, dica)
     .replace('class="pretextual-editavel"', 'class="pretextual-editavel unip-campo-palavras-chave" data-pretextual-uma-linha="true" aria-label="Palavras-chave; clique para editar"');
 }
 
-function pagina(id, blocoId, html, classes = '') {
+function pagina(id: string, blocoId: string, html: string, classes = ''): PaginaPretextualUnip {
   return {
     id,
     paginaEspecial: {
@@ -32,19 +116,19 @@ function pagina(id, blocoId, html, classes = '') {
   };
 }
 
-function linhaLista(titulo, ref = '') {
+function linhaLista(titulo: string, ref = ''): string {
   const alvo = ref ? ` data-ref-id="${esc(ref)}"` : '';
   const destino = ref ? ` data-ref-page="${esc(ref)}"` : '';
   return `<li${alvo}><span>${esc(titulo)}</span><i aria-hidden="true"></i><b${destino}></b></li>`;
 }
 
-function paginasLista(id, titulo, linhas) {
+function paginasLista(id: string, titulo: string, linhas: Array<{ titulo: string; ref?: string }>): PaginaPretextualUnip[] {
   if (!linhas.length) return [];
   const itens = linhas.map((linha) => linhaLista(linha.titulo, linha.ref)).join('');
   return [pagina(id, '', `<h1>${esc(titulo)}</h1><ul class="unip-lista">${itens}</ul>`, 'unip-lista-pagina')];
 }
 
-function htmlCodigoLista(valor, campo) {
+function htmlCodigoLista(valor: unknown, campo: string): string {
   if (campo !== 'simbolos') return esc(valor);
   const regex = /\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$/gu;
   let saida = '';
@@ -57,7 +141,7 @@ function htmlCodigoLista(valor, campo) {
   return saida + esc(String(valor ?? '').slice(ultimo));
 }
 
-function tabelaListaEditavel(id, campo, conteudo) {
+function tabelaListaEditavel(id: string, campo: string, conteudo: unknown): string {
   const nome = campo === 'siglas' ? 'sigla' : campo === 'abreviaturas' ? 'abreviatura' : 'símbolo';
   const linhas = String(conteudo || '').split(/\r?\n/u).filter((linha) => linha.trim()).map((linha) => {
     const partes = linha.split(/\s*[—–]\s*|\s+-\s+/u);
@@ -72,8 +156,8 @@ function tabelaListaEditavel(id, campo, conteudo) {
     + `<button type="button" class="pretextual-adicionar-linha-lista" data-pretextual-act="adicionar-linha-lista" data-id="${esc(id)}" data-campo-lista="${campo}">+ Adicionar ${nome}</button>`;
 }
 
-function autoresEditaveis(id, dados, { controles = false } = {}) {
-  const autores = normalizarAutores(dados);
+function autoresEditaveis(id: string, dados: DadosPretextuaisUnip, { controles = false }: { controles?: boolean } = {}): string {
+  const autores = normalizarAutores(dados) as string[];
   const linhas = autores.map((autor, indice) => `<div class="pretextual-linha-autor">`
     + `${editavel(id, `autores.${indice}`, autor, 'Nome completo do(a) autor(a)')}`
     + `${controles && autores.length > 1 ? `<button type="button" data-pretextual-act="remover-autor" data-id="${esc(id)}" data-autor-indice="${indice}" aria-label="Remover autor ${indice + 1}">×</button>` : ''}`
@@ -117,19 +201,19 @@ const INSTITUTOS_UNIP = [
   { nome: 'Instituto de Ciências Jurídicas', cursos: ['Direito'] },
 ];
 
-function institutoDoCurso(curso) {
+function institutoDoCurso(curso: unknown): string {
   const normalizado = texto(curso).replace(/^Curso\s+de\s+/iu, '').toLocaleLowerCase('pt-BR');
   return INSTITUTOS_UNIP.find((instituto) => instituto.cursos.some(
     (nome) => nome.toLocaleLowerCase('pt-BR') === normalizado,
   ))?.nome || '';
 }
 
-function assuntoDaFicha(valor) {
+function assuntoDaFicha(valor: unknown): string[] {
   return String(valor || '').split(/[;\n]/u).map((assunto) => assunto.trim().replace(/[.\s]+$/u, '')).filter(Boolean);
 }
 
-function fichaCatalografica(id, dados, blocks) {
-  const autores = normalizarAutores(dados).map((autor) => texto(autor)).filter(Boolean);
+function fichaCatalografica(id: string, dados: DadosPretextuaisUnip, blocks: BlocoPretextual[]): string {
+  const autores = (normalizarAutores(dados) as string[]).map((autor) => texto(autor)).filter(Boolean);
   const nomePrincipal = autores[0] ? formatarNomeReferencia(autores[0], { maiusculas: false }) : '';
   const autoresNoTitulo = autores.length > 3 ? `${autores.slice(0, 3).join('; ')} et al.` : autores.join('; ');
   const tituloComSubtitulo = [texto(dados.titulo), texto(dados.subtitulo)].filter(Boolean).join(': ');
@@ -138,7 +222,7 @@ function fichaCatalografica(id, dados, blocks) {
   const cidade = texto(dados.cidade);
   const ano = texto(dados.ano);
   const orientador = texto(dados.orientador);
-  const dadosOrientador = { ...dados, orientacaoPessoa: 'orientador' };
+  const dadosOrientador: DadosOrientacaoIta = { ...dados, orientacaoPessoa: 'orientador' };
   const orientacao = apresentacaoOrientador(dadosOrientador);
   const tituloOrientador = orientacao.titulo.replace(/^Profa\./u, 'Prof.ª').replace(/^Profa\s/u, 'Prof.ª ');
   const designacaoOrientador = orientacao.papel.toLocaleLowerCase('pt-BR');
@@ -177,9 +261,9 @@ function fichaCatalografica(id, dados, blocks) {
     + '</div>';
 }
 
-export function gerarPaginasPretextuaisUnip({ id = '', blocks = [], dados = {}, numeros = new Map(), temReferencias = true } = {}) {
-  const ed = (campo, dica, tag = 'span') => editavel(id, campo, dados[campo], dica, tag);
-  const orientacao = (pessoa) => {
+export function gerarPaginasPretextuaisUnip({ id = '', blocks = [], dados = {}, numeros = new Map(), temReferencias = true }: OpcoesPaginasUnip = {}): PaginaPretextualUnip[] {
+  const ed = (campo: string, dica: string, tag = 'span') => editavel(id, campo, dados[campo], dica, tag);
+  const orientacao = (pessoa: 'orientador' | 'coorientador') => {
     const info = apresentacaoOrientador({ ...dados, orientacaoPessoa: pessoa });
     const nome = pessoa === 'coorientador' ? 'coorientador' : 'orientador';
     const tratamento = info.titulo ? `${info.titulo} ` : '';
@@ -190,18 +274,18 @@ export function gerarPaginasPretextuaisUnip({ id = '', blocks = [], dados = {}, 
   const coorientacaoAcao = temCoorientador
     ? `<button type="button" class="pretextual-remover-coorientador" data-pretextual-act="remover-coorientador" data-id="${esc(id)}" aria-label="Remover coorientador(a)">×</button>`
     : `<button type="button" class="pretextual-adicionar-coorientador" data-pretextual-act="adicionar-coorientador" data-id="${esc(id)}">+ Adicionar coorientador(a)</button>`;
-  const grausGraduacao = {
+  const grausGraduacao: Record<string, string> = {
     bacharelado: 'bacharel',
     licenciatura: 'licenciado',
     tecnologia: 'tecnólogo',
   };
   const grauGraduacao = dados.grauGraduacao === 'outro'
     ? ed('tituloGraduacao', 'Informe o título')
-    : (grausGraduacao[dados.grauGraduacao] || 'graduação');
+    : (grausGraduacao[String(dados.grauGraduacao)] || 'graduação');
   const naturezaRosto = texto(dados.natureza) && !dados.grauGraduacao
     ? ed('natureza', 'Trabalho de conclusão de curso para obtenção do título de graduação em [curso] apresentado à Universidade Paulista – UNIP.', 'div')
     : `Trabalho de conclusão de curso para obtenção do título de ${grauGraduacao} em ${ed('curso', 'Selecione o curso no inspetor')} apresentado à Universidade Paulista – UNIP.`;
-  const paginas = [
+  const paginas: PaginaPretextualUnip[] = [
     pagina('capa', id,
       `<div class="unip-capa-instituicao">UNIVERSIDADE PAULISTA – UNIP</div>`
       + `<div class="unip-capa-autores">${autoresEditaveis(id, dados, { controles: true })}</div>`
@@ -238,8 +322,8 @@ export function gerarPaginasPretextuaisUnip({ id = '', blocks = [], dados = {}, 
     `<h1>ABSTRACT</h1><div class="unip-texto-pretextual">${ed('abstract', 'Abstract em parágrafo único.', 'div')}</div>`
     + `<p class="unip-palavras-chave"><strong>Keywords:</strong> ${campoPalavrasChave(id, 'keywords', dados.keywords, 'Keyword 1; keyword 2; keyword 3.')}</p>`, 'unip-resumo'));
 
-  const figuras = [];
-  const tabelas = [];
+  const figuras: Array<{ titulo: string; ref: string }> = [];
+  const tabelas: Array<{ titulo: string; ref: string }> = [];
   for (const bloco of blocks) {
     const legenda = texto(bloco.dados?.legenda);
     if (bloco.tipo === 'figura' && legenda) figuras.push({ titulo: `Figura ${String(numeros.get(bloco.id) || '').replace(/^Figura\s*/u, '')} – ${legenda}`, ref: bloco.id });
@@ -257,7 +341,7 @@ export function gerarPaginasPretextuaisUnip({ id = '', blocks = [], dados = {}, 
       `<h1>${titulo}</h1><div class="unip-lista-editavel">${tabelaListaEditavel(id, chave, dados[chave])}</div>`, 'unip-lista-pagina unip-lista-textual'));
   }
 
-  const itens = blocks.filter((b) => !b.dados?._posTextual && ['capitulo', 'secao', 'subsecao', 'subsubsecao'].includes(b.tipo))
+  const itens: Array<{ titulo: string; ref: string }> = blocks.filter((b) => !b.dados?._posTextual && ['capitulo', 'secao', 'subsecao', 'subsubsecao'].includes(b.tipo))
     .map((b) => ({ titulo: `${numeros.get(b.id) || ''} ${texto(b.dados?.titulo)}`.trim(), ref: b.id }));
   if (temReferencias) itens.push({ titulo: 'REFERÊNCIAS', ref: '__referencias' });
   for (const pagina of gerarPaginasPosTextuaisUnip({ id, dados, blocos: blocks })) {
@@ -277,43 +361,45 @@ export function gerarPaginasPretextuaisUnip({ id = '', blocks = [], dados = {}, 
   return paginas;
 }
 
-export function gerarPaginasPosTextuaisUnip({ id = '', dados = {}, blocos = [], incluirDesativados = false } = {}) {
-  const saida = [];
+export function gerarPaginasPosTextuaisUnip({ id = '', dados = {}, blocos = [], incluirDesativados = false }: OpcoesPosTextuaisUnip = {}): PaginaPosTextualUnip[] {
+  const saida: PaginaPosTextualUnip[] = [];
   const extras = blocos.filter((b) => b?.dados?._posTextual?.marcador);
   if (dados.temApendice || incluirDesativados) saida.push({
     id: '__apendice-unip', grupo: '__apendice-unip', letra: 'A', tipoElemento: 'apendice',
     titulo: `APÊNDICE A – ${texto(dados.tituloApendice) || 'Título do apêndice'}`,
-    tituloCampo: 'tituloApendice', campo: 'conteudoApendice', textoTitulo: dados.tituloApendice || '',
-    texto: dados.conteudoApendice || '', blocoId: id, tituloDireto: true,
+    tituloCampo: 'tituloApendice', campo: 'conteudoApendice', textoTitulo: String(dados.tituloApendice || ''),
+    texto: String(dados.conteudoApendice || ''), blocoId: id, tituloDireto: true,
   });
-  for (const bloco of extras.filter((b) => b.dados._posTextual.tipoElemento === 'apendice')
-    .sort((a, b) => String(a.dados._posTextual.letra).localeCompare(String(b.dados._posTextual.letra)))) {
-    const pos = bloco.dados._posTextual;
+  for (const bloco of extras.filter((b) => b.dados?._posTextual?.tipoElemento === 'apendice')
+    .sort((a, b) => String(a.dados?._posTextual?.letra).localeCompare(String(b.dados?._posTextual?.letra)))) {
+    const pos = bloco.dados?._posTextual;
+    if (!pos) continue;
     const letra = String(pos.letra || 'B').toLocaleUpperCase('pt-BR');
     if (!dados.temApendice && !incluirDesativados) continue;
     saida.push({ id: bloco.id, grupo: pos.grupo || bloco.id, letra, tipoElemento: 'apendice',
-      titulo: `APÊNDICE ${letra} – ${texto(bloco.dados.titulo) || 'Título do apêndice'}`,
-      tituloCampo: 'titulo', campo: 'conteudoApendice', textoTitulo: bloco.dados.titulo || '',
+      titulo: `APÊNDICE ${letra} – ${texto(bloco.dados?.titulo) || 'Título do apêndice'}`,
+      tituloCampo: 'titulo', campo: 'conteudoApendice', textoTitulo: String(bloco.dados?.titulo || ''),
       texto: '', blocoId: bloco.id, tituloDireto: false });
   }
   if (dados.temAnexo || incluirDesativados) saida.push({
     id: '__anexo-unip', grupo: '__anexo-unip', letra: 'A', tipoElemento: 'anexo',
     titulo: `ANEXO A – ${texto(dados.tituloAnexo) || 'Título do anexo'}`,
-    tituloCampo: 'tituloAnexo', campo: 'conteudoAnexo', textoTitulo: dados.tituloAnexo || '',
-    texto: dados.conteudoAnexo || '', blocoId: id, tituloDireto: true,
+    tituloCampo: 'tituloAnexo', campo: 'conteudoAnexo', textoTitulo: String(dados.tituloAnexo || ''),
+    texto: String(dados.conteudoAnexo || ''), blocoId: id, tituloDireto: true,
   });
-  for (const bloco of extras.filter((b) => b.dados._posTextual.tipoElemento === 'anexo')
-    .sort((a, b) => String(a.dados._posTextual.letra).localeCompare(String(b.dados._posTextual.letra)))) {
-    const pos = bloco.dados._posTextual;
-    const tipoElemento = pos.tipoElemento;
+  for (const bloco of extras.filter((b) => b.dados?._posTextual?.tipoElemento === 'anexo')
+    .sort((a, b) => String(a.dados?._posTextual?.letra).localeCompare(String(b.dados?._posTextual?.letra)))) {
+    const pos = bloco.dados?._posTextual;
+    if (!pos) continue;
+    const tipoElemento = pos.tipoElemento || 'anexo';
     const campo = 'conteudoAnexo';
     if (!dados.temAnexo && !incluirDesativados) continue;
     const rotulo = 'ANEXO';
     const letra = String(pos.letra || 'B').toLocaleUpperCase('pt-BR');
     saida.push({
       id: bloco.id, grupo: pos.grupo || bloco.id, letra, tipoElemento,
-      titulo: `${rotulo} ${letra} – ${texto(bloco.dados.titulo) || `Título do ${tipoElemento}`}`,
-      tituloCampo: 'titulo', campo, textoTitulo: bloco.dados.titulo || '', texto: '',
+      titulo: `${rotulo} ${letra} – ${texto(bloco.dados?.titulo) || `Título do ${tipoElemento}`}`,
+      tituloCampo: 'titulo', campo, textoTitulo: String(bloco.dados?.titulo || ''), texto: '',
       blocoId: bloco.id, tituloDireto: false,
     });
   }

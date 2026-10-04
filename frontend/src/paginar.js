@@ -28,7 +28,7 @@ import { chavesCitadas, desambiguar, entradaABNT, chaveDeOrdem } from './bibliog
 import { CLASSE_CSS, COLUNA, MEDICAO, TIPO_BLOCO } from './constants.ts';
 import { normalizarFigura } from './math/figuras.js';
 import { atualizarPaginasReferenciadas, gerarPaginasPosTextuaisIta, paginaFolhaRegistroIta } from './perfis/pretextuais-ita.mjs';
-import { gerarPaginasPosTextuaisUnip } from './perfis/pretextuais-unip.mjs';
+import { gerarPaginasPosTextuaisUnip } from './perfis/pretextuais-unip.mts';
 import { ESPACOS_ACADEMICO } from './perfis/espacos-academico.mts';
 import { linhasComFigura } from './blocks/prancha.mjs';
 import { letraDaSubfigura } from './perfis/figura-composta-ita.mts';
