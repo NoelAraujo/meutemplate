@@ -28,6 +28,35 @@ export function legendaHTML({ bloco, ctx, rotulo, texto, campoLegenda = 'legenda
     + '</figcaption>';
 }
 
+/** Identificação acima e fonte abaixo da ilustração, conforme o guia UNIP. */
+export function identificacaoIlustracaoUnipHTML({ bloco, ctx, rotulo, texto, campoLegenda = 'legenda', textoEditavel = true }) {
+  return '<figcaption class="legenda legenda-unip-identificacao">'
+    + `<span class="rotulo">${rotulo}</span><span class="travessao"> – </span>`
+    + `<span class="texto"${textoEditavel ? editavel(bloco, campoLegenda) : ''}>${texto}</span>`
+    + '</figcaption>';
+}
+
+export function fonteIlustracaoUnipHTML({ bloco, ctx }) {
+  const credito = creditoDe(bloco);
+  if (ehFonteAutoriaPropria(credito)) {
+    const ano = String(bloco.dados.anoFonte || new Date().getFullYear());
+    return '<figcaption class="legenda legenda-unip-fonte"><span class="unip-fonte-rotulo">Fonte: Elaborado pelo autor (</span>'
+      + `<span class="unip-ano-fonte"${editavel(bloco, 'anoFonte')}>${esc(ano)}</span>).`
+      + '</figcaption>';
+  }
+  const ponto = credito && !/[.!?]$/u.test(credito) ? '.' : '';
+  const conteudo = credito
+    ? comMarcas({ texto: credito, ctx, bloco, campo: 'credito' })
+    : '';
+  return '<figcaption class="legenda legenda-unip-fonte"><span class="unip-fonte-rotulo">Fonte: </span>'
+    + `<span class="credito"${editavel(bloco, 'credito')}>${conteudo}</span>${ponto}</figcaption>`;
+}
+
+export function ehFonteAutoriaPropria(credito) {
+  const chave = String(credito ?? '').normalize('NFD').replace(/[\u0300-\u036f]/gu, '').toLocaleLowerCase('pt-BR').trim();
+  return ['autoria propria', 'elaborado pelo autor', 'elaborada pelo autor'].includes(chave);
+}
+
 /**
  * Largura do desenho, como FRAÇÃO da coluna (0 a 1).
  *

@@ -1,5 +1,10 @@
 # Laboratório isolado: chamada de voz WebRTC
 
+O produto agora tem uma implementação integrada em `frontend/src/cola/voz.js`,
+com controles Svelte em `frontend/svelte/src/componentes/ChamadaVoz.svelte`.
+Este diretório continua sendo um laboratório independente: seus resultados
+anteriores verificam o protocolo WebRTC no laboratório, não a chamada integrada.
+
 ## O que este protótipo cobre
 
 Executa dois contextos independentes do Chromium com microfone falso e uma pequena ponte de
@@ -82,10 +87,9 @@ transmitida pelo teste WebRTC.
 
 ## Próximos passos que exigem rede/dispositivos
 
-Depois deste laboratório: sinalizar pela infraestrutura real da sala, testar
-entrada/saída com três peers, rodar uma chamada real em dois dispositivos e
-medir TURN/qualidade em rede externa. Não conclua malha versus SFU a partir do
-teste de loopback.
+Próximos passos: exercitar a implementação integrada em dois dispositivos,
+testar entrada/saída com três peers e avaliar TURN e qualidade em rede externa.
+Não conclua malha versus SFU a partir do teste de loopback.
 
 ## Medição de 10 participantes
 

@@ -1,17 +1,14 @@
 #!/usr/bin/env bash
 # filepath: web/scripts/abrir.sh
 # ============================================================================
-# Sobe o servidor do editor e abre a página no navegador. Um comando só.
+# Sobe a API e o frontend Svelte e abre a página no navegador. Um comando só.
 #
-#   ./web/scripts/abrir.sh                 # porta 8765
+#   ./web/scripts/abrir.sh                 # API :8765, editor :5200
 #   ./web/scripts/abrir.sh 9000            # porta escolhida
 #   ./web/scripts/abrir.sh --sem-abrir     # sobe o servidor e só imprime o endereço
 #   ./web/scripts/abrir.sh --porta 9000 --sem-abrir
 #
-# O servidor fica em PRIMEIRO PLANO de propósito: Ctrl+C encerra e libera a
-# porta. O navegador abre depois que o servidor responde 200 e depois que a
-# rota das fontes responde 200 — abrir antes disso mostra a folha em Arial e
-# parece defeito de CSS.
+# Os servidores ficam em PRIMEIRO PLANO: Ctrl+C encerra os processos iniciados.
 #
 # Se a porta já estiver em uso, quem a ocupa é encerrado e o serve.py sobe de
 # novo: assim o servidor é sempre o código atual, sempre na mesma porta (ver
@@ -91,11 +88,13 @@ if ! liberar_porta "$PORTA"; then
     exit 1
 fi
 
-URL="http://127.0.0.1:$PORTA/"
+URL="http://127.0.0.1:5200/"
+URL_API="http://127.0.0.1:$PORTA/api/status"
 PID=""
 PID_SINALIZADOR=""
+PID_FRONTEND=""
 limpar() {
-    for processo in "$PID" "$PID_SINALIZADOR"; do
+    for processo in "$PID_FRONTEND" "$PID" "$PID_SINALIZADOR"; do
         if [ -n "$processo" ] && kill -0 "$processo" 2>/dev/null; then
             kill "$processo" 2>/dev/null
             wait "$processo" 2>/dev/null
@@ -110,10 +109,10 @@ azul "abrir.sh: subindo o servidor na porta $PORTA"
 python3 "$SERVE" "$PORTA" >/dev/null 2>&1 &
 PID=$!
 
-# Espera o servidor atender (até 5 s).
+# Espera a API atender (até 5 s).
 pronto=0
 for _ in $(seq 1 25); do
-    if url_ok "${URL}index.html"; then pronto=1; break; fi
+    if url_ok "$URL_API"; then pronto=1; break; fi
     if ! kill -0 "$PID" 2>/dev/null; then
         vermelho "abrir.sh: o servidor morreu ao subir"
         exit 1
@@ -121,8 +120,38 @@ for _ in $(seq 1 25); do
     sleep 0.2
 done
 if [ "$pronto" != "1" ]; then
-    vermelho "abrir.sh: servidor não respondeu em $URL"
+    vermelho "abrir.sh: API não respondeu em http://127.0.0.1:$PORTA"
     exit 1
+fi
+
+# O editor agora é servido pelo Vite. A API continua no servidor Python acima.
+if ! command -v node >/dev/null 2>&1; then
+    vermelho 'abrir.sh: Node.js é necessário para iniciar o frontend Svelte'
+    exit 1
+fi
+if [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "$URL")" = "200" ]; then
+    verde 'abrir.sh: frontend Svelte já ativo em :5200'
+else
+    azul 'abrir.sh: subindo frontend Svelte em :5200'
+    (
+        cd "$RAIZ/frontend" || exit 1
+        VITE_BACKEND_URL="http://127.0.0.1:$PORTA" SINALIZADOR_PORTA="$PORTA_SINALIZADOR" \
+            node dev-com-colaboracao.mjs dev --strictPort
+    ) >/dev/null 2>&1 &
+    PID_FRONTEND=$!
+    frontend_pronto=0
+    for _ in $(seq 1 50); do
+        if url_ok "$URL"; then frontend_pronto=1; break; fi
+        if ! kill -0 "$PID_FRONTEND" 2>/dev/null; then
+            vermelho 'abrir.sh: frontend Svelte encerrou ao subir'
+            exit 1
+        fi
+        sleep 0.2
+    done
+    if [ "$frontend_pronto" != "1" ]; then
+        vermelho "abrir.sh: frontend não respondeu em $URL"
+        exit 1
+    fi
 fi
 
 # O editor local usa um sinalizador WebSocket separado. Reaproveita um
@@ -162,7 +191,7 @@ else
 fi
 
 # Fontes: sem esta rota o @font-face falha e a folha sai em Arial.
-if url_ok "${URL}${FONTE}"; then
+if url_ok "http://127.0.0.1:5200/${FONTE}"; then
     verde "abrir.sh: servidor ok e fontes do livro ok"
 else
     vermelho "abrir.sh: aviso: /$FONTE não respondeu 200 (a folha pode sair em Arial)"
@@ -180,4 +209,4 @@ else
 fi
 
 printf '\033[34m%s\033[0m\n' "abrir.sh: Ctrl+C encerra os servidores locais"
-wait "$PID"
+wait "$PID_FRONTEND" 2>/dev/null || wait "$PID"

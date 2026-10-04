@@ -25,6 +25,7 @@ from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
 WEB = AQUI.parent.parent
+FRONTEND = WEB / 'frontend'
 PORTA_BACKEND = 8780
 PORTA_PREVIEW = 5212
 PREFIXO = 'e2e-svelte'
@@ -69,7 +70,7 @@ def iniciar_backend():
 
 def build_producao():
     print("🔨 [2/4] Compilando frontend (modo backend real)...")
-    res = subprocess.run(['npx', 'vite', 'build'], cwd=AQUI, env=env_real(),
+    res = subprocess.run(['npx', 'vite', 'build'], cwd=FRONTEND, env=env_real(),
                          capture_output=True, text=True)
     if res.returncode != 0:
         print(f"❌ Erro na compilação do Vite:\n{res.stderr}")
@@ -81,7 +82,7 @@ def iniciar_preview():
     print(f"🌐 [3/4] Subindo vite preview em :{PORTA_PREVIEW} (proxy /api → :{PORTA_BACKEND})...")
     proc = subprocess.Popen(
         ['npx', 'vite', 'preview', '--port', str(PORTA_PREVIEW), '--strictPort'],
-        cwd=AQUI, env=env_real(),
+        cwd=FRONTEND, env=env_real(),
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )
     for _ in range(50):

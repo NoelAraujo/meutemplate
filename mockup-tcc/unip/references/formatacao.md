@@ -1,11 +1,11 @@
-# Origem das regras e diferenças do TG ITA
+# Regras UNIP e divergências entre as fontes
 
-Fonte: `mockup-tcc/TemplateTCC_Unip_Noel/configurações.tex`, original extraído sem alteração. Classe identificada exclusivamente pela primeira diretiva do `main.tex`: `\documentclass[12pt, a4paper, twoside]{article}`. O ZIP tem 16 arquivos e nenhuma classe `.cls` própria.
+Fontes confrontadas: o [Guia de normalização UNIP, revisado em junho de 2025](../../TemplateTCC_Unip_Noel/manual_de_normalizacao_abnt.pdf), o [modelo DOCX](../../TemplateTCC_Unip_Noel/template_trabalhos_academicos_unip.docx) e `configurações.tex` (extraído do pacote original). Classe identificada pela primeira diretiva do `main.tex`: `\documentclass[12pt, a4paper, twoside]{article}`. O pacote não tem classe `.cls` própria. Quando divergem, o guia é a regra escrita da UNIP; o DOCX serve como exemplo visual e pode refletir uma versão diferente.
 
 | Elemento | Regra do template | Origem |
 |---|---|---|
 | Papel/classe | A4, 12 pt, article, twoside | declaração de classe |
-| Fonte | Arial | configuração 5–6 |
+| Fonte | Arial no template LaTeX; o guia aceita Arial ou Times New Roman | configuração 5–6; guia p. 9 |
 | Passo normal | 14,5 × 1,5 = 21,75 TeX pt | configuração 8 e `size12.clo` |
 | Margens | topo 30, base 20, interna 30, externa 20 mm | 44–46 |
 | Mancha | 160×247 mm | derivada das margens e A4 |
@@ -13,19 +13,31 @@ Fonte: `mockup-tcc/TemplateTCC_Unip_Noel/configurações.tex`, original extraíd
 | Fólio | RO ímpar/LE par, sem régua; offset direito zero | 34–41 |
 | plain | sem cabeçalho/rodapé | 126–132 |
 | Texto | indentfirst, parindent 12,5 mm | 110–112 |
-| Títulos numerados | normalsize, negrito, esquerda; intervalo 1 em | 81–89 |
-| Seção sem número | normalsize, negrito, centrada | 91–94 |
+| Títulos primários | 12, negrito, maiúsculas, esquerda | guia p. 9; DOCX, página de Introdução |
+| Títulos secundários | 12, negrito, esquerda; separação número/título de 1 em no LaTeX | configuração 81–89; DOCX |
+| Títulos terciários/quaternários | 12, regular, esquerda no exemplo | DOCX, seções 2.2.1 e 2.2.1.1 |
+| Título sem número | centralizado no LaTeX e no DOCX | configuração 91–94; guia p. 10 |
 | Sumário/listas | títulos normais em negrito/centrados; entradas sem recuo | 49–66, 134–136 |
 | Nomes | SUMÁRIO, LISTA DE FIGURAS, LISTA DE TABELAS, REFERÊNCIAS, RESUMO | 69–78 |
 | Listas de figuras/tabelas | `Figura X.` / `Tabela X.`, reserva 5 em | 139–147 |
-| Citação longa | adjustwidth 40/0 mm, spacing 1, small | 97–106 |
+| Citação longa | recuo 40/0 mm, espaço simples; guia: fonte 10; DOCX: fonte 11 | configuração 97–106; guia p. 43; instrução no DOCX |
 | Resumo | sem recuo; espaço posterior 1 em | 114–119 |
-| Legendas | labelsep=endash (`–`) | 24–25 |
+| Legendas e fontes de ilustrações | identificação (termo, número, travessão `–` e título) acima; fonte consultada abaixo, obrigatória mesmo para autoria própria; ambas em tamanho 10 e espaço simples. Para autoria própria, o DOCX exemplifica `Elaborado pelo autor (ano).`; o perfil preenche o ano atual e permite editá-lo | guia pp. 9 e 13; configuração 24–25; DOCX, seção 2 |
+| Notas e paginação | fonte 10; notas alinhadas a partir da primeira letra, sem espaço entre linhas | guia pp. 9 e 48 |
+| Títulos e parágrafos | texto em 1,5; parágrafo 12,5 mm; título primário inicia no anverso e o texto começa após espaço de 1,5 linha | guia pp. 9–12; DOCX, página de Introdução |
+| Frente/verso e contagem | seções primárias em página ímpar; pré-textuais no anverso, salvo ficha no verso da folha de rosto; foliação visível desde a introdução | guia pp. 8, 11 e 20 |
+| Equações | número opcional em algarismos arábicos alinhado à direita | guia p. 14; CSS base `.mat-num` |
 | Floats | 8 TeX pt, elasticidade +2/−2 pt | 29–31 |
 | Tabelas | booktabs e threeparttable disponíveis | 122–124 |
 | Bibliografia | autor-data, destaque bf, URL sem `< >` | 2–3 e myurlstyle.sty |
 
-Carregar `booktabs` não demonstra que toda tabela tenha somente fios horizontais. A posição das legendas, o tamanho das fontes em capa/rosto, os pontos de início da contagem e a caixa dos títulos numerados não são fixados neste arquivo. O documento `article` também não tem capítulos: seu contador de figuras/tabelas não é automaticamente reiniciado por seção. Não copiar a numeração por capítulo do ITA.
+Carregar `booktabs` não demonstra que toda tabela tenha somente fios horizontais; o guia remete tabelas ao padrão IBGE. O DOCX mostra a identificação abaixo em alguns exemplos, mas o renderer UNIP coloca a identificação acima e a linha `Fonte:` abaixo da ilustração, conforme a instrução escrita do guia. O guia diz que o número da página usa fonte 10 e fica a 2 cm das margens superior e externa; o CSS mede o topo pela linha de base do fólio. O documento `article` não tem capítulos e seu contador de figuras/tabelas não reinicia automaticamente por seção. Não copiar a numeração por capítulo do ITA.
+
+### Divergência de citação longa
+
+O guia UNIP 2025 especifica tamanho 10 para citações longas. A nota explicativa no DOCX manda usar tamanho 11; esse tamanho também corresponde ao `\\small` da configuração LaTeX (`size12.clo`: 10,95 TeX pt). O CSS mantém 10,9091 CSS pt (conversão de 10,95 TeX pt) e entrelinha simples de 13,5492 CSS pt até que a instituição indique qual documento prevalece. Não apresentar esse ponto como regra consensual.
+
+O guia também estabelece espaço simples e tamanho 10 para notas de rodapé, paginação, legendas e fontes. O CSS usa esses valores para esses elementos. O exemplo DOCX não aplica o tamanho 10 de forma consistente a todas as legendas; aqui vale a regra escrita do guia.
 
 ## Defaults relevantes da classe
 
@@ -73,3 +85,11 @@ O corpus independente `../index.html` foi aberto em Chromium headless e inspecio
 Impressão: três páginas A4, com conteúdo em todas as páginas e sem a bancada. A largura PDF reportada pelo Chromium foi 209,889 mm (arredondamento de emissão), enquanto a geometria DOM é A4. O fólio ficou com baseline y≈19,844 mm com o fallback local: diferença ≈0,159 mm em relação ao ensaio XeLaTeX. Não compensar essa diferença com uma constante de fonte como se Arial tivesse sido medida.
 
 Trocar o atributo para TG ITA restaura a base acadêmica; trocar para Artbook e remover a composição de uma coluna restaura papel 176 mm. As sobrescritas UNIP são específicas ao seu perfil. Os recursos gerados nessa conferência ficaram em `/tmp/unip-preview.png`, `/tmp/unip-preview.pdf` e `/tmp/unip-visual-audit.json`; o HTML e o CSS são os artefatos permanentes.
+
+## Conferência com os arquivos UNIP em 03/10/2026
+
+O Guia PDF tem 57 páginas e foi extraído preservando o layout de texto. O DOCX foi convertido com LibreOffice para `/tmp/template_trabalhos_academicos_unip.pdf` (28 páginas A4); as páginas 19–21 mostram a introdução, títulos numerados, citação e legendas. O mockup atualizado foi impresso pelo Chromium para `/tmp/unip-css-preview.pdf` (3 páginas A4).
+
+Na comparação visual, ambos mostram título primário em negrito e maiúsculas, títulos secundários em negrito, alinhamento de texto justificado, recuo inicial de 1,25 cm, página A4 e a mancha com margens espelhadas. O PDF do mockup usa Arial quando disponível e o fallback Liberation Sans neste ambiente; o DOCX convertido também depende das fontes instaladas. O CSS agora reduz fólio, legenda e fonte ao tamanho 10 pedido pelo guia, e mantém citações longas em 11 para seguir a instrução explícita do DOCX e o `\\small` da configuração LaTeX.
+
+O DOCX diverge do guia ao posicionar a identificação abaixo da figura em alguns exemplos. No perfil UNIP, o renderer põe a identificação acima e a fonte consultada abaixo, conforme a instrução escrita; o DOCX também não demonstra de forma consistente o tamanho 10. A folha HTML sintética não prova a quebra de páginas, início de seções em anverso, sequência pré-textual nem a paginação final. Esses pontos dependem de comparação com um documento UNIP de referência completo.

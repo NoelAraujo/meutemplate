@@ -9,6 +9,7 @@
 // ============================================================================
 
 import { CURSOS_ITA } from '../perfis/pretextuais-ita.mjs';
+import { CURSOS_UNIP } from '../perfis/cursos-unip.mjs';
 import * as st from '../state.js';
 
 const paginas = document.getElementById('paginas');
@@ -21,6 +22,13 @@ function obterCatalogoParaCampo(el) {
   if (!el) return null;
   const comodidade = el.getAttribute('data-comodidade');
   const campo = el.getAttribute('data-campo');
+  if (comodidade === 'curso-unip'
+      || (campo === 'curso' && document.documentElement.dataset.perfilDocumento === 'tcc-unip')) {
+    return {
+      titulo: 'Cursos de Graduação · UNIP',
+      itens: CURSOS_UNIP,
+    };
+  }
   if (comodidade === 'curso-ita' || campo === 'curso') {
     return {
       titulo: 'Cursos de Graduação · ITA',

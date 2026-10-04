@@ -569,11 +569,11 @@ Três observações, nenhuma delas era bug em produção:
 
 ---
 
-# Apêndice — pente fino do protótipo Svelte (`testes/reconstrucao-svelte/src`)
+# Apêndice — pente fino do frontend Svelte (`frontend/svelte/src`)
 
 O guia acima foi escrito para o editor Vanilla. Esta seção aplica os MESMOS
 critérios ao protótipo híbrido (casca Svelte + motor Vanilla), que tem código
-próprio em `testes/reconstrucao-svelte/src`.
+próprio em `frontend/svelte/src`.
 
 ## O que a revisão encontrou
 
@@ -587,7 +587,7 @@ próprio em `testes/reconstrucao-svelte/src`.
 
 ## 1. Código morto (o achado maior)
 
-A montagem atual é híbrida: `EditorCompleto.svelte` injeta o `frontend/index.html`
+A montagem atual é híbrida: `EditorCompleto.svelte` injeta o `frontend/editor.html`
 real e deixa o runtime Vanilla cuidar do documento. Isso deixou órfãos ~1.100
 linhas da UI simplificada anterior — nenhum arquivo as importava:
 

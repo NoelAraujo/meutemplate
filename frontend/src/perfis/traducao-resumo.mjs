@@ -1,8 +1,7 @@
 import { traduzirComBergamot } from './traducao-bergamot.mjs';
 
-export function podeGerarAbstract({ resumo, abstract, emAndamento = false }) {
-  return !emAndamento && Boolean(String(resumo ?? '').trim())
-    && !String(abstract ?? '').trim();
+export function podeGerarAbstract({ resumo, palavrasChave, emAndamento = false }) {
+  return !emAndamento && Boolean(String(resumo ?? '').trim() || String(palavrasChave ?? '').trim());
 }
 
 export function extrairTraducao(resultado) {
@@ -11,23 +10,35 @@ export function extrairTraducao(resultado) {
 }
 
 /**
- * Traduz o resumo e grava apenas se os campos não tiverem mudado enquanto o
- * modelo trabalhava. `getDados` permite comparar com o estado mais recente.
+ * Traduz os campos disponíveis e grava apenas se as entradas e saídas não
+ * tiverem mudado enquanto o modelo trabalhava. `getDados` lê o estado atual.
  */
 export async function gerarAbstract({
-  resumo, abstract, getDados = () => ({ resumo, abstract }), traduzir, gravar,
+  resumo, abstract, palavrasChave = '', keywords = '',
+  getDados = () => ({ resumo, abstract, palavrasChave, keywords }), traduzir, gravar,
 }) {
-  if (!podeGerarAbstract({ resumo, abstract })) return { gerado: false, motivo: 'campos-inelegiveis' };
-  const resumoOriginal = String(resumo).trim();
-  const texto = String(await traduzir(resumoOriginal) ?? '').trim();
-  if (!texto) return { gerado: false, motivo: 'traducao-vazia' };
+  if (!podeGerarAbstract({ resumo, palavrasChave })) return { gerado: false, motivo: 'campos-inelegiveis' };
+  const resumoOriginal = String(resumo ?? '').trim();
+  const palavrasChaveOriginais = String(palavrasChave ?? '').trim();
+  const abstractAnterior = String(abstract ?? '').trim();
+  const keywordsAnteriores = String(keywords ?? '').trim();
+  const texto = resumoOriginal ? String(await traduzir(resumoOriginal) ?? '').trim() : '';
+  const keywordsTraduzidas = palavrasChaveOriginais
+    ? String(await traduzir(palavrasChaveOriginais) ?? '').trim() : '';
+  if (!texto && !keywordsTraduzidas) return { gerado: false, motivo: 'traducao-vazia' };
   const dadosAtuais = getDados();
-  if (String(dadosAtuais.abstract ?? '').trim()) return { gerado: false, motivo: 'abstract-preenchido' };
   if (String(dadosAtuais.resumo ?? '').trim() !== resumoOriginal) {
     return { gerado: false, motivo: 'resumo-alterado' };
   }
-  gravar(texto);
-  return { gerado: true, texto };
+  if (String(dadosAtuais.palavrasChave ?? '').trim() !== palavrasChaveOriginais) {
+    return { gerado: false, motivo: 'palavras-chave-alteradas' };
+  }
+  if (String(dadosAtuais.abstract ?? '').trim() !== abstractAnterior
+      || String(dadosAtuais.keywords ?? '').trim() !== keywordsAnteriores) {
+    return { gerado: false, motivo: 'saida-alterada' };
+  }
+  gravar(texto, keywordsTraduzidas);
+  return { gerado: true, texto, keywords: keywordsTraduzidas };
 }
 
 /** Carrega a biblioteca e os pesos só quando a pessoa pede a tradução. */

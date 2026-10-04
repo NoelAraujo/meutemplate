@@ -1,5 +1,6 @@
 # Pastas e arquivos locais de dados do usuário e testes
 projetos/
+imagens/
 
 
 # Bytecode do Python (o check-figura.py e o retrato-app.py são importados por
@@ -13,9 +14,10 @@ testes/logs/
 # Dependências e builds locais dos experimentos (devem ser reinstaladas via npm).
 **/node_modules/
 **/dist/
+**/.vite/
 
 # Chaves e certificados locais do acesso HTTPS pela rede.
-testes/reconstrucao-svelte/.certificados/
+frontend/.certificados/
 
 # Capas de teste geradas por image_gen (mockups + os prompts). São material de
 # avaliação, não fonte do editor: ficam no disco, fora do histórico.

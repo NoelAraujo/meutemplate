@@ -12,7 +12,7 @@ class IDs(HTMLParser):
         attrs = dict(attrs)
         if 'id' in attrs: self.ids.append(attrs['id'])
 original = IDs()
-original.feed((Path(__file__).resolve().parents[2] / 'frontend/index.html').read_text())
+original.feed((Path(__file__).resolve().parents[2] / 'frontend/editor.html').read_text())
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
     page = browser.new_page(); errors = []

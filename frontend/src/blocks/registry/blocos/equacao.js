@@ -2,8 +2,9 @@
 import { htmlMatematica } from '../../../matematica.js';
 import { normalizarFigura } from '../../../math/figuras.js';
 import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.js';
-import { CAMPO_ETIQUETA, attr } from '../comum.js';
+import { CAMPO_ETIQUETA, attr, creditoDe } from '../comum.js';
 import { equacaoComoBloco, equacaoEmModoMatematico, htmlDaEquacaoComFigura, toTeXDaEquacaoComFigura } from '../equacao-figura.js';
+import { ehFonteAutoriaPropria } from '../desenho.js';
 
 // --- equação em linha própria -------------------------------------------
 // O .cls carrega amsmath; no corpo a equação sai como \[ ... \] e, na coluna
@@ -12,17 +13,21 @@ import { equacaoComoBloco, equacaoEmModoMatematico, htmlDaEquacaoComFigura, toTe
 export const equacao = {
   categoria: 'ilustracao',
   label: 'Equação',
-  fields: [
+  fields: (b) => [
     { key: 'latex', label: 'LaTeX', tipo: TIPO_CAMPO.AREA, inline: true },
     // A figura TOMA O LUGAR da equação na folha, e a equação vira a legenda
     // dela — por isso o campo vem logo depois do LaTeX, e não no fim.
     { key: 'figura', label: 'Figura (Plotly)', tipo: TIPO_CAMPO.FIGURA,
       dica: 'a equação vira legenda da figura; na exportação o gráfico vira imagem e o .tex o leva' },
+    ...(normalizarFigura(b.dados.figura) && ehFonteAutoriaPropria(creditoDe(b))
+      ? [{ key: 'anoFonte', label: 'Ano da fonte (autoria própria)', tipo: TIPO_CAMPO.TEXTO,
+        dica: 'Preenchido automaticamente com o ano atual; pode ser alterado.' }]
+      : []),
     { key: 'numerada', label: 'Numerada', tipo: TIPO_CAMPO.ESCOLHA, opcoes: [['nao', 'não'], ['sim', 'sim']],
       dica: 'numerar é o que permite citar a equação com \\ref{}; com figura quem numera é a figura' },
     CAMPO_ETIQUETA,
   ],
-  defaults: { latex: 'x = 3', numerada: 'nao', etiqueta: '' },
+  defaults: { latex: 'x = 3', numerada: 'nao', anoFonte: String(new Date().getFullYear()), etiqueta: '' },
   colunaPadrao: COLUNA.TEXTO,
   trocaColuna: true,
   dicaInline: 'Clique na equação na folha para abrir o editor (MathLive). '

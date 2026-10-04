@@ -8,6 +8,7 @@
 
 PORTAS="5199 5200 5201 5210 5211 5212 8780"
 DIR="$(cd "$(dirname "$0")" && pwd)"
+FRONTEND="$(cd "$DIR/../../frontend" && pwd)"
 
 matar_portas() {
   lsof -ti:$(echo $PORTAS | tr ' ' ',') 2>/dev/null | xargs -r kill -9 2>/dev/null || true
@@ -17,7 +18,7 @@ matar_portas() {
 case "${1:-test}" in
   build)
     matar_portas
-    cd "$DIR" && npm run build
+    cd "$FRONTEND" && npm run build
     ;;
   test)
     matar_portas
@@ -29,8 +30,8 @@ case "${1:-test}" in
     ;;
   debug)
     matar_portas
-    cd "$DIR" && npm run build >/dev/null 2>&1
-    (npm run preview -- --port 5210 &)
+    cd "$FRONTEND" && npm run build >/dev/null 2>&1
+    (cd "$FRONTEND" && npm run preview -- --port 5210 &)
     sleep 2
     echo "Preview em http://127.0.0.1:5210 — Ctrl+C para sair"
     wait

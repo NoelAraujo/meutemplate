@@ -28,8 +28,9 @@ function ajustarAltura(folhas) {
 export function atualizarEmpilhamentoPretextuais() {
   const folhas = [...paginas.querySelectorAll(':scope > .papel')];
   const capa = folhas.findIndex((folha) => folha.classList.contains('papel-pretextual-capa'));
+  const perfil = raiz.dataset.perfilDocumento;
   const primeiraAbertura = folhas.findIndex((folha) => folha.querySelector('.capitulo'));
-  const disponivel = raiz.dataset.perfilDocumento === 'tg-ita' && capa >= 0;
+  const disponivel = ['tg-ita', 'tcc-unip'].includes(perfil) && capa >= 0;
 
   botao.hidden = !disponivel;
   const recolher = ativo && disponivel;
@@ -44,7 +45,18 @@ export function atualizarEmpilhamentoPretextuais() {
   }
 
   if (recolher) {
-    const fim = primeiraAbertura > capa ? primeiraAbertura : folhas.length;
+    let fim;
+    if (perfil === 'tg-ita') {
+      fim = primeiraAbertura > capa ? primeiraAbertura : folhas.length;
+    } else {
+      // No UNIP, páginas em branco de paridade também pertencem à sequência
+      // pré-textual; pare na primeira folha do conteúdo editável.
+      fim = capa + 1;
+      while (fim < folhas.length && (
+        folhas[fim].classList.contains('papel-pretextual')
+        || folhas[fim].classList.contains('papel-em-branco-unip')
+      )) fim += 1;
+    }
     const ocultas = folhas.slice(capa + 1, fim);
     for (const folha of ocultas) {
       folha.classList.add('pretextual-empilhada-oculta');

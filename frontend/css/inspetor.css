@@ -56,6 +56,22 @@
 }
 #inspetor .barra-sintaxe-inline + .ajuda { margin: 5px 0 0; }
 #inspetor .traducao-resumo { display: grid; gap: 6px; margin-top: 10px; }
+#inspetor .traducao-resumo [data-gerar-abstract] {
+  min-height: 36px;
+  border-color: var(--ui-acento);
+  background: var(--ui-acento);
+  color: #fff;
+  font-weight: 700;
+}
+#inspetor .traducao-resumo [data-gerar-abstract]:hover:not(:disabled) {
+  border-color: var(--ui-acento);
+  background: var(--ui-acento);
+  filter: brightness(.9);
+}
+#inspetor .traducao-resumo [data-gerar-abstract]:focus-visible {
+  outline: 2px solid var(--ui-acento);
+  outline-offset: 2px;
+}
 #inspetor .traducao-resumo [data-traducao-status] { margin: 0; }
 #inspetor .traducao-progresso {
   display: block;

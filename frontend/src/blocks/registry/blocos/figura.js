@@ -2,13 +2,13 @@
 import { paragrafos, textoSimples, paraLaTeX } from '../../../inline.js';
 import { COLUNA, TIPO_CAMPO, TIPO_BLOCO, CREDITO_PADRAO } from '../../../constants.js';
 import { CAMPO_ETIQUETA, attr, comMarcas, creditoDe, esc } from '../comum.js';
-import { attrMedidas, larguraDaFigura, legendaHTML } from '../desenho.js';
+import { attrMedidas, larguraDaFigura, legendaHTML, identificacaoIlustracaoUnipHTML, fonteIlustracaoUnipHTML, ehFonteAutoriaPropria } from '../desenho.js';
 
 // --- \begin{sidefigure} + \sidecaption (l.368-389) ----------------------
 export const figura = {
   categoria: 'ilustracao',
   label: 'Figura',
-  fields: [
+  fields: (b) => [
     { key: 'imagem', label: 'Imagem', tipo: 'arquivo', dica: 'escolha uma imagem do computador' },
     { key: 'figuraLargura', label: 'Largura do desenho (% da coluna)', tipo: TIPO_CAMPO.TEXTO,
       dica: 'ex.: 50 (ou 0.5) para a metade da coluna. Vazio = o tamanho do arquivo, '
@@ -16,10 +16,12 @@ export const figura = {
     { key: 'legenda', label: 'Legenda', tipo: TIPO_CAMPO.AREA, inline: true },
     { key: 'credito', label: 'Crédito', tipo: TIPO_CAMPO.TEXTO,
       dica: 'aceita \\citeonline{chave} — ex.: Adaptado de \\citeonline{backus1978}. Vazio: sai sem crédito' },
+    ...(ehFonteAutoriaPropria(creditoDe(b)) ? [{ key: 'anoFonte', label: 'Ano da fonte (autoria própria)', tipo: TIPO_CAMPO.TEXTO,
+      dica: 'Preenchido automaticamente com o ano atual; pode ser alterado.' }] : []),
     CAMPO_ETIQUETA,
   ],
   defaults: { imagem: '', figuraLargura: '', legenda: 'O que o desenho mostra.',
-    credito: CREDITO_PADRAO, etiqueta: '' },
+    credito: CREDITO_PADRAO, anoFonte: String(new Date().getFullYear()), etiqueta: '' },
   colunaPadrao: COLUNA.TEXTO,
   trocaColuna: true,
   espacos: { antes: 10, depois: 10 },
@@ -37,10 +39,15 @@ export const figura = {
     const legenda = paragrafos(b.dados.legenda, ctx.literal)
       .map((p) => comMarcas({ texto: p, ctx, bloco: b, campo: 'legenda' }))
       .join(ctx.literal ? '\n' : ' ');
+    const legendaHTMLDaFigura = ctx.documento?.estilo?.id === 'tcc-unip'
+      ? identificacaoIlustracaoUnipHTML({ bloco: b, ctx, rotulo: esc(rotulo), texto: legenda })
+      : legendaHTML({ bloco: b, ctx, rotulo: esc(rotulo), texto: legenda });
+    const fonteHTMLDaFigura = ctx.documento?.estilo?.id === 'tcc-unip'
+      ? fonteIlustracaoUnipHTML({ bloco: b, ctx }) : '';
     return [{
       tipo: TIPO_BLOCO.FIGURA, id: b.id, nome: 'Figura', campoNota: 'legenda',
-      html: `<figure class="figura"${attr(b, figura)}>${dentro}`
-        + legendaHTML({ bloco: b, ctx, rotulo: esc(rotulo), texto: legenda })
+      html: `<figure class="figura"${attr(b, figura)}>`
+        + (ctx.documento?.estilo?.id === 'tcc-unip' ? legendaHTMLDaFigura + dentro + fonteHTMLDaFigura : dentro + legendaHTMLDaFigura)
         + '</figure>',
       notas: [], fatiar: null,
     }];

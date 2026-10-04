@@ -328,6 +328,11 @@ textarea { resize: vertical; min-height: 4.5em; line-height: 1.45; }
 }
 .lista-blocos li[data-id]:hover { background: var(--ui-painel-2); }
 .lista-blocos li[data-id]:active { cursor: grabbing; }
+.lista-pretextuais { margin-bottom: 12px; }
+.lista-pretextuais li[data-id] { cursor: pointer; }
+.lista-pretextuais li[data-id]:active { cursor: pointer; }
+.lista-pretextuais .acoes { visibility: visible; }
+.lista-pretextuais .acoes button:not([data-act="del"]) { display: none; }
 
 /* Estados do arrasto (SortableJS). */
 .lista-blocos li[data-id].arrastando-fantasma { opacity: .35; background: var(--ui-acento-fraco); }
@@ -415,6 +420,9 @@ li.sortable-fallback .acoes, li.sortable-fallback .marca { display: none; }
 }
 .pagina-cabecalho:hover { color: var(--ui-acento); background: transparent; }
 .pagina-alvo .pagina-cabecalho { color: var(--ui-acento); }
+.pagina-grupo-pos-textual { border-left-color: color-mix(in srgb, var(--ui-acento) 35%, transparent); }
+.pagina-cabecalho-pos-textual { cursor: default; }
+.pagina-cabecalho-pos-textual:hover { color: var(--ui-texto); }
 .pagina-titulo { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pagina-seta { color: var(--ui-suave); font-size: 15px; line-height: 1; }
 /* `min-height`: a página que perdeu o único bloco no arrasto ainda recebe a soltura. */
@@ -491,6 +499,32 @@ li.sortable-fallback .acoes, li.sortable-fallback .marca { display: none; }
 #inspetor .grupo-campos > summary:hover { color: var(--ui-acento); }
 #inspetor .grupo-corpo { padding: 8px 8px 0; }
 #inspetor .grupo-corpo > .campo:last-child { margin-bottom: calc(var(--ui-ritmo) * 1.25); }
+#inspetor .unip-orientador-campos {
+  margin: 0 0 10px;
+  padding: 8px;
+  border: 1px solid var(--ui-linha);
+  border-radius: var(--ui-raio);
+  background: var(--ui-painel);
+}
+#inspetor .unip-orientador-campos h4 {
+  margin: 0 0 8px;
+  color: var(--ui-texto);
+  font-size: var(--ui-fonte-rotulo);
+}
+#inspetor .unip-orientador-campos .campo { margin-bottom: 8px; }
+#inspetor .unip-orientador-campos .campo:last-child { margin-bottom: 0; }
+#inspetor .unip-incluir-coorientador { margin: 4px 0 10px; }
+#inspetor .unip-opcoes-grade {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 2px 0 10px;
+}
+#inspetor .unip-opcoes-grade .rotulo-checkbox { display: flex; align-items: flex-start; gap: 7px; }
+#inspetor .unip-opcoes-grade .rotulo-checkbox input { flex: 0 0 auto; margin: 2px 0 0; }
+#inspetor .unip-acoes-pos-textuais { display: flex; flex-wrap: wrap; gap: 8px; }
+#inspetor .unip-acoes-pos-textuais button { border: 1px solid var(--ui-acento); border-radius: 6px; padding: 6px 9px; color: var(--ui-acento); background: transparent; cursor: pointer; }
+#inspetor .unip-acoes-pos-textuais button:hover { color: #fff; background: var(--ui-acento); }
 
 /* --- modelos da prancha (a "página mockup" do inspetor) -------------------
    Cada botão desenha a PRÓPRIA grade do modelo: as proporções vêm dos spans,
@@ -535,6 +569,56 @@ li.sortable-fallback .acoes, li.sortable-fallback .marca { display: none; }
   color: var(--ui-texto); cursor: pointer;
 }
 #inspetor .campo-opcao input { margin: 0; accent-color: var(--ui-acento); }
+#inspetor label:is(.campo-opcao, .rotulo-checkbox) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  color: var(--ui-texto);
+  cursor: pointer;
+}
+#inspetor label:is(.campo-opcao, .rotulo-checkbox) > input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 20px;
+  margin: 0;
+  border: 1px solid var(--ui-linha-forte);
+  border-radius: 999px;
+  background: var(--ui-linha);
+  cursor: pointer;
+  transition: background-color .18s ease, border-color .18s ease;
+}
+#inspetor label:is(.campo-opcao, .rotulo-checkbox) > input[type="checkbox"]::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--ui-painel);
+  box-shadow: 0 1px 2px #0003;
+  transition: transform .18s ease;
+}
+#inspetor label:is(.campo-opcao, .rotulo-checkbox) > input[type="checkbox"]:checked {
+  border-color: var(--ui-acento);
+  background: var(--ui-acento);
+}
+#inspetor label:is(.campo-opcao, .rotulo-checkbox) > input[type="checkbox"]:checked::before {
+  transform: translateX(16px);
+}
+#inspetor label:is(.campo-opcao, .rotulo-checkbox) > input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--ui-acento);
+  outline-offset: 2px;
+}
+#inspetor label:is(.campo-opcao, .rotulo-checkbox) > input[type="checkbox"]:disabled {
+  cursor: not-allowed;
+  opacity: .5;
+}
+#inspetor .unip-opcoes-grade .rotulo-checkbox { align-items: center; }
 #inspetor .colunas { display: flex; gap: 4px; }
 #inspetor .colunas button { flex: 1; font-size: 12px; }
 #inspetor .vazio { margin: 0 0 var(--ui-ritmo); color: var(--ui-texto); font-size: 12.5px; }
@@ -1193,6 +1277,7 @@ input.nav-paginas-atual:disabled { color: var(--ui-suave); }
   color: var(--ui-suave);
   cursor: pointer;
 }
+.painel-tab[hidden] { display: none !important; }
 .paleta-pretextuais {
   width: 100%; margin: 0 0 8px; padding: 9px 10px; text-align: left;
   border-color: var(--ui-acento); background: var(--ui-acento-fraco); font-weight: 700;

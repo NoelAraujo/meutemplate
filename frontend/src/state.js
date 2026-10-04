@@ -119,6 +119,19 @@ export function addBlock(tipo, dados, coluna) {
   return insertBlockAt(doc.blocks.length, tipo, dados, coluna);
 }
 
+/** Mantém novos blocos dentro do fluxo principal, entre a abertura e o fim. */
+function limitarIndiceInsercao(indice, tipo) {
+  const pretextual = doc.blocks.findIndex((bloco) => [
+    TIPO_BLOCO.PRETEXTUAIS_ITA, TIPO_BLOCO.PRETEXTUAIS_UNIP,
+  ].includes(bloco.tipo));
+  const primeiraReferencia = doc.blocks.findIndex((bloco) => bloco.tipo === TIPO_BLOCO.REFERENCIA);
+  const minimo = pretextual < 0 || tipo === TIPO_BLOCO.PRETEXTUAIS_ITA || tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP
+    ? 0 : pretextual + 1;
+  const maximo = primeiraReferencia < 0 || tipo === TIPO_BLOCO.REFERENCIA
+    ? doc.blocks.length : primeiraReferencia;
+  return Math.max(minimo, Math.min(maximo, indice));
+}
+
 /** Insere no fluxo na posição indicada, com o mesmo histórico de addBlock. */
 export function insertBlockAt(indiceOuParams, tipoArg, dadosArg, colunaArg) {
   const { indice, tipo, dados, coluna, semHistorico } = (typeof indiceOuParams === 'object' && indiceOuParams !== null)
@@ -132,7 +145,8 @@ export function insertBlockAt(indiceOuParams, tipoArg, dadosArg, colunaArg) {
     bloco.dados.modoReferencia ||= 'livro';
   }
   if (coluna) bloco.coluna = coluna;
-  const posicao = Math.max(0, Math.min(doc.blocks.length, Math.trunc(indice) || 0));
+  const solicitada = Math.max(0, Math.min(doc.blocks.length, Math.trunc(indice) || 0));
+  const posicao = limitarIndiceInsercao(solicitada, tipo);
   doc.blocks.splice(posicao, 0, bloco);
   selecao = id;
   return id;
@@ -207,7 +221,7 @@ export function updateDados(id, campo, valor, { remoto = false } = {}) {
 function aplicarDados(id, campo, valor) {
   const b = doc.blocks.find((x) => x.id === id);
   if (!b) return false;
-  const parteLista = /^(siglas|simbolos)\.(\d+)\.(codigo|descricao)$/u.exec(campo);
+  const parteLista = /^(abreviaturas|siglas|simbolos)\.(\d+)\.(codigo|descricao)$/u.exec(campo);
   if (parteLista) {
     const [, chave, indiceTexto, parte] = parteLista;
     const indice = Number(indiceTexto);
@@ -250,7 +264,7 @@ function aplicarDados(id, campo, valor) {
 }
 
 export function lerDados(bloco, campo) {
-  const parteLista = /^(siglas|simbolos)\.(\d+)\.(codigo|descricao)$/u.exec(campo);
+  const parteLista = /^(abreviaturas|siglas|simbolos)\.(\d+)\.(codigo|descricao)$/u.exec(campo);
   if (parteLista) {
     const [, chave, indiceTexto, parte] = parteLista;
     const linha = String(bloco.dados[chave] || '').split(/\r?\n/u).filter((valor) => valor.trim())[Number(indiceTexto)] || '';

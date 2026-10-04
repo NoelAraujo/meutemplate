@@ -10,6 +10,7 @@ export const pretextuaisIta = {
   defaults: structuredClone(defaultsPretextuaisIta),
   colunaPadrao: COLUNA.TEXTO,
   foraDaGrade: true,
+  foraDoFluxo: true,
   espacos: { antes: 0, depois: 0 },
   fatias: (b, ctx) => {
     if (ctx.documento?.estilo?.id !== 'tg-ita') return [];

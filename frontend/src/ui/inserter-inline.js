@@ -12,7 +12,7 @@ export function destinoDaPaleta({ paginas, area, blocos, selecao }) {
   const centro = vista.top + vista.height / 2;
   const indices = new Map(blocos.map((bloco, indice) => [bloco.id, indice]));
   const elementos = [...paginas.querySelectorAll('[data-id][data-nome]')]
-    .filter((el) => indices.has(el.dataset.id) && !el.parentElement.closest('[data-id]'));
+    .filter((el) => indices.has(el.dataset.posTextualBloco || el.dataset.id) && !el.parentElement.closest('[data-id]'));
   const visiveis = elementos.filter((el) => {
     const r = el.getBoundingClientRect();
     return r.height > 0 && r.bottom > vista.top && r.top < vista.bottom;
@@ -27,14 +27,19 @@ export function destinoDaPaleta({ paginas, area, blocos, selecao }) {
   const alvo = selecionado || visiveis[0]
     || elementos.find((el) => el.getBoundingClientRect().top >= vista.top);
   if (!alvo) return { indice: blocos.length, divisao: null };
-  const indice = indices.get(alvo.dataset.id);
+  const idBloco = alvo.dataset.posTextualBloco || alvo.dataset.id;
+  const indice = indices.get(idBloco);
+  const posTextual = alvo.dataset.posTextualCampo
+    ? { id: idBloco, campo: alvo.dataset.posTextualCampo, grupo: alvo.dataset.posTextualGrupo,
+      letra: alvo.dataset.posTextualLetra, tipoElemento: alvo.dataset.posTextualTipo } : null;
   const partes = elementos.filter((el) => el.dataset.id === alvo.dataset.id);
   const corte = partes.indexOf(alvo) + (selecionado ? 1 : 0);
   const interna = corte > 0 && corte < partes.length;
   return {
     indice: corte === 0 ? indice : indice + 1,
-    divisao: interna && blocos[indice].tipo === 'paragrafo' ? { id: alvo.dataset.id, corte } : null,
-    ancora: alvo.dataset.id,
+    divisao: !posTextual && interna && blocos[indice].tipo === 'paragrafo' ? { id: idBloco, corte } : null,
+    ancora: idBloco,
+    posTextual,
   };
 }
 
@@ -75,7 +80,8 @@ export function bordaDeInsercao(paginasOuParams, xArg, yArg, blocosArg) {
   let melhor = null;
   for (let i = 0; i < elementos.length; i += 1) {
     const atual = elementos[i];
-    const indice = indices.get(atual.dataset.id);
+    const idBloco = atual.dataset.posTextualBloco || atual.dataset.id;
+    const indice = indices.get(idBloco);
     if (indice === undefined) continue;
     const retangulo = atual.getBoundingClientRect();
     const anterior = elementos[i - 1];
@@ -89,9 +95,12 @@ export function bordaDeInsercao(paginasOuParams, xArg, yArg, blocosArg) {
       // divididos ali; outros componentes só oferecem suas bordas reais.
       if (interna && blocos[indice].tipo !== 'paragrafo') return;
       bordas.push({ y: altura, indice: corte === 0 ? indice : indice + 1,
-        ancora: atual.dataset.id, pagina: papel.dataset.pagina,
+        ancora: idBloco, pagina: papel.dataset.pagina,
         corte, partes: partes.length,
-        divisao: interna ? { id: atual.dataset.id, corte } : null });
+        divisao: interna && !atual.dataset.posTextualCampo ? { id: idBloco, corte } : null,
+        posTextual: atual.dataset.posTextualCampo
+          ? { id: idBloco, campo: atual.dataset.posTextualCampo, grupo: atual.dataset.posTextualGrupo,
+            letra: atual.dataset.posTextualLetra, tipoElemento: atual.dataset.posTextualTipo } : null });
     };
     if (anterior?.dataset.id !== atual.dataset.id) adicionarBorda(retangulo.top, ocorrencia);
     if (proximo?.dataset.id !== atual.dataset.id) adicionarBorda(retangulo.bottom, ocorrencia + 1);
@@ -200,6 +209,7 @@ export function criarInserterInline({ paginas, area, blocos, aoAdicionar }) {
     if (!botao || !borda) return;
     const indice = borda.indice;
     const divisao = borda.divisao;
+    const posTextual = borda.posTextual;
     const tipo = botao.dataset.tipo;
     const documento = blocos();
     registrarDiagnostico('insercao', 'clique-inline', {
@@ -210,7 +220,7 @@ export function criarInserterInline({ paginas, area, blocos, aoAdicionar }) {
       scrollAntes: area.scrollTop,
     });
     fechar();
-    aoAdicionar(tipo, indice, divisao);
+    aoAdicionar(tipo, indice, divisao, posTextual);
   });
 
   menu.addEventListener('keydown', (evento) => {

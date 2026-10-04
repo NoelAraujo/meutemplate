@@ -26,14 +26,15 @@ from pathlib import Path
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 AQUI = Path(__file__).resolve().parent
-DIST = AQUI / 'dist'
+FRONTEND = AQUI.parents[1] / 'frontend'
+DIST = FRONTEND / 'dist'
 PORTA = 5210
 
 
 def build_producao():
     print("🔨 [1/3] Compilando frontend Svelte 5 com Vite...")
     cmd = ["npx", "vite", "build"]
-    res = subprocess.run(cmd, cwd=AQUI, capture_output=True, text=True)
+    res = subprocess.run(cmd, cwd=FRONTEND, capture_output=True, text=True)
     if res.returncode != 0:
         print(f"❌ Erro na compilação do Vite:\n{res.stderr}")
         sys.exit(1)

@@ -6,7 +6,11 @@ Atualização: 2026-10-03. Suíte (`testes-isolados.py`, 7/7) e benchmark (`roda
 
 Reconstruir gradualmente a interface do Artbook Editor em Svelte 5 + Vite, preservando o documento, a edição, a paginação, a exportação e a colaboração existentes. A interface compreende barra, menus, abas, árvore de blocos, inspetor e modais. O motor de paginação e a folha real continuam com seus módulos Vanilla JS.
 
-**Estamos na Fase 0: experimentação e validação.** Existe um protótipo independente em `testes/reconstrucao-svelte/`. Ele ainda não substitui o editor principal servido por `index.html` e `src/app.js`.
+**Fotografia histórica da fase de protótipo.** O Svelte foi promovido desde então
+para o frontend principal em `frontend/`, e a chamada de voz começou a ser
+integrada. Use `frontend/README.md` e `testes/reconstrucao-svelte/CHECKPOINTS.md`
+para o estado e os comandos atuais; os resultados e caminhos abaixo descrevem
+as medições feitas antes dessa migração.
 
 ### 1.1 Decisão arquitetural: híbrido comprovado
 

@@ -45,6 +45,7 @@ import {
   LISTAS_OPCIONAIS_ITA, listaOpcionalAtiva, entradasListasIta, PAGINAS_POS_TEXTUAIS_ITA,
 } from '../perfis/pretextuais-ita.mjs';
 import { especializacaoDoCurso } from '../perfis/pretextuais-ita-folhas.mjs';
+import { CURSOS_UNIP } from '../perfis/cursos-unip.mjs';
 import { GRUPOS_ABERTOS_PADRAO, agruparEmSecoes } from './grupos.js';
 import { ACOES_INLINE, calcularEstatisticasTexto, htmlEstatisticas, htmlBarraSintaxe } from './inspetor-stats.mjs';
 import {
@@ -86,7 +87,7 @@ function controlesOrientador(dados, pessoa) {
 export function criarInspetor({
   elInspetor, paginas, rotulos, numeros = () => new Map(),
   celulaPrancha = () => null, aoVoltarParaPrancha = () => {},
-  agendar, redesenhar, aoEscolherImagem, registrarDiagnostico = () => {},
+  agendar, redesenhar, aoEscolherImagem, aoAdicionarPosTextual = () => {}, registrarDiagnostico = () => {},
 }) {
   let versaoImagem = 0;
 
@@ -438,10 +439,72 @@ export function criarInspetor({
     if (temInline && def.dicaInline && !compostaIta) {
       html += `<div class="ajuda" style="margin-bottom:8px">${def.dicaInline}</div>`;
     }
-    if (b.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA) {
+    if ([TIPO_BLOCO.PRETEXTUAIS_ITA, TIPO_BLOCO.PRETEXTUAIS_UNIP].includes(b.tipo)) {
       const destacado = document.documentElement.dataset.pretextualDestaques === 'todos';
       html += `<div class="campo pretextual-destaques"><button type="button" class="pretextual-destaque-toggle" data-pretextual-destacar aria-pressed="${destacado}">${destacado ? 'Ocultar realce adicional' : 'Realçar campos editáveis'}</button></div>`;
-      if (document.documentElement.dataset.perfilDocumento === 'tg-ita') {
+      if (b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP && document.documentElement.dataset.perfilDocumento === 'tcc-unip') {
+        const opcao = (chave, rotulo) => `<label class="rotulo-checkbox"><input type="checkbox" data-key="${chave}"${b.dados[chave] ? ' checked' : ''}> <span>${rotulo}</span></label>`;
+        const gruposUnip = ['unip-curso', 'unip-orientacao', 'unip-ficha', 'unip-pre-textuais', 'unip-listas', 'unip-pos-textuais'];
+        const grupoUnip = (id, nome, conteudo) => `<details class="grupo-campos" data-grupo="${id}"${abertos.has(id) || (id === 'unip-curso' && !gruposUnip.some((g) => abertos.has(g))) ? ' open' : ''}><summary>${nome}</summary><div class="grupo-corpo">${conteudo}</div></details>`;
+        html += '<div class="ajuda">Os campos de capa, rosto, aprovação e resumo são editados diretamente nas folhas. A ficha catalográfica é montada automaticamente; informe a área de concentração e os assuntos para completar a catalogação.</div>';
+        const cursoAtual = String(b.dados.curso || '').trim();
+        const cursoConhecido = CURSOS_UNIP.includes(cursoAtual);
+        const opcoesCurso = CURSOS_UNIP.map((curso) => `<option value="${esc(curso)}"${curso === cursoAtual ? ' selected' : ''}>${esc(curso)}</option>`).join('');
+        const outroSelecionado = !cursoConhecido && Boolean(cursoAtual);
+        html += grupoUnip('unip-curso', 'Curso de graduação',
+          '<div class="campo unip-curso-seletor">'
+          + '<label for="unip-curso-select">Selecione o curso</label>'
+          + `<select id="unip-curso-select" class="campo" data-unip-curso-select>`
+          + `<option value=""${!cursoAtual ? ' selected' : ''}>— Selecione —</option>${opcoesCurso}`
+          + `<option value="__outro__"${outroSelecionado ? ' selected' : ''}>Outro curso…</option></select>`
+          + `<div class="unip-curso-personalizado"${outroSelecionado ? '' : ' hidden'}>`
+          + '<label for="unip-curso-personalizado">Nome do curso</label>'
+          + `<input id="unip-curso-personalizado" class="campo" type="text" data-key="curso" value="${esc(outroSelecionado ? cursoAtual : '')}" placeholder="Digite o nome do curso">`
+          + '</div>'
+          + '<div class="campo unip-grau-seletor">'
+          + '<label for="unip-grau-select">Título de graduação</label>'
+          + `<select id="unip-grau-select" class="campo" data-unip-grau-select>`
+          + `<option value=""${!b.dados.grauGraduacao ? ' selected' : ''}>— Conforme o modelo UNIP —</option>`
+          + `<option value="bacharelado"${b.dados.grauGraduacao === 'bacharelado' ? ' selected' : ''}>Bacharel</option>`
+          + `<option value="licenciatura"${b.dados.grauGraduacao === 'licenciatura' ? ' selected' : ''}>Licenciado</option>`
+          + `<option value="tecnologia"${b.dados.grauGraduacao === 'tecnologia' ? ' selected' : ''}>Tecnólogo</option>`
+          + `<option value="outro"${b.dados.grauGraduacao === 'outro' ? ' selected' : ''}>Outro título…</option></select>`
+          + `<div class="unip-grau-personalizado"${b.dados.grauGraduacao === 'outro' ? '' : ' hidden'}>`
+          + '<label for="unip-titulo-graduacao">Título</label>'
+          + `<input id="unip-titulo-graduacao" class="campo" type="text" data-key="tituloGraduacao" value="${esc(b.dados.tituloGraduacao || '')}" placeholder="Ex.: Engenheiro">`
+          + '</div></div></div>');
+        const temCoorientadorUnip = temCoorientadorAtivo(b.dados);
+        html += grupoUnip('unip-orientacao', 'Orientação',
+          `<div class="unip-orientador-campos"><h4>Orientador(a)</h4>${controlesOrientador(b.dados, 'orientador')}</div>`
+          + '<div class="campo pretextual-coorientador-campo"><label class="rotulo-checkbox">'
+          + `<input type="checkbox" data-key="temCoorientador"${temCoorientadorUnip ? ' checked' : ''}>`
+          + ' <span>Incluir coorientador(a)</span></label></div>'
+          + (temCoorientadorUnip ? `<div class="unip-orientador-campos"><h4>Coorientador(a)</h4>${controlesOrientador(b.dados, 'coorientador')}</div>` : ''));
+        html += grupoUnip('unip-ficha', 'Ficha catalográfica',
+          `<div class="campo"><label for="unip-ficha-area">Área de concentração</label><input id="unip-ficha-area" class="campo" type="text" data-key="fichaAreaConcentracao" value="${esc(b.dados.fichaAreaConcentracao || '')}" placeholder="Ex.: Tecnologia da Informação"></div>`
+          + `<div class="campo"><label for="unip-ficha-assuntos">Assuntos</label><textarea id="unip-ficha-assuntos" class="campo" data-key="fichaAssuntos" rows="3" placeholder="Um assunto por linha ou separados por ponto e vírgula">${esc(b.dados.fichaAssuntos || '')}</textarea><div class="ajuda">Se deixar em branco, a ficha usa as palavras-chave do resumo.</div></div>`);
+        const elegivelUnip = podeGerarAbstract({ ...b.dados });
+        html += grupoUnip('unip-traducao', 'Tradução do resumo',
+          '<div class="campo traducao-resumo">'
+          + `<button type="button" data-gerar-abstract${elegivelUnip ? '' : ' disabled'}>Traduzir resumo e palavras-chave</button>`
+          + `<p class="ajuda" data-traducao-status aria-live="polite">${elegivelUnip
+            ? 'Traduz os campos preenchidos e atualiza Abstract e Keywords. A tradução roda neste navegador; na primeira vez, o modelo será baixado e guardado em cache.'
+            : 'Preencha o Resumo ou as Palavras-chave para habilitar a tradução.'}</p></div>`);
+        const paginasOpcionais = '<div class="unip-opcoes-grade">'
+          + opcao('temDedicatoria', 'Dedicatória') + opcao('temAgradecimentos', 'Agradecimentos') + opcao('temEpigrafe', 'Epígrafe')
+          + '</div>';
+        html += grupoUnip('unip-pre-textuais', 'Páginas pré-textuais opcionais', paginasOpcionais);
+        const listasOpcionais = '<div class="unip-opcoes-grade">'
+          + opcao('temListaFiguras', 'Lista de ilustrações') + opcao('temListaTabelas', 'Lista de tabelas')
+          + opcao('temAbreviaturas', 'Lista de abreviaturas') + opcao('temSiglas', 'Lista de siglas')
+          + opcao('temSimbolos', 'Lista de símbolos') + '</div>';
+        html += grupoUnip('unip-listas', 'Listas opcionais', listasOpcionais);
+        html += grupoUnip('unip-pos-textuais', 'Elementos pós-textuais', '<div class="unip-opcoes-grade">'
+          + opcao('temApendice', 'Apêndices') + opcao('temAnexo', 'Anexos') + '</div>'
+          + '<div class="unip-acoes-pos-textuais"><button type="button" data-adicionar-pos-textual="apendice">+ Adicionar apêndice</button>'
+          + '<button type="button" data-adicionar-pos-textual="anexo">+ Adicionar anexo</button></div>');
+      }
+      if (b.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA && document.documentElement.dataset.perfilDocumento === 'tg-ita') {
         // Os grupos dobráveis usam o mesmo .grupo-campos da figura; o id entra
         // em `abertos` no toggle e sobrevive ao redesenho. Se nenhum grupo do
         // bloco estiver aberto, o primeiro abre — regra do agruparEmSecoes.
@@ -520,15 +583,13 @@ export function criarInspetor({
         opcoesPaginas += '</div></div>';
         html += grupoPretextual('pretextual-paginas', 'Páginas e listas', opcoesPaginas);
 
-        const elegivel = podeGerarAbstract({ resumo: b.dados.resumo, abstract: b.dados.abstract });
+        const elegivel = podeGerarAbstract({ ...b.dados });
         html += grupoPretextual('pretextual-traducao', 'Tradução automática',
           '<div class="campo traducao-resumo">'
-          + `<button type="button" data-gerar-abstract${elegivel ? '' : ' disabled'}>Gerar Abstract a partir do Resumo</button>`
+          + `<button type="button" data-gerar-abstract${elegivel ? '' : ' disabled'}>Traduzir Resumo e Palavras-chave</button>`
           + `<p class="ajuda" data-traducao-status aria-live="polite">${elegivel
-            ? 'A tradução roda neste navegador. O modelo será baixado e guardado em cache na primeira vez.'
-            : (String(b.dados.abstract ?? '').trim()
-              ? 'O Abstract está preenchido e pode ser editado diretamente na página. A tradução não substituirá seu texto.'
-              : 'Preencha o Resumo para habilitar a tradução.')}</p></div>`);
+            ? 'Traduz os campos preenchidos e atualiza Abstract e Keywords. A tradução roda neste navegador; na primeira vez, o modelo será baixado e guardado em cache.'
+            : 'Preencha o Resumo ou as Palavras-chave para habilitar a tradução.'}</p></div>`);
       }
     }
     if (b.tipo === TIPO_BLOCO.PARAGRAFO || b.tipo === TIPO_BLOCO.CITACAO) {
@@ -564,6 +625,7 @@ export function criarInspetor({
       // controle por vez.
       const valor = b.tipo === TIPO_BLOCO.REFERENCIA && f.key === 'bibtex'
         ? (String(b.dados.bibtex || '').trim() || bibTeXLegado(b.dados))
+        : f.key === 'anoFonte' ? (b.dados.anoFonte || String(new Date().getFullYear()))
         : (b.dados[f.key] ?? '');
       itens.push({
         chave: f.key,
@@ -705,10 +767,19 @@ export function criarInspetor({
         || campoPretextual.dataset.id !== st.selecao) return;
 
     if (campoPretextual.dataset.campo === 'curso') {
-      const selectCurso = elInspetor.querySelector('[data-pretextual-curso]');
+      const selectCurso = elInspetor.querySelector('[data-pretextual-curso], [data-unip-curso-select]');
       if (selectCurso) {
         const bloco = st.blocoPorId(st.selecao);
         const valorAtual = String(bloco?.dados?.curso || '').trim();
+        if (selectCurso.hasAttribute('data-unip-curso-select')) {
+          const personalizado = elInspetor.querySelector('.unip-curso-personalizado');
+          const entradaPersonalizada = personalizado?.querySelector('[data-key="curso"]');
+          const conhecido = CURSOS_UNIP.includes(valorAtual);
+          selectCurso.value = conhecido ? valorAtual : (valorAtual ? '__outro__' : '');
+          if (entradaPersonalizada) entradaPersonalizada.value = conhecido ? '' : valorAtual;
+          if (personalizado) personalizado.hidden = conhecido || !valorAtual;
+          return;
+        }
         let opt = [...selectCurso.options].find((o) => o.value === valorAtual);
         if (!opt && valorAtual) {
           let optCustom = selectCurso.querySelector('option[data-custom]');
@@ -729,18 +800,17 @@ export function criarInspetor({
       return;
     }
 
-    if (!['resumo', 'abstract'].includes(campoPretextual.dataset.campo)) return;
+    if (!['resumo', 'palavrasChave', 'abstract'].includes(campoPretextual.dataset.campo)) return;
     const botao = elInspetor.querySelector('[data-gerar-abstract]');
     const bloco = st.blocoPorId(st.selecao);
     if (!botao || !bloco || botao.dataset.busy === 'true') return;
-    const elegivel = podeGerarAbstract({ resumo: bloco.dados.resumo, abstract: bloco.dados.abstract });
+    const dadosAtuais = st.blocoPorId(st.selecao)?.dados || bloco.dados;
+    const elegivel = podeGerarAbstract({ ...dadosAtuais });
     botao.disabled = !elegivel;
     const status = elInspetor.querySelector('[data-traducao-status]');
     if (status) status.textContent = elegivel
-      ? 'A tradução roda neste navegador. O modelo será baixado e guardado em cache na primeira vez.'
-      : (String(bloco.dados.abstract ?? '').trim()
-        ? 'O Abstract está preenchido e pode ser editado diretamente na página. A tradução não substituirá seu texto.'
-        : 'Preencha o Resumo para habilitar a tradução.');
+      ? 'Clique para traduzir novamente os campos preenchidos; os resultados existentes serão atualizados.'
+      : 'Preencha o Resumo ou as Palavras-chave para habilitar a tradução.';
   });
 
   // Preserva o caret da folha no clique dos atalhos, como a barra de formato.
@@ -749,6 +819,11 @@ export function criarInspetor({
   });
 
   elInspetor.addEventListener('click', (e) => {
+    const adicionarPosTextual = e.target.closest('[data-adicionar-pos-textual]');
+    if (adicionarPosTextual) {
+      aoAdicionarPosTextual(adicionarPosTextual.dataset.adicionarPosTextual);
+      return;
+    }
     const tipoReferencia = e.target.closest('[data-referencia-tipo]');
     if (tipoReferencia) {
       const b = st.blocoPorId(st.selecao);
@@ -766,19 +841,23 @@ export function criarInspetor({
     const botaoAbstract = e.target.closest('[data-gerar-abstract]');
     if (botaoAbstract) {
       const b = st.blocoPorId(st.selecao);
-      if (!b || b.tipo !== TIPO_BLOCO.PRETEXTUAIS_ITA) return;
+      if (!b || ![TIPO_BLOCO.PRETEXTUAIS_ITA, TIPO_BLOCO.PRETEXTUAIS_UNIP].includes(b.tipo)) return;
+      const perfilTraducao = b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP ? 'tcc-unip' : 'tg-ita';
       const id = b.id;
       const resumo = String(b.dados.resumo ?? '').trim();
+      const palavrasChave = String(b.dados.palavrasChave ?? '').trim();
       const status = elInspetor.querySelector('[data-traducao-status]');
-      if (!podeGerarAbstract({ resumo, abstract: b.dados.abstract })) return;
+      if (!podeGerarAbstract({ ...b.dados, resumo, palavrasChave })) return;
       botaoAbstract.dataset.busy = 'true';
       botaoAbstract.disabled = true;
       if (status) status.textContent = 'Preparando o modelo local e traduzindo… Na primeira vez, o download pode demorar.';
-      registrarDiagnostico({ modulo: 'traducao-resumo', etapa: 'inicio', perfil: 'tg-ita', motor: 'bergamot', caracteres: resumo.length });
+      registrarDiagnostico({ modulo: 'traducao-resumo', etapa: 'inicio', perfil: perfilTraducao, motor: 'bergamot', caracteres: resumo.length + palavrasChave.length });
       const inicioTraducao = performance.now();
       gerarAbstract({
         resumo,
         abstract: b.dados.abstract,
+        palavrasChave,
+        keywords: b.dados.keywords,
         getDados: () => st.blocoPorId(id)?.dados ?? {},
         traduzir: (texto) => traduzirResumoLocal(texto, {
           progresso: (() => {
@@ -807,36 +886,39 @@ export function criarInspetor({
             };
           })(),
         }),
-        gravar(texto) {
+        gravar(texto, keywordsTraduzidas) {
           st.checkpoint();
-          st.updateDados(id, 'abstract', texto);
-          registrarDiagnostico({ modulo: 'traducao-resumo', etapa: 'concluida', perfil: 'tg-ita', motor: 'bergamot', caracteres: texto.length, duracaoMs: Math.round(performance.now() - inicioTraducao) });
+          if (texto) st.updateDados(id, 'abstract', texto);
+          if (keywordsTraduzidas) st.updateDados(id, 'keywords', keywordsTraduzidas);
+          registrarDiagnostico({ modulo: 'traducao-resumo', etapa: 'concluida', perfil: perfilTraducao, motor: 'bergamot', caracteres: texto.length + keywordsTraduzidas.length, duracaoMs: Math.round(performance.now() - inicioTraducao) });
           redesenhar({ inspetor: true });
         },
       }).then((resultado) => {
         if (resultado.gerado) return;
-        const mensagem = resultado.motivo === 'abstract-preenchido'
-          ? 'O Abstract foi preenchido durante a tradução; o texto existente foi preservado.'
-          : resultado.motivo === 'resumo-alterado'
-            ? 'O Resumo mudou durante a tradução. Gere novamente para usar a versão atual.'
-            : 'A tradução não retornou texto. Tente novamente.';
-        registrarDiagnostico({ modulo: 'traducao-resumo', etapa: 'nao-aplicada', perfil: 'tg-ita', motivo: resultado.motivo });
+        const mensagem = resultado.motivo === 'resumo-alterado'
+          ? 'O Resumo mudou durante a tradução. Gere novamente para usar a versão atual.'
+          : resultado.motivo === 'palavras-chave-alteradas'
+            ? 'As palavras-chave mudaram durante a tradução. Gere novamente para usar a versão atual.'
+            : resultado.motivo === 'saida-alterada'
+              ? 'Abstract ou Keywords foram editados durante a tradução; suas edições foram preservadas.'
+              : 'A tradução não retornou texto. Tente novamente.';
+        registrarDiagnostico({ modulo: 'traducao-resumo', etapa: 'nao-aplicada', perfil: perfilTraducao, motivo: resultado.motivo });
         if (status?.isConnected) status.textContent = mensagem;
         if (botaoAbstract.isConnected) {
           delete botaoAbstract.dataset.busy;
           botaoAbstract.disabled = !podeGerarAbstract({
             resumo: st.blocoPorId(id)?.dados.resumo,
-            abstract: st.blocoPorId(id)?.dados.abstract,
+            palavrasChave: st.blocoPorId(id)?.dados.palavrasChave,
           });
         }
       }).catch((erro) => {
-        registrarDiagnostico({ modulo: 'traducao-resumo', etapa: 'falha-modelo', perfil: 'tg-ita', motor: 'bergamot', erro: String(erro?.message || erro).slice(0, 240) });
+        registrarDiagnostico({ modulo: 'traducao-resumo', etapa: 'falha-modelo', perfil: perfilTraducao, motor: 'bergamot', erro: String(erro?.message || erro).slice(0, 240) });
         if (status?.isConnected) status.textContent = 'Não foi possível carregar o tradutor. Verifique a conexão e tente novamente.';
         if (botaoAbstract.isConnected) {
           delete botaoAbstract.dataset.busy;
           botaoAbstract.disabled = !podeGerarAbstract({
             resumo: st.blocoPorId(id)?.dados.resumo,
-            abstract: st.blocoPorId(id)?.dados.abstract,
+            palavrasChave: st.blocoPorId(id)?.dados.palavrasChave,
           });
         }
       });
@@ -900,6 +982,35 @@ export function criarInspetor({
   });
 
   elInspetor.addEventListener('change', (e) => {
+    const grauUnip = e.target.closest('[data-unip-grau-select]');
+    if (grauUnip) {
+      const outro = grauUnip.value === 'outro';
+      const campoOutro = elInspetor.querySelector('.unip-grau-personalizado');
+      if (campoOutro) campoOutro.hidden = !outro;
+      const bloco = st.blocoPorId(st.selecao);
+      if (bloco) {
+        st.updateDados(bloco.id, 'grauGraduacao', grauUnip.value);
+        agendar();
+      }
+      if (outro) campoOutro?.querySelector('input')?.focus();
+      return;
+    }
+    const cursoUnip = e.target.closest('[data-unip-curso-select]');
+    if (cursoUnip) {
+      const outro = cursoUnip.value === '__outro__';
+      const campoOutro = elInspetor.querySelector('.unip-curso-personalizado');
+      if (campoOutro) campoOutro.hidden = !outro;
+      if (outro) {
+        campoOutro?.querySelector('input')?.focus();
+        return;
+      }
+      const bloco = st.blocoPorId(st.selecao);
+      if (bloco) {
+        st.updateDados(bloco.id, 'curso', cursoUnip.value);
+        agendar();
+      }
+      return;
+    }
     if (e.target.closest('[data-referencia-autoria]')) {
       st.checkpoint();
       editarReferenciaGuiada(e);

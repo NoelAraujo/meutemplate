@@ -41,30 +41,31 @@ except ImportError:  # execução direta: python3 servidor/serve.py
 
 LIMITE_IMAGEM = 40 * 1024 * 1024
 
-# ROOT é a pasta web/frontend/ (a raiz dos assets). PROJ é a pasta do projeto
-# LaTeX, ao lado: o `artbook.cls` carrega as fontes de ../fonts e o pacote de
-# exportação precisa delas de lá.
-#
-# As fontes do @font-face vêm de web/frontend/fonts/ (ver
-# frontend/fonts/README.md), e `translate_path` procura em ROOT primeiro. O
-# fallback para PROJ continua aqui para o resto — `imagens/` do main.tex, por
-# exemplo — e para quem clonar o repositório antes da cópia existir.
-ROOT = Path(__file__).resolve().parent.parent / 'frontend'  # web/backend/ → web/ → web/frontend
-PROJ = ROOT.parent.parent  # web/frontend/ → web/ → exemplo_default/
-DIRETORIO_PROJETOS = ROOT.parent / 'projetos'  # web/frontend/ → web/ → web/projetos
+# Todos os caminhos de runtime são relativos a web/. A aplicação não depende
+# da pasta que contém este diretório.
+WEB_ROOT = Path(__file__).resolve().parent.parent
+ROOT = WEB_ROOT / 'frontend'
+# O build de produção é copiado aqui pelo Dockerfile. Em desenvolvimento
+# servimos o frontend-fonte (Vite cuida dos módulos Svelte).
+RAIZ_PUBLICA = Path(os.environ.get('ARTBOOK_FRONTEND_DIR', ROOT)).resolve()
+# Railway pode montar um volume e apontar ARTBOOK_DATA_DIR para ele. Localmente,
+# os dados continuam dentro de web/ para a pasta poder ser movida inteira.
+DIRETORIO_DADOS = Path(os.environ.get('ARTBOOK_DATA_DIR', WEB_ROOT)).resolve()
+DIRETORIO_PROJETOS = DIRETORIO_DADOS / 'projetos'
 
 # Imagens. Cada projeto guarda as suas em projetos/<id>/imagens/, e o bloco
 # grava só o caminho relativo "imagens/<nome>" — o mesmo que o .tex usa, então
 # a pasta do projeto copiada para outro lugar continua completa.
 #
-# Sem projeto aberto, o envio vai para ../imagens/ (a pasta do main.tex), que
-# serve de área de espera: ao criar o projeto, as imagens usadas são copiadas
-# para dentro dele (ver trazer_imagens).
+# Sem projeto aberto, o envio vai para a pasta de imagens de dados, que serve
+# de área de espera: ao criar o projeto, as imagens usadas são copiadas para
+# dentro dele (ver trazer_imagens).
 #
 # O editor dá a cada imagem o nome do hash do conteúdo. Mesmo nome = mesma
 # imagem, então procurar o arquivo em qualquer uma dessas pastas é seguro.
-IMAGENS_SEM_PROJETO = PROJ / 'imagens'
+IMAGENS_SEM_PROJETO = DIRETORIO_DADOS / 'imagens'
 NOME_IMAGEM = re.compile(r'imagens/([A-Za-z0-9][A-Za-z0-9._-]*)')
+URL_SINALIZADOR = os.environ.get('ARTBOOK_SIGNALING_WS_URL', '').strip()
 
 
 def achar_imagem(nome, projeto=None):
@@ -231,15 +232,13 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
         # cabeçalho em UM lugar só reduz o risco de divergência.
 
     def translate_path(self, path):
-        """Resolve a URL em web/ primeiro e, se não existir, na raiz do projeto.
+        """Resolve arquivos no build/frontend e depois nos assets de web/.
 
-        A ordem importa: `/fonts/texgyreheros-regular.otf` agora é encontrado
-        dentro de `web/` (a cópia versionada, ver web/fonts/README.md) e o
-        fallback para PROJ fica para o resto. Também é o que faz a página
-        funcionar em hospedagem estática, onde este arquivo nem existe.
+        O fallback permite servir também os arquivos auxiliares empacotados
+        pela aplicação, sem acessar diretórios externos.
         """
         rel = unquote(urlsplit(path).path).lstrip('/')
-        for base in (ROOT, PROJ):
+        for base in (RAIZ_PUBLICA, WEB_ROOT):
             candidato = (base / rel).resolve()
             try:
                 candidato.relative_to(base)
@@ -373,6 +372,10 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
         caminho = urlsplit(self.path).path
         
         # Rotas de API
+        if caminho == '/api/config':
+            self.responder_json(200, {'sinalizadorWsUrl': URL_SINALIZADOR})
+            return
+
         if caminho == '/api/status':
             self.responder_json(200, {
                 'upload': True,
@@ -529,10 +532,10 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
         # comentário de cabeçalho faria o bibtex parar com erro.
         if '\\referencias{' in tex and bib.strip():
             arquivos['referencias.bib'] = bib.encode('utf-8')
-        classe = PROJ / 'artbook.cls'
+        classe = WEB_ROOT / 'referencia' / 'artbook.cls'
         if classe.is_file():
             arquivos['artbook.cls'] = classe.read_bytes()
-        for fonte in sorted((PROJ / 'fonts').glob('*.otf')):
+        for fonte in sorted((ROOT / 'fonts').glob('*.otf')):
             arquivos['fonts/' + fonte.name] = fonte.read_bytes()
 
         # Só as imagens que o .tex usa, e só de dentro da pasta do livro.
@@ -544,9 +547,9 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
                 origem = achar_imagem(achado.group(1), caminho_proj)
             else:
                 # Caminho que não é do editor (escrito à mão): relativo ao livro.
-                origem = (PROJ / rel).resolve()
+                origem = (WEB_ROOT / rel).resolve()
                 try:
-                    origem.relative_to(PROJ)
+                    origem.relative_to(WEB_ROOT)
                 except ValueError:
                     origem = None
             if origem and origem.is_file():
@@ -709,11 +712,15 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
 
 
 def main() -> int:
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
-    os.chdir(ROOT)
-    httpd = ThreadingHTTPServer(('127.0.0.1', port), NoCacheHandler)
-    print(f"serve.py: raiz={ROOT}")
-    print(f"serve.py: abrindo em http://127.0.0.1:{port}/  (Ctrl+C para parar)")
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else int(os.environ.get('PORT', '8765'))
+    host = os.environ.get('HOST', '127.0.0.1')
+    RAIZ_PUBLICA.mkdir(parents=True, exist_ok=True)
+    DIRETORIO_PROJETOS.mkdir(parents=True, exist_ok=True)
+    IMAGENS_SEM_PROJETO.mkdir(parents=True, exist_ok=True)
+    os.chdir(RAIZ_PUBLICA)
+    httpd = ThreadingHTTPServer((host, port), NoCacheHandler)
+    print(f"serve.py: raiz={RAIZ_PUBLICA}")
+    print(f"serve.py: ouvindo em {host}:{port}")
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

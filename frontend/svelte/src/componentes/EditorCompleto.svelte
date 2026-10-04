@@ -1,0 +1,53 @@
+<script>
+  import { onMount, mount, unmount } from 'svelte';
+  import ContaEditor from './ContaEditor.svelte';
+  import ChamadaVoz from './ChamadaVoz.svelte';
+  import { markupEditor, iniciarEditorCompleto } from '../motor/editorCompleto.js';
+  import { montarAbasEditor } from '../motor/inspetorEsquerdo.js';
+  let { onAbrirConta, onAbrirAuth, onAbrirCheckout } = $props();
+  let raiz;
+  let erro = $state('');
+  onMount(() => {
+    document.documentElement.dataset.editorSvelte = 'sim';
+    montarAbasEditor(raiz);
+    const conta = mount(ContaEditor, {
+      target: raiz.querySelector('#conta-editor-svelte'),
+      props: { onAbrirConta, onAbrirAuth, onAbrirCheckout },
+    });
+    const chamada = mount(ChamadaVoz, {
+      target: raiz.querySelector('#voz-editor-svelte'),
+    });
+    iniciarEditorCompleto().catch(e => { erro = e.message; });
+    return () => {
+      unmount(chamada);
+      unmount(conta);
+      delete document.documentElement.dataset.editorSvelte;
+    };
+  });
+</script>
+<div class="editor-original-svelte" bind:this={raiz}>{@html markupEditor}</div>
+{#if erro}<p role="alert">{erro}</p>{/if}
+<style>
+  /* O body original é flex; a raiz Svelte precisa transmitir sua altura
+     limitada à bancada para que .area tenha scroll próprio. */
+  :global(body > #app) {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    min-height: 0;
+    min-width: 0;
+  }
+  .editor-original-svelte { display: contents; }
+  :global(html[data-editor-svelte="sim"] .nav-paginas) { right: 16px; }
+  @media print {
+    :global(body > #app) { display: block; }
+  }
+  :global(.app) { grid-template-columns: var(--ui-painel-esq) minmax(0, 1fr) !important; }
+  :global(.inspetor-esquerdo) { border: 0; padding: 0; }
+  :global(.inspetor-esquerdo[hidden]) { display: none !important; }
+  :global(.inspetor-esquerdo #inspetor) { display: block !important; }
+  :global(.inspetor-esquerdo .trilho),
+  :global(.inspetor-esquerdo .painel-dir-titulo) { display: none !important; }
+  :global(html[data-painel-esq="recolhido"] .app) { grid-template-columns: 48px minmax(0, 1fr) !important; }
+  :global(html[data-painel-esq="recolhido"] .painel-esq > [role="tabpanel"]) { display: none !important; }
+</style>

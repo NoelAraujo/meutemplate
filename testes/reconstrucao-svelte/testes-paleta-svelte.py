@@ -11,6 +11,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 AQUI = Path(__file__).resolve().parent
+WEB = AQUI.parents[1]
 URL = os.environ.get('SVELTE_URL', 'http://127.0.0.1:5200')
 
 
@@ -71,7 +72,7 @@ with sync_playwright() as p:
             page.locator('#paleta .paleta-pretextuais').click()
             assert len(documento(page)['blocks']) == len(tipos) + 1
         else:
-            for fonte in [AQUI / 'src/componentes/EditorCompleto.svelte', AQUI.parents[1] / 'frontend/src/ui/palette.js']:
+            for fonte in [WEB / 'frontend/svelte/src/componentes/EditorCompleto.svelte', WEB / 'frontend/src/ui/palette.js']:
                 original = fonte.read_text()
                 comentario = '\n<!-- teste temporário de HMR da paleta -->\n' if fonte.suffix == '.svelte' else '\n// teste temporário de HMR da paleta\n'
                 temporario = original + comentario

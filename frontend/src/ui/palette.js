@@ -21,7 +21,7 @@ import { COLUNA } from '../constants.js';
  *   (cópia porque o bloco criado não pode compartilhar o objeto do registry).
  * @returns {{desenhar: () => void}}
  */
-export function criarPaleta({ elPaleta, aoAdicionar, aoInserirPretextuais, pretextuaisAtivo = () => false }) {
+export function criarPaleta({ elPaleta, aoAdicionar, aoInserirPretextuais, pretextuaisAtivo = () => false, perfilPretextual = () => 'tg-ita' }) {
   function montarBotao(tipo) {
     const def = blocks[tipo];
     if (!def) return;
@@ -39,15 +39,18 @@ export function criarPaleta({ elPaleta, aoAdicionar, aoInserirPretextuais, prete
     desenhar() {
       elPaleta.innerHTML = '';
       if (pretextuaisAtivo() && aoInserirPretextuais) {
+        const unip = perfilPretextual() === 'tcc-unip';
         const grupo = document.createElement('div');
         grupo.className = 'paleta-grupo';
-        grupo.textContent = 'Trabalho de Graduação · ITA';
+        grupo.textContent = unip ? 'Trabalho acadêmico · UNIP' : 'Trabalho de Graduação · ITA';
         elPaleta.appendChild(grupo);
         const atalho = document.createElement('button');
         atalho.type = 'button';
         atalho.className = 'paleta-pretextuais';
-        atalho.textContent = 'Inserir páginas pré-textuais';
-        atalho.title = 'Adiciona capa, folhas iniciais, resumos, listas necessárias e sumário em uma ação';
+        atalho.textContent = unip ? 'Inserir elementos pré-textuais' : 'Inserir páginas pré-textuais';
+        atalho.title = unip
+          ? 'Adiciona capa, rosto, ficha catalográfica, aprovação, resumos, listas e sumário'
+          : 'Adiciona capa, folhas iniciais, resumos, listas necessárias e sumário em uma ação';
         atalho.addEventListener('click', aoInserirPretextuais);
         elPaleta.appendChild(atalho);
       }

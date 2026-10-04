@@ -39,6 +39,7 @@ import {
   blocosDaLinha, linhaDoBloco, linhasComFigura, modeloParaFiguras, tipoDaLinha,
 } from '../blocks/prancha.mjs';
 import { agruparPorPagina, idParaPaginas } from './paginas-dos-blocos.mjs';
+import { gerarPaginasPosTextuaisUnip } from '../perfis/pretextuais-unip.mjs';
 
 /**
  * @param {object} opts
@@ -58,7 +59,7 @@ import { agruparPorPagina, idParaPaginas } from './paginas-dos-blocos.mjs';
  * @returns {{desenhar: Function, ligarArrasto: Function, estaArrastando: () => boolean}}
  */
 export function criarListasDeBlocos({
-  elLista, elListaRefs, numeros, paginas, referenciasCitadas, celulaAtual, redesenhar,
+  elLista, elListaPretextuais = null, elPainelPretextuais = null, elListaRefs, numeros, paginas, referenciasCitadas, celulaAtual, redesenhar,
   previsualizarDocumento, destacar, irParaPagina, selecionarCelula,
   aoMudarEstrutura = () => {},
 }) {
@@ -81,10 +82,48 @@ export function criarListasDeBlocos({
     if (arrastando) return;
     const ctx = { numeros: numeros() };
     const citadas = new Set(referenciasCitadas().map((r) => r.chave));
-    const doFluxo = st.doc.blocks.filter((b) => blocks[b.tipo] && !blocks[b.tipo].foraDoFluxo);
-    const deFora = st.doc.blocks.filter((b) => blocks[b.tipo] && blocks[b.tipo].foraDoFluxo);
+    const unipAtivo = st.doc.estilo?.id === 'tcc-unip';
+    const tipoPretextualAtivo = unipAtivo ? TIPO_BLOCO.PRETEXTUAIS_UNIP
+      : st.doc.estilo?.id === 'tg-ita' ? TIPO_BLOCO.PRETEXTUAIS_ITA : null;
+    const tiposPretextuais = new Set([TIPO_BLOCO.PRETEXTUAIS_ITA, TIPO_BLOCO.PRETEXTUAIS_UNIP]);
+    const todosPretextuais = st.doc.blocks.filter((b) => tiposPretextuais.has(b.tipo));
+    const pretextuais = tipoPretextualAtivo
+      ? todosPretextuais.filter((b) => b.tipo === tipoPretextualAtivo) : [];
+    const idsPretextuais = new Set(todosPretextuais.map((b) => b.id));
+    const todosDoFluxo = st.doc.blocks.filter((b) => blocks[b.tipo]
+      && !blocks[b.tipo].foraDoFluxo && !idsPretextuais.has(b.id));
+    const doFluxo = todosDoFluxo.filter((b) => !b.dados?._posTextual);
+    const posTextuais = todosDoFluxo.filter((b) => b.dados?._posTextual && !b.dados._posTextual.marcador);
+    const deFora = st.doc.blocks.filter((b) => blocks[b.tipo]
+      && blocks[b.tipo].foraDoFluxo && !idsPretextuais.has(b.id));
 
-    const porId = new Map(doFluxo.map((b) => [b.id, b]));
+    if (elPainelPretextuais) {
+      elPainelPretextuais.hidden = pretextuais.length === 0;
+      const paginasIniciais = contarPaginasPretextuais(paginas());
+      const titulo = elPainelPretextuais.querySelector('#titulo-painel-pretextuais');
+      if (titulo && paginasIniciais > 0) {
+        const perfil = unipAtivo ? 'TCC UNIP' : 'TG ITA';
+        titulo.textContent = `Pré-textuais · ${perfil} · páginas 01–${String(paginasIniciais).padStart(2, '0')}`;
+      }
+    }
+    if (elListaPretextuais) {
+      elListaPretextuais.innerHTML = '';
+      for (const b of pretextuais) {
+        const def = blocks[b.tipo];
+        const li = document.createElement('li');
+        li.dataset.id = b.id;
+        li.className = 'bloco-pretextual-fixo';
+        li.setAttribute('aria-selected', String(b.id === st.selecao));
+        li.innerHTML = '<span class="ord" aria-hidden="true">•</span>'
+          + `<span class="rot"><b>${esc(def.label)}</b> <span>${esc(def.resumo?.(b, ctx) || '')}</span></span>`
+          + '<span class="acoes"><button class="icone" data-act="del" title="Remover elementos pré-textuais" aria-label="Remover elementos pré-textuais">✕</button></span>';
+        elListaPretextuais.appendChild(li);
+      }
+    }
+
+    // Os blocos pós-textuais são desenhados em grupos próprios abaixo, mas
+    // usam o mesmo renderer de linha que os blocos do fluxo principal.
+    const porId = new Map(todosDoFluxo.map((b) => [b.id, b]));
     const grupos = agruparPorPagina(doFluxo.map((b) => b.id), idParaPaginas(paginas()));
     elLista.innerHTML = '';
     const frag = document.createDocumentFragment();
@@ -92,6 +131,47 @@ export function criarListasDeBlocos({
     for (const grupo of grupos) {
       const linhas = grupo.ids.map((id) => linhaDeBloco({ b: porId.get(id), ordem: ++ordem, ctx, citadas }));
       frag.appendChild(grupoDePagina(grupo.pagina, linhas));
+    }
+    if (unipAtivo && pretextuais.length) {
+      const estrutura = pretextuais[0];
+      const mapaPaginas = idParaPaginas(paginas());
+      const elementosPosTextuais = gerarPaginasPosTextuaisUnip({
+        id: estrutura.id, dados: estrutura.dados, blocos: st.doc.blocks, incluirDesativados: true,
+      });
+      for (const pos of elementosPosTextuais) {
+        const pertencentes = posTextuais.filter((b) => {
+          const destino = b.dados._posTextual;
+          return (destino.grupo || (destino.campo === 'conteudoApendice' ? '__apendice-unip' : '__anexo-unip')) === pos.grupo;
+        });
+        const paginasDaSecao = new Map();
+        for (const pagina of paginas() || []) {
+          let pertence = pagina.capituloId === pos.id;
+          for (const coluna of [pagina.nota, pagina.texto]) {
+            for (const item of coluna?.itens || []) {
+              const id = item?.f?.base?.id ?? item?.f?.id;
+              const bloco = id ? st.blocoPorId(id) : null;
+              if (bloco?.dados?._posTextual?.grupo === pos.grupo || id === pos.id) pertence = true;
+            }
+          }
+          if (pertence) paginasDaSecao.set(pagina.numero, true);
+        }
+        const paginasDosBlocos = [...new Set(pertencentes
+          .map((b) => mapaPaginas.get(b.id)).filter(Number.isFinite))];
+        for (const pagina of paginasDosBlocos) paginasDaSecao.set(pagina, true);
+        if (!paginasDaSecao.size) paginasDaSecao.set(null, true);
+        const marker = pos.tituloDireto ? null : st.blocoPorId(pos.blocoId);
+        const ativo = pos.tipoElemento === 'apendice' ? estrutura.dados.temApendice : estrutura.dados.temAnexo;
+        const label = `${pos.titulo}${ativo ? '' : ' · desativado'}`;
+        for (const pagina of paginasDaSecao.keys()) {
+          const ids = pertencentes.filter((b) => pagina === null || mapaPaginas.get(b.id) === pagina).map((b) => b.id);
+          const linhas = ids.map((id) => linhaDeBloco({ b: porId.get(id), ordem: ++ordem, ctx, citadas }));
+          frag.appendChild(grupoDePagina(pagina, linhas, {
+            posTextual: { id: estrutura.id, campo: pos.campo, grupo: pos.grupo, letra: pos.letra,
+              tipoElemento: pos.tipoElemento, marcadorId: marker?.id },
+            titulo: `${label}${pagina ? ` · página ${String(pagina).padStart(2, '0')}` : ''}`,
+          }));
+        }
+      }
     }
     elLista.appendChild(frag);
     ligarArrastoDasListas();
@@ -102,20 +182,43 @@ export function criarListasDeBlocos({
     elListaRefs.appendChild(fragRefs);
   }
 
+  /** Conta as folhas iniciais do documento, inclusive versos em branco UNIP. */
+  function contarPaginasPretextuais(listaPaginas) {
+    if (!Array.isArray(listaPaginas)) return 0;
+    let total = 0;
+    for (const pagina of listaPaginas) {
+      if (pagina.paginaEspecial && !pagina.paginaEspecial.id?.startsWith('__')) total += 1;
+      else if (pagina.paginaEmBrancoUnip) total += 1;
+      else break;
+    }
+    return total;
+  }
+
   /**
    * Um grupo da lista do fluxo: o cabeçalho da página e a lista dos blocos que
    * começam nela. Sem página conhecida (paginação falhou), sai sem cabeçalho.
    */
-  function grupoDePagina(pagina, linhas) {
+  function grupoDePagina(pagina, linhas, { posTextual = null, titulo = null } = {}) {
     const li = document.createElement('li');
     li.className = 'pagina-grupo';
+    if (posTextual) {
+      li.classList.add('pagina-grupo-pos-textual');
+      li.dataset.posTextualId = posTextual.id;
+      li.dataset.posTextualCampo = posTextual.campo;
+      li.dataset.posTextualGrupo = posTextual.grupo;
+      li.dataset.posTextualLetra = posTextual.letra;
+      li.dataset.posTextualTipo = posTextual.tipoElemento;
+      if (posTextual.marcadorId) li.dataset.posTextualMarcador = posTextual.marcadorId;
+    }
     if (linhas.some((linha) => linha.dataset.id === st.selecao)) li.classList.add('pagina-atual');
-    if (pagina !== null) {
+    if (pagina !== null || posTextual?.marcadorId) {
       li.dataset.pagina = String(pagina);
-      const nome = `Página ${String(pagina).padStart(2, '0')}`;
-      li.innerHTML = '<button type="button" class="pagina-cabecalho" title="Ir para esta página">'
-        + `<span class="pagina-titulo">${nome}</span><span class="pagina-seta" aria-hidden="true">›</span>`
+      const nome = titulo || `Página ${String(pagina).padStart(2, '0')}`;
+      li.innerHTML = `<button type="button" class="pagina-cabecalho" title="${posTextual?.marcadorId ? 'Selecionar elemento pós-textual' : 'Ir para esta página'}">`
+        + `<span class="pagina-titulo">${esc(nome)}</span><span class="pagina-seta" aria-hidden="true">›</span>`
         + '</button>';
+    } else if (titulo) {
+      li.innerHTML = `<div class="pagina-cabecalho pagina-cabecalho-pos-textual"><span class="pagina-titulo">${esc(titulo)}</span></div>`;
     }
     const ol = document.createElement('ol');
     ol.className = 'pagina-blocos';
@@ -215,7 +318,11 @@ export function criarListasDeBlocos({
     if (arrastouRecentemente) return;
     const cabecalho = e.target.closest('.pagina-cabecalho');
     if (cabecalho) {
-      irParaPagina(Number(cabecalho.closest('.pagina-grupo').dataset.pagina));
+      const grupo = cabecalho.closest('.pagina-grupo');
+      if (grupo.dataset.posTextualMarcador) {
+        selecionarCelula(grupo.dataset.posTextualMarcador, null, null);
+        redesenhar({ inspetor: true });
+      } else if (Number.isFinite(Number(grupo.dataset.pagina))) irParaPagina(Number(grupo.dataset.pagina));
       return;
     }
     // Célula da prancha: tem tratamento próprio (o painel abre NA célula).
@@ -282,6 +389,7 @@ export function criarListasDeBlocos({
 
   // As duas listas (fluxo e referências) respondem igual.
   elLista.addEventListener('click', aoClicar);
+  elListaPretextuais?.addEventListener('click', aoClicar);
   elListaRefs.addEventListener('click', aoClicar);
 
   /** Destaca o grupo da página onde o bloco vai cair (ou nenhum, com `null`). */
@@ -299,7 +407,10 @@ export function criarListasDeBlocos({
    * ids que o plano lhe deu — no DOM ela ainda é uma linha até o commit.
    */
   function ordemDaArvore(novosPorLinha) {
-    const ids = [];
+    // Elementos pré-textuais ficam fora da sequência reordenável de conteúdo.
+    const ids = st.doc.blocks
+      .filter((b) => [TIPO_BLOCO.PRETEXTUAIS_ITA, TIPO_BLOCO.PRETEXTUAIS_UNIP].includes(b.tipo))
+      .map((b) => b.id);
     for (const li of elLista.querySelectorAll('li[data-id], li[data-linha]')) {
       if (li.closest('.prancha-filhos')) continue;
       if (li.dataset.linha) ids.push(...(novosPorLinha.get(li.dataset.linha) || []));
@@ -483,8 +594,24 @@ export function criarListasDeBlocos({
 
     // 3) A ordem do livro são os DOIS grupos: o fluxo na ordem da lista, e as
     //    referências depois (elas não caem no meio do texto).
+    const blocksOrdenados = reordenarLocal(blocos, ordemDaArvore(novosPorLinha));
+    for (const grupo of elLista.querySelectorAll('.pagina-grupo[data-pos-textual-campo]')) {
+      for (const li of grupo.querySelector(':scope > .pagina-blocos')?.children || []) {
+        const bloco = blocksOrdenados.find((b) => b.id === li.dataset.id);
+        if (bloco) bloco.dados._posTextual = { id: grupo.dataset.posTextualId, campo: grupo.dataset.posTextualCampo,
+          grupo: grupo.dataset.posTextualGrupo, letra: grupo.dataset.posTextualLetra, tipoElemento: grupo.dataset.posTextualTipo };
+      }
+    }
+    const posTextualIds = new Set([...elLista.querySelectorAll('.pagina-grupo[data-pos-textual-campo] > .pagina-blocos > li[data-id]')]
+      .map((li) => li.dataset.id));
+    for (const grupo of elLista.querySelectorAll('.pagina-grupo:not([data-pos-textual-campo])')) {
+      for (const li of grupo.querySelector(':scope > .pagina-blocos')?.children || []) {
+        const bloco = blocksOrdenados.find((b) => b.id === li.dataset.id);
+        if (bloco && !posTextualIds.has(bloco.id)) delete bloco.dados._posTextual;
+      }
+    }
     return {
-      blocks: reordenarLocal(blocos, ordemDaArvore(novosPorLinha)),
+      blocks: blocksOrdenados,
       celula: celula.valor,
       selecao,
       seguir: idSeguido(arrastado, novosPorLinha),

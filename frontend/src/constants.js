@@ -47,6 +47,7 @@ export const TIPO_BLOCO = {
   REFERENCIA: 'referencia',
   PRANCHA: 'prancha',
   PRETEXTUAIS_ITA: 'pretextuais-ita',
+  PRETEXTUAIS_UNIP: 'pretextuais-unip',
 };
 
 // ---------------------------------------------------------------------------

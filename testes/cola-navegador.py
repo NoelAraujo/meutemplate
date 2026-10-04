@@ -237,7 +237,7 @@ def preparar_pagina(app_dist: Path | None = None) -> None:
         (DIR_PAGINA / 'app.html').symlink_to(app_dist / 'index.html')
         (DIR_PAGINA / 'assets').symlink_to(app_dist / 'assets')
     else:
-        (DIR_PAGINA / 'app.html').symlink_to(FRONTEND / 'index.html')
+        (DIR_PAGINA / 'app.html').symlink_to(FRONTEND / 'editor.html')
     (DIR_PAGINA / 'index.html').write_text(
         PAGINA_HTML.replace('__PROBE__', PROBE_JS), encoding='utf-8')
     SERVIDOR_SCRIPT.parent.mkdir(parents=True, exist_ok=True)

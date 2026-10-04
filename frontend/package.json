@@ -1,0 +1,21 @@
+{
+  "name": "artbook-frontend",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node dev-com-colaboracao.mjs dev",
+    "build": "vite build",
+    "lint": "eslint .",
+    "test": "python3 ../testes/reconstrucao-svelte/testes-isolados.py",
+    "test:collab": "npm run build && python3 ../testes/cola-navegador.py --somente-editor --svelte-dist dist",
+    "preview": "node dev-com-colaboracao.mjs preview"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.1",
+    "eslint": "^10.12.0",
+    "eslint-plugin-svelte": "^3.23.0",
+    "svelte": "^5.0.0",
+    "vite": "^8.3.2"
+  }
+}

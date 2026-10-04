@@ -1,0 +1,348 @@
+<!doctype html>
+<!-- filepath: web/index.html
+     Editor de blocos do artbook.cls. A folha desenhada no centro é uma
+     reprodução do .cls (ver artbook.css); a bancada em volta é do editor.
+
+     Pasta local: `.overleaf/sync-ignore` e `overleaf-workshop.ignore-patterns`
+     filtram web/, então nada daqui sobe para o Overleaf.
+
+     Abra sempre com `./web/scripts/abrir.sh`: ele sobe web/backend/serve.py, que manda
+     Cache-Control: no-store. As fontes do livro são versionadas em frontend/fonts/
+     (ver o README de lá), então a página não depende do servidor para
+     desenhá-las — e funciona publicada como site estático. -->
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>artbook · editor</title>
+  <link rel="icon" href="data:,">
+  <!-- ordem importa: artbook.css define as variáveis de medida que ui.css usa -->
+  <link rel="stylesheet" href="css/artbook.css">
+  <link rel="stylesheet" href="css/ui.css">
+  <link rel="stylesheet" href="css/inspetor.css">
+  <!-- MathLive vendorizado (MIT): fontes e regras do desenho estático das
+       equações. O editor interativo vem do .mjs, importado por matematica.js. -->
+  <link rel="stylesheet" href="vendor/mathlive/mathlive-static.css">
+</head>
+<body>
+  <header class="barra">
+    <div class="barra-marca">
+      <h1>artbook <small>· editor</small></h1>
+      <span id="status" class="status status-carregando" role="status" aria-live="polite" title="Carregando módulos…">carregando</span>
+    </div>
+    <nav class="barra-menus" aria-label="Ações do editor">
+      <div class="barra-menu">
+        <button id="abrir-menu-exportar" class="barra-menu-trigger" type="button"
+                aria-haspopup="menu" aria-expanded="false" aria-controls="menu-exportar">Arquivo <span aria-hidden="true">▾</span></button>
+        <div id="menu-exportar" class="barra-popover" role="menu" aria-label="Arquivo" hidden>
+          <button id="abrir-projetos" type="button" role="menuitem">Abrir projetos… <span>Ctrl+O</span></button>
+          <div class="barra-menu-separador" role="separator"></div>
+          <p class="barra-menu-titulo" role="presentation">Exportação</p>
+          <button id="exportar-latex" type="button" role="menuitem" title="Pacote compilável com classe, fontes e imagens">Pacote LaTeX <span>.zip</span></button>
+          <button id="tex" type="button" role="menuitem" title="Baixa o .tex dos blocos atuais">Código LaTeX <span>.tex</span></button>
+          <button id="bib" type="button" role="menuitem" title="Baixa o referencias.bib das entradas de Referência">Bibliografia <span>.bib</span></button>
+          <div class="barra-menu-separador" role="separator"></div>
+          <button id="imprimir" type="button" role="menuitem" title="Imprimir as folhas ou salvar em PDF">Imprimir / PDF <span>Ctrl+P</span></button>
+        </div>
+      </div>
+      <div class="barra-menu">
+        <button id="abrir-menu-documento" class="barra-menu-trigger" type="button"
+                aria-haspopup="menu" aria-expanded="false" aria-controls="menu-documento">Documento <span aria-hidden="true">▾</span></button>
+        <div id="menu-documento" class="barra-popover" role="menu" aria-label="Documento" hidden>
+          <p class="barra-menu-titulo" role="presentation">Formato da página</p>
+          <button type="button" role="menuitemradio" data-perfil="artbook" aria-checked="true"><span>Artbook</span><span>Livro editorial</span></button>
+          <button type="button" role="menuitemradio" data-perfil="tg-ita" aria-checked="false"><span>TG ITA</span><span>Acadêmico · A4</span></button>
+          <button type="button" role="menuitemradio" data-perfil="tcc-unip" aria-checked="false"><span>TCC UNIP</span><span>Acadêmico · A4</span></button>
+          <div class="barra-menu-separador" role="separator"></div>
+          <button id="literal" type="button" role="menuitemcheckbox" aria-checked="false" aria-pressed="false"
+                  title="Preserva espaços e quebras de linha exatas">
+            <span>Texto literal</span><span class="barra-menu-valor" id="valor-literal">Parágrafos LaTeX</span>
+          </button>
+          <div class="barra-menu-separador" role="separator"></div>
+          <button id="exemplo" type="button" role="menuitem" title="Carrega um documento TG ITA sobre palmeiras">Carregar exemplo TG ITA</button>
+          <button id="limpar" class="barra-menu-perigo" type="button" role="menuitem" title="Esvazia o documento">Limpar documento</button>
+        </div>
+      </div>
+      <div class="barra-menu">
+        <button id="abrir-menu-exibicao" class="barra-menu-trigger" type="button"
+                aria-haspopup="menu" aria-expanded="false" aria-controls="menu-exibicao">Exibição <span aria-hidden="true">▾</span></button>
+        <div id="menu-exibicao" class="barra-popover" role="menu" aria-label="Exibição" hidden>
+          <p class="barra-menu-titulo" role="presentation">Encaixe · <span id="zoom-modo">Largura</span></p>
+          <button id="zoom-largura" type="button" role="menuitemradio" aria-checked="true" aria-pressed="true"
+                  title="Encaixar a folha ou a abertura de revista na largura disponível">
+            <span>Encaixar na largura</span><span class="barra-menu-valor" id="valor-zoom-largura">ativo</span>
+          </button>
+          <button id="zoom-pagina" type="button" role="menuitemradio" aria-checked="false" aria-pressed="false"
+                  title="Uma página inteira de cada vez">
+            <span>Página inteira</span><span class="barra-menu-valor" id="valor-zoom-pagina">—</span>
+          </button>
+          <div class="barra-menu-separador" role="separator"></div>
+          <p class="barra-menu-titulo" role="presentation">Bancada</p>
+          <button id="tema" type="button" role="menuitemcheckbox" aria-checked="false" aria-pressed="false">
+            <span>Tema escuro</span><span class="barra-menu-valor" id="valor-tema">Editorial claro</span>
+          </button>
+          <button id="revista" type="button" role="menuitemcheckbox" aria-checked="false" aria-pressed="false"
+                  title="Espelha as colunas nas páginas pares">
+            <span>Páginas lado a lado</span><span class="barra-menu-valor" id="valor-revista">Desligado</span>
+          </button>
+          <button id="empilhar-pretextuais" type="button" role="menuitemcheckbox" aria-checked="false" aria-pressed="false"
+                  title="Mantém a capa e a abertura do primeiro capítulo em foco">
+            <span>Empilhar pré-textuais</span><span class="barra-menu-valor" id="valor-empilhar-pretextuais">Desligado</span>
+          </button>
+        </div>
+      </div>
+      <div class="barra-menu">
+        <button id="abrir-menu-colaboracao" class="barra-menu-trigger" type="button"
+                aria-haspopup="menu" aria-expanded="false" aria-controls="menu-colaboracao">Colaboração <span id="colaboracao-indicador" class="barra-menu-presenca" aria-hidden="true" hidden></span><span aria-hidden="true">▾</span></button>
+        <div id="menu-colaboracao" class="barra-popover" role="menu" aria-label="Colaboração" hidden>
+          <p class="barra-menu-titulo" role="presentation">Edição em equipe</p>
+          <span id="status-colaboracao" class="status-colaboracao" role="status" aria-live="polite" hidden></span>
+          <button id="colaborar" type="button" role="menuitem" title="Criar uma sala ou copiar o convite">Criar sala de colaboração</button>
+          <button id="adicionar-figura-colaborativa" type="button" role="menuitem" title="Compartilhar uma figura com os participantes da sala" hidden disabled>Compartilhar figura</button>
+          <button id="sair-colaboracao" type="button" role="menuitem" title="Sair da sala e voltar ao modo local" hidden>Sair da sala</button>
+        </div>
+      </div>
+    </nav>
+    <span class="espaco"></span>
+    <div class="grupo barra-projeto">
+      <button id="projeto-chip" class="projeto-chip" type="button"
+              title="Projetos: abrir, criar, renomear (Ctrl+O)" aria-haspopup="dialog">
+        <span class="projeto-chip-nome" id="projeto-nome">sem projeto</span>
+        <span class="projeto-chip-estado" id="status-salvamento" data-estado="sem-projeto">não salvo</span>
+        <span class="projeto-chip-revisao" id="projeto-revisao" hidden></span>
+        <span class="projeto-chip-seta" aria-hidden="true">▾</span>
+      </button>
+    </div>
+    <button id="salvar-projeto" class="principal" type="button" title="Salvar (Ctrl+S)">Salvar</button>
+    <!-- O seletor é a ponte com a ativação de perfis; os controles visíveis são
+         as opções do menu Documento. -->
+    <select id="estilo-documento" aria-label="Formatação do documento" hidden>
+      <option value="artbook">Artbook</option>
+      <option value="tg-ita">TG ITA</option>
+      <option value="tcc-unip">TCC UNIP</option>
+    </select>
+    <input id="arquivo-figura-colaborativa" type="file" accept="image/*" hidden>
+  </header>
+
+  <!-- Banner de erro: sem ele, "módulo ES falhou" e "tudo funcionando" ficam
+       idênticos (a paleta vazia parece só uma paleta vazia). -->
+  <div id="erro-modulo" class="erro-modulo" hidden>
+    <span><strong>Erro no JavaScript.</strong> Veja o console (F12).</span>
+    <button id="erro-fechar" type="button" title="Fechar">✕</button>
+  </div>
+
+  <main class="app">
+    <aside class="painel painel-esq">
+      <div class="painel-esq-topo">
+        <button id="recolher-painel-esq" class="recolher-painel recolher-painel-esq" type="button"
+                aria-expanded="true" aria-controls="paleta lista-blocos"
+                aria-label="Recolher painel de estrutura e inserção"
+                title="Recolher o painel de estrutura e inserção">
+          <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+            <path d="m10 3.5-4.5 4.5 4.5 4.5" fill="none" stroke="currentColor"
+                  stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
+      <h2>Adicionar bloco</h2>
+      <!-- Preenchido pelo app.js em grupos de categoria (ver paletaPorCategoria) -->
+      <div id="paleta"></div>
+
+      <section id="painel-pretextuais" class="painel-pretextuais" hidden>
+        <h2 id="titulo-painel-pretextuais">Pré-textuais</h2>
+        <ol id="lista-pretextuais" class="lista-blocos lista-pretextuais" aria-label="Estrutura pré-textual"></ol>
+      </section>
+
+      <h2>Blocos <span id="contagem" style="font-weight:400"></span></h2>
+      <ol id="lista-blocos" class="lista-blocos"></ol>
+
+      <!-- A página de Referências só existe quando alguém é citado. Esta
+           caixinha diz isso em voz alta e dá a saída do \nocite{*}. -->
+      <div id="painel-referencias" class="refs" hidden>
+        <h2>Referências</h2>
+        <p id="refs-resumo" class="dica"></p>
+        <!-- As referências não são blocos do fluxo do livro: moram na própria
+             seção, separadas dos parágrafos e figuras. -->
+        <ol id="lista-referencias" class="lista-blocos"></ol>
+        <label class="refs-opcao">
+          <input type="checkbox" id="refs-todas">
+          listar todas (mesmo sem citar)
+        </label>
+      </div>
+      <div class="trilho trilho-esq">
+        <button id="abrir-painel-esq" class="abrir-painel" type="button"
+                aria-expanded="false" aria-controls="paleta lista-blocos"
+                aria-label="Abrir painel de estrutura e inserção"
+                title="Abrir o painel de estrutura e inserção">›</button>
+        <div class="rotulo-vertical">Estrutura · Inserir</div>
+      </div>
+    </aside>
+
+    <section class="area">
+      <p id="vazio" class="vazio-folha">A folha está em branco. Use <strong>Adicionar bloco</strong> na esquerda
+        ou escolha <strong>Documento → Carregar exemplo TG ITA</strong> para ver um trabalho sobre palmeiras.</p>
+      <div class="lupa">
+        <div class="paginas" id="paginas"></div>
+      </div>
+    </section>
+
+    <aside class="painel painel-dir">
+      <h2 class="painel-dir-titulo">
+        <button id="recolher-painel" class="recolher-painel" type="button"
+                aria-expanded="true" aria-controls="inspetor"
+                aria-label="Recolher painel de edição"
+                title="Recolher o painel (a folha ganha a largura)">
+          <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+            <path d="m6 3.5 4.5 4.5L6 12.5" fill="none" stroke="currentColor"
+                  stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <span>Editar bloco</span>
+      </h2>
+      <!-- Recolhido, o painel vira este trilho. Ele fica DENTRO do painel para
+           o `#inspetor` não mudar de lugar no DOM; quem mostra um ou outro é o
+           `data-painel` do <html> (ver ui.css). O rótulo do bloco é preenchido
+           pelo bancada.js a partir da lista da esquerda. -->
+      <div class="trilho" id="trilho">
+        <button id="abrir-painel" class="abrir-painel" type="button"
+                aria-expanded="true" aria-controls="inspetor"
+                title="Abrir o painel de propriedades">‹</button>
+        <div class="marca-bloco" id="trilho-marca"></div>
+        <div class="rotulo-vertical" id="trilho-rotulo"></div>
+      </div>
+      <div id="inspetor"></div>
+    </aside>
+  </main>
+
+  <!-- Barra de formato que aparece sobre a seleção (formatar.js). Fica fora do
+       papel: a folha é medida e redesenhada pelo paginador. -->
+  <div id="fmt-barra" class="fmt-barra" hidden role="toolbar" aria-label="Formato do texto">
+    <button type="button" data-fmt="bold"      title="Negrito (Ctrl+B)"><b>N</b></button>
+    <button type="button" data-fmt="italic"    title="Itálico (Ctrl+I)"><i>I</i></button>
+    <button type="button" data-fmt="underline" title="Sublinhado (Ctrl+U)"><u>S</u></button>
+    <button type="button" data-fmt="strike"    title="Riscado"><s>R</s></button>
+    <span class="fmt-sep" aria-hidden="true"></span>
+    <button type="button" data-fmt="keyterm"   title="Termo-chave (negrito sublinhado)">==</button>
+    <button type="button" data-fmt="code"      title="Código no meio do texto">&lt;/&gt;</button>
+  </div>
+
+  <!-- Editor de equação (MathLive). Painel flutuante, fora do papel: o
+       `<math-field>` é um componente interativo e não pode morar na folha, que
+       é medida e redesenhada pelo paginador. -->
+  <div id="mat-painel" class="mat-painel" hidden>
+    <div class="mat-topo">
+      <span class="mat-rotulo">Equação</span>
+      <button id="mat-teclado" type="button" title="Mostrar o teclado de símbolos">teclado</button>
+      <button id="mat-limpar" type="button" title="Esvaziar o campo para escrever outra">limpar</button>
+      <button id="mat-remover" type="button" title="Apagar esta equação">remover</button>
+      <button id="mat-cancelar" type="button" title="Descartar (Esc)">cancelar</button>
+      <button id="mat-concluir" class="principal" type="button" title="Gravar e voltar para a folha">concluir</button>
+    </div>
+    <math-field id="mat-campo" class="mat-campo"></math-field>
+    <!-- Figura da equação (Plotly). Só aparece para o BLOCO Equação — uma
+         equação no meio do texto não ganha a opção. Preenchido por
+         matematica.js com ui/figura-controles.mjs (o MESMO controle do painel
+         direito). -->
+    <div id="mat-figura" class="mat-figura" hidden></div>
+    <div class="mat-dica">Digite LaTeX (<code>\beta</code>, <code>\frac{1}{2}</code>) ou
+      use a barra do teclado. <code>Esc</code> conclui. Para trocar tudo, use
+      <b>limpar</b> antes de digitar. No texto: <code>$x=3$</code> na linha,
+      <code>$$x=3$$</code> em linha própria.</div>
+  </div>
+
+  <!-- O medidor do paginador: fica fora da tela, nunca é escalado. -->
+  <div id="medidor"></div>
+
+  <!-- Janela de projetos: a única porta de entrada para os arquivos. Cada
+       projeto é uma pasta em web/projetos/ com um projeto.ndjson dentro. -->
+  <div id="modal-projetos" class="modal" hidden>
+    <div class="modal-conteudo modal-grande" role="dialog" aria-modal="true" aria-labelledby="projetos-titulo">
+      <div class="modal-topo">
+        <div>
+          <h2 id="projetos-titulo">Projetos</h2>
+          <p class="modal-sub">Pasta: <code id="projetos-pasta">projetos/</code></p>
+        </div>
+        <button id="projetos-fechar" class="modal-x" type="button" title="Fechar (Esc)" aria-label="Fechar">✕</button>
+      </div>
+      <p id="projetos-aviso" class="modal-aviso" hidden></p>
+      <div class="projetos-acoes">
+        <button id="projetos-novo" class="principal" type="button">+ novo projeto</button>
+        <button id="projetos-salvar-como" type="button" title="Ctrl+Shift+S">salvar documento atual como…</button>
+        <span class="espaco"></span>
+        <input type="search" id="busca-projetos" placeholder="Buscar…" autocomplete="off" aria-label="Buscar projetos">
+        <div class="segmentado" role="group" aria-label="Ordenar">
+          <button type="button" class="filtro-botao ativo" data-ordenar="data">recentes</button>
+          <button type="button" class="filtro-botao" data-ordenar="nome">A–Z</button>
+        </div>
+      </div>
+      <div id="lista-projetos" class="lista-projetos-cards" role="list"></div>
+      <div id="projetos-orfas-container" class="projetos-orfas-container" hidden>
+        <span id="projetos-orfas-info"></span>
+        <button id="projetos-orfas-limpar" type="button" class="botao-limpar-orfas">limpar imagens órfãs</button>
+      </div>
+      <p class="modal-dica">Clique num projeto para abrir. As alterações são salvas sozinhas enquanto você edita.</p>
+    </div>
+  </div>
+
+  <!-- Pede um nome: novo projeto, salvar como e renomear usam a mesma janela.
+       O erro aparece aqui dentro, sem abrir outra janela por cima. -->
+  <div id="modal-nome" class="modal" hidden>
+    <form class="modal-conteudo" id="form-nome" role="dialog" aria-modal="true" aria-labelledby="nome-titulo" novalidate>
+      <h2 id="nome-titulo">Novo projeto</h2>
+      <label for="nome-campo">Nome</label>
+      <input type="text" id="nome-campo" maxlength="50" autocomplete="off" spellcheck="false" placeholder="ex.: aula-02">
+      <p class="nome-previa" id="nome-previa"></p>
+      <label class="nome-opcao" id="nome-opcao" hidden>
+        <input type="checkbox" id="nome-copiar"> levar os blocos do documento atual
+      </label>
+      <p class="nome-erro" id="nome-erro" role="alert" hidden></p>
+      <div class="modal-botoes">
+        <button id="nome-cancelar" type="button">cancelar</button>
+        <button id="nome-confirmar" class="principal" type="submit">criar</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Confirmação genérica (excluir, descartar, conflito, erro). Os botões são
+       montados pelo src/ui/persistencia.mjs conforme a pergunta. -->
+  <div id="modal-confirmar" class="modal" hidden>
+    <div class="modal-conteudo" role="alertdialog" aria-modal="true" aria-labelledby="confirmar-titulo" aria-describedby="confirmar-texto">
+      <h2 id="confirmar-titulo"></h2>
+      <p id="confirmar-texto"></p>
+      <div class="modal-botoes" id="confirmar-botoes"></div>
+    </div>
+  </div>
+
+  <div id="aviso-rapido" class="aviso-rapido" role="status" aria-live="polite" hidden></div>
+
+  <!-- O navegador de páginas incorpora estes controles no seu card. Os IDs
+       preservam os handlers de zoom do app e o indicador de porcentagem. -->
+  <div id="controles-zoom" class="nav-paginas-zoom" role="group" aria-label="Zoom da folha" hidden>
+    <hr class="nav-paginas-sep" aria-hidden="true">
+    <button id="zoom-mais" class="nav-paginas-btn" type="button" title="Aumentar zoom" aria-label="Aumentar zoom">+</button>
+    <span id="zoom-val" aria-live="polite">100%</span>
+    <button id="zoom-menos" class="nav-paginas-btn" type="button" title="Diminuir zoom" aria-label="Diminuir zoom">−</button>
+  </div>
+
+  <!-- A bancada (tema e painel) é independente do documento: um módulo só
+       para ela, carregado ao lado do app.js. -->
+  <script type="module" src="src/bancada.js"></script>
+  <script type="module" src="src/app.js"></script>
+  <script type="module" src="src/ui/menus-barra.mjs"></script>
+  <!-- Navegador flutuante de páginas (Frente 5 do checklist). Auto-monta: usa
+       MutationObserver em #paginas para se re-apertar a cada redesenho do app,
+       então não exige acoplamento direto com src/app.js. -->
+  <script type="module" src="src/ui/navegador-paginas.mjs"></script>
+  <!-- Figuras Plotly das equações. Mesmo padrão do navegador de páginas: a
+       folha é reconstruída a cada redesenho, e este satélite redesenha (ou
+       MOVE, para não perder o zoom do usuário) os gráficos depois. O motor do
+       nuwell só é carregado quando a folha tiver alguma figura. -->
+  <script type="module" src="src/ui/figura-plot.mjs"></script>
+  <!-- Painel esquerdo dinâmico (Frente 3 do checklist): abas Estrutura/Inserir,
+       badge de página e gaveta de referências. Satélite igual ao navegador. -->
+  <script type="module" src="src/ui/painel-tabs.mjs"></script>
+  <script type="module" src="src/ui/empilhar-pretextuais.mjs"></script>
+  <script type="module" src="src/ui/tooltip-campos.mjs"></script>
+  <script type="module" src="src/ui/comodidades-campos.mjs"></script>
+</body>
+</html>

@@ -9,7 +9,12 @@ export const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => (
 
 /** data-* que liga o pedaço desenhado ao bloco (realce e seleção). */
 export function attr(b, def) {
-  return ` data-id="${b.id}" data-nome="${esc(def.label)}"`;
+  const posTextual = b.dados?._posTextual;
+  return ` data-id="${b.id}" data-nome="${esc(def.label)}"`
+    + (posTextual ? ` data-pos-textual-bloco="${esc(posTextual.id)}" data-pos-textual-campo="${esc(posTextual.campo)}"`
+      + (posTextual.grupo ? ` data-pos-textual-grupo="${esc(posTextual.grupo)}"` : '')
+      + (posTextual.letra ? ` data-pos-textual-letra="${esc(posTextual.letra)}"` : '')
+      + (posTextual.tipoElemento ? ` data-pos-textual-tipo="${esc(posTextual.tipoElemento)}"` : '') : '');
 }
 
 /**

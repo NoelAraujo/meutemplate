@@ -28,6 +28,7 @@ import { chavesCitadas, desambiguar, entradaABNT, chaveDeOrdem } from './bibliog
 import { CLASSE_CSS, COLUNA, MEDICAO, TIPO_BLOCO } from './constants.js';
 import { normalizarFigura } from './math/figuras.js';
 import { atualizarPaginasReferenciadas, gerarPaginasPosTextuaisIta, paginaFolhaRegistroIta } from './perfis/pretextuais-ita.mjs';
+import { gerarPaginasPosTextuaisUnip } from './perfis/pretextuais-unip.mjs';
 import { ESPACOS_ACADEMICO } from './perfis/espacos-academico.mjs';
 import { linhasComFigura } from './blocks/prancha.mjs';
 import { letraDaSubfigura } from './perfis/figura-composta-ita.mjs';
@@ -356,7 +357,9 @@ function numerarBlocos(doc) {
   // tabelas e equações em cada capítulo, como o exemplo 4.1 do modelo.
   const contagem = { capitulo: 0, secao: 0, subsecao: 0, subsubsecao: 0, figura: 0, programa: 0, equacao: 0, tabela: 0 };
   const tgIta = doc.estilo?.id === 'tg-ita';
+  const tccUnip = doc.estilo?.id === 'tcc-unip';
   const contagemPorCapitulo = { figura: 0, equacao: 0, tabela: 0 };
+  const contagensPosTextuais = new Map();
 
   /** Etiqueta escrita pelo usuário -> o que o `\ref{}` resolve. */
   const registrarRotulo = (etiqueta, tipo, nome, numero, id) => {
@@ -389,6 +392,30 @@ function numerarBlocos(doc) {
     contagemPorCapitulo[tipo] += 1;
     return `${prefixoAtual()}.${contagemPorCapitulo[tipo]}`;
   };
+  const numeroDeSecaoPosTextual = (b, nivel) => {
+    const pos = b.dados?._posTextual;
+    if (!pos) return null;
+    const campo = pos.campo === 'conteudoAnexo' ? 'anexo' : 'apendice';
+    const letra = String(pos.letra || 'A').toLocaleUpperCase('pt-BR');
+    const chave = `${campo}:${letra}`;
+    const contagemPos = contagensPosTextuais.get(chave)
+      || { secao: 0, subsecao: 0, subsubsecao: 0 };
+    if (nivel === 'secao') {
+      contagemPos.secao += 1;
+      contagemPos.subsecao = 0;
+      contagemPos.subsubsecao = 0;
+    } else if (nivel === 'subsecao') {
+      contagemPos.subsecao += 1;
+      contagemPos.subsubsecao = 0;
+    } else {
+      contagemPos.subsubsecao += 1;
+    }
+    contagensPosTextuais.set(chave, contagemPos);
+    const prefixoPos = `${letra}.${contagemPos.secao}`;
+    if (nivel === 'secao') return prefixoPos;
+    if (nivel === 'subsecao') return `${prefixoPos}.${contagemPos.subsecao}`;
+    return `${prefixoPos}.${contagemPos.subsecao}.${contagemPos.subsubsecao}`;
+  };
 
   /**
    * Como cada tipo NUMERADO se conta. Tipo fora desta tabela não é numerado —
@@ -411,17 +438,23 @@ function numerarBlocos(doc) {
       numeros.set(b.id, b.dados.numero || String(contagem.capitulo));
     },
     secao(b) {
+      const pos = numeroDeSecaoPosTextual(b, 'secao');
+      if (pos) { numeros.set(b.id, pos); return; }
       contagem.secao += 1;
       contagem.subsecao = 0;
       contagem.subsubsecao = 0;
       numeros.set(b.id, `${prefixoAtual()}.${contagem.secao}`);
     },
     subsecao(b) {
+      const pos = numeroDeSecaoPosTextual(b, 'subsecao');
+      if (pos) { numeros.set(b.id, pos); return; }
       contagem.subsecao += 1;
       contagem.subsubsecao = 0;
       numeros.set(b.id, `${prefixoAtual()}.${contagem.secao}.${contagem.subsecao}`);
     },
     subsubsecao(b) {
+      const pos = numeroDeSecaoPosTextual(b, 'subsubsecao');
+      if (pos) { numeros.set(b.id, pos); return; }
       contagem.subsubsecao += 1;
       numeros.set(b.id, `${prefixoAtual()}.${contagem.secao}.${contagem.subsecao}.${contagem.subsubsecao}`);
     },
@@ -494,7 +527,10 @@ function numerarBlocos(doc) {
     },
   };
 
-  for (const b of doc.blocks) numeradores[b.tipo]?.(b);
+  for (const b of doc.blocks) {
+    if (tccUnip && b.dados?._posTextual?.marcador) continue;
+    numeradores[b.tipo]?.(b);
+  }
   return { numeros, rotulos };
 }
 
@@ -528,8 +564,21 @@ function montarCitacoes(doc) {
  */
 function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas, citacoes, rotulos, composicao }) {
   const capitulos = [];
+  const tccUnip = doc.estilo?.id === 'tcc-unip';
+  const fatiasPretextuaisUnip = [];
+  const blocosPosTextuais = new Map();
   let atual = { cabecalho: null, nota: [], texto: [] };
   for (const b of doc.blocks) {
+    if (tccUnip && b.dados?._posTextual) {
+      const destino = b.dados._posTextual;
+      if (!destino.marcador) {
+        const grupo = destino.grupo || (destino.campo === 'conteudoApendice' ? '__apendice-unip' : '__anexo-unip');
+        const lista = blocosPosTextuais.get(grupo) || [];
+        lista.push(b);
+        blocosPosTextuais.set(grupo, lista);
+      }
+      continue;
+    }
     if (b.tipo === TIPO_BLOCO.CAPITULO) {
       if (atual.cabecalho || atual.nota.length || atual.texto.length) capitulos.push(atual);
       // O cabeçalho já vira HTML pronto: a página de Referências usa o mesmo
@@ -545,13 +594,24 @@ function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas, citac
     if (!def) continue;
     const col = composicao === 'uma-coluna' ? COLUNA.TEXTO : (b.coluna || def.colunaPadrao);
     const fatias = def.fatias(b, ctx);
+    if (tccUnip && b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP) {
+      fatiasPretextuaisUnip.push(...fatias);
+      continue;
+    }
     (col === COLUNA.NOTA ? atual.nota : atual.texto).push(...fatias);
   }
   if (atual.cabecalho || atual.nota.length || atual.texto.length) capitulos.push(atual);
 
+  // As páginas pré-textuais pertencem ao perfil do documento, não à sequência
+  // dos blocos de conteúdo. Sempre vêm antes do fluxo e não podem se intercalar
+  // com Introdução ou qualquer bloco criado pelo usuário.
+  if (fatiasPretextuaisUnip.length) capitulos.unshift({
+    cabecalho: null, nota: [], texto: fatiasPretextuaisUnip,
+  });
+
   // --- página de Referências (como o \referencias{referencias} do .cls) -----
   const tgIta = doc.estilo?.id === 'tg-ita';
-  if (refsCitadas.length || tgIta) {
+  if (refsCitadas.length || tgIta || tccUnip) {
     const ctxRef = { origem: null, literal: false, citacoes, rotulos };
     const fatias = refsCitadas.map((r) => {
       const { pedacos } = analisar(entradaABNT(r), contadorNotas, { prox: 0 });
@@ -647,6 +707,49 @@ function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas, citac
           fatiar: null,
           paginaEspecial: { ...registro.paginaEspecial, blocoId: idBloco },
         }],
+      });
+    }
+  }
+  if (tccUnip) {
+    const blocoPretextual = doc.blocks.find((bloco) => bloco.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP);
+    const escHtml = (valor) => String(valor ?? '').replace(/[&<>"]/gu, (caractere) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;',
+    })[caractere]);
+    for (const pagina of gerarPaginasPosTextuaisUnip({ id: blocoPretextual?.id || '', dados: blocoPretextual?.dados || {}, blocos: doc.blocks })) {
+      const rotulo = pagina.titulo.split(' – ')[0];
+      const tipoElemento = pagina.tipoElemento === 'apendice' ? 'apêndice' : 'anexo';
+      const tituloAtributos = pagina.tituloDireto
+        ? `data-id="${escHtml(pagina.blocoId)}" data-pretextual-direct="true"`
+        : `data-id="${escHtml(pagina.blocoId)}"`;
+      const titulo = `${escHtml(rotulo)} – <span ${tituloAtributos} data-campo="${pagina.tituloCampo}" data-placeholder="Título do ${tipoElemento}" contenteditable="true" spellcheck="false">${escHtml(pagina.textoTitulo)}</span>`;
+      const posAttrs = `data-pos-textual-bloco="${escHtml(blocoPretextual?.id || '')}" data-pos-textual-campo="${pagina.campo}" data-pos-textual-grupo="${escHtml(pagina.grupo)}" data-pos-textual-letra="${escHtml(pagina.letra)}" data-pos-textual-tipo="${pagina.tipoElemento}"`;
+      let texto = [];
+      if (pagina.texto.trim()) {
+        const { pedacos } = analisar(pagina.texto, contadorNotas, { prox: 0 });
+        texto = [fatiaDePalavras({
+          base: {
+            tipo: TIPO_BLOCO.PARAGRAFO, id: pagina.id, nome: pagina.titulo,
+            atributos: ` data-id="${escHtml(pagina.blocoId)}" data-nome="${escHtml(pagina.titulo)}" data-campo="${pagina.campo}" ${posAttrs} contenteditable="true" spellcheck="false"`,
+            classe: 'par', campoNota: pagina.campo,
+            ctx: { origem: null, literal: !!doc.literal, citacoes, rotulos },
+          },
+          itens: palavras(pedacos), de: 0, ate: palavras(pedacos).length, continua: false,
+        })];
+      } else {
+        texto = [{
+          id: pagina.id, tipo: TIPO_BLOCO.PARAGRAFO, nome: pagina.titulo,
+          html: `<p class="par" data-id="${escHtml(pagina.blocoId)}" data-nome="${escHtml(pagina.titulo)}" data-campo="${pagina.campo}" ${posAttrs} data-placeholder="Escreva o conteúdo deste elemento." contenteditable="true" spellcheck="false"></p>`,
+          notas: [], fatiar: null,
+        }];
+      }
+      for (const blocoPosTextual of blocosPosTextuais.get(pagina.grupo) || []) {
+        const definicao = registry[blocoPosTextual.tipo];
+        if (definicao) texto.push(...definicao.fatias(blocoPosTextual, ctx));
+      }
+      capitulos.push({
+        capituloId: pagina.id,
+        cabecalho: { id: pagina.id, html: `<header class="capitulo capitulo-pos-textual unip-titulo-sem-numero" data-id="${escHtml(pagina.id)}" data-nome="${escHtml(pagina.titulo)}" ${posAttrs}><span class="tit">${titulo}</span></header>` },
+        texto, nota: [],
       });
     }
   }
@@ -818,10 +921,13 @@ function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos }) 
  * Junta as duas colunas de cada capítulo em folhas. É aqui que a prancha vira
  * folha inteira e que a página vazia de abertura é descartada.
  */
-function montarPaginas({ capitulos, M, registry, avisos, composicao = 'duas-colunas' }) {
+function montarPaginas({ capitulos, M, registry, avisos, composicao = 'duas-colunas', perfil = '' }) {
   const paginas = [];
 
   for (const cap of capitulos) {
+    if (perfil === 'tcc-unip' && cap.cabecalho && paginas.length % 2 === 1) {
+      paginas.push({ itens: [], rodape: [], notas: [], usado: 0, semFolio: true, paginaEmBrancoUnip: true });
+    }
     // altura do cabeçalho de capítulo (se houver)
     let alturaCabecalho = 0;
     let htmlCabecalho = null;
@@ -850,6 +956,14 @@ function montarPaginas({ capitulos, M, registry, avisos, composicao = 'duas-colu
     let primeira = true;
     for (const tp of colunas.texto) {
       if (tp.paginaEspecial) {
+        if (perfil === 'tcc-unip') {
+          const proximaParidade = (paginas.length + 1) % 2 === 0 ? 'par' : 'impar';
+          const alvo = tp.paginaEspecial.paridadeAlvo || 'impar';
+          if (proximaParidade !== alvo) paginas.push({
+            itens: [], rodape: [], notas: [], usado: 0, semFolio: true, paginaEmBrancoUnip: true,
+            nota: { itens: [], rodape: [] }, texto: { itens: [], rodape: [] },
+          });
+        }
         paginas.push({ paginaEspecial: tp.paginaEspecial, nota: { itens: [], rodape: [] }, texto: { itens: [], rodape: [] } });
         continue;
       }
@@ -909,7 +1023,7 @@ function montarPaginas({ capitulos, M, registry, avisos, composicao = 'duas-colu
  * Página sem fólio (prancha escura, `\thispagestyle{empty}`) não leva nenhum dos
  * dois: nem régua, nem número.
  */
-function numerarFolios(paginas) {
+function numerarFolios(paginas, perfil = '') {
   const total = paginas.length;
   const romano = (valor) => {
     const pares = [[1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']];
@@ -922,6 +1036,22 @@ function numerarFolios(paginas) {
     const n = idx + 1;
     p.numero = n;
     p.paridade = n % 2 === 0 ? 'par' : 'impar';
+    if (perfil === 'tcc-unip') {
+      if (p.paginaEspecial) {
+        p.folio = ''; p.folioSimples = '';
+        return;
+      }
+      const contadasAntes = paginas.slice(0, idx).reduce((soma, anterior) => {
+        if (anterior.paginaEspecial) return soma + (anterior.paginaEspecial.contaFolha === false ? 0 : 1);
+        return soma + 1;
+      }, 0);
+      const numeroImpressao = contadasAntes + 1;
+      p.numeroImpresso = numeroImpressao;
+      p.folioSimples = String(numeroImpressao);
+      p.folio = String(numeroImpressao);
+      if (p.semFolio) { p.folio = ''; p.folioSimples = ''; }
+      return;
+    }
     if (p.paginaEspecial) {
       if (p.paginaEspecial.semFolio) { p.folio = ''; p.folioSimples = ''; return; }
       p.folio = romano(n);
@@ -966,9 +1096,10 @@ export function paginar(doc, registry, { composicao = 'duas-colunas' } = {}) {
   const capitulos = montarCapitulos({
     doc, registry, ctx, contadorNotas, refsCitadas, citacoes, rotulos, composicao,
   });
-  const paginas = montarPaginas({ capitulos, M, registry, avisos, composicao });
-  numerarFolios(paginas);
-  atualizarPaginasReferenciadas(paginas);
+  const perfil = doc.estilo?.id || '';
+  const paginas = montarPaginas({ capitulos, M, registry, avisos, composicao, perfil });
+  numerarFolios(paginas, perfil);
+  atualizarPaginasReferenciadas(paginas, { numeroImpresso: perfil === 'tcc-unip' });
 
   return { paginas, avisos, numeros, rotulos, citacoes };
 }

@@ -1,4 +1,4 @@
-# web/ — editor de blocos que desenha o `artbook.cls`
+# Chimera Templates — editor de blocos do Artbook
 
 Página web que monta o livro **na tela, com a mesma geometria e a mesma
 tipografia do `artbook.cls`**: papel de 176×240mm, grade de duas colunas,
@@ -7,15 +7,19 @@ degradê. O texto é escrito **na própria folha**: clique no parágrafo, no tí
 na nota da margem e digite. A folha é desenhada (e paginada) pelo próprio
 JavaScript.
 
-Pasta **local**. O sync com o Overleaf ignora tudo aqui (`.overleaf/sync-ignore`
-e `overleaf-workshop.ignore-patterns`). Nada daqui sobe.
+Este repositório contém o frontend, a API e o sinalizador de colaboração. O
+editor atual fica em `frontend/`; o inicializador integrado fica em
+`scripts/abrir.sh`. As instruções antigas deste README ainda mencionam a
+estrutura `web/` de onde este documento foi copiado; use os caminhos atuais
+abaixo para iniciar a aplicação. Para detalhes sobre o frontend, consulte
+[`frontend/README.md`](frontend/README.md).
 
 ## Como abrir
 
 ```sh
-./web/abrir.sh              # sobe o servidor e abre o navegador
-./web/abrir.sh 9000         # em outra porta
-./web/abrir.sh --sem-abrir  # só sobe; imprime o endereço
+./scripts/abrir.sh              # sobe API, editor e colaboração e abre o navegador
+./scripts/abrir.sh 9000         # usa a porta 9000 para a API
+./scripts/abrir.sh --sem-abrir  # só sobe; imprime o endereço
 ```
 
 ## Apresentação das páginas
@@ -128,9 +132,8 @@ coisas que o `python3 -m http.server` não faz:
 
 1. manda `Cache-Control: no-store` em todas as respostas (sem isso, uma edição
    em `.js` fica invisível até um hard-refresh);
-2. serve também a pasta `../fonts/`, onde estão os `.otf` da TeX Gyre Heros que
-   o `artbook.cls` carrega. Sem essa rota o `@font-face` falha e a folha sai em
-   Arial — que era um dos defeitos da versão anterior.
+2. as fontes TeX Gyre Heros ficam em `frontend/fonts/`, dentro desta pasta; o
+   editor não depende de arquivos do diretório pai.
 
 ## Barra superior
 

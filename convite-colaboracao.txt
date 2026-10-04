@@ -1,1 +1,0 @@
-https://192.168.18.27:5243/?cola=sala-6d3031a6f6400a9e82ff44483747e7b1&projeto=artbook-sala-6d3031a6f6400a9e82ff44483747e7b1&sinalizacao=wss%3A%2F%2F192.168.18.27%3A5243%2Fcolaboracao

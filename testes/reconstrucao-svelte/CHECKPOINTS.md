@@ -64,12 +64,12 @@ Legenda:
 - [x] `testes-backend-real.py`: 10/10 cenários — proxy, listar, criar, carregar,
       salvar via store, reabrir idêntico, renomear, exportar, conflito 409, excluir
 
-## Etapa F — Colaboração e VOIP reais 🚫
-Descartada pelo usuário: o VOIP não funciona nem no frontend Vanilla atual —
-é funcionalidade futura, fora do escopo da paridade.
-- [ ] Integração com `frontend/src/cola/` e `backend/realtime/cola/` (fora de escopo)
-- [ ] Dois contextos/navegadores anônimos validados (fora de escopo)
-- [ ] Medição de latência de áudio (fora de escopo)
+## Etapa F — Colaboração e VoIP reais 🟡
+- [x] Shell Svelte promovido de `testes/reconstrucao-svelte` para `frontend/`
+- [x] Chamada de áudio WebRTC ligada à sala e ao sinalizador já usados pela colaboração
+- [x] Controles para entrar/sair e silenciar; permissão de microfone só após clique
+- [ ] Conferir áudio RTP em dois navegadores e em dois PCs da rede
+- [ ] TURN para redes em que os pares não conseguem abrir conexão direta
 
 ## Etapa G — Conta/checkout e decisão de migração 🚫
 Conta e checkout descartados pelo usuário: são funcionalidades futuras, não
@@ -86,7 +86,7 @@ existem no frontend Vanilla atual. A decisão de migração continua válida
 - Seleção de bloco sem pular aba + edição refletindo na folha
 - Reordenação programática e arrasto real com mouse na árvore
 - Inserção dinâmica de blocos (motor real + projeção para a árvore)
-- VOIP simulado sem login
+- Chamada de voz WebRTC ponto a ponto, com controles de microfone
 - Login sob demanda + checkout Pro com retomada automática
 - Arquitetura de serviços isolada (API client, auth, projetos, pagamento)
 - Persistência real com backend (`USE_MOCK_BACKEND=false`): CRUD + exportação .tex/.bib/.zip
@@ -97,12 +97,11 @@ existem no frontend Vanilla atual. A decisão de migração continua válida
 - Benchmark corrigido: Vanilla ~50% mais rápido e ~50% menos heap em 1.000 blocos → Svelte **não** substitui o motor.
 - **Decisão final: continuar**. A arquitetura híbrida é viável e vantajosa.
 
-## Estado do roadmap
-- A, B, C, D, E: ✅ concluídas.
-- F (colaboração/VOIP) e G (conta/checkout): 🚫 descartadas — funcionalidades
-  futuras que não existem nem no frontend Vanilla atual.
-- O protótipo está **par a par** com o editor atual no que existe hoje:
-  casca Svelte + motor Vanilla real + persistência/exportação reais.
+## Estado atual
+- A, B, C, D e E descrevem etapas concluídas enquanto o Svelte era protótipo.
+- A interface Svelte agora é o frontend principal em `frontend/`.
+- Colaboração de documento já está integrada. A chamada de áudio está conectada
+  à sala, mas ainda precisa ser verificada com microfones reais e outros PCs.
 
 ## Débitos técnicos conhecidos
 - Code-splitting mais fino do chunk do motor real (~900 KB).
@@ -117,7 +116,7 @@ Revisão do diretório `src/` segundo `docs/guias/CLEAN_CODE_GUIDE.md`.
 
 - **Código morto removido:** `BarraSuperior.svelte`, `PainelLateral.svelte`,
   `MenuVoz.svelte` e `EditorFolhaReal.svelte` não eram importados por nada — a
-  montagem é híbrida (`EditorCompleto.svelte` injeta o `frontend/index.html`
+  montagem é híbrida (`EditorCompleto.svelte` injeta o `frontend/editor.html`
   real). Saíram junto `acoes/sortable.js`, `vendor/sortable.esm.js`,
   `services/vozService.js`, `estilos/artbook-tema.css` (o tema real vem de
   `frontend/css/ui.css` + `artbook.css`) e a simulação de sala do `docStore`.
@@ -142,14 +141,15 @@ foco, scroll e pré-textuais), `testes-exemplo-tg-ita.py` e `testes-insercao.py`
 
 ## Como executar
 ```bash
-cd testes/reconstrucao-svelte
+cd frontend
 npm install          # primeira vez
-./testar.sh test     # suíte isolada (mocks)
-./testar.sh real     # E2E contra backend real (sobe backend/serve.py sozinho)
+npm run dev
 ```
 
-Para usar o backend real em desenvolvimento (rode `python3 backend/serve.py` antes):
+As suítes que permanecem neste diretório são executadas a partir da raiz do
+repositório; o build pertence a `frontend/`.
+
+Para usar um backend alternativo em desenvolvimento:
 ```bash
-cd testes/reconstrucao-svelte
-VITE_USE_MOCK_BACKEND=false npm run dev
+VITE_BACKEND_URL=http://127.0.0.1:8765 npm --prefix frontend run dev
 ```

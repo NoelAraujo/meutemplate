@@ -58,6 +58,8 @@ import { criarAtivadorPerfis } from './perfis/ativacao.mjs';
 import { registrarDiagnostico } from './diagnostico.mjs';
 import { normalizarAutores, adicionarAutor, removerAutor } from './perfis/pretextuais-ita.mjs';
 
+const URL_SINALIZADOR_CONFIGURADA = import.meta.env?.VITE_SINALIZADOR_WS_URL || '';
+
 const $ = (sel) => document.querySelector(sel);
 
 const elBarra    = $('.barra');
@@ -66,6 +68,8 @@ const elEstilo = $('#estilo-documento');
 const elBanner   = $('#erro-modulo');
 const elPaleta   = $('#paleta');
 const elLista    = $('#lista-blocos');
+const elPainelPretextuais = $('#painel-pretextuais');
+const elListaPretextuais = $('#lista-pretextuais');
 const elListaRefs = $('#lista-referencias');
 const elContagem = $('#contagem');
 const elInspetor = $('#inspetor');
@@ -401,6 +405,75 @@ function inserirBlocoEstrutural(tipo, indice) {
   return id;
 }
 
+function inserirBlocoNoPosTextual(tipo, indice, destino, defaults) {
+  if (!destino || !['conteudoApendice', 'conteudoAnexo'].includes(destino.campo)
+      || tipo === TIPO_BLOCO.REFERENCIA
+      || [TIPO_BLOCO.PRETEXTUAIS_ITA, TIPO_BLOCO.PRETEXTUAIS_UNIP].includes(tipo)) return false;
+  const estrutura = st.blocoPorId(destino.id);
+  if (!estrutura || estrutura.tipo !== TIPO_BLOCO.PRETEXTUAIS_UNIP) return false;
+  let id;
+  const inserir = () => {
+    id = st.insertBlockAt({ indice, tipo, dados: structuredClone(defaults), semHistorico: true });
+    const novo = st.blocoPorId(id);
+    if (novo) novo.dados._posTextual = { id: estrutura.id, campo: destino.campo,
+      grupo: destino.grupo || (destino.campo === 'conteudoApendice' ? '__apendice-unip' : '__anexo-unip'),
+      letra: destino.letra || 'A', tipoElemento: destino.tipoElemento || (destino.campo === 'conteudoApendice' ? 'apendice' : 'anexo') };
+    if (noModoColaborativo()) publicarEstruturaColaborativa();
+  };
+  st.checkpoint();
+  if (noModoColaborativo()) salaColaborativa.sessao.doc.transact(inserir, ORIGEM_LOCAL);
+  else inserir();
+  renderizar({ inspetor: true });
+  const bloco = elPaginas.querySelector(`[data-id="${id}"][data-nome]`);
+  if (bloco) revelarBloco(bloco);
+  const campo = elPaginas.querySelector(`[data-id="${id}"][data-campo][contenteditable="true"]`);
+  if (campo) {
+    campo.focus({ preventScroll: true });
+    const faixa = document.createRange();
+    faixa.selectNodeContents(campo);
+    faixa.collapse(false);
+    const selecao = window.getSelection();
+    selecao.removeAllRanges();
+    selecao.addRange(faixa);
+  }
+  return true;
+}
+
+function adicionarElementoPosTextual(tipoElemento) {
+  if (!['apendice', 'anexo'].includes(tipoElemento) || (noModoColaborativo() && !salaColaborativa?.editavel)) return;
+  const pre = st.doc.blocks.find((b) => b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP);
+  if (!pre) return;
+  const usados = new Set(st.doc.blocks.map((b) => b.dados?._posTextual)
+    .filter((pos) => pos?.marcador && pos.tipoElemento === tipoElemento).map((pos) => pos.letra));
+  let letra = 'B';
+  while (usados.has(letra)) {
+    const chars = [...letra];
+    let i = chars.length - 1;
+    while (i >= 0 && chars[i] === 'Z') { chars[i] = 'A'; i -= 1; }
+    if (i < 0) chars.unshift('A'); else chars[i] = String.fromCharCode(chars[i].charCodeAt(0) + 1);
+    letra = chars.join('');
+  }
+  const campo = tipoElemento === 'apendice' ? 'conteudoApendice' : 'conteudoAnexo';
+  let id;
+  const criar = () => {
+    id = st.insertBlockAt({ indice: st.doc.blocks.length, tipo: TIPO_BLOCO.CAPITULO,
+      dados: { ...structuredClone(blocks[TIPO_BLOCO.CAPITULO]?.defaults || {}),
+        titulo: `Título do ${tipoElemento}` }, semHistorico: true });
+    const marcador = st.blocoPorId(id);
+    if (marcador) marcador.dados._posTextual = {
+      id: pre.id, campo, grupo: id, letra, tipoElemento, marcador: true,
+    };
+    st.updateDados(pre.id, tipoElemento === 'apendice' ? 'temApendice' : 'temAnexo', true);
+    if (noModoColaborativo()) publicarEstruturaColaborativa();
+  };
+  st.checkpoint();
+  if (noModoColaborativo()) salaColaborativa.sessao.doc.transact(criar, ORIGEM_LOCAL);
+  else criar();
+  renderizar({ inspetor: true });
+  const titulo = elPaginas.querySelector(`[data-id="${id}"][data-campo="titulo"]`);
+  if (titulo) titulo.focus({ preventScroll: true });
+}
+
 function moverBlocoEstrutural(id, indice) {
   if (!salaColaborativa?.editavel) return false;
   const atual = st.doc.blocks.findIndex((bloco) => bloco.id === id);
@@ -615,6 +688,13 @@ async function iniciarSala({ sala, projetoId, urlSinalizacao, criar = false }) {
       },
     });
     salaColaborativa.sessao = sessao;
+    window.dispatchEvent(new CustomEvent('artbook:sala-voz', { detail: {
+      ativa: true,
+      topico: sessao.topico,
+      peerId: crypto.randomUUID(),
+      urlSinalizacao: sessao.urlSinalizacao,
+      nome: sessao.provider.awareness.getLocalState()?.usuario?.nome || 'Editor',
+    } }));
     salaColaborativa.aoAwareness = () => atualizarCursoresRemotos(sessao);
     sessao.provider.awareness.on('change', salaColaborativa.aoAwareness);
     salaColaborativa.convite = new URL(location.href).href;
@@ -709,9 +789,17 @@ async function criarSalaColaborativa(urlSinalizacao = null) {
       if (resposta.ok) rede = await resposta.json();
     } catch { /* Servidores sem acesso LAN usam o endereço da página. */ }
     const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+    let urlConfigurada = URL_SINALIZADOR_CONFIGURADA;
+    if (!urlConfigurada) {
+      try {
+        const resposta = await fetch('/api/config');
+        if (resposta.ok) urlConfigurada = (await resposta.json()).sinalizadorWsUrl || '';
+      } catch { /* Desenvolvimento antigo: usa o endereço local abaixo. */ }
+    }
     urlSinalizacao = rede
       ? (local ? rede.urlSinalizacaoLocal : rede.urlSinalizacao)
-      : `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.hostname}:8766`;
+      : urlConfigurada
+        || `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.hostname}:8766`;
   }
   const sala = sortearSala();
   const projetoId = `artbook-${sala}`;
@@ -754,6 +842,7 @@ async function entrarPeloConvite() {
 async function sairDaSala({ limparUrl = true } = {}) {
   const atual = salaColaborativa;
   if (!atual) return;
+  window.dispatchEvent(new CustomEvent('artbook:sala-voz', { detail: { ativa: false } }));
   await atual.canalFiguras?.fechar();
   if (atual.sessao) {
     if (atual.aoAwareness) atual.sessao.provider.awareness.off('change', atual.aoAwareness);
@@ -942,10 +1031,13 @@ elPaleta.addEventListener('click', (e) => {
 
 const paleta = criarPaleta({
   elPaleta,
-  pretextuaisAtivo: () => document.documentElement.dataset.perfilDocumento === 'tg-ita',
+  pretextuaisAtivo: () => ['tg-ita', 'tcc-unip'].includes(document.documentElement.dataset.perfilDocumento),
+  perfilPretextual: () => document.documentElement.dataset.perfilDocumento,
   aoInserirPretextuais() {
     diagnosticarInsercao('pretextuais-iniciados');
-    const existente = st.doc.blocks.find((bloco) => bloco.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA);
+    const unip = document.documentElement.dataset.perfilDocumento === 'tcc-unip';
+    const tipo = unip ? TIPO_BLOCO.PRETEXTUAIS_UNIP : TIPO_BLOCO.PRETEXTUAIS_ITA;
+    const existente = st.doc.blocks.find((bloco) => bloco.tipo === tipo);
     if (existente) {
       st.selecionar(existente.id);
       renderizar({ inspetor: true });
@@ -954,20 +1046,22 @@ const paleta = criarPaleta({
     }
     let id;
     if (noModoColaborativo()) {
-      id = inserirBlocoEstrutural(TIPO_BLOCO.PRETEXTUAIS_ITA, 0);
+      id = inserirBlocoEstrutural(tipo, 0);
     } else {
-      id = st.insertBlockAt(0, TIPO_BLOCO.PRETEXTUAIS_ITA, structuredClone(blocks[TIPO_BLOCO.PRETEXTUAIS_ITA].defaults));
+      id = st.insertBlockAt(0, tipo, structuredClone(blocks[tipo].defaults));
     }
     if (!id) return;
     st.salvar();
     agendarAutoSalvar();
     renderizar({ inspetor: true });
-    diagnosticarPerfil({ modulo: 'pretextuais-ita', etapa: 'insercao-lote', perfil: 'tg-ita',
+    diagnosticarPerfil({ modulo: unip ? 'pretextuais-unip' : 'pretextuais-ita', etapa: 'insercao-lote', perfil: unip ? 'tcc-unip' : 'tg-ita',
       paginas: elPaginas.querySelectorAll('.papel-pretextual').length,
       listasFiguras: elPaginas.querySelectorAll('.papel-pretextual-lista-figuras').length,
       listasTabelas: elPaginas.querySelectorAll('.papel-pretextual-lista-tabelas').length });
-    elLista.querySelector(`li[data-id="${id}"]`)?.scrollIntoView({ block: 'nearest' });
-    avisoRapido('Páginas pré-textuais inseridas. Preencha os campos no painel à direita.');
+    elListaPretextuais.querySelector(`li[data-id="${id}"]`)?.scrollIntoView({ block: 'nearest' });
+    avisoRapido(unip
+      ? 'Elementos pré-textuais inseridos. Preencha os campos diretamente nas folhas.'
+      : 'Páginas pré-textuais inseridas. Preencha os campos no painel à direita.');
   },
   aoAdicionar(tipo, defaults) {
     if (noModoColaborativo() && !salaColaborativa?.editavel) return;
@@ -976,6 +1070,7 @@ const paleta = criarPaleta({
       const destino = destinoDaPaleta({ paginas: elPaginas, area: elArea,
         blocos: st.doc.blocks, selecao: st.selecao });
       diagnosticarInsercao('destino-na-vista', { tipo, ...destino, scrollAntes: elArea.scrollTop });
+      if (inserirBlocoNoPosTextual(tipo, destino.indice, destino.posTextual, defaults)) return;
       const corte = dividirParagrafoNaBorda({ paginas: elPaginas, blocos: st.doc.blocks,
         divisao: destino.divisao, notas: estadoDaTela.notas, literal: st.doc.literal });
       st.checkpoint();
@@ -1119,7 +1214,10 @@ function renderizar({ inspetor = false, documentoTemporario = null, seguir = nul
   listas.desenhar();
   if (inspetor) inspetorUI.desenhar();
   elVazio.hidden = st.doc.blocks.length > 0;
-  elContagem.textContent = st.doc.blocks.length ? `(${st.doc.blocks.length})` : '';
+  const quantidadeBlocosEditaveis = st.doc.blocks.filter((bloco) => ![
+    TIPO_BLOCO.PRETEXTUAIS_ITA, TIPO_BLOCO.PRETEXTUAIS_UNIP,
+  ].includes(bloco.tipo)).length;
+  elContagem.textContent = quantidadeBlocosEditaveis ? `(${quantidadeBlocosEditaveis})` : '';
   st.salvar();
   // Grava o projeto aberto se o documento mudou (ui/persistencia.mjs compara).
   agendarAutoSalvar();
@@ -1307,6 +1405,12 @@ function desenharFolhas(paginas) {
     sec.dataset.pagina = String(p.numero);
     sec.dataset.estiloDocumento = document.documentElement.dataset.perfilDocumento || 'artbook';
 
+    if (p.paginaEmBrancoUnip) {
+      sec.classList.add('papel-em-branco-unip');
+      frag.appendChild(sec);
+      continue;
+    }
+
     if (p.paginaEspecial) {
       sec.classList.add('papel-pretextual', `papel-pretextual-${p.paginaEspecial.id}`);
       sec.innerHTML = folioHTML(p)
@@ -1381,7 +1485,7 @@ function colherNotas(paginas) {
   const porBloco = new Map();
   for (const pag of paginas) {
     for (const coluna of [pag.nota, pag.texto]) {
-      for (const { f } of coluna.itens) {
+      for (const { f } of coluna?.itens || []) {
         for (const nt of f.notas || []) {
           if (mapa.has(nt.n)) continue;
           const vistos = porBloco.get(f.id) || [];
@@ -1533,6 +1637,8 @@ function preencherColuna(coluna, dados) {
 // redesenho/realce da folha.
 const listas = criarListasDeBlocos({
   elLista,
+  elPainelPretextuais,
+  elListaPretextuais,
   elListaRefs,
   numeros: () => estadoDaTela.numeros,
   paginas: () => estadoDaTela.paginas,
@@ -1573,11 +1679,11 @@ elPaginas.addEventListener('click', (e) => {
     e.stopImmediatePropagation();
     if (noModoColaborativo() && !salaColaborativa?.editavel) return;
     const bloco = st.blocoPorId(acaoPretextual.dataset.id);
-    if (!bloco || bloco.tipo !== TIPO_BLOCO.PRETEXTUAIS_ITA) return;
+    if (!bloco || ![TIPO_BLOCO.PRETEXTUAIS_ITA, TIPO_BLOCO.PRETEXTUAIS_UNIP].includes(bloco.tipo)) return;
     const act = acaoPretextual.dataset.pretextualAct;
     if (act === 'adicionar-linha-lista') {
       const campo = acaoPretextual.dataset.campoLista;
-      if (!['siglas', 'simbolos'].includes(campo)) return;
+      if (!['abreviaturas', 'siglas', 'simbolos'].includes(campo)) return;
       const atual = String(bloco.dados[campo] || '').trimEnd();
       const linhasAtuais = atual ? atual.split(/\r?\n/u).length : 0;
       st.checkpoint();
@@ -1612,7 +1718,7 @@ elPaginas.addEventListener('click', (e) => {
       publicarEstruturaColaborativa();
       renderizar({ inspetor: true });
       requestAnimationFrame(() => {
-        elPaginas.querySelector('.papel-pretextual-rosto [data-campo="coorientador"]')?.focus();
+        elPaginas.querySelector('.papel-pretextual-folha-de-rosto [data-campo="coorientador"]')?.focus();
       });
       return;
     }
@@ -1697,7 +1803,7 @@ elInspetor.addEventListener('click', (e) => {
 });
 
 elPaginas.addEventListener('input', (e) => {
-  if (!e.target.closest('[data-pretextual-direct]')) return;
+  if (!e.target.closest('[data-pretextual-direct], .tabela-lista-unip [contenteditable="true"]')) return;
   if (document.documentElement.dataset.pretextualDestaques !== 'todos') return;
   document.documentElement.dataset.pretextualDestaques = 'pendentes';
   const botao = elInspetor.querySelector('[data-pretextual-destacar]');
@@ -2090,6 +2196,7 @@ const inspetorUI = criarInspetor({
   redesenhar: (opts) => renderizar(opts),
   aoEscolherImagem,
   registrarDiagnostico: diagnosticarPerfil,
+  aoAdicionarPosTextual: adicionarElementoPosTextual,
 });
 
 // ---------------------------------------------------------------------------
@@ -2152,8 +2259,9 @@ inserterInline = criarInserterInline({
   paginas: elPaginas,
   area: elArea,
   blocos: () => st.doc.blocks,
-  aoAdicionar(tipo, indice, divisao) {
+  aoAdicionar(tipo, indice, divisao, posTextual) {
     if (noModoColaborativo() && !salaColaborativa?.editavel) return;
+    if (inserirBlocoNoPosTextual(tipo, indice, posTextual, blocks[tipo]?.defaults || {})) return;
     diagnosticarInsercao('inline-iniciada', { origem: 'inline', tipo, indice, divisao,
       anterior: st.doc.blocks[indice - 1]?.id ?? null,
       posterior: st.doc.blocks[indice]?.id ?? null, scrollAntes: elArea.scrollTop });
@@ -2645,7 +2753,7 @@ async function carregarDocumento(doc) {
     fixarPerfilNaTela(perfilInicial);
     if (!perfilPersistido) {
       diagnosticarPerfil({ modulo: 'perfil-documento', etapa: 'perfil-indisponivel', perfil: st.doc.estilo?.id || 'desconhecido' });
-      avisoRapido('Este documento pede uma formatação que não está instalada. Selecione Artbook ou TG ITA para continuar.');
+      avisoRapido('Este documento pede uma formatação que não está instalada. Selecione Artbook, TG ITA ou TCC UNIP para continuar.');
     }
     // Sem isso, a primeira paginação mediria com Arial/DejaVu e as páginas
     // sairiam com alturas erradas.

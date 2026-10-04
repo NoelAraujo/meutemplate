@@ -117,6 +117,8 @@ export function criarPainelTabs({ raiz = typeof document !== 'undefined' ? docum
     `<button type="button" class="painel-tab" role="tab" data-tab="${ABA_INSERIR}" aria-selected="false"`,
     `        title="Catálogo de blocos por categoria">+ inserir</button>`,
   ].join('');
+  const tabInserir = tabs.querySelector(`[data-tab="${ABA_INSERIR}"]`);
+  const rotuloTrilho = painel.querySelector('.trilho-esq .rotulo-vertical');
   // As abas vêm antes do botão de recolher na mesma linha do cabeçalho.
   // Fixtures sem o cabeçalho usam o painel direto.
   const topo = painel.querySelector('.painel-esq-topo');
@@ -142,7 +144,15 @@ export function criarPainelTabs({ raiz = typeof document !== 'undefined' ? docum
 
   // Ativa a aba salva (ou Estrutura por padrão).
   const abaInicial = lerLocalStorage(CHAVE_ABA) === ABA_INSERIR ? ABA_INSERIR : ABA_ESTRUTURA;
+  function sincronizarDisponibilidadeInserir() {
+    const disponivel = document.documentElement.dataset.perfilDocumento === 'artbook';
+    if (tabInserir) tabInserir.hidden = !disponivel;
+    if (rotuloTrilho) rotuloTrilho.textContent = disponivel ? 'Estrutura · Inserir' : 'Estrutura';
+    return disponivel;
+  }
   function aplicarAba(aba) {
+    const inserirDisponivel = sincronizarDisponibilidadeInserir();
+    if (aba === ABA_INSERIR && !inserirDisponivel) aba = ABA_ESTRUTURA;
     for (const t of tabs.querySelectorAll('.painel-tab')) {
       const ativo = t.dataset.tab === aba;
       t.setAttribute('aria-selected', String(ativo));
@@ -174,6 +184,13 @@ export function criarPainelTabs({ raiz = typeof document !== 'undefined' ? docum
     else if (ev.key.toLowerCase() === 'i') aplicarAba(ABA_INSERIR);
   });
   aplicarAba(abaInicial);
+  const observadorPerfil = new MutationObserver(() => {
+    if (!sincronizarDisponibilidadeInserir()) aplicarAba(ABA_ESTRUTURA);
+  });
+  observadorPerfil.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-perfil-documento'],
+  });
 
   // ---- Badge de página (3.2) -------------------------------------------
   // Substituída pelos cabeçalhos de página da própria lista (ui/listas.js

@@ -3,7 +3,7 @@ import { paraLaTeX } from '../../inline.js';
 import { htmlMatematica } from '../../matematica.js';
 import { htmlDoQuadro } from '../../math/figuras.js';
 import { attr, creditoDe, esc } from './comum.js';
-import { legendaHTML } from './desenho.js';
+import { legendaHTML, identificacaoIlustracaoUnipHTML, fonteIlustracaoUnipHTML } from './desenho.js';
 
 // ===========================================================================
 // A equação COM figura (o bloco Equação quando tem `dados.figura`)
@@ -30,6 +30,14 @@ export function htmlDaEquacaoComFigura({ bloco, ctx, tex, figura, def }) {
   });
   const legenda = legendaHTML({ bloco, ctx, rotulo: esc(ctx.numeros.get(bloco.id) || 'Figura'),
     texto: equacao, campoLegenda: 'latex', textoEditavel: false });
+  if (ctx.documento?.estilo?.id === 'tcc-unip') {
+    const rotulo = esc(ctx.numeros.get(bloco.id) || 'Figura');
+    return `<figure class="equacao-figura"${attr(bloco, def)}>`
+      + identificacaoIlustracaoUnipHTML({ bloco, ctx, rotulo, texto: equacao, campoLegenda: 'latex', textoEditavel: false })
+      + htmlDoQuadro({ id: bloco.id, tipo: figura.tipo, tex, altura: figura.altura })
+      + fonteIlustracaoUnipHTML({ bloco, ctx })
+      + '</figure>';
+  }
   return `<figure class="equacao-figura"${attr(bloco, def)}>`
     + htmlDoQuadro({ id: bloco.id, tipo: figura.tipo, tex, altura: figura.altura })
     + legenda

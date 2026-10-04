@@ -14,7 +14,9 @@ function par(valor) { return esc(texto(valor)); }
 const linhaUnica = (valor) => String(valor ?? '').replace(/\s+/gu, ' ').trim();
 export function normalizarAutores(dados = {}) {
   const origem = Array.isArray(dados) ? dados : Array.isArray(dados.autores)
-    ? dados.autores : [dados.autor, dados.autor2].filter((valor) => valor != null && String(valor).trim());
+    ? dados.autores : typeof dados.autores === 'string' && dados.autores.trim()
+      ? dados.autores.split(/\r?\n/u)
+      : [dados.autor, dados.autor2].filter((valor) => valor != null && String(valor).trim());
   const autores = origem.slice(0, 5).map(linhaUnica);
   return autores.length ? autores : [''];
 }
@@ -327,22 +329,23 @@ export function gerarPaginasPretextuaisIta({ id = '', blocks = [], dados = {}, n
   return paginas;
 }
 
-export function atualizarPaginasReferenciadas(paginas) {
+export function atualizarPaginasReferenciadas(paginas, { numeroImpresso = false } = {}) {
+  const paginaVisivel = (pagina) => numeroImpresso ? (pagina.numeroImpresso ?? pagina.numero) : pagina.numero;
   const porBloco = new Map();
   for (const pagina of paginas) {
     if (pagina.capituloId && !porBloco.has(pagina.capituloId)) {
-      porBloco.set(pagina.capituloId, pagina.numero);
+      porBloco.set(pagina.capituloId, paginaVisivel(pagina));
     }
     for (const coluna of [pagina.nota, pagina.texto]) {
-      for (const { f } of coluna?.itens || []) if (!porBloco.has(f.id)) porBloco.set(f.id, pagina.numero);
+      for (const { f } of coluna?.itens || []) if (!porBloco.has(f.id)) porBloco.set(f.id, paginaVisivel(pagina));
     }
-    if (pagina.prancha?.origemId) porBloco.set(pagina.prancha.origemId, pagina.numero);
+    if (pagina.prancha?.origemId) porBloco.set(pagina.prancha.origemId, paginaVisivel(pagina));
   }
   const totalFolhas = paginas.length;
   for (const pagina of paginas) {
     if (!pagina.paginaEspecial) continue;
     if (pagina.paginaEspecial.id?.startsWith('__')) {
-      porBloco.set(pagina.paginaEspecial.id, pagina.numero);
+      porBloco.set(pagina.paginaEspecial.id, paginaVisivel(pagina));
     }
   }
   for (const pagina of paginas) {

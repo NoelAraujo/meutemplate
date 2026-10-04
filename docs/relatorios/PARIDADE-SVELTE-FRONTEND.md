@@ -5,7 +5,7 @@ Inspetor tinha um subconjunto de campos, e o adaptador não montava todos os
 handlers de matemática, tabelas, pranchas, mídia e formatação.
 
 A montagem atual é híbrida. Svelte monta a aplicação e os controles de conta;
-a interface do editor vem diretamente de `frontend/index.html`, com os CSS
+a interface do editor vem diretamente de `frontend/editor.html`, com os CSS
 `artbook.css`, `ui.css`, `inspetor.css`, MathLive e os perfis acadêmicos.
 O runtime original é inicializado uma vez. O adaptador simplificado e a folha
 demonstrativa não são montados sobre esse documento.
@@ -15,7 +15,7 @@ inclusive seu `#inspetor`, fica dentro da terceira aba do painel esquerdo.
 Estrutura, Inserir e Inspetor preservam seus nós quando se troca de aba.
 Não são copiados campos do registry nem reconstruídos formulários durante a
 digitação. Os controles internos continuam usando classes e handlers originais.
-Os assets vendorizados são servidos da fonte original via `public/vendor`.
+Os assets vendorizados são servidos da fonte original via `frontend/public/vendor`.
 Imagens e projetos passam pelo proxy para o mesmo backend da API.
 
 ## Verificação

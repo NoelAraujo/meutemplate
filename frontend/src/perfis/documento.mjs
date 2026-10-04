@@ -14,6 +14,11 @@ const perfisBase = [
     css: ['css/academico.css', 'css/tg-ita.css'], composicao: 'uma-coluna',
     descricao: 'Trabalho de Graduação no formato visual do modelo do ITA.',
   },
+  {
+    id: 'tcc-unip', versao: 1, nome: 'TCC UNIP',
+    css: ['css/academico.css', 'css/tcc-unip.css'], composicao: 'uma-coluna',
+    descricao: 'Trabalho acadêmico conforme o modelo TCC UNIP.',
+  },
 ];
 
 export function criarCatalogoPerfis(lista) {
