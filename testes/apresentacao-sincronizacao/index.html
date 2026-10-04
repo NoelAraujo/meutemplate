@@ -23,9 +23,9 @@
     cenas 1-3   sala em tempo real (CP5.1)
     cenas 4-6   offline -> reconexão -> convergência (CP5.1/CP5.3)
     cena  7     mesma frase editada nos dois (CP5.2)
-    cenas 8-9   histórico de versões e versões nomeadas (CP1-CP3)
-    cena  10    comparar e restaurar (CP2.4/CP3.1)
-    cena  11    levar num arquivo e unir (decisão 6 / CP5.6)
+    cena  8     histórico de versões (CP1-CP3)
+    cena  9     levar num arquivo .artbook (decisão 6 / CP5.6)
+    cena  10    unir os dois arquivos (CP5.6)
   ============================================================================
 -->
 <style>
@@ -237,52 +237,8 @@
   .janela > header .fechar { font-size: .76rem; padding: 2px 8px; }
   .janela .corpo { padding: 12px; overflow: auto; }
 
-  /* versões */
-  .versoes { display: flex; gap: 10px; flex-wrap: wrap; }
-  .versao {
-    border: 1px solid var(--linha); border-radius: 10px; padding: 9px 12px;
-    min-width: 190px; background: #fcfcfe; display: grid; gap: 2px;
-  }
-  .versao.atual { border-color: var(--acento); background: var(--acento-claro); }
-  .versao.seguranca { border-color: var(--ok); background: var(--ok-claro); }
-  .versao .rot { font-weight: 700; font-size: .86rem; }
-  .versao .dat { font-size: .74rem; color: var(--tinta-fraca); }
-  .versao .autor { font-size: .72rem; color: var(--tinta-fraca); display: flex; align-items: center; gap: 5px; }
-  .versao .autor i { width: 15px; height: 15px; border-radius: 50%; background: var(--ana); color: #fff; font-size: .52rem; font-weight: 800; display: grid; place-items: center; font-style: normal; }
-
-  /* diff */
-  .diff { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
-  .diff h4 { margin: 0 0 6px; font-size: .74rem; text-transform: uppercase; letter-spacing: .04em; color: var(--tinta-fraca); }
-  .diff ul { margin: 0; padding-left: 16px; font-size: .82rem; }
-  .diff .nada { color: var(--tinta-fraca); font-size: .82rem; }
-
-  /* linha do tempo */
-  .grafo { position: relative; padding-left: 28px; }
-  .grafo::before { content: ""; position: absolute; left: 8px; top: 12px; bottom: 12px; width: 2px; background: var(--linha); }
-  .no { position: relative; padding: 7px 0 7px 12px; display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
-  .no::before {
-    content: ""; position: absolute; left: -24px; top: 50%; transform: translateY(-50%);
-    width: 11px; height: 11px; border-radius: 50%; background: var(--linha);
-    border: 2px solid var(--papel); box-shadow: 0 0 0 1px var(--linha);
-  }
-  .no.marco::before { background: var(--acento); box-shadow: 0 0 0 1px var(--acento); }
-  .no.merge::before { background: var(--ok); box-shadow: 0 0 0 1px var(--ok); }
-  .no .quando { font-size: .72rem; color: var(--tinta-fraca); font-variant-numeric: tabular-nums; }
-  .no .texto { font-size: .82rem; }
-  .no .av-mini { width: 16px; height: 16px; border-radius: 50%; color: #fff; font-size: .54rem; font-weight: 800; display: grid; place-items: center; }
-  .no .av-mini.ana { background: var(--ana); }
-  .no .av-mini.bruno { background: var(--bruno); }
-  .no .selo { font-size: .64rem; font-weight: 750; border-radius: 999px; padding: 1px 8px; background: #eef0f4; color: var(--tinta-fraca); }
-  .no .selo.ok { background: var(--ok-claro); color: var(--ok); }
-  .no .selo.espera { background: var(--aviso-claro); color: var(--aviso); }
-  .ramos { position: relative; margin: 2px 0; padding-left: 20px; border-left: 2px solid var(--linha); margin-left: 8px; }
-  .ramos .no::before { left: -5px; }
-  .ramos .no.ana::before { background: var(--ana); box-shadow: 0 0 0 1px var(--ana); }
-  .ramos .no.bruno::before { background: var(--bruno); box-shadow: 0 0 0 1px var(--bruno); }
-
   /* histórico: lista cronológica + prévia com as mudanças realçadas.
-     É o padrão do Google Docs / Notion ("Show changes" + "Restore this version"),
-     não um grafo de commits. */
+     É o padrão do Google Docs / Notion ("Show changes" + "Restore this version"). */
   .hist { display: grid; grid-template-columns: 196px 1fr; gap: 12px; align-items: start; }
 
   .hist-lista { border: 1px solid var(--linha); border-radius: 9px; background: #fcfcfe; overflow: hidden; }
@@ -759,42 +715,6 @@
       apontamentos: [{ alvo: "janela-corpo", texto: "Escolha uma versão para ver como o documento estava — o que mudou fica destacado." }],
     },
     {
-      legenda: "Versões: você cria “entrega 1” e ela fica guardada neste navegador.",
-      duracao: 9000,
-      estado: {
-        ana: {
-          rede: "online", chip: "meu-tcc · salvo", status: "sincronizado · 1 par", tom: "ok", aba: "estrutura",
-          folha: folha(bl(BASE.b1, " com alta sustentação", "ana"), bl(BASE.b2, " e simulação CFD", "bruno"), bl(BASE.b3, " até 12°", "ana")),
-        },
-        bruno: {
-          rede: "online", chip: "meu-tcc · salvo", status: "sincronizado · 1 par", tom: "ok", aba: "estrutura",
-          folha: folha(bl(BASE.b1, " com alta sustentação", "ana"), bl(BASE.b2, " e simulação CFD", "bruno"), bl(BASE.b3, " até 12°", "ana")),
-        },
-        presenca: { ana: true, bruno: true },
-        enlace: "conectados",
-        janela: "versoes",
-      },
-      apontamentos: [{ alvo: "janela-corpo", texto: "Cada versão guarda data, nome, tamanho e quem criou." }],
-    },
-    {
-      legenda: "Comparar e restaurar: o editor mostra o que mudou e cria uma revisão nova.",
-      duracao: 11000,
-      estado: {
-        ana: {
-          rede: "online", chip: "meu-tcc · salvo", status: "sincronizado · 1 par", tom: "ok", aba: "estrutura",
-          folha: SEM_MARCA,
-        },
-        bruno: {
-          rede: "online", chip: "meu-tcc · salvo", status: "sincronizado · 1 par", tom: "ok", aba: "estrutura",
-          folha: SEM_MARCA,
-        },
-        presenca: { ana: true, bruno: true },
-        enlace: "conectados",
-        janela: "comparar",
-      },
-      apontamentos: [{ alvo: "janela-corpo", texto: "Antes de restaurar, o estado atual vira uma versão de segurança." }],
-    },
-    {
       legenda: "Sem internet: o projeto viaja num arquivo e os dois se juntam depois.",
       duracao: 11000,
       estado: {
@@ -950,29 +870,6 @@
       );
       animacao.finished.then(() => p.remove()).catch(() => p.remove());
     }
-  };
-
-  const cardVersao = (v) => {
-    const div = document.createElement("div");
-    div.className = `versao ${v.classe || ""}`;
-    const rot = document.createElement("div");
-    rot.className = "rot";
-    rot.textContent = v.rot;
-    const dat = document.createElement("div");
-    dat.className = "dat";
-    dat.textContent = v.dat;
-    div.append(rot, dat);
-    if (v.autor) {
-      const a = document.createElement("div");
-      a.className = "autor";
-      const i = document.createElement("i");
-      i.textContent = "A";
-      const s = document.createElement("span");
-      s.textContent = v.autor;
-      a.append(i, s);
-      div.appendChild(a);
-    }
-    return div;
   };
 
   const renderJanela = (tipo) => {
@@ -1146,54 +1043,6 @@
       check.addEventListener("change", desenharLista);
       desenharLista();
       desenharPreview(VERSOES[0]);
-    }
-
-    if (tipo === "versoes") {
-      titulo.textContent = "Versões deste projeto";
-      const lista = document.createElement("div");
-      lista.className = "versoes";
-      lista.append(
-        cardVersao({ rot: "entrega 1", dat: "04/10 · 10:12 · 3,1 kB", classe: "atual", autor: "criada por Ana" }),
-        cardVersao({ rot: "antes da revisão do Método", dat: "03/10 · 21:40 · 2,8 kB", autor: "criada por Bruno" }),
-        cardVersao({ rot: "esqueleto do TG", dat: "02/10 · 09:05 · 1,2 kB", autor: "criada por Ana" }),
-      );
-      corpo.appendChild(lista);
-    }
-
-    if (tipo === "comparar") {
-      titulo.textContent = "Comparar “entrega 1” com o documento atual";
-      const grade = document.createElement("div");
-      grade.className = "diff";
-      const colunas = [
-        ["Entrou", ["Método: acrescentou “, simulação CFD e ensaios em voo”"]],
-        ["Saiu", []],
-        ["Mudou", ["Resultados: texto"]],
-      ];
-      for (const [t, itens] of colunas) {
-        const col = document.createElement("div");
-        const h4 = document.createElement("h4");
-        h4.textContent = t;
-        col.appendChild(h4);
-        if (itens.length) {
-          const ul = document.createElement("ul");
-          for (const i of itens) { const li = document.createElement("li"); li.textContent = i; ul.appendChild(li); }
-          col.appendChild(ul);
-        } else {
-          const nada = document.createElement("div");
-          nada.className = "nada";
-          nada.textContent = "nada";
-          col.appendChild(nada);
-        }
-        grade.appendChild(col);
-      }
-      const lista = document.createElement("div");
-      lista.className = "versoes";
-      lista.style.marginTop = "14px";
-      lista.append(
-        cardVersao({ rot: "antes de restaurar", dat: "criada agora · segurança", classe: "seguranca" }),
-        cardVersao({ rot: "entrega 1", dat: "04/10 · 10:12 · 3,1 kB" }),
-      );
-      corpo.append(grade, lista);
     }
   };
 
