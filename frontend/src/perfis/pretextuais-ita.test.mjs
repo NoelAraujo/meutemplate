@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { instalarDomFalso } from '../test-dom.mjs';
+import { instalarDomFalso } from '../test-dom.mts';
 instalarDomFalso();
 const {
   gerarPaginasPretextuaisIta, normalizarAutores, adicionarAutor, removerAutor,
   paginaFolhaRegistroIta, atualizarPaginasReferenciadas, PAGINA_FOLHA_REGISTRO_ITA,
-} = await import('./pretextuais-ita.mjs');
+} = await import('./pretextuais-ita.mts');
 
 const bloco = (tipo, id, dados) => ({ tipo, id, dados });
 
@@ -109,7 +109,7 @@ test('indica campos em branco e deixa a data da aprovação editável na folha I
 });
 
 test('CURSOS_ITA lista os cursos canônicos de graduação e campo curso traz data-comodidade', async () => {
-  const { CURSOS_ITA } = await import('./pretextuais-ita.mjs');
+  const { CURSOS_ITA } = await import('./pretextuais-ita.mts');
   assert.equal(CURSOS_ITA.length, 6);
   assert.ok(CURSOS_ITA.includes('Curso de Engenharia Aeronáutica'));
   assert.ok(CURSOS_ITA.includes('Curso de Engenharia Aeroespacial'));
@@ -124,7 +124,7 @@ test('CURSOS_ITA lista os cursos canônicos de graduação e campo curso traz da
 });
 
 test('co-orientador é opcional: exibe botão quando inativo e campo com remover quando ativo', async () => {
-  const { temCoorientadorAtivo } = await import('./pretextuais-ita.mjs');
+  const { temCoorientadorAtivo } = await import('./pretextuais-ita.mts');
   assert.equal(temCoorientadorAtivo({}), false);
   assert.equal(temCoorientadorAtivo({ temCoorientador: true }), true);
   assert.equal(temCoorientadorAtivo({ temCoorientador: false, coorientador: 'Prof. Dr. Fulano' }), false);
@@ -184,7 +184,7 @@ test('páginas opcionais (dedicatória, agradecimentos, epígrafe) podem ser des
 });
 
 test('formata autores conforme regras ABNT e Modelo_TG.pdf (sobrenome em maiúsculas na referência)', async () => {
-  const { formatarNomeReferencia, formatarAutoresReferencia } = await import('./pretextuais-ita-folhas.mjs');
+  const { formatarNomeReferencia, formatarAutoresReferencia } = await import('./pretextuais-ita-folhas.mts');
   assert.equal(formatarNomeReferencia('Carlos Eduardo dos Santos'), 'SANTOS, Carlos Eduardo dos');
   assert.equal(formatarNomeReferencia('Carlos Eduardo dos Santos', { maiusculas: false }), 'Santos, Carlos Eduardo dos');
   assert.equal(formatarNomeReferencia('João da Silva Filho'), 'SILVA FILHO, João da');
@@ -230,7 +230,7 @@ test('curso adapta prefixo na capa e remove na folha de rosto conforme Modelo_TG
 });
 
 test('atualizarPaginasReferenciadas injeta contagem total de folhas na ficha catalográfica', async () => {
-  const { atualizarPaginasReferenciadas } = await import('./pretextuais-ita.mjs');
+  const { atualizarPaginasReferenciadas } = await import('./pretextuais-ita.mts');
   const paginas = gerarPaginasPretextuaisIta({
     id: 'pre-1', blocks: [],
     dados: { titulo: 'Trabalho Exemplo' },

@@ -9,7 +9,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { serializar, paraNDJSON, parsear, validar, migrar, abrir, VERSAO_ATUAL } from './projeto.mjs';
+import { serializar, paraNDJSON, parsear, validar, migrar, abrir, VERSAO_ATUAL } from './projeto.mts';
 
 const registry = {
   capitulo: { defaults: { numero: '', prefixo: '', titulo: 'Novo capítulo' } },

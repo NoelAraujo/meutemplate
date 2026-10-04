@@ -29,4 +29,5 @@ Arquivos que um agente edita fora do IDE podem ser sobrescritos por buffers anti
 
 - Build do frontend: `cd frontend && npm run build` (Vite resolve `.ts`/`.mts`).
 - Testes Node: `node frontend/src/**/*.test.mjs` — baseline conhecido: 4 falhas em `paginar*` + 3 em `traducao-resumo` (preexistentes no `.mjs` original).
+- Sincronização offline (CP5 do `docs/arquitetura/PLANO-CRDT-HISTORICO-VERSOES.md`): `node testes/cola/sincronizacao-offline.test.mjs` — prova o merge CRDT no Node (Y.Doc real, transporte simulado; WebRTC não roda no Node).
 - Espelho TS da migração: `teste/conversao-typescript/transcricao/` (ver README lá).

@@ -58,7 +58,7 @@ interface DocumentoDaTela {
 interface App {
   getDoc(): DocumentoDaTela;
   getCtx(): { numeros: NumerosDaExportacao };
-  carregar(doc: DocumentoSerializavel): void | Promise<void>;
+  carregar(doc: DocumentoSerializavel): void | Promise<unknown>;
   preparar?(doc: DocumentoSerializavel): boolean | Promise<boolean>;
   garantirFiguras?(): Promise<{ falhas?: Array<{ motivo: string }> } | null | undefined>
     | { falhas?: Array<{ motivo: string }> } | null | undefined;

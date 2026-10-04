@@ -1,0 +1,359 @@
+// filepath: web/src/projeto.mts
+// ============================================================================
+// PROJETO — o formato `projeto.ndjson`, a fonte dos dados do documento.
+//
+// Módulo PURO (sem DOM, sem localStorage, sem registry importado): tudo aqui
+// recebe o que precisa por parâmetro, para rodar identicamente no navegador e
+// no Node (ver projeto.test.mjs). O app passa o registry real (blocks do
+// ./blocks/registry.js); nos testes entra um registry espelho.
+//
+// Versões do formato:
+//   1 — o snapshot antigo do state.js: { literal, nocite, blocks } sem `versao`.
+//   2 — acrescenta `versao` e normaliza pranchas legadas (o formato por linhas
+//       já existia, mas sem garantia de `dados.linhas`).
+//   3 — o atual: a Referência (ABNT) troca cinco campos por uma entrada BibTeX
+//       colada. A entrada das referências que já existiam é SINTETIZADA dos
+//       campos salvos — nunca o modelo do registry, que trocaria a chave citada
+//       por `chave2026` e sumiria com a citação.
+// Números de páginas/figuras NUNCA entram aqui: continuam derivados na
+// renderização, como manda o PERSISTENCIA-CHECKLIST.md.
+// ============================================================================
+
+import { normalizarPrancha } from './blocks/prancha.mts';
+import { bibTeXLegado } from './bibtex.mts';
+import { COLUNA, TIPO_BLOCO } from './constants.ts';
+import { PERFIL_PADRAO, VERSAO_PERFIL, catalogoPadrao, validarSelecaoPerfil } from './perfis/documento.mts';
+
+export const VERSAO_ATUAL = 4;
+export const FORMATO_NDJSON = 'artbook/ndjson/1';
+
+/** Bloco serializado no projeto. */
+export interface BlocoProjeto {
+  id?: string;
+  tipo?: string;
+  dados?: Record<string, unknown>;
+  coluna?: string;
+}
+
+/** Projeto canônico, como o `projeto.ndjson` o representa. */
+export interface Projeto {
+  versao?: number;
+  literal?: boolean;
+  nocite?: boolean;
+  estilo?: { id: string; versao: number } | null;
+  metadadosAcademicos?: Record<string, unknown> | null;
+  blocks?: BlocoProjeto[];
+}
+
+/** Documento serializável (o que o editor mantém em memória). */
+export interface DocumentoSerializavel {
+  literal?: boolean;
+  nocite?: boolean;
+  estilo?: { id: string; versao: number } | null;
+  metadadosAcademicos?: Record<string, unknown> | null;
+  blocks: BlocoProjeto[];
+}
+
+/** Registry de tipos de bloco (o `blocks/registry.js`, ou um espelho nos testes). */
+export type Registry = Record<string, { defaults?: Record<string, unknown> } | undefined>;
+
+const TIPO_PARA_CHAVE: Record<string, string> = {
+  capitulo: 'c', secao: 's', paragrafo: 'p', equacao: 'e', prancha: 'P',
+  tabela: 't', figura: 'f', codigo: 'k', referencia: 'r', lista: 'l',
+  'nota-lateral': 'n', citacao: 'q', 'pretextuais-ita': 'I',
+};
+const CHAVE_PARA_TIPO: Record<string, string> = Object.fromEntries(
+  Object.entries(TIPO_PARA_CHAVE).map(([tipo, chave]) => [chave, tipo]),
+);
+
+const COLUNAS_VALIDAS = new Set<string>([COLUNA.TEXTO, COLUNA.NOTA]);
+
+/** Projeto serializado a partir do documento aberto. Não muta o documento. */
+export function serializar(doc: DocumentoSerializavel): Projeto {
+  return {
+    versao: VERSAO_ATUAL,
+    literal: !!doc.literal,
+    nocite: !!doc.nocite,
+    estilo: { ...(doc.estilo || { id: PERFIL_PADRAO, versao: VERSAO_PERFIL }) },
+    metadadosAcademicos: { ...(doc.metadadosAcademicos || {}) },
+    blocks: doc.blocks.map((b) => ({
+      id: b.id,
+      tipo: b.tipo,
+      dados: b.dados,
+      ...(b.coluna ? { coluna: b.coluna } : {}),
+    })),
+  };
+}
+
+/** Codifica o objeto canônico como uma linha de cabeçalho + uma linha por bloco. */
+export function paraNDJSON(projeto: Projeto): string {
+  const cabecalho = {
+    f: FORMATO_NDJSON,
+    v: projeto.versao,
+    l: !!projeto.literal,
+    n: !!projeto.nocite,
+    p: projeto.estilo,
+    m: projeto.metadadosAcademicos,
+  };
+  const linhas = [JSON.stringify(cabecalho)];
+  for (const bloco of projeto.blocks || []) {
+    const registro = {
+      i: bloco.id,
+      T: TIPO_PARA_CHAVE[String(bloco.tipo ?? '')] || bloco.tipo,
+      d: bloco.dados,
+      ...(bloco.coluna !== undefined ? { C: bloco.coluna } : {}),
+    };
+    linhas.push(JSON.stringify(registro));
+  }
+  return `${linhas.join('\n')}\n`;
+}
+
+/** NDJSON de projeto para objeto canônico; JSON antigo não é aceito. */
+export function parsear(texto: string): { ok: true; projeto: Projeto } | { ok: false; erro: string } {
+  const linhas = String(texto).split(/\r?\n/).filter((linha) => linha.trim());
+  if (!linhas.length) return { ok: false, erro: 'arquivo NDJSON vazio' };
+  const lerLinha = (linha: string, numero: number): unknown => {
+    try { return JSON.parse(linha); } catch (e) {
+      throw new Error(`linha ${numero}: JSON inválido (${(e as Error).message})`);
+    }
+  };
+  let cabecalho: unknown;
+  try { cabecalho = lerLinha(linhas[0], 1); } catch (e) {
+    return { ok: false, erro: `NDJSON inválido: ${(e as Error).message}` };
+  }
+  const cab = cabecalho as Record<string, unknown> | null;
+  if (!cab || typeof cab !== 'object' || Array.isArray(cab)
+      || cab.f !== FORMATO_NDJSON) {
+    return { ok: false, erro: 'formato inválido: esperado cabeçalho artbook/ndjson/1' };
+  }
+  const projeto: Projeto = {
+    versao: cab.v as number | undefined,
+    literal: cab.l as boolean | undefined,
+    nocite: cab.n as boolean | undefined,
+    estilo: cab.p as Projeto['estilo'],
+    metadadosAcademicos: cab.m as Record<string, unknown> | null | undefined,
+    blocks: [],
+  };
+  for (let i = 1; i < linhas.length; i += 1) {
+    let registro: unknown;
+    try { registro = lerLinha(linhas[i], i + 1); } catch (e) {
+      return { ok: false, erro: `NDJSON inválido: ${(e as Error).message}` };
+    }
+    const reg = registro as Record<string, unknown> | null;
+    if (!reg || typeof reg !== 'object' || Array.isArray(reg)
+        || typeof reg.i !== 'string' || typeof reg.T !== 'string'
+        || !Object.hasOwn(reg, 'd')) {
+      return { ok: false, erro: `linha ${i + 1}: registro de bloco inválido` };
+    }
+    projeto.blocks?.push({
+      id: reg.i,
+      tipo: CHAVE_PARA_TIPO[reg.T] || reg.T,
+      dados: reg.d as Record<string, unknown>,
+      ...(Object.hasOwn(reg, 'C') ? { coluna: reg.C as string } : {}),
+    });
+  }
+  return { ok: true, projeto };
+}
+
+/** Caminhos de imagem só relativos e dentro da pasta do projeto. */
+function errosDeCaminho(caminho: unknown, onde: string): string[] {
+  if (typeof caminho !== 'string' || !caminho.trim()) return [];
+  const c = caminho.trim();
+  if (c.startsWith('/') || /^[A-Za-z]:[\\/]/.test(c) || c.startsWith('\\\\')) {
+    return [`${onde}: caminho absoluto não permitido (${c})`];
+  }
+  if (c.split(/[\\/]/).includes('..')) {
+    return [`${onde}: caminho sai da pasta do projeto (${c})`];
+  }
+  return [];
+}
+
+/** Campos de imagem de um bloco, com rótulo para a mensagem de erro. */
+function camposDeImagem(b: BlocoProjeto): Array<[unknown, string]> {
+  if (b.tipo === TIPO_BLOCO.FIGURA) return [[b.dados?.imagem, `bloco ${b.id ?? '?'} (figura): imagem`]];
+  if (b.tipo === TIPO_BLOCO.PRANCHA) {
+    return (Array.isArray(b.dados?.linhas) ? b.dados.linhas : []).flatMap((l: { figura?: { imagem?: unknown }; id?: unknown }) => (
+      l?.figura ? [[l.figura.imagem, `bloco ${b.id ?? '?'} (prancha, linha ${l.id}): imagem`] as [unknown, string]] : []
+    ));
+  }
+  return [];
+}
+
+/**
+ * Valida um projeto contra o registry (tipo -> { defaults }). Devolve
+ * { ok, erros: [] }; não lança exceção nem muta nada.
+ */
+export function validar(projeto: unknown, registry: Registry): { ok: boolean; erros: string[] } {
+  if (!projeto || typeof projeto !== 'object' || Array.isArray(projeto)) {
+    return { ok: false, erros: ['o projeto não é um objeto'] };
+  }
+  const p = projeto as Projeto;
+  const erros: string[] = [];
+  const estilo = validarSelecaoPerfil(catalogoPadrao, p.estilo ?? null) as { ok: boolean; erro?: string };
+  if (!estilo.ok) erros.push(estilo.erro ?? 'perfil inválido');
+  if (p.metadadosAcademicos !== undefined
+      && (!p.metadadosAcademicos || typeof p.metadadosAcademicos !== 'object'
+        || Array.isArray(p.metadadosAcademicos))) {
+    erros.push('metadadosAcademicos deve ser um objeto');
+  }
+  const versao = p.versao ?? 1;
+  if (!Number.isInteger(versao) || versao < 1) {
+    erros.push(`versao inválida: ${JSON.stringify(p.versao)}`);
+  } else if (versao > VERSAO_ATUAL) {
+    erros.push(`versao ${versao} é mais nova que a suportada (${VERSAO_ATUAL}): atualize o editor`);
+  }
+  if (!Array.isArray(p.blocks)) {
+    erros.push('blocks não é uma lista');
+    return { ok: false, erros };
+  }
+  const ids = new Set<string>();
+  for (const [i, b] of p.blocks.entries()) {
+    if (!b || typeof b !== 'object' || Array.isArray(b)) {
+      erros.push(`bloco ${i}: não é um objeto`);
+      continue;
+    }
+    if (typeof b.id !== 'string' || !b.id) {
+      erros.push(`bloco ${i}: id ausente ou inválido`);
+    } else if (ids.has(b.id)) {
+      erros.push(`bloco ${b.id}: id duplicado`);
+    } else {
+      ids.add(b.id);
+    }
+    if (typeof b.tipo !== 'string' || !registry[b.tipo]) {
+      erros.push(`bloco ${b.id ?? i}: tipo desconhecido (${JSON.stringify(b.tipo)})`);
+      continue; // sem tipo não dá para validar mais nada do bloco
+    }
+    if (!b.dados || typeof b.dados !== 'object' || Array.isArray(b.dados)) {
+      erros.push(`bloco ${b.id}: dados ausente ou inválido`);
+      continue; // sem dados não dá para validar campos
+    }
+    const faltantes = Object.keys(registry[b.tipo]?.defaults || {})
+      .filter((k) => !(k in b.dados!));
+    if (faltantes.length) {
+      erros.push(`bloco ${b.id} (${b.tipo}): campos obrigatórios ausentes: ${faltantes.join(', ')}`);
+    }
+    if (b.coluna !== undefined && !COLUNAS_VALIDAS.has(b.coluna)) {
+      erros.push(`bloco ${b.id}: coluna inválida (${JSON.stringify(b.coluna)})`);
+    }
+    for (const [caminho, onde] of camposDeImagem(b)) {
+      erros.push(...errosDeCaminho(caminho, onde));
+    }
+  }
+  return { ok: erros.length === 0, erros };
+}
+
+/**
+ * Sobe um projeto para a versão atual, SEM mutar o original (cópia profunda
+ * via JSON). Preenche campos que o tipo ganhou depois de o bloco ter sido
+ * salvo (o `defaults` do registry é a referência) e normaliza pranchas da
+ * era pré-linhas. Devolve { projeto, de, para, alteracoes }.
+ */
+export function migrar(projeto: Projeto, registry: Registry): { projeto: Projeto; de: number; para: number; alteracoes: string[] } {
+  const p = JSON.parse(JSON.stringify(projeto)) as Projeto;
+  const alteracoes: string[] = [];
+  if (!Number.isInteger(p.versao)) {
+    p.versao = 1;
+    alteracoes.push('versao ausente registrada como 1');
+  }
+  // Normalização de prancha ANTES do preenchimento de defaults: o default
+  // `linhas: []` do tipo satisfaria a checagem e a prancha legada (era
+  // pré-linhas) perderia a migração. Também cobre projetos que já tinham
+  // `versao` mas foram salvos por um caminho que não passava por ela.
+  for (const b of Array.isArray(p.blocks) ? p.blocks : []) {
+    if (b && b.tipo === TIPO_BLOCO.PRANCHA && !Array.isArray(b.dados?.linhas)) {
+      normalizarPrancha(b);
+      alteracoes.push(`${b.id}: prancha normalizada para o formato de linhas`);
+    }
+  }
+  // Versão 3: a Referência ganhou o campo `bibtex`. A entrada é sintetizada dos
+  // campos que já estavam salvos, e ANTES do preenchimento de defaults abaixo —
+  // senão o modelo do registry ocuparia o lugar e a chave citada (`\cite{}`)
+  // desapareceria do `.bib`. Referência que já tem entrada não é tocada.
+  if ((p.versao ?? 1) < 3) {
+    for (const b of Array.isArray(p.blocks) ? p.blocks : []) {
+      if (!b || b.tipo !== TIPO_BLOCO.REFERENCIA) continue;
+      if (!b.dados || typeof b.dados !== 'object') continue;
+      if (String(b.dados.bibtex ?? '').trim()) continue;
+      const entrada = bibTeXLegado(b.dados);
+      if (entrada) {
+        b.dados.bibtex = entrada;
+        alteracoes.push(`${b.id}: entrada BibTeX sintetizada dos campos salvos`);
+      }
+    }
+  }
+  // Campos que o tipo ganhou DEPOIS de o bloco ter sido salvo entram com o
+  // padrão do registry — em qualquer versão, não só na 1. Sem isto um projeto
+  // v4 gravado antes de `temFolhaRegistro` existir virava "campos obrigatórios
+  // ausentes" no validar e o arquivo inteiro não abria.
+  for (const b of Array.isArray(p.blocks) ? p.blocks : []) {
+    const def = b && registry?.[b.tipo ?? ''];
+    if (!def?.defaults || !b?.dados || typeof b.dados !== 'object') continue;
+    for (const [k, v] of Object.entries(def.defaults)) {
+      if (!(k in b.dados)) { b.dados[k] = structuredClone(v); alteracoes.push(`${b.id}: campo ${k} preenchido com o padrão`); }
+    }
+  }
+  if (p.versao === 1) {
+    p.versao = 2;
+    alteracoes.push('versao 1 -> 2');
+  }
+  if ((p.versao ?? 1) < 3) {
+    const de = p.versao;
+    p.versao = 3;
+    alteracoes.push(`versao ${de} -> 3`);
+  }
+  if ((p.versao ?? 1) < 4) {
+    p.estilo = { id: PERFIL_PADRAO, versao: VERSAO_PERFIL };
+    p.metadadosAcademicos = {};
+    alteracoes.push('perfil ausente migrado para Artbook');
+    p.versao = 4;
+    alteracoes.push('versao 3 -> 4');
+  } else {
+    if (!p.estilo) p.estilo = { id: PERFIL_PADRAO, versao: VERSAO_PERFIL };
+    if (!p.metadadosAcademicos || typeof p.metadadosAcademicos !== 'object' || Array.isArray(p.metadadosAcademicos)) {
+      p.metadadosAcademicos = {};
+      alteracoes.push('metadados acadêmicos inválidos reiniciados');
+    }
+  }
+  // A normalização também cobre projetos que já tinham `versao` mas salvos
+  // por um caminho que não passava por ela (ex.: localStorage antigo).
+  return { projeto: p, de: projeto.versao ?? 1, para: p.versao ?? 1, alteracoes };
+}
+
+/**
+ * Ciclo de abertura: texto (ou objeto) do disco -> documento.
+ * Devolve { ok, erros, doc, migracoes }. Quando `ok` é false, `doc` é null:
+ * quem chamou mantém o documento que já estava aberto (arquivo corrompido,
+ * versão futura ou validação reprovada não apagam o trabalho em tela).
+ */
+export function abrir(textoOuProjeto: string | Projeto, registry: Registry): {
+  ok: boolean;
+  erros: string[];
+  doc: {
+    blocks: BlocoProjeto[];
+    literal: boolean;
+    nocite: boolean;
+    estilo: Projeto['estilo'];
+    metadadosAcademicos: Record<string, unknown>;
+  } | null;
+  migracoes: string[];
+} {
+  const entrada = typeof textoOuProjeto === 'string'
+    ? parsear(textoOuProjeto)
+    : { ok: true as const, projeto: textoOuProjeto };
+  if (!entrada.ok) return { ok: false, erros: [entrada.erro], doc: null, migracoes: [] };
+  const migrado = migrar(entrada.projeto, registry);
+  const v = validar(migrado.projeto, registry);
+  if (!v.ok) return { ok: false, erros: v.erros, doc: null, migracoes: migrado.alteracoes };
+  return {
+    ok: true,
+    erros: [],
+    migracoes: migrado.alteracoes,
+    doc: {
+      blocks: migrado.projeto.blocks ?? [],
+      literal: !!migrado.projeto.literal,
+      nocite: !!migrado.projeto.nocite,
+      estilo: migrado.projeto.estilo,
+      metadadosAcademicos: migrado.projeto.metadadosAcademicos ?? {},
+    },
+  };
+}

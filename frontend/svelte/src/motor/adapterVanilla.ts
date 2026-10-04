@@ -14,14 +14,14 @@
  * - O desenho segue o layout real, mas ainda não incorpora efeitos visuais
  *   avançados (piscada, zoom, cursor de colaboração).
  */
-import * as st from '../../../src/state.js';
-import { blocks, paletaPorCategoria } from '../../../src/blocks/registry.js';
+import * as st from '../../../src/state.ts';
+import { blocks, paletaPorCategoria } from '../../../src/blocks/registry.ts';
 import { COLUNA, TIPO_BLOCO } from '../../../src/constants.js';
-import { paginar, limparCacheDeMedidas } from '../../../src/paginar.js';
+import { paginar, limparCacheDeMedidas } from '../../../src/paginar.ts';
 import { esc } from '../../../src/esc.ts';
-import { criarEditor } from '../../../src/editar.js';
-import { abrir, serializar, paraNDJSON } from '../../../src/projeto.mjs';
-import { catalogoPadrao, resolverPerfil, estiloDoPerfil } from '../../../src/perfis/documento.mjs';
+import { criarEditor } from '../../../src/editar.ts';
+import { abrir, serializar, paraNDJSON } from '../../../src/projeto.mts';
+import { catalogoPadrao, resolverPerfil, estiloDoPerfil } from '../../../src/perfis/documento.mts';
 import { FORMATO_PAGINA } from '../constants.ts';
 import '../../../css/artbook.css';
 
@@ -238,8 +238,8 @@ export class MotorVanillaAdapter {
 
   constructor() {
     // Quando `updateDados` for chamado, notificamos quem ouve o adapter.
-    this.#removerObservador = st.observarDados(({ bloco, campo }: { bloco: string; campo: string }) => {
-      this.#callbacks.forEach((cb) => cb({ tipo: 'dados', bloco, campo }));
+    this.#removerObservador = st.observarDados(({ bloco, campo }) => {
+      this.#callbacks.forEach((cb) => cb({ tipo: 'dados', bloco: bloco?.id ?? '', campo }));
       this.renderizar();
     });
   }
@@ -353,7 +353,7 @@ export class MotorVanillaAdapter {
   /**
    * Paleta agrupada por categoria (ordem do `paletaPorCategoria` real), com
    * rótulo e dica de coluna por bloco — a mesma informação do `#paleta` do app.
-   * No perfil TG ITA, `prancha` sai da lista, como em `ui/palette.js`.
+   * No perfil TG ITA, `prancha` sai da lista, como em `ui/palette.ts`.
    */
   paleta() {
     const academico = ['tg-ita', 'tcc-unip'].includes(st.doc.estilo?.id);

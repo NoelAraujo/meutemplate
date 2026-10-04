@@ -23,7 +23,7 @@
 // ============================================================================
 
 import { convertLatexToMarkup, MathfieldElement } from '../vendor/mathlive/mathlive.mjs';
-import * as st from './state.js';
+import * as st from './state.ts';
 import { esc } from './esc.ts';
 import { TIPO_BLOCO } from './constants.ts';
 import {
@@ -227,7 +227,7 @@ export function criarEditorMatematico({ paginas, redesenhar, aoSelecionar }: {
   }
 
   function aplicarFigura(evento: Event) {
-    const acao = acaoDoEvento(evento as unknown as Parameters<typeof acaoDoEvento>[0]);
+    const acao = acaoDoEvento(evento);
     const b = alvoDeFigura();
     if (!acao || !b) return;
     const decisao = figuraDaAcao({

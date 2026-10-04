@@ -1,4 +1,4 @@
-// filepath: web/src/ui/paginas-dos-blocos.mjs
+// filepath: web/src/ui/paginas-dos-blocos.mts
 // ============================================================================
 // EM QUE PÁGINA CADA BLOCO CAI — funções puras, sem DOM.
 //
@@ -9,6 +9,36 @@
 // ============================================================================
 
 /**
+ * Item de coluna paginada: cada fatia guarda o id do bloco original (`f.id`;
+ * as de palavras, em `f.base.id`).
+ */
+interface ItemPaginado {
+  f?: {
+    base?: { id?: string };
+    id?: string;
+  };
+}
+
+/** Coluna de uma página (`nota` ou `texto`), com os itens que couberam nela. */
+interface ColunaPaginada {
+  itens?: ItemPaginado[];
+}
+
+/** A forma da página que `src/paginar.js` devolve e que este módulo lê. */
+export interface PaginaPaginada {
+  numero?: number;
+  capituloId?: string;
+  nota?: ColunaPaginada | null;
+  texto?: ColunaPaginada | null;
+  prancha?: { origemId?: string } | null;
+}
+
+export interface GrupoDePagina {
+  pagina: number | null;
+  ids: string[];
+}
+
+/**
  * Mapa `id -> primeira pagina (1-based)` em que cada bloco aparece.
  *
  * Cada fatia guarda o id do bloco original (`f.id`; as de palavras, em
@@ -17,12 +47,11 @@
  * tem o `<span data-id>` mais próximo do topo. Cobertura: colunas nota + texto,
  * todas as páginas, o cabeçalho de capítulo (`capituloId`) e as pranchas
  * (página inteira, sem colunas), que guardam o id em `prancha.origemId`.
- *
- * @param {Array<object>} paginas saída de `src/paginar.js`
- * @returns {Map<string, number>}
  */
-export function idParaPaginas(paginas) {
-  const mapa = new Map();
+export function idParaPaginas(
+  paginas: readonly PaginaPaginada[] | null | undefined,
+): Map<string, number> {
+  const mapa = new Map<string, number>();
   if (!Array.isArray(paginas)) return mapa;
   for (let i = 0; i < paginas.length; i += 1) {
     const p = paginas[i];
@@ -54,17 +83,16 @@ export function idParaPaginas(paginas) {
  *
  * Sem mapa nenhum (paginação ainda não rodou ou falhou), sai um grupo só com
  * `pagina: null` — a lista continua usável, só sem cabeçalhos.
- *
- * @param {string[]} ids
- * @param {Map<string, number>} mapa  de `idParaPaginas`
- * @returns {Array<{pagina: number|null, ids: string[]}>}
  */
-export function agruparPorPagina(ids, mapa) {
-  const grupos = [];
-  let corrente = null;
+export function agruparPorPagina(
+  ids: readonly string[],
+  mapa: ReadonlyMap<string, number> | null | undefined,
+): GrupoDePagina[] {
+  const grupos: GrupoDePagina[] = [];
+  let corrente: number | null = null;
   for (const id of ids) {
     const n = mapa?.get(id);
-    const pagina = n && (corrente === null || n > corrente) ? n : corrente;
+    const pagina: number | null = n && (corrente === null || n > corrente) ? n : corrente;
     const ultimo = grupos[grupos.length - 1];
     if (ultimo && ultimo.pagina === pagina) ultimo.ids.push(id);
     else grupos.push({ pagina, ids: [id] });

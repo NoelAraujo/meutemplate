@@ -11,7 +11,7 @@
 // fica no `math/figuras.js`.
 // ============================================================================
 
-import { ALTURAS, ALTURA_PADRAO, normalizarFigura } from '../math/figuras.js';
+import { ALTURAS, ALTURA_PADRAO, normalizarFigura } from '../math/figuras.ts';
 import {
   camposDoTipo, numeroDaFaixa, opcoesAlteradas, opcoesEfetivas, tituloDasConfiguracoes,
 } from '../math/figuras-opcoes.mts';
@@ -58,7 +58,7 @@ interface AlvoEventoFigura {
 
 interface EventoFigura {
   type: string;
-  target?: AlvoEventoFigura | null;
+  target?: unknown;
 }
 
 interface RaizControleFigura {
@@ -91,7 +91,7 @@ export async function opcoesPara(latex: string): Promise<ResultadoOpcoesFigura> 
   if (existente) return existente;
   const promessa = (async () => {
     try {
-      return await (await import('../math/figuras.js')).opcoesDaEquacao(chave) as ResultadoOpcoesFigura;
+      return await (await import('../math/figuras.ts')).opcoesDaEquacao(chave) as ResultadoOpcoesFigura;
     } catch (erro) {
       const mensagem = erro instanceof Error ? erro.message : String(erro);
       return { erro: mensagem, opcoes: [], plotavel: false, motivo: '' };
@@ -279,7 +279,9 @@ function caixa(miolo: string): string {
  * @returns {{acao: 'aplicar'|'remover'|'altura', altura?: number}|null}
  */
 export function acaoDoEvento(evento: EventoFigura | null | undefined): AcaoFigura | null {
-  const alvo = evento?.target;
+  // O alvo é o elemento DOM do controle (ou um dublê de teste): o contrato aqui
+  // é só o que a ação precisa ler — `closest`, `dataset` e `value`.
+  const alvo = (evento?.target ?? null) as AlvoEventoFigura | null;
   const botao = alvo?.closest?.('[data-figura-act]');
   if (botao && evento?.type === 'click') return { acao: botao.dataset?.figuraAct ?? '' };
   // A altura só vale no `change`: no clique do `<select>` nada mudou ainda, e

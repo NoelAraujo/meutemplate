@@ -9,14 +9,14 @@
 // aparece na tela — aparece no LaTeX de quem baixou o arquivo. Por isso o
 // primeiro teste fixa a saída inteira de um documento mínimo.
 
-import { instalarDomFalso } from './test-dom.mjs';
+import { instalarDomFalso } from './test-dom.mts';
 
 instalarDomFalso();
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { gerarTeX, gerarBib, referenciasCitadas } = await import('./exportar.js');
+const { gerarTeX, gerarBib, referenciasCitadas } = await import('./exportar.ts');
 const { COLUNA } = await import('./constants.ts');
 
 const b = (id, tipo, dados, coluna) => ({ id, tipo, dados, ...(coluna ? { coluna } : {}) });

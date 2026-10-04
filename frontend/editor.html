@@ -327,7 +327,7 @@
   <!-- A bancada (tema e painel) é independente do documento: um módulo só
        para ela, carregado ao lado do app.js. -->
   <script type="module" src="src/bancada.js"></script>
-  <script type="module" src="src/app.js"></script>
+  <script type="module" src="src/app.ts"></script>
   <script type="module" src="src/ui/menus-barra.mts"></script>
   <!-- Navegador flutuante de páginas (Frente 5 do checklist). Auto-monta: usa
        MutationObserver em #paginas para se re-apertar a cada redesenho do app,
@@ -337,11 +337,11 @@
        folha é reconstruída a cada redesenho, e este satélite redesenha (ou
        MOVE, para não perder o zoom do usuário) os gráficos depois. O motor do
        nuwell só é carregado quando a folha tiver alguma figura. -->
-  <script type="module" src="src/ui/figura-plot.mjs"></script>
+  <script type="module" src="src/ui/figura-plot.mts"></script>
   <!-- Painel esquerdo dinâmico (Frente 3 do checklist): abas Estrutura/Inserir,
        badge de página e gaveta de referências. Satélite igual ao navegador. -->
   <script type="module" src="src/ui/painel-tabs.mts"></script>
-  <script type="module" src="src/ui/empilhar-pretextuais.mjs"></script>
+  <script type="module" src="src/ui/empilhar-pretextuais.mts"></script>
   <script type="module" src="src/ui/tooltip-campos.mts"></script>
   <script type="module" src="src/ui/comodidades-campos.mts"></script>
 </body>

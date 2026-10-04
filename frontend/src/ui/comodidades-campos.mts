@@ -8,9 +8,9 @@
 // mantendo suporte a texto customizado e sincronizando via DOM e Yjs.
 // ============================================================================
 
-import { CURSOS_ITA } from '../perfis/pretextuais-ita.mjs';
+import { CURSOS_ITA } from '../perfis/pretextuais-ita.mts';
 import { CURSOS_UNIP } from '../perfis/cursos-unip.mts';
-import * as st from '../state.js';
+import * as st from '../state.ts';
 
 type Catalogo = { titulo: string; itens: readonly string[] };
 

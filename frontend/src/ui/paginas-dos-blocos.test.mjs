@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { agruparPorPagina, idParaPaginas } from './paginas-dos-blocos.mjs';
+import { agruparPorPagina, idParaPaginas } from './paginas-dos-blocos.mts';
 
 const item = (id) => ({ f: { base: { id } } });
 

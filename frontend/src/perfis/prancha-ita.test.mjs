@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { instalarDomFalso, variaveisDoCss } from '../test-dom.mjs';
-import { MODELOS } from '../blocks/prancha.mjs';
+import { instalarDomFalso, variaveisDoCss } from '../test-dom.mts';
+import { MODELOS } from '../blocks/prancha.mts';
 import { letraDaSubfigura } from './figura-composta-ita.mts';
 
 instalarDomFalso(variaveisDoCss());
-const { paginar, limparCacheDeMedidas, medir } = await import('../paginar.js');
-const { blocks } = await import('../blocks/registry.js');
-const { fatiasDaPranchaIta } = await import('../blocks/registry/prancha-ita.js');
+const { paginar, limparCacheDeMedidas, medir } = await import('../paginar.ts');
+const { blocks } = await import('../blocks/registry.ts');
+const { fatiasDaPranchaIta } = await import('../blocks/registry/prancha-ita.ts');
 const bloco = (id, tipo, dados) => ({ id, tipo, dados });
 const linhas = Array.from({ length: 5 }, (_, i) => ({
   id: `l${i}`,

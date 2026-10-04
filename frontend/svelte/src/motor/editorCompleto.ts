@@ -66,12 +66,12 @@ export function iniciarEditorCompleto(): Promise<void> {
       carregarCssMathlive(),
     ]);
     await import('../../../src/bancada.js');
-    await import('../../../src/app.js');
+    await import('../../../src/app.ts');
     await import('../../../src/ui/menus-barra.mts');
     await import('../../../src/ui/navegador-paginas.mts');
-    await import('../../../src/ui/figura-plot.mjs');
+    await import('../../../src/ui/figura-plot.mts');
     // As três abas são montadas pelo shell Svelte (incluindo Inspetor).
-    await import('../../../src/ui/empilhar-pretextuais.mjs');
+    await import('../../../src/ui/empilhar-pretextuais.mts');
     await import('../../../src/ui/tooltip-campos.mts');
     await import('../../../src/ui/comodidades-campos.mts');
   })();

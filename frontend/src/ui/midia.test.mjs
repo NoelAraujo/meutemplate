@@ -1,7 +1,7 @@
 // filepath: web/src/ui/midia.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { indiceInsercao, criarDadosFigura, acharArquivoImagem } from './midia.js';
+import { indiceInsercao, criarDadosFigura, acharArquivoImagem } from './midia.ts';
 
 test('indiceInsercao com lista vazia retorna 0', () => {
   assert.equal(indiceInsercao([], 'qualquer'), 0);

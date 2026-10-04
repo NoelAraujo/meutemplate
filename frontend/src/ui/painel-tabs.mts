@@ -26,9 +26,9 @@
 // Funções puras (testáveis sem DOM).
 // ---------------------------------------------------------------------------
 
-// `idParaPaginas` mora em `paginas-dos-blocos.mjs` (a lista de blocos agrupa
+// `idParaPaginas` mora em `paginas-dos-blocos.mts` (a lista de blocos agrupa
 // por página com ele); reexportado aqui para quem já importava deste módulo.
-export { idParaPaginas } from './paginas-dos-blocos.mjs';
+export { idParaPaginas } from './paginas-dos-blocos.mts';
 
 /**
  * Versão DOM: pega o NÓ `<section class="papel" data-id="...">` mais próximo de
@@ -239,7 +239,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     // Import lazy do registry: no Node ele quebra (MathLive), mas no browser
     // resolve e nos dá `paletaPorCategoria` para a aba "Inserir".
     try {
-      const { paletaPorCategoria } = await import('../blocks/registry.js');
+      const { paletaPorCategoria } = await import('../blocks/registry.ts');
       // Compatibilidade: se a paleta já foi desenhada pelo app.js, escondemos
       // o cabeçalho original ("Adicionar bloco") e entregamos a nossa.
       criarPainelTabs({ paletaPorCategoria });

@@ -1,16 +1,16 @@
-<script lang="ts">
+<script>
   import { onMount } from 'svelte';
-  import { SalaDeVoz, type EstadoVoz, type SalaVozContext } from '../../../src/cola/voz.ts';
+  import { SalaDeVoz } from '../../../src/cola/voz.ts';
 
-  let contexto = $state<SalaVozContext | null>(null);
-  let estado = $state<EstadoVoz>({ status: 'fora', silenciado: false, participantes: [], erro: '' });
-  let chamada: SalaDeVoz;
+  let contexto = $state(null);
+  let estado = $state({ status: 'fora', silenciado: false, participantes: [], erro: '' });
+  let chamada;
 
   onMount(() => {
     chamada = new SalaDeVoz((novo) => { estado = novo; });
-    const atualizarSala = (evento: Event) => {
+    const atualizarSala = (evento) => {
       if (!(evento instanceof CustomEvent)) return;
-      const detalhe: unknown = evento.detail;
+      const detalhe = evento.detail;
       contexto = ehContextoDeVoz(detalhe) ? detalhe : null;
       chamada.definirSala(contexto);
     };
@@ -21,15 +21,14 @@
     };
   });
 
-  function ehContextoDeVoz(valor: unknown): valor is SalaVozContext {
+  function ehContextoDeVoz(valor) {
     if (typeof valor !== 'object' || valor === null) return false;
-    const detalhe = valor as Record<string, unknown>;
-    return detalhe.ativa === true
-      && typeof detalhe.topico === 'string'
-      && typeof detalhe.peerId === 'string'
-      && typeof detalhe.urlSinalizacao === 'string'
-      && Array.isArray(detalhe.iceServers)
-      && typeof detalhe.nome === 'string';
+    return valor.ativa === true
+      && typeof valor.topico === 'string'
+      && typeof valor.peerId === 'string'
+      && typeof valor.urlSinalizacao === 'string'
+      && Array.isArray(valor.iceServers)
+      && typeof valor.nome === 'string';
   }
 
   function entrar() { void chamada.entrar(); }

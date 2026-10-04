@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { caminhoFiguraP2P, criarResolutorFigurasP2P, hashDaFiguraP2P } from './figuras-editor.mjs';
+import { caminhoFiguraP2P, criarResolutorFigurasP2P, hashDaFiguraP2P } from './figuras-editor.mts';
 
 const hash = 'a'.repeat(64);
 

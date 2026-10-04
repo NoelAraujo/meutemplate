@@ -8,7 +8,7 @@ import {
   ESCADA, MODELO, MODELOS, blocosDaLinha, capacidadeDoModelo, gradeDoModelo, linhaDoBloco,
   linhasComFigura, modeloParaFiguras, modeloPorId, normalizarPrancha, novaLinhaPrancha,
   recorteAtivo, repartirEmColunas,
-} from './prancha.mjs';
+} from './prancha.mts';
 import { TIPO_BLOCO } from '../constants.ts';
 
 const figura = (imagem) => ({ imagem, figuraLargura: '1', legendaFigura: '', credito: '', etiqueta: '' });

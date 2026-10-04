@@ -4,10 +4,10 @@
 // de `~nota~` para quem vem do LaTeX.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { instalarDomFalso } from './test-dom.mjs';
+import { instalarDomFalso } from './test-dom.mts';
 instalarDomFalso();
-const { analisar, html, textoSimples, paraLaTeX } = await import('./inline.js');
-const { trocarNota } = await import('./editar.js');
+const { analisar, html, textoSimples, paraLaTeX } = await import('./inline.ts');
+const { trocarNota } = await import('./editar.ts');
 
 test('editar o rodapé preserva a inicial maiúscula em notas LaTeX', () => {
   assert.equal(trocarNota('Texto \\footnote{primeira nota}.', 0, 'Primeira nota'),

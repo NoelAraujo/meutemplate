@@ -1,4 +1,4 @@
-import { linhasComFigura } from '../blocks/prancha.mjs';
+import { linhasComFigura } from '../blocks/prancha.mts';
 
 interface DadosFigura {
   legendaFigura?: string | null;

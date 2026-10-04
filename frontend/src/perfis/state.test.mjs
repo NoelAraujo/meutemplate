@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as state from '../state.js';
+import * as state from '../state.ts';
 
 test('trocar perfil e desfazer/refazer preserva os mesmos blocos e preferências', () => {
   const blocks = [{ id: 'p1', tipo: 'paragrafo', coluna: 'nota', dados: { texto: 'preservado', extra: { futuro: true } } }];

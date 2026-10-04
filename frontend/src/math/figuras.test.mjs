@@ -19,7 +19,7 @@ import {
   htmlDoQuadro,
   normalizarFigura,
   opcoesDaEquacao,
-} from './figuras.js';
+} from './figuras.ts';
 
 /** equação -> ids dos tipos de figura esperados. */
 const CORPUS = {

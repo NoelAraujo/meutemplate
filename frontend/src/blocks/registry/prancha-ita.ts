@@ -1,0 +1,86 @@
+import { fatiaDeLinhas, medir } from '../../paginar.ts';
+import { linhasComFigura } from '../prancha.mts';
+import type { CelulaFigura, LinhaPrancha } from '../prancha.mts';
+import { letraDaSubfigura } from '../../perfis/figura-composta-ita.mts';
+import { textoSimples } from '../../inline.ts';
+import { attrCelula, attrMedidas, caminhoLinha, creditoLinha, larguraDaFigura } from './desenho.ts';
+import { comMarcas, editavel, esc } from './comum.ts';
+import type { BlocoComum, ContextoBloco } from './comum.ts';
+import { realcar } from './realce.ts';
+
+interface FatiaPranchaIta {
+  tipo: string;
+  id?: string;
+  nome: string;
+  notas: unknown[];
+  html: string;
+  largura?: number;
+  fatiar(espaco: number): { parte: FatiaPranchaIta; resto: FatiaPranchaIta } | null;
+}
+
+/** Projeção acadêmica: conserva os dados da prancha para a volta ao Artbook. */
+export function fatiasDaPranchaIta(bloco: BlocoComum, ctx: ContextoBloco): FatiaPranchaIta[] {
+  const figuras = linhasComFigura(bloco.dados);
+  const composto = figuras.length > 1;
+  const numero = esc(ctx.numeros?.get(bloco.id) || 'Figura');
+  const marca = (texto: unknown, campo: string): string => comMarcas({ texto: texto || '', ctx, bloco, campo });
+  const partes = figuras.map((linha, indice) => {
+    const dados: CelulaFigura = linha.figura ?? {};
+    const campo = caminhoLinha(linha, 'figura', 'legendaFigura');
+    const creditoCampo = caminhoLinha(linha, 'figura', 'credito');
+    const letra = composto ? `(${letraDaSubfigura(indice)})` : '';
+    const credito = creditoLinha(dados).trim();
+    const fonte = credito && credito.toLocaleLowerCase('pt-BR') !== 'autoria própria'
+      ? ` (${marca(credito, creditoCampo)})` : '';
+    const imagem = String(dados.imagem || '').trim();
+    const atributos = ` data-id="${esc(bloco.id)}" data-nome="Subfigura"${attrCelula(linha, 'figura')}`;
+    const desenho = imagem
+      ? `<div class="figura-imagem-wrap" style="max-width:${larguraDaFigura(dados) * 100}%"><img src="${esc(imagem)}" alt="${esc(textoSimples(dados.legendaFigura || ''))}"${attrMedidas(dados)} onerror="this.closest('.figura-imagem-wrap')?.classList.add('ausente')"><div class="aviso-imagem-ausente">Imagem não encontrada <code>${esc(imagem)}</code></div></div>`
+      : '<div class="sem-imagem">(figura)</div>';
+    return {
+      imagem: `<div class="subfigura-ita"${atributos}>${desenho}<span class="subfigura-letra">${letra}</span></div>`,
+      legenda: `<span class="subfigura-descricao"${atributos}>${letra ? `<span>${letra} </span>` : ''}<span${editavel(bloco, campo)} data-placeholder="Descrição da parte">${marca(dados.legendaFigura, campo)}</span><span class="credito"${editavel(bloco, creditoCampo)}>${fonte}</span></span>`,
+    };
+  });
+  // Quebra somente entre fileiras; repete a identificação com continuação e
+  // mantém cada descrição junto de sua imagem, sem renumerar a composição.
+  const criarFigura = (de: number, ate: number): FatiaPranchaIta => ({
+    tipo: 'figura', id: bloco.id, nome: 'Figura composta', notas: [],
+    html: `<figure class="figura figura-composta-ita" data-id="${esc(bloco.id)}" data-nome="Figura composta">`
+      + `<div class="subfiguras-ita${composto ? '' : ' subfiguras-unica'}">${partes.slice(de, ate).map((p) => p.imagem).join('')}</div>`
+      + `<figcaption class="legenda legenda-ita"><span class="rotulo">${numero}${de ? ' (continuação)' : ''}</span><span class="travessao"> - </span>`
+      + `<span class="texto"${de === 0 ? editavel(bloco, 'titulo') : ''} data-placeholder="Título da figura composta">${marca(bloco.dados?.titulo, 'titulo')}</span>`
+      + `<div class="subfiguras-legenda">${partes.slice(de, ate).map((p) => p.legenda).join('; ')}</div></figcaption></figure>`,
+    fatiar(espaco: number) {
+      for (let fim = de + Math.floor((ate - de - 1) / 2) * 2; fim > de; fim -= 2) {
+        const parte = criarFigura(de, fim);
+        if (medir(parte.html, this.largura || 0).altura <= espaco) {
+          return { parte, resto: criarFigura(fim, ate) };
+        }
+      }
+      return null;
+    },
+  });
+  const fatias: FatiaPranchaIta[] = partes.length ? [criarFigura(0, partes.length)] : [];
+  // Códigos de qualquer modelo entram no fluxo e podem quebrar entre páginas.
+  for (const linha of (bloco.dados?.linhas as LinhaPrancha[] | undefined) || []) {
+    if (!linha.codigo) continue;
+    const dados = linha.codigo;
+    const campo = caminhoLinha(linha, 'codigo', 'codigo');
+    const creditoCampo = caminhoLinha(linha, 'codigo', 'creditoPrograma');
+    const linhas = String(dados.codigo || '').replace(/\t/g, '    ').split('\n');
+    while (linhas.length && !linhas.at(-1)?.trim()) linhas.pop();
+    if (!linhas.length) continue;
+    fatias.push(fatiaDeLinhas({
+      base: {
+        tipo: 'codigo', id: bloco.id, nome: 'Código',
+        atributos: ` data-id="${esc(bloco.id)}" data-nome="Código"${attrCelula(linha, 'codigo')}`,
+        editavel: editavel(bloco, campo), campoNota: campo, quebra: true,
+        credito: `<span class="rotulo">${esc(ctx.numeros?.get(`${bloco.id}:${linha.id}:codigo`) || 'Programa')}</span><span class="travessao"> -- </span><span class="credito"${editavel(bloco, creditoCampo)}>${marca(dados.creditoPrograma, creditoCampo)}</span>`,
+      },
+      linhas: linhas.map((l) => dados.linguagem ? realcar(l, dados.linguagem) : esc(l)),
+      de: 0, ate: linhas.length,
+    }) as unknown as FatiaPranchaIta);
+  }
+  return fatias;
+}

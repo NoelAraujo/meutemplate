@@ -1,4 +1,4 @@
-import { pxDe } from '../paginar.js';
+import { pxDe } from '../paginar.ts';
 import {
   CHAVE_ZOOM,
   ZOOM_MAX,

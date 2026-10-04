@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { criarAtivadorPerfis } from './ativacao.mjs';
-import { criarCatalogoPerfis } from './documento.mjs';
+import { criarAtivadorPerfis } from './ativacao.mts';
+import { criarCatalogoPerfis } from './documento.mts';
 
 const catalogo = criarCatalogoPerfis([
   { id: 'artbook', nome: 'Artbook', css: ['a.css'], composicao: 'duas-colunas' },

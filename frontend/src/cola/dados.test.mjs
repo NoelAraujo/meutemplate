@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { instalarDomFalso } from '../test-dom.mjs';
+import { instalarDomFalso } from '../test-dom.mts';
 import { Y } from '../../vendor/cola/cola.mjs';
 import { criarDoc, inserirBloco, lerBloco, sincronizar, textoDe, meta, blocos,
     migrarFormatoLegado, VERSAO_FORMATO } from './doc.ts';
 import { publicarCampo, publicarColuna } from './dados.ts';
-import * as st from '../state.js';
+import * as st from '../state.ts';
 
 instalarDomFalso();
-const { blocks } = await import('../blocks/registry.js');
+const { blocks } = await import('../blocks/registry.ts');
 
 for (const [tipo, definicao] of Object.entries(blocks)) {
     test(`${tipo}: todos os campos de dados são publicados e aplicados no outro documento`, () => {

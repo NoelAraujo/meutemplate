@@ -4,7 +4,7 @@ import { blocos, ORIGEM_LOCAL, CAMPOS_TEXTO_PADRAO } from './doc.ts';
 import type { BlocoDocumento } from './doc.ts';
 import { Y } from '../../vendor/cola/cola.mjs';
 import type { ColaDoc, ColaMap } from '../../vendor/cola/cola.mjs';
-import { aplicarDeltaYText } from './ponte.mjs';
+import { aplicarDeltaYText } from './ponte.mts';
 
 export const valoresIguais = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 

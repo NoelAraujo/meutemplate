@@ -27,7 +27,7 @@ import {
     nomeDoBanco,
     nomeDoTopico,
     sortearSala,
-} from './sala.js';
+} from './sala.ts';
 import { VERSAO_FORMATO } from './doc.ts';
 
 /** Armazenamento de mentira, com a mesma cara do localStorage. */

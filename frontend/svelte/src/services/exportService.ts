@@ -9,7 +9,7 @@ const NOME_PADRAO_BIB = 'referencias';
  * Serviço de exportação.
  *
  * `.tex` e `.bib` são gerados no cliente pelo MESMO código do editor
- * (`frontend/src/exportar.js`) sobre o documento real do motor Vanilla;
+ * (`frontend/src/exportar.ts`) sobre o documento real do motor Vanilla;
  * `.zip` envia tex/bib ao backend (`POST /api/exportar`), que acrescenta
  * artbook.cls, fontes e as imagens que o .tex usa.
  */
@@ -20,7 +20,7 @@ class ExportService {
     if (!doc.blocks.length) {
       throw new Error(MENSAGEM.DOCUMENTO_VAZIO);
     }
-    const { gerarTeX, gerarBib } = await import('../../../src/exportar.js');
+    const { gerarTeX, gerarBib } = await import('../../../src/exportar.ts');
     return { tex: gerarTeX(doc, motor.ctxNumeros()), bib: gerarBib(doc) };
   }
 

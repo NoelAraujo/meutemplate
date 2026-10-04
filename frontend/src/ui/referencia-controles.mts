@@ -1,9 +1,42 @@
 // Formulários baseados nos tipos de material do manual de referências do ITA
 // e nos elementos essenciais da ABNT NBR 6023:2025. BibTeX é a fonte dos dados.
-import { analisarBibTeX, bibTeXLegado } from '../bibtex.mts';
+import { analisarBibTeX, bibTeXLegado, type EntradaBibTeX } from '../bibtex.mts';
 import { esc } from '../esc.ts';
 
-const campo = (key, label, obrigatorio = false, dica = '') => ({ key, label, obrigatorio, dica });
+/** Campo do formulário de referência; `key` é o nome no BibTeX. */
+export interface CampoReferencia {
+  key: string;
+  label: string;
+  obrigatorio: boolean;
+  dica: string;
+}
+
+/** Tipo de material (livro, artigo, TCC...) com os campos que o formulário pede. */
+export interface TipoReferencia {
+  id: string;
+  label: string;
+  bib: string;
+  campos: CampoReferencia[];
+}
+
+/** Os dados do bloco `referencia`, como o inspetor os entrega. */
+export interface DadosBlocoReferencia {
+  bibtex?: string;
+  chave?: string;
+  titulo?: string;
+  autor?: string;
+  ano?: string;
+  detalhes?: string;
+  modoReferencia?: string;
+  autoriaInstitucional?: boolean;
+}
+
+export interface BlocoReferencia {
+  id: string;
+  dados: DadosBlocoReferencia;
+}
+
+const campo = (key: string, label: string, obrigatorio = false, dica = ''): CampoReferencia => ({ key, label, obrigatorio, dica });
 const titulo = campo('title', 'Título', true);
 const ano = campo('year', 'Ano de publicação', true, 'Transcreva a data da fonte; estimativas podem ser indicadas entre colchetes, como [2024?].');
 const local = campo('address', 'Local de publicação', true);
@@ -11,12 +44,12 @@ const editora = campo('publisher', 'Editora', true);
 const edicao = campo('edition', 'Edição (se houver)');
 const paginas = campo('pages', 'Páginas ou identificador do artigo', false, 'Ex.: 15–28 ou e12345. Preencha quando constar na fonte.');
 const online = [campo('doi', 'DOI (se houver)'), campo('url', 'Endereço eletrônico (URL)'), campo('urldate', 'Data de acesso', false, 'Ex.: 2026-10-03 ou 3 out. 2026. Necessária quando há URL.')];
-const academico = (label) => [titulo, campo('year', 'Ano do depósito', true),
+const academico = (label: string): CampoReferencia[] => [titulo, campo('year', 'Ano do depósito', true),
   campo('type', 'Tipo de trabalho e grau/curso', true, `Ex.: ${label} (Mestrado em Engenharia).`),
   campo('school', 'Instituição / departamento', true), campo('address', 'Cidade', true),
   campo('defenseyear', 'Ano da defesa ou apresentação', true), campo('pagetotal', 'Total de páginas ou folhas', false, 'Ex.: 79 f. ou 120 p.')];
 
-export const TIPOS_REFERENCIA = [
+export const TIPOS_REFERENCIA: TipoReferencia[] = [
   { id: 'livro', label: 'Livro', bib: 'book', campos: [titulo, edicao, local, editora, ano] },
   { id: 'artigo', label: 'Artigo', bib: 'article', campos: [titulo, campo('journal', 'Título do periódico', true), local,
     campo('volume', 'Volume (se houver)'), campo('number', 'Número (se houver)'), paginas,
@@ -40,28 +73,29 @@ export const TIPOS_REFERENCIA = [
     campo('number', 'Identificação da norma', true, 'Ex.: ABNT NBR 6023:2025.'), local, editora, ano] },
 ];
 
-export function entradaDaReferencia(b) {
+export function entradaDaReferencia(b: BlocoReferencia): EntradaBibTeX {
   return analisarBibTeX(b.dados.bibtex) || analisarBibTeX(bibTeXLegado({ ...b.dados, chave: b.dados.chave || b.id }))
     || { tipo: 'book', chave: b.dados.chave || b.id, campos: {} };
 }
 
-export function modoDaReferencia(b) {
-  if (b.dados.modoReferencia === 'bibtex' || TIPOS_REFERENCIA.some(t => t.id === b.dados.modoReferencia)) {
-    return b.dados.modoReferencia;
+export function modoDaReferencia(b: BlocoReferencia): string {
+  const modo = b.dados.modoReferencia;
+  if (typeof modo === 'string' && (modo === 'bibtex' || TIPOS_REFERENCIA.some(t => t.id === modo))) {
+    return modo;
   }
   // Importações continuam no modo original até o autor escolher um formulário.
   return String(b.dados.bibtex || '').trim() || b.dados.titulo ? 'bibtex' : 'livro';
 }
 
-export function camposDaReferencia(tipo) {
+export function camposDaReferencia(tipo: TipoReferencia): CampoReferencia[] {
   return [...tipo.campos, ...online.map(f => ({ ...f, obrigatorio: tipo.id === 'site' && ['url', 'urldate'].includes(f.key) })),
     campo('note', 'Informações complementares')];
 }
 
-const nomesParaFormulario = (valor = '') => valor.split(/\s+and\s+/iu)
+const nomesParaFormulario = (valor = ''): string => valor.split(/\s+and\s+/iu)
   .map(nome => nome.replace(/^\{(.*)\}$/u, '$1')).join('; ');
 
-export function htmlControlesReferencia(b) {
+export function htmlControlesReferencia(b: BlocoReferencia): string {
   const modo = modoDaReferencia(b);
   const entrada = entradaDaReferencia(b);
   const tipo = TIPOS_REFERENCIA.find(t => t.id === modo);
@@ -94,9 +128,14 @@ export function htmlControlesReferencia(b) {
 }
 
 /** Preserva campos importados que o formulário não conhece. */
-export function bibtexDoFormulario({ entrada, tipo, valores, institucional = false }) {
-  const campos = { ...entrada.campos };
-  const literal = valor => String(valor || '').trim().replace(/[{}]/gu, c => `\\${c}`);
+export function bibtexDoFormulario({ entrada, tipo, valores, institucional = false }: {
+  entrada: EntradaBibTeX;
+  tipo: TipoReferencia;
+  valores: Record<string, string | undefined>;
+  institucional?: boolean;
+}): string | null {
+  const campos: Record<string, string> = { ...entrada.campos };
+  const literal = (valor: unknown): string => String(valor || '').trim().replace(/[{}]/gu, c => `\\${c}`);
   for (const [nome, valor] of Object.entries(valores)) {
     if (nome === 'chave') continue;
     if (nome === 'author' || nome === 'editor') {
@@ -115,7 +154,11 @@ export function bibtexDoFormulario({ entrada, tipo, valores, institucional = fal
     .map(([k, v]) => `  ${k} = {${v}}`).join(',\n') + '\n}';
 }
 
-export function pendenciasReferencia({ tipo, valores, chaves = [] }) {
+export function pendenciasReferencia({ tipo, valores, chaves = [] }: {
+  tipo: TipoReferencia;
+  valores: Record<string, string | undefined>;
+  chaves?: string[];
+}): string {
   const faltantes = [campo('chave', 'Chave', true), campo('author', 'Autoridade responsável', tipo.id === 'norma'), ...camposDaReferencia(tipo)]
     .filter(f => f.obrigatorio && !String(valores[f.key] || '').trim()).map(f => f.label);
   if (valores.url && !valores.urldate && !faltantes.includes('Data de acesso')) faltantes.push('Data de acesso');

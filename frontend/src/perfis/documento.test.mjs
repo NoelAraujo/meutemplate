@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   PERFIL_PADRAO, criarCatalogoPerfis, catalogoPadrao, resolverPerfil,
   validarSelecaoPerfil,
-} from './documento.mjs';
+} from './documento.mts';
 
 test('Artbook é o perfil legado e TG ITA declara suas próprias folhas, CSS e composição', () => {
   assert.equal(PERFIL_PADRAO, 'artbook');

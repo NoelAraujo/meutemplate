@@ -108,23 +108,49 @@ objetivo.
   medidas CSS, altura/HTML, elemento DOM simulado e instalação dos globais.
   Imports atualizados nos sete testes consumidores. Typecheck isolado do helper,
   ESLint focado, 88 testes Node relacionados e 8 cenários Chromium passaram.
-  O typecheck global está acompanhando migrações paralelas e aponta erros em
-  `ui/inspetor.ts`, fora deste lote.
+  O typecheck global está acompanhando migrações paralelas e apontava erros em
+  `ui/inspetor.ts`, fora deste lote — zerados no A1.
 
 - [x] **[CONCLUÍDO — U2c]** `frontend/src/editar.js` migrado para `.ts`, com
   tipos para conversões DOM↔marcação, caret, listeners e callbacks. Mantido
-  `editar.js` como shim de compatibilidade enquanto os consumidores migravam.
+  `editar.js` como shim de compatibilidade enquanto os consumidores migravam
+  (**removido no A1**).
   Typecheck filtrado sem erros em `editar.ts` e `inline.test.mjs` passou (9/9).
-- [ ] **[RESERVADO — A1]** `frontend/src/app.js` passa a ser o escopo do agente
-  que encerrou os lotes de UI (combinado com o usuário: só `app.js` daqui pra
-  frente). A migração dele continua sendo a **última**, porque coordena todas as
-  áreas — e agora está bloqueada pelo typecheck em andamento de `inspetor.ts`.
-- [ ] **[EM ANDAMENTO — U2e]** Migrar `frontend/src/ui/inspetor.js` para
-  `.ts`, tipando o contrato injetado pelo app, os controles DOM e as integrações
-  de bloco/perfil. Arquivos reservados: `src/ui/inspetor.ts` e
-  `src/ui/inspetor.js` como shim transitório; `src/app.js` continua reservado
-  para A1. O shim reexporta o módulo TS até a limpeza do import na integração.
-  Agente atual: Codex. Typecheck e integração ainda pendentes.
+- [x] **[CONCLUÍDO — A1]** `frontend/src/app.js` migrado para `app.ts` (a
+  orquestração do editor: boot, render/paginação, inspetor, paleta, listas,
+  colaboração/WebRTC, zoom, exportação e mídia). Base: a transcrição estrita já
+  existente em `teste/conversao-typescript/transcricao/frontend/src/app.ts`
+  (0 erros em `strict`), reconciliada com as APIs REAIS dos módulos de produção
+  (nomes de tipo diferentes, `paginar.ts` sem os contratos, `sala.ts` com
+  interfaces próprias de awareness/persistência, vendor `cola` sem o namespace
+  `Y`). Foram corrigidas duas divergências semânticas da transcrição (que era de
+  uma versão anterior do `app.js`):
+  1. **zoom** — a transcrição reimplementava a conta inline; o `app.js` de
+     produção delega a `criarControleDeZoom` de `ui/zoom.ts`. Restaurado.
+  2. **`renderizar`** — a transcrição chamava `desenharFolhas()` direto, pulando
+     `editor.executarRedesenho(...)`; restaurado o caminho do editor.
+  Pontos de entrada atualizados: `editor.html` (`src/app.ts`) e
+  `svelte/src/motor/editorCompleto.ts` (`import('../../../src/app.ts')`).
+  **Shims removidos** depois de todos os consumidores apontarem para o `.ts`:
+  `paginar.js`, `editar.js`, `ui/inspetor.js`, `ui/persistencia.mjs` (arquivados
+  em `.../backup-js/originais-pre-migracao-a1-2026-10-04.tar.gz` junto do
+  `app.js` original). `bancada.js` permanece (entrada de efeitos colaterais
+  exigida pelo shell Svelte).
+  Verificações: `npm run typecheck` limpo, `npm run lint` limpo, `npm run build`
+  passa e a suíte de navegador (8 cenários Chromium) passa 8/8; suíte Node no
+  baseline conhecido (408 testes, 401 passam, 7 falhas preexistentes: 4 de
+  `paginar*` e 3 de `traducao-resumo`).
+
+- [x] **[CONCLUÍDO — U2e]** `ui/inspetor.ts` migrado (Codex) e **erros de
+  typecheck/lint zerados** nesta passagem: coluna de modelo possivelmente
+  indefinida, `.includes()` estreito contra `TipoBloco`, `bibtexLegado` com
+  `chave` `unknown`, ramo morto de `bibtex` na referência (a referência já
+  retorna antes), `Object.entries` de `dadosDaEntradaBibTeX` possivelmente nulo,
+  `dataset`/`click` em `Element` (tipado `HTMLElement`), campos opcionais de
+  progresso de download, `acaoDoEvento` aceitando `Event` (o contrato do vendor
+  agora declara `target?: unknown` e estreita internamente, o que também removeu
+  um cast em `matematica.ts`) e `selecao` possivelmente nula. Shim
+  `ui/inspetor.js` removido.
 
 - [x] **[CONCLUÍDO — U2d]** `ui/persistencia.mjs` migrado para `.mts` (projetos
   em disco: chip de estado, autosave com debounce, modais, listagem, exportação
@@ -133,7 +159,9 @@ objetivo.
   o projeto aberto, o item da listagem, os botões de confirmação e os elementos
   DOM. **Shim:** `ui/persistencia.mjs` fica como entrada fina
   (`export * from './persistencia.mts'`) porque `app.js` (reservado para A1)
-  ainda importa o specifier antigo; a limpeza do shim entra no A1.
+  ainda importa o specifier antigo; a limpeza do shim entra no A1 —
+  **executada no A1**: o `.mjs` foi removido e o `app.ts` importa
+  `./ui/persistencia.mts`.
   **Correção de passagem:** o diálogo "limpar imagens" usava `texto`/`perigoso`
   em vez de `rotulo`/`perigo` (os botões saíam sem rótulo) — corrigido ao tipar.
   Verificações: typecheck limpo no arquivo, lint limpo, build e suíte do
@@ -160,7 +188,7 @@ objetivo.
   `unknown`/`Record<string, unknown>` até serem validados. Imports de produção e
   testes atualizados. ESLint focado, build e 2 suítes próximas (dados de cola e
   estado de perfil) passaram; E2E do editor (8 cenários) passou. O typecheck
-  global ainda aponta erros em `ui/inspetor.ts` (U2e em andamento).
+  global ainda apontava erros em `ui/inspetor.ts` (U2e) — zerados no A1.
 
 - [x] **[CONCLUÍDO — S3a]** `frontend/src/paginar.js` migrado para `paginar.ts`
   (medidor/cache, fatias de palavras/linhas/itens, numeração, montagem de
@@ -170,7 +198,8 @@ objetivo.
   blocos/codigo.ts}` e nos três testes de paginação. **Shim:**
   `paginar.js` fica como entrada fina (`export * from './paginar.ts'`) porque
   `app.js` (reservado para A1) ainda o importa por nome; a limpeza do shim
-  entra no A1. Antigo arquivado em
+  entra no A1 — **executada no A1**: o `.js` foi removido e o `app.ts` importa
+  `./paginar.ts`. Antigo arquivado em
   `.../originais-pre-migracao-lote17-2026-10-04.tar.gz`. Verificações: typecheck
   limpo no arquivo, lint, build e suíte de paginação no baseline conhecido
   (4 falhas preexistentes de `paginar*`).
@@ -186,6 +215,9 @@ objetivo.
   `palavras` e os tipos) e mantém o orquestrador `paginar()`. Nenhum consumidor
   precisou mudar. Verificações: typecheck limpo, lint, build, 8 cenários do
   navegador e suíte unitária no baseline (408 testes, 7 falhas preexistentes).
+  **Adição no A1:** `tipos.ts` ganhou `PaginaEspecial` e `PranchaInfo` (com
+  `origemId`), que o `app.ts` lê em `desenharFolhas` e que faltavam para
+  `PaginaFinal` casar com `PaginaPaginada` da lista lateral.
 
 - [x] **[CONCLUÍDO — M1]** `frontend/src/matematica.js` migrado para `.ts`.
   Tipos adicionados para renderização, alvo do editor MathLive, bloco de equação,
@@ -470,7 +502,7 @@ arquivos separados.
 | U1i | Inserter inline (guia + menu) | T0 | **[CONCLUÍDO]** `inserter-inline.ts`; consumidor `app.js` atualizado. |
 | U1k | Satélite de figuras (Plotly/canvas) | T0 | **[CONCLUÍDO]** `figura-plot.mts` + `start`/`stop` no contrato do motor. (ID renomeado de U1j: outro lote reusou U1j para o wiring de `bancada.js`.) |
 | U2a | Listas da barra (fluxo e referências) | T0 | **[CONCLUÍDO]** `listas.ts` (versão final de Codex; colisão registrada acima). |
-| U2c | Editor de texto da folha | T0 | **[CONCLUÍDO]** `editar.ts`; `editar.js` é shim de compatibilidade. |
+| U2c | Editor de texto da folha | T0 | **[CONCLUÍDO]** `editar.ts`; shim `editar.js` removido no A1. |
 | U2 | Inspetor, listas e persistência | B2 + R1 + T1 conforme o fluxo | **[PAR: UI de domínio]** Podem ser agentes separados depois de publicados os contratos; cada um fica no seu módulo e testes. |
 | S1 | Estado central e ações/invariantes | B1 + contratos de documento | **[EM ANDAMENTO — S1]** Migração serial ativa; reservar `state.js`/`.ts` para um agente por vez. |
 | S2 | Edição, seleção e histórico | S1 + B1 | **[DEP]** Pode paralelizar com paginação somente após definir interfaces estáveis e manter arquivos/testes separados. |
@@ -657,16 +689,34 @@ sem preservar os fluxos existentes.
 
 ### 6. Entrada da aplicação e exportação — [DEP: contratos anteriores; A1 por último]
 
-- [ ] Tipar contratos de exportação e então migrar bibliografia, BibTeX e
+- [x] Tipar contratos de exportação e então migrar bibliografia, BibTeX e
   exportação TeX; verificar escaping e compatibilidade de documentos.
-- [ ] Antes de migrar `app.js`, extrair coordenadores de domínio que já tenham
+- [x] Antes de migrar `app.js`, extrair coordenadores de domínio que já tenham
   interfaces estáveis (por exemplo, ciclo de vida de colaboração ou comandos de
-  aplicação), sem criar novos singletons globais.
-- [ ] Migrar `app.js` por último, quando as interfaces das áreas que coordena
+  aplicação), sem criar novos singletons globais. (Extraídos durante a migração:
+  `ui/zoom.ts`, `ui/persistencia.mts`, `ui/inspetor.ts`, `ui/listas.ts`,
+  `ui/inserter-inline.ts`, `ui/midia.ts`, `cola/sala.ts`.)
+- [x] Migrar `app.js` por último, quando as interfaces das áreas que coordena
   estiverem estáveis. Manter nele apenas composição e coordenação que realmente
-  pertençam ao ponto de entrada.
-- [ ] Atualizar imports e pontos de entrada para as extensões definitivas.
-- [ ] Rodar a suíte completa de testes, typecheck, lint e build de produção.
+  pertençam ao ponto de entrada. → ver `[CONCLUÍDO — A1]`.
+- [x] Atualizar imports e pontos de entrada para as extensões definitivas.
+  (`editor.html` → `src/app.ts`; `editorCompleto.ts` → `src/app.ts`; shims
+  `paginar.js`/`editar.js`/`inspetor.js`/`persistencia.mjs` removidos.)
+- [x] Rodar a suíte completa de testes, typecheck, lint e build de produção.
+  (typecheck limpo, lint limpo, build passa, 8/8 cenários Chromium, suíte Node
+  no baseline: 408 testes / 401 passam / 7 falhas preexistentes.)
+
+### Estado final da migração (2026-10-04)
+
+`frontend/src` tem **só dois** arquivos `.js`/`.mjs` de produção, ambos
+intencionais e fora do escopo:
+
+- `bancada.js` — entrada fina de EFEITOS COLATERAIS do wiring DOM; exigida pelo
+  shell Svelte (`editorCompleto.ts` importa `bancada.js`, nunca `bancada.mts`).
+- `cola/codec/webp-entry.js` — codec Emscripten gerado/terceirizado.
+
+Os testes continuam `.mjs` (permitido). Todo o resto do código de produção está
+em `.ts`/`.mts`.
 
 ## Critério para concluir cada módulo
 

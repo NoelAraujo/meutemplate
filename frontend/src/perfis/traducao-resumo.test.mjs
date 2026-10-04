@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   podeGerarAbstract, extrairTraducao, gerarAbstract,
-} from './traducao-resumo.mjs';
+} from './traducao-resumo.mts';
 
 test('só permite gerar quando o resumo tem conteúdo e o abstract está vazio', () => {
   assert.equal(podeGerarAbstract({ resumo: 'Texto', abstract: '' }), true);

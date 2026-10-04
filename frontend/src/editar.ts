@@ -28,30 +28,30 @@
 //    depois, e o cursor não teria como sobreviver à troca dos `<span>`.
 // ============================================================================
 
-import * as st from './state.js';
+import * as st from './state.ts';
 import { atualizarCelulaDaTabela } from './blocks/tabela.mts';
 import { CAMPO_UMA_LINHA, CAMPO_TEXTO_CRU, CAMPO_NOTAS, DATA_ATTR, CLASSE_CSS } from './constants.ts';
 import { registrarDiagnostico } from './diagnostico.mts';
 
-type Nota = { id?: string; texto?: string; campo: string; indice: number };
-type MapaNotas = ReadonlyMap<number, Nota>;
-type PontoCaret = { chave: string; ocorrencia: number; offset: number; offsetFim: number; cru: boolean };
+export type Nota = { id?: string; texto?: string; campo: string; indice: number };
+export type MapaNotas = ReadonlyMap<number, Nota>;
+export type PontoCaret = { chave: string; ocorrencia: number; offset: number; offsetFim: number; cru: boolean };
 type BlocoEditavel = { id: string; tipo: string; dados: Record<string, unknown> };
 type CampoAtivo = { id: string | undefined; campo: string | undefined; el: HTMLElement; mudou: boolean };
 type SegmentoTexto = { node: Text; inicio: number; fim: number };
 type MapaTexto = { segmentos: SegmentoTexto[]; total: number };
 type PontoTexto = { node: Text; offset: number };
 type PontoFonte = PontoTexto & { indice: number; distancia: number };
-type CursorRemoto = {
+export type CursorRemoto = {
   id: string;
-  campo: string;
+  campo?: string;
   ancora: number;
   cabeca: number;
   clientId: number;
   cor: string;
   nome: string;
 };
-type SelecaoLocal = { id: string; campo: string; ancora: number | null; cabeca: number | null };
+export type SelecaoLocal = { id: string; campo: string; ancora: number | null; cabeca: number | null };
 type OpcoesEditor = {
   paginas: HTMLElement;
   redesenhar: () => void;
@@ -247,8 +247,10 @@ export function trocarNota(marcado: string, indice: number, novoTexto: string): 
 // Cursor
 // ---------------------------------------------------------------------------
 
-/** Anota onde o cursor está, em coordenadas que sobrevivem ao redesenho. */
-export function guardarCaret(paginas: HTMLElement, notas: MapaNotas): PontoCaret | null {
+/** Anota onde o cursor está, em coordenadas que sobrevivem ao redesenho.
+ *  O mapa de notas fica na assinatura por simetria com quem restaura o caret,
+ *  mas os offsets são medidos no DOM — ele não é lido aqui. */
+export function guardarCaret(paginas: HTMLElement, _notas: MapaNotas): PontoCaret | null {
   // A seleção antiga da folha não deve roubar o foco de um formulário.
   if (document.activeElement?.matches('input, textarea, select')
       && !paginas.contains(document.activeElement)) return null;
