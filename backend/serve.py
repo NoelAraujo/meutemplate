@@ -237,7 +237,7 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
         O fallback permite servir também os arquivos auxiliares empacotados
         pela aplicação, sem acessar diretórios externos.
         """
-        rel = unquote(urlsplit(path).path).lstrip('/')
+        rel = unquote(urlsplit(path).path).lstrip('/') or 'index.html'
         for base in (RAIZ_PUBLICA, WEB_ROOT):
             candidato = (base / rel).resolve()
             try:
