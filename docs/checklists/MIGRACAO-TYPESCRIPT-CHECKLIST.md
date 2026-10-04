@@ -432,7 +432,7 @@ arquivos separados.
 | U1i | Inserter inline (guia + menu) | T0 | **[CONCLUÍDO]** `inserter-inline.ts`; consumidor `app.js` atualizado. |
 | U1k | Satélite de figuras (Plotly/canvas) | T0 | **[CONCLUÍDO]** `figura-plot.mts` + `start`/`stop` no contrato do motor. (ID renomeado de U1j: outro lote reusou U1j para o wiring de `bancada.js`.) |
 | U2a | Listas da barra (fluxo e referências) | T0 | **[CONCLUÍDO]** `listas.ts` (versão final de Codex; colisão registrada acima). |
-| U2c | Editor de texto da folha | T0 | **[LIBERADO]** `editar.js` não iniciado; reserva devolvida ao checklist. |
+| U2c | Editor de texto da folha | T0 | **[CONCLUÍDO]** `editar.ts`; `editar.js` é shim de compatibilidade. |
 | U2 | Inspetor, listas e persistência | B2 + R1 + T1 conforme o fluxo | **[PAR: UI de domínio]** Podem ser agentes separados depois de publicados os contratos; cada um fica no seu módulo e testes. |
 | S1 | Estado central e ações/invariantes | B1 + contratos de documento | **[SERIAL]** Centraliza muitos consumidores; um agente por vez. |
 | S2 | Edição, seleção e histórico | S1 + B1 | **[DEP]** Pode paralelizar com paginação somente após definir interfaces estáveis e manter arquivos/testes separados. |
