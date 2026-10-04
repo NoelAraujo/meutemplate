@@ -47,11 +47,11 @@ import {
 import { especializacaoDoCurso } from '../perfis/pretextuais-ita-folhas.mjs';
 import { CURSOS_UNIP } from '../perfis/cursos-unip.mts';
 import { GRUPOS_ABERTOS_PADRAO, agruparEmSecoes } from './grupos.ts';
-import { ACOES_INLINE, calcularEstatisticasTexto, htmlEstatisticas, htmlBarraSintaxe } from './inspetor-stats.mjs';
+import { ACOES_INLINE, calcularEstatisticasTexto, htmlEstatisticas, htmlBarraSintaxe } from './inspetor-stats.mts';
 import { criarCartaoDeImagem } from './inspetor-imagem.ts';
 import {
   acaoDoEvento, aoMudarEquacao, figuraDaAcao, htmlDoControle, opcoesPara, tipoEscolhido,
-} from './figura-controles.mjs';
+} from './figura-controles.mts';
 
 function controlesOrientador(dados, pessoa) {
   const co = pessoa === 'coorientador';
@@ -97,7 +97,7 @@ export function criarInspetor({
   });
 
   // -------------------------------------------------------------------------
-  // Figura da equação (Plotly) — ver ui/figura-controles.mjs
+  // Figura da equação (Plotly) — ver ui/figura-controles.mts
   // -------------------------------------------------------------------------
   // O bloco Equação é o ÚNICO que oferece figura, e só ele: `$...$` no meio do
   // texto e `$$...$$` dentro de um parágrafo não ganham a opção.

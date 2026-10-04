@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ACOES_INLINE, calcularEstatisticasTexto, htmlBarraSintaxe } from './inspetor-stats.mjs';
+import { ACOES_INLINE, calcularEstatisticasTexto, htmlBarraSintaxe } from './inspetor-stats.mts';
 
 test('estatísticas contam o texto sem delimitadores e aceitam acentos', () => {
   assert.deepEqual(calcularEstatisticasTexto('**Árvore** e *coração*.'), {

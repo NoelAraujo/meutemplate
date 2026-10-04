@@ -50,6 +50,16 @@ objetivo.
 - [x] Migrar orientação do orientador, espaçamentos acadêmicos e composição de
   figuras para `orientacao-ita.mts`, `espacos-academico.mts` e
   `figura-composta-ita.mts`, com imports atualizados e contratos explícitos.
+- [x] Migrar o modelo puro de tabela, as estatísticas do inspetor e a integração
+  local Bergamot para `blocks/tabela.mts`, `ui/inspetor-stats.mts` e
+  `perfis/traducao-bergamot.mts`; atualizar consumidores e manter o vendor
+  Bergamot fora da migração.
+- [x] Migrar o diagnóstico local para `diagnostico.mts`, tipar o evento/API
+  exposta em `Window`, validar registros lidos do storage e cobrir storage
+  ausente, inválido e o limite de 500 entradas.
+- [x] Migrar `ui/figura-controles.mjs` para `.mts`, tipar estado de carga,
+  opções, eventos e callbacks, e atualizar os imports em matemática, inspetor
+  e teste.
 - [x] Passar typecheck, lint, build e suíte do navegador (8 cenários) após o lote;
   120 testes unitários próximos também passaram.
 - [x] Verificar manualmente no Chromium os modos Largura, Página inteira e Livre.
@@ -57,6 +67,22 @@ objetivo.
   desta sessão excedeu o timeout durante o upload.
 - [ ] Automatizar testes de integração da chamada de voz entre pares; a suíte
   atual de reconstrução não valida áudio WebRTC.
+
+### Escopo ativo reservado para agentes
+
+- [x] **[CONCLUÍDO — D1]** Diagnóstico local migrado para `diagnostico.mts`;
+  imports atualizados nos sete consumidores diretos e três testes adicionados.
+- [x] **[CONCLUÍDO — U1a]** `figura-controles.mjs` migrado para `.mts`, com
+  imports atualizados e 29 testes focados passando.
+- [ ] **[EM ANDAMENTO — U1b]** Migrar `frontend/src/ui/painel-tabs.mjs` para
+  `.mts`. Arquivos reservados: `src/ui/painel-tabs.mjs`/`.mts`,
+  `src/ui/painel-tabs.test.mjs` e `frontend/editor.html` (script de entrada);
+  agente atual: próximo lote após o commit.
+- Para delegar outro lote agora, escolha arquivos fora dessa lista. O lote
+  anterior (`tabela.mts`, `inspetor-stats.mts` e `traducao-bergamot.mts`) já
+  passou pelas verificações e está no working tree, aguardando organização em
+  commit. D1 também passou nas verificações; nenhuma dessas alterações foi
+  commitada nesta etapa.
 
 ## Ordem de migração
 
@@ -91,7 +117,8 @@ arquivos separados.
 | B3 | Módulos de blocos por família | B1 + contrato estável do registro | **[PAR: blocos]** Divida por arquivos/famílias sem compartilhar o mesmo registro ou arquivo. |
 | R1 | Contratos de perfil e ativação do documento | B1 | **[SERIAL]** Defina entrada/saída comuns dos perfis. |
 | R2 | Perfis por família (ITA, UNIP, tradução, prancha) | R1 | **[PAR: perfis]** Um agente por família e arquivos exclusivos. |
-| U1 | Helpers de UI isolados (stats, controles, menus, mídia) | T0 e contratos consumidos por cada helper | **[PAR: UI isolada]** Helpers em arquivos distintos; sem editar o inspetor ou app central. |
+| U1 | Helpers de UI isolados (stats, controles, menus, mídia) | T0 e contratos consumidos por cada helper | **[PAR: UI isolada]** `inspetor-stats.mts` e `figura-controles.mts` concluídos; `painel-tabs.mts` em andamento no escopo U1b acima. |
+| D1 | Diagnóstico local e seus consumidores | T0 | **[CONCLUÍDO]** `diagnostico.mts`, imports e testes de storage/evento. |
 | U2 | Inspetor, listas e persistência | B2 + R1 + T1 conforme o fluxo | **[PAR: UI de domínio]** Podem ser agentes separados depois de publicados os contratos; cada um fica no seu módulo e testes. |
 | S1 | Estado central e ações/invariantes | B1 + contratos de documento | **[SERIAL]** Centraliza muitos consumidores; um agente por vez. |
 | S2 | Edição, seleção e histórico | S1 + B1 | **[DEP]** Pode paralelizar com paginação somente após definir interfaces estáveis e manter arquivos/testes separados. |
@@ -257,6 +284,8 @@ sem preservar os fluxos existentes.
 - [x] Migrar os helpers puros de orientação, espaçamentos e figuras compostas
   dos perfis ITA/UNIP para TS; os módulos de renderização e ativação de perfil
   continuam em JavaScript.
+- [x] Tipar o modelo de tabela e os helpers de estatística independentes da UI;
+  a integração local de tradução foi tipada sem alterar o tradutor vendorizado.
 - [ ] Tipar dados de entrada e saída dos perfis em `frontend/src/perfis/`.
 - [ ] Rodar testes de blocos, perfis, exportação e documentos representativos.
 

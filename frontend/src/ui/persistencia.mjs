@@ -24,7 +24,7 @@ import { serializar, paraNDJSON, abrir } from '../projeto.mjs';
 import { blocks } from '../blocks/registry.js';
 import { gerarBib, gerarTeX } from '../exportar.js';
 import { noModoColaborativo } from '../cola/modo.js';
-import { registrarDiagnostico } from '../diagnostico.mjs';
+import { registrarDiagnostico } from '../diagnostico.mts';
 
 const API = '/api/projetos';
 const ESPERA_AUTO_SALVAR = 1200; // ms depois da última alteração

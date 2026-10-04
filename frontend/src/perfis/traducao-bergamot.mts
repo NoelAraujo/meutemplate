@@ -1,8 +1,75 @@
 const REGISTRO = new URL('../../vendor/bergamot/registry.json', import.meta.url).href;
 const CACHE = 'tg-ita-bergamot-pten-v1';
 
+export type ProgressoTraducaoBergamot =
+  | { status: 'download'; arquivo?: string; baixados?: number; total?: number }
+  | { status: 'translate' };
+
+export interface OpcoesProgressoBergamot {
+  progresso?: (evento: ProgressoTraducaoBergamot) => void;
+}
+
+export interface OpcoesCarregarArquivoModelo {
+  cache?: Pick<Cache, 'match' | 'put'> | null;
+  baixar: () => Promise<ArrayBuffer>;
+  progresso?: (evento: ProgressoTraducaoBergamot) => void;
+}
+
+interface OpcoesBackingBergamot {
+  registryUrl: string;
+  downloadTimeout: number;
+  pivotLanguage: string | null;
+}
+
+interface ExtraDownloadBergamot {
+  signal?: AbortSignal;
+}
+
+interface RegistroArquivoBergamot {
+  size?: number;
+}
+
+interface RegistroModelosBergamot {
+  pten?: Record<string, RegistroArquivoBergamot | undefined>;
+}
+
+interface ResultadoTraducaoBergamot {
+  target?: { text?: string };
+}
+
+export interface TradutorBergamot {
+  worker: Promise<unknown>;
+  translate(request: { from: 'pt'; to: 'en'; text: string; html: false }): Promise<ResultadoTraducaoBergamot>;
+  delete(): Promise<void>;
+}
+
+interface BackingTradutorBergamot {
+  downloadTimeout: number;
+  hexToBase64(checksum: string): string;
+  fetch(url: string, checksum: string | null | undefined, extra?: ExtraDownloadBergamot): Promise<ArrayBuffer>;
+  getTranslationModel(languages: { from: 'pt'; to: 'en' }): Promise<unknown>;
+}
+
+interface BibliotecaBergamot {
+  TranslatorBacking: new (options: OpcoesBackingBergamot) => BackingTradutorBergamot;
+  LatencyOptimisedTranslator: new (
+    options: OpcoesBackingBergamot,
+    backing: BackingTradutorBergamot,
+  ) => TradutorBergamot;
+}
+
+export interface OpcoesCriarTradutorBergamot {
+  carregarBiblioteca?: () => Promise<BibliotecaBergamot>;
+  abrirCache?: () => Promise<Cache | undefined> | Promise<Cache | null | undefined>;
+}
+
+export type FuncaoTraduzirBergamot = (texto: string, options?: OpcoesProgressoBergamot) => Promise<string>;
+
 /** O cache é opcional: navegadores com storage restrito ainda podem traduzir. */
-export async function carregarArquivoModelo(url, { cache, baixar, progresso = () => {} }) {
+export async function carregarArquivoModelo(
+  url: string,
+  { cache, baixar, progresso = () => {} }: OpcoesCarregarArquivoModelo,
+): Promise<ArrayBuffer> {
   let cached;
   try { cached = await cache?.match(url); } catch { /* usa o download */ }
   if (cached) return cached.arrayBuffer();
@@ -17,13 +84,19 @@ export async function carregarArquivoModelo(url, { cache, baixar, progresso = ()
 
 // Baixa em fluxo para alimentar a barra de progresso do inspetor. Mantém o
 // timeout e a integridade (SRI) que o TranslatorBacking.fetch original aplica.
-async function baixarEmFluxo(backing, url, checksum, extra, progresso) {
+async function baixarEmFluxo(
+  backing: Pick<BackingTradutorBergamot, 'downloadTimeout' | 'hexToBase64'>,
+  url: string,
+  checksum: string | null | undefined,
+  extra: ExtraDownloadBergamot | null | undefined,
+  progresso: (evento: ProgressoTraducaoBergamot) => void,
+): Promise<ArrayBuffer> {
   const controller = new AbortController();
   const abort = () => controller.abort();
   const timeout = backing.downloadTimeout ? setTimeout(abort, backing.downloadTimeout) : null;
   try {
     if (extra?.signal) extra.signal.addEventListener('abort', abort);
-    const options = { credentials: 'omit', signal: controller.signal };
+    const options: RequestInit = { credentials: 'omit', signal: controller.signal };
     if (checksum) options.integrity = `sha256-${backing.hexToBase64(checksum)}`;
     const resposta = await fetch(url, options);
     if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
@@ -64,40 +137,40 @@ export function criarTradutorBergamot({
     });
   },
   abrirCache = () => globalThis.caches?.open(CACHE),
-} = {}) {
+}: OpcoesCriarTradutorBergamot = {}): FuncaoTraduzirBergamot {
   let pendente;
-  let fila = Promise.resolve();
-  async function executar(texto, { progresso = () => {} } = {}) {
+  let fila: Promise<void> = Promise.resolve();
+  async function executar(texto: string, { progresso = () => {} }: OpcoesProgressoBergamot = {}): Promise<string> {
     if (!String(texto ?? '').trim()) return '';
     pendente ||= (async () => {
       const { TranslatorBacking, LatencyOptimisedTranslator } = await carregarBiblioteca();
-      let cache;
+      let cache: Cache | null | undefined;
       try { cache = await abrirCache(); } catch { cache = null; }
       // A barra do inspetor precisa do total do modelo (vocab + lex + pesos).
       // O registry já declara os tamanhos; se falhar, a UI cai no modo
       // indeterminado com contagem de MB.
       let tamanhoTotal = 0;
       try {
-        const registro = await (await fetch(REGISTRO)).json();
+        const registro: RegistroModelosBergamot = await (await fetch(REGISTRO)).json() as RegistroModelosBergamot;
         tamanhoTotal = Object.values(registro?.pten ?? {})
-          .reduce((soma, arquivo) => soma + (arquivo.size || 0), 0);
+          .reduce((soma, arquivo) => soma + (arquivo?.size || 0), 0);
       } catch { /* total desconhecido: barra indeterminada */ }
-      const baixadosPorArquivo = new Map();
-      const agregar = (evento) => {
+      const baixadosPorArquivo = new Map<string, number>();
+      const agregar = (evento: ProgressoTraducaoBergamot) => {
         if (evento.status !== 'download' || !evento.arquivo) return progresso(evento);
-        baixadosPorArquivo.set(evento.arquivo, evento.baixados);
+        baixadosPorArquivo.set(evento.arquivo, evento.baixados ?? 0);
         const baixados = [...baixadosPorArquivo.values()].reduce((soma, v) => soma + v, 0);
         progresso({ status: 'download', baixados, total: tamanhoTotal });
       };
       class BackingComCache extends TranslatorBacking {
-        fetch(url, checksum, extra) {
+        override fetch(url: string, checksum: string | null | undefined, extra?: ExtraDownloadBergamot) {
           return carregarArquivoModelo(url, {
             cache, progresso: agregar,
             baixar: () => baixarEmFluxo(this, url, checksum, extra, agregar),
           });
         }
       }
-      const options = { registryUrl: REGISTRO, downloadTimeout: 120000, pivotLanguage: null };
+      const options: OpcoesBackingBergamot = { registryUrl: REGISTRO, downloadTimeout: 120000, pivotLanguage: null };
       const backing = new BackingComCache(options);
       try {
         await backing.getTranslationModel({ from: 'pt', to: 'en' });
@@ -118,9 +191,9 @@ export function criarTradutorBergamot({
     const result = await translator.translate({ from: 'pt', to: 'en', text: String(texto), html: false });
     return String(result?.target?.text ?? '').trim();
   }
-  return (texto, options) => {
+  return (texto: string, options?: OpcoesProgressoBergamot) => {
     const result = fila.then(() => executar(texto, options));
-    fila = result.catch(() => {});
+    fila = result.then(() => undefined, () => undefined);
     return result;
   };
 }

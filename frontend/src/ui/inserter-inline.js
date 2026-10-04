@@ -2,7 +2,7 @@
 // alterar as medidas do papel nem aparecer no PDF.
 import { blocks } from '../blocks/registry.js';
 import { paraMarcacao } from '../editar.js';
-import { registrarDiagnostico } from '../diagnostico.mjs';
+import { registrarDiagnostico } from '../diagnostico.mts';
 
 const TIPOS_RAPIDOS = ['paragrafo', 'secao', 'subsecao', 'subsubsecao', 'codigo', 'equacao', 'figura', 'nota-lateral'];
 

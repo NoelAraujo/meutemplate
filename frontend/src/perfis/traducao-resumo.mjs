@@ -1,4 +1,4 @@
-import { traduzirComBergamot } from './traducao-bergamot.mjs';
+import { traduzirComBergamot } from './traducao-bergamot.mts';
 
 export function podeGerarAbstract({ resumo, palavrasChave, emAndamento = false }) {
   return !emAndamento && Boolean(String(resumo ?? '').trim() || String(palavrasChave ?? '').trim());

@@ -1,7 +1,13 @@
 // Estatísticas e atalhos do inspetor. As funções de texto não dependem do DOM.
 
+export interface EstatisticasTexto {
+  palavras: number;
+  caracteres: number;
+  tempoFormatado: string;
+}
+
 /** Remove os delimitadores da marcação inline para contar o texto de leitura. */
-export function textoParaLeitura(valor) {
+export function textoParaLeitura(valor: unknown): string {
   return String(valor ?? '')
     .replace(/\\(?:citeonline|cite|eqref|ref)\{([^}]*)\}/g, '$1')
     .replace(/\$\$([^$]*?)\$\$/g, '$1')
@@ -16,7 +22,7 @@ export function textoParaLeitura(valor) {
     .trim();
 }
 
-export function calcularEstatisticasTexto(valor) {
+export function calcularEstatisticasTexto(valor: unknown): EstatisticasTexto {
   const texto = textoParaLeitura(valor);
   const palavras = [...texto.matchAll(/[\p{L}\p{N}]+(?:[’'-][\p{L}\p{N}]+)*/gu)].length;
   const caracteres = [...texto].length;
@@ -26,7 +32,7 @@ export function calcularEstatisticasTexto(valor) {
   return { palavras, caracteres, tempoFormatado };
 }
 
-export function htmlEstatisticas(stats) {
+export function htmlEstatisticas(stats: EstatisticasTexto): string {
   return `<div class="inspetor-stats" role="region" aria-label="Estatísticas de leitura">`
     + `<div><strong>${stats.palavras}</strong><span>palavras</span></div>`
     + `<div><strong>${stats.caracteres}</strong><span>caracteres</span></div>`
@@ -34,8 +40,17 @@ export function htmlEstatisticas(stats) {
     + '</div>';
 }
 
+export interface AcaoInline {
+  readonly id: string;
+  readonly rotulo: string;
+  readonly nome: string;
+  readonly prefixo: string;
+  readonly sufixo: string;
+  readonly exemplo: string;
+}
+
 // As marcas seguem o parser de src/inline.js. Nota de rodapé usa ~nota~.
-export const ACOES_INLINE = Object.freeze([
+export const ACOES_INLINE: readonly AcaoInline[] = Object.freeze([
   { id: 'negrito', rotulo: 'N', nome: 'Negrito', prefixo: '**', sufixo: '**', exemplo: 'texto' },
   { id: 'italico', rotulo: 'I', nome: 'Itálico', prefixo: '*', sufixo: '*', exemplo: 'texto' },
   { id: 'termo', rotulo: '==', nome: 'Termo-chave', prefixo: '==', sufixo: '==', exemplo: 'termo' },
@@ -44,7 +59,7 @@ export const ACOES_INLINE = Object.freeze([
   { id: 'cite', rotulo: 'Citar', nome: 'Citação', prefixo: '\\cite{', sufixo: '}', exemplo: 'chave' },
 ]);
 
-export function htmlBarraSintaxe() {
+export function htmlBarraSintaxe(): string {
   return '<div class="campo"><span class="inspetor-rotulo">Inserir no texto</span>'
     + '<div class="barra-sintaxe-inline" role="group" aria-label="Inserir marcação inline">'
     + ACOES_INLINE.map(({ id, rotulo, nome, prefixo, exemplo, sufixo }) =>

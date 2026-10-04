@@ -3,18 +3,50 @@
 const CHAVE = 'artbook-diagnosticos-v1';
 const MAX_REGISTROS = 500;
 
-function lerRegistros() {
+export interface RegistroDiagnostico {
+    instante: string;
+    area: string;
+    evento: string;
+    [campo: string]: unknown;
+}
+
+export interface APIDiagnosticos {
+    listar(): RegistroDiagnostico[];
+    ultimos(quantidade?: number): RegistroDiagnostico[];
+    limpar(): void;
+    exportar(): string;
+}
+
+declare global {
+    interface Window {
+        artbookDiagnosticos?: APIDiagnosticos;
+    }
+}
+
+function ehRegistroDiagnostico(valor: unknown): valor is RegistroDiagnostico {
+    if (typeof valor !== 'object' || valor === null || Array.isArray(valor)) return false;
+    const registro = valor as Record<string, unknown>;
+    return typeof registro.instante === 'string'
+        && typeof registro.area === 'string'
+        && typeof registro.evento === 'string';
+}
+
+function lerRegistros(): RegistroDiagnostico[] {
     try {
-        const valor = JSON.parse(globalThis.localStorage?.getItem(CHAVE) || '[]');
-        return Array.isArray(valor) ? valor : [];
+        const valor: unknown = JSON.parse(globalThis.localStorage?.getItem(CHAVE) || '[]');
+        return Array.isArray(valor) ? valor.filter(ehRegistroDiagnostico) : [];
     } catch {
         return [];
     }
 }
 
 /** Registra metadados técnicos locais; callers não devem passar texto do projeto. */
-export function registrarDiagnostico(area, evento, dados = {}) {
-    const registro = {
+export function registrarDiagnostico(
+    area: string,
+    evento: string,
+    dados: Readonly<Record<string, unknown>> = {},
+): RegistroDiagnostico {
+    const registro: RegistroDiagnostico = {
         instante: new Date().toISOString(),
         area,
         evento,
@@ -29,10 +61,11 @@ export function registrarDiagnostico(area, evento, dados = {}) {
         // Quota, modo privado ou bloqueio de storage não pode quebrar o app.
     }
     if (typeof window !== 'undefined' && typeof CustomEvent !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('artbook:diagnostico', { detail: registro }));
+        window.dispatchEvent(new CustomEvent<RegistroDiagnostico>('artbook:diagnostico', { detail: registro }));
     }
     if (typeof console !== 'undefined') {
-        const ehFalha = evento.startsWith('falha') || evento.includes('erro') || String(dados?.erro || dados?.motivo || '').length > 0;
+        const ehFalha = evento.startsWith('falha') || evento.includes('erro')
+            || String(dados.erro || dados.motivo || '').length > 0;
         const ehAviso = evento.includes('aviso') || evento.includes('desconhecido');
         const prefixo = `[artbook:${area}] ${evento}`;
         if (ehFalha) console.error(prefixo, dados);
@@ -43,15 +76,15 @@ export function registrarDiagnostico(area, evento, dados = {}) {
     return registro;
 }
 
-export function limparDiagnosticos() {
+export function limparDiagnosticos(): void {
     try { globalThis.localStorage?.removeItem(CHAVE); } catch { /* storage indisponível */ }
 }
 
-export function exportarDiagnosticos() {
+export function exportarDiagnosticos(): string {
     return JSON.stringify(lerRegistros(), null, 2);
 }
 
-export function ultimosDiagnosticos(quantidade = 20) {
+export function ultimosDiagnosticos(quantidade = 20): RegistroDiagnostico[] {
     return lerRegistros().slice(-quantidade);
 }
 
@@ -63,4 +96,3 @@ if (typeof window !== 'undefined' && !window.artbookDiagnosticos) {
         exportar: exportarDiagnosticos,
     });
 }
-

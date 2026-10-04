@@ -12,7 +12,7 @@ import {
   htmlDoControle,
   rotuloDoTipo,
   tipoEscolhido,
-} from './figura-controles.mjs';
+} from './figura-controles.mts';
 
 const OPCOES = [
   { id: 'explicit_2d', label: '📈 Gráfico 2D' },

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   modeloDaTabela, atualizarCelulaDaTabela, alterarEstruturaDaTabela, executarAcaoDaTabela,
   gradeDaTabelaHTML, gradeDaTabelaTeX, textoQuebravelTeX,
-} from './tabela.mjs';
+} from './tabela.mts';
 
 test('migra tabelas antigas para uma matriz retangular sem perder o cabeçalho', () => {
   assert.deepEqual(modeloDaTabela('A | B\n1\n2 | 3'), {

@@ -30,7 +30,7 @@ import {
     criarDoc, conferirCompatibilidade, inicializarMeta, migrarFormatoLegado,
     VERSAO_FORMATO,
 } from './doc.ts';
-import { registrarDiagnostico } from '../diagnostico.mjs';
+import { registrarDiagnostico } from '../diagnostico.mts';
 
 /** Chave do mapa local `projetoId → { sala, senha }`. */
 export const CHAVE_MAPA = 'artbook-cola-salas';

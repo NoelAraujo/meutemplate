@@ -1,6 +1,6 @@
 // filepath: web/src/blocks/registry/blocos/tabela.js
 import { paragrafos, textoSimples, paraLaTeX } from '../../../inline.js';
-import { modeloDaTabela, gradeDaTabelaHTML, gradeDaTabelaTeX, textoQuebravelTeX } from '../../tabela.mjs';
+import { modeloDaTabela, gradeDaTabelaHTML, gradeDaTabelaTeX, textoQuebravelTeX } from '../../tabela.mts';
 import { COLUNA, TIPO_CAMPO, TIPO_BLOCO, CREDITO_PADRAO } from '../../../constants.ts';
 import { CAMPO_ETIQUETA, attr, comMarcas, creditoDe, editavel, esc } from '../comum.js';
 import { legendaHTML } from '../desenho.js';

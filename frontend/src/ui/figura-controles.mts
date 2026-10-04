@@ -1,4 +1,4 @@
-// filepath: web/src/ui/figura-controles.mjs
+// filepath: web/src/ui/figura-controles.mts
 // ============================================================================
 // CONTROLES DE FIGURA — o pedaço de painel que gera/troca/remove a figura de um
 // bloco Equação. Servido pelo painel DIREITO (`#inspetor`) e pelo painel
@@ -15,11 +15,66 @@ import { ALTURAS, ALTURA_PADRAO, normalizarFigura } from '../math/figuras.js';
 import {
   camposDoTipo, numeroDaFaixa, opcoesAlteradas, opcoesEfetivas, tituloDasConfiguracoes,
 } from '../math/figuras-opcoes.mts';
+import type { CandidatoFigura } from '../math/figuras-opcoes.mts';
 import { esc } from '../esc.ts';
+
+export interface OpcaoFigura {
+  id: string;
+  label: string;
+  candidate?: CandidatoFigura | null;
+}
+
+export type CargaFigura =
+  | { estado: 'carregando' }
+  | { estado: 'erro'; mensagem: string }
+  | { estado: 'pronto'; opcoes?: OpcaoFigura[]; motivo?: string };
+
+export interface FiguraPersistida {
+  tipo: string;
+  altura: number;
+  opcoes: Record<string, unknown>;
+}
+
+export interface AcaoFigura {
+  acao: string;
+  altura?: number;
+  chave?: string;
+  valor?: string | boolean;
+}
+
+export interface DecisaoFigura {
+  mudou: boolean;
+  figura: FiguraPersistida | undefined;
+  repintar: boolean;
+}
+
+interface AlvoEventoFigura {
+  closest?(seletor: string): AlvoEventoFigura | null;
+  dataset?: Record<string, string | undefined>;
+  value?: string;
+  type?: string;
+  checked?: boolean;
+}
+
+interface EventoFigura {
+  type: string;
+  target?: AlvoEventoFigura | null;
+}
+
+interface RaizControleFigura {
+  querySelector?(seletor: string): { value?: string } | null;
+}
 
 /** Teto do cache de opções. Um documento longo não pode crescer sem fim. */
 const CACHE_MAX = 60;
-const cache = new Map();
+const cache = new Map<string, Promise<ResultadoOpcoesFigura>>();
+
+interface ResultadoOpcoesFigura {
+  plotavel?: boolean;
+  motivo?: string;
+  opcoes?: OpcaoFigura[];
+  erro?: string;
+}
 
 /**
  * As figuras que uma equação aceita, com cache por LaTeX.
@@ -30,18 +85,23 @@ const cache = new Map();
  *
  * @returns {Promise<{plotavel?: boolean, motivo?: string, opcoes?: Array, erro?: string}>}
  */
-export async function opcoesPara(latex) {
+export async function opcoesPara(latex: string): Promise<ResultadoOpcoesFigura> {
   const chave = String(latex ?? '').trim();
-  if (cache.has(chave)) return cache.get(chave);
+  const existente = cache.get(chave);
+  if (existente) return existente;
   const promessa = (async () => {
     try {
-      return await (await import('../math/figuras.js')).opcoesDaEquacao(chave);
+      return await (await import('../math/figuras.js')).opcoesDaEquacao(chave) as ResultadoOpcoesFigura;
     } catch (erro) {
-      return { erro: String(erro?.message || erro), opcoes: [], plotavel: false, motivo: '' };
+      const mensagem = erro instanceof Error ? erro.message : String(erro);
+      return { erro: mensagem, opcoes: [], plotavel: false, motivo: '' };
     }
   })();
   cache.set(chave, promessa);
-  if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
+  if (cache.size > CACHE_MAX) {
+    const primeiraChave = cache.keys().next().value;
+    if (primeiraChave !== undefined) cache.delete(primeiraChave);
+  }
   return promessa;
 }
 
@@ -53,24 +113,24 @@ export async function opcoesPara(latex) {
 // — ou com o botão — velho até o usuário trocar de bloco. Um aviso, e não uma
 // chamada direta, porque `matematica.js` não conhece (nem deve conhecer) o
 // inspetor.
-const ouvintes = new Set();
+const ouvintes = new Set<() => void>();
 
 /** Registra um ouvinte. Devolve a função que o remove. */
-export function aoMudarEquacao(ouvinte) {
+export function aoMudarEquacao(ouvinte: () => void): () => boolean {
   ouvintes.add(ouvinte);
   return () => ouvintes.delete(ouvinte);
 }
 
 /** A equação em foco, ou a figura dela, mudou por fora: quem a mostra deve se
  *  atualizar. */
-export function avisarMudancaDeEquacao() {
+export function avisarMudancaDeEquacao(): void {
   for (const ouvinte of ouvintes) {
     try { ouvinte(); } catch { /* um painel quebrado não derruba o outro */ }
   }
 }
 
 /** O rótulo do tipo escolhido, ou o próprio id quando ele sumiu da lista. */
-export function rotuloDoTipo(opcoes, tipo) {
+export function rotuloDoTipo(opcoes: OpcaoFigura[], tipo: unknown): string {
   return opcoes.find((o) => o.id === tipo)?.label ?? String(tipo ?? '');
 }
 
@@ -86,7 +146,11 @@ const AJUDA_FINAL = 'A figura vai para o .tex como imagem (PNG em 300 dpi, gerad
  * @param {object} estado.carga        `{estado:'carregando'|'pronto'|'erro', ...}`
  * @returns {string}
  */
-export function htmlDoControle({ figura = null, latex = '', carga = { estado: 'carregando' } } = {}) {
+export function htmlDoControle({
+  figura = null,
+  latex = '',
+  carga = { estado: 'carregando' },
+}: { figura?: unknown; latex?: string; carga?: CargaFigura } = {}): string {
   const atual = normalizarFigura(figura);
   const temLatex = !!String(latex ?? '').trim();
 
@@ -155,7 +219,7 @@ export function htmlDoControle({ figura = null, latex = '', carga = { estado: 'c
  * porque o padrão de um dos campos (`enforce1to1`) depende dele, e os campos
  * numéricos ganham o nome da variável da equação.
  */
-function configuracoesHTML(atual, opcoesDaCarga) {
+function configuracoesHTML(atual: FiguraPersistida, opcoesDaCarga: OpcaoFigura[]): string {
   const candidato = opcoesDaCarga.find((o) => o.id === atual.tipo)?.candidate ?? null;
   const campos = camposDoTipo(atual.tipo, candidato);
   if (!campos.length) return '';
@@ -168,7 +232,7 @@ function configuracoesHTML(atual, opcoesDaCarga) {
         + `${efetivas[campo.chave] ? ' checked' : ''}> ${esc(campo.label)}</label>`;
     }
     if (campo.tipo === 'paleta') {
-      const itens = campo.opcoes.map((p) => `<option value="${esc(p.valor)}"`
+      const itens = (campo.opcoes ?? []).map((p) => `<option value="${esc(p.valor)}"`
         + `${p.valor === efetivas[campo.chave] ? ' selected' : ''}>${esc(p.label)}</option>`).join('');
       return '<label class="figura-opcao-linha">'
         + `<span class="campo-rotulo">${esc(campo.label)}</span>`
@@ -204,7 +268,7 @@ function configuracoesHTML(atual, opcoesDaCarga) {
     + `<div class="figura-config-corpo">${linhas.join('')}</div></details>`;
 }
 
-function caixa(miolo) {
+function caixa(miolo: string): string {
   return `<div class="campo figura-campo" data-figura-caixa>${miolo}</div>`;
 }
 
@@ -214,10 +278,10 @@ function caixa(miolo) {
  *
  * @returns {{acao: 'aplicar'|'remover'|'altura', altura?: number}|null}
  */
-export function acaoDoEvento(evento) {
+export function acaoDoEvento(evento: EventoFigura | null | undefined): AcaoFigura | null {
   const alvo = evento?.target;
   const botao = alvo?.closest?.('[data-figura-act]');
-  if (botao && evento.type === 'click') return { acao: botao.dataset.figuraAct };
+  if (botao && evento?.type === 'click') return { acao: botao.dataset?.figuraAct ?? '' };
   // A altura só vale no `change`: no clique do `<select>` nada mudou ainda, e
   // tratá-lo aqui gravaria o mesmo valor a cada clique (com checkpoint e
   // repaginação à toa).
@@ -231,7 +295,7 @@ export function acaoDoEvento(evento) {
     if (opcao) {
       return {
         acao: 'opcao',
-        chave: opcao.dataset.figuraOpcao,
+        chave: opcao.dataset?.figuraOpcao,
         valor: opcao.type === 'checkbox' ? opcao.checked : opcao.value,
       };
     }
@@ -240,7 +304,7 @@ export function acaoDoEvento(evento) {
 }
 
 /** O tipo escolhido no `<select>` de um contêiner. */
-export function tipoEscolhido(raiz) {
+export function tipoEscolhido(raiz: RaizControleFigura | null | undefined): string {
   return raiz?.querySelector?.('[data-figura-tipo]')?.value ?? '';
 }
 
@@ -269,13 +333,29 @@ export function tipoEscolhido(raiz) {
  * @param {*}      [entrada.valor]        valor dela
  * @param {object|null} [entrada.candidate]  para o padrão do `enforce1to1`
  */
-export function figuraDaAcao({ acao, altura, tipo, figura, chave, valor, candidate = null }) {
+export function figuraDaAcao({
+  acao,
+  altura,
+  tipo,
+  figura,
+  chave,
+  valor,
+  candidate = null,
+}: {
+  acao: string;
+  altura?: number;
+  tipo?: string;
+  figura?: unknown;
+  chave?: string;
+  valor?: unknown;
+  candidate?: CandidatoFigura | null;
+}): DecisaoFigura {
   const atual = normalizarFigura(figura);
   const semMudanca = { mudou: false, figura: undefined, repintar: false };
   if (acao === 'remover') return { mudou: !!atual, figura: undefined, repintar: !!atual };
   if (acao === 'altura') {
     if (!atual) return semMudanca;
-    const nova = Number.isFinite(altura) ? altura : atual.altura;
+    const nova = Number.isFinite(altura) ? altura! : atual.altura ?? ALTURA_PADRAO;
     return { mudou: true, figura: { ...atual, altura: nova }, repintar: true };
   }
   if (acao === 'opcao') {

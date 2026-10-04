@@ -17,7 +17,7 @@
 
 import { blocks } from './blocks/registry.js';
 import { novaLinhaPrancha, normalizarPrancha } from './blocks/prancha.mjs';
-import { executarAcaoDaTabela, modeloDaTabela } from './blocks/tabela.mjs';
+import { executarAcaoDaTabela, modeloDaTabela } from './blocks/tabela.mts';
 import { paginar, limparCacheDeMedidas } from './paginar.js';
 import { criarControleDeZoom } from './ui/zoom.ts';
 import * as st from './state.js';
@@ -52,7 +52,7 @@ import { CONFIGURACAO_WEBP_FIGURA, comprimirFiguraWebp } from './cola/compressao
 import { caminhoFiguraP2P, criarResolutorFigurasP2P, hashDaFiguraP2P } from './cola/figuras-editor.mjs';
 import { catalogoPadrao, resolverPerfil, estiloDoPerfil } from './perfis/documento.mjs';
 import { criarAtivadorPerfis } from './perfis/ativacao.mjs';
-import { registrarDiagnostico } from './diagnostico.mjs';
+import { registrarDiagnostico } from './diagnostico.mts';
 import { normalizarAutores, adicionarAutor, removerAutor } from './perfis/pretextuais-ita.mjs';
 
 const URL_SINALIZADOR_CONFIGURADA = import.meta.env?.VITE_SINALIZADOR_WS_URL || '';

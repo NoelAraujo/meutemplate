@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { criarTradutorBergamot, carregarArquivoModelo } from './traducao-bergamot.mjs';
+import { criarTradutorBergamot, carregarArquivoModelo } from './traducao-bergamot.mts';
 
 test('reutiliza pesos em cache sem repetir o download', async () => {
   const entries = new Map();

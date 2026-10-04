@@ -28,7 +28,7 @@ import { esc } from './esc.ts';
 import { TIPO_BLOCO } from './constants.ts';
 import {
   acaoDoEvento, avisarMudancaDeEquacao, figuraDaAcao, htmlDoControle, opcoesPara, tipoEscolhido,
-} from './ui/figura-controles.mjs';
+} from './ui/figura-controles.mts';
 
 // ---------------------------------------------------------------------------
 // Configuração do MathLive

@@ -1,18 +1,40 @@
 // Modelo puro da tabela. A primeira linha é o cabeçalho; todas as linhas têm
 // o mesmo número de células. Documentos antigos em texto com | são lidos aqui.
-export function modeloDaTabela(valor) {
+export interface ModeloTabela {
+  linhas: string[][];
+}
+
+export type AcaoTabela = 'adicionar-linha' | 'remover-linha' | 'adicionar-coluna' | 'remover-coluna';
+
+export interface CelulaSelecionada {
+  linha: number;
+  coluna: number;
+}
+
+export interface ResultadoAcaoTabela {
+  tabela: ModeloTabela;
+  celula: CelulaSelecionada;
+}
+
+export type FormatadorTabela = (texto: string) => string;
+export type AtributosCelulaTabela = (linha: number, coluna: number) => string;
+export type EscapadorTeX = (texto: string) => string;
+
+export function modeloDaTabela(valor: unknown): ModeloTabela {
   const origem = typeof valor === 'string'
     ? valor.replace(/\r/g, '').split('\n').map((linha) => linha.split('|').map((c) => c.trim()))
-    : Array.isArray(valor?.linhas) ? valor.linhas : [['']];
-  const linhas = origem.length ? origem : [['']];
-  const colunas = linhas.reduce((maior, linha) => Math.max(maior, Array.isArray(linha) ? linha.length : 1), 1);
+    : Array.isArray((valor as { linhas?: unknown } | null)?.linhas)
+      ? (valor as { linhas: unknown[] }).linhas : [['']];
+  const linhas: unknown[] = origem.length ? origem : [['']];
+  const colunas = linhas.reduce((maior: number, linha: unknown) =>
+    Math.max(maior, Array.isArray(linha) ? linha.length : 1), 1);
   return {
-    linhas: linhas.map((linha) => Array.from({ length: colunas }, (_, coluna) =>
+    linhas: linhas.map((linha: unknown) => Array.from({ length: colunas }, (_, coluna) =>
       String((Array.isArray(linha) ? linha[coluna] : coluna === 0 ? linha : '') ?? ''))),
   };
 }
 
-export function atualizarCelulaDaTabela(valor, linha, coluna, texto) {
+export function atualizarCelulaDaTabela(valor: unknown, linha: number, coluna: number, texto: unknown): ModeloTabela | null {
   const modelo = modeloDaTabela(valor);
   if (!indiceValido(linha, modelo.linhas.length)
       || !indiceValido(coluna, modelo.linhas[0].length)) return null;
@@ -20,7 +42,12 @@ export function atualizarCelulaDaTabela(valor, linha, coluna, texto) {
   return modelo;
 }
 
-export function alterarEstruturaDaTabela(valor, acao, linha, coluna) {
+export function alterarEstruturaDaTabela(
+  valor: unknown,
+  acao: AcaoTabela | string,
+  linha: number | null | undefined = undefined,
+  coluna: number | null | undefined = undefined,
+): ModeloTabela | null {
   const modelo = modeloDaTabela(valor);
   const linhas = modelo.linhas;
   const colunas = linhas[0].length;
@@ -37,7 +64,11 @@ export function alterarEstruturaDaTabela(valor, acao, linha, coluna) {
   return modelo;
 }
 
-export function executarAcaoDaTabela(valor, acao, selecionada = null) {
+export function executarAcaoDaTabela(
+  valor: unknown,
+  acao: AcaoTabela | string,
+  selecionada: CelulaSelecionada | null = null,
+): ResultadoAcaoTabela | null {
   const atual = modeloDaTabela(valor);
   const linha = limitar(selecionada?.linha ?? atual.linhas.length - 1, atual.linhas.length);
   const coluna = limitar(selecionada?.coluna ?? atual.linhas[0].length - 1, atual.linhas[0].length);
@@ -52,18 +83,23 @@ export function executarAcaoDaTabela(valor, acao, selecionada = null) {
   };
 }
 
-function indiceValido(indice, tamanho) {
+function indiceValido(indice: number, tamanho: number): boolean {
   return Number.isInteger(indice) && indice >= 0 && indice < tamanho;
 }
 
-function limitar(indice, tamanho) {
+function limitar(indice: number, tamanho: number): number {
   return Number.isInteger(indice) ? Math.max(0, Math.min(indice, tamanho - 1)) : tamanho - 1;
 }
 
-export function gradeDaTabelaHTML(valor, formatar, atributos, listrada = false) {
+export function gradeDaTabelaHTML(
+  valor: unknown,
+  formatar: FormatadorTabela,
+  atributos: AtributosCelulaTabela,
+  listrada = false,
+): string {
   const { linhas } = modeloDaTabela(valor);
   const colunas = linhas[0].length;
-  const renderizarLinha = (linha, i) => `<tr${deveListrarLinha(i, listrada) ? ' class="tabela-linha-listrada"' : ''}>` + linha.map((celula, j) => {
+  const renderizarLinha = (linha: string[], i: number): string => `<tr${deveListrarLinha(i, listrada) ? ' class="tabela-linha-listrada"' : ''}>` + linha.map((celula: string, j: number) => {
     const tag = i === 0 ? 'th' : 'td';
     return `<${tag}${atributos(i, j)}>${formatar(celula)}</${tag}>`;
   }).join('') + '</tr>';
@@ -75,7 +111,11 @@ export function gradeDaTabelaHTML(valor, formatar, atributos, listrada = false) 
 
 // p{...} faz o LaTeX quebrar frases dentro de cada coluna, sem deixar o
 // conteúdo alterar a largura das outras. A largura desconta o padding padrão.
-export function gradeDaTabelaTeX(valor, formatar, listrada = false) {
+export function gradeDaTabelaTeX(
+  valor: unknown,
+  formatar: FormatadorTabela,
+  listrada = false,
+): { especificacao: string; corpo: string } {
   const { linhas } = modeloDaTabela(valor);
   const colunas = linhas[0].length;
   const tipo = `>{\\raggedright\\arraybackslash}p{\\dimexpr\\linewidth/${colunas}-2\\tabcolsep\\relax}`;
@@ -88,13 +128,13 @@ export function gradeDaTabelaTeX(valor, formatar, listrada = false) {
 }
 
 // Índice 0: cabeçalho. Índice 1: primeira linha de dados, ainda branca.
-function deveListrarLinha(indice, listrada) {
+function deveListrarLinha(indice: number, listrada: boolean): boolean {
   return listrada && indice > 0 && indice % 2 === 0;
 }
 
 // Recebe apenas texto literal já separado das marcas inline. Assim uma palavra
 // longa também quebra dentro de **negrito**, sem alterar comandos LaTeX.
-export function textoQuebravelTeX(texto, escapar) {
+export function textoQuebravelTeX(texto: unknown, escapar: EscapadorTeX): string {
   return String(texto ?? '').split(/(\s+)/u).map((token) => {
     if ([...token].length < 18) return escapar(token);
     return token.split(/([\p{L}\p{N}]{18,}|[\/._:?#&=%+-])/u).map((parte) => {

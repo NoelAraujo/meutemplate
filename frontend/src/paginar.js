@@ -32,7 +32,7 @@ import { gerarPaginasPosTextuaisUnip } from './perfis/pretextuais-unip.mjs';
 import { ESPACOS_ACADEMICO } from './perfis/espacos-academico.mts';
 import { linhasComFigura } from './blocks/prancha.mjs';
 import { letraDaSubfigura } from './perfis/figura-composta-ita.mts';
-import { registrarDiagnostico } from './diagnostico.mjs';
+import { registrarDiagnostico } from './diagnostico.mts';
 
 const PX_POR_MM = MEDICAO.PX_POR_MM;
 
