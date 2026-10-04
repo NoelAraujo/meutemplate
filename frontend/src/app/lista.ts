@@ -1,0 +1,366 @@
+// filepath: web/src/app/lista.ts
+// ============================================================================
+// A LISTA DE BLOCOS (barra lateral) E AS INTERAÇÕES NA FOLHA.
+//
+// O desenho das duas listas (fluxo e referências) com o clique de
+// seleção/mover/duplicar/excluir, mais os cliques na folha: atalhos
+// pré-textuais, ações de tabela e de prancha, foco numa célula e a escolha de
+// célula a partir da barra lateral.
+//
+// Fábrica: precisa do redesenho, do agendador, da colaboração, das folhas e das
+// imagens — e o inspetor chega por callback porque é criado DEPOIS desta seção
+// no ponto de entrada.
+// ============================================================================
+
+import { elInspetor, elLista, elListaPretextuais, elListaRefs, elPaginas, elPainelPretextuais } from './dom.ts';
+import { estado } from './estado.ts';
+import * as st from '../state.ts';
+import { novaLinhaPrancha } from '../blocks/prancha.mts';
+import type { LinhaPrancha } from '../blocks/prancha.mts';
+import { executarAcaoDaTabela } from '../blocks/tabela.mts';
+import { TIPO_BLOCO } from '../constants.ts';
+import { normalizarAutores, adicionarAutor, removerAutor } from '../perfis/pretextuais-ita.mts';
+import { noModoColaborativo } from '../cola/modo.ts';
+import { registrarDiagnostico } from '../diagnostico.mts';
+import { criarListasDeBlocos } from '../ui/listas.ts';
+import { diagnosticarInsercao } from './diagnostico.ts';
+import { celulaPranchaDe, definirCelulaPrancha, destacarNaFolha, marcarCelulasPrancha, marcarSelecao, rolarAtePagina } from './selecao.ts';
+import { referenciasCitadas } from '../exportar.ts';
+import type { BlocoEstado } from '../state.ts';
+import type { criarColaboracao } from './colaboracao.ts';
+import type { criarFolhas } from './folhas.ts';
+import type { criarImagens } from './imagens.ts';
+
+/** O que a lista de blocos e as interações na folha precisam do orquestrador. */
+export interface DepsDaLista {
+  renderizar(opcoes?: { inspetor?: boolean; documentoTemporario?: BlocoEstado[] | null; seguir?: string | null }): boolean | undefined;
+  agendar(): void;
+  colaboracao: ReturnType<typeof criarColaboracao>;
+  folhas: ReturnType<typeof criarFolhas>;
+  imagens: ReturnType<typeof criarImagens>;
+  desenharInspetor(): void;
+  diagnosticarPerfil(evento: { modulo?: string; etapa?: string; perfil?: unknown; [x: string]: unknown }): void;
+}
+
+export function criarLista(deps: DepsDaLista) {
+const listas = criarListasDeBlocos({
+  elLista,
+  elPainelPretextuais,
+  elListaPretextuais,
+  elListaRefs,
+  numeros: () => estado.tela.numeros,
+  paginas: () => estado.tela.paginas,
+  referenciasCitadas: () => referenciasCitadas(st.doc),
+  celulaAtual: () => estado.celulaPrancha,
+  redesenhar: (opts) => deps.renderizar(opts),
+  previsualizarDocumento: (blocos, opts) => deps.renderizar({
+    documentoTemporario: blocos as BlocoEstado[], seguir: opts?.seguir ?? null,
+  }),
+  destacar: (id) => destacarNaFolha(id),
+  irParaPagina: (numero) => rolarAtePagina(numero),
+  selecionarCelula: (id, linha, tipo) => selecionarCelulaDaLinha(id, linha, tipo),
+  aoMudarEstrutura: deps.colaboracao.publicarEstruturaColaborativa,
+  aoAdicionarPosTextual: deps.colaboracao.adicionarElementoPosTextual,
+});
+
+/**
+ * Escolhe uma célula a partir da BARRA LATERAL: seleciona a prancha e abre o
+ * painel daquela célula — o mesmo estado que clicar nela na folha produz.
+ */
+function selecionarCelulaDaLinha(pranchaId: string | null | undefined, linhaId: string | null | undefined, tipo: string | null | undefined) {
+  st.selecionar(pranchaId ?? null);
+  definirCelulaPrancha(celulaPranchaDe(pranchaId, linhaId, tipo));
+  // Selecionar não muda a composição. Trocar as folhas aqui interrompia a
+  // rolagem e invalidava os nós que o navegador de páginas estava observando.
+  listas.desenhar();
+  deps.desenharInspetor();
+  marcarSelecao();
+  destacarNaFolha(pranchaId);
+}
+
+// Clicar num bloco dentro da folha também seleciona. Dentro de um trecho
+// editável NÃO redeselha: o `focusin` do editar.js já selecionou o bloco, e
+// reconstruir as páginas aqui mataria o cursor antes da primeira letra.
+elPaginas.addEventListener('click', (e) => {
+  const acaoPretextual = (e.target as Element).closest<HTMLElement>('[data-pretextual-act]');
+  if (acaoPretextual) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (noModoColaborativo() && !estado.salaColaborativa?.editavel) return;
+    const bloco = st.blocoPorId(acaoPretextual.dataset.id);
+    if (!bloco || (bloco.tipo !== TIPO_BLOCO.PRETEXTUAIS_ITA && bloco.tipo !== TIPO_BLOCO.PRETEXTUAIS_UNIP)) return;
+    const act = acaoPretextual.dataset.pretextualAct;
+    if (act === 'adicionar-linha-lista') {
+      const campo = acaoPretextual.dataset.campoLista;
+      if (!['abreviaturas', 'siglas', 'simbolos'].includes(campo!)) return;
+      const atual = String(bloco.dados[campo!] || '').trimEnd();
+      const linhasAtuais = atual ? atual.split(/\r?\n/u).length : 0;
+      st.checkpoint();
+      st.updateDados(bloco.id, campo!, `${atual}${atual ? '\n' : ''} — `);
+      deps.colaboracao.publicarEstruturaColaborativa();
+      deps.renderizar();
+      requestAnimationFrame(() => elPaginas.querySelector<HTMLElement>(`[data-campo="${campo}.${linhasAtuais}.codigo"]`)?.focus());
+      return;
+    }
+    if (act === 'adicionar-autor' || act === 'remover-autor') {
+      const autores = normalizarAutores(bloco.dados);
+      const seguintes = act === 'adicionar-autor'
+        ? adicionarAutor(autores)
+        : removerAutor(autores, Number(acaoPretextual.dataset.autorIndice));
+      if (seguintes.length === autores.length && seguintes.every((autor: string, i: number) => autor === autores[i])) return;
+      st.checkpoint();
+      st.updateDados(bloco.id, 'autores', seguintes);
+      deps.colaboracao.publicarEstruturaColaborativa();
+      deps.diagnosticarPerfil({ modulo: 'pretextuais-ita', etapa: act,
+        perfil: 'tg-ita', quantidadeAutores: seguintes.length });
+      deps.renderizar({ inspetor: true });
+      const novoIndice = act === 'adicionar-autor' ? seguintes.length - 1 : null;
+      if (novoIndice != null) requestAnimationFrame(() => {
+        elPaginas.querySelector<HTMLElement>(`.papel-pretextual-capa [data-campo="autores.${novoIndice}"]`)?.focus();
+      });
+      return;
+    }
+
+    if (act === 'adicionar-coorientador') {
+      st.checkpoint();
+      st.updateDados(bloco.id, 'temCoorientador', true);
+      deps.colaboracao.publicarEstruturaColaborativa();
+      deps.renderizar({ inspetor: true });
+      requestAnimationFrame(() => {
+        elPaginas.querySelector<HTMLElement>('.papel-pretextual-folha-de-rosto [data-campo="coorientador"]')?.focus();
+      });
+      return;
+    }
+
+    if (act === 'remover-coorientador') {
+      st.checkpoint();
+      st.updateDados(bloco.id, 'temCoorientador', false);
+      st.updateDados(bloco.id, 'coorientador', '');
+      deps.colaboracao.publicarEstruturaColaborativa();
+      deps.renderizar({ inspetor: true });
+      return;
+    }
+
+    if (act === 'desativar-dedicatoria') {
+      registrarDiagnostico('pretextual', 'acao-ocultar-folha', { pagina: 'dedicatoria', blocoId: bloco.id });
+      st.checkpoint();
+      st.updateDados(bloco.id, 'temDedicatoria', false);
+      st.salvar();
+      deps.colaboracao.publicarEstruturaColaborativa();
+      deps.renderizar({ inspetor: true });
+      return;
+    }
+
+    if (act === 'desativar-agradecimentos') {
+      registrarDiagnostico('pretextual', 'acao-ocultar-folha', { pagina: 'agradecimentos', blocoId: bloco.id });
+      st.checkpoint();
+      st.updateDados(bloco.id, 'temAgradecimentos', false);
+      st.salvar();
+      deps.colaboracao.publicarEstruturaColaborativa();
+      deps.renderizar({ inspetor: true });
+      return;
+    }
+
+    if (act === 'desativar-epigrafe') {
+      registrarDiagnostico('pretextual', 'acao-ocultar-folha', { pagina: 'epigrafe', blocoId: bloco.id });
+      st.checkpoint();
+      st.updateDados(bloco.id, 'temEpigrafe', false);
+      st.salvar();
+      deps.colaboracao.publicarEstruturaColaborativa();
+      deps.renderizar({ inspetor: true });
+      return;
+    }
+  }
+  if ((e.target as Element).closest('[data-prancha-act], .prancha-opcoes, [data-tabela-act]')) return;
+  const alvo = (e.target as Element).closest<HTMLElement>('[data-id]');
+  if (!alvo) return;
+  // A célula da prancha é escolhida MESMO quando o clique cai num trecho
+// editável (legenda, código): o painel da direita troca, mas as páginas NÃO
+// são reconstruídas — isso mataria o cursor antes da primeira letra. Clique
+// na imagem (não focável) também chega por aqui.
+const celula = (e.target as Element).closest<HTMLElement>('[data-celula-tipo]');
+  const nova = celula
+    ? celulaPranchaDe(alvo.dataset.id, celula.dataset.celulaLinha, celula.dataset.celulaTipo)
+    : null;
+  if ((e.target as Element).closest('[data-campo]')) {
+    // O `focusin` do editar.js já selecionou o bloco; aqui só troca a célula.
+    if (definirCelulaPrancha(nova)) {
+      marcarCelulasPrancha();
+      deps.desenharInspetor();
+    }
+    return;
+  }
+  st.selecionar(alvo.dataset.id ?? null);
+  // DEPOIS de selecionar o bloco: o realce de célula descarta a escolha cujo
+  // bloco não é o selecionado, e é isso que mantém os dois em sincronia.
+  definirCelulaPrancha(nova);
+  deps.renderizar({ inspetor: true });
+  // A linha pode estar em qualquer uma das duas listas (fluxo ou referências).
+  (elLista.querySelector(`li[data-id="${alvo.dataset.id}"]`)
+    || elListaRefs.querySelector(`li[data-id="${alvo.dataset.id}"]`))
+    ?.scrollIntoView({ block: 'nearest' });
+});
+
+elInspetor.addEventListener('click', (e) => {
+  const botao = (e.target as HTMLElement).closest<HTMLElement>('[data-pretextual-destacar]');
+  if (!botao) return;
+  const ativo = document.documentElement.dataset.pretextualDestaques !== 'todos';
+  document.documentElement.dataset.pretextualDestaques = ativo ? 'todos' : 'pendentes';
+  botao.setAttribute('aria-pressed', String(ativo));
+  botao.textContent = ativo ? 'Ocultar realce adicional' : 'Realçar campos editáveis';
+  deps.diagnosticarPerfil({ modulo: 'pretextuais-ita', etapa: 'realce-campos', perfil: 'tg-ita', ativo });
+});
+
+elPaginas.addEventListener('input', (e) => {
+  if (!(e.target as Element).closest('[data-pretextual-direct], .tabela-lista-unip [contenteditable="true"]')) return;
+  if (document.documentElement.dataset.pretextualDestaques !== 'todos') return;
+  document.documentElement.dataset.pretextualDestaques = 'pendentes';
+  const botao = elInspetor.querySelector('[data-pretextual-destacar]');
+  if (botao) {
+    botao.setAttribute('aria-pressed', 'false');
+    botao.textContent = 'Realçar campos editáveis';
+  }
+});
+
+// Foco numa célula de prancha (clique ou Tab) também a escolhe. O microtask
+// espera o `focusin` do editar.js, que é quem seleciona o bloco.
+elPaginas.addEventListener('focusin', (e) => {
+  const celula = (e.target as HTMLElement).closest<HTMLElement>('[data-celula-tipo]');
+  if (!celula) return;
+  const nova = celulaPranchaDe(celula.dataset.id, celula.dataset.celulaLinha, celula.dataset.celulaTipo);
+  if (!nova) return;
+  queueMicrotask(() => {
+    if (st.selecao !== nova.id || !definirCelulaPrancha(nova)) return;
+    marcarCelulasPrancha();
+    deps.desenharInspetor();
+  });
+});
+
+function marcarCelulasTabela() {
+  elPaginas.querySelectorAll('.tabela-celula-selecionada')
+    .forEach((celula) => celula.classList.remove('tabela-celula-selecionada'));
+  if (!estado.celulaTabela) return;
+  const { id, linha, coluna } = estado.celulaTabela;
+  if (st.selecao !== id) return;
+  elPaginas.querySelector(`.tabela[data-id="${id}"] [data-tabela-linha="${linha}"][data-tabela-coluna="${coluna}"]`)
+    ?.classList.add('tabela-celula-selecionada');
+}
+
+elPaginas.addEventListener('focusin', (e) => {
+  const celula = (e.target as HTMLElement).closest<HTMLElement>('[data-tabela-celula]');
+  if (!celula) return;
+  const id = celula.dataset.id;
+  estado.celulaTabela = {
+    id: id ?? null,
+    linha: Number(celula.dataset.tabelaLinha),
+    coluna: Number(celula.dataset.tabelaColuna),
+  };
+  // O editor seleciona o bloco no mesmo focusin, depois deste listener.
+  queueMicrotask(marcarCelulasTabela);
+});
+
+elPaginas.addEventListener('click', (e) => {
+  const botao = (e.target as Element).closest<HTMLElement>('[data-tabela-act]');
+  if (!botao || (botao as HTMLButtonElement).disabled) return;
+  const id = botao.closest<HTMLElement>('.tabela')?.dataset.id;
+  const bloco = st.blocoPorId(id);
+  if (!bloco || bloco.tipo !== TIPO_BLOCO.TABELA) return;
+  const selecionada = estado.celulaTabela && estado.celulaTabela.id === id
+    && estado.celulaTabela.linha !== undefined && estado.celulaTabela.coluna !== undefined
+    ? { linha: estado.celulaTabela.linha, coluna: estado.celulaTabela.coluna } : null;
+  const resultado = executarAcaoDaTabela(bloco.dados.tabela, botao.dataset.tabelaAct!, selecionada);
+  if (!resultado) return;
+  st.checkpoint();
+  st.updateDados(id ?? null, 'tabela', resultado.tabela);
+  estado.celulaTabela = { id: id ?? null, ...resultado.celula };
+  st.selecionar(id ?? null);
+  deps.renderizar({ inspetor: true });
+  const alvo = estado.celulaTabela!;
+  elPaginas.querySelector<HTMLElement>(`.tabela[data-id="${id}"] [data-tabela-linha="${alvo.linha}"][data-tabela-coluna="${alvo.coluna}"]`)?.focus({ preventScroll: true });
+});
+
+elPaginas.addEventListener('click', (e) => {
+  const botao = (e.target as Element).closest<HTMLElement>('[data-prancha-act]');
+  if (!botao) return;
+  if (botao.dataset.pranchaAct === 'escolher-imagem') {
+    botao.parentElement?.querySelector<HTMLElement>('[data-prancha-upload]')?.click();
+    return;
+  }
+  const id = botao.closest<HTMLElement>('.prancha-editor')?.dataset.id;
+  const b = st.blocoPorId(id);
+  if (!b || b.tipo !== TIPO_BLOCO.PRANCHA) return;
+  const linhas = b.dados.linhas as LinhaPrancha[];
+  const indice = linhas.findIndex((linha) => linha.id === botao.dataset.linha);
+  const acao = botao.dataset.pranchaAct!;
+  if (acao === 'subir' && indice <= 0) return;
+  if (acao === 'descer' && (indice < 0 || indice === linhas.length - 1)) return;
+  if (acao.startsWith('remover-') && acao !== 'remover-titulo' && indice < 0) return;
+  st.checkpoint();
+  if (acao === 'adicionar-titulo') {
+    b.dados.mostrarTitulo = true;
+  } else if (acao === 'remover-titulo') {
+    b.dados.mostrarTitulo = false;
+    b.dados.numero = '';
+    b.dados.titulo = '';
+  } else if (acao.startsWith('adicionar-')) {
+    linhas.push(novaLinhaPrancha(acao.slice('adicionar-'.length)));
+  } else if (acao === 'subir' || acao === 'descer') {
+    const outro = indice + (acao === 'subir' ? -1 : 1);
+    [linhas[indice], linhas[outro]] = [linhas[outro], linhas[indice]];
+  } else if (acao === 'remover-figura' || acao === 'remover-codigo') {
+    linhas[indice][acao === 'remover-figura' ? 'figura' : 'codigo'] = null;
+    if (!linhas[indice].figura && !linhas[indice].codigo) linhas.splice(indice, 1);
+  }
+  for (const campo of ['linhas', 'mostrarTitulo', 'numero', 'titulo']) {
+    st.updateDados(id ?? null, campo, b.dados[campo]);
+  }
+  st.selecionar(id ?? null);
+  deps.renderizar({ inspetor: true });
+});
+
+
+elPaginas.addEventListener('change', (e) => {
+  const input = (e.target as Element).closest<HTMLInputElement>('[data-prancha-upload]');
+  if (!input) return;
+  const id = input.closest<HTMLElement>('.prancha-editor')?.dataset.id;
+  if (id) deps.imagens.aoEscolherImagem(id, input.dataset.pranchaUpload!, input);
+});
+
+elPaginas.addEventListener('change', (e) => {
+  const campo = (e.target as Element).closest<HTMLInputElement>('[data-prancha-key]');
+  if (!campo) return;
+  const id = campo.closest<HTMLElement>('.prancha-editor')?.dataset.id;
+  const b = st.blocoPorId(id);
+  if (!b || b.tipo !== TIPO_BLOCO.PRANCHA) return;
+  st.checkpoint();
+  st.updateDados(id ?? null, campo.dataset.pranchaKey!, campo.value);
+  st.selecionar(id ?? null);
+  // O inspetor mostra os MESMOS campos: sem este desenho o `<select>` de lá
+  // ficaria com o valor antigo até a próxima troca de seleção.
+  deps.desenharInspetor();
+  deps.agendar();
+});
+
+/**
+ * Faz o bloco piscar na folha e rola até ele.
+ *
+ * É a sincronia pedida: clicar na lista da esquerda tem de chamar o olho para
+ * o lugar certo do texto, mesmo que o bloco esteja em outra página ou fora da
+ * tela. O realce de seleção (contorno mostarda) marca; a piscada avisa.
+ */
+function selecionarDoEditor(id: string | null | undefined) {
+  if (!id || st.selecao === id) return;
+  st.selecionar(id);
+  diagnosticarInsercao('selecao-na-folha', { id });
+  listas.desenhar();
+  deps.desenharInspetor();
+  marcarSelecao();
+}
+
+
+  return {
+    listas,
+    marcarCelulasTabela,
+    selecionarDoEditor,
+  };
+}
