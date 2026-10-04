@@ -1,4 +1,4 @@
-// filepath: web/src/ui/tooltip-campos.mjs
+// filepath: web/src/ui/tooltip-campos.mts
 // ============================================================================
 // Tooltip de orientação para campos editáveis das páginas pré-textuais.
 //
@@ -8,11 +8,11 @@
 // Nome completo do autor, Curso de Engenharia, etc.).
 // ============================================================================
 
-const raiz = document.documentElement;
-let tooltip = null;
-let elementoAtivo = null;
+const raiz: HTMLElement = document.documentElement;
+let tooltip: HTMLDivElement | null = null;
+let elementoAtivo: HTMLElement | null = null;
 
-function criarTooltip() {
+function criarTooltip(): HTMLDivElement {
   if (tooltip) return tooltip;
   tooltip = document.createElement('div');
   tooltip.id = 'tooltip-campo-editavel';
@@ -47,14 +47,14 @@ function criarTooltip() {
   return tooltip;
 }
 
-function obterDica(el) {
+function obterDica(el: HTMLElement): string {
   return el.getAttribute('data-dica')
     || el.getAttribute('data-placeholder')
     || el.getAttribute('title')
     || '';
 }
 
-function reposicionar() {
+function reposicionar(): void {
   if (!elementoAtivo || !tooltip || tooltip.style.display === 'none') return;
   const rect = elementoAtivo.getBoundingClientRect();
   if (rect.width === 0 && rect.height === 0) {
@@ -79,7 +79,7 @@ function reposicionar() {
   tooltip.dataset.posicao = posicaoAbaixo ? 'abaixo' : 'acima';
 }
 
-function mostrar(el) {
+function mostrar(el: HTMLElement): void {
   if (raiz.dataset.pretextualDestaques !== 'todos') {
     esconder();
     return;
@@ -100,7 +100,7 @@ function mostrar(el) {
   });
 }
 
-function esconder() {
+function esconder(): void {
   if (!tooltip || tooltip.style.display === 'none') return;
   elementoAtivo = null;
   tooltip.style.opacity = '0';
@@ -110,33 +110,40 @@ function esconder() {
   }, 120);
 }
 
-function escapeHtml(str) {
-  return String(str)
+function escapeHtml(str: string): string {
+  return str
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 }
 
-document.addEventListener('pointerover', (e) => {
-  const el = e.target.closest?.('[data-pretextual-direct]');
+function obterCampo(evento: Event): HTMLElement | null {
+  const alvo = evento.target;
+  return alvo instanceof Element
+    ? alvo.closest<HTMLElement>('[data-pretextual-direct]')
+    : null;
+}
+
+document.addEventListener('pointerover', (e: PointerEvent) => {
+  const el = obterCampo(e);
   if (el) mostrar(el);
 }, true);
 
-document.addEventListener('pointerout', (e) => {
-  const el = e.target.closest?.('[data-pretextual-direct]');
+document.addEventListener('pointerout', (e: PointerEvent) => {
+  const el = obterCampo(e);
   if (el && el === elementoAtivo && document.activeElement !== el) {
     esconder();
   }
 }, true);
 
-document.addEventListener('focusin', (e) => {
-  const el = e.target.closest?.('[data-pretextual-direct]');
+document.addEventListener('focusin', (e: FocusEvent) => {
+  const el = obterCampo(e);
   if (el) mostrar(el);
 }, true);
 
-document.addEventListener('focusout', (e) => {
-  const el = e.target.closest?.('[data-pretextual-direct]');
+document.addEventListener('focusout', (e: FocusEvent) => {
+  const el = obterCampo(e);
   if (el && el === elementoAtivo) {
     esconder();
   }
@@ -148,8 +155,11 @@ window.addEventListener('resize', reposicionar);
 new MutationObserver(() => {
   if (raiz.dataset.pretextualDestaques !== 'todos') {
     esconder();
-  } else if (document.activeElement?.matches('[data-pretextual-direct]')) {
-    mostrar(document.activeElement);
+  } else {
+    const ativo = document.activeElement;
+    if (ativo instanceof HTMLElement && ativo.matches('[data-pretextual-direct]')) {
+      mostrar(ativo);
+    }
   }
 }).observe(raiz, {
   attributes: true,

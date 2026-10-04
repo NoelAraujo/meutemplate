@@ -66,12 +66,17 @@ objetivo.
   widget, e atualizar os scripts de entrada Vanilla e Svelte.
 - [x] Migrar `ui/menus-barra.mjs` para `.mts`, tipar os elementos, eventos e
   sincronização dos menus e atualizar os scripts de entrada.
+- [x] Migrar `ui/tooltip-campos.mjs` para `.mts`, tipando os eventos e o estado
+  do tooltip e atualizando os scripts de entrada Vanilla e Svelte.
 - [x] Migrar `ui/paginas-dos-blocos.mjs` e `ui/referencia-controles.mjs` para
   `.mts`, tipando a página do paginador e o formulário de referências; somar um
   teste focado para `referencia-controles` e atualizar os imports consumidores.
 - [x] Migrar `ui/palette.js` e `ui/midia.js` para `.ts`, tipando as dependências
   injetadas pelo app (registry, estado, `renderizar`, `guardarImagem`) e o
   contrato de colagem/solta de imagem; imports atualizados em `app.js` e no
+  teste.
+- [x] Migrar `perfis/ativacao.mjs` para `.mts`, tipando o contrato do ativador
+  de perfis e o resultado da ativação; imports atualizados em `app.js` e no
   teste.
 - [x] Passar typecheck, lint, build e suíte do navegador (8 cenários) após o lote;
   120 testes unitários próximos também passaram.
@@ -83,6 +88,17 @@ objetivo.
 
 ### Escopo ativo reservado para agentes
 
+- [ ] **[EM ANDAMENTO — D2]** Migrar o documento demonstrativo
+  `frontend/src/exemplo.js` para `.ts`, tipando a criação dos blocos e o
+  documento retornado. Arquivos reservados: `src/exemplo.js`/`.ts` e o import
+  correspondente em `src/app.js`; agente atual: Codex.
+
+- [ ] **[EM ANDAMENTO — C2a]** Migrar `frontend/src/cola/figuras-editor.mjs`
+  para `.mts`, tipando referências P2P, blobs e blocos preparados. Arquivos
+  reservados: `src/cola/figuras-editor.mjs`/`.mts`,
+  `src/cola/figuras-editor.test.mjs` e o import correspondente em `src/app.js`;
+  agente atual: Codex.
+
 - [x] **[CONCLUÍDO — D1]** Diagnóstico local migrado para `diagnostico.mts`;
   imports atualizados nos sete consumidores diretos e três testes adicionados.
 - [x] **[CONCLUÍDO — U1a]** `figura-controles.mjs` migrado para `.mts`, com
@@ -93,11 +109,12 @@ objetivo.
   entradas Vanilla/Svelte e teste atualizados; 9 testes focados passaram.
 - [x] **[CONCLUÍDO — U1d]** `menus-barra.mjs` migrado para `.mts`; os testes
   Chromium passaram e entradas Vanilla/Svelte foram atualizadas.
-- [ ] **[EM ANDAMENTO — U1e]** Migrar `frontend/src/ui/tooltip-campos.mjs`
-  para `.mts`. Arquivos reservados: `src/ui/tooltip-campos.mjs`/`.mts`,
-  `frontend/editor.html`, `svelte/src/motor/editorCompleto.ts` e um teste novo
-  se o comportamento puder ser coberto de forma isolada; próximo agente:
-  `tooltip_campos_ts`.
+- [x] **[CONCLUÍDO — U1e]** `tooltip-campos.mjs` migrado para `.mts` e entradas
+  atualizadas; typecheck, build e 8 cenários Chromium passaram.
+- [ ] **[EM ANDAMENTO — U1f]** Migrar `frontend/src/ui/comodidades-campos.mjs`
+  para `.mts`. Arquivos reservados: `src/ui/comodidades-campos.mjs`/`.mts`,
+  `frontend/editor.html` e `svelte/src/motor/editorCompleto.ts`; próximo agente:
+  `comodidades_campos_ts`.
 - [x] **[CONCLUÍDO — U1e]** `palette.js` e `midia.js` migrados para `.ts`; o
   contrato injetado pelo app (estado, `renderizar`, `guardarImagem`,
   `rolarAteBloco`) e o item de colagem/solta (`File`/`DataTransferItem`) ficaram
@@ -106,27 +123,39 @@ objetivo.
   arquivos do lote, lint, build e suíte do navegador (8 cenários, incluindo a
   inserção pela paleta) passam; suíte unitária mantém o baseline (408 testes,
   7 falhas preexistentes). `src/app.js` fica livre para o próximo lote.
-- [ ] **[EM ANDAMENTO — U1f]** Migrar `frontend/src/perfis/ativacao.mjs` para
-  `.mts`, tipando o contrato do ativador (`preparar`/`lerAtual`/`aplicar`/
-  `restaurar`, registro de diagnóstico) e o resultado da ativação. Arquivos
-  reservados: `src/perfis/ativacao.mjs`/`ativacao.mts`,
-  `src/perfis/ativacao.test.mjs` e `src/app.js`; agente atual:
-  `perfis_ativacao_ts`. `perfis/documento.mjs` fica em JS (consumidor
-  `projeto.mjs` ainda reservado pelo P2).
-- [ ] **[EM ANDAMENTO — P2]** Módulos puros e helpers de cola pequenos do
-  `frontend/src`. **Concluídos:** `cola/modo.ts`, `cola/ponte.mts`,
-  `math/figuras-campo.mts`, `math/figuras.ts`, `bibliografia.ts` e `inline.ts`
-  (imports atualizados; typecheck global, lint, build e testes de
-  `figuras`/`ponte`/`inline`/`exportar` passam). Os `.js`/`.mjs` antigos foram
-  arquivados em
-  `teste/conversao-typescript/backup-js/originais-pre-migracao-p2-2026-10-04.tar.gz`
-  e `.../originais-pre-migracao-p2-lote2-2026-10-04.tar.gz`, e removidos.
-  **Bloqueado por U1d/U1e:** `projeto.mjs` (consumidores reservados
-  `ui/menus-barra.mjs`, `ui/midia.js` e `src/app.js`). Arquivo reservado
-  restante: `src/projeto.mjs`/`src/projeto.mts`; agente atual:
-  `migrador_puros`. **Atenção U1e:** `src/app.js` já importa `./cola/ponte.mts`
-  e `./cola/modo.ts` (os `.mjs`/`.js` foram removidos); se um buffer antigo
+- [x] **[CONCLUÍDO — U1f]** `perfis/ativacao.mjs` migrado para `.mts`; o
+  contrato do ativador (`preparar`/`lerAtual`/`aplicar`/`restaurar`, evento de
+  diagnóstico) e o resultado da ativação (`ok`/`obsoleta`/`erro`) ficaram
+  explícitos, com o contrato de `validarSelecaoPerfil` declarado localmente
+  porque `documento.mjs` ainda é JS. Imports atualizados em `app.js` e no teste.
+  Verificações: typecheck global limpo, lint, build e suíte do navegador
+  (8 cenários, incluindo a troca de perfil) passam; suíte unitária mantém o
+  baseline (408 testes, 7 falhas preexistentes). `src/app.js` segue livre.
+- [ ] **[EM ANDAMENTO — R2b]** Migrar `frontend/src/perfis/traducao-resumo.mjs`
+  para `.mts`, tipando os campos crus do resumo/abstract, o resultado de
+  `gerarAbstract` e a opção de progresso do tradutor. Arquivos reservados:
+  `src/perfis/traducao-resumo.mjs`/`traducao-resumo.mts`,
+  `src/perfis/traducao-resumo.test.mjs` e `src/ui/inspetor.js`; agente atual:
+  `perfis_traducao_ts`. As 3 falhas de `traducao-resumo` do baseline são
+  anteriores e devem permanecer (o teste descreve comportamento ainda não
+  implementado no módulo).
+- [x] **[CONCLUÍDO — P2]** Módulos puros e helpers de cola pequenos do
+  `frontend/src`: `cola/modo.ts`, `cola/ponte.mts`, `math/figuras-campo.mts`,
+  `math/figuras.ts`, `bibliografia.ts`, `inline.ts` e `projeto.mts`. Imports
+  atualizados em todos os consumidores (incluindo `app.js`, `ui/persistencia.mjs`,
+  `svelte/src/motor/adapterVanilla.ts` e os testes). Os `.js`/`.mjs` antigos
+  foram arquivados em `teste/conversao-typescript/backup-js/` (lotes 1, 2 e 4) e
+  removidos. Verificações: typecheck global, lint, build e testes de
+  `figuras`/`ponte`/`inline`/`exportar`/`projeto` passam. **Atenção:** `src/app.js`
+  importa `./cola/ponte.mts` e `./cola/modo.ts`, e `src/ui/persistencia.mjs`
+  importa `../projeto.mts` (os `.mjs`/`.js` foram removidos); se um buffer antigo
   sobrescrever esses specifiers, o build quebra.
+- [x] **[CONCLUÍDO — R2a]** `perfis/pretextuais-ita-folhas.mjs` migrado para
+  `.mts` (helpers de nome/curso e folhas ITA), com imports atualizados em
+  `pretextuais-ita.mjs`, `pretextuais-unip.mjs`, `ui/inspetor.js` e no teste.
+  Antigo arquivado em `.../originais-pre-migracao-p2-lote3-2026-10-04.tar.gz`.
+  Verificações: typecheck global, lint, build e 21 testes de
+  `pretextuais-ita.test.mjs` passam.
 - [x] **[CONCLUÍDO — U1d]** `paginas-dos-blocos.mjs` e
   `referencia-controles.mjs` migrados para `.mts`, com tipos para a página do
   paginador, o bloco `referencia` e o formulário; imports atualizados em
@@ -175,11 +204,12 @@ arquivos separados.
 | B3 | Módulos de blocos por família | B1 + contrato estável do registro | **[PAR: blocos]** Divida por arquivos/famílias sem compartilhar o mesmo registro ou arquivo. |
 | R1 | Contratos de perfil e ativação do documento | B1 | **[SERIAL]** Defina entrada/saída comuns dos perfis. |
 | R2 | Perfis por família (ITA, UNIP, tradução, prancha) | R1 | **[PAR: perfis]** Um agente por família e arquivos exclusivos. |
-| U1 | Helpers de UI isolados (stats, controles, menus, mídia) | T0 e contratos consumidos por cada helper | **[PAR: UI isolada]** `inspetor-stats.mts`, `figura-controles.mts`, `painel-tabs.mts`, `navegador-paginas.mts` e `menus-barra.mts` concluídos; `tooltip-campos.mts` em andamento no escopo U1e acima. |
+| U1 | Helpers de UI isolados (stats, controles, menus, mídia) | T0 e contratos consumidos por cada helper | **[PAR: UI isolada]** `inspetor-stats.mts`, `figura-controles.mts`, `painel-tabs.mts`, `navegador-paginas.mts`, `menus-barra.mts` e `tooltip-campos.mts` concluídos; `comodidades-campos.mts` em andamento no escopo U1f acima. |
 | D1 | Diagnóstico local e seus consumidores | T0 | **[CONCLUÍDO]** `diagnostico.mts`, imports e testes de storage/evento. |
 | U1d | Agrupamento por página e controles de referência | T0 | **[CONCLUÍDO]** `paginas-dos-blocos.mts` e `referencia-controles.mts` com teste novo; `listas.js`/`inspetor.js` liberados para P2. |
 | U1e | Paleta de blocos e gestão de mídia | T0 | **[CONCLUÍDO]** `palette.ts` e `midia.ts`; consumidor `app.js` atualizado. |
-| U1f | Ativador de perfis | T0 | **[EM ANDAMENTO]** `ativacao.mts`; consumidor único `app.js`. |
+| U1f | Ativador de perfis | T0 | **[CONCLUÍDO]** `ativacao.mts`; consumidor `app.js` atualizado. |
+| R2b | Tradução local do resumo | T0 | **[EM ANDAMENTO]** `traducao-resumo.mts`; consumidor `inspetor.js`. |
 | U2 | Inspetor, listas e persistência | B2 + R1 + T1 conforme o fluxo | **[PAR: UI de domínio]** Podem ser agentes separados depois de publicados os contratos; cada um fica no seu módulo e testes. |
 | S1 | Estado central e ações/invariantes | B1 + contratos de documento | **[SERIAL]** Centraliza muitos consumidores; um agente por vez. |
 | S2 | Edição, seleção e histórico | S1 + B1 | **[DEP]** Pode paralelizar com paginação somente após definir interfaces estáveis e manter arquivos/testes separados. |
