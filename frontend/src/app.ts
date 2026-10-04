@@ -33,17 +33,13 @@ import { criarInserterInline, dividirParagrafoNaBorda, destinoDaPaleta } from '.
 import type { DestinoPosTextual, DivisaDeParagrafo } from './ui/inserter-inline.ts';
 import { TIPO_BLOCO, TIPO_LINHA_PRANCHA } from './constants.ts';
 import { gerarBib, gerarTeX, referenciasCitadas } from './exportar.ts';
-import { inicializarPersistencia, agendarAutoSalvar, idProjetoAberto, avisoRapido } from './ui/persistencia.mts';
+import { inicializarPersistencia, agendarAutoSalvar, avisoRapido } from './ui/persistencia.mts';
 import type { DocumentoSerializavel } from './projeto.mts';
 import type { BlocoEstado } from './state.ts';
 import { inicializarMidia } from './ui/midia.ts';
 import { exportarFiguras } from './ui/figura-export.mts';
-import { Y } from '../vendor/cola/cola.mjs';
-import { ORIGEM_LOCAL, blocos as mapaBlocosCola, meta as metaCola } from './cola/doc.ts';
+import { ORIGEM_LOCAL, meta as metaCola } from './cola/doc.ts';
 import { definirModoColaborativo, noModoColaborativo } from './cola/modo.ts';
-import { LIMITE_FIGURA_BYTES } from './cola/figuras.ts';
-import { CONFIGURACAO_WEBP_FIGURA, comprimirFiguraWebp } from './cola/compressao-figura.ts';
-import { caminhoFiguraP2P, hashDaFiguraP2P } from './cola/figuras-editor.mts';
 import { catalogoPadrao, resolverPerfil, estiloDoPerfil } from './perfis/documento.mts';
 import type { PerfilDocumento } from './perfis/documento.mts';
 import { criarAtivadorPerfis } from './perfis/ativacao.mts';
@@ -53,6 +49,7 @@ import { estado } from './app/estado.ts';
 import { diagnosticarInsercao, ehAvisoDeLayout, mostrarErro, status } from './app/diagnostico.ts';
 import { criarColaboracao } from './app/colaboracao.ts';
 import { criarFolhas } from './app/folhas.ts';
+import { criarImagens } from './app/imagens.ts';
 import { alvosDoBloco, marcarSelecao, celulaPranchaDe, definirCelulaPrancha, marcarCelulasPrancha, destacarNaFolha, rolarAteBloco, revelarBloco, garantirNaVista, rolarAtePagina } from './app/selecao.ts';
 import { $, elArea, elBanner, elContagem, elEstilo, elInspetor, elLista, elListaPretextuais, elListaRefs, elLiteral, elPaginas, elPainelPretextuais, elPaleta, elVazio } from './app/dom.ts';
 
@@ -324,7 +321,7 @@ function renderizar({ inspetor = false, documentoTemporario = null, seguir = nul
   try {
     // A prévia desenha o documento PROPOSTO; o documento de verdade só é tocado
     // na soltura (o plano do arrasto o aplica de uma vez).
-    if (!previa) aplicarMedidasConhecidas();
+    if (!previa) imagens.aplicarMedidasConhecidas();
     const fonteDesenho = previa ? { ...st.doc, blocks: documentoTemporario } : st.doc;
     const docDoDesenho = {
       ...fonteDesenho,
@@ -406,7 +403,7 @@ function renderizar({ inspetor = false, documentoTemporario = null, seguir = nul
   agendarAutoSalvar();
   // Depois de desenhar: aprende o tamanho das imagens que ainda não têm, para a
   // PRÓXIMA paginação já contar com elas.
-  observarImagens();
+  imagens.observarImagens();
   return true;
 }
 
@@ -420,7 +417,7 @@ function renderizar({ inspetor = false, documentoTemporario = null, seguir = nul
 //
 // A defesa é escrever `width`/`height` no `<img>` (o navegador reserva a
 // proporção antes de carregar). As dimensões vêm de dois lugares:
-//   1. do ARQUIVO, na hora de subir a imagem (`guardarImagem`) — o caminho
+//   1. do ARQUIVO, na hora de subir a imagem (`imagens.guardarImagem`) — o caminho
 //      normal, que já deixa a primeira paginação certa;
 //   2. do PRÓPRIO desenho, quando a imagem carrega — é o que conserta documento
 //      antigo (ou vindo de outro lugar), com UM redesenho.
@@ -432,111 +429,6 @@ function renderizar({ inspetor = false, documentoTemporario = null, seguir = nul
 /** O desenho já pediu um redesenho para aprender este `src`? (evita laço) */
 
 /** Guarda as dimensões de uma imagem que a sessão acabou de conhecer. */
-function memorizarMedidas(src: string, largura: number, altura: number) {
-  if (!src || !(largura > 0) || !(altura > 0)) return;
-  estado.medidasPorImagem.set(String(src), { largura: Math.round(largura), altura: Math.round(altura) });
-}
-
-/** O bloco/célula dono de um `<img>` da folha, com o caminho do campo. */
-function donoDaImagem(img: Element) {
-  const alvo = img.closest<HTMLElement>('[data-id]');
-  if (!alvo) return null;
-  const celula = img.closest<HTMLElement>('[data-celula-linha]');
-  const linha = celula?.dataset.celulaLinha;
-  return {
-    blocoId: alvo.dataset.id,
-    campo: linha ? `linhas.${linha}.figura` : null,
-  };
-}
-
-/** Os dados de figura (do bloco ou da célula) de um `<img>`, ou null. */
-function dadosDaImagem(img: Element) {
-  const dono = donoDaImagem(img);
-  const bloco = dono && st.blocoPorId(dono.blocoId);
-  if (!bloco) return null;
-  if (!dono.campo) return bloco.tipo === TIPO_BLOCO.FIGURA ? bloco.dados : null;
-  return st.linhasDaPrancha(dono.blocoId ?? undefined)?.find((l) => `linhas.${l.id}.figura` === dono.campo)?.figura || null;
-}
-
-/** Grava as dimensões num bloco/célula (sem checkpoint: é dado derivado). */
-function gravarMedidas(img: Element, medidas: { largura: number; altura: number } | undefined) {
-  const dono = donoDaImagem(img);
-  if (!dono || !medidas) return false;
-  const prefixo = dono.campo ? `${dono.campo}.` : '';
-  st.updateDados(dono.blocoId ?? null, `${prefixo}imagemLargura`, medidas.largura);
-  st.updateDados(dono.blocoId ?? null, `${prefixo}imagemAltura`, medidas.altura);
-  return true;
-}
-
-/** Uma figura (bloco ou célula) ainda sem as dimensões da imagem. */
-function semMedidas(imagem: string, dados: Record<string, any> | null) {
-  if (!imagem || !dados) return false;
-  return !(Number(dados.imagemLargura) > 0 && Number(dados.imagemAltura) > 0);
-}
-
-/**
- * Injeta no documento as dimensões que a sessão já conhece — roda ANTES de
- * paginar, para o primeiro desenho depois de subir uma imagem já sair certo.
- */
-function aplicarMedidasConhecidas() {
-  const aplicar = (imagem: string, dados: Record<string, any>) => {
-    if (!semMedidas(imagem, dados)) return;
-    const medidas = estado.medidasPorImagem.get(String(imagem));
-    if (medidas) {
-      dados.imagemLargura = medidas.largura;
-      dados.imagemAltura = medidas.altura;
-    }
-  };
-  for (const b of st.doc.blocks) {
-    if (b.tipo === TIPO_BLOCO.FIGURA) {
-      aplicar(String(b.dados.imagem || '').trim(), b.dados);
-    } else if (b.tipo === TIPO_BLOCO.PRANCHA) {
-      const linhas = b.dados.linhas;
-      if (!Array.isArray(linhas)) continue;
-      for (const linha of linhas as Array<{ figura?: Record<string, unknown> } | null>) {
-        if (linha?.figura) aplicar(String(linha.figura.imagem || '').trim(), linha.figura);
-      }
-    }
-  }
-}
-
-/**
- * Olha as imagens da folha que ainda não têm dimensões: as que já carregaram
- * ensinam agora (e pedem UM redesenho), as outras ensinam quando carregarem.
- */
-function observarImagens() {
-  for (const img of elPaginas.querySelectorAll('.figura img, .prancha-figura img')) {
-    const src = img.getAttribute('src') || '';
-    const dados = dadosDaImagem(img);
-    if (!semMedidas(src, dados)) continue;
-    if (estado.medidasPorImagem.has(src)) continue;
-    if ((img as HTMLImageElement).complete) {
-      // `complete` também é verdadeiro para imagem quebrada: o `naturalWidth`
-      // zero é que diz que não há o que aprender (e o aviso já está na folha).
-      if (!(img as HTMLImageElement).naturalWidth || !(img as HTMLImageElement).naturalHeight) continue;
-      memorizarMedidas(src, (img as HTMLImageElement).naturalWidth, (img as HTMLImageElement).naturalHeight);
-      if (!gravarMedidas(img, estado.medidasPorImagem.get(src))) continue;
-      if (estado.aprendizadosEmCurso.has(src)) continue;
-      estado.aprendizadosEmCurso.add(src);
-      // A paginação desta passagem contou com a altura errada: refaz uma vez.
-      limparCacheDeMedidas();
-      queueMicrotask(() => renderizar());
-      continue;
-    }
-    img.addEventListener('load', () => {
-      if (!(img as HTMLImageElement).naturalWidth || !(img as HTMLImageElement).naturalHeight) return;
-      memorizarMedidas(src, (img as HTMLImageElement).naturalWidth, (img as HTMLImageElement).naturalHeight);
-      const dono = donoDaImagem(img);
-      const bloco = dono && st.blocoPorId(dono.blocoId);
-      if (!bloco) return;
-      gravarMedidas(img, estado.medidasPorImagem.get(src));
-      if (estado.aprendizadosEmCurso.has(src)) return;
-      estado.aprendizadosEmCurso.add(src);
-      limparCacheDeMedidas();
-      renderizar();
-    }, { once: true });
-  }
-}
 
 /**
  * Avisa na tela o que a paginação reclamou (bloco mais alto que a coluna, por
@@ -550,6 +442,8 @@ function avisarPaginacao(avisos: string[]) {
   estado.ultimoAvisoDePaginacao = texto;
   avisoRapido(`Paginação: ${texto}`, 8000);
 }
+
+const imagens = criarImagens({ renderizar, colaboracao });
 
 // ---------------------------------------------------------------------------
 // Folhas de papel
@@ -847,134 +741,12 @@ elPaginas.addEventListener('click', (e) => {
   renderizar({ inspetor: true });
 });
 
-async function guardarImagem(arquivo: File | Blob): Promise<string | null> {
-  if (!arquivo) return null;
-  if (!arquivo.type.startsWith('image/')) throw new Error('Escolha um arquivo de imagem.');
-  if (noModoColaborativo()) {
-    const canal = estado.salaColaborativa?.canalFiguras;
-    if (!canal) throw new Error('O canal P2P de figuras ainda não está pronto.');
-    if (arquivo.size > LIMITE_FIGURA_BYTES) {
-      throw new Error(`A imagem original deve ter até ${Math.round(LIMITE_FIGURA_BYTES / 1024 / 1024)} MiB para ser compactada com segurança.`);
-    }
-    estado.carregarCodecWebp ||= import('./cola/codec/webp-entry.js').then(() => window.encodeWebpWasm);
-    const codificar = await estado.carregarCodecWebp;
-    const conversao = await comprimirFiguraWebp(arquivo, codificar, CONFIGURACAO_WEBP_FIGURA);
-    if (conversao.arquivo.size > LIMITE_FIGURA_BYTES) {
-      throw new Error('A figura WebP compactada excede o limite de transferência de 16 MiB.');
-    }
-    const referencia = await canal.publicarFigura(conversao.arquivo);
-    const caminho = caminhoFiguraP2P(referencia.hash);
-    memorizarMedidas(caminho, conversao.largura, conversao.altura);
-    registrarDiagnostico('cola-figuras', 'compressao-publicacao', {
-      hash: referencia.hash, mime: conversao.arquivo.type,
-      bytesOriginais: conversao.bytesOriginais, bytesCompactados: conversao.bytesCompactados,
-      qualidade: conversao.qualidade, metodo: conversao.metodo,
-      duracaoMs: conversao.duracaoMs,
-    });
-    return caminho;
-  }
-  if (arquivo.size > 40 * 1024 * 1024) throw new Error('A imagem deve ter no máximo 40 MB.');
-  let imagem: Blob = arquivo;
-  // O TAMANHO da imagem é medido sempre, mesmo quando o arquivo sobe como está:
-  // é ele que faz a paginação contar com a figura certa antes de a imagem
-  // carregar (ver `observarImagens`). Decodificar também serve à conversão.
-  const bitmap = await createImageBitmap(arquivo);
-  try {
-    if (arquivo.type !== 'image/png' && arquivo.type !== 'image/jpeg') {
-      const tela = document.createElement('canvas');
-      tela.width = bitmap.width;
-      tela.height = bitmap.height;
-      const contexto = tela.getContext('2d');
-      if (!contexto) throw new Error('Não foi possível converter a imagem.');
-      contexto.drawImage(bitmap, 0, 0);
-      imagem = await new Promise((resolve, reject) => tela.toBlob(
-        (blob) => blob ? resolve(blob) : reject(new Error('Não foi possível converter a imagem.')),
-        'image/png',
-      ));
-    }
-    if (imagem.size > 40 * 1024 * 1024) throw new Error('A imagem convertida excede 40 MB.');
-    const resposta = await fetch('/api/imagens', {
-      method: 'POST',
-      // Com projeto aberto, o servidor grava a imagem dentro da pasta dele.
-      headers: { 'X-Artbook-Upload': '1', 'X-Artbook-Projeto': idProjetoAberto() ?? '', 'Content-Type': imagem.type },
-      body: imagem,
-    });
-    if (!resposta.headers.get('Content-Type')?.includes('application/json')) {
-      throw new Error('Este servidor não aceita imagens. Abra o editor com ./web/abrir.sh e use o endereço mostrado.');
-    }
-    let dados;
-    try {
-      dados = await resposta.json();
-    } catch {
-      throw new Error('O servidor respondeu com dados inválidos. Reinicie o editor com ./web/abrir.sh.');
-    }
-    if (!resposta.ok || !dados.url) throw new Error(dados.erro || 'Não foi possível salvar a imagem.');
-    memorizarMedidas(dados.url, bitmap.width, bitmap.height);
-    return dados.url;
-  } finally {
-    bitmap.close();
-  }
-}
-
-$('#adicionar-figura-colaborativa')?.addEventListener('click', () => {
-  $<HTMLInputElement>('#arquivo-figura-colaborativa')?.click();
-});
-
-$('#arquivo-figura-colaborativa')?.addEventListener('change', async (evento) => {
-  const input = evento.currentTarget as HTMLInputElement;
-  const arquivo = input.files?.[0];
-  input.value = '';
-  if (!arquivo || !estado.salaColaborativa?.editavel) return;
-  try {
-    status('compactando figura', 'aviso', 'Preparando WebP q40 para transferência P2P.');
-    const caminho = await guardarImagem(arquivo);
-    const hash = hashDaFiguraP2P(caminho);
-    if (!hash) throw new Error('A publicação P2P não devolveu uma referência válida.');
-    const id = colaboracao.inserirBlocoEstrutural(TIPO_BLOCO.FIGURA, st.doc.blocks.length);
-    if (!id) throw new Error('Não foi possível inserir o bloco Figura no documento compartilhado.');
-    st.checkpoint();
-    st.updateDados(id, 'imagem', caminho);
-    const registro = mapaBlocosCola(estado.salaColaborativa!.sessao!.doc).get(id);
-    if (!registro) throw new Error('O bloco Figura não apareceu no Y.Doc.');
-    estado.salaColaborativa!.sessao!.doc.transact(() => {
-      const dados = registro.get('dados');
-      if (dados instanceof Y.Map) dados.set('imagem', caminho);
-    }, ORIGEM_LOCAL);
-    renderizar({ inspetor: true });
-    status('figura compartilhada', 'ok', 'A referência está no documento; os bytes seguem pelo canal P2P.');
-    registrarDiagnostico('cola-figuras', 'bloco-inserido', { id, hash });
-  } catch (erro) {
-    registrarDiagnostico('cola-figuras', 'falha-publicar-pela-ui', {
-    nomeErro: (erro as Error | null)?.name || 'Error', mensagem: String((erro as Error | null)?.message || erro).slice(0, 240),
-});
-    status('falha ao compartilhar figura', 'erro', String((erro as Error | null)?.message || erro));
-    avisoRapido(`Não foi possível compartilhar a figura: ${(erro as Error | null)?.message || erro}`, 7000);
-  }
-});
-
-async function aoEscolherImagem(id: string | null | undefined, campo: string | undefined, input: HTMLInputElement) {
-  const arquivo = input.files?.[0];
-  input.value = '';
-  if (!arquivo) return;
-  try {
-    status('salvando imagem', 'aviso');
-    const caminho = await guardarImagem(arquivo);
-    if (!st.blocoPorId(id)) return;
-    st.checkpoint();
-    st.updateDados(id ?? null, campo!, caminho);
-    renderizar({ inspetor: st.selecao === id });
-    status('ok', 'ok', 'Imagem salva em ' + caminho);
-  } catch (erro) {
-    status('erro na imagem', 'erro', (erro as Error).message);
-    window.alert('Não foi possível inserir a imagem: ' + (erro as Error).message);
-  }
-}
 
 elPaginas.addEventListener('change', (e) => {
   const input = (e.target as Element).closest<HTMLInputElement>('[data-prancha-upload]');
   if (!input) return;
   const id = input.closest<HTMLElement>('.prancha-editor')?.dataset.id;
-  if (id) aoEscolherImagem(id, input.dataset.pranchaUpload!, input);
+  if (id) imagens.aoEscolherImagem(id, input.dataset.pranchaUpload!, input);
 });
 
 elPaginas.addEventListener('change', (e) => {
@@ -1027,7 +799,7 @@ const inspetorUI = criarInspetor({
   },
   agendar,
   redesenhar: (opts) => renderizar(opts),
-  aoEscolherImagem,
+  aoEscolherImagem: imagens.aoEscolherImagem,
   registrarDiagnostico: (evento: unknown) => diagnosticarPerfil(evento as { [x: string]: unknown }),
   aoAdicionarPosTextual: colaboracao.adicionarElementoPosTextual,
 });
@@ -1247,7 +1019,7 @@ function baixar(nome: string, texto: BlobPart, tipo: string) {
 async function garantirFigurasParaExportar() {
   const resultado = await exportarFiguras(st.doc, {
     paginas: elPaginas,
-    guardarImagem,
+    guardarImagem: imagens.guardarImagem,
     aviso: (msg) => console.warn('[artbook]', msg),
   });
   if (resultado.geradas) {
@@ -1477,7 +1249,7 @@ async function carregarDocumento(doc: DocumentoSerializavel) {
       st,
       renderizar,
       rolarAteBloco,
-      guardarImagem,
+      guardarImagem: imagens.guardarImagem,
       avisoRapido,
     });
   } catch (err) {
