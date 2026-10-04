@@ -11,10 +11,10 @@
 //     viúva/órfã do parágrafo continuam valendo.
 
 // ---------------------------------------------------------------------------
-// DOM falso: ver test-dom.mjs. A altura é falsa de propósito — proporcional às
+// DOM falso: ver test-dom.mts. A altura é falsa de propósito — proporcional às
 // linhas de texto que o HTML ocuparia, com ruído determinístico de ±3px.
 // ---------------------------------------------------------------------------
-import { instalarDomFalso } from './test-dom.mjs';
+import { instalarDomFalso } from './test-dom.mts';
 
 instalarDomFalso();
 
@@ -22,7 +22,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 // Import dinâmico: precisa vir DEPOIS de o DOM falso existir.
-const { fatiaDePalavras, fatiaDeLinhas, fatiaDeItens, medir } = await import('./paginar.js');
+const { fatiaDePalavras, fatiaDeLinhas, fatiaDeItens, medir } = await import('./paginar.ts');
 
 const LARGURA = 300;
 const LINHA = 16.32;

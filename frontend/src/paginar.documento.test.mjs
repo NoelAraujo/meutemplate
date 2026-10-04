@@ -6,11 +6,11 @@
 // montarPaginas, numerarFolios). Estes testes fixam o que a quebra tinha de
 // preservar: a MESMA saída para o mesmo documento.
 //
-// A medida é falsa (ver test-dom.mjs), então o golden aqui não é o layout do
+// A medida é falsa (ver test-dom.mts), então o golden aqui não é o layout do
 // navegador — é a ESTRUTURA da paginação: quantas páginas, com que fólio, e qual
 // bloco caiu em cada uma. É o que pega regressão em corte, em prancha e em nota.
 
-import { instalarDomFalso, definirEscalaDeLinha, variaveisDoCss } from './test-dom.mjs';
+import { instalarDomFalso, definirEscalaDeLinha, variaveisDoCss } from './test-dom.mts';
 
 /**
  * Medidas do livro FIXADAS para os testes de layout.
@@ -39,7 +39,7 @@ instalarDomFalso(MEDIDAS_DO_LIVRO);
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { paginar, limparCacheDeMedidas } = await import('./paginar.js');
+const { paginar, limparCacheDeMedidas } = await import('./paginar.ts');
 const { blocks } = await import('./blocks/registry.ts');
 const { exemploAula01 } = await import('./exemplo-aula01.ts');
 
@@ -91,7 +91,7 @@ test('páginas pré-textuais TG ITA viram folhas A4 inteiras com fólio romano e
     '--papel-w': '210mm', '--papel-h': '297mm', '--mancha-w': '165mm', '--mancha-h': '247mm',
     '--col-nota': '0mm', '--col-texto': '165mm', '--entrelinha': '20.7pt', '--nota-ent': '13.8pt',
   });
-  const { defaultsPretextuaisIta } = await import('./perfis/pretextuais-ita.mjs');
+  const { defaultsPretextuaisIta } = await import('./perfis/pretextuais-ita.mts');
   const r = paginar({ literal: false, nocite: false, blocks: [
     bloco('pre', 'pretextuais-ita', structuredClone(defaultsPretextuaisIta)),
     bloco('cap-ita', 'capitulo', { numero: '1', prefixo: '', titulo: 'Introdução' }),
@@ -123,7 +123,7 @@ test('páginas pré-textuais TG ITA viram folhas A4 inteiras com fólio romano e
 });
 
 test('sumário TG ITA aponta para a página da bibliografia produzida', async () => {
-  const { defaultsPretextuaisIta } = await import('./perfis/pretextuais-ita.mjs');
+  const { defaultsPretextuaisIta } = await import('./perfis/pretextuais-ita.mts');
   const resultado = paginar({ estilo: { id: 'tg-ita', versao: 1 }, nocite: true, blocks: [
     bloco('pre', 'pretextuais-ita', structuredClone(defaultsPretextuaisIta)),
     bloco('cap', 'capitulo', { numero: '1', titulo: 'Introdução' }),

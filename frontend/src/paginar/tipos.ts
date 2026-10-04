@@ -57,6 +57,8 @@ export interface PranchaInfo {
   escuro?: boolean;
   sangrar?: boolean;
   raio?: number | string;
+  /** Id do bloco prancha: é o que liga a folha ao item da lista lateral. */
+  origemId?: string;
 }
 
 /**
