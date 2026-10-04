@@ -119,8 +119,9 @@ objetivo.
 - [x] **[CONCLUÍDO — A1]** `frontend/src/app.js` migrado para `app.ts` (a
   orquestração do editor: boot, render/paginação, inspetor, paleta, listas,
   colaboração/WebRTC, zoom, exportação e mídia). Base: a transcrição estrita já
-  existente em `teste/conversao-typescript/transcricao/frontend/src/app.ts`
-  (0 erros em `strict`), reconciliada com as APIs REAIS dos módulos de produção
+  existente no espelho TS da migração (`transcricao/frontend/src/app.ts`, 0
+  erros em `strict`; espelho descartado em out/2026), reconciliada com as APIs
+  REAIS dos módulos de produção
   (nomes de tipo diferentes, `paginar.ts` sem os contratos, `sala.ts` com
   interfaces próprias de awareness/persistência, vendor `cola` sem o namespace
   `Y`). Foram corrigidas duas divergências semânticas da transcrição (que era de
@@ -133,9 +134,8 @@ objetivo.
   `svelte/src/motor/editorCompleto.ts` (`import('../../../src/app.ts')`).
   **Shims removidos** depois de todos os consumidores apontarem para o `.ts`:
   `paginar.js`, `editar.js`, `ui/inspetor.js`, `ui/persistencia.mjs` (arquivados
-  em `.../backup-js/originais-pre-migracao-a1-2026-10-04.tar.gz` junto do
-  `app.js` original). `bancada.js` permanece (entrada de efeitos colaterais
-  exigida pelo shell Svelte).
+  antes da remoção, junto do `app.js` original). `bancada.js` permanece (entrada
+  de efeitos colaterais exigida pelo shell Svelte).
   Verificações: `npm run typecheck` limpo, `npm run lint` limpo, `npm run build`
   passa e a suíte de navegador (8 cenários Chromium) passa 8/8; suíte Node no
   baseline conhecido (408 testes, 401 passam, 7 falhas preexistentes: 4 de
@@ -318,8 +318,8 @@ objetivo.
   paragrafo,prancha,pretextuais-ita,pretextuais-unip,referencia,secao,tabela}.ts`.
   Contratos novos em `registry/comum.ts` (`BlocoComum`, `ContextoBloco`,
   `DefinicaoBloco`); imports de `registry.ts` atualizados a cada rename.
-  Antigos arquivados em `teste/conversao-typescript/backup-js/` (lotes 6–14) e
-  removidos. Verificações: typecheck limpo nos arquivos do lote, lint, build e
+  Antigos arquivados e removidos (lotes 6–14). Verificações: typecheck limpo nos
+  arquivos do lote, lint, build e
   45 testes focados passam.
 - [x] **[CONCLUÍDO — D3]** `exemplo-aula01.js` migrado para `.ts`, tipando os
   blocos da aula e preservando IDs determinísticos por chamada; teste de
@@ -420,8 +420,8 @@ objetivo.
   `math/figuras.ts`, `bibliografia.ts`, `inline.ts` e `projeto.mts`. Imports
   atualizados em todos os consumidores (incluindo `app.js`, `ui/persistencia.mjs`,
   `svelte/src/motor/adapterVanilla.ts` e os testes). Os `.js`/`.mjs` antigos
-  foram arquivados em `teste/conversao-typescript/backup-js/` (lotes 1, 2 e 4) e
-  removidos. Verificações: typecheck global, lint, build e testes de
+  foram arquivados e removidos (lotes 1, 2 e 4). Verificações: typecheck global,
+  lint, build e testes de
   `figuras`/`ponte`/`inline`/`exportar`/`projeto` passam. **Atenção:** `src/app.js`
   importa `./cola/ponte.mts` e `./cola/modo.ts`, e `src/ui/persistencia.mjs`
   importa `../projeto.mts` (os `.mjs`/`.js` foram removidos); se um buffer antigo
@@ -759,8 +759,8 @@ em `.ts`/`.mts`.
   origem e evitar divergência com versões upstream.
 - Componentes `.svelte`: podem continuar com extensão `.svelte`; usar
   `<script lang="ts">` quando houver benefício concreto de tipagem.
-- O espelho experimental em `teste/conversao-typescript/transcricao/` não é código
-  de produção nem deve ser copiado integralmente para o frontend ativo.
+- O espelho experimental da migração foi descartado em out/2026; a fonte de
+  verdade é `frontend/src`.
 
 ## Verificação por lote
 
