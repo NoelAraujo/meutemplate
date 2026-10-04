@@ -88,6 +88,16 @@ objetivo.
 
 ### Escopo ativo reservado para agentes
 
+- [x] **[CONCLUÍDO — C2]** `cola/figuras.js` migrado para `.ts` (canal P2P de
+  figuras: metadados no Y.Doc, bytes no IndexedDB e RTCDataChannel), com tipos
+  para `MetaFigura`, as mensagens do canal, a sinalização WebSocket, o estado
+  dos pares, os eventos de `aoAtualizar` e a API pública `CanalFiguras`. O
+  módulo não tem imports de produção e só era consumido por `app.js`; imports
+  atualizados em `app.js` e no teste `figuras.test.mjs`. Verificações: os 3
+  testes de `figuras` e os 62 testes de `cola/*.test.mjs` passam, lint e build
+  passam; typecheck limpo nos arquivos do lote (resta um erro pendente em
+  `blocks/registry/equacao-figura.ts`, de outro lote em andamento).
+
 - [ ] **[EM ANDAMENTO — D3]** Migrar o documento de fidelidade da Aula 01
   `frontend/src/exemplo-aula01.js` para `.ts`, tipando os blocos de exemplo e
   mantendo a geração de IDs determinística por chamada. Arquivos reservados:

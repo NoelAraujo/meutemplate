@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
-import { arquivoIntegro, LIMITE_FIGURA_BYTES } from './figuras.js';
+import { arquivoIntegro, LIMITE_FIGURA_BYTES } from './figuras.ts';
 
 const bytes = new TextEncoder().encode('imagem de teste');
 const sha256 = (valor) => createHash('sha256').update(valor).digest('hex');

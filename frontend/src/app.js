@@ -47,7 +47,7 @@ import { deltaDeTexto } from './cola/ponte.mjs';
 import { publicarEstrutura } from './cola/estrutura.ts';
 import { publicarCampo, publicarColuna, valoresIguais } from './cola/dados.ts';
 import { definirModoColaborativo, noModoColaborativo } from './cola/modo.js';
-import { criarCanalFiguras, LIMITE_FIGURA_BYTES } from './cola/figuras.js';
+import { criarCanalFiguras, LIMITE_FIGURA_BYTES } from './cola/figuras.ts';
 import { CONFIGURACAO_WEBP_FIGURA, comprimirFiguraWebp } from './cola/compressao-figura.ts';
 import { caminhoFiguraP2P, criarResolutorFigurasP2P, hashDaFiguraP2P } from './cola/figuras-editor.mjs';
 import { catalogoPadrao, resolverPerfil, estiloDoPerfil } from './perfis/documento.mjs';
