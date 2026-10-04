@@ -17,7 +17,7 @@ import {
   AUTO, CAMPOS, CAMPOS_DO_CAMPO_VETORIAL, CAMPOS_POR_TIPO, ESQUEMAS_ESPECIALIZADOS,
   PALETAS, camposDoTipo, candidatoPedeEscalaIgual, normalizarOpcoes, numeroDaFaixa,
   opcoesAlteradas, opcoesEfetivas, paletaValida, tituloDasConfiguracoes,
-} from './figuras-opcoes.mjs';
+} from './figuras-opcoes.mts';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
 const RAIZ = join(AQUI, '..', '..');

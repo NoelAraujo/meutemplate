@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import {
   CHAVE_ZOOM, ZOOM_MAX, ZOOM_MIN, larguraDoAlvo, normalizarZoomSalvo, zoomDeLargura,
   zoomDePagina, zoomSalvo,
-} from './zoom.mjs';
+} from './zoom.mts';
 
 // Medidas do livro (artbook.css), em px a 96dpi — as mesmas que o app lê do CSS.
 const PAPEL_W = 176 * 96 / 25.4;   // 665.2

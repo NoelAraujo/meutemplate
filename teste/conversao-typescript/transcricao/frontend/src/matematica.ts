@@ -1,0 +1,383 @@
+// filepath: web/src/matematica.js
+// ============================================================================
+// EQUAÇÕES — `$x=3$` no meio do texto e `$$x=3$$` em linha própria.
+//
+// Duas peças, com papéis bem separados:
+//
+// 1. DESENHO (estático). `convertLatexToMarkup()` do MathLive devolve HTML com
+//    as fontes KaTeX já posicionadas. É o que vai para a folha e para o
+//    medidor do paginador: sem componente, sem sombra, sem JavaScript rodando
+//    dentro de cada equação — a página continua sendo papel.
+//
+// 2. EDIÇÃO (interativa). Ao clicar numa equação abre um `<math-field>`, o
+//    editor do MathLive, num painel flutuante. Ao concluir, o LaTeX volta para
+//    a marcação do bloco (`$...$` ou `$$...$$`) e a folha é redesenhada.
+//
+// O MathLive é vendorizado em `vendor/mathlive/` (MIT, versão 0.110.0): o
+// editor não depende de CDN para abrir. Só o `.mjs`, o CSS estático e as
+// fontes; os sons ficam de fora (`soundsDirectory = null`).
+//
+// A regra que decide o que é equação mora em `RE_MATEMATICA`, usada pelo
+// parser (`inline.js`) e por quem troca a equação (`trocarMatematica`) — uma
+// verdade só, senão o índice da equação clicada apontaria para outra.
+// ============================================================================
+
+import { convertLatexToMarkup, MathfieldElement } from '../vendor/mathlive/mathlive.mjs';
+import * as st from './state.ts';
+import { esc } from './esc.ts';
+import { TIPO_BLOCO } from './constants.ts';
+import {
+  acaoDoEvento, avisarMudancaDeEquacao, figuraDaAcao, htmlDoControle, opcoesPara, tipoEscolhido,
+} from './ui/figura-controles.mts';
+import type { CargaControle } from './ui/figura-controles.mts';
+
+// ---------------------------------------------------------------------------
+// Configuração do MathLive
+// ---------------------------------------------------------------------------
+// `fontsDirectory` é relativo à PÁGINA (o app é servido da raiz de web/).
+MathfieldElement.fontsDirectory = 'vendor/mathlive/fonts';
+MathfieldElement.soundsDirectory = null;
+MathfieldElement.mathVirtualKeyboardPolicy = 'manual'; // teclado só a pedido
+  // teclado só a pedido
+MathfieldElement.plonkSound = null;
+
+/** Famílias que o desenho estático usa — carregadas no boot do app. */
+export const FONTES_MATEMATICAS = [
+  '1em KaTeX_Main', 'italic 1em KaTeX_Main', 'bold 1em KaTeX_Main',
+  'italic 1em KaTeX_Math', 'bold italic 1em KaTeX_Math',
+  '1em KaTeX_Size1', '1em KaTeX_Size2', '1em KaTeX_Size3', '1em KaTeX_Size4',
+  '1em KaTeX_AMS', '1em KaTeX_Caligraphic',
+];
+
+/**
+ * A regra das equações. `$$...$$` vem primeiro para não ser lido como dois
+ * `$...$` vazios. O `$` solto, sem par, continua sendo texto (o parser do
+ * `inline.js` só consome quando acha o fechamento).
+ */
+export const RE_MATEMATICA = /\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$/;
+
+/** Mesma regra, global, para varrer todas as equações de um texto. */
+export const RE_MATEMATICA_G = new RegExp(RE_MATEMATICA.source, 'g');
+
+/**
+ * HTML estático de uma equação, já com os data-* que ligam o desenho ao
+ * bloco (para o editor saber QUAL equação foi clicada).
+ *
+ * @param {string} tex      LaTeX
+ * @param {object} opcoes
+ * @param {boolean} opcoes.exibicao  `$$...$$` (centralizada)
+ * @param {boolean} opcoes.bloco     elemento de bloco próprio (fatia), e não
+ *                                   uma caixa dentro do parágrafo
+ * @param {string} opcoes.atributos  data-id/data-campo/data-mat do dono
+ * @param {string} opcoes.numero     número da equação (só em bloco); sai à
+ *                                   direita, como o `\begin{equation}` do LaTeX
+ */
+export function htmlMatematica(tex: string, { exibicao = false, bloco = false, atributos = '', numero = '' }: {
+    exibicao?: boolean;
+    bloco?: boolean;
+    atributos?: string;
+    numero?: string;
+} = {}) {
+  const corpo = convertLatexToMarkup(String(tex ?? ''), { displayMode: !!exibicao });
+  const tag = bloco ? 'div' : 'span';
+  let classe = bloco ? 'mat-bloco' : (exibicao ? 'mat mat-exibicao' : 'mat');
+  const num = (bloco && numero) ? `<span class="mat-num">(${esc(numero)})</span>` : '';
+  if (num) classe += ' mat-numerada';
+  return `<${tag} class="${classe}" data-tex="${esc(tex)}" contenteditable="false"${atributos}>${corpo}${num}</${tag}>`;
+}
+
+/**
+ * Troca a `indice`-ésima equação de um texto marcado. Devolve o texto novo.
+ * A ordem de varredura é a mesma do parser (`inline.js`), então o índice que
+ * veio no `data-mat` do desenho aponta para a equação certa.
+ */
+export function trocarMatematica(marcado: string, indice: number, novoLatex: string) {
+  const re = new RegExp(RE_MATEMATICA.source, 'g');
+  let i = 0;
+  let ultimo = 0;
+  let saida = '';
+  let achou = false;
+  let m;
+  while ((m = re.exec(marcado)) !== null) {
+    if (i === indice) {
+      const exibicao = m[1] !== undefined;
+      saida += marcado.slice(ultimo, m.index) + (exibicao ? `$$${novoLatex}$$` : `$${novoLatex}$`);
+      ultimo = m.index + m[0].length;
+      achou = true;
+    }
+    i += 1;
+  }
+  return achou ? saida + marcado.slice(ultimo) : marcado;
+}
+
+/** Quantas equações tem um texto (usado nos testes e no resumo do bloco). */
+export function contarMatematica(texto: unknown) {
+  return [...String(texto ?? '').matchAll(RE_MATEMATICA_G)].length;
+}
+
+// ---------------------------------------------------------------------------
+// O editor flutuante
+// ---------------------------------------------------------------------------
+
+/**
+ * Liga o editor de equações à folha.
+ *
+ * O painel guarda só os DADOS do alvo (bloco, campo, índice) e o retângulo
+ * onde a equação estava: o clique também seleciona o bloco, o que redesenha as
+ * páginas e destrói o elemento clicado. Guardar o retângulo no `pointerdown`
+ * (fase de captura, antes de qualquer redesenho) é o que mantém o painel no
+ * lugar certo.
+ *
+ * @param {object} opcoes
+ * @param {HTMLElement} opcoes.paginas contêiner das folhas
+ * @param {() => void} opcoes.redesenhar repagina e desenha
+ * @param {(id:string) => void} opcoes.aoSelecionar seleciona o bloco dono
+ * @returns {{fechar:Function, aberto:Function}}
+ */
+export function criarEditorMatematico({ paginas, redesenhar, aoSelecionar }: {
+    paginas: HTMLElement;
+    redesenhar: () => void;
+    aoSelecionar: (id: string) => void;
+}) {
+  const painel = document.getElementById('mat-painel')!;
+  const campo = document.getElementById('mat-campo') as MathfieldElement | null;
+  const lixeira = document.getElementById('mat-remover')!;
+  const elFigura = document.getElementById('mat-figura');
+  let alvo: {
+    id: string | null;
+    campo: string | null;
+    indice: number | null;
+    tex: string;
+    exibicao: boolean;
+  } | null = null;
+  let rascunho = '';
+  let retangulo: DOMRect | null = null;   // guardado no pointerdown
+
+  // --- figura da equação (Plotly) ------------------------------------------
+  // Só o BLOCO Equação oferece figura: `indice !== null` quer dizer `$...$` ou
+  // `$$...$$` dentro de um texto, e aí o controle nem aparece. O HTML e a
+  // leitura do evento vêm do MESMO módulo que o painel direito usa.
+  let cargaFigura: CargaControle = { estado: 'carregando' };
+  let latexDaCarga: string | null = null;
+
+  function alvoDeFigura() {
+    if (!alvo || alvo.indice !== null) return null;
+    const b = st.blocoPorId(alvo.id);
+    return b && b.tipo === TIPO_BLOCO.EQUACAO ? b : null;
+  }
+
+  function pintarFigura() {
+    const b = alvoDeFigura();
+    if (!elFigura) return;
+    if (!b) { elFigura.hidden = true; elFigura.innerHTML = ''; return; }
+    elFigura.hidden = false;
+    elFigura.innerHTML = htmlDoControle({
+      figura: b.dados.figura,
+      latex: b.dados.latex,
+      carga: cargaFigura,
+    });
+  }
+
+  function carregarFigura() {
+    const b = alvoDeFigura();
+    if (!b) return;
+    const latex = String(b.dados.latex ?? '').trim();
+    if (latexDaCarga === latex) return;      // já buscado (ou buscando) este LaTeX
+    latexDaCarga = latex;
+    cargaFigura = { estado: 'carregando' };
+    pintarFigura();
+    opcoesPara(latex).then((resultado) => {
+      // A equação pode ter mudado (ou o painel fechado) enquanto o motor vinha.
+      if (latexDaCarga !== latex || !alvoDeFigura()) return;
+      cargaFigura = resultado.erro
+        ? { estado: 'erro', mensagem: resultado.erro }
+        : { estado: 'pronto', opcoes: resultado.opcoes, motivo: resultado.motivo };
+      pintarFigura();
+    });
+  }
+
+  function aplicarFigura(evento: Event) {
+    const acao = acaoDoEvento(evento);
+    const b = alvoDeFigura();
+    if (!acao || !b) return;
+    const decisao = figuraDaAcao({
+      acao: acao.acao,
+      altura: acao.altura,
+      tipo: tipoEscolhido(elFigura),
+      figura: b.dados.figura,
+      chave: acao.chave,
+      valor: acao.valor,
+      candidate: cargaFigura.opcoes?.find((o) => o.id === (b.dados.figura as { tipo?: string } | undefined)?.tipo)?.candidate ?? null,
+    });
+    if (!decisao.mudou) return;
+    st.checkpoint();
+    st.updateDados(b.id, 'figura', decisao.figura);
+    redesenhar();
+    // Uma configuração não remonta a caixa (o controle já mostra o novo valor, e
+    // remontar tiraria o foco de quem alterna caixinhas); gerar, trocar de tipo,
+    // remover e mudar a altura remontam.
+    if (decisao.repintar) pintarFigura();
+    // O painel direito mostra a MESMA figura: sem o aviso ele ficaria com o
+    // botão velho ("Gerar figura" com a figura já na folha).
+    avisarMudancaDeEquacao();
+  }
+
+  elFigura?.addEventListener('click', aplicarFigura);
+  elFigura?.addEventListener('change', aplicarFigura);
+
+  function posicionar(r: DOMRect) {
+    const largura = painel.offsetWidth || 420;
+    const altura = painel.offsetHeight || 180;
+    const margem = 8;
+    let x = r.left + r.width / 2 - largura / 2;
+    let y = r.bottom + 8;
+    x = Math.max(margem, Math.min(x, window.innerWidth - largura - margem));
+    if (y + altura > window.innerHeight - margem) y = Math.max(margem, r.top - altura - 8);
+    painel.style.left = `${Math.round(x)}px`;
+    painel.style.top = `${Math.round(y)}px`;
+  }
+
+  function abrir(el: HTMLElement, r: DOMRect) {
+    alvo = {
+      id: el.dataset.id || null,
+      campo: el.dataset.campo || null,
+      indice: el.dataset.mat === undefined || el.dataset.mat === '' ? null : Number(el.dataset.mat),
+      tex: el.dataset.tex || '',
+      exibicao: el.classList.contains('mat-bloco') || el.classList.contains('mat-exibicao'),
+    };
+    rascunho = alvo.tex;
+    if (campo) campo.value = alvo.tex;
+    // Cursor no FIM, sem seleção: digitar um comando (`\beta`) com o texto
+    // selecionado faz o MathLive engolir a barra invertida.
+    try { if (campo) campo.position = campo.lastOffset; } catch { /* versão sem position */ }
+    lixeira.hidden = !alvo.id;
+    painel.hidden = false;
+    posicionar(r);
+    // A caixa da figura depende de QUAL equação foi clicada: é aqui que se
+    // descobre se ela é um bloco (só bloco tem figura).
+    latexDaCarga = null;
+    cargaFigura = { estado: 'carregando' };
+    pintarFigura();
+    carregarFigura();
+    campo?.focus();
+  }
+
+  /** Fecha o painel. `gravar` diz se o que está no editor deve voltar ao texto. */
+  function fechar(gravar = true) {
+    if (!alvo) return;
+    const { id, campo: nomeCampo, indice, tex } = alvo;
+    // Um comando digitado por último (`\beta`, `\int`) só existe depois de
+    // "completado": sem isto, concluir logo após digitar a equação a perderia.
+    try {
+      campo?.executeCommand('complete');
+      rascunho = campo?.value ?? rascunho;
+    } catch { /* fica o rascunho do evento input */ }
+    const novo = rascunho.trim();
+    const mudou = novo !== tex.trim();
+    alvo = null;
+    painel.hidden = true;
+    // A equação mudou (ou pode ter mudado): o painel direito mostra as figuras
+    // DELA, e precisa saber. Fechar sem gravar também avisa — o texto de lá
+    // pode ter sido trocado por fora.
+    latexDaCarga = null;
+    if (elFigura) { elFigura.hidden = true; elFigura.innerHTML = ''; }
+    if (window.mathVirtualKeyboard) window.mathVirtualKeyboard.hide();
+    if (!gravar || !id || !mudou) { avisarMudancaDeEquacao(); return; }
+    const bloco = st.blocoPorId(id);
+    if (!bloco) return;
+    st.checkpoint();
+    if (indice === null) {
+      st.updateDados(id, nomeCampo!, novo);          // bloco de equação: campo inteiro
+    } else {
+      const bruto = String(bloco.dados[nomeCampo!] ?? '');
+      st.updateDados(id, nomeCampo!, trocarMatematica(bruto, indice, novo));
+    }
+    redesenhar();
+    avisarMudancaDeEquacao();
+  }
+
+  /** Apaga a equação: some do texto, sem deixar `$$` órfão. */
+  function remover() {
+    if (!alvo || !alvo.id) return;
+    const { id, campo: nomeCampo, indice } = alvo;
+    alvo = null;
+    painel.hidden = true;
+    latexDaCarga = null;
+    if (elFigura) { elFigura.hidden = true; elFigura.innerHTML = ''; }
+    const bloco = st.blocoPorId(id);
+    if (bloco && indice !== null) {
+      st.checkpoint();
+      st.updateDados(id, nomeCampo!, trocarMatematica(String(bloco.dados[nomeCampo!] ?? ''), indice, ''));
+      redesenhar();
+    } else if (bloco) {
+      // Bloco de equação sem texto: apaga o bloco inteiro.
+      st.removeBlock(id);
+      redesenhar();
+    }
+  }
+
+  // --- eventos -------------------------------------------------------------
+  // Fase de captura: o retângulo da equação precisa ser lido antes de o clique
+  // selecionar o bloco (o que reconstrói as páginas).
+  paginas.addEventListener('pointerdown', (e) => {
+    const el = (e.target as HTMLElement | null)?.closest?.('[data-tex]');
+    retangulo = el && paginas.contains(el) ? el.getBoundingClientRect() : null;
+  }, true);
+
+  paginas.addEventListener('click', (e) => {
+    const el = (e.target as HTMLElement | null)?.closest?.('[data-tex]') as HTMLElement | null;
+    if (!el || !paginas.contains(el)) return;
+    aoSelecionar?.(el.dataset.id as string);
+    abrir(el, retangulo || el.getBoundingClientRect());
+  });
+
+  campo?.addEventListener('input', () => { rascunho = campo.value; });
+  campo?.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fechar(true); }
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); fechar(true); }
+  });
+  document.getElementById('mat-limpar')!.addEventListener('click', () => {
+    // Evita o Ctrl+A: selecionar tudo e digitar `\algo` perde a barra invertida.
+    if (campo) campo.value = '';
+    rascunho = '';
+    campo?.focus();
+  });
+  document.getElementById('mat-concluir')!.addEventListener('click', () => fechar(true));
+  document.getElementById('mat-cancelar')!.addEventListener('click', () => fechar(false));
+  lixeira.addEventListener('click', remover);
+  document.getElementById('mat-teclado')!.addEventListener('click', () => {
+    const vk = window.mathVirtualKeyboard;
+    if (!vk) return;
+    if (vk.visible) vk.hide(); else { vk.show(); campo?.focus(); }
+  });
+
+  // Clique fora fecha. `pointerdown` (e não `click`) para pegar antes de o
+  // clique mexer na seleção do texto.
+  document.addEventListener('pointerdown', (e) => {
+    if (painel.hidden) return;
+    if (painel.contains(e.target as Node) || (e.target as HTMLElement | null)?.closest?.('[data-tex]')) return;
+    fechar(true);
+  });
+
+  /**
+   * Chamado depois de cada desenho: as páginas foram reconstruídas, então a
+   * equação clicada é outro nó. Reancora o painel nela. Se a equação sumiu
+   * (o texto foi editado por baixo), fecha sem gravar.
+   */
+  function reancorar() {
+    if (!alvo) return;
+    const seletor = alvo.indice === null
+      ? `[data-id="${alvo.id}"][data-campo="${alvo.campo}"]`
+      : `[data-id="${alvo.id}"][data-campo="${alvo.campo}"][data-mat="${alvo.indice}"]`;
+    const el = paginas.querySelector<HTMLElement>(seletor);
+    if (!el) { fechar(false); return; }
+    posicionar(el.getBoundingClientRect());
+  }
+
+  function abrirBloco(id: string) {
+    const el = paginas.querySelector<HTMLElement>(`[data-id="${id}"][data-campo="latex"][data-tex]`);
+    if (el) abrir(el, el.getBoundingClientRect());
+  }
+
+  return { fechar, aberto: () => !painel.hidden, reancorar, abrirBloco };
+}

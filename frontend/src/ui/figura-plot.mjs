@@ -35,7 +35,7 @@ import {
   normalizarFigura,
 } from '../math/figuras.js';
 import { TIPOS_DE_CANVAS, montarCampo } from '../math/figuras-campo.mjs';
-import { opcoesEfetivas } from '../math/figuras-opcoes.mjs';
+import { opcoesEfetivas } from '../math/figuras-opcoes.mts';
 
 const SEL_PAGINAS = '#paginas';
 const SEL_QUADRO = '[data-plot-id]';

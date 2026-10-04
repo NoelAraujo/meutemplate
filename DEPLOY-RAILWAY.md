@@ -21,6 +21,21 @@ O frontend consulta `/api/config` em tempo de execução, então não precisa se
 recompilado quando o domínio mudar. O sinalizador usa o `PORT` do Railway e
 escuta em `0.0.0.0`.
 
+## Chamada de voz e sincronização fora da LAN
+
+Por padrão os pares WebRTC usam `iceServers: []`, que só resolve candidatos
+host — suficiente em loopback/LAN, mas falha entre redes distintas (NAT).
+Configure `ARTBOOK_ICE_SERVERS` no serviço web com uma lista JSON de servidores
+ICE; o backend a repassa em `/api/config` para a sincronização e a chamada de
+voz. Exemplo com STUN público:
+
+```sh
+ARTBOOK_ICE_SERVERS='[{"urls":["stun:stun.l.google.com:19302"]}]'
+```
+
+STUN cobre a maioria dos NATs; NATs simétricos restritos exigem um servidor
+TURN próprio (coturn) com `urls`/`username`/`credential` na mesma lista.
+
 ## Execução fora do Railway
 
 Para mover apenas esta pasta, use-a como raiz do contexto Docker. Fora de

@@ -25,7 +25,7 @@ import {
   painelEsqRecolhido,
   revistaLigada,
   temaEscuro,
-} from './bancada.mjs';
+} from './bancada.mts';
 
 const $ = (seletor) => document.querySelector(seletor);
 

@@ -1,9 +1,9 @@
 <script>
   import Modal from './Modal.svelte';
   import QrSimulado from './QrSimulado.svelte';
-  import { authStore } from '../stores/authStore.svelte.js';
-  import { paymentService } from '../services/paymentService.js';
-  import { ETAPA_CHECKOUT, LATENCIA, METODO_PAGAMENTO, PLANO } from '../constants.js';
+  import { authStore } from '../stores/authStore.svelte.ts';
+  import { paymentService } from '../services/paymentService.ts';
+  import { ETAPA_CHECKOUT, LATENCIA, METODO_PAGAMENTO, PLANO } from '../constants.ts';
 
   let { aberto = false, onFechar, onPrecisaLogin } = $props();
 

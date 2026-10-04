@@ -38,7 +38,7 @@ import { TIPO_BLOCO } from '../constants.js';
 import {
   assinaturaDoQuadro, candidatoPara, desenharFigura, imagemDoQuadro, limparFigura, normalizarFigura,
 } from '../math/figuras.js';
-import { opcoesEfetivas } from '../math/figuras-opcoes.mjs';
+import { opcoesEfetivas } from '../math/figuras-opcoes.mts';
 
 /** A resolução pedida: 300 dpi no papel (o CSS do editor desenha 96 px/in). */
 export const DPI = 300;

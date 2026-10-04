@@ -1,0 +1,78 @@
+import htmlEditor from '../../../editor.html?raw';
+import '../../../css/artbook.css';
+import '../../../css/ui.css';
+import '../../../css/inspetor.css';
+import academicoUrl from '../../../css/academico.css?url';
+import itaUrl from '../../../css/tg-ita.css?url';
+import unipUrl from '../../../css/tcc-unip.css?url';
+
+// O HTML e os módulos são os mesmos do editor principal. Svelte controla a
+// montagem; o runtime existente controla seus nós e o documento. Nunca montar
+// o adaptador mínimo ou a folha demonstrativa sobre este mesmo estado.
+const PONTO_DE_MONTAGEM_DA_CONTA = 'conta-editor-svelte';
+
+/** Corpo do index.html original, sem scripts e com o encaixe da conta. */
+function extrairMarkupDoEditor(htmlCompleto: string): string {
+  const corpo = htmlCompleto.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1] || '';
+  return corpo
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
+    .replace('</header>', `<div id="${PONTO_DE_MONTAGEM_DA_CONTA}"></div><div id="voz-editor-svelte"></div></header>`);
+}
+
+export const markupEditor = extrairMarkupDoEditor(htmlEditor);
+
+async function carregarCssPerfil(caminho: string, url: string): Promise<void> {
+  let link = document.querySelector<HTMLLinkElement>(`link[data-perfil-css="${caminho}"]`);
+  if (link?.dataset.carregado === 'sim') return;
+  if (!link) {
+    link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = url;
+    link.dataset.perfilCss = caminho;
+  }
+  await new Promise<void>((resolve, reject) => {
+    link.onload = () => { link.dataset.carregado = 'sim'; resolve(); };
+    link.onerror = () => { link.remove(); reject(new Error(`Não foi possível carregar ${caminho}`)); };
+    document.head.append(link);
+  });
+}
+
+function carregarCssMathlive(): Promise<void> {
+  const caminho = '/vendor/mathlive/mathlive-static.css';
+  let link = document.querySelector<HTMLLinkElement>('link[data-mathlive-css]');
+  if (link?.dataset.carregado === 'sim') return Promise.resolve();
+  if (!link) {
+    link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = caminho;
+    link.dataset.mathliveCss = 'sim';
+  }
+  return new Promise<void>((resolve, reject) => {
+    link.onload = () => { link.dataset.carregado = 'sim'; resolve(); };
+    link.onerror = () => { link.remove(); reject(new Error(`Não foi possível carregar ${caminho}`)); };
+    document.head.append(link);
+  });
+}
+
+let boot: Promise<void> | null = null;
+export function iniciarEditorCompleto(): Promise<void> {
+  // O runtime atual tem handlers globais: sua montagem é única durante a
+  // vida da aplicação. Abrir menus/modais nunca remonta o editor.
+  return boot ||= (async () => {
+    await Promise.all([
+      carregarCssPerfil('css/academico.css', academicoUrl),
+      carregarCssPerfil('css/tg-ita.css', itaUrl),
+      carregarCssPerfil('css/tcc-unip.css', unipUrl),
+      carregarCssMathlive(),
+    ]);
+    await import('../../../src/bancada.mts');
+    await import('../../../src/app.js');
+    await import('../../../src/ui/menus-barra.mjs');
+    await import('../../../src/ui/navegador-paginas.mjs');
+    await import('../../../src/ui/figura-plot.mjs');
+    // As três abas são montadas pelo shell Svelte (incluindo Inspetor).
+    await import('../../../src/ui/empilhar-pretextuais.mjs');
+    await import('../../../src/ui/tooltip-campos.mjs');
+    await import('../../../src/ui/comodidades-campos.mjs');
+  })();
+}

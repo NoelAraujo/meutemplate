@@ -63,7 +63,7 @@ const DELIMITADORES = [
 import { htmlMatematica } from './matematica.js';
 import { RE_CITACAO, textoDaCitacaoMultipla } from './bibliografia.js';
 import { COLUNA, TIPO_BLOCO } from './constants.js';
-import { esc } from './esc.js';
+import { esc } from './esc.ts';
 
 /**
  * data-* que ligam uma equação desenhada ao bloco que a contém. Sem isso o

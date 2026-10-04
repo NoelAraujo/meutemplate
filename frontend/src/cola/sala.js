@@ -312,6 +312,7 @@ export async function entrarNaSala({
         persistencia,
         quandoCopiaLocal: () => quandoCopiaLocal,
         urlSinalizacao,
+        iceServers,
 
         /** `webrtcConns` é o indicador válido; `awareness` não é (ver o cabeçalho). */
         pares: () => provider.room?.webrtcConns?.size ?? 0,

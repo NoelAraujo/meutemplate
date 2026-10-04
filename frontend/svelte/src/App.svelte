@@ -4,11 +4,11 @@
   import ModalCheckout from './componentes/ModalCheckout.svelte';
   import ModalConta from './componentes/ModalConta.svelte';
   import ModalProjetos from './componentes/ModalProjetos.svelte';
-  import { docStore } from './stores/documentoStore.svelte.js';
-  import { authStore } from './stores/authStore.svelte.js';
-  import { projetoService } from './services/projetoService.js';
-  import { exportService } from './services/exportService.js';
-  import { obterMotor } from './motor/motorReal.js';
+  import { docStore } from './stores/documentoStore.svelte.ts';
+  import { authStore } from './stores/authStore.svelte.ts';
+  import { projetoService } from './services/projetoService.ts';
+  import { exportService } from './services/exportService.ts';
+  import { obterMotor } from './motor/motorReal.ts';
 
   let modalProjetosAberto = $state(false);
   let modalAuthAberto = $state(false);

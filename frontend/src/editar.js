@@ -750,6 +750,13 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
   return {
     /** Cancela um desenho agendado (quem vai desenhar agora é o chamador). */
     cancelarPendente: claro,
+    /** Marca uma troca externa de DOM para ignorar o focusout causado por ela. */
+    executarRedesenho(callback) {
+      const anterior = redesenhando;
+      redesenhando = true;
+      try { return callback(); }
+      finally { redesenhando = anterior; }
+    },
     /** Redesenha já, guardando e devolvendo o cursor (usado de fora). */
     redesenharComCaret() {
       redesenharComCaret();

@@ -66,6 +66,19 @@ DIRETORIO_PROJETOS = DIRETORIO_DADOS / 'projetos'
 IMAGENS_SEM_PROJETO = DIRETORIO_DADOS / 'imagens'
 NOME_IMAGEM = re.compile(r'imagens/([A-Za-z0-9][A-Za-z0-9._-]*)')
 URL_SINALIZADOR = os.environ.get('ARTBOOK_SIGNALING_WS_URL', '').strip()
+ICE_SERVERS = os.environ.get('ARTBOOK_ICE_SERVERS', '').strip()
+
+
+def servidores_ice():
+    """Lista de servidores ICE (STUN/TURN) de `ARTBOOK_ICE_SERVERS` em JSON.
+    Vazio ou inválido devolve [] — só candidatos host, suficiente em LAN."""
+    if not ICE_SERVERS:
+        return []
+    try:
+        valor = json.loads(ICE_SERVERS)
+    except ValueError:
+        return []
+    return valor if isinstance(valor, list) else []
 
 
 def achar_imagem(nome, projeto=None):
@@ -373,7 +386,7 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
         
         # Rotas de API
         if caminho == '/api/config':
-            self.responder_json(200, {'sinalizadorWsUrl': URL_SINALIZADOR})
+            self.responder_json(200, {'sinalizadorWsUrl': URL_SINALIZADOR, 'iceServers': servidores_ice()})
             return
 
         if caminho == '/api/status':

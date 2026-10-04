@@ -1,0 +1,218 @@
+// filepath: web/src/ui/figura-export.mjs
+// ============================================================================
+// AS FIGURAS DE EQUAÇÃO NO `.tex` — gera o PNG de cada gráfico e sobe para o
+// projeto ANTES de exportar.
+//
+// O problema que isto resolve: o gráfico do Plotly vive só na folha do editor.
+// O `.tex` saía com a EQUAÇÃO (o gráfico ficava de fora), e o PDF do autor não
+// batia com o que ele via na tela — na folha o bloco é "Figura 2", no PDF era
+// "Equação 3".
+//
+// A solução: na exportação, cada bloco Equação COM figura vira um PNG de
+// verdade, guardado em `imagens/` como qualquer imagem escolhida à mão (é o
+// mesmo `POST /api/imagens`), e o `.tex` passa a citá-lo — então o pacote leva a
+// imagem junto e o PDF fica igual à folha.
+//
+// Três decisões que valem saber:
+//
+//   1. **300 dpi.** O quadro tem um tamanho físico conhecido (a largura da
+//      coluna × a altura que o autor escolheu, em mm); o CSS do editor desenha
+//      1px = 1/96in, então `escala = 300/96` dá exatamente 300 dpi no papel. O
+//      `.tex` entra com `width=\linewidth`: a altura sai da proporção do PNG,
+//      que é a mesma do quadro.
+//   2. **Captura o que está na tela.** Se o autor deu zoom ou arrastou o
+//      gráfico, é isso que vai para o PNG. O quadro vivo da folha é reusado
+//      quando existe; se ele não está mais no documento (o satélite guarda no
+//      máximo 12), a figura é redesenhada no mesmo tamanho e aí sai no estado
+//      de configuração (o zoom vive só no nó, não no documento).
+//   3. **Assinatura.** O caminho do PNG fica no bloco com a assinatura do
+//      quadro (equação + tipo + altura + opções + tema + tamanho + dpi):
+//      exportar de novo sem mexer no gráfico NÃO regera nem sobe nada.
+//
+// O módulo é DOM + estado; o desenho é do satélite (`figura-plot.mjs`) e do
+// motor (`math/figuras.js`).
+// ============================================================================
+
+import * as st from '../state.ts';
+import { TIPO_BLOCO } from '../constants.ts';
+import {
+  assinaturaDoQuadro, candidatoPara, desenharFigura, imagemDoQuadro, limparFigura, normalizarFigura,
+} from '../math/figuras.ts';
+import { opcoesEfetivas } from '../math/figuras-opcoes.mts';
+import type { BlocoDoc } from '../state.ts';
+
+/** O nó vivo do Plotly na folha, com o estado de vista pendurado pelo motor. */
+type VivoPlot = HTMLElement & {
+  _fullLayout?: Record<string, any>;
+  _fullData?: { visible?: boolean }[];
+};
+
+/** A resolução pedida: 300 dpi no papel (o CSS do editor desenha 96 px/in). */
+export const DPI = 300;
+const PX_POR_POLEGADA = 96;
+const MM_POR_POLEGADA = 25.4;
+
+/** O tema do gráfico é o do PAPEL (branco), como no satélite. */
+const TEMA_DO_PAPEL = 'light';
+
+/**
+ * A largura de uma coluna, em px de CSS — a MESMA que o paginador mediu.
+ * Lê a variável do CSS (`--col-texto` / `--col-nota`), que é o que a folha usa.
+ */
+function larguraDaColuna(coluna: string | undefined) {
+  const nome = coluna === 'nota' ? '--col-nota' : '--col-texto';
+  const bruto = getComputedStyle(document.documentElement).getPropertyValue(nome).trim();
+  const mm = parseFloat(bruto) || 0;
+  return Math.max(1, (mm / MM_POR_POLEGADA) * PX_POR_POLEGADA);
+}
+
+/** Altura do quadro em px de CSS (o autor escolhe em mm). */
+function alturaDoQuadro(alturaMm: number) {
+  return Math.max(1, (Number(alturaMm) || 0) / MM_POR_POLEGADA * PX_POR_POLEGADA);
+}
+
+/** A figura normalizada de um bloco Equação, ou null. */
+function figuraDoBloco(b: BlocoDoc) {
+  if (b?.tipo !== TIPO_BLOCO.EQUACAO) return null;
+  const figura = normalizarFigura(b.dados.figura);
+  if (!figura) return null;
+  return { ...figura, tex: String(b.dados.latex || '').trim() };
+}
+
+/**
+ * O quadro vivo da folha para este bloco — o que o autor está vendo.
+ *
+ * Só vale se ele for o do ÚLTIMO desenho: o quadro guarda a equação, o tipo e a
+ * altura com que foi desenhado (`data-plot-*`), e se o autor acabou de mudar
+ * qualquer um dos três o satélite ainda não redesenhou. Nesse caso é melhor
+ * redesenhar do que exportar um desenho velho.
+ */
+function quadroVivo(paginas: ParentNode | null | undefined, b: BlocoDoc, figura: { tex: string; tipo: string; altura: number }) {
+  const quadro = paginas?.querySelector<HTMLElement>(`.equacao-plot[data-plot-id="${b.id}"]`);
+  const vivo = quadro?.querySelector<HTMLElement>('.plot-vivo') as VivoPlot | null | undefined;
+  if (!quadro || !vivo?._fullLayout) return null;
+  const mesmaEquacao = quadro.dataset.plotTex === figura.tex;
+  const mesmoTipo = quadro.dataset.plotTipo === figura.tipo;
+  const mesmaAltura = (quadro.style.getPropertyValue('--plot-altura') || '').trim()
+    === `${figura.altura}mm`;
+  return mesmaEquacao && mesmoTipo && mesmaAltura ? vivo : null;
+}
+
+/**
+ * O ESTADO da vista que o autor mexeu com o mouse — e que não está na
+ * configuração do bloco: o zoom/pan dos eixos (2D) e a câmera (3D), mais as
+ * séries que ele escondeu na legenda.
+ *
+ * Ele entra na ASSINATURA porque é o que a captura leva: sem isso, exportar de
+ * novo depois de dar zoom reaproveitava o PNG antigo — o defeito relatado. Os
+ * números vão com 5 algarismos significativos para o ruído do autoscale não
+ * disparar uma regeração a cada exportação.
+ */
+function estadoDaVista(vivo: VivoPlot | null | undefined) {
+  const fl = vivo?._fullLayout;
+  if (!fl) return 'limpo';
+  const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(Number(v).toPrecision(5)) : String(v));
+  const partes: string[] = [];
+  for (const nome of ['xaxis', 'yaxis', 'zaxis']) {
+    const r = fl[nome]?.range;
+    if (Array.isArray(r) && r.length === 2) partes.push(`${nome}:${n(r[0])},${n(r[1])}`);
+  }
+  const olho = fl.scene?.camera?.eye;
+  if (olho) partes.push(`olho:${n(olho.x)},${n(olho.y)},${n(olho.z)}`);
+  const tracos = (vivo._fullData || []).map((t) => (t.visible === false ? '0' : '1')).join('');
+  if (tracos) partes.push(`tracos:${tracos}`);
+  return partes.join('|') || 'limpo';
+}
+
+/**
+ * O PNG do gráfico deste bloco, no tamanho e na resolução pedidos.
+ * Usa o quadro da folha quando ele existe (é o estado que o autor vê).
+ */
+async function pngDoBloco(b: BlocoDoc, figura: { tex: string; tipo: string; altura: number; opcoes: Record<string, unknown> }, { vivo, largura, altura, escala }: { vivo: VivoPlot | null; largura: number; altura: number; escala: number }) {
+  if (vivo) return imagemDoQuadro(vivo, { largura, altura, escala });
+
+  const candidato = await candidatoPara(figura.tex, figura.tipo);
+  if (!candidato) throw new Error('esta equação não gera mais este tipo de figura');
+
+  // Sem quadro na folha: desenha um do mesmo tamanho, só para a captura.
+  const palco = document.createElement('div');
+  palco.style.cssText = `position:fixed;left:-10000px;top:0;width:${largura}px;height:${altura}px`;
+  document.body.appendChild(palco);
+  try {
+    await desenharFigura(palco, candidato, {
+      theme: TEMA_DO_PAPEL,
+      ...opcoesEfetivas({ tipo: figura.tipo, candidate: candidato, opcoes: figura.opcoes }),
+    });
+    return await imagemDoQuadro(palco, { largura, altura, escala });
+  } finally {
+    await limparFigura(palco);
+    palco.remove();
+  }
+}
+
+/** O PNG em `data:` URL vira Blob, que é o que o upload entende. */
+async function blobDoDataUrl(url: string | URL | Request) {
+  return (await fetch(url)).blob();
+}
+
+/**
+ * Garante o PNG de TODOS os blocos Equação com figura do documento.
+ *
+ * @param {object} doc            o documento (`st.doc`)
+ * @param {object} opts
+ * @param {HTMLElement} opts.paginas      a folha desenhada (para reusar o quadro vivo)
+ * @param {(blob: Blob) => Promise<string>} opts.guardarImagem  sobe e devolve `imagens/…`
+ * @param {(msg: string) => void} [opts.aviso]
+ * @returns {Promise<{geradas: number, prontas: number, falhas: Array<{id: string, motivo: string}>}>}
+ */
+export async function exportarFiguras(doc: { blocks?: BlocoDoc[] } | null | undefined, { paginas, guardarImagem, aviso = () => { } }: {
+    paginas?: ParentNode | null;
+    guardarImagem: (blob: Blob) => Promise<string | null>;
+    aviso?: (msg: string) => void;
+}) {
+  const escala = DPI / PX_POR_POLEGADA;
+  const resultado = { geradas: 0, prontas: 0, falhas: [] as { id: string; motivo: string }[] };
+
+  for (const b of doc?.blocks || []) {
+    const figura = figuraDoBloco(b);
+    if (!figura) continue;
+
+    const largura = larguraDaColuna(b.coluna);
+    const altura = alturaDoQuadro(figura.altura);
+    // O quadro vivo (o que o autor está vendo) entra na conta ANTES da
+    // assinatura: o estado da vista dele — zoom, câmera — é parte do que a
+    // captura leva.
+    const vivo = quadroVivo(paginas, b, figura);
+    const assinatura = [
+      assinaturaDoQuadro({ id: b.id, tipo: figura.tipo, tex: figura.tex, altura: figura.altura,
+        tema: TEMA_DO_PAPEL, opcoes: figura.opcoes }),
+      `${Math.round(largura)}x${Math.round(altura)}`, DPI, estadoDaVista(vivo),
+    ].join('\u0001');
+
+    const guardado = b.dados.figuraPng;
+    if (guardado?.caminho && guardado.assinatura === assinatura) {
+      resultado.prontas += 1;
+      continue;
+    }
+
+    try {
+      const dataUrl = await pngDoBloco(b, figura, { vivo, largura, altura, escala });
+      const caminho = await guardarImagem(await blobDoDataUrl(dataUrl));
+      if (!caminho) throw new Error('o servidor não devolveu o caminho da imagem');
+      b.dados.figuraPng = {
+        assinatura,
+        caminho,
+        largura: Math.round(largura * escala),
+        altura: Math.round(altura * escala),
+        dpi: DPI,
+      };
+      resultado.geradas += 1;
+    } catch (erro) {
+      // Sem PNG, o `.tex` cai no comportamento antigo (a equação): o pacote
+// continua compilando, e o autor é avisado.
+resultado.falhas.push({ id: b.id, motivo: String((erro as Error)?.message || erro) });
+      aviso(`figura de ${b.id}: ${(erro as Error)?.message || erro}`);
+    }
+  }
+  return resultado;
+}

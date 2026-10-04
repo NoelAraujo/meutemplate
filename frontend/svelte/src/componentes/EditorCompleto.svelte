@@ -2,8 +2,8 @@
   import { onMount, mount, unmount } from 'svelte';
   import ContaEditor from './ContaEditor.svelte';
   import ChamadaVoz from './ChamadaVoz.svelte';
-  import { markupEditor, iniciarEditorCompleto } from '../motor/editorCompleto.js';
-  import { montarAbasEditor } from '../motor/inspetorEsquerdo.js';
+  import { markupEditor, iniciarEditorCompleto } from '../motor/editorCompleto.ts';
+  import { montarAbasEditor } from '../motor/inspetorEsquerdo.ts';
   let { onAbrirConta, onAbrirAuth, onAbrirCheckout } = $props();
   let raiz;
   let erro = $state('');

@@ -1,0 +1,87 @@
+// filepath: web/src/blocks/registry/blocos/figura.js
+import { paragrafos, textoSimples, paraLaTeX } from '../../../inline.ts';
+import { COLUNA, TIPO_CAMPO, TIPO_BLOCO, CREDITO_PADRAO } from '../../../constants.ts';
+import { CAMPO_ETIQUETA, attr, comMarcas, creditoDe, esc } from '../comum.ts';
+import type { Bloco, CtxPaginacao } from '../comum.ts';
+import { attrMedidas, larguraDaFigura, legendaHTML, identificacaoIlustracaoUnipHTML, fonteIlustracaoUnipHTML, ehFonteAutoriaPropria } from '../desenho.ts';
+
+// --- \begin{sidefigure} + \sidecaption (l.368-389) ----------------------
+export const figura = {
+  categoria: 'ilustracao',
+  label: 'Figura',
+  fields: (b: Bloco) => [
+    { key: 'imagem', label: 'Imagem', tipo: 'arquivo', dica: 'escolha uma imagem do computador' },
+    { key: 'figuraLargura', label: 'Largura do desenho (% da coluna)', tipo: TIPO_CAMPO.TEXTO,
+      dica: 'ex.: 50 (ou 0.5) para a metade da coluna. Vazio = o tamanho do arquivo, '
+        + 'limitado à coluna; o valor nunca aumenta a imagem' },
+    { key: 'legenda', label: 'Legenda', tipo: TIPO_CAMPO.AREA, inline: true },
+    { key: 'credito', label: 'Crédito', tipo: TIPO_CAMPO.TEXTO,
+      dica: 'aceita \\citeonline{chave} — ex.: Adaptado de \\citeonline{backus1978}. Vazio: sai sem crédito' },
+    ...(ehFonteAutoriaPropria(creditoDe(b)) ? [{ key: 'anoFonte', label: 'Ano da fonte (autoria própria)', tipo: TIPO_CAMPO.TEXTO,
+      dica: 'Preenchido automaticamente com o ano atual; pode ser alterado.' }] : []),
+    CAMPO_ETIQUETA,
+  ],
+  defaults: { imagem: '', figuraLargura: '', legenda: 'O que o desenho mostra.',
+    credito: CREDITO_PADRAO, anoFonte: String(new Date().getFullYear()), etiqueta: '' },
+  colunaPadrao: COLUNA.TEXTO,
+  trocaColuna: true,
+  espacos: { antes: 10, depois: 10 },
+  precisaDepois: 4,          // \needspace{4\baselineskip} (l.384)
+  fatias: (b: Bloco, ctx: CtxPaginacao) => {
+    const rotulo = ctx.numeros.get(b.id) || 'Figura';
+    const img = (b.dados.imagem || '').trim();
+    // A largura é um TETO (`max-width`), e não uma largura fixa: assim uma
+    // imagem menor que a coluna não é esticada — o campo só diminui.
+    const largura = larguraDaFigura(b.dados);
+    const estilo = largura < 1 ? ` style="max-width:${(largura * 100).toFixed(4)}%"` : '';
+    const dentro = img
+      ? `<div class="figura-imagem-wrap"${estilo}><img src="${esc(img)}" alt="${esc(textoSimples(b.dados.legenda || ''))}"${attrMedidas(b.dados)} onerror="this.closest('.figura-imagem-wrap')?.classList.add('ausente')"><div class="aviso-imagem-ausente" aria-live="polite"><span class="icone-alerta">⚠</span> <span class="texto-alerta">Imagem não encontrada</span><code class="caminho-alerta">${esc(img)}</code></div></div>`
+      : '<div class="sem-imagem">(figura)</div>';
+    const legenda = paragrafos(b.dados.legenda, ctx.literal)
+      .map((p) => comMarcas({ texto: p, ctx, bloco: b, campo: 'legenda' }))
+      .join(ctx.literal ? '\n' : ' ');
+    const legendaHTMLDaFigura = ctx.documento?.estilo?.id === 'tcc-unip'
+      ? identificacaoIlustracaoUnipHTML({ bloco: b, ctx, rotulo: esc(rotulo), texto: legenda })
+      : legendaHTML({ bloco: b, ctx, rotulo: esc(rotulo), texto: legenda });
+    const fonteHTMLDaFigura = ctx.documento?.estilo?.id === 'tcc-unip'
+      ? fonteIlustracaoUnipHTML({ bloco: b, ctx }) : '';
+    return [{
+      tipo: TIPO_BLOCO.FIGURA, id: b.id, nome: 'Figura', campoNota: 'legenda',
+      html: `<figure class="figura"${attr(b, figura)}>`
+        + (ctx.documento?.estilo?.id === 'tcc-unip' ? legendaHTMLDaFigura + dentro + fonteHTMLDaFigura : dentro + legendaHTMLDaFigura)
+        + '</figure>',
+      notas: [], fatiar: null,
+    }];
+  },
+  toTeX: (b: Bloco) => {
+    const etiqueta = (b.dados.etiqueta || '').trim();
+    const credito = creditoDe(b);
+    const legenda = paraLaTeX(b.dados.legenda || '');
+    // `\refstepcounter{figure}` + `\label{}`: é o que faz o número da figura
+    // ser dinâmico no PDF, como é na folha. A legenda usa `\thefigure`.
+    // Com crédito, usa o `\sidecaption` do .cls e redefine
+    // `\sidecaptioncredit` (l.367), que é o crédito oficial dele. Sem
+    // crédito, escreve a linha à mão para não sobrar o travessão.
+    const linha = credito
+      ? `  \\renewcommand{\\sidecaptioncredit}{${paraLaTeX(credito)}}\n`
+        + `  \\sidecaption[Figura \\thefigure]{${legenda}}\n`
+      : '  {\\justifying\\footnotesize\\color{notegray}%\n'
+        + '   \\noindent\\textbf{\\textit{\\uline{Figura \\thefigure}}}\\par\n'
+        + `   \\vspace{2pt}\\leftskip=\\captionlegendindent\\relax ${legenda}\\par}\n`;
+    // Figura sem imagem não gera `\includegraphics{}` (que o LaTeX recusa):
+    // sai só a legenda, para o documento continuar compilando.
+    const imagem = String(b.dados.imagem || '').trim();
+    // A fração só aparece quando o autor DIMINUIU a figura: sem ela o `.tex`
+    // segue com o `\includegraphics{}` de sempre (o tamanho do arquivo), e o
+    // documento que já existia continua saindo igual.
+    const largura = larguraDaFigura(b.dados);
+    const opcao = largura < 1 ? `[width=${largura}\\linewidth]` : '';
+    return `\\begin{sidefigure}\n`
+      + '  \\refstepcounter{figure}'
+      + (etiqueta ? `\\label{${etiqueta}}` : '') + '\n'
+      + (imagem ? `  \\includegraphics${opcao}{${imagem}}\n` : '')
+      + linha
+      + '\\end{sidefigure}';
+  },
+  resumo: (b: Bloco, ctx: CtxPaginacao) => `${ctx.numeros.get(b.id) || ''} ${textoSimples(b.dados.legenda).slice(0, 40)}`,
+};

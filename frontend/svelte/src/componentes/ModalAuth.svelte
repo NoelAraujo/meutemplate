@@ -1,6 +1,6 @@
 <script>
   import Modal from './Modal.svelte';
-  import { authStore } from '../stores/authStore.svelte.js';
+  import { authStore } from '../stores/authStore.svelte.ts';
 
   let { aberto = false, onFechar, onSucesso } = $props();
 

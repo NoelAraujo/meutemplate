@@ -1,5 +1,5 @@
 <script>
-  import { authStore } from '../stores/authStore.svelte.js';
+  import { authStore } from '../stores/authStore.svelte.ts';
   let { onAbrirConta, onAbrirAuth, onAbrirCheckout } = $props();
 </script>
 

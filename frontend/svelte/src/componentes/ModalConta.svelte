@@ -1,7 +1,7 @@
 <script>
   import Modal from './Modal.svelte';
-  import { authStore } from '../stores/authStore.svelte.js';
-  import { MESES_ASSINATURA } from '../constants.js';
+  import { authStore } from '../stores/authStore.svelte.ts';
+  import { MESES_ASSINATURA } from '../constants.ts';
 
   let { aberto = false, onFechar, onAbrirCheckout, onAbrirAuth } = $props();
 

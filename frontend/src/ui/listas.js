@@ -32,7 +32,7 @@
 import Sortable from '../../vendor/sortable/sortable.esm.js';
 import * as st from '../state.js';
 import { blocks } from '../blocks/registry.js';
-import { esc } from '../esc.js';
+import { esc } from '../esc.ts';
 import { textoSimples } from '../inline.js';
 import { TIPO_BLOCO, TIPO_LINHA_PRANCHA } from '../constants.js';
 import {

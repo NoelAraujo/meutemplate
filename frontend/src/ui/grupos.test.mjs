@@ -13,7 +13,7 @@ import {
   agrupar,
   agruparEmSecoes,
   grupoDaChave,
-} from './grupos.js';
+} from './grupos.ts';
 
 const item = (chave) => ({ chave, html: `<campo:${chave}>` });
 

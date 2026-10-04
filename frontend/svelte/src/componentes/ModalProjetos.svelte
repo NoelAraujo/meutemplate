@@ -1,9 +1,9 @@
 <script>
   import Modal from './Modal.svelte';
-  import { docStore } from '../stores/documentoStore.svelte.js';
-  import { projetoService } from '../services/projetoService.js';
-  import { obterMotor } from '../motor/motorReal.js';
-  import { CONFIG } from '../services/config.js';
+  import { docStore } from '../stores/documentoStore.svelte.ts';
+  import { projetoService } from '../services/projetoService.ts';
+  import { obterMotor } from '../motor/motorReal.ts';
+  import { CONFIG } from '../services/config.ts';
 
   let { aberto = false, onFechar } = $props();
 

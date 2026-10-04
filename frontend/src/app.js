@@ -22,7 +22,7 @@ import { paginar, limparCacheDeMedidas, pxDe } from './paginar.js';
 import {
   CHAVE_ZOOM, ZOOM_MAX, ZOOM_MIN, normalizarZoomSalvo, zoomDeLargura, zoomDePagina,
   zoomSalvo as zoomSalvoDe,
-} from './zoom.mjs';
+} from './zoom.mts';
 import * as st from './state.js';
 import { exemploPalmeiras } from './exemplo.js';
 import { criarEditor } from './editar.js';
@@ -34,7 +34,7 @@ import { criarInspetor } from './ui/inspetor.js';
 import { criarInserterInline, dividirParagrafoNaBorda, destinoDaPaleta } from './ui/inserter-inline.js';
 import { atualizarEmpilhamentoPretextuais } from './ui/empilhar-pretextuais.mjs';
 import { COLUNA, CLASSE_CSS, TIPO_BLOCO, TIPO_LINHA_PRANCHA } from './constants.js';
-import { esc } from './esc.js';
+import { esc } from './esc.ts';
 import { gerarBib, gerarTeX, referenciasCitadas } from './exportar.js';
 import { inicializarPersistencia, agendarAutoSalvar, idProjetoAberto, avisoRapido } from './ui/persistencia.mjs';
 import { inicializarMidia } from './ui/midia.js';
@@ -662,7 +662,7 @@ function atualizarCanalFiguras(evento) {
   }
 }
 
-async function iniciarSala({ sala, projetoId, urlSinalizacao, criar = false }) {
+async function iniciarSala({ sala, projetoId, urlSinalizacao, criar = false, iceServers = [] }) {
   if (salaColaborativa?.sessao) await sairDaSala();
   definirModoColaborativo(true);
   salaColaborativa = {
@@ -679,6 +679,7 @@ async function iniciarSala({ sala, projetoId, urlSinalizacao, criar = false }) {
       projetoId,
       sala,
       urlSinalizacao,
+      iceServers,
       usarIndexeddb: true,
       identidade: identidadeColaborativa(),
       aoExcederCapacidade: ({ maximum }) => {
@@ -697,6 +698,7 @@ async function iniciarSala({ sala, projetoId, urlSinalizacao, criar = false }) {
       topico: sessao.topico,
       peerId: crypto.randomUUID(),
       urlSinalizacao: sessao.urlSinalizacao,
+      iceServers: sessao.iceServers,
       nome: sessao.provider.awareness.getLocalState()?.usuario?.nome || 'Editor',
     } }));
     salaColaborativa.aoAwareness = () => atualizarCursoresRemotos(sessao);
@@ -785,21 +787,32 @@ async function conviteParaCompartilhar(link) {
   } catch { return convite.href; }
 }
 
+async function configuracaoTempoReal() {
+  try {
+    const resposta = await fetch('/api/config');
+    if (resposta.ok) {
+      const dados = await resposta.json();
+      return {
+        urlSinalizacao: dados.sinalizadorWsUrl || '',
+        iceServers: Array.isArray(dados.iceServers) ? dados.iceServers : [],
+      };
+    }
+  } catch { /* Servidor antigo sem /api/config: usa os defaults locais. */ }
+  return { urlSinalizacao: '', iceServers: [] };
+}
+
 async function criarSalaColaborativa(urlSinalizacao = null) {
   let rede = null;
+  let iceServers = [];
   if (!urlSinalizacao) {
     try {
       const resposta = await fetch('/__artbook/colaboracao');
       if (resposta.ok) rede = await resposta.json();
     } catch { /* Servidores sem acesso LAN usam o endereço da página. */ }
     const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
-    let urlConfigurada = URL_SINALIZADOR_CONFIGURADA;
-    if (!urlConfigurada) {
-      try {
-        const resposta = await fetch('/api/config');
-        if (resposta.ok) urlConfigurada = (await resposta.json()).sinalizadorWsUrl || '';
-      } catch { /* Desenvolvimento antigo: usa o endereço local abaixo. */ }
-    }
+    const configurada = await configuracaoTempoReal();
+    const urlConfigurada = URL_SINALIZADOR_CONFIGURADA || configurada.urlSinalizacao;
+    iceServers = configurada.iceServers;
     urlSinalizacao = rede
       ? (local ? rede.urlSinalizacaoLocal : rede.urlSinalizacao)
       : urlConfigurada
@@ -808,7 +821,7 @@ async function criarSalaColaborativa(urlSinalizacao = null) {
   const sala = sortearSala();
   const projetoId = `artbook-${sala}`;
   registrarDiagnostico('cola', 'criando-sala', { sala, projetoId, urlSinalizacao });
-  const sessao = await iniciarSala({ sala, projetoId, urlSinalizacao, criar: true });
+  const sessao = await iniciarSala({ sala, projetoId, urlSinalizacao, criar: true, iceServers });
   const convite = new URL(location.href);
   convite.searchParams.set('cola', sessao.nome);
   convite.searchParams.set('projeto', projetoId);
@@ -835,11 +848,13 @@ async function entrarPeloConvite() {
     urlSinalizacao,
   });
   if (!urlSinalizacao || !projetoId) throw new Error('O link da sala está incompleto (faltam parâmetros na URL).');
+  const { iceServers } = await configuracaoTempoReal();
   return iniciarSala({
     sala: conviteColaboracao,
     projetoId,
     urlSinalizacao,
     criar: false,
+    iceServers,
   });
 }
 
@@ -1141,7 +1156,9 @@ function renderizar({ inspetor = false, documentoTemporario = null, seguir = nul
   // elemento que está na mão dele. A prévia redesenha só as FOLHAS — com o
   // documento que o arrasto está propondo, blocos novos inclusive; ao soltar, o
   // arrasto grava e faz o desenho completo.
-  if (listas.estaArrastando() && !previa) return false;
+  if (listas.estaArrastando() && !previa) {
+    return false;
+  }
   let resultado;
   try {
     // A prévia desenha o documento PROPOSTO; o documento de verdade só é tocado
@@ -1198,7 +1215,8 @@ function renderizar({ inspetor = false, documentoTemporario = null, seguir = nul
   // na soltura, justamente quando o autor está olhando para onde o bloco vai.
   if (previa) piscada = null;
 
-  desenharFolhas(resultado.paginas);
+  if (editor) editor.executarRedesenho(() => desenharFolhas(resultado.paginas));
+  else desenharFolhas(resultado.paginas);
   editor?.reposicionarCursoresRemotos();
   atualizarBotoesSala();
   editor?.atualizarLeitura();

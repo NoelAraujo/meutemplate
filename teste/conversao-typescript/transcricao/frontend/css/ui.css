@@ -1,0 +1,1587 @@
+/* filepath: web/css/ui.css
+ * ============================================================================
+ * A BANCADA — o que é do editor, não do livro.
+ *
+ * `artbook.css` desenha papel e tipos; este arquivo desenha a barra, os dois
+ * painéis laterais e a lupa (zoom). A separação existe para o papel poder ser
+ * impresso sem carregar nada da interface (ver @media print no fim).
+ * ========================================================================== */
+
+/* Editorial claro é o PADRÃO. Tema é escolha da bancada, não do livro: os
+   tokens do `artbook.css` (papel, tipos, fólio) não entram aqui. */
+:root {
+  /* cor */
+  --ui-fundo:        #e6e2d9;   /* o chão onde a folha senta */
+  --ui-painel:       #fcfbf8;
+  --ui-painel-2:     #f2efe8;   /* cabeçalho, campo e linha em repouso */
+  --ui-linha:        #ddd7ca;
+  --ui-linha-forte:  #c4bba9;
+  --ui-suave:        #7b7469;
+  --ui-texto:        #2e2b26;
+  --ui-acento:       #a9761a;
+  --ui-acento-fraco: #f6eeda;   /* fundo do que está ligado/selecionado */
+  --ui-ok:           #2e7d32;
+  --ui-erro:         #b3261e;
+
+  /* medida e ritmo */
+  --ui-painel-esq: 280px;
+  --ui-painel-dir: 324px;
+  --ui-raio:       5px;
+  --ui-ritmo:      8px;         /* passo vertical dos painéis */
+  --ui-controle:   27px;        /* altura de botão, campo e linha da lista */
+  --ui-fonte:      13px;
+  --ui-fonte-rotulo: 10.5px;
+  --ui-sombra:       0 1px 2px #00000014;
+  --ui-sombra-alta:  0 10px 30px #00000024;
+  --ui-sombra-papel: 0 2px 6px #0000001f, 0 18px 44px #00000030;
+
+  --zoom: 1;                    /* mexido pelo app.js */
+  --altura-livro: 240mm;        /* altura total das folhas empilhadas (mm) */
+  --altura-revista: 240mm;      /* altura das aberturas de duas folhas */
+  --spread-gap: 6mm;            /* vão entre as folhas da mesma abertura */
+  --spread-row-gap: 8mm;        /* vão entre aberturas */
+  --largura-spread: calc(var(--papel-w) + var(--papel-w) + var(--spread-gap));
+}
+
+/* --- Bancada escura (o botão #tema liga este bloco) ----------------------
+   Só cor: o âmbar é o mesmo da prancha escura do livro, e a folha continua a
+   única coisa clara da tela. Nenhuma regra de layout depende do tema. */
+:root[data-tema="escuro"] {
+  --ui-fundo:        #1c1d22;
+  --ui-painel:       #26272e;
+  --ui-painel-2:     #2f3038;
+  --ui-linha:        #3a3c46;
+  --ui-linha-forte:  #4c4f5c;
+  --ui-suave:        #9b9dab;
+  --ui-texto:        #e6e3da;
+  --ui-acento:       #e9b44c;
+  --ui-acento-fraco: #3a3324;
+  --ui-ok:           #7bc47f;
+  --ui-erro:         #ef8a80;
+  --ui-raio:         6px;
+  --ui-sombra:       0 1px 3px #00000059;
+  --ui-sombra-alta:  0 12px 34px #00000073;
+  --ui-sombra-papel: 0 2px 8px #000000a6, 0 22px 50px #000000b3;
+}
+:root[data-tema="escuro"] .barra { background: #22232a; }
+:root[data-tema="escuro"] .area {
+  /* sem o degradê a folha fica num vazio preto chapado: pior de ler */
+  background: radial-gradient(120% 90% at 50% 0%, #26272e 0%, #17181c 100%);
+}
+:root[data-tema="escuro"] .status-ok { background: #1e3320; }
+:root[data-tema="escuro"] .lista-blocos .acoes button { background: #33343d; }
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; height: 100%; }
+body {
+  display: flex; flex-direction: column;
+  font: var(--ui-fonte)/1.45 'TeX Gyre Heros', Helvetica, Arial, sans-serif;
+  /* O texto da BANCADA é `--ui-texto`; `--ink` é a tinta do LIVRO. Com `--ink`
+     aqui, a bancada escura ficava com rótulo preto em fundo preto. */
+  color: var(--ui-texto);
+  background: var(--ui-fundo);
+  overflow: hidden;
+}
+
+/* ----- barra superior ---------------------------------------------------- */
+.barra {
+  display: flex; align-items: center; gap: 12px;
+  min-height: 52px; padding: 8px 16px;
+  background: var(--ui-painel);
+  border-bottom: 1px solid var(--ui-linha);
+  flex: 0 0 auto;
+  position: relative; z-index: 600;
+}
+.barra-marca { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.barra h1 { font-size: 15px; margin: 0; font-weight: 700; letter-spacing: -.025em; white-space: nowrap; }
+.barra h1 small { font-size: 11px; font-weight: 400; color: var(--ui-suave); letter-spacing: 0; }
+.barra .espaco { flex: 1 1 auto; }
+.barra .grupo { display: flex; align-items: center; gap: 6px; }
+.barra-projeto { min-width: 0; }
+.barra .barra-projeto .projeto-chip { max-width: 240px; background: transparent; }
+.barra-menus { display: flex; align-items: center; gap: 2px; }
+.barra-menu { position: relative; }
+.barra .barra-menu-trigger {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 32px; padding: 0 9px;
+  background: transparent; border-color: transparent;
+  font-size: 12px; white-space: nowrap;
+}
+.barra-menu-trigger > span { color: var(--ui-suave); font-size: 9px; }
+.barra-menu-trigger .barra-menu-presenca { width: 6px; height: 6px; border-radius: 50%; background: var(--ui-acento); }
+.barra-menu-presenca[data-estado="pronto"] { background: var(--ui-ok); }
+.barra-menu-presenca[data-estado="erro"] { background: var(--ui-erro); }
+.barra .barra-menu-trigger:hover,
+.barra .barra-menu-trigger[aria-expanded="true"] {
+  background: var(--ui-acento-fraco); color: var(--ui-acento);
+}
+.barra-popover {
+  position: absolute; left: 0; top: calc(100% + 8px);
+  display: grid; gap: 2px;
+  width: min(300px, calc(100vw - 24px)); padding: 7px;
+  max-height: calc(100dvh - 110px); overflow-y: auto;
+  border: 1px solid var(--ui-linha-forte);
+  border-radius: calc(var(--ui-raio) + 4px);
+  background: var(--ui-painel);
+  box-shadow: var(--ui-sombra-alta);
+  z-index: 650;
+}
+.barra-popover[hidden], .barra-popover [hidden] { display: none; }
+.barra-popover button {
+  display: flex; align-items: center; justify-content: space-between; gap: 9px;
+  width: 100%; min-height: 35px; padding: 6px 9px;
+  border: 1px solid transparent; background: transparent;
+  font-size: 12px; text-align: left;
+}
+.barra-popover button:focus-visible, .barra-menu-trigger:focus-visible {
+  outline: 2px solid var(--ui-acento); outline-offset: -2px;
+}
+.barra-popover button:hover:not(:disabled),
+.barra-popover button:focus-visible { background: var(--ui-acento-fraco); border-color: transparent; }
+.barra-popover button > span:last-child { color: var(--ui-suave); font-size: 10px; white-space: nowrap; }
+.barra-popover .barra-menu-valor { font-variant-numeric: tabular-nums; }
+.barra-popover :is([role="menuitemcheckbox"], [role="menuitemradio"])::before {
+  content: '✓'; width: 13px; flex: 0 0 13px;
+  color: var(--ui-acento); opacity: 0;
+}
+.barra-popover [aria-checked="true"]::before { opacity: 1; }
+.barra-popover :is([role="menuitemcheckbox"], [role="menuitemradio"]) > span:first-of-type { flex: 1; }
+.barra-menu-separador { height: 1px; margin: 5px 7px; background: var(--ui-linha); }
+.barra-menu-titulo {
+  margin: 5px 9px 3px; color: var(--ui-suave);
+  font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+}
+.barra-popover button.barra-menu-perigo { color: var(--ui-erro); }
+.barra-popover .status-colaboracao { max-width: 100%; margin: 2px 9px 6px; font-size: 11px; }
+@media (max-width: 1100px) {
+  .barra { gap: 8px; padding-inline: 12px; }
+  .barra h1 small { display: none; }
+  .barra .barra-projeto .projeto-chip { max-width: 190px; }
+}
+@media (max-width: 860px) {
+  .barra { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 5px 8px; padding: 7px 12px 4px; }
+  .barra-marca { grid-column: 1; grid-row: 1; }
+  .barra-projeto { grid-column: 2; grid-row: 1; justify-content: end; }
+  #salvar-projeto { grid-column: 3; grid-row: 1; }
+  .barra-menus { grid-column: 1 / -1; grid-row: 2; }
+  .barra .espaco { display: none; }
+  .barra .barra-projeto .projeto-chip { max-width: 100%; }
+}
+@media (max-width: 440px) {
+  .barra { padding-inline: 8px; }
+  .barra .barra-menu-trigger { padding-inline: 7px; font-size: 11px; gap: 4px; }
+  .barra-menus { justify-content: space-between; gap: 0; }
+  .barra .projeto-chip-estado { font-size: 0; gap: 0; }
+  .barra .projeto-chip-revisao { display: none; }
+}
+
+button, select {
+  font: inherit; color: var(--ui-texto);
+  background: var(--ui-painel-2); border: 1px solid var(--ui-linha);
+  border-radius: var(--ui-raio); padding: 0 10px;
+  min-height: var(--ui-controle); cursor: pointer;
+}
+button:hover:not(:disabled) { background: var(--ui-acento-fraco); border-color: var(--ui-acento); }
+button:disabled { opacity: .45; cursor: default; }
+button.principal { background: var(--ui-acento); border-color: var(--ui-acento); color: #fff; font-weight: 700; }
+button.icone { min-width: 28px; padding: 0 6px; line-height: 1.1; }
+/* Botão de dois estados ("texto literal", o tema): ligado fica no acento. */
+button[aria-pressed="true"] {
+  background: var(--ui-acento-fraco); border-color: var(--ui-acento);
+  color: var(--ui-acento); font-weight: 700;
+}
+
+input[type=text], input[type=number], textarea, select.campo {
+  font: inherit; width: 100%; color: var(--ui-texto);
+  background: var(--ui-painel); border: 1px solid var(--ui-linha);
+  border-radius: var(--ui-raio); padding: 4px 8px;
+}
+input:focus, textarea:focus { outline: 2px solid var(--ui-acento); outline-offset: 0; }
+textarea { resize: vertical; min-height: 4.5em; line-height: 1.45; }
+
+/* Selo de estado: "carregando" / "ok" / "erro" (ver app.js). */
+.status {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 10px; text-transform: uppercase; letter-spacing: .06em;
+  padding: 2px 9px 2px 7px; border: 1px solid currentColor; border-radius: 20px;
+  user-select: none; white-space: nowrap;
+}
+.status::before {
+  content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor;
+}
+.status-carregando { color: var(--ui-suave); }
+.status-ok   { color: var(--ui-ok);   background: #e8f5e9; }
+.status-erro { color: var(--ui-erro); background: #fdecea; }
+.barra-marca .status {
+  font-size: 0; padding: 0; border: 0; background: transparent; gap: 0;
+}
+.barra-marca .status::before { width: 7px; height: 7px; }
+.barra-marca .status-erro { font-size: 10px; gap: 4px; max-width: 110px; overflow: hidden; }
+
+.status-colaboracao {
+  display: inline-flex; align-items: center; gap: 5px;
+  max-width: min(38vw, 360px); overflow: hidden; text-overflow: ellipsis;
+  color: var(--ui-suave); font-size: 11px; white-space: nowrap;
+  padding: 3px 8px; border: 1px solid var(--ui-linha); border-radius: 20px;
+}
+.status-colaboracao[hidden] { display: none; }
+.status-colaboracao::before {
+  content: ''; flex: 0 0 6px; width: 6px; height: 6px; border-radius: 50%; background: currentColor;
+}
+.status-colaboracao[data-estado="pronto"] { color: var(--ui-ok); border-color: currentColor; }
+.status-colaboracao[data-estado="aguardando"],
+.status-colaboracao[data-estado="conectando"] { color: var(--ui-acento); border-color: currentColor; }
+.status-colaboracao[data-estado="erro"] { color: var(--ui-erro); border-color: currentColor; }
+.cola-camada-cursores { position: fixed; inset: 0; z-index: 1200; pointer-events: none; }
+.cola-cursor-remoto {
+  position: fixed; box-sizing: border-box; background: var(--cursor-cor);
+  min-height: 1em; border-radius: 1px; pointer-events: none;
+}
+.cola-cursor-remoto-nome {
+  position: absolute; left: -1px; bottom: 100%; max-width: 180px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 2px 5px; border-radius: 3px 3px 3px 0;
+  color: #fff; background: var(--cursor-cor); font: 11px/1.3 system-ui, sans-serif;
+  box-shadow: 0 1px 3px #0003;
+}
+.cola-selecao-remota {
+  position: fixed; box-sizing: border-box;
+  background: color-mix(in srgb, var(--cursor-cor) 25%, transparent);
+  pointer-events: none;
+}
+.barra #status {
+  position: absolute;
+  width: 1px; height: 1px; margin: -1px; padding: 0;
+  border: 0; overflow: hidden; clip-path: inset(50%);
+}
+
+/* Banner de erro: sem ele, "módulo quebrado" e "tudo ok" ficam idênticos. */
+.erro-modulo {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  background: #fdecea; color: var(--ui-erro);
+  border-bottom: 1px solid var(--ui-erro);
+  padding: 6px 12px; font-size: 12px; flex: 0 0 auto;
+}
+.erro-modulo[hidden] { display: none; }
+.erro-modulo button { background: transparent; border: 0; color: inherit; cursor: pointer; }
+
+/* ----- bancada: paleta | papel | inspetor --------------------------------- */
+.app {
+  flex: 1 1 auto; min-height: 0;
+  display: grid;
+  grid-template-columns: var(--ui-painel-esq) minmax(0, 1fr) var(--ui-painel-dir);
+  /* `grid-template-columns` interpola quando as duas listas de trilhas têm a
+     mesma forma: é o que faz o painel direito abrir e fechar sem salto. */
+  transition: grid-template-columns .18s ease;
+}
+.painel {
+  background: var(--ui-painel);
+  overflow: auto;
+  padding: calc(var(--ui-ritmo) * 2) calc(var(--ui-ritmo) * 1.5);
+  border-right: 1px solid var(--ui-linha);
+}
+.painel-dir { border-right: 0; border-left: 1px solid var(--ui-linha); }
+.painel-esq { position: relative; }
+.painel h2 {
+  /* Linha: nome à esquerda, controle (o recolher) à direita. */
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: var(--ui-fonte-rotulo); text-transform: uppercase; letter-spacing: .07em;
+  font-weight: 700; color: var(--ui-suave);
+  margin: calc(var(--ui-ritmo) * 2.5) 0 var(--ui-ritmo);
+  padding-bottom: 5px; border-bottom: 1px solid var(--ui-linha);
+}
+.painel-dir-titulo { justify-content: flex-start !important; }
+.painel h2:first-child { margin-top: 0; }
+.painel .dica { font-size: 11.5px; color: var(--ui-suave); margin: 0 0 var(--ui-ritmo); line-height: 1.45; }
+.painel .dica code, #inspetor .ajuda code {
+  background: var(--ui-acento-fraco); color: var(--ui-acento);
+  padding: 0 3px; border-radius: 3px;
+}
+
+/* Paleta em grupos de categoria: 11 botões soltos não dizem onde cada bloco
+   cai no livro (e fazem "Referência" parecer um bloco do meio do texto). */
+#paleta { display: flex; flex-direction: column; gap: 3px; }
+.paleta-grupo {
+  font-size: var(--ui-fonte-rotulo); text-transform: uppercase; letter-spacing: .07em;
+  font-weight: 700; color: var(--ui-suave); margin: var(--ui-ritmo) 0 1px;
+}
+.paleta-grupo:first-child { margin-top: 0; }
+#paleta button {
+  display: flex; align-items: center; width: 100%; text-align: left;
+  margin: 0; padding: 0 10px 0 8px; font-size: 12.5px;
+}
+#paleta button::before {
+  content: '+'; display: inline-block; width: 14px;
+  color: var(--ui-acento); font-weight: 700;
+}
+
+/* Lista de blocos, na ordem do livro. */
+.lista-blocos { list-style: none; margin: 0; padding: 0; }
+.lista-blocos li[data-id] {
+  position: relative;
+  display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 6px;
+  align-items: center;
+  min-height: var(--ui-controle); padding: 0 6px;
+  border: 1px solid transparent; border-radius: var(--ui-raio);
+  cursor: grab; font-size: 12.5px; color: var(--ui-texto);
+  user-select: none;
+}
+.lista-blocos li[data-id]:hover { background: var(--ui-painel-2); }
+.lista-blocos li[data-id]:active { cursor: grabbing; }
+.lista-pretextuais { margin-bottom: 12px; }
+.lista-pretextuais li[data-id] { cursor: pointer; }
+.lista-pretextuais li[data-id]:active { cursor: pointer; }
+.lista-pretextuais .acoes { visibility: visible; }
+.lista-pretextuais .acoes button:not([data-act="del"]) { display: none; }
+
+/* Estados do arrasto (SortableJS). */
+.lista-blocos li[data-id].arrastando-fantasma { opacity: .35; background: var(--ui-acento-fraco); }
+.lista-blocos li[data-id].arrastando { background: var(--ui-acento-fraco); border-color: var(--ui-acento); }
+.lista-blocos li[data-id].arrastando-ativo { box-shadow: var(--ui-sombra-alta); }
+/* O clone que segue o ponteiro mora no <body> (`fallbackOnBody`), fora da
+   `.lista-blocos`: sem regra própria ele saía cru, com as ações à mostra. */
+li.sortable-fallback {
+  display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 6px;
+  align-items: center; padding: 0 6px; list-style: none;
+  color: var(--ui-texto); background: var(--ui-painel);
+  border: 1px solid var(--ui-acento); border-radius: var(--ui-raio);
+  box-shadow: var(--ui-sombra-alta); font-size: 12.5px;
+}
+li.sortable-fallback .ord { color: var(--ui-acento); font-size: 10px; font-weight: 700; text-align: right; }
+li.sortable-fallback .rot { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+li.sortable-fallback .rot span { color: var(--ui-suave); }
+li.sortable-fallback .acoes, li.sortable-fallback .marca { display: none; }
+/* Realce do bloco selecionado: CONTORNO de acento com o NÚMERO aceso, sem
+   fundo. Nada de `box-shadow: inset` — o inset herda a curva do canto e a
+   barra sai torta (era o defeito do desenho anterior). */
+.lista-blocos li[data-id][aria-selected="true"] {
+  background: transparent;
+  border-color: var(--ui-acento);
+  box-shadow: var(--ui-sombra);
+}
+.lista-blocos li[data-id][aria-selected="true"] .ord {
+  color: var(--ui-acento); font-weight: 700;
+}
+.lista-blocos .ord { color: var(--ui-suave); font-size: 10px; text-align: right;
+                     font-variant-numeric: tabular-nums; }
+.lista-blocos .rot { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lista-blocos .rot b { font-weight: 700; }
+.lista-blocos .rot span { color: var(--ui-suave); }
+/* As ações da linha NÃO podem capturar o clique enquanto estão invisíveis:
+   com `opacity: 0` o botão continua clicável, e um clique no meio da linha
+   caía no `⎘`/`✕` — movia, duplicava ou apagava o bloco em vez de selecioná-lo.
+   Ficam sobrepostas à direita (posição absoluta) para não roubar largura do
+   rótulo, e só aparecem com o ponteiro em cima da linha. */
+/* `background: inherit` faz a faixa das ações cobrir a marca da linha sem
+   repetir a cor de cada estado (repouso, hover, selecionado). */
+.lista-blocos .acoes {
+  position: absolute; right: 3px; top: 50%; transform: translateY(-50%);
+  display: flex; gap: 2px; padding-left: 8px;
+  visibility: hidden; pointer-events: none;
+  background: inherit;
+}
+/* ATENÇÃO: a faixa das ações cresce para a ESQUERDA sobre a linha. Se ela
+   alcançar o MEIO da linha, o clique no meio da linha deixa de selecionar o
+   bloco e vira "duplicar/apagar" — foi o que quebrou os testes de arrasto,
+   rolagem e piscada. Com quatro botões de 20px ela ocupa os ~90px da direita
+   numa linha de 219px, e o meio fica livre. Um quinto botão exige conferir. */
+.lista-blocos .acoes button { width: 20px; min-width: 20px; padding: 0; font-size: 11px; }
+.lista-blocos li[data-id]:hover .acoes { visibility: visible; }
+/* Só os BOTÕES são alvo de clique. A faixa continua `pointer-events: none`, e o
+   `auto` volta em cada botão: sem isto a faixa (que cresce para a esquerda,
+   sobre a linha) engolia o clique do MEIO da linha — o teste de arrasto, o de
+   rolagem e o de piscada quebravam porque o clique virava "duplicar bloco". */
+.lista-blocos .acoes button {
+  pointer-events: auto;
+  min-height: 20px; height: 20px; line-height: 1.2;
+  background: var(--ui-painel); box-shadow: var(--ui-sombra);
+}
+
+/* Lista do fluxo agrupada por página (ui/listas.js). As páginas são do
+   paginador: o grupo diz onde cada bloco COMEÇA, e arrastar um bloco para o
+   grupo de outra página só muda a ordem dele no livro. */
+.pagina-grupo {
+  margin-bottom: 6px; padding: 2px 4px 4px;
+  border: 1px solid transparent; border-radius: calc(var(--ui-raio) + 3px);
+  transition: background .15s, border-color .15s;
+}
+/* A página do bloco selecionado. */
+.pagina-grupo.pagina-atual {
+  background: color-mix(in srgb, var(--ui-painel-2) 60%, transparent);
+  border-color: var(--ui-linha);
+}
+/* Onde o bloco arrastado vai cair. */
+.pagina-grupo.pagina-alvo { background: var(--ui-acento-fraco); border-color: var(--ui-acento); }
+.pagina-cabecalho {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  min-height: 0; padding: 5px 6px 6px;
+  color: var(--ui-texto); background: transparent; border: 0; box-shadow: none;
+  font-size: 11.5px; font-weight: 700; text-align: left;
+}
+.pagina-cabecalho:hover { color: var(--ui-acento); background: transparent; }
+.pagina-alvo .pagina-cabecalho { color: var(--ui-acento); }
+.pagina-grupo-pos-textual { border-left-color: color-mix(in srgb, var(--ui-acento) 35%, transparent); }
+.comandos-pos-textuais { list-style: none; padding: 9px; margin: 0 0 10px; border: 1px solid var(--ui-linha); border-radius: 7px; background: var(--ui-painel-2); }
+.comandos-pos-textuais > span { display: block; margin-bottom: 7px; font-size: 11px; font-weight: 700; color: var(--ui-texto); }
+.comandos-pos-textuais > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.comandos-pos-textuais button { border: 1px solid var(--ui-acento); border-radius: 5px; padding: 5px 7px; background: transparent; color: var(--ui-acento); cursor: pointer; }
+.comandos-pos-textuais button:hover { background: var(--ui-acento); color: #fff; }
+.pagina-cabecalho-pos-textual { cursor: default; }
+.pagina-cabecalho-pos-textual:hover { color: var(--ui-texto); }
+.pagina-titulo { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pagina-seta { color: var(--ui-suave); font-size: 15px; line-height: 1; }
+/* `min-height`: a página que perdeu o único bloco no arrasto ainda recebe a soltura. */
+.pagina-blocos { list-style: none; min-height: 6px; margin: 0; padding: 0 0 0 12px; }
+
+/* As CÉLULAS da prancha (ui/listas.js): a sublista indentada, com a mesma cara
+   das linhas de bloco. É por ela que se arrasta uma figura para dentro, para
+   fora e de uma prancha para outra. A linha vertical mostra que elas estão
+   DENTRO da prancha, e não no fluxo do livro. */
+/* A sublista ocupa a LARGURA TODA da linha (a linha do bloco é uma grade de três
+   colunas: número, rótulo e ações). Sem o `grid-column` ela cairia na terceira
+   coluna, ao lado do rótulo, e comeria a largura dele. */
+.prancha-filhos {
+  grid-column: 1 / -1;
+  list-style: none; min-height: 6px; margin: 2px 0 4px 6px; padding: 0 0 0 8px;
+  border-left: 2px solid var(--ui-linha);
+}
+.lista-blocos .linha-filha {
+  position: relative;
+  display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 6px;
+  align-items: center;
+  min-height: var(--ui-controle); padding: 0 6px;
+  border: 1px solid transparent; border-radius: var(--ui-raio);
+  cursor: grab; font-size: 12.5px; color: var(--ui-texto);
+  user-select: none;
+}
+.lista-blocos .linha-filha:hover { background: var(--ui-painel-2); }
+.lista-blocos .linha-filha:active { cursor: grabbing; }
+/* A célula escolhida no painel: contorno de acento, como o bloco selecionado. */
+.lista-blocos .linha-filha[aria-selected="true"] { border-color: var(--ui-acento); }
+.lista-blocos .linha-filha[aria-selected="true"] .ord { color: var(--ui-acento); font-weight: 700; }
+.lista-blocos .linha-filha.arrastando-fantasma { opacity: .35; background: var(--ui-acento-fraco); }
+.lista-blocos .linha-filha.arrastando { background: var(--ui-acento-fraco); border-color: var(--ui-acento); }
+.lista-blocos .linha-filha:hover .acoes { visibility: visible; }
+
+/* Caixinha das referências (na barra da esquerda). */
+.refs { margin-top: 14px; border-top: 1px solid var(--ui-linha); padding-top: 8px; }
+.refs[hidden] { display: none; }
+.refs .dica { margin-bottom: 6px; }
+.refs-opcao {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 12px; color: var(--ui-texto); cursor: pointer;
+}
+.refs-opcao input { margin: 0; }
+/* Marca de citada / não citada na linha da lista de blocos. */
+.lista-blocos .marca {
+  grid-column: 3; justify-self: end;
+  font-size: 10px; padding: 1px 6px; border-radius: 20px; white-space: nowrap;
+  background: var(--ui-painel-2); color: var(--ui-suave);
+}
+.lista-blocos .marca-citada { background: var(--ui-acento-fraco); color: var(--ui-acento); }
+
+/* Inspector: campos do bloco selecionado. */
+/* --- seções dobráveis do inspetor ----------------------------------------
+   Conteúdo / Aparência / Crédito / Referência, montadas por `ui/grupos.js`.
+   O bloco de um campo só sai plano: uma seção com cabeçalho para um campo é
+   ruído, e é o caso da Seção e do Parágrafo. */
+#inspetor .grupo-campos {
+  margin: 0 0 5px;
+  background: var(--ui-painel-2);
+  border: 1px solid var(--ui-linha);
+  border-radius: var(--ui-raio);
+}
+#inspetor .grupo-campos > summary {
+  padding: 5px 8px; cursor: pointer; list-style: none;
+  font-size: var(--ui-fonte-rotulo); text-transform: uppercase;
+  letter-spacing: .07em; font-weight: 700; color: var(--ui-suave);
+}
+#inspetor .grupo-campos > summary::-webkit-details-marker { display: none; }
+#inspetor .grupo-campos > summary::before {
+  content: '▸ '; color: var(--ui-acento);
+}
+#inspetor .grupo-campos[open] > summary::before { content: '▾ '; }
+#inspetor .grupo-campos > summary:hover { color: var(--ui-acento); }
+#inspetor .grupo-corpo { padding: 8px 8px 0; }
+#inspetor .grupo-corpo > .campo:last-child { margin-bottom: calc(var(--ui-ritmo) * 1.25); }
+#inspetor .unip-orientador-campos {
+  margin: 0 0 10px;
+  padding: 8px;
+  border: 1px solid var(--ui-linha);
+  border-radius: var(--ui-raio);
+  background: var(--ui-painel);
+}
+#inspetor .unip-orientador-campos h4 {
+  margin: 0 0 8px;
+  color: var(--ui-texto);
+  font-size: var(--ui-fonte-rotulo);
+}
+#inspetor .unip-orientador-campos .campo { margin-bottom: 8px; }
+#inspetor .unip-orientador-campos .campo:last-child { margin-bottom: 0; }
+#inspetor .unip-incluir-coorientador { margin: 4px 0 10px; }
+#inspetor .unip-opcoes-grade {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 2px 0 10px;
+}
+#inspetor .unip-opcoes-grade .rotulo-checkbox { display: flex; align-items: flex-start; gap: 7px; }
+#inspetor .unip-opcoes-grade .rotulo-checkbox input { flex: 0 0 auto; margin: 2px 0 0; }
+#inspetor .unip-acoes-pos-textuais { display: flex; flex-wrap: wrap; gap: 8px; }
+#inspetor .unip-acoes-pos-textuais button { border: 1px solid var(--ui-acento); border-radius: 6px; padding: 6px 9px; color: var(--ui-acento); background: transparent; cursor: pointer; }
+#inspetor .unip-acoes-pos-textuais button:hover { color: #fff; background: var(--ui-acento); }
+
+/* --- modelos da prancha (a "página mockup" do inspetor) -------------------
+   Cada botão desenha a PRÓPRIA grade do modelo: as proporções vêm dos spans,
+   então o desenho não pode divergir do que a folha e o .tex fazem. */
+#inspetor .modelos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+#inspetor .modelo {
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 4px; cursor: pointer; text-align: left; min-width: 0;
+}
+#inspetor .modelo[aria-pressed="true"] {
+  border-color: var(--ui-acento);
+  background: color-mix(in srgb, var(--ui-acento) 15%, transparent);
+}
+#inspetor .modelo-nome { font-size: 9.5px; line-height: 1.2; color: var(--ui-suave); }
+#inspetor .modelo[aria-pressed="true"] .modelo-nome { color: var(--ui-texto); }
+.modelo-desenho {
+  display: flex; gap: 2px; height: 26px; padding: 2px;
+  border-radius: 2px; color: var(--ui-texto);
+  background: color-mix(in srgb, var(--ui-texto) 8%, transparent);
+}
+.modelo-desenho.md-grade, .modelo-desenho.md-livre { flex-direction: column; }
+.modelo-desenho .md-grupo { display: flex; gap: 2px; flex: 1; min-width: 0; min-height: 0; }
+.modelo-desenho.md-colunas .md-grupo,
+.modelo-desenho.md-dobra .md-grupo { flex-direction: column; }
+.modelo-desenho .md-celula {
+  flex: 1; min-height: 0; min-width: 0;
+  background: currentColor; opacity: .38; border-radius: 1px;
+}
+/* A dobra: a linha tracejada entre as duas páginas do par. */
+.modelo-desenho.md-dobra .md-grupo:not(:last-child) {
+  border-right: 1px dashed currentColor; padding-right: 2px;
+}
+
+#inspetor .campo { margin-bottom: calc(var(--ui-ritmo) * 1.25); }
+#inspetor .campo > label {
+  display: block; font-size: var(--ui-fonte-rotulo); text-transform: uppercase;
+  letter-spacing: .07em; font-weight: 700; color: var(--ui-suave); margin-bottom: 3px;
+}
+#inspetor .campo > label.campo-opcao {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 12px; text-transform: none; letter-spacing: normal; font-weight: 400;
+  color: var(--ui-texto); cursor: pointer;
+}
+#inspetor .campo-opcao input { margin: 0; accent-color: var(--ui-acento); }
+#inspetor label:is(.campo-opcao, .rotulo-checkbox) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  color: var(--ui-texto);
+  cursor: pointer;
+}
+#inspetor label:is(.campo-opcao, .rotulo-checkbox) > input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 20px;
+  margin: 0;
+  border: 1px solid var(--ui-linha-forte);
+  border-radius: 999px;
+  background: var(--ui-linha);
+  cursor: pointer;
+  transition: background-color .18s ease, border-color .18s ease;
+}
+#inspetor label:is(.campo-opcao, .rotulo-checkbox) > input[type="checkbox"]::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--ui-painel);
+  box-shadow: 0 1px 2px #0003;
+  transition: transform .18s ease;
+}
+#inspetor label:is(.campo-opcao, .rotulo-checkbox) > input[type="checkbox"]:checked {
+  border-color: var(--ui-acento);
+  background: var(--ui-acento);
+}
+#inspetor label:is(.campo-opcao, .rotulo-checkbox) > input[type="checkbox"]:checked::before {
+  transform: translateX(16px);
+}
+#inspetor label:is(.campo-opcao, .rotulo-checkbox) > input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--ui-acento);
+  outline-offset: 2px;
+}
+#inspetor label:is(.campo-opcao, .rotulo-checkbox) > input[type="checkbox"]:disabled {
+  cursor: not-allowed;
+  opacity: .5;
+}
+#inspetor .unip-opcoes-grade .rotulo-checkbox { align-items: center; }
+#inspetor .colunas { display: flex; gap: 4px; }
+#inspetor .colunas button { flex: 1; font-size: 12px; }
+#inspetor .vazio { margin: 0 0 var(--ui-ritmo); color: var(--ui-texto); font-size: 12.5px; }
+#inspetor .ajuda { font-size: 11.5px; color: var(--ui-suave); line-height: 1.45; }
+
+/* ----- painel direito recolhido (o trilho) -------------------------------
+   `data-painel="recolhido"` no <html> é o único interruptor. O trilho fica
+   DENTRO do painel: assim o `#inspetor` continua no mesmo lugar do DOM e o
+   app.js não precisa saber que existe um trilho.
+
+   Ele não é uma coluna de botões soltos: tem o abrir no topo, a marca do bloco
+   selecionado e o nome do bloco na vertical. Sem isso o painel fechado não diz
+   o que está selecionado. */
+.trilho { display: none; }
+.recolher-painel {
+  display: flex; align-items: center; justify-content: center;
+  flex: 0 0 22px; min-height: 22px; height: 22px; width: 22px; padding: 0;
+  font-size: 12px; line-height: 0; border-radius: 50%;
+  color: var(--ui-suave); background: transparent; border-color: var(--ui-linha-forte);
+}
+.recolher-painel svg { display: block; flex: none; }
+.recolher-painel:hover { color: var(--ui-acento); border-color: var(--ui-acento); }
+
+:root[data-painel="recolhido"] { --ui-painel-dir: 48px; }
+:root[data-painel="recolhido"] .painel-dir { padding: 0; }
+:root[data-painel="recolhido"] .painel-dir > h2,
+:root[data-painel="recolhido"] .painel-dir #inspetor { display: none; }
+:root[data-painel="recolhido"] .painel-dir .trilho {
+  display: flex; flex-direction: column; align-items: center;
+  width: 100%; height: 100%;
+  background: var(--ui-painel-2);
+}
+.trilho .abrir-painel {
+  width: 100%; height: 38px; min-height: 38px; padding: 0;
+  font-size: 15px; font-weight: 700; color: var(--ui-acento);
+  background: transparent; border: 0; border-bottom: 1px solid var(--ui-linha);
+  border-radius: 0;
+}
+.trilho .abrir-painel:hover { background: var(--ui-acento-fraco); }
+.trilho .marca-bloco {
+  display: flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; margin: 10px 0 8px;
+  background: var(--ui-acento-fraco); color: var(--ui-acento);
+  border: 1px solid var(--ui-acento); border-radius: var(--ui-raio);
+  font-size: 12px; font-weight: 700;
+}
+.trilho .marca-bloco:empty { visibility: hidden; }
+.trilho .rotulo-vertical {
+  writing-mode: vertical-rl; text-orientation: mixed; white-space: nowrap;
+  font-size: 11px; letter-spacing: .04em; color: var(--ui-suave);
+  max-height: calc(100% - 120px); overflow: hidden;
+}
+/* O rótulo não pode encostar no botão que abre o painel. No painel DIREITO quem
+   separa é a marca do bloco (10px acima dela); no ESQUERDO não há marca, e o
+   texto vertical ficava colado no filete do botão — 0px medidos. A folga é a
+   mesma dos dois lados de propósito: os dois trilhos são o mesmo componente. */
+.trilho .abrir-painel + .rotulo-vertical { margin-top: 10px; }
+
+/* O painel esquerdo usa o mesmo trilho, com estado independente do direito. */
+.painel-esq-topo {
+  display: flex;
+  align-items: center;
+  margin: calc(var(--ui-ritmo) * -2) calc(var(--ui-ritmo) * -1.5) var(--ui-ritmo);
+  background: var(--ui-painel);
+  border-bottom: 1px solid var(--ui-linha);
+}
+.recolher-painel-esq { margin: 0 8px 0 0; }
+.recolher-painel-esq {
+  width: 22px; min-width: 22px; height: 22px; min-height: 22px;
+  padding: 0;
+}
+.painel-esq-topo .painel-tabs {
+  flex: 1; min-width: 0; margin: 0; padding: 0 8px; border-bottom: 0;
+}
+.painel-esq-topo .painel-tab { white-space: nowrap; }
+:root[data-painel-esq="recolhido"] { --ui-painel-esq: 48px; }
+:root[data-painel-esq="recolhido"] .painel-esq { padding: 0; }
+:root[data-painel-esq="recolhido"] .painel-esq > :not(.trilho-esq) { display: none !important; }
+:root[data-painel-esq="recolhido"] .painel-esq .trilho-esq {
+  display: flex; flex-direction: column; align-items: center;
+  width: 100%; height: 100%;
+  background: var(--ui-painel-2);
+}
+
+/* ----- área do papel ----------------------------------------------------- */
+.area {
+  overflow: auto; scrollbar-gutter: stable; padding: 26px 26px 34px;
+  display: flex; justify-content: safe center; align-items: flex-start;
+  background: var(--ui-fundo);
+}
+.painel, .area { scrollbar-width: thin; scrollbar-color: var(--ui-linha-forte) transparent; }
+/* A lupa: --zoom é um número puro; `transform` escala sem mexer no layout
+   interno do papel, então as medidas que o paginador lê (offsetHeight) são as
+   mesmas que o navegador usa para desenhar. */
+.lupa {
+  flex: 0 0 auto;
+  width: calc(var(--papel-w) * var(--zoom));
+  height: calc(var(--altura-livro) * var(--zoom));
+}
+.paginas {
+  width: var(--papel-w);
+  transform: scale(var(--zoom));
+  transform-origin: 0 0;
+}
+
+/* Uma abertura por linha: 1–2, 3–4, sem folha vazia na primeira abertura. */
+@media screen {
+  :root[data-revista="sim"] .lupa {
+    width: calc(var(--largura-spread) * var(--zoom));
+    height: calc(var(--altura-revista) * var(--zoom));
+  }
+  :root[data-revista="sim"] .paginas {
+    display: grid;
+    width: var(--largura-spread);
+    grid-template-columns: var(--papel-w) var(--papel-w);
+    grid-auto-rows: var(--papel-h);
+    column-gap: var(--spread-gap);
+    row-gap: var(--spread-row-gap);
+  }
+  :root[data-revista="sim"] .paginas .papel { margin-bottom: 0; }
+}
+
+/* Inserção no fluxo: camada fixa fora do papel, sem ocupar espaço na página. */
+.inserter-guia {
+  position: fixed;
+  z-index: 850;
+  height: 0;
+  border-top: 1px solid var(--ui-acento);
+  pointer-events: none;
+}
+.inserter-guia[hidden], .inserter-menu[hidden] { display: none; }
+.inserter-guia button {
+  position: absolute;
+  left: 50%; top: 0;
+  transform: translate(-50%, -50%);
+  width: 25px; height: 25px; min-height: 25px; padding: 0;
+  border: 1px solid var(--ui-acento); border-radius: 50%;
+  background: var(--ui-painel); color: var(--ui-acento);
+  font-size: 0;
+  box-shadow: var(--ui-sombra);
+  pointer-events: auto;
+}
+.inserter-guia button::before,
+.inserter-guia button::after {
+  content: '';
+  position: absolute;
+  left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  background: currentColor;
+  border-radius: 1px;
+}
+.inserter-guia button::before { width: 11px; height: 2px; }
+.inserter-guia button::after  { width: 2px; height: 11px; }
+.inserter-guia button:focus-visible, .inserter-menu button:focus-visible {
+  outline: 2px solid var(--ui-acento);
+  outline-offset: 2px;
+}
+.inserter-menu {
+  position: fixed;
+  z-index: 851;
+  width: 190px;
+  padding: 5px;
+  border: 1px solid var(--ui-linha);
+  border-radius: var(--ui-raio);
+  background: var(--ui-painel);
+  box-shadow: var(--ui-sombra-alta);
+}
+.inserter-menu button {
+  display: block;
+  width: 100%;
+  min-height: 31px;
+  padding: 4px 9px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+.inserter-menu button[hidden] { display: none; }
+/* A sombra é da bancada, não do livro: por isso mora aqui e não no
+   artbook.css. Sem ela a folha branca encosta no fundo e some. */
+.paginas .papel { box-shadow: var(--ui-sombra-papel); }
+
+/* Folhas decorativas do leque ficam fora do fluxo e da impressão. */
+.pretextuais-leque { display: none; }
+@media screen {
+  :root[data-pretextuais-empilhados] .paginas > .papel.pretextual-empilhada-oculta {
+    display: none !important;
+  }
+  :root[data-pretextuais-empilhados] .papel-pretextual-capa[data-pilha-quantidade] {
+    overflow: visible;
+    isolation: isolate;
+    box-shadow: none;
+  }
+  :root[data-pretextuais-empilhados] .pretextuais-leque {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+  .pretextuais-leque > span {
+    position: absolute;
+    inset: 0;
+    background: #fff;
+    border: 1px solid #d8d4cc;
+    border-radius: 2px;
+    transform-origin: 50% 100%;
+    transform: rotate(var(--leque-angulo));
+    box-shadow: 0 2px 5px #00000018, 0 6px 14px #00000012;
+  }
+  :root[data-pretextuais-empilhados] .papel-pretextual-capa[data-pilha-quantidade] > .pagina-pretextual {
+    z-index: 1;
+    background: #fff;
+    overflow: hidden;
+    box-shadow: var(--ui-sombra-papel);
+  }
+  :root[data-pretextuais-empilhados] .papel-pretextual-capa[data-pilha-quantidade] > .folio {
+    z-index: 2;
+  }
+  :root[data-pretextuais-empilhados] .papel-pretextual-capa[data-pilha-quantidade]::after {
+    content: attr(data-pilha-rotulo);
+    position: absolute;
+    right: 6mm;
+    bottom: 6mm;
+    z-index: 3;
+    padding: 2mm 3mm;
+    border: 1px solid #ded7ca;
+    border-radius: 999px;
+    background: #fcfbf8;
+    color: #514b42;
+    font: 10px/1.3 'TeX Gyre Heros', Helvetica, Arial, sans-serif;
+    text-align: center;
+    box-shadow: 0 2px 6px #00000018;
+  }
+}
+
+/* Realce do bloco sob o cursor / selecionado — outline não ocupa espaço. */
+.paginas .bloco { position: relative; }
+.paginas .bloco:hover { outline: 1px dashed color-mix(in srgb, var(--ui-acento) 55%, transparent); }
+.paginas .bloco[data-sel="1"] { outline: 2px solid color-mix(in srgb, var(--ui-acento) 85%, transparent); }
+.paginas .bloco[data-sel="1"]::after {
+  content: attr(data-nome);
+  position: absolute; top: -1.15em; right: 0;
+  font-size: 7pt; line-height: 1.3; letter-spacing: .02em;
+  background: var(--ui-acento); color: #fff;
+  padding: 0 4px; border-radius: 2pt;
+  white-space: nowrap; pointer-events: none;
+}
+
+/* ----- edição na folha ----------------------------------------------------
+   O trecho editável não muda de geometria ao receber o foco (nada de padding ou
+   borda): só um fundo leve e o cursor mostarda. Qualquer coisa que ocupasse
+   espaço mudaria a altura medida pelo paginador e a linha andaria. */
+.paginas [data-campo] { cursor: text; }
+.paginas [data-campo]:hover { background: color-mix(in srgb, var(--ui-acento) 8%, transparent); }
+.paginas [data-campo]:focus {
+  outline: none;
+  background: color-mix(in srgb, var(--ui-acento) 13%, transparent);
+  caret-color: var(--ui-acento);
+}
+/* Com o cursor dentro, o contorno e a etiqueta do bloco atrapalham a leitura. */
+.paginas .bloco:focus-within { outline: none !important; }
+.paginas .bloco:focus-within::after { display: none !important; }
+
+/* ----- barra de formato na seleção ----------------------------------------
+   Flutua sobre a seleção, fora do papel. `position: fixed` porque a posição vem
+   do retângulo do trecho selecionado, que já inclui o zoom do papel. */
+.fmt-barra {
+  position: fixed; z-index: 70;
+  display: flex; align-items: center; gap: 2px;
+  padding: 3px 4px;
+  background: #2f2c28;
+  border-radius: 4px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .3);
+}
+.fmt-barra[hidden] { display: none; }
+.fmt-barra button {
+  min-width: 26px; padding: 3px 6px;
+  background: transparent; border: 0; border-radius: 3px;
+  color: #f3efe8; font-size: 13px; line-height: 1.1; cursor: pointer;
+}
+.fmt-barra button:hover { background: rgba(255, 255, 255, .14); }
+/* Botão aceso = o trecho selecionado já está assim (clicar desfaz). */
+.fmt-barra button[aria-pressed="true"] {
+  background: var(--ui-acento); color: #fff; font-weight: 700;
+}
+.fmt-barra .fmt-sep {
+  width: 1px; height: 18px; margin: 0 3px;
+  background: rgba(255, 255, 255, .25);
+}
+
+/* ----- editor de equação (MathLive) ---------------------------------------
+   Painel flutuante. Fica FORA do papel de propósito: o `<math-field>` é um
+   componente interativo, e a folha precisa continuar sendo HTML medível e
+   redesenhável. A posição vem do retângulo da equação clicada. */
+.mat-painel {
+  position: fixed; z-index: 60; width: 430px;
+  background: var(--ui-painel);
+  border: 1px solid var(--ui-acento); border-radius: 4px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .28);
+  padding: 8px;
+}
+.mat-painel[hidden] { display: none; }
+.mat-topo { display: flex; align-items: center; gap: 5px; margin-bottom: 6px; }
+.mat-topo .mat-rotulo {
+  flex: 1 1 auto; font-size: 11px; text-transform: uppercase;
+  letter-spacing: .05em; color: var(--ui-suave);
+}
+.mat-topo button { font-size: 11px; padding: 2px 7px; }
+.mat-campo {
+  display: block; width: 100%; min-height: 70px;
+  font-size: 1.4rem;
+  background: #fff; border: 1px solid var(--ui-linha); border-radius: 3px;
+  padding: 4px 6px;
+}
+.mat-dica { font-size: 11px; color: var(--ui-suave); line-height: 1.4; margin-top: 6px; }
+.mat-dica code { background: #efece6; padding: 0 3px; border-radius: 2px; }
+
+/* ----- figura da equação (Plotly) -----------------------------------------
+   O MESMO controle (`ui/figura-controles.mjs`) serve o painel direito e o
+   painel flutuante da equação. Por isso as regras são genéricas — presas a
+   `.figura-campo`, não ao `#inspetor` —, senão os dois divergiriam. */
+.figura-campo { display: grid; gap: 5px; }
+.figura-campo .campo-rotulo {
+  font-size: var(--ui-fonte-rotulo); text-transform: uppercase;
+  letter-spacing: .07em; font-weight: 700; color: var(--ui-suave);
+}
+.figura-campo select { width: 100%; }
+.figura-campo .figura-acoes { display: flex; flex-wrap: wrap; gap: 5px; }
+.figura-campo .figura-acoes button { flex: 1 1 auto; }
+/* O tipo guardado deixou de servir (a equação mudou): é aviso, não erro. */
+.figura-campo .ajuda-aviso { color: var(--ui-acento); }
+
+/* As configurações da figura (grade, legenda, 1:1, paleta, janela/domínio).
+   Fechadas por padrão: são até nove controles, e o painel precisa continuar
+   curto para quem só quer gerar a figura. */
+.figura-config {
+  margin-top: 4px;
+  border: 1px solid var(--ui-linha);
+  border-radius: var(--ui-raio);
+  background: var(--ui-painel-2);
+}
+.figura-config > summary {
+  padding: 6px 8px; cursor: pointer;
+  font-size: var(--ui-fonte-rotulo); text-transform: uppercase;
+  letter-spacing: .07em; font-weight: 700; color: var(--ui-suave);
+}
+.figura-config > summary:hover { color: var(--ui-acento); }
+.figura-config[open] > summary { border-bottom: 1px solid var(--ui-linha); }
+.figura-config-corpo { display: grid; gap: 6px; padding: 8px; }
+/* Caixinha e rótulo na mesma linha: são opções de ligar/desligar, e uma por
+   linha faria a lista parecer três vezes maior do que é. */
+.figura-opcao {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 12px; color: var(--ui-texto); cursor: pointer;
+}
+.figura-opcao input { margin: 0; accent-color: var(--ui-acento); }
+.figura-opcao-linha { display: grid; gap: 3px; }
+.figura-opcao-linha .campo-rotulo {
+  font-size: var(--ui-fonte-rotulo); text-transform: uppercase;
+  letter-spacing: .07em; font-weight: 700; color: var(--ui-suave);
+}
+.figura-opcao-linha select,
+.figura-opcao-linha input { width: 100%; }
+/* A barra (`range`) e o número na MESMA linha: o valor é a legenda do controle,
+   e uma linha só para ele desperdiçaria a altura do painel. O rótulo continua
+   ocupando a linha inteira, como nos outros campos. */
+.figura-opcao-faixa {
+  grid-template-columns: 1fr auto; align-items: center; column-gap: 8px;
+}
+.figura-opcao-faixa .campo-rotulo { grid-column: 1 / -1; }
+.figura-opcao-faixa input[type="range"] { accent-color: var(--ui-acento); }
+.figura-opcao-valor {
+  font-variant-numeric: tabular-nums; font-size: 12px; color: var(--ui-texto);
+  min-width: 3.5em; text-align: right;
+}
+
+/* A caixa no painel flutuante fica entre a barra de botões e o campo. */
+.mat-figura {
+  margin-bottom: 6px; padding: 6px;
+  background: var(--ui-fundo);
+  border: 1px solid var(--ui-linha); border-radius: 3px;
+}
+.mat-figura[hidden] { display: none; }
+.mat-figura .ajuda { font-size: 11px; color: var(--ui-suave); line-height: 1.4; }
+
+/* Medidor do paginador: fora da tela, nunca visível.
+   Precisa do MESMO contexto tipográfico do papel (.papel em artbook.css),
+   senão a altura medida não é a altura desenhada. */
+#medidor {
+  position: absolute; left: -100000px; top: 0;
+  visibility: hidden; pointer-events: none;
+  font-family: 'TeX Gyre Heros', Helvetica, Arial, sans-serif;
+  font-size: var(--corpo);
+  line-height: var(--entrelinha);
+  color: var(--ink);
+  text-align: justify;
+  hyphens: auto;
+  -webkit-hyphens: auto;
+}
+
+/* Aviso de folha em branco. Ele mora DENTRO do papel — o app.js move o `#vazio`
+   para a mancha quando não há bloco nenhum, e o papel aparece assim mesmo. Não
+   faz parte do livro: usa a tipografia da bancada e some na impressão. */
+.vazio-folha {
+  max-width: 320px; margin: 56px 24px 0;
+  color: var(--ui-suave); font-size: 13px; line-height: 1.5;
+  text-align: left; hyphens: none;
+}
+.vazio-folha code { background: var(--ui-painel-2); padding: 0 3px; border-radius: 3px; }
+.vazio-folha[hidden] { display: none; }
+
+/* Controles estruturais na própria folha (ocultos na impressão). */
+.tabela-acoes {
+  position: absolute; right: 0; top: -21px; z-index: 5;
+  display: flex; gap: 5px;
+  opacity: 0; pointer-events: none;
+  font: 10px/1.2 'TeX Gyre Heros', sans-serif;
+}
+.tabela:hover .tabela-acoes, .tabela:focus-within .tabela-acoes {
+  opacity: 1; pointer-events: auto;
+}
+.tabela-acoes-grupo {
+  display: inline-flex; align-items: center; gap: 2px;
+  padding: 1px 3px; border: 1px solid #b8aa92; border-radius: 3px;
+  background: #fffaf0; color: #4b4030;
+}
+.tabela-acoes button {
+  width: 19px; height: 19px; padding: 0;
+  font: 700 12px/1 'TeX Gyre Heros', sans-serif;
+}
+.tabela-grade .tabela-celula-selecionada {
+  outline: 1px dashed var(--ui-acento); outline-offset: -1px;
+  background: color-mix(in srgb, var(--ui-acento) 9%, transparent);
+}
+/* Célula escolhida dentro de uma prancha: o inspetor mostra os campos DELA. */
+.paginas .prancha-celula[data-celula-sel="1"] {
+  outline: 1px dashed var(--ui-acento); outline-offset: -1px;
+}
+
+.prancha-adicionar {
+  position: absolute; bottom: -10mm; left: 0; right: 0;
+  display: flex; justify-content: center; gap: 4px;
+  z-index: 4;
+}
+.prancha-adicionar button, .prancha-linha-acoes button, .prancha-remover,
+.prancha-remover-titulo,
+.prancha-opcoes summary {
+  font: 10px/1.2 'TeX Gyre Heros', sans-serif;
+  border: 1px solid #b8aa92; border-radius: 3px;
+  background: #fffaf0; color: #4b4030;
+  padding: 3px 5px; cursor: pointer;
+}
+.prancha-linha-acoes {
+  position: absolute; left: 0; top: -18px;
+  display: flex; gap: 2px; z-index: 4;
+}
+.prancha-linha-acoes button { width: 20px; height: 20px; padding: 0; }
+.prancha-remover { position: absolute; left: 0; top: -18px; z-index: 4; }
+/* Na primeira célula, o X vem depois das duas setas da linha. */
+.prancha-linha-acoes + .prancha-celula > .prancha-remover { left: 44px; }
+.prancha-remover-titulo { position: absolute; left: 0; top: -18px; z-index: 4; }
+.prancha-remover, .prancha-remover-titulo { min-width: 20px; min-height: 20px; }
+.prancha-opcoes { position: absolute; right: 0; top: 0; z-index: 5; }
+.prancha-linha-acoes, .prancha-remover, .prancha-opcoes, .prancha-remover-titulo {
+  opacity: 0; pointer-events: none;
+}
+.prancha-titulo:hover .prancha-remover-titulo,
+.prancha-titulo:focus-within .prancha-remover-titulo,
+.prancha-linha:hover .prancha-linha-acoes,
+.prancha-linha:hover .prancha-remover,
+.prancha-linha:hover .prancha-opcoes,
+.prancha-linha:focus-within .prancha-linha-acoes,
+.prancha-linha:focus-within .prancha-remover,
+.prancha-linha:focus-within .prancha-opcoes {
+  opacity: 1; pointer-events: auto;
+}
+.prancha-opcoes summary { list-style: none; width: max-content; margin-left: auto; }
+.prancha-opcoes summary::-webkit-details-marker { display: none; }
+.prancha-opcoes[open] {
+  width: 60mm; padding: 4px; border: 1px solid #b8aa92;
+  background: #fffaf0; color: #332e28; box-shadow: 0 3px 12px #0004;
+}
+.prancha-opcoes[open] label {
+  display: block; margin-top: 5px; font: 10px/1.3 'TeX Gyre Heros', sans-serif;
+}
+.prancha-opcoes input, .prancha-opcoes select {
+  display: block; width: 100%; font: 11px/1.3 'TeX Gyre Heros', sans-serif;
+  color: #332e28; background: #fff; border: 1px solid #b8aa92;
+}
+.prancha-opcoes input[hidden], #inspetor input[hidden] { display: none; }
+.prancha-opcoes button[data-prancha-act="escolher-imagem"] {
+  display: block; width: 100%; margin-top: 5px;
+  font: 11px/1.3 'TeX Gyre Heros', sans-serif;
+}
+.prancha-editor [data-campo]:hover,
+.prancha-editor [data-campo]:focus { outline: 1px dashed var(--mustard); outline-offset: 2px; }
+.prancha-editor [data-placeholder]:empty::before {
+  content: attr(data-placeholder); opacity: .65; pointer-events: none;
+}
+.prancha-editor .codigo-escuro:empty { min-height: 3lh; }
+.prancha-aviso {
+  position: absolute; left: var(--m-lat); right: var(--m-lat); bottom: 20mm;
+  z-index: 6; padding: 5px 7px;
+  background: #fff4d9; color: #6b3711; border: 1px solid #c68a1e;
+  font: 11px/1.3 'TeX Gyre Heros', sans-serif;
+}
+.papel-prancha-clara .prancha-imagem .sem-imagem {
+  color: var(--rulegray); border-color: var(--rulegray);
+}
+
+/* --- navegador flutuante de páginas --------------------------------------
+   Pílula vertical no canto inferior direito da área do papel, no estilo da
+   bolha de rolagem rápida de mensageria: o número grande da página atual
+   ocupa o topo, depois um par de chevrons redondos separados por uma linha
+   fina, e o input de salto aparece inline abaixo dos chevrons (sem
+   reposicionar nada). Fica ACIMA do papel (z-index alto) e some na impressão
+   — é da bancada, não do livro.
+
+   Empurra o `right` quando o painel direito está aberto; encosta na borda
+   quando ele some (`<html data-painel="fechado">`). */
+.nav-paginas {
+  position: fixed; right: calc(var(--ui-painel-dir) + 10px); bottom: 22px;
+  display: inline-flex; flex-direction: column; align-items: stretch; gap: 4px;
+  /* A pílula cresce com a QUANTIDADE DE DÍGITOS que o chip pode mostrar (o
+     total da paginação e o que o leitor está digitando, em `--nav-digitos`,
+     escrito pelo `navegador-paginas.mjs` a cada desenho). Com 1–2 dígitos ela
+     fica nos 52px de sempre; com 100+ páginas alarga em vez de cortar o
+     número. O piso de 52px é o que o rótulo do zoom ("125%") exige. */
+  width: max(52px, calc(26px + var(--nav-digitos, 2) * 11.5px));
+  padding: 8px 6px;
+  background: color-mix(in srgb, var(--ui-painel) 94%, transparent);
+  border: 1px solid var(--ui-linha);
+  border-radius: 22px;
+  box-shadow: var(--ui-sombra-alta);
+  color: var(--ui-texto);
+  z-index: 50;
+  backdrop-filter: blur(8px);
+  font-variant-numeric: tabular-nums;
+}
+:root[data-painel="fechado"] .nav-paginas { right: 16px; }
+
+.nav-paginas button {
+  background: transparent; border: 1px solid transparent;
+  color: var(--ui-texto);
+  font: inherit;
+}
+.nav-paginas button:hover:not(:disabled) {
+  background: var(--ui-acento-fraco); border-color: var(--ui-acento);
+  color: var(--ui-acento);
+}
+.nav-paginas button:disabled {
+  opacity: .25; cursor: default;
+  background: transparent; border-color: transparent;
+}
+
+/* Cartão do número atual: quadrado arredondado no topo da pílula. Dentro dele
+   mora o `<input>` editável (o número grande) + o "de X" pequeno. Em
+   repouso, o input parece um número estático; ao focar, aparece o cursor. */
+.nav-paginas-num {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  height: 52px; padding: 0 4px;
+  border-radius: 14px;
+  background: var(--ui-painel-2);
+  border: 1px solid var(--ui-linha);
+}
+.nav-paginas-num:focus-within {
+  background: var(--ui-acento-fraco);
+  border-color: var(--ui-acento);
+}
+/* O `input[type=number]` genérico deste arquivo (topo, "input[type=text],
+   input[type=number], textarea…") é mais específico do que uma classe sozinha
+   — 0,1,1 contra 0,1,0 — e por isso o número grande nunca aparecia: o campo
+   saía com a fonte herdada (13px), a borda e o `padding` do formulário, e o
+   número já era cortado a partir do SEGUNDO dígito. O seletor com o `input`
+   empata em especificidade com o genérico e vence por vir depois. */
+input.nav-paginas-atual {
+  /* Apaga a aparência de input: sem borda, sem fundo, sem spinner. É só o
+     número grande. */
+  -moz-appearance: textfield;
+  width: 100%; padding: 0; border: 0; border-radius: 0;
+  font: 700 20px/1 'TeX Gyre Heros', Helvetica, Arial, sans-serif;
+  letter-spacing: -.01em;
+  color: var(--ui-texto);
+  text-align: center;
+  background: transparent;
+}
+input.nav-paginas-atual::-webkit-outer-spin-button,
+input.nav-paginas-atual::-webkit-inner-spin-button {
+  -webkit-appearance: none; margin: 0;
+}
+input.nav-paginas-atual:focus { outline: none; }
+input.nav-paginas-atual:disabled { color: var(--ui-suave); }
+.nav-paginas-total {
+  margin-top: 2px;
+  font-size: 9.5px;
+  color: var(--ui-suave);
+  letter-spacing: .04em;
+  text-transform: lowercase;
+}
+
+/* Separador entre o cartão e os chevrons — discreto, como na captura. */
+.nav-paginas-sep {
+  height: 1px; margin: 2px 8px;
+  background: var(--ui-linha);
+  border: 0;
+}
+
+/* Chevrons: quadrados compactos, alinhados à largura do cartão. Os botões
+   ficam `width: 100%` (flex-stretch no pai) — não há espaço lateral sobrando,
+   e o `border-radius` é pequeno para combinar com o cartão do topo. */
+.nav-paginas-btn {
+  height: 26px; padding: 0;
+  border-radius: 6px;
+  font-size: 13px; line-height: 1;
+  color: var(--ui-texto);
+}
+.nav-paginas-btn:hover:not(:disabled) {
+  background: var(--ui-acento-fraco); border-color: var(--ui-acento);
+  color: var(--ui-acento);
+}
+
+.nav-paginas-zoom {
+  display: flex; flex-direction: column; gap: 4px;
+}
+.nav-paginas-zoom[hidden] { display: none; }
+.nav-paginas-zoom .nav-paginas-btn { font-size: 18px; }
+.nav-paginas-zoom #zoom-val {
+  font-size: 10.5px; line-height: 20px;
+  text-align: center; color: var(--ui-suave);
+}
+
+/* --- Painel esquerdo: abas (Frente 3 do checklist) --------------------
+   Duas abas no topo do painel: "≡ estrutura" (lista) e "+ inserir" (paleta).
+   Os conteúdos já existem no DOM (#paleta, #lista-blocos); a aba só troca o
+   `hidden` entre eles. Fica da bancada, some na impressão. */
+.painel-tabs {
+  display: flex;
+  gap: 0;
+  margin: calc(var(--ui-ritmo) * -2) calc(var(--ui-ritmo) * -1.5)
+          var(--ui-ritmo);
+  padding: 0 calc(var(--ui-ritmo) * 1.5);
+  border-bottom: 1px solid var(--ui-linha);
+  background: var(--ui-painel);
+}
+.painel-tab {
+  flex: 1 1 0;
+  min-height: 34px;
+  padding: 0 8px;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  font: var(--ui-fonte-rotulo) 'TeX Gyre Heros', sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .07em;
+  font-weight: 700;
+  color: var(--ui-suave);
+  cursor: pointer;
+}
+.painel-tab[hidden] { display: none !important; }
+.paleta-pretextuais {
+  width: 100%; margin: 0 0 8px; padding: 9px 10px; text-align: left;
+  border-color: var(--ui-acento); background: var(--ui-acento-fraco); font-weight: 700;
+}
+.painel-tab:hover {
+  background: var(--ui-acento-fraco);
+  color: var(--ui-acento);
+  border-color: var(--ui-acento);
+}
+.painel-tab[aria-selected="true"] {
+  color: var(--ui-acento);
+  border-bottom-color: var(--ui-acento);
+}
+
+/* Conteúdo das abas: o JS aplica `.hidden` (`display:none`) no que não
+   pertence à aba ativa. Mantém `display` original nos estados visíveis. */
+.painel-tab-conteudo[hidden] { display: none !important; }
+
+/* Gaveta de Referências ABNT (Frente 3.3). O `<details>` envelopa o
+   #painel-referencias que o app.js mantém. O sumário fica parecido com um
+   <h2> do painel, mas com o triângulo de disclosure ao lado. */
+.painel-gaveta-refs {
+  margin: calc(var(--ui-ritmo) * 2) 0;
+  border-top: 1px solid var(--ui-linha);
+}
+.painel-gaveta-refs > summary {
+  list-style: none;
+  cursor: pointer;
+  padding: var(--ui-ritmo) 0 5px;
+  font: var(--ui-fonte-rotulo) 'TeX Gyre Heros', sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .07em;
+  font-weight: 700;
+  color: var(--ui-suave);
+  border-bottom: 1px solid var(--ui-linha);
+}
+.painel-gaveta-refs > summary::-webkit-details-marker { display: none; }
+.painel-gaveta-refs > summary::before {
+  content: '▸';
+  display: inline-block;
+  margin-right: 6px;
+  transition: transform .15s ease;
+  color: var(--ui-acento);
+}
+.painel-gaveta-refs[open] > summary::before { transform: rotate(90deg); }
+.painel-gaveta-refs > summary:hover { color: var(--ui-acento); }
+.painel-gaveta-refs > #painel-referencias {
+  padding: var(--ui-ritmo) 0;
+}
+@media print {
+  body { display: block; overflow: visible; background: #fff; }
+  .barra, .painel, .erro-modulo, .vazio-folha { display: none !important; }
+  .app { display: block; }
+  .area { display: block; padding: 0; overflow: visible; }
+  .lupa { width: auto; height: auto; }
+  .paginas { transform: none; width: auto; }
+  #medidor { display: none; }
+  .paginas [data-campo] { background: none !important; }
+  .mat-painel { display: none !important; }
+  .fmt-barra { display: none !important; }
+  .trilho { display: none !important; }
+  /* a sombra é da bancada: no papel não existe */
+  .paginas .papel { box-shadow: none !important; }
+  .tabela-acoes, .prancha-adicionar, .prancha-linha-acoes, .prancha-remover, .prancha-opcoes,
+  .prancha-remover-titulo,
+  .prancha-aviso,
+  .prancha-modelo-aviso {
+    display: none !important;
+  }
+  .prancha-editor [data-placeholder]:empty::before { content: '' !important; }
+  .tabela-grade .tabela-celula-selecionada { outline: none; background: none; }
+  .paginas .prancha-celula[data-celula-sel="1"] { outline: none; }
+  .prancha-editor [data-campo] { outline: none !important; }
+  .modal, .aviso-rapido, .nav-paginas, .inserter-guia, .inserter-menu { display: none !important; }
+  /* Frente 3: abas do painel e gaveta de referências não vão pro papel. */
+  .painel-tabs, .painel-gaveta-refs { display: none !important; }
+}
+
+/* --- Projeto: chip da barra ----------------------------------------------
+   Nome do projeto + estado do arquivo. O ponto colorido é o estado. */
+.projeto-chip {
+  display: inline-flex; align-items: center; gap: 7px;
+  max-width: 280px;
+  padding: 0 8px 0 10px;
+}
+.projeto-chip-nome {
+  font-weight: 700;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.projeto-chip-revisao {
+  color: var(--ui-suave); font: 10px/1.2 ui-monospace, monospace;
+  white-space: nowrap;
+}
+.projeto-chip-revisao[hidden] { display: none; }
+.projeto-chip-estado {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 11px; color: var(--ui-suave); white-space: nowrap;
+}
+.projeto-chip-estado:empty { display: none; }
+.projeto-chip-estado::before {
+  content: ''; width: 7px; height: 7px; border-radius: 50%;
+  background: currentColor; flex: none;
+}
+.projeto-chip-estado[data-estado="sem-projeto"]::before { background: none; box-shadow: inset 0 0 0 1.5px currentColor; }
+.projeto-chip-estado[data-estado="salvo"]    { color: var(--ui-ok); }
+.projeto-chip-estado[data-estado="pendente"],
+.projeto-chip-estado[data-estado="salvando"] { color: var(--ui-acento); }
+.projeto-chip-estado[data-estado="salvando"]::before { animation: pulsar 0.9s ease-in-out infinite alternate; }
+.projeto-chip-estado[data-estado="erro"],
+.projeto-chip-estado[data-estado="conflito"],
+.projeto-chip-estado[data-estado="offline"]  { color: var(--ui-erro); font-weight: 700; }
+.projeto-chip-seta { color: var(--ui-suave); font-size: 10px; }
+@keyframes pulsar { from { opacity: 1; } to { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) {
+  .projeto-chip-estado[data-estado="salvando"]::before { animation: none; }
+}
+
+/* --- Janelas (modais) ------------------------------------------------------ */
+.modal {
+  position: fixed; inset: 0;
+  background: #0000007a;
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px;
+  z-index: 1000;
+}
+.modal[hidden] { display: none; }
+
+.modal-conteudo {
+  background: var(--ui-painel);
+  color: var(--ui-texto);
+  border: 1px solid var(--ui-linha);
+  border-radius: calc(var(--ui-raio) + 3px);
+  padding: 20px;
+  width: min(460px, 100%);
+  max-height: calc(100vh - 32px);
+  box-sizing: border-box;
+  display: flex; flex-direction: column;
+  box-shadow: var(--ui-sombra-alta);
+}
+.modal-grande { width: min(760px, 100%); }
+
+.modal-conteudo h2 {
+  margin: 0 0 6px; font-size: 16px; font-weight: 700;
+  text-transform: none; letter-spacing: 0;
+}
+.modal-conteudo p { margin: 0 0 12px; line-height: 1.5; color: var(--ui-suave); }
+.modal-conteudo label { display: block; margin: 6px 0 4px; font-size: 11px; font-weight: 700; color: var(--ui-suave); }
+.modal-conteudo input[type="text"],
+.modal-conteudo input[type="search"] {
+  width: 100%; box-sizing: border-box;
+  height: 32px; padding: 0 10px;
+  border: 1px solid var(--ui-linha-forte); border-radius: var(--ui-raio);
+  background: var(--ui-painel); color: var(--ui-texto);
+  font: inherit; font-size: 14px;
+}
+.modal-conteudo input:focus-visible { outline: 2px solid var(--ui-acento); outline-offset: 1px; border-color: var(--ui-acento); }
+
+.modal-topo { display: flex; align-items: flex-start; gap: 12px; }
+.modal-topo > div { flex: 1; min-width: 0; }
+.modal-sub { font-size: 11px; margin-bottom: 14px !important; }
+.modal-sub code {
+  font-size: 11px; background: var(--ui-painel-2); padding: 1px 5px; border-radius: 3px;
+  overflow-wrap: anywhere;
+}
+.modal-x { border: 0; background: none; min-width: 28px; font-size: 14px; color: var(--ui-suave); }
+.modal-aviso {
+  color: var(--ui-erro) !important; background: color-mix(in srgb, var(--ui-erro) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ui-erro) 35%, transparent);
+  border-radius: var(--ui-raio); padding: 8px 10px;
+}
+.modal-dica { font-size: 11px; margin: 12px 0 0 !important; }
+
+.modal-botoes { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.modal-botoes button { height: 30px; padding: 0 14px; }
+button.perigo { color: var(--ui-erro); border-color: color-mix(in srgb, var(--ui-erro) 45%, transparent); }
+button.perigo:hover:not(:disabled) { background: var(--ui-erro); border-color: var(--ui-erro); color: #fff; }
+.modal-botoes button.perigo:focus-visible,
+.modal-botoes button.principal:focus-visible { outline: 2px solid var(--ui-texto); outline-offset: 2px; }
+
+/* --- Janela de projetos ---------------------------------------------------- */
+.projetos-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.projetos-acoes .espaco { flex: 1 1 auto; }
+.projetos-acoes input[type="search"] { width: 170px; height: var(--ui-controle); font-size: 13px; }
+.segmentado { display: inline-flex; }
+.segmentado .filtro-botao { border-radius: 0; }
+.segmentado .filtro-botao:first-child { border-radius: var(--ui-raio) 0 0 var(--ui-raio); }
+.segmentado .filtro-botao:last-child { border-radius: 0 var(--ui-raio) var(--ui-raio) 0; margin-left: -1px; }
+.filtro-botao.ativo { background: var(--ui-acento-fraco); border-color: var(--ui-acento); font-weight: 700; }
+
+.lista-projetos-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+  grid-auto-rows: min-content;
+  align-content: start;
+  min-height: 140px;
+  overflow-y: auto;
+  padding: 2px;
+}
+.card-projeto {
+  position: relative;
+  display: flex; flex-direction: column;
+  border: 1px solid var(--ui-linha); border-radius: calc(var(--ui-raio) + 1px);
+  background: var(--ui-painel-2);
+  transition: border-color .15s, box-shadow .15s;
+}
+.card-projeto:hover, .card-projeto:focus-within { border-color: var(--ui-acento); box-shadow: var(--ui-sombra); }
+.card-projeto.atual { border-color: var(--ui-acento); background: var(--ui-acento-fraco); }
+.card-projeto-abrir {
+  all: unset; box-sizing: border-box; cursor: pointer;
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 12px 12px 8px; min-height: 64px;
+}
+.card-projeto-abrir:focus-visible { outline: 2px solid var(--ui-acento); outline-offset: -2px; border-radius: inherit; }
+.card-projeto-nome {
+  font-size: 14px; font-weight: 700; color: var(--ui-texto);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 48px;
+}
+.card-projeto-meta { font-size: 11px; color: var(--ui-suave); }
+.card-projeto-selo {
+  position: absolute; top: 11px; right: 10px;
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
+  color: var(--ui-acento);
+}
+.card-projeto-acoes {
+  display: flex; gap: 6px; padding: 0 12px 10px;
+  opacity: 0; transition: opacity .15s;
+}
+.card-projeto:hover .card-projeto-acoes,
+.card-projeto:focus-within .card-projeto-acoes { opacity: 1; }
+@media (hover: none) { .card-projeto-acoes { opacity: 1; } }
+.card-projeto-acoes button { height: 22px; padding: 0 8px; font-size: 11px; background: var(--ui-painel); }
+
+.projetos-vazio {
+  grid-column: 1 / -1; align-self: center;
+  text-align: center; color: var(--ui-suave); padding: 28px 12px;
+}
+.projetos-vazio small { display: block; margin-top: 6px; font-size: 12px; }
+
+/* --- Janela de nome -------------------------------------------------------- */
+.nome-previa { font-size: 11px; margin: 6px 0 0 !important; overflow-wrap: anywhere; }
+.modal-conteudo .nome-opcao {
+  display: flex; align-items: center; gap: 6px;
+  margin-top: 12px; font-size: 13px; font-weight: 400; color: var(--ui-texto);
+}
+.modal-conteudo .nome-opcao[hidden] { display: none; }
+.nome-erro { color: var(--ui-erro) !important; font-size: 12px; margin: 10px 0 0 !important; }
+.nome-erro[hidden] { display: none; }
+
+/* --- Aviso rápido (canto de baixo, some sozinho) --------------------------- */
+.aviso-rapido {
+  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+  max-width: min(520px, calc(100vw - 32px));
+  background: var(--ui-texto); color: var(--ui-painel);
+  padding: 8px 14px; border-radius: 999px;
+  font-size: 13px; box-shadow: var(--ui-sombra-alta);
+  z-index: 1100; pointer-events: none;
+}
+.aviso-rapido[hidden] { display: none; }
+
+/* --- Limpeza de imagens órfãs ---------------------------------------------- */
+.projetos-orfas-container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 8px 12px;
+  background: var(--ui-acento-fraco);
+  border: 1px dashed var(--ui-acento);
+  border-radius: var(--ui-raio);
+  font-size: 12px;
+  color: var(--ui-texto);
+}
+.projetos-orfas-container[hidden] { display: none; }
+.botao-limpar-orfas {
+  padding: 3px 8px;
+  font-size: 11px;
+  background: var(--ui-painel);
+  border: 1px solid var(--ui-linha);
+  border-radius: var(--ui-raio);
+  cursor: pointer;
+  color: var(--ui-texto);
+  transition: all .15s;
+  white-space: nowrap;
+}
+.botao-limpar-orfas:hover {
+  background: var(--ui-erro);
+  color: #fff;
+  border-color: var(--ui-erro);
+}
+
+/* --- Dropzone de imagem na folha ------------------------------------------- */
+.area.dropzone-ativa {
+  outline: 2px dashed var(--ui-acento);
+  outline-offset: -8px;
+  background-color: rgba(198, 138, 30, 0.05);
+}
+.area.dropzone-ativa .paginas {
+  pointer-events: none;
+}

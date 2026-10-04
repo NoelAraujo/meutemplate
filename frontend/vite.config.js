@@ -54,7 +54,7 @@ function recarregarEditorHibrido() {
       });
     },
     handleHotUpdate({ file, server }) {
-      if (!(file.startsWith(shell) || file.startsWith(frontend)) || !/\.(?:svelte|html|m?js)$/.test(file)) return;
+      if (!(file.startsWith(shell) || file.startsWith(frontend)) || !/\.(?:svelte|html|[cm]?[jt]s)$/.test(file)) return;
       server.ws.send({ type: 'full-reload' });
       return [];
     },

@@ -24,7 +24,7 @@ import {
   revistaLigada,
   rotuloDoTema,
   temaEscuro,
-} from './bancada.mjs';
+} from './bancada.mts';
 
 test('padrão é a bancada clara, painéis abertos e revista desligada', () => {
   assert.deepEqual(BANCADA_PADRAO, {

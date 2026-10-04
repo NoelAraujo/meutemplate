@@ -19,8 +19,8 @@
 // navegador. O que depende de navegador mora no satélite.
 // ============================================================================
 
-import { esc } from '../esc.js';
-import { normalizarOpcoes } from './figuras-opcoes.mjs';
+import { esc } from '../esc.ts';
+import { normalizarOpcoes } from './figuras-opcoes.mts';
 
 // ---------------------------------------------------------------------------
 // O campo `dados.figura`

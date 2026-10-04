@@ -136,7 +136,7 @@ export class SalaDeVoz {
       if (nome) par.nome = nome;
       return par;
     }
-    const pc = new RTCPeerConnection({ iceServers: [] });
+    const pc = new RTCPeerConnection({ iceServers: this.#sala.iceServers || [] });
     par = { id, nome: nome || 'Participante', pc, oferecendo: false, ignorarOferta: false,
       definindoResposta: false, candidatos: [], audio: null };
     this.#pares.set(id, par);

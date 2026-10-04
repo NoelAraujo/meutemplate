@@ -1,0 +1,13 @@
+// filepath: web/src/cola/modo.js
+// Modo global de escrita. A interface liga-o ao entrar numa sala e desliga-o
+// ao sair; persistência no servidor e desfazer por snapshot consultam o mesmo
+// sinal para não divergir em relação ao modo da tela.
+
+let colaborativo = false;
+
+export const noModoColaborativo = () => colaborativo;
+
+export function definirModoColaborativo(ativo: boolean) {
+    colaborativo = !!ativo;
+    return colaborativo;
+}

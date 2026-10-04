@@ -14,8 +14,8 @@
 import { ALTURAS, ALTURA_PADRAO, normalizarFigura } from '../math/figuras.js';
 import {
   camposDoTipo, numeroDaFaixa, opcoesAlteradas, opcoesEfetivas, tituloDasConfiguracoes,
-} from '../math/figuras-opcoes.mjs';
-import { esc } from '../esc.js';
+} from '../math/figuras-opcoes.mts';
+import { esc } from '../esc.ts';
 
 /** Teto do cache de opções. Um documento longo não pode crescer sem fim. */
 const CACHE_MAX = 60;

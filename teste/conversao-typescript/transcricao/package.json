@@ -1,0 +1,13 @@
+{
+  "name": "chimera-transcricao-ts",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node --test \"frontend/src/**/*.test.mts\" \"backend/**/*.test.mts\""
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.3"
+  }
+}

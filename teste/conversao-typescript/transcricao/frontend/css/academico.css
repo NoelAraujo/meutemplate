@@ -1,0 +1,190 @@
+/* Base de composição acadêmica de uma coluna. Instituições estendem os tokens
+   e componentes em um CSS próprio, sem alterar o seletor ou o paginador. */
+html[data-composicao="uma-coluna"] {
+  --papel-w: 210mm;
+  --papel-h: 297mm;
+  --m-topo: 30mm;
+  --m-base: 20mm;
+  --m-lat: 25mm;
+  --mancha-w: 165mm;
+  --mancha-h: 247mm;
+  --gutter: 0mm;
+  --col-nota: 0mm;
+  --col-texto: 165mm;
+  --corpo: 12pt;
+  --entrelinha: 20.7pt;
+  --parskip: 0pt;
+  --pequeno: 10pt;
+  --pequeno-ent: 13.8pt;
+  --nota: 10pt;
+  --nota-ent: 13.8pt;
+  --capitulo: 18pt;
+  /* Vão DEPOIS do título de capítulo. O paginador reserva este mesmo token
+     (`paginar.js`) e a folha o desenha (`.capitulo`, abaixo): é o que separa o
+     título de capítulo do primeiro título de seção. MEDIDO no modelo do ITA
+     (p. 24): capítulo -> seção = 17,87 mm de tinta a tinta, e o resto do vão
+     vem do `antes` da seção (`perfis/espacos-academico.mjs`). */
+  --abaixo-capitulo: 5.5pt;
+  --fio: .5pt;
+  --folio-topo: 8.5mm;
+  --folio-largura: 0mm;
+  --folio-bleed: 0mm;
+  --ink: #000;
+  --rulegray: #000;
+  --notegray: #000;
+  --mustard: #000;
+  --mancha-font: 'Times New Roman', 'Liberation Serif', serif;
+}
+
+html[data-composicao="uma-coluna"] .papel {
+  overflow: hidden;
+  background: #fff;
+  color: #000;
+  font-family: var(--mancha-font);
+  font-size: var(--corpo);
+  line-height: var(--entrelinha);
+  text-align: justify;
+}
+
+html[data-composicao="uma-coluna"] .mancha {
+  top: var(--m-topo);
+  left: var(--m-lat);
+  width: var(--mancha-w);
+  height: var(--mancha-h);
+}
+
+/* A coluna de leitura ocupa a MANCHA inteira — mas continua sendo uma coluna
+   FLEX. É o `margin-top: auto` do `.rodape` (artbook.css) que prende as notas de
+   rodapé no pé da página; sem o contexto flex não sobra espaço livre para o
+   `auto` comer, e a nota saía colada na última linha do texto, no meio da
+   mancha. O `flex: 1 1 auto` é o que dá altura definida à coluna: o `.grade`
+   estica como item flex da `.mancha` e a coluna estica dentro do `.grade`. */
+html[data-composicao="uma-coluna"] .grade {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+html[data-composicao="uma-coluna"] .grade > .coluna-nota { display: none; }
+html[data-composicao="uma-coluna"] .grade > .coluna-texto {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  overflow: visible;
+}
+html[data-composicao="uma-coluna"] .coluna > .fluxo { display: block; flex: 0 0 auto; }
+
+/* --- Notas de rodapé (ABNT NBR 14724:2024, 5.2.1) --------------------------
+   O material de regras do ITA não trata do assunto, então vale a norma:
+
+     "As notas de rodapé devem ser digitadas ou datilografadas dentro das
+      margens, ficando separadas do texto por um espaço simples entre as linhas
+      e por filete de 5 cm, a partir da margem esquerda. As notas devem ser
+      alinhadas, a partir da segunda linha da mesma nota, abaixo da primeira
+      letra da primeira palavra, de forma a destacar o expoente, sem espaço
+      entre elas e com fonte menor."
+
+   Cada pedaço da frase vira uma linha aqui:
+     - dentro das margens, no pé da página -> o `.rodape` preso pela coluna flex
+       (acima) e o `margin-top: auto` do artbook.css;
+     - espaço simples entre as linhas -> o `--nota-simples` (o texto do
+       acadêmico é 1,5; as notas entram na exceção do 5.2) no vão acima do
+       filete e na entrelinha da própria nota;
+     - filete de 5 cm, a partir da margem esquerda -> `width: 50mm` abaixo (no
+       artbook ele é 0,35 da coluna, como o `footnoterulewidth` da classe);
+     - abaixo da primeira letra da primeira palavra -> a indentação pendente de
+       badge (8pt) + vão (3pt) de `artbook.css`;
+     - sem espaço entre elas -> `margin-top: 0`;
+     - fonte menor -> `--nota` (10pt contra os 12pt do corpo). */
+html[data-composicao="uma-coluna"] {
+  /* Espaço simples de 10pt: o `--entrelinha` (20,7pt) é 1,5 de 12pt e o
+     simples dessa mesma conta (13,8pt) vale para 12pt, não para a nota. */
+  --nota-simples: 11.5pt;
+}
+html[data-composicao="uma-coluna"] .rodape {
+  padding-top: var(--nota-simples);
+  line-height: var(--nota-simples);
+}
+/* "Sem espaço entre elas" é entre as NOTAS: o vão logo abaixo do filete (o
+   `margin-top` de 4pt da primeira) continua, senão a régua encosta na letra. */
+html[data-composicao="uma-coluna"] .rodape .nota + .nota { margin-top: 0; }
+html[data-composicao="uma-coluna"] .rodape .regua { width: 50mm; }
+html[data-composicao="uma-coluna"] .folio {
+  top: var(--folio-topo);
+  left: var(--m-lat);
+  width: var(--mancha-w);
+  color: #000;
+  font-family: var(--mancha-font);
+  font-size: 12pt;
+  line-height: 13.8pt;
+  text-align: right;
+}
+html[data-composicao="uma-coluna"] .folio .regua { display: none; }
+html[data-composicao="uma-coluna"] .folio .numero { padding: 0; }
+html[data-composicao="uma-coluna"] .folio .numero .revista { display: none !important; }
+html[data-composicao="uma-coluna"] .folio .numero .simples { display: inline !important; }
+/* No acadêmico o número fica sempre à direita: a inversão par/ímpar do modo
+   revista é detalhe de composição do artbook e não se aplica aqui. */
+html[data-composicao="uma-coluna"][data-revista="sim"] .papel[data-paridade="impar"] .folio .numero { text-align: right; }
+html[data-composicao="uma-coluna"] #medidor {
+  font-family: var(--mancha-font);
+  font-size: var(--corpo);
+  line-height: var(--entrelinha);
+  color: #000;
+  text-align: justify;
+}
+html[data-composicao="uma-coluna"] .capitulo {
+  /* O vão depois do título de capítulo é DESENHADO (o artbook.css já o lê do
+     mesmo token) e RESERVADO pelo paginador: antes esta regra zerava a margem
+     sem zerar a reserva, e a primeira página de cada capítulo terminava com os
+     12mm de sobra por conta disso. */
+  margin: 0 0 var(--abaixo-capitulo);
+  padding: 0;
+  border: 0;
+  color: #000;
+  font-family: var(--mancha-font);
+  font-size: 18pt;
+  font-weight: 700;
+  line-height: 21.6pt;
+  text-align: left;
+}
+html[data-composicao="uma-coluna"] .capitulo .num { color: #000; }
+html[data-composicao="uma-coluna"] .capitulo .tit { margin-left: 6pt; }
+html[data-composicao="uma-coluna"] .secao {
+  margin: 8mm 0;
+  padding: 0;
+  border: 0;
+  color: #000;
+  font-family: var(--mancha-font);
+  font-size: 14pt;
+  font-weight: 700;
+  line-height: 16.8pt;
+}
+html[data-composicao="uma-coluna"] .secao .num { color: #000; font-size: inherit; line-height: inherit; }
+html[data-composicao="uma-coluna"] .secao .tit { margin-left: 6pt; }
+html[data-composicao="uma-coluna"] .par { text-indent: 12.5mm; }
+html[data-composicao="uma-coluna"] .par-literal { text-indent: 0; }
+html[data-composicao="uma-coluna"] .lista { padding-left: 12.5mm; }
+html[data-composicao="uma-coluna"] .nota-lateral,
+html[data-composicao="uma-coluna"] .citacao { font-size: 12pt; line-height: var(--entrelinha); color: #000; }
+html[data-composicao="uma-coluna"] .citacao .autor { text-align: right; }
+html[data-composicao="uma-coluna"] .legenda,
+html[data-composicao="uma-coluna"] .credito-programa { color: #000; font-size: 10pt; line-height: 13.8pt; }
+html[data-composicao="uma-coluna"] .legenda .rotulo,
+html[data-composicao="uma-coluna"] .credito-programa .rotulo { text-decoration: none; }
+html[data-composicao="uma-coluna"] .tabela-grade { border-color: #000; }
+html[data-composicao="uma-coluna"] .tabela-grade th,
+html[data-composicao="uma-coluna"] .tabela-grade td { background: #fff; }
+html[data-composicao="uma-coluna"] .codigo .cartao-codigo { background: #fff; color: #000; }
+html[data-composicao="uma-coluna"] .codigo .kw,
+html[data-composicao="uma-coluna"] .codigo .cm,
+html[data-composicao="uma-coluna"] .codigo .st,
+html[data-composicao="uma-coluna"] .codigo .ln { color: #000; }
+
+@page { size: A4; margin: 0; }
+@media print {
+  html[data-composicao="uma-coluna"] .paginas .papel { margin: 0; box-shadow: none; break-after: page; }
+  html[data-composicao="uma-coluna"] .paginas .papel:last-child { break-after: auto; }
+}

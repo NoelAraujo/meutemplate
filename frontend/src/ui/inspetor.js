@@ -36,7 +36,7 @@ import {
 import { blocks } from '../blocks/registry.js';
 import { MODELOS, capacidadeDoModelo, gradeDoModelo, linhasComFigura, modeloAceitaRecorte, modeloPorId } from '../blocks/prancha.mjs';
 import { COLUNA, DATA_ATTR, TIPO_BLOCO, TIPO_CAMPO, TIPO_LINHA_PRANCHA } from '../constants.js';
-import { esc } from '../esc.js';
+import { esc } from '../esc.ts';
 import {
   gerarAbstract, podeGerarAbstract, traduzirResumoLocal,
 } from '../perfis/traducao-resumo.mjs';
@@ -46,7 +46,7 @@ import {
 } from '../perfis/pretextuais-ita.mjs';
 import { especializacaoDoCurso } from '../perfis/pretextuais-ita-folhas.mjs';
 import { CURSOS_UNIP } from '../perfis/cursos-unip.mjs';
-import { GRUPOS_ABERTOS_PADRAO, agruparEmSecoes } from './grupos.js';
+import { GRUPOS_ABERTOS_PADRAO, agruparEmSecoes } from './grupos.ts';
 import { ACOES_INLINE, calcularEstatisticasTexto, htmlEstatisticas, htmlBarraSintaxe } from './inspetor-stats.mjs';
 import {
   acaoDoEvento, aoMudarEquacao, figuraDaAcao, htmlDoControle, opcoesPara, tipoEscolhido,
