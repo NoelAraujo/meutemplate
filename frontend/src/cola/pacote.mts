@@ -36,6 +36,14 @@ export interface ManifestoPacote {
     versaoFormato: number;
     /** Projeto de origem. Unir pacotes de projetos diferentes é recusado. */
     projetoId: string | null;
+    /**
+     * O ENDEREÇO da sala, para quem abrir o arquivo num aparelho que nunca
+     * esteve nela. Sem isto, o endereço só existe no `localStorage` de quem já
+     * entrou — e um computador novo não teria como reencontrar os outros.
+     */
+    sala: string | null;
+    /** O sinalizador daquela sala. Sem ele, o convite não se completa. */
+    sinalizacao: string | null;
     criadoEm: string;
     autor: string | null;
     rotulo: string;
@@ -53,6 +61,9 @@ export interface Pacote {
 
 export interface OpcoesEmpacotar {
     projetoId?: string | null;
+    /** Endereço da sala, para o arquivo levar consigo. */
+    sala?: string | null;
+    sinalizacao?: string | null;
     autor?: string | null;
     rotulo?: string;
     agora?: Date;
@@ -76,7 +87,7 @@ const projetoDoDoc = (doc: ColaDoc, informado?: string | null): string | null =>
  * completo (não um delta): quem recebe o arquivo pode estar começando do zero.
  */
 export function empacotar(doc: ColaDoc, {
-    projetoId, autor = null, rotulo = '', agora = new Date(),
+    projetoId, sala = null, sinalizacao = null, autor = null, rotulo = '', agora = new Date(),
 }: OpcoesEmpacotar = {}): Pacote {
     const update = Y.encodeStateAsUpdate(doc);
     return {
@@ -84,6 +95,8 @@ export function empacotar(doc: ColaDoc, {
             formato: FORMATO_PACOTE,
             versaoFormato: VERSAO_FORMATO,
             projetoId: projetoDoDoc(doc, projetoId),
+            sala,
+            sinalizacao,
             criadoEm: agora.toISOString(),
             autor,
             rotulo,
@@ -134,11 +147,16 @@ export function unirPacotes(pacotes: Pacote[], {
         }
     }
     const update = Y.mergeUpdates(pacotes.map((pacote) => pacote.update));
+    // O endereço da sala sobrevive à união: quem tem o arquivo unido continua
+    // sabendo onde os outros estão, mesmo que nenhum deles tenha o mapa local.
+    const primeiroComSala = pacotes.find((p) => p.manifesto.sala);
     return {
         manifesto: {
             formato: FORMATO_PACOTE,
             versaoFormato: primeiro.versaoFormato,
             projetoId: primeiro.projetoId,
+            sala: primeiroComSala?.manifesto.sala ?? null,
+            sinalizacao: primeiroComSala?.manifesto.sinalizacao ?? null,
             criadoEm: agora.toISOString(),
             autor,
             rotulo: rotulo ?? rotuloUnido(pacotes),
@@ -225,6 +243,8 @@ export function lerPacote(texto: string): { ok: true; pacote: Pacote } | { ok: f
             formato: FORMATO_PACOTE,
             versaoFormato: manifesto.versaoFormato as number,
             projetoId: (manifesto.projetoId as string | null | undefined) ?? null,
+            sala: (manifesto.sala as string | null | undefined) ?? null,
+            sinalizacao: (manifesto.sinalizacao as string | null | undefined) ?? null,
             criadoEm: String(manifesto.criadoEm ?? ''),
             autor: (manifesto.autor as string | null | undefined) ?? null,
             rotulo: String(manifesto.rotulo ?? ''),

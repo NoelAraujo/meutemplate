@@ -175,6 +175,58 @@ export function mapaDeSalas(armazenamento: Armazenamento = globalThis.localStora
     };
 }
 
+/** O endereço de uma sala, como ele viaja num convite. */
+export interface Convite {
+    sala: string;
+    projetoId: string | null;
+    urlSinalizacao: string | null;
+    senha: string | null;
+}
+
+/**
+ * Monta o convite. A SENHA vai no FRAGMENTO (`#senha=…`), e não na query: o
+ * fragmento não é enviado ao servidor nem entra no `Referer`, então a senha não
+ * vaza para o sinalizador. O resto (sala, projeto, sinalizador) vai na query
+ * porque o app precisa dele para se remontar depois de um F5.
+ */
+export function conviteDe({ url, sala, projetoId = null, urlSinalizacao = null, senha = null }: {
+    url: string | URL;
+    sala: string;
+    projetoId?: string | null;
+    urlSinalizacao?: string | null;
+    senha?: string | null;
+}): string {
+    const convite = new URL(url instanceof URL ? url.href : String(url));
+    convite.searchParams.set('cola', sala);
+    if (projetoId) convite.searchParams.set('projeto', projetoId);
+    if (urlSinalizacao) convite.searchParams.set('sinalizacao', urlSinalizacao);
+    convite.hash = senha ? `senha=${encodeURIComponent(senha)}` : '';
+    return convite.href;
+}
+
+/**
+ * Lê o endereço da sala de um convite. É o que permite entrar SEM nada guardado
+ * no navegador — aparelho novo, dados do site limpos ou aba anônima. Devolve
+ * null quando não há convite: aí só restam o mapa local ou um arquivo `.artbook`.
+ */
+export function lerConvite(entrada: string | URL): Convite | null {
+    let url: URL;
+    try {
+        url = entrada instanceof URL ? entrada : new URL(String(entrada));
+    } catch {
+        return null;
+    }
+    const sala = url.searchParams.get('cola');
+    if (!sala) return null;
+    const fragmento = new URLSearchParams(url.hash.replace(/^#/, ''));
+    return {
+        sala,
+        projetoId: url.searchParams.get('projeto'),
+        urlSinalizacao: url.searchParams.get('sinalizacao'),
+        senha: fragmento.get('senha'),
+    };
+}
+
 /**
  * Qual é o estado da sala — e, principalmente, **é seguro editar?**
  *
