@@ -1,5 +1,31 @@
+export type GeneroOrientacao = 'masculino' | 'feminino';
+export type PessoaOrientacao = 'orientador' | 'coorientador';
+export type ValorTitulacaoOrientador = '' | 'professor' | 'especialista' | 'mestre' | 'doutor';
+
+export interface TitulacaoOrientador {
+  readonly valor: ValorTitulacaoOrientador;
+  readonly label: string;
+  readonly masculino: string;
+  readonly feminino: string;
+}
+
+export interface DadosOrientacaoIta {
+  orientacaoPessoa?: PessoaOrientacao;
+  orientadorGenero?: GeneroOrientacao;
+  coorientadorGenero?: GeneroOrientacao;
+  orientadorTitulacao?: string;
+  coorientadorTitulacao?: string;
+}
+
+export interface ApresentacaoOrientador {
+  papel: 'Orientador' | 'Orientadora' | 'Co-orientador' | 'Co-orientadora';
+  titulo: string;
+  nomeCampo: PessoaOrientacao;
+  rotulo: string;
+}
+
 // Valores persistidos separados do nome, sem alterar textos de projetos antigos.
-export const TITULACOES_ORIENTADOR = [
+export const TITULACOES_ORIENTADOR: readonly TitulacaoOrientador[] = [
   { valor: '', label: 'Sem titulação automática', masculino: '', feminino: '' },
   { valor: 'professor', label: 'Professor / Professora', masculino: 'Prof.', feminino: 'Profa.' },
   { valor: 'especialista', label: 'Especialista', masculino: 'Prof. Esp.', feminino: 'Profa. Esp.' },
@@ -7,11 +33,14 @@ export const TITULACOES_ORIENTADOR = [
   { valor: 'doutor', label: 'Doutorado', masculino: 'Prof. Dr.', feminino: 'Profa. Dra.' },
 ];
 
-export function apresentacaoOrientador(dados = {}) {
+export function apresentacaoOrientador(dados: DadosOrientacaoIta = {}): ApresentacaoOrientador {
   const genero = dados.orientacaoPessoa === 'coorientador'
     ? (dados.coorientadorGenero === 'feminino' ? 'feminino' : 'masculino')
     : (dados.orientadorGenero === 'feminino' ? 'feminino' : 'masculino');
-  const titulo = TITULACOES_ORIENTADOR.find(t => t.valor === (dados.orientacaoPessoa === 'coorientador' ? dados.coorientadorTitulacao : dados.orientadorTitulacao));
+  const valorTitulacao = dados.orientacaoPessoa === 'coorientador'
+    ? dados.coorientadorTitulacao
+    : dados.orientadorTitulacao;
+  const titulo = TITULACOES_ORIENTADOR.find(t => t.valor === valorTitulacao);
   const pessoa = genero === 'feminino' ? 'feminino' : 'masculino';
   const sujeito = dados.orientacaoPessoa === 'coorientador' ? 'coorientador' : 'orientador';
   const prefixo = sujeito === 'coorientador' ? (pessoa === 'feminino' ? 'Co-orientadora' : 'Co-orientador') : (pessoa === 'feminino' ? 'Orientadora' : 'Orientador');

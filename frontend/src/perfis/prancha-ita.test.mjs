@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { instalarDomFalso, variaveisDoCss } from '../test-dom.mjs';
 import { MODELOS } from '../blocks/prancha.mjs';
-import { letraDaSubfigura } from './figura-composta-ita.mjs';
+import { letraDaSubfigura } from './figura-composta-ita.mts';
 
 instalarDomFalso(variaveisDoCss());
 const { paginar, limparCacheDeMedidas, medir } = await import('../paginar.js');

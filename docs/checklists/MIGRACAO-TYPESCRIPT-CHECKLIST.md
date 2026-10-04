@@ -47,6 +47,9 @@ objetivo.
   Node nos testes diretos.
 - [x] Migrar o catálogo de cursos da UNIP para `perfis/cursos-unip.mts` e
   atualizar os dois consumidores, mantendo a lista ordenada e imutável.
+- [x] Migrar orientação do orientador, espaçamentos acadêmicos e composição de
+  figuras para `orientacao-ita.mts`, `espacos-academico.mts` e
+  `figura-composta-ita.mts`, com imports atualizados e contratos explícitos.
 - [x] Passar typecheck, lint, build e suíte do navegador (8 cenários) após o lote;
   120 testes unitários próximos também passaram.
 - [x] Verificar manualmente no Chromium os modos Largura, Página inteira e Livre.
@@ -251,6 +254,9 @@ sem preservar os fluxos existentes.
   pré-textuais ou figuras), preservando as regras e saídas existentes.
 - [x] Migrar o helper puro de divisão de listas do pré-textual ITA para
   `pretextuais-ita-listas.mts`; a migração dos demais módulos de perfil continua.
+- [x] Migrar os helpers puros de orientação, espaçamentos e figuras compostas
+  dos perfis ITA/UNIP para TS; os módulos de renderização e ativação de perfil
+  continuam em JavaScript.
 - [ ] Tipar dados de entrada e saída dos perfis em `frontend/src/perfis/`.
 - [ ] Rodar testes de blocos, perfis, exportação e documentos representativos.
 

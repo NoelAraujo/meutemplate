@@ -29,9 +29,9 @@ import { CLASSE_CSS, COLUNA, MEDICAO, TIPO_BLOCO } from './constants.ts';
 import { normalizarFigura } from './math/figuras.js';
 import { atualizarPaginasReferenciadas, gerarPaginasPosTextuaisIta, paginaFolhaRegistroIta } from './perfis/pretextuais-ita.mjs';
 import { gerarPaginasPosTextuaisUnip } from './perfis/pretextuais-unip.mjs';
-import { ESPACOS_ACADEMICO } from './perfis/espacos-academico.mjs';
+import { ESPACOS_ACADEMICO } from './perfis/espacos-academico.mts';
 import { linhasComFigura } from './blocks/prancha.mjs';
-import { letraDaSubfigura } from './perfis/figura-composta-ita.mjs';
+import { letraDaSubfigura } from './perfis/figura-composta-ita.mts';
 import { registrarDiagnostico } from './diagnostico.mjs';
 
 const PX_POR_MM = MEDICAO.PX_POR_MM;
@@ -938,7 +938,7 @@ function montarPaginas({ capitulos, M, registry, avisos, composicao = 'duas-colu
     }
     const capPrimeira = M.manchaH - alturaCabecalho;
     // A tabela de vãos é a da COMPOSIÇÃO: a do livro (registry) ou a medida no
-    // modelo do ITA (`espacos-academico.mjs`). Uma consulta por capítulo.
+    // modelo do ITA (`espacos-academico.mts`). Uma consulta por capítulo.
     const espacos = espacosDe(registry, composicao);
 
     const colunas = composicao === 'uma-coluna'
@@ -1107,7 +1107,7 @@ export function paginar(doc, registry, { composicao = 'duas-colunas' } = {}) {
 
 // A tabela de espaços vive no registry (uma verdade só); este acessador evita
 // repetir a montagem dela em cada chamada de `distribuir`. São DUAS tabelas (o
-// livro e o acadêmico — ver `perfis/espacos-academico.mjs`), uma por composição.
+// livro e o acadêmico — ver `perfis/espacos-academico.mts`), uma por composição.
 const _espacosCache = new Map();
 function espacosDe(registry, composicao = 'duas-colunas') {
   if (!_espacosCache.has(composicao)) {

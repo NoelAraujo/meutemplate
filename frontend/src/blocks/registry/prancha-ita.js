@@ -1,6 +1,6 @@
 import { fatiaDeLinhas, medir } from '../../paginar.js';
 import { linhasComFigura } from '../prancha.mjs';
-import { letraDaSubfigura } from '../../perfis/figura-composta-ita.mjs';
+import { letraDaSubfigura } from '../../perfis/figura-composta-ita.mts';
 import { textoSimples } from '../../inline.js';
 import { attrCelula, attrMedidas, caminhoLinha, creditoLinha, larguraDaFigura } from './desenho.js';
 import { comMarcas, editavel, esc } from './comum.js';

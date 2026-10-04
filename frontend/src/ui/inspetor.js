@@ -1,4 +1,4 @@
-import { TITULACOES_ORIENTADOR } from '../perfis/orientacao-ita.mjs';
+import { TITULACOES_ORIENTADOR } from '../perfis/orientacao-ita.mts';
 // filepath: web/src/ui/inspetor.js
 // ============================================================================
 // O INSPETOR — o formulário do bloco selecionado.

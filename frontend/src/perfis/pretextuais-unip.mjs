@@ -1,4 +1,4 @@
-import { apresentacaoOrientador } from './orientacao-ita.mjs';
+import { apresentacaoOrientador } from './orientacao-ita.mts';
 import { htmlMatematica } from '../matematica.js';
 import { normalizarAutores } from './pretextuais-ita.mjs';
 import { formatarNomeReferencia } from './pretextuais-ita-folhas.mjs';

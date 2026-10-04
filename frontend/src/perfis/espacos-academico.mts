@@ -1,4 +1,4 @@
-// filepath: web/src/perfis/espacos-academico.mjs
+// filepath: frontend/src/perfis/espacos-academico.mts
 // ============================================================================
 // VÃOS ENTRE BLOCOS da composição acadêmica (uma coluna), em pt.
 //
@@ -25,7 +25,14 @@
 // O vão depois do título de CAPÍTULO não mora aqui: ele é o `--abaixo-capitulo`
 // de `academico.css`, que o paginador RESERVA e a folha DESENHA (o capítulo não
 // é uma fatia da coluna, então não passa pela tabela).
-export const ESPACOS_ACADEMICO = {
+interface EspacosBlocoAcademico {
+  antes: number;
+  depois: number;
+}
+
+type TipoBlocoAcademico = 'secao' | 'subsecao' | 'subsubsecao';
+
+export const ESPACOS_ACADEMICO: Record<TipoBlocoAcademico, EspacosBlocoAcademico> = {
   // `antes`: o texto -> título. `depois`: o título -> texto.
   secao: { antes: 24.2, depois: 24.8 },
   subsecao: { antes: 24.2, depois: 24.8 },

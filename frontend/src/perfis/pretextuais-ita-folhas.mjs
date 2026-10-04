@@ -1,4 +1,4 @@
-import { apresentacaoOrientador } from './orientacao-ita.mjs';
+import { apresentacaoOrientador } from './orientacao-ita.mts';
 // Composição das quatro primeiras folhas, a partir das medidas do Modelo_TG.pdf.
 // Todos os valores do trabalho continuam sendo editados no bloco pré-textual.
 
