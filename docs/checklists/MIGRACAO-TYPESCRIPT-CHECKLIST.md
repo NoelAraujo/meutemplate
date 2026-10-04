@@ -68,6 +68,8 @@ objetivo.
   sincronização dos menus e atualizar os scripts de entrada.
 - [x] Migrar `ui/tooltip-campos.mjs` para `.mts`, tipando os eventos e o estado
   do tooltip e atualizando os scripts de entrada Vanilla e Svelte.
+- [x] Migrar `ui/comodidades-campos.mjs` para `.mts`, tipando controles de
+  curso/área e atualizando as entradas Vanilla e Svelte.
 - [x] Migrar `ui/paginas-dos-blocos.mjs` e `ui/referencia-controles.mjs` para
   `.mts`, tipando a página do paginador e o formulário de referências; somar um
   teste focado para `referencia-controles` e atualizar os imports consumidores.
@@ -78,6 +80,18 @@ objetivo.
 - [x] Migrar `perfis/ativacao.mjs` para `.mts`, tipando o contrato do ativador
   de perfis e o resultado da ativação; imports atualizados em `app.js` e no
   teste.
+- [x] Migrar `perfis/traducao-resumo.mjs` para `.mts`, tipando os campos crus
+  do resumo/abstract e o resultado da geração do abstract; imports atualizados
+  em `ui/inspetor.js` e no teste, mantendo as 3 falhas do baseline.
+- [x] Migrar `perfis/documento.mjs` para `.mts`, tipando perfil/catálogo/seleção
+  e reaproveitando esses tipos em `perfis/ativacao.mts`; imports atualizados nos
+  sete consumidores.
+- [x] Migrar `ui/figura-export.mjs` para `.mts`, tipando o bloco Equação com
+  figura e o quadro vivo do Plotly; alargar `imagemDoQuadro` em
+  `math/figuras.ts` para receber `largura`/`altura`.
+- [x] Migrar `blocks/registry.js` para `.ts` (montagem do catálogo de blocos),
+  anotando `paletaPorCategoria` e atualizando os consumidores — inclusive os
+  imports dinâmicos dos testes e do `ui/painel-tabs.mts`.
 - [x] Passar typecheck, lint, build e suíte do navegador (8 cenários) após o lote;
   120 testes unitários próximos também passaram.
 - [x] Verificar manualmente no Chromium os modos Largura, Página inteira e Livre.
@@ -87,14 +101,169 @@ objetivo.
   atual de reconstrução não valida áudio WebRTC.
 
 ### Escopo ativo reservado para agentes
+
+- [ ] **[EM ANDAMENTO — M2]** Migrar o helper de DOM falso dos testes
+  `frontend/src/test-dom.mjs` para `.mts`, tipando medidas, elementos simulados,
+  variáveis CSS e instalação dos globais. Atualizar os imports dos testes que o
+  consomem. Arquivos reservados: `src/test-dom.mjs`/`.mts` e imports diretos nos
+  testes consumidores; agente atual: Codex.
+
+- [ ] **[LIBERADO — U2c]** `frontend/src/editar.js` (781 l) segue em JavaScript.
+  A reserva anterior (`editar_ts`) foi **liberada**: quem a fez encerrou o
+  trabalho por decisão do usuário, e o arquivo **não foi iniciado**. Fica livre
+  para o próximo agente; consumidores diretos: `src/app.js`,
+  `src/ui/inserter-inline.ts` e `svelte/src/motor/adapterVanilla.ts`.
+- [ ] **[RESERVADO — A1]** `frontend/src/app.js` passa a ser o escopo do agente
+  que encerrou os lotes de UI (combinado com o usuário: só `app.js` daqui pra
+  frente). A migração dele continua sendo a **última**, porque coordena todas as
+  áreas — e agora está bloqueada pelo typecheck em andamento de `inspetor.ts`.
+- [ ] **[EM ANDAMENTO — U2b]** Migrar `frontend/src/ui/inspetor.js` para
+  `.ts`, tipando o contrato injetado pelo app, os controles DOM e as integrações
+  de bloco/perfil. Arquivos reservados: `src/ui/inspetor.js`/`.ts`; o import em
+  `src/app.js` será atualizado após o lote U2c, que também edita esse arquivo.
+  Agente atual: Codex.
+
+- [x] **[CONCLUÍDO — U2d]** `ui/persistencia.mjs` migrado para `.mts` (projetos
+  em disco: chip de estado, autosave com debounce, modais, listagem, exportação
+  `.zip` e restauração). Tipos para o contrato injetado pelo app (`getDoc`,
+  `getCtx`, `carregar`, `preparar`, `garantirFiguras`), o estado do salvamento,
+  o projeto aberto, o item da listagem, os botões de confirmação e os elementos
+  DOM. **Shim:** `ui/persistencia.mjs` fica como entrada fina
+  (`export * from './persistencia.mts'`) porque `app.js` (reservado para A1)
+  ainda importa o specifier antigo; a limpeza do shim entra no A1.
+  **Correção de passagem:** o diálogo "limpar imagens" usava `texto`/`perigoso`
+  em vez de `rotulo`/`perigo` (os botões saíam sem rótulo) — corrigido ao tipar.
+  Verificações: typecheck limpo no arquivo, lint limpo, build e suíte do
+  navegador (8 cenários) passam; suíte unitária no baseline (408 testes, 7
+  falhas preexistentes). Não colidiu com reservas (arquivo não estava reservado).
+
+- [x] **[CONCLUÍDO — U2a]** `ui/listas.js` migrado para `.ts`. **Colisão:** dois
+  agentes pegaram o mesmo arquivo (a reserva `U2a` foi feita aqui e também por
+  Codex); a versão que ficou no working tree é a do Codex, escrita depois da
+  minha — o conteúdo que eu havia tipado foi substituído. O estado final é
+  coerente e verificado: typecheck global limpo, lint limpo, build e suíte do
+  navegador (8 cenários) passam; suíte unitária no baseline (408 testes, 7
+  falhas preexistentes). Import atualizado em `app.js`.
+- [ ] **[EM ANDAMENTO — U1j]** Migrar o wiring DOM de `frontend/src/bancada.js`
+  para `.ts`, tipando controles, persistência e observação da lista. Manter
+  `bancada.js` como entrada fina de efeitos colaterais para os pontos de entrada
+  existentes, inclusive `editorCompleto.ts`; o módulo puro segue em
+  `bancada.mts`. Arquivos reservados: `src/bancada.js`/`.ts`.
+
 - [x] **[CONCLUÍDO — M1]** `frontend/src/matematica.js` migrado para `.ts`.
   Tipos adicionados para renderização, alvo do editor MathLive, bloco de equação,
-  estado dos controles Plotly e elementos/eventos DOM. Imports diretos atualizados
-  em `app.js`, `inline.js`, renderizadores de bloco e perfil ITA; UNIP já consumia
-  `matematica.ts`. Build, ESLint focado, 25 testes relacionados e 8 cenários
-  Chromium passaram. O typecheck global permanece bloqueado por erros em
-  `bancada.ts` e `ui/listas.ts`, fora deste lote.
+  estado dos controles Plotly e elementos/eventos DOM. Imports diretos
+  atualizados em `app.js`, `inline.ts`, nos renderizadores de bloco e nos
+  perfis. ESLint focado, build, 25 testes relacionados e 8 cenários Chromium
+  passaram. O typecheck global segue bloqueado por erros fora deste lote em
+  `bancada.ts` e `ui/figura-plot.mts`.
 
+- [x] **[CONCLUÍDO — R2c]** `perfis/documento.mjs` migrado para `.mts` com os
+  tipos `PerfilDocumento`, `CatalogoDePerfis`, `EntradaDePerfil` e
+  `SelecaoPerfil`; `perfis/ativacao.mts` passou a importar o contrato real (saiu
+  a duplicação local e o cast de `validarSelecaoPerfil`). Imports atualizados em
+  `documento.test.mjs`, `ativacao.test.mjs`, `ui/inspetor.js`, `app.js`,
+  `state.js`, `projeto.mts` e `adapterVanilla.ts`. Uma guarda nova:
+  `validarSelecaoPerfil` com catálogo sem o perfil padrão devolve
+  `{ ok: false, erro }` em vez de `{ ok: true, perfil: undefined }` (antes o
+  chamador quebrava ao ler `.id`). Verificações: 7 testes de
+  `documento`/`ativacao` passam, lint, build e suíte do navegador (8 cenários)
+  passam; suíte unitária mantém o baseline (408 testes, 7 falhas preexistentes);
+  typecheck limpo nos arquivos do lote.
+- [x] **[CONCLUÍDO — R2d]** `perfis/pretextuais-ita.mjs` migrado para `.mts`
+  (listas/sumário, folha de registro, páginas pós-textuais e normalização de
+  autores), com tipos `DadosIta`, `BlocoIta`, `PaginaIta` e `OpcoesEditavel`.
+  Imports atualizados em `app.js`, `ui/inspetor.js`, `paginar.js`,
+  `ui/comodidades-campos.mts`, `blocks/registry/blocos/pretextuais-ita.ts`,
+  `perfis/pretextuais-unip.mts` e nos testes (`pretextuais-ita.test.mjs` e uma
+  linha de `paginar.documento.test.mjs`, reservado por D3, por exigência do
+  rename). Antigo arquivado em
+  `.../originais-pre-migracao-lote15-2026-10-04.tar.gz`. Verificações: typecheck
+  limpo no arquivo, lint, build e 21 testes de `pretextuais-ita.test.mjs`
+  passam; `paginar.documento.test.mjs` mantém as 3 falhas de baseline de
+  paginação.
+- [x] **[CONCLUÍDO — U2b]** `ui/persistencia.mjs` migrado para `.mts` (janela de
+  projetos, chip de estado, salvar/salvar como, conflito de revisão, imagens
+  órfãs e exportação `.zip`), com tipos `AppPersistencia`, `ProjetoAberto`,
+  `BotaoConfirmar` e `ErroApi`; `$` genérico evita cast em cada acesso DOM.
+  Comportamento preservado (inclusive a chave `texto`/`perigoso` dos botões de
+  limpeza, que o `confirmar` histórico não lê). Import atualizado em `app.js`.
+  Antigo arquivado em `.../originais-pre-migracao-lote16-2026-10-04.tar.gz`.
+  Verificações: typecheck limpo no arquivo, lint e build passam.
+- [x] **[CONCLUÍDO — U1k]** `ui/figura-plot.mjs` migrado para `.mts` (satélite
+  Plotly/canvas), com tipos para a configuração do quadro, o nó desenhado, o
+  cache e os observadores; `start`/`stop` foram declarados no
+  `MotorCampoVetorial` de `src/math/figuras-campo.mts` (o satélite já os
+  chamava, fora do contrato). Imports atualizados em `editor.html` e
+  `editorCompleto.ts`. **Colisão registrada:** outro agente criou em paralelo um
+  `ui/figura-plot.ts` (untracked, com erros) enquanto este lote corria; os
+  consumidores ficaram apontando para o `.mts` e o duplicado foi removido por
+  ele. Verificações: typecheck global limpo, lint limpo nos arquivos do lote,
+  build e suíte do navegador (8 cenários) passam; suíte unitária mantém o
+  baseline (408 testes, 7 falhas preexistentes).
+- [x] **[CONCLUÍDO — U1i]** `ui/inserter-inline.js` migrado para `.ts`, com
+  tipos para a borda de inserção (campos do alvo opcionais, como o retorno de
+  região vazia), a divisão de parágrafo e o guia/menu do inserter; o acesso ao
+  registry continua por contrato estreito e a navegação por teclado usa
+  `findIndex` em vez de `indexOf(activeElement)`. Import atualizado em `app.js`.
+  Verificações: typecheck global limpo, lint limpo nos arquivos do lote, build e
+  suíte do navegador (8 cenários) passam; suíte unitária mantém o baseline
+  (408 testes, 7 falhas preexistentes).
+- [x] **[CONCLUÍDO — E1a]** `exportar.js` migrado para `.ts` (o `.tex` e o
+  `.bib`), com tipos para o documento exportável, a entrada de referência e o
+  contrato estreito do catálogo usado pelo `toTeX`; imports atualizados em
+  `ui/persistencia.mjs`, `app.js`, `exportar.test.mjs` e
+  `svelte/src/services/exportService.ts`. Verificações: typecheck global limpo,
+  lint limpo nos arquivos do lote, build, 32 testes de `exportar` e suíte do
+  navegador (8 cenários) passam; suíte unitária mantém o baseline (408 testes,
+  7 falhas preexistentes).
+- [x] **[CONCLUÍDO — B2a]** `blocks/registry.js` migrado para `.ts` (a montagem
+  do catálogo), com `blocks` inferido dos módulos de bloco e o retorno de
+  `paletaPorCategoria` anotado como `CategoriaAgrupada[]`. Imports atualizados
+  em `app.js`, `exportar.js`, `ui/inspetor.js`, `ui/listas.js`,
+  `ui/persistencia.mjs`, `ui/palette.ts`, `ui/inserter-inline.js`,
+  `adapterVanilla.ts` e nos quatro **imports dinâmicos** (`ui/painel-tabs.mts`,
+  `cola/dados.test.mjs`, `perfis/prancha-ita.test.mjs` e
+  `paginar.documento.test.mjs` — este último reservado por D3, alterado em uma
+  linha só por exigência do rename). **Coordenação:** o lote de blocos em
+  andamento já atualiza os imports de `registry.ts` conforme migra cada
+  `registry/blocos/*.ts`; a partir daqui o arquivo é compartilhado com esse
+  lote. Verificações: lint limpo nos arquivos do lote, build, 33 testes focados
+  e suíte do navegador (8 cenários) passam; suíte unitária mantém o baseline
+  (408 testes, 7 falhas preexistentes).
+- [x] **[CONCLUÍDO — U1h]** `ui/figura-export.mjs` migrado para `.mts`, com
+  tipos para o bloco Equação com figura, o nó vivo do Plotly (`.plot-vivo`), a
+  assinatura/estado da vista e o resultado da exportação; a guarda de
+  `guardarImagem` ausente ganhou mensagem própria. Alarguei
+  `imagemDoQuadro` em `src/math/figuras.ts` para
+  `{ largura?, altura?, escala? }` — o motor lê `largura`/`altura` (contrato do
+  vendor) e o tipo só declarava `escala`. Imports atualizados em `app.js`.
+  Verificações: lint, build e suíte do navegador (8 cenários) passam; suíte
+  unitária mantém o baseline (408 testes, 7 falhas); typecheck limpo nos
+  arquivos do lote.
+- [x] **[CONCLUÍDO — B3b]** `blocks/` ficou 100% TS. Helpers:
+  `registry/realce.ts`, `registry/paleta.ts`, `registry/desenho.ts`,
+  `registry/comum.ts`, `registry/equacao-figura.ts`, `registry/prancha-ita.ts`,
+  `registry/prancha-folha.ts` e `registry/prancha-tex.ts`. Blocos:
+  `registry/blocos/{capitulo,citacao,codigo,equacao,figura,lista,nota-lateral,
+  paragrafo,prancha,pretextuais-ita,pretextuais-unip,referencia,secao,tabela}.ts`.
+  Contratos novos em `registry/comum.ts` (`BlocoComum`, `ContextoBloco`,
+  `DefinicaoBloco`); imports de `registry.ts` atualizados a cada rename.
+  Antigos arquivados em `teste/conversao-typescript/backup-js/` (lotes 6–14) e
+  removidos. Verificações: typecheck limpo nos arquivos do lote, lint, build e
+  45 testes focados passam.
+- [x] **[CONCLUÍDO — D3]** `exemplo-aula01.js` migrado para `.ts`, tipando os
+  blocos da aula e preservando IDs determinísticos por chamada; teste de
+  paginação atualizado para o novo specifier. Verificações: typecheck global e
+  smoke de IDs passaram. `paginar.documento.test.mjs` executou 33 casos, com 3
+  falhas no baseline de paginação registrado no AGENTS.md.
+
+- [x] **[CONCLUÍDO — C3]** `frontend/src/cola/voz.js`
+  migrado para `.ts`, com contratos para contexto da sala, estado/participantes,
+  pares WebRTC e validação das mensagens recebidas; import e estado tipado em
+  `svelte/src/componentes/ChamadaVoz.svelte`. Verificação: typecheck global
+  passou. A integração automatizada entre dois participantes continua como
+  item de verificação abaixo.
 
 - [x] **[CONCLUÍDO — R2d]** `perfis/pretextuais-unip.mjs` migrado para `.mts`,
   com tipos para os dados do bloco (`DadosPretextuaisUnip`, com os campos de
@@ -104,12 +273,6 @@ objetivo.
   `blocks/registry/blocos/pretextuais-unip.ts`. Verificações: typecheck global
   limpo, lint limpo, build passa; suíte unitária mantém o baseline exato (408
   testes, 7 falhas preexistentes — 4 de `paginar` + 3 de `traducao-resumo`).
-
-- [ ] **[EM ANDAMENTO — U1j]** Migrar o wiring DOM de `frontend/src/bancada.js`
-  para `.ts`, tipando controles, persistência e observação da lista. Manter
-  `bancada.js` como entrada fina de efeitos colaterais para os pontos de entrada
-  existentes, inclusive `editorCompleto.ts`; o módulo puro segue em
-  `bancada.mts`. Arquivos reservados: `src/bancada.js`/`.ts`.
 
 - [x] **[CONCLUÍDO — C2]** `cola/figuras.js` migrado para `.ts` (canal P2P de
   figuras: metadados no Y.Doc, bytes no IndexedDB e RTCDataChannel), com tipos
@@ -121,22 +284,27 @@ objetivo.
   passam; typecheck limpo nos arquivos do lote (resta um erro pendente em
   `blocks/registry/equacao-figura.ts`, de outro lote em andamento).
 
-- [ ] **[EM ANDAMENTO — D3]** Migrar o documento de fidelidade da Aula 01
-  `frontend/src/exemplo-aula01.js` para `.ts`, tipando os blocos de exemplo e
-  mantendo a geração de IDs determinística por chamada. Arquivos reservados:
-  `src/exemplo-aula01.js`/`.ts` e `src/paginar.documento.test.mjs`; agente atual:
-  Codex.
+- [x] **[CONCLUÍDO — C1]** `cola/sala.js` migrado para `.ts`, com contratos
+  explícitos para entrada da sala, armazenamento, sinalização, provider,
+  persistência e estado público da sessão. A superfície usada de
+  `WebrtcProvider`/`IndexeddbPersistence` foi declarada junto ao bundle Yjs.
+  Verificações: teste focado de sala e typecheck global passaram.
 
-- [ ] **[EM ANDAMENTO — D2]** Migrar o documento demonstrativo
-  `frontend/src/exemplo.js` para `.ts`, tipando a criação dos blocos e o
-  documento retornado. Arquivos reservados: `src/exemplo.js`/`.ts` e o import
-  correspondente em `src/app.js`; agente atual: Codex.
+- [x] **[CONCLUÍDO — UI-COMODIDADES]** `comodidades-campos.mjs` foi migrado
+  para `.mts` e commitado em `e30c3a9`.
+- [x] **[CONCLUÍDO — U1g]** `empilhar-pretextuais.mjs`
+  migrado para `.mts`, com folhas, controles, storage e observers tipados;
+  entradas atualizadas em `editor.html`, `app.js` e
+  `svelte/src/motor/editorCompleto.ts`. Typecheck global passou.
 
-- [ ] **[EM ANDAMENTO — C2a]** Migrar `frontend/src/cola/figuras-editor.mjs`
-  para `.mts`, tipando referências P2P, blobs e blocos preparados. Arquivos
-  reservados: `src/cola/figuras-editor.mjs`/`.mts`,
-  `src/cola/figuras-editor.test.mjs` e o import correspondente em `src/app.js`;
-  agente atual: Codex.
+- [x] **[CONCLUÍDO — D2]** `exemplo.js` migrado para `.ts`, com tipos para os
+  blocos de demonstração e o documento retornado; import atualizado em `app.js`.
+  Verificação: typecheck global passou.
+
+- [x] **[CONCLUÍDO — C2a]** `cola/figuras-editor.mjs` migrado para `.mts`, com
+  tipos para referências P2P, blobs, blocos preparados e dependências de URL.
+  Imports atualizados em `app.js` e no teste. Verificações: teste focado e
+  typecheck global passaram.
 
 - [x] **[CONCLUÍDO — D1]** Diagnóstico local migrado para `diagnostico.mts`;
   imports atualizados nos sete consumidores diretos e três testes adicionados.
@@ -150,10 +318,8 @@ objetivo.
   Chromium passaram e entradas Vanilla/Svelte foram atualizadas.
 - [x] **[CONCLUÍDO — U1e]** `tooltip-campos.mjs` migrado para `.mts` e entradas
   atualizadas; typecheck, build e 8 cenários Chromium passaram.
-- [ ] **[EM ANDAMENTO — U1f]** Migrar `frontend/src/ui/comodidades-campos.mjs`
-  para `.mts`. Arquivos reservados: `src/ui/comodidades-campos.mjs`/`.mts`,
-  `frontend/editor.html` e `svelte/src/motor/editorCompleto.ts`; próximo agente:
-  `comodidades_campos_ts`.
+- [x] **[CONCLUÍDO — UI-COMODIDADES]** `comodidades-campos.mjs` migrado para
+  `.mts`; lint, build e 8 cenários Chromium passaram.
 - [x] **[CONCLUÍDO — U1e]** `palette.js` e `midia.js` migrados para `.ts`; o
   contrato injetado pelo app (estado, `renderizar`, `guardarImagem`,
   `rolarAteBloco`) e o item de colagem/solta (`File`/`DataTransferItem`) ficaram
@@ -170,14 +336,15 @@ objetivo.
   Verificações: typecheck global limpo, lint, build e suíte do navegador
   (8 cenários, incluindo a troca de perfil) passam; suíte unitária mantém o
   baseline (408 testes, 7 falhas preexistentes). `src/app.js` segue livre.
-- [ ] **[EM ANDAMENTO — R2b]** Migrar `frontend/src/perfis/traducao-resumo.mjs`
-  para `.mts`, tipando os campos crus do resumo/abstract, o resultado de
-  `gerarAbstract` e a opção de progresso do tradutor. Arquivos reservados:
-  `src/perfis/traducao-resumo.mjs`/`traducao-resumo.mts`,
-  `src/perfis/traducao-resumo.test.mjs` e `src/ui/inspetor.js`; agente atual:
-  `perfis_traducao_ts`. As 3 falhas de `traducao-resumo` do baseline são
-  anteriores e devem permanecer (o teste descreve comportamento ainda não
-  implementado no módulo).
+- [x] **[CONCLUÍDO — R2b]** `perfis/traducao-resumo.mjs` migrado para `.mts`,
+  com tipos para os campos crus do resumo/abstract, o resultado de
+  `gerarAbstract` (`gerado`/`motivo`) e a opção de progresso do tradutor
+  (reaproveitando `OpcoesProgressoBergamot`). Imports atualizados em
+  `ui/inspetor.js` e no teste. Comportamento preservado de propósito: as 3
+  falhas de `traducao-resumo` do baseline continuam (o teste descreve um
+  comportamento ainda não implementado no módulo). Verificações: typecheck
+  global limpo, lint, build e suíte do navegador (8 cenários) passam; suíte
+  unitária mantém o baseline (408 testes, 7 falhas preexistentes).
 - [x] **[CONCLUÍDO — P2]** Módulos puros e helpers de cola pequenos do
   `frontend/src`: `cola/modo.ts`, `cola/ponte.mts`, `math/figuras-campo.mts`,
   `math/figuras.ts`, `bibliografia.ts`, `inline.ts` e `projeto.mts`. Imports
@@ -195,6 +362,15 @@ objetivo.
   Antigo arquivado em `.../originais-pre-migracao-p2-lote3-2026-10-04.tar.gz`.
   Verificações: typecheck global, lint, build e 21 testes de
   `pretextuais-ita.test.mjs` passam.
+- [x] **[CONCLUÍDO — B3a]** `blocks/prancha.mjs` migrado para `.mts` (modelos,
+  linhas, normalização e conversões bloco↔linha), com tipos `Modelo`,
+  `LinhaPrancha`, `CelulaFigura`, `CelulaCodigo` e entradas parciais. Imports
+  atualizados em `app.js`, `paginar.js`, `exportar.js`, `ui/inspetor.js`,
+  `ui/listas.js`, `blocks/registry/*`, `perfis/figura-composta-ita.mts`,
+  `projeto.mts` e nos testes. Antigo arquivado em
+  `.../originais-pre-migracao-p2-lote5-2026-10-04.tar.gz`. Verificações:
+  typecheck global, lint, build e 16 testes de `prancha.test.mjs` +
+  `prancha-ita.test.mjs` passam.
 - [x] **[CONCLUÍDO — U1d]** `paginas-dos-blocos.mjs` e
   `referencia-controles.mjs` migrados para `.mts`, com tipos para a página do
   paginador, o bloco `referencia` e o formulário; imports atualizados em
@@ -243,12 +419,20 @@ arquivos separados.
 | B3 | Módulos de blocos por família | B1 + contrato estável do registro | **[PAR: blocos]** Divida por arquivos/famílias sem compartilhar o mesmo registro ou arquivo. |
 | R1 | Contratos de perfil e ativação do documento | B1 | **[SERIAL]** Defina entrada/saída comuns dos perfis. |
 | R2 | Perfis por família (ITA, UNIP, tradução, prancha) | R1 | **[PAR: perfis]** Um agente por família e arquivos exclusivos. |
-| U1 | Helpers de UI isolados (stats, controles, menus, mídia) | T0 e contratos consumidos por cada helper | **[PAR: UI isolada]** `inspetor-stats.mts`, `figura-controles.mts`, `painel-tabs.mts`, `navegador-paginas.mts`, `menus-barra.mts` e `tooltip-campos.mts` concluídos; `comodidades-campos.mts` em andamento no escopo U1f acima. |
+| U1 | Helpers de UI isolados (stats, controles, menus, mídia) | T0 e contratos consumidos por cada helper | **[PAR: UI isolada]** `inspetor-stats.mts`, `figura-controles.mts`, `painel-tabs.mts`, `navegador-paginas.mts`, `menus-barra.mts`, `tooltip-campos.mts`, `comodidades-campos.mts` e `empilhar-pretextuais.mts` concluídos. |
 | D1 | Diagnóstico local e seus consumidores | T0 | **[CONCLUÍDO]** `diagnostico.mts`, imports e testes de storage/evento. |
 | U1d | Agrupamento por página e controles de referência | T0 | **[CONCLUÍDO]** `paginas-dos-blocos.mts` e `referencia-controles.mts` com teste novo; `listas.js`/`inspetor.js` liberados para P2. |
 | U1e | Paleta de blocos e gestão de mídia | T0 | **[CONCLUÍDO]** `palette.ts` e `midia.ts`; consumidor `app.js` atualizado. |
 | U1f | Ativador de perfis | T0 | **[CONCLUÍDO]** `ativacao.mts`; consumidor `app.js` atualizado. |
-| R2b | Tradução local do resumo | T0 | **[EM ANDAMENTO]** `traducao-resumo.mts`; consumidor `inspetor.js`. |
+| R2b | Tradução local do resumo | T0 | **[CONCLUÍDO]** `traducao-resumo.mts`; consumidor `inspetor.js` atualizado. |
+| R2c | Catálogo de perfis documentais | T0 | **[CONCLUÍDO]** `documento.mts`; tipos reaproveitados em `ativacao.mts`. |
+| U1h | Figuras de equação no `.tex` | T0 | **[CONCLUÍDO]** `figura-export.mts` + alargamento do tipo em `math/figuras.ts`. |
+| B2a | Montagem do catálogo de blocos | B1 (parcial) | **[CONCLUÍDO]** `registry.ts`; `blocks` inferido, contrato de bloco fica para B1. |
+| E1a | Exportação `.tex`/`.bib` | B2a + P2 | **[CONCLUÍDO]** `exportar.ts`; documento exportável tipado. |
+| U1i | Inserter inline (guia + menu) | T0 | **[CONCLUÍDO]** `inserter-inline.ts`; consumidor `app.js` atualizado. |
+| U1k | Satélite de figuras (Plotly/canvas) | T0 | **[CONCLUÍDO]** `figura-plot.mts` + `start`/`stop` no contrato do motor. (ID renomeado de U1j: outro lote reusou U1j para o wiring de `bancada.js`.) |
+| U2a | Listas da barra (fluxo e referências) | T0 | **[CONCLUÍDO]** `listas.ts` (versão final de Codex; colisão registrada acima). |
+| U2c | Editor de texto da folha | T0 | **[LIBERADO]** `editar.js` não iniciado; reserva devolvida ao checklist. |
 | U2 | Inspetor, listas e persistência | B2 + R1 + T1 conforme o fluxo | **[PAR: UI de domínio]** Podem ser agentes separados depois de publicados os contratos; cada um fica no seu módulo e testes. |
 | S1 | Estado central e ações/invariantes | B1 + contratos de documento | **[SERIAL]** Centraliza muitos consumidores; um agente por vez. |
 | S2 | Edição, seleção e histórico | S1 + B1 | **[DEP]** Pode paralelizar com paginação somente após definir interfaces estáveis e manter arquivos/testes separados. |
