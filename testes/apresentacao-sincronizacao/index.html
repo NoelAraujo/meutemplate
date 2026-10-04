@@ -13,7 +13,7 @@
   e o do colega), com a barra de menus, o painel de abas, a folha e o inspetor
   como no `frontend/editor.html`. Ao navegar (Próximo / Anterior), o PRODUTO
   reage: os blocos ganham faixa na cor de quem escreveu, o painel "Alterações"
-  lista o que é seu e o que chegou do outro, os avisos aparecem no canto e as
+  lista o que é seu e o que é do outro, os avisos aparecem no canto e as
   janelas (histórico, versões, comparar) abrem por cima.
 
   Nada aqui explica o mecanismo: as telas e as mensagens falam por si, com o
@@ -221,18 +221,21 @@
   .pacote.arq { border-radius: 3px; background: var(--bruno); box-shadow: 0 0 0 3px var(--bruno-claro); }
 
   /* ------------------------------------------------- janela do produto */
+  /* janela do produto: abre POR CIMA da tela do usuário, como os modais reais.
+     Não é um painel abaixo da página — é a tela dele que muda. */
   .janela {
-    margin-top: 14px; background: var(--papel); border: 1px solid var(--linha);
-    border-radius: var(--raio); box-shadow: var(--sombra); overflow: hidden;
+    position: absolute; inset: 0; z-index: 20;
+    background: rgba(252, 252, 254, .975);
+    display: grid; grid-template-rows: auto 1fr;
   }
   .janela[hidden] { display: none; }
   .janela > header {
     display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    padding: 10px 14px; background: #f2f4f9; border-bottom: 1px solid var(--linha);
+    padding: 9px 12px; background: #f2f4f9; border-bottom: 1px solid var(--linha);
   }
-  .janela > header h2 { margin: 0; font-size: .92rem; }
-  .janela > header .fechar { font-size: .8rem; padding: 3px 9px; }
-  .janela .corpo { padding: 14px; }
+  .janela > header h2 { margin: 0; font-size: .88rem; }
+  .janela > header .fechar { font-size: .76rem; padding: 2px 8px; }
+  .janela .corpo { padding: 12px; overflow: auto; }
 
   /* versões */
   .versoes { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -365,6 +368,12 @@
       </div>
       <div class="e-rodape"><span class="e-status" id="ana-status"></span></div>
       <div class="avisos" id="ana-avisos"></div>
+
+      <!-- A janela do produto abre POR CIMA desta tela, que é a do usuário. -->
+      <div class="janela" id="janela" hidden>
+        <header><h2 id="janela-titulo"></h2><button class="fechar" type="button" id="janela-fechar">✕</button></header>
+        <div class="corpo" id="janela-corpo"></div>
+      </div>
     </div>
 
     <div class="enlace" id="enlace" data-rede="online">
@@ -411,12 +420,6 @@
     </div>
   </section>
 
-  <!-- janela do produto: alterações grandes, histórico, versões, comparar -->
-  <section class="janela" id="janela" hidden>
-    <header><h2 id="janela-titulo"></h2><button class="fechar" type="button" id="janela-fechar">✕</button></header>
-    <div class="corpo" id="janela-corpo"></div>
-  </section>
-
   <section class="rodape-cena">
     <span class="passo" id="passo"></span>
     <span class="texto" id="legenda"></span>
@@ -442,11 +445,18 @@
   };
 
   const posicionarApontamentos = () => {
-    const barra = document.querySelector(".controles");
-    const rc = barra ? barra.getBoundingClientRect() : null;
+    // Duas faixas não podem ser cobertas por balão: a barra de controles (em
+    // cima) e a legenda do passo (embaixo). O resto é a tela do produto.
+    const proibidas = [".controles", ".rodape-cena"]
+      .map((s) => document.querySelector(s))
+      .filter(Boolean)
+      .map((e) => e.getBoundingClientRect());
+
     const colocados = [];
     const colide = (x, y, w, h) => {
-      if (rc && !(x + w < rc.left - 8 || x > rc.right + 8 || y + h < rc.top - 8 || y > rc.bottom + 8)) return true;
+      for (const p of proibidas) {
+        if (!(x + w < p.left - 8 || x > p.right + 8 || y + h < p.top - 8 || y > p.bottom + 8)) return true;
+      }
       return colocados.some((c) => !(x + w < c.x - 6 || x > c.x + c.w + 6 || y + h < c.y - 6 || y > c.y + c.h + 6));
     };
 
@@ -591,7 +601,7 @@
       apontamentos: [{ alvo: "ana-status", texto: "O estado da sala, na barra de baixo do editor." }],
     },
     {
-      legenda: "Cada um mexe numa parte. O painel Alterações mostra o que é seu e o que ainda não chegou.",
+      legenda: "Cada um mexe numa parte. O painel Alterações mostra o que é seu e o que ainda não foi sincronizado.",
       duracao: 10000,
       estado: {
         ana: {
@@ -600,7 +610,7 @@
           alteracoes: {
             minhas: [{ onde: "3. Resultados · texto", quando: "14:22" }],
             outros: [],
-            nota: "Bruno está offline — o que ele escrever chega quando ele voltar.",
+            nota: "Bruno está offline — o que ele escrever é sincronizado quando ele voltar.",
           },
         },
         bruno: {
@@ -609,17 +619,17 @@
           alteracoes: {
             minhas: [{ onde: "2. Método · texto", quando: "14:25" }],
             outros: [],
-            nota: "Você está offline — o que escrever chega quando a internet voltar.",
+            nota: "Você está offline — o que escrever é sincronizado quando a internet voltar.",
           },
         },
         presenca: { ana: true, bruno: "offline" },
         enlace: "sem ligação",
         rede: "offline",
       },
-      apontamentos: [{ alvo: "ana-painel", texto: "Alterações: o que saiu daqui e o que chegou do outro, separados." }],
+      apontamentos: [{ alvo: "ana-painel", texto: "Alterações: o que é seu e o que é do Bruno, separados." }],
     },
     {
-      legenda: "A internet voltou. As alterações do Bruno chegam e os dois ficam com o mesmo texto.",
+      legenda: "A internet voltou. As alterações do Bruno são sincronizadas e os dois ficam com o mesmo texto.",
       duracao: 10000,
       estado: {
         ana: {
@@ -649,7 +659,7 @@
         presenca: { ana: true, bruno: true },
         enlace: "conectados",
         pacotes: "ambos",
-        avisos: [{ ico: "⬇️", texto: "<b>3 alterações do Bruno chegaram</b><br>Veja em Alterações → Do Bruno. Nada foi sobrescrito.", tom: "ok" }],
+        avisos: [{ ico: "⬇️", texto: "<b>Sincronizado: 3 alterações do Bruno</b><br>Veja em Alterações → Do Bruno. Nada foi sobrescrito.", tom: "ok" }],
       },
       apontamentos: [{ alvo: "ana-painel", texto: "Agora a lista “Do Bruno” está preenchida — e a sua continua separada." }],
     },
@@ -818,7 +828,7 @@
         }
       };
       grupo("Suas alterações (ainda não foram)", cfg.alteracoes.minhas, "ana", "nenhuma pendente");
-      grupo("Do Bruno (chegaram agora)", cfg.alteracoes.outros, "bruno", cfg.alteracoes.nota || "nada novo");
+      grupo("Do Bruno (sincronizadas)", cfg.alteracoes.outros, "bruno", cfg.alteracoes.nota || "nada novo");
       return;
     }
     for (const p of PAINEL_INSERIR) {
