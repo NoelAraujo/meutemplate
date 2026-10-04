@@ -13,7 +13,13 @@ __pycache__/
 # histórico continuam rastreados — `gitignore` não desrastreia sozinho; para
 # tirá-los seria preciso `git rm -r --cached testes/`, o que quebraria
 # `npm test` (frontend/package.json) num clone novo.
-testes/
+#
+# A EXCEÇÃO abaixo é a página de apresentação: ela é um material para mostrar às
+# pessoas, não um teste, então continua versionada. (O `testes/*` no lugar de
+# `testes/` é o que permite re-incluir um subdiretório — o git não consegue
+# re-incluir nada dentro de um diretório já excluído.)
+testes/*
+!testes/apresentacao-sincronizacao/
 
 # Logs locais de diagnóstico, append-only durante investigações.
 testes/logs/
