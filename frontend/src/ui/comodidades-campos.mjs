@@ -9,7 +9,7 @@
 // ============================================================================
 
 import { CURSOS_ITA } from '../perfis/pretextuais-ita.mjs';
-import { CURSOS_UNIP } from '../perfis/cursos-unip.mjs';
+import { CURSOS_UNIP } from '../perfis/cursos-unip.mts';
 import * as st from '../state.js';
 
 const paginas = document.getElementById('paginas');

@@ -45,6 +45,8 @@ objetivo.
 - [x] Migrar `constants.js` para `constants.ts`, preservar os valores em runtime
   e exportar o tipo `TipoBloco`; atualizar imports para a extensão TS usada pelo
   Node nos testes diretos.
+- [x] Migrar o catálogo de cursos da UNIP para `perfis/cursos-unip.mts` e
+  atualizar os dois consumidores, mantendo a lista ordenada e imutável.
 - [x] Passar typecheck, lint, build e suíte do navegador (8 cenários) após o lote;
   120 testes unitários próximos também passaram.
 - [x] Verificar manualmente no Chromium os modos Largura, Página inteira e Livre.
@@ -205,7 +207,8 @@ sem preservar os fluxos existentes.
 - [x] Converter `formatar.js` para `formatar.ts` e o parser BibTeX para
   `bibtex.mts`; atualizar seus consumidores e testes.
 - [x] Converter `constants.js` para `constants.ts` com literais constantes e
-  predicados tipados para os campos e colunas.
+  predicados tipados para os campos e colunas; migrar também o catálogo isolado
+  `perfis/cursos-unip.mts`.
 - [ ] Converter constantes e funções restantes sem dependência de DOM ou estado
   compartilhado.
 - [ ] Converter os demais módulos de matemática e normalização de opções;

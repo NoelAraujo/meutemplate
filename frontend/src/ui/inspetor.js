@@ -45,7 +45,7 @@ import {
   LISTAS_OPCIONAIS_ITA, listaOpcionalAtiva, entradasListasIta, PAGINAS_POS_TEXTUAIS_ITA,
 } from '../perfis/pretextuais-ita.mjs';
 import { especializacaoDoCurso } from '../perfis/pretextuais-ita-folhas.mjs';
-import { CURSOS_UNIP } from '../perfis/cursos-unip.mjs';
+import { CURSOS_UNIP } from '../perfis/cursos-unip.mts';
 import { GRUPOS_ABERTOS_PADRAO, agruparEmSecoes } from './grupos.ts';
 import { ACOES_INLINE, calcularEstatisticasTexto, htmlEstatisticas, htmlBarraSintaxe } from './inspetor-stats.mjs';
 import { criarCartaoDeImagem } from './inspetor-imagem.ts';

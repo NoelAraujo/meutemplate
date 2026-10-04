@@ -1,6 +1,6 @@
 // Catálogo oficial de cursos de graduação da UNIP (presencial, semipresencial
 // e EAD). Fonte: https://www.unip.br/cursos/graduacao/index.aspx
-export const CURSOS_UNIP = Object.freeze([
+export const CURSOS_UNIP: readonly string[] = Object.freeze([
   'Administração',
   'Análise e Desenvolvimento de Sistemas',
   'Arquitetura e Urbanismo',
