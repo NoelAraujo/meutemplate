@@ -8,6 +8,13 @@ imagens/
 __pycache__/
 *.pyc
 
+# Suíte de testes E2E e de navegador: fica só no disco (a pedido do usuário).
+# ATENÇÃO: isto vale para arquivos NOVOS. Os 177 arquivos que já estão no
+# histórico continuam rastreados — `gitignore` não desrastreia sozinho; para
+# tirá-los seria preciso `git rm -r --cached testes/`, o que quebraria
+# `npm test` (frontend/package.json) num clone novo.
+testes/
+
 # Logs locais de diagnóstico, append-only durante investigações.
 testes/logs/
 
