@@ -79,6 +79,8 @@ declare namespace Y {
   function applyUpdate(doc: Doc, update: Uint8Array, origem?: unknown): void;
   function encodeStateAsUpdate(doc: Doc, vetorAlvo?: Uint8Array): Uint8Array;
   function encodeStateVector(doc: Doc): Uint8Array;
+  /** Une N updates num só. Comutativo, associativo e idempotente. */
+  function mergeUpdates(updates: Uint8Array[]): Uint8Array;
   function createRelativePositionFromTypeIndex(tipo: AbstractType, indice: number, assoc?: number): unknown;
   function encodeRelativePosition(posicao: unknown): Uint8Array;
   function decodeRelativePosition(bytes: Uint8Array): unknown;
