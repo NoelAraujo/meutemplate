@@ -348,12 +348,12 @@ export class MotorVanillaAdapter {
    * No perfil TG ITA, `prancha` sai da lista, como em `ui/palette.js`.
    */
   paleta() {
-    const ita = st.doc.estilo?.id === FORMATO_PAGINA.TG_ITA;
+    const academico = ['tg-ita', 'tcc-unip'].includes(st.doc.estilo?.id);
     return paletaPorCategoria()
       .map(({ nome, tipos }) => ({
         nome,
         tipos: tipos
-          .filter((tipo) => !(ita && tipo === TIPO_BLOCO.PRANCHA))
+          .filter((tipo) => !(academico && ['prancha', 'nota-lateral'].includes(tipo)))
           .map((tipo) => ({
             tipo,
             label: blocks[tipo].label,

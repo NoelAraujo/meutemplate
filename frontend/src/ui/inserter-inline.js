@@ -185,6 +185,8 @@ export function criarInserterInline({ paginas, area, blocos, aoAdicionar }) {
 
   botaoGuia.addEventListener('click', () => {
     if (!borda) return;
+    const notaLateral = menu.querySelector('[data-tipo="nota-lateral"]');
+    if (notaLateral) notaLateral.hidden = document.documentElement.dataset.perfilDocumento !== 'artbook';
     const documento = blocos();
     registrarDiagnostico('insercao', 'menu-inline-aberto', {
       origem: 'inline', indice: borda.indice, divisao: borda.divisao,
@@ -224,7 +226,7 @@ export function criarInserterInline({ paginas, area, blocos, aoAdicionar }) {
   });
 
   menu.addEventListener('keydown', (evento) => {
-    const botoes = [...menu.querySelectorAll('button')];
+    const botoes = [...menu.querySelectorAll('button:not([hidden])')];
     const atual = botoes.indexOf(document.activeElement);
     if (evento.key === 'Escape') {
       evento.preventDefault();

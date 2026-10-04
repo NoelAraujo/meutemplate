@@ -61,7 +61,7 @@ import { gerarPaginasPosTextuaisUnip } from '../perfis/pretextuais-unip.mjs';
 export function criarListasDeBlocos({
   elLista, elListaPretextuais = null, elPainelPretextuais = null, elListaRefs, numeros, paginas, referenciasCitadas, celulaAtual, redesenhar,
   previsualizarDocumento, destacar, irParaPagina, selecionarCelula,
-  aoMudarEstrutura = () => {},
+  aoMudarEstrutura = () => {}, aoAdicionarPosTextual = () => {},
 }) {
   // Um arrasto termina com um clique; sem esta trava o bloco seria selecionado
   // logo depois de solto, e o clique poderia cair num botão da linha.
@@ -128,6 +128,14 @@ export function criarListasDeBlocos({
     elLista.innerHTML = '';
     const frag = document.createDocumentFragment();
     let ordem = 0;
+    if (unipAtivo) {
+      const comandos = document.createElement('li');
+      comandos.className = 'comandos-pos-textuais';
+      comandos.innerHTML = '<span>Apêndices e anexos</span>'
+        + '<div><button type="button" data-adicionar-pos-textual="apendice">+ Novo apêndice</button>'
+        + '<button type="button" data-adicionar-pos-textual="anexo">+ Novo anexo</button></div>';
+      frag.appendChild(comandos);
+    }
     for (const grupo of grupos) {
       const linhas = grupo.ids.map((id) => linhaDeBloco({ b: porId.get(id), ordem: ++ordem, ctx, citadas }));
       frag.appendChild(grupoDePagina(grupo.pagina, linhas));
@@ -316,6 +324,11 @@ export function criarListasDeBlocos({
 
   function aoClicar(e) {
     if (arrastouRecentemente) return;
+    const adicionarPosTextual = e.target.closest('[data-adicionar-pos-textual]');
+    if (adicionarPosTextual) {
+      aoAdicionarPosTextual(adicionarPosTextual.dataset.adicionarPosTextual);
+      return;
+    }
     const cabecalho = e.target.closest('.pagina-cabecalho');
     if (cabecalho) {
       const grupo = cabecalho.closest('.pagina-grupo');

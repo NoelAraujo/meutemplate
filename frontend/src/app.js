@@ -441,8 +441,7 @@ function inserirBlocoNoPosTextual(tipo, indice, destino, defaults) {
 
 function adicionarElementoPosTextual(tipoElemento) {
   if (!['apendice', 'anexo'].includes(tipoElemento) || (noModoColaborativo() && !salaColaborativa?.editavel)) return;
-  const pre = st.doc.blocks.find((b) => b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP);
-  if (!pre) return;
+  let pre = st.doc.blocks.find((b) => b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP);
   const usados = new Set(st.doc.blocks.map((b) => b.dados?._posTextual)
     .filter((pos) => pos?.marcador && pos.tipoElemento === tipoElemento).map((pos) => pos.letra));
   let letra = 'B';
@@ -456,6 +455,11 @@ function adicionarElementoPosTextual(tipoElemento) {
   const campo = tipoElemento === 'apendice' ? 'conteudoApendice' : 'conteudoAnexo';
   let id;
   const criar = () => {
+    if (!pre) {
+      const preId = st.insertBlockAt({ indice: 0, tipo: TIPO_BLOCO.PRETEXTUAIS_UNIP,
+        dados: structuredClone(blocks[TIPO_BLOCO.PRETEXTUAIS_UNIP].defaults), semHistorico: true });
+      pre = st.blocoPorId(preId);
+    }
     id = st.insertBlockAt({ indice: st.doc.blocks.length, tipo: TIPO_BLOCO.CAPITULO,
       dados: { ...structuredClone(blocks[TIPO_BLOCO.CAPITULO]?.defaults || {}),
         titulo: `Título do ${tipoElemento}` }, semHistorico: true });
@@ -1033,6 +1037,7 @@ const paleta = criarPaleta({
   elPaleta,
   pretextuaisAtivo: () => ['tg-ita', 'tcc-unip'].includes(document.documentElement.dataset.perfilDocumento),
   perfilPretextual: () => document.documentElement.dataset.perfilDocumento,
+  aoAdicionarPosTextual: adicionarElementoPosTextual,
   aoInserirPretextuais() {
     diagnosticarInsercao('pretextuais-iniciados');
     const unip = document.documentElement.dataset.perfilDocumento === 'tcc-unip';
@@ -1652,6 +1657,7 @@ const listas = criarListasDeBlocos({
   irParaPagina: (numero) => rolarAtePagina(numero),
   selecionarCelula: (id, linha, tipo) => selecionarCelulaDaLinha(id, linha, tipo),
   aoMudarEstrutura: publicarEstruturaColaborativa,
+  aoAdicionarPosTextual: adicionarElementoPosTextual,
 });
 
 /**

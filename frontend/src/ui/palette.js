@@ -21,7 +21,7 @@ import { COLUNA } from '../constants.js';
  *   (cópia porque o bloco criado não pode compartilhar o objeto do registry).
  * @returns {{desenhar: () => void}}
  */
-export function criarPaleta({ elPaleta, aoAdicionar, aoInserirPretextuais, pretextuaisAtivo = () => false, perfilPretextual = () => 'tg-ita' }) {
+export function criarPaleta({ elPaleta, aoAdicionar, aoInserirPretextuais, aoAdicionarPosTextual = () => {}, pretextuaisAtivo = () => false, perfilPretextual = () => 'tg-ita' }) {
   function montarBotao(tipo) {
     const def = blocks[tipo];
     if (!def) return;
@@ -53,9 +53,23 @@ export function criarPaleta({ elPaleta, aoAdicionar, aoInserirPretextuais, prete
           : 'Adiciona capa, folhas iniciais, resumos, listas necessárias e sumário em uma ação';
         atalho.addEventListener('click', aoInserirPretextuais);
         elPaleta.appendChild(atalho);
+        if (unip) {
+          const tituloPosTextuais = document.createElement('div');
+          tituloPosTextuais.className = 'paleta-grupo';
+          tituloPosTextuais.textContent = 'Apêndices e anexos';
+          elPaleta.appendChild(tituloPosTextuais);
+          for (const [tipo, rotulo] of [['apendice', 'Novo apêndice'], ['anexo', 'Novo anexo']]) {
+            const botao = document.createElement('button');
+            botao.type = 'button';
+            botao.textContent = rotulo;
+            botao.addEventListener('click', () => aoAdicionarPosTextual(tipo));
+            elPaleta.appendChild(botao);
+          }
+        }
       }
       paletaPorCategoria().forEach(({ nome, tipos }) => {
-        const disponiveis = pretextuaisAtivo() ? tipos.filter((tipo) => tipo !== 'prancha') : tipos;
+        const disponiveis = pretextuaisAtivo()
+          ? tipos.filter((tipo) => tipo !== 'prancha' && tipo !== 'nota-lateral') : tipos;
         if (!disponiveis.length) return;
         const grupo = document.createElement('div');
         grupo.className = 'paleta-grupo';
