@@ -3,51 +3,51 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Como funciona a colaboração — do ponto de vista do aluno</title>
+<title>Editor colaborativo — as telas dos dois alunos</title>
 <!--
   filepath: testes/apresentacao-sincronizacao/index.html
   ============================================================================
-  Apresentação animada da colaboração, do ponto de vista do aluno.
+  MOCKUP DO PRODUTO — não é uma explicação sobre ele.
 
-  COMO FUNCIONA
-  Os dois aparelhos mostram a TELA REAL do editor em miniatura: a barra de
-  menus (Arquivo, Documento, Exibição, Colaboração), o chip do projeto com o
-  botão Salvar, o painel esquerdo com as três abas (Inserir, Estrutura,
-  Inspetor), a folha no centro e o inspetor à direita — mais o rodapé com o
-  estado da colaboração. A estrutura espelha o `frontend/editor.html`.
+  A página É a tela que o aluno vê: os dois editores abertos lado a lado (o seu
+  e o do colega), com a barra de menus, o painel de abas, a folha e o inspetor
+  como no `frontend/editor.html`. Ao navegar (Próximo / Anterior), o PRODUTO
+  reage: os blocos ganham faixa na cor de quem escreveu, o painel "Alterações"
+  lista o que é seu e o que chegou do outro, os avisos aparecem no canto e as
+  janelas (histórico, versões, comparar) abrem por cima.
 
-  Cada cena traz uma lista de APONTAMENTOS: `{ alvo, texto }`. Ao navegar
-  (Próximo / Anterior, setas ou espaço), a cena é aplicada e os apontamentos
-  aparecem em sequência, cada um ancorado no elemento da tela que ele explica —
-  e o elemento ganha um contorno. Não há tooltip por hover: quem explica é a
-  navegação.
+  Nada aqui explica o mecanismo: as telas e as mensagens falam por si, com o
+  texto que o aluno leria de verdade.
 
-  As 11 cenas seguem os checkpoints do
-  docs/arquitetura/PLANO-CRDT-HISTORICO-VERSOES.md:
-    cenas 1-2   sala em tempo real (CP5.1)
-    cenas 3-5   offline -> reconexão -> convergência (CP5.1/CP5.3)
-    cena  6     mesma frase editada nos dois (CP5.2)
-    cenas 7-8   versões nomeadas: criar, comparar, restaurar (CP1-CP3)
-    cenas 9-10  levar num arquivo .artbook e unir (decisão 6 / CP5.6)
-    cena  11    o que isso garante, e o limite honesto (CP5.4)
+  Roteiro (checkpoints do docs/arquitetura/PLANO-CRDT-HISTORICO-VERSOES.md):
+    cenas 1-3   sala em tempo real (CP5.1)
+    cenas 4-6   offline -> reconexão -> convergência (CP5.1/CP5.3)
+    cena  7     mesma frase editada nos dois (CP5.2)
+    cenas 8-9   linha do tempo e versões nomeadas (CP1-CP3)
+    cena  10    comparar e restaurar (CP2.4/CP3.1)
+    cena  11    levar num arquivo e unir (decisão 6 / CP5.6)
   ============================================================================
 -->
 <style>
   :root {
-    --fundo: #f6f7fb;
+    --fundo: #eef0f6;
     --papel: #ffffff;
     --tinta: #1f2430;
     --tinta-fraca: #626b7d;
     --linha: #e3e6ef;
     --acento: #4f46e5;
     --acento-claro: #eef0ff;
+    --ana: #4f46e5;
+    --ana-claro: #eef0ff;
+    --bruno: #0e9488;
+    --bruno-claro: #e0f2f1;
     --ok: #12855b;
     --ok-claro: #e6f6ee;
     --aviso: #b45309;
     --aviso-claro: #fdf1e3;
     --erro: #c02626;
     --erro-claro: #fdeaea;
-    --sombra: 0 1px 2px rgba(24, 30, 45, .06), 0 8px 24px rgba(24, 30, 45, .07);
+    --sombra: 0 1px 2px rgba(24, 30, 45, .06), 0 8px 24px rgba(24, 30, 45, .08);
     --raio: 12px;
   }
 
@@ -55,227 +55,236 @@
 
   body {
     margin: 0; background: var(--fundo); color: var(--tinta);
-    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
 
-  .pagina { max-width: 1240px; margin: 0 auto; padding: 26px 18px 44px; }
-
-  header.topo { margin-bottom: 18px; }
-  header.topo h1 { margin: 0 0 6px; font-size: 1.55rem; letter-spacing: -.01em; }
-  header.topo p { margin: 0; color: var(--tinta-fraca); max-width: 74ch; }
-  header.topo .aviso-dica {
-    margin-top: 10px; font-size: .82rem; color: #3b3f6b;
-    background: var(--acento-claro); border: 1px solid #dfe2ff;
-    padding: 7px 11px; border-radius: 9px; display: inline-block;
-  }
+  .pagina { max-width: 1300px; margin: 0 auto; padding: 20px 16px 40px; }
 
   /* ------------------------------------------------------------- controles */
-  /* Folga generosa: os balões dos apontamentos sobem a partir do palco, e sem
-     esse respiro eles encostavam na barra de controles. */
-  .controles { margin: 0 0 34px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .controles { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
   button {
-    font: inherit; font-size: .87rem; font-weight: 620;
-    padding: 8px 14px; border-radius: 9px; cursor: pointer;
-    border: 1px solid var(--linha); background: var(--papel); color: var(--tinta);
-    transition: background .2s ease, border-color .2s ease, transform .05s ease;
+    font: inherit; font-size: .85rem; font-weight: 620;
+    padding: 7px 13px; border-radius: 8px; cursor: pointer;
+    border: 1px solid #d6dae6; background: var(--papel); color: var(--tinta);
+    transition: background .18s ease, border-color .18s ease;
   }
-  button:hover { border-color: #c9cfe0; background: #fbfbfe; }
-  button:active { transform: translateY(1px); }
+  button:hover { border-color: #bcc3d6; background: #fbfbfe; }
   button.principal { background: var(--acento); border-color: var(--acento); color: #fff; }
   button.principal:hover { background: #4338ca; }
   button:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
 
-  .barra-progresso { flex: 1; min-width: 130px; height: 6px; background: var(--linha); border-radius: 999px; overflow: hidden; }
+  .barra-progresso { flex: 1; min-width: 120px; height: 6px; background: #dfe3ee; border-radius: 999px; overflow: hidden; }
   .barra-progresso > i { display: block; height: 100%; width: 0; background: var(--acento); border-radius: 999px; transition: width .25s linear; }
 
-  /* ------------------------------------------------------------------ palco */
-  .palco {
-    display: grid; grid-template-columns: 1fr 104px 1fr; gap: 12px;
-    align-items: start; margin-bottom: 16px;
-  }
+  /* ---------------------------------------------------------------- palco */
+  .palco { display: grid; grid-template-columns: 1fr 88px 1fr; gap: 10px; align-items: start; }
 
-  .dispositivo { display: grid; gap: 8px; }
-
-  .janela {
-    background: var(--papel); border: 1px solid var(--linha); border-radius: var(--raio);
-    box-shadow: var(--sombra); overflow: hidden;
+  .editor {
+    position: relative; background: var(--papel); border: 1px solid var(--linha);
+    border-radius: var(--raio); box-shadow: var(--sombra); overflow: hidden;
     transition: border-color .3s ease;
   }
-  .dispositivo[data-rede="offline"] .janela { border-color: #f0c9a8; }
+  .editor[data-rede="offline"] { border-color: #f0c9a8; }
 
-  /* barra de menus do editor */
-  .j-barra {
+  /* barra de menus */
+  .e-barra {
     display: flex; align-items: center; gap: 5px; flex-wrap: wrap;
     background: #f2f4f9; border-bottom: 1px solid var(--linha); padding: 7px 9px;
   }
-  .j-marca { font-weight: 780; font-size: .72rem; margin-right: 3px; }
-  .j-menu {
+  .e-marca { font-weight: 780; font-size: .7rem; margin-right: 2px; }
+  .e-menu {
     border: 1px solid var(--linha); background: #fff; border-radius: 6px;
-    padding: 2px 7px; font-size: .68rem; font-weight: 620; white-space: nowrap;
+    padding: 2px 7px; font-size: .66rem; font-weight: 620; white-space: nowrap;
   }
-  .j-espaco { flex: 1; }
-  .j-chip {
+  .e-espaco { flex: 1; }
+  .e-presenca { display: inline-flex; gap: 3px; margin-right: 4px; }
+  .e-presenca .av {
+    width: 18px; height: 18px; border-radius: 50%; color: #fff;
+    font-size: .6rem; font-weight: 800; display: grid; place-items: center;
+    transition: opacity .3s ease, filter .3s ease;
+  }
+  .e-presenca .av[data-quem="ana"] { background: var(--ana); }
+  .e-presenca .av[data-quem="bruno"] { background: var(--bruno); }
+  .e-presenca .av.ausente { opacity: .22; filter: grayscale(1); }
+  .e-presenca .av.offline { background: #9aa3b5; }
+  .e-presenca .av.offline::after {
+    content: "!"; position: absolute; margin: 12px 0 0 12px;
+    font-size: .5rem; color: var(--erro);
+  }
+  .e-chip {
     border: 1px solid var(--linha); background: #fff; border-radius: 999px;
-    padding: 2px 8px; font-size: .66rem; color: var(--tinta-fraca); white-space: nowrap;
+    padding: 2px 8px; font-size: .64rem; color: var(--tinta-fraca); white-space: nowrap;
   }
-  .j-salvar {
-    border: 1px solid var(--acento); background: var(--acento); color: #fff;
-    border-radius: 6px; padding: 2px 9px; font-size: .68rem; font-weight: 650;
-  }
-  .j-rede {
-    display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 999px;
-    font-size: .62rem; font-weight: 700; background: var(--ok-claro); color: var(--ok);
-  }
-  .dispositivo[data-rede="offline"] .j-rede { background: var(--erro-claro); color: var(--erro); }
+  .e-salvar { border: 1px solid var(--acento); background: var(--acento); color: #fff; border-radius: 6px; padding: 2px 9px; font-size: .66rem; font-weight: 650; }
 
-  /* corpo: painel | folha | inspetor */
-  .j-corpo { display: grid; grid-template-columns: 92px 1fr 78px; min-height: 232px; }
+  /* corpo */
+  .e-corpo { display: grid; grid-template-columns: 152px 1fr 84px; min-height: 300px; }
 
-  .j-painel {
-    border-right: 1px solid var(--linha); background: #fcfcfe;
-    padding: 7px 6px; display: grid; gap: 5px; align-content: start;
+  .e-painel { border-right: 1px solid var(--linha); background: #fcfcfe; display: grid; grid-template-rows: auto 1fr; }
+  .e-abas { display: flex; flex-direction: column; gap: 3px; padding: 6px 6px 4px; border-bottom: 1px solid var(--linha); }
+  .e-abas span {
+    font-size: .62rem; font-weight: 700; text-align: center; padding: 3px 0;
+    border: 1px solid var(--linha); border-radius: 5px; background: #fff; color: var(--tinta-fraca);
   }
-  .j-aba {
-    font-size: .6rem; font-weight: 700; text-align: center;
-    border: 1px solid var(--linha); border-radius: 4px; padding: 2px 0; background: #fff;
-  }
-  .j-aba.on { background: var(--acento); border-color: var(--acento); color: #fff; }
-  .j-grupo { font-size: .55rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--tinta-fraca); margin-top: 2px; }
-  .j-botao { border: 1px solid var(--linha); border-radius: 4px; background: #fff; padding: 2px 4px; font-size: .6rem; }
-  .j-item { border-left: 2px solid var(--linha); padding: 1px 0 1px 4px; font-size: .6rem; color: var(--tinta-fraca); }
-  .j-item.sel { border-left-color: var(--acento); background: var(--acento-claro); color: var(--tinta); }
+  .e-abas span.on { background: var(--acento); border-color: var(--acento); color: #fff; }
+  .e-abas span.on.alteracoes { background: var(--aviso); border-color: var(--aviso); }
+  .e-conteudo { padding: 7px 6px; display: grid; gap: 5px; align-content: start; overflow: hidden; }
+  .e-grupo { font-size: .54rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--tinta-fraca); }
+  .e-botao { border: 1px solid var(--linha); border-radius: 5px; background: #fff; padding: 3px 5px; font-size: .6rem; }
+  .e-item { border-left: 2px solid var(--linha); padding: 1px 0 1px 5px; font-size: .6rem; color: var(--tinta-fraca); }
+  .e-item.sel { border-left-color: var(--acento); background: var(--acento-claro); color: var(--tinta); }
 
-  .j-folha {
-    background: #fff; padding: 10px 11px; display: grid; gap: 7px; align-content: start;
-    min-height: 232px;
-  }
+  /* painel "Alterações" (aba nova) */
+  .alt-lista { display: grid; gap: 4px; }
+  .alt { border-left: 3px solid var(--linha); border-radius: 0 5px 5px 0; padding: 3px 5px; background: #fff; font-size: .58rem; }
+  .alt.ana { border-left-color: var(--ana); background: var(--ana-claro); }
+  .alt.bruno { border-left-color: var(--bruno); background: var(--bruno-claro); }
+  .alt b { font-size: .6rem; }
+  .alt span { color: var(--tinta-fraca); margin-left: 4px; }
+  .alt-vazio { font-size: .58rem; color: var(--tinta-fraca); padding: 3px 5px; }
 
-  .j-inspetor {
-    border-left: 1px solid var(--linha); background: #fcfcfe;
-    padding: 7px 6px; display: grid; gap: 5px; align-content: start;
-  }
-  .j-titulo { font-size: .6rem; font-weight: 800; color: var(--tinta-fraca); }
-  .j-secao { font-size: .56rem; font-weight: 800; color: var(--tinta-fraca); display: flex; justify-content: space-between; }
-  .j-campo { border: 1px solid var(--linha); border-radius: 4px; background: #fff; padding: 3px 5px; font-size: .58rem; color: var(--tinta-fraca); }
+  .e-folha { background: #fff; padding: 11px 12px; display: grid; gap: 8px; align-content: start; }
 
-  /* blocos da folha */
-  .bloco {
-    border-left: 2px solid transparent; padding: 2px 0 2px 7px; border-radius: 0 5px 5px 0;
-    transition: background .4s ease, border-color .4s ease;
-  }
-  .bloco .rotulo { font-size: .66rem; font-weight: 750; color: var(--tinta-fraca); }
-  .bloco .texto { font-size: .72rem; margin-top: 1px; }
-  .bloco .texto em { font-style: normal; }
-  .bloco.novo { border-left-color: var(--acento); background: var(--acento-claro); }
-  .bloco.novo .texto em { background: #dfe2ff; border-radius: 3px; padding: 0 1px; }
-  .bloco.revisar { border-left-color: var(--aviso); background: var(--aviso-claro); }
-  .bloco.revisar .texto em { background: #f7e2c4; border-radius: 3px; padding: 0 1px; }
-  .bloco.revisar::after {
-    content: "revise este trecho"; display: block; margin-top: 2px;
-    font-size: .58rem; font-weight: 800; color: var(--aviso);
-    text-transform: uppercase; letter-spacing: .04em;
-  }
+  .e-inspetor { border-left: 1px solid var(--linha); background: #fcfcfe; padding: 7px 6px; display: grid; gap: 5px; align-content: start; }
+  .e-titulo { font-size: .58rem; font-weight: 800; color: var(--tinta-fraca); }
+  .e-secao { font-size: .54rem; font-weight: 800; color: var(--tinta-fraca); display: flex; justify-content: space-between; }
+  .e-campo { border: 1px solid var(--linha); border-radius: 4px; background: #fff; padding: 3px 5px; font-size: .56rem; color: var(--tinta-fraca); }
 
-  /* rodapé do dispositivo */
-  .j-rodape { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-height: 24px; }
-  .chip {
-    font-size: .68rem; font-weight: 650; padding: 3px 9px; border-radius: 999px;
-    background: #eef0f4; color: var(--tinta-fraca); opacity: 0; transform: translateY(3px);
+  /* bloco da folha, com a faixa do autor */
+  .bl {
+    position: relative; padding: 2px 0 2px 9px; border-radius: 0 5px 5px 0;
+    transition: background .4s ease;
   }
-  .chip.mostra { opacity: 1; transform: none; transition: opacity .3s ease, transform .3s ease; }
-  .chip[data-tom="ok"] { background: var(--ok-claro); color: var(--ok); }
-  .chip[data-tom="offline"] { background: var(--erro-claro); color: var(--erro); }
-  .chip[data-tom="espera"] { background: var(--aviso-claro); color: var(--aviso); }
-  .pendentes {
-    font-size: .68rem; font-weight: 650; color: var(--aviso);
-    background: var(--aviso-claro); padding: 3px 9px; border-radius: 999px; opacity: 0;
+  .bl::before { content: ""; position: absolute; left: 0; top: 2px; bottom: 2px; width: 3px; border-radius: 2px; }
+  .bl.de-ana::before { background: var(--ana); }
+  .bl.de-bruno::before { background: var(--bruno); }
+  .bl.de-ambos::before { background: repeating-linear-gradient(180deg, var(--ana) 0 5px, var(--bruno) 5px 10px); }
+  .bl .quem {
+    display: inline-block; font-size: .55rem; font-weight: 800; letter-spacing: .03em;
+    border-radius: 999px; padding: 0 6px; margin-bottom: 1px; text-transform: uppercase;
   }
-  .pendentes.mostra { opacity: 1; }
+  .bl.de-ana .quem { background: var(--ana-claro); color: #4338ca; }
+  .bl.de-bruno .quem { background: var(--bruno-claro); color: #0f766e; }
+  .bl.de-ambos .quem { background: var(--aviso-claro); color: var(--aviso); }
+  .bl .rot { font-size: .68rem; font-weight: 750; color: var(--tinta-fraca); }
+  .bl .txt { font-size: .76rem; }
+  .bl .txt em { font-style: normal; }
+  .bl.de-ana .txt em { background: #dfe2ff; border-radius: 3px; padding: 0 1px; }
+  .bl.de-bruno .txt em { background: #cdeae7; border-radius: 3px; padding: 0 1px; }
+  .bl.de-ambos { background: var(--aviso-claro); }
+  .bl.de-ambos .txt em { background: #f7e2c4; border-radius: 3px; padding: 0 1px; }
+  .bl .revisar { display: block; margin-top: 2px; font-size: .56rem; font-weight: 800; color: var(--aviso); text-transform: uppercase; letter-spacing: .04em; }
+
+  /* rodapé + avisos */
+  .e-rodape { padding: 6px 9px; border-top: 1px solid var(--linha); display: flex; align-items: center; gap: 6px; min-height: 26px; }
+  .e-status { font-size: .64rem; font-weight: 650; padding: 2px 8px; border-radius: 999px; background: #eef0f4; color: var(--tinta-fraca); }
+  .e-status[data-tom="ok"] { background: var(--ok-claro); color: var(--ok); }
+  .e-status[data-tom="offline"] { background: var(--erro-claro); color: var(--erro); }
+  .e-status[data-tom="espera"] { background: var(--aviso-claro); color: var(--aviso); }
+
+  .avisos {
+    position: absolute; right: 8px; bottom: 34px; display: grid; gap: 6px;
+    max-width: 260px; justify-items: end; pointer-events: none;
+  }
+  .aviso {
+    background: #1b2030; color: #fff; border-radius: 9px; padding: 7px 10px;
+    font-size: .68rem; line-height: 1.4; box-shadow: 0 8px 22px rgba(15,20,35,.3);
+    display: flex; gap: 7px; align-items: flex-start;
+    opacity: 0; transform: translateY(6px);
+    animation: entrarAviso .28s ease forwards;
+  }
+  .aviso b { font-weight: 700; }
+  .aviso .ico { flex: none; }
+  .aviso.ok { border-left: 3px solid var(--ok); }
+  .aviso.espera { border-left: 3px solid var(--aviso); }
+  @keyframes entrarAviso { to { opacity: 1; transform: none; } }
 
   /* enlace */
-  .enlace { position: relative; display: flex; align-items: center; justify-content: center; min-height: 260px; }
+  .enlace { position: relative; display: flex; align-items: center; justify-content: center; min-height: 340px; }
   .enlace .trilho {
-    position: absolute; left: 0; right: 0; top: 50%; height: 2px;
-    background: repeating-linear-gradient(90deg, var(--linha) 0 6px, transparent 6px 12px);
+    position: absolute; left: 0; right: 0; top: 46%; height: 2px;
+    background: repeating-linear-gradient(90deg, #cfd5e4 0 6px, transparent 6px 12px);
     transform: translateY(-50%); transition: background .3s ease;
   }
   .enlace[data-rede="offline"] .trilho { background: repeating-linear-gradient(90deg, #f0c9a8 0 4px, transparent 4px 10px); }
   .enlace .selo {
-    position: relative; z-index: 4; background: var(--fundo); padding: 3px 8px; border-radius: 999px;
-    font-size: .66rem; font-weight: 700; color: var(--tinta-fraca);
-    border: 1px solid var(--linha); white-space: nowrap;
+    position: relative; z-index: 3; background: var(--fundo); padding: 3px 8px; border-radius: 999px;
+    font-size: .64rem; font-weight: 700; color: var(--tinta-fraca); border: 1px solid #d6dae6; white-space: nowrap;
   }
   .enlace[data-rede="offline"] .selo { color: var(--erro); border-color: #f0c9a8; }
   .pacote {
-    position: absolute; top: 50%; width: 11px; height: 11px; border-radius: 50%;
+    position: absolute; top: 46%; width: 10px; height: 10px; border-radius: 50%;
     background: var(--acento); box-shadow: 0 0 0 3px var(--acento-claro);
-    transform: translate(-50%, -50%); z-index: 3;
+    transform: translate(-50%, -50%); z-index: 2;
   }
-  .pacote.arq { border-radius: 3px; background: #0e9488; box-shadow: 0 0 0 3px #e0f2f1; }
+  .pacote.arq { border-radius: 3px; background: var(--bruno); box-shadow: 0 0 0 3px var(--bruno-claro); }
 
-  /* ------------------------------------------------------- painel auxiliar */
-  .painel {
-    background: var(--papel); border: 1px solid var(--linha); border-radius: var(--raio);
-    box-shadow: var(--sombra); padding: 14px 16px; margin-bottom: 16px;
+  /* ------------------------------------------------- janela do produto */
+  .janela {
+    margin-top: 14px; background: var(--papel); border: 1px solid var(--linha);
+    border-radius: var(--raio); box-shadow: var(--sombra); overflow: hidden;
   }
-  .painel[hidden] { display: none; }
-  .painel h3 { margin: 0 0 10px; font-size: .95rem; }
-  .painel .nota { margin: 10px 0 0; font-size: .8rem; color: var(--tinta-fraca); }
+  .janela[hidden] { display: none; }
+  .janela > header {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 10px 14px; background: #f2f4f9; border-bottom: 1px solid var(--linha);
+  }
+  .janela > header h2 { margin: 0; font-size: .92rem; }
+  .janela > header .fechar { font-size: .8rem; padding: 3px 9px; }
+  .janela .corpo { padding: 14px; }
 
+  /* versões */
   .versoes { display: flex; gap: 10px; flex-wrap: wrap; }
-  .versao-card {
+  .versao {
     border: 1px solid var(--linha); border-radius: 10px; padding: 9px 12px;
-    min-width: 168px; background: #fcfcfe;
+    min-width: 190px; background: #fcfcfe; display: grid; gap: 2px;
   }
-  .versao-card.atual { border-color: var(--acento); background: var(--acento-claro); }
-  .versao-card.seguranca { border-color: var(--ok); background: var(--ok-claro); }
-  .versao-card .rot { font-weight: 700; font-size: .86rem; }
-  .versao-card .dat { font-size: .74rem; color: var(--tinta-fraca); }
+  .versao.atual { border-color: var(--acento); background: var(--acento-claro); }
+  .versao.seguranca { border-color: var(--ok); background: var(--ok-claro); }
+  .versao .rot { font-weight: 700; font-size: .86rem; }
+  .versao .dat { font-size: .74rem; color: var(--tinta-fraca); }
+  .versao .autor { font-size: .72rem; color: var(--tinta-fraca); display: flex; align-items: center; gap: 5px; }
+  .versao .autor i { width: 15px; height: 15px; border-radius: 50%; background: var(--ana); color: #fff; font-size: .52rem; font-weight: 800; display: grid; place-items: center; font-style: normal; }
 
-  .diff { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
-  .diff h4 { margin: 0 0 6px; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--tinta-fraca); }
-  .diff ul { margin: 0; padding-left: 16px; font-size: .84rem; }
-  .diff .vazio { color: var(--tinta-fraca); font-size: .84rem; }
+  /* diff */
+  .diff { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+  .diff h4 { margin: 0 0 6px; font-size: .74rem; text-transform: uppercase; letter-spacing: .04em; color: var(--tinta-fraca); }
+  .diff ul { margin: 0; padding-left: 16px; font-size: .82rem; }
+  .diff .nada { color: var(--tinta-fraca); font-size: .82rem; }
 
-  .resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
-  .resumo .item {
-    display: flex; gap: 9px; align-items: flex-start;
-    background: #fcfcfe; border: 1px solid var(--linha); border-radius: 10px; padding: 10px 12px;
+  /* linha do tempo */
+  .grafo { position: relative; padding-left: 28px; }
+  .grafo::before { content: ""; position: absolute; left: 8px; top: 12px; bottom: 12px; width: 2px; background: var(--linha); }
+  .no { position: relative; padding: 7px 0 7px 12px; display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+  .no::before {
+    content: ""; position: absolute; left: -24px; top: 50%; transform: translateY(-50%);
+    width: 11px; height: 11px; border-radius: 50%; background: var(--linha);
+    border: 2px solid var(--papel); box-shadow: 0 0 0 1px var(--linha);
   }
-  .resumo .item .tique {
-    flex: none; width: 20px; height: 20px; border-radius: 50%;
-    background: var(--ok-claro); color: var(--ok); display: grid; place-items: center;
-    font-size: .72rem; font-weight: 800; margin-top: 1px;
-  }
-  .resumo .item b { display: block; font-size: .87rem; }
-  .resumo .item span { font-size: .8rem; color: var(--tinta-fraca); }
-  .limite {
-    margin-top: 12px; padding: 10px 12px; border-radius: 10px;
-    background: var(--aviso-claro); color: #7a4a06; font-size: .84rem; border: 1px solid #f3d9b5;
-  }
+  .no.marco::before { background: var(--acento); box-shadow: 0 0 0 1px var(--acento); }
+  .no.merge::before { background: var(--ok); box-shadow: 0 0 0 1px var(--ok); }
+  .no .quando { font-size: .72rem; color: var(--tinta-fraca); font-variant-numeric: tabular-nums; }
+  .no .texto { font-size: .82rem; }
+  .no .av-mini { width: 16px; height: 16px; border-radius: 50%; color: #fff; font-size: .54rem; font-weight: 800; display: grid; place-items: center; }
+  .no .av-mini.ana { background: var(--ana); }
+  .no .av-mini.bruno { background: var(--bruno); }
+  .no .selo { font-size: .64rem; font-weight: 750; border-radius: 999px; padding: 1px 8px; background: #eef0f4; color: var(--tinta-fraca); }
+  .no .selo.ok { background: var(--ok-claro); color: var(--ok); }
+  .no .selo.espera { background: var(--aviso-claro); color: var(--aviso); }
+  .ramos { position: relative; margin: 2px 0; padding-left: 20px; border-left: 2px solid var(--linha); margin-left: 8px; }
+  .ramos .no::before { left: -5px; }
+  .ramos .no.ana::before { background: var(--ana); box-shadow: 0 0 0 1px var(--ana); }
+  .ramos .no.bruno::before { background: var(--bruno); box-shadow: 0 0 0 1px var(--bruno); }
 
-  /* ------------------------------------------------------------- narrativa */
-  .narrativa {
-    background: var(--papel); border: 1px solid var(--linha); border-radius: var(--raio);
-    box-shadow: var(--sombra); padding: 15px 17px; display: grid; gap: 10px;
-  }
-  .narrativa .passo { font-size: .74rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--acento); }
-  .narrativa h2 { margin: 0; font-size: 1.16rem; letter-spacing: -.01em; }
-  .narrativa .faz-ve { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .narrativa .fv { background: #fafbfd; border: 1px solid var(--linha); border-radius: 10px; padding: 10px 12px; }
-  .narrativa .fv h4 { margin: 0 0 4px; font-size: .72rem; text-transform: uppercase; letter-spacing: .05em; color: var(--tinta-fraca); }
-  .narrativa .fv p { margin: 0; font-size: .88rem; }
-
-  /* ---------------------------------------------------------- apontamentos */
+  /* ------------------------------------------------------------ apontamento */
   .apontamento {
-    position: fixed; z-index: 900; max-width: 258px;
-    background: #1b2030; color: #fff; font-size: .74rem; line-height: 1.42;
+    position: fixed; z-index: 900; max-width: 250px;
+    background: #1b2030; color: #fff; font-size: .72rem; line-height: 1.42;
     padding: 7px 10px; border-radius: 8px;
     box-shadow: 0 10px 26px rgba(15, 20, 35, .3);
     opacity: 0; transform: translateY(5px) scale(.97);
-    transition: opacity .2s ease, transform .2s ease;
-    pointer-events: none;
+    transition: opacity .2s ease, transform .2s ease; pointer-events: none;
   }
   .apontamento.mostra { opacity: 1; transform: none; }
   .apontamento::after {
@@ -283,18 +292,22 @@
     width: 8px; height: 8px; background: inherit; transform: translateX(-50%) rotate(45deg);
   }
   .apontamento[data-pos="baixo"]::after { top: -4px; bottom: auto; }
+  .realcado { box-shadow: 0 0 0 2px var(--acento), 0 0 0 6px rgba(79,70,229,.16) !important; border-radius: 6px; position: relative; z-index: 6; }
 
-  .realcado {
-    box-shadow: 0 0 0 2px var(--acento), 0 0 0 6px rgba(79, 70, 229, .16) !important;
-    border-radius: 6px; position: relative; z-index: 6;
+  /* -------------------------------------------------------------- legenda */
+  .rodape-cena {
+    margin-top: 14px; background: var(--papel); border: 1px solid var(--linha);
+    border-radius: var(--raio); box-shadow: var(--sombra); padding: 12px 15px;
+    display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
   }
+  .rodape-cena .passo { font-size: .72rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--acento); }
+  .rodape-cena .texto { font-size: .9rem; }
 
-  @media (max-width: 980px) {
+  @media (max-width: 1040px) {
     .palco { grid-template-columns: 1fr; }
-    .enlace { min-height: 56px; }
+    .enlace { min-height: 60px; }
     .enlace .trilho { left: 12%; right: 12%; }
-    .narrativa .faz-ve { grid-template-columns: 1fr; }
-    .j-corpo { grid-template-columns: 86px 1fr 74px; }
+    .e-corpo { grid-template-columns: 110px 1fr 80px; }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -305,66 +318,53 @@
 <body>
 <div class="pagina">
 
-  <header class="topo">
-    <h1>Como funciona a colaboração no editor</h1>
-    <p>
-      Os dois aparelhos abaixo mostram <b>a tela real do editor</b> — a mesma dos dois lados.
-      Use <b>Próximo</b> e <b>Anterior</b>: a cada passo, os balões apontam o que está acontecendo
-      em cada parte da tela.
-    </p>
-    <div class="aviso-dica">Atalhos: <b>←</b> e <b>→</b> para navegar, <b>espaço</b> para pausar.</div>
-  </header>
-
   <footer class="controles">
     <button id="btn-anterior" type="button">← Anterior</button>
     <button id="btn-play" class="principal" type="button">Pausar</button>
     <button id="btn-proximo" type="button">Próximo →</button>
     <button id="btn-reiniciar" type="button">↺ Reiniciar</button>
-    <div class="barra-progresso" role="progressbar" aria-label="Progresso da animação" aria-valuemin="0" aria-valuemax="100" id="barra" aria-valuenow="0"><i id="progresso"></i></div>
+    <div class="barra-progresso" role="progressbar" aria-label="Progresso" aria-valuemin="0" aria-valuemax="100" id="barra" aria-valuenow="0"><i id="progresso"></i></div>
   </footer>
 
-  <section class="palco" aria-label="As duas telas do editor">
+  <section class="palco">
 
-    <!-- ============================== ANA ============================== -->
-    <div class="dispositivo" id="dev-ana" data-rede="online">
-      <div class="janela">
-        <div class="j-barra" id="ana-barra">
-          <span class="j-marca">artbook · editor</span>
-          <span class="j-menu" id="ana-menu-arquivo">Arquivo ▾</span>
-          <span class="j-menu">Documento ▾</span>
-          <span class="j-menu">Exibição ▾</span>
-          <span class="j-menu">Colaboração ▾ <span class="j-rede" id="ana-rede">online</span></span>
-          <span class="j-espaco"></span>
-          <span class="j-chip" id="ana-chip">meu-tcc · salvo</span>
-          <span class="j-salvar">Salvar</span>
+    <!-- ======================= VOCÊ (Ana) ======================= -->
+    <div class="editor" id="ed-ana" data-rede="online">
+      <div class="e-barra">
+        <span class="e-marca">artbook · editor</span>
+        <span class="e-menu" id="ana-menu-arquivo">Arquivo ▾</span>
+        <span class="e-menu">Documento ▾</span>
+        <span class="e-menu">Exibição ▾</span>
+        <span class="e-menu" id="ana-menu-colab">Colaboração ▾</span>
+        <span class="e-espaco"></span>
+        <span class="e-presenca" id="ana-presenca">
+          <span class="av" data-quem="ana" title="você">A</span>
+          <span class="av ausente" data-quem="bruno" title="Bruno">B</span>
+        </span>
+        <span class="e-chip" id="ana-chip">meu-tcc · salvo</span>
+        <span class="e-salvar">Salvar</span>
+      </div>
+      <div class="e-corpo">
+        <div class="e-painel">
+          <div class="e-abas" id="ana-abas">
+            <span data-aba="inserir">Inserir</span>
+            <span data-aba="estrutura">Estrutura</span>
+            <span data-aba="alteracoes">Alterações</span>
+            <span data-aba="inspetor">Inspetor</span>
+          </div>
+          <div class="e-conteudo" id="ana-painel"></div>
         </div>
-        <div class="j-corpo">
-          <div class="j-painel" id="ana-abas">
-            <span class="j-aba on">Inserir</span>
-            <span class="j-aba">Estrutura</span>
-            <span class="j-aba">Inspetor</span>
-            <span class="j-grupo">Texto</span>
-            <span class="j-botao">Parágrafo</span>
-            <span class="j-botao">Capítulo</span>
-            <span class="j-grupo">Livro</span>
-            <span class="j-item sel">1. Introdução</span>
-            <span class="j-item">2. Método</span>
-            <span class="j-item">3. Resultados</span>
-          </div>
-          <div class="j-folha" id="ana-folha"></div>
-          <div class="j-inspetor" id="ana-inspetor">
-            <span class="j-titulo">Editar bloco</span>
-            <span class="j-secao"><span>Conteúdo</span><span>▾</span></span>
-            <span class="j-campo">Texto…</span>
-            <span class="j-secao"><span>Aparência</span><span>▾</span></span>
-            <span class="j-campo">Coluna</span>
-          </div>
+        <div class="e-folha" id="ana-folha"></div>
+        <div class="e-inspetor">
+          <span class="e-titulo">Editar bloco</span>
+          <span class="e-secao"><span>Conteúdo</span><span>▾</span></span>
+          <span class="e-campo">Texto…</span>
+          <span class="e-secao"><span>Aparência</span><span>▾</span></span>
+          <span class="e-campo">Coluna</span>
         </div>
       </div>
-      <div class="j-rodape">
-        <span class="chip" id="ana-status"></span>
-        <span class="pendentes" id="ana-pendentes"></span>
-      </div>
+      <div class="e-rodape"><span class="e-status" id="ana-status"></span></div>
+      <div class="avisos" id="ana-avisos"></div>
     </div>
 
     <div class="enlace" id="enlace" data-rede="online">
@@ -372,58 +372,54 @@
       <span class="selo" id="selo-enlace">conectados</span>
     </div>
 
-    <!-- ============================= BRUNO ============================= -->
-    <div class="dispositivo" id="dev-bruno" data-rede="online">
-      <div class="janela">
-        <div class="j-barra" id="bruno-barra">
-          <span class="j-marca">artbook · editor</span>
-          <span class="j-menu" id="bruno-menu-arquivo">Arquivo ▾</span>
-          <span class="j-menu">Documento ▾</span>
-          <span class="j-menu">Exibição ▾</span>
-          <span class="j-menu">Colaboração ▾ <span class="j-rede" id="bruno-rede">online</span></span>
-          <span class="j-espaco"></span>
-          <span class="j-chip" id="bruno-chip">meu-tcc · salvo</span>
-          <span class="j-salvar">Salvar</span>
+    <!-- ======================= BRUNO ======================= -->
+    <div class="editor" id="ed-bruno" data-rede="online">
+      <div class="e-barra">
+        <span class="e-marca">artbook · editor</span>
+        <span class="e-menu" id="bruno-menu-arquivo">Arquivo ▾</span>
+        <span class="e-menu">Documento ▾</span>
+        <span class="e-menu">Exibição ▾</span>
+        <span class="e-menu" id="bruno-menu-colab">Colaboração ▾</span>
+        <span class="e-espaco"></span>
+        <span class="e-presenca" id="bruno-presenca">
+          <span class="av" data-quem="ana" title="Ana">A</span>
+          <span class="av" data-quem="bruno" title="você">B</span>
+        </span>
+        <span class="e-chip" id="bruno-chip">meu-tcc · salvo</span>
+        <span class="e-salvar">Salvar</span>
+      </div>
+      <div class="e-corpo">
+        <div class="e-painel">
+          <div class="e-abas" id="bruno-abas">
+            <span data-aba="inserir">Inserir</span>
+            <span data-aba="estrutura">Estrutura</span>
+            <span data-aba="alteracoes">Alterações</span>
+            <span data-aba="inspetor">Inspetor</span>
+          </div>
+          <div class="e-conteudo" id="bruno-painel"></div>
         </div>
-        <div class="j-corpo">
-          <div class="j-painel" id="bruno-abas">
-            <span class="j-aba on">Inserir</span>
-            <span class="j-aba">Estrutura</span>
-            <span class="j-aba">Inspetor</span>
-            <span class="j-grupo">Texto</span>
-            <span class="j-botao">Parágrafo</span>
-            <span class="j-botao">Capítulo</span>
-            <span class="j-grupo">Livro</span>
-            <span class="j-item sel">1. Introdução</span>
-            <span class="j-item">2. Método</span>
-            <span class="j-item">3. Resultados</span>
-          </div>
-          <div class="j-folha" id="bruno-folha"></div>
-          <div class="j-inspetor" id="bruno-inspetor">
-            <span class="j-titulo">Editar bloco</span>
-            <span class="j-secao"><span>Conteúdo</span><span>▾</span></span>
-            <span class="j-campo">Texto…</span>
-            <span class="j-secao"><span>Aparência</span><span>▾</span></span>
-            <span class="j-campo">Coluna</span>
-          </div>
+        <div class="e-folha" id="bruno-folha"></div>
+        <div class="e-inspetor">
+          <span class="e-titulo">Editar bloco</span>
+          <span class="e-secao"><span>Conteúdo</span><span>▾</span></span>
+          <span class="e-campo">Texto…</span>
+          <span class="e-secao"><span>Aparência</span><span>▾</span></span>
+          <span class="e-campo">Coluna</span>
         </div>
       </div>
-      <div class="j-rodape">
-        <span class="chip" id="bruno-status"></span>
-        <span class="pendentes" id="bruno-pendentes"></span>
-      </div>
+      <div class="e-rodape"><span class="e-status" id="bruno-status"></span></div>
     </div>
   </section>
 
-  <section class="painel" id="painel" hidden aria-live="polite"></section>
+  <!-- janela do produto: alterações grandes, histórico, versões, comparar -->
+  <section class="janela" id="janela" hidden>
+    <header><h2 id="janela-titulo"></h2><button class="fechar" type="button" id="janela-fechar">✕</button></header>
+    <div class="corpo" id="janela-corpo"></div>
+  </section>
 
-  <section class="narrativa" aria-live="polite">
-    <div class="passo" id="passo"></div>
-    <h2 id="titulo-cena"></h2>
-    <div class="faz-ve">
-      <div class="fv"><h4>O aluno faz</h4><p id="cena-faz"></p></div>
-      <div class="fv"><h4>O aluno vê</h4><p id="cena-ve"></p></div>
-    </div>
+  <section class="rodape-cena">
+    <span class="passo" id="passo"></span>
+    <span class="texto" id="legenda"></span>
   </section>
 </div>
 
@@ -435,8 +431,7 @@
   const reduzirMovimento = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // ========================================================================
-  // APONTAMENTOS — balões ancorados num elemento da tela, mostrados pela
-  // navegação (não por hover). Cada cena declara os seus.
+  // Apontamentos: balões ancorados na própria tela do produto.
   // ========================================================================
   let apontamentos = [];
 
@@ -447,12 +442,8 @@
   };
 
   const posicionarApontamentos = () => {
-    // A barra de controles fica logo acima do palco. Um balão que subisse até
-    // lá tapava os botões de navegação, então ela entra como área proibida,
-    // junto com os balões já colocados.
     const barra = document.querySelector(".controles");
     const rc = barra ? barra.getBoundingClientRect() : null;
-
     const colocados = [];
     const colide = (x, y, w, h) => {
       if (rc && !(x + w < rc.left - 8 || x > rc.right + 8 || y + h < rc.top - 8 || y > rc.bottom + 8)) return true;
@@ -466,9 +457,6 @@
       const t = balao.getBoundingClientRect();
       const centro = r.left + r.width / 2;
       const x = Math.max(8, Math.min(window.innerWidth - t.width - 8, centro - t.width / 2));
-
-      // Procura uma posição DESCENDO em passos a partir de `y0`. Descer (em vez
-      // de subir) é o que impede o balão de voltar para cima dos controles.
       const acharY = (y0, limite) => {
         let y = y0;
         while (y + t.height <= limite && y + t.height <= window.innerHeight - 8) {
@@ -477,15 +465,13 @@
         }
         return null;
       };
-
-      let y = acharY(r.top - t.height - 12, r.top - 6);              // acima do alvo
-      if (y === null) y = acharY(r.bottom + 12, window.innerHeight); // abaixo dele
+      let y = acharY(r.top - t.height - 12, r.top - 6);
+      if (y === null) y = acharY(r.bottom + 12, window.innerHeight);
       if (y === null) y = Math.max(8, Math.min(window.innerHeight - t.height - 8, r.top - t.height - 12));
 
       colocados.push({ x, y, w: t.width, h: t.height });
       balao.style.left = `${Math.round(x)}px`;
       balao.style.top = `${Math.round(y)}px`;
-      // A seta segue o lado onde o balão acabou ficando, não onde ele começou.
       balao.dataset.pos = y > r.top + r.height / 2 ? "baixo" : "cima";
       balao.style.setProperty("--seta", `${Math.round(centro - x)}px`);
     }
@@ -504,10 +490,8 @@
       document.body.appendChild(balao);
       apontamentos.push(balao);
       alvo.classList.add("realcado");
-      setTimeout(() => balao.classList.add("mostra"), reduzirMovimento ? 0 : i * 170);
+      setTimeout(() => balao.classList.add("mostra"), reduzirMovimento ? 0 : i * 160);
     });
-    // Posiciona já na primeira volta e de novo depois de aparecerem (o balão
-    // só tem largura real quando entra no layout).
     posicionarApontamentos();
     requestAnimationFrame(posicionarApontamentos);
   };
@@ -516,253 +500,260 @@
   window.addEventListener("resize", posicionarApontamentos);
 
   // ========================================================================
-  // Conteúdo das cenas.
+  // Conteúdo.
   // ========================================================================
   const BASE = {
     b1: { rotulo: "1. Introdução", texto: "O presente trabalho investiga o escoamento em alas voadoras." },
     b2: { rotulo: "2. Método", texto: "Foram analisados dados de túnel de vento." },
     b3: { rotulo: "3. Resultados", texto: "Os ensaios mostraram boa aderência." },
   };
-  const bloco = (base, acrescimo, estado) => ({
+  const bl = (base, acrescimo, autor, extra) => ({
     rotulo: base.rotulo,
     texto: base.texto.replace(/\.$/, "") + (acrescimo || "") + ".",
-    estado,
+    autor,
+    ...extra,
   });
   const folha = (b1, b2, b3) => ({ b1, b2, b3 });
-  const INICIAL = folha(bloco(BASE.b1), bloco(BASE.b2), bloco(BASE.b3));
+  const SEM_MARCA = folha(bl(BASE.b1), bl(BASE.b2), bl(BASE.b3));
+
+  const PAINEL_INSERIR = [
+    { t: "grupo", v: "Texto" },
+    { t: "botao", v: "Parágrafo" },
+    { t: "botao", v: "Cabeçalho de capítulo" },
+    { t: "grupo", v: "Estrutura do livro" },
+    { t: "item", v: "1. Introdução", sel: true },
+    { t: "item", v: "2. Método" },
+    { t: "item", v: "3. Resultados" },
+  ];
 
   const CENAS = [
     {
-      titulo: "Um projeto, duas cópias",
-      faz: "Ana abre o projeto e convida o Bruno pelo link.",
-      ve: "A mesma tela nos dois aparelhos. Cada navegador guarda uma cópia inteira do documento — não existe um “arquivo central” que um possa sobrescrever.",
-      duracao: 9000,
+      legenda: "Você abre o projeto. Ninguém mais na sala ainda.",
+      duracao: 7000,
       estado: {
-        ana: { rede: "online", status: "cópia local pronta", tom: "ok", folha: INICIAL },
-        bruno: { rede: "online", status: "cópia local pronta", tom: "ok", folha: INICIAL },
-        enlace: "conectados",
+        ana: { rede: "online", chip: "meu-tcc · salvo", status: "cópia local pronta", tom: "ok", aba: "inserir", folha: SEM_MARCA },
+        bruno: { rede: "online", chip: "meu-tcc · salvo", status: "", tom: "", aba: "inserir", folha: SEM_MARCA },
+        presenca: { ana: true, bruno: false },
+        enlace: "sem ninguém",
       },
-      apontamentos: [
-        { alvo: "ana-barra", texto: "A barra do editor: Arquivo (projetos e exportação), Documento (formato), Exibição (encaixe e tema) e Colaboração (a sala). À direita ficam o chip com o nome do arquivo e o botão Salvar." },
-        { alvo: "bruno-folha", texto: "A mesma folha dos dois lados — é aqui que se escreve, clicando e digitando." },
-      ],
+      apontamentos: [{ alvo: "ana-abas", texto: "As abas do painel: Inserir, Estrutura, Alterações e Inspetor." }],
     },
     {
-      titulo: "Editando juntos, ao vivo",
-      faz: "Ana escreve na Introdução; Bruno escreve no Método.",
-      ve: "O texto aparece no outro aparelho em milissegundos. Não existe botão “salvar” para lembrar.",
+      legenda: "Bruno entra pela sala. O avatar dele aparece na barra, com a cor dele.",
+      duracao: 8000,
+      estado: {
+        ana: { rede: "online", chip: "meu-tcc · salvo", status: "sincronizado · 1 par", tom: "ok", aba: "inserir", folha: SEM_MARCA },
+        bruno: { rede: "online", chip: "meu-tcc · salvo", status: "sincronizado · 1 par", tom: "ok", aba: "inserir", folha: SEM_MARCA },
+        presenca: { ana: true, bruno: true },
+        enlace: "conectados",
+        avisos: [{ ico: "👤", texto: "<b>Bruno entrou na sala</b>", tom: "ok" }],
+      },
+      apontamentos: [{ alvo: "ana-presenca", texto: "Quem está na sala, com a cor de cada um. A sua cor é a mesma das suas alterações." }],
+    },
+    {
+      legenda: "Vocês editam ao mesmo tempo. Cada bloco ganha a faixa de quem escreveu.",
       duracao: 9000,
       estado: {
         ana: {
-          rede: "online", status: "sincronizado", tom: "ok",
-          folha: folha(bloco(BASE.b1, " com alta sustentação", "novo"), bloco(BASE.b2), bloco(BASE.b3)),
+          rede: "online", chip: "meu-tcc · salvo", status: "sincronizado · 1 par", tom: "ok", aba: "inserir",
+          folha: folha(bl(BASE.b1, " com alta sustentação", "ana"), bl(BASE.b2), bl(BASE.b3)),
         },
         bruno: {
-          rede: "online", status: "sincronizado", tom: "ok",
-          folha: folha(bloco(BASE.b1), bloco(BASE.b2, " e simulação CFD", "novo"), bloco(BASE.b3)),
+          rede: "online", chip: "meu-tcc · salvo", status: "sincronizado · 1 par", tom: "ok", aba: "inserir",
+          folha: folha(bl(BASE.b1, " com alta sustentação", "ana"), bl(BASE.b2, " e simulação CFD", "bruno"), bl(BASE.b3)),
         },
+        presenca: { ana: true, bruno: true },
         enlace: "conectados",
         pacotes: "ambos",
       },
       apontamentos: [
-        { alvo: "ana-folha", texto: "Ana escreve direto na folha. O trecho que acabou de entrar fica marcado em azul." },
-        { alvo: "bruno-folha", texto: "A edição dela já está aqui, e a do Bruno já está lá — a bolinha no meio é a mudança viajando." },
-        { alvo: "bruno-abas", texto: "O painel esquerdo tem três abas: Inserir (blocos), Estrutura (a ordem do livro) e Inspetor." },
-        { alvo: "ana-inspetor", texto: "O inspetor cuida só do que NÃO é texto: coluna, linguagem, URL da imagem, etiqueta." },
+        { alvo: "ana-folha", texto: "Faixa azul: escrito por você. Faixa verde: escrito pelo Bruno." },
+        { alvo: "bruno-folha", texto: "A mesma marcação do outro lado — cada um vê de quem é cada trecho." },
       ],
     },
     {
-      titulo: "O wi-fi do Bruno cai",
-      faz: "Nada — o editor não pede nada.",
-      ve: "O indicador do Bruno fica vermelho: “offline · sua cópia é a que vale”. O editor continua funcionando, porque trabalha na cópia local.",
-      duracao: 9000,
+      legenda: "Bruno fica sem internet. O avatar dele fica cinza, e o seu trabalho continua.",
+      duracao: 8000,
       estado: {
-        ana: { rede: "online", status: "sincronizado", tom: "ok", folha: INICIAL },
-        bruno: { rede: "offline", status: "offline · sua cópia é a que vale", tom: "offline", folha: INICIAL },
+        ana: {
+          rede: "online", chip: "meu-tcc · salvo", status: "Bruno está offline", tom: "espera", aba: "inserir",
+          folha: folha(bl(BASE.b1, " com alta sustentação", "ana"), bl(BASE.b2, " e simulação CFD", "bruno"), bl(BASE.b3)),
+        },
+        bruno: {
+          rede: "offline", chip: "meu-tcc · salvo localmente", status: "offline · trabalhando na sua cópia", tom: "offline", aba: "inserir",
+          folha: folha(bl(BASE.b1, " com alta sustentação", "ana"), bl(BASE.b2, " e simulação CFD", "bruno"), bl(BASE.b3)),
+        },
+        presenca: { ana: true, bruno: "offline" },
         enlace: "sem ligação",
         rede: "offline",
+        avisos: [{ ico: "📶", texto: "<b>Bruno ficou sem internet</b><br>As mudanças dele estão guardadas no aparelho dele e vão junto na reconexão. Você pode continuar.", tom: "espera" }],
       },
-      apontamentos: [
-        { alvo: "bruno-rede", texto: "O indicador de colaboração, dentro do menu Colaboração, fica vermelho: este aparelho perdeu a sala." },
-        { alvo: "bruno-status", texto: "“sua cópia é a que vale” — o editor segue funcionando na cópia local. Nada é bloqueado." },
-      ],
+      apontamentos: [{ alvo: "ana-status", texto: "O estado da sala, na barra de baixo do editor." }],
     },
     {
-      titulo: "Cada um mexe numa parte",
-      faz: "Bruno continua no Método; Ana avança nos Resultados.",
-      ve: "Cada aparelho mostra quantas mudanças estão esperando. Ninguém é bloqueado e nada é perdido — as mudanças ficam guardadas em cada cópia.",
+      legenda: "Cada um mexe numa parte. O painel Alterações mostra o que é seu e o que ainda não chegou.",
       duracao: 10000,
       estado: {
         ana: {
-          rede: "online", status: "aguardando o Bruno", tom: "espera", pendentes: "1 mudança esperando",
-          folha: folha(bloco(BASE.b1), bloco(BASE.b2), bloco(BASE.b3, " até 12°", "novo")),
+          rede: "online", chip: "meu-tcc · salvo", status: "1 alteração sua ainda não foi", tom: "espera", aba: "alteracoes",
+          folha: folha(bl(BASE.b1, " com alta sustentação", "ana"), bl(BASE.b2, " e simulação CFD", "bruno"), bl(BASE.b3, " até 12°", "ana")),
+          alteracoes: {
+            minhas: [{ onde: "3. Resultados · texto", quando: "14:22" }],
+            outros: [],
+            nota: "Bruno está offline — o que ele escrever chega quando ele voltar.",
+          },
         },
         bruno: {
-          rede: "offline", status: "offline · sua cópia é a que vale", tom: "offline", pendentes: "1 mudança esperando",
-          folha: folha(bloco(BASE.b1), bloco(BASE.b2, " e simulação CFD", "novo"), bloco(BASE.b3)),
+          rede: "offline", chip: "meu-tcc · salvo localmente", status: "1 alteração sua ainda não foi", tom: "offline", aba: "alteracoes",
+          folha: folha(bl(BASE.b1, " com alta sustentação", "ana"), bl(BASE.b2, " e simulação CFD e ensaios em voo", "bruno"), bl(BASE.b3, " até 12°", "ana")),
+          alteracoes: {
+            minhas: [{ onde: "2. Método · texto", quando: "14:25" }],
+            outros: [],
+            nota: "Você está offline — o que escrever chega quando a internet voltar.",
+          },
         },
+        presenca: { ana: true, bruno: "offline" },
         enlace: "sem ligação",
         rede: "offline",
       },
-      apontamentos: [
-        { alvo: "ana-pendentes", texto: "As mudanças feitas aqui ficam na fila, guardadas neste aparelho, esperando o outro voltar." },
-        { alvo: "bruno-pendentes", texto: "O mesmo do outro lado: o que o Bruno escreveu offline está salvo e vai junto na reconexão." },
-        { alvo: "bruno-folha", texto: "O texto continua sendo editado normalmente — sem aviso, sem bloqueio, sem “modo offline”." },
-      ],
+      apontamentos: [{ alvo: "ana-painel", texto: "Alterações: o que saiu daqui e o que chegou do outro, separados." }],
     },
     {
-      titulo: "A internet volta",
-      faz: "Nada — a reconexão é automática.",
-      ve: "Os dois trocam só o que falta. As duas contribuições aparecem nos dois lados, e o indicador volta para “sincronizado”. Nada foi perdido nem sobrescrito.",
+      legenda: "A internet voltou. As alterações do Bruno chegam e os dois ficam com o mesmo texto.",
       duracao: 10000,
       estado: {
         ana: {
-          rede: "online", status: "sincronizado", tom: "ok",
-          folha: folha(bloco(BASE.b1), bloco(BASE.b2, " e simulação CFD", "novo"), bloco(BASE.b3, " até 12°", "novo")),
+          rede: "online", chip: "meu-tcc · salvo", status: "sincronizado · 1 par", tom: "ok", aba: "alteracoes",
+          folha: folha(bl(BASE.b1, " com alta sustentação", "ana"), bl(BASE.b2, " e simulação CFD", "bruno"), bl(BASE.b3, " até 12°", "ana")),
+          alteracoes: {
+            minhas: [{ onde: "3. Resultados · texto", quando: "14:22" }],
+            outros: [
+              { onde: "2. Método · texto", quando: "14:25" },
+              { onde: "2. Método · figura", quando: "14:19" },
+              { onde: "Figura 1 · bloco novo", quando: "14:11" },
+            ],
+          },
         },
         bruno: {
-          rede: "online", status: "sincronizado", tom: "ok",
-          folha: folha(bloco(BASE.b1), bloco(BASE.b2, " e simulação CFD", "novo"), bloco(BASE.b3, " até 12°", "novo")),
+          rede: "online", chip: "meu-tcc · salvo", status: "sincronizado · 1 par", tom: "ok", aba: "alteracoes",
+          folha: folha(bl(BASE.b1, " com alta sustentação", "ana"), bl(BASE.b2, " e simulação CFD", "bruno"), bl(BASE.b3, " até 12°", "ana")),
+          alteracoes: {
+            minhas: [
+              { onde: "2. Método · texto", quando: "14:25" },
+              { onde: "2. Método · figura", quando: "14:19" },
+              { onde: "Figura 1 · bloco novo", quando: "14:11" },
+            ],
+            outros: [{ onde: "3. Resultados · texto", quando: "14:22" }],
+          },
         },
+        presenca: { ana: true, bruno: true },
         enlace: "conectados",
         pacotes: "ambos",
+        avisos: [{ ico: "⬇️", texto: "<b>3 alterações do Bruno chegaram</b><br>Veja em Alterações → Do Bruno. Nada foi sobrescrito.", tom: "ok" }],
       },
-      apontamentos: [
-        { alvo: "ana-rede", texto: "Verde de novo: reconectou sozinho, sem pedir nada." },
-        { alvo: "bruno-folha", texto: "A contribuição da Ana chegou aqui, e a do Bruno chegou lá. Os dois documentos ficaram idênticos." },
-      ],
+      apontamentos: [{ alvo: "ana-painel", texto: "Agora a lista “Do Bruno” está preenchida — e a sua continua separada." }],
     },
     {
-      titulo: "E se os dois mexerem na MESMA frase?",
-      faz: "Os dois editam o Método, sem se ver.",
-      ve: "As duas edições entram, na mesma ordem nos dois aparelhos. Como ninguém “ganhou”, o trecho fica destacado pedindo revisão humana.",
+      legenda: "Os dois editaram o mesmo trecho. O bloco fica hachurado com as duas cores.",
       duracao: 10000,
       estado: {
         ana: {
-          rede: "online", status: "sincronizado", tom: "ok",
-          folha: folha(bloco(BASE.b1), bloco(BASE.b2, ", simulação CFD e ensaios em voo", "revisar"), bloco(BASE.b3)),
+          rede: "online", chip: "meu-tcc · salvo", status: "1 trecho para revisar", tom: "espera", aba: "alteracoes",
+          folha: folha(
+            bl(BASE.b1, " com alta sustentação", "ana"),
+            { rotulo: BASE.b2.rotulo, texto: "Foram analisados dados de túnel de vento, simulação CFD e ensaios em voo.", autor: "ambos", revisar: true },
+            bl(BASE.b3, " até 12°", "ana"),
+          ),
+          alteracoes: { minhas: [{ onde: "3. Resultados · texto", quando: "14:22" }], outros: [{ onde: "2. Método · texto", quando: "14:31" }] },
         },
         bruno: {
-          rede: "online", status: "sincronizado", tom: "ok",
-          folha: folha(bloco(BASE.b1), bloco(BASE.b2, ", simulação CFD e ensaios em voo", "revisar"), bloco(BASE.b3)),
+          rede: "online", chip: "meu-tcc · salvo", status: "1 trecho para revisar", tom: "espera", aba: "alteracoes",
+          folha: folha(
+            bl(BASE.b1, " com alta sustentação", "ana"),
+            { rotulo: BASE.b2.rotulo, texto: "Foram analisados dados de túnel de vento, simulação CFD e ensaios em voo.", autor: "ambos", revisar: true },
+            bl(BASE.b3, " até 12°", "ana"),
+          ),
+          alteracoes: { minhas: [{ onde: "2. Método · texto", quando: "14:31" }], outros: [{ onde: "3. Resultados · texto", quando: "14:22" }] },
         },
+        presenca: { ana: true, bruno: true },
         enlace: "conectados",
+        avisos: [{ ico: "⚠️", texto: "<b>Este trecho foi editado por você e por Bruno</b><br>As duas edições entraram. Confira antes de seguir.", tom: "espera" }],
       },
-      apontamentos: [
-        { alvo: "ana-folha", texto: "Trecho editado pelos dois: as duas versões entram, e o bloco fica destacado em laranja." },
-        { alvo: "bruno-folha", texto: "Aqui o destaque é o mesmo — o resultado é determinístico, os dois veem igual." },
-      ],
+      apontamentos: [{ alvo: "ana-folha", texto: "Faixa hachurada = os dois mexeram. É o único caso que pede uma decisão." }],
     },
     {
-      titulo: "Histórico: criar uma versão",
-      faz: "Ana clica em “Criar versão” e dá o nome “entrega 1”.",
-      ve: "Um cartão entra na lista, com data, nome e tamanho. A versão fica guardada no aparelho dela e pode ser reaberta semanas depois.",
-      duracao: 9000,
-      estado: {
-        ana: {
-          rede: "online", status: "sincronizado", tom: "ok",
-          folha: folha(bloco(BASE.b1), bloco(BASE.b2, ", simulação CFD e ensaios em voo", "revisar"), bloco(BASE.b3, " até 12°", "novo")),
-        },
-        bruno: {
-          rede: "online", status: "sincronizado", tom: "ok",
-          folha: folha(bloco(BASE.b1), bloco(BASE.b2, ", simulação CFD e ensaios em voo", "revisar"), bloco(BASE.b3, " até 12°", "novo")),
-        },
-        enlace: "conectados",
-        painel: "historico",
-      },
-      apontamentos: [
-        { alvo: "ana-chip", texto: "“Criar versão” fica junto do projeto. A versão é guardada no próprio navegador, sem servidor e sem conta." },
-        { alvo: "painel-versao-1", texto: "A versão vira um cartão com data, nome e tamanho. Reabre semanas depois, mesmo sem internet." },
-      ],
-    },
-    {
-      titulo: "Comparar e restaurar",
-      faz: "Ana abre a versão, vê o que mudou e clica em “Restaurar”.",
-      ve: "Antes de voltar atrás, o editor mostra o que entrou, o que saiu e o que mudou. Restaurar não apaga nada: cria uma revisão nova e mantém a anterior na lista.",
+      legenda: "Colaboração → Histórico: a linha do tempo do documento, no espírito de um cliente git.",
       duracao: 11000,
       estado: {
         ana: {
-          rede: "online", status: "sincronizado", tom: "ok",
-          folha: folha(bloco(BASE.b1), bloco(BASE.b2), bloco(BASE.b3)),
+          rede: "online", chip: "meu-tcc · salvo", status: "sincronizado · 1 par", tom: "ok", aba: "estrutura",
+          folha: folha(bl(BASE.b1, " com alta sustentação", "ana"), bl(BASE.b2, " e simulação CFD", "bruno"), bl(BASE.b3, " até 12°", "ana")),
         },
         bruno: {
-          rede: "online", status: "sincronizado", tom: "ok",
-          folha: folha(bloco(BASE.b1), bloco(BASE.b2), bloco(BASE.b3)),
+          rede: "online", chip: "meu-tcc · salvo", status: "sincronizado · 1 par", tom: "ok", aba: "estrutura",
+          folha: folha(bl(BASE.b1, " com alta sustentação", "ana"), bl(BASE.b2, " e simulação CFD", "bruno"), bl(BASE.b3, " até 12°", "ana")),
         },
+        presenca: { ana: true, bruno: true },
         enlace: "conectados",
-        painel: "diff",
+        janela: "historico",
       },
-      apontamentos: [
-        { alvo: "painel-diff", texto: "A comparação, por bloco: o que entrou, o que saiu e quais campos mudaram." },
-        { alvo: "painel-seguranca", texto: "Antes de restaurar, o editor guarda sozinho o estado atual — a versão de segurança." },
-        { alvo: "ana-folha", texto: "A folha volta ao conteúdo da versão escolhida, como uma revisão NOVA. Nada é apagado do histórico." },
-      ],
+      apontamentos: [{ alvo: "janela-corpo", texto: "Os ramos paralelos são o tempo em que cada um editou sozinho; o nó verde é a reconexão." }],
     },
     {
-      titulo: "Sem internet: o projeto viaja num arquivo",
-      faz: "Ana exporta o projeto e manda para o Bruno por e-mail ou pen-drive.",
-      ve: "Um arquivo único com o projeto inteiro. Cada um tem a sua contribuição guardada — e nada foi trocado pela rede.",
+      legenda: "Versões: você cria “entrega 1” e ela fica guardada neste navegador.",
       duracao: 9000,
       estado: {
         ana: {
-          rede: "offline", status: "exportou o projeto", tom: "espera",
-          folha: folha(bloco(BASE.b1), bloco(BASE.b2), bloco(BASE.b3, " até 12°", "novo")),
+          rede: "online", chip: "meu-tcc · salvo", status: "sincronizado · 1 par", tom: "ok", aba: "estrutura",
+          folha: folha(bl(BASE.b1, " com alta sustentação", "ana"), bl(BASE.b2, " e simulação CFD", "bruno"), bl(BASE.b3, " até 12°", "ana")),
         },
         bruno: {
-          rede: "offline", status: "recebeu o arquivo", tom: "espera",
-          folha: folha(bloco(BASE.b1), bloco(BASE.b2, " e simulação CFD", "novo"), bloco(BASE.b3)),
+          rede: "online", chip: "meu-tcc · salvo", status: "sincronizado · 1 par", tom: "ok", aba: "estrutura",
+          folha: folha(bl(BASE.b1, " com alta sustentação", "ana"), bl(BASE.b2, " e simulação CFD", "bruno"), bl(BASE.b3, " até 12°", "ana")),
         },
+        presenca: { ana: true, bruno: true },
+        enlace: "conectados",
+        janela: "versoes",
+      },
+      apontamentos: [{ alvo: "janela-corpo", texto: "Cada versão guarda data, nome, tamanho e quem criou." }],
+    },
+    {
+      legenda: "Comparar e restaurar: o editor mostra o que mudou e cria uma revisão nova.",
+      duracao: 11000,
+      estado: {
+        ana: {
+          rede: "online", chip: "meu-tcc · salvo", status: "sincronizado · 1 par", tom: "ok", aba: "estrutura",
+          folha: SEM_MARCA,
+        },
+        bruno: {
+          rede: "online", chip: "meu-tcc · salvo", status: "sincronizado · 1 par", tom: "ok", aba: "estrutura",
+          folha: SEM_MARCA,
+        },
+        presenca: { ana: true, bruno: true },
+        enlace: "conectados",
+        janela: "comparar",
+      },
+      apontamentos: [{ alvo: "janela-corpo", texto: "Antes de restaurar, o estado atual vira uma versão de segurança." }],
+    },
+    {
+      legenda: "Sem internet: o projeto viaja num arquivo e os dois se juntam depois.",
+      duracao: 11000,
+      estado: {
+        ana: {
+          rede: "offline", chip: "projeto exportado", status: "offline · trabalhando na sua cópia", tom: "offline", aba: "estrutura",
+          folha: folha(bl(BASE.b1, " com alta sustentação", "ana"), bl(BASE.b2, " e simulação CFD", "bruno"), bl(BASE.b3, " até 12°", "ana")),
+        },
+        bruno: {
+          rede: "offline", chip: "projeto unido", status: "offline · trabalhando na sua cópia", tom: "offline", aba: "estrutura",
+          folha: folha(bl(BASE.b1, " com alta sustentação", "ana"), bl(BASE.b2, " e simulação CFD", "bruno"), bl(BASE.b3, " até 12°", "ana")),
+        },
+        presenca: { ana: true, bruno: true },
         enlace: "sem ligação",
         rede: "offline",
         arquivo: true,
+        avisos: [{ ico: "📄", texto: "<b>Projeto exportado</b><br>Arquivo com o documento inteiro, para levar a outro computador.", tom: "ok" }],
       },
-      apontamentos: [
-        { alvo: "ana-menu-arquivo", texto: "É no menu Arquivo que saem os pacotes: .zip LaTeX, .tex, .bib — e o arquivo do projeto para levar a outro computador." },
-        { alvo: "bruno-folha", texto: "Cada um tem a sua contribuição guardada na própria cópia, mesmo sem nenhuma conexão." },
-      ],
-    },
-    {
-      titulo: "Unir os dois arquivos",
-      faz: "Bruno abre o arquivo que recebeu e une com o dele.",
-      ve: "As duas contribuições aparecem juntas no documento dele. Unir usa o mesmo mecanismo da sala — então não há dois caminhos que possam divergir.",
-      duracao: 10000,
-      estado: {
-        ana: {
-          rede: "offline", status: "exportou o projeto", tom: "espera",
-          folha: folha(bloco(BASE.b1), bloco(BASE.b2), bloco(BASE.b3, " até 12°", "novo")),
-        },
-        bruno: {
-          rede: "offline", status: "uniu os dois arquivos", tom: "ok",
-          folha: folha(bloco(BASE.b1), bloco(BASE.b2, " e simulação CFD", "novo"), bloco(BASE.b3, " até 12°", "novo")),
-        },
-        enlace: "sem ligação",
-        rede: "offline",
-      },
-      apontamentos: [
-        { alvo: "bruno-menu-arquivo", texto: "Abrir o arquivo recebido é pelo menu Arquivo. Unir é o mesmo mecanismo que a sala usa pela rede." },
-        { alvo: "bruno-folha", texto: "As duas contribuições aparecem juntas. Nenhum arquivo sobrescreve o outro." },
-      ],
-    },
-    {
-      titulo: "O que isso garante",
-      faz: "Usar o editor normalmente, com ou sem internet.",
-      ve: "O trabalho de cada um sobrevive à queda de conexão, os dois lados convergem ao se reencontrarem, e as versões ficam guardadas no próprio aparelho.",
-      duracao: 11000,
-      estado: {
-        ana: {
-          rede: "online", status: "sincronizado", tom: "ok",
-          folha: folha(bloco(BASE.b1), bloco(BASE.b2, " e simulação CFD", "novo"), bloco(BASE.b3, " até 12°", "novo")),
-        },
-        bruno: {
-          rede: "online", status: "sincronizado", tom: "ok",
-          folha: folha(bloco(BASE.b1), bloco(BASE.b2, " e simulação CFD", "novo"), bloco(BASE.b3, " até 12°", "novo")),
-        },
-        enlace: "conectados",
-        painel: "resumo",
-      },
-      apontamentos: [
-        { alvo: "painel-resumo", texto: "O resumo do que a solução garante — e o limite honesto: sem servidor, um aparelho novo precisa receber uma cópia." },
-      ],
+      apontamentos: [{ alvo: "ana-menu-arquivo", texto: "É no menu Arquivo que o projeto sai e volta como arquivo." }],
     },
   ];
 
@@ -774,34 +765,108 @@
     for (const chave of ["b1", "b2", "b3"]) {
       const item = dados[chave];
       const div = document.createElement("div");
-      div.className = "bloco";
-      if (item.estado) div.classList.add(item.estado);
+      div.className = "bl" + (item.autor ? ` de-${item.autor}` : "");
+      if (item.autor) {
+        const quem = document.createElement("span");
+        quem.className = "quem";
+        quem.textContent = item.autor === "ambos" ? "os dois" : item.autor === "ana" ? "você" : "Bruno";
+        div.appendChild(quem);
+      }
       const rot = document.createElement("div");
-      rot.className = "rotulo";
+      rot.className = "rot";
       rot.textContent = item.rotulo;
       const txt = document.createElement("div");
-      txt.className = "texto";
+      txt.className = "txt";
       const em = document.createElement("em");
       em.textContent = item.texto;
       txt.appendChild(em);
       div.append(rot, txt);
+      if (item.revisar) {
+        const rev = document.createElement("span");
+        rev.className = "revisar";
+        rev.textContent = "editado pelos dois — confira";
+        div.appendChild(rev);
+      }
       destino.appendChild(div);
     }
   };
 
-  const aplicarLado = (lado, cfg) => {
-    el(`dev-${lado}`).dataset.rede = cfg.rede || "online";
-    el(`${lado}-rede`).textContent = cfg.rede === "offline" ? "offline" : "online";
+  const renderPainelLateral = (destino, lado, cfg) => {
+    destino.replaceChildren();
+    if (cfg.aba === "alteracoes" && cfg.alteracoes) {
+      const grupo = (titulo, itens, classe, vazio) => {
+        const g = document.createElement("span");
+        g.className = "e-grupo";
+        g.textContent = titulo;
+        destino.appendChild(g);
+        if (!itens.length) {
+          const v = document.createElement("span");
+          v.className = "alt-vazio";
+          v.textContent = vazio;
+          destino.appendChild(v);
+          return;
+        }
+        for (const a of itens) {
+          const linha = document.createElement("span");
+          linha.className = `alt ${classe}`;
+          const b = document.createElement("b");
+          b.textContent = a.onde;
+          const s = document.createElement("span");
+          s.textContent = a.quando;
+          linha.append(b, s);
+          destino.appendChild(linha);
+        }
+      };
+      grupo("Suas alterações (ainda não foram)", cfg.alteracoes.minhas, "ana", "nenhuma pendente");
+      grupo("Do Bruno (chegaram agora)", cfg.alteracoes.outros, "bruno", cfg.alteracoes.nota || "nada novo");
+      return;
+    }
+    for (const p of PAINEL_INSERIR) {
+      const n = document.createElement("span");
+      n.className = p.t === "grupo" ? "e-grupo" : p.t === "botao" ? "e-botao" : `e-item${p.sel ? " sel" : ""}`;
+      n.textContent = p.v;
+      destino.appendChild(n);
+    }
+  };
 
+  const renderAvisos = (destino, lista) => {
+    destino.replaceChildren();
+    if (!lista || !lista.length) return;
+    lista.forEach((a, i) => {
+      const div = document.createElement("div");
+      div.className = `aviso ${a.tom || ""}`;
+      div.style.animationDelay = `${reduzirMovimento ? 0 : i * 200}ms`;
+      const ico = document.createElement("span");
+      ico.className = "ico";
+      ico.textContent = a.ico;
+      const corpo = document.createElement("span");
+      corpo.innerHTML = a.texto;
+      div.append(ico, corpo);
+      destino.appendChild(div);
+    });
+  };
+
+  const aplicarLado = (lado, cfg, presenca) => {
+    el(`ed-${lado}`).dataset.rede = cfg.rede || "online";
+
+    const pres = el(`${lado}-presenca`);
+    for (const av of pres.querySelectorAll(".av")) {
+      const quem = av.dataset.quem;
+      const estado = presenca[quem];
+      av.classList.toggle("ausente", !estado);
+      av.classList.toggle("offline", estado === "offline");
+    }
+
+    el(`${lado}-chip`).textContent = cfg.chip || "";
     const status = el(`${lado}-status`);
     status.textContent = cfg.status || "";
     status.dataset.tom = cfg.tom || "";
-    status.classList.toggle("mostra", Boolean(cfg.status));
 
-    const pend = el(`${lado}-pendentes`);
-    pend.textContent = cfg.pendentes || "";
-    pend.classList.toggle("mostra", Boolean(cfg.pendentes));
+    for (const aba of el(`${lado}-abas`).querySelectorAll("span")) {
+      aba.classList.toggle("on", aba.dataset.aba === cfg.aba);
+    }
 
+    renderPainelLateral(el(`${lado}-painel`), lado, cfg);
     renderFolha(el(`${lado}-folha`), cfg.folha);
   };
 
@@ -811,7 +876,7 @@
     if (reduzirMovimento) return;
     const enlace = el("enlace");
     const largura = enlace.clientWidth;
-    const margem = 14;
+    const margem = 12;
     for (let i = 0; i < quantidade; i += 1) {
       const p = document.createElement("div");
       p.className = classe ? `pacote ${classe}` : "pacote";
@@ -822,73 +887,108 @@
           { transform: `translate(${ida ? margem : largura - margem}px, -50%)` },
           { transform: `translate(${ida ? largura - margem : margem}px, -50%)` },
         ],
-        { duration: 950, delay: i * 260, easing: "ease-in-out", fill: "both" },
+        { duration: 950, delay: i * 250, easing: "ease-in-out", fill: "both" },
       );
       animacao.finished.then(() => p.remove()).catch(() => p.remove());
     }
   };
 
   const cardVersao = (v) => {
-    const card = document.createElement("div");
-    card.className = `versao-card ${v.classe || ""}`;
-    if (v.id) card.id = v.id;
+    const div = document.createElement("div");
+    div.className = `versao ${v.classe || ""}`;
     const rot = document.createElement("div");
     rot.className = "rot";
     rot.textContent = v.rot;
     const dat = document.createElement("div");
     dat.className = "dat";
     dat.textContent = v.dat;
-    card.append(rot, dat);
-    return card;
+    div.append(rot, dat);
+    if (v.autor) {
+      const a = document.createElement("div");
+      a.className = "autor";
+      const i = document.createElement("i");
+      i.textContent = "A";
+      const s = document.createElement("span");
+      s.textContent = v.autor;
+      a.append(i, s);
+      div.appendChild(a);
+    }
+    return div;
   };
 
-  const renderPainel = (tipo) => {
-    const painel = el("painel");
-    if (!tipo) { painel.hidden = true; painel.replaceChildren(); return; }
-    painel.hidden = false;
-    painel.replaceChildren();
+  const renderJanela = (tipo) => {
+    const janela = el("janela");
+    if (!tipo) { janela.hidden = true; el("janela-corpo").replaceChildren(); return; }
+    janela.hidden = false;
+    const titulo = el("janela-titulo");
+    const corpo = el("janela-corpo");
+    corpo.replaceChildren();
 
     if (tipo === "historico") {
-      const h = document.createElement("h3");
-      h.textContent = "Histórico deste aparelho";
-      const lista = document.createElement("div");
-      lista.className = "versoes";
-      lista.appendChild(cardVersao({ id: "painel-versao-1", rot: "entrega 1", dat: "04/10 · 10:12 · 3,1 kB", classe: "atual" }));
-      const nota = document.createElement("p");
-      nota.className = "nota";
-      nota.textContent = "A versão fica no próprio navegador. Para levar a outro aparelho, dá para exportá-la.";
-      painel.append(h, lista, nota);
+      titulo.textContent = "Histórico do documento";
+      const grafo = document.createElement("div");
+      grafo.className = "grafo";
+      const no = (classe, html) => {
+        const d = document.createElement("div");
+        d.className = `no ${classe}`;
+        d.innerHTML = html;
+        return d;
+      };
+      grafo.append(
+        no("merge", '<span class="quando">agora</span><span class="texto">Os dois sincronizados</span><span class="av-mini ana">A</span><span class="av-mini bruno">B</span><span class="selo ok">0 pendências</span>'),
+        no("merge", '<span class="quando">14:31</span><span class="texto">Reconexão — 2 mudanças unidas</span><span class="selo ok">mesmo texto nos dois</span>'),
+      );
+      const ramos = document.createElement("div");
+      ramos.className = "ramos";
+      ramos.append(
+        no("ana", '<span class="quando">14:22</span><span class="texto">Ana · Resultados: “até 12°”</span><span class="selo espera">feita offline</span>'),
+        no("bruno", '<span class="quando">14:25</span><span class="texto">Bruno · Método: “+ simulação CFD”</span><span class="selo espera">feita offline</span>'),
+      );
+      grafo.appendChild(ramos);
+      grafo.append(
+        no("", '<span class="quando">14:10</span><span class="texto">Bruno ficou sem internet</span><span class="selo espera">as mudanças dele ficaram no aparelho dele</span>'),
+        no("marco", '<span class="quando">13:58</span><span class="texto">Versão “entrega 1” criada por Ana</span><span class="selo">guardada neste navegador</span>'),
+        no("", '<span class="quando">13:40</span><span class="texto">Bruno entrou na sala</span>'),
+        no("marco", '<span class="quando">13:30</span><span class="texto">Ana criou o projeto “meu-tcc”</span>'),
+      );
+      corpo.appendChild(grafo);
     }
 
-    if (tipo === "diff") {
-      const h = document.createElement("h3");
-      h.textContent = "Comparar “entrega 1” com o documento atual";
+    if (tipo === "versoes") {
+      titulo.textContent = "Versões deste projeto";
+      const lista = document.createElement("div");
+      lista.className = "versoes";
+      lista.append(
+        cardVersao({ rot: "entrega 1", dat: "04/10 · 10:12 · 3,1 kB", classe: "atual", autor: "criada por Ana" }),
+        cardVersao({ rot: "antes da revisão do Método", dat: "03/10 · 21:40 · 2,8 kB", autor: "criada por Bruno" }),
+        cardVersao({ rot: "esqueleto do TG", dat: "02/10 · 09:05 · 1,2 kB", autor: "criada por Ana" }),
+      );
+      corpo.appendChild(lista);
+    }
+
+    if (tipo === "comparar") {
+      titulo.textContent = "Comparar “entrega 1” com o documento atual";
       const grade = document.createElement("div");
       grade.className = "diff";
-      grade.id = "painel-diff";
       const colunas = [
         ["Entrou", ["Método: acrescentou “, simulação CFD e ensaios em voo”"]],
         ["Saiu", []],
         ["Mudou", ["Resultados: texto"]],
       ];
-      for (const [titulo, itens] of colunas) {
+      for (const [t, itens] of colunas) {
         const col = document.createElement("div");
         const h4 = document.createElement("h4");
-        h4.textContent = titulo;
+        h4.textContent = t;
         col.appendChild(h4);
         if (itens.length) {
           const ul = document.createElement("ul");
-          for (const i of itens) {
-            const li = document.createElement("li");
-            li.textContent = i;
-            ul.appendChild(li);
-          }
+          for (const i of itens) { const li = document.createElement("li"); li.textContent = i; ul.appendChild(li); }
           col.appendChild(ul);
         } else {
-          const vazio = document.createElement("div");
-          vazio.className = "vazio";
-          vazio.textContent = "nada";
-          col.appendChild(vazio);
+          const nada = document.createElement("div");
+          nada.className = "nada";
+          nada.textContent = "nada";
+          col.appendChild(nada);
         }
         grade.appendChild(col);
       }
@@ -896,48 +996,10 @@
       lista.className = "versoes";
       lista.style.marginTop = "14px";
       lista.append(
-        cardVersao({ id: "painel-seguranca", rot: "antes de restaurar", dat: "criada agora · segurança", classe: "seguranca" }),
+        cardVersao({ rot: "antes de restaurar", dat: "criada agora · segurança", classe: "seguranca" }),
         cardVersao({ rot: "entrega 1", dat: "04/10 · 10:12 · 3,1 kB" }),
       );
-      const nota = document.createElement("p");
-      nota.className = "nota";
-      nota.textContent = "Restaurar cria uma revisão nova. A versão anterior continua na lista — dá para voltar atrás de novo.";
-      painel.append(h, grade, lista, nota);
-    }
-
-    if (tipo === "resumo") {
-      const h = document.createElement("h3");
-      h.textContent = "O que a solução garante";
-      const grade = document.createElement("div");
-      grade.className = "resumo";
-      grade.id = "painel-resumo";
-      const itens = [
-        ["Nada se perde", "A edição feita sem internet sobrevive e é enviada na reconexão."],
-        ["Os dois convergem", "Ao se reencontrarem, os dois aparelhos chegam ao mesmo texto."],
-        ["Conflito é visível", "Trecho editado pelos dois fica marcado para revisão humana."],
-        ["Versões são duráveis", "Criar, comparar e restaurar sem depender de servidor ou conta."],
-        ["Funciona sem servidor", "O projeto viaja em arquivo e dois arquivos podem ser unidos."],
-        ["Nada de sobrescrever", "Um arquivo antigo nunca apaga o que o outro já tem."],
-      ];
-      for (const [titulo, texto] of itens) {
-        const item = document.createElement("div");
-        item.className = "item";
-        const tique = document.createElement("div");
-        tique.className = "tique";
-        tique.textContent = "✓";
-        const corpo = document.createElement("div");
-        const b = document.createElement("b");
-        b.textContent = titulo;
-        const s = document.createElement("span");
-        s.textContent = texto;
-        corpo.append(b, s);
-        item.append(tique, corpo);
-        grade.appendChild(item);
-      }
-      const limite = document.createElement("div");
-      limite.className = "limite";
-      limite.textContent = "Limite honesto: não há servidor guardando o documento. Um aparelho novo precisa receber uma cópia de alguém — ou de um arquivo .artbook.";
-      painel.append(h, grade, limite);
+      corpo.append(grade, lista);
     }
   };
 
@@ -954,22 +1016,20 @@
 
   const aplicar = (c) => {
     const e = c.estado;
-    aplicarLado("ana", e.ana);
-    aplicarLado("bruno", e.bruno);
+    aplicarLado("ana", e.ana, e.presenca);
+    aplicarLado("bruno", e.bruno, e.presenca);
 
     const enlace = el("enlace");
     enlace.dataset.rede = e.rede === "offline" ? "offline" : "online";
     el("selo-enlace").textContent = e.enlace || "conectados";
 
     limparPacotes();
-    renderPainel(e.painel || null);
+    renderJanela(e.janela || null);
+    renderAvisos(el("ana-avisos"), e.avisos);
 
     el("passo").textContent = `Passo ${indice + 1} de ${CENAS.length}`;
-    el("titulo-cena").textContent = c.titulo;
-    el("cena-faz").textContent = c.faz;
-    el("cena-ve").textContent = c.ve;
+    el("legenda").textContent = c.legenda;
 
-    // Os apontamentos só podem medir o alvo depois que o layout assentou.
     requestAnimationFrame(() => {
       mostrarApontamentos(c.apontamentos);
       if (e.pacotes === "ambos") { dispararPacotes("ida", 3, null); dispararPacotes("volta", 3, null); }
@@ -1022,6 +1082,7 @@
     }
   };
 
+  el("janela-fechar").addEventListener("click", () => { el("janela").hidden = true; });
   el("btn-proximo").addEventListener("click", () => irPara(indice + 1));
   el("btn-anterior").addEventListener("click", () => irPara(indice - 1));
   el("btn-reiniciar").addEventListener("click", () => { tocando = true; el("btn-play").textContent = "Pausar"; irPara(0); });
