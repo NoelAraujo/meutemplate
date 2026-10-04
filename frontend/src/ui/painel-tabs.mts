@@ -39,7 +39,7 @@ export { idParaPaginas } from './paginas-dos-blocos.mjs';
  * nenhum `<section>` casa (bloco referenciado, sem `data-id` no papel), cai
  * para o `numero` recebido.
  */
-export function secaoPorPagina(hostPaginas, numero) {
+export function secaoPorPagina(hostPaginas: ParentNode | null, numero: number | string | null | undefined): Element | null {
   if (!hostPaginas || !numero) return null;
   return hostPaginas.querySelector(`.papel[data-pagina="${numero}"]`);
 }
@@ -49,7 +49,7 @@ export function secaoPorPagina(hostPaginas, numero) {
  * usada em `app.js#rolarAteBloco` — re-implementada aqui porque aquela não
  * é exportada; manter duas cópias é menos pior que exportar pelo app.js).
  */
-export function rolarFolhaPara(area, folha) {
+export function rolarFolhaPara(area: HTMLElement | null, folha: Element | null): void {
   if (!area || !folha) return;
   const r = folha.getBoundingClientRect();
   const a = area.getBoundingClientRect();
@@ -62,7 +62,7 @@ export function rolarFolhaPara(area, folha) {
  * Texto da badge: `pág. 1`, `pág. 1-2` (quando o bloco atravessa páginas),
  * `pág. ?` se não há mapeamento. Aceita `null/undefined` e devolve vazio.
  */
-export function rotuloBadge(mapa, id) {
+export function rotuloBadge(mapa: ReadonlyMap<string, number> | null | undefined, id: string | null | undefined): string {
   if (!mapa || !id) return '';
   const n = mapa.get(id);
   return n ? `pág. ${n}` : '';
@@ -81,10 +81,10 @@ const ABA_ESTRUTURA    = 'estrutura';
 const CHAVE_ABA        = 'artbook.aba-painel-esq';
 const CHAVE_REFS_ABERTO = 'artbook.referencias-aberto';
 
-function lerLocalStorage(chave) {
+function lerLocalStorage(chave: string): string | null {
   try { return localStorage.getItem(chave); } catch { return null; }
 }
-function escreverLocalStorage(chave, valor) {
+function escreverLocalStorage(chave: string, valor: string): void {
   try { localStorage.setItem(chave, valor); } catch { /* cota cheia */ }
 }
 
@@ -95,7 +95,14 @@ function escreverLocalStorage(chave, valor) {
  * @param {object} [opts]
  * @param {object} [opts.paletaPorCategoria] injetado para testes / lazy-load.
  */
-export function criarPainelTabs({ raiz = typeof document !== 'undefined' ? document.body : null, paletaPorCategoria = null } = {}) {
+type OpcoesPainelTabs = {
+  raiz?: HTMLElement | null;
+  paletaPorCategoria?: (() => unknown) | null;
+};
+
+export function criarPainelTabs({ raiz = typeof document !== 'undefined' ? document.body : null, paletaPorCategoria = null }: OpcoesPainelTabs = {}): { tabsEl: HTMLDivElement; gavetaEl?: HTMLDetailsElement } | null {
+  // Mantém a opção pública para callers que injetam o módulo durante testes.
+  void paletaPorCategoria;
   if (!raiz) return null;
   const painel = document.querySelector(SEL_PAINEL_ESQ);
   if (!painel) return null;
@@ -103,7 +110,6 @@ export function criarPainelTabs({ raiz = typeof document !== 'undefined' ? docum
   const elLista  = painel.querySelector(SEL_LISTA);
   const elRefs   = painel.querySelector(SEL_REFS_PAINEL);
   const h2Lista  = elLista?.previousElementSibling; // o <h2>Blocos…</h2>
-  const h2Paleta = elPaleta?.previousElementSibling; // o <h2>Adicionar bloco</h2>
   if (!elPaleta || !elLista) return null;
 
   // ---- Tabs (3.1) -------------------------------------------------------
@@ -117,7 +123,7 @@ export function criarPainelTabs({ raiz = typeof document !== 'undefined' ? docum
     `<button type="button" class="painel-tab" role="tab" data-tab="${ABA_INSERIR}" aria-selected="false"`,
     `        title="Catálogo de blocos por categoria">+ inserir</button>`,
   ].join('');
-  const tabInserir = tabs.querySelector(`[data-tab="${ABA_INSERIR}"]`);
+  const tabInserir = tabs.querySelector<HTMLButtonElement>(`[data-tab="${ABA_INSERIR}"]`);
   const rotuloTrilho = painel.querySelector('.trilho-esq .rotulo-vertical');
   // As abas vêm antes do botão de recolher na mesma linha do cabeçalho.
   // Fixtures sem o cabeçalho usam o painel direto.
@@ -128,7 +134,7 @@ export function criarPainelTabs({ raiz = typeof document !== 'undefined' ? docum
   // A paleta original é o conteúdo da aba "Inserir". Quando ela não estiver
   // ativa, escondemos a paleta inteira (incluindo o <h2>) — o app ainda pode
   // redesenhá-la sem reabrir, porque o `display:none` não perde conteúdo.
-  const envolverComoAba = (elemento, abaId) => {
+  const envolverComoAba = (elemento: Element | null, abaId: string): void => {
     if (!elemento) return;
     elemento.classList.add('painel-tab-conteudo', `painel-tab-conteudo-${abaId}`);
     if (elemento.previousElementSibling && elemento.previousElementSibling.tagName === 'H2') {
@@ -144,41 +150,43 @@ export function criarPainelTabs({ raiz = typeof document !== 'undefined' ? docum
 
   // Ativa a aba salva (ou Estrutura por padrão).
   const abaInicial = lerLocalStorage(CHAVE_ABA) === ABA_INSERIR ? ABA_INSERIR : ABA_ESTRUTURA;
-  function sincronizarDisponibilidadeInserir() {
+  function sincronizarDisponibilidadeInserir(): boolean {
     const disponivel = document.documentElement.dataset.perfilDocumento === 'artbook';
     if (tabInserir) tabInserir.hidden = !disponivel;
     if (rotuloTrilho) rotuloTrilho.textContent = disponivel ? 'Estrutura · Inserir' : 'Estrutura';
     return disponivel;
   }
-  function aplicarAba(aba) {
+  function aplicarAba(aba: string): void {
     const inserirDisponivel = sincronizarDisponibilidadeInserir();
     if (aba === ABA_INSERIR && !inserirDisponivel) aba = ABA_ESTRUTURA;
-    for (const t of tabs.querySelectorAll('.painel-tab')) {
+    for (const t of tabs.querySelectorAll<HTMLElement>('.painel-tab')) {
       const ativo = t.dataset.tab === aba;
       t.setAttribute('aria-selected', String(ativo));
     }
     // Mostra/esconde conteúdos via [hidden]: sem mexer no JS do painel.
-    document.querySelectorAll(`.painel-tab-conteudo-${ABA_ESTRUTURA}`)
-      .forEach((n) => { n.hidden = aba !== ABA_ESTRUTURA; });
-    document.querySelectorAll(`.painel-tab-conteudo-${ABA_INSERIR}`)
-      .forEach((n) => { n.hidden = aba !== ABA_INSERIR; });
+    document.querySelectorAll<HTMLElement>(`.painel-tab-conteudo-${ABA_ESTRUTURA}`)
+      .forEach((n: HTMLElement) => { n.hidden = aba !== ABA_ESTRUTURA; });
+    document.querySelectorAll<HTMLElement>(`.painel-tab-conteudo-${ABA_INSERIR}`)
+      .forEach((n: HTMLElement) => { n.hidden = aba !== ABA_INSERIR; });
     // O <h2>Adicionar bloco</h2> some na aba Estrutura (a paleta some junto).
-    document.querySelectorAll(`.painel-tab-h2-${ABA_INSERIR}`)
-      .forEach((n) => { n.hidden = aba !== ABA_INSERIR; });
-    document.querySelectorAll(`.painel-tab-h2-${ABA_ESTRUTURA}`)
-      .forEach((n) => { n.hidden = aba !== ABA_ESTRUTURA; });
+    document.querySelectorAll<HTMLElement>(`.painel-tab-h2-${ABA_INSERIR}`)
+      .forEach((n: HTMLElement) => { n.hidden = aba !== ABA_INSERIR; });
+    document.querySelectorAll<HTMLElement>(`.painel-tab-h2-${ABA_ESTRUTURA}`)
+      .forEach((n: HTMLElement) => { n.hidden = aba !== ABA_ESTRUTURA; });
     // As próprias tabs ficam escondidas se o painel for muito estreito? Não,
     // mas se houver <h2> solto (sem `painel-tab-h2`), ele continua visível —
     // é o que queremos, porque ele tem rótulo de seção útil.
     escreverLocalStorage(CHAVE_ABA, aba);
   }
-  tabs.addEventListener('click', (ev) => {
-    const t = ev.target.closest('[data-tab]');
+  tabs.addEventListener('click', (ev: MouseEvent) => {
+    const alvo = ev.target;
+    if (!(alvo instanceof Element)) return;
+    const t = alvo.closest<HTMLElement>('[data-tab]');
     if (!t) return;
-    aplicarAba(t.dataset.tab);
+    aplicarAba(t.dataset.tab ?? '');
   });
   // Atalhos: Alt+Estrutura / Alt+Inserir (sem colidir com Ctrl+E/Ctrl+I do editor).
-  document.addEventListener('keydown', (ev) => {
+  document.addEventListener('keydown', (ev: KeyboardEvent) => {
     if (!ev.altKey || ev.ctrlKey || ev.metaKey) return;
     if (ev.key.toLowerCase() === 'e') aplicarAba(ABA_ESTRUTURA);
     else if (ev.key.toLowerCase() === 'i') aplicarAba(ABA_INSERIR);
@@ -201,20 +209,21 @@ export function criarPainelTabs({ raiz = typeof document !== 'undefined' ? docum
   // Envelopa o #painel-referencias (que o app.js mantém atualizado) num
   // <details> dentro da aba Estrutura. Sem mover nada do app.js — só
   // reorganiza a apresentação.
-  let gaveta;
+  let gaveta: HTMLDetailsElement | undefined;
   if (elRefs) {
-    gaveta = document.createElement('details');
-    gaveta.className = 'painel-gaveta-refs';
-    if (lerLocalStorage(CHAVE_REFS_ABERTO) === '1') gaveta.setAttribute('open', '');
+    const gavetaCriada = document.createElement('details');
+    gaveta = gavetaCriada;
+    gavetaCriada.className = 'painel-gaveta-refs';
+    if (lerLocalStorage(CHAVE_REFS_ABERTO) === '1') gavetaCriada.setAttribute('open', '');
     const sumario = document.createElement('summary');
     sumario.textContent = 'Referências ABNT';
     sumario.title = 'Mostrar / ocultar a gaveta de referências';
-    gaveta.appendChild(sumario);
-    gaveta.appendChild(elRefs); // MOVER o painel para dentro do <details>
+    gavetaCriada.appendChild(sumario);
+    gavetaCriada.appendChild(elRefs); // MOVER o painel para dentro do <details>
     // O <details> entra na aba Estrutura, no fim do conteúdo.
-    elLista.parentElement.appendChild(gaveta);
-    gaveta.addEventListener('toggle', () => {
-      escreverLocalStorage(CHAVE_REFS_ABERTO, gaveta.open ? '1' : '0');
+    elLista.parentElement!.appendChild(gavetaCriada);
+    gavetaCriada.addEventListener('toggle', () => {
+      escreverLocalStorage(CHAVE_REFS_ABERTO, gavetaCriada.open ? '1' : '0');
     });
   }
 
@@ -226,7 +235,7 @@ export function criarPainelTabs({ raiz = typeof document !== 'undefined' ? docum
 
 // Auto-monta (só no navegador).
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
-  const montar = async () => {
+  const montar = async (): Promise<void> => {
     // Import lazy do registry: no Node ele quebra (MathLive), mas no browser
     // resolve e nos dá `paletaPorCategoria` para a aba "Inserir".
     try {

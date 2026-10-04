@@ -14,7 +14,7 @@ import {
   idParaPaginas,
   rolarFolhaPara,
   rotuloBadge,
-} from './painel-tabs.mjs';
+} from './painel-tabs.mts';
 
 // `idParaPaginas` percorre `paginas[*].nota.itens` e `.texto.itens`. Cada item
 // tem `f.base.id` (o id do bloco de origem) e o índice na lista é a página.
