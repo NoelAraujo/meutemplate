@@ -23,7 +23,7 @@
     cenas 1-3   sala em tempo real (CP5.1)
     cenas 4-6   offline -> reconexão -> convergência (CP5.1/CP5.3)
     cena  7     mesma frase editada nos dois (CP5.2)
-    cenas 8-9   linha do tempo e versões nomeadas (CP1-CP3)
+    cenas 8-9   histórico de versões e versões nomeadas (CP1-CP3)
     cena  10    comparar e restaurar (CP2.4/CP3.1)
     cena  11    levar num arquivo e unir (decisão 6 / CP5.6)
   ============================================================================
@@ -280,7 +280,56 @@
   .ramos .no.ana::before { background: var(--ana); box-shadow: 0 0 0 1px var(--ana); }
   .ramos .no.bruno::before { background: var(--bruno); box-shadow: 0 0 0 1px var(--bruno); }
 
-  /* ------------------------------------------------------------ apontamento */
+  /* histórico: lista cronológica + prévia com as mudanças realçadas.
+     É o padrão do Google Docs / Notion ("Show changes" + "Restore this version"),
+     não um grafo de commits. */
+  .hist { display: grid; grid-template-columns: 196px 1fr; gap: 12px; align-items: start; }
+
+  .hist-lista { border: 1px solid var(--linha); border-radius: 9px; background: #fcfcfe; overflow: hidden; }
+  .hist-topo {
+    padding: 7px 9px; border-bottom: 1px solid var(--linha); background: #f2f4f9;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    font-size: .66rem; font-weight: 750;
+  }
+  .hist-topo label { display: flex; align-items: center; gap: 4px; font-size: .6rem; font-weight: 600; color: var(--tinta-fraca); cursor: pointer; }
+  .hist-rolagem { max-height: 322px; overflow-y: auto; }
+
+  .v { display: grid; grid-template-columns: 20px 1fr; gap: 7px; padding: 6px 9px; border-bottom: 1px solid #eef0f6; cursor: pointer; }
+  .v:last-child { border-bottom: 0; }
+  .v:hover { background: #f4f5fb; }
+  .v.on { background: var(--acento-claro); box-shadow: inset 2px 0 0 var(--acento); }
+  .v .avs { display: flex; flex-direction: column; gap: 2px; }
+  .v .av { width: 17px; height: 17px; border-radius: 50%; color: #fff; font-size: .55rem; font-weight: 800; display: grid; place-items: center; }
+  .v .av.ana { background: var(--ana); }
+  .v .av.bruno { background: var(--bruno); }
+  .v .hora { font-size: .68rem; font-weight: 700; }
+  .v .nome { font-size: .6rem; font-weight: 800; color: var(--acento); }
+  .v .resumo { font-size: .63rem; color: var(--tinta-fraca); line-height: 1.35; }
+
+  .hist-preview { border: 1px solid var(--linha); border-radius: 9px; background: #fff; overflow: hidden; }
+  .hist-preview .cabeca {
+    padding: 7px 10px; border-bottom: 1px solid var(--linha); background: #fcfcfe;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  }
+  .hist-preview .cabeca .quando { font-size: .72rem; font-weight: 750; }
+  .hist-preview .cabeca .quem { font-size: .66rem; color: var(--tinta-fraca); display: flex; align-items: center; gap: 5px; }
+  .hist-preview .cabeca .quem i { width: 14px; height: 14px; border-radius: 50%; color: #fff; font-size: .5rem; font-weight: 800; display: grid; place-items: center; font-style: normal; }
+  .hist-preview .cabeca .quem i.ana { background: var(--ana); }
+  .hist-preview .cabeca .quem i.bruno { background: var(--bruno); }
+  .hist-preview .folha-mini { padding: 11px 13px; display: grid; gap: 8px; align-content: start; min-height: 176px; }
+  .hist-preview .pe {
+    padding: 8px 10px; border-top: 1px solid var(--linha); background: #fcfcfe;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  }
+  .hist-preview .pe .ver { font-size: .64rem; color: var(--tinta-fraca); display: flex; align-items: center; gap: 5px; }
+  .hist-preview .pe .restaurar { font-size: .74rem; padding: 4px 11px; }
+
+  .marca { background: var(--ok-claro); border-radius: 3px; padding: 0 2px; box-shadow: 0 0 0 1px #b7e2ce; }
+  .marca.tirou { background: var(--erro-claro); box-shadow: 0 0 0 1px #f3c4c4; text-decoration: line-through; }
+
+  @media (max-width: 640px) { .hist { grid-template-columns: 1fr; } }
+
+
   .apontamento {
     position: fixed; z-index: 900; max-width: 250px;
     background: #1b2030; color: #fff; font-size: .72rem; line-height: 1.42;
@@ -692,7 +741,7 @@
       apontamentos: [{ alvo: "ana-folha", texto: "Faixa hachurada = os dois mexeram. É o único caso que pede uma decisão." }],
     },
     {
-      legenda: "Colaboração → Histórico: a linha do tempo do documento, no espírito de um cliente git.",
+      legenda: "Colaboração → Histórico: as versões do documento, com quem editou e o que mudou.",
       duracao: 11000,
       estado: {
         ana: {
@@ -707,7 +756,7 @@
         enlace: "conectados",
         janela: "historico",
       },
-      apontamentos: [{ alvo: "janela-corpo", texto: "Os ramos paralelos são o tempo em que cada um editou sozinho; o nó verde é a reconexão." }],
+      apontamentos: [{ alvo: "janela-corpo", texto: "Escolha uma versão para ver como o documento estava — o que mudou fica destacado." }],
     },
     {
       legenda: "Versões: você cria “entrega 1” e ela fica guardada neste navegador.",
@@ -936,32 +985,167 @@
 
     if (tipo === "historico") {
       titulo.textContent = "Histórico do documento";
-      const grafo = document.createElement("div");
-      grafo.className = "grafo";
-      const no = (classe, html) => {
-        const d = document.createElement("div");
-        d.className = `no ${classe}`;
-        d.innerHTML = html;
-        return d;
+
+      const linha = (rotulo, texto, marca, fim) => ({ rotulo, texto, marca, fim });
+      const VERSOES = [
+        {
+          hora: "agora", quem: ["ana", "bruno"], resumo: "2 blocos alterados desde “entrega 1”",
+          blocos: [
+            linha("1. Introdução", "O presente trabalho investiga o escoamento em alas voadoras", " com alta sustentação", "."),
+            linha("2. Método", "Foram analisados dados de túnel de vento", " e simulação CFD", "."),
+            linha("3. Resultados", "Os ensaios mostraram boa aderência", " até 12°", "."),
+          ],
+        },
+        {
+          hora: "14:31", quem: ["ana", "bruno"], resumo: "reconexão — as 2 mudanças se juntaram",
+          blocos: [
+            linha("1. Introdução", "O presente trabalho investiga o escoamento em alas voadoras", " com alta sustentação", "."),
+            linha("2. Método", "Foram analisados dados de túnel de vento", " e simulação CFD", "."),
+            linha("3. Resultados", "Os ensaios mostraram boa aderência", " até 12°", "."),
+          ],
+        },
+        {
+          hora: "14:25", quem: ["bruno"], resumo: "Método: acrescentou “+ simulação CFD”",
+          blocos: [
+            linha("1. Introdução", "O presente trabalho investiga o escoamento em alas voadoras", " com alta sustentação", "."),
+            linha("2. Método", "Foram analisados dados de túnel de vento", " e simulação CFD", "."),
+            linha("3. Resultados", "Os ensaios mostraram boa aderência", "", "."),
+          ],
+        },
+        {
+          hora: "14:22", quem: ["ana"], resumo: "Resultados: acrescentou “até 12°”",
+          blocos: [
+            linha("1. Introdução", "O presente trabalho investiga o escoamento em alas voadoras", " com alta sustentação", "."),
+            linha("2. Método", "Foram analisados dados de túnel de vento", "", "."),
+            linha("3. Resultados", "Os ensaios mostraram boa aderência", " até 12°", "."),
+          ],
+        },
+        {
+          hora: "13:58", quem: ["ana"], nome: "entrega 1", resumo: "versão nomeada por Ana",
+          blocos: [
+            linha("1. Introdução", "O presente trabalho investiga o escoamento em alas voadoras", "", "."),
+            linha("2. Método", "Foram analisados dados de túnel de vento", "", "."),
+            linha("3. Resultados", "Os ensaios mostraram boa aderência", "", "."),
+          ],
+        },
+        {
+          hora: "13:40", quem: ["bruno"], resumo: "Bruno entrou na sala",
+          blocos: [linha("1. Introdução", "O presente trabalho investiga o escoamento em alas voadoras", "", ".")],
+        },
+        {
+          hora: "13:30", quem: ["ana"], nome: "esqueleto do TG", resumo: "documento criado",
+          blocos: [linha("1. Introdução", "O presente trabalho investiga o escoamento em alas voadoras", "", ".")],
+        },
+      ];
+
+      const hist = document.createElement("div");
+      hist.className = "hist";
+      hist.innerHTML = `
+        <div class="hist-lista">
+          <div class="hist-topo"><span>Versões</span>
+            <label><input type="checkbox" id="so-nomeadas"><span>só nomeadas</span></label>
+          </div>
+          <div class="hist-rolagem"></div>
+        </div>
+        <div class="hist-preview">
+          <div class="cabeca"></div>
+          <div class="folha-mini"></div>
+          <div class="pe">
+            <span class="ver">Prévia da versão escolhida, com o que mudou em destaque</span>
+            <button class="restaurar" type="button">Restaurar esta versão</button>
+          </div>
+        </div>`;
+      corpo.appendChild(hist);
+
+      const rolagem = hist.querySelector(".hist-rolagem");
+      const cabeca = hist.querySelector(".cabeca");
+      const folhaMini = hist.querySelector(".folha-mini");
+      const check = hist.querySelector("#so-nomeadas");
+      let selecionada = 0;
+
+      const desenharPreview = (v) => {
+        cabeca.replaceChildren();
+        const quando = document.createElement("span");
+        quando.className = "quando";
+        quando.textContent = `${v.nome ? `“${v.nome}” · ` : ""}${v.hora}`;
+        const quem = document.createElement("span");
+        quem.className = "quem";
+        for (const q of v.quem) {
+          const i = document.createElement("i");
+          i.className = q;
+          i.textContent = q === "ana" ? "A" : "B";
+          quem.appendChild(i);
+        }
+        const nomes = document.createElement("span");
+        nomes.textContent = v.quem.map((q) => (q === "ana" ? "Ana" : "Bruno")).join(" e ");
+        quem.appendChild(nomes);
+        cabeca.append(quando, quem);
+
+        folhaMini.replaceChildren();
+        for (const bloco of v.blocos) {
+          const div = document.createElement("div");
+          div.className = "bl";
+          const rot = document.createElement("div");
+          rot.className = "rot";
+          rot.textContent = bloco.rotulo;
+          const txt = document.createElement("div");
+          txt.className = "txt";
+          txt.append(document.createTextNode(bloco.texto));
+          if (bloco.marca) {
+            const m = document.createElement("span");
+            m.className = "marca";
+            m.textContent = bloco.marca;
+            txt.appendChild(m);
+          }
+          txt.append(document.createTextNode(bloco.fim));
+          div.append(rot, txt);
+          folhaMini.appendChild(div);
+        }
       };
-      grafo.append(
-        no("merge", '<span class="quando">agora</span><span class="texto">Os dois sincronizados</span><span class="av-mini ana">A</span><span class="av-mini bruno">B</span><span class="selo ok">0 pendências</span>'),
-        no("merge", '<span class="quando">14:31</span><span class="texto">Reconexão — 2 mudanças unidas</span><span class="selo ok">mesmo texto nos dois</span>'),
-      );
-      const ramos = document.createElement("div");
-      ramos.className = "ramos";
-      ramos.append(
-        no("ana", '<span class="quando">14:22</span><span class="texto">Ana · Resultados: “até 12°”</span><span class="selo espera">feita offline</span>'),
-        no("bruno", '<span class="quando">14:25</span><span class="texto">Bruno · Método: “+ simulação CFD”</span><span class="selo espera">feita offline</span>'),
-      );
-      grafo.appendChild(ramos);
-      grafo.append(
-        no("", '<span class="quando">14:10</span><span class="texto">Bruno ficou sem internet</span><span class="selo espera">as mudanças dele ficaram no aparelho dele</span>'),
-        no("marco", '<span class="quando">13:58</span><span class="texto">Versão “entrega 1” criada por Ana</span><span class="selo">guardada neste navegador</span>'),
-        no("", '<span class="quando">13:40</span><span class="texto">Bruno entrou na sala</span>'),
-        no("marco", '<span class="quando">13:30</span><span class="texto">Ana criou o projeto “meu-tcc”</span>'),
-      );
-      corpo.appendChild(grafo);
+
+      const desenharLista = () => {
+        rolagem.replaceChildren();
+        const soNomeadas = check.checked;
+        VERSOES.forEach((v, i) => {
+          if (soNomeadas && !v.nome) return;
+          const item = document.createElement("div");
+          item.className = `v${i === selecionada ? " on" : ""}`;
+          const avs = document.createElement("div");
+          avs.className = "avs";
+          for (const q of v.quem) {
+            const av = document.createElement("span");
+            av.className = `av ${q}`;
+            av.textContent = q === "ana" ? "A" : "B";
+            avs.appendChild(av);
+          }
+          const corpoItem = document.createElement("div");
+          const hora = document.createElement("div");
+          hora.className = "hora";
+          hora.textContent = v.hora;
+          corpoItem.appendChild(hora);
+          if (v.nome) {
+            const nome = document.createElement("div");
+            nome.className = "nome";
+            nome.textContent = v.nome;
+            corpoItem.appendChild(nome);
+          }
+          const resumo = document.createElement("div");
+          resumo.className = "resumo";
+          resumo.textContent = v.resumo;
+          corpoItem.appendChild(resumo);
+          item.append(avs, corpoItem);
+          item.addEventListener("click", () => {
+            selecionada = i;
+            desenharLista();
+            desenharPreview(v);
+          });
+          rolagem.appendChild(item);
+        });
+      };
+
+      check.addEventListener("change", desenharLista);
+      desenharLista();
+      desenharPreview(VERSOES[0]);
     }
 
     if (tipo === "versoes") {
