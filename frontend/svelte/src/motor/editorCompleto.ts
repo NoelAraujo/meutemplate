@@ -67,7 +67,7 @@ export function iniciarEditorCompleto(): Promise<void> {
     ]);
     await import('../../../src/bancada.js');
     await import('../../../src/app.js');
-    await import('../../../src/ui/menus-barra.mjs');
+    await import('../../../src/ui/menus-barra.mts');
     await import('../../../src/ui/navegador-paginas.mts');
     await import('../../../src/ui/figura-plot.mjs');
     // As três abas são montadas pelo shell Svelte (incluindo Inspetor).

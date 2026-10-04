@@ -1,18 +1,27 @@
 // Menus da barra. As ações continuam nos botões originais; este módulo cuida
 // da apresentação, navegação por teclado e sincronização dos controles.
-const menus = [...document.querySelectorAll('.barra-menu-trigger[aria-controls]')].map((botao) => ({
-  botao,
-  menu: document.getElementById(botao.getAttribute('aria-controls')),
-}));
-
-let aberto = null;
-
-function itens(menu) {
-  return [...menu.querySelectorAll('[role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]')]
-    .filter((item) => !item.disabled && !item.hidden);
+interface EntradaMenu {
+  botao: HTMLButtonElement;
+  menu: HTMLElement;
 }
 
-function fechar({ restaurarFoco = false } = {}) {
+const menus: EntradaMenu[] = [...document.querySelectorAll<HTMLButtonElement>(
+  '.barra-menu-trigger[aria-controls]',
+)].map((botao) => ({
+  botao,
+  menu: document.getElementById(botao.getAttribute('aria-controls')!)!,
+}));
+
+let aberto: EntradaMenu | null = null;
+
+function itens(menu: HTMLElement): HTMLElement[] {
+  return [...menu.querySelectorAll<HTMLElement>(
+    '[role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]',
+  )]
+    .filter((item) => !item.matches(':disabled') && !item.hidden);
+}
+
+function fechar({ restaurarFoco = false }: { restaurarFoco?: boolean } = {}): void {
   if (!aberto) return;
   const anterior = aberto;
   aberto = null;
@@ -21,7 +30,7 @@ function fechar({ restaurarFoco = false } = {}) {
   if (restaurarFoco) anterior.botao.focus();
 }
 
-function abrir(entrada, ultimo = false) {
+function abrir(entrada: EntradaMenu, ultimo = false): void {
   fechar();
   entrada.menu.hidden = false;
   entrada.botao.setAttribute('aria-expanded', 'true');
@@ -37,13 +46,13 @@ function abrir(entrada, ultimo = false) {
 
 for (const entrada of menus) {
   const { botao, menu } = entrada;
-  for (const item of menu.querySelectorAll('button')) item.tabIndex = -1;
+  for (const item of menu.querySelectorAll<HTMLButtonElement>('button')) item.tabIndex = -1;
   botao.addEventListener('click', () => {
     if (aberto === entrada) fechar({ restaurarFoco: true });
     else abrir(entrada);
   });
 
-  botao.addEventListener('keydown', (evento) => {
+  botao.addEventListener('keydown', (evento: KeyboardEvent) => {
     if (evento.key === 'ArrowLeft' || evento.key === 'ArrowRight') {
       evento.preventDefault();
       const direcao = evento.key === 'ArrowRight' ? 1 : -1;
@@ -55,9 +64,9 @@ for (const entrada of menus) {
     abrir(entrada, evento.key === 'ArrowUp');
   });
 
-  menu.addEventListener('keydown', (evento) => {
+  menu.addEventListener('keydown', (evento: KeyboardEvent) => {
     const opcoes = itens(menu);
-    const atual = opcoes.indexOf(document.activeElement);
+    const atual = opcoes.indexOf(document.activeElement as HTMLElement);
     let proximo;
     if (evento.key === 'ArrowDown') proximo = (atual + 1) % opcoes.length;
     else if (evento.key === 'ArrowUp') proximo = (atual - 1 + opcoes.length) % opcoes.length;
@@ -75,8 +84,8 @@ for (const entrada of menus) {
     opcoes[proximo]?.focus();
   });
 
-  menu.addEventListener('click', (evento) => {
-    const acao = evento.target.closest('button');
+  menu.addEventListener('click', (evento: MouseEvent) => {
+    const acao = (evento.target as Element | null)?.closest<HTMLButtonElement>('button');
     if (!acao || acao.disabled || acao.hasAttribute('data-manter-menu')) return;
     // A ação recebe o clique antes de o menu sumir. Se ela abriu um modal,
     // respeitamos o foco que o modal escolheu.
@@ -84,32 +93,32 @@ for (const entrada of menus) {
   });
 }
 
-document.addEventListener('pointerdown', (evento) => {
-  if (aberto && !aberto.menu.parentElement.contains(evento.target)) fechar();
+document.addEventListener('pointerdown', (evento: PointerEvent) => {
+  if (aberto && !aberto.menu.parentElement!.contains(evento.target as Node)) fechar();
 });
 
 window.addEventListener('resize', () => fechar());
 
 // As opções visíveis reutilizam a ativação e a janela de projetos existentes.
 // Sincronizar também o bloqueio mantém os menus fiéis ao modo colaborativo.
-const seletor = document.getElementById('estilo-documento');
-const projeto = document.getElementById('projeto-chip');
-function sincronizarAcoes() {
-  for (const opcao of document.querySelectorAll('[data-perfil]')) {
+const seletor = document.getElementById('estilo-documento') as HTMLSelectElement;
+const projeto = document.getElementById('projeto-chip') as HTMLButtonElement;
+function sincronizarAcoes(): void {
+  for (const opcao of document.querySelectorAll<HTMLButtonElement>('[data-perfil]')) {
     opcao.disabled = seletor.disabled;
     const ativo = document.documentElement.dataset.perfilDocumento || seletor.value;
     opcao.setAttribute('aria-checked', String(opcao.dataset.perfil === ativo));
   }
-  document.getElementById('abrir-projetos').disabled = projeto.disabled;
+  (document.getElementById('abrir-projetos') as HTMLButtonElement).disabled = projeto.disabled;
 }
-for (const opcao of document.querySelectorAll('[data-perfil]')) {
+for (const opcao of document.querySelectorAll<HTMLButtonElement>('[data-perfil]')) {
   opcao.addEventListener('click', () => {
     if (seletor.disabled) return;
-    seletor.value = opcao.dataset.perfil;
+    seletor.value = opcao.dataset.perfil!;
     seletor.dispatchEvent(new Event('change', { bubbles: true }));
   });
 }
-document.getElementById('abrir-projetos').addEventListener('click', () => projeto.click());
+document.getElementById('abrir-projetos')!.addEventListener('click', () => projeto.click());
 seletor.addEventListener('change', sincronizarAcoes);
 new MutationObserver(sincronizarAcoes).observe(seletor, { attributes: true, attributeFilter: ['disabled'] });
 new MutationObserver(sincronizarAcoes).observe(projeto, { attributes: true, attributeFilter: ['disabled'] });
@@ -118,12 +127,12 @@ new MutationObserver(sincronizarAcoes).observe(document.documentElement, {
 });
 sincronizarAcoes();
 
-const estadoSala = document.getElementById('status-colaboracao');
-const indicadorSala = document.getElementById('colaboracao-indicador');
-function sincronizarSala() {
+const estadoSala = document.getElementById('status-colaboracao') as HTMLSpanElement;
+const indicadorSala = document.getElementById('colaboracao-indicador') as HTMLSpanElement;
+function sincronizarSala(): void {
   indicadorSala.hidden = estadoSala.hidden;
   indicadorSala.dataset.estado = estadoSala.dataset.estado || '';
-  document.getElementById('abrir-menu-colaboracao').title = estadoSala.hidden
+  (document.getElementById('abrir-menu-colaboracao') as HTMLButtonElement).title = estadoSala.hidden
     ? 'Opções de edição em equipe' : estadoSala.title || estadoSala.textContent;
 }
 new MutationObserver(sincronizarSala).observe(estadoSala, {
@@ -131,11 +140,11 @@ new MutationObserver(sincronizarSala).observe(estadoSala, {
 });
 sincronizarSala();
 
-document.addEventListener('focusin', (evento) => {
-  if (aberto && !aberto.menu.parentElement.contains(evento.target)) fechar();
+document.addEventListener('focusin', (evento: FocusEvent) => {
+  if (aberto && !aberto.menu.parentElement!.contains(evento.target as Node)) fechar();
 });
 
-document.addEventListener('keydown', (evento) => {
+document.addEventListener('keydown', (evento: KeyboardEvent) => {
   if (evento.key !== 'Escape' || !aberto) return;
   evento.preventDefault();
   evento.stopPropagation();
