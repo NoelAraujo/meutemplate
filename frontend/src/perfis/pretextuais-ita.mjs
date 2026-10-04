@@ -1,6 +1,6 @@
 import { normalizarFigura } from '../math/figuras.js';
 import { htmlFolhasIniciaisIta, htmlFolhaRegistroIta } from './pretextuais-ita-folhas.mjs';
-import { dividirListaIta } from './pretextuais-ita-listas.mjs';
+import { dividirListaIta } from './pretextuais-ita-listas.mts';
 import { tituloDaFiguraComposta } from './figura-composta-ita.mjs';
 import { registrarDiagnostico } from '../diagnostico.mjs';
 import { htmlMatematica } from '../matematica.js';

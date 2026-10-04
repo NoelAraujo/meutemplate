@@ -1,7 +1,7 @@
 // filepath: web/src/blocks/registry/blocos/lista.js
 import { analisar, html, paraLaTeX } from '../../../inline.js';
 import { fatiaDeItens } from '../../../paginar.js';
-import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.js';
+import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
 import { attr, editavel, meio } from '../comum.js';
 
 // --- lista (itemize/enumerate) ------------------------------------------

@@ -62,7 +62,7 @@ const DELIMITADORES = [
 
 import { htmlMatematica } from './matematica.js';
 import { RE_CITACAO, textoDaCitacaoMultipla } from './bibliografia.js';
-import { COLUNA, TIPO_BLOCO } from './constants.js';
+import { COLUNA, TIPO_BLOCO } from './constants.ts';
 import { esc } from './esc.ts';
 
 /**

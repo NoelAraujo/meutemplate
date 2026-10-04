@@ -1,4 +1,4 @@
-import { COLUNA, TIPO_BLOCO } from '../../../constants.js';
+import { COLUNA, TIPO_BLOCO } from '../../../constants.ts';
 import { defaultsPretextuaisIta, gerarPaginasPretextuaisIta } from '../../../perfis/pretextuais-ita.mjs';
 import { esc } from '../comum.js';
 

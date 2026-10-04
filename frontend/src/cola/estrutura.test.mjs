@@ -1,8 +1,8 @@
 // filepath: web/src/cola/estrutura.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { criarDoc, idsNaOrdem, inicializarMeta, inserirBloco, lerBlocks } from './doc.js';
-import { publicarEstrutura } from './estrutura.js';
+import { criarDoc, idsNaOrdem, inicializarMeta, inserirBloco, lerBlocks } from './doc.ts';
+import { publicarEstrutura } from './estrutura.ts';
 
 const paragrafo = (id, texto = id) => ({ id, tipo: 'paragrafo', dados: { texto } });
 

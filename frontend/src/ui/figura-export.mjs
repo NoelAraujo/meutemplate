@@ -34,7 +34,7 @@
 // ============================================================================
 
 import * as st from '../state.js';
-import { TIPO_BLOCO } from '../constants.js';
+import { TIPO_BLOCO } from '../constants.ts';
 import {
   assinaturaDoQuadro, candidatoPara, desenharFigura, imagemDoQuadro, limparFigura, normalizarFigura,
 } from '../math/figuras.js';

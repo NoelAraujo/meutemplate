@@ -6,7 +6,7 @@
 // Frentes 1.3 e 1.4 do UX-UI-CHECKLIST.
 // ============================================================================
 
-import { CREDITO_PADRAO, TIPO_BLOCO } from '../constants.js';
+import { CREDITO_PADRAO, TIPO_BLOCO } from '../constants.ts';
 
 /**
  * Acha o índice onde o novo bloco de imagem deve ser inserido:

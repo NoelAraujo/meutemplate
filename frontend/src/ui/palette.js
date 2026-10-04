@@ -11,7 +11,7 @@
 // ============================================================================
 
 import { blocks, paletaPorCategoria } from '../blocks/registry.js';
-import { COLUNA } from '../constants.js';
+import { COLUNA } from '../constants.ts';
 
 /**
  * @param {object} opts

@@ -1,4 +1,4 @@
-// filepath: web/src/cola/doc.js
+// filepath: frontend/src/cola/doc.ts
 // ============================================================================
 // O esquema do documento compartilhado.
 //
@@ -20,6 +20,25 @@
 // ============================================================================
 
 import { Y } from '../../vendor/cola/cola.mjs';
+import type { ColaDoc, ColaMap, ColaText } from '../../vendor/cola/cola.mjs';
+
+export type DadosBloco = Record<string, unknown>;
+
+/** Bloco serializado no documento colaborativo e aceito por `inserirBloco`. */
+export interface BlocoDocumento {
+    id: string;
+    tipo: string;
+    dados: DadosBloco;
+    coluna?: string | null;
+}
+
+/** Bloco hidratado, com campos Y.Text convertidos para strings. */
+export type BlocoLido = BlocoDocumento;
+
+type MapaDados = ColaMap<unknown>;
+type BlocoYjs = ColaMap<unknown>;
+type MapaBlocos = ColaMap<BlocoYjs>;
+export type DocumentoYjs = ColaDoc;
 
 /** Versão do ESQUEMA (não do yjs). Muda quando o formato do Y.Doc mudar. */
 export const VERSAO_FORMATO = 4;
@@ -47,10 +66,10 @@ export const ORIGEM_LOCAL = 'artbook-cola';
 /** Versão do yjs embutida no bundle, para o `meta`. */
 export const VERSAO_YJS = '13.6.33';
 
-export const criarDoc = () => new Y.Doc();
+export const criarDoc = (): DocumentoYjs => new Y.Doc();
 
-export const meta = (doc) => doc.getMap('meta');
-export const blocos = (doc) => doc.getMap('blocos');
+export const meta = (doc: DocumentoYjs): ColaMap<unknown> => doc.getMap('meta');
+export const blocos = (doc: DocumentoYjs): MapaBlocos => doc.getMap('blocos');
 
 /**
  * Escreve o `meta` uma única vez. O `meta` é escrito na criação da sala; quem
@@ -59,7 +78,16 @@ export const blocos = (doc) => doc.getMap('blocos');
  *
  * @returns {boolean} true se escreveu agora, false se já havia meta.
  */
-export function inicializarMeta(doc, { projetoId, versaoFormato = VERSAO_FORMATO, versaoYjs = VERSAO_YJS }) {
+export interface OpcoesMeta {
+    projetoId?: string | null;
+    versaoFormato?: number;
+    versaoYjs?: string;
+}
+
+export function inicializarMeta(
+    doc: DocumentoYjs,
+    { projetoId, versaoFormato = VERSAO_FORMATO, versaoYjs = VERSAO_YJS }: OpcoesMeta,
+): boolean {
     if (meta(doc).size > 0) return false;
     doc.transact(() => {
         meta(doc).set('projetoId', projetoId ?? null);
@@ -73,7 +101,7 @@ export function inicializarMeta(doc, { projetoId, versaoFormato = VERSAO_FORMATO
  * O join é compatível? Compara `versaoFormato` do doc com o desta build.
  * Devolve `{ ok, motivo }` em vez de lançar: quem chama decide o que mostrar.
  */
-export function conferirCompatibilidade(doc) {
+export function conferirCompatibilidade(doc: DocumentoYjs): { ok: boolean; motivo: string } {
     const m = meta(doc);
     if (m.size === 0) return { ok: true, motivo: 'sem meta ainda (sala nova)' };
     const versao = m.get('versaoFormato');
@@ -91,16 +119,16 @@ export function conferirCompatibilidade(doc) {
  * (títulos, conteúdo, legendas e pré-textuais) para Y.Text. Tipos Y.Text já
  * existentes mantêm sua identidade, conteúdo e histórico.
  */
-export function migrarFormatoLegado(doc) {
+export function migrarFormatoLegado(doc: DocumentoYjs): boolean {
     const m = meta(doc);
     const versaoAnterior = m.get('versaoFormato');
-    if (![1, 2, VERSAO_FORMATO_ANTERIOR].includes(versaoAnterior)) return false;
+    if (versaoAnterior !== 1 && versaoAnterior !== 2 && versaoAnterior !== VERSAO_FORMATO_ANTERIOR) return false;
 
     const mapa = blocos(doc);
-    const ids = [];
+    const ids: string[] = [];
     if (versaoAnterior === 1) {
-        const vistos = new Set();
-        for (const id of doc.getArray('ordem').toArray()) {
+        const vistos = new Set<string>();
+        for (const id of doc.getArray<string>('ordem').toArray()) {
             if (mapa.has(id) && !vistos.has(id)) {
                 vistos.add(id);
                 ids.push(id);
@@ -114,7 +142,7 @@ export function migrarFormatoLegado(doc) {
     }
 
     doc.transact(() => {
-        if (versaoAnterior === 1) ids.forEach((id, posicao) => mapa.get(id).set('posicao', posicao));
+        if (versaoAnterior === 1) ids.forEach((id, posicao) => mapa.get(id)!.set('posicao', posicao));
         for (const [, bloco] of mapa.entries()) {
             const dados = bloco.get('dados');
             if (!(dados instanceof Y.Map)) continue;
@@ -132,7 +160,7 @@ export function migrarFormatoLegado(doc) {
     return true;
 }
 
-const paraDados = (dados, camposTexto) => {
+const paraDados = (dados: DadosBloco, camposTexto: readonly string[]): MapaDados => {
     const alvo = new Y.Map();
     for (const [chave, valor] of Object.entries(dados || {})) {
         if (camposTexto.includes(chave)) {
@@ -156,20 +184,30 @@ const paraDados = (dados, camposTexto) => {
  * evita duplicar bloco quando dois lados criam o mesmo id (a hidratação de uma
  * cópia local, por exemplo).
  *
+ * @param {object} doc Y.Doc compartilhado.
+ * @param {{id: string, tipo: string, dados: object, coluna?: string|null}} bloco
+ * @param {number|null} [indice=null] Índice da nova posição; null acrescenta ao fim.
+ * @param {string[]} [camposTexto=CAMPOS_TEXTO_PADRAO]
  * @returns {boolean} true se inseriu agora.
  */
-export function inserirBloco(doc, bloco, indice = null, camposTexto = CAMPOS_TEXTO_PADRAO) {
+export function inserirBloco(
+    doc: DocumentoYjs,
+    bloco: BlocoDocumento,
+    indice: number | null = null,
+    camposTexto: readonly string[] = CAMPOS_TEXTO_PADRAO,
+): boolean {
     const { id, tipo, dados } = bloco;
     if (!id || !tipo) throw new Error('inserirBloco: preciso de id e tipo');
     if (blocos(doc).has(id)) return false;
     doc.transact(() => {
-        blocos(doc).set(id, new Y.Map([
+        const entradas: [string, unknown][] = [
             ['id', id],
             ['tipo', tipo],
             ['posicao', 0],
             ['dados', paraDados(dados, camposTexto)],
-            ...(bloco.coluna == null ? [] : [['coluna', bloco.coluna]]),
-        ]));
+        ];
+        if (bloco.coluna != null) entradas.push(['coluna', bloco.coluna]);
+        blocos(doc).set(id, new Y.Map(entradas));
         // O bloco já foi criado acima; retire-o da lista antes de calcular a
         // posição para não inserir seu ID duas vezes no array temporário.
         const ids = idsNaOrdem(doc).filter((blocoId) => blocoId !== id);
@@ -177,13 +215,13 @@ export function inserirBloco(doc, bloco, indice = null, camposTexto = CAMPOS_TEX
             ? ids.length
             : Math.max(0, indice);
         ids.splice(onde, 0, id);
-        ids.forEach((blocoId, posicao) => blocos(doc).get(blocoId).set('posicao', posicao));
+        ids.forEach((blocoId, posicao) => blocos(doc).get(blocoId)!.set('posicao', posicao));
     }, ORIGEM_LOCAL);
     return true;
 }
 
 /** Move o bloco para a posição `indice`. No-op se o id não existe. */
-export function moverBloco(doc, id, indice) {
+export function moverBloco(doc: DocumentoYjs, id: string, indice: number): boolean {
     const ids = idsNaOrdem(doc);
     const atual = ids.indexOf(id);
     if (atual === -1) return false;
@@ -192,13 +230,13 @@ export function moverBloco(doc, id, indice) {
     doc.transact(() => {
         ids.splice(atual, 1);
         ids.splice(destino, 0, id);
-        ids.forEach((blocoId, posicao) => blocos(doc).get(blocoId).set('posicao', posicao));
+        ids.forEach((blocoId, posicao) => blocos(doc).get(blocoId)!.set('posicao', posicao));
     }, ORIGEM_LOCAL);
     return true;
 }
 
 /** Remove o bloco da ordem e do mapa. No-op se o id não existe. */
-export function removerBloco(doc, id) {
+export function removerBloco(doc: DocumentoYjs, id: string): boolean {
     if (!blocos(doc).has(id)) return false;
     doc.transact(() => {
         blocos(doc).delete(id);
@@ -207,8 +245,8 @@ export function removerBloco(doc, id) {
 }
 
 /** IDs ordenados pela posição gravada no próprio bloco, com desempate estável. */
-export const idsNaOrdem = (doc) => [...blocos(doc).entries()]
-    .map(([id, bloco]) => [id, Number(bloco.get('posicao') ?? Number.MAX_SAFE_INTEGER)])
+export const idsNaOrdem = (doc: DocumentoYjs): string[] => [...blocos(doc).entries()]
+    .map(([id, bloco]): [string, number] => [id, Number(bloco.get('posicao') ?? Number.MAX_SAFE_INTEGER)])
     .sort(([idA, posA], [idB, posB]) => posA - posB || idA.localeCompare(idB))
     .map(([id]) => id);
 
@@ -219,32 +257,33 @@ export const ordem = idsNaOrdem;
  * Devolve o bloco como objeto simples, com os `Y.Text` já como string.
  * Devolve null se o id não existe (bloco removido por outro par, por exemplo).
  */
-export function lerBloco(doc, id) {
+export function lerBloco(doc: DocumentoYjs, id: string): BlocoLido | null {
     const bruto = blocos(doc).get(id);
     if (!bruto) return null;
-    const dados = {};
-    const mapaDados = bruto.get('dados');
+    const dados: DadosBloco = {};
+    const mapaDados = bruto.get('dados') as MapaDados | undefined;
     if (mapaDados) {
         mapaDados.forEach((valor, chave) => {
             dados[chave] = valor instanceof Y.Text ? valor.toString() : structuredClone(valor);
         });
     }
-    return { id, tipo: bruto.get('tipo'), dados,
-        ...(bruto.has('coluna') ? { coluna: bruto.get('coluna') } : {}),
+    return { id, tipo: bruto.get('tipo') as string, dados,
+        ...(bruto.has('coluna') ? { coluna: bruto.get('coluna') as string | null } : {}),
     };
 }
 
 /** O documento inteiro como lista de blocos, na ordem. */
-export const lerBlocks = (doc) => idsNaOrdem(doc)
+export const lerBlocks = (doc: DocumentoYjs): BlocoLido[] => idsNaOrdem(doc)
     .map((id) => lerBloco(doc, id))
-    .filter(Boolean);
+    .filter((bloco): bloco is BlocoLido => bloco !== null);
 
 /**
  * O `Y.Text` de um campo de texto de um bloco — o que o binder observa.
  * Devolve null se o bloco ou o campo não existirem.
  */
-export function textoDe(doc, id, campo = CAMPOS_TEXTO_PADRAO[0]) {
-    const valor = blocos(doc).get(id)?.get('dados')?.get(campo);
+export function textoDe(doc: DocumentoYjs, id: string, campo: string = CAMPOS_TEXTO_PADRAO[0]): ColaText | null {
+    const dados = blocos(doc).get(id)?.get('dados') as MapaDados | undefined;
+    const valor = dados?.get(campo);
     return valor instanceof Y.Text ? valor : null;
 }
 
@@ -253,7 +292,7 @@ export function textoDe(doc, id, campo = CAMPOS_TEXTO_PADRAO[0]) {
  * updates foram trocados. Existe para os testes e para o harness não precisarem
  * reimplementar o vaivém de `encodeStateAsUpdate`/`applyUpdate`.
  */
-export function sincronizar(a, b) {
+export function sincronizar(a: DocumentoYjs, b: DocumentoYjs): { deA: Uint8Array; deB: Uint8Array } {
     const deA = Y.encodeStateAsUpdate(a);
     const deB = Y.encodeStateAsUpdate(b);
     Y.applyUpdate(b, deA);

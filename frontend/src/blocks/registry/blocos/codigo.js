@@ -1,7 +1,7 @@
 // filepath: web/src/blocks/registry/blocos/codigo.js
 import { paraLaTeX } from '../../../inline.js';
 import { fatiaDeLinhas } from '../../../paginar.js';
-import { COLUNA, TIPO_CAMPO, TIPO_BLOCO, LINGUAGEM, CREDITO_PADRAO } from '../../../constants.js';
+import { COLUNA, TIPO_CAMPO, TIPO_BLOCO, LINGUAGEM, CREDITO_PADRAO } from '../../../constants.ts';
 import { OPCOES_LINGUAGEM, attr, creditoDe, creditoDoPrograma, editavel, esc } from '../comum.js';
 import { realcar } from '../realce.js';
 

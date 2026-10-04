@@ -20,8 +20,8 @@
 // ============================================================================
 
 import { normalizarPrancha } from './blocks/prancha.mjs';
-import { bibTeXLegado } from './bibtex.mjs';
-import { COLUNA, TIPO_BLOCO } from './constants.js';
+import { bibTeXLegado } from './bibtex.mts';
+import { COLUNA, TIPO_BLOCO } from './constants.ts';
 import { PERFIL_PADRAO, VERSAO_PERFIL, catalogoPadrao, validarSelecaoPerfil } from './perfis/documento.mjs';
 
 export const VERSAO_ATUAL = 4;

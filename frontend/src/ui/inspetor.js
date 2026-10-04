@@ -27,7 +27,7 @@ import { TITULACOES_ORIENTADOR } from '../perfis/orientacao-ita.mjs';
 
 import * as st from '../state.js';
 import { catalogoPadrao, resolverPerfil } from '../perfis/documento.mjs';
-import { analisarBibTeX, bibTeXLegado, dadosDaEntradaBibTeX } from '../bibtex.mjs';
+import { analisarBibTeX, bibTeXLegado, dadosDaEntradaBibTeX } from '../bibtex.mts';
 import { entradaABNT } from '../bibliografia.js';
 import {
   TIPOS_REFERENCIA, modoDaReferencia, entradaDaReferencia, htmlControlesReferencia,
@@ -35,7 +35,7 @@ import {
 } from './referencia-controles.mjs';
 import { blocks } from '../blocks/registry.js';
 import { MODELOS, capacidadeDoModelo, gradeDoModelo, linhasComFigura, modeloAceitaRecorte, modeloPorId } from '../blocks/prancha.mjs';
-import { COLUNA, DATA_ATTR, TIPO_BLOCO, TIPO_CAMPO, TIPO_LINHA_PRANCHA } from '../constants.js';
+import { COLUNA, DATA_ATTR, TIPO_BLOCO, TIPO_CAMPO, TIPO_LINHA_PRANCHA } from '../constants.ts';
 import { esc } from '../esc.ts';
 import {
   gerarAbstract, podeGerarAbstract, traduzirResumoLocal,
@@ -48,6 +48,7 @@ import { especializacaoDoCurso } from '../perfis/pretextuais-ita-folhas.mjs';
 import { CURSOS_UNIP } from '../perfis/cursos-unip.mjs';
 import { GRUPOS_ABERTOS_PADRAO, agruparEmSecoes } from './grupos.ts';
 import { ACOES_INLINE, calcularEstatisticasTexto, htmlEstatisticas, htmlBarraSintaxe } from './inspetor-stats.mjs';
+import { criarCartaoDeImagem } from './inspetor-imagem.ts';
 import {
   acaoDoEvento, aoMudarEquacao, figuraDaAcao, htmlDoControle, opcoesPara, tipoEscolhido,
 } from './figura-controles.mjs';
@@ -90,6 +91,10 @@ export function criarInspetor({
   agendar, redesenhar, aoEscolherImagem, aoAdicionarPosTextual = () => {}, registrarDiagnostico = () => {},
 }) {
   let versaoImagem = 0;
+  const cartaoDeImagem = criarCartaoDeImagem({
+    elInspetor,
+    baseURI: () => document.baseURI,
+  });
 
   // -------------------------------------------------------------------------
   // Figura da equação (Plotly) — ver ui/figura-controles.mjs
@@ -173,57 +178,6 @@ export function criarInspetor({
     st.checkpoint();
     st.updateDados(b.id, 'figura', decisao.figura);
     redesenhar(decisao.repintar ? { inspetor: true } : undefined);
-  }
-
-  function urlSeguraImagem(caminho) {
-    try {
-      const url = new URL(caminho, document.baseURI);
-      return ['http:', 'https:'].includes(url.protocol) ? url.href : null;
-    } catch { return null; }
-  }
-
-  function cartaoImagem(caminho, campo) {
-    const url = urlSeguraImagem(caminho);
-    const preview = url
-      ? `<img class="inspetor-imagem-preview" src="${esc(url)}" alt="Prévia da figura">`
-      : '<div class="ajuda">Caminho da imagem inválido.</div>';
-    const original = url
-      ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Ver original</a>` : '';
-    return `<div class="inspetor-imagem" data-imagem-cartao>`
-      + preview
-      + '<div class="inspetor-imagem-meta" aria-live="polite">Carregando dimensões e tamanho…</div>'
-      + '<div class="inspetor-imagem-acoes">'
-      + `<button type="button" data-upload-select="${esc(campo)}">Trocar imagem</button>`
-      + original + '</div></div>';
-  }
-
-  function carregarMetadadosImagem(caminho, versao) {
-    const cartao = elInspetor.querySelector('[data-imagem-cartao]');
-    if (!cartao) return;
-    const meta = cartao.querySelector('.inspetor-imagem-meta');
-    const preview = cartao.querySelector('img');
-    const url = urlSeguraImagem(caminho);
-    if (!url || !preview) { meta.textContent = 'Imagem indisponível'; return; }
-
-    let dimensoes = 'dimensões indisponíveis';
-    let tamanho = 'tamanho indisponível';
-    const atual = () => versao === versaoImagem && cartao.isConnected;
-    const mostrar = () => { if (atual()) meta.textContent = `${dimensoes} · ${tamanho}`; };
-    const pronta = () => {
-      dimensoes = preview.naturalWidth && preview.naturalHeight
-        ? `${preview.naturalWidth} × ${preview.naturalHeight} px` : 'imagem não encontrada';
-      mostrar();
-    };
-    preview.addEventListener('load', pronta, { once: true });
-    preview.addEventListener('error', pronta, { once: true });
-    if (preview.complete) pronta();
-    fetch(url, { method: 'HEAD' }).then((resposta) => {
-      const bytes = Number(resposta.headers.get('Content-Length'));
-      if (resposta.ok && Number.isFinite(bytes) && bytes > 0) {
-        tamanho = `${(bytes / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} KB`;
-      }
-      mostrar();
-    }).catch(mostrar);
   }
 
   function atualizarEstatisticas() {
@@ -327,7 +281,7 @@ export function criarInspetor({
     }
     if (f.tipo === 'arquivo') {
       return `<div class="campo"><label>${esc(f.label)}</label>`
-        + (v ? cartaoImagem(String(v), chave)
+        + (v ? cartaoDeImagem.html(String(v), chave)
           : `<button type="button" data-upload-select="${esc(chave)}">Escolher imagem</button>`)
         + `<input type="file" accept="image/*" hidden data-upload-key="${esc(chave)}">`
         + (v ? `<div class="ajuda">${esc(v)}</div>` : '')
@@ -660,9 +614,9 @@ export function criarInspetor({
     if (celula) {
       const imagem = celula.tipo === TIPO_LINHA_PRANCHA.FIGURA
         ? String(st.lerDados(b, `linhas.${celula.linha}.figura.imagem`) || '') : '';
-      if (imagem) carregarMetadadosImagem(imagem, versao);
+      if (imagem) cartaoDeImagem.carregarMetadados(imagem, versao, () => versaoImagem);
     } else if (b.tipo === TIPO_BLOCO.FIGURA && b.dados.imagem) {
-      carregarMetadadosImagem(b.dados.imagem, versao);
+      cartaoDeImagem.carregarMetadados(b.dados.imagem, versao, () => versaoImagem);
     }
   }
 

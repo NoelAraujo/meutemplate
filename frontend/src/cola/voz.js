@@ -4,6 +4,8 @@ export class SalaDeVoz {
   #sala = null;
   #socket = null;
   #microfone = null;
+  #contextoAudio = null;
+  #audioProcessado = null;
   #pares = new Map();
   #geracao = 0;
   #estado = { status: 'fora', silenciado: false, participantes: [], erro: '' };
@@ -33,7 +35,19 @@ export class SalaDeVoz {
     this.#atualizar({ status: 'microfone', erro: '' });
     try {
       this.#microfone = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+          channelCount: 1,                        // o AEC trabalha melhor em mono
+          echoCancellationType: { ideal: 'system' }, // AEC do SO onde existe
+          // Extensões do Chromium: ignoradas pelos demais navegadores.
+          googEchoCancellation: { ideal: true },
+          googNoiseSuppression: { ideal: true },
+          googHighpassFilter: { ideal: true },
+          googTypingNoiseDetection: { ideal: true },
+          voiceIsolation: { ideal: true },        // supressão de voz por ML, onde há
+        },
         video: false,
       });
       if (geracao !== this.#geracao) {
@@ -41,6 +55,7 @@ export class SalaDeVoz {
         this.#microfone = null;
         return;
       }
+      this.#audioProcessado = this.#processarAudio(this.#microfone);
       await this.#conectarSinalizacao(geracao);
     } catch (erro) {
       if (geracao === this.#geracao) {
@@ -140,7 +155,8 @@ export class SalaDeVoz {
     par = { id, nome: nome || 'Participante', pc, oferecendo: false, ignorarOferta: false,
       definindoResposta: false, candidatos: [], audio: null };
     this.#pares.set(id, par);
-    for (const faixa of this.#microfone.getAudioTracks()) pc.addTrack(faixa, this.#microfone);
+    const envio = this.#audioProcessado || this.#microfone;
+    for (const faixa of envio.getAudioTracks()) pc.addTrack(faixa, envio);
     pc.onicecandidate = ({ candidate }) => {
       if (candidate) this.#enviarSinal(par, { candidate });
     };
@@ -252,6 +268,36 @@ export class SalaDeVoz {
     for (const id of this.#pares.keys()) this.#removerPar(id);
     this.#microfone?.getTracks().forEach((faixa) => faixa.stop());
     this.#microfone = null;
+    this.#audioProcessado = null;
+    void this.#contextoAudio?.close();
+    this.#contextoAudio = null;
+  }
+
+  /**
+   * Cadeia local antes do envio: passa-alta (tira o grave de sala que soa como
+   * reverberação) e compressor leve (nivela quem fala perto/longe). O AEC e a
+   * supressão de ruído do getUserMedia já agiram na faixa de entrada. Sem
+   * AudioContext (browser antigo), o microfone cru segue como está.
+   */
+  #processarAudio(fluxo) {
+    try {
+      const contexto = new AudioContext();
+      const passaAlta = contexto.createBiquadFilter();
+      passaAlta.type = 'highpass';
+      passaAlta.frequency.value = 90;
+      passaAlta.Q.value = 0.7;
+      const compressor = contexto.createDynamicsCompressor();
+      compressor.threshold.value = -24;
+      compressor.knee.value = 18;
+      compressor.ratio.value = 4;
+      compressor.attack.value = 0.003;
+      compressor.release.value = 0.25;
+      const destino = contexto.createMediaStreamDestination();
+      contexto.createMediaStreamSource(fluxo)
+        .connect(passaAlta).connect(compressor).connect(destino);
+      this.#contextoAudio = contexto;
+      return destino.stream;
+    } catch { return fluxo; }
   }
 
   #mensagemDeErro(erro) {

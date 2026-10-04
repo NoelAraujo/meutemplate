@@ -1,5 +1,5 @@
 // filepath: web/src/blocks/registry/realce.js
-import { LINGUAGEM } from '../../constants.js';
+import { LINGUAGEM } from '../../constants.ts';
 import { esc } from './comum.js';
 
 // ---------------------------------------------------------------------------

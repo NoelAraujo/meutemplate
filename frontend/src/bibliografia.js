@@ -22,7 +22,7 @@
 // resultado final é o `abntex2cite`.
 // ============================================================================
 
-import { analisarBibTeX, entradaABNTBibTeX } from './bibtex.mjs';
+import { analisarBibTeX, entradaABNTBibTeX } from './bibtex.mts';
 
 /** `\cite{a,b}` e `\citeonline{a}` — uma verdade só para parser e varredura. */
 export const RE_CITACAO = /\\(citeonline|cite)\{([^}]*)\}/;

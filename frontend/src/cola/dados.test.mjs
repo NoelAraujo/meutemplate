@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { instalarDomFalso } from '../test-dom.mjs';
 import { Y } from '../../vendor/cola/cola.mjs';
 import { criarDoc, inserirBloco, lerBloco, sincronizar, textoDe, meta, blocos,
-    migrarFormatoLegado, VERSAO_FORMATO } from './doc.js';
-import { publicarCampo, publicarColuna } from './dados.js';
+    migrarFormatoLegado, VERSAO_FORMATO } from './doc.ts';
+import { publicarCampo, publicarColuna } from './dados.ts';
 import * as st from '../state.js';
 
 instalarDomFalso();

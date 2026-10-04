@@ -1,6 +1,6 @@
 // filepath: web/src/blocks/registry/blocos/capitulo.js
 import { paraLaTeX } from '../../../inline.js';
-import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.js';
+import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
 import { attr, comMarcas, editavel, esc } from '../comum.js';
 
 // --- \chapterhead (l.914-918) — fora do fluxo, abre página ---------------

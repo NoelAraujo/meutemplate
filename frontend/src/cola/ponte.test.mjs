@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Y } from '../../vendor/cola/cola.mjs';
-import { ORIGEM_LOCAL } from './doc.js';
+import { ORIGEM_LOCAL } from './doc.ts';
 import { aplicarDeltaYText, deltaDeTexto } from './ponte.mjs';
 
 test('delta troca somente o trecho alterado no meio', () => {

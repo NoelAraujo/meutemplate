@@ -1,5 +1,5 @@
 // filepath: web/src/blocks/registry/blocos/referencia.js
-import { COLUNA, TIPO_CAMPO } from '../../../constants.js';
+import { COLUNA, TIPO_CAMPO } from '../../../constants.ts';
 
 // --- referência bibliográfica (a entrada; a lista é montada no fim) ------
 export const referencia = {

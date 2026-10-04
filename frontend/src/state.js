@@ -11,7 +11,7 @@
 // O que continua guardado no bloco é a COLUNA (a grade do .cls tem duas).
 // ============================================================================
 
-import { TIPO_BLOCO, TIPO_LINHA_PRANCHA } from './constants.js';
+import { TIPO_BLOCO, TIPO_LINHA_PRANCHA } from './constants.ts';
 import { PERFIL_PADRAO, VERSAO_PERFIL } from './perfis/documento.mjs';
 
 export const doc = {

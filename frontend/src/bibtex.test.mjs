@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { analisarBibTeX, dadosDaEntradaBibTeX, detalhesABNTBibTeX } from './bibtex.mjs';
+import { analisarBibTeX, dadosDaEntradaBibTeX, detalhesABNTBibTeX } from './bibtex.mts';
 
 test('reconhece chave e campos BibTeX com chaves aninhadas e aspas', () => {
   const entrada = analisarBibTeX(`@article{silva-paralelo,

@@ -1,7 +1,7 @@
 // Documento demonstrativo de TG ITA. Dados, pessoas e referências são fictícios.
 // A Aula 01 usada nos testes de fidelidade permanece em exemplo-aula01.js.
-import { COLUNA, CREDITO_PADRAO, TIPO_BLOCO, LINGUAGEM } from './constants.js';
-import { analisarBibTeX, dadosDaEntradaBibTeX } from './bibtex.mjs';
+import { COLUNA, CREDITO_PADRAO, TIPO_BLOCO, LINGUAGEM } from './constants.ts';
+import { analisarBibTeX, dadosDaEntradaBibTeX } from './bibtex.mts';
 
 const PALMEIRA = new URL('../imagens/exemplo/palmeira.svg', import.meta.url).href;
 const FOLHA = new URL('../imagens/exemplo/folha.svg', import.meta.url).href;

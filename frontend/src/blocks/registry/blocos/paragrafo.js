@@ -1,7 +1,7 @@
 // filepath: web/src/blocks/registry/blocos/paragrafo.js
 import { analisar, palavras, paragrafos, textoSimples, paraLaTeX } from '../../../inline.js';
 import { fatiaDePalavras } from '../../../paginar.js';
-import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.js';
+import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
 import { attr, editavel, meio } from '../comum.js';
 
 // --- parágrafo do corpo: divisível entre páginas ------------------------

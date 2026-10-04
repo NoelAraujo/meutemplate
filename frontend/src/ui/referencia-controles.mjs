@@ -1,6 +1,6 @@
 // Formulários baseados nos tipos de material do manual de referências do ITA
 // e nos elementos essenciais da ABNT NBR 6023:2025. BibTeX é a fonte dos dados.
-import { analisarBibTeX, bibTeXLegado } from '../bibtex.mjs';
+import { analisarBibTeX, bibTeXLegado } from '../bibtex.mts';
 import { esc } from '../esc.ts';
 
 const campo = (key, label, obrigatorio = false, dica = '') => ({ key, label, obrigatorio, dica });

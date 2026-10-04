@@ -34,7 +34,7 @@ import * as st from '../state.js';
 import { blocks } from '../blocks/registry.js';
 import { esc } from '../esc.ts';
 import { textoSimples } from '../inline.js';
-import { TIPO_BLOCO, TIPO_LINHA_PRANCHA } from '../constants.js';
+import { TIPO_BLOCO, TIPO_LINHA_PRANCHA } from '../constants.ts';
 import {
   blocosDaLinha, linhaDoBloco, linhasComFigura, modeloParaFiguras, tipoDaLinha,
 } from '../blocks/prancha.mjs';

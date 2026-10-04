@@ -17,7 +17,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const { gerarTeX, gerarBib, referenciasCitadas } = await import('./exportar.js');
-const { COLUNA } = await import('./constants.js');
+const { COLUNA } = await import('./constants.ts');
 
 const b = (id, tipo, dados, coluna) => ({ id, tipo, dados, ...(coluna ? { coluna } : {}) });
 const doc = (blocks, extra = {}) => ({ blocks, nocite: false, ...extra });

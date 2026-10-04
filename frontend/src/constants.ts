@@ -1,4 +1,4 @@
-// filepath: web/src/constants.js
+// filepath: web/src/constants.ts
 // ============================================================================
 // CONSTANTES - Centraliza magic strings e valores fixos do sistema
 //
@@ -13,7 +13,7 @@
 export const COLUNA = {
   TEXTO: 'texto',      // Coluna de leitura (principal)
   NOTA: 'nota',        // Coluna estreita (notas laterais)
-};
+} as const;
 
 // ---------------------------------------------------------------------------
 // Tipos de campo do inspetor
@@ -26,7 +26,7 @@ export const TIPO_CAMPO = {
   // flutuante). Não é um `<input>` — é uma caixa com `<select>` e botões, e por
   // isso tem tratamento próprio no inspetor (ver ui/figura-controles.mjs).
   FIGURA: 'figura',
-};
+} as const;
 
 // ---------------------------------------------------------------------------
 // Tipos de bloco do editor
@@ -48,7 +48,8 @@ export const TIPO_BLOCO = {
   PRANCHA: 'prancha',
   PRETEXTUAIS_ITA: 'pretextuais-ita',
   PRETEXTUAIS_UNIP: 'pretextuais-unip',
-};
+} as const;
+export type TipoBloco = (typeof TIPO_BLOCO)[keyof typeof TIPO_BLOCO];
 
 // ---------------------------------------------------------------------------
 // Linguagens de programação para realce de sintaxe
@@ -61,7 +62,7 @@ export const LINGUAGEM = {
   R: 'R',
   MATLAB: 'Matlab',
   SEM_REALCE: '',
-};
+} as const;
 
 // ---------------------------------------------------------------------------
 // Classes CSS principais
@@ -80,7 +81,7 @@ export const CLASSE_CSS = {
   FNMARK: 'fnmark',
   MAT_BLOCO: 'mat-bloco',
   MAT_EXIBICAO: 'mat-exibicao',
-};
+} as const;
 
 // ---------------------------------------------------------------------------
 // Atributos data-*
@@ -100,7 +101,7 @@ export const DATA_ATTR = {
   PRANCHA_KEY: 'data-prancha-key',
   PRANCHA_UPLOAD: 'data-prancha-upload',
   PRANCHA_REMOVE_TITLE: 'data-prancha-act',
-};
+} as const;
 
 // ---------------------------------------------------------------------------
 // Campos que confirmam com Enter (uma linha)
@@ -114,12 +115,12 @@ export const CAMPO_UMA_LINHA = [
   'legenda',
   'rotulo',
   'tabela',
-];
+] as const;
 
 // ---------------------------------------------------------------------------
 // Campos cujo texto vem de <pre> (espaço e quebra contam)
 // ---------------------------------------------------------------------------
-export const CAMPO_TEXTO_CRU = ['codigo', 'siglas', 'simbolos'];
+export const CAMPO_TEXTO_CRU = ['codigo', 'siglas', 'simbolos'] as const;
 
 // ---------------------------------------------------------------------------
 // Campo especial para notas de rodapé
@@ -132,7 +133,7 @@ export const CAMPO_NOTAS = 'notas';
 export const TIPO_LINHA_PRANCHA = {
   FIGURA: 'figura',
   CODIGO: 'codigo',
-};
+} as const;
 
 // ---------------------------------------------------------------------------
 // Categorias da paleta
@@ -143,7 +144,7 @@ export const CATEGORIA_PALETA = {
   FIGURAS_TABELAS_CODIGO: 'Figuras, tabelas e código',
   APARTES_MARGEM: 'Apartes na margem',
   REFERENCIAS: 'Referências',
-};
+} as const;
 
 // ---------------------------------------------------------------------------
 // Constantes de medição
@@ -154,7 +155,7 @@ export const MEDICAO = {
   MIN_ITENS_CORTE: 2,
   CACHE_MEDIDAS_MAX: 4000,
   DELAY_REDESENHO: 450, // ms
-};
+} as const;
 
 // ---------------------------------------------------------------------------
 // Crédito padrão do .cls
@@ -164,8 +165,8 @@ export const CREDITO_PADRAO = 'Autoria Própria';
 // ---------------------------------------------------------------------------
 // Utilitários
 // ---------------------------------------------------------------------------
-export const ehColunaTexto = (coluna) => coluna === COLUNA.TEXTO;
-export const ehColunaNota = (coluna) => coluna === COLUNA.NOTA;
+export const ehColunaTexto = (coluna: string): coluna is typeof COLUNA.TEXTO => coluna === COLUNA.TEXTO;
+export const ehColunaNota = (coluna: string): coluna is typeof COLUNA.NOTA => coluna === COLUNA.NOTA;
 
 /**
  * Último segmento de um caminho de campo: `linhas.<id>.codigo.codigo` -> `codigo`.
@@ -174,9 +175,9 @@ export const ehColunaNota = (coluna) => coluna === COLUNA.NOTA;
  * dele inteiro para gravar no lugar certo); quem decide o comportamento é o
  * campo final. Comparar o caminho inteiro deixaria passar um `codigo` aninhado.
  */
-export const nomeDoCampo = (campo) => String(campo || '').split('.').at(-1);
-export const ehCampoUmaLinha = (campo) => CAMPO_UMA_LINHA.includes(nomeDoCampo(campo));
-export const ehCampoTextoCru = (campo) => CAMPO_TEXTO_CRU.includes(nomeDoCampo(campo));
+export const nomeDoCampo = (campo: unknown): string => String(campo || '').split('.').at(-1) || '';
+export const ehCampoUmaLinha = (campo: unknown): boolean => CAMPO_UMA_LINHA.some((nome) => nome === nomeDoCampo(campo));
+export const ehCampoTextoCru = (campo: unknown): boolean => CAMPO_TEXTO_CRU.some((nome) => nome === nomeDoCampo(campo));
 
 // Freeze os objetos para evitar mutação acidental
 Object.freeze(COLUNA);

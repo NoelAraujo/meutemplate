@@ -20,7 +20,7 @@
 //                     par (a dobra): metade na página ímpar, metade na par.
 // ============================================================================
 
-import { CREDITO_PADRAO, LINGUAGEM, TIPO_BLOCO, TIPO_LINHA_PRANCHA } from '../constants.js';
+import { CREDITO_PADRAO, LINGUAGEM, TIPO_BLOCO, TIPO_LINHA_PRANCHA } from '../constants.ts';
 
 /** O crédito padrão do `.cls` (`\sidecaptioncredit` l.367, `\codigocredit`
  *  l.453): é este texto que o autor troca ou apaga. */

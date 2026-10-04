@@ -1,4 +1,4 @@
-import { COLUNA, TIPO_BLOCO } from '../../../constants.js';
+import { COLUNA, TIPO_BLOCO } from '../../../constants.ts';
 import { defaultsPretextuaisUnip, gerarPaginasPretextuaisUnip } from '../../../perfis/pretextuais-unip.mjs';
 
 export const pretextuaisUnip = {

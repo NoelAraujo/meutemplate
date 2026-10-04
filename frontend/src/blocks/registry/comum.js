@@ -1,7 +1,7 @@
 // filepath: web/src/blocks/registry/comum.js
 import { analisar, html } from '../../inline.js';
 import { PADRAO_CREDITO } from '../prancha.mjs';
-import { TIPO_CAMPO, LINGUAGEM } from '../../constants.js';
+import { TIPO_CAMPO, LINGUAGEM } from '../../constants.ts';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]

@@ -1,6 +1,6 @@
 // filepath: web/src/blocks/registry/prancha-folha.js
 import { MODELO, capacidadeDoModelo, gradeDoModelo, linhasComFigura, modeloPorId, recorteAtivo, repartirEmColunas, sangrarAtivo, vaoTeX } from '../prancha.mjs';
-import { TIPO_LINHA_PRANCHA } from '../../constants.js';
+import { TIPO_LINHA_PRANCHA } from '../../constants.ts';
 import { OPCOES_LINGUAGEM, comMarcas, editavel, esc } from './comum.js';
 import { attrCelula, caminhoLinha, creditoLinha, desenhoDaPrancha, larguraDaFigura, listagemDaPrancha, mostrarTituloDaPrancha } from './desenho.js';
 

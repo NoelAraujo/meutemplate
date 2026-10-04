@@ -1,7 +1,28 @@
 // Leitura de uma única entrada BibTeX para alimentar citações e referência ABNT.
 // O texto original fica guardado no documento e segue intacto para o .bib.
 
-function lerValor(texto, inicio) {
+export type CamposBibTeX = Record<string, string>;
+
+export interface EntradaBibTeX {
+  tipo: string;
+  chave: string;
+  campos: CamposBibTeX;
+}
+
+export interface DadosReferenciaBibTeX {
+  chave?: string;
+  autor?: string;
+  titulo?: string;
+  ano?: string;
+  detalhes?: string;
+}
+
+interface ValorLido {
+  valor: string;
+  proximo: number;
+}
+
+function lerValor(texto: string, inicio: number): ValorLido | null {
   let i = inicio;
   while (/\s/.test(texto[i] || '')) i++;
   const abre = texto[i];
@@ -33,7 +54,7 @@ function lerValor(texto, inicio) {
 }
 
 /** Lê @tipo{chave, campo={valor}, ...}; devolve null enquanto a entrada estiver incompleta. */
-export function analisarBibTeX(texto) {
+export function analisarBibTeX(texto: string | null | undefined): EntradaBibTeX | null {
   const fonte = String(texto ?? '').trim();
   const cabecalho = fonte.match(/^@([a-z]+)\s*([({])/i);
   if (!cabecalho) return null;
@@ -43,7 +64,7 @@ export function analisarBibTeX(texto) {
   if (virgula < 0) return null;
   const chave = fonte.slice(inicio, virgula).trim();
   if (!chave) return null;
-  const campos = {};
+  const campos: CamposBibTeX = {};
   let i = virgula + 1;
   while (i < fonte.length) {
     while (/[\s,]/.test(fonte[i] || '')) i++;
@@ -64,12 +85,12 @@ export function analisarBibTeX(texto) {
   return null;
 }
 
-const campo = (dados, nome) => String(dados[nome] ?? '').trim();
+const campo = (dados: CamposBibTeX, nome: string): string => String(dados[nome] ?? '').trim();
 
 /** Converte os campos editoriais mais comuns para a linha complementar da ABNT. */
-export function detalhesABNTBibTeX({ tipo, campos = {} }) {
-  const get = (nome) => campo(campos, nome);
-  const partes = [];
+export function detalhesABNTBibTeX({ tipo, campos = {} }: Pick<EntradaBibTeX, 'tipo'> & { campos?: CamposBibTeX }): string {
+  const get = (nome: string): string => campo(campos, nome);
+  const partes: string[] = [];
   const local = get('address') || get('location');
   const editora = get('publisher');
   const revista = get('journal') || get('journaltitle');
@@ -106,7 +127,7 @@ export function detalhesABNTBibTeX({ tipo, campos = {} }) {
 }
 
 /** Campos que o modelo já usa para citações e lista ABNT. */
-export function dadosDaEntradaBibTeX(entrada) {
+export function dadosDaEntradaBibTeX(entrada: EntradaBibTeX | null | undefined) {
   if (!entrada) return null;
   const c = entrada.campos;
   const fonteAutores = campo(c, 'author') || campo(c, 'editor');
@@ -135,11 +156,12 @@ export function dadosDaEntradaBibTeX(entrada) {
 }
 
 /** Entrada simples para referências antigas que ainda não têm o texto BibTeX original. */
-export function bibTeXLegado(ref = {}) {
-  const safe = (v) => String(v ?? '').replace(/[{}]/g, '').trim();
-  const campos = [
+export function bibTeXLegado(ref: DadosReferenciaBibTeX = {}): string {
+  const safe = (v: string | undefined): string => String(v ?? '').replace(/[{}]/g, '').trim();
+  const candidatos: [string, string | undefined][] = [
     ['author', ref.autor], ['title', ref.titulo], ['year', ref.ano], ['note', ref.detalhes],
-  ].filter(([, v]) => safe(v));
+  ];
+  const campos = candidatos.filter(([, valor]) => safe(valor));
   const largura = Math.max(0, ...campos.map(([k]) => k.length));
   return `@misc{${safe(ref.chave) || 'semchave'},\n`
     + campos.map(([k, v]) => `  ${k.padEnd(largura)} = {${safe(v)}}`).join(',\n')
@@ -147,7 +169,7 @@ export function bibTeXLegado(ref = {}) {
 }
 
 const MESES_ABNT = ['jan.', 'fev.', 'mar.', 'abr.', 'maio', 'jun.', 'jul.', 'ago.', 'set.', 'out.', 'nov.', 'dez.'];
-function dataABNT(valor) {
+function dataABNT(valor: string): string {
   const iso = String(valor || '').match(/^(\d{4})-(\d{2})-(\d{2})$/u);
   if (!iso) return valor;
   const mes = MESES_ABNT[Number(iso[2]) - 1];
@@ -155,19 +177,19 @@ function dataABNT(valor) {
 }
 
 /** Marcação da referência para os materiais disponíveis nos formulários. */
-export function entradaABNTBibTeX(entrada) {
+export function entradaABNTBibTeX(entrada: EntradaBibTeX): string {
   const { tipo, campos } = entrada;
-  const get = nome => campo(campos, nome).replace(/\\([{}])/gu, '$1');
-  const autor = dadosDaEntradaBibTeX(entrada).autor.split(/;\s*/u).map(nome => {
+  const get = (nome: string): string => campo(campos, nome).replace(/\\([{}])/gu, '$1');
+  const autor = (dadosDaEntradaBibTeX(entrada)?.autor ?? '').split(/;\s*/u).map(nome => {
     const [sobrenome, ...resto] = nome.split(',');
     return [sobrenome.toLocaleUpperCase('pt-BR'), ...resto].join(',');
   }).join('; ');
-  const destaque = valor => {
+  const destaque = (valor: string): string => {
     const [principal, ...subtitulo] = String(valor || '').split(':');
     return principal ? `**${principal.trim()}**${subtitulo.length ? `: ${subtitulo.join(':').trim()}` : ''}` : '';
   };
-  const partes = [];
-  const adicionar = valor => { if (valor) partes.push(String(valor).replace(/[.\s]+$/u, '')); };
+  const partes: string[] = [];
+  const adicionar = (valor: string | undefined): void => { if (valor) partes.push(String(valor).replace(/[.\s]+$/u, '')); };
   const local = get('address') || get('location');
   const editora = get('publisher') || get('institution');
   const data = dataABNT(get('date')) || [get('month'), get('year')].filter(Boolean).join(' ');

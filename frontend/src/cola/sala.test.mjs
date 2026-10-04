@@ -28,7 +28,7 @@ import {
     nomeDoTopico,
     sortearSala,
 } from './sala.js';
-import { VERSAO_FORMATO } from './doc.js';
+import { VERSAO_FORMATO } from './doc.ts';
 
 /** Armazenamento de mentira, com a mesma cara do localStorage. */
 const armazenamentoFalso = (inicial = null) => {

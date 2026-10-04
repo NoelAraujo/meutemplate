@@ -36,7 +36,7 @@ import {
     removerBloco,
     sincronizar,
     textoDe,
-} from './doc.js';
+} from './doc.ts';
 
 /** Dois documentos com a mesma semente: o cenário de dois pares. */
 const doisPares = () => {

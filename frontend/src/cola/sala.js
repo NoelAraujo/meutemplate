@@ -29,7 +29,7 @@ import { WebrtcProvider, IndexeddbPersistence } from '../../vendor/cola/cola.mjs
 import {
     criarDoc, conferirCompatibilidade, inicializarMeta, migrarFormatoLegado,
     VERSAO_FORMATO,
-} from './doc.js';
+} from './doc.ts';
 import { registrarDiagnostico } from '../diagnostico.mjs';
 
 /** Chave do mapa local `projetoId → { sala, senha }`. */

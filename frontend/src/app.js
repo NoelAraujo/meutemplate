@@ -18,22 +18,19 @@
 import { blocks } from './blocks/registry.js';
 import { novaLinhaPrancha, normalizarPrancha } from './blocks/prancha.mjs';
 import { executarAcaoDaTabela, modeloDaTabela } from './blocks/tabela.mjs';
-import { paginar, limparCacheDeMedidas, pxDe } from './paginar.js';
-import {
-  CHAVE_ZOOM, ZOOM_MAX, ZOOM_MIN, normalizarZoomSalvo, zoomDeLargura, zoomDePagina,
-  zoomSalvo as zoomSalvoDe,
-} from './zoom.mts';
+import { paginar, limparCacheDeMedidas } from './paginar.js';
+import { criarControleDeZoom } from './ui/zoom.ts';
 import * as st from './state.js';
 import { exemploPalmeiras } from './exemplo.js';
 import { criarEditor } from './editar.js';
 import { criarEditorMatematico, FONTES_MATEMATICAS } from './matematica.js';
-import { criarBarraDeFormato } from './formatar.js';
+import { criarBarraDeFormato } from './formatar.ts';
 import { criarPaleta } from './ui/palette.js';
 import { criarListasDeBlocos } from './ui/listas.js';
 import { criarInspetor } from './ui/inspetor.js';
 import { criarInserterInline, dividirParagrafoNaBorda, destinoDaPaleta } from './ui/inserter-inline.js';
 import { atualizarEmpilhamentoPretextuais } from './ui/empilhar-pretextuais.mjs';
-import { COLUNA, CLASSE_CSS, TIPO_BLOCO, TIPO_LINHA_PRANCHA } from './constants.js';
+import { COLUNA, CLASSE_CSS, TIPO_BLOCO, TIPO_LINHA_PRANCHA } from './constants.ts';
 import { esc } from './esc.ts';
 import { gerarBib, gerarTeX, referenciasCitadas } from './exportar.js';
 import { inicializarPersistencia, agendarAutoSalvar, idProjetoAberto, avisoRapido } from './ui/persistencia.mjs';
@@ -44,14 +41,14 @@ import {
   ORIGEM_LOCAL, inserirBloco as inserirBlocoCola, blocos as mapaBlocosCola,
   lerBlocks as lerBlocosCola, meta as metaCola, textoDe as textoCola,
   idsNaOrdem as idsNaOrdemCola,
-} from './cola/doc.js';
+} from './cola/doc.ts';
 import { entrarNaSala, sortearSala } from './cola/sala.js';
 import { deltaDeTexto } from './cola/ponte.mjs';
-import { publicarEstrutura } from './cola/estrutura.js';
-import { publicarCampo, publicarColuna, valoresIguais } from './cola/dados.js';
+import { publicarEstrutura } from './cola/estrutura.ts';
+import { publicarCampo, publicarColuna, valoresIguais } from './cola/dados.ts';
 import { definirModoColaborativo, noModoColaborativo } from './cola/modo.js';
 import { criarCanalFiguras, LIMITE_FIGURA_BYTES } from './cola/figuras.js';
-import { CONFIGURACAO_WEBP_FIGURA, comprimirFiguraWebp } from './cola/compressao-figura.js';
+import { CONFIGURACAO_WEBP_FIGURA, comprimirFiguraWebp } from './cola/compressao-figura.ts';
 import { caminhoFiguraP2P, criarResolutorFigurasP2P, hashDaFiguraP2P } from './cola/figuras-editor.mjs';
 import { catalogoPadrao, resolverPerfil, estiloDoPerfil } from './perfis/documento.mjs';
 import { criarAtivadorPerfis } from './perfis/ativacao.mjs';
@@ -2333,159 +2330,15 @@ inserterInline = criarInserterInline({
   },
 });
 
-// ---------------------------------------------------------------------------
-// Zoom
-// ---------------------------------------------------------------------------
-// Duas noções de "caber", escolhidas no menu "Exibição" da barra. A conta das
-// duas mora em `zoom.mjs` (pura, com teste de Node); aqui só se lê o CSS, se
-// escolhe o modo e se escreve `--zoom`.
-//
-// O zoom é MEMÓRIA: mora numa chave própria do `localStorage` (a do LEITOR, como
-// a página em que ele parou) e volta no F5. Sem isso o recarregamento caía
-// sempre no encaixe padrão, e a folha em outro tamanho estragava também o
-// retorno à posição de leitura — a área visível passava a cobrir outra parte da
-// página.
-let zoom = 1;
-/** 'largura' | 'pagina' | null — `null` é o zoom livre (depois do +/−). */
-let modoDeEncaixe = 'largura';
-
-function lerZoomSalvo() {
-  try { return normalizarZoomSalvo(localStorage.getItem(CHAVE_ZOOM)); }
-  catch { return { modo: null, zoom: null, valido: false }; }   // modo privado
-}
-
-const zoomSalvo = lerZoomSalvo();
-if (zoomSalvo.valido) {
-  modoDeEncaixe = zoomSalvo.modo;                 // null = livre
-  if (zoomSalvo.zoom != null) zoom = zoomSalvo.zoom;
-}
-
-function gravarZoom() {
-  try { localStorage.setItem(CHAVE_ZOOM, zoomSalvoDe({ modo: modoDeEncaixe, zoom })); }
-  catch { /* cota cheia ou modo privado: o zoom funciona sem lembrar */ }
-}
-
-function aplicarZoom() {
-  zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom));
-  document.documentElement.style.setProperty('--zoom', String(zoom));
-  const v = $('#zoom-val');
-  if (v) v.textContent = `${Math.round(zoom * 100)}%`;
-  pintarMenuDeZoom();
-  gravarZoom();
-  // Quem guarda a POSIÇÃO de leitura (o navegador de páginas) precisa saber que
-  // o tamanho da folha mudou: o alvo de rolagem dele foi calculado no zoom
-  // antigo. Aviso, e não chamada direta, porque o app.js não conhece o widget.
-  window.dispatchEvent(new CustomEvent('artbook:zoom', { detail: { zoom, modo: modoDeEncaixe } }));
-}
-
-/** O gatilho diz o modo ativo (ou "livre"), e o item ativo mostra a ampliação
- *  que ele produziu — sem isso o menu não responde "em que modo eu estou?". */
-function pintarMenuDeZoom() {
-  const ROTULO = { largura: 'Largura', pagina: 'Página inteira' };
-  const elModo = $('#zoom-modo');
-  if (elModo) elModo.textContent = ROTULO[modoDeEncaixe] || 'livre';
-  for (const [id, modo] of [['#zoom-largura', 'largura'], ['#zoom-pagina', 'pagina']]) {
-    const botao = $(id);
-    if (!botao) continue;
-    const ativo = modoDeEncaixe === modo ? 'true' : 'false';
-    botao.setAttribute('aria-checked', ativo);
-    botao.setAttribute('aria-pressed', ativo);
-    const valor = $(`#valor-zoom-${modo}`);
-    if (valor) valor.textContent = modoDeEncaixe === modo ? `${Math.round(zoom * 100)}%` : '—';
-  }
-}
-
-/** Medidas do alvo, lidas do `:root` do artbook.css — uma verdade só. */
-function medidasDaFolha() {
-  const raiz = getComputedStyle(document.documentElement);
-  return {
-    papelW: pxDe(raiz.getPropertyValue('--papel-w')),
-    papelH: pxDe(raiz.getPropertyValue('--papel-h')),
-    gap: pxDe(raiz.getPropertyValue('--spread-gap')),
-    revista: document.documentElement.dataset.revista === 'sim',
-  };
-}
-
-/** O espaço útil da área de trabalho, descontado o padding (e a barra de
- *  rolagem, que já sai do `clientWidth`). */
-function espacoDaArea() {
-  const estilos = getComputedStyle(elArea);
-  return {
-    largura: elArea.clientWidth - parseFloat(estilos.paddingLeft) - parseFloat(estilos.paddingRight),
-    altura: elArea.clientHeight - parseFloat(estilos.paddingTop) - parseFloat(estilos.paddingBottom),
-  };
-}
-
-/**
- * Encaixa a folha no modo pedido (o ativo, por padrão).
- *
- * "Encaixar na largura" é PREENCHER, não só caber: numa janela larga o alvo
- * cresce para ocupar o espaço que sobra (até o teto do zoom) e numa estreita
- * encolhe. O alvo é a folha — ou a ABERTURA inteira, em revista, que é o que se
- * lê lado a lado.
- *
- * "Página inteira" é o menor entre caber na largura e caber na altura de UMA
- * folha, nos dois modos de exibição: em revista ele mostra uma página toda (a
- * companheira fica fora do quadro). Mirar a abertura aqui seria o mesmo número
- * do encaixe na largura em quase toda janela, e o item pareceria morto.
- */
-function encaixar(modo = modoDeEncaixe) {
-  modoDeEncaixe = modo;
-  if (!modo) { pintarMenuDeZoom(); return; }
-  const folha = medidasDaFolha();
-  const area = espacoDaArea();
-  const ajustado = modo === 'pagina'
-    ? zoomDePagina({ largura: area.largura, altura: area.altura,
-      papelW: folha.papelW, papelH: folha.papelH, min: ZOOM_MIN, max: ZOOM_MAX })
-    : zoomDeLargura({ largura: area.largura, ...folha, min: ZOOM_MIN, max: ZOOM_MAX });
-  if (ajustado === zoom) { pintarMenuDeZoom(); return; }
-  zoom = ajustado;
-  aplicarZoom();
-}
-
-/** O zoom passou a ser escolha à mão: o encaixe deixa de mandar. */
-function zoomLivre(incremento) {
-  modoDeEncaixe = null;
-  zoom += incremento;
-  aplicarZoom();
-}
-
-$('#zoom-mais').addEventListener('click', () => zoomLivre(0.1));
-$('#zoom-menos').addEventListener('click', () => zoomLivre(-0.1));
-$('#zoom-largura').addEventListener('click', () => encaixar('largura'));
-$('#zoom-pagina').addEventListener('click', () => encaixar('pagina'));
-// Aplica já o que veio da memória: com zoom LIVRE o número tem de valer antes
-// do primeiro desenho (com modo de encaixe, o `encaixar()` do boot recalcula).
-aplicarZoom();
-let larguraObservada = null;
-let alturaObservada = null;
-let encaixeAgendado = false;
-new ResizeObserver(([entrada]) => {
-  // Escrever --zoom dentro do callback pode mudar o tamanho observado de novo
-  // no mesmo ciclo de layout e disparar o erro de loop do ResizeObserver.
-  const largura = entrada.contentRect.width;
-  const altura = entrada.contentRect.height;
-  if (largura === larguraObservada && altura === alturaObservada) return;
-  larguraObservada = largura;
-  alturaObservada = altura;
-  if (encaixeAgendado || !modoDeEncaixe) return;
-  encaixeAgendado = true;
-  requestAnimationFrame(() => {
-    encaixeAgendado = false;
-    if (modoDeEncaixe) encaixar();
-  });
-}).observe(elArea);
-window.addEventListener('artbook:revista', (evento) => {
-  if (modoDeEncaixe) encaixar();
-  const numero = evento.detail?.pagina;
-  if (!numero) return;
-  requestAnimationFrame(() => {
-    const folha = elPaginas.querySelector(`.papel[data-pagina="${numero}"]`);
-    if (!folha) return;
-    const area = elArea.getBoundingClientRect();
-    const papel = folha.getBoundingClientRect();
-    elArea.scrollTop += papel.top - area.top - 20;
-  });
+// O zoom mantém seu estado, persistência e listeners isolados da orquestração
+// da tela. A criação continua no ponto original: antes do boot e do primeiro
+// desenho, para aplicar imediatamente uma ampliação salva em modo livre.
+const controleDeZoom = criarControleDeZoom({
+  area: elArea,
+  paginas: elPaginas,
+  document,
+  window,
+  obterStorage: () => window.localStorage,
 });
 
 // ---------------------------------------------------------------------------
@@ -2784,7 +2637,7 @@ async function carregarDocumento(doc) {
     await carregarFontes();
     limparCacheDeMedidas();
     atualizarBotaoLiteral();
-    encaixar();
+    controleDeZoom.encaixar();
     listas.ligarArrasto();
     renderizar({ inspetor: true });
     // As famílias de matemática só entram na fila quando a primeira equação é

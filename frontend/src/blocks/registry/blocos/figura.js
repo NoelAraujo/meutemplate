@@ -1,6 +1,6 @@
 // filepath: web/src/blocks/registry/blocos/figura.js
 import { paragrafos, textoSimples, paraLaTeX } from '../../../inline.js';
-import { COLUNA, TIPO_CAMPO, TIPO_BLOCO, CREDITO_PADRAO } from '../../../constants.js';
+import { COLUNA, TIPO_CAMPO, TIPO_BLOCO, CREDITO_PADRAO } from '../../../constants.ts';
 import { CAMPO_ETIQUETA, attr, comMarcas, creditoDe, esc } from '../comum.js';
 import { attrMedidas, larguraDaFigura, legendaHTML, identificacaoIlustracaoUnipHTML, fonteIlustracaoUnipHTML, ehFonteAutoriaPropria } from '../desenho.js';
 

@@ -12,7 +12,7 @@
 // diagrama TikZ — nenhum dos dois tem bloco no editor ainda (ver README).
 // ============================================================================
 
-import { COLUNA, CREDITO_PADRAO, TIPO_BLOCO } from './constants.js';
+import { COLUNA, CREDITO_PADRAO, TIPO_BLOCO } from './constants.ts';
 
 let n = 0;
 const id = () => `ex${String(++n).padStart(3, '0')}`;

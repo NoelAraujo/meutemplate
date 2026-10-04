@@ -1,6 +1,6 @@
 // filepath: web/src/blocks/registry/blocos/nota-lateral.js
 import { analisar, html, paragrafos, textoSimples, paraLaTeX } from '../../../inline.js';
-import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.js';
+import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
 import { attr, editavel, esc, meio } from '../comum.js';
 
 // --- \begin{sideblock} (l.337-350) — aceita as duas colunas ------------

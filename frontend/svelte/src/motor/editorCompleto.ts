@@ -65,7 +65,7 @@ export function iniciarEditorCompleto(): Promise<void> {
       carregarCssPerfil('css/tcc-unip.css', unipUrl),
       carregarCssMathlive(),
     ]);
-    await import('../../../src/bancada.mts');
+    await import('../../../src/bancada.js');
     await import('../../../src/app.js');
     await import('../../../src/ui/menus-barra.mjs');
     await import('../../../src/ui/navegador-paginas.mjs');

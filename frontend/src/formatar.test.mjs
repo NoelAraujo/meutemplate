@@ -8,8 +8,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { campoAceitaFormato } from './formatar.js';
-import { ehCampoTextoCru, nomeDoCampo } from './constants.js';
+import { campoAceitaFormato } from './formatar.ts';
+import { ehCampoTextoCru, nomeDoCampo } from './constants.ts';
 
 test('prosa aceita formato inline', () => {
   for (const campo of ['texto', 'titulo', 'corpo', 'legenda', 'credito', 'itens', 'tabela']) {

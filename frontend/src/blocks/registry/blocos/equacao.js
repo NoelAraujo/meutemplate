@@ -1,7 +1,7 @@
 // filepath: web/src/blocks/registry/blocos/equacao.js
 import { htmlMatematica } from '../../../matematica.js';
 import { normalizarFigura } from '../../../math/figuras.js';
-import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.js';
+import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
 import { CAMPO_ETIQUETA, attr, creditoDe } from '../comum.js';
 import { equacaoComoBloco, equacaoEmModoMatematico, htmlDaEquacaoComFigura, toTeXDaEquacaoComFigura } from '../equacao-figura.js';
 import { ehFonteAutoriaPropria } from '../desenho.js';

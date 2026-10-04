@@ -1,6 +1,6 @@
 // filepath: web/src/blocks/registry/blocos/citacao.js
 import { textoSimples, paraLaTeX } from '../../../inline.js';
-import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.js';
+import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
 import { attr, comMarcas, editavel, esc } from '../comum.js';
 
 // --- \begin{pullquote} + \quoteauthor (l.297-300) -----------------------

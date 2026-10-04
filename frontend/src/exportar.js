@@ -16,7 +16,7 @@
 import { blocks } from './blocks/registry.js';
 import { TEX_RECORTE, recorteAtivo } from './blocks/prancha.mjs';
 import { bibtexDe, chavesCitadas, chaveDeOrdem } from './bibliografia.js';
-import { COLUNA, TIPO_BLOCO } from './constants.js';
+import { COLUNA, TIPO_BLOCO } from './constants.ts';
 
 /**
  * Referências que entram na lista, na ordem alfabética da ABNT: as citadas e,

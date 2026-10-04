@@ -25,7 +25,7 @@
 
 import { palavras, htmlDePalavras, analisar } from './inline.js';
 import { chavesCitadas, desambiguar, entradaABNT, chaveDeOrdem } from './bibliografia.js';
-import { CLASSE_CSS, COLUNA, MEDICAO, TIPO_BLOCO } from './constants.js';
+import { CLASSE_CSS, COLUNA, MEDICAO, TIPO_BLOCO } from './constants.ts';
 import { normalizarFigura } from './math/figuras.js';
 import { atualizarPaginasReferenciadas, gerarPaginasPosTextuaisIta, paginaFolhaRegistroIta } from './perfis/pretextuais-ita.mjs';
 import { gerarPaginasPosTextuaisUnip } from './perfis/pretextuais-unip.mjs';

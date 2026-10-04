@@ -1,15 +1,17 @@
 // Ponte de dados de todos os blocos. Texto simples usa deltas; estruturas
 // compostas (tabela, autores, linhas) permanecem valores atômicos no Y.Map.
-import { blocos, ORIGEM_LOCAL, CAMPOS_TEXTO_PADRAO } from './doc.js';
+import { blocos, ORIGEM_LOCAL, CAMPOS_TEXTO_PADRAO } from './doc.ts';
+import type { BlocoDocumento } from './doc.ts';
 import { Y } from '../../vendor/cola/cola.mjs';
+import type { ColaDoc, ColaMap } from '../../vendor/cola/cola.mjs';
 import { aplicarDeltaYText } from './ponte.mjs';
 
-export const valoresIguais = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+export const valoresIguais = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 /** Publica o campo de topo dono de um caminho editável, sem reenviar o bloco. */
-export function publicarCampo(doc, bloco, caminho) {
+export function publicarCampo(doc: ColaDoc, bloco: BlocoDocumento, caminho: string): number {
     const campo = caminho.split('.')[0];
-    const dados = blocos(doc).get(bloco.id)?.get('dados');
+    const dados = blocos(doc).get(bloco.id)?.get('dados') as ColaMap<unknown> | undefined;
     if (!dados || !Object.hasOwn(bloco.dados, campo)) return 0;
     const atual = dados.get(campo);
     const novo = bloco.dados[campo];
@@ -26,7 +28,7 @@ export function publicarCampo(doc, bloco, caminho) {
     return 1;
 }
 
-export function publicarColuna(doc, bloco) {
+export function publicarColuna(doc: ColaDoc, bloco: BlocoDocumento): number {
     const compartilhado = blocos(doc).get(bloco.id);
     if (!compartilhado || compartilhado.get('coluna') === bloco.coluna) return 0;
     doc.transact(() => {
@@ -37,10 +39,10 @@ export function publicarColuna(doc, bloco) {
 }
 
 /** Alterações estruturais podem mudar dados compostos sem passar por input. */
-export function publicarDadosEstruturais(doc, bloco) {
+export function publicarDadosEstruturais(doc: ColaDoc, bloco: BlocoDocumento): void {
     const compartilhado = blocos(doc).get(bloco.id);
     if (!compartilhado) return;
-    const dados = compartilhado.get('dados');
+    const dados = compartilhado.get('dados') as ColaMap<unknown>;
     for (const campo of Object.keys(bloco.dados)) {
         if (!(dados.get(campo) instanceof Y.Text)) publicarCampo(doc, bloco, campo);
     }

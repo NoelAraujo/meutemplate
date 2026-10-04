@@ -25,7 +25,7 @@
 import { convertLatexToMarkup, MathfieldElement } from '../vendor/mathlive/mathlive.mjs';
 import * as st from './state.js';
 import { esc } from './esc.ts';
-import { TIPO_BLOCO } from './constants.js';
+import { TIPO_BLOCO } from './constants.ts';
 import {
   acaoDoEvento, avisarMudancaDeEquacao, figuraDaAcao, htmlDoControle, opcoesPara, tipoEscolhido,
 } from './ui/figura-controles.mjs';

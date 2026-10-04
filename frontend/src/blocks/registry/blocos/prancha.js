@@ -1,6 +1,6 @@
 // filepath: web/src/blocks/registry/blocos/prancha.js
 import { MODELO, modeloPorId, sangrarAtivo } from '../../prancha.mjs';
-import { COLUNA, TIPO_CAMPO, TIPO_BLOCO, TIPO_LINHA_PRANCHA, LINGUAGEM, CREDITO_PADRAO } from '../../../constants.js';
+import { COLUNA, TIPO_CAMPO, TIPO_BLOCO, TIPO_LINHA_PRANCHA, LINGUAGEM, CREDITO_PADRAO } from '../../../constants.ts';
 import { CAMPO_ETIQUETA, OPCOES_LINGUAGEM } from '../comum.js';
 import { htmlDaDobra, htmlDaPrancha } from '../prancha-folha.js';
 import { toTeXDaPrancha } from '../prancha-tex.js';

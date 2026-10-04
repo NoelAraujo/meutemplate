@@ -9,7 +9,7 @@ import {
   linhasComFigura, modeloParaFiguras, modeloPorId, normalizarPrancha, novaLinhaPrancha,
   recorteAtivo, repartirEmColunas,
 } from './prancha.mjs';
-import { TIPO_BLOCO } from '../constants.js';
+import { TIPO_BLOCO } from '../constants.ts';
 
 const figura = (imagem) => ({ imagem, figuraLargura: '1', legendaFigura: '', credito: '', etiqueta: '' });
 const linha = (id, imagem) => ({ id, figura: figura(imagem), codigo: null });

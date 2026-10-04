@@ -1,4 +1,4 @@
-// filepath: web/src/formatar.js
+// filepath: frontend/src/formatar.ts
 // ============================================================================
 // BARRA DE FORMATO NA SELEÇÃO (estilo Word)
 //
@@ -33,7 +33,25 @@
 //    a barra emite um `input` no campo — o mesmo caminho de quando se digita.
 // ============================================================================
 
-import { DATA_ATTR, CLASSE_CSS, ehCampoTextoCru } from './constants.js';
+import { DATA_ATTR, CLASSE_CSS, ehCampoTextoCru } from './constants.ts';
+
+type Formato = 'bold' | 'italic' | 'underline' | 'strike' | 'keyterm' | 'code';
+type TagFormato = 'b' | 'em' | 'u' | 's' | 'span' | 'code';
+
+interface DefinicaoFormato {
+  tag: TagFormato;
+  classe?: string;
+}
+
+interface OpcoesBarraDeFormato {
+  paginas: HTMLElement;
+  area: HTMLElement;
+}
+
+interface BarraDeFormato {
+  esconder: () => void;
+  reancorar?: () => void;
+}
 
 /**
  * O campo aceita formatação inline?
@@ -46,7 +64,7 @@ import { DATA_ATTR, CLASSE_CSS, ehCampoTextoCru } from './constants.js';
  * O `data-campo` de uma listagem da prancha é um caminho
  * (`linhas.<id>.codigo.codigo`); `ehCampoTextoCru` olha o último segmento.
  */
-export const campoAceitaFormato = (campo) => !ehCampoTextoCru(campo);
+export const campoAceitaFormato = (campo?: string): boolean => !ehCampoTextoCru(campo);
 
 /**
  * Cada formato e a tag que o representa.
@@ -54,7 +72,7 @@ export const campoAceitaFormato = (campo) => !ehCampoTextoCru(campo);
  * São as MESMAS tags que o `editar.js` converte de volta para `**`, `*`, `__`,
  * `~~` e `==` — e as mesmas que o navegador produz com Ctrl+B/Ctrl+I/Ctrl+U.
  */
-const FORMATOS = {
+const FORMATOS: Record<Formato, DefinicaoFormato> = {
   bold:      { tag: 'b' },
   italic:    { tag: 'em' },
   underline: { tag: 'u' },
@@ -63,7 +81,11 @@ const FORMATOS = {
   code:      { tag: 'code' },
 };
 
-const seletorDe = (fmt) => {
+function ehFormato(valor: string): valor is Formato {
+  return Object.hasOwn(FORMATOS, valor);
+}
+
+const seletorDe = (fmt: Formato): string => {
   const { tag, classe } = FORMATOS[fmt];
   return classe ? `${tag}.${classe}` : tag;
 };
@@ -76,26 +98,27 @@ const seletorDe = (fmt) => {
  * arrastos de mouse — o botão deixava de acender e o clique reaplicava o
  * formato em vez de tirar.
  */
-function donoDoFormato(fmt, range) {
+function donoDoFormato(fmt: Formato, range: Range): Element | null {
   for (const no of [range.startContainer, range.endContainer]) {
     const el = no.nodeType === Node.TEXT_NODE ? no.parentElement : no;
-    const dono = el?.closest?.(seletorDe(fmt));
+    const dono = el instanceof Element ? el.closest(seletorDe(fmt)) : null;
     if (dono) return dono;
   }
   return null;
 }
 
 /** Deixa o trecho (ou o elemento) selecionado, para emendar outro formato. */
-function selecionarNo(no) {
+function selecionarNo(no: Node): void {
   const r = document.createRange();
   r.selectNodeContents(no);
   const sel = window.getSelection();
+  if (!sel) return;
   sel.removeAllRanges();
   sel.addRange(r);
 }
 
 /** Envolve a seleção na tag do formato. */
-function envolver(fmt, range) {
+function envolver(fmt: Formato, range: Range): void {
   const { tag, classe } = FORMATOS[fmt];
   const el = document.createElement(tag);
   if (classe) el.className = classe;
@@ -110,7 +133,7 @@ function envolver(fmt, range) {
 }
 
 /** Desembrulha um elemento: os filhos sobem para o lugar dele. */
-function desembrulhar(el) {
+function desembrulhar(el: Element): void {
   const pai = el.parentNode;
   if (!pai) return;
   while (el.firstChild) pai.insertBefore(el.firstChild, el);
@@ -126,7 +149,7 @@ function desembrulhar(el) {
  * que ficou fora da seleção continua formatado. Sem isso, tirar o negrito de
  * uma palavra apagaria o negrito da frase inteira.
  */
-function desfazer(fmt, range) {
+function desfazer(fmt: Formato, range: Range): void {
   const seletor = seletorDe(fmt);
   const frag = range.extractContents();
 
@@ -142,6 +165,7 @@ function desfazer(fmt, range) {
     r.setStartBefore(inseridos[0]);
     r.setEndAfter(inseridos[inseridos.length - 1]);
     const sel = window.getSelection();
+    if (!sel) return;
     sel.removeAllRanges();
     sel.addRange(r);
   }
@@ -149,13 +173,14 @@ function desfazer(fmt, range) {
   // Cascas vazias que sobraram nas beiradas (um `<b></b>` sem nada dentro).
   const campo = range.startContainer.nodeType === Node.TEXT_NODE
     ? range.startContainer.parentElement : range.startContainer;
-  for (const el of campo.querySelectorAll?.(seletor) || []) {
+  const raiz = campo instanceof Element ? campo : campo?.parentElement;
+  for (const el of raiz?.querySelectorAll(seletor) || []) {
     if (!el.textContent.trim()) el.remove();
   }
 }
 
 /** Liga/desliga um formato no trecho selecionado. */
-function alternar(fmt) {
+function alternar(fmt: Formato): boolean {
   const sel = window.getSelection();
   if (!sel || !sel.rangeCount) return false;
   const range = sel.getRangeAt(0);
@@ -169,16 +194,13 @@ function alternar(fmt) {
 /**
  * Liga a barra de formato à folha.
  *
- * @param {object} opcoes
- * @param {HTMLElement} opcoes.paginas   contêiner das folhas
- * @param {HTMLElement} opcoes.area      contêiner que rola (para reposicionar)
- * @returns {{esconder:Function}}
  */
-export function criarBarraDeFormato({ paginas, area }) {
-  const barra = document.getElementById('fmt-barra');
-  if (!barra) return { esconder() {} };
+export function criarBarraDeFormato({ paginas, area }: OpcoesBarraDeFormato): BarraDeFormato {
+  const elementoBarra = document.getElementById('fmt-barra');
+  if (!elementoBarra) return { esconder() {} };
+  const barra: HTMLElement = elementoBarra;
 
-  let campoAtual = null;   // o [data-campo] onde a seleção está
+  let campoAtual: HTMLElement | null = null;   // o [data-campo] onde a seleção está
 
   const esconder = () => {
     barra.hidden = true;
@@ -191,9 +213,9 @@ export function criarBarraDeFormato({ paginas, area }) {
     if (!sel || !sel.rangeCount || sel.isCollapsed) return null;
     const range = sel.getRangeAt(0);
     if (!paginas.contains(range.commonAncestorContainer)) return null;
-    let no = range.commonAncestorContainer;
-    if (no.nodeType === Node.TEXT_NODE) no = no.parentElement;
-    const campo = no?.closest?.('[data-campo]');
+    const ancestral = range.commonAncestorContainer;
+    const no = ancestral.nodeType === Node.TEXT_NODE ? ancestral.parentElement : ancestral;
+    const campo = no instanceof Element ? no.closest<HTMLElement>('[data-campo]') : null;
     // Equação e citação/referência não são texto editável à mão; código não
     // aceita marcação inline (a barra nem aparece).
     if (!campo || campo.hasAttribute(DATA_ATTR.TEX)) return null;
@@ -201,7 +223,7 @@ export function criarBarraDeFormato({ paginas, area }) {
     return campo;
   }
 
-  function posicionar(range) {
+  function posicionar(range: Range): void {
     const r = range.getBoundingClientRect();
     if (!r.width && !r.height) { esconder(); return; }
     const largura = barra.offsetWidth || 260;
@@ -216,19 +238,23 @@ export function criarBarraDeFormato({ paginas, area }) {
   }
 
   /** Marca os botões cujo formato já está aplicado no trecho selecionado. */
-  function acesos() {
+  function acesos(): void {
     const sel = window.getSelection();
     const range = sel?.rangeCount ? sel.getRangeAt(0) : null;
-    for (const botao of barra.querySelectorAll('button[data-fmt]')) {
-      const ligado = !!range && !range.collapsed && !!donoDoFormato(botao.dataset.fmt, range);
+    for (const botao of barra.querySelectorAll<HTMLButtonElement>('button[data-fmt]')) {
+      const formato = botao.dataset.fmt;
+      const ligado = !!range && !range.collapsed && !!formato && ehFormato(formato)
+        && !!donoDoFormato(formato, range);
       botao.setAttribute('aria-pressed', String(ligado));
     }
   }
 
-  function atualizar() {
+  function atualizar(): void {
     const campo = campoDaSelecao();
     if (!campo) { esconder(); return; }
-    const range = window.getSelection().getRangeAt(0);
+    const sel = window.getSelection();
+    if (!sel?.rangeCount) { esconder(); return; }
+    const range = sel.getRangeAt(0);
     campoAtual = campo;
     barra.hidden = false;
     posicionar(range);
@@ -244,12 +270,14 @@ export function criarBarraDeFormato({ paginas, area }) {
   }, true);
 
   // O `mousedown` não pode colapsar a seleção (ver comentário do topo).
-  barra.addEventListener('mousedown', (e) => e.preventDefault());
+  barra.addEventListener('mousedown', (e: MouseEvent) => e.preventDefault());
 
-  barra.addEventListener('click', (e) => {
-    const botao = e.target.closest('button[data-fmt]');
+  barra.addEventListener('click', (e: MouseEvent) => {
+    const alvo = e.target;
+    const botao = alvo instanceof Element ? alvo.closest<HTMLButtonElement>('button[data-fmt]') : null;
     if (!botao) return;
     const fmt = botao.dataset.fmt;
+    if (!fmt || !ehFormato(fmt)) return;
     const campo = campoAtual || campoDaSelecao();
     if (!campo) { esconder(); return; }
 
@@ -262,8 +290,9 @@ export function criarBarraDeFormato({ paginas, area }) {
   });
 
   // Saiu da folha (clicou num painel, por exemplo): a barra some.
-  document.addEventListener('focusin', (e) => {
-    if (!barra.hidden && !paginas.contains(e.target) && !barra.contains(e.target)) esconder();
+  document.addEventListener('focusin', (e: FocusEvent) => {
+    const alvo = e.target;
+    if (!barra.hidden && alvo instanceof Node && !paginas.contains(alvo) && !barra.contains(alvo)) esconder();
   });
 
   return { esconder, reancorar: atualizar };

@@ -30,7 +30,7 @@
 
 import * as st from './state.js';
 import { atualizarCelulaDaTabela } from './blocks/tabela.mjs';
-import { CAMPO_UMA_LINHA, CAMPO_TEXTO_CRU, CAMPO_NOTAS, DATA_ATTR, CLASSE_CSS } from './constants.js';
+import { CAMPO_UMA_LINHA, CAMPO_TEXTO_CRU, CAMPO_NOTAS, DATA_ATTR, CLASSE_CSS } from './constants.ts';
 import { registrarDiagnostico } from './diagnostico.mjs';
 
 /** Campos em que Enter confirma, inclusive células de tabela (linhas usam os botões). */

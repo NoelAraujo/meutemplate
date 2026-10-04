@@ -1,11 +1,24 @@
 import svelte from 'eslint-plugin-svelte';
+import tseslint from 'typescript-eslint';
 import noPublicCssModule from './eslint/no-public-css-module.js';
 
 export default [
   { ignores: ['dist/**', 'node_modules/**', 'public/**', 'vendor/**'] },
   ...svelte.configs.base,
+  ...tseslint.configs.recommended.map((config) => ({
+    ...config,
+    files: ['**/*.{ts,mts,cts,svelte.ts,svelte.js}'],
+  })),
   {
-    files: ['**/*.{js,mjs,cjs,svelte}'],
+    files: ['**/*.{ts,mts,cts,svelte.ts,svelte.js}'],
+    // Existing migration files use these types at dynamic JS/Svelte boundaries.
+    rules: {
+      '@typescript-eslint/no-explicit-any': 'off',
+      '@typescript-eslint/no-unsafe-function-type': 'off',
+    },
+  },
+  {
+    files: ['**/*.{js,mjs,cjs,ts,mts,cts,svelte,svelte.ts,svelte.js}'],
     plugins: {
       artbook: {
         rules: {
