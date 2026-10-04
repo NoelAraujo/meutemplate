@@ -88,6 +88,12 @@ objetivo.
 
 ### Escopo ativo reservado para agentes
 
+- [ ] **[EM ANDAMENTO — U1j]** Migrar o wiring DOM de `frontend/src/bancada.js`
+  para `.ts`, tipando controles, persistência e observação da lista. Manter
+  `bancada.js` como entrada fina de efeitos colaterais para os pontos de entrada
+  existentes, inclusive `editorCompleto.ts`; o módulo puro segue em
+  `bancada.mts`. Arquivos reservados: `src/bancada.js`/`.ts`.
+
 - [x] **[CONCLUÍDO — C2]** `cola/figuras.js` migrado para `.ts` (canal P2P de
   figuras: metadados no Y.Doc, bytes no IndexedDB e RTCDataChannel), com tipos
   para `MetaFigura`, as mensagens do canal, a sinalização WebSocket, o estado
