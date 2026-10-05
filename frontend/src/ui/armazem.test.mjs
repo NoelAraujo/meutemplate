@@ -146,6 +146,21 @@ test('gravar guarda a versão anterior em projeto.ndjson.backup', async () => {
   assert.equal(raiz.texto('tcc', ARQUIVO_COPIA), v1);
 });
 
+test('reparar arquivo alterado por fora preserva os bytes inválidos no backup', async () => {
+  const raiz = new PastaFalsa('raiz');
+  const armazem = criarArmazemPasta(raiz);
+  await armazem.criar('tcc', ndjson());
+  const arquivoQuebrado = `${ndjson()}{"i":"p1","T":"p","d":{"texto":"quebrado"`;
+  await raiz.escreverTexto('tcc/projeto.ndjson', arquivoQuebrado);
+  const lido = await armazem.ler('tcc');
+  const reparado = ndjson(PARAGRAFO);
+
+  await armazem.gravar('tcc', reparado, lido.revisao);
+
+  assert.equal(raiz.texto('tcc', ARQUIVO_COPIA), arquivoQuebrado);
+  assert.equal(raiz.texto('tcc', ARQUIVO_PROJETO), reparado);
+});
+
 test('gravar com revisão antiga é conflito (409) e não toca no arquivo — é a edição por fora (IA, editor de texto)', async () => {
   const raiz = new PastaFalsa('raiz');
   const armazem = criarArmazemPasta(raiz);

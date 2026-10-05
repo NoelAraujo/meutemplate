@@ -97,7 +97,14 @@ document.addEventListener('pointerdown', (evento: PointerEvent) => {
   if (aberto && !aberto.menu.parentElement!.contains(evento.target as Node)) fechar();
 });
 
-window.addEventListener('resize', () => fechar());
+// No celular a barra de endereço some/aparece ao rolar e dispara `resize` só
+// na altura; fechar aí derrubaria o menu no meio do toque.
+let larguraJanela = window.innerWidth;
+window.addEventListener('resize', () => {
+  if (window.innerWidth === larguraJanela) return;
+  larguraJanela = window.innerWidth;
+  fechar();
+});
 
 // As opções visíveis reutilizam a ativação e a janela de projetos existentes.
 // Sincronizar também o bloqueio mantém os menus fiéis ao modo colaborativo.

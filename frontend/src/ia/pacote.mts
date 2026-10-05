@@ -1,0 +1,140 @@
+import { tiposDoPerfil, type TipoCatalogo } from '../blocks/catalogo.mts';
+import { montarInstrucoes } from './instrucoes.mts';
+
+export interface BlocoPacote {
+  id: string;
+  tipo: string;
+  dados: Record<string, unknown>;
+  coluna?: string;
+}
+
+export interface DocumentoPacote {
+  blocks: readonly BlocoPacote[];
+}
+
+export interface OpcoesPacote {
+  doc: DocumentoPacote;
+  /** Omitido ou vazio significa o documento inteiro. Os ids devem ser contíguos. */
+  idsDoTrecho?: readonly string[];
+  perfil: string;
+}
+
+/** Monta o pacote de texto que o aluno copia para o serviço de IA escolhido. */
+export function montarPacote({ doc, idsDoTrecho, perfil }: OpcoesPacote): string {
+  if (!Array.isArray(doc.blocks)) throw new TypeError('O documento não contém uma lista de blocos.');
+  const trechoRecebido = selecionarTrecho(doc.blocks, idsDoTrecho);
+  const catalogoPerfil = tiposDoPerfil(perfil);
+  const porTipo = new Map(catalogoPerfil.map((tipo) => [tipo.tipo, tipo]));
+  const trecho = trechoRecebido.map((bloco) => {
+    const tipo = porTipo.get(bloco.tipo);
+    if (!tipo) throw new Error(`O tipo ${bloco.tipo} não pertence ao perfil ${perfil}.`);
+    // Inclui defaults omitidos pelo documento em memória para que a própria
+    // exportação já siga o contrato completo que a IA deverá devolver.
+    return { ...bloco, dados: { ...tipo.defaults, ...bloco.dados } };
+  });
+
+  const tiposDoTrecho = new Set(trecho.map(({ tipo }) => tipo));
+  const tiposVisiveis = catalogoPerfil;
+  const referencias = doc.blocks.filter(({ tipo }) => tipo === 'referencia');
+  const secoes = [
+    `INSTRUÇÕES\n${montarInstrucoes()}`,
+    `TIPOS DE BLOCO\n${descreverTipos(tiposVisiveis, tiposDoTrecho)}`,
+    `REGRAS DO PERFIL\n${regrasDoPerfil(perfil)}`,
+    `REFERÊNCIAS DO PROJETO\n${descreverReferencias(referencias)}`,
+    `TRECHO\n${trecho.map(serializarBlocoLegivel).join('\n')}`,
+    'SEU PEDIDO:',
+  ];
+  return `${secoes.join('\n\n')}\n`;
+}
+
+/** Estimativa aproximada, independente do tokenizador de cada serviço. */
+export function tamanhoEstimado(pacote: string): number {
+  return Math.ceil(String(pacote).length / 4);
+}
+
+/** Resume o tamanho sem sugerir que a contagem de tokens é exata. */
+export function resumoTamanho(pacote: string, limiteTokens: number): string {
+  const caracteres = pacote.length;
+  const tokens = tamanhoEstimado(pacote);
+  const limite = Math.max(1, Number(limiteTokens) || 24_000);
+  const aviso = tokens > limite
+    ? ' · considere escolher um trecho menor; você ainda pode copiar'
+    : '';
+  return `${caracteres.toLocaleString('pt-BR')} caracteres · estimativa aproximada de ${tokens.toLocaleString('pt-BR')} tokens${aviso}`;
+}
+
+function selecionarTrecho(blocos: readonly BlocoPacote[], ids: readonly string[] | undefined): BlocoPacote[] {
+  if (!ids?.length) return [...blocos];
+  if (new Set(ids).size !== ids.length) throw new Error('A seleção contém ids repetidos.');
+  const indices = ids.map((id) => blocos.findIndex((bloco) => bloco.id === id));
+  if (indices.some((indice) => indice < 0)) throw new Error('Um ou mais ids do trecho não existem no documento.');
+  const inicio = indices[0];
+  if (indices.some((indice, offset) => indice !== inicio + offset)) {
+    throw new Error('O trecho precisa conter blocos contíguos na ordem do documento.');
+  }
+  return blocos.slice(inicio, inicio + ids.length);
+}
+
+function descreverTipos(tipos: readonly TipoCatalogo[], completos: ReadonlySet<string>): string {
+  return tipos.map((tipo) => {
+    const linha = `- ${tipo.tipo} (${tipo.nome}): ${tipo.descricao}`;
+    if (!completos.has(tipo.tipo)) return linha;
+    const campos = tipo.campos.map((campo) => {
+      const obrigatorio = campo.obrigatorio ? ', obrigatório' : '';
+      const valores = campo.valores?.length ? `; valores: ${campo.valores.join(', ')}` : '';
+      return `  - ${campo.chave} (${campo.tipo}${obrigatorio}${valores}): ${campo.descricao}`;
+    });
+    return [linha, ...campos].join('\n');
+  }).join('\n');
+}
+
+function regrasDoPerfil(perfil: string): string {
+  if (perfil === 'tg-ita') {
+    return [
+      'TG ITA: figura primeiro; identificação e título abaixo no formato “Figura 4.1 - Título”.',
+      'TG ITA: identificação e título da tabela acima da grade no formato “Tabela 4.1 - Título”.',
+      'O editor gera numeração, identificação e hífen; não os digite no campo da legenda.',
+      'Inclua citação da fonte em legendas de figuras e dados de tabelas que não sejam de produção própria.',
+    ].join('\n');
+  }
+  if (perfil === 'tcc-unip') {
+    return [
+      'TCC UNIP: preserve a estrutura do modelo e preencha os campos acadêmicos no bloco pretextuais-unip.',
+      'O editor controla layout, paginação, identificação e numeração; não os digite no conteúdo das legendas.',
+      'Inclua a fonte de figuras e dados de tabelas que não sejam de produção própria e cite obras da lista fornecida.',
+    ].join('\n');
+  }
+  if (perfil === 'artbook') {
+    return [
+      'Artbook: escreva conteúdo para um livro em duas colunas; o editor controla colunas, páginas e apresentação.',
+      'Preencha a legenda no campo do bloco de figura ou tabela; não digite rótulos ou numeração automáticos.',
+      'Preserve o crédito e cite as fontes usadas; não invente imagens nem referências.',
+    ].join('\n');
+  }
+  return `Perfil ${perfil}: preserve o perfil atual e não invente regras de apresentação.`;
+}
+
+function descreverReferencias(referencias: readonly BlocoPacote[]): string {
+  if (!referencias.length) return 'Nenhuma referência cadastrada.';
+  return referencias.map(({ dados }) => {
+    const chave = texto(dados.chave) || '(sem chave)';
+    const autor = texto(dados.autor) || '(autor ausente)';
+    const ano = texto(dados.ano) || '(ano ausente)';
+    const titulo = texto(dados.titulo) || '(título ausente)';
+    return `- ${chave} | ${autor} | ${ano} | ${titulo}`;
+  }).join('\n');
+}
+
+function serializarBlocoLegivel(bloco: BlocoPacote): string {
+  const registro = {
+    id: bloco.id,
+    tipo: bloco.tipo,
+    dados: bloco.dados,
+    ...(bloco.coluna !== undefined ? { coluna: bloco.coluna } : {}),
+  };
+  return JSON.stringify(registro);
+}
+
+function texto(valor: unknown): string {
+  return String(valor ?? '').trim();
+}

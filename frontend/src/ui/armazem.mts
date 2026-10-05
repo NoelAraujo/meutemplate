@@ -27,6 +27,7 @@
 // ============================================================================
 
 import { parsear } from '../projeto.mts';
+import { prepararInstrucoesProjetos, sincronizarInstrucoesPasta } from '../ia/pasta-instrucoes.mts';
 
 export const ARQUIVO_PROJETO = 'projeto.ndjson';
 export const ARQUIVO_COPIA = 'projeto.ndjson.backup';
@@ -177,6 +178,8 @@ async function arquivoDoProjeto(pasta: PastaLocal): Promise<ArquivoLocal | null>
 export function criarArmazemPasta(raiz: PastaLocal, opcoes: OpcoesPasta = {}): Armazem & {
   /** Traz para `<id>/imagens/` as imagens citadas que ainda não estão lá. */
   sincronizarImagens(id: string, texto: string): Promise<{ trazidas: string[]; faltando: string[] }>;
+  /** Gera as instruções nos projetos que já existem na pasta escolhida. */
+  prepararInstrucoes(): Promise<void>;
 } {
   async function pastaDe(id: string): Promise<PastaLocal> {
     conferirId(id);
@@ -214,6 +217,7 @@ export function criarArmazemPasta(raiz: PastaLocal, opcoes: OpcoesPasta = {}): A
     tipo: 'pasta',
     nome: raiz.name,
     sincronizarImagens,
+    prepararInstrucoes: () => prepararInstrucoesProjetos(raiz),
 
     async listar() {
       const itens: ItemProjeto[] = [];
@@ -243,7 +247,9 @@ export function criarArmazemPasta(raiz: PastaLocal, opcoes: OpcoesPasta = {}): A
       const arquivo = await arquivoDoProjeto(pasta).catch((e) => { throw traduzir(e, `“${id}”`); });
       if (!arquivo) throw new ErroArmazem('Projeto não encontrado', 404);
       const bytes = await lerBytes(arquivo).catch((e) => { throw traduzir(e, `“${id}”`); });
-      return { texto: new TextDecoder().decode(bytes), revisao: await revisaoDe(bytes) };
+      const texto = new TextDecoder().decode(bytes);
+      await sincronizarInstrucoesPasta(pasta, texto);
+      return { texto, revisao: await revisaoDe(bytes) };
     },
 
     async criar(nome, texto) {
@@ -251,7 +257,9 @@ export function criarArmazemPasta(raiz: PastaLocal, opcoes: OpcoesPasta = {}): A
       if (!id) throw new ErroArmazem('Use ao menos uma letra ou número no nome.', 400);
       try {
         if (await existe(raiz, id)) throw new ErroArmazem(`Já existe um projeto chamado "${id}".`, 409);
-        await escrever(await raiz.getDirectoryHandle(id, { create: true }), ARQUIVO_PROJETO, texto);
+        const pasta = await raiz.getDirectoryHandle(id, { create: true });
+        await escrever(pasta, ARQUIVO_PROJETO, texto);
+        await sincronizarInstrucoesPasta(pasta, texto);
       } catch (e) {
         throw traduzir(e, `Criar “${id}”`);
       }
@@ -270,6 +278,7 @@ export function criarArmazemPasta(raiz: PastaLocal, opcoes: OpcoesPasta = {}): A
         }
         if (atual) await escrever(pasta, ARQUIVO_COPIA, atual as BufferSource);
         await escrever(pasta, ARQUIVO_PROJETO, texto);
+        await sincronizarInstrucoesPasta(pasta, texto);
       } catch (e) {
         throw traduzir(e, `Salvar “${id}”`);
       }

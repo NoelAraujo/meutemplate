@@ -1688,3 +1688,44 @@ button.perigo:hover:not(:disabled) { background: var(--ui-erro); border-color: v
 .area.dropzone-ativa .paginas {
   pointer-events: none;
 }
+
+/* --- Revisão da edição com IA -------------------------------------------- */
+.ia-bloqueio-sala { margin: 6px 9px 8px; color: var(--ui-suave); font-size: 11px; }
+.ia-modal .ia-corpo { min-height: 0; overflow: auto; }
+.ia-modal .ia-corpo > label { margin: 8px 0; }
+.ia-select, .ia-numero {
+  display: block; box-sizing: border-box; width: 100%; height: 34px; margin-top: 4px;
+  padding: 0 9px; border: 1px solid var(--ui-linha-forte); border-radius: var(--ui-raio);
+  background: var(--ui-painel); color: var(--ui-texto); font: inherit;
+}
+.ia-medida { margin: 10px 0 !important; font-size: 12px; font-variant-numeric: tabular-nums; }
+.ia-contexto-alto { color: var(--ui-erro) !important; }
+.ia-pacote, .ia-resposta {
+  display: block; box-sizing: border-box; width: 100%; min-height: 240px; max-height: 42vh;
+  resize: vertical; padding: 10px; border: 1px solid var(--ui-linha-forte); border-radius: var(--ui-raio);
+  background: var(--ui-painel-2); color: var(--ui-texto); font: 12px/1.5 ui-monospace, monospace;
+}
+.ia-resposta { min-height: 300px; }
+.ia-passo { margin: 10px 0 0 !important; font-size: 12px; }
+.ia-problemas { margin: 8px 0; padding: 8px 10px; border: 1px solid var(--ui-linha); border-radius: var(--ui-raio); }
+.ia-problemas summary { cursor: pointer; font-weight: 700; }
+.ia-problemas ul { margin: 7px 0 0; padding-left: 20px; font-size: 12px; }
+.ia-problemas li + li { margin-top: 5px; }
+.ia-erro { border-color: color-mix(in srgb, var(--ui-erro) 45%, transparent); color: var(--ui-erro); }
+.ia-reparo { border-color: #c79522; background: color-mix(in srgb, #e5b93e 12%, transparent); }
+.ia-aviso { border-color: color-mix(in srgb, #3886c5 45%, transparent); background: color-mix(in srgb, #3886c5 9%, transparent); }
+.ia-mudancas { display: grid; gap: 6px; margin: 10px 0; }
+.ia-mudanca { padding: 8px 10px; border: 1px solid var(--ui-linha); border-radius: var(--ui-raio); font-size: 12px; }
+.ia-mudanca p { margin: 5px 0 0 !important; overflow-wrap: anywhere; }
+.ia-antes { border-color: color-mix(in srgb, var(--ui-erro) 35%, transparent); }
+.ia-depois { border-color: color-mix(in srgb, var(--ui-acento) 40%, transparent); }
+.ia-ambos { border-color: color-mix(in srgb, #c79522 50%, transparent); }
+.ia-confirmacao { display: flex !important; align-items: center; gap: 8px; padding: 8px 0; color: var(--ui-erro) !important; }
+.ia-confirmacao input { width: 16px; height: 16px; }
+@media (max-width: 640px) {
+  .ia-modal { align-items: flex-end; padding: 6px; }
+  .ia-modal .modal-conteudo { max-height: calc(100vh - 12px); padding: 14px; }
+  .ia-pacote, .ia-resposta { min-height: 180px; max-height: 35vh; }
+}
+.ia-editar-topico { margin-inline-start: 6px; min-width: 24px; height: 22px; padding: 0 5px; color: var(--ui-acento); }
+

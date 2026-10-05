@@ -55,6 +55,35 @@ test('N4/N5/N6: cria ids ausentes e repara duplicados ou ids fora do trecho', ()
   assert.equal(saida.avisos[0].codigo, 'N6-id-fora-do-trecho');
 });
 
+test('N15: bloqueia conteúdo existente antes de capítulo recém-adicionado', () => {
+  const saida = normalizar(fixture([
+    { id: 'p1', tipo: 'paragrafo', dados: { texto: 'Texto do trecho.' } },
+    { tipo: 'capitulo', dados: { titulo: 'Observação e manutenção' } },
+    { tipo: 'secao', dados: { titulo: 'Irrigação' } },
+  ]), contexto({ idsDoTrecho: ['p1'] }));
+  assert.ok(saida.erros.some(({ codigo, id, posicao }) => codigo === 'N15-ordem-estrutura' && id === 'p1' && posicao === 2));
+});
+
+test('N15: aceita uma seção nova depois do conteúdo sob um capítulo já aberto', () => {
+  const saida = normalizar(fixture([
+    { tipo: 'capitulo', dados: { titulo: 'Observação e manutenção' } },
+    { tipo: 'secao', dados: { titulo: 'Irrigação' } },
+    { id: 'p1', tipo: 'paragrafo', dados: { texto: 'Texto sobre irrigação.' } },
+    { tipo: 'secao', dados: { titulo: 'Inspeção' } },
+    { tipo: 'paragrafo', dados: { texto: 'Texto sobre inspeção.' } },
+  ]), contexto({ idsDoTrecho: ['p1'] }));
+  assert.equal(saida.erros.some(({ codigo }) => codigo === 'N15-ordem-estrutura'), false);
+});
+
+test('N16: substitui ids inventados em blocos novos quando conhece o trecho original', () => {
+  const saida = normalizar(fixture([
+    { id: 'c1', tipo: 'capitulo', dados: { titulo: 'Observação' } },
+    { id: 'p1', tipo: 'paragrafo', dados: { texto: 'Texto do trecho.' } },
+  ]), contexto({ idsDoTrecho: ['p1'] }));
+  assert.equal(saida.blocos[0].id, 'b00000001');
+  assert.ok(saida.reparos.some(({ codigo }) => codigo === 'N16-id-inventado'));
+});
+
 test('N7/N8/N9: usa defaults, remove campos desconhecidos e corrige coerções seguras', () => {
   const saida = normalizar(fixture([{ id: 'a', tipo: 'lista', dados: {
     itens: ['um', 'dois'], marcada: true, campoInventado: 'ignorar',
@@ -68,6 +97,16 @@ test('N7/N8: completa dados de capítulo e remove campo desconhecido', () => {
   const saida = normalizar(fixture([{ id: 'a', tipo: 'capitulo', dados: { titulo: 'Introdução', subtitulo: 'não existe' } }]), contexto());
   assert.deepEqual(saida.blocos[0].dados, { numero: '', prefixo: '', titulo: 'Introdução' });
   assert.deepEqual(saida.reparos.map(({ codigo }) => codigo), ['N7-default', 'N7-default', 'N8-campo-desconhecido']);
+});
+
+test('N17: interpreta texto como título em capítulo e seção sem descartar o conteúdo', () => {
+  const saida = normalizar(fixture([
+    { id: 'a', tipo: 'capitulo', dados: { texto: 'Observação e manutenção' } },
+    { id: 'b', tipo: 'secao', dados: { texto: 'Irrigação' } },
+  ]), contexto());
+  assert.deepEqual(saida.blocos.map(({ dados }) => dados.titulo), ['Observação e manutenção', 'Irrigação']);
+  assert.ok(saida.reparos.every(({ codigo }) => codigo !== 'N8-campo-desconhecido'));
+  assert.equal(saida.reparos.filter(({ codigo }) => codigo === 'N17-texto-como-titulo').length, 2);
 });
 
 test('N9: preenche células curtas da tabela e recusa objetos sem coerção', () => {
@@ -101,10 +140,12 @@ test('N11: elimina imagem que não está no projeto nem é caminho relativo segu
     { id: 'a', tipo: 'figura', dados: { imagem: 'imagens/inventada.png' } },
     { id: 'b', tipo: 'figura', dados: { imagem: '../fora.png' } },
     { id: 'c', tipo: 'figura', dados: { imagem: 'imagens/ok.png' } },
-  ]), contexto({ imagensDoProjeto: ['imagens/ok.png', '../fora.png'] }));
+    { id: 'd', tipo: 'figura', dados: { imagem: 'https://artbook.example/imagens/empacotada.svg' } },
+  ]), contexto({ imagensDoProjeto: ['imagens/ok.png', '../fora.png', 'https://artbook.example/imagens/empacotada.svg'] }));
   assert.equal(saida.blocos[0].dados.imagem, '');
   assert.equal(saida.blocos[1].dados.imagem, '');
   assert.equal(saida.blocos[2].dados.imagem, 'imagens/ok.png');
+  assert.equal(saida.blocos[3].dados.imagem, 'https://artbook.example/imagens/empacotada.svg');
   assert.equal(saida.avisos.filter(({ codigo }) => codigo === 'N11-imagem-ausente').length, 2);
   const prancha = normalizar(fixture([{ id: 'd', tipo: 'prancha', dados: {
     linhas: [{ id: 'l1', figura: { imagem: 'imagens/inventada.png' }, codigo: null }],

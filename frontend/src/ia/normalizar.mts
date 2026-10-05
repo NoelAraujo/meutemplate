@@ -53,6 +53,9 @@ export function normalizar(extraido: Extraido, contexto: ContextoNormalizacao): 
   const vistos = new Set<string>();
   const idsTrecho = new Set(contexto.idsDoTrecho ?? []);
   const idsFora = new Set(contexto.idsForaDoTrecho ?? []);
+  let conteudoOriginalAntesDoPrimeiroCapitulo: { posicao: number; id: string } | null = null;
+  let posicaoPrimeiroCapituloNovoDepoisDoConteudo: number | null = null;
+  let viuCapitulo = false;
   for (const [indice, candidato] of extraido.objetos.entries()) {
     const posicao = indice + 1;
     if (!ehObjeto(candidato.valor)) {
@@ -79,17 +82,36 @@ export function normalizar(extraido: Extraido, contexto: ContextoNormalizacao): 
     if (mistura) problema(saida.reparos, 'N1-chaves-misturadas', posicao, 'As chaves curtas e legíveis foram misturadas; usei as chaves legíveis.', 'Escolha só um formato de chaves: id/tipo/dados/coluna ou i/T/d/C.');
     if (nomeRecebido !== tipo.tipo) problema(saida.reparos, 'N2-alias', posicao, `O tipo foi normalizado para ${tipo.tipo}.`, `Use o nome de tipo ${tipo.tipo}.`);
 
-    const dadosCru = ehObjeto(dadosRecebidos) ? dadosRecebidos : {};
+    const dadosOriginais = ehObjeto(dadosRecebidos) ? dadosRecebidos : {};
+    const usaTextoComoTitulo = ['capitulo', 'secao', 'subsecao', 'subsubsecao'].includes(tipo.tipo)
+      && typeof dadosOriginais.texto === 'string' && !('titulo' in dadosOriginais);
+    const dadosCru = usaTextoComoTitulo
+      ? { ...dadosOriginais, titulo: dadosOriginais.texto }
+      : dadosOriginais;
+    if (usaTextoComoTitulo) delete dadosCru.texto;
     if (!ehObjeto(dadosRecebidos)) problema(saida.reparos, 'N1-dados', posicao, 'Os dados ausentes ou inválidos foram substituídos por defaults.', 'Envie os campos do bloco dentro de um objeto "dados".');
     let id = typeof idRecebido === 'string' ? idRecebido.trim() : '';
-    if (!id || vistos.has(id) || idsFora.has(id)) {
+    const idInventado = !!id && idsTrecho.size > 0 && !idsTrecho.has(id) && !idsFora.has(id);
+    if (!id || vistos.has(id) || idsFora.has(id) || idInventado) {
       const anterior = id;
       id = proximoId(contexto.novoId, vistos, idsFora, idsTrecho);
-      const codigo = !anterior ? 'N4-id-ausente' : vistos.has(anterior) ? 'N5-id-duplicado' : 'N6-id-fora-do-trecho';
+      const codigo = !anterior ? 'N4-id-ausente'
+        : idsFora.has(anterior) ? 'N6-id-fora-do-trecho'
+        : vistos.has(anterior) ? 'N5-id-duplicado'
+        : 'N16-id-inventado';
       const destino = codigo === 'N6-id-fora-do-trecho' ? saida.avisos : saida.reparos;
-      problema(destino, codigo, posicao, `O id do bloco foi substituído por ${id}.`, `Deixe o editor atribuir um id único ao bloco ${posicao}.`, id);
+      const paraIA = codigo === 'N16-id-inventado'
+        ? 'Omita o id dos blocos novos; o editor atribui ids únicos.'
+        : `Deixe o editor atribuir um id único ao bloco ${posicao}.`;
+      problema(destino, codigo, posicao, `O id do bloco foi substituído por ${id}.`, paraIA, id);
     }
     vistos.add(id);
+
+    if (usaTextoComoTitulo) {
+      problema(saida.reparos, 'N17-texto-como-titulo', posicao,
+        `O campo texto foi convertido em titulo no bloco ${tipo.tipo}.`,
+        `Use dados.titulo para o bloco ${tipo.tipo}.`, id);
+    }
 
     const dados: Record<string, unknown> = structuredClone(tipo.defaults);
     for (const campo of tipo.campos) {
@@ -121,7 +143,7 @@ export function normalizar(extraido: Extraido, contexto: ContextoNormalizacao): 
     if (tipo.tipo === 'figura') {
       const imagem = texto(dados.imagem);
       const imagens = new Set(contexto.imagensDoProjeto ?? []);
-      if (imagem && (!imagens.has(imagem) || !caminhoImagemRelativo(imagem))) {
+      if (imagem && !imagemExistentePermitida(imagem, imagens)) {
         dados.imagem = '';
         problema(saida.avisos, 'N11-imagem-ausente', posicao, 'A imagem não existe no projeto e foi removida do bloco.', 'A IA não pode criar imagens; escolha um arquivo que já esteja no projeto.', id);
       }
@@ -146,7 +168,7 @@ export function normalizar(extraido: Extraido, contexto: ContextoNormalizacao): 
         if (ehObjeto(linha.figura) && typeof linha.figura.imagem === 'string' && linha.figura.imagem) {
           const imagem = linha.figura.imagem;
           const imagens = new Set(contexto.imagensDoProjeto ?? []);
-          if (!imagens.has(imagem) || !caminhoImagemRelativo(imagem)) {
+          if (!imagemExistentePermitida(imagem, imagens)) {
             linha.figura.imagem = '';
             problema(saida.avisos, 'N11-imagem-ausente', posicao, 'Uma imagem da prancha não existe no projeto e foi removida.', 'A IA não pode criar imagens; escolha um arquivo que já esteja no projeto.', id);
           }
@@ -157,7 +179,25 @@ export function normalizar(extraido: Extraido, contexto: ContextoNormalizacao): 
         continue;
       }
     }
+    const idOriginal = typeof idRecebido === 'string' ? idRecebido.trim() : '';
+    const blocoOriginalDoTrecho = !!idOriginal && idsTrecho.has(idOriginal);
+    if (tipo.tipo === 'capitulo') {
+      if (!viuCapitulo && !blocoOriginalDoTrecho && conteudoOriginalAntesDoPrimeiroCapitulo) {
+        posicaoPrimeiroCapituloNovoDepoisDoConteudo = posicao;
+      }
+      viuCapitulo = true;
+    } else if (!viuCapitulo && blocoOriginalDoTrecho && tipo.tipo !== 'referencia'
+      && !tipo.tipo.startsWith('pretextuais-') && !conteudoOriginalAntesDoPrimeiroCapitulo) {
+      conteudoOriginalAntesDoPrimeiroCapitulo = { posicao, id: idOriginal };
+    }
     saida.blocos.push({ id, tipo: tipo.tipo, dados, ...(coluna !== colunaPadrao(tipo.tipo) ? { coluna } : {}) });
+  }
+
+  if (conteudoOriginalAntesDoPrimeiroCapitulo && posicaoPrimeiroCapituloNovoDepoisDoConteudo !== null) {
+    problema(saida.erros, 'N15-ordem-estrutura', posicaoPrimeiroCapituloNovoDepoisDoConteudo,
+      `O bloco existente ${conteudoOriginalAntesDoPrimeiroCapitulo.id} aparece antes do capítulo novo.`,
+      'Coloque o capítulo antes do conteúdo que ele organiza, preservando os ids e a ordem do texto.',
+      conteudoOriginalAntesDoPrimeiroCapitulo.id);
   }
 
   saida.avisos.push(...citacoes(saida.blocos, { chavesDeReferencia: contexto.chavesDeReferencia ?? [] }));
@@ -216,3 +256,16 @@ function problema(destino: ProblemaNormalizacao[], codigo: string, posicao: numb
 
 function semAcentos(valor: string): string { return valor.normalize('NFD').replace(/[\u0300-\u036f]/gu, '').toLocaleLowerCase('pt-BR').trim(); }
 function caminhoImagemRelativo(valor: string): boolean { return !/^(?:[a-z]+:|\/|\\)/iu.test(valor) && !valor.split(/[\\/]/).includes('..'); }
+function imagemExistentePermitida(valor: string, imagens: ReadonlySet<string>): boolean {
+  if (!imagens.has(valor)) return false;
+  if (caminhoImagemRelativo(valor)) return true;
+  // Exemplos e recursos empacotados pelo bundler podem usar URL absoluta. Ela
+  // só é preservada se já existia no documento; respostas não podem inventá-la.
+  try {
+    const url = new URL(valor);
+    if (!['http:', 'https:', 'file:'].includes(url.protocol) || url.username || url.password) return false;
+    return !decodeURIComponent(url.pathname).split('/').includes('..');
+  } catch {
+    return false;
+  }
+}

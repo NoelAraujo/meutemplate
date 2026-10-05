@@ -49,8 +49,6 @@ const SETA_DA_LINHA = '<button type="button" class="chev" aria-expanded="false" 
 
 /** Os botões de ação de uma linha (bloco, capítulo ou seção — é o mesmo). */
 const ACOES_DA_LINHA = '<span class="acoes">'
-  + '<button class="icone" data-act="up"   title="Subir">↑</button>'
-  + '<button class="icone" data-act="down" title="Descer">↓</button>'
   + '<button class="icone" data-act="dup"  title="Duplicar">⎘</button>'
   + '<button class="icone" data-act="del"  title="Excluir">✕</button>'
   + '</span>';
@@ -196,6 +194,10 @@ export function criarListasDeBlocos({
   const contexto = new Set<string>();
   const pousando = new Set<string>();
   let destacadoTimer: number | undefined;
+  // Toque não tem hover: com o dedo, um nível só abre e fecha pela seta, e o
+  // mouse emulado depois do toque (mouseover/mouseout) não pode mexer na árvore.
+  let ultimoPonteiro = 'mouse';
+  const porToque = (): boolean => ultimoPonteiro === 'touch';
 
   /**
    * Desenha as DUAS listas: os blocos do fluxo do livro (na ordem do livro) e,
@@ -354,7 +356,7 @@ export function criarListasDeBlocos({
     // reconstrução do DOM, e os ancestrais do elemento sob o ponteiro casam
     // junto — é exatamente o caminho que o hover mantinha aberto.
     hover.clear();
-    for (const li of elLista.querySelectorAll('li.nivel:hover')) {
+    if (!porToque()) for (const li of elLista.querySelectorAll('li.nivel:hover')) {
       const chave = chaveDe(li);
       if (chave) hover.add(chave);
     }
@@ -700,8 +702,16 @@ export function criarListasDeBlocos({
     // de deixar um nível aberto sem manter o cursor em cima.
     const chev = alvo?.closest<HTMLElement>('.chev');
     if (chev) {
-      const chave = chaveDe(chev.closest('li.nivel'));
-      if (chave) {
+      const nivel = chev.closest('li.nivel');
+      const chave = chaveDe(nivel);
+      if (chave && porToque()) {
+        // Sem hover, a seta é o abrir/fechar inteiro: fecha também o que o
+        // caminho do bloco selecionado tinha aberto.
+        if (nivel!.classList.contains('aberto')) {
+          for (const set of [fixados, contexto, hover, pousando]) set.delete(chave);
+        } else fixados.add(chave);
+        sincronizar();
+      } else if (chave) {
         if (fixados.has(chave)) fixados.delete(chave); else fixados.add(chave);
         sincronizar();
       }
@@ -816,13 +826,14 @@ export function criarListasDeBlocos({
   // aberto. Durante um arrasto o ponteiro dispara mouseover/mouseout à vontade
   // (o conteúdo cresce embaixo dele) — sem a guarda `arrastando` o próprio
   // gesto apagava a expansão que o arrasto tinha acabado de criar.
+  elLista.addEventListener('pointerdown', (e) => { ultimoPonteiro = e.pointerType; }, true);
   elLista.addEventListener('mouseover', (e) => {
-    if (arrastando) return;
+    if (arrastando || porToque()) return;
     const li = (e.target as Element | null)?.closest('li.nivel');
     if (li && abrirCaminho(li, hover)) sincronizar();
   });
   elLista.addEventListener('mouseout', (e) => {
-    if (arrastando) return;
+    if (arrastando || porToque()) return;
     const li = (e.target as Element | null)?.closest('li.nivel');
     if (!li || (e.relatedTarget instanceof Node && li.contains(e.relatedTarget))) return;
     if (fecharSubarvore(li)) sincronizar();
@@ -830,19 +841,19 @@ export function criarListasDeBlocos({
   // Tirar o mouse do painel é o gesto que fecha o que o arrasto abriu — sem
   // isto a árvore ficaria aberta para sempre depois de soltar.
   elLista.addEventListener('mouseleave', () => {
-    if (arrastando || (!hover.size && !fixados.size && !contexto.size && !pousando.size)) return;
+    if (arrastando || porToque() || (!hover.size && !fixados.size && !contexto.size && !pousando.size)) return;
     hover.clear(); fixados.clear(); contexto.clear();
     if (pousando.size) { fecharPousando(); return; }
     sincronizar();
   });
   // O teclado percorre a árvore pelo mesmo caminho do cursor.
   elLista.addEventListener('focusin', (e) => {
-    if (arrastando) return;
+    if (arrastando || porToque()) return;
     const li = (e.target as Element | null)?.closest('li.nivel');
     if (li && abrirCaminho(li, hover)) sincronizar();
   });
   elLista.addEventListener('focusout', (e) => {
-    if (arrastando) return;
+    if (arrastando || porToque()) return;
     const li = (e.target as Element | null)?.closest('li.nivel');
     if (!li || (e.relatedTarget instanceof Node && li.contains(e.relatedTarget))) return;
     if (fecharSubarvore(li)) sincronizar();
@@ -856,7 +867,9 @@ export function criarListasDeBlocos({
    * ações à mostra — enquanto o botão estiver pressionado.
    */
   elLista.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || arrastando) return;
+    // No toque, encostar o dedo é também o começo de uma rolagem: abrir a árvore
+    // inteira aqui a faria explodir a cada rolada. O arrasto (segurar) abre.
+    if (e.button !== 0 || arrastando || e.pointerType === 'touch') return;
     const alvo = e.target as Element | null;
     if (alvo?.closest('.acoes, .chev, .pagina-cabecalho, [data-adicionar-pos-textual]')) return;
     const li = alvo?.closest<HTMLElement>('li[data-id], li.linha-filha');
@@ -967,6 +980,14 @@ export function criarListasDeBlocos({
       forceFallback: true,
       fallbackOnBody: true,      // o clone não fica preso no painel que rola
       fallbackTolerance: 3,      // tremor de clique não vira arrasto
+      // No toque, arrastar pede SEGURAR: sem atraso, rolar a lista com o dedo
+      // pegava a linha. O mouse continua imediato.
+      delay: 300,
+      delayOnTouchOnly: true,
+      touchStartThreshold: 6,
+      onChoose: (e: EventoDoSortable & { originalEvent?: { pointerType?: string } }) => {
+        if (e.originalEvent?.pointerType === 'touch') navigator.vibrate?.(12);
+      },
       // Os botões, a seta e o cabeçalho da página (que navega) não arrastam.
       filter: '.acoes, .chev, .pagina-cabecalho',
       preventOnFilter: true,

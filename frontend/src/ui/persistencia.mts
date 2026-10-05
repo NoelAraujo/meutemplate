@@ -27,9 +27,10 @@
 // POST /api/projetos/{id}/renomear, POST /api/exportar, GET /api/status).
 // ============================================================================
 
-import { serializar, paraNDJSON, abrir } from '../projeto.mts';
+import { serializar, paraNDJSON } from '../projeto.mts';
 import type { DocumentoSerializavel } from '../projeto.mts';
-import { blocks } from '../blocks/registry.ts';
+import { decidirRecarga } from '../ia/recarregar.mts';
+import * as st from '../state.ts';
 import { gerarBib, gerarTeX } from '../exportar.ts';
 import type { BlocoExportavel, NumerosDaExportacao } from '../exportar.ts';
 import { noModoColaborativo } from '../cola/modo.ts';
@@ -646,6 +647,35 @@ async function podeTrocarDocumento(): Promise<boolean> {
   return false;
 }
 
+/** Entrega a versão reparada à revisão F3 sem substituir a tela de antemão. */
+async function pedirRevisaoRecuperacao(
+  id: string,
+  resposta: { texto: string; revisao: string | null },
+  recarga: Extract<ReturnType<typeof decidirRecarga>, { tipo: 'reparo' }>,
+): Promise<void> {
+  const ui = await import('./editar-com-ia.mts');
+  ui.revisarRecuperacao(recarga.blocos as DocumentoDaTela['blocks'], {
+    titulo: id,
+    reparos: recarga.reparos.map(({ mensagem }) => mensagem),
+    avisos: recarga.avisos.map(({ mensagem }) => mensagem),
+    erros: recarga.erros.map(({ mensagem, paraIA }) => `${mensagem}${paraIA ? ` ${paraIA}` : ''}`),
+    aplicar: async () => {
+      const atual = app!.getDoc();
+      const carregou = await app!.carregar({ ...atual, blocks: recarga.blocos });
+      if (carregou === false) throw new Error('A versão recuperada não pôde ser desenhada. O documento atual continua aberto.');
+    },
+    aoAplicar: () => {
+      clearTimeout(timer ?? undefined);
+      projeto = { id, revisao: resposta.revisao };
+      // A próxima gravação canônica deve passar pelo armazém: ele guarda
+      // a versão original em .backup antes de substituir o arquivo.
+      ultimoSalvo = null;
+      lembrar();
+      agendarAutoSalvar();
+    },
+  });
+}
+
 /** Abre um projeto do disco. Se o arquivo estiver com problema, nada muda na tela. */
 async function abrirProjeto(id: string, { semGuarda = false }: { semGuarda?: boolean } = {}): Promise<boolean> {
   if (noModoColaborativo()) return false;
@@ -662,13 +692,24 @@ async function abrirProjeto(id: string, { semGuarda = false }: { semGuarda?: boo
     await avisar(`Não foi possível abrir “${id}”`, (e as Error).message);
     return false;
   }
-  const r = abrir(resposta.texto, blocks);
-  if (!r.ok || !r.doc) {
+  const recarga = decidirRecarga(resposta.texto, {
+    perfil: app!.getDoc().estilo?.id || 'artbook',
+    novoId: st.novoIdBloco,
+  });
+  if (recarga.tipo === 'falha') {
+    const mensagens = recarga.problemas.map(({ mensagem, paraIA }) => `${mensagem}${paraIA ? ` ${paraIA}` : ''}`);
     await avisar(`“${id}” tem problemas`,
-      `${ondeCurto()}/${id}/projeto.ndjson não pôde ser aberto: ${r.erros.join('; ')}. O documento da tela não foi alterado.`);
+      `${ondeCurto()}/${id}/projeto.ndjson não pôde ser recuperado: ${mensagens.join('; ') || recarga.errosEstritos.join('; ')}. O documento da tela não foi alterado.`);
     return false;
   }
 
+  if (recarga.tipo === 'reparo') {
+    fecharModal('modal-projetos');
+    await pedirRevisaoRecuperacao(id, resposta, recarga);
+    return true;
+  }
+
+  const r = { doc: recarga.doc };
   if (app!.preparar && !(await app!.preparar(r.doc))) {
     await avisar(`“${id}” não foi aberto`, 'A apresentação escolhida não pôde ser preparada. O documento atual continua aberto.');
     return false;
@@ -1025,6 +1066,10 @@ async function trocarArmazem(destino: PastaEscolhida | null): Promise<void> {
   timer = null;
   usarPasta(destino);
   acessoPasta = Boolean(destino);
+  if (destino && armazemPasta) {
+    // Arquivos de apoio não podem impedir a troca de pasta nem salvar projetos.
+    await armazemPasta.prepararInstrucoes().catch(() => {});
+  }
   restaurarPendente = false;
   await lembrarPasta(destino);
   projeto = null;
@@ -1182,11 +1227,21 @@ async function restaurarUltimoProjeto(): Promise<void> {
     avisoRapido(`O projeto “${anterior.id}” não está mais em ${ondeCurto()}`);
     return;
   }
-  const r = abrir(resposta.texto, blocks);
-  if (!r.ok || !r.doc) {
+  const recarga = decidirRecarga(resposta.texto, {
+    perfil: app!.getDoc().estilo?.id || 'artbook',
+    novoId: st.novoIdBloco,
+  });
+  if (recarga.tipo === 'falha') {
     registrarDiagnostico('persistencia', 'documento-restaurado-invalido');
     projeto = null; lembrar(); definirEstado('sem-projeto'); return;
   }
+
+  if (recarga.tipo === 'reparo') {
+    registrarDiagnostico('persistencia', 'documento-restaurado-recuperavel');
+    await pedirRevisaoRecuperacao(anterior.id, resposta, recarga);
+    return;
+  }
+  const r = { doc: recarga.doc };
 
   if (resposta.revisao === anterior.revisao) {
     registrarDiagnostico('persistencia', 'restauracao-revisao-igual');

@@ -20,17 +20,19 @@
   <link rel="stylesheet" href="css/artbook.css">
   <link rel="stylesheet" href="css/ui.css">
   <link rel="stylesheet" href="css/inspetor.css">
+  <link rel="stylesheet" href="css/mobile-editor.css">
   <!-- MathLive vendorizado (MIT): fontes e regras do desenho estático das
        equações. O editor interativo vem do .mjs, importado por matematica.js. -->
   <link rel="stylesheet" href="vendor/mathlive/mathlive-static.css">
 </head>
 <body>
   <header class="barra">
+    <button id="mobile-editor-back" class="mobile-editor-back" type="button" aria-label="Abrir projetos">‹</button>
     <div class="barra-marca">
       <h1>artbook <small>· editor</small></h1>
       <span id="status" class="status status-carregando" role="status" aria-live="polite" title="Carregando módulos…">carregando</span>
     </div>
-    <nav class="barra-menus" aria-label="Ações do editor">
+    <nav id="mobile-editor-menus" class="barra-menus" aria-label="Ações do editor">
       <div class="barra-menu">
         <button id="abrir-menu-exportar" class="barra-menu-trigger" type="button"
                 aria-haspopup="menu" aria-expanded="false" aria-controls="menu-exportar">Arquivo <span aria-hidden="true">▾</span></button>
@@ -107,6 +109,7 @@
     <div class="grupo barra-projeto">
       <button id="projeto-chip" class="projeto-chip" type="button"
               title="Projetos: abrir, criar, renomear (Ctrl+O)" aria-haspopup="dialog">
+        <span class="mobile-project-label">PROJETO</span>
         <span class="projeto-chip-nome" id="projeto-nome">sem projeto</span>
         <span class="projeto-chip-estado" id="status-salvamento" data-estado="sem-projeto">não salvo</span>
         <span class="projeto-chip-revisao" id="projeto-revisao" hidden></span>
@@ -123,6 +126,10 @@
     </select>
     <input id="arquivo-figura-colaborativa" type="file" accept="image/*" hidden>
   </header>
+  <div class="mobile-contextbar">
+    <span><strong id="mobile-context-label">Documento</strong> · página <span id="mobile-context-page">1</span></span>
+    <button id="mobile-editor-menu" class="mobile-editor-menu" type="button" aria-expanded="false" aria-controls="mobile-editor-menus" aria-label="Mais opções">···</button>
+  </div>
 
   <!-- Banner de erro: sem ele, "módulo ES falhou" e "tudo funcionando" ficam
        idênticos (a paleta vazia parece só uma paleta vazia). -->
@@ -132,6 +139,7 @@
   </div>
 
   <main class="app">
+    <button id="mobile-editor-scrim" class="mobile-editor-scrim" type="button" aria-label="Fechar painel"></button>
     <aside class="painel painel-esq">
       <div class="painel-esq-topo">
         <button id="recolher-painel-esq" class="recolher-painel recolher-painel-esq" type="button"
@@ -144,6 +152,7 @@
           </svg>
         </button>
       </div>
+      <header class="mobile-sheet-heading"><h4 id="mobile-titulo-esq">Estrutura</h4></header>
       <h2>Adicionar bloco</h2>
       <!-- Preenchido pelo app.js em grupos de categoria (ver paletaPorCategoria) -->
       <div id="paleta"></div>
@@ -176,6 +185,11 @@
                 title="Abrir o painel de estrutura e inserção">›</button>
         <div class="rotulo-vertical">Estrutura · Inserir</div>
       </div>
+      <div id="mobile-acoes-estrutura" class="mobile-sheet-actions">
+        <button type="button" data-mobile-acao="inserir">＋ Inserir</button>
+        <button type="button" data-mobile-acao="dup">⧉ Duplicar</button>
+        <button type="button" data-mobile-acao="del">× Excluir</button>
+      </div>
     </aside>
 
     <section class="area">
@@ -184,6 +198,12 @@
       <div class="lupa">
         <div class="paginas" id="paginas"></div>
       </div>
+      <nav class="mobile-page-card" aria-label="Páginas">
+        <button id="mobile-pagina-anterior" type="button">‹ página anterior</button>
+        <strong id="mobile-pagina-posicao">1 de 1</strong>
+        <button id="mobile-pagina-proxima" type="button">próxima página ›</button>
+        <span class="mobile-page-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+      </nav>
     </section>
 
     <aside class="painel painel-dir">
@@ -210,9 +230,21 @@
         <div class="marca-bloco" id="trilho-marca"></div>
         <div class="rotulo-vertical" id="trilho-rotulo"></div>
       </div>
+      <header class="mobile-sheet-heading"><h4 id="mobile-titulo-dir">Editar bloco</h4></header>
       <div id="inspetor"></div>
+      <div id="mobile-acoes-editar" class="mobile-sheet-actions">
+        <button type="button" data-mobile-acao="fechar">Cancelar</button>
+        <button type="button" class="primary" data-mobile-acao="fechar">Concluir</button>
+      </div>
     </aside>
   </main>
+
+  <nav id="mobile-editor-nav" class="mobile-editor-nav" aria-label="Navegação do editor" hidden>
+    <button type="button" data-mobile-mode="page" aria-pressed="true"><span aria-hidden="true">▤</span><span>Página</span></button>
+    <button type="button" data-mobile-mode="structure" aria-pressed="false"><span aria-hidden="true">☷</span><span>Estrutura</span></button>
+    <button type="button" data-mobile-mode="edit" aria-pressed="false"><span aria-hidden="true">✎</span><span>Editar</span></button>
+  </nav>
+  <button id="mobile-editor-insert" class="mobile-editor-insert" type="button" aria-label="Inserir bloco">+</button>
 
   <!-- Barra de formato que aparece sobre a seleção (formatar.js). Fica fora do
        papel: a folha é medida e redesenhada pelo paginador. -->
@@ -336,6 +368,8 @@
        para ela, carregado ao lado do app.js. -->
   <script type="module" src="src/bancada.js"></script>
   <script type="module" src="src/app.ts"></script>
+  <script type="module" src="src/ui/mobile-editor.mts"></script>
+  <script type="module" src="src/ui/editar-com-ia.mts"></script>
   <script type="module" src="src/ui/menus-barra.mts"></script>
   <!-- Navegador flutuante de páginas (Frente 5 do checklist). Auto-monta: usa
        MutationObserver em #paginas para se re-apertar a cada redesenho do app,

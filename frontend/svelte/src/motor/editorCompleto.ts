@@ -2,6 +2,7 @@ import htmlEditor from '../../../editor.html?raw';
 import '../../../css/artbook.css';
 import '../../../css/ui.css';
 import '../../../css/inspetor.css';
+import '../../../css/mobile-editor.css';
 import academicoUrl from '../../../css/academico.css?url';
 import itaUrl from '../../../css/tg-ita.css?url';
 import unipUrl from '../../../css/tcc-unip.css?url';
@@ -67,6 +68,8 @@ export function iniciarEditorCompleto(): Promise<void> {
     ]);
     await import('../../../src/bancada.js');
     await import('../../../src/app.ts');
+    await import('../../../src/ui/mobile-editor.mts');
+    await import('../../../src/ui/editar-com-ia.mts');
     await import('../../../src/ui/menus-barra.mts');
     await import('../../../src/ui/navegador-paginas.mts');
     await import('../../../src/ui/figura-plot.mts');

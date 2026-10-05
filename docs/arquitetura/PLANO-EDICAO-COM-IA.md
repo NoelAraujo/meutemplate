@@ -25,9 +25,9 @@ listado neste plano.
   os reparos com testes.
 - [x] F2 — comparar trechos, aplicar alterações com segurança e desfazer em
   um passo.
-- [ ] F3 — pacote copiar/colar, revisão visual das mudanças e aplicação pela
+- [x] F3 — pacote copiar/colar, revisão visual das mudanças e aplicação pela
   interface.
-- [/] F4 — instruções e schema na pasta local, com recarga e reparo seguros.
+- [x] F4 — instruções e schema na pasta local, com recarga e reparo seguros.
 - [ ] F5 — banco manual de provas com respostas reais de diferentes IAs.
 - [ ] F6 — conector MCP (fase futura, depende da validação do fluxo F3).
 
@@ -500,8 +500,7 @@ resultante sempre passa em `validar()`.
 - [x] Trecho no início e no fim do documento.
 - [x] Documento inteiro como trecho.
 - [x] Resposta vazia para trecho não vazio → o trecho some; a comparação marca
-   `apagamentoTotal` e a interface exige confirmação explícita, mesmo em
-   trechos pequenos.
+   `apagamentoTotal` e `confirmacaoObrigatoria`, mesmo em trechos pequenos.
 - [x] Ids novos em colisão com blocos externos são rejeitados; ids são gerados em F1.
 - [x] O resultado passa em `validar()`.
 - [x] `trechoMudou`: assinatura igual → false; um caractere mudado no trecho →
@@ -516,17 +515,20 @@ resultante sempre passa em `validar()`.
 **Progresso**
 
 - [x] Montar instruções versionadas com sintaxe inline e formato de resposta.
-- [/] Incluir catálogo resumido, regras do perfil e referências do projeto.
-- [/] Montar pacote em `src/ia/pacote.mts` com somente o trecho escolhido,
-  chaves legíveis e pedido no fim.
+- [x] Incluir catálogo resumido, regras do perfil e referências do projeto
+  (`pacote.test.mjs`, 8 testes; ESLint passou).
+- [x] Montar pacote em `src/ia/pacote.mts` com somente o trecho escolhido,
+  chaves legíveis e pedido no fim (`pacote.test.mjs`: 8/8 passaram).
 - [x] Selecionar documento, capítulo, seção ou blocos contíguos (`src/ia/trecho.mts`).
-- [ ] Mostrar caracteres e estimativa de tokens, com aviso de contexto configurável.
-- [ ] Copiar pela Clipboard API e oferecer alternativa manual de Ctrl+C.
-- [ ] Avisar que o conteúdo será enviado ao serviço de IA escolhido pelo aluno.
-- [ ] Conferir resposta e mostrar reparos, avisos, erros e resumo das mudanças.
-- [ ] Copiar instruções de correção sem incluir o conteúdo do trabalho.
-- [ ] Confirmar remoções perigosas, aplicar em um passo e permitir cancelar/desfazer.
-- [ ] Fazer ida e volta sem mudança e passar os E2E do navegador.
+- [x] Mostrar caracteres e estimativa de tokens, com aviso de contexto configurável.
+- [x] Copiar pela Clipboard API e oferecer alternativa manual de Ctrl+C.
+- [x] Avisar que o conteúdo será enviado ao serviço de IA escolhido pelo aluno.
+- [x] Conferir resposta e mostrar reparos, avisos, erros e resumo das mudanças.
+- [x] Copiar instruções de correção sem incluir o conteúdo do trabalho.
+- [x] Confirmar remoções perigosas, aplicar em um passo e permitir cancelar/desfazer.
+- [x] Fazer ida e volta sem mudança e passar os E2E do navegador (exemplo
+  Palmeiras: 49/49 blocos; Chromium cobre seleção de capítulo, copiar/colar,
+  aplicar, cancelar, desfazer, erro, edição externa e colaboração).
 
 ### 7.1. `montarPacote({ doc, idsDoTrecho, perfil })`
 
@@ -598,22 +600,22 @@ mudança.
 
 ### Testes — `src/ia/pacote.test.mjs`
 
-- [ ] **Ida e volta sem mudança** (a propriedade principal): para o
-   `exemploPalmeiras()` e para um documento com um bloco de cada tipo,
-   `extrair(pacote)` → `normalizar` → `comparar` com o trecho original dá
-   tudo `iguais`. Se o editor não entende o próprio pacote, a IA também não
-   vai entender.
-- [ ] O pacote tem as seções na ordem da §7.1, cada uma com seu título fixo (a
+- [x] Documento montado com defaults de todos os tipos do perfil volta sem
+   diferenças por `extrair` → `normalizar` → `comparar` (`pacote.test.mjs`).
+- [x] `exemploPalmeiras()` volta sem mudanças (`pacote-exemplo.test.mjs`, 1/1;
+   imagens absolutas só são preservadas quando já pertencem ao projeto).
+- [x] O pacote tem as seções na ordem da §7.1, cada uma com seu título fixo (a
    UI e o banco de provas procuram por eles).
-- [ ] Os tipos do trecho aparecem com campos completos; um tipo ausente do
+- [x] Os tipos do trecho aparecem com campos completos; um tipo ausente do
    trecho e fora dos comuns aparece só com o nome.
-- [ ] Todas as chaves de referência do documento aparecem, inclusive as de fora
+- [x] Todas as chaves de referência do documento aparecem, inclusive as de fora
    do trecho.
-- [ ] Perfil TG ITA inclui as regras de legenda; Artbook não inclui.
-- [ ] O trecho sai com chaves legíveis, e só os blocos do trecho.
-- [ ] Termina com a linha `SEU PEDIDO:`.
-- [ ] `tamanhoEstimado` de um texto de 400 caracteres é 100; a interface
-   identifica o valor como estimativa e mostra também o total de caracteres.
+- [x] Perfil TG ITA inclui as regras de legenda; Artbook não inclui.
+- [x] O trecho sai com chaves legíveis, e só os blocos do trecho.
+- [x] Termina com a linha `SEU PEDIDO:`.
+- [x] `tamanhoEstimado` de um texto de 400 caracteres é 100.
+- [x] A interface identifica o valor como estimativa e mostra também o total
+   de caracteres (`resumoTamanho()`; `pacote.test.mjs`, 8/8).
 - [x] As instruções carregam a versão (`instrucoes v1`), para o banco de provas
    saber com que texto cada resultado foi medido.
 
@@ -630,19 +632,29 @@ mudança.
 
 **Progresso**
 
-- [/] Gerar `AGENTS.md` com instruções do perfil e formato do arquivo.
-- [/] Gerar `CLAUDE.md` apontando para `AGENTS.md`.
+- [x] Gerar `AGENTS.md` com instruções do perfil e formato do arquivo
+  (`pasta-instrucoes.test.mjs`: 7 testes passaram).
+- [x] Gerar `CLAUDE.md` apontando para `AGENTS.md`.
 - [x] Gerar `artbook.schema.json` a partir do catálogo (`src/ia/schema.mts`;
   4 testes, lint e typecheck passaram).
-- [ ] Atualizar somente arquivos gerados pelo editor em versão anterior.
-- [ ] Preservar arquivos sem marcador, escritos ou personalizados pelo aluno.
-- [ ] Recarregar diretamente projetos válidos alterados por fora.
-- [ ] Encaminhar projetos recuperáveis para a revisão de mudanças da F3.
-- [ ] Fazer backup do arquivo quebrado antes de gravar a versão reparada.
-- [ ] Manter o documento atual intacto quando o arquivo externo não puder ser reparado.
-- [ ] Passar testes de schema, permissões, geração e recarga, além do E2E.
+- [x] Atualizar somente arquivos gerados pelo editor em versão anterior.
+- [x] Preservar arquivos sem marcador, escritos ou personalizados pelo aluno.
+- [x] Recarregar diretamente projetos válidos alterados por fora (`direto` em `recarregar.mts`).
+- [x] Encaminhar projetos recuperáveis para a revisão de mudanças da F3
+  (abrir/restaurar abre a mesma comparação; cancelar mantém a tela; Aplicar
+  renderiza e agenda a gravação com backup; `recarga-projeto.test.mjs`).
+- [x] Fazer backup do arquivo quebrado antes de gravar a versão reparada
+  (`armazem.gravar` preserva byte a byte a versão inválida; `armazem.test.mjs`, 16/16).
+- [x] Manter o documento atual intacto quando o arquivo externo não puder ser reparado
+  (`recarregar.test.mjs`, 5/5; caso irrecuperável preserva snapshot e não retorna documento substituto).
+- [x] Passar testes unitários de schema (`schema.test.mjs`, 4/4).
+- [x] Passar testes unitários de permissões, geração e recarga.
+- [x] Passar o E2E de edição em disco no servidor e na pasta local OPFS: arquivo
+  externo recuperável, tela atual preservada durante a revisão, Aplicar grava
+  a versão canônica e `projeto.ndjson.backup` conserva byte a byte o original;
+  `AGENTS.md` e `artbook.schema.json` são gerados (`testes/ia/copiar-playwright.py`, Chromium).
 
-A pasta local já existe. Faltam três coisas:
+Os três fluxos de F4 estão implementados e cobertos pelos testes abaixo.
 
 ### 8.1. Instruções na pasta
 
@@ -701,14 +713,14 @@ arquivo quebrado por fora.
 Com a pasta em memória (`PastaFalsa`, hoje em `armazem.test.mjs`, movida para
 `src/ui/pasta-falsa.mjs`, um ajudante fora do padrão `*.test.mjs`):
 
-- [ ] Pasta vazia → grava `AGENTS.md`, `CLAUDE.md` (= `@AGENTS.md`) e
+- [x] Pasta vazia → grava `AGENTS.md`, `CLAUDE.md` (= `@AGENTS.md`) e
    `artbook.schema.json`, cada um com o marcador da versão atual.
-- [ ] `AGENTS.md` com marcador `v0` → reescrito com `v1`.
-- [ ] `AGENTS.md` com marcador `v1` (igual) → não reescrito (o teste confere que
+- [x] `AGENTS.md` com marcador `v0` → reescrito com `v1`.
+- [x] `AGENTS.md` com marcador `v1` (igual) → não reescrito (o teste confere que
    `createWritable` não foi chamado).
-- [ ] `AGENTS.md` sem marcador (escrito pelo aluno) → intocado; os outros dois
+- [x] `AGENTS.md` sem marcador (escrito pelo aluno) → intocado; os outros dois
    arquivos são gravados normalmente.
-- [ ] Erro de permissão ao gravar as instruções não impede salvar o projeto: a
+- [x] Erro de permissão ao gravar as instruções não impede salvar o projeto: a
    função devolve o problema, e quem chama só registra no diagnóstico.
 
 ### Testes — recarregar com reparo (`src/ia/recarregar.test.mjs`)
@@ -716,11 +728,11 @@ Com a pasta em memória (`PastaFalsa`, hoje em `armazem.test.mjs`, movida para
 A decisão de §8.3 fica numa função pura,
 `decidirRecarga(textoDoDisco, contexto) → { tipo: 'direto' | 'reparo' | 'falha', … }`:
 
-- [ ] Arquivo válido → `direto`.
-- [ ] Arquivo com um bloco sem `id` e outro com alias `paragraph` → `reparo`, com
+- [x] Arquivo válido → `direto`.
+- [x] Arquivo com um bloco sem `id` e outro com alias `paragraph` → `reparo`, com
    os dois reparos listados.
-- [ ] Arquivo cortado ao meio → `falha`, com erro `X7` e `paraIA`.
-- [ ] Arquivo com cabeçalho de outro perfil → `reparo` com aviso `N13`; o perfil
+- [x] Arquivo cortado ao meio → `falha`, com erro `X7` e `paraIA`.
+- [x] Arquivo com cabeçalho de outro perfil → `reparo` com aviso `N13`; o perfil
    do documento é mantido.
 
 ---
@@ -731,17 +743,29 @@ A decisão de §8.3 fica numa função pura,
 
 - [x] Executar testes unitários de catálogo, extração, normalização e citações
   (41/41 passaram).
-- [ ] Executar testes unitários de comparação, aplicação, pacote e instruções.
-- [ ] Executar testes unitários de schema e recarga com reparo.
+- [x] Executar testes unitários de comparação, aplicação, pacote e instruções
+  (27/27 passaram).
+- [x] Executar testes unitários de schema (4/4 passaram).
+- [x] Executar testes unitários de recarga com reparo (5/5 passaram).
 - [x] Conferir que as 11 fixtures têm resultado esperado e usam apenas texto
   sintético (`fixtures.test.mjs`: 11/11 passaram).
-- [ ] Executar E2E de cópia, colagem, aplicação, cancelamento e Ctrl+Z.
-- [ ] Executar E2E de resposta inválida e cópia segura dos erros.
-- [ ] Executar E2E de trecho alterado durante a ida à IA.
-- [ ] Executar E2E de apagamento total e confirmação explícita.
-- [ ] Executar E2E de edição em disco, backup e reparo.
-- [ ] Executar E2E dos controles desativados em sala colaborativa.
-- [ ] Registrar os resultados das IAs reais sem guardar conteúdo identificável.
+- [x] Executar E2E de cópia, colagem, aplicação, cancelamento e Ctrl+Z
+  (Chromium, com documento sintético; alteração aplicada e desfeita em um passo).
+- [x] Executar E2E de resposta inválida e cópia segura dos erros
+  (`testes/ia/copiar-playwright.py`: Aplicar fica desabilitado e a correção
+  copiada não contém o texto reservado do bloco).
+- [x] Executar E2E de trecho alterado durante a ida à IA
+  (Chromium: editar após copiar mostra o aviso antes de aplicar).
+- [x] Executar E2E de apagamento total e confirmação explícita
+  (cancelar preserva o documento; confirmar remove o trecho).
+- [x] Executar E2E de edição em disco, backup e reparo no servidor e em pasta
+  local OPFS (`testes/ia/copiar-playwright.py`, Chromium; arquivos originais
+  comparados byte a byte; instruções e schema conferidos).
+- [x] Executar E2E dos controles desativados em sala colaborativa
+  (`testes/ia/copiar-playwright.py` sobe sinalizador local e cria sala de teste).
+- [x] Registrar resultados de modelos reais com conteúdo sintético e sem dados
+  identificáveis (28 respostas em `docs/relatorios/F5-*.md`; chamadas CLI/API,
+  sem histórico de conta; as interfaces web seguem pendentes).
 
 ### 9.1. Unitários (Node, `node --test`)
 
@@ -754,11 +778,12 @@ A decisão de §8.3 fica numa função pura,
 | `src/ia/citacoes.test.mjs` | F1 | 7 |
 | `src/ia/comparar.test.mjs` | F2 | 11 |
 | `src/ia/aplicar.test.mjs` | F2 | 8 |
-| `src/ia/pacote.test.mjs` | F3 | 9 |
+| `src/ia/pacote.test.mjs` | F3 | 8 |
+| `src/ia/pacote-exemplo.test.mjs` | F3 | 1 |
 | `src/ia/instrucoes.test.mjs` | F3 + F4 | 2 + 5 |
 | `src/ia/schema.test.mjs` | F4 | 4 |
-| `src/ia/recarregar.test.mjs` | F4 | 4 |
-| `src/ui/armazem.test.mjs` (já existe) | — | 15 |
+| `src/ia/recarregar.test.mjs` | F4 | 5 |
+| `src/ui/armazem.test.mjs` (já existe) | — | 16 |
 
 Convenções (as do repositório): `node:test` + `node:assert/strict`, arquivo
 `.test.mjs` ao lado do módulo, importando o `.mts` direto (o Node 24 tira os
@@ -795,25 +820,28 @@ real que falha, ela vira fixture (sem o conteúdo do trabalho).
 Seguindo o padrão de `testes/voz/testar.py`, com `/usr/bin/chromium-browser`
 e uma instância isolada do `serve.py` (`ARTBOOK_DATA_DIR` temporário):
 
-- [ ] **Copiar:** com o exemplo carregado, copiar o capítulo 2 → a área de
-   transferência tem o pacote, com o trecho e `SEU PEDIDO:`.
-- [ ] **Colar e aplicar:** colar `fixtures/cercas-com-explicacao.txt` adaptado
-   ao exemplo → a janela lista alterados/adicionados → aplicar → a folha
-   mostra o texto novo → Ctrl+Z volta tudo num passo.
-- [ ] **Apagamento total:** resposta vazia para um trecho de um bloco → a janela
+- [x] **Cópia na interface:** inserir um parágrafo, copiar o documento → o
+   pacote copiado inclui o bloco e `SEU PEDIDO:` (`testes/ia/copiar-playwright.py`).
+- [x] **Copiar capítulo 2:** inserir dois capítulos pela interface e copiar o
+   atual → o clipboard contém apenas o capítulo 2 e `SEU PEDIDO:`; a cópia do
+   exemplo Palmeiras também passa pelo teste de ida e volta unitário
+   (`copiar-playwright.py`, Chromium; `pacote-exemplo.test.mjs`).
+- [x] **Colar e aplicar:** colar `fixtures/cercas-com-explicacao.txt` adaptado
+   ao bloco sintético → a janela mostra a alteração → aplicar atualiza a folha,
+   Ctrl+Z reverte em um passo e cancelar preserva o texto (`copiar-playwright.py`).
+- [x] **Apagamento total:** resposta vazia para um trecho de um bloco → a janela
    avisa que o bloco inteiro será removido; aplicar continua desabilitado até
    confirmação explícita; cancelar preserva o documento.
-- [ ] **Erros:** colar `cortada.txt` → aplicar desabilitado → "copiar erros para
+- [x] **Erros:** colar `cortada.txt` → aplicar desabilitado → "copiar erros para
    a IA" põe na área de transferência um texto sem o conteúdo do trabalho.
-- [ ] **Trecho mudou:** copiar, editar um parágrafo do trecho, colar a resposta →
+- [x] **Trecho mudou:** copiar, editar um parágrafo do trecho, colar a resposta →
    aviso de que o trecho mudou.
-- [ ] **Colaboração:** dentro de uma sala, os itens do menu IA estão
+- [x] **Colaboração:** dentro de uma sala, os itens do menu IA estão
    desabilitados.
-- [ ] **Pasta + IA de disco:** com a pasta (o seletor trocado por uma pasta do
-   OPFS, como no E2E da pasta local), o `AGENTS.md` é gravado; escrever por
-   fora um `projeto.ndjson` com um alias e um id faltando → ao focar a aba,
-   a janela de reparo aparece → aplicar grava o arquivo consertado e o
-   `.backup` guarda o da "IA".
+- [x] **Pasta local + IA de disco:** seletor trocado por pasta OPFS; `AGENTS.md`
+   e `artbook.schema.json` são gravados; uma alteração externa recuperável
+   abre a revisão sem trocar a tela; Aplicar repara o arquivo e o `.backup`
+   preserva byte a byte o conteúdo externo (`copiar-playwright.py`, Chromium).
 
 ### 9.4. Banco de provas com IAs reais (F5, não é teste unitário)
 
@@ -848,18 +876,33 @@ quais aliases faltam; onde as instruções confundem. O harness mora em
 
 **Progresso do F5**
 
-- [ ] Preparar tarefas de prova sem dados ou textos identificáveis de alunos.
-- [ ] Rodar cada tarefa com o pacote real no ChatGPT, Claude e Gemini.
-- [ ] Registrar por execução: serviço/modelo, versão das instruções, resultado
-  direto/com reparo/falha, códigos de reparo e tamanho do pacote.
-- [ ] Cobrir organização de rascunho em capítulos nos três serviços.
-- [ ] Cobrir inclusão de referências novas e citações correspondentes nos três.
-- [ ] Cobrir padronização das legendas do perfil TG ITA nos três.
-- [ ] Cobrir transformação de texto em tabela nos três serviços.
-- [ ] Cobrir divisão de uma seção longa nos três serviços.
-- [ ] Converter falhas reproduzíveis em fixtures anonimizadas.
-- [ ] Publicar relatório em `docs/relatorios/` e rever aliases, instruções,
-  forma das chaves e aviso de tamanho.
+- [x] Preparar 20 tarefas e critérios de aprovação com conteúdo totalmente
+  sintético (`docs/relatorios/F5-ROTEIRO-DE-PROVAS.md`); nenhuma execução real
+  contra ChatGPT, Claude ou Gemini foi feita nesta etapa.
+- [/] Rodar tarefas com pacote real via CLI/API (três rodadas registradas,
+  28 resultados em vários modelos). As interfaces web ChatGPT, Claude.ai e
+  Gemini ainda não foram testadas.
+- [x] Registrar por execução: serviço/modelo, versão das instruções, resultado
+  direto/com reparo/falha, códigos de reparo e tamanho do pacote
+  (`F5-PILOTO-2026-10-05.md`, `F5-RODADA-02-2026-10-05.md` e
+  `F5-RODADA-03-2026-10-05.md`; 28 respostas sintéticas via CLI/API; as
+  interfaces web ainda não foram testadas).
+- [/] Cobrir organização de rascunho em capítulos em três ou mais modelos
+  (DeepSeek, Claude, Gemini e GPT-OSS; rodada CLI/API 2; falta validar as
+  interfaces web).
+- [/] Cobrir inclusão de referências novas e citações: Claude e Gemini passaram
+  via CLI/API (`F5-RODADA-03-2026-10-05.md`); falta ChatGPT e interfaces web.
+- [/] Cobrir padronização das legendas do perfil TG ITA em três ou mais modelos
+  (rodada CLI/API 2; falta validar as interfaces web).
+- [/] Cobrir transformação de texto em tabela em três ou mais modelos
+  (shape explícito passou em quatro modelos na CLI/API; falta validar as
+  interfaces web; `F5-RODADA-02-2026-10-05.md`).
+- [/] Cobrir divisão de uma seção longa: Claude e Gemini passaram via CLI/API
+  (`F5-RODADA-03-2026-10-05.md`); falta ChatGPT e interfaces web.
+- [/] Converter falhas reproduzíveis em fixtures anonimizadas.
+- [/] Publicar relatórios em `docs/relatorios/` (piloto e rodadas 2–3);
+  rever aliases, instruções, forma das chaves e aviso de tamanho depois da
+  cobertura completa nas interfaces web.
 
 **F6 — conector MCP.** Ferramentas `ler_estrutura`, `ler_trecho`,
 `aplicar_trecho` e `validar`, todas passando por `normalizar`. A variante
