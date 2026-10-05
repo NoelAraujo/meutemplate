@@ -1,6 +1,6 @@
-import { TikzEngine } from './engine.js';
-import { prepareTikz } from './preprocess.js';
-import { EXAMPLES } from './examples.js';
+import { TikzEngine } from './engine.ts';
+import { prepareTikz } from './preprocess.mts';
+import { EXAMPLES } from './examples.mts';
 
 const engine = new TikzEngine();
 

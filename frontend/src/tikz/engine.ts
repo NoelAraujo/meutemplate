@@ -4,38 +4,55 @@
 // guarda o motor TeX em cache dentro da própria página. Aqui baixamos o script, trocamos
 // o onload por uma função chamável e reutilizamos o mesmo motor em todas as compilações.
 
+declare global {
+  interface Window {
+    __tikzRun: () => Promise<void>;
+  }
+}
+
 const DEFAULT_URL = 'https://tikzjax.com/v1/tikzjax.js';
 const DEFAULT_FONTS_URL = 'https://tikzjax.com/v1/fonts.css';
 const ONLOAD_SIGNATURE = 'window.onload=async function(){';
 const RUN_NAME = '__tikzRun';
 
 export class TikzSupersededError extends Error {
-  constructor() { super('Compilação substituída por uma mais recente'); this.name = 'TikzSupersededError'; }
+  constructor() {
+    super('Compilação substituída por uma mais recente');
+    this.name = 'TikzSupersededError';
+  }
+}
+
+export interface TikzEngineOptions {
+  url?: string;
+  fontsUrl?: string;
+  timeoutMs?: number;
 }
 
 export class TikzEngine {
-  /**
-   * @param {{url?: string, fontsUrl?: string, timeoutMs?: number}} [options]
-   */
-  constructor({ url = DEFAULT_URL, fontsUrl = DEFAULT_FONTS_URL, timeoutMs = 60000 } = {}) {
+  private url: string;
+  private fontsUrl: string;
+  private timeoutMs: number;
+  private _ready: Promise<void> | null = null;
+  private _queue: Promise<HTMLElement | void> = Promise.resolve();
+  private _token = 0;
+  private _host: HTMLDivElement | null = null;
+  private _failed = false;
+
+  constructor({ url = DEFAULT_URL, fontsUrl = DEFAULT_FONTS_URL, timeoutMs = 60000 }: TikzEngineOptions = {}) {
     this.url = url;
     this.fontsUrl = fontsUrl;
     this.timeoutMs = timeoutMs;
-    this._ready = null;
-    this._queue = Promise.resolve();
-    this._token = 0;
-    this._host = null;
   }
 
   /** Carrega o motor (idempotente). Pode ser chamado cedo para aquecer. */
-  load() {
+  load(): Promise<void> {
     if (!this._ready) {
       this._ready = this._load().catch((err) => { this._ready = null; throw err; });
     }
     return this._ready;
   }
 
-  async _load() {
+  private async _load(): Promise<void> {
     if (this.fontsUrl && !document.querySelector(`link[href="${this.fontsUrl}"]`)) {
       const link = document.createElement('link');
       link.rel = 'stylesheet';
@@ -58,23 +75,19 @@ export class TikzEngine {
     document.body.appendChild(this._host);
   }
 
-  /**
-   * Compila código TikZ. As chamadas são serializadas.
-   * @param {string} code  \begin{tikzpicture}...\end{tikzpicture}
-   * @returns {Promise<HTMLElement>}  <div> solto do DOM contendo o <svg>; o chamador o insere onde quiser
-   */
-  async render(code) {
+  /** Compila código TikZ. As chamadas são serializadas. */
+  async render(code: string): Promise<HTMLElement> {
     await this.load();
     const job = this._queue.then(() => this._run(code));
     this._queue = job.catch(() => {});
-    return job;
+    return job as Promise<HTMLElement>;
   }
 
   /**
    * Como render(), mas descarta compilações pendentes quando chega uma nova
    * (rejeita as antigas com TikzSupersededError). Útil para editores ao vivo.
    */
-  async renderLatest(code) {
+  async renderLatest(code: string): Promise<HTMLElement> {
     const token = ++this._token;
     await this.load();
     const job = this._queue.then(() => {
@@ -82,20 +95,21 @@ export class TikzEngine {
       return this._run(code);
     });
     this._queue = job.catch(() => {});
-    return job;
+    return job as Promise<HTMLElement>;
   }
 
-  async _run(code) {
+  private async _run(code: string): Promise<HTMLElement> {
     if (this._failed) throw new Error('Recarregue a página para reiniciar o compilador TikZ.');
+    if (!this._host) throw new Error('Motor TikZ não foi inicializado.');
     const script = document.createElement('script');
     script.type = 'text/tikz';
     script.textContent = code;
     this._host.replaceChildren(script);
-    let timer;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       await Promise.race([
-        window[RUN_NAME](),
-        new Promise((_, reject) => {
+        window.__tikzRun(),
+        new Promise<void>((_, reject) => {
           timer = setTimeout(() => {
             this._failed = true;
             reject(new Error('Tempo esgotado ao compilar TikZ. Recarregue a página para tentar novamente.'));
@@ -105,7 +119,7 @@ export class TikzEngine {
       const out = this._host.firstElementChild;
       if (out === script || !out?.querySelector('svg')) throw new Error('O código TikZ não gerou um SVG.');
       out.remove();
-      return out;
+      return out as HTMLElement;
     } finally {
       clearTimeout(timer);
       this._host.replaceChildren();

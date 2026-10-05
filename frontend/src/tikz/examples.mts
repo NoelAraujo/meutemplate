@@ -1,5 +1,5 @@
 // Exemplos de código TikZ pré-configurados.
-export const EXAMPLES = {
+export const EXAMPLES: Record<string, string> = {
   circle: `\\begin{tikzpicture}
   \\draw[thick, fill=blue!15] (0,0) circle (1.5cm);
   \\draw[->, thick, red] (0,0) -- (1.5,0) node[midway, above] {$r$};

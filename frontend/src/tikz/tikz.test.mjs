@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { prepareTikz } from './preprocess.js';
+import { prepareTikz } from './preprocess.mts';
 import { linhaDoBloco, blocosDaLinha } from '../blocks/prancha.mts';
 
 test('TikZ com acentos portugueses vira TeX ASCII sem perder opções da figura', () => {
