@@ -600,6 +600,9 @@ span[contenteditable]:empty { display: inline-block; min-width: 1px; min-height:
    o corpo do texto: numa nota lateral de 8pt a equação sai menor, como no TeX.
    -------------------------------------------------------------------------- */
 .mat { display: inline-block; }            /* atômica: não parte entre linhas */
+/* As caixas matemáticas não recebem o recuo de primeira linha do parágrafo.
+   Em uma caixa inline-block ele virava espaço interno antes da fórmula. */
+.mat, .mat-bloco { text-indent: 0; }
 /* A equação é uma ilha: não se seleciona por dentro (o cursor pousa ANTES ou
    DEPOIS dela, que é onde o texto continua), e o clique abre o editor. */
 .mat, .mat-bloco { user-select: none; -webkit-user-select: none; }
