@@ -1,18 +1,13 @@
 import { CONFIG } from './config.ts';
-import { authService } from './authService.ts';
 
 /**
- * Cliente HTTP central do Artbook.
- * Injeta token JWT automaticamente quando o usuário está autenticado.
- * Usuários anônimos (free) não enviam cabeçalho de autorização.
+ * Cliente HTTP do lado ABERTO (projetos locais, imagens, exportação).
  *
- * @param {string} caminho - caminho relativo à API (ex: /api/projetos)
- * @param {object} opcoes
- * @param {string} [opcoes.metodo='GET']
- * @param {any} [opcoes.corpo]
- * @param {Record<string,string>} [opcoes.headers]
- * @param {boolean} [opcoes.ndjson=false]
- * @returns {Promise<Response>}
+ * Não injeta credencial: o editor self-host não tem conta e não tem token. O
+ * produto hospedado autentica por cookie `HttpOnly` na mesma origem, que o
+ * navegador envia sozinho — guardar token em `localStorage` era justamente o
+ * antipadrão que a divisão aberto × nuvem elimina
+ * (docs/arquitetura/PLANO-OPEN-CORE.md §5.5 e §8.1).
  */
 export interface OpcoesRequisicao {
   metodo?: string;
@@ -24,11 +19,6 @@ export interface OpcoesRequisicao {
 export async function requisicao(caminho: string, { metodo = 'GET', corpo, headers = {}, ndjson = false }: OpcoesRequisicao = {}): Promise<Response> {
   const url = `${CONFIG.API_BASE_URL}${caminho}`;
   const hdrs = { ...headers };
-
-  const token = authService.getToken();
-  if (token) {
-    hdrs['Authorization'] = `Bearer ${token}`;
-  }
 
   if (corpo !== undefined) {
     hdrs['Content-Type'] = ndjson ? 'application/x-ndjson' : 'application/json';

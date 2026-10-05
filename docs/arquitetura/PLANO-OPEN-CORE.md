@@ -640,24 +640,33 @@ logo em seguida.
 4. ⏳ `packages/templates/` (§5.7) com `artbook`, `tg-ita`, `tcc-unip` e a base
    `_academico`, quando a migração estabilizar — sem recurso novo, só mudança de
    lugar.
-5. ⏳ `packages/capacidades`, `packages/cloud-stub` e o alias `@app/cloud` — os
-   slots existem e renderizam nada. **Adiado de propósito:** ainda sem
-   consumidor, e o consumidor é `App.svelte`/`EditorCompleto.svelte`, o caminho
-   de boot do editor (ver item 6).
-6. 🔴 **Apagar** o login/checkout simulados (§8.1) — **é o próximo passo**, e é
-   o único com risco: `App.svelte` monta os modais e `EditorCompleto.svelte`
-   monta o `ContaEditor` no caminho de boot, que já causou dois bugs silenciosos
-   em produção (`AGENTS.md`). Exige o item 5 pronto **e** verificação no
-   navegador. O lint já produz a lista exata: 36 ocorrências em 9 arquivos
-   (`ModalCheckout.svelte`, `ModalConta.svelte`, `ContaEditor.svelte`,
-   `ModalAuth.svelte`, `QrSimulado.svelte`, `authService.ts`, `authStore`,
-   `paymentService.ts`, `constants.ts`, `App.svelte`, `modal.css`).
+5. ✅ `packages/capacidades` (vocabulário + provedores, 8 testes contra o
+   contrato de verdade) e `packages/cloud-stub` (os dois pontos de extensão
+   vazios), ligados pelo alias `@app/cloud` no `vite.config.js`.
+   **A prova de que a costura funciona:** o build self-host compila os `.svelte`
+   do stub, que moram *fora* da raiz do Vite (`packages/`), sem nenhuma
+   configuração extra além do alias.
+6. ✅ **O login/checkout simulados foram apagados** — 8 arquivos removidos
+   (`ModalAuth`, `ModalConta`, `ModalCheckout`, `QrSimulado`, `ContaEditor`,
+   `authService`, `authStore`, `paymentService`), mais as constantes de
+   plano/preço e o token em `localStorage` que o `apiClient` injetava.
+   `App.svelte` caiu de 113 para 40 linhas: o caminho de boot ficou **menor**,
+   não maior — o risco veio de mexer nele, não de deixá-lo.
+   Provado no navegador: `testes/reconstrucao-svelte/testes-isolados.py` com
+   **8/8 cenários**, incluindo um cenário novo que verifica que o slot da conta
+   está vazio e que não existe na página nenhuma ocorrência de "assinar",
+   "checkout", "pix" ou "mensalidade" — e que edição, undo/redo, perfis e
+   multipaginação continuam funcionando. O cenário antigo (clique em "Assinar
+   Pro") saiu: aquele fluxo agora vive no repo privado.
 7. ✅ **Lint da fronteira** em `scripts/verificar-fronteira.mjs`, com as seis
    regras: `fronteira`, `sem-cobranca`, `sem-segredo`, `sem-pii`,
    `sem-preco-doc` e `publicacao` (esta só com `--publicacao`). Estado de hoje:
-   `fronteira`, `sem-segredo`, `sem-pii` e `sem-preco-doc` passam;
-   `sem-cobranca` reprova nos 9 arquivos do mock (esperado); `publicacao` reprova
-   no material privado e no de terceiros (itens 2 e 9).
+   **as cinco regras passam**; `--publicacao` reprova só no material de terceiros
+   (item 9), que é uma decisão sua e não um defeito de código.
+   Fixtures negativas (um teste que prova que capacidade inventada é descartada)
+   usam o marcador `fronteira-ok` na linha — uma escotilha **visível no diff**,
+   em vez de ignorar arquivos de teste inteiros, que esconderia violações reais
+   neles.
 8. 🔴 **Auditoria de licenças — as dependências e, à mão, todo o `vendor/`.**
    `vendor/mathlive`, `vendor/nuwell-plot`, `vendor/sortable`,
    `frontend/vendor/cola` e `frontend/vendor/bergamot` foram copiados à mão, e o

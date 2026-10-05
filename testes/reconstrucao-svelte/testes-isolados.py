@@ -10,7 +10,7 @@ Cobertura (8 cenários):
   5. Undo/Redo real na folha (state.js)
   6. Troca de perfil do documento (data-perfil-documento/composicao)
   7. Multipaginação (capítulos abrem páginas)
-  8. Login sob demanda + checkout Pro nos modais Svelte
+  8. Self-host sem interface de conta (a fronteira aberto × nuvem, no navegador)
 
 Nota: a versão anterior desta suíte exercitava a UI simplificada pré-híbrida
 (BarraSuperior/PainelLateral), removida do projeto. Os cenários de VOIP também
@@ -276,32 +276,35 @@ def rodar_bateria_testes():
         resultados.append(("Multipaginação (motor Vanilla)", passou))
 
         # ------------------------------------------------------------------
-        # CENÁRIO 8: login sob demanda + checkout Pro (modais Svelte)
+        # CENÁRIO 8: a fronteira aberto × nuvem, no NAVEGADOR
+        #
+        # O build self-host não tem interface de conta: o ponto de extensão da
+        # barra (`#conta-editor-svelte`) recebe o stub VAZIO. Este cenário é a
+        # prova no navegador de que remover a conta não deixou UI órfã nem
+        # quebrou o boot (docs/arquitetura/PLANO-OPEN-CORE.md §5.4).
+        #
+        # O fluxo de login/checkout saiu daqui: ele era simulado e agora vive no
+        # repo privado (meutemplate-cloud), que tem contas de verdade.
         # ------------------------------------------------------------------
-        print("\n   [Cenário 8] Login sob demanda + checkout Pro...")
+        print("\n   [Cenário 8] Self-host não oferece conta nem plano...")
         try:
-            page.locator('#conta-editor-svelte button').filter(has_text='Assinar Pro').first.click()
-            esperar_visivel(page, ".modal-card:has-text('Assinatura')")
-
-            page.click('.btn-aviso-login')
-            esperar_visivel(page, ".modal-card input[type='email']")
-            page.fill(".modal-card input[type='email']", "aluno@ita.br")
-            page.fill(".modal-card input[type='password']", "senha123")
-            page.click(".modal-card button[type='submit']")
-
-            # O checkout reabre sozinho depois do login (checkoutPendente).
-            esperar_visivel(page, ".modal-card:has-text('Assinatura')", timeout=8000)
-            page.click('[data-testid="continuar-planos"]')
-            page.click('[data-testid="termos"]')
-            page.click('[data-testid="pagar-agora"]')
-            esperar_visivel(page, ".sucesso-box", timeout=8000)
-            passou = page.locator('.comprovante .comp-linha').count() >= 3
+            conta = page.locator('#conta-editor-svelte')
+            conta.wait_for(state='attached', timeout=8000)
+            sobra = (conta.inner_text() or '').strip()
+            botoes = conta.locator('button').count()
+            # Nenhuma palavra de cobrança em lugar nenhum da página.
+            html = page.content().lower()
+            proibidas = [termo for termo in ('assinar', 'checkout', 'pix', 'mensalidade')
+                         if termo in html]
+            passou = sobra == '' and botoes == 0 and not proibidas
+            if not passou:
+                print(f"      slot de conta: texto={sobra!r} botões={botoes} proibidas={proibidas}")
         except Exception as e:
             print(f"   ❌ Falha: {e}")
             screenshot_em_falha(page, "cenario8")
             passou = False
-        print(f"   {'✅' if passou else '❌'} Cenário 8: Login + checkout Pro aprovado.")
-        resultados.append(("Login Sob Demanda + Checkout Pro", passou))
+        print(f"   {'✅' if passou else '❌'} Cenário 8: Sem conta, sem plano, editor inteiro.")
+        resultados.append(("Self-host sem interface de conta", passou))
 
         if erros:
             print("\n⚠️ Erros de console capturados:")

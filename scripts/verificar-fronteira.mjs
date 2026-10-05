@@ -77,6 +77,8 @@ const anotar = (arquivo, linha, texto) => problemas.push({ arquivo, linha, texto
 // exista, que é onde mora o risco (capacidade de servidor é a que se cobra).
 // ---------------------------------------------------------------------------
 const NAMESPACOS_VERIFICADOS = ['cloud'];
+/** Marcador de linha para fixtures negativas — ver o uso no laço abaixo. */
+const ESCAPE_FRONTEIRA = 'fronteira-ok';
 const LITERAL_DE_CAPACIDADE = new RegExp(
   `['"\`]((?:${NAMESPACOS_VERIFICADOS.join('|')})\\.[a-z0-9-]+(?:\\.[a-z0-9-]+)*)['"\`]`, 'g');
 for (const arquivo of arquivos()) {
@@ -84,6 +86,12 @@ for (const arquivo of arquivos()) {
   const conteudo = ler(arquivo);
   conteudo.split('\n').forEach((linha, indice) => {
     const numero = indice + 1;
+    // Escotilha explícita e auditável: fixtures NEGATIVAS (um teste que prova
+    // que capacidade inventada é descartada precisa ESCREVER uma capacidade
+    // inventada). O marcador fica visível no diff, então quem revisa vê que a
+    // exceção foi deliberada — ao contrário de ignorar arquivos inteiros de
+    // teste, que esconderia violações reais neles.
+    if (linha.includes(ESCAPE_FRONTEIRA)) return;
     if (/from\s+['"`]@meutemplate\/cloud-|from\s+['"`]@chimera\//.test(linha)) {
       anotar(arquivo, numero, 'importa o lado privado (@meutemplate/cloud-*)');
     }

@@ -1,0 +1,9 @@
+{
+  "name": "@meutemplate/capacidades",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-or-later",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "description": "Vocabulário de capacidade do lado aberto: o código pergunta por CAPACIDADE, nunca por plano."
+}

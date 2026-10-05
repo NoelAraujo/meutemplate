@@ -1,18 +1,19 @@
 <script>
   import { onMount, mount, unmount } from 'svelte';
-  import ContaEditor from './ContaEditor.svelte';
+  // Ponto de extensão da conta na barra. Em self-host é o stub vazio; o produto
+  // hospedado troca pelo cloud-ui sem tocar neste arquivo (vite.config.js).
+  import { ContaNaBarra } from '@app/cloud';
   import ChamadaVoz from './ChamadaVoz.svelte';
   import { markupEditor, iniciarEditorCompleto } from '../motor/editorCompleto.ts';
   import { montarAbasEditor } from '../motor/inspetorEsquerdo.ts';
-  let { onAbrirConta, onAbrirAuth, onAbrirCheckout } = $props();
+  let { onAbrirProjetos } = $props();
   let raiz;
   let erro = $state('');
   onMount(() => {
     document.documentElement.dataset.editorSvelte = 'sim';
     montarAbasEditor(raiz);
-    const conta = mount(ContaEditor, {
+    const conta = mount(ContaNaBarra, {
       target: raiz.querySelector('#conta-editor-svelte'),
-      props: { onAbrirConta, onAbrirAuth, onAbrirCheckout },
     });
     const chamada = mount(ChamadaVoz, {
       target: raiz.querySelector('#voz-editor-svelte'),

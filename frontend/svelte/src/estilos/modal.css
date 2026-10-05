@@ -32,7 +32,6 @@
   flex-direction: column;
 }
 .modal-card--conta { width: 480px; max-height: 84vh; overflow-y: auto; }
-.modal-card--checkout { width: 560px; max-height: 90vh; overflow-y: auto; }
 
 .modal-header {
   display: flex;

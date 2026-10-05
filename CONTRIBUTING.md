@@ -34,6 +34,11 @@ O que existe aqui é **capacidade**, não plano: o código pergunta
 Isso não é estilo: é a fronteira que mantém o editor livre. Quem revisa vai
 reprovar a contribuição que a cruzar — e há verificação automática para isso.
 
+Se você precisar citar uma capacidade inexistente de propósito (uma **fixture
+negativa**: um teste que prova que capacidade inventada é descartada), marque a
+linha com `fronteira-ok`. O marcador fica visível no diff, então quem revisa vê
+que a exceção foi deliberada.
+
 Para trabalhar no lado proprietário, o acoplamento é por caminho local
 (`docs/arquitetura/PLANO-OPEN-CORE.md` §9.1), sem dependência declarada aqui.
 

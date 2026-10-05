@@ -1,0 +1,9 @@
+{
+  "name": "@meutemplate/cloud-stub",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-or-later",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "description": "Implementação VAZIA dos pontos de extensão da nuvem. É o que o build self-host usa no lugar da interface de conta."
+}
