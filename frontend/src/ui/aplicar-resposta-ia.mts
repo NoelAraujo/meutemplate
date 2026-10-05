@@ -1,0 +1,23 @@
+// Ponte de interface: o núcleo calcula o documento; state faz um checkpoint
+// único para que Ctrl+Z reverta a resposta inteira.
+import * as estado from '../state.ts';
+import type { BlocoEstado } from '../state.ts';
+import { aplicar, type OpcoesAplicacao } from '../ia/aplicar.mts';
+
+let atualizarInterface: (() => void) | null = null;
+
+/** Liga a aplicação ao renderizador do editor sem acoplar o núcleo ao DOM. */
+export function definirAtualizadorDaInterface(atualizar: () => void): void {
+  atualizarInterface = atualizar;
+}
+
+export function aplicarRespostaIA(
+  idsDoTrecho: readonly string[],
+  novos: readonly BlocoEstado[],
+  opcoes: OpcoesAplicacao<BlocoEstado> = {},
+): BlocoEstado[] {
+  const resultado = aplicar(estado.doc.blocks, idsDoTrecho, novos, opcoes);
+  estado.aplicarBlocos(resultado);
+  atualizarInterface?.();
+  return resultado;
+}

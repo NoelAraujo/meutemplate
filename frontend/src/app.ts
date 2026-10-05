@@ -21,6 +21,7 @@ import { modeloDaTabela } from './blocks/tabela.mts';
 import { paginar, limparCacheDeMedidas } from './paginar.ts';
 import { criarControleDeZoom } from './ui/zoom.ts';
 import * as st from './state.ts';
+import { definirAtualizadorDaInterface } from './ui/aplicar-resposta-ia.mts';
 import { criarEditor } from './editar.ts';
 import { criarEditorMatematico, FONTES_MATEMATICAS } from './matematica.ts';
 import { criarBarraDeFormato } from './formatar.ts';
@@ -402,6 +403,14 @@ function renderizar({ inspetor = false, documentoTemporario = null, seguir = nul
   imagens.observarImagens();
   return true;
 }
+
+/** Confirma uma substituição completa aplicada por uma ferramenta da interface. */
+definirAtualizadorDaInterface(() => {
+  if (renderizar({ inspetor: true })) return;
+  st.undo();
+  renderizar({ inspetor: true });
+  throw new Error('a composição rejeitou a resposta da IA');
+});
 
 // ---------------------------------------------------------------------------
 // O tamanho das imagens (e por que ele importa para a paginação)

@@ -60,11 +60,16 @@ test('tipos pré-textuais são limitados aos perfis correspondentes', () => {
 test('cada tipo do catálogo declara campos compatíveis com seus defaults', () => {
   assert.equal(CATALOGO.length, TIPOS_CATALOGO.length);
   for (const tipo of CATALOGO) {
-    const chavesCampos = tipo.campos.map(({ chave }) => chave).sort();
+    const chavesCamposObrigatorios = tipo.campos.filter(({ obrigatorio }) => obrigatorio)
+      .map(({ chave }) => chave).sort();
     const chavesDefaults = Object.keys(tipo.defaults).sort();
-    assert.deepEqual(chavesCampos, chavesDefaults, tipo.tipo);
-    assert.ok(tipo.campos.every(({ obrigatorio, descricao }) => obrigatorio && descricao.trim()), tipo.tipo);
+    assert.deepEqual(chavesCamposObrigatorios, chavesDefaults, tipo.tipo);
+    assert.ok(tipo.campos.every(({ descricao }) => descricao.trim()), tipo.tipo);
     for (const item of tipo.campos) {
+      if (!Object.hasOwn(tipo.defaults, item.chave)) {
+        assert.equal(item.obrigatorio, false, `${tipo.tipo}.${item.chave} sem default precisa ser opcional`);
+        continue;
+      }
       const valor = tipo.defaults[item.chave];
       if (item.tipo === 'simnao') assert.ok(item.valores?.includes(String(valor)), `${tipo.tipo}.${item.chave}`);
       if (item.tipo === 'booleano') assert.equal(typeof valor, 'boolean', `${tipo.tipo}.${item.chave}`);

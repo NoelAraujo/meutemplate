@@ -60,8 +60,8 @@ const campo = (chave: string, tipo: CampoCatalogo['tipo'], descricao: string,
 });
 const camposPorDefaults = (defaults: Record<string, unknown>, descricao: string): CampoCatalogo[] => (
   Object.entries(defaults).map(([chave, valor]) => campo(chave,
-    typeof valor === 'boolean' ? 'booleano' : typeof valor === 'number' ? 'numero'
-      : Array.isArray(valor) ? 'area' : 'texto', descricao))
+      typeof valor === 'boolean' ? 'booleano' : typeof valor === 'number' ? 'numero'
+      : Array.isArray(valor) ? 'livre' : 'texto', descricao))
 );
 
 const credito = 'Autoria Própria';
@@ -85,7 +85,7 @@ const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = 
     defaults: { linguagem, titulo: '', credito, quebra: 'sim', codigo: 'function soma(a, b)\n    return a + b\nend' },
   },
   equacao: {
-    campos: [campo('latex', 'area', 'Expressão matemática em LaTeX.', { inline: true }), campo('numerada', 'simnao', 'Exibe numeração.', { valores: ['sim', 'nao'] }), campo('anoFonte', 'texto', 'Ano da fonte quando a autoria é própria.'), campo('etiqueta', 'texto', 'Chave para referências cruzadas.')],
+    campos: [campo('latex', 'area', 'Expressão matemática em LaTeX.', { inline: true }), campo('numerada', 'simnao', 'Exibe numeração.', { valores: ['sim', 'nao'] }), campo('anoFonte', 'texto', 'Ano da fonte quando a autoria é própria.'), campo('etiqueta', 'texto', 'Chave para referências cruzadas.'), campo('figura', 'livre', 'Configuração opcional do gráfico.', { obrigatorio: false })],
     defaults: { latex: 'x = 3', numerada: 'nao', anoFonte: ano, etiqueta: '' },
   },
   tabela: {
@@ -93,7 +93,7 @@ const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = 
     defaults: { legenda: 'O que a tabela mostra.', credito, etiqueta: '', listrada: false, tabela: { linhas: [['Coluna A', 'Coluna B'], ['valor 1', 'valor 2']] } },
   },
   figura: {
-    campos: [campo('imagem', 'imagem', 'Caminho de imagem existente no projeto.'), campo('figuraLargura', 'texto', 'Largura máxima relativa à coluna.'), campo('legenda', 'area', 'Legenda da figura.', { inline: true }), campo('credito', 'texto', 'Crédito da figura.'), campo('anoFonte', 'texto', 'Ano da fonte quando a autoria é própria.'), campo('etiqueta', 'texto', 'Chave para referências cruzadas.')],
+    campos: [campo('imagem', 'imagem', 'Caminho de imagem existente no projeto.'), campo('figuraLargura', 'texto', 'Largura máxima relativa à coluna.'), campo('legenda', 'area', 'Legenda da figura.', { inline: true }), campo('credito', 'texto', 'Crédito da figura.'), campo('anoFonte', 'texto', 'Ano da fonte quando a autoria é própria.'), campo('etiqueta', 'texto', 'Chave para referências cruzadas.'), campo('imagemLargura', 'numero', 'Largura original medida da imagem.', { obrigatorio: false }), campo('imagemAltura', 'numero', 'Altura original medida da imagem.', { obrigatorio: false })],
     defaults: { imagem: '', figuraLargura: '', legenda: 'O que o desenho mostra.', credito, anoFonte: ano, etiqueta: '' },
   },
   'nota-lateral': {
@@ -126,7 +126,12 @@ const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = 
 export const CATALOGO: readonly TipoCatalogo[] = Object.freeze(TIPOS_CATALOGO.map((tipo) => {
   const definicao = definições[tipo.tipo];
   const campos = tipo.tipo.startsWith('pretextuais-')
-    ? camposPorDefaults(definicao.defaults, tipo.descricao) : definicao.campos;
+    ? camposPorDefaults(definicao.defaults, tipo.descricao) : [...definicao.campos];
+  if (tipo.tipo === 'pretextuais-ita') {
+    for (const chave of ['temListaFiguras', 'temListaTabelas', 'temListaSiglas', 'temListaSimbolos']) {
+      campos.push(campo(chave, 'booleano', 'Opção legada de lista pré-textual.', { obrigatorio: false }));
+    }
+  }
   for (const item of campos) Object.freeze(item);
   Object.freeze(campos);
   return Object.freeze({ ...tipo, ...definicao, campos, defaults: Object.freeze(definicao.defaults) });

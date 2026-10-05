@@ -1,3 +1,5 @@
+import { CATALOGO } from '../blocks/catalogo.mts';
+
 /** Compara trechos de blocos sem mutar as entradas. Núcleo puro do F2. */
 export interface BlocoComparavel {
   id: string;
@@ -66,12 +68,19 @@ function diferencas(antes: BlocoComparavel, depois: BlocoComparavel): CampoAlter
     }
   };
   compararCampo('tipo', antes.tipo, depois.tipo);
-  compararCampo('coluna', antes.coluna, depois.coluna);
-  const chaves = new Set([...Object.keys(antes.dados ?? {}), ...Object.keys(depois.dados ?? {})]);
+  compararCampo('coluna', colunaEfetiva(antes), colunaEfetiva(depois));
+  const defaults = CATALOGO.find(({ tipo }) => tipo === antes.tipo)?.defaults ?? {};
+  const chaves = new Set([...Object.keys(defaults), ...Object.keys(antes.dados ?? {}), ...Object.keys(depois.dados ?? {})]);
   for (const chave of [...chaves].sort()) {
-    compararCampo(`dados.${chave}`, antes.dados?.[chave], depois.dados?.[chave]);
+    const valorAntes = Object.hasOwn(antes.dados ?? {}, chave) ? antes.dados[chave] : defaults[chave];
+    const valorDepois = Object.hasOwn(depois.dados ?? {}, chave) ? depois.dados[chave] : defaults[chave];
+    compararCampo(`dados.${chave}`, valorAntes, valorDepois);
   }
   return saida;
+}
+
+function colunaEfetiva(bloco: BlocoComparavel): string {
+  return bloco.coluna ?? (bloco.tipo === 'citacao' || bloco.tipo === 'nota-lateral' ? 'nota' : 'texto');
 }
 
 function igual(a: unknown, b: unknown): boolean {
