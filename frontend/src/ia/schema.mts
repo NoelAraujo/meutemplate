@@ -1,4 +1,5 @@
 import { CATALOGO, type CampoCatalogo, type TipoCatalogo } from '../blocks/catalogo.mts';
+import { VERSAO_INSTRUCOES } from './instrucoes.mts';
 
 export type EsquemaJSON = Record<string, unknown>;
 
@@ -112,7 +113,7 @@ const esquemaDeCabecalho: EsquemaJSON = {
 export function gerarSchema(catalogo: readonly TipoCatalogo[] = CATALOGO): EsquemaJSON {
   return {
     $schema: 'https://json-schema.org/draft/2020-12/schema',
-    $comment: 'gerado pelo editor Artbook: instrucoes v1',
+    $comment: `gerado pelo editor Artbook: ${VERSAO_INSTRUCOES}`,
     title: 'Linha do projeto Artbook NDJSON',
     description: 'Valide cada linha do projeto.ndjson individualmente.',
     oneOf: [esquemaDeCabecalho, ...catalogo.map(esquemaDeBloco)],

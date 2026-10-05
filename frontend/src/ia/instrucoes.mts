@@ -1,5 +1,5 @@
 /** Instruções-base versionadas para orientar a edição de um trecho com IA. */
-export const VERSAO_INSTRUCOES = 'instrucoes v1';
+export const VERSAO_INSTRUCOES = 'instrucoes v2';
 
 /**
  * Produz instruções sem dependências de navegador ou estado do editor.
@@ -25,6 +25,16 @@ Não invente tipos, campos, ids nem imagens. Preserve a estrutura dos dados e
 não altere informações fora do pedido. Para citar uma obra, use somente uma
 chave de referência fornecida, com a sintaxe \\cite{chave}; se a obra ainda não
 estiver na lista, acrescente um bloco de referência ao trecho.
+
+EDIÇÃO DIRETA DO PROJETO
+Quando editar os arquivos locais do projeto, altere projeto.ndjson: é um arquivo
+NDJSON UTF-8, com um objeto JSON por linha (cabeçalho primeiro, depois blocos).
+Consulte artbook.schema.json e use apenas os tipos e campos do perfil em
+AGENTS.md. Preserve ids, metadados, ordem dos blocos e imagens existentes; não
+reescreva nem formate o arquivo como um único array JSON. Não edite
+projeto.ndjson.backup: ele é a cópia de segurança. Depois de salvar, abra ou
+recarregue o projeto no Artbook para validar a alteração. Esta pasta contém os
+dados do documento, não o código-fonte da aplicação Artbook.
 
 SINTAXE INLINE
 Nos campos de texto, preserve a sintaxe inline do editor: **negrito**,

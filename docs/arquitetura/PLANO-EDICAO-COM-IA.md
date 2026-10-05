@@ -713,10 +713,14 @@ arquivo quebrado por fora.
 Com a pasta em memória (`PastaFalsa`, hoje em `armazem.test.mjs`, movida para
 `src/ui/pasta-falsa.mjs`, um ajudante fora do padrão `*.test.mjs`):
 
-- [x] Pasta vazia → grava `AGENTS.md`, `CLAUDE.md` (= `@AGENTS.md`) e
-   `artbook.schema.json`, cada um com o marcador da versão atual.
-- [x] `AGENTS.md` com marcador `v0` → reescrito com `v1`.
-- [x] `AGENTS.md` com marcador `v1` (igual) → não reescrito (o teste confere que
+- [x] Pasta vazia → grava `AGENTS.md`, `CLAUDE.md` (importa as instruções e a
+   skill do Claude), `artbook.schema.json` e skills em
+   `.claude/skills/editar-projeto-artbook/SKILL.md` e
+   `.agents/skills/editar-projeto-artbook/SKILL.md`, cada um com o marcador da
+   versão atual.
+- [x] Arquivos de instrução com marcador de versão anterior → atualizados para
+   a versão vigente.
+- [x] Arquivos com marcador da versão atual → não reescritos (o teste confere que
    `createWritable` não foi chamado).
 - [x] `AGENTS.md` sem marcador (escrito pelo aluno) → intocado; os outros dois
    arquivos são gravados normalmente.

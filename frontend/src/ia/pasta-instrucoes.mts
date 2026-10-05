@@ -1,6 +1,6 @@
 import { tiposDoPerfil } from '../blocks/catalogo.mts';
 import { parsear } from '../projeto.mts';
-import type { PastaLocal } from '../ui/armazem.mts';
+import type { ArquivoLocal, PastaLocal } from '../ui/armazem.mts';
 import { gerarSchema } from './schema.mts';
 import { montarInstrucoes, VERSAO_INSTRUCOES } from './instrucoes.mts';
 
@@ -42,19 +42,38 @@ REFERÊNCIAS JÁ CADASTRADAS
 ${refs}
 
 EDIÇÃO NA PASTA
-O arquivo principal é \`projeto.ndjson\`; cada linha é um objeto JSON. Depois de alterar o arquivo, recarregue o editor para conferir o resultado. Não apague \`projeto.ndjson.backup\`: ele guarda a versão anterior ao último salvamento.
+O arquivo principal é \`projeto.ndjson\`; cada linha é um objeto JSON. O schema está em \`artbook.schema.json\`. As skills do projeto ficam em \`.claude/skills/editar-projeto-artbook/SKILL.md\` e \`.agents/skills/editar-projeto-artbook/SKILL.md\`. Depois de alterar o arquivo, recarregue o editor para conferir o resultado. Não apague \`projeto.ndjson.backup\`: ele guarda a versão anterior ao último salvamento.
 `;
-  const claude = `<!-- ${MARCADOR} -->\n@AGENTS.md`;
+  const skill = `---
+name: editar-projeto-artbook
+description: Editar com segurança o conteúdo de um projeto Artbook salvo em projeto.ndjson.
+---
+<!-- ${MARCADOR} -->
+# Skill: editar projeto Artbook
+
+${montarInstrucoes()}
+
+CONTEXTO DESTE PROJETO
+- Perfil: \`${perfil}\`.
+- Tipos e campos válidos: consulte \`AGENTS.md\`.
+- Schema por linha: \`artbook.schema.json\`.
+- Chaves de referências já cadastradas: ${refs}.
+
+Para editar, altere somente \`projeto.ndjson\` e preserve o cabeçalho, ids, ordem, metadados e imagens existentes. Não converta o arquivo em um array JSON nem edite \`projeto.ndjson.backup\`. Esta pasta contém o documento, não o código-fonte do editor. Reabra o projeto no Artbook para validar as mudanças.
+`;
+  const claude = `<!-- ${MARCADOR} -->\n@AGENTS.md\n@.claude/skills/editar-projeto-artbook/SKILL.md`;
   return {
     'AGENTS.md': agents,
     'CLAUDE.md': claude,
     'artbook.schema.json': JSON.stringify(gerarSchema(), null, 2) + '\n',
+    '.claude/skills/editar-projeto-artbook/SKILL.md': skill,
+    '.agents/skills/editar-projeto-artbook/SKILL.md': skill,
   };
 }
 
 function marcadorVersao(arquivo: string, texto: string): number | null {
   let conteudo = texto;
-  if (arquivo === 'artbook.schema.json') {
+  if (arquivo.endsWith('artbook.schema.json')) {
     try { conteudo = String((JSON.parse(texto) as { $comment?: unknown }).$comment ?? ''); }
     catch { return null; }
   }
@@ -64,6 +83,13 @@ function marcadorVersao(arquivo: string, texto: string): number | null {
 
 function nomeDoErro(erro: unknown): string {
   return String((erro as { name?: unknown } | null)?.name ?? '');
+}
+
+async function arquivoNaPasta(pasta: PastaLocal, caminho: string, criar: boolean): Promise<ArquivoLocal> {
+  const partes = caminho.split('/');
+  let atual = pasta;
+  for (const parte of partes.slice(0, -1)) atual = await atual.getDirectoryHandle(parte, { create: criar });
+  return atual.getFileHandle(partes[partes.length - 1], { create: criar });
 }
 
 /** Atualiza instruções antigas sem tocar arquivos personalizados pelo aluno. */
@@ -76,7 +102,7 @@ export async function sincronizarInstrucoesPasta(
   for (const [nome, conteudo] of Object.entries(arquivos)) {
     let atual: string | null = null;
     try {
-      const handle = await pasta.getFileHandle(nome);
+      const handle = await arquivoNaPasta(pasta, nome, false);
       atual = await (await handle.getFile()).text();
     } catch (erro) {
       if (nomeDoErro(erro) !== 'NotFoundError') {
@@ -90,7 +116,7 @@ export async function sincronizarInstrucoesPasta(
       continue;
     }
     try {
-      const saida = await (await pasta.getFileHandle(nome, { create: true })).createWritable();
+      const saida = await (await arquivoNaPasta(pasta, nome, true)).createWritable();
       await saida.write(conteudo);
       await saida.close();
       (atual === null ? resultado.criados : resultado.atualizados).push(nome);
