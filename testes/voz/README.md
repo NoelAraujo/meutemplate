@@ -1,6 +1,6 @@
 # Laboratório isolado: chamada de voz WebRTC
 
-O produto agora tem uma implementação integrada em `frontend/src/cola/voz.js`,
+O produto agora tem uma implementação integrada em `frontend/src/cola/voz.ts`,
 com controles Svelte em `frontend/svelte/src/componentes/ChamadaVoz.svelte`.
 Este diretório continua sendo um laboratório independente: seus resultados
 anteriores verificam o protocolo WebRTC no laboratório, não a chamada integrada.
@@ -85,10 +85,12 @@ não contém voz humana nem avalia qualidade de fala.
 espeak-ng. É TTS (voz artificial), não uma gravação de pessoa, e ainda não foi
 transmitida pelo teste WebRTC.
 
-## Próximos passos que exigem rede/dispositivos
+## Integração no produto
 
-Próximos passos: exercitar a implementação integrada em dois dispositivos,
-testar entrada/saída com três peers e avaliar TURN e qualidade em rede externa.
+`python3 testes/reconstrucao-svelte/testes-voz-real.py` exercita o fluxo do app
+com três participantes Chromium, incluindo RTP bidirecional, mute, saída e
+reentrada, permissão de microfone negada e falha do sinalizador. É um teste
+local com microfone falso e sem STUN/TURN; não mede qualidade em rede externa.
 Não conclua malha versus SFU a partir do teste de loopback.
 
 ## Medição de 10 participantes

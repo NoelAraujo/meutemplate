@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""VoIP real no protótipo Svelte: dois contextos, sinalizador e microfone sintético.
+"""Integração da chamada de voz com dois editores e sinalizador local.
 
-Não toca projetos; build e resultado ficam em diretório temporário. Mede RTP,
-codec, DTLS, RTT e jitter; não mede latência boca-ouvido nem qualidade humana.
+Usa microfone sintético do Chromium. Verifica mídia nos dois sentidos, mudo,
+saída/retorno do participante, permissão negada e falha do sinalizador.
 """
 import functools
-import json
 import os
 from pathlib import Path
 import socket
@@ -14,149 +13,205 @@ import tempfile
 import threading
 import time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
 from playwright.sync_api import sync_playwright
 
-AQUI = Path(__file__).resolve().parent
-WEB = AQUI.parent.parent
+REPO = Path(__file__).resolve().parents[2]
+FRONTEND = REPO / 'frontend'
+SIGNALIZADOR = REPO / 'backend/realtime/cola/sinalizador.mjs'
 
 
 def porta_livre():
-    with socket.socket() as s:
-        s.bind(('127.0.0.1', 0))
-        return s.getsockname()[1]
+    with socket.socket() as sock:
+        sock.bind(('127.0.0.1', 0))
+        return sock.getsockname()[1]
 
 
-class Silencioso(SimpleHTTPRequestHandler):
+class ServidorSilencioso(SimpleHTTPRequestHandler):
     def log_message(self, *_):
         pass
 
 
-def abrir_menu(page):
-    if not page.locator('.voz-popover').is_visible():
-        page.locator('.menu-voz > button').click()
+def estado_voz(page):
+    return page.locator('.chamada .estado').inner_text()
 
 
-def snapshot(page):
-    return page.evaluate('() => window.__vozSvelte.diagnostico()')
+def bytes_audio(page):
+    return page.evaluate('''async () => {
+      const totais = { entrada: 0, saida: 0, codecs: [] };
+      for (const pc of window.__rtcPeers) {
+        const stats = await pc.getStats();
+        const porId = new Map([...stats].map((item) => [item.id, item]));
+        for (const item of stats.values()) {
+          if (item.kind !== 'audio') continue;
+          if (item.type === 'inbound-rtp') totais.entrada += item.bytesReceived || 0;
+          if (item.type === 'outbound-rtp') totais.saida += item.bytesSent || 0;
+          const codec = porId.get(item.codecId);
+          if (codec?.mimeType) totais.codecs.push(codec.mimeType);
+        }
+      }
+      return totais;
+    }''')
 
 
 def main():
-    sinal_porta = porta_livre()
-    env = {**os.environ, 'VITE_SINALIZADOR_WS_URL': f'ws://127.0.0.1:{sinal_porta}',
-           'VITE_USE_MOCK_BACKEND': 'true'}
-    resultado = {}
-    with tempfile.TemporaryDirectory(prefix='svelte-voz-') as pasta:
+    porta_sinal = porta_livre()
+    origem_ws = f'ws://127.0.0.1:{porta_sinal}'
+    ambiente = {**os.environ, 'VITE_SINALIZADOR_WS_URL': origem_ws, 'VITE_USE_MOCK_BACKEND': 'true'}
+    sinalizador = None
+    servidor = None
+
+    with tempfile.TemporaryDirectory(prefix='artbook-voz-') as pasta:
         dist = Path(pasta) / 'dist'
-        subprocess.run(['npx', 'vite', 'build', '--outDir', str(dist)], cwd=AQUI,
-                       env=env, check=True, stdout=subprocess.DEVNULL)
-        sinal = subprocess.Popen(['node', str(WEB / 'backend/realtime/cola/sinalizador.mjs'),
-                                  str(sinal_porta)], stdout=subprocess.DEVNULL)
-        servidor = ThreadingHTTPServer(('127.0.0.1', 0),
-            functools.partial(Silencioso, directory=str(dist)))
+        subprocess.run(['npx', 'vite', 'build', '--outDir', str(dist), '--emptyOutDir'],
+                       cwd=FRONTEND, env=ambiente, check=True, stdout=subprocess.DEVNULL)
+        sinalizador = subprocess.Popen(
+            ['node', str(SIGNALIZADOR), str(porta_sinal)],
+            cwd=REPO, env=ambiente, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        servidor = ThreadingHTTPServer(
+            ('127.0.0.1', 0), functools.partial(ServidorSilencioso, directory=str(dist)),
+        )
         threading.Thread(target=servidor.serve_forever, daemon=True).start()
-        origem = f'http://127.0.0.1:{servidor.server_port}'
+        origem = f'http://127.0.0.1:{servidor.server_port}/'
+
         try:
-            with sync_playwright() as p:
-                browser = p.chromium.launch(headless=True,
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch(
+                    headless=True,
                     executable_path=os.environ.get('CHROME', '/usr/bin/google-chrome'),
                     args=['--no-sandbox', '--use-fake-device-for-media-stream',
-                          '--autoplay-policy=no-user-gesture-required'])
+                          '--use-fake-ui-for-media-stream',
+                          '--autoplay-policy=no-user-gesture-required'],
+                )
                 try:
-                    contextos = [browser.new_context(permissions=['microphone']) for _ in range(2)]
-                    paginas = [c.new_page() for c in contextos]
+                    contextos = [browser.new_context(permissions=['microphone']) for _ in range(3)]
+                    paginas = [contexto.new_page() for contexto in contextos]
                     erros = []
+                    instrumento = '''
+                      window.__rtcPeers = [];
+                      window.__rtcConfigs = [];
+                      window.__tracksCapturadas = [];
+                      const getUserMediaOriginal = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+                      navigator.mediaDevices.getUserMedia = async (...args) => {
+                        const stream = await getUserMediaOriginal(...args);
+                        window.__tracksCapturadas.push(...stream.getTracks());
+                        return stream;
+                      };
+                      const PeerOriginal = window.RTCPeerConnection;
+                      window.RTCPeerConnection = new Proxy(PeerOriginal, {
+                        construct(alvo, args) {
+                          window.__rtcConfigs.push(args[0] || {});
+                          const peer = Reflect.construct(alvo, args);
+                          window.__rtcPeers.push(peer);
+                          return peer;
+                        },
+                      });
+                    '''
                     for page in paginas:
-                        page.on('pageerror', lambda e: erros.append(str(e)))
-                        page.add_init_script('''
-                          const original = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-                          navigator.mediaDevices.getUserMedia = async (...args) => {
-                            const stream = await original(...args);
-                            window.__tracksCapturadas = stream.getTracks();
-                            return stream;
-                          };
-                        ''')
-                    a, b = paginas
-                    a.goto(origem)
-                    abrir_menu(a)
-                    a.locator('.voz-entrar').click()
-                    a.wait_for_function("window.__vozSvelte.estado().estado === 'aguardando'", timeout=20000)
-                    convite = a.locator('.voz-convite').input_value()
-                    b.goto(convite)
-                    b.locator('.voz-entrar').click()
+                        page.on('pageerror', lambda erro: erros.append(str(erro)))
+                        page.add_init_script(instrumento)
+
+                    anfitria, convidada, terceira = paginas
+                    anfitria.goto(origem)
+                    anfitria.wait_for_function(
+                        'window.__artbookCollab && document.querySelector(".papel")', timeout=20000,
+                    )
+                    convite = anfitria.evaluate('() => window.__artbookCollab.criarSala()')
+                    anfitria.wait_for_function('window.__artbookCollab.estado().ativo', timeout=20000)
+                    anfitria.wait_for_selector('.chamada .iniciar', timeout=10000)
+
+                    convidada.goto(convite['link'])
+                    convidada.wait_for_function('window.__artbookCollab && document.querySelector(".papel")', timeout=20000)
+                    convidada.wait_for_function('window.__artbookCollab.estado().ativo', timeout=20000)
+                    convidada.wait_for_selector('.chamada .iniciar', timeout=10000)
+                    terceira.goto(convite['link'])
+                    terceira.wait_for_function('window.__artbookCollab && document.querySelector(".papel")', timeout=20000)
+                    terceira.wait_for_function('window.__artbookCollab.estado().ativo', timeout=20000)
+                    terceira.wait_for_selector('.chamada .iniciar', timeout=10000)
+
                     for page in paginas:
-                        page.wait_for_function("window.__vozSvelte.estado().estado === 'ativo'", timeout=20000)
-                        page.wait_for_function("document.querySelector('audio[data-voz-remota]')?.srcObject?.getAudioTracks().length === 1", timeout=10000)
-                    antes = [snapshot(page) for page in paginas]
-                    a.wait_for_timeout(2200)
-                    depois = [snapshot(page) for page in paginas]
-                    for ini, fim in zip(antes, depois):
-                        assert fim['participantes'] == 2 and len(fim['pares']) == 1, fim
-                        par = fim['pares'][0]
-                        assert 'audio/opus' in par['codecs'] and 'connected' in par['dtls'], par
-                        for tipo in ['inbound-rtp', 'outbound-rtp']:
-                            inicio = sum(s['bytes'] for s in ini['pares'][0]['audio'] if s['tipo'] == tipo)
-                            final = sum(s['bytes'] for s in par['audio'] if s['tipo'] == tipo)
-                            assert final > inicio, (tipo, inicio, final)
-                    resultado['audio_bidirecional'] = depois
-                    print('PASSOU: dois visitantes, Opus, DTLS e RTP crescente nos dois sentidos.', flush=True)
-
-                    abrir_menu(a)
-                    a.locator('.voz-mudo').click()
-                    assert snapshot(a)['tracks'][0]['habilitada'] is False
-                    a.locator('.voz-mudo').click()
-                    assert snapshot(a)['tracks'][0]['habilitada'] is True
-                    print('PASSOU: mudo e retomada do microfone.', flush=True)
-
-                    # Guarda a track original para provar stop(), não só mudança de rótulo.
-                    abrir_menu(b)
-                    b.locator('.voz-sair').click()
-                    b.wait_for_function("window.__vozSvelte.estado().estado === 'inativo'")
-                    a.wait_for_function("window.__vozSvelte.estado().participantes === 1", timeout=15000)
-                    assert not snapshot(b)['tracks'] and b.locator('audio[data-voz-remota]').count() == 0
-                    assert b.evaluate("window.__tracksCapturadas.every(t => t.readyState === 'ended')")
-                    assert a.locator('audio[data-voz-remota]').count() == 0
-                    print('PASSOU: saída remove conexão e elementos de áudio.', flush=True)
-
-                    b.locator('.voz-entrar').click()
+                        page.locator('.chamada .iniciar').click()
                     for page in paginas:
-                        page.wait_for_function("window.__vozSvelte.estado().estado === 'ativo'", timeout=20000)
-                        page.wait_for_function("document.querySelectorAll('audio[data-voz-remota]').length === 1")
-                    print('PASSOU: reentrada sem duplicar players.', flush=True)
+                        page.wait_for_function(
+                            'document.querySelector(".chamada .estado")?.textContent.includes("Chamada ativa")',
+                            timeout=20000,
+                        )
+                        page.wait_for_function(
+                            'document.querySelectorAll("audio[data-voz-remota]").length === 2',
+                            timeout=20000,
+                        )
 
-                    # Sinalizador fora do ar: chamada estabelecida pode continuar P2P.
-                    sinal.terminate(); sinal.wait(timeout=5)
-                    a.wait_for_timeout(1000)
-                    assert snapshot(a)['estado'] == 'ativo'
-                    for page in paginas:
-                        abrir_menu(page); page.locator('.voz-sair').click()
-                    b.locator('.voz-entrar').click()
-                    b.wait_for_function("window.__vozSvelte.estado().estado === 'erro'", timeout=15000)
-                    assert not snapshot(b)['tracks']
-                    print('PASSOU: falha de sinalização informa erro e libera microfone.', flush=True)
-
-                    negado = browser.new_context()
-                    page = negado.new_page()
-                    # Negação determinística pelo browser, sem prompt pendente headless.
-                    cdp = negado.new_cdp_session(page)
-                    cdp.send('Browser.setPermission', {'permission': {'name': 'audioCapture'},
-                        'setting': 'denied', 'origin': origem})
-                    page.goto(origem); abrir_menu(page); page.locator('.voz-entrar').click()
-                    page.wait_for_function("window.__vozSvelte.estado().estado === 'erro'")
-                    assert 'negada' in page.locator('.voz-popover [role=alert]').inner_text()
-                    assert not snapshot(page)['tracks']
-                    negado.close()
+                    antes = [bytes_audio(page) for page in paginas]
+                    time.sleep(2.5)
+                    depois = [bytes_audio(page) for page in paginas]
+                    for inicial, final in zip(antes, depois):
+                        assert final['entrada'] > inicial['entrada'], (inicial, final)
+                        assert final['saida'] > inicial['saida'], (inicial, final)
+                    configuracoes_audio = [page.evaluate('''() => window.__rtcPeers
+                      .map((peer, index) => ({
+                        audio: peer.getSenders().some((sender) => sender.track?.kind === 'audio'),
+                        config: window.__rtcConfigs[index],
+                      }))
+                      .filter(({ audio }) => audio)
+                      .map(({ config }) => config)
+                    ''') for page in paginas]
+                    assert all(not config.get('iceServers') for configs in configuracoes_audio
+                               for config in configs), configuracoes_audio
                     assert not erros, erros
-                    print('PASSOU: microfone negado; nenhum erro de página.', flush=True)
-                    resultado['cenarios'] = ['audio', 'mudo', 'saida', 'reentrada', 'sinalizador_indisponivel', 'microfone_negado']
+                    print('PASSOU: três participantes trocaram áudio nos dois sentidos sem STUN/TURN.', flush=True)
+
+                    anfitria.locator('.chamada .controle:not(.sair)').click()
+                    anfitria.wait_for_function('window.__tracksCapturadas.some((track) => !track.enabled)')
+                    anfitria.locator('.chamada .controle:not(.sair)').click()
+                    anfitria.wait_for_function('window.__tracksCapturadas.every((track) => track.enabled)')
+                    print('PASSOU: mute e retomada da faixa local.', flush=True)
+
+                    convidada.locator('.chamada .sair').click()
+                    convidada.wait_for_selector('.chamada .iniciar', timeout=10000)
+                    anfitria.wait_for_function('document.querySelectorAll("audio[data-voz-remota]").length === 1', timeout=15000)
+                    terceira.wait_for_function('document.querySelectorAll("audio[data-voz-remota]").length === 1', timeout=15000)
+                    assert convidada.evaluate('window.__tracksCapturadas.every((track) => track.readyState === "ended")')
+                    convidada.locator('.chamada .iniciar').click()
+                    for page in paginas:
+                        page.wait_for_function('document.querySelectorAll("audio[data-voz-remota]").length === 2', timeout=20000)
+                    assert convidada.locator('audio[data-voz-remota]').count() == 2
+                    print('PASSOU: saída encerrou o microfone; reentrada refez os dois pares.', flush=True)
+
+                    contexto_negado = browser.new_context()
+                    pagina_negada = contexto_negado.new_page()
+                    pagina_negada.add_init_script('''
+                      window.__tracksCapturadas = [];
+                      navigator.mediaDevices.getUserMedia = async () => {
+                        throw new DOMException('Permission denied', 'NotAllowedError');
+                      };
+                    ''')
+                    pagina_negada.goto(convite['link'])
+                    pagina_negada.wait_for_selector('.chamada .iniciar', timeout=20000)
+                    pagina_negada.locator('.chamada .iniciar').click()
+                    pagina_negada.wait_for_selector('.chamada .erro', timeout=10000)
+                    assert 'Permita o acesso ao microfone' in pagina_negada.locator('.chamada .erro').inner_text()
+                    assert not pagina_negada.evaluate('window.__tracksCapturadas.length')
+                    contexto_negado.close()
+                    print('PASSOU: permissão negada exibiu erro e não reteve tracks.', flush=True)
+
+                    sinalizador.terminate()
+                    sinalizador.wait(timeout=5)
+                    convidada.wait_for_selector('.chamada .erro', timeout=15000)
+                    convidada.locator('.chamada .iniciar').click()
+                    convidada.wait_for_selector('.chamada .erro', timeout=15000)
+                    assert convidada.evaluate('window.__tracksCapturadas.every((track) => track.readyState === "ended")')
+                    assert not erros, erros
+                    print('PASSOU: falha do sinalizador encerrou a mídia e informou o problema.', flush=True)
                 finally:
                     browser.close()
         finally:
-            servidor.shutdown(); servidor.server_close()
-            if sinal.poll() is None:
-                sinal.terminate(); sinal.wait(timeout=5)
-    destino = Path(os.environ.get('VOZ_RESULTADO', '/tmp/svelte-voz-resultado.json'))
-    destino.write_text(json.dumps(resultado, indent=2, ensure_ascii=False))
-    print(f'Resultado: {destino}')
+            if servidor:
+                servidor.shutdown()
+                servidor.server_close()
+            if sinalizador and sinalizador.poll() is None:
+                sinalizador.terminate()
+                sinalizador.wait(timeout=5)
 
 
 if __name__ == '__main__':

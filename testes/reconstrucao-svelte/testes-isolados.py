@@ -28,7 +28,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 AQUI = Path(__file__).resolve().parent
 FRONTEND = AQUI.parents[1] / 'frontend'
 DIST = FRONTEND / 'dist'
-PORTA = 5210
+PORTA = None
 
 
 def build_producao():
@@ -47,8 +47,10 @@ class ServidorSilencioso(SimpleHTTPRequestHandler):
 
 
 def iniciar_servidor():
+    global PORTA
     os.chdir(DIST)
-    httpd = ThreadingHTTPServer(('127.0.0.1', PORTA), ServidorSilencioso)
+    httpd = ThreadingHTTPServer(('127.0.0.1', 0), ServidorSilencioso)
+    PORTA = httpd.server_address[1]
     t = threading.Thread(target=httpd.serve_forever, daemon=True)
     t.start()
     return httpd
