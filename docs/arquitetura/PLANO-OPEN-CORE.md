@@ -92,7 +92,7 @@ publicação).
 | **Os templates** (Artbook, TG ITA, TCC UNIP) e o catálogo | `frontend/src/perfis/documento.mts`, `pretextuais-*.mts`, `css/*.css` | §5.7: são o produto, e o catálogo é ponto de extensão |
 | Edição na folha, formatação, inspetor, paleta, listas | `frontend/src/{editar,formatar}.ts`, `src/ui/`, `frontend/svelte/` | idem |
 | Exportação `.tex`, `.bib`, `.zip` | `frontend/src/exportar.ts`, `bibliografia.ts` | idem |
-| Figuras: MathLive, nuwell-plot, campo vetorial | `frontend/src/math/`, `vendor/` | idem |
+| Figuras: MathLive, nuwell-plot, campo vetorial | `frontend/src/math/`, `frontend/vendor/` | idem |
 | Colaboração CRDT + sinalizador WebSocket | `backend/realtime/cola/sinalizador.mjs` | é P2P, custo zero |
 | Servidor local: projetos em disco, imagens, `/api/config`, `/api/exportar` | `backend/serve.py`, `backend/projeto_ndjson.py` | é a entrega principal gratuita |
 | Aplicativo web (shell Vite + Svelte) | `frontend/` | idem |
@@ -125,42 +125,36 @@ publicação).
 
 ### 4.1 Repo público `meutemplate/`
 
-A árvore de hoje (`frontend/`, `backend/`, `testes/`) é reorganizada em
-*workspaces* para que a fronteira seja uma **dependência declarada**, não um
-costume.
+> **Esta árvore é o ALVO, não a ordem de execução.** O que existe hoje é
+> `frontend/`, `backend/`, `scripts/`, `contracts/`,
+> `packages/{capacidades,enterprise-stub}`, `docs/`, `testes/`, `referencia/`.
+> `apps/` e o resto de `packages/` são desenho para o dia em que houver
+> consumidor — **não reorganize por reorganizar** (§10 e
+> [`FILA-DE-TRABALHO.md`](FILA-DE-TRABALHO.md)).
+
+A árvore de hoje já tem a fronteira como pasta própria (`contracts/` +
+`packages/`), sem precisar de *workspaces* — essa parte do desenho foi
+**descartada** (§10). O resto continua sendo proposta.
 
 ```
 meutemplate/                     # PÚBLICO — AGPL-3.0-or-later
-├── LICENSE                            # ⚠️ não existe hoje — passo zero
+├── LICENSE                            # ✅ AGPL-3.0-or-later
 ├── NOTICE
 ├── TRADEMARK.md                       # a marca não vai junto com o código
 ├── CONTRIBUTING.md
 ├── CLA.md                             # ver §7
 ├── README.md
-├── package.json                       # npm workspaces (raiz, hoje não existe)
+├── package.json                       # npm workspaces: DESCARTADO (§10)
 ├── contracts/                         # ⭐ a fronteira, versionada
 │   ├── README.md
 │   ├── capabilities.json              # NOMES de capacidade (nunca preços)
-│   ├── control-plane.v1.yaml          # OpenAPI do plano de controle
+│   ├── control-plane.v1.yaml          # OpenAPI: adiado até haver 3 endpoints (§10)
 │   ├── entitlements.v1.schema.json    # formato do token de capacidade
 │   └── testes/                        # testes de contrato (rodam nos dois repos)
-├── packages/
-│   ├── motor/                         # NÚCLEO PURO: blocos, inline, paginação,
-│   │                                  # projeto.ndjson. Sem DOM, sem rede.
-│   ├── templates/                     # ⭐ os templates, um pacote cada (§5.7)
-│   │   ├── artbook/                   #   perfil + css/artbook.css
-│   │   ├── tg-ita/                    #   perfil + orientacao-ita, pretextuais-ita*
-│   │   ├── tcc-unip/                  #   perfil + cursos-unip, pretextuais-unip*
-│   │   └── _academico/                #   base compartilhada (css/academico.css)
-│   ├── exportar/                      # .tex, .bib, .zip (puro)
-│   ├── citacoes/                      # ABNT 6023/10520, ano desambiguado
-│   ├── figuras/                       # ponte MathLive/Plotly/campo vetorial
-│   ├── colaboracao/                   # Yjs/CRDT + cliente do sinalizador
-│   ├── capacidades/                   # ⭐ TIPOS + provedores (aberto, genérico)
-│   ├── enterprise-stub/                    # ⭐ implementação VAZIA dos slots
-│   ├── editor/                        # edição na folha (DOM)
-│   ├── bancada/                       # shell Svelte: barra, paleta, inspetor, folha
-│   └── ui-kit/                        # tokens de tema
+├── packages/                          # SÓ o que existe e tem consumidor (§10)
+│   ├── capacidades/                   # ⭐ vocabulário de capacidade + provedores
+│   └── enterprise-stub/               # ⭐ pontos de extensão vazios da conta
+│                                      # motor/ e templates/: DESCARTADOS (§10)
 ├── apps/
 │   ├── web/                           # app Vite+Svelte (hoje frontend/svelte)
 │   │   └── vite.config.js             # resolve '@app/enterprise' → enterprise-stub
@@ -175,7 +169,7 @@ meutemplate/                     # PÚBLICO — AGPL-3.0-or-later
 │   └── adr/                           # decisões de arquitetura
 ├── testes/                            # E2E, check-*.py, retrato-app.py
 ├── scripts/abrir.sh
-└── vendor/                            # de terceiros, intacto
+└── (terceiros: `frontend/vendor/`, intactos)
 ```
 
 ### 4.2 Repo privado `meutemplate-enterprise/`
@@ -342,7 +336,11 @@ externo validado**, não como lista fixa:
 | `tcc-unip` | TCC UNIP | `css/academico.css` + `css/tcc-unip.css` | uma coluna |
 
 `criarCatalogoPerfis()` valida id (slug), CSS (sem `..`), duplicata e **versão** —
-ou seja, o contrato de um template já existe. O que falta é ele ser um **pacote**:
+ou seja, o contrato de um template já existe.
+
+> **Não implemente a árvore abaixo agora.** Ela foi descartada como trabalho na §10:
+> refatoração por pureza, sem consumidor, mexendo no caminho de boot. Fica como
+> desenho para o dia em que um template precisar ser distribuído como pacote.
 
 ```
 packages/templates/
@@ -627,167 +625,49 @@ Docker ainda: ela entra quando alguém de fora pedir, no fim da Fase 2.
 
 ---
 
-## 10. Roadmap por fases
+## 10. Roadmap: onde cada fase parou
 
-### Fase 0 — Higiene da fronteira (1–2 semanas, sem recurso novo)
+> **A ordem viva do trabalho é [`FILA-DE-TRABALHO.md`](FILA-DE-TRABALHO.md).**
+> Esta seção é o registro das fases — o que cada uma continha, o que já foi feito
+> e o que foi **descartado de propósito**, para ninguém "retomar" sem saber.
 
-É o **portão de publicação**: nada aqui é opcional, porque o repo fica público
-logo em seguida.
+| Fase | Estado | Na fila |
+|---|---|---|
+| **0 — Higiene da fronteira** (o portão de publicação) | ✅ executada, menos dois itens | T4 (auditoria do `vendor/`) e T5 (CLA, titular, branch) |
+| **1 — Contrato e primeira publicação** | ⏳ parcial — falta o `Autorizador` e publicar | T5 |
+| **2 — Plano de controle** (privado: contas, cobrança) | ⏳ **adiada de propósito** | T7 — só com usuário real |
+| **3 — Execução pesada** | ⏳ **puxada para antes da 2** | T6 (compilação em sandbox) |
+| **4 — Endurecimento** | ⏳ | depois de T5 |
 
-1. ✅ `LICENSE` (AGPL-3.0, texto canônico), `"license"` em `frontend/package.json`,
-   `NOTICE`, `TRADEMARK.md`, `CLA.md`, `CONTRIBUTING.md`. **Falta** o bot de
-   aceite do CLA e preencher o titular do copyright em `NOTICE` (está
-   `<TITULAR — PREENCHER>`).
-2. ✅ Os dois planos com preço **saíram** para `docs/privado/`, com
-   `docs/privado/README.md` explicando que o diretório **não faz parte do
-   repositório público** e é o que o split leva embora. A regra de publicação
-   está implementada (`verificar-fronteira.mjs --publicacao`) e **reprova hoje de
-   propósito**.
-3. ⏳ `npm workspaces` na raiz + `packages/motor` absorvendo o que já é puro.
-   **Os templates ficam de fora deste passo** (§5.7): separá-los é refatoração
-   mecânica, mas mexe em `perfis/`, `blocks/` e no CSS — não convém fazer isso
-   durante a migração TS/Svelte em andamento.
-4. ⏳ `packages/templates/` (§5.7) com `artbook`, `tg-ita`, `tcc-unip` e a base
-   `_academico`, quando a migração estabilizar — sem recurso novo, só mudança de
-   lugar.
-5. ✅ `packages/capacidades` (vocabulário + provedores, 8 testes contra o
-   contrato de verdade) e `packages/enterprise-stub` (os dois pontos de extensão
-   vazios), ligados pelo alias `@app/enterprise` no `vite.config.js`.
-   **A prova de que a costura funciona:** o build self-host compila os `.svelte`
-   do stub, que moram *fora* da raiz do Vite (`packages/`), sem nenhuma
-   configuração extra além do alias.
-6. ✅ **O login/checkout simulados foram apagados** — 8 arquivos removidos
-   (`ModalAuth`, `ModalConta`, `ModalCheckout`, `QrSimulado`, `ContaEditor`,
-   `authService`, `authStore`, `paymentService`), mais as constantes de
-   plano/preço e o token em `localStorage` que o `apiClient` injetava.
-   `App.svelte` caiu de 113 para 40 linhas: o caminho de boot ficou **menor**,
-   não maior — o risco veio de mexer nele, não de deixá-lo.
-   Provado no navegador: `testes/reconstrucao-svelte/testes-isolados.py` com
-   **8/8 cenários**, incluindo um cenário novo que verifica que o slot da conta
-   está vazio e que não existe na página nenhuma ocorrência de "assinar",
-   "checkout", "pix" ou "mensalidade" — e que edição, undo/redo, perfis e
-   multipaginação continuam funcionando. O cenário antigo (clique em "Assinar
-   Pro") saiu: aquele fluxo agora vive no repo privado.
-7. ✅ **Lint da fronteira** em `scripts/verificar-fronteira.mjs`, com as seis
-   regras: `fronteira`, `sem-cobranca`, `sem-segredo`, `sem-pii`,
-   `sem-preco-doc` e `publicacao` (esta só com `--publicacao`). Estado de hoje:
-   **as cinco regras passam**; `--publicacao` reprova só no material de terceiros
-   (item 9), que é uma decisão sua e não um defeito de código.
-   Fixtures negativas (um teste que prova que capacidade inventada é descartada)
-   usam o marcador `fronteira-ok` na linha — uma escotilha **visível no diff**,
-   em vez de ignorar arquivos de teste inteiros, que esconderia violações reais
-   neles.
-8. 🔴 **Auditoria de licenças — as dependências e, à mão, todo o `vendor/`.**
-   `vendor/mathlive`, `vendor/nuwell-plot`, `vendor/sortable`,
-   `frontend/vendor/cola` e `frontend/vendor/bergamot` foram copiados à mão, e o
-   GitLab documenta que a ferramenta automática (License Finder) **não vê código
-   vendorizado** (`PESQUISA-OPEN-CORE.md` §3). Com AGPL isto é pré-requisito do
-   push público, não item de polimento.
-9. 🟡 **Material de TERCEIROS versionado, que não é software** — bloqueio de
-   publicação por direito autoral e marca, não por licença de código. Boa parte
-   já foi resolvida por decisão sua: **`mockup-tcc/` foi removido** (os 5
-   documentos normativos do ITA, o manual ABNT/template/ficha da UNIP e a logo),
-   e o gate caiu de 12 para **3** itens:
+### Por que a Fase 3 vem antes da Fase 2
 
-   | O que | Onde | Situação |
-   |---|---|---|
-   | classe LaTeX de referência | `referencia/artbook.cls` | **único item que resta**; **necessária** ao `check-latex.py`; confirmar autoria/licença |
+A ordem original era a da *arquitetura*, não a do *negócio*. A compilação em
+sandbox é, ao mesmo tempo:
 
-   `node scripts/verificar-fronteira.mjs --publicacao` lista 1.
+- o **maior custo** e a comodidade que ninguém replica em casa;
+- o **paywall mais defensável** — e o motivo é **segurança**, não conveniência:
+  sem sandbox o usuário alcança o filesystem, a rede e as variáveis do container
+  durante a compilação (é o que o Overleaf documenta para manter o recurso só na
+  versão paga);
+- o **primeiro consumidor real de capacidade** — hoje `packages/capacidades` só é
+  usado pelo próprio teste, então metade da costura é scaffolding. O que está
+  ligado no app são os *slots* de conta (`@app/enterprise`).
 
-   **Resolvido por decisão do autor:** `mockup-tcc/` e `legado/` saíram do
-   repositório (o material foi para `testes/`, que é local e não versionado), e
-   depois saíram também a `testes/TemplateTCC_Unip_Noel.zip` e as **duas** cópias
-   da logo do ITA. A do `frontend/public/` era a mais séria — ia para o `dist/` e
-   era entregue a todo usuário.
+Cobrar exige ter algo que alguém queira comprar. E nenhuma das duas antes de
+haver usuário.
 
-   **O que a marca da capa exigiu:** removê-la não é apagar arquivo e pronto. O
-   `<img class="marca-ita">` da capa do TG ITA ficaria **quebrado**, e o
-   `testes/perfis/browser_flow.py` **afirmava que a marca carregava**
-   (`el.complete && el.naturalWidth > 0`). Então: o `<img>` saiu de
-   `pretextuais-ita-folhas.mts`, a regra CSS `.marca-ita` ficou **comentada e sem
-   uso** (guarda a posição e o tamanho medidos, para a marca própria do produto
-   entrar no mesmo lugar), e o teste passou a garantir o **contrário**: que
-   ninguém reintroduza marca institucional de terceiros na folha.
+### Itens descartados de propósito
 
-   **O que a remoção de `mockup-tcc/` custou:** os números de fidelidade do TG
-   ITA (vãos de título, entrelinha, geometria da Folha de Registro) foram
-   **medidos** naqueles PDFs e continuam registrados no código e nos testes, mas
-   deixaram de ser reproduzíveis a partir do repositório. Anotado no `README.md`
-   (perto da tabela de vãos do TG ITA) para que quem citar um número saiba que a
-   fonte não está mais aqui.
-
-   > **O gate passou a olhar o que está VERSIONADO, não o disco** — e foi essa
-   > mudança que revelou as duas cópias esquecidas da logo (uma delas servida),
-   > quando a varredura de disco só via `mockup-tcc/`. A pergunta certa é sempre
-   > "o que seria publicado".
-   >
-   > **Um `.zip` contornava o gate.** A varredura olhava só a extensão final e
-   > por isso não viu `testes/TemplateTCC_Unip_Noel.zip`, versionado com o
-   > wallpaper e o fluxograma institucionais dentro. Arquivos compactados
-   > (`.zip`, `.tar.gz`, `.tgz`, `.7z`, `.rar`) entraram na lista.
-   >
-   > **Conferido depois de cada remoção:** o build passa e os 8 cenários do E2E
-   > seguem verdes.
-10. ✅ **Prefixo de ambiente `MEUTEMPLATE_*`** com queda para `ARTBOOK_*`
-    (`ambiente()` em `backend/serve.py`), testado nos quatro casos (só novo, só
-    antigo, nenhum, ambos). Atualizados `AGENTS.md` e `DEPLOY-RAILWAY.md`.
-11. ✅ **Cabeçalho do `projeto.ndjson`**: escreve `meutemplate/ndjson/1` e **lê os
-    dois**. O literal estava em 6 arquivos (não em um): além de `projeto.mts`, o
-    `ia/extrair.mts`, o `ia/schema.mts`, o `ia/pasta-instrucoes.mts` (2 sítios),
-    o `ia/cli-python.mts` e o **`backend/projeto_ndjson.py`** — que é quem indexa
-    projetos no servidor. Ninguém importa o literal agora: todos importam a
-    lista de `projeto.mts`, e um teste novo **cruza as duas linguagens** para que
-    a divergência não possa mais ser silenciosa.
-12. ⏳ Acoplamento de protótipo (§9.1): `MEUTEMPLATE_ENTERPRISE_UI` / `MEUTEMPLATE_ENTERPRISE_URL`
-    no Vite + os `file:` no repo privado. Sem imagem Docker.
-
-*Critério de aceite:* `./scripts/abrir.sh` funciona, o editor está completo,
-não existe uma linha de cobrança no repo, e o repo privado consegue montar a
-`enterprise-ui` de fora com HMR nos dois lados.
-
-### Fase 1 — Contrato e primeira publicação (1–2 semanas)
-
-1. `contracts/control-plane.v1.yaml`, `capabilities.json`, `entitlements.v1`.
-2. `Autorizador` (porta) + `AutorizadorLocal`; `/api/config` publica as
-   capacidades ativas.
-3. `enterprise-stub` de verdade (degrada com elegância) + testes de contrato.
-4. Documento público `ABERTO-VS-NUVEM.md` (a divisão, sem números) e README
-   reescrito com os caminhos atuais.
-5. **O repositório passa a ser público**: tag `v0.1.0`. Sem imagem Docker —
-   publicar só o código e a tag do `contracts/`.
-
-*Critério de aceite:* qualquer pessoa clona, roda `./scripts/abrir.sh` e tem o
-editor completo, offline, sem conta e sem uma linha de nuvem; e o repo privado
-aponta para o irmão e preenche os slots sem tocar no aberto.
-
-### Fase 2 — Plano de controle (privado, 3–5 semanas)
-
-1. `control/identidade`: cadastro, login, sessão em cookie `HttpOnly`,
-   recuperação, hash de senha moderno, limite de tentativas.
-2. `control/organizacoes`: org, convite, papéis.
-3. `control/cobranca`: planos, Stripe Checkout, Pix, webhooks, faturas.
-4. `control/licencas`: emissão do entitlement Ed25519 + rotação de chave.
-5. `control/cotas`: medição e limite por capacidade.
-6. `enterprise-ui`: os slots preenchidos + console de administração.
-
-*Critério de aceite:* comprar libera a capacidade, cancelar revoga em ≤ 15 min
-(TTL do token), e o repo público não mudou uma linha.
-
-### Fase 3 — Execução pesada
-
-Ordem por valor/custo, aproveitando o `docs/privado/PLANO-MONETIZACAO.md`:
-
-1. **Compilação LaTeX em sandbox** — é a maior alavanca (o `.zip` já existe).
-2. **Nuvem**: armazenamento, histórico versionado, sincronização.
-3. **IA**: slides da defesa, resumo, transcrição diarizada.
-4. **Metadados**: ficha catalográfica, DOI/PubMed, jurisprudência.
-5. **Voz**: TURN e SFU.
-
-### Fase 4 — Endurecimento
-
-Rate limit por IP e por chave, antifraude, retenção e exclusão de conta (LGPD),
-backup e restauração, 2FA, runbooks, e `TRADEMARK`/CLA em vigor.
+- **`packages/motor` e `packages/templates/`** (eram os itens 3 e 4 da Fase 0):
+  refatoração por pureza, **sem consumidor**, que mexe em `perfis/`, `blocks/` e
+  no caminho de boot do editor — que já quebrou em silêncio duas vezes
+  (`AGENTS.md`). Custo: semanas. Ganho: estético. O desenho de como seria
+  continua em §5.7, para o dia em que houver consumidor de verdade (um template
+  distribuído como pacote, ou o motor reusado fora do editor).
+- **`contracts/control-plane.v1.yaml`** (era o item 1 da Fase 1): escrever OpenAPI
+  para rotas que não existem é especulação. O contrato que importa
+  (`capabilities.json` + o esquema do entitlement) existe. Escrever quando o plano
+  de controle tiver os **três primeiros endpoints**.
 
 ---
 

@@ -1,5 +1,6 @@
 import { COLUNA, TIPO_BLOCO } from '../../../constants.ts';
 import { gerarPaginasPretextuaisIta } from '../../../perfis/pretextuais-ita.mts';
+import { documentoTemConteudo } from '../../../paginar/capitulos.ts';
 import { esc } from '../comum.ts';
 import type { DefinicaoBloco } from '../comum.ts';
 import { defaultsDoTipo } from '../../catalogo.mts';
@@ -25,7 +26,7 @@ export const pretextuaisIta: DefinicaoBloco = {
       blocks: ctx.documento?.blocks || [],
       dados: b.dados,
       numeros: ctx.numeros,
-      temReferencias: !!ctx.refsCitadas?.length || ctx.documento?.estilo?.id === 'tg-ita',
+      temReferencias: !!ctx.refsCitadas?.length || (ctx.documento?.estilo?.id === 'tg-ita' && documentoTemConteudo(ctx.documento)),
     }).map(({ paginaEspecial }) => ({
       tipo: TIPO_BLOCO.PRETEXTUAIS_ITA,
       id: b.id,

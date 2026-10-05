@@ -1,5 +1,6 @@
 import { COLUNA, TIPO_BLOCO } from '../../../constants.ts';
 import { gerarPaginasPretextuaisUnip } from '../../../perfis/pretextuais-unip.mts';
+import { documentoTemConteudo } from '../../../paginar/capitulos.ts';
 import type { DefinicaoBloco } from '../comum.ts';
 import { defaultsDoTipo } from '../../catalogo.mts';
 
@@ -24,7 +25,7 @@ export const pretextuaisUnip: DefinicaoBloco = {
       blocks: ctx.documento?.blocks || [],
       dados: b.dados,
       numeros: ctx.numeros,
-      temReferencias: true,
+      temReferencias: !!ctx.refsCitadas?.length || (ctx.documento?.estilo?.id === 'tcc-unip' && documentoTemConteudo(ctx.documento)),
     }).map(({ paginaEspecial }) => ({
       tipo: TIPO_BLOCO.PRETEXTUAIS_UNIP,
       id: b.id,

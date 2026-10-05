@@ -25,6 +25,10 @@ Arquivos que um agente edita fora do IDE podem ser sobrescritos por buffers anti
 
 ## Fronteira aberto × nuvem (open core)
 
+- **Antes de começar a trabalhar:** a ordem do que fazer está em
+  `docs/arquitetura/FILA-DE-TRABALHO.md` (o quê, onde, como provar, e onde tem
+  armadilha). O `PLANO-OPEN-CORE.md` é a arquitetura e o *porquê*.
+
 - Este repositório é o **lado aberto**. Contas, cobrança, cotas e execução de servidor moram no repo privado `meutemplate-enterprise` — o desenho está em `docs/arquitetura/PLANO-OPEN-CORE.md`.
 - **Nunca** coloque aqui: tabela/rota/tela de usuário, sessão ou pagamento; nome de plano, preço ou gateway; ou decisão de permissão no cliente (`if (plano === 'pro')`). O código pergunta **capacidade** (`cloud.compilar`), e os nomes canônicos estão em `contracts/capabilities.json`.
 - Verificação: `node scripts/verificar-fronteira.mjs`.

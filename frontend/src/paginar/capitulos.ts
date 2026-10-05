@@ -15,6 +15,24 @@ import { gerarPaginasPosTextuaisIta, paginaFolhaRegistroIta } from '../perfis/pr
 import { gerarPaginasPosTextuaisUnip } from '../perfis/pretextuais-unip.mts';
 import { fatiaDePalavras } from './fatias.ts';
 
+function blocoTemConteudo(b: any): boolean {
+  if (!b || !b.dados) return false;
+  if (b.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA || b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP) return false;
+  return Object.entries(b.dados).some(([k, v]) => {
+    if (k === '_posTextual') return false;
+    if (v == null || v === '' || (Array.isArray(v) && !v.length)) return false;
+    if (typeof v === 'object') {
+      if (v instanceof Date) return true;
+      if (Object.keys(v).length === 0) return false;
+    }
+    return true;
+  });
+}
+
+export function documentoTemConteudo(doc: any): boolean {
+  return (doc.blocks || []).some(blocoTemConteudo);
+}
+
 /**
  * Blocos -> capítulos, cada um com os dois maços de fatias (coluna de notas e
  * coluna de texto). A página de Referências entra como um capítulo a mais.
@@ -68,7 +86,8 @@ export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas
 
   // --- página de Referências (como o \referencias{referencias} do .cls) -----
   const tgIta = doc.estilo?.id === 'tg-ita';
-  if (refsCitadas.length || tgIta || tccUnip) {
+  const mostrarReferencias = refsCitadas.length || ((tgIta || tccUnip) && documentoTemConteudo(doc));
+  if (mostrarReferencias) {
     const ctxRef = { origem: null, literal: false, citacoes, rotulos };
     const fatias = refsCitadas.map((r: any) => {
       const { pedacos } = analisar(entradaABNT(r), contadorNotas, { prox: 0 });
