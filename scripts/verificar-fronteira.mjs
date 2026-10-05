@@ -22,11 +22,10 @@ const RAIZ = fileURLToPath(new URL('..', import.meta.url));
 
 /** Diretórios que não são código nosso ou não são versionados. */
 const IGNORADOS = new Set([
-  '.git', 'node_modules', 'dist', '.vite', 'testes', 'legado', 'output',
+  '.git', 'node_modules', 'dist', '.vite', 'testes', 'output',
   'imagens', 'projetos', 'docs/privado', 'vendor',
-  // Material de terceiros e mockups de documento (não é código do produto).
-  // Não é ignorado por não importar: é flagrado pelo gate de publicação.
-  'mockup-tcc',
+  // `legado/` e `mockup-tcc/` saíram da raiz (o material foi para `testes/`,
+  // que é local e não versionado) — não precisam mais constar aqui.
 ]);
 
 const EXTENSOES_CODIGO = new Set([
@@ -212,7 +211,13 @@ if (publicacao) {
 
   // Documentos normativos e marcas de terceiros: o editor implementa o formato,
   // mas não pode redistribuir o documento nem a logo.
-  const TERCEIROS = /\.(pdf|docx?|pptx?)$|logo.*\.(png|jpe?g|svg)$/i;
+  //
+  // ARQUIVOS COMPACTADOS entram na lista de propósito: um `.zip` do template da
+  // faculdade passa batido por uma varredura que só olha a extensão final, e foi
+  // exatamente o que aconteceu — `testes/TemplateTCC_Unip_Noel.zip` ficou
+  // versionado com o wallpaper e o fluxograma institucionais dentro, sem que o
+  // gate reclamasse. Quem esconde o arquivo num arquivo contorna o gate.
+  const TERCEIROS = /\.(pdf|docx?|pptx?|xlsx?|zip|tar\.gz|tgz|7z|rar)$|logo.*\.(png|jpe?g|svg)$/i;
   for (const arquivo of versionados) {
     if (TERCEIROS.test(arquivo)) {
       anotar(arquivo, 0, 'material de terceiros versionado: confirmar licença ou remover antes de publicar');
