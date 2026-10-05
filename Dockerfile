@@ -3,15 +3,21 @@ WORKDIR /app/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 COPY frontend/ ./
+# O alias `@app/enterprise` do vite.config.js resolve para `../packages/...` —
+# o stub dos pontos de extensão da conta. O contexto do frontend não traz essa
+# pasta, então sem esta linha o build MORRE com "Could not resolve", depois de
+# já ter gastado o `npm ci`. O `.dockerignore` não exclui `packages/`.
+COPY packages/ /app/packages/
 ARG VITE_USE_MOCK_BACKEND=false
 ENV VITE_USE_MOCK_BACKEND=${VITE_USE_MOCK_BACKEND}
 RUN npm run build
 
 FROM python:3.12-slim
 WORKDIR /app/web
+# Prefixo novo (MEUTEMPLATE_*); o backend também aceita ARTBOOK_* na transição.
 ENV HOST=0.0.0.0 \
-    ARTBOOK_FRONTEND_DIR=/app/web/frontend/dist \
-    ARTBOOK_DATA_DIR=/data
+    MEUTEMPLATE_FRONTEND_DIR=/app/web/frontend/dist \
+    MEUTEMPLATE_DATA_DIR=/data
 COPY backend/ ./backend/
 COPY referencia/ ./referencia/
 COPY frontend/ ./frontend/
