@@ -152,7 +152,7 @@
           </svg>
         </button>
       </div>
-      <header class="mobile-sheet-heading"><h4 id="mobile-titulo-esq">Estrutura</h4></header>
+      <header class="mobile-sheet-heading"><h4 id="mobile-titulo-esq">Inserir bloco</h4></header>
       <h2>Adicionar bloco</h2>
       <!-- Preenchido pelo app.js em grupos de categoria (ver paletaPorCategoria) -->
       <div id="paleta"></div>
@@ -185,11 +185,6 @@
                 title="Abrir o painel de estrutura e inserção">›</button>
         <div class="rotulo-vertical">Estrutura · Inserir</div>
       </div>
-      <div id="mobile-acoes-estrutura" class="mobile-sheet-actions">
-        <button type="button" data-mobile-acao="inserir">＋ Inserir</button>
-        <button type="button" data-mobile-acao="dup">⧉ Duplicar</button>
-        <button type="button" data-mobile-acao="del">× Excluir</button>
-      </div>
     </aside>
 
     <section class="area">
@@ -202,7 +197,6 @@
         <button id="mobile-pagina-anterior" type="button">‹ página anterior</button>
         <strong id="mobile-pagina-posicao">1 de 1</strong>
         <button id="mobile-pagina-proxima" type="button">próxima página ›</button>
-        <span class="mobile-page-dots" aria-hidden="true"><i></i><i></i><i></i></span>
       </nav>
     </section>
 
@@ -233,7 +227,8 @@
       <header class="mobile-sheet-heading"><h4 id="mobile-titulo-dir">Editar bloco</h4></header>
       <div id="inspetor"></div>
       <div id="mobile-acoes-editar" class="mobile-sheet-actions">
-        <button type="button" data-mobile-acao="fechar">Cancelar</button>
+        <button type="button" data-mobile-acao="dup">⧉ Duplicar</button>
+        <button type="button" data-mobile-acao="del">× Excluir</button>
         <button type="button" class="primary" data-mobile-acao="fechar">Concluir</button>
       </div>
     </aside>
@@ -241,7 +236,6 @@
 
   <nav id="mobile-editor-nav" class="mobile-editor-nav" aria-label="Navegação do editor" hidden>
     <button type="button" data-mobile-mode="page" aria-pressed="true"><span aria-hidden="true">▤</span><span>Página</span></button>
-    <button type="button" data-mobile-mode="structure" aria-pressed="false"><span aria-hidden="true">☷</span><span>Estrutura</span></button>
     <button type="button" data-mobile-mode="edit" aria-pressed="false"><span aria-hidden="true">✎</span><span>Editar</span></button>
   </nav>
   <button id="mobile-editor-insert" class="mobile-editor-insert" type="button" aria-label="Inserir bloco">+</button>

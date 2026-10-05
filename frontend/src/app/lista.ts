@@ -23,6 +23,8 @@ import { normalizarAutores, adicionarAutor, removerAutor } from '../perfis/prete
 import { noModoColaborativo } from '../cola/modo.ts';
 import { registrarDiagnostico } from '../diagnostico.mts';
 import { criarListasDeBlocos } from '../ui/listas.ts';
+import { moverBlocoPara } from '../ui/mover-bloco.mts';
+import { blocks } from '../blocks/registry.ts';
 import { diagnosticarInsercao } from './diagnostico.ts';
 import { celulaPranchaDe, definirCelulaPrancha, destacarNaFolha, marcarCelulasPrancha, marcarSelecao, rolarAtePagina } from './selecao.ts';
 import { referenciasCitadas } from '../exportar.ts';
@@ -318,6 +320,28 @@ elPaginas.addEventListener('click', (e) => {
   deps.renderizar({ inspetor: true });
 });
 
+
+// Celular: o bloco segurado e solto em outro ponto da folha (o gesto mora no
+// ui/mobile-editor.mts, que não encosta no estado). UM passo do desfazer, como
+// o arrasto da lista; o bloco movido fica selecionado.
+elPaginas.addEventListener('artbook:mover-bloco', (e) => {
+  const { id, alvo, depois } = (e as CustomEvent<{ id: string; alvo: string; depois: boolean }>).detail;
+  if (noModoColaborativo() && !estado.salaColaborativa?.editavel) return;
+  if (!blocoDoFluxo(id) || !blocoDoFluxo(alvo)) return;
+  const novos = moverBlocoPara(st.doc.blocks, id, alvo, depois);
+  if (!novos) return;
+  st.aplicarBlocos(novos, { selecao: id });
+  definirCelulaPrancha(null);
+  deps.colaboracao.publicarEstruturaColaborativa();
+  deps.renderizar({ inspetor: true });
+});
+
+/** Só os blocos que correm no fluxo do livro trocam de lugar pela folha. */
+function blocoDoFluxo(id: string | undefined): boolean {
+  const bloco = st.blocoPorId(id);
+  if (!bloco || bloco.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA || bloco.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP) return false;
+  return !(blocks as Record<string, { foraDoFluxo?: boolean } | undefined>)[bloco.tipo]?.foraDoFluxo;
+}
 
 elPaginas.addEventListener('change', (e) => {
   const input = (e.target as Element).closest<HTMLInputElement>('[data-prancha-upload]');
