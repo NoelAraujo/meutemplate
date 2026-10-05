@@ -163,13 +163,13 @@ transporte.
 | `MEUTEMPLATE_SIGNALING_WS_URL` | env do web | a URL do sinalizador |
 | `MEUTEMPLATE_ICE_SERVERS` | env do web | JSON de STUN/TURN |
 
-> **⚠️ Os nomes dos serviços no painel do Railway ainda são `chimera-templates` e
-> `chimera-sinalizador`.** A tabela acima é o alvo. Enquanto o painel não for
-> renomeado, o deploy continua sendo `railway up -s chimera-templates` — o nome
-> do serviço é o que o CLI usa. O rename é **atômico**: painel + este documento +
-> `AGENTS.md`, num passo só (`docs/arquitetura/RENOMEACAO-MEUTEMPLATE.md` §4.5).
-> As variáveis de ambiente já aceitam os dois prefixos (`ambiente()` em
-> `backend/serve.py`), então essa parte pode ser feita sem parada.
+> **Renomeação feita** (projeto `meutemplate`, serviços `meutemplate` e
+> `meutemplate-sinalizador`). **Os domínios NÃO mudaram**: o rename não recria o
+> `*.up.railway.app`, então o web e o sinalizador continuam em
+> `chimera-templates-production.up.railway.app` e
+> `chimera-sinalizador-production.up.railway.app`. Se um dia quiserem o domínio
+> com o nome novo, é preciso **gerar** outro domínio no serviço e atualizar a URL
+> de sinalização — não acontece sozinho.
 
 **Regras que não podem ser quebradas:**
 

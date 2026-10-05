@@ -15,9 +15,10 @@ Arquivos que um agente edita fora do IDE podem ser sobrescritos por buffers anti
 
 ## Railway
 
-- Dois serviços: `chimera-templates` (web/API) e `chimera-sinalizador` (WebSocket). O repo está **linkado ao sinalizador** — para subir o web, usar `railway up -s chimera-templates`.
-  - **Renomeação pendente:** os serviços vão virar `meutemplate` e `meutemplate-sinalizador`. O rename é atômico com o painel (nome no Railway + esta nota + `docs/arquitetura/COLABORACAO-FLUXO-E-PENDENCIAS.md`); não renomeie só um dos dois lados — ver `docs/arquitetura/RENOMEACAO-MEUTEMPLATE.md` §4.5.
-- **Prefixo das variáveis: `MEUTEMPLATE_*`.** O código lê `MEUTEMPLATE_<X>` com queda para o antigo `ARTBOOK_<X>` (`ambiente()` em `backend/serve.py`), então o painel do Railway pode ser atualizado depois do deploy sem derrubar o volume nem a sinalização. As variáveis antigas: `ARTBOOK_DATA_DIR`, `ARTBOOK_SIGNALING_WS_URL`, `ARTBOOK_ICE_SERVERS`, `ARTBOOK_FRONTEND_DIR`. **Variáveis novas nascem já com o prefixo novo** (`MEUTEMPLATE_ENTERPRISE_URL`, `MEUTEMPLATE_ENTERPRISE_UI`).
+- Dois serviços no Railway: **`meutemplate`** (web/API) e **`meutemplate-sinalizador`** (WebSocket) — renomeados; o projeto se chama `meutemplate`. O repo está **linkado ao sinalizador** — para subir o web, usar `railway up -s meutemplate`.
+  - **Os domínios continuam os antigos** (`chimera-templates-production.up.railway.app` e `chimera-sinalizador-production.up.railway.app`): o rename de serviço NÃO recria o domínio gerado. A URL de sinalização do web aponta para o domínio antigo de propósito, e ele continua ativo.
+  - O link do CLI é **chaveado pelo caminho absoluto** da pasta: depois de mover o repo, rode `railway link` de novo, ou os comandos que dependem do link (`volume`, `domain`, `deployment`) reclamam de "no service linked".
+- **Prefixo das variáveis: `MEUTEMPLATE_*`.** O código lê `MEUTEMPLATE_<X>` com queda para o antigo `ARTBOOK_<X>` (`ambiente()` em `backend/serve.py`), então a troca no painel pode ser feita depois do deploy sem derrubar dados nem sinalização. As antigas: `ARTBOOK_DATA_DIR`, `ARTBOOK_SIGNALING_WS_URL`, `ARTBOOK_ICE_SERVERS`, `ARTBOOK_FRONTEND_DIR`. No serviço web as duas grafias coexistem hoje (`MEUTEMPLATE_*` e `ARTBOOK_*` com o mesmo valor) — remover as antigas quando o deploy novo estiver confirmado.
 - Sinalização exige domínio público no sinalizador + `MEUTEMPLATE_SIGNALING_WS_URL` no serviço web (frontend lê via `/api/config` em runtime, sem rebuild).
 - `MEUTEMPLATE_ICE_SERVERS` (JSON) configura STUN/TURN para WebRTC fora de LAN — ver `DEPLOY-RAILWAY.md`. `iceServers: []` só funciona em loopback/LAN.
 - Não fazer `railway up` com árvore em estado inconsistente (migrações em andamento de outro agente): o upload é do working tree inteiro.
