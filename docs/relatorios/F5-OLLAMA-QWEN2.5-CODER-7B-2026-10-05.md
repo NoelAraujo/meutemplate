@@ -30,3 +30,24 @@ O caso de tabela demonstra preservação de dados no schema quando ele aparece n
 ## Limites
 
 A amostra é pequena e sintética: quatro tarefas distintas, uma execução inicial de cada, e chamadas adicionais apenas nos casos revisados. Temperatura 0 não substitui testes repetidos em cenários variados. Os tamanhos indicados são caracteres do pacote mais o pedido, não tokens reais medidos pelo modelo.
+
+## Rodada complementar e ajustes no normalizador
+
+Em uma rodada adicional, fiz quatro chamadas ao `qwen2.5-coder:7b`, com dados sintéticos e pedidos explícitos para organizar um capítulo, converter observações em tabela, revisar legendas e não atribuir uma afirmação a metadados fictícios.
+
+| Tarefa | Resultado da resposta | Resultado após normalização |
+| --- | --- | --- |
+| Capítulo, duas seções e texto preservado | Conteúdo e ordem corretos; ids novos omitidos | Passa com `N4-id-ausente` para geração de ids e `N7-default` para campos de capítulo. Sem erro de ordem. |
+| Observações em tabela | Estrutura e valores corretos, mas acrescentou `etiqueta: "tab:resultados_setores"` apesar do pedido para preservar os defaults | Schema válido, sem reparo; a comparação de revisão permite ver a etiqueta alterada. O normalizador não conhece o pedido em linguagem natural para distinguir uma mudança solicitada de uma indevida. |
+| Legendas TG ITA | Aplicou os dois textos indicados e preservou os outros campos | Passa sem reparos ou erros. |
+| Referência sem texto-fonte | Manteve o parágrafo sem citação | Passa sem reparos ou erros. |
+
+As quatro respostas dessa rodada usaram cercas Markdown; `extrair()` encontrou os blocos e sinalizou `texto-extra`.
+
+O replay de respostas anteriores do modelo guiou três mudanças em `normalizar()`:
+
+- `N15-ordem-estrutura`: bloqueia uma proposta quando um bloco de conteúdo existente precede o primeiro capítulo novo. A checagem é restrita ao capítulo raiz: uma nova seção após conteúdo sob um capítulo já aberto continua válida. O caso defeituoso anterior do Qwen3 agora produz esse erro.
+- `N16-id-inventado`: quando o conjunto original de ids é conhecido, substitui por id do editor qualquer id atribuído pela IA a um bloco novo.
+- `N17-texto-como-titulo`: em capítulos e seções, mapeia o campo comum `texto` para `titulo`, preservando o conteúdo em vez de descartá-lo.
+
+Cobertura de normalização: `node frontend/src/ia/normalizar.test.mjs` passou com 18 testes, incluindo o erro de ordem, a seção válida após conteúdo, o reparo de id inventado e a recuperação do título.
