@@ -550,15 +550,15 @@ extra.
 
 Enquanto o produto está sendo feito, compilar imagem a cada mudança é atrito
 puro. O acoplamento é por **caminho no disco**, com os dois repos lado a lado
-dentro de uma pasta única (`~/Documents/meutemplate/`):
+dentro de uma pasta única (`~/Documents/meutemplate.com.br/`):
 
 ```
-meutemplate/                    # a pasta única (não é repo)
-├── app/                        # público — frontend, backend, scripts
-└── enterprise/                 # privado — control, workers, enterprise-ui
+meutemplate.com.br/              # a pasta única (não é repo)
+├── meutemplate/                 # público — frontend, backend, scripts
+└── enterprise/                  # privado — control, workers, enterprise-ui
 ```
 
-> **Por que não aninhar `enterprise/` dentro de `app/`**, ignorando no
+> **Por que não aninhar `enterprise/` dentro de `meutemplate/`**, ignorando no
 > `.gitignore`: `git clean -xdf` apaga arquivos ignorados e levaria junto o
 > `enterprise/.git` inteiro. Com os dois lado a lado, nada que se rode dentro de
 > `app/` alcança `enterprise/`.

@@ -157,11 +157,19 @@ transporte.
 
 | Peça | Onde | Papel |
 | --- | --- | --- |
-| `chimera-templates` | Railway | o web (builda o Vite no deploy) |
-| `chimera-sinalizador` | Railway | o WebSocket de sinalização |
+| `meutemplate` | Railway | o web (builda o Vite no deploy) |
+| `meutemplate-sinalizador` | Railway | o WebSocket de sinalização |
 | `/api/config` | o web | serve `sinalizadorWsUrl` e `iceServers` em runtime, **sem rebuild** |
-| `ARTBOOK_SIGNALING_WS_URL` | env do web | a URL do sinalizador |
-| `ARTBOOK_ICE_SERVERS` | env do web | JSON de STUN/TURN |
+| `MEUTEMPLATE_SIGNALING_WS_URL` | env do web | a URL do sinalizador |
+| `MEUTEMPLATE_ICE_SERVERS` | env do web | JSON de STUN/TURN |
+
+> **⚠️ Os nomes dos serviços no painel do Railway ainda são `chimera-templates` e
+> `chimera-sinalizador`.** A tabela acima é o alvo. Enquanto o painel não for
+> renomeado, o deploy continua sendo `railway up -s chimera-templates` — o nome
+> do serviço é o que o CLI usa. O rename é **atômico**: painel + este documento +
+> `AGENTS.md`, num passo só (`docs/arquitetura/RENOMEACAO-MEUTEMPLATE.md` §4.5).
+> As variáveis de ambiente já aceitam os dois prefixos (`ambiente()` em
+> `backend/serve.py`), então essa parte pode ser feita sem parada.
 
 **Regras que não podem ser quebradas:**
 
@@ -170,8 +178,9 @@ transporte.
    sala e as credenciais ICE. `entrarNaSala` **lança** nesse caso.
 2. **`iceServers` explícito.** O default do `simple-peer` aponta para
    `stun.l.google.com` e Twilio; passamos a lista de fora.
-3. **Deploy é `railway up -s chimera-templates`** (o repo está linkado ao
-   sinalizador, não ao web).
+3. **Deploy é `railway up -s <nome do serviço web>`** (o repo está linkado ao
+   sinalizador, não ao web): `chimera-templates` hoje, `meutemplate` depois do
+   rename no painel.
 
 ---
 
