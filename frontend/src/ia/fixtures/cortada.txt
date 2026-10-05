@@ -1,0 +1,2 @@
+{"id":"b00000001","tipo":"paragrafo","dados":{"texto":"Bloco completo."}}
+{"id":"b00000002","tipo":"paragrafo","dados":{"texto":"resposta cortada

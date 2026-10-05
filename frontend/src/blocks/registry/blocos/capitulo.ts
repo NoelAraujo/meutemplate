@@ -3,6 +3,7 @@ import { paraLaTeX } from '../../../inline.ts';
 import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
 import { attr, comMarcas, editavel, esc } from '../comum.ts';
 import type { DefinicaoBloco } from '../comum.ts';
+import { defaultsDoTipo } from '../../catalogo.mts';
 
 // --- \chapterhead (l.914-918) — fora do fluxo, abre página ---------------
 export const capitulo: DefinicaoBloco = {
@@ -14,7 +15,7 @@ export const capitulo: DefinicaoBloco = {
       dica: 'vazio = número escrito no capítulo; sem número, a ordem do livro (1, 2, …)' },
     { key: 'titulo',  label: 'Título',  tipo: TIPO_CAMPO.TEXTO, inline: true },
   ],
-  defaults: { numero: '', prefixo: '', titulo: 'Novo capítulo' },
+  defaults: defaultsDoTipo(TIPO_BLOCO.CAPITULO),
   colunaPadrao: COLUNA.TEXTO,
   espacos: { antes: 0, depois: 0 },
   fatias: (b, ctx) => [{

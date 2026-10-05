@@ -1,0 +1,3 @@
+{"tipo":"paragrafo","dados":{"texto":"Sem id."}}
+{"id":"repetido","tipo":"paragrafo","dados":{"texto":"Primeiro."}}
+{"id":"repetido","tipo":"paragrafo","dados":{"texto":"Segundo."}}

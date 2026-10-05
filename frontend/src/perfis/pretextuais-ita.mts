@@ -5,6 +5,7 @@ import { dividirListaIta } from './pretextuais-ita-listas.mts';
 import { tituloDaFiguraComposta } from './figura-composta-ita.mts';
 import { registrarDiagnostico } from '../diagnostico.mts';
 import { htmlMatematica } from '../matematica.ts';
+import { defaultsDoTipo } from '../blocks/catalogo.mts';
 
 /** Dados do bloco pré-textual ITA, como o inspetor os entrega. */
 export type DadosIta = Record<string, unknown>;
@@ -420,24 +421,7 @@ export function atualizarPaginasReferenciadas(paginas: PaginaIta[], { numeroImpr
   return porBloco;
 }
 
-export const defaultsPretextuaisIta = {
-  autores: [''], titulo: '', curso: '', ano: String(new Date().getFullYear()), orientador: '', coorientador: '',
-  orientadorGenero: 'masculino', orientadorTitulacao: '',
-  coorientadorGenero: 'masculino', coorientadorTitulacao: '',
-  temCoorientador: false,
-  temDedicatoria: true,
-  temAgradecimentos: true,
-  temEpigrafe: true,
-  dataAprovacao: '',
-  dedicatoria: '', agradecimentos: '', epigrafe: '', autorEpigrafe: '', resumo: '',
-  palavrasChave: '', abstract: '', keywords: '', siglas: '', simbolos: '',
-  larguraColunaSimbolosMm: 12.5, tamanhoFonteSiglasPt: 12,
-  temApendices: false, tituloApendices: '', apendices: '',
-  temAnexos: false, tituloAnexos: '', anexos: '',
-  temGlossario: false, tituloGlossario: '', glossario: '',
-  // A Folha de Registro é obrigatória na versão final do TG: nasce ligada.
-  temFolhaRegistro: true, paginasRegistro: '', registroNacional: '', registroSigilo: '',
-};
+export const defaultsPretextuaisIta = defaultsDoTipo('pretextuais-ita');
 
 export const CURSOS_ITA = Object.freeze([
   'Curso de Engenharia Aeronáutica',

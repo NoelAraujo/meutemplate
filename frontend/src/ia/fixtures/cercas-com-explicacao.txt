@@ -1,0 +1,5 @@
+Claro! Aqui está o trecho revisado:
+```json
+{"id":"b00000001","tipo":"paragrafo","dados":{"texto":"Texto de exemplo."}}
+```
+Observações: trecho sintético.

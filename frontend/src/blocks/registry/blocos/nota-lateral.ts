@@ -3,6 +3,7 @@ import { analisar, html, paragrafos, textoSimples, paraLaTeX } from '../../../in
 import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
 import { attr, editavel, esc, meio } from '../comum.ts';
 import type { DefinicaoBloco } from '../comum.ts';
+import { defaultsDoTipo } from '../../catalogo.mts';
 
 // --- \begin{sideblock} (l.337-350) — aceita as duas colunas ------------
 export const notaLateral: DefinicaoBloco = {
@@ -12,7 +13,7 @@ export const notaLateral: DefinicaoBloco = {
     { key: 'titulo', label: 'Título (opcional)', tipo: TIPO_CAMPO.TEXTO, inline: true },
     { key: 'corpo', label: 'Conteúdo', tipo: TIPO_CAMPO.AREA, inline: true },
   ],
-  defaults: { titulo: 'Observação', corpo: 'Conteúdo da nota lateral.' },
+  defaults: defaultsDoTipo(TIPO_BLOCO.NOTA_LATERAL),
   colunaPadrao: COLUNA.NOTA,
   trocaColuna: true,
   // MEDIDO: nota->nota = 23,7pt de linha de base (8,74 da entrelinha + 15);

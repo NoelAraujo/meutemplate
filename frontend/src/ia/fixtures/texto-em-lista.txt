@@ -1,0 +1,1 @@
+{"id":"b00000001","tipo":"paragrafo","dados":{"texto":["Primeira parte.","Segunda parte."]}}

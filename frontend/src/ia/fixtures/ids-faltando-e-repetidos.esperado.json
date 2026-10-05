@@ -1,0 +1,14 @@
+{
+  "extracao": [],
+  "tipos": [
+    "paragrafo",
+    "paragrafo",
+    "paragrafo"
+  ],
+  "reparos": [
+    "N4-id-ausente",
+    "N5-id-duplicado"
+  ],
+  "erros": [],
+  "avisos": []
+}

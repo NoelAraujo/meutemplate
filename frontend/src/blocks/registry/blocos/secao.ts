@@ -3,6 +3,7 @@ import { paraLaTeX } from '../../../inline.ts';
 import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
 import { attr, comMarcas, editavel, esc } from '../comum.ts';
 import type { DefinicaoBloco } from '../comum.ts';
+import { defaultsDoTipo } from '../../catalogo.mts';
 
 // --- \subheading (l.936-943) --------------------------------------------
 export const secao: DefinicaoBloco = {
@@ -11,7 +12,7 @@ export const secao: DefinicaoBloco = {
   fields: [
     { key: 'titulo', label: 'Título', tipo: TIPO_CAMPO.TEXTO },
   ],
-  defaults: { titulo: 'Nova seção' },
+  defaults: defaultsDoTipo(TIPO_BLOCO.SECAO),
   colunaPadrao: COLUNA.TEXTO,
   // MEDIDO no PDF: última linha do parágrafo -> título = 23,05pt de linha de
   // base a linha de base (12,24 da entrelinha + 10,8 de vão). A régua fica a
@@ -37,7 +38,7 @@ function criarSubnivel(tipo: string, label: string): DefinicaoBloco {
   const def: DefinicaoBloco = {
     ...secao,
     label,
-    defaults: { titulo: `Nova ${label.toLocaleLowerCase('pt-BR')}` },
+    defaults: defaultsDoTipo(tipo),
     fatias: (b, ctx) => [{
       tipo, id: b.id, nome: label,
       html: `<header class="secao ${tipo}"${attr(b, def)}>`

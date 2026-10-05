@@ -1,0 +1,16 @@
+{
+  "extracao": [],
+  "tipos": [
+    "figura"
+  ],
+  "reparos": [
+    "N7-default",
+    "N7-default",
+    "N7-default",
+    "N7-default"
+  ],
+  "erros": [],
+  "avisos": [
+    "N11-imagem-ausente"
+  ]
+}

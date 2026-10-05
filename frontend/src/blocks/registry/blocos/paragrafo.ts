@@ -4,13 +4,14 @@ import { fatiaDePalavras } from '../../../paginar.ts';
 import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
 import { attr, editavel, meio } from '../comum.ts';
 import type { DefinicaoBloco } from '../comum.ts';
+import { defaultsDoTipo } from '../../catalogo.mts';
 
 // --- parágrafo do corpo: divisível entre páginas ------------------------
 export const paragrafo: DefinicaoBloco = {
   categoria: 'texto',
   label: 'Parágrafo',
   fields: [{ key: 'texto', label: 'Texto', tipo: TIPO_CAMPO.AREA, inline: true }],
-  defaults: { texto: 'Escreva aqui. Uma linha em branco começa outro parágrafo.' },
+  defaults: defaultsDoTipo(TIPO_BLOCO.PARAGRAFO),
   colunaPadrao: COLUNA.TEXTO,
   // MEDIDO: 6,01mm de linha de base a linha de base entre parágrafos
   // (12,24pt de entrelinha + 5pt de \parskip).

@@ -3,6 +3,7 @@ import { textoSimples, paraLaTeX } from '../../../inline.ts';
 import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
 import { attr, comMarcas, editavel, esc } from '../comum.ts';
 import type { DefinicaoBloco } from '../comum.ts';
+import { defaultsDoTipo } from '../../catalogo.mts';
 
 // --- \begin{pullquote} + \quoteauthor (l.297-300) -----------------------
 export const citacao: DefinicaoBloco = {
@@ -12,7 +13,7 @@ export const citacao: DefinicaoBloco = {
     { key: 'texto', label: 'Citação', tipo: TIPO_CAMPO.AREA, inline: true },
     { key: 'autor', label: 'Autor', tipo: TIPO_CAMPO.TEXTO, inline: true },
   ],
-  defaults: { texto: 'A frase que merece destaque.', autor: 'Autoria Própria' },
+  defaults: defaultsDoTipo(TIPO_BLOCO.CITACAO),
   colunaPadrao: COLUNA.NOTA,
   trocaColuna: true,
   espacos: { antes: 6, depois: 6 },

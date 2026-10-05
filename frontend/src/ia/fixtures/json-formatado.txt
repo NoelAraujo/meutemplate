@@ -1,0 +1,5 @@
+{
+  "id": "b00000001",
+  "tipo": "paragrafo",
+  "dados": { "texto": "Primeira linha\nSegunda linha" }
+}

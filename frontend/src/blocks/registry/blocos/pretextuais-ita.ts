@@ -1,7 +1,8 @@
 import { COLUNA, TIPO_BLOCO } from '../../../constants.ts';
-import { defaultsPretextuaisIta, gerarPaginasPretextuaisIta } from '../../../perfis/pretextuais-ita.mts';
+import { gerarPaginasPretextuaisIta } from '../../../perfis/pretextuais-ita.mts';
 import { esc } from '../comum.ts';
 import type { DefinicaoBloco } from '../comum.ts';
+import { defaultsDoTipo } from '../../catalogo.mts';
 
 const gerar = gerarPaginasPretextuaisIta as unknown as (opcoes: {
   id?: unknown; blocks?: unknown; dados?: unknown; numeros?: unknown; temReferencias?: unknown;
@@ -12,7 +13,7 @@ export const pretextuaisIta: DefinicaoBloco = {
   label: 'Páginas pré-textuais · TG ITA',
   dicaInline: 'Edite os textos diretamente nas folhas. Autores podem ser adicionados um por linha, até cinco alunos. Listas e sumário acompanham o documento.',
   fields: [{ key: 'estrutura', label: '', tipo: 'area', inline: true }],
-  defaults: structuredClone(defaultsPretextuaisIta),
+  defaults: defaultsDoTipo(TIPO_BLOCO.PRETEXTUAIS_ITA),
   colunaPadrao: COLUNA.TEXTO,
   foraDaGrade: true,
   foraDoFluxo: true,

@@ -6,6 +6,7 @@ import { CAMPO_ETIQUETA, attr, creditoDe } from '../comum.ts';
 import { equacaoComoBloco, equacaoEmModoMatematico, htmlDaEquacaoComFigura, toTeXDaEquacaoComFigura } from '../equacao-figura.ts';
 import { ehFonteAutoriaPropria } from '../desenho.ts';
 import type { DefinicaoBloco } from '../comum.ts';
+import { defaultsDoTipo } from '../../catalogo.mts';
 
 // --- equação em linha própria -------------------------------------------
 // O .cls carrega amsmath; no corpo a equação sai como \[ ... \] e, na coluna
@@ -28,7 +29,7 @@ export const equacao: DefinicaoBloco = {
       dica: 'numerar é o que permite citar a equação com \\ref{}; com figura quem numera é a figura' },
     CAMPO_ETIQUETA,
   ],
-  defaults: { latex: 'x = 3', numerada: 'nao', anoFonte: String(new Date().getFullYear()), etiqueta: '' },
+  defaults: defaultsDoTipo(TIPO_BLOCO.EQUACAO),
   colunaPadrao: COLUNA.TEXTO,
   trocaColuna: true,
   dicaInline: 'Clique na equação na folha para abrir o editor (MathLive). '

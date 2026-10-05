@@ -1,0 +1,218 @@
+import { CATALOGO, tipoPorNome, type CampoCatalogo, type TipoCatalogo } from '../blocks/catalogo.mts';
+import { normalizarPrancha } from '../blocks/prancha.mts';
+import { citacoes, type AvisoCitacao } from './citacoes.mts';
+import type { Extraido } from './extrair.mts';
+
+export interface ProblemaNormalizacao {
+  codigo: string;
+  posicao: number;
+  id?: string;
+  mensagem: string;
+  paraIA: string;
+}
+
+export interface BlocoNormalizado {
+  id: string;
+  tipo: string;
+  dados: Record<string, unknown>;
+  coluna?: string;
+}
+
+export interface ContextoNormalizacao {
+  perfil: string;
+  novoId: () => string;
+  idsDoTrecho?: Iterable<string>;
+  idsForaDoTrecho?: Iterable<string>;
+  imagensDoProjeto?: Iterable<string>;
+  chavesDeReferencia?: Iterable<string>;
+  catalogo?: readonly TipoCatalogo[];
+}
+
+export interface Normalizado {
+  blocos: BlocoNormalizado[];
+  reparos: ProblemaNormalizacao[];
+  erros: ProblemaNormalizacao[];
+  avisos: Array<ProblemaNormalizacao | AvisoCitacao>;
+}
+
+const ehObjeto = (valor: unknown): valor is Record<string, unknown> => !!valor
+  && typeof valor === 'object' && !Array.isArray(valor);
+const texto = (valor: unknown): string => String(valor ?? '').trim();
+const colunaPadrao = (tipo: string): string => ['citacao', 'nota-lateral'].includes(tipo) ? 'nota' : 'texto';
+
+/** Repara chaves, tipos, ids e dados dos blocos antes de qualquer aplicação. */
+export function normalizar(extraido: Extraido, contexto: ContextoNormalizacao): Normalizado {
+  const saida: Normalizado = { blocos: [], reparos: [], erros: [], avisos: [] };
+  const tipos = contexto.catalogo ?? CATALOGO;
+  const tiposPorNome = (nome: string): TipoCatalogo | null => {
+    if (tipos === CATALOGO) return tipoPorNome(nome);
+    const normalizado = semAcentos(nome);
+    return tipos.find((tipo) => [tipo.tipo, tipo.chaveCurta, tipo.nome, ...tipo.aliases]
+      .some((opcao) => opcao && semAcentos(opcao) === normalizado)) ?? null;
+  };
+  const vistos = new Set<string>();
+  const idsTrecho = new Set(contexto.idsDoTrecho ?? []);
+  const idsFora = new Set(contexto.idsForaDoTrecho ?? []);
+  for (const [indice, candidato] of extraido.objetos.entries()) {
+    const posicao = indice + 1;
+    if (!ehObjeto(candidato.valor)) {
+      problema(saida.erros, 'N3-tipo-invalido', posicao, 'O bloco não é um objeto JSON.', 'Envie cada bloco como um objeto JSON.');
+      continue;
+    }
+    const cru = candidato.valor;
+    const mistura = ['i', 'T', 'd', 'C'].some((chave) => chave in cru)
+      && ['id', 'tipo', 'dados', 'coluna'].some((chave) => chave in cru);
+    const idRecebido = 'id' in cru ? cru.id : cru.i;
+    const nomeRecebido = 'tipo' in cru ? cru.tipo : cru.T;
+    const dadosRecebidos = 'dados' in cru ? cru.dados : cru.d;
+    const colunaRecebida = 'coluna' in cru ? cru.coluna : cru.C;
+    const tipo = typeof nomeRecebido === 'string' ? tiposPorNome(nomeRecebido) : null;
+    if (!tipo) {
+      problema(saida.erros, 'N3-tipo-desconhecido', posicao,
+        `O tipo do bloco ${posicao} não existe.`, `Use um destes tipos: ${tipos.map(({ tipo: nome }) => nome).join(', ')}.`);
+      continue;
+    }
+    if (tipo.perfis && !tipo.perfis.includes(contexto.perfil)) {
+      problema(saida.erros, 'N12-perfil', posicao, `O tipo ${tipo.tipo} não pertence ao perfil atual.`, `Remova o bloco ${tipo.tipo} ou use um tipo disponível no perfil ${contexto.perfil}.`);
+      continue;
+    }
+    if (mistura) problema(saida.reparos, 'N1-chaves-misturadas', posicao, 'As chaves curtas e legíveis foram misturadas; usei as chaves legíveis.', 'Escolha só um formato de chaves: id/tipo/dados/coluna ou i/T/d/C.');
+    if (nomeRecebido !== tipo.tipo) problema(saida.reparos, 'N2-alias', posicao, `O tipo foi normalizado para ${tipo.tipo}.`, `Use o nome de tipo ${tipo.tipo}.`);
+
+    const dadosCru = ehObjeto(dadosRecebidos) ? dadosRecebidos : {};
+    if (!ehObjeto(dadosRecebidos)) problema(saida.reparos, 'N1-dados', posicao, 'Os dados ausentes ou inválidos foram substituídos por defaults.', 'Envie os campos do bloco dentro de um objeto "dados".');
+    let id = typeof idRecebido === 'string' ? idRecebido.trim() : '';
+    if (!id || vistos.has(id) || idsFora.has(id)) {
+      const anterior = id;
+      id = proximoId(contexto.novoId, vistos, idsFora, idsTrecho);
+      const codigo = !anterior ? 'N4-id-ausente' : vistos.has(anterior) ? 'N5-id-duplicado' : 'N6-id-fora-do-trecho';
+      const destino = codigo === 'N6-id-fora-do-trecho' ? saida.avisos : saida.reparos;
+      problema(destino, codigo, posicao, `O id do bloco foi substituído por ${id}.`, `Deixe o editor atribuir um id único ao bloco ${posicao}.`, id);
+    }
+    vistos.add(id);
+
+    const dados: Record<string, unknown> = structuredClone(tipo.defaults);
+    for (const campo of tipo.campos) {
+      if (campo.obrigatorio && !(campo.chave in dadosCru)) {
+        problema(saida.reparos, 'N7-default', posicao, `O campo ${campo.chave} estava ausente; usei o valor padrão de ${tipo.tipo}.`, `Inclua o campo ${campo.chave} em ${tipo.tipo}, ou deixe o editor usar o padrão.`, id);
+      }
+    }
+    for (const [chave, valor] of Object.entries(dadosCru)) {
+      const campo = tipo.campos.find((item) => item.chave === chave);
+      if (!campo) {
+        problema(saida.reparos, 'N8-campo-desconhecido', posicao, `O campo ${chave} não existe em ${tipo.tipo} e foi removido.`, `Remova o campo ${chave} de ${tipo.tipo}.`, id);
+        continue;
+      }
+      const convertido = converter(valor, campo);
+      if (!convertido.ok) {
+        problema(saida.erros, 'N9-campo-invalido', posicao, `O campo ${chave} de ${tipo.tipo} não pôde ser convertido.`, `Envie ${chave} como ${campo.tipo} no bloco ${id}.`, id);
+        continue;
+      }
+      if (convertido.reparado) problema(saida.reparos, 'N9-coercao', posicao, `O campo ${chave} foi convertido para o formato esperado.`, `Envie ${chave} no formato ${campo.tipo}.`, id);
+      dados[chave] = convertido.valor;
+    }
+    if (saida.erros.some((item) => item.posicao === posicao)) continue;
+
+    const coluna = typeof colunaRecebida === 'string' && ['texto', 'nota'].includes(colunaRecebida)
+      ? colunaRecebida : colunaPadrao(tipo.tipo);
+    if (colunaRecebida !== undefined && coluna !== colunaRecebida) {
+      problema(saida.reparos, 'N10-coluna', posicao, 'A coluna inválida foi substituída pela coluna padrão.', `Use a coluna ${coluna} para ${tipo.tipo}.`, id);
+    }
+    if (tipo.tipo === 'figura') {
+      const imagem = texto(dados.imagem);
+      const imagens = new Set(contexto.imagensDoProjeto ?? []);
+      if (imagem && (!imagens.has(imagem) || !caminhoImagemRelativo(imagem))) {
+        dados.imagem = '';
+        problema(saida.avisos, 'N11-imagem-ausente', posicao, 'A imagem não existe no projeto e foi removida do bloco.', 'A IA não pode criar imagens; escolha um arquivo que já esteja no projeto.', id);
+      }
+    }
+    if (tipo.tipo === 'prancha') {
+      if (dados.linhas !== undefined && !Array.isArray(dados.linhas)) {
+        problema(saida.erros, 'N14-prancha', posicao, 'As linhas da prancha têm formato inválido.', 'Envie "linhas" como uma lista de células de figura e código.', id);
+        continue;
+      }
+      const normalizada = normalizarPrancha({ id, tipo: tipo.tipo, dados });
+      Object.assign(dados, normalizada.dados);
+      if (!Array.isArray(dados.linhas)) {
+        problema(saida.erros, 'N14-prancha', posicao, 'Não foi possível reparar a prancha.', 'Envie a prancha com "linhas" como lista.', id);
+        continue;
+      }
+      let pranchaInvalida = false;
+      for (const linha of dados.linhas) {
+        if (!ehObjeto(linha)) { pranchaInvalida = true; break; }
+        if (typeof linha.id !== 'string' || !linha.id) linha.id = `l${proximoId(contexto.novoId, new Set(), vistos, idsFora).slice(1)}`;
+        if (linha.figura !== null && linha.figura !== undefined && !ehObjeto(linha.figura)) pranchaInvalida = true;
+        if (linha.codigo !== null && linha.codigo !== undefined && !ehObjeto(linha.codigo)) pranchaInvalida = true;
+        if (ehObjeto(linha.figura) && typeof linha.figura.imagem === 'string' && linha.figura.imagem) {
+          const imagem = linha.figura.imagem;
+          const imagens = new Set(contexto.imagensDoProjeto ?? []);
+          if (!imagens.has(imagem) || !caminhoImagemRelativo(imagem)) {
+            linha.figura.imagem = '';
+            problema(saida.avisos, 'N11-imagem-ausente', posicao, 'Uma imagem da prancha não existe no projeto e foi removida.', 'A IA não pode criar imagens; escolha um arquivo que já esteja no projeto.', id);
+          }
+        }
+      }
+      if (pranchaInvalida) {
+        problema(saida.erros, 'N14-prancha', posicao, 'Uma ou mais linhas da prancha têm formato inválido.', 'Cada linha deve conter um id e dados de figura ou código.', id);
+        continue;
+      }
+    }
+    saida.blocos.push({ id, tipo: tipo.tipo, dados, ...(coluna !== colunaPadrao(tipo.tipo) ? { coluna } : {}) });
+  }
+
+  saida.avisos.push(...citacoes(saida.blocos, { chavesDeReferencia: contexto.chavesDeReferencia ?? [] }));
+  if (extraido.cabecalho) {
+    const perfil = ehObjeto(extraido.cabecalho.p) ? extraido.cabecalho.p.id : undefined;
+    if (perfil !== undefined && perfil !== contexto.perfil) {
+      problema(saida.avisos, 'N13-perfil-ignorado', 0, 'O cabeçalho de outro perfil foi ignorado.', 'O perfil do documento só pode ser alterado no editor.');
+    }
+  }
+  return saida;
+}
+
+function proximoId(gerar: () => string, usados: Set<string>, fora: Set<string>, doTrecho: Set<string>): string {
+  for (let tentativa = 0; tentativa < 100; tentativa += 1) {
+    const id = gerar();
+    if (id && !usados.has(id) && !fora.has(id) && !doTrecho.has(id)) return id;
+  }
+  throw new Error('O gerador não conseguiu produzir um id único.');
+}
+
+function converter(valor: unknown, campo: CampoCatalogo): { ok: boolean; valor?: unknown; reparado?: boolean } {
+  if (campo.tipo === 'livre') return { ok: valor !== undefined, valor };
+  if (campo.tipo === 'simnao') {
+    if (campo.valores?.includes(String(valor))) return { ok: true, valor };
+    if (valor === true) return { ok: true, valor: 'sim', reparado: true };
+    if (valor === false) return { ok: true, valor: 'nao', reparado: true };
+    return { ok: false };
+  }
+  if (campo.tipo === 'booleano') {
+    if (typeof valor === 'boolean') return { ok: true, valor };
+    if (valor === 'sim') return { ok: true, valor: true, reparado: true };
+    if (valor === 'nao') return { ok: true, valor: false, reparado: true };
+    return { ok: false };
+  }
+  if (campo.tipo === 'numero') return typeof valor === 'number' && Number.isFinite(valor)
+    ? { ok: true, valor } : { ok: false };
+  if (campo.tipo === 'tabela') {
+    if (!ehObjeto(valor) || !Array.isArray(valor.linhas) || !valor.linhas.every((linha) => Array.isArray(linha))) return { ok: false };
+    const largura = Math.max(0, ...valor.linhas.map((linha) => linha.length));
+    const linhas = valor.linhas.map((linha) => linha.map(texto));
+    let reparado = false;
+    for (const linha of linhas) while (linha.length < largura) { linha.push(''); reparado = true; }
+    return { ok: true, valor: { linhas }, reparado };
+  }
+  if (campo.tipo === 'linhas') return Array.isArray(valor) ? { ok: true, valor: structuredClone(valor) } : { ok: false };
+  if (typeof valor === 'string') return { ok: true, valor };
+  if (typeof valor === 'number' && Number.isFinite(valor)) return { ok: true, valor: String(valor), reparado: true };
+  if (Array.isArray(valor) && valor.every((item) => typeof item === 'string')) return { ok: true, valor: valor.join('\n\n'), reparado: true };
+  return { ok: false };
+}
+
+function problema(destino: ProblemaNormalizacao[], codigo: string, posicao: number,
+  mensagem: string, paraIA: string, id?: string): void {
+  destino.push({ codigo, posicao, ...(id ? { id } : {}), mensagem, paraIA });
+}
+
+function semAcentos(valor: string): string { return valor.normalize('NFD').replace(/[\u0300-\u036f]/gu, '').toLocaleLowerCase('pt-BR').trim(); }
+function caminhoImagemRelativo(valor: string): boolean { return !/^(?:[a-z]+:|\/|\\)/iu.test(valor) && !valor.split(/[\\/]/).includes('..'); }

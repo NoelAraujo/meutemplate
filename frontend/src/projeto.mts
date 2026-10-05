@@ -21,6 +21,7 @@
 
 import { normalizarPrancha } from './blocks/prancha.mts';
 import { bibTeXLegado } from './bibtex.mts';
+import { CATALOGO } from './blocks/catalogo.mts';
 import { COLUNA, TIPO_BLOCO } from './constants.ts';
 import { PERFIL_PADRAO, VERSAO_PERFIL, catalogoPadrao, validarSelecaoPerfil } from './perfis/documento.mts';
 
@@ -57,11 +58,9 @@ export interface DocumentoSerializavel {
 /** Registry de tipos de bloco (o `blocks/registry.js`, ou um espelho nos testes). */
 export type Registry = Record<string, { defaults?: Record<string, unknown> } | undefined>;
 
-const TIPO_PARA_CHAVE: Record<string, string> = {
-  capitulo: 'c', secao: 's', paragrafo: 'p', equacao: 'e', prancha: 'P',
-  tabela: 't', figura: 'f', codigo: 'k', referencia: 'r', lista: 'l',
-  'nota-lateral': 'n', citacao: 'q', 'pretextuais-ita': 'I',
-};
+const TIPO_PARA_CHAVE: Record<string, string> = Object.fromEntries(
+  CATALOGO.flatMap(({ tipo, chaveCurta }) => (chaveCurta ? [[tipo, chaveCurta]] : [])),
+);
 const CHAVE_PARA_TIPO: Record<string, string> = Object.fromEntries(
   Object.entries(TIPO_PARA_CHAVE).map(([tipo, chave]) => [chave, tipo]),
 );

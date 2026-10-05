@@ -1,6 +1,7 @@
 // filepath: web/src/blocks/registry/blocos/referencia.ts
-import { COLUNA, TIPO_CAMPO } from '../../../constants.ts';
+import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
 import type { DefinicaoBloco } from '../comum.ts';
+import { defaultsDoTipo } from '../../catalogo.mts';
 
 // --- referência bibliográfica (a entrada; a lista é montada no fim) ------
 export const referencia: DefinicaoBloco = {
@@ -10,15 +11,7 @@ export const referencia: DefinicaoBloco = {
     { key: 'bibtex', label: 'Entrada BibTeX', tipo: TIPO_CAMPO.AREA,
       dica: 'Cole a entrada completa. A chave, autoria, título, ano e dados editoriais são reconhecidos automaticamente.' },
   ],
-  defaults: {
-    bibtex: '',
-    // Campos derivados mantêm projetos e citações antigas compatíveis.
-    chave: '',
-    autor: '',
-    titulo: '',
-    ano: '',
-    detalhes: '',
-  },
+  defaults: defaultsDoTipo(TIPO_BLOCO.REFERENCIA),
   colunaPadrao: COLUNA.TEXTO,
   espacos: { antes: 0, depois: 0 },
   // Não entra no fluxo: o paginador monta a página de Referências no fim,

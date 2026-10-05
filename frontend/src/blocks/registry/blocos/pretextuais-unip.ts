@@ -1,6 +1,7 @@
 import { COLUNA, TIPO_BLOCO } from '../../../constants.ts';
-import { defaultsPretextuaisUnip, gerarPaginasPretextuaisUnip } from '../../../perfis/pretextuais-unip.mts';
+import { gerarPaginasPretextuaisUnip } from '../../../perfis/pretextuais-unip.mts';
 import type { DefinicaoBloco } from '../comum.ts';
+import { defaultsDoTipo } from '../../catalogo.mts';
 
 const gerar = gerarPaginasPretextuaisUnip as unknown as (opcoes: {
   id?: unknown; blocks?: unknown; dados?: unknown; numeros?: unknown; temReferencias?: unknown;
@@ -11,7 +12,7 @@ export const pretextuaisUnip: DefinicaoBloco = {
   label: 'Páginas pré-textuais · TCC UNIP',
   dicaInline: 'Edite os campos diretamente nas folhas. Ative elementos opcionais no painel à direita.',
   fields: [{ key: 'estrutura', label: '', tipo: 'area', inline: true }],
-  defaults: structuredClone(defaultsPretextuaisUnip),
+  defaults: defaultsDoTipo(TIPO_BLOCO.PRETEXTUAIS_UNIP),
   colunaPadrao: COLUNA.TEXTO,
   foraDaGrade: true,
   foraDoFluxo: true,

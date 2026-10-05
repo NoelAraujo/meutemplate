@@ -6,6 +6,31 @@
 > recarregar quando o arquivo muda por fora (`conferirDisco` em
 > `persistencia.mts`).
 
+## Acompanhamento
+
+Marque uma caixa quando a entrega correspondente estiver implementada e
+verificada. As caixas refletem o estado conferido em 2026-10-04; arquivos de
+trabalho que não aparecem no repositório não foram presumidos como concluídos.
+Os dois pré-requisitos marcados já existem no código; o teste disponível do
+armazém local passou, mas a recarga externa ainda não tem teste automatizado
+listado neste plano.
+
+- [x] Pré-requisito: salvar e carregar projetos numa pasta local
+  (`armazem.mts`, `pasta-local.mts`).
+- [x] Pré-requisito: detectar alterações feitas fora do editor e oferecer
+  recarga (`conferirDisco` em `persistencia.mts`).
+- [x] F0 — catálogo puro de tipos, campos e defaults integrado ao registry e
+  ao formato do projeto.
+- [x] F1 — extrair e normalizar respostas de IA, validar referências e cobrir
+  os reparos com testes.
+- [x] F2 — comparar trechos, aplicar alterações com segurança e desfazer em
+  um passo.
+- [ ] F3 — pacote copiar/colar, revisão visual das mudanças e aplicação pela
+  interface.
+- [/] F4 — instruções e schema na pasta local, com recarga e reparo seguros.
+- [ ] F5 — banco manual de provas com respostas reais de diferentes IAs.
+- [ ] F6 — conector MCP (fase futura, depende da validação do fluxo F3).
+
 ## 1. Objetivo
 
 Qualquer aluno, com **a IA que já usa**, consegue pedir à IA para mexer no
@@ -41,10 +66,15 @@ todas as fases:
    colar de volta na conversa ("bloco 7: o tipo `paragraph` não existe; use
    `paragrafo`").
 
-### 1.3. Fora do escopo
+### 1.3. Figuras e fora do escopo
 
-- A IA criar imagens ou subir arquivos (ela só referencia imagens que o
-  projeto já tem).
+- **F3 não cria nem envia arquivos de imagem.** A IA pode criar e editar o
+  bloco de figura — título, legenda, fonte e referência — e escolher uma
+  imagem que já exista no projeto. Gerar uma imagem nova e incorporá-la ao
+  projeto fica para uma fase própria, porque exige criar/importar o arquivo,
+  confirmar a imagem e garantir que ela seja salva junto do trabalho. Isso
+  mantém o fluxo de figuras no escopo sem prometer uma capacidade que a
+  primeira versão não entrega.
 - Aceitar ou recusar bloco a bloco (v1 aplica o conjunto; ver §10).
 - Edição com IA dentro da sala de colaboração (v1 desabilita; ver §10).
 - A exposição dos projetos de todos no servidor hospedado (`GET /api/projetos`
@@ -115,6 +145,25 @@ Módulos novos:
 
 ## 4. F0 — Catálogo de campos importável no Node
 
+**Progresso**
+
+- [x] Definir os tipos, chaves curtas, nomes, aliases, perfis e descrições
+  (`TIPOS_CATALOGO`); verificados com `catalogo.test.mjs` e build do frontend.
+- [x] Registrar campos, tipos de campo, obrigatoriedade, valores válidos e
+  defaults em `CATALOGO`; `catalogo.test.mjs` e `npm run typecheck` passaram.
+- [x] Fazer `tipoPorNome()` resolver nome, chave curta e alias sem conflito;
+  `catalogo.test.mjs` verifica aliases, acentos, `p`/`P` e perfis.
+- [x] Migrar os defaults dos blocos do registry para o catálogo; typecheck,
+  build e testes de projeto passaram.
+- [x] Derivar `TIPO_PARA_CHAVE` de `projeto.mts` do catálogo; testes do
+  catálogo e de projeto passaram.
+- [x] Remover o espelho manual de defaults em `projeto.test.mjs`; o teste usa
+  `CATALOGO` como registry puro.
+- [x] Confirmar que backend e frontend usam as mesmas chaves curtas (teste em
+  `projeto.test.mjs`).
+- [x] Passar os testes de `catalogo.test.mjs` (9/9) e preservar o baseline
+  conhecido (4 falhas em `paginar*` e 3 em `traducao-resumo`).
+
 **Problema.** O reparo precisa saber, sem navegador, quais tipos existem,
 quais campos cada um tem, de que tipo é cada campo e qual é o padrão. Hoje
 isso mora no registry, que não importa no Node, e num espelho à mão no teste.
@@ -160,27 +209,43 @@ de F0 passam; nenhum teste antigo muda de resultado (baseline: 4 falhas em
 
 ### Testes — `src/blocks/catalogo.test.mjs`
 
-1. Todo tipo de `TIPO_BLOCO` (`constants.ts`) está no catálogo, e o catálogo
+- [x] Todo tipo de `TIPO_BLOCO` (`constants.ts`) está no catálogo, e o catálogo
    não tem tipo fora de `TIPO_BLOCO`.
-2. Chaves curtas são únicas; nenhum alias colide com tipo, chave curta ou
+- [x] Chaves curtas são únicas; nenhum alias colide com tipo, chave curta ou
    alias de outro tipo.
-3. As chaves curtas batem com `TIPO_PARA_CHAVE` de
+- [x] As chaves curtas batem com `TIPO_PARA_CHAVE` de
    `backend/projeto_ndjson.py` (o teste lê o `.py` como texto e extrai o
    dicionário): servidor e navegador não podem discordar.
-4. Para cada tipo, os `defaults` têm exatamente as chaves de `campos` que
+- [x] Para cada tipo, os `defaults` têm exatamente as chaves de `campos` que
    são obrigatórias, e cada default tem o tipo declarado (`simnao` ∈
    `valores`, `booleano` é boolean, `tabela` tem `linhas: string[][]`).
-5. Um documento com um bloco de cada tipo, montado só com `defaults`, passa
+- [x] Um documento com um bloco de cada tipo, montado só com `defaults`, passa
    em `validar()` com o registro derivado do catálogo.
-6. `tipoPorNome` acha pelo nome, pela chave curta e por alias, sem
+- [x] `tipoPorNome` acha pelo nome, pela chave curta e por alias, sem
    diferenciar maiúsculas e acentos (`'Parágrafo'`, `'paragrafo'`, `'p'`,
    `'paragraph'`); devolve `null` para desconhecido.
-7. Tipos com `perfis` (pré-textuais) só aparecem em `tiposDoPerfil('tg-ita')`
+- [x] Tipos com `perfis` (pré-textuais) só aparecem em `tiposDoPerfil('tg-ita')`
    e `tiposDoPerfil('tcc-unip')`, respectivamente.
 
 ---
 
 ## 5. F1 — Extrair e normalizar (o núcleo do reparo)
+
+**Progresso**
+
+- [x] Extrair NDJSON limpo, cercas Markdown, objetos multilinha, arrays e
+  wrappers (`src/ia/extrair.mts`).
+- [x] Tratar vírgula sobrando, truncamento, cabeçalho, linha original e limites
+  (`extrair.test.mjs`: 11 testes; TypeScript passou).
+- [x] Normalizar chaves curtas/legíveis, tipos, aliases e perfis (`normalizar.mts`).
+- [x] Reparar ids ausentes, duplicados ou de blocos fora do trecho.
+- [x] Aplicar defaults; remover campos desconhecidos; executar coerções seguras.
+- [x] Validar colunas, tabelas, pranchas e imagens existentes no projeto.
+- [x] Gerar erros e avisos acionáveis sem repetir o texto do aluno.
+- [x] Detectar citações sem referência e referências novas para conferência
+  (`src/ia/citacoes.mts`; 7 testes passaram).
+- [x] Criar 11 fixtures sintéticas com resultados esperados (`fixtures.test.mjs`, 11/11).
+- [x] Passar os testes unitários de extração (11), normalização (14) e citações (7).
 
 ### 5.1. `extrair(texto)` — achar os blocos em qualquer resposta
 
@@ -210,7 +275,16 @@ Regras, nesta ordem:
 
 ### 5.2. `normalizar(extraido, contexto)` — candidatos → blocos válidos
 
-`contexto` = `{ catalogo, perfil, idsDoTrecho, idsForaDoTrecho, imagensDoProjeto, chavesDeReferencia }`.
+`contexto` = `{ catalogo, perfil, idsDoTrecho, idsForaDoTrecho, imagensDoProjeto, chavesDeReferencia, novoId }`.
+
+`novoId()` é o gerador de ids, **injetado**. `novoIdBloco` (de `state.ts`) é
+puro e `state.ts` já é importado pelos testes Node (`perfis/state.test.mjs`,
+`cola/dados.test.mjs`), então a interface pode passar `st.novoIdBloco`
+direto. Mesmo assim `src/ia/` não importa `state.ts`: receber o gerador deixa
+os testes determinísticos (ex.: um contador `b00000001`, `b00000002`, …, que
+casa com o formato) e evita acoplar o núcleo puro ao módulo de estado. Todo
+id criado dentro de `src/ia/` sai desse gerador — `aplicar` (§6.3) não cria
+ids, porque recebe `novos` já normalizados.
 
 Saída:
 
@@ -235,7 +309,7 @@ interface Problema {
 | `N1` | chaves legíveis (`id`, `tipo`, `dados`, `coluna`) ou curtas (`i`, `T`, `d`, `C`) | aceita as duas; mistura no mesmo objeto é reparo |
 | `N2` | tipo por nome longo, chave curta ou alias (`paragraph`, `chapter`, `section`, `figure`, `table`, `equation`, `code`, `quote`, `list`, `reference`) | resolve por `tipoPorNome`; alias é reparo |
 | `N3` | tipo desconhecido | erro; o bloco não entra; `paraIA` lista os tipos válidos |
-| `N4` | `id` ausente | gera com `novoIdBloco()`; reparo |
+| `N4` | `id` ausente | gera com `contexto.novoId()`; reparo |
 | `N5` | `id` repetido na resposta | o segundo ganha id novo; reparo |
 | `N6` | `id` de um bloco **fora** do trecho | id novo (senão o bloco de fora seria duplicado); aviso |
 | `N7` | campo ausente | entra o `default` do catálogo; reparo |
@@ -266,68 +340,81 @@ com `erros` vazio passa em `validar()`.
 
 ### Testes — `src/ia/extrair.test.mjs`
 
-1. NDJSON limpo de 3 linhas → 3 objetos, sem problemas (`X1`).
-2. Cerca ```` ```json ```` com texto antes e depois → os mesmos 3 objetos e um
+- [x] NDJSON limpo de 3 linhas → 3 objetos, sem problemas (`X1`).
+- [x] Cerca ```` ```json ```` com texto antes e depois → os mesmos 3 objetos e um
    reparo `X2`; idem cerca ```` ```ndjson ```` e cerca sem linguagem.
-3. Objeto formatado em várias linhas, intercalado com objetos de uma linha
+- [x] Objeto formatado em várias linhas, intercalado com objetos de uma linha
    → todos, na ordem (`X3`).
-4. String com `{`, `}`, `\"` e `\n` dentro (`"texto":"use {chaves} e \"aspas\""`)
+- [x] String com `{`, `}`, `\"` e `\n` dentro (`"texto":"use {chaves} e \"aspas\"`)
    não confunde o varredor.
-5. Array → objetos (`X4`); `{"blocks":[…]}` → objetos (`X5`).
-6. Vírgula sobrando é reparada só quando o parse falha; vírgula dentro de
+- [x] Array → objetos (`X4`); `{"blocks":[…]}` → objetos (`X5`).
+- [x] Vírgula sobrando é reparada só quando o parse falha; vírgula dentro de
    string não é tocada (`X6`).
-7. Resposta cortada no meio do 4º objeto → 3 objetos + erro `X7` citando o 4º.
-8. Texto sem JSON → erro `X8`; string vazia → erro `X8`.
-9. Entrada de 4 MB + 1 byte → erro `X9` sem varrer o texto inteiro (o teste
+- [x] Resposta cortada no meio do 4º objeto → 3 objetos + erro `X7` citando o 4º.
+- [x] Texto sem JSON → erro `X8`; string vazia → erro `X8`.
+- [x] Entrada de 4 MB + 1 byte → erro `X9` sem varrer o texto inteiro (o teste
    mede: termina em menos de 50 ms).
-10. Cabeçalho `{"f":"artbook/ndjson/1",…}` na primeira posição vai para
+- [x] Cabeçalho `{"f":"artbook/ndjson/1",…}` na primeira posição vai para
     `cabecalho`, não para `objetos`.
-11. `linha` de cada objeto aponta a linha do texto original (para a mensagem
+- [x] `linha` de cada objeto aponta a linha do texto original (para a mensagem
     "bloco na linha 12").
 
 ### Testes — `src/ia/normalizar.test.mjs`
 
-1. Bloco com chaves legíveis e com chaves curtas → mesmo `BlocoEstado` (`N1`).
-2. Cada alias em inglês do catálogo resolve para o tipo certo, com reparo `N2`.
-3. `"tipo":"titulo"` (não existe) → erro `N3`, com `paraIA` listando os tipos
+- [x] Bloco com chaves legíveis e com chaves curtas → mesmo `BlocoEstado` (`N1`).
+- [x] Cada alias em inglês do catálogo resolve para o tipo certo, com reparo `N2`.
+- [x] `"tipo":"titulo"` (não existe) → erro `N3`, com `paraIA` listando os tipos
    válidos do perfil; os outros blocos da resposta continuam.
-4. Sem `id` → id novo no formato de `novoIdBloco` (`/^b[a-z0-9]{8}$/`) (`N4`).
-5. Dois blocos com o mesmo `id` → o primeiro mantém, o segundo ganha novo (`N5`).
-6. `id` de bloco fora do trecho → id novo + aviso `N6`; o bloco de fora não é
+- [x] Sem `id` → id vindo do gerador injetado no `contexto` (nos testes, um
+   contador `b00000001`, `b00000002`, …), no formato de `novoIdBloco`
+   (`/^b[a-z0-9]{8}$/`) (`N4`).
+- [x] Dois blocos com o mesmo `id` → o primeiro mantém, o segundo ganha novo (`N5`).
+- [x] `id` de bloco fora do trecho → id novo + aviso `N6`; o bloco de fora não é
    tocado.
-7. Parágrafo sem `texto` → `texto` com o default + reparo `N7`.
-8. `capitulo` com `subtitulo` → campo removido + reparo `N8`.
-9. Coerções `N9`: `texto: ["a","b"]` → `"a\n\nb"`; `ano: 2024` → `"2024"`;
+- [x] Parágrafo sem `texto` → `texto` com o default + reparo `N7`.
+- [x] `capitulo` com `subtitulo` → campo removido + reparo `N8`.
+- [x] Coerções `N9`: `texto: ["a","b"]` → `"a\n\nb"`; `ano: 2024` → `"2024"`;
    `numerada: true` → `"sim"`; `listrada: "sim"` → `true`; tabela
    `[["a","b"],["c"]]` → `[["a","b"],["c",""]]`; `texto: {"x":1}` → erro.
-10. `coluna: "lateral"` → coluna padrão do tipo + reparo `N10`.
-11. Figura com `imagem: "imagens/inventada.png"` (fora de `imagensDoProjeto`)
+- [x] `coluna: "lateral"` → coluna padrão do tipo + reparo `N10`.
+- [x] Figura com `imagem: "imagens/inventada.png"` (fora de `imagensDoProjeto`)
     → campo vazio + aviso `N11`; com imagem do projeto → mantida.
-12. `pretextuais-ita` num documento Artbook → erro `N12`.
-13. Cabeçalho com `p.id: "artbook"` num documento TG ITA → ignorado + aviso
+- [x] `pretextuais-ita` num documento Artbook → erro `N12`.
+- [x] Cabeçalho com `p.id: "artbook"` num documento TG ITA → ignorado + aviso
     `N13`; `literal`, `nocite`, perfil e metadados do documento não mudam.
-14. Prancha legada (sem `linhas`) → normalizada; prancha com linha sem `id`
+- [x] Prancha legada (sem `linhas`) → normalizada; prancha com linha sem `id`
     → id gerado (`N14`).
-15. Propriedade: para todo bloco produzido, `validar({blocks:[bloco]})` é ok.
-16. Toda entrada de `erros` e `reparos` tem `mensagem` e `paraIA` não vazios,
+- [x] Propriedade: para todo bloco produzido, `validar({blocks:[bloco]})` é ok.
+- [x] Toda entrada de `erros` e `reparos` tem `mensagem` e `paraIA` não vazios,
     e `paraIA` não contém o texto do aluno (só posição, id, tipo, campo):
     colar os erros de volta não reenvia o trabalho.
 
 ### Testes — `src/ia/citacoes.test.mjs`
 
-1. `\cite{silva2020}` com referência `silva2020` no documento → sem aviso.
-2. `\cite{inventada2023}` → aviso `C1` com a chave.
-3. `\citeonline{x}` segue a mesma regra.
-4. `\cite{a,b}` com só `a` existente → um `C1`, para `b` (`C3`).
-5. Referência nova na resposta e citada no mesmo trecho → `C2` (não `C1`).
-6. Referência que já existia e voltou igual → nenhum aviso.
-7. Usa a mesma regex de `bibliografia.ts`: o teste importa `RE_CITACAO` e
+- [x] `\cite{silva2020}` com referência `silva2020` no documento → sem aviso.
+- [x] `\cite{inventada2023}` → aviso `C1` com a chave.
+- [x] `\citeonline{x}` segue a mesma regra.
+- [x] `\cite{a,b}` com só `a` existente → um `C1`, para `b` (`C3`).
+- [x] Referência nova na resposta e citada no mesmo trecho → `C2` (não `C1`).
+- [x] Referência que já existia e voltou igual → nenhum aviso.
+- [x] Usa a mesma regex de `bibliografia.ts`: o teste importa `RE_CITACAO` e
    confere que `citacoes` encontra exatamente as mesmas chaves num texto de
    amostra.
 
 ---
 
 ## 6. F2 — Comparar e aplicar
+
+**Progresso**
+
+- [x] Identificar blocos iguais, alterados, adicionados e removidos pelos ids.
+- [x] Detectar movimentos pela ordem relativa, inclusive bloco movido e alterado.
+- [x] Resumir campos antes/depois sem truncar os dados usados na comparação.
+- [x] Sinalizar remoção em massa e exigir confirmação ao apagar o trecho inteiro.
+- [x] Aplicar a resposta entre os vizinhos corretos sem alterar blocos externos.
+- [x] Rejeitar ids em colisão e trechos pendentes que já não existem; gerar ids fica em F1.
+- [x] Detectar mudanças feitas no trecho depois da exportação.
+- [x] Validar o documento final e desfazer toda a aplicação com um Ctrl+Z.
 
 ### 6.1. O que é um "trecho"
 
@@ -353,10 +440,19 @@ interface Comparacao {
   alterados: Array<{ id: string; campos: Array<{ campo: string; antes: string; depois: string }> }>;
   adicionados: string[];
   removidos: string[];
-  movidos: string[];             // mesmo conteúdo, posição relativa diferente
+  movidos: string[];             // ids presentes nos dois lados cuja ordem relativa mudou
   remocaoEmMassa: boolean;       // removeu mais da metade do trecho (e ≥ 3 blocos)
+  apagamentoTotal: boolean;      // trecho não vazio; resposta não contém blocos
+  confirmacaoObrigatoria: boolean; // remocaoEmMassa ou apagamentoTotal
 }
 ```
+
+`movidos` é calculado pela **ordem dos ids**, não pelo conteúdo: compara-se a
+subsequência dos ids presentes nos dois lados (ignorando adicionados e
+removidos). Assim um bloco que a IA moveu **e** editou aparece nas duas
+listas — `alterados` e `movidos` — e a janela o mostra como "movido e
+alterado". Com o critério "mesmo conteúdo" esse bloco sairia como
+`removido` + `adicionado` (ou só `alterado`), escondendo a mudança de ordem.
 
 Os textos `antes` e `depois` são resumidos (até 160 caracteres, cortando na
 palavra) para a janela; a comparação em si usa o valor inteiro.
@@ -378,37 +474,59 @@ resultante sempre passa em `validar()`.
 
 ### Testes — `src/ia/comparar.test.mjs`
 
-1. Trecho igual → tudo em `iguais`, listas vazias.
-2. Um campo mudado → `alterados` com o campo, `antes` e `depois` resumidos.
-3. Bloco novo no meio → `adicionados`; os vizinhos continuam `iguais`.
-4. Bloco sumido → `removidos`.
-5. Dois blocos trocados de lugar → `movidos`, não alterados.
-6. Alteração + adição + remoção juntas, na mesma resposta.
-7. Remover 4 de 6 blocos → `remocaoEmMassa: true`; remover 1 de 2 → `false`
-   (o mínimo de 3 evita alarme em trecho pequeno).
-8. Resumo corta na palavra e com reticências; texto curto não ganha
+- [x] Trecho igual → tudo em `iguais`, listas vazias.
+- [x] Um campo mudado → `alterados` com o campo, `antes` e `depois` resumidos.
+- [x] Bloco novo no meio → `adicionados`; os vizinhos continuam `iguais`.
+- [x] Bloco sumido → `removidos`.
+- [x] Dois blocos trocados de lugar → `movidos`, não alterados.
+- [x] Bloco **movido e alterado** na mesma resposta → entra em `movidos` e em
+   `alterados` (a janela mostra "movido e alterado"); adicionados e removidos
+   não contam no cálculo da ordem relativa.
+- [x] Alteração + adição + remoção juntas, na mesma resposta.
+- [x] Remover 4 de 6 blocos → `remocaoEmMassa: true`; remover 1 de 2 → `false`
+   (o mínimo de 3 evita o alerta de remoção em massa em trecho pequeno).
+- [x] Resposta vazia para trecho não vazio → `apagamentoTotal: true` e
+   `confirmacaoObrigatoria: true`, mesmo quando o trecho tem menos de 3
+   blocos; resposta vazia para trecho já vazio → ambos `false`.
+- [x] Resumo corta na palavra e com reticências; texto curto não ganha
    reticências.
-9. Campos de objeto (tabela, linhas da prancha) comparam por valor, não por
-   referência.
+- [x] Campos de objeto (tabela, linhas da prancha) comparam por valor, não por
+    referência.
 
 ### Testes — `src/ia/aplicar.test.mjs`
 
-1. Trecho no meio: blocos antes e depois do trecho ficam idênticos (mesmos
+- [x] Trecho no meio: blocos antes e depois do trecho ficam idênticos (mesmos
    objetos), na mesma ordem.
-2. Trecho no início e no fim do documento.
-3. Documento inteiro como trecho.
-4. Resposta vazia (a IA apagou tudo) → o trecho some; a interface trata como
-   `remocaoEmMassa` (teste do resultado puro, a confirmação é da UI).
-5. Ids novos gerados não colidem com nenhum id do documento.
-6. O resultado passa em `validar()`.
-7. `trechoMudou`: assinatura igual → false; um caractere mudado no trecho →
+- [x] Trecho no início e no fim do documento.
+- [x] Documento inteiro como trecho.
+- [x] Resposta vazia para trecho não vazio → o trecho some; a comparação marca
+   `apagamentoTotal` e a interface exige confirmação explícita, mesmo em
+   trechos pequenos.
+- [x] Ids novos em colisão com blocos externos são rejeitados; ids são gerados em F1.
+- [x] O resultado passa em `validar()`.
+- [x] `trechoMudou`: assinatura igual → false; um caractere mudado no trecho →
    true; mudança fora do trecho → false.
-8. Exportação pendente de um trecho cujos ids não existem mais (o aluno
+- [x] Exportação pendente de um trecho cujos ids não existem mais (o aluno
    apagou o capítulo) → erro claro, não aplica.
 
 ---
 
 ## 7. F3 — Copiar para a IA e colar a resposta (qualquer navegador)
+
+**Progresso**
+
+- [x] Montar instruções versionadas com sintaxe inline e formato de resposta.
+- [/] Incluir catálogo resumido, regras do perfil e referências do projeto.
+- [/] Montar pacote em `src/ia/pacote.mts` com somente o trecho escolhido,
+  chaves legíveis e pedido no fim.
+- [x] Selecionar documento, capítulo, seção ou blocos contíguos (`src/ia/trecho.mts`).
+- [ ] Mostrar caracteres e estimativa de tokens, com aviso de contexto configurável.
+- [ ] Copiar pela Clipboard API e oferecer alternativa manual de Ctrl+C.
+- [ ] Avisar que o conteúdo será enviado ao serviço de IA escolhido pelo aluno.
+- [ ] Conferir resposta e mostrar reparos, avisos, erros e resumo das mudanças.
+- [ ] Copiar instruções de correção sem incluir o conteúdo do trabalho.
+- [ ] Confirmar remoções perigosas, aplicar em um passo e permitir cancelar/desfazer.
+- [ ] Fazer ida e volta sem mudança e passar os E2E do navegador.
 
 ### 7.1. `montarPacote({ doc, idsDoTrecho, perfil })`
 
@@ -434,8 +552,14 @@ O texto copiado tem, nesta ordem:
    (`N1`). A escolha legível será conferida com dados em F5.
 6. **"SEU PEDIDO:"** no fim, em branco, para o aluno escrever.
 
-`tamanhoEstimado(pacote)` = caracteres ÷ 4, como estimativa de tokens. Acima
-de ~100 mil, a janela sugere um trecho menor.
+`tamanhoEstimado(pacote)` = caracteres ÷ 4, apresentado como **estimativa
+aproximada**, não como contagem exata de tokens. Modelos diferentes contam
+texto de formas diferentes; não se presume qual serviço o aluno vai usar.
+Na primeira versão, acima de 24 mil tokens estimados a janela recomenda
+selecionar um trecho menor, mostra o tamanho em caracteres e permite copiar
+mesmo assim. Esse é um aviso de contexto, não um limite universal de modelo.
+O F5 mede o tamanho em que as tarefas continuam funcionando em cada IA e
+orienta a revisão do valor e da mensagem.
 
 ### 7.2. Interface (`src/ui/editar-com-ia.mts`)
 
@@ -455,8 +579,12 @@ da seção na lista de blocos ("editar com IA").
 - área de texto + **conferir**;
 - resultado em três faixas: reparos (amarelo, recolhidos), avisos (azul),
   erros (vermelho), com **copiar erros para a IA**;
-- lista do que muda: cada bloco alterado, adicionado e removido, com resumo
-  antes/depois; remoção em massa e citações `C1` no topo;
+- lista do que muda: cada bloco alterado, movido, adicionado e removido, com
+  resumo antes/depois; remoção em massa e citações `C1` no topo;
+- quando `confirmacaoObrigatoria` for verdadeiro, aviso destacado explica
+  quantos blocos serão removidos e exige confirmação explícita antes de
+  habilitar **aplicar**; isso inclui resposta vazia para qualquer trecho não
+  vazio, mesmo que tenha um único bloco;
 - **aplicar** (um passo de desfazer) e **cancelar**;
 - sem exportação pendente (o aluno colou sem ter copiado), o trecho é o
   documento inteiro, e a janela diz isso.
@@ -470,34 +598,49 @@ mudança.
 
 ### Testes — `src/ia/pacote.test.mjs`
 
-1. **Ida e volta sem mudança** (a propriedade principal): para o
+- [ ] **Ida e volta sem mudança** (a propriedade principal): para o
    `exemploPalmeiras()` e para um documento com um bloco de cada tipo,
    `extrair(pacote)` → `normalizar` → `comparar` com o trecho original dá
    tudo `iguais`. Se o editor não entende o próprio pacote, a IA também não
    vai entender.
-2. O pacote tem as seções na ordem da §7.1, cada uma com seu título fixo (a
+- [ ] O pacote tem as seções na ordem da §7.1, cada uma com seu título fixo (a
    UI e o banco de provas procuram por eles).
-3. Os tipos do trecho aparecem com campos completos; um tipo ausente do
+- [ ] Os tipos do trecho aparecem com campos completos; um tipo ausente do
    trecho e fora dos comuns aparece só com o nome.
-4. Todas as chaves de referência do documento aparecem, inclusive as de fora
+- [ ] Todas as chaves de referência do documento aparecem, inclusive as de fora
    do trecho.
-5. Perfil TG ITA inclui as regras de legenda; Artbook não inclui.
-6. O trecho sai com chaves legíveis, e só os blocos do trecho.
-7. Termina com a linha `SEU PEDIDO:`.
-8. `tamanhoEstimado` de um texto de 400 caracteres é 100.
-9. As instruções carregam a versão (`instrucoes v1`), para o banco de provas
+- [ ] Perfil TG ITA inclui as regras de legenda; Artbook não inclui.
+- [ ] O trecho sai com chaves legíveis, e só os blocos do trecho.
+- [ ] Termina com a linha `SEU PEDIDO:`.
+- [ ] `tamanhoEstimado` de um texto de 400 caracteres é 100; a interface
+   identifica o valor como estimativa e mostra também o total de caracteres.
+- [x] As instruções carregam a versão (`instrucoes v1`), para o banco de provas
    saber com que texto cada resultado foi medido.
 
 ### Testes — `src/ia/instrucoes.test.mjs` (parte F3)
 
-1. O texto cita todos os marcadores de `inline.ts` (`**`, `*`, `` ` ``, `==`,
+- [x] O texto cita todos os marcadores de `inline.ts` (`**`, `*`, `` ` ``, `==`,
    `__`, `~~`, `~nota~`, `$`, `$$`, `\cite`, `\citeonline`, `\ref`, `\eqref`).
-2. Não cita nenhum tipo fora do catálogo (o teste extrai os nomes entre
+- [x] Não cita nenhum tipo fora do catálogo (o teste extrai os nomes entre
    crases e confere com `tipoPorNome`).
 
 ---
 
 ## 8. F4 — IA que edita o disco
+
+**Progresso**
+
+- [/] Gerar `AGENTS.md` com instruções do perfil e formato do arquivo.
+- [/] Gerar `CLAUDE.md` apontando para `AGENTS.md`.
+- [x] Gerar `artbook.schema.json` a partir do catálogo (`src/ia/schema.mts`;
+  4 testes, lint e typecheck passaram).
+- [ ] Atualizar somente arquivos gerados pelo editor em versão anterior.
+- [ ] Preservar arquivos sem marcador, escritos ou personalizados pelo aluno.
+- [ ] Recarregar diretamente projetos válidos alterados por fora.
+- [ ] Encaminhar projetos recuperáveis para a revisão de mudanças da F3.
+- [ ] Fazer backup do arquivo quebrado antes de gravar a versão reparada.
+- [ ] Manter o documento atual intacto quando o arquivo externo não puder ser reparado.
+- [ ] Passar testes de schema, permissões, geração e recarga, além do E2E.
 
 A pasta local já existe. Faltam três coisas:
 
@@ -544,13 +687,13 @@ arquivo quebrado por fora.
 
 ### Testes — `src/ia/schema.test.mjs`
 
-1. O schema tem um ramo por tipo do catálogo, com `T` igual à chave curta (ou
+- [x] O schema tem um ramo por tipo do catálogo, com `T` igual à chave curta (ou
    ao nome, nos tipos sem chave curta).
-2. `required` de cada ramo = campos obrigatórios do catálogo.
-3. Os blocos de exemplo do `AGENTS.md` gerado conferem com o schema, por um
-   validador mínimo escrito no próprio teste (sem dependência nova): tipos,
-   `required`, `additionalProperties`.
-4. Um bloco com campo inventado falha no validador mínimo (prova de que o
+- [x] `required` de cada ramo = campos obrigatórios do catálogo.
+- [x] Exemplos NDJSON montados dos defaults do catálogo (no formato a incluir
+   no `AGENTS.md`) passam por validador mínimo no teste, conferindo tipos,
+   `required` e `additionalProperties`, sem dependência nova.
+- [x] Um bloco com campo inventado falha no validador mínimo (prova de que o
    validador do teste não aceita tudo).
 
 ### Testes — `src/ia/instrucoes.test.mjs` (parte F4)
@@ -558,14 +701,14 @@ arquivo quebrado por fora.
 Com a pasta em memória (`PastaFalsa`, hoje em `armazem.test.mjs`, movida para
 `src/ui/pasta-falsa.mjs`, um ajudante fora do padrão `*.test.mjs`):
 
-1. Pasta vazia → grava `AGENTS.md`, `CLAUDE.md` (= `@AGENTS.md`) e
+- [ ] Pasta vazia → grava `AGENTS.md`, `CLAUDE.md` (= `@AGENTS.md`) e
    `artbook.schema.json`, cada um com o marcador da versão atual.
-2. `AGENTS.md` com marcador `v0` → reescrito com `v1`.
-3. `AGENTS.md` com marcador `v1` (igual) → não reescrito (o teste confere que
+- [ ] `AGENTS.md` com marcador `v0` → reescrito com `v1`.
+- [ ] `AGENTS.md` com marcador `v1` (igual) → não reescrito (o teste confere que
    `createWritable` não foi chamado).
-4. `AGENTS.md` sem marcador (escrito pelo aluno) → intocado; os outros dois
+- [ ] `AGENTS.md` sem marcador (escrito pelo aluno) → intocado; os outros dois
    arquivos são gravados normalmente.
-5. Erro de permissão ao gravar as instruções não impede salvar o projeto: a
+- [ ] Erro de permissão ao gravar as instruções não impede salvar o projeto: a
    função devolve o problema, e quem chama só registra no diagnóstico.
 
 ### Testes — recarregar com reparo (`src/ia/recarregar.test.mjs`)
@@ -573,16 +716,32 @@ Com a pasta em memória (`PastaFalsa`, hoje em `armazem.test.mjs`, movida para
 A decisão de §8.3 fica numa função pura,
 `decidirRecarga(textoDoDisco, contexto) → { tipo: 'direto' | 'reparo' | 'falha', … }`:
 
-1. Arquivo válido → `direto`.
-2. Arquivo com um bloco sem `id` e outro com alias `paragraph` → `reparo`, com
+- [ ] Arquivo válido → `direto`.
+- [ ] Arquivo com um bloco sem `id` e outro com alias `paragraph` → `reparo`, com
    os dois reparos listados.
-3. Arquivo cortado ao meio → `falha`, com erro `X7` e `paraIA`.
-4. Arquivo com cabeçalho de outro perfil → `reparo` com aviso `N13`; o perfil
+- [ ] Arquivo cortado ao meio → `falha`, com erro `X7` e `paraIA`.
+- [ ] Arquivo com cabeçalho de outro perfil → `reparo` com aviso `N13`; o perfil
    do documento é mantido.
 
 ---
 
 ## 9. Testes: o mapa completo
+
+**Progresso**
+
+- [x] Executar testes unitários de catálogo, extração, normalização e citações
+  (41/41 passaram).
+- [ ] Executar testes unitários de comparação, aplicação, pacote e instruções.
+- [ ] Executar testes unitários de schema e recarga com reparo.
+- [x] Conferir que as 11 fixtures têm resultado esperado e usam apenas texto
+  sintético (`fixtures.test.mjs`: 11/11 passaram).
+- [ ] Executar E2E de cópia, colagem, aplicação, cancelamento e Ctrl+Z.
+- [ ] Executar E2E de resposta inválida e cópia segura dos erros.
+- [ ] Executar E2E de trecho alterado durante a ida à IA.
+- [ ] Executar E2E de apagamento total e confirmação explícita.
+- [ ] Executar E2E de edição em disco, backup e reparo.
+- [ ] Executar E2E dos controles desativados em sala colaborativa.
+- [ ] Registrar os resultados das IAs reais sem guardar conteúdo identificável.
 
 ### 9.1. Unitários (Node, `node --test`)
 
@@ -590,9 +749,10 @@ A decisão de §8.3 fica numa função pura,
 | --- | --- | --- |
 | `src/blocks/catalogo.test.mjs` | F0 | 7 |
 | `src/ia/extrair.test.mjs` | F1 | 11 |
+| `src/ia/fixtures.test.mjs` | F1 | 11 |
 | `src/ia/normalizar.test.mjs` | F1 | 16 |
 | `src/ia/citacoes.test.mjs` | F1 | 7 |
-| `src/ia/comparar.test.mjs` | F2 | 9 |
+| `src/ia/comparar.test.mjs` | F2 | 11 |
 | `src/ia/aplicar.test.mjs` | F2 | 8 |
 | `src/ia/pacote.test.mjs` | F3 | 9 |
 | `src/ia/instrucoes.test.mjs` | F3 + F4 | 2 + 5 |
@@ -635,18 +795,21 @@ real que falha, ela vira fixture (sem o conteúdo do trabalho).
 Seguindo o padrão de `testes/voz/testar.py`, com `/usr/bin/chromium-browser`
 e uma instância isolada do `serve.py` (`ARTBOOK_DATA_DIR` temporário):
 
-1. **Copiar:** com o exemplo carregado, copiar o capítulo 2 → a área de
+- [ ] **Copiar:** com o exemplo carregado, copiar o capítulo 2 → a área de
    transferência tem o pacote, com o trecho e `SEU PEDIDO:`.
-2. **Colar e aplicar:** colar `fixtures/cercas-com-explicacao.txt` adaptado
+- [ ] **Colar e aplicar:** colar `fixtures/cercas-com-explicacao.txt` adaptado
    ao exemplo → a janela lista alterados/adicionados → aplicar → a folha
    mostra o texto novo → Ctrl+Z volta tudo num passo.
-3. **Erros:** colar `cortada.txt` → aplicar desabilitado → "copiar erros para
+- [ ] **Apagamento total:** resposta vazia para um trecho de um bloco → a janela
+   avisa que o bloco inteiro será removido; aplicar continua desabilitado até
+   confirmação explícita; cancelar preserva o documento.
+- [ ] **Erros:** colar `cortada.txt` → aplicar desabilitado → "copiar erros para
    a IA" põe na área de transferência um texto sem o conteúdo do trabalho.
-4. **Trecho mudou:** copiar, editar um parágrafo do trecho, colar a resposta →
+- [ ] **Trecho mudou:** copiar, editar um parágrafo do trecho, colar a resposta →
    aviso de que o trecho mudou.
-5. **Colaboração:** dentro de uma sala, os itens do menu IA estão
+- [ ] **Colaboração:** dentro de uma sala, os itens do menu IA estão
    desabilitados.
-6. **Pasta + IA de disco:** com a pasta (o seletor trocado por uma pasta do
+- [ ] **Pasta + IA de disco:** com a pasta (o seletor trocado por uma pasta do
    OPFS, como no E2E da pasta local), o `AGENTS.md` é gravado; escrever por
    fora um `projeto.ndjson` com um alias e um id faltando → ao focar a aba,
    a janela de reparo aparece → aplicar grava o arquivo consertado e o
@@ -659,6 +822,10 @@ Ver §10.F5. Roda à mão, com chaves de API, e não entra no `node --test`.
 ---
 
 ## 10. Fases e pendências
+
+**Progresso das fases:** use as caixas da seção **Acompanhamento** como visão
+geral; as caixas em cada fase registram os entregáveis menores. Marcar uma
+fase como concluída exige que seus itens estejam implementados e verificados.
 
 | Fase | Entrega | Depende de |
 | --- | --- | --- |
@@ -679,11 +846,35 @@ passa com reparo / falha, e quais reparos mais aparecem. Os números vão para
 quais aliases faltam; onde as instruções confundem. O harness mora em
 `testes/ia/` (local, como o resto de `testes/`).
 
+**Progresso do F5**
+
+- [ ] Preparar tarefas de prova sem dados ou textos identificáveis de alunos.
+- [ ] Rodar cada tarefa com o pacote real no ChatGPT, Claude e Gemini.
+- [ ] Registrar por execução: serviço/modelo, versão das instruções, resultado
+  direto/com reparo/falha, códigos de reparo e tamanho do pacote.
+- [ ] Cobrir organização de rascunho em capítulos nos três serviços.
+- [ ] Cobrir inclusão de referências novas e citações correspondentes nos três.
+- [ ] Cobrir padronização das legendas do perfil TG ITA nos três.
+- [ ] Cobrir transformação de texto em tabela nos três serviços.
+- [ ] Cobrir divisão de uma seção longa nos três serviços.
+- [ ] Converter falhas reproduzíveis em fixtures anonimizadas.
+- [ ] Publicar relatório em `docs/relatorios/` e rever aliases, instruções,
+  forma das chaves e aviso de tamanho.
+
 **F6 — conector MCP.** Ferramentas `ler_estrutura`, `ler_trecho`,
 `aplicar_trecho` e `validar`, todas passando por `normalizar`. A variante
 mais forte entra na sala de colaboração como um participante, e a edição
 aparece ao vivo na tela do aluno. Só depois de F5 mostrar que o caminho
 copiar/colar funciona.
+
+**Progresso do F6 — futuro**
+
+- [ ] Definir o contrato e as permissões das ferramentas MCP.
+- [ ] Implementar `ler_estrutura` e `ler_trecho` com seleção limitada ao projeto.
+- [ ] Implementar `validar` usando o mesmo núcleo de F1.
+- [ ] Implementar `aplicar_trecho` usando comparação e aplicação de F2.
+- [ ] Cobrir entradas inválidas, ids fora do projeto e autorização.
+- [ ] Só avaliar edição colaborativa ao vivo depois de validar F3–F5.
 
 ### Decisões em aberto
 
@@ -693,8 +884,9 @@ copiar/colar funciona.
 2. **Colaboração.** Aplicar a resposta numa sala exige publicar a troca no
    Y.Doc pela `ponte.mts`, como uma operação de estrutura. v1 desabilita.
 3. **Chaves do pacote.** Legíveis por hipótese; F5 confirma.
-4. **Limites.** 4 MB e 3.000 objetos na extração; ~100 mil tokens estimados
-   no pacote. Ajustar com F5.
+4. **Limites.** 4 MB e 3.000 objetos na extração; aviso inicial de pacote
+   acima de 24 mil tokens estimados (caracteres ÷ 4), sem bloqueio por modelo.
+   Calibrar o aviso com F5; manter também visível o tamanho em caracteres.
 5. **Chave curta de `subsecao`, `subsubsecao` e `pretextuais-unip`.** Criar
    agora (muda o formato do arquivo: precisa de versão nova e migração) ou
    manter o nome inteiro em `T`. Proposta: manter; o catálogo aceita os dois.

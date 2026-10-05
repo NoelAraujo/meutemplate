@@ -1,9 +1,10 @@
 // filepath: web/src/blocks/registry/blocos/figura.ts
 import { paragrafos, textoSimples, paraLaTeX } from '../../../inline.ts';
-import { COLUNA, TIPO_CAMPO, TIPO_BLOCO, CREDITO_PADRAO } from '../../../constants.ts';
+import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
 import { CAMPO_ETIQUETA, attr, comMarcas, creditoDe, esc } from '../comum.ts';
 import { attrMedidas, larguraDaFigura, legendaHTML, identificacaoIlustracaoUnipHTML, fonteIlustracaoUnipHTML, ehFonteAutoriaPropria } from '../desenho.ts';
 import type { DefinicaoBloco } from '../comum.ts';
+import { defaultsDoTipo } from '../../catalogo.mts';
 
 // --- \begin{sidefigure} + \sidecaption (l.368-389) ----------------------
 export const figura: DefinicaoBloco = {
@@ -21,8 +22,7 @@ export const figura: DefinicaoBloco = {
       dica: 'Preenchido automaticamente com o ano atual; pode ser alterado.' }] : []),
     CAMPO_ETIQUETA,
   ],
-  defaults: { imagem: '', figuraLargura: '', legenda: 'O que o desenho mostra.',
-    credito: CREDITO_PADRAO, anoFonte: String(new Date().getFullYear()), etiqueta: '' },
+  defaults: defaultsDoTipo(TIPO_BLOCO.FIGURA),
   colunaPadrao: COLUNA.TEXTO,
   trocaColuna: true,
   espacos: { antes: 10, depois: 10 },

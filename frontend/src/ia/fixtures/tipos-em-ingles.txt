@@ -1,0 +1,2 @@
+{"id":"b00000001","tipo":"paragraph","dados":{"texto":"Texto sintético."}}
+{"id":"b00000002","tipo":"section","dados":{"titulo":"Seção sintética"}}

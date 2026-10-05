@@ -1,10 +1,11 @@
 // filepath: web/src/blocks/registry/blocos/codigo.ts
 import { paraLaTeX } from '../../../inline.ts';
 import { fatiaDeLinhas } from '../../../paginar.ts';
-import { COLUNA, TIPO_CAMPO, TIPO_BLOCO, LINGUAGEM, CREDITO_PADRAO } from '../../../constants.ts';
+import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
 import { OPCOES_LINGUAGEM, attr, creditoDe, creditoDoPrograma, editavel, esc } from '../comum.ts';
 import { realcar } from '../realce.ts';
 import type { DefinicaoBloco } from '../comum.ts';
+import { defaultsDoTipo } from '../../catalogo.mts';
 
 // --- cartão de código (l.467-527) ---------------------------------------
 export const codigo: DefinicaoBloco = {
@@ -20,8 +21,7 @@ export const codigo: DefinicaoBloco = {
       dica: 'o .cls já usa breaklines=true nas duas listagens: sim é o fiel ao PDF' },
     { key: 'codigo', label: 'Código', tipo: TIPO_CAMPO.AREA },
   ],
-  defaults: { linguagem: LINGUAGEM.JULIA, titulo: '', credito: CREDITO_PADRAO, quebra: 'sim',
-    codigo: 'function soma(a, b)\n    return a + b\nend' },
+  defaults: defaultsDoTipo(TIPO_BLOCO.CODIGO),
   colunaPadrao: COLUNA.TEXTO,
   trocaColuna: true,
   // o .cls: before = \addvspace{6pt} + \needspace{6\baselineskip}, after 6pt

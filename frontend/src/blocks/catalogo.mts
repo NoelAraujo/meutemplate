@@ -1,0 +1,161 @@
+/** Metadados puros dos tipos de bloco usados pelo fluxo de edição com IA. */
+export interface MetadadosTipoBloco {
+  readonly tipo: string;
+  readonly chaveCurta?: string;
+  readonly nome: string;
+  readonly descricao: string;
+  readonly aliases: readonly string[];
+  readonly perfis?: readonly string[];
+}
+
+export interface CampoCatalogo {
+  readonly chave: string;
+  readonly tipo: 'texto' | 'area' | 'simnao' | 'booleano' | 'numero' | 'imagem'
+    | 'tabela' | 'linhas' | 'livre';
+  readonly inline?: boolean;
+  readonly obrigatorio: boolean;
+  readonly descricao: string;
+  readonly valores?: readonly string[];
+  readonly campos?: readonly CampoCatalogo[];
+}
+
+export interface TipoCatalogo extends MetadadosTipoBloco {
+  readonly campos: readonly CampoCatalogo[];
+  readonly defaults: Readonly<Record<string, unknown>>;
+}
+
+/**
+ * Nomes e identificadores que a IA pode usar para descrever blocos.
+ * Defaults e campos são acrescentados ao catálogo na próxima etapa de F0.
+ */
+export const TIPOS_CATALOGO: readonly MetadadosTipoBloco[] = [
+  { tipo: 'capitulo', chaveCurta: 'c', nome: 'Capítulo', descricao: 'Abre um capítulo do trabalho.', aliases: ['chapter'] },
+  { tipo: 'secao', chaveCurta: 's', nome: 'Seção', descricao: 'Organiza o texto em uma seção.', aliases: ['section'] },
+  { tipo: 'subsecao', nome: 'Subseção', descricao: 'Organiza o texto em uma subseção.', aliases: ['subsection'] },
+  { tipo: 'subsubsecao', nome: 'Subsubseção', descricao: 'Organiza o texto em uma subseção de terceiro nível.', aliases: ['subsubsection'] },
+  { tipo: 'paragrafo', chaveCurta: 'p', nome: 'Parágrafo', descricao: 'Contém texto corrido do trabalho.', aliases: ['paragraph', 'par'] },
+  { tipo: 'lista', chaveCurta: 'l', nome: 'Lista', descricao: 'Apresenta itens com marcadores ou numeração.', aliases: ['list'] },
+  { tipo: 'codigo', chaveCurta: 'k', nome: 'Código', descricao: 'Apresenta código-fonte com linguagem identificada.', aliases: ['code'] },
+  { tipo: 'equacao', chaveCurta: 'e', nome: 'Equação', descricao: 'Apresenta uma expressão matemática em LaTeX.', aliases: ['equation'] },
+  { tipo: 'tabela', chaveCurta: 't', nome: 'Tabela', descricao: 'Apresenta dados organizados em células.', aliases: ['table'] },
+  { tipo: 'figura', chaveCurta: 'f', nome: 'Figura', descricao: 'Apresenta uma imagem do projeto com legenda e crédito.', aliases: ['figure'] },
+  { tipo: 'nota-lateral', chaveCurta: 'n', nome: 'Nota lateral', descricao: 'Apresenta uma observação na margem.', aliases: ['side-note', 'sidenote'] },
+  { tipo: 'citacao', chaveCurta: 'q', nome: 'Citação destacada', descricao: 'Destaca uma citação com autoria.', aliases: ['quote', 'quotation'] },
+  { tipo: 'referencia', chaveCurta: 'r', nome: 'Referência bibliográfica', descricao: 'Registra uma entrada bibliográfica em BibTeX.', aliases: ['reference', 'bibliography-entry'] },
+  { tipo: 'prancha', chaveCurta: 'P', nome: 'Prancha', descricao: 'Compõe uma página inteira com figuras e código.', aliases: ['plate'] },
+  { tipo: 'pretextuais-ita', chaveCurta: 'I', nome: 'Páginas pré-textuais · TG ITA', descricao: 'Gera as páginas pré-textuais do perfil TG ITA.', aliases: ['ita-front-matter'], perfis: ['tg-ita'] },
+  { tipo: 'pretextuais-unip', nome: 'Páginas pré-textuais · TCC UNIP', descricao: 'Gera as páginas pré-textuais do perfil TCC UNIP.', aliases: ['unip-front-matter'], perfis: ['tcc-unip'] },
+];
+
+for (const tipo of TIPOS_CATALOGO) {
+  Object.freeze(tipo.aliases);
+  if (tipo.perfis) Object.freeze(tipo.perfis);
+  Object.freeze(tipo);
+}
+Object.freeze(TIPOS_CATALOGO);
+
+const campo = (chave: string, tipo: CampoCatalogo['tipo'], descricao: string,
+  opcoes: Partial<CampoCatalogo> = {}): CampoCatalogo => Object.freeze({
+  chave, tipo, obrigatorio: true, descricao, ...opcoes,
+});
+const camposPorDefaults = (defaults: Record<string, unknown>, descricao: string): CampoCatalogo[] => (
+  Object.entries(defaults).map(([chave, valor]) => campo(chave,
+    typeof valor === 'boolean' ? 'booleano' : typeof valor === 'number' ? 'numero'
+      : Array.isArray(valor) ? 'area' : 'texto', descricao))
+);
+
+const credito = 'Autoria Própria';
+const ano = String(new Date().getFullYear());
+const linguagem = 'Julia';
+const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = {
+  capitulo: {
+    campos: [campo('numero', 'texto', 'Número impresso do capítulo.'), campo('prefixo', 'texto', 'Prefixo usado na numeração das seções.'), campo('titulo', 'texto', 'Título do capítulo.')],
+    defaults: { numero: '', prefixo: '', titulo: 'Novo capítulo' },
+  },
+  secao: { campos: [campo('titulo', 'texto', 'Título da seção.')], defaults: { titulo: 'Nova seção' } },
+  subsecao: { campos: [campo('titulo', 'texto', 'Título da subseção.')], defaults: { titulo: 'Nova subseção' } },
+  subsubsecao: { campos: [campo('titulo', 'texto', 'Título da subsubseção.')], defaults: { titulo: 'Nova subsubseção' } },
+  paragrafo: { campos: [campo('texto', 'area', 'Texto corrido; aceita marcação inline.', { inline: true })], defaults: { texto: 'Escreva aqui. Uma linha em branco começa outro parágrafo.' } },
+  lista: {
+    campos: [campo('itens', 'area', 'Um item por linha.', { inline: true }), campo('marcada', 'simnao', 'Usa marcadores em vez de numeração.', { valores: ['sim', 'nao'] })],
+    defaults: { itens: 'Primeiro item\nSegundo item', marcada: 'sim' },
+  },
+  codigo: {
+    campos: [campo('linguagem', 'texto', 'Linguagem para realce de sintaxe.'), campo('titulo', 'texto', 'Título opcional.'), campo('credito', 'texto', 'Crédito do código.'), campo('quebra', 'simnao', 'Quebra linhas longas.', { valores: ['sim', 'nao'] }), campo('codigo', 'area', 'Código-fonte.')],
+    defaults: { linguagem, titulo: '', credito, quebra: 'sim', codigo: 'function soma(a, b)\n    return a + b\nend' },
+  },
+  equacao: {
+    campos: [campo('latex', 'area', 'Expressão matemática em LaTeX.', { inline: true }), campo('numerada', 'simnao', 'Exibe numeração.', { valores: ['sim', 'nao'] }), campo('anoFonte', 'texto', 'Ano da fonte quando a autoria é própria.'), campo('etiqueta', 'texto', 'Chave para referências cruzadas.')],
+    defaults: { latex: 'x = 3', numerada: 'nao', anoFonte: ano, etiqueta: '' },
+  },
+  tabela: {
+    campos: [campo('legenda', 'area', 'Legenda da tabela.', { inline: true }), campo('credito', 'texto', 'Crédito da tabela.'), campo('etiqueta', 'texto', 'Chave para referências cruzadas.'), campo('listrada', 'booleano', 'Alterna a cor das linhas.'), campo('tabela', 'tabela', 'Células organizadas em linhas e colunas.', { campos: [campo('linhas', 'linhas', 'Matriz de células de texto.')] })],
+    defaults: { legenda: 'O que a tabela mostra.', credito, etiqueta: '', listrada: false, tabela: { linhas: [['Coluna A', 'Coluna B'], ['valor 1', 'valor 2']] } },
+  },
+  figura: {
+    campos: [campo('imagem', 'imagem', 'Caminho de imagem existente no projeto.'), campo('figuraLargura', 'texto', 'Largura máxima relativa à coluna.'), campo('legenda', 'area', 'Legenda da figura.', { inline: true }), campo('credito', 'texto', 'Crédito da figura.'), campo('anoFonte', 'texto', 'Ano da fonte quando a autoria é própria.'), campo('etiqueta', 'texto', 'Chave para referências cruzadas.')],
+    defaults: { imagem: '', figuraLargura: '', legenda: 'O que o desenho mostra.', credito, anoFonte: ano, etiqueta: '' },
+  },
+  'nota-lateral': {
+    campos: [campo('titulo', 'texto', 'Título opcional da nota.', { inline: true }), campo('corpo', 'area', 'Conteúdo da nota.', { inline: true })],
+    defaults: { titulo: 'Observação', corpo: 'Conteúdo da nota lateral.' },
+  },
+  citacao: {
+    campos: [campo('texto', 'area', 'Texto da citação.', { inline: true }), campo('autor', 'texto', 'Autoria da citação.', { inline: true })],
+    defaults: { texto: 'A frase que merece destaque.', autor: credito },
+  },
+  referencia: {
+    campos: [campo('bibtex', 'area', 'Entrada bibliográfica BibTeX.'), campo('chave', 'texto', 'Chave de citação derivada.'), campo('autor', 'texto', 'Autoria derivada.'), campo('titulo', 'texto', 'Título derivado.'), campo('ano', 'texto', 'Ano derivado.'), campo('detalhes', 'texto', 'Dados editoriais derivados.')],
+    defaults: { bibtex: '', chave: '', autor: '', titulo: '', ano: '', detalhes: '' },
+  },
+  prancha: {
+    campos: [campo('modelo', 'texto', 'Modelo de composição da página.'), campo('recorte', 'booleano', 'Recorta imagens para preencher as células.'), campo('sangrar', 'booleano', 'Usa a página inteira, sem margens.'), campo('vao', 'texto', 'Espaço entre elementos.'), campo('tema', 'texto', 'Tema visual da página.', { valores: ['escuro', 'claro'] }), campo('mostrarTitulo', 'booleano', 'Exibe o título.'), campo('numero', 'texto', 'Número da prancha.'), campo('titulo', 'texto', 'Título da prancha.'), campo('linhas', 'linhas', 'Linhas de figuras e código.', { campos: [campo('id', 'texto', 'Identificador da linha.'), campo('figura', 'livre', 'Imagem, legenda e crédito.'), campo('codigo', 'livre', 'Linguagem, código e crédito do programa.')] })],
+    defaults: { modelo: 'livre', recorte: false, sangrar: false, vao: '', tema: 'escuro', mostrarTitulo: false, numero: '', titulo: '', linhas: [{ id: 'l0', figura: { imagem: '', figuraLargura: '1', legendaFigura: 'O desenho à esquerda.', credito, etiqueta: '' }, codigo: { linguagem, codigo: 'function curva(x)\n    return sin(x) / (1 + x^2)\nend', creditoPrograma: credito } }] },
+  },
+  'pretextuais-ita': {
+    campos: [],
+    defaults: { autores: [''], titulo: '', curso: '', ano, orientador: '', coorientador: '', orientadorGenero: 'masculino', orientadorTitulacao: '', coorientadorGenero: 'masculino', coorientadorTitulacao: '', temCoorientador: false, temDedicatoria: true, temAgradecimentos: true, temEpigrafe: true, dataAprovacao: '', dedicatoria: '', agradecimentos: '', epigrafe: '', autorEpigrafe: '', resumo: '', palavrasChave: '', abstract: '', keywords: '', siglas: '', simbolos: '', larguraColunaSimbolosMm: 12.5, tamanhoFonteSiglasPt: 12, temApendices: false, tituloApendices: '', apendices: '', temAnexos: false, tituloAnexos: '', anexos: '', temGlossario: false, tituloGlossario: '', glossario: '', temFolhaRegistro: true, paginasRegistro: '', registroNacional: '', registroSigilo: '' },
+  },
+  'pretextuais-unip': {
+    campos: [],
+    defaults: { autores: [''], titulo: '', subtitulo: '', curso: '', grauGraduacao: '', tituloGraduacao: '', cidade: '', ano, fichaAreaConcentracao: '', fichaAssuntos: '', natureza: '', orientador: '', orientadorGenero: 'masculino', orientadorTitulacao: '', coorientador: '', coorientadorGenero: 'masculino', coorientadorTitulacao: '', temCoorientador: false, dataAprovacao: '', banca0: '', banca1: '', banca2: '', temDedicatoria: false, dedicatoria: '', temAgradecimentos: false, agradecimentos: '', temEpigrafe: false, epigrafe: '', autorEpigrafe: '', resumo: '', palavrasChave: '', abstract: '', keywords: '', temListaFiguras: false, temListaTabelas: false, temAbreviaturas: false, abreviaturas: '', temSiglas: false, siglas: '', temSimbolos: false, simbolos: '', temApendice: false, tituloApendice: '', conteudoApendice: '', temAnexo: false, tituloAnexo: '', conteudoAnexo: '' },
+  },
+};
+
+/** Catálogo completo de metadados de IA, defaults e campos do formato. */
+export const CATALOGO: readonly TipoCatalogo[] = Object.freeze(TIPOS_CATALOGO.map((tipo) => {
+  const definicao = definições[tipo.tipo];
+  const campos = tipo.tipo.startsWith('pretextuais-')
+    ? camposPorDefaults(definicao.defaults, tipo.descricao) : definicao.campos;
+  for (const item of campos) Object.freeze(item);
+  Object.freeze(campos);
+  return Object.freeze({ ...tipo, ...definicao, campos, defaults: Object.freeze(definicao.defaults) });
+}));
+const CATALOGO_POR_TIPO = new Map(CATALOGO.map((tipo) => [tipo.tipo, tipo]));
+
+/** Novo objeto de defaults para o registry, sem expor os dados do catálogo à mutação. */
+export function defaultsDoTipo(tipo: string): Record<string, unknown> {
+  const item = CATALOGO_POR_TIPO.get(tipo);
+  if (!item) throw new Error(`tipo de bloco ausente do catálogo: ${tipo}`);
+  return structuredClone(item.defaults);
+}
+
+const semAcentos = (valor: string): string => valor.normalize('NFD')
+  .replace(/[\u0300-\u036f]/gu, '').toLocaleLowerCase('pt-BR').trim();
+
+/** Resolve tipo, nome legível, chave curta ou alias para um tipo conhecido. */
+export function tipoPorNome(nome: string): TipoCatalogo | null {
+  if (typeof nome !== 'string') return null;
+  // As chaves do NDJSON diferenciam maiúsculas de minúsculas (`p` ≠ `P`).
+  const exato = CATALOGO.find((tipo) => tipo.tipo === nome || tipo.chaveCurta === nome);
+  if (exato) return exato;
+  const procurado = semAcentos(nome);
+  if (!procurado) return null;
+  return CATALOGO.find((tipo) => [tipo.tipo, tipo.nome, ...tipo.aliases]
+    .some((termo) => semAcentos(termo) === procurado)) ?? null;
+}
+
+/** Tipos universais e os específicos do perfil solicitado. */
+export function tiposDoPerfil(perfil: string): readonly TipoCatalogo[] {
+  return CATALOGO.filter((tipo) => !tipo.perfis || tipo.perfis.includes(perfil));
+}

@@ -4,6 +4,7 @@ import { fatiaDeItens } from '../../../paginar.ts';
 import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
 import { attr, editavel, meio } from '../comum.ts';
 import type { DefinicaoBloco } from '../comum.ts';
+import { defaultsDoTipo } from '../../catalogo.mts';
 
 // --- lista (itemize/enumerate) ------------------------------------------
 export const lista: DefinicaoBloco = {
@@ -13,7 +14,7 @@ export const lista: DefinicaoBloco = {
     { key: 'itens', label: 'Itens', tipo: TIPO_CAMPO.AREA, inline: true },
     { key: 'marcada', label: 'Marcadores', tipo: TIPO_CAMPO.ESCOLHA, opcoes: [['sim', '• marcadores'], ['nao', '1. numerada']] },
   ],
-  defaults: { itens: 'Primeiro item\nSegundo item', marcada: 'sim' },
+  defaults: defaultsDoTipo(TIPO_BLOCO.LISTA),
   colunaPadrao: COLUNA.TEXTO,
   espacos: { antes: 5, depois: 5 },
   fatias: (b, ctx) => {

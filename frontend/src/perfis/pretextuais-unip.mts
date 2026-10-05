@@ -4,6 +4,7 @@ import type { DadosOrientacaoIta, GeneroOrientacao } from './orientacao-ita.mts'
 import { htmlMatematica } from '../matematica.ts';
 import { normalizarAutores } from './pretextuais-ita.mts';
 import { formatarNomeReferencia } from './pretextuais-ita-folhas.mts';
+import { defaultsDoTipo } from '../blocks/catalogo.mts';
 
 /** Dados do bloco pré-textual UNIP. O schema é dinâmico; os campos de
  *  orientação têm tipo próprio porque `apresentacaoOrientador` os consome. */
@@ -406,16 +407,4 @@ export function gerarPaginasPosTextuaisUnip({ id = '', dados = {}, blocos = [], 
   return saida;
 }
 
-export const defaultsPretextuaisUnip = {
-  autores: [''], titulo: '', subtitulo: '', curso: '', grauGraduacao: '', tituloGraduacao: '', cidade: '', ano: String(new Date().getFullYear()),
-  fichaAreaConcentracao: '', fichaAssuntos: '',
-  natureza: '', orientador: '', orientadorGenero: 'masculino', orientadorTitulacao: '',
-  coorientador: '', coorientadorGenero: 'masculino', coorientadorTitulacao: '', temCoorientador: false, dataAprovacao: '',
-  banca0: '', banca1: '', banca2: '', temDedicatoria: false, dedicatoria: '',
-  temAgradecimentos: false, agradecimentos: '', temEpigrafe: false, epigrafe: '', autorEpigrafe: '',
-  resumo: '', palavrasChave: '', abstract: '', keywords: '',
-  temListaFiguras: false, temListaTabelas: false,
-  temAbreviaturas: false, abreviaturas: '', temSiglas: false, siglas: '', temSimbolos: false, simbolos: '',
-  temApendice: false, tituloApendice: '', conteudoApendice: '',
-  temAnexo: false, tituloAnexo: '', conteudoAnexo: '',
-};
+export const defaultsPretextuaisUnip = defaultsDoTipo('pretextuais-unip');

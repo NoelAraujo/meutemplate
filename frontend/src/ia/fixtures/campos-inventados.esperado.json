@@ -1,0 +1,15 @@
+{
+  "extracao": [],
+  "tipos": [
+    "capitulo"
+  ],
+  "reparos": [
+    "N7-default",
+    "N7-default",
+    "N8-campo-desconhecido",
+    "N8-campo-desconhecido",
+    "N8-campo-desconhecido"
+  ],
+  "erros": [],
+  "avisos": []
+}

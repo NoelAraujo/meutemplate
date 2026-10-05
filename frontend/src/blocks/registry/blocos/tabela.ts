@@ -1,10 +1,11 @@
 // filepath: web/src/blocks/registry/blocos/tabela.ts
 import { paragrafos, textoSimples, paraLaTeX } from '../../../inline.ts';
 import { modeloDaTabela, gradeDaTabelaHTML, gradeDaTabelaTeX, textoQuebravelTeX } from '../../tabela.mts';
-import { COLUNA, TIPO_CAMPO, TIPO_BLOCO, CREDITO_PADRAO } from '../../../constants.ts';
+import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
 import { CAMPO_ETIQUETA, attr, comMarcas, creditoDe, editavel, esc } from '../comum.ts';
 import { legendaHTML } from '../desenho.ts';
 import type { DefinicaoBloco } from '../comum.ts';
+import { defaultsDoTipo } from '../../catalogo.mts';
 
 // --- tabela: legenda abaixo; filetes como no exemplo do .cls) --------------
 export const tabela: DefinicaoBloco = {
@@ -18,13 +19,7 @@ export const tabela: DefinicaoBloco = {
     { key: 'listrada', label: 'Linhas listradas (amarelo claro)', tipo: 'alternancia' },
   ],
   dicaInline: 'Clique numa célula para escrever. A primeira linha é o cabeçalho. Os botões acima inserem ou removem linhas e colunas junto da célula selecionada.',
-  defaults: {
-    legenda: 'O que a tabela mostra.',
-    credito: CREDITO_PADRAO,
-    etiqueta: '',
-    listrada: false,
-    tabela: { linhas: [['Coluna A', 'Coluna B'], ['valor 1', 'valor 2']] },
-  },
+  defaults: defaultsDoTipo(TIPO_BLOCO.TABELA),
   colunaPadrao: COLUNA.TEXTO,
   espacos: { antes: 10, depois: 10 },
   fatias: (b, ctx) => {

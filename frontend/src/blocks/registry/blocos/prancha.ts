@@ -1,11 +1,12 @@
 // filepath: web/src/blocks/registry/blocos/prancha.ts
-import { MODELO, modeloPorId, sangrarAtivo } from '../../prancha.mts';
-import { COLUNA, TIPO_CAMPO, TIPO_BLOCO, TIPO_LINHA_PRANCHA, LINGUAGEM, CREDITO_PADRAO } from '../../../constants.ts';
+import { modeloPorId, sangrarAtivo } from '../../prancha.mts';
+import { COLUNA, TIPO_CAMPO, TIPO_BLOCO, TIPO_LINHA_PRANCHA } from '../../../constants.ts';
 import { CAMPO_ETIQUETA, OPCOES_LINGUAGEM } from '../comum.ts';
 import { htmlDaDobra, htmlDaPrancha } from '../prancha-folha.ts';
 import { toTeXDaPrancha } from '../prancha-tex.ts';
 import { fatiasDaPranchaIta } from '../prancha-ita.ts';
 import type { DefinicaoBloco } from '../comum.ts';
+import { defaultsDoTipo } from '../../catalogo.mts';
 
 // Prancha: a página inteira, em modelo livre (linhas de figura e código) ou
 // num dos mockups de figura (grade, colunas, figura na dobra).
@@ -48,23 +49,7 @@ export const prancha: DefinicaoBloco = {
     ],
   },
   dicaInline: 'Escreva legendas, créditos e código na própria página. Use + título se precisar de cabeçalho. Os outros botões acrescentam ou removem linhas; abra “imagem” para escolher um arquivo e ajustar a largura, ou “código” para escolher a linguagem. Clique numa célula para editar só ela no painel da direita. No painel, o Modelo da página troca as linhas por um mockup que distribui as figuras na mancha.',
-  defaults: {
-    modelo: MODELO.LIVRE,
-    recorte: false,
-    sangrar: false,
-    vao: '',
-    tema: 'escuro',
-    mostrarTitulo: false,
-    numero: '',
-    titulo: '',
-    linhas: [{
-      id: 'l0',
-      figura: { imagem: '', figuraLargura: '1', legendaFigura: 'O desenho à esquerda.',
-        credito: CREDITO_PADRAO, etiqueta: '' },
-      codigo: { linguagem: LINGUAGEM.JULIA, codigo: 'function curva(x)\n    return sin(x) / (1 + x^2)\nend',
-        creditoPrograma: CREDITO_PADRAO },
-    }],
-  },
+  defaults: defaultsDoTipo(TIPO_BLOCO.PRANCHA),
   colunaPadrao: COLUNA.TEXTO,
   foraDaGrade: true,
   espacos: { antes: 0, depois: 0 },

@@ -3,36 +3,15 @@
 // serialização, validação, migração e reabertura para todos os tipos de
 // bloco — inclusive prancha e tabela.
 //
-// O registry aqui é um ESPELHO dos `defaults` de blocks/registry.js. Se um
-// tipo ganhar campo novo lá, o espelho precisa acompanhar — é o preço de o
-// registry real não importar no Node (MathLive exige HTMLElement).
-
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { CATALOGO } from './blocks/catalogo.mts';
 import { serializar, paraNDJSON, parsear, validar, migrar, abrir, VERSAO_ATUAL } from './projeto.mts';
 
-const registry = {
-  capitulo: { defaults: { numero: '', prefixo: '', titulo: 'Novo capítulo' } },
-  secao: { defaults: { titulo: 'Nova seção' } },
-  paragrafo: { defaults: { texto: 'Escreva aqui.' } },
-  lista: { defaults: { itens: 'Primeiro item\nSegundo item', marcada: 'sim' } },
-  'nota-lateral': { defaults: { titulo: 'Observação', corpo: 'Conteúdo da nota lateral.' } },
-  citacao: { defaults: { texto: 'A frase que merece destaque.', autor: 'Autoria Própria' } },
-  codigo: { defaults: { linguagem: 'Julia', titulo: '', credito: 'Autoria Própria',
-    quebra: 'sim', codigo: 'function soma(a, b)\n    return a + b\nend' } },
-  equacao: { defaults: { latex: 'x = 3', numerada: 'nao', etiqueta: '' } },
-  prancha: { defaults: { tema: 'escuro', mostrarTitulo: false, numero: '', titulo: '', linhas: [] } },
-  tabela: { defaults: { legenda: 'O que a tabela mostra.', credito: 'Autoria Própria',
-    etiqueta: '', listrada: false, tabela: { linhas: [['Coluna A', 'Coluna B'], ['valor 1', 'valor 2']] } } },
-  referencia: { defaults: { bibtex: '@misc{chave2026,\n  author = {SOBRENOME, Nome}\n}',
-    chave: 'chave2026', autor: 'SOBRENOME, Nome',
-    titulo: 'Título da obra', ano: '2026', detalhes: 'Local: Editora.' } },
-  figura: { defaults: { imagem: '', legenda: 'O que o desenho mostra.',
-    credito: 'Autoria Própria', etiqueta: '' } },
-  'pretextuais-ita': { defaults: { autor: '', autor2: '', titulo: '', curso: '', ano: '', orientador: '', coorientador: '',
-    dedicatoria: '', agradecimentos: '', epigrafe: '', autorEpigrafe: '', resumo: '', palavrasChave: '',
-    abstract: '', keywords: '', siglas: '', simbolos: '' } },
-};
+// O registry real importa módulos de desenho que precisam de DOM. No Node,
+// a validação usa os mesmos defaults puros que alimentam esses módulos.
+const registry = Object.fromEntries(CATALOGO.map(({ tipo, defaults }) => [tipo, { defaults }]));
 
 /** Documento com um bloco de cada tipo (exceto os dois de abertura,
  *  cobertos à parte), como o editor o teria em memória. */
@@ -55,17 +34,21 @@ function docCompleto() {
       { id: 'b6', tipo: 'citacao', dados: { texto: 'Citação.', autor: 'Autor' } },
       { id: 'b7', tipo: 'codigo', dados: { linguagem: 'Python', titulo: '', credito: '',
         quebra: 'sim', codigo: 'print(1)' } },
-      { id: 'b8', tipo: 'equacao', dados: { latex: 'x = 3', numerada: 'sim', etiqueta: 'eq:x' } },
-      { id: 'b9', tipo: 'prancha', dados: { tema: 'escuro', mostrarTitulo: true,
+      { id: 'b8', tipo: 'equacao', dados: { ...registry.equacao.defaults,
+        latex: 'x = 3', numerada: 'sim', etiqueta: 'eq:x' } },
+      { id: 'b9', tipo: 'prancha', dados: { ...registry.prancha.defaults, tema: 'escuro', mostrarTitulo: true,
         numero: 'Prancha 1', titulo: 'Estudo', linhas: [linhaPrancha] } },
       { id: 'b10', tipo: 'tabela', dados: { legenda: 'Dados.', credito: '', etiqueta: 'tab:d',
         listrada: true, tabela: { linhas: [['A'], ['1']] } } },
       { id: 'b11', tipo: 'referencia', dados: { bibtex: '@misc{silva2020,\n  author = {SILVA, João}\n}',
         chave: 'silva2020', autor: 'SILVA, João',
         titulo: 'Obra', ano: '2020', detalhes: 'São Paulo: Ed.' } },
-      { id: 'b12', tipo: 'figura', dados: { imagem: 'figs/mapa.png', legenda: 'Mapa.',
+      { id: 'b12', tipo: 'figura', dados: { ...registry.figura.defaults, imagem: 'figs/mapa.png', legenda: 'Mapa.',
         credito: '', etiqueta: 'fig:mapa' }, coluna: 'nota' },
       { id: 'b13', tipo: 'pretextuais-ita', dados: { ...registry['pretextuais-ita'].defaults } },
+      { id: 'b14', tipo: 'subsecao', dados: { titulo: 'Subseção' } },
+      { id: 'b15', tipo: 'subsubsecao', dados: { titulo: 'Subsubseção' } },
+      { id: 'b16', tipo: 'pretextuais-unip', dados: { ...registry['pretextuais-unip'].defaults } },
     ],
   };
 }
@@ -83,12 +66,12 @@ test('serializar gera projeto com versão, opções e um bloco por entrada, sem 
   assert.equal(p.blocks.length, doc.blocks.length);
   // `coluna` só aparece quando difere do padrão do tipo.
   assert.deepEqual(p.blocks.map((b) => b.coluna ?? null),
-    [null, null, null, null, 'nota', null, null, null, null, null, null, 'nota', null]);
+    [null, null, null, null, 'nota', null, null, null, null, null, null, 'nota', null, null, null, null]);
   // Nada de numeração congelada: número de figura/página é derivado na
   // renderização, nunca gravado.
   for (const b of p.blocks) assert.equal(Object.hasOwn(b, 'numero'), false);
   // Não muta o documento.
-  assert.equal(doc.blocks.length, 13);
+  assert.equal(doc.blocks.length, 16);
 });
 
 test('serializar cobre todos os tipos do registry (nenhum tipo ficou de fora)', () => {
@@ -97,6 +80,22 @@ test('serializar cobre todos os tipos do registry (nenhum tipo ficou de fora)', 
   for (const tipo of Object.keys(registry)) {
     assert.ok(serializados.has(tipo), `tipo ${tipo} ausente no documento de teste`);
   }
+});
+
+test('as chaves curtas do frontend coincidem com as do codec Python', () => {
+  const fonteBackend = readFileSync(new URL('../../backend/projeto_ndjson.py', import.meta.url), 'utf8');
+  const corpoMapa = fonteBackend.match(/TIPO_PARA_CHAVE\s*=\s*\{([\s\S]*?)\n\}/)?.[1];
+  assert.ok(corpoMapa, 'TIPO_PARA_CHAVE não encontrado em backend/projeto_ndjson.py');
+  const mapaBackend = Object.fromEntries(
+    [...corpoMapa.matchAll(/'([^']+)'\s*:\s*'([^']+)'/g)].map(([, tipo, chave]) => [tipo, chave]),
+  );
+  assert.ok(Object.keys(mapaBackend).length > 0, 'o mapa de tipos do backend está vazio');
+
+  const linhas = paraNDJSON({ versao: VERSAO_ATUAL, blocks: Object.keys(mapaBackend).map((tipo, i) => ({
+    id: `chave-${i}`, tipo, dados: {},
+  })) }).trim().split('\n').slice(1).map((linha) => JSON.parse(linha));
+  const mapaFrontend = Object.fromEntries(Object.keys(mapaBackend).map((tipo, i) => [tipo, linhas[i].T]));
+  assert.deepEqual(mapaFrontend, mapaBackend);
 });
 
 // ---------------------------------------------------------------------------
