@@ -33,6 +33,8 @@ import unicodedata
 import zipfile
 import shutil
 import subprocess
+import urllib.request
+import urllib.error
 
 try:
     from .projeto_ndjson import decodificar as decodificar_projeto_ndjson
@@ -83,6 +85,8 @@ IMAGENS_SEM_PROJETO = DIRETORIO_DADOS / 'imagens'
 NOME_IMAGEM = re.compile(r'imagens/([A-Za-z0-9][A-Za-z0-9._-]*)')
 URL_SINALIZADOR = ambiente('SIGNALING_WS_URL').strip()
 ICE_SERVERS = ambiente('ICE_SERVERS').strip()
+MODO = ambiente('MODE', 'self-host').strip().lower() or 'self-host'
+URL_EMPRESA = ambiente('ENTERPRISE_URL').strip()
 
 
 def servidores_ice():
@@ -397,12 +401,74 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
                              if not unicodedata.combining(c))
         return re.sub(r'[^a-z0-9_-]+', '-', sem_acento.lower()).strip('-_')[:50]
 
+    def _rota_cloud(self, caminho):
+        """Verifica se a rota começa com /api/cloud/v1/."""
+        return caminho.startswith('/api/cloud/v1/')
+
+    def _autorizar_cloud(self):
+        """Em modo self-host, /api/cloud/v1/* é fechado. Em cloud, exige URL de empresa."""
+        if MODO == 'self-host' or not URL_EMPRESA:
+            self.responder_json(403, {'erro': 'Contas e pagamentos não estão disponíveis no modo self-host.'})
+            return False
+        return True
+
+    def _proxy_cloud(self, metodo):
+        """Repassa requisições /api/cloud/v1/* para o control/enterprise, sem interpretá-las."""
+        if not self._autorizar_cloud():
+            return
+        caminho = urlsplit(self.path).path
+        destino = URL_EMPRESA.rstrip('/') + caminho
+        try:
+            tamanho = int(self.headers.get('Content-Length', '0') or '0')
+        except ValueError:
+            tamanho = 0
+        corpo = self.rfile.read(tamanho) if tamanho > 0 else b''
+        req = urllib.request.Request(
+            destino,
+            data=corpo if metodo != 'GET' else None,
+            method=metodo,
+        )
+        for nome in self.headers:
+            if nome.lower() in ('host', 'content-length'):
+                continue
+            req.add_header(nome, self.headers[nome])
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resposta:
+                self.send_response(resposta.status)
+                for nome, valor in resposta.headers.items():
+                    if nome.lower() not in ('transfer-encoding', 'content-length', 'connection'):
+                        self.send_header(nome, valor)
+                dados = resposta.read()
+                self.send_header('Content-Length', str(len(dados)))
+                self.end_headers()
+                self.wfile.write(dados)
+        except urllib.error.HTTPError as e:
+            self.send_response(e.code)
+            for nome, valor in e.headers.items():
+                if nome.lower() not in ('transfer-encoding', 'content-length', 'connection'):
+                    self.send_header(nome, valor)
+            dados = e.read()
+            self.send_header('Content-Length', str(len(dados)))
+            self.end_headers()
+            self.wfile.write(dados)
+        except urllib.error.URLError as e:
+            self.responder_json(502, {'erro': f'Não foi possível contactar o serviço de contas: {e.reason}'})
+
     def do_GET(self):
         caminho = urlsplit(self.path).path
+
+        if self._rota_cloud(caminho):
+            self._proxy_cloud('GET')
+            return
         
         # Rotas de API
         if caminho == '/api/config':
-            self.responder_json(200, {'sinalizadorWsUrl': URL_SINALIZADOR, 'iceServers': servidores_ice()})
+            self.responder_json(200, {
+                'sinalizadorWsUrl': URL_SINALIZADOR,
+                'iceServers': servidores_ice(),
+                'mode': MODO,
+                'enterpriseUrl': URL_EMPRESA,
+            })
             return
 
         if caminho == '/api/status':
@@ -455,7 +521,11 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
         super().do_GET()
 
     def do_POST(self):
-        if urlsplit(self.path).path == '/api/projetos':
+        caminho = urlsplit(self.path).path
+        if self._rota_cloud(caminho):
+            self._proxy_cloud('POST')
+            return
+        if caminho == '/api/projetos':
             self._criar_projeto()
             return
         if urlsplit(self.path).path == '/api/exportar':
@@ -665,7 +735,11 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
         })
 
     def do_PUT(self):
-        id_projeto = self._id_da_rota(urlsplit(self.path).path)
+        caminho = urlsplit(self.path).path
+        if self._rota_cloud(caminho):
+            self._proxy_cloud('PUT')
+            return
+        id_projeto = self._id_da_rota(caminho)
         if id_projeto is None:
             self.responder_json(404, {'erro': 'Destino não encontrado.'})
             return
@@ -707,6 +781,10 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
 
     def do_DELETE(self):
         caminho = urlsplit(self.path).path
+
+        if self._rota_cloud(caminho):
+            self._proxy_cloud('DELETE')
+            return
         
         # Rota: deletar projeto
         id_projeto = self._id_da_rota(caminho)
