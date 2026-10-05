@@ -56,4 +56,4 @@ nenhum** — o disco é a única cópia. Se for mexer neles, copie antes.
 
 Não torne este repositório público antes de rodar
 `node scripts/verificar-fronteira.mjs --publicacao`, que também lista o material
-de terceiros ainda versionado (`mockup-tcc/`, `referencia/`).
+de terceiros ainda versionado (`frontend/public/mockup-tcc/`, `referencia/`).

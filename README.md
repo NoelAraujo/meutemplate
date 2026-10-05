@@ -82,6 +82,16 @@ a do artbook, com corpo de 10pt: o texto → título de seção tem 14,7mm, o t�
 `testes/retrato-app.py --conferir-espacos`, que carrega o texto exato daquela
 página e mede as faixas de tinta na folha desenhada.
 
+> **De onde vêm esses números, agora que os modelos saíram do repositório.** Os
+> documentos normativos do ITA e da UNIP (`mockup-tcc/`) foram removidos por
+> serem **material de terceiros** — implementar o formato de uma norma é normal,
+> redistribuir o PDF da instituição não é. As medidas acima já foram feitas e
+> estão registradas no código e nos testes, mas **não são mais reproduzíveis a
+> partir do repositório**: para remedir, é preciso obter o modelo de novo
+> (o `4.Modelo_TG.pdf`, seção 4.2 e página 24, e o `skill.md` que registrava os
+> conflitos). Se você citar um número de fidelidade do TG ITA, cite também a
+> seção do modelo — o arquivo não está mais aqui.
+
 No perfil TG ITA, a aba **Inserir** oferece **Inserir páginas pré-textuais**.
 O atalho cria capa, folha de rosto, CIP, aprovação, dedicatória, agradecimentos,
 epígrafe, resumos e sumário; os dados editáveis ficam no inspetor. Lista de

@@ -673,26 +673,37 @@ logo em seguida.
    GitLab documenta que a ferramenta automática (License Finder) **não vê código
    vendorizado** (`PESQUISA-OPEN-CORE.md` §3). Com AGPL isto é pré-requisito do
    push público, não item de polimento.
-9. 🔴 **Material de TERCEIROS versionado, que não é software** — achado da
-   varredura de publicação, e é bloqueio de publicação por direito autoral e
-   marca, não por licença de código:
+9. 🟡 **Material de TERCEIROS versionado, que não é software** — bloqueio de
+   publicação por direito autoral e marca, não por licença de código. Boa parte
+   já foi resolvida por decisão sua: **`mockup-tcc/` foi removido** (os 5
+   documentos normativos do ITA, o manual ABNT/template/ficha da UNIP e a logo),
+   e o gate caiu de 12 para **3** itens:
 
-   | O que | Onde | Por quê |
+   | O que | Onde | Situação |
    |---|---|---|
-   | 5 documentos normativos do ITA (PDF/DOC) | `mockup-tcc/Trabalhos_de_graduacao/` | documentos da instituição |
-   | manual ABNT, template e ficha da UNIP | `mockup-tcc/TemplateTCC_Unip_Noel/` | documentos da instituição |
-   | **logo do ITA, em 3 cópias** | `mockup-tcc/sections/`, **`frontend/mockup-tcc/sections/`** e **`frontend/public/mockup-tcc/sections/`** | marca de terceiro — e a de `frontend/public/` é **servida pela aplicação** hoje |
-   | classe LaTeX de referência | `referencia/artbook.cls` | confirmar autoria/licença |
+   | classe LaTeX de referência | `referencia/artbook.cls` | **necessária** ao `check-latex.py`; confirmar autoria/licença |
+   | logo do ITA (**servida**) | `frontend/public/mockup-tcc/sections/ita-logo.png` | é entregue a todo usuário: vai para o `dist/`. Substituir por marca própria, remover ou obter permissão |
+   | logo do ITA (cópia morta) | `frontend/mockup-tcc/sections/ita-logo.png` | **nada referencia**: candidata a sair junto |
 
-   Implementar um formato de norma é normal; **redistribuir o PDF da faculdade e
-   a marca dela, não**. A cópia em `frontend/public/` é a mais urgente: ela vai
-   para o `dist/` e é entregue a todo usuário. Decisão a tomar: manter local
-   (fora do git), substituir por descrição própria, ou obter permissão. Rodar
-   `node scripts/verificar-fronteira.mjs --publicacao` lista os 12 arquivos.
+   `node scripts/verificar-fronteira.mjs --publicacao` lista os 3.
 
-   > **O gate passou a olhar o que está VERSIONADO, não o disco.** Foi essa
-   > mudança que revelou as duas cópias esquecidas da logo: a varredura de disco
-   > só via `mockup-tcc/`. A pergunta certa é sempre "o que seria publicado".
+   **O que a remoção de `mockup-tcc/` custou:** os números de fidelidade do TG
+   ITA (vãos de título, entrelinha, geometria da Folha de Registro) foram
+   **medidos** naqueles PDFs e continuam registrados no código e nos testes, mas
+   deixaram de ser reproduzíveis a partir do repositório. Anotado no `README.md`
+   (perto da tabela de vãos do TG ITA) para que quem citar um número saiba que a
+   fonte não está mais aqui.
+
+   > **O gate passou a olhar o que está VERSIONADO, não o disco** — e foi essa
+   > mudança que revelou as duas cópias esquecidas da logo (uma delas servida),
+   > quando a varredura de disco só via `mockup-tcc/`. A pergunta certa é sempre
+   > "o que seria publicado".
+   >
+   > **Conferido depois da remoção:** a marca do ITA na capa continua carregando,
+   > porque o `<img src="mockup-tcc/sections/ita-logo.png">`
+   > (`pretextuais-ita-folhas.mts:141`) é resolvido pelo diretório público do
+   > Vite (`frontend/public/`), e não pela pasta removida. As 8 telas do E2E
+   > seguem passando.
 10. ✅ **Prefixo de ambiente `MEUTEMPLATE_*`** com queda para `ARTBOOK_*`
     (`ambiente()` em `backend/serve.py`), testado nos quatro casos (só novo, só
     antigo, nenhum, ambos). Atualizados `AGENTS.md` e `DEPLOY-RAILWAY.md`.

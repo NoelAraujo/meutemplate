@@ -6,9 +6,11 @@ que ela incorpora fica em `src/`, com os estilos, fontes e dependências locais
 nas pastas irmãs. O HTML anterior, usado como base do motor híbrido, está em
 `editor.html`.
 
-O snapshot completo do frontend Vanilla foi arquivado em
-[`../legado/frontend-vanilla-2026-10-03.tar.gz`](../legado/frontend-vanilla-2026-10-03.tar.gz),
-com checksum ao lado. Ele não é carregado em execução.
+O snapshot do frontend Vanilla foi arquivado em `legado/`
+(`frontend-vanilla-2026-10-03.tar.gz`, com o checksum ao lado) e **não é
+carregado em execução**. O diretório `legado/` foi removido do repositório: se
+você precisar do snapshot, ele está no histórico do git
+(`git log --diff-filter=D -- legado/`).
 
 Para iniciar API, sinalização e editor de uma vez:
 
