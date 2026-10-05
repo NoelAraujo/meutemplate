@@ -1567,6 +1567,8 @@ button.perigo:hover:not(:disabled) { background: var(--ui-erro); border-color: v
 /* --- Janela de projetos ---------------------------------------------------- */
 .projetos-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
 .projetos-acoes .espaco { flex: 1 1 auto; }
+/* Sem nenhum botão visível (navegador sem seletor de pasta), a linha some. */
+.projetos-onde-acoes:not(:has(> button:not([hidden]))) { display: none; }
 .projetos-acoes input[type="search"] { width: 170px; height: var(--ui-controle); font-size: 13px; }
 .segmentado { display: inline-flex; }
 .segmentado .filtro-botao { border-radius: 0; }

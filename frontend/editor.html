@@ -260,9 +260,17 @@
       <div class="modal-topo">
         <div>
           <h2 id="projetos-titulo">Projetos</h2>
-          <p class="modal-sub">Pasta: <code id="projetos-pasta">projetos/</code></p>
+          <p class="modal-sub"><span id="projetos-onde">Pasta:</span> <code id="projetos-pasta">projetos/</code></p>
         </div>
         <button id="projetos-fechar" class="modal-x" type="button" title="Fechar (Esc)" aria-label="Fechar">✕</button>
+      </div>
+      <!-- Onde os projetos moram: a pasta do servidor ou uma pasta do computador
+           (Chrome/Edge). A escolha fica lembrada entre as sessões. -->
+      <div class="projetos-acoes projetos-onde-acoes">
+        <button id="projetos-permitir" class="principal" type="button" hidden>permitir acesso à pasta</button>
+        <button id="projetos-escolher-pasta" type="button" hidden
+                title="Os projetos passam a ser salvos numa pasta do seu computador, onde outros programas também os alcançam">escolher pasta no computador…</button>
+        <button id="projetos-usar-servidor" type="button" hidden>voltar para a pasta do editor</button>
       </div>
       <p id="projetos-aviso" class="modal-aviso" hidden></p>
       <div class="projetos-acoes">

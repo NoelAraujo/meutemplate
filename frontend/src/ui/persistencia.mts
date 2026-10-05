@@ -15,6 +15,13 @@
 // - O servidor devolve uma revisão (hash do arquivo). Se o arquivo mudou por
 //   fora (outra aba, outro programa), o editor pergunta antes de sobrescrever.
 // - Ao recarregar a página, o último projeto volta aberto.
+// - Ao voltar para a aba, o editor confere se o arquivo mudou (uma IA ou outro
+//   programa pode tê-lo editado): sem alteração na tela, recarrega do disco;
+//   com alteração, é conflito e a pessoa decide.
+//
+// ONDE os projetos moram é um "armazém" (armazem.mts): a pasta `projetos/` do
+// servidor, ou uma pasta do computador escolhida na janela de projetos
+// (Chrome/Edge). A escolha fica lembrada; o resto deste arquivo não muda com ela.
 //
 // Rotas: serve.py (GET/POST /api/projetos, GET/PUT/DELETE /api/projetos/{id},
 // POST /api/projetos/{id}/renomear, POST /api/exportar, GET /api/status).
@@ -27,6 +34,14 @@ import { gerarBib, gerarTeX } from '../exportar.ts';
 import type { BlocoExportavel, NumerosDaExportacao } from '../exportar.ts';
 import { noModoColaborativo } from '../cola/modo.ts';
 import { registrarDiagnostico } from '../diagnostico.mts';
+import { ErroArmazem, criarArmazemPasta, idDeNome } from './armazem.mts';
+import type { Armazem, ItemProjeto } from './armazem.mts';
+import {
+  escolherPastaLocal, lembrarPasta, pastaLembrada, suportaPastaLocal, temPermissao,
+} from './pasta-local.mts';
+import type { PastaEscolhida } from './pasta-local.mts';
+
+export { idDeNome };
 
 const API = '/api/projetos';
 const ESPERA_AUTO_SALVAR = 1200; // ms depois da última alteração
@@ -37,13 +52,11 @@ const CHAVE_PROJETO = 'artbook-projeto-atual'; // { id, revisao }
 // ---------------------------------------------------------------------------
 
 /** Estado do chip da barra; cada um tem rótulo e dica próprios. */
-type EstadoSalvamento = 'sem-projeto' | 'salvo' | 'pendente' | 'salvando' | 'erro' | 'conflito' | 'offline';
+type EstadoSalvamento = 'sem-projeto' | 'salvo' | 'pendente' | 'salvando' | 'erro' | 'conflito' | 'offline'
+  | 'permissao';
 
-/** O projeto aberto, como o localStorage o lembra. */
-interface ProjetoAberto { id: string; revisao: string | null; }
-
-/** Um projeto na listagem do servidor. */
-interface ItemProjeto { id: string; blocos?: number; modificado: number; revisao?: string | null; }
+/** O projeto aberto, como o localStorage o lembra. `onde`: em qual armazém. */
+interface ProjetoAberto { id: string; revisao: string | null; onde?: Armazem['tipo']; }
 
 /** Documento da tela: serve tanto ao `serializar` quanto à exportação. */
 interface DocumentoDaTela {
@@ -87,7 +100,9 @@ let salvando: Promise<boolean> | null = null;       // Promise do salvamento em 
 let servidorOk = true;     // false: sem servidor, ou um serve.py sem as rotas
 let motivoOffline = '';    // a mensagem que explica o servidorOk = false
 let pasta = 'projetos';    // caminho absoluto, vindo do /api/status
-const PASTA_CURTA = 'projetos'; // nas mensagens: o caminho inteiro fica no topo da janela
+let pastaEscolhida: PastaEscolhida | null = null; // a pasta do computador em uso, ou null
+let acessoPasta = false;   // o navegador já deu permissão de escrita nela nesta sessão?
+let restaurarPendente = false; // reabrir o último projeto assim que a permissão vier
 let listaCache: ItemProjeto[] = [];
 let ordenacao: string | undefined = 'data';
 
@@ -96,18 +111,16 @@ const rotaProjeto = (id: string): string => `${API}/${encodeURIComponent(id)}`;
 const instantaneo = (doc: DocumentoSerializavel): string => paraNDJSON(serializar(doc));
 const temAlteracoes = (): boolean => app !== null && instantaneo(app.getDoc()) !== ultimoSalvo;
 
-/** Id do projeto aberto, ou null. O envio de imagem usa: a imagem vai para dentro dele. */
-export const idProjetoAberto = (): string | null => projeto?.id ?? null;
-
-/** Espelho do `_id_de_nome` do serve.py, para a prévia "será criado em…". */
-export function idDeNome(nome: string): string {
-  return String(nome).normalize('NFKD').replace(/[̀-ͯ]/g, '')
-    .toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^[-_]+|[-_]+$/g, '').slice(0, 50);
-}
+/**
+ * Id do projeto aberto no servidor, ou null. O envio de imagem usa: a imagem
+ * vai para dentro dele. Na pasta local o servidor não tem o projeto: a imagem
+ * vai para a espera dele, e o armazém traz a cópia para a pasta ao salvar.
+ */
+export const idProjetoAberto = (): string | null => (armazem.tipo === 'servidor' ? projeto?.id ?? null : null);
 
 function lembrar(): void {
   try {
-    if (projeto) localStorage.setItem(CHAVE_PROJETO, JSON.stringify(projeto));
+    if (projeto) localStorage.setItem(CHAVE_PROJETO, JSON.stringify({ ...projeto, onde: armazem.tipo }));
     else localStorage.removeItem(CHAVE_PROJETO);
   } catch { /* sem localStorage: só não reabre sozinho */ }
 }
@@ -119,11 +132,6 @@ function lembrado(): ProjetoAberto | null {
 // ---------------------------------------------------------------------------
 // Servidor
 // ---------------------------------------------------------------------------
-
-class ErroApi extends Error {
-  status: number;
-  constructor(mensagem: string, status: number) { super(mensagem); this.status = status; }
-}
 
 /** Fetch da API. Devolve JSON de controle ou NDJSON de projeto + revisão. */
 async function api<T = unknown>(
@@ -144,7 +152,7 @@ async function api<T = unknown>(
     });
   } catch {
     registrarDiagnostico('persistencia', 'falha-rede', { metodo, rota: url.startsWith(API) ? 'projetos' : 'outra' });
-    throw new ErroApi('Sem conexão com o servidor do editor. O serve.py ainda está rodando?', 0);
+    throw new ErroArmazem('Sem conexão com o servidor do editor. O serve.py ainda está rodando?', 0);
   }
   let dados: T | null = null;
   try {
@@ -157,7 +165,7 @@ async function api<T = unknown>(
       status: resposta.status,
       rota: url.startsWith(API) ? 'projetos' : 'outra',
     });
-    throw new ErroApi((dados as { erro?: string } | null)?.erro || `Erro ${resposta.status} do servidor`, resposta.status);
+    throw new ErroArmazem((dados as { erro?: string } | null)?.erro || `Erro ${resposta.status} do servidor`, resposta.status);
   }
   const etag = resposta.headers.get('ETag');
   const revisaoResposta = etag ? etag.replaceAll('"', '') : ((dados as { revisao?: string } | null)?.revisao ?? null);
@@ -176,6 +184,97 @@ const MENSAGEM_SEM_SERVIDOR =
   'O editor não conseguiu falar com o servidor. Rode ./web/abrir.sh e recarregue a página.';
 
 // ---------------------------------------------------------------------------
+// Armazéns: o servidor, ou a pasta do computador
+// ---------------------------------------------------------------------------
+
+/** O armazém do serve.py: a pasta `projetos/` ao lado do editor. */
+const armazemServidor: Armazem = {
+  tipo: 'servidor',
+  get nome() { return pasta; },
+  async listar() {
+    const { dados } = await api<{ projetos?: ItemProjeto[] }>('GET', API);
+    return dados?.projetos || [];
+  },
+  async ler(id) {
+    const { dados, revisao } = await api<string>('GET', rotaProjeto(id));
+    return { texto: dados, revisao };
+  },
+  async criar(nome, texto) {
+    const { dados } = await api<{ id: string; revisao: string }>('POST', `${API}?nome=${encodeURIComponent(nome)}`, {
+      corpo: texto, ndjson: true,
+    });
+    return { id: dados.id, revisao: dados.revisao };
+  },
+  async gravar(id, texto, esperada) {
+    const { revisao } = await api<string>('PUT', rotaProjeto(id), { corpo: texto, ndjson: true, revisao: esperada });
+    return revisao;
+  },
+  async renomear(id, nome) {
+    const { dados } = await api<{ id: string }>('POST', `${rotaProjeto(id)}/renomear`, { corpo: { nome } });
+    return dados.id;
+  },
+  async excluir(id, { manterImagens = false } = {}) {
+    await api('DELETE', rotaProjeto(id) + (manterImagens ? '?manter-imagens=1' : ''));
+  },
+};
+
+/** A pasta local, quando escolhida; null no servidor. */
+let armazemPasta: ReturnType<typeof criarArmazemPasta> | null = null;
+let armazem: Armazem = armazemServidor;
+
+/**
+ * O envio de imagem ainda passa pelo servidor; a pasta local guarda uma cópia
+ * de cada imagem que o projeto cita, buscada de lá.
+ */
+async function buscarImagemNoServidor(nome: string): Promise<Blob | null> {
+  try {
+    const resposta = await fetch(`/imagens/${encodeURIComponent(nome)}`);
+    if (!resposta.ok || !(resposta.headers.get('Content-Type') || '').startsWith('image/')) return null;
+    return await resposta.blob();
+  } catch {
+    return null;
+  }
+}
+
+/** Completa `<pasta>/<id>/imagens/` em segundo plano: não atrasa o salvamento. */
+function trazerImagensParaPasta(id: string, texto: string): void {
+  if (armazem !== armazemPasta || !armazemPasta) return;
+  armazemPasta.sincronizarImagens(id, texto).then(({ trazidas, faltando }) => {
+    if (trazidas.length || faltando.length) {
+      registrarDiagnostico('persistencia', 'imagens-na-pasta', { trazidas: trazidas.length, faltando: faltando.length });
+    }
+  }).catch(() => { /* a imagem continua na folha; o próximo salvamento tenta de novo */ });
+}
+
+/** Dá para ler e gravar projetos agora? */
+const disponivel = (): boolean => (armazem.tipo === 'pasta' ? acessoPasta : servidorOk);
+const estadoIndisponivel = (): EstadoSalvamento => (armazem.tipo === 'pasta' ? 'permissao' : 'offline');
+const motivoIndisponivel = (): string => (armazem.tipo === 'pasta'
+  ? `Sem permissão para gravar na pasta “${armazem.nome}”. O navegador pede de novo a cada sessão: `
+    + 'clique em “salvar” ou abra a janela de projetos (Ctrl+O) para permitir.'
+  : motivoOffline);
+/** Onde os projetos moram, nas mensagens curtas. */
+const ondeCurto = (): string => (armazem.tipo === 'pasta' ? armazem.nome : 'projetos');
+
+/**
+ * Pede a permissão da pasta, se faltar. O navegador só mostra o pedido dentro
+ * de um clique (ou atalho) da pessoa: chame antes de qualquer outro `await`.
+ */
+async function garantirAcesso(): Promise<boolean> {
+  if (armazem.tipo !== 'pasta' || acessoPasta) return disponivel();
+  if (!pastaEscolhida || !(await temPermissao(pastaEscolhida, true))) return false;
+  acessoPasta = true;
+  registrarDiagnostico('persistencia', 'pasta-permitida');
+  if (restaurarPendente) {
+    restaurarPendente = false;
+    await restaurarUltimoProjeto();
+  } else {
+    agendarAutoSalvar();
+  }
+  return true;
+}
+
+// ---------------------------------------------------------------------------
 // Chip da barra
 // ---------------------------------------------------------------------------
 
@@ -187,6 +286,7 @@ const ROTULOS: Record<EstadoSalvamento, string> = {
   erro: 'erro ao salvar',
   conflito: 'conflito',
   offline: 'sem salvar',
+  permissao: 'sem acesso à pasta',
 };
 
 function definirEstado(novo: EstadoSalvamento, detalhe = ''): void {
@@ -203,7 +303,7 @@ function definirEstado(novo: EstadoSalvamento, detalhe = ''): void {
   revisao.textContent = projeto?.revisao ? `rev. ${projeto.revisao.slice(0, 7)}` : '';
   revisao.title = projeto?.revisao ? `Revisão ${projeto.revisao}` : '';
 
-  const onde = projeto ? `${pasta}/${projeto.id}/projeto.ndjson` : '';
+  const onde = projeto ? `${armazem.nome}/${projeto.id}/projeto.ndjson` : '';
   const dicas: Record<EstadoSalvamento, string> = {
     'sem-projeto': 'Este documento ainda não está em nenhum projeto. Use "salvar" para dar um nome a ele.',
     salvo: `Salvo em ${onde}`,
@@ -212,6 +312,7 @@ function definirEstado(novo: EstadoSalvamento, detalhe = ''): void {
     erro: `Não foi possível salvar: ${detalhe}`,
     conflito: 'O arquivo mudou fora do editor. Clique em "salvar" para decidir.',
     offline: motivoOffline,
+    permissao: motivoIndisponivel(),
   };
   $('projeto-chip').title = `${dicas[novo]}${projeto?.revisao ? `\nRevisão ${projeto.revisao}` : ''}`
     + '\n\nClique para abrir a janela de projetos (Ctrl+O).';
@@ -369,7 +470,7 @@ function pedirNome({ titulo, botao, inicial = '', previa, opcao = null, executar
 export function agendarAutoSalvar(): void {
   if (noModoColaborativo()) return;
   if (!app) return;
-  if (!projeto) { definirEstado(servidorOk ? 'sem-projeto' : 'offline'); return; }
+  if (!projeto) { definirEstado(disponivel() ? 'sem-projeto' : estadoIndisponivel()); return; }
   if (estado === 'conflito' || estado === 'salvando') return;
   if (!temAlteracoes()) {
     if (estado === 'pendente') definirEstado('salvo');
@@ -411,13 +512,10 @@ async function salvarAgora({ forcar = false, perguntar = true }: { forcar?: bool
   });
   salvando = (async (): Promise<boolean> => {
     try {
-      const { revisao } = await api<string>('PUT', rotaProjeto(alvo.id), {
-        corpo: texto,
-        ndjson: true,
-        revisao: forcar ? null : alvo.revisao,
-      });
+      const revisao = await armazem.gravar(alvo.id, texto, forcar ? null : alvo.revisao);
       if (projeto !== alvo) return true; // trocou de projeto no meio do caminho
       alvo.revisao = revisao;
+      trazerImagensParaPasta(alvo.id, texto);
       ultimoSalvo = texto;
       lembrar();
       definirEstado('salvo');
@@ -428,8 +526,9 @@ async function salvarAgora({ forcar = false, perguntar = true }: { forcar?: bool
       return true;
     } catch (e) {
       if (projeto !== alvo) return false;
-      const falha = e as ErroApi;
+      const falha = e as ErroArmazem;
       registrarDiagnostico('persistencia', 'falha-salvamento', {
+        onde: armazem.tipo,
         status: Number(falha?.status || 0),
         nomeErro: falha?.name || 'Error',
         duracaoMs: Math.round(performance.now() - inicioSalvamento),
@@ -456,7 +555,7 @@ async function resolverConflito(): Promise<void> {
   const id = projeto!.id;
   const escolha = await confirmar({
     titulo: 'O arquivo mudou fora do editor',
-    texto: `${PASTA_CURTA}/${id}/projeto.ndjson foi alterado (por outra aba ou outro programa) depois que você o abriu. `
+    texto: `${ondeCurto()}/${id}/projeto.ndjson foi alterado (por outra aba ou outro programa) depois que você o abriu. `
       + 'O salvamento automático está pausado até você decidir.',
     botoes: [
       { valor: 'depois', rotulo: 'agora não' },
@@ -472,7 +571,7 @@ async function resolverConflito(): Promise<void> {
 /** Botão "salvar" / Ctrl+S. */
 async function salvar(): Promise<void> {
   if (noModoColaborativo()) return;
-  if (!servidorOk) { await avisar('Não dá para salvar agora', motivoOffline); return; }
+  if (!(await garantirAcesso())) { await avisar('Não dá para salvar agora', motivoIndisponivel()); return; }
   if (!projeto) { await salvarComo(); return; }
   const aberto = projeto;
   if (estado === 'conflito') { await resolverConflito(); return; }
@@ -481,27 +580,26 @@ async function salvar(): Promise<void> {
 }
 
 /** Cria um projeto com o documento da tela. Resolve true se salvou. */
-async function salvarComo(): Promise<boolean> {
+async function salvarComo(inicial?: string): Promise<boolean> {
   if (noModoColaborativo()) return false;
-  if (!servidorOk) { await avisar('Não dá para salvar agora', motivoOffline); return false; }
+  if (!(await garantirAcesso())) { await avisar('Não dá para salvar agora', motivoIndisponivel()); return false; }
   const doc = app!.getDoc();
   const id = await pedirNome({
     titulo: projeto ? `Salvar “${projeto.id}” como…` : 'Salvar como projeto',
     botao: 'salvar',
-    inicial: projeto ? `${projeto.id}-copia` : '',
-    previa: (id) => `Será salvo em ${PASTA_CURTA}/${id}/projeto.ndjson`,
+    inicial: inicial ?? (projeto ? `${projeto.id}-copia` : ''),
+    previa: (id) => `Será salvo em ${ondeCurto()}/${id}/projeto.ndjson`,
     executar: async (nome) => {
       const conteudo = serializar(doc);
       const texto = paraNDJSON(conteudo);
-      const { dados } = await api<{ id: string; revisao: string }>('POST', `${API}?nome=${encodeURIComponent(nome)}`, {
-        corpo: texto, ndjson: true,
-      });
+      const criado = await armazem.criar(nome, texto);
       clearTimeout(timer ?? undefined);
-      projeto = { id: dados.id, revisao: dados.revisao };
+      projeto = { id: criado.id, revisao: criado.revisao };
       ultimoSalvo = texto;
       lembrar();
       definirEstado('salvo');
-      return dados.id;
+      trazerImagensParaPasta(criado.id, texto);
+      return criado.id;
     },
   });
   if (!id) return false;
@@ -557,17 +655,17 @@ async function abrirProjeto(id: string, { semGuarda = false }: { semGuarda?: boo
   }
   if (!semGuarda && !(await podeTrocarDocumento())) return false;
 
-  let resposta: { dados: string; revisao: string | null };
+  let resposta: { texto: string; revisao: string | null };
   try {
-    resposta = await api<string>('GET', rotaProjeto(id));
+    resposta = await armazem.ler(id);
   } catch (e) {
     await avisar(`Não foi possível abrir “${id}”`, (e as Error).message);
     return false;
   }
-  const r = abrir(resposta.dados, blocks);
+  const r = abrir(resposta.texto, blocks);
   if (!r.ok || !r.doc) {
     await avisar(`“${id}” tem problemas`,
-      `${PASTA_CURTA}/${id}/projeto.ndjson não pôde ser aberto: ${r.erros.join('; ')}. O documento da tela não foi alterado.`);
+      `${ondeCurto()}/${id}/projeto.ndjson não pôde ser aberto: ${r.erros.join('; ')}. O documento da tela não foi alterado.`);
     return false;
   }
 
@@ -590,7 +688,7 @@ async function abrirProjeto(id: string, { semGuarda = false }: { semGuarda?: boo
 
 async function novoProjeto(): Promise<void> {
   if (noModoColaborativo()) return;
-  if (!servidorOk) { await avisar('Não dá para criar projetos agora', motivoOffline); return; }
+  if (!(await garantirAcesso())) { await avisar('Não dá para criar projetos agora', motivoIndisponivel()); return; }
   const doc = app!.getDoc();
   const n = doc.blocks.length;
   const id = await pedirNome({
@@ -599,7 +697,7 @@ async function novoProjeto(): Promise<void> {
     // Sem projeto aberto, o caso comum é "quero salvar o que já escrevi".
     opcao: n ? { rotulo: `levar os ${n} ${n === 1 ? 'bloco' : 'blocos'} da tela`, marcada: !projeto } : null,
     previa: (id, copiar) => {
-      const onde = `Será criado em ${PASTA_CURTA}/${id}/`;
+      const onde = `Será criado em ${ondeCurto()}/${id}/`;
       if (!n || copiar) return onde;
       return projeto
         ? `${onde} — começa vazio; “${projeto.id}” fica salvo como está.`
@@ -617,16 +715,15 @@ async function novoProjeto(): Promise<void> {
       };
       const conteudo = serializar(novo);
       const texto = paraNDJSON(conteudo);
-      const { dados } = await api<{ id: string; revisao: string }>('POST', `${API}?nome=${encodeURIComponent(nome)}`, {
-        corpo: texto, ndjson: true,
-      });
+      const criado = await armazem.criar(nome, texto);
       clearTimeout(timer ?? undefined);
-      projeto = { id: dados.id, revisao: dados.revisao };
+      projeto = { id: criado.id, revisao: criado.revisao };
       ultimoSalvo = texto;
       lembrar();
       if (!copiar) await app!.carregar(novo);
       definirEstado('salvo');
-      return dados.id;
+      trazerImagensParaPasta(criado.id, texto);
+      return criado.id;
     },
   });
   if (!id) return;
@@ -640,25 +737,39 @@ async function novoProjeto(): Promise<void> {
 
 async function abrirJanelaProjetos(): Promise<void> {
   if (noModoColaborativo()) return;
+  // Antes de tudo: o pedido de permissão da pasta só aparece dentro do clique.
+  await garantirAcesso();
   abrirModal('modal-projetos');
   $<HTMLInputElement>('busca-projetos').value = '';
-  $('projetos-pasta').textContent = pasta;
-  const aviso = $('projetos-aviso');
-  aviso.hidden = servidorOk;
-  aviso.textContent = servidorOk ? '' : motivoOffline;
-  $<HTMLButtonElement>('projetos-novo').disabled = !servidorOk;
-  $<HTMLButtonElement>('projetos-salvar-como').disabled = !servidorOk || !app!.getDoc().blocks.length;
+  desenharOndeMora();
   await carregarLista();
   if (!$('modal-projetos').hidden) $<HTMLInputElement>('busca-projetos').focus();
+}
+
+/** O topo da janela: onde os projetos moram, e os botões para trocar. */
+function desenharOndeMora(): void {
+  const naPasta = armazem.tipo === 'pasta';
+  const ok = disponivel();
+  $('projetos-onde').textContent = naPasta ? 'Pasta do computador:' : 'Pasta:';
+  $('projetos-pasta').textContent = armazem.nome;
+  $('projetos-permitir').hidden = !naPasta || ok;
+  const escolher = $<HTMLButtonElement>('projetos-escolher-pasta');
+  escolher.hidden = !suportaPastaLocal();
+  escolher.textContent = naPasta ? 'trocar pasta…' : 'escolher pasta no computador…';
+  $('projetos-usar-servidor').hidden = !naPasta || !servidorOk;
+  const aviso = $('projetos-aviso');
+  aviso.hidden = ok;
+  aviso.textContent = ok ? '' : motivoIndisponivel();
+  $<HTMLButtonElement>('projetos-novo').disabled = !ok;
+  $<HTMLButtonElement>('projetos-salvar-como').disabled = !ok || !app!.getDoc().blocks.length;
 }
 
 async function carregarLista(): Promise<void> {
   const lista = $('lista-projetos');
   lista.replaceChildren(estadoVazio('Carregando…'));
-  if (!servidorOk) { lista.replaceChildren(); return; }
+  if (!disponivel()) { lista.replaceChildren(); return; }
   try {
-    const { dados } = await api<{ projetos?: ItemProjeto[] }>('GET', API);
-    listaCache = dados?.projetos || [];
+    listaCache = await armazem.listar();
   } catch (e) {
     lista.replaceChildren(estadoVazio((e as Error).message));
     return;
@@ -675,7 +786,9 @@ function formatarBytes(b: number): string {
 
 async function verificarImagensOrfas(): Promise<void> {
   const container = $('projetos-orfas-container');
-  if (!container || !servidorOk) return;
+  if (!container) return;
+  // As imagens órfãs são as do servidor; a pasta local não passa por ele.
+  if (!servidorOk || armazem.tipo !== 'servidor') { container.hidden = true; return; }
   try {
     const { dados } = await api<{ totalOrfas?: number; totalBytes?: number }>('GET', '/api/imagens/orfas');
     if (dados?.totalOrfas && dados.totalOrfas > 0) {
@@ -803,14 +916,13 @@ async function renomear(p: ItemProjeto): Promise<void> {
     titulo: `Renomear “${p.id}”`,
     botao: 'renomear',
     inicial: p.id,
-    previa: (id) => `A pasta passa a ser ${PASTA_CURTA}/${id}/`,
+    previa: (id) => `A pasta passa a ser ${ondeCurto()}/${id}/`,
     executar: async (nome) => {
       // Grava o que estiver pendente antes de a pasta mudar de nome.
       if (projeto?.id === p.id && temAlteracoes() && !(await salvarAgora({ perguntar: false }))) {
         throw new Error(`Salve “${p.id}” antes de renomear: ${detalheEstado || 'o arquivo mudou fora do editor'}.`);
       }
-      const { dados } = await api<{ id: string }>('POST', `${rotaProjeto(p.id)}/renomear`, { corpo: { nome } });
-      return dados.id;
+      return armazem.renomear(p.id, nome);
     },
   });
   if (!novoId) return;
@@ -826,7 +938,7 @@ async function renomear(p: ItemProjeto): Promise<void> {
 async function excluir(p: ItemProjeto): Promise<void> {
   const ok = await confirmar({
     titulo: `Excluir “${p.id}”?`,
-    texto: `A pasta ${PASTA_CURTA}/${p.id}/ será apagada do disco, com o projeto.ndjson, as imagens e a cópia de segurança. `
+    texto: `A pasta ${ondeCurto()}/${p.id}/ será apagada do disco, com o projeto.ndjson, as imagens e a cópia de segurança. `
       + 'Isto não pode ser desfeito.'
       + (projeto?.id === p.id ? ' O documento continua na tela, mas sem projeto.' : ''),
     botoes: [
@@ -837,7 +949,7 @@ async function excluir(p: ItemProjeto): Promise<void> {
   if (!ok) return;
   try {
     // O projeto aberto continua na tela: as imagens dele não podem sumir junto.
-    await api('DELETE', rotaProjeto(p.id) + (projeto?.id === p.id ? '?manter-imagens=1' : ''));
+    await armazem.excluir(p.id, { manterImagens: projeto?.id === p.id });
   } catch (e) {
     await avisar(`Não foi possível excluir “${p.id}”`, (e as Error).message);
     return;
@@ -851,6 +963,133 @@ async function excluir(p: ItemProjeto): Promise<void> {
   }
   avisoRapido(`“${p.id}” excluído`);
   await carregarLista();
+}
+
+// ---------------------------------------------------------------------------
+// Trocar de lugar: a pasta do computador ou a do servidor
+// ---------------------------------------------------------------------------
+
+function usarPasta(escolhida: PastaEscolhida | null): void {
+  pastaEscolhida = escolhida;
+  armazemPasta = escolhida ? criarArmazemPasta(escolhida, { buscarImagem: buscarImagemNoServidor }) : null;
+  armazem = armazemPasta ?? armazemServidor;
+}
+
+/** A pasta escolhida numa sessão anterior volta; a permissão pode pedir um clique. */
+async function recuperarPasta(): Promise<void> {
+  const lembrada = await pastaLembrada();
+  if (!lembrada) return;
+  usarPasta(lembrada);
+  acessoPasta = await temPermissao(lembrada);
+  registrarDiagnostico('persistencia', 'pasta-recuperada', { comPermissao: acessoPasta });
+}
+
+/** "escolher pasta no computador…" / "trocar pasta…". */
+async function escolherPasta(): Promise<void> {
+  let escolhida: PastaEscolhida | null;
+  try {
+    escolhida = await escolherPastaLocal();
+  } catch (e) {
+    await avisar('Não foi possível usar a pasta', (e as Error).message);
+    return;
+  }
+  if (!escolhida) return;
+  // O seletor em modo readwrite já pede a escrita; conferir cobre quem negou.
+  if (!(await temPermissao(escolhida, true))) {
+    await avisar('Sem permissão', `O navegador não deu permissão para gravar em “${escolhida.name}”.`);
+    return;
+  }
+  await trocarArmazem(escolhida);
+}
+
+/**
+ * Passa a salvar na pasta escolhida (null: volta para a do servidor). O que
+ * estiver pendente é gravado antes onde estava; o documento da tela fica, e a
+ * pessoa pode guardar uma cópia dele no lugar novo.
+ */
+async function trocarArmazem(destino: PastaEscolhida | null): Promise<void> {
+  if (projeto && temAlteracoes() && !(await salvarAgora({ perguntar: false }))) {
+    const seguir = await confirmar({
+      titulo: 'Não foi possível salvar',
+      texto: `As últimas alterações em “${projeto.id}” não foram gravadas (${detalheEstado || 'conflito'}). `
+        + 'Se trocar de pasta agora, elas ficam só na tela.',
+      botoes: [
+        { valor: false, rotulo: 'cancelar' },
+        { valor: true, rotulo: 'trocar mesmo assim', perigo: true },
+      ],
+    });
+    if (!seguir) return;
+  }
+  const anterior = projeto;
+  clearTimeout(timer ?? undefined);
+  timer = null;
+  usarPasta(destino);
+  acessoPasta = Boolean(destino);
+  restaurarPendente = false;
+  await lembrarPasta(destino);
+  projeto = null;
+  ultimoSalvo = null;
+  lembrar();
+  definirEstado(disponivel() ? 'sem-projeto' : estadoIndisponivel());
+  registrarDiagnostico('persistencia', 'armazem-trocado', { para: armazem.tipo });
+  desenharOndeMora();
+  await carregarLista();
+  if (anterior && app!.getDoc().blocks.length && disponivel()) {
+    const levar = await confirmar({
+      titulo: 'Levar o documento para cá?',
+      texto: `“${anterior.id}” continua salvo onde estava. Quer salvar uma cópia dele em “${armazem.nome}”? `
+        + 'Sem isso, o documento fica na tela, mas fora de qualquer projeto.',
+      botoes: [
+        { valor: false, rotulo: 'não, só trocar' },
+        { valor: true, rotulo: 'salvar aqui…', principal: true },
+      ],
+    });
+    if (levar) await salvarComo(anterior.id);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Mudanças feitas fora do editor
+// ---------------------------------------------------------------------------
+
+let conferindo = false;
+/** A revisão que não abriu (arquivo com problema): avisa uma vez, não a cada foco. */
+let revisaoRecusada: string | null = null;
+
+/**
+ * O arquivo mudou enquanto a pessoa estava em outra janela (uma IA, um editor
+ * de texto, o Git)? Sem alteração na tela, o disco manda e a tela recarrega;
+ * com alteração, é conflito, e a pessoa decide.
+ */
+async function conferirDisco(): Promise<void> {
+  if (conferindo || noModoColaborativo() || !projeto || !disponivel() || pilha.length) return;
+  if (salvando || estado === 'salvando' || estado === 'conflito') return;
+  const alvo = projeto;
+  conferindo = true;
+  try {
+    let lido: { texto: string; revisao: string | null };
+    try {
+      lido = await armazem.ler(alvo.id);
+    } catch {
+      return; // sumiu ou sem rede: o próximo salvamento avisa
+    }
+    if (projeto !== alvo || !lido.revisao || lido.revisao === alvo.revisao || lido.revisao === revisaoRecusada) return;
+    registrarDiagnostico('persistencia', 'mudanca-externa', { onde: armazem.tipo, comAlteracoes: temAlteracoes() });
+    if (temAlteracoes()) {
+      clearTimeout(timer ?? undefined);
+      definirEstado('conflito');
+      await resolverConflito();
+      return;
+    }
+    if (await abrirProjeto(alvo.id, { semGuarda: true })) {
+      revisaoRecusada = null;
+      avisoRapido(`“${alvo.id}” mudou fora do editor e foi recarregado`, 4000);
+    } else {
+      revisaoRecusada = lido.revisao;
+    }
+  } finally {
+    conferindo = false;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -888,7 +1127,7 @@ async function exportarLatex(): Promise<void> {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           nome,
-          projeto: projeto?.id ?? null,
+          projeto: idProjetoAberto(),
           tex: gerarTeX(doc, app!.getCtx().numeros),
           bib: gerarBib(doc),
         }),
@@ -929,20 +1168,21 @@ async function exportarLatex(): Promise<void> {
 /** Ao recarregar a página, reabre o projeto em que a pessoa estava. */
 async function restaurarUltimoProjeto(): Promise<void> {
   const anterior = lembrado();
-  if (!anterior?.id) { definirEstado('sem-projeto'); return; }
-  registrarDiagnostico('persistencia', 'restauracao-iniciada');
-  let resposta: { dados: string; revisao: string | null };
+  // Projeto de outro armazém (a pasta foi trocada ou esquecida): não reabre.
+  if (!anterior?.id || (anterior.onde ?? 'servidor') !== armazem.tipo) { definirEstado('sem-projeto'); return; }
+  registrarDiagnostico('persistencia', 'restauracao-iniciada', { onde: armazem.tipo });
+  let resposta: { texto: string; revisao: string | null };
   try {
-    resposta = await api<string>('GET', rotaProjeto(anterior.id));
+    resposta = await armazem.ler(anterior.id);
   } catch {
     registrarDiagnostico('persistencia', 'falha-restauracao');
     projeto = null;
     lembrar();
     definirEstado('sem-projeto');
-    avisoRapido(`O projeto “${anterior.id}” não está mais na pasta de projetos`);
+    avisoRapido(`O projeto “${anterior.id}” não está mais em ${ondeCurto()}`);
     return;
   }
-  const r = abrir(resposta.dados, blocks);
+  const r = abrir(resposta.texto, blocks);
   if (!r.ok || !r.doc) {
     registrarDiagnostico('persistencia', 'documento-restaurado-invalido');
     projeto = null; lembrar(); definirEstado('sem-projeto'); return;
@@ -974,7 +1214,21 @@ function ligarEventos(): void {
 
   $('projetos-fechar').addEventListener('click', () => fecharModal('modal-projetos'));
   $('projetos-novo').addEventListener('click', novoProjeto);
-  $('projetos-salvar-como').addEventListener('click', salvarComo);
+  $('projetos-salvar-como').addEventListener('click', () => salvarComo());
+  $('projetos-escolher-pasta').addEventListener('click', escolherPasta);
+  $('projetos-usar-servidor').addEventListener('click', () => trocarArmazem(null));
+  $('projetos-permitir').addEventListener('click', async () => {
+    if (!(await garantirAcesso())) { avisoRapido('O navegador não deu permissão para a pasta'); return; }
+    desenharOndeMora();
+    await carregarLista();
+  });
+
+  // Voltou para a aba (depois de pedir a uma IA, ou de editar no editor de
+  // texto): confere se o arquivo mudou enquanto a pessoa estava fora.
+  window.addEventListener('focus', () => { conferirDisco(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') conferirDisco();
+  });
   $('projetos-orfas-limpar')?.addEventListener('click', limparImagensOrfas);
   $<HTMLInputElement>('busca-projetos').addEventListener('input', desenharLista);
   document.querySelectorAll<HTMLElement>('#modal-projetos [data-ordenar]').forEach((btn) => {
@@ -1019,14 +1273,18 @@ function ligarEventos(): void {
   window.addEventListener('beforeunload', (e) => {
     if (noModoColaborativo() || !projeto || !temAlteracoes()) return;
     const aberto = projeto;
-    try {
-      fetch(rotaProjeto(aberto.id), {
-        method: 'PUT',
-        keepalive: true,
-        headers: { 'Content-Type': 'application/json', 'If-Match': `"${aberto.revisao}"` },
-        body: instantaneo(app!.getDoc()),
-      });
-    } catch { /* corpo grande demais para keepalive: fica a confirmação */ }
+    // Na pasta local não há gravação que sobreviva à página saindo: fica só a
+    // confirmação. No servidor, o keepalive deixa o PUT terminar.
+    if (armazem.tipo === 'servidor') {
+      try {
+        fetch(rotaProjeto(aberto.id), {
+          method: 'PUT',
+          keepalive: true,
+          headers: { 'Content-Type': 'application/x-ndjson', 'If-Match': `"${aberto.revisao}"` },
+          body: instantaneo(app!.getDoc()),
+        });
+      } catch { /* corpo grande demais para keepalive: fica a confirmação */ }
+    }
     e.preventDefault();
     e.returnValue = '';
   });
@@ -1047,10 +1305,13 @@ export async function inicializarPersistencia(opcoes: OpcoesPersistencia): Promi
   } catch (e) {
     // 404 no /api/status: serve.py anterior a ele. Sem resposta: sem servidor.
     servidorOk = false;
-    motivoOffline = (e as ErroApi).status === 404 ? MENSAGEM_SERVIDOR_ANTIGO : MENSAGEM_SEM_SERVIDOR;
+    motivoOffline = (e as ErroArmazem).status === 404 ? MENSAGEM_SERVIDOR_ANTIGO : MENSAGEM_SEM_SERVIDOR;
   }
-  if (!servidorOk) {
-    definirEstado('offline');
+  await recuperarPasta();
+  if (!disponivel()) {
+    // Pasta sem permissão: o último projeto reabre quando ela vier (num clique).
+    restaurarPendente = armazem.tipo === 'pasta' && opcoes.restaurar !== false;
+    definirEstado(estadoIndisponivel());
     return;
   }
   if (opcoes.restaurar !== false) await restaurarUltimoProjeto();
