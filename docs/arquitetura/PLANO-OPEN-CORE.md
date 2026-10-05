@@ -45,7 +45,7 @@ Isso resolve três coisas de uma vez:
 3. **Receita.** O que se cobra é conveniência de servidor (Overleaf cobra
    compilação, histórico, colaboração e limites — não o editor).
 
-Os cinco princípios já registrados em `PLANO-MONETIZACAO.md` (TCC completo sem
+Os cinco princípios já registrados em `docs/privado/PLANO-MONETIZACAO.md` (TCC completo sem
 pagar, caminho grátis nunca some, sem dark patterns, privacidade por padrão,
 sem paywall de funcionalidade) **continuam válidos e passam a ser garantidos
 pela física do repositório**: no modo self-host o código de cobrança nem existe.
@@ -400,9 +400,39 @@ terá morrido. Cinco verificações, todas no CI do repo público:
 |---|---|
 | `build-self-host` | `npm run build` + toda a suíte falha com `MEUTEMPLATE_CLOUD_URL` vazio e o `cloud-stub` no lugar |
 | `fronteira` (lint) | algum arquivo importa `@meutemplate/cloud-*`, ou referencia capacidade fora de `capabilities.json` |
-| `sem-cobranca` | aparecem `R$`, `Stripe`, `Pix`, `plano`, `assinatura`, `preço` no código ou nos docs públicos |
+| `sem-cobranca` (lint, **em código**) | aparecem `R$`, `Stripe`, `Pix`, `checkout`, `assinatura`, `preço` ou nome de plano em arquivo de **código** (`js/ts/mts/mjs/py/svelte/css/html`) |
 | `sem-segredo` | qualquer chave, token ou `.env` real no diff |
 | `sem-pii` | migração/esquema com tabela de usuário, sessão ou pagamento |
+| `sem-preco-doc` | aparece **valor** (`R$`) nos documentos públicos |
+
+> **Por que `sem-cobranca` vale só para código.** Os documentos deste repositório
+> **precisam** poder dizer "Stripe", "Pix" e "checkout" — é assim que eles
+> descrevem onde fica a fronteira. Proibir a palavra na prosa tornaria o próprio
+> plano impossível de escrever (e o `README.md` tem "assinatura" no sentido de
+> *hash*, que é falso positivo). O que não pode existir é **código** que fale de
+> plano ou preço, e **valor em reais** em documento público. O catálogo de preços
+> mora em `docs/privado/`.
+
+#### Duas armadilhas que a implementação do lint revelou
+
+O verificador existe (`scripts/verificar-fronteira.mjs`) e as duas primeiras
+versões dele **reprovaram por ruído**, não por violação. As lições ficam aqui
+porque valem para quem for mexer nas capacidades:
+
+1. **Nome de capacidade colide com vocabulário do domínio.** A primeira versão
+   inferia capacidade de qualquer literal com ponto (`dados.figura`,
+   `exportar.js`, `editor.html`) — mas isso é chave de campo e nome de arquivo
+   neste produto. **Só o namespace `cloud.` é inequívoco**, e é o único
+   verificado automaticamente; a heurística de "está dentro de `.tem()`/`.has()`"
+   também falhou (`.has()` é o `Set` do JavaScript). Consequência de projeto: ao
+   escolher nomes de capacidade, prefira prefixos que **não** sejam palavras do
+   domínio — `cloud.`, `ia.`, `meta.`, `voz.` funcionam; `dados.`, `editor.`,
+   `exportar.` e `figuras.` já estão ocupados por conceitos do editor.
+2. **"Assinatura", "plano" e "preço" são palavras legítimas aqui.** A primeira
+   versão da regra `sem-cobranca` reprovou 148 ocorrências corretas: assinatura
+   de hash e o bloco de assinatura da folha de aprovação do TG. Um gate que
+   grita errado é um gate que alguém desliga — a regra ficou só com termos
+   inequívocos (`R$`, `Stripe`, `Pix`, `checkout`, `PLANO_PRO`/`isPro`).
 
 Mais duas do lado privado:
 
@@ -483,13 +513,13 @@ Auditoria do que existe hoje e precisa mudar de casa. **Isto é a parte urgente:
 
 ### 8.2 Conflito a resolver nos planos já escritos
 
-`PLANO-GERENCIAMENTO-USUARIOS.md` propõe criar `users`, `sessions`,
+`docs/privado/PLANO-GERENCIAMENTO-USUARIOS.md` propõe criar `users`, `sessions`,
 `password_reset_tokens`, `login_attempts` e `audit_logs` **em
 `backend/`** — que é o repo público. Pelo desenho deste plano, **essas tabelas
 nascem no repo privado** (`control/identidade/`). O plano continua válido como
 especificação; muda o endereço.
 
-Idem `PLANO-MONETIZACAO.md`: o `servidor/pago/*` inteiro (cotas, licença,
+Idem `docs/privado/PLANO-MONETIZACAO.md`: o `servidor/pago/*` inteiro (cotas, licença,
 checkout, webhooks) e os workers (TeX Live, GPU, SFU/TURN) são do repo privado.
 Também vale para `src/licenca.mjs` e `src/ui/licenca-barra.mjs`: viram
 `cloud-ui` no repo privado.
@@ -500,13 +530,13 @@ números.
 
 ### 8.3 As duas portas de acesso (decidido)
 
-`PLANO-MONETIZACAO.md` dizia "**sem login**, identidade = chave de licença" e
-`PLANO-GERENCIAMENTO-USUARIOS.md` dizia "contas reais". **Ficaram as duas:**
+`docs/privado/PLANO-MONETIZACAO.md` dizia "**sem login**, identidade = chave de licença" e
+`docs/privado/PLANO-GERENCIAMENTO-USUARIOS.md` dizia "contas reais". **Ficaram as duas:**
 
 | Porta | Quando | Por quê |
 |---|---|---|
 | **Conta** (primária) | assinatura, organização, nuvem, histórico | sobrevive a troca de máquina, permite orientador/laboratório |
-| **Chave de licença** (secundária) | micro-compra Pix de R$ 4,90 a R$ 9,90 | exigir cadastro para R$ 4,90 mata a conversão |
+| **Chave de licença** (secundária) | micro-compra Pix avulsa, de valor baixo | exigir cadastro para uma compra de poucos reais mata a conversão |
 
 As duas usam **a mesma** emissão de entitlement (§5.2) — a chave de licença é
 só um `sub` sem senha. Isso é o melhor dos dois planos e não custa arquitetura
@@ -594,29 +624,78 @@ Docker ainda: ela entra quando alguém de fora pedir, no fim da Fase 2.
 É o **portão de publicação**: nada aqui é opcional, porque o repo fica público
 logo em seguida.
 
-1. `LICENSE` (AGPL-3.0), `"license": "AGPL-3.0-or-later"` em cada
-   `package.json`, `TRADEMARK.md`, `CLA.md` + bot de aceite.
-2. `docs/arquitetura/PLANO-MONETIZACAO.md` e `PLANO-GERENCIAMENTO-USUARIOS.md`
-   **saem** do repo público (levam o catálogo de preços junto).
-3. `npm workspaces` na raiz + `packages/motor` absorvendo o que já é puro.
+1. ✅ `LICENSE` (AGPL-3.0, texto canônico), `"license"` em `frontend/package.json`,
+   `NOTICE`, `TRADEMARK.md`, `CLA.md`, `CONTRIBUTING.md`. **Falta** o bot de
+   aceite do CLA e preencher o titular do copyright em `NOTICE` (está
+   `<TITULAR — PREENCHER>`).
+2. ✅ Os dois planos com preço **saíram** para `docs/privado/`, com
+   `docs/privado/README.md` explicando que o diretório **não faz parte do
+   repositório público** e é o que o split leva embora. A regra de publicação
+   está implementada (`verificar-fronteira.mjs --publicacao`) e **reprova hoje de
+   propósito**.
+3. ⏳ `npm workspaces` na raiz + `packages/motor` absorvendo o que já é puro.
    **Os templates ficam de fora deste passo** (§5.7): separá-los é refatoração
    mecânica, mas mexe em `perfis/`, `blocks/` e no CSS — não convém fazer isso
    durante a migração TS/Svelte em andamento.
-4. `packages/templates/` (§5.7) com `artbook`, `tg-ita`, `tcc-unip` e a base
+4. ⏳ `packages/templates/` (§5.7) com `artbook`, `tg-ita`, `tcc-unip` e a base
    `_academico`, quando a migração estabilizar — sem recurso novo, só mudança de
    lugar.
-5. Criar `packages/capacidades`, `packages/cloud-stub` e o alias
-   `@app/cloud` — os slots existem e renderizam nada.
-6. **Apagar** o login/checkout simulados (§8.1) — os slots ocupam o lugar.
-7. CI: `build-self-host`, `fronteira`, `sem-cobranca`, `sem-segredo`, `sem-pii`.
-8. **Auditoria de licenças — as dependências e, à mão, todo o `vendor/`.**
+5. ⏳ `packages/capacidades`, `packages/cloud-stub` e o alias `@app/cloud` — os
+   slots existem e renderizam nada. **Adiado de propósito:** ainda sem
+   consumidor, e o consumidor é `App.svelte`/`EditorCompleto.svelte`, o caminho
+   de boot do editor (ver item 6).
+6. 🔴 **Apagar** o login/checkout simulados (§8.1) — **é o próximo passo**, e é
+   o único com risco: `App.svelte` monta os modais e `EditorCompleto.svelte`
+   monta o `ContaEditor` no caminho de boot, que já causou dois bugs silenciosos
+   em produção (`AGENTS.md`). Exige o item 5 pronto **e** verificação no
+   navegador. O lint já produz a lista exata: 36 ocorrências em 9 arquivos
+   (`ModalCheckout.svelte`, `ModalConta.svelte`, `ContaEditor.svelte`,
+   `ModalAuth.svelte`, `QrSimulado.svelte`, `authService.ts`, `authStore`,
+   `paymentService.ts`, `constants.ts`, `App.svelte`, `modal.css`).
+7. ✅ **Lint da fronteira** em `scripts/verificar-fronteira.mjs`, com as seis
+   regras: `fronteira`, `sem-cobranca`, `sem-segredo`, `sem-pii`,
+   `sem-preco-doc` e `publicacao` (esta só com `--publicacao`). Estado de hoje:
+   `fronteira`, `sem-segredo`, `sem-pii` e `sem-preco-doc` passam;
+   `sem-cobranca` reprova nos 9 arquivos do mock (esperado); `publicacao` reprova
+   no material privado e no de terceiros (itens 2 e 9).
+8. 🔴 **Auditoria de licenças — as dependências e, à mão, todo o `vendor/`.**
    `vendor/mathlive`, `vendor/nuwell-plot`, `vendor/sortable`,
    `frontend/vendor/cola` e `frontend/vendor/bergamot` foram copiados à mão, e o
    GitLab documenta que a ferramenta automática (License Finder) **não vê código
    vendorizado** (`PESQUISA-OPEN-CORE.md` §3). Com AGPL isto é pré-requisito do
    push público, não item de polimento.
-9. Acoplamento de protótipo (§9.1): `MEUTEMPLATE_CLOUD_UI` / `MEUTEMPLATE_CLOUD_URL` no
-   Vite + os `file:` no repo privado. Sem imagem Docker.
+9. 🔴 **Material de TERCEIROS versionado, que não é software** — achado da
+   varredura de publicação, e é bloqueio de publicação por direito autoral e
+   marca, não por licença de código:
+
+   | O que | Onde | Por quê |
+   |---|---|---|
+   | 5 documentos normativos do ITA (PDF/DOC) | `mockup-tcc/Trabalhos_de_graduacao/` | documentos da instituição |
+   | manual ABNT, template e ficha da UNIP | `mockup-tcc/TemplateTCC_Unip_Noel/` | documentos da instituição |
+   | **logo do ITA, em 3 cópias** | `mockup-tcc/sections/`, **`frontend/mockup-tcc/sections/`** e **`frontend/public/mockup-tcc/sections/`** | marca de terceiro — e a de `frontend/public/` é **servida pela aplicação** hoje |
+   | classe LaTeX de referência | `referencia/artbook.cls` | confirmar autoria/licença |
+
+   Implementar um formato de norma é normal; **redistribuir o PDF da faculdade e
+   a marca dela, não**. A cópia em `frontend/public/` é a mais urgente: ela vai
+   para o `dist/` e é entregue a todo usuário. Decisão a tomar: manter local
+   (fora do git), substituir por descrição própria, ou obter permissão. Rodar
+   `node scripts/verificar-fronteira.mjs --publicacao` lista os 12 arquivos.
+
+   > **O gate passou a olhar o que está VERSIONADO, não o disco.** Foi essa
+   > mudança que revelou as duas cópias esquecidas da logo: a varredura de disco
+   > só via `mockup-tcc/`. A pergunta certa é sempre "o que seria publicado".
+10. ✅ **Prefixo de ambiente `MEUTEMPLATE_*`** com queda para `ARTBOOK_*`
+    (`ambiente()` em `backend/serve.py`), testado nos quatro casos (só novo, só
+    antigo, nenhum, ambos). Atualizados `AGENTS.md` e `DEPLOY-RAILWAY.md`.
+11. ✅ **Cabeçalho do `projeto.ndjson`**: escreve `meutemplate/ndjson/1` e **lê os
+    dois**. O literal estava em 6 arquivos (não em um): além de `projeto.mts`, o
+    `ia/extrair.mts`, o `ia/schema.mts`, o `ia/pasta-instrucoes.mts` (2 sítios),
+    o `ia/cli-python.mts` e o **`backend/projeto_ndjson.py`** — que é quem indexa
+    projetos no servidor. Ninguém importa o literal agora: todos importam a
+    lista de `projeto.mts`, e um teste novo **cruza as duas linguagens** para que
+    a divergência não possa mais ser silenciosa.
+12. ⏳ Acoplamento de protótipo (§9.1): `MEUTEMPLATE_CLOUD_UI` / `MEUTEMPLATE_CLOUD_URL`
+    no Vite + os `file:` no repo privado. Sem imagem Docker.
 
 *Critério de aceite:* `./scripts/abrir.sh` funciona, o editor está completo,
 não existe uma linha de cobrança no repo, e o repo privado consegue montar a
@@ -652,7 +731,7 @@ aponta para o irmão e preenche os slots sem tocar no aberto.
 
 ### Fase 3 — Execução pesada
 
-Ordem por valor/custo, aproveitando o `PLANO-MONETIZACAO.md`:
+Ordem por valor/custo, aproveitando o `docs/privado/PLANO-MONETIZACAO.md`:
 
 1. **Compilação LaTeX em sandbox** — é a maior alavanca (o `.zip` já existe).
 2. **Nuvem**: armazenamento, histórico versionado, sincronização.

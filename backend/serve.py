@@ -41,16 +41,32 @@ except ImportError:  # execução direta: python3 servidor/serve.py
 
 LIMITE_IMAGEM = 40 * 1024 * 1024
 
+
+def ambiente(sufixo, padrao=''):
+    """Lê `MEUTEMPLATE_<SUFIXO>`, com queda para o prefixo antigo `ARTBOOK_<SUFIXO>`.
+
+    A renomeação do produto trocou o prefixo das variáveis de ambiente. Durante a
+    transição aceitamos os dois, para que o intervalo entre o deploy do código e o
+    ajuste das variáveis no Railway não derrube o volume de dados nem a URL de
+    sinalização — falha silenciosa, que é o pior tipo. Remover a queda depois que
+    o painel estiver atualizado (docs/arquitetura/RENOMEACAO-MEUTEMPLATE.md §4.3).
+    """
+    novo = os.environ.get('MEUTEMPLATE_' + sufixo)
+    if novo is not None:
+        return novo
+    return os.environ.get('ARTBOOK_' + sufixo, padrao)
+
+
 # Todos os caminhos de runtime são relativos a web/. A aplicação não depende
 # da pasta que contém este diretório.
 WEB_ROOT = Path(__file__).resolve().parent.parent
 ROOT = WEB_ROOT / 'frontend'
 # O build de produção é copiado aqui pelo Dockerfile. Em desenvolvimento
 # servimos o frontend-fonte (Vite cuida dos módulos Svelte).
-RAIZ_PUBLICA = Path(os.environ.get('ARTBOOK_FRONTEND_DIR', ROOT)).resolve()
-# Railway pode montar um volume e apontar ARTBOOK_DATA_DIR para ele. Localmente,
+RAIZ_PUBLICA = Path(ambiente('FRONTEND_DIR', str(ROOT))).resolve()
+# Railway pode montar um volume e apontar MEUTEMPLATE_DATA_DIR para ele. Localmente,
 # os dados continuam dentro de web/ para a pasta poder ser movida inteira.
-DIRETORIO_DADOS = Path(os.environ.get('ARTBOOK_DATA_DIR', WEB_ROOT)).resolve()
+DIRETORIO_DADOS = Path(ambiente('DATA_DIR', str(WEB_ROOT))).resolve()
 DIRETORIO_PROJETOS = DIRETORIO_DADOS / 'projetos'
 
 # Imagens. Cada projeto guarda as suas em projetos/<id>/imagens/, e o bloco
@@ -65,12 +81,12 @@ DIRETORIO_PROJETOS = DIRETORIO_DADOS / 'projetos'
 # imagem, então procurar o arquivo em qualquer uma dessas pastas é seguro.
 IMAGENS_SEM_PROJETO = DIRETORIO_DADOS / 'imagens'
 NOME_IMAGEM = re.compile(r'imagens/([A-Za-z0-9][A-Za-z0-9._-]*)')
-URL_SINALIZADOR = os.environ.get('ARTBOOK_SIGNALING_WS_URL', '').strip()
-ICE_SERVERS = os.environ.get('ARTBOOK_ICE_SERVERS', '').strip()
+URL_SINALIZADOR = ambiente('SIGNALING_WS_URL').strip()
+ICE_SERVERS = ambiente('ICE_SERVERS').strip()
 
 
 def servidores_ice():
-    """Lista de servidores ICE (STUN/TURN) de `ARTBOOK_ICE_SERVERS` em JSON.
+    """Lista de servidores ICE (STUN/TURN) de `MEUTEMPLATE_ICE_SERVERS` em JSON.
     Vazio ou inválido devolve [] — só candidatos host, suficiente em LAN."""
     if not ICE_SERVERS:
         return []

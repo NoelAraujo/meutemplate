@@ -26,7 +26,16 @@ import { COLUNA, TIPO_BLOCO } from './constants.ts';
 import { PERFIL_PADRAO, VERSAO_PERFIL, catalogoPadrao, validarSelecaoPerfil } from './perfis/documento.mts';
 
 export const VERSAO_ATUAL = 4;
-export const FORMATO_NDJSON = 'artbook/ndjson/1';
+/** Cabeçalho escrito nos arquivos novos. */
+export const FORMATO_NDJSON = 'meutemplate/ndjson/1';
+/**
+ * Cabeçalhos aceitos na LEITURA. O antigo fica aqui para sempre: o `.ndjson` é o
+ * arquivo do usuário, e um projeto salvo antes da renomeação não pode virar lixo
+ * porque o produto mudou de nome. O formato é do produto, não de um template —
+ * um projeto no TG ITA ou no TCC UNIP também carregava o nome do Artbook no
+ * cabeçalho (docs/arquitetura/RENOMEACAO-MEUTEMPLATE.md §4.1).
+ */
+export const FORMATOS_NDJSON_ACEITOS = ['meutemplate/ndjson/1', 'artbook/ndjson/1'] as const;
 
 /** Bloco serializado no projeto. */
 export interface BlocoProjeto {
@@ -122,8 +131,8 @@ export function parsear(texto: string): { ok: true; projeto: Projeto } | { ok: f
   }
   const cab = cabecalho as Record<string, unknown> | null;
   if (!cab || typeof cab !== 'object' || Array.isArray(cab)
-      || cab.f !== FORMATO_NDJSON) {
-    return { ok: false, erro: 'formato inválido: esperado cabeçalho artbook/ndjson/1' };
+      || !FORMATOS_NDJSON_ACEITOS.includes(cab.f as typeof FORMATOS_NDJSON_ACEITOS[number])) {
+    return { ok: false, erro: `formato inválido: esperado cabeçalho ${FORMATO_NDJSON}` };
   }
   const projeto: Projeto = {
     versao: cab.v as number | undefined,

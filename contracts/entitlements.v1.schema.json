@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://meutemplate.com.br/contracts/entitlements.v1.schema.json",
+  "title": "Entitlement v1",
+  "description": "Reivindicações do token de capacidade. O plano de controle (repo privado) assina com Ed25519 (JWS, alg=EdDSA); o código aberto verifica APENAS com a chave pública e nunca decide sozinho. TTL curto (sugerido: 15 min) para que revogação de assinatura valha em minutos.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["sub", "caps", "iat", "exp", "jti"],
+  "properties": {
+    "sub": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identificador opaco do titular (conta OU chave de licença avulsa). Nunca é e-mail em claro."
+    },
+    "org": {
+      "type": ["string", "null"],
+      "description": "Organização, quando o titular pertence a uma (painel do orientador/laboratório)."
+    },
+    "caps": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9]*(?:\\.[a-z0-9-]+)+$"
+      },
+      "uniqueItems": true,
+      "description": "Capacidades concedidas. Cada item DEVE existir em capabilities.json — que é a fonte única dos nomes."
+    },
+    "iat": {
+      "type": "integer",
+      "description": "Emissão, em segundos desde a época (Unix)."
+    },
+    "exp": {
+      "type": "integer",
+      "description": "Expiração, em segundos desde a época (Unix). O aberto trata expirado como sem capacidade."
+    },
+    "jti": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identificador único do token, para auditoria e revogação."
+    },
+    "limites": {
+      "type": ["object", "null"],
+      "description": "Cotas por capacidade, quando houver (ex.: {\"cloud.compilar\": 20}). O código aberto só EXIBE o que o token informa; quem conta é o plano de controle.",
+      "additionalProperties": { "type": "integer", "minimum": 0 }
+    }
+  }
+}

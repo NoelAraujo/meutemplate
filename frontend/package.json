@@ -1,13 +1,15 @@
 {
-  "name": "artbook-frontend",
+  "name": "meutemplate-frontend",
   "private": true,
   "version": "1.0.0",
+  "license": "AGPL-3.0-or-later",
   "type": "module",
   "scripts": {
     "dev": "node dev-com-colaboracao.mjs dev",
     "build": "vite build",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit -p tsconfig.json",
+    "fronteira": "node ../scripts/verificar-fronteira.mjs",
     "test": "python3 ../testes/reconstrucao-svelte/testes-isolados.py",
     "test:collab": "npm run build && python3 ../testes/cola-navegador.py --somente-editor --svelte-dist dist",
     "preview": "node dev-com-colaboracao.mjs preview"

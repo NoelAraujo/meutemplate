@@ -1,0 +1,35 @@
+{
+  "versao": 1,
+  "descricao": "Nomes canônicos de capacidade do produto. O código aberto pergunta por estes nomes; o plano de controle (repo privado) decide quem tem direito, emitindo um token de entitlement. NUNCA inclua preço, nome de plano ou limite neste arquivo.",
+  "local": [
+    "editor.completo",
+    "exportar.tex",
+    "exportar.bib",
+    "exportar.zip",
+    "colaboracao.p2p",
+    "figuras.plotly",
+    "figuras.mathlive",
+    "traducao.local"
+  ],
+  "templates": [
+    "template.artbook",
+    "template.tg-ita",
+    "template.tcc-unip"
+  ],
+  "nuvem": [
+    "cloud.compilar",
+    "cloud.sincronizar",
+    "cloud.historico",
+    "cloud.org",
+    "ia.slides",
+    "ia.resumo",
+    "ia.transcricao",
+    "dados.lttb",
+    "dados.likert",
+    "meta.ficha",
+    "meta.originalidade",
+    "voz.turn",
+    "voz.sfu",
+    "voz.gravar"
+  ]
+}

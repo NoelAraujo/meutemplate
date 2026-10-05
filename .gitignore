@@ -35,3 +35,24 @@ frontend/.certificados/
 # Capas de teste geradas por image_gen (mockups + os prompts). São material de
 # avaliação, não fonte do editor: ficam no disco, fora do histórico.
 output/
+
+# Material que NÃO pertence ao repositório público: catálogo de preços e desenho
+# de contas/sessões. Fica no disco — o destino é o repo privado
+# `meutemplate-cloud` — e FORA DO HISTÓRICO, porque `git rm` depois não resolve:
+# o histórico é publicado junto. Só o README é versionado, para explicar a regra
+# e sustentar o portão `verificar-fronteira.mjs --publicacao`.
+#
+# (Mesmo padrão de `testes/*` acima: o `*` no lugar da barra é o que permite
+# re-incluir um arquivo de dentro do diretório excluído.)
+docs/privado/*
+!docs/privado/README.md
+
+# Material institucional de TERCEIROS dentro do repo público: os documentos
+# normativos do ITA e da UNIP que o editor IMPLEMENTA, e a logo do ITA.
+# Implementar um formato de norma é normal; redistribuir o PDF da instituição e
+# a marca dela, não. Estão no histórico, então tirá-los exige `git rm --cached`
+# (e, para o histórico, uma reescrita) — decisão pendente:
+# docs/arquitetura/PLANO-OPEN-CORE.md, Fase 0, item 9.
+# NÃO descomente sozinho: `referencia/artbook.cls` é necessário para compilar o
+# .tex exportado no `check-latex.py`, e os PDFs de `mockup-tcc/Trabalhos_de_graduacao/`
+# são a fonte das medidas de fidelidade do perfil TG ITA.

@@ -1,4 +1,5 @@
 import { CATALOGO, type CampoCatalogo, type TipoCatalogo } from '../blocks/catalogo.mts';
+import { FORMATOS_NDJSON_ACEITOS } from '../projeto.mts';
 import { VERSAO_INSTRUCOES } from './instrucoes.mts';
 
 export type EsquemaJSON = Record<string, unknown>;
@@ -107,7 +108,7 @@ const esquemaDeCabecalho: EsquemaJSON = {
   type: 'object',
   required: ['f', 'v', 'l', 'n', 'p', 'm'],
   properties: {
-    f: { const: 'artbook/ndjson/1' },
+    f: { enum: [...FORMATOS_NDJSON_ACEITOS] },
     v: { type: 'integer' },
     l: { type: 'boolean' },
     n: { type: 'boolean' },

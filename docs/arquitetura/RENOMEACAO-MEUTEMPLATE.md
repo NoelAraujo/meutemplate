@@ -123,7 +123,7 @@ sai de graça, porque não há nada para migrar:
 | Variável proposta | Onde |
 |---|---|
 | `ARTBOOK_CLOUD_UI`, `ARTBOOK_CLOUD_URL`, `ARTBOOK_MODE` | `PLANO-OPEN-CORE.md` |
-| `ARTBOOK_ADMIN_EMAILS` | `PLANO-GERENCIAMENTO-USUARIOS.md` |
+| `ARTBOOK_ADMIN_EMAILS` | `docs/privado/PLANO-GERENCIAMENTO-USUARIOS.md` |
 
 > `VITE_USE_MOCK_BACKEND` e `VITE_BACKEND_URL` **não entram**: o prefixo `VITE_`
 > é imposto pelo Vite, não é escolha de marca.

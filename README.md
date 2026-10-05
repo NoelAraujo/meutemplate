@@ -1,4 +1,12 @@
-# Chimera Templates — editor de blocos do Artbook
+# Meu Template — editor acadêmico com templates
+
+Editor de TCC e trabalhos acadêmicos para **meutemplate.com.br**, com templates
+prontos: **Artbook** (livro em duas colunas), **TG ITA** e **TCC UNIP**.
+
+Software livre sob **AGPL-3.0** (`LICENSE`); marca em `TRADEMARK.md`; como
+contribuir em `CONTRIBUTING.md`. A divisão entre o editor (aberto) e o produto
+hospedado (proprietário) está em
+[`docs/arquitetura/PLANO-OPEN-CORE.md`](docs/arquitetura/PLANO-OPEN-CORE.md).
 
 Página web que monta o livro **na tela, com a mesma geometria e a mesma
 tipografia do `artbook.cls`**: papel de 176×240mm, grade de duas colunas,

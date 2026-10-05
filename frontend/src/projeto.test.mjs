@@ -7,7 +7,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CATALOGO } from './blocks/catalogo.mts';
-import { serializar, paraNDJSON, parsear, validar, migrar, abrir, VERSAO_ATUAL } from './projeto.mts';
+import { serializar, paraNDJSON, parsear, validar, migrar, abrir, VERSAO_ATUAL,
+  FORMATO_NDJSON, FORMATOS_NDJSON_ACEITOS } from './projeto.mts';
 
 // O registry real importa módulos de desenho que precisam de DOM. No Node,
 // a validação usa os mesmos defaults puros que alimentam esses módulos.
@@ -377,4 +378,55 @@ test('parsear aceita NDJSON do projeto e rejeita JSON legado', () => {
   assert.equal(parsear('[1,2]').ok, false);
   assert.equal(parsear('{"blocks": []}').ok, false);
   assert.equal(parsear(paraNDJSON(serializar(docCompleto()))).ok, true);
+});
+
+// ---------------------------------------------------------------------------
+// Cabeçalho do NDJSON: nome do produto e retrocompatibilidade
+// ---------------------------------------------------------------------------
+
+test('o arquivo novo sai com o cabeçalho do produto, não com o nome de um template', () => {
+  const primeira = paraNDJSON(serializar(docCompleto())).split('\n')[0];
+  assert.equal(JSON.parse(primeira).f, FORMATO_NDJSON);
+  assert.equal(FORMATO_NDJSON, 'meutemplate/ndjson/1');
+});
+
+test('um projeto salvo antes da renomeação (artbook/ndjson/1) continua abrindo', () => {
+  // O .ndjson é o arquivo do usuário. Este é o teste que garante que renomear o
+  // produto não transforma projeto salvo em lixo.
+  const antigo = paraNDJSON(serializar(docCompleto()))
+    .replace('"f":"meutemplate/ndjson/1"', '"f":"artbook/ndjson/1"');
+  assert.match(antigo.split('\n')[0], /"f":"artbook\/ndjson\/1"/, 'a fixture precisa trazer o cabeçalho antigo');
+
+  const lido = parsear(antigo);
+  assert.equal(lido.ok, true, `esperava abrir o arquivo antigo; erro: ${lido.ok ? '' : lido.erro}`);
+  assert.equal(lido.projeto.blocks.length, docCompleto().blocks.length);
+});
+
+test('um cabeçalho de outro produto é recusado (não é aviso, é erro)', () => {
+  const estranho = paraNDJSON(serializar(docCompleto()))
+    .replace('"f":"meutemplate/ndjson/1"', '"f":"outro/ndjson/1"');
+  const lido = parsear(estranho);
+  assert.equal(lido.ok, false);
+  assert.match(lido.erro, /formato inválido/);
+});
+
+test('o codec Python (backend) aceita exatamente os cabeçalhos do frontend', () => {
+  // Este teste existe porque a divergência aqui é SILENCIOSA: o servidor indexa
+  // projetos com backend/projeto_ndjson.py, e se ele deixasse de reconhecer o
+  // cabeçalho que o frontend passou a escrever, todo projeto salvo deixaria de
+  // ser indexado sem nenhum erro visível na tela. O teste cruza as duas listas.
+  const fonte = readFileSync(new URL('../../backend/projeto_ndjson.py', import.meta.url), 'utf8');
+  const linhaFormato = fonte.match(/^FORMATO\s*=\s*'([^']+)'/m);
+  const linhaFormatos = fonte.match(/^FORMATOS\s*=\s*\(([^)]*)\)/m);
+  assert.ok(linhaFormato, 'FORMATO não encontrado em backend/projeto_ndjson.py');
+  assert.ok(linhaFormatos, 'FORMATOS não encontrado em backend/projeto_ndjson.py');
+
+  const escritos = [linhaFormato[1]];
+  // O Python escreve `FORMATOS = (FORMATO, 'antigo')`: a constante pelo nome e o
+  // legado como literal, então a varredura de literais pega só o segundo.
+  const aceitos = [...linhaFormatos[1].matchAll(/'([^']+)'/g)].map(([, valor]) => valor);
+
+  assert.equal(escritos[0], FORMATO_NDJSON, 'o Python e o frontend discordam do cabeçalho ESCRITO');
+  assert.deepEqual([escritos[0], ...aceitos], [...FORMATOS_NDJSON_ACEITOS],
+    'o Python e o frontend discordam dos cabeçalhos ACEITOS');
 });

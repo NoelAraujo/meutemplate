@@ -1,0 +1,37 @@
+Meu Template
+============
+
+Copyright (C) 2026 <TITULAR — PREENCHER antes de tornar o repositório público>
+
+Este programa é software livre: você pode redistribuí-lo e/ou modificá-lo sob os
+termos da GNU Affero General Public License, versão 3, publicada pela Free
+Software Foundation. O texto completo está em LICENSE.
+
+Este programa é distribuído na esperança de ser útil, mas SEM NENHUMA GARANTIA,
+sem mesmo a garantia implícita de COMERCIABILIDADE ou ADEQUAÇÃO A UM PROPÓSITO
+PARTICULAR. Ver a GNU Affero General Public License para mais detalhes.
+
+O nome e a marca do produto NÃO são licenciados junto com o código — ver
+TRADEMARK.md.
+
+Componentes de terceiros
+------------------------
+
+Este repositório inclui bibliotecas copiadas manualmente para dentro da árvore
+(vendorizadas), que mantêm as licenças dos seus autores:
+
+    frontend/vendor/mathlive/     MathLive
+    frontend/vendor/nuwell-plot/  motor de figuras (inclui Plotly, mathjs, nerdamer)
+    frontend/vendor/sortable/     SortableJS
+    frontend/vendor/cola/         CRDT/cola
+    frontend/vendor/bergamot/     Bergamot (tradução PT→EN)
+
+> ATENÇÃO: a auditoria de licenças destas bibliotecas está PENDENTE e é
+> pré-requisito da publicação (PLANO-OPEN-CORE.md, Fase 0, item 8). A AGPL-3.0
+> exige que toda dependência distribuída seja compatível; ferramentas
+> automáticas de verificação NÃO cobrem código vendorizado. Enquanto a auditoria
+> não for concluída, este NOTICE não pode ser considerado completo.
+
+A classe LaTeX de referência `referencia/artbook.cls` é uma cópia de leitura de
+material de terceiros, mantida apenas para conferência das linhas citadas. Ver
+`referencia/README.md`.

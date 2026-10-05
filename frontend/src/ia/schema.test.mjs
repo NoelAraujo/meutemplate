@@ -15,7 +15,8 @@ test('schema tem um ramo NDJSON por tipo, com a chave T correta', () => {
   const cabecalho = schema.oneOf.find((ramo) => ramo.properties?.f);
   assert.ok(cabecalho);
   assert.deepEqual(cabecalho.required, ['f', 'v', 'l', 'n', 'p', 'm']);
-  assert.equal(cabecalho.properties.f.const, 'artbook/ndjson/1');
+  // Aceita o cabeçalho novo e o antigo (projetos salvos antes da renomeação).
+  assert.deepEqual(cabecalho.properties.f.enum, ['meutemplate/ndjson/1', 'artbook/ndjson/1']);
 });
 
 test('required de cada ramo de dados corresponde aos campos obrigatórios do catálogo', () => {

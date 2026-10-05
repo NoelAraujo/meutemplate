@@ -1,7 +1,13 @@
-"""Codec compartilhado pelo servidor para projetos Artbook em NDJSON."""
+"""Codec compartilhado pelo servidor para projetos Meu Template em NDJSON."""
 import json
 
-FORMATO = 'artbook/ndjson/1'
+# Cabeçalho escrito nos arquivos novos e a lista ACEITA na leitura. O antigo
+# fica para sempre: o .ndjson é o arquivo do usuário e não pode virar lixo
+# porque o produto mudou de nome (docs/arquitetura/RENOMEACAO-MEUTEMPLATE.md §4.1).
+# A lista é espelhada em frontend/src/projeto.mts; o teste
+# "o codec Python aceita exatamente os cabeçalhos do frontend" prende as duas.
+FORMATO = 'meutemplate/ndjson/1'
+FORMATOS = (FORMATO, 'artbook/ndjson/1')
 TIPO_PARA_CHAVE = {
     'capitulo': 'c', 'secao': 's', 'paragrafo': 'p', 'equacao': 'e',
     'prancha': 'P', 'tabela': 't', 'figura': 'f', 'codigo': 'k',
@@ -22,8 +28,8 @@ def decodificar(texto):
         cabecalho = json.loads(linhas[0])
     except ValueError as erro:
         raise ValueError(f'linha 1 inválida: {erro}') from erro
-    if not isinstance(cabecalho, dict) or cabecalho.get('f') != FORMATO:
-        raise ValueError('cabeçalho artbook/ndjson/1 ausente')
+    if not isinstance(cabecalho, dict) or cabecalho.get('f') not in FORMATOS:
+        raise ValueError(f'cabeçalho {" ou ".join(FORMATOS)} ausente')
     projeto = {
         'versao': cabecalho.get('v'),
         'literal': cabecalho.get('l'),

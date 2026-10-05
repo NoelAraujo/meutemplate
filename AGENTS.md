@@ -16,9 +16,18 @@ Arquivos que um agente edita fora do IDE podem ser sobrescritos por buffers anti
 ## Railway
 
 - Dois serviços: `chimera-templates` (web/API) e `chimera-sinalizador` (WebSocket). O repo está **linkado ao sinalizador** — para subir o web, usar `railway up -s chimera-templates`.
-- Sinalização exige domínio público no sinalizador + `ARTBOOK_SIGNALING_WS_URL` no serviço web (frontend lê via `/api/config` em runtime, sem rebuild).
-- `ARTBOOK_ICE_SERVERS` (JSON) configura STUN/TURN para WebRTC fora de LAN — ver `DEPLOY-RAILWAY.md`. `iceServers: []` só funciona em loopback/LAN.
+  - **Renomeação pendente:** os serviços vão virar `meutemplate` e `meutemplate-sinalizador`. O rename é atômico com o painel (nome no Railway + esta nota + `docs/arquitetura/COLABORACAO-FLUXO-E-PENDENCIAS.md`); não renomeie só um dos dois lados — ver `docs/arquitetura/RENOMEACAO-MEUTEMPLATE.md` §4.5.
+- **Prefixo das variáveis: `MEUTEMPLATE_*`.** O código lê `MEUTEMPLATE_<X>` com queda para o antigo `ARTBOOK_<X>` (`ambiente()` em `backend/serve.py`), então o painel do Railway pode ser atualizado depois do deploy sem derrubar o volume nem a sinalização. As variáveis antigas: `ARTBOOK_DATA_DIR`, `ARTBOOK_SIGNALING_WS_URL`, `ARTBOOK_ICE_SERVERS`, `ARTBOOK_FRONTEND_DIR`. **Variáveis novas nascem já com o prefixo novo** (`MEUTEMPLATE_CLOUD_URL`, `MEUTEMPLATE_CLOUD_UI`).
+- Sinalização exige domínio público no sinalizador + `MEUTEMPLATE_SIGNALING_WS_URL` no serviço web (frontend lê via `/api/config` em runtime, sem rebuild).
+- `MEUTEMPLATE_ICE_SERVERS` (JSON) configura STUN/TURN para WebRTC fora de LAN — ver `DEPLOY-RAILWAY.md`. `iceServers: []` só funciona em loopback/LAN.
 - Não fazer `railway up` com árvore em estado inconsistente (migrações em andamento de outro agente): o upload é do working tree inteiro.
+
+## Fronteira aberto × nuvem (open core)
+
+- Este repositório é o **lado aberto**. Contas, cobrança, cotas e execução de servidor moram no repo privado `meutemplate-cloud` — o desenho está em `docs/arquitetura/PLANO-OPEN-CORE.md`.
+- **Nunca** coloque aqui: tabela/rota/tela de usuário, sessão ou pagamento; nome de plano, preço ou gateway; ou decisão de permissão no cliente (`if (plano === 'pro')`). O código pergunta **capacidade** (`cloud.compilar`), e os nomes canônicos estão em `contracts/capabilities.json`.
+- Verificação: `node scripts/verificar-fronteira.mjs`.
+- `docs/privado/` **não faz parte do repositório público** (preços e desenho de contas). Não referencie nada de lá no código.
 
 ## Voz / colaboração
 

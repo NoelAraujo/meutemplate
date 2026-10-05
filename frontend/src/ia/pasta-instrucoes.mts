@@ -1,7 +1,7 @@
 import { tiposDoPerfil } from '../blocks/catalogo.mts';
 import { analisarBibTeX, dadosDaEntradaBibTeX } from '../bibtex.mts';
 import { catalogoPadrao, type PerfilDocumento } from '../perfis/documento.mts';
-import { parsear } from '../projeto.mts';
+import { FORMATO_NDJSON, FORMATOS_NDJSON_ACEITOS, parsear } from '../projeto.mts';
 import type { ArquivoLocal, PastaLocal } from '../ui/armazem.mts';
 import { gerarSchema } from './schema.mts';
 import { gerarCliPython } from './cli-python.mts';
@@ -96,8 +96,8 @@ COMANDOS DA CLI
 O ARQUIVO projeto.ndjson
 - UTF-8, um objeto JSON por linha. Sem colchetes em volta e sem vírgula entre
   as linhas. Nunca reformate o arquivo inteiro.
-- Linha 1 é o cabeçalho ({"f":"artbook/ndjson/1",...,"p":{"id":"${perfil}",...}}).
-  Não altere.
+- Linha 1 é o cabeçalho ({"f":"${FORMATO_NDJSON}",...,"p":{"id":"${perfil}",...}}).
+  Não altere. (Projetos antigos podem trazer "artbook/ndjson/1"; também é válido.)
 - Cada linha seguinte é um bloco, na ordem em que aparece no documento:
   {"i":"<id>","T":"<tipo>","d":{<campos>}}
   - "i": id único. A CLI gera IDs para blocos novos. Nunca mude o id de um bloco existente.
@@ -224,7 +224,7 @@ novo DEPOIS:
 python3 - <<'PY'
 import json, collections
 objs = [json.loads(l) for l in open('projeto.ndjson', encoding='utf-8') if l.strip()]
-assert objs[0].get('f') == 'artbook/ndjson/1', 'a linha 1 tem que ser o cabeçalho'
+assert objs[0].get('f') in ('${FORMATOS_NDJSON_ACEITOS.join("', '")}',), 'a linha 1 tem que ser o cabeçalho'
 ids = collections.Counter(o.get('i') for o in objs[1:])
 print(len(objs) - 1, 'blocos | ids repetidos:', [i for i, c in ids.items() if c > 1] or 'nenhum')
 import re

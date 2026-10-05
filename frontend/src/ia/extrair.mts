@@ -1,4 +1,5 @@
 /** Extração pura de objetos de respostas de IA (sem DOM ou dependências do editor). */
+import { FORMATOS_NDJSON_ACEITOS } from '../projeto.mts';
 export interface ProblemaExtracao {
   codigo: string;
   mensagem: string;
@@ -14,7 +15,9 @@ export interface Extraido {
 
 const MAX_BYTES = 4 * 1024 * 1024;
 const MAX_CANDIDATOS = 3000;
-const FORMATO = 'artbook/ndjson/1';
+// Aceita o cabeçalho novo e o antigo — a lista é a MESMA do editor
+// (projeto.mts), para não existirem duas verdades sobre o formato.
+const FORMATOS = FORMATOS_NDJSON_ACEITOS as readonly string[];
 
 type Intervalo = { inicio: number; fim: number };
 type Candidato = Intervalo & { valor: unknown };
@@ -152,7 +155,7 @@ function expandir(candidato: Candidato, texto: string): { objetos: Array<{ valor
   }
   if (!ehObjeto(valor)) return { objetos: [], cabecalho: null };
 
-  const cabecalho = valor.f === FORMATO ? valor : null;
+  const cabecalho = valor.f !== undefined && FORMATOS.includes(String(valor.f)) ? valor : null;
   if (Array.isArray(valor.blocks)) {
     const faixaArray = intervaloBlocks(texto, candidato.inicio, candidato.fim);
     const faixas = faixaArray ? intervalosFilhos(texto, faixaArray.inicio, faixaArray.fim, '[', ']') : [];

@@ -1,8 +1,12 @@
 import { CATALOGO } from '../blocks/catalogo.mts';
+import { FORMATOS_NDJSON_ACEITOS } from '../projeto.mts';
 
 const METADADOS = JSON.stringify(CATALOGO.map(({ tipo, chaveCurta, nome, aliases, perfis }) => ({
   tipo, chave: chaveCurta ?? tipo, nome, aliases, perfis: perfis ?? [],
 }))).replace(/</gu, '\\u003c');
+
+/** Tupla Python dos cabeçalhos aceitos — a MESMA lista que o editor usa. */
+const FORMATOS_PYTHON = `(${FORMATOS_NDJSON_ACEITOS.map((formato) => `'${formato}'`).join(', ')})`;
 
 /** CLI standalone: Python 3 + biblioteca padrão; o schema continua sendo o do editor. */
 export const FONTE_CLI_PYTHON = String.raw`#!/usr/bin/env python3
@@ -207,8 +211,8 @@ def ler_projeto(caminho, schema):
         objetos.append(obj)
     if len(objetos) - 1 > MAX_BLOCOS:
         falhar('blocos_demais', f'O projeto passa do limite de {MAX_BLOCOS} blocos.')
-    if not objetos[0].get('f') == 'artbook/ndjson/1':
-        falhar('cabecalho_invalido', 'A primeira linha não é um cabeçalho Artbook NDJSON.')
+    if objetos[0].get('f') not in __FORMATOS__:
+        falhar('cabecalho_invalido', 'A primeira linha não é um cabeçalho Meu Template NDJSON.')
     try:
         validar_schema(objetos[0], schema['oneOf'][0], '$.cabecalho')
     except ValueError as erro:
@@ -773,5 +777,6 @@ if __name__ == '__main__':
 
 export function gerarCliPython(versao: number): string {
   return FONTE_CLI_PYTHON.replace('__CATALOGO_JSON__', METADADOS)
-    .replace('__VERSAO__', String(versao));
+    .replace('__VERSAO__', String(versao))
+    .replace('__FORMATOS__', FORMATOS_PYTHON);
 }
