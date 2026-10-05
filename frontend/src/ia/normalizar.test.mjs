@@ -55,6 +55,23 @@ test('N4/N5/N6: cria ids ausentes e repara duplicados ou ids fora do trecho', ()
   assert.equal(saida.avisos[0].codigo, 'N6-id-fora-do-trecho');
 });
 
+test('N18: avisa quando a resposta curta omite blocos originais do trecho', () => {
+  const saida = normalizar(fixture([
+    { id: 'p1', tipo: 'paragrafo', dados: { texto: 'Só o parágrafo foi devolvido.' } },
+  ]), contexto({ idsDoTrecho: ['c1', 's1', 'p1'] }));
+  assert.ok(saida.avisos.some(({ codigo, mensagem }) => codigo === 'N18-blocos-omitidos'
+    && mensagem.includes('c1, s1')));
+  assert.equal(saida.erros.length, 0);
+});
+
+test('N18: não duplica o diagnóstico quando a extração detectou resposta cortada', () => {
+  const extraido = { objetos: [], cabecalho: null, problemas: [{
+    codigo: 'cortada', mensagem: 'resposta cortada', paraIA: 'continue',
+  }] };
+  const saida = normalizar(extraido, contexto({ idsDoTrecho: ['c1', 's1', 'p1'] }));
+  assert.equal(saida.avisos.some(({ codigo }) => codigo === 'N18-blocos-omitidos'), false);
+});
+
 test('N15: bloqueia conteúdo existente antes de capítulo recém-adicionado', () => {
   const saida = normalizar(fixture([
     { id: 'p1', tipo: 'paragrafo', dados: { texto: 'Texto do trecho.' } },
@@ -109,6 +126,15 @@ test('N17: interpreta texto como título em capítulo e seção sem descartar o 
   assert.equal(saida.reparos.filter(({ codigo }) => codigo === 'N17-texto-como-titulo').length, 2);
 });
 
+test('N19: recupera bloco válido embrulhado por uma chave externa de tipo', () => {
+  const saida = normalizar(fixture([
+    { capitulo: { tipo: 'paragrafo', dados: { texto: 'Página recuperada.' } } },
+  ]), contexto());
+  assert.deepEqual(saida.blocos.map(({ tipo, dados }) => [tipo, dados.texto]), [['paragrafo', 'Página recuperada.']]);
+  assert.ok(saida.reparos.some(({ codigo }) => codigo === 'N19-bloco-embrulhado'));
+  assert.equal(saida.erros.length, 0);
+});
+
 test('N9: preenche células curtas da tabela e recusa objetos sem coerção', () => {
   const saida = normalizar(fixture([
     { id: 'a', tipo: 'tabela', dados: { tabela: { linhas: [['a', 'b'], ['c']] } } },
@@ -117,6 +143,15 @@ test('N9: preenche células curtas da tabela e recusa objetos sem coerção', ()
   assert.deepEqual(saida.blocos[0].dados.tabela.linhas, [['a', 'b'], ['c', '']]);
   assert.ok(saida.reparos.some(({ codigo }) => codigo === 'N9-coercao'));
   assert.ok(saida.erros.some(({ codigo }) => codigo === 'N9-campo-invalido'));
+});
+
+test('N9: envolve matriz direta de tabela e converte células numéricas em texto', () => {
+  const saida = normalizar(fixture([{ id: 'a', tipo: 'tabela', dados: {
+    legenda: 'Resultados', tabela: [['Lote', 'Caixas'], ['X', 3]],
+  } }]), contexto());
+  assert.deepEqual(saida.blocos[0].dados.tabela, { linhas: [['Lote', 'Caixas'], ['X', '3']] });
+  assert.ok(saida.reparos.some(({ codigo }) => codigo === 'N9-coercao'));
+  assert.equal(saida.erros.length, 0);
 });
 
 test('N9: converte ano numérico e os valores de simnao e booleano', () => {

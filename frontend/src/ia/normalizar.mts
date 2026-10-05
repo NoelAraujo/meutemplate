@@ -62,7 +62,19 @@ export function normalizar(extraido: Extraido, contexto: ContextoNormalizacao): 
       problema(saida.erros, 'N3-tipo-invalido', posicao, 'O bloco não é um objeto JSON.', 'Envie cada bloco como um objeto JSON.');
       continue;
     }
-    const cru = candidato.valor;
+    let cru = candidato.valor;
+    const tiposEmbrulhados = Object.keys(cru).filter((chave) => tiposPorNome(chave));
+    if (tiposEmbrulhados.length === 1) {
+      const invólucro = tiposEmbrulhados[0];
+      const interno = cru[invólucro];
+      if (ehObjeto(interno) && typeof interno.tipo === 'string' && tiposPorNome(interno.tipo)
+        && ('dados' in interno || 'd' in interno)) {
+        cru = { ...interno, ...(!('id' in interno) && 'id' in cru ? { id: cru.id } : {}) };
+        problema(saida.reparos, 'N19-bloco-embrulhado', posicao,
+          'Um bloco válido estava dentro de um invólucro de tipo e foi recuperado.',
+          'Envie o bloco diretamente, sem a chave externa com o nome de um tipo.');
+      }
+    }
     const mistura = ['i', 'T', 'd', 'C'].some((chave) => chave in cru)
       && ['id', 'tipo', 'dados', 'coluna'].some((chave) => chave in cru);
     const idRecebido = 'id' in cru ? cru.id : cru.i;
@@ -193,6 +205,17 @@ export function normalizar(extraido: Extraido, contexto: ContextoNormalizacao): 
     saida.blocos.push({ id, tipo: tipo.tipo, dados, ...(coluna !== colunaPadrao(tipo.tipo) ? { coluna } : {}) });
   }
 
+  const respostaCortada = extraido.problemas.some(({ codigo }) => codigo === 'cortada');
+  if (idsTrecho.size && !respostaCortada) {
+    const idsDevolvidos = new Set(saida.blocos.map(({ id }) => id));
+    const omitidos = [...idsTrecho].filter((id) => !idsDevolvidos.has(id));
+    if (omitidos.length) {
+      problema(saida.avisos, 'N18-blocos-omitidos', 0,
+        `A resposta omitiu ${omitidos.length} bloco${omitidos.length === 1 ? '' : 's'} original${omitidos.length === 1 ? '' : 'is'}: ${omitidos.join(', ')}.`,
+        'Confira se esses blocos devem ser removidos. Devolva os blocos originais que não foram alterados e omita somente os que o pedido manda remover.');
+    }
+  }
+
   if (conteudoOriginalAntesDoPrimeiroCapitulo && posicaoPrimeiroCapituloNovoDepoisDoConteudo !== null) {
     problema(saida.erros, 'N15-ordem-estrutura', posicaoPrimeiroCapituloNovoDepoisDoConteudo,
       `O bloco existente ${conteudoOriginalAntesDoPrimeiroCapitulo.id} aparece antes do capítulo novo.`,
@@ -235,10 +258,15 @@ function converter(valor: unknown, campo: CampoCatalogo): { ok: boolean; valor?:
   if (campo.tipo === 'numero') return typeof valor === 'number' && Number.isFinite(valor)
     ? { ok: true, valor } : { ok: false };
   if (campo.tipo === 'tabela') {
-    if (!ehObjeto(valor) || !Array.isArray(valor.linhas) || !valor.linhas.every((linha) => Array.isArray(linha))) return { ok: false };
-    const largura = Math.max(0, ...valor.linhas.map((linha) => linha.length));
-    const linhas = valor.linhas.map((linha) => linha.map(texto));
-    let reparado = false;
+    const matrizDireta = Array.isArray(valor);
+    const linhasOriginais = matrizDireta ? valor : ehObjeto(valor) ? valor.linhas : undefined;
+    if (!Array.isArray(linhasOriginais) || !linhasOriginais.every((linha) => Array.isArray(linha))) return { ok: false };
+    const celulas = linhasOriginais.flat();
+    if (celulas.some((celula) => celula !== null && typeof celula !== 'string'
+      && typeof celula !== 'number' && typeof celula !== 'boolean')) return { ok: false };
+    const largura = Math.max(0, ...linhasOriginais.map((linha) => linha.length));
+    const linhas = linhasOriginais.map((linha) => linha.map(texto));
+    let reparado = matrizDireta || celulas.some((celula) => celula !== null && typeof celula !== 'string');
     for (const linha of linhas) while (linha.length < largura) { linha.push(''); reparado = true; }
     return { ok: true, valor: { linhas }, reparado };
   }
