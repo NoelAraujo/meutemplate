@@ -8,6 +8,23 @@ export type DecisaoRecarga =
   | { tipo: 'reparo'; blocos: ReturnType<typeof normalizar>['blocos']; reparos: ProblemaNormalizacao[]; avisos: ReturnType<typeof normalizar>['avisos']; erros: ProblemaNormalizacao[] }
   | { tipo: 'falha'; problemas: Array<ProblemaExtracao | ProblemaNormalizacao>; errosEstritos: string[] };
 
+/**
+ * O template declarado no cabeçalho (primeira linha) de um projeto.ndjson, ou
+ * null se a linha não for um cabeçalho legível. Quem ABRE outro projeto usa
+ * este, e não o da tela: o template da tela só vale para recarregar o MESMO
+ * projeto (aí uma troca feita fora do editor passa pela revisão).
+ */
+export function perfilDoArquivo(texto: string): string | null {
+  const primeira = String(texto).split(/\r?\n/u).find((linha) => linha.trim());
+  if (!primeira) return null;
+  try {
+    const id = (JSON.parse(primeira) as { p?: { id?: unknown } } | null)?.p?.id;
+    return typeof id === 'string' && id ? id : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Abre NDJSON válido diretamente; se falhar, propõe uma reparação sem tocar no estado atual. */
 export function decidirRecarga(textoDoDisco: string, contexto: ContextoNormalizacao): DecisaoRecarga {
   const registry = Object.fromEntries(CATALOGO.map(({ tipo, defaults }) => [tipo, { defaults }]));

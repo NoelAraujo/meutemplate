@@ -5,9 +5,9 @@ import { montarInstrucoes, VERSAO_INSTRUCOES } from './instrucoes.mts';
 
 const texto = montarInstrucoes();
 
-test('instruções v2 definem resposta NDJSON e edição segura do projeto local', () => {
-  assert.equal(VERSAO_INSTRUCOES, 'instrucoes v2');
-  assert.ok(texto.startsWith('instrucoes v2'));
+test('instruções v3 definem resposta NDJSON e edição segura do projeto local', () => {
+  assert.equal(VERSAO_INSTRUCOES, 'instrucoes v3');
+  assert.ok(texto.startsWith('instrucoes v3'));
   assert.match(texto, /somente com NDJSON/);
   assert.match(texto, /um objeto JSON por linha/);
   assert.match(texto, /sem cercas Markdown/);

@@ -27,7 +27,7 @@
 // ============================================================================
 
 import { parsear } from '../projeto.mts';
-import { prepararInstrucoesProjetos, sincronizarInstrucoesPasta } from '../ia/pasta-instrucoes.mts';
+import { prepararInstrucoesProjetos, sincronizarInstrucoesPasta, sincronizarSkillsDosTemplates } from '../ia/pasta-instrucoes.mts';
 
 export const ARQUIVO_PROJETO = 'projeto.ndjson';
 export const ARQUIVO_COPIA = 'projeto.ndjson.backup';
@@ -181,6 +181,12 @@ export function criarArmazemPasta(raiz: PastaLocal, opcoes: OpcoesPasta = {}): A
   /** Gera as instruções nos projetos que já existem na pasta escolhida. */
   prepararInstrucoes(): Promise<void>;
 } {
+  // As skills dos templates (uma por template, na raiz) saem ao escolher a
+  // pasta; uma pasta escolhida antes de elas existirem as recebe no primeiro
+  // salvamento. Uma vez por sessão: o modelo delas não muda com o documento.
+  let skillsDosTemplates: Promise<unknown> | null = null;
+  const garantirSkillsDosTemplates = () => (skillsDosTemplates ??= sincronizarSkillsDosTemplates(raiz).catch(() => {}));
+
   async function pastaDe(id: string): Promise<PastaLocal> {
     conferirId(id);
     try {
@@ -217,7 +223,10 @@ export function criarArmazemPasta(raiz: PastaLocal, opcoes: OpcoesPasta = {}): A
     tipo: 'pasta',
     nome: raiz.name,
     sincronizarImagens,
-    prepararInstrucoes: () => prepararInstrucoesProjetos(raiz),
+    prepararInstrucoes: async () => {
+      await prepararInstrucoesProjetos(raiz);
+      skillsDosTemplates = Promise.resolve();
+    },
 
     async listar() {
       const itens: ItemProjeto[] = [];
@@ -260,6 +269,7 @@ export function criarArmazemPasta(raiz: PastaLocal, opcoes: OpcoesPasta = {}): A
         const pasta = await raiz.getDirectoryHandle(id, { create: true });
         await escrever(pasta, ARQUIVO_PROJETO, texto);
         await sincronizarInstrucoesPasta(pasta, texto);
+        await garantirSkillsDosTemplates();
       } catch (e) {
         throw traduzir(e, `Criar “${id}”`);
       }
@@ -279,6 +289,7 @@ export function criarArmazemPasta(raiz: PastaLocal, opcoes: OpcoesPasta = {}): A
         if (atual) await escrever(pasta, ARQUIVO_COPIA, atual as BufferSource);
         await escrever(pasta, ARQUIVO_PROJETO, texto);
         await sincronizarInstrucoesPasta(pasta, texto);
+        await garantirSkillsDosTemplates();
       } catch (e) {
         throw traduzir(e, `Salvar “${id}”`);
       }

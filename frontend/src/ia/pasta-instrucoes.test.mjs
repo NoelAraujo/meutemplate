@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sincronizarInstrucoesPasta, prepararInstrucoesProjetos, VERSAO_ARQUIVOS_INSTRUCOES } from './pasta-instrucoes.mts';
+import {
+  sincronizarInstrucoesPasta, sincronizarSkillsDosTemplates, prepararInstrucoesProjetos, VERSAO_ARQUIVOS_INSTRUCOES,
+} from './pasta-instrucoes.mts';
 
 class ArquivoFalso {
   kind = 'file';
@@ -68,7 +70,7 @@ test('pasta vazia recebe instruções, importação Claude e schema com perfil',
   assert.deepEqual(resultado.criados.sort(), ['AGENTS.md', 'CLAUDE.md', 'artbook.schema.json', ...arquivosSkill].sort());
   assert.deepEqual(resultado.erros, []);
   assert.match(pasta.arquivos.get('AGENTS.md'), new RegExp(marker()));
-  assert.match(pasta.arquivos.get('AGENTS.md'), /perfil ativo é `tg-ita`/u);
+  assert.match(pasta.arquivos.get('AGENTS.md'), /template deste projeto é `tg-ita`/u);
   assert.match(pasta.arquivos.get('AGENTS.md'), /pretextuais-ita/u);
   assert.doesNotMatch(pasta.arquivos.get('AGENTS.md'), /pretextuais-unip/u);
   assert.match(pasta.arquivos.get('CLAUDE.md'), /@AGENTS\.md/u);
@@ -130,4 +132,72 @@ test('prepara instruções para os projetos existentes na pasta escolhida', asyn
   assert.ok(projeto.arquivos.has('AGENTS.md'));
   assert.ok(projeto.arquivos.has('CLAUDE.md'));
   assert.ok(projeto.arquivos.has('artbook.schema.json'));
+});
+
+const TEMPLATES = ['artbook', 'tg-ita', 'tcc-unip'];
+const skillsDosTemplates = TEMPLATES.flatMap((id) => [
+  `.claude/skills/template-${id}/SKILL.md`, `.agents/skills/template-${id}/SKILL.md`,
+]);
+async function lerArquivo(pasta, caminho) {
+  const partes = caminho.split('/');
+  let atual = pasta;
+  for (const parte of partes.slice(0, -1)) atual = await atual.getDirectoryHandle(parte);
+  return atual.arquivos.get(partes.at(-1));
+}
+
+test('a pasta escolhida recebe uma skill por template, para Claude e para os outros agentes', async () => {
+  const raiz = new PastaFalsa('minhas-pastas');
+  const resultado = await sincronizarSkillsDosTemplates(raiz);
+  assert.deepEqual(resultado.criados.sort(), [...skillsDosTemplates].sort());
+  assert.deepEqual(resultado.erros, []);
+  for (const id of TEMPLATES) {
+    const skill = await lerArquivo(raiz, `.claude/skills/template-${id}/SKILL.md`);
+    assert.equal(skill, await lerArquivo(raiz, `.agents/skills/template-${id}/SKILL.md`));
+    assert.match(skill, new RegExp(`^---\nname: template-${id}\ndescription: .+"p":\\{"id":"${id}"\\}`, 'u'));
+    assert.match(skill, new RegExp(marker()));
+    assert.match(skill, new RegExp(`<!-- artbook-template: ${id} -->`));
+  }
+});
+
+test('cada skill traz só os tipos e as regras do próprio template', async () => {
+  const raiz = new PastaFalsa('minhas-pastas');
+  await sincronizarSkillsDosTemplates(raiz);
+  const ita = await lerArquivo(raiz, '.claude/skills/template-tg-ita/SKILL.md');
+  const unip = await lerArquivo(raiz, '.claude/skills/template-tcc-unip/SKILL.md');
+  const artbook = await lerArquivo(raiz, '.claude/skills/template-artbook/SKILL.md');
+  assert.match(ita, /bloco pretextuais-ita que já existe/u);
+  assert.doesNotMatch(ita, /pretextuais-unip/u);
+  assert.match(ita, /No TG ITA o apêndice não aceita blocos/u);
+  assert.match(unip, /bloco pretextuais-unip que já existe/u);
+  assert.match(unip, /"grupo":"__apendice-unip","letra":"A"/u);
+  assert.match(artbook, /O template Artbook não tem apêndice/u);
+  assert.match(artbook, /duas colunas independentes/u);
+});
+
+test('skill de template personalizada pelo aluno é preservada', async () => {
+  const raiz = new PastaFalsa('minhas-pastas');
+  await guardarArquivo(raiz, '.claude/skills/template-tg-ita/SKILL.md', '# minha versão');
+  const resultado = await sincronizarSkillsDosTemplates(raiz);
+  assert.deepEqual(resultado.preservados, ['.claude/skills/template-tg-ita/SKILL.md']);
+  assert.equal(await lerArquivo(raiz, '.claude/skills/template-tg-ita/SKILL.md'), '# minha versão');
+});
+
+test('escolher a pasta gera as skills dos templates mesmo sem nenhum projeto nela', async () => {
+  const raiz = new PastaFalsa('vazia');
+  await prepararInstrucoesProjetos(raiz);
+  for (const caminho of skillsDosTemplates) assert.ok(await lerArquivo(raiz, caminho), caminho);
+});
+
+test('as skills ensinam a editar o arquivo, com linhas-modelo no formato curto', async () => {
+  const raiz = new PastaFalsa('minhas-pastas');
+  await sincronizarSkillsDosTemplates(raiz);
+  const unip = await lerArquivo(raiz, '.claude/skills/template-tcc-unip/SKILL.md');
+  assert.doesNotMatch(unip, /Responda somente com NDJSON/u, 'não é o pacote de copiar e colar');
+  assert.match(unip, /\{"i":"bxxxxxxxx","T":"t","d":\{"legenda"/u);
+  assert.match(unip, /\{"i":"bxxxxxxxx","T":"r","d":\{"bibtex":"@book\{silva2020.*"chave":"silva2020","autor":"Silva, Maria; Souza, João"/u);
+  assert.match(unip, /"figura":\{"tipo":"explicit_2d"/u);
+  assert.match(unip, /python3 -c "import json/u);
+  for (const linha of unip.split('\n').filter((l) => l.trim().startsWith('{"i":"b'))) {
+    assert.doesNotThrow(() => JSON.parse(linha.trim()), linha);
+  }
 });

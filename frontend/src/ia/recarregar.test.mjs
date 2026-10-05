@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { paraNDJSON } from '../projeto.mts';
-import { decidirRecarga } from './recarregar.mts';
+import { decidirRecarga, perfilDoArquivo } from './recarregar.mts';
 
 let proximo = 0;
 const contexto = (perfil = 'artbook') => ({ perfil, novoId: () => `b${String(++proximo).padStart(8, '0')}` });
@@ -74,4 +74,23 @@ test('cabeçalho de outro perfil gera N13 sem alterar o perfil do documento', ()
     assert.ok(resultado.avisos.some(({ codigo }) => codigo === 'N13-perfil-ignorado'));
     assert.equal(resultado.blocos[0].tipo, 'paragrafo');
   }
+});
+
+test('o template do arquivo vem do cabeçalho; sem cabeçalho legível, null', () => {
+  const unip = paraNDJSON({ versao: 4, estilo: { id: 'tcc-unip', versao: 1 }, blocks: [] });
+  assert.equal(perfilDoArquivo(unip), 'tcc-unip');
+  assert.equal(perfilDoArquivo('\n\n' + unip), 'tcc-unip');
+  assert.equal(perfilDoArquivo('{"f":"artbook/ndjson/1"}'), null);
+  assert.equal(perfilDoArquivo('{cortado'), null);
+  assert.equal(perfilDoArquivo(''), null);
+});
+
+test('projeto de outro template abre direto quando o contexto é o template do próprio arquivo', () => {
+  const texto = paraNDJSON({ versao: 4, estilo: { id: 'tcc-unip', versao: 1 }, blocks: [
+    { id: 'u1', tipo: 'pretextuais-unip', dados: {} },
+    { id: 'p1', tipo: 'paragrafo', dados: { texto: 'olá' } },
+  ] });
+  assert.equal(decidirRecarga(texto, contexto(perfilDoArquivo(texto))).tipo, 'direto');
+  // Recarregar o MESMO projeto com outro template na tela continua passando pela revisão.
+  assert.notEqual(decidirRecarga(texto, contexto('artbook')).tipo, 'direto');
 });

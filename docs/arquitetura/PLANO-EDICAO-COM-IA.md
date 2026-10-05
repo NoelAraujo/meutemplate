@@ -714,10 +714,25 @@ Com a pasta em memória (`PastaFalsa`, hoje em `armazem.test.mjs`, movida para
 `src/ui/pasta-falsa.mjs`, um ajudante fora do padrão `*.test.mjs`):
 
 - [x] Pasta vazia → grava `AGENTS.md`, `CLAUDE.md` (importa as instruções e a
-   skill do Claude), `artbook.schema.json` e skills em
-   `.claude/skills/editar-projeto-artbook/SKILL.md` e
-   `.agents/skills/editar-projeto-artbook/SKILL.md`, cada um com o marcador da
-   versão atual.
+   skill do Claude), `artbook.schema.json` e a skill específica do template
+   ativo em `.claude/skills/editar-projeto-artbook/SKILL.md` e
+   `.agents/skills/editar-projeto-artbook/SKILL.md`. A skill acompanha o perfil
+   quando ele muda e descreve operações compatíveis, sem substituir arquivos
+   personalizados.
+- [x] Pasta escolhida (a que contém os projetos) → uma skill por template em
+   `.claude/skills/template-<id>/SKILL.md` e `.agents/skills/template-<id>/SKILL.md`
+   (artbook, tg-ita, tcc-unip), gravadas ao escolher a pasta ou no primeiro
+   salvamento da sessão. As skills e o `AGENTS.md` ensinam a EDITAR o arquivo
+   (não o pacote de copiar e colar): formato `{"i","T","d"}`, uma linha-modelo
+   por tipo gerada do catálogo, receitas (texto, seção, referência ABNT,
+   figura, equação como figura, pré-textuais), apêndice/anexo UNIP em passos e
+   a conferência do JSON. Os arquivos da pasta têm versão própria
+   (`VERSAO_ARQUIVOS_INSTRUCOES = 4`).
+- [x] Validado com Claude Haiku numa pasta real (projeto TCC UNIP): tabela no
+   Apêndice A, capa/orientação/dedicatória/resumo, figura com imagem e
+   `\ref`, equação convertida em gráfico, referências ABNT com `\cite` e
+   `\citeonline`, reescrita/inserção de seção/remoção de bloco. Cada edição
+   abriu no editor sem reparo e renderizou no lugar certo.
 - [x] Arquivos de instrução com marcador de versão anterior → atualizados para
    a versão vigente.
 - [x] Arquivos com marcador da versão atual → não reescritos (o teste confere que

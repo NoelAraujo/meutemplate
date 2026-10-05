@@ -67,6 +67,24 @@ function esquemaDoCampo(campo: CampoCatalogo, padrao: unknown): EsquemaJSON {
 
 function esquemaDeBloco(tipo: TipoCatalogo): EsquemaJSON {
   const propriedades = propriedadesDeObjeto(tipo.campos, tipo.defaults);
+  if (!tipo.tipo.startsWith('pretextuais-')) propriedades._posTextual = {
+    type: 'object',
+    description: 'Metadados internos de posição, usados pelo template TCC UNIP em apêndices e anexos.',
+    required: ['id', 'campo', 'grupo', 'letra', 'tipoElemento'],
+    properties: {
+      id: { type: 'string', minLength: 1 },
+      campo: { enum: ['conteudoApendice', 'conteudoAnexo'] },
+      grupo: { type: 'string', minLength: 1 },
+      letra: { type: 'string', pattern: '^[A-Z]+$' },
+      tipoElemento: { enum: ['apendice', 'anexo'] },
+      marcador: { const: true },
+    },
+    additionalProperties: false,
+    oneOf: [
+      { properties: { campo: { const: 'conteudoApendice' }, tipoElemento: { const: 'apendice' } } },
+      { properties: { campo: { const: 'conteudoAnexo' }, tipoElemento: { const: 'anexo' } } },
+    ],
+  };
   return {
     type: 'object',
     required: ['i', 'T', 'd'],

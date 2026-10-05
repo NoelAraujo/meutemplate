@@ -29,7 +29,7 @@
 
 import { serializar, paraNDJSON } from '../projeto.mts';
 import type { DocumentoSerializavel } from '../projeto.mts';
-import { decidirRecarga } from '../ia/recarregar.mts';
+import { decidirRecarga, perfilDoArquivo } from '../ia/recarregar.mts';
 import * as st from '../state.ts';
 import { gerarBib, gerarTeX } from '../exportar.ts';
 import type { BlocoExportavel, NumerosDaExportacao } from '../exportar.ts';
@@ -692,8 +692,11 @@ async function abrirProjeto(id: string, { semGuarda = false }: { semGuarda?: boo
     await avisar(`Não foi possível abrir “${id}”`, (e as Error).message);
     return false;
   }
+  // Recarregar o projeto aberto compara com o template da tela (trocá-lo por
+  // fora passa pela revisão); abrir OUTRO projeto segue o template dele.
+  const perfilDaTela = app!.getDoc().estilo?.id || 'artbook';
   const recarga = decidirRecarga(resposta.texto, {
-    perfil: app!.getDoc().estilo?.id || 'artbook',
+    perfil: projeto?.id === id ? perfilDaTela : perfilDoArquivo(resposta.texto) ?? perfilDaTela,
     novoId: st.novoIdBloco,
   });
   if (recarga.tipo === 'falha') {
@@ -1227,8 +1230,9 @@ async function restaurarUltimoProjeto(): Promise<void> {
     avisoRapido(`O projeto “${anterior.id}” não está mais em ${ondeCurto()}`);
     return;
   }
+  // Ao restaurar, a tela ainda não tem o projeto: vale o template do arquivo.
   const recarga = decidirRecarga(resposta.texto, {
-    perfil: app!.getDoc().estilo?.id || 'artbook',
+    perfil: perfilDoArquivo(resposta.texto) ?? (app!.getDoc().estilo?.id || 'artbook'),
     novoId: st.novoIdBloco,
   });
   if (recarga.tipo === 'falha') {
