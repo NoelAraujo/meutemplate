@@ -549,13 +549,19 @@ extra.
 ### 9.1 Protótipo: checkout irmão, sem imagem e sem build
 
 Enquanto o produto está sendo feito, compilar imagem a cada mudança é atrito
-puro. O acoplamento é por **caminho no disco**, com os dois repos lado a lado:
+puro. O acoplamento é por **caminho no disco**, com os dois repos lado a lado
+dentro de uma pasta única (`~/Documents/meutemplate/`):
 
 ```
-~/dev/
-├── meutemplate/          # público
-└── meutemplate-enterprise/    # privado
+meutemplate/                    # a pasta única (não é repo)
+├── app/                        # público — frontend, backend, scripts
+└── enterprise/                 # privado — control, workers, enterprise-ui
 ```
+
+> **Por que não aninhar `enterprise/` dentro de `app/`**, ignorando no
+> `.gitignore`: `git clean -xdf` apaga arquivos ignorados e levaria junto o
+> `enterprise/.git` inteiro. Com os dois lado a lado, nada que se rode dentro de
+> `app/` alcança `enterprise/`.
 
 Duas variáveis, dois processos, HMR nos dois lados:
 
@@ -564,10 +570,14 @@ Duas variáveis, dois processos, HMR nos dois lados:
 uvicorn control.app:app --port 8081 --reload
 
 # terminal 2 — repo público, com a UI fechada montada de fora
-MEUTEMPLATE_ENTERPRISE_UI=../meutemplate-enterprise/enterprise-ui/src \
+MEUTEMPLATE_ENTERPRISE_UI=../../enterprise/enterprise-ui/src \
 MEUTEMPLATE_ENTERPRISE_URL=http://127.0.0.1:8081 \
 npm run dev
 ```
+
+O caminho é relativo ao `frontend/` (é assim que o `vite.config.js` resolve, para
+o valor não mudar de sentido conforme o terminal): de `app/frontend` até
+`enterprise/enterprise-ui/src` são dois níveis acima.
 
 O `resolve.alias` de `@app/enterprise` aponta para o diretório irmão e o Vite serve
 os **dois** com HMR — não existe passo de build do lado fechado. O

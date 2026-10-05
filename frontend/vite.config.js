@@ -21,8 +21,15 @@ const raizWeb = fileURLToPath(new URL('..', import.meta.url));
 //
 // É um CAMINHO, não uma dependência: o `package.json` daqui não referencia o
 // repo privado, e o lint `fronteira` continua passando.
+//
+// Caminho RELATIVO é resolvido a partir DESTE arquivo (`frontend/`), não do
+// diretório de onde o `npm run dev` foi chamado — assim o valor não muda de
+// significado conforme o terminal. Na árvore de hoje, o caminho é
+// `../../enterprise/enterprise-ui/src` (a pasta única `meutemplate/` contém
+// `app/` e `enterprise/` lado a lado).
 const nuvem = process.env.MEUTEMPLATE_ENTERPRISE_UI
-  || fileURLToPath(new URL('../packages/enterprise-stub/src', import.meta.url));
+  ? fileURLToPath(new URL(process.env.MEUTEMPLATE_ENTERPRISE_UI, import.meta.url))
+  : fileURLToPath(new URL('../packages/enterprise-stub/src', import.meta.url));
 
 const proxyApi = {
   '/imagens': { target: backend, changeOrigin: true },

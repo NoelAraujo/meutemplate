@@ -3,7 +3,7 @@
 > **Nada de privado mora aqui.** Os dois planos que estavam nesta pasta
 > (`PLANO-MONETIZACAO.md`, com o catálogo de preços, e
 > `PLANO-GERENCIAMENTO-USUARIOS.md`, com o desenho de contas) **migraram para o
-> repositório privado irmão**, em `../meutemplate-enterprise/docs/`, onde têm
+> repositório privado irmão**, em `../enterprise/docs/`, onde têm
 > versionamento de verdade.
 
 ## Por que este diretório continua existindo
@@ -30,9 +30,9 @@ forçar o `git add` de material privado aqui dentro.
 
 | O quê | Onde |
 |---|---|
-| preços, custos, pacotes | `../meutemplate-enterprise/docs/PLANO-MONETIZACAO.md` |
-| contas, sessões, auditoria, admin | `../meutemplate-enterprise/docs/PLANO-GERENCIAMENTO-USUARIOS.md` |
-| o código do lado fechado | `../meutemplate-enterprise/` (repo git próprio) |
+| preços, custos, pacotes | `../enterprise/docs/PLANO-MONETIZACAO.md` |
+| contas, sessões, auditoria, admin | `../enterprise/docs/PLANO-GERENCIAMENTO-USUARIOS.md` |
+| o código do lado fechado | `../enterprise/` (repo git próprio) |
 | a divisão aberto × fechado (público) | `../docs/arquitetura/PLANO-OPEN-CORE.md` |
 
 Nada daquele repositório pode ser copiado para cá — nem um trecho, nem um nome
