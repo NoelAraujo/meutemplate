@@ -36,7 +36,7 @@ import { atualizarPaginasReferenciadas } from './perfis/pretextuais-ita.mts';
 
 export { pxDe, medir, limparCacheDeMedidas } from './paginar/medidas.ts';
 export { medidas };
-export { fatiaDePalavras, fatiaDeLinhas, fatiaDeItens } from './paginar/fatias.ts';
+export { fatiaDePalavras, fatiaDeLinhas, fatiaDeItens, fatiaDeLinhasDeTabela } from './paginar/fatias.ts';
 export { limparEspacos } from './paginar/espacos.ts';
 export type { Fatia, MedidasPagina, Nota, Rotulo, PaginaFinal } from './paginar/tipos.ts';export { analisar, palavras } from './inline.ts';
 

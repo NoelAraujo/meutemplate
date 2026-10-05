@@ -1,7 +1,7 @@
 import { CATALOGO } from '../blocks/catalogo.mts';
 import { abrir } from '../projeto.mts';
 import { extrair, type ProblemaExtracao } from './extrair.mts';
-import { normalizar, type ContextoNormalizacao, type ProblemaNormalizacao } from './normalizar.mts';
+import { normalizar, temBarrasLatexPerdidas, type ContextoNormalizacao, type ProblemaNormalizacao } from './normalizar.mts';
 
 export type DecisaoRecarga =
   | { tipo: 'direto'; doc: NonNullable<ReturnType<typeof abrir>['doc']>; migracoes: string[] }
@@ -29,7 +29,11 @@ export function perfilDoArquivo(texto: string): string | null {
 export function decidirRecarga(textoDoDisco: string, contexto: ContextoNormalizacao): DecisaoRecarga {
   const registry = Object.fromEntries(CATALOGO.map(({ tipo, defaults }) => [tipo, { defaults }]));
   const estrito = abrir(textoDoDisco, registry);
-  if (estrito.ok && estrito.doc && estrito.doc.estilo?.id === contexto.perfil) {
+  // Um arquivo pode abrir e ainda assim ter fórmulas estragadas: "\\frac" escrito
+  // à mão no JSON vira um caractere de controle. Esse vai para a revisão, onde o
+  // normalizar devolve a barra — abrir direto mostraria a fórmula quebrada.
+  if (estrito.ok && estrito.doc && estrito.doc.estilo?.id === contexto.perfil
+    && !temBarrasLatexPerdidas(estrito.doc.blocks)) {
     return { tipo: 'direto', doc: estrito.doc, migracoes: estrito.migracoes };
   }
 

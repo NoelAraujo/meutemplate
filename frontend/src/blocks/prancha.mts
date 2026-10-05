@@ -58,6 +58,7 @@ export interface Modelo {
 
 /** Uma célula de figura da linha. */
 export interface CelulaFigura {
+  tikz?: string;
   imagem?: string;
   figuraLargura?: string;
   legendaFigura?: string;
@@ -357,6 +358,7 @@ export function linhaDoBloco(b: { tipo?: string; dados?: Record<string, unknown>
         // A largura escolhida no bloco vale na célula (o mesmo campo, do outro
         // lado do arrasto); sem ela, a célula nasce com a coluna inteira.
         imagem: String(d.imagem || ''), figuraLargura: String(d.figuraLargura || '1'),
+      ...(d.tikz ? { tikz: String(d.tikz) } : {}),
         legendaFigura: String(d.legenda || ''), credito: String(d.credito ?? PADRAO_CREDITO),
         etiqueta: String(d.etiqueta || ''),
         // O tamanho da imagem viaja com ela: sem isso a célula que chega do
@@ -395,6 +397,7 @@ export function blocoDaLinha(linha: LinhaPrancha | null | undefined): { tipo: st
       credito: f.credito ?? PADRAO_CREDITO, etiqueta: f.etiqueta || '',
       figuraLargura: largura,
     };
+    if (f.tikz) dados.tikz = f.tikz;
     // O tamanho da imagem só viaja quando é conhecido — zero é "ainda não sei".
     if (Number(f.imagemLargura) > 0 && Number(f.imagemAltura) > 0) {
       dados.imagemLargura = Math.round(Number(f.imagemLargura));
@@ -459,6 +462,7 @@ export function normalizarPrancha(b: { id?: string; tipo?: string; dados?: Recor
     || String(d.legendaFigura || '').trim()
     ? {
       imagem: String(d.imagem || ''), figuraLargura: String(d.figuraLargura || '1'),
+      ...(d.tikz ? { tikz: String(d.tikz) } : {}),
       legendaFigura: String(d.legendaFigura || ''), credito: String(d.credito ?? PADRAO_CREDITO),
       etiqueta: '',
     } : null;

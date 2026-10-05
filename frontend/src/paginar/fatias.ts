@@ -2,11 +2,12 @@
 // ============================================================================
 // FATIAS — os pedaços colocáveis de um bloco.
 //
-// Um parágrafo, um cartão de código e uma lista não são indivisíveis: o TeX os
-// parte entre páginas. Cada `fatiaDe*` devolve um objeto com `html`, `notas` e um
-// `fatiar(espaco)` que corta o maior prefixo que CABE — respeitando viúvas/órfãs
-// (parágrafo) e o mínimo de linhas/itens (código e lista). A medida sai do
-// `medidor`; a decisão de onde cortar é a mesma busca binária para as três.
+// Um parágrafo, um cartão de código, uma lista e uma tabela não são
+// indivisíveis: o TeX os parte entre páginas. Cada `fatiaDe*` devolve um objeto
+// com `html`, `notas` e um `fatiar(espaco)` que corta o maior prefixo que CABE —
+// respeitando viúvas/órfãs (parágrafo) e o mínimo de linhas/itens (código, lista
+// e tabela). A medida sai do `medidor`; a decisão de onde cortar é a mesma busca
+// binária para as quatro.
 // ============================================================================
 
 import { CLASSE_CSS } from '../constants.ts';
@@ -88,6 +89,13 @@ export function fatiaDePalavras({ base, itens, de, ate, continua }: {
     // o texto termina numa equação (a equação não é selecionável por dentro,
     // então sem esta âncora não haveria como digitar depois dela). A marcação
     // descarta o ZWSP ao gravar.
+    //
+    // `$$…$$` no fim é a EXCEÇÃO: ele sai como `.mat-exibicao`, que é display
+    // block — qualquer conteúdo inline depois de um bloco abre uma LINHA VAZIA.
+    // A âncora ali não dá em nada e ainda inflava o parágrafo em uma entrelinha
+    // por baixo da equação (medida e desenho, os dois).
+    const ultima = itens[ate - 1];
+    if (ultima?.mat != null && ultima.exibicao) return texto;
     return texto + '\u200b';
   };
   const atributoContinuacao = de > 0
@@ -161,6 +169,50 @@ export function fatiaDeLinhas({ base, linhas, de, ate }: {
       const larguraPx = this.largura || 0;
       const resta = ate - de;
       const minLinhas = 2;
+      if (resta < minLinhas * 2) return null;
+      const melhor = maiorPrefixoQueCabe({
+        minimo: minLinhas,
+        maximo: resta - minLinhas,
+        espaco,
+        medirAltura: (n) => medir(criar(de, de + n).html, larguraPx).altura,
+      });
+      if (melhor < minLinhas) return null;
+      return parDeCorte({ criar, de, ate, n: melhor });
+    },
+  } as Fatia;
+  return fatia;
+}
+
+/**
+ * Fatia de TABELA: o corte é por LINHAS DE DADOS e o cabeçalho se repete em cada
+ * parte (é o `\endhead` do `longtable`, que no `.cls` virou o `\tablehead` do
+ * `supertabular`). Sem isso a tabela era uma caixa indivisível: não cabendo na
+ * coluna, estourava a mancha e deixava um buraco no fluxo do texto.
+ *
+ * `montar(de, ate)` desenha a parte com as linhas de dados `de .. ate` (o
+ * cabeçalho e a legenda ficam por conta de quem chama — a legenda só existe na
+ * ÚLTIMA parte). Medir a parte é medir o que ela vai DESENHAR, com o cabeçalho
+ * repetido: é isso que faz a conta do encaixe bater com o desenho.
+ */
+export function fatiaDeLinhasDeTabela({ base, de, ate, montar }: {
+  base: any;
+  de: number;
+  ate: number;
+  montar: (de: number, ate: number) => string;
+}): Fatia {
+  const criar = (a: number, b: number): Fatia => fatiaDeLinhasDeTabela({ base, de: a, ate: b, montar });
+  const fatia: Fatia = {
+    ...base,
+    get html() { return montar(de, ate); },
+    get notas() { return []; },
+    fatiar(espaco: number) {
+      // a largura só é conhecida depois de medirFatias(); usar this.largura
+      // (e não a do fechamento) é o que faz a fatia sabida se medir certo
+      const larguraPx = this.largura || 0;
+      const resta = ate - de;
+      // Uma linha de cada lado é o mínimo: sem ela o corte não economiza página
+      // nenhuma (só repetiria o cabeçalho duas vezes).
+      const minLinhas = 1;
       if (resta < minLinhas * 2) return null;
       const melhor = maiorPrefixoQueCabe({
         minimo: minLinhas,

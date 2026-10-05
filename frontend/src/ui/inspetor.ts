@@ -1,3 +1,4 @@
+import { abrirEditorTikz } from '../tikz/editor.ts';
 import { TITULACOES_ORIENTADOR } from '../perfis/orientacao-ita.mts';
 // filepath: web/src/ui/inspetor.js
 // ============================================================================
@@ -128,7 +129,7 @@ interface OpcoesInspetor {
   aoVoltarParaPrancha?: () => void;
   agendar: () => void;
   redesenhar: (opcoes?: { inspetor?: boolean }) => void;
-  aoEscolherImagem: (id: string, campo: string, input: HTMLInputElement) => void;
+  aoEscolherImagem: (id: string, campo: string, input: HTMLInputElement, propagarErro?: boolean) => void | Promise<void>;
   aoAdicionarPosTextual?: (tipo: string | undefined) => void;
   registrarDiagnostico?: RegistrarDiagnostico;
 }
@@ -411,6 +412,7 @@ export function criarInspetor({
       return `<div class="campo"><label>${esc(f.label)}</label>`
         + (v ? cartaoDeImagem.html(String(v), chave)
           : `<button type="button" data-upload-select="${esc(chave)}">Escolher imagem</button>`)
+        + `<button type="button" data-tikz="${esc(chave)}">Criar / editar TikZ</button>`
         + `<input type="file" accept="image/*" hidden data-upload-key="${esc(chave)}">`
         + (v ? `<div class="ajuda">${esc(v)}</div>` : '')
         + `${ajuda}</div>`;
@@ -1065,6 +1067,29 @@ export function criarInspetor({
       selecao.addRange(novaSelecao);
       campo.focus({ preventScroll: true });
       campo.dispatchEvent(new Event('input', { bubbles: true }));
+      return;
+    }
+    const tikz = alvo.closest<HTMLElement>('[data-tikz]');
+    if (tikz) {
+      const b = estado.blocoPorId(estado.selecao);
+      const campo = tikz.dataset.tikz;
+      if (!b || !campo) return;
+      const campoCodigo = campo.replace(/[^.]+$/, 'tikz');
+      abrirEditorTikz({
+        codigo: String(estado.lerDados(b, campoCodigo) || ''),
+        inserir: async (arquivo, codigo) => {
+          if (!estado.blocoPorId(b.id)) throw new Error('A figura foi removida do documento.');
+          const input = document.createElement('input');
+          input.type = 'file';
+          const arquivos = new DataTransfer();
+          arquivos.items.add(arquivo);
+          input.files = arquivos.files;
+          await aoEscolherImagem(b.id, campo, input, true);
+          estado.updateDados(b.id, campoCodigo, codigo);
+          estado.salvar();
+          redesenhar({ inspetor: true });
+        },
+      });
       return;
     }
     const escolher = alvo.closest<HTMLElement>('[data-upload-select]');

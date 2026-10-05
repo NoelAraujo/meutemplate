@@ -85,3 +85,11 @@ test('recusa mais de 3.000 objetos sem manter resultado parcial', () => {
   assert.deepEqual(saida.objetos, []);
   assert.deepEqual(codigos(saida), ['grande-demais']);
 });
+
+test('barra solitária de comando LaTeX é dobrada em vez de descartar o bloco', () => {
+  const resposta = '{"i":"p1","T":"p","d":{"texto":"Segundo \\citeonline{nbr6118} e \\eqref{eq:1}"}}';
+  const saida = extrair(resposta);
+  assert.equal(saida.objetos.length, 1);
+  assert.equal(saida.objetos[0].valor.d.texto, 'Segundo \\citeonline{nbr6118} e \\eqref{eq:1}');
+  assert.ok(saida.problemas.some(({ codigo }) => codigo === 'escape-invalido'));
+});

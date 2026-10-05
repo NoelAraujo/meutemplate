@@ -185,6 +185,15 @@
                 title="Abrir o painel de estrutura e inserção">›</button>
         <div class="rotulo-vertical">Estrutura · Inserir</div>
       </div>
+      <!-- Puxador da borda: arrasta a largura do painel (Estrutura/Inserir/
+           Inspetor) até 25% do espaço horizontal da bancada. Setas do teclado
+           também mexem; duplo clique volta ao padrão. O estado vive em
+           bancada.mts e este nó é só a alça. -->
+      <div id="divisor-painel-esq" class="divisor-painel-esq" role="separator"
+           tabindex="0" aria-orientation="vertical"
+           aria-controls="paleta lista-blocos inspetor"
+           aria-label="Ajustar a largura do painel"
+           title="Arraste para ajustar a largura do painel (até 25% da tela)"></div>
     </aside>
 
     <section class="area">

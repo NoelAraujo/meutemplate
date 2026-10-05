@@ -36,7 +36,7 @@ export const figura: DefinicaoBloco = {
     const estilo = largura < 1 ? ` style="max-width:${(largura * 100).toFixed(4)}%"` : '';
     const dentro = img
       ? `<div class="figura-imagem-wrap"${estilo}><img src="${esc(img)}" alt="${esc(textoSimples(b.dados?.legenda || ''))}"${attrMedidas(b.dados ?? {})} onerror="this.closest('.figura-imagem-wrap')?.classList.add('ausente')"><div class="aviso-imagem-ausente" aria-live="polite"><span class="icone-alerta">⚠</span> <span class="texto-alerta">Imagem não encontrada</span><code class="caminho-alerta">${esc(img)}</code></div></div>`
-      : '<div class="sem-imagem">(figura)</div>';
+      : `<div class="sem-imagem">(figura)<button type="button" class="figura-escolher-imagem" data-figura-upload="${esc(b.id)}">Escolher imagem</button></div>`;
     const legenda = paragrafos(b.dados?.legenda, ctx.literal)
       .map((p) => comMarcas({ texto: p, ctx, bloco: b, campo: 'legenda' }))
       .join(ctx.literal ? '\n' : ' ');

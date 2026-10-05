@@ -809,6 +809,55 @@ li.nivel.fixado > .chev { color: var(--ui-acento); }
   background: var(--ui-painel-2);
 }
 
+/* Puxador da largura do painel esquerdo (Estrutura/Inserir/Inspetor).
+   A alça é mais larga que o que se vê — 12px de alvo para o ponteiro, 1px de
+   filete: um filete de 1px é impossível de acertar. Ela fica DENTRO da caixa do
+   painel: `.painel` tem `overflow: auto`, então qualquer pixel para fora da
+   borda é recortado e vira um alvo morto. `inset` (e não `height: 100%`) porque
+   o painel rola: a alça fica presa à moldura, não ao conteúdo. Quem prende a
+   largura em 25% da bancada é `bancada.mts`; aqui só se desenha. */
+.divisor-painel-esq {
+  position: absolute; z-index: 3;
+  inset: 0 0 0 auto; width: 12px;
+  cursor: col-resize; touch-action: none;
+}
+/* O filete: dá o "onde" (a borda exata que se move) assim que o ponteiro chega. */
+.divisor-painel-esq::before {
+  content: ""; position: absolute; inset: 0 0 0 auto; width: 6px;
+  background: transparent; transition: background .12s ease;
+}
+/* A pega do MEIO da vertical: sem ela o puxador só existe para quem já passou o
+   mouse por cima. Fica visível em repouso, no meio da altura do painel, e é o
+   que se acende no hover, no foco do teclado e no arrasto. */
+.divisor-painel-esq::after {
+  content: ""; position: absolute; top: 50%; right: 0;
+  box-sizing: border-box; width: 7px; height: 48px; margin-top: -24px;
+  border: 1px solid var(--ui-linha-forte); border-right: 0;
+  border-radius: 5px 0 0 5px; background: var(--ui-painel-2);
+  transition: background .12s ease, border-color .12s ease;
+}
+/* Acesa (hover, foco de teclado ou arrasto): o filete marca a borda exata que
+   se move e a pega fica âmbar com um anel claro, para não virar o mesmo traço
+   do filete — ela é o que se agarra. O anel usa `color-mix`; num navegador sem
+   ele a regra cai fora e a pega fica no âmbar sólido, que ainda se lê. */
+.divisor-painel-esq:hover::before,
+.divisor-painel-esq:focus-visible::before,
+:root[data-divisor-esq="arrastando"] .divisor-painel-esq::before { background: var(--ui-acento); }
+.divisor-painel-esq:hover::after,
+.divisor-painel-esq:focus-visible::after,
+:root[data-divisor-esq="arrastando"] .divisor-painel-esq::after {
+  background: var(--ui-acento); border-color: var(--ui-acento);
+}
+.divisor-painel-esq:hover::after,
+.divisor-painel-esq:focus-visible::after,
+:root[data-divisor-esq="arrastando"] .divisor-painel-esq::after {
+  border-color: color-mix(in srgb, var(--ui-acento) 55%, var(--ui-painel));
+}
+.divisor-painel-esq:focus-visible { outline: 2px solid var(--ui-acento); outline-offset: -3px; }
+/* Durante o arrasto o cursor `col-resize` vale para a bancada inteira: o
+   ponteiro sai da alça e não pode piscar. */
+:root[data-divisor-esq="arrastando"] { cursor: col-resize; user-select: none; }
+
 /* ----- área do papel ----------------------------------------------------- */
 .area {
   overflow: auto; scrollbar-gutter: stable; padding: 26px 26px 34px;
@@ -852,7 +901,7 @@ li.nivel.fixado > .chev { color: var(--ui-acento); }
   position: fixed;
   z-index: 850;
   height: 0;
-  border-top: 1px solid var(--ui-acento);
+  border-top: 2px solid var(--ui-acento);
   pointer-events: none;
 }
 .inserter-guia[hidden], .inserter-menu[hidden] { display: none; }
@@ -860,7 +909,7 @@ li.nivel.fixado > .chev { color: var(--ui-acento); }
   position: absolute;
   left: 50%; top: 0;
   transform: translate(-50%, -50%);
-  width: 25px; height: 25px; min-height: 25px; padding: 0;
+  width: 30px; height: 30px; min-height: 30px; padding: 0;
   border: 1px solid var(--ui-acento); border-radius: 50%;
   background: var(--ui-painel); color: var(--ui-acento);
   font-size: 0;
@@ -876,8 +925,8 @@ li.nivel.fixado > .chev { color: var(--ui-acento); }
   background: currentColor;
   border-radius: 1px;
 }
-.inserter-guia button::before { width: 11px; height: 2px; }
-.inserter-guia button::after  { width: 2px; height: 11px; }
+.inserter-guia button::before { width: 13px; height: 2px; }
+.inserter-guia button::after  { width: 2px; height: 13px; }
 .inserter-guia button:focus-visible, .inserter-menu button:focus-visible {
   outline: 2px solid var(--ui-acento);
   outline-offset: 2px;
@@ -963,7 +1012,8 @@ li.nivel.fixado > .chev { color: var(--ui-acento); }
 /* Realce do bloco sob o cursor / selecionado — outline não ocupa espaço. */
 .paginas .bloco { position: relative; }
 .paginas .bloco:hover { outline: 1px dashed color-mix(in srgb, var(--ui-acento) 55%, transparent); }
-.paginas .bloco[data-sel="1"] { outline: 2px solid color-mix(in srgb, var(--ui-acento) 85%, transparent); }
+.paginas .bloco[data-sel="1"],
+.paginas figure.figura[data-sel="1"] { outline: 2px solid color-mix(in srgb, var(--ui-acento) 85%, transparent); outline-offset: 2px; }
 .paginas .bloco[data-sel="1"]::after {
   content: attr(data-nome);
   position: absolute; top: -1.15em; right: 0;

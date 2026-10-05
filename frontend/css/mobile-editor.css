@@ -145,6 +145,9 @@
     visibility: hidden; transform: translateY(105%); transition: transform .24s ease, visibility 0s linear .24s;
   }
   .painel-esq-topo, .painel-dir-titulo, .painel-esq .trilho-esq, .painel-dir .trilho { display: none !important; }
+  /* No celular o painel é uma gaveta de largura inteira: arrastar a borda não
+     faz sentido (e a alça de 12px roubaria o gesto de fechar). */
+  .divisor-painel-esq { display: none !important; }
   :root[data-mobile-mode="insert"] .app > .painel-esq,
   :root[data-mobile-mode="edit"] .app > .painel-dir,
   :root[data-mobile-mode="edit"] .app > .painel-esq:has(> .inspetor-esquerdo) {

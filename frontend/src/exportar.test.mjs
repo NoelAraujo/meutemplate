@@ -67,6 +67,19 @@ test('preâmbulo: os pacotes de tabela só entram quando há tabela', () => {
   assert.ok(listrada.includes('\\usepackage{colortbl}'));
 });
 
+test('tabela sai como supertabular com \\tablehead: o PDF também parte a tabela', () => {
+  const tex = gerarTeX(doc([
+    b('tb1', 'tabela', { legenda: 'L', etiqueta: 'tab:x', tabela: { linhas: [['A', 'B'], ['1', '2'], ['3', '4']] } }),
+  ]), new Map());
+  assert.ok(tex.includes('\\usepackage{supertabular}'), 'sem o pacote o .tex nem compila');
+  assert.doesNotMatch(tex, /\\begin\{tabular\}/, 'o `tabular` é uma caixa só: não parte entre páginas');
+  // O cabeçalho sai na mão ANTES do `\tablehead` (é a linha da página em que a
+  // tabela começa); o `\tablehead` repete o cabeçalho nas continuações.
+  assert.match(tex, /\\begin\{supertabular\}\{@\{\}[^\n]*\}\n  \\hline\n  A & B \\\\\n  \\hline\n/);
+  assert.match(tex, /\\tablehead\{\\hline\n  A & B \\\\\n  \\hline\}/);
+  assert.match(tex, /  \\tabletail\{\\hline\}\n  1 & 2 \\\\\n  3 & 4 \\\\\n  \\hline\n\\end\{supertabular\}/);
+});
+
 // --- estrutura da grade ------------------------------------------------------
 
 test('a grade cerca o corpo do capítulo nas duas colunas', () => {
@@ -145,6 +158,17 @@ test('gerarBib preserva a entrada BibTeX colada para uma referência citada', ()
   const bib = gerarBib(d);
   assert.ok(bib.includes(entrada));
   assert.ok(bib.includes('doi = {10.1234/exemplo}'));
+});
+
+test('gerarBib usa a chave que o texto cita quando o BibTeX colado traz outra', () => {
+  const entrada = '@book{abnt6118,\n  author = {{Associação Brasileira de Normas Técnicas}},\n  title = {NBR 6118},\n  year = {2014}\n}';
+  const d = doc([
+    b('r1', 'referencia', { chave: 'nbr6118', autor: 'ABNT', titulo: 'NBR 6118', ano: '2014', detalhes: '', bibtex: entrada }),
+    b('t1', 'paragrafo', { texto: 'Segundo \\citeonline{nbr6118}.' }),
+  ]);
+  const bib = gerarBib(d);
+  assert.ok(bib.includes('@book{nbr6118,'), 'a entrada sai com a chave citada');
+  assert.ok(!bib.includes('abnt6118'));
 });
 
 // --- pranchas ----------------------------------------------------------------

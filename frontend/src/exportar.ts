@@ -75,7 +75,10 @@ function preambulo(doc: DocumentoExportavel): string {
   const temRecorte = doc.blocks.some((b) => b.tipo === TIPO_BLOCO.PRANCHA && recorteAtivo(b.dados));
   return '% Gerado pelo editor web/ do projeto. Compila com artbook.cls.\n'
     + '\\documentclass{artbook}\n'
-    + (temTabela ? '\\usepackage{array}\n\\usepackage{seqsplit}\n' : '')
+    // `supertabular` é quem deixa a tabela PARTIR entre páginas repetindo o
+    // cabeçalho — o `tabular` era uma caixa só, e o `longtable` não compila
+    // dentro do `paracol` do .cls.
+    + (temTabela ? '\\usepackage{array}\n\\usepackage{seqsplit}\n\\usepackage{supertabular}\n' : '')
     + (temListrada ? '\\usepackage{colortbl}\n' : '')
     + (temRecorte ? TEX_RECORTE : '');
 }

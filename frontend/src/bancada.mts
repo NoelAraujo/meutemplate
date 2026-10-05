@@ -1,6 +1,7 @@
 // filepath: web/src/bancada.mjs
 // ============================================================================
-// BANCADA — o estado da interface: tema e painéis laterais.
+// BANCADA — o estado da interface: tema, painéis laterais e a largura do
+// painel esquerdo (arrastável até 25% do espaço horizontal).
 //
 // Módulo PURO: não toca no DOM nem no localStorage. Recebe lixo e devolve
 // estado válido, para o módulo de DOM (`bancada.js`) ficar só com a ligação —
@@ -22,6 +23,23 @@ export const REVISTA = Object.freeze({ SIM: 'sim', NAO: 'nao' } as const);
 /** Chave do `localStorage`. Versionada: mudou a forma, muda a chave. */
 export const CHAVE_BANCADA = 'artbook-bancada-v1';
 
+/* --- REDIMENSIONAMENTO DO PAINEL ESQUERDO --------------------------------
+   O painel esquerdo (Estrutura / Inserir / Inspetor) é arrastável pela borda.
+   Estes três números são a regra inteira; o módulo de DOM
+   (`bancada.js`/`bancada.ts`) só mede a bancada e chama a função pura. */
+
+/** Largura padrão do painel, em px — a mesma de `--ui-painel-esq`. */
+export const LARGURA_ESQ_PADRAO = 280;
+
+/** Menor largura utilizável: abaixo disto os campos não caberiam. */
+export const LARGURA_ESQ_MIN = 232;
+
+/**
+ * Teto do arrasto: 25% do espaço horizontal da bancada. É o que o usuário pediu
+ * como limite — a folha nunca perde mais de um quarto da largura para o menu.
+ */
+export const LARGURA_ESQ_FRACAO_MAX = 0.25;
+
 export type Tema = (typeof TEMA)[keyof typeof TEMA];
 export type Painel = (typeof PAINEL)[keyof typeof PAINEL];
 export type Revista = (typeof REVISTA)[keyof typeof REVISTA];
@@ -31,6 +49,8 @@ export interface EstadoBancada {
   tema: Tema;
   painel: Painel;
   painelEsq: Painel;
+  /** Largura do painel esquerdo em px (a chave só grava; o teto é ao vivo). */
+  larguraEsq: number;
   revista: Revista;
 }
 
@@ -38,6 +58,7 @@ export const BANCADA_PADRAO: EstadoBancada = Object.freeze({
   tema: TEMA.CLARO,        // Editorial claro é o padrão
   painel: PAINEL.ABERTO,
   painelEsq: PAINEL.ABERTO,
+  larguraEsq: LARGURA_ESQ_PADRAO,
   // Revista desligada: o padrão é a grade simétrica, igual ao .cls.
   revista: REVISTA.NAO,
 });
@@ -59,8 +80,43 @@ export function normalizarBancada(bruto: unknown): EstadoBancada {
     tema: umDe(registro.tema, TEMA, BANCADA_PADRAO.tema),
     painel: umDe(registro.painel, PAINEL, BANCADA_PADRAO.painel),
     painelEsq: umDe(registro.painelEsq, PAINEL, BANCADA_PADRAO.painelEsq),
+    larguraEsq: larguraValida(registro.larguraEsq),
     revista: umDe(registro.revista, REVISTA, BANCADA_PADRAO.revista),
   };
+}
+
+/**
+ * Largura salva, ou o padrão. O teto NÃO é aplicado aqui: ele depende da
+ * bancada de agora (25% da largura disponível), que só o DOM conhece — quem
+ * desenha chama `redimensionarPainelEsq`, que prende ao teto vivo.
+ *
+ * Só número finito e positivo passa: `Number('')`, `Number([])` e `Number(null)`
+ * são 0, e um painel de 0px seria pior que o padrão.
+ */
+function larguraValida(valor: unknown): number {
+  return typeof valor === 'number' && Number.isFinite(valor) && valor > 0
+    ? valor
+    : LARGURA_ESQ_PADRAO;
+}
+
+/** Os limites do arrasto para uma bancada de `espaco` px de largura. */
+export function limitesPainelEsq(espaco: number): { min: number; max: number } {
+  const largura = Number.isFinite(espaco) && espaco > 0 ? espaco : 0;
+  const max = Math.floor(largura * LARGURA_ESQ_FRACAO_MAX);
+  // Numa bancada estreita o teto pode cair abaixo do mínimo: aí o mínimo cede,
+  // senão o painel ficaria maior que o próprio limite (regra invertida).
+  return { min: Math.min(LARGURA_ESQ_MIN, max), max };
+}
+
+/**
+ * Nova largura do painel esquerdo, presa entre o mínimo e 25% da bancada.
+ * Não muta a entrada. `espaco` é a largura disponível para a bancada inteira
+ * (painel + folha), não a da janela: é o que o usuário vê dividido.
+ */
+export function redimensionarPainelEsq(estado: EstadoBancada, largura: number, espaco: number): EstadoBancada {
+  const { min, max } = limitesPainelEsq(espaco);
+  const pedida = Number.isFinite(largura) ? largura : LARGURA_ESQ_PADRAO;
+  return { ...estado, larguraEsq: Math.round(Math.min(Math.max(pedida, min), max)) };
 }
 
 function tentarJson(texto: string): unknown {

@@ -91,6 +91,40 @@ function limitar(indice: number, tamanho: number): number {
   return Number.isInteger(indice) ? Math.max(0, Math.min(indice, tamanho - 1)) : tamanho - 1;
 }
 
+/**
+ * A grade de UMA FATIA da tabela: o cabeçalho (linha 0 do modelo) repete em
+ * TODA parte e o corpo são as linhas de dados `de .. ate` — índices de linha de
+ * DADOS, sem contar o cabeçalho, porque é assim que o paginador conta o corte.
+ *
+ * `celulas` já vem formatada (o mesmo HTML que a folha desenha). O listrado
+ * segue a paridade ABSOLUTA da linha, cabeçalho incluso: a faixa amarela não
+ * troca de lado quando a tabela quebra entre páginas — que é o que aconteceria
+ * se a paridade reiniciasse em cada parte.
+ */
+export function gradeDaTabelaFatiada({
+  celulas, atributos, listrada = false, de = 0, ate = celulas.length - 1,
+}: {
+  celulas: string[][];
+  atributos: AtributosCelulaTabela;
+  listrada?: boolean;
+  de?: number;
+  ate?: number;
+}): string {
+  const cabecalho = celulas[0] || [''];
+  const colunas = Math.max(1, cabecalho.length);
+  const renderizarLinha = (linha: string[], i: number): string => `<tr${deveListrarLinha(i, listrada) ? ' class="tabela-linha-listrada"' : ''}>` + linha.map((celula: string, j: number) => {
+    const tag = i === 0 ? 'th' : 'td';
+    return `<${tag}${atributos(i, j)}>${celula}</${tag}>`;
+  }).join('') + '</tr>';
+  const colgroup = '<colgroup>' + Array.from({ length: colunas }, () =>
+    `<col style="width:${100 / colunas}%">`).join('') + '</colgroup>';
+  // `de`/`ate` contam linhas de DADOS; no modelo a linha `k` de dados é a `k+1`.
+  const corpo = celulas.slice(de + 1, ate + 1)
+    .map((linha, k) => renderizarLinha(linha, de + 1 + k)).join('');
+  return `<table class="tabela-grade${listrada ? ' tabela-listrada' : ''}">${colgroup}<thead>${renderizarLinha(cabecalho, 0)}</thead>`
+    + `<tbody>${corpo}</tbody></table>`;
+}
+
 export function gradeDaTabelaHTML(
   valor: unknown,
   formatar: FormatadorTabela,
@@ -98,32 +132,36 @@ export function gradeDaTabelaHTML(
   listrada = false,
 ): string {
   const { linhas } = modeloDaTabela(valor);
-  const colunas = linhas[0].length;
-  const renderizarLinha = (linha: string[], i: number): string => `<tr${deveListrarLinha(i, listrada) ? ' class="tabela-linha-listrada"' : ''}>` + linha.map((celula: string, j: number) => {
-    const tag = i === 0 ? 'th' : 'td';
-    return `<${tag}${atributos(i, j)}>${formatar(celula)}</${tag}>`;
-  }).join('') + '</tr>';
-  const colgroup = '<colgroup>' + Array.from({ length: colunas }, () =>
-    `<col style="width:${100 / colunas}%">`).join('') + '</colgroup>';
-  return `<table class="tabela-grade${listrada ? ' tabela-listrada' : ''}">${colgroup}<thead>${renderizarLinha(linhas[0], 0)}</thead>`
-    + `<tbody>${linhas.slice(1).map((linha, i) => renderizarLinha(linha, i + 1)).join('')}</tbody></table>`;
+  return gradeDaTabelaFatiada({
+    celulas: linhas.map((linha) => linha.map(formatar)),
+    atributos,
+    listrada,
+  });
 }
 
 // p{...} faz o LaTeX quebrar frases dentro de cada coluna, sem deixar o
 // conteúdo alterar a largura das outras. A largura desconta o padding padrão.
+//
+// `cabecalho` e `dados` existem para o `supertabular` do bloco: a primeira linha
+// sai ANTES do `\tablehead` (é a que se vê na página em que a tabela começa) e
+// `dados` é o resto — o `\tablehead` é o que repete o cabeçalho nas páginas
+// seguintes. `corpo` continua sendo TODAS as linhas, na ordem do `tabular`.
 export function gradeDaTabelaTeX(
   valor: unknown,
   formatar: FormatadorTabela,
   listrada = false,
-): { especificacao: string; corpo: string } {
+): { especificacao: string; corpo: string; cabecalho: string; dados: string } {
   const { linhas } = modeloDaTabela(valor);
   const colunas = linhas[0].length;
   const tipo = `>{\\raggedright\\arraybackslash}p{\\dimexpr\\linewidth/${colunas}-2\\tabcolsep\\relax}`;
+  const linhasTeX = linhas.map((linha, i) => '  '
+    + (deveListrarLinha(i, listrada) ? '\\rowcolor{codepapertop} ' : '')
+    + linha.map(formatar).join(' & ') + ' \\\\');
   return {
     especificacao: '@{}' + tipo.repeat(colunas) + '@{}',
-    corpo: linhas.map((linha, i) => '  '
-      + (deveListrarLinha(i, listrada) ? '\\rowcolor{codepapertop} ' : '')
-      + linha.map(formatar).join(' & ') + ' \\\\').join('\n'),
+    corpo: linhasTeX.join('\n'),
+    cabecalho: linhasTeX[0],
+    dados: linhasTeX.slice(1).join('\n'),
   };
 }
 

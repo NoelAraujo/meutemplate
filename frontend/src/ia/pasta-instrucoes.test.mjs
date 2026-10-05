@@ -67,7 +67,10 @@ async function guardarArquivo(pasta, caminho, conteudo) {
 test('pasta vazia recebe instruções, importação Claude e schema com perfil', async () => {
   const pasta = new PastaFalsa();
   const resultado = await sincronizarInstrucoesPasta(pasta, textoIta);
-  assert.deepEqual(resultado.criados.sort(), ['AGENTS.md', 'CLAUDE.md', 'artbook.schema.json', ...arquivosSkill].sort());
+  assert.deepEqual(resultado.criados.sort(), ['AGENTS.md', 'CLAUDE.md', 'artbook.py', 'artbook.schema.json', ...arquivosSkill].sort());
+  assert.ok(pasta.arquivos.has('artbook.py'));
+  assert.match(pasta.arquivos.get('artbook.py'), new RegExp(marker()));
+  assert.match(pasta.arquivos.get('AGENTS.md'), /python3 artbook.py conferir/u);
   assert.deepEqual(resultado.erros, []);
   assert.match(pasta.arquivos.get('AGENTS.md'), new RegExp(marker()));
   assert.match(pasta.arquivos.get('AGENTS.md'), /template deste projeto é `tg-ita`/u);
@@ -88,9 +91,11 @@ test('marcador de versão anterior é atualizado', async () => {
   pasta.arquivos.set('AGENTS.md', `<!-- ${marker(0)} -->\nversão antiga`);
   pasta.arquivos.set('CLAUDE.md', `<!-- ${marker(0)} -->\n@AGENTS.md`);
   pasta.arquivos.set('artbook.schema.json', JSON.stringify({ $comment: marker(0) }));
+  pasta.arquivos.set('artbook.py', `# ${marker(0)}\ncli antiga`);
   for (const arquivo of arquivosSkill) await guardarArquivo(pasta, arquivo, `<!-- ${marker(0)} -->\nskill antiga`);
   const resultado = await sincronizarInstrucoesPasta(pasta, textoIta);
-  assert.deepEqual(resultado.atualizados.sort(), ['AGENTS.md', 'CLAUDE.md', 'artbook.schema.json', ...arquivosSkill].sort());
+  assert.deepEqual(resultado.atualizados.sort(), ['AGENTS.md', 'CLAUDE.md', 'artbook.py', 'artbook.schema.json', ...arquivosSkill].sort());
+  assert.ok(pasta.arquivos.get('artbook.py').includes(marker()));
   assert.ok(pasta.arquivos.get('AGENTS.md').includes(marker()));
 });
 
@@ -99,9 +104,11 @@ test('marcador da versão atual não regrava arquivos', async () => {
   pasta.arquivos.set('AGENTS.md', `<!-- ${marker()} -->\npersonalização dentro do arquivo gerado`);
   pasta.arquivos.set('CLAUDE.md', `<!-- ${marker()} -->\n@AGENTS.md`);
   pasta.arquivos.set('artbook.schema.json', JSON.stringify({ $comment: marker() }));
+  pasta.arquivos.set('artbook.py', `# ${marker()}\ncli personalizada`);
   for (const arquivo of arquivosSkill) await guardarArquivo(pasta, arquivo, `<!-- ${marker()} -->\nskill atual`);
   const resultado = await sincronizarInstrucoesPasta(pasta, textoIta);
-  assert.deepEqual(resultado.preservados.sort(), ['AGENTS.md', 'CLAUDE.md', 'artbook.schema.json', ...arquivosSkill].sort());
+  assert.deepEqual(resultado.preservados.sort(), ['AGENTS.md', 'CLAUDE.md', 'artbook.py', 'artbook.schema.json', ...arquivosSkill].sort());
+  assert.equal(pasta.arquivos.get('artbook.py'), `# ${marker()}\ncli personalizada`);
   assert.equal(pasta.createWritableChamadas, 0);
 });
 
@@ -110,7 +117,8 @@ test('arquivo sem marcador é preservado e os outros arquivos são gerados', asy
   pasta.arquivos.set('AGENTS.md', '# Instruções personalizadas pelo aluno');
   const resultado = await sincronizarInstrucoesPasta(pasta, textoIta);
   assert.deepEqual(resultado.preservados, ['AGENTS.md']);
-  assert.deepEqual(resultado.criados.sort(), ['CLAUDE.md', 'artbook.schema.json', ...arquivosSkill].sort());
+  assert.deepEqual(resultado.criados.sort(), ['CLAUDE.md', 'artbook.py', 'artbook.schema.json', ...arquivosSkill].sort());
+  assert.ok(pasta.arquivos.has('artbook.py'));
   assert.equal(pasta.arquivos.get('AGENTS.md'), '# Instruções personalizadas pelo aluno');
 });
 
@@ -132,6 +140,7 @@ test('prepara instruções para os projetos existentes na pasta escolhida', asyn
   assert.ok(projeto.arquivos.has('AGENTS.md'));
   assert.ok(projeto.arquivos.has('CLAUDE.md'));
   assert.ok(projeto.arquivos.has('artbook.schema.json'));
+  assert.ok(projeto.arquivos.has('artbook.py'));
 });
 
 const TEMPLATES = ['artbook', 'tg-ita', 'tcc-unip'];
@@ -196,7 +205,8 @@ test('as skills ensinam a editar o arquivo, com linhas-modelo no formato curto',
   assert.match(unip, /\{"i":"bxxxxxxxx","T":"t","d":\{"legenda"/u);
   assert.match(unip, /\{"i":"bxxxxxxxx","T":"r","d":\{"bibtex":"@book\{silva2020.*"chave":"silva2020","autor":"Silva, Maria; Souza, João"/u);
   assert.match(unip, /"figura":\{"tipo":"explicit_2d"/u);
-  assert.match(unip, /python3 -c "import json/u);
+  assert.match(unip, /ids repetidos/u);
+  assert.match(unip, /json.dumps\(b, ensure_ascii=False/u);
   for (const linha of unip.split('\n').filter((l) => l.trim().startsWith('{"i":"b'))) {
     assert.doesNotThrow(() => JSON.parse(linha.trim()), linha);
   }

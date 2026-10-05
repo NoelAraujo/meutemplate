@@ -229,7 +229,15 @@ export function bibtexDe(refs: Referencia[]): string {
     ].join('\n');
     const entradas = refs.map((r) => {
         const original = String(r.bibtex ?? '').trim();
-        if (original && analisarBibTeX(original)) return original;
+        const entrada = original ? analisarBibTeX(original) : null;
+        if (entrada) {
+            // O .tex cita r.chave: o .bib tem de trazer a MESMA chave, mesmo que
+            // o BibTeX colado (ou copiado de outra referência) diga outra.
+            const chave = String(r.chave ?? '').trim();
+            return chave && entrada.chave !== chave
+                ? original.replace(/^(\s*@\w+\s*\{)\s*[^,\s]+\s*,/u, `$1${chave},`)
+                : original;
+        }
         const campos: Array<[string, string]> = [
             ['author', bib(r.autor)],
             ['title', bib(r.titulo)],

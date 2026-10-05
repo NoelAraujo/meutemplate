@@ -46,18 +46,32 @@ export function extrair(texto: string): Extraido {
     try {
       valor = JSON.parse(bruto);
     } catch {
-      const reparado = removerVirgulasFinais(bruto);
-      if (reparado === bruto) continue;
+      // Dois reparos seguros, nesta ordem: a vírgula sobrando e a barra do
+      // LaTeX que ficou sozinha ("\cite", "\eqref", "\underline" não são
+      // escapes de JSON). Sem o segundo, o bloco inteiro sumia da resposta.
+      const semVirgula = removerVirgulasFinais(bruto);
+      const semEscape = dobrarEscapesInvalidos(semVirgula);
+      if (semEscape === bruto) continue;
       try {
-        valor = JSON.parse(reparado);
+        valor = JSON.parse(semEscape);
+      } catch {
+        continue;
+      }
+      if (semVirgula !== bruto) {
         resultado.problemas.push({
           codigo: 'virgula-sobrando',
           mensagem: 'Uma vírgula sobrando foi removida para ler o JSON.',
           paraIA: 'Remova vírgulas depois do último item de objetos e arrays.',
           linha: linhaEm(texto, i),
         });
-      } catch {
-        continue;
+      }
+      if (semEscape !== semVirgula) {
+        resultado.problemas.push({
+          codigo: 'escape-invalido',
+          mensagem: 'Uma barra invertida sozinha (de um comando LaTeX) foi dobrada para ler o JSON.',
+          paraIA: 'Em JSON, escreva cada barra invertida do LaTeX como duas: "\\\\cite{chave}".',
+          linha: linhaEm(texto, i),
+        });
       }
     }
     candidatos.push({ valor, inicio: i, fim });
@@ -245,6 +259,33 @@ function fimDaEstrutura(texto: string, inicio: number): number {
     }
   }
   return -1;
+}
+
+/**
+ * Dobra as barras invertidas que não formam um escape válido de JSON dentro
+ * das strings ("\cite" vira "\\cite"). As que formam um escape válido ficam:
+ * "\frac" é JSON válido (um form feed seguido de "rac") e quem devolve a
+ * barra é o normalizar, que sabe em que campo o texto está.
+ */
+function dobrarEscapesInvalidos(json: string): string {
+  let saida = '';
+  let string = false;
+  for (let i = 0; i < json.length; i += 1) {
+    const c = json[i];
+    if (!string) {
+      if (c === '"') string = true;
+      saida += c;
+      continue;
+    }
+    if (c === '"') { string = false; saida += c; continue; }
+    if (c !== '\\') { saida += c; continue; }
+    const proximo = json[i + 1] ?? '';
+    const valido = '"\\/bfnrt'.includes(proximo) && proximo !== ''
+      || (proximo === 'u' && /^[0-9a-fA-F]{4}$/u.test(json.slice(i + 2, i + 6)));
+    if (valido) { saida += c + proximo; i += 1; continue; }
+    saida += '\\\\';
+  }
+  return saida;
 }
 
 function removerVirgulasFinais(json: string): string {

@@ -14,15 +14,18 @@
 
 import {
   CHAVE_BANCADA,
+  LARGURA_ESQ_PADRAO,
   atributosDaBancada,
   alternarPainel,
   alternarPainelEsq,
   alternarRevista,
   alternarTema,
   letraDoBloco,
+  limitesPainelEsq,
   normalizarBancada,
   painelRecolhido,
   painelEsqRecolhido,
+  redimensionarPainelEsq,
   revistaLigada,
   temaEscuro,
 } from './bancada.mts';
@@ -40,6 +43,8 @@ const elAbrirEsq = $('#abrir-painel-esq');
 const elMarca = $('#trilho-marca');
 const elRotulo = $('#trilho-rotulo');
 const elLista = $('#lista-blocos');
+const elBancada = $('.app');
+const elDivisorEsq = $('#divisor-painel-esq');
 
 /** Estado da bancada. Só `aplicar()` troca de valor. */
 let estado = normalizarBancada(lerSalvo());
@@ -93,7 +98,125 @@ function aplicar(): void {
         + 'As páginas pares têm as colunas espelhadas. Clique para voltar às folhas individuais.'
       : 'Modo revista: mostra duas páginas lado a lado e espelha as colunas nas páginas pares.';
   }
+  aplicarLarguraEsq();
   salvar();
+}
+
+/**
+ * Escreve a largura do painel esquerdo na bancada e no puxador.
+ *
+ * A largura salva passa de novo pelo teto porque ele é ao vivo (25% da bancada
+ * de agora): numa janela estreitada o valor antigo não pode virar um painel
+ * maior que a folha. `larguraEsq` continua guardando o valor pedido, então
+ * alargar a janela de volta devolve o painel ao tamanho que o usuário escolheu.
+ */
+function aplicarLarguraEsq(): void {
+  const espaco = elBancada?.clientWidth ?? 0;
+  if (espaco > 0) {
+    const { min, max } = limitesPainelEsq(espaco);
+    const presa = Math.min(Math.max(estado.larguraEsq, min), max);
+    elBancada!.style.setProperty('--ui-painel-esq', `${presa}px`);
+    if (elDivisorEsq) {
+      elDivisorEsq.setAttribute('aria-valuemin', String(min));
+      elDivisorEsq.setAttribute('aria-valuemax', String(max));
+      elDivisorEsq.setAttribute('aria-valuenow', String(presa));
+    }
+    return;
+  }
+  // Sem bancada medida (montagem fora da tela): solta o valor como veio.
+  elBancada?.style.setProperty('--ui-painel-esq', `${estado.larguraEsq}px`);
+}
+
+/** Largura da bancada inteira — painel esquerdo + folha. */
+function espacoDaBancada(): number {
+  return elBancada?.clientWidth ?? window.innerWidth;
+}
+
+/**
+ * Arrasto do puxador. A largura nova é a posição do ponteiro medida a partir da
+ * borda esquerda da bancada; a função pura prende em 25%.
+ *
+ * O movimento é coalescido num quadro (`requestAnimationFrame`): com ponteiro
+ * de alta taxa, `pointermove` dispara mais de 100× por segundo e cada quadro
+ * redesenharia a grade inteira. Um arrasto que termina no mesmo quadro em que
+ * começou (clique seco) aplica o valor direto, sem esperar o quadro.
+ */
+function ligarArrastoDoDivisor(): void {
+  if (!elDivisorEsq || !elBancada) return;
+
+  let pendente: { largura: number; gravar: boolean } | null = null;
+  let quadro = 0;
+
+  function desenhar(): void {
+    quadro = 0;
+    if (!pendente) return;
+    const { largura, gravar } = pendente;
+    pendente = null;
+    const proximo = redimensionarPainelEsq(estado, largura, espacoDaBancada());
+    if (proximo.larguraEsq === estado.larguraEsq) return;   // já está neste px
+    estado = proximo;
+    aplicarLarguraEsq();
+    if (gravar) salvar();
+  }
+
+  function agendar(largura: number, gravar: boolean): void {
+    pendente = { largura, gravar };
+    quadro ||= requestAnimationFrame(desenhar);
+  }
+
+  function encerrar(): void {
+    if (quadro) cancelAnimationFrame(quadro);
+    elRaiz.removeAttribute('data-divisor-esq');
+    desenhar();   // o último movimento pode estar no quadro cancelado
+    aplicar();    // confere ARIA e grava
+  }
+
+  elDivisorEsq.addEventListener('pointerdown', (e: PointerEvent) => {
+    if (e.button !== 0) return;   // só o botão principal arrasta
+    e.preventDefault();           // sem seleção de texto durante o arrasto
+    elDivisorEsq!.setPointerCapture(e.pointerId);
+    elRaiz.setAttribute('data-divisor-esq', 'arrastando');
+  });
+
+  elDivisorEsq.addEventListener('pointermove', (e: PointerEvent) => {
+    if (!elDivisorEsq!.hasPointerCapture(e.pointerId)) return;
+    const caixa = elBancada!.getBoundingClientRect();
+    agendar(e.clientX - caixa.left, false);
+  });
+
+  const soltar = (e: PointerEvent): void => {
+    if (!elDivisorEsq!.hasPointerCapture(e.pointerId)) return;
+    elDivisorEsq!.releasePointerCapture(e.pointerId);
+    encerrar();
+  };
+  elDivisorEsq.addEventListener('pointerup', soltar);
+  elDivisorEsq.addEventListener('pointercancel', soltar);
+
+  // Teclado: o mesmo gesto sem ponteiro (setas = 16px, com Shift = 64px).
+  elDivisorEsq.addEventListener('keydown', (e: KeyboardEvent) => {
+    const { min, max } = limitesPainelEsq(espacoDaBancada());
+    const passo = e.shiftKey ? 64 : 16;
+    let largura: number | null = null;
+    if (e.key === 'ArrowLeft') largura = estado.larguraEsq - passo;
+    else if (e.key === 'ArrowRight') largura = estado.larguraEsq + passo;
+    else if (e.key === 'Home') largura = min;
+    else if (e.key === 'End') largura = max;
+    if (largura === null) return;
+    e.preventDefault();
+    estado = redimensionarPainelEsq(estado, largura, espacoDaBancada());
+    aplicar();
+  });
+
+  // Duplo clique volta ao padrão — sem isto, "desarrastar" o painel exigiria
+  // acertar o pixel do valor original.
+  elDivisorEsq.addEventListener('dblclick', () => {
+    estado = redimensionarPainelEsq(estado, LARGURA_ESQ_PADRAO, espacoDaBancada());
+    aplicar();
+  });
+
+  // Girar o celular ou redimensionar a janela muda o teto: reaplica o valor
+  // salvo para o painel nunca ficar acima de 25% da bancada de agora.
+  window.addEventListener('resize', aplicarLarguraEsq);
 }
 
 /** O bloco selecionado, lido da lista da esquerda. */
@@ -164,5 +287,6 @@ if (elLista) {
   });
 }
 
+ligarArrastoDoDivisor();
 aplicar();
 pintarTrilho();

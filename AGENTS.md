@@ -5,7 +5,7 @@
 ### `bancada.js` ≠ `bancada.mts` — NÃO confundir nos imports
 
 - `frontend/src/bancada.mts`: **lógica pura** (estado/normalização). Sem DOM, sem listeners, sem efeitos colaterais.
-- `frontend/src/bancada.js`: **wiring do DOM** — importa o `.mts` e é quem registra os listeners de clique (recolher/abrir os dois painéis, tema, modo revista, trilho).
+- `frontend/src/bancada.js`: **wiring do DOM** — importa o `.mts` e é quem registra os listeners de clique (recolher/abrir os dois painéis, tema, modo revista, trilho) e o arrasto que redimensiona o painel esquerdo (`#divisor-painel-esq`, preso em 25% da bancada por `redimensionarPainelEsq`).
 - `frontend/svelte/src/motor/editorCompleto.ts` (boot do editor, ~linha 68) **tem que importar `bancada.js`**, não `bancada.mts`. Com `.mts` o build passa, nenhum erro aparece no console, e todos os botões da bancada morrem silenciosamente — bug confirmado em produção duas vezes.
 - **Regra geral para a migração TS**: ao renomear `X.mjs`→`X.mts` (módulo puro), nunca reescreva imports que apontam para `X.js` (módulo de wiring) — são arquivos diferentes com papéis diferentes. Antes de trocar um specifier, cheque se o módulo-alvo tem efeito colateral (listeners, `document.`, `localStorage`).
 

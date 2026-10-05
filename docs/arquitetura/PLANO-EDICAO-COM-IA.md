@@ -320,6 +320,19 @@ interface Problema {
 | `N12` | tipo que não pertence ao perfil (pré-textuais ITA num Artbook) | erro |
 | `N13` | cabeçalho com perfil diferente do documento | cabeçalho ignorado; aviso. **A IA nunca troca o perfil nem os metadados** |
 | `N14` | prancha com `linhas` malformadas | passa por `normalizarPrancha`; o que sobrar inválido é erro |
+| `N20` | a MESMA linha repetida (mesmo id e conteúdo) | a cópia sai; reparo. Mesmo id com outro conteúdo segue `N5` |
+| `N21` | barra do LaTeX "comida" pelo JSON (`"\frac"` vira form feed + `rac`; `\beta`, `\theta`, `\rho`, `\nabla`, `\ref`) | a barra volta; reparo. Vale no campo `latex` e entre `$…$` (e no `\ref`) |
+| `N22` | lista em Markdown (`- item`, `1. item`) dentro de um parágrafo | vira bloco `lista` entre os pedaços de texto; reparo |
+| `N23` | decimal com vírgula no LaTeX (`0,8` sai "0, 8") | vira `0{,}8`; índices (`x_{1,2}`) e pares (`(1,2)`) ficam; reparo |
+| `N24` | referência com chave do BibTeX ≠ `chave`, ou campos derivados fora do BibTeX | o BibTeX ganha a `chave` citada e autor/título/ano/detalhes saem dele; reparo |
+| `N25` | equação marcada como figura com igualdades encadeadas ou unidade em `\text` | aviso: o motor não desenha (só uma igualdade, com números) |
+| `N26` | `tituloApendice`/`tituloAnexo` começando por "Apêndice A:" | prefixo tirado (o template já escreve "APÊNDICE A –"); reparo |
+
+Na extração, uma barra solitária de comando LaTeX (`"\cite"`, `"\eqref"`) — que
+torna a linha JSON inválida e fazia o bloco inteiro sumir — é dobrada
+(`escape-invalido`). Ao abrir pela pasta, um arquivo que abre mas tem LaTeX com
+barra comida (`N21`) vai para a revisão em vez de abrir com a fórmula estragada.
+A chave curta no formato do arquivo (`"T":"p"`) não é mais tratada como alias.
 
 ### 5.3. `citacoes(blocos, contexto)` — referências inventadas
 
@@ -733,6 +746,18 @@ Com a pasta em memória (`PastaFalsa`, hoje em `armazem.test.mjs`, movida para
    `\ref`, equação convertida em gráfico, referências ABNT com `\cite` e
    `\citeonline`, reescrita/inserção de seção/remoção de bloco. Cada edição
    abriu no editor sem reparo e renderizou no lugar certo.
+- [x] Teste de resistência: Haiku escreveu um TCC TCC UNIP de engenharia civil
+   página por página (30 pedidos, sessões novas, 67 páginas renderizadas). O que
+   ele errou e virou regra na skill ou reparo no código: apagar a linha dos
+   pré-textuais ao inserir (receitas em Python que só inserem, conferência que
+   conta blocos e acha ids repetidos); lista em Markdown no parágrafo (`N22`);
+   mencionar norma sem citar (conferência acusa); chave do BibTeX copiada do
+   exemplo (`N24` e o `.bib` exportado usa a chave citada); subseção no lugar de
+   seção (o nível vem do número); equação-figura que o motor não desenha (`N25`
+   e regra concreta); decimal `0,8` (`N23`); título "Apêndice A: …" (`N26`);
+   resultados de software inventados (regra: marcar [PREENCHER]); pedido de
+   revisão tratado como texto a escrever. Limites que só o autor pega: contas e
+   unidades erradas no dimensionamento, e o autorrelato de palavras inflado.
 - [x] Arquivos de instrução com marcador de versão anterior → atualizados para
    a versão vigente.
 - [x] Arquivos com marcador da versão atual → não reescritos (o teste confere que

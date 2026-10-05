@@ -209,6 +209,23 @@ async function guardarImagem(arquivo: File | Blob): Promise<string | null> {
   }
 }
 
+elPaginas.addEventListener('click', (evento) => {
+  const botao = (evento.target as Element).closest<HTMLButtonElement>('[data-figura-upload]');
+  if (!botao) return;
+  const id = botao.dataset.figuraUpload;
+  if (!id) return;
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = 'image/*';
+  input.hidden = true;
+  input.addEventListener('change', () => {
+    if (input.files?.length) void aoEscolherImagem(id, 'imagem', input);
+    input.remove();
+  }, { once: true });
+  elPaginas.appendChild(input);
+  input.click();
+});
+
 $('#adicionar-figura-colaborativa')?.addEventListener('click', () => {
   $<HTMLInputElement>('#arquivo-figura-colaborativa')?.click();
 });
@@ -245,7 +262,7 @@ $('#arquivo-figura-colaborativa')?.addEventListener('change', async (evento) => 
   }
 });
 
-async function aoEscolherImagem(id: string | null | undefined, campo: string | undefined, input: HTMLInputElement) {
+async function aoEscolherImagem(id: string | null | undefined, campo: string | undefined, input: HTMLInputElement, propagarErro = false) {
   const arquivo = input.files?.[0];
   input.value = '';
   if (!arquivo) return;
@@ -259,6 +276,7 @@ async function aoEscolherImagem(id: string | null | undefined, campo: string | u
     status('ok', 'ok', 'Imagem salva em ' + caminho);
   } catch (erro) {
     status('erro na imagem', 'erro', (erro as Error).message);
+    if (propagarErro) throw erro;
     window.alert('Não foi possível inserir a imagem: ' + (erro as Error).message);
   }
 }

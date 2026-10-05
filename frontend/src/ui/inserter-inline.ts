@@ -120,7 +120,16 @@ export function bordaDeInsercao(
   const papel = alvo?.closest?.<HTMLElement>('.papel');
   if (!papel || !paginas.contains(papel)) return null;
 
-  let regiao = alvo?.closest<HTMLElement>('.coluna, .prancha-conteudo, .mancha') ?? null;
+  // O alvo pode ser um filho interno, a própria folha ou um espaço vazio entre
+  // blocos. Resolver a coluna pela posição do ponteiro evita depender do tipo
+  // de nó que `elementFromPoint` devolveu (varia conforme o markup de cada bloco).
+  const regioes = [...papel.querySelectorAll<HTMLElement>('.coluna, .prancha-conteudo')]
+    .map((el) => ({ el, caixa: el.getBoundingClientRect() }))
+    .filter(({ caixa }) => x >= caixa.left - 16 && x <= caixa.right + 16)
+    .sort((a, b) => Math.abs(x - (a.caixa.left + a.caixa.right) / 2)
+      - Math.abs(x - (b.caixa.left + b.caixa.right) / 2));
+  let regiao: HTMLElement | null = regioes[0]?.el
+    ?? alvo?.closest<HTMLElement>('.coluna, .prancha-conteudo, .mancha') ?? null;
   if (regiao?.classList.contains('mancha')) {
     const cabecalho = regiao.querySelector(':scope > .capitulo');
     if (!cabecalho) regiao = null;
@@ -174,7 +183,7 @@ export function bordaDeInsercao(
     if (proximo?.dataset.id !== atual.dataset.id) adicionarBorda(retangulo.bottom, ocorrencia + 1);
     for (const borda of bordas) {
       const distancia = Math.abs(y - borda.y);
-      if (distancia > 25 || (melhor && distancia >= melhor.distancia!)) continue;
+      if (distancia > 48 || (melhor && distancia >= melhor.distancia!)) continue;
       melhor = { ...borda, distancia, x: caixa.left, largura: caixa.width };
     }
   }

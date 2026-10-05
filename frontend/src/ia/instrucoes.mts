@@ -105,7 +105,8 @@ servir:
    insira a linha nova logo depois do último bloco desse apêndice.
 2. Senão, use o Apêndice A do bloco pretextuais-unip, SEM perguntar nada:
    - no bloco pretextuais-unip, deixe "temApendice":true (e preencha
-     "tituloApendice" se estiver vazio e o pedido sugerir um título);
+     "tituloApendice" se estiver vazio e o pedido sugerir um título — só o
+     título, sem "Apêndice A": o template já escreve "APÊNDICE A –");
    - no bloco novo, use
      "_posTextual":{"id":"<i do bloco pretextuais-unip>","campo":"conteudoApendice","grupo":"__apendice-unip","letra":"A","tipoElemento":"apendice"}
    - acrescente a linha nova no fim do arquivo.
@@ -114,6 +115,8 @@ servir:
 
 Para ANEXO é igual, trocando: temAnexo, tituloAnexo, "campo":"conteudoAnexo",
 "grupo":"__anexo-unip" e "tipoElemento":"anexo".
+Ao ligar um apêndice ou anexo, preencha também o título dele (tituloApendice ou
+tituloAnexo): vazio, a página mostra o texto provisório "Título do anexo".
 Nunca copie "marcador":true para um bloco novo: ele só existe no bloco que abre
 um apêndice extra.
 

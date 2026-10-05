@@ -411,6 +411,12 @@ html[data-revista="sim"] .papel[data-paridade="impar"] .grade > .coluna-texto { 
   color: var(--notegray);
   font-size: var(--nota); line-height: var(--nota-ent);
   padding: 18pt 6pt;
+  display: flex; flex-direction: column; align-items: center; gap: 8pt;
+}
+.figura-escolher-imagem {
+  border: 1px solid var(--ui-acento); border-radius: 4px;
+  padding: 5px 10px; color: var(--ui-acento); background: #fff;
+  font: inherit; cursor: pointer;
 }
 .figura-imagem-wrap, .prancha-imagem-wrap {
   position: relative;
@@ -684,6 +690,12 @@ span[contenteditable]:empty { display: inline-block; min-width: 1px; min-height:
    empurrava 0,25cm para a direita do gráfico). */
 .equacao-figura .legenda .texto { text-align: left; }
 .equacao-figura .legenda .texto .mat-exibicao {
+  /* `display: inline` é o que põe a equação no FIO da legenda, logo depois do
+     "Figura N –". O `.mat-exibicao` nasce display block: sem esta declaração
+     ele abria linha e o rótulo ficava sozinho (centralizado) em cima, com a
+     fórmula embaixo — o perfil que não repetia a regra, como o UNIP, saía
+     assim. O TG-ITA já a repetia em `tg-ita.css`. */
+  display: inline;
   margin: 0; text-align: left; color: var(--ink);
 }
 /* Tipo de figura que a equação deixou de oferecer (o LaTeX mudou por baixo).

@@ -94,3 +94,28 @@ test('projeto de outro template abre direto quando o contexto é o template do p
   // Recarregar o MESMO projeto com outro template na tela continua passando pela revisão.
   assert.notEqual(decidirRecarga(texto, contexto('artbook')).tipo, 'direto');
 });
+
+test('arquivo que abre mas tem LaTeX com barra comida vai para a revisão, já consertado', () => {
+  const linha = JSON.stringify({ i: 'e1', T: 'e', d: { latex: '\frac{a}{b}' } });
+  const texto = paraNDJSON({ versao: 4, blocks: [] }) + linha + '\n';
+  const resultado = decidirRecarga(texto, contexto());
+  assert.equal(resultado.tipo, 'reparo');
+  if (resultado.tipo === 'reparo') {
+    assert.equal(resultado.blocos[0].dados.latex, '\\frac{a}{b}');
+    assert.ok(resultado.reparos.some(({ codigo }) => codigo === 'N21-barra-latex'));
+  }
+});
+
+test('reparo de LaTeX preserva tabela no apêndice UNIP ao recarregar projeto inteiro', () => {
+  const destino = { id: 'pre1', campo: 'conteudoApendice', grupo: '__apendice-unip', letra: 'A', tipoElemento: 'apendice' };
+  const texto = paraNDJSON({ versao: 4, estilo: { id: 'tcc-unip', versao: 1 }, blocks: [
+    { id: 'pre1', tipo: 'pretextuais-unip', dados: { temApendice: true, tituloApendice: 'Arquiteturas' } },
+    { id: 't1', tipo: 'tabela', dados: { tabela: { linhas: [['Modelo', 'Uso'], ['RISC', 'Embarcado']] }, _posTextual: destino } },
+    { id: 'e1', tipo: 'equacao', dados: { latex: '\frac{1}{2}' } },
+  ] });
+  const resultado = decidirRecarga(texto, contexto('tcc-unip'));
+  assert.equal(resultado.tipo, 'reparo');
+  assert.equal(resultado.erros.length, 0);
+  assert.deepEqual(resultado.blocos.find(b => b.id === 't1').dados._posTextual, destino);
+  assert.equal(resultado.blocos.find(b => b.id === 'e1').dados.latex, '\\frac{1}{2}');
+});

@@ -1,0 +1,90 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { gerarCliPython } from './cli-python.mts';
+import { gerarSchema } from './schema.mts';
+
+test('CLI Python valida, aplica operações em lote e preserva o projeto em falhas', (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'artbook-cli-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const projeto = path.join(dir, 'projeto.ndjson');
+  const cli = path.join(dir, 'artbook.py');
+  writeFileSync(cli, gerarCliPython(5));
+  writeFileSync(path.join(dir, 'artbook.schema.json'), JSON.stringify(gerarSchema()));
+  const cabecalho = { f: 'artbook/ndjson/1', v: 4, l: false, n: false, p: { id: 'artbook', versao: 1 }, m: {} };
+  const capitulo = { i: 'b00000001', T: 'c', d: { numero: '', prefixo: '', titulo: 'Introdução' } };
+  const paragrafo = { i: 'b00000002', T: 'p', d: { texto: 'Texto inicial.' } };
+  const original = [cabecalho, capitulo, paragrafo].map((x) => JSON.stringify(x)).join('\n');
+  writeFileSync(projeto, original); // sem newline final: cobre o caso de append.
+  const run = (...args) => spawnSync('python3', [cli, '--projeto', projeto, ...args], { encoding: 'utf8' });
+  const json = (resultado) => {
+    assert.equal(resultado.stderr, '', resultado.stderr);
+    let valor;
+    try { valor = JSON.parse(resultado.stdout); } catch { assert.fail(`saída JSON inválida: ${resultado.stdout}`); }
+    return { resultado, valor };
+  };
+  const conferido = json(run('conferir'));
+  assert.equal(conferido.resultado.status, 0);
+  assert.equal(conferido.valor.blocos, 2);
+  assert.match(conferido.valor.sha256, /^[a-f0-9]{64}$/u);
+  assert.equal(json(run('tipos', '--tipo', 'paragrafo')).valor.T, 'p');
+
+  const texto = path.join(dir, 'texto.txt');
+  const latex = String.raw`A equação preserva \ref{eq:modelo}, \cite{livro2020} e \textbf{acentuação}.`;
+  writeFileSync(texto, latex);
+  const inserido = json(run('inserir', '--tipo', 'paragrafo', '--depois', 'b00000001', '--campo', 'texto', '--texto-arquivo', texto));
+  assert.equal(inserido.resultado.status, 0, inserido.resultado.stdout);
+  const atual = readFileSync(projeto, 'utf8').splitLines?.() ?? readFileSync(projeto, 'utf8').trimEnd().split('\n');
+  const blocos = atual.map((linha) => JSON.parse(linha));
+  const novo = blocos.find((bloco) => bloco.i === inserido.valor.operacoes[0].id);
+  assert.equal(novo.d.texto, latex);
+  assert.equal(blocos.at(-1).i, 'b00000002');
+  assert.equal(readFileSync(path.join(dir, 'projeto.ndjson.backup'), 'utf8'), original);
+
+  const plano = path.join(dir, 'plano.json');
+  writeFileSync(plano, JSON.stringify({ operacoes: [
+    { op: 'inserir', tipo: 'paragrafo', depois: 'b00000002', alias: 'primeiro', dados: { texto: 'Bloco A' } },
+    { op: 'inserir', tipo: 'paragrafo', depois_ref: 'primeiro', dados: { texto: 'Bloco B' } },
+  ] }));
+  const antesSimulacao = readFileSync(projeto);
+  const simulacao = json(run('aplicar', '--plano', plano, '--simular'));
+  assert.equal(simulacao.resultado.status, 0, simulacao.resultado.stdout);
+  assert.equal(simulacao.valor.simulado, true);
+  assert.deepEqual(readFileSync(projeto), antesSimulacao);
+  const aplicada = json(run('aplicar', '--plano', plano));
+  assert.equal(aplicada.resultado.status, 0, aplicada.resultado.stdout);
+  assert.equal(aplicada.valor.operacoes.length, 2);
+
+  const antesErro = readFileSync(projeto);
+  writeFileSync(plano, JSON.stringify({ operacoes: [
+    { op: 'alterar', id: 'b00000002', dados: { texto: 'Mudaria' } },
+    { op: 'inserir', tipo: 'paragrafo', dados: { campoInexistente: true } },
+  ] }));
+  const falha = json(run('aplicar', '--plano', plano));
+  assert.equal(falha.resultado.status, 2);
+  assert.equal(falha.valor.ok, false);
+  assert.deepEqual(readFileSync(projeto), antesErro);
+
+  const idA = aplicada.valor.operacoes[0].id;
+  const idB = aplicada.valor.operacoes[1].id;
+  const movido = json(run('mover', '--id', idA, '--fim'));
+  assert.equal(movido.resultado.status, 0, movido.resultado.stdout);
+  const linhasDepoisMover = readFileSync(projeto, 'utf8').trimEnd().split('\n').map((linha) => JSON.parse(linha));
+  assert.equal(linhasDepoisMover.at(-1).i, idA);
+  const removido = json(run('remover', '--id', idB));
+  assert.equal(removido.resultado.status, 0, removido.resultado.stdout);
+  const final = json(run('conferir'));
+  assert.equal(final.resultado.status, 0);
+  // 2 iniciais + 1 do inserir + 2 do plano − 1 removido (idB) = 4.
+  assert.equal(final.valor.blocos, 4);
+
+  const schemaInvalido = path.join(dir, 'schema-invalido.json');
+  writeFileSync(schemaInvalido, '{}');
+  const bytesAntes = readFileSync(projeto);
+  const falhaSchema = spawnSync('python3', [cli, '--projeto', projeto, '--schema', schemaInvalido, 'remover', '--id', 'b00000001'], { encoding: 'utf8' });
+  assert.equal(falhaSchema.status, 2);
+  assert.deepEqual(readFileSync(projeto), bytesAntes);
+});

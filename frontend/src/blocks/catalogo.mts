@@ -93,7 +93,7 @@ const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = 
     defaults: { legenda: 'O que a tabela mostra.', credito, etiqueta: '', listrada: false, tabela: { linhas: [['Coluna A', 'Coluna B'], ['valor 1', 'valor 2']] } },
   },
   figura: {
-    campos: [campo('imagem', 'imagem', 'Caminho de imagem existente no projeto.'), campo('figuraLargura', 'texto', 'Largura máxima relativa à coluna.'), campo('legenda', 'area', 'Legenda da figura.', { inline: true }), campo('credito', 'texto', 'Crédito da figura.'), campo('anoFonte', 'texto', 'Ano da fonte quando a autoria é própria.'), campo('etiqueta', 'texto', 'Chave para referências cruzadas.'), campo('imagemLargura', 'numero', 'Largura original medida da imagem.', { obrigatorio: false }), campo('imagemAltura', 'numero', 'Altura original medida da imagem.', { obrigatorio: false })],
+    campos: [campo('imagem', 'imagem', 'Caminho de imagem existente no projeto.'), campo('tikz', 'area', 'Código TikZ que gerou a imagem; recompilável no editor de imagens.', { obrigatorio: false }), campo('figuraLargura', 'texto', 'Largura máxima relativa à coluna.'), campo('legenda', 'area', 'Legenda da figura.', { inline: true }), campo('credito', 'texto', 'Crédito da figura.'), campo('anoFonte', 'texto', 'Ano da fonte quando a autoria é própria.'), campo('etiqueta', 'texto', 'Chave para referências cruzadas.'), campo('imagemLargura', 'numero', 'Largura original medida da imagem.', { obrigatorio: false }), campo('imagemAltura', 'numero', 'Altura original medida da imagem.', { obrigatorio: false })],
     defaults: { imagem: '', figuraLargura: '', legenda: 'O que o desenho mostra.', credito, anoFonte: ano, etiqueta: '' },
   },
   'nota-lateral': {

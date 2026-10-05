@@ -38,3 +38,19 @@ chamada envia áudio WebRTC ponto a ponto e usa o mesmo servidor de sinalizaçã
 da sala. A configuração de ICE atual não usa STUN/TURN; a chamada foi preparada
 para pares que conseguem se alcançar diretamente na rede local. Redes externas
 ou com isolamento entre dispositivos precisam de um servidor TURN.
+
+### Imagens TikZ
+
+No inspetor de uma figura (inclusive uma célula de prancha), clique em
+**Criar / editar TikZ**, cole o código `\begin{tikzpicture}…\end{tikzpicture}`,
+clique em **Compilar** e depois em **Inserir imagem**. Ctrl+Enter também compila.
+O código original fica no campo `tikz` junto à figura para futuras edições;
+mover a figura para uma prancha e de volta preserva esse código.
+
+O motor e os exemplos foram adaptados de `testes/tikz.zip`. A compilação usa
+[TikZJax](https://tikzjax.com/) no navegador e precisa de internet para carregar
+seu motor WebAssembly e suas fontes. O resultado SVG é convertido em PNG com
+fontes incorporadas e salvo pelo fluxo normal de imagens, para acompanhar o
+projeto e suas exportações. Não precisa de instalação de LaTeX no servidor.
+
+Verificação: `node --test frontend/src/tikz/tikz.test.mjs frontend/src/blocks/prancha.test.mjs`.

@@ -9,6 +9,9 @@ import assert from 'node:assert/strict';
 
 import {
   BANCADA_PADRAO,
+  LARGURA_ESQ_FRACAO_MAX,
+  LARGURA_ESQ_MIN,
+  LARGURA_ESQ_PADRAO,
   PAINEL,
   REVISTA,
   TEMA,
@@ -18,9 +21,11 @@ import {
   alternarTema,
   atributosDaBancada,
   letraDoBloco,
+  limitesPainelEsq,
   normalizarBancada,
   painelRecolhido,
   painelEsqRecolhido,
+  redimensionarPainelEsq,
   revistaLigada,
   rotuloDoTema,
   temaEscuro,
@@ -28,7 +33,8 @@ import {
 
 test('padrão é a bancada clara, painéis abertos e revista desligada', () => {
   assert.deepEqual(BANCADA_PADRAO, {
-    tema: TEMA.CLARO, painel: PAINEL.ABERTO, painelEsq: PAINEL.ABERTO, revista: REVISTA.NAO,
+    tema: TEMA.CLARO, painel: PAINEL.ABERTO, painelEsq: PAINEL.ABERTO,
+    larguraEsq: LARGURA_ESQ_PADRAO, revista: REVISTA.NAO,
   });
 });
 
@@ -40,7 +46,7 @@ test('lixo vira o padrão, sem estourar', () => {
 });
 
 test('valor desconhecido cai no padrão, campo a campo', () => {
-  const padrao = { painelEsq: PAINEL.ABERTO, revista: REVISTA.NAO };
+  const padrao = { painelEsq: PAINEL.ABERTO, larguraEsq: LARGURA_ESQ_PADRAO, revista: REVISTA.NAO };
   assert.deepEqual(
     normalizarBancada({ tema: 'azul', painel: 'recolhido' }),
     { tema: TEMA.CLARO, painel: PAINEL.RECOLHIDO, ...padrao },
@@ -52,12 +58,15 @@ test('valor desconhecido cai no padrão, campo a campo', () => {
   // Revista com valor inventado volta para desligado, sem derrubar o resto.
   assert.deepEqual(
     normalizarBancada({ tema: TEMA.ESCURO, painel: PAINEL.ABERTO, revista: 'mais-ou-menos' }),
-    { tema: TEMA.ESCURO, painel: PAINEL.ABERTO, painelEsq: PAINEL.ABERTO, revista: REVISTA.NAO },
+    { tema: TEMA.ESCURO, painel: PAINEL.ABERTO, painelEsq: PAINEL.ABERTO, larguraEsq: LARGURA_ESQ_PADRAO, revista: REVISTA.NAO },
   );
 });
 
 test('o que foi salvo como JSON volta igual', () => {
-  const estado = { tema: TEMA.ESCURO, painel: PAINEL.RECOLHIDO, painelEsq: PAINEL.RECOLHIDO, revista: REVISTA.SIM };
+  const estado = {
+    tema: TEMA.ESCURO, painel: PAINEL.RECOLHIDO, painelEsq: PAINEL.RECOLHIDO,
+    larguraEsq: 400, revista: REVISTA.SIM,
+  };
   assert.deepEqual(normalizarBancada(JSON.stringify(estado)), estado);
 });
 
@@ -96,7 +105,8 @@ test('os dois eixos são independentes', () => {
   // trilho era um "arranjo" e não um estado à parte.
   const estado = alternarPainel(alternarTema(BANCADA_PADRAO));
   assert.deepEqual(estado, {
-    tema: TEMA.ESCURO, painel: PAINEL.RECOLHIDO, painelEsq: PAINEL.ABERTO, revista: REVISTA.NAO,
+    tema: TEMA.ESCURO, painel: PAINEL.RECOLHIDO, painelEsq: PAINEL.ABERTO,
+    larguraEsq: LARGURA_ESQ_PADRAO, revista: REVISTA.NAO,
   });
   assert.equal(alternarTema(estado).painel, PAINEL.RECOLHIDO);
   assert.equal(alternarPainel(estado).tema, TEMA.ESCURO);
@@ -116,7 +126,8 @@ test('os atalhos concordam com o estado', () => {
 test('o modo revista vai e volta, e não mexe nos outros eixos', () => {
   const ligado = alternarRevista(alternarTema(BANCADA_PADRAO));
   assert.deepEqual(ligado, {
-    tema: TEMA.ESCURO, painel: PAINEL.ABERTO, painelEsq: PAINEL.ABERTO, revista: REVISTA.SIM,
+    tema: TEMA.ESCURO, painel: PAINEL.ABERTO, painelEsq: PAINEL.ABERTO,
+    larguraEsq: LARGURA_ESQ_PADRAO, revista: REVISTA.SIM,
   });
   assert.equal(alternarRevista(ligado).revista, REVISTA.NAO, 'alternar duas vezes volta ao início');
   // Ligar a revista não pode mexer em tema nem painel.
@@ -169,4 +180,63 @@ test('a letra do trilho não parte caractere fora do BMP', () => {
   assert.equal([...letraDoBloco('🔬 Laboratório')].length, 1,
     'a letra tem de ser UM ponto de código, não meia unidade UTF-16');
   assert.equal(letraDoBloco('𝔸lgebra'), '𝔸');
+});
+
+// --- largura do painel esquerdo (arrasto da borda) -------------------------
+
+test('o teto do painel esquerdo é 25% do espaço horizontal', () => {
+  assert.equal(limitesPainelEsq(1600).max, 400);
+  assert.equal(LARGURA_ESQ_FRACAO_MAX, 0.25);
+  assert.equal(limitesPainelEsq(1600).min, LARGURA_ESQ_MIN);
+});
+
+test('arrastar até o fim não passa de 25% da bancada', () => {
+  const estado = redimensionarPainelEsq(BANCADA_PADRAO, 5000, 1600);
+  assert.equal(estado.larguraEsq, 400);
+  assert.equal(estado.larguraEsq, limitesPainelEsq(1600).max);
+});
+
+test('arrastar para trás não some com o painel', () => {
+  assert.equal(redimensionarPainelEsq(BANCADA_PADRAO, 10, 1600).larguraEsq, LARGURA_ESQ_MIN);
+  assert.equal(redimensionarPainelEsq(BANCADA_PADRAO, -800, 1600).larguraEsq, LARGURA_ESQ_MIN);
+});
+
+test('numa bancada estreita o mínimo cede ao teto de 25%', () => {
+  // 800px de bancada: 25% = 200px, abaixo do mínimo de 232px. Sem esta regra o
+  // painel (232) ficaria maior que o próprio limite (200).
+  const { min, max } = limitesPainelEsq(800);
+  assert.equal(max, 200);
+  assert.equal(min, 200);
+  assert.equal(redimensionarPainelEsq(BANCADA_PADRAO, 900, 800).larguraEsq, 200);
+  assert.equal(redimensionarPainelEsq(BANCADA_PADRAO, 0, 800).larguraEsq, 200);
+});
+
+test('a largura pedida é preservada no meio da faixa, sem fração de pixel', () => {
+  assert.equal(redimensionarPainelEsq(BANCADA_PADRAO, 333, 1600).larguraEsq, 333);
+  assert.equal(redimensionarPainelEsq(BANCADA_PADRAO, 333.7, 1600).larguraEsq, 334);
+});
+
+test('largura inválida cai no padrão, e o arrasto não muta o estado', () => {
+  const antes = { ...BANCADA_PADRAO };
+  const copia = { ...antes };
+  assert.equal(redimensionarPainelEsq(BANCADA_PADRAO, Number.NaN, 1600).larguraEsq, LARGURA_ESQ_PADRAO);
+  assert.equal(redimensionarPainelEsq(BANCADA_PADRAO, 333, 1600).tema, TEMA.CLARO);
+  redimensionarPainelEsq(BANCADA_PADRAO, 333, 1600);
+  assert.deepEqual(antes, copia);
+});
+
+test('estado salvo por versão anterior ganha a largura padrão', () => {
+  const antigo = normalizarBancada(JSON.stringify({ tema: 'escuro', painel: 'recolhido' }));
+  assert.equal(antigo.larguraEsq, LARGURA_ESQ_PADRAO);
+  assert.equal(antigo.tema, TEMA.ESCURO, 'e o resto do estado antigo é preservado');
+});
+
+test('largura salva como lixo volta ao padrão sem derrubar o resto', () => {
+  for (const lixo of ['largo', {}, [], true, Number.NaN, Number.POSITIVE_INFINITY]) {
+    const estado = normalizarBancada({ larguraEsq: lixo, tema: 'escuro' });
+    assert.equal(estado.larguraEsq, LARGURA_ESQ_PADRAO, `largura: ${String(lixo)}`);
+    assert.equal(estado.tema, TEMA.ESCURO);
+  }
+  // Número em JSON é o caso real: a chave guarda `larguraEsq: 400`.
+  assert.equal(normalizarBancada({ larguraEsq: 400 }).larguraEsq, 400);
 });

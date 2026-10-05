@@ -213,6 +213,64 @@ test('entrelinha maior fatia os parágrafos: o bloco cortado reaparece na págin
   assert.ok(cortados.length > 0, 'nenhum parágrafo foi cortado entre páginas');
 });
 
+// --- tabela comprida ---------------------------------------------------------
+
+test('tabela comprida PARTE entre páginas: cabeçalho repetido, legenda e texto depois', () => {
+  // As medidas do livro, fixadas: os testes de perfil A4 deixam as deles
+  // instaladas quando falham, e aqui a conta é a da coluna de 90mm.
+  instalarDomFalso(MEDIDAS_DO_LIVRO);
+  definirEscalaDeLinha(1);
+  limparCacheDeMedidas();
+  // 120 linhas de três colunas: passa de uma coluna inteira (196mm), que é
+  // exatamente o caso que antes estourava a mancha e virava aviso.
+  const linhas = [['A', 'B', 'C']];
+  for (let i = 1; i <= 120; i += 1) linhas.push([`linha ${i}`, `valor ${i}`, `outro ${i}`]);
+  const r = paginar({ literal: false, nocite: false, blocks: [
+    bloco('cap-t', 'capitulo', { numero: '1', prefixo: '', titulo: 'Tabela' }),
+    bloco('tab', 'tabela', { legenda: 'Dados medidos', tabela: { linhas } }),
+    bloco('depois', 'paragrafo', { texto: 'Texto que continua depois da tabela.' }),
+  ] }, blocks);
+
+  assert.deepEqual(r.avisos, [], 'a tabela que parte entre páginas não é mais um bloco que estoura');
+  const paginasComTabela = r.paginas.filter((p) => idsDosItens(p.texto).includes('tab'));
+  assert.ok(paginasComTabela.length > 1,
+    `esperava a tabela em mais de uma página, ela saiu em ${paginasComTabela.length}`);
+
+  // As partes são contíguas, sem perder nem repetir linha — e cada uma repete o
+  // cabeçalho (é o `\tablehead` do .tex), que é o que dá sentido à continuação.
+  const indices = [];
+  let primeiraParte = true;
+  for (const p of paginasComTabela) {
+    for (const item of p.texto.itens) {
+      if (!/data-id="tab"/.test(item.f.html)) continue;
+      const doItem = [...item.f.html.matchAll(/data-tabela-linha="(\d+)"/g)].map((m) => Number(m[1]));
+      assert.ok(doItem.length, 'a parte da tabela não trouxe célula nenhuma');
+      assert.match(item.f.html, /<thead><tr>/, 'a parte da tabela saiu sem o cabeçalho');
+      // A marca da continuação é o que diz que a tabela é UMA só, partida — e
+      // só a primeira parte carrega a linha de cabeçalho com os botões.
+      assert.equal(/class="tabela tabela-continuacao"/.test(item.f.html), !primeiraParte,
+        'só as continuações é que levam a classe `tabela-continuacao`');
+      primeiraParte = false;
+      for (const i of doItem) if (!indices.includes(i)) indices.push(i);
+    }
+  }
+  assert.deepEqual(indices, Array.from({ length: 121 }, (_, i) => i),
+    'as linhas da tabela (cabeçalho + 120) têm de aparecer em ordem, uma vez cada');
+
+  // A legenda é da tabela inteira: sai uma vez, na ÚLTIMA parte.
+  const comLegenda = paginasComTabela.filter((p) => p.texto.itens
+    .some((it) => /data-id="tab"/.test(it.f.html) && /class="legenda"/.test(it.f.html)));
+  assert.equal(comLegenda.length, 1, 'a legenda tem de sair uma vez só');
+  assert.equal(comLegenda[0].numero, paginasComTabela[paginasComTabela.length - 1].numero,
+    'a legenda pertence à última parte da tabela');
+
+  // O texto seguinte continua na MESMA página em que a tabela termina: é o
+  // fluxo contínuo que a tabela indivisível não deixava acontecer.
+  const ultima = paginasComTabela[paginasComTabela.length - 1];
+  assert.ok(idsDosItens(ultima.texto).includes('depois'),
+    'o parágrafo seguinte tem de continuar na página em que a tabela acaba');
+});
+
 // --- numeração ---------------------------------------------------------------
 
 test('numeração: cada tipo conta na sua ordem, e a prancha numera o que está dentro', () => {

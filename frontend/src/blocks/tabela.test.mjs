@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   modeloDaTabela, atualizarCelulaDaTabela, alterarEstruturaDaTabela, executarAcaoDaTabela,
-  gradeDaTabelaHTML, gradeDaTabelaTeX, textoQuebravelTeX,
+  gradeDaTabelaHTML, gradeDaTabelaFatiada, gradeDaTabelaTeX, textoQuebravelTeX,
 } from './tabela.mts';
 
 test('migra tabelas antigas para uma matriz retangular sem perder o cabeçalho', () => {
@@ -80,6 +80,30 @@ test('listrado é opcional e colore só linhas de dados alternadas em HTML e LaT
   assert.equal(listras[3].includes('\\rowcolor'), false);
   assert.match(listras[4], /^  \\rowcolor\{codepapertop\} quarta /);
   assert.doesNotMatch(gradeDaTabelaTeX(tabela, (s) => s).corpo, /\\rowcolor/);
+});
+
+test('fatia a grade: o cabeçalho repete, as linhas da fatia são as pedidas e o listrado não reinicia', () => {
+  const celulas = [['A'], ['1'], ['2'], ['3'], ['4']];
+  const atributos = (i) => ` data-linha="${i}"`;
+  const parte = gradeDaTabelaFatiada({ celulas, atributos, listrada: true, de: 1, ate: 3 });
+  assert.match(parte, /<thead><tr><th data-linha="0">A<\/th><\/tr><\/thead>/,
+    'o cabeçalho tem de se repetir na continuação');
+  // `de`/`ate` contam linhas de DADOS: a fatia 1..3 são as linhas "2" e "3".
+  assert.match(parte, /<tr class="tabela-linha-listrada"><td data-linha="2">2<\/td><\/tr>/,
+    'a paridade do listrado é a ABSOLUTA (linha 2 do modelo)');
+  assert.match(parte, /<tr><td data-linha="3">3<\/td><\/tr>/);
+  assert.doesNotMatch(parte, /data-linha="1"/);
+  assert.doesNotMatch(parte, /data-linha="4"/);
+  // Sem fatia, a grade é a tabela inteira — é o que os outros consumidores usam.
+  assert.equal(gradeDaTabelaFatiada({ celulas, atributos, listrada: true }),
+    gradeDaTabelaHTML({ linhas: celulas }, (s) => s, atributos, true));
+});
+
+test('a grade LaTeX separa o cabeçalho do resto (é ele que o \\tablehead repete)', () => {
+  const { cabecalho, dados, corpo } = gradeDaTabelaTeX({ linhas: [['A', 'B'], ['1', '2'], ['3', '4']] }, (s) => s);
+  assert.equal(cabecalho, '  A & B \\\\');
+  assert.equal(dados, '  1 & 2 \\\\\n  3 & 4 \\\\');
+  assert.equal(corpo, `${cabecalho}\n${dados}`, 'corpo continua sendo a tabela inteira, na ordem');
 });
 
 test('gera colunas de parágrafo no LaTeX e pontos de quebra para tokens longos', () => {
