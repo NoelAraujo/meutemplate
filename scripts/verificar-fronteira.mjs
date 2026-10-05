@@ -91,8 +91,8 @@ for (const arquivo of arquivos()) {
     // exceção foi deliberada — ao contrário de ignorar arquivos inteiros de
     // teste, que esconderia violações reais neles.
     if (linha.includes(ESCAPE_FRONTEIRA)) return;
-    if (/from\s+['"`]@meutemplate\/cloud-|from\s+['"`]@chimera\//.test(linha)) {
-      anotar(arquivo, numero, 'importa o lado privado (@meutemplate/cloud-*)');
+    if (/from\s+['"`]@meutemplate\/enterprise-|from\s+['"`]@chimera\//.test(linha)) {
+      anotar(arquivo, numero, 'importa o lado privado (@meutemplate/enterprise-*)');
     }
     for (const [, nome] of linha.matchAll(LITERAL_DE_CAPACIDADE)) {
       if (!CAPACIDADES.has(nome)) {

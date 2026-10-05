@@ -1,8 +1,8 @@
 <script>
   import { onMount, mount, unmount } from 'svelte';
   // Ponto de extensão da conta na barra. Em self-host é o stub vazio; o produto
-  // hospedado troca pelo cloud-ui sem tocar neste arquivo (vite.config.js).
-  import { ContaNaBarra } from '@app/cloud';
+  // hospedado troca pelo enterprise-ui sem tocar neste arquivo (vite.config.js).
+  import { ContaNaBarra } from '@app/enterprise';
   import ChamadaVoz from './ChamadaVoz.svelte';
   import { markupEditor, iniciarEditorCompleto } from '../motor/editorCompleto.ts';
   import { montarAbasEditor } from '../motor/inspetorEsquerdo.ts';

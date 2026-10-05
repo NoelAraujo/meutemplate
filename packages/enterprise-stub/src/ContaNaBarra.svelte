@@ -4,7 +4,7 @@
    *
    * No modo self-host este componente NÃO RENDERIZA NADA — e é assim que tem de
    * ser: sem contas, não há o que mostrar. O produto hospedado substitui este
-   * pacote pelo `cloud-ui` (repo privado) via `MEUTEMPLATE_CLOUD_UI`, sem tocar
+   * pacote pelo `enterprise-ui` (repo privado) via `MEUTEMPLATE_ENTERPRISE_UI`, sem tocar
    * no editor.
    *
    * Isto é o mesmo desenho do `placeholder.go` do Mattermost: um stub que

@@ -1,7 +1,7 @@
 # `contracts/` — a fronteira entre o aberto e o fechado
 
 Este diretório é a **única coisa compartilhada** entre o repositório público
-(`meutemplate`, este) e o repositório privado (`meutemplate-cloud`: contas,
+(`meutemplate`, este) e o repositório privado (`meutemplate-enterprise`: contas,
 cobrança, cotas e execução de servidor).
 
 Nada aqui tem lógica: são **nomes, esquemas e testes de contrato**. O repo

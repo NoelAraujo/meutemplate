@@ -4,7 +4,7 @@
   // Ponto de extensão da nuvem: entrar, conta e contratação. Em self-host é o
   // stub vazio — nenhuma tela de cadastro, nenhuma exigência de conta.
   // Ver docs/arquitetura/PLANO-OPEN-CORE.md §5.4.
-  import { ContaModais } from '@app/cloud';
+  import { ContaModais } from '@app/enterprise';
   import { docStore } from './stores/documentoStore.svelte.ts';
   import { projetoService } from './services/projetoService.ts';
   import { exportService } from './services/exportService.ts';

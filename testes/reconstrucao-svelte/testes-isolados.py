@@ -284,7 +284,7 @@ def rodar_bateria_testes():
         # quebrou o boot (docs/arquitetura/PLANO-OPEN-CORE.md §5.4).
         #
         # O fluxo de login/checkout saiu daqui: ele era simulado e agora vive no
-        # repo privado (meutemplate-cloud), que tem contas de verdade.
+        # repo privado (meutemplate-enterprise), que tem contas de verdade.
         # ------------------------------------------------------------------
         print("\n   [Cenário 8] Self-host não oferece conta nem plano...")
         try:

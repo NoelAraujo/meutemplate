@@ -38,10 +38,10 @@ migra) e contrato de deploy (que muda junto).
 | `AGENTS.md`, docs de arquitetura | `chimera-*` | `meutemplate-*` |
 | Serviços no Railway | `chimera-templates`, `chimera-sinalizador` | `meutemplate`, `meutemplate-sinalizador` |
 | Repositório público | `chimera-templates` | `meutemplate` |
-| Repositório privado | `chimera-cloud` | `meutemplate-cloud` |
+| Repositório privado | `chimera-cloud` | `meutemplate-enterprise` |
 | Pacote npm do frontend | `artbook-frontend` | `meutemplate-frontend` |
 | Escopo npm (novo) | — | `@meutemplate/motor`, `@meutemplate/capacidades`, … |
-| Imagens (quando houver) | — | `ghcr.io/<org>/meutemplate-selfhost`, `meutemplate-cloud`, `meutemplate-web-cloud` |
+| Imagens (quando houver) | — | `ghcr.io/<org>/meutemplate-selfhost`, `meutemplate-enterprise`, `meutemplate-web-cloud` |
 
 Nada aqui toca dado do usuário. É o grosso do "rebranding" e é barato.
 
@@ -175,8 +175,8 @@ Code faz com `vscode-*` — zero risco, porém namespace misto e eterno.
 
 As quatro propostas (`ARTBOOK_CLOUD_UI`, `ARTBOOK_CLOUD_URL`, `ARTBOOK_MODE`,
 `ARTBOOK_ADMIN_EMAILS`) ainda **não existem em código** — estão só nos planos.
-Elas devem nascer já com o prefixo definitivo (`MEUTEMPLATE_CLOUD_UI`,
-`MEUTEMPLATE_CLOUD_URL`, `MEUTEMPLATE_MODE`, `MEUTEMPLATE_ADMIN_EMAILS`).
+Elas devem nascer já com o prefixo definitivo (`MEUTEMPLATE_ENTERPRISE_UI`,
+`MEUTEMPLATE_ENTERPRISE_URL`, `MEUTEMPLATE_MODE`, `MEUTEMPLATE_ADMIN_EMAILS`).
 Definir o prefixo depois seria renomear contrato de deploy duas vezes, de graça.
 
 Para as quatro que já rodam, o rename tem de ser **atômico com o Railway**:
@@ -244,7 +244,7 @@ separados.
 2. **`FORMATO_NDJSON` + aceitar os dois** — um commit; adicionar o teste que
    abre um arquivo `artbook/ndjson/1` de fixture.
 3. **Prefixo de ambiente definitivo** (`MEUTEMPLATE_*`) **antes** de escrever
-   `MEUTEMPLATE_CLOUD_UI`/`MEUTEMPLATE_CLOUD_URL` no `vite.config.js`.
+   `MEUTEMPLATE_ENTERPRISE_UI`/`MEUTEMPLATE_ENTERPRISE_URL` no `vite.config.js`.
 4. **Rename das variáveis no Railway + fallback no código** — mesmo dia.
 5. **Shim do `localStorage`** — um commit, removido uma versão depois.
 6. **Serviços do Railway** — painel + `AGENTS.md` + `COLABORACAO-FLUXO-E-PENDENCIAS.md`

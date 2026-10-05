@@ -137,8 +137,11 @@ export function htmlFolhasIniciaisIta({
   };
 
   return {
+    // A marca do ITA foi REMOVIDA da capa: era `ita-logo.png`, material de
+    // terceiros, e a instituição não licencia a redistribuição da marca. O
+    // lugar e o tamanho dela continuam medidos no CSS (`.marca-ita`, em
+    // `tg-ita.css`) para quem quiser pôr a sua própria marca ali.
     capa: `<header>Instituto Tecnológico de Aeronáutica</header>
-      <img class="marca-ita" src="mockup-tcc/sections/ita-logo.png" alt="Marca do ITA">
       <div class="autores autores-capa">${autoresCapaHTML}</div>
       <h1>${titulo()}</h1><p class="tipo-trabalho">Trabalho de Graduação</p>
       <p class="ano-capa">${ano()}</p><footer>${cursoCapa()}</footer>`,

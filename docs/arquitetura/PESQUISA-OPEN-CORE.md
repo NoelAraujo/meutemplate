@@ -233,7 +233,7 @@ desligável (`SENTRY_BEACON = False`) e **suporte a air-gap**
 | **Cal.com** | `calcom/cal.com` **redireciona** para **`calcom/cal.diy`**, **MIT**. O README diz: *"open source community edition… intended for users who want to self-host… **strictly recommended for personal, non-production use**"*, e manda uso comercial para o Cal.com. Modelo: edição comunitária permissiva, explícita e **não-para-produção**; o dinheiro está na hospedagem/enterprise. |
 | **Plausible** | `plausible/analytics` é **AGPL-3.0** e a raiz **não tem `ee/`** (`config, lib, priv, test, tracker…`). `plausible/enterprise` retorna 404 — consistente com repo **privado** (não confirmado; 404 sem autenticação não distingue privado de inexistente). |
 | **Metabase** | `enterprise/` **no repo público**, com `LICENSE.txt`: *"subject to the Metabase Commercial License… and **conditional on having a fully-paid-up license**"* e *"Access to files… does not constitute permission to use this code"*. |
-| **Mattermost** | `server/enterprise/` no repo público sob **Mattermost Source Available License**: *"may only be used in production, if you… have agreed to, and are in compliance with, the Mattermost Terms of Service"*. O diretório contém `elasticsearch`, `message_export`, `metrics`… **e um `placeholder.go`** — o stub que permite ao build CE compilar sem o código EE. É o nosso `cloud-stub`, em produção, há anos. |
+| **Mattermost** | `server/enterprise/` no repo público sob **Mattermost Source Available License**: *"may only be used in production, if you… have agreed to, and are in compliance with, the Mattermost Terms of Service"*. O diretório contém `elasticsearch`, `message_export`, `metrics`… **e um `placeholder.go`** — o stub que permite ao build CE compilar sem o código EE. É o nosso `enterprise-stub`, em produção, há anos. |
 | **PostHog** | `ee/` no repo público sob **PostHog Enterprise license** (mesmo padrão "só em produção com ToS"). |
 | **n8n** | **Sustainable Use License** (fair-code). O `LICENSE.md` define a fronteira **por convenção de nome de arquivo**: *"Source code files that contain `.ee.` in their filename or `.ee` in their dirname are NOT licensed under the Sustainable Use License"*. E: *"Content of branches other than the main branch… are not licensed"*. |
 | **Odoo** | Núcleo **LGPL-3.0**; o enterprise é `odoo/enterprise`, repo separado (o `LICENSE` do core é explícito sobre LGPLv3 + bibliotecas de terceiros com outras licenças). |
@@ -296,7 +296,7 @@ que traz dívida de engenharia auto-declarada — e, no nosso caso, é
 | **CLA** | Overleaf exige CLA com formulário, sob AGPL + Server Pro fechado |
 | Capacidade, nunca nome de plano, no aberto | GitLab tem registry central, mas **com planos embutidos** — só é possível porque o `ee/` é do mesmo dono. O nosso controle é privado, então o aberto só pode ver nomes de capacidade |
 | `build-self-host` como *required check* | GitLab roda pipeline "as-if-FOSS" e usa `FOSS_ONLY` justamente para provar o build CE |
-| `cloud-stub` para os slots vazios | Mattermost tem `placeholder.go` no `server/enterprise/` pelo mesmo motivo |
+| `enterprise-stub` para os slots vazios | Mattermost tem `placeholder.go` no `server/enterprise/` pelo mesmo motivo |
 
 ### 7.3 Evitar
 

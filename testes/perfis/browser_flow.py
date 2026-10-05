@@ -1,6 +1,20 @@
 #!/usr/bin/env python3
 """Fluxo real isolado dos perfis; usa API offline e não abre nenhum projeto do usuário.
 
+⚠️ OBSOLETO — da era do frontend VANILLA, antes da casca Svelte. Não roda mais, e
+não é uma asserção errada: o SETUP está errado para a árvore atual.
+
+  - `ROOT` é a raiz do repositório e o teste abre `/index.html`, que não existe
+    lá (o `index.html` está em `frontend/`, e quem o serve é o Vite);
+  - ele importa `./src/state.js` e usa seletores do runtime vanilla
+    (`#estilo-documento`, `dataset.composicao`), que a casca Svelte não expõe.
+
+A cobertura equivalente hoje é `testes/reconstrucao-svelte/testes-isolados.py`,
+que é o que `npm test` roda (8 cenários, incluindo perfis Artbook ↔ TG ITA). Se
+alguém quiser reviver ESTE arquivo, o conserto não é de asserção: é servir
+`frontend/dist` (buildado) e trocar os `import('./src/...')` por leitura de
+estado pela superfície `window.__testeSvelte`.
+
 Rodar da pasta web: python3 testes/perfis/browser_flow.py
 """
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -55,7 +69,12 @@ try:
         page.set_default_timeout(10000)
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.goto(f'http://127.0.0.1:{server.server_port}/index.html')
-        page.locator('#status').wait_for()
+        # `#status` é elemento SÓ para leitor de tela (`.barra #status` em ui.css
+        # usa `clip-path: inset(50%)` e 1×1px), então esperar que ele fique
+        # VISÍVEL nunca resolve — foi por isso que este teste ficou vermelho
+        # desde que o CSS mudou. A espera útil é o editor ter MONTADO, que é o
+        # que o `EditorCompleto.svelte` marca no <html> ao subir.
+        page.wait_for_function("document.documentElement.dataset.editorSvelte === 'sim'")
         page.wait_for_function("document.documentElement.dataset.composicao === 'duas-colunas'")
         assert page.locator('#estilo-documento').input_value() == 'artbook'
         assert page.locator('.paleta-pretextuais').count() == 0
@@ -79,7 +98,10 @@ try:
         page.locator('.painel-tab[data-tab="inserir"]').click()
         page.locator('.paleta-pretextuais').click()
         page.locator('.papel-pretextual-capa').wait_for()
-        assert page.locator('.papel-pretextual-capa .marca-ita').evaluate('(el) => el.complete && el.naturalWidth > 0')
+        # A marca do ITA saiu da capa (era material de terceiros). O teste passou
+        # a garantir o CONTRÁRIO do que garantia: que ninguém reintroduza uma
+        # marca institucional de terceiros na folha.
+        assert page.locator('.papel-pretextual-capa .marca-ita').count() == 0
         assert page.locator('.papel-pretextual').count() == 11
         assert page.locator('.papel-pretextual-lista-figuras').count() == 0
         assert page.locator('.papel-pretextual-lista-tabelas').count() == 0

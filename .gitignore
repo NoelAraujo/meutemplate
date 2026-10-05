@@ -38,7 +38,7 @@ output/
 
 # Material que NÃO pertence ao repositório público: catálogo de preços e desenho
 # de contas/sessões. Fica no disco — o destino é o repo privado
-# `meutemplate-cloud` — e FORA DO HISTÓRICO, porque `git rm` depois não resolve:
+# `meutemplate-enterprise` — e FORA DO HISTÓRICO, porque `git rm` depois não resolve:
 # o histórico é publicado junto. Só o README é versionado, para explicar a regra
 # e sustentar o portão `verificar-fronteira.mjs --publicacao`.
 #

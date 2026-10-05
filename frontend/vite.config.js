@@ -13,16 +13,16 @@ const raizWeb = fileURLToPath(new URL('..', import.meta.url));
 
 // ⭐ A fronteira aberto × nuvem, em uma linha (PLANO-OPEN-CORE.md §5.4).
 //
-// `@app/cloud` é o único ponto do editor que sabe da existência de um lado
+// `@app/enterprise` é o único ponto do editor que sabe da existência de um lado
 // fechado: os pontos de extensão da conta (a barra e os modais). Sem a variável
 // de ambiente, o alias aponta para o stub VAZIO do repo público e o build é o
-// self-host completo. O produto hospedado aponta `MEUTEMPLATE_CLOUD_UI` para o
-// `cloud-ui` do repo privado — e o editor não é tocado.
+// self-host completo. O produto hospedado aponta `MEUTEMPLATE_ENTERPRISE_UI` para o
+// `enterprise-ui` do repo privado — e o editor não é tocado.
 //
 // É um CAMINHO, não uma dependência: o `package.json` daqui não referencia o
 // repo privado, e o lint `fronteira` continua passando.
-const nuvem = process.env.MEUTEMPLATE_CLOUD_UI
-  || fileURLToPath(new URL('../packages/cloud-stub/src', import.meta.url));
+const nuvem = process.env.MEUTEMPLATE_ENTERPRISE_UI
+  || fileURLToPath(new URL('../packages/enterprise-stub/src', import.meta.url));
 
 const proxyApi = {
   '/imagens': { target: backend, changeOrigin: true },
@@ -78,7 +78,7 @@ function recarregarEditorHibrido() {
 export default defineConfig({
   plugins: [recarregarEditorHibrido(), svelte()],
   resolve: {
-    alias: { '@app/cloud': nuvem },
+    alias: { '@app/enterprise': nuvem },
   },
   server: {
     port: 5200,

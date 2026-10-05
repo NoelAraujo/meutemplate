@@ -6,7 +6,7 @@ Mattermost, Cal.com, Plausible, n8n, Odoo) está em
 [`PESQUISA-OPEN-CORE.md`](PESQUISA-OPEN-CORE.md), com a comparação dos quatro
 modelos e o que adotar/evitar.
 **Nome:** o produto passa a operar em **meutemplate.com.br**; `meutemplate` e
-`meutemplate-cloud` neste documento são os nomes propostos para os dois repos.
+`meutemplate-enterprise` neste documento são os nomes propostos para os dois repos.
 O que pode e o que **não pode** ser renomeado está em
 [`RENOMEACAO-MEUTEMPLATE.md`](RENOMEACAO-MEUTEMPLATE.md) — em especial
 `\documentclass{artbook}`, o cabeçalho do `projeto.ndjson` e o `id` do perfil,
@@ -73,7 +73,7 @@ ligação por artefato publicado fica para quando houver o que publicar (§9.2).
 
 - `meutemplate` — **público**, AGPL-3.0-or-later. O editor e o servidor
   local.
-- `meutemplate-cloud` — **privado**, proprietário. Contas, cobrança, cotas,
+- `meutemplate-enterprise` — **privado**, proprietário. Contas, cobrança, cotas,
   armazenamento em nuvem, execução pesada e console de administração.
 
 O repo privado **consome** o público, nunca por submódulo e nunca por cópia de
@@ -97,7 +97,7 @@ publicação).
 | Servidor local: projetos em disco, imagens, `/api/config`, `/api/exportar` | `backend/serve.py`, `backend/projeto_ndjson.py` | é a entrega principal gratuita |
 | Aplicativo web (shell Vite + Svelte) | `frontend/` | idem |
 | **Contrato** entre aberto e fechado | a criar (`contracts/`) | precisa ser auditável por quem self-hospeda |
-| **Ponto de extensão vazio** (`cloud-stub`) | a criar | permite o slot sem código fechado |
+| **Ponto de extensão vazio** (`enterprise-stub`) | a criar | permite o slot sem código fechado |
 
 ### 3.2 Fechado (repo privado)
 
@@ -157,14 +157,14 @@ meutemplate/                     # PÚBLICO — AGPL-3.0-or-later
 │   ├── figuras/                       # ponte MathLive/Plotly/campo vetorial
 │   ├── colaboracao/                   # Yjs/CRDT + cliente do sinalizador
 │   ├── capacidades/                   # ⭐ TIPOS + provedores (aberto, genérico)
-│   ├── cloud-stub/                    # ⭐ implementação VAZIA dos slots
+│   ├── enterprise-stub/                    # ⭐ implementação VAZIA dos slots
 │   ├── editor/                        # edição na folha (DOM)
 │   ├── bancada/                       # shell Svelte: barra, paleta, inspetor, folha
 │   └── ui-kit/                        # tokens de tema
 ├── apps/
 │   ├── web/                           # app Vite+Svelte (hoje frontend/svelte)
-│   │   └── vite.config.js             # resolve '@app/cloud' → cloud-stub
-│   │                                  # (ou o irmão, via MEUTEMPLATE_CLOUD_UI)
+│   │   └── vite.config.js             # resolve '@app/enterprise' → enterprise-stub
+│   │                                  # (ou o irmão, via MEUTEMPLATE_ENTERPRISE_UI)
 │   └── server-local/                  # hoje backend/ (serve.py + projeto_ndjson)
 │       ├── roteador.py
 │       ├── autorizacao.py             # Autorizador local + remoto (porta)
@@ -178,10 +178,10 @@ meutemplate/                     # PÚBLICO — AGPL-3.0-or-later
 └── vendor/                            # de terceiros, intacto
 ```
 
-### 4.2 Repo privado `meutemplate-cloud/`
+### 4.2 Repo privado `meutemplate-enterprise/`
 
 ```
-meutemplate-cloud/                         # PRIVADO — proprietário
+meutemplate-enterprise/                         # PRIVADO — proprietário
 ├── control/                           # API do plano de controle (FastAPI)
 │   ├── identidade/                    # users, sessions, senha, reset, 2FA
 │   ├── organizacoes/                  # orgs, membros, convites, papéis
@@ -195,7 +195,7 @@ meutemplate-cloud/                         # PRIVADO — proprietário
 │   ├── ia/                            # slides, resumo, transcrição
 │   ├── dados/                         # LTTB, Likert
 │   └── originalidade/
-├── cloud-ui/                          # ⭐ implementa os slots: conta, upgrade, admin
+├── enterprise-ui/                          # ⭐ implementa os slots: conta, upgrade, admin
 ├── console/                           # Svelte: faturamento + administração
 ├── deploy/                            # compose, IaC, Railway, runbooks
 ├── e2e/                               # sobe o app aberto + a nuvem e testa o fluxo
@@ -284,7 +284,7 @@ O app aberto renderiza pontos de extensão que, no self-host, são vazios:
 
 ```svelte
 <!-- App.svelte — imports apontam para o stub -->
-import { ContaSlot, UpgradeSlot, AdminSlot } from '@app/cloud';
+import { ContaSlot, UpgradeSlot, AdminSlot } from '@app/enterprise';
 <ContaSlot />        <!-- self-host: renderiza nada -->
 <UpgradeSlot />      <!-- self-host: renderiza nada -->
 ```
@@ -295,15 +295,15 @@ import { ContaSlot, UpgradeSlot, AdminSlot } from '@app/cloud';
 // apps/web/vite.config.js
 resolve: {
   alias: {
-    '@app/cloud': process.env.MEUTEMPLATE_CLOUD_UI
-      ? process.env.MEUTEMPLATE_CLOUD_UI          // repo privado: @meutemplate/cloud-ui
-      : '@meutemplate/cloud-stub'                 // repo público: no-op
+    '@app/enterprise': process.env.MEUTEMPLATE_ENTERPRISE_UI
+      ? process.env.MEUTEMPLATE_ENTERPRISE_UI          // repo privado: @meutemplate/enterprise-ui
+      : '@meutemplate/enterprise-stub'                 // repo público: no-op
   }
 }
 ```
 
-O repo privado builda **o mesmo shell** apontando o alias para o `cloud-ui`.
-Um shell, dois produtos. O repo público nunca vê o `cloud-ui`.
+O repo privado builda **o mesmo shell** apontando o alias para o `enterprise-ui`.
+Um shell, dois produtos. O repo público nunca vê o `enterprise-ui`.
 
 ### 5.5 Proxy burro para a execução premium
 
@@ -311,10 +311,10 @@ O navegador precisa de mesma origem (cookie `HttpOnly`). O repo aberto traz um
 **encaminhador sem conhecimento de negócio**:
 
 ```
-/api/cloud/v1/*  →  MEUTEMPLATE_CLOUD_URL  (allowlist de prefixos, sem lógica)
+/api/cloud/v1/*  →  MEUTEMPLATE_ENTERPRISE_URL  (allowlist de prefixos, sem lógica)
 ```
 
-Sem `MEUTEMPLATE_CLOUD_URL`: responde `503 cloud_nao_configurado` e a UI mostra o
+Sem `MEUTEMPLATE_ENTERPRISE_URL`: responde `503 cloud_nao_configurado` e a UI mostra o
 slot genérico. O proxy não sabe o que é um plano, não guarda preço, não assina
 token — só repassa e preserva o IP para a cota.
 
@@ -398,8 +398,8 @@ terá morrido. Cinco verificações, todas no CI do repo público:
 
 | Verificação | Reprova quando |
 |---|---|
-| `build-self-host` | `npm run build` + toda a suíte falha com `MEUTEMPLATE_CLOUD_URL` vazio e o `cloud-stub` no lugar |
-| `fronteira` (lint) | algum arquivo importa `@meutemplate/cloud-*`, ou referencia capacidade fora de `capabilities.json` |
+| `build-self-host` | `npm run build` + toda a suíte falha com `MEUTEMPLATE_ENTERPRISE_URL` vazio e o `enterprise-stub` no lugar |
+| `fronteira` (lint) | algum arquivo importa `@meutemplate/enterprise-*`, ou referencia capacidade fora de `capabilities.json` |
 | `sem-cobranca` (lint, **em código**) | aparecem `R$`, `Stripe`, `Pix`, `checkout`, `assinatura`, `preço` ou nome de plano em arquivo de **código** (`js/ts/mts/mjs/py/svelte/css/html`) |
 | `sem-segredo` | qualquer chave, token ou `.env` real no diff |
 | `sem-pii` | migração/esquema com tabela de usuário, sessão ou pagamento |
@@ -469,7 +469,7 @@ A alternativa de ter `packages/*` puros em **MIT** e só `apps/*` em AGPL ficou
 ### 7.2 CLA (não é detalhe burocrático)
 
 Contribuição externa sem CLA **destrói a opção de relicenciar** e de manter o
-`meutemplate-cloud` fechado sobre código de terceiros. Adote antes da primeira
+`meutemplate-enterprise` fechado sobre código de terceiros. Adote antes da primeira
 contribuição de fora:
 
 - **CLA** (licença de contribuição irrevogável a seu favor), não só DCO; ou
@@ -522,7 +522,7 @@ especificação; muda o endereço.
 Idem `docs/privado/PLANO-MONETIZACAO.md`: o `servidor/pago/*` inteiro (cotas, licença,
 checkout, webhooks) e os workers (TeX Live, GPU, SFU/TURN) são do repo privado.
 Também vale para `src/licenca.mjs` e `src/ui/licenca-barra.mjs`: viram
-`cloud-ui` no repo privado.
+`enterprise-ui` no repo privado.
 
 Ou seja: os dois documentos devem **sair** do repo público (levando junto o
 catálogo de preços) e o repo público fica com um `ABERTO-VS-NUVEM.md` sem
@@ -554,7 +554,7 @@ puro. O acoplamento é por **caminho no disco**, com os dois repos lado a lado:
 ```
 ~/dev/
 ├── meutemplate/          # público
-└── meutemplate-cloud/    # privado
+└── meutemplate-enterprise/    # privado
 ```
 
 Duas variáveis, dois processos, HMR nos dois lados:
@@ -564,17 +564,17 @@ Duas variáveis, dois processos, HMR nos dois lados:
 uvicorn control.app:app --port 8081 --reload
 
 # terminal 2 — repo público, com a UI fechada montada de fora
-MEUTEMPLATE_CLOUD_UI=../meutemplate-cloud/cloud-ui/src \
-MEUTEMPLATE_CLOUD_URL=http://127.0.0.1:8081 \
+MEUTEMPLATE_ENTERPRISE_UI=../meutemplate-enterprise/enterprise-ui/src \
+MEUTEMPLATE_ENTERPRISE_URL=http://127.0.0.1:8081 \
 npm run dev
 ```
 
-O `resolve.alias` de `@app/cloud` aponta para o diretório irmão e o Vite serve
+O `resolve.alias` de `@app/enterprise` aponta para o diretório irmão e o Vite serve
 os **dois** com HMR — não existe passo de build do lado fechado. O
 `server.fs.allow` do `vite.config.js` já existe hoje (`fs: { allow: [raizWeb] }`)
 e só precisa incluir o caminho do irmão.
 
-Por que isto **não** fere a fronteira: `MEUTEMPLATE_CLOUD_UI` é um **caminho**, não
+Por que isto **não** fere a fronteira: `MEUTEMPLATE_ENTERPRISE_UI` é um **caminho**, não
 uma dependência. O `package.json` público continua sem nenhuma referência ao
 repo privado e o lint `fronteira` (§6) continua passando. Com a variável vazia,
 o build é o self-host completo — e é assim que o CI público roda.
@@ -604,11 +604,11 @@ a ligação vira artefato:
 | npm `@meutemplate/motor`, `@meutemplate/exportar`, `@meutemplate/capacidades`, `@meutemplate/contracts` | npm público | quem embute o motor; e o repo privado **fixa a versão** |
 | `meutemplate-<versão>.tar.gz` | Releases | universidade/laboratório sem Docker |
 
-Do lado privado, as imagens `meutemplate-cloud` (control + workers) e
-`meutemplate-web-cloud` (shell aberto + `cloud-ui`) são construídas no CI, com os
+Do lado privado, as imagens `meutemplate-enterprise` (control + workers) e
+`meutemplate-web-cloud` (shell aberto + `enterprise-ui`) são construídas no CI, com os
 dois repos lado a lado; o `deploy/docker-compose.yml` junta as quatro.
 
-`MEUTEMPLATE_CLOUD_UI` e `MEUTEMPLATE_CLOUD_URL` são as **duas únicas** variáveis que
+`MEUTEMPLATE_ENTERPRISE_UI` e `MEUTEMPLATE_ENTERPRISE_URL` são as **duas únicas** variáveis que
 ligam o mundo aberto ao fechado — e são o inventário da fronteira.
 
 **Sequência recomendada:** na Fase 1 publicar só o **repositório** (código +
@@ -641,8 +641,8 @@ logo em seguida.
    `_academico`, quando a migração estabilizar — sem recurso novo, só mudança de
    lugar.
 5. ✅ `packages/capacidades` (vocabulário + provedores, 8 testes contra o
-   contrato de verdade) e `packages/cloud-stub` (os dois pontos de extensão
-   vazios), ligados pelo alias `@app/cloud` no `vite.config.js`.
+   contrato de verdade) e `packages/enterprise-stub` (os dois pontos de extensão
+   vazios), ligados pelo alias `@app/enterprise` no `vite.config.js`.
    **A prova de que a costura funciona:** o build self-host compila os `.svelte`
    do stub, que moram *fora* da raiz do Vite (`packages/`), sem nenhuma
    configuração extra além do alias.
@@ -681,11 +681,24 @@ logo em seguida.
 
    | O que | Onde | Situação |
    |---|---|---|
-   | classe LaTeX de referência | `referencia/artbook.cls` | **necessária** ao `check-latex.py`; confirmar autoria/licença |
-   | logo do ITA (**servida**) | `frontend/public/mockup-tcc/sections/ita-logo.png` | é entregue a todo usuário: vai para o `dist/`. Substituir por marca própria, remover ou obter permissão |
-   | logo do ITA (cópia morta) | `frontend/mockup-tcc/sections/ita-logo.png` | **nada referencia**: candidata a sair junto |
+   | classe LaTeX de referência | `referencia/artbook.cls` | **único item que resta**; **necessária** ao `check-latex.py`; confirmar autoria/licença |
 
-   `node scripts/verificar-fronteira.mjs --publicacao` lista os 3.
+   `node scripts/verificar-fronteira.mjs --publicacao` lista 1.
+
+   **Resolvido por decisão do autor:** `mockup-tcc/` e `legado/` saíram do
+   repositório (o material foi para `testes/`, que é local e não versionado), e
+   depois saíram também a `testes/TemplateTCC_Unip_Noel.zip` e as **duas** cópias
+   da logo do ITA. A do `frontend/public/` era a mais séria — ia para o `dist/` e
+   era entregue a todo usuário.
+
+   **O que a marca da capa exigiu:** removê-la não é apagar arquivo e pronto. O
+   `<img class="marca-ita">` da capa do TG ITA ficaria **quebrado**, e o
+   `testes/perfis/browser_flow.py` **afirmava que a marca carregava**
+   (`el.complete && el.naturalWidth > 0`). Então: o `<img>` saiu de
+   `pretextuais-ita-folhas.mts`, a regra CSS `.marca-ita` ficou **comentada e sem
+   uso** (guarda a posição e o tamanho medidos, para a marca própria do produto
+   entrar no mesmo lugar), e o teste passou a garantir o **contrário**: que
+   ninguém reintroduza marca institucional de terceiros na folha.
 
    **O que a remoção de `mockup-tcc/` custou:** os números de fidelidade do TG
    ITA (vãos de título, entrelinha, geometria da Folha de Registro) foram
@@ -699,11 +712,13 @@ logo em seguida.
    > quando a varredura de disco só via `mockup-tcc/`. A pergunta certa é sempre
    > "o que seria publicado".
    >
-   > **Conferido depois da remoção:** a marca do ITA na capa continua carregando,
-   > porque o `<img src="mockup-tcc/sections/ita-logo.png">`
-   > (`pretextuais-ita-folhas.mts:141`) é resolvido pelo diretório público do
-   > Vite (`frontend/public/`), e não pela pasta removida. As 8 telas do E2E
-   > seguem passando.
+   > **Um `.zip` contornava o gate.** A varredura olhava só a extensão final e
+   > por isso não viu `testes/TemplateTCC_Unip_Noel.zip`, versionado com o
+   > wallpaper e o fluxograma institucionais dentro. Arquivos compactados
+   > (`.zip`, `.tar.gz`, `.tgz`, `.7z`, `.rar`) entraram na lista.
+   >
+   > **Conferido depois de cada remoção:** o build passa e os 8 cenários do E2E
+   > seguem verdes.
 10. ✅ **Prefixo de ambiente `MEUTEMPLATE_*`** com queda para `ARTBOOK_*`
     (`ambiente()` em `backend/serve.py`), testado nos quatro casos (só novo, só
     antigo, nenhum, ambos). Atualizados `AGENTS.md` e `DEPLOY-RAILWAY.md`.
@@ -714,19 +729,19 @@ logo em seguida.
     projetos no servidor. Ninguém importa o literal agora: todos importam a
     lista de `projeto.mts`, e um teste novo **cruza as duas linguagens** para que
     a divergência não possa mais ser silenciosa.
-12. ⏳ Acoplamento de protótipo (§9.1): `MEUTEMPLATE_CLOUD_UI` / `MEUTEMPLATE_CLOUD_URL`
+12. ⏳ Acoplamento de protótipo (§9.1): `MEUTEMPLATE_ENTERPRISE_UI` / `MEUTEMPLATE_ENTERPRISE_URL`
     no Vite + os `file:` no repo privado. Sem imagem Docker.
 
 *Critério de aceite:* `./scripts/abrir.sh` funciona, o editor está completo,
 não existe uma linha de cobrança no repo, e o repo privado consegue montar a
-`cloud-ui` de fora com HMR nos dois lados.
+`enterprise-ui` de fora com HMR nos dois lados.
 
 ### Fase 1 — Contrato e primeira publicação (1–2 semanas)
 
 1. `contracts/control-plane.v1.yaml`, `capabilities.json`, `entitlements.v1`.
 2. `Autorizador` (porta) + `AutorizadorLocal`; `/api/config` publica as
    capacidades ativas.
-3. `cloud-stub` de verdade (degrada com elegância) + testes de contrato.
+3. `enterprise-stub` de verdade (degrada com elegância) + testes de contrato.
 4. Documento público `ABERTO-VS-NUVEM.md` (a divisão, sem números) e README
    reescrito com os caminhos atuais.
 5. **O repositório passa a ser público**: tag `v0.1.0`. Sem imagem Docker —
@@ -744,7 +759,7 @@ aponta para o irmão e preenche os slots sem tocar no aberto.
 3. `control/cobranca`: planos, Stripe Checkout, Pix, webhooks, faturas.
 4. `control/licencas`: emissão do entitlement Ed25519 + rotação de chave.
 5. `control/cotas`: medição e limite por capacidade.
-6. `cloud-ui`: os slots preenchidos + console de administração.
+6. `enterprise-ui`: os slots preenchidos + console de administração.
 
 *Critério de aceite:* comprar libera a capacidade, cancelar revoga em ≤ 15 min
 (TTL do token), e o repo público não mudou uma linha.
@@ -802,7 +817,7 @@ backup e restauração, 2FA, runbooks, e `TRADEMARK`/CLA em vigor.
    servidor, atualização de norma ou chancela institucional (§5.7).
 3. Onde mora o repo privado (mesma org do público? outro provedor?).
 4. Domínio do produto hospedado e do sítio de self-host.
-5. Se a `cloud-ui` é buildada no CI privado desde já ou só quando existir o
+5. Se a `enterprise-ui` é buildada no CI privado desde já ou só quando existir o
    console de administração.
 6. Cobrança: Stripe internacional + um gateway brasileiro para Pix, ou um
    gateway só que faça os dois (Asaas / Mercado Pago)?
