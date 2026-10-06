@@ -35,19 +35,40 @@ function ajustarAltura(folhas: HTMLElement[]): void {
   raiz.style.setProperty('--altura-revista', `${alturaRevista}mm`);
 }
 
+/**
+ * A ÂNCORA da pilha: a PRIMEIRA folha pré-textual do documento.
+ *
+ * Não é a capa e não pode ser: a Tese ITA não tem capa (as pré-textuais dela
+ * começam na folha de rosto), e exigir uma capa deixava o recurso indisponível
+ * justamente lá. A capa é a âncora quando existe; quando não existe, é a
+ * primeira pré-textual que fica visível com as outras recolhidas atrás dela.
+ */
+export function ancoraDaPilha(classesPorFolha: readonly (readonly string[])[]): number {
+  return classesPorFolha.findIndex((classes) => classes.includes('papel-pretextual'));
+}
+
+/**
+ * Há o que empilhar? Precisa de uma âncora E de pelo menos uma folha
+ * pré-textual (ou em branco de paridade) depois dela — é o que o autor vê.
+ */
+export function temPilha(classesPorFolha: readonly (readonly string[])[]): boolean {
+  const ancora = ancoraDaPilha(classesPorFolha);
+  if (ancora < 0) return false;
+  return classesPorFolha.some((classes, indice) => indice > ancora
+    && (classes.includes('papel-pretextual') || classes.includes('papel-em-branco-unip')));
+}
+
 export function atualizarEmpilhamentoPretextuais(): void {
   if (!paginas || !botao) return;
   const folhas = [...paginas.querySelectorAll<HTMLElement>(':scope > .papel')];
-  const capa = folhas.findIndex((folha) => folha.classList.contains('papel-pretextual-capa'));
+  const classesPorFolha = folhas.map((folha) => [...folha.classList]);
+  // A âncora é a PRIMEIRA pré-textual (capa quando há, folha de rosto quando
+  // não há — o caso da Tese ITA). A disponibilidade não é uma lista de perfis:
+  // é o que o autor vê.
+  const capa = ancoraDaPilha(classesPorFolha);
   const perfil = raiz.dataset.perfilDocumento;
   const primeiraAbertura = folhas.findIndex((folha) => folha.querySelector('.capitulo'));
-  // A disponibilidade NÃO é uma lista de perfis: é o que o autor vê. Se o
-  // documento TEM páginas pré-textuais depois da capa, elas podem ser
-  // empilhadas — vale para os seis perfis acadêmicos (a lista fixa ficava
-  // sempre para trás quando um perfil novo entrava).
-  const disponivel = capa >= 0 && folhas.some((folha, indice) => indice > capa
-    && (folha.classList.contains('papel-pretextual')
-      || folha.classList.contains('papel-em-branco-unip')));
+  const disponivel = temPilha(classesPorFolha);
 
   botao.hidden = !disponivel;
   const recolher = ativo && disponivel;
@@ -102,7 +123,7 @@ export function atualizarEmpilhamentoPretextuais(): void {
   if (valor) valor.textContent = recolher ? 'Ligado' : 'Desligado';
   botao.title = recolher
     ? 'Mostrar novamente todas as páginas pré-textuais'
-    : 'Mantém a capa e a abertura do primeiro capítulo em foco';
+    : 'Recolhe as páginas pré-textuais e deixa a abertura do primeiro capítulo em foco';
   ajustarAltura(folhas);
 }
 
