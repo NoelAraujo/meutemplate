@@ -58,6 +58,23 @@ export function temPilha(classesPorFolha: readonly (readonly string[])[]): boole
     && (classes.includes('papel-pretextual') || classes.includes('papel-em-branco-unip')));
 }
 
+/**
+ * Onde a pilha TERMINA: na abertura do primeiro capítulo — ou no fim do
+ * documento, quando ele só tem pré-textuais.
+ *
+ * Este é o desenho do TG ITA, e vale para TODOS os perfis: parar na última
+ * folha pré-textual (o que os outros faziam) deixava a pilha quebrada quando
+ * havia uma folha em branco ou qualquer outra folha no meio do caminho, com o
+ * leque desenhado atrás de uma folha solta.
+ */
+export function fimDaPilha(
+  classesPorFolha: readonly (readonly string[])[], primeiraAbertura: number,
+): number {
+  const ancora = ancoraDaPilha(classesPorFolha);
+  if (ancora < 0) return 0;
+  return primeiraAbertura > ancora ? primeiraAbertura : classesPorFolha.length;
+}
+
 export function atualizarEmpilhamentoPretextuais(): void {
   if (!paginas || !botao) return;
   const folhas = [...paginas.querySelectorAll<HTMLElement>(':scope > .papel')];
@@ -66,7 +83,6 @@ export function atualizarEmpilhamentoPretextuais(): void {
   // não há — o caso da Tese ITA). A disponibilidade não é uma lista de perfis:
   // é o que o autor vê.
   const capa = ancoraDaPilha(classesPorFolha);
-  const perfil = raiz.dataset.perfilDocumento;
   const primeiraAbertura = folhas.findIndex((folha) => folha.querySelector('.capitulo'));
   const disponivel = temPilha(classesPorFolha);
 
@@ -83,19 +99,8 @@ export function atualizarEmpilhamentoPretextuais(): void {
   }
 
   if (recolher) {
-    let fim: number;
-    if (perfil === 'tg-ita') {
-      fim = primeiraAbertura > capa ? primeiraAbertura : folhas.length;
-    } else {
-      // No UNIP, páginas em branco de paridade também pertencem à sequência
-      // pré-textual; pare na primeira folha do conteúdo editável.
-      fim = capa + 1;
-      while (fim < folhas.length && (
-        folhas[fim].classList.contains('papel-pretextual')
-        || folhas[fim].classList.contains('papel-em-branco-unip')
-      )) fim += 1;
-    }
-    const ocultas = folhas.slice(capa + 1, fim);
+    // Um desenho só para todos: o do TG ITA (ver `fimDaPilha`).
+    const ocultas = folhas.slice(capa + 1, fimDaPilha(classesPorFolha, primeiraAbertura));
     for (const folha of ocultas) {
       folha.classList.add('pretextual-empilhada-oculta');
       folha.setAttribute('aria-hidden', 'true');

@@ -9,7 +9,7 @@ import { instalarDomFalso } from '../test-dom.mts';
 
 // O DOM falso vem ANTES: o módulo observa o DOM na importação.
 instalarDomFalso({});
-const { empilhadoPorPadrao, ancoraDaPilha, temPilha, atualizarEmpilhamentoPretextuais } =
+const { empilhadoPorPadrao, ancoraDaPilha, temPilha, fimDaPilha, atualizarEmpilhamentoPretextuais } =
   await import('./empilhar-pretextuais.mts');
 
 test('o empilhamento nasce LIGADO; só o "nao" gravado desliga', () => {
@@ -48,4 +48,21 @@ test('tem o que empilhar quando há pré-textuais depois da âncora', () => {
   assert.equal(temPilha([CONTEUDO, CONTEUDO]), false, 'Artbook não tem pré-textual');
   // A branca de paridade também pertence à sequência pré-textual (UNIP e USP).
   assert.equal(temPilha([CAPA, EM_BRANCO, CONTEUDO]), true);
+});
+
+test('a pilha vai da âncora até a abertura do capítulo — o desenho do TG ITA, em todos', () => {
+  // TG ITA: capa + pré-textuais, o capítulo abre na folha 7.
+  const tg = [CAPA, ROSTO, SUMARIO, SUMARIO, SUMARIO, SUMARIO, CONTEUDO, CONTEUDO];
+  assert.equal(fimDaPilha(tg, 6), 6, 'recolhe da 2.ª até a 6.ª');
+  // TESE ITA: sem capa, a âncora é a folha de rosto e o capítulo abre na 4.ª.
+  const tese = [ROSTO, SUMARIO, SUMARIO, CONTEUDO];
+  assert.equal(fimDaPilha(tese, 3), 3, 'o MESMO desenho, com a âncora na rosto');
+  // Uma folha que NÃO é pré-textual no meio não quebra a pilha: o fim é a
+  // abertura do capítulo, e não a última pré-textual (era o defeito dos outros
+  // perfis, que deixavam o leque atrás de uma folha solta).
+  const comBranco = [ROSTO, EM_BRANCO, SUMARIO, CONTEUDO];
+  assert.equal(fimDaPilha(comBranco, 3), 3);
+  // Documento só com pré-textuais: recolhe tudo o que vem depois da âncora.
+  assert.equal(fimDaPilha(tese, -1), tese.length, 'sem capítulo, até o fim');
+  assert.equal(fimDaPilha([CONTEUDO], 0), 0, 'sem pré-textual não há pilha');
 });

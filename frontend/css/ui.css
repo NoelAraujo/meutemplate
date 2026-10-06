@@ -972,7 +972,7 @@ li.nivel.fixado > .chev { color: var(--ui-acento); }
   :root[data-pretextuais-empilhados] .paginas > .papel.pretextual-empilhada-oculta {
     display: none !important;
   }
-  :root[data-pretextuais-empilhados] .papel-pretextual-capa[data-pilha-quantidade] {
+  :root[data-pretextuais-empilhados] .papel[data-pilha-quantidade] {
     overflow: visible;
     isolation: isolate;
     box-shadow: none;
@@ -994,16 +994,16 @@ li.nivel.fixado > .chev { color: var(--ui-acento); }
     transform: rotate(var(--leque-angulo));
     box-shadow: 0 2px 5px #00000018, 0 6px 14px #00000012;
   }
-  :root[data-pretextuais-empilhados] .papel-pretextual-capa[data-pilha-quantidade] > .pagina-pretextual {
+  :root[data-pretextuais-empilhados] .papel[data-pilha-quantidade] > .pagina-pretextual {
     z-index: 1;
     background: #fff;
     overflow: hidden;
     box-shadow: var(--ui-sombra-papel);
   }
-  :root[data-pretextuais-empilhados] .papel-pretextual-capa[data-pilha-quantidade] > .folio {
+  :root[data-pretextuais-empilhados] .papel[data-pilha-quantidade] > .folio {
     z-index: 2;
   }
-  :root[data-pretextuais-empilhados] .papel-pretextual-capa[data-pilha-quantidade]::after {
+  :root[data-pretextuais-empilhados] .papel[data-pilha-quantidade]::after {
     content: attr(data-pilha-rotulo);
     position: absolute;
     right: 6mm;
