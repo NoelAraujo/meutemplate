@@ -1,0 +1,54 @@
+# Logos das instituições
+
+Arquivos usados nos cartões do seletor de template (`src/ui/templates-modal.mts`,
+via `identidade.logo` no catálogo de `src/perfis/documento.mts`).
+
+São os logos **oficiais** de cada instituição, baixados da fonte indicada abaixo —
+não são desenhos feitos aqui. O grupo **Editorial** (Artbook) não é instituição e
+por isso não tem arquivo: usa um desenho de reserva declarado no catálogo.
+
+| Arquivo | Instituição | Origem | Licença |
+| --- | --- | --- | --- |
+| `ita.svg` | Instituto Tecnológico de Aeronáutica | [Escudo de Instituto Tecnológico de Aeronáutica.svg](https://commons.wikimedia.org/wiki/File:Escudo_de_Instituto_Tecnol%C3%B3gico_de_Aeron%C3%A1utica.svg), no Wikimedia Commons (fonte: heráldica da FAB) | CC BY-SA 4.0 |
+| `unip.svg` | Universidade Paulista | `https://www.unip.br/assets/img/logo/logo-unip.svg` (logo oficial do site) | marca da instituição |
+| `unifesp.png` | Universidade Federal de São Paulo | [Logo Unifesp quadrado.png](https://commons.wikimedia.org/wiki/File:Logo_Unifesp_quadrado.png), no Wikimedia Commons (crédito: UNIFESP) | CC BY-SA 4.0 |
+
+## Ao trocar ou acrescentar um logo
+
+- O arquivo é referenciado por caminho relativo à raiz do frontend, sempre dentro
+  de `imagens/` — o catálogo valida o caminho (sem `..`, sem URL externa) e cai no
+  desenho de reserva se ele não servir.
+- Prefira **SVG** (nítido em qualquer zoom). O cartão desenha o logo dentro de uma
+  moldura de altura fixa, com `object-fit: contain`, então proporções bem
+  diferentes convivem — o do UNIP é horizontal, o do ITA é um escudo.
+- Arquivos com fundo transparente aparecem melhor: a moldura já tem uma
+  superfície própria, então o logo não carrega um retângulo branco junto.
+- Atualize a tabela acima (origem e licença). Crédito de marca registrada é
+  obrigação de quem publica, não do código.
+
+## Contraste: o logo precisa ser legível
+
+O cartão desenha todo logo sobre uma **placa branca**, nos dois temas. Isso é de
+propósito: no tema escuro, uma superfície que acompanhasse o tema engolia os
+logos de traço escuro — o escudo do ITA media **1,1:1** e o do UNIFESP **1,8:1**,
+invisíveis. Na placa branca os mesmos logos ficam em **8,7:1** e **5,4:1**. A
+WCAG pede **3:1** para elemento gráfico.
+
+Quem tem cor própria que não se lê em placa branca declara a superfície no
+catálogo (campo `identidade`):
+
+| Campo | Quando usar |
+| --- | --- |
+| `fundo` | O logo exige outra superfície. O UNIP declara `#0B4C8C` (o azul institucional dele): o amarelo `#FFED00` oficial passa de 1,2:1 para **7,2:1**. |
+| `logoCor` | A cor dominante do logo, quando ela é fixa no arquivo. É o que o teste mede contra o `fundo` (ou contra a placa branca). |
+
+Deixe `logoCor: null` quando o logo tem cor própria variada dentro do arquivo (o
+escudo do ITA é multicolor; o do UNIFESP tem a cor no PNG) — aí não há uma cor
+única a conferir. Nesses casos, confira **a olho, nos dois temas**: o teste
+automático só cobre logo de cor declarada.
+
+O teste `todo logo colorido tem contraste suficiente na superfície do cartão`
+(`src/ui/seletor-templates.test.mjs`) percorre o catálogo e falha se um logo
+colorido não alcançar 3:1. Ao acrescentar um logo claro sem `fundo` — ou ao
+remover o `fundo` do UNIP — ele avisa antes de a interface ficar ilegível.
+
