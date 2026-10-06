@@ -31,7 +31,7 @@
 import { medidas } from './paginar/medidas.ts';
 import { numerarBlocos, montarCitacoes } from './paginar/numeracao.ts';
 import { estiloDeCitacao } from './perfis/estilo-citacao.mts';
-import { montarCapitulos } from './paginar/capitulos.ts';
+import { frenteVersoAtivo, montarCapitulos } from './paginar/capitulos.ts';
 import { montarPaginas, numerarFolios } from './paginar/paginas.ts';
 import { preencherIndice } from './paginar/indice.ts';
 import { atualizarPaginasReferenciadas } from './perfis/pretextuais-ita.mts';
@@ -64,7 +64,10 @@ export function paginar(doc: any, registry: any, { composicao = 'duas-colunas' }
     doc, registry, ctx, contadorNotas, refsCitadas, citacoes, numerosCitacao, estiloCitacao, rotulos, composicao,
   });
   const perfil = doc.estilo?.id || '';
-  const paginas = montarPaginas({ capitulos, M, registry, avisos, composicao, perfil });
+  // Frente e verso: quem responde é o interruptor do bloco pré-textual (o padrão
+  // vem da instituição). É o MESMO caminho para os quatro perfis.
+  const frenteVerso = frenteVersoAtivo(doc);
+  const paginas = montarPaginas({ capitulos, M, registry, avisos, composicao, perfil, frenteVerso });
   numerarFolios(paginas, perfil);
   atualizarPaginasReferenciadas(paginas, { numeroImpresso: perfil === 'tcc-unip' });
   // As páginas de cada cabeçalho do índice: só agora toda folha tem número.

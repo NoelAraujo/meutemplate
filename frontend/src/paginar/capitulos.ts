@@ -48,6 +48,30 @@ export function documentoTemConteudo(doc: any): boolean {
 }
 
 /**
+ * O trabalho é impresso em FRENTE E VERSO?
+ *
+ * Quem responde é o interruptor `frenteVerso` do bloco pré-textual. Ligado, o
+ * paginador põe cada elemento pré-textual e cada seção primária no ANVERSO,
+ * inserindo a folha em branco de paridade que faltar — é o que o manual da UNIP
+ * exige ("TODA SEÇÃO PRIMÁRIA DEVE SER INICIADA NO ANVERSO DA FOLHA, PÁGINA
+ * ÍMPAR" e "ELEMENTOS PRÉ-TEXTUAIS ... NO ANVERSO, COM EXCEÇÃO DA FICHA
+ * CATALOGRÁFICA"), e o que a NBR 14724:2024 §5.2.2 admite ("nova página ou
+ * página ímpar, no frente/verso"). Desligado, cada um começa em página nova e
+ * nenhuma folha em branco é inserida.
+ *
+ * O PADRÃO vem da instituição (catálogo): a UNIP nasce LIGADA porque o manual
+ * dela exige; o TG ITA, a Tese ITA e a UNIFESP nascem desligados, porque os
+ * modelos deles são só frente.
+ */
+export function frenteVersoAtivo(doc: any): boolean {
+  const bloco = (doc?.blocks || []).find((b: any) =>
+    b.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA
+    || b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP
+    || b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIFESP);
+  return bloco?.dados?.frenteVerso === true;
+}
+
+/**
  * Blocos -> capítulos, cada um com os dois maços de fatias (coluna de notas e
  * coluna de texto). A página de Referências entra como um capítulo a mais.
  */

@@ -129,7 +129,7 @@ const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = 
   },
   'pretextuais-ita': {
     campos: [],
-    defaults: { autores: [''], titulo: '', curso: '', ano, orientador: '', coorientador: '', orientadorGenero: 'masculino', orientadorTitulacao: '', coorientadorGenero: 'masculino', coorientadorTitulacao: '', temCoorientador: false, temDedicatoria: true, temAgradecimentos: true, temEpigrafe: true, dataAprovacao: '', dedicatoria: '', agradecimentos: '', epigrafe: '', autorEpigrafe: '', resumo: '', palavrasChave: '', abstract: '', keywords: '', siglas: '', simbolos: '', larguraColunaSimbolosMm: 12.5, tamanhoFonteSiglasPt: 12, temApendices: false, tituloApendices: '', apendices: '', temAnexos: false, tituloAnexos: '', anexos: '', temGlossario: false, tituloGlossario: '', glossario: '', temErrata: false, errata: '', natureza: '', area: '', local: 'São José dos Campos, SP - Brasil', linhaAprovacao: '', orientadorVinculo: '', coorientadorVinculo: '', reitor: '', reitorVinculo: '', enderecoAutor: '', fichaPaginas: '', fichaAssunto: '', fichaAssuntos: '', naturezaCip: '', referenciaBibliografica: '', tipoTrabalho: 'Dissertação', temFolhaRegistro: false, paginasRegistro: '', registroNacional: '', registroSigilo: '', registroOrgaoInterno: '', registroPalavrasResult: '', registroApresentacao: '' },
+    defaults: { autores: [''], titulo: '', curso: '', ano, orientador: '', coorientador: '', orientadorGenero: 'masculino', orientadorTitulacao: '', coorientadorGenero: 'masculino', coorientadorTitulacao: '', temCoorientador: false, temDedicatoria: true, temAgradecimentos: true, temEpigrafe: true, dataAprovacao: '', dedicatoria: '', agradecimentos: '', epigrafe: '', autorEpigrafe: '', resumo: '', palavrasChave: '', abstract: '', keywords: '', siglas: '', simbolos: '', larguraColunaSimbolosMm: 12.5, tamanhoFonteSiglasPt: 12, temApendices: false, tituloApendices: '', apendices: '', temAnexos: false, tituloAnexos: '', anexos: '', temGlossario: false, tituloGlossario: '', glossario: '', temErrata: false, errata: '', frenteVerso: false, natureza: '', area: '', local: 'São José dos Campos, SP - Brasil', linhaAprovacao: '', orientadorVinculo: '', coorientadorVinculo: '', reitor: '', reitorVinculo: '', enderecoAutor: '', fichaPaginas: '', fichaAssunto: '', fichaAssuntos: '', naturezaCip: '', referenciaBibliografica: '', tipoTrabalho: 'Dissertação', temFolhaRegistro: false, paginasRegistro: '', registroNacional: '', registroSigilo: '', registroOrgaoInterno: '', registroPalavrasResult: '', registroApresentacao: '' },
   },
   'pretextuais-unifesp': {
     campos: [],
@@ -142,7 +142,7 @@ const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = 
       banca0Instituicao: '', banca1Instituicao: '', banca2Instituicao: '', banca3Instituicao: '', banca4Instituicao: '',
       chefeDepartamento: '', coordenadorCurso: '',
       fichaTitulo: '', fichaPaginas: '', fichaNatureza: '', fichaTituloIngles: '', fichaAssuntos: '',
-      temErrata: false, errata: '',
+      temErrata: false, errata: '', frenteVerso: false,
       temDedicatoria: false, dedicatoria: '',
       temAgradecimentos: false, agradecimentos: '',
       temDeclaracaoIA: true, declaracaoIA: '', declaracaoIANegativa: '',
@@ -167,7 +167,7 @@ const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = 
   },
   'pretextuais-unip': {
     campos: [],
-    defaults: { autores: [''], titulo: '', subtitulo: '', curso: '', grauGraduacao: '', tituloGraduacao: '', cidade: '', ano, fichaAreaConcentracao: '', fichaAssuntos: '', natureza: '', orientador: '', orientadorGenero: 'masculino', orientadorTitulacao: '', coorientador: '', coorientadorGenero: 'masculino', coorientadorTitulacao: '', temCoorientador: false, dataAprovacao: '', banca0: '', banca1: '', banca2: '', temDedicatoria: false, dedicatoria: '', temAgradecimentos: false, agradecimentos: '', temEpigrafe: false, epigrafe: '', autorEpigrafe: '', temErrata: false, errata: '', resumo: '', palavrasChave: '', abstract: '', keywords: '', temListaFiguras: false, temListaTabelas: false, temAbreviaturas: false, abreviaturas: '', temSiglas: false, siglas: '', temSimbolos: false, simbolos: '', temApendice: false, tituloApendice: '', conteudoApendice: '', temAnexo: false, tituloAnexo: '', conteudoAnexo: '' },
+    defaults: { autores: [''], titulo: '', subtitulo: '', curso: '', grauGraduacao: '', tituloGraduacao: '', cidade: '', ano, fichaAreaConcentracao: '', fichaAssuntos: '', natureza: '', orientador: '', orientadorGenero: 'masculino', orientadorTitulacao: '', coorientador: '', coorientadorGenero: 'masculino', coorientadorTitulacao: '', temCoorientador: false, dataAprovacao: '', banca0: '', banca1: '', banca2: '', temDedicatoria: false, dedicatoria: '', temAgradecimentos: false, agradecimentos: '', temEpigrafe: false, epigrafe: '', autorEpigrafe: '', temErrata: false, errata: '', frenteVerso: true, resumo: '', palavrasChave: '', abstract: '', keywords: '', temListaFiguras: false, temListaTabelas: false, temAbreviaturas: false, abreviaturas: '', temSiglas: false, siglas: '', temSimbolos: false, simbolos: '', temApendice: false, tituloApendice: '', conteudoApendice: '', temAnexo: false, tituloAnexo: '', conteudoAnexo: '' },
   },
 };
 

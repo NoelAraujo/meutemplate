@@ -390,6 +390,31 @@ final) liga o interruptor no inspetor.
 Provado por `paginar.pos-textuais.test.mjs` (15 casos, 8 deles falham se o gate
 sai). O resto da suíte não mudou: as 6 falhas de base continuam as mesmas.
 
+**Frente e verso: um interruptor só (o `if (perfil === 'tcc-unip')` saiu do
+paginador) — decisão do dono, feita.** A folha em branco de paridade existia só
+na UNIP e por dois caminhos diferentes: as pré-textuais usavam `paridadeAlvo`
+(só a UNIP preenchia) e a seção primária usava o NOME DO PERFIL cravado no
+`montarPaginas`. Nenhum outro perfil conseguia imprimir frente e verso, e o
+mecanismo não tinha um lugar só.
+
+O que ficou:
+
+- **uma condição** no paginador, `frenteVerso`, calculada por
+  `frenteVersoAtivo(doc)` (o interruptor `frenteVerso` do bloco pré-textual), nos
+  DOIS pontos: elemento pré-textual no anverso (a ficha catalográfica é a
+  exceção, no verso) e seção primária no anverso;
+- **um interruptor** no inspetor, "Frente e verso (anverso)", nos três blocos
+  pré-textuais;
+- **o padrão vem da instituição**, no catálogo: UNIP **ligada** (o manual exige,
+  em quatro lugares: "TODA SEÇÃO PRIMÁRIA DEVE SER INICIADA NO ANVERSO DA FOLHA,
+  PÁGINA ÍMPAR"), TG ITA / Tese ITA / UNIFESP **desligados** (os modelos deles
+  são só frente). A NBR 14724:2024 §5.2.2 admite as duas formas.
+
+Provado por `paginar.frente-verso.test.mjs` (10 casos; 4 falham se a regra voltar
+a ser cravada no perfil). A numeração NÃO mudou: quem conta as folhas (e quem não
+imprime número nas pré-textuais) continua sendo a convenção da instituição, no
+`numerarFolios` — o interruptor só insere ou deixa de inserir a branca.
+
 **A legenda da figura acompanha a ilustração (item 93) — feito.** O gerador
 envolve imagem e legenda numa `figura-moldura` que leva o MESMO teto de largura
 da imagem (`figuraLargura`), e o `academico.css` centra a moldura na mancha com o

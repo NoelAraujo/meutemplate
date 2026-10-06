@@ -196,11 +196,14 @@ function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos }: 
  * Junta as duas colunas de cada capítulo em folhas. É aqui que a prancha vira
  * folha inteira e que a página vazia de abertura é descartada.
  */
-export function montarPaginas({ capitulos, M, registry, avisos, composicao = 'duas-colunas', perfil = '' }: any): any[] {
+export function montarPaginas({ capitulos, M, registry, avisos, composicao = 'duas-colunas', perfil = '', frenteVerso = false }: any): any[] {
   const paginas: any[] = [];
 
   for (const cap of capitulos) {
-    if (perfil === 'tcc-unip' && cap.cabecalho && paginas.length % 2 === 1) {
+    // FRENTE E VERSO: a seção primária começa no ANVERSO (o manual da UNIP exige;
+    // a NBR 14724:2024 5.2.2 admite). Sem o interruptor, o `if` não existe e a
+    // seção começa em página nova, como nos modelos só-frente.
+    if (frenteVerso && cap.cabecalho && paginas.length % 2 === 1) {
       paginas.push({ itens: [], rodape: [], notas: [], usado: 0, semFolio: true, paginaEmBrancoUnip: true });
     }
     // A folha divisória vem ANTES do conteúdo da seção primária e ocupa a folha
@@ -254,7 +257,7 @@ export function montarPaginas({ capitulos, M, registry, avisos, composicao = 'du
     let primeira = true;
     for (const tp of colunas.texto) {
       if (tp.paginaEspecial) {
-        if (perfil === 'tcc-unip') {
+        if (frenteVerso) {
           const proximaParidade = (paginas.length + 1) % 2 === 0 ? 'par' : 'impar';
           const alvo = tp.paginaEspecial.paridadeAlvo || 'impar';
           if (proximaParidade !== alvo) paginas.push({

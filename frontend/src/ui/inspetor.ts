@@ -578,7 +578,10 @@ export function criarInspetor({
         const paginasOpcionais = '<div class="unip-opcoes-grade">'
           + opcao('temDedicatoria', 'Dedicatória') + opcao('temAgradecimentos', 'Agradecimentos') + opcao('temEpigrafe', 'Epígrafe')
           + opcao('temErrata', 'Errata')
-          + '</div>';
+          + '</div>'
+          + '<div class="campo">' + opcao('frenteVerso', 'Frente e verso (anverso)')
+          + '<p class="ajuda">O manual da UNIP exige toda seção primária e os pré-textuais no anverso '
+          + '(a ficha catalográfica é a exceção, no verso). Desmarque só se for imprimir frente apenas.</p></div>';
         html += grupoUnip('unip-pre-textuais', 'Páginas pré-textuais opcionais', paginasOpcionais);
         const listasOpcionais = '<div class="unip-opcoes-grade">'
           + opcao('temListaFiguras', 'Lista de ilustrações') + opcao('temListaTabelas', 'Lista de tabelas')
@@ -600,7 +603,11 @@ export function criarInspetor({
           + opcaoU('temDedicatoria', 'Dedicatória')
           + opcaoU('temAgradecimentos', 'Agradecimentos')
           + opcaoU('temEpigrafe', 'Epígrafe')
-          + '</div></div></details>';
+          + '</div>'
+          + '<div class="campo">' + opcaoU('frenteVerso', 'Frente e verso (anverso)')
+          + '<p class="ajuda">Marque para imprimir frente e verso: cada elemento pré-textual e cada seção '
+          + 'primária passa a começar no anverso, com a folha em branco que faltar.</p></div>'
+          + '</div></details>';
         html += '<details class="grupo-campos" data-grupo="unifesp-listas"><summary>Listas</summary><div class="grupo-corpo">'
           + '<div class="ajuda">A norma 4.1.15 pede a lista de figuras e a de tabelas quando houver cinco ou mais. Deixe desmarcado para seguir a contagem automática.</div>'
           + '<div class="opcoes-coluna" style="display:flex;flex-direction:column;gap:6px;margin:6px 0;">'
@@ -694,7 +701,12 @@ export function criarInspetor({
         const registroAtivo = b.dados.temFolhaRegistro === true;
         opcoesPaginas += '<label class="rotulo-checkbox"><input type="checkbox" data-key="temFolhaRegistro"'
           + `${registroAtivo ? ' checked' : ''}> <span>Folha de Registro do Documento</span></label>`;
-        opcoesPaginas += '</div></div>';
+        opcoesPaginas += '</div>'
+          + '<div class="campo" style="margin-top:8px">'
+          + `<label class="rotulo-checkbox"><input type="checkbox" data-key="frenteVerso"${b.dados.frenteVerso === true ? ' checked' : ''}> <span>Frente e verso (anverso)</span></label>`
+          + '<p class="ajuda">Marque para imprimir frente e verso: cada elemento pré-textual e cada seção '
+          + 'primária passa a começar no anverso, com a folha em branco que faltar.</p></div>'
+          + '</div>';
         html += grupoPretextual('pretextual-paginas', 'Páginas e listas', opcoesPaginas);
 
         const elegivel = podeGerarAbstract({ ...b.dados });
