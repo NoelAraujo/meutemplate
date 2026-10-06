@@ -116,7 +116,7 @@ function pagina(
 }
 
 /** Os rótulos que mudam de língua. */
-const ROTULOS = {
+export const ROTULOS = {
   pt: {
     errata: 'ERRATA', aprovacao: 'FOLHA DE APROVAÇÃO', dedicatoria: 'DEDICATÓRIA',
     agradecimentos: 'AGRADECIMENTOS', epigrafe: 'EPÍGRAFE', resumo: 'RESUMO',
@@ -169,7 +169,7 @@ const ROTULOS = {
  * acertar "Orientador:" × "Orientadora:" — o nome vai como deve sair impresso,
  * com o título ("Profa. Dra. …"), como no `USPSC-pre-textual-IFSC.tex`.
  */
-function rotuloDeOrientacao(rotulos: { orientador: string; orientadora: string }, genero: unknown): string {
+export function rotuloDeOrientacao(rotulos: { orientador: string; orientadora: string }, genero: unknown): string {
   return String(genero ?? '').trim().toLowerCase().startsWith('fem') ? rotulos.orientadora : rotulos.orientador;
 }
 

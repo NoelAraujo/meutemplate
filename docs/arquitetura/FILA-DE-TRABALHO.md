@@ -767,7 +767,41 @@ vazio), mês/dia da folha de rosto do TG (só há `ano`), a folha de registro do
 (`\itaFRD`: data, número do documento, órgão interno) e a errata (o modelo do ITA
 não tem essa folha).
 
-**Fase 3 (falta):** os pré-textuais da UNIP, da UNIFESP e da USP. **Fase 4:**
+**Fase 3 — USP feito (2026-10-06):** o bloco `pretextuais-usp-ifsc` (os dois
+perfis) emite TeX de verdade, pelo mesmo caminho do ITA: a `USPSC.cls` tem
+`\imprimircapa`, `\imprimirfolhaderosto*` e os ambientes `fichacatalografica`,
+`errata`, `dedicatoria`, `agradecimentos`, `epigrafe`, `resumo` (com título
+opcional), `siglas` e `simbolos` — nós emitimos os metadados
+(`\autor`, `\autorficha`, `\autorabr`, `\cutter`, `\titulo`, `\titleabstract`,
+`\orientador` + `\orientadorname` pelo gênero, `\preambulo`, `\tipotrabalho` e
+`\tipotrabalhoabs`…) e as folhas. Prova: `testes/conferir-pacotes-latex.py`
+compila os DOIS perfis (25 páginas cada) e confere 9 folhas no texto do PDF; os
+títulos conferem com o modelo oficial em português **e** em inglês.
+
+**Armadilhas pagas (USP):** (a) a folha de rosto da classe usa `\nohyphens`, do
+pacote `hyphenat`, e o resumo/ficha usam `\pageref{LastPage}`, do `lastpage` —
+nenhum dos dois vem pela classe (o modelo oficial os carrega no documento); (b) o
+modelo em inglês usa as MESMAS opções de classe (brazil por último) e troca o
+idioma com `\selectlanguage{english}` no começo do documento — sem isso os
+títulos das folhas sairiam em português; (c) o rótulo das palavras-chave é da
+FOLHA, não do perfil ("Palavras-chave" no resumo, "Keywords" no abstract, nos dois
+perfis); (d) `\tituloresumo` é o TÍTULO (o `tituloObtido` do editor é o GRAU);
+(e) o rótulo do trabalho também muda por folha (`\imprimirtipotrabalho` ×
+`\imprimirtipotrabalhoabs`).
+
+**Divergência anotada (editor × modelo, NÃO mexida):** o HTML do perfil em inglês
+usa o rótulo do PERFIL nas duas folhas de resumo — sai "Keywords:" também na
+página do RESUMO. O modelo oficial (e agora o LaTeX) imprime "Palavras-chave" na
+folha em português e "Keywords" na folha em inglês. Se o HTML for corrigido, é em
+`perfis/pretextuais-usp-ifsc.mts` (`folhaResumo`), com o conferidor de
+pré-textuais gerados cobrindo.
+
+**Buracos DECLARADOS da USP:** a folha de aprovação é um PDF ASSINADO no pacote
+oficial (`\includepdf`) — não há como gerar assinatura, então fica de fora; e a
+lista de quadros (`\listofquadro*`) não existe porque o editor não tem bloco de
+quadro.
+
+**Fase 3 (falta):** os pré-textuais da UNIP e da UNIFESP. **Fase 4:**
 conferir a mancha/paginação contra o modelo oficial de cada perfil e só então
 **remover o portão**. O pacote da UNIFESP é **aproximação
 declarada** (decisão do dono), e o README dele tem de dizer isso.

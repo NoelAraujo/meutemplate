@@ -17,6 +17,12 @@
 \ProvidesPackage{meutemplate-usp}[2026/10/06 v1 adaptador dos perfis USP IFSC]
 
 \RequirePackage{meutemplate-academico}
+% `lastpage`: o resumo e a ficha catalografica do modelo imprimem
+% `\pageref{LastPage}` (o numero de paginas do trabalho).
+% `hyphenat`: a propria `\folhaderostocontent` da classe usa `\nohyphens`
+% (o modelo oficial carrega o pacote por isso).
+\RequirePackage{hyphenat}
+\RequirePackage{lastpage}
 \RequirePackage{cite}
 \RequirePackage[num,abnt-emphasize=bf,abnt-thesis-year=both,abnt-repeated-author-omit=no,abnt-last-names=abnt,abnt-etal-cite=3,abnt-etal-list=3,abnt-etal-text=it,abnt-and-type=e,abnt-doi=doi,abnt-url-package=none,abnt-verbatim-entry=no]{abntex2cite}
 \renewcommand{\mtoBibStyle}{abntex2-num}

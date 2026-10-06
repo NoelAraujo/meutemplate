@@ -181,7 +181,8 @@
       "motor": "pdflatex",
       "posClasse": [
         "\\usepackage[utf8]{inputenc}",
-        "\\usepackage[T1]{fontenc}"
+        "\\usepackage[T1]{fontenc}",
+        "\\AtBeginDocument{\\selectlanguage{english}}"
       ],
       "arquivosDeClasse": {
         "pasta": "referencia/classes/usp",

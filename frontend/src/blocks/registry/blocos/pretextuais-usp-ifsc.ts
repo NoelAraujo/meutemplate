@@ -1,5 +1,6 @@
 import { COLUNA, TIPO_BLOCO } from '../../../constants.ts';
 import { gerarPaginasPretextuaisUspIfsc } from '../../../perfis/pretextuais-usp-ifsc.mts';
+import { texDosPretextuaisUsp, type DadosPretextuaisUsp } from '../../../perfis/pretextuais-usp-ifsc-tex.mts';
 import { documentoTemConteudo } from '../../../paginar/capitulos.ts';
 import { esc } from '../comum.ts';
 import type { DefinicaoBloco } from '../comum.ts';
@@ -48,6 +49,10 @@ export const pretextuaisUspIfsc: DefinicaoBloco = {
       paginaEspecial: { ...paginaEspecial, blocoId: b.id },
     }));
   },
-  toTeX: () => '', // exportação LaTeX acadêmica está fora do escopo atual
+  // Quem imprime capa, folha de rosto, ficha e resumo é a `USPSC.cls`
+  // (`\imprimircapa`/`\imprimirfolhaderosto*` + os ambientes dela) — ver
+  // `perfis/pretextuais-usp-ifsc-tex.mts`.
+  toTeX: (b, ctx) => texDosPretextuaisUsp(
+    (b.dados || {}) as DadosPretextuaisUsp, ctx.perfil === 'usp-ifsc-en'),
   resumo: () => 'Capa, folha de rosto, ficha, errata, aprovação, resumos, listas e sumário',
 };
