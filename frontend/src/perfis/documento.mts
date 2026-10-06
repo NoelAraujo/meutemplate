@@ -15,7 +15,7 @@ export type ComposicaoDePerfil = 'duas-colunas' | 'uma-coluna';
  * `frontend/imagens/instituicoes/` (baixado do site/manual de marca de cada
  * uma; ver `frontend/imagens/instituicoes/LEIA-ME.md`, que traz a origem e a
  * licença de cada arquivo). `icone` é o desenho de reserva, um SVG inline para
- * quem não tem logo — como o grupo Editorial, que não é instituição.
+ * quem não tem logo — como o grupo Autoral, que não é instituição.
  *
  * `fundo` é a superfície em que o logo é desenhado, e NÃO é decoração: o logo
  * oficial do UNIP é amarelo (`#FFED00`), que tem 1,2:1 de contraste sobre o
@@ -96,12 +96,12 @@ function monograma(nome: string): string {
 
 /**
  * Desenho de reserva de cada grupo: SVG de traço, `currentColor` para a cor vir
- * da identidade (`--grupo-cor`), viewBox 108×108. Só o Editorial usa isto — as
+ * da identidade (`--grupo-cor`), viewBox 108×108. Só o Autoral usa isto — as
  * faculdades têm logo oficial em `logo`.
  */
 const IDENTIDADES_BASE: Record<string, IdentidadeDeGrupo> = {
-  // Livro aberto: o Artbook é editorial, não é instituição.
-  Editorial: {
+  // Livro aberto: o Artbook é autoral (feito por nós), não é instituição.
+  Autoral: {
     logo: null,
     fundo: null,
     logoCor: null,
@@ -185,8 +185,8 @@ function identidadeDoGrupo(grupo: string, bruta: unknown): IdentidadeDeGrupo {
  */
 const GRUPOS: Array<{ id: string; nome: string; identidade: IdentidadeDeGrupo; perfis: EntradaDePerfil[] }> = [
   {
-    id: 'editorial', nome: 'Editorial',
-    identidade: IDENTIDADES_BASE.Editorial,
+    id: 'autoral', nome: 'Autoral',
+    identidade: IDENTIDADES_BASE.Autoral,
     perfis: [
       {
         id: 'artbook', versao: 1, nome: 'Artbook',

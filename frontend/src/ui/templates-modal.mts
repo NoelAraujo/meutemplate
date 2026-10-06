@@ -44,7 +44,7 @@ const esc = (texto: string): string => texto
 
 /**
  * A marca do grupo: o logo OFICIAL da instituição quando existe, senão o
- * desenho de reserva do catálogo (o grupo Editorial não é instituição). A
+ * desenho de reserva do catálogo (o grupo Autoral não é instituição). A
  * moldura é a mesma nos dois casos, para os cartões ficarem parelhos mesmo com
  * logos de proporções bem diferentes (o do UNIP é horizontal; o do ITA, um
  * escudo).

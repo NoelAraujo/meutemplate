@@ -51,9 +51,9 @@ test('busca vazia não filtra nada', () => {
 });
 
 test('o catálogo agrupa por instituição, sem repetir e na ordem de registro', () => {
-  assert.deepEqual(gruposDoCatalogo(catalogoPadrao), ['Editorial', 'ITA', 'UNIP', 'UNIFESP', 'USP']);
+  assert.deepEqual(gruposDoCatalogo(catalogoPadrao), ['Autoral', 'ITA', 'UNIP', 'UNIFESP', 'USP']);
   assert.deepEqual(contagemPorGrupo(catalogoPadrao), [
-    { grupo: 'Editorial', total: 1 },
+    { grupo: 'Autoral', total: 1 },
     { grupo: 'ITA', total: 2 },
     { grupo: 'UNIP', total: 1 },
     { grupo: 'UNIFESP', total: 1 },
@@ -112,14 +112,14 @@ test('os termos do catálogo são opcionais e viram lista congelada', () => {
 test('cada grupo vira um cartão de entrada, com identidade, contagem e o ativo marcado', () => {
   const instituicoes = instituicoesDoCatalogo(catalogoPadrao, 'tese-unifesp');
   assert.deepEqual(instituicoes.map((i) => [i.grupo, i.total, i.contemAtivo]), [
-    ['Editorial', 1, false],
+    ['Autoral', 1, false],
     ['ITA', 2, false],
     ['UNIP', 1, false],
     ['UNIFESP', 1, true],
     ['USP', 2, false],
   ]);
   // O cartão quadrado desenha o logo oficial quando existe; o desenho de
-  // reserva cobre quem não tem (o grupo Editorial, que não é instituição).
+  // reserva cobre quem não tem (o grupo Autoral, que não é instituição).
   for (const { identidade } of instituicoes) {
     assert.match(identidade.cor, /^#[0-9a-fA-F]{6}$/);
     assert.ok(identidade.logo || identidade.icone, `sem marca em ${identidade.cor}`);
@@ -131,7 +131,7 @@ test('cada grupo vira um cartão de entrada, com identidade, contagem e o ativo 
   assert.equal(porGrupo.get('UNIP').logo, 'imagens/instituicoes/unip.svg');
   assert.equal(porGrupo.get('UNIFESP').logo, 'imagens/instituicoes/unifesp.png');
   assert.equal(porGrupo.get('USP').logo, 'imagens/instituicoes/usp.svg');
-  assert.equal(porGrupo.get('Editorial').logo, null);
+  assert.equal(porGrupo.get('Autoral').logo, null);
   // Sem ativo informado, nenhum cartão fica marcado.
   assert.equal(instituicoesDoCatalogo(catalogoPadrao).some((i) => i.contemAtivo), false);
 });
