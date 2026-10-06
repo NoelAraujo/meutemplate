@@ -24,13 +24,14 @@
 // contando da folha de rosto até a p.31 e comparando com o fólio "29", só as
 // duas primeiras folhas (capa e o verso dela) ficam fora da conta.
 //
+// O que a medição confirmou no FÓLIO do corpo: o modelo imprime "29" na p.31, e
+// essa conta só fecha com as folhas em BRANCO fora (capa e versos não contam). O
+// `numerarFolios` passou a respeitar `contaFolha: false` na folha em branco de
+// paridade, então o primeiro fólio do corpo bate com o modelo.
+//
 // O QUE AINDA NÃO ESTÁ AQUI (declarado, para não parecer esquecimento):
 //   - a LISTA DE QUADROS: o editor não tem um tipo de bloco "quadro" (o guia da
-//     UNIP trata quadro como tipo de ilustração), então não há o que listar;
-//   - o alinhamento do fólio do CORPO com o modelo: as folhas em branco que o
-//     interruptor `frenteVerso` insere contam na numeração (o modelo não as
-//     conta), então o primeiro fólio do corpo sai deslocado. Ver a fila de
-//     trabalho.
+//     UNIP trata quadro como tipo de ilustração), então não há o que listar.
 // ============================================================================
 
 import { entradasListasIta } from './pretextuais-ita.mts';

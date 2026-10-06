@@ -475,6 +475,14 @@ medicao. O harness passou a contar a paridade como o paginador conta (avancando
 uma folha quando o `paridadeAlvo` do elemento nao casa). Antes de mexer no CSS de
 uma folha pre-textual, confira se quem esta errado nao e o conferidor.
 
+**O fólio do corpo, que era a pendência, está fechado.** O modelo da USP imprime
+"29" na p.31 e essa conta só fecha com as folhas em BRANCO fora (a capa e os
+versos não contam) — e o manual da UNIP diz o mesmo por escrito ("contar a partir
+da folha de rosto e não contar o verso"). A folha em branco de paridade passou a
+nascer com `contaFolha: false`, e o `numerarFolios` passou a respeitar esse flag
+na FOLHA (antes só olhava o da página especial). A regra vale para os dois
+perfis que inserem branca, UNIP e USP.
+
 **O que falta:** o gerador das folhas pré-textuais do IFSC (capa, rosto, ficha,
 errata, aprovação, dedicatória, agradecimentos, epígrafe, resumo, abstract,
 listas e sumário) com o `frenteVerso` ligado por padrão; as regras de CSS dessas

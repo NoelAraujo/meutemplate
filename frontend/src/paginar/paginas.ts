@@ -204,7 +204,7 @@ export function montarPaginas({ capitulos, M, registry, avisos, composicao = 'du
     // a NBR 14724:2024 5.2.2 admite). Sem o interruptor, o `if` não existe e a
     // seção começa em página nova, como nos modelos só-frente.
     if (frenteVerso && cap.cabecalho && paginas.length % 2 === 1) {
-      paginas.push({ itens: [], rodape: [], notas: [], usado: 0, semFolio: true, paginaEmBrancoUnip: true });
+      paginas.push({ itens: [], rodape: [], notas: [], usado: 0, semFolio: true, contaFolha: false, paginaEmBrancoUnip: true });
     }
     // A folha divisória vem ANTES do conteúdo da seção primária e ocupa a folha
     // inteira. `semFolio` a deixa CONTADA e não numerada, que é o que a norma
@@ -261,7 +261,7 @@ export function montarPaginas({ capitulos, M, registry, avisos, composicao = 'du
           const proximaParidade = (paginas.length + 1) % 2 === 0 ? 'par' : 'impar';
           const alvo = tp.paginaEspecial.paridadeAlvo || 'impar';
           if (proximaParidade !== alvo) paginas.push({
-            itens: [], rodape: [], notas: [], usado: 0, semFolio: true, paginaEmBrancoUnip: true,
+            itens: [], rodape: [], notas: [], usado: 0, semFolio: true, contaFolha: false, paginaEmBrancoUnip: true,
             nota: { itens: [], rodape: [] }, texto: { itens: [], rodape: [] },
           });
         }
@@ -360,13 +360,16 @@ export function numerarFolios(paginas: any[], perfil = ''): void {
     const n = idx + 1;
     p.numero = n;
     p.paridade = n % 2 === 0 ? 'par' : 'impar';
-    if (!(p.paginaEspecial && p.paginaEspecial.contaFolha === false)) folioContado += 1;
+    if (p.contaFolha !== false && !(p.paginaEspecial && p.paginaEspecial.contaFolha === false)) folioContado += 1;
     if (perfil === 'tcc-unip') {
       if (p.paginaEspecial) {
         p.folio = ''; p.folioSimples = '';
         return;
       }
       const contadasAntes = paginas.slice(0, idx).reduce((soma: number, anterior: any) => {
+        // A folha em branco de paridade tem `contaFolha: false` e NAO entra na
+        // conta — e o que o manual da UNIP pede ("nao contar o verso").
+        if (anterior.contaFolha === false) return soma;
         if (anterior.paginaEspecial) return soma + (anterior.paginaEspecial.contaFolha === false ? 0 : 1);
         return soma + 1;
       }, 0);

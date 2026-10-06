@@ -86,3 +86,19 @@ test('a ficha catalográfica da UNIP continua no VERSO da folha de rosto', () =>
   assert.ok(ficha, 'a ficha sai');
   assert.equal(Number(ficha.numero) % 2, 0, 'a ficha fica no verso');
 });
+
+test('a folha em branco de paridade NAO conta na numeracao', () => {
+  // O manual da UNIP ("contar a partir da folha de rosto e nao contar o verso") e
+  // o modelo da USP (o folio "29" da p.31 so fecha a conta sem as brancas) dizem
+  // o mesmo: a folha inserida para por a secao no anverso nao entra na conta.
+  const r = paginarDoc('tcc-unip', 'pretextuais-unip');
+  const brancas = r.paginas.filter((p) => p.paginaEmBrancoUnip === true);
+  assert.ok(brancas.length > 0, 'a UNIP insere brancas');
+  for (const b of brancas) assert.equal(b.contaFolha, false, 'a branca nao conta');
+  const cap = r.paginas.find((p) => p.capituloId === 'c1');
+  // A MESMA regra do `numerarFolios`: a flag da FOLHA (a branca) e a da pagina
+  // especial (a capa e a ficha da UNIP nao contam).
+  const antes = r.paginas.slice(0, r.paginas.indexOf(cap)).filter((p) => p.contaFolha !== false
+    && !(p.paginaEspecial && p.paginaEspecial.contaFolha === false)).length;
+  assert.equal(Number(cap.numeroImpresso), antes + 1, 'o folio do corpo pula as brancas');
+});
