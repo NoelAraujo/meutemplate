@@ -333,6 +333,37 @@ Provado por `blocks/indice.test.mjs` (9 casos), por `paginar.indice.test.mjs`
 RELAÇÃO entre linhas, e medir a borda do `<li>` não serve — ele é um flex
 container, e o `padding-left` empurra o conteúdo.
 
+**O resumo estruturado da UNIFESP (itens 63 e 65) — feito, e o defeito era medido.**
+O `.docx` oficial (p.11) imprime as subdivisões com o **rótulo e o valor na mesma
+linha**, começando na mancha (x=30,04). O gerador saía com o valor em **bloco**
+(linha própria, logo abaixo do rótulo, x=42,49) e o parágrafo recuado 12,5 mm:
+
+- o `display: block` do `.unifesp-resumo .pretextual-editavel` empurrava o valor
+  para a linha de baixo;
+- o `text-indent: var(--unifesp-indent)` do `.par` do perfil recuava a linha do
+  rótulo — e o `:first-child` que devia desfazer isso **nunca casava**, porque o
+  `<b>Objetivo:</b>` é o primeiro filho do `<p>`, não o span.
+
+E o rótulo da 4.ª subdivisão saía no SINGULAR. A norma 4.1.12 **lista**
+"Objetivo, Métodos, Resultados e Conclusão", mas o **exemplo dela mesma** (p.37) e
+os **dois templates oficiais** imprimem "**Conclusões**:" — e o inglês acompanha
+("Conclusions:"). O produto reproduz o modelo publicado, então vale o plural; a
+mesma divergência aparece no título da seção final (o `.docx` diz "Conclusões").
+
+Provado em duas camadas: âncoras novas do `conferir-pretextuais-gerados.py`
+medidas contra o `.docx` (x 30,00 × 30,04 — com o CSS antigo acusam Δ +12,45 mm) e
+duas regras do `conferir-conformidade.py` (`display: inline` e `text-indent: 0`,
+que também acusam o CSS antigo), mais o plural preso em
+`pretextuais-tese-unifesp.test.mjs`.
+
+**O que a rodada descobriu de quebra:** o `paginar()` devolve `avisos` ao autor
+("bloco mais alto que a coluna", "figura na dobra") e o
+`adapterVanilla.renderizar()` os **descarta** — usa `resultado.paginas` e joga
+`resultado.avisos` fora. Não existe superfície de avisos no editor, e é isso que
+trava os itens 100 (sinais do IBGE), 82 (§6.9.1 do índice) e 63/65 (extensão do
+resumo): os três são "falta tela", não "falta regra". Uma faixa de pendências
+resolve os três — e é decisão de produto.
+
 **A legenda da figura acompanha a ilustração (item 93) — feito.** O gerador
 envolve imagem e legenda numa `figura-moldura` que leva o MESMO teto de largura
 da imagem (`figuraLargura`), e o `academico.css` centra a moldura na mancha com o

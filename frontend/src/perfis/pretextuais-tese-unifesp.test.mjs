@@ -78,14 +78,17 @@ test('a declaração de uso de IA sai por padrão, com as duas declarações', (
   assert.equal(gerar({ temDeclaracaoIA: false }).some((p) => p.id === 'declaracao-ia'), false);
 });
 
-test('o resumo é ESTRUTURADO: objetivo, métodos, resultados e conclusão', () => {
+test('o resumo é ESTRUTURADO: objetivo, métodos, resultados e conclusões', () => {
   const resumo = pag({}, 'resumo').html;
-  for (const secao of ['Objetivo:', 'Métodos:', 'Resultados:', 'Conclusão:']) {
+  // "Conclusões" no PLURAL: a norma 4.1.12 lista no singular, mas o exemplo dela
+  // e os DOIS templates oficiais imprimem "Conclusões:" — e o inglês acompanha.
+  for (const secao of ['Objetivo:', 'Métodos:', 'Resultados:', 'Conclusões:']) {
     assert.match(resumo, new RegExp(secao), secao);
   }
+  assert.equal(/Conclusão:/.test(resumo), false, 'o singular da lista não é o que o modelo imprime');
   assert.equal(/<p class="par">[^<]*<b>Objetivo/.test(pag({ resumoObjetivo: 'X' }, 'resumo').html), true);
   const abstract = pag({}, 'abstract').html;
-  for (const secao of ['Objective:', 'Methods:', 'Results:', 'Conclusion:']) {
+  for (const secao of ['Objective:', 'Methods:', 'Results:', 'Conclusions:']) {
     assert.match(abstract, new RegExp(secao), secao);
   }
 });

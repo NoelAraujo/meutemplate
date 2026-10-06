@@ -1,6 +1,14 @@
-# Pastas e arquivos locais de dados do usuário e testes
-projetos/
-imagens/
+# Pastas e arquivos locais de dados do usuário e testes.
+#
+# ANCORADAS na raiz de propósito: sem a barra inicial, `imagens/` também casa
+# com `frontend/imagens/` em QUALQUER nível — e aí os logos institucionais
+# (usados pelo seletor de template e pela capa do TG ITA) somem. O `railway up`
+# filtra o upload pelo `.gitignore`, então o site publicado ficava sem eles: o
+# cartão da UNIP mostrava só a placa azul e o do ITA/UNIFESP ficava vazio,
+# enquanto o build local (que só lê o `.dockerignore`, ancorado) funcionava.
+# Eles estão versionados à força, o que escondia o problema do `git status`.
+/projetos/
+/imagens/
 
 
 # Bytecode do Python (o check-figura.py e o retrato-app.py são importados por

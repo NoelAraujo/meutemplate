@@ -499,11 +499,21 @@ html[data-perfil-documento="tese-unifesp"] .unifesp-epigrafe cite {
   font-style: normal;
 }
 
-/* Resumo/Abstract: título centralizado sem indicativo; texto justificado com
- * recuo de 1,25 cm e palavras-chave destacadas. */
+/* Resumo/Abstract ESTRUTURADOS (norma 4.1.12): título centralizado sem
+ * indicativo e as quatro subdivisões ("Objetivo:", "Métodos:", "Resultados:",
+ * "Conclusões:") com o rótulo e o VALOR NA MESMA LINHA, começando na mancha.
+ *
+ * MEDIDO no `.docx` oficial (p.11, e o abstract na p.12): cada linha começa em
+ * x=30,04 — sem recuo — e o rótulo e o texto dividem a linha ("Objetivo: Lorem
+ * ipsum..."). O gerador saía com o valor em BLOCO (linha própria, logo abaixo do
+ * rótulo) e o parágrafo recuado 12,5 mm (x=42,49): o `display: block` do
+ * `.pretextual-editavel` empurrava o valor para a linha de baixo, e o `text-indent`
+ * do `.par` do perfil recuava a linha do rótulo. As duas medidas estão presas no
+ * `conferir-pretextuais-gerados.py` (âncora por x contra o modelo) e no
+ * `conferir-conformidade.py` (o `display` e o `text-indent` computados). */
 html[data-perfil-documento="tese-unifesp"] .unifesp-resumo { text-align: justify; }
-html[data-perfil-documento="tese-unifesp"] .unifesp-resumo .pretextual-editavel { display: block; text-indent: var(--unifesp-indent); }
-html[data-perfil-documento="tese-unifesp"] .unifesp-resumo .pretextual-editavel:first-child { text-indent: 0; }
+html[data-perfil-documento="tese-unifesp"] .unifesp-resumo .par { text-indent: 0; }
+html[data-perfil-documento="tese-unifesp"] .unifesp-resumo .pretextual-editavel { display: inline; text-indent: 0; }
 html[data-perfil-documento="tese-unifesp"] .unifesp-palavras-chave { margin-top: 1em; text-indent: 0; }
 html[data-perfil-documento="tese-unifesp"] .unifesp-palavras-chave .pretextual-editavel { display: inline-block; min-width: 45mm; text-indent: 0; }
 

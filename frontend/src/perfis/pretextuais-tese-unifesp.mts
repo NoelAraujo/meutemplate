@@ -131,12 +131,22 @@ function paginasDeLista(id: string, titulo: string, entradas: string[]): PaginaI
   ));
 }
 
-/** As cinco seções do resumo estruturado (norma 4.1.12). */
+/**
+ * As QUATRO subdivisões do resumo estruturado, na ordem da norma 4.1.12:
+ * "Objetivo, Métodos, Resultados e Conclusão".
+ *
+ * O rótulo da quarta é **"Conclusões"**, no PLURAL, e não é descuido: a norma
+ * 4.1.12 lista no singular, mas o EXEMPLO dela (p.37) imprime "Conclusões:" e os
+ * DOIS templates oficiais imprimem "Conclusões:" no resumo e "Conclusões" no
+ * título da seção final (medido no `word/document.xml` dos dois `.docx`). O
+ * produto reproduz o modelo que a instituição publica, e aqui o exemplo da norma
+ * e o modelo concordam contra a lista — o inglês acompanha ("Conclusions").
+ */
 const SECOES_RESUMO = [
   { campo: 'resumoObjetivo', en: 'abstractObjective', rotulo: 'Objetivo', rotuloEn: 'Objective' },
   { campo: 'resumoMetodos', en: 'abstractMethods', rotulo: 'Métodos', rotuloEn: 'Methods' },
   { campo: 'resumoResultados', en: 'abstractResults', rotulo: 'Resultados', rotuloEn: 'Results' },
-  { campo: 'resumoConclusao', en: 'abstractConclusion', rotulo: 'Conclusão', rotuloEn: 'Conclusion' },
+  { campo: 'resumoConclusao', en: 'abstractConclusion', rotulo: 'Conclusões', rotuloEn: 'Conclusions' },
 ];
 
 function resumoEstruturado(id: unknown, dados: DadosIta, ingles: boolean, titulo: string): string {
