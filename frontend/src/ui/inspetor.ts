@@ -89,6 +89,29 @@ const ROTULO_DO_CATALOGO: Record<string, string> = {
  * `docs/arquitetura/CURSOS-E-PROGRAMAS.md`. O autor do trabalho quer escolher o
  * curso, não ler a nossa nota de manutenção.
  */
+/**
+ * As `<option>` de um catálogo — com a cascata aplicada e o valor atual
+ * preservado.
+ *
+ * Exportada porque é usada em DOIS momentos: ao montar o formulário e ao
+ * ATUALIZAR as opções na hora em que o campo que filtra muda (ver
+ * `atualizarCascata`). Duas montagens diferentes divergiriam.
+ */
+export function opcoesDoCatalogo(catalogo: CatalogoDeCursos, atual: string, valorDoFiltro: unknown): string {
+  const visiveis = itensVisiveis(catalogo, valorDoFiltro);
+  const conhecido = catalogo.itens.includes(atual);
+  // O valor que já está no bloco NUNCA some do formulário: se o filtro o esconde
+  // (é de outra cidade), ele entra como a primeira opção.
+  const foraDoFiltro = Boolean(atual) && !visiveis.includes(atual);
+  const personalizado = foraDoFiltro
+    ? `<option value="${esc(atual)}" selected>${conhecido ? esc(atual) : `Personalizado: ${esc(atual)}`}</option>`
+    : '';
+  const opcoes = visiveis
+    .map((item) => `<option value="${esc(item)}"${item === atual ? ' selected' : ''}>${esc(item)}</option>`)
+    .join('');
+  return `<option value=""${atual ? '' : ' selected'}>— Selecione —</option>${personalizado}${opcoes}`;
+}
+
 export function htmlDoCatalogoDeCursos({ bloco, campo, catalogo, aberto }: {
   bloco: BlocoInspetor;
   campo: string;
@@ -96,27 +119,17 @@ export function htmlDoCatalogoDeCursos({ bloco, campo, catalogo, aberto }: {
   aberto: boolean;
 }): string {
   const atual = String(bloco.dados?.[campo] ?? '').trim();
+  const rotulo = ROTULO_DO_CATALOGO[campo] ?? campo;
   // CASCATA: se o catálogo depende de outro campo (na UNIFESP, a cidade), só os
   // itens daquele valor aparecem. Escolher São José dos Campos tira da lista os
   // programas da Escola Paulista de Medicina.
-  const visiveis = itensVisiveis(catalogo, catalogo.filtro ? bloco.dados?.[catalogo.filtro.campo] : '');
-  const conhecido = catalogo.itens.includes(atual);
-  const opcoes = visiveis
-    .map((item) => `<option value="${esc(item)}"${item === atual ? ' selected' : ''}>${esc(item)}</option>`)
-    .join('');
-  // O valor que já está no bloco NUNCA some do formulário: se o filtro o esconde
-  // (é de outra cidade), ele entra como a primeira opção.
-  const foraDoFiltro = Boolean(atual) && !visiveis.includes(atual);
-  const personalizado = foraDoFiltro
-    ? `<option value="${esc(atual)}" selected>${conhecido ? esc(atual) : `Personalizado: ${esc(atual)}`}</option>`
-    : '';
-  const rotulo = ROTULO_DO_CATALOGO[campo] ?? campo;
+  const filtro = catalogo.filtro ? bloco.dados?.[catalogo.filtro.campo] : '';
   return `<details class="grupo-campos" data-grupo="catalogo-${esc(campo)}"${aberto ? ' open' : ''}>`
     + `<summary>${esc(catalogo.titulo)}</summary>`
     + '<div class="grupo-corpo">'
     + `<div class="campo"><label for="catalogo-${esc(campo)}">${esc(rotulo)}</label>`
     + `<select id="catalogo-${esc(campo)}" class="campo" data-key="${esc(campo)}" data-catalogo-campo="${esc(campo)}">`
-    + `<option value=""${atual ? '' : ' selected'}>— Selecione —</option>${personalizado}${opcoes}`
+    + opcoesDoCatalogo(catalogo, atual, filtro)
     + '</select></div>'
     + '</div></details>';
 }
@@ -912,8 +925,29 @@ export function criarInspetor({
     return true;
   }
 
-  function aoEditarCampo(e: Event): void {
-    if (editarReferenciaGuiada(e)) return;
+  /**
+   * Refaz as opções dos seletores que têm CASCATA, sem reconstruir o painel.
+   *
+   * O `desenhar()` roda quando a SELEÇÃO muda; uma troca de campo não o chama.
+   * Trocar a cidade, então, deixava a lista de programas como estava, e o filtro
+   * só valia na primeira montagem. Aqui as opções são refeitas na hora, com o
+   * resto do painel (e o foco de quem está mexendo) intacto.
+   */
+  function atualizarCascata(b: BlocoInspetor, campoMudado = ''): void {
+    const perfil = document.documentElement.dataset.perfilDocumento ?? '';
+    for (const select of elInspetor.querySelectorAll<HTMLSelectElement>('[data-catalogo-campo]')) {
+      const campo = select.dataset.catalogoCampo ?? '';
+      const catalogo = catalogoDeCurso(perfil, campo);
+      if (!catalogo?.filtro) continue;
+      // Só o seletor que DEPENDE do campo mexido é refeito (e, vindo do
+      // inspetor, o campo mudado é conhecido; vindo da folha, também).
+      if (campoMudado && catalogo.filtro.campo !== campoMudado) continue;
+      const atual = String(b.dados?.[campo] ?? '').trim();
+      select.innerHTML = opcoesDoCatalogo(catalogo, atual, b.dados?.[catalogo.filtro.campo]);
+    }
+  }
+
+  function aoEditarCampo(e: Event): void {    if (editarReferenciaGuiada(e)) return;
     const alvo = e.target instanceof Element ? e.target : null;
     const campo = alvo?.closest<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('[data-key]');
     if (!campo) return;
@@ -933,6 +967,9 @@ export function criarInspetor({
       valor,
     });
     estado.updateDados(b.id, chave, valor);
+    // A CASCATA precisa reagir NA HORA: o `desenhar()` só acontece quando a
+    // SELEÇÃO muda, então trocar a cidade não refazia a lista de programas.
+    atualizarCascata(b, chave);
     if (b.tipo === TIPO_BLOCO.REFERENCIA && chave === 'bibtex') {
       const entrada = analisarBibTeX(campo.value);
       const resumo = elInspetor.querySelector('[data-bibtex-resumo]');
@@ -977,6 +1014,11 @@ export function criarInspetor({
     const campoPretextual = alvo.closest<HTMLElement>('[data-pretextual-direct]');
     if (!campoPretextual || !paginas.contains(campoPretextual)
         || campoPretextual.dataset.id !== estado.selecao) return;
+
+    // Editar a CIDADE na própria folha também refaz a lista de programas do
+    // inspetor: a cascata não pode depender de ONDE o campo foi mexido.
+    const blocoNaFolha = estado.blocoPorId(estado.selecao);
+    if (blocoNaFolha) atualizarCascata(blocoNaFolha, campoPretextual.dataset.campo ?? '');
 
     if (campoPretextual.dataset.campo === 'curso') {
       const selectCurso = elInspetor.querySelector<HTMLSelectElement>('[data-pretextual-curso], [data-unip-curso-select]');

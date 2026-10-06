@@ -13,7 +13,7 @@ instalarDomFalso({
   '--col-nota': '0mm', '--col-texto': '160mm', '--entrelinha': '17.9327pt', '--nota-ent': '11.9552pt',
 });
 
-const { htmlDoCatalogoDeCursos } = await import('./inspetor.ts');
+const { htmlDoCatalogoDeCursos, opcoesDoCatalogo } = await import('./inspetor.ts');
 const { catalogoDeCurso, valorDoFiltro } = await import('../perfis/cursos.mts');
 
 const bloco = (dados) => ({ id: 'b1', tipo: 'pretextuais-unifesp', dados });
@@ -51,4 +51,29 @@ test('o menu do campo lê o valor do filtro dos dados do bloco', () => {
   assert.equal(valorDoFiltro(catalogo, undefined), '');
   // Catálogo sem filtro (a UNIP) nunca filtra, mesmo com cidade preenchida.
   assert.equal(valorDoFiltro(catalogoDeCurso('tcc-unip', 'curso'), { cidade: 'Santos' }), '');
+});
+
+// O `opcoesDoCatalogo` é o que a ATUALIZAÇÃO usa: o mesmo pedaço que monta o
+// formulário refaz as opções quando a cidade muda (o `desenhar()` do inspetor só
+// roda quando a SELEÇÃO muda, e era por isso que a lista ficava velha).
+test('as opções de um catálogo marcam o valor atual e respeitam a cascata', () => {
+  const catalogo = unifesp();
+  const semFiltro = opcoesDoCatalogo(catalogo, '', '');
+  assert.match(semFiltro, /Cardiologia/u);
+  assert.match(semFiltro, /Ciência da Computação/u);
+
+  const sjc = opcoesDoCatalogo(catalogo, '', 'São José dos Campos');
+  assert.match(sjc, /Ciência da Computação/u);
+  assert.doesNotMatch(sjc, /Cardiologia/u);
+
+  // O item escolhido sai marcado como `selected`.
+  const escolhido = opcoesDoCatalogo(catalogo, 'Programa de Pós-Graduação em Ciência da Computação', 'São José dos Campos');
+  assert.match(escolhido, /value="Programa de Pós-Graduação em Ciência da Computação" selected/u);
+});
+
+test('o valor do bloco continua no formulário quando a cidade o esconde', () => {
+  const opcoes = opcoesDoCatalogo(unifesp(), 'Programa de Pós-Graduação em Cardiologia', 'Santos');
+  assert.match(opcoes, /value="Programa de Pós-Graduação em Cardiologia" selected/u,
+    'trocar a cidade não pode desfazer a escolha que já estava no trabalho');
+  assert.doesNotMatch(opcoes, /value="Programa de Pós-Graduação em Serviço Social e Políticas Sociais" selected/u);
 });

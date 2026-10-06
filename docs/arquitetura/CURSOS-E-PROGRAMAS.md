@@ -53,6 +53,13 @@ Três regras fazem a cascata ser segura:
    programa de São Paulo e troca a cidade para Santos, ele continua no `select`
    como primeira opção, para a escolha não ser desfeita por acidente.
 
+**A lista se refaz na hora, e nos dois sentidos.** O inspetor só se redesenha
+quando a *seleção* muda (`desenhar()`), então a troca de cidade precisa atualizar
+as opções por conta própria — `atualizarCascata`, em `ui/inspetor.ts`, chamada
+tanto pelo campo do inspetor quanto pela edição **na folha**. Sem isso o filtro
+valia só na primeira montagem, e a lista ficava velha na segunda troca (foi o
+defeito que o `testes/perfis/cascata-catalogo.py` passou a pegar no navegador).
+
 **A UNIP não filtra, de propósito:** ela é rede nacional e o curso depende da
 localidade, mas a página oficial **não publica** o mapa curso × localidade (cada
 curso tem a sua lista de campi, em outra página). Filtrar seria chutar. Se um dia
