@@ -59,20 +59,31 @@ export function temPilha(classesPorFolha: readonly (readonly string[])[]): boole
 }
 
 /**
- * Onde a pilha TERMINA: na abertura do primeiro capítulo — ou no fim do
- * documento, quando ele só tem pré-textuais.
+ * Onde a pilha TERMINA: depois da ÚLTIMA folha pré-textual.
  *
- * Este é o desenho do TG ITA, e vale para TODOS os perfis: parar na última
- * folha pré-textual (o que os outros faziam) deixava a pilha quebrada quando
- * havia uma folha em branco ou qualquer outra folha no meio do caminho, com o
- * leque desenhado atrás de uma folha solta.
+ * O CONTRATO do empilhamento, em uma frase: **só a âncora fica visível, e a
+ * folha seguinte é a primeira folha ESCRITA do trabalho** (a introdução ou o
+ * que o autor puser primeiro). A pilha recolhe, portanto, TODA a sequência
+ * pré-textual que vem depois da âncora — e as folhas em branco de paridade que
+ * estiverem no meio dela (UNIP e USP), que também pertencem à sequência.
+ *
+ * NÃO procure a "abertura do primeiro capítulo" por `.capitulo`: na UNIFESP o
+ * RESUMO já é um `<header class="capitulo capitulo-pos-textual">`, então a
+ * procura parava ali e agradecimentos, sumário e companhia ficavam à mostra. A
+ * classe da FOLHA (`papel-pretextual`) é o único critério confiável — foi assim
+ * que este desenho quebrou depois de "melhorado".
+ *
+ * Com o empilhamento DESLIGADO nada disto vale: nenhuma folha é escondida e o
+ * CSS da pilha não se aplica (ele depende de `[data-pretextuais-empilhados]`).
  */
-export function fimDaPilha(
-  classesPorFolha: readonly (readonly string[])[], primeiraAbertura: number,
-): number {
+export function fimDaPilha(classesPorFolha: readonly (readonly string[])[]): number {
   const ancora = ancoraDaPilha(classesPorFolha);
   if (ancora < 0) return 0;
-  return primeiraAbertura > ancora ? primeiraAbertura : classesPorFolha.length;
+  let fim = ancora + 1;
+  while (fim < classesPorFolha.length
+    && (classesPorFolha[fim].includes('papel-pretextual')
+      || classesPorFolha[fim].includes('papel-em-branco-unip'))) fim += 1;
+  return fim;
 }
 
 export function atualizarEmpilhamentoPretextuais(): void {
@@ -83,7 +94,6 @@ export function atualizarEmpilhamentoPretextuais(): void {
   // não há — o caso da Tese ITA). A disponibilidade não é uma lista de perfis:
   // é o que o autor vê.
   const capa = ancoraDaPilha(classesPorFolha);
-  const primeiraAbertura = folhas.findIndex((folha) => folha.querySelector('.capitulo'));
   const disponivel = temPilha(classesPorFolha);
 
   botao.hidden = !disponivel;
@@ -99,8 +109,9 @@ export function atualizarEmpilhamentoPretextuais(): void {
   }
 
   if (recolher) {
-    // Um desenho só para todos: o do TG ITA (ver `fimDaPilha`).
-    const ocultas = folhas.slice(capa + 1, fimDaPilha(classesPorFolha, primeiraAbertura));
+    // Um desenho só para todos os perfis (ver `fimDaPilha`): some tudo o que é
+    // pré-textual, e a próxima folha visível é a primeira escrita.
+    const ocultas = folhas.slice(capa + 1, fimDaPilha(classesPorFolha));
     for (const folha of ocultas) {
       folha.classList.add('pretextual-empilhada-oculta');
       folha.setAttribute('aria-hidden', 'true');

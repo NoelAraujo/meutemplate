@@ -50,19 +50,21 @@ test('tem o que empilhar quando há pré-textuais depois da âncora', () => {
   assert.equal(temPilha([CAPA, EM_BRANCO, CONTEUDO]), true);
 });
 
-test('a pilha vai da âncora até a abertura do capítulo — o desenho do TG ITA, em todos', () => {
-  // TG ITA: capa + pré-textuais, o capítulo abre na folha 7.
-  const tg = [CAPA, ROSTO, SUMARIO, SUMARIO, SUMARIO, SUMARIO, CONTEUDO, CONTEUDO];
-  assert.equal(fimDaPilha(tg, 6), 6, 'recolhe da 2.ª até a 6.ª');
-  // TESE ITA: sem capa, a âncora é a folha de rosto e o capítulo abre na 4.ª.
-  const tese = [ROSTO, SUMARIO, SUMARIO, CONTEUDO];
-  assert.equal(fimDaPilha(tese, 3), 3, 'o MESMO desenho, com a âncora na rosto');
-  // Uma folha que NÃO é pré-textual no meio não quebra a pilha: o fim é a
-  // abertura do capítulo, e não a última pré-textual (era o defeito dos outros
-  // perfis, que deixavam o leque atrás de uma folha solta).
-  const comBranco = [ROSTO, EM_BRANCO, SUMARIO, CONTEUDO];
-  assert.equal(fimDaPilha(comBranco, 3), 3);
-  // Documento só com pré-textuais: recolhe tudo o que vem depois da âncora.
-  assert.equal(fimDaPilha(tese, -1), tese.length, 'sem capítulo, até o fim');
-  assert.equal(fimDaPilha([CONTEUDO], 0), 0, 'sem pré-textual não há pilha');
+test('o CONTRATO: com a pilha ligada só a âncora aparece, e a próxima folha é a escrita', () => {
+  // A sequência real da UNIFESP: capa, rosto, ficha, identificação, aprovação,
+  // declaração, resumo, abstract, sumário — e só então a introdução.
+  const unifesp = [CAPA, ROSTO, ROSTO, ROSTO, ROSTO, ROSTO, SUMARIO, SUMARIO, SUMARIO, CONTEUDO, CONTEUDO];
+  const fim = fimDaPilha(unifesp);
+  assert.equal(fim, 9, 'recolhe TUDO o que é pré-textual: a próxima visível é a 10.ª, a introdução');
+  assert.equal(unifesp[fim], CONTEUDO, 'a folha seguinte é a primeira escrita');
+  // A armadilha que quebrou este desenho: na UNIFESP o RESUMO já é um
+  // `<header class="capitulo">`. O critério é a classe da FOLHA, não o
+  // `.capitulo` — por isso `fimDaPilha` não olha para dentro das folhas.
+  const comCapituloNoResumo = [CAPA, SUMARIO, SUMARIO, CONTEUDO];
+  assert.equal(fimDaPilha(comCapituloNoResumo), 3, 'sumário (que traz .capitulo) não encerra a pilha');
+  // Sem capítulo depois (documento só com pré-textuais): recolhe até o fim.
+  assert.equal(fimDaPilha([CAPA, SUMARIO, SUMARIO]), 3);
+  // A branca de paridade no meio da sequência também é recolhida (UNIP e USP).
+  assert.equal(fimDaPilha([CAPA, EM_BRANCO, SUMARIO, CONTEUDO]), 3);
+  assert.equal(fimDaPilha([CONTEUDO]), 0, 'sem pré-textual não há pilha');
 });
