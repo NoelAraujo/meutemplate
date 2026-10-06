@@ -599,6 +599,17 @@ a classe dá o vão de `--unip-float-gap` — passou a ser emitida.
    `paridadeAlvo` e a seção primária usava um `if (perfil === 'tcc-unip')`
    cravado no meio do `montarPaginas`.
 
+10. **A USP entra como DOIS templates, um por língua** (decidido pelo dono). O
+   Pacote USPSC entrega o modelo do IFSC em português e em inglês, e a variação
+   não é um parâmetro do documento: ela está espalhada em **linhas comentadas**
+   dentro do `USPSC-pre-textual-IFSC.tex` (o `\titulo{}` português com o inglês
+   logo abaixo comentado) e no preâmbulo dos dois `.tex` (idioma, estilo
+   bibliográfico, código do Programa e a ordem resumo/abstract). Cada língua vira
+   um template próprio (`usp-ifsc` e `usp-ifsc-en`) porque é isso que o aluno
+   escolhe de fato na hora de escrever — e porque um seletor de "idioma" no meio
+   do documento teria de mexer em campos espalhados. O layout é o mesmo, então os
+   dois compartilham o `css/usp-ifsc.css`.
+
 ### 3.4 Por perfil
 
 | Perfil | Pré-textuais que gera | O que falta |
@@ -607,6 +618,8 @@ a classe dá o vão de `--unip-float-gap` — passou a ser emitida.
 | `tcc-unip` | capa, rosto, ficha, aprovação, dedicatória, agradecimentos, epígrafe, resumo, abstract, listas, sumário, errata, apêndices, anexos, referências — e o **índice** (o guia o lista como pós-textual opcional) | lombada · glossário |
 | `tese-ita` | folha de rosto (com natureza e banca), verso com CIP + referência + cessão, dedicatória, agradecimentos, epígrafe, resumo, abstract, listas e sumário — mais a errata e o índice opcional | glossário · lombada |
 | `tese-unifesp` | capa, folha de rosto, ficha no verso, folha de identificação, folha de aprovação, declaração de uso de IA, resumo e abstract **estruturados**, sumário, listas, errata e as demais folhas opcionais — com as referências e as chamadas no estilo **Vancouver** | bibliografia consultada · lombada · exportação LaTeX do estilo numérico (`toTeX` ainda devolve vazio nos perfis acadêmicos) · botão na interface para trocar o sistema de citação |
+| `usp-ifsc` | **em andamento** — o corpo já sai no modelo (Latin Modern Roman 12/1,5, títulos em Latin Modern **Sans** caixa alta, mancha ESPELHADA 30/20 no anverso e 20/30 no verso, fólio no alto à direita a 18,48 mm) | **o gerador das folhas pré-textuais** (capa, rosto, ficha, errata, aprovação, dedicatória, agradecimentos, epígrafe, resumo, abstract, listas e sumário) · as regras de CSS dessas folhas (entram junto com o gerador, para a auditoria não acusar regra sem quem a emita) · o `frenteVerso` do bloco pré-textual nasce **ligado** (o modelo é `twoside, openright`) · o estilo de citação **numérico da ABNT** (`abntex2-num`), que não é o autor-data nem o Vancouver |
+| `usp-ifsc-en` | **em andamento** — o MESMO layout e o mesmo CSS do `usp-ifsc`; muda a língua | o mesmo do `usp-ifsc`, mais o que é da língua: `\selectlanguage{english}`, o estilo numérico **em inglês** (`abntex2-numeng`) e o **abstract ANTES do resumo** (o modelo em português faz o contrário) |
 
 **O sumário, perfil a perfil** (tudo medido com `medir-sumario.py`, que também
 cobra a regra de cada um):

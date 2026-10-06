@@ -121,6 +121,18 @@ const IDENTIDADES_BASE: Record<string, IdentidadeDeGrupo> = {
     logoCor: '#FFED00', icone: '',
   },
   UNIFESP: { logo: 'imagens/instituicoes/unifesp.png', cor: '#0B7A4B', fundo: null, logoCor: null, icone: '' },
+  // A capa do modelo do IFSC é SÓ TEXTO (conferido: nenhuma imagem na p.1 dos
+  // exemplos compilados que a biblioteca publica), então não há logo oficial a
+  // versionar — o cartão usa o desenho de reserva.
+  USP: {
+    logo: null,
+    fundo: null,
+    logoCor: null,
+    cor: '#1B3A6B',
+    icone: '<svg viewBox="0 0 108 108" aria-hidden="true">'
+      + '<path d="M24 74V34h10l20 26V34h10v40H54L34 48v26z" fill="none" stroke="currentColor" stroke-width="6"/>'
+      + '<path d="M20 84h68" stroke="currentColor" stroke-width="6"/></svg>',
+  },
 };
 
 const ehComposicao = (valor: unknown): valor is ComposicaoDePerfil =>
@@ -224,6 +236,28 @@ const GRUPOS: Array<{ id: string; nome: string; identidade: IdentidadeDeGrupo; p
         css: ['css/academico.css', 'css/tese-unifesp.css'], composicao: 'uma-coluna',
         descricao: 'Dissertação ou tese conforme as Normas para formatação da Biblioteca UNIFESP (Arial 12, margens 30/20).',
         termos: ['dissertação', 'tese', 'mestrado', 'doutorado', 'pós-graduação', 'unifesp'],
+      },
+    ],
+  },
+  {
+    id: 'usp', nome: 'USP', identidade: IDENTIDADES_BASE.USP,
+    // Dois TEMPLATES, um por língua: o Pacote USPSC entrega o modelo do IFSC em
+    // português e em inglês, e o que muda entre eles é o idioma do texto, o
+    // estilo de citação numérico de cada língua e a ordem do resumo/abstract —
+    // tudo o que o editor precisa saber para gerar as folhas. O layout é o
+    // mesmo, então os dois compartilham o CSS.
+    perfis: [
+      {
+        id: 'usp-ifsc', versao: 1, nome: 'USP IFSC (português)',
+        css: ['css/academico.css', 'css/usp-ifsc.css'], composicao: 'uma-coluna',
+        descricao: 'Dissertação ou tese no modelo do IFSC (Instituto de Física de São Carlos) — Pacote USPSC 3.2, em português.',
+        termos: ['usp', 'ifsc', 'são carlos', 'dissertação', 'tese', 'mestrado', 'doutorado', 'pós-graduação', 'abntex2'],
+      },
+      {
+        id: 'usp-ifsc-en', versao: 1, nome: 'USP IFSC (inglês)',
+        css: ['css/academico.css', 'css/usp-ifsc.css'], composicao: 'uma-coluna',
+        descricao: 'Dissertação ou tese no modelo do IFSC (Instituto de Física de São Carlos) — Pacote USPSC 3.2, em inglês.',
+        termos: ['usp', 'ifsc', 'são carlos', 'thesis', 'dissertation', 'english', 'inglês', 'pós-graduação'],
       },
     ],
   },

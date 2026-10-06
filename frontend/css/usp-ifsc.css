@@ -1,0 +1,254 @@
+/* Modelos da USP de São Carlos — IFSC, em PORTUGUÊS e em INGLÊS.
+ *
+ * Ordem de carregamento: artbook.css → academico.css → usp-ifsc.css.
+ * Escopo: html[data-perfil-documento="usp-ifsc"] e
+ *         html[data-perfil-documento="usp-ifsc-en"].
+ *
+ * Os DOIS perfis compartilham este arquivo de propósito: o layout é o mesmo e a
+ * língua é que muda (idioma do texto, estilo de citação numérico em português ou
+ * em inglês, ordem do resumo/abstract). O que muda de língua mora no gerador das
+ * folhas pré-textuais, não aqui.
+ *
+ * FONTE DAS MEDIDAS — `testes/mockup-tcc/Tese_USP_IFSC/`:
+ *   - `pacote/USPSC-3.2/` — o Pacote USPSC 3.2 da Biblioteca da Prefeitura do
+ *     Campus USP de São Carlos (classe `USPSC.cls`, derivada da `abntex2`
+ *     v1.9.5, memoir). Os dois modelos são `USPSC-modelo-IFSCp.tex` (português)
+ *     e `USPSC-modelo-IFSCe.tex` (inglês), e o pré-textual de cada Unidade está
+ *     em `USPSC-pre-textual-IFSC.tex` — que traz as DUAS línguas de cada campo
+ *     como linhas comentadas (é por isso que cada língua é um template).
+ *   - `ifsc-pdf/USPSC-modelo-IFSCp-MFTEp.pdf` e `...IFSCe-MFTEe.pdf` — os
+ *     exemplos JÁ COMPILADOS que a biblioteca publica. É contra eles que este
+ *     arquivo é medido; o `README.md` da pasta traz a origem e as duas trocas
+ *     necessárias para compilar nesta máquina (idiomas auxiliares e um pacote
+ *     não usado).
+ *
+ * O modelo usa `twoside, openright`: frente e verso, com cada elemento
+ * pré-textual e cada seção primária no ANVERSO. Por isso o perfil nasce com o
+ * interruptor `frenteVerso` ligado (ver §3.3 do CHECKLIST) e a mancha é
+ * ESPELHADA — MEDIDO no `IFSCp-MFTEp.pdf`:
+ *
+ *   p.31 (anverso) x 29,85 → 189,91   (margens 30 / 20 mm)
+ *   p.34 (verso)   x 20,02 → 180,23   (margens 20 / 30 mm)
+ *   largura da mancha: 160 mm nos dois
+ *
+ * (conferido em quatro páginas de corpo: p.31/33/37 no anverso, p.34/36 no
+ * verso.) Nenhum dos outros perfis acadêmicos espelha: os modelos deles são só
+ * frente.
+ *
+ * TeX pt = 1/72.27 in; CSS pt = 1/72 in. Os valores tipográficos abaixo
+ * convertem TeX pt por 72/72.27 = 0,99626 (mesma convenção de `tese-ita.css`).
+ */
+
+/* --- Latin Modern Roman, o corpo, e Latin Modern Sans, os títulos -----------
+ * A classe não carrega pacote de fonte: o documento sai na fonte padrão do
+ * LaTeX. MEDIDO no exemplo oficial — o corpo é `LMRoman12-Regular` a 11,96 pt e
+ * os títulos de seção, a capa e o rótulo das listas são `LMSans10-Bold` (a
+ * família SANS do Computer Modern), a 11,96 pt no corpo e 17,22 pt na capa.
+ *
+ * Latin Modern é a versão OpenType da mesma fonte (GUST Font License,
+ * redistribuível). `lmroman12-*` é o desenho de 12 pt, que é o corpo do
+ * documento; LaTeX não tem itálico negrito de 12 pt e substitui pelo de 10 pt —
+ * é o que a quarta face faz aqui. O `lmsans10-*` é o desenho de 10 pt, que o
+ * LaTeX ESCALA (17,22 pt na capa é o mesmo desenho ampliado, e é o que o
+ * `font-size` faz no navegador). */
+@font-face {
+  font-family: 'Latin Modern Roman';
+  src: url('../fonts/lmroman12-regular.otf') format('opentype');
+  font-weight: 400; font-style: normal; font-display: block;
+}
+@font-face {
+  font-family: 'Latin Modern Roman';
+  src: url('../fonts/lmroman12-bold.otf') format('opentype');
+  font-weight: 700; font-style: normal; font-display: block;
+}
+@font-face {
+  font-family: 'Latin Modern Roman';
+  src: url('../fonts/lmroman12-italic.otf') format('opentype');
+  font-weight: 400; font-style: italic; font-display: block;
+}
+@font-face {
+  font-family: 'Latin Modern Roman';
+  src: url('../fonts/lmroman10-bolditalic.otf') format('opentype');
+  font-weight: 700; font-style: italic; font-display: block;
+}
+@font-face {
+  font-family: 'Latin Modern Sans';
+  src: url('../fonts/lmsans10-regular.otf') format('opentype');
+  font-weight: 400; font-style: normal; font-display: block;
+}
+@font-face {
+  font-family: 'Latin Modern Sans';
+  src: url('../fonts/lmsans10-bold.otf') format('opentype');
+  font-weight: 700; font-style: normal; font-display: block;
+}
+
+html[data-perfil-documento="usp-ifsc"],
+html[data-perfil-documento="usp-ifsc-en"] {
+  --papel-w: 210mm;
+  --papel-h: 297mm;
+  /* `geometry` do abntex2 (o padrão que a USPSC não altera): interna 3 cm,
+   * externa 2 cm, topo 3 cm, base 2 cm. Em frente/verso, a INTERNA é a da
+   * encadernação — é o que faz a mancha espelhar. */
+  --m-topo: 30mm;
+  --m-base: 20mm;
+  --m-lat: 30mm;          /* anverso: a interna (3 cm) fica à esquerda */
+  --m-lat-verso: 20mm;    /* verso: a interna passa para a direita */
+  --mancha-w: 160mm;
+  --mancha-h: 247mm;
+  --gutter: 0mm;
+  --col-nota: 0mm;
+  --col-texto: 160mm;
+  --mancha-font: 'Latin Modern Roman', 'LM Roman 12', 'Times New Roman', 'Liberation Serif', serif;
+  --usp-font-titulo: 'Latin Modern Sans', 'LM Sans 10', 'TeX Gyre Heros', Arial, sans-serif;
+
+  /* 12 pt com \onehalfspacing. MEDIDO no exemplo oficial p.33: 6,30 a 6,37 mm de
+   * linha a linha (17,86 a 18,06 pt de PDF = 17,93 a 18,13 pt de TeX). */
+  --corpo: 11.9552pt;
+  --entrelinha: 17.9327pt;
+  /* \setlength{\parindent}{1.3cm} e \setlength{\parskip}{0.2cm}, no preâmbulo
+   * dos DOIS modelos (USPSC-modelo-IFSC{p,e}.tex, linhas 204 e 207). */
+  --usp-indent: 13mm;
+  --usp-parskip: 5.6693pt;   /* 0,2 cm */
+  --parskip: var(--usp-parskip);
+
+  /* \renewcommand{\ABNTEXchapterfontsize}{\fontsize{12}{12}\bfseries} e as
+   * demais no mesmo preâmbulo: TODO título de seção sai a 12 pt, negrito nos
+   * dois primeiros níveis e normal do terceiro em diante. MEDIDO: o capítulo
+   * "1 INTRODUÇÃO" em `LMSans10-Bold` 11,96 pt (p.31) — a caixa alta vem de
+   * `chapter=TITLE`, opção da classe. */
+  --usp-titulo: 11.9552pt;
+  --usp-titulo-ent: 17.9327pt;
+  --capitulo: 11.9552pt;
+  --pequeno: 11.9552pt;
+  --pequeno-ent: 14.4462pt;
+  --nota: 9.9626pt;
+  --nota-ent: 11.9552pt;
+  /* Corpo das referências e das citações longas: espaço simples, como manda a
+   * NBR 10520 para a citação longa. */
+  --usp-simples: 14.4462pt;
+
+  /* Fólio: canto SUPERIOR direito, `LMRoman10-Regular` 10,91 pt (o `\small` do
+   * abntex2). MEDIDO no exemplo oficial: y = 18,48 mm, x terminando em 186,03
+   * mm — 24 mm da borda direita, que é a margem externa do anverso. */
+  --folio-topo: 18.48mm;
+  --folio-largura: 160mm;
+  --folio-bleed: 0mm;
+  --usp-folio: 10.9091pt;
+
+  /* Vão depois do título do capítulo. MEDIDO na p.31: o título do capítulo está
+   * em y=30,92 e a primeira linha do texto em y=53,27 (22,35 mm entre as
+   * tintas) — o `\ABNTEXchapterfontsize` a 12/12 e o vão do abntex2. */
+  --abaixo-capitulo: 22.35mm;
+
+  --fio: .5pt;
+  --ink: #000;
+  --rulegray: #000;
+  --notegray: #000;
+  --mustard: #000;
+}
+
+html[data-perfil-documento="usp-ifsc"] .papel,
+html[data-perfil-documento="usp-ifsc-en"] .papel {
+  flex-shrink: 0;
+  background: #fff;
+  color: #000;
+}
+
+/* --- a mancha ESPELHADA -----------------------------------------------------
+ * `academico.css` posiciona a mancha em `left: var(--m-lat)`; aqui o VERSO
+ * recebe a margem interna (3 cm) do lado direito, que é o que a encadernação
+ * pede. A paridade vem do `data-paridade` que o `app/folhas.ts` escreve em cada
+ * `.papel` — a mesma chave que decide o lado do fólio. */
+html[data-perfil-documento="usp-ifsc"] .mancha,
+html[data-perfil-documento="usp-ifsc-en"] .mancha {
+  left: var(--m-lat);
+  width: var(--mancha-w);
+}
+html[data-perfil-documento="usp-ifsc"] .papel[data-paridade="par"] .mancha,
+html[data-perfil-documento="usp-ifsc-en"] .papel[data-paridade="par"] .mancha {
+  left: var(--m-lat-verso);
+}
+
+/* --- fólio no alto à direita ------------------------------------------------
+ * A classe `USPSC.cls` configura o cabeçalho "contendo apenas o número da
+ * página" (o `USPSC1.cls`, alternativa, traz cabeçalho diferente para pares e
+ * ímpares). MEDIDO: o número termina em x=186,03 mm nas DUAS paridades — ou
+ * seja, ele fica na margem EXTERNA, e por isso a caixa do fólio é a da mancha
+ * (160 mm), que já espelha. */
+html[data-perfil-documento="usp-ifsc"] .folio,
+html[data-perfil-documento="usp-ifsc-en"] .folio {
+  top: var(--folio-topo);
+  width: var(--folio-largura);
+  font-family: var(--mancha-font);
+  font-size: var(--usp-folio);
+}
+html[data-perfil-documento="usp-ifsc"] .papel[data-paridade="par"] .folio,
+html[data-perfil-documento="usp-ifsc-en"] .papel[data-paridade="par"] .folio {
+  left: var(--m-lat-verso);
+}
+
+/* --- títulos de seção ------------------------------------------------------
+ * `chapter=TITLE` na classe: capítulo e seção em CAIXA ALTA. O corpo é 12 pt em
+ * todos os níveis; negrito no capítulo e na seção, normal do terceiro em diante
+ * (`\ABNTEXsubsubsectionfontsize` e seguintes são `\normalfont`). A família é a
+ * SANS do Latin Modern — o título NÃO acompanha a serifa do corpo. */
+html[data-perfil-documento="usp-ifsc"] .capitulo,
+html[data-perfil-documento="usp-ifsc-en"] .capitulo,
+html[data-perfil-documento="usp-ifsc"] .secao,
+html[data-perfil-documento="usp-ifsc-en"] .secao {
+  font-family: var(--usp-font-titulo);
+  font-size: var(--usp-titulo);
+  line-height: var(--usp-titulo-ent);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+html[data-perfil-documento="usp-ifsc"] .subsecao,
+html[data-perfil-documento="usp-ifsc-en"] .subsecao,
+html[data-perfil-documento="usp-ifsc"] .subsubsecao,
+html[data-perfil-documento="usp-ifsc-en"] .subsubsecao,
+html[data-perfil-documento="usp-ifsc"] .subsubsubsecao,
+html[data-perfil-documento="usp-ifsc-en"] .subsubsubsecao {
+  font-family: var(--usp-font-titulo);
+  font-size: var(--usp-titulo);
+  line-height: var(--usp-titulo-ent);
+  font-weight: 400;
+  text-transform: uppercase;
+}
+
+/* --- parágrafo -------------------------------------------------------------
+ * `\parindent 1,3 cm` (o abntex2 usaria 1,5 cm): a primeira linha recua 13 mm e
+ * o vão entre parágrafos é o `\parskip` de 0,2 cm. */
+html[data-perfil-documento="usp-ifsc"] .par,
+html[data-perfil-documento="usp-ifsc-en"] .par {
+  text-indent: var(--usp-indent);
+  margin: 0;
+}
+html[data-perfil-documento="usp-ifsc"] .par-literal,
+html[data-perfil-documento="usp-ifsc-en"] .par-literal {
+  text-indent: 0;
+}
+
+/* --- citação longa e referências ------------------------------------------
+ * NBR 10520:2023: citação com mais de três linhas sai em corpo menor, com recuo
+ * de 4 cm e espaço simples. O IFSC usa o sistema NUMÉRICO (o modelo carrega
+ * `abntex2-num-USPSC`), então a entrada das referências não é autor-data. */
+html[data-perfil-documento="usp-ifsc"] .citacao,
+html[data-perfil-documento="usp-ifsc-en"] .citacao {
+  font-size: var(--nota);
+  line-height: var(--usp-simples);
+  margin-left: 40mm;
+  font-style: normal;
+}
+html[data-perfil-documento="usp-ifsc"] .referencia,
+html[data-perfil-documento="usp-ifsc-en"] .referencia {
+  line-height: var(--usp-simples);
+  text-indent: 0;
+  margin: 0 0 var(--usp-parskip);
+}
+
+/* As folhas PRÉ-TEXTUAIS da USP (capa, rosto, ficha, aprovação, errata,
+ * dedicatória, agradecimentos, epígrafe, resumo, abstract, listas e sumário)
+ * ainda não têm gerador — as regras delas entram junto com ele, para a
+ * auditoria de CSS não acusar regra sem quem a emita. As medidas da capa e da
+ * folha de rosto já estão tiradas do exemplo oficial e registradas no README da
+ * pasta do modelo. */

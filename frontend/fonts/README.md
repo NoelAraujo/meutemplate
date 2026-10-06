@@ -5,7 +5,8 @@ Duas famílias, ambas versionadas aqui e carregadas por `@font-face`:
 | Família | Arquivos | Quem usa |
 | --- | --- | --- |
 | TeX Gyre Heros (clone do Helvetica) | `texgyreheros-*.otf` | `css/artbook.css` — o livro; e, por herança, os perfis acadêmicos sem fonte própria |
-| Latin Modern Roman (clone do Computer Modern) | `lmroman12-{regular,bold,italic}.otf`, `lmroman10-bolditalic.otf` | `css/tese-ita.css` — a pós-graduação do ITA |
+| Latin Modern Roman (clone do Computer Modern) | `lmroman12-{regular,bold,italic}.otf`, `lmroman10-bolditalic.otf` | `css/tese-ita.css` — a pós-graduação do ITA; e `css/usp-ifsc.css` — o corpo da USP/IFSC |
+| Latin Modern Sans (a sans do Computer Modern) | `lmsans10-{regular,bold}.otf` | `css/usp-ifsc.css` — os TÍTULOS da USP/IFSC |
 
 ## Latin Modern (perfil `tese-ita`)
 
@@ -27,6 +28,24 @@ cp -p $LM/lmroman10-bolditalic.otf frontend/fonts/
 `lmroman12-*` é o desenho de 12 pt, que é o corpo do documento. LaTeX também não
 tem itálico negrito de 12 pt — ele substitui pelo de 10 pt, e é o que a quarta
 face faz aqui.
+
+## Latin Modern Sans (perfil `usp-ifsc`)
+
+O Pacote USPSC também não carrega pacote de fonte, e o modelo do IFSC usa DUAS
+famílias do Computer Modern: o corpo em `LMRoman12-Regular` e os títulos — de
+seção, da capa e o rótulo das listas — em `LMSans10-Bold`. MEDIDO no exemplo
+oficial que a biblioteca publica (`Tese_USP_IFSC/ifsc-pdf/`): o capítulo
+"1 INTRODUÇÃO" e o "RESUMO" saem em `LMSans10-Bold` a 11,96 pt, e o título da
+capa a 17,22 pt (o MESMO desenho de 10 pt escalado, que é o que o `font-size`
+faz no navegador).
+
+```sh
+LM=/usr/share/texlive/texmf-dist/fonts/opentype/public/lm
+cp -p $LM/lmsans10-regular.otf frontend/fonts/
+cp -p $LM/lmsans10-bold.otf    frontend/fonts/
+```
+
+Mesma licença das outras (GUST Font License, redistribuível).
 
 ## TeX Gyre Heros
 

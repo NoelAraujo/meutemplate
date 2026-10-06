@@ -143,7 +143,10 @@ test('prepara instruções para os projetos existentes na pasta escolhida', asyn
   assert.ok(projeto.arquivos.has('artbook.py'));
 });
 
-const TEMPLATES = ['artbook', 'tg-ita', 'tese-ita', 'tcc-unip', 'tese-unifesp'];
+// Do CATÁLOGO, e não uma lista à mão: um template novo (a USP, por exemplo)
+// ganha skill sozinho, e o teste não vira uma lista paralela que envelhece.
+const { perfisBase } = await import('../perfis/documento.mts');
+const TEMPLATES = perfisBase.map((perfil) => perfil.id);
 const skillsDosTemplates = TEMPLATES.flatMap((id) => [
   `.claude/skills/template-${id}/SKILL.md`, `.agents/skills/template-${id}/SKILL.md`,
 ]);

@@ -72,6 +72,21 @@ export function frenteVersoAtivo(doc: any): boolean {
 }
 
 /**
+ * Os perfis ACADÊMICOS: os que montam folhas pré-textuais e, por isso, têm
+ * páginas pós-textuais (referências obrigatória, listas, apêndices).
+ *
+ * A lista é explícita de propósito — o Artbook é editorial, não é trabalho
+ * acadêmico —, mas ela NÃO pode ficar para trás quando um perfil novo entra: o
+ * `paginar.perfis-academicos.test.mjs` cobra que todo perfil de composição
+ * `uma-coluna` do catálogo esteja aqui. Foi assim que o esquecimento do perfil
+ * da USP apareceria: sem esta lista, a página de Referências de uma tese da USP
+ * só sairia se houvesse citação no texto.
+ */
+export const PERFIS_ACADEMICOS: readonly string[] = Object.freeze([
+  'tg-ita', 'tcc-unip', 'tese-ita', 'tese-unifesp', 'usp-ifsc', 'usp-ifsc-en',
+]);
+
+/**
  * Blocos -> capítulos, cada um com os dois maços de fatias (coluna de notas e
  * coluna de texto). A página de Referências entra como um capítulo a mais.
  */
@@ -86,7 +101,7 @@ export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas
   const posTextual = tccUnip || unifesp;
   const sufixoPosTextual = tccUnip ? 'unip' : 'unifesp';
   // Perfis que montam pré-textuais (e por isso têm folhas pós-textuais).
-  const academico = ['tg-ita', 'tcc-unip', 'tese-ita', 'tese-unifesp'].includes(doc.estilo?.id);
+  const academico = PERFIS_ACADEMICOS.includes(doc.estilo?.id);
   // As folhas PÓS-TEXTUAIS só existem depois de o trabalho começar.
   //
   // Um template recém-inserido não mostra referências, apêndice, anexo,

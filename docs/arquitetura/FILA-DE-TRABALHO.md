@@ -415,6 +415,45 @@ a ser cravada no perfil). A numeração NÃO mudou: quem conta as folhas (e quem
 imprime número nas pré-textuais) continua sendo a convenção da instituição, no
 `numerarFolios` — o interruptor só insere ou deixa de inserir a branca.
 
+**Os dois templates da USP (IFSC, português e inglês) — em andamento.** O modelo
+oficial é o **Pacote USPSC 3.2** da Biblioteca da Prefeitura do Campus USP de São
+Carlos (classe derivada da `abntex2`); o IFSC tem `USPSC-modelo-IFSCp.tex` e
+`USPSC-modelo-IFSCe.tex`, que diferem em 26 linhas (idioma, estilo bibliográfico
+`num`/`numeng`, código do Programa e a ordem resumo/abstract) — o resto da
+variação de língua está em `USPSC-pre-textual-IFSC.tex`, com as duas versões de
+cada campo como linhas comentadas. Por isso são DOIS templates.
+
+Feito nesta rodada:
+
+- o material baixado e compilado em `testes/mockup-tcc/Tese_USP_IFSC/` (o pacote,
+  os exemplos oficiais já compilados que a biblioteca publica, e o `README.md`
+  com a procedência e as DUAS trocas para compilar nesta máquina: `french` e
+  `spanish` fora das opções, porque o TeX Live do Fedora não tem os `.ldf`, e o
+  `chemmacros` fora, que não é usado nenhuma vez);
+- os dois perfis no catálogo (`usp-ifsc` e `usp-ifsc-en`, grupo USP), com um CSS
+  só para os dois;
+- `css/usp-ifsc.css` com o corpo medido no exemplo oficial: Latin Modern Roman a
+  12 pt com entrelinha de 1,5, títulos em **Latin Modern Sans** caixa alta, recuo
+  de 1,3 cm e `parskip` de 0,2 cm, fólio no alto à direita a 18,48 mm — e a
+  **mancha ESPELHADA** (anverso 30/20 mm, verso 20/30 mm, 160 mm nos dois), que
+  nenhum outro perfil acadêmico faz;
+- as fontes `lmsans10-{regular,bold}.otf` versionadas (GUST Font License, do
+  mesmo TeX Live de onde vieram as `lmroman`);
+- `PERFIS_ACADEMICOS` exportado no `capitulos.ts`, com o teste
+  `paginar.perfis-academicos.test.mjs` cobrando que TODO perfil `uma-coluna` do
+  catálogo esteja na lista — sem isso a página de Referências de uma tese da USP
+  só sairia se houvesse citação no texto;
+- a auditoria de CSS passou a ler a lista de perfis e o CSS **do catálogo** (dois
+  perfis podem compartilhar um arquivo): ela agora cobre os SEIS perfis, e a USP
+  entrou com zero classe morta.
+
+**O que falta:** o gerador das folhas pré-textuais do IFSC (capa, rosto, ficha,
+errata, aprovação, dedicatória, agradecimentos, epígrafe, resumo, abstract,
+listas e sumário) com o `frenteVerso` ligado por padrão; as regras de CSS dessas
+folhas (junto com o gerador); e o estilo de citação **numérico da ABNT**
+(`abntex2-num`), que o `estilo-citacao.mts` ainda não tem — hoje ele conhece o
+autor-data e o Vancouver da UNIFESP.
+
 **A legenda da figura acompanha a ilustração (item 93) — feito.** O gerador
 envolve imagem e legenda numa `figura-moldura` que leva o MESMO teto de largura
 da imagem (`figuraLargura`), e o `academico.css` centra a moldura na mancha com o
