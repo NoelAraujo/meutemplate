@@ -40,6 +40,24 @@ export interface FonteDeCursos {
   readonly nota: string;
 }
 
+/**
+ * O filtro em CASCATA de um catálogo: quando outro campo do bloco já tem valor,
+ * só os itens daquele valor aparecem.
+ *
+ * Exemplo real: na UNIFESP quem escolhe **São José dos Campos** não quer ver os
+ * programas da Escola Paulista de Medicina no meio da lista. O `campo` diz quem
+ * manda (hoje sempre `cidade`) e `porValor` diz quais itens existem em cada
+ * valor dele.
+ *
+ * Um item que não aparece em NENHUMA lista de `porValor` é considerado
+ * desconhecido e continua visível em qualquer valor — a regra é NUNCA esconder
+ * uma opção que pode ser válida; o que não foi mapeado ainda não filtra.
+ */
+export interface FiltroDeCatalogo {
+  readonly campo: string;
+  readonly porValor: Readonly<Record<string, readonly string[]>>;
+}
+
 export interface CatalogoDeCursos {
   /** Título do menu suspenso. */
   readonly titulo: string;
@@ -51,7 +69,28 @@ export interface CatalogoDeCursos {
   readonly nivel: 'graduação' | 'pós-graduação';
   /** Os nomes EXATOS como a instituição os escreve (é o que sai impresso). */
   readonly itens: readonly string[];
+  /** O filtro em cascata, quando o catálogo depende de outro campo. */
+  readonly filtro?: FiltroDeCatalogo;
   readonly fonte: FonteDeCursos;
+}
+
+/**
+ * Os itens que o menu deve mostrar, dado o valor atual do campo que filtra.
+ *
+ * Sem filtro, ou com o campo vazio, ou com um valor que o catálogo não conhece:
+ * devolve a lista INTEIRA. Com valor conhecido: devolve os itens daquele valor
+ * mais os que não estão mapeados em nenhum (os "desconhecidos"), na ordem
+ * canônica de `itens` — o menu não pode reordenar a cada troca de cidade.
+ */
+export function itensVisiveis(catalogo: CatalogoDeCursos, valorDoFiltro: unknown): readonly string[] {
+  const filtro = catalogo.filtro;
+  if (!filtro) return catalogo.itens;
+  const valor = String(valorDoFiltro ?? '').trim();
+  const daqueleValor = valor ? filtro.porValor[valor] : undefined;
+  if (!daqueleValor) return catalogo.itens;
+  const mapeados = new Set(Object.values(filtro.porValor).flat());
+  const permitidos = new Set(daqueleValor);
+  return catalogo.itens.filter((item) => permitidos.has(item) || !mapeados.has(item));
 }
 
 // ---------------------------------------------------------------------------
@@ -313,8 +352,107 @@ const PROGRAMAS_UNIFESP: readonly string[] = [
   'Programa Interdisciplinar em Ciências da Saúde',
   'Mestrado Profissional em Educação Inclusiva (PROFEI)',
   'Mestrado Profissional em Ensino de História (PROFHISTÓRIA)',
+  'Mestrado Profissional em Ensino em Ciências da Saúde',
   'Mestrado Profissional em Matemática em Rede Nacional (PROFMAT)',
 ].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+
+/**
+ * Em que cidade cada programa da UNIFESP funciona — o que faz o menu do campo
+ * `programa` mostrar só os da cidade já escolhida.
+ *
+ * BASE: as páginas de cada programa (a seção "Áreas de concentração confirmadas"
+ * da conferência diz o campus de cada um) e o mapa "Os sete campi" da
+ * Apresentação Institucional 2024. Os programas CLÍNICOS são da Escola Paulista
+ * de Medicina, em São Paulo — é o bloco que o índice agrupa sob a EPM.
+ *
+ * O que NÃO está aqui aparece em qualquer cidade de propósito: a regra é nunca
+ * esconder uma opção que pode ser válida, e um programa que ainda não foi
+ * mapeado (hoje só o PPG Física) continua alcançável.
+ */
+const PROGRAMAS_POR_CIDADE: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  'São Paulo': Object.freeze([
+    'Programa de Pós-Graduação em Biologia Molecular',
+    'Programa de Pós-Graduação em Cardiologia',
+    'Programa de Pós-Graduação em Ciência Cirúrgica Interdisciplinar',
+    'Programa de Pós-Graduação em Ciências da Saúde Aplicadas à Reumatologia',
+    'Programa de Pós-Graduação em Cirurgia Translacional',
+    'Programa de Pós-Graduação em Endocrinologia',
+    'Programa de Pós-Graduação em Enfermagem',
+    'Programa de Pós-Graduação em Farmacologia',
+    'Programa de Pós-Graduação em Gastroenterologia',
+    'Programa de Pós-Graduação em Medicina (Otorrinolaringologia)',
+    'Programa de Pós-Graduação em Medicina Esportiva',
+    'Programa de Pós-Graduação em Medicina Translacional',
+    'Programa de Pós-Graduação em Nefrologia',
+    'Programa de Pós-Graduação em Neurologia e Neurociências',
+    'Programa de Pós-Graduação em Nutrição',
+    'Programa de Pós-Graduação em Obstetrícia',
+    'Programa de Pós-Graduação em Patologia',
+    'Programa de Pós-Graduação em Pediatria e Ciências Aplicadas à Pediatria',
+    'Programa de Pós-Graduação em Pneumologia',
+    'Programa de Pós-Graduação em Psicobiologia',
+    'Programa de Pós-Graduação em Radiologia',
+    'Programa de Pós-Graduação em Regeneração Tecidual',
+    'Programa de Pós-Graduação em Saúde Baseada em Evidências',
+    'Programa de Pós-Graduação em Saúde Coletiva',
+    'Programa de Pós-Graduação em Urologia',
+    'Mestrado Profissional em Educação Inclusiva (PROFEI)',
+    'Mestrado Profissional em Ensino em Ciências da Saúde',
+  ]),
+  Guarulhos: Object.freeze([
+    'Programa de Pós-Graduação em Ciências Sociais',
+    'Programa de Pós-Graduação em Educação',
+    'Programa de Pós-Graduação em Educação e Saúde na Infância e Adolescência',
+    'Programa de Pós-Graduação em Filosofia',
+    'Programa de Pós-Graduação em História da Arte',
+    'Programa de Pós-Graduação em Letras',
+    'Mestrado Profissional em Ensino de História (PROFHISTÓRIA)',
+  ]),
+  Osasco: Object.freeze([
+    'Programa de Pós-Graduação em Administração Pública em Rede (PROFIAP)',
+    'Programa de Pós-Graduação em Economia e Desenvolvimento',
+  ]),
+  Diadema: Object.freeze([
+    'Programa de Pós-Graduação em Análise Ambiental Integrada',
+    'Programa de Pós-Graduação em Ciência e Tecnologia da Sustentabilidade',
+    'Programa de Pós-Graduação em Ciências Farmacêuticas',
+    'Programa de Pós-Graduação em Engenharia Química',
+  ]),
+  'São José dos Campos': Object.freeze([
+    'Programa de Pós-Graduação em Biotecnologia (PPG-BT Interunidades)',
+    'Programa de Pós-Graduação em Ciência da Computação',
+    'Programa de Pós-Graduação em Engenharia Biomédica',
+    'Programa de Pós-Graduação em Engenharia e Ciência de Materiais',
+    'Programa de Pós-Graduação em Inovação Tecnológica',
+    'Programa de Pós-Graduação em Matemática Pura e Aplicada',
+    'Programa de Pós-Graduação em Pesquisa Operacional (ITA–UNIFESP)',
+    'Mestrado Profissional em Matemática em Rede Nacional (PROFMAT)',
+  ]),
+  Santos: Object.freeze([
+    'Programa de Pós-Graduação em Biodiversidade e Ecologia Marinha e Costeira',
+    'Programa de Pós-Graduação em Bioprodutos e Bioprocessos',
+    'Programa de Pós-Graduação em Ciências do Movimento Humano e Reabilitação',
+    'Programa de Pós-Graduação em Saúde da Família',
+    'Programa de Pós-Graduação em Serviço Social e Políticas Sociais',
+    'Programa Interdisciplinar em Ciência e Tecnologia do Mar',
+    'Programa Interdisciplinar em Ciências da Saúde',
+  ]),
+});
+
+/** As unidades da UNIFESP que ficam em cada cidade (o campo `unidade`). */
+const UNIDADES_POR_CIDADE: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  // O Instituto das Cidades é da Zona Leste, que é a cidade de São Paulo.
+  'São Paulo': Object.freeze([
+    'Escola Paulista de Medicina',
+    'Escola Paulista de Enfermagem',
+    'Instituto das Cidades',
+  ]),
+  Guarulhos: Object.freeze(['Escola de Filosofia, Letras e Ciências Humanas']),
+  Osasco: Object.freeze(['Escola Paulista de Política, Economia e Negócios']),
+  Diadema: Object.freeze(['Instituto de Ciências Ambientais, Químicas e Farmacêuticas']),
+  'São José dos Campos': Object.freeze(['Instituto de Ciência e Tecnologia']),
+  Santos: Object.freeze(['Instituto de Saúde e Sociedade', 'Instituto do Mar']),
+});
 
 // ---------------------------------------------------------------------------
 // A tabela: perfil do documento -> campo do bloco -> catálogo
@@ -322,7 +460,8 @@ const PROGRAMAS_UNIFESP: readonly string[] = [
 
 /** Atalho para não repetir instituição/unidade/cidade em cada campo. */
 const unifesp = (extra: {
-  titulo: string; unidade: string; cidade: string; itens: readonly string[]; nota: string;
+  titulo: string; unidade: string; cidade: string; itens: readonly string[];
+  nota: string; porCidade?: Readonly<Record<string, readonly string[]>>;
 }): CatalogoDeCursos => Object.freeze({
   titulo: extra.titulo,
   instituicao: 'Universidade Federal de São Paulo (UNIFESP)',
@@ -330,6 +469,9 @@ const unifesp = (extra: {
   cidade: extra.cidade,
   nivel: 'pós-graduação',
   itens: extra.itens,
+  // A UNIFESP tem campus em seis cidades e o MESMO campo de estudo pode existir
+  // em mais de uma; escolher a cidade estreita a lista.
+  ...(extra.porCidade ? { filtro: Object.freeze({ campo: 'cidade', porValor: extra.porCidade }) } : {}),
   fonte: Object.freeze({
     url: 'https://ppg.unifesp.br/',
     verificadoEm: '2026-10-06',
@@ -460,6 +602,7 @@ const CATALOGOS: Readonly<Record<string, Readonly<Record<string, CatalogoDeCurso
       unidade: 'UNIFESP',
       cidade: 'São Paulo, Guarulhos, Osasco, Diadema, São José dos Campos e Santos',
       itens: UNIDADES_UNIFESP,
+      porCidade: UNIDADES_POR_CIDADE,
       nota: 'O mesmo campo de estudo pode existir em mais de um campus. A Escola Paulista de Medicina e a de '
         + 'Enfermagem ficam em São Paulo; a EFLCH em Guarulhos; a EPPEN em Osasco; o ICAQF em Diadema; o ICT em '
         + 'São José dos Campos; o ISS e o IMAR na Baixada Santista.',
@@ -469,6 +612,7 @@ const CATALOGOS: Readonly<Record<string, Readonly<Record<string, CatalogoDeCurso
       unidade: 'UNIFESP',
       cidade: 'São Paulo, Guarulhos, Osasco, Diadema, São José dos Campos e Santos',
       itens: PROGRAMAS_UNIFESP,
+      porCidade: PROGRAMAS_POR_CIDADE,
       nota: 'A lista é a UNIÃO do índice https://ppg.unifesp.br/ com o mapa "Os sete campi" da Apresentação '
         + 'Institucional 2024 (as colunas de graduação e pós do PDF se embaralham na extração, então o CAMPUS de '
         + 'cada programa deve ser conferido na página do próprio programa). Vários programas expõem o nome só pela '
@@ -479,6 +623,20 @@ const CATALOGOS: Readonly<Record<string, Readonly<Record<string, CatalogoDeCurso
     }),
   }),
 });
+
+/**
+ * O valor atual do campo que FILTRA o catálogo (na UNIFESP, a cidade), lido dos
+ * dados do bloco pré-textual. Vazio quando o catálogo não tem filtro ou quando o
+ * campo ainda não foi preenchido — e aí o menu sai inteiro.
+ *
+ * Mora aqui, e não na tela, porque é a MESMA leitura que o menu e o inspetor
+ * fazem: duas cópias divergiriam.
+ */
+export function valorDoFiltro(catalogo: CatalogoDeCursos, dados: Record<string, unknown> | undefined): string {
+  const campo = catalogo.filtro?.campo;
+  if (!campo) return '';
+  return String(dados?.[campo] ?? '');
+}
 
 /** O catálogo do campo naquele perfil, ou `null` quando o campo não tem lista. */
 export function catalogoDeCurso(perfil: unknown, campo: unknown): CatalogoDeCursos | null {

@@ -33,7 +33,30 @@ unidade, a cidade, a data da conferência, o link da fonte e a nota do que mudou
 | `usp-ifsc-en` | `unidade` | Universidade de São Paulo (USP) | Instituto de Física de São Carlos (IFSC) | São Carlos | pós-graduação | 1 | [www4.ifsc.usp.br](https://www4.ifsc.usp.br/pos/) | 2026-10-06 |
 | `tese-unifesp` | `cidade` | Universidade Federal de São Paulo (UNIFESP) | UNIFESP | várias — a unidade escolhida define a cidade | pós-graduação | 6 | [ppg.unifesp.br](https://ppg.unifesp.br/) | 2026-10-06 |
 | `tese-unifesp` | `unidade` | Universidade Federal de São Paulo (UNIFESP) | UNIFESP | São Paulo, Guarulhos, Osasco, Diadema, São José dos Campos e Santos | pós-graduação | 9 | [ppg.unifesp.br](https://ppg.unifesp.br/) | 2026-10-06 |
-| `tese-unifesp` | `programa` | Universidade Federal de São Paulo (UNIFESP) | UNIFESP | São Paulo, Guarulhos, Osasco, Diadema, São José dos Campos e Santos | pós-graduação | 55 | [ppg.unifesp.br](https://ppg.unifesp.br/) | 2026-10-06 |
+| `tese-unifesp` | `programa` | Universidade Federal de São Paulo (UNIFESP) | UNIFESP | São Paulo, Guarulhos, Osasco, Diadema, São José dos Campos e Santos | pós-graduação | 56 | [ppg.unifesp.br](https://ppg.unifesp.br/) | 2026-10-06 |
+
+## Filtro em cascata: a cidade estreita a lista
+
+Na UNIFESP o catálogo de **programas** e o de **unidades** dependem do campo
+`cidade`: escolhido São José dos Campos, o menu mostra só os programas do ICT (e
+as unidades daquela cidade), em vez de misturar a Escola Paulista de Medicina na
+lista. O mapa cidade × programa vive em `PROGRAMAS_POR_CIDADE` e
+`UNIDADES_POR_CIDADE`, em `perfis/cursos.mts`.
+
+Três regras fazem a cascata ser segura:
+
+1. **Sem cidade escolhida, sai tudo** — a cascata só estreita depois que há valor.
+2. **O que não está mapeado aparece em qualquer cidade.** Hoje só o PPG Física
+   está sem cidade no mapa; esconder uma opção que pode ser válida é pior do que
+   mostrar uma a mais.
+3. **O valor que já está no bloco nunca some do formulário.** Se o autor tinha um
+   programa de São Paulo e troca a cidade para Santos, ele continua no `select`
+   como primeira opção, para a escolha não ser desfeita por acidente.
+
+**A UNIP não filtra, de propósito:** ela é rede nacional e o curso depende da
+localidade, mas a página oficial **não publica** o mapa curso × localidade (cada
+curso tem a sua lista de campi, em outra página). Filtrar seria chutar. Se um dia
+esse mapa aparecer, o mesmo `filtro` do catálogo serve — a estrutura já está lá.
 
 ## O que a conferência de 2026-10-06 deixou registrado
 

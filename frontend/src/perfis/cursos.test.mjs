@@ -16,7 +16,7 @@ instalarDomFalso({
 
 const { perfisBase } = await import('./documento.mts');
 const { tiposDoPerfil } = await import('../blocks/catalogo.mts');
-const { catalogoDeCurso, catalogosDoPerfil, todosOsCatalogos } = await import('./cursos.mts');
+const { catalogoDeCurso, catalogosDoPerfil, itensVisiveis, todosOsCatalogos } = await import('./cursos.mts');
 
 const PERFIS = new Set(perfisBase.map((p) => p.id));
 
@@ -171,4 +171,66 @@ test('a procedência do catálogo não vai para a tela do usuário', () => {
         `${nome}: "${proibido}" é registro de manutenção; não pode ser montado na tela`);
     }
   }
+});
+
+// --- A cascata: a cidade escolhida estreita a lista -------------------------
+//
+// Decisão de produto: quem escolhe São José dos Campos não quer a Escola
+// Paulista de Medicina no meio da lista. O filtro é o que faz isso — e a regra
+// que o mantém seguro é NUNCA esconder uma opção que pode ser válida.
+test('a cascata da UNIFESP esconde os programas das outras cidades', () => {
+  const catalogo = catalogoDeCurso('tese-unifesp', 'programa');
+  assert.ok(catalogo.filtro, 'o catálogo de programas da UNIFESP precisa filtrar pela cidade');
+  assert.equal(catalogo.filtro.campo, 'cidade');
+
+  const sjc = itensVisiveis(catalogo, 'São José dos Campos');
+  assert.ok(sjc.includes('Programa de Pós-Graduação em Ciência da Computação'));
+  assert.ok(sjc.includes('Programa de Pós-Graduação em Pesquisa Operacional (ITA–UNIFESP)'));
+  assert.equal(sjc.some((item) => item.includes('Cardiologia')), false,
+    'Cardiologia é da Escola Paulista de Medicina, em São Paulo');
+  assert.ok(sjc.length < catalogo.itens.length, 'a cascata precisa tirar alguma coisa');
+
+  // Sem cidade escolhida (ou com valor que não conhecemos), sai tudo.
+  assert.deepEqual(itensVisiveis(catalogo, ''), catalogo.itens);
+  assert.deepEqual(itensVisiveis(catalogo, undefined), catalogo.itens);
+  assert.deepEqual(itensVisiveis(catalogo, 'Bauru'), catalogo.itens,
+    'cidade que não existe não pode esconder nada');
+
+  // O que não foi mapeado continua visível em qualquer cidade.
+  for (const cidade of ['São Paulo', 'Guarulhos', 'Osasco', 'Diadema', 'São José dos Campos', 'Santos', 'Bauru']) {
+    assert.ok(itensVisiveis(catalogo, cidade).includes('Programa de Pós-Graduação em Física'),
+      `${cidade}: um programa sem cidade mapeada não pode sumir`);
+  }
+});
+
+test('a cidade da UNIFESP também estreita as unidades', () => {
+  const unidades = catalogoDeCurso('tese-unifesp', 'unidade');
+  assert.ok(unidades.filtro, 'o catálogo de unidades precisa filtrar pela cidade');
+  assert.ok(unidades.filtro.porValor['São José dos Campos'].includes('Instituto de Ciência e Tecnologia'));
+  assert.ok(unidades.filtro.porValor.Santos.includes('Instituto do Mar'));
+  assert.deepEqual([...itensVisiveis(unidades, 'Guarulhos')], ['Escola de Filosofia, Letras e Ciências Humanas']);
+  assert.deepEqual(itensVisiveis(unidades, ''), unidades.itens);
+});
+
+test('o mapa de cidades não tem nome errado nem repetição', () => {
+  for (const { perfil, campo, catalogo } of todosOsCatalogos()) {
+    if (!catalogo.filtro) continue;
+    const itens = new Set(catalogo.itens);
+    for (const [valor, lista] of Object.entries(catalogo.filtro.porValor)) {
+      for (const item of lista) {
+        assert.ok(itens.has(item),
+          `${perfil}/${campo}: "${item}" está no mapa de "${valor}" e não existe na lista do catálogo`);
+      }
+      assert.equal(new Set(lista).size, lista.length,
+        `${perfil}/${campo}: "${valor}" tem item repetido`);
+    }
+  }
+});
+
+test('a UNIP não filtra: a localidade de cada curso não tem mapa confiável', () => {
+  // A UNIP é rede nacional e o curso depende da localidade, mas a página oficial
+  // não publica o mapa curso × localidade — filtrar seria chutar.
+  const catalogo = catalogoDeCurso('tcc-unip', 'curso');
+  assert.equal(catalogo.filtro, undefined);
+  assert.deepEqual(itensVisiveis(catalogo, 'São Paulo'), catalogo.itens);
 });

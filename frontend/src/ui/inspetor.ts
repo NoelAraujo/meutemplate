@@ -49,7 +49,7 @@ import {
   LISTAS_OPCIONAIS_ITA, listaOpcionalAtiva, entradasListasIta, PAGINAS_POS_TEXTUAIS_ITA,
 } from '../perfis/pretextuais-ita.mts';
 import { especializacaoDoCurso } from '../perfis/pretextuais-ita-folhas.mts';
-import { catalogoDeCurso, catalogosDoPerfil } from '../perfis/cursos.mts';
+import { catalogoDeCurso, catalogosDoPerfil, itensVisiveis } from '../perfis/cursos.mts';
 import type { CatalogoDeCursos } from '../perfis/cursos.mts';
 import { GRUPO, GRUPOS_ABERTOS_PADRAO, agruparEmSecoes } from './grupos.ts';
 import type { IdGrupo } from './grupos.ts';
@@ -89,21 +89,27 @@ const ROTULO_DO_CATALOGO: Record<string, string> = {
  * `docs/arquitetura/CURSOS-E-PROGRAMAS.md`. O autor do trabalho quer escolher o
  * curso, não ler a nossa nota de manutenção.
  */
-function htmlDoCatalogoDeCursos({ bloco, campo, catalogo, aberto }: {
+export function htmlDoCatalogoDeCursos({ bloco, campo, catalogo, aberto }: {
   bloco: BlocoInspetor;
   campo: string;
   catalogo: CatalogoDeCursos;
   aberto: boolean;
 }): string {
   const atual = String(bloco.dados?.[campo] ?? '').trim();
+  // CASCATA: se o catálogo depende de outro campo (na UNIFESP, a cidade), só os
+  // itens daquele valor aparecem. Escolher São José dos Campos tira da lista os
+  // programas da Escola Paulista de Medicina.
+  const visiveis = itensVisiveis(catalogo, catalogo.filtro ? bloco.dados?.[catalogo.filtro.campo] : '');
   const conhecido = catalogo.itens.includes(atual);
-  const opcoes = catalogo.itens
+  const opcoes = visiveis
     .map((item) => `<option value="${esc(item)}"${item === atual ? ' selected' : ''}>${esc(item)}</option>`)
     .join('');
-  // Um valor que não está na lista (digitado à mão, ou de uma lista antiga) não
-  // pode sumir do formulário: vira uma opção "Personalizado" já selecionada.
-  const personalizado = atual && !conhecido
-    ? `<option value="${esc(atual)}" selected>Personalizado: ${esc(atual)}</option>` : '';
+  // O valor que já está no bloco NUNCA some do formulário: se o filtro o esconde
+  // (é de outra cidade), ele entra como a primeira opção.
+  const foraDoFiltro = Boolean(atual) && !visiveis.includes(atual);
+  const personalizado = foraDoFiltro
+    ? `<option value="${esc(atual)}" selected>${conhecido ? esc(atual) : `Personalizado: ${esc(atual)}`}</option>`
+    : '';
   const rotulo = ROTULO_DO_CATALOGO[campo] ?? campo;
   return `<details class="grupo-campos" data-grupo="catalogo-${esc(campo)}"${aberto ? ' open' : ''}>`
     + `<summary>${esc(catalogo.titulo)}</summary>`

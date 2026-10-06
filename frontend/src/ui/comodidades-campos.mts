@@ -12,7 +12,7 @@
 // curso abre e fecha, e o autor precisa saber de quando é aquela lista.
 // ============================================================================
 
-import { catalogoDeCurso } from '../perfis/cursos.mts';
+import { catalogoDeCurso, itensVisiveis, valorDoFiltro } from '../perfis/cursos.mts';
 import type { CatalogoDeCursos } from '../perfis/cursos.mts';
 import * as st from '../state.ts';
 
@@ -148,14 +148,25 @@ function reposicionar(): void {
   menu.style.minWidth = `${Math.round(menuWidth)}px`;
 }
 
-function renderizarMenu(catalogo: Catalogo, filtro = ''): void {
-  const m = criarMenu();
-  const busca = normalizarTexto(filtro);
+/**
+ * O valor atual do campo que FILTRA o catálogo (na UNIFESP, a cidade), lido do
+ * próprio bloco do documento. Vazio quando o catálogo não tem filtro ou quando o
+ * campo ainda não foi preenchido — e aí a lista sai inteira.
+ */
+function valorDoFiltroDoCampo(catalogo: Catalogo): string {
+  const blocoId = campoAlvo?.getAttribute('data-id');
+  if (!blocoId) return '';
+  return valorDoFiltro(catalogo, st.blocoPorId(blocoId)?.dados);
+}
 
-  itensFiltrados = catalogo.itens.filter((item: string) => {
-    if (!busca) return true;
-    return normalizarTexto(item).includes(busca);
-  });
+function renderizarMenu(catalogo: Catalogo, textoDigitado = ''): void {
+  const m = criarMenu();
+  const busca = normalizarTexto(textoDigitado);
+
+  // Duas peneiras, nesta ordem: primeiro a CASCATA (a cidade escolhida), depois
+  // o que a pessoa digitou. Sem cidade, a cascata não tira nada.
+  itensFiltrados = itensVisiveis(catalogo, valorDoFiltroDoCampo(catalogo))
+    .filter((item: string) => !busca || normalizarTexto(item).includes(busca));
 
   if (indiceAtivo >= itensFiltrados.length) indiceAtivo = itensFiltrados.length - 1;
   if (indiceAtivo < 0 && itensFiltrados.length > 0) indiceAtivo = 0;
