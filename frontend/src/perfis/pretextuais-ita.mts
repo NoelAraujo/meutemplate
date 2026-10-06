@@ -44,7 +44,6 @@ export interface PaginaIta {
 export interface OpcoesEditavel {
   unica?: boolean;
   tag?: string;
-  comodidade?: string;
 }
 
 const texto = (valor: unknown): string => String(valor ?? '').trim();
@@ -71,7 +70,7 @@ export function removerAutor(autores: unknown, indice: unknown): string[] {
   if (!Number.isInteger(indice) || (indice as number) < 0 || (indice as number) >= lista.length || lista.length <= 1) return lista;
   return lista.filter((_, i) => i !== indice);
 }
-function editavel(id: unknown, campo: string, valor: unknown, placeholder = '', { unica = false, tag = 'span', comodidade = '' }: OpcoesEditavel = {}): string {
+function editavel(id: unknown, campo: string, valor: unknown, placeholder = '', { unica = false, tag = 'span' }: OpcoesEditavel = {}): string {
   const classe = unica ? ' pretextual-uma-linha' : '';
   const attrUnica = unica ? ' data-pretextual-uma-linha="true"' : '';
   const vazio = !String(valor ?? '').trim();
@@ -79,8 +78,7 @@ function editavel(id: unknown, campo: string, valor: unknown, placeholder = '', 
   const textoSeguro = esc(valor).replace(/\r?\n/gu, '<br>');
   const attrDica = placeholder ? ` data-dica="${esc(placeholder)}" title="${esc(placeholder)}"` : '';
   const attrPlaceholder = (vazio && placeholder) ? ` data-placeholder="${esc(placeholder)}"` : '';
-  const attrComodidade = comodidade ? ` data-comodidade="${esc(comodidade)}"` : '';
-  return `<${tag} class="pretextual-editavel${classe}" data-id="${esc(id)}" data-campo="${esc(campo)}" data-pretextual-direct="true"${attrUnica}${pendente}${attrDica}${attrPlaceholder}${attrComodidade} contenteditable="true" spellcheck="false">${textoSeguro}</${tag}>`;
+  return `<${tag} class="pretextual-editavel${classe}" data-id="${esc(id)}" data-campo="${esc(campo)}" data-pretextual-direct="true"${attrUnica}${pendente}${attrDica}${attrPlaceholder} contenteditable="true" spellcheck="false">${textoSeguro}</${tag}>`;
 }
 function autoresEditaveis(id: unknown, autores: string[], { controles = false }: { controles?: boolean } = {}): string {
   const html = autores.map((autor, indice) => `<div class="pretextual-linha-autor">${editavel(id, `autores.${indice}`, autor, 'Nome completo do(a) autor(a)', { unica: true })}${controles && autores.length > 1 ? `<button type="button" data-pretextual-act="remover-autor" data-id="${esc(id)}" data-autor-indice="${indice}" aria-label="Remover aluno ${indice + 1}">×</button>` : ''}</div>`).join('');
@@ -534,12 +532,3 @@ export function atualizarPaginasReferenciadas(paginas: PaginaIta[], { numeroImpr
 }
 
 export const defaultsPretextuaisIta = defaultsDoTipo('pretextuais-ita');
-
-export const CURSOS_ITA = Object.freeze([
-  'Curso de Engenharia Aeronáutica',
-  'Curso de Engenharia Aeroespacial',
-  'Curso de Engenharia Eletrônica',
-  'Curso de Engenharia Mecânica-Aeronáutica',
-  'Curso de Engenharia Civil-Aeronáutica',
-  'Curso de Engenharia de Computação',
-]);

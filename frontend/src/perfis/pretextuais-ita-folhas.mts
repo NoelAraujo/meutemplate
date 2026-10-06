@@ -103,8 +103,8 @@ export function htmlFolhasIniciaisIta({
   const titulo = (): string => ed('titulo', texto(dados.titulo), 'Título do Trabalho de Graduação');
   const cursoCapaValor = dados.curso ? cursoComPrefixo(dados.curso) : '';
   const cursoRostoValor = dados.curso ? nomeDoCursoSemPrefixo(dados.curso) : '';
-  const cursoCapa = (): string => ed('curso', cursoCapaValor, 'Curso de Engenharia [nome do curso]', { comodidade: 'curso-ita' });
-  const cursoRosto = (): string => ed('curso', cursoRostoValor, 'Engenharia [nome do curso]', { comodidade: 'curso-ita' });
+  const cursoCapa = (): string => ed('curso', cursoCapaValor, 'Curso de Engenharia [nome do curso]');
+  const cursoRosto = (): string => ed('curso', cursoRostoValor, 'Engenharia [nome do curso]');
   const ano = (): string => ed('ano', texto(dados.ano), '20XX', { unica: true });
   const autor = (i: number): string => ed(`autores.${i}`, autores[i], 'Nome completo do(a) autor(a)', { unica: true });
   const nomes = (): string => autores.map((_, i) => autor(i)).join('; ');
@@ -224,8 +224,8 @@ export function htmlFolhaRegistroIta({ dados = {}, ed = () => '' }: EntradaFolha
       ${campo('10. APRESENTAÇÃO:', '<p class="sigilo">'
         + `${ed('registroNacional', texto(dados.registroNacional) || '( X ) Nacional', '( X ) Nacional     ( ) Internacional', { unica: true })}</p>`
         + `<p>ITA, São José dos Campos. Curso de Graduação em ${curso
-          ? ed('curso', curso, 'Engenharia [nome do curso]', { comodidade: 'curso-ita' })
-          : ed('curso', '', 'Engenharia [nome do curso]', { comodidade: 'curso-ita' })}. `
+          ? ed('curso', curso, 'Engenharia [nome do curso]')
+          : ed('curso', '', 'Engenharia [nome do curso]')}. `
         + `Orientador(es): ${orientacao.titulo ? `${esc(orientacao.titulo)} ` : ''}`
         + `${ed('orientador', texto(dados.orientador), `Nome completo ${orientacao.papel === 'Orientadora' ? 'da orientadora' : 'do orientador'}`)}`
         + (temCoorientador

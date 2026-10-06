@@ -34,7 +34,6 @@ export interface OpcoesTeseUnifesp {
 export interface OpcoesEditavelUnifesp {
   unica?: boolean;
   tag?: string;
-  comodidade?: string;
 }
 
 const texto = (valor: unknown): string => String(valor ?? '').trim();
@@ -48,7 +47,7 @@ function editavel(
   campo: string,
   valor: unknown,
   placeholder = '',
-  { unica = false, tag = 'span', comodidade = '' }: OpcoesEditavelUnifesp = {},
+  { unica = false, tag = 'span' }: OpcoesEditavelUnifesp = {},
 ): string {
   const classe = unica ? ' pretextual-uma-linha' : '';
   const attrUnica = unica ? ' data-pretextual-uma-linha="true"' : '';
@@ -56,9 +55,8 @@ function editavel(
   const pendente = vazio ? ' data-pretextual-pendente="true"' : '';
   const attrDica = placeholder ? ` data-dica="${esc(placeholder)}" title="${esc(placeholder)}"` : '';
   const attrPlaceholder = (vazio && placeholder) ? ` data-placeholder="${esc(placeholder)}"` : '';
-  const attrComodidade = comodidade ? ` data-comodidade="${esc(comodidade)}"` : '';
   return `<${tag} class="pretextual-editavel${classe}" data-id="${esc(id)}" data-campo="${esc(campo)}"`
-    + ` data-pretextual-direct="true"${attrUnica}${pendente}${attrDica}${attrPlaceholder}${attrComodidade}`
+    + ` data-pretextual-direct="true"${attrUnica}${pendente}${attrDica}${attrPlaceholder}`
     + ` contenteditable="true" spellcheck="false">${esc(valor).replace(/\r?\n/gu, '<br>')}</${tag}>`;
 }
 

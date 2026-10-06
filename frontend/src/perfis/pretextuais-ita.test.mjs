@@ -108,19 +108,30 @@ test('indica campos em branco e deixa a data da aprovação editável na folha I
   assert.match(aprovacao, /data-placeholder="XX de \[mês\]"/);
 });
 
-test('CURSOS_ITA lista os cursos canônicos de graduação e campo curso traz data-comodidade', async () => {
-  const { CURSOS_ITA } = await import('./pretextuais-ita.mts');
-  assert.equal(CURSOS_ITA.length, 6);
-  assert.ok(CURSOS_ITA.includes('Curso de Engenharia Aeronáutica'));
-  assert.ok(CURSOS_ITA.includes('Curso de Engenharia Aeroespacial'));
-  assert.ok(CURSOS_ITA.includes('Curso de Engenharia Eletrônica'));
-  assert.ok(CURSOS_ITA.includes('Curso de Engenharia Mecânica-Aeronáutica'));
-  assert.ok(CURSOS_ITA.includes('Curso de Engenharia Civil-Aeronáutica'));
-  assert.ok(CURSOS_ITA.includes('Curso de Engenharia de Computação'));
+test('o campo curso do ITA tem catálogo oficial (o menu vem do catálogo, não do atributo)', async () => {
+  const { catalogoDeCurso } = await import('./cursos.mts');
+  const catalogo = catalogoDeCurso('tg-ita', 'curso');
+  assert.ok(catalogo, 'o perfil tg-ita precisa ter o catálogo do campo curso');
+  // OITO cursos profissionais. A lista que existia aqui tinha SEIS e estava
+  // incompleta: faltavam Engenharia de Energia e Engenharia de Sistemas
+  // (conferido na página oficial em 2026-10-06). O "Curso Fundamental" e os
+  // Programas de Formação Complementar não entram: não são curso concluído.
+  assert.equal(catalogo.itens.length, 8);
+  assert.ok(catalogo.itens.includes('Curso de Engenharia Aeronáutica'));
+  assert.ok(catalogo.itens.includes('Curso de Engenharia Aeroespacial'));
+  assert.ok(catalogo.itens.includes('Curso de Engenharia Eletrônica'));
+  assert.ok(catalogo.itens.includes('Curso de Engenharia Mecânica-Aeronáutica'));
+  assert.ok(catalogo.itens.includes('Curso de Engenharia Civil-Aeronáutica'));
+  assert.ok(catalogo.itens.includes('Curso de Engenharia de Computação'));
+  assert.ok(catalogo.itens.includes('Curso de Engenharia de Energia'));
+  assert.ok(catalogo.itens.includes('Curso de Engenharia de Sistemas'));
+  assert.doesNotMatch(catalogo.itens.join('\n'), /Curso Fundamental|PFC-/u,
+    'o Curso Fundamental e os PFCs não são curso de graduação concluído');
 
+  // O campo continua na capa (é ele que o menu encontra pelo `data-campo`).
   const paginas = gerarPaginasPretextuaisIta({ id: 'pre-1', blocks: [], dados: {} });
   const capa = paginas.find((p) => p.id === 'capa').html;
-  assert.match(capa, /data-campo="curso"[^>]*data-comodidade="curso-ita"/);
+  assert.match(capa, /data-campo="curso"/);
 });
 
 test('co-orientador é opcional: exibe botão quando inativo e campo com remover quando ativo', async () => {

@@ -2,17 +2,21 @@
 // ============================================================================
 // Comodidades para campos editáveis das folhas pré-textuais.
 //
-// Oferece menus suspensos (popovers / pickers) ancorados diretamente aos campos
-// que possuem catálogo de opções predefinidas (ex: cursos oficiais do ITA),
-// permitindo seleção com um clique ou digitação com filtro em tempo real,
-// mantendo suporte a texto customizado e sincronizando via DOM e Yjs.
+// Oferece um menu suspenso (popover) ancorado aos campos que têm CATÁLOGO
+// OFICIAL de opções — os cursos de graduação e os programas/áreas de
+// pós-graduação de cada template. A lista vem de `perfis/cursos.mts`, resolvida
+// pelo par (perfil do documento, `data-campo` do campo): o mesmo mecanismo vale
+// para TODOS os templates, e não só para a UNIP.
+//
+// O menu mostra no rodapé a FONTE da lista e a data da última conferência —
+// curso abre e fecha, e o autor precisa saber de quando é aquela lista.
 // ============================================================================
 
-import { CURSOS_ITA } from '../perfis/pretextuais-ita.mts';
-import { CURSOS_UNIP } from '../perfis/cursos-unip.mts';
+import { catalogoDeCurso } from '../perfis/cursos.mts';
+import type { CatalogoDeCursos } from '../perfis/cursos.mts';
 import * as st from '../state.ts';
 
-type Catalogo = { titulo: string; itens: readonly string[] };
+type Catalogo = CatalogoDeCursos;
 
 const paginas = document.getElementById('paginas');
 let menu: HTMLDivElement | null = null;
@@ -20,24 +24,21 @@ let campoAlvo: HTMLElement | null = null;
 let indiceAtivo = -1;
 let itensFiltrados: string[] = [];
 
+/** O perfil do documento é quem decide QUAL catálogo vale para o campo. */
+function perfilAtual(): string {
+  return document.documentElement.dataset.perfilDocumento ?? '';
+}
+
+/**
+ * O catálogo do campo — pelo PERFIL do documento e pelo `data-campo`, e não por
+ * uma lista de perfis fixa aqui. Era esse o defeito: o `campo === 'curso'` caía
+ * no catálogo do ITA para QUALQUER perfil, então um projeto da UNIFESP oferecia
+ * os cursos do ITA no menu.
+ */
 function obterCatalogoParaCampo(el: Element | null): Catalogo | null {
-  if (!el) return null;
-  const comodidade = el.getAttribute('data-comodidade');
-  const campo = el.getAttribute('data-campo');
-  if (comodidade === 'curso-unip'
-      || (campo === 'curso' && document.documentElement.dataset.perfilDocumento === 'tcc-unip')) {
-    return {
-      titulo: 'Cursos de Graduação · UNIP',
-      itens: CURSOS_UNIP,
-    };
-  }
-  if (comodidade === 'curso-ita' || campo === 'curso') {
-    return {
-      titulo: 'Cursos de Graduação · ITA',
-      itens: CURSOS_ITA,
-    };
-  }
-  return null;
+  const campo = el?.getAttribute('data-campo');
+  if (!campo) return null;
+  return catalogoDeCurso(perfilAtual(), campo);
 }
 
 function normalizarTexto(txt: string | null | undefined): string {
@@ -159,10 +160,18 @@ function renderizarMenu(catalogo: Catalogo, filtro = ''): void {
   if (indiceAtivo >= itensFiltrados.length) indiceAtivo = itensFiltrados.length - 1;
   if (indiceAtivo < 0 && itensFiltrados.length > 0) indiceAtivo = 0;
 
+  // Onde fica a instituição e QUANDO a lista foi conferida: o autor precisa
+  // saber de quando é o catálogo (curso abre e fecha).
+  let host = catalogo.fonte.url;
+  try { host = new URL(catalogo.fonte.url).host; } catch { /* mantém a URL crua */ }
+  const [ano, mes, dia] = catalogo.fonte.verificadoEm.split('-');
+  const dataBR = dia ? `${dia}/${mes}/${ano}` : catalogo.fonte.verificadoEm;
+
   let html = `<div class="menu-comodidades-cabecalho">`
     + `<span>${catalogo.titulo}</span>`
     + `<small>${itensFiltrados.length} opções</small>`
-    + `</div>`;
+    + `</div>`
+    + `<div class="menu-comodidades-local">${catalogo.unidade} · ${catalogo.cidade}</div>`;
 
   if (itensFiltrados.length === 0) {
     html += '<div class="menu-comodidades-vazio">Nenhum curso correspondente.<br><small>Você pode continuar digitando texto livre.</small></div>';
@@ -178,6 +187,10 @@ function renderizarMenu(catalogo: Catalogo, filtro = ''): void {
     });
     html += '</ul>';
   }
+
+  // O rodapé é a procedência: sem ele a lista vira "verdade sem data".
+  html += `<div class="menu-comodidades-fonte">Lista oficial conferida em ${dataBR} · `
+    + `<a href="${catalogo.fonte.url}" target="_blank" rel="noopener noreferrer">${host}</a></div>`;
 
   m.innerHTML = html;
   m.style.display = 'flex';
@@ -203,29 +216,32 @@ function abrirParaCampo(el: HTMLElement): void {
   renderizarMenu(catalogo, filtro);
 }
 
+/**
+ * O campo editável da folha que TEM catálogo, a partir do alvo do evento. O
+ * seletor é o do campo editável (`data-pretextual-direct`) e quem decide se há
+ * menu é o catálogo do par (perfil, campo) — não uma lista de perfis nem o nome
+ * do campo solto.
+ */
+function campoComCatalogo(alvo: EventTarget | null): HTMLElement | null {
+  if (!(alvo instanceof Element)) return null;
+  const el = alvo.closest<HTMLElement>('[data-pretextual-direct]');
+  return el && obterCatalogoParaCampo(el) ? el : null;
+}
+
 if (paginas) {
   paginas.addEventListener('focusin', (e: FocusEvent) => {
-    const target = e.target;
-    const el = target instanceof Element
-      ? target.closest<HTMLElement>('[data-comodidade], [data-campo="curso"]')
-      : null;
+    const el = campoComCatalogo(e.target);
     if (el) abrirParaCampo(el);
     else fecharMenu();
   });
 
   paginas.addEventListener('click', (e: MouseEvent) => {
-    const target = e.target;
-    const el = target instanceof Element
-      ? target.closest<HTMLElement>('[data-comodidade], [data-campo="curso"]')
-      : null;
+    const el = campoComCatalogo(e.target);
     if (el) abrirParaCampo(el);
   });
 
   paginas.addEventListener('input', (e: Event) => {
-    const target = e.target;
-    const el = target instanceof Element
-      ? target.closest<HTMLElement>('[data-comodidade], [data-campo="curso"]')
-      : null;
+    const el = campoComCatalogo(e.target);
     if (!el) return;
     if (el !== campoAlvo) campoAlvo = el;
     const catalogo = obterCatalogoParaCampo(el);
@@ -236,10 +252,7 @@ if (paginas) {
 }
 
 document.addEventListener('keydown', (e: KeyboardEvent) => {
-  const ativo = document.activeElement;
-  const alvo = campoAlvo || (ativo instanceof Element
-    ? ativo.closest<HTMLElement>('[data-comodidade], [data-campo="curso"]')
-    : null);
+  const alvo = campoAlvo || campoComCatalogo(document.activeElement);
   if (!alvo || !menu || menu.style.display === 'none') return;
 
   if (e.key === 'ArrowDown') {

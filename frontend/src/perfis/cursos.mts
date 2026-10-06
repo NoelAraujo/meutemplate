@@ -1,0 +1,470 @@
+// ============================================================================
+// CATÁLOGO DE CURSOS E PROGRAMAS POR TEMPLATE — com a PROCEDÊNCIA de cada lista.
+//
+// Cada template acadêmico tem um campo em que o autor nomeia o CURSO (na
+// graduação) ou o PROGRAMA/ÁREA (na pós). Este módulo é a fonte única dessas
+// listas: o menu que aparece no campo (`ui/comodidades-campos.mts`) e o seletor
+// do inspetor leem daqui, pelo par (perfil do documento, campo do bloco).
+//
+// POR QUE A PROCEDÊNCIA MORA AQUI, ao lado da lista:
+// curso e programa ABREM E FECHAM, mudam de nome e mudam de campus. Uma lista
+// sem data e sem link envelhece em silêncio — o autor escolhe no menu um curso
+// que a instituição extinguiu e o trabalho sai errado sem ninguém perceber. Por
+// isso cada catálogo carrega `fonte.url` (a página OFICIAL que lista aquilo),
+// `fonte.verificadoEm` (a data da última conferência HUMANA contra essa página)
+// e uma `nota` dizendo o que muda e o que NÃO entrou na lista.
+//
+// AO REVER UMA LISTA: confira na fonte, atualize `itens`/`verificadoEm` e
+// registre o mesmo em `docs/arquitetura/CURSOS-E-PROGRAMAS.md` — o teste
+// `perfis/cursos.test.mjs` cobra a coerência entre o código e o documento.
+//
+// O QUE ESTÁ CONFERIDO (2026-10-06) E O QUE NÃO ESTÁ: cada `nota` diz. As
+// dúvidas conhecidas: (a) as áreas de concentração de vários programas da
+// UNIFESP são renderizadas por JavaScript e não puderam ser lidas; (b) o número
+// de programas do ITA oscila entre "cinco" e "seis" nas próprias páginas; (c) a
+// lista da UNIP muda a cada processo seletivo e não foi comparada item a item.
+// ============================================================================
+
+export interface FonteDeCursos {
+  /** URL da página OFICIAL que lista os cursos/programas. */
+  readonly url: string;
+  /** Data (AAAA-MM-DD) da última conferência humana contra essa página. */
+  readonly verificadoEm: string;
+  /** O que muda, o que NÃO entrou na lista, e o que ainda não foi confirmado. */
+  readonly nota: string;
+}
+
+export interface CatalogoDeCursos {
+  /** Título do menu suspenso. */
+  readonly titulo: string;
+  readonly instituicao: string;
+  /** Unidade, campus ou escola — o que distingue dois cursos de mesmo nome. */
+  readonly unidade: string;
+  /** Cidade (ou cidades, quando o campo é justamente o que escolhe o campus). */
+  readonly cidade: string;
+  readonly nivel: 'graduação' | 'pós-graduação';
+  /** Os nomes EXATOS como a instituição os escreve (é o que sai impresso). */
+  readonly itens: readonly string[];
+  readonly fonte: FonteDeCursos;
+}
+
+// ---------------------------------------------------------------------------
+// UNIP — graduação
+// ---------------------------------------------------------------------------
+
+/**
+ * Cursos de graduação da UNIP. A UNIP é uma REDE NACIONAL: o mesmo curso não
+ * existe em todas as localidades, e a página oficial separa "Curso Superior
+ * Tradicional" de "Curso Superior de Tecnologia" (os dois sob "Graduação").
+ */
+const CURSOS_UNIP: readonly string[] = [
+  'Administração',
+  'Análise e Desenvolvimento de Sistemas',
+  'Arquitetura e Urbanismo',
+  'Artes Visuais',
+  'Automação Industrial',
+  'Biomedicina',
+  'Ciência da Computação',
+  'Ciências Biológicas (Bacharelado)',
+  'Ciências Biológicas (Licenciatura)',
+  'Ciências Contábeis',
+  'Ciências Econômicas',
+  'Comércio Exterior',
+  'Comunicação Institucional',
+  'Design',
+  'Design de Interiores',
+  'Design de Moda',
+  'Design de Produto',
+  'Design Gráfico',
+  'Direito',
+  'Educação Física (Bacharelado)',
+  'Educação Física (Licenciatura)',
+  'Empreendedorismo',
+  'Enfermagem',
+  'Engenharia Aeronáutica',
+  'Engenharia Agrícola',
+  'Engenharia Ambiental',
+  'Engenharia Civil',
+  'Engenharia da Computação',
+  'Engenharia de Controle e Automação (Mecatrônica)',
+  'Engenharia de Petróleo',
+  'Engenharia de Produção',
+  'Engenharia de Produção Mecânica',
+  'Engenharia Elétrica (Eletrônica)',
+  'Engenharia Elétrica (Eletrotécnica)',
+  'Engenharia Mecânica',
+  'Estética e Cosmética',
+  'Farmácia',
+  'Filosofia',
+  'Física',
+  'Fisioterapia',
+  'Fotografia',
+  'Gastronomia',
+  'Geografia',
+  'Gestão Ambiental',
+  'Gestão Comercial',
+  'Gestão da Produção Industrial',
+  'Gestão da Qualidade',
+  'Gestão da Tecnologia da Informação',
+  'Gestão de Cooperativas',
+  'Gestão de Negócios Imobiliários',
+  'Gestão de Recursos Humanos',
+  'Gestão de Segurança Privada',
+  'Gestão de Serviços Jurídicos, Notariais e de Registro',
+  'Gestão de Startups e Empreendedorismo Digital',
+  'Gestão de Turismo',
+  'Gestão do Agronegócio',
+  'Gestão Financeira',
+  'Gestão Hospitalar',
+  'Gestão Portuária',
+  'Gestão Pública',
+  'História',
+  'Jogos Digitais',
+  'Jornalismo',
+  'Letras (Bacharelado em Língua Portuguesa e Língua Inglesa)',
+  'Letras (Bacharelado) Tradutor e Intérprete',
+  'Letras (Licenciatura em Língua Portuguesa e Língua Espanhola)',
+  'Letras (Licenciatura em Língua Portuguesa e Língua Inglesa)',
+  'Letras (Licenciatura em Língua Portuguesa)',
+  'Logística',
+  'Manutenção Industrial',
+  'Marketing',
+  'Matemática',
+  'Mediação',
+  'Medicina',
+  'Medicina Veterinária',
+  'Mídias Sociais Digitais',
+  'Nutrição',
+  'Odontologia',
+  'Pedagogia',
+  'Petróleo e Gás',
+  'Processos Gerenciais',
+  'Produção Audiovisual',
+  'Propaganda e Marketing',
+  'Psicologia',
+  'Publicidade e Propaganda',
+  'Química',
+  'Radiologia',
+  'Redes de Computadores',
+  'Relações Internacionais',
+  'Secretariado',
+  'Secretariado Executivo',
+  'Segurança da Informação',
+  'Segurança do Trabalho',
+  'Serviço Social',
+  'Sistemas de Informação',
+  'Sistemas Embarcados',
+  'Sociologia',
+  'Turismo',
+].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+
+// ---------------------------------------------------------------------------
+// ITA — graduação e pós-graduação
+// ---------------------------------------------------------------------------
+
+/**
+ * Cursos de graduação do ITA. A lista anterior tinha SEIS e estava incompleta:
+ * faltavam Engenharia de Energia e Engenharia de Sistemas (conferido em
+ * 2026-10-06 na página oficial). O "Curso Fundamental" (os dois primeiros anos)
+ * e os Programas de Formação Complementar (PFC) NÃO entram: não são curso de
+ * graduação concluído.
+ */
+const CURSOS_ITA_GRADUACAO: readonly string[] = [
+  'Curso de Engenharia Aeronáutica',
+  'Curso de Engenharia Aeroespacial',
+  'Curso de Engenharia Civil-Aeronáutica',
+  'Curso de Engenharia de Computação',
+  'Curso de Engenharia de Energia',
+  'Curso de Engenharia de Sistemas',
+  'Curso de Engenharia Eletrônica',
+  'Curso de Engenharia Mecânica-Aeronáutica',
+];
+
+/** Programas de pós-graduação do ITA, como o instituto os nomeia. */
+const PROGRAMAS_ITA_POS: readonly string[] = [
+  'Pós-Graduação em Engenharia Aeronáutica e Mecânica (PG/EAM)',
+  'Pós-Graduação em Engenharia Eletrônica e Computação (PG/EEC)',
+  'Pós-Graduação em Engenharia de Infraestrutura Aeronáutica (PG/EIA)',
+  'Pós-Graduação em Ciências e Tecnologias Espaciais (PG/CTE)',
+  'Pós-Graduação em Física (PG/FIS)',
+  'Pós-Graduação em Pesquisa Operacional (PG/PO)',
+];
+
+// ---------------------------------------------------------------------------
+// USP IFSC — pós-graduação
+// ---------------------------------------------------------------------------
+
+/**
+ * O Programa de Pós-Graduação em Física do IFSC tem TRÊS áreas de concentração
+ * desde 2019 (conferido em 2026-10-06). O Pacote USPSC 3.2, que este template
+ * reproduz, ainda carrega os nomes ANTERIORES (Física Aplicada e Física Básica)
+ * e as antigas "opções" — por isso os dois catálogos abaixo são separados e as
+ * notas explicam a diferença: mudar o nome da área muda o que sai impresso.
+ */
+const AREAS_IFSC: readonly string[] = [
+  'Física Teórica e Experimental',
+  'Física Biomolecular',
+  'Física Computacional',
+];
+
+/** As "opções" que existiram até 2019 e que o Pacote USPSC 3.2 ainda imprime. */
+const OPCOES_IFSC_HISTORICAS: readonly string[] = [
+  'Física Computacional',
+  'Física Biomolecular',
+];
+
+/** As cidades de campus da UNIFESP, para o campo `cidade` do template. */
+const CIDADES_UNIFESP: readonly string[] = [
+  'São Paulo',
+  'Guarulhos',
+  'Osasco',
+  'Diadema',
+  'São José dos Campos',
+  'Santos',
+];
+
+/** As unidades da UNIFESP (o campo `unidade` sai impresso na folha). */
+const UNIDADES_UNIFESP: readonly string[] = [
+  'Escola Paulista de Medicina',
+  'Escola Paulista de Enfermagem',
+  'Instituto das Cidades',
+  'Escola de Filosofia, Letras e Ciências Humanas',
+  'Escola Paulista de Política, Economia e Negócios',
+  'Instituto de Ciências Ambientais, Químicas e Farmacêuticas',
+  'Instituto de Ciência e Tecnologia',
+  'Instituto de Saúde e Sociedade',
+  'Instituto do Mar',
+];
+
+/**
+ * Os programas de pós-graduação da UNIFESP, do índice oficial
+ * (https://ppg.unifesp.br/). Os nomes saem como impressos: o índice mostra
+ * vários como "PPG em X", e aqui a sigla foi ABERTA para "Programa de
+ * Pós-Graduação em X", que é o que a folha de rosto espera.
+ *
+ * NÃO entraram os que o índice mostra só pela sigla (PPG DCH, PPG-DDI, PPG
+ * DMIP, PPG PECMA, PPG Guarulhos): sigla na folha de rosto é pior do que a
+ * pessoa digitar o nome. A nota da fonte diz onde encontrá-los.
+ */
+const PROGRAMAS_UNIFESP: readonly string[] = [
+  'Programa de Pós-Graduação em Biodiversidade e Ecologia Marinha e Costeira',
+  'Programa de Pós-Graduação em Biologia Molecular',
+  'Programa de Pós-Graduação em Cardiologia',
+  'Programa de Pós-Graduação em Ciência Cirúrgica Interdisciplinar',
+  'Programa de Pós-Graduação em Ciência da Computação',
+  'Programa de Pós-Graduação em Ciência e Tecnologia da Sustentabilidade',
+  'Programa de Pós-Graduação em Ciências Farmacêuticas',
+  'Programa de Pós-Graduação em Ciências Sociais',
+  'Programa de Pós-Graduação em Cirurgia Translacional',
+  'Programa de Pós-Graduação em Economia e Desenvolvimento',
+  'Programa de Pós-Graduação em Educação',
+  'Programa de Pós-Graduação em Educação e Saúde na Infância e Adolescência',
+  'Programa de Pós-Graduação em Endocrinologia',
+  'Programa de Pós-Graduação em Enfermagem',
+  'Programa de Pós-Graduação em Engenharia Química (Diadema)',
+  'Programa de Pós-Graduação em Farmacologia',
+  'Programa de Pós-Graduação em Filosofia',
+  'Programa de Pós-Graduação em Física',
+  'Programa de Pós-Graduação em Gastroenterologia',
+  'Programa de Pós-Graduação em História da Arte',
+  'Programa de Pós-Graduação em Letras (Guarulhos)',
+  'Programa de Pós-Graduação em Medicina (Otorrinolaringologia)',
+  'Programa de Pós-Graduação em Medicina Esportiva',
+  'Programa de Pós-Graduação em Medicina Translacional',
+  'Programa de Pós-Graduação em Nefrologia',
+  'Programa de Pós-Graduação em Neurologia e Neurociências',
+  'Programa de Pós-Graduação em Nutrição',
+  'Programa de Pós-Graduação em Obstetrícia',
+  'Programa de Pós-Graduação em Patologia',
+  'Programa de Pós-Graduação em Pediatria e Ciências Aplicadas à Pediatria',
+  'Programa de Pós-Graduação em Pneumologia',
+  'Programa de Pós-Graduação em Psicobiologia',
+  'Programa de Pós-Graduação em Radiologia',
+  'Programa de Pós-Graduação em Regeneração Tecidual',
+  'Programa de Pós-Graduação em Saúde Baseada em Evidências',
+  'Programa de Pós-Graduação em Saúde Coletiva',
+  'Programa de Pós-Graduação em Serviço Social e Políticas Sociais',
+  'Programa de Pós-Graduação em Urologia',
+  'Mestrado Profissional em Ensino de História (PROFHISTÓRIA)',
+];
+
+// ---------------------------------------------------------------------------
+// A tabela: perfil do documento -> campo do bloco -> catálogo
+// ---------------------------------------------------------------------------
+
+/** Atalho para não repetir instituição/unidade/cidade em cada campo. */
+const unifesp = (extra: {
+  titulo: string; unidade: string; cidade: string; itens: readonly string[]; nota: string;
+}): CatalogoDeCursos => Object.freeze({
+  titulo: extra.titulo,
+  instituicao: 'Universidade Federal de São Paulo (UNIFESP)',
+  unidade: extra.unidade,
+  cidade: extra.cidade,
+  nivel: 'pós-graduação',
+  itens: extra.itens,
+  fonte: Object.freeze({
+    url: 'https://ppg.unifesp.br/',
+    verificadoEm: '2026-10-06',
+    nota: extra.nota,
+  }),
+});
+
+/**
+ * Os catálogos da USP, compartilhados pelos dois templates dela (o bloco
+ * pré-textual é o mesmo; o que muda é a língua).
+ */
+const CATALOGOS_USP: Readonly<Record<string, CatalogoDeCursos>> = Object.freeze({
+
+    area: Object.freeze({
+      titulo: 'Áreas de concentração · Pós-Graduação em Física (IFSC/USP)',
+      instituicao: 'Universidade de São Paulo (USP)',
+      unidade: 'Instituto de Física de São Carlos (IFSC)',
+      cidade: 'São Carlos',
+      nivel: 'pós-graduação',
+      itens: AREAS_IFSC,
+      fonte: Object.freeze({
+        url: 'https://www4.ifsc.usp.br/pos/apresentacao-do-programa/',
+        verificadoEm: '2026-10-06',
+        nota: 'São TRÊS áreas desde 2019 (o ingresso é por área). O Pacote USPSC 3.2, que este template reproduz, '
+          + 'ainda traz os nomes ANTERIORES — Física Aplicada e Física Básica —, que não são mais áreas do programa; '
+          + 'um projeto que siga o modelo do pacote pode precisar deles.',
+      }),
+    }),
+    opcao: Object.freeze({
+      titulo: 'Opções (nomes usados até 2019) · IFSC/USP',
+      instituicao: 'Universidade de São Paulo (USP)',
+      unidade: 'Instituto de Física de São Carlos (IFSC)',
+      cidade: 'São Carlos',
+      nivel: 'pós-graduação',
+      itens: OPCOES_IFSC_HISTORICAS,
+      fonte: Object.freeze({
+        url: 'https://www4.ifsc.usp.br/pos/apresentacao-do-programa/',
+        verificadoEm: '2026-10-06',
+        nota: 'O programa NÃO tem mais "opções": desde 2019 elas viraram ÁREAS de concentração. Esta lista existe '
+          + 'porque o Pacote USPSC 3.2 ainda tem o comando \\opcao e o modelo o imprime. Se o seu projeto não vem do '
+          + 'pacote, deixe o campo vazio.',
+      }),
+    }),
+    unidade: Object.freeze({
+      titulo: 'Unidade · IFSC/USP',
+      instituicao: 'Universidade de São Paulo (USP)',
+      unidade: 'Instituto de Física de São Carlos (IFSC)',
+      cidade: 'São Carlos',
+      nivel: 'pós-graduação',
+      itens: Object.freeze(['Instituto de Física de São Carlos']),
+      fonte: Object.freeze({
+        url: 'https://www4.ifsc.usp.br/pos/',
+        verificadoEm: '2026-10-06',
+        nota: 'O template é o do IFSC e tem campus único em São Carlos; a lista tem um item para fixar a grafia '
+          + 'oficial da unidade na ficha catalográfica.',
+      }),
+    }),
+});
+
+const CATALOGOS: Readonly<Record<string, Readonly<Record<string, CatalogoDeCursos>>>> = Object.freeze({
+  'tcc-unip': Object.freeze({
+    curso: Object.freeze({
+      titulo: 'Cursos de graduação · UNIP',
+      instituicao: 'Universidade Paulista (UNIP)',
+      unidade: 'UNIP — rede nacional (o curso varia por localidade)',
+      cidade: 'várias no Brasil — a localidade decide onde o curso existe',
+      nivel: 'graduação',
+      itens: CURSOS_UNIP,
+      fonte: Object.freeze({
+        url: 'https://www.unip.br/cursos/graduacao/index.aspx',
+        verificadoEm: '2026-10-06',
+        nota: 'A página separa "Curso Superior Tradicional" e "Curso Superior de Tecnologia" e marca os cursos NOVOS; '
+          + 'em 2026-10-06 havia 8 marcados como novos (Comunicação Institucional, Engenharia Agrícola, Engenharia '
+          + 'Ambiental, Gestão da Produção Industrial, Gestão de Startups e Empreendedorismo Digital, Manutenção '
+          + 'Industrial, Mídias Sociais Digitais, Sistemas Embarcados). Curso abre e fecha a cada processo seletivo.',
+      }),
+    }),
+  }),
+  'tg-ita': Object.freeze({
+    curso: Object.freeze({
+      titulo: 'Cursos de graduação · ITA',
+      instituicao: 'Instituto Tecnológico de Aeronáutica (ITA)',
+      unidade: 'ITA — campus do DCTA',
+      cidade: 'São José dos Campos',
+      nivel: 'graduação',
+      itens: CURSOS_ITA_GRADUACAO,
+      fonte: Object.freeze({
+        url: 'https://www.ita.br/grad/cursosdagraduacao',
+        verificadoEm: '2026-10-06',
+        nota: 'Não entram o "Curso Fundamental" (os dois primeiros anos, sem diploma de engenheiro) nem os Programas '
+          + 'de Formação Complementar (PFC-F, PFC-I, PFC-B, PFC-C, PFC-D), que são certificações. O campus é único.',
+      }),
+    }),
+  }),
+  'tese-ita': Object.freeze({
+    curso: Object.freeze({
+      titulo: 'Programas de pós-graduação · ITA',
+      instituicao: 'Instituto Tecnológico de Aeronáutica (ITA)',
+      unidade: 'ITA — campus do DCTA',
+      cidade: 'São José dos Campos',
+      nivel: 'pós-graduação',
+      itens: PROGRAMAS_ITA_POS,
+      fonte: Object.freeze({
+        url: 'https://www.ita.br/posgrad',
+        verificadoEm: '2026-10-06',
+        nota: 'As páginas de mestrado e doutorado falam em "cinco programas" e o índice lista SEIS (o PG/PO é em '
+          + 'associação com a UNIFESP) — a contagem NÃO está confirmada. Não entraram as áreas de concentração do '
+          + 'PG/EIA (a página não as expõe) nem os mestrados profissionais (MP-Safety, MP-Comp, MP-PROFNIT).',
+      }),
+    }),
+  }),
+  // Os DOIS templates da USP (português e inglês) compartilham o bloco
+  // pré-textual e, por isso, os MESMOS catálogos: o layout é um só.
+  'usp-ifsc': CATALOGOS_USP,
+  'usp-ifsc-en': CATALOGOS_USP,
+  'tese-unifesp': Object.freeze({
+    cidade: unifesp({
+      titulo: 'Cidades com campus · UNIFESP',
+      unidade: 'UNIFESP',
+      cidade: 'várias — a unidade escolhida define a cidade',
+      itens: CIDADES_UNIFESP,
+      nota: 'São SETE campi: São Paulo (Escola Paulista de Medicina, Escola Paulista de Enfermagem e Reitoria), '
+        + 'São Paulo/Zona Leste (Instituto das Cidades, em implementação), Guarulhos, Osasco, Diadema, '
+        + 'São José dos Campos e Baixada Santista (Santos). NÃO há campus em Bauru.',
+    }),
+    unidade: unifesp({
+      titulo: 'Unidades e escolas · UNIFESP',
+      unidade: 'UNIFESP',
+      cidade: 'São Paulo, Guarulhos, Osasco, Diadema, São José dos Campos e Santos',
+      itens: UNIDADES_UNIFESP,
+      nota: 'O mesmo campo de estudo pode existir em mais de um campus. A Escola Paulista de Medicina e a de '
+        + 'Enfermagem ficam em São Paulo; a EFLCH em Guarulhos; a EPPEN em Osasco; o ICAQF em Diadema; o ICT em '
+        + 'São José dos Campos; o ISS e o IMAR na Baixada Santista.',
+    }),
+    programa: unifesp({
+      titulo: 'Programas de pós-graduação · UNIFESP',
+      unidade: 'UNIFESP',
+      cidade: 'São Paulo, Guarulhos, Osasco, Diadema, São José dos Campos e Santos',
+      itens: PROGRAMAS_UNIFESP,
+      nota: 'O índice é https://ppg.unifesp.br/ e cada programa tem página própria. Vários programas expõem o nome '
+        + 'só pela sigla (PPG DCH, PPG-DDI, PPG DMIP, PPG PECMA, PPG Guarulhos) e ficaram FORA do menu: confira o '
+        + 'índice e digite o nome nesses casos. As áreas de concentração de boa parte dos programas são '
+        + 'renderizadas por JavaScript e NÃO foram confirmadas.',
+    }),
+  }),
+});
+
+/** O catálogo do campo naquele perfil, ou `null` quando o campo não tem lista. */
+export function catalogoDeCurso(perfil: unknown, campo: unknown): CatalogoDeCursos | null {
+  const doPerfil = CATALOGOS[String(perfil ?? '')];
+  if (!doPerfil) return null;
+  return doPerfil[String(campo ?? '')] ?? null;
+}
+
+/** Todos os catálogos de um perfil (para o inspetor montar os seletores). */
+export function catalogosDoPerfil(perfil: unknown): Array<{ campo: string; catalogo: CatalogoDeCursos }> {
+  const doPerfil = CATALOGOS[String(perfil ?? '')];
+  if (!doPerfil) return [];
+  return Object.entries(doPerfil).map(([campo, catalogo]) => ({ campo, catalogo }));
+}
+
+/** Todos os catálogos — a matéria-prima do registro em `docs/`. */
+export function todosOsCatalogos(): Array<{ perfil: string; campo: string; catalogo: CatalogoDeCursos }> {
+  return Object.entries(CATALOGOS).flatMap(([perfil, campos]) =>
+    Object.entries(campos).map(([campo, catalogo]) => ({ perfil, campo, catalogo })));
+}

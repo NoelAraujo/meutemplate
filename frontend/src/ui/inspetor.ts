@@ -45,11 +45,12 @@ import {
   gerarAbstract, podeGerarAbstract, traduzirResumoLocal,
 } from '../perfis/traducao-resumo.mts';
 import {
-  CURSOS_ITA, temCoorientadorAtivo, paginaOpcionalAtiva,
+  temCoorientadorAtivo, paginaOpcionalAtiva,
   LISTAS_OPCIONAIS_ITA, listaOpcionalAtiva, entradasListasIta, PAGINAS_POS_TEXTUAIS_ITA,
 } from '../perfis/pretextuais-ita.mts';
 import { especializacaoDoCurso } from '../perfis/pretextuais-ita-folhas.mts';
-import { CURSOS_UNIP } from '../perfis/cursos-unip.mts';
+import { catalogoDeCurso, catalogosDoPerfil } from '../perfis/cursos.mts';
+import type { CatalogoDeCursos } from '../perfis/cursos.mts';
 import { GRUPO, GRUPOS_ABERTOS_PADRAO, agruparEmSecoes } from './grupos.ts';
 import type { IdGrupo } from './grupos.ts';
 import { ACOES_INLINE, calcularEstatisticasTexto, htmlEstatisticas, htmlBarraSintaxe } from './inspetor-stats.mts';
@@ -60,6 +61,71 @@ import {
 import type { AcaoFigura, OpcaoFigura } from './figura-controles.mts';
 import type { DefinicaoBloco } from '../blocks/registry/comum.ts';
 import type { TipoBloco } from '../constants.ts';
+
+/**
+ * Os cursos de graduação da UNIP, da FONTE ÚNICA dos catálogos
+ * (`perfis/cursos.mts`). O inspetor da UNIP tem um seletor próprio, mais rico
+ * (com o campo de curso personalizado); ele lê a lista daqui para não haver
+ * duas cópias — as demais telas usam o seletor genérico de `htmlDosCatalogos`.
+ */
+const itensDoCursoUnip: readonly string[] = catalogoDeCurso('tcc-unip', 'curso')?.itens ?? [];
+
+/** Rótulo do campo, para o formulário do catálogo. */
+const ROTULO_DO_CATALOGO: Record<string, string> = {
+  curso: 'Curso',
+  programa: 'Programa de pós-graduação',
+  area: 'Área de concentração',
+  opcao: 'Opção',
+  unidade: 'Unidade / campus',
+};
+
+/**
+ * A linha de PROCEDÊNCIA do catálogo: unidade, cidade, data da última
+ * conferência e o link da fonte. É o que permite saber de quando é aquela lista
+ * — curso e programa abrem e fecham, e uma lista sem data envelhece em silêncio.
+ */
+function htmlDaFonteDoCatalogo(catalogo: CatalogoDeCursos): string {
+  let host = catalogo.fonte.url;
+  try { host = new URL(catalogo.fonte.url).host; } catch { /* mantém a URL crua */ }
+  const [ano, mes, dia] = catalogo.fonte.verificadoEm.split('-');
+  return `<div class="ajuda catalogo-fonte">${esc(catalogo.unidade)} · ${esc(catalogo.cidade)} — `
+    + `lista oficial conferida em ${dia}/${mes}/${ano} · `
+    + `<a href="${esc(catalogo.fonte.url)}" target="_blank" rel="noopener noreferrer">${esc(host)}</a>`
+    + (catalogo.fonte.nota ? `<br>${esc(catalogo.fonte.nota)}` : '')
+    + '</div>';
+}
+
+/**
+ * O formulário de um campo que tem CATÁLOGO OFICIAL (curso, programa, área,
+ * opção, unidade). O `<select>` leva `data-key`, então quem grava é o mesmo
+ * caminho de todo campo do inspetor — não há handler novo.
+ */
+function htmlDoCatalogoDeCursos({ bloco, campo, catalogo, aberto }: {
+  bloco: BlocoInspetor;
+  campo: string;
+  catalogo: CatalogoDeCursos;
+  aberto: boolean;
+}): string {
+  const atual = String(bloco.dados?.[campo] ?? '').trim();
+  const conhecido = catalogo.itens.includes(atual);
+  const opcoes = catalogo.itens
+    .map((item) => `<option value="${esc(item)}"${item === atual ? ' selected' : ''}>${esc(item)}</option>`)
+    .join('');
+  // Um valor que não está na lista (digitado à mão, ou de uma lista antiga) não
+  // pode sumir do formulário: vira uma opção "Personalizado" já selecionada.
+  const personalizado = atual && !conhecido
+    ? `<option value="${esc(atual)}" selected>Personalizado: ${esc(atual)}</option>` : '';
+  const rotulo = ROTULO_DO_CATALOGO[campo] ?? campo;
+  return `<details class="grupo-campos" data-grupo="catalogo-${esc(campo)}"${aberto ? ' open' : ''}>`
+    + `<summary>${esc(catalogo.titulo)}</summary>`
+    + '<div class="grupo-corpo">'
+    + `<div class="campo"><label for="catalogo-${esc(campo)}">${esc(rotulo)}</label>`
+    + `<select id="catalogo-${esc(campo)}" class="campo" data-key="${esc(campo)}" data-catalogo-campo="${esc(campo)}">`
+    + `<option value=""${atual ? '' : ' selected'}>— Selecione —</option>${personalizado}${opcoes}`
+    + '</select></div>'
+    + htmlDaFonteDoCatalogo(catalogo)
+    + '</div></details>';
+}
 
 interface DadosInspetor extends Record<string, unknown> {
   figura?: unknown;
@@ -527,14 +593,27 @@ export function criarInspetor({
       || b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIFESP || b.tipo === TIPO_BLOCO.PRETEXTUAIS_USP_IFSC) {
       const destacado = document.documentElement.dataset.pretextualDestaques === 'todos';
       html += `<div class="campo pretextual-destaques"><button type="button" class="pretextual-destaque-toggle" data-pretextual-destacar aria-pressed="${destacado}">${destacado ? 'Ocultar realce adicional' : 'Realçar campos editáveis'}</button></div>`;
+      // Seletor dos campos que têm CATÁLOGO OFICIAL (curso, programa, área,
+      // opção, unidade) — vale para TODO template com lista em
+      // `perfis/cursos.mts`. A UNIP e o ITA ficam de fora porque já têm um grupo
+      // próprio mais completo, que lê a MESMA lista (e mostra a procedência).
+      const perfilDoDocumento = document.documentElement.dataset.perfilDocumento ?? '';
+      if (!['tcc-unip', 'tg-ita', 'tese-ita'].includes(perfilDoDocumento)) {
+        for (const { campo, catalogo } of catalogosDoPerfil(perfilDoDocumento)) {
+          html += htmlDoCatalogoDeCursos({
+            bloco: b, campo, catalogo, aberto: abertos.has(`catalogo-${campo}`),
+          });
+        }
+      }
       if (b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP && document.documentElement.dataset.perfilDocumento === 'tcc-unip') {
         const opcao = (chave: string, rotulo: string) => `<label class="rotulo-checkbox"><input type="checkbox" data-key="${chave}"${b.dados[chave] ? ' checked' : ''}> <span>${rotulo}</span></label>`;
         const gruposUnip: string[] = ['unip-curso', 'unip-orientacao', 'unip-ficha', 'unip-pre-textuais', 'unip-listas', 'unip-pos-textuais'];
         const grupoUnip = (id: string, nome: string, conteudo: string) => `<details class="grupo-campos" data-grupo="${id}"${abertos.has(id) || (id === 'unip-curso' && !gruposUnip.some((g) => abertos.has(g))) ? ' open' : ''}><summary>${nome}</summary><div class="grupo-corpo">${conteudo}</div></details>`;
         html += '<div class="ajuda">Os campos de capa, rosto, aprovação e resumo são editados diretamente nas folhas. A ficha catalográfica é montada automaticamente; informe a área de concentração e os assuntos para completar a catalogação.</div>';
+        const catalogoUnip = catalogoDeCurso('tcc-unip', 'curso');
         const cursoAtual = String(b.dados.curso || '').trim();
-        const cursoConhecido = CURSOS_UNIP.includes(cursoAtual);
-        const opcoesCurso = CURSOS_UNIP.map((curso) => `<option value="${esc(curso)}"${curso === cursoAtual ? ' selected' : ''}>${esc(curso)}</option>`).join('');
+        const cursoConhecido = itensDoCursoUnip.includes(cursoAtual);
+        const opcoesCurso = itensDoCursoUnip.map((curso) => `<option value="${esc(curso)}"${curso === cursoAtual ? ' selected' : ''}>${esc(curso)}</option>`).join('');
         const outroSelecionado = !cursoConhecido && Boolean(cursoAtual);
         html += grupoUnip('unip-curso', 'Curso de graduação',
           '<div class="campo unip-curso-seletor">'
@@ -557,7 +636,9 @@ export function criarInspetor({
           + `<div class="unip-grau-personalizado"${b.dados.grauGraduacao === 'outro' ? '' : ' hidden'}>`
           + '<label for="unip-titulo-graduacao">Título</label>'
           + `<input id="unip-titulo-graduacao" class="campo" type="text" data-key="tituloGraduacao" value="${esc(b.dados.tituloGraduacao || '')}" placeholder="Ex.: Engenheiro">`
-          + '</div></div></div>');
+          + '</div></div>'
+          + (catalogoUnip ? htmlDaFonteDoCatalogo(catalogoUnip) : '')
+          + '</div>');
         const temCoorientadorUnip = temCoorientadorAtivo(b.dados);
         html += grupoUnip('unip-orientacao', 'Orientação',
           `<div class="unip-orientador-campos"><h4>Orientador(a)</h4>${controlesOrientador(b.dados, 'orientador')}</div>`
@@ -633,9 +714,11 @@ export function criarInspetor({
             + `<summary>${nome}</summary><div class="grupo-corpo">${corpo}</div></details>`;
         };
 
+        const catalogoIta = catalogoDeCurso('tg-ita', 'curso');
+        const itensIta: readonly string[] = catalogoIta?.itens ?? [];
         const cursoAtual = String(b.dados.curso || '').trim();
-        const cursoConhecido = CURSOS_ITA.includes(cursoAtual);
-        const opcoesCurso = CURSOS_ITA.map((c) => (
+        const cursoConhecido = itensIta.includes(cursoAtual);
+        const opcoesCurso = itensIta.map((c) => (
           `<option value="${esc(c)}" title="${esc(c)}"${c === cursoAtual ? ' selected' : ''}>${esc(especializacaoDoCurso(c))}</option>`
         )).join('');
         const opcaoPersonalizada = (!cursoConhecido && cursoAtual)
@@ -647,7 +730,9 @@ export function criarInspetor({
           + '<label for="pretextual-curso-select">Curso de Graduação</label>'
           + `<select id="pretextual-curso-select" class="campo" data-key="curso" data-pretextual-curso>`
           + `${opcaoVazia}${opcoesCurso}${opcaoPersonalizada}`
-          + '</select></div>');
+          + '</select>'
+          + (catalogoIta ? htmlDaFonteDoCatalogo(catalogoIta) : '')
+          + '</div>');
 
         const temCoorientador = temCoorientadorAtivo(b.dados);
         const temDedicatoria = paginaOpcionalAtiva(b.dados, 'dedicatoria');
@@ -910,7 +995,7 @@ export function criarInspetor({
         if (selectCurso.hasAttribute('data-unip-curso-select')) {
           const personalizado = elInspetor.querySelector<HTMLElement>('.unip-curso-personalizado');
           const entradaPersonalizada = personalizado?.querySelector<HTMLInputElement>('[data-key="curso"]');
-          const conhecido = CURSOS_UNIP.includes(valorAtual);
+          const conhecido = itensDoCursoUnip.includes(valorAtual);
           selectCurso.value = conhecido ? valorAtual : (valorAtual ? '__outro__' : '');
           if (entradaPersonalizada) entradaPersonalizada.value = conhecido ? '' : valorAtual;
           if (personalizado) personalizado.hidden = conhecido || !valorAtual;
