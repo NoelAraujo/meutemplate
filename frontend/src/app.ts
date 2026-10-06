@@ -150,6 +150,30 @@ const ativarPerfil = criarAtivadorPerfis({
   registrar: diagnosticarPerfil,
 });
 
+/**
+ * As opções do `<select>` escondido saem do CATÁLOGO, não do HTML.
+ *
+ * O select é a ponte da formatação: quem escolhe um template no modal escreve
+ * nele e dispara `change` (ver o `aoEscolher` do seletor, abaixo). Com a lista
+ * fixa no HTML, um perfil novo ficava sem `<option>`; `elEstilo.value = 'usp-ifsc'`
+ * então virava `''` e a escolha do card da USP morria em
+ * `perfil "" indisponível` — bug real, visto no navegador, com o documento
+ * intacto. Reconstruir a partir do catálogo fecha a classe inteira: um perfil
+ * novo entra sozinho.
+ */
+function sincronizarOpcoesDoEstilo(): void {
+  if (!elEstilo) return;
+  const ids = catalogoPadrao.map((perfil) => perfil.id);
+  const atuais = [...elEstilo.options].map((opcao) => opcao.value);
+  if (atuais.length === ids.length && atuais.every((id, i) => id === ids[i])) return;
+  elEstilo.replaceChildren(...catalogoPadrao.map((perfil) => {
+    const opcao = document.createElement('option');
+    opcao.value = perfil.id;
+    opcao.textContent = perfil.nome;
+    return opcao;
+  }));
+}
+
 elEstilo?.addEventListener('change', async () => {
   elEstilo.disabled = true;
   const pedido = elEstilo.value;
@@ -736,6 +760,8 @@ async function carregarDocumento(doc: DocumentoSerializavel) {
     st.carregar(blocks);
     const perfilPersistido = resolverPerfil(catalogoPadrao, st.doc.estilo);
     const perfilInicial = perfilPersistido || catalogoPadrao[0];
+    // ANTES do `fixarPerfilNaTela`: é ele que escreve o id do perfil no select.
+    sincronizarOpcoesDoEstilo();
     await prepararEstilosDoPerfil(perfilInicial);
     fixarPerfilNaTela(perfilInicial);
     if (!perfilPersistido) {

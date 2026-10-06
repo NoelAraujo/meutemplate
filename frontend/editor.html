@@ -117,14 +117,12 @@
     </div>
     <button id="salvar-projeto" class="principal" type="button" title="Salvar (Ctrl+S)">Salvar</button>
     <!-- O seletor é a ponte com a ativação de perfis; os controles visíveis são
-         as opções do menu Documento. -->
-    <select id="estilo-documento" aria-label="Formatação do documento" hidden>
-      <option value="artbook">Artbook</option>
-      <option value="tg-ita">TG ITA</option>
-      <option value="tcc-unip">TCC UNIP</option>
-      <option value="tese-ita">Tese ITA</option>
-      <option value="tese-unifesp">Tese UNIFESP</option>
-    </select>
+         os cartões do modal de templates. As <option> NÃO ficam aqui: quem as
+         cria é `sincronizarOpcoesDoEstilo()` (em `src/app.ts`), a partir do
+         catálogo. Com a lista fixa neste arquivo, um perfil novo ficava sem
+         opção e a escolha do card virava `perfil "" indisponível` — foi assim
+         que o template da USP não aplicava. -->
+    <select id="estilo-documento" aria-label="Formatação do documento" hidden></select>
     <input id="arquivo-figura-colaborativa" type="file" accept="image/*" hidden>
   </header>
   <div class="mobile-contextbar">
