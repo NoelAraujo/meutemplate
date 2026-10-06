@@ -130,6 +130,7 @@ test('cada grupo vira um cartão de entrada, com identidade, contagem e o ativo 
   assert.equal(porGrupo.get('ITA').logo, 'imagens/instituicoes/ita.svg');
   assert.equal(porGrupo.get('UNIP').logo, 'imagens/instituicoes/unip.svg');
   assert.equal(porGrupo.get('UNIFESP').logo, 'imagens/instituicoes/unifesp.png');
+  assert.equal(porGrupo.get('USP').logo, 'imagens/instituicoes/usp.svg');
   assert.equal(porGrupo.get('Editorial').logo, null);
   // Sem ativo informado, nenhum cartão fica marcado.
   assert.equal(instituicoesDoCatalogo(catalogoPadrao).some((i) => i.contemAtivo), false);

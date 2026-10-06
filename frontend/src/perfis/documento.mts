@@ -121,17 +121,16 @@ const IDENTIDADES_BASE: Record<string, IdentidadeDeGrupo> = {
     logoCor: '#FFED00', icone: '',
   },
   UNIFESP: { logo: 'imagens/instituicoes/unifesp.png', cor: '#0B7A4B', fundo: null, logoCor: null, icone: '' },
-  // A capa do modelo do IFSC é SÓ TEXTO (conferido: nenhuma imagem na p.1 dos
-  // exemplos compilados que a biblioteca publica), então não há logo oficial a
-  // versionar — o cartão usa o desenho de reserva.
+  // A marca oficial da USP (o símbolo com a sigla), do Wikimedia Commons, em
+  // domínio público. Ver `imagens/instituicoes/LEIA-ME.md`, que traz a origem e
+  // a licença de cada arquivo. O logo tem cor fixa no arquivo (quase preto), e é
+  // ela que o teste de contraste confere contra a placa do cartão.
   USP: {
-    logo: null,
+    logo: 'imagens/instituicoes/usp.svg',
     fundo: null,
-    logoCor: null,
+    logoCor: '#1b181a',
     cor: '#1B3A6B',
-    icone: '<svg viewBox="0 0 108 108" aria-hidden="true">'
-      + '<path d="M24 74V34h10l20 26V34h10v40H54L34 48v26z" fill="none" stroke="currentColor" stroke-width="6"/>'
-      + '<path d="M20 84h68" stroke="currentColor" stroke-width="6"/></svg>',
+    icone: '',
   },
 };
 
