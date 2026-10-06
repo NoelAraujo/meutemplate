@@ -851,11 +851,36 @@ declaração obrigatória e as folhas opcionais.
 **Estado da Fase 3 (os sete perfis):** `artbook` não tem pré-textual (é o livro);
 `tg-ita`/`tese-ita` e `usp-ifsc`/`usp-ifsc-en` têm as folhas impressas PELA CLASSE
 (metadados + `\maketitle`/`\imprimircapa`); `tcc-unip` e `tese-unifesp` têm
-folhas NOSSAS medidas do CSS. **Falta a Fase 4:** medir a mancha/paginação de cada
-perfil contra o modelo oficial e só então **remover o portão**. **Fase 4:**
-conferir a mancha/paginação contra o modelo oficial de cada perfil e só então
-**remover o portão**. O pacote da UNIFESP é **aproximação
-declarada** (decisão do dono), e o README dele tem de dizer isso.
+folhas NOSSAS medidas do CSS. O pacote da UNIFESP é
+**aproximação declarada** (decisão do dono), e o README dele diz isso.
+
+**Fase 4 — medição feita (2026-10-06):** `testes/conferir-pacotes-latex.py` mede
+a MANCHA do corpo do nosso PDF contra a do modelo oficial (PyMuPDF), nas últimas
+páginas de TEXTO (as pré-textuais têm bloco recuado: medir margem nelas dá falso
+alarme) e comparando o PAR de margens (anverso/verso), porque ITA, USP e UNIP são
+`twoside` e a paridade depende do conteúdo. Resultado (nosso / modelo, mm):
+
+| Perfil | margem esquerda | margem direita |
+| --- | --- | --- |
+| `usp-ifsc` | 29,97 / 29,76–29,97 | 20,07–20,17 / 19,40–20,09 |
+| `usp-ifsc-en` | 29,97 / 29,97 | 20,07–20,17 / 20,09 |
+| `tese-unifesp` | 30,00 / 30,04 | 19,93–19,98 / 19,94–20,21 |
+| `tg-ita` e `tese-ita` | 30,00 (a classe) | 19,97 (a classe) |
+| `tcc-unip` | 30,00 | 19,96 |
+
+O corpo compila em A4 com o par ABNT **30/20 mm**, e onde o modelo oficial foi
+medido (USP e UNIFESP) a diferença fica **abaixo de 1 mm**. A comparação é
+INFORMATIVA, não reprovação: o extremo da tinta pega o elemento mais recuado da
+página (tabela larga, citação de 4 cm, anexo), que não é a margem — para virar
+portão, a margem teria de sair por MODA entre muitas páginas.
+
+**QUESTÃO ABERTA (decidir antes de abrir o portão):** o CSS do TG mede **25 mm**
+nas páginas de conteúdo do modelo (`css/academico.css` l.8 e `css/tg-ita.css`
+l.29, "margem observada nas páginas de conteúdo do modelo"), mas a `ita.cls` na
+opção `tg` compila com **30 mm** — 5 mm de divergência entre o HTML e o LaTeX do
+TG. Ou o modelo do TG usa 25 mm (e o perfil do LaTeX precisa segui-lo), ou o CSS
+mediu outra página. Não é decisão minha, e enquanto ela não for tomada a **Fase
+5** (abrir o portão) fica parada — o resto está provado.
 
 **A armadilha:** o `<select>`-ponte tinha a lista de perfis fixa no HTML e o card
 da USP não aplicava nada (ver a armadilha registrada em "O que já está feito").
