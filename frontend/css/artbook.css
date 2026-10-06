@@ -401,6 +401,27 @@ html[data-revista="sim"] .papel[data-paridade="impar"] .grade > .coluna-texto { 
   text-align: left;
 }
 
+/* --- índice ---------------------------------------------------------------
+   NBR 6034:2004: o cabeçalho, o vão e as páginas. A norma NÃO tem pontilhado
+   (verificado) nem posição fixa do número, então o `.indice-pontilhado` fica
+   como gancho, sem desenho — ligar os pontos é uma linha de `border-bottom`. */
+.indice { list-style: none; margin: 0; padding: 0; }
+.indice-entrada { display: flex; align-items: baseline; margin: 0; padding: 0; }
+.indice-pontilhado { flex: 1 0 4mm; }
+.indice-paginas { flex: 0 0 auto; min-width: 8mm; text-align: right; font-weight: inherit; }
+.indice-remissiva-ligacao, .indice-alvo { font-style: italic; }
+/* NBR 6034:2004 §6.7 — o subcabeçalho tem RECUO PROGRESSIVO. A norma não fixa a
+   medida (é um dos pontos que ela deixa em aberto e o índice não existe em
+   nenhum dos quatro modelos oficiais), então o passo é `1em`: acompanha o corpo
+   do perfil em vez de inventar um milímetro. */
+.indice-entrada.indice-nivel-1 { padding-left: 1em; }
+.indice-entrada.indice-nivel-2 { padding-left: 2em; }
+.indice-entrada.indice-nivel-3 { padding-left: 3em; }
+/* §6.8 — a folha que CONTINUA o índice repete o cabeçalho e diz "continuação".
+   O aviso entra em parênteses (a norma aceita parênteses OU itálico), separado
+   da lista por um vão curto. */
+.indice-continuacao { margin: 0 0 3mm; text-align: left; }
+
 /* --- figura e legenda (l.368-389) ----------------------------------------
    Desenho centralizado; legenda na convenção: rótulo em negrito-itálico
    sublinhado + travessão + crédito, e o texto justificado recuado 0,5cm. */

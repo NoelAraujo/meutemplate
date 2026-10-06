@@ -68,6 +68,11 @@ function textoVisivel(html: unknown): string {
   return String(html)
     .replace(/<sup class="fnmark">.*?<\/sup>/g, 'n')
     .replace(/<br\s*\/?>/gi, '\n')
+    // Cada `<li>` é uma LINHA da lista. Sem isto o medidor falso lia o texto
+    // corrido das entradas e uma lista de 25 itens cabia em três linhas — o
+    // índice de 80 termos cabia numa folha só, e o caso de CONTINUAÇÃO (§6.8)
+    // não tinha como ser provado.
+    .replace(/<\/li>/gi, '\n')
     .replace(/<[^>]*>/g, '')
     .replace(ENTIDADES, 'x');
 }

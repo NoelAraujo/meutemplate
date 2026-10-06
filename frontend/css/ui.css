@@ -140,11 +140,22 @@ body {
 .barra-popover button:focus-visible { background: var(--ui-acento-fraco); border-color: transparent; }
 .barra-popover button > span:last-child { color: var(--ui-suave); font-size: 10px; white-space: nowrap; }
 .barra-popover .barra-menu-valor { font-variant-numeric: tabular-nums; }
+/* O ✓ dos itens de marcação fica FORA DO FLUXO, na canaleta da esquerda. Assim
+   o texto de um `menuitemcheckbox` ("Texto Literal") começa no mesmo x dos
+   `menuitem` vizinhos; com o glifo no fluxo, ele reservava 13px + gap e o item
+   aparecia recuado em relação aos outros. */
+.barra-popover :is([role="menuitemcheckbox"], [role="menuitemradio"]) { position: relative; }
 .barra-popover :is([role="menuitemcheckbox"], [role="menuitemradio"])::before {
-  content: '✓'; width: 13px; flex: 0 0 13px;
+  content: '✓'; position: absolute; left: 3px; top: 50%; transform: translateY(-50%);
   color: var(--ui-acento); opacity: 0;
 }
 .barra-popover [aria-checked="true"]::before { opacity: 1; }
+/* Canaleta do ✓: o glifo fica fora do fluxo (acima) e o recuo da canaleta vale
+   para TODOS os itens do menu, para o rótulo começar no mesmo x. Sem isso o
+   "Texto Literal" ficava 14px à direita de "Carregar Exemplo" e "Limpar texto". */
+.barra-popover :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]) {
+  padding-left: 23px;
+}
 .barra-popover :is([role="menuitemcheckbox"], [role="menuitemradio"]) > span:first-of-type { flex: 1; }
 .barra-menu-separador { height: 1px; margin: 5px 7px; background: var(--ui-linha); }
 .barra-menu-titulo {
@@ -1675,6 +1686,156 @@ button.perigo:hover:not(:disabled) { background: var(--ui-erro); border-color: v
   text-align: center; color: var(--ui-suave); padding: 28px 12px;
 }
 .projetos-vazio small { display: block; margin-top: 6px; font-size: 12px; }
+
+/* --- Seletor de templates --------------------------------------------------
+   Dois níveis: instituições em cartões quadrados (com o ícone do grupo) e,
+   dentro de cada uma, os templates. Quem manda nos grupos, ícones e cores é o
+   catálogo (`perfis/documento.mts`). A altura do palco é FIXA: com `flex` ou
+   `max-height`, ela encolhia conforme o resultado e o modal inteiro mudava de
+   altura a cada tecla — a busca e os cartões pulando de lugar. Fixa, o modal
+   fica parado e quem rola é o palco.
+   O `clamp` mantém busca, contagem e dica sempre visíveis em janela baixa. */
+.templates-barra { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.templates-barra input[type="search"] { flex: 1 1 auto; width: auto; height: var(--ui-controle); font-size: 13px; }
+.templates-contagem { flex: 0 0 auto; font-size: 11px; color: var(--ui-suave); font-variant-numeric: tabular-nums; }
+.templates-voltar {
+  flex: 0 0 auto; height: var(--ui-controle); padding: 0 11px;
+  border: 1px solid var(--ui-linha-forte); border-radius: var(--ui-raio);
+  background: var(--ui-painel); color: var(--ui-texto); font-size: 12px; white-space: nowrap;
+}
+.templates-voltar:hover { border-color: var(--ui-acento); background: var(--ui-acento-fraco); }
+.templates-voltar[hidden] { display: none; }
+.templates-palco {
+  flex: 0 0 auto;
+  height: clamp(260px, 43dvh, 430px);
+  overflow: hidden auto;
+  padding: 2px;
+  scrollbar-gutter: stable;
+}
+.templates-conteudo:empty { display: none; }
+.templates-palco:focus-visible { outline: 2px solid var(--ui-acento); outline-offset: -2px; }
+
+/* --- Nível 1: as instituições --------------------------------------------- */
+.instituicoes {
+  display: grid; gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  align-content: start;
+}
+.instituicao-cartao {
+  position: relative;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 6px; aspect-ratio: 1 / 1; width: 100%; min-height: 0; padding: 12px;
+  border: 1px solid var(--ui-linha); border-radius: calc(var(--ui-raio) + 2px);
+  background: var(--ui-painel); color: var(--ui-texto);
+}
+.instituicao-cartao:hover, .instituicao-cartao:focus-visible {
+  border-color: var(--grupo-cor, var(--ui-acento));
+  background: color-mix(in srgb, var(--grupo-cor, var(--ui-acento)) 8%, var(--ui-painel));
+}
+.instituicao-cartao.em-uso { border-color: var(--grupo-cor, var(--ui-acento)); }
+/* A moldura da marca: mesmo tamanho para todos, com o logo oficial dentro em
+   `contain`. A superfície NÃO é decoração, é legibilidade — e por isso é uma
+   PLACA CLARA fixa, não a cor do tema:
+     · no tema claro, o papel já é claro e a placa passa despercebida;
+     · no tema escuro, a placa continua clara: um logo de traço escuro sobre
+       superfície escura sumiria (o escudo do ITA media 1,1:1 e o do UNIFESP
+       1,8:1 antes disso);
+     · quem tem cor própria que não se lê em placa clara declara
+       `--grupo-fundo` na identidade do grupo (o UNIP: amarelo oficial sobre o
+       azul institucional, 7,2:1).
+   O teste `todo logo colorido tem contraste suficiente na superfície do cartão`
+   guarda essa regra. */
+.template-icone {
+  display: flex; align-items: center; justify-content: center;
+  width: clamp(52px, 46%, 82px); height: clamp(48px, 40%, 68px);
+  padding: 6px; box-sizing: border-box; border-radius: var(--ui-raio);
+  background: var(--grupo-fundo, #FFFFFF);
+  color: var(--grupo-cor, var(--ui-acento));
+}
+.template-icone > svg, .template-icone > img {
+  display: block; max-width: 100%; max-height: 100%;
+  width: auto; height: auto; object-fit: contain;
+}
+.template-icone > svg { width: 100%; height: 100%; }
+.instituicao-nome {
+  font-size: 13px; font-weight: 700; letter-spacing: .01em; text-align: center;
+}
+.instituicao-conta { font-size: 10.5px; color: var(--ui-suave); }
+/* Selo do canto: o cartão da instituição que tem o template em uso. */
+.instituicao-selo {
+  position: absolute; top: 7px; left: 8px;
+  font-size: 8.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+  color: var(--grupo-cor, var(--ui-acento));
+}
+
+/* --- Nível 2: os templates da instituição --------------------------------- */
+.templates-palco[data-nivel="templates"] {
+  border: 1px solid var(--ui-linha); border-radius: calc(var(--ui-raio) + 1px);
+  background: var(--ui-painel-2);
+}
+.template-grupo + .template-grupo { border-top: 1px solid var(--ui-linha); }
+.template-grupo-titulo {
+  position: sticky; top: 0; z-index: 1;
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  margin: 0; padding: 8px 12px 6px;
+  background: var(--ui-painel-2);
+  font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+  color: var(--ui-suave);
+}
+.template-grupo-cartoes { display: grid; gap: 6px; padding: 0 8px 8px; }
+/* O cartão é uma grade com ÁREAS NOMEADAS de propósito: com
+   `grid-template-columns` + auto-placement, o `<span>` da marca (que ocupa as
+   duas linhas) fazia o navegador jogar o nome para a coluna da direita. Com
+   área explícita cada peça fica onde se lê: nome em cima, descrição embaixo,
+   marca à direita.
+   O reset de `justify-content`/`min-height`/`padding` também é necessário: o
+   `.barra-popover button` é global e interfere neste botão-cartão. */
+.template-cartao {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "nome marca" "descricao marca";
+  align-items: center; justify-content: normal;
+  column-gap: 12px; row-gap: 2px;
+  width: 100%; min-height: 0; padding: 9px 12px;
+  border: 1px solid var(--ui-linha); border-radius: var(--ui-raio);
+  background: var(--ui-painel); text-align: left;
+}
+.template-cartao:hover, .template-cartao:focus-visible {
+  border-color: var(--ui-acento); background: var(--ui-acento-fraco);
+}
+.template-cartao.em-uso { border-color: var(--ui-acento); background: var(--ui-acento-fraco); }
+.template-nome { grid-area: nome; font-size: 14px; font-weight: 700; color: var(--ui-texto); }
+.template-descricao {
+  grid-area: descricao; font-size: 11px; line-height: 1.4; color: var(--ui-suave);
+}
+.template-marca {
+  grid-area: marca; align-self: center; white-space: nowrap;
+  font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+  color: var(--ui-suave);
+}
+.template-cartao.em-uso .template-marca { color: var(--ui-acento); }
+/* O aviso de vazio mora DENTRO do palco (que tem altura fixa): assim o modal
+   não muda de tamanho quando a busca não acha nada, e o aviso fica no meio da
+   área que os cartões ocupariam.
+   `.modal-conteudo p` (0,2,1) vence `.templates-vazio` (0,1,0), daí o seletor
+   composto: sem ele, o `margin-bottom` de 12px da regra global voltava. */
+.modal-conteudo p.templates-vazio {
+  flex: 1 1 auto;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  margin: 0; padding: 0; text-align: center;
+  font-size: 12px; color: var(--ui-suave);
+}
+/* `.modal-conteudo p.templates-vazio` (0,2,1) também vence o `display: none` que
+   a folha do navegador dá a `[hidden]` — por isso este seletor composto, com
+   especificidade maior, é quem esconde de verdade o aviso quando não há nada a
+   dizer. Sem ele, o `hidden` do JS não some da tela. */
+.modal-conteudo p.templates-vazio[hidden] { display: none; }
+.templates-vazio button {
+  margin-left: 6px; padding: 3px 10px; font-size: 11px;
+  border: 1px solid var(--ui-linha-forte); border-radius: var(--ui-raio);
+  background: var(--ui-painel); color: var(--ui-texto);
+}
+.templates-vazio button:hover { border-color: var(--ui-acento); background: var(--ui-acento-fraco); }
 
 /* --- Janela de nome -------------------------------------------------------- */
 .nome-previa { font-size: 11px; margin: 6px 0 0 !important; overflow-wrap: anywhere; }

@@ -34,11 +34,14 @@ import { inicializarPersistencia, agendarAutoSalvar, avisoRapido } from './ui/pe
 import type { DocumentoSerializavel } from './projeto.mts';
 import type { BlocoEstado } from './state.ts';
 import { inicializarMidia } from './ui/midia.ts';
+import { criarGeradorDeFiguras } from './ui/figura-gerador-painel.ts';
 import { ORIGEM_LOCAL, meta as metaCola } from './cola/doc.ts';
 import { definirModoColaborativo, noModoColaborativo } from './cola/modo.ts';
 import { catalogoPadrao, resolverPerfil, estiloDoPerfil } from './perfis/documento.mts';
 import type { PerfilDocumento } from './perfis/documento.mts';
 import { criarAtivadorPerfis } from './perfis/ativacao.mts';
+import { criarSeletorDeTemplates } from './ui/templates-modal.mts';
+import { atualizarRotuloTemplate } from './ui/menus-barra.mts';
 import { registrarDiagnostico } from './diagnostico.mts';
 import { estado } from './app/estado.ts';
 import { diagnosticarInsercao, ehAvisoDeLayout, mostrarErro, status } from './app/diagnostico.ts';
@@ -70,6 +73,7 @@ function fixarPerfilNaTela(perfil: PerfilDocumento) {
   document.documentElement.dataset.perfilDocumento = perfil.id;
   document.documentElement.dataset.composicao = perfil.composicao;
   if (elEstilo) elEstilo.value = perfil.id;
+  atualizarRotuloTemplate(perfil.nome);
   paleta?.desenhar();
 }
 
@@ -160,6 +164,24 @@ elEstilo?.addEventListener('change', async () => {
   }
 });
 
+// O item "Template…" do menu Documento abre este modal. A escolha feita nele
+// entra pela MESMA ativação do `<select>` escondido — que continua sendo o
+// dono do estado da formatação, junto com o perfil do documento.
+const seletorDeTemplates = criarSeletorDeTemplates({
+  aoEscolher: (id) => {
+    if (elEstilo.value === id) {
+      avisoRapido(`O template ${resolverPerfil(catalogoPadrao, id)?.nome || id} já está em uso.`);
+      return;
+    }
+    elEstilo.value = id;
+    elEstilo.dispatchEvent(new Event('change', { bubbles: true }));
+  },
+});
+$('#abrir-templates').addEventListener('click', () => {
+  const atual = resolverPerfil(catalogoPadrao, document.documentElement.dataset.perfilDocumento);
+  seletorDeTemplates.abrir(atual?.id);
+});
+
 // ---------------------------------------------------------------------------
 // Diagnóstico
 // ---------------------------------------------------------------------------
@@ -209,13 +231,15 @@ elPaleta.addEventListener('click', (e) => {
 
 const paleta = criarPaleta({
   elPaleta,
-  pretextuaisAtivo: () => ['tg-ita', 'tcc-unip'].includes(document.documentElement.dataset.perfilDocumento!),
+  pretextuaisAtivo: () => ['tg-ita', 'tese-ita', 'tcc-unip', 'tese-unifesp'].includes(document.documentElement.dataset.perfilDocumento!),
   perfilPretextual: () => document.documentElement.dataset.perfilDocumento ?? 'artbook',
   aoAdicionarPosTextual: colaboracao.adicionarElementoPosTextual,
   aoInserirPretextuais() {
     diagnosticarInsercao('pretextuais-iniciados');
-    const unip = document.documentElement.dataset.perfilDocumento === 'tcc-unip';
-    const tipo = unip ? TIPO_BLOCO.PRETEXTUAIS_UNIP : TIPO_BLOCO.PRETEXTUAIS_ITA;
+    const perfil = document.documentElement.dataset.perfilDocumento;
+    const tipo = perfil === 'tcc-unip' ? TIPO_BLOCO.PRETEXTUAIS_UNIP
+      : perfil === 'tese-unifesp' ? TIPO_BLOCO.PRETEXTUAIS_UNIFESP
+        : TIPO_BLOCO.PRETEXTUAIS_ITA;
     const existente = st.doc.blocks.find((bloco) => bloco.tipo === tipo);
     if (existente) {
       st.selecionar(existente.id);
@@ -233,12 +257,12 @@ const paleta = criarPaleta({
     st.salvar();
     agendarAutoSalvar();
     renderizar({ inspetor: true });
-    diagnosticarPerfil({ modulo: unip ? 'pretextuais-unip' : 'pretextuais-ita', etapa: 'insercao-lote', perfil: unip ? 'tcc-unip' : 'tg-ita',
+    diagnosticarPerfil({ modulo: tipo, etapa: 'insercao-lote', perfil: perfil ?? 'artbook',
       paginas: elPaginas.querySelectorAll('.papel-pretextual').length,
       listasFiguras: elPaginas.querySelectorAll('.papel-pretextual-lista-figuras').length,
       listasTabelas: elPaginas.querySelectorAll('.papel-pretextual-lista-tabelas').length });
     elListaPretextuais.querySelector(`li[data-id="${id}"]`)?.scrollIntoView({ block: 'nearest' });
-    avisoRapido(unip
+    avisoRapido(perfil === 'tcc-unip' || perfil === 'tese-unifesp'
       ? 'Elementos pré-textuais inseridos. Preencha os campos diretamente nas folhas.'
       : 'Páginas pré-textuais inseridas. Preencha os campos no painel à direita.');
   },
@@ -746,6 +770,16 @@ async function carregarDocumento(doc: DocumentoSerializavel) {
     // Gestão de mídia: colar (Ctrl+V) e arrastar/soltar imagens
     inicializarMidia({
       area: elArea,
+      st,
+      renderizar,
+      rolarAteBloco,
+      guardarImagem: imagens.guardarImagem,
+      avisoRapido,
+    });
+    // Gerador de figuras de nuvem: busca no catálogo, chama a capacidade e
+    // insere o resultado como bloco Figura. Em self-host o backend fecha
+    // `/api/cloud/v1/*` e o painel só avisa — o editor segue completo.
+    criarGeradorDeFiguras({
       st,
       renderizar,
       rolarAteBloco,

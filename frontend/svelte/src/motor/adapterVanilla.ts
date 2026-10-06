@@ -356,7 +356,7 @@ export class MotorVanillaAdapter {
    * No perfil TG ITA, `prancha` sai da lista, como em `ui/palette.ts`.
    */
   paleta() {
-    const academico = ['tg-ita', 'tcc-unip'].includes(st.doc.estilo?.id);
+    const academico = ['tg-ita', 'tcc-unip', 'tese-ita', 'tese-unifesp'].includes(st.doc.estilo?.id);
     return paletaPorCategoria()
       .map(({ nome, tipos }) => ({
         nome,

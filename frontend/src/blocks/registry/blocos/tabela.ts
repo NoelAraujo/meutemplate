@@ -1,10 +1,13 @@
 // filepath: web/src/blocks/registry/blocos/tabela.ts
 import { paragrafos, textoSimples, paraLaTeX } from '../../../inline.ts';
-import { modeloDaTabela, gradeDaTabelaFatiada, gradeDaTabelaTeX, textoQuebravelTeX } from '../../tabela.mts';
+import { modeloDaTabela, gradeDaTabelaFatiada, gradeDaTabelaTeX, indicacaoDaParte, textoQuebravelTeX } from '../../tabela.mts';
 import { fatiaDeLinhasDeTabela } from '../../../paginar.ts';
 import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
 import { CAMPO_ETIQUETA, attr, comMarcas, creditoDe, editavel, esc } from '../comum.ts';
-import { legendaHTML } from '../desenho.ts';
+import {
+  legendaHTML, identificacaoTabelaUnifespHTML, fonteTabelaUnifespHTML,
+  identificacaoIlustracaoUnipHTML, fonteIlustracaoUnipHTML,
+} from '../desenho.ts';
 import type { DefinicaoBloco } from '../comum.ts';
 import { defaultsDoTipo } from '../../catalogo.mts';
 
@@ -14,6 +17,7 @@ export const tabela: DefinicaoBloco = {
   label: 'Tabela',
   fields: [
     { key: 'legenda', label: 'Legenda', tipo: TIPO_CAMPO.AREA, inline: true },
+    { key: 'nota', label: 'Nota geral', tipo: TIPO_CAMPO.AREA, inline: true },
     { key: 'credito', label: 'Crédito', tipo: TIPO_CAMPO.TEXTO,
       dica: 'aceita \\citeonline{chave} — ex.: Adaptado de \\citeonline{backus1978}. Vazio: sai sem crédito' },
     CAMPO_ETIQUETA,
@@ -50,13 +54,81 @@ export const tabela: DefinicaoBloco = {
     // que o corte reparte a tabela. O cabeçalho se repete em toda parte; a
     // legenda e os botões pertencem à tabela INTEIRA, não a um pedaço dela.
     const totalDados = linhas.length - 1;
+    // IDENTIFICAÇÃO ACIMA, FONTE ABAIXO — nos quatro perfis, com as classes que
+    // cada CSS já estilizava:
+    //   tg-ita        o mockup medido (`sections/08-textuais.html`) traz o
+    //                 `<caption>` acima e um `<span class="legenda">` com
+    //                 "Fonte:" DEPOIS da tabela; o IBGE 1993 §4.10 põe a fonte
+    //                 no rodapé, e a NBR 14724:2024 §5.9 manda seguir o IBGE;
+    //   tcc-unip      `.legenda-unip-identificacao` acima e `.legenda-unip-fonte`
+    //                 abaixo (as classes que a figura já usava);
+    //   tese-ita      `.legenda-ita-tabela` acima (medido no `tese.pdf` p.19) e
+    //                 a fonte abaixo, que é o "imediatamente após" do §5.8;
+    //   tese-unifesp  `.unifesp-identificacao-tabela` acima e `.unifesp-fonte`
+    //                 abaixo (medido no `.docx` p.30).
+    const perfil = ctx.documento?.estilo?.id;
+    // As regras do IBGE valem para os perfis ACADÊMICOS. No Artbook a legenda
+    // pertence à tabela INTEIRA (sai uma vez, no fim) — comportamento antigo,
+    // que o teste da tabela comprida prende.
+    const academico = ['tg-ita', 'tcc-unip', 'tese-ita', 'tese-unifesp'].includes(String(perfil));
+    const unifesp = perfil === 'tese-unifesp';
+    const itaPos = perfil === 'tese-ita';
+    const unip = perfil === 'tcc-unip';
+    const textoDaTabela = paragrafos(b.dados?.legenda, ctx.literal)
+      .map((t) => comMarcas({ texto: t, ctx, bloco: b, campo: 'legenda' })).join(' ');
+    const identificacao = !academico
+      ? ''
+      : unifesp
+      ? identificacaoTabelaUnifespHTML({ bloco: b, rotulo: esc(rotulo), texto: textoDaTabela })
+      : unip
+        ? identificacaoIlustracaoUnipHTML({ bloco: b, ctx, rotulo: esc(rotulo), texto: textoDaTabela })
+        : legendaHTML({
+          bloco: b, ctx, rotulo: esc(rotulo), texto: textoDaTabela, incluirCredito: false,
+          classeExtra: itaPos ? 'legenda-ita-tabela' : '',
+        });
+    // A fonte: o crédito sozinho, com o rótulo "Fonte:" onde o modelo o traz.
+    // A NOTA GERAL (IBGE 1993 §4.8.2): explica os sinais convencionais das
+    // células, e vem DEPOIS da fonte — a ordem do rodapé é Fonte → Nota geral →
+    // notas específicas (§4.10 a §4.12). Sem rótulo inventado: o autor escreve
+    // "Nota: ..." se quiser, e o campo é editável.
+    const notaGeral = String(b.dados?.nota ?? '').trim()
+      ? '<div class="tabela-nota-geral"'
+        + `${editavel(b, 'nota')}>${paragrafos(b.dados?.nota, ctx.literal)
+          .map((t) => comMarcas({ texto: t, ctx, bloco: b, campo: 'nota' })).join(' ')}</div>`
+      : '';
+    const fonte = !academico
+      ? ''
+      : unifesp
+      ? fonteTabelaUnifespHTML({ bloco: b, ctx })
+      : unip
+        ? fonteIlustracaoUnipHTML({ bloco: b, ctx })
+        : creditoDe(b)
+          ? '<figcaption class="legenda legenda-ita-fonte">'
+            + `<span class="rotulo-fonte">Fonte:</span> <span class="credito"${editavel(b, 'credito')}>`
+            + `${comMarcas({ texto: creditoDe(b), ctx, bloco: b, campo: 'credito' })}</span></figcaption>`
+          : '';
     const montar = (de: number, ate: number): string => {
       const classes = ['tabela'];
       if (de > 0) classes.push('tabela-continuacao');
+      // `tabela-ultima` é o gancho do traço de fechamento: o IBGE 1993 §8.3 d)
+      // manda o traço do rodapé aparecer SÓ na página que tem a última linha.
+      if (ate >= totalDados) classes.push('tabela-ultima');
+      // §8.3 b): cada parte leva a sua indicação — `(continua)` na primeira,
+      // `(continuação)` nas do meio e `(conclusão)` na última.
+      const indicacao = indicacaoDaParte(de, ate, totalDados);
+      const grade = gradeDaTabelaFatiada({
+        celulas, atributos, listrada, de, ate, classesExtras: unifesp ? 'unifesp-tabela' : '',
+      });
       return `<figure class="${classes.join(' ')}"${attr(b, tabela)}>`
         + (de === 0 ? acoes : '')
-        + gradeDaTabelaFatiada({ celulas, atributos, listrada, de, ate })
-        + (ate >= totalDados ? legenda : '')
+        // §8.3 a): cada página repete "o conteúdo do topo e o cabeçalho".
+        + identificacao
+        + grade
+        + (indicacao ? `<div class="tabela-indicacao">${indicacao}</div>` : '')
+        // §8.3 e): o rodapé (fonte/notas) só na página de conclusão. No Artbook
+        // é a legenda inteira que sai uma vez, aí. A ordem é a do IBGE §4.10:
+        // fonte e, depois dela, a nota geral.
+        + (ate >= totalDados ? (academico ? fonte + notaGeral : legenda + notaGeral) : '')
         + '</figure>';
     };
     return [fatiaDeLinhasDeTabela({

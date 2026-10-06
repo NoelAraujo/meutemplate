@@ -14,6 +14,8 @@ export interface CampoCatalogo {
     | 'tabela' | 'linhas' | 'livre';
   readonly inline?: boolean;
   readonly obrigatorio: boolean;
+  /** Aceita `null` além do próprio tipo — hoje só os três estados das listas. */
+  readonly anulavel?: boolean;
   readonly descricao: string;
   readonly valores?: readonly string[];
   readonly campos?: readonly CampoCatalogo[];
@@ -33,6 +35,7 @@ export const TIPOS_CATALOGO: readonly MetadadosTipoBloco[] = [
   { tipo: 'secao', chaveCurta: 's', nome: 'Seção', descricao: 'Organiza o texto em uma seção.', aliases: ['section'] },
   { tipo: 'subsecao', nome: 'Subseção', descricao: 'Organiza o texto em uma subseção.', aliases: ['subsection'] },
   { tipo: 'subsubsecao', nome: 'Subsubseção', descricao: 'Organiza o texto em uma subseção de terceiro nível.', aliases: ['subsubsection'] },
+  { tipo: 'subsubsubsecao', nome: 'Subsubsubseção', descricao: 'Organiza o texto em uma subseção de quarto nível (o 5.º nível da NBR 6024).', aliases: ['subsubsubsection'] },
   { tipo: 'paragrafo', chaveCurta: 'p', nome: 'Parágrafo', descricao: 'Contém texto corrido do trabalho.', aliases: ['paragraph', 'par'] },
   { tipo: 'lista', chaveCurta: 'l', nome: 'Lista', descricao: 'Apresenta itens com marcadores ou numeração.', aliases: ['list'] },
   { tipo: 'codigo', chaveCurta: 'k', nome: 'Código', descricao: 'Apresenta código-fonte com linguagem identificada.', aliases: ['code'] },
@@ -42,9 +45,11 @@ export const TIPOS_CATALOGO: readonly MetadadosTipoBloco[] = [
   { tipo: 'nota-lateral', chaveCurta: 'n', nome: 'Nota lateral', descricao: 'Apresenta uma observação na margem.', aliases: ['side-note', 'sidenote'] },
   { tipo: 'citacao', chaveCurta: 'q', nome: 'Citação destacada', descricao: 'Destaca uma citação com autoria.', aliases: ['quote', 'quotation'] },
   { tipo: 'referencia', chaveCurta: 'r', nome: 'Referência bibliográfica', descricao: 'Registra uma entrada bibliográfica em BibTeX.', aliases: ['reference', 'bibliography-entry'] },
+  { tipo: 'indice', nome: 'Índice', descricao: 'Índice de assunto em ordem alfabética, com as páginas onde cada termo aparece (NBR 6034).', aliases: ['index'] },
   { tipo: 'prancha', chaveCurta: 'P', nome: 'Prancha', descricao: 'Compõe uma página inteira com figuras e código.', aliases: ['plate'] },
-  { tipo: 'pretextuais-ita', chaveCurta: 'I', nome: 'Páginas pré-textuais · TG ITA', descricao: 'Gera as páginas pré-textuais do perfil TG ITA.', aliases: ['ita-front-matter'], perfis: ['tg-ita'] },
+  { tipo: 'pretextuais-ita', chaveCurta: 'I', nome: 'Páginas pré-textuais · ITA', descricao: 'Gera as páginas pré-textuais do ITA: TG na graduação e folha de rosto, resumos, listas e sumário na pós-graduação.', aliases: ['ita-front-matter'], perfis: ['tg-ita', 'tese-ita'] },
   { tipo: 'pretextuais-unip', nome: 'Páginas pré-textuais · TCC UNIP', descricao: 'Gera as páginas pré-textuais do perfil TCC UNIP.', aliases: ['unip-front-matter'], perfis: ['tcc-unip'] },
+  { tipo: 'pretextuais-unifesp', chaveCurta: 'U', nome: 'Páginas pré-textuais · UNIFESP', descricao: 'Gera as páginas pré-textuais da tese ou dissertação da UNIFESP.', aliases: ['unifesp-front-matter'], perfis: ['tese-unifesp'] },
 ];
 
 for (const tipo of TIPOS_CATALOGO) {
@@ -60,8 +65,13 @@ const campo = (chave: string, tipo: CampoCatalogo['tipo'], descricao: string,
 });
 const camposPorDefaults = (defaults: Record<string, unknown>, descricao: string): CampoCatalogo[] => (
   Object.entries(defaults).map(([chave, valor]) => campo(chave,
-      typeof valor === 'boolean' ? 'booleano' : typeof valor === 'number' ? 'numero'
-      : Array.isArray(valor) ? 'livre' : 'texto', descricao))
+      // `null` = três estados (sim/não/automático): o default nulo diz que o
+      // gerador decide, e o inspetor mostra a caixa desmarcada até o usuário
+      // escolher. Sem `anulavel` o schema recusaria o próprio default.
+      valor === null ? 'booleano'
+      : typeof valor === 'boolean' ? 'booleano' : typeof valor === 'number' ? 'numero'
+      : Array.isArray(valor) ? 'livre' : 'texto', descricao,
+      valor === null ? { anulavel: true } : {}))
 );
 
 const credito = 'Autoria Própria';
@@ -75,6 +85,7 @@ const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = 
   secao: { campos: [campo('titulo', 'texto', 'Título da seção.')], defaults: { titulo: 'Nova seção' } },
   subsecao: { campos: [campo('titulo', 'texto', 'Título da subseção.')], defaults: { titulo: 'Nova subseção' } },
   subsubsecao: { campos: [campo('titulo', 'texto', 'Título da subsubseção.')], defaults: { titulo: 'Nova subsubseção' } },
+  subsubsubsecao: { campos: [campo('titulo', 'texto', 'Título da subsubsubseção.')], defaults: { titulo: 'Nova subsubsubseção' } },
   paragrafo: { campos: [campo('texto', 'area', 'Texto corrido; aceita marcação inline.', { inline: true })], defaults: { texto: 'Escreva aqui. Uma linha em branco começa outro parágrafo.' } },
   lista: {
     campos: [campo('itens', 'area', 'Um item por linha.', { inline: true }), campo('marcada', 'simnao', 'Usa marcadores em vez de numeração.', { valores: ['sim', 'nao'] })],
@@ -89,8 +100,8 @@ const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = 
     defaults: { latex: 'x = 3', numerada: 'nao', anoFonte: ano, etiqueta: '' },
   },
   tabela: {
-    campos: [campo('legenda', 'area', 'Legenda da tabela.', { inline: true }), campo('credito', 'texto', 'Crédito da tabela.'), campo('etiqueta', 'texto', 'Chave para referências cruzadas.'), campo('listrada', 'booleano', 'Alterna a cor das linhas.'), campo('tabela', 'tabela', 'Células organizadas em linhas e colunas.', { campos: [campo('linhas', 'linhas', 'Matriz de células de texto.')] })],
-    defaults: { legenda: 'O que a tabela mostra.', credito, etiqueta: '', listrada: false, tabela: { linhas: [['Coluna A', 'Coluna B'], ['valor 1', 'valor 2']] } },
+    campos: [campo('legenda', 'area', 'Legenda da tabela.', { inline: true }), campo('credito', 'texto', 'Crédito da tabela.'), campo('nota', 'area', 'Nota geral: explica os sinais convencionais usados nas células (IBGE 1993 §4.8.2).', { inline: true }), campo('etiqueta', 'texto', 'Chave para referências cruzadas.'), campo('listrada', 'booleano', 'Alterna a cor das linhas.'), campo('tabela', 'tabela', 'Células organizadas em linhas e colunas.', { campos: [campo('linhas', 'linhas', 'Matriz de células de texto.')] })],
+    defaults: { legenda: 'O que a tabela mostra.', credito, nota: '', etiqueta: '', listrada: false, tabela: { linhas: [['Coluna A', 'Coluna B'], ['valor 1', 'valor 2']] } },
   },
   figura: {
     campos: [campo('imagem', 'imagem', 'Caminho de imagem existente no projeto.'), campo('tikz', 'area', 'Código TikZ que gerou a imagem; recompilável no editor de imagens.', { obrigatorio: false }), campo('figuraLargura', 'texto', 'Largura máxima relativa à coluna.'), campo('legenda', 'area', 'Legenda da figura.', { inline: true }), campo('credito', 'texto', 'Crédito da figura.'), campo('anoFonte', 'texto', 'Ano da fonte quando a autoria é própria.'), campo('etiqueta', 'texto', 'Chave para referências cruzadas.'), campo('imagemLargura', 'numero', 'Largura original medida da imagem.', { obrigatorio: false }), campo('imagemAltura', 'numero', 'Altura original medida da imagem.', { obrigatorio: false })],
@@ -104,6 +115,10 @@ const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = 
     campos: [campo('texto', 'area', 'Texto da citação.', { inline: true }), campo('autor', 'texto', 'Autoria da citação.', { inline: true })],
     defaults: { texto: 'A frase que merece destaque.', autor: credito },
   },
+  indice: {
+    campos: [campo('titulo', 'texto', 'Título do índice: ele define a função ("Índice de assunto", "Índice onomástico"...).'), campo('termos', 'area', 'Um termo por linha, em ordem livre — o índice ordena. "termo, ver outro" e "termo, ver também outro" criam remissivas.', { inline: true })],
+    defaults: { titulo: 'Índice', termos: 'cupim\ntérmita, ver cupim' },
+  },
   referencia: {
     campos: [campo('bibtex', 'area', 'Entrada bibliográfica BibTeX.'), campo('chave', 'texto', 'Chave de citação derivada.'), campo('autor', 'texto', 'Autoria derivada.'), campo('titulo', 'texto', 'Título derivado.'), campo('ano', 'texto', 'Ano derivado.'), campo('detalhes', 'texto', 'Dados editoriais derivados.')],
     defaults: { bibtex: '', chave: '', autor: '', titulo: '', ano: '', detalhes: '' },
@@ -114,11 +129,45 @@ const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = 
   },
   'pretextuais-ita': {
     campos: [],
-    defaults: { autores: [''], titulo: '', curso: '', ano, orientador: '', coorientador: '', orientadorGenero: 'masculino', orientadorTitulacao: '', coorientadorGenero: 'masculino', coorientadorTitulacao: '', temCoorientador: false, temDedicatoria: true, temAgradecimentos: true, temEpigrafe: true, dataAprovacao: '', dedicatoria: '', agradecimentos: '', epigrafe: '', autorEpigrafe: '', resumo: '', palavrasChave: '', abstract: '', keywords: '', siglas: '', simbolos: '', larguraColunaSimbolosMm: 12.5, tamanhoFonteSiglasPt: 12, temApendices: false, tituloApendices: '', apendices: '', temAnexos: false, tituloAnexos: '', anexos: '', temGlossario: false, tituloGlossario: '', glossario: '', temFolhaRegistro: true, paginasRegistro: '', registroNacional: '', registroSigilo: '' },
+    defaults: { autores: [''], titulo: '', curso: '', ano, orientador: '', coorientador: '', orientadorGenero: 'masculino', orientadorTitulacao: '', coorientadorGenero: 'masculino', coorientadorTitulacao: '', temCoorientador: false, temDedicatoria: true, temAgradecimentos: true, temEpigrafe: true, dataAprovacao: '', dedicatoria: '', agradecimentos: '', epigrafe: '', autorEpigrafe: '', resumo: '', palavrasChave: '', abstract: '', keywords: '', siglas: '', simbolos: '', larguraColunaSimbolosMm: 12.5, tamanhoFonteSiglasPt: 12, temApendices: false, tituloApendices: '', apendices: '', temAnexos: false, tituloAnexos: '', anexos: '', temGlossario: false, tituloGlossario: '', glossario: '', temErrata: false, errata: '', natureza: '', area: '', local: 'São José dos Campos, SP - Brasil', linhaAprovacao: '', orientadorVinculo: '', coorientadorVinculo: '', reitor: '', reitorVinculo: '', enderecoAutor: '', fichaPaginas: '', fichaAssunto: '', fichaAssuntos: '', naturezaCip: '', referenciaBibliografica: '', tipoTrabalho: 'Dissertação', temFolhaRegistro: true, paginasRegistro: '', registroNacional: '', registroSigilo: '', registroOrgaoInterno: '', registroPalavrasResult: '', registroApresentacao: '' },
+  },
+  'pretextuais-unifesp': {
+    campos: [],
+    defaults: {
+      autores: [''], titulo: '', subtitulo: '', cidade: 'São Paulo', ano,
+      unidade: 'Escola Paulista de Medicina', programa: '', tipoTrabalho: 'Dissertação',
+      tituloObtido: 'Mestre(a) em Ciências', natureza: '',
+      orientador: '', orientadorInstituicao: '', coorientador: '', temCoorientador: false, dataAprovacao: '',
+      banca0: '', banca1: '', banca2: '', banca3: '', banca4: '',
+      banca0Instituicao: '', banca1Instituicao: '', banca2Instituicao: '', banca3Instituicao: '', banca4Instituicao: '',
+      chefeDepartamento: '', coordenadorCurso: '',
+      fichaTitulo: '', fichaPaginas: '', fichaNatureza: '', fichaTituloIngles: '', fichaAssuntos: '',
+      temErrata: false, errata: '',
+      temDedicatoria: false, dedicatoria: '',
+      temAgradecimentos: false, agradecimentos: '',
+      temDeclaracaoIA: true, declaracaoIA: '', declaracaoIANegativa: '',
+      // Página divisória antes de cada seção primária: a norma 2.4.3 oferece
+      // duas formas para o título primário, e a segunda é a divisória (título
+      // na parte inferior, alinhado à direita). É opção do Template 1.
+      temDivisorias: false,
+      temEpigrafe: false, epigrafe: '', autorEpigrafe: '',
+      resumoObjetivo: '', resumoMetodos: '', resumoResultados: '', resumoConclusao: '', palavrasChave: '',
+      abstractObjective: '', abstractMethods: '', abstractResults: '', abstractConclusion: '', keywords: '',
+      // `null` = AUTOMÁTICO (a norma 4.1.15 pede a lista quando houver cinco
+      // ou mais). Não usar `undefined`: o campo não sobrevive ao JSON do
+      // projeto e a migração o reenche a cada abertura.
+      temListaFiguras: null, temListaTabelas: null, temAbreviaturas: null, abreviaturas: '',
+      // Apêndice e anexo com NÚMEROS consecutivos: "Apêndice 1 – Título"
+      // (norma 4.3.1/4.3.2), e não as letras da ABNT. Os campos são os MESMOS
+      // nomes do bloco da UNIP, que já tem o mecanismo de vários elementos
+      // (`_posTextual`) — o que muda é o rótulo e o esquema de numeração.
+      temApendice: false, tituloApendice: '', conteudoApendice: '',
+      temAnexo: false, tituloAnexo: '', conteudoAnexo: '',
+    },
   },
   'pretextuais-unip': {
     campos: [],
-    defaults: { autores: [''], titulo: '', subtitulo: '', curso: '', grauGraduacao: '', tituloGraduacao: '', cidade: '', ano, fichaAreaConcentracao: '', fichaAssuntos: '', natureza: '', orientador: '', orientadorGenero: 'masculino', orientadorTitulacao: '', coorientador: '', coorientadorGenero: 'masculino', coorientadorTitulacao: '', temCoorientador: false, dataAprovacao: '', banca0: '', banca1: '', banca2: '', temDedicatoria: false, dedicatoria: '', temAgradecimentos: false, agradecimentos: '', temEpigrafe: false, epigrafe: '', autorEpigrafe: '', resumo: '', palavrasChave: '', abstract: '', keywords: '', temListaFiguras: false, temListaTabelas: false, temAbreviaturas: false, abreviaturas: '', temSiglas: false, siglas: '', temSimbolos: false, simbolos: '', temApendice: false, tituloApendice: '', conteudoApendice: '', temAnexo: false, tituloAnexo: '', conteudoAnexo: '' },
+    defaults: { autores: [''], titulo: '', subtitulo: '', curso: '', grauGraduacao: '', tituloGraduacao: '', cidade: '', ano, fichaAreaConcentracao: '', fichaAssuntos: '', natureza: '', orientador: '', orientadorGenero: 'masculino', orientadorTitulacao: '', coorientador: '', coorientadorGenero: 'masculino', coorientadorTitulacao: '', temCoorientador: false, dataAprovacao: '', banca0: '', banca1: '', banca2: '', temDedicatoria: false, dedicatoria: '', temAgradecimentos: false, agradecimentos: '', temEpigrafe: false, epigrafe: '', autorEpigrafe: '', temErrata: false, errata: '', resumo: '', palavrasChave: '', abstract: '', keywords: '', temListaFiguras: false, temListaTabelas: false, temAbreviaturas: false, abreviaturas: '', temSiglas: false, siglas: '', temSimbolos: false, simbolos: '', temApendice: false, tituloApendice: '', conteudoApendice: '', temAnexo: false, tituloAnexo: '', conteudoAnexo: '' },
   },
 };
 

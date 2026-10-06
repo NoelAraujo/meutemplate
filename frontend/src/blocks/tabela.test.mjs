@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   modeloDaTabela, atualizarCelulaDaTabela, alterarEstruturaDaTabela, executarAcaoDaTabela,
-  gradeDaTabelaHTML, gradeDaTabelaFatiada, gradeDaTabelaTeX, textoQuebravelTeX,
+  gradeDaTabelaHTML, gradeDaTabelaFatiada, gradeDaTabelaTeX, indicacaoDaParte,
+  textoQuebravelTeX,
 } from './tabela.mts';
 
 test('migra tabelas antigas para uma matriz retangular sem perder o cabeçalho', () => {
@@ -128,4 +129,167 @@ test('quebra palavras longas dentro de texto formatado sem tocar nas marcas LaTe
   assert.equal(textoQuebravelTeX('curto & simples', escape), 'curto \\& simples');
   assert.equal(textoQuebravelTeX('https://exemplo.org/caminho_muito_longo?x=1&y=2', escape),
     'https:\\allowbreak{}/\\allowbreak{}/\\allowbreak{}exemplo.\\allowbreak{}org/\\allowbreak{}caminho_\\allowbreak{}muito_\\allowbreak{}longo?\\allowbreak{}x=\\allowbreak{}1\\&\\allowbreak{}y=\\allowbreak{}2');
+});
+
+// IBGE 1993 §8.3 b): "cada página deve trazer uma das indicações: `continua`
+// (primeira), `conclusão` (última) e `continuação` (demais)". Tabela de uma
+// página só não leva nenhuma — a indicação avisa que a tabela segue adiante.
+test('a indicação de continuidade segue a parte da tabela (IBGE 8.3 b)', () => {
+  const total = 9;                       // linhas de DADOS, sem o cabeçalho
+  assert.equal(indicacaoDaParte(0, total, total), '', 'tabela de uma parte só não leva indicação');
+  assert.equal(indicacaoDaParte(0, 3, total), '(continua)', 'a primeira parte avisa que continua');
+  assert.equal(indicacaoDaParte(4, 6, total), '(continuação)', 'as do meio continuam');
+  assert.equal(indicacaoDaParte(7, total, total), '(conclusão)', 'a última conclui');
+  // Duas partes: a primeira continua, a segunda conclui.
+  assert.equal(indicacaoDaParte(0, 4, total), '(continua)');
+  assert.equal(indicacaoDaParte(5, total, total), '(conclusão)');
+});
+
+// O contrato entre o bloco e o CSS: `tabela-ultima` é o gancho que faz o traço
+// de fechamento aparecer SÓ na última parte (IBGE 1993 §8.3 d). Uma tabela que
+// cabe numa página é, ela mesma, a última parte — e não leva indicação nenhuma.
+test('a tabela de uma página sai com a classe da última parte e sem indicação', async () => {
+  const { instalarDomFalso } = await import('../test-dom.mts');
+  instalarDomFalso();
+  const { tabela } = await import('./registry/blocos/tabela.ts');
+  const bloco = {
+    id: 't1', tipo: 'tabela',
+    dados: { legenda: 'Dados', credito: 'Autoria Própria', etiqueta: '', listrada: false,
+      tabela: { linhas: [['Coluna'], ['valor']] } },
+  };
+  const html = tabela.fatias(bloco, { numeros: new Map(), literal: false })[0].html;
+  assert.match(html, /class="tabela tabela-ultima"/);
+  assert.equal(/tabela-indicacao/.test(html), false, 'tabela inteira não tem indicação de continuidade');
+});
+
+// A UNIFESP desenha a tabela com a identificação ACIMA e a fonte ABAIXO, e o
+// CSS do perfil já estilizava as três classes — o gerador é que não as emitia,
+// então a medida do `.docx` (p.30) nunca valia no editor. O ITA faz o mesmo
+// pelo `order` do CSS, então ali a identificação continua sendo o `legenda`.
+test('a tabela da UNIFESP sai com as classes medidas e na ordem do .docx', async () => {
+  const { instalarDomFalso } = await import('../test-dom.mts');
+  instalarDomFalso();
+  const { tabela } = await import('./registry/blocos/tabela.ts');
+  const bloco = {
+    id: 't1', tipo: 'tabela',
+    dados: { legenda: 'Características do dataset', credito: 'Notas: DP: desvio padrão.', etiqueta: '',
+      listrada: false, tabela: { linhas: [['Coluna'], ['valor']] } },
+  };
+  const ctxDe = (id) => ({
+    numeros: new Map([['t1', 'Tabela 1']]), literal: false,
+    documento: { estilo: { id } }, rotulos: {},
+  });
+  const html = tabela.fatias(bloco, ctxDe('tese-unifesp'))[0].html;
+  const posicao = (alvo) => html.indexOf(alvo);
+  assert.ok(posicao('unifesp-identificacao-tabela') > 0, 'falta a identificação da UNIFESP');
+  assert.ok(posicao('class="tabela-grade') > posicao('unifesp-identificacao-tabela'),
+    'a identificação tem de vir ACIMA da grade');
+  assert.ok(posicao('unifesp-fonte') > posicao('class="tabela-grade'),
+    'a fonte tem de vir ABAIXO da grade');
+  assert.match(html, /class="tabela-grade unifesp-tabela"/);
+  assert.equal(/class="legenda/.test(html), false, 'a UNIFESP não usa o legenda genérico na tabela');
+  // Nos outros perfis nada disso aparece: o caminho é o `legenda` de sempre.
+  for (const outro of ['tg-ita', 'tcc-unip', 'tese-ita']) {
+    const outra = tabela.fatias(bloco, ctxDe(outro))[0].html;
+    assert.equal(/unifesp-/.test(outra), false, `${outro} não pode emitir as classes da UNIFESP`);
+    assert.match(outra, /class="legenda/, `${outro} usa o legenda genérico`);
+  }
+});
+
+// A Tese ITA é o terceiro desenho de tabela: o `tese.pdf` (p.19) traz a
+// identificação ACIMA da grade — centrada, com o rótulo em caixa alta — e a
+// fonte ABAIXO (NBR 14724:2024 §5.8). O `.tese-ita.css` já estilizava
+// `.legenda-ita-tabela`; o gerador é que não a emitia, e a legenda saía abaixo.
+test('a tabela da Tese ITA sai com a identificação acima e a fonte abaixo', async () => {
+  const { instalarDomFalso } = await import('../test-dom.mts');
+  instalarDomFalso();
+  const { tabela } = await import('./registry/blocos/tabela.ts');
+  const bloco = {
+    id: 't1', tipo: 'tabela',
+    dados: { legenda: 'Exemplo de uma Tabela', credito: 'Autoria Própria', etiqueta: '',
+      listrada: false, tabela: { linhas: [['Coluna'], ['valor']] } },
+  };
+  const ctxDe = (id) => ({
+    numeros: new Map([['t1', 'Tabela 2.1']]), literal: false,
+    documento: { estilo: { id } }, rotulos: {},
+  });
+  const html = tabela.fatias(bloco, ctxDe('tese-ita'))[0].html;
+  const pos = (alvo) => html.indexOf(alvo);
+  assert.match(html, /<figcaption class="legenda legenda-ita-tabela">/);
+  assert.match(html, /<figcaption class="legenda legenda-ita-fonte">/);
+  assert.ok(pos('legenda-ita-tabela') < pos('class="tabela-grade'), 'a identificação tem de vir acima');
+  assert.ok(pos('legenda-ita-fonte') > pos('class="tabela-grade'), 'a fonte tem de vir abaixo');
+  // O rótulo vai em caixa alta (o CSS da pós faz o `text-transform`), e a fonte
+  // NÃO repete a identificação.
+  assert.match(html, /legenda-ita-tabela"><span class="rotulo">Tabela 2\.1<\/span>/);
+  assert.equal((html.match(/class="rotulo"/gu) || []).length, 1, 'o rótulo aparece uma vez só');
+  // Nos outros perfis seguem o desenho deles.
+  assert.match(tabela.fatias(bloco, ctxDe('tg-ita'))[0].html, /class="legenda legenda-ita"/);
+  assert.match(tabela.fatias(bloco, ctxDe('tese-unifesp'))[0].html, /unifesp-identificacao-tabela/);
+});
+
+// IBGE 1993 §4.10 (que a NBR 14724:2024 §5.9 manda seguir): a FONTE fica no
+// rodapé da tabela, depois da grade — e a identificação, acima. Vale nos QUATRO
+// perfis, cada um com as classes que o seu CSS já estilizava. O TG do ITA subia
+// a legenda inteira (identificação + fonte) com `order`, e a fonte saía ACIMA.
+test('nos quatro perfis a fonte da tabela fica no rodapé, depois da grade', async () => {
+  const { instalarDomFalso } = await import('../test-dom.mts');
+  instalarDomFalso();
+  const { tabela } = await import('./registry/blocos/tabela.ts');
+  const bloco = {
+    id: 't1', tipo: 'tabela',
+    dados: { legenda: 'Características do dataset', credito: 'Dal Pozzolo et al. (2015)', etiqueta: '',
+      listrada: false, tabela: { linhas: [['Coluna'], ['valor']] } },
+  };
+  const esperado = {
+    'tg-ita': ['legenda legenda-ita', 'legenda legenda-ita-fonte'],
+    'tcc-unip': ['legenda legenda-unip-identificacao', 'legenda legenda-unip-fonte'],
+    'tese-ita': ['legenda legenda-ita-tabela', 'legenda legenda-ita-fonte'],
+    'tese-unifesp': ['unifesp-identificacao-tabela', 'unifesp-fonte'],
+  };
+  for (const [perfil, [classeIdentificacao, classeFonte]] of Object.entries(esperado)) {
+    const html = tabela.fatias(bloco, {
+      numeros: new Map([['t1', 'Tabela 1']]), literal: false,
+      documento: { estilo: { id: perfil } }, rotulos: {},
+    })[0].html;
+    const pos = (alvo) => html.indexOf(alvo);
+    assert.ok(pos(classeIdentificacao) > 0, `${perfil}: falta a identificação (${classeIdentificacao})`);
+    assert.ok(pos(classeFonte) > 0, `${perfil}: falta a fonte (${classeFonte})`);
+    assert.ok(pos(classeIdentificacao) < pos('class="tabela-grade'), `${perfil}: a identificação tem de vir acima`);
+    assert.ok(pos(classeFonte) > pos('class="tabela-grade'), `${perfil}: a fonte tem de vir abaixo`);
+    // A fonte é o crédito de verdade, não uma caixa vazia.
+    assert.match(html, /Dal Pozzolo/);
+  }
+});
+
+// IBGE 1993 §4.10 a §4.12: a ordem do rodapé é FONTE → NOTA GERAL. A nota geral
+// (§4.8.2) é o que explica os sinais convencionais usados nas células.
+test('a nota geral sai depois da fonte, na ordem do IBGE', async () => {
+  const { instalarDomFalso } = await import('../test-dom.mts');
+  instalarDomFalso();
+  const { tabela } = await import('./registry/blocos/tabela.ts');
+  const bloco = {
+    id: 't1', tipo: 'tabela',
+    dados: { legenda: 'Dados', credito: 'Autoria Própria', nota: 'Nota: .. dado não disponível.',
+      etiqueta: '', listrada: false, tabela: { linhas: [['A'], ['..']] } },
+  };
+  for (const perfil of ['tg-ita', 'tcc-unip', 'tese-ita', 'tese-unifesp']) {
+    const html = tabela.fatias(bloco, {
+      numeros: new Map([['t1', 'Tabela 1']]), literal: false,
+      documento: { estilo: { id: perfil } }, rotulos: {},
+    })[0].html;
+    assert.match(html, /<div class="tabela-nota-geral"[^>]*>Nota: \.\. dado não disponível\.<\/div>/, perfil);
+    assert.ok(html.indexOf('tabela-nota-geral') > html.indexOf('tabela-grade'), `${perfil}: a nota vem depois da grade`);
+    // E depois da FONTE, que é o que o §4.10 manda.
+    const posFonte = Math.max(html.indexOf('legenda-ita-fonte'), html.indexOf('legenda-unip-fonte'),
+      html.indexOf('unifesp-fonte'));
+    assert.ok(posFonte > 0, `${perfil}: a fonte tem de existir`);
+    assert.ok(html.indexOf('tabela-nota-geral') > posFonte, `${perfil}: a nota geral vem DEPOIS da fonte`);
+  }
+  // Sem nota escrita, nenhum bloco é emitido.
+  const semNota = tabela.fatias({ ...bloco, dados: { ...bloco.dados, nota: '' } }, {
+    numeros: new Map([['t1', 'Tabela 1']]), literal: false,
+    documento: { estilo: { id: 'tg-ita' } }, rotulos: {},
+  })[0].html;
+  assert.equal(/tabela-nota-geral/.test(semNota), false);
 });

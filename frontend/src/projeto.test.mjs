@@ -39,7 +39,7 @@ function docCompleto() {
         latex: 'x = 3', numerada: 'sim', etiqueta: 'eq:x' } },
       { id: 'b9', tipo: 'prancha', dados: { ...registry.prancha.defaults, tema: 'escuro', mostrarTitulo: true,
         numero: 'Prancha 1', titulo: 'Estudo', linhas: [linhaPrancha] } },
-      { id: 'b10', tipo: 'tabela', dados: { legenda: 'Dados.', credito: '', etiqueta: 'tab:d',
+      { id: 'b10', tipo: 'tabela', dados: { legenda: 'Dados.', credito: '', nota: '', etiqueta: 'tab:d',
         listrada: true, tabela: { linhas: [['A'], ['1']] } } },
       { id: 'b11', tipo: 'referencia', dados: { bibtex: '@misc{silva2020,\n  author = {SILVA, João}\n}',
         chave: 'silva2020', autor: 'SILVA, João',
@@ -50,6 +50,9 @@ function docCompleto() {
       { id: 'b14', tipo: 'subsecao', dados: { titulo: 'Subseção' } },
       { id: 'b15', tipo: 'subsubsecao', dados: { titulo: 'Subsubseção' } },
       { id: 'b16', tipo: 'pretextuais-unip', dados: { ...registry['pretextuais-unip'].defaults } },
+      { id: 'b17', tipo: 'pretextuais-unifesp', dados: { ...registry['pretextuais-unifesp'].defaults } },
+      { id: 'b18', tipo: 'subsubsubsecao', dados: { titulo: 'Subsubsubseção' } },
+      { id: 'b19', tipo: 'indice', dados: { ...registry.indice.defaults } },
     ],
   };
 }
@@ -67,12 +70,12 @@ test('serializar gera projeto com versão, opções e um bloco por entrada, sem 
   assert.equal(p.blocks.length, doc.blocks.length);
   // `coluna` só aparece quando difere do padrão do tipo.
   assert.deepEqual(p.blocks.map((b) => b.coluna ?? null),
-    [null, null, null, null, 'nota', null, null, null, null, null, null, 'nota', null, null, null, null]);
+    [null, null, null, null, 'nota', null, null, null, null, null, null, 'nota', null, null, null, null, null, null, null]);
   // Nada de numeração congelada: número de figura/página é derivado na
   // renderização, nunca gravado.
   for (const b of p.blocks) assert.equal(Object.hasOwn(b, 'numero'), false);
   // Não muta o documento.
-  assert.equal(doc.blocks.length, 16);
+  assert.equal(doc.blocks.length, 19);
 });
 
 test('serializar cobre todos os tipos do registry (nenhum tipo ficou de fora)', () => {

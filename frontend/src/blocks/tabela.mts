@@ -92,6 +92,20 @@ function limitar(indice: number, tamanho: number): number {
 }
 
 /**
+ * A indicação de continuidade de cada parte de uma tabela que atravessa a
+ * página — IBGE 1993 §8.3 b): "cada página deve trazer uma das indicações:
+ * `continua` (primeira), `conclusão` (última) e `continuação` (demais)".
+ *
+ * Tabela de uma parte só não leva NENHUMA: a indicação existe para avisar que a
+ * tabela segue (ou termina) em outra página. `de`/`ate` são linhas de DADOS.
+ */
+export function indicacaoDaParte(de: number, ate: number, total: number): string {
+  if (de === 0 && ate >= total) return '';
+  if (ate >= total) return '(conclusão)';
+  return de === 0 ? '(continua)' : '(continuação)';
+}
+
+/**
  * A grade de UMA FATIA da tabela: o cabeçalho (linha 0 do modelo) repete em
  * TODA parte e o corpo são as linhas de dados `de .. ate` — índices de linha de
  * DADOS, sem contar o cabeçalho, porque é assim que o paginador conta o corte.
@@ -102,13 +116,15 @@ function limitar(indice: number, tamanho: number): number {
  * se a paridade reiniciasse em cada parte.
  */
 export function gradeDaTabelaFatiada({
-  celulas, atributos, listrada = false, de = 0, ate = celulas.length - 1,
+  celulas, atributos, listrada = false, de = 0, ate = celulas.length - 1, classesExtras = '',
 }: {
   celulas: string[][];
   atributos: AtributosCelulaTabela;
   listrada?: boolean;
   de?: number;
   ate?: number;
+  /** Classes do perfil que a grade precisa carregar (ex.: `unifesp-tabela`). */
+  classesExtras?: string;
 }): string {
   const cabecalho = celulas[0] || [''];
   const colunas = Math.max(1, cabecalho.length);
@@ -121,7 +137,7 @@ export function gradeDaTabelaFatiada({
   // `de`/`ate` contam linhas de DADOS; no modelo a linha `k` de dados é a `k+1`.
   const corpo = celulas.slice(de + 1, ate + 1)
     .map((linha, k) => renderizarLinha(linha, de + 1 + k)).join('');
-  return `<table class="tabela-grade${listrada ? ' tabela-listrada' : ''}">${colgroup}<thead>${renderizarLinha(cabecalho, 0)}</thead>`
+  return `<table class="tabela-grade${listrada ? ' tabela-listrada' : ''}${classesExtras ? ' ' + classesExtras : ''}">${colgroup}<thead>${renderizarLinha(cabecalho, 0)}</thead>`
     + `<tbody>${corpo}</tbody></table>`;
 }
 

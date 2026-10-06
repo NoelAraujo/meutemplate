@@ -1,6 +1,36 @@
-# web/fonts/ — as fontes do livro, dentro do repositório
+# web/fonts/ — as fontes do editor, dentro do repositório
 
-Cópia versionada das quatro `.otf` que o editor usa e inclui nos pacotes
+Duas famílias, ambas versionadas aqui e carregadas por `@font-face`:
+
+| Família | Arquivos | Quem usa |
+| --- | --- | --- |
+| TeX Gyre Heros (clone do Helvetica) | `texgyreheros-*.otf` | `css/artbook.css` — o livro; e, por herança, os perfis acadêmicos sem fonte própria |
+| Latin Modern Roman (clone do Computer Modern) | `lmroman12-{regular,bold,italic}.otf`, `lmroman10-bolditalic.otf` | `css/tese-ita.css` — a pós-graduação do ITA |
+
+## Latin Modern (perfil `tese-ita`)
+
+A `ita.cls` não carrega pacote de fonte: o documento de pós-graduação do ITA sai
+em Computer Modern, a fonte padrão do LaTeX. Sem os `.otf` o navegador cairia
+num serif do sistema e o desenho da letra mudaria.
+
+Copiados do TeX Live desta máquina (GUST Font License, redistribuível), que é
+onde o projeto LaTeX de origem também os encontra:
+
+```sh
+LM=/usr/share/texlive/texmf-dist/fonts/opentype/public/lm
+cp -p $LM/lmroman12-regular.otf    frontend/fonts/
+cp -p $LM/lmroman12-bold.otf       frontend/fonts/
+cp -p $LM/lmroman12-italic.otf     frontend/fonts/
+cp -p $LM/lmroman10-bolditalic.otf frontend/fonts/
+```
+
+`lmroman12-*` é o desenho de 12 pt, que é o corpo do documento. LaTeX também não
+tem itálico negrito de 12 pt — ele substitui pelo de 10 pt, e é o que a quarta
+face faz aqui.
+
+## TeX Gyre Heros
+
+Cópia versionada das quatro `.otf` que o livro usa e inclui nos pacotes
 LaTeX. O runtime é independente da pasta pai de `web/`. O projeto Overleaf pode
 manter sua própria cópia ao lado do `main.tex`:
 
@@ -9,7 +39,7 @@ manter sua própria cópia ao lado do `main.tex`:
   Path = fonts/, Extension = .otf, ...]
 ```
 
-## Por que a cópia existe
+### Por que a cópia existe
 
 O repositório é autossuficiente: `css/artbook.css` carrega os arquivos locais e
 a hospedagem estática funciona sem depender de um fallback do servidor.
@@ -19,7 +49,7 @@ para `../fonts/`. As duas dão no mesmo quando o site está na raiz, mas só
 `../fonts/` funciona publicado numa **subpasta** (`usuario.github.io/repo/`),
 onde `../../` sai do site e a folha cai para Arial.
 
-## Não edite esta cópia
+### Não edite esta cópia
 
 Se atualizar as fontes do projeto LaTeX, sincronize a cópia local a partir da
 raiz do projeto:
@@ -28,7 +58,7 @@ raiz do projeto:
 cp -p fonts/*.otf web/fonts/
 ```
 
-## A cópia não pode divergir
+### A cópia não pode divergir
 
 O `testes/check.sh` confere a cada execução os hashes entre a cópia local e a
 cópia do projeto LaTeX quando ambas estão disponíveis.

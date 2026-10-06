@@ -1,0 +1,653 @@
+/* UNIFESP — dissertações e teses (pós-graduação), Biblioteca do Campus São Paulo.
+ *
+ * Ordem de carregamento: artbook.css → academico.css → tese-unifesp.css.
+ * Escopo: html[data-perfil-documento="tese-unifesp"][data-composicao="uma-coluna"].
+ *
+ * FONTE DAS MEDIDAS — `testes/mockup-tcc/Tese_Unifesp/`:
+ *   - `Normas_Formatacao_Dissertacoes_Teses_2026.pdf`, o guia oficial da
+ *     Biblioteca Antônio Rubino de Azevedo (6.ª ed., 2026), 137 páginas. As
+ *     seções citadas abaixo são desse guia (cap. 2 "Apresentação física",
+ *     cap. 3 "Figuras, tabelas e quadros", cap. 4 "Estrutura").
+ *   - `Template_2_sem_paginas_divisorias.docx`, o modelo oficial em Word, e o
+ *     `Template_1_com_paginas_divisorias.docx` (com páginas divisórias).
+ *     Convertidos com LibreOffice para `Template_2_...pdf` (39 páginas), que é
+ *     a referência rasterizada. Para refazer:
+ *       cd testes/mockup-tcc/Tese_Unifesp
+ *       libreoffice --headless --convert-to pdf Template_2_sem_paginas_divisorias.docx
+ *
+ * ONDE O MODELO E A NORMA DIVERGEM, vale a norma escrita (e o desvio fica
+ * registrado aqui), como já se fez em `tcc-unip.css`:
+ *   - a capa do .docx começa a 22,5 mm do topo, acima da margem de 30 mm que a
+ *     própria norma manda respeitar inclusive na capa (2.2). Aqui a capa
+ *     respeita os 30 mm.
+ *   - o .docx numera a primeira página de seção no rodapé; a norma (2.6) diz
+ *     que a página de início de cada seção é contada e NÃO numerada.
+ *
+ * Word e CSS usam a mesma unidade (1 pt = 1/72 in), então ao contrário dos
+ * perfis de origem TeX aqui não há conversão de pt.
+ */
+
+html[data-perfil-documento="tese-unifesp"] {
+  /* Norma 2.1-2.2: A4 21 × 29,7 cm; margens superior 3 cm, inferior 2 cm,
+   * esquerda 3 cm, direita 2 cm — "para todo o trabalho, inclusive a capa e a
+   * página de rosto". Conferido no PDF: mancha de x=30,04 a x=190 mm. */
+  --papel-w: 210mm;
+  --papel-h: 297mm;
+  --m-topo: 30mm;
+  --m-base: 20mm;
+  --m-lat: 30mm;
+  --mancha-w: 160mm;
+  --mancha-h: 247mm;
+  --gutter: 0mm;
+  --col-nota: 0mm;
+  --col-texto: 160mm;
+  /* Norma 2.3: "para todo o trabalho, fonte tipo Arial, tamanho 12". */
+  --mancha-font: Arial, 'Liberation Sans', 'TeX Gyre Heros', sans-serif;
+  --corpo: 12pt;
+  /* Norma 2.5: entrelinha 1,5 em todo o texto. MEDIDO no modelo: 7,30 mm de
+   * linha a linha = 20,69 pt. */
+  --entrelinha: 20.7pt;
+  /* "Não pular linha entre os parágrafos do texto!" (2.5). */
+  --parskip: 0pt;
+  --capitulo: 13pt;
+  /* Norma 2.5: parágrafos com recuo de 1,25 cm na primeira linha.
+   * MEDIDO no modelo: 42,54 − 30,04 = 12,5 mm. */
+  --unifesp-indent: 12.5mm;
+  /* Norma 2.5: citação direta com mais de três linhas recuada 4 cm, espaço
+   * simples e letra menor que a do texto. */
+  --unifesp-citacao-rec: 40mm;
+  --pequeno: 11pt;
+  --pequeno-ent: 13.8pt;
+  /* Norma 2.3/3.1/3.2: citações longas, notas de rodapé, paginação, legendas e
+   * fontes de ilustrações e tabelas em "tamanho menor e uniforme". O modelo usa
+   * 10 pt para as legendas e 11 pt para a paginação e as citações longas. */
+  --nota: 10pt;
+  --nota-ent: 13.8pt;
+  /* Norma 2.6: páginas de texto numeradas em arábicos no canto superior
+   * direito, a 1,5 cm da borda superior, com o último algarismo a 2 cm da borda
+   * direita. MEDIDO no modelo p.20: tinta do fólio em y=14,42 mm, x até 190 mm. */
+  --folio-topo: 13.6mm;
+  --folio-largura: 160mm;
+  --folio-bleed: 0mm;
+  /* Fólio pré-textual: romano minúsculo, centralizado, a 1,5 cm da borda
+   * inferior. MEDIDO no modelo p.4: 'iii' com a tinta de y=274,92 a 279,64 mm,
+   * centralizado na mancha (110 mm). */
+  --unifesp-folio-romano-topo: 274.9mm;
+  --fio: .5pt;
+  --ink: #000;
+  --rulegray: #000;
+  --notegray: #000;
+  --mustard: #000;
+}
+
+html[data-perfil-documento="tese-unifesp"] .papel {
+  flex-shrink: 0;
+  background: #fff;
+  color: #000;
+}
+html[data-perfil-documento="tese-unifesp"] .mancha {
+  left: 30mm;
+  width: var(--mancha-w);
+}
+
+/* Fólio das páginas de texto: arábico, alto à direita. A norma (2.6) manda
+ * contar e NÃO numerar a página de início de cada seção primária, e o mesmo
+ * vale para as páginas divisórias. */
+html[data-perfil-documento="tese-unifesp"] .folio {
+  left: 30mm;
+  width: var(--mancha-w);
+  font: 400 11pt/13.8pt var(--mancha-font);
+  text-align: right;
+}
+html[data-perfil-documento="tese-unifesp"] .folio .numero { text-align: inherit; padding: 0; }
+/* CABEÇALHO CORRENTE (norma 2.6): nas folhas de continuação, "Nome da seção | N"
+ * no alto, alinhado à direita — medido nos dois templates oficiais (Template_2
+ * p.20/23/24, Template_1 p.20/21): y = 14,42 mm, à direita em 190,06, 11 pt. */
+html[data-perfil-documento="tese-unifesp"] .cabecalho-corrente {
+  position: absolute;
+  top: 0;
+  left: 30mm;
+  width: var(--mancha-w);
+  height: 14.42mm;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 2mm;
+  font: 400 11pt/13.8pt var(--mancha-font);
+  color: #000;
+}
+html[data-perfil-documento="tese-unifesp"] .folio .regua { display: none; }
+html[data-perfil-documento="tese-unifesp"] .folio .numero .revista { display: none !important; }
+html[data-perfil-documento="tese-unifesp"] .folio .numero .simples { display: inline !important; }
+html[data-perfil-documento="tese-unifesp"] .papel:is([data-estilo-pagina="plain"], [data-estilo-pagina="empty"]) .folio {
+  display: none;
+}
+/* Fólio pré-textual: romano, centralizado no pé. */
+html[data-perfil-documento="tese-unifesp"] .papel[data-estilo-pagina="pretextual"] .folio {
+  top: var(--unifesp-folio-romano-topo);
+  font: 400 var(--corpo)/var(--entrelinha) var(--mancha-font);
+  text-align: center;
+}
+
+/* --- Títulos ---------------------------------------------------------------
+ * Norma 2.3: seção primária em Arial 13 negrito CAIXA ALTA; subseções e
+ * títulos sem indicativo numérico em Arial 13 negrito, primeira letra
+ * maiúscula. Norma 2.4.3: a seção primária começa em página nova e fica
+ * separada do texto seguinte por uma linha em branco de espaçamento 1,5.
+ * Norma 2.4.4: a subseção fica separada do texto anterior E do seguinte pela
+ * mesma linha em branco. Norma 2.4.5: os títulos sem indicativo (Dedicatória,
+ * Agradecimentos, Listas, Sumário, Resumo, Abstract, Apêndice, Anexos,
+ * Bibliografia consultada) começam em página nova e são CENTRALIZADOS.
+ *
+ * MEDIDO no modelo p.19/26/30: título de seção primária com a tinta em
+ * y=30,16 mm (topo da mancha) e a subseção 15,24 mm abaixo. */
+html[data-perfil-documento="tese-unifesp"] .capitulo {
+  margin: 0 0 var(--entrelinha);
+  padding: 0;
+  border: 0;
+  color: #000;
+  font: 700 var(--capitulo)/var(--entrelinha) var(--mancha-font);
+  text-align: left;
+  text-transform: none;
+}
+/* Caixa alta só na seção primária COM indicativo (norma 2.4.3). O título sem
+ * indicativo numérico fica em caixa de frase (2.4.5) — o modelo escreve
+ * "Sumário", não "SUMÁRIO". */
+html[data-perfil-documento="tese-unifesp"] .capitulo:has(.num) { text-transform: uppercase; }
+html[data-perfil-documento="tese-unifesp"] .secao,
+html[data-perfil-documento="tese-unifesp"] .subsecao,
+html[data-perfil-documento="tese-unifesp"] .subsubsecao,
+html[data-perfil-documento="tese-unifesp"] .subsubsubsecao {
+  margin: var(--entrelinha) 0;
+  padding: 0;
+  border: 0;
+  color: #000;
+  font: 700 var(--capitulo)/var(--entrelinha) var(--mancha-font);
+  text-align: left;
+  text-transform: none;
+}
+html[data-perfil-documento="tese-unifesp"] :is(.capitulo, .secao, .subsecao, .subsubsecao, .subsubsubsecao) .num {
+  font: inherit;
+  color: inherit;
+}
+html[data-perfil-documento="tese-unifesp"] :is(.capitulo, .secao, .subsecao, .subsubsecao, .subsubsubsecao) .tit {
+  margin-left: 1em;
+}
+/* Títulos sem indicativo numérico: centralizados (2.4.5). */
+/* Títulos sem indicativo numérico: centralizados (norma 2.4.5). REFERÊNCIAS
+ * NÃO entra aqui: no modelo é a seção primária "8 REFERÊNCIAS", à esquerda. */
+html[data-perfil-documento="tese-unifesp"] :is(.capitulo-pos-textual, .unifesp-titulo-sem-numero) {
+  text-align: center;
+}
+html[data-perfil-documento="tese-unifesp"] :is(.capitulo-pos-textual, .unifesp-titulo-sem-numero) .tit {
+  margin-left: 0;
+}
+html[data-perfil-documento="tese-unifesp"] .capitulo-referencias { text-align: left; text-transform: uppercase; }
+/* Página divisória de seção primária (opção do Template 1): título na parte
+ * inferior, alinhado à direita (norma 2.4.3, exemplo 2). */
+html[data-perfil-documento="tese-unifesp"] .unifesp-divisoria {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-end;
+  text-align: right;
+  font: 700 20pt/var(--entrelinha) var(--mancha-font);
+  /* A folha inteira, para o título cair no pé da mancha. O `padding-bottom` é a
+   * medida do `Template_1_com_paginas_divisorias.pdf` p.19: o título começa a
+   * 255,22 mm e a mancha termina em 277 mm. */
+  min-height: var(--mancha-h);
+  box-sizing: border-box;
+  padding-bottom: 17mm;
+}
+
+/* --- Corpo ----------------------------------------------------------------- */
+html[data-perfil-documento="tese-unifesp"] .par { text-indent: var(--unifesp-indent); }
+html[data-perfil-documento="tese-unifesp"] .par-literal { text-indent: 0; }
+html[data-perfil-documento="tese-unifesp"] .lista { padding-left: var(--unifesp-indent); margin: 0; }
+html[data-perfil-documento="tese-unifesp"] .lista li { text-indent: 0; }
+
+/* Citação direta com mais de três linhas: recuo de 4 cm, espaço simples, letra
+ * menor e sem aspas (norma 2.5). */
+html[data-perfil-documento="tese-unifesp"] .citacao {
+  margin: 0 0 0 var(--unifesp-citacao-rec);
+  padding: 0;
+  font: 400 var(--pequeno)/var(--pequeno-ent) var(--mancha-font);
+  color: #000;
+  text-align: justify;
+}
+html[data-perfil-documento="tese-unifesp"] .citacao .texto { text-indent: 0; }
+html[data-perfil-documento="tese-unifesp"] .citacao .texto p { margin: 0; text-indent: 0; }
+html[data-perfil-documento="tese-unifesp"] .citacao .texto p + p { text-indent: var(--unifesp-indent); }
+html[data-perfil-documento="tese-unifesp"] .citacao .autor { font: inherit; text-decoration: none; text-align: right; }
+
+/* --- Figuras, tabelas e quadros (norma 3) ----------------------------------
+ * Figura: identificação ABAIXO da ilustração, em Arial 10 NEGRITO, espaço
+ * simples, "Figura N." seguido de travessão (ou ponto) e do título com ponto
+ * final; a FONTE consultada aparece antes da denominação, em Arial 10 normal.
+ * Tabela: identificação ACIMA, Arial 10 negrito, sem ponto final, sem traços
+ * verticais; fonte e notas abaixo, Arial 10 normal. Quadro: como a tabela, com
+ * traços verticais. */
+html[data-perfil-documento="tese-unifesp"] .legenda {
+  margin: 2pt 0 0;
+  font: 400 var(--nota)/var(--nota-ent) var(--mancha-font);
+  color: #000;
+  text-align: left;
+}
+html[data-perfil-documento="tese-unifesp"] .legenda .rotulo {
+  font: 700 var(--nota)/var(--nota-ent) var(--mancha-font);
+  text-decoration: none;
+  text-transform: none;
+}
+html[data-perfil-documento="tese-unifesp"] .legenda .texto { display: inline; margin: 0; font: inherit; }
+html[data-perfil-documento="tese-unifesp"] .legenda .credito { font: inherit; color: inherit; }
+html[data-perfil-documento="tese-unifesp"] .legenda.unifesp-legenda-figura { text-align: left; }
+html[data-perfil-documento="tese-unifesp"] .unifesp-fonte {
+  display: block;
+  margin: 0;
+  font: 400 var(--nota)/var(--nota-ent) var(--mancha-font);
+  text-align: left;
+}
+html[data-perfil-documento="tese-unifesp"] .unifesp-fonte .credito { font: inherit; }
+html[data-perfil-documento="tese-unifesp"] .unifesp-fonte .credito:empty::before {
+  content: 'Informe a fonte consultada (obrigatório)';
+  color: #777;
+  font-style: italic;
+}
+/* MEDIDO no .docx p.30: da última linha do texto à identificação da tabela
+ * 14,59 mm. */
+html[data-perfil-documento="tese-unifesp"] .unifesp-identificacao-tabela {
+  display: block;
+  margin: 9.08mm 0 2pt;
+  font: 700 var(--nota)/var(--nota-ent) var(--mancha-font);
+  text-align: left;
+}
+html[data-perfil-documento="tese-unifesp"] .tabela-grade { border-color: #000; }
+/* O .docx afasta a grade da identificação e recua o texto da primeira coluna
+ * (medido em p.30: identificação y=156,17 e "Varius" x=31,27). */
+html[data-perfil-documento="tese-unifesp"] .unifesp-tabela { margin-top: 4.32mm; }
+html[data-perfil-documento="tese-unifesp"] .unifesp-tabela :is(th, td):first-child { padding-left: 1.27mm; }
+html[data-perfil-documento="tese-unifesp"] .tabela-grade th,
+html[data-perfil-documento="tese-unifesp"] .tabela-grade td {
+  background: #fff;
+  font-size: var(--nota);
+  line-height: var(--nota-ent);
+}
+
+/* --- Referências (estilo Vancouver, norma 4) -------------------------------
+ * Espaço simples, alinhadas à esquerda, separadas entre si por uma linha em
+ * branco de espaço simples; numeração "1." com recuo pendurado.
+ * MEDIDO no modelo p.36: passo de 4,87 mm dentro da entrada, 9,10 mm entre
+ * entradas, número em x=30,04 mm e texto em x=37,54 mm (7,5 mm). */
+html[data-perfil-documento="tese-unifesp"] .referencias { text-align: left; }
+html[data-perfil-documento="tese-unifesp"] .referencia,
+html[data-perfil-documento="tese-unifesp"] .referencias .item {
+  margin: 0 0 var(--nota-ent);
+  padding-left: 7.5mm;
+  font: 400 var(--corpo)/var(--nota-ent) var(--mancha-font);
+  text-align: left;
+  text-indent: -7.5mm;
+}
+html[data-perfil-documento="tese-unifesp"] .referencias .item:last-child { margin-bottom: 0; }
+
+/* --- Notas de rodapé ------------------------------------------------------- */
+html[data-perfil-documento="tese-unifesp"] .rodape {
+  padding-top: var(--nota-ent);
+  font: var(--nota)/var(--nota-ent) var(--mancha-font);
+}
+html[data-perfil-documento="tese-unifesp"] .rodape .regua { width: 50mm; height: .4pt; background: #000; }
+html[data-perfil-documento="tese-unifesp"] .rodape .nota + .nota { margin-top: 0; }
+
+/* --- Listagens ------------------------------------------------------------- */
+html[data-perfil-documento="tese-unifesp"] .codigo {
+  margin: 0;
+  border: .5pt solid #000;
+  border-radius: 0;
+  background: #fff;
+  color: #000;
+  box-shadow: none;
+  padding: 6pt 8pt;
+  text-align: left;
+}
+html[data-perfil-documento="tese-unifesp"] .codigo .rotulo { color: #000; font: 400 var(--nota)/var(--nota-ent) var(--mancha-font); text-align: left; }
+html[data-perfil-documento="tese-unifesp"] .codigo pre { margin: 0; color: #000; font: 9pt/11pt 'Liberation Mono', 'Courier New', monospace; tab-size: 4; }
+html[data-perfil-documento="tese-unifesp"] .codigo .ln,
+html[data-perfil-documento="tese-unifesp"] .codigo .kw,
+html[data-perfil-documento="tese-unifesp"] .codigo .cm,
+html[data-perfil-documento="tese-unifesp"] .codigo .st { color: #000; }
+html[data-perfil-documento="tese-unifesp"] .codigo .kw { font-weight: 700; }
+html[data-perfil-documento="tese-unifesp"] .codigo .cm { font-style: italic; }
+html[data-perfil-documento="tese-unifesp"] .mat-num { font-family: var(--mancha-font); color: #000; }
+
+/* --- Elementos pré-textuais ------------------------------------------------
+ * Norma 4 (estrutura) e 2.4.5/2.6: capa, folha de rosto, folha de
+ * identificação (com a ficha catalográfica no verso), dedicatória,
+ * agradecimentos, resumo, abstract, listas e sumário. Todos usam a mancha de
+ * 30/20/30/20 e ficam em páginas próprias. */
+html[data-perfil-documento="tese-unifesp"] .papel-pretextual { position: relative; }
+html[data-perfil-documento="tese-unifesp"] .pagina-pretextual {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  padding: 30mm 20mm 20mm 30mm;
+  overflow: hidden;
+  color: #000;
+  font: var(--corpo)/var(--entrelinha) var(--mancha-font);
+  text-align: justify;
+}
+html[data-perfil-documento="tese-unifesp"] .pagina-pretextual h1 {
+  margin: 0 0 1.5em;
+  font: 700 var(--capitulo)/var(--entrelinha) var(--mancha-font);
+  text-align: center;
+}
+html[data-perfil-documento="tese-unifesp"] .pretextual-editavel { outline: none; }
+html[data-perfil-documento="tese-unifesp"] .pretextual-editavel:empty::before {
+  content: attr(data-placeholder);
+  color: #777;
+  font-style: italic;
+}
+html[data-perfil-documento="tese-unifesp"][data-pretextual-destaques="todos"] .pagina-pretextual .pretextual-editavel {
+  background: #fff6ce;
+  box-shadow: 0 0 0 1px #d5bd69;
+}
+html[data-perfil-documento="tese-unifesp"][data-pretextual-destaques="todos"] .pagina-pretextual .pretextual-editavel:focus {
+  background: #fff0a8;
+  box-shadow: 0 0 0 1px #927500;
+}
+html[data-perfil-documento="tese-unifesp"] .pagina-pretextual button[data-pretextual-act] { font: 9pt 'Liberation Sans', Arial, sans-serif; }
+
+/* Capa (norma 4). MEDIDO no .docx (p.1): autor em 14 pt negrito centrado,
+ * título em 14 pt negrito centrado, natureza do trabalho em 12 pt justificado
+ * numa coluna de 82 mm encostada à direita (x=109–191 mm), cidade e ano
+ * centrados no pé. A norma manda respeitar a margem de 30 mm, que o .docx
+ * viola no alto: aqui o autor começa na mancha. */
+html[data-perfil-documento="tese-unifesp"] .unifesp-capa {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+  text-align: center;
+}
+html[data-perfil-documento="tese-unifesp"] .unifesp-capa-autor {
+  margin: 0;
+  font: 700 14pt/var(--entrelinha) var(--mancha-font);
+}
+/* MEDIDO no .docx p.1: autora → título 52,33 mm; título → natureza 60,82 mm. */
+html[data-perfil-documento="tese-unifesp"] .unifesp-capa-titulo {
+  margin: 44.82mm 0 0;
+  font: 700 14pt/var(--entrelinha) var(--mancha-font);
+  text-align: center;
+  text-transform: uppercase;
+  text-indent: 0;
+}
+html[data-perfil-documento="tese-unifesp"] .unifesp-capa-titulo strong,
+html[data-perfil-documento="tese-unifesp"] .unifesp-capa-titulo span { display: block; }
+html[data-perfil-documento="tese-unifesp"] .unifesp-capa-natureza {
+  width: 82mm;
+  margin: 53.15mm 0 0 auto;
+  font: 400 var(--corpo)/var(--entrelinha) var(--mancha-font);
+  text-align: justify;
+  text-indent: 0;
+}
+/* Cidade e ano em LINHAS SEPARADAS, como o .docx (p.1: y 252,46 e 259,45 mm,
+ * passo de 7,0 mm). Sem o `grid` os dois `<span>` ficam inline e saem na MESMA
+ * linha — foi o que aconteceu quando esta regra trocou o grid por padding, e o
+ * conferidor não pegou porque não havia âncora no bloco do local. Agora há. */
+html[data-perfil-documento="tese-unifesp"] .unifesp-capa-local {
+  margin: auto 0 0;
+  padding-bottom: 11.57mm;
+  display: grid;
+  gap: 0;
+  text-align: center;
+  font: 400 var(--corpo)/var(--entrelinha) var(--mancha-font);
+}
+
+/* Folha de rosto: mesma composição da capa mais a natureza do trabalho. */
+html[data-perfil-documento="tese-unifesp"] .unifesp-rosto {
+  display: block;
+  text-align: center;
+}
+html[data-perfil-documento="tese-unifesp"] .unifesp-rosto-autor { font: 700 14pt/var(--entrelinha) var(--mancha-font); }
+html[data-perfil-documento="tese-unifesp"] .unifesp-rosto-titulo {
+  margin: 40mm 0 0;
+  font: 700 14pt/var(--entrelinha) var(--mancha-font);
+  text-transform: uppercase;
+  text-indent: 0;
+}
+html[data-perfil-documento="tese-unifesp"] .unifesp-rosto-natureza {
+  width: 82mm;
+  margin: 24mm 0 0 auto;
+  font: 400 var(--corpo)/var(--entrelinha) var(--mancha-font);
+  text-align: justify;
+  text-indent: 0;
+}
+html[data-perfil-documento="tese-unifesp"] .unifesp-rosto-local {
+  position: absolute;
+  right: 20mm;
+  bottom: 20mm;
+  left: 30mm;
+  display: grid;
+  gap: .4em;
+  text-align: center;
+}
+
+/* Folha de identificação (a "iii" do modelo): instituição, escola, programa,
+ * chefia e coordenação, com as linhas de assinatura. MEDIDO no .docx (p.4):
+ * cabeçalho centrado em 14/12 pt negrito a partir de y=22 mm; os campos
+ * "Chefe do Departamento:" e "Coordenador(a)..." em y≈127/165 mm. */
+html[data-perfil-documento="tese-unifesp"] .unifesp-identificacao { text-align: center; }
+/* MEDIDO no .docx p.4: as cinco linhas do cabeçalho em 14 pt com passo de
+ * 8,52 mm (16,1 pt de linha simples × 1,5). */
+html[data-perfil-documento="tese-unifesp"] .unifesp-identificacao :is(.instituicao, .complemento) {
+  margin: 0;
+  font: 700 14pt/24.15pt var(--mancha-font);
+  text-transform: uppercase;
+}
+html[data-perfil-documento="tese-unifesp"] .unifesp-identificacao .complemento {
+  font-weight: 400;
+  text-transform: none;
+}
+html[data-perfil-documento="tese-unifesp"] .unifesp-identificacao .unifesp-cargo {
+  margin: 44.01mm 0 0;
+  text-align: left;
+  font: 400 var(--corpo)/var(--entrelinha) var(--mancha-font);
+}
+html[data-perfil-documento="tese-unifesp"] .unifesp-identificacao .unifesp-cargo + .unifesp-cargo { margin-top: 14.61mm; }
+html[data-perfil-documento="tese-unifesp"] .unifesp-identificacao .unifesp-cargo .rotulo { font-weight: 700; }
+html[data-perfil-documento="tese-unifesp"] .unifesp-identificacao .assinar { display: flex; align-items: baseline; gap: .5em; margin: 0; }
+html[data-perfil-documento="tese-unifesp"] .unifesp-identificacao .unifesp-cargo .rotulo { margin: 0; }
+html[data-perfil-documento="tese-unifesp"] .unifesp-identificacao .assinar .pontilhado {
+  flex: 1 0 10mm;
+  border-bottom: .5pt dotted #000;
+  transform: translateY(-.3em);
+}
+
+/* Ficha catalográfica: gerada pela Biblioteca, não pelo autor. */
+html[data-perfil-documento="tese-unifesp"] .unifesp-ficha { text-align: left; }
+html[data-perfil-documento="tese-unifesp"] .unifesp-ficha-quadro {
+  box-sizing: border-box;
+  width: 123mm;
+  margin: 60mm auto 0;
+  border: .5pt solid #000;
+  padding: 4mm 5mm;
+  font: 400 10pt/12pt var(--mancha-font);
+  text-align: left;
+}
+html[data-perfil-documento="tese-unifesp"] .unifesp-ficha-quadro p { margin: 0; text-indent: 5mm; }
+html[data-perfil-documento="tese-unifesp"] .unifesp-ficha-quadro .autor { text-indent: 0; }
+
+/* Dedicatória e epígrafe: sem título, no pé da mancha, alinhadas à direita da
+ * mancha (o modelo as apresenta como texto livre). */
+html[data-perfil-documento="tese-unifesp"] .unifesp-dedicatoria {
+  position: absolute;
+  right: 0;
+  bottom: 25mm;
+  left: 55mm;
+  text-align: justify;
+}
+html[data-perfil-documento="tese-unifesp"] .unifesp-epigrafe blockquote {
+  position: absolute;
+  right: 0;
+  bottom: 25mm;
+  left: 55mm;
+  margin: 0;
+  text-align: justify;
+}
+html[data-perfil-documento="tese-unifesp"] .unifesp-epigrafe cite {
+  display: block;
+  margin-top: 1em;
+  text-align: right;
+  font-style: normal;
+}
+
+/* Resumo/Abstract: título centralizado sem indicativo; texto justificado com
+ * recuo de 1,25 cm e palavras-chave destacadas. */
+html[data-perfil-documento="tese-unifesp"] .unifesp-resumo { text-align: justify; }
+html[data-perfil-documento="tese-unifesp"] .unifesp-resumo .pretextual-editavel { display: block; text-indent: var(--unifesp-indent); }
+html[data-perfil-documento="tese-unifesp"] .unifesp-resumo .pretextual-editavel:first-child { text-indent: 0; }
+html[data-perfil-documento="tese-unifesp"] .unifesp-palavras-chave { margin-top: 1em; text-indent: 0; }
+html[data-perfil-documento="tese-unifesp"] .unifesp-palavras-chave .pretextual-editavel { display: inline-block; min-width: 45mm; text-indent: 0; }
+
+/* Sumário: entradas em 11 pt com pontilhado e recuo de 5 mm por nível.
+ * MEDIDO no .docx (p.13): níveis em x=30,04 / 35,05 / 42,03 mm, 11 pt. */
+/* MEDIDO no .docx p.13: 6,58 mm de linha a linha no sumário. */
+html[data-perfil-documento="tese-unifesp"] .unifesp-sumario { list-style: none; margin: 8.11mm 0 0; padding: 0; font: 400 11pt/18.65pt var(--mancha-font); }
+html[data-perfil-documento="tese-unifesp"] .unifesp-sumario li {
+  display: flex;
+  align-items: baseline;
+  gap: .25em;
+  margin: 0;
+  padding: 0;
+  text-indent: 0;
+}
+/* MEDIDO no .docx p.13 (o modelo oficial traz SUMÁRIO nesta página):
+ *  - o indicativo das seções primárias fica em 30,04 mm e o título em 35,05; os
+ *    níveis 2 e 3 põem o indicativo em 35,05 e 42,03 e o título em 42,05 e
+ *    52,03 — colunas escalonadas, que é um dos dois modelos que a norma 4.1.14
+ *    oferece ("com recuo das subseções (escalonado)"; o outro é o linear);
+ *  - a seção primária vem em NEGRITO no indicativo E no título, com 2,11 mm a
+ *    mais de vão ANTES da linha (8,69 mm contra os 6,58 mm do passo normal).
+ * A regra antiga mirava `.indicativo` e pendurava o vão no próprio indicativo:
+ * o gerador emite `.num`/`.texto`, então a regra NUNCA casou, e o vão é da
+ * linha (na medição indicativo e título ficam na mesma base). */
+/* Só a seção PRIMÁRIA: no modelo o indicativo e o título dela vêm em negrito e
+   caixa alta, com o vão extra antes; as secundárias e terciárias são regulares
+   e em caixa de frase ("1.1 Seção secundária"). */
+html[data-perfil-documento="tese-unifesp"] .unifesp-sumario .nivel-1.indicativo { margin-top: 2.11mm; font-weight: 700; text-transform: uppercase; }
+html[data-perfil-documento="tese-unifesp"] .unifesp-sumario .nivel-1 .num { flex: 0 0 4.08mm; }
+html[data-perfil-documento="tese-unifesp"] .unifesp-sumario .nivel-2 { padding-left: 5mm; }
+html[data-perfil-documento="tese-unifesp"] .unifesp-sumario .nivel-2 .num { flex: 0 0 6.08mm; }
+html[data-perfil-documento="tese-unifesp"] .unifesp-sumario .nivel-3 { padding-left: 12mm; }
+html[data-perfil-documento="tese-unifesp"] .unifesp-sumario .nivel-3 .num { flex: 0 0 9.06mm; }
+/* O nível 4 do modelo traz indicativo e título na MESMA linha, sem coluna
+   própria — então aqui não há caixa: só o vão de um espaço. */
+html[data-perfil-documento="tese-unifesp"] .unifesp-sumario .nivel-4 { padding-left: 22mm; }
+/* O modelo traz as seções quaternária e quinária com o indicativo e o título
+   na MESMA linha, em 52,03 mm e 65,05 mm (o `.docx` oficial vai até o nível 5). */
+html[data-perfil-documento="tese-unifesp"] .unifesp-sumario .nivel-5 { padding-left: 35mm; }
+html[data-perfil-documento="tese-unifesp"] .unifesp-sumario .pontilhado {
+  flex: 1 0 4mm;
+  border-bottom: 1px dotted currentColor;
+  transform: translateY(-.15em);
+}
+html[data-perfil-documento="tese-unifesp"] .unifesp-sumario li > b { flex: 0 0 auto; font-weight: inherit; }
+
+/* Listas de figuras, tabelas e abreviaturas: entradas no mesmo passo do
+ * sumário, com o rótulo em negrito. */
+html[data-perfil-documento="tese-unifesp"] .unifesp-lista { list-style: none; margin: 0; padding: 0; font: 400 11pt/var(--entrelinha) var(--mancha-font); }
+html[data-perfil-documento="tese-unifesp"] .unifesp-lista li {
+  display: flex;
+  align-items: baseline;
+  gap: .25em;
+  margin: 0;
+  padding: 0;
+  text-indent: 0;
+}
+html[data-perfil-documento="tese-unifesp"] .unifesp-lista .rotulo { flex: 0 0 auto; font-weight: 700; }
+html[data-perfil-documento="tese-unifesp"] .unifesp-lista .pontilhado {
+  flex: 1 0 4mm;
+  border-bottom: 1px dotted currentColor;
+  transform: translateY(-.15em);
+}
+html[data-perfil-documento="tese-unifesp"] .unifesp-lista li > b { flex: 0 0 auto; font-weight: inherit; }
+
+/* --- Folhas pré-textuais restantes ----------------------------------------
+ * Folha de aprovação, agradecimentos, declaração de IA e errata. As posições
+ * seguem a norma 4.1 e o `.docx` oficial; as que o `.docx` não exemplifica
+ * (errata, declaração de IA) usam a mesma mancha e o mesmo passo do corpo. */
+html[data-perfil-documento="tese-unifesp"] .unifesp-texto-pretextual { text-align: justify; }
+html[data-perfil-documento="tese-unifesp"] .unifesp-texto-pretextual .pretextual-editavel { display: block; text-indent: 0; }
+
+html[data-perfil-documento="tese-unifesp"] .unifesp-rosto-subtitulo { display: block; }
+html[data-perfil-documento="tese-unifesp"] .unifesp-capa-titulo span { display: block; }
+
+/* Folha de aprovação. MEDIDO no `.docx` p.5, relativo ao topo da mancha (30 mm):
+ * autor +0 · título +45,0 · "Presidente da Banca:" +82,7 · membro +97,3 ·
+ * "Banca Examinadora:" +127,4 · membros +142,0 e passo de 15,5 ·
+ * data +227,2 · fólio romano no pé. */
+html[data-perfil-documento="tese-unifesp"] .unifesp-aprovacao { text-align: center; }
+html[data-perfil-documento="tese-unifesp"] .unifesp-aprovacao-autor { font: 700 14pt/var(--entrelinha) var(--mancha-font); }
+html[data-perfil-documento="tese-unifesp"] .unifesp-aprovacao h1 {
+  margin: 36.99mm 0 0;
+  font: 700 14pt/var(--entrelinha) var(--mancha-font);
+  text-transform: uppercase;
+}
+html[data-perfil-documento="tese-unifesp"] .unifesp-aprovacao .rotulo {
+  margin: 0;
+  font: 400 var(--corpo)/var(--entrelinha) var(--mancha-font);
+  text-align: left;
+}
+html[data-perfil-documento="tese-unifesp"] .unifesp-aprovacao .presidente { margin-top: 30.19mm; }
+html[data-perfil-documento="tese-unifesp"] .unifesp-aprovacao .membro {
+  margin: 0;
+  font: 400 var(--corpo)/var(--entrelinha) var(--mancha-font);
+  text-align: left;
+}
+html[data-perfil-documento="tese-unifesp"] .unifesp-aprovacao .presidente + .membro { margin-top: 7.31mm; }
+html[data-perfil-documento="tese-unifesp"] .unifesp-aprovacao .membro + .membro { margin-top: 8.21mm; }
+html[data-perfil-documento="tese-unifesp"] .unifesp-aprovacao .examinadora { margin-top: 15.31mm; }
+html[data-perfil-documento="tese-unifesp"] .unifesp-aprovacao .membro .instituicao { display: block; font-size: var(--pequeno); }
+/* A data fica no PÉ da folha no modelo (tinta a 257,33 mm), não logo abaixo da
+ * banca: por isso é ancorada, e não empurrada por margem. */
+html[data-perfil-documento="tese-unifesp"] .unifesp-aprovacao-data {
+  position: absolute;
+  right: 20mm;
+  bottom: 34.13mm;
+  left: 30mm;
+  margin: 0;
+  text-align: center;
+}
+
+/* Errata: localização do erro à esquerda, correção à direita. */
+html[data-perfil-documento="tese-unifesp"] .unifesp-errata { list-style: none; margin: 12mm 0 0; padding: 0; }
+html[data-perfil-documento="tese-unifesp"] .unifesp-errata li {
+  display: flex;
+  align-items: baseline;
+  gap: 6mm;
+  margin: 0 0 4pt;
+  text-indent: 0;
+}
+html[data-perfil-documento="tese-unifesp"] .unifesp-errata .local { flex: 0 0 55mm; }
+
+/* Declaração de uso de IA: corpo do texto, um parágrafo por declaração. */
+html[data-perfil-documento="tese-unifesp"] .unifesp-declaracao-ia .par { text-indent: 0; margin: 0 0 var(--entrelinha); }
+
+
+@media print {
+  html[data-perfil-documento="tese-unifesp"] .pagina-pretextual button[data-pretextual-act] { display: none; }
+  html[data-perfil-documento="tese-unifesp"] .pretextual-editavel:empty::before { content: ''; }
+  html[data-perfil-documento="tese-unifesp"] .unifesp-fonte .credito:empty::before { content: ''; }
+  html[data-perfil-documento="tese-unifesp"] .codigo pre {
+    white-space: pre-wrap !important;
+    overflow: visible !important;
+    overflow-wrap: anywhere;
+  }
+  html[data-perfil-documento="tese-unifesp"] .paginas .papel {
+    width: 210mm;
+    height: 297mm;
+    margin: 0;
+    box-shadow: none;
+    break-inside: avoid;
+    break-after: page;
+  }
+  html[data-perfil-documento="tese-unifesp"] .paginas .papel:last-child { break-after: auto; }
+}

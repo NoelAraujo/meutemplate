@@ -25,6 +25,20 @@ export interface DepsDasFolhas {
 }
 
 export function criarFolhas(deps: DepsDasFolhas) {
+/**
+ * O cabeçalho corrente da UNIFESP: "Nome da seção | página", no alto à direita,
+ * nas folhas de CONTINUAÇÃO (norma 2.6 — "se quiser poderá colocar o título de
+ * cada seção primária no cabeçalho antes do número da página"). A folha que abre
+ * a seção não leva: ela já traz o próprio título.
+ */
+function cabecalhoCorrenteHTML(p: Pick<PaginaFinal, "cabecalhoCorrente" | "numeroCorrente">) {
+  if (!p.cabecalhoCorrente || !p.numeroCorrente) return "";
+  return `<div class="cabecalho-corrente" aria-hidden="true">`
+    + `<span class="secao">${esc(p.cabecalhoCorrente)}</span>`
+    + `<span class="separador">|</span>`
+    + `<span class="pagina">${esc(p.numeroCorrente)}</span></div>`;
+}
+
 function folioHTML(p: Pick<PaginaFinal, "folio" | "folioSimples">) {
   return `<div class="folio" aria-hidden="true"><div class="regua"></div>`
     + `<div class="numero"><span class="revista">${esc(p.folio)}</span>`
@@ -49,6 +63,17 @@ function desenharFolhas(paginas: PaginaFinal[]) {
     sec.dataset.paridade = p.paridade;
     sec.dataset.pagina = String(p.numero);
     sec.dataset.estiloDocumento = document.documentElement.dataset.perfilDocumento || 'artbook';
+    // Folha que o paginador marcou como sem fólio (capa, rosto, ficha, folhas
+    // pré-textuais, prancha escura): o CSS dos perfis já sabe esconder o número
+    // com `[data-estilo-pagina="empty"]`, e sem o atributo a regra nunca casava
+    // — o número saía vazio por acaso, não por decisão. `semFolio` é decisão.
+    // O `semFolio` mora nos dois lugares: a folha comum o carrega direto, e a
+    // pré-textual o traz dentro de `paginaEspecial`.
+    if (p.semFolio || p.paginaEspecial?.semFolio) sec.dataset.estiloPagina = 'empty';
+    // Pré-textual QUE EXIBE fólio: a numeração é romana (`numerarFolios` já a
+    // converte para `paginaEspecial`) e a UNIFESP a imprime CENTRADA NO PÉ,
+    // a 1,5 cm da borda inferior. O perfil usa este gancho para posicioná-la.
+    else if (p.paginaEspecial) sec.dataset.estiloPagina = 'pretextual';
 
     if (p.paginaEmBrancoUnip) {
       sec.classList.add('papel-em-branco-unip');
@@ -82,7 +107,9 @@ function desenharFolhas(paginas: PaginaFinal[]) {
       continue;
     }
 
-    sec.innerHTML = folioHTML(p)
+    // Numa folha com cabeçalho corrente o número vive nele — o fólio do canto
+    // sairia repetido.
+    sec.innerHTML = (cabecalhoCorrenteHTML(p) || folioHTML(p))
       + `<div class="mancha">${p.capitulo || ''}<div class="grade">`
       + `<div class="coluna coluna-nota"></div><div class="coluna coluna-texto"></div>`
       + '</div></div>';

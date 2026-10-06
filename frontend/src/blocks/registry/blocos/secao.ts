@@ -53,3 +53,4 @@ function criarSubnivel(tipo: string, label: string): DefinicaoBloco {
 
 export const subsecao = criarSubnivel(TIPO_BLOCO.SUBSECAO, 'Subseção');
 export const subsubsecao = criarSubnivel(TIPO_BLOCO.SUBSUBSECAO, 'Subsubseção');
+export const subsubsubsecao = criarSubnivel(TIPO_BLOCO.SUBSUBSUBSECAO, 'Subsubsubseção');

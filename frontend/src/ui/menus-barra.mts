@@ -108,22 +108,24 @@ window.addEventListener('resize', () => {
 
 // As opções visíveis reutilizam a ativação e a janela de projetos existentes.
 // Sincronizar também o bloqueio mantém os menus fiéis ao modo colaborativo.
+//
+// A escolha do template não mora mais aqui: o menu Documento tem um item só
+// ("Template…") que abre o modal, e o nome do template em uso aparece como
+// valor ao lado dele. Quem troca é o `seletor-templates.mts`.
 const seletor = document.getElementById('estilo-documento') as HTMLSelectElement;
 const projeto = document.getElementById('projeto-chip') as HTMLButtonElement;
-function sincronizarAcoes(): void {
-  for (const opcao of document.querySelectorAll<HTMLButtonElement>('[data-perfil]')) {
-    opcao.disabled = seletor.disabled;
-    const ativo = document.documentElement.dataset.perfilDocumento || seletor.value;
-    opcao.setAttribute('aria-checked', String(opcao.dataset.perfil === ativo));
-  }
-  (document.getElementById('abrir-projetos') as HTMLButtonElement).disabled = projeto.disabled;
+const templateGatilho = document.getElementById('abrir-templates') as HTMLButtonElement | null;
+const templateValor = document.getElementById('valor-template');
+
+/** O nome do template em uso, ao lado do item "Template…" do menu. */
+export function atualizarRotuloTemplate(nome: string): void {
+  if (templateValor) templateValor.textContent = nome;
+  if (templateGatilho) templateGatilho.title = `Template atual: ${nome}. Clique para trocar.`;
 }
-for (const opcao of document.querySelectorAll<HTMLButtonElement>('[data-perfil]')) {
-  opcao.addEventListener('click', () => {
-    if (seletor.disabled) return;
-    seletor.value = opcao.dataset.perfil!;
-    seletor.dispatchEvent(new Event('change', { bubbles: true }));
-  });
+
+function sincronizarAcoes(): void {
+  if (templateGatilho) templateGatilho.disabled = seletor.disabled;
+  (document.getElementById('abrir-projetos') as HTMLButtonElement).disabled = projeto.disabled;
 }
 document.getElementById('abrir-projetos')!.addEventListener('click', () => projeto.click());
 seletor.addEventListener('change', sincronizarAcoes);

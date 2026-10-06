@@ -12,7 +12,7 @@
 //   \footnote{n}  ->  \footnote{}     mesmo destino: vale para quem vem do LaTeX
 //   $x=3$         ->  $x=3$           equação no meio da linha (MathLive)
 //   $$x=3$$       ->  \[x=3\]         equação em linha própria, centralizada
-//   \cite{a}      ->  (SILVA, 2020)   citação autor-data (ABNT NBR 10520)
+//   \cite{a}      ->  (Silva, 2020)   citação autor-data (ABNT NBR 10520:2023)
 //   \citeonline{a}->  Silva (2020)    citação como parte da frase
 //   \ref{fig:x}   ->  Figura 2        referência cruzada dinâmica
 //   \eqref{eq:x}  ->  (3)             referência a equação
@@ -29,6 +29,7 @@
 
 import { htmlMatematica } from './matematica.ts';
 import { RE_CITACAO, textoDaCitacaoMultipla } from './bibliografia.ts';
+import { textoDaCitacaoNumerica } from './bibliografia-vancouver.mts';
 import type { Referencia } from './bibliografia.ts';
 import { COLUNA, TIPO_BLOCO } from './constants.ts';
 import { esc } from './esc.ts';
@@ -119,6 +120,10 @@ export interface ContextoRender {
     origem?: { id?: string; campo?: string } | null;
     literal?: boolean;
     citacoes?: ReadonlyMap<string, Referencia> | null;
+    /** Só no estilo Vancouver: chave da obra -> número da chamada. */
+    numerosCitacao?: ReadonlyMap<string, number> | null;
+    /** Qual sistema de chamada o perfil usa (ver `perfis/estilo-citacao.mts`). */
+    estiloCitacao?: 'autor-data' | 'numerico' | null;
     rotulos?: ReadonlyMap<string, Rotulo> | null;
 }
 
@@ -273,13 +278,23 @@ function htmlDoPedaco(p: Pedaco, ctx: ContextoRender | null): string {
     const origem = ctx?.origem || null;
     // Citação e referência levam a FONTE num data-*: o vaivém DOM -> marcação
     // (`editar.js`) devolve o comando LaTeX, e não o texto que a tela mostrou.
-    // Sem isso, digitar uma letra depois congelaria "(SILVA, 2020)" no lugar de
+    // Sem isso, digitar uma letra depois congelaria "(Silva, 2020)" no lugar de
     // `\cite{silva2020}` — e a referência deixaria de acompanhar a numeração.
     if (p.cit) {
         const chaves = p.cit.chaves.join(',');
+        // Estilo Vancouver: a chamada é o NÚMERO, não o autor. O `data-cite`
+        // continua guardando a chave, então editar depois da folha devolve
+        // `\cite{chave}` e a numeração acompanha.
+        // Quem decide é o ESTILO do perfil, e não o mapa estar preenchido: o
+        // mapa de números existe nos dois (sai da ordem de citação), mas no
+        // autor-data quem manda na chamada é o sobrenome.
+        const numeros = ctx?.numerosCitacao;
+        const texto = ctx?.estiloCitacao === 'numerico' && numeros?.size
+            ? textoDaCitacaoNumerica(p.cit.chaves, numeros)
+            : textoDaCitacaoMultipla(p.cit.chaves, p.cit.online, ctx?.citacoes);
         return `<span class="cit" data-cite="${esc(chaves)}"`
             + `${p.cit.online ? ' data-citeonline="1"' : ''}>`
-            + `${esc(textoDaCitacaoMultipla(p.cit.chaves, p.cit.online, ctx?.citacoes))}</span>`;
+            + `${esc(texto)}</span>`;
     }
     if (p.ref != null) {
         return `<span class="ref" data-ref="${esc(p.ref)}"`

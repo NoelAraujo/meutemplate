@@ -85,5 +85,9 @@ export interface PaginaFinal {
   paginaEmBrancoUnip?: boolean;
   folio?: string;
   folioSimples?: string;
+  /** Cabeçalho corrente da UNIFESP: o nome da seção, nas folhas de continuação. */
+  cabecalhoCorrente?: string;
+  /** O número que vai NO cabeçalho corrente — o fólio do canto fica vazio. */
+  numeroCorrente?: string;
   [chave: string]: unknown;
 }

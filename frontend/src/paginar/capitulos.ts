@@ -11,13 +11,17 @@
 import { COLUNA, TIPO_BLOCO } from '../constants.ts';
 import { analisar, palavras } from '../inline.ts';
 import { entradaABNT } from '../bibliografia.ts';
+import { entradaVancouver } from '../bibliografia-vancouver.mts';
 import { gerarPaginasPosTextuaisIta, paginaFolhaRegistroIta } from '../perfis/pretextuais-ita.mts';
 import { gerarPaginasPosTextuaisUnip } from '../perfis/pretextuais-unip.mts';
+import { gerarPaginasPosTextuaisUnifesp } from '../perfis/pretextuais-tese-unifesp.mts';
+import { paginaFolhaRegistroTeseIta } from '../perfis/pretextuais-tese-ita.mts';
 import { fatiaDePalavras } from './fatias.ts';
 
 function blocoTemConteudo(b: any): boolean {
   if (!b || !b.dados) return false;
-  if (b.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA || b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP) return false;
+  if (b.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA || b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP
+    || b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIFESP) return false;
   return Object.entries(b.dados).some(([k, v]) => {
     if (k === '_posTextual') return false;
     if (v == null || v === '' || (Array.isArray(v) && !v.length)) return false;
@@ -29,6 +33,16 @@ function blocoTemConteudo(b: any): boolean {
   });
 }
 
+/** O texto puro de um campo (título de seção, título do índice). */
+function texto(valor: unknown): string {
+  return String(valor ?? '').replace(/\s+/gu, ' ').trim();
+}
+
+/** Escapa o texto que vai virar HTML (título de seção na divisória). */
+function escapar(valor: string): string {
+  return valor.replace(/[&<>"]/gu, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
+}
+
 export function documentoTemConteudo(doc: any): boolean {
   return (doc.blocks || []).some(blocoTemConteudo);
 }
@@ -37,31 +51,75 @@ export function documentoTemConteudo(doc: any): boolean {
  * Blocos -> capítulos, cada um com os dois maços de fatias (coluna de notas e
  * coluna de texto). A página de Referências entra como um capítulo a mais.
  */
-export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas, citacoes, rotulos, composicao }: any): any[] {
+export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas, citacoes, numerosCitacao, estiloCitacao = 'autor-data', rotulos, composicao }: any): any[] {
   const capitulos: any[] = [];
   const tccUnip = doc.estilo?.id === 'tcc-unip';
+  const unifesp = doc.estilo?.id === 'tese-unifesp';
+  const teseIta = doc.estilo?.id === 'tese-ita';
+  // Os dois perfis usam o MESMO mecanismo de elementos pós-textuais com blocos
+  // dentro (`_posTextual`); muda o rótulo (letra na UNIP, número na UNIFESP) e o
+  // nome do grupo, que fica gravado no projeto.
+  const posTextual = tccUnip || unifesp;
+  const sufixoPosTextual = tccUnip ? 'unip' : 'unifesp';
+  // Página divisória (norma UNIFESP 2.4.3, exemplo 2): uma folha antes de cada
+  // seção primária, com o título na parte inferior alinhado à direita. É opção
+  // do Template 1, ligada no bloco pré-textual da UNIFESP.
+  const blocoPretextualUnifesp = doc.blocks.find(
+    (bloco: any) => bloco.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIFESP,
+  );
+  const divisorias = doc.estilo?.id === 'tese-unifesp'
+    && blocoPretextualUnifesp?.dados?.temDivisorias === true;
   const fatiasPretextuaisUnip: any[] = [];
   const blocosPosTextuais = new Map<string, any[]>();
   let atual: any = { cabecalho: null, nota: [], texto: [] };
   for (const b of doc.blocks) {
-    if (tccUnip && b.dados?._posTextual) {
+    if (posTextual && b.dados?._posTextual) {
       const destino = b.dados._posTextual;
       if (!destino.marcador) {
-        const grupo = destino.grupo || (destino.campo === 'conteudoApendice' ? '__apendice-unip' : '__anexo-unip');
+        const grupo = destino.grupo
+          || (destino.campo === 'conteudoApendice' ? `__apendice-${sufixoPosTextual}` : `__anexo-${sufixoPosTextual}`);
         const lista = blocosPosTextuais.get(grupo) || [];
         lista.push(b);
         blocosPosTextuais.set(grupo, lista);
       }
       continue;
     }
+    // O ÍNDICE é o último elemento pós-textual e sai em folha própria, como as
+    // Referências: vira um capítulo com o título dele. As páginas de cada termo
+    // entram depois, no `preencherIndice`, quando a numeração já existe.
+    if (b.tipo === TIPO_BLOCO.INDICE) {
+      if (atual.cabecalho || atual.nota.length || atual.texto.length) capitulos.push(atual);
+      capitulos.push({
+        cabecalho: {
+          id: b.id,
+          tituloSecao: texto(b.dados?.titulo) || 'Índice',
+          html: `<header class="capitulo capitulo-pos-textual" data-id="${b.id}" data-nome="${texto(b.dados?.titulo) || 'Índice'}">`
+            + `<span class="tit">${texto(b.dados?.titulo) || 'Índice'}</span></header>`,
+        },
+        nota: [],
+        texto: registry[b.tipo].fatias(b, ctx),
+      });
+      atual = { cabecalho: null, nota: [], texto: [] };
+      continue;
+    }
     if (b.tipo === TIPO_BLOCO.CAPITULO) {
       if (atual.cabecalho || atual.nota.length || atual.texto.length) capitulos.push(atual);
       // O cabeçalho já vira HTML pronto: a página de Referências usa o mesmo
       // caminho, com um título que não é bloco.
+      const numero = escapar(String(ctx.numeros?.get(b.id) || ''));
+      const titulo = escapar(String(b.dados?.titulo || ''));
       atual = {
-        cabecalho: { html: registry.capitulo.fatias(b, ctx)[0].html, id: b.id },
+        // `tituloSecao` é o texto PURO do título: o cabeçalho corrente da UNIFESP
+        // imprime o nome da seção nas folhas de continuação.
+        cabecalho: { html: registry.capitulo.fatias(b, ctx)[0].html, id: b.id, tituloSecao: titulo },
         nota: [],
         texto: [],
+        // O título NÃO se repete na página seguinte (a norma diz que não é
+        // preciso), e a folha é contada sem número.
+        divisoria: divisorias
+          ? `<div class="unifesp-divisoria"><span class="unifesp-divisoria-titulo">`
+            + `${numero ? `${numero} ` : ''}${titulo}</span></div>`
+          : null,
       };
       continue;
     }
@@ -86,17 +144,31 @@ export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas
 
   // --- página de Referências (como o \referencias{referencias} do .cls) -----
   const tgIta = doc.estilo?.id === 'tg-ita';
-  const mostrarReferencias = refsCitadas.length || ((tgIta || tccUnip) && documentoTemConteudo(doc));
+  // Perfis acadêmicos montam a página de Referências mesmo sem citação no
+  // corpo: o modelo institucional sempre traz a lista. `tese-ita` e
+  // `tese-unifesp` entram aqui pelo mesmo motivo de `tg-ita` e `tcc-unip`.
+  const academico = ['tg-ita', 'tcc-unip', 'tese-ita', 'tese-unifesp'].includes(doc.estilo?.id);
+  const mostrarReferencias = refsCitadas.length || (academico && documentoTemConteudo(doc));
   if (mostrarReferencias) {
-    const ctxRef = { origem: null, literal: false, citacoes, rotulos };
-    const fatias = refsCitadas.map((r: any) => {
-      const { pedacos } = analisar(entradaABNT(r), contadorNotas, { prox: 0 });
+    const ctxRef = { origem: null, literal: false, citacoes, numerosCitacao, estiloCitacao, rotulos };
+    const fatias = refsCitadas.map((r: any, indice: number) => {
+      // Vancouver: a entrada é numerada na ordem de citação (norma 5.3) e segue
+      // o formato NLM, não o ABNT. O número sai de `numerosCitacao` para bater
+      // exatamente com a chamada no texto.
+      const numero = numerosCitacao?.get(String(r.chave || '').trim()) ?? indice + 1;
+      const textoEntrada = estiloCitacao === 'numerico'
+        ? `${numero}. ${entradaVancouver(r)}`
+        : entradaABNT(r);
+      const { pedacos } = analisar(textoEntrada, contadorNotas, { prox: 0 });
       const itens = palavras(pedacos);
       return fatiaDePalavras({
         base: {
           tipo: TIPO_BLOCO.PARAGRAFO, id: r.id, nome: 'Referência',
           atributos: ` data-id="${r.id}" data-nome="Referência" data-campo="detalhes"`,
-          classe: 'par', campoNota: 'detalhes', ctx: ctxRef,
+          // `referencia` é o gancho do perfil: a lista tem entrelinha própria
+          // (simples) e, no perfil UNIFESP, recuo pendurado. Sem a classe o
+          // perfil não teria como distinguir a entrada de um parágrafo comum.
+          classe: 'par referencia', campoNota: 'detalhes', ctx: ctxRef,
         },
         itens, de: 0, ate: itens.length, continua: false,
       });
@@ -104,6 +176,7 @@ export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas
     capitulos.push({
       cabecalho: {
         id: '__referencias',
+        tituloSecao: 'Referências',
         html: '<header class="capitulo capitulo-referencias">'
           + '<span class="tit">Referências</span></header>',
       },
@@ -133,7 +206,7 @@ export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas
             atributos: ` data-id="${escHtml(pagina.blocoId)}" data-nome="${escHtml(pagina.titulo)}" data-campo="${pagina.campo}" contenteditable="true" spellcheck="false"`,
             classe: 'par',
             campoNota: pagina.campo,
-            ctx: { origem: null, literal: !!doc.literal, citacoes, rotulos },
+            ctx: { origem: null, literal: !!doc.literal, citacoes, numerosCitacao, estiloCitacao, rotulos },
           },
           itens,
           de: 0,
@@ -186,6 +259,30 @@ export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas
       });
     }
   }
+  if (teseIta) {
+    // A Folha de Registro do Documento fecha o `tese.tex` (o `\itaFRD` é a
+    // última linha antes do `\end{document}`): fora da numeração e do sumário.
+    const blocoPretextual = doc.blocks.find((bloco: any) => bloco.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA);
+    const registro = paginaFolhaRegistroTeseIta({
+      id: blocoPretextual?.id || '', dados: blocoPretextual?.dados || {},
+    });
+    if (registro) {
+      const idBloco = registro.blocoId || '';
+      capitulos.push({
+        cabecalho: null,
+        nota: [],
+        texto: [{
+          id: registro.id,
+          tipo: TIPO_BLOCO.PRETEXTUAIS_ITA,
+          nome: registro.titulo,
+          html: `<div data-id="${idBloco}" data-nome="${registro.titulo}"></div>`,
+          notas: [],
+          fatiar: null,
+          paginaEspecial: { ...registro.paginaEspecial, blocoId: idBloco },
+        }],
+      });
+    }
+  }
   if (tccUnip) {
     const blocoPretextual = doc.blocks.find((bloco: any) => bloco.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP);
     const escHtml = (valor: any): string => String(valor ?? '').replace(/[&<>"]/gu, (caractere) => ({
@@ -207,7 +304,7 @@ export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas
             tipo: TIPO_BLOCO.PARAGRAFO, id: pagina.id, nome: pagina.titulo,
             atributos: ` data-id="${escHtml(pagina.blocoId)}" data-nome="${escHtml(pagina.titulo)}" data-campo="${pagina.campo}" ${posAttrs} contenteditable="true" spellcheck="false"`,
             classe: 'par', campoNota: pagina.campo,
-            ctx: { origem: null, literal: !!doc.literal, citacoes, rotulos },
+            ctx: { origem: null, literal: !!doc.literal, citacoes, numerosCitacao, estiloCitacao, rotulos },
           },
           itens: palavras(pedacos), de: 0, ate: palavras(pedacos).length, continua: false,
         })];
@@ -225,6 +322,52 @@ export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas
       capitulos.push({
         capituloId: pagina.id,
         cabecalho: { id: pagina.id, html: `<header class="capitulo capitulo-pos-textual unip-titulo-sem-numero" data-id="${escHtml(pagina.id)}" data-nome="${escHtml(pagina.titulo)}" ${posAttrs}><span class="tit">${titulo}</span></header>` },
+        texto, nota: [],
+      });
+    }
+  }
+  if (unifesp) {
+    const blocoPretextual = doc.blocks.find((bloco: any) => bloco.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIFESP);
+    const escHtml = (valor: any): string => String(valor ?? '').replace(/[&<>"]/gu, (caractere) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;',
+    }[caractere] as string));
+    for (const pagina of gerarPaginasPosTextuaisUnifesp({
+      id: blocoPretextual?.id || '', dados: blocoPretextual?.dados || {}, blocos: doc.blocks,
+    })) {
+      // "Apêndice 1" / "Anexo 1" — o rótulo já vem montado pelo gerador.
+      const rotulo = pagina.titulo.split(' – ')[0];
+      const tipoElemento = pagina.tipoElemento;
+      const tituloAtributos = pagina.tituloDireto
+        ? `data-id="${escHtml(pagina.blocoId)}" data-pretextual-direct="true"`
+        : `data-id="${escHtml(pagina.blocoId)}"`;
+      const titulo = `${escHtml(rotulo)} – <span ${tituloAtributos} data-campo="${pagina.tituloCampo}" data-placeholder="Título do ${tipoElemento}" contenteditable="true" spellcheck="false">${escHtml(pagina.textoTitulo)}</span>`;
+      const posAttrs = `data-pos-textual-bloco="${escHtml(blocoPretextual?.id || '')}" data-pos-textual-campo="${pagina.campo}" data-pos-textual-grupo="${escHtml(pagina.grupo)}" data-pos-textual-letra="${escHtml(pagina.numero)}" data-pos-textual-tipo="${tipoElemento}"`;
+      let texto: any[] = [];
+      if (pagina.texto.trim()) {
+        const { pedacos } = analisar(pagina.texto, contadorNotas, { prox: 0 });
+        texto = [fatiaDePalavras({
+          base: {
+            tipo: TIPO_BLOCO.PARAGRAFO, id: pagina.id, nome: pagina.titulo,
+            atributos: ` data-id="${escHtml(pagina.blocoId)}" data-nome="${escHtml(pagina.titulo)}" data-campo="${pagina.campo}" ${posAttrs} contenteditable="true" spellcheck="false"`,
+            classe: 'par', campoNota: pagina.campo,
+            ctx: { origem: null, literal: !!doc.literal, citacoes, numerosCitacao, estiloCitacao, rotulos },
+          },
+          itens: palavras(pedacos), de: 0, ate: palavras(pedacos).length, continua: false,
+        })];
+      } else {
+        texto = [{
+          id: pagina.id, tipo: TIPO_BLOCO.PARAGRAFO, nome: pagina.titulo,
+          html: `<p class="par" data-id="${escHtml(pagina.blocoId)}" data-nome="${escHtml(pagina.titulo)}" data-campo="${pagina.campo}" ${posAttrs} data-placeholder="Escreva o conteúdo deste elemento." contenteditable="true" spellcheck="false"></p>`,
+          notas: [], fatiar: null,
+        }];
+      }
+      for (const blocoPosTextual of blocosPosTextuais.get(pagina.grupo) || []) {
+        const definicao = registry[blocoPosTextual.tipo];
+        if (definicao) texto.push(...definicao.fatias(blocoPosTextual, ctx));
+      }
+      capitulos.push({
+        capituloId: pagina.id,
+        cabecalho: { id: pagina.id, tituloSecao: rotulo, html: `<header class="capitulo capitulo-pos-textual unifesp-titulo-sem-numero" data-id="${escHtml(pagina.id)}" data-nome="${escHtml(pagina.titulo)}" ${posAttrs}><span class="tit">${titulo}</span></header>` },
         texto, nota: [],
       });
     }

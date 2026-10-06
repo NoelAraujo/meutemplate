@@ -331,3 +331,68 @@ test('Folha de Registro: valor já digitado não é sobrescrito pelo paginador',
   atualizarPaginasReferenciadas([{ numero: 1 }, { numero: 2 }, { numero: 3, paginaEspecial: pagina.paginaEspecial }]);
   assert.match(pagina.paginaEspecial.html, /data-campo="paginasRegistro"[^>]*>99</u);
 });
+
+test('errata é opcional, nasce desligada e fica DEPOIS do sumário', () => {
+  // Ordem da Tabela 3.1 do modelo do ITA: a errata é o último elemento
+  // pré-textual, depois do Sumário — diferente da ABNT e da UNIP, que a põem
+  // logo após a folha de rosto.
+  const semErrata = gerarPaginasPretextuaisIta({ blocks: [] });
+  assert.equal(semErrata.some((p) => p.id === 'errata'), false);
+
+  const comErrata = gerarPaginasPretextuaisIta({
+    blocks: [], dados: { temErrata: true, errata: 'Folha 32, linha 3 — leia-se "publicar-se"' },
+  });
+  const ids = comErrata.map((p) => p.id);
+  assert.equal(ids[ids.length - 1], 'errata');
+  assert.equal(ids[ids.indexOf('sumario') + 1], 'errata');
+  const pagina = comErrata.find((p) => p.id === 'errata');
+  assert.match(pagina.html, /Errata/);
+  assert.match(pagina.html, /Folha 32, linha 3/);
+  assert.match(pagina.html, /data-campo="errata\.0\.codigo"/);
+});
+
+// NBR 6027:2012 §5.2 — "recomenda-se alinhá-los pela margem do indicativo mais
+// extenso". O modelo do TG cumpre a recomendação: medidos no `4.Modelo_TG.pdf`
+// (`x` em mm a partir da borda da folha), os títulos dos níveis 2 e 3 começam
+// AMBOS em 46,95, com o indicativo recuando por nível (30,01 → 34,25).
+const { margensDosIndicativos, larguraDoIndicativo } = await import('./pretextuais-ita.mts');
+
+const MANCHA_MM = 30;
+const RECUO = { secao: 0, subsecao: 4.2, subsubsecao: 8.4 };
+
+test('a margem do sumário reproduz a do modelo quando os indicativos são os dele', () => {
+  const itens = [
+    { tipo: 'capitulo', numero: '1' }, { tipo: 'secao', numero: '1.1' },
+    { tipo: 'subsecao', numero: '1.1.1' }, { tipo: 'capitulo', numero: '5' },
+    { tipo: 'secao', numero: '5.4' }, { tipo: 'subsecao', numero: '5.4.8' },
+  ];
+  const { larguras } = margensDosIndicativos(itens);
+  const xTitulo = (nivel) => MANCHA_MM + RECUO[nivel] + larguras[nivel];
+  assert.ok(Math.abs(xTitulo('secao') - 46.95) <= 0.1, `seção em ${xTitulo('secao')}`);
+  assert.ok(Math.abs(xTitulo('subsecao') - 46.95) <= 0.1, `subseção em ${xTitulo('subsecao')}`);
+});
+
+test('a margem alinha os títulos de todos os níveis e nunca deixa o indicativo invadir', () => {
+  for (const numeros of [
+    ['1', '1.1', '1.1.1', '1.1.1.1'],
+    ['10', '10.11', '10.11.12', '10.11.12.13'],
+    ['1', '1.1'],
+    ['1', '1.1', '1.1.1', '1.1.1.1', '10.11.12.13'],
+  ]) {
+    const itens = numeros.map((numero) => ({
+      tipo: { 1: 'capitulo', 2: 'secao', 3: 'subsecao', 4: 'subsubsecao' }[numero.split('.').length],
+      numero,
+    }));
+    const { larguras } = margensDosIndicativos(itens);
+    const posicoes = Object.keys(RECUO).map((nivel) => MANCHA_MM + RECUO[nivel] + larguras[nivel]);
+    assert.equal(new Set(posicoes.map((x) => x.toFixed(2))).size, 1,
+      `os títulos não alinharam em ${numeros.join(' ')}: ${posicoes.join(' ')}`);
+    const xTitulo = posicoes[0];
+    for (const item of itens) {
+      if (item.tipo === 'capitulo') continue;
+      const fimDoIndicativo = MANCHA_MM + RECUO[item.tipo] + larguraDoIndicativo(item.numero);
+      assert.ok(fimDoIndicativo <= xTitulo,
+        `${item.numero} termina em ${fimDoIndicativo} e o título começa em ${xTitulo}`);
+    }
+  }
+});

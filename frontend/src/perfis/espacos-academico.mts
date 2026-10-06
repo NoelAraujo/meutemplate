@@ -30,11 +30,15 @@ interface EspacosBlocoAcademico {
   depois: number;
 }
 
-type TipoBlocoAcademico = 'secao' | 'subsecao' | 'subsubsecao';
+type TipoBlocoAcademico = 'secao' | 'subsecao' | 'subsubsecao' | 'subsubsubsecao';
 
 export const ESPACOS_ACADEMICO: Record<TipoBlocoAcademico, EspacosBlocoAcademico> = {
   // `antes`: o texto -> título. `depois`: o título -> texto.
   secao: { antes: 24.2, depois: 24.8 },
   subsecao: { antes: 24.2, depois: 24.8 },
   subsubsecao: { antes: 24.2, depois: 24.8 },
+  // MEDIDO no `Template_2` da UNIFESP (p.24): o vão depois do título quinário é
+  // 15,22 mm, e o do quaternário 15,23 mm — o MESMO. O vão antes varia com a
+  // última linha do parágrafo (13,4 a 14,6 mm), como nos outros níveis.
+  subsubsubsecao: { antes: 24.2, depois: 24.8 },
 };

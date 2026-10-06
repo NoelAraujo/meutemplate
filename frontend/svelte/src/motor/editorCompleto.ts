@@ -6,6 +6,8 @@ import '../../../css/mobile-editor.css';
 import academicoUrl from '../../../css/academico.css?url';
 import itaUrl from '../../../css/tg-ita.css?url';
 import unipUrl from '../../../css/tcc-unip.css?url';
+import teseItaUrl from '../../../css/tese-ita.css?url';
+import teseUnifespUrl from '../../../css/tese-unifesp.css?url';
 
 // O HTML e os módulos são os mesmos do editor principal. Svelte controla a
 // montagem; o runtime existente controla seus nós e o documento. Nunca montar
@@ -64,6 +66,8 @@ export function iniciarEditorCompleto(): Promise<void> {
       carregarCssPerfil('css/academico.css', academicoUrl),
       carregarCssPerfil('css/tg-ita.css', itaUrl),
       carregarCssPerfil('css/tcc-unip.css', unipUrl),
+      carregarCssPerfil('css/tese-ita.css', teseItaUrl),
+      carregarCssPerfil('css/tese-unifesp.css', teseUnifespUrl),
       carregarCssMathlive(),
     ]);
     await import('../../../src/bancada.js');

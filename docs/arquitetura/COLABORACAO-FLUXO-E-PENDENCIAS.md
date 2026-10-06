@@ -163,13 +163,14 @@ transporte.
 | `MEUTEMPLATE_SIGNALING_WS_URL` | env do web | a URL do sinalizador |
 | `MEUTEMPLATE_ICE_SERVERS` | env do web | JSON de STUN/TURN |
 
-> **Renomeação feita** (projeto `meutemplate`, serviços `meutemplate` e
-> `meutemplate-sinalizador`). **Os domínios NÃO mudaram**: o rename não recria o
-> `*.up.railway.app`, então o web e o sinalizador continuam em
-> `chimera-templates-production.up.railway.app` e
-> `chimera-sinalizador-production.up.railway.app`. Se um dia quiserem o domínio
-> com o nome novo, é preciso **gerar** outro domínio no serviço e atualizar a URL
-> de sinalização — não acontece sozinho.
+> **Domínios trocados em 2026-10-06.** Os antigos `chimera-*-production.up.railway.app`
+> foram apagados e regerados: o web atende em `meutemplate-production.up.railway.app`
+> e o sinalizador em `meutemplate-sinalizador-production.up.railway.app`, com
+> `MEUTEMPLATE_SIGNALING_WS_URL` apontando para o novo. Renomear serviço **não**
+> recria o domínio gerado (é **um** `*.up.railway.app` por serviço): para trocar,
+> ou renomeie com `railway domain update <antigo> --domain <novo>`, ou apague e
+> gere outro. Nos dois casos a URL pública muda, e a do sinalizador exige atualizar
+> a variável do web e esperar o redeploy.
 
 **Regras que não podem ser quebradas:**
 
@@ -178,9 +179,8 @@ transporte.
    sala e as credenciais ICE. `entrarNaSala` **lança** nesse caso.
 2. **`iceServers` explícito.** O default do `simple-peer` aponta para
    `stun.l.google.com` e Twilio; passamos a lista de fora.
-3. **Deploy é `railway up -s <nome do serviço web>`** (o repo está linkado ao
-   sinalizador, não ao web): `chimera-templates` hoje, `meutemplate` depois do
-   rename no painel.
+3. **Deploy é `railway up -s meutemplate`** (o repo está linkado ao sinalizador,
+   não ao web — sem o `-s`, o upload vai para o serviço errado).
 
 ---
 

@@ -104,6 +104,28 @@ function regrasDoPerfil(perfil: string): string {
       'Inclua a fonte de figuras e dados de tabelas que não sejam de produção própria e cite obras da lista fornecida.',
     ].join('\n');
   }
+  if (perfil === 'tese-ita') {
+    return [
+      'Tese ITA (pós-graduação): folha de rosto, verso com a ficha catalográfica, resumo, listas e sumário vivem no bloco pretextuais-ita; a pós NÃO tem capa.',
+      'Tese ITA (pós-graduação): figura primeiro; identificação e título abaixo, em caixa alta e travessão: “FIGURA 4.1 – Título”.',
+      'Tese ITA (pós-graduação): identificação e título da tabela acima da grade, no mesmo formato.',
+      'A numeração reinicia a cada capítulo (Figura 4.1, Tabela 4.1), como no TG ITA.',
+      'O editor gera numeração, identificação e travessão; não os digite no campo da legenda.',
+      'Inclua citação da fonte em legendas de figuras e dados de tabelas que não sejam de produção própria.',
+    ].join('\n');
+  }
+  if (perfil === 'tese-unifesp') {
+    return [
+      'Tese UNIFESP: capa, folha de rosto, ficha, folha de identificação, aprovação e resumo estruturado vivem no bloco pretextuais-unifesp.',
+      'Tese UNIFESP: o resumo é ESTRUTURADO em Objetivo, Métodos, Resultados e Conclusão (norma 4.1.12), e a declaração de uso de IA é obrigatória.',
+      'Tese UNIFESP: a seção primária (nível 1) começa em página nova, em caixa alta, e a numeração é progressiva (1, 1.1, 1.1.1).',
+      'Tese UNIFESP: a figura leva a FONTE logo abaixo da ilustração e a identificação depois dela, “Figura 1. Título”, em 10 pt.',
+      'Tese UNIFESP: a tabela leva a identificação ACIMA da grade, “Tabela 1. Título”, e a fonte e as notas abaixo, em 10 pt.',
+      'A numeração de figuras e tabelas é contínua no documento (Figura 1, Figura 2...), sem reiniciar por seção.',
+      'O editor controla layout, paginação, identificação e numeração; não os digite no conteúdo das legendas.',
+      'As referências seguem o estilo Vancouver (ICMJE), numeradas na ordem de citação; cite obras da lista fornecida.',
+    ].join('\n');
+  }
   if (perfil === 'artbook') {
     return [
       'Artbook: escreva conteúdo para um livro em duas colunas; o editor controla colunas, páginas e apresentação.',

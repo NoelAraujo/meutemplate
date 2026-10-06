@@ -203,6 +203,29 @@ export function montarPaginas({ capitulos, M, registry, avisos, composicao = 'du
     if (perfil === 'tcc-unip' && cap.cabecalho && paginas.length % 2 === 1) {
       paginas.push({ itens: [], rodape: [], notas: [], usado: 0, semFolio: true, paginaEmBrancoUnip: true });
     }
+    // A folha divisória vem ANTES do conteúdo da seção primária e ocupa a folha
+    // inteira. `semFolio` a deixa CONTADA e não numerada, que é o que a norma
+    // UNIFESP 2.4.3 pede ("estas também são contadas, porém não são numeradas").
+    if (cap.divisoria) {
+      paginas.push({
+        capitulo: null,
+        divisoria: true,
+        semFolio: true,
+        nota: { itens: [], rodape: [] },
+        // A fatia vai embrulhada em `{ f }`, como todas as outras: quem lê a
+        // página (o `atualizarPaginasReferenciadas`, o DOM) espera esse campo.
+        texto: { itens: [{
+          f: {
+            id: `divisoria-${cap.cabecalho?.id || paginas.length}`,
+            tipo: TIPO_BLOCO.PARAGRAFO,
+            nome: 'Página divisória',
+            html: cap.divisoria,
+            notas: [], fatiar: null,
+          },
+          gap: 0,
+        }], rodape: [] },
+      });
+    }
     // altura do cabeçalho de capítulo (se houver)
     let alturaCabecalho = 0;
     let htmlCabecalho: string | null = null;
@@ -267,7 +290,22 @@ export function montarPaginas({ capitulos, M, registry, avisos, composicao = 'du
       // dela — é o mesmo motivo pelo qual o `.cls` não cria página vazia.
       if (!tp.itens.length && !nota.itens.length && !nota.rodape?.length && !cabecalho) continue;
       iNota += 1;
-      paginas.push({ capitulo: cabecalho, capituloId: cabecalho ? cap.cabecalho.id : undefined, nota, texto: tp });
+      // Norma UNIFESP 2.6: "a página de início de cada seção é contada, porém
+      // NÃO é numerada" — e, com divisórias, "estas também são contadas, porém
+      // não são numeradas". O `semFolio` só esconde o número; a contagem segue.
+      const abreSecao = !!cabecalho && primeira;
+      // Cabeçalho CORRENTE da UNIFESP (norma 2.6, "se quiser"): as folhas de
+      // continuação imprimem o nome da seção e a página no alto, à direita. A
+      // folha de abertura não o leva — ela já traz o próprio título.
+      const corrente = perfil === 'tese-unifesp' && !abreSecao && cap.cabecalho?.tituloSecao
+        ? cap.cabecalho.tituloSecao : undefined;
+      paginas.push({
+        capitulo: cabecalho,
+        capituloId: cabecalho ? cap.cabecalho.id : undefined,
+        semFolio: perfil === 'tese-unifesp' && abreSecao ? true : undefined,
+        cabecalhoCorrente: corrente,
+        nota, texto: tp,
+      });
       primeira = false;
     }
     while (iNota < colunas.nota.length) {
@@ -307,10 +345,19 @@ export function numerarFolios(paginas: any[], perfil = ''): void {
     for (const [valorSimbolo, simbolo] of pares) while (n >= valorSimbolo) { resultado += simbolo; n -= valorSimbolo; }
     return resultado;
   };
+  // Contador de FÓLIO, separado do número da página. A capa é a "parte externa"
+  // do trabalho: ela existe, é a página 1 para a navegação, mas NÃO entra na
+  // contagem da numeração. A NBR 14724:2024 §5.3 e o modelo do ITA ("todas as
+  // folhas, a partir da folha de rosto, inclusive, devem ser contadas") e a
+  // norma da UNIFESP 2.6 ("a folha de rosto e o seu verso são contadas... a
+  // indicação de número deverá figurar a partir da folha iii") dizem o mesmo:
+  // contar começa no ROSTO. Quem não conta se marca com `contaFolha: false`.
+  let folioContado = 0;
   paginas.forEach((p, idx) => {
     const n = idx + 1;
     p.numero = n;
     p.paridade = n % 2 === 0 ? 'par' : 'impar';
+    if (!(p.paginaEspecial && p.paginaEspecial.contaFolha === false)) folioContado += 1;
     if (perfil === 'tcc-unip') {
       if (p.paginaEspecial) {
         p.folio = ''; p.folioSimples = '';
@@ -329,18 +376,25 @@ export function numerarFolios(paginas: any[], perfil = ''): void {
     }
     if (p.paginaEspecial) {
       if (p.paginaEspecial.semFolio) { p.folio = ''; p.folioSimples = ''; return; }
-      p.folio = romano(n);
+      p.folio = romano(folioContado);
       p.folioSimples = p.folio;
       return;
     }
     // A página pode já ter sido marcada como sem fólio (prancha escura, que usa
     // \thispagestyle{empty}): aí ela não leva régua nem número.
     if (p.semFolio) { p.folio = ''; p.folioSimples = ''; return; }
-    p.folioSimples = `${n}`;
-    if (n % 2 === 0) p.folio = `${n - 1}–${n}`;
-    else if (n === total) p.folio = `${n}`;
+    // A folha de continuação da UNIFESP leva o número no CABEÇALHO CORRENTE, e
+    // não no canto: guarda o número e não deixa o fólio aparecer duas vezes.
+    if (p.cabecalhoCorrente) {
+      p.numeroCorrente = `${folioContado}`;
+      p.folio = ''; p.folioSimples = '';
+      return;
+    }
+    p.folioSimples = `${folioContado}`;
+    if (folioContado % 2 === 0) p.folio = `${folioContado - 1}–${folioContado}`;
+    else if (folioContado === total) p.folio = `${folioContado}`;
     // Ímpar com a página seguinte sem fólio: o par sai nela (modo revista).
-    else if (paginas[idx + 1]?.semFolio) p.folio = `${n}–${n + 1}`;
+    else if (paginas[idx + 1]?.semFolio) p.folio = `${folioContado}–${folioContado + 1}`;
     else p.folio = '';
   });
   registrarDiagnostico('paginador', 'numeracao-folios', {

@@ -248,8 +248,14 @@ test('tabela comprida PARTE entre páginas: cabeçalho repetido, legenda e texto
       assert.match(item.f.html, /<thead><tr>/, 'a parte da tabela saiu sem o cabeçalho');
       // A marca da continuação é o que diz que a tabela é UMA só, partida — e
       // só a primeira parte carrega a linha de cabeçalho com os botões.
-      assert.equal(/class="tabela tabela-continuacao"/.test(item.f.html), !primeiraParte,
+      const classes = (item.f.html.match(/class="(tabela[^"]*)"/) || [])[1] || '';
+      const naUltimaParte = item.f.html.includes(`data-tabela-linha="120"`);
+      assert.equal(classes.split(' ').includes('tabela-continuacao'), !primeiraParte,
         'só as continuações é que levam a classe `tabela-continuacao`');
+      // E só a parte com a ÚLTIMA linha leva `tabela-ultima`: é o gancho do
+      // traço de fechamento (IBGE 1993 §8.3 d) e da fonte (§8.3 e).
+      assert.equal(classes.split(' ').includes('tabela-ultima'), naUltimaParte,
+        `a classe tabela-ultima tem de acompanhar a última linha: ${classes}`);
       primeiraParte = false;
       for (const i of doItem) if (!indices.includes(i)) indices.push(i);
     }

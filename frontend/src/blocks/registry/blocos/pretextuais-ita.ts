@@ -1,13 +1,20 @@
 import { COLUNA, TIPO_BLOCO } from '../../../constants.ts';
 import { gerarPaginasPretextuaisIta } from '../../../perfis/pretextuais-ita.mts';
+import { gerarPaginasPretextuaisTeseIta } from '../../../perfis/pretextuais-tese-ita.mts';
 import { documentoTemConteudo } from '../../../paginar/capitulos.ts';
 import { esc } from '../comum.ts';
 import type { DefinicaoBloco } from '../comum.ts';
 import { defaultsDoTipo } from '../../catalogo.mts';
 
-const gerar = gerarPaginasPretextuaisIta as unknown as (opcoes: {
+type Gerador = (opcoes: {
   id?: unknown; blocks?: unknown; dados?: unknown; numeros?: unknown; temReferencias?: unknown;
 }) => Array<{ paginaEspecial: Record<string, unknown> }>;
+
+const gerar = gerarPaginasPretextuaisIta as unknown as Gerador;
+const gerarTese = gerarPaginasPretextuaisTeseIta as unknown as Gerador;
+
+/** Os dois perfis do ITA que têm páginas pré-textuais. */
+export const PERFIS_COM_PRETEXTUAIS_ITA = ['tg-ita', 'tese-ita'] as const;
 
 export const pretextuaisIta: DefinicaoBloco = {
   categoria: 'abertura',
@@ -20,13 +27,18 @@ export const pretextuaisIta: DefinicaoBloco = {
   foraDoFluxo: true,
   espacos: { antes: 0, depois: 0 },
   fatias: (b, ctx) => {
-    if (ctx.documento?.estilo?.id !== 'tg-ita') return [];
-    return gerar({
+    const perfil = ctx.documento?.estilo?.id;
+    if (perfil !== 'tg-ita' && perfil !== 'tese-ita') return [];
+    // O MESMO bloco serve a graduação e a pós: os campos são os mesmos e quem
+    // edita é a folha, não o inspetor. O que muda é o jogo de folhas — ver o
+    // cabeçalho de `perfis/pretextuais-tese-ita.mts`.
+    const gerarAgora = perfil === 'tese-ita' ? gerarTese : gerar;
+    return gerarAgora({
       id: b.id,
       blocks: ctx.documento?.blocks || [],
       dados: b.dados,
       numeros: ctx.numeros,
-      temReferencias: !!ctx.refsCitadas?.length || (ctx.documento?.estilo?.id === 'tg-ita' && documentoTemConteudo(ctx.documento)),
+      temReferencias: !!ctx.refsCitadas?.length || documentoTemConteudo(ctx.documento),
     }).map(({ paginaEspecial }) => ({
       tipo: TIPO_BLOCO.PRETEXTUAIS_ITA,
       id: b.id,
@@ -38,5 +50,5 @@ export const pretextuaisIta: DefinicaoBloco = {
     }));
   },
   toTeX: () => '', // exportação LaTeX acadêmica está fora do escopo atual
-  resumo: () => 'Capa, folhas iniciais, resumos, listas e sumário',
+  resumo: () => 'Folha de rosto, resumos, listas e sumário',
 };

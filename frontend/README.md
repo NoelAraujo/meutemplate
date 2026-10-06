@@ -55,4 +55,20 @@ seu motor WebAssembly e suas fontes. O resultado SVG é convertido em PNG com
 fontes incorporadas e salvo pelo fluxo normal de imagens, para acompanhar o
 projeto e suas exportações. Não precisa de instalação de LaTeX no servidor.
 
+#### Acentos e cores
+
+O TeX do TikZJax compila com a codificação OT1 do `cmr10`, que **não** tem
+glifos compostos para vogais acentuadas minúsculas — `\'{a}` sai como um acento
+solto depois da letra (`C´ırculo`). Por isso `preprocess.mts` converte agudo,
+grave, circunflexo e tilde em macros de composição manual (`\aA{a}`, `\aT{a}`…),
+que o motor respeita; a cedilha usa `\cC{c}`. Trema (`ü`, `ë`) não tem métrica
+no `cmr10` e não é suportado. Também são trocados por ASCII os caracteres que o
+motor não aceita em UTF-8: `ª`, `º`, aspas curvas, travessão e reticências.
+
+Quem não escreve `fill=` na figura recebe o amarelo do tema (`--mustard`,
+clareado para `#F8EBCF`) como preenchimento padrão; `fill=`, `draw=` e `text=`
+explícitos continuam valendo. Nós de texto ficam sem preenchimento — para
+colorir um nó, peça `fill=cpreench` (ou `fill=cpreench!60`, `!40`… para
+variações).
+
 Verificação: `node --test frontend/src/tikz/tikz.test.mjs frontend/src/blocks/prancha.test.mjs`.

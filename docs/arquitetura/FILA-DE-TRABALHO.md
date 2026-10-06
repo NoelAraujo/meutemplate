@@ -207,6 +207,256 @@ sozinho. O desenho de contas está em `PLANO-GERENCIAMENTO-USUARIOS.md` (privado
 
 ---
 
+### T8 · Pré-textuais das teses ITA e UNIFESP, e o estilo Vancouver da UNIFESP — feito
+
+**Onde:** `frontend/src/perfis/pretextuais-{ita,unip}.mts` são o modelo a copiar;
+o registro do bloco está em `src/blocks/registry/blocos/pretextuais-*.ts` e em
+`src/blocks/catalogo.mts`; o paginador monta as folhas em
+`src/paginar/capitulos.ts` (`fatiasPretextuaisUnip`, e o ramo `tgIta` no fim).
+
+**Feito:** as DUAS teses geram folhas pré-textuais.
+
+- `tese-ita`: folha de rosto com natureza e banca, verso com CIP + referência +
+  cessão, dedicatória, agradecimentos, epígrafe, resumo, abstract, listas,
+  sumário e errata — na ordem da `ita.cls`. O bloco `pretextuais-ita` serve
+  graduação e pós, e o gerador é escolhido pelo perfil.
+- `tese-unifesp`: bloco **próprio** (`pretextuais-unifesp`), porque a lista de
+  folhas divergem da UNIP. Capa, folha de rosto, ficha no verso, folha de
+  identificação, aprovação, declaração de uso de IA, resumo e abstract
+  ESTRUTURADOS, sumário, listas e errata — na ordem da norma 4.1, com a
+  numeração romana começando em "iii" na folha de identificação.
+- **Vancouver da UNIFESP — feito.** `frontend/src/bibliografia-vancouver.mts`
+  (autoria com até 6 nomes e "et al.", artigo/livro/tese/capítulo, `(1)`,
+  `(1,4)`, `(1-3,7)`, abreviação de páginas do NLM e `doi:`) e
+  `frontend/src/perfis/estilo-citacao.mts`, que escolhe o sistema **pelo
+  perfil** (`tese-unifesp` → numérico, o resto → autor-data). A numeração sai da
+  ORDEM DE CITAÇÃO, não da ordem dos blocos no arquivo. Cuidado: o `meio()` do
+  registry precisa repassar `estiloCitacao`, senão a lista sai numérica e a
+  chamada no texto continua autor-data — foi o primeiro bug.
+- **A capa na contagem da numeração** (item 146 do checklist): o modelo do TG
+  ITA imprime "iv" na 4.ª folha, logo lá a capa CONTA; o manual da UNIP e o
+  modelo da UNIFESP contam a partir da folha de rosto, logo a capa NÃO conta.
+  `contaFolha` marca folha a folha, e cada perfil tem a sua convenção — não
+  unifique as duas.
+
+Provados por `testes/mockup-tcc/conferir-pretextuais-gerados.py` (roda o gerador
+e compara a tinta com `Tese_ITA_Pos/tese.pdf`, com o `4.Modelo_TG.pdf` do TG,
+com o `.docx` da UNIFESP e com a lista de referências Vancouver) e por
+`pretextuais-tese-ita.test.mjs` / `pretextuais-tese-unifesp.test.mjs` /
+`citacao-vancouver.paginar.test.mjs`.
+
+**O que falta:** a bibliografia consultada, a exportação LaTeX do estilo numérico (o
+`toTeX` devolve vazio nos perfis acadêmicos) e um botão na interface para trocar
+o sistema de citação. Os apêndices/anexos em arábicos da UNIFESP, a folha de
+registro da Tese ITA e a errata **já saíram** (itens 80/81, 134 e 54 do
+checklist).
+
+**O sumário (item 147 do checklist) — feito, e com uma armadilha.** A coluna de
+títulos não pode ser um `flex-basis` fixo por nível: o modelo do TG alinha os
+títulos dos níveis 2 a 4 numa coluna só (46,95 mm), e a UNIFESP desenha colunas
+escalonadas (35,05 / 42,05 / 52,03). São desenhos DIFERENTES, e os dois estão
+certos para a sua instituição:
+
+- `tg-ita`: a margem sai do indicativo mais largo do documento
+  (`margensDosIndicativos`, em `pretextuais-ita.mts`), com o modelo como piso;
+- `tese-unifesp`: `flex-basis` por nível no `.num`, com o nível 4 sem caixa;
+- `tcc-unip`: linear, sem coluna nenhuma.
+
+A armadilha: o CSS da UNIFESP mira `.indicativo`, classe que o **mockup** emite e
+o **gerador** não emitia — a regra valia no `conferir-perfis.py` e não valia no
+editor. Ao mexer nesse CSS, rode os DOIS: `conferir-perfis.py` (mockup) e
+`conferir-pretextuais-gerados.py` (gerador). E cuidado com
+`li.nivel-1 { margin-top }`: o mockup usa `nivel-1` também nas entradas
+pré-textuais, e o vão de 2,11 mm entrava em nove linhas (17 mm de deslocamento).
+
+Quem mede as colunas é `medir-sumario.py` (`--conferir` cobra a regra de cada
+perfil); a âncora do `conferir-pretextuais-gerados.py` é **por span**, porque a
+âncora por linha devolve o x do INDICATIVO e não o do título.
+
+**O índice (item 82 do checklist) — feito, e é o último elemento que faltava.**
+A NBR 6034:2004 é a norma mais pobre das treze em regra de FORMATO: não fixa
+pontilhado (verificado) nem a posição do número de página, e nenhum dos quatro
+modelos oficiais traz um índice. O que ela fixa está implementado, com a seção:
+
+- `blocks/indice.mts` (puro): ordena sem acento e sem caixa, descarta o cabeçalho
+  repetido, monta as **faixas** de páginas consecutivas (`12-15`, §6.12 a)) e
+  separa as remissivas `ver` / `ver também` (§3.7).
+- O bloco `indice` é pós-textual e o paginador o abre como capítulo: é o ÚLTIMO
+  elemento (NBR 14724:2024, Esquema 1).
+- `paginar/indice.ts` (`preencherIndice`) roda no FIM do `paginar()`, depois de
+  `numerarFolios`: as páginas de cada termo só existem depois de numerar. É o
+  mesmo caminho do sumário, e o `item.f.html` é mutável de propósito.
+- **Subcabeçalho** (§6.7): o traço no começo da linha (`- Combate`, `-- Químico`)
+  dá o nível, com recuo progressivo. Um subcabeçalho só aponta para a folha que
+  traz o **assunto E o aspecto** — procurar o subcabeçalho sozinho acharia a
+  palavra em qualquer contexto.
+- **Continuação** (§6.8): a folha que continua o índice repete o título e diz
+  "(continuação)".
+
+Três armadilhas cobraram preço aqui, e as três eram SILENCIOSAS:
+
+1. **A folha de continuação não tem `capituloId`.** O paginador só marca o
+   `capituloId` na folha de **abertura** do capítulo. Identificar as folhas do
+   índice por ele dá UMA folha — e as folhas seguintes ainda imprimiriam os
+   próprios termos, fazendo o cabeçalho "achar a si mesmo". O certo é identificar
+   pelo `data-id` do bloco em cada fatia (o `attr()` já emite).
+2. **O gancho do subcabeçalho vem escapado.** O gancho é `pai>filho`, e o `esc()`
+   grava `&gt;` no atributo: quem procurar a chave crua no mapa não acha, e o
+   subcabeçalho sai sem página **sem erro nenhum**. Desescape antes de consultar.
+3. **O medidor falso contava lista como texto corrido.** O `test-dom.mts` estima
+   a altura pelo texto visível, então um `<ul>` de 25 entradas valia três linhas
+   e um índice de 80 termos "cabia" numa folha — o caso de continuação não tinha
+   como ser provado. `</li>` passou a encerrar LINHA. Depois disso a suíte
+   inteira foi rodada: as 6 falhas de base continuam as mesmas.
+
+Provado por `blocks/indice.test.mjs` (9 casos), por `paginar.indice.test.mjs`
+(7 — a faixa, o nível no DOM, a continuação) e por 5 regras comuns do
+`conferir-conformidade.py`, uma delas **geométrica**: o recuo progressivo é uma
+RELAÇÃO entre linhas, e medir a borda do `<li>` não serve — ele é um flex
+container, e o `padding-left` empurra o conteúdo.
+
+**A legenda da figura acompanha a ilustração (item 93) — feito.** O gerador
+envolve imagem e legenda numa `figura-moldura` que leva o MESMO teto de largura
+da imagem (`figuraLargura`), e o `academico.css` centra a moldura na mancha com o
+texto à esquerda. Antes a legenda era uma caixa de 165 mm e atravessava a mancha,
+mesmo com a figura em 60% — contra a NBR 14724:2024 §5.8 ("acompanham as margens
+da ilustração"), medida nos dois modelos oficiais.
+
+**A numeração do corpo da UNIFESP (itens 39 e 43) — feito.** O cabeçalho corrente
+sai nas folhas de continuação ("Nome da seção | número", no alto à direita, na
+medida dos dois templates) e a folha de abertura/divisória continua contada e sem
+número, pela norma. Detalhe de implementação: o capítulo carrega o TEXTO PURO do
+título (`tituloSecao`) — o `cabecalho.html` é HTML pronto e não serve para o
+cabeçalho corrente. E o número vai para `numeroCorrente` com `folio`/`folioSimples`
+VAZIOS: sem isso o número sairia duas vezes (canto e cabeçalho). O que resta é
+decisão do dono: o modelo imprime o número no pé da folha de ABERTURA.
+
+**A numeração do corpo da UNIFESP (itens 39 e 43) — registro anterior.** A norma
+2.6 manda numerar o TEXTO no alto à direita a 1,5 cm e diz que a folha que ABRE
+cada seção é contada e não numerada — e que a divisória também. O paginador marca
+essas folhas com `semFolio` (contadas, sem número visível). O que FALTA é o
+cabeçalho corrente: os dois templates oficiais põem "Seção | página" no alto das
+folhas de continuação e o número no PÉ da folha de abertura. A norma permite o
+cabeçalho ("se quiser"), então decidir antes se o número migra para ele — as duas
+mudanças andam juntas (§3.3, item 4, do checklist).
+
+**Limpeza do CSS e dois itens fechados (rodada 19).** O `unip-float` era buraco
+(o mockup medido marca a FIGURA da UNIP como flutuante do LaTeX) e passou a ser
+emitido; `.unip-legenda-multilinha` e `.unifesp-capa-instituicao` foram REMOVIDAS
+por não terem fonte (o guia da UNIP não trata de legenda multi-linha; a norma
+4.1.1 e as duas capas oficiais começam pelo nome do autor) nem uso em mockup. As
+notas de rodapé do TG (itens 128-131) ganharam o bloco de decisão no `tg-ita.css`
+— o modelo não trata do assunto e o perfil segue a ABNT por escolha. A lombada
+(item 9) saiu de "falta fonte" para decisão do dono: a norma da UNIFESP §4.1.2 a
+define, mas é peça separada da capa dura.
+
+A auditoria agora fecha em ZERO CSS morto: o que sobra é ou estado que o
+documento de prova não alcança, ou redundância DECLARADA na lista `REDUNDANTES`
+do `auditar-css.mjs` (a regra vale por `:is(...)` e o mockup medido usa a classe).
+
+**O 5.º nível de seção (item 150) — feito.** A NBR 6024 admite cinco níveis e o
+tipo `subsubsubsecao` entrou no catálogo, no registry, na paleta, na normalização
+da IA, na tabela de vãos, no contador da numeração e no sumário dos quatro
+perfis. O vão NÃO foi escolhido: medido no `Template_2` da UNIFESP (p.24), o
+título quinário tem o MESMO vão do quaternário (15,22 contra 15,23 mm depois).
+
+Armadilha: o teste `serializar cobre todos os tipos do registry` do
+`projeto.test.mjs` exige um bloco de CADA tipo no documento de prova — ao
+acrescentar um tipo ao catálogo, acrescente-o TAMBÉM no `docCompleto` (e a
+contagem de blocos e o vetor de colunas, que são fixos). É de propósito: sem ele
+um tipo novo entraria sem nunca passar por serializar/abrir.
+
+**A Folha de Registro da Tese ITA (item 134) — feito.** O formulário é o
+`\itaFRD` do `ita.cls` (l.1216), o MESMO de doze campos do TG, e o `tese.tex` o
+chama na última linha. O `.tese-ita.css` já trazia o desenho medido do cls
+(`.resumo` de 118 mm = o `\parbox[t][12cm]`; `.rotulo-campo` de 7,9696 pt = os
+rótulos `\scriptsize`), então o trabalho foi o gerador + a ligação no paginador.
+Armadilha: a classe `.resumo` vai no `<tr class="valor">`, não no rótulo — é a
+CAIXA que o `\parbox` dimensiona.
+
+**Apêndice e anexo da UNIFESP (itens 80 e 81) — feito.** A norma numera em
+arábico (`Apêndice 1 – Título`), e não com as letras da ABNT. O perfil usa o
+MESMO mecanismo da UNIP — `_posTextual`, que já permite vários elementos com
+blocos dentro — com os mesmos nomes de campo (`temApendice`, `tituloApendice`,
+`conteudoApendice`, …), então o que muda é o rótulo e o esquema de numeração:
+`gerarPaginasPosTextuaisUnifesp` monta "Apêndice N" e o grupo é
+`__apendice-unifesp` / `__anexo-unifesp`. O esquema de IA aceita número no campo
+`letra`. Armadilha: o grupo fica GRAVADO no projeto (`d._posTextual.grupo`) e é o
+que liga um bloco ao seu apêndice — mudar o nome do grupo quebra os projetos
+salvos, então o sufixo é por perfil (`-unip` / `-unifesp`).
+
+**A nota geral e os sinais do IBGE (itens 100 e 140) — feito em parte.** O bloco
+da tabela ganhou o campo `nota` (a nota geral do §4.8.2), que sai DEPOIS da
+fonte, e `blocks/tabela-ibge.mts` traz os seis sinais do §4.8.1 a)–f) com a seção
+de cada um e as conferências (`sinaisUsados`, `celulasVazias`,
+`sinaisNaoExplicados`). O que FALTA é o aviso ao autor: o `diagnostico.mts` é um
+log técnico em `localStorage` sem tela que o consuma, então a conferência precisa
+do inspetor de tabela. Cuidado ao mexer: a tabela do `tg-ita` é uma coluna FLEX —
+todo elemento do rodapé precisa de `order` (1 identificação, 2 grade, 3 fonte,
+4 nota geral), senão ele sobe para cima da identificação.
+
+**A fonte da tabela (item 140) — feito.** Nos quatro perfis acadêmicos a tabela
+sai com a **identificação acima e a fonte abaixo**, cada uma com as classes que o
+CSS do perfil já estilizava. O Artbook é a exceção de propósito: ali a legenda
+pertence à tabela inteira e sai uma vez, no fim — o teste da tabela comprida
+prende isso. O que falta do item 140 é o campo de **nota geral** (hoje um único
+`credito` carrega fonte e notas), que também é o que o item 100 pede para
+explicar os sinais convencionais do IBGE.
+
+**A tabela continuada (item 99) — feito.** `indicacaoDaParte()` decide o texto
+de cada parte (`(continua)` / `(continuação)` / `(conclusão)`, IBGE 1993 §8.3 b)
+e o bloco emite `tabela-ultima`, que o CSS usa para zerar o traço de fechamento
+nas partes que não são a última (§8.3 d). A tabela da UNIFESP passou a emitir as
+três classes que o CSS do perfil já estilizava e o gerador não emitia
+(`unifesp-identificacao-tabela`, `unifesp-tabela`, `unifesp-fonte`).
+
+Há uma ferramenta para essa família: `node testes/mockup-tcc/auditar-css.mjs`
+renderiza um documento com TODOS os tipos de bloco em cada perfil e lista as
+classes que o CSS do perfil estiliza e o HTML gerado não tem. Foi ela que achou
+as sete da UNIP (`.unip-lista-*`, `.unip-pontilhado`) e as cinco da tese ITA.
+Há um conferidor da própria lista: `python3 testes/mockup-tcc/conferir-citacoes.py`
+checa que toda seção CITADA num item existe no `REGRAS-ABNT-2026.md` (citação
+pendurada) e separa os itens "para leitura" — aqueles cuja seção citada não fala
+nenhuma palavra do elemento. Ele é um TRIAGEM, não um juiz: casa por substring e
+por isso deixa passar troca fina (foi assim que o item 35 ficou dizendo
+"permitida pela 14724" para uma epígrafe em seção, que a norma não prevê). Achado
+um suspeito, LEIA a cláusula.
+
+A lista é de candidatas: classes de estado só aparecem em certas condições —
+e a auditoria LIGA as opções do bloco pré-textual (`temDivisorias`, `temErrata`,
+as listas) para não acusar de morto o que só está desligado. Se acrescentar uma
+classe de estado, ligue a opção dela no `opcoes` do `auditar-css.mjs`.
+O que sobrou depois das rodadas 7 a 9 está no §3.2.1 do
+`CHECKLIST-ABNT-APRESENTACAO.md`, com o que cada classe é: a folha de registro da
+Tese ITA, as páginas divisórias da UNIFESP (há modelo oficial) e três redundantes
+que ficam porque os mockups medidos as usam.
+
+Armadilha desta família — **classe que existe no mockup e não existe no
+gerador**. Já aconteceu três vezes (`.indicativo` do sumário, a legenda da
+figura, as três da tabela da UNIFESP): a regra passa no `conferir-perfis.py`
+(que mede o MOCKUP) e não vale no editor. Antes de confiar num CSS de perfil,
+confira que o GERADOR emite a classe — `grep -rl <classe> frontend/src/`.
+
+Armadilha: **não desfaça a moldura**. Ela parece um `div` decorativo, mas é o que
+dá à legenda a caixa da ilustração. O `conferir-conformidade.py` mede as duas
+caixas no DOM (a amostra tem uma imagem de 60% e uma legenda longa de propósito)
+e falha se a legenda voltar a atravessar a mancha; `frontend/src/blocks/figura.test.mjs`
+prende a estrutura.
+
+**Como provar:** estender `conferir-perfis.py` (as âncoras das páginas
+pré-textuais já estão lá) e rodar `provar-perfis-editor.py`.
+
+**A armadilha:** as classes CSS das folhas pré-textuais **já existem e já foram
+medidas** contra os PDFs oficiais — `.ita-rosto*`, `.ita-cip`, `.ita-sumario`,
+`.ita-frd`, `.unifesp-capa*`, `.unifesp-identificacao`, `.unifesp-sumario`. O
+mockup `testes/mockup-tcc/tese-{ita,unifesp}/index.html` mostra a estrutura que o
+gerador tem de produzir. Escrever CSS novo em vez de usar essas classes joga
+fora a conferência; e há medida que depende do `padding-top` do `.capitulo` (o
+vão de 50 pt do `\vspace*`, que o paginador reserva) — mexer nele desalinha as
+duas páginas.
+
+---
+
 ## Fora de escopo de propósito — **não faça**
 
 | Item | Por quê não |
@@ -223,10 +473,12 @@ sozinho. O desenho de contas está em `PLANO-GERENCIAMENTO-USUARIOS.md` (privado
 1. **Marca registrada / nome distintivo.** `meutemplate` é descritivo, o que
    enfraquece justamente o mecanismo que impede um fork se passar por oficial
    (`RENOMEACAO-MEUTEMPLATE.md` §7).
-2. **Domínios no Railway.** Continuam `chimera-templates-production.up.railway.app`
-   e `chimera-sinalizador-production.up.railway.app` — renomear serviço **não**
-   recria o domínio gerado. Trocar exige **gerar** outro e atualizar
-   `MEUTEMPLATE_SIGNALING_WS_URL`, e muda a URL pública.
+2. **Domínios no Railway.** Resolvido em 2026-10-06: os antigos `chimera-*` foram
+   apagados e regerados como `meutemplate-production.up.railway.app` (web) e
+   `meutemplate-sinalizador-production.up.railway.app` (sinalizador), com
+   `MEUTEMPLATE_SIGNALING_WS_URL` atualizada. Segue sendo decisão do dono um
+   **domínio próprio** (ex.: `meutemplate.com.br`): exige DNS (CNAME + TXT) e
+   muda a URL pública outra vez.
 3. **Templates de terceiros no catálogo** (qualquer faculdade publica o seu?) —
    decide se `template.<id>` é capacidade de plano ou pacote instalável.
 4. **Se houver template pago: o que vem junto que não é copiável?** CSS não se

@@ -2,7 +2,7 @@
 // ============================================================================
 // CITAÇÃO E REFERÊNCIA, no padrão autor-data.
 //
-//   NBR 10520 -> como se cita no texto   (SILVA, 2020) | Silva (2020)
+//   NBR 10520:2023 -> como se cita no texto   (Silva, 2020) | Silva (2020)
 //   NBR 6023  -> como se lista no fim    AUTOR. **Título**. Local: Editora, ano.
 //
 // O que o `.cls` faz (com `abntex2cite` no estilo `abntex2-alf`) e que aqui é
@@ -84,17 +84,33 @@ export function autorNoTexto(campo: unknown): string {
 
 /**
  * Como o autor aparece na citação entre parênteses:
- *   um autor    -> SILVA
- *   dois        -> SILVA; SOUZA
- *   três ou mais-> SILVA et al.
+ *   um autor    -> Silva
+ *   dois        -> Silva; Souza
+ *   três ou mais-> Silva et al.
+ *
+ * `NBR 10520:2023`: a chamada é grafada "em letras maiúsculas e minúsculas",
+ * dentro e fora dos parênteses. A caixa alta do sobrenome era a regra da edição
+ * anterior e não vale mais. Quem continua em caixa alta é a SIGLA de
+ * instituição — `(IBGE, 2011)`, `(FEAM, 2018)`.
+ *
+ * Como o campo de autoria é digitado no formato documentado em `autores()`
+ * ("SILVA, João da; SOUZA, Maria"), a vírgula é o que separa pessoa de
+ * instituição: entrada COM vírgula é sobrenome de pessoa e é rebaixada para
+ * caixa de frase; entrada SEM vírgula é instituição, sigla ou título e fica
+ * como o usuário digitou. Sem essa distinção, "IBGE" viraria "Ibge".
+ *
+ * A lista de REFERÊNCIAS não é afetada: lá o sobrenome segue em caixa alta
+ * (`chaveDeOrdem` e `entradaABNTBibTeX`).
  */
 export function autorNaCitacao(campo: unknown): string {
     const lista = autores(campo);
     if (!lista.length) return '';
-    const caps = (s: string): string => s.toLocaleUpperCase('pt-BR');
-    if (lista.length === 1) return caps(lista[0].sobrenome);
-    if (lista.length === 2) return `${caps(lista[0].sobrenome)}; ${caps(lista[1].sobrenome)}`;
-    return `${caps(lista[0].sobrenome)} et al.`;
+    const nome = (a: Autor): string => (a.nome
+        ? capitalizar(a.sobrenome.toLocaleLowerCase('pt-BR'))
+        : a.sobrenome);
+    if (lista.length === 1) return nome(lista[0]);
+    if (lista.length === 2) return `${nome(lista[0])}; ${nome(lista[1])}`;
+    return `${nome(lista[0])} et al.`;
 }
 
 /** Chave de ordenação alfabética da lista (ABNT ordena pelo sobrenome). */

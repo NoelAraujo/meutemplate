@@ -88,6 +88,12 @@ export function meio(ctx: Record<string, unknown>, b: BlocoComum, campo: string)
     origem: { id: b.id, campo },
     literal: !!ctx.literal,
     citacoes: ctx.citacoes as ContextoRender['citacoes'],
+    // O estilo de chamada e o mapa de números vêm do perfil e atravessam o
+    // registro de blocos até o renderizador inline. Sem eles aqui, a citação
+    // saía em autor-data mesmo no perfil numérico — a lista de referências
+    // ficava numerada e o texto não.
+    numerosCitacao: ctx.numerosCitacao as ContextoRender['numerosCitacao'],
+    estiloCitacao: ctx.estiloCitacao as ContextoRender['estiloCitacao'],
     rotulos: ctx.rotulos as ContextoRender['rotulos'],
   };
 }

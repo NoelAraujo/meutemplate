@@ -237,7 +237,8 @@ function inserirBlocoEstrutural(tipo: string, indice: number) {
 function inserirBlocoNoPosTextual(tipo: string | undefined, indice: number, destino: DestinoPosTextual | null | undefined, defaults: Record<string, any>) {
   if (!tipo || !destino || !['conteudoApendice', 'conteudoAnexo'].includes(destino.campo)
       || tipo === TIPO_BLOCO.REFERENCIA
-      || tipo === TIPO_BLOCO.PRETEXTUAIS_ITA || tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP) return false;
+      || tipo === TIPO_BLOCO.PRETEXTUAIS_ITA || tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP
+      || tipo === TIPO_BLOCO.PRETEXTUAIS_UNIFESP) return false;
   const estrutura = st.blocoPorId(destino.id);
   if (!estrutura || estrutura.tipo !== TIPO_BLOCO.PRETEXTUAIS_UNIP) return false;
   let id;

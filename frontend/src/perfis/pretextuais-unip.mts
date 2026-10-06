@@ -117,16 +117,48 @@ function pagina(id: string, blocoId: string, html: string, classes = ''): Pagina
   };
 }
 
-function linhaLista(titulo: string, ref = ''): string {
+/** Uma entrada de lista/sumário da UNIP: indicativo (opcional) e texto. */
+interface EntradaListaUnip { numero?: string; texto: string; ref?: string }
+
+/**
+ * Uma linha de lista no desenho que o template oficial da UNIP compila:
+ * indicativo em coluna própria, texto, PONTILHADO e página à direita.
+ *
+ * As classes são as que o `tcc-unip.css` já estilizava (`.unip-lista-numero`
+ * com 5 em de coluna, `.unip-pontilhado` de pontilhado, `.unip-lista-pagina`) e
+ * que o gerador NÃO emitia — sem elas não havia pontilhado nenhum, que é o
+ * `\cftdotfill` do `configurações.tex` (l.51).
+ *
+ * Medido no `main.pdf` compilado do próprio template (com a Liberation Sans no
+ * lugar da Arial, que não existe nesta máquina — as larguras são as mesmas):
+ *   sumário  p.13 — indicativo em 30,00 mm, título em 36,32 mm, página em 185,31;
+ *   lista    p.7  — "Figura 1." em 36,33 mm, título em 57,41 mm, página em 185,32.
+ * A coluna do indicativo tem 5 em (21,1 mm) e as ENTRADAS da lista começam 1,5 em
+ * (6,35 mm) depois da mancha — o sumário começa na mancha, porque o
+ * `configurações.tex` zera `\cftsecindent` para todos os níveis e não mexe nos
+ * recuos de figura e tabela.
+ */
+function linhaLista(entrada: EntradaListaUnip, ref = ''): string {
   const alvo = ref ? ` data-ref-id="${esc(ref)}"` : '';
   const destino = ref ? ` data-ref-page="${esc(ref)}"` : '';
-  return `<li${alvo}><span>${esc(titulo)}</span><i aria-hidden="true"></i><b${destino}></b></li>`;
+  const numero = entrada.numero
+    ? `<span class="unip-lista-numero">${esc(entrada.numero)}</span>` : '';
+  return `<li${alvo}>${numero}<span class="unip-lista-texto">${esc(entrada.texto)}</span>`
+    + '<i class="unip-pontilhado" aria-hidden="true"></i>'
+    + `<b class="unip-lista-pagina"${destino}></b></li>`;
 }
 
-function paginasLista(id: string, titulo: string, linhas: Array<{ titulo: string; ref?: string }>): PaginaPretextualUnip[] {
+function paginasLista(
+  id: string,
+  titulo: string,
+  linhas: EntradaListaUnip[],
+  classesUl = 'unip-lista',
+): PaginaPretextualUnip[] {
   if (!linhas.length) return [];
-  const itens = linhas.map((linha) => linhaLista(linha.titulo, linha.ref)).join('');
-  return [pagina(id, '', `<h1>${esc(titulo)}</h1><ul class="unip-lista">${itens}</ul>`, 'unip-lista-pagina')];
+  const itens = linhas.map((linha) => linhaLista(linha, linha.ref)).join('');
+  return [pagina(id, '',
+    `<h1 class="unip-lista-titulo">${esc(titulo)}</h1><ul class="${classesUl}">${itens}</ul>`,
+    'unip-lista-pagina')];
 }
 
 function htmlCodigoLista(valor: unknown, campo: string): string {
@@ -143,7 +175,7 @@ function htmlCodigoLista(valor: unknown, campo: string): string {
 }
 
 function tabelaListaEditavel(id: string, campo: string, conteudo: unknown): string {
-  const nome = campo === 'siglas' ? 'sigla' : campo === 'abreviaturas' ? 'abreviatura' : 'símbolo';
+  const nome = campo === 'siglas' ? 'sigla' : campo === 'abreviaturas' ? 'abreviatura' : campo === 'errata' ? 'correção' : 'símbolo';
   const linhas = String(conteudo || '').split(/\r?\n/u).filter((linha) => linha.trim()).map((linha) => {
     const partes = linha.split(/\s*[—–]\s*|\s+-\s+/u);
     return [partes.shift() || '', partes.join(' — ') || ''];
@@ -300,6 +332,11 @@ export function gerarPaginasPretextuaisUnip({ id = '', blocks = [], dados = {}, 
       + `${temCoorientador ? `<br>${orientacao('coorientador')} ${coorientacaoAcao}` : `<br>${coorientacaoAcao}`}</div>`
       + `<div class="unip-rosto-local">${ed('cidade', 'Cidade')}<br>${ed('ano', 'Ano')}</div>`, 'unip-folha-rosto'),
     pagina('ficha-catalografica', id, fichaCatalografica(id, dados, blocks), 'unip-ficha'),
+    // Errata "logo após a folha de rosto" (guia UNIP 3.2.1.3). A ficha fica no
+    // VERSO da folha de rosto, então a errata vem depois dela.
+    ...(dados.temErrata ? [pagina('errata', id,
+      `<h1>ERRATA</h1><div class="unip-lista-editavel">${tabelaListaEditavel(id, 'errata', dados.errata)}</div>`,
+      'unip-errata')] : []),
     pagina('folha-de-aprovacao', id,
       `<div class="unip-aprovacao-autores">${autoresEditaveis(id, dados)}</div>`
       + `<h1>${ed('titulo', 'Título do trabalho')}<small>${ed('subtitulo', 'Subtítulo, se houver')}</small></h1>`
@@ -323,15 +360,22 @@ export function gerarPaginasPretextuaisUnip({ id = '', blocks = [], dados = {}, 
     `<h1>ABSTRACT</h1><div class="unip-texto-pretextual">${ed('abstract', 'Abstract em parágrafo único.', 'div')}</div>`
     + `<p class="unip-palavras-chave"><strong>Keywords:</strong> ${campoPalavrasChave(id, 'keywords', dados.keywords, 'Keyword 1; keyword 2; keyword 3.')}</p>`, 'unip-resumo'));
 
-  const figuras: Array<{ titulo: string; ref: string }> = [];
-  const tabelas: Array<{ titulo: string; ref: string }> = [];
+  const figuras: EntradaListaUnip[] = [];
+  const tabelas: EntradaListaUnip[] = [];
   for (const bloco of blocks) {
     const legenda = texto(bloco.dados?.legenda);
-    if (bloco.tipo === 'figura' && legenda) figuras.push({ titulo: `Figura ${String(numeros.get(bloco.id) || '').replace(/^Figura\s*/u, '')} – ${legenda}`, ref: bloco.id });
-    if (bloco.tipo === 'tabela' && legenda) tabelas.push({ titulo: `Tabela ${String(numeros.get(bloco.id) || '').replace(/^Tabela\s*/u, '')} – ${legenda}`, ref: bloco.id });
+    // O indicativo ("Figura 1.") vai para a COLUNA própria, e a legenda para o
+    // texto: é o que o template compila (p.7: "Figura 1." em 36,33 mm e o título
+    // em 57,41 mm) e o que o `.unip-lista-numero` estiliza com 5 em.
+    const semRotulo = (valor: unknown, rotulo: string): string => String(valor || '').replace(new RegExp(`^${rotulo}\\s*`, 'u'), '');
+    if (bloco.tipo === 'figura' && legenda) figuras.push({ numero: `Figura ${semRotulo(numeros.get(bloco.id), 'Figura')}.`, texto: legenda, ref: bloco.id });
+    if (bloco.tipo === 'tabela' && legenda) tabelas.push({ numero: `Tabela ${semRotulo(numeros.get(bloco.id), 'Tabela')}.`, texto: legenda, ref: bloco.id });
   }
-  if (dados.temListaFiguras) paginas.push(...paginasLista('lista-de-ilustracoes', 'LISTA DE ILUSTRAÇÕES', figuras));
-  if (dados.temListaTabelas) paginas.push(...paginasLista('lista-de-tabelas', 'LISTA DE TABELAS', tabelas));
+  // `unip-lista-recuada`: as entradas das listas começam 1,5 em depois da mancha
+  // (o `\@dottedtocline` do artigo), e as do sumário não — o `configurações.tex`
+  // zera só o `\cftsecindent`.
+  if (dados.temListaFiguras) paginas.push(...paginasLista('lista-de-ilustracoes', 'LISTA DE ILUSTRAÇÕES', figuras, 'unip-lista unip-lista-recuada'));
+  if (dados.temListaTabelas) paginas.push(...paginasLista('lista-de-tabelas', 'LISTA DE TABELAS', tabelas, 'unip-lista unip-lista-recuada'));
   for (const [chave, titulo] of [
     ['abreviaturas', 'LISTA DE ABREVIATURAS'],
     ['siglas', 'LISTA DE SIGLAS'],
@@ -342,22 +386,25 @@ export function gerarPaginasPretextuaisUnip({ id = '', blocks = [], dados = {}, 
       `<h1>${titulo}</h1><div class="unip-lista-editavel">${tabelaListaEditavel(id, chave, dados[chave])}</div>`, 'unip-lista-pagina unip-lista-textual'));
   }
 
-  const itens: Array<{ titulo: string; ref: string }> = blocks.filter((b) => !b.dados?._posTextual && ['capitulo', 'secao', 'subsecao', 'subsubsecao'].includes(b.tipo))
-    .map((b) => ({ titulo: `${numeros.get(b.id) || ''} ${texto(b.dados?.titulo)}`.trim(), ref: b.id }));
-  if (temReferencias) itens.push({ titulo: 'REFERÊNCIAS', ref: '__referencias' });
+  // O indicativo fica na COLUNA e o título no texto — como o template compila
+  // (p.13: "1" em 30,00 mm, "INTRODUÇÃO" em 36,32 mm). Sem indicativo (REFERÊNCIAS,
+  // apêndice) a coluna simplesmente não existe.
+  const itens: EntradaListaUnip[] = blocks.filter((b) => !b.dados?._posTextual && ['capitulo', 'secao', 'subsecao', 'subsubsecao', 'subsubsubsecao', 'indice'].includes(b.tipo))
+    .map((b) => ({ numero: String(numeros.get(b.id) || ''), texto: texto(b.dados?.titulo), ref: b.id }));
+  if (temReferencias) itens.push({ texto: 'REFERÊNCIAS', ref: '__referencias' });
   for (const pagina of gerarPaginasPosTextuaisUnip({ id, dados, blocos: blocks })) {
-    itens.push({ titulo: pagina.titulo, ref: pagina.id });
+    itens.push({ texto: pagina.titulo, ref: pagina.id });
     const filhos = blocks.filter((b) => {
       const pos = b.dados?._posTextual;
       return pos && !pos.marcador && (pos.grupo || (pos.campo === 'conteudoApendice' ? '__apendice-unip' : '__anexo-unip')) === pagina.grupo
-        && ['secao', 'subsecao', 'subsubsecao'].includes(b.tipo);
+        && ['secao', 'subsecao', 'subsubsecao', 'subsubsubsecao'].includes(b.tipo);
     });
     for (const filho of filhos) itens.push({
-      titulo: `${numeros.get(filho.id) || ''} ${texto(filho.dados?.titulo)}`.trim(), ref: filho.id,
+      numero: String(numeros.get(filho.id) || ''), texto: texto(filho.dados?.titulo), ref: filho.id,
     });
   }
-  const linhasSumario = itens.length ? itens : [{ titulo: 'Adicione seções ao trabalho para preencher o sumário.', ref: '' }];
-  paginas.push(...paginasLista('sumario', 'SUMÁRIO', linhasSumario));
+  const linhasSumario = itens.length ? itens : [{ texto: 'Adicione seções ao trabalho para preencher o sumário.', ref: '' }];
+  paginas.push(...paginasLista('sumario', 'SUMÁRIO', linhasSumario, 'unip-lista unip-lista-sumario'));
 
   return paginas;
 }

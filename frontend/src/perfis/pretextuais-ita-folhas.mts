@@ -137,11 +137,14 @@ export function htmlFolhasIniciaisIta({
   };
 
   return {
-    // A marca do ITA foi REMOVIDA da capa: era `ita-logo.png`, material de
-    // terceiros, e a instituição não licencia a redistribuição da marca. O
-    // lugar e o tamanho dela continuam medidos no CSS (`.marca-ita`, em
-    // `tg-ita.css`) para quem quiser pôr a sua própria marca ali.
+    // A capa leva a MARCA DA INSTITUIÇÃO, como o modelo oficial que o ITA
+    // publica (`4.Modelo_TG.pdf`) — o produto reproduz o modelo, e um modelo
+    // com marca sem a marca não é o mesmo modelo. O arquivo e a procedência
+    // estão em `frontend/imagens/instituicoes/` (ver o LEIA-ME.md de lá); a
+    // posição e o tamanho são os medidos no PDF, na regra `.marca-ita` de
+    // `tg-ita.css`.
     capa: `<header>Instituto Tecnológico de Aeronáutica</header>
+      <img class="marca-ita" src="imagens/instituicoes/ita-marca.png" alt="Marca do Instituto Tecnológico de Aeronáutica">
       <div class="autores autores-capa">${autoresCapaHTML}</div>
       <h1>${titulo()}</h1><p class="tipo-trabalho">Trabalho de Graduação</p>
       <p class="ano-capa">${ano()}</p><footer>${cursoCapa()}</footer>`,
@@ -234,4 +237,76 @@ export function htmlFolhaRegistroIta({ dados = {}, ed = () => '' }: EntradaFolha
       ${campo('12. GRAU DE SIGILO:', `<p class="sigilo">${ed('registroSigilo', texto(dados.registroSigilo) || '( X ) OSTENSIVO     ( ) RESERVADO     ( ) SECRETO', '( X ) OSTENSIVO   ( ) RESERVADO   ( ) SECRETO', { unica: true })}</p>`, 'registro-linha-12')}
     </tbody>
   </table>`;
+}
+
+/**
+ * A FOLHA DE REGISTRO DO DOCUMENTO da PÓS-GRADUAÇÃO.
+ *
+ * É o MESMO formulário do TG — doze campos, com a mesma numeração —, e a prova
+ * está no `ita.cls` (`\itaFRD`, l.1216): o `\itaFRD` é chamado na última linha
+ * do `tese.tex`, antes do `\end{document}`. O que muda é o desenho: o do TG vem
+ * do `2.Folha_de_registro_(TG).doc` (classes `.folha-registro*`), e o da pós vem
+ * do `tabularx` do próprio `.cls` — a que o `tese-ita.css` dá forma com
+ * `.ita-frd` (medida: `.resumo` de 118 mm é o `\parbox[t][12cm]` do cls; os
+ * rótulos numerados são `\scriptsize`, daí os 7,9696 pt de `.rotulo-campo`).
+ *
+ * A classificação (campo 1) é derivada do tipo do trabalho: o cls imprime `TC`
+ * para TG, `DM` para mestrado e `TD` para doutorado.
+ */
+export function htmlFolhaRegistroTeseIta({ dados = {}, ed = () => '' }: EntradaFolhaRegistroIta): string {
+  const esc = (valor: unknown): string => String(valor ?? '').replace(/[&<>"]/g, (c) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] ?? c
+  ));
+  const autores = (Array.isArray(dados.autores) ? dados.autores : [])
+    .map((a) => String(a ?? '').trim()).filter(Boolean);
+  const nomes = autores.length
+    ? autores.map((_, i) => ed(`autores.${i}`, autores[i], 'Nome completo do(a) autor(a)', { unica: true })).join('<br>')
+    : ed('autores.0', '', 'Nome completo do(a) autor(a)', { unica: true });
+  // Campo 1 do cls: TC (TG), DM (mestrado) e TD (doutorado).
+  const tipo = String(dados.tipoTrabalho ?? '').toLocaleLowerCase('pt-BR');
+  const classificacao = tipo.startsWith('tese') || tipo.includes('doutor') ? 'TD' : 'DM';
+  /** O rótulo numerado, que o cls imprime em `\scriptsize`. */
+  const rotulo = (texto: string): string => `<span class="rotulo-campo">${esc(texto)}</span>`;
+  /**
+   * Uma linha de campo: o rótulo em cima e o valor embaixo, como no cls. Cada um
+   * pode receber a sua classe — o `.resumo` da altura medida vai no VALOR (é a
+   * caixa que o `\parbox[t][12cm]` do cls dimensiona).
+   */
+  const campo = (texto: string, conteudo: string, classeRotulo = '', classeValor = ''): string => (
+    `<tr class="campo${classeRotulo ? ' ' + classeRotulo : ''}"><td colspan="4">${rotulo(texto)}</td></tr>`
+    + `<tr class="valor${classeValor ? ' ' + classeValor : ''}"><td colspan="4">${conteudo}</td></tr>`
+  );
+  return `<div class="ita-frd"><table aria-label="Folha de Registro do Documento">
+    <colgroup><col><col><col><col></colgroup>
+    <tbody>
+      <tr><td class="titulo" colspan="4">FOLHA DE REGISTRO DO DOCUMENTO</td></tr>
+      <tr class="cabecalho-campos">
+        <td>${rotulo('1. CLASSIFICAÇÃO/TIPO')}</td>
+        <td>${rotulo('2. DATA')}</td>
+        <td>${rotulo('3. DOCUMENTO Nº')}</td>
+        <td>${rotulo('4. Nº DE PÁGINAS')}</td>
+      </tr>
+      <tr class="valores">
+        <td class="classificacao">${classificacao}</td>
+        <td class="em-branco"><em>deixe em branco</em></td>
+        <td class="em-branco"><em>deixe em branco</em></td>
+        <td>${ed('paginasRegistro', texto(dados.paginasRegistro), 'Da folha de rosto à última', { unica: true })}</td>
+      </tr>
+      ${campo('5. TÍTULO E SUBTÍTULO:', `<p>${ed('titulo', texto(dados.titulo), 'Título da tese ou dissertação')}</p>`)}
+      ${campo('6. AUTOR(ES):', `<p>${nomes}</p>`)}
+      ${campo('7. INSTITUIÇÃO(ÕES)/ÓRGÃO(S) INTERNO(S)/DIVISÃO(ÕES):',
+    `<p>${ed('registroOrgaoInterno', texto(dados.registroOrgaoInterno), 'Instituto Tecnológico de Aeronáutica – ITA')}</p>`)}
+      ${campo('8. PALAVRAS-CHAVE SUGERIDAS PELO AUTOR(A):',
+    `<p>${ed('palavrasChave', texto(dados.palavrasChave), 'palavra-chave 1. palavra-chave 2.')}</p>`)}
+      ${campo('9. PALAVRAS-CHAVE RESULTANTES DE INDEXAÇÃO:',
+    `<p>${ed('registroPalavrasResult', texto(dados.registroPalavrasResult), 'Preenchido pela Biblioteca')}</p>`)}
+      ${campo('10. APRESENTAÇÃO:',
+    `<p class="apresentacao">${ed('registroNacional', texto(dados.registroNacional) || '( X ) Nacional     ( ) Internacional', '( X ) Nacional     ( ) Internacional', { unica: true })}</p>`
+    + `<p>${ed('registroApresentacao', texto(dados.registroApresentacao), 'Texto de apresentação do trabalho')}</p>`)}
+      ${campo('11. RESUMO:', `<p>${ed('resumo', texto(dados.resumo), 'Reproduza aqui o resumo da tese ou dissertação.')}</p>`, '', 'resumo')}
+      ${campo('12. GRAU DE SIGILO:',
+    `<p class="grau-sigilo-opcoes">${ed('registroSigilo', texto(dados.registroSigilo) || '( X ) OSTENSIVO     ( ) RESERVADO     ( ) SECRETO', '( X ) OSTENSIVO   ( ) RESERVADO   ( ) SECRETO', { unica: true })}</p>`,
+    'grau-sigilo')}
+    </tbody>
+  </table></div>`;
 }

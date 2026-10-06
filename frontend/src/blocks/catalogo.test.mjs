@@ -53,7 +53,8 @@ test('chaves curtas serializadas no frontend coincidem com o codec Python', () =
 
 test('tipos pré-textuais são limitados aos perfis correspondentes', () => {
   const porTipo = new Map(TIPOS_CATALOGO.map((tipo) => [tipo.tipo, tipo]));
-  assert.deepEqual(porTipo.get('pretextuais-ita')?.perfis, ['tg-ita']);
+  assert.deepEqual(porTipo.get('pretextuais-ita')?.perfis, ['tg-ita', 'tese-ita']);
+  assert.deepEqual(porTipo.get('pretextuais-unifesp')?.perfis, ['tese-unifesp']);
   assert.deepEqual(porTipo.get('pretextuais-unip')?.perfis, ['tcc-unip']);
 });
 
@@ -72,7 +73,11 @@ test('cada tipo do catálogo declara campos compatíveis com seus defaults', () 
       }
       const valor = tipo.defaults[item.chave];
       if (item.tipo === 'simnao') assert.ok(item.valores?.includes(String(valor)), `${tipo.tipo}.${item.chave}`);
-      if (item.tipo === 'booleano') assert.equal(typeof valor, 'boolean', `${tipo.tipo}.${item.chave}`);
+      if (item.tipo === 'booleano') {
+        // Campo de três estados (sim/não/automático): o default é `null`.
+        if (item.anulavel) assert.equal(valor, null, `${tipo.tipo}.${item.chave}`);
+        else assert.equal(typeof valor, 'boolean', `${tipo.tipo}.${item.chave}`);
+      }
       if (item.tipo === 'tabela') {
         assert.ok(Array.isArray(valor?.linhas), `${tipo.tipo}.${item.chave}.linhas`);
         assert.ok(valor.linhas.every((linha) => Array.isArray(linha) && linha.every((celula) => typeof celula === 'string')));

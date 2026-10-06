@@ -1,0 +1,611 @@
+/* Modelo de Tese do ITA — pós-graduação (mestrado/doutorado/qualificação).
+ *
+ * Ordem de carregamento: artbook.css → academico.css → tese-ita.css.
+ * Escopo: html[data-perfil-documento="tese-ita"][data-composicao="uma-coluna"].
+ *
+ * FONTE DAS MEDIDAS — `testes/mockup-tcc/Tese_ITA_Pos/`:
+ *   - `ita.cls`, a classe oficial usada pela pós-graduação do ITA (distribuída
+ *     pela APGITA; o repositório de origem é `rvlobato/Modelo-de-Tese-ITA`).
+ *     As linhas citadas abaixo são desse arquivo.
+ *   - `tese.pdf`, compilado de `tese.tex` com a classe (27 páginas), usado como
+ *     referência rasterizada. Para refazer:
+ *       cd testes/mockup-tcc/Tese_ITA_Pos && pdflatex tese.tex
+ *     (ver o README daquela pasta: o `ita.cls` do repositório veio salvo em
+ *     UTF-8 e a classe pede `inputenc[latin1]`; a cópia local foi reconvertida.)
+ *
+ * Não confundir com `tg-ita.css`: aquele é o Trabalho de GRADUAÇÃO (Times New
+ * Roman, margens 25/20, capa emoldurada). Este é a pós (Computer Modern,
+ * margens 30/20, sem capa, folha de registro no fim). Compartilham apenas a
+ * composição de uma coluna em `academico.css`.
+ *
+ * TeX pt = 1/72.27 in; CSS pt = 1/72 in. Os valores tipográficos abaixo
+ * convertem TeX pt por 72/72.27 = 0,99626 (mesma convenção de `tcc-unip.css`).
+ */
+
+/* --- Computer Modern, a fonte do modelo ------------------------------------
+ * A classe não carrega pacote de fonte: o documento sai em Computer Modern
+ * (CMR12/CMB10), a fonte padrão do LaTeX — conferido em `tese.pdf`, que não
+ * tem nenhum glifo de Times. Sem estes `@font-face` o navegador cairia num
+ * serif do sistema e o desenho da letra mudaria. Latin Modern é a versão
+ * OpenType da mesma fonte (GUST Font License, redistribuível).
+ *
+ * `lmroman12-*` é o desenho de 12 pt, que é o corpo do documento. LaTeX não
+ * tem itálico negrito de 12 pt e substitui pelo de 10 pt — é o que a quarta
+ * face faz aqui, para o mesmo resultado. */
+@font-face {
+  font-family: 'Latin Modern Roman';
+  src: url('../fonts/lmroman12-regular.otf') format('opentype');
+  font-weight: 400; font-style: normal; font-display: block;
+}
+@font-face {
+  font-family: 'Latin Modern Roman';
+  src: url('../fonts/lmroman12-bold.otf') format('opentype');
+  font-weight: 700; font-style: normal; font-display: block;
+}
+@font-face {
+  font-family: 'Latin Modern Roman';
+  src: url('../fonts/lmroman12-italic.otf') format('opentype');
+  font-weight: 400; font-style: italic; font-display: block;
+}
+@font-face {
+  font-family: 'Latin Modern Roman';
+  src: url('../fonts/lmroman10-bolditalic.otf') format('opentype');
+  font-weight: 700; font-style: italic; font-display: block;
+}
+
+html[data-perfil-documento="tese-ita"] {
+  /* geometry{a4paper,left=3cm,right=2cm,top=3cm,bottom=2cm,
+   *          headheight=0.56cm,headsep=0.5cm,footskip=3em}   (ita.cls l.188) */
+  --papel-w: 210mm;
+  --papel-h: 297mm;
+  --m-topo: 30mm;
+  --m-base: 20mm;
+  --m-lat: 30mm;
+  --mancha-w: 160mm;
+  --mancha-h: 247mm;
+  --gutter: 0mm;
+  --col-nota: 0mm;
+  --col-texto: 160mm;
+  --mancha-font: 'Latin Modern Roman', 'LM Roman 12', 'Times New Roman', 'Liberation Serif', serif;
+
+  /* \LoadClass[12pt]{book} (l.125) + \onehalfspacing (tese.tex).
+   * book/size12.clo: normalsize 12/14,5; \onehalfspacing (setspace) leva o
+   * passo a 18 pt. MEDIDO em tese.pdf p.7 e p.14: 6,32 mm de linha a linha
+   * (17,91 pt de PDF = 17,98 pt de TeX). */
+  --corpo: 11.9552pt;
+  --entrelinha: 17.9327pt;
+  /* \setlength{\parskip}{.5em} (ita.cls l.780): 6 pt de TeX entre parágrafos.
+   * MEDIDO em tese.pdf p.14: dentro do parágrafo 6,32 mm, entre parágrafos
+   * 8,39 mm — a diferença é o parskip de 2,07 mm. */
+  --ita-parskip: 5.9776pt;
+  --parskip: var(--ita-parskip);
+  /* bk12.clo: \parindent 1,5em = 18 pt. MEDIDO em tese.pdf p.14: a primeira
+   * linha começa em x=36,19 mm contra a margem de 30 mm (6,19 mm de tinta; a
+   * caixa é 6,35 mm e a diferença é o ombro esquerdo do glifo). */
+  --ita-indent: 17.9327pt;
+  /* bk12.clo: \small 10,95/13,6 · \footnotesize 10/12 · \large 14,4/18 ·
+   * \Large 17,28/22 · \huge 24,88/30. */
+  --capitulo: 24.7867pt;
+  --ita-capitulo-linha: 29.8878pt;
+  /* Os títulos da folha de rosto correm em `spacing{1.2}` (ita.cls l.342) e não
+   * no 1,5 do corpo: MEDIDO em tese.pdf p.1 — natureza (\large, base 18 pt)
+   * com passo de 7,59 mm e título (\Large, base 22 pt) com 9,28 mm. */
+  --ita-rosto-linha: 21.53pt;
+  --ita-titulo-linha: 26.3pt;
+  --ita-banca-linha: 21.66pt;
+  --ita-secao: 17.2154pt;
+  --ita-secao-linha: 21.9177pt;
+  --ita-subsecao: 14.3462pt;
+  --ita-subsecao-linha: 17.9327pt;
+  --pequeno: 11.9552pt;
+  --pequeno-ent: 14.4462pt;
+  --nota: 9.9626pt;
+  --nota-ent: 11.9552pt;
+  /* Espaço simples do livro a 12 pt: \baselineskip 14,5 pt. É o passo das
+   * Referências e das citações longas. MEDIDO em tese.pdf p.23: 5,1 mm. */
+  --ita-simples: 14.4462pt;
+  /* Vão DEPOIS do título de capítulo: `\vskip 40\p@` (l.1321 e l.1042). O
+   * paginador RESERVA este token e a folha o desenha (academico.css). O valor
+   * foi ajustado para a distância de TINTA a TINTA medida no modelo (27,8 mm
+   * entre o título do capítulo e o primeiro título de seção). */
+  /* O vão do modelo é 27,80 mm entre a tinta do título do capítulo e a da
+   * primeira seção; com a caixa do título isso dá 49,9 pt de margem. */
+  --abaixo-capitulo: 49.9pt;
+  /* `\vspace*{50\p@}` antes do título de capítulo (l.1317 e l.1036). Vira
+   * `padding-top` — e não `margin-top` — porque o paginador mede a altura da
+   * CAIXA do cabeçalho (`getBoundingClientRect`), que inclui o padding e
+   * ignora a margem: com margem o vão apareceria desenhado e não reservado, e
+   * a primeira página de cada capítulo transbordaria os 30 mm. Ajustado para a
+   * tinta do título cair a 30,1 mm do topo da mancha, como no modelo. */
+  --ita-capitulo-topo: 28.13mm;
+  /* Fólio no cabeçalho: `\rhead{\thepage}` (l.955). A geometria reserva
+   * headheight 5,6 mm + headsep 5 mm acima do corpo: 30 − 5 − 5,6 = 19,4 mm. */
+  --folio-topo: 19.4mm;
+  --folio-largura: 160mm;
+  --folio-bleed: 0mm;
+  --fio: .5pt;
+  --ink: #000;
+  --rulegray: #000;
+  --notegray: #000;
+  --mustard: #000;
+}
+
+html[data-perfil-documento="tese-ita"] .papel {
+  flex-shrink: 0;
+  background: #fff;
+  color: #000;
+}
+html[data-perfil-documento="tese-ita"] .mancha {
+  left: 30mm;
+  width: var(--mancha-w);
+}
+
+/* O fólio fica no CABEÇALHO (estilo `fancy`); as páginas de abertura de
+ * capítulo, o sumário, as referências e as pós-textuais usam `plain`/`empty` e
+ * não recebem número — conferido em tese.pdf: p.14, 23 e 25 não têm fólio,
+ * embora continuem contando. */
+html[data-perfil-documento="tese-ita"] .folio {
+  left: 30mm;
+  width: var(--mancha-w);
+  font: var(--corpo)/var(--ita-simples) var(--mancha-font);
+  text-align: right;
+}
+html[data-perfil-documento="tese-ita"] .folio .numero { text-align: inherit; padding: 0; }
+html[data-perfil-documento="tese-ita"] .folio .regua { display: none; }
+html[data-perfil-documento="tese-ita"] .folio .numero .revista { display: none !important; }
+html[data-perfil-documento="tese-ita"] .folio .numero .simples { display: inline !important; }
+html[data-perfil-documento="tese-ita"] .papel:is([data-estilo-pagina="plain"], [data-estilo-pagina="empty"]) .folio {
+  display: none;
+}
+
+/* --- Títulos ---------------------------------------------------------------
+ * \@makechapterhead (l.1316): `\vspace*{50pt}`, `\huge\bfseries \thechapter`,
+ * `\Huge\bfseries #1`, `\vskip 40pt`. \@makeschapterhead (l.1031): o mesmo,
+ * porém CENTRADO e sem número.
+ * bk12.clo: section \Large\bfseries (-3,5ex / 2,3ex), subsection \large\bfseries
+ * (-3,25ex / 1,5ex), subsubsection \normalsize\bfseries (run-in, -3,25ex/1,5ex).
+ * 1ex em cmr12 = 4,31 pt. */
+html[data-perfil-documento="tese-ita"] .capitulo {
+  margin: 0 0 var(--abaixo-capitulo);
+  padding: var(--ita-capitulo-topo) 0 0;
+  border: 0;
+  color: #000;
+  font: 700 var(--capitulo)/var(--ita-capitulo-linha) var(--mancha-font);
+  text-align: left;
+  text-transform: none;
+}
+html[data-perfil-documento="tese-ita"] .capitulo .num,
+html[data-perfil-documento="tese-ita"] .capitulo .tit {
+  font: inherit;
+  color: inherit;
+}
+html[data-perfil-documento="tese-ita"] .capitulo .tit { margin-left: .5em; }
+/* \chapter* (Resumo, Abstract, Sumário, Referências, Apêndice/Anexo sem
+ * número): título centrado, sem indicativo. */
+html[data-perfil-documento="tese-ita"] :is(.capitulo-referencias, .capitulo-pos-textual) {
+  text-align: center;
+}
+html[data-perfil-documento="tese-ita"] :is(.capitulo-referencias, .capitulo-pos-textual) .tit {
+  margin-left: 0;
+}
+
+html[data-perfil-documento="tese-ita"] .secao {
+  margin: 49.9pt 0 20.93pt;
+  padding: 0;
+  border: 0;
+  color: #000;
+  font: 700 var(--ita-secao)/var(--ita-secao-linha) var(--mancha-font);
+}
+html[data-perfil-documento="tese-ita"] .subsecao {
+  margin: 46.6pt 0 14.4pt;
+  padding: 0;
+  border: 0;
+  color: #000;
+  font: 700 var(--ita-subsecao)/var(--ita-subsecao-linha) var(--mancha-font);
+}
+/* O 5.º nível usa o MESMO corpo e os mesmos vãos do 4.º: medido no modelo da
+ * UNIFESP (p.24), o vão depois do título quinário é 15,22 mm e o do quaternário
+ * 15,23 mm. */
+html[data-perfil-documento="tese-ita"] .subsubsecao,
+html[data-perfil-documento="tese-ita"] .subsubsubsecao {
+  margin: 43.3pt 0 8.5pt;
+  padding: 0;
+  border: 0;
+  color: #000;
+  font: 700 var(--corpo)/var(--entrelinha) var(--mancha-font);
+}
+html[data-perfil-documento="tese-ita"] :is(.secao, .subsecao, .subsubsecao, .subsubsubsecao) .num {
+  font: inherit;
+  color: inherit;
+}
+html[data-perfil-documento="tese-ita"] :is(.secao, .subsecao, .subsubsecao, .subsubsubsecao) .tit {
+  margin-left: .5em;
+}
+
+/* --- Corpo ----------------------------------------------------------------- */
+html[data-perfil-documento="tese-ita"] .par { text-indent: var(--ita-indent); }
+/* O parskip só separa parágrafo de parágrafo: depois de um título o vão é o da
+ * margem do título, e a lista tem o dela. */
+html[data-perfil-documento="tese-ita"] :is(.par, .par-literal) + :is(.par, .par-literal) {
+  margin-top: var(--ita-parskip);
+}
+html[data-perfil-documento="tese-ita"] .par-literal { text-indent: 0; }
+/* book.cls itemize: \leftmargin 2,5em com o marcador em \textbullet. MEDIDO
+ * em tese.pdf p.14: o marcador começa a 6,2 mm da margem. */
+/* O marcador do itemize cai a 6,2 mm da margem (medido em tese.pdf p.14):
+ * 1,5em de recuo menos o ombro do marcador. */
+html[data-perfil-documento="tese-ita"] .lista {
+  padding-left: 6.35mm;
+  /* MEDIDO em tese.pdf p.14: do último parágrafo ao primeiro item 11,83 mm; de
+   * um item ao seguinte 9,83 mm (o `\itemsep` do itemize do book.cls). */
+  margin: 5.5mm 0 0;
+}
+html[data-perfil-documento="tese-ita"] .lista li + li { margin-top: 10.37pt; }
+/* Depois da lista o título de seção sobe mais que depois do capítulo: MEDIDO
+ * em tese.pdf p.14, do último item ao título de seção 16,64 mm. */
+html[data-perfil-documento="tese-ita"] .lista + .secao { margin-top: 9.7mm; }
+html[data-perfil-documento="tese-ita"] .lista li { text-indent: 0; }
+
+/* Citação direta com mais de três linhas: ABNT NBR 10520:2023 — recuo de 4 cm
+ * da margem esquerda, espaço simples e letra menor que a do texto, sem aspas.
+ * A `ita.cls` oferece o ambiente `quote` (2,5 em de recuo, que dá ~3 cm) e não
+ * reduz o corpo; como a classe não enuncia regra própria de citação, vale a
+ * norma. O corpo menor é 10 pt, o mesmo que o modelo do TG do ITA prescreve.
+ * O `artbook.css` desenha `.citacao` em itálico — o `font:` abaixo o zera. */
+html[data-perfil-documento="tese-ita"] .citacao {
+  margin: 0 0 0 40mm;
+  padding: 0;
+  font: 400 var(--nota)/var(--nota-ent) var(--mancha-font);
+  color: #000;
+  text-align: justify;
+}
+html[data-perfil-documento="tese-ita"] .citacao .texto { text-indent: 0; }
+html[data-perfil-documento="tese-ita"] .citacao .texto p { margin: 0; text-indent: var(--ita-indent); }
+html[data-perfil-documento="tese-ita"] .citacao .texto p:first-child { text-indent: 0; }
+html[data-perfil-documento="tese-ita"] .citacao .autor { font: inherit; text-decoration: none; text-align: right; }
+
+/* --- Ilustrações e tabelas -------------------------------------------------
+ * caption[labelsep=endash] (l.149) no corpo do documento: legenda em 12 pt
+ * (o pacote não pede `font=`), separador travessão. abovecaptionskip 6pt /
+ * belowcaptionskip 4pt (l.1158-1159). MEDIDO em tese.pdf p.16:
+ * "FIGURA 1.2 – Exemplo real..." em 11,96 pt de PDF = 12 pt de TeX. */
+html[data-perfil-documento="tese-ita"] .legenda {
+  margin: 6pt 0 4pt;
+  font: 400 var(--corpo)/var(--ita-simples) var(--mancha-font);
+  color: #000;
+  text-align: center;
+}
+html[data-perfil-documento="tese-ita"] .legenda .rotulo {
+  font: inherit;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+html[data-perfil-documento="tese-ita"] .legenda .texto { display: inline; margin: 0; font: inherit; }
+html[data-perfil-documento="tese-ita"] .legenda .credito { font: inherit; color: inherit; }
+/* No modelo a legenda de TABELA fica acima da grade; a de figura, abaixo. */
+html[data-perfil-documento="tese-ita"] .legenda-ita-tabela {
+  margin: 0 0 4pt;
+  text-align: center;
+}
+html[data-perfil-documento="tese-ita"] .tabela-grade { border-color: #000; }
+html[data-perfil-documento="tese-ita"] .tabela-grade th,
+html[data-perfil-documento="tese-ita"] .tabela-grade td { background: #fff; }
+
+/* --- Referências (abntex2cite, estilo alf) ---------------------------------
+ * Passo simples (14,5 pt de TeX) e uma linha em branco entre entradas.
+ * MEDIDO em tese.pdf p.23: 5,1 mm dentro da entrada, 7,7 mm entre entradas.
+ * A lista não tem recuo pendurado: todas as linhas começam na margem. */
+html[data-perfil-documento="tese-ita"] .referencia,
+html[data-perfil-documento="tese-ita"] .referencias .item {
+  /* MEDIDO em tese.pdf p.23: 5,10 mm dentro da entrada e 7,71 mm entre a última
+   * linha de uma e a primeira da seguinte — 2,61 mm de vão. */
+  margin: 0 0 2.61mm;
+  font: 400 var(--corpo)/var(--ita-simples) var(--mancha-font);
+  text-align: left;
+  text-indent: 0;
+}
+html[data-perfil-documento="tese-ita"] .referencias { text-align: left; }
+/* A lista do abntex2 abre mais espaço depois do título que os outros blocos;
+ * a margem tem de vencer o `--abaixo-capitulo` do título para valer. */
+html[data-perfil-documento="tese-ita"] .referencia:first-of-type { margin-top: 18.37mm; }
+html[data-perfil-documento="tese-ita"] .referencias .item:last-child { margin-bottom: 0; }
+
+/* --- Notas de rodapé ------------------------------------------------------- */
+html[data-perfil-documento="tese-ita"] .rodape {
+  padding-top: var(--nota-ent);
+  font: var(--nota)/var(--nota-ent) var(--mancha-font);
+}
+html[data-perfil-documento="tese-ita"] .rodape .regua { width: 50mm; height: .4pt; background: #000; }
+html[data-perfil-documento="tese-ita"] .rodape .nota + .nota { margin-top: 0; }
+
+/* --- Listagens ------------------------------------------------------------- */
+html[data-perfil-documento="tese-ita"] .codigo {
+  margin: 0;
+  border: .5pt solid #000;
+  border-radius: 0;
+  background: #fff;
+  color: #000;
+  box-shadow: none;
+  padding: 6pt 8pt;
+  text-align: left;
+}
+html[data-perfil-documento="tese-ita"] .codigo .rotulo { color: #000; font: 400 10pt/12pt var(--mancha-font); text-align: left; }
+html[data-perfil-documento="tese-ita"] .codigo pre { margin: 0; color: #000; font: 9pt/11pt 'Latin Modern Mono', 'Liberation Mono', 'Courier New', monospace; tab-size: 4; }
+html[data-perfil-documento="tese-ita"] .codigo .ln,
+html[data-perfil-documento="tese-ita"] .codigo .kw,
+html[data-perfil-documento="tese-ita"] .codigo .cm,
+html[data-perfil-documento="tese-ita"] .codigo .st { color: #000; }
+html[data-perfil-documento="tese-ita"] .codigo .kw { font-weight: 700; }
+html[data-perfil-documento="tese-ita"] .codigo .cm { font-style: italic; }
+html[data-perfil-documento="tese-ita"] .mat-num { font-family: var(--mancha-font); color: #000; }
+
+/* --- Elementos pré e pós-textuais -----------------------------------------
+ * Cada elemento ocupa uma folha inteira com a mesma mancha do corpo. O modelo
+ * da pós não tem capa emoldurada (isso é do TG): a primeira folha é a de rosto,
+ * que já traz a natureza do trabalho e a folha de aprovação. */
+html[data-perfil-documento="tese-ita"] .papel-pretextual { position: relative; }
+html[data-perfil-documento="tese-ita"] .pagina-pretextual {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  padding: 30mm 20mm 20mm 30mm;
+  overflow: hidden;
+  color: #000;
+  font: var(--corpo)/var(--entrelinha) var(--mancha-font);
+  text-align: justify;
+}
+html[data-perfil-documento="tese-ita"] .pagina-pretextual h1 {
+  margin: 0 0 1.5em;
+  font: 700 var(--corpo)/var(--entrelinha) var(--mancha-font);
+  text-align: center;
+}
+html[data-perfil-documento="tese-ita"] .pretextual-editavel { outline: none; }
+html[data-perfil-documento="tese-ita"] .pretextual-editavel:empty::before {
+  content: attr(data-placeholder);
+  color: #777;
+  font-style: italic;
+}
+html[data-perfil-documento="tese-ita"][data-pretextual-destaques="todos"] .pagina-pretextual .pretextual-editavel {
+  background: #fff6ce;
+  box-shadow: 0 0 0 1px #d5bd69;
+}
+html[data-perfil-documento="tese-ita"][data-pretextual-destaques="todos"] .pagina-pretextual .pretextual-editavel:focus {
+  background: #fff0a8;
+  box-shadow: 0 0 0 1px #927500;
+}
+html[data-perfil-documento="tese-ita"] .pagina-pretextual button[data-pretextual-act] { font: 9pt 'Liberation Sans', Arial, sans-serif; }
+
+/* Folha de rosto (\maketitle para msc/dsc). MEDIDO em tese.pdf p.1:
+ * natureza do trabalho em \large justificado na mancha (y≈29,5 mm);
+ * autor \large negrito centrado (y≈82 mm); título \Large negrito centrado em
+ * caixa alta (y≈105-130 mm); banca em 12 pt centrada (y≈147-249 mm);
+ * local e ano centrados no pé (y≈265-279 mm). */
+html[data-perfil-documento="tese-ita"] .ita-rosto { display: block; }
+html[data-perfil-documento="tese-ita"] .ita-rosto-natureza {
+  margin: 0 0 13.3mm;
+  font: 400 14.3462pt/var(--ita-rosto-linha) var(--mancha-font);
+  text-align: justify;
+  text-indent: 0;
+}
+html[data-perfil-documento="tese-ita"] .ita-rosto-autor {
+  margin: 0 0 15mm;
+  font: 700 14.3462pt/var(--ita-rosto-linha) var(--mancha-font);
+  text-align: center;
+}
+/* MEDIDO em tese.pdf p.1: da última linha do título à linha de aprovação
+ * 23,41 mm. */
+html[data-perfil-documento="tese-ita"] .ita-rosto-titulo {
+  margin: 0 0 6.5mm;
+  font: 700 var(--ita-secao)/var(--ita-titulo-linha) var(--mancha-font);
+  text-align: center;
+  text-transform: uppercase;
+}
+html[data-perfil-documento="tese-ita"] .ita-rosto-aprovacao {
+  margin: 0;
+  font: 400 var(--corpo)/var(--entrelinha) var(--mancha-font);
+  text-align: center;
+}
+/* MEDIDO em tese.pdf p.1: "Dissertação aprovada..." (y=146,95) → 1.º nome da
+ * banca (y=174,86) = 27,91 mm; cada examinador ocupa 30,81 mm (duas linhas de
+ * 7,64 mm + 15,53 mm de vão). */
+html[data-perfil-documento="tese-ita"] .ita-banca { margin: 19.25mm 0 0; text-align: center; }
+html[data-perfil-documento="tese-ita"] .ita-banca-item { margin: 0 0 15.53mm; line-height: var(--ita-banca-linha); }
+html[data-perfil-documento="tese-ita"] .ita-banca-item:last-child { margin-bottom: 0; }
+html[data-perfil-documento="tese-ita"] .ita-banca-item .vinculo { display: block; }
+html[data-perfil-documento="tese-ita"] .ita-rosto-local {
+  position: absolute;
+  right: 20mm;
+  bottom: 17.5mm;
+  left: 30mm;
+  font: 400 var(--corpo)/var(--ita-simples) var(--mancha-font);
+  text-align: center;
+}
+/* Verso da folha de rosto: CIP, referência bibliográfica e cessão de direitos. */
+html[data-perfil-documento="tese-ita"] .ita-verso { font: 400 var(--corpo)/var(--ita-simples) var(--mancha-font); text-align: left; }
+html[data-perfil-documento="tese-ita"] .ita-cip {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0 0 14mm;
+  border: .5pt solid #000;
+  padding: 3mm 4mm;
+  font: 400 9.9626pt/11.9552pt var(--mancha-font);
+}
+html[data-perfil-documento="tese-ita"] .ita-cip-titulo { font-weight: 700; }
+html[data-perfil-documento="tese-ita"] .ita-cip p { margin: 0; }
+html[data-perfil-documento="tese-ita"] .ita-cip .assuntos { margin-top: 3mm; }
+html[data-perfil-documento="tese-ita"] .ita-verso h2 {
+  margin: 0 0 3mm;
+  font: 700 var(--ita-subsecao)/var(--ita-subsecao-linha) var(--mancha-font);
+  text-align: left;
+}
+html[data-perfil-documento="tese-ita"] .ita-cessao { margin-top: 18mm; }
+html[data-perfil-documento="tese-ita"] .ita-cessao p { margin: 0 0 4mm; }
+html[data-perfil-documento="tese-ita"] .ita-cesso-assinatura {
+  position: absolute;
+  bottom: 20mm;
+  left: 30mm;
+  font: 400 var(--corpo)/var(--ita-simples) var(--mancha-font);
+}
+html[data-perfil-documento="tese-ita"] .ita-cesso-assinatura .linha {
+  display: block;
+  width: 70mm;
+  margin-bottom: 1mm;
+  border-top: .5pt solid #000;
+}
+
+/* Resumo/Abstract: título centralizado em \huge e texto em 12 pt/1,5 sem
+ * recuo de primeira linha (o modelo usa \noindent no primeiro parágrafo). */
+html[data-perfil-documento="tese-ita"] .ita-resumo {
+  /* O vão do modelo (título → texto) é 1,17 mm MENOR que o do corpo. O
+   * paginador só tem um token (`--abaixo-capitulo`), calibrado para o caso
+   * comum (capítulo → seção); a diferença mora em quem vem depois. */
+  margin-top: -1.17mm;
+  text-align: justify;
+}
+html[data-perfil-documento="tese-ita"] .ita-resumo :is(p, .par) { text-indent: 0; }
+html[data-perfil-documento="tese-ita"] .ita-resumo .palavras-chave { margin-top: 1em; }
+
+/* Sumário: nível 1 em versalete \large (14,35 pt medidos), níveis seguintes em
+ * 12 pt com recuo de 5 mm por nível, pontilhado até o número da página. */
+html[data-perfil-documento="tese-ita"] .ita-sumario {
+  list-style: none;
+  margin: -1.17mm 0 0;
+  padding: 0;
+  /* MEDIDO em tese.pdf p.13: 8,39 mm de linha a linha no sumário. */
+  line-height: 23.79pt;
+}
+html[data-perfil-documento="tese-ita"] .ita-sumario li {
+  display: flex;
+  align-items: baseline;
+  gap: .25em;
+  margin: 0;
+  padding: 0;
+  text-indent: 0;
+}
+/* Recuos medidos em tese.pdf p.13: nível 1 em 7,59 mm; o indicativo e o
+ * título ficam em colunas separadas (5 mm + 11,56 mm no nível 2, 10 mm +
+ * 15,28 mm no nível 3), como o `\numberline` do book.cls. */
+html[data-perfil-documento="tese-ita"] .ita-sumario .nivel-1 { font: 400 var(--ita-subsecao)/23.79pt var(--mancha-font); font-variant: small-caps; letter-spacing: .03em; padding-left: 0; margin-bottom: 2.19mm; }
+html[data-perfil-documento="tese-ita"] .ita-sumario .nivel-1 .num { flex: 0 0 7.59mm; }
+html[data-perfil-documento="tese-ita"] .ita-sumario .nivel-2 { font: 700 var(--corpo)/23.79pt var(--mancha-font); padding-left: 5mm; }
+html[data-perfil-documento="tese-ita"] .ita-sumario .nivel-3 { font: 400 var(--corpo)/23.79pt var(--mancha-font); padding-left: 10mm; }
+html[data-perfil-documento="tese-ita"] .ita-sumario .nivel-4 { font: 400 var(--corpo)/23.79pt var(--mancha-font); padding-left: 15mm; }
+html[data-perfil-documento="tese-ita"] .ita-sumario .nivel-5 { font: 400 var(--corpo)/23.79pt var(--mancha-font); padding-left: 20mm; }
+html[data-perfil-documento="tese-ita"] .ita-sumario .nivel-2 .num { flex: 0 0 11.56mm; }
+html[data-perfil-documento="tese-ita"] .ita-sumario .nivel-3 .num { flex: 0 0 15.28mm; }
+html[data-perfil-documento="tese-ita"] .ita-sumario .num { flex: 0 0 auto; }
+html[data-perfil-documento="tese-ita"] .ita-sumario .pontilhado {
+  flex: 1 0 4mm;
+  border-bottom: 1px dotted currentColor;
+  transform: translateY(-.15em);
+}
+/* O número da página é um `<b data-ref-page>` sem classe: o paginador
+ * substitui o conteúdo por regex e o atributo tem de vir primeiro. */
+html[data-perfil-documento="tese-ita"] .ita-sumario li > b { flex: 0 0 auto; font-weight: inherit; }
+
+/* Folha de Registro do Documento (\itaFRD, ita.cls l.1225+): formulário de
+ * 12 campos que a biblioteca preenche. A última folha não é contada. */
+html[data-perfil-documento="tese-ita"] .ita-frd {
+  box-sizing: border-box;
+  font: 400 9.9626pt/11.9552pt var(--mancha-font);
+  text-align: left;
+}
+html[data-perfil-documento="tese-ita"] .ita-frd table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+html[data-perfil-documento="tese-ita"] .ita-frd :is(th, td) {
+  border: .5pt solid #000;
+  padding: 1.2mm 1.5mm;
+  vertical-align: top;
+  font: inherit;
+  background: #fff;
+}
+html[data-perfil-documento="tese-ita"] .ita-frd .titulo {
+  padding: 2.5mm 0;
+  font-size: 11.9552pt;
+  text-align: center;
+  letter-spacing: .08em;
+}
+html[data-perfil-documento="tese-ita"] .ita-frd .campo { white-space: nowrap; }
+html[data-perfil-documento="tese-ita"] .ita-frd .rotulo-campo { font-size: 7.9696pt; }
+html[data-perfil-documento="tese-ita"] .ita-frd .resumo { height: 118mm; }
+html[data-perfil-documento="tese-ita"] .ita-frd .grau-sigilo td { text-align: center; }
+
+/* --- Demais folhas pré-textuais -------------------------------------------
+ * Dedicatória, agradecimentos, epígrafe, listas e errata. As posições seguem o
+ * modelo (`tese.pdf`): dedicatória e epígrafe no quadrante inferior direito,
+ * texto dos agradecimentos em bloco, listas em duas colunas. */
+html[data-perfil-documento="tese-ita"] .ita-dedicatoria {
+  position: absolute;
+  right: 0;
+  bottom: 25mm;
+  left: 55mm;
+  text-align: justify;
+}
+html[data-perfil-documento="tese-ita"] .ita-texto-pretextual { text-align: justify; }
+html[data-perfil-documento="tese-ita"] .ita-texto-pretextual .pretextual-editavel { display: block; text-indent: 0; }
+html[data-perfil-documento="tese-ita"] .pagina-pretextual.epigrafe blockquote {
+  position: absolute;
+  right: 0;
+  bottom: 25mm;
+  left: 55mm;
+  margin: 0;
+  text-align: justify;
+}
+html[data-perfil-documento="tese-ita"] .pagina-pretextual.epigrafe cite {
+  display: block;
+  margin-top: 1em;
+  text-align: right;
+  font-style: normal;
+}
+
+/* Listas de siglas e símbolos: duas colunas, sem fios — o modelo do ITA as
+ * imprime como relação, não como tabela. */
+html[data-perfil-documento="tese-ita"] .ita-lista-dupla { list-style: none; margin: 0; padding: 0; }
+html[data-perfil-documento="tese-ita"] .ita-lista-dupla li {
+  display: flex;
+  align-items: baseline;
+  gap: .5em;
+  margin: 0;
+  text-indent: 0;
+}
+html[data-perfil-documento="tese-ita"] .ita-lista-dupla li b { flex: 0 0 25mm; font-weight: 400; }
+
+/* Errata: a localização do erro à esquerda e a correção à direita. */
+html[data-perfil-documento="tese-ita"] .ita-errata { list-style: none; margin: 12mm 0 0; padding: 0; }
+html[data-perfil-documento="tese-ita"] .ita-errata li {
+  display: flex;
+  align-items: baseline;
+  gap: 6mm;
+  margin: 0 0 4pt;
+  text-indent: 0;
+}
+html[data-perfil-documento="tese-ita"] .ita-errata .local { flex: 0 0 55mm; }
+
+/* Blocos da ficha catalográfica: cada campo é uma linha própria. */
+html[data-perfil-documento="tese-ita"] .ita-cip-obra,
+html[data-perfil-documento="tese-ita"] .ita-cip-extensao,
+html[data-perfil-documento="tese-ita"] .ita-cip-natureza { margin-top: 1mm; text-indent: 5mm; }
+html[data-perfil-documento="tese-ita"] .ita-cip-extensao { text-indent: 0; }
+html[data-perfil-documento="tese-ita"] .ita-cip-natureza { margin-top: 3mm; }
+
+@media print {
+  html[data-perfil-documento="tese-ita"] .pagina-pretextual button[data-pretextual-act] { display: none; }
+  html[data-perfil-documento="tese-ita"] .pretextual-editavel:empty::before { content: ''; }
+  html[data-perfil-documento="tese-ita"] .codigo pre {
+    white-space: pre-wrap !important;
+    overflow: visible !important;
+    overflow-wrap: anywhere;
+  }
+  html[data-perfil-documento="tese-ita"] .paginas .papel {
+    width: 210mm;
+    height: 297mm;
+    margin: 0;
+    box-shadow: none;
+    break-inside: avoid;
+    break-after: page;
+  }
+  html[data-perfil-documento="tese-ita"] .paginas .papel:last-child { break-after: auto; }
+}

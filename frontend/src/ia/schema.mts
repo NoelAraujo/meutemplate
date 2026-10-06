@@ -31,7 +31,7 @@ function esquemaDoCampo(campo: CampoCatalogo, padrao: unknown): EsquemaJSON {
       esquema = { type: 'string', enum: campo.valores ?? ['sim', 'nao'] };
       break;
     case 'booleano':
-      esquema = { type: 'boolean' };
+      esquema = campo.anulavel ? { anyOf: [{ type: 'boolean' }, { type: 'null' }] } : { type: 'boolean' };
       break;
     case 'numero':
       esquema = { type: 'number' };
@@ -76,7 +76,10 @@ function esquemaDeBloco(tipo: TipoCatalogo): EsquemaJSON {
       id: { type: 'string', minLength: 1 },
       campo: { enum: ['conteudoApendice', 'conteudoAnexo'] },
       grupo: { type: 'string', minLength: 1 },
-      letra: { type: 'string', pattern: '^[A-Z]+$' },
+      // Letra na UNIP (`A`, `B`…) e NÚMERO na UNIFESP (`1`, `2`…), que numera os
+      // apêndices em arábico por exigência da norma 4.3.1 — o mesmo campo serve
+      // aos dois, e o esquema aceita as duas formas.
+      letra: { type: 'string', pattern: '^[A-Z0-9]+$' },
       tipoElemento: { enum: ['apendice', 'anexo'] },
       marcador: { const: true },
     },

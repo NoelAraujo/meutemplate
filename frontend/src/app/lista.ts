@@ -94,7 +94,7 @@ elPaginas.addEventListener('click', (e) => {
     const act = acaoPretextual.dataset.pretextualAct;
     if (act === 'adicionar-linha-lista') {
       const campo = acaoPretextual.dataset.campoLista;
-      if (!['abreviaturas', 'siglas', 'simbolos'].includes(campo!)) return;
+      if (!['abreviaturas', 'siglas', 'simbolos', 'errata'].includes(campo!)) return;
       const atual = String(bloco.dados[campo!] || '').trimEnd();
       const linhasAtuais = atual ? atual.split(/\r?\n/u).length : 0;
       st.checkpoint();
@@ -138,6 +138,16 @@ elPaginas.addEventListener('click', (e) => {
       st.checkpoint();
       st.updateDados(bloco.id, 'temCoorientador', false);
       st.updateDados(bloco.id, 'coorientador', '');
+      deps.colaboracao.publicarEstruturaColaborativa();
+      deps.renderizar({ inspetor: true });
+      return;
+    }
+
+    if (act === 'desativar-errata') {
+      registrarDiagnostico('pretextual', 'acao-ocultar-folha', { pagina: 'errata', blocoId: bloco.id });
+      st.checkpoint();
+      st.updateDados(bloco.id, 'temErrata', false);
+      st.salvar();
       deps.colaboracao.publicarEstruturaColaborativa();
       deps.renderizar({ inspetor: true });
       return;

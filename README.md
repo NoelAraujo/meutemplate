@@ -1,7 +1,8 @@
 # Meu Template — editor acadêmico com templates
 
 Editor de TCC e trabalhos acadêmicos para **meutemplate.com.br**, com templates
-prontos: **Artbook** (livro em duas colunas), **TG ITA** e **TCC UNIP**.
+prontos: **Artbook** (livro em duas colunas), **TG ITA**, **TCC UNIP**,
+**Tese ITA** (pós-graduação) e **Tese UNIFESP**.
 
 Software livre sob **AGPL-3.0** (`LICENSE`); marca em `TRADEMARK.md`; como
 contribuir em `CONTRIBUTING.md`. A divisão entre o editor (aberto) e o produto
@@ -32,12 +33,35 @@ abaixo para iniciar a aplicação. Para detalhes sobre o frontend, consulte
 
 ## Apresentação das páginas
 
-O menu **Documento → Formato da página** troca a visualização entre **Artbook** e **TG ITA**.
+O menu **Documento → Formato da página** troca a visualização entre **Artbook**,
+**TG ITA**, **TCC UNIP**, **Tese ITA** e **Tese UNIFESP**.
 Projetos antigos abrem em Artbook; a opção escolhida é salva com o projeto e
-pode ser desfeita/refeita. TG ITA usa A4 e composição de texto em uma coluna.
+pode ser desfeita/refeita. TG ITA, Tese ITA e Tese UNIFESP usam A4 e composição
+de texto em uma coluna; o TCC UNIP também.
 Seu catálogo e a base CSS para perfis institucionais ficam em
-`src/perfis/documento.mjs` e `css/academico.css`; para incluir outra instituição,
+`src/perfis/documento.mts` e `css/academico.css`; para incluir outra instituição,
 adicione um perfil ao catálogo e um CSS próprio em `css/`.
+
+Cada CSS de perfil cita, linha por linha, a fonte de cada medida — a classe
+LaTeX, a norma ou a página do PDF oficial que a sustenta. Os modelos usados para
+medir e o conferidor que compara o CSS com eles estão em
+`testes/mockup-tcc/` (material local, fora do repositório publicado):
+
+```sh
+python3 testes/mockup-tcc/conferir-perfis.py         # CSS do perfil × PDF do modelo
+python3 testes/mockup-tcc/provar-perfis-editor.py    # o editor carrega e aplica (precisa do `npm run dev`)
+```
+
+**Tese ITA** é a pós-graduação do ITA (dissertação, tese e qualificação), a
+partir da `ita.cls` — Computer Modern, margens 30/20 mm e fólio no cabeçalho.
+Gera folha de rosto com a natureza do trabalho e a banca, verso com a ficha
+catalográfica, resumos, listas e sumário. Não confundir com o TG ITA, que é a
+graduação (Times New Roman, margens 25/20, capa emoldurada). **Tese UNIFESP** segue as *Normas para formatação de
+dissertações e teses* da Biblioteca do Campus São Paulo: Arial 12, margens
+30/20 mm, seção primária em caixa alta que começa em página nova, resumo e
+abstract **estruturados**, declaração obrigatória de uso de IA generativa e
+folha de identificação (a numeração romana começa nela, em "iii").
+Tem bloco pré-textual próprio, `pretextuais-unifesp`.
 
 Essa troca muda a apresentação no editor e a impressão do navegador. A
 exportação do pacote LaTeX continua seguindo o formato Artbook nesta etapa.

@@ -143,7 +143,7 @@ test('prepara instruções para os projetos existentes na pasta escolhida', asyn
   assert.ok(projeto.arquivos.has('artbook.py'));
 });
 
-const TEMPLATES = ['artbook', 'tg-ita', 'tcc-unip'];
+const TEMPLATES = ['artbook', 'tg-ita', 'tese-ita', 'tcc-unip', 'tese-unifesp'];
 const skillsDosTemplates = TEMPLATES.flatMap((id) => [
   `.claude/skills/template-${id}/SKILL.md`, `.agents/skills/template-${id}/SKILL.md`,
 ]);

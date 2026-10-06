@@ -13,15 +13,55 @@
 
 Arquivos que um agente edita fora do IDE podem ser sobrescritos por buffers antigos abertos no editor, revertendo a mudança em silêncio. Já aconteceu com `app.ts`, `pretextuais-ita-folhas.mts` e `editorCompleto.ts`. Se um diff inexplicado aparecer num arquivo recém-editado, suspeitar de buffer antigo salvo por cima.
 
+### Marcas institucionais — decisão de produto, registrada
+
+**O produto reproduz o modelo que a instituição publica**: se o modelo oficial
+traz a marca, a nossa versão também traz. A marca do ITA fica na capa do TG ITA
+(`.marca-ita`, em `css/tg-ita.css`, no lugar medido do `4.Modelo_TG.pdf`) e os
+logos oficiais ficam nos cartões do seletor de template.
+
+- O commit `be0256c` ("Limpa o material de terceiros") tinha removido a marca da
+  capa por licenciamento; a decisão de produto posterior a trouxe de volta. **Não
+  reverta por conta própria** — prefira perguntar.
+- Arquivos, origem de cada um e a política estão em
+  `frontend/imagens/instituicoes/LEIA-ME.md`.
+- O teste `testes/perfis/browser_flow.py` afirma que a marca existe **e carrega**
+  (`img.complete && naturalWidth > 0`): um `<img>` quebrado passa por um teste que
+  só conta o elemento.
+- Logo claro num fundo claro some: o seletor tem placa própria para o logo e o
+  teste de contraste (WCAG, mínimo 3:1) barra um logo ilegível.
+
+### `$` de `app/dom.ts` — import circular devolve `undefined`, e o `!` do TS não protege
+
+O `$` é um `const` exportado por `frontend/src/app/dom.ts`. Num módulo que **também** é importado por `app.ts` (ex.: `ui/templates-modal.mts`), usar `$` no corpo do módulo/função que roda durante a avaliação pode pegar o import ainda não inicializado: `$('#x')` devolve `undefined`, e o erro que aparece é um `Cannot read properties of null (reading 'addEventListener')` **do outro lado da página** — o boot morre no meio e o editor fica em "carregando", sem nenhum erro apontando para a causa.
+
+- A anotação `$<T>(sel)!` do TypeScript **não** existe em runtime: ela não lança, só silencia o compilador.
+- Em módulos do `ui/` que participam do boot, use `document.getElementById` (com falha explícita nomeando o elemento) em vez do helper.
+- Sintoma de diagnóstico que localiza isso rápido: logar `!!document.getElementById(id)` **e** `!!document.querySelector('#id')` **e** `!!$('#id')` na mesma linha — o `getElementById` acha e o `$` não é a assinatura do problema.
+
 ## Railway
 
 - Dois serviços no Railway: **`meutemplate`** (web/API) e **`meutemplate-sinalizador`** (WebSocket) — renomeados; o projeto se chama `meutemplate`. O repo está **linkado ao sinalizador** — para subir o web, usar `railway up -s meutemplate`.
-  - **Os domínios continuam os antigos** (`chimera-templates-production.up.railway.app` e `chimera-sinalizador-production.up.railway.app`): o rename de serviço NÃO recria o domínio gerado. A URL de sinalização do web aponta para o domínio antigo de propósito, e ele continua ativo.
+  - **Domínios (trocados em 2026-10-06):** `meutemplate-production.up.railway.app` (web) e `meutemplate-sinalizador-production.up.railway.app` (sinalizador). Os antigos `chimera-*-production.up.railway.app` foram apagados e regerados — **rename de serviço não recria o domínio gerado**, e é **um `*.up.railway.app` por serviço**. Para trocar: `railway domain update <antigo> --domain <novo>` (renomeia, sem janela sem domínio) ou `railway domain delete <antigo> --yes` + `railway domain`. Nos dois casos a URL pública muda e, se for a do sinalizador, é obrigatório atualizar `MEUTEMPLATE_SIGNALING_WS_URL` no web e deixar o redeploy terminar.
+  - **Endereço público do site: `https://www.meutemplate.com.br`** — domínio personalizado no serviço web, certificado Let's Encrypt emitido pelo Railway (2026-10-06). O DNS está no **Hostinger** e exige **os dois** registros: `CNAME www → <alvo>.up.railway.app` (roteia) **e** `TXT _railway-verify.www → railway-verify=…` (prova a posse). Só o CNAME dá **404**; o alvo e o token são por domínio e aparecem em `railway domain <domínio>` / `railway domain status <domínio>`. A verificação leva ~15 min, não mexa no DNS nesse intervalo.
+  - **A raiz `meutemplate.com.br` não resolve — de propósito.** O plano é manter só o `www` por ora. Motivo: o Hostinger **não aceita CNAME em `@`**, e o Railway só suporta raiz via *CNAME flattening*/ALIAS dinâmico — ele lista o Hostinger entre os provedores **não** suportados ([docs](https://docs.railway.com/networking/domains/working-with-domains)). O ALIAS do Hostinger *não* é alternativa confiável. Para ter a raiz: apontar os nameservers para o **Cloudflare** (grátis) e recriar lá os registros do `www`. O plano Hobby permite **2 domínios personalizados** por serviço.
+  - **O domínio privado tem o mesmo defeito — e é inofensivo.** `RAILWAY_PRIVATE_DOMAIN` continua `chimera-templates.railway.internal` / `chimera-sinalizador.railway.internal` apesar do rename: nomes gerados ficam congelados no nome de criação, e **não existe API nem CLI para renomear o domínio privado** (`serviceInstanceUpdate` não tem esse campo; as mutações de rede privada estão deprecadas — "managed by the platform"). **Não recrie o serviço para "consertar"**: custaria as variáveis, o build e o domínio `www` (que ganharia outro alvo CNAME e outro token TXT, obrigando a refazer o DNS). Nada aqui usa `railway.internal`, e navegador não alcança a rede privada. Se um dia houver chamada entre serviços, referencie `${{meutemplate.RAILWAY_PRIVATE_DOMAIN}}` em vez de escrever o nome à mão.
   - O link do CLI é **chaveado pelo caminho absoluto** da pasta: depois de mover o repo, rode `railway link` de novo, ou os comandos que dependem do link (`volume`, `domain`, `deployment`) reclamam de "no service linked".
-- **Prefixo das variáveis: `MEUTEMPLATE_*`.** O código lê `MEUTEMPLATE_<X>` com queda para o antigo `ARTBOOK_<X>` (`ambiente()` em `backend/serve.py`), então a troca no painel pode ser feita depois do deploy sem derrubar dados nem sinalização. As antigas: `ARTBOOK_DATA_DIR`, `ARTBOOK_SIGNALING_WS_URL`, `ARTBOOK_ICE_SERVERS`, `ARTBOOK_FRONTEND_DIR`. No serviço web as duas grafias coexistem hoje (`MEUTEMPLATE_*` e `ARTBOOK_*` com o mesmo valor) — remover as antigas quando o deploy novo estiver confirmado.
+- **Prefixo das variáveis: `MEUTEMPLATE_*`.** O código lê `MEUTEMPLATE_<X>` com queda para o antigo `ARTBOOK_<X>` (`ambiente()` em `backend/serve.py`), então a troca no painel pode ser feita depois do deploy sem derrubar dados nem sinalização. As antigas: `ARTBOOK_DATA_DIR`, `ARTBOOK_SIGNALING_WS_URL`, `ARTBOOK_ICE_SERVERS`, `ARTBOOK_FRONTEND_DIR`. As antigas já foram removidas do serviço web (conferido em 2026-10-06: só existem `MEUTEMPLATE_*`).
 - Sinalização exige domínio público no sinalizador + `MEUTEMPLATE_SIGNALING_WS_URL` no serviço web (frontend lê via `/api/config` em runtime, sem rebuild).
 - `MEUTEMPLATE_ICE_SERVERS` (JSON) configura STUN/TURN para WebRTC fora de LAN — ver `DEPLOY-RAILWAY.md`. `iceServers: []` só funciona em loopback/LAN.
-- Não fazer `railway up` com árvore em estado inconsistente (migrações em andamento de outro agente): o upload é do working tree inteiro.
+- Não fazer `railway up` com árvore em estado inconsistente (migrações em andamento de outro agente): o upload é do working tree inteiro. **E o git não participa**: `railway up` envia o que está no disco, então não existe "falta commitar" — o que existe é árvore pela metade indo para produção. Confira antes (`python3 -m py_compile $(find backend -name '*.py')`, `node scripts/verificar-fronteira.mjs`, `npm run build`): um backend quebrado **derruba o site inteiro**, não só a rota.
+
+## Recursos de nuvem (o repo privado `enterprise`)
+
+O lado aberto pergunta por **capacidade** (`cloud.compilar`) e não sabe de plano nem preço. As capacidades de servidor (121: geração de figura, estatística, química, 3D…) moram no repo privado e são alcançadas por um **proxy same-origin**.
+
+- **Como liga:** no serviço web, `MEUTEMPLATE_MODE=cloud` + `MEUTEMPLATE_ENTERPRISE_URL`. Sem os dois, `backend/serve.py:_autorizar_cloud` fecha `/api/cloud/v1/*` com **403** (é o modo self-host, e é o padrão). Com eles, o backend **repassa** `/api/cloud/v1/*` para a URL da empresa, encaminhando headers, cookies e corpo — o navegador nunca fala com o enterprise, então não há CORS e **o control plane não precisa ser público**. `/api/config` passa a devolver `mode` e `enterpriseUrl` (é por aí que se confere, de fora, qual modo está no ar).
+- **Rede privada não atravessa projeto.** O enterprise está no **mesmo projeto** e é alcançado por `http://meutemplate-enterprise.railway.internal:8080`, sem domínio público. Se um dia for para outro projeto, a conexão passa a ser pela internet — e aí o control plane fica exposto e precisa de HTTPS e endurecimento.
+- **Modo de acesso livre (fase de testes):** `MEUTEMPLATE_ACESSO_LIVRE=1` no enterprise concede todas as capacidades a **qualquer visitante, sem login** (`capacidades.usuario_atual`). Ele **não** abre `/auth/*` (usa `current_user` direto) nem `/admin/*` (`require_admin`) — cinco testes em `control/tests/test_acesso.py` travam esse limite. Desligar = remover a variável. **Sem rate limit**: enquanto estiver ligado, qualquer um queima CPU (RDKit, 3D) e dispara chamadas a PubChem/RCSB.
+- **Armadilha de imagem:** o wheel do RDKit linka contra libs que o `python:3.12-slim` não traz, e o import acontece **no boot** (`services/estruturas.py`) — o processo inteiro morre, não só a rota de química. Faltavam `libX11-6 libXext6 libxrender1 libexpat1 libtcl8.6 libtk8.6` (lista obtida com `ldd` sobre todos os `.so` da árvore Python, não a olho). **Antes de gastar um deploy, teste local:** `podman build -t x . && podman run -d -p 18080:8080 -e MEUTEMPLATE_ACESSO_LIVRE=1 -e MEUTEMPLATE_DATA_DIR=/tmp/d x` e bata em `/api/cloud/v1/health` e `/api/cloud/v1/med/ecg`. O Docker desta máquina **não tem daemon**; o `podman` funciona.
+- **O banco do enterprise é SQLite** em `MEUTEMPLATE_DATA_DIR` → Volume montado em `/data` (sem ele as contas somem a cada deploy). Postgres é o caminho quando a cobrança for real.
+- **`POST /api/imagens` só aceita PNG/JPEG** (`\x89PNG` / `\xff\xd8\xff`) e responde **415** para SVG. Como várias capacidades devolvem `image/svg+xml`, o painel **rasteriza no navegador** antes de salvar; o documento guarda `imagens/<sha256[:24]>.png`.
 
 ## Fronteira aberto × nuvem (open core)
 

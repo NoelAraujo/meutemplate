@@ -152,6 +152,29 @@ html[data-composicao="uma-coluna"] .capitulo {
 }
 html[data-composicao="uma-coluna"] .capitulo .num { color: #000; }
 html[data-composicao="uma-coluna"] .capitulo .tit { margin-left: 6pt; }
+
+/* Título que ocupa mais de uma linha: a 2.ª linha alinha sob a 1.ª letra da
+ * 1.ª palavra (NBR 6024:2012, 4.1 i — vale para todos os níveis).
+ *
+ * Com o indicativo e o título como dois pedaços INLINE, a linha quebrada
+ * voltava para a borda da mancha e o título perdia o alinhamento — medido nos
+ * quatro perfis antes desta regra. A linha vira flex só quando há indicativo:
+ * o título ganha caixa própria, começa depois do número e quebra dentro dela.
+ *
+ * O `:has(.num)` é o que separa os dois casos. Título SEM indicativo numérico
+ * (Resumo, Sumário, Referências) é CENTRADO pela NBR 14724:2024 5.2.3, e sob
+ * `display: flex` o `text-align: center` deixaria de centralizar. */
+html[data-composicao="uma-coluna"] :is(.capitulo, .secao, .subsecao, .subsubsecao, .subsubsubsecao):has(.num) {
+  display: flex;
+  align-items: baseline;
+}
+html[data-composicao="uma-coluna"] :is(.capitulo, .secao, .subsecao, .subsubsecao, .subsubsubsecao):has(.num) .num {
+  flex: 0 0 auto;
+}
+html[data-composicao="uma-coluna"] :is(.capitulo, .secao, .subsecao, .subsubsecao, .subsubsubsecao):has(.num) .tit {
+  flex: 1 1 auto;
+  min-width: 0;
+}
 html[data-composicao="uma-coluna"] .secao {
   margin: 8mm 0;
   padding: 0;
@@ -174,9 +197,44 @@ html[data-composicao="uma-coluna"] .legenda,
 html[data-composicao="uma-coluna"] .credito-programa { color: #000; font-size: 10pt; line-height: 13.8pt; }
 html[data-composicao="uma-coluna"] .legenda .rotulo,
 html[data-composicao="uma-coluna"] .credito-programa .rotulo { text-decoration: none; }
+/* A identificação (tipo, número, título, fonte e legenda) ACOMPANHA AS MARGENS
+ * DA ILUSTRAÇÃO: NBR 14724:2024 §5.8. Medidos, o TG do ITA e o `.docx` da
+ * UNIFESP começam a legenda no x da imagem (Δ ≤ 0,33 mm) — não centralizada na
+ * mancha. A moldura recebe o mesmo teto de largura da imagem e centra a caixa
+ * na mancha; dentro dela a legenda é alinhada à esquerda, como os modelos. */
+html[data-composicao="uma-coluna"] .figura-moldura { margin-inline: auto; }
+html[data-composicao="uma-coluna"] .figura .legenda { text-align: left; }
+/* IBGE 1993 §8.3 — tabela que atravessa a página:
+ *   b) cada parte leva a sua indicação ("continua" / "continuação" / "conclusão");
+ *   d) o traço que fecha o rodapé aparece SÓ na parte com a última linha.
+ * Sem a segunda regra toda parte intermediária fechava a tabela, como se
+ * terminasse ali. */
+html[data-composicao="uma-coluna"] .tabela-indicacao {
+  margin-top: 2pt; font-size: 10pt; line-height: 13.8pt; text-align: right;
+}
+html[data-composicao="uma-coluna"] .tabela:not(.tabela-ultima) .tabela-grade { border-bottom-width: 0; }
+/* A nota geral da tabela (IBGE 1993 §4.8.2): explica os sinais convencionais das
+ * células. Vem DEPOIS da fonte — a ordem do rodapé é Fonte → Nota geral →
+ * notas específicas (§4.10 a §4.12). */
+html[data-composicao="uma-coluna"] .tabela-nota-geral {
+  margin-top: 2pt; font-size: 10pt; line-height: 13.8pt; text-align: left;
+}
+/* O índice do perfil acadêmico: entrelinha do corpo e o título já centralizado
+ * pelo `.capitulo-pos-textual` (NBR 14724 §5.2.3: título sem indicativo é
+ * centralizado). */
+html[data-composicao="uma-coluna"] .indice { line-height: var(--entrelinha); }
+html[data-composicao="uma-coluna"] .indice-entrada { line-height: var(--entrelinha); }
+
 html[data-composicao="uma-coluna"] .tabela-grade { border-color: #000; }
 html[data-composicao="uma-coluna"] .tabela-grade th,
 html[data-composicao="uma-coluna"] .tabela-grade td { background: #fff; }
+/* Listra zebrada é enfeite do Artbook (`--codetop`, bege claro) e não existe em
+ * tabela acadêmica: as normas tabulares do IBGE, que a ABNT NBR 14724 manda
+ * seguir, descrevem a tabela em preto e branco, com traços horizontais e sem
+ * fechamento lateral. O bloco `tabela` guarda a opção `listrada` no dado, então
+ * o perfil acadêmico precisa apagá-la aqui — senão um projeto migrado do
+ * Artbook chega com faixas bege na banca. */
+html[data-composicao="uma-coluna"] .tabela-grade .tabela-linha-listrada { background: transparent; }
 html[data-composicao="uma-coluna"] .codigo .cartao-codigo { background: #fff; color: #000; }
 html[data-composicao="uma-coluna"] .codigo .kw,
 html[data-composicao="uma-coluna"] .codigo .cm,

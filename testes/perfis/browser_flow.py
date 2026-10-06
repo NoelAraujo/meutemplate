@@ -98,10 +98,13 @@ try:
         page.locator('.painel-tab[data-tab="inserir"]').click()
         page.locator('.paleta-pretextuais').click()
         page.locator('.papel-pretextual-capa').wait_for()
-        # A marca do ITA saiu da capa (era material de terceiros). O teste passou
-        # a garantir o CONTRÁRIO do que garantia: que ninguém reintroduza uma
-        # marca institucional de terceiros na folha.
-        assert page.locator('.papel-pretextual-capa .marca-ita').count() == 0
+        # A capa leva a MARCA DA INSTITUIÇÃO, como o modelo oficial do ITA: o
+        # produto reproduz o modelo que a instituição publica. Confere que a
+        # marca está lá E que o arquivo carrega — um `<img>` quebrado passaria
+        # por um teste que só contasse o elemento.
+        marca = page.locator('.papel-pretextual-capa .marca-ita')
+        assert marca.count() == 1
+        assert marca.evaluate('(img) => img.complete && img.naturalWidth > 0')
         assert page.locator('.papel-pretextual').count() == 11
         assert page.locator('.papel-pretextual-lista-figuras').count() == 0
         assert page.locator('.papel-pretextual-lista-tabelas').count() == 0

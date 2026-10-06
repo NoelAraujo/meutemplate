@@ -28,7 +28,7 @@
 // ============================================================================
 
 import { capitulo } from './registry/blocos/capitulo.ts';
-import { secao, subsecao, subsubsecao } from './registry/blocos/secao.ts';
+import { secao, subsecao, subsubsecao, subsubsubsecao } from './registry/blocos/secao.ts';
 import { paragrafo } from './registry/blocos/paragrafo.ts';
 import { lista } from './registry/blocos/lista.ts';
 import { notaLateral } from './registry/blocos/nota-lateral.ts';
@@ -38,9 +38,11 @@ import { equacao } from './registry/blocos/equacao.ts';
 import { prancha } from './registry/blocos/prancha.ts';
 import { tabela } from './registry/blocos/tabela.ts';
 import { referencia } from './registry/blocos/referencia.ts';
+import { indice } from './registry/blocos/indice.ts';
 import { figura } from './registry/blocos/figura.ts';
 import { pretextuaisIta } from './registry/blocos/pretextuais-ita.ts';
 import { pretextuaisUnip } from './registry/blocos/pretextuais-unip.ts';
+import { pretextuaisUnifesp } from './registry/blocos/pretextuais-unifesp.ts';
 import { agruparPorCategoria, type CategoriaAgrupada } from './registry/paleta.ts';
 
 // A API pública é a mesma de antes do split: `blocks`, `paletaPorCategoria`,
@@ -55,6 +57,7 @@ export const blocks = {
   secao,
   subsecao,
   subsubsecao,
+  subsubsubsecao,
   paragrafo,
   lista,
   'nota-lateral': notaLateral,
@@ -64,9 +67,11 @@ export const blocks = {
   prancha,
   tabela,
   referencia,
+  indice,
   figura,
   'pretextuais-ita': pretextuaisIta,
   'pretextuais-unip': pretextuaisUnip,
+  'pretextuais-unifesp': pretextuaisUnifesp,
 };
 
 /** A paleta agrupada, na ordem das categorias (categoria sem bloco sai fora). */

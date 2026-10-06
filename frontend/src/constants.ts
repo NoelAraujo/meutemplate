@@ -36,6 +36,7 @@ export const TIPO_BLOCO = {
   SECAO: 'secao',
   SUBSECAO: 'subsecao',
   SUBSUBSECAO: 'subsubsecao',
+  SUBSUBSUBSECAO: 'subsubsubsecao',
   PARAGRAFO: 'paragrafo',
   LISTA: 'lista',
   CODIGO: 'codigo',
@@ -45,9 +46,11 @@ export const TIPO_BLOCO = {
   NOTA_LATERAL: 'nota-lateral',
   CITACAO: 'citacao',
   REFERENCIA: 'referencia',
+  INDICE: 'indice',
   PRANCHA: 'prancha',
   PRETEXTUAIS_ITA: 'pretextuais-ita',
   PRETEXTUAIS_UNIP: 'pretextuais-unip',
+  PRETEXTUAIS_UNIFESP: 'pretextuais-unifesp',
 } as const;
 export type TipoBloco = (typeof TIPO_BLOCO)[keyof typeof TIPO_BLOCO];
 

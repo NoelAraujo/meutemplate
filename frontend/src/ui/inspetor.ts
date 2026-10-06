@@ -523,7 +523,8 @@ export function criarInspetor({
     if (temInline && def.dicaInline && !compostaIta) {
       html += `<div class="ajuda" style="margin-bottom:8px">${def.dicaInline}</div>`;
     }
-    if (b.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA || b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP) {
+    if (b.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA || b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP
+      || b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIFESP) {
       const destacado = document.documentElement.dataset.pretextualDestaques === 'todos';
       html += `<div class="campo pretextual-destaques"><button type="button" class="pretextual-destaque-toggle" data-pretextual-destacar aria-pressed="${destacado}">${destacado ? 'Ocultar realce adicional' : 'Realçar campos editáveis'}</button></div>`;
       if (b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP && document.documentElement.dataset.perfilDocumento === 'tcc-unip') {
@@ -576,6 +577,7 @@ export function criarInspetor({
             : 'Preencha o Resumo ou as Palavras-chave para habilitar a tradução.'}</p></div>`);
         const paginasOpcionais = '<div class="unip-opcoes-grade">'
           + opcao('temDedicatoria', 'Dedicatória') + opcao('temAgradecimentos', 'Agradecimentos') + opcao('temEpigrafe', 'Epígrafe')
+          + opcao('temErrata', 'Errata')
           + '</div>';
         html += grupoUnip('unip-pre-textuais', 'Páginas pré-textuais opcionais', paginasOpcionais);
         const listasOpcionais = '<div class="unip-opcoes-grade">'
@@ -588,7 +590,31 @@ export function criarInspetor({
           + '<div class="unip-acoes-pos-textuais"><button type="button" data-adicionar-pos-textual="apendice">+ Adicionar apêndice</button>'
           + '<button type="button" data-adicionar-pos-textual="anexo">+ Adicionar anexo</button></div>');
       }
-      if (b.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA && document.documentElement.dataset.perfilDocumento === 'tg-ita') {
+      if (b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIFESP
+        && document.documentElement.dataset.perfilDocumento === 'tese-unifesp') {
+        const opcaoU = (chave: string, rotulo: string) => `<label class="rotulo-checkbox"><input type="checkbox" data-key="${chave}"${b.dados[chave] === true ? ' checked' : ''}> <span>${rotulo}</span></label>`;
+        html += '<div class="ajuda">Capa, folha de rosto, ficha, folha de identificação, aprovação e resumo estruturado são editados diretamente nas folhas.</div>';
+        html += '<details class="grupo-campos" data-grupo="unifesp-pre-textuais" open><summary>Páginas opcionais</summary><div class="grupo-corpo">'
+          + '<div class="opcoes-coluna" style="display:flex;flex-direction:column;gap:6px;margin:6px 0;">'
+          + opcaoU('temErrata', 'Errata')
+          + opcaoU('temDedicatoria', 'Dedicatória')
+          + opcaoU('temAgradecimentos', 'Agradecimentos')
+          + opcaoU('temEpigrafe', 'Epígrafe')
+          + '</div></div></details>';
+        html += '<details class="grupo-campos" data-grupo="unifesp-listas"><summary>Listas</summary><div class="grupo-corpo">'
+          + '<div class="ajuda">A norma 4.1.15 pede a lista de figuras e a de tabelas quando houver cinco ou mais. Deixe desmarcado para seguir a contagem automática.</div>'
+          + '<div class="opcoes-coluna" style="display:flex;flex-direction:column;gap:6px;margin:6px 0;">'
+          + opcaoU('temListaFiguras', 'Lista de figuras')
+          + opcaoU('temListaTabelas', 'Lista de tabelas')
+          + opcaoU('temAbreviaturas', 'Lista de abreviaturas, siglas e símbolos')
+          + '</div></div></details>';
+        html += '<details class="grupo-campos" data-grupo="unifesp-ia"><summary>Declaração de uso de IA</summary><div class="grupo-corpo">'
+          + '<div class="ajuda">A declaração é obrigatória (norma 4.1.10). A folha sai por padrão com as duas declarações — a de uso e a negativa; apague a que não se aplica.</div>'
+          + `<label class="rotulo-checkbox"><input type="checkbox" data-key="temDeclaracaoIA"${b.dados.temDeclaracaoIA !== false ? ' checked' : ''}> <span>Incluir a folha de declaração</span></label>`
+          + '</div></details>';
+      }
+      if (b.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA
+        && ['tg-ita', 'tese-ita'].includes(document.documentElement.dataset.perfilDocumento!)) {
         // Os grupos dobráveis usam o mesmo .grupo-campos da figura; o id entra
         // em `abertos` no toggle e sobrevive ao redesenho. Se nenhum grupo do
         // bloco estiver aberto, o primeiro abre — regra do agruparEmSecoes.
@@ -620,6 +646,8 @@ export function criarInspetor({
         const temDedicatoria = paginaOpcionalAtiva(b.dados, 'dedicatoria');
         const temAgradecimentos = paginaOpcionalAtiva(b.dados, 'agradecimentos');
         const temEpigrafe = paginaOpcionalAtiva(b.dados, 'epigrafe');
+        // Direto, e não `paginaOpcionalAtiva`: a errata nasce desligada.
+        const temErrata = b.dados.temErrata === true;
 
         html += grupoPretextual('pretextual-orientacao', 'Orientação',
           controlesOrientador(b.dados, 'orientador')
@@ -637,6 +665,7 @@ export function criarInspetor({
           + `<label class="rotulo-checkbox"><input type="checkbox" data-key="temDedicatoria"${temDedicatoria ? ' checked' : ''}> <span>Dedicatória</span></label>`
           + `<label class="rotulo-checkbox"><input type="checkbox" data-key="temAgradecimentos"${temAgradecimentos ? ' checked' : ''}> <span>Agradecimentos</span></label>`
           + `<label class="rotulo-checkbox"><input type="checkbox" data-key="temEpigrafe"${temEpigrafe ? ' checked' : ''}> <span>Epígrafe</span></label>`
+          + `<label class="rotulo-checkbox"><input type="checkbox" data-key="temErrata"${temErrata ? ' checked' : ''}> <span>Errata</span></label>`
           + '</div></div>'
           + '<div class="campo pretextual-listas-opcionais"><label>Listas opcionais</label>';
         for (const lista of LISTAS_OPCIONAIS_ITA) {

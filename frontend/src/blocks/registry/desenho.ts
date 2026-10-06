@@ -21,15 +21,19 @@ export interface LinhaDesenho {
   codigo?: { codigo?: unknown; linguagem?: unknown; creditoPrograma?: unknown } | null;
 }
 
-export function legendaHTML({ bloco, ctx, rotulo, texto, campoLegenda = 'legenda', textoEditavel = true }: {
+export function legendaHTML({ bloco, ctx, rotulo, texto, campoLegenda = 'legenda', textoEditavel = true, incluirCredito = true, classeExtra = '' }: {
   bloco: BlocoDesenho;
   ctx: ContextoDesenho;
   rotulo: string;
   texto: string;
   campoLegenda?: string;
   textoEditavel?: boolean;
+  /** `false` deixa a fonte de fora: a TABELA a desenha sozinha, no rodapé. */
+  incluirCredito?: boolean;
+  /** Classe a mais no `<figcaption>` — a identificação da tabela de cada perfil. */
+  classeExtra?: string;
 }): string {
-  const credito = creditoDe(bloco);
+  const credito = incluirCredito ? creditoDe(bloco) : '';
   if (ctx.documento?.estilo?.id === 'tg-ita') {
     // O modelo ITA coloca título e fonte depois da identificação. Produção
     // própria não recebe autocitação, embora o campo continue editável.
@@ -37,7 +41,7 @@ export function legendaHTML({ bloco, ctx, rotulo, texto, campoLegenda = 'legenda
     const creditoVisivel = credito && !autoriaPropria;
     const creditoHTML = creditoVisivel
       ? ` (${comMarcas({ texto: credito, ctx, bloco, campo: 'credito' })})` : '';
-    return '<figcaption class="legenda legenda-ita">'
+    return `<figcaption class="legenda legenda-ita${classeExtra ? ' ' + classeExtra : ''}">`
       + `<span class="rotulo">${rotulo}</span>`
       + '<span class="travessao"> - </span>'
       + `<span class="texto"${textoEditavel ? editavel(bloco, campoLegenda) : ''}>${texto}</span>`
@@ -48,7 +52,7 @@ export function legendaHTML({ bloco, ctx, rotulo, texto, campoLegenda = 'legenda
     ? '<span class="travessao"> -- </span>'
       + `<span class="credito"${editavel(bloco, 'credito')}>${comMarcas({ texto: credito, ctx, bloco, campo: 'credito' })}</span>`
     : `<span class="travessao"> -- </span><span class="credito"${editavel(bloco, 'credito')}></span>`;
-  return `<figcaption class="legenda"><span class="rotulo">${rotulo}</span>${parte}`
+  return `<figcaption class="legenda${classeExtra ? ' ' + classeExtra : ''}"><span class="rotulo">${rotulo}</span>${parte}`
     + `<span class="texto"${textoEditavel ? editavel(bloco, campoLegenda) : ''}>${texto}</span>`
     + '</figcaption>';
 }
@@ -66,6 +70,37 @@ export function identificacaoIlustracaoUnipHTML({ bloco, rotulo, texto, campoLeg
     + `<span class="rotulo">${rotulo}</span><span class="travessao"> – </span>`
     + `<span class="texto"${textoEditavel ? editavel(bloco, campoLegenda) : ''}>${texto}</span>`
     + '</figcaption>';
+}
+
+/**
+ * A identificação da TABELA no template da UNIFESP: vai ACIMA da grade, em
+ * negrito, com o vão de 9,08 mm medido no `.docx` oficial (p.30). O CSS do
+ * perfil já estilizava `.unifesp-identificacao-tabela` — o gerador é que não
+ * emitia a classe, então a regra medida nunca valia no editor.
+ *
+ * O IBGE 1993 §8.3 a) manda repetir "o conteúdo do topo e o cabeçalho" em cada
+ * página da tabela: a identificação acompanha TODAS as partes.
+ */
+export function identificacaoTabelaUnifespHTML({ bloco, rotulo, texto }: {
+  bloco: BlocoDesenho;
+  rotulo: string;
+  texto: string;
+}): string {
+  return '<span class="unifesp-identificacao-tabela">'
+    + `<span class="rotulo">${rotulo}</span><span class="travessao"> – </span>`
+    + `<span class="texto"${editavel(bloco, 'legenda')}>${texto}</span></span>`;
+}
+
+/**
+ * A fonte/nota da tabela da UNIFESP: vai ABAIXO da grade e SÓ na última parte
+ * (IBGE 1993 §8.3 e) — "o conteúdo do rodapé aparece somente na página de
+ * conclusão").
+ */
+export function fonteTabelaUnifespHTML({ bloco, ctx }: { bloco: BlocoDesenho; ctx: ContextoDesenho }): string {
+  const credito = creditoDe(bloco);
+  return '<span class="unifesp-fonte"><span class="credito">'
+    + comMarcas({ texto: credito, ctx, bloco, campo: 'credito' })
+    + '</span></span>';
 }
 
 export function fonteIlustracaoUnipHTML({ bloco, ctx }: { bloco: BlocoDesenho; ctx: ContextoDesenho }): string {

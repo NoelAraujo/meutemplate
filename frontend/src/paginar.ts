@@ -30,8 +30,10 @@
 
 import { medidas } from './paginar/medidas.ts';
 import { numerarBlocos, montarCitacoes } from './paginar/numeracao.ts';
+import { estiloDeCitacao } from './perfis/estilo-citacao.mts';
 import { montarCapitulos } from './paginar/capitulos.ts';
 import { montarPaginas, numerarFolios } from './paginar/paginas.ts';
+import { preencherIndice } from './paginar/indice.ts';
 import { atualizarPaginasReferenciadas } from './perfis/pretextuais-ita.mts';
 
 export { pxDe, medir, limparCacheDeMedidas } from './paginar/medidas.ts';
@@ -52,16 +54,21 @@ export function paginar(doc: any, registry: any, { composicao = 'duas-colunas' }
   const contadorNotas = { prox: 1 };
 
   const { numeros, rotulos } = numerarBlocos(doc);
-  const { refsCitadas, citacoes } = montarCitacoes(doc);
+  const estiloCitacao = estiloDeCitacao(doc.estilo?.id);
+  const { refsCitadas, citacoes, numerosCitacao } = montarCitacoes(doc, estiloCitacao);
   // `literal` vale para todo o documento: é o botão "texto literal" do editor.
-  const ctx = { numeros, contadorNotas, literal: !!doc.literal, citacoes, rotulos, documento: doc, refsCitadas };
+  // `numerosCitacao` só existe no estilo Vancouver (chamada numérica); no
+  // autor-data ele fica vazio e as citações seguem como sempre.
+  const ctx = { numeros, contadorNotas, literal: !!doc.literal, citacoes, numerosCitacao, estiloCitacao, rotulos, documento: doc, refsCitadas };
   const capitulos = montarCapitulos({
-    doc, registry, ctx, contadorNotas, refsCitadas, citacoes, rotulos, composicao,
+    doc, registry, ctx, contadorNotas, refsCitadas, citacoes, numerosCitacao, estiloCitacao, rotulos, composicao,
   });
   const perfil = doc.estilo?.id || '';
   const paginas = montarPaginas({ capitulos, M, registry, avisos, composicao, perfil });
   numerarFolios(paginas, perfil);
   atualizarPaginasReferenciadas(paginas, { numeroImpresso: perfil === 'tcc-unip' });
+  // As páginas de cada cabeçalho do índice: só agora toda folha tem número.
+  preencherIndice(paginas, doc);
 
   return { paginas, avisos, numeros, rotulos, citacoes };
 }

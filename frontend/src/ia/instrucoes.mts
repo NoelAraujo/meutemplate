@@ -57,9 +57,20 @@ ${SINTAXE_INLINE}`;
  * o caso mais comum resolvido sem pergunta: modelos pequenos seguem a ÚLTIMA
  * instrução que leem, e um "pergunte se faltar" solto vencia a regra certa.
  */
+/**
+ * Bloco de pré-textuais de cada template. O nome e a chave curta andam juntos:
+ * escrever "pretextuais-ita" na skill da UNIFESP manda o agente editar um bloco
+ * que não existe no projeto (e a chave `U` só existe desde a UNIFESP).
+ */
+const BLOCO_PRETEXTUAL: Record<string, { nome: string; chave: string }> = {
+  'tcc-unip': { nome: 'pretextuais-unip', chave: '"T":"pretextuais-unip"' },
+  'tese-unifesp': { nome: 'pretextuais-unifesp', chave: '"T":"U"' },
+  'tg-ita': { nome: 'pretextuais-ita', chave: '"T":"I"' },
+  'tese-ita': { nome: 'pretextuais-ita', chave: '"T":"I"' },
+};
+
 export function montarRegrasDoTemplate(perfil: string): string {
-  const pretextual = perfil === 'tcc-unip' ? 'pretextuais-unip' : 'pretextuais-ita';
-  const chavePretextual = perfil === 'tcc-unip' ? '"T":"pretextuais-unip"' : '"T":"I"';
+  const { nome: pretextual, chave: chavePretextual } = BLOCO_PRETEXTUAL[perfil] ?? BLOCO_PRETEXTUAL['tg-ita'];
 
   const preTextuais = `PÁGINAS PRÉ-TEXTUAIS
 Capa, folha de rosto, orientação, resumo e apêndices/anexos ligados ou
@@ -79,6 +90,14 @@ Nos campos de nome vai só o nome, sem título nem papel ("Helena Duarte", não
 o título a partir do gênero e da titulação. A titulação aceita SOMENTE estes
 valores: "doutor" (Dr., Dra., PhD), "mestre" (Me., Ma., MSc), "especialista"
 (Esp.), "professor" (só Prof./Profa.) ou "" (não informada).`;
+
+  const orientacaoUnifesp = `ORIENTAÇÃO E BANCA
+No bloco pretextuais-unifesp a orientação e a banca são campos simples, sem
+gênero nem titulação (este template não tem esses campos — escreva o nome como
+ele deve sair impresso): orientador e coorientador levam o nome completo,
+temCoorientador liga a linha da coorientação e orientadorInstituicao é a
+instituição de origem do orientador. A banca usa banca0 a banca4 (nomes) com
+banca0Instituicao a banca4Instituicao, e dataAprovacao no formato DD/MM/AAAA.`;
 
   const tabelas = `TABELAS
 Uma tabela é um bloco "T":"t". Em d.tabela.linhas vai uma matriz de textos: a
@@ -126,6 +145,53 @@ Exemplo completo (tabela no Apêndice A; o bloco pretextuais-unip tem "i":"bnjxa
   if (perfil === 'artbook') return [tabelas, `APÊNDICES
 O template Artbook não tem apêndice. Não invente um nem use _posTextual; se
 pedirem um apêndice, pergunte em qual seção existente o conteúdo deve entrar.`].join('\n\n');
+
+  // `tese-ita` compartilha o bloco `pretextuais-ita` com o TG, mas as folhas são
+  // outras (a pós não tem capa; tem verso com a ficha catalográfica).
+  if (perfil === 'tese-ita') {
+    return [`PÁGINAS PRÉ-TEXTUAIS
+A folha de rosto, o verso com a ficha catalográfica, o resumo, o abstract, as
+listas e o sumário moram no bloco pretextuais-ita (linha com "T":"I"). Ele já
+existe quando o autor o inseriu: edite os campos dele, nunca crie outro. Na pós
+NÃO existe capa — a primeira folha é a de rosto, com a natureza do trabalho e a
+banca na mesma página.`, orientacao, tabelas].join('\n\n');
+  }
+
+  // `tese-unifesp` tem bloco PRÓPRIO: a lista de folhas e a ordem não são as
+  // mesmas do TCC UNIP (a UNIFESP tem folha de identificação, declaração de uso
+  // de IA e resumo ESTRUTURADO).
+  if (perfil === 'tese-unifesp') {
+    return [`PÁGINAS PRÉ-TEXTUAIS
+Capa, folha de rosto, ficha catalográfica (no verso da folha de rosto), folha de
+identificação, folha de aprovação, declaração de uso de IA, resumo e abstract
+moram no bloco pretextuais-unifesp (linha com "T":"U"). Ele já existe quando o
+autor o inseriu: edite os campos dele, nunca crie outro.
+O resumo da UNIFESP é ESTRUTURADO, em quatro partes: Objetivo, Métodos,
+Resultados e Conclusão (norma 4.1.12). Não escreva o resumo em parágrafo único.
+A declaração de uso de IA generativa é obrigatória (norma 4.1.10); quando não
+houve uso, fica a declaração negativa.`, orientacaoUnifesp, tabelas, `APÊNDICES E ANEXOS
+Na UNIFESP o apêndice e o anexo são identificados por NÚMEROS consecutivos —
+"Apêndice 1 – Questionário inicial (maternidade)", não "APÊNDICE A" (norma
+4.3.1/4.3.2). Os campos são os mesmos do TCC UNIP: temApendice, tituloApendice e
+conteudoApendice no bloco pretextuais-unifesp (e temAnexo, tituloAnexo,
+conteudoAnexo). Qualquer bloco pode ir para dentro de um apêndice: é um bloco
+comum com d._posTextual, como no perfil TCC UNIP, trocando o grupo e a letra:
+  "campo":"conteudoApendice", "grupo":"__apendice-unifesp",
+  "letra":"<NÚMERO>", "tipoElemento":"apendice"
+O PRIMEIRO apêndice é o próprio bloco pretextuais-unifesp (letra "1"); os
+seguintes são blocos com _posTextual, numerados "2", "3"… em ordem. Para ANEXO é
+igual, trocando temAnexo/tituloAnexo/conteudoAnexo, o grupo para
+"__anexo-unifesp" e o tipoElemento para "anexo".`].join('\n\n');
+  }
+
+  // Perfil acadêmico ainda sem gerador de pré-textuais.
+  if (!['tg-ita', 'tcc-unip', 'artbook'].includes(perfil)) {
+    return [tabelas, `TEMPLATE ${perfil}
+Este template ainda não tem bloco de páginas pré-textuais no projeto.ndjson:
+capa, folha de rosto e resumo não são gerados pelo editor. Não crie um bloco
+"pretextuais-ita", "pretextuais-unip" nem "pretextuais-unifesp" — eles pertencem
+a outro template e seriam ignorados. Escreva só o corpo do trabalho.`].join('\n\n');
+  }
 
   return [orientacao, tabelas,
     `Template ${perfil}: use só os campos listados e não invente suporte a apêndices.`].join('\n\n');

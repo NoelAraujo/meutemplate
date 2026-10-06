@@ -79,7 +79,9 @@ const NAMESPACOS_VERIFICADOS = ['cloud'];
 /** Marcador de linha para fixtures negativas — ver o uso no laço abaixo. */
 const ESCAPE_FRONTEIRA = 'fronteira-ok';
 const LITERAL_DE_CAPACIDADE = new RegExp(
-  `['"\`]((?:${NAMESPACOS_VERIFICADOS.join('|')})\\.[a-z0-9-]+(?:\\.[a-z0-9-]+)*)['"\`]`, 'g');
+  // `_` entra no conjunto: o vocabulário usa underscore (`cloud.foo_bar` seria
+  // ignorado em silêncio sem isto) — é a mesma forma do teste de capacidades.
+  `['"\`]((?:${NAMESPACOS_VERIFICADOS.join('|')})\\.[a-z0-9_-]+(?:\\.[a-z0-9_-]+)*)['"\`]`, 'g');
 for (const arquivo of arquivos()) {
   if (!codeExt(arquivo) || arquivo === VERIFICADOR) continue;
   const conteudo = ler(arquivo);

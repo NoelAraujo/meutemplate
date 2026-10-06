@@ -68,10 +68,15 @@ export function criarPaleta({
     desenhar() {
       elPaleta.innerHTML = '';
       if (pretextuaisAtivo() && aoInserirPretextuais) {
-        const unip = perfilPretextual() === 'tcc-unip';
+        const perfil = perfilPretextual();
+        const unip = perfil === 'tcc-unip';
+        const teseIta = perfil === 'tese-ita';
+        const teseUnifesp = perfil === 'tese-unifesp';
         const grupo = document.createElement('div');
         grupo.className = 'paleta-grupo';
-        grupo.textContent = unip ? 'Trabalho acadêmico · UNIP' : 'Trabalho de Graduação · ITA';
+        grupo.textContent = unip ? 'Trabalho acadêmico · UNIP'
+          : teseIta ? 'Tese · ITA (pós-graduação)'
+            : teseUnifesp ? 'Tese · UNIFESP' : 'Trabalho de Graduação · ITA';
         elPaleta.appendChild(grupo);
         const atalho = document.createElement('button');
         atalho.type = 'button';
@@ -79,7 +84,11 @@ export function criarPaleta({
         atalho.textContent = unip ? 'Inserir elementos pré-textuais' : 'Inserir páginas pré-textuais';
         atalho.title = unip
           ? 'Adiciona capa, rosto, ficha catalográfica, aprovação, resumos, listas e sumário'
-          : 'Adiciona capa, folhas iniciais, resumos, listas necessárias e sumário em uma ação';
+          : teseIta
+            ? 'Adiciona folha de rosto, verso com a ficha catalográfica, resumos, listas necessárias e sumário em uma ação'
+            : teseUnifesp
+              ? 'Adiciona capa, folha de rosto, ficha, folha de identificação, aprovação, declaração de IA, resumo estruturado, listas e sumário'
+              : 'Adiciona capa, folhas iniciais, resumos, listas necessárias e sumário em uma ação';
         atalho.addEventListener('click', aoInserirPretextuais);
         elPaleta.appendChild(atalho);
         if (unip) {

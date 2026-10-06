@@ -10,6 +10,7 @@
 // ============================================================================
 
 import { TIPO_BLOCO } from '../constants.ts';
+import type { EstiloCitacao } from '../perfis/estilo-citacao.mts';
 import { chavesCitadas, desambiguar, chaveDeOrdem } from '../bibliografia.ts';
 import { normalizarFigura } from '../math/figuras.ts';
 import { linhasComFigura } from '../blocks/prancha.mts';
@@ -44,9 +45,13 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
   // No Artbook, flutuantes e equações correm pelo documento inteiro. O perfil
   // TG ITA também mantém a contagem de programas global, mas reinicia figuras,
   // tabelas e equações em cada capítulo, como o exemplo 4.1 do modelo.
-  const contagem: Record<string, number> = { capitulo: 0, secao: 0, subsecao: 0, subsubsecao: 0, figura: 0, programa: 0, equacao: 0, tabela: 0 };
+  const contagem: Record<string, number> = { capitulo: 0, secao: 0, subsecao: 0, subsubsecao: 0, subsubsubsecao: 0, figura: 0, programa: 0, equacao: 0, tabela: 0 };
   const tgIta = doc.estilo?.id === 'tg-ita';
   const tccUnip = doc.estilo?.id === 'tcc-unip';
+  // A pós-graduação do ITA conta figura/tabela/equação por capítulo, como o TG
+  // (o modelo traz "FIGURA 1.2" e "TABELA 4.1"). O UNIFESP conta tudo em
+  // sequência contínua ("Figura 1", "Tabela 1", norma 3), como o Artbook.
+  const numerarPorCapitulo = tgIta || doc.estilo?.id === 'tese-ita';
   const contagemPorCapitulo: Record<string, number> = { figura: 0, equacao: 0, tabela: 0 };
   const contagensPosTextuais = new Map<string, any>();
 
@@ -77,7 +82,7 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
   };
   const proximoNumero = (tipo: string): string => {
     contagem[tipo] += 1;
-    if (!tgIta) return String(contagem[tipo]);
+    if (!numerarPorCapitulo) return String(contagem[tipo]);
     contagemPorCapitulo[tipo] += 1;
     return `${prefixoAtual()}.${contagemPorCapitulo[tipo]}`;
   };
@@ -88,22 +93,28 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
     const letra = String(pos.letra || 'A').toLocaleUpperCase('pt-BR');
     const chave = `${campo}:${letra}`;
     const contagemPos = contagensPosTextuais.get(chave)
-      || { secao: 0, subsecao: 0, subsubsecao: 0 };
+      || { secao: 0, subsecao: 0, subsubsecao: 0, subsubsubsecao: 0 };
     if (nivel === 'secao') {
       contagemPos.secao += 1;
       contagemPos.subsecao = 0;
       contagemPos.subsubsecao = 0;
+      contagemPos.subsubsubsecao = 0;
     } else if (nivel === 'subsecao') {
       contagemPos.subsecao += 1;
       contagemPos.subsubsecao = 0;
-    } else {
+      contagemPos.subsubsubsecao = 0;
+    } else if (nivel === 'subsubsecao') {
       contagemPos.subsubsecao += 1;
+      contagemPos.subsubsubsecao = 0;
+    } else {
+      contagemPos.subsubsubsecao += 1;
     }
     contagensPosTextuais.set(chave, contagemPos);
     const prefixoPos = `${letra}.${contagemPos.secao}`;
     if (nivel === 'secao') return prefixoPos;
     if (nivel === 'subsecao') return `${prefixoPos}.${contagemPos.subsecao}`;
-    return `${prefixoPos}.${contagemPos.subsecao}.${contagemPos.subsubsecao}`;
+    if (nivel === 'subsubsecao') return `${prefixoPos}.${contagemPos.subsecao}.${contagemPos.subsubsecao}`;
+    return `${prefixoPos}.${contagemPos.subsecao}.${contagemPos.subsubsecao}.${contagemPos.subsubsubsecao}`;
   };
 
   /**
@@ -118,7 +129,8 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
       contagem.secao = 0;
       contagem.subsecao = 0;
       contagem.subsubsecao = 0;
-      if (tgIta) {
+      contagem.subsubsubsecao = 0;
+      if (numerarPorCapitulo) {
         contagemPorCapitulo.figura = 0;
         contagemPorCapitulo.equacao = 0;
         contagemPorCapitulo.tabela = 0;
@@ -145,7 +157,16 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
       const pos = numeroDeSecaoPosTextual(b, 'subsubsecao');
       if (pos) { numeros.set(b.id, pos); return; }
       contagem.subsubsecao += 1;
+      contagem.subsubsubsecao = 0;
       numeros.set(b.id, `${prefixoAtual()}.${contagem.secao}.${contagem.subsecao}.${contagem.subsubsecao}`);
+    },
+    // O 5.º nível, que a NBR 6024 admite (a "seção quinária"): o contador é
+    // próprio, e o indicativo é o do 4.º nível mais o dele.
+    subsubsubsecao(b) {
+      const pos = numeroDeSecaoPosTextual(b, 'subsubsubsecao');
+      if (pos) { numeros.set(b.id, pos); return; }
+      contagem.subsubsubsecao += 1;
+      numeros.set(b.id, `${prefixoAtual()}.${contagem.secao}.${contagem.subsecao}.${contagem.subsubsecao}.${contagem.subsubsubsecao}`);
     },
     figura(b) {
       const numero = proximoNumero('figura');
@@ -209,7 +230,7 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
       // preenchido ou "numerada = sim". No TG ITA, todas são numeradas.
       const numerada = String(b.dados.numerada || 'nao') === 'sim'
         || String(b.dados.rotulo || '').trim() !== '';
-      if (!tgIta && !numerada) { numeros.set(b.id, ''); return; }
+      if (!numerarPorCapitulo && !numerada) { numeros.set(b.id, ''); return; }
       const numero = proximoNumero('equacao');
       numeros.set(b.id, numero);
       registrarRotulo(b.dados.etiqueta, 'equacao', 'Equação', numero, b.id);
@@ -228,20 +249,43 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
  * que o BibTeX faz), em ordem alfabética de sobrenome, com 2020a/2020b para
  * obras do mesmo autor no mesmo ano — o comportamento do abntex2-alf.
  */
-export function montarCitacoes(doc: any): { refsCitadas: any[]; citacoes: Map<string, any> } {
+export function montarCitacoes(doc: any, estilo: EstiloCitacao = 'autor-data'): {
+  refsCitadas: any[];
+  citacoes: Map<string, any>;
+  numerosCitacao: Map<string, number>;
+} {
   const todasAsRefs = doc.blocks
     .filter((b: any) => b.tipo === TIPO_BLOCO.REFERENCIA)
     .map((b: any) => ({ ...b.dados, id: b.id }));
-  const citadas = new Set(chavesCitadas(textosDoDocumento(doc.blocks)));
+  // `chavesCitadas` devolve as chaves na ORDEM DE APARIÇÃO — é dela que sai a
+  // numeração do estilo Vancouver.
+  const naOrdemDeCitacao = chavesCitadas(textosDoDocumento(doc.blocks));
+  const citadas = new Set(naOrdemDeCitacao);
   // `\nocite{*}` (o botão "listar todas"): entra tudo, citado ou não.
-  const refsCitadas = todasAsRefs
-    .filter((r: any) => doc.nocite || citadas.has(String(r.chave || '').trim()))
-    .sort((a: any, b: any) => chaveDeOrdem(a).localeCompare(chaveDeOrdem(b), 'pt-BR'));
+  const incluídas = todasAsRefs.filter((r: any) => doc.nocite || citadas.has(String(r.chave || '').trim()));
+  const numerosCitacao = new Map<string, number>();
+  const porChave = new Map(incluídas.map((r: any) => [String(r.chave || '').trim(), r]));
+  // A numeração segue a ORDEM DE CITAÇÃO, e não a ordem em que as referências
+  // foram cadastradas no documento: quem cita B antes de A tem B como "1".
+  for (const chave of naOrdemDeCitacao) {
+    if (porChave.has(chave) && !numerosCitacao.has(chave)) numerosCitacao.set(chave, numerosCitacao.size + 1);
+  }
+  // `\nocite{*}` lista obras que ninguém citou: elas entram depois, na ordem do
+  // documento, para não roubar o número de quem foi citado.
+  for (const r of incluídas) {
+    const chave = String(r.chave || '').trim();
+    if (chave && !numerosCitacao.has(chave)) numerosCitacao.set(chave, numerosCitacao.size + 1);
+  }
+  // AUTOR-DATA ordena por sobrenome (o `abntex2-alf`); NUMÉRICO mantém a ordem
+  // de citação, e é ela que a lista de referências segue (norma 5.3).
+  const refsCitadas = estilo === 'numerico'
+    ? [...incluídas].sort((a: any, b: any) => (numerosCitacao.get(String(a.chave)) ?? 0) - (numerosCitacao.get(String(b.chave)) ?? 0))
+    : [...incluídas].sort((a: any, b: any) => chaveDeOrdem(a).localeCompare(chaveDeOrdem(b), 'pt-BR'));
   const anosDesambiguados = desambiguar(refsCitadas);
   const citacoes = new Map<string, any>();
   for (const r of refsCitadas) {
     const chave = String(r.chave || '').trim();
     if (chave) citacoes.set(chave, { ...r, ano: anosDesambiguados.get(chave) || r.ano });
   }
-  return { refsCitadas, citacoes };
+  return { refsCitadas, citacoes, numerosCitacao };
 }

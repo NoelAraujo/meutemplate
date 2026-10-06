@@ -14,9 +14,14 @@ test('o contrato tem capacidades e não tem nome repetido', () => {
   assert.equal(new Set(TODAS).size, TODAS.length, 'há capacidade repetida no contrato');
 });
 
-test('os nomes seguem a forma namespace.nome (o lint depende disso)', () => {
+test('os nomes seguem a forma namespace.nome', () => {
+  // O vocabulário real usa `_` em 31 nomes (`bio.estrutura_pdb`,
+  // `dados.mapa_calor`) e tem um namespace que começa por dígito
+  // (`3d.molecula`). O padrão aceita minúsculas, dígitos, `-` e `_`, exigindo ao
+  // menos um ponto. Trocar esses nomes por `-` é decisão de CONTRATO (mexe no
+  // repo privado, nas rotas e em `user_capabilities` no banco), não de teste.
   for (const capacidade of TODAS) {
-    assert.match(capacidade, /^[a-z][a-z0-9]*(\.[a-z0-9-]+)+$/, `nome fora do padrão: ${capacidade}`);
+    assert.match(capacidade, /^[a-z0-9][a-z0-9_]*(\.[a-z0-9_-]+)+$/, `nome fora do padrão: ${capacidade}`);
   }
 });
 

@@ -12,7 +12,7 @@ TIPO_PARA_CHAVE = {
     'capitulo': 'c', 'secao': 's', 'paragrafo': 'p', 'equacao': 'e',
     'prancha': 'P', 'tabela': 't', 'figura': 'f', 'codigo': 'k',
     'referencia': 'r', 'lista': 'l', 'nota-lateral': 'n', 'citacao': 'q',
-    'pretextuais-ita': 'I',
+    'pretextuais-ita': 'I', 'pretextuais-unifesp': 'U',
 }
 CHAVE_PARA_TIPO = {chave: tipo for tipo, chave in TIPO_PARA_CHAVE.items()}
 

@@ -3,16 +3,59 @@
 export const PERFIL_PADRAO = 'artbook';
 export const VERSAO_PERFIL = 1;
 
+/** Agrupamento usado quando o perfil não declara o seu. */
+export const GRUPO_PADRAO = 'Geral';
+
 export type ComposicaoDePerfil = 'duas-colunas' | 'uma-coluna';
+
+/**
+ * Identidade visual de um grupo (instituição), usada nos cartões do seletor.
+ *
+ * `logo` é o ARQUIVO DO LOGO OFICIAL da instituição, guardado em
+ * `frontend/imagens/instituicoes/` (baixado do site/manual de marca de cada
+ * uma; ver `frontend/imagens/instituicoes/LEIA-ME.md`, que traz a origem e a
+ * licença de cada arquivo). `icone` é o desenho de reserva, um SVG inline para
+ * quem não tem logo — como o grupo Editorial, que não é instituição.
+ *
+ * `fundo` é a superfície em que o logo é desenhado, e NÃO é decoração: o logo
+ * oficial do UNIP é amarelo (`#FFED00`), que tem 1,2:1 de contraste sobre o
+ * papel claro — ilegível. Sobre o azul institucional dele o mesmo logo fica em
+ * 7,2:1. Quem publica um logo claro declara aqui a superfície escura que o
+ * torna legível; sem `fundo`, o cartão usa a superfície neutra do tema.
+ */
+export interface IdentidadeDeGrupo {
+  /** Caminho do logo oficial, relativo à raiz do frontend. */
+  logo: string | null;
+  /** SVG inline de reserva, começando por `<svg`; herda `currentColor`. */
+  icone: string;
+  /** Cor do grupo (hex), na borda e no selo do cartão. */
+  cor: string;
+  /** Superfície do logo (hex), quando o logo exige fundo escuro. */
+  fundo: string | null;
+  /**
+   * A cor dominante do logo, quando ele tem cor fixa no arquivo (o do UNIP é
+   * amarelo). Serve para CONFERIR o contraste contra `fundo` — ver
+   * `contrasteDoLogo` em `ui/seletor-templates.mts` e o teste que barra um logo
+   * que não se lê. `null` quando o logo acompanha a cor do grupo (o escudo do
+   * ITA é multicolor, o do UNIFESP tem cor própria dentro do PNG).
+   */
+  logoCor: string | null;
+}
 
 /** Um perfil validado do catálogo. */
 export interface PerfilDocumento {
   id: string;
   versao: number;
   nome: string;
+  /** Instituição ou tipo de trabalho: agrupa os templates na hora de escolher. */
+  grupo: string;
   css: readonly string[];
   composicao: ComposicaoDePerfil;
   descricao: string;
+  /** Termos extras de busca, além do nome e da descrição. */
+  termos: readonly string[];
+  /** Cara do grupo a que o perfil pertence. */
+  identidade: IdentidadeDeGrupo;
 }
 
 export type CatalogoDePerfis = readonly PerfilDocumento[];
@@ -22,9 +65,12 @@ export interface EntradaDePerfil {
   id?: unknown;
   versao?: unknown;
   nome?: unknown;
+  grupo?: unknown;
   css?: unknown;
   composicao?: unknown;
   descricao?: unknown;
+  termos?: unknown;
+  identidade?: unknown;
 }
 
 /** O resultado de `validarSelecaoPerfil`. */
@@ -32,26 +78,160 @@ export type SelecaoPerfil =
   | { ok: true; perfil: PerfilDocumento }
   | { ok: false; perfil: null; erro: string };
 
-const perfisBase: EntradaDePerfil[] = [
-  {
-    id: 'artbook', versao: 1, nome: 'Artbook',
-    css: ['css/artbook.css'], composicao: 'duas-colunas',
-    descricao: 'Livro em duas colunas independentes.',
+/** Cor neutra dos grupos que não declaram identidade. */
+const COR_NEUTRA = '#6B6459';
+
+/**
+ * Monograma de reserva: a inicial (ou as duas primeiras letras) do grupo num
+ * retângulo de cantos arredondados, no espírito dos outros ícones.
+ */
+function monograma(nome: string): string {
+  const iniciais = (nome.match(/[\p{L}\p{N}]/gu) ?? []).slice(0, 2).join('').toUpperCase() || '?';
+  const tamanho = iniciais.length > 1 ? 40 : 48;
+  return '<svg viewBox="0 0 108 108" aria-hidden="true">'
+    + '<rect x="10" y="10" width="88" height="88" rx="18" fill="none" stroke="currentColor" stroke-width="5"/>'
+    + `<text x="54" y="72" text-anchor="middle" font-family="'TeX Gyre Heros',Helvetica,Arial,sans-serif"`
+    + ` font-size="${tamanho}" font-weight="700" fill="currentColor">${iniciais}</text></svg>`;
+}
+
+/**
+ * Desenho de reserva de cada grupo: SVG de traço, `currentColor` para a cor vir
+ * da identidade (`--grupo-cor`), viewBox 108×108. Só o Editorial usa isto — as
+ * faculdades têm logo oficial em `logo`.
+ */
+const IDENTIDADES_BASE: Record<string, IdentidadeDeGrupo> = {
+  // Livro aberto: o Artbook é editorial, não é instituição.
+  Editorial: {
+    logo: null,
+    fundo: null,
+    logoCor: null,
+    cor: '#C68A1E',
+    icone: '<svg viewBox="0 0 108 108" aria-hidden="true">'
+      + '<path d="M20 30h30a28 28 0 0 1 0 56H20z" fill="none" stroke="currentColor" stroke-width="6"/>'
+      + '<path d="M20 30v56" stroke="currentColor" stroke-width="6"/>'
+      + '<path d="M68 30v56M68 58h20" fill="none" stroke="currentColor" stroke-width="6"/></svg>',
   },
-  {
-    id: 'tg-ita', versao: 1, nome: 'TG ITA',
-    css: ['css/academico.css', 'css/tg-ita.css'], composicao: 'uma-coluna',
-    descricao: 'Trabalho de Graduação no formato visual do modelo do ITA.',
+  // As três faculdades usam o logo OFICIAL (arquivo baixado do site/manual de
+  // marca de cada uma; ver frontend/imagens/instituicoes/LEIA-ME.md).
+  ITA: { logo: 'imagens/instituicoes/ita.svg', cor: '#1F4E79', fundo: null, logoCor: null, icone: '' },
+  // O logo do UNIP é amarelo: só se lê sobre o azul institucional (7,2:1).
+  // Sobre o papel claro seriam 1,2:1, ou seja, ilegível.
+  UNIP: {
+    logo: 'imagens/instituicoes/unip.svg', cor: '#0B4C8C', fundo: '#0B4C8C',
+    logoCor: '#FFED00', icone: '',
   },
-  {
-    id: 'tcc-unip', versao: 1, nome: 'TCC UNIP',
-    css: ['css/academico.css', 'css/tcc-unip.css'], composicao: 'uma-coluna',
-    descricao: 'Trabalho acadêmico conforme o modelo TCC UNIP.',
-  },
-];
+  UNIFESP: { logo: 'imagens/instituicoes/unifesp.png', cor: '#0B7A4B', fundo: null, logoCor: null, icone: '' },
+};
 
 const ehComposicao = (valor: unknown): valor is ComposicaoDePerfil =>
   valor === 'duas-colunas' || valor === 'uma-coluna';
+
+const corValida = (valor: unknown): string | null =>
+  typeof valor === 'string' && /^#[0-9a-fA-F]{6}$/.test(valor.trim()) ? valor.trim() : null;
+
+/**
+ * Valida o caminho de um logo: relativo, dentro de `imagens/`, sem `..` e com
+ * extensão de imagem. Um logo com caminho inválido cai no desenho de reserva.
+ */
+function logoValido(valor: unknown): string | null {
+  if (typeof valor !== 'string') return null;
+  const caminho = valor.trim();
+  return /^imagens\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_.-]+)*\.(?:svg|png|webp|jpg|jpeg)$/.test(caminho)
+    ? caminho
+    : null;
+}
+
+/**
+ * Valida a identidade de um grupo. Sem identidade declarada (ou com valor
+ * inválido), cai no monograma da inicial com a cor neutra — a interface nunca
+ * fica sem ícone.
+ */
+function identidadeDoGrupo(grupo: string, bruta: unknown): IdentidadeDeGrupo {
+  const declarada = bruta && typeof bruta === 'object'
+    ? bruta as { icone?: unknown; cor?: unknown; logo?: unknown; fundo?: unknown; logoCor?: unknown }
+    : null;
+  const base = IDENTIDADES_BASE[grupo];
+  const cor = corValida(declarada?.cor) ?? base?.cor ?? COR_NEUTRA;
+  const logo = declarada && 'logo' in declarada ? logoValido(declarada.logo) : (base?.logo ?? null);
+  const fundo = declarada && 'fundo' in declarada
+    ? (declarada.fundo == null ? null : corValida(declarada.fundo))
+    : (base?.fundo ?? null);
+  const logoCor = declarada && 'logoCor' in declarada
+    ? (declarada.logoCor == null ? null : corValida(declarada.logoCor))
+    : (base?.logoCor ?? null);
+  const icone = typeof declarada?.icone === 'string' ? declarada.icone.trim() : (base?.icone ?? '');
+  // Um SVG inline sem estes cuidados não entra: é dado do catálogo, mas vai
+  // para `innerHTML`.
+  const seguro = icone.startsWith('<svg') && !/<script|on\w+\s*=/i.test(icone);
+  // Com logo oficial, o desenho de reserva não é usado; sem ele, o grupo precisa
+  // de alguma cara, e o monograma é o último recurso.
+  return { logo, cor, fundo, logoCor, icone: seguro ? icone : (logo ? '' : monograma(grupo)) };
+}
+
+/**
+ * Os grupos do catálogo, com identidade e perfis: um grupo entra pelas chaves
+ * `grupos` (com a cara dele) e/ou `perfis` (que só apontam o nome do grupo).
+ */
+const GRUPOS: Array<{ id: string; nome: string; identidade: IdentidadeDeGrupo; perfis: EntradaDePerfil[] }> = [
+  {
+    id: 'editorial', nome: 'Editorial',
+    identidade: IDENTIDADES_BASE.Editorial,
+    perfis: [
+      {
+        id: 'artbook', versao: 1, nome: 'Artbook',
+        css: ['css/artbook.css'], composicao: 'duas-colunas',
+        descricao: 'Livro em duas colunas independentes.',
+        termos: ['livro', 'revista', 'editorial', 'apostila'],
+      },
+    ],
+  },
+  {
+    id: 'ita', nome: 'ITA',
+    identidade: IDENTIDADES_BASE.ITA,
+    perfis: [
+      {
+        id: 'tg-ita', versao: 1, nome: 'TG ITA',
+        css: ['css/academico.css', 'css/tg-ita.css'], composicao: 'uma-coluna',
+        descricao: 'Trabalho de Graduação no formato visual do modelo do ITA.',
+        termos: ['graduação', 'tg', 'ita', 'a4'],
+      },
+      {
+        id: 'tese-ita', versao: 1, nome: 'Tese ITA',
+        css: ['css/academico.css', 'css/tese-ita.css'], composicao: 'uma-coluna',
+        descricao: 'Dissertação ou tese de pós-graduação no formato da classe ita.cls (Computer Modern, margens 30/20).',
+        termos: ['dissertação', 'tese', 'mestrado', 'doutorado', 'pós-graduação', 'ita'],
+      },
+    ],
+  },
+  {
+    id: 'unip', nome: 'UNIP',
+    identidade: IDENTIDADES_BASE.UNIP,
+    perfis: [
+      {
+        id: 'tcc-unip', versao: 1, nome: 'TCC UNIP',
+        css: ['css/academico.css', 'css/tcc-unip.css'], composicao: 'uma-coluna',
+        descricao: 'Trabalho acadêmico conforme o modelo TCC UNIP.',
+        termos: ['tcc', 'unip', 'graduação', 'a4'],
+      },
+    ],
+  },
+  {
+    id: 'unifesp', nome: 'UNIFESP',
+    identidade: IDENTIDADES_BASE.UNIFESP,
+    perfis: [
+      {
+        id: 'tese-unifesp', versao: 1, nome: 'Tese UNIFESP',
+        css: ['css/academico.css', 'css/tese-unifesp.css'], composicao: 'uma-coluna',
+        descricao: 'Dissertação ou tese conforme as Normas para formatação da Biblioteca UNIFESP (Arial 12, margens 30/20).',
+        termos: ['dissertação', 'tese', 'mestrado', 'doutorado', 'pós-graduação', 'unifesp'],
+      },
+    ],
+  },
+];
+
+/** Os perfis de todos os grupos, na ordem em que os grupos aparecem. */
+export const perfisBase: readonly EntradaDePerfil[] = GRUPOS.flatMap((grupo) =>
+  grupo.perfis.map((perfil) => ({ ...perfil, grupo: perfil.grupo ?? grupo.nome, identidade: grupo.identidade })));
 
 export function criarCatalogoPerfis(lista: readonly EntradaDePerfil[]): CatalogoDePerfis {
   if (!Array.isArray(lista) || !lista.length) throw new TypeError('catálogo de perfis vazio ou inválido');
@@ -71,9 +251,15 @@ export function criarCatalogoPerfis(lista: readonly EntradaDePerfil[]): Catalogo
     }
     const versao = Number(origem.versao ?? VERSAO_PERFIL);
     if (!Number.isInteger(versao) || versao < 1) throw new TypeError(`versão inválida no perfil ${id}`);
+    const termos = Array.isArray(origem.termos)
+      ? (origem.termos as unknown[]).map((valor) => String(valor).trim()).filter(Boolean)
+      : [];
+    const grupo = String(origem.grupo ?? '').trim() || GRUPO_PADRAO;
     return Object.freeze({
-      id, versao, nome: String(origem.nome || id), css: Object.freeze(css),
+      id, versao, nome: String(origem.nome || id), css: Object.freeze(css), grupo,
       composicao: origem.composicao, descricao: String(origem.descricao || ''),
+      termos: Object.freeze(termos),
+      identidade: Object.freeze(identidadeDoGrupo(grupo, origem.identidade)),
     });
   }));
 }

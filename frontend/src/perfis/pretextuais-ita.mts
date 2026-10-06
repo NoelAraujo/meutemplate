@@ -34,6 +34,8 @@ export interface PaginaIta {
     html: string;
     classes: string;
     semFolio: boolean;
+    /** `false` tira a folha da CONTAGEM da numeração (a capa, por exemplo). */
+    contaFolha?: boolean;
     titulo?: string;
   };
   [chave: string]: unknown;
@@ -91,7 +93,7 @@ function item(titulo: unknown, numero = '', referencia = ''): string {
 }
 function itemSumario(bloco: { id?: string; tipo?: string }, numero: unknown, titulo: unknown): string {
   const id = esc(bloco.id);
-  const classe = ['secao', 'subsecao', 'subsubsecao'].includes(bloco.tipo ?? '')
+  const classe = ['secao', 'subsecao', 'subsubsecao', 'subsubsubsecao'].includes(bloco.tipo ?? '')
     ? `sumario-${bloco.tipo}` : 'sumario-capitulo';
   const semNumero = numero ? '' : ' sumario-sem-numero';
   return `<li class="${classe}${semNumero}" data-ref-id="${id}">`
@@ -99,6 +101,65 @@ function itemSumario(bloco: { id?: string; tipo?: string }, numero: unknown, tit
     + `<span class="sumario-titulo">${esc(titulo)}</span>`
     + '<i aria-hidden="true"></i>'
     + `<b data-ref-page="${id}"></b></li>`;
+}
+
+/** Avanços do corpo do sumário (12 pt, Latin Modern Roman): 0,5 em e 0,27778 em. */
+const AVANCO_DIGITO_MM = 2.1167;
+const AVANCO_PONTO_MM = 1.1759;
+/** Recuo de cada nível e folga até o título, medidos no `4.Modelo_TG.pdf`. */
+const RECUO_NIVEL_MM: Record<string, number> = { secao: 0, subsecao: 4.2, subsubsecao: 8.4, subsubsubsecao: 12.6 };
+const FOLGA_TITULO_MM = 4;
+/** Margem dos níveis 2+ no modelo do ITA: o título começa a 46,95 mm da folha. */
+const MARGEM_MINIMA_MM = 16.9;
+
+/** Largura do indicativo no corpo do sumário, em mm. */
+export function larguraDoIndicativo(numero: string): number {
+  let largura = 0;
+  for (const caractere of numero) {
+    largura += caractere === '.' ? AVANCO_PONTO_MM : AVANCO_DIGITO_MM;
+  }
+  return largura;
+}
+
+/**
+ * A NBR 6027:2012 §5.2 recomenda alinhar os títulos pela margem do indicativo
+ * MAIS EXTENSO — e o modelo do TG faz exatamente isso: medidos no
+ * `4.Modelo_TG.pdf`, os títulos dos níveis 2 e 3 começam AMBOS em 46,95 mm, com
+ * o indicativo recuando por nível (30,01 → 34,25 mm).
+ *
+ * Com um `flex-basis` fixo por nível a coluna de títulos MARCHAVA para a direita
+ * a cada nível: medidos 46,89 → 55,19 → 63,59 mm. Aqui a margem sai do
+ * indicativo mais largo do documento, com o valor do modelo como PISO — e o
+ * cálculo (em vez do número fixo do modelo) é o que abre espaço para um
+ * indicativo de dois dígitos: forçar a margem de 46,95 mm daria ao nível 3 uma
+ * caixa de 12,7 mm, menor que os ~15 mm de "10.11.12", e o indicativo invadiria
+ * o título.
+ *
+ * O nível 1 fica de fora: o modelo dá a ele a margem própria de 8,5 mm.
+ */
+export function margensDosIndicativos(itens: Array<{ tipo?: string; numero: string }>): {
+  estilo: string; larguras: Record<string, number>;
+} {
+  const niveis = Object.keys(RECUO_NIVEL_MM);
+  const maiores: Record<string, number> = {};
+  let margem = MARGEM_MINIMA_MM;
+  for (const nivel of niveis) {
+    const maisLargo = itens
+      .filter((item) => item.tipo === nivel && item.numero)
+      .reduce((maior, item) => Math.max(maior, larguraDoIndicativo(item.numero)), 0);
+    maiores[nivel] = maisLargo;
+    if (maisLargo) margem = Math.max(margem, RECUO_NIVEL_MM[nivel] + maisLargo + FOLGA_TITULO_MM);
+  }
+  // A margem vale para todos os níveis: cada caixa é o que falta dela depois do
+  // recuo, então TODAS terminam na mesma coluna e os títulos alinham.
+  const larguras: Record<string, number> = {};
+  for (const nivel of niveis) larguras[nivel] = arredondar(margem - RECUO_NIVEL_MM[nivel]);
+  const estilo = niveis.map((nivel) => `--ita-soma-num-${nivel}:${larguras[nivel]}mm`).join(';');
+  return { estilo, larguras };
+}
+
+function arredondar(valor: number): number {
+  return Math.round(valor * 100) / 100;
 }
 function htmlCodigoLista(valor: unknown, campo: string): string {
   if (campo !== 'simbolos') return esc(valor);
@@ -119,7 +180,14 @@ function htmlCodigoLista(valor: unknown, campo: string): string {
   }
 }
 function tabelaEditavelLista(id: unknown, campo: string, conteudo: unknown, dados: DadosIta = {}): string {
-  const nome = campo === 'siglas' ? 'sigla' : 'símbolo';
+  // A mesma tabela de duas colunas serve siglas, símbolos e errata: à esquerda
+  // a chave, à direita o texto. Na errata a chave é a LOCALIZAÇÃO do erro
+  // ("Folha 32, linha 3") e o texto é a correção — é o que a UNIP pede em
+  // 3.2.1.3, "lista das folhas e linhas em que ocorrem erros, seguidas das
+  // devidas correções", e o que a ABNT NBR 14724:2024 lista como elemento
+  // pré-textual opcional. O modelo do ITA não exemplifica a folha, então o
+  // formato vem da norma e fica registrado aqui.
+  const nome = campo === 'siglas' ? 'sigla' : campo === 'errata' ? 'correção' : 'símbolo';
   const linhasConteudo = String(conteudo || '').split(/\r?\n/u)
     .filter((linha) => linha.trim())
     .map((linha) => {
@@ -145,10 +213,19 @@ function numeroSemTipo(valor: unknown, tipo: string, fallback: number): string {
 function emPagina(id: string, conteudo: string, classes = ''): PaginaIta {
   return {
     id, html: conteudo,
-    paginaEspecial: { id, html: conteudo, classes, semFolio: ['capa', 'rosto', 'ficha'].includes(id) },
+    paginaEspecial: {
+      id, html: conteudo, classes,
+      semFolio: ['capa', 'rosto', 'ficha'].includes(id),
+      // A CAPA CONTA na numeração do ITA: o modelo oficial
+      // (testes/mockup-tcc/Trabalhos_de_graduacao/4.Modelo_TG.pdf) imprime "iv"
+      // na quarta folha — capa, rosto, ficha e a folha "iv". É o OPOSTO da
+      // UNIFESP, cujo modelo imprime "iii" na quarta folha porque só começa a
+      // contar na folha de rosto. Não unifique as duas convenções.
+      contaFolha: true,
+    },
   };
 }
-function paginasDeLista(id: string, titulo: string, entradas: string[], classes = 'lista'): PaginaIta[] {
+function paginasDeLista(id: string, titulo: string, entradas: string[], classes = 'lista', atributosUl = ''): PaginaIta[] {
   return dividirListaIta({ entradas, titulo, classes }).map((grupo, i) => {
     const indice = i + 1;
     const continuacao = indice > 1 ? ' (continuação)' : '';
@@ -156,7 +233,7 @@ function paginasDeLista(id: string, titulo: string, entradas: string[], classes 
     const opcional = ['lista-figuras', 'lista-tabelas', 'lista-siglas', 'lista-simbolos'].includes(id);
     const cabecalho = sumarioContinua ? '' : `<h1>${esc(titulo + continuacao)}${opcional ? ' <span class="lista-opcional">(opcional)</span>' : ''}</h1>`;
     return emPagina(indice === 1 ? id : `${id}-${indice}`,
-      `${cabecalho}<ul>${grupo.join('')}</ul>`,
+      `${cabecalho}<ul${atributosUl}>${grupo.join('')}</ul>`,
       sumarioContinua ? `${classes} sumario-continuacao` : classes);
   });
 }
@@ -360,7 +437,10 @@ export function gerarPaginasPretextuaisIta({ id = '', blocks = [], dados = {}, n
     }
   }
 
-  const sumario = blocks.filter((bloco) => ['capitulo', 'secao', 'subsecao', 'subsubsecao'].includes(bloco.tipo ?? ''));
+  const sumario = blocks.filter((bloco) => ['capitulo', 'secao', 'subsecao', 'subsubsecao', 'subsubsubsecao', 'indice'].includes(bloco.tipo ?? ''));
+  const itensSumario = sumario.map((bloco) => ({
+    tipo: bloco.tipo, numero: texto(numeros.get(bloco.id ?? '')),
+  }));
   const entradasSumario = sumario.map((bloco) => {
     const nome = texto(bloco.dados?.titulo) || 'Sem título';
     const numero = numeros.get(bloco.id ?? '') || '';
@@ -372,7 +452,26 @@ export function gerarPaginasPretextuaisIta({ id = '', blocks = [], dados = {}, n
   }
   const entradas = entradasSumario.length ? entradasSumario
     : ['<li class="sumario-vazio"><span>O sumário será preenchido conforme você adicionar capítulos e seções.</span></li>'];
-  paginas.push(...paginasDeLista('sumario', 'Sumário', entradas, 'sumario'));
+  // As larguras saem de TODAS as entradas: o sumário pode ocupar mais de uma
+  // folha, e uma margem por folha faria a coluna de títulos pular de uma para a
+  // outra.
+  const { estilo: medidaSumario } = margensDosIndicativos(itensSumario);
+  paginas.push(...paginasDeLista('sumario', 'Sumário', entradas, 'sumario', ` style="${medidaSumario}"`));
+
+  // Errata: na Tabela 3.1 do modelo do ITA ela é o ÚLTIMO elemento pré-textual,
+  // depois do Sumário — diferente da ABNT e da UNIP, que a põem logo após a
+  // folha de rosto. Vale a ordem da instituição.
+  // `dados.temErrata` direto, e NÃO `paginaOpcionalAtiva`: aquela função assume
+  // `true` para campo ausente, o que serve às folhas que nascem ligadas
+  // (dedicatória, agradecimentos, epígrafe). A errata nasce DESLIGADA, e um
+  // projeto salvo antes deste campo existir traria `undefined` — a folha
+  // apareceria sozinha em todo documento antigo.
+  if (dados.temErrata === true) {
+    paginas.push(emPagina('errata',
+      `${btnOcultar('desativar-errata', 'errata')}<h1>Errata</h1>`
+      + tabelaEditavelLista(id, 'errata', dados.errata, dados),
+      'errata'));
+  }
   registrarDiagnostico('pretextual', 'paginas-geradas', {
     total: paginas.length,
     ids: paginas.map((p) => p.id),

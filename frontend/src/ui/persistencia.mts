@@ -340,6 +340,10 @@ function fecharModal(id: string): void {
   if (m.foco && document.contains(m.foco)) m.foco.focus?.();
 }
 
+// A pilha é do editor inteiro: outras janelas (o seletor de templates, por
+// exemplo) abrem e fecham por aqui, para o Esc e o clique fora valerem igual.
+export { abrirModal, fecharModal };
+
 function fecharTopo(): void {
   const m = pilha.at(-1);
   if (!m) return;

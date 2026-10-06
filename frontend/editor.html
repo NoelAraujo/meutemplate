@@ -51,18 +51,17 @@
         <button id="abrir-menu-documento" class="barra-menu-trigger" type="button"
                 aria-haspopup="menu" aria-expanded="false" aria-controls="menu-documento">Documento <span aria-hidden="true">▾</span></button>
         <div id="menu-documento" class="barra-popover" role="menu" aria-label="Documento" hidden>
-          <p class="barra-menu-titulo" role="presentation">Formato da página</p>
-          <button type="button" role="menuitemradio" data-perfil="artbook" aria-checked="true"><span>Artbook</span><span>Livro editorial</span></button>
-          <button type="button" role="menuitemradio" data-perfil="tg-ita" aria-checked="false"><span>TG ITA</span><span>Acadêmico · A4</span></button>
-          <button type="button" role="menuitemradio" data-perfil="tcc-unip" aria-checked="false"><span>TCC UNIP</span><span>Acadêmico · A4</span></button>
+          <button id="abrir-templates" type="button" role="menuitem" title="Escolher a formatação do documento">
+            <span>Template…</span><span class="barra-menu-valor" id="valor-template">Artbook</span>
+          </button>
           <div class="barra-menu-separador" role="separator"></div>
           <button id="literal" type="button" role="menuitemcheckbox" aria-checked="false" aria-pressed="false"
                   title="Preserva espaços e quebras de linha exatas">
-            <span>Texto literal</span><span class="barra-menu-valor" id="valor-literal">Parágrafos LaTeX</span>
+            <span>Texto Literal</span><span class="barra-menu-valor" id="valor-literal">Parágrafos LaTeX</span>
           </button>
           <div class="barra-menu-separador" role="separator"></div>
-          <button id="exemplo" type="button" role="menuitem" title="Carrega um documento TG ITA sobre palmeiras">Carregar exemplo TG ITA</button>
-          <button id="limpar" class="barra-menu-perigo" type="button" role="menuitem" title="Esvazia o documento">Limpar documento</button>
+          <button id="exemplo" type="button" role="menuitem" title="Carrega um documento TG ITA sobre palmeiras">Carregar Exemplo</button>
+          <button id="limpar" class="barra-menu-perigo" type="button" role="menuitem" title="Esvazia o documento">Limpar texto</button>
         </div>
       </div>
       <div class="barra-menu">
@@ -123,6 +122,8 @@
       <option value="artbook">Artbook</option>
       <option value="tg-ita">TG ITA</option>
       <option value="tcc-unip">TCC UNIP</option>
+      <option value="tese-ita">Tese ITA</option>
+      <option value="tese-unifesp">Tese UNIFESP</option>
     </select>
     <input id="arquivo-figura-colaborativa" type="file" accept="image/*" hidden>
   </header>
@@ -324,6 +325,42 @@
         <button id="projetos-orfas-limpar" type="button" class="botao-limpar-orfas">limpar imagens órfãs</button>
       </div>
       <p class="modal-dica">Clique num projeto para abrir. As alterações são salvas sozinhas enquanto você edita.</p>
+    </div>
+  </div>
+
+  <!-- Escolha do template do documento, em dois níveis: as instituições em
+       cartões quadrados (com o ícone do grupo) e, dentro de cada uma, os
+       templates. O que é grupo, ícone e cor vem do catálogo de perfis
+       (`src/perfis/documento.mts`); a montagem dos dois níveis é do
+       `src/ui/templates-modal.mts`. Nada aqui precisa mudar para acrescentar
+       um template ou uma instituição. -->
+  <div id="modal-templates" class="modal" hidden>
+    <div class="modal-conteudo modal-grande" role="dialog" aria-modal="true" aria-labelledby="templates-titulo">
+      <div class="modal-topo">
+        <div>
+          <h2 id="templates-titulo">Template</h2>
+          <p class="modal-sub">Escolha a instituição e depois o modelo. A formatação decide margens, fontes e a estrutura das páginas.</p>
+        </div>
+        <button id="templates-fechar" class="modal-x" type="button" title="Fechar (Esc)" aria-label="Fechar">✕</button>
+      </div>
+      <div class="templates-barra">
+        <button id="templates-voltar" class="templates-voltar" type="button" hidden>‹ Instituições</button>
+        <input type="search" id="templates-busca" placeholder="Buscar instituição ou template…" autocomplete="off"
+               aria-label="Buscar instituição ou template" aria-describedby="templates-contagem">
+        <span id="templates-contagem" class="templates-contagem" role="status" aria-live="polite"></span>
+      </div>
+      <!-- Os dois níveis (instituições / templates) são desenhados aqui. O aviso
+           de vazio mora DENTRO do palco (que tem altura fixa), então o modal não
+           muda de tamanho quando a busca não acha nada. -->
+      <div id="templates-palco" class="templates-palco" data-nivel="instituicoes"
+           aria-label="Templates disponíveis">
+        <div id="templates-conteudo" class="templates-conteudo"></div>
+        <p id="templates-vazio" class="templates-vazio" hidden>
+          Nada combina com essa busca.
+          <button id="templates-limpar" type="button">limpar busca</button>
+        </p>
+      </div>
+      <p class="modal-dica">Clique num template para aplicá-lo. O documento atual é mantido; a formatação é trocada.</p>
     </div>
   </div>
 

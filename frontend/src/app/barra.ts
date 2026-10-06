@@ -100,7 +100,7 @@ $('#exemplo').addEventListener('click', async () => {
 
 $('#limpar').addEventListener('click', () => {
   if (!st.doc.blocks.length) return;
-  if (!confirm('Apagar todos os blocos?')) return;
+  if (!confirm('Apagar todo o texto do documento?')) return;
   st.limpar();
   deps.renderizar({ inspetor: true });
 });

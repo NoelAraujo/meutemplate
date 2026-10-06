@@ -1,7 +1,7 @@
 // filepath: web/src/blocks/registry/paleta.ts
 
-export const ordemDaPaleta: string[] = ['capitulo', 'secao', 'subsecao', 'subsubsecao', 'paragrafo', 'lista', 'codigo', 'equacao',
-  'tabela', 'figura', 'prancha', 'nota-lateral', 'citacao', 'referencia'];
+export const ordemDaPaleta: string[] = ['capitulo', 'secao', 'subsecao', 'subsubsecao', 'subsubsubsecao', 'paragrafo', 'lista', 'codigo', 'equacao',
+  'tabela', 'figura', 'prancha', 'nota-lateral', 'citacao', 'referencia', 'indice'];
 
 export interface CategoriaPaleta {
   id: string;

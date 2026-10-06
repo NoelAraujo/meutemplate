@@ -110,7 +110,7 @@ export function normalizar(extraido: Extraido, contexto: ContextoNormalizacao): 
     if (nomeRecebido !== tipo.tipo && !chaveCurtaNoArquivo) problema(saida.reparos, 'N2-alias', posicao, `O tipo foi normalizado para ${tipo.tipo}.`, `Use o nome de tipo ${tipo.tipo}.`);
 
     const dadosOriginais = ehObjeto(dadosRecebidos) ? dadosRecebidos : {};
-    const usaTextoComoTitulo = ['capitulo', 'secao', 'subsecao', 'subsubsecao'].includes(tipo.tipo)
+    const usaTextoComoTitulo = ['capitulo', 'secao', 'subsecao', 'subsubsecao', 'subsubsubsecao'].includes(tipo.tipo)
       && typeof dadosOriginais.texto === 'string' && !('titulo' in dadosOriginais);
     const dadosCru = usaTextoComoTitulo
       ? { ...dadosOriginais, titulo: dadosOriginais.texto }

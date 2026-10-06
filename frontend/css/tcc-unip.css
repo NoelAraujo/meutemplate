@@ -90,7 +90,7 @@ html[data-perfil-documento="tcc-unip"] :is(.capitulo, .secao) {
 }
 html[data-perfil-documento="tcc-unip"] .secao { margin: 0; }
 html[data-perfil-documento="tcc-unip"] .capitulo .tit { text-transform: uppercase; }
-html[data-perfil-documento="tcc-unip"] :is(.subsecao, .subsubsecao) { font-weight: 400; }
+html[data-perfil-documento="tcc-unip"] :is(.subsecao, .subsubsecao, .subsubsubsecao) { font-weight: 400; }
 html[data-perfil-documento="tcc-unip"] :is(.capitulo, .secao) .num {
   font: inherit;
   color: inherit;
@@ -98,10 +98,10 @@ html[data-perfil-documento="tcc-unip"] :is(.capitulo, .secao) .num {
 html[data-perfil-documento="tcc-unip"] :is(.capitulo, .secao) .tit {
   margin-left: 1em;
 }
-html[data-perfil-documento="tcc-unip"] :is(.capitulo-referencias, .unip-titulo-sem-numero) {
+html[data-perfil-documento="tcc-unip"] :is(.capitulo-referencias, .capitulo-pos-textual, .unip-titulo-sem-numero) {
   text-align: center;
 }
-html[data-perfil-documento="tcc-unip"] :is(.capitulo-referencias, .unip-titulo-sem-numero) .tit {
+html[data-perfil-documento="tcc-unip"] :is(.capitulo-referencias, .capitulo-pos-textual, .unip-titulo-sem-numero) .tit {
   margin-left: 0;
 }
 html[data-perfil-documento="tcc-unip"] .par { text-indent: var(--unip-indent); }
@@ -151,7 +151,6 @@ html[data-perfil-documento="tcc-unip"] .legenda .unip-fonte {
   display: block;
   text-align: left;
 }
-html[data-perfil-documento="tcc-unip"] .legenda.unip-legenda-multilinha { text-align: justify; }
 html[data-perfil-documento="tcc-unip"] .legenda-unip-identificacao {
   display: block;
   margin: 0 0 2pt;
@@ -238,15 +237,23 @@ html[data-perfil-documento="tcc-unip"] .unip-lista {
   padding: 0;
   margin: 0;
 }
+/* `gap: 0`: o vão entre o indicativo e o título é a COLUNA, não um espaço extra.
+ * Medido no `main.pdf`: no sumário o título começa 6,32 mm depois do indicativo
+ * (1,5 em) e nas listas 21,08 mm (5 em) — e nos dois a conta fecha com gap zero. */
 html[data-perfil-documento="tcc-unip"] .unip-lista li {
   display: flex;
   align-items: baseline;
-  gap: .25em;
+  gap: 0;
   margin: 0;
   padding: 0;
   text-indent: 0;
 }
 html[data-perfil-documento="tcc-unip"] .unip-lista-numero { flex: 0 0 5em; }
+/* O SUMÁRIO usa a coluna do `\cftsecnumwidth` (1,5 em), não a das listas (5 em):
+ * medido, o título do sumário fica em 36,32 mm e o da lista em 57,41 mm. A caixa
+ * cresce sozinha quando o indicativo é mais largo que a coluna ("1.1"), que é o
+ * que o tocloft também faz. */
+html[data-perfil-documento="tcc-unip"] .unip-lista-sumario .unip-lista-numero { flex: 0 0 1.5em; }
 html[data-perfil-documento="tcc-unip"] .unip-lista-texto { min-width: 0; }
 html[data-perfil-documento="tcc-unip"] .unip-pontilhado {
   flex: 1 0 4mm;
@@ -254,6 +261,11 @@ html[data-perfil-documento="tcc-unip"] .unip-pontilhado {
   transform: translateY(-.15em);
 }
 html[data-perfil-documento="tcc-unip"] .unip-lista-pagina { flex: 0 0 auto; }
+/* As ENTRADAS das listas de figuras/tabelas começam 1,5 em depois da mancha e as
+ * do sumário não: o `configurações.tex` zera o `\cftsecindent` (todos os níveis
+ * do sumário) e deixa o recuo padrão do `\@dottedtocline` para figura e tabela.
+ * Medido no `main.pdf` compilado: lista em 36,33 mm, sumário em 30,00 mm. */
+html[data-perfil-documento="tcc-unip"] .unip-lista-recuada { padding-left: 1.5em; }
 
 /* Mesmo HTML acadêmico para equações; números usam a fonte institucional. */
 html[data-perfil-documento="tcc-unip"] .mat-num {
@@ -444,7 +456,10 @@ html[data-perfil-documento="tcc-unip"] .unip-lista-pagina h1 { text-transform: u
 html[data-perfil-documento="tcc-unip"] .unip-dedicatoria { position: absolute; right: 0; bottom: 25mm; left: 55mm; text-align: justify; }
 html[data-perfil-documento="tcc-unip"] .unip-epigrafe blockquote { position: absolute; right: 0; bottom: 25mm; left: 55mm; margin: 0; text-align: justify; }
 html[data-perfil-documento="tcc-unip"] .unip-epigrafe cite { display: block; margin-top: 1em; text-align: right; font-style: normal; }
-html[data-perfil-documento="tcc-unip"] .unip-lista-pagina .unip-lista li { gap: 2mm; }
+/* `gap: 0` também aqui: o vão entre o indicativo e o título é a COLUNA (1,5 em no
+ * sumário, 5 em nas listas). Com os 2 mm de antes o título do sumário caía em
+ * 38,32 mm, e o `main.pdf` compilado do template o põe em 36,32 mm. */
+html[data-perfil-documento="tcc-unip"] .unip-lista-pagina .unip-lista li { gap: 0; }
 html[data-perfil-documento="tcc-unip"] .unip-lista-pagina .unip-lista i { flex: 1; border-bottom: .25mm dotted #000; }
 html[data-perfil-documento="tcc-unip"] .unip-lista-pagina .unip-lista b { min-width: 7mm; text-align: right; font-weight: 400; }
 html[data-perfil-documento="tcc-unip"] .unip-lista-textual .unip-lista-editavel { white-space: pre-line; }
@@ -491,6 +506,13 @@ html[data-perfil-documento="tcc-unip"] .capitulo-pos-textual [data-placeholder]:
   color: #777;
   font-style: italic;
 }
+/* Errata (guia UNIP 3.2.1.3): lista das folhas e linhas com erro seguidas das
+ * correções, em duas colunas, sem bordas, no mesmo passo do corpo. */
+html[data-perfil-documento="tcc-unip"] .pagina-pretextual.unip-errata .tabela-lista-unip { margin-top: 12mm; }
+html[data-perfil-documento="tcc-unip"] .pagina-pretextual.unip-errata .tabela-lista-unip td { vertical-align: top; padding: 0 0 4pt; line-height: var(--entrelinha); }
+html[data-perfil-documento="tcc-unip"] .pagina-pretextual.unip-errata .tabela-lista-unip td:first-child { width: 55mm; padding-right: 6mm; }
+html[data-perfil-documento="tcc-unip"] .pagina-pretextual.unip-errata .pretextual-adicionar-linha-lista { margin-top: 6mm; }
+
 html[data-perfil-documento="tcc-unip"] .papel-em-branco-unip .folio { display: none; }
 
 /* Defaults de article/size12.clo: footnotesize 10/11 pt e skip\footins

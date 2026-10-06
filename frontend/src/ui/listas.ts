@@ -210,9 +210,13 @@ export function criarListasDeBlocos({
     const ctx: Ctx = { numeros: numeros() };
     const citadas = new Set(referenciasCitadas().map((r) => r.chave));
     const unipAtivo = st.doc.estilo?.id === 'tcc-unip';
+    const perfilAtivo = st.doc.estilo?.id ?? '';
     const tipoPretextualAtivo = unipAtivo ? TIPO_BLOCO.PRETEXTUAIS_UNIP
-      : st.doc.estilo?.id === 'tg-ita' ? TIPO_BLOCO.PRETEXTUAIS_ITA : null;
-    const tiposPretextuais = new Set<string>([TIPO_BLOCO.PRETEXTUAIS_ITA, TIPO_BLOCO.PRETEXTUAIS_UNIP]);
+      : ['tg-ita', 'tese-ita'].includes(perfilAtivo) ? TIPO_BLOCO.PRETEXTUAIS_ITA
+        : perfilAtivo === 'tese-unifesp' ? TIPO_BLOCO.PRETEXTUAIS_UNIFESP : null;
+    const tiposPretextuais = new Set<string>([
+      TIPO_BLOCO.PRETEXTUAIS_ITA, TIPO_BLOCO.PRETEXTUAIS_UNIP, TIPO_BLOCO.PRETEXTUAIS_UNIFESP,
+    ]);
     const todosDoDocumento: BlocoDaLista[] = st.doc.blocks;
     const todosPretextuais = todosDoDocumento.filter((b) => tiposPretextuais.has(b.tipo));
     const pretextuais = tipoPretextualAtivo
@@ -386,7 +390,8 @@ export function criarListasDeBlocos({
   function nivelDoCabecalho(id: string): 'cap' | 'sec' | null {
     const tipo = porIdDoFluxo.get(id)?.tipo;
     if (tipo === TIPO_BLOCO.CAPITULO) return 'cap';
-    if (tipo === TIPO_BLOCO.SECAO || tipo === TIPO_BLOCO.SUBSECAO || tipo === TIPO_BLOCO.SUBSUBSECAO) return 'sec';
+    if (tipo === TIPO_BLOCO.SECAO || tipo === TIPO_BLOCO.SUBSECAO || tipo === TIPO_BLOCO.SUBSUBSECAO
+      || tipo === TIPO_BLOCO.SUBSUBSUBSECAO) return 'sec';
     return null;
   }
 
@@ -897,7 +902,7 @@ export function criarListasDeBlocos({
   function ordemDaArvore(novosPorLinha: Map<string, string[]>): string[] {
     // Elementos pré-textuais ficam fora da sequência reordenável de conteúdo.
     const blocos: BlocoDaLista[] = st.doc.blocks;
-    const tiposDaSequencia: string[] = [TIPO_BLOCO.PRETEXTUAIS_ITA, TIPO_BLOCO.PRETEXTUAIS_UNIP];
+    const tiposDaSequencia: string[] = [TIPO_BLOCO.PRETEXTUAIS_ITA, TIPO_BLOCO.PRETEXTUAIS_UNIP, TIPO_BLOCO.PRETEXTUAIS_UNIFESP];
     const ids = blocos
       .filter((b) => tiposDaSequencia.includes(b.tipo))
       .map((b) => b.id);

@@ -45,11 +45,22 @@ export const figura: DefinicaoBloco = {
       : legendaHTML({ bloco: b, ctx, rotulo: esc(rotulo), texto: legenda });
     const fonteHTMLDaFigura = ctx.documento?.estilo?.id === 'tcc-unip'
       ? fonteIlustracaoUnipHTML({ bloco: b, ctx }) : '';
+    // A identificação ACOMPANHA AS MARGENS DA ILUSTRAÇÃO (NBR 14724:2024 §5.8):
+    // os dois modelos oficiais medidos — o TG do ITA (`4.Modelo_TG.pdf` p.26/40/42)
+    // e o `.docx` da UNIFESP (p.24/26/27/28) — começam a legenda no x da imagem
+    // (Δ ≤ 0,33 mm), não na mancha. Por isso a moldura leva o MESMO teto de
+    // largura da imagem e envolve os dois: a caixa da legenda passa a ser a caixa
+    // da ilustração. Sem a moldura a legenda atravessava a mancha inteira.
+    const moldura = `<div class="figura-moldura"${estilo}>`;
+    // Na UNIP a figura é um FLUTUANTE do LaTeX: o mockup medido marca
+    // `unip-float`, que no CSS é o vão de `--unip-float-gap` (7,9701 pt) acima e
+    // abaixo. Sem a classe a figura saía com o vão dos outros perfis.
+    const classeFloat = ctx.documento?.estilo?.id === 'tcc-unip' ? ' unip-float' : '';
     return [{
       tipo: TIPO_BLOCO.FIGURA, id: b.id, nome: 'Figura', campoNota: 'legenda',
-      html: `<figure class="figura"${attr(b, figura)}>`
+      html: `<figure class="figura${classeFloat}"${attr(b, figura)}>${moldura}`
         + (ctx.documento?.estilo?.id === 'tcc-unip' ? legendaHTMLDaFigura + dentro + fonteHTMLDaFigura : dentro + legendaHTMLDaFigura)
-        + '</figure>',
+        + '</div></figure>',
       notas: [], fatiar: null,
     }];
   },

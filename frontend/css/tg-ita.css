@@ -39,10 +39,39 @@ html[data-perfil-documento="tg-ita"] .capitulo { font-size: 18pt; }
 html[data-perfil-documento="tg-ita"] .secao { font-size: 14pt; }
 html[data-perfil-documento="tg-ita"] .subsecao { font-size: 12pt; }
 html[data-perfil-documento="tg-ita"] .subsubsecao { font-size: 12pt; }
+/* O 5.º nível (a seção quinária da NBR 6024) tem o MESMO corpo do 4.º nos
+   modelos: no da UNIFESP o título quinário sai em 13 pt, como o quaternário. */
+html[data-perfil-documento="tg-ita"] .subsubsubsecao { font-size: 12pt; }
 html[data-perfil-documento="tg-ita"] .codigo .kw,
 html[data-perfil-documento="tg-ita"] .codigo .cm,
 html[data-perfil-documento="tg-ita"] .codigo .st,
 html[data-perfil-documento="tg-ita"] .codigo .ln { color: #000; }
+
+/* Citação direta com mais de três linhas.
+ *
+ * O modelo do ITA fixa só o corpo — "tamanho 12 para o texto e tamanho 10 para
+ * citações longas" (`4.Modelo_TG.pdf` §4.2, p. 24). O resto vem da ABNT NBR
+ * 10520:2023, que a instituição não contradiz: recuo de 4 cm da margem
+ * esquerda, espaço simples entre as linhas e SEM aspas.
+ *
+ * O `artbook.css` desenha `.citacao` em itálico e com o corpo das notas; sem
+ * esta regra o perfil acadêmico herdava o itálico e a citação longa saía em
+ * 12 pt, sem recuo nenhum — itálico em citação longa não é ABNT: o destaque é o
+ * recuo. */
+html[data-perfil-documento="tg-ita"] .citacao {
+  margin: 0 0 0 40mm;
+  font: 400 var(--pequeno)/var(--pequeno-ent) var(--mancha-font);
+  color: #000;
+  text-align: justify;
+}
+html[data-perfil-documento="tg-ita"] .citacao .texto { text-indent: 0; }
+html[data-perfil-documento="tg-ita"] .citacao .texto p { margin: 0; text-indent: 0; }
+html[data-perfil-documento="tg-ita"] .citacao .autor {
+  font: inherit;
+  font-style: normal;
+  text-decoration: none;
+  text-align: right;
+}
 
 /* No modelo ITA, o rótulo da tabela fica antes da grade; figura e tabela usam
    identificação regular, seguida de título e, quando houver, fonte citada. */
@@ -87,6 +116,20 @@ html[data-perfil-documento="tg-ita"] .tabela .legenda {
   margin: 0 0 6pt;
 }
 html[data-perfil-documento="tg-ita"] .tabela .tabela-grade { order: 2; }
+/* A FONTE da tabela fica no rodapé, depois da grade: o mockup medido
+   (`sections/08-textuais.html`) traz o `<caption>` acima e um
+   `<span class="legenda">` com "Fonte:" DEPOIS da tabela, e o IBGE 1993 §4.10 —
+   que a NBR 14724:2024 §5.9 manda seguir — põe a fonte no rodapé. Antes a
+   legenda inteira (identificação + fonte) subia com `order: 1`. */
+html[data-perfil-documento="tg-ita"] .tabela .legenda-ita-fonte {
+  order: 3;
+  margin: 2pt 0 0;
+  text-align: left;
+}
+html[data-perfil-documento="tg-ita"] .tabela .legenda-ita-fonte .rotulo-fonte { font-weight: 700; }
+/* A nota geral vem DEPOIS da fonte (IBGE 1993 §4.10). Sem `order` ela cairia no
+   zero e subiria para cima da identificação — a tabela do TG é uma coluna flex. */
+html[data-perfil-documento="tg-ita"] .tabela .tabela-nota-geral { order: 4; }
 
 /* A equação aparece centralizada e o número entre parênteses alinhado à
    margem direita, conforme o exemplo 4.1 do modelo. */
@@ -109,6 +152,14 @@ html[data-perfil-documento="tg-ita"] .fnmark {
   line-height: 0;
   vertical-align: super;
 }
+/* NOTAS DE RODAPÉ — DECISÃO REGISTRADA (item 128-131 do checklist).
+ * O modelo oficial do TG (4.Modelo_TG.pdf) NÃO trata de notas de rodapé: não há
+ * exemplo, nem medida, nem regra. O perfil segue a ABNT por decisão própria —
+ * filete de 5 cm a partir da margem esquerda (NBR 14724:2024 §5.2.1), espaço
+ * simples, corpo menor (10 pt contra os 12 pt do texto) e a 2.ª linha alinhada
+ * sob a 1.ª letra da 1.ª palavra. O filete e o corpo são conferidos pelo
+ * `conferir-conformidade.py` nos quatro perfis. Se o ITA publicar regra
+ * própria, é aqui que ela entra. */
 html[data-perfil-documento="tg-ita"] .rodape {
   font-size: 10pt;
   line-height: 11.5pt;
@@ -143,7 +194,30 @@ html[data-perfil-documento="tg-ita"] .pagina-pretextual {
   display: block; text-align: left;
 }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual h1, html[data-perfil-documento="tg-ita"] .pagina-pretextual h2, html[data-perfil-documento="tg-ita"] .pagina-pretextual p { margin: 0; color: #000; }
+/* Errata: título em 18 pt negrito como os demais títulos não numerados
+ * (`h1` já o faz) e a lista de correções em duas colunas — localização do erro
+ * à esquerda, correção à direita. A tabela de siglas já não tem bordas; aqui o
+ * mesmo tratamento, com a primeira coluna larga o bastante para
+ * "Folha 132, linha 7". */
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.errata .tabela-lista-sem-bordas {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  margin-top: 12mm;
+}
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.errata .tabela-lista-sem-bordas td { vertical-align: top; padding: 0 0 4pt; line-height: 20.7pt; }
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.errata .tabela-lista-sem-bordas td:first-child { width: 55mm; padding-right: 6mm; }
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.errata .pretextual-adicionar-linha-lista { margin-top: 6mm; }
+
 html[data-perfil-documento="tg-ita"] .pagina-pretextual h1 { position: absolute; top: 28.3mm; left: 30mm; right: 20mm; font-size: 18pt; line-height: 21.6pt; text-align: center; font-weight: 700; }
+/* Título sem indicativo numérico (Apêndice, Anexo, Glossário, Referências):
+ * CENTRADO. O modelo do ITA 4.3 lista os títulos não numerados —
+ * "Agradecimentos, Lista de Figuras, ..., Sumário, Referências" — como
+ * "centralizados, em tamanho 18 e em negrito", e a NBR 14724:2024 5.2.3 diz o
+ * mesmo para todo título sem indicativo. Sem esta regra os pós-textuais do TG
+ * saíam alinhados à esquerda, ao contrário do que o próprio modelo pede. */
+html[data-perfil-documento="tg-ita"] .capitulo-pos-textual { text-align: center; }
+html[data-perfil-documento="tg-ita"] .capitulo-pos-textual .tit { margin-left: 0; }
 html[data-perfil-documento="tg-ita"] .capitulo-pos-textual [data-placeholder]:empty::before,
 html[data-perfil-documento="tg-ita"] p[data-placeholder]:empty::before { content: attr(data-placeholder); color: #777; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual .pretextual-linha-autor { display: flex; align-items: baseline; justify-content: center; gap: 2mm; }
@@ -172,9 +246,12 @@ html[data-perfil-documento="tg-ita"] .pagina-pretextual button[data-pretextual-a
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.capa { padding: 0; text-align: center; --capa-titulo-topo: 140mm; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.capa::before { content: ''; position: absolute; left: 26mm; top: 30mm; width: 166.8mm; height: 244.5mm; border: .5pt solid #000; pointer-events: none; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.capa header { position: absolute; left: 26mm; top: 30.5mm; width: 166.8mm; font: 700 20pt/23pt 'Times New Roman', 'Liberation Serif', serif; text-transform: uppercase; }
-/* Marca da capa: a do ITA saiu (material de terceiros — a instituição não
-   licencia a redistribuição da marca). A posição e o tamanho medidos ficam
-   aqui, sem uso, para quem quiser pôr a marca PRÓPRIA no mesmo lugar. */
+/* Marca da capa do TG ITA. A posição e o tamanho são os MEDIDOS no modelo
+   oficial (`4.Modelo_TG.pdf`): a capa leva a marca da instituição, como o
+   modelo que o ITA publica. O arquivo está em
+   `imagens/instituicoes/ita-marca.png` (origem e licença no LEIA-ME.md daquela
+   pasta). Se a política de marcas mudar, é esta regra + o `<img>` da folha que
+   saem juntos. */
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.capa .marca-ita { position: absolute; left: 67.8mm; top: 64.3mm; width: 83.1mm; height: auto; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.capa .autores-capa { position: absolute; left: 29.5mm; top: 120.8mm; width: 160mm; font-size: 16pt; line-height: 18.4pt; font-weight: 700; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.capa .pretextual-adicionar-autor { position: absolute; top: -10mm; left: 50%; transform: translateX(-50%); white-space: nowrap; }
@@ -251,11 +328,16 @@ html[data-perfil-documento="tg-ita"] .pagina-pretextual.aprovacao .assinaturas-6
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.aprovacao .assinaturas-7 { grid-auto-rows: 18mm; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.aprovacao footer { position: absolute; top: 221.6mm; left: 30mm; width: 160mm; text-align: center; }
 
-html[data-perfil-documento="tg-ita"] .pagina-pretextual.dedicatoria p { position: absolute; right: 20mm; bottom: 26mm; width: 73.8mm; text-align: left; }
+/* Dedicatória e epígrafe são ancoradas pelo RODAPÉ (`bottom`) e o texto cresce
+   para cima. O `bottom` não é a distância do modelo até a última linha: a caixa
+   de linha do Chromium desce ~2,7 mm a mais que a do Word depois da última
+   linha, então o valor abaixo já desconta esse resto. Quem mede é
+   `testes/mockup-tcc/conferir-pretextuais-gerados.py tg-ita`. */
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.dedicatoria p { position: absolute; right: 20mm; bottom: 28.7mm; width: 73.8mm; text-align: left; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.agradecimentos { padding-top: 61.1mm; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.agradecimentos h1 { top: 35.5mm; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.agradecimentos > p { text-align: justify; text-indent: 15mm; }
-html[data-perfil-documento="tg-ita"] .pagina-pretextual.epigrafe blockquote { position: absolute; right: 20mm; bottom: 22mm; width: 125mm; margin: 0; font-style: italic; text-align: right; }
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.epigrafe blockquote { position: absolute; right: 20mm; bottom: 23mm; width: 125mm; margin: 0; font-style: italic; text-align: right; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.epigrafe cite { display: block; font-style: normal; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.resumo, html[data-perfil-documento="tg-ita"] .pagina-pretextual.abstract { padding-top: 52.8mm; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.resumo > p, html[data-perfil-documento="tg-ita"] .pagina-pretextual.abstract > p { text-align: justify; text-indent: 0; }
@@ -278,7 +360,14 @@ html[data-perfil-documento="tg-ita"] .pagina-pretextual.sumario li.sumario-capit
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.sumario li.sumario-capitulo:first-child { margin-top: 0; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.sumario .sumario-numero { flex: 0 0 8.5mm; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.sumario .sumario-sem-numero .sumario-numero { display: none; }
-html[data-perfil-documento="tg-ita"] .pagina-pretextual.sumario .sumario-secao .sumario-numero { flex-basis: 16.9mm; }
+/* As larguras do indicativo saem do GERADOR (`margensDosIndicativos`, em
+   `pretextuais-ita.mts`), calculadas a partir do indicativo mais largo do
+   documento: a NBR 6027:2012 §5.2 manda alinhar os títulos pela margem do
+   indicativo mais extenso, e o modelo do TG faz isso — os títulos dos níveis
+   2 e 3 começam AMBOS em 46,95 mm. Com valor fixo por nível a coluna de
+   títulos marchava para a direita (medidos 46,89 → 55,19 → 63,59 mm). O valor
+   de queda é o do modelo, para o CSS sozinho continuar correto. */
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.sumario .sumario-secao .sumario-numero { flex-basis: var(--ita-soma-num-secao, 16.9mm); }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.sumario li.sumario-subsecao,
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.sumario li.sumario-subsubsecao {
   display: flex;
@@ -289,8 +378,10 @@ html[data-perfil-documento="tg-ita"] .pagina-pretextual.sumario li.sumario-subsu
   font-weight: 400;
 }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.sumario li.sumario-subsubsecao { padding-left: 8.4mm; }
-html[data-perfil-documento="tg-ita"] .pagina-pretextual.sumario .sumario-subsecao .sumario-numero { flex-basis: 21mm; }
-html[data-perfil-documento="tg-ita"] .pagina-pretextual.sumario .sumario-subsubsecao .sumario-numero { flex-basis: 25.2mm; }
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.sumario .sumario-subsecao .sumario-numero { flex-basis: var(--ita-soma-num-subsecao, 12.7mm); }
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.sumario .sumario-subsubsecao .sumario-numero { flex-basis: var(--ita-soma-num-subsubsecao, 8.5mm); }
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.sumario li.sumario-subsubsubsecao { padding-left: 12.6mm; }
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.sumario .sumario-subsubsubsecao .sumario-numero { flex-basis: var(--ita-soma-num-subsubsubsecao, 4.3mm); }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.sumario .sumario-titulo { flex: 0 1 auto; min-width: 0; overflow-wrap: break-word; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.sumario .sumario-capitulo .sumario-titulo { text-transform: uppercase; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.sumario li b { flex: 0 0 auto; min-width: 5mm; text-align: right; font-weight: inherit; }
