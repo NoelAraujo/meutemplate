@@ -483,12 +483,19 @@ nascer com `contaFolha: false`, e o `numerarFolios` passou a respeitar esse flag
 na FOLHA (antes só olhava o da página especial). A regra vale para os dois
 perfis que inserem branca, UNIP e USP.
 
-**O que falta:** o gerador das folhas pré-textuais do IFSC (capa, rosto, ficha,
-errata, aprovação, dedicatória, agradecimentos, epígrafe, resumo, abstract,
-listas e sumário) com o `frenteVerso` ligado por padrão; as regras de CSS dessas
-folhas (junto com o gerador); e o estilo de citação **numérico da ABNT**
-(`abntex2-num`), que o `estilo-citacao.mts` ainda não tem — hoje ele conhece o
-autor-data e o Vancouver da UNIFESP.
+**O gerador das folhas pré-textuais do IFSC e as regras de CSS dessas folhas —
+feitos** (`perfis/pretextuais-usp-ifsc.mts` e o bloco `pretextuais-usp-ifsc`, com
+o `frenteVerso` ligado por padrão). **O estilo de citação numérico da ABNT também
+está feito:** o `estilo-citacao.mts` passou a devolver TRÊS formatos — `autor-data`
+(ITA, UNIP, Artbook), `numerico` (Vancouver, UNIFESP) e `numerico-abnt` (USP, que
+mostra o número na chamada e mantém a ENTRADA ABNT, como o `abntex2-num-USPSC`
+imprime). Os dois numéricos se confundem fácil porque só a entrada difere; o
+`citacao-usp-numerica.test.mjs` trava a diferença.
+
+**O que falta no gerador da USP:** a LISTA DE QUADROS (o editor não tem tipo de
+bloco "quadro", então não há o que listar) e o apêndice/anexo com BLOCOS dentro —
+hoje o perfil não tem `_posTextual`, e a skill diz isso ao agente em vez de
+mandá-lo inventar.
 
 **A legenda da figura acompanha a ilustração (item 93) — feito.** O gerador
 envolve imagem e legenda numa `figura-moldura` que leva o MESMO teto de largura

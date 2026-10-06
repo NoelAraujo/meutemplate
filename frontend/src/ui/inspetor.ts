@@ -524,7 +524,7 @@ export function criarInspetor({
       html += `<div class="ajuda" style="margin-bottom:8px">${def.dicaInline}</div>`;
     }
     if (b.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA || b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP
-      || b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIFESP) {
+      || b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIFESP || b.tipo === TIPO_BLOCO.PRETEXTUAIS_USP_IFSC) {
       const destacado = document.documentElement.dataset.pretextualDestaques === 'todos';
       html += `<div class="campo pretextual-destaques"><button type="button" class="pretextual-destaque-toggle" data-pretextual-destacar aria-pressed="${destacado}">${destacado ? 'Ocultar realce adicional' : 'Realçar campos editáveis'}</button></div>`;
       if (b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP && document.documentElement.dataset.perfilDocumento === 'tcc-unip') {

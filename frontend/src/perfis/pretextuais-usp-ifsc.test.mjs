@@ -127,9 +127,11 @@ const htmlDa = (paginas, id) => {
   assert.ok(pagina, `a folha ${id} não saiu; vieram: ${ids(paginas).join(', ')}`);
   return pagina.html;
 };
+/** O TEXTO da folha, sem as tags: os campos editáveis saem dentro de `<span>`. */
+const semTags = (html) => html.replace(/<[^>]*>/gu, '');
 
 test('a folha de rosto usa preâmbulo, área, opção, orientação e nota dos campos', () => {
-  const rosto = htmlDa(cheio({
+  const rosto = semTags(htmlDa(cheio({
     preambulo: 'PREÂMBULO ESCRITO PELO AUTOR.',
     area: 'Física Teórica e Experimental',
     opcao: 'Física Computacional',
@@ -139,7 +141,7 @@ test('a folha de rosto usa preâmbulo, área, opção, orientação e nota dos c
     coorientador: 'Prof. Dr. João Souza',
     coorientadorGenero: 'masculino',
     notaFolhaRosto: 'Versão corrigida',
-  }), 'rosto');
+  }), 'rosto'));
   assert.match(rosto, /PREÂMBULO ESCRITO PELO AUTOR\./u);
   assert.match(rosto, /Área de concentração: Física Teórica e Experimental/u);
   assert.match(rosto, /Opção: Física Computacional/u);
@@ -151,8 +153,8 @@ test('a folha de rosto usa preâmbulo, área, opção, orientação e nota dos c
 });
 
 test('sem os campos, a folha de rosto cai no texto do idioma do template', () => {
-  const pt = htmlDa(cheio(), 'rosto');
-  const en = htmlDa(cheio({}, { ingles: true }), 'rosto');
+  const pt = semTags(htmlDa(cheio(), 'rosto'));
+  const en = semTags(htmlDa(cheio({}, { ingles: true }), 'rosto'));
   assert.match(pt, /apresentada ao Programa de Pós-Graduação em Física/u);
   assert.match(pt, /Área de concentração: Física Aplicada/u);
   assert.match(en, /presented to the Graduate Program in Physics/u);
@@ -161,11 +163,11 @@ test('sem os campos, a folha de rosto cai no texto do idioma do template', () =>
 });
 
 test('a ficha catalográfica usa cutter, autorização, nota da Biblioteca e orientador', () => {
-  const ficha = htmlDa(cheio({
+  const ficha = semTags(htmlDa(cheio({
     autorFicha: 'Prado, Ana', cutter: 'P896t', fichaPaginas: '99', fichaAssuntos: '1. Física.',
     notaAutorizacao: 'AUTORIZO A REPRODUÇÃO', notaBiblioteca: 'Ficha revisada pela Biblioteca',
     orientadorCorpoFicha: 'orientadora Helena Duarte', orientadorFicha: 'Duarte, Helena, orient',
-  }), 'ficha');
+  }), 'ficha'));
   assert.match(ficha, /Prado, Ana/u);
   assert.match(ficha, /P896t/u);
   assert.match(ficha, /99 p\./u);
@@ -173,6 +175,22 @@ test('a ficha catalográfica usa cutter, autorização, nota da Biblioteca e ori
   assert.match(ficha, /Ficha revisada pela Biblioteca/u);
   assert.match(ficha, /orientadora Helena Duarte/u);
   assert.match(ficha, /Duarte, Helena, orient/u);
+});
+
+test('os campos da folha são editáveis na própria folha, como nos outros perfis', () => {
+  const rosto = htmlDa(cheio(), 'rosto');
+  // Sem `data-pretextual-direct` o `editar.ts` não grava nada: o bloco nasceria
+  // preenchido e sem nenhum jeito de editar no editor.
+  assert.match(rosto, /data-pretextual-direct="true"/u);
+  assert.match(rosto, /data-campo="preambulo"/u);
+  assert.match(rosto, /data-campo="area"/u);
+  assert.match(rosto, /data-campo="notaFolhaRosto"/u);
+  assert.match(rosto, /contenteditable="true"/u);
+  assert.match(htmlDa(cheio(), 'ficha'), /data-campo="cutter"/u);
+  assert.match(htmlDa(cheio({ temErrata: true }), 'errata'), /data-campo="errata"/u);
+  assert.match(htmlDa(cheio({ temDedicatoria: true }), 'dedicatoria'), /data-campo="dedicatoria"/u);
+  assert.match(htmlDa(cheio({ temAgradecimentos: true }), 'agradecimentos'), /data-campo="agradecimentos"/u);
+  assert.match(htmlDa(cheio({ temEpigrafe: true }), 'epigrafe'), /data-campo="epigrafe"/u);
 });
 
 test('a lista de abreviaturas lê `abreviaturas`, e não o `siglas` do ITA', () => {

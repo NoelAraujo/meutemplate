@@ -392,6 +392,55 @@ html[data-perfil-documento="usp-ifsc-en"] .usp-ficha-biblioteca {
 html[data-perfil-documento="usp-ifsc"] .usp-ficha-cutter,
 html[data-perfil-documento="usp-ifsc-en"] .usp-ficha-cutter { font-weight: 400; }
 
+/* --- campos editáveis na própria folha ------------------------------------
+ * O MESMO contrato dos outros perfis: `data-pretextual-direct` é o que o
+ * `editar.ts` lê para gravar no bloco. Sem estas regras o campo vazio ficaria
+ * invisível (não haveria onde clicar) e o realce do inspetor não apareceria. */
+html[data-perfil-documento="usp-ifsc"] .pretextual-editavel,
+html[data-perfil-documento="usp-ifsc-en"] .pretextual-editavel { outline: none; }
+html[data-perfil-documento="usp-ifsc"] .pretextual-editavel:empty::before,
+html[data-perfil-documento="usp-ifsc-en"] .pretextual-editavel:empty::before {
+  content: attr(data-placeholder);
+  color: #777;
+  font-style: italic;
+}
+html[data-perfil-documento="usp-ifsc"][data-pretextual-destaques="todos"] .pagina-pretextual .pretextual-editavel,
+html[data-perfil-documento="usp-ifsc-en"][data-pretextual-destaques="todos"] .pagina-pretextual .pretextual-editavel {
+  background: #fff6ce;
+  box-shadow: 0 0 0 1px #d5bd69;
+}
+html[data-perfil-documento="usp-ifsc"][data-pretextual-destaques="todos"] .pagina-pretextual .pretextual-editavel:focus,
+html[data-perfil-documento="usp-ifsc-en"][data-pretextual-destaques="todos"] .pagina-pretextual .pretextual-editavel:focus {
+  background: #fff0a8;
+  box-shadow: 0 0 0 1px #927500;
+}
+html[data-perfil-documento="usp-ifsc"] .pagina-pretextual .pretextual-linha-autor,
+html[data-perfil-documento="usp-ifsc-en"] .pagina-pretextual .pretextual-linha-autor {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 2mm;
+}
+html[data-perfil-documento="usp-ifsc"] .pagina-pretextual button[data-pretextual-act],
+html[data-perfil-documento="usp-ifsc-en"] .pagina-pretextual button[data-pretextual-act] {
+  font: 9pt 'Liberation Sans', Arial, sans-serif;
+}
+html[data-perfil-documento="usp-ifsc"] .usp-capa .pretextual-adicionar-autor,
+html[data-perfil-documento="usp-ifsc-en"] .usp-capa .pretextual-adicionar-autor {
+  position: absolute;
+  top: -10mm;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+/* A instituição do membro da banca é uma linha própria, menor — antes ela vinha
+ * grudada no nome depois de um travessão. */
+html[data-perfil-documento="usp-ifsc"] .usp-banca-instituicao,
+html[data-perfil-documento="usp-ifsc-en"] .usp-banca-instituicao {
+  display: block;
+  font-size: 10.9091pt;
+}
+
 /* --- folhas que correm no fluxo (título centralizado + texto) ------------- */
 html[data-perfil-documento="usp-ifsc"] .usp-titulo-pagina,
 html[data-perfil-documento="usp-ifsc-en"] .usp-titulo-pagina {

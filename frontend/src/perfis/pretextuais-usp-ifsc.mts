@@ -53,6 +53,48 @@ const esc = (valor: unknown): string => String(valor ?? '').replace(/[&<>"]/gu, 
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] ?? c
 ));
 
+interface OpcoesEditavel {
+  /** Campo de uma linha só (nome, ano, cidade): não aceita quebra. */
+  unica?: boolean;
+  tag?: string;
+}
+
+/**
+ * Um campo editável NA PRÓPRIA FOLHA — o mesmo contrato dos outros perfis: o
+ * `editar.ts` lê `data-id`/`data-campo` do `[data-pretextual-direct]` e grava no
+ * bloco. Sem isto o bloco da USP nascia com os campos preenchidos e NENHUM jeito
+ * de editá-los: o inspetor só oferece o campo genérico "estrutura", e a dica
+ * dizia "edite diretamente nas folhas" sem haver folha editável.
+ */
+function editavel(
+  id: unknown, campo: string, valor: unknown, placeholder = '', { unica = false, tag = 'span' }: OpcoesEditavel = {},
+): string {
+  const vazio = !String(valor ?? '').trim();
+  return `<${tag} class="pretextual-editavel${unica ? ' pretextual-uma-linha' : ''}"`
+    + ` data-id="${esc(id)}" data-campo="${esc(campo)}" data-pretextual-direct="true"`
+    + (unica ? ' data-pretextual-uma-linha="true"' : '')
+    + (vazio ? ' data-pretextual-pendente="true"' : '')
+    + (placeholder ? ` data-dica="${esc(placeholder)}" title="${esc(placeholder)}"` : '')
+    + (vazio && placeholder ? ` data-placeholder="${esc(placeholder)}"` : '')
+    + ` contenteditable="true" spellcheck="false">${esc(valor).replace(/\r?\n/gu, '<br>')}</${tag}>`;
+}
+
+/**
+ * Autores editáveis, um `<div>` por autor — quem for usar isto NÃO pode
+ * embrulhar em `<p>`: o navegador fecha o parágrafo antes do `<div>` e a folha
+ * inteira desce (o mesmo cuidado do `pretextuais-tese-unifesp.mts`).
+ */
+function autoresEditaveis(id: unknown, autores: string[], { controles = false }: { controles?: boolean } = {}): string {
+  const html = autores.map((autor, indice) => '<div class="pretextual-linha-autor">'
+    + editavel(id, `autores.${indice}`, autor, 'Nome completo do(a) autor(a)', { unica: true })
+    + (controles && autores.length > 1
+      ? `<button type="button" data-pretextual-act="remover-autor" data-id="${esc(id)}" data-autor-indice="${indice}" aria-label="Remover autor ${indice + 1}">×</button>` : '')
+    + '</div>').join('');
+  return html + (controles
+    ? `<button type="button" class="pretextual-adicionar-autor" data-pretextual-act="adicionar-autor" data-id="${esc(id)}"${autores.length >= 5 ? ' disabled' : ''}>Adicionar autor (${autores.length}/5)</button>`
+    : '');
+}
+
 /**
  * Uma folha pré-textual. `semFolio` nasce LIGADO: no modelo da USP nenhuma
  * folha pré-textual imprime número (medido no exemplo oficial).
@@ -92,6 +134,11 @@ const ROTULOS = {
     coorientador: 'Coorientador', coorientadora: 'Coorientadora',
     nota: 'Versão original', autor: 'Nome do Autor', tituloPadrao: 'Título do trabalho',
     fichaAssuntos: '1. Física. 2. Física Aplicada. 3. Teses. I. Título.',
+    // Os textos fixos da ficha, do `\notaautorizacao` e do `\notabib` do modelo.
+    autorizacao: 'AUTORIZO A REPRODUÇÃO E DIVULGAÇÃO TOTAL OU PARCIAL DESTE TRABALHO, POR QUALQUER MEIO '
+      + 'CONVENCIONAL OU ELETRÔNICO, PARA FINS DE ESTUDO E PESQUISA, DESDE QUE CITADA A FONTE.',
+    biblioteca: 'Ficha catalográfica revisada pelo Serviço de Biblioteca e Informação Prof. Bernhard Gross, '
+      + 'com os dados fornecidos pelo(a) autor(a)',
     banca: 'Banca examinadora',
   },
   en: {
@@ -108,6 +155,10 @@ const ROTULOS = {
     coorientador: 'Co-advisor', coorientadora: 'Co-advisor',
     nota: 'Original version', autor: 'Author name', tituloPadrao: 'Title of the work',
     fichaAssuntos: '1. Physics. 2. Applied physics. 3. Theses. I. Title.',
+    autorizacao: 'I AUTHORIZE THE REPRODUCTION AND DISSEMINATION OF TOTAL OR PARTIAL COPIES OF THIS '
+      + 'DOCUMENT, BY CONVENTIONAL OR ELECTRONIC MEDIA FOR STUDY OR RESEARCH PURPOSE, SINCE IT IS REFERENCED.',
+    biblioteca: 'Ficha catalográfica revisada pelo Serviço de Biblioteca e Informação Prof. Bernhard Gross, '
+      + 'com os dados fornecidos pelo(a) autor(a)',
     banca: 'Examination board',
   },
 } as const;
@@ -143,12 +194,21 @@ export function gerarPaginasPretextuaisUspIfsc({
   id = '', blocks = [], dados = {}, numeros = new Map(), ingles = false,
 }: OpcoesPretextuaisUspIfsc = {}): PaginaIta[] {
   const R = ingles ? ROTULOS.en : ROTULOS.pt;
-  // O modelo tem UM autor (`\autor`), mas o bloco aceita a lista do editor: os
-  // nomes saem na mesma linha, separados por ponto e vírgula, em vez de sumirem.
-  const autores = normalizarAutores(dados).map(texto).filter(Boolean);
+  // O modelo tem UM autor (`\autor`), mas o bloco aceita a lista do editor: nas
+  // folhas cada autor é um campo próprio; nos textos COMPOSTOS (a referência do
+  // resumo, a ficha) os nomes saem na mesma linha, separados por ponto e vírgula.
+  const autoresBrutos = normalizarAutores(dados).map(texto);
+  const autores = autoresBrutos.filter(Boolean);
   const autor = autores.join('; ') || R.autor;
   const titulo = texto(ingles ? (dados.tituloIngles || dados.titulo) : (dados.titulo || dados.tituloIngles))
     || R.tituloPadrao;
+  // O campo que o autor edita na folha é o do IDIOMA do template: no inglês, o
+  // `tituloIngles`. O `titulo` acima é o texto de exibição, com a queda para o
+  // outro idioma quando o campo está vazio.
+  const campoTitulo = ingles ? 'tituloIngles' : 'titulo';
+  // O valor que a folha mostra (e que o autor edita): o campo do idioma, com a
+  // queda para o outro idioma. Vazio nos dois, o `data-placeholder` assume.
+  const tituloNaFolha = titulo === R.tituloPadrao ? '' : titulo;
   const universidade = texto(dados.universidade) || 'Universidade de São Paulo';
   const unidade = texto(dados.unidade) || 'Instituto de Física de São Carlos';
   const local = texto(dados.local) || 'São Carlos';
@@ -177,12 +237,12 @@ export function gerarPaginasPretextuaisUspIfsc({
   // fecha a conta se capa e verso da capa ficarem fora).
   paginas.push(pagina('capa',
     '<div class="usp-capa">'
-    + `<p class="usp-instituicao">${esc(universidade)}</p>`
-    + `<p class="usp-unidade">${esc(unidade)}</p>`
-    + `<p class="usp-autor">${esc(autor)}</p>`
-    + `<p class="usp-titulo">${esc(titulo)}</p>`
-    + `<p class="usp-local">${esc(local)}</p>`
-    + `<p class="usp-ano">${esc(ano)}</p>`
+    + `<div class="usp-instituicao">${editavel(id, 'universidade', universidade, 'Universidade', { unica: true })}</div>`
+    + `<div class="usp-unidade">${editavel(id, 'unidade', unidade, 'Instituto', { unica: true })}</div>`
+    + `<div class="usp-autor">${autoresEditaveis(id, autoresBrutos, { controles: true })}</div>`
+    + `<div class="usp-titulo">${editavel(id, campoTitulo, tituloNaFolha, R.tituloPadrao)}</div>`
+    + `<div class="usp-local">${editavel(id, 'local', local, 'Cidade', { unica: true })}</div>`
+    + `<div class="usp-ano">${editavel(id, 'ano', ano, 'Ano', { unica: true })}</div>`
     + '</div>',
     'pagina-pretextual usp-capa', { contaFolha: false, paridadeAlvo: 'impar' }));
 
@@ -192,16 +252,17 @@ export function gerarPaginasPretextuaisUspIfsc({
   // a nota ("Versão original") e o local/ano centralizados.
   paginas.push(pagina('rosto',
     '<div class="usp-rosto">'
-    + `<p class="usp-autor">${esc(autor)}</p>`
-    + `<p class="usp-titulo">${esc(titulo)}</p>`
-    + `<p class="usp-natureza">${esc(preambulo)}</p>`
-    + `<p class="usp-area">${esc(R.area)}: ${esc(area)}</p>`
-    + (opcao ? `<p class="usp-opcao">${esc(R.opcao)}: ${esc(opcao)}</p>` : '')
-    + (orientador ? `<p class="usp-orientador">${esc(rotuloOrientador)}: ${esc(orientador)}</p>` : '')
-    + (coorientador && dados.temCoorientador ? `<p class="usp-orientador">${esc(rotuloCoorientador)}: ${esc(coorientador)}</p>` : '')
-    + `<p class="usp-nota">${esc(notaFolhaRosto)}</p>`
-    + `<p class="usp-local">${esc(local)}</p>`
-    + `<p class="usp-ano">${esc(ano)}</p>`
+    + `<div class="usp-autor">${autoresEditaveis(id, autoresBrutos)}</div>`
+    + `<div class="usp-titulo">${editavel(id, campoTitulo, tituloNaFolha, R.tituloPadrao)}</div>`
+    + `<div class="usp-natureza">${editavel(id, 'preambulo', preambulo, 'Preâmbulo: tipo do trabalho, programa, instituição e titulação')}</div>`
+    + `<div class="usp-area">${esc(R.area)}: ${editavel(id, 'area', area, R.areaPadrao, { unica: true })}</div>`
+    + `<div class="usp-opcao"${opcao ? '' : ' hidden'}>${esc(R.opcao)}: ${editavel(id, 'opcao', opcao, 'Nome da opção', { unica: true })}</div>`
+    + (orientador ? `<div class="usp-orientador">${esc(rotuloOrientador)}: ${editavel(id, 'orientador', orientador, 'Nome do(a) orientador(a), como deve sair impresso', { unica: true })}</div>` : '')
+    + (coorientador && dados.temCoorientador
+      ? `<div class="usp-orientador">${esc(rotuloCoorientador)}: ${editavel(id, 'coorientador', coorientador, 'Nome do(a) coorientador(a)', { unica: true })}</div>` : '')
+    + `<div class="usp-nota">${editavel(id, 'notaFolhaRosto', notaFolhaRosto, R.nota, { unica: true })}</div>`
+    + `<div class="usp-local">${editavel(id, 'local', local, 'Cidade', { unica: true })}</div>`
+    + `<div class="usp-ano">${editavel(id, 'ano', ano, 'Ano', { unica: true })}</div>`
     + '</div>',
     'pagina-pretextual usp-rosto', { paridadeAlvo: 'impar' }));
 
@@ -209,66 +270,68 @@ export function gerarPaginasPretextuaisUspIfsc({
   // No modelo ela é um PDF que a Biblioteca fornece; aqui sai dos MESMOS campos
   // que o `USPSC-fichacatalografica.tex` imprime (autor na forma "Sobrenome,
   // Nome", cutter, título, orientador, páginas, nota de tipo e assuntos).
-  const autorFicha = texto(dados.autorFicha) || autor;
   const cutter = texto(dados.cutter);
   const corpoFicha = texto(dados.orientadorCorpoFicha) || (orientador ? `orientador ${orientador}` : '');
   const notaFicha = texto(dados.notaFicha) || (ingles ? tipoTrabalhoIngles : tipoTrabalho);
   const assuntosFicha = texto(dados.fichaAssuntos) || R.fichaAssuntos;
   const fichaAssuntos = /(^|\s)I\.\s/.test(assuntosFicha) ? assuntosFicha : `${assuntosFicha} I. Título.`;
+  const autorDaFicha = autoresBrutos[0] || autor;
   paginas.push(pagina('ficha',
     '<div class="usp-ficha">'
-    + (texto(dados.notaAutorizacao)
-      ? `<p class="usp-ficha-autorizacao">${esc(dados.notaAutorizacao)}</p>` : '')
-    + (texto(dados.notaBiblioteca)
-      ? `<p class="usp-ficha-biblioteca">${esc(dados.notaBiblioteca)}</p>` : '')
-    + `<p class="usp-ficha-linha">${esc(autorFicha)}</p>`
-    + `<p class="usp-ficha-linha">${cutter ? `<b class="usp-ficha-cutter">${esc(cutter)}</b> ` : ''}${esc(titulo)} / ${esc(autor)}`
-    + `${corpoFicha ? ` ; ${esc(corpoFicha)}` : ''}. -- ${esc(local)}, ${esc(ano)}.</p>`
-    + `<p class="usp-ficha-linha">${esc(texto(dados.fichaPaginas) || '00')} p. : il. (algumas color.) ; 30 cm.</p>`
-    + `<p class="usp-ficha-linha">${esc(notaFicha)} -- ${esc(unidade)}, ${esc(universidade)}, ${esc(ano)}.</p>`
-    + `<p class="usp-ficha-linha">${esc(fichaAssuntos)}`
-    + `${texto(dados.orientadorFicha) ? ` ${esc(dados.orientadorFicha)}.` : ''}</p>`
+    + `<div class="usp-ficha-autorizacao">${editavel(id, 'notaAutorizacao', texto(dados.notaAutorizacao) || R.autorizacao, 'Nota de autorização de reprodução')}</div>`
+    + `<div class="usp-ficha-biblioteca">${editavel(id, 'notaBiblioteca', texto(dados.notaBiblioteca) || R.biblioteca, 'Nota da Biblioteca')}</div>`
+    + `<div class="usp-ficha-linha">${editavel(id, 'autorFicha', texto(dados.autorFicha) || autorDaFicha, 'SOBRENOME, Nome', { unica: true })}</div>`
+    + '<div class="usp-ficha-linha">'
+    + `<span class="usp-ficha-cutter">${editavel(id, 'cutter', cutter, 'Cutter', { unica: true })}</span> `
+    + `${editavel(id, campoTitulo, tituloNaFolha, 'Título', { unica: true })} / ${editavel(id, 'autores.0', autorDaFicha, 'Autor', { unica: true })}`
+    + ` ; ${editavel(id, 'orientadorCorpoFicha', corpoFicha, 'orientador Nome', { unica: true })}. -- ${editavel(id, 'local', local, 'Cidade', { unica: true })}, ${editavel(id, 'ano', ano, 'Ano', { unica: true })}.</div>`
+    + `<div class="usp-ficha-linha">${editavel(id, 'fichaPaginas', texto(dados.fichaPaginas) || '00', '00', { unica: true })} p. : il. (algumas color.) ; 30 cm.</div>`
+    + `<div class="usp-ficha-linha">${editavel(id, 'notaFicha', notaFicha, notaFicha, { unica: true })} -- ${esc(unidade)}, ${esc(universidade)}, ${esc(ano)}.</div>`
+    + `<div class="usp-ficha-linha">${editavel(id, 'fichaAssuntos', fichaAssuntos, '1. Assunto. 2. Assunto. I. Título.')}`
+    + ` ${editavel(id, 'orientadorFicha', texto(dados.orientadorFicha), 'Sobrenome, Nome, orient', { unica: true })}</div>`
     + '</div>',
     'pagina-pretextual usp-ficha', { paridadeAlvo: 'par' }));
 
   if (dados.temErrata === true) {
     paginas.push(pagina('errata',
       `<h1 class="usp-titulo-pagina">${R.errata}</h1>`
-      + `<p class="par usp-texto">${esc(dados.errata)}</p>`,
+      + `<div class="par usp-texto">${editavel(id, 'errata', dados.errata, 'Folha, linha — onde se lê — leia-se')}</div>`,
       'pagina-pretextual usp-errata', { paridadeAlvo: 'impar' }));
   }
 
   // --- folha de aprovação -------------------------------------------------
   paginas.push(pagina('aprovacao',
     '<div class="usp-aprovacao">'
-    + `<p class="usp-autor">${esc(autor)}</p>`
-    + `<p class="usp-titulo">${esc(titulo)}</p>`
-    + `<p class="usp-natureza">${esc(preambulo)}</p>`
-    + `<p class="usp-data">${esc(texto(dados.dataAprovacao))}</p>`
-    + `<p class="usp-banca-titulo">${esc(R.banca)}</p>`
+    + `<div class="usp-autor">${autoresEditaveis(id, autoresBrutos)}</div>`
+    + `<div class="usp-titulo">${editavel(id, campoTitulo, tituloNaFolha, R.tituloPadrao)}</div>`
+    + `<div class="usp-natureza">${editavel(id, 'preambulo', preambulo, 'Preâmbulo: tipo do trabalho, programa, instituição e titulação')}</div>`
+    + `<div class="usp-data">${editavel(id, 'dataAprovacao', texto(dados.dataAprovacao), 'Dia/Mês/Ano', { unica: true })}</div>`
+    + `<div class="usp-banca-titulo">${esc(R.banca)}</div>`
     + [0, 1, 2, 3, 4].map((i) => {
       const membro = texto(dados[`banca${i}`]);
       const casa = texto(dados[`banca${i}Instituicao`]);
-      return membro ? `<p class="usp-banca">${esc(membro)}${casa ? ` — ${esc(casa)}` : ''}</p>` : '';
+      if (!membro && !casa) return '';
+      return `<div class="usp-banca">${editavel(id, `banca${i}`, membro, 'Prof(a). Dr(a).', { unica: true })}`
+        + `<span class="usp-banca-instituicao">${editavel(id, `banca${i}Instituicao`, casa, 'Instituição de origem', { unica: true })}</span></div>`;
     }).join('')
     + '</div>',
     'pagina-pretextual usp-aprovacao', { paridadeAlvo: 'impar' }));
 
   if (dados.temDedicatoria === true) {
     paginas.push(pagina('dedicatoria',
-      `<p class="par usp-dedicatoria">${esc(dados.dedicatoria)}</p>`,
+      `<div class="par usp-dedicatoria">${editavel(id, 'dedicatoria', dados.dedicatoria, 'Dedicatória — opcional')}</div>`,
       'pagina-pretextual usp-dedicatoria', { paridadeAlvo: 'impar' }));
   }
   if (dados.temAgradecimentos === true) {
     paginas.push(pagina('agradecimentos',
       `<h1 class="usp-titulo-pagina">${R.agradecimentos}</h1>`
-      + `<p class="par usp-texto">${esc(dados.agradecimentos)}</p>`,
+      + `<div class="par usp-texto">${editavel(id, 'agradecimentos', dados.agradecimentos, 'Agradecimentos — cite a fonte de fomento e o número do processo, quando houver.')}</div>`,
       'pagina-pretextual usp-agradecimentos', { paridadeAlvo: 'impar' }));
   }
   if (dados.temEpigrafe === true) {
     paginas.push(pagina('epigrafe',
-      `<p class="par usp-epigrafe">${esc(dados.epigrafe)}</p>`
-      + `<p class="usp-epigrafe-autor">${esc(dados.autorEpigrafe)}</p>`,
+      `<div class="par usp-epigrafe">${editavel(id, 'epigrafe', dados.epigrafe, 'Epígrafe — opcional')}</div>`
+      + `<div class="usp-epigrafe-autor">${editavel(id, 'autorEpigrafe', dados.autorEpigrafe, 'Autor da citação', { unica: true })}</div>`,
       'pagina-pretextual usp-epigrafe', { paridadeAlvo: 'impar' }));
   }
 
@@ -290,11 +353,15 @@ export function gerarPaginasPretextuaisUspIfsc({
   };
   const folhaResumo = (chave: 'resumo' | 'abstract') => pagina(chave,
     `<h1 class="usp-titulo-pagina">${R[chave]}</h1>`
-    + `<p class="par usp-referencia">${chave === 'resumo'
+    + `<div class="par usp-referencia">${chave === 'resumo'
       ? referencia(tipoTrabalho, texto(dados.titulo) || titulo)
-      : referencia(tipoTrabalhoIngles, texto(dados.tituloIngles) || titulo)}</p>`
-    + `<p class="par usp-texto">${esc(dados[chave])}</p>`
-    + `<p class="par usp-palavras-chave">${R.palavrasChave}: ${esc(dados[chave === 'resumo' ? 'palavrasChave' : 'keywords'])}</p>`,
+      : referencia(tipoTrabalhoIngles, texto(dados.tituloIngles) || titulo)}</div>`
+    + `<div class="par usp-texto">${editavel(id, chave, dados[chave], chave === 'resumo'
+      ? 'Resumo do trabalho: objetivo, método, resultados e conclusões.'
+      : 'Abstract: objective, method, results and conclusions.')}</div>`
+    + `<div class="par usp-palavras-chave">${R.palavrasChave}: ${editavel(id, chave === 'resumo' ? 'palavrasChave' : 'keywords', dados[chave === 'resumo' ? 'palavrasChave' : 'keywords'], chave === 'resumo'
+      ? 'palavra-chave 1. palavra-chave 2.'
+      : 'keyword 1. keyword 2.')}</div>`,
     `pagina-pretextual usp-${chave}`, { paridadeAlvo: 'impar' });
   // Em INGLÊS o abstract precede o resumo (o modelo avisa em maiúsculas).
   if (ingles) { paginas.push(folhaResumo('abstract'), folhaResumo('resumo')); }
@@ -337,6 +404,5 @@ export function gerarPaginasPretextuaisUspIfsc({
     }
   }
 
-  void id;
   return paginas;
 }
