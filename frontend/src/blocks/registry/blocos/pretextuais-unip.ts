@@ -3,6 +3,7 @@ import { gerarPaginasPretextuaisUnip } from '../../../perfis/pretextuais-unip.mt
 import { documentoTemConteudo } from '../../../paginar/capitulos.ts';
 import type { DefinicaoBloco } from '../comum.ts';
 import { defaultsDoTipo } from '../../catalogo.mts';
+import { texDosPretextuaisUnip, type DadosPretextuaisUnip } from '../../../perfis/pretextuais-unip-tex.mts';
 
 const gerar = gerarPaginasPretextuaisUnip as unknown as (opcoes: {
   id?: unknown; blocks?: unknown; dados?: unknown; numeros?: unknown; temReferencias?: unknown;
@@ -36,6 +37,8 @@ export const pretextuaisUnip: DefinicaoBloco = {
       paginaEspecial: { ...paginaEspecial, blocoId: b.id },
     }));
   },
-  toTeX: () => '',
+  // A UNIP não tem classe que imprima folha: as pré-textuais são NOSSAS, em
+  // LaTeX, medidas pelo CSS do perfil — ver `perfis/pretextuais-unip-tex.mts`.
+  toTeX: (b) => texDosPretextuaisUnip((b.dados || {}) as DadosPretextuaisUnip),
   resumo: () => 'Capa, folha de rosto, resumos, listas e sumário',
 };

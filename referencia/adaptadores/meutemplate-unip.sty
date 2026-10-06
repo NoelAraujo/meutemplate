@@ -15,6 +15,17 @@
 % Margens do modelo, medidas em `frontend/css/tcc-unip.css`: topo 30 mm, lateral
 % 30 mm, mancha de 160 mm (o que fecha 20 mm à direita e embaixo num A4).
 \RequirePackage[a4paper,top=30mm,left=30mm,textwidth=160mm,textheight=247mm]{geometry}
+% O modelo da UNIP e em Arial (CSS `--mancha-font`); no pdfLaTeX a
+% equivalente metrica e a Helvetica/Nimbus Sans do `helvet`. Sem as
+% metricas instaladas o pacote ainda COMPILA (avisa e segue na fonte
+% padrao), como no adaptador da UNIFESP.
+\IfFileExists{phvr8t.tfm}{%
+  \RequirePackage[scaled]{helvet}%
+  \renewcommand{\familydefault}{\sfdefault}%
+}{%
+  \PackageWarning{meutemplate-unip}{%
+    helvet (texlive-helvet) nao instalado: o texto sai na fonte padrao}%
+}
 \RequirePackage{meutemplate-academico}
 
 % Citações: a UNIP usa autor-data (NBR 10520) — ver `perfis/estilo-citacao.mts`.

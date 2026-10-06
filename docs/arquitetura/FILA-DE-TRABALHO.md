@@ -801,7 +801,37 @@ oficial (`\includepdf`) — não há como gerar assinatura, então fica de fora;
 lista de quadros (`\listofquadro*`) não existe porque o editor não tem bloco de
 quadro.
 
-**Fase 3 (falta):** os pré-textuais da UNIP e da UNIFESP. **Fase 4:**
+**Fase 3 — UNIP feito (2026-10-06):** o bloco `pretextuais-unip` emite TeX de
+verdade (`perfis/pretextuais-unip-tex.mts`). Aqui as folhas são **NOSSAS**: a
+UNIP não tem classe que as imprima (o modelo oficial é `article` + preâmbulo), e o
+`.tex` do modelo **não foi copiado** (o pacote não declara licença) — o que entrou
+foram os FATOS medidos no `css/tcc-unip.css`, cada um citado no comentário:
+capa (autores a 30 mm do topo, título e cidade em caixa alta), folha de rosto
+(natureza e orientação no bloco de **82 mm** encostado à direita), ficha
+catalográfica (quadro de 123 × 80,3 mm, padding 5,5 mm, corpo 8,5/11,5 pt,
+cabeçalho a 178 mm do topo), folha de aprovação (banca com três linhas de
+assinatura), dedicatória/agradecimentos/epígrafe, resumo e abstract.
+
+Prova: `testes/conferir-pacotes-latex.py` compila o pacote (12 páginas) e confere
+10 folhas no texto do PDF; `perfis/pretextuais-unip-tex.test.mjs` cobre a caixa
+alta da capa, o bloco de 82 mm, o quadro da ficha, os assuntos numerados, a banca
+e as folhas desligadas.
+
+**Armadilhas pagas (UNIP):** (a) o rótulo das palavras-chave é da FOLHA —
+"Palavras-chave" no resumo e "Keywords" no abstract (`06-resumo.tex` l.11 e l.26);
+(b) os assuntos da ficha vêm "separados por ponto e vírgula" (é o que o campo
+pede), então a quebra é por `;` E por linha; (c) o modelo é em **Arial** — no
+pdfLaTeX a equivalente é a Helvetica do `helvet`, com a mesma guarda
+`\IfFileExists` da UNIFESP; (d) resumo vazio NÃO vira folha (página com título e
+nada embaixo é pior que a ausência).
+
+**DIVERGÊNCIA anotada (editor × modelo):** o HTML da UNIP usa "Palavras-chave" nas
+DUAS folhas de resumo; o modelo imprime "Keywords" no abstract. Mesmo caso já
+anotado na USP. Se for corrigir, é em `perfis/pretextuais-unip.mts` e
+`perfis/pretextuais-usp-ifsc.mts` (a linha do rótulo), com o conferidor de
+pré-textuais gerados cobrindo.
+
+**Fase 3 (falta):** os pré-textuais da UNIFESP (aproximação declarada). **Fase 4:**
 conferir a mancha/paginação contra o modelo oficial de cada perfil e só então
 **remover o portão**. O pacote da UNIFESP é **aproximação
 declarada** (decisão do dono), e o README dele tem de dizer isso.
