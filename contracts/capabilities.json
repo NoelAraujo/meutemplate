@@ -33,6 +33,8 @@
     "bio.organela",
     "bio.anatomia",
     "bio.ilustracoes",
+    "bio.estrutura_pdb",
+    "quimica.molecula",
     "med.antropometria",
     "med.ecg",
     "jur.prazo",
