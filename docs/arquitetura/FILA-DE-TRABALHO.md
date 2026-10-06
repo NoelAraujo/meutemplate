@@ -668,6 +668,49 @@ duas páginas.
 
 ---
 
+### T9 · Exportação LaTeX em TODOS os perfis — **Fase 1 feita**
+
+**Por quê:** o dono decidiu que o projeto é open source e que as classes de
+terceiros **devem** ficar no repositório. Com isso cai o motivo do portão
+Autoral-only (`exportacaoLatexDisponivel`): o pacote só podia sair no Autoral
+porque as classes não estavam versionadas — e ele embutia a `artbook.cls` fixa em
+qualquer perfil, o que **não reproduz** o template escolhido.
+
+**Fase 1 — feito (2026-10-06):** `referencia/classes/{ita,usp,unip,unifesp}/`,
+cada uma com `LEIA-ME.md` (origem, licença, `sha256` de cada arquivo) e o texto
+da licença junto: `ita/LICENSE` (GPL-2, do próprio pacote oficial) e
+`usp/LPPL-1.3.txt`. Os 20 arquivos de `ita`/`usp` estão **byte a byte** iguais ao
+original, e a `ita.cls` daqui é a variante **UTF-8** do pacote. `unip` e
+`unifesp` não têm classe de terceiro (o modelo da UNIP é `article` + preâmbulo;
+a UNIFESP não publica LaTeX). Decisão registrada: **vendorizar o mínimo** —
+`abntex2`/`memoir` ficam de fora e o README do pacote manda instalar.
+
+**Motor (provado):** os dois modelos oficiais compilam com **pdflatex**. A
+`ita.cls` faz `\RequirePackage[latin1]{inputenc}`, que é **erro** no `xelatex`;
+o caminho é `\inputencoding{utf8}` logo depois do `\documentclass[tg]{ita}`,
+mantendo o nosso `.tex` em UTF-8. Provado com acento, travessão e aspas curvas:
+exit 0, zero erros, texto certo no PDF.
+
+**Prova:** `python3 testes/conferir-classes-vendorizadas.py` (hashes contra o
+`LEIA-ME`, licença presente, nada ignorado pelo git, e um documento mínimo
+compilando por classe). Testado nos dois sentidos: mexer num `.def` ou soltar um
+arquivo novo sem registrar **falha**.
+
+**Fase 2 (próxima):** o pacote por perfil — `\documentclass` e classe próprios em
+`frontend/src/exportar.ts` + `backend/serve.py::_exportar_pacote`, os adaptadores
+`meutemplate-{unip,unifesp}.sty` (nossos, AGPL) e o README do pacote por modelo.
+**Fase 3:** os pré-textuais em TeX (hoje os blocos `pretextuais-*` devolvem `''`
+em `toTeX`). **Fase 4:** compilar cada perfil e conferir contra o modelo oficial
+— e só então **remover o portão**. O pacote da UNIFESP é **aproximação
+declarada** (decisão do dono), e o README dele tem de dizer isso.
+
+**A armadilha:** o `<select>`-ponte tinha a lista de perfis fixa no HTML e o card
+da USP não aplicava nada (ver a armadilha registrada em "O que já está feito").
+Aqui vale a mesma lição: lista de perfis tem **uma** origem, e teste de perfil
+percorre o **catálogo inteiro**.
+
+---
+
 ## Fora de escopo de propósito — **não faça**
 
 | Item | Por quê não |
