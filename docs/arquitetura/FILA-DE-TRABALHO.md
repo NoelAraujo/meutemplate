@@ -364,6 +364,32 @@ trava os itens 100 (sinais do IBGE), 82 (§6.9.1 do índice) e 63/65 (extensão 
 resumo): os três são "falta tela", não "falta regra". Uma faixa de pendências
 resolve os três — e é decisão de produto.
 
+**Folhas pós-textuais só depois do trabalho começar — decisão do dono, feita.** Um
+template recém-inserido mostrava a folha de registro vazia (a última folha do TG
+ITA e da Tese ITA) porque o `temFolhaRegistro` nascia `true`, e cada perfil se
+comportava de um jeito: só as Referências tinham gate de conteúdo.
+
+A regra agora é uma só, no `montarCapitulos` (`paginar/capitulos.ts`):
+
+- `posTextuaisAtivas = documentoTemConteudo(doc) && (!academico || temBlocoPretextual)`
+  — **conteúdo** (a pré-textual não conta, ver `blocoTemConteudo`) **e** o bloco
+  pré-textual no documento;
+- ela vale para referências, apêndice, anexo, glossário, **índice** e folha de
+  registro;
+- a **referência é a única obrigatória** (`refsCitadas.length ||` continua valendo,
+  para nunca perder a lista de quem cita) e **todas as demais nascem desligadas**;
+- no **Artbook** não há pré-textual: lá a pós-textual (o índice) depende só do
+  conteúdo, senão o bloco ficaria inalcançável no perfil.
+
+O `temFolhaRegistro` do catálogo virou `false` e o `folhaRegistroAtiva` passou a
+responder `false` para o campo ausente — antes ele dizia "ligada" enquanto o
+catálogo dizia o contrário, e um projeto antigo que passasse pela migração mudava
+de comportamento sem ninguém mexer nele. Quem quer a folha (obrigatória na versão
+final) liga o interruptor no inspetor.
+
+Provado por `paginar.pos-textuais.test.mjs` (15 casos, 8 deles falham se o gate
+sai). O resto da suíte não mudou: as 6 falhas de base continuam as mesmas.
+
 **A legenda da figura acompanha a ilustração (item 93) — feito.** O gerador
 envolve imagem e legenda numa `figura-moldura` que leva o MESMO teto de largura
 da imagem (`figuraLargura`), e o `academico.css` centra a moldura na mancha com o

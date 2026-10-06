@@ -61,6 +61,24 @@ export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas
   // nome do grupo, que fica gravado no projeto.
   const posTextual = tccUnip || unifesp;
   const sufixoPosTextual = tccUnip ? 'unip' : 'unifesp';
+  // Perfis que montam pré-textuais (e por isso têm folhas pós-textuais).
+  const academico = ['tg-ita', 'tcc-unip', 'tese-ita', 'tese-unifesp'].includes(doc.estilo?.id);
+  // As folhas PÓS-TEXTUAIS só existem depois de o trabalho começar.
+  //
+  // Um template recém-inserido não mostra referências, apêndice, anexo,
+  // glossário, índice nem folha de registro: elas entram quando o documento tem
+  // CONTEÚDO — a pré-textual NÃO conta (ver `blocoTemConteudo`) — e o bloco
+  // pré-textual está no documento. Antes disto o comportamento mudava de perfil
+  // para perfil: a última folha do TG ITA (folha de registro) e da Tese ITA
+  // aparecia num documento em branco, porque o `temFolhaRegistro` nascia ligado.
+  //
+  // No Artbook não existe pré-textual: lá a pós-textual (o índice) depende só do
+  // conteúdo, senão o bloco ficaria inalcançável no perfil.
+  const temBlocoPretextual = (doc.blocks || []).some((b: any) =>
+    b.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA
+    || b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP
+    || b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIFESP);
+  const posTextuaisAtivas = documentoTemConteudo(doc) && (!academico || temBlocoPretextual);
   // Página divisória (norma UNIFESP 2.4.3, exemplo 2): uma folha antes de cada
   // seção primária, com o título na parte inferior alinhado à direita. É opção
   // do Template 1, ligada no bloco pré-textual da UNIFESP.
@@ -88,6 +106,8 @@ export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas
     // Referências: vira um capítulo com o título dele. As páginas de cada termo
     // entram depois, no `preencherIndice`, quando a numeração já existe.
     if (b.tipo === TIPO_BLOCO.INDICE) {
+      // Pós-textual: documento em branco não mostra índice (nem template novo).
+      if (!posTextuaisAtivas) continue;
       if (atual.cabecalho || atual.nota.length || atual.texto.length) capitulos.push(atual);
       capitulos.push({
         cabecalho: {
@@ -147,8 +167,10 @@ export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas
   // Perfis acadêmicos montam a página de Referências mesmo sem citação no
   // corpo: o modelo institucional sempre traz a lista. `tese-ita` e
   // `tese-unifesp` entram aqui pelo mesmo motivo de `tg-ita` e `tcc-unip`.
-  const academico = ['tg-ita', 'tcc-unip', 'tese-ita', 'tese-unifesp'].includes(doc.estilo?.id);
-  const mostrarReferencias = refsCitadas.length || (academico && documentoTemConteudo(doc));
+  // A referência é a única pós-textual OBRIGATÓRIA — as demais têm interruptor
+  // e nascem desligadas —, e por isso ela entra sempre que houver citação, mesmo
+  // que o bloco pré-textual tenha sido removido do documento.
+  const mostrarReferencias = refsCitadas.length || (academico && posTextuaisAtivas);
   if (mostrarReferencias) {
     const ctxRef = { origem: null, literal: false, citacoes, numerosCitacao, estiloCitacao, rotulos };
     const fatias = refsCitadas.map((r: any, indice: number) => {
@@ -184,7 +206,7 @@ export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas
       texto: fatias,
     });
   }
-  if (tgIta) {
+  if (tgIta && posTextuaisAtivas) {
     const blocoPretextual = doc.blocks.find((bloco: any) => bloco.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA);
     for (const pagina of gerarPaginasPosTextuaisIta({
       id: blocoPretextual?.id || '',
@@ -259,7 +281,7 @@ export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas
       });
     }
   }
-  if (teseIta) {
+  if (teseIta && posTextuaisAtivas) {
     // A Folha de Registro do Documento fecha o `tese.tex` (o `\itaFRD` é a
     // última linha antes do `\end{document}`): fora da numeração e do sumário.
     const blocoPretextual = doc.blocks.find((bloco: any) => bloco.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA);
@@ -283,7 +305,7 @@ export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas
       });
     }
   }
-  if (tccUnip) {
+  if (tccUnip && posTextuaisAtivas) {
     const blocoPretextual = doc.blocks.find((bloco: any) => bloco.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP);
     const escHtml = (valor: any): string => String(valor ?? '').replace(/[&<>"]/gu, (caractere) => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;',
@@ -326,7 +348,7 @@ export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas
       });
     }
   }
-  if (unifesp) {
+  if (unifesp && posTextuaisAtivas) {
     const blocoPretextual = doc.blocks.find((bloco: any) => bloco.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIFESP);
     const escHtml = (valor: any): string => String(valor ?? '').replace(/[&<>"]/gu, (caractere) => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;',

@@ -287,12 +287,18 @@ export const PAGINA_FOLHA_REGISTRO_ITA = '__registro';
 /**
  * A Folha de Registro do Documento é a última folha do TG: obrigatória na versão
  * final (é o que o modelo do ITA diz), fora da numeração e do sumário. Nasce
- * junto com o bloco de páginas pré-textuais de quem tem o perfil TG ITA; o
- * interruptor `temFolhaRegistro` do inspetor desliga enquanto o trabalho é
- * rascunho. Devolve `null` quando desligada.
+ * DESLIGADA — como as demais pós-textuais opcionais (apêndice, anexo, glossário)
+ * — e o interruptor `temFolhaRegistro` do inspetor liga quando o trabalho vai
+ * para a versão final. Devolve `false` quando o campo não existe.
+ *
+ * O padrão do CATÁLOGO é a fonte de verdade (`blocks/catalogo.mts`): aqui o campo
+ * faltante vale `false`, e não "ligado". Antes esta função respondia
+ * `temFolhaRegistro !== false`, então um bloco sem o campo mostrava a folha
+ * enquanto o padrão do catálogo dizia o contrário — e um projeto antigo que
+ * passasse pela migração mudava de comportamento sem ninguém mexer nele.
  */
 export function folhaRegistroAtiva(dados: DadosIta = {}): boolean {
-  return dados.temFolhaRegistro !== false;
+  return dados.temFolhaRegistro === true;
 }
 
 export function paginaFolhaRegistroIta({ id = '', dados = {} }: { id?: string; dados?: DadosIta } = {}): PaginaIta | null {

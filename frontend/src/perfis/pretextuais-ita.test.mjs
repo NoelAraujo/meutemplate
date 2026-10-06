@@ -273,6 +273,9 @@ test('Folha de Registro: os doze campos saem dos dados do trabalho e sem fólio'
     curso: 'Curso de Engenharia de Computação', ano: '2026',
     orientador: 'Marina Costa', orientadorGenero: 'feminino', orientadorTitulacao: 'doutor',
     coorientador: 'João Souza', palavrasChave: '1. Palmeiras. 2. Dados.', resumo: 'Resumo do trabalho.',
+    // A folha nasce DESLIGADA (as pós-textuais opcionais); aqui se testa o
+    // FORMULÁRIO, então ela é ligada de propósito.
+    temFolhaRegistro: true,
   };
   const pagina = paginaFolhaRegistroIta({ id: 'pre', dados });
   assert.equal(pagina.id, PAGINA_FOLHA_REGISTRO_ITA);
@@ -303,7 +306,9 @@ test('Folha de Registro: os doze campos saem dos dados do trabalho e sem fólio'
 
 test('Folha de Registro: o interruptor do inspetor desliga a folha', () => {
   assert.equal(paginaFolhaRegistroIta({ id: 'pre', dados: { temFolhaRegistro: false } }), null);
-  assert.ok(paginaFolhaRegistroIta({ id: 'pre', dados: {} }));
+  assert.equal(paginaFolhaRegistroIta({ id: 'pre', dados: {} }), null,
+    'campo ausente vale DESLIGADO, como o padrão do catálogo');
+  assert.ok(paginaFolhaRegistroIta({ id: 'pre', dados: { temFolhaRegistro: true } }));
 });
 
 test('Folha de Registro: não entra no sumário', () => {
@@ -317,7 +322,7 @@ test('Folha de Registro: não entra no sumário', () => {
 });
 
 test('Folha de Registro: o campo 4 recebe o total sem contar a própria folha', () => {
-  const pagina = paginaFolhaRegistroIta({ id: 'pre', dados: {} });
+  const pagina = paginaFolhaRegistroIta({ id: 'pre', dados: { temFolhaRegistro: true } });
   pagina.numero = 12;
   const paginas = [{ numero: 1 }, { numero: 11 }, { numero: 12, paginaEspecial: pagina.paginaEspecial }];
   atualizarPaginasReferenciadas(paginas);
@@ -326,7 +331,7 @@ test('Folha de Registro: o campo 4 recebe o total sem contar a própria folha', 
 });
 
 test('Folha de Registro: valor já digitado não é sobrescrito pelo paginador', () => {
-  const pagina = paginaFolhaRegistroIta({ id: 'pre', dados: { paginasRegistro: '99' } });
+  const pagina = paginaFolhaRegistroIta({ id: 'pre', dados: { temFolhaRegistro: true, paginasRegistro: '99' } });
   pagina.numero = 3;
   atualizarPaginasReferenciadas([{ numero: 1 }, { numero: 2 }, { numero: 3, paginaEspecial: pagina.paginaEspecial }]);
   assert.match(pagina.paginaEspecial.html, /data-campo="paginasRegistro"[^>]*>99</u);

@@ -687,10 +687,11 @@ export function criarInspetor({
           const ativa = b.dados[prop] === true;
           opcoesPaginas += `<label class="rotulo-checkbox"><input type="checkbox" data-key="${prop}"${ativa ? ' checked' : ''}> <span>${esc(pagina.titulo)}</span></label>`;
         }
-        // A Folha de Registro é a última folha do TG e é obrigatória na versão
-        // final; por isso nasce LIGADA (a diferença das listas acima, que só
-        // entram quando o autor marca). O interruptor é para o rascunho.
-        const registroAtivo = b.dados.temFolhaRegistro !== false;
+        // A Folha de Registro é a última folha do TG: obrigatória na versão
+        // FINAL, mas nasce DESLIGADA, como as demais pós-textuais opcionais —
+        // um trabalho em rascunho não precisa dela. Campo ausente vale
+        // desligado, o mesmo que `folhaRegistroAtiva` responde.
+        const registroAtivo = b.dados.temFolhaRegistro === true;
         opcoesPaginas += '<label class="rotulo-checkbox"><input type="checkbox" data-key="temFolhaRegistro"'
           + `${registroAtivo ? ' checked' : ''}> <span>Folha de Registro do Documento</span></label>`;
         opcoesPaginas += '</div></div>';
