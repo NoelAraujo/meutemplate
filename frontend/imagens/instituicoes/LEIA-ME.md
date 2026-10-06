@@ -1,17 +1,38 @@
 # Logos das instituições
 
-Arquivos usados nos cartões do seletor de template (`src/ui/templates-modal.mts`,
-via `identidade.logo` no catálogo de `src/perfis/documento.mts`).
+Arquivos usados em dois lugares:
 
-São os logos **oficiais** de cada instituição, baixados da fonte indicada abaixo —
+- **Seletor de template** (`src/ui/templates-modal.mts`, via `identidade.logo` no
+  catálogo de `src/perfis/documento.mts`): o cartão de cada instituição.
+- **Capa do TG ITA** (`src/perfis/pretextuais-ita-folhas.mts`, classe
+  `.marca-ita`): a folha leva a marca, como o modelo oficial do ITA.
+
+São as marcas **oficiais** de cada instituição, obtidas na fonte indicada abaixo —
 não são desenhos feitos aqui. O grupo **Editorial** (Artbook) não é instituição e
 por isso não tem arquivo: usa um desenho de reserva declarado no catálogo.
 
-| Arquivo | Instituição | Origem | Licença |
+| Arquivo | Instituição | Onde aparece | Origem e licença |
 | --- | --- | --- | --- |
-| `ita.svg` | Instituto Tecnológico de Aeronáutica | [Escudo de Instituto Tecnológico de Aeronáutica.svg](https://commons.wikimedia.org/wiki/File:Escudo_de_Instituto_Tecnol%C3%B3gico_de_Aeron%C3%A1utica.svg), no Wikimedia Commons (fonte: heráldica da FAB) | CC BY-SA 4.0 |
-| `unip.svg` | Universidade Paulista | `https://www.unip.br/assets/img/logo/logo-unip.svg` (logo oficial do site) | marca da instituição |
-| `unifesp.png` | Universidade Federal de São Paulo | [Logo Unifesp quadrado.png](https://commons.wikimedia.org/wiki/File:Logo_Unifesp_quadrado.png), no Wikimedia Commons (crédito: UNIFESP) | CC BY-SA 4.0 |
+| `ita.svg` | Instituto Tecnológico de Aeronáutica | cartão do seletor | [Escudo de Instituto Tecnológico de Aeronáutica.svg](https://commons.wikimedia.org/wiki/File:Escudo_de_Instituto_Tecnol%C3%B3gico_de_Aeron%C3%A1utica.svg), Wikimedia Commons (heráldica da FAB), CC BY-SA 4.0 |
+| `ita-marca.png` | Instituto Tecnológico de Aeronáutica | **capa do TG ITA** | arquivo do próprio repositório (`mockup-tcc/sections/ita-logo.png`, recuperado do histórico no commit `be0256c^`) |
+| `unip.svg` | Universidade Paulista | cartão do seletor | `https://www.unip.br/assets/img/logo/logo-unip.svg` (marca da instituição) |
+| `unifesp.png` | Universidade Federal de São Paulo | cartão do seletor | [Logo Unifesp quadrado.png](https://commons.wikimedia.org/wiki/File:Logo_Unifesp_quadrado.png), Wikimedia Commons (crédito UNIFESP), CC BY-SA 4.0 |
+
+## Política de marcas
+
+**O produto reproduz o modelo que a instituição publica.** Se o modelo oficial
+(o `.docx`/`.tex`/PDF de referência) traz a marca, a nossa versão também traz —
+um modelo sem a marca não é o mesmo modelo. Foi por isso que a marca do ITA
+voltou à capa do TG ITA: ela está no `4.Modelo_TG.pdf`, o modelo medido.
+
+Consequência prática: a posição e o tamanho da marca na capa são os **medidos no
+PDF oficial** (regra `.marca-ita` em `css/tg-ita.css`), não um ajuste estético.
+
+Um commit anterior (`be0256c`, "Limpa o material de terceiros") tinha removido
+essa marca, com o argumento de que a instituição não licencia a redistribuição. A
+decisão de produto que vale hoje é a de cima, e fica registrada aqui para não ser
+revertida por engano: **mudar isso é decisão de produto, não de código.**
+
 
 ## Ao trocar ou acrescentar um logo
 
