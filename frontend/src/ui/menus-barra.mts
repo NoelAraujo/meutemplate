@@ -1,5 +1,7 @@
 // Menus da barra. As ações continuam nos botões originais; este módulo cuida
 // da apresentação, navegação por teclado e sincronização dos controles.
+import { exportacaoLatexDisponivel } from '../perfis/documento.mts';
+
 interface EntradaMenu {
   botao: HTMLButtonElement;
   menu: HTMLElement;
@@ -127,14 +129,41 @@ function sincronizarAcoes(): void {
   if (templateGatilho) templateGatilho.disabled = seletor.disabled;
   (document.getElementById('abrir-projetos') as HTMLButtonElement).disabled = projeto.disabled;
 }
+
+// A exportação LaTeX (pacote .zip e .tex) só existe no grupo Autoral: o pacote
+// embute a `artbook.cls`, e os modelos institucionais são releituras de classes
+// de terceiros (ver `exportacaoLatexDisponivel` em `perfis/documento.mts`).
+// O item fica DESABILITADO, não escondido: a pessoa vê que a porta existe e o
+// `title` diz por quê. O `.bib` continua saindo em qualquer perfil.
+const DICA_LATEX_INDISPONIVEL = 'Só nos templates autorais: o pacote embute a classe artbook.cls.';
+const itensLatex = ['exportar-latex', 'tex']
+  .map((id) => document.getElementById(id) as HTMLButtonElement | null)
+  .filter((item): item is HTMLButtonElement => !!item);
+
+function sincronizarExportacaoLatex(): void {
+  const disponivel = exportacaoLatexDisponivel(document.documentElement.dataset.perfilDocumento);
+  for (const item of itensLatex) {
+    // A dica original é do HTML; guardá-la evita perdê-la ao voltar para o Autoral.
+    item.dataset.dica ??= item.title;
+    item.disabled = !disponivel;
+    item.title = disponivel ? item.dataset.dica : DICA_LATEX_INDISPONIVEL;
+  }
+}
+
+/** Tudo que depende do perfil na tela (o observer do fim deste bloco chama). */
+function sincronizarMenus(): void {
+  sincronizarAcoes();
+  sincronizarExportacaoLatex();
+}
+
 document.getElementById('abrir-projetos')!.addEventListener('click', () => projeto.click());
 seletor.addEventListener('change', sincronizarAcoes);
 new MutationObserver(sincronizarAcoes).observe(seletor, { attributes: true, attributeFilter: ['disabled'] });
 new MutationObserver(sincronizarAcoes).observe(projeto, { attributes: true, attributeFilter: ['disabled'] });
-new MutationObserver(sincronizarAcoes).observe(document.documentElement, {
+new MutationObserver(sincronizarMenus).observe(document.documentElement, {
   attributes: true, attributeFilter: ['data-perfil-documento'],
 });
-sincronizarAcoes();
+sincronizarMenus();
 
 const estadoSala = document.getElementById('status-colaboracao') as HTMLSpanElement;
 const indicadorSala = document.getElementById('colaboracao-indicador') as HTMLSpanElement;

@@ -5,6 +5,8 @@ export const VERSAO_PERFIL = 1;
 
 /** Agrupamento usado quando o perfil não declara o seu. */
 export const GRUPO_PADRAO = 'Geral';
+/** O grupo dos templates autorais — os donos da classe `artbook.cls`. */
+export const GRUPO_AUTORAL = 'Autoral';
 
 export type ComposicaoDePerfil = 'duas-colunas' | 'uma-coluna';
 
@@ -308,6 +310,22 @@ export function criarCatalogoPerfis(lista: readonly EntradaDePerfil[]): Catalogo
 }
 
 export const catalogoPadrao = criarCatalogoPerfis(perfisBase);
+
+/**
+ * O perfil aceita exportar LaTeX — pacote `.zip` e `.tex`.
+ *
+ * DECISÃO DE PRODUTO: só o grupo Autoral. O pacote que o servidor monta embute
+ * a `artbook.cls`, escrita para o editor; os modelos institucionais são
+ * releituras visuais de classes de terceiros (ABNTEX2, abntex2-ufsc…), com
+ * licença própria, e o editor não as redistribui. Enquanto não houver uma
+ * classe e um README por perfil, a porta fica fechada fora do Autoral.
+ *
+ * O `.bib` NÃO passa por aqui: é o dado do aluno, e sai em qualquer perfil.
+ */
+export function exportacaoLatexDisponivel(idPerfil: unknown): boolean {
+  const id = String(idPerfil ?? '');
+  return catalogoPadrao.some((perfil) => perfil.id === id && perfil.grupo === GRUPO_AUTORAL);
+}
 
 export function idDoEstilo(valor: unknown): string {
   if (typeof valor === 'string') return valor;

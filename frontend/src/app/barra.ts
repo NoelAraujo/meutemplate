@@ -11,6 +11,7 @@ import { $, elArea, elPaginas } from './dom.ts';
 import { estado } from './estado.ts';
 import * as st from '../state.ts';
 import { gerarBib, gerarTeX } from '../exportar.ts';
+import { exportacaoLatexDisponivel } from '../perfis/documento.mts';
 import { exemploPalmeiras } from '../exemplo.ts';
 import { exportarFiguras } from '../ui/figura-export.mts';
 import { avisoRapido } from '../ui/persistencia.mts';
@@ -141,6 +142,19 @@ async function garantirFigurasParaExportar() {
   return resultado;
 }
 
+/**
+ * O perfil na tela pode exportar LaTeX? Se não, explica e barra.
+ *
+ * O item do menu já fica `disabled` (em `ui/menus-barra.mts`), mas este guarda
+ * é a segunda tranca: o pedido não sai daqui para um perfil institucional, cujo
+ * pacote embutiria a classe de terceiros que serve de referência ao modelo.
+ */
+function latexLiberado(): boolean {
+  if (exportacaoLatexDisponivel(document.documentElement.dataset.perfilDocumento)) return true;
+  avisoRapido('A exportação LaTeX é dos templates autorais: o pacote embute a classe artbook.cls.', 6000);
+  return false;
+}
+
 /** Avisa (sem travar a exportação) das figuras que não puderam ser geradas. */
 function avisarFigurasQueFalharam(resultado: { geradas?: number; prontas?: number; falhas: { motivo?: string }[] }) {
   if (!resultado.falhas.length) return;
@@ -150,7 +164,10 @@ function avisarFigurasQueFalharam(resultado: { geradas?: number; prontas?: numbe
   6000);
 }
 
+// O `.tex` sai pelo mesmo portão do pacote: a classe que o compila é a
+// `artbook.cls`, do grupo Autoral (ver `exportacaoLatexDisponivel`).
 $('#tex').addEventListener('click', async () => {
+  if (!latexLiberado()) return;
   deps.status('gerando as figuras…', 'aviso');
   const figuras = await garantirFigurasParaExportar();
   avisarFigurasQueFalharam(figuras);

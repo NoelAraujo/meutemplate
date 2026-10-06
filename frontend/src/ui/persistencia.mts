@@ -32,6 +32,7 @@ import type { DocumentoSerializavel } from '../projeto.mts';
 import { decidirRecarga, perfilDoArquivo } from '../ia/recarregar.mts';
 import * as st from '../state.ts';
 import { gerarBib, gerarTeX } from '../exportar.ts';
+import { exportacaoLatexDisponivel } from '../perfis/documento.mts';
 import type { BlocoExportavel, NumerosDaExportacao } from '../exportar.ts';
 import { noModoColaborativo } from '../cola/modo.ts';
 import { registrarDiagnostico } from '../diagnostico.mts';
@@ -1155,6 +1156,13 @@ async function conferirDisco(): Promise<void> {
  */
 async function exportarLatex(): Promise<void> {
   if (!servidorOk) { await avisar('Não dá para exportar agora', motivoOffline); return; }
+  // O item do menu já fica `disabled` fora do Autoral; este é o segundo cadeado,
+  // porque o pacote embute a `artbook.cls` (ver `exportacaoLatexDisponivel`).
+  if (!exportacaoLatexDisponivel(document.documentElement.dataset.perfilDocumento)) {
+    await avisar('A exportação LaTeX é dos templates autorais',
+      'O pacote embute a classe artbook.cls. Nos modelos institucionais use Imprimir / PDF.');
+    return;
+  }
   const doc = app!.getDoc();
   if (!doc.blocks.length) { await avisar('Nada para exportar', 'O documento está vazio.'); return; }
   const nome = projeto?.id || 'capitulo';
@@ -1209,7 +1217,9 @@ async function exportarLatex(): Promise<void> {
   } catch (e) {
     await avisar('Não foi possível exportar', (e as Error).message);
   } finally {
-    botao.disabled = false;
+    // Quem manda no `disabled` é o perfil: reabilitar aqui reabriria a porta
+    // se o template tivesse trocado durante o envio.
+    botao.disabled = !exportacaoLatexDisponivel(document.documentElement.dataset.perfilDocumento);
   }
 }
 
