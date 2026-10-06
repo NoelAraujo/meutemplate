@@ -14,6 +14,12 @@
 // `fonte.verificadoEm` (a data da última conferência HUMANA contra essa página)
 // e uma `nota` dizendo o que muda e o que NÃO entrou na lista.
 //
+// ISTO É REGISTRO NOSSO, NÃO TELA: nada de `fonte`, `nota`, `unidade` ou
+// `cidade` é exibido ao autor do trabalho. O menu mostra só o título e os itens;
+// o resto existe para quem mantém o produto ler no código (e em
+// `docs/arquitetura/CURSOS-E-PROGRAMAS.md`) quando e contra o quê a lista foi
+// conferida.
+//
 // AO REVER UMA LISTA: confira na fonte, atualize `itens`/`verificadoEm` e
 // registre o mesmo em `docs/arquitetura/CURSOS-E-PROGRAMAS.md` — o teste
 // `perfis/cursos.test.mjs` cobra a coerência entre o código e o documento.

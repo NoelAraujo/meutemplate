@@ -2061,25 +2061,6 @@ button.perigo:hover:not(:disabled) { background: var(--ui-erro); border-color: v
   color: #64748b;
 }
 
-/* Onde fica a instituição e QUANDO a lista foi conferida. O menu é genérico —
- * serve a UNIP, ao ITA, à USP e à UNIFESP —, então o que é do perfil (unidade e
- * cidade) e a procedência (data + link) aparecem aqui, e não no cabeçalho. */
-.menu-comodidades-local {
-  padding: 5px 8px 0;
-  font-size: 11px;
-  color: #cbd5e1;
-}
-
-.menu-comodidades-fonte {
-  margin-top: 4px;
-  padding: 6px 8px 2px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  font-size: 10px;
-  line-height: 1.4;
-  color: #94a3b8;
-}
-
-.menu-comodidades-fonte a {
-  color: #93c5fd;
-  text-decoration: underline;
-}
+/* A procedência do catálogo (unidade, cidade, fonte, data) NÃO tem estilo aqui
+ * porque não aparece na tela: é registro nosso, em `perfis/cursos.mts` e em
+ * `docs/arquitetura/CURSOS-E-PROGRAMAS.md`. */

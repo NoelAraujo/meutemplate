@@ -150,3 +150,25 @@ test('o documento de cursos e programas registra a mesma fonte, data e contagem'
       `${perfil}/${campo}: a lista tem ${catalogo.itens.length} itens e o documento diz outra coisa`);
   }
 });
+
+// --- A procedência é registro, NÃO tela -------------------------------------
+//
+// Decisão de produto: o autor do trabalho quer escolher o curso, não ler a
+// nossa nota de manutenção. `fonte`, `nota`, `unidade` e `cidade` existem para
+// quem mantém o produto consultar no código (e no documento), e não podem
+// aparecer no menu nem no inspetor. Este teste é a trava dessa decisão: se
+// alguém "melhorar" a tela mostrando a procedência, ele falha e explica.
+test('a procedência do catálogo não vai para a tela do usuário', () => {
+  const arquivos = {
+    'menu do campo (ui/comodidades-campos.mts)': new URL('../ui/comodidades-campos.mts', import.meta.url),
+    'inspetor (ui/inspetor.ts)': new URL('../ui/inspetor.ts', import.meta.url),
+  };
+  const proibidos = ['catalogo.fonte', 'catalogo.nota', 'catalogo.unidade', 'catalogo.cidade'];
+  for (const [nome, url] of Object.entries(arquivos)) {
+    const fonte = readFileSync(url, 'utf8');
+    for (const proibido of proibidos) {
+      assert.equal(fonte.includes(proibido), false,
+        `${nome}: "${proibido}" é registro de manutenção; não pode ser montado na tela`);
+    }
+  }
+});

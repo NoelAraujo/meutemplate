@@ -80,25 +80,14 @@ const ROTULO_DO_CATALOGO: Record<string, string> = {
 };
 
 /**
- * A linha de PROCEDÊNCIA do catálogo: unidade, cidade, data da última
- * conferência e o link da fonte. É o que permite saber de quando é aquela lista
- * — curso e programa abrem e fecham, e uma lista sem data envelhece em silêncio.
- */
-function htmlDaFonteDoCatalogo(catalogo: CatalogoDeCursos): string {
-  let host = catalogo.fonte.url;
-  try { host = new URL(catalogo.fonte.url).host; } catch { /* mantém a URL crua */ }
-  const [ano, mes, dia] = catalogo.fonte.verificadoEm.split('-');
-  return `<div class="ajuda catalogo-fonte">${esc(catalogo.unidade)} · ${esc(catalogo.cidade)} — `
-    + `lista oficial conferida em ${dia}/${mes}/${ano} · `
-    + `<a href="${esc(catalogo.fonte.url)}" target="_blank" rel="noopener noreferrer">${esc(host)}</a>`
-    + (catalogo.fonte.nota ? `<br>${esc(catalogo.fonte.nota)}` : '')
-    + '</div>';
-}
-
-/**
  * O formulário de um campo que tem CATÁLOGO OFICIAL (curso, programa, área,
  * opção, unidade). O `<select>` leva `data-key`, então quem grava é o mesmo
  * caminho de todo campo do inspetor — não há handler novo.
+ *
+ * A PROCEDÊNCIA do catálogo (unidade, cidade, fonte e data da conferência) NÃO
+ * é mostrada: ela é registro nosso, mora em `perfis/cursos.mts` e em
+ * `docs/arquitetura/CURSOS-E-PROGRAMAS.md`. O autor do trabalho quer escolher o
+ * curso, não ler a nossa nota de manutenção.
  */
 function htmlDoCatalogoDeCursos({ bloco, campo, catalogo, aberto }: {
   bloco: BlocoInspetor;
@@ -123,7 +112,6 @@ function htmlDoCatalogoDeCursos({ bloco, campo, catalogo, aberto }: {
     + `<select id="catalogo-${esc(campo)}" class="campo" data-key="${esc(campo)}" data-catalogo-campo="${esc(campo)}">`
     + `<option value=""${atual ? '' : ' selected'}>— Selecione —</option>${personalizado}${opcoes}`
     + '</select></div>'
-    + htmlDaFonteDoCatalogo(catalogo)
     + '</div></details>';
 }
 
@@ -610,7 +598,6 @@ export function criarInspetor({
         const gruposUnip: string[] = ['unip-curso', 'unip-orientacao', 'unip-ficha', 'unip-pre-textuais', 'unip-listas', 'unip-pos-textuais'];
         const grupoUnip = (id: string, nome: string, conteudo: string) => `<details class="grupo-campos" data-grupo="${id}"${abertos.has(id) || (id === 'unip-curso' && !gruposUnip.some((g) => abertos.has(g))) ? ' open' : ''}><summary>${nome}</summary><div class="grupo-corpo">${conteudo}</div></details>`;
         html += '<div class="ajuda">Os campos de capa, rosto, aprovação e resumo são editados diretamente nas folhas. A ficha catalográfica é montada automaticamente; informe a área de concentração e os assuntos para completar a catalogação.</div>';
-        const catalogoUnip = catalogoDeCurso('tcc-unip', 'curso');
         const cursoAtual = String(b.dados.curso || '').trim();
         const cursoConhecido = itensDoCursoUnip.includes(cursoAtual);
         const opcoesCurso = itensDoCursoUnip.map((curso) => `<option value="${esc(curso)}"${curso === cursoAtual ? ' selected' : ''}>${esc(curso)}</option>`).join('');
@@ -637,7 +624,6 @@ export function criarInspetor({
           + '<label for="unip-titulo-graduacao">Título</label>'
           + `<input id="unip-titulo-graduacao" class="campo" type="text" data-key="tituloGraduacao" value="${esc(b.dados.tituloGraduacao || '')}" placeholder="Ex.: Engenheiro">`
           + '</div></div>'
-          + (catalogoUnip ? htmlDaFonteDoCatalogo(catalogoUnip) : '')
           + '</div>');
         const temCoorientadorUnip = temCoorientadorAtivo(b.dados);
         html += grupoUnip('unip-orientacao', 'Orientação',
@@ -731,7 +717,6 @@ export function criarInspetor({
           + `<select id="pretextual-curso-select" class="campo" data-key="curso" data-pretextual-curso>`
           + `${opcaoVazia}${opcoesCurso}${opcaoPersonalizada}`
           + '</select>'
-          + (catalogoIta ? htmlDaFonteDoCatalogo(catalogoIta) : '')
           + '</div>');
 
         const temCoorientador = temCoorientadorAtivo(b.dados);

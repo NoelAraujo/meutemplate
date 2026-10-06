@@ -160,18 +160,14 @@ function renderizarMenu(catalogo: Catalogo, filtro = ''): void {
   if (indiceAtivo >= itensFiltrados.length) indiceAtivo = itensFiltrados.length - 1;
   if (indiceAtivo < 0 && itensFiltrados.length > 0) indiceAtivo = 0;
 
-  // Onde fica a instituição e QUANDO a lista foi conferida: o autor precisa
-  // saber de quando é o catálogo (curso abre e fecha).
-  let host = catalogo.fonte.url;
-  try { host = new URL(catalogo.fonte.url).host; } catch { /* mantém a URL crua */ }
-  const [ano, mes, dia] = catalogo.fonte.verificadoEm.split('-');
-  const dataBR = dia ? `${dia}/${mes}/${ano}` : catalogo.fonte.verificadoEm;
-
+  // A PROCEDÊNCIA (unidade, cidade, fonte e data da conferência) NÃO aparece
+  // aqui de propósito: ela é registro nosso, mora no catálogo
+  // (`perfis/cursos.mts`) e em `docs/arquitetura/CURSOS-E-PROGRAMAS.md`, e não é
+  // informação para o autor do trabalho ler no meio da escrita.
   let html = `<div class="menu-comodidades-cabecalho">`
     + `<span>${catalogo.titulo}</span>`
     + `<small>${itensFiltrados.length} opções</small>`
-    + `</div>`
-    + `<div class="menu-comodidades-local">${catalogo.unidade} · ${catalogo.cidade}</div>`;
+    + `</div>`;
 
   if (itensFiltrados.length === 0) {
     html += '<div class="menu-comodidades-vazio">Nenhum curso correspondente.<br><small>Você pode continuar digitando texto livre.</small></div>';
@@ -187,10 +183,6 @@ function renderizarMenu(catalogo: Catalogo, filtro = ''): void {
     });
     html += '</ul>';
   }
-
-  // O rodapé é a procedência: sem ele a lista vira "verdade sem data".
-  html += `<div class="menu-comodidades-fonte">Lista oficial conferida em ${dataBR} · `
-    + `<a href="${catalogo.fonte.url}" target="_blank" rel="noopener noreferrer">${host}</a></div>`;
 
   m.innerHTML = html;
   m.style.display = 'flex';
