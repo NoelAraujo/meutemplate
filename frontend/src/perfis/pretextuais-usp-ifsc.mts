@@ -233,8 +233,12 @@ export function gerarPaginasPretextuaisUspIfsc({
     if (ligada === false || !entradas.length) return;
     for (const [i, grupo] of dividirListaIta({ entradas, titulo: tituloLista, classes: 'usp-lista' }).entries()) {
       paginas.push(pagina(i === 0 ? chave : `${chave}-${i + 1}`,
-        `<h1 class="usp-titulo-pagina">${tituloLista}</h1><ul class="usp-lista">${grupo}</ul>`,
-        'pagina-pretextual usp-lista', { paridadeAlvo: 'impar' }));
+        `<h1 class="usp-titulo-pagina">${tituloLista}</h1><ul class="usp-lista">${grupo.join('')}</ul>`,
+        // O sufixo `-pagina` separa a CLASSE DA FOLHA da classe do `<ul>`: as
+        // duas iriam parar no MESMO elemento (o harness e o editor poem
+        // `classes` no wrapper), e o `padding: 0` do `<ul>` zerava o padding da
+        // folha — o título do sumário subia para o topo do papel.
+        'pagina-pretextual usp-lista-pagina', { paridadeAlvo: 'impar' }));
     }
   };
   // `null` é o estado AUTOMÁTICO (a lista entra se houver entradas), como na UNIFESP.
@@ -250,8 +254,8 @@ export function gerarPaginasPretextuaisUspIfsc({
   if (entradasSumario.length) {
     for (const [i, grupo] of dividirListaIta({ entradas: entradasSumario, titulo: R.sumario, classes: 'usp-sumario' }).entries()) {
       paginas.push(pagina(i === 0 ? 'sumario' : `sumario-${i + 1}`,
-        `<h1 class="usp-titulo-pagina">${R.sumario}</h1><ul class="usp-sumario">${grupo}</ul>`,
-        'pagina-pretextual usp-sumario', { paridadeAlvo: 'impar' }));
+        `<h1 class="usp-titulo-pagina">${R.sumario}</h1><ul class="usp-sumario">${grupo.join('')}</ul>`,
+        'pagina-pretextual usp-sumario-pagina', { paridadeAlvo: 'impar' }));
     }
   }
 

@@ -273,17 +273,30 @@ html[data-perfil-documento="usp-ifsc-en"] .referencia {
  * Os títulos sem indicativo ("RESUMO", "LISTA DE FIGURAS", "SUMÁRIO") são
  * centralizados e saem na SANS do Latin Modern a 12 pt, como no modelo.
  * ========================================================================== */
+/* A caixa da folha pré-textual é a MANCHA: o conteúdo mora no padding dela (a
+ * mesma convenção do `tese-ita.css` e do `tese-unifesp.css`). Como o modelo da
+ * USP é frente e verso, o padding ESPELHA — no verso a interna (3 cm) vai para a
+ * direita. É contra esta caixa que a capa e a folha de rosto se ancoram. */
 html[data-perfil-documento="usp-ifsc"] .pagina-pretextual,
 html[data-perfil-documento="usp-ifsc-en"] .pagina-pretextual {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  padding: 30mm 20mm 20mm 30mm;
+  overflow: hidden;
   font-family: var(--mancha-font);
   font-size: var(--corpo);
   line-height: var(--entrelinha);
+}
+html[data-perfil-documento="usp-ifsc"] .papel[data-paridade="par"] .pagina-pretextual,
+html[data-perfil-documento="usp-ifsc-en"] .papel[data-paridade="par"] .pagina-pretextual {
+  padding: 30mm 30mm 20mm 20mm;
 }
 
 /* --- capa (medida: y 30,41 / 38,26 / 101,11 / 126,34 / 260,03 / 269,88) --- */
 html[data-perfil-documento="usp-ifsc"] .usp-capa,
 html[data-perfil-documento="usp-ifsc-en"] .usp-capa {
-  position: absolute; inset: 0; text-align: center;
+  text-align: center;
 }
 html[data-perfil-documento="usp-ifsc"] .usp-capa p,
 html[data-perfil-documento="usp-ifsc-en"] .usp-capa p { margin: 0; }
@@ -299,16 +312,16 @@ html[data-perfil-documento="usp-ifsc-en"] .usp-capa .usp-unidade {
 }
 html[data-perfil-documento="usp-ifsc"] .usp-capa .usp-autor,
 html[data-perfil-documento="usp-ifsc-en"] .usp-capa .usp-autor {
-  margin-top: 59.75mm; font-size: 14.3462pt;
+  margin-top: 54.17mm; font-size: 14.3462pt;
 }
 html[data-perfil-documento="usp-ifsc"] .usp-capa .usp-titulo,
 html[data-perfil-documento="usp-ifsc-en"] .usp-capa .usp-titulo {
-  margin-top: 14.51mm;
+  margin-top: 20.38mm;
   font-family: var(--usp-font-titulo); font-size: 17.2154pt; font-weight: 700;
 }
 html[data-perfil-documento="usp-ifsc"] .usp-capa .usp-local,
 html[data-perfil-documento="usp-ifsc-en"] .usp-capa .usp-local {
-  margin-top: 110.4mm; font-size: 14.3462pt;
+  margin-top: 119.67mm; font-size: 14.3462pt;
 }
 html[data-perfil-documento="usp-ifsc"] .usp-capa .usp-ano,
 html[data-perfil-documento="usp-ifsc-en"] .usp-capa .usp-ano {
@@ -318,7 +331,7 @@ html[data-perfil-documento="usp-ifsc-en"] .usp-capa .usp-ano {
 /* --- folha de rosto (y 30,26 / 67,39 / 125,68; natureza à direita) --- */
 html[data-perfil-documento="usp-ifsc"] .usp-rosto,
 html[data-perfil-documento="usp-ifsc-en"] .usp-rosto {
-  position: absolute; inset: 0; text-align: center;
+  text-align: center;
 }
 html[data-perfil-documento="usp-ifsc"] .usp-rosto p,
 html[data-perfil-documento="usp-ifsc-en"] .usp-rosto p { margin: 0; }
@@ -333,13 +346,15 @@ html[data-perfil-documento="usp-ifsc-en"] .usp-rosto .usp-titulo {
  * x=106,62 e a mancha vai até 190). */
 html[data-perfil-documento="usp-ifsc"] .usp-rosto .usp-natureza,
 html[data-perfil-documento="usp-ifsc-en"] .usp-rosto .usp-natureza {
-  margin: 46.7mm 0 0 auto; width: 80mm; text-align: justify; text-indent: 0;
+  /* MEDIDO na p.3 do exemplo oficial: o bloco vai de x=106,62 a 186,59 —
+   * 80 mm de largura (o "8 cm" do abntex2), terminando 3,4 mm antes da mancha. */
+  margin: 46.7mm 3.4mm 0 auto; width: 79.97mm; text-align: justify; text-indent: 0;
 }
 html[data-perfil-documento="usp-ifsc"] .usp-rosto .usp-orientador,
 html[data-perfil-documento="usp-ifsc-en"] .usp-rosto .usp-orientador,
 html[data-perfil-documento="usp-ifsc"] .usp-rosto .usp-nota,
 html[data-perfil-documento="usp-ifsc-en"] .usp-rosto .usp-nota {
-  margin: 0 0 0 auto; width: 80mm; text-align: left; text-indent: 0;
+  margin: 0 3.4mm 0 auto; width: 79.97mm; text-align: left; text-indent: 0;
 }
 html[data-perfil-documento="usp-ifsc"] .usp-rosto .usp-local,
 html[data-perfil-documento="usp-ifsc-en"] .usp-rosto .usp-local {
