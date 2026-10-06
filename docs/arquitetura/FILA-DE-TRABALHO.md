@@ -459,6 +459,22 @@ Mais nesta rodada:
   (REFERÊNCIAS, APÊNDICE) não estava centralizado — a NBR 14724:2024 §5.2.3
   manda centrar, e a regra mora no CSS de cada perfil, não no `academico.css`.
 
+**As folhas da USP estao provadas contra os DOIS exemplos oficiais** (portugues
+e ingles) pelo `conferir-pretextuais-gerados.py`: a tinta das folhas geradas bate
+com o PDF que a biblioteca publica (resumo/abstract com Δ ≤ 0,07 mm; a capa, a
+folha de rosto — inclusive o bloco da natureza, x 106,62 → 106,64 — e o sumario
+ancorados). No exemplo em INGLES o abstract esta na p.15 e o resumo na p.17: a
+ORDEM inverte, e e isso que o gerador faz por perfil.
+
+**Armadilha que custou uma rodada:** o harness de conferencia atribuia
+`data-paridade` pelo INDICE da folha, e o modelo (como o editor, com o
+`frenteVerso`) poe cada elemento pre-textual no ANVERSO, com o verso em branco. O
+resultado foi a folha de rosto cair no "verso" no harness e pegar o padding
+ESPELHADO — 10 mm a esquerda do modelo, um erro que parecia de CSS e era de
+medicao. O harness passou a contar a paridade como o paginador conta (avancando
+uma folha quando o `paridadeAlvo` do elemento nao casa). Antes de mexer no CSS de
+uma folha pre-textual, confira se quem esta errado nao e o conferidor.
+
 **O que falta:** o gerador das folhas pré-textuais do IFSC (capa, rosto, ficha,
 errata, aprovação, dedicatória, agradecimentos, epígrafe, resumo, abstract,
 listas e sumário) com o `frenteVerso` ligado por padrão; as regras de CSS dessas
