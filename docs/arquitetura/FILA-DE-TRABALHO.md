@@ -733,10 +733,43 @@ roda `motor → bibtex → motor → motor`: **os sete compilam**, zero erros), 
 manifesto cobre o catálogo inteiro, que todo caminho citado existe no disco e que
 o grau do ITA sai do documento.
 
-**Fase 3 (próxima):** os pré-textuais em TeX (hoje os blocos `pretextuais-*`
-devolvem `''` em `toTeX`) — sem eles o pacote acadêmico sai sem capa, folha de
-rosto, ficha e sumário. **Fase 4:** conferir a mancha/paginação contra o modelo
-oficial de cada perfil e só então **remover o portão**. O pacote da UNIFESP é **aproximação
+**Fase 3 — ITA feito (2026-10-06):** o bloco `pretextuais-ita` (TG e Tese) emite
+TeX de verdade (`perfis/pretextuais-ita-tex.mts`). DECISÃO DE DESENHO: **onde a
+classe oferece a folha, quem a imprime é ela** — `\maketitle` monta a capa do TG,
+a folha de rosto da tese e o VERSO com o CIP a partir dos metadados
+(`\author`, `\advisor`, `\course`, `\area`, `\date`, `\boss`, `\kwcip`…), como
+o modelo oficial faz (`tese.tex` l.60-152); nós emitimos os metadados e as folhas
+que dependem do texto do autor, nas macros da classe (`itadedication`,
+`itathanks`, `abstract`/`englishabstract` + `\keywords`, `\listoffigures`,
+`\listoftables`, `\listofabbreviations`, `\listofsymbols`, `\tableofcontents`),
+fechando com `\frontmatter`/`\mainmatter`. Reescrever capa/rosto/ficha em TeX
+nosso seria repetir pior o que a classe já mediu.
+
+Prova: `testes/conferir-pacotes-latex.py` compila o pacote do `tg-ita` (16
+páginas) e do `tese-ita` (15) e confere **as folhas no TEXTO do PDF** (9 e 7,
+respectivamente) — "compila" não bastava, porque um pacote sem capa, rosto,
+ficha, resumo e sumário também compila. O extrator devolve acento decomposto e o
+`ı` sem ponto da fonte do ITA: o conferidor normaliza os dois lados.
+
+**Armadilhas pagas (ITA):** (a) a `\thethesistitlepage` imprime `\@boss` e a
+`\thetgtitlepage` imprime `\@bosscourse` **sempre** — sem `\boss`/`\bosscourse`
+chamados, o `\maketitle` morre em "Undefined control sequence"; (b) a capa do TG
+inclui `Cap0/ita_logo` (l.534): a pasta da classe passou a ser levada
+RECURSIVAMENTE no zip, e a marca entrou vendorizada com procedência no LEIA-ME
+(mesma decisão de produto já registrada para o editor); (c) o default de gênero
+da classe imprime "Orientadora" para um orientador homem — a palavra passa a ser
+a que o AUTOR escreveu no campo de vínculo (`\advisor[palavra]{}{nome}{}`), em vez
+de adivinhar gênero.
+
+**Buracos DECLARADOS do ITA (sem dado no editor):** gênero do autor/orientador
+(`\authorgender`/`\advisorgender`), coordenador do curso (`\bosscourse`, sai
+vazio), mês/dia da folha de rosto do TG (só há `ano`), a folha de registro do TG
+(`\itaFRD`: data, número do documento, órgão interno) e a errata (o modelo do ITA
+não tem essa folha).
+
+**Fase 3 (falta):** os pré-textuais da UNIP, da UNIFESP e da USP. **Fase 4:**
+conferir a mancha/paginação contra o modelo oficial de cada perfil e só então
+**remover o portão**. O pacote da UNIFESP é **aproximação
 declarada** (decisão do dono), e o README dele tem de dizer isso.
 
 **A armadilha:** o `<select>`-ponte tinha a lista de perfis fixa no HTML e o card

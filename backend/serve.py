@@ -263,13 +263,20 @@ def arquivos_da_classe(pacote):
     pasta = _caminho_na_raiz(origem.get('pasta'))
     if pasta and pasta.is_dir():
         if origem.get('todos'):
-            candidatos = sorted(c for c in pasta.iterdir() if c.is_file())
+            # RECURSIVO: a pasta da classe tem subpasta (`Cap0/ita_logo.jpg`, que
+            # a capa do TG inclui por esse caminho) e o caminho relativo é
+            # preservado dentro do zip.
+            candidatos = sorted(c for c in pasta.rglob('*') if c.is_file())
         else:
             candidatos = [pasta / str(nome) for nome in (origem.get('arquivos') or [])]
         for caminho in candidatos:
             resolvido = caminho.resolve()
-            if resolvido.is_file() and resolvido.parent == pasta:
-                arquivos.setdefault(resolvido.name, resolvido.read_bytes())
+            try:
+                relativo = resolvido.relative_to(pasta)
+            except ValueError:
+                continue
+            if resolvido.is_file():
+                arquivos.setdefault(str(relativo), resolvido.read_bytes())
     for nome in pacote.get('adaptadores') or []:
         caminho = _caminho_na_raiz(f'referencia/adaptadores/{nome}.sty')
         if caminho and caminho.is_file():

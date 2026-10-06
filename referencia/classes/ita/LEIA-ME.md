@@ -14,6 +14,15 @@ LaTeX é montado. Ela **não** é escrita por nós: vai aqui inteira, intocada.
 
 Baixada e vendorizada em **2026-10-06**.
 
+## A marca do ITA na capa do TG
+
+A capa do TG (`\maketgcover`, l.534) inclui `Cap0/ita_logo` — por isso a pasta
+`Cap0/` vem junto, com o arquivo no caminho que a classe procura. É a MESMA
+decisão de produto registrada para o editor: o produto reproduz o modelo que a
+instituição publica, e a marca do ITA já está na capa do TG ITA do editor
+(`.marca-ita`, em `css/tg-ita.css`, no lugar medido do modelo). O arquivo vem do
+mesmo pacote oficial da classe, coberto pelo `LICENSE` (GPL-2) que está aqui.
+
 ## Licença
 
 **GPL-2.0-ou-later**, declarada no cabeçalho do próprio `ita.cls` ("either
@@ -29,6 +38,7 @@ registrado para que a conferência não dependa da pasta de mockup (que é local
 | Arquivo | sha256 |
 | --- | --- |
 | `ita.cls` | `921eebefd4d9b5fbc153c7deac33a245e2a145a8e7a551541820f45f159a043a` |
+| `Cap0/ita_logo.jpg` | `7cb2e1a8c4eb96cb037c022979511b8b3b839bfa189fc244226424a95733cff1` |
 | `defaults.def` | `eeeed548fb26199abd1af3354eee235ac5c9f40face9f9cf3952ff5088d7d9f7` |
 | `tg.def` | `eba4a0b0075df87f6118c27bef4ce5c4c062887d4ecf06f6740031341351c9d3` |
 | `tgfem.def` | `692c35e84c38fe355ab69c356caeebdaafe355cf04c5060ec2c72405498330c6` |

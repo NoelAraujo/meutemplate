@@ -23,6 +23,8 @@ export interface PosTextual {
 /** Contexto que os renderizadores de bloco recebem do paginador. */
 export interface ContextoBloco {
   numeros?: { get(id?: string): unknown };
+  /** O perfil do documento (`tg-ita`, `tese-ita`…): manda no que só existe nele. */
+  perfil?: string;
   documento?: {
     estilo?: { id?: string } | null;
     blocks?: BlocoComum[];

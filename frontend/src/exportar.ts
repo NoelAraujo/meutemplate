@@ -20,6 +20,7 @@ import { COLUNA, TIPO_BLOCO } from './constants.ts';
 import {
   PERFIL_DO_PACOTE_PADRAO, opcoesDaClasse, pacoteDoPerfil, type PacoteDePerfil,
 } from './perfis/exportacao-latex.mts';
+import type { ContextoBloco } from './blocks/registry/comum.ts';
 
 /** Um bloco cru do documento: os dados variam por tipo. */
 export interface BlocoExportavel {
@@ -43,7 +44,7 @@ export type ReferenciaDoDocumento = Referencia & { id: string };
 
 /** O que a exportação precisa de cada tipo do catálogo (os blocos são JS). */
 interface BlocoDoCatalogo {
-  toTeX: (b: BlocoExportavel, ctx: { numeros: NumerosDaExportacao }) => string;
+  toTeX: (b: BlocoExportavel, ctx: ContextoBloco) => string;
   foraDaGrade?: boolean;
   colunaPadrao?: string;
 }
@@ -99,7 +100,7 @@ function preambulo(doc: DocumentoExportavel, pacote: PacoteDePerfil): string {
 }
 
 /** O corpo: cada capítulo cercado pela grade, e o que fica fora dela. */
-function corpo(doc: DocumentoExportavel, ctx: { numeros: NumerosDaExportacao }): string[] {
+function corpo(doc: DocumentoExportavel, ctx: ContextoBloco): string[] {
   const partes: string[] = [];
   let capitulo: { nota: string[]; texto: string[] } | null = null;
 
@@ -179,7 +180,7 @@ export function gerarTeX(
   if (!escolhido) throw new Error('o manifesto não tem o pacote do perfil padrão');
   return preambulo(doc, escolhido)
     + '\n\\begin{document}\n\n'
-    + corpo(doc, { numeros }).join('\n')
+    + corpo(doc, { numeros, perfil: escolhido.perfil }).join('\n')
     + rodapeDeReferencias(doc)
     + descargaDePranchas(doc)
     + '\n\\end{document}\n';

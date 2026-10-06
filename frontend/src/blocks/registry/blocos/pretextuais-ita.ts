@@ -5,6 +5,7 @@ import { documentoTemConteudo } from '../../../paginar/capitulos.ts';
 import { esc } from '../comum.ts';
 import type { DefinicaoBloco } from '../comum.ts';
 import { defaultsDoTipo } from '../../catalogo.mts';
+import { texDosPretextuaisIta, type DadosPretextuaisIta } from '../../../perfis/pretextuais-ita-tex.mts';
 
 type Gerador = (opcoes: {
   id?: unknown; blocks?: unknown; dados?: unknown; numeros?: unknown; temReferencias?: unknown;
@@ -49,6 +50,8 @@ export const pretextuaisIta: DefinicaoBloco = {
       paginaEspecial: { ...paginaEspecial, blocoId: b.id },
     }));
   },
-  toTeX: () => '', // exportação LaTeX acadêmica está fora do escopo atual
+  // Quem imprime capa, folha de rosto e ficha é a `ita.cls` (`\maketitle`), a
+  // partir dos metadados — ver `perfis/pretextuais-ita-tex.mts`.
+  toTeX: (b, ctx) => texDosPretextuaisIta((b.dados || {}) as DadosPretextuaisIta, ctx.perfil),
   resumo: () => 'Folha de rosto, resumos, listas e sumário',
 };
