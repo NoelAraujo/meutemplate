@@ -1959,3 +1959,127 @@ button.perigo:hover:not(:disabled) { background: var(--ui-erro); border-color: v
   .instituicao-conta { font-size: 10px; }
   .instituicao-selo { top: 5px; left: 6px; }
 }
+
+/* ---------------------------------------------------------------------------
+ * MENU DE COMODIDADES DO CAMPO (cursos e programas)
+ *
+ * GLOBAL de propósito, e por isso mora aqui e não no CSS de um perfil: o menu
+ * serve a TODOS os templates (UNIP, ITA, USP e UNIFESP), e o CSS de perfil só
+ * é carregado quando aquele perfil está ativo — enquanto este bloco viveu no
+ * `tg-ita.css`, o menu aparecia sem estilo em qualquer outro perfil.
+ * --------------------------------------------------------------------------- */
+@media print {
+  #menu-comodidades-campo { display: none !important; }
+}
+
+/* Menu flutuante de comodidades e sugestões de campos pré-textuais */
+#menu-comodidades-campo {
+  position: fixed;
+  z-index: 10001;
+  display: none;
+  flex-direction: column;
+  background: #1e1e24;
+  color: #f1f5f9;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4), 0 2px 6px rgba(0, 0, 0, 0.25);
+  padding: 6px;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 13px;
+  line-height: 1.35;
+  box-sizing: border-box;
+  animation: comodidades-surgir 0.1s ease-out;
+}
+
+@keyframes comodidades-surgir {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.menu-comodidades-cabecalho {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 5px 8px 6px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  font-weight: 600;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #94a3b8;
+}
+
+.menu-comodidades-cabecalho small {
+  font-size: 10px;
+  color: #64748b;
+  font-weight: 400;
+}
+
+.menu-comodidades-lista {
+  list-style: none;
+  margin: 4px 0 0 0;
+  padding: 0;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.menu-comodidades-lista li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 5px;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.08s ease, color 0.08s ease;
+}
+
+.menu-comodidades-lista li:hover,
+.menu-comodidades-lista li.item-ativo {
+  background: #3b82f6;
+  color: #ffffff;
+}
+
+.menu-comodidades-lista li .item-icone {
+  font-size: 14px;
+  opacity: 0.85;
+}
+
+.menu-comodidades-lista li .item-texto {
+  flex: 1;
+  font-weight: 500;
+}
+
+.menu-comodidades-vazio {
+  padding: 12px 10px;
+  text-align: center;
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.menu-comodidades-vazio small {
+  color: #64748b;
+}
+
+/* Onde fica a instituição e QUANDO a lista foi conferida. O menu é genérico —
+ * serve a UNIP, ao ITA, à USP e à UNIFESP —, então o que é do perfil (unidade e
+ * cidade) e a procedência (data + link) aparecem aqui, e não no cabeçalho. */
+.menu-comodidades-local {
+  padding: 5px 8px 0;
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+.menu-comodidades-fonte {
+  margin-top: 4px;
+  padding: 6px 8px 2px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 10px;
+  line-height: 1.4;
+  color: #94a3b8;
+}
+
+.menu-comodidades-fonte a {
+  color: #93c5fd;
+  text-decoration: underline;
+}
