@@ -695,6 +695,14 @@ duas páginas.
 4. **Se houver template pago: o que vem junto que não é copiável?** CSS não se
    protege. O vendável é serviço de servidor, atualização de norma ou chancela
    institucional.
+5. **Exportação LaTeX: só o grupo Autoral** (decidido pelo dono em 2026-02: "não
+   tenho que me preocupar com licença"). O pacote `.zip` embute a `artbook.cls`,
+   escrita para o editor; nos modelos institucionais a classe é de terceiros
+   (ABNTEX2, abntex2-ufsc…) e o editor não a redistribui. O `.bib` sai em
+   qualquer perfil — é dado do aluno, não a classe. Reabrir quando existir
+   **classe própria + README por perfil**: aí o pacote deixa de carregar a
+   classe alheia. Portão: `exportacaoLatexDisponivel` (`perfis/documento.mts`),
+   item desabilitado na barra e segundo cadeado nos dois handlers.
 
 ---
 
@@ -711,5 +719,15 @@ duas páginas.
 | `projeto.ndjson` escreve o nome novo e lê os dois, com teste cruzando Python × TS | `frontend/src/projeto.test.mjs` |
 | Renomeação no Railway (projeto + 2 serviços) e no que o usuário vê | `<title>` servido |
 | Material de terceiros: de 12 para 1 item | `--publicacao` |
+| Exportação LaTeX restrita ao grupo Autoral, com motivo no item e trava nos handlers | `testes/perfis/latex-gate.py` + `documento.test.mjs` |
+| As `<option>` do select-ponte saem do catálogo (o card da USP não aplicava nada) | `testes/mockup-tcc/provar-perfis-editor.py` |
+
+**Armadilha registrada:** a ponte da formatação (`#estilo-documento`) tinha a
+lista de perfis fixa no HTML. Enquanto o catálogo tinha os mesmos cinco, ninguém
+notou; ao chegar a USP, o card existia no modal e a escolha morria em
+`perfil "" indisponível`, **sem erro visível no editor** (o aviso do rodapé é
+discreto). Lição: lista de perfis tem UMA origem, o catálogo — e o teste de
+perfil tem de percorrer o catálogo inteiro, não os perfis que alguém lembrou de
+listar.
 
 O histórico dos commits conta o **porquê** de cada um — vale ler antes de mexer.
