@@ -237,22 +237,34 @@ const UNIDADES_UNIFESP: readonly string[] = [
 ];
 
 /**
- * Os programas de pós-graduação da UNIFESP, do índice oficial
- * (https://ppg.unifesp.br/). Os nomes saem como impressos: o índice mostra
- * vários como "PPG em X", e aqui a sigla foi ABERTA para "Programa de
- * Pós-Graduação em X", que é o que a folha de rosto espera.
+ * Os programas de pós-graduação da UNIFESP. A lista é a UNIÃO de duas fontes
+ * oficiais, porque nenhuma sozinha cobre tudo:
  *
- * NÃO entraram os que o índice mostra só pela sigla (PPG DCH, PPG-DDI, PPG
- * DMIP, PPG PECMA, PPG Guarulhos): sigla na folha de rosto é pior do que a
- * pessoa digitar o nome. A nota da fonte diz onde encontrá-los.
+ *   - o índice `https://ppg.unifesp.br/` (título de cada programa), que é o
+ *     canônico e a origem da maioria dos nomes;
+ *   - o mapa "Os sete campi" da Apresentação Institucional 2024, que lista
+ *     programas que o índice não expõe com nome legível.
+ *
+ * Onde o índice mostra "PPG em X", a sigla foi ABERTA para "Programa de
+ * Pós-Graduação em X", que é a forma que a folha de rosto espera.
+ *
+ * NÃO entraram os que só aparecem pela sigla (PPG DCH, PPG-DDI, PPG DMIP, PPG
+ * PECMA, PPG Guarulhos): sigla na capa é pior do que a pessoa digitar o nome. A
+ * nota da fonte diz onde encontrá-los.
  */
 const PROGRAMAS_UNIFESP: readonly string[] = [
+  'Programa de Pós-Graduação em Administração Pública em Rede (PROFIAP)',
+  'Programa de Pós-Graduação em Análise Ambiental Integrada',
   'Programa de Pós-Graduação em Biodiversidade e Ecologia Marinha e Costeira',
   'Programa de Pós-Graduação em Biologia Molecular',
+  'Programa de Pós-Graduação em Bioprodutos e Bioprocessos',
+  'Programa de Pós-Graduação em Biotecnologia (PPG-BT Interunidades)',
   'Programa de Pós-Graduação em Cardiologia',
   'Programa de Pós-Graduação em Ciência Cirúrgica Interdisciplinar',
   'Programa de Pós-Graduação em Ciência da Computação',
   'Programa de Pós-Graduação em Ciência e Tecnologia da Sustentabilidade',
+  'Programa de Pós-Graduação em Ciências da Saúde Aplicadas à Reumatologia',
+  'Programa de Pós-Graduação em Ciências do Movimento Humano e Reabilitação',
   'Programa de Pós-Graduação em Ciências Farmacêuticas',
   'Programa de Pós-Graduação em Ciências Sociais',
   'Programa de Pós-Graduação em Cirurgia Translacional',
@@ -261,13 +273,17 @@ const PROGRAMAS_UNIFESP: readonly string[] = [
   'Programa de Pós-Graduação em Educação e Saúde na Infância e Adolescência',
   'Programa de Pós-Graduação em Endocrinologia',
   'Programa de Pós-Graduação em Enfermagem',
-  'Programa de Pós-Graduação em Engenharia Química (Diadema)',
+  'Programa de Pós-Graduação em Engenharia Biomédica',
+  'Programa de Pós-Graduação em Engenharia e Ciência de Materiais',
+  'Programa de Pós-Graduação em Engenharia Química',
   'Programa de Pós-Graduação em Farmacologia',
   'Programa de Pós-Graduação em Filosofia',
   'Programa de Pós-Graduação em Física',
   'Programa de Pós-Graduação em Gastroenterologia',
   'Programa de Pós-Graduação em História da Arte',
-  'Programa de Pós-Graduação em Letras (Guarulhos)',
+  'Programa de Pós-Graduação em Inovação Tecnológica',
+  'Programa de Pós-Graduação em Letras',
+  'Programa de Pós-Graduação em Matemática Pura e Aplicada',
   'Programa de Pós-Graduação em Medicina (Otorrinolaringologia)',
   'Programa de Pós-Graduação em Medicina Esportiva',
   'Programa de Pós-Graduação em Medicina Translacional',
@@ -277,16 +293,22 @@ const PROGRAMAS_UNIFESP: readonly string[] = [
   'Programa de Pós-Graduação em Obstetrícia',
   'Programa de Pós-Graduação em Patologia',
   'Programa de Pós-Graduação em Pediatria e Ciências Aplicadas à Pediatria',
+  'Programa de Pós-Graduação em Pesquisa Operacional (ITA–UNIFESP)',
   'Programa de Pós-Graduação em Pneumologia',
   'Programa de Pós-Graduação em Psicobiologia',
   'Programa de Pós-Graduação em Radiologia',
   'Programa de Pós-Graduação em Regeneração Tecidual',
   'Programa de Pós-Graduação em Saúde Baseada em Evidências',
   'Programa de Pós-Graduação em Saúde Coletiva',
+  'Programa de Pós-Graduação em Saúde da Família',
   'Programa de Pós-Graduação em Serviço Social e Políticas Sociais',
   'Programa de Pós-Graduação em Urologia',
+  'Programa Interdisciplinar em Ciência e Tecnologia do Mar',
+  'Programa Interdisciplinar em Ciências da Saúde',
+  'Mestrado Profissional em Educação Inclusiva (PROFEI)',
   'Mestrado Profissional em Ensino de História (PROFHISTÓRIA)',
-];
+  'Mestrado Profissional em Matemática em Rede Nacional (PROFMAT)',
+].sort((a, b) => a.localeCompare(b, 'pt-BR'));
 
 // ---------------------------------------------------------------------------
 // A tabela: perfil do documento -> campo do bloco -> catálogo
@@ -441,10 +463,13 @@ const CATALOGOS: Readonly<Record<string, Readonly<Record<string, CatalogoDeCurso
       unidade: 'UNIFESP',
       cidade: 'São Paulo, Guarulhos, Osasco, Diadema, São José dos Campos e Santos',
       itens: PROGRAMAS_UNIFESP,
-      nota: 'O índice é https://ppg.unifesp.br/ e cada programa tem página própria. Vários programas expõem o nome '
-        + 'só pela sigla (PPG DCH, PPG-DDI, PPG DMIP, PPG PECMA, PPG Guarulhos) e ficaram FORA do menu: confira o '
-        + 'índice e digite o nome nesses casos. As áreas de concentração de boa parte dos programas são '
-        + 'renderizadas por JavaScript e NÃO foram confirmadas.',
+      nota: 'A lista é a UNIÃO do índice https://ppg.unifesp.br/ com o mapa "Os sete campi" da Apresentação '
+        + 'Institucional 2024 (as colunas de graduação e pós do PDF se embaralham na extração, então o CAMPUS de '
+        + 'cada programa deve ser conferido na página do próprio programa). Vários programas expõem o nome só pela '
+        + 'sigla (PPG DCH, PPG-DDI, PPG DMIP, PPG PECMA, PPG Guarulhos) e ficaram FORA do menu: confira o índice e '
+        + 'digite o nome nesses casos. As áreas de concentração de boa parte dos programas são renderizadas por '
+        + 'JavaScript e NÃO foram confirmadas; não existe PPG de História nem de "Ciências Ambientais" (o de Diadema '
+        + 'é Análise Ambiental Integrada).',
     }),
   }),
 });

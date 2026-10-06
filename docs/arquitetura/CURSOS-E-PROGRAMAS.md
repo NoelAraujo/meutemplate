@@ -33,7 +33,7 @@ unidade, a cidade, a data da conferência, o link da fonte e a nota do que mudou
 | `usp-ifsc-en` | `unidade` | Universidade de São Paulo (USP) | Instituto de Física de São Carlos (IFSC) | São Carlos | pós-graduação | 1 | [www4.ifsc.usp.br](https://www4.ifsc.usp.br/pos/) | 2026-10-06 |
 | `tese-unifesp` | `cidade` | Universidade Federal de São Paulo (UNIFESP) | UNIFESP | várias — a unidade escolhida define a cidade | pós-graduação | 6 | [ppg.unifesp.br](https://ppg.unifesp.br/) | 2026-10-06 |
 | `tese-unifesp` | `unidade` | Universidade Federal de São Paulo (UNIFESP) | UNIFESP | São Paulo, Guarulhos, Osasco, Diadema, São José dos Campos e Santos | pós-graduação | 9 | [ppg.unifesp.br](https://ppg.unifesp.br/) | 2026-10-06 |
-| `tese-unifesp` | `programa` | Universidade Federal de São Paulo (UNIFESP) | UNIFESP | São Paulo, Guarulhos, Osasco, Diadema, São José dos Campos e Santos | pós-graduação | 39 | [ppg.unifesp.br](https://ppg.unifesp.br/) | 2026-10-06 |
+| `tese-unifesp` | `programa` | Universidade Federal de São Paulo (UNIFESP) | UNIFESP | São Paulo, Guarulhos, Osasco, Diadema, São José dos Campos e Santos | pós-graduação | 55 | [ppg.unifesp.br](https://ppg.unifesp.br/) | 2026-10-06 |
 
 ## O que a conferência de 2026-10-06 deixou registrado
 
@@ -95,13 +95,30 @@ em implementação), Guarulhos (EFLCH), Osasco (EPPEN), Diadema (ICAQF), São Jo
 dos Campos (ICT) e Baixada Santista/Santos (ISS e IMAR). **Não há campus em
 Bauru** — "Bauru" não aparece em nenhuma lista oficial consultada.
 
-Programas: o índice canônico é `https://ppg.unifesp.br/`. Os nomes que o índice
-mostra como "PPG em X" foram **abertos** para "Programa de Pós-Graduação em X",
-que é a forma que a folha de rosto espera. Ficaram **fora** os programas que o
-índice mostra só pela sigla (PPG DCH, PPG-DDI, PPG DMIP, PPG PECMA, PPG
-Guarulhos) — sigla impressa na capa é pior do que a pessoa digitar o nome — e as
-**áreas de concentração** de boa parte dos programas, porque as páginas as
+Programas: a lista é a **união de duas fontes oficiais**, porque nenhuma sozinha
+cobre tudo — o índice canônico `https://ppg.unifesp.br/` (de onde saem a maioria
+dos nomes) e o mapa **"Os sete campi"** da Apresentação Institucional 2024, que
+lista programas que o índice não expõe com nome legível (Biotecnologia
+Interunidades, Engenharia Biomédica, Engenharia e Ciência de Materiais, Inovação
+Tecnológica, Matemática Pura e Aplicada, Análise Ambiental Integrada, Bioprodutos
+e Bioprocessos, Saúde da Família, Ciências do Movimento Humano e Reabilitação,
+Pesquisa Operacional ITA–UNIFESP, entre outros). **Ressalva declarada:** no PDF as
+colunas de graduação e pós-graduação se embaralham na extração, então o **campus**
+de cada programa deve ser conferido na página do próprio programa.
+
+Os nomes que o índice mostra como "PPG em X" foram **abertos** para "Programa de
+Pós-Graduação em X", que é a forma que a folha de rosto espera. Ficaram **fora**
+os programas que o índice mostra só pela sigla (PPG DCH, PPG-DDI, PPG DMIP, PPG
+PECMA, PPG Guarulhos) — sigla impressa na capa é pior do que a pessoa digitar o
+nome — e as **áreas de concentração** de boa parte deles, porque as páginas as
 renderizam por JavaScript e não entregam o texto.
+
+Duas armadilhas que a conferência encontrou e que valem para a próxima rodada:
+**não existe** PPG de História nem PPG chamado "Ciências Ambientais" na UNIFESP (o
+de Diadema é **Análise Ambiental Integrada**); e o host `site.unifesp.br` devolve
+**HTTP 200 com uma página-stub** para qualquer caminho inexistente, então 200
+naquele host não confirma nada — os hosts confiáveis são `ppg.unifesp.br`,
+`campus.unifesp.br`, `ppgaai.unifesp.br` e `profei.unifesp.br`.
 
 ## Como atualizar uma lista
 
