@@ -166,6 +166,13 @@ export function instalarDomFalso(overrides: Readonly<Record<string, string>> | n
         getElementById(id: string): null;
         createElement(tag: string): El;
       };
+      // Os módulos de WIRING (`ui/*.js`/`.mts`) observam o DOM na importação.
+      // Sem um `MutationObserver` mínimo eles nem carregam no Node, e a lógica
+      // que não depende do DOM (como o padrão do empilhamento das pré-textuais)
+      // ficava sem teste.
+      MutationObserver: new (callback: (registros: unknown[], observador: unknown) => void) => {
+        observe(alvo: unknown, opcoes?: unknown): void; disconnect(): void; takeRecords(): unknown[];
+      };
     };
     globals.HTMLElement = El;
     globals.document = {
@@ -174,6 +181,11 @@ export function instalarDomFalso(overrides: Readonly<Record<string, string>> | n
       getElementById: () => null,
       createElement: (t: string) => new El(t),
     };
+    globals.MutationObserver = class {
+      observe(_alvo: unknown, _opcoes?: unknown): void { /* nada a observar no DOM falso */ }
+      disconnect(): void { /* idem */ }
+      takeRecords(): unknown[] { return []; }
+    } as unknown as typeof MutationObserver;
     instalado = true;
   }
   const globals = globalThis as unknown as {

@@ -6,8 +6,18 @@ const paginas = document.getElementById('paginas');
 const botao = document.getElementById('empilhar-pretextuais');
 const valor = document.getElementById('valor-empilhar-pretextuais');
 
+/**
+ * O padrão é EMPILHADO: o que se guarda é a EXCEÇÃO. Só um "nao" gravado
+ * desliga — quem nunca mexeu na opção (ou está num navegador sem
+ * `localStorage`) vê as pré-textuais recolhidas, que é o que o autor quer na
+ * bancada: a capa e a abertura do primeiro capítulo em foco.
+ */
+export function empilhadoPorPadrao(valorGravado: string | null): boolean {
+  return valorGravado !== 'nao';
+}
+
 function lerPreferencia(): boolean {
-  try { return localStorage.getItem(CHAVE) === 'sim'; } catch { return false; }
+  try { return empilhadoPorPadrao(localStorage.getItem(CHAVE)); } catch { return true; }
 }
 
 let ativo = lerPreferencia();
@@ -31,7 +41,13 @@ export function atualizarEmpilhamentoPretextuais(): void {
   const capa = folhas.findIndex((folha) => folha.classList.contains('papel-pretextual-capa'));
   const perfil = raiz.dataset.perfilDocumento;
   const primeiraAbertura = folhas.findIndex((folha) => folha.querySelector('.capitulo'));
-  const disponivel = perfil !== undefined && ['tg-ita', 'tcc-unip'].includes(perfil) && capa >= 0;
+  // A disponibilidade NÃO é uma lista de perfis: é o que o autor vê. Se o
+  // documento TEM páginas pré-textuais depois da capa, elas podem ser
+  // empilhadas — vale para os seis perfis acadêmicos (a lista fixa ficava
+  // sempre para trás quando um perfil novo entrava).
+  const disponivel = capa >= 0 && folhas.some((folha, indice) => indice > capa
+    && (folha.classList.contains('papel-pretextual')
+      || folha.classList.contains('papel-em-branco-unip')));
 
   botao.hidden = !disponivel;
   const recolher = ativo && disponivel;
