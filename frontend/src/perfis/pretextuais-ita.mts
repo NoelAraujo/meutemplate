@@ -323,10 +323,17 @@ export function listaOpcionalAtiva(dados: DadosIta, chave: string, entradas: str
   return typeof dados[prop] === 'boolean' ? dados[prop] : entradas.length > 0;
 }
 
-export function entradasListasIta({ blocks = [], dados = {}, numeros = new Map() }: {
+export function entradasListasIta({ blocks = [], dados = {}, numeros = new Map(), separador = ' - ' }: {
   blocks?: BlocoIta[];
   dados?: DadosIta;
   numeros?: Map<string, unknown>;
+  /**
+   * O vão entre a identificação e o título. O ITA e a UNIP usam hífen
+   * (`Figura 4.1 - Título`); o modelo da USP usa travessão (`Figura 1 – Título`).
+   * Fica como parâmetro para o gerador da USP não ter de recriar a varredura dos
+   * blocos só por causa de um caractere.
+   */
+  separador?: string;
 } = {}): { listaFiguras: string[]; listaTabelas: string[]; listaSiglas: string[]; listaSimbolos: string[]; [chave: string]: string[] } {
   const figuras: string[] = [];
   const tabelas: string[] = [];
@@ -335,22 +342,22 @@ export function entradasListasIta({ blocks = [], dados = {}, numeros = new Map()
       const legenda = texto(bloco.dados?.legenda);
       const imagem = texto(bloco.dados?.imagem);
       const legendaDeExemplo = ['O que o desenho mostra.', 'O desenho à esquerda.'].includes(legenda);
-      if (imagem || (legenda && !legendaDeExemplo)) figuras.push(item(`Figura ${numeroSemTipo(numeros.get(bloco.id ?? ''), 'Figura', figuras.length + 1)} - ${legenda || 'sem legenda'}`, '', bloco.id));
+      if (imagem || (legenda && !legendaDeExemplo)) figuras.push(item(`Figura ${numeroSemTipo(numeros.get(bloco.id ?? ''), 'Figura', figuras.length + 1)}${separador}${legenda || 'sem legenda'}`, '', bloco.id));
     } else if (bloco.tipo === 'equacao' && normalizarFigura(bloco.dados?.figura)) {
-      figuras.push(item(`Figura ${numeroSemTipo(numeros.get(bloco.id ?? ''), 'Figura', figuras.length + 1)} - ${texto(bloco.dados?.legenda) || 'gráfico da equação'}`, '', bloco.id));
+      figuras.push(item(`Figura ${numeroSemTipo(numeros.get(bloco.id ?? ''), 'Figura', figuras.length + 1)}${separador}${texto(bloco.dados?.legenda) || 'gráfico da equação'}`, '', bloco.id));
     } else if (bloco.tipo === 'tabela') {
       const legenda = texto(bloco.dados?.legenda);
-      if (legenda) tabelas.push(item(`Tabela ${numeroSemTipo(numeros.get(bloco.id ?? ''), 'Tabela', tabelas.length + 1)} - ${legenda}`, '', bloco.id));
+      if (legenda) tabelas.push(item(`Tabela ${numeroSemTipo(numeros.get(bloco.id ?? ''), 'Tabela', tabelas.length + 1)}${separador}${legenda}`, '', bloco.id));
     } else if (bloco.tipo === 'prancha') {
       if (numeros.has(bloco.id ?? '')) {
-        figuras.push(item(`${numeros.get(bloco.id ?? '')} - ${tituloDaFiguraComposta(bloco.dados as Parameters<typeof tituloDaFiguraComposta>[0]) || 'sem legenda'}`, '', bloco.id));
+        figuras.push(item(`${numeros.get(bloco.id ?? '')}${separador}${tituloDaFiguraComposta(bloco.dados as Parameters<typeof tituloDaFiguraComposta>[0]) || 'sem legenda'}`, '', bloco.id));
         continue;
       }
       for (const linha of (bloco.dados?.linhas as Array<{ id?: string; figura?: { legendaFigura?: unknown; imagem?: unknown } | null }> | undefined) || []) {
         const legenda = texto(linha.figura?.legendaFigura);
         const imagem = texto(linha.figura?.imagem);
         if (linha.figura && (imagem || (legenda && !['O desenho à esquerda.', 'O que o desenho mostra.'].includes(legenda)))) {
-          figuras.push(item(`Figura ${numeroSemTipo(numeros.get(`${bloco.id}:${linha.id}:figura`), 'Figura', figuras.length + 1)} - ${legenda || 'sem legenda'}`, '', bloco.id));
+          figuras.push(item(`Figura ${numeroSemTipo(numeros.get(`${bloco.id}:${linha.id}:figura`), 'Figura', figuras.length + 1)}${separador}${legenda || 'sem legenda'}`, '', bloco.id));
         }
       }
     }

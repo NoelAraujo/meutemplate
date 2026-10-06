@@ -352,6 +352,12 @@ html[data-perfil-documento="usp-ifsc-en"] .usp-rosto .usp-natureza {
 }
 html[data-perfil-documento="usp-ifsc"] .usp-rosto .usp-orientador,
 html[data-perfil-documento="usp-ifsc-en"] .usp-rosto .usp-orientador,
+/* A área e a opção vivem na MESMA minipage de 8 cm do preâmbulo e da orientação
+ * (`\folhaderostocontent` do `USPSC.cls`): mesma caixa, mesmo alinhamento. */
+html[data-perfil-documento="usp-ifsc"] .usp-rosto .usp-area,
+html[data-perfil-documento="usp-ifsc-en"] .usp-rosto .usp-area,
+html[data-perfil-documento="usp-ifsc"] .usp-rosto .usp-opcao,
+html[data-perfil-documento="usp-ifsc-en"] .usp-rosto .usp-opcao,
 html[data-perfil-documento="usp-ifsc"] .usp-rosto .usp-nota,
 html[data-perfil-documento="usp-ifsc-en"] .usp-rosto .usp-nota {
   margin: 0 3.4mm 0 auto; width: 79.97mm; text-align: left; text-indent: 0;
@@ -375,6 +381,16 @@ html[data-perfil-documento="usp-ifsc-en"] .usp-ficha {
 }
 html[data-perfil-documento="usp-ifsc"] .usp-ficha-linha,
 html[data-perfil-documento="usp-ifsc-en"] .usp-ficha-linha { margin: 0 0 2mm; text-align: left; text-indent: 0; }
+/* A nota de autorização de reprodução e a nota da Biblioteca abrem a ficha, como
+ * no `USPSC-fichacatalografica.tex` (a primeira em caixa alta, no original). */
+html[data-perfil-documento="usp-ifsc"] .usp-ficha-autorizacao,
+html[data-perfil-documento="usp-ifsc-en"] .usp-ficha-autorizacao,
+html[data-perfil-documento="usp-ifsc"] .usp-ficha-biblioteca,
+html[data-perfil-documento="usp-ifsc-en"] .usp-ficha-biblioteca {
+  margin: 0 0 4mm; text-align: justify; text-indent: 0;
+}
+html[data-perfil-documento="usp-ifsc"] .usp-ficha-cutter,
+html[data-perfil-documento="usp-ifsc-en"] .usp-ficha-cutter { font-weight: 400; }
 
 /* --- folhas que correm no fluxo (título centralizado + texto) ------------- */
 html[data-perfil-documento="usp-ifsc"] .usp-titulo-pagina,

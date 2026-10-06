@@ -30,6 +30,19 @@ TIPOS = json.loads(r'''__CATALOGO_JSON__''')
 MAX_PROJETO = 64 * 1024 * 1024
 MAX_BLOCOS = 3000
 
+# Blocos pré-textuais que ANCORAM os elementos pós-textuais (apêndice/anexo) e o
+# grupo de cada um. O mecanismo é o mesmo na UNIP e na UNIFESP; muda o rótulo
+# (letra maiúscula × número consecutivo), o nome do grupo e a chave curta do
+# bloco. Sem esta tabela o validador só conhecia a UNIP e REJEITAVA o
+# o _posTextual que a skill da UNIFESP manda usar — a skill ensinava uma coisa e
+# o script recusava outra.
+POS_TEXTUAIS = {
+    'tcc-unip': {'tipo': 'pretextuais-unip', 'primeira': 'A', 'marcador': True,
+                 'apendice': '__apendice-unip', 'anexo': '__anexo-unip'},
+    'tese-unifesp': {'tipo': 'U', 'primeira': '1', 'marcador': False,
+                     'apendice': '__apendice-unifesp', 'anexo': '__anexo-unifesp'},
+}
+
 
 class Falha(Exception):
     def __init__(self, codigo, mensagem, **detalhes):
@@ -310,15 +323,19 @@ def conferir_documento(doc, schema):
         pos = bloco['d'].get('_posTextual')
         if pos is None:
             continue
-        if doc['perfil'] != 'tcc-unip' or not isinstance(pos, dict):
+        config = POS_TEXTUAIS.get(doc['perfil'])
+        if config is None or not isinstance(pos, dict):
             falhar('destino_pos_textual_invalido', f'{bloco["i"]}: destino pós-textual inválido para este perfil.')
         eh_apendice = pos.get('campo') == 'conteudoApendice' and pos.get('tipoElemento') == 'apendice'
         eh_anexo = pos.get('campo') == 'conteudoAnexo' and pos.get('tipoElemento') == 'anexo'
         if not (eh_apendice or eh_anexo):
             falhar('destino_pos_textual_invalido', f'{bloco["i"]}: campo e tipo de apêndice/anexo não correspondem.')
-        ancora = next((b for b in objetos[1:] if b['i'] == pos.get('id') and b['T'] == 'pretextuais-unip'), None)
+        ancora = next((b for b in objetos[1:]
+                       if b['i'] == pos.get('id') and b['T'] == config['tipo']), None)
         extra = pos.get('marcador') is True
         if extra:
+            if not config['marcador']:
+                falhar('marcador_pos_textual_invalido', f'{bloco["i"]}: este perfil não usa marcador de apêndice.')
             if bloco['T'] not in ('c', 'capitulo') or pos.get('grupo') != bloco['i']:
                 falhar('marcador_pos_textual_invalido', f'{bloco["i"]}: marcador precisa identificar o próprio capítulo.')
             continue
@@ -327,8 +344,8 @@ def conferir_documento(doc, schema):
         ligado = ancora['d'].get('temApendice' if eh_apendice else 'temAnexo')
         if ligado is not True:
             falhar('destino_pos_textual_desligado', f'{bloco["i"]}: ative o apêndice/anexo correspondente no bloco pré-textual.')
-        grupo = '__apendice-unip' if eh_apendice else '__anexo-unip'
-        if pos.get('letra') == 'A' and pos.get('grupo') != grupo:
+        grupo = config['apendice'] if eh_apendice else config['anexo']
+        if pos.get('letra') == config['primeira'] and pos.get('grupo') != grupo:
             falhar('grupo_pos_textual_invalido', f'{bloco["i"]}: grupo incorreto para {pos["letra"]}.')
     return avisos
 

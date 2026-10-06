@@ -34,7 +34,7 @@
 //     UNIP trata quadro como tipo de ilustração), então não há o que listar.
 // ============================================================================
 
-import { entradasListasIta } from './pretextuais-ita.mts';
+import { entradasListasIta, normalizarAutores } from './pretextuais-ita.mts';
 import type { BlocoIta, PaginaIta } from './pretextuais-ita.mts';
 import { dividirListaIta } from './pretextuais-ita-listas.mts';
 
@@ -81,11 +81,18 @@ const ROTULOS = {
     abstract: 'ABSTRACT', figuras: 'LISTA DE FIGURAS', tabelas: 'LISTA DE TABELAS',
     siglas: 'LISTA DE ABREVIATURAS E SIGLAS', simbolos: 'LISTA DE SÍMBOLOS',
     sumario: 'SUMÁRIO', palavrasChave: 'Palavras-chave',
-    natureza: (tipo: string, titulo: string, unidade: string) =>
-      `${tipo} apresentada ao Instituto de Física de São Carlos, Universidade de São Paulo, `
-      + `para obtenção do título de ${titulo}.`,
-    orientador: 'Orientador(a)', coorientador: 'Coorientador(a)', nota: 'Versão original',
-    area: 'Área de concentração',
+    // O preâmbulo é o texto da folha de rosto; sem o campo `preambulo` ele é
+    // composto com o tipo do trabalho e a titulação, como o modelo faz por
+    // código de programa (`\preambulo` do `USPSC-pre-textual-IFSC.tex`).
+    preambulo: (tipo: string, titulo: string) =>
+      `${tipo} apresentada ao Programa de Pós-Graduação em Física do Instituto de Física de São Carlos `
+      + `da Universidade de São Paulo, para obtenção do título de ${titulo}.`,
+    area: 'Área de concentração', opcao: 'Opção', areaPadrao: 'Física Aplicada',
+    orientador: 'Orientador', orientadora: 'Orientadora',
+    coorientador: 'Coorientador', coorientadora: 'Coorientadora',
+    nota: 'Versão original', autor: 'Nome do Autor', tituloPadrao: 'Título do trabalho',
+    fichaAssuntos: '1. Física. 2. Física Aplicada. 3. Teses. I. Título.',
+    banca: 'Banca examinadora',
   },
   en: {
     errata: 'ERRATA', aprovacao: 'APPROVAL SHEET', dedicatoria: 'DEDICATION',
@@ -93,13 +100,33 @@ const ROTULOS = {
     abstract: 'ABSTRACT', figuras: 'LIST OF FIGURES', tabelas: 'LIST OF TABLES',
     siglas: 'LIST OF ABBREVIATIONS AND ACRONYMS', simbolos: 'LIST OF SYMBOLS',
     sumario: 'CONTENTS', palavrasChave: 'Keywords',
-    natureza: (tipo: string, titulo: string, unidade: string) =>
-      `${tipo} presented to the Institute of Physics of São Carlos, University of São Paulo, `
-      + `to obtain the degree of ${titulo}.`,
-    orientador: 'Advisor', coorientador: 'Co-advisor', nota: 'Original version',
-    area: 'Concentration area',
+    preambulo: (tipo: string, titulo: string) =>
+      `${tipo} presented to the Graduate Program in Physics at the Instituto de Física de São Carlos `
+      + `da Universidade de São Paulo, to obtain the degree of ${titulo}.`,
+    area: 'Concentration area', opcao: 'Option', areaPadrao: 'Applied Physics',
+    orientador: 'Advisor', orientadora: 'Advisor',
+    coorientador: 'Co-advisor', coorientadora: 'Co-advisor',
+    nota: 'Original version', autor: 'Author name', tituloPadrao: 'Title of the work',
+    fichaAssuntos: '1. Physics. 2. Applied physics. 3. Theses. I. Title.',
+    banca: 'Examination board',
   },
 } as const;
+
+/**
+ * O rótulo de orientação pelo gênero. O modelo escreve o rótulo por extenso em
+ * `\orientadorname`, e o campo `orientadorGenero` é o que permite ao editor
+ * acertar "Orientador:" × "Orientadora:" — o nome vai como deve sair impresso,
+ * com o título ("Profa. Dra. …"), como no `USPSC-pre-textual-IFSC.tex`.
+ */
+function rotuloDeOrientacao(rotulos: { orientador: string; orientadora: string }, genero: unknown): string {
+  return String(genero ?? '').trim().toLowerCase().startsWith('fem') ? rotulos.orientadora : rotulos.orientador;
+}
+
+/** O tipo do trabalho quando o campo está vazio — muda com a língua. */
+const tipoTrabalhoPadrao = (ingles: boolean): string =>
+  (ingles ? 'Dissertation (Master in Science)' : 'Dissertação (Mestrado em Ciências)');
+const tituloObtidoPadrao = (ingles: boolean): string =>
+  (ingles ? 'Master of Science' : 'Mestre em Ciências');
 
 /** Entrada de sumário/lista com o gancho que o paginador preenche. */
 function itemSumario(bloco: { id?: string; tipo?: string }, numero: unknown, titulo: unknown): string {
@@ -116,18 +143,33 @@ export function gerarPaginasPretextuaisUspIfsc({
   id = '', blocks = [], dados = {}, numeros = new Map(), ingles = false,
 }: OpcoesPretextuaisUspIfsc = {}): PaginaIta[] {
   const R = ingles ? ROTULOS.en : ROTULOS.pt;
-  const autor = texto((dados.autores as string[] | undefined)?.[0]) || 'Nome do Autor';
+  // O modelo tem UM autor (`\autor`), mas o bloco aceita a lista do editor: os
+  // nomes saem na mesma linha, separados por ponto e vírgula, em vez de sumirem.
+  const autores = normalizarAutores(dados).map(texto).filter(Boolean);
+  const autor = autores.join('; ') || R.autor;
   const titulo = texto(ingles ? (dados.tituloIngles || dados.titulo) : (dados.titulo || dados.tituloIngles))
-    || 'Título do trabalho';
+    || R.tituloPadrao;
   const universidade = texto(dados.universidade) || 'Universidade de São Paulo';
   const unidade = texto(dados.unidade) || 'Instituto de Física de São Carlos';
   const local = texto(dados.local) || 'São Carlos';
   const ano = texto(dados.ano);
-  const tipoTrabalho = texto(ingles ? (dados.tipoTrabalhoIngles || dados.tipoTrabalho) : dados.tipoTrabalho)
-    || (ingles ? 'Dissertation' : 'Dissertação');
-  const tituloObtido = texto(dados.tituloObtido) || (ingles ? 'Master of Science' : 'Mestre em Ciências');
+  // `tipoTrabalho` é o rótulo do trabalho (entra na referência do resumo e na
+  // ficha); `tipoTrabalhoIngles` é o par em inglês que o abstract imprime.
+  const tipoTrabalho = texto(dados.tipoTrabalho) || tipoTrabalhoPadrao(false);
+  const tipoTrabalhoIngles = texto(dados.tipoTrabalhoIngles) || tipoTrabalhoPadrao(true);
+  const tituloObtido = texto(dados.tituloObtido) || tituloObtidoPadrao(ingles);
   const orientador = texto(dados.orientador);
   const coorientador = texto(dados.coorientador);
+  // A folha de rosto tem os MESMOS campos que o `\preambulo`/`\area`/`\opcao`
+  // do modelo: o campo manda, e o texto do idioma é só o padrão.
+  const preambulo = texto(dados.preambulo)
+    || R.preambulo(ingles ? tipoTrabalhoIngles : tipoTrabalho, tituloObtido);
+  const area = texto(dados.area) || R.areaPadrao;
+  const opcao = texto(dados.opcao);
+  const notaFolhaRosto = texto(dados.notaFolhaRosto) || R.nota;
+  const rotuloOrientador = rotuloDeOrientacao(R, dados.orientadorGenero);
+  const rotuloCoorientador = rotuloDeOrientacao(
+    { orientador: R.coorientador, orientadora: R.coorientadora }, dados.coorientadorGenero);
   const paginas: PaginaIta[] = [];
 
   // --- capa ---------------------------------------------------------------
@@ -145,28 +187,47 @@ export function gerarPaginasPretextuaisUspIfsc({
     'pagina-pretextual usp-capa', { contaFolha: false, paridadeAlvo: 'impar' }));
 
   // --- folha de rosto -----------------------------------------------------
+  // A ordem das linhas é a do `\folhaderostocontent` do `USPSC.cls`: preâmbulo,
+  // área, opção, orientador e coorientador dentro da minipage de 8 cm à direita;
+  // a nota ("Versão original") e o local/ano centralizados.
   paginas.push(pagina('rosto',
     '<div class="usp-rosto">'
     + `<p class="usp-autor">${esc(autor)}</p>`
     + `<p class="usp-titulo">${esc(titulo)}</p>`
-    + `<p class="usp-natureza">${esc(R.natureza(tipoTrabalho, tituloObtido, unidade))}</p>`
-    + (orientador ? `<p class="usp-orientador">${esc(R.orientador)}: ${esc(orientador)}</p>` : '')
-    + (coorientador && dados.temCoorientador ? `<p class="usp-orientador">${esc(R.coorientador)}: ${esc(coorientador)}</p>` : '')
-    + `<p class="usp-nota">${esc(R.nota)}</p>`
+    + `<p class="usp-natureza">${esc(preambulo)}</p>`
+    + `<p class="usp-area">${esc(R.area)}: ${esc(area)}</p>`
+    + (opcao ? `<p class="usp-opcao">${esc(R.opcao)}: ${esc(opcao)}</p>` : '')
+    + (orientador ? `<p class="usp-orientador">${esc(rotuloOrientador)}: ${esc(orientador)}</p>` : '')
+    + (coorientador && dados.temCoorientador ? `<p class="usp-orientador">${esc(rotuloCoorientador)}: ${esc(coorientador)}</p>` : '')
+    + `<p class="usp-nota">${esc(notaFolhaRosto)}</p>`
     + `<p class="usp-local">${esc(local)}</p>`
     + `<p class="usp-ano">${esc(ano)}</p>`
     + '</div>',
     'pagina-pretextual usp-rosto', { paridadeAlvo: 'impar' }));
 
   // --- ficha catalográfica, no VERSO da folha de rosto --------------------
+  // No modelo ela é um PDF que a Biblioteca fornece; aqui sai dos MESMOS campos
+  // que o `USPSC-fichacatalografica.tex` imprime (autor na forma "Sobrenome,
+  // Nome", cutter, título, orientador, páginas, nota de tipo e assuntos).
+  const autorFicha = texto(dados.autorFicha) || autor;
+  const cutter = texto(dados.cutter);
+  const corpoFicha = texto(dados.orientadorCorpoFicha) || (orientador ? `orientador ${orientador}` : '');
+  const notaFicha = texto(dados.notaFicha) || (ingles ? tipoTrabalhoIngles : tipoTrabalho);
+  const assuntosFicha = texto(dados.fichaAssuntos) || R.fichaAssuntos;
+  const fichaAssuntos = /(^|\s)I\.\s/.test(assuntosFicha) ? assuntosFicha : `${assuntosFicha} I. Título.`;
   paginas.push(pagina('ficha',
     '<div class="usp-ficha">'
-    + `<p class="usp-ficha-linha">${esc(texto(dados.autorFicha) || autor)}</p>`
-    + `<p class="usp-ficha-linha">${esc(titulo)}</p>`
-    + `<p class="usp-ficha-linha">${esc(texto(dados.fichaPaginas))} p.</p>`
-    + `<p class="usp-ficha-linha">${esc(texto(dados.tipoTrabalho) || tipoTrabalho)} (${esc(tituloObtido)}) — `
-    + `${esc(unidade)}, ${esc(universidade)}, ${esc(local)}, ${esc(ano)}.</p>`
-    + `<p class="usp-ficha-linha">${esc(texto(dados.fichaAssuntos))}</p>`
+    + (texto(dados.notaAutorizacao)
+      ? `<p class="usp-ficha-autorizacao">${esc(dados.notaAutorizacao)}</p>` : '')
+    + (texto(dados.notaBiblioteca)
+      ? `<p class="usp-ficha-biblioteca">${esc(dados.notaBiblioteca)}</p>` : '')
+    + `<p class="usp-ficha-linha">${esc(autorFicha)}</p>`
+    + `<p class="usp-ficha-linha">${cutter ? `<b class="usp-ficha-cutter">${esc(cutter)}</b> ` : ''}${esc(titulo)} / ${esc(autor)}`
+    + `${corpoFicha ? ` ; ${esc(corpoFicha)}` : ''}. -- ${esc(local)}, ${esc(ano)}.</p>`
+    + `<p class="usp-ficha-linha">${esc(texto(dados.fichaPaginas) || '00')} p. : il. (algumas color.) ; 30 cm.</p>`
+    + `<p class="usp-ficha-linha">${esc(notaFicha)} -- ${esc(unidade)}, ${esc(universidade)}, ${esc(ano)}.</p>`
+    + `<p class="usp-ficha-linha">${esc(fichaAssuntos)}`
+    + `${texto(dados.orientadorFicha) ? ` ${esc(dados.orientadorFicha)}.` : ''}</p>`
     + '</div>',
     'pagina-pretextual usp-ficha', { paridadeAlvo: 'par' }));
 
@@ -182,9 +243,9 @@ export function gerarPaginasPretextuaisUspIfsc({
     '<div class="usp-aprovacao">'
     + `<p class="usp-autor">${esc(autor)}</p>`
     + `<p class="usp-titulo">${esc(titulo)}</p>`
-    + `<p class="usp-natureza">${esc(R.natureza(tipoTrabalho, tituloObtido, unidade))}</p>`
+    + `<p class="usp-natureza">${esc(preambulo)}</p>`
     + `<p class="usp-data">${esc(texto(dados.dataAprovacao))}</p>`
-    + '<p class="usp-banca-titulo">Banca examinadora</p>'
+    + `<p class="usp-banca-titulo">${esc(R.banca)}</p>`
     + [0, 1, 2, 3, 4].map((i) => {
       const membro = texto(dados[`banca${i}`]);
       const casa = texto(dados[`banca${i}Instituicao`]);
@@ -214,13 +275,24 @@ export function gerarPaginasPretextuaisUspIfsc({
   // --- resumo e abstract --------------------------------------------------
   // A folha abre com a REFERÊNCIA do próprio trabalho antes do texto — é o que
   // o modelo mostra (medido: a referência em `LMRoman12` logo abaixo do título
-  // "RESUMO", e o texto do resumo depois dela).
-  const referencia = `${esc(texto(dados.autorAbreviado) || autor)}. ${esc(titulo)}. ${esc(ano)}. `
-    + `${esc(texto(dados.fichaPaginas))} p. ${esc(tipoTrabalho)} (${esc(tituloObtido)}) — `
-    + `${esc(unidade)}, ${esc(universidade)}, ${esc(local)}, ${esc(ano)}.`;
+  // "RESUMO", e o texto do resumo depois dela). O resumo é sempre em PORTUGUÊS e
+  // o abstract sempre em INGLÊS: o `\imprimirtipotrabalho` e o
+  // `\imprimirtipotrabalhoabs` do modelo são campos distintos, e o que a língua
+  // do template troca é só a ORDEM das duas folhas.
+  const referencia = (tipo: string, tituloDaReferencia: string) => {
+    // O `\imprimirautorabr` já vem com o ponto ("SILVA, J.") e o modelo o imprime
+    // seguido do título — sem ponto duplo. Texto sem ponto final ganha um.
+    const autorDaReferencia = texto(dados.autorAbreviado) || autor;
+    const autorComPonto = /[.!?]$/u.test(autorDaReferencia) ? autorDaReferencia : `${autorDaReferencia}.`;
+    return `${esc(autorComPonto)} ${esc(tituloDaReferencia)}. ${esc(ano)}. `
+      + `${esc(texto(dados.fichaPaginas) || '00')} p. ${esc(tipo)} (${esc(tituloObtido)}) - `
+      + `${esc(unidade)}, ${esc(universidade)}, ${esc(local)}, ${esc(ano)}.`;
+  };
   const folhaResumo = (chave: 'resumo' | 'abstract') => pagina(chave,
     `<h1 class="usp-titulo-pagina">${R[chave]}</h1>`
-    + `<p class="par usp-referencia">${referencia}</p>`
+    + `<p class="par usp-referencia">${chave === 'resumo'
+      ? referencia(tipoTrabalho, texto(dados.titulo) || titulo)
+      : referencia(tipoTrabalhoIngles, texto(dados.tituloIngles) || titulo)}</p>`
     + `<p class="par usp-texto">${esc(dados[chave])}</p>`
     + `<p class="par usp-palavras-chave">${R.palavrasChave}: ${esc(dados[chave === 'resumo' ? 'palavrasChave' : 'keywords'])}</p>`,
     `pagina-pretextual usp-${chave}`, { paridadeAlvo: 'impar' });
@@ -229,7 +301,12 @@ export function gerarPaginasPretextuaisUspIfsc({
   else { paginas.push(folhaResumo('resumo'), folhaResumo('abstract')); }
 
   // --- listas -------------------------------------------------------------
-  const listas = entradasListasIta({ blocks, dados, numeros });
+  // `entradasListasIta` lê as siglas do campo `siglas` (o nome do ITA); o bloco
+  // da USP chama o mesmo campo de `abreviaturas` — sem esta troca o autor ligava
+  // `temAbreviaturas` e a lista saía VAZIA (a página nem era criada). O
+  // separador é o travessão do modelo ("Figura 1 – Título"), não o hífen.
+  const dadosDasListas = { ...dados, siglas: dados.abreviaturas ?? dados.siglas };
+  const listas = entradasListasIta({ blocks, dados: dadosDasListas, numeros, separador: ' – ' });
   const paginasDeLista = (chave: string, tituloLista: string, entradas: string[], ligada: unknown): void => {
     if (ligada === false || !entradas.length) return;
     for (const [i, grupo] of dividirListaIta({ entradas, titulo: tituloLista, classes: 'usp-lista' }).entries()) {

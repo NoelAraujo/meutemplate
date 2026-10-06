@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { gerarCliPython } from './cli-python.mts';
 import { gerarSchema } from './schema.mts';
+import { defaultsDoTipo } from '../blocks/catalogo.mts';
 
 test('CLI Python valida, aplica operações em lote e preserva o projeto em falhas', (t) => {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'artbook-cli-'));
@@ -88,3 +89,43 @@ test('CLI Python valida, aplica operações em lote e preserva o projeto em falh
   assert.equal(falhaSchema.status, 2);
   assert.deepEqual(readFileSync(projeto), bytesAntes);
 });
+
+// O `_posTextual` NÃO é uma particularidade da UNIP: a UNIFESP usa o mesmo
+// mecanismo com outro grupo e outro rótulo. A skill da UNIFESP manda usar
+// `__apendice-unifesp`, e o `artbook.py` recusava — o script contradizia a
+// instrução que ele mesmo entrega na pasta do projeto.
+test('a CLI aceita o _posTextual da UNIFESP e recusa o grupo da UNIP nele', (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'artbook-cli-pos-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const cli = path.join(dir, 'artbook.py');
+  writeFileSync(cli, gerarCliPython(6));
+  writeFileSync(path.join(dir, 'artbook.schema.json'), JSON.stringify(gerarSchema()));
+  const projeto = path.join(dir, 'projeto.ndjson');
+
+  const pretextual = structuredClone(defaultsDoTipo('pretextuais-unifesp'));
+  pretextual.temApendice = true;
+  pretextual.tituloApendice = 'Questionário inicial';
+  const tabela = structuredClone(defaultsDoTipo('tabela'));
+  const cabecalho = { f: 'artbook/ndjson/1', v: 4, l: false, n: false, p: { id: 'tese-unifesp', versao: 1 }, m: {} };
+  const posTextual = (grupo, letra) => ({
+    id: 'bpre00001', campo: 'conteudoApendice', grupo, letra, tipoElemento: 'apendice',
+  });
+  const escrever = (pos) => writeFileSync(projeto, [
+    cabecalho,
+    { i: 'bpre00001', T: 'U', d: pretextual },
+    { i: 'btab00001', T: 't', d: { ...tabela, _posTextual: pos } },
+  ].map((linha) => JSON.stringify(linha)).join('\n') + '\n');
+
+  escrever(posTextual('__apendice-unifesp', '1'));
+  const aceito = spawnSync('python3', [cli, '--projeto', projeto, 'conferir'], { encoding: 'utf8' });
+  assert.equal(aceito.status, 0, aceito.stdout + aceito.stderr);
+  assert.equal(JSON.parse(aceito.stdout).perfil, 'tese-unifesp');
+
+  // O grupo da UNIP no perfil da UNIFESP continua sendo erro: o que mudou foi a
+  // CLI conhecer os DOIS mecanismos, não aceitar qualquer grupo.
+  escrever(posTextual('__apendice-unip', '1'));
+  const recusado = spawnSync('python3', [cli, '--projeto', projeto, 'conferir'], { encoding: 'utf8' });
+  assert.equal(recusado.status, 2);
+  assert.equal(JSON.parse(recusado.stdout).erro, 'grupo_pos_textual_invalido');
+});
+

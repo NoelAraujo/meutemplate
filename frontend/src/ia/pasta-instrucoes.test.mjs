@@ -214,3 +214,72 @@ test('as skills ensinam a editar o arquivo, com linhas-modelo no formato curto',
     assert.doesNotThrow(() => JSON.parse(linha.trim()), linha);
   }
 });
+
+// --- Paridade entre os templates ------------------------------------------
+//
+// A pergunta que originou estes testes: "todos os templates têm as mesmas
+// opções?". O que se pode cobrar por teste é a COERÊNCIA entre o que a skill
+// MANDA editar e o que o catálogo OFERECE — um bloco nomeado que não existe no
+// perfil manda o agente editar uma linha que nunca vai estar no projeto.
+//
+// Era exatamente o defeito do `BLOCO_PRETEXTUAL`, que caía no bloco do ITA para
+// qualquer perfil fora do mapa: a skill da USP (que não tinha bloco nenhum)
+// mandava editar `"T":"I"`.
+const { tiposDoPerfil } = await import('../blocks/catalogo.mts');
+const { blocoPretextualDoTemplate, montarRegrasDoTemplate } = await import('./instrucoes.mts');
+const { montarPacote } = await import('./pacote.mts');
+
+test('todo template acadêmico tem bloco pré-textual; o Artbook não tem', () => {
+  for (const id of TEMPLATES) {
+    const bloco = blocoPretextualDoTemplate(id);
+    if (id === 'artbook') {
+      assert.equal(bloco, null, 'o Artbook é editorial: não tem folha pré-textual');
+      continue;
+    }
+    assert.ok(bloco, `o template ${id} ficou sem bloco pré-textual`);
+    // O nome tem de ser um tipo DISPONÍVEL no perfil — não basta o mapa ter uma
+    // entrada: ela precisa apontar para um bloco que o perfil aceita.
+    const tipos = tiposDoPerfil(id).map((tipo) => tipo.tipo);
+    assert.ok(tipos.includes(bloco.nome),
+      `${id}: a skill manda editar ${bloco.nome}, que não pertence ao perfil`);
+    assert.match(montarRegrasDoTemplate(id), new RegExp(bloco.chave.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')),
+      `${id}: as regras precisam trazer a chave ${bloco.chave}`);
+  }
+});
+
+test('a skill não manda criar o bloco pré-textual de outro template', async () => {
+  const raiz = new PastaFalsa('minhas-pastas');
+  await sincronizarSkillsDosTemplates(raiz);
+  const blocos = TEMPLATES.map((id) => blocoPretextualDoTemplate(id)).filter(Boolean).map((b) => b.nome);
+  for (const id of TEMPLATES) {
+    const skill = await lerArquivo(raiz, `.claude/skills/template-${id}/SKILL.md`);
+    const proprio = blocoPretextualDoTemplate(id)?.nome ?? null;
+    for (const outro of new Set(blocos)) {
+      if (outro === proprio) continue;
+      // Citar o bloco alheio só é aceitável para MANDAR NÃO USAR (a limpeza de
+      // sobra de troca de modelo). O que não pode é "edite o bloco <alheio>".
+      assert.doesNotMatch(skill, new RegExp(`edite (o bloco|os campos do bloco) ${outro}`, 'u'),
+        `${id}: a skill manda editar ${outro}, que é de outro template`);
+    }
+  }
+});
+
+test('as regras do perfil no pacote não caem no genérico para nenhum template do catálogo', async () => {
+  const { perfisBase: perfis } = await import('../perfis/documento.mts');
+  const vistas = new Map();
+  for (const perfil of perfis) {
+    const pacote = montarPacote({
+      doc: { blocks: [{ id: 'p1', tipo: 'paragrafo', dados: { texto: 'Texto' } }] },
+      perfil: perfil.id,
+    });
+    const regras = pacote.slice(pacote.indexOf('REGRAS DO PERFIL\n'), pacote.indexOf('\n\nREFERÊNCIAS DO PROJETO'));
+    assert.doesNotMatch(regras, /não invente regras de apresentação/u,
+      `${perfil.id}: o pacote caiu nas regras genéricas — falta um ramo em regrasDoPerfil`);
+    assert.ok(regras.trim().split('\n').length >= 3, `${perfil.id}: regras curtas demais`);
+    // Duas regras idênticas significam ramo copiado sem ajuste: as normas de
+    // figura/tabela e os apêndices divergem entre as instituições.
+    const anterior = vistas.get(regras);
+    assert.equal(anterior, undefined, `${perfil.id} e ${anterior} têm as MESMAS regras`);
+    vistas.set(regras, perfil.id);
+  }
+});

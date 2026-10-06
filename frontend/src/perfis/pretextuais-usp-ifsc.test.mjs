@@ -111,3 +111,105 @@ test('o sumário entra com os capítulos do documento e o gancho que o paginador
   assert.match(sumario.html, /1\.1/, 'o indicativo da seção entra');
   assert.equal(ids(paginas).at(-1), 'sumario', 'o sumário fecha as pré-textuais');
 });
+
+// --- Os campos do bloco chegam à folha ------------------------------------
+//
+// O bloco declara ~50 campos e o inspetor e a skill os mostram; o gerador lia só
+// uma parte. Os campos abaixo chegavam à página e não faziam NADA — a skill
+// ensinava uma edição sem efeito. Cada teste aqui é um deles.
+const { defaultsDoTipo } = await import('../blocks/catalogo.mts');
+const cheio = (extra = {}, opcoes = {}) => gerarPaginasPretextuaisUspIfsc({
+  dados: { ...structuredClone(defaultsDoTipo('pretextuais-usp-ifsc')), autores: ['Ana Prado'], titulo: 'Título', ...extra },
+  ...opcoes,
+});
+const htmlDa = (paginas, id) => {
+  const pagina = paginas.find((p) => p.id === id);
+  assert.ok(pagina, `a folha ${id} não saiu; vieram: ${ids(paginas).join(', ')}`);
+  return pagina.html;
+};
+
+test('a folha de rosto usa preâmbulo, área, opção, orientação e nota dos campos', () => {
+  const rosto = htmlDa(cheio({
+    preambulo: 'PREÂMBULO ESCRITO PELO AUTOR.',
+    area: 'Física Teórica e Experimental',
+    opcao: 'Física Computacional',
+    orientador: 'Profa. Dra. Helena Duarte',
+    orientadorGenero: 'feminino',
+    temCoorientador: true,
+    coorientador: 'Prof. Dr. João Souza',
+    coorientadorGenero: 'masculino',
+    notaFolhaRosto: 'Versão corrigida',
+  }), 'rosto');
+  assert.match(rosto, /PREÂMBULO ESCRITO PELO AUTOR\./u);
+  assert.match(rosto, /Área de concentração: Física Teórica e Experimental/u);
+  assert.match(rosto, /Opção: Física Computacional/u);
+  // O rótulo segue o GÊNERO do campo, como no `\orientadorname` do modelo.
+  assert.match(rosto, /Orientadora: Profa\. Dra\. Helena Duarte/u);
+  assert.match(rosto, /Coorientador: Prof\. Dr\. João Souza/u);
+  assert.match(rosto, /Versão corrigida/u);
+  assert.doesNotMatch(rosto, /Versão original/u, 'a nota do campo venceu o padrão do idioma');
+});
+
+test('sem os campos, a folha de rosto cai no texto do idioma do template', () => {
+  const pt = htmlDa(cheio(), 'rosto');
+  const en = htmlDa(cheio({}, { ingles: true }), 'rosto');
+  assert.match(pt, /apresentada ao Programa de Pós-Graduação em Física/u);
+  assert.match(pt, /Área de concentração: Física Aplicada/u);
+  assert.match(en, /presented to the Graduate Program in Physics/u);
+  assert.match(en, /Concentration area: Applied Physics/u);
+  assert.match(en, /Original version/u);
+});
+
+test('a ficha catalográfica usa cutter, autorização, nota da Biblioteca e orientador', () => {
+  const ficha = htmlDa(cheio({
+    autorFicha: 'Prado, Ana', cutter: 'P896t', fichaPaginas: '99', fichaAssuntos: '1. Física.',
+    notaAutorizacao: 'AUTORIZO A REPRODUÇÃO', notaBiblioteca: 'Ficha revisada pela Biblioteca',
+    orientadorCorpoFicha: 'orientadora Helena Duarte', orientadorFicha: 'Duarte, Helena, orient',
+  }), 'ficha');
+  assert.match(ficha, /Prado, Ana/u);
+  assert.match(ficha, /P896t/u);
+  assert.match(ficha, /99 p\./u);
+  assert.match(ficha, /AUTORIZO A REPRODUÇÃO/u);
+  assert.match(ficha, /Ficha revisada pela Biblioteca/u);
+  assert.match(ficha, /orientadora Helena Duarte/u);
+  assert.match(ficha, /Duarte, Helena, orient/u);
+});
+
+test('a lista de abreviaturas lê `abreviaturas`, e não o `siglas` do ITA', () => {
+  const paginas = cheio({
+    temAbreviaturas: true,
+    abreviaturas: 'ABNT — Associação Brasileira de Normas Técnicas\nUSP — Universidade de São Paulo',
+  });
+  const lista = htmlDa(paginas, 'lista-siglas');
+  assert.match(lista, /ABNT/u);
+  assert.match(lista, /Associação Brasileira de Normas Técnicas/u);
+  assert.match(lista, /Universidade de São Paulo/u);
+  assert.equal(cheio({ temAbreviaturas: false }).some((p) => p.id === 'lista-siglas'), false,
+    'desligada, a folha não sai');
+});
+
+test('a lista de figuras usa o travessão do modelo, e não o hífen do ITA', () => {
+  const paginas = gerarPaginasPretextuaisUspIfsc({
+    dados: { ...structuredClone(defaultsDoTipo('pretextuais-usp-ifsc')), autores: ['Ana'], titulo: 'T' },
+    blocks: [{ id: 'f1', tipo: 'figura', dados: { imagem: 'imagens/a.png', legenda: 'A delimitação do espaço' } }],
+    numeros: new Map([['f1', 'Figura 1']]),
+  });
+  assert.match(htmlDa(paginas, 'lista-figuras'), /Figura 1 – A delimitação do espaço/u);
+});
+
+test('a referência do resumo e a do abstract usam os campos de cada língua', () => {
+  const paginas = cheio({
+    titulo: 'Título em português',
+    tituloIngles: 'English title',
+    tipoTrabalho: 'Dissertação (Mestrado)',
+    tipoTrabalhoIngles: 'Dissertation (Master)',
+    autorAbreviado: 'PRADO, A.',
+    fichaPaginas: '99',
+  });
+  const resumo = htmlDa(paginas, 'resumo');
+  const abstract = htmlDa(paginas, 'abstract');
+  assert.match(resumo, /PRADO, A\. Título em português\./u);
+  assert.match(resumo, /Dissertação \(Mestrado\)/u);
+  assert.match(abstract, /PRADO, A\. English title\./u);
+  assert.match(abstract, /Dissertation \(Master\)/u);
+});

@@ -12,6 +12,7 @@ import { COLUNA, TIPO_BLOCO } from '../constants.ts';
 import { analisar, palavras } from '../inline.ts';
 import { entradaABNT } from '../bibliografia.ts';
 import { entradaVancouver } from '../bibliografia-vancouver.mts';
+import { chamadaEhNumerica, entradaEhVancouver } from '../perfis/estilo-citacao.mts';
 import { gerarPaginasPosTextuaisIta, paginaFolhaRegistroIta } from '../perfis/pretextuais-ita.mts';
 import { gerarPaginasPosTextuaisUnip } from '../perfis/pretextuais-unip.mts';
 import { gerarPaginasPosTextuaisUnifesp } from '../perfis/pretextuais-tese-unifesp.mts';
@@ -46,6 +47,24 @@ function escapar(valor: string): string {
 
 export function documentoTemConteudo(doc: any): boolean {
   return (doc.blocks || []).some(blocoTemConteudo);
+}
+
+/**
+ * A linha da lista de Referências, no formato do estilo do perfil.
+ *
+ * São TRÊS formatos, e não dois:
+ *   - autor-data (ITA, UNIP, Artbook) — sem número, com o autor no formato ABNT;
+ *   - numérico NLM/Vancouver (UNIFESP) — "1. SILVA A. Título." (norma 5.3);
+ *   - numérico ABNT (USP/IFSC, `abntex2-num-USPSC`) — "1 SILVA, Ana. Título.",
+ *     que é o que o exemplo oficial da biblioteca imprime (medido na p.39).
+ *
+ * Está exportada porque a DISTINÇÃO entre os dois numéricos é justamente a que
+ * se perde fácil: os dois mostram número na chamada e só a entrada difere.
+ */
+export function linhaDaReferencia(r: any, numero: number, estiloCitacao: any): string {
+  if (entradaEhVancouver(estiloCitacao)) return `${numero}. ${entradaVancouver(r)}`;
+  if (chamadaEhNumerica(estiloCitacao)) return `${numero} ${entradaABNT(r)}`;
+  return entradaABNT(r);
 }
 
 /**
@@ -216,13 +235,10 @@ export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas
   if (mostrarReferencias) {
     const ctxRef = { origem: null, literal: false, citacoes, numerosCitacao, estiloCitacao, rotulos };
     const fatias = refsCitadas.map((r: any, indice: number) => {
-      // Vancouver: a entrada é numerada na ordem de citação (norma 5.3) e segue
-      // o formato NLM, não o ABNT. O número sai de `numerosCitacao` para bater
-      // exatamente com a chamada no texto.
+      // O número sai de `numerosCitacao` para bater exatamente com a chamada no
+      // texto; o FORMATO da entrada depende do estilo (ver `linhaDaReferencia`).
       const numero = numerosCitacao?.get(String(r.chave || '').trim()) ?? indice + 1;
-      const textoEntrada = estiloCitacao === 'numerico'
-        ? `${numero}. ${entradaVancouver(r)}`
-        : entradaABNT(r);
+      const textoEntrada = linhaDaReferencia(r, numero, estiloCitacao);
       const { pedacos } = analisar(textoEntrada, contadorNotas, { prox: 0 });
       const itens = palavras(pedacos);
       return fatiaDePalavras({

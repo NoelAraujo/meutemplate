@@ -29,8 +29,13 @@ const renderDoParagrafo = (doc, citacoes, numerosCitacao, estiloCitacao) => {
   return html(pedacos, { origem: null, literal: false, citacoes, numerosCitacao, estiloCitacao, rotulos: null });
 };
 
-test('o perfil escolhe o estilo: só a UNIFESP é numérica', () => {
+test('o perfil escolhe o estilo: a UNIFESP é o Vancouver; a USP é o ABNT numerado', () => {
   assert.equal(estiloDeCitacao('tese-unifesp'), 'numerico');
+  // A USP também é numérica, mas com a entrada ABNT — o detalhe é do
+  // `citacao-usp-numerica.test.mjs`, e o valor fica aqui para o mapa de estilos
+  // não ficar pela metade.
+  assert.equal(estiloDeCitacao('usp-ifsc'), 'numerico-abnt');
+  assert.equal(estiloDeCitacao('usp-ifsc-en'), 'numerico-abnt');
   for (const perfil of ['tg-ita', 'tcc-unip', 'tese-ita', 'artbook', undefined]) {
     assert.equal(estiloDeCitacao(perfil), 'autor-data', String(perfil));
   }

@@ -277,10 +277,11 @@ export function montarCitacoes(doc: any, estilo: EstiloCitacao = 'autor-data'): 
     if (chave && !numerosCitacao.has(chave)) numerosCitacao.set(chave, numerosCitacao.size + 1);
   }
   // AUTOR-DATA ordena por sobrenome (o `abntex2-alf`); NUMÉRICO mantém a ordem
-  // de citação, e é ela que a lista de referências segue (norma 5.3).
-  const refsCitadas = estilo === 'numerico'
-    ? [...incluídas].sort((a: any, b: any) => (numerosCitacao.get(String(a.chave)) ?? 0) - (numerosCitacao.get(String(b.chave)) ?? 0))
-    : [...incluídas].sort((a: any, b: any) => chaveDeOrdem(a).localeCompare(chaveDeOrdem(b), 'pt-BR'));
+  // de citação, e é ela que a lista de referências segue (norma 5.3) — vale para
+  // os DOIS numéricos (Vancouver na UNIFESP, ABNT numerado na USP).
+  const refsCitadas = estilo === 'autor-data'
+    ? [...incluídas].sort((a: any, b: any) => chaveDeOrdem(a).localeCompare(chaveDeOrdem(b), 'pt-BR'))
+    : [...incluídas].sort((a: any, b: any) => (numerosCitacao.get(String(a.chave)) ?? 0) - (numerosCitacao.get(String(b.chave)) ?? 0));
   const anosDesambiguados = desambiguar(refsCitadas);
   const citacoes = new Map<string, any>();
   for (const r of refsCitadas) {

@@ -126,6 +126,18 @@ function regrasDoPerfil(perfil: string): string {
       'As referências seguem o estilo Vancouver (ICMJE), numeradas na ordem de citação; cite obras da lista fornecida.',
     ].join('\n');
   }
+  if (perfil === 'usp-ifsc' || perfil === 'usp-ifsc-en') {
+    const ingles = perfil === 'usp-ifsc-en';
+    return [
+      `USP IFSC: capa, folha de rosto, ficha catalográfica, errata, folha de aprovação, resumo/abstract, listas e sumário vivem no bloco pretextuais-usp-ifsc${ingles ? ' — e neste template o ABSTRACT vem antes do resumo' : ''}.`,
+      'USP IFSC: a natureza do trabalho e o preâmbulo da folha de rosto saem dos campos preambulo, area, opcao, tipoTrabalho e tituloObtido do bloco; não escreva essa composição no corpo do texto.',
+      'USP IFSC: a figura leva a identificação ACIMA da ilustração, "Figura 1 – Título", e a fonte logo abaixo dela.',
+      'USP IFSC: a tabela leva a identificação ACIMA da grade, "Tabela 1 – Título", e a fonte abaixo.',
+      'A numeração de figuras e tabelas é contínua no documento (Figura 1, Figura 2...), sem reiniciar por seção.',
+      'O editor controla layout, paginação, identificação e numeração; não os digite no conteúdo das legendas.',
+      'As referências seguem o sistema NUMÉRICO da ABNT (a classe carrega "abntex2-num-USPSC"), numeradas na ordem de citação; cite obras da lista fornecida.',
+    ].join('\n');
+  }
   if (perfil === 'artbook') {
     return [
       'Artbook: escreva conteúdo para um livro em duas colunas; o editor controla colunas, páginas e apresentação.',

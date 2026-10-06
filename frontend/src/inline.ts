@@ -31,6 +31,8 @@ import { htmlMatematica } from './matematica.ts';
 import { RE_CITACAO, textoDaCitacaoMultipla } from './bibliografia.ts';
 import { textoDaCitacaoNumerica } from './bibliografia-vancouver.mts';
 import type { Referencia } from './bibliografia.ts';
+import type { EstiloCitacao } from './perfis/estilo-citacao.mts';
+import { chamadaEhNumerica } from './perfis/estilo-citacao.mts';
 import { COLUNA, TIPO_BLOCO } from './constants.ts';
 import { esc } from './esc.ts';
 
@@ -123,7 +125,7 @@ export interface ContextoRender {
     /** Só no estilo Vancouver: chave da obra -> número da chamada. */
     numerosCitacao?: ReadonlyMap<string, number> | null;
     /** Qual sistema de chamada o perfil usa (ver `perfis/estilo-citacao.mts`). */
-    estiloCitacao?: 'autor-data' | 'numerico' | null;
+    estiloCitacao?: EstiloCitacao | null;
     rotulos?: ReadonlyMap<string, Rotulo> | null;
 }
 
@@ -282,14 +284,15 @@ function htmlDoPedaco(p: Pedaco, ctx: ContextoRender | null): string {
     // `\cite{silva2020}` — e a referência deixaria de acompanhar a numeração.
     if (p.cit) {
         const chaves = p.cit.chaves.join(',');
-        // Estilo Vancouver: a chamada é o NÚMERO, não o autor. O `data-cite`
-        // continua guardando a chave, então editar depois da folha devolve
-        // `\cite{chave}` e a numeração acompanha.
+        // Estilo numérico (Vancouver na UNIFESP, ABNT numerado na USP): a
+        // chamada é o NÚMERO, não o autor. O `data-cite` continua guardando a
+        // chave, então editar depois da folha devolve `\cite{chave}` e a
+        // numeração acompanha.
         // Quem decide é o ESTILO do perfil, e não o mapa estar preenchido: o
         // mapa de números existe nos dois (sai da ordem de citação), mas no
         // autor-data quem manda na chamada é o sobrenome.
         const numeros = ctx?.numerosCitacao;
-        const texto = ctx?.estiloCitacao === 'numerico' && numeros?.size
+        const texto = chamadaEhNumerica(ctx?.estiloCitacao) && numeros?.size
             ? textoDaCitacaoNumerica(p.cit.chaves, numeros)
             : textoDaCitacaoMultipla(p.cit.chaves, p.cit.online, ctx?.citacoes);
         return `<span class="cit" data-cite="${esc(chaves)}"`

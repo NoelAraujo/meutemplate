@@ -35,8 +35,9 @@ Não invente tipos, campos, ids nem imagens. Preserve a estrutura dos dados e
 não altere informações fora do pedido. Para citar uma obra, use somente uma
 chave de referência fornecida, com a sintaxe \\cite{chave}; se a obra ainda não
 estiver na lista, acrescente um bloco de referência ao trecho.
-No perfil TCC UNIP, use dados._posTextual somente para posicionar blocos em
-apêndices ou anexos, seguindo as regras específicas do template.
+No perfil TCC UNIP e no perfil Tese UNIFESP, use dados._posTextual somente para
+posicionar blocos em apêndices ou anexos, seguindo as regras específicas do
+template; nos demais perfis não invente _posTextual.
 
 EDIÇÃO DIRETA DO PROJETO
 Quando editar os arquivos locais do projeto, altere projeto.ndjson: é um arquivo
@@ -61,25 +62,40 @@ ${SINTAXE_INLINE}`;
  * Bloco de pré-textuais de cada template. O nome e a chave curta andam juntos:
  * escrever "pretextuais-ita" na skill da UNIFESP manda o agente editar um bloco
  * que não existe no projeto (e a chave `U` só existe desde a UNIFESP).
+ *
+ * O template SEM bloco de pré-textuais fica FORA do mapa — e não herda o do ITA
+ * por padrão. Um `?? BLOCO_PRETEXTUAL['tg-ita']` silencioso já escreveu a chave
+ * `"T":"I"` na skill de um perfil que não tem esse bloco; quem não está aqui não
+ * recebe a seção (ver `blocoPretextualDoTemplate`).
  */
 const BLOCO_PRETEXTUAL: Record<string, { nome: string; chave: string }> = {
   'tcc-unip': { nome: 'pretextuais-unip', chave: '"T":"pretextuais-unip"' },
   'tese-unifesp': { nome: 'pretextuais-unifesp', chave: '"T":"U"' },
   'tg-ita': { nome: 'pretextuais-ita', chave: '"T":"I"' },
   'tese-ita': { nome: 'pretextuais-ita', chave: '"T":"I"' },
+  // A USP não tem chave curta (como a UNIP): o `T` é o nome inteiro.
+  'usp-ifsc': { nome: 'pretextuais-usp-ifsc', chave: '"T":"pretextuais-usp-ifsc"' },
+  'usp-ifsc-en': { nome: 'pretextuais-usp-ifsc', chave: '"T":"pretextuais-usp-ifsc"' },
 };
 
-export function montarRegrasDoTemplate(perfil: string): string {
-  const { nome: pretextual, chave: chavePretextual } = BLOCO_PRETEXTUAL[perfil] ?? BLOCO_PRETEXTUAL['tg-ita'];
+/** O bloco de pré-textuais do template, ou `null` quando ele não tem um. */
+export function blocoPretextualDoTemplate(perfil: string): { nome: string; chave: string } | null {
+  return BLOCO_PRETEXTUAL[perfil] ?? null;
+}
 
-  const preTextuais = `PÁGINAS PRÉ-TEXTUAIS
+export function montarRegrasDoTemplate(perfil: string): string {
+  const bloco = blocoPretextualDoTemplate(perfil);
+  const pretextual = bloco?.nome ?? '';
+  const chavePretextual = bloco?.chave ?? '';
+
+  const preTextuais = bloco ? `PÁGINAS PRÉ-TEXTUAIS
 Capa, folha de rosto, orientação, resumo e apêndices/anexos ligados ou
 desligados moram num único bloco ${pretextual} (linha com ${chavePretextual}). Ele
 já existe: edite os campos dele, nunca crie outro. Se o arquivo tiver também um
 bloco de pré-textuais de OUTRO template (sobra de uma troca de modelo), ignore-o
-e não o use como referência.`;
+e não o use como referência.` : '';
 
-  const orientacao = `COORIENTAÇÃO
+  const orientacao = bloco ? `COORIENTAÇÃO
 Para adicionar uma coorientadora ou coorientador, edite o bloco ${pretextual}.
 Defina temCoorientador como true, coorientador com o nome completo,
 coorientadorGenero como "feminino" ou "masculino" e coorientadorTitulacao com a
@@ -89,7 +105,7 @@ Nos campos de nome vai só o nome, sem título nem papel ("Helena Duarte", não
 "Profa. Dra. Helena Duarte"): o template monta "Orientadora", "Co-orientador" e
 o título a partir do gênero e da titulação. A titulação aceita SOMENTE estes
 valores: "doutor" (Dr., Dra., PhD), "mestre" (Me., Ma., MSc), "especialista"
-(Esp.), "professor" (só Prof./Profa.) ou "" (não informada).`;
+(Esp.), "professor" (só Prof./Profa.) ou "" (não informada).` : '';
 
   const orientacaoUnifesp = `ORIENTAÇÃO E BANCA
 No bloco pretextuais-unifesp a orientação e a banca são campos simples, sem
@@ -184,13 +200,56 @@ igual, trocando temAnexo/tituloAnexo/conteudoAnexo, o grupo para
 "__anexo-unifesp" e o tipoElemento para "anexo".`].join('\n\n');
   }
 
+  // A USP tem DOIS templates (português e inglês) para UM bloco pré-textual: o
+  // layout é o mesmo, e a língua decide a ORDEM do resumo/abstract, os rótulos
+  // da folha de rosto e os textos padrão. A orientação também é por campos
+  // simples (sem `orientadorTitulacao`), e por isso ela NÃO pode reusar o texto
+  // do ITA: mandaria o agente escrever num campo que não existe.
+  if (perfil === 'usp-ifsc' || perfil === 'usp-ifsc-en') {
+    const ingles = perfil === 'usp-ifsc-en';
+    return [`PÁGINAS PRÉ-TEXTUAIS
+Capa, folha de rosto, ficha catalográfica, errata, folha de aprovação,
+dedicatória, agradecimentos, epígrafe, resumo, abstract, listas e sumário moram
+no bloco pretextuais-usp-ifsc (linha com "T":"pretextuais-usp-ifsc"). Ele já
+existe: edite os campos dele, nunca crie outro.
+A natureza do trabalho e o preâmbulo da folha de rosto saem dos campos
+preambulo, area, opcao, tipoTrabalho e tituloObtido do bloco — não escreva essa
+composição à mão em outro lugar.
+${ingles
+      ? 'Neste template (inglês) o ABSTRACT vem ANTES do resumo, e os rótulos da folha de rosto são "Advisor:" e "Concentration area:".'
+      : 'Neste template (português) o resumo vem antes do abstract.'}
+A ficha catalográfica é MONTADA com os campos autorFicha, cutter, fichaPaginas e
+fichaAssuntos do bloco: a Biblioteca da USPSC fornece a ficha definitiva em PDF, e
+o editor reproduz os mesmos dados.`, `ORIENTAÇÃO
+No bloco pretextuais-usp-ifsc a orientação é por campos simples: orientador e
+coorientador levam o nome COMO DEVE SAIR IMPRESSO, com o título (ex.: "Profa.
+Dra. Elisa Gonçalves Rodrigues" — o modelo da USP imprime o nome inteiro, ao
+contrário do ITA). orientadorGenero e coorientadorGenero decidem o rótulo
+("Orientador:"/"Orientadora:"; "Advisor:" no inglês) e temCoorientador liga a
+linha da coorientação.
+Para a ficha catalográfica preencha também orientadorCorpoFicha ("orientadora
+Elisa Gonçalves Rodrigues") e orientadorFicha ("Rodrigues, Elisa Gonçalves,
+orient"), que é o formato que a Biblioteca usa.`, tabelas, `APÊNDICES E ANEXOS
+Este template ainda NÃO tem apêndice nem anexo com blocos dentro. Não invente
+_posTextual e não crie um bloco "pretextuais-unip" nem "pretextuais-unifesp":
+eles pertencem a outro template e seriam ignorados. Se pedirem um apêndice,
+escreva o conteúdo no corpo do trabalho e avise que o modelo da USP ainda não
+gera a folha.`, `CITAÇÕES
+A USP IFSC usa o sistema NUMÉRICO (a classe carrega "abntex2-num-USPSC"): a
+chamada no texto sai como número e a lista de Referências é numerada na ordem de
+citação, com a entrada no formato ABNT — não é Vancouver. Continue citando com
+\\cite{chave} e \\citeonline{chave}: o editor troca pela chamada numérica e
+numera a lista.`].join('\n\n');
+  }
+
   // Perfil acadêmico ainda sem gerador de pré-textuais.
   if (!['tg-ita', 'tcc-unip', 'artbook'].includes(perfil)) {
     return [tabelas, `TEMPLATE ${perfil}
 Este template ainda não tem bloco de páginas pré-textuais no projeto.ndjson:
 capa, folha de rosto e resumo não são gerados pelo editor. Não crie um bloco
-"pretextuais-ita", "pretextuais-unip" nem "pretextuais-unifesp" — eles pertencem
-a outro template e seriam ignorados. Escreva só o corpo do trabalho.`].join('\n\n');
+"pretextuais-ita", "pretextuais-unip", "pretextuais-unifesp" nem
+"pretextuais-usp-ifsc" — eles pertencem a outro template e seriam ignorados.
+Escreva só o corpo do trabalho.`].join('\n\n');
   }
 
   return [orientacao, tabelas,
