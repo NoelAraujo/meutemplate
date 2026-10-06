@@ -261,3 +261,192 @@ html[data-perfil-documento="usp-ifsc-en"] .referencia {
  * auditoria de CSS não acusar regra sem quem a emita. As medidas da capa e da
  * folha de rosto já estão tiradas do exemplo oficial e registradas no README da
  * pasta do modelo. */
+
+/* ==========================================================================
+ * FOLHAS PRÉ-TEXTUAIS (Pacote USPSC 3.2, IFSC)
+ *
+ * Medidas do exemplo oficial compilado (`ifsc-pdf/USPSC-modelo-IFSCp-MFTEp.pdf`):
+ * a capa e a folha de rosto são ANCORADAS — cada linha cai numa altura fixa —,
+ * então elas usam as coordenadas do modelo, relativas ao TOPO DA MANCHA (30 mm),
+ * que é onde o paginador desenha a folha. As demais folhas correm no fluxo.
+ *
+ * Os títulos sem indicativo ("RESUMO", "LISTA DE FIGURAS", "SUMÁRIO") são
+ * centralizados e saem na SANS do Latin Modern a 12 pt, como no modelo.
+ * ========================================================================== */
+html[data-perfil-documento="usp-ifsc"] .pagina-pretextual,
+html[data-perfil-documento="usp-ifsc-en"] .pagina-pretextual {
+  font-family: var(--mancha-font);
+  font-size: var(--corpo);
+  line-height: var(--entrelinha);
+}
+
+/* --- capa (medida: y 30,41 / 38,26 / 101,11 / 126,34 / 260,03 / 269,88) --- */
+html[data-perfil-documento="usp-ifsc"] .usp-capa,
+html[data-perfil-documento="usp-ifsc-en"] .usp-capa {
+  position: absolute; inset: 0; text-align: center;
+}
+html[data-perfil-documento="usp-ifsc"] .usp-capa p,
+html[data-perfil-documento="usp-ifsc-en"] .usp-capa p { margin: 0; }
+html[data-perfil-documento="usp-ifsc"] .usp-capa .usp-instituicao,
+html[data-perfil-documento="usp-ifsc-en"] .usp-capa .usp-instituicao {
+  margin-top: .41mm;
+  font-family: var(--usp-font-titulo); font-size: 14.3462pt; font-weight: 700;
+}
+html[data-perfil-documento="usp-ifsc"] .usp-capa .usp-unidade,
+html[data-perfil-documento="usp-ifsc-en"] .usp-capa .usp-unidade {
+  margin-top: 2.75mm;
+  font-family: var(--usp-font-titulo); font-size: 14.3462pt; font-weight: 700;
+}
+html[data-perfil-documento="usp-ifsc"] .usp-capa .usp-autor,
+html[data-perfil-documento="usp-ifsc-en"] .usp-capa .usp-autor {
+  margin-top: 59.75mm; font-size: 14.3462pt;
+}
+html[data-perfil-documento="usp-ifsc"] .usp-capa .usp-titulo,
+html[data-perfil-documento="usp-ifsc-en"] .usp-capa .usp-titulo {
+  margin-top: 14.51mm;
+  font-family: var(--usp-font-titulo); font-size: 17.2154pt; font-weight: 700;
+}
+html[data-perfil-documento="usp-ifsc"] .usp-capa .usp-local,
+html[data-perfil-documento="usp-ifsc-en"] .usp-capa .usp-local {
+  margin-top: 110.4mm; font-size: 14.3462pt;
+}
+html[data-perfil-documento="usp-ifsc"] .usp-capa .usp-ano,
+html[data-perfil-documento="usp-ifsc-en"] .usp-capa .usp-ano {
+  margin-top: 2.75mm; font-size: 14.3462pt;
+}
+
+/* --- folha de rosto (y 30,26 / 67,39 / 125,68; natureza à direita) --- */
+html[data-perfil-documento="usp-ifsc"] .usp-rosto,
+html[data-perfil-documento="usp-ifsc-en"] .usp-rosto {
+  position: absolute; inset: 0; text-align: center;
+}
+html[data-perfil-documento="usp-ifsc"] .usp-rosto p,
+html[data-perfil-documento="usp-ifsc-en"] .usp-rosto p { margin: 0; }
+html[data-perfil-documento="usp-ifsc"] .usp-rosto .usp-autor,
+html[data-perfil-documento="usp-ifsc-en"] .usp-rosto .usp-autor { font-size: 14.3462pt; }
+html[data-perfil-documento="usp-ifsc"] .usp-rosto .usp-titulo,
+html[data-perfil-documento="usp-ifsc-en"] .usp-rosto .usp-titulo {
+  margin-top: 31.5mm;
+  font-family: var(--usp-font-titulo); font-size: 17.2154pt; font-weight: 700;
+}
+/* A natureza do trabalho é um bloco À DIREITA, de 8 cm (medido: começa em
+ * x=106,62 e a mancha vai até 190). */
+html[data-perfil-documento="usp-ifsc"] .usp-rosto .usp-natureza,
+html[data-perfil-documento="usp-ifsc-en"] .usp-rosto .usp-natureza {
+  margin: 46.7mm 0 0 auto; width: 80mm; text-align: justify; text-indent: 0;
+}
+html[data-perfil-documento="usp-ifsc"] .usp-rosto .usp-orientador,
+html[data-perfil-documento="usp-ifsc-en"] .usp-rosto .usp-orientador,
+html[data-perfil-documento="usp-ifsc"] .usp-rosto .usp-nota,
+html[data-perfil-documento="usp-ifsc-en"] .usp-rosto .usp-nota {
+  margin: 0 0 0 auto; width: 80mm; text-align: left; text-indent: 0;
+}
+html[data-perfil-documento="usp-ifsc"] .usp-rosto .usp-local,
+html[data-perfil-documento="usp-ifsc-en"] .usp-rosto .usp-local {
+  margin-top: 87.9mm; font-size: 14.3462pt;
+}
+html[data-perfil-documento="usp-ifsc"] .usp-rosto .usp-ano,
+html[data-perfil-documento="usp-ifsc-en"] .usp-rosto .usp-ano {
+  margin-top: 2.75mm; font-size: 14.3462pt;
+}
+
+/* --- ficha catalográfica (no VERSO da folha de rosto) ---------------------
+ * No modelo ela é um PDF que a Biblioteca fornece; aqui é desenhada na mesma
+ * caixa (o cartão de 12,5 × 7,5 cm do padrão da ficha). */
+html[data-perfil-documento="usp-ifsc"] .usp-ficha,
+html[data-perfil-documento="usp-ifsc-en"] .usp-ficha {
+  border: var(--fio) solid #000; padding: 4mm; width: 125mm; margin: 100mm auto 0;
+  font-size: 10.9091pt; line-height: 13.8pt;
+}
+html[data-perfil-documento="usp-ifsc"] .usp-ficha-linha,
+html[data-perfil-documento="usp-ifsc-en"] .usp-ficha-linha { margin: 0 0 2mm; text-align: left; text-indent: 0; }
+
+/* --- folhas que correm no fluxo (título centralizado + texto) ------------- */
+html[data-perfil-documento="usp-ifsc"] .usp-titulo-pagina,
+html[data-perfil-documento="usp-ifsc-en"] .usp-titulo-pagina {
+  margin: 0 0 9mm; text-align: center;
+  font-family: var(--usp-font-titulo); font-size: var(--usp-titulo); font-weight: 700;
+  line-height: var(--usp-titulo-ent); text-transform: uppercase;
+}
+html[data-perfil-documento="usp-ifsc"] .usp-texto,
+html[data-perfil-documento="usp-ifsc-en"] .usp-texto { text-indent: 0; margin: 0; text-align: justify; }
+/* A folha de resumo abre com a REFERÊNCIA do trabalho (medido: logo abaixo do
+ * título, antes do texto do resumo). */
+html[data-perfil-documento="usp-ifsc"] .usp-referencia,
+html[data-perfil-documento="usp-ifsc-en"] .usp-referencia {
+  text-indent: 0; margin: 0 0 6mm; text-align: left; line-height: var(--usp-simples);
+}
+html[data-perfil-documento="usp-ifsc"] .usp-palavras-chave,
+html[data-perfil-documento="usp-ifsc-en"] .usp-palavras-chave {
+  margin: 6mm 0 0; text-indent: 0; text-align: left;
+}
+/* Dedicatória e epígrafe: do meio da mancha para baixo, à direita (NBR
+ * 14724:2024 §5.2.4 — a mesma convenção dos outros perfis). */
+html[data-perfil-documento="usp-ifsc"] .usp-dedicatoria,
+html[data-perfil-documento="usp-ifsc-en"] .usp-dedicatoria,
+html[data-perfil-documento="usp-ifsc"] .usp-epigrafe,
+html[data-perfil-documento="usp-ifsc-en"] .usp-epigrafe {
+  margin: 120mm 0 0 auto; width: 80mm; text-align: right; text-indent: 0;
+}
+html[data-perfil-documento="usp-ifsc"] .usp-epigrafe-autor,
+html[data-perfil-documento="usp-ifsc-en"] .usp-epigrafe-autor {
+  margin: 4mm 0 0 auto; width: 80mm; text-align: right; text-indent: 0;
+}
+/* --- folha de aprovação (no modelo é um PDF assinado pela banca) ---------- */
+html[data-perfil-documento="usp-ifsc"] .usp-aprovacao,
+html[data-perfil-documento="usp-ifsc-en"] .usp-aprovacao {
+  text-align: center; padding-top: 82mm;
+}
+html[data-perfil-documento="usp-ifsc"] .usp-aprovacao p,
+html[data-perfil-documento="usp-ifsc-en"] .usp-aprovacao p { margin: 0; }
+html[data-perfil-documento="usp-ifsc"] .usp-aprovacao .usp-titulo,
+html[data-perfil-documento="usp-ifsc-en"] .usp-aprovacao .usp-titulo {
+  margin-top: 6mm; font-family: var(--usp-font-titulo); font-size: 17.2154pt; font-weight: 700;
+}
+html[data-perfil-documento="usp-ifsc"] .usp-aprovacao .usp-natureza,
+html[data-perfil-documento="usp-ifsc-en"] .usp-aprovacao .usp-natureza {
+  margin: 8mm auto 0; width: 110mm; text-align: justify; text-indent: 0;
+}
+html[data-perfil-documento="usp-ifsc"] .usp-aprovacao .usp-data,
+html[data-perfil-documento="usp-ifsc-en"] .usp-aprovacao .usp-data { margin-top: 10mm; }
+html[data-perfil-documento="usp-ifsc"] .usp-banca-titulo,
+html[data-perfil-documento="usp-ifsc-en"] .usp-banca-titulo { margin-top: 14mm; font-weight: 700; }
+html[data-perfil-documento="usp-ifsc"] .usp-banca,
+html[data-perfil-documento="usp-ifsc-en"] .usp-banca { margin-top: 4mm; }
+
+/* --- listas e sumário: entrada com pontilhado e página à direita ----------
+ * MEDIDO na LISTA DE FIGURAS do modelo (p.19): o texto começa na mancha
+ * (x=29,97) e o número termina em x≈186, com pontilhado no meio. */
+html[data-perfil-documento="usp-ifsc"] .usp-lista,
+html[data-perfil-documento="usp-ifsc-en"] .usp-lista,
+html[data-perfil-documento="usp-ifsc"] .usp-sumario,
+html[data-perfil-documento="usp-ifsc-en"] .usp-sumario { list-style: none; margin: 0; padding: 0; }
+html[data-perfil-documento="usp-ifsc"] .usp-lista li,
+html[data-perfil-documento="usp-ifsc-en"] .usp-lista li,
+html[data-perfil-documento="usp-ifsc"] .usp-sumario li,
+html[data-perfil-documento="usp-ifsc-en"] .usp-sumario li {
+  display: flex; align-items: baseline; gap: .25em; margin: 0;
+}
+html[data-perfil-documento="usp-ifsc"] .usp-lista .pontilhado,
+html[data-perfil-documento="usp-ifsc-en"] .usp-lista .pontilhado,
+html[data-perfil-documento="usp-ifsc"] .usp-sumario .pontilhado,
+html[data-perfil-documento="usp-ifsc-en"] .usp-sumario .pontilhado {
+  flex: 1 1 auto; border-bottom: 1px dotted #000; margin: 0 .3em;
+}
+html[data-perfil-documento="usp-ifsc"] .usp-sumario .num,
+html[data-perfil-documento="usp-ifsc-en"] .usp-sumario .num { flex: 0 0 auto; }
+html[data-perfil-documento="usp-ifsc"] .usp-sumario .texto,
+html[data-perfil-documento="usp-ifsc-en"] .usp-sumario .texto { flex: 0 1 auto; }
+html[data-perfil-documento="usp-ifsc"] .usp-sumario b,
+html[data-perfil-documento="usp-ifsc-en"] .usp-sumario b,
+html[data-perfil-documento="usp-ifsc"] .usp-lista b,
+html[data-perfil-documento="usp-ifsc-en"] .usp-lista b { flex: 0 0 auto; font-weight: 400; }
+/* O recuo por nível do sumário, como no modelo (indicativo à esquerda). */
+html[data-perfil-documento="usp-ifsc"] .usp-sumario .nivel-2,
+html[data-perfil-documento="usp-ifsc-en"] .usp-sumario .nivel-2 { padding-left: 5mm; }
+html[data-perfil-documento="usp-ifsc"] .usp-sumario .nivel-3,
+html[data-perfil-documento="usp-ifsc-en"] .usp-sumario .nivel-3 { padding-left: 10mm; }
+html[data-perfil-documento="usp-ifsc"] .usp-sumario .nivel-4,
+html[data-perfil-documento="usp-ifsc-en"] .usp-sumario .nivel-4 { padding-left: 15mm; }
+html[data-perfil-documento="usp-ifsc"] .usp-sumario .nivel-5,
+html[data-perfil-documento="usp-ifsc-en"] .usp-sumario .nivel-5 { padding-left: 20mm; }

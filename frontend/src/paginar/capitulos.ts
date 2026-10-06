@@ -21,7 +21,8 @@ import { fatiaDePalavras } from './fatias.ts';
 function blocoTemConteudo(b: any): boolean {
   if (!b || !b.dados) return false;
   if (b.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA || b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP
-    || b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIFESP) return false;
+    || b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIFESP
+    || b.tipo === TIPO_BLOCO.PRETEXTUAIS_USP_IFSC) return false;
   return Object.entries(b.dados).some(([k, v]) => {
     if (k === '_posTextual') return false;
     if (v == null || v === '' || (Array.isArray(v) && !v.length)) return false;
@@ -67,7 +68,8 @@ export function frenteVersoAtivo(doc: any): boolean {
   const bloco = (doc?.blocks || []).find((b: any) =>
     b.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA
     || b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP
-    || b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIFESP);
+    || b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIFESP
+    || b.tipo === TIPO_BLOCO.PRETEXTUAIS_USP_IFSC);
   return bloco?.dados?.frenteVerso === true;
 }
 
@@ -116,7 +118,8 @@ export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas
   const temBlocoPretextual = (doc.blocks || []).some((b: any) =>
     b.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA
     || b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP
-    || b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIFESP);
+    || b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIFESP
+    || b.tipo === TIPO_BLOCO.PRETEXTUAIS_USP_IFSC);
   const posTextuaisAtivas = documentoTemConteudo(doc) && (!academico || temBlocoPretextual);
   // Página divisória (norma UNIFESP 2.4.3, exemplo 2): uma folha antes de cada
   // seção primária, com o título na parte inferior alinhado à direita. É opção

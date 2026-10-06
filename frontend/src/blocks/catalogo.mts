@@ -50,6 +50,7 @@ export const TIPOS_CATALOGO: readonly MetadadosTipoBloco[] = [
   { tipo: 'pretextuais-ita', chaveCurta: 'I', nome: 'Páginas pré-textuais · ITA', descricao: 'Gera as páginas pré-textuais do ITA: TG na graduação e folha de rosto, resumos, listas e sumário na pós-graduação.', aliases: ['ita-front-matter'], perfis: ['tg-ita', 'tese-ita'] },
   { tipo: 'pretextuais-unip', nome: 'Páginas pré-textuais · TCC UNIP', descricao: 'Gera as páginas pré-textuais do perfil TCC UNIP.', aliases: ['unip-front-matter'], perfis: ['tcc-unip'] },
   { tipo: 'pretextuais-unifesp', chaveCurta: 'U', nome: 'Páginas pré-textuais · UNIFESP', descricao: 'Gera as páginas pré-textuais da tese ou dissertação da UNIFESP.', aliases: ['unifesp-front-matter'], perfis: ['tese-unifesp'] },
+  { tipo: 'pretextuais-usp-ifsc', nome: 'Páginas pré-textuais · USP IFSC', descricao: 'Gera as páginas pré-textuais da tese ou dissertação do IFSC (USP, Pacote USPSC): capa, folha de rosto, ficha, errata, aprovação, resumo/abstract, listas e sumário.', aliases: ['usp-front-matter', 'usp-ifsc-front-matter'], perfis: ['usp-ifsc', 'usp-ifsc-en'] },
 ];
 
 for (const tipo of TIPOS_CATALOGO) {
@@ -168,6 +169,37 @@ const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = 
   'pretextuais-unip': {
     campos: [],
     defaults: { autores: [''], titulo: '', subtitulo: '', curso: '', grauGraduacao: '', tituloGraduacao: '', cidade: '', ano, fichaAreaConcentracao: '', fichaAssuntos: '', natureza: '', orientador: '', orientadorGenero: 'masculino', orientadorTitulacao: '', coorientador: '', coorientadorGenero: 'masculino', coorientadorTitulacao: '', temCoorientador: false, dataAprovacao: '', banca0: '', banca1: '', banca2: '', temDedicatoria: false, dedicatoria: '', temAgradecimentos: false, agradecimentos: '', temEpigrafe: false, epigrafe: '', autorEpigrafe: '', temErrata: false, errata: '', frenteVerso: true, resumo: '', palavrasChave: '', abstract: '', keywords: '', temListaFiguras: false, temListaTabelas: false, temAbreviaturas: false, abreviaturas: '', temSiglas: false, siglas: '', temSimbolos: false, simbolos: '', temApendice: false, tituloApendice: '', conteudoApendice: '', temAnexo: false, tituloAnexo: '', conteudoAnexo: '' },
+  },
+  // A USP tem DOIS templates (português e inglês) para o MESMO bloco: o layout
+  // é um só, e a língua decide a ORDEM do resumo (em inglês o abstract precede o
+  // resumo), os rótulos da folha de rosto ("Advisor:", "Concentration area:") e
+  // o texto padrão da natureza do trabalho. Por isso os campos de texto que
+  // dependem da língua nascem VAZIOS: quem os preenche é o gerador, com o padrão
+  // do idioma do perfil, e o autor edita por cima (ver `pretextuais-usp-ifsc.mts`).
+  'pretextuais-usp-ifsc': {
+    campos: [],
+    defaults: {
+      autores: [''], autorFicha: '', autorAbreviado: '',
+      titulo: '', tituloIngles: '',
+      universidade: 'Universidade de São Paulo', unidade: 'Instituto de Física de São Carlos',
+      local: 'São Carlos', ano,
+      notaFolhaRosto: '',
+      tipoTrabalho: '', tipoTrabalhoIngles: '', tituloObtido: '',
+      area: '', opcao: '', preambulo: '', notaFicha: '',
+      orientador: '', orientadorGenero: 'feminino', orientadorFicha: '', orientadorCorpoFicha: '',
+      temCoorientador: false, coorientador: '', coorientadorGenero: 'masculino', coorientadorFicha: '',
+      fichaPaginas: '', fichaAssuntos: '', cutter: '',
+      notaAutorizacao: '', notaBiblioteca: '',
+      temErrata: false, errata: '',
+      temDedicatoria: false, dedicatoria: '',
+      temAgradecimentos: false, agradecimentos: '',
+      temEpigrafe: false, epigrafe: '', autorEpigrafe: '',
+      resumo: '', palavrasChave: '', abstract: '', keywords: '',
+      temListaFiguras: null, temListaTabelas: null, temListaQuadros: null,
+      temAbreviaturas: null, abreviaturas: '',
+      temSimbolos: null, simbolos: '',
+      frenteVerso: true,
+    },
   },
 };
 

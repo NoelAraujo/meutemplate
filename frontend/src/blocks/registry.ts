@@ -43,6 +43,7 @@ import { figura } from './registry/blocos/figura.ts';
 import { pretextuaisIta } from './registry/blocos/pretextuais-ita.ts';
 import { pretextuaisUnip } from './registry/blocos/pretextuais-unip.ts';
 import { pretextuaisUnifesp } from './registry/blocos/pretextuais-unifesp.ts';
+import { pretextuaisUspIfsc } from './registry/blocos/pretextuais-usp-ifsc.ts';
 import { agruparPorCategoria, type CategoriaAgrupada } from './registry/paleta.ts';
 
 // A API pública é a mesma de antes do split: `blocks`, `paletaPorCategoria`,
@@ -72,6 +73,7 @@ export const blocks = {
   'pretextuais-ita': pretextuaisIta,
   'pretextuais-unip': pretextuaisUnip,
   'pretextuais-unifesp': pretextuaisUnifesp,
+  'pretextuais-usp-ifsc': pretextuaisUspIfsc,
 };
 
 /** A paleta agrupada, na ordem das categorias (categoria sem bloco sai fora). */

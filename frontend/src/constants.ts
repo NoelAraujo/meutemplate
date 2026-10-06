@@ -51,6 +51,7 @@ export const TIPO_BLOCO = {
   PRETEXTUAIS_ITA: 'pretextuais-ita',
   PRETEXTUAIS_UNIP: 'pretextuais-unip',
   PRETEXTUAIS_UNIFESP: 'pretextuais-unifesp',
+  PRETEXTUAIS_USP_IFSC: 'pretextuais-usp-ifsc',
 } as const;
 export type TipoBloco = (typeof TIPO_BLOCO)[keyof typeof TIPO_BLOCO];
 
