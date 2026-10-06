@@ -32,6 +32,19 @@ Este repositório inclui bibliotecas copiadas manualmente para dentro da árvore
 > automáticas de verificação NÃO cobrem código vendorizado. Enquanto a auditoria
 > não for concluída, este NOTICE não pode ser considerado completo.
 
-A classe LaTeX de referência `referencia/artbook.cls` é uma cópia de leitura de
-material de terceiros, mantida apenas para conferência das linhas citadas. Ver
-`referencia/README.md`.
+A classe LaTeX `referencia/artbook.cls` é do PRÓPRIO EDITOR (escrita para ele) e é
+o que o pacote exportado embute no perfil Artbook. Ver `referencia/README.md`.
+
+As classes INSTITUCIONAIS que o pacote leva por perfil estão vendorizadas em
+`referencia/classes/`, com licença, procedência e o `sha256` de cada arquivo nos
+`LEIA-ME.md` das pastas (conferidos por
+`testes/conferir-classes-vendorizadas.py`):
+
+    referencia/classes/ita/    ita.cls     GPL-2.0-ou-later  (texto em LICENSE)
+    referencia/classes/usp/    USPSC.cls   LPPL 1.3+         (texto em LPPL-1.3.txt)
+    referencia/classes/unip/   —           sem arquivo de terceiro (ver LEIA-ME)
+    referencia/classes/unifesp/ —          sem arquivo de terceiro (ver LEIA-ME)
+
+Os adaptadores (`referencia/adaptadores/*.sty`) e as folhas pré-textuais em TeX
+(`frontend/src/perfis/pretextuais-*-tex.mts`) são NOSSOS, sob a AGPL-3.0 deste
+repositório.

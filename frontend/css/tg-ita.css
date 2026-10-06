@@ -26,7 +26,19 @@ html[data-perfil-documento="tg-ita"] .figura-composta-ita [data-placeholder]:emp
   html[data-perfil-documento="tg-ita"] .figura-composta-ita [data-placeholder]:empty::before { content: ''; }
 }
 html[data-perfil-documento="tg-ita"] {
-  --m-lat: 25mm; /* margem observada nas páginas de conteúdo do modelo */
+  /* O corpo do modelo oficial (4.Modelo_TG.pdf, 49 páginas) começa a 30,01 mm e
+     termina a 19,92 mm da borda direita — medido com o PyMuPDF nas páginas 3, 6 e
+     9 (páginas de texto corrido, não capa nem lista). O 25 mm que estava aqui
+     vinha do `academico.css` e deixava a mancha 5 mm mais larga e o texto 5 mm à
+     esquerda do modelo.
+
+     O erro só apareceu quando a Fase 4 da exportação LaTeX mediu o pacote
+     compilado contra o modelo: a `ita.cls` (opção `tg`) já saía a 30 mm, e a
+     divergência acusou o CSS, não a classe. Agora
+     `testes/mockup-tcc/provar-perfis-editor.py tg-ita` confere estes dois números
+     no editor e falha se eles voltarem a sair do lugar. */
+  --m-lat: 30mm;
+  --mancha-w: 160mm;
 }
 html[data-perfil-documento="tg-ita"] .capitulo,
 html[data-perfil-documento="tg-ita"] .secao,

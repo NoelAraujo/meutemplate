@@ -146,13 +146,13 @@ async function garantirFigurasParaExportar() {
 /**
  * O perfil na tela pode exportar LaTeX? Se não, explica e barra.
  *
- * O item do menu já fica `disabled` (em `ui/menus-barra.mts`), mas este guarda
- * é a segunda tranca: o pedido não sai daqui para um perfil institucional, cujo
- * pacote embutiria a classe de terceiros que serve de referência ao modelo.
+ * O item do menu já fica `disabled` quando o perfil não tem pacote (em
+ * `ui/menus-barra.mts`), mas este guarda é a segunda tranca: o pedido não sai
+ * daqui para um perfil sem entrada no contrato de exportação.
  */
 function latexLiberado(): boolean {
   if (exportacaoLatexDisponivel(document.documentElement.dataset.perfilDocumento)) return true;
-  avisoRapido('A exportação LaTeX é dos templates autorais: o pacote embute a classe artbook.cls.', 6000);
+  avisoRapido('Este template não tem pacote LaTeX: use Imprimir / PDF.', 6000);
   return false;
 }
 

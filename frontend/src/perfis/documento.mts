@@ -1,5 +1,7 @@
 // Catálogo puro de apresentações documentais. Para incluir outra faculdade,
 // registre um perfil e seus CSS; o seletor e a persistência leem este catálogo.
+import { pacoteDoPerfil } from './exportacao-latex.mts';
+
 export const PERFIL_PADRAO = 'artbook';
 export const VERSAO_PERFIL = 1;
 
@@ -314,17 +316,26 @@ export const catalogoPadrao = criarCatalogoPerfis(perfisBase);
 /**
  * O perfil aceita exportar LaTeX — pacote `.zip` e `.tex`.
  *
- * DECISÃO DE PRODUTO: só o grupo Autoral. O pacote que o servidor monta embute
- * a `artbook.cls`, escrita para o editor; os modelos institucionais são
- * releituras visuais de classes de terceiros (ABNTEX2, abntex2-ufsc…), com
- * licença própria, e o editor não as redistribui. Enquanto não houver uma
- * classe e um README por perfil, a porta fica fechada fora do Autoral.
+ * DECISÃO (2026-10-06): vale para TODO perfil que tenha pacote no contrato
+ * `exportacao-latex.json` — hoje os sete. A pergunta mudou de dono:
+ *
+ *   - enquanto as classes não estavam versionadas, o portão era o grupo Autoral,
+ *     porque o pacote embutia a `artbook.cls` fixa em qualquer perfil (não
+ *     reproduzia o template escolhido) e as classes de terceiros não estavam no
+ *     repositório;
+ *   - agora as classes estão vendorizadas (com licença, procedência e hash no
+ *     `LEIA-ME`), cada perfil tem adaptador e folhas pré-textuais em TeX, e o
+ *     pacote de cada um COMPILA e foi medido contra o modelo oficial. Então a
+ *     pergunta certa virou "este perfil tem pacote?", que é a mesma que o
+ *     backend faz para montar o `.zip`.
+ *
+ * Perfil fora do catálogo (ou sem entrada no manifesto) continua sem exportar —
+ * é o que a segunda tranca, nos handlers, protege.
  *
  * O `.bib` NÃO passa por aqui: é o dado do aluno, e sai em qualquer perfil.
  */
 export function exportacaoLatexDisponivel(idPerfil: unknown): boolean {
-  const id = String(idPerfil ?? '');
-  return catalogoPadrao.some((perfil) => perfil.id === id && perfil.grupo === GRUPO_AUTORAL);
+  return pacoteDoPerfil(idPerfil) !== null;
 }
 
 export function idDoEstilo(valor: unknown): string {

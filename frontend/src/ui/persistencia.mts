@@ -1157,11 +1157,11 @@ async function conferirDisco(): Promise<void> {
  */
 async function exportarLatex(): Promise<void> {
   if (!servidorOk) { await avisar('Não dá para exportar agora', motivoOffline); return; }
-  // O item do menu já fica `disabled` fora do Autoral; este é o segundo cadeado,
-  // porque o pacote embute a `artbook.cls` (ver `exportacaoLatexDisponivel`).
+  // O item do menu já fica `disabled` quando o perfil não tem pacote; este é o
+  // segundo cadeado (ver `exportacaoLatexDisponivel`).
   if (!exportacaoLatexDisponivel(document.documentElement.dataset.perfilDocumento)) {
-    await avisar('A exportação LaTeX é dos templates autorais',
-      'O pacote embute a classe artbook.cls. Nos modelos institucionais use Imprimir / PDF.');
+    await avisar('Este template não tem pacote LaTeX',
+      'O contrato de exportação não tem entrada para ele: use Imprimir / PDF.');
     return;
   }
   const doc = app!.getDoc();

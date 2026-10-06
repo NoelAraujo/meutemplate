@@ -130,12 +130,12 @@ function sincronizarAcoes(): void {
   (document.getElementById('abrir-projetos') as HTMLButtonElement).disabled = projeto.disabled;
 }
 
-// A exportação LaTeX (pacote .zip e .tex) só existe no grupo Autoral: o pacote
-// embute a `artbook.cls`, e os modelos institucionais são releituras de classes
-// de terceiros (ver `exportacaoLatexDisponivel` em `perfis/documento.mts`).
-// O item fica DESABILITADO, não escondido: a pessoa vê que a porta existe e o
-// `title` diz por quê. O `.bib` continua saindo em qualquer perfil.
-const DICA_LATEX_INDISPONIVEL = 'Só nos templates autorais: o pacote embute a classe artbook.cls.';
+// O item fica desabilitado quando o PERFIL não tem pacote no contrato
+// (`exportacaoLatexDisponivel`, em `perfis/documento.mts`): hoje os sete têm, e
+// o desabilitado é a defesa para um perfil novo que entre no catálogo antes de
+// ganhar pacote. Fica DESABILITADO, não escondido — a pessoa vê que a porta
+// existe e o `title` diz por quê. O `.bib` sai em qualquer perfil.
+const DICA_LATEX_INDISPONIVEL = 'Este template não tem pacote LaTeX no contrato de exportação.';
 const itensLatex = ['exportar-latex', 'tex']
   .map((id) => document.getElementById(id) as HTMLButtonElement | null)
   .filter((item): item is HTMLButtonElement => !!item);

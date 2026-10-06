@@ -874,13 +874,39 @@ INFORMATIVA, não reprovação: o extremo da tinta pega o elemento mais recuado 
 página (tabela larga, citação de 4 cm, anexo), que não é a margem — para virar
 portão, a margem teria de sair por MODA entre muitas páginas.
 
-**QUESTÃO ABERTA (decidir antes de abrir o portão):** o CSS do TG mede **25 mm**
-nas páginas de conteúdo do modelo (`css/academico.css` l.8 e `css/tg-ita.css`
-l.29, "margem observada nas páginas de conteúdo do modelo"), mas a `ita.cls` na
-opção `tg` compila com **30 mm** — 5 mm de divergência entre o HTML e o LaTeX do
-TG. Ou o modelo do TG usa 25 mm (e o perfil do LaTeX precisa segui-lo), ou o CSS
-mediu outra página. Não é decisão minha, e enquanto ela não for tomada a **Fase
-5** (abrir o portão) fica parada — o resto está provado.
+**QUESTÃO RESOLVIDA (o CSS é que estava errado):** a divergência de 5 mm do TG
+foi medida no modelo oficial `Trabalhos_de_graduacao/4.Modelo_TG.pdf` (49 páginas,
+**sem nenhuma imagem**: não é digitalizado, então a camada de texto não mente).
+Páginas de texto corrido (3, 6 e 9): a **tinta** começa a **30,10 mm** da
+esquerda e termina a **20,19 mm** da direita; a camada de texto diz 30,01/19,98 —
+papel A4, mancha de **160 mm**. Ou seja: a `ita.cls` (opção `tg`) já estava certa, e
+o erro era o `--m-lat: 25mm` do `tg-ita.css` (herdado do `academico.css`), que
+deixava a mancha 5 mm mais larga e o texto 5 mm à esquerda do modelo.
+
+Conserto: `tg-ita.css` passa a `--m-lat: 30mm` e `--mancha-w: 160mm`, com a
+medição no comentário; a expectativa do `conferir-conformidade.py` (que repetia o
+25 mm) foi corrigida junto, e `provar-perfis-editor.py` ganhou o `tg-ita` — o
+perfil que **nunca** tinha sido conferido contra o modelo, e por isso o número
+errado sobreviveu. O erro só apareceu porque a Fase 4 mediu o pacote compilado
+contra o modelo.
+
+**Fase 5 — portão ABERTO (2026-10-06):** `exportacaoLatexDisponivel` deixou de
+perguntar pelo grupo Autoral e passou a perguntar "este perfil tem pacote no
+contrato?" — a mesma pergunta que o backend faz para montar o `.zip`. Os sete
+perfis exportam; perfil fora do catálogo continua sem exportar (é o que a segunda
+tranca, nos handlers, protege). Os textos que diziam "só nos templates autorais"
+nos três pontos de uso foram reescritos, e o teste do portão
+(`perfis/documento.test.mjs`) passou a exigir que **todo** perfil do catálogo
+exporte.
+
+**Prova de ponta a ponta:** `testes/perfis/latex-por-perfil.py` (navegador +
+backend real): os sete perfis com os três itens habilitados, e o pacote da
+`tese-ita` baixando com `ita.cls`, `meutemplate-ita.sty`,
+`meutemplate-academico.sty`, `README.md` e SEM `artbook.cls` — e o README dizendo
+o motor (`pdflatex`).
+
+**Falta da Fase 5:** o `NOTICE` (feito nesta rodada: as classes vendorizadas, com
+licença e procedência) e a conferência final da árvore.
 
 **A armadilha:** o `<select>`-ponte tinha a lista de perfis fixa no HTML e o card
 da USP não aplicava nada (ver a armadilha registrada em "O que já está feito").

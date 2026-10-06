@@ -46,32 +46,30 @@ test('documento sem perfil e perfil desconhecido recebem validação explícita'
   assert.match(validarSelecaoPerfil(catalogoPadrao, { id: 'tg-ita', versao: 99 }).erro, /versão/);
 });
 
-// A exportação LaTeX embute a artbook.cls (classe do editor). Fora do grupo
-// Autoral o pacote seria a classe de terceiros — então a porta fica fechada.
-test('exportação LaTeX é só do grupo Autoral; todo perfil institucional fica de fora', () => {
+// O portão da exportação LaTeX passou a ser "este perfil tem pacote?" — a mesma
+// pergunta que o backend faz para montar o .zip. Antes era só o grupo Autoral,
+// porque o pacote embutia a artbook.cls fixa e as classes de terceiros não
+// estavam no repositório; com as classes vendorizadas e as folhas pré-textuais em
+// TeX (compilando e medidas contra os modelos oficiais), a exportação vale para
+// os sete.
+test('exportação LaTeX: todo perfil do catálogo tem pacote e exporta', () => {
   assert.equal(exportacaoLatexDisponivel('artbook'), true);
-
-  // Todo perfil de uma coluna é institucional: nenhum exporta a classe do editor.
-  const institucionais = catalogoPadrao.filter((perfil) => perfil.composicao === 'uma-coluna');
-  assert.ok(institucionais.length >= 4, 'o catálogo deveria ter os perfis institucionais');
-  for (const perfil of institucionais) {
-    assert.equal(exportacaoLatexDisponivel(perfil.id), false, `${perfil.id} não deveria exportar LaTeX`);
+  for (const perfil of catalogoPadrao) {
+    assert.equal(exportacaoLatexDisponivel(perfil.id), true,
+      `${perfil.id} deveria exportar (tem pacote no manifesto)`);
   }
-
-  // Quem passa é EXATAMENTE o grupo Autoral — a lista sai do catálogo, não de
-  // um literal, então um template autoral novo entra sozinho (e um
-  // institucional novo não entra).
-  assert.deepEqual(
-    catalogoPadrao.filter((perfil) => exportacaoLatexDisponivel(perfil.id)).map((perfil) => perfil.id),
-    catalogoPadrao.filter((perfil) => perfil.grupo === GRUPO_AUTORAL).map((perfil) => perfil.id),
-  );
-  assert.deepEqual(
-    catalogoPadrao.filter((perfil) => perfil.grupo === GRUPO_AUTORAL).map((perfil) => perfil.id),
-    ['artbook'],
-  );
-
-  // Sem perfil na tela (ou com lixo) não há exportação — quem não é Autoral não passa.
-  for (const vazio of [null, undefined, '', 'sumido', 42, {}]) {
-    assert.equal(exportacaoLatexDisponivel(vazio), false, `${String(vazio)} não deveria exportar LaTeX`);
+  // Sem perfil na tela ainda (antes do boot) o pacote é o PADRÃO — o Artbook,
+  // que é o perfil inicial do editor. Não é "exportar sem perfil": é exportar o
+  // perfil que está na tela, que nesse instante é o artbook.
+  for (const vazio of [null, undefined, '']) {
+    assert.equal(exportacaoLatexDisponivel(vazio), true, `sem perfil vale o padrão (artbook)`);
   }
+  // O que NÃO tem pacote não exporta: perfil inventado ou lixo.
+  for (const desconhecido of ['sumido', 42, {}]) {
+    assert.equal(exportacaoLatexDisponivel(desconhecido), false,
+      `${String(desconhecido)} não tem pacote e não deveria exportar`);
+  }
+  // O grupo Autoral continua sendo o que ele é (o teste do catálogo acima cobre
+  // a lista); o portão não olha mais para ele.
+  assert.equal(GRUPO_AUTORAL, 'Autoral');
 });
