@@ -53,27 +53,45 @@ prosa (o plano precisa poder escrever "Stripe" para descrever a fronteira).
 
 ### T1 · Volume no Railway — os dados somem a cada deploy
 
-**Por quê:** `railway volume list` devolve `[]`. Não existe volume nenhum, e o
-container grava em `/data` (`MEUTEMPLATE_DATA_DIR`, no `Dockerfile`). Resultado:
-**todo projeto e toda imagem criados no site somem no próximo deploy** — inclusive
-nos que já aconteceram. O `DEPLOY-RAILWAY.md` manda criar o volume desde sempre; e
-isso nunca foi feito.
+**Por quê:** o serviço web **não tem Volume**, e o container grava em `/data`
+(`MEUTEMPLATE_DATA_DIR`, no `Dockerfile`). Resultado: **todo projeto e toda imagem
+criados no site somem no próximo deploy** — inclusive as figuras geradas pelo
+painel de nuvem. O `DEPLOY-RAILWAY.md` manda criar o volume desde sempre; nunca
+foi feito.
 
 **Onde:** Railway, serviço `meutemplate` (o web). O sinalizador não guarda dados.
 
+**Não confunda com o volume do enterprise (conferido em 2026-10-06).** O projeto
+tem **um** volume — `meutemplate-enterprise-volume`, do serviço
+`meutemplate-enterprise`, montado em `/data` para o banco de contas. Ou seja:
+`railway volume list` **devolvendo um volume não significa que o web está
+resolvido**; confira a qual serviço ele pertence:
+
+```sh
+railway api 'query($id: String!) { project(id: $id) { volumes { edges { node { name volumeInstances { edges { node { mountPath serviceId } } } } } } } }' \
+  --variables '{"id":"0dc3d365-dee0-4652-a2bd-28677e935aa4"}'
+```
+
 **Como:**
 ```sh
-railway link -p meutemplate -e production -s meutemplate   # ⚠️ o link hoje aponta ao sinalizador
-railway volume add --mount-path /data
+cd ~/Documents/meutemplate.com.br/meutemplate
+railway link -p meutemplate -e production -s meutemplate   # ⚠️ o link aponta ao sinalizador
+railway volume add --mount-path /data                      # NÃO aceita --service: age no serviço LINKADO
 railway volume list
 ```
 
-**Aceite:** `railway volume list` mostra um volume em `/data`; criar um projeto
-no site, fazer um redeploy, e o projeto **continuar lá**.
+**Aceite:** o volume aparece ligado ao serviço `meutemplate` (não ao sinalizador
+nem ao enterprise); criar um projeto no site, gerar uma figura no painel de nuvem,
+fazer um redeploy, e **os dois continuarem lá**.
 
-**Armadilha:** o volume é por serviço. Se rodar sem relinkar, ele vai para o
-sinalizador — que não usa `/data` para nada, e o web continua efêmero *parecendo*
-resolvido.
+**Armadilhas:**
+1. O volume é por serviço e `railway volume add` **não aceita `--service`** (CLI
+   5.63.1): sem relinkar, ele vai para o sinalizador — que não usa `/data` para
+   nada — e o web continua efêmero *parecendo* resolvido.
+2. **Anexar o volume não ressuscita os dados de agora.** Ele nasce vazio e o
+   primeiro deploy depois de anexar troca o container: o que estiver em `/data`
+   naquele instante se perde. O conserto vale do deploy em diante — avise quem
+   estiver com trabalho no site.
 
 ---
 
