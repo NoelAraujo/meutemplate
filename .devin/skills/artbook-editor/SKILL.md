@@ -61,6 +61,57 @@ fidelidade visual.
 Ao editar o texto de uma legenda, preserve a identificação e o hífen gerados
 pelo editor; eles não devem ser digitados dentro do campo `legenda`.
 
+## Apêndice e anexo com blocos dentro — `_posTextual`
+
+O apêndice e o anexo **não** são um tipo de bloco: são um destino. Qualquer bloco
+comum (parágrafo, tabela, figura…) recebe `d._posTextual` apontando para o bloco
+pré-textual do template, e o paginador o move para a folha do apêndice:
+
+```json
+{"i":"bt4bela01","T":"t","d":{"legenda":"…","_posTextual":{
+  "id":"bnjxa2kd4","campo":"conteudoApendice","grupo":"__apendice-unip",
+  "letra":"A","tipoElemento":"apendice"}}}
+```
+
+- `id` — o `i` do bloco pré-textual que ancora (cada template tem o seu).
+- `grupo` — o grupo daquele apêndice. O primeiro de cada tipo usa o grupo
+  canônico do perfil; os extras usam o `i` do capítulo que os abre.
+- `letra` — a identificação. **Letra** maiúscula na UNIP e na USP (`"A"`, `"B"`…,
+  ABNT NBR 14724); **número** consecutivo na UNIFESP (`"1"`, `"2"`…, norma
+  4.3.1/4.3.2).
+- `tipoElemento` — `"apendice"` ou `"anexo"`, sempre casado com o `campo`
+  (`conteudoApendice` / `conteudoAnexo`).
+- `marcador: true` — só no capítulo que ABRE um apêndice/anexo EXTRA (UNIP e
+  USP). Nunca copie esse campo para um bloco de conteúdo.
+
+Quem tem o mecanismo, e com que grupo:
+
+| perfil | bloco pré-textual (`id`) | grupo do 1.º apêndice | grupo do 1.º anexo | identificação |
+| --- | --- | --- | --- | --- |
+| `tcc-unip` | `pretextuais-unip` | `__apendice-unip` | `__anexo-unip` | letra |
+| `tese-unifesp` | `U` | `__apendice-unifesp` | `__anexo-unifesp` | número |
+| `usp-ifsc`, `usp-ifsc-en` | `pretextuais-usp-ifsc` | `__apendice-usp` | `__anexo-usp` | letra |
+
+O TG/Tese ITA **não** usa `_posTextual`: lá o apêndice é texto corrido no campo
+`apendices` do bloco pré-textual. O Artbook não tem apêndice nenhum.
+
+**Regra para template novo:** se o modelo oficial da instituição traz apêndice ou
+anexo, o template só está completo com o mecanismo inteiro — e não basta
+escrever as regras da skill:
+
+1. campos `temApendice`/`tituloApendice`/`conteudoApendice` e o par de anexo no
+   bloco pré-textual (`frontend/src/blocks/catalogo.mts`);
+2. entrada em `frontend/src/perfis/pos-textuais.mts` — a **fonte única** do
+   esquema, lida pela skill, pelo `artbook.py` da pasta e pelo paginador;
+3. `gerarPaginasPosTextuais<Perfil>` no módulo do perfil;
+4. o ramo do perfil em `frontend/src/paginar/capitulos.ts`;
+5. as regras de CSS das folhas.
+
+Enquanto isso não existir, a seção de apêndices da skill do template **tem de
+dizer que o template não os gera** — e nunca deixar o agente inventar
+`_posTextual`. O teste `frontend/src/ia/instrucoes-apendices.test.mjs` cobra a
+coerência entre o catálogo, a fonte única, as regras e a CLI.
+
 Os exemplos de bloco abaixo mostram os campos depois de expandidos para facilitar a leitura. No arquivo, cada objeto vai em uma linha própria e usa `i`, `T`, `d` e, se houver, `C`.
 
 Campos ausentes em projetos antigos podem ser preenchidos na migração. Para novos blocos, inclua os campos de `dados` indicados nos exemplos. Os padrões atuais podem ser conferidos em `src/blocks/registry/blocos/<tipo>.js`.

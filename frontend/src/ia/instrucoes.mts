@@ -1,6 +1,36 @@
+/**
+ * REGRAS DESTE MÓDULO — leia antes de acrescentar um template ao catálogo.
+ *
+ * Este arquivo é onde as regras por template são ESCRITAS, e é dele que saem as
+ * skills gravadas na pasta de cada projeto (`ia/pasta-instrucoes.mts`). Duas
+ * obrigações valem para qualquer perfil novo:
+ *
+ * 1. O bloco pré-textual nomeado aqui tem de EXISTIR no perfil (o mapa
+ *    `BLOCO_PRETEXTUAL` e o teste "todo template acadêmico tem bloco
+ *    pré-textual" cobram isso). Não há padrão silencioso: um perfil fora do
+ *    mapa não recebe a seção — antes ele herdava o bloco do ITA e a skill
+ *    mandava editar uma linha que o projeto não tinha.
+ *
+ * 2. Se o MODELO OFICIAL da instituição traz apêndice ou anexo, o template só
+ *    está completo com o mecanismo INTEIRO — não basta escrever a seção aqui:
+ *      a. campos `temApendice`/`tituloApendice`/`conteudoApendice` (e o par de
+ *         anexo) no bloco pré-textual, em `blocks/catalogo.mts`;
+ *      b. uma entrada em `perfis/pos-textuais.mts` — a FONTE ÚNICA do esquema,
+ *         que este arquivo, o `artbook.py` da pasta e o paginador leem;
+ *      c. `gerarPaginasPosTextuais<Perfil>` no módulo do perfil, com o esquema
+ *         de identificação da instituição (LETRA na UNIP e na USP, NÚMERO na
+ *         UNIFESP);
+ *      d. o ramo do perfil em `paginar/capitulos.ts` (a lista `posTextual`);
+ *      e. as regras de CSS das folhas.
+ *    Enquanto isso não existir, a seção de apêndices desta função tem de dizer
+ *    ao agente, com todas as letras, que o template não os gera — e não
+ *    deixá-lo inventar `_posTextual`. O teste `ia/instrucoes-apendices.test.mjs`
+ *    cobra a coerência entre o catálogo, esta função e a CLI.
+ */
+import { esquemaPosTextual } from '../perfis/pos-textuais.mts';
+
 /** Instruções-base versionadas para orientar a edição de um trecho com IA. */
 export const VERSAO_INSTRUCOES = 'instrucoes v3';
-
 /** A sintaxe dos campos de texto: vale para a resposta colada e para o arquivo. */
 export const SINTAXE_INLINE = `SINTAXE INLINE
 Nos campos de texto, preserve a sintaxe inline do editor: **negrito**,
@@ -81,6 +111,46 @@ const BLOCO_PRETEXTUAL: Record<string, { nome: string; chave: string }> = {
 /** O bloco de pré-textuais do template, ou `null` quando ele não tem um. */
 export function blocoPretextualDoTemplate(perfil: string): { nome: string; chave: string } | null {
   return BLOCO_PRETEXTUAL[perfil] ?? null;
+}
+
+/**
+ * As regras de apêndice/anexo do template da USP, montadas a partir da FONTE
+ * ÚNICA do esquema (`perfis/pos-textuais.mts`): o grupo que a skill manda gravar
+ * no `_posTextual` é o MESMO que o `artbook.py` da pasta confere e o MESMO que o
+ * paginador lê. Antes desta função o texto era fixo aqui e a validação era fixa
+ * lá — e as duas divergiram (a skill da UNIFESP ensinava um grupo que o script
+ * recusava).
+ */
+function regrasDeApendiceUsp(): string {
+  const esquema = esquemaPosTextual('usp-ifsc');
+  const bloco = 'pretextuais-usp-ifsc';
+  if (!esquema) {
+    return `APÊNDICES E ANEXOS
+Este template não gera apêndice nem anexo com blocos dentro. Não invente
+_posTextual: escreva o conteúdo no corpo do trabalho e avise a pessoa.`;
+  }
+  return `APÊNDICES E ANEXOS
+A USP IFSC identifica o apêndice e o anexo por ${esquema.identificacao.toUpperCase()} — "APÊNDICE A – Título" —, como a ABNT e o modelo do USPSC. Qualquer bloco (tabela, parágrafo, figura…) pode ir para dentro de um apêndice ou anexo: é um bloco comum com d._posTextual dizendo onde ele aparece. A posição da linha no arquivo não muda o apêndice em que ele aparece; ela só define a ordem dentro dele. Siga estes passos, em ordem, e pare no primeiro que servir:
+
+1. Já há blocos naquele apêndice (linhas com d._posTextual.tipoElemento
+   "apendice", sem marcador)? Copie o d._posTextual de um deles, igual, e insira
+   a linha nova logo depois do último bloco desse apêndice.
+2. Senão, use o Apêndice A do bloco ${bloco}, SEM perguntar nada:
+   - no bloco ${bloco}, deixe "temApendice":true (e preencha "tituloApendice" se
+     estiver vazio e o pedido sugerir um título — só o título, sem "APÊNDICE A –":
+     o template já escreve o rótulo);
+   - no bloco novo, use
+     "_posTextual":{"id":"<i do bloco ${bloco}>","campo":"conteudoApendice","grupo":"${esquema.apendice}","letra":"A","tipoElemento":"apendice"}
+   - acrescente a linha nova no fim do arquivo.
+3. Só pergunte se existirem dois ou mais apêndices e o pedido não disser em qual
+   deles.
+
+Para ANEXO é igual, trocando: temAnexo, tituloAnexo, "campo":"conteudoAnexo",
+"grupo":"${esquema.anexo}" e "tipoElemento":"anexo".
+Ao ligar um apêndice ou anexo, preencha também o título dele (tituloApendice ou
+tituloAnexo): vazio, a página mostra "Título do apêndice".
+Nunca copie "marcador":true para um bloco novo: ele só existe no bloco que abre
+um apêndice extra.`;
 }
 
 export function montarRegrasDoTemplate(perfil: string): string {
@@ -229,12 +299,7 @@ contrário do ITA). orientadorGenero e coorientadorGenero decidem o rótulo
 linha da coorientação.
 Para a ficha catalográfica preencha também orientadorCorpoFicha ("orientadora
 Elisa Gonçalves Rodrigues") e orientadorFicha ("Rodrigues, Elisa Gonçalves,
-orient"), que é o formato que a Biblioteca usa.`, tabelas, `APÊNDICES E ANEXOS
-Este template ainda NÃO tem apêndice nem anexo com blocos dentro. Não invente
-_posTextual e não crie um bloco "pretextuais-unip" nem "pretextuais-unifesp":
-eles pertencem a outro template e seriam ignorados. Se pedirem um apêndice,
-escreva o conteúdo no corpo do trabalho e avise que o modelo da USP ainda não
-gera a folha.`, `CITAÇÕES
+orient"), que é o formato que a Biblioteca usa.`, tabelas, regrasDeApendiceUsp(), `CITAÇÕES
 A USP IFSC usa o sistema NUMÉRICO (a classe carrega "abntex2-num-USPSC"): a
 chamada no texto sai como número e a lista de Referências é numerada na ordem de
 citação, com a entrada no formato ABNT — não é Vancouver. Continue citando com

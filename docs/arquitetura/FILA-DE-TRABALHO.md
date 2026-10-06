@@ -506,10 +506,25 @@ mostra o número na chamada e mantém a ENTRADA ABNT, como o `abntex2-num-USPSC`
 imprime). Os dois numéricos se confundem fácil porque só a entrada difere; o
 `citacao-usp-numerica.test.mjs` trava a diferença.
 
-**O que falta no gerador da USP:** a LISTA DE QUADROS (o editor não tem tipo de
-bloco "quadro", então não há o que listar) e o apêndice/anexo com BLOCOS dentro —
-hoje o perfil não tem `_posTextual`, e a skill diz isso ao agente em vez de
-mandá-lo inventar.
+**O apêndice/anexo com BLOCOS dentro também está feito** — era a última opção que
+faltava para a USP ter o mesmo que a UNIP e a UNIFESP. O mecanismo é o da UNIP
+(letra maiúscula consecutiva, `_posTextual`, capítulo com `marcador` para os
+extras), com `gerarPaginasPosTextuaisUspIfsc`, o ramo no `capitulos.ts` e o CSS
+das folhas.
+
+**O esquema pós-textual ganhou FONTE ÚNICA** (`perfis/pos-textuais.mts`): a skill,
+o `artbook.py` gravado na pasta e o paginador leem a MESMA tabela. Antes cada um
+tinha a sua lista, e elas divergiram — o `artbook.py` só conhecia a UNIP e
+RECUSAVA o `_posTextual` que a skill da UNIFESP mandava usar (skill e script
+entregues juntos, dizendo coisas diferentes). O
+`instrucoes-apendices.test.mjs` cobra a coerência das quatro pontas: catálogo ⇄
+fonte única ⇄ regras da skill ⇄ CLI gerada. A regra para template novo ficou
+escrita em `ia/instrucoes.mts` (onde as regras são escritas) e em
+`.devin/skills/artbook-editor/SKILL.md`.
+
+**O que falta no gerador da USP:** só a LISTA DE QUADROS — e não é pendência de
+implementação, é falta de FONTE: o editor não tem tipo de bloco "quadro", então
+não há o que listar.
 
 **A legenda da figura acompanha a ilustração (item 93) — feito.** O gerador
 envolve imagem e legenda numa `figura-moldura` que leva o MESMO teto de largura

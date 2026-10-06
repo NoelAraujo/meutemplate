@@ -406,3 +406,73 @@ export function gerarPaginasPretextuaisUspIfsc({
 
   return paginas;
 }
+
+/**
+ * Uma folha PÓS-TEXTUAL da USP: **APÊNDICE A** ou **ANEXO A**.
+ *
+ * O modelo do USPSC abre os apêndices com `\begin{apendicesenv}` +
+ * `\partapendices` e abre CADA um com `\chapter`, identificado por LETRA
+ * maiúscula consecutiva seguida de travessão e do título — "APÊNDICE A –
+ * Título", como a ABNT NBR 14724 e o próprio texto do modelo descreve. É o
+ * MESMO mecanismo do TCC UNIP, de propósito: os campos têm os mesmos nomes
+ * (`temApendice`, `tituloApendice`, `conteudoApendice`…) e os elementos EXTRAS
+ * (B, C…) continuam vindo de `_posTextual` com `marcador`, que é o que permite
+ * vários apêndices com blocos dentro. Sem isso a USP era o único template
+ * académico em que uma tabela não podia morar num apêndice.
+ */
+export interface PaginaPosTextualUsp {
+  id: string;
+  grupo: string;
+  letra: string;
+  tipoElemento: 'apendice' | 'anexo';
+  titulo: string;
+  tituloCampo: string;
+  campo: 'conteudoApendice' | 'conteudoAnexo';
+  textoTitulo: string;
+  texto: string;
+  blocoId: string;
+  /** O título vem do bloco pré-textual (o PRIMEIRO elemento), não de um extra. */
+  tituloDireto: boolean;
+}
+
+/** Os dois elementos pós-textuais, com o rótulo e os campos de cada um. */
+const POS_TEXTUAIS_USP = [
+  { chave: 'apendice', tipoElemento: 'apendice', rotulo: 'APÊNDICE', tituloCampo: 'tituloApendice', campo: 'conteudoApendice', ligado: 'temApendice', semTitulo: 'Título do apêndice' },
+  { chave: 'anexo', tipoElemento: 'anexo', rotulo: 'ANEXO', tituloCampo: 'tituloAnexo', campo: 'conteudoAnexo', ligado: 'temAnexo', semTitulo: 'Título do anexo' },
+] as const;
+
+export function gerarPaginasPosTextuaisUspIfsc({
+  id = '', dados = {}, blocos = [], incluirDesativados = false,
+}: { id?: string; dados?: Record<string, unknown>; blocos?: ReadonlyArray<any>; incluirDesativados?: boolean } = {}): PaginaPosTextualUsp[] {
+  const saida: PaginaPosTextualUsp[] = [];
+  // Os EXTRAS: cada capítulo com `_posTextual.marcador` abre um apêndice/anexo
+  // novo, e os blocos que apontam para ele pelo `grupo` entram dentro.
+  const extras = blocos.filter((b) => b?.dados?._posTextual?.marcador);
+  for (const { tipoElemento, rotulo, tituloCampo, campo, ligado, semTitulo } of POS_TEXTUAIS_USP) {
+    if (dados[ligado] === true || incluirDesativados) {
+      const titulo = texto(dados[tituloCampo]);
+      saida.push({
+        id: `__${tipoElemento}-usp`, grupo: `__${tipoElemento}-usp`, letra: 'A', tipoElemento,
+        titulo: `${rotulo} A – ${titulo || semTitulo}`,
+        tituloCampo, campo, textoTitulo: titulo,
+        texto: String(dados[campo] ?? ''), blocoId: id, tituloDireto: true,
+      });
+    }
+    const doTipo = extras
+      .filter((b) => b.dados?._posTextual?.tipoElemento === tipoElemento)
+      .sort((a, b) => String(a.dados?._posTextual?.letra).localeCompare(String(b.dados?._posTextual?.letra)));
+    for (const bloco of doTipo) {
+      if (dados[ligado] !== true && !incluirDesativados) continue;
+      const pos = bloco.dados?._posTextual;
+      const letra = String(pos?.letra || 'B').toLocaleUpperCase('pt-BR');
+      const titulo = texto(bloco.dados?.titulo);
+      saida.push({
+        id: bloco.id, grupo: pos?.grupo || bloco.id, letra, tipoElemento,
+        titulo: `${rotulo} ${letra} – ${titulo || semTitulo}`,
+        tituloCampo: 'titulo', campo, textoTitulo: titulo, texto: '',
+        blocoId: bloco.id, tituloDireto: false,
+      });
+    }
+  }
+  return saida;
+}

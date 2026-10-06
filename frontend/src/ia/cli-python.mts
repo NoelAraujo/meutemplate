@@ -1,9 +1,18 @@
 import { CATALOGO } from '../blocks/catalogo.mts';
 import { FORMATOS_NDJSON_ACEITOS } from '../projeto.mts';
+import { POS_TEXTUAIS_POR_PERFIL } from '../perfis/pos-textuais.mts';
 
 const METADADOS = JSON.stringify(CATALOGO.map(({ tipo, chaveCurta, nome, aliases, perfis }) => ({
   tipo, chave: chaveCurta ?? tipo, nome, aliases, perfis: perfis ?? [],
 }))).replace(/</gu, '\\u003c');
+
+/**
+ * O esquema de apêndice/anexo por perfil, injetado no Python. Vem da fonte
+ * única (`perfis/pos-textuais.mts`) para o `artbook.py` gravado na pasta NÃO
+ * poder divergir das regras que a skill ensina — foi essa divergência que
+ * rejeitava o `_posTextual` da UNIFESP.
+ */
+const POS_TEXTUAIS_JSON = JSON.stringify(POS_TEXTUAIS_POR_PERFIL).replace(/</gu, '\\u003c');
 
 /** Tupla Python dos cabeçalhos aceitos — a MESMA lista que o editor usa. */
 const FORMATOS_PYTHON = `(${FORMATOS_NDJSON_ACEITOS.map((formato) => `'${formato}'`).join(', ')})`;
@@ -30,18 +39,14 @@ TIPOS = json.loads(r'''__CATALOGO_JSON__''')
 MAX_PROJETO = 64 * 1024 * 1024
 MAX_BLOCOS = 3000
 
-# Blocos pré-textuais que ANCORAM os elementos pós-textuais (apêndice/anexo) e o
-# grupo de cada um. O mecanismo é o mesmo na UNIP e na UNIFESP; muda o rótulo
-# (letra maiúscula × número consecutivo), o nome do grupo e a chave curta do
-# bloco. Sem esta tabela o validador só conhecia a UNIP e REJEITAVA o
-# o _posTextual que a skill da UNIFESP manda usar — a skill ensinava uma coisa e
-# o script recusava outra.
-POS_TEXTUAIS = {
-    'tcc-unip': {'tipo': 'pretextuais-unip', 'primeira': 'A', 'marcador': True,
-                 'apendice': '__apendice-unip', 'anexo': '__anexo-unip'},
-    'tese-unifesp': {'tipo': 'U', 'primeira': '1', 'marcador': False,
-                     'apendice': '__apendice-unifesp', 'anexo': '__anexo-unifesp'},
-}
+# Blocos pre-textuais que ANCORAM os elementos pos-textuais (apendice/anexo) e o
+# grupo de cada um. O mecanismo e o mesmo na UNIP, na UNIFESP e na USP; muda o
+# rotulo (letra maiuscula x numero consecutivo), o nome do grupo e a chave do
+# bloco. A tabela vem de perfis/pos-textuais.mts, que e a fonte UNICA deste
+# esquema — a skill do template e o paginador leem a MESMA lista. Sem isso o
+# validador conhecia so a UNIP e recusava o _posTextual que a skill da UNIFESP
+# manda usar: a skill ensinava uma coisa e o script entregue ao lado negava.
+POS_TEXTUAIS = json.loads(r'''__POS_TEXTUAIS_JSON__''')
 
 
 class Falha(Exception):
@@ -794,6 +799,7 @@ if __name__ == '__main__':
 
 export function gerarCliPython(versao: number): string {
   return FONTE_CLI_PYTHON.replace('__CATALOGO_JSON__', METADADOS)
+    .replace('__POS_TEXTUAIS_JSON__', POS_TEXTUAIS_JSON)
     .replace('__VERSAO__', String(versao))
     .replace('__FORMATOS__', FORMATOS_PYTHON);
 }

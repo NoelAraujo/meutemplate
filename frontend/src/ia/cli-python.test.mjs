@@ -129,3 +129,51 @@ test('a CLI aceita o _posTextual da UNIFESP e recusa o grupo da UNIP nele', (t) 
   assert.equal(JSON.parse(recusado.stdout).erro, 'grupo_pos_textual_invalido');
 });
 
+// A USP entrou depois, com o MESMO mecanismo da UNIP (letra) — e os dois
+// templates dela compartilham o bloco pré-textual. A tabela `POS_TEXTUAIS` vem
+// da fonte única (`perfis/pos-textuais.mts`), então a CLI e a skill não podem
+// divergir; este teste prova o lado da CLI.
+test('a CLI aceita o _posTextual da USP nos dois templates', (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'artbook-cli-usp-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const cli = path.join(dir, 'artbook.py');
+  writeFileSync(cli, gerarCliPython(7));
+  writeFileSync(path.join(dir, 'artbook.schema.json'), JSON.stringify(gerarSchema()));
+  const projeto = path.join(dir, 'projeto.ndjson');
+
+  const pretextual = structuredClone(defaultsDoTipo('pretextuais-usp-ifsc'));
+  pretextual.temApendice = true;
+  pretextual.tituloApendice = 'Questionário inicial';
+  const tabela = structuredClone(defaultsDoTipo('tabela'));
+  const tabelaNoApendice = {
+    i: 'btab00001', T: 't',
+    d: {
+      ...tabela,
+      _posTextual: {
+        id: 'bpre00001', campo: 'conteudoApendice', grupo: '__apendice-usp', letra: 'A', tipoElemento: 'apendice',
+      },
+    },
+  };
+
+  for (const perfil of ['usp-ifsc', 'usp-ifsc-en']) {
+    writeFileSync(projeto, [
+      { f: 'artbook/ndjson/1', v: 4, l: false, n: false, p: { id: perfil, versao: 1 }, m: {} },
+      { i: 'bpre00001', T: 'pretextuais-usp-ifsc', d: pretextual },
+      tabelaNoApendice,
+    ].map((linha) => JSON.stringify(linha)).join('\n') + '\n');
+    const resultado = spawnSync('python3', [cli, '--projeto', projeto, 'conferir'], { encoding: 'utf8' });
+    assert.equal(resultado.status, 0, `${perfil}: ${resultado.stdout}${resultado.stderr}`);
+    assert.equal(JSON.parse(resultado.stdout).perfil, perfil);
+  }
+
+  // O grupo da UNIP num projeto da USP continua sendo erro.
+  tabelaNoApendice.d._posTextual.grupo = '__apendice-unip';
+  writeFileSync(projeto, [
+    { f: 'artbook/ndjson/1', v: 4, l: false, n: false, p: { id: 'usp-ifsc', versao: 1 }, m: {} },
+    { i: 'bpre00001', T: 'pretextuais-usp-ifsc', d: pretextual },
+    tabelaNoApendice,
+  ].map((linha) => JSON.stringify(linha)).join('\n') + '\n');
+  const recusado = spawnSync('python3', [cli, '--projeto', projeto, 'conferir'], { encoding: 'utf8' });
+  assert.equal(recusado.status, 2);
+  assert.equal(JSON.parse(recusado.stdout).erro, 'grupo_pos_textual_invalido');
+});

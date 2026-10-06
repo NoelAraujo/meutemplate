@@ -198,6 +198,13 @@ const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = 
       temListaFiguras: null, temListaTabelas: null, temListaQuadros: null,
       temAbreviaturas: null, abreviaturas: '',
       temSimbolos: null, simbolos: '',
+      // APÊNDICE e ANEXO com blocos dentro, pelo MESMO mecanismo da UNIP: o
+      // modelo do USPSC identifica cada um por LETRA maiúscula consecutiva
+      // ("APÊNDICE A – Título", ABNT NBR 14724), e o `_posTextual` é o que
+      // permite uma tabela ou figura morar dentro dele. Os elementos EXTRAS
+      // (B, C…) vêm de um capítulo com `_posTextual.marcador`.
+      temApendice: false, tituloApendice: '', conteudoApendice: '',
+      temAnexo: false, tituloAnexo: '', conteudoAnexo: '',
       frenteVerso: true,
     },
   },

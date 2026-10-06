@@ -136,6 +136,7 @@ function regrasDoPerfil(perfil: string): string {
       'A numeração de figuras e tabelas é contínua no documento (Figura 1, Figura 2...), sem reiniciar por seção.',
       'O editor controla layout, paginação, identificação e numeração; não os digite no conteúdo das legendas.',
       'As referências seguem o sistema NUMÉRICO da ABNT (a classe carrega "abntex2-num-USPSC"), numeradas na ordem de citação; cite obras da lista fornecida.',
+      'USP IFSC: o apêndice e o anexo são identificados por LETRA maiúscula ("APÊNDICE A – Título") e aceitam qualquer bloco dentro, com d._posTextual apontando para o bloco pretextuais-usp-ifsc.',
     ].join('\n');
   }
   if (perfil === 'artbook') {

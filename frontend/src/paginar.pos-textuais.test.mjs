@@ -22,6 +22,10 @@ const PERFIS = [
   ['tcc-unip', 'pretextuais-unip'],
   ['tese-ita', 'pretextuais-ita'],
   ['tese-unifesp', 'pretextuais-unifesp'],
+  // Os DOIS templates da USP compartilham o bloco pré-textual e o mecanismo de
+  // apêndice por LETRA (o mesmo da UNIP).
+  ['usp-ifsc', 'pretextuais-usp-ifsc'],
+  ['usp-ifsc-en', 'pretextuais-usp-ifsc'],
 ];
 
 const bloco = (id, tipo, dados) => ({ id, tipo, dados });
@@ -93,3 +97,69 @@ test('o ÍNDICE do Artbook depende do conteúdo, e não de pré-textual', () => 
   const vazio = paginarDoc('artbook', []);
   assert.deepEqual(posTextuais(vazio), [], 'documento sem bloco nenhum não tem pós-textual');
 });
+
+// --- USP: apêndice e anexo com blocos dentro ------------------------------
+//
+// O modelo do USPSC identifica cada apêndice por LETRA maiúscula consecutiva
+// ("APÊNDICE A – Título") e aceita qualquer conteúdo dentro — é o mesmo
+// mecanismo da UNIP. Antes disto a USP era o único template acadêmico em que
+// uma tabela não podia morar num apêndice.
+const posTextualDe = (grupo, letra, tipoElemento, campo = 'conteudoApendice') => ({
+  id: 'pre', campo, grupo, letra, tipoElemento,
+});
+const tabelaDados = (pos) => ({ ...structuredClone(blocks.tabela.defaults), ...(pos ? { _posTextual: pos } : {}) });
+
+/** A página (não o capítulo) que carrega aquele id de capítulo. */
+const folha = (r, capituloId) => r.paginas.find((p) => (p.capituloId || p.paginaEspecial?.id) === capituloId);
+/** O cabeçalho já é HTML pronto no objeto da página (`p.capitulo`). */
+const cabecalhoDa = (pagina) => String(pagina?.capitulo ?? '');
+const contemBloco = (pagina, id) => (pagina?.texto?.itens || []).some((item) => item.f?.id === id);
+
+for (const perfil of ['usp-ifsc', 'usp-ifsc-en']) {
+  test(`${perfil}: o apêndice A vem do bloco pré-textual e aceita bloco dentro`, () => {
+    const r = paginarDoc(perfil, [
+      pre('pretextuais-usp-ifsc', { temApendice: true, tituloApendice: 'Questionário inicial' }),
+      ...conteudo(),
+      bloco('t1', 'tabela', tabelaDados(posTextualDe('__apendice-usp', 'A', 'apendice'))),
+    ]);
+    const apendice = folha(r, '__apendice-usp');
+    assert.ok(apendice, 'a folha do apêndice A precisa sair');
+    assert.match(apendice.capitulo, /APÊNDICE A – /u, 'o rótulo é o do modelo (letra, travessão)');
+    assert.match(apendice.capitulo, /data-pos-textual-grupo="__apendice-usp"/u);
+    assert.equal(contemBloco(apendice, 't1'), true, 'a tabela mora DENTRO do apêndice');
+    const noCorpo = r.paginas.some((p) => p !== apendice && (p.texto?.itens || []).some((i) => i.f?.id === 't1'));
+    assert.equal(noCorpo, false, 'a tabela não pode aparecer também no corpo');
+  });
+
+  test(`${perfil}: o apêndice B extra vem do capítulo com marcador`, () => {
+    const marcador = {
+      id: 'capB', tipo: 'capitulo', dados: {
+        numero: '', prefixo: '', titulo: 'Questionário de campo',
+        _posTextual: { id: 'capB', campo: 'conteudoApendice', grupo: 'capB', letra: 'B', tipoElemento: 'apendice', marcador: true },
+      },
+    };
+    const r = paginarDoc(perfil, [
+      pre('pretextuais-usp-ifsc', { temApendice: true, tituloApendice: 'Questionário inicial' }),
+      ...conteudo(),
+      marcador,
+      bloco('p2', 'paragrafo', { texto: 'Resposta do apêndice B.', _posTextual: posTextualDe('capB', 'B', 'apendice') }),
+    ]);
+    const b = folha(r, 'capB');
+    assert.ok(b, 'o apêndice B precisa sair');
+    assert.match(b.capitulo, /APÊNDICE B – /u);
+    assert.equal(contemBloco(b, 'p2'), true, 'os blocos que apontam para o grupo entram dentro');
+  });
+
+  test(`${perfil}: o anexo A usa o grupo e o rótulo próprios`, () => {
+    const r = paginarDoc(perfil, [
+      pre('pretextuais-usp-ifsc', { temAnexo: true, tituloAnexo: 'Norma técnica' }),
+      ...conteudo(),
+      bloco('p3', 'paragrafo', { texto: 'Trecho da norma.', _posTextual: posTextualDe('__anexo-usp', 'A', 'anexo', 'conteudoAnexo') }),
+    ]);
+    const anexo = folha(r, '__anexo-usp');
+    assert.ok(anexo, 'a folha do anexo A precisa sair');
+    assert.match(anexo.capitulo, /ANEXO A – /u);
+    assert.match(anexo.capitulo, /data-pos-textual-tipo="anexo"/u);
+    assert.equal(contemBloco(anexo, 'p3'), true);
+  });
+}

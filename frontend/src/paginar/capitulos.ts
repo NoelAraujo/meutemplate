@@ -16,6 +16,7 @@ import { chamadaEhNumerica, entradaEhVancouver } from '../perfis/estilo-citacao.
 import { gerarPaginasPosTextuaisIta, paginaFolhaRegistroIta } from '../perfis/pretextuais-ita.mts';
 import { gerarPaginasPosTextuaisUnip } from '../perfis/pretextuais-unip.mts';
 import { gerarPaginasPosTextuaisUnifesp } from '../perfis/pretextuais-tese-unifesp.mts';
+import { gerarPaginasPosTextuaisUspIfsc } from '../perfis/pretextuais-usp-ifsc.mts';
 import { paginaFolhaRegistroTeseIta } from '../perfis/pretextuais-tese-ita.mts';
 import { fatiaDePalavras } from './fatias.ts';
 
@@ -116,11 +117,14 @@ export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas
   const tccUnip = doc.estilo?.id === 'tcc-unip';
   const unifesp = doc.estilo?.id === 'tese-unifesp';
   const teseIta = doc.estilo?.id === 'tese-ita';
-  // Os dois perfis usam o MESMO mecanismo de elementos pós-textuais com blocos
-  // dentro (`_posTextual`); muda o rótulo (letra na UNIP, número na UNIFESP) e o
-  // nome do grupo, que fica gravado no projeto.
-  const posTextual = tccUnip || unifesp;
-  const sufixoPosTextual = tccUnip ? 'unip' : 'unifesp';
+  // Os DOIS templates da USP compartilham o mecanismo da UNIP: apêndice e anexo
+  // identificados por LETRA, com os elementos extras vindo de `_posTextual`.
+  const usp = doc.estilo?.id === 'usp-ifsc' || doc.estilo?.id === 'usp-ifsc-en';
+  // Os três perfis usam o MESMO mecanismo de elementos pós-textuais com blocos
+  // dentro (`_posTextual`); muda o rótulo (letra na UNIP e na USP, número na
+  // UNIFESP) e o nome do grupo, que fica gravado no projeto.
+  const posTextual = tccUnip || unifesp || usp;
+  const sufixoPosTextual = tccUnip ? 'unip' : (unifesp ? 'unifesp' : 'usp');
   // Perfis que montam pré-textuais (e por isso têm folhas pós-textuais).
   const academico = PERFIS_ACADEMICOS.includes(doc.estilo?.id);
   // As folhas PÓS-TEXTUAIS só existem depois de o trabalho começar.
@@ -363,47 +367,67 @@ export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas
       });
     }
   }
-  if (tccUnip && posTextuaisAtivas) {
-    const blocoPretextual = doc.blocks.find((bloco: any) => bloco.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP);
+  /**
+   * Uma folha pós-textual (APÊNDICE/ANEXO) a partir do que o gerador do perfil
+   * devolve. A UNIP e a USP compartilham o formato INTEIRO — identificação por
+   * LETRA, grupo, blocos dentro; o que muda entre elas é só a classe do
+   * cabeçalho, e por isso ela entra por parâmetro.
+   */
+  const montarFolhaPosTextual = ({ pagina, blocoPretextual, classeTitulo }: any): any => {
     const escHtml = (valor: any): string => String(valor ?? '').replace(/[&<>"]/gu, (caractere) => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;',
     }[caractere] as string));
+    const rotulo = pagina.titulo.split(' – ')[0];
+    const tipoElemento = pagina.tipoElemento === 'apendice' ? 'apêndice' : 'anexo';
+    const tituloAtributos = pagina.tituloDireto
+      ? `data-id="${escHtml(pagina.blocoId)}" data-pretextual-direct="true"`
+      : `data-id="${escHtml(pagina.blocoId)}"`;
+    const titulo = `${escHtml(rotulo)} – <span ${tituloAtributos} data-campo="${pagina.tituloCampo}" data-placeholder="Título do ${tipoElemento}" contenteditable="true" spellcheck="false">${escHtml(pagina.textoTitulo)}</span>`;
+    const posAttrs = `data-pos-textual-bloco="${escHtml(blocoPretextual?.id || '')}" data-pos-textual-campo="${pagina.campo}" data-pos-textual-grupo="${escHtml(pagina.grupo)}" data-pos-textual-letra="${escHtml(pagina.letra)}" data-pos-textual-tipo="${pagina.tipoElemento}"`;
+    let texto: any[] = [];
+    if (String(pagina.texto ?? '').trim()) {
+      const { pedacos } = analisar(pagina.texto, contadorNotas, { prox: 0 });
+      texto = [fatiaDePalavras({
+        base: {
+          tipo: TIPO_BLOCO.PARAGRAFO, id: pagina.id, nome: pagina.titulo,
+          atributos: ` data-id="${escHtml(pagina.blocoId)}" data-nome="${escHtml(pagina.titulo)}" data-campo="${pagina.campo}" ${posAttrs} contenteditable="true" spellcheck="false"`,
+          classe: 'par', campoNota: pagina.campo,
+          ctx: { origem: null, literal: !!doc.literal, citacoes, numerosCitacao, estiloCitacao, rotulos },
+        },
+        itens: palavras(pedacos), de: 0, ate: palavras(pedacos).length, continua: false,
+      })];
+    } else {
+      texto = [{
+        id: pagina.id, tipo: TIPO_BLOCO.PARAGRAFO, nome: pagina.titulo,
+        html: `<p class="par" data-id="${escHtml(pagina.blocoId)}" data-nome="${escHtml(pagina.titulo)}" data-campo="${pagina.campo}" ${posAttrs} data-placeholder="Escreva o conteúdo deste elemento." contenteditable="true" spellcheck="false"></p>`,
+        notas: [], fatiar: null,
+      }];
+    }
+    for (const blocoPosTextual of blocosPosTextuais.get(pagina.grupo) || []) {
+      const definicao = registry[blocoPosTextual.tipo];
+      if (definicao) texto.push(...definicao.fatias(blocoPosTextual, ctx));
+    }
+    return {
+      capituloId: pagina.id,
+      cabecalho: {
+        id: pagina.id,
+        html: `<header class="capitulo capitulo-pos-textual${classeTitulo ? ` ${classeTitulo}` : ''}" data-id="${escHtml(pagina.id)}" data-nome="${escHtml(pagina.titulo)}" ${posAttrs}><span class="tit">${titulo}</span></header>`,
+      },
+      texto, nota: [],
+    };
+  };
+  if (tccUnip && posTextuaisAtivas) {
+    const blocoPretextual = doc.blocks.find((bloco: any) => bloco.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP);
     for (const pagina of gerarPaginasPosTextuaisUnip({ id: blocoPretextual?.id || '', dados: blocoPretextual?.dados || {}, blocos: doc.blocks })) {
-      const rotulo = pagina.titulo.split(' – ')[0];
-      const tipoElemento = pagina.tipoElemento === 'apendice' ? 'apêndice' : 'anexo';
-      const tituloAtributos = pagina.tituloDireto
-        ? `data-id="${escHtml(pagina.blocoId)}" data-pretextual-direct="true"`
-        : `data-id="${escHtml(pagina.blocoId)}"`;
-      const titulo = `${escHtml(rotulo)} – <span ${tituloAtributos} data-campo="${pagina.tituloCampo}" data-placeholder="Título do ${tipoElemento}" contenteditable="true" spellcheck="false">${escHtml(pagina.textoTitulo)}</span>`;
-      const posAttrs = `data-pos-textual-bloco="${escHtml(blocoPretextual?.id || '')}" data-pos-textual-campo="${pagina.campo}" data-pos-textual-grupo="${escHtml(pagina.grupo)}" data-pos-textual-letra="${escHtml(pagina.letra)}" data-pos-textual-tipo="${pagina.tipoElemento}"`;
-      let texto: any[] = [];
-      if (pagina.texto.trim()) {
-        const { pedacos } = analisar(pagina.texto, contadorNotas, { prox: 0 });
-        texto = [fatiaDePalavras({
-          base: {
-            tipo: TIPO_BLOCO.PARAGRAFO, id: pagina.id, nome: pagina.titulo,
-            atributos: ` data-id="${escHtml(pagina.blocoId)}" data-nome="${escHtml(pagina.titulo)}" data-campo="${pagina.campo}" ${posAttrs} contenteditable="true" spellcheck="false"`,
-            classe: 'par', campoNota: pagina.campo,
-            ctx: { origem: null, literal: !!doc.literal, citacoes, numerosCitacao, estiloCitacao, rotulos },
-          },
-          itens: palavras(pedacos), de: 0, ate: palavras(pedacos).length, continua: false,
-        })];
-      } else {
-        texto = [{
-          id: pagina.id, tipo: TIPO_BLOCO.PARAGRAFO, nome: pagina.titulo,
-          html: `<p class="par" data-id="${escHtml(pagina.blocoId)}" data-nome="${escHtml(pagina.titulo)}" data-campo="${pagina.campo}" ${posAttrs} data-placeholder="Escreva o conteúdo deste elemento." contenteditable="true" spellcheck="false"></p>`,
-          notas: [], fatiar: null,
-        }];
-      }
-      for (const blocoPosTextual of blocosPosTextuais.get(pagina.grupo) || []) {
-        const definicao = registry[blocoPosTextual.tipo];
-        if (definicao) texto.push(...definicao.fatias(blocoPosTextual, ctx));
-      }
-      capitulos.push({
-        capituloId: pagina.id,
-        cabecalho: { id: pagina.id, html: `<header class="capitulo capitulo-pos-textual unip-titulo-sem-numero" data-id="${escHtml(pagina.id)}" data-nome="${escHtml(pagina.titulo)}" ${posAttrs}><span class="tit">${titulo}</span></header>` },
-        texto, nota: [],
-      });
+      capitulos.push(montarFolhaPosTextual({ pagina, blocoPretextual, classeTitulo: 'unip-titulo-sem-numero' }));
+    }
+  }
+  if (usp && posTextuaisAtivas) {
+    const blocoPretextual = doc.blocks.find((bloco: any) => bloco.tipo === TIPO_BLOCO.PRETEXTUAIS_USP_IFSC);
+    // Sem classe própria: o `.capitulo-pos-textual` do perfil já centra o título
+    // e zera o recuo do `.tit` — a classe extra só viraria CSS morto.
+    for (const pagina of gerarPaginasPosTextuaisUspIfsc({ id: blocoPretextual?.id || '', dados: blocoPretextual?.dados || {}, blocos: doc.blocks })) {
+      capitulos.push(montarFolhaPosTextual({ pagina, blocoPretextual, classeTitulo: '' }));
     }
   }
   if (unifesp && posTextuaisAtivas) {

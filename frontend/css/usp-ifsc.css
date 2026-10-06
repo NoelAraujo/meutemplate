@@ -218,10 +218,17 @@ html[data-perfil-documento="usp-ifsc-en"] .subsubsubsecao {
 /* O título SEM indicativo numérico (REFERÊNCIAS, APÊNDICE, ANEXO, ÍNDICE) é
  * CENTRADO — NBR 14724:2024 §5.2.3. A regra mora no CSS do perfil (não no
  * `academico.css`), e o `conferir-conformidade.py` cobra ela nos quatro perfis:
- * foi ele que pegou a falta dela aqui. */
+ * foi ele que pegou a falta dela aqui. O `margin-left` do `.tit` (do
+ * `academico.css`, que separa o indicativo do título) tem de sair junto: sem
+ * isso o título centrado sai 6 pt deslocado. Vale para as pré-textuais e para as
+ * folhas de apêndice/anexo, que usam a MESMA classe. */
 html[data-perfil-documento="usp-ifsc"] .capitulo-pos-textual,
 html[data-perfil-documento="usp-ifsc-en"] .capitulo-pos-textual {
   text-align: center;
+}
+html[data-perfil-documento="usp-ifsc"] .capitulo-pos-textual .tit,
+html[data-perfil-documento="usp-ifsc-en"] .capitulo-pos-textual .tit {
+  margin-left: 0;
 }
 
 /* --- parágrafo -------------------------------------------------------------

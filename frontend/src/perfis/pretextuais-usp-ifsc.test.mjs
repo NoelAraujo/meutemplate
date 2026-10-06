@@ -13,7 +13,7 @@ instalarDomFalso({
   '--papel-w': '210mm', '--papel-h': '297mm', '--mancha-w': '160mm', '--mancha-h': '247mm',
   '--col-nota': '0mm', '--col-texto': '160mm', '--entrelinha': '17.9327pt', '--nota-ent': '11.9552pt',
 });
-const { gerarPaginasPretextuaisUspIfsc } = await import('./pretextuais-usp-ifsc.mts');
+const { gerarPaginasPretextuaisUspIfsc, gerarPaginasPosTextuaisUspIfsc } = await import('./pretextuais-usp-ifsc.mts');
 
 const DADOS = {
   autores: ['José da Silva'],
@@ -230,4 +230,56 @@ test('a referência do resumo e a do abstract usam os campos de cada língua', (
   assert.match(resumo, /Dissertação \(Mestrado\)/u);
   assert.match(abstract, /PRADO, A\. English title\./u);
   assert.match(abstract, /Dissertation \(Master\)/u);
+});
+
+// --- Apêndice e anexo (pós-textuais) --------------------------------------
+//
+// O modelo do USPSC identifica cada um por LETRA maiúscula consecutiva
+// ("APÊNDICE A – Título") e aceita qualquer bloco dentro — o mesmo mecanismo da
+// UNIP. O primeiro elemento mora no bloco pré-textual; os extras (B, C…) vêm de
+// um capítulo com `_posTextual.marcador`.
+const posUsp = (extra = {}, blocos = []) => gerarPaginasPosTextuaisUspIfsc({
+  id: 'pre',
+  dados: { ...structuredClone(defaultsDoTipo('pretextuais-usp-ifsc')), ...extra },
+  blocos,
+});
+
+test('o apêndice A e o anexo A saem do bloco pré-textual, com o rótulo em letra', () => {
+  const paginas = posUsp({ temApendice: true, tituloApendice: 'Questionário inicial', temAnexo: true, tituloAnexo: 'Norma técnica' });
+  assert.deepEqual(paginas.map((p) => p.titulo), [
+    'APÊNDICE A – Questionário inicial',
+    'ANEXO A – Norma técnica',
+  ]);
+  assert.deepEqual(paginas.map((p) => p.grupo), ['__apendice-usp', '__anexo-usp']);
+  assert.deepEqual(paginas.map((p) => p.campo), ['conteudoApendice', 'conteudoAnexo']);
+  // O primeiro elemento edita o TÍTULO no próprio bloco pré-textual.
+  assert.equal(paginas[0].tituloDireto, true);
+  assert.equal(paginas[0].tituloCampo, 'tituloApendice');
+  assert.equal(paginas[0].texto, '');
+});
+
+test('desligado, o elemento não sai; e o título vazio cai no provisório', () => {
+  assert.deepEqual(posUsp(), []);
+  const [apendice] = posUsp({ temApendice: true });
+  assert.equal(apendice.titulo, 'APÊNDICE A – Título do apêndice');
+});
+
+test('um capítulo com marcador abre o apêndice B, e os blocos apontam para o grupo dele', () => {
+  const paginas = posUsp({ temApendice: true, tituloApendice: 'Primeiro' }, [
+    {
+      id: 'capB', tipo: 'capitulo',
+      dados: {
+        titulo: 'Segundo questionário',
+        _posTextual: { letra: 'B', grupo: 'capB', tipoElemento: 'apendice', marcador: true },
+      },
+    },
+  ]);
+  assert.deepEqual(paginas.map((p) => p.titulo), [
+    'APÊNDICE A – Primeiro',
+    'APÊNDICE B – Segundo questionário',
+  ]);
+  // O extra NÃO é "direto": o título dele é editado no próprio capítulo.
+  assert.equal(paginas[1].tituloDireto, false);
+  assert.equal(paginas[1].grupo, 'capB');
+  assert.equal(paginas[1].blocoId, 'capB');
 });
