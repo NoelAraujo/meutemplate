@@ -106,10 +106,20 @@ const IDENTIDADES_BASE: Record<string, IdentidadeDeGrupo> = {
     fundo: null,
     logoCor: null,
     cor: '#C68A1E',
-    icone: '<svg viewBox="0 0 108 108" aria-hidden="true">'
-      + '<path d="M20 30h30a28 28 0 0 1 0 56H20z" fill="none" stroke="currentColor" stroke-width="6"/>'
-      + '<path d="M20 30v56" stroke="currentColor" stroke-width="6"/>'
-      + '<path d="M68 30v56M68 58h20" fill="none" stroke="currentColor" stroke-width="6"/></svg>',
+    // O LEQUE DE TRÊS FOLHAS — o mesmo gesto do editor quando empilha as
+    // pré-textuais. As duas de trás são a MESMA cor do grupo com véu (`.45` e
+    // `.7`), então o desenho acompanha a cor do grupo em vez de cravar três
+    // cores: mudar a cor do Autoral renova o símbolo junto. A da frente leva o
+    // fundo da PLACA (sempre clara, por legibilidade), e é o que faz a de trás
+    // aparecer — sem ele as três se confundiriam.
+    icone: '<svg viewBox="0 0 24 24" aria-hidden="true">'
+      + '<rect x="7" y="3.5" width="10.5" height="17" rx="1.5" transform="rotate(-16 6 20)"'
+      + ' fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" opacity=".45"/>'
+      + '<rect x="7" y="3.5" width="10.5" height="17" rx="1.5" transform="rotate(16 18 20)"'
+      + ' fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" opacity=".7"/>'
+      + '<rect x="6.75" y="3.25" width="10.5" height="17" rx="1.5"'
+      + ' fill="var(--grupo-fundo, #fff)" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>'
+      + '</svg>',
   },
   // As três faculdades usam o logo OFICIAL (arquivo baixado do site/manual de
   // marca de cada uma; ver frontend/imagens/instituicoes/LEIA-ME.md).
