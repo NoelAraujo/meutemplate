@@ -483,22 +483,19 @@ nascer com `contaFolha: false`, e o `numerarFolios` passou a respeitar esse flag
 na FOLHA (antes só olhava o da página especial). A regra vale para os dois
 perfis que inserem branca, UNIP e USP.
 
-**DEFEITO ABERTO — o cartão da USP não aparece no seletor de template.** A marca
-oficial já está versionada (`frontend/imagens/instituicoes/usp.svg`, domínio
-público, do Wikimedia Commons) e ligada no catálogo (`USP: { logo: '.../usp.svg' }`),
-e o Node confirma que o grupo existe: `seletor-templates.test.mjs` passa com
-`['USP', 2, false]` entre os cartões, e `instituicoesDoCatalogo` devolve os cinco
-grupos.
+**NÃO é defeito: o teste de navegador aponta para a PRODUÇÃO por padrão.** O
+`testes/perfis/logos-seletor.py` usa `URL = os.environ.get("URL",
+"https://www.meutemplate.com.br/")`, ou seja, ele confere o site PUBLICADO — foi
+escrito assim de propósito, porque o defeito que ele caça é o logo que não sobe
+no deploy (o `.gitignore` que engolia `frontend/imagens/`). Enquanto o commit
+com a USP não for publicado, ele roda contra a versão antiga e acusa o que falta
+lá: 4 instituições · 5 templates, sem cartão da USP.
 
-No NAVEGADOR, não. O teste que abre o modal de verdade
-(`python3 testes/perfis/logos-seletor.py`) lê os cartões do DOM e recebe
-`['', 'Editorial', 'ITA', 'UNIP', 'UNIFESP']` — a USP não está lá, e nenhuma
-imagem `usp.svg` chega a ser pedida. O módulo servido pelo Vite TEM os perfis
-(`curl -s 127.0.0.1:5200/src/perfis/documento.mts | grep -c usp-ifsc` = 4), então
-não é cache nem corrida com o watcher: é o caminho de RENDERIZAÇÃO do modal.
-Enquanto isso não for achado, o `ESPERADOS` do teste de navegador fica SEM a USP
-(senão a porta de verificação fica vermelha); ao consertar, devolva
-`imagens/instituicoes/usp.svg` à lista e rode o teste.
+Eu tinha lido isso como defeito de RENDERIZAÇÃO do modal e gastei uma rodada
+atrás de um bug que não existe (`instituicoesDoCatalogo` devolve os cinco grupos
+nos dois lados). **Antes de acusar a UI, confira contra QUAL endereço o teste
+está rodando**: `URL=http://127.0.0.1:5200/ python3 testes/perfis/logos-seletor.py`
+(o dev server entrega a árvore de trabalho).
 
 **O gerador das folhas pré-textuais do IFSC e as regras de CSS dessas folhas —
 feitos** (`perfis/pretextuais-usp-ifsc.mts` e o bloco `pretextuais-usp-ifsc`, com

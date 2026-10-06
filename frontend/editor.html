@@ -347,7 +347,6 @@
         <button id="templates-voltar" class="templates-voltar" type="button" hidden>‹ Instituições</button>
         <input type="search" id="templates-busca" placeholder="Buscar instituição ou template…" autocomplete="off"
                aria-label="Buscar instituição ou template" aria-describedby="templates-contagem">
-        <span id="templates-contagem" class="templates-contagem" role="status" aria-live="polite"></span>
       </div>
       <!-- Os dois níveis (instituições / templates) são desenhados aqui. O aviso
            de vazio mora DENTRO do palco (que tem altura fixa), então o modal não
@@ -360,7 +359,7 @@
           <button id="templates-limpar" type="button">limpar busca</button>
         </p>
       </div>
-      <p class="modal-dica">Clique num template para aplicá-lo. O documento atual é mantido; a formatação é trocada.</p>
+      <p id="templates-contagem" class="templates-contagem modal-dica" role="status" aria-live="polite"></p>
     </div>
   </div>
 
