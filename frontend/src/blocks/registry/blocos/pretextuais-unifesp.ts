@@ -4,6 +4,7 @@ import { documentoTemConteudo } from '../../../paginar/capitulos.ts';
 import { esc } from '../comum.ts';
 import type { DefinicaoBloco } from '../comum.ts';
 import { defaultsDoTipo } from '../../catalogo.mts';
+import { texDosPretextuaisUnifesp, type DadosPretextuaisUnifesp } from '../../../perfis/pretextuais-unifesp-tex.mts';
 
 const gerar = gerarPaginasPretextuaisTeseUnifesp as unknown as (opcoes: {
   id?: unknown; blocks?: unknown; dados?: unknown; numeros?: unknown; temReferencias?: unknown;
@@ -46,6 +47,9 @@ export const pretextuaisUnifesp: DefinicaoBloco = {
       paginaEspecial: { ...paginaEspecial, blocoId: b.id },
     }));
   },
-  toTeX: () => '', // exportação LaTeX acadêmica está fora do escopo atual
+  // A UNIFESP não tem classe oficial em LaTeX (a norma 4.1 sai em Word): as
+  // folhas são NOSSAS, medidas do CSS do perfil — ver
+  // `perfis/pretextuais-unifesp-tex.mts`. É uma APROXIMAÇÃO declarada.
+  toTeX: (b) => texDosPretextuaisUnifesp((b.dados || {}) as DadosPretextuaisUnifesp),
   resumo: () => 'Capa, folha de rosto, ficha, identificação, aprovação, resumos, listas e sumário',
 };

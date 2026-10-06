@@ -831,7 +831,28 @@ anotado na USP. Se for corrigir, é em `perfis/pretextuais-unip.mts` e
 `perfis/pretextuais-usp-ifsc.mts` (a linha do rótulo), com o conferidor de
 pré-textuais gerados cobrindo.
 
-**Fase 3 (falta):** os pré-textuais da UNIFESP (aproximação declarada). **Fase 4:**
+**Fase 3 — UNIFESP feito (2026-10-06): FASE 3 COMPLETA.** O bloco
+`pretextuais-unifesp` emite TeX de verdade (`perfis/pretextuais-unifesp-tex.mts`),
+também com folhas NOSSAS (a norma 4.1 sai em Word; não há classe) e as medidas do
+`css/tese-unifesp.css` citadas: capa/rosto (autor e título em 14 pt, título a
+44,82 mm do autor, natureza em 82 mm à direita a 53,15 mm), ficha, folha de
+identificação (vão de 9,08 mm da tabela), folha de aprovação (Presidente da Banca
++ Banca Examinadora + data), resumo e abstract **ESTRUTURADOS**
+(Objetivo/Métodos/Resultados/Conclusões), declaração de uso de IAG (obrigatória na
+4.1.10 — sai sempre, com o modelo da norma quando o autor não escreveu) e as
+listas e o sumário. A capa não conta fólio (2.6) e o `.tex` diz no cabeçalho que é
+APROXIMAÇÃO.
+
+Prova: `testes/conferir-pacotes-latex.py` compila (14 páginas) e confere **16
+folhas** no texto do PDF; `perfis/pretextuais-unifesp-tex.test.mjs` cobre as
+medidas, a ORDEM da norma 4.1, o resumo estruturado nos dois idiomas, a
+declaração obrigatória e as folhas opcionais.
+
+**Estado da Fase 3 (os sete perfis):** `artbook` não tem pré-textual (é o livro);
+`tg-ita`/`tese-ita` e `usp-ifsc`/`usp-ifsc-en` têm as folhas impressas PELA CLASSE
+(metadados + `\maketitle`/`\imprimircapa`); `tcc-unip` e `tese-unifesp` têm
+folhas NOSSAS medidas do CSS. **Falta a Fase 4:** medir a mancha/paginação de cada
+perfil contra o modelo oficial e só então **remover o portão**. **Fase 4:**
 conferir a mancha/paginação contra o modelo oficial de cada perfil e só então
 **remover o portão**. O pacote da UNIFESP é **aproximação
 declarada** (decisão do dono), e o README dele tem de dizer isso.
