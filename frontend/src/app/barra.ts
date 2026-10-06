@@ -11,6 +11,7 @@ import { $, elArea, elPaginas } from './dom.ts';
 import { estado } from './estado.ts';
 import * as st from '../state.ts';
 import { gerarBib, gerarTeX } from '../exportar.ts';
+import { pacoteDoPerfil } from '../perfis/exportacao-latex.mts';
 import { exportacaoLatexDisponivel } from '../perfis/documento.mts';
 import { exemploPalmeiras } from '../exemplo.ts';
 import { exportarFiguras } from '../ui/figura-export.mts';
@@ -171,7 +172,8 @@ $('#tex').addEventListener('click', async () => {
   deps.status('gerando as figuras…', 'aviso');
   const figuras = await garantirFigurasParaExportar();
   avisarFigurasQueFalharam(figuras);
-  baixar('capitulo.tex', gerarTeX(st.doc, estado.tela.numeros), 'text/x-tex');
+  baixar('capitulo.tex', gerarTeX(st.doc, estado.tela.numeros,
+    pacoteDoPerfil(document.documentElement.dataset.perfilDocumento)), 'text/x-tex');
   deps.status('ok', 'ok', figuras.geradas ? `capitulo.tex baixado (+${figuras.geradas} figura(s))` : 'capitulo.tex baixado');
 });
 

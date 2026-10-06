@@ -17,6 +17,9 @@ import { blocks } from './blocks/registry.ts';
 import { TEX_RECORTE, recorteAtivo } from './blocks/prancha.mts';
 import { bibtexDe, chavesCitadas, chaveDeOrdem, type Referencia } from './bibliografia.ts';
 import { COLUNA, TIPO_BLOCO } from './constants.ts';
+import {
+  PERFIL_DO_PACOTE_PADRAO, opcoesDaClasse, pacoteDoPerfil, type PacoteDePerfil,
+} from './perfis/exportacao-latex.mts';
 
 /** Um bloco cru do documento: os dados variam por tipo. */
 export interface BlocoExportavel {
@@ -66,18 +69,30 @@ export function gerarBib(doc: DocumentoExportavel): string {
   return bibtexDe(referenciasCitadas(doc));
 }
 
-/** Preâmbulo: a classe e os pacotes que o corpo vai exigir. */
-function preambulo(doc: DocumentoExportavel): string {
+/**
+ * Preâmbulo: a classe DO PERFIL (com as opções que ele exige), os adaptadores
+ * nossos e os pacotes que o corpo vai exigir.
+ *
+ * O pacote vem do contrato `perfis/exportacao-latex.mts` (o mesmo JSON que o
+ * backend usa para montar o `.zip`): a classe, as opções, o que entra logo
+ * depois dela e quais adaptadores carregar. Sem pacote, vale o do Artbook — é o
+ * que os chamadores antigos esperam.
+ */
+function preambulo(doc: DocumentoExportavel, pacote: PacoteDePerfil): string {
   const temTabela = doc.blocks.some((b) => b.tipo === TIPO_BLOCO.TABELA);
   const temListrada = doc.blocks.some((b) => b.tipo === TIPO_BLOCO.TABELA && b.dados.listrada);
   // O recorte automático das pranchas precisa do `trimclip` e da macro
   // `\pranchacobrir` — só entram quando alguma prancha pede recorte.
   const temRecorte = doc.blocks.some((b) => b.tipo === TIPO_BLOCO.PRANCHA && recorteAtivo(b.dados));
-  return '% Gerado pelo editor web/ do projeto. Compila com artbook.cls.\n'
-    + '\\documentclass{artbook}\n'
+  const opcoes = opcoesDaClasse(pacote, doc);
+  return `% Gerado pelo editor. Perfil: ${pacote.perfil}. Compila com ${pacote.motor}`
+    + ' (ver README.md do pacote).\n'
+    + `\\documentclass${opcoes.length ? `[${opcoes.join(',')}]` : ''}{${pacote.classe}}\n`
+    + pacote.posClasse.map((linha) => `${linha}\n`).join('')
+    + pacote.adaptadores.map((nome) => `\\usepackage{${nome}}\n`).join('')
     // `supertabular` é quem deixa a tabela PARTIR entre páginas repetindo o
     // cabeçalho — o `tabular` era uma caixa só, e o `longtable` não compila
-    // dentro do `paracol` do .cls.
+    // dentro do `paracol` do artbook.cls.
     + (temTabela ? '\\usepackage{array}\n\\usepackage{seqsplit}\n\\usepackage{supertabular}\n' : '')
     + (temListrada ? '\\usepackage{colortbl}\n' : '')
     + (temRecorte ? TEX_RECORTE : '');
@@ -149,9 +164,20 @@ function descargaDePranchas(doc: DocumentoExportavel): string {
     + '\\fi\n\\makeatother\n';
 }
 
-/** O `.tex` completo. */
-export function gerarTeX(doc: DocumentoExportavel, numeros: NumerosDaExportacao): string {
-  return preambulo(doc)
+/**
+ * O `.tex` completo.
+ *
+ * O `pacote` é o do perfil do documento (`pacoteDoPerfil`); sem ele, sai o do
+ * Artbook, como antes de a exportação virar por perfil.
+ */
+export function gerarTeX(
+  doc: DocumentoExportavel,
+  numeros: NumerosDaExportacao,
+  pacote: PacoteDePerfil | null = null,
+): string {
+  const escolhido = pacote || pacoteDoPerfil(PERFIL_DO_PACOTE_PADRAO);
+  if (!escolhido) throw new Error('o manifesto não tem o pacote do perfil padrão');
+  return preambulo(doc, escolhido)
     + '\n\\begin{document}\n\n'
     + corpo(doc, { numeros }).join('\n')
     + rodapeDeReferencias(doc)

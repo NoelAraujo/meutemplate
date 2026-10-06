@@ -1,0 +1,24 @@
+% ============================================================================
+% meutemplate-ita.sty — adaptador dos perfis TG ITA e Tese ITA.
+%
+% A classe é a `ita.cls` oficial (vendorizada em `referencia/classes/ita/`), que
+% já traz: margens do modelo, fonte Computer Modern, `\chapter` numerado
+% ("1 Introdução", como no modelo oficial) e a `abntex2cite` carregada com as
+% opções do modelo (linha 195) — por isso este adaptador NÃO a carrega de novo.
+%
+% Escrito por nós (AGPL-3.0). Nada aqui vem da classe.
+% ============================================================================
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{meutemplate-ita}[2026/10/06 v1 adaptador do perfil ITA]
+
+\RequirePackage{meutemplate-academico}
+
+\renewcommand{\mtoTituloPrimario}[1]{\chapter{#1}}
+\renewcommand{\mtoTituloSecundario}[1]{\section{#1}}
+\renewcommand{\mtoBibStyle}{abntex2-alf}
+
+% Citação longa: o CSS mede 10 pt/13,8 pt no TG (`academico.css` l.17-18) e
+% 9,9626 pt/11,9552 pt na tese (`tese-ita.css` l.102-103). Os dois perfis
+% compartilham este adaptador e a diferença é de 0,04 pt — abaixo do que se
+% consegue medir em PDF —, então vale o valor do TG para os dois.
+\renewcommand{\mtoCitacaoFonte}{\fontsize{10}{13.8}\selectfont}

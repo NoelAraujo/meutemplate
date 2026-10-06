@@ -32,6 +32,7 @@ import type { DocumentoSerializavel } from '../projeto.mts';
 import { decidirRecarga, perfilDoArquivo } from '../ia/recarregar.mts';
 import * as st from '../state.ts';
 import { gerarBib, gerarTeX } from '../exportar.ts';
+import { pacoteDoPerfil } from '../perfis/exportacao-latex.mts';
 import { exportacaoLatexDisponivel } from '../perfis/documento.mts';
 import type { BlocoExportavel, NumerosDaExportacao } from '../exportar.ts';
 import { noModoColaborativo } from '../cola/modo.ts';
@@ -1188,8 +1189,10 @@ async function exportarLatex(): Promise<void> {
         body: JSON.stringify({
           nome,
           projeto: idProjetoAberto(),
-          tex: gerarTeX(doc, app!.getCtx().numeros),
+          tex: gerarTeX(doc, app!.getCtx().numeros,
+            pacoteDoPerfil(document.documentElement.dataset.perfilDocumento)),
           bib: gerarBib(doc),
+          perfil: document.documentElement.dataset.perfilDocumento || 'artbook',
         }),
       });
     } catch {

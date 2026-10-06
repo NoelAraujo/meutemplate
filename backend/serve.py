@@ -202,40 +202,140 @@ def listar_orfas():
                             'arquivo': img,
                         })
     return orfas
-README_PACOTE = """\
-# Pacote LaTeX — artbook
-
-Gerado pelo editor web. Compila sozinho, sem a pasta original do editor.
-
-## Compilar
-
-    xelatex capitulo.tex
-    bibtex capitulo        # só se houver referencias.bib
-    xelatex capitulo.tex
-    xelatex capitulo.tex
-
-LuaLaTeX também serve (troque `xelatex` por `lualatex`). Os dois carregam as
-fontes TeX Gyre Heros da pasta `fonts/`. Com pdfLaTeX, a classe usa o pacote
-`tgheros` do sistema no lugar delas.
-
-Pacotes TeX usados pela classe: geometry, iftex, fontspec (ou tgheros),
-xcolor, tikz, fancyhdr, paracol, needspace, ragged2e, microtype, graphicx,
-amsmath, amssymb, ulem, xurl e, para as referências, abntex2cite.
-No TeX Live completo (`texlive-scheme-full`) já está tudo. Se a citação sair
-como [?] e o bibtex disser "I found no style file", falta o abntex2:
-
-    sudo dnf install texlive-abntex2        # Fedora
-    sudo apt install texlive-publishers     # Debian/Ubuntu
-    tlmgr install abntex2                   # TeX Live da TUG / MiKTeX: pelo gerenciador
-
-## Observação
-
-A paginação do PDF pode diferir um pouco da prévia no navegador: o editor
-imita o .cls, mas quem decide a quebra final de página é o TeX.
-"""
-
 mimetypes.add_type('font/otf', '.otf')
 mimetypes.add_type('font/ttf', '.ttf')
+
+# ---------------------------------------------------------------------------
+# PACOTE LaTeX POR PERFIL
+#
+# O contrato é o MESMO JSON que o frontend lê para montar o preâmbulo
+# (`frontend/exportacao-latex.json`): aqui ele diz QUAIS arquivos entram no .zip
+# e o que o README do pacote diz; lá, qual classe e quais opções o `.tex` leva.
+# Uma origem só — foi uma lista de perfis duplicada que fez o card da USP não
+# aplicar nada (ver `frontend/src/app.ts::sincronizarOpcoesDoEstilo`).
+# ---------------------------------------------------------------------------
+MANIFESTO_LATEX = ROOT / 'exportacao-latex.json'
+_PACOTES = {'mtime': None, 'dados': {}}
+
+
+def pacote_do_perfil(perfil):
+    """A entrada do manifesto para o perfil (ou a do artbook, se desconhecido)."""
+    try:
+        mtime = MANIFESTO_LATEX.stat().st_mtime
+    except OSError:
+        return None
+    if _PACOTES['mtime'] != mtime:
+        try:
+            _PACOTES['dados'] = json.loads(MANIFESTO_LATEX.read_text(encoding='utf-8'))
+            _PACOTES['mtime'] = mtime
+        except (OSError, ValueError):
+            return None
+    perfis = _PACOTES['dados'].get('perfis') or {}
+    return perfis.get(str(perfil or '')) or perfis.get('artbook')
+
+
+def _caminho_na_raiz(relativo):
+    """Resolve um caminho relativo DENTRO da raiz do repositório, ou None.
+
+    Os caminhos vêm do NOSSO manifesto, nunca do cliente — mas a validação é a
+    mesma de qualquer caminho que chega de fora: nada de `..` e nada fora de
+    WEB_ROOT.
+    """
+    if not relativo:
+        return None
+    caminho = (WEB_ROOT / str(relativo)).resolve()
+    try:
+        caminho.relative_to(WEB_ROOT)
+    except ValueError:
+        return None
+    return caminho
+
+
+def arquivos_da_classe(pacote):
+    """{nome no zip: bytes} — a classe do perfil e os adaptadores nossos.
+
+    A pasta da classe vai INTEIRA quando o manifesto diz `todos` (é o caso das
+    classes vendorizadas: os `.def`/`.babel` que a classe carrega, mais o
+    `LICENSE`/`LEIA-ME`, que é o que a licença manda distribuir junto).
+    """
+    arquivos = {}
+    origem = pacote.get('arquivosDeClasse') or {}
+    pasta = _caminho_na_raiz(origem.get('pasta'))
+    if pasta and pasta.is_dir():
+        if origem.get('todos'):
+            candidatos = sorted(c for c in pasta.iterdir() if c.is_file())
+        else:
+            candidatos = [pasta / str(nome) for nome in (origem.get('arquivos') or [])]
+        for caminho in candidatos:
+            resolvido = caminho.resolve()
+            if resolvido.is_file() and resolvido.parent == pasta:
+                arquivos.setdefault(resolvido.name, resolvido.read_bytes())
+    for nome in pacote.get('adaptadores') or []:
+        caminho = _caminho_na_raiz(f'referencia/adaptadores/{nome}.sty')
+        if caminho and caminho.is_file():
+            arquivos[caminho.name] = caminho.read_bytes()
+    # O núcleo comum vai junto SEMPRE que há adaptador: todo adaptador de perfil
+    # carrega `meutemplate-academico` no topo (`\RequirePackage`). O manifesto
+    # lista só o adaptador do perfil — o núcleo é dependência dele, como os
+    # `.babel` são da classe.
+    if pacote.get('adaptadores'):
+        nucleo = _caminho_na_raiz('referencia/adaptadores/meutemplate-academico.sty')
+        if nucleo and nucleo.is_file():
+            arquivos[nucleo.name] = nucleo.read_bytes()
+    return arquivos
+
+
+def readme_do_pacote(perfil, pacote):
+    """O README que vai DENTRO do .zip — muda por perfil (motor, pacotes, aviso)."""
+    motor = str(pacote.get('motor') or 'xelatex')
+    dependencias = [str(nome) for nome in (pacote.get('dependencias') or [])]
+    observacoes = str(pacote.get('observacoes') or '').strip()
+    linhas = [
+        f'# Pacote LaTeX — {perfil}',
+        '',
+        'Gerado pelo editor. Compila sozinho, sem a pasta original do editor.',
+        '',
+        '## Compilar',
+        '',
+        f'    {motor} capitulo.tex',
+        '    bibtex capitulo        # só se houver referencias.bib',
+        f'    {motor} capitulo.tex',
+        f'    {motor} capitulo.tex',
+        '',
+    ]
+    if pacote.get('aproximado'):
+        linhas += ['## AVISO: este pacote e uma APROXIMACAO', '',
+                   'O modelo oficial deste perfil nao foi publicado em LaTeX. O .tex',
+                   'reproduz a NORMA escrita, nao um modelo oficial — a previa do editor',
+                   '(Imprimir / PDF) e o caminho fiel.', '']
+    if observacoes:
+        linhas += ['## Observacoes', '', observacoes, '']
+    if dependencias:
+        linhas += [
+            '## Pacotes do TeX Live',
+            '',
+            '    tlmgr install ' + ' '.join(dependencias),
+            '',
+            'Na distro, o nome e `texlive-<pacote>` (Fedora/Debian). Se o bibtex',
+            'reclamar de "I found no style file", e a `abntex2` que falta.',
+            '',
+        ]
+    if pacote.get('fontes'):
+        linhas += [
+            '## Fontes',
+            '',
+            'A pasta `fonts/` traz as fontes da classe. Com pdfLaTeX elas nao sao',
+            'usadas (a classe cai no `tgheros` do sistema).',
+            '',
+        ]
+    linhas += [
+        '## Sobre a paginacao',
+        '',
+        'A paginacao do PDF pode diferir um pouco da previa no navegador: o editor',
+        'imita o modelo, mas quem decide a quebra final de pagina e o TeX.',
+        '',
+    ]
+    return '\n'.join(linhas)
 
 
 class NoCacheHandler(SimpleHTTPRequestHandler):
@@ -615,8 +715,9 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
         """ZIP compilável: o .tex e o .bib vêm prontos do editor (o mesmo código
         dos botões .tex e .bib); aqui só se junta o que eles pedem do disco.
 
-        Tudo dentro de uma pasta com o nome do projeto, nos mesmos caminhos
-        relativos do main.tex: artbook.cls na raiz, fonts/ e imagens/.
+        O PERFIL decide o resto (o contrato é o `frontend/exportacao-latex.json`):
+        qual classe vai junto, quais adaptadores, se as fontes entram e o que o
+        README diz. Tudo dentro de uma pasta com o nome do projeto.
         """
         dados = self._ler_corpo_json()
         if not (isinstance(dados, dict) and isinstance(dados.get('tex'), str)):
@@ -625,17 +726,24 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
         nome = self._id_de_nome(dados.get('nome', '')) or 'capitulo'
         tex = dados['tex']
         bib = dados.get('bib') if isinstance(dados.get('bib'), str) else ''
+        perfil = str(dados.get('perfil') or 'artbook')
+        pacote = pacote_do_perfil(perfil)
+        if not pacote:
+            self.responder_json(500, {'erro': 'O manifesto da exportação LaTeX não foi encontrado.'})
+            return
 
-        arquivos = {'capitulo.tex': tex.encode('utf-8'), 'README.md': README_PACOTE.encode('utf-8')}
+        arquivos = {
+            'capitulo.tex': tex.encode('utf-8'),
+            'README.md': readme_do_pacote(perfil, pacote).encode('utf-8'),
+        }
         # Só quando o .tex chama \\referencias{}: sem ele, um .bib só com o
         # comentário de cabeçalho faria o bibtex parar com erro.
         if '\\referencias{' in tex and bib.strip():
             arquivos['referencias.bib'] = bib.encode('utf-8')
-        classe = WEB_ROOT / 'referencia' / 'artbook.cls'
-        if classe.is_file():
-            arquivos['artbook.cls'] = classe.read_bytes()
-        for fonte in sorted((ROOT / 'fonts').glob('*.otf')):
-            arquivos['fonts/' + fonte.name] = fonte.read_bytes()
+        arquivos.update(arquivos_da_classe(pacote))
+        if pacote.get('fontes'):
+            for fonte in sorted((ROOT / 'fonts').glob('*.otf')):
+                arquivos['fonts/' + fonte.name] = fonte.read_bytes()
 
         # Só as imagens que o .tex usa, e só de dentro da pasta do livro.
         faltando = []

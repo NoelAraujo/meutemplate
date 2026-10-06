@@ -299,6 +299,31 @@ else
 fi
 rm -f "$LOG_LATEX"
 
+# O pacote LaTeX POR PERFIL: `/api/exportar` chamado para os sete perfis, com o
+# zip aberto e conferido (classe certa, adaptadores, licença, README). O
+# `check-latex.py` acima prova o ARTBOOK com todos os blocos; este prova que cada
+# perfil leva a classe dele.
+if ! python3 "$WEB/testes/check-exportacao-perfil.py"; then
+    red "  FAIL  pacote LaTeX por perfil"
+    fail=1
+fi
+
+# E o pacote de cada perfil COMPILANDO com a classe vendorizada (motor + bibtex).
+# Pula com aviso quando não há TeX Live na máquina.
+if command -v pdflatex >/dev/null 2>&1; then
+    LOG_PACOTES=$(mktemp)
+    if timeout 900 python3 "$WEB/testes/conferir-pacotes-latex.py" > "$LOG_PACOTES" 2>&1; then
+        echo "  ok    o pacote dos SETE perfis compila (testes/conferir-pacotes-latex.py)"
+    else
+        red "  FAIL  o pacote de algum perfil NÃO compila"
+        sed 's/^/    /' "$LOG_PACOTES" | tail -20
+        fail=1
+    fi
+    rm -f "$LOG_PACOTES"
+else
+    echo "  aviso  pdflatex ausente: pulei a compilação por perfil"
+fi
+
 if [ $fail -eq 0 ]; then
     green "OK: todas as verificações passaram."
     exit 0

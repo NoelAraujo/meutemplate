@@ -1,0 +1,30 @@
+% ============================================================================
+% meutemplate-unip.sty — adaptador do perfil TCC UNIP.
+%
+% O modelo oficial da UNIP é `article` + preâmbulo próprio (não há classe de
+% terceiro — ver `referencia/classes/unip/LEIA-ME.md`). As medidas abaixo saem do
+% CSS medido contra esse modelo, e o comentário de cada uma diz de onde veio.
+%
+% Escrito por nós (AGPL-3.0).
+% ============================================================================
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{meutemplate-unip}[2026/10/06 v1 adaptador do perfil TCC UNIP]
+
+\RequirePackage[T1]{fontenc}
+\RequirePackage[brazil]{babel}
+% Margens do modelo, medidas em `frontend/css/tcc-unip.css`: topo 30 mm, lateral
+% 30 mm, mancha de 160 mm (o que fecha 20 mm à direita e embaixo num A4).
+\RequirePackage[a4paper,top=30mm,left=30mm,textwidth=160mm,textheight=247mm]{geometry}
+\RequirePackage{meutemplate-academico}
+
+% Citações: a UNIP usa autor-data (NBR 10520) — ver `perfis/estilo-citacao.mts`.
+\RequirePackage[alf,abnt-emphasize=bf,abnt-etal-cite=3,abnt-etal-list=5,abnt-etal-text=it]{abntex2cite}
+\renewcommand{\mtoBibStyle}{abntex2-alf}
+
+% Capítulo vira SEÇÃO numerada (é `article`) e a seção do editor vira
+% subseção — a hierarquia do modelo.
+\renewcommand{\mtoTituloPrimario}[1]{\section{#1}}
+\renewcommand{\mtoTituloSecundario}[1]{\subsection{#1}}
+
+% Corpo e entrelinha medidos: 11,9552 pt / 21,6687 pt (`tcc-unip.css` l.24-25).
+\AtBeginDocument{\fontsize{11.9552}{21.6687}\selectfont}

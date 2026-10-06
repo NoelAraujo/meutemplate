@@ -1,0 +1,180 @@
+% ============================================================================
+% meutemplate-academico.sty — o CORPO acadêmico (ABNT) para os adaptadores.
+%
+% Escrito por nós (AGPL-3.0), não é arquivo de terceiro. Ele dá à classe de cada
+% perfil o vocabulário que o gerador do editor emite
+% (`frontend/src/exportar.ts` + os `toTeX` dos blocos):
+%
+%   \chapterhead{n}{Título}   \subheading{n}{Título}
+%   \gridstart \gridmid \gridend          (a grade do artbook: aqui não existe)
+%   \begin{pullquote}…\end{pullquote} + \quoteauthor{…}     (citação longa)
+%   \begin{sidefigure}…\end{sidefigure} + \sidecaption[..]{..}
+%   \sideequation{…}   \begin{codigo}[lang]…\end{codigo} + \thecodigo
+%   \referencias{arquivo}
+%
+% O QUE O PERFIL ESCOLHE (o adaptador dele redefine, depois de carregar este):
+%   \mtoTituloPrimario, \mtoTituloSecundario, \mtoBibStyle, \mtoCitacaoFonte.
+%
+% As medidas vêm do CSS medido contra os modelos oficiais — o comentário de cada
+% uma diz de onde saiu. Nada aqui é estimativa.
+% ============================================================================
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{meutemplate-academico}[2026/10/06 v1 corpo academico ABNT]
+
+% --- pacotes que o corpo exige -------------------------------------------
+\RequirePackage{graphicx}
+\RequirePackage{amsmath}
+\RequirePackage{amssymb}
+\RequirePackage{xcolor}
+\RequirePackage[normalem]{ulem}
+\RequirePackage{ragged2e}
+\RequirePackage{setspace}
+% ARMADILHA: a `memoir` (a USPSC.cls é uma) EMULA o setspace e não define os
+% comandos minúsculos dele — o log diz "Package setspace emulated by memoir", e
+% `\singlespacing` fica indefinido. Sem estas duas linhas, todo documento da USP
+% morre em "Undefined control sequence" na primeira citação longa e na página de
+% referências (a `memoir` tem `\SingleSpacing`, com maiúscula).
+\providecommand{\setstretch}[1]{\def\baselinestretch{#1}\selectfont}
+\providecommand{\singlespacing}{\setstretch{1.0}}
+\RequirePackage{indentfirst}
+\RequirePackage{listings}
+
+% Cores que o `.tex` nomeia. O artbook.cls define as dele; aqui são as mesmas
+% para o texto de apoio (legenda, crédito) sair no mesmo tom.
+\providecolor{notegray}{gray}{0.35}
+\providecolor{ink}{gray}{0.10}
+
+% Recuo do corpo da legenda em relação ao rótulo: 0,5 cm no artbook.cls (l.98),
+% e o `.tex` escreve `\leftskip=\captionlegendindent`.
+\providecommand{\captionlegendindent}{0.5cm}
+
+% ---------------------------------------------------------------------------
+% Títulos de seção. Quem numera é a CLASSE, não o editor: assim o sumário e as
+% remissões (`\ref`) ficam coerentes com as páginas. O número que o paginador
+% manda em `#1` é o mesmo que a classe vai gerar — ele existe para o caso de a
+% classe não numerar nada.
+% ---------------------------------------------------------------------------
+\providecommand{\mtoTituloPrimario}[1]{\section{#1}}    % `article`: capítulo = seção
+\providecommand{\mtoTituloSecundario}[1]{\subsection{#1}}
+\providecommand{\mtoBibStyle}{abntex2-alf}
+
+\newcommand{\chapterhead}[2]{%
+  \clearpage
+  \mtoTituloPrimario{#2}%
+}
+\newcommand{\subheading}[2]{\mtoTituloSecundario{#2}}
+
+% A grade de duas colunas do artbook não existe em uma coluna: vira nada. O
+% gerador cerca TODO capítulo com ela (ver `exportar.ts`), então os três
+% comandos têm de existir.
+\newcommand{\gridstart}{}
+\newcommand{\gridmid}{}
+\newcommand{\gridend}{}
+
+% ---------------------------------------------------------------------------
+% Citação longa — NBR 10520: recuo de 4 cm, espaço simples e corpo menor, SEM
+% aspas e SEM itálico (o destaque é o recuo).
+%
+% Os números saem do CSS medido: recuo de 40 mm em TODOS os perfis acadêmicos
+% (`academico.css` e os `--*-citacao-rec`), corpo de 10 pt/13,8 pt
+% (`academico.css` l.17-18, `--pequeno`/`--pequeno-ent`).
+% ---------------------------------------------------------------------------
+\providecommand{\mtoCitacaoFonte}{\fontsize{10}{13.8}\selectfont}
+\newenvironment{pullquote}%
+  {\begin{list}{}{%
+     \setlength{\leftmargin}{40mm}%
+     \setlength{\rightmargin}{0pt}%
+     \setlength{\listparindent}{0pt}%
+     \setlength{\itemindent}{0pt}%
+     \setlength{\parsep}{0pt}}%
+   \item\relax\singlespacing\mtoCitacaoFonte}%
+  {\end{list}}
+% O autor da citação sai alinhado à direita, como no perfil (`academico.css`
+% l.195: `.citacao .autor { text-align: right }`).
+\newcommand{\quoteauthor}[1]{\par\nobreak\vspace{2pt}\noindent\hfill(#1)\par}
+
+% ---------------------------------------------------------------------------
+% Figura e elementos de apoio. O gerador emite a imagem e DEPOIS a legenda —
+% é a ordem da NBR 14724 para figura (a identificação vem na parte inferior).
+% ---------------------------------------------------------------------------
+\newenvironment{sidefigure}{\begin{figure}[htbp]\centering}{\end{figure}}
+\providecommand{\sidecaptioncredit}{Autoria própria}
+\def\mtoVazio{}
+\providecommand{\sidecaption}[2][]{%
+  \par\vspace{3pt}%
+  {\justifying\fontsize{10}{13.8}\selectfont\color{notegray}%
+   \setlength{\parindent}{0pt}\setlength{\parskip}{0pt}%
+   \def\mtoLegendaRotulo{#1}%
+   \ifx\mtoLegendaRotulo\mtoVazio\else
+     \noindent\textbf{\textit{\uline{#1}}}\par\vspace{2pt}%
+   \fi
+   \leftskip=\captionlegendindent\relax
+   #2\par}%
+}
+
+% Equação fora da grade (o artbook a encolhe para caber na coluna estreita; em
+% uma coluna ela é uma equação numerada comum).
+\newcommand{\sideequation}[1]{\begin{equation}#1\end{equation}}
+
+% ---------------------------------------------------------------------------
+% Programa (código). O gerador escreve `\begin{codigo}[lang]` e, DEPOIS do
+% ambiente, `\refstepcounter{codigo}` + `\thecodigo` — o número é dinâmico no
+% PDF, como é na folha.
+%
+% ARMADILHAS (as mesmas que o artbook.cls já documenta, l.428-443):
+%   * o corpo é capturado como VERBATIM, então o ambiente tem de nascer de
+%     `\lstnewenvironment` — um `\begin{lstlisting}` dentro de um
+%     `\newenvironment` quebra com "Paragraph ended before \lst@temp";
+%   * o `listings` não lê UTF-8: sem a lista `literate`, acento no código vira
+%     "Invalid UTF-8 byte sequence";
+%   * `upquote` devolve a aspa reta (o padrão do listings troca por curva e
+%     corrompe qualquer string em Python).
+% ---------------------------------------------------------------------------
+\newcounter{codigo}
+\renewcommand{\thecodigo}{\arabic{codigo}}
+\RequirePackage{upquote}
+\lstdefinestyle{meutemplatecodigo}{%
+  upquote=true,
+  breaklines=true,
+  columns=fullflexible,
+  showstringspaces=false,
+  basicstyle=\ttfamily\small,
+  literate={á}{{\'a}}1 {à}{{\`a}}1 {â}{{\^a}}1 {ã}{{\~a}}1
+           {é}{{\'e}}1 {ê}{{\^e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ô}{{\^o}}1
+           {õ}{{\~o}}1 {ú}{{\'u}}1 {ü}{{\"u}}1 {ç}{{\c c}}1
+           {Á}{{\'A}}1 {À}{{\`A}}1 {Â}{{\^A}}1 {Ã}{{\~A}}1
+           {É}{{\'E}}1 {Ê}{{\^E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ô}{{\^O}}1
+           {Õ}{{\~O}}1 {Ú}{{\'U}}1 {Ç}{{\c C}}1,
+}
+\lstnewenvironment{codigo}[1][]{%
+  \def\mtoLinguagem{#1}%
+  \ifx\mtoLinguagem\mtoVazio
+    \lstset{style=meutemplatecodigo}%
+  \else
+    \lstset{style=meutemplatecodigo,language=#1}%
+  \fi
+}{}
+
+% ---------------------------------------------------------------------------
+% Referências. Mesma estrutura do artbook.cls (`\referencias`), mas com o estilo
+% bibliográfico do perfil: autor-data usa o alfabético, os numéricos usam o
+% numérico.
+%
+% QUEM CARREGA A `abntex2cite` É O ADAPTADOR DE CADA PERFIL — as opções mudam
+% (`alf` para autor-data, `num` para os numéricos) e a `ita.cls`, por exemplo,
+% já a carrega com as dela.
+% ---------------------------------------------------------------------------
+\newcommand{\referencias}[1]{%
+  \clearpage
+  \begingroup
+    % QUEM IMPRIME O TÍTULO É A CLASSE, não nós: imprimir aqui também dava
+    % "Referências" seguido de "Referências Bibliográficas" (o `\bibname` do
+    % book/babel). O nome ABNT é "Referências" — então o que se troca é o nome
+    % que a classe usa, não o cabeçalho.
+    \ifdefined\bibname\renewcommand{\bibname}{\refname}\fi
+    \singlespacing
+    \setlength{\parskip}{6pt}%
+    \bibliographystyle{\mtoBibStyle}%
+    \bibliography{#1}%
+  \endgroup
+}

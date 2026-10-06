@@ -676,6 +676,34 @@ Autoral-only (`exportacaoLatexDisponivel`): o pacote só podia sair no Autoral
 porque as classes não estavam versionadas — e ele embutia a `artbook.cls` fixa em
 qualquer perfil, o que **não reproduz** o template escolhido.
 
+**Fase 2 — feito (2026-10-06):** o pacote sai POR PERFIL. O contrato é um só,
+`frontend/exportacao-latex.json`, lido pelos DOIS lados: o frontend monta o
+preâmbulo (`perfis/exportacao-latex.mts` → `\documentclass[opções]{classe}` +
+`\inputencoding`/`inputenc` + adaptador) e o backend monta o `.zip`
+(`pacote_do_perfil`/`arquivos_da_classe`/`readme_do_pacote`, em `serve.py`), com a
+classe vendorizada, os adaptadores, a LICENÇA junto e um README que diz o motor,
+as dependências do TeX Live e o que é aproximação. O manifesto mora dentro de
+`frontend/` de propósito: o estágio de build da imagem copia `frontend/` e
+`packages/`, não `referencia/`.
+
+Os adaptadores são NOSSOS (AGPL), em `referencia/adaptadores/`:
+`meutemplate-academico.sty` (o corpo ABNT comum: `\chapterhead`, `\subheading`,
+grade que vira nada, citação longa de 40 mm/simples, figura, programa, referências)
+e um por família de classe (`-ita`, `-unip`, `-unifesp`, `-usp`). Números com a
+fonte citada (CSS medido ou o modelo oficial).
+
+**Armadilhas pagas nesta fase:** (a) a `memoir` — que a `USPSC.cls` carrega —
+EMULA o `setspace` e não define `\singlespacing` (o log diz "Package setspace
+emulated by memoir"): sem `\providecommand{\setstretch}`/`\singlespacing` o
+documento da USP morre em "Undefined control sequence"; (b) o `listings` exige
+`\lstnewenvironment` (um `\begin{lstlisting}` dentro de `\newenvironment`
+quebra) e não lê UTF-8 sem a lista `literate` — as duas já estavam documentadas
+no `artbook.cls`; (c) a `ita.cls` exige o GRAU na opção da classe (`tg`/`msc`/
+`dsc`), e o grau sai do campo `tipoTrabalho` da folha de rosto — a regra está no
+manifesto (`opcoesDeGrau`), não espalhada no código; (d) o `helvet` (aproximação
+do Arial na UNIFESP) pode não estar instalado: o adaptador usa `\IfFileExists` e
+avisa no log em vez de morrer.
+
 **Fase 1 — feito (2026-10-06):** `referencia/classes/{ita,usp,unip,unifesp}/`,
 cada uma com `LEIA-ME.md` (origem, licença, `sha256` de cada arquivo) e o texto
 da licença junto: `ita/LICENSE` (GPL-2, do próprio pacote oficial) e
@@ -696,12 +724,19 @@ exit 0, zero erros, texto certo no PDF.
 compilando por classe). Testado nos dois sentidos: mexer num `.def` ou soltar um
 arquivo novo sem registrar **falha**.
 
-**Fase 2 (próxima):** o pacote por perfil — `\documentclass` e classe próprios em
-`frontend/src/exportar.ts` + `backend/serve.py::_exportar_pacote`, os adaptadores
-`meutemplate-{unip,unifesp}.sty` (nossos, AGPL) e o README do pacote por modelo.
-**Fase 3:** os pré-textuais em TeX (hoje os blocos `pretextuais-*` devolvem `''`
-em `toTeX`). **Fase 4:** compilar cada perfil e conferir contra o modelo oficial
-— e só então **remover o portão**. O pacote da UNIFESP é **aproximação
+**Provas:** `testes/check-exportacao-perfil.py` (sobe o servidor, pede
+`/api/exportar` para os SETE perfis e abre o zip: classe, adaptadores, licença,
+`fonts/` só no artbook, README com motor/dependências/aviso) e
+`testes/conferir-pacotes-latex.py` (gera o `.tex` pelo MESMO código do editor e
+roda `motor → bibtex → motor → motor`: **os sete compilam**, zero erros), ambos no
+`testes/check.sh`. No Node, `perfis/exportacao-latex.test.mjs` prova que o
+manifesto cobre o catálogo inteiro, que todo caminho citado existe no disco e que
+o grau do ITA sai do documento.
+
+**Fase 3 (próxima):** os pré-textuais em TeX (hoje os blocos `pretextuais-*`
+devolvem `''` em `toTeX`) — sem eles o pacote acadêmico sai sem capa, folha de
+rosto, ficha e sumário. **Fase 4:** conferir a mancha/paginação contra o modelo
+oficial de cada perfil e só então **remover o portão**. O pacote da UNIFESP é **aproximação
 declarada** (decisão do dono), e o README dele tem de dizer isso.
 
 **A armadilha:** o `<select>`-ponte tinha a lista de perfis fixa no HTML e o card

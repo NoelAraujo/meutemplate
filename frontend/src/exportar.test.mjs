@@ -31,7 +31,7 @@ test('documento mínimo: o .tex sai exatamente assim', () => {
     b('t1', 'paragrafo', { texto: 'Um parágrafo.' }),
   ]);
   assert.equal(gerarTeX(d, new Map([['c1', 'Aula 01']])),
-    '% Gerado pelo editor web/ do projeto. Compila com artbook.cls.\n'
+    '% Gerado pelo editor. Perfil: artbook. Compila com xelatex (ver README.md do pacote).\n'
     + '\\documentclass{artbook}\n'
     + '\n\\begin{document}\n\n'
     + '\\clearpage\n'

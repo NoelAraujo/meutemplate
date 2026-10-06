@@ -1,0 +1,203 @@
+{
+  "versao": 1,
+  "_leiaMe": [
+    "Contrato do pacote LaTeX POR PERFIL. Este arquivo é lido pelos DOIS lados:",
+    "o frontend monta o preâmbulo do .tex (src/perfis/exportacao-latex.mts) e o",
+    "backend monta o .zip (serve.py::_exportar_pacote, que lê este JSON do disco).",
+    "Ele mora dentro de frontend/ porque o estágio de build da imagem Docker copia",
+    "frontend/ e packages/ — e NÃO referencia/ —, então um manifesto lá fora",
+    "quebraria o build. Os caminhos de `arquivosDeClasse` e `adaptadores` são",
+    "relativos à RAIZ do repositório (WEB_ROOT no serve.py)."
+  ],
+  "perfis": {
+    "artbook": {
+      "classe": "artbook",
+      "opcoes": [],
+      "motor": "xelatex",
+      "arquivosDeClasse": {
+        "pasta": "referencia",
+        "arquivos": [
+          "artbook.cls"
+        ]
+      },
+      "adaptadores": [],
+      "fontes": true,
+      "citacao": "na-classe",
+      "dependencias": [
+        "abntex2"
+      ],
+      "aproximado": false,
+      "observacoes": "A classe do proprio editor: traz a grade de duas colunas, as pranchas e as fontes da pasta fonts/. xelatex ou lualatex carregam as fontes OTF de fonts/; com pdflatex a classe usa o tgheros do sistema no lugar delas. A classe ja carrega os pacotes que precisa (geometry, iftex, fontspec, xcolor, tikz, fancyhdr, paracol, needspace, ragged2e, microtype, graphicx, amsmath, amssymb, ulem, xurl) e a abntex2cite para as referencias."
+    },
+    "tg-ita": {
+      "classe": "ita",
+      "opcoes": [
+        "tg"
+      ],
+      "motor": "pdflatex",
+      "posClasse": [
+        "\\inputencoding{utf8}"
+      ],
+      "arquivosDeClasse": {
+        "pasta": "referencia/classes/ita",
+        "todos": true
+      },
+      "adaptadores": [
+        "meutemplate-ita"
+      ],
+      "fontes": false,
+      "citacao": "adaptador",
+      "dependencias": [
+        "abntex2"
+      ],
+      "aproximado": false,
+      "observacoes": "A ita.cls exige o grau na opção da classe: `tg` (graduação), `msc` (mestrado), `dsc` (doutorado), `quali` (qualificação). O `\\inputencoding{utf8}` é obrigatório: a classe pede inputenc latin1 e o nosso .tex é UTF-8."
+    },
+    "tese-ita": {
+      "classe": "ita",
+      "opcoes": [
+        "msc"
+      ],
+      "opcoesDeGrau": {
+        "campo": "tipoTrabalho",
+        "tese": "dsc",
+        "dissertacao": "msc"
+      },
+      "motor": "pdflatex",
+      "posClasse": [
+        "\\inputencoding{utf8}"
+      ],
+      "arquivosDeClasse": {
+        "pasta": "referencia/classes/ita",
+        "todos": true
+      },
+      "adaptadores": [
+        "meutemplate-ita"
+      ],
+      "fontes": false,
+      "citacao": "adaptador",
+      "dependencias": [
+        "abntex2"
+      ],
+      "aproximado": false,
+      "observacoes": "O grau sai do campo `tipoTrabalho` da folha de rosto (\"Dissertação\" → msc, \"Tese\" → dsc); sem ele, vale o padrão msc. A ita.cls exige o grau na opção da classe."
+    },
+    "tcc-unip": {
+      "classe": "article",
+      "opcoes": [
+        "12pt",
+        "a4paper",
+        "twoside"
+      ],
+      "motor": "pdflatex",
+      "posClasse": [
+        "\\usepackage[utf8]{inputenc}",
+        "\\usepackage[T1]{fontenc}"
+      ],
+      "arquivosDeClasse": {
+        "pasta": "referencia/classes/unip",
+        "todos": true
+      },
+      "adaptadores": [
+        "meutemplate-unip"
+      ],
+      "fontes": false,
+      "citacao": "adaptador",
+      "dependencias": [
+        "abntex2"
+      ],
+      "aproximado": false,
+      "observacoes": "O modelo oficial da UNIP é `article` + preâmbulo próprio; as medidas do layout vêm do CSS medido contra ele (frontend/css/tcc-unip.css) e o adaptador as aplica em LaTeX."
+    },
+    "tese-unifesp": {
+      "classe": "article",
+      "opcoes": [
+        "12pt",
+        "a4paper"
+      ],
+      "motor": "pdflatex",
+      "posClasse": [
+        "\\usepackage[utf8]{inputenc}",
+        "\\usepackage[T1]{fontenc}"
+      ],
+      "arquivosDeClasse": {
+        "pasta": "referencia/classes/unifesp",
+        "todos": true
+      },
+      "adaptadores": [
+        "meutemplate-unifesp"
+      ],
+      "fontes": false,
+      "citacao": "adaptador",
+      "dependencias": [
+        "abntex2",
+        "helvet"
+      ],
+      "aproximado": true,
+      "observacoes": "APROXIMAÇÃO DECLARADA: a Biblioteca da UNIFESP publica a norma e os modelos em Word, não em LaTeX. O perfil segue a norma escrita (6.ª ed., 2026) e o caminho fiel continua sendo Imprimir / PDF. A fonte do modelo é Arial; aqui ela sai como Helvetica/Nimbus Sans, que é o equivalente métrico disponível no LaTeX."
+    },
+    "usp-ifsc": {
+      "classe": "USPSC",
+      "opcoes": [
+        "12pt",
+        "openright",
+        "twoside",
+        "a4paper",
+        "chapter=TITLE",
+        "brazil"
+      ],
+      "motor": "pdflatex",
+      "posClasse": [
+        "\\usepackage[utf8]{inputenc}",
+        "\\usepackage[T1]{fontenc}"
+      ],
+      "arquivosDeClasse": {
+        "pasta": "referencia/classes/usp",
+        "todos": true
+      },
+      "adaptadores": [
+        "meutemplate-usp"
+      ],
+      "fontes": false,
+      "citacao": "adaptador",
+      "dependencias": [
+        "memoir",
+        "abntex2"
+      ],
+      "aproximado": false,
+      "observacoes": "A USPSC.cls carrega a memoir e as citações vêm da abntex2cite (numérico, como no modelo oficial do IFSC). O modelo oficial também passa `french` e `spanish` ao babel — que exigem `babel-french`/`babel-spanish` instalados; aqui ficam de fora, senão o pacote não compila numa instalação mínima. O `.bst` próprio da USP (abntex2-num-USPSC) não é distribuído: a lista usa o abntex2-num do TeX Live."
+    },
+    "usp-ifsc-en": {
+      "classe": "USPSC",
+      "opcoes": [
+        "12pt",
+        "openright",
+        "twoside",
+        "a4paper",
+        "chapter=TITLE",
+        "english",
+        "brazil"
+      ],
+      "motor": "pdflatex",
+      "posClasse": [
+        "\\usepackage[utf8]{inputenc}",
+        "\\usepackage[T1]{fontenc}"
+      ],
+      "arquivosDeClasse": {
+        "pasta": "referencia/classes/usp",
+        "todos": true
+      },
+      "adaptadores": [
+        "meutemplate-usp"
+      ],
+      "fontes": false,
+      "citacao": "adaptador",
+      "dependencias": [
+        "memoir",
+        "abntex2"
+      ],
+      "aproximado": false,
+      "observacoes": "Mesma classe do perfil em português, com `english` no babel (o resumo vira abstract e vem primeiro)."
+    }
+  }
+}

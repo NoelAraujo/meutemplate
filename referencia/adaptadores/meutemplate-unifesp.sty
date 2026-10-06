@@ -1,0 +1,47 @@
+% ============================================================================
+% meutemplate-unifesp.sty — adaptador do perfil Tese UNIFESP.
+%
+% ⚠️ APROXIMAÇÃO DECLARADA. A Biblioteca da UNIFESP publica a norma e os modelos
+% em Word, não em LaTeX (ver `referencia/classes/unifesp/LEIA-ME.md`). O perfil
+% segue a NORMA escrita (6.ª ed., 2026) e o caminho fiel continua sendo
+% Imprimir / PDF. O README do pacote exportado repete este aviso.
+%
+% A fonte do modelo é Arial; aqui ela sai como Helvetica/Nimbus Sans, que é o
+% equivalente métrico disponível no LaTeX com pdfLaTeX.
+%
+% Escrito por nós (AGPL-3.0).
+% ============================================================================
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{meutemplate-unifesp}[2026/10/06 v1 adaptador do perfil Tese UNIFESP]
+
+\RequirePackage[T1]{fontenc}
+\RequirePackage[brazil]{babel}
+% Arial não existe no LaTeX; o equivalente métrico é a Helvetica/Nimbus Sans do
+% pacote `helvet` (texlive-helvet). O `\IfFileExists` é deliberado: sem as
+% métricas da fonte instaladas o pacote ainda COMPILA (avisa e segue com a fonte
+% padrão), em vez de morrer — este perfil já é uma aproximação declarada, e
+% travar a compilação por causa da fonte seria pior que a diferença visual.
+\IfFileExists{phvr8t.tfm}{%
+  \RequirePackage[scaled]{helvet}%
+  \renewcommand{\familydefault}{\sfdefault}%
+}{%
+  \PackageWarning{meutemplate-unifesp}{%
+    helvet (texlive-helvet) nao instalado: o texto sai na fonte padrao, e nao em%
+    Helvetica/Arial. Instale texlive-helvet para chegar perto do modelo}%
+}
+% Margens medidas em `frontend/css/tese-unifesp.css`: topo 30 mm, lateral 30 mm,
+% mancha de 160 mm.
+\RequirePackage[a4paper,top=30mm,left=30mm,textwidth=160mm,textheight=247mm]{geometry}
+\RequirePackage{meutemplate-academico}
+
+% A UNIFESP adota o estilo Vancouver (numérico) — ver `perfis/estilo-citacao.mts`.
+% A lista, porém, sai com o `abntex2-num`: não existe `.bst` Vancouver no TeX
+% Live, e esta é uma das razões de o pacote ser declarado aproximado.
+\RequirePackage[num,abnt-emphasize=bf,abnt-etal-cite=3,abnt-etal-list=5,abnt-etal-text=it]{abntex2cite}
+\renewcommand{\mtoBibStyle}{abntex2-num}
+
+\renewcommand{\mtoTituloPrimario}[1]{\section{#1}}
+\renewcommand{\mtoTituloSecundario}[1]{\subsection{#1}}
+
+% Corpo e entrelinha medidos: 12 pt / 20,7 pt (`tese-unifesp.css` l.46-49).
+\AtBeginDocument{\fontsize{12}{20.7}\selectfont}

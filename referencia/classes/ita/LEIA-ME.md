@@ -38,13 +38,14 @@ registrado para que a conferência não dependa da pasta de mockup (que é local
 | `dscfem.def` | `557f189652f040fa6687d375fc4d694c38b6758a3ecb463d5a4fac1cd35efdd6` |
 | `quali.def` | `ee9f408448f8b330bf85a11bc5ba8ac6fc9e8e0da8cd1ac4699052f0889d663c` |
 | `qualifem.def` | `75a042243a37942c6ed61f909f9da80399b17be5fb5d4ec2646caba7f490b94a` |
+| `makeglo.sty` | `9b43abad1fc90b9ec41c037bf328383730bdd137f68c64bccce08c16ee2ad545` |
 | `itabr.babel` | `557afe14c31cad49343c92532fac9621205b1d760b7f3ced72ec2ba0c3a85000` |
 | `itaeng.babel` | `030fbe0cd7d447673824f11b301a7c53d1f549e08c482f40a65aacddbf2680a9` |
-| `abntex-abrev.sty` | `60268517bcfcba6dfc3750e18ac15e65acaeb0d231fa35668fabbb0da23e1c9e` |
-| `abntex-abrev-pt_BR.def` | `225fa5aceb42ea1707d5ffb9183af9a1c3c61a281d39831b605ad672ae06364e` |
-| `makeglo.sty` | `9b43abad1fc90b9ec41c037bf328383730bdd137f68c64bccce08c16ee2ad545` |
-| `makeglo.ist` | `5d5ecef1db4151bd36355cbf19f27675e41c55c6e23afddcbcbea46393f46c24` |
 | `LICENSE` | `8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643` |
+
+A `ita.cls` carrega a `abntex2cite` (linha 195, opções `alf,abnt-emphasize=bf,…`),
+que vem do pacote **`abntex2`** do TeX Live — por isso ele é dependência do
+pacote exportado, e não um arquivo vendorizado aqui.
 
 `testes/conferir-classes-vendorizadas.py` refaz essa conta.
 
@@ -80,9 +81,15 @@ para nós: nosso conteúdo é UTF-8 e traz travessão e aspas curvas.
 
 ## O que **não** veio, e por quê
 
-- `*.bst` (`abnt-alf.bst`, `abnt-num.bst`), `cvs-id.def`, `abnt-options.bib` — são
-  do estilo bibliográfico do modelo oficial; o pacote do editor monta a lista de
-  referências pelo gerador dele, sem BibTeX.
+- `abntex-abrev.sty` e `abntex-abrev-pt_BR.def` — a classe **não** os carrega
+  (conferido na lista de `\RequirePackage`/`\input` dela). O modelo oficial os
+  usa para a lista de abreviaturas, que o editor gera sozinho.
+- `makeglo.ist` — o estilo do `makeindex` para o glossário do modelo oficial. O
+  **`makeglo.sty` fica** (a `ita.cls` o carrega na linha 157); o `.ist` só entra
+  na hora de rodar o `makeindex`, que o editor não usa.
+- `*.bst` (`abnt-alf.bst`, `abnt-num.bst`), `cvs-id.def`, `abnt-options.bib` — o
+  estilo bibliográfico do modelo oficial; a classe já pede a `abntex2cite`, que
+  traz os `.bst` dela no TeX Live.
 - `tese.tex`, `Cap*/`, `AneA/`, `ApeA/`, `Referencias/`, `.aux/.log/.dvi/.ps` —
   conteúdo de exemplo do modelo, não classe.
 - `ita.cls.bak` e a versão latin1 do `.cls` — a versão é a UTF-8 (acima).

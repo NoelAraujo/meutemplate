@@ -1,0 +1,26 @@
+% ============================================================================
+% meutemplate-usp.sty — adaptador dos perfis USP IFSC (português e inglês).
+%
+% A classe é a `USPSC.cls` oficial (vendorizada em `referencia/classes/usp/`),
+% que carrega a `memoir` e já traz as margens e o estilo das folhas do modelo.
+% O que ela NÃO faz é carregar a citação: o modelo oficial do IFSC usa
+% `\usepackage[num, …]{abntex2cite}` + `\usepackage{cite}` (agrupa citações
+% numéricas consecutivas), e é isso que este adaptador faz.
+%
+% O `.bst` próprio da USP (`abntex2-num-USPSC`) NÃO é distribuído — a lista usa
+% o `abntex2-num` do TeX Live, e o README do pacote avisa que a formatação das
+% entradas pode divergir em detalhe.
+%
+% Escrito por nós (AGPL-3.0).
+% ============================================================================
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{meutemplate-usp}[2026/10/06 v1 adaptador dos perfis USP IFSC]
+
+\RequirePackage{meutemplate-academico}
+\RequirePackage{cite}
+\RequirePackage[num,abnt-emphasize=bf,abnt-thesis-year=both,abnt-repeated-author-omit=no,abnt-last-names=abnt,abnt-etal-cite=3,abnt-etal-list=3,abnt-etal-text=it,abnt-and-type=e,abnt-doi=doi,abnt-url-package=none,abnt-verbatim-entry=no]{abntex2cite}
+\renewcommand{\mtoBibStyle}{abntex2-num}
+
+% A USPSC é uma extensão da memoir: `\chapter` numerado é o que o modelo usa.
+\renewcommand{\mtoTituloPrimario}[1]{\chapter{#1}}
+\renewcommand{\mtoTituloSecundario}[1]{\section{#1}}
