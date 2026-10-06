@@ -447,6 +447,18 @@ Feito nesta rodada:
   perfis podem compartilhar um arquivo): ela agora cobre os SEIS perfis, e a USP
   entrou com zero classe morta.
 
+Mais nesta rodada:
+
+- o `auditar-css.mjs` passou a ler a lista de perfis e o CSS **do catálogo**, e
+  cobre os SEIS perfis (a USP entrou com zero classe morta);
+- o `conferir-conformidade.py` ganhou a amostra dos dois perfis da USP — com uma
+  folha de VERSO, que é onde a mancha espelhada se prova — e as regras da mancha
+  (anverso 30 mm × verso 20 mm), do título em caixa alta a 12 pt, do recuo de
+  1,3 cm e do fólio a 18,48 mm. São **172 regras em 6 perfis**;
+- e foi ele que achou o primeiro buraco do perfil: o título SEM indicativo
+  (REFERÊNCIAS, APÊNDICE) não estava centralizado — a NBR 14724:2024 §5.2.3
+  manda centrar, e a regra mora no CSS de cada perfil, não no `academico.css`.
+
 **O que falta:** o gerador das folhas pré-textuais do IFSC (capa, rosto, ficha,
 errata, aprovação, dedicatória, agradecimentos, epígrafe, resumo, abstract,
 listas e sumário) com o `frenteVerso` ligado por padrão; as regras de CSS dessas
