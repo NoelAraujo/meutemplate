@@ -269,12 +269,71 @@ function inserirBlocoNoPosTextual(tipo: string | undefined, indice: number, dest
   return true;
 }
 
+/**
+ * Acrescenta um apêndice (ou um anexo) ao trabalho.
+ *
+ * O PRIMEIRO de cada tipo é o A — e o A não é um bloco novo: ele mora no bloco
+ * pré-textual (`temApendice`/`tituloApendice`/`conteudoApendice`), que é a folha
+ * que o perfil sabe imprimir. Criar um marcador aqui daria um "APÊNDICE B"
+ * órfão: a letra B pressupõe um A que não existe, e `gerarPaginasPosTextuaisUnip`
+ * ainda ESCONDE os extras enquanto o A não estiver ligado — o autor clicava em
+ * "Novo apêndice" e recebia um B sem A nenhum. Por isso o primeiro clique LIGA
+ * o A (e o título dele já fica editável na folha); do segundo em diante nasce um
+ * marcador com a letra livre seguinte.
+ *
+ * Nos dois caminhos a folha nova entra na VISTA: ela nasce no fim do documento,
+ * e sem rolar o autor clica e não vê nada acontecer.
+ */
 function adicionarElementoPosTextual(tipoElemento: string | undefined) {
   if (!['apendice', 'anexo'].includes(tipoElemento!) || (noModoColaborativo() && !estado.salaColaborativa?.editavel)) return;
+  const ehApendice = tipoElemento === 'apendice';
+  const campo = ehApendice ? 'conteudoApendice' : 'conteudoAnexo';
+  const ligado = ehApendice ? 'temApendice' : 'temAnexo';
+  const tituloDoEmbutido = ehApendice ? 'tituloApendice' : 'tituloAnexo';
+  const grupoDoEmbutido = ehApendice ? '__apendice-unip' : '__anexo-unip';
   let pre = st.doc.blocks.find((b) => b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP);
-  const usados = new Set(st.doc.blocks.map((b) => b.dados?._posTextual as PosTextualMarcado | undefined)
-    .filter((pos): pos is PosTextualMarcado => !!pos?.marcador && pos.tipoElemento === tipoElemento)
-    .map((pos) => pos.letra));
+  const marcadores = st.doc.blocks
+    .map((b) => b.dados?._posTextual as PosTextualMarcado | undefined)
+    .filter((pos): pos is PosTextualMarcado => !!pos?.marcador && pos.tipoElemento === tipoElemento);
+  const ehPrimeiro = pre?.dados?.[ligado] !== true && !marcadores.length;
+  /** Cria o bloco pré-textual se o documento ainda não tiver um. */
+  const garantirPretextual = (): void => {
+    if (pre) return;
+    const preId = st.insertBlockAt({ indice: 0, tipo: TIPO_BLOCO.PRETEXTUAIS_UNIP,
+      dados: structuredClone((blocks as Record<string, { defaults: Record<string, any> }>)[TIPO_BLOCO.PRETEXTUAIS_UNIP].defaults), semHistorico: true });
+    pre = st.blocoPorId(preId) ?? undefined;
+  };
+  /** Traz para a vista a folha que acabou de nascer (o alvo pode não existir
+   *  num documento ainda sem conteúdo — aí não há folha para mostrar).
+   *
+   *  Revela o PAPEL inteiro, e não o cabeçalho: revelando só o título, a conta
+   *  do `revelarBloco` encosta o título na borda de baixo da vista e o corpo da
+   *  página fica fora dela — o autor vê que algo aconteceu, mas não o apêndice. */
+  const revelar = (seletor: string): void => {
+    const folha = elPaginas.querySelector<HTMLElement>(seletor);
+    const alvo = folha?.closest<HTMLElement>('.papel') ?? folha;
+    if (alvo) deps.revelarBloco(alvo);
+  };
+
+  st.checkpoint();
+  if (ehPrimeiro) {
+    let idPre = '';
+    const ligar = () => {
+      garantirPretextual();
+      idPre = pre!.id;
+      st.updateDados(idPre, ligado, true);
+      if (noModoColaborativo()) publicarEstruturaColaborativa();
+    };
+    if (noModoColaborativo()) estado.salaColaborativa!.sessao!.doc.transact(ligar, ORIGEM_LOCAL);
+    else ligar();
+    deps.renderizar({ inspetor: true });
+    revelar(`[data-pos-textual-grupo="${grupoDoEmbutido}"]`);
+    const titulo = elPaginas.querySelector(`[data-id="${idPre}"][data-campo="${tituloDoEmbutido}"]`);
+    if (titulo) (titulo as HTMLElement).focus({ preventScroll: true });
+    return;
+  }
+
+  const usados = new Set(marcadores.map((pos) => pos.letra));
   let letra = 'B';
   while (usados.has(letra)) {
     const chars = [...letra];
@@ -283,14 +342,9 @@ function adicionarElementoPosTextual(tipoElemento: string | undefined) {
     if (i < 0) chars.unshift('A'); else chars[i] = String.fromCharCode(chars[i].charCodeAt(0) + 1);
     letra = chars.join('');
   }
-  const campo = tipoElemento === 'apendice' ? 'conteudoApendice' : 'conteudoAnexo';
   let id;
   const criar = () => {
-    if (!pre) {
-      const preId = st.insertBlockAt({ indice: 0, tipo: TIPO_BLOCO.PRETEXTUAIS_UNIP,
-    dados: structuredClone((blocks as Record<string, { defaults: Record<string, any> }>)[TIPO_BLOCO.PRETEXTUAIS_UNIP].defaults), semHistorico: true });
-      pre = st.blocoPorId(preId) ?? undefined;
-    }
+    garantirPretextual();
     id = st.insertBlockAt({ indice: st.doc.blocks.length, tipo: TIPO_BLOCO.CAPITULO,
     dados: { ...structuredClone((blocks as Record<string, { defaults: Record<string, any> }>)[TIPO_BLOCO.CAPITULO]?.defaults || {}),
         titulo: `Título do ${tipoElemento}` }, semHistorico: true });
@@ -298,13 +352,13 @@ function adicionarElementoPosTextual(tipoElemento: string | undefined) {
     if (marcador) marcador.dados._posTextual = {
     id: pre!.id, campo, grupo: id, letra, tipoElemento, marcador: true,
 };
-    st.updateDados(pre!.id, tipoElemento === 'apendice' ? 'temApendice' : 'temAnexo', true);
+    st.updateDados(pre!.id, ligado, true);
     if (noModoColaborativo()) publicarEstruturaColaborativa();
   };
-  st.checkpoint();
   if (noModoColaborativo()) estado.salaColaborativa!.sessao!.doc.transact(criar, ORIGEM_LOCAL);
   else criar();
   deps.renderizar({ inspetor: true });
+  revelar(`[data-id="${id}"][data-nome]`);
   const titulo = elPaginas.querySelector(`[data-id="${id}"][data-campo="titulo"]`);
   if (titulo) (titulo as HTMLElement).focus({ preventScroll: true });
 }

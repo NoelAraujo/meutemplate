@@ -475,11 +475,6 @@ li.sortable-fallback .acoes, li.sortable-fallback .marca { display: none; }
 .pagina-cabecalho:hover { color: var(--ui-acento); background: transparent; }
 .pagina-alvo .pagina-cabecalho { color: var(--ui-acento); }
 .pagina-grupo-pos-textual { border-left-color: color-mix(in srgb, var(--ui-acento) 35%, transparent); }
-.comandos-pos-textuais { list-style: none; padding: 9px; margin: 0 0 10px; border: 1px solid var(--ui-linha); border-radius: 7px; background: var(--ui-painel-2); }
-.comandos-pos-textuais > span { display: block; margin-bottom: 7px; font-size: 11px; font-weight: 700; color: var(--ui-texto); }
-.comandos-pos-textuais > div { display: flex; flex-wrap: wrap; gap: 6px; }
-.comandos-pos-textuais button { border: 1px solid var(--ui-acento); border-radius: 5px; padding: 5px 7px; background: transparent; color: var(--ui-acento); cursor: pointer; }
-.comandos-pos-textuais button:hover { background: var(--ui-acento); color: #fff; }
 .pagina-cabecalho-pos-textual { cursor: default; }
 .pagina-cabecalho-pos-textual:hover { color: var(--ui-texto); }
 .pagina-titulo { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

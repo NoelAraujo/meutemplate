@@ -62,7 +62,6 @@ const listas = criarListasDeBlocos({
   irParaPagina: (numero) => rolarAtePagina(numero),
   selecionarCelula: (id, linha, tipo) => selecionarCelulaDaLinha(id, linha, tipo),
   aoMudarEstrutura: deps.colaboracao.publicarEstruturaColaborativa,
-  aoAdicionarPosTextual: deps.colaboracao.adicionarElementoPosTextual,
 });
 
 /**

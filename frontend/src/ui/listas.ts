@@ -140,7 +140,6 @@ export interface OpcoesDasListas {
   /** Escolhe a célula clicada na lista (o app abre o painel dela). */
   selecionarCelula: (id: string, linha: string | null, tipo: string | null) => void;
   aoMudarEstrutura?: () => void;
-  aoAdicionarPosTextual?: (tipo: string | undefined) => void;
 }
 
 /** O que os callbacks do Sortable (vendor) entregam. */
@@ -167,7 +166,7 @@ interface SortableCriado {
 export function criarListasDeBlocos({
   elLista, elListaPretextuais = null, elPainelPretextuais = null, elListaRefs, numeros, paginas, referenciasCitadas, celulaAtual, redesenhar,
   previsualizarDocumento, destacar, irParaPagina, selecionarCelula,
-  aoMudarEstrutura = () => {}, aoAdicionarPosTextual = () => {},
+  aoMudarEstrutura = () => {},
 }: OpcoesDasListas): { desenhar: () => void; ligarArrasto: () => void; estaArrastando: () => boolean } {
   // Um arrasto termina com um clique; sem esta trava o bloco seria selecionado
   // logo depois de solto, e o clique poderia cair num botão da linha.
@@ -272,15 +271,11 @@ export function criarListasDeBlocos({
     const rolagem = scroller?.scrollTop ?? 0;
     elLista.innerHTML = '';
     const frag = document.createDocumentFragment();
+    // Os apêndices e anexos NÃO se criam daqui: quem cria é a paleta (aba
+    // Inserir), onde estão todos os outros elementos. Este painel é a ÁRVORE do
+    // que já existe — e os grupos abaixo (APÊNDICE A, ANEXO A…) já dizem onde
+    // cada elemento está e em que página.
     let ordem = 0;
-    if (unipAtivo) {
-      const comandos = document.createElement('li');
-      comandos.className = 'comandos-pos-textuais';
-      comandos.innerHTML = '<span>Apêndices e anexos</span>'
-        + '<div><button type="button" data-adicionar-pos-textual="apendice">+ Novo apêndice</button>'
-        + '<button type="button" data-adicionar-pos-textual="anexo">+ Novo anexo</button></div>';
-      frag.appendChild(comandos);
-    }
     // `ordem` é a numeração das linhas (1..N, na ordem do livro), e por isso o
     // contador vive aqui: os grupos são desenhados em profundidade, mas a
     // contagem atravessa a árvore inteira.
@@ -698,11 +693,6 @@ export function criarListasDeBlocos({
   function aoClicar(e: MouseEvent): void {
     if (arrastouRecentemente) return;
     const alvo = e.target as Element | null;
-    const adicionarPosTextual = alvo?.closest<HTMLElement>('[data-adicionar-pos-textual]');
-    if (adicionarPosTextual) {
-      aoAdicionarPosTextual(adicionarPosTextual.dataset.adicionarPosTextual);
-      return;
-    }
     // A seta fixa o grupo aberto (desfaz no segundo clique): é o único jeito
     // de deixar um nível aberto sem manter o cursor em cima.
     const chev = alvo?.closest<HTMLElement>('.chev');
@@ -876,7 +866,7 @@ export function criarListasDeBlocos({
     // inteira aqui a faria explodir a cada rolada. O arrasto (segurar) abre.
     if (e.button !== 0 || arrastando || e.pointerType === 'touch') return;
     const alvo = e.target as Element | null;
-    if (alvo?.closest('.acoes, .chev, .pagina-cabecalho, [data-adicionar-pos-textual]')) return;
+    if (alvo?.closest('.acoes, .chev, .pagina-cabecalho')) return;
     const li = alvo?.closest<HTMLElement>('li[data-id], li.linha-filha');
     if (!li) return;
     li.classList.add('segurando');
