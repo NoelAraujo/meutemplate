@@ -227,10 +227,13 @@ html[data-perfil-documento="tg-ita"] .pagina-pretextual h1 { position: absolute;
  * "Agradecimentos, Lista de Figuras, ..., Sumário, Referências" — como
  * "centralizados, em tamanho 18 e em negrito", e a NBR 14724:2024 5.2.3 diz o
  * mesmo para todo título sem indicativo. Sem esta regra os pós-textuais do TG
- * saíam alinhados à esquerda, ao contrário do que o próprio modelo pede. */
-html[data-perfil-documento="tg-ita"] .capitulo-pos-textual { text-align: center; }
-html[data-perfil-documento="tg-ita"] .capitulo-pos-textual .tit { margin-left: 0; }
-html[data-perfil-documento="tg-ita"] .capitulo-pos-textual [data-placeholder]:empty::before,
+ * saíam alinhados à esquerda, ao contrário do que o próprio modelo pede.
+ * A folha de Referências usa classe PRÓPRIA (`.capitulo-referencias`) e ficava
+ * de fora do `:is()`: o título dela saía à esquerda, com o centro a 63 mm do
+ * centro da mancha (medido no TG a 210x297 mm). */
+html[data-perfil-documento="tg-ita"] :is(.capitulo-referencias, .capitulo-pos-textual) { text-align: center; }
+html[data-perfil-documento="tg-ita"] :is(.capitulo-referencias, .capitulo-pos-textual) .tit { margin-left: 0; }
+html[data-perfil-documento="tg-ita"] :is(.capitulo-referencias, .capitulo-pos-textual) [data-placeholder]:empty::before,
 html[data-perfil-documento="tg-ita"] p[data-placeholder]:empty::before { content: attr(data-placeholder); color: #777; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual .pretextual-linha-autor { display: flex; align-items: baseline; justify-content: center; gap: 2mm; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual .pretextual-uma-linha { white-space: nowrap; }
