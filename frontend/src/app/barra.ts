@@ -12,7 +12,7 @@ import { estado } from './estado.ts';
 import * as st from '../state.ts';
 import { gerarBib, gerarTeX } from '../exportar.ts';
 import { pacoteDoPerfil } from '../perfis/exportacao-latex.mts';
-import { exportacaoLatexDisponivel } from '../perfis/documento.mts';
+import { exportacaoLatexDisponivel, ICONE_DA_MARCA } from '../perfis/documento.mts';
 import { exemploPalmeiras } from '../exemplo.ts';
 import { exportarFiguras } from '../ui/figura-export.mts';
 import { avisoRapido } from '../ui/persistencia.mts';
@@ -39,6 +39,11 @@ export interface DepsDaBarra {
 }
 
 export function criarBarra(deps: DepsDaBarra) {
+// A marca da barra é o símbolo do grupo Autoral — o desenho mora num lugar só
+// (`ICONE_DA_MARCA`) e a cor vem do CSS, porque o SVG é de traço (`currentColor`).
+const marcaDaBarra = document.querySelector('.barra-marca-icone');
+if (marcaDaBarra) marcaDaBarra.innerHTML = ICONE_DA_MARCA;
+
 // ---------------------------------------------------------------------------
 // Ações da barra
 // ---------------------------------------------------------------------------

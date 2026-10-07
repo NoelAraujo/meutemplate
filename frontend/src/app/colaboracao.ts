@@ -817,7 +817,11 @@ function atualizarBotoesSala() {
   const compartilharFigura = $('#adicionar-figura-colaborativa');
   if (!colaborar || !sair) return;
   const ativo = !!estado.salaColaborativa?.sessao;
-  colaborar.textContent = ativo ? 'Copiar convite' : 'Criar sala de colaboração';
+  // O rótulo mora num <span> PRÓPRIO: escrever no botão apagaria o ícone que o
+  // shell Svelte desenhou — era o defeito de "Criar sala de colaboração" virar
+  // uma coluna de uma palavra por linha (ver svelte/src/menus/menus-da-barra.ts).
+  const rotuloColaborar = colaborar.querySelector<HTMLElement>('.barra-menu-rotulo') ?? colaborar;
+  rotuloColaborar.textContent = ativo ? 'Copiar convite' : 'Criar sala de colaboração';
   sair.hidden = !ativo;
   if (compartilharFigura) {
     compartilharFigura.hidden = !ativo;
@@ -826,7 +830,7 @@ function atualizarBotoesSala() {
   }
   const bloqueado = noModoColaborativo();
   $<HTMLButtonElement>('#projeto-chip').disabled = bloqueado;
-  $<HTMLButtonElement>('#salvar-projeto').disabled = bloqueado;
+  $<HTMLButtonElement>('#salvar-menu').disabled = bloqueado;
   $<HTMLButtonElement>('#literal').disabled = bloqueado;
   $<HTMLButtonElement>('#exemplo').disabled = bloqueado;
   $<HTMLButtonElement>('#limpar').disabled = bloqueado;

@@ -33,10 +33,6 @@
   .mobile-project-label { display: block; margin-bottom: 2px; color: var(--ui-suave); font-size: 9px; font-weight: 400; }
   .barra .projeto-chip-nome { max-width: 100%; font: 500 16px Georgia, serif; }
   .barra :is(.projeto-chip-estado, .projeto-chip-revisao, .projeto-chip-seta) { display: none; }
-  .barra #salvar-projeto {
-    flex: 0 0 auto; height: 32px; min-height: 32px; padding: 0 12px; border: 0;
-    border-radius: 10px; background: var(--ui-texto); color: var(--ui-painel); font-size: 11px; font-weight: 700;
-  }
   .mobile-contextbar {
     display: flex; min-height: 39px; flex: 0 0 39px; align-items: center; justify-content: space-between;
     padding: 0 15px; color: var(--ui-suave); font-size: 11px;
@@ -101,7 +97,8 @@
   .barra .barra-popover button:active:not(:disabled) { background: var(--ui-acento-fraco); }
   .barra .barra-popover button > span:last-child { font-size: 12px; }
   .barra .barra-popover button:disabled { opacity: .45; }
-  .barra .barra-popover :is([role="menuitemcheckbox"], [role="menuitemradio"])::before { order: 2; width: auto; flex: 0 0 auto; font-size: 15px; }
+  /* O ✓ acompanha o valor (a canaleta da esquerda agora é do ícone do item). */
+  .barra .barra-popover [aria-checked="true"] > span:last-child::before { font-size: 15px; }
   .barra .barra-menu-titulo { margin: 16px 20px 6px; color: var(--ui-suave); font-size: 11px; letter-spacing: .08em; }
   .barra .barra-menu-separador { display: none; }
   .barra .barra-popover .status-colaboracao, .barra .ia-bloqueio-sala { margin: 8px 20px; font-size: 13px; }

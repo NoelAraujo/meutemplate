@@ -23,6 +23,7 @@
 // AO REVER UMA LISTA: confira na fonte, atualize `itens`/`verificadoEm` e
 // registre o mesmo em `docs/arquitetura/CURSOS-E-PROGRAMAS.md` — o teste
 // `perfis/cursos.test.mjs` cobra a coerência entre o código e o documento.
+import { CIDADES_UNIP, CURSOS_UNIP_POR_CIDADE } from './cursos-unip-localidades.mts';
 //
 // O QUE ESTÁ CONFERIDO (2026-10-06) E O QUE NÃO ESTÁ: cada `nota` diz. As
 // dúvidas conhecidas: (a) as áreas de concentração de vários programas da
@@ -56,6 +57,8 @@ export interface FonteDeCursos {
 export interface FiltroDeCatalogo {
   readonly campo: string;
   readonly porValor: Readonly<Record<string, readonly string[]>>;
+  /** Se falso, itens sem nenhuma cidade mapeada também ficam ocultos. */
+  readonly manterItensSemMapa?: boolean;
 }
 
 export interface CatalogoDeCursos {
@@ -86,11 +89,17 @@ export function itensVisiveis(catalogo: CatalogoDeCursos, valorDoFiltro: unknown
   const filtro = catalogo.filtro;
   if (!filtro) return catalogo.itens;
   const valor = String(valorDoFiltro ?? '').trim();
-  const daqueleValor = valor ? filtro.porValor[valor] : undefined;
+  const normalizar = (texto: string): string => texto.normalize('NFD')
+    .replace(/[\u0300-\u036f]/gu, '').trim().replace(/\s+/gu, ' ').toLocaleLowerCase('pt-BR');
+  const chave = valor
+    ? Object.keys(filtro.porValor).find((item) => normalizar(item) === normalizar(valor))
+    : undefined;
+  const daqueleValor = chave ? filtro.porValor[chave] : undefined;
   if (!daqueleValor) return catalogo.itens;
   const mapeados = new Set(Object.values(filtro.porValor).flat());
   const permitidos = new Set(daqueleValor);
-  return catalogo.itens.filter((item) => permitidos.has(item) || !mapeados.has(item));
+  return catalogo.itens.filter((item) => permitidos.has(item)
+    || (filtro.manterItensSemMapa !== false && !mapeados.has(item)));
 }
 
 // ---------------------------------------------------------------------------
@@ -479,6 +488,25 @@ const unifesp = (extra: {
   }),
 });
 
+/** Atalho para os catálogos de graduação e localidades da rede UNIP. */
+const unip = (extra: {
+  titulo: string; unidade: string; cidade: string; itens: readonly string[];
+  nota: string; porCidade?: Readonly<Record<string, readonly string[]>>;
+}): CatalogoDeCursos => Object.freeze({
+  titulo: extra.titulo,
+  instituicao: 'Universidade Paulista (UNIP)',
+  unidade: extra.unidade,
+  cidade: extra.cidade,
+  nivel: 'graduação',
+  itens: extra.itens,
+  ...(extra.porCidade ? { filtro: Object.freeze({ campo: 'cidade', porValor: extra.porCidade }) } : {}),
+  fonte: Object.freeze({
+    url: 'https://www.unip.br/cursos/graduacao/index.aspx',
+    verificadoEm: '2026-10-06',
+    nota: extra.nota,
+  }),
+});
+
 /**
  * Os catálogos da USP, compartilhados pelos dois templates dela (o bloco
  * pré-textual é o mesmo; o que muda é a língua).
@@ -533,21 +561,24 @@ const CATALOGOS_USP: Readonly<Record<string, CatalogoDeCursos>> = Object.freeze(
 
 const CATALOGOS: Readonly<Record<string, Readonly<Record<string, CatalogoDeCursos>>>> = Object.freeze({
   'tcc-unip': Object.freeze({
-    curso: Object.freeze({
+    cidade: unip({
+      titulo: 'Cidades com campus ou polo · UNIP',
+      unidade: 'Campi e polos da UNIP',
+      cidade: 'várias cidades no Brasil',
+      itens: CIDADES_UNIP,
+      nota: 'Cidades obtidas pela API oficial usada no filtro da página de graduação; nomes iguais em estados diferentes '
+        + 'foram reunidos. A relação cidade × curso é um retrato das ofertas retornadas em 2026-10-06.',
+    }),
+    curso: unip({
       titulo: 'Cursos de graduação · UNIP',
-      instituicao: 'Universidade Paulista (UNIP)',
-      unidade: 'UNIP — rede nacional (o curso varia por localidade)',
-      cidade: 'várias no Brasil — a localidade decide onde o curso existe',
-      nivel: 'graduação',
+      unidade: 'Campi e polos da UNIP',
+      cidade: 'campi e polos em várias cidades',
       itens: CURSOS_UNIP,
-      fonte: Object.freeze({
-        url: 'https://www.unip.br/cursos/graduacao/index.aspx',
-        verificadoEm: '2026-10-06',
-        nota: 'A página separa "Curso Superior Tradicional" e "Curso Superior de Tecnologia" e marca os cursos NOVOS; '
-          + 'em 2026-10-06 havia 8 marcados como novos (Comunicação Institucional, Engenharia Agrícola, Engenharia '
-          + 'Ambiental, Gestão da Produção Industrial, Gestão de Startups e Empreendedorismo Digital, Manutenção '
-          + 'Industrial, Mídias Sociais Digitais, Sistemas Embarcados). Curso abre e fecha a cada processo seletivo.',
-      }),
+      porCidade: CURSOS_UNIP_POR_CIDADE,
+      nota: 'A página separa cursos tradicionais e de tecnologia. O mapa usa as ofertas por cidade da API oficial '
+        + 'consumida por esta página, somando cursos de todos os campi/polos e modalidades, consultada em 2026-10-06. '
+        + 'Cursos sem oferta retornada no snapshot ficam sem cidade mapeada e continuam visíveis para não descartar '
+        + 'opções sem confirmação.',
     }),
   }),
   'tg-ita': Object.freeze({

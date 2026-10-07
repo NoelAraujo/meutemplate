@@ -1,4 +1,16 @@
 // filepath: web/src/blocks/registry/paleta.ts
+//
+// DUAS listas precisam concordar para um bloco aparecer na paleta: esta ordem
+// e a `categoria` que o próprio bloco declara (agrupada por CATEGORIAS). Bloco
+// registrado no `registry.ts` e ausente daqui fica INVISÍVEL — sem erro, sem
+// aviso no console. Já aconteceu com `objeto-3d`.
+//
+// `paleta.test.mjs` trava a regra: todo bloco sem `perfis`, sem `naPaleta:
+// false` e com categoria válida tem de estar nesta lista.
+//
+// `objeto-3d` esteve aqui e saiu de propósito: ele não se cria à mão (o bloco
+// nasce do modal de recursos de nuvem, que traz a geometria junto). O tipo
+// continua no registry e no `catalogo.mts` — só não tem botão.
 
 export const ordemDaPaleta: string[] = ['capitulo', 'secao', 'subsecao', 'subsubsecao', 'subsubsubsecao', 'paragrafo', 'lista', 'codigo', 'equacao',
   'tabela', 'figura', 'prancha', 'nota-lateral', 'citacao', 'referencia', 'indice'];
@@ -30,11 +42,15 @@ export const CATEGORIAS: CategoriaPaleta[] = [
 ];
 
 /** A paleta agrupada, na ordem das categorias (categoria sem bloco sai fora). */
-export function agruparPorCategoria(blocks: Record<string, { categoria?: string }>): CategoriaAgrupada[] {
+export function agruparPorCategoria(
+  blocks: Record<string, { categoria?: string; naPaleta?: boolean }>,
+): CategoriaAgrupada[] {
   return CATEGORIAS
     .map((cat) => ({
       ...cat,
-      tipos: ordemDaPaleta.filter((t) => blocks[t] && blocks[t].categoria === cat.id),
+      tipos: ordemDaPaleta.filter((t) => blocks[t]
+        && blocks[t].categoria === cat.id
+        && blocks[t].naPaleta !== false),
     }))
     .filter((cat) => cat.tipos.length > 0);
 }

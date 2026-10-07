@@ -31,7 +31,11 @@ export interface EstadoDaMidia {
   checkpoint(): void;
   updateDados(id: string, campo: string, valor: unknown): void;
   selecionar(id: string): void;
-  insertBlockAt(indice: number, tipo: string, dados: DadosFiguraMidia): string | null | undefined;
+  // `Record<string, unknown>` e não `DadosFiguraMidia`: quem insere não é só a
+  // colagem de imagem — o painel de recursos de nuvem insere tabela, parágrafo
+  // e objeto 3D pelo mesmo contrato. Estreitar aqui obrigaria o painel a mentir
+  // sobre o tipo dos dados que já tem prontos.
+  insertBlockAt(indice: number, tipo: string, dados: Record<string, unknown>): string | null | undefined;
 }
 
 export interface OpcoesDaMidia {

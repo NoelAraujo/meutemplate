@@ -29,81 +29,14 @@
   <header class="barra">
     <button id="mobile-editor-back" class="mobile-editor-back" type="button" aria-label="Abrir projetos">‹</button>
     <div class="barra-marca">
-      <h1>artbook <small>· editor</small></h1>
+      <span class="barra-marca-icone" aria-hidden="true"></span>
+      <h1>meuTemplate</h1>
       <span id="status" class="status status-carregando" role="status" aria-live="polite" title="Carregando módulos…">carregando</span>
     </div>
-    <nav id="mobile-editor-menus" class="barra-menus" aria-label="Ações do editor">
-      <div class="barra-menu">
-        <button id="abrir-menu-exportar" class="barra-menu-trigger" type="button"
-                aria-haspopup="menu" aria-expanded="false" aria-controls="menu-exportar">Arquivo <span aria-hidden="true">▾</span></button>
-        <div id="menu-exportar" class="barra-popover" role="menu" aria-label="Arquivo" hidden>
-          <button id="abrir-projetos" type="button" role="menuitem">Abrir projetos… <span>Ctrl+O</span></button>
-          <div class="barra-menu-separador" role="separator"></div>
-          <p class="barra-menu-titulo" role="presentation">Exportação</p>
-          <button id="exportar-latex" type="button" role="menuitem" title="Pacote compilável com classe, fontes e imagens">Pacote LaTeX <span>.zip</span></button>
-          <button id="tex" type="button" role="menuitem" title="Baixa o .tex dos blocos atuais">Código LaTeX <span>.tex</span></button>
-          <button id="bib" type="button" role="menuitem" title="Baixa o referencias.bib das entradas de Referência">Bibliografia <span>.bib</span></button>
-          <div class="barra-menu-separador" role="separator"></div>
-          <button id="imprimir" type="button" role="menuitem" title="Imprimir as folhas ou salvar em PDF">Imprimir / PDF <span>Ctrl+P</span></button>
-        </div>
-      </div>
-      <div class="barra-menu">
-        <button id="abrir-menu-documento" class="barra-menu-trigger" type="button"
-                aria-haspopup="menu" aria-expanded="false" aria-controls="menu-documento">Documento <span aria-hidden="true">▾</span></button>
-        <div id="menu-documento" class="barra-popover" role="menu" aria-label="Documento" hidden>
-          <button id="abrir-templates" type="button" role="menuitem" title="Escolher a formatação do documento">
-            <span>Template…</span><span class="barra-menu-valor" id="valor-template">Artbook</span>
-          </button>
-          <div class="barra-menu-separador" role="separator"></div>
-          <button id="literal" type="button" role="menuitemcheckbox" aria-checked="false" aria-pressed="false"
-                  title="Preserva espaços e quebras de linha exatas">
-            <span>Texto Literal</span><span class="barra-menu-valor" id="valor-literal">Parágrafos LaTeX</span>
-          </button>
-          <div class="barra-menu-separador" role="separator"></div>
-          <button id="exemplo" type="button" role="menuitem" title="Carrega um documento TG ITA sobre palmeiras">Carregar Exemplo</button>
-          <button id="limpar" class="barra-menu-perigo" type="button" role="menuitem" title="Esvazia o documento">Limpar texto</button>
-        </div>
-      </div>
-      <div class="barra-menu">
-        <button id="abrir-menu-exibicao" class="barra-menu-trigger" type="button"
-                aria-haspopup="menu" aria-expanded="false" aria-controls="menu-exibicao">Exibição <span aria-hidden="true">▾</span></button>
-        <div id="menu-exibicao" class="barra-popover" role="menu" aria-label="Exibição" hidden>
-          <p class="barra-menu-titulo" role="presentation">Encaixe · <span id="zoom-modo">Largura</span></p>
-          <button id="zoom-largura" type="button" role="menuitemradio" aria-checked="true" aria-pressed="true"
-                  title="Encaixar a folha ou a abertura de revista na largura disponível">
-            <span>Encaixar na largura</span><span class="barra-menu-valor" id="valor-zoom-largura">ativo</span>
-          </button>
-          <button id="zoom-pagina" type="button" role="menuitemradio" aria-checked="false" aria-pressed="false"
-                  title="Uma página inteira de cada vez">
-            <span>Página inteira</span><span class="barra-menu-valor" id="valor-zoom-pagina">—</span>
-          </button>
-          <div class="barra-menu-separador" role="separator"></div>
-          <p class="barra-menu-titulo" role="presentation">Bancada</p>
-          <button id="tema" type="button" role="menuitemcheckbox" aria-checked="false" aria-pressed="false">
-            <span>Tema escuro</span><span class="barra-menu-valor" id="valor-tema">Editorial claro</span>
-          </button>
-          <button id="revista" type="button" role="menuitemcheckbox" aria-checked="false" aria-pressed="false"
-                  title="Espelha as colunas nas páginas pares">
-            <span>Páginas lado a lado</span><span class="barra-menu-valor" id="valor-revista">Desligado</span>
-          </button>
-          <button id="empilhar-pretextuais" type="button" role="menuitemcheckbox" aria-checked="false" aria-pressed="false"
-                  title="Mantém a capa e a abertura do primeiro capítulo em foco">
-            <span>Empilhar pré-textuais</span><span class="barra-menu-valor" id="valor-empilhar-pretextuais">Desligado</span>
-          </button>
-        </div>
-      </div>
-      <div class="barra-menu">
-        <button id="abrir-menu-colaboracao" class="barra-menu-trigger" type="button"
-                aria-haspopup="menu" aria-expanded="false" aria-controls="menu-colaboracao">Colaboração <span id="colaboracao-indicador" class="barra-menu-presenca" aria-hidden="true" hidden></span><span aria-hidden="true">▾</span></button>
-        <div id="menu-colaboracao" class="barra-popover" role="menu" aria-label="Colaboração" hidden>
-          <p class="barra-menu-titulo" role="presentation">Edição em equipe</p>
-          <span id="status-colaboracao" class="status-colaboracao" role="status" aria-live="polite" hidden></span>
-          <button id="colaborar" type="button" role="menuitem" title="Criar uma sala ou copiar o convite">Criar sala de colaboração</button>
-          <button id="adicionar-figura-colaborativa" type="button" role="menuitem" title="Compartilhar uma figura com os participantes da sala" hidden disabled>Compartilhar figura</button>
-          <button id="sair-colaboracao" type="button" role="menuitem" title="Sair da sala e voltar ao modo local" hidden>Sair da sala</button>
-        </div>
-      </div>
-    </nav>
+    <!-- Os cinco menus são desenhados pelo shell Svelte, a partir da lista em
+         svelte/src/menus/menus-da-barra.ts (o comportamento segue nos módulos
+         de sempre, ligado por id). -->
+    <nav id="mobile-editor-menus" class="barra-menus" aria-label="Ações do editor"></nav>
     <span class="espaco"></span>
     <div class="grupo barra-projeto">
       <button id="projeto-chip" class="projeto-chip" type="button"
@@ -115,7 +48,9 @@
         <span class="projeto-chip-seta" aria-hidden="true">▾</span>
       </button>
     </div>
-    <button id="salvar-projeto" class="principal" type="button" title="Salvar (Ctrl+S)">Salvar</button>
+    <!-- O "Salvar" saiu da barra: com um projeto aberto o editor grava sozinho
+         (debounce, ver ui/persistencia.mts) e o estado vive no chip do projeto.
+         Ele continua no menu Arquivo, para quem quer forçar a gravação agora. -->
     <!-- O seletor é a ponte com a ativação de perfis; os controles visíveis são
          os cartões do modal de templates. As <option> NÃO ficam aqui: quem as
          cria é `sincronizarOpcoesDoEstilo()` (em `src/app.ts`), a partir do
@@ -288,41 +223,53 @@
   <div id="medidor"></div>
 
   <!-- Janela de projetos: a única porta de entrada para os arquivos. Cada
-       projeto é uma pasta em web/projetos/ com um projeto.ndjson dentro. -->
-  <div id="modal-projetos" class="modal" hidden>
+       projeto é uma pasta em web/projetos/ com um projeto.ndjson dentro.
+
+       A forma segue a HIG (ver docs do modal em ui/persistencia.mts):
+       uma ação principal só ("Novo projeto"), busca e ordenação na mesma
+       barra, e os ajustes de ONDE os projetos ficam como texto quieto — eles
+       são escopo/permissão, não são irmãos da ação principal. -->
+  <div id="modal-projetos" class="modal modal-projetos" hidden>
     <div class="modal-conteudo modal-grande" role="dialog" aria-modal="true" aria-labelledby="projetos-titulo">
       <div class="modal-topo">
         <div>
           <h2 id="projetos-titulo">Projetos</h2>
-          <p class="modal-sub"><span id="projetos-onde">Pasta:</span> <code id="projetos-pasta">projetos/</code></p>
+          <p class="modal-sub projetos-onde-linha">
+            <span id="projetos-onde">Salvando em</span>
+            <code id="projetos-pasta" title="">projetos/</code>
+            <span class="projetos-onde-nota">as alterações são salvas sozinhas</span>
+          </p>
         </div>
         <button id="projetos-fechar" class="modal-x" type="button" title="Fechar (Esc)" aria-label="Fechar">✕</button>
       </div>
       <!-- Onde os projetos moram: a pasta do servidor ou uma pasta do computador
            (Chrome/Edge). A escolha fica lembrada entre as sessões. -->
-      <div class="projetos-acoes projetos-onde-acoes">
-        <button id="projetos-permitir" class="principal" type="button" hidden>permitir acesso à pasta</button>
-        <button id="projetos-escolher-pasta" type="button" hidden
-                title="Os projetos passam a ser salvos numa pasta do seu computador, onde outros programas também os alcançam">escolher pasta no computador…</button>
-        <button id="projetos-usar-servidor" type="button" hidden>voltar para a pasta do editor</button>
+      <div class="projetos-local projetos-onde-acoes">
+        <button id="projetos-permitir" class="ligacao" type="button" hidden>Permitir acesso à pasta</button>
+        <button id="projetos-escolher-pasta" class="ligacao" type="button" hidden
+                title="Os projetos passam a ser salvos numa pasta do seu computador, onde outros programas também os alcançam">Escolher pasta no computador…</button>
+        <button id="projetos-usar-servidor" class="ligacao" type="button" hidden>Voltar para a pasta do editor</button>
       </div>
       <p id="projetos-aviso" class="modal-aviso" hidden></p>
-      <div class="projetos-acoes">
-        <button id="projetos-novo" class="principal" type="button">+ novo projeto</button>
-        <button id="projetos-salvar-como" type="button" title="Ctrl+Shift+S">salvar documento atual como…</button>
-        <span class="espaco"></span>
-        <input type="search" id="busca-projetos" placeholder="Buscar…" autocomplete="off" aria-label="Buscar projetos">
-        <div class="segmentado" role="group" aria-label="Ordenar">
-          <button type="button" class="filtro-botao ativo" data-ordenar="data">recentes</button>
-          <button type="button" class="filtro-botao" data-ordenar="nome">A–Z</button>
+      <!-- Uma barra só: encontrar, ordenar, agir. Quando não há projeto nenhum
+           ela some e as ações vão para o estado vazio (o vazio precisa da ação,
+           não de uma barra distante). -->
+      <div class="projetos-barra">
+        <input type="search" id="busca-projetos" placeholder="Buscar projeto" autocomplete="off"
+               aria-label="Buscar projeto">
+        <div class="segmentado" role="group" aria-label="Ordenar por">
+          <button type="button" class="filtro-botao ativo" data-ordenar="data" aria-pressed="true">Recentes</button>
+          <button type="button" class="filtro-botao" data-ordenar="nome" aria-pressed="false">Nome</button>
         </div>
+        <span class="espaco"></span>
+        <button id="projetos-salvar-como" type="button" title="Cria um projeto novo com o documento que está na tela (Ctrl+Shift+S)">Salvar como…</button>
+        <button id="projetos-novo" class="principal" type="button">Novo projeto</button>
       </div>
-      <div id="lista-projetos" class="lista-projetos-cards" role="list"></div>
+      <div id="lista-projetos" class="lista-projetos" role="list" aria-label="Projetos"></div>
       <div id="projetos-orfas-container" class="projetos-orfas-container" hidden>
         <span id="projetos-orfas-info"></span>
-        <button id="projetos-orfas-limpar" type="button" class="botao-limpar-orfas">limpar imagens órfãs</button>
+        <button id="projetos-orfas-limpar" type="button" class="ligacao">Limpar imagens não utilizadas</button>
       </div>
-      <p class="modal-dica">Clique num projeto para abrir. As alterações são salvas sozinhas enquanto você edita.</p>
     </div>
   </div>
 

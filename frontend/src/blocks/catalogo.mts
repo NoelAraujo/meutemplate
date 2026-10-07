@@ -42,6 +42,7 @@ export const TIPOS_CATALOGO: readonly MetadadosTipoBloco[] = [
   { tipo: 'equacao', chaveCurta: 'e', nome: 'Equação', descricao: 'Apresenta uma expressão matemática em LaTeX.', aliases: ['equation'] },
   { tipo: 'tabela', chaveCurta: 't', nome: 'Tabela', descricao: 'Apresenta dados organizados em células.', aliases: ['table'] },
   { tipo: 'figura', chaveCurta: 'f', nome: 'Figura', descricao: 'Apresenta uma imagem do projeto com legenda e crédito.', aliases: ['figure'] },
+  { tipo: 'objeto-3d', nome: 'Objeto 3D', descricao: 'Apresenta uma cena tridimensional gerada por recurso de nuvem: a geometria fica viva no editor e o PDF recebe um retrato.', aliases: ['3d', 'objeto3d', 'cena-3d'] },
   { tipo: 'nota-lateral', chaveCurta: 'n', nome: 'Nota lateral', descricao: 'Apresenta uma observação na margem.', aliases: ['side-note', 'sidenote'] },
   { tipo: 'citacao', chaveCurta: 'q', nome: 'Citação destacada', descricao: 'Destaca uma citação com autoria.', aliases: ['quote', 'quotation'] },
   { tipo: 'referencia', chaveCurta: 'r', nome: 'Referência bibliográfica', descricao: 'Registra uma entrada bibliográfica em BibTeX.', aliases: ['reference', 'bibliography-entry'] },
@@ -107,6 +108,14 @@ const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = 
   figura: {
     campos: [campo('imagem', 'imagem', 'Caminho de imagem existente no projeto.'), campo('tikz', 'area', 'Código TikZ que gerou a imagem; recompilável no editor de imagens.', { obrigatorio: false }), campo('figuraLargura', 'texto', 'Largura máxima relativa à coluna.'), campo('legenda', 'area', 'Legenda da figura.', { inline: true }), campo('credito', 'texto', 'Crédito da figura.'), campo('anoFonte', 'texto', 'Ano da fonte quando a autoria é própria.'), campo('etiqueta', 'texto', 'Chave para referências cruzadas.'), campo('imagemLargura', 'numero', 'Largura original medida da imagem.', { obrigatorio: false }), campo('imagemAltura', 'numero', 'Altura original medida da imagem.', { obrigatorio: false })],
     defaults: { imagem: '', figuraLargura: '', legenda: 'O que o desenho mostra.', credito, anoFonte: ano, etiqueta: '' },
+  },
+  'objeto-3d': {
+    campos: [campo('imagem', 'imagem', 'Retrato da cena: é o que vai para o PDF.'), campo('cena', 'livre', 'Geometria da cena, preservada para reabrir no editor.', { obrigatorio: false }), campo('figuraLargura', 'texto', 'Largura máxima do retrato relativa à coluna.'), campo('legenda', 'area', 'Legenda do objeto.', { inline: true }), campo('credito', 'texto', 'Crédito do objeto.'), campo('anoFonte', 'texto', 'Ano da fonte quando a autoria é própria.'), campo('nuvem', 'livre', 'Procedência: capacidade de nuvem e entradas usadas.', { obrigatorio: false }), campo('etiqueta', 'texto', 'Chave para referências cruzadas.'), campo('imagemLargura', 'numero', 'Largura original medida do retrato.', { obrigatorio: false }), campo('imagemAltura', 'numero', 'Altura original medida do retrato.', { obrigatorio: false })],
+    // `cena` e `nuvem` NÃO entram nos defaults: são opcionais e só existem
+    // quando o objeto veio da nuvem. Um `objeto-3d` criado à mão na paleta
+    // nasce sem geometria e sem procedência — e o teste do catálogo exige
+    // que chave em `defaults` seja campo obrigatório.
+    defaults: { imagem: '', figuraLargura: '', legenda: 'O que a cena mostra.', credito, anoFonte: ano, etiqueta: '' },
   },
   'nota-lateral': {
     campos: [campo('titulo', 'texto', 'Título opcional da nota.', { inline: true }), campo('corpo', 'area', 'Conteúdo da nota.', { inline: true })],

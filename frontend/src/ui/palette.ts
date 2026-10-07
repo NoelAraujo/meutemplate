@@ -36,6 +36,12 @@ export interface OpcoesDaPaleta {
    */
   aoAdicionar: (tipo: string, defaults: Record<string, unknown>) => void;
   aoInserirPretextuais?: () => void;
+  /**
+   * Abre o diálogo dos recursos de nuvem. Não cria bloco direto: o tipo do
+   * bloco depende do que o servidor devolver (figura, tabela, texto ou
+   * objeto 3D) — ver `BLOCOS-DE-NUVEM.md`.
+   */
+  aoAbrirNuvem?: () => void;
   aoAdicionarPosTextual?: (tipo: string) => void;
   pretextuaisAtivo?: () => boolean;
   perfilPretextual?: () => string | undefined;
@@ -45,6 +51,7 @@ export function criarPaleta({
   elPaleta,
   aoAdicionar,
   aoInserirPretextuais,
+  aoAbrirNuvem,
   aoAdicionarPosTextual = () => {},
   pretextuaisAtivo = () => false,
   perfilPretextual = () => 'tg-ita',
@@ -104,6 +111,22 @@ export function criarPaleta({
             elPaleta.appendChild(botao);
           }
         }
+      }
+      if (aoAbrirNuvem) {
+        // Seção própria, e não um item entre os blocos: estes não criam bloco
+        // local — o resultado vem do servidor e vira um bloco já existente.
+        const grupoNuvem = document.createElement('div');
+        grupoNuvem.className = 'paleta-grupo';
+        grupoNuvem.textContent = 'Recursos científicos';
+        elPaleta.appendChild(grupoNuvem);
+        const abrir = document.createElement('button');
+        abrir.type = 'button';
+        abrir.className = 'paleta-nuvem';
+        abrir.dataset.abrirNuvem = '1';
+        abrir.textContent = 'Inserir recurso científico';
+        abrir.title = 'Estatística, figuras, química, 3D e outras capacidades geradas no servidor';
+        abrir.addEventListener('click', aoAbrirNuvem);
+        elPaleta.appendChild(abrir);
       }
       const grupos: GrupoDaPaleta[] = paletaPorCategoria();
       grupos.forEach(({ nome, tipos }) => {

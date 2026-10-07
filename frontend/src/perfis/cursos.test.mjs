@@ -227,10 +227,15 @@ test('o mapa de cidades não tem nome errado nem repetição', () => {
   }
 });
 
-test('a UNIP não filtra: a localidade de cada curso não tem mapa confiável', () => {
-  // A UNIP é rede nacional e o curso depende da localidade, mas a página oficial
-  // não publica o mapa curso × localidade — filtrar seria chutar.
+test('a UNIP filtra pelo mapa de ofertas oficial e aceita cidade sem depender de caixa/acentos', () => {
+  const cidades = catalogoDeCurso('tcc-unip', 'cidade');
   const catalogo = catalogoDeCurso('tcc-unip', 'curso');
-  assert.equal(catalogo.filtro, undefined);
-  assert.deepEqual(itensVisiveis(catalogo, 'São Paulo'), catalogo.itens);
+  assert.equal(cidades.itens.length, 330);
+  assert.equal(catalogo.filtro.campo, 'cidade');
+  assert.ok(itensVisiveis(catalogo, 'Santos').includes('Gestão Portuária'));
+  assert.ok(!itensVisiveis(catalogo, 'São Paulo').includes('Gestão Portuária'));
+  assert.deepEqual(itensVisiveis(catalogo, 'sAo pAuLo'), itensVisiveis(catalogo, 'São Paulo'));
+  // Curso sem cidade comprovada no snapshot não some da lista.
+  assert.ok(itensVisiveis(catalogo, 'Santos').includes('Engenharia Aeronáutica'));
+  assert.deepEqual(itensVisiveis(catalogo, ''), catalogo.itens);
 });

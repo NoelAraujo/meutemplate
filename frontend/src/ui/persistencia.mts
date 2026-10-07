@@ -33,7 +33,7 @@ import { decidirRecarga, perfilDoArquivo } from '../ia/recarregar.mts';
 import * as st from '../state.ts';
 import { gerarBib, gerarTeX } from '../exportar.ts';
 import { pacoteDoPerfil } from '../perfis/exportacao-latex.mts';
-import { exportacaoLatexDisponivel } from '../perfis/documento.mts';
+import { exportacaoLatexDisponivel, ICONE_DA_MARCA } from '../perfis/documento.mts';
 import type { BlocoExportavel, NumerosDaExportacao } from '../exportar.ts';
 import { noModoColaborativo } from '../cola/modo.ts';
 import { registrarDiagnostico } from '../diagnostico.mts';
@@ -575,7 +575,7 @@ async function resolverConflito(): Promise<void> {
   else if (escolha === 'minha') await salvarAgora({ forcar: true });
 }
 
-/** Botão "salvar" / Ctrl+S. */
+/** "Salvar" do menu Arquivo / Ctrl+S. */
 async function salvar(): Promise<void> {
   if (noModoColaborativo()) return;
   if (!(await garantirAcesso())) { await avisar('Não dá para salvar agora', motivoIndisponivel()); return; }
@@ -796,16 +796,20 @@ async function abrirJanelaProjetos(): Promise<void> {
   if (!$('modal-projetos').hidden) $<HTMLInputElement>('busca-projetos').focus();
 }
 
-/** O topo da janela: onde os projetos moram, e os botões para trocar. */
+/** O topo da janela: onde os projetos moram, e os ajustes para trocar. */
 function desenharOndeMora(): void {
   const naPasta = armazem.tipo === 'pasta';
   const ok = disponivel();
-  $('projetos-onde').textContent = naPasta ? 'Pasta do computador:' : 'Pasta:';
-  $('projetos-pasta').textContent = armazem.nome;
+  // O caminho completo vira `title`: na linha fica só o nome curto (`ondeCurto`),
+  // porque o absoluto do servidor ocupava a largura toda do cabeçalho.
+  $('projetos-onde').textContent = 'Salvando em';
+  const pasta = $('projetos-pasta');
+  pasta.textContent = `${ondeCurto()}/`;
+  pasta.title = armazem.nome;
   $('projetos-permitir').hidden = !naPasta || ok;
   const escolher = $<HTMLButtonElement>('projetos-escolher-pasta');
   escolher.hidden = !suportaPastaLocal();
-  escolher.textContent = naPasta ? 'trocar pasta…' : 'escolher pasta no computador…';
+  escolher.textContent = naPasta ? 'Trocar pasta…' : 'Escolher pasta no computador…';
   $('projetos-usar-servidor').hidden = !naPasta || !servidorOk;
   const aviso = $('projetos-aviso');
   aviso.hidden = ok;
@@ -816,16 +820,24 @@ function desenharOndeMora(): void {
 
 async function carregarLista(): Promise<void> {
   const lista = $('lista-projetos');
-  lista.replaceChildren(estadoVazio('Carregando…'));
-  if (!disponivel()) { lista.replaceChildren(); return; }
+  // Esqueleto, não um "Carregando…": a janela nunca abre em branco.
+  lista.setAttribute('aria-busy', 'true');
+  lista.replaceChildren(...esqueletoDeLista());
+  if (!disponivel()) { lista.replaceChildren(); lista.setAttribute('aria-busy', 'false'); return; }
   try {
     listaCache = await armazem.listar();
   } catch (e) {
-    lista.replaceChildren(estadoVazio((e as Error).message));
+    lista.replaceChildren(estadoVazio({
+      titulo: 'Não foi possível listar os projetos',
+      texto: (e as Error).message,
+      acoes: [{ rotulo: 'Tentar de novo', aoClicar: () => { void carregarLista(); } }],
+    }));
+    lista.setAttribute('aria-busy', 'false');
     return;
   }
   desenharLista();
   await verificarImagensOrfas();
+  lista.setAttribute('aria-busy', 'false');
 }
 
 function formatarBytes(b: number): string {
@@ -843,7 +855,7 @@ async function verificarImagensOrfas(): Promise<void> {
     const { dados } = await api<{ totalOrfas?: number; totalBytes?: number }>('GET', '/api/imagens/orfas');
     if (dados?.totalOrfas && dados.totalOrfas > 0) {
       $('projetos-orfas-info').textContent =
-        `🧹 ${dados.totalOrfas} imagem(ns) não utilizada(s) em disco (${formatarBytes(dados.totalBytes ?? 0)}).`;
+        `${dados.totalOrfas} ${dados.totalOrfas === 1 ? 'imagem não utilizada' : 'imagens não utilizadas'} em disco (${formatarBytes(dados.totalBytes ?? 0)}).`;
       container.hidden = false;
     } else {
       container.hidden = true;
@@ -878,16 +890,57 @@ async function limparImagensOrfas(): Promise<void> {
   }
 }
 
-function estadoVazio(texto: string, dica = ''): HTMLElement {
-  const el = document.createElement('div');
-  el.className = 'projetos-vazio';
-  el.textContent = texto;
-  if (dica) {
-    const p = document.createElement('small');
-    p.textContent = dica;
-    el.append(p);
+function estadoVazio({ icone = false, titulo, texto = '', acoes = [] }: {
+  icone?: boolean;
+  titulo: string;
+  texto?: string;
+  acoes?: Array<{ rotulo: string; principal?: boolean; aoClicar: () => void }>;
+}): HTMLElement {
+  const caixa = document.createElement('div');
+  caixa.className = 'projetos-vazio';
+  if (icone) {
+    const marca = document.createElement('span');
+    marca.className = 'projetos-vazio-icone';
+    marca.setAttribute('aria-hidden', 'true');
+    marca.innerHTML = ICONE_DA_MARCA;
+    caixa.append(marca);
   }
-  return el;
+  const forte = document.createElement('strong');
+  forte.textContent = titulo;
+  caixa.append(forte);
+  if (texto) {
+    const p = document.createElement('p');
+    p.textContent = texto;
+    caixa.append(p);
+  }
+  if (acoes.length) {
+    const linha = document.createElement('div');
+    linha.className = 'projetos-vazio-acoes';
+    for (const acao of acoes) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = acao.rotulo;
+      if (acao.principal) b.className = 'principal';
+      b.addEventListener('click', acao.aoClicar);
+      linha.append(b);
+    }
+    caixa.append(linha);
+  }
+  return caixa;
+}
+
+/** Três linhas cinzentas enquanto a lista não chega (sem texto, é decoração). */
+function esqueletoDeLista(quantas = 3): HTMLElement[] {
+  return Array.from({ length: quantas }, () => {
+    const el = document.createElement('div');
+    el.className = 'linha-projeto esqueleto';
+    el.setAttribute('aria-hidden', 'true');
+    const texto = document.createElement('span');
+    texto.className = 'esqueleto-texto';
+    texto.innerHTML = '<span class="esqueleto-barra"></span><span class="esqueleto-barra curta"></span>';
+    el.append(texto);
+    return el;
+  });
 }
 
 function quando(segundos: number): string {
@@ -907,57 +960,91 @@ function desenharLista(): void {
     .filter((p) => p.id.toLowerCase().includes(busca))
     .sort((a, b) => (ordenacao === 'data' ? b.modificado - a.modificado : a.id.localeCompare(b.id)));
 
-  if (!listaCache.length) {
-    lista.replaceChildren(estadoVazio('Nenhum projeto ainda.',
-      'Crie um com “+ novo projeto” ou guarde o que está na tela com “salvar documento atual como…”.'));
+  // Sem projeto nenhum a barra SOME: as ações vão para o estado vazio, que é
+  // onde a pessoa está olhando (a busca e a ordenação não teriam o que fazer).
+  // Com projetos ela fica — inclusive quando a busca não acha nada, porque é
+  // ali que se limpa a busca.
+  const semProjetos = !listaCache.length;
+  $('modal-projetos').dataset.vazio = semProjetos ? 'sim' : 'nao';
+
+  if (semProjetos) {
+    lista.replaceChildren(estadoVazio({
+      icone: true,
+      titulo: 'Nenhum projeto ainda',
+      texto: 'Crie um projeto novo ou salve como projeto o documento que está na tela.',
+      acoes: [
+        { rotulo: 'Novo projeto', principal: true, aoClicar: () => { void novoProjeto(); } },
+        { rotulo: 'Salvar como…', aoClicar: () => { void salvarComo(); } },
+      ],
+    }));
     return;
   }
   if (!itens.length) {
-    lista.replaceChildren(estadoVazio(`Nenhum projeto com “${busca}”.`));
+    lista.replaceChildren(estadoVazio({
+      titulo: `Nada combina com “${busca}”`,
+      texto: 'A busca olha o nome dos projetos.',
+      acoes: [{
+        rotulo: 'Limpar busca',
+        aoClicar: () => {
+          $<HTMLInputElement>('busca-projetos').value = '';
+          desenharLista();
+          $<HTMLInputElement>('busca-projetos').focus();
+        },
+      }],
+    }));
     return;
   }
-  lista.replaceChildren(...itens.map(cartao));
+  lista.replaceChildren(...itens.map(linha));
 }
 
-function cartao(p: ItemProjeto): HTMLElement {
+function linha(p: ItemProjeto): HTMLElement {
   const atual = projeto?.id === p.id;
   const el = document.createElement('div');
-  el.className = 'card-projeto' + (atual ? ' atual' : '');
+  el.className = 'linha-projeto' + (atual ? ' atual' : '');
   el.setAttribute('role', 'listitem');
 
   const abrirBtn = document.createElement('button');
   abrirBtn.type = 'button';
-  abrirBtn.className = 'card-projeto-abrir';
+  abrirBtn.className = 'linha-projeto-abrir';
   abrirBtn.title = atual ? 'Este é o projeto aberto' : `Abrir “${p.id}”`;
   const nome = document.createElement('span');
-  nome.className = 'card-projeto-nome';
+  nome.className = 'linha-projeto-nome';
   nome.textContent = p.id;
   const meta = document.createElement('span');
-  meta.className = 'card-projeto-meta';
+  meta.className = 'linha-projeto-meta';
   meta.textContent = `${p.blocos ?? 0} ${p.blocos === 1 ? 'bloco' : 'blocos'} · editado ${quando(p.modificado)}`;
   abrirBtn.append(nome, meta);
-  if (atual) {
-    const selo = document.createElement('span');
-    selo.className = 'card-projeto-selo';
-    selo.textContent = 'aberto';
-    abrirBtn.append(selo);
-  }
   abrirBtn.addEventListener('click', () => abrirProjeto(p.id));
 
+  // Selo e ações no MESMO grupo da ponta: assim as colunas da grade não mudam
+  // de lugar conforme o projeto está aberto ou não.
+  const fim = document.createElement('div');
+  fim.className = 'linha-projeto-fim';
+  if (atual) {
+    const selo = document.createElement('span');
+    selo.className = 'linha-projeto-selo';
+    selo.textContent = 'Aberto';
+    fim.append(selo);
+  }
   const acoes = document.createElement('div');
-  acoes.className = 'card-projeto-acoes';
+  acoes.className = 'linha-projeto-acoes';
   const renomearBtn = document.createElement('button');
   renomearBtn.type = 'button';
-  renomearBtn.textContent = 'renomear';
+  renomearBtn.textContent = 'Renomear';
+  renomearBtn.title = `Renomear “${p.id}”`;
+  renomearBtn.setAttribute('aria-label', `Renomear “${p.id}”`);
   renomearBtn.addEventListener('click', () => renomear(p));
   const excluirBtn = document.createElement('button');
   excluirBtn.type = 'button';
   excluirBtn.className = 'perigo';
-  excluirBtn.textContent = 'excluir';
+  excluirBtn.textContent = 'Excluir';
+  excluirBtn.title = `Excluir “${p.id}”`;
+  excluirBtn.setAttribute('aria-label', `Excluir “${p.id}”`);
   excluirBtn.addEventListener('click', () => excluir(p));
   acoes.append(renomearBtn, excluirBtn);
+  fim.append(acoes);
 
-  el.append(abrirBtn, acoes);
+  el.append(abrirBtn, fim);
   return el;
 }
 
@@ -1285,7 +1372,7 @@ async function restaurarUltimoProjeto(): Promise<void> {
 
 function ligarEventos(): void {
   $('projeto-chip').addEventListener('click', abrirJanelaProjetos);
-  $('salvar-projeto').addEventListener('click', salvar);
+  $('salvar-menu').addEventListener('click', salvar);
   $('exportar-latex').addEventListener('click', exportarLatex);
 
   $('projetos-fechar').addEventListener('click', () => fecharModal('modal-projetos'));
@@ -1311,7 +1398,11 @@ function ligarEventos(): void {
     btn.addEventListener('click', () => {
       ordenacao = btn.dataset.ordenar;
       document.querySelectorAll<HTMLElement>('#modal-projetos [data-ordenar]')
-        .forEach((b) => b.classList.toggle('ativo', b === btn));
+        .forEach((b) => {
+          const ativo = b === btn;
+          b.classList.toggle('ativo', ativo);
+          b.setAttribute('aria-pressed', String(ativo));
+        });
       desenharLista();
     });
   });

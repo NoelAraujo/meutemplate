@@ -148,6 +148,14 @@ const IDENTIDADES_BASE: Record<string, IdentidadeDeGrupo> = {
   },
 };
 
+/**
+ * A marca do produto na barra: o MESMO desenho do grupo Autoral (o leque de três
+ * folhas). Exportado daqui para a marca não virar uma segunda cópia do desenho —
+ * mudar o símbolo do Autoral renova a marca junto. A cor vem do CSS, porque o
+ * SVG é de traço e usa `currentColor`.
+ */
+export const ICONE_DA_MARCA = IDENTIDADES_BASE.Autoral.icone;
+
 const ehComposicao = (valor: unknown): valor is ComposicaoDePerfil =>
   valor === 'duas-colunas' || valor === 'uma-coluna';
 

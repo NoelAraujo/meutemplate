@@ -13,11 +13,69 @@ instalarDomFalso({
   '--col-nota': '0mm', '--col-texto': '160mm', '--entrelinha': '17.9327pt', '--nota-ent': '11.9552pt',
 });
 
-const { htmlDoCatalogoDeCursos, opcoesDoCatalogo } = await import('./inspetor.ts');
+const { htmlDoCatalogoDeCursos, opcoesDoCatalogo, sincronizarCatalogos, limparCatalogosIncompativeis } = await import('./inspetor.ts');
 const { catalogoDeCurso, valorDoFiltro } = await import('../perfis/cursos.mts');
 
 const bloco = (dados) => ({ id: 'b1', tipo: 'pretextuais-unifesp', dados });
 const unifesp = () => catalogoDeCurso('tese-unifesp', 'programa');
+
+test('o seletor próprio da UNIP atualiza os cursos ao mudar a cidade', () => {
+  const cidadeSelect = { innerHTML: '', value: '' };
+  const cursoSelect = { innerHTML: '', value: '' };
+  const painel = {
+    querySelectorAll: () => [],
+    querySelector: (seletor) => seletor.includes('cidade')
+      ? cidadeSelect : (seletor.includes('curso') ? cursoSelect : null),
+  };
+  const b = { id: 'u1', tipo: 'pretextuais-unip', dados: {
+    cidade: 'São Paulo', curso: 'Gestão Portuária',
+  } };
+  assert.deepEqual(limparCatalogosIncompativeis('tcc-unip', b, 'cidade'), ['curso']);
+  b.dados.curso = '';
+  sincronizarCatalogos(painel, 'tcc-unip', b, 'cidade');
+  assert.match(cidadeSelect.innerHTML, /value="São Paulo" selected/u);
+  assert.doesNotMatch(cursoSelect.innerHTML, /Gestão Portuária/u);
+  assert.equal(cursoSelect.value, '');
+
+  b.dados.cidade = 'Santos';
+  sincronizarCatalogos(painel, 'tcc-unip', b, 'cidade');
+  assert.match(cursoSelect.innerHTML, /Gestão Portuária/u);
+  assert.equal(cursoSelect.value, '');
+});
+
+test('trocar a cidade sincroniza os menus e remove escolhas que não pertencem ao campus', () => {
+  const menus = ['cidade', 'programa', 'unidade'].map((campo) => ({
+    dataset: { catalogoCampo: campo }, innerHTML: '',
+  }));
+  const painel = { querySelectorAll: () => menus };
+  const b = bloco({
+    cidade: 'São José dos Campos',
+    unidade: 'Escola Paulista de Medicina',
+    programa: 'Programa de Pós-Graduação em Cardiologia',
+  });
+  assert.deepEqual(limparCatalogosIncompativeis('tese-unifesp', b, 'cidade'), ['unidade', 'programa']);
+  b.dados.unidade = '';
+  b.dados.programa = '';
+  assert.equal(b.dados.unidade, '');
+  assert.equal(b.dados.programa, '');
+  sincronizarCatalogos(painel, 'tese-unifesp', b, 'cidade');
+  assert.match(menus[0].innerHTML, /value="São José dos Campos" selected/u);
+  assert.match(menus[1].innerHTML, /Ciência da Computação/u);
+  assert.doesNotMatch(menus[1].innerHTML, /Cardiologia/u);
+
+  b.dados.cidade = 'Santos';
+  sincronizarCatalogos(painel, 'tese-unifesp', b, 'cidade');
+  assert.match(menus[0].innerHTML, /value="Santos" selected/u);
+  assert.match(menus[1].innerHTML, /Serviço Social/u);
+  assert.doesNotMatch(menus[1].innerHTML, /Ciência da Computação/u);
+  assert.match(menus[2].innerHTML, /Instituto de Saúde e Sociedade/u);
+
+  const cidade = menus[0].innerHTML;
+  b.dados.programa = 'Programa de Pós-Graduação em Serviço Social e Políticas Sociais';
+  sincronizarCatalogos(painel, 'tese-unifesp', b, 'programa');
+  assert.match(menus[1].innerHTML, /Políticas Sociais" selected/u);
+  assert.equal(menus[0].innerHTML, cidade);
+});
 
 test('o seletor do inspetor só oferece os programas da cidade escolhida', () => {
   const catalogo = unifesp();
@@ -49,8 +107,7 @@ test('o menu do campo lê o valor do filtro dos dados do bloco', () => {
   assert.equal(valorDoFiltro(catalogo, { cidade: 'Santos' }), 'Santos');
   assert.equal(valorDoFiltro(catalogo, {}), '');
   assert.equal(valorDoFiltro(catalogo, undefined), '');
-  // Catálogo sem filtro (a UNIP) nunca filtra, mesmo com cidade preenchida.
-  assert.equal(valorDoFiltro(catalogoDeCurso('tcc-unip', 'curso'), { cidade: 'Santos' }), '');
+  assert.equal(valorDoFiltro(catalogoDeCurso('tcc-unip', 'curso'), { cidade: 'Santos' }), 'Santos');
 });
 
 // O `opcoesDoCatalogo` é o que a ATUALIZAÇÃO usa: o mesmo pedaço que monta o

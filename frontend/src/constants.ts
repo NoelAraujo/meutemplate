@@ -43,6 +43,9 @@ export const TIPO_BLOCO = {
   EQUACAO: 'equacao',
   TABELA: 'tabela',
   FIGURA: 'figura',
+  // Único tipo que os recursos de nuvem acrescentam: a cena 3D não tem análogo
+  // na paleta e precisa de retrato para o PDF (ver registry/blocos/objeto-3d.ts).
+  OBJETO_3D: 'objeto-3d',
   NOTA_LATERAL: 'nota-lateral',
   CITACAO: 'citacao',
   REFERENCIA: 'referencia',

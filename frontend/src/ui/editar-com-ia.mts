@@ -26,21 +26,9 @@ type Revisao = {
   aoAplicar?: () => void;
 };
 
-const nav = document.querySelector<HTMLElement>('.barra-menus');
-if (!nav) throw new Error('A barra de menus do editor não foi encontrada.');
-
-const menu = document.createElement('div');
-menu.className = 'barra-menu';
-menu.innerHTML = `
-  <button id="abrir-menu-ia" class="barra-menu-trigger" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="menu-ia">IA <span aria-hidden="true">▾</span></button>
-  <div id="menu-ia" class="barra-popover" role="menu" aria-label="Edição com IA" hidden>
-    <p class="barra-menu-titulo" role="presentation">Edição com a IA que você usa</p>
-    <button id="ia-copiar" type="button" role="menuitem">Copiar trecho para a IA…</button>
-    <button id="ia-colar" type="button" role="menuitem">Colar resposta da IA…</button>
-    <p id="ia-bloqueio-sala" class="ia-bloqueio-sala" hidden>Saia da sala para editar com IA.</p>
-  </div>`;
-nav.append(menu);
-
+// O menu da IA é DESENHADO pelo shell Svelte, junto dos outros quatro — a lista
+// está em `svelte/src/menus/menus-da-barra.ts`. Aqui fica só o comportamento,
+// ligado pelos mesmos ids de sempre.
 const modal = document.createElement('div');
 modal.className = 'modal ia-modal';
 modal.hidden = true;
@@ -58,9 +46,17 @@ const subtitulo = modal.querySelector<HTMLElement>('#ia-subtitulo')!;
 const corpo = modal.querySelector<HTMLElement>('#ia-corpo')!;
 const botoes = modal.querySelector<HTMLElement>('#ia-botoes')!;
 const botaoFechar = modal.querySelector<HTMLButtonElement>('.modal-x')!;
-const botaoCopiarMenu = menu.querySelector<HTMLButtonElement>('#ia-copiar')!;
-const botaoColarMenu = menu.querySelector<HTMLButtonElement>('#ia-colar')!;
-const avisoSala = menu.querySelector<HTMLElement>('#ia-bloqueio-sala')!;
+/** Falha cedo e com o nome do elemento: quem desenha o menu é o shell Svelte
+ *  (`svelte/src/menus/menus-da-barra.ts`), então um id fora de sincronia aqui
+ *  seria um `null` silencioso longe da causa. */
+function doMenuIa<T extends HTMLElement = HTMLElement>(id: string): T {
+  const achado = document.getElementById(id);
+  if (!achado) throw new Error(`O menu da IA precisa de #${id} (ver svelte/src/menus/menus-da-barra.ts).`);
+  return achado as T;
+}
+const botaoCopiarMenu = doMenuIa<HTMLButtonElement>('ia-copiar');
+const botaoColarMenu = doMenuIa<HTMLButtonElement>('ia-colar');
+const avisoSala = doMenuIa('ia-bloqueio-sala');
 let revisaoAtual: Revisao | null = null;
 
 function emSala(): boolean {

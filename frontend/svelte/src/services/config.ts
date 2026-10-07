@@ -33,7 +33,7 @@ export const CONFIG = Object.freeze({
   API_BASE_URL: lerEnv('VITE_API_BASE_URL', ''),
   SINALIZADOR_WS_URL: lerEnv('VITE_SINALIZADOR_WS_URL', 'ws://127.0.0.1:8766'),
   AMBIENTE: lerEnv('VITE_AMBIENTE', 'development'),
-  NOME_APLICACAO: 'Artbook Editor',
+  NOME_APLICACAO: 'Meu Template',
   // Se true, os serviços usam mocks controlados; se false, chamam a API real.
   USE_MOCK_BACKEND: lerEnv('VITE_USE_MOCK_BACKEND', 'true') !== 'false'
 });

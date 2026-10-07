@@ -40,6 +40,7 @@ import { tabela } from './registry/blocos/tabela.ts';
 import { referencia } from './registry/blocos/referencia.ts';
 import { indice } from './registry/blocos/indice.ts';
 import { figura } from './registry/blocos/figura.ts';
+import { objeto3d } from './registry/blocos/objeto-3d.ts';
 import { pretextuaisIta } from './registry/blocos/pretextuais-ita.ts';
 import { pretextuaisUnip } from './registry/blocos/pretextuais-unip.ts';
 import { pretextuaisUnifesp } from './registry/blocos/pretextuais-unifesp.ts';
@@ -70,6 +71,7 @@ export const blocks = {
   referencia,
   indice,
   figura,
+  'objeto-3d': objeto3d,
   'pretextuais-ita': pretextuaisIta,
   'pretextuais-unip': pretextuaisUnip,
   'pretextuais-unifesp': pretextuaisUnifesp,

@@ -4,6 +4,7 @@
   // hospedado troca pelo enterprise-ui sem tocar neste arquivo (vite.config.js).
   import { ContaNaBarra } from '@app/enterprise';
   import ChamadaVoz from './ChamadaVoz.svelte';
+  import MenusDaBarra from './MenusDaBarra.svelte';
   import { markupEditor, iniciarEditorCompleto } from '../motor/editorCompleto.ts';
   import { montarAbasEditor } from '../motor/inspetorEsquerdo.ts';
   let { onAbrirProjetos } = $props();
@@ -12,6 +13,12 @@
   onMount(() => {
     document.documentElement.dataset.editorSvelte = 'sim';
     montarAbasEditor(raiz);
+    // Os menus da barra vêm da lista em `menus/menus-da-barra.ts`. Precisam estar
+    // no DOM ANTES de `iniciarEditorCompleto()`: `ui/menus-barra.mts` procura os
+    // gatilhos quando o módulo carrega (import dinâmico lá dentro).
+    const menus = mount(MenusDaBarra, {
+      target: raiz.querySelector('#mobile-editor-menus'),
+    });
     const conta = mount(ContaNaBarra, {
       target: raiz.querySelector('#conta-editor-svelte'),
     });
@@ -22,6 +29,7 @@
     return () => {
       unmount(chamada);
       unmount(conta);
+      unmount(menus);
       delete document.documentElement.dataset.editorSvelte;
     };
   });

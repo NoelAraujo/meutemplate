@@ -253,8 +253,13 @@ elPaleta.addEventListener('click', (e) => {
   });
 }, true);
 
+// A paleta nasce antes do gerador de nuvem, então o botão dela chama por esta
+// alça, preenchida logo abaixo. Antes de preencher, o clique não faz nada —
+// e a paleta só é redesenhada depois do boot.
+let abrirNuvem: (() => void) | null = null;
 const paleta = criarPaleta({
   elPaleta,
+  aoAbrirNuvem: () => abrirNuvem?.(),
   pretextuaisAtivo: () => ['tg-ita', 'tese-ita', 'tcc-unip', 'tese-unifesp'].includes(document.documentElement.dataset.perfilDocumento!),
   perfilPretextual: () => document.documentElement.dataset.perfilDocumento ?? 'artbook',
   aoAdicionarPosTextual: colaboracao.adicionarElementoPosTextual,
@@ -805,13 +810,13 @@ async function carregarDocumento(doc: DocumentoSerializavel) {
     // Gerador de figuras de nuvem: busca no catálogo, chama a capacidade e
     // insere o resultado como bloco Figura. Em self-host o backend fecha
     // `/api/cloud/v1/*` e o painel só avisa — o editor segue completo.
-    criarGeradorDeFiguras({
+    abrirNuvem = criarGeradorDeFiguras({
       st,
       renderizar,
       rolarAteBloco,
       guardarImagem: imagens.guardarImagem,
       avisoRapido,
-    });
+    }).abrir;
   } catch (err) {
     mostrarErro(`Falha no boot: ${err && (err as Error).message || err}`);
   }

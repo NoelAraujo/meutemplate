@@ -69,6 +69,21 @@ import type { TipoBloco } from '../constants.ts';
  * duas cópias — as demais telas usam o seletor genérico de `htmlDosCatalogos`.
  */
 const itensDoCursoUnip: readonly string[] = catalogoDeCurso('tcc-unip', 'curso')?.itens ?? [];
+const catalogoCursoUnip = catalogoDeCurso('tcc-unip', 'curso');
+const catalogoCidadeUnip = catalogoDeCurso('tcc-unip', 'cidade');
+
+function opcoesUnip(catalogo: CatalogoDeCursos | null, atual: string, filtro = ''): string {
+  if (!catalogo) return '';
+  const chave = (texto: string): string => texto.normalize('NFD')
+    .replace(/[\u0300-\u036f]/gu, '').trim().replace(/\s+/gu, ' ').toLocaleLowerCase('pt-BR');
+  const visiveis = itensVisiveis(catalogo, filtro);
+  const foraDaLista = Boolean(atual) && !visiveis.some((item) => chave(item) === chave(atual));
+  const preservada = foraDaLista
+    ? `<option value="${esc(atual)}" selected>${catalogo.itens.includes(atual) ? esc(atual) : `Personalizado: ${esc(atual)}`}</option>`
+    : '';
+  const opcoes = visiveis.map((item) => `<option value="${esc(item)}"${chave(item) === chave(atual) ? ' selected' : ''}>${esc(item)}</option>`).join('');
+  return `<option value=""${atual ? '' : ' selected'}>— Selecione —</option>${preservada}${opcoes}`;
+}
 
 /** Rótulo do campo, para o formulário do catálogo. */
 const ROTULO_DO_CATALOGO: Record<string, string> = {
@@ -110,6 +125,43 @@ export function opcoesDoCatalogo(catalogo: CatalogoDeCursos, atual: string, valo
     .map((item) => `<option value="${esc(item)}"${item === atual ? ' selected' : ''}>${esc(item)}</option>`)
     .join('');
   return `<option value=""${atual ? '' : ' selected'}>— Selecione —</option>${personalizado}${opcoes}`;
+}
+
+export function sincronizarCatalogos(painel: HTMLElement, perfil: string, bloco: BlocoInspetor, campoMudado: string): void {
+  for (const select of painel.querySelectorAll<HTMLSelectElement>('[data-catalogo-campo]')) {
+    const campo = select.dataset.catalogoCampo ?? '';
+    const catalogo = catalogoDeCurso(perfil, campo);
+    if (!catalogo || (campoMudado && campo !== campoMudado && catalogo.filtro?.campo !== campoMudado)) continue;
+    const atual = String(bloco.dados?.[campo] ?? '').trim();
+    select.innerHTML = opcoesDoCatalogo(catalogo, atual,
+      catalogo.filtro ? bloco.dados?.[catalogo.filtro.campo] : '');
+  }
+  if (perfil === 'tcc-unip' && (!campoMudado || campoMudado === 'cidade')) {
+    const cidade = String(bloco.dados?.cidade ?? '').trim();
+    const selectCidade = painel.querySelector<HTMLSelectElement>('[data-unip-cidade-select]');
+    if (selectCidade && catalogoCidadeUnip) {
+      selectCidade.innerHTML = opcoesUnip(catalogoCidadeUnip, cidade);
+    }
+    const curso = String(bloco.dados?.curso ?? '').trim();
+    const selectCurso = painel.querySelector<HTMLSelectElement>('[data-unip-curso-select]');
+    if (selectCurso) {
+      selectCurso.innerHTML = opcoesUnip(catalogoCursoUnip, itensDoCursoUnip.includes(curso) ? curso : '', cidade)
+        + `<option value="__outro__"${curso && !itensDoCursoUnip.includes(curso) ? ' selected' : ''}>Outro curso…</option>`;
+      selectCurso.value = curso && !itensDoCursoUnip.includes(curso) ? '__outro__' : curso;
+    }
+  }
+}
+
+export function limparCatalogosIncompativeis(perfil: string, bloco: BlocoInspetor, campoMudado: string): string[] {
+  const limpos: string[] = [];
+  for (const { campo, catalogo } of catalogosDoPerfil(perfil)) {
+    if (catalogo.filtro?.campo !== campoMudado) continue;
+    const atual = String(bloco.dados?.[campo] ?? '').trim();
+    if (atual && !itensVisiveis(catalogo, bloco.dados?.[campoMudado]).includes(atual)) {
+      limpos.push(campo);
+    }
+  }
+  return limpos;
 }
 
 export function htmlDoCatalogoDeCursos({ bloco, campo, catalogo, aberto }: {
@@ -619,13 +671,19 @@ export function criarInspetor({
         html += '<div class="ajuda">Os campos de capa, rosto, aprovação e resumo são editados diretamente nas folhas. A ficha catalográfica é montada automaticamente; informe a área de concentração e os assuntos para completar a catalogação.</div>';
         const cursoAtual = String(b.dados.curso || '').trim();
         const cursoConhecido = itensDoCursoUnip.includes(cursoAtual);
-        const opcoesCurso = itensDoCursoUnip.map((curso) => `<option value="${esc(curso)}"${curso === cursoAtual ? ' selected' : ''}>${esc(curso)}</option>`).join('');
+        const cidadeAtual = String(b.dados.cidade || '').trim();
+        const opcoesCurso = opcoesUnip(catalogoCursoUnip, cursoConhecido ? cursoAtual : '', cidadeAtual);
         const outroSelecionado = !cursoConhecido && Boolean(cursoAtual);
         html += grupoUnip('unip-curso', 'Curso de graduação',
-          '<div class="campo unip-curso-seletor">'
+          '<div class="campo unip-cidade-seletor">'
+          + '<label for="unip-cidade-select">Cidade ou localidade</label>'
+          + `<select id="unip-cidade-select" class="campo" data-key="cidade" data-unip-cidade-select>`
+          + `${opcoesUnip(catalogoCidadeUnip, cidadeAtual)}</select>`
+          + '<div class="ajuda">As opções de curso consideram os campi e polos registrados para esta cidade.</div></div>'
+          + '<div class="campo unip-curso-seletor">'
           + '<label for="unip-curso-select">Selecione o curso</label>'
           + `<select id="unip-curso-select" class="campo" data-unip-curso-select>`
-          + `<option value=""${!cursoAtual ? ' selected' : ''}>— Selecione —</option>${opcoesCurso}`
+          + `${opcoesCurso}`
           + `<option value="__outro__"${outroSelecionado ? ' selected' : ''}>Outro curso…</option></select>`
           + `<div class="unip-curso-personalizado"${outroSelecionado ? '' : ' hidden'}>`
           + '<label for="unip-curso-personalizado">Nome do curso</label>'
@@ -935,19 +993,21 @@ export function criarInspetor({
    */
   function atualizarCascata(b: BlocoInspetor, campoMudado = ''): void {
     const perfil = document.documentElement.dataset.perfilDocumento ?? '';
-    for (const select of elInspetor.querySelectorAll<HTMLSelectElement>('[data-catalogo-campo]')) {
-      const campo = select.dataset.catalogoCampo ?? '';
-      const catalogo = catalogoDeCurso(perfil, campo);
-      if (!catalogo?.filtro) continue;
-      // Só o seletor que DEPENDE do campo mexido é refeito (e, vindo do
-      // inspetor, o campo mudado é conhecido; vindo da folha, também).
-      if (campoMudado && catalogo.filtro.campo !== campoMudado) continue;
-      const atual = String(b.dados?.[campo] ?? '').trim();
-      select.innerHTML = opcoesDoCatalogo(catalogo, atual, b.dados?.[catalogo.filtro.campo]);
+    // Ao trocar a cidade, descarte escolhas de unidade/programa que pertencem
+    // a outro campus. Preservar essas opções fazia a lista nova continuar
+    // mostrando a anterior como se ainda fosse válida.
+    if (campoMudado) {
+      for (const campo of limparCatalogosIncompativeis(perfil, b, campoMudado)) {
+        estado.updateDados(b.id, campo, '');
+      }
     }
+    // Sincroniza também o próprio campo: uma escolha na folha não pode deixar
+    // a cidade anterior aparecendo no inspetor.
+    sincronizarCatalogos(elInspetor, perfil, b, campoMudado);
   }
 
-  function aoEditarCampo(e: Event): void {    if (editarReferenciaGuiada(e)) return;
+  function aoEditarCampo(e: Event): void {
+    if (editarReferenciaGuiada(e)) return;
     const alvo = e.target instanceof Element ? e.target : null;
     const campo = alvo?.closest<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('[data-key]');
     if (!campo) return;
@@ -1268,6 +1328,21 @@ export function criarInspetor({
   elInspetor.addEventListener('change', (e: Event) => {
     const alvo = e.target instanceof Element ? e.target : null;
     if (!alvo) return;
+    const cidadeUnip = alvo.closest<HTMLSelectElement>('[data-unip-cidade-select]');
+    if (cidadeUnip) {
+      const bloco = estado.blocoPorId(estado.selecao);
+      if (bloco && String(bloco.dados.cidade ?? '') !== cidadeUnip.value) aoEditarCampo(e);
+      return;
+    }
+    const catalogo = alvo.closest<HTMLSelectElement>('select[data-catalogo-campo]');
+    if (catalogo) {
+      const bloco = estado.blocoPorId(estado.selecao);
+      const chave = catalogo.dataset.key;
+      // O input normalmente já gravou a escolha. Aceita change sozinho sem
+      // duplicar gravação e agendamento quando os dois eventos chegam.
+      if (bloco && chave && String(bloco.dados[chave] ?? '') !== catalogo.value) aoEditarCampo(e);
+      return;
+    }
     const grauUnip = alvo.closest<HTMLSelectElement>('[data-unip-grau-select]');
     if (grauUnip) {
       const outro = grauUnip.value === 'outro';

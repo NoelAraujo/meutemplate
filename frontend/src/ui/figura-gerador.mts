@@ -22,6 +22,7 @@
 // ============================================================================
 
 import { esc } from '../esc.ts';
+import { TIPO_BLOCO } from '../constants.ts';
 import { dobrarTexto } from './seletor-templates.mts';
 
 // ---------------------------------------------------------------------------
@@ -100,191 +101,27 @@ function camposDe(item: ItemCapacidade | null | undefined): CampoCapacidade[] {
 }
 
 // ---------------------------------------------------------------------------
-// O formulário
+// A conferência dos valores
 // ---------------------------------------------------------------------------
+//
+// Os controles do formulário moram em `figura-gerador-campos.ts` (DOM), e o que
+// eles devolvem chega aqui JÁ tipado. Este módulo não lê `<input>` nenhum: ele
+// confere o valor contra o campo do catálogo e diz, em português, o que não
+// serve. Era um `lerValores` que fazia as duas coisas — e ler `<select multiple>`
+// por `querySelector` foi o que impediu, por muito tempo, a grade de pares e o
+// dicionário de existirem.
 
 /**
  * Widgets que guardam ESTRUTURA (lista de listas, lista de objetos, dicionário).
  *
- * Eles vão para um `<textarea>` com JSON indentado — é o que o usuário
- * consegue ler e corrigir à mão. Nos widgets "planos" (uma lista de números, um
- * intervalo, uma rotação) o JSON compacto cabe numa linha e não precisa de
- * espaço.
+ * Eles vêm da grade ou do formulário guiado, e o valor chega pronto — mas a
+ * conferência ainda precisa saber que a forma é "lista de listas" e não "lista
+ * de números soltos". O widget é a única pista disso no catálogo.
  */
 const ESTRUTURAIS = new Set(['pares', 'matriz', 'lista_objetos', 'dicionario', 'tabela']);
 
-/** Widgets cujo valor é uma lista de textos (aceitam uma por linha). */
+/** Widgets cujo valor é uma lista de textos. */
 const TEXTUAIS = new Set(['lista_textos', 'lista_datas']);
-
-/** O valor que o controle mostra: o que o usuário já mexeu, ou o padrão do catálogo. */
-function valorInicial(campo: CampoCapacidade, valores: Record<string, unknown>): unknown {
-  const dado = valores?.[campo.nome];
-  // `undefined` é "não mexeu"; `null` é "limpou de propósito" — e o padrão não
-  // pode voltar por cima de uma limpeza.
-  return dado !== undefined ? dado : campo.padrao;
-}
-
-function textoDoValor(campo: CampoCapacidade, valor: unknown): string {
-  if (valor === null || valor === undefined) return '';
-  if (typeof valor === 'object') {
-    try {
-      return JSON.stringify(valor, null, ESTRUTURAIS.has(String(campo.widget)) ? 2 : 0) ?? '';
-    } catch {
-      // Valor circular vindo de um wiring teimoso: o campo fica vazio em vez de
-      // derrubar a montagem do painel inteiro.
-      return '';
-    }
-  }
-  return String(valor);
-}
-
-/** A ajuda do campo: o `formato` que o backend calculou, a descrição e os subcampos. */
-function ajudaDoCampo(campo: CampoCapacidade): string {
-  const partes: string[] = [];
-  if (campo.formato) partes.push(esc(campo.formato));
-  if (campo.descricao) partes.push(esc(campo.descricao));
-  // O JSON não denuncia as chaves de uma lista de objetos: sem esta linha o
-  // usuário não sabe o que escrever dentro de cada item.
-  if (Array.isArray(campo.subcampos) && campo.subcampos.length) {
-    const nomes = campo.subcampos.map((sub) => `${sub.nome} (${sub.rotulo || sub.tipo})`);
-    partes.push(esc(`cada item: ${nomes.join(', ')}`));
-  }
-  if (campo.subcampos_por_tipo && typeof campo.subcampos_por_tipo === 'object') {
-    const chaves = [...new Set(Object.values(campo.subcampos_por_tipo)
-      .flat()
-      .map((sub) => sub?.nome)
-      .filter((nome): nome is string => !!nome))];
-    if (chaves.length) partes.push(esc(`chaves possíveis: ${chaves.join(', ')}`));
-  }
-  return partes.join('<br>');
-}
-
-/** O controle de UM campo. Todo controle carrega `data-campo` — é o contrato da leitura. */
-function controleHtml(campo: CampoCapacidade, valor: unknown): string {
-  const nome = esc(campo.nome);
-  const widget = String(campo.widget || '');
-  const tipo = String(campo.tipo || 'texto');
-  const base = `data-campo="${nome}" data-widget="${esc(widget || tipo)}"`;
-
-  if (tipo === 'boolean' || widget === 'booleano') {
-    return `<input type="checkbox" ${base}${valor === true ? ' checked' : ''}>`;
-  }
-
-  if (widget === 'selecao' || (Array.isArray(campo.valores) && campo.valores.length)) {
-    const opcoes = (campo.valores ?? []).map((opcao) => {
-      const escolhido = String(valor ?? '') === String(opcao) ? ' selected' : '';
-      return `<option value="${esc(opcao)}"${escolhido}>${esc(opcao)}</option>`;
-    }).join('');
-    // Campo opcional ganha a opção vazia: sem ela o usuário não consegue
-    // "não escolher nada" e o primeiro item vira resposta por acidente.
-    const vazio = campo.obrigatorio ? '' : `<option value=""${valor == null ? ' selected' : ''}></option>`;
-    return `<select ${base}>${vazio}${opcoes}</select>`;
-  }
-
-  if (widget === 'cor') {
-    const cor = String(valor ?? '').trim();
-    return `<input type="color" ${base} value="${esc(/^#[0-9a-f]{6}$/i.test(cor) ? cor : '#000000')}">`;
-  }
-
-  if (widget === 'checklist') {
-    const escolhidos = new Set(Array.isArray(valor) ? valor.map(String) : []);
-    const opcoes = (campo.opcoes ?? campo.valores ?? []).map((opcao) => {
-      const marcado = escolhidos.has(String(opcao)) ? ' selected' : '';
-      return `<option value="${esc(opcao)}"${marcado}>${esc(opcao)}</option>`;
-    }).join('');
-    // Um `<select multiple>` e não 22 caixinhas: é UM controle por campo, que é
-    // o contrato que `lerValores` lê (`selectedOptions`).
-    const altura = Math.max(3, Math.min(8, (campo.opcoes ?? campo.valores ?? []).length));
-    return `<select multiple size="${altura}" ${base}>${opcoes}</select>`;
-  }
-
-  if (widget === 'numero' || tipo === 'number' || tipo === 'integer') {
-    // `type="text"` com `inputmode` (e não `type="number"`): o brasileiro digita
-    // "1,5" e o campo numérico nativo descarta a vírgula em silêncio.
-    return `<input type="text" inputmode="decimal" ${base} value="${esc(textoDoValor(campo, valor))}">`;
-  }
-
-  if (tipo === 'array' || tipo === 'object' || ESTRUTURAIS.has(widget) || TEXTUAIS.has(widget)) {
-    const linhas = ESTRUTURAIS.has(widget) ? 4 : 2;
-    return `<textarea rows="${linhas}" spellcheck="false" ${base}>${esc(textoDoValor(campo, valor))}</textarea>`;
-  }
-
-  const texto = textoDoValor(campo, valor);
-  // Texto longo (a redação que a capacidade analisa) não cabe num `<input>` de
-  // uma linha: vira textarea. A decisão olha o exemplo do catálogo, e não o
-  // valor atual, para o controle não mudar de forma a cada tecla.
-  const referencia = textoDoValor(campo, campo.exemplo ?? campo.padrao);
-  if (referencia.length > 80) {
-    return `<textarea rows="3" ${base}>${esc(texto)}</textarea>`;
-  }
-  return `<input type="text" ${base} value="${esc(texto)}">`;
-}
-
-/**
- * O HTML do formulário de UMA capacidade.
- *
- * `valores` é o estado que o painel quer preservar (o último preenchimento, o
- * rascunho por capacidade); o que faltar cai no `padrao`/`exemplo` do catálogo,
- * que é o que ensina o formato ao usuário.
- *
- * Tudo que vem do catálogo passa pelo `esc`: o catálogo é remoto e um
- * `descricao` com `<` não pode virar marcação.
- */
-export function htmlDoFormulario(
-  item: ItemCapacidade | null | undefined,
-  valores: Record<string, unknown> = {},
-): string {
-  const campos = camposDe(item);
-  if (!campos.length) {
-    return '<div class="ajuda">Esta capacidade não pede nenhum dado.</div>';
-  }
-  const linhas = campos.map((campo) => {
-    const valor = valorInicial(campo, valores);
-    const estrela = campo.obrigatorio
-      ? ' <span class="obrigatorio" title="obrigatório">*</span>' : '';
-    const ajuda = ajudaDoCampo(campo);
-    return `<label class="campo-gerador" data-caixa="${esc(campo.nome)}">`
-      + `<span class="campo-rotulo">${esc(campo.nome)}${estrela}</span>`
-      + controleHtml(campo, valor)
-      + '</label>'
-      + (ajuda ? `<div class="ajuda" data-ajuda="${esc(campo.nome)}">${ajuda}</div>` : '');
-  });
-  return `<div class="gerador-campos" data-capacidade="${esc(item?.id ?? '')}"`
-    + ` data-rota="${esc(urlDaCapacidade(item))}"`
-    + `${item?.figura ? ' data-figura="true"' : ''}>`
-    + linhas.join('')
-    + '</div>';
-}
-
-// ---------------------------------------------------------------------------
-// A leitura do formulário
-// ---------------------------------------------------------------------------
-
-/**
- * O contrato mínimo que `lerValores` lê de um controle.
- *
- * Só o que a leitura usa: `value`, `checked`, `type` e `selectedOptions`. Um
- * `<form>` do navegador satisfaz este contrato, e um dublê de teste também — é
- * isso que mantém o módulo fora do DOM (nada de `instanceof HTMLInputElement`,
- * que nem existe no Node).
- */
-export interface ControleDoFormulario {
-  value?: string;
-  checked?: boolean;
-  type?: string;
-  selectedOptions?: ArrayLike<{ value?: string }>;
-}
-
-/** A raiz do formulário: basta saber achar o controle de um campo. */
-export interface FormularioLido {
-  querySelector?(seletor: string): ControleDoFormulario | null;
-}
-
-/** O que a leitura devolve: os valores tipados e as mensagens do que faltou. */
-export interface LeituraDeValores {
-  valores: Record<string, unknown>;
-  erros: string[];
-}
 
 /** O resultado da conferência de UM campo. */
 interface ResultadoValor {
@@ -480,57 +317,13 @@ function conferirValor(campo: CampoCapacidade, bruto: unknown): ResultadoValor {
   return { valor: texto };
 }
 
-/** O que o controle entrega cru: `undefined` quando ele nem existe no formulário. */
-function lerBruto(campo: CampoCapacidade, controle: ControleDoFormulario | null): unknown {
-  if (!controle) return undefined;
-  const widget = String(campo.widget || '');
-  if (String(campo.tipo) === 'boolean' || widget === 'booleano') return !!controle.checked;
-  if (widget === 'checklist') {
-    const marcados = controle.selectedOptions;
-    if (marcados && typeof marcados.length === 'number') {
-      const lista: string[] = [];
-      for (let indice = 0; indice < marcados.length; indice += 1) {
-        const valor = marcados[indice]?.value;
-        if (valor) lista.push(String(valor));
-      }
-      return lista;
-    }
-    return String(controle.value ?? '');
-  }
-  return String(controle.value ?? '');
-}
-
-/**
- * Lê o formulário e devolve os valores tipados por `tipo` (número, lista de
- * números, booleano, enum) mais a lista de mensagens do que faltou ou não serve.
- *
- * Devolve mensagens em vez de lançar: quem chama é um painel que precisa
- * DESENHAR o aviso ao lado do campo — "não deu" é uma resposta legítima, e uma
- * exceção aqui derrubaria o painel inteiro por causa de um campo vazio.
- */
-export function lerValores(
-  form: FormularioLido | null | undefined,
-  item: ItemCapacidade | null | undefined,
-): LeituraDeValores {
-  const valores: Record<string, unknown> = {};
-  const erros: string[] = [];
-  for (const campo of camposDe(item)) {
-    // O nome do campo vem do schema Pydantic (identificador simples), então
-    // interpolar no seletor é seguro; o `esc` fica para o HTML.
-    const controle = form?.querySelector?.(`[data-campo="${campo.nome}"]`) ?? null;
-    const conferido = conferirValor(campo, lerBruto(campo, controle));
-    if (conferido.erro) erros.push(conferido.erro);
-    else if (!conferido.vazio) valores[campo.nome] = conferido.valor;
-  }
-  return { valores, erros };
-}
-
 /**
  * Confere valores JÁ TIPADOS contra o modelo da capacidade.
  *
- * Existe separado do `lerValores` para o wiring que monta controles próprios
- * (grade, chips, autocomplete) e só quer a conferência — e para o teste provar
- * a regra sem depender de um formulário.
+ * É o ÚNICO caminho de validação do painel: os widgets de
+ * `figura-gerador-campos.ts` entregam o valor pronto (número, lista, objeto) e
+ * o que sobra para conferir é a forma e a faixa. Recebe valores tipados de
+ * propósito — é o que deixa a regra ser provada no Node, sem formulário.
  */
 export function validarValores(
   item: ItemCapacidade | null | undefined,
@@ -582,7 +375,7 @@ function entraNoCorpo(valor: unknown): boolean {
  * Só os campos que o catálogo declara entram (o que o painel guardou a mais não
  * vaza para o serviço) e o vazio fica de fora: o Pydantic aplica o padrão do
  * modelo em vez de recusar um `""` que não casa com o `pattern` do campo. Quem
- * garante que os obrigatórios estão preenchidos é o `lerValores`, antes daqui.
+ * garante que os obrigatórios estão preenchidos é o `validarValores`, antes.
  */
 export function corpoDaRequisicao(
   item: ItemCapacidade | null | undefined,
@@ -730,4 +523,122 @@ export function mensagemDeErro(status: number | string, corpo?: unknown): string
       : 'O serviço não conseguiu atender ao pedido.');
   const detalhe = detalheDoCorpo(corpo);
   return detalhe ? `${base} ${detalhe}` : base;
+}
+
+/**
+ * O campo `nuvem` de procedência, que acompanha o bloco em `dados`.
+ *
+ * Ele é a razão de o bloco continuar manipulável como qualquer outro: nada no
+ * paginador ou no exportador lê este campo — ele existe para o painel poder
+ * reabrir a capacidade com as mesmas entradas e gerar de novo.
+ */
+export function procedenciaNuvem(
+  item: ItemCapacidade | null | undefined,
+  entradas: Record<string, unknown>,
+  agora: string,
+): Record<string, unknown> {
+  return {
+    capacidade: String(item?.id ?? ''),
+    titulo: String(item?.titulo ?? ''),
+    entradas,
+    geradoEm: agora,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// A apresentação: do resultado do serviço ao BLOCO do documento
+// ---------------------------------------------------------------------------
+
+/**
+ * O código de bloco que o plano de controle usa em `POST /apresentar`.
+ *
+ * É a mesma notação curta do NDJSON do projeto (`p`, `t`, `f`, `e`, `l`, `q`) —
+ * ver `apresentacao.py` no repo privado. O painel NÃO decide o tipo por conta
+ * própria quando o serviço sabe decidir: quem conhece a forma do resultado de
+ * cada capacidade é quem o produziu.
+ */
+export type CodigoBloco = 'p' | 't' | 'f' | 'e' | 'l' | 'q';
+
+/**
+ * O código do serviço → o tipo do registry.
+ *
+ * Código desconhecido cai em `paragrafo`, e não em erro: uma capacidade nova
+ * cujo apresentador devolva um código que este painel ainda não conhece deve
+ * continuar inserindo ALGUMA coisa legível em vez de falhar. Perder o bloco
+ * inteiro por causa de uma letra é pior do que perder a forma.
+ */
+export const TIPO_POR_CODIGO: Record<string, string> = {
+  p: TIPO_BLOCO.PARAGRAFO,
+  t: TIPO_BLOCO.TABELA,
+  f: TIPO_BLOCO.FIGURA,
+  e: TIPO_BLOCO.EQUACAO,
+  l: TIPO_BLOCO.LISTA,
+  q: TIPO_BLOCO.CITACAO,
+};
+
+/** A resposta de `POST /api/cloud/v1/apresentar`. */
+export interface Apresentacao {
+  /** O parágrafo corrido que o serviço escreveu sobre o resultado. */
+  texto?: string;
+  /** O bloco pronto, no formato do NDJSON do projeto. */
+  bloco?: { T?: string; d?: Record<string, unknown> } | null;
+  formato?: string;
+  /** Ilustração de coleção aberta: o caminho sugerido no projeto. */
+  imagem_sugerida?: string;
+}
+
+/** Um bloco pronto para o `insertBlockAt`, com o tipo já resolvido. */
+export interface BlocoDaNuvem {
+  tipo: string;
+  dados: Record<string, unknown>;
+}
+
+/**
+ * Converte a apresentação do serviço num bloco inserível.
+ *
+ * O `i` do bloco que o serviço manda é um placeholder (`bxxxxxxxx`): quem gera
+ * id é o documento. Ele é descartado aqui para que dois recursos inseridos na
+ * mesma sessão não nasçam com o mesmo id — o editor não reclamaria, e o
+ * paginador passaria a numerar duas figuras como uma.
+ *
+ * O campo `nuvem` entra em `dados` junto com o resto: é ele que guarda a
+ * capacidade e as entradas, e é o que permite reabrir o gerador depois. Nada no
+ * paginador nem no exportador lê esse campo — a prova está em
+ * `objeto-3d.test.mjs`.
+ *
+ * Devolve `null` quando não há bloco nenhum na resposta: aí não é "inserir um
+ * bloco vazio", é falha do serviço, e quem chama mostra o aviso.
+ */
+export function blocoDaApresentacao(
+  item: ItemCapacidade | null | undefined,
+  apresentacao: Apresentacao | null | undefined,
+  entradas: Record<string, unknown>,
+  agora: string,
+): BlocoDaNuvem | null {
+  const bruto = apresentacao?.bloco;
+  if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto)) return null;
+  const codigo = String(bruto.T ?? '').trim();
+  const tipo = TIPO_POR_CODIGO[codigo] ?? TIPO_BLOCO.PARAGRAFO;
+  const dados: Record<string, unknown> = { ...(bruto.d ?? {}) };
+
+  // Parágrafo sem `texto` no bloco: o serviço escreve o texto ao lado, em
+  // `apresentacao.texto`. Sem esta linha o bloco nasceria vazio.
+  if (tipo === TIPO_BLOCO.PARAGRAFO && !String(dados.texto ?? '').trim()) {
+    dados.texto = String(apresentacao?.texto ?? '');
+  }
+
+  dados.nuvem = procedenciaNuvem(item, entradas, agora);
+  return { tipo, dados };
+}
+
+/**
+ * O caminho de imagem que o bloco deve guardar, quando a capacidade devolveu
+ * uma imagem de verdade (e não uma ilustração de coleção).
+ *
+ * Só o bloco `figura` tem `imagem`; nos outros o PNG não tem onde morar e é
+ * descartado — melhor descartar do que inserir um campo que o renderizador
+ * ignora.
+ */
+export function precisaDeImagem(tipo: string | null | undefined): boolean {
+  return tipo === TIPO_BLOCO.FIGURA || tipo === TIPO_BLOCO.OBJETO_3D;
 }

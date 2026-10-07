@@ -1,8 +1,11 @@
 // filepath: web/src/ui/figura-gerador.test.mjs
 //
-// O gerador de figuras é HTML puro + leitura de formulário: dá para provar
-// inteiro no Node, sem navegador. O que NÃO dá (buscar o catálogo, rasterizar o
-// SVG, salvar a imagem) é do wiring e do teste de navegador.
+// O gerador de figuras é lógica pura: filtrar o catálogo, conferir os valores
+// contra o modelo da capacidade, montar o corpo do pedido, ler a resposta e
+// traduzir a apresentação do serviço no bloco do documento. Dá para provar tudo
+// no Node, sem navegador. O que NÃO dá — buscar o catálogo, desenhar os widgets,
+// rasterizar o SVG, salvar a imagem — é do wiring e do teste de navegador
+// (`testes/nuvem/modal-recursos.py`).
 //
 // As fixtures copiam a forma REAL do `catalogo()` do backend — inclusive a
 // `rota` já prefixada com `/api/cloud/v1`, o `widget` por campo e o
@@ -13,11 +16,12 @@ import assert from 'node:assert/strict';
 
 import {
   PREFIXO_NUVEM,
+  blocoDaApresentacao,
   classificarResposta,
+  precisaDeImagem,
+  procedenciaNuvem,
   corpoDaRequisicao,
   filtrarCatalogo,
-  htmlDoFormulario,
-  lerValores,
   mensagemDeErro,
   urlDaCapacidade,
   validarValores,
@@ -229,276 +233,55 @@ function item(id) {
 }
 
 // ---------------------------------------------------------------------------
-// O formulário de mentira
-// ---------------------------------------------------------------------------
-
-/** Um formulário de mentira: só o que a leitura usa — `querySelector` e o controle. */
-function formulario(controles = {}) {
-  return {
-    querySelector(seletor) {
-      const nome = /"([^"]+)"/u.exec(seletor)?.[1];
-      return Object.hasOwn(controles, nome) ? controles[nome] : null;
-    },
-  };
-}
-
-const texto = (valor) => ({ value: valor });
-const caixa = (marcado) => ({ type: 'checkbox', checked: marcado });
-const multiplo = (...valores) => ({ selectedOptions: valores.map((value) => ({ value })) });
-
-// ---------------------------------------------------------------------------
-// A busca
-// ---------------------------------------------------------------------------
-
-test('a busca casa id, área e título sem acento e sem caixa', () => {
-  assert.deepEqual(filtrarCatalogo(ITENS, 'ESTATISTICA').map((i) => i.id), ['dados.estatistica']);
-  assert.deepEqual(filtrarCatalogo(ITENS, 'reducao serie').map((i) => i.id), ['dados.lttb']);
-  assert.deepEqual(filtrarCatalogo(ITENS, 'direito').map((i) => i.id), ['jur.prazo', 'jur.citacao']);
-  assert.deepEqual(filtrarCatalogo(ITENS, 'abnt').map((i) => i.id), ['abnt.validar', 'abnt.tabela_ibge']);
-  // Casa pelo id também (o usuário que conhece a capacidade digita o id); o
-  // hífen e o underscore são separadores de palavra na comparação.
-  assert.deepEqual(filtrarCatalogo(ITENS, 'mapa-calor').map((i) => i.id), ['dados.mapa_calor']);
-  assert.deepEqual(filtrarCatalogo(ITENS, 'dados.mapa').map((i) => i.id), ['dados.mapa_calor']);
-});
-
-test('busca vazia (ou só espaço) devolve o catálogo inteiro, e nada casando devolve vazio', () => {
-  assert.equal(filtrarCatalogo(ITENS).length, ITENS.length);
-  assert.equal(filtrarCatalogo(ITENS, '   ').length, ITENS.length);
-  assert.deepEqual(filtrarCatalogo(ITENS, 'inexistente'), []);
-  // Catálogo remoto que ainda não chegou não pode derrubar a busca.
-  assert.deepEqual(filtrarCatalogo(null, 'x'), []);
-  assert.deepEqual(filtrarCatalogo(undefined, ''), []);
-});
-
-// ---------------------------------------------------------------------------
-// O HTML do formulário
-// ---------------------------------------------------------------------------
-
-test('cada campo do catálogo vira exatamente um controle com data-campo', () => {
-  for (const entrada of ITENS) {
-    const html = htmlDoFormulario(entrada);
-    for (const campo of entrada.campos) {
-      const marca = `data-campo="${campo.nome}"`;
-      assert.equal(html.split(marca).length - 1, 1, `${entrada.id}/${campo.nome}`);
-    }
-    assert.match(html, new RegExp(`data-capacidade="${entrada.id.replace('.', '\\.')}"`));
-  }
-});
-
-test('o controle carrega o widget e o valor do catálogo (padrão pré-preenche)', () => {
-  const html = htmlDoFormulario(item('dados.lttb'));
-  assert.match(html, /data-campo="pontos" data-widget="pares"/);
-  assert.match(html, /data-rota="\/api\/cloud\/v1\/dados\/lttb"/);
-  assert.match(html, /data-campo="limite" data-widget="numero"[^>]*value="3"/);
-  // Widget estrutural é textarea com o JSON indentado, não input de uma linha.
-  assert.match(html, /data-campo="pontos" data-widget="pares">\s*\[\s*\n\s*\[\s*0,/);
-  assert.match(htmlDoFormulario(item('dados.estatistica')), /\[12,15,11,18,22,15,9,27,15,20\]/);
-});
-
-test('o valor que o painel já tem manda sobre o padrão do catálogo', () => {
-  const html = htmlDoFormulario(item('dados.estatistica'), { valores: [1, 2, 3] });
-  assert.match(html, /data-campo="valores"[^>]*>\[1,2,3\]<\/textarea>/);
-  // `null` é limpeza de propósito: o padrão não volta por cima.
-  const limpo = htmlDoFormulario(item('jur.prazo'), { data_inicio: null });
-  assert.match(limpo, /data-campo="data_inicio"[^>]*value=""/);
-});
-
-test('enum sai em select com o valor escolhido; opcional ganha a opção vazia', () => {
-  const html = htmlDoFormulario(item('dados.grafico'), { tipo: 'dispersao' });
-  assert.match(html, /<select data-campo="tipo"[\s\S]*?<option value="dispersao" selected>/);
-  assert.match(html, /<option value="linha">linha<\/option>/);
-  // `tipo` é obrigatório: sem a opção vazia, não dá para "não escolher".
-  assert.ok(!/<select data-campo="tipo"[\s\S]*?<option value=""[^>]*>\s*<\/option>/.test(html));
-});
-
-test('booleano sai como caixinha, marcada só quando o padrão é true', () => {
-  const html = htmlDoFormulario(item('jur.prazo'));
-  assert.match(html, /data-campo="uteis"[^>]*checked/);
-  assert.ok(!/data-campo="incluir_inicio"[^>]*checked/.test(html),
-    'padrão false tem de nascer desmarcado');
-});
-
-test('checklist é um select múltiplo com as opções do catálogo', () => {
-  const html = htmlDoFormulario(item('abnt.validar'), { elementos: ['capa', 'sumario'] });
-  assert.match(html, /<select multiple size="8" data-campo="elementos"/);
-  assert.match(html, /<option value="capa" selected>/);
-  assert.match(html, /<option value="sumario" selected>/);
-  assert.match(html, /<option value="abstract">/);
-});
-
-test('cor sai em input=color e dicionário em textarea com as chaves na ajuda', () => {
-  const contraste = htmlDoFormulario(item('design.contraste'));
-  assert.match(contraste, /<input type="color" data-campo="cor_texto" data-widget="cor" value="#1f2937">/);
-  const citacao = htmlDoFormulario(item('jur.citacao'));
-  assert.match(citacao, /data-campo="dados" data-widget="dicionario">\s*\{/);
-  assert.match(citacao, /chaves possíveis: tribunal, relator, numero, ementa/);
-});
-
-test('formato, descrição e subcampos viram ajuda ao lado do campo', () => {
-  const html = htmlDoFormulario(item('dados.grafico'));
-  assert.match(html, /data-ajuda="tipo">opções: linha, barras, dispersao, histograma, pizza/);
-  assert.match(html, /cada item: x \(lista_numerica\), valores \(lista_numerica\)/);
-  // O obrigatório é marcado para o usuário saber onde vai levar erro.
-  assert.match(html, /<span class="obrigatorio"/);
-});
-
-test('tudo que vem do catálogo entra escapado', () => {
-  const entrada = {
-    id: 'teste.escape',
-    campos: [{
-      nome: 'campo', tipo: 'string', widget: 'texto', obrigatorio: false,
-      descricao: '<b>não</b> é HTML',
-      formato: 'ex.: "a" & "b"',
-      padrao: '<img src=x onerror=alert(1)>',
-    }],
-  };
-  const html = htmlDoFormulario(entrada);
-  assert.ok(!html.includes('<b>não</b>'), 'a descrição não pode virar marcação');
-  assert.ok(!html.includes('<img'), 'o padrão não pode virar marcação');
-  assert.match(html, /&lt;b&gt;não&lt;\/b&gt; é HTML/);
-  assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt;/);
-  assert.match(html, /ex\.: &quot;a&quot; &amp; &quot;b&quot;/);
-});
-
-test('capacidade sem campo nenhum não gera formulário vazio', () => {
-  assert.match(htmlDoFormulario({ id: 'x', campos: [] }), /não pede nenhum dado/);
-  assert.match(htmlDoFormulario(null), /não pede nenhum dado/);
-});
-
-// ---------------------------------------------------------------------------
-// A leitura do formulário (tipos)
-// ---------------------------------------------------------------------------
-
-test('lerValores tipa inteiro, par [x, y] e lista de números', () => {
-  const lttb = lerValores(formulario({
-    pontos: texto('[[0, 0], [1, 1], [2, 4]]'),
-    limite: texto('250'),
-  }), item('dados.lttb'));
-  assert.deepEqual(lttb.erros, []);
-  assert.deepEqual(lttb.valores, { pontos: [[0, 0], [1, 1], [2, 4]], limite: 250 });
-  assert.equal(typeof lttb.valores.limite, 'number');
-
-  const estatistica = lerValores(formulario({ valores: texto('12, 15; 11') }), item('dados.estatistica'));
-  assert.deepEqual(estatistica.erros, []);
-  assert.deepEqual(estatistica.valores.valores, [12, 15, 11], 'sem JSON, o separador é o que se digita');
-});
-
-test('lerValores aceita a vírgula decimal do português', () => {
-  const { valores, erros } = lerValores(formulario({ ponto: texto('2,5') }), item('matematica.calculo'));
-  assert.deepEqual(erros, []);
-  assert.deepEqual(valores, { ponto: 2.5 });
-});
-
-test('lerValores tipa matriz, tabela, lista de textos, intervalo e rotação', () => {
-  const mapa = lerValores(formulario({ matriz: texto('[[1, 0.8], [0.8, 1]]') }), item('dados.mapa_calor'));
-  assert.deepEqual(mapa.valores.matriz, [[1, 0.8], [0.8, 1]]);
-
-  const ibge = lerValores(formulario({
-    legenda: texto('População por região'),
-    cabecalho: texto('["Região", "População"]'),
-    linhas: texto('[["Sudeste", "89000000"], ["Nordeste", "57000000"]]'),
-  }), item('abnt.tabela_ibge'));
-  assert.deepEqual(ibge.erros, []);
-  assert.deepEqual(ibge.valores.cabecalho, ['Região', 'População']);
-  assert.deepEqual(ibge.valores.linhas, [['Sudeste', '89000000'], ['Nordeste', '57000000']]);
-
-  const calculo = lerValores(formulario({ intervalo: texto('[0, 4]') }), item('matematica.calculo'));
-  assert.deepEqual(calculo.valores.intervalo, [0, 4]);
-
-  const lista = lerValores(formulario({ cabecalho: texto('Região\nPopulação') }), item('abnt.tabela_ibge'));
-  assert.deepEqual(lista.valores.cabecalho, ['Região', 'População'], 'uma por linha também vale');
-});
-
-test('lerValores tipa enum, booleano, cor, checklist e dicionário', () => {
-  const grafico = lerValores(formulario({
-    tipo: texto('dispersao'),
-    series: texto('[{"x": [0, 1], "valores": [0, 1]}]'),
-  }), item('dados.grafico'));
-  assert.deepEqual(grafico.erros, []);
-  assert.equal(grafico.valores.tipo, 'dispersao');
-  assert.deepEqual(grafico.valores.series, [{ x: [0, 1], valores: [0, 1] }]);
-
-  const prazo = lerValores(formulario({
-    data_inicio: texto('2026-01-09'), dias: texto('15'), uteis: caixa(false),
-  }), item('jur.prazo'));
-  assert.deepEqual(prazo.erros, []);
-  assert.equal(prazo.valores.uteis, false, 'desmarcado é resposta, não ausência');
-  assert.equal(typeof prazo.valores.dias, 'number');
-
-  const contraste = lerValores(formulario({
-    cor_texto: texto('#1f2937'), cor_fundo: texto('#ffffff'),
-  }), item('design.contraste'));
-  assert.deepEqual(contraste.erros, []);
-  assert.equal(contraste.valores.cor_texto, '#1f2937');
-
-  const abnt = lerValores(formulario({ elementos: multiplo('capa', 'resumo', 'sumario') }), item('abnt.validar'));
-  assert.deepEqual(abnt.erros, []);
-  assert.deepEqual(abnt.valores.elementos, ['capa', 'resumo', 'sumario']);
-
-  const citacao = lerValores(formulario({
-    tipo: texto('doutrina'),
-    dados: texto('{"autores": ["Maria Silva"], "titulo": "Frutos do Brasil"}'),
-  }), item('jur.citacao'));
-  assert.deepEqual(citacao.erros, []);
-  assert.deepEqual(citacao.valores.dados, { autores: ['Maria Silva'], titulo: 'Frutos do Brasil' });
-});
-
-// ---------------------------------------------------------------------------
 // A conferência (mensagens, não exceções)
 // ---------------------------------------------------------------------------
 
 test('obrigatório vazio vira mensagem com a dica do formato, não exceção', () => {
-  const { valores, erros } = lerValores(formulario({ pontos: texto('[[0, 0], [1, 1]]') }), item('dados.lttb'));
-  assert.deepEqual(valores, { pontos: [[0, 0], [1, 1]] });
-  assert.equal(erros.length, 1);
-  assert.match(erros[0], /O campo "limite" é obrigatório/);
-  assert.match(erros[0], /ex\.: 3/);
+  // `validarValores` recebe o valor JÁ TIPADO — é o contrato novo: quem lê o
+  // `<input>` é o widget (`figura-gerador-campos.ts`), e o que sobra para a
+  // lógica pura é conferir forma e faixa. A regra do obrigatório não mudou.
+  const faltando = validarValores(item('dados.lttb'), { pontos: [[0, 0], [1, 1]] });
+  assert.equal(faltando.length, 1);
+  assert.match(faltando[0], /O campo "limite" é obrigatório/);
+  assert.match(faltando[0], /ex\.: 3/);
 
-  // Formulário que nem existe: todos os obrigatórios são cobrados de uma vez.
-  const semFormulario = lerValores(null, item('dados.lttb'));
-  assert.equal(semFormulario.erros.length, 2);
-  assert.deepEqual(semFormulario.valores, {});
+  // Nada preenchido: todos os obrigatórios são cobrados de uma vez.
+  assert.equal(validarValores(item('dados.lttb'), {}).length, 2);
 });
 
 test('opcional vazio não é erro', () => {
-  const { valores, erros } = lerValores(formulario({
-    data_inicio: texto('2026-01-09'), dias: texto('15'), incluir_inicio: caixa(false),
-  }), item('jur.prazo'));
-  assert.deepEqual(erros, []);
-  assert.deepEqual(valores, { data_inicio: '2026-01-09', dias: 15, incluir_inicio: false });
+  // `feriados` e demais campos opcionais ficam de fora sem reclamar.
+  assert.deepEqual(validarValores(item('jur.prazo'), {
+    data_inicio: '2026-01-09', dias: 15, incluir_inicio: false,
+  }), []);
 });
 
 test('fora de faixa, enum inválido, inteiro quebrado e lista torta viram mensagem', () => {
-  const faixa = lerValores(formulario({
-    pontos: texto('[[0, 0], [1, 1]]'), limite: texto('9000'),
-  }), item('dados.lttb'));
-  assert.equal(faixa.erros.length, 1);
-  assert.match(faixa.erros[0], /menor ou igual a 5000/);
-  assert.deepEqual(faixa.valores, { pontos: [[0, 0], [1, 1]] }, 'o valor inválido não entra');
+  const faixa = validarValores(item('dados.lttb'), { pontos: [[0, 0], [1, 1]], limite: 9000 });
+  assert.equal(faixa.length, 1);
+  assert.match(faixa[0], /menor ou igual a 5000/);
 
-  const minimo = lerValores(formulario({ n: texto('1') }), item('matematica.calculo'));
-  assert.match(minimo.erros[0], /maior ou igual a 2/);
+  assert.match(
+    validarValores(item('matematica.calculo'), { n: 1 })[0],
+    /maior ou igual a 2/,
+  );
 
-  const enumRuim = lerValores(formulario({
-    tipo: texto('pizza2'), series: texto('[{"x": [0], "valores": [0]}]'),
-  }), item('dados.grafico'));
-  assert.match(enumRuim.erros[0], /aceita: linha, barras, dispersao, histograma, pizza/);
+  const enumRuim = validarValores(item('dados.grafico'), {
+    tipo: 'pizza2', series: [{ x: [0], valores: [0] }],
+  });
+  assert.match(enumRuim[0], /aceita: linha, barras, dispersao, histograma, pizza/);
 
-  const quebrado = lerValores(formulario({
-    pontos: texto('[[0, 0], [1, 1]]'), limite: texto('3,5'),
-  }), item('dados.lttb'));
-  assert.match(quebrado.erros[0], /número inteiro/);
+  const quebrado = validarValores(item('dados.lttb'), { pontos: [[0, 0], [1, 1]], limite: 3.5 });
+  assert.match(quebrado[0], /número inteiro/);
 
-  const naoNumero = lerValores(formulario({ valores: texto('[12, "abc"]') }), item('dados.estatistica'));
-  assert.match(naoNumero.erros[0], /lista de números/);
+  const naoNumero = validarValores(item('dados.estatistica'), { valores: [12, 'abc'] });
+  assert.match(naoNumero[0], /lista de números/);
 
-  const parTorto = lerValores(formulario({
-    pontos: texto('[[0, 0], [1]]'), limite: texto('3'),
-  }), item('dados.lttb'));
-  assert.match(parTorto.erros[0], /pares \[x, y\]/);
+  const parTorto = validarValores(item('dados.lttb'), { pontos: [[0, 0], [1]], limite: 3 });
+  assert.match(parTorto[0], /pares \[x, y\]/);
 
-  const corRuim = lerValores(formulario({ cor_texto: texto('azul') }), item('design.contraste'));
-  assert.match(corRuim.erros[0], /#rrggbb/);
+  const corRuim = validarValores(item('design.contraste'), { cor_texto: 'azul' });
+  assert.match(corRuim[0], /#rrggbb/);
 });
 
 test('validarValores confere um objeto já tipado (wiring com controle próprio)', () => {
@@ -610,4 +393,109 @@ test('mensagemDeErro junta o detalhe de `{"detail"}` e de `{"erro"}`', () => {
   // Sem corpo, a mensagem fica só na frase do status (e sem "undefined").
   assert.ok(!mensagemDeErro(500).includes('undefined'));
   assert.ok(!mensagemDeErro(500, {}).includes('undefined'));
+});
+
+test('a procedência guarda capacidade, entradas e data — e nada de plano', () => {
+  const p = procedenciaNuvem(
+    { id: 'quimica.molecula', titulo: 'Molécula' },
+    { smiles: 'CCO' },
+    '2026-10-06T12:00:00Z',
+  );
+  assert.equal(p.capacidade, 'quimica.molecula');
+  assert.equal(p.titulo, 'Molécula');
+  assert.deepEqual(p.entradas, { smiles: 'CCO' });
+  assert.equal(p.geradoEm, '2026-10-06T12:00:00Z');
+  // A fronteira: nada de plano, preço ou limite no que vai para o documento.
+  const texto = JSON.stringify(p);
+  for (const proibido of ['plano', 'preco', 'preço', 'quota', 'limit', 'assinatura']) {
+    assert.ok(!texto.toLowerCase().includes(proibido), `procedência vazou "${proibido}"`);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// A apresentação do serviço → o bloco do documento
+// ---------------------------------------------------------------------------
+//
+// Esta é a virada da migração do mockup: o painel NÃO decide mais o tipo do
+// bloco pelo formato do JSON. Quem conhece a forma do resultado de cada
+// capacidade é o `POST /apresentar` do plano de controle, e ele devolve o bloco
+// pronto (`T` + `d`). O painel só traduz a letra para o tipo do registry.
+//
+// A consequência prática é que `destinoDoResultado` — a heurística que adivinhava
+// o tipo por prefixo de id e por chaves do corpo — deixou de existir. Duas
+// fontes de verdade para "que bloco é este" divergem, e a que erra é sempre a
+// que não produziu o resultado.
+
+test('a letra do serviço vira o tipo do registry', () => {
+  const item = { id: 'dados.estatistica', titulo: 'Estatística descritiva' };
+  const casos = {
+    p: 'paragrafo', t: 'tabela', f: 'figura', e: 'equacao', l: 'lista', q: 'citacao',
+  };
+  for (const [codigo, tipo] of Object.entries(casos)) {
+    const bloco = blocoDaApresentacao(item, { bloco: { T: codigo, d: { marca: codigo } } }, {}, 'agora');
+    assert.equal(bloco?.tipo, tipo, `código ${codigo}`);
+    assert.equal(bloco?.dados.marca, codigo, 'os dados do bloco têm de passar inteiros');
+  }
+});
+
+test('código desconhecido cai em parágrafo em vez de perder o bloco', () => {
+  // Uma capacidade nova com um código que este painel ainda não conhece deve
+  // continuar inserindo alguma coisa legível — perder a forma é melhor do que
+  // perder o conteúdo.
+  const bloco = blocoDaApresentacao({ id: 'x.y' }, { bloco: { T: 'z', d: { texto: 'oi' } } }, {}, 'agora');
+  assert.equal(bloco?.tipo, 'paragrafo');
+  assert.equal(bloco?.dados.texto, 'oi');
+});
+
+test('o parágrafo sem texto no bloco herda o texto que o serviço escreveu ao lado', () => {
+  const bloco = blocoDaApresentacao(
+    { id: 'x.y' },
+    { texto: 'A amostra tem n = 10.', bloco: { T: 'p', d: {} } },
+    {},
+    'agora',
+  );
+  assert.equal(bloco?.dados.texto, 'A amostra tem n = 10.');
+});
+
+test('o `i` do serviço é descartado: quem gera id é o documento', () => {
+  // O serviço manda `bxxxxxxxx` como placeholder. Dois recursos inseridos na
+  // mesma sessão nasceriam com o mesmo id, e o paginador numeraria duas figuras
+  // como uma.
+  const bloco = blocoDaApresentacao({ id: 'x.y' }, { bloco: { T: 't', d: { tabela: { linhas: [] } } } }, {}, 'a');
+  assert.ok(!('i' in (bloco?.dados ?? {})), 'o placeholder de id vazou para os dados');
+  assert.ok(!('i' in (bloco ?? {})), 'o placeholder de id vazou para o bloco');
+});
+
+test('a procedência entra em `dados` e o bloco fica manipulável como qualquer outro', () => {
+  const bloco = blocoDaApresentacao(
+    { id: 'dados.estatistica', titulo: 'Estatística descritiva' },
+    { bloco: { T: 't', d: { tabela: { linhas: [['Medida', 'Valor']] }, legenda: 'x' } } },
+    { valores: [1, 2, 3] },
+    '2026-10-06T12:00:00Z',
+  );
+  assert.equal(bloco?.tipo, 'tabela');
+  assert.deepEqual(bloco?.dados.tabela.linhas, [['Medida', 'Valor']]);
+  assert.equal(bloco?.dados.legenda, 'x');
+  const nuvem = bloco?.dados.nuvem;
+  assert.equal(nuvem.capacidade, 'dados.estatistica');
+  assert.deepEqual(nuvem.entradas, { valores: [1, 2, 3] });
+  // A fronteira do open core: nada de plano, preço ou cota no documento.
+  const texto = JSON.stringify(bloco).toLowerCase();
+  for (const proibido of ['plano', 'preco', 'preço', 'quota', 'assinatura']) {
+    assert.ok(!texto.includes(proibido), `o bloco vazou "${proibido}"`);
+  }
+});
+
+test('sem bloco na resposta devolve null — não é "inserir vazio", é falha do serviço', () => {
+  assert.equal(blocoDaApresentacao({ id: 'x' }, { bloco: null }, {}, 'a'), null);
+  assert.equal(blocoDaApresentacao({ id: 'x' }, null, {}, 'a'), null);
+  assert.equal(blocoDaApresentacao({ id: 'x' }, { bloco: [] }, {}, 'a'), null);
+});
+
+test('só figura e objeto 3D precisam de imagem', () => {
+  assert.equal(precisaDeImagem('figura'), true);
+  assert.equal(precisaDeImagem('objeto-3d'), true);
+  assert.equal(precisaDeImagem('tabela'), false);
+  assert.equal(precisaDeImagem('paragrafo'), false);
+  assert.equal(precisaDeImagem(null), false);
 });

@@ -39,6 +39,17 @@ export interface ContextoBloco {
 export interface DefinicaoBloco {
   label?: string;
   categoria?: string;
+  /**
+   * `false` tira o bloco da paleta sem tirá-lo do registry.
+   *
+   * Existe para o `objeto-3d`: ele é um tipo de verdade (tem `fatias`, `toTeX`
+   * e inspetor), mas NÃO se cria à mão — nasce do modal de recursos de nuvem,
+   * que é quem traz a geometria e o retrato. Sem esta marca, escondê-lo
+   * custaria apagá-lo do registry (e o modal ficaria sem onde inserir) ou
+   * deixá-lo com `categoria` inválida (e ele entraria na dívida congelada do
+   * `paleta.test.mjs`, que só tolera o `indice`).
+   */
+  naPaleta?: boolean;
   dicaInline?: string;
   fields?: Array<Record<string, unknown>> | ((b: BlocoComum) => Array<Record<string, unknown>>);
   defaults?: Record<string, unknown>;

@@ -36,6 +36,9 @@ export const TIPO_BLOCO = {
   SECAO: 'secao',
   CAPITULO: 'capitulo',
   FIGURA: 'figura',
+  // Único tipo que os recursos de nuvem acrescentam (ver
+  // frontend/src/blocks/registry/blocos/objeto-3d.ts).
+  OBJETO_3D: 'objeto-3d',
   EQUACAO: 'equacao',
   CITACAO: 'citacao',
   TABELA: 'tabela'
@@ -50,6 +53,8 @@ export const PALETA_BLOCOS = [
   { tipo: TIPO_BLOCO.PARAGRAFO, rotulo: 'Parágrafo', icone: '¶' },
   { tipo: TIPO_BLOCO.SECAO, rotulo: 'Seção', icone: '§' },
   { tipo: TIPO_BLOCO.FIGURA, rotulo: 'Figura', icone: '🖼' },
+  // OBJETO_3D não está aqui de propósito: ele não se cria à mão. Quem insere
+  // é o modal de recursos de nuvem, que traz a geometria e o retrato junto.
   { tipo: TIPO_BLOCO.EQUACAO, rotulo: 'Equação', icone: '∑' },
   { tipo: TIPO_BLOCO.CITACAO, rotulo: 'Citação', icone: '❝' },
   { tipo: TIPO_BLOCO.TABELA, rotulo: 'Tabela', icone: '▦' }

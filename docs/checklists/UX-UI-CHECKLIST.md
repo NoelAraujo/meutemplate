@@ -45,11 +45,11 @@ gestão robusta de imagens por projeto, navegação ágil e interface limpa.
 
 ## 🧭 Frente 2: Barra Superior & Menus Dropdown
 
-- [x] **2.1 Arquivo:** abrir projetos, exportar pacote LaTeX, baixar `.tex`/`.bib` e imprimir/PDF.
+- [x] **2.1 Arquivo:** salvar agora (força a gravação), abrir projetos, exportar pacote LaTeX, baixar `.tex`/`.bib` e imprimir/PDF.
 - [x] **2.2 Documento:** escolher formato Artbook/TG ITA, texto literal, aula exemplo e limpar documento.
 - [x] **2.3 Exibição:** zoom e encaixe, tema escuro, páginas lado a lado e empilhar pré-textuais.
 - [x] **2.4 Colaboração:** criar sala/copiar convite, compartilhar figura e sair; indicador de conexão no gatilho.
-- [x] **2.5 Barra Principal:** identidade, quatro menus, projeto e botão Salvar; duas linhas em janelas menores.
+- [x] **2.5 Barra Principal:** identidade (símbolo + nome), quatro menus e chip do projeto com o estado da gravação; duas linhas em janelas menores. O botão "Salvar" saiu da barra quando o autosave virou o caminho normal — ele vive no menu Arquivo (Ctrl+S).
 - [x] **2.6 Acessibilidade:** setas, Home/End, Tab e Esc; foco respeitado ao abrir modais; itens ocultos/desabilitados ignorados.
 
 ---
