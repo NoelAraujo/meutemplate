@@ -7,16 +7,10 @@
 // lista de bolinhas e palitos, e é assim que as sete capacidades `3d.*` a
 // descrevem.
 //
-// Por que não Three.js (que o mockup usava por CDN):
-//
-//   1. o editor é offline-first e não carrega CDN nenhuma — uma capacidade que
-//      só funciona com internet não é uma capacidade do produto;
-//   2. três.js são ~600 kB para desenhar esferas e cilindros que cabem em cem
-//      linhas de projeção;
-//   3. e o principal: o editor precisa de um RETRATO (PNG) para o PDF. Um
-//      `<canvas>` 2D dá o retrato e a vista viva com o MESMO código, sem
-//      contexto WebGL, sem limite de contextos e sem `preserveDrawingBuffer` —
-//      a razão de o mockup ter de destruir o visualizador ao fechar o modal.
+// Quem pinta de verdade é o Three.js (`figura-gerador-cena-webgl.ts`, carregado
+// por `import()` dinâmico — npm, não CDN). Esta projeção continua existindo
+// porque ela é o FALLBACK: máquina sem WebGL recebe a mesma cena desenhada num
+// `<canvas>` 2D, e o retrato do PDF sai dela em qualquer ambiente.
 //
 // Este módulo é PURO: recebe a cena e os ângulos, devolve o que desenhar em
 // coordenadas de tela. Quem pinta é `figura-gerador-cena.ts`, e é por isso que

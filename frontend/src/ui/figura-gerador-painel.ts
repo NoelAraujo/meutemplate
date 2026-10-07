@@ -16,9 +16,11 @@
 //     Aqui quem monta é o `POST /api/cloud/v1/apresentar` do plano de controle,
 //     que JÁ devolve um bloco no formato do projeto. Duas montagens divergem —
 //     e a do serviço é a que conhece cada capacidade.
-//   - ele carregava Three.js e 3Dmol de CDN. Aqui a cena 3D é desenhada num
-//     `<canvas>` 2D (`figura-gerador-cena.ts`): offline, sem 600 kB e com o
-//     MESMO código gerando o retrato que vai para o PDF.
+//   - ele carregava Three.js e 3Dmol de CDN. Aqui o Three.js vai no bundle como
+//     dependência npm e chega por `import()` dinâmico só quando uma capacidade
+//     `3d.*` abre (`figura-gerador-cena-webgl.ts`) — sem CDN, o modo offline
+//     continua de pé, e quem não tem WebGL cai no palco de `<canvas>` 2D
+//     (`figura-gerador-cena.ts`), que também serve de retrato garantido.
 //
 // A divisão da casa continua: a leitura dos widgets está em
 // `figura-gerador-campos.ts`, a projeção em `figura-gerador-cena.mts`, e o que
@@ -314,12 +316,25 @@ export function criarGeradorDeFiguras({
         .nuvem-campos .campo-erro input,.nuvem-campos .campo-erro textarea,.nuvem-campos .campo-erro select{border-color:#b3261e}
         .nuvem-campos small.erro{color:#b3261e;font-size:11px;display:block}
         .grade-editor table{border-collapse:collapse;width:100%}
-        .grade-editor th,.grade-editor td{border:1px solid #e2e8f0;padding:1px 3px;font-size:12px}
-        .grade-editor th{background:#f1f5f9;font-size:11px;text-align:left}
+        .grade-editor th,.grade-editor td{border:1px solid #e2e8f0;padding:2px 4px;font-size:12px}
+        .grade-editor th{background:#f1f5f9;font-size:11px;text-align:left;white-space:nowrap}
         .grade-editor input{width:100%;box-sizing:border-box;border:0;padding:3px 4px;font:inherit;font-size:12px;background:transparent}
-        .grade-acoes{display:flex;gap:6px;margin-top:4px}
-        .grade-acoes button,.acao{font-size:11px;padding:2px 6px;border:1px solid #cbd5e1;border-radius:6px;
-          background:#fff;cursor:pointer}
+        .grade-editor .cab-flex{display:flex;align-items:center;justify-content:space-between;gap:5px}
+        .grade-editor .acao-celula{text-align:center;width:1%;padding:1px 2px}
+        /* O × de remover é QUIETO até ser preciso: cinza apagado de repouso,
+           vermelho da cor de erro no hover — secundário não compete com a
+           célula que ele apaga. */
+        .acao-remover{width:18px;height:18px;padding:0;display:inline-flex;align-items:center;
+          justify-content:center;border:0;border-radius:5px;background:transparent;
+          color:#94a3b8;font:inherit;font-size:14px;line-height:1;cursor:pointer}
+        .acao-remover:hover{background:#fee2e2;color:#b3261e}
+        /* Adicionar pede para ser visto sem gritar: borda tracejada é o sinal de
+           "tem espaço para mais" — o acento do editor só acende no hover. */
+        .grade-acoes{display:flex;gap:6px;margin-top:6px}
+        .grade-acoes button{font:inherit;font-size:11.5px;padding:4px 10px;border:1px dashed #cbd5e1;
+          border-radius:7px;background:transparent;color:#475569;cursor:pointer}
+        .grade-acoes button:hover{border-color:var(--ui-acento,#a9761a);
+          color:var(--ui-acento,#a9761a);background:var(--ui-acento-fraco,#f6eeda)}
         .chips{display:flex;flex-wrap:wrap;gap:4px;border:1px solid #cbd5e1;border-radius:7px;padding:4px;align-items:center}
         .chips input{border:0;flex:1;min-width:110px;background:transparent}
         .chip{display:inline-flex;align-items:center;gap:3px;background:#eef2f7;border-radius:999px;padding:1px 4px 1px 8px;font-size:12px}
@@ -391,7 +406,6 @@ export function criarGeradorDeFiguras({
                   <option value="automatico">Automático (o que couber)</option>
                 </select>
               </label>
-              <button type="button" data-gerar disabled>Atualizar prévia</button>
               <button type="button" data-inserir disabled>Inserir no documento</button>
             </div>
             <div class="nuvem-erro" data-erros></div>
@@ -415,7 +429,6 @@ export function criarGeradorDeFiguras({
       comAlturaAnimada(() => desenharLista((e.target as HTMLInputElement).value));
     });
     d.querySelector('[data-formato]')?.addEventListener('change', () => agendar(120));
-    d.querySelector('[data-gerar]')?.addEventListener('click', () => { void prever({ forcar: true }); });
     d.querySelector('[data-inserir]')?.addEventListener('click', () => { void inserir(); });
     for (const aba of d.querySelectorAll<HTMLButtonElement>('[data-aba]')) {
       aba.addEventListener('click', () => {
@@ -438,10 +451,10 @@ export function criarGeradorDeFiguras({
   }
 
   function destruirVisualizador(): void {
-    // O `<canvas>` não segura contexto WebGL, mas a cena guardada é grande: ao
-    // fechar, ela vai embora junto com o visualizador.
+    // O palco WebGL segura contexto e geometria na GPU: fechar sem destruir é o
+    // vazamento que derrubava o mockup depois de algumas trocas de recurso.
     if (visualizador) {
-      visualizador.elemento.remove();
+      visualizador.destruir();
       visualizador = null;
     }
     rotacaoControle = null;
@@ -520,7 +533,6 @@ export function criarGeradorDeFiguras({
     el<HTMLElement>('[data-campos]').innerHTML =
       '<div class="vazio">Escolha um recurso na lista à esquerda.</div>';
     el<HTMLButtonElement>('[data-inserir]').disabled = true;
-    el<HTMLButtonElement>('[data-gerar]').disabled = true;
     desenharLista(el<HTMLInputElement>('[data-busca]').value);
   }
 
@@ -543,7 +555,6 @@ export function criarGeradorDeFiguras({
       el<HTMLElement>('[data-previa-bloco]').textContent = '';
       el<HTMLElement>('[data-previa-documento]').innerHTML = '<div class="vazio">Gerando a prévia…</div>';
       el<HTMLButtonElement>('[data-inserir]').disabled = true;
-      el<HTMLButtonElement>('[data-gerar]').disabled = false;
       montarFormulario(item);
       void prever({ forcar: true });
     });

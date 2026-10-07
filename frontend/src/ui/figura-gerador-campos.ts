@@ -144,21 +144,27 @@ function criarGrade({ colunas, linhas, rotuloLinha = '', permitirColunas = false
     }
     cols.forEach((coluna, j) => {
       const th = document.createElement('th');
-      th.textContent = coluna.rotulo;
+      const cab = document.createElement('span');
+      cab.className = 'cab-flex';
+      const rotulo = document.createElement('span');
+      rotulo.textContent = coluna.rotulo;
+      cab.appendChild(rotulo);
       if (permitirColunas && cols.length > 1) {
         const remover = document.createElement('button');
         remover.type = 'button';
-        remover.className = 'acao';
+        remover.className = 'acao-remover';
         remover.textContent = '×';
         remover.title = 'Remover coluna';
+        remover.setAttribute('aria-label', `Remover coluna ${coluna.rotulo}`);
         remover.addEventListener('click', () => {
           cols.splice(j, 1);
           dados.forEach((l) => l.splice(j, 1));
           desenhar();
           avisar();
         });
-        th.appendChild(remover);
+        cab.appendChild(remover);
       }
+      th.appendChild(cab);
       cabecalho.appendChild(th);
     });
     cabecalho.appendChild(document.createElement('th'));
@@ -193,12 +199,13 @@ function criarGrade({ colunas, linhas, rotuloLinha = '', permitirColunas = false
         tr.appendChild(td);
       });
       const tdAcao = document.createElement('td');
-      tdAcao.className = 'num';
+      tdAcao.className = 'acao-celula';
       const remover = document.createElement('button');
       remover.type = 'button';
-      remover.className = 'acao';
+      remover.className = 'acao-remover';
       remover.textContent = '×';
       remover.title = 'Remover linha';
+      remover.setAttribute('aria-label', `Remover linha ${i + 1}`);
       remover.addEventListener('click', () => {
         dados.splice(i, 1);
         if (!dados.length) dados.push(linhaVazia());

@@ -1,16 +1,25 @@
 // filepath: web/src/ui/figura-gerador-cena.ts
 // ============================================================================
-// O VISUALIZADOR 3D do painel de recursos de nuvem — a parte que pinta.
+// O VISUALIZADOR 3D do painel de recursos de nuvem — quem pinta a cena.
+//
+// São DOIS palcos atrás da mesma cara (`Palco`):
+//
+//   - WebGL (`figura-gerador-cena-webgl.ts`): Three.js real — esferas com luz
+//     e cilindros entre os pontos, como o mockup fazia. Chega por `import()`
+//     dinâmico: vai no bundle como dependência npm (não é CDN, o self-host
+//     continua offline) e só é baixado quando uma capacidade `3d.*` abre.
+//   - Canvas 2D (este arquivo): a projeção feita à mão. É o fallback de quem
+//     não tem WebGL e ficou sendo o plano B confiável — tem teste no Node e
+//     dá o retrato do PDF em qualquer máquina.
+//
+// `criarVisualizador3D` devolve o contêiner na hora e troca o recheio quando o
+// chunk do Three.js termina de baixar: quem chama não percebe a espera.
 //
 // A conta (girar, normalizar, projetar) mora em `figura-gerador-cena.mts` e tem
-// teste no Node. Aqui só existe `<canvas>`: pintar as esferas e as arestas,
-// ouvir o arrasto que gira a peça e exportar o retrato que vai para o PDF.
-//
-// O fundo é ESCURO de propósito, como no mockup: as cores que o serviço manda
-// são escolhidas para ele — o hidrogênio da molécula é `rgb(240,240,240)` e o
-// esqueleto humano é `rgb(226,232,240)`. Num fundo branco, os dois somem, e o
-// retrato no PDF sairia pela metade. O que se vê na prévia é o que vai para o
-// papel.
+// teste no Node. O fundo é ESCURO de propósito, como no mockup: as cores que o
+// serviço manda são escolhidas para ele — o hidrogênio da molécula é
+// `rgb(240,240,240)` e o esqueleto humano é `rgb(226,232,240)`. Num fundo
+// branco os dois somem, e o retrato no PDF sairia pela metade.
 // ============================================================================
 
 import {
@@ -21,22 +30,32 @@ import {
 } from './figura-gerador-cena.mts';
 
 /** O fundo do palco, o mesmo do mockup. */
-const FUNDO = '#0b1020';
+export const FUNDO = '#0b1020';
 
 /** Quanto o quadro cresce ao arrastar, em graus por pixel. */
 const GRAUS_POR_PIXEL = 0.6;
 
-export interface Visualizador3D {
-  /** O `<div>` que se pendura no painel. */
-  elemento: HTMLElement;
+/**
+ * O que um palco sabe fazer: a cara do `Visualizador3D`, só que morando
+ * DENTRO do contêiner em vez de criá-lo — é o que permite trocar WebGL por
+ * canvas sem que o painel perceba.
+ */
+export interface Palco {
   /** Troca a cena e/ou os ângulos iniciais. */
   definir(cena: Cena | null, rotacao?: unknown): void;
   /** Os ângulos atuais, em graus. O widget de rotação lê daqui depois do arrasto. */
   rotacao(): [number, number, number];
   /** O PNG do ângulo atual, para o armazém de imagens do projeto. */
   retrato(): Promise<Blob | null>;
+  /** Solta GPU/listeners quando a prévia fecha. */
+  destruir(): void;
   /** Chamado a cada arrasto, com os ângulos novos. */
   aoGirar?: (rotacao: [number, number, number]) => void;
+}
+
+export interface Visualizador3D extends Palco {
+  /** O `<div>` que se pendura no painel. */
+  elemento: HTMLElement;
 }
 
 /**
@@ -90,12 +109,13 @@ function pintar(contexto: CanvasRenderingContext2D, cena: CenaNaTela, largura: n
   }
 }
 
-export function criarVisualizador3D(): Visualizador3D {
-  const elemento = document.createElement('div');
-  // Fundo escuro no PRÓPRIO contêiner: o `<canvas>` é criado e recriado, e uma
-  // troca de cena não pode piscar branco.
-  elemento.style.cssText = `width:100%;height:340px;background:${FUNDO};border-radius:10px;`
-    + 'overflow:hidden;position:relative;cursor:grab;touch-action:none';
+/**
+ * O palco de `<canvas>` 2D — a projeção à mão.
+ *
+ * Continua existindo depois da volta do Three.js porque ele é o plano B para
+ * máquina sem WebGL — e porque a projeção dele é a que tem teste no Node.
+ */
+function criarPalcoCanvas(elemento: HTMLElement): Palco {
   const canvas = document.createElement('canvas');
   canvas.style.cssText = 'display:block;width:100%;height:100%';
   elemento.appendChild(canvas);
@@ -134,8 +154,7 @@ export function criarVisualizador3D(): Visualizador3D {
     }
   }
 
-  const visualizador: Visualizador3D = {
-    elemento,
+  const palco: Palco = {
     definir(novaCena, novaRotacao) {
       cena = novaCena;
       // Sem ângulos novos, os de agora continuam: é o que faz o arrasto
@@ -152,6 +171,10 @@ export function criarVisualizador3D(): Visualizador3D {
       if (typeof canvas.toBlob !== 'function') { resolve(null); return; }
       canvas.toBlob((blob) => resolve(blob), 'image/png');
     }),
+    destruir() {
+      observador?.disconnect();
+      canvas.remove();
+    },
   };
 
   elemento.addEventListener('pointerdown', (evento) => {
@@ -176,7 +199,7 @@ export function criarVisualizador3D(): Visualizador3D {
     desenhar();
     // O widget de rotação acompanha o arrasto: se ele ficasse parado, o valor
     // enviado ao serviço contradiria o desenho na tela.
-    visualizador.aoGirar?.(rotacao);
+    palco.aoGirar?.(rotacao);
   });
 
   const soltar = (evento: PointerEvent): void => {
@@ -190,9 +213,67 @@ export function criarVisualizador3D(): Visualizador3D {
 
   // Redimensionar o painel redesenha: sem isto, a cena fica esticada na largura
   // antiga e o retrato sai com a proporção errada.
-  if (typeof ResizeObserver !== 'undefined') {
-    new ResizeObserver(() => desenhar()).observe(elemento);
+  const observador = typeof ResizeObserver !== 'undefined'
+    ? new ResizeObserver(() => desenhar())
+    : null;
+  observador?.observe(elemento);
+
+  return palco;
+}
+
+/**
+ * Cria o visualizador — WebGL quando dá, canvas quando não.
+ *
+ * O `import()` é dinâmico de propósito: o Three.js fica num chunk separado que
+ * só baixa quando uma capacidade `3d.*` é aberta — quem nunca abre um objeto
+ * 3D não paga os ~150 kB. Enquanto o chunk não chega, o contêiner já está na
+ * tela com o fundo escuro e a última `definir` fica guardada para quando o
+ * palco assumir.
+ */
+export function criarVisualizador3D(): Visualizador3D {
+  const elemento = document.createElement('div');
+  // Fundo escuro no PRÓPRIO contêiner: o recheio (canvas ou WebGL) é criado e
+  // recriado, e uma troca de cena não pode piscar branco.
+  elemento.style.cssText = `width:100%;height:340px;background:${FUNDO};border-radius:10px;`
+    + 'overflow:hidden;position:relative;cursor:grab;touch-action:none';
+
+  let palco: Palco | null = null;
+  let cenaGuardada: Cena | null = null;
+  let rotacaoGuardada: unknown;
+  let rotacaoAtual: [number, number, number] = [0, 0, 0];
+
+  function ligar(novo: Palco): void {
+    palco = novo;
+    palco.aoGirar = (r) => {
+      rotacaoAtual = [...r] as [number, number, number];
+      visualizador.aoGirar?.(r);
+    };
+    palco.definir(cenaGuardada, rotacaoGuardada);
   }
+
+  const pronto: Promise<void> = import('./figura-gerador-cena-webgl.ts')
+    .then((modulo) => { ligar(modulo.criarPalcoWebGL(elemento)); })
+    .catch(() => { ligar(criarPalcoCanvas(elemento)); });
+
+  const visualizador: Visualizador3D = {
+    elemento,
+    definir(novaCena, novaRotacao) {
+      cenaGuardada = novaCena;
+      if (novaRotacao !== undefined) rotacaoGuardada = novaRotacao;
+      palco?.definir(novaCena, novaRotacao);
+    },
+    rotacao: () => palco?.rotacao() ?? rotacaoAtual,
+    retrato: async () => {
+      // Insere antes do chunk chegar? Espera o palco — um retrato sem cena
+      // guardaria um quadro escuro no lugar do objeto.
+      await pronto;
+      return palco?.retrato() ?? null;
+    },
+    destruir() {
+      palco?.destruir();
+      elemento.remove();
+    },
+  };
 
   return visualizador;
 }
