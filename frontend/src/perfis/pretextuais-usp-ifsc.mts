@@ -276,20 +276,26 @@ export function gerarPaginasPretextuaisUspIfsc({
   const assuntosFicha = texto(dados.fichaAssuntos) || R.fichaAssuntos;
   const fichaAssuntos = /(^|\s)I\.\s/.test(assuntosFicha) ? assuntosFicha : `${assuntosFicha} I. Título.`;
   const autorDaFicha = autoresBrutos[0] || autor;
+  // A mesma estrutura do `USPSC-fichacatalografica.tex`: a nota de autorização
+  // vai SOZINHA no alto da folha; no pé, centralizados, vêm a nota da
+  // Biblioteca e o quadro — uma tabela de duas colunas (o cutter mora na
+  // coluna estreita da esquerda, na altura da linha do título).
   paginas.push(pagina('ficha',
-    '<div class="usp-ficha">'
-    + `<div class="usp-ficha-autorizacao">${editavel(id, 'notaAutorizacao', texto(dados.notaAutorizacao) || R.autorizacao, 'Nota de autorização de reprodução')}</div>`
+    `<div class="usp-ficha-autorizacao">${editavel(id, 'notaAutorizacao', texto(dados.notaAutorizacao) || R.autorizacao, 'Nota de autorização de reprodução')}</div>`
+    + '<div class="usp-ficha-rodape">'
     + `<div class="usp-ficha-biblioteca">${editavel(id, 'notaBiblioteca', texto(dados.notaBiblioteca) || R.biblioteca, 'Nota da Biblioteca')}</div>`
+    + '<div class="usp-ficha-quadro">'
+    + `<div class="usp-ficha-cutter">${editavel(id, 'cutter', cutter, 'Cutter', { unica: true })}</div>`
+    + '<div class="usp-ficha-corpo">'
     + `<div class="usp-ficha-linha">${editavel(id, 'autorFicha', texto(dados.autorFicha) || autorDaFicha, 'SOBRENOME, Nome', { unica: true })}</div>`
     + '<div class="usp-ficha-linha">'
-    + `<span class="usp-ficha-cutter">${editavel(id, 'cutter', cutter, 'Cutter', { unica: true })}</span> `
     + `${editavel(id, campoTitulo, tituloNaFolha, 'Título', { unica: true })} / ${editavel(id, 'autores.0', autorDaFicha, 'Autor', { unica: true })}`
     + ` ; ${editavel(id, 'orientadorCorpoFicha', corpoFicha, 'orientador Nome', { unica: true })}. -- ${editavel(id, 'local', local, 'Cidade', { unica: true })}, ${editavel(id, 'ano', ano, 'Ano', { unica: true })}.</div>`
     + `<div class="usp-ficha-linha">${editavel(id, 'fichaPaginas', texto(dados.fichaPaginas) || '00', '00', { unica: true })} p. : il. (algumas color.) ; 30 cm.</div>`
-    + `<div class="usp-ficha-linha">${editavel(id, 'notaFicha', notaFicha, notaFicha, { unica: true })} -- ${esc(unidade)}, ${esc(universidade)}, ${esc(ano)}.</div>`
-    + `<div class="usp-ficha-linha">${editavel(id, 'fichaAssuntos', fichaAssuntos, '1. Assunto. 2. Assunto. I. Título.')}`
+    + `<div class="usp-ficha-linha usp-ficha-gap">${editavel(id, 'notaFicha', notaFicha, notaFicha, { unica: true })} -- ${esc(unidade)}, ${esc(universidade)}, ${esc(ano)}.</div>`
+    + `<div class="usp-ficha-linha usp-ficha-gap">${editavel(id, 'fichaAssuntos', fichaAssuntos, '1. Assunto. 2. Assunto. I. Título.')}`
     + ` ${editavel(id, 'orientadorFicha', texto(dados.orientadorFicha), 'Sobrenome, Nome, orient', { unica: true })}</div>`
-    + '</div>',
+    + '</div></div></div>',
     'pagina-pretextual usp-ficha', { paridadeAlvo: 'par' }));
 
   if (dados.temErrata === true) {

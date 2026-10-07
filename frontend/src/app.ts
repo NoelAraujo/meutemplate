@@ -130,6 +130,27 @@ const PRETEXTUAL_POR_PERFIL: Record<string, string> = {
 const tipoPretextualDoPerfil = (perfil: unknown): string | null => PRETEXTUAL_POR_PERFIL[String(perfil)] || null;
 const TIPOS_PRETEXTUAIS = new Set(Object.values(PRETEXTUAL_POR_PERFIL));
 
+/**
+ * Campos que identificam a instituição, o curso e a cidade do template. Na
+ * CONVERSÃO entre pré-textuais de perfis diferentes eles não podem vazar: o
+ * `local` "São José dos Campos" herdado do ITA num documento da USP São Carlos
+ * estaria errado — então voltam ao padrão do template NOVO, que já sabe a
+ * cidade certa ("São Carlos", "São Paulo"…) ou deixa vazio para o usuário
+ * preencher. Campos de conteúdo (autores, título, resumo, orientador…) e
+ * campos que o esquema novo não tem continuam preservados.
+ */
+const CAMPOS_DO_TEMPLATE = [
+  'local', 'cidade', 'curso', 'programa', 'unidade', 'universidade',
+  'tituloObtido', 'grauGraduacao', 'tituloGraduacao',
+  'tipoTrabalho', 'tipoTrabalhoIngles', 'natureza', 'naturezaCip',
+  'area', 'opcao', 'preambulo', 'notaFolhaRosto', 'notaFicha',
+  'linhaAprovacao', 'orientadorVinculo', 'coorientadorVinculo',
+  'reitor', 'reitorVinculo', 'chefeDepartamento', 'coordenadorCurso',
+  'fichaAreaConcentracao', 'fichaNatureza', 'enderecoAutor',
+  'banca0Instituicao', 'banca1Instituicao', 'banca2Instituicao',
+  'banca3Instituicao', 'banca4Instituicao',
+];
+
 const ativarPerfil = criarAtivadorPerfis({
   catalogo: catalogoPadrao,
   preparar: prepararEstilosDoPerfil,
@@ -159,11 +180,18 @@ const ativarPerfil = criarAtivadorPerfis({
       const inserir = () => {
         if (pretextual) {
           if (preExistente && preExistente.tipo !== pretextual) {
+            const alvo = (blocks as Record<string, { defaults: Record<string, any> }>)[pretextual].defaults;
             preExistente.tipo = pretextual;
             preExistente.dados = {
-              ...structuredClone((blocks as Record<string, { defaults: Record<string, any> }>)[pretextual].defaults),
+              ...structuredClone(alvo),
               ...preExistente.dados,
             };
+            // Curso, cidade e o que é da instituição anterior voltam ao padrão
+            // do template novo — o usuário escolhe de novo em vez de herdar o
+            // valor errado (e a USP ganha "São Carlos" sem precisar digitar).
+            for (const campo of CAMPOS_DO_TEMPLATE) {
+              if (campo in alvo) preExistente.dados[campo] = structuredClone(alvo[campo]);
+            }
             comPretextuais = true;
             pretextuaisConvertidas = true;
           } else if (!preExistente) {
