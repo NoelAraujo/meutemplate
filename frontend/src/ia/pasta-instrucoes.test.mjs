@@ -179,7 +179,13 @@ test('cada skill traz só os tipos e as regras do próprio template', async () =
   const artbook = await lerArquivo(raiz, '.claude/skills/template-artbook/SKILL.md');
   assert.match(ita, /bloco pretextuais-ita que já existe/u);
   assert.doesNotMatch(ita, /pretextuais-unip/u);
-  assert.match(ita, /No TG ITA o apêndice não aceita blocos/u);
+  // O TG ITA entrou no mecanismo compartilhado: a skill dele agora ensina o
+  // `_posTextual` e cita os grupos do PRÓPRIO perfil (antes ela dizia que o
+  // apêndice não aceitava blocos).
+  assert.match(ita, /_posTextual/u);
+  assert.match(ita, /__apendice-ita/u);
+  assert.match(ita, /__anexo-ita/u);
+  assert.match(ita, /"temApendice":true/u);
   assert.match(unip, /bloco pretextuais-unip que já existe/u);
   assert.match(unip, /"grupo":"__apendice-unip","letra":"A"/u);
   assert.match(artbook, /O template Artbook não tem apêndice/u);

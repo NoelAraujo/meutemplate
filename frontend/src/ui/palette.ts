@@ -12,6 +12,7 @@
 
 import { blocks, paletaPorCategoria } from '../blocks/registry.ts';
 import { COLUNA } from '../constants.ts';
+import { esquemaPosTextual } from '../perfis/pos-textuais.mts';
 
 /** O que a paleta lê da definição de um bloco no registry (que ainda é JS). */
 interface DefinicaoDeBloco {
@@ -79,9 +80,16 @@ export function criarPaleta({
         const unip = perfil === 'tcc-unip';
         const teseIta = perfil === 'tese-ita';
         const teseUnifesp = perfil === 'tese-unifesp';
+        const usp = perfil === 'usp-ifsc' || perfil === 'usp-ifsc-en';
+        // Apêndice e anexo com LETRA e blocos dentro: quem tem isso é o perfil
+        // que declara `marcador` no esquema compartilhado (UNIP, USP, TG ITA,
+        // Tese ITA). O gate era `if (unip)` — e era por isso que o TG ITA, que
+        // já tinha apêndice, não oferecia o botão.
+        const posTextuais = esquemaPosTextual(perfil);
         const grupo = document.createElement('div');
         grupo.className = 'paleta-grupo';
         grupo.textContent = unip ? 'Trabalho acadêmico · UNIP'
+          : usp ? 'Tese ou dissertação · USP IFSC'
           : teseIta ? 'Tese · ITA (pós-graduação)'
             : teseUnifesp ? 'Tese · UNIFESP' : 'Trabalho de Graduação · ITA';
         elPaleta.appendChild(grupo);
@@ -91,14 +99,16 @@ export function criarPaleta({
         atalho.textContent = unip ? 'Inserir elementos pré-textuais' : 'Inserir páginas pré-textuais';
         atalho.title = unip
           ? 'Adiciona capa, rosto, ficha catalográfica, aprovação, resumos, listas e sumário'
-          : teseIta
-            ? 'Adiciona folha de rosto, verso com a ficha catalográfica, resumos, listas necessárias e sumário em uma ação'
-            : teseUnifesp
-              ? 'Adiciona capa, folha de rosto, ficha, folha de identificação, aprovação, declaração de IA, resumo estruturado, listas e sumário'
-              : 'Adiciona capa, folhas iniciais, resumos, listas necessárias e sumário em uma ação';
+          : usp
+            ? 'Adiciona capa, folha de rosto, ficha catalográfica, aprovação, resumos, listas e sumário'
+            : teseIta
+              ? 'Adiciona folha de rosto, verso com a ficha catalográfica, resumos, listas necessárias e sumário em uma ação'
+              : teseUnifesp
+                ? 'Adiciona capa, folha de rosto, ficha, folha de identificação, aprovação, declaração de IA, resumo estruturado, listas e sumário'
+                : 'Adiciona capa, folhas iniciais, resumos, listas necessárias e sumário em uma ação';
         atalho.addEventListener('click', aoInserirPretextuais);
         elPaleta.appendChild(atalho);
-        if (unip) {
+        if (posTextuais?.marcador) {
           const tituloPosTextuais = document.createElement('div');
           tituloPosTextuais.className = 'paleta-grupo';
           tituloPosTextuais.textContent = 'Apêndices e anexos';

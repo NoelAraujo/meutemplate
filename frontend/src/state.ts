@@ -164,10 +164,11 @@ export function addBlock(tipo: string, dados: Record<string, unknown>, coluna?: 
 function limitarIndiceInsercao(indice: number, tipo: string): number {
   const tiposPretextuais: string[] = [
     TIPO_BLOCO.PRETEXTUAIS_ITA, TIPO_BLOCO.PRETEXTUAIS_UNIP,
+    TIPO_BLOCO.PRETEXTUAIS_UNIFESP, TIPO_BLOCO.PRETEXTUAIS_USP_IFSC,
   ];
   const pretextual = doc.blocks.findIndex((bloco) => tiposPretextuais.includes(bloco.tipo));
   const primeiraReferencia = doc.blocks.findIndex((bloco) => bloco.tipo === TIPO_BLOCO.REFERENCIA);
-  const minimo = pretextual < 0 || tipo === TIPO_BLOCO.PRETEXTUAIS_ITA || tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP
+  const minimo = pretextual < 0 || tiposPretextuais.includes(tipo)
     ? 0 : pretextual + 1;
   const maximo = primeiraReferencia < 0 || tipo === TIPO_BLOCO.REFERENCIA
     ? doc.blocks.length : primeiraReferencia;

@@ -24,7 +24,7 @@
 // pacote que a instituição distribui para a pós.
 // ============================================================================
 
-import { normalizarAutores, entradasListasIta, temCoorientadorAtivo } from './pretextuais-ita.mts';
+import { normalizarAutores, entradasListasIta, temCoorientadorAtivo, gerarPaginasPosTextuaisIta, paginaGlossarioIta } from './pretextuais-ita.mts';
 import type { BlocoIta, DadosIta, PaginaIta } from './pretextuais-ita.mts';
 import { dividirListaIta } from './pretextuais-ita-listas.mts';
 import { htmlFolhaRegistroTeseIta } from './pretextuais-ita-folhas.mts';
@@ -264,10 +264,19 @@ export function gerarPaginasPretextuaisTeseIta({
   // --- 6. Sumário ------------------------------------------------------------
   // Pré-textuais NÃO entram (NBR 6027:2012 §6.3); entram os elementos textuais
   // e os pós-textuais.
+  // Os blocos com `_posTextual` ficam FORA (o capítulo que abre um apêndice extra
+  // não é entrada numerada): quem os representa são as linhas com LETRA
+  // (APÊNDICE A, ANEXO A…), acrescentadas depois das Referências.
   const entradasSumario = blocks
-    .filter((bloco) => ['capitulo', 'secao', 'subsecao', 'subsubsecao', 'subsubsubsecao', 'indice'].includes(bloco.tipo ?? ''))
+    .filter((bloco) => !bloco.dados?._posTextual
+      && ['capitulo', 'secao', 'subsecao', 'subsubsecao', 'subsubsubsecao', 'indice'].includes(bloco.tipo ?? ''))
     .map((bloco) => itemSumario(bloco, numeros.get(bloco.id ?? '') || '', texto(bloco.dados?.titulo) || 'Sem título'));
   if (temReferencias) entradasSumario.push(itemSumario({ id: '__referencias', tipo: 'referencia' }, '', 'Referências'));
+  for (const pagina of gerarPaginasPosTextuaisIta({ id, dados, blocos: blocks })) {
+    entradasSumario.push(itemSumario({ id: pagina.id, tipo: 'pos-textual' }, '', pagina.titulo));
+  }
+  const glossario = paginaGlossarioIta({ id, dados });
+  if (glossario) entradasSumario.push(itemSumario({ id: glossario.id, tipo: 'pos-textual' }, '', glossario.titulo));
   const entradas = entradasSumario.length
     ? entradasSumario
     : ['<li class="sumario-vazio"><span>O sumário será preenchido conforme você adicionar seções.</span></li>'];

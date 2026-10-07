@@ -114,6 +114,22 @@ async function prepararEstilosDoPerfil(perfil: PerfilDocumento) {
   return perfil;
 }
 
+/**
+ * O bloco pré-textual de cada perfil acadêmico — a mesma correspondência usada
+ * pelo botão "Inserir páginas pré-textuais" da paleta e pela semeadura que um
+ * documento em branco recebe ao ganhar um template (ver `aplicar` abaixo).
+ */
+const PRETEXTUAL_POR_PERFIL: Record<string, string> = {
+  'tg-ita': TIPO_BLOCO.PRETEXTUAIS_ITA,
+  'tese-ita': TIPO_BLOCO.PRETEXTUAIS_ITA,
+  'tcc-unip': TIPO_BLOCO.PRETEXTUAIS_UNIP,
+  'tese-unifesp': TIPO_BLOCO.PRETEXTUAIS_UNIFESP,
+  'usp-ifsc': TIPO_BLOCO.PRETEXTUAIS_USP_IFSC,
+  'usp-ifsc-en': TIPO_BLOCO.PRETEXTUAIS_USP_IFSC,
+};
+const tipoPretextualDoPerfil = (perfil: unknown): string | null => PRETEXTUAL_POR_PERFIL[String(perfil)] || null;
+const TIPOS_PRETEXTUAIS = new Set(Object.values(PRETEXTUAL_POR_PERFIL));
+
 const ativarPerfil = criarAtivadorPerfis({
   catalogo: catalogoPadrao,
   preparar: prepararEstilosDoPerfil,
@@ -123,7 +139,51 @@ const ativarPerfil = criarAtivadorPerfis({
     const anterior = resolverPerfil(catalogoPadrao, document.documentElement.dataset.perfilDocumento)
       || catalogoPadrao.find((p) => p.id === 'artbook');
     fixarPerfilNaTela(perfil);
+    // A troca de template precisa SER VISTA: todo perfil com pré-textuais
+    // garante o bloco dele no documento — insere no topo quando não há, e
+    // converte o bloco pré-textual de outro perfil quando há (preserva o id,
+    // âncora dos `_posTextual`, e os campos que os esquemas têm em comum).
+    // Documento em branco ganha ainda o capítulo "Introdução" e um parágrafo
+    // vazio que recebe o cursor. A semeadura toda é UM passo de desfazer.
+    const podeEscrever = !noModoColaborativo() || !!estado.salaColaborativa?.editavel;
+    const pretextual = tipoPretextualDoPerfil(perfil.id);
+    const preExistente = st.doc.blocks.find((bloco) => TIPOS_PRETEXTUAIS.has(bloco.tipo));
+    const docVazio = !st.doc.blocks.length;
+    const semear = podeEscrever && (docVazio || (!!pretextual && preExistente?.tipo !== pretextual));
+    if (semear) st.checkpoint();
     st.definirEstilo(estiloDoPerfil(perfil));
+    let paragrafoInicial: string | null = null;
+    let comPretextuais = false;
+    let pretextuaisConvertidas = false;
+    if (semear) {
+      const inserir = () => {
+        if (pretextual) {
+          if (preExistente && preExistente.tipo !== pretextual) {
+            preExistente.tipo = pretextual;
+            preExistente.dados = {
+              ...structuredClone((blocks as Record<string, { defaults: Record<string, any> }>)[pretextual].defaults),
+              ...preExistente.dados,
+            };
+            comPretextuais = true;
+            pretextuaisConvertidas = true;
+          } else if (!preExistente) {
+            comPretextuais = !!st.insertBlockAt({ indice: 0, tipo: pretextual,
+              dados: structuredClone((blocks as Record<string, { defaults: Record<string, any> }>)[pretextual].defaults),
+              semHistorico: true });
+          }
+        }
+        if (docVazio) {
+          st.insertBlockAt({ indice: st.doc.blocks.length, tipo: TIPO_BLOCO.CAPITULO,
+            dados: { numero: '', prefixo: '', titulo: 'Introdução' }, semHistorico: true });
+          paragrafoInicial = st.insertBlockAt({ indice: st.doc.blocks.length, tipo: TIPO_BLOCO.PARAGRAFO,
+            dados: { texto: '' }, semHistorico: true });
+        }
+      };
+      if (noModoColaborativo()) {
+        estado.salaColaborativa!.sessao!.doc.transact(inserir, ORIGEM_LOCAL);
+        colaboracao.publicarEstruturaColaborativa();
+      } else inserir();
+    }
     limparCacheDeMedidas();
     if (!renderizar({ inspetor: true })) {
       st.undo();
@@ -140,6 +200,23 @@ const ativarPerfil = criarAtivadorPerfis({
     st.salvar();
     agendarAutoSalvar();
     status(perfil.nome, 'ok', `Formatação: ${perfil.nome}`);
+    if (paragrafoInicial) {
+      const alvo = alvosDoBloco(paragrafoInicial)[0];
+      if (alvo) revelarBloco(alvo);
+      elPaginas.querySelector<HTMLElement>(`[data-id="${paragrafoInicial}"][data-campo][contenteditable="true"]`)
+        ?.focus({ preventScroll: true });
+      avisoRapido(comPretextuais
+        ? 'Estrutura criada: páginas pré-textuais, capítulo "Introdução" e uma página em branco para escrever.'
+        : 'Documento iniciado com o capítulo "Introdução" e uma página em branco para escrever.', 6000);
+    } else if (comPretextuais) {
+      // Doc com conteúdo: mostra a capa no topo para a troca ser percebida.
+      const blocoPre = st.doc.blocks.find((bloco) => bloco.tipo === pretextual);
+      const alvo = blocoPre ? alvosDoBloco(blocoPre.id)[0] : null;
+      if (alvo) revelarBloco(alvo); else elArea.scrollTo({ top: 0, behavior: 'smooth' });
+      avisoRapido(pretextuaisConvertidas
+        ? `Páginas pré-textuais convertidas para o modelo ${perfil.nome}.`
+        : 'Páginas pré-textuais inseridas no início do documento.', 6000);
+    }
   },
   restaurar: (anterior) => {
     const perfil = resolverPerfil(catalogoPadrao, anterior?.id) || catalogoPadrao[0];
@@ -260,15 +337,13 @@ let abrirNuvem: (() => void) | null = null;
 const paleta = criarPaleta({
   elPaleta,
   aoAbrirNuvem: () => abrirNuvem?.(),
-  pretextuaisAtivo: () => ['tg-ita', 'tese-ita', 'tcc-unip', 'tese-unifesp'].includes(document.documentElement.dataset.perfilDocumento!),
+  pretextuaisAtivo: () => !!tipoPretextualDoPerfil(document.documentElement.dataset.perfilDocumento),
   perfilPretextual: () => document.documentElement.dataset.perfilDocumento ?? 'artbook',
   aoAdicionarPosTextual: colaboracao.adicionarElementoPosTextual,
   aoInserirPretextuais() {
     diagnosticarInsercao('pretextuais-iniciados');
     const perfil = document.documentElement.dataset.perfilDocumento;
-    const tipo = perfil === 'tcc-unip' ? TIPO_BLOCO.PRETEXTUAIS_UNIP
-      : perfil === 'tese-unifesp' ? TIPO_BLOCO.PRETEXTUAIS_UNIFESP
-        : TIPO_BLOCO.PRETEXTUAIS_ITA;
+    const tipo = tipoPretextualDoPerfil(perfil) || TIPO_BLOCO.PRETEXTUAIS_ITA;
     const existente = st.doc.blocks.find((bloco) => bloco.tipo === tipo);
     if (existente) {
       st.selecionar(existente.id);

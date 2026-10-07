@@ -255,28 +255,116 @@ export const LISTAS_OPCIONAIS_ITA = [
 ];
 
 export const PAGINAS_POS_TEXTUAIS_ITA = [
-  { chave: 'apendices', titulo: 'Apêndices', singular: 'Apêndice', tituloCampo: 'tituloApendices', campo: 'apendices' },
-  { chave: 'anexos', titulo: 'Anexos', singular: 'Anexo', tituloCampo: 'tituloAnexos', campo: 'anexos' },
+  { chave: 'apendice', titulo: 'Apêndices', singular: 'Apêndice', tituloCampo: 'tituloApendice', campo: 'conteudoApendice' },
+  { chave: 'anexo', titulo: 'Anexos', singular: 'Anexo', tituloCampo: 'tituloAnexo', campo: 'conteudoAnexo' },
   { chave: 'glossario', titulo: 'Glossário', singular: 'Glossário', tituloCampo: 'tituloGlossario', campo: 'glossario' },
 ];
 
-/** Seções pós-textuais opcionais do TG ITA; Referências são obrigatórias. */
-export function gerarPaginasPosTextuaisIta({ id = '', dados = {} }: { id?: string; dados?: DadosIta } = {}) {
-  return PAGINAS_POS_TEXTUAIS_ITA
-    .filter(({ chave }) => dados[`tem${chave[0].toUpperCase()}${chave.slice(1)}`] === true)
-    .map(({ chave, titulo, singular, tituloCampo, campo }) => {
-      const tituloPagina = texto(dados[tituloCampo]) || titulo;
-      return {
-        id: `__${chave}`,
-        titulo: tituloPagina,
-        singular,
-        tituloCampo,
-        textoTitulo: String(dados[tituloCampo] || ''),
-        campo,
-        texto: String(dados[campo] || ''),
-        blocoId: id,
-      };
-    });
+/**
+ * Um elemento pós-textual do ITA (apêndice/anexo) descrito para o paginador, o
+ * sumário e a lista da ESTRUTURA.
+ *
+ * O formato é o MESMO dos outros perfis acadêmicos de propósito: é ele que o
+ * `montarFolhaPosTextual` do paginador consome, e é o que faz o apêndice do ITA
+ * ganhar letra (A, B, C…) e blocos dentro — figura, tabela, o que o autor
+ * quiser —, como já acontecia na UNIP, na USP e na UNIFESP.
+ */
+export interface PaginaPosTextualIta {
+  id: string;
+  grupo: string;
+  letra: string;
+  tipoElemento: 'apendice' | 'anexo';
+  titulo: string;
+  tituloCampo: string;
+  campo: 'conteudoApendice' | 'conteudoAnexo';
+  textoTitulo: string;
+  texto: string;
+  blocoId: string;
+  /** O título vem do bloco pré-textual (o PRIMEIRO elemento), não de um extra. */
+  tituloDireto: boolean;
+}
+
+/** A marcação `_posTextual` que um bloco carrega quando pertence a um pós-textual. */
+interface PosTextualIta {
+  marcador?: unknown;
+  tipoElemento?: string;
+  letra?: unknown;
+  grupo?: string;
+}
+
+/** Os dois elementos pós-textuais, com o rótulo e os campos de cada um. */
+const POS_TEXTUAIS_ITA = [
+  { tipoElemento: 'apendice', rotulo: 'APÊNDICE', tituloCampo: 'tituloApendice', campo: 'conteudoApendice', ligado: 'temApendice', semTitulo: 'Título do apêndice' },
+  { tipoElemento: 'anexo', rotulo: 'ANEXO', tituloCampo: 'tituloAnexo', campo: 'conteudoAnexo', ligado: 'temAnexo', semTitulo: 'Título do anexo' },
+] as const;
+
+/**
+ * Os apêndices e anexos do trabalho, na ordem das letras.
+ *
+ * O PRIMEIRO de cada tipo é o A e mora no próprio bloco pré-textual
+ * (`temApendice` + `tituloApendice` + `conteudoApendice`); os demais são
+ * capítulos com `_posTextual.marcador` (ver `app/colaboracao.ts`). Antes disto o
+ * ITA tinha uma folha só de texto livre, sem letra e sem blocos dentro.
+ */
+export function gerarPaginasPosTextuaisIta({
+  id = '', dados = {}, blocos = [], incluirDesativados = false,
+}: { id?: string; dados?: DadosIta; blocos?: ReadonlyArray<BlocoIta>; incluirDesativados?: boolean } = {}): PaginaPosTextualIta[] {
+  const saida: PaginaPosTextualIta[] = [];
+  // Cada capítulo com `_posTextual.marcador` abre um elemento novo; os blocos que
+  // apontam para ele pelo `grupo` entram dentro.
+  const extras = blocos
+    .map((bloco) => ({ bloco, pos: bloco?.dados?._posTextual as PosTextualIta | undefined }))
+    .filter((item): item is { bloco: BlocoIta; pos: PosTextualIta } => !!item.pos?.marcador);
+  for (const { tipoElemento, rotulo, tituloCampo, campo, ligado, semTitulo } of POS_TEXTUAIS_ITA) {
+    if (dados[ligado] === true || incluirDesativados) {
+      const titulo = texto(dados[tituloCampo]);
+      saida.push({
+        id: `__${tipoElemento}-ita`, grupo: `__${tipoElemento}-ita`, letra: 'A', tipoElemento,
+        titulo: `${rotulo} A – ${titulo || semTitulo}`,
+        tituloCampo, campo, textoTitulo: titulo,
+        texto: String(dados[campo] ?? ''), blocoId: id, tituloDireto: true,
+      });
+    }
+    const doTipo = extras
+      .filter((item) => item.pos.tipoElemento === tipoElemento)
+      .sort((a, b) => String(a.pos.letra).localeCompare(String(b.pos.letra)));
+    for (const { bloco, pos } of doTipo) {
+      if (dados[ligado] !== true && !incluirDesativados) continue;
+      const letra = String(pos.letra || 'B').toLocaleUpperCase('pt-BR');
+      const titulo = texto(bloco.dados?.titulo);
+      saida.push({
+        id: String(bloco.id), grupo: pos?.grupo || String(bloco.id), letra, tipoElemento,
+        titulo: `${rotulo} ${letra} – ${titulo || semTitulo}`,
+        tituloCampo: 'titulo', campo, textoTitulo: titulo, texto: '',
+        blocoId: String(bloco.id), tituloDireto: false,
+      });
+    }
+  }
+  return saida;
+}
+
+/**
+ * A folha do Glossário.
+ *
+ * Ela é o único pós-textual do ITA que NÃO entra no mecanismo compartilhado: o
+ * glossário não é apêndice nem anexo, não leva letra e não recebe blocos — é uma
+ * folha de texto livre, que é o formato que os três perfis acadêmicos usam para
+ * ele. Fica aqui, e não no `gerarPaginasPosTextuaisIta`, para o paginador não ter
+ * de distinguir os dois casos.
+ */
+export function paginaGlossarioIta({ id = '', dados = {} }: { id?: string; dados?: DadosIta } = {}) {
+  if (dados.temGlossario !== true) return null;
+  const campo = 'glossario';
+  return {
+    id: '__glossario',
+    titulo: texto(dados.tituloGlossario) || 'Glossário',
+    singular: 'Glossário',
+    tituloCampo: 'tituloGlossario',
+    textoTitulo: String(dados.tituloGlossario || ''),
+    campo,
+    texto: String(dados[campo] || ''),
+    blocoId: id,
+  };
 }
 
 /** Id da folha de registro no paginador (a última folha, fora da numeração). */
@@ -448,7 +536,11 @@ export function gerarPaginasPretextuaisIta({ id = '', blocks = [], dados = {}, n
     }
   }
 
-  const sumario = blocks.filter((bloco) => ['capitulo', 'secao', 'subsecao', 'subsubsecao', 'subsubsubsecao', 'indice'].includes(bloco.tipo ?? ''));
+  // Os blocos com `_posTextual` ficam FORA: o capítulo que abre um apêndice extra
+  // não é uma entrada numerada do sumário — quem o representa é a linha
+  // "APÊNDICE B – …", acrescentada logo abaixo, com a letra dele.
+  const sumario = blocks.filter((bloco) => !bloco.dados?._posTextual
+    && ['capitulo', 'secao', 'subsecao', 'subsubsecao', 'subsubsubsecao', 'indice'].includes(bloco.tipo ?? ''));
   const itensSumario = sumario.map((bloco) => ({
     tipo: bloco.tipo, numero: texto(numeros.get(bloco.id ?? '')),
   }));
@@ -458,9 +550,13 @@ export function gerarPaginasPretextuaisIta({ id = '', blocks = [], dados = {}, n
     return itemSumario(bloco, numero, nome);
   });
   if (temReferencias) entradasSumario.push(itemSumario({ id: '__referencias', tipo: 'referencia' }, '', 'Referências'));
-  for (const pagina of gerarPaginasPosTextuaisIta({ id, dados })) {
+  // Os apêndices e anexos entram no sumário pela LETRA (APÊNDICE A, B…), como os
+  // outros perfis — e o glossário, que não tem letra, vem depois deles.
+  for (const pagina of gerarPaginasPosTextuaisIta({ id, dados, blocos: blocks })) {
     entradasSumario.push(itemSumario({ id: pagina.id, tipo: 'pos-textual' }, '', pagina.titulo));
   }
+  const glossario = paginaGlossarioIta({ id, dados });
+  if (glossario) entradasSumario.push(itemSumario({ id: glossario.id, tipo: 'pos-textual' }, '', glossario.titulo));
   const entradas = entradasSumario.length ? entradasSumario
     : ['<li class="sumario-vazio"><span>O sumário será preenchido conforme você adicionar capítulos e seções.</span></li>'];
   // As larguras saem de TODAS as entradas: o sumário pode ocupar mais de uma

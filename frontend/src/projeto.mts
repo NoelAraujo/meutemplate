@@ -273,6 +273,33 @@ export function migrar(projeto: Projeto, registry: Registry): { projeto: Projeto
       alteracoes.push(`${b.id}: prancha normalizada para o formato de linhas`);
     }
   }
+  // O bloco pré-textual do ITA trocou os campos de apêndice/anexo pelos MESMOS
+  // nomes dos outros perfis — `temApendice`/`tituloApendice`/`conteudoApendice`
+  // (e o par de anexo) — para entrar no mecanismo compartilhado de elementos
+  // pós-textuais: identificação por LETRA, vários elementos e blocos dentro
+  // (`_posTextual`). A troca é AQUI, antes do preenchimento de defaults: depois
+  // dele o campo novo já existiria com o padrão e o texto salvo no campo antigo
+  // ficaria órfão — o apêndice do autor sumiria do documento.
+  //
+  // Idempotente e sem porteiro de versão: os campos antigos só existem em
+  // projeto salvo por uma versão anterior do editor, e a segunda passada não
+  // acha mais nada para renomear.
+  for (const b of Array.isArray(p.blocks) ? p.blocks : []) {
+    if (!b || b.tipo !== TIPO_BLOCO.PRETEXTUAIS_ITA || !b.dados || typeof b.dados !== 'object') continue;
+    for (const [antigo, novo] of [
+      ['temApendices', 'temApendice'], ['tituloApendices', 'tituloApendice'], ['apendices', 'conteudoApendice'],
+      ['temAnexos', 'temAnexo'], ['tituloAnexos', 'tituloAnexo'], ['anexos', 'conteudoAnexo'],
+    ]) {
+      if (!(antigo in b.dados)) continue;
+      const valor = b.dados[antigo];
+      // Só aproveita o valor antigo quando o campo novo ainda não tem conteúdo
+      // próprio (senão um projeto migrado e editado perderia a edição).
+      const vazio = b.dados[novo] === undefined || b.dados[novo] === '' || b.dados[novo] === false;
+      if (vazio) b.dados[novo] = valor;
+      delete b.dados[antigo];
+      alteracoes.push(`${b.id}: ${antigo} -> ${novo}`);
+    }
+  }
   // Versão 3: a Referência ganhou o campo `bibtex`. A entrada é sintetizada dos
   // campos que já estavam salvos, e ANTES do preenchimento de defaults abaixo —
   // senão o modelo do registry ocuparia o lugar e a chave citada (`\cite{}`)

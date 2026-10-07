@@ -26,10 +26,18 @@
 
 export interface EsquemaPosTextual {
   /**
-   * O `T` do bloco pré-textual que ancora os elementos — é a chave que a skill
-   * manda usar no `_posTextual.id` e a que o validador procura no arquivo.
+   * O `T` do bloco pré-textual NO ARQUIVO — é a chave que a skill manda usar no
+   * `_posTextual.id` e a que o validador procura no `projeto.ndjson`. Não é o
+   * mesmo que o tipo do bloco no editor: a UNIFESP grava `"T":"U"` e o ITA grava
+   * `"T":"I"` (`chaveCurta`, em `blocks/catalogo.mts`), enquanto a UNIP e a USP
+   * gravam o nome inteiro.
    */
   readonly tipo: string;
+  /**
+   * O tipo do bloco como o EDITOR o chama (`TIPO_BLOCO.*`) — é por ele que o
+   * app procura, insere e troca o bloco pré-textual.
+   */
+  readonly bloco: string;
   /**
    * Identificação do PRIMEIRO elemento, que mora no próprio bloco pré-textual:
    * `'A'` na UNIP e na USP (letra maiúscula, ABNT NBR 14724), `'1'` na UNIFESP
@@ -51,22 +59,36 @@ export interface EsquemaPosTextual {
 
 export const POS_TEXTUAIS_POR_PERFIL: Readonly<Record<string, EsquemaPosTextual>> = Object.freeze({
   'tcc-unip': Object.freeze({
-    tipo: 'pretextuais-unip', primeira: 'A', marcador: true,
+    tipo: 'pretextuais-unip', bloco: 'pretextuais-unip', primeira: 'A', marcador: true,
     apendice: '__apendice-unip', anexo: '__anexo-unip', identificacao: 'letra',
   }),
   'tese-unifesp': Object.freeze({
-    tipo: 'U', primeira: '1', marcador: false,
+    tipo: 'U', bloco: 'pretextuais-unifesp', primeira: '1', marcador: false,
     apendice: '__apendice-unifesp', anexo: '__anexo-unifesp', identificacao: 'número',
   }),
   // Os DOIS templates da USP compartilham o bloco pré-textual e o esquema de
   // letras do modelo do USPSC (`\partapendices` + `\chapter` por apêndice).
   'usp-ifsc': Object.freeze({
-    tipo: 'pretextuais-usp-ifsc', primeira: 'A', marcador: true,
+    tipo: 'pretextuais-usp-ifsc', bloco: 'pretextuais-usp-ifsc', primeira: 'A', marcador: true,
     apendice: '__apendice-usp', anexo: '__anexo-usp', identificacao: 'letra',
   }),
   'usp-ifsc-en': Object.freeze({
-    tipo: 'pretextuais-usp-ifsc', primeira: 'A', marcador: true,
+    tipo: 'pretextuais-usp-ifsc', bloco: 'pretextuais-usp-ifsc', primeira: 'A', marcador: true,
     apendice: '__apendice-usp', anexo: '__anexo-usp', identificacao: 'letra',
+  }),
+  // O TG e a TESE do ITA compartilham o bloco pré-textual, como os dois da USP.
+  // Eles entraram DEPOIS: até então o apêndice do ITA era uma folha única de
+  // texto livre (`temApendices`/`apendices`), sem letra e sem blocos dentro —
+  // enquanto a própria classe do ITA (`ita.cls`: `\appendix` com
+  // `\thechapter = \@Alph\c@chapter`) já imprime "APÊNDICE A". O editor é que
+  // tinha ficado atrás do modelo; os campos antigos migram em `projeto.mts`.
+  'tg-ita': Object.freeze({
+    tipo: 'I', bloco: 'pretextuais-ita', primeira: 'A', marcador: true,
+    apendice: '__apendice-ita', anexo: '__anexo-ita', identificacao: 'letra',
+  }),
+  'tese-ita': Object.freeze({
+    tipo: 'I', bloco: 'pretextuais-ita', primeira: 'A', marcador: true,
+    apendice: '__apendice-ita', anexo: '__anexo-ita', identificacao: 'letra',
   }),
 });
 

@@ -18,6 +18,7 @@ import * as st from '../state.ts';
 import type { SelecaoLocal } from '../editar.ts';
 import type { DestinoPosTextual } from '../ui/inserter-inline.ts';
 import { TIPO_BLOCO } from '../constants.ts';
+import { esquemaPosTextual } from '../perfis/pos-textuais.mts';
 import { agendarAutoSalvar } from '../ui/persistencia.mts';
 import type { BlocoEstado } from '../state.ts';
 import { Y } from '../../vendor/cola/cola.mjs';
@@ -286,12 +287,18 @@ function inserirBlocoNoPosTextual(tipo: string | undefined, indice: number, dest
  */
 function adicionarElementoPosTextual(tipoElemento: string | undefined) {
   if (!['apendice', 'anexo'].includes(tipoElemento!) || (noModoColaborativo() && !estado.salaColaborativa?.editavel)) return;
+  // Quem diz o bloco pré-textual, os grupos e a identificação do PRIMEIRO
+  // elemento é o esquema do perfil (`perfis/pos-textuais.mts`) — a MESMA tabela
+  // que a skill da IA e o validador leem. Antes isto era a UNIP escrita à mão, e
+  // por isso o ITA (que usa o mesmo mecanismo) não tinha como entrar.
+  const esquema = esquemaPosTextual(document.documentElement.dataset.perfilDocumento);
+  if (!esquema || !esquema.marcador) return;
   const ehApendice = tipoElemento === 'apendice';
   const campo = ehApendice ? 'conteudoApendice' : 'conteudoAnexo';
   const ligado = ehApendice ? 'temApendice' : 'temAnexo';
   const tituloDoEmbutido = ehApendice ? 'tituloApendice' : 'tituloAnexo';
-  const grupoDoEmbutido = ehApendice ? '__apendice-unip' : '__anexo-unip';
-  let pre = st.doc.blocks.find((b) => b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP);
+  const grupoDoEmbutido = ehApendice ? esquema.apendice : esquema.anexo;
+  let pre = st.doc.blocks.find((b) => b.tipo === esquema.bloco);
   const marcadores = st.doc.blocks
     .map((b) => b.dados?._posTextual as PosTextualMarcado | undefined)
     .filter((pos): pos is PosTextualMarcado => !!pos?.marcador && pos.tipoElemento === tipoElemento);
@@ -299,8 +306,8 @@ function adicionarElementoPosTextual(tipoElemento: string | undefined) {
   /** Cria o bloco pré-textual se o documento ainda não tiver um. */
   const garantirPretextual = (): void => {
     if (pre) return;
-    const preId = st.insertBlockAt({ indice: 0, tipo: TIPO_BLOCO.PRETEXTUAIS_UNIP,
-      dados: structuredClone((blocks as Record<string, { defaults: Record<string, any> }>)[TIPO_BLOCO.PRETEXTUAIS_UNIP].defaults), semHistorico: true });
+    const preId = st.insertBlockAt({ indice: 0, tipo: esquema.bloco,
+      dados: structuredClone((blocks as Record<string, { defaults: Record<string, any> }>)[esquema.bloco].defaults), semHistorico: true });
     pre = st.blocoPorId(preId) ?? undefined;
   };
   /** Traz para a vista a folha que acabou de nascer (o alvo pode não existir
@@ -333,15 +340,19 @@ function adicionarElementoPosTextual(tipoElemento: string | undefined) {
     return;
   }
 
-  const usados = new Set(marcadores.map((pos) => pos.letra));
-  let letra = 'B';
-  while (usados.has(letra)) {
-    const chars = [...letra];
+  /** A próxima letra (A -> B, Z -> AA), para o extra seguinte do perfil. */
+  const proxima = (atual: string): string => {
+    const chars = [...atual];
     let i = chars.length - 1;
     while (i >= 0 && chars[i] === 'Z') { chars[i] = 'A'; i -= 1; }
     if (i < 0) chars.unshift('A'); else chars[i] = String.fromCharCode(chars[i].charCodeAt(0) + 1);
-    letra = chars.join('');
-  }
+    return chars.join('');
+  };
+  // Os extras começam DEPOIS do primeiro elemento, que é o embutido no bloco
+  // pré-textual (`esquema.primeira`: "A" na UNIP, na USP e no ITA).
+  const usados = new Set(marcadores.map((pos) => pos.letra));
+  let letra = proxima(String(esquema.primeira).toLocaleUpperCase('pt-BR'));
+  while (usados.has(letra)) letra = proxima(letra);
   let id;
   const criar = () => {
     garantirPretextual();

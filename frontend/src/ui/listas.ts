@@ -42,6 +42,10 @@ import {
 import { idParaPaginas, type GrupoDePagina, type PaginaPaginada } from './paginas-dos-blocos.mts';
 import { montarArvore } from './arvore-blocos.mts';
 import { gerarPaginasPosTextuaisUnip } from '../perfis/pretextuais-unip.mts';
+import { gerarPaginasPosTextuaisIta } from '../perfis/pretextuais-ita.mts';
+import { gerarPaginasPosTextuaisUspIfsc } from '../perfis/pretextuais-usp-ifsc.mts';
+import { gerarPaginasPosTextuaisUnifesp } from '../perfis/pretextuais-tese-unifesp.mts';
+import { esquemaPosTextual } from '../perfis/pos-textuais.mts';
 
 /** A seta de abrir/fechar de uma linha com filhos. */
 const SETA_DA_LINHA = '<button type="button" class="chev" aria-expanded="false" '
@@ -297,16 +301,30 @@ export function criarListasDeBlocos({
     for (const grupo of arvore.soltos) frag.appendChild(grupoDePagina(grupo.pagina, linhasDe(grupo)));
     for (const secao of arvore.secoesSoltas) frag.appendChild(noDeSecao(secao));
     for (const cap of arvore.capitulos) frag.appendChild(noDeCapitulo(cap));
-    if (unipAtivo && pretextuais.length) {
-      const estrutura = pretextuais[0];
+    // Os grupos pós-textuais da árvore saem do ESQUEMA do perfil, e não de um
+    // `if (unip)`: enquanto o gate era o perfil, o ITA (que tem apêndice) e a USP
+    // não mostravam os grupos — o autor não via onde o apêndice estava nem tinha
+    // onde soltar um bloco dentro dele.
+    const esquemaPos = esquemaPosTextual(perfilAtivo);
+    const ancoraPos = esquemaPos ? todosPretextuais.find((b) => b.tipo === esquemaPos.bloco) : undefined;
+    const geradoresPosTextuais: Record<string, (o: any) => any[]> = {
+      'tcc-unip': gerarPaginasPosTextuaisUnip,
+      'tg-ita': gerarPaginasPosTextuaisIta,
+      'tese-ita': gerarPaginasPosTextuaisIta,
+      'usp-ifsc': gerarPaginasPosTextuaisUspIfsc,
+      'usp-ifsc-en': gerarPaginasPosTextuaisUspIfsc,
+      'tese-unifesp': gerarPaginasPosTextuaisUnifesp,
+    };
+    if (esquemaPos && ancoraPos) {
+      const estrutura = ancoraPos;
       const mapaPaginas = idParaPaginas(paginas());
-      const elementosPosTextuais = gerarPaginasPosTextuaisUnip({
+      const elementosPosTextuais = geradoresPosTextuais[perfilAtivo]({
         id: estrutura.id, dados: estrutura.dados, blocos: st.doc.blocks, incluirDesativados: true,
-      });
+      }) || [];
       for (const pos of elementosPosTextuais) {
         const pertencentes = posTextuais.filter((b) => {
           const destino = b.dados._posTextual!;
-          return (destino.grupo || (destino.campo === 'conteudoApendice' ? '__apendice-unip' : '__anexo-unip')) === pos.grupo;
+          return (destino.grupo || (destino.campo === 'conteudoApendice' ? esquemaPos.apendice : esquemaPos.anexo)) === pos.grupo;
         });
         const paginasDaSecao = new Map<number | null | undefined, boolean>();
         for (const pagina of paginas() || []) {
@@ -330,7 +348,8 @@ export function criarListasDeBlocos({
         for (const pagina of paginasDaSecao.keys()) {
           const ids = pertencentes.filter((b) => pagina === null || mapaPaginas.get(b.id) === pagina).map((b) => b.id);
           frag.appendChild(grupoDePagina(pagina, linhasDe({ pagina: pagina ?? null, ids }), {
-            posTextual: { id: estrutura.id, campo: pos.campo, grupo: pos.grupo, letra: pos.letra,
+            // A UNIFESP identifica por NÚMERO (`numero`), os outros por `letra`.
+            posTextual: { id: estrutura.id, campo: pos.campo, grupo: pos.grupo, letra: pos.letra ?? pos.numero,
               tipoElemento: pos.tipoElemento, marcadorId: marker?.id },
             titulo: `${label}${pagina ? ` · página ${String(pagina).padStart(2, '0')}` : ''}`,
           }));

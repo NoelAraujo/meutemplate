@@ -841,6 +841,13 @@ export function criarInspetor({
           const ativa = b.dados[prop] === true;
           opcoesPaginas += `<label class="rotulo-checkbox"><input type="checkbox" data-key="${prop}"${ativa ? ' checked' : ''}> <span>${esc(pagina.titulo)}</span></label>`;
         }
+        // As MESMAS ações do bloco da UNIP: o primeiro apêndice/anexo liga o
+        // elemento A (que mora neste bloco, editável na própria folha); do
+        // segundo em diante nasce um capítulo com `_posTextual` e a letra
+        // seguinte (ver `app/colaboracao.ts`).
+        opcoesPaginas += '</div>'
+          + '<div class="unip-acoes-pos-textuais"><button type="button" data-adicionar-pos-textual="apendice">+ Adicionar apêndice</button>'
+          + '<button type="button" data-adicionar-pos-textual="anexo">+ Adicionar anexo</button></div>';
         // A Folha de Registro é a última folha do TG: obrigatória na versão
         // FINAL, mas nasce DESLIGADA, como as demais pós-textuais opcionais —
         // um trabalho em rascunho não precisa dela. Campo ausente vale

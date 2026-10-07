@@ -47,7 +47,6 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
   // tabelas e equações em cada capítulo, como o exemplo 4.1 do modelo.
   const contagem: Record<string, number> = { capitulo: 0, secao: 0, subsecao: 0, subsubsecao: 0, subsubsubsecao: 0, figura: 0, programa: 0, equacao: 0, tabela: 0 };
   const tgIta = doc.estilo?.id === 'tg-ita';
-  const tccUnip = doc.estilo?.id === 'tcc-unip';
   // A pós-graduação do ITA conta figura/tabela/equação por capítulo, como o TG
   // (o modelo traz "FIGURA 1.2" e "TABELA 4.1"). O UNIFESP conta tudo em
   // sequência contínua ("Figura 1", "Tabela 1", norma 3), como o Artbook.
@@ -238,7 +237,11 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
   };
 
   for (const b of doc.blocks) {
-    if (tccUnip && b.dados?._posTextual?.marcador) continue;
+    // O capítulo que ABRE um apêndice/anexo extra não é capítulo numerado: quem
+    // o identifica é a LETRA (APÊNDICE B), que sai do `_posTextual`. Antes esta
+    // guarda era só do TCC UNIP — o ITA, que entrou no mesmo mecanismo, contava
+    // o apêndice como "2 Introdução"-style.
+    if (b.dados?._posTextual?.marcador) continue;
     numeradores[b.tipo]?.(b);
   }
   return { numeros, rotulos };

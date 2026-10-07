@@ -13,7 +13,7 @@ import { analisar, palavras } from '../inline.ts';
 import { entradaABNT } from '../bibliografia.ts';
 import { entradaVancouver } from '../bibliografia-vancouver.mts';
 import { chamadaEhNumerica, entradaEhVancouver } from '../perfis/estilo-citacao.mts';
-import { gerarPaginasPosTextuaisIta, paginaFolhaRegistroIta } from '../perfis/pretextuais-ita.mts';
+import { gerarPaginasPosTextuaisIta, paginaFolhaRegistroIta, paginaGlossarioIta } from '../perfis/pretextuais-ita.mts';
 import { gerarPaginasPosTextuaisUnip } from '../perfis/pretextuais-unip.mts';
 import { gerarPaginasPosTextuaisUnifesp } from '../perfis/pretextuais-tese-unifesp.mts';
 import { gerarPaginasPosTextuaisUspIfsc } from '../perfis/pretextuais-usp-ifsc.mts';
@@ -117,14 +117,18 @@ export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas
   const tccUnip = doc.estilo?.id === 'tcc-unip';
   const unifesp = doc.estilo?.id === 'tese-unifesp';
   const teseIta = doc.estilo?.id === 'tese-ita';
+  // O TG e a TESE do ITA compartilham o bloco pré-textual e, desde que entraram
+  // no mecanismo compartilhado, também o esquema de LETRAS (APÊNDICE A, B…).
+  // `tgIta` só é calculado mais abaixo; aqui a pergunta é "é um perfil ITA?".
+  const ita = doc.estilo?.id === 'tg-ita' || teseIta;
   // Os DOIS templates da USP compartilham o mecanismo da UNIP: apêndice e anexo
   // identificados por LETRA, com os elementos extras vindo de `_posTextual`.
   const usp = doc.estilo?.id === 'usp-ifsc' || doc.estilo?.id === 'usp-ifsc-en';
   // Os três perfis usam o MESMO mecanismo de elementos pós-textuais com blocos
   // dentro (`_posTextual`); muda o rótulo (letra na UNIP e na USP, número na
   // UNIFESP) e o nome do grupo, que fica gravado no projeto.
-  const posTextual = tccUnip || unifesp || usp;
-  const sufixoPosTextual = tccUnip ? 'unip' : (unifesp ? 'unifesp' : 'usp');
+  const posTextual = tccUnip || unifesp || usp || ita;
+  const sufixoPosTextual = tccUnip ? 'unip' : (unifesp ? 'unifesp' : (ita ? 'ita' : 'usp'));
   // Perfis que montam pré-textuais (e por isso têm folhas pós-textuais).
   const academico = PERFIS_ACADEMICOS.includes(doc.estilo?.id);
   // As folhas PÓS-TEXTUAIS só existem depois de o trabalho começar.
@@ -268,109 +272,63 @@ export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas
       texto: fatias,
     });
   }
-  if (tgIta && posTextuaisAtivas) {
-    const blocoPretextual = doc.blocks.find((bloco: any) => bloco.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA);
-    for (const pagina of gerarPaginasPosTextuaisIta({
-      id: blocoPretextual?.id || '',
-      dados: blocoPretextual?.dados || {},
-    })) {
-      const escHtml = (valor: any): string => String(valor ?? '').replace(/[&<>"]/gu, (caractere) => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;',
-      }[caractere] as string));
-      const tituloCampo = `<span data-id="${escHtml(pagina.blocoId)}" data-campo="${pagina.tituloCampo}" data-pretextual-direct="true" data-placeholder="${pagina.singular} A — título" contenteditable="true" spellcheck="false">${escHtml(pagina.textoTitulo)}</span>`;
-      let texto: any[] = [];
-      if (pagina.texto.trim()) {
-        const { pedacos } = analisar(pagina.texto, contadorNotas, { prox: 0 });
-        const itens = palavras(pedacos);
-        texto = [fatiaDePalavras({
-          base: {
-            tipo: TIPO_BLOCO.PARAGRAFO,
-            id: pagina.id,
-            nome: pagina.titulo,
-            atributos: ` data-id="${escHtml(pagina.blocoId)}" data-nome="${escHtml(pagina.titulo)}" data-campo="${pagina.campo}" contenteditable="true" spellcheck="false"`,
-            classe: 'par',
-            campoNota: pagina.campo,
-            ctx: { origem: null, literal: !!doc.literal, citacoes, numerosCitacao, estiloCitacao, rotulos },
-          },
-          itens,
-          de: 0,
-          ate: itens.length,
-          continua: false,
-        })];
-      } else {
-        const placeholder = `Escreva aqui o conteúdo de ${pagina.titulo.toLowerCase()}.`;
-        texto = [{
-          id: pagina.id,
+  /**
+   * Uma folha pós-textual de TEXTO LIVRE: título editável na própria folha e um
+   * campo de texto corrido, sem letra e sem blocos dentro.
+   *
+   * É o formato do GLOSSÁRIO do ITA — o único pós-textual que não entra no
+   * mecanismo compartilhado (o glossário não é apêndice nem anexo). O apêndice e
+   * o anexo do ITA saem do `montarFolhaPosTextual`, com os outros perfis.
+   */
+  const montarFolhaTextoIta = (pagina: any): any => {
+    const escHtml = (valor: any): string => String(valor ?? '').replace(/[&<>"]/gu, (caractere) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;',
+    }[caractere] as string));
+    const tituloCampo = `<span data-id="${escHtml(pagina.blocoId)}" data-campo="${pagina.tituloCampo}" data-pretextual-direct="true" data-placeholder="${pagina.singular} — título" contenteditable="true" spellcheck="false">${escHtml(pagina.textoTitulo)}</span>`;
+    let texto: any[] = [];
+    if (String(pagina.texto ?? '').trim()) {
+      const { pedacos } = analisar(pagina.texto, contadorNotas, { prox: 0 });
+      const itens = palavras(pedacos);
+      texto = [fatiaDePalavras({
+        base: {
           tipo: TIPO_BLOCO.PARAGRAFO,
-          nome: pagina.titulo,
-          html: `<p class="par" data-id="${escHtml(pagina.blocoId)}" data-nome="${escHtml(pagina.titulo)}" data-campo="${pagina.campo}" data-placeholder="${escHtml(placeholder)}" contenteditable="true" spellcheck="false"></p>`,
-          notas: [],
-          fatiar: null,
-        }];
-      }
-      capitulos.push({
-        cabecalho: {
           id: pagina.id,
-          html: `<header class="capitulo capitulo-pos-textual"><span class="tit">${tituloCampo}</span></header>`,
+          nome: pagina.titulo,
+          atributos: ` data-id="${escHtml(pagina.blocoId)}" data-nome="${escHtml(pagina.titulo)}" data-campo="${pagina.campo}" contenteditable="true" spellcheck="false"`,
+          classe: 'par',
+          campoNota: pagina.campo,
+          ctx: { origem: null, literal: !!doc.literal, citacoes, numerosCitacao, estiloCitacao, rotulos },
         },
-        texto,
-        nota: [],
-      });
+        itens,
+        de: 0,
+        ate: itens.length,
+        continua: false,
+      })];
+    } else {
+      const placeholder = `Escreva aqui o conteúdo de ${String(pagina.titulo).toLowerCase()}.`;
+      texto = [{
+        id: pagina.id,
+        tipo: TIPO_BLOCO.PARAGRAFO,
+        nome: pagina.titulo,
+        html: `<p class="par" data-id="${escHtml(pagina.blocoId)}" data-nome="${escHtml(pagina.titulo)}" data-campo="${pagina.campo}" data-placeholder="${escHtml(placeholder)}" contenteditable="true" spellcheck="false"></p>`,
+        notas: [],
+        fatiar: null,
+      }];
     }
+    return {
+      cabecalho: {
+        id: pagina.id,
+        html: `<header class="capitulo capitulo-pos-textual"><span class="tit">${tituloCampo}</span></header>`,
+      },
+      texto,
+      nota: [],
+    };
+  };
 
-    // --- Folha de Registro do Documento: a ÚLTIMA folha do TG --------------
-    // Não é capítulo (não entra no sumário) nem texto: é uma folha de
-    // formulário, como as pré-textuais, e sem fólio. Ver
-    // `perfis/pretextuais-ita-folhas.mts` (o formulário) e o `tg-ita.css`.
-    const registro = paginaFolhaRegistroIta({
-      id: blocoPretextual?.id || '',
-      dados: blocoPretextual?.dados || {},
-    });
-    if (registro) {
-      const idBloco = blocoPretextual?.id || '';
-      capitulos.push({
-        cabecalho: null,
-        nota: [],
-        texto: [{
-          id: registro.id,
-          tipo: TIPO_BLOCO.PRETEXTUAIS_ITA,
-          nome: registro.titulo,
-          html: `<div data-id="${idBloco}" data-nome="${registro.titulo}"></div>`,
-          notas: [],
-          fatiar: null,
-          paginaEspecial: { ...registro.paginaEspecial, blocoId: idBloco },
-        }],
-      });
-    }
-  }
-  if (teseIta && posTextuaisAtivas) {
-    // A Folha de Registro do Documento fecha o `tese.tex` (o `\itaFRD` é a
-    // última linha antes do `\end{document}`): fora da numeração e do sumário.
-    const blocoPretextual = doc.blocks.find((bloco: any) => bloco.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA);
-    const registro = paginaFolhaRegistroTeseIta({
-      id: blocoPretextual?.id || '', dados: blocoPretextual?.dados || {},
-    });
-    if (registro) {
-      const idBloco = registro.blocoId || '';
-      capitulos.push({
-        cabecalho: null,
-        nota: [],
-        texto: [{
-          id: registro.id,
-          tipo: TIPO_BLOCO.PRETEXTUAIS_ITA,
-          nome: registro.titulo,
-          html: `<div data-id="${idBloco}" data-nome="${registro.titulo}"></div>`,
-          notas: [],
-          fatiar: null,
-          paginaEspecial: { ...registro.paginaEspecial, blocoId: idBloco },
-        }],
-      });
-    }
-  }
   /**
    * Uma folha pós-textual (APÊNDICE/ANEXO) a partir do que o gerador do perfil
-   * devolve. A UNIP e a USP compartilham o formato INTEIRO — identificação por
-   * LETRA, grupo, blocos dentro; o que muda entre elas é só a classe do
+   * devolve. A UNIP, a USP e o ITA compartilham o formato INTEIRO — identificação
+   * por LETRA, grupo, blocos dentro; o que muda entre eles é só a classe do
    * cabeçalho, e por isso ela entra por parâmetro.
    */
   const montarFolhaPosTextual = ({ pagina, blocoPretextual, classeTitulo }: any): any => {
@@ -420,6 +378,16 @@ export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas
     const blocoPretextual = doc.blocks.find((bloco: any) => bloco.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP);
     for (const pagina of gerarPaginasPosTextuaisUnip({ id: blocoPretextual?.id || '', dados: blocoPretextual?.dados || {}, blocos: doc.blocks })) {
       capitulos.push(montarFolhaPosTextual({ pagina, blocoPretextual, classeTitulo: 'unip-titulo-sem-numero' }));
+    }
+  }
+  if (ita && posTextuaisAtivas) {
+    const blocoPretextual = doc.blocks.find((bloco: any) => bloco.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA);
+    // Sem classe própria: o `.capitulo-pos-textual` do perfil (tg-ita.css,
+    // tese-ita.css) já centra o título e zera o recuo.
+    for (const pagina of gerarPaginasPosTextuaisIta({
+      id: blocoPretextual?.id || '', dados: blocoPretextual?.dados || {}, blocos: doc.blocks,
+    })) {
+      capitulos.push(montarFolhaPosTextual({ pagina, blocoPretextual, classeTitulo: '' }));
     }
   }
   if (usp && posTextuaisAtivas) {
@@ -473,6 +441,66 @@ export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas
         capituloId: pagina.id,
         cabecalho: { id: pagina.id, tituloSecao: rotulo, html: `<header class="capitulo capitulo-pos-textual unifesp-titulo-sem-numero" data-id="${escHtml(pagina.id)}" data-nome="${escHtml(pagina.titulo)}" ${posAttrs}><span class="tit">${titulo}</span></header>` },
         texto, nota: [],
+      });
+    }
+  }
+  if ((tgIta || teseIta) && posTextuaisAtivas) {
+    // O Glossário é folha de texto livre. Apêndice e anexo NÃO se montam aqui:
+    // eles passam pelo caminho compartilhado (`montarFolhaPosTextual`), que é
+    // quem dá letra (A, B, C…) e deixa blocos dentro — no TG e na Tese.
+    const blocoPretextual = doc.blocks.find((bloco: any) => bloco.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA);
+    const glossario = paginaGlossarioIta({ id: blocoPretextual?.id || '', dados: blocoPretextual?.dados || {} });
+    if (glossario) capitulos.push(montarFolhaTextoIta(glossario));
+  }
+  if (tgIta && posTextuaisAtivas) {
+    const blocoPretextual = doc.blocks.find((bloco: any) => bloco.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA);
+
+    // --- Folha de Registro do Documento: a ÚLTIMA folha do TG --------------
+    // Não é capítulo (não entra no sumário) nem texto: é uma folha de
+    // formulário, como as pré-textuais, e sem fólio. Ver
+    // `perfis/pretextuais-ita-folhas.mts` (o formulário) e o `tg-ita.css`.
+    const registro = paginaFolhaRegistroIta({
+      id: blocoPretextual?.id || '',
+      dados: blocoPretextual?.dados || {},
+    });
+    if (registro) {
+      const idBloco = blocoPretextual?.id || '';
+      capitulos.push({
+        cabecalho: null,
+        nota: [],
+        texto: [{
+          id: registro.id,
+          tipo: TIPO_BLOCO.PRETEXTUAIS_ITA,
+          nome: registro.titulo,
+          html: `<div data-id="${idBloco}" data-nome="${registro.titulo}"></div>`,
+          notas: [],
+          fatiar: null,
+          paginaEspecial: { ...registro.paginaEspecial, blocoId: idBloco },
+        }],
+      });
+    }
+  }
+  if (teseIta && posTextuaisAtivas) {
+    // A Folha de Registro do Documento fecha o `tese.tex` (o `\itaFRD` é a
+    // última linha antes do `\end{document}`): fora da numeração e do sumário.
+    const blocoPretextual = doc.blocks.find((bloco: any) => bloco.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA);
+    const registro = paginaFolhaRegistroTeseIta({
+      id: blocoPretextual?.id || '', dados: blocoPretextual?.dados || {},
+    });
+    if (registro) {
+      const idBloco = registro.blocoId || '';
+      capitulos.push({
+        cabecalho: null,
+        nota: [],
+        texto: [{
+          id: registro.id,
+          tipo: TIPO_BLOCO.PRETEXTUAIS_ITA,
+          nome: registro.titulo,
+          html: `<div data-id="${idBloco}" data-nome="${registro.titulo}"></div>`,
+          notas: [],
+          fatiar: null,
+          paginaEspecial: { ...registro.paginaEspecial, blocoId: idBloco },
+        }],
       });
     }
   }

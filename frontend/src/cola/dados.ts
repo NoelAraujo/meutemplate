@@ -42,6 +42,9 @@ export function publicarColuna(doc: ColaDoc, bloco: BlocoDocumento): number {
 export function publicarDadosEstruturais(doc: ColaDoc, bloco: BlocoDocumento): void {
     const compartilhado = blocos(doc).get(bloco.id);
     if (!compartilhado) return;
+    // O tipo também é estrutural: trocar de template converte o bloco
+    // pré-textual de um perfil para o do novo, e o par precisa saber.
+    if (compartilhado.get('tipo') !== bloco.tipo) compartilhado.set('tipo', bloco.tipo);
     const dados = compartilhado.get('dados') as ColaMap<unknown>;
     for (const campo of Object.keys(bloco.dados)) {
         if (!(dados.get(campo) instanceof Y.Text)) publicarCampo(doc, bloco, campo);

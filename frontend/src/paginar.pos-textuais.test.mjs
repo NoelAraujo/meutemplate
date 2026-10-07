@@ -72,10 +72,12 @@ for (const [perfil, tipoPre] of PERFIS) {
 
 test('as pós-textuais opcionais aparecem quando o interruptor é ligado', () => {
   const r = paginarDoc('tg-ita', [
-    pre('pretextuais-ita', { temApendices: true, temGlossario: true, temFolhaRegistro: true }),
+    pre('pretextuais-ita', { temApendice: true, temGlossario: true, temFolhaRegistro: true }),
     ...conteudo(),
   ]);
-  assert.deepEqual(posTextuais(r), ['__referencias', '__apendices', '__glossario', '__registro']);
+  // O apêndice do ITA saiu da folha única de texto livre e entrou no mecanismo
+  // compartilhado: ele agora tem LETRA (__apendice-ita), como na UNIP e na USP.
+  assert.deepEqual(posTextuais(r), ['__referencias', '__apendice-ita', '__glossario', '__registro']);
   // A folha de registro é a ÚLTIMA folha do documento, como o modelo do ITA pede.
   assert.equal(r.paginas[r.paginas.length - 1].paginaEspecial?.id, '__registro');
 });

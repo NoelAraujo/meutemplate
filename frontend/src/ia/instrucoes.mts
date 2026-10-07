@@ -65,9 +65,9 @@ Não invente tipos, campos, ids nem imagens. Preserve a estrutura dos dados e
 não altere informações fora do pedido. Para citar uma obra, use somente uma
 chave de referência fornecida, com a sintaxe \\cite{chave}; se a obra ainda não
 estiver na lista, acrescente um bloco de referência ao trecho.
-No perfil TCC UNIP e no perfil Tese UNIFESP, use dados._posTextual somente para
-posicionar blocos em apêndices ou anexos, seguindo as regras específicas do
-template; nos demais perfis não invente _posTextual.
+Use dados._posTextual SOMENTE nos templates que têm apêndice ou anexo no modelo
+oficial — a receita de cada um está na seção APÊNDICES E ANEXOS abaixo. Nos
+demais perfis não invente _posTextual.
 
 EDIÇÃO DIRETA DO PROJETO
 Quando editar os arquivos locais do projeto, altere projeto.ndjson: é um arquivo
@@ -114,23 +114,28 @@ export function blocoPretextualDoTemplate(perfil: string): { nome: string; chave
 }
 
 /**
- * As regras de apêndice/anexo do template da USP, montadas a partir da FONTE
- * ÚNICA do esquema (`perfis/pos-textuais.mts`): o grupo que a skill manda gravar
- * no `_posTextual` é o MESMO que o `artbook.py` da pasta confere e o MESMO que o
- * paginador lê. Antes desta função o texto era fixo aqui e a validação era fixa
- * lá — e as duas divergiram (a skill da UNIFESP ensinava um grupo que o script
- * recusava).
+ * A receita de apêndice/anexo dos perfis que identificam por LETRA e aceitam
+ * elementos EXTRAS (marcador): UNIP, USP, TG ITA e Tese ITA. Uma receita só,
+ * montada da FONTE ÚNICA do esquema (`perfis/pos-textuais.mts`) — o grupo que a
+ * skill manda gravar no `_posTextual` é o MESMO que o `artbook.py` da pasta
+ * confere e o MESMO que o paginador lê. Antes, o texto era fixo aqui e a
+ * validação era fixa lá, e as duas divergiram (a skill da UNIFESP ensinava um
+ * grupo que o script recusava); e a receita do ITA não existia, porque o
+ * apêndice do ITA era uma folha única de texto livre.
+ *
+ * `abertura` é a frase que diz COMO o template identifica o elemento ("por
+ * LETRA", "como o modelo do USPSC") — é o que muda entre os perfis.
  */
-function regrasDeApendiceUsp(): string {
-  const esquema = esquemaPosTextual('usp-ifsc');
-  const bloco = 'pretextuais-usp-ifsc';
-  if (!esquema) {
+function regrasDeApendiceLetrado(perfil: string, abertura: string): string {
+  const esquema = esquemaPosTextual(perfil);
+  const bloco = blocoPretextualDoTemplate(perfil)?.nome ?? '';
+  if (!esquema || !bloco) {
     return `APÊNDICES E ANEXOS
 Este template não gera apêndice nem anexo com blocos dentro. Não invente
 _posTextual: escreva o conteúdo no corpo do trabalho e avise a pessoa.`;
   }
   return `APÊNDICES E ANEXOS
-A USP IFSC identifica o apêndice e o anexo por ${esquema.identificacao.toUpperCase()} — "APÊNDICE A – Título" —, como a ABNT e o modelo do USPSC. Qualquer bloco (tabela, parágrafo, figura…) pode ir para dentro de um apêndice ou anexo: é um bloco comum com d._posTextual dizendo onde ele aparece. A posição da linha no arquivo não muda o apêndice em que ele aparece; ela só define a ordem dentro dele. Siga estes passos, em ordem, e pare no primeiro que servir:
+${abertura} Qualquer bloco (tabela, parágrafo, figura…) pode ir para dentro de um apêndice ou anexo: é um bloco comum com d._posTextual dizendo onde ele aparece. A posição da linha no arquivo não muda o apêndice em que ele aparece; ela só define a ordem dentro dele. Siga estes passos, em ordem, e pare no primeiro que servir:
 
 1. Já há blocos naquele apêndice (linhas com d._posTextual.tipoElemento
    "apendice", sem marcador)? Copie o d._posTextual de um deles, igual, e insira
@@ -150,7 +155,10 @@ Para ANEXO é igual, trocando: temAnexo, tituloAnexo, "campo":"conteudoAnexo",
 Ao ligar um apêndice ou anexo, preencha também o título dele (tituloApendice ou
 tituloAnexo): vazio, a página mostra "Título do apêndice".
 Nunca copie "marcador":true para um bloco novo: ele só existe no bloco que abre
-um apêndice extra.`;
+um apêndice extra.
+
+Exemplo completo (tabela no Apêndice A; o bloco ${bloco} tem "i":"bnjxa2kd4"):
+{"i":"bt4bela01","T":"t","d":{"legenda":"Composição de frutos por 100 g","credito":"Autoria Própria","etiqueta":"","listrada":false,"tabela":{"linhas":[["Fruto","Energia (kcal)"],["Coco","354"]]},"_posTextual":{"id":"bnjxa2kd4","campo":"conteudoApendice","grupo":"${esquema.apendice}","letra":"A","tipoElemento":"apendice"}}}`;
 }
 
 export function montarRegrasDoTemplate(perfil: string): string {
@@ -191,42 +199,9 @@ primeira linha são os cabeçalhos, e todas as linhas têm o mesmo número de
 colunas. Preencha d.legenda (sem "Tabela 1 -": o número é automático) e
 d.credito com a fonte dos dados (ou "Autoria Própria").`;
 
-  if (perfil === 'tg-ita') return [preTextuais, orientacao, tabelas, `APÊNDICES
-No TG ITA o apêndice não aceita blocos: ele é o texto corrido do campo
-apendices do bloco pretextuais-ita (ligado por temApendices, com título em
-tituloApendices). Não coloque tabela nem _posTextual ali. Se pedirem uma tabela
-no apêndice, não edite: explique essa limitação e pergunte se a pessoa prefere
-a tabela no corpo do trabalho ou o conteúdo em texto no apêndice.`].join('\n\n');
+  if (perfil === 'tg-ita') return [preTextuais, orientacao, tabelas, regrasDeApendiceLetrado('tg-ita', 'No TG ITA o apêndice e o anexo são identificados por LETRA — "APÊNDICE A – Título" —, como a ABNT e o modelo do ITA (a própria classe do ITA imprime o rótulo e a letra).')].join('\n\n');
 
-  if (perfil === 'tcc-unip') return [preTextuais, orientacao, tabelas, `APÊNDICES E ANEXOS
-No TCC UNIP qualquer bloco (tabela, parágrafo, figura…) pode ir para um
-apêndice ou anexo: é um bloco comum com d._posTextual dizendo onde ele aparece.
-A posição da linha no arquivo não muda o apêndice em que ele aparece; ela só
-define a ordem dentro dele. Siga estes passos, em ordem, e pare no primeiro que
-servir:
-
-1. Já há blocos naquele apêndice (linhas com d._posTextual.tipoElemento
-   "apendice", sem marcador)? Copie o d._posTextual de um deles, igual, e
-   insira a linha nova logo depois do último bloco desse apêndice.
-2. Senão, use o Apêndice A do bloco pretextuais-unip, SEM perguntar nada:
-   - no bloco pretextuais-unip, deixe "temApendice":true (e preencha
-     "tituloApendice" se estiver vazio e o pedido sugerir um título — só o
-     título, sem "Apêndice A": o template já escreve "APÊNDICE A –");
-   - no bloco novo, use
-     "_posTextual":{"id":"<i do bloco pretextuais-unip>","campo":"conteudoApendice","grupo":"__apendice-unip","letra":"A","tipoElemento":"apendice"}
-   - acrescente a linha nova no fim do arquivo.
-3. Só pergunte se existirem dois ou mais apêndices e o pedido não disser em
-   qual deles.
-
-Para ANEXO é igual, trocando: temAnexo, tituloAnexo, "campo":"conteudoAnexo",
-"grupo":"__anexo-unip" e "tipoElemento":"anexo".
-Ao ligar um apêndice ou anexo, preencha também o título dele (tituloApendice ou
-tituloAnexo): vazio, a página mostra o texto provisório "Título do anexo".
-Nunca copie "marcador":true para um bloco novo: ele só existe no bloco que abre
-um apêndice extra.
-
-Exemplo completo (tabela no Apêndice A; o bloco pretextuais-unip tem "i":"bnjxa2kd4"):
-{"i":"bt4bela01","T":"t","d":{"legenda":"Composição de frutos por 100 g","credito":"Autoria Própria","etiqueta":"","listrada":false,"tabela":{"linhas":[["Fruto","Energia (kcal)"],["Coco","354"]]},"_posTextual":{"id":"bnjxa2kd4","campo":"conteudoApendice","grupo":"__apendice-unip","letra":"A","tipoElemento":"apendice"}}}`].join('\n\n');
+  if (perfil === 'tcc-unip') return [preTextuais, orientacao, tabelas, regrasDeApendiceLetrado('tcc-unip', 'No TCC UNIP o apêndice e o anexo são identificados por LETRA — "APÊNDICE A – Título" —, como manda a ABNT.')].join('\n\n');
 
   if (perfil === 'artbook') return [tabelas, `APÊNDICES
 O template Artbook não tem apêndice. Não invente um nem use _posTextual; se
@@ -240,7 +215,8 @@ A folha de rosto, o verso com a ficha catalográfica, o resumo, o abstract, as
 listas e o sumário moram no bloco pretextuais-ita (linha com "T":"I"). Ele já
 existe quando o autor o inseriu: edite os campos dele, nunca crie outro. Na pós
 NÃO existe capa — a primeira folha é a de rosto, com a natureza do trabalho e a
-banca na mesma página.`, orientacao, tabelas].join('\n\n');
+banca na mesma página.`, orientacao, tabelas, regrasDeApendiceLetrado('tese-ita',
+    'Na Tese ITA o apêndice e o anexo são identificados por LETRA — "APÊNDICE A – Título" —, como a ABNT e o modelo do ITA (a própria classe do ITA imprime o rótulo e a letra).')].join('\n\n');
   }
 
   // `tese-unifesp` tem bloco PRÓPRIO: a lista de folhas e a ordem não são as
@@ -299,7 +275,7 @@ contrário do ITA). orientadorGenero e coorientadorGenero decidem o rótulo
 linha da coorientação.
 Para a ficha catalográfica preencha também orientadorCorpoFicha ("orientadora
 Elisa Gonçalves Rodrigues") e orientadorFicha ("Rodrigues, Elisa Gonçalves,
-orient"), que é o formato que a Biblioteca usa.`, tabelas, regrasDeApendiceUsp(), `CITAÇÕES
+orient"), que é o formato que a Biblioteca usa.`, tabelas, regrasDeApendiceLetrado('usp-ifsc', 'A USP IFSC identifica o apêndice e o anexo por LETRA — "APÊNDICE A – Título" —, como a ABNT e o modelo do USPSC.'), `CITAÇÕES
 A USP IFSC usa o sistema NUMÉRICO (a classe carrega "abntex2-num-USPSC"): a
 chamada no texto sai como número e a lista de Referências é numerada na ordem de
 citação, com a entrada no formato ABNT — não é Vancouver. Continue citando com
