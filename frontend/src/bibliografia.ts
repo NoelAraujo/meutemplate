@@ -74,12 +74,20 @@ const capitalizar = (s: string): string => (s ? s.charAt(0).toUpperCase() + s.sl
 export function autorNoTexto(campo: unknown): string {
     const lista = autores(campo);
     if (!lista.length) return '';
-    const primeiro = capitalizar(lista[0].sobrenome.toLocaleLowerCase('pt-BR'));
+    const primeiro = nomeNaChamada(lista[0]);
     if (lista.length === 1) return primeiro;
-    if (lista.length === 2) {
-        return `${primeiro}; ${capitalizar(lista[1].sobrenome.toLocaleLowerCase('pt-BR'))}`;
-    }
+    if (lista.length === 2) return `${primeiro}; ${nomeNaChamada(lista[1])}`;
     return `${primeiro} et al.`;
+}
+
+/**
+ * Um autor na chamada (no texto ou entre parênteses): sobrenome de pessoa em
+ * caixa de frase ("SILVA, João" → "Silva"); instituição, sigla ou título (a
+ * entrada SEM vírgula) como foi digitada — "National Aeronautics and Space
+ * Administration", e não "National aeronautics and space administration".
+ */
+function nomeNaChamada(a: Autor): string {
+    return a.nome ? capitalizar(a.sobrenome.toLocaleLowerCase('pt-BR')) : a.sobrenome;
 }
 
 /**
@@ -105,12 +113,9 @@ export function autorNoTexto(campo: unknown): string {
 export function autorNaCitacao(campo: unknown): string {
     const lista = autores(campo);
     if (!lista.length) return '';
-    const nome = (a: Autor): string => (a.nome
-        ? capitalizar(a.sobrenome.toLocaleLowerCase('pt-BR'))
-        : a.sobrenome);
-    if (lista.length === 1) return nome(lista[0]);
-    if (lista.length === 2) return `${nome(lista[0])}; ${nome(lista[1])}`;
-    return `${nome(lista[0])} et al.`;
+    if (lista.length === 1) return nomeNaChamada(lista[0]);
+    if (lista.length === 2) return `${nomeNaChamada(lista[0])}; ${nomeNaChamada(lista[1])}`;
+    return `${nomeNaChamada(lista[0])} et al.`;
 }
 
 /** Chave de ordenação alfabética da lista (ABNT ordena pelo sobrenome). */

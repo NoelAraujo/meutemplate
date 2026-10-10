@@ -1,6 +1,6 @@
 // Formulários baseados nos tipos de material do manual de referências do ITA
 // e nos elementos essenciais da ABNT NBR 6023:2025. BibTeX é a fonte dos dados.
-import { analisarBibTeX, bibTeXLegado, type EntradaBibTeX } from '../bibtex.mts';
+import { analisarBibTeX, bibTeXLegado, nomesDoBibTeX, type EntradaBibTeX } from '../bibtex.mts';
 import { esc } from '../esc.ts';
 
 /** Campo do formulário de referência; `key` é o nome no BibTeX. */
@@ -92,7 +92,7 @@ export function camposDaReferencia(tipo: TipoReferencia): CampoReferencia[] {
     campo('note', 'Informações complementares')];
 }
 
-const nomesParaFormulario = (valor = ''): string => valor.split(/\s+and\s+/iu)
+const nomesParaFormulario = (valor = ''): string => nomesDoBibTeX(valor)
   .map(nome => nome.replace(/^\{(.*)\}$/u, '$1')).join('; ');
 
 export function htmlControlesReferencia(b: BlocoReferencia): string {

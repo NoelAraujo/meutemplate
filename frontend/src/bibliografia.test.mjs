@@ -28,6 +28,9 @@ test('autor fora dos parênteses segue a mesma caixa', () => {
   assert.equal(autorNoTexto('SILVA, João da'), 'Silva');
   assert.equal(autorNoTexto('SILVA, João; SOUZA, Maria'), 'Silva; Souza');
   assert.equal(autorNoTexto('SILVA, João; SOUZA, Maria; LIMA, Ana'), 'Silva et al.');
+  // Instituição (sem vírgula) sai como foi digitada, também no \citeonline.
+  assert.equal(autorNoTexto('National Aeronautics and Space Administration'), 'National Aeronautics and Space Administration');
+  assert.equal(autorNoTexto('IBGE'), 'IBGE');
 });
 
 test('sem autor, a chamada entra pelo título', () => {

@@ -126,12 +126,39 @@ export function detalhesABNTBibTeX({ tipo, campos = {} }: Pick<EntradaBibTeX, 't
   return partes.join('. ').replace(/\.\.(?=\s|$)/g, '.').replace(/\s+/g, ' ').trim();
 }
 
+/**
+ * Os nomes de um campo author/editor, divididos no " and " do BibTeX, mas só
+ * FORA de chaves: {{National Aeronautics and Space Administration}} é UM autor
+ * (institucional). Dividir em todo " and " fazia a citação sair
+ * "(Aeronautics; Administration}, 2024)".
+ */
+export function nomesDoBibTeX(valor: string): string[] {
+  const nomes: string[] = [];
+  let nivel = 0;
+  let inicio = 0;
+  for (let i = 0; i < valor.length; i++) {
+    const c = valor[i];
+    if (c === '{') nivel++;
+    else if (c === '}') nivel = Math.max(0, nivel - 1);
+    else if (nivel === 0 && /\s/u.test(c)) {
+      const separador = /^\s+and\s+/iu.exec(valor.slice(i));
+      if (separador) {
+        nomes.push(valor.slice(inicio, i));
+        i += separador[0].length - 1;
+        inicio = i + 1;
+      }
+    }
+  }
+  nomes.push(valor.slice(inicio));
+  return nomes.map((nome) => nome.trim()).filter(Boolean);
+}
+
 /** Campos que o modelo já usa para citações e lista ABNT. */
 export function dadosDaEntradaBibTeX(entrada: EntradaBibTeX | null | undefined) {
   if (!entrada) return null;
   const c = entrada.campos;
   const fonteAutores = campo(c, 'author') || campo(c, 'editor');
-  const autor = fonteAutores.split(/\s+and\s+/i).map((nome) => {
+  const autor = nomesDoBibTeX(fonteAutores).map((nome) => {
     // As chaves internas do BibTeX indicam uma autoria institucional inteira.
     if (/^\{.*\}$/u.test(nome)) return nome.slice(1, -1);
     const partes = nome.split(',').map((parte) => parte.trim());
@@ -219,7 +246,7 @@ export function entradaABNTBibTeX(entrada: EntradaBibTeX): string {
         get('eventyear'), get('venue')].filter(Boolean).join(', '));
       adicionar(destaque(get('booktitle')));
     } else {
-      const organizadores = get('editor').split(/\s+and\s+/iu).map(n => n.replace(/^\{(.*)\}$/u, '$1')).join('; ');
+      const organizadores = nomesDoBibTeX(get('editor')).map(n => n.replace(/^\{(.*)\}$/u, '$1')).join('; ');
       adicionar(`In: ${organizadores ? `${organizadores}. ` : ''}${destaque(get('booktitle'))}`);
     }
     if (edicao) adicionar(/^\d+$/u.test(edicao) ? `${edicao}. ed.` : edicao);

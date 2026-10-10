@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { analisarBibTeX, dadosDaEntradaBibTeX, detalhesABNTBibTeX } from './bibtex.mts';
+import { analisarBibTeX, dadosDaEntradaBibTeX, detalhesABNTBibTeX, nomesDoBibTeX } from './bibtex.mts';
 
 test('reconhece chave e campos BibTeX com chaves aninhadas e aspas', () => {
   const entrada = analisarBibTeX(`@article{silva-paralelo,
@@ -32,4 +32,14 @@ test('monta dados editoriais de livro para a referência ABNT', () => {
     edition: '2', address: 'São Paulo', publisher: 'Editora Exemplo',
     year: '2026',
   } }), '2 ed. São Paulo: Editora Exemplo. 2026');
+});
+
+test('autoria institucional com "and" no nome é UM autor (as chaves protegem)', () => {
+  assert.deepEqual(nomesDoBibTeX('{National Aeronautics and Space Administration}'),
+    ['{National Aeronautics and Space Administration}']);
+  assert.deepEqual(nomesDoBibTeX('Silva, M. AND {Fundação A and B} and Souza, J.'),
+    ['Silva, M.', '{Fundação A and B}', 'Souza, J.']);
+  const entrada = analisarBibTeX('@online{nasa2024,\n  author = {{National Aeronautics and Space Administration}},\n'
+    + '  title = {Blue Marble},\n  year = {2024},\n  url = {https://science.nasa.gov/},\n  urldate = {2026-10-09}\n}');
+  assert.equal(dadosDaEntradaBibTeX(entrada).autor, 'National Aeronautics and Space Administration');
 });

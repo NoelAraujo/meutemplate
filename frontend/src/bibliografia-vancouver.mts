@@ -21,7 +21,7 @@
 //   2017 Aug;10(3):252-8. doi: 10.1111/ases.12392.
 // ============================================================================
 
-import { analisarBibTeX, dadosDaEntradaBibTeX } from './bibtex.mts';
+import { analisarBibTeX, dadosDaEntradaBibTeX, nomesDoBibTeX } from './bibtex.mts';
 import { autores } from './bibliografia.ts';
 import type { Referencia } from './bibliografia.ts';
 
@@ -138,7 +138,7 @@ const campo = (campos: Record<string, string>, ...nomes: string[]): string => {
 };
 
 function vancouverDeBibTeX(tipo: string, campos: Record<string, string>): string {
-  const autoresTxt = autoresVancouver(campo(campos, 'author') || campo(campos, 'editor').split(/\s+and\s+/iu).join('; '));
+  const autoresTxt = autoresVancouver(campo(campos, 'author') || nomesDoBibTeX(campo(campos, 'editor')).join('; '));
   const titulo = campo(campos, 'title').replace(/[.\s]+$/u, '');
   const ano = dataVancouver(campo(campos, 'year') || campo(campos, 'date'));
   const doi = campo(campos, 'doi');
