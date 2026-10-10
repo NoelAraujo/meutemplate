@@ -977,6 +977,19 @@ export function criarInspetor({
     }
     const coluna = campoColuna(def, b);
     if (coluna) itens.push({ chave: 'coluna', html: coluna });
+    if (b.tipo === TIPO_BLOCO.NOTA_LATERAL && !usaUmaColuna() && (b.coluna || def.colunaPadrao) === COLUNA.NOTA) {
+      const opcoes = estado.doc.blocks.filter(alvo => alvo.id !== b.id
+        && (alvo.coluna || blocks[alvo.tipo]?.colunaPadrao) === COLUNA.TEXTO
+        && !blocks[alvo.tipo]?.foraDoFluxo)
+        .map((alvo, i) => {
+          const definicao = blocks[alvo.tipo];
+          const resumo = alvo.dados.titulo || alvo.dados.texto || alvo.dados.legenda || definicao?.label || alvo.tipo;
+          return `<option value="${esc(alvo.id)}"${b.dados.blocoLateral === alvo.id ? ' selected' : ''}>${i + 1}. ${esc(String(resumo).slice(0, 90))}</option>`;
+        }).join('');
+      itens.push({ chave: 'coluna', html: '<div class="campo"><label for="nota-bloco-lateral">Ao lado do bloco</label>'
+        + `<select id="nota-bloco-lateral" data-nota-bloco><option value="">Posição automática</option>${opcoes}</select>`
+        + '<div class="ajuda">A nota acompanha o bloco quando o texto muda.</div></div>' });
+    }
     for (const f of campos) {
       // O campo `figura` é o único COMPOSTO (dois `<select>` e dois botões, com
       // estado de carregamento): não cabe no `campoHTML`, que desenha um
@@ -1422,6 +1435,15 @@ export function criarInspetor({
   elInspetor.addEventListener('change', (e: Event) => {
     const alvo = e.target instanceof Element ? e.target : null;
     if (!alvo) return;
+    if (alvo instanceof HTMLSelectElement && alvo.hasAttribute('data-nota-bloco')) {
+      const b = estado.blocoPorId(estado.selecao);
+      if (!b || b.tipo !== TIPO_BLOCO.NOTA_LATERAL) return;
+      estado.checkpoint();
+      estado.updateDados(b.id, 'blocoLateral', alvo.value);
+      estado.salvar();
+      redesenhar({ inspetor: true });
+      return;
+    }
     const controleGrafico = alvo.closest<HTMLElement>('[data-grafico-config]');
     if (controleGrafico) {
       const bloco = estado.blocoPorId(estado.selecao);

@@ -30,7 +30,15 @@
 
 /** Limites do zoom: abaixo disso a folha não é legível; acima, é só lupa. */
 export const ZOOM_MIN = 0.3;
-export const ZOOM_MAX = 2;
+export const ZOOM_MAX = 5;
+
+/** Passos dos botões: 10 pontos até 200%; 50 acima, parando na transição. */
+export function proximoZoom(zoom: number, direcao: 1 | -1): number {
+  const passo = (direcao > 0 ? zoom >= 2 : zoom > 2) ? 0.5 : 0.1;
+  const novo = Math.round((zoom + direcao * passo) * 1000) / 1000;
+  if ((zoom < 2 && novo > 2) || (zoom > 2 && novo < 2)) return 2;
+  return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, novo));
+}
 
 /** Medidas de referência da folha, em px de layout. */
 export interface MedidasAlvo {

@@ -47,6 +47,7 @@ export interface BordaDeInsercao {
   divisao?: DivisaDeParagrafo | null;
   posTextual?: DestinoPosTextual | null;
   distancia?: number;
+  apenasNota?: boolean;
 }
 
 /** O destino devolvido pela paleta: onde inserir e o que cortar. */
@@ -147,6 +148,21 @@ export function bordaDeInsercao(
       : [...regiao.querySelectorAll<HTMLElement>(':scope > .capitulo[data-id]')];
   const caixa = regiao.getBoundingClientRect();
   if (x < caixa.left - 16 || x > caixa.right + 16) return null;
+  // A margem vazia também aceita notas, alinhadas ao bloco vizinho.
+  if (regiao.classList.contains('coluna-nota') && !alvo?.closest('.coluna-nota [data-id]')
+      && document.documentElement.dataset.perfilDocumento === 'artbook') {
+    const vizinhos = [...papel.querySelectorAll<HTMLElement>('.coluna-texto > .fluxo > [data-id][data-nome]')];
+    const vizinho = vizinhos.find(el => {
+      const r = el.getBoundingClientRect();
+      return y >= r.top - 12 && y <= r.bottom + 12;
+    });
+    const indice = blocos.findIndex(b => b.id === vizinho?.dataset.id);
+    if (vizinho && indice >= 0) return {
+      indice: indice + 1, ancora: vizinho.dataset.id, pagina: papel.dataset.pagina,
+      x: caixa.left, largura: caixa.width, y: vizinho.getBoundingClientRect().top,
+      apenasNota: true,
+    };
+  }
   if (!elementos.length) {
     if (blocos.length) return null;
     return { indice: 0, x: caixa.left, largura: caixa.width, y };
@@ -224,6 +240,7 @@ export function criarInserterInline({ paginas, area, blocos, aoAdicionar }: {
     tipo: string, indice: number,
     divisao: DivisaDeParagrafo | null | undefined,
     posTextual: DestinoPosTextual | null | undefined,
+    ancora: string | undefined,
   ) => void;
 }): { fechar: () => void } {
   const guia = document.createElement('div');
@@ -282,6 +299,9 @@ export function criarInserterInline({ paginas, area, blocos, aoAdicionar }: {
   botaoGuia.addEventListener('click', () => {
     if (!borda) return;
     const notaLateral = menu.querySelector<HTMLElement>('[data-tipo="nota-lateral"]');
+    for (const botao of menu.querySelectorAll<HTMLElement>('[data-tipo]')) {
+      botao.hidden = !!borda.apenasNota && botao.dataset.tipo !== 'nota-lateral';
+    }
     if (notaLateral) notaLateral.hidden = document.documentElement.dataset.perfilDocumento !== 'artbook';
     const documento = blocos();
     registrarDiagnostico('insercao', 'menu-inline-aberto', {
@@ -299,7 +319,7 @@ export function criarInserterInline({ paginas, area, blocos, aoAdicionar }: {
     menu.style.left = `${Math.max(8, Math.min(window.innerWidth - largura - 8, centro - largura / 2))}px`;
     menu.style.top = `${borda.y + altura + 22 > window.innerHeight
       ? Math.max(8, borda.y - altura - 18) : borda.y + 18}px`;
-    menu.querySelector('button')?.focus();
+    menu.querySelector<HTMLButtonElement>('button:not([hidden])')?.focus();
   });
 
   menu.addEventListener('click', (evento) => {
@@ -308,6 +328,7 @@ export function criarInserterInline({ paginas, area, blocos, aoAdicionar }: {
     const indice = borda.indice;
     const divisao = borda.divisao;
     const posTextual = borda.posTextual;
+    const ancora = borda.ancora;
     const tipo = botao.dataset.tipo;
     const documento = blocos();
     registrarDiagnostico('insercao', 'clique-inline', {
@@ -318,7 +339,7 @@ export function criarInserterInline({ paginas, area, blocos, aoAdicionar }: {
       scrollAntes: area.scrollTop,
     });
     fechar();
-    if (tipo) aoAdicionar(tipo, indice, divisao, posTextual);
+    if (tipo) aoAdicionar(tipo, indice, tipo === 'nota-lateral' ? null : divisao, posTextual, ancora);
   });
 
   menu.addEventListener('keydown', (evento) => {

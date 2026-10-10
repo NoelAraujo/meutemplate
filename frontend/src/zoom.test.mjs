@@ -8,7 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  CHAVE_ZOOM, ZOOM_MAX, ZOOM_MIN, larguraDoAlvo, normalizarZoomSalvo, zoomDeLargura,
+  CHAVE_ZOOM, ZOOM_MAX, ZOOM_MIN, larguraDoAlvo, normalizarZoomSalvo, proximoZoom, zoomDeLargura,
   zoomDePagina, zoomSalvo,
 } from './zoom.mts';
 
@@ -37,9 +37,9 @@ test('zoomDeLargura: acima do teto do zoom, para de crescer (e sobra espaço)', 
   // É o caso que faz o "Encaixar na largura" NÃO encostar na borda numa janela
   // muito larga: o `ZOOM_MAX` manda antes. Fica registrado para ninguém achar
   // que é defeito de conta.
-  const z = zoomDeLargura({ largura: 1400, papelW: PAPEL_W });
+  const z = zoomDeLargura({ largura: 4000, papelW: PAPEL_W });
   assert.equal(z, ZOOM_MAX);
-  assert.ok(z * PAPEL_W < 1400);
+  assert.ok(z * PAPEL_W < 4000);
 });
 
 test('zoomDeLargura: NUNCA passa da largura (o truncamento no milésimo)', () => {
@@ -123,6 +123,27 @@ test('a memória do zoom guarda o modo e o número, e volta inteira', () => {
   // Zoom LIVRE é `modo: null` — o número manda.
   assert.deepEqual(normalizarZoomSalvo(zoomSalvo({ modo: null, zoom: 1.4 })),
     { modo: null, zoom: 1.4, valido: true });
+  assert.deepEqual(normalizarZoomSalvo(zoomSalvo({ modo: null, zoom: 5 })),
+    { modo: null, zoom: 5, valido: true });
+});
+
+test('botões percorrem 190%, 200%, 250% até 500% e voltam com os mesmos passos', () => {
+  let zoom = 1.9;
+  for (const esperado of [2, 2.5, 3, 3.5, 4, 4.5, 5, 5]) {
+    zoom = proximoZoom(zoom, 1);
+    assert.equal(zoom, esperado);
+  }
+  for (const esperado of [4.5, 4, 3.5, 3, 2.5, 2, 1.9, 1.8]) {
+    zoom = proximoZoom(zoom, -1);
+    assert.equal(zoom, esperado);
+  }
+  assert.equal(proximoZoom(0.3, -1), 0.3);
+});
+
+test('zoom de encaixe fracionado para em 200% antes de trocar de passo', () => {
+  assert.equal(proximoZoom(1.973, 1), 2);
+  assert.equal(proximoZoom(2.173, -1), 2);
+  assert.equal(proximoZoom(1.473, 1), 1.573);
 });
 
 test('memória inválida não inventa posição: manda o padrão do editor', () => {

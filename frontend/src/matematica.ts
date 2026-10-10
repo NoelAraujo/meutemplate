@@ -200,6 +200,13 @@ export function criarEditorMatematico({ paginas, redesenhar, aoSelecionar }: {
     const b = alvoDeFigura();
     if (!elFigura) return;
     if (!b) { elFigura.hidden = true; elFigura.innerHTML = ''; return; }
+    // No MathLive, uma equação sem opções de gráfico não precisa de aviso.
+    if (cargaFigura.estado === 'pronto' && !cargaFigura.opcoes?.length
+        && String(b.dados.latex ?? '').trim()) {
+      elFigura.hidden = true;
+      elFigura.innerHTML = '';
+      return;
+    }
     elFigura.hidden = false;
     elFigura.innerHTML = htmlDoControle({
       figura: b.dados.figura,

@@ -1,3 +1,7 @@
+---
+name: artbook-editor
+description: Editar o conteúdo de projetos deste editor Artbook, preservando o formato NDJSON e conferindo o resultado no navegador.
+---
 # Skill: editar projetos do Artbook pelo `projeto.ndjson`
 
 ## Objetivo
@@ -157,10 +161,34 @@ Resultado: lista com marcadores. Use `"marcada":"nao"` para lista numerada. Sepa
 ### Nota lateral — `nota-lateral`
 
 ```json
-{"id":"nota-01","tipo":"nota-lateral","dados":{"titulo":"Atenção","corpo":"Uma observação curta relacionada ao trecho."}}
+{"id":"nota-01","tipo":"nota-lateral","dados":{"titulo":"Atenção","corpo":"Uma observação curta relacionada ao trecho.","blocoLateral":"par-01"}}
 ```
 
 Resultado: caixa de nota na coluna estreita. `titulo` pode ficar vazio. Para colocá-la no fluxo da coluna principal, acrescente `"coluna":"texto"` ao bloco.
+
+No Artbook, `dados.blocoLateral` é o ID existente do bloco do texto principal
+ao lado do qual a nota aparece. A nota acompanha a repaginação desse bloco;
+inserir depois dele no arquivo, sozinho, não alinha as colunas. Em NDJSON:
+
+```ndjson
+{"i":"par-01","T":"p","d":{"texto":"Resultado que será explicado pela nota."}}
+{"i":"nota-01","T":"n","d":{"titulo":"Atenção","corpo":"Como interpretar o resultado.","blocoLateral":"par-01"}}
+```
+
+Na pasta do projeto, quando houver a CLI gerada, salve os dados da nota em
+`nota-lateral.json` e execute:
+
+```bash
+python3 artbook.py inserir --tipo nota-lateral --depois par-01 --dados-arquivo nota-lateral.json --simular
+python3 artbook.py inserir --tipo nota-lateral --depois par-01 --dados-arquivo nota-lateral.json
+python3 artbook.py conferir
+```
+
+Para reposicionar, use `alterar --id nota-01 --set blocoLateral=ID_BLOCO`;
+use `--set blocoLateral=` para voltar à posição automática. Notas próximas
+se empilham e podem continuar na próxima folha quando não houver espaço.
+Nos templates de uma coluna, a nota fica no fluxo principal. No editor,
+também é possível usar o **+** na margem ou **Ao lado do bloco** no inspetor.
 
 ### Citação destacada — `citacao`
 

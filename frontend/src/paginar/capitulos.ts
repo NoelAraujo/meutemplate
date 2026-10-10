@@ -506,5 +506,24 @@ export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas
       });
     }
   }
+  // Uma nota reposicionada pelo inspetor pode apontar para outro capítulo.
+  const capituloDoBloco = new Map<string, any>();
+  for (const cap of capitulos) {
+    if (cap.cabecalho?.id) capituloDoBloco.set(cap.cabecalho.id, cap);
+    for (const f of cap.texto) {
+      const id = f.id || f.base?.id;
+      if (id) capituloDoBloco.set(id, cap);
+    }
+  }
+  const transferencias: Array<{ destino: any; fatia: any }> = [];
+  for (const cap of capitulos) {
+    cap.nota = cap.nota.filter((f: any) => {
+      const destino = capituloDoBloco.get(f.blocoLateral);
+      if (!destino || destino === cap) return true;
+      transferencias.push({ destino, fatia: f });
+      return false;
+    });
+  }
+  for (const { destino, fatia } of transferencias) destino.nota.push(fatia);
   return capitulos;
 }

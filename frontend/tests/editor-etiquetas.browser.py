@@ -91,7 +91,8 @@ def main():
                 page.emulate_media(media='screen')
                 campo.press('Enter')
                 assert painel.is_hidden()
-                page.evaluate("document.getElementById('etiqueta-ao-passar').click()")
+                page.click('#abrir-menu-exibicao')
+                page.click('#etiqueta-ao-passar .barra-menu-rotulo')
                 figura.locator('img').hover()
                 painel.wait_for(state='visible')
                 perto_da_figura()
@@ -99,8 +100,20 @@ def main():
                 page.wait_for_timeout(250)
                 perto_da_figura()
                 campo.press('Enter')
+                # Remontagem dos botões, como pode acontecer no shell Svelte.
                 page.evaluate("""() => {
-                    document.getElementById('etiqueta-ao-clicar').click();
+                    for (const id of ['etiqueta-ao-clicar','etiqueta-ao-passar']) {
+                        const botao=document.getElementById(id);
+                        botao.replaceWith(botao.cloneNode(true));
+                    }
+                }""")
+                page.click('#abrir-menu-exibicao')
+                page.click('#etiqueta-ao-clicar .barra-menu-rotulo')
+                figura.locator('img').hover()
+                page.wait_for_timeout(250)
+                assert painel.is_hidden(), 'Selecionar clique pelo menu precisa desativar hover'
+                assert page.locator('#etiqueta-ao-clicar').get_attribute('aria-pressed') == 'true'
+                page.evaluate("""() => {
                     const estilo=document.getElementById('estilo-documento');
                     estilo.value='tcc-unip';
                     estilo.dispatchEvent(new Event('change',{bubbles:true}));
@@ -110,8 +123,48 @@ def main():
                 painel.wait_for(state='visible')
                 perto_da_figura()
                 page.screenshot(path='/tmp/meutemplate-editor-etiquetas.png')
+                campo.press('Enter')
+                page.evaluate("""async () => {
+                    const st = await import('/src/state.ts');
+                    const imagem = st.blocoPorId('fig-posicao').dados.imagem;
+                    st.doc.blocks = [
+                        {id:'tab-label',tipo:'tabela',coluna:'texto',dados:{etiqueta:'',legenda:'Dados',credito:'',tabela:{linhas:[['A','B'],['1','2']]}}},
+                        {id:'eq-label',tipo:'equacao',coluna:'texto',dados:{etiqueta:'',latex:'x=3',numerada:'sim'}},
+                        {id:'partes-label',tipo:'prancha',coluna:'texto',dados:{modelo:'livre',titulo:'Partes',linhas:[
+                            {id:'a',figura:{tipo:'imagem',imagem,etiqueta:'',legendaFigura:'A',credito:''}},
+                            {id:'b',figura:{tipo:'imagem',imagem,etiqueta:'',legendaFigura:'B',credito:''}}
+                        ]}}
+                    ];
+                    document.getElementById('literal').click();
+                }""")
+                for bloco, seletor, chave, etiqueta in [
+                    ('tab-label', '.tabela-grade', 'etiqueta', 'tab:dados'),
+                    ('eq-label', '[data-label-editable]', 'etiqueta', 'eq:exemplo'),
+                    ('partes-label', '.subfigura[data-celula-linha="b"] img', 'linhas.b.figura.etiqueta', 'fig:parte-b'),
+                ]:
+                    if bloco == 'eq-label':
+                        page.locator(f'#paginas [data-id="{bloco}"][data-label-editable]').first.click()
+                        page.locator('#mat-campo').wait_for(state='visible')
+                        page.wait_for_timeout(350)
+                    else:
+                        page.locator(f'#paginas [data-id="{bloco}"] {seletor}').first.click()
+                    painel.wait_for(state='visible')
+                    campo.click()
+                    campo.fill(etiqueta)
+                    page.wait_for_function("""async ({id,chave,valor}) => {
+                        const st = await import('/src/state.ts');
+                        return st.lerDados(st.blocoPorId(id),chave) === valor;
+                    }""", arg={'id': bloco, 'chave': chave, 'valor': etiqueta})
+                    page.wait_for_timeout(250)
+                    assert campo.input_value() == etiqueta
+                    assert campo.evaluate('el => el === document.activeElement'), (bloco, page.evaluate('document.activeElement.outerHTML'))
+                    campo.press('Enter')
+                assert page.evaluate("""async () => {
+                    const st=await import('/src/state.ts');
+                    return st.lerDados(st.blocoPorId('partes-label'),'linhas.a.figura.etiqueta') === '';
+                }"""), 'Editar a parte b não pode alterar a parte a'
                 browser.close()
-                print('OK: clique com redesenho, edição, zoom, rolagem, hover, impressão e UNIP')
+                print('OK: redesenho, edição, zoom, rolagem, hover, impressão, UNIP, tabela, equação e subfiguras')
         finally:
             servidor.terminate()
             servidor.wait(timeout=10)

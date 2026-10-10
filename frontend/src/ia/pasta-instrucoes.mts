@@ -6,6 +6,7 @@ import type { ArquivoLocal, PastaLocal } from '../ui/armazem.mts';
 import { gerarSchema } from './schema.mts';
 import { gerarCliPython, REGEX_CONDICAO_INICIAL } from './cli-python.mts';
 import { montarRegrasDoTemplate, SINTAXE_INLINE } from './instrucoes.mts';
+import { EXEMPLO_NOTA_LATERAL } from './exemplo-nota-lateral.mts';
 
 /**
  * Versão dos arquivos gerados na pasta (AGENTS.md, skills, schema). É própria,
@@ -13,7 +14,7 @@ import { montarRegrasDoTemplate, SINTAXE_INLINE } from './instrucoes.mts';
  * arquivo, não resposta no chat). Subir este número regrava os arquivos que
  * ainda têm o marcador de uma versão anterior.
  */
-export const VERSAO_ARQUIVOS_INSTRUCOES = 20;
+export const VERSAO_ARQUIVOS_INSTRUCOES = 21;
 const MARCADOR = `gerado pelo editor Artbook: instrucoes v${VERSAO_ARQUIVOS_INSTRUCOES}`;
 
 export interface ResultadoInstrucoesPasta {
@@ -76,6 +77,25 @@ function guiaDoArquivo(perfil: string): string {
   const pretextual = tiposDoPerfil(perfil).find((t) => t.tipo.startsWith('pretextuais-'));
   const AVISO_PRETEXTUAL = pretextual
     ? `\nA linha do bloco ${pretextual.tipo} (capa, resumo, apêndices) nunca pode sumir.` : '';
+  const exemploNota = perfil === 'artbook' ? `
+NOTA LATERAL AO LADO DE UM BLOCO
+Use listar para encontrar o ID do bloco do texto principal. A ordem no arquivo
+(--depois/--antes) não define o alinhamento entre as colunas: o vínculo fica em
+dados.blocoLateral. Por exemplo, se o bloco escolhido tem ID bpar0001, grave em
+nota-lateral.json (troque esse ID pelo real):
+${JSON.stringify(EXEMPLO_NOTA_LATERAL)}
+\`python3 artbook.py inserir --tipo nota-lateral --depois bpar0001 --dados-arquivo nota-lateral.json --simular\`
+\`python3 artbook.py inserir --tipo nota-lateral --depois bpar0001 --dados-arquivo nota-lateral.json\`
+\`python3 artbook.py conferir\`
+Para reposicionar uma nota existente:
+\`python3 artbook.py alterar --id ID_NOTA --set blocoLateral=ID_BLOCO --simular\`
+Depois, execute o mesmo comando sem --simular. Para voltar à posição automática,
+use \`alterar --id ID_NOTA --set blocoLateral=\`. O vínculo acompanha a paginação;
+notas próximas são empilhadas sem sobreposição e, sem espaço, continuam na
+próxima folha. Se o alvo for excluído, a nota continua no fluxo automático.
+Recarregue o projeto no editor para conferir o alinhamento. Em templates de
+uma coluna, a nota participa do texto principal e esse vínculo não alinha margens.
+` : '';
   return `COMO EDITAR UM PROJETO
 Edite o projeto com a CLI local \`python3 artbook.py\`, que valida cada mudança
 antes de gravar. Requer Python 3.9 ou superior, sem pacotes externos. Rode os
@@ -113,6 +133,7 @@ O ARQUIVO projeto.ndjson
 
 TIPOS DE BLOCO DESTE TEMPLATE (copie a linha-modelo e troque os valores)
 ${listaDeTipos(perfil)}
+${exemploNota}
 
 RECEITAS
 - Mudar um texto: use \`alterar\` com o ID e o campo; a CLI mantém "i" e "T".

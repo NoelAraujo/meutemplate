@@ -29,6 +29,7 @@ import { criarEditor } from './editar.ts';
 import { criarEditorMatematico, FONTES_MATEMATICAS } from './matematica.ts';
 import { criarBarraDeFormato } from './formatar.ts';
 import { criarPaleta } from './ui/palette.ts';
+import { dadosDaNotaLateral } from './ui/nota-lateral.ts';
 import { criarInspetor } from './ui/inspetor.ts';
 import { criarInserterInline, dividirParagrafoNaBorda, destinoDaPaleta } from './ui/inserter-inline.ts';
 import type { DestinoPosTextual, DivisaDeParagrafo } from './ui/inserter-inline.ts';
@@ -74,9 +75,30 @@ function diagnosticarPerfil(evento: { modulo?: string; etapa?: string; perfil?: 
   console[metodo]?.('[perfil-documento]', evento);
 }
 
+function fixarTamanhoDePaginaDoPerfil() {
+  const raiz = document.documentElement;
+  const estilos = getComputedStyle(raiz);
+  const largura = estilos.getPropertyValue('--papel-w').trim();
+  const altura = estilos.getPropertyValue('--papel-h').trim();
+  if (!largura || !altura) return;
+
+  // O shell Svelte pré-carrega academico.css até para o Artbook. Como `@page`
+  // não pode ser condicionado por seletores HTML, a regra A4 sem escopo dessa
+  // folha acabava vencendo a medida 176x240mm do Artbook. Escreva a medida do
+  // perfil ativo por último, lendo os mesmos tokens usados para desenhar a folha.
+  let regra = document.getElementById('perfil-pagina-impressao') as HTMLStyleElement | null;
+  if (!regra) {
+    regra = document.createElement('style');
+    regra.id = 'perfil-pagina-impressao';
+    document.head.appendChild(regra);
+  }
+  regra.textContent = `@page { size: ${largura} ${altura}; margin: 0; }`;
+}
+
 function fixarPerfilNaTela(perfil: PerfilDocumento) {
   document.documentElement.dataset.perfilDocumento = perfil.id;
   document.documentElement.dataset.composicao = perfil.composicao;
+  fixarTamanhoDePaginaDoPerfil();
   if (elEstilo) elEstilo.value = perfil.id;
   atualizarRotuloTemplate(perfil.nome);
   paleta?.desenhar();
@@ -442,10 +464,11 @@ const paleta = criarPaleta({
     try {
       const destino = destinoDaPaleta({ paginas: elPaginas, area: elArea,
         blocos: st.doc.blocks, selecao: st.selecao });
+      defaults = dadosDaNotaLateral(tipo, defaults, destino.ancora, st.doc.blocks);
       diagnosticarInsercao('destino-na-vista', { tipo, ...destino, scrollAntes: elArea.scrollTop });
       if (colaboracao.inserirBlocoNoPosTextual(tipo, destino.indice, destino.posTextual, defaults)) return;
       const corte = dividirParagrafoNaBorda({ paginas: elPaginas, blocos: st.doc.blocks,
-        divisao: destino.divisao, notas: estado.tela.notas, literal: st.doc.literal });
+        divisao: tipo === TIPO_BLOCO.NOTA_LATERAL ? null : destino.divisao, notas: estado.tela.notas, literal: st.doc.literal });
       st.checkpoint();
       let id;
       const inserir = () => {
@@ -763,7 +786,7 @@ estado.inserterInline = criarInserterInline({
   paginas: elPaginas,
   area: elArea,
   blocos: () => st.doc.blocks,
-  aoAdicionar(tipo: string | undefined, indice: number, divisao: DivisaDeParagrafo | null | undefined, posTextual: DestinoPosTextual | null | undefined) {
+  aoAdicionar(tipo: string | undefined, indice: number, divisao: DivisaDeParagrafo | null | undefined, posTextual: DestinoPosTextual | null | undefined, ancora: string | undefined) {
     if (!tipo) return;
     if (noModoColaborativo() && !estado.salaColaborativa?.editavel) return;
     if (colaboracao.inserirBlocoNoPosTextual(tipo, indice, posTextual, (blocks as Record<string, { defaults: Record<string, any> }>)[tipo]?.defaults || {})) return;
@@ -782,7 +805,8 @@ estado.inserterInline = criarInserterInline({
           dados: { ...structuredClone(corte.bloco.dados), texto: corte.depois },
           coluna: corte.bloco.coluna, semHistorico: true });
       }
-      id = st.insertBlockAt({ indice, tipo, dados: structuredClone((blocks as Record<string, { defaults: Record<string, any> }>)[tipo!].defaults), semHistorico: true });
+      const dados = dadosDaNotaLateral(tipo, structuredClone((blocks as Record<string, { defaults: Record<string, any> }>)[tipo!].defaults), ancora, st.doc.blocks);
+      id = st.insertBlockAt({ indice, tipo, dados, semHistorico: true });
       if (noModoColaborativo()) colaboracao.publicarEstruturaColaborativa();
     };
     if (noModoColaborativo()) estado.salaColaborativa!.sessao!.doc.transact(inserir, ORIGEM_LOCAL);

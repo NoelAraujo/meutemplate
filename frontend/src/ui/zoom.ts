@@ -4,6 +4,7 @@ import {
   ZOOM_MAX,
   ZOOM_MIN,
   normalizarZoomSalvo,
+  proximoZoom,
   zoomDeLargura,
   zoomDePagina,
   zoomSalvo,
@@ -142,14 +143,14 @@ export function criarControleDeZoom({
     aplicarZoom();
   }
 
-  function zoomLivre(incremento: number): void {
+  function zoomLivre(direcao: 1 | -1): void {
     modoDeEncaixe = null;
-    zoom += incremento;
+    zoom = proximoZoom(zoom, direcao);
     aplicarZoom();
   }
 
-  document.querySelector<HTMLButtonElement>('#zoom-mais')?.addEventListener('click', () => zoomLivre(0.1));
-  document.querySelector<HTMLButtonElement>('#zoom-menos')?.addEventListener('click', () => zoomLivre(-0.1));
+  document.querySelector<HTMLButtonElement>('#zoom-mais')?.addEventListener('click', () => zoomLivre(1));
+  document.querySelector<HTMLButtonElement>('#zoom-menos')?.addEventListener('click', () => zoomLivre(-1));
   document.querySelector<HTMLButtonElement>('#zoom-largura')?.addEventListener('click', () => encaixar('largura'));
   document.querySelector<HTMLButtonElement>('#zoom-pagina')?.addEventListener('click', () => encaixar('pagina'));
 

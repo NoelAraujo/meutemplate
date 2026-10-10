@@ -31,6 +31,7 @@ export const notaLateral: DefinicaoBloco = {
     }).join('');
     return [{
       tipo: TIPO_BLOCO.NOTA_LATERAL, id: b.id, nome: 'Nota lateral',
+      blocoLateral: b.dados?.blocoLateral,
       atributos: attr(b, notaLateral), campoNota: 'corpo',
       html: `<aside class="nota-lateral"${attr(b, notaLateral)}>`
         + (titulo ? `<div class="titulo"${editavel(b, 'titulo')}>${esc(titulo)}</div>` : '')

@@ -1040,7 +1040,11 @@ span[contenteditable]:empty { display: inline-block; min-width: 1px; min-height:
    fios. Mesmo assim, o diálogo de impressão tem a sua própria opção de fundo
    (ver o aviso no botão PDF e no README). */
 .papel, .papel * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-@page { size: var(--papel-w) var(--papel-h); margin: 0; }
+/* `@page size` não aceita custom properties em navegadores atuais. Se deixar
+   `var(--papel-w)` aqui, o Chrome ignora o tamanho e cai no papel padrão
+   (geralmente A4), deixando a folha 176x240mm no canto da página PDF. Perfis
+   acadêmicos carregam depois e declaram seu próprio tamanho A4. */
+@page { size: 176mm 240mm; margin: 0; }
 @media print {
   .paginas .papel { margin: 0; box-shadow: none; break-after: page; page-break-after: always; }
   .paginas .papel:last-child { break-after: auto; page-break-after: auto; }

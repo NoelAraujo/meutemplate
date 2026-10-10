@@ -73,13 +73,14 @@ function cortarParaCaber({ fatia, pag, gap, espaco, largura, linha, fatias, indi
  * Distribui UMA coluna em páginas de coluna (`{ itens, rodape, notas, usado }`),
  * intercalando a folha inteira da prancha quando ela aparece.
  */
-function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos }: {
+function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos, ancoras }: {
   fatias: Fatia[];
   largura: number;
   capPrimeira: number;
   M: MedidasPagina;
   espacos: any;
   avisos: string[];
+  ancoras?: Map<string, { pagina: number; y: number }>;
 }): any[] {
   medirFatias(fatias, largura, M.linha);
   const saidas: any[] = [];
@@ -93,9 +94,15 @@ function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos }: 
     const capacidade = primeiraPagina ? capPrimeira : M.manchaH;
     const pag: any = { itens: [], rodape: [], notas: [], usado: 0 };
     let avancou = false;
+    let esperaAncora = false;
 
     while (i < fatias.length) {
       const f = fatias[i];
+      const ancora = ancoras?.get(f.blocoLateral);
+      if (ancora && ancora.pagina > saidas.length) {
+        esperaAncora = true;
+        break;
+      }
 
       // As folhas pré-textuais são páginas inteiras do modelo institucional:
       // fecham o fluxo anterior e entram sem ocupar a mancha de texto.
@@ -125,7 +132,9 @@ function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos }: 
       const gapPt = anterior
         ? vao(espacos, anterior.tipo ?? '', f.tipo ?? '')
         : (primeiraPagina ? (espacos[f.tipo ?? '']?.antes ?? 0) : 0);
-      const gap = pxDe(`${gapPt}pt`);
+      const gapNatural = pxDe(`${gapPt}pt`);
+      const gap = ancora && ancora.pagina === saidas.length
+        ? Math.max(anterior ? gapNatural : 0, ancora.y - pag.usado) : gapNatural;
 
       const novas = (f.notas || []).filter((nt: any) => !pag.notas.some((j: any) => j.n === nt.n));
       const hRodape = alturaRodape(pag.notas.concat(novas), largura);
@@ -135,7 +144,7 @@ function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos }: 
       // couberem n linhas do que vem depois (é o que impede um título de
       // seção de ficar sozinho no pé da página). Se não houver nada depois,
       // a exigência cai — em TeX o efeito seria só uma página a mais.
-      const precisa = espacos[f.tipo ?? '']?.precisaDepois || 0;
+      const precisa = ancora ? 0 : espacos[f.tipo ?? '']?.precisaDepois || 0;
       const exigido = (precisa && i < fatias.length - 1) ? precisa * M.linha : 0;
 
       if (f.altura! + gap + exigido <= disponivel) {
@@ -160,6 +169,11 @@ function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos }: 
       }
 
       if (!avancou && pag.itens.length === 0) {
+        // Cabe na próxima folha, mas não abaixo do bloco escolhido nesta.
+        if (gap > gapNatural && f.altura! <= M.manchaH) {
+          esperaAncora = true;
+          break;
+        }
         // não cabe nem numa página vazia: coloca assim mesmo (o .cls deixaria
         // estourar a caixa) e avisa — com o caminho da solução quando ele
         // existe: a figura tem campo de largura no painel.
@@ -176,7 +190,7 @@ function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos }: 
       break;                // fecha a página e continua na próxima
     }
 
-    if (!pag.itens.length && !pag.pranchaDepois && !pag.paginaEspecial && i < fatias.length) break;  // segurança
+    if (!esperaAncora && !pag.itens.length && !pag.pranchaDepois && !pag.paginaEspecial && i < fatias.length) break;  // segurança
     // Página vazia entre DUAS pranchas seguidas não existe: no .cls as duas saem
     // coladas. A figura na dobra depende disso — as duas metades têm de ficar
     // vizinhas, e a coluna de notas atravessa as duas.
@@ -242,14 +256,39 @@ export function montarPaginas({ capitulos, M, registry, avisos, composicao = 'du
     // modelo do ITA (`espacos-academico.mts`). Uma consulta por capítulo.
     const espacos = espacosDe(registry, composicao);
 
+    const texto = distribuirColuna({ fatias: cap.texto, largura: composicao === 'uma-coluna' ? M.manchaW : M.colTexto, capPrimeira, M, espacos, avisos });
+    const ancoras = new Map<string, { pagina: number; y: number }>();
+    let paginaTexto = 0;
+    const idsTexto = new Set(cap.texto.map((f: Fatia) => f.id || f.base?.id));
+    const todasNotasVinculadas = cap.nota.every((f: Fatia) => idsTexto.has(f.blocoLateral));
+    if (cap.cabecalho) ancoras.set(cap.cabecalho.id, { pagina: 0, y: 0 });
+    for (const pagina of texto) {
+      if (pagina.prancha || pagina.paginaEspecial) continue;
+      // A reserva vazia antes de uma prancha inicial será descartada.
+      if (!pagina.itens.length && !cap.cabecalho && todasNotasVinculadas) continue;
+      let y = 0;
+      for (const { f, gap } of pagina.itens) {
+        y += gap;
+        const id = f.id || f.base?.id;
+        if (id && !ancoras.has(id)) ancoras.set(id, { pagina: paginaTexto, y });
+        y += f.altura || 0;
+      }
+      paginaTexto += 1;
+    }
+    // Notas vinculadas seguem a ordem visual dos blocos escolhidos.
+    cap.nota.sort((a: Fatia, b: Fatia) => {
+      const pa = ancoras.get(a.blocoLateral) || { pagina: 0, y: 0 };
+      const pb = ancoras.get(b.blocoLateral) || { pagina: 0, y: 0 };
+      return pa.pagina - pb.pagina || pa.y - pb.y;
+    });
     const colunas = composicao === 'uma-coluna'
       ? {
         nota: [{ itens: [], rodape: [], notas: [], usado: 0 }],
-        texto: distribuirColuna({ fatias: cap.texto, largura: M.manchaW, capPrimeira, M, espacos, avisos }),
+        texto,
       }
       : {
-        nota: distribuirColuna({ fatias: cap.nota, largura: M.colNota, capPrimeira, M, espacos, avisos }),
-        texto: distribuirColuna({ fatias: cap.texto, largura: M.colTexto, capPrimeira, M, espacos, avisos }),
+        nota: distribuirColuna({ fatias: cap.nota, largura: M.colNota, capPrimeira, M, espacos, avisos, ancoras }),
+        texto,
       };
     // A prancha ocupa a folha inteira: a coluna de notas NÃO gasta uma página
     // nela — o conteúdo dela atravessa a prancha e continua depois.
@@ -287,6 +326,7 @@ export function montarPaginas({ capitulos, M, registry, avisos, composicao = 'du
       }
       const nota = colunas.nota[iNota] || { itens: [], rodape: [] };
       const cabecalho = primeira ? htmlCabecalho : null;
+      if (!tp.itens.length && !cabecalho && todasNotasVinculadas) continue;
       // Página sem nada NÃO é página: ela nasce quando o capítulo abre com uma
       // prancha (o `distribuir` reserva a folha do cabeçalho antes dela) e o
       // cabeçalho não existe. O número do fólio também não pode andar por causa

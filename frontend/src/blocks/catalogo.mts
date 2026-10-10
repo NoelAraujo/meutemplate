@@ -125,7 +125,7 @@ const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = 
     defaults: { imagem: '', figuraLargura: '', legenda: 'O que a cena mostra.', credito, anoFonte: ano, etiqueta: '' },
   },
   'nota-lateral': {
-    campos: [campo('titulo', 'texto', 'Título opcional da nota.', { inline: true }), campo('corpo', 'area', 'Conteúdo da nota.', { inline: true })],
+    campos: [campo('titulo', 'texto', 'Título opcional da nota.', { inline: true }), campo('corpo', 'area', 'Conteúdo da nota.', { inline: true }), campo('blocoLateral', 'texto', 'ID do bloco de texto ao lado do qual a nota aparece. Vazio ou omitido usa a posição automática; só alinha em duas colunas.', { obrigatorio: false })],
     defaults: { titulo: 'Observação', corpo: 'Conteúdo da nota lateral.' },
   },
   citacao: {

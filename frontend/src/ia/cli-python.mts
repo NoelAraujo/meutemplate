@@ -31,7 +31,13 @@ export const REGEX_CONDICAO_INICIAL = String.raw`\s*[,;](?:\\[ ,;!]|\s)*(?:\\dot
 /** CLI standalone: Python 3 + biblioteca padrão; o schema continua sendo o do editor. */
 export const FONTE_CLI_PYTHON = String.raw`#!/usr/bin/env python3
 # gerado pelo editor Artbook: instrucoes v__VERSAO__
-"""Edite um projeto Artbook NDJSON preservando IDs, linhas intocadas e backups."""
+"""Edite um projeto Artbook NDJSON preservando IDs, linhas intocadas e backups.
+
+Exemplo de nota lateral vinculada a um bloco existente (perfil Artbook):
+  python3 artbook.py inserir --tipo nota-lateral --depois bpar0001 --set titulo=Observação --set corpo=Detalhe --set blocoLateral=bpar0001 --simular
+  python3 artbook.py alterar --id ID_NOTA --set blocoLateral=ID_BLOCO --simular
+Remova --simular para gravar; --set blocoLateral= volta à posição automática.
+"""
 import argparse
 import csv
 import hashlib
@@ -321,12 +327,16 @@ def aviso_da_figura(latex, tipo):
 
 def conferir_documento(doc, schema):
     objetos = doc['objetos']
+    ids = {b['i'] for b in objetos[1:]}
     refs = {b['d'].get('chave') for b in objetos[1:] if b.get('T') == 'r' and isinstance(b.get('d'), dict)}
     etiquetas = {}
     avisos = []
     imagens = []
     for bloco in objetos[1:]:
         dados = bloco['d']
+        if bloco.get('T') == 'n' and dados.get('blocoLateral'):
+            if dados['blocoLateral'] not in ids:
+                avisos.append({'codigo': 'bloco_lateral_ausente', 'id': bloco['i'], 'alvo': dados['blocoLateral']})
         rotulos = []
         if bloco['T'] in ('f', 'e'):
             rotulos.append(dados.get('etiqueta'))
@@ -470,6 +480,18 @@ def conferir_campos_inline(bloco, valores_novos):
             falhar('escape_perdido', f'{bloco}.{campo}: há caractere de controle. Grave o conteúdo em arquivo UTF-8 e use --texto-arquivo para evitar que \b, \f ou \r corrompam o LaTeX.')
 
 
+def validar_bloco_lateral(bloco, objetos):
+    alvo_id = bloco['d'].get('blocoLateral')
+    if not alvo_id:
+        return
+    alvo = next((b for b in objetos[1:] if b.get('i') == alvo_id), None)
+    if not alvo:
+        falhar('bloco_lateral_ausente', f'O bloco lateral {alvo_id!r} não existe. Use listar para escolher o ID do texto principal.')
+    coluna = alvo.get('C', 'nota' if alvo['T'] in ('n', 'q') else 'texto')
+    if alvo_id == bloco['i'] or coluna != 'texto' or alvo['T'] in ('P', 'r') or alvo['T'].startswith('pretextuais-') or alvo['T'] == 'I':
+        falhar('bloco_lateral_invalido', 'A nota precisa apontar para outro bloco do texto principal.')
+
+
 def dados_de_entrada(args, atuais=None):
     patch = {}
     if getattr(args, 'dados_arquivo', None):
@@ -605,6 +627,8 @@ def aplicacao(args, doc, schema, project_dir):
                 validar_schema(bloco, variante, '$.bloco_novo')
             except ValueError as erro:
                 falhar('bloco_invalido', str(erro))
+            if item['tipo'] == 'nota-lateral':
+                validar_bloco_lateral(bloco, objetos)
             if item['tipo'] == 'figura':
                 imagem_permitida(dados.get('imagem'), project_dir)
             conferir_campos_inline(item['tipo'], dados)
@@ -641,6 +665,8 @@ def aplicacao(args, doc, schema, project_dir):
                 validar_schema(novo, variante, f'bloco {alvo}')
             except ValueError as erro:
                 falhar('bloco_invalido', str(erro), id=alvo)
+            if 'blocoLateral' in patch:
+                validar_bloco_lateral(novo, objetos)
             if '_posTextual' in patch:
                 destino = patch['_posTextual']
                 if not isinstance(destino, dict) or destino.get('id') not in {b.get('i') for b in objetos[1:]}:
