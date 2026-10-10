@@ -177,3 +177,65 @@ test('a CLI aceita o _posTextual da USP nos dois templates', (t) => {
   assert.equal(recusado.status, 2);
   assert.equal(JSON.parse(recusado.stdout).erro, 'grupo_pos_textual_invalido');
 });
+
+test('CLI escreve descrições FAPESP como array e confere suas citações', (t) => {
+  const dir=mkdtempSync(path.join(os.tmpdir(),'fapesp-cli-'));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const cli=path.join(dir,'artbook.py'),projeto=path.join(dir,'projeto.ndjson');
+  writeFileSync(cli,gerarCliPython(7));
+  writeFileSync(path.join(dir,'artbook.schema.json'),JSON.stringify(gerarSchema()));
+  const registros=[{f:'artbook/ndjson/1',v:4,l:false,n:false,p:{id:'fapesp-bolsas',versao:1},m:{}},
+    {i:'gantt',T:'cronograma',d:{...defaultsDoTipo('cronograma')}}];
+  writeFileSync(projeto,registros.map(r=>JSON.stringify(r)).join('\n')+'\n');
+  const dados={descricoes:['Comparar os métodos de \\cite{fonte-ainda-a-cadastrar}.','Preparar os dados e documentar os critérios.'],mostrarDetalhes:true};
+  const patch=path.join(dir,'cronograma.json');writeFileSync(patch,JSON.stringify(dados));
+  const r=spawnSync('python3',[cli,'--projeto',projeto,'alterar','--id','gantt','--dados-arquivo',patch],{encoding:'utf8'});
+  assert.equal(r.status,0,r.stdout+r.stderr);
+  const resultado=JSON.parse(r.stdout);
+  assert.ok(resultado.avisos.some(a=>a.codigo==='citacao_sem_referencia'&&a.chave==='fonte-ainda-a-cadastrar'));
+  const salvo=JSON.parse(readFileSync(projeto,'utf8').trim().split('\n')[1]);
+  assert.deepEqual(salvo.d.descricoes,dados.descricoes);
+  assert.equal(salvo.d.atividades,registros[1].d.atividades);
+});
+
+test('CLI insere EDO com condição inicial como gráfico e avisa a que não desenha', (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'artbook-cli-edo-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const projeto = path.join(dir, 'projeto.ndjson');
+  const cli = path.join(dir, 'artbook.py');
+  writeFileSync(cli, gerarCliPython(8));
+  writeFileSync(path.join(dir, 'artbook.schema.json'), JSON.stringify(gerarSchema()));
+  const cabecalho = { f: 'meutemplate/ndjson/1', v: 4, l: false, n: false, p: { id: 'artbook', versao: 1 }, m: {} };
+  writeFileSync(projeto, `${JSON.stringify(cabecalho)}\n${JSON.stringify({ i: 'b00000001', T: 'p', d: { texto: 'Modelo.' } })}\n`);
+  const dados = path.join(dir, 'dados.json');
+  const inserir = (d) => {
+    writeFileSync(dados, JSON.stringify(d));
+    const r = spawnSync('python3', [cli, '--projeto', projeto, 'inserir', '--tipo', 'equacao', '--fim',
+      '--dados-arquivo', dados, '--simular'], { encoding: 'utf8' });
+    return { status: r.status, saida: JSON.parse(r.stdout) };
+  };
+  const avisos = (r) => r.saida.avisos.map((a) => a.codigo);
+
+  // O exemplo do AGENTS.md: 1ª e 2ª ordem, com condição inicial, desenham.
+  const logistica = inserir({ latex: "y' = 0{,}8y(1-y), y(0) = 0{,}1", etiqueta: 'fig:logistica',
+    figura: { tipo: 'ode_1st', altura: 60, opcoes: { windowXMin: '0', windowXMax: '10' } } });
+  assert.equal(logistica.status, 0, JSON.stringify(logistica.saida));
+  assert.deepEqual(avisos(logistica), []);
+  const oscilador = inserir({ latex: String.raw`\frac{d^2y}{dt^2} + 4y = 0,\ y(0) = 1, y'(0) = 0`,
+    figura: { tipo: 'ode_2nd' } });
+  assert.deepEqual(avisos(oscilador), []);
+
+  // Sem condição, ou a 2ª ordem com uma só: não há UMA solução para desenhar.
+  assert.deepEqual(avisos(inserir({ latex: "y' = -2y", figura: { tipo: 'ode_1st' } })), ['edo_sem_condicao_inicial']);
+  assert.deepEqual(avisos(inserir({ latex: "y'' + 4y = 0, y(0) = 1", figura: { tipo: 'ode_2nd' } })),
+    ['edo_sem_condicao_inicial']);
+  // \quad no lugar da vírgula: o motor não acha a condição, e sobram duas igualdades.
+  assert.deepEqual(avisos(inserir({ latex: String.raw`y' = -2y \quad y(0) = 1`, figura: { tipo: 'ode_1st' } })),
+    ['equacao_figura_nao_desenha']);
+
+  // O schema dá forma ao figura: tipo inventado e chave desconhecida não entram.
+  const inventado = inserir({ latex: "y' = -2y, y(0) = 1", figura: { tipo: 'edo' } });
+  assert.notEqual(inventado.status, 0);
+  assert.equal(inventado.saida.ok, false);
+  assert.notEqual(inserir({ latex: "y' = -2y, y(0) = 1", figura: { tipo: 'ode_1st', cor: 'azul' } }).status, 0);
+});

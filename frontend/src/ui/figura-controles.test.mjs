@@ -317,7 +317,7 @@ test('campo vetorial 2D: as caixinhas e a paleta dele, e SÓ ele', () => {
   assert.match(html, /data-figura-opcao="showFieldLines" checked/);
   assert.match(html, /data-figura-opcao="showGrid" checked/);
   assert.match(html, /data-figura-opcao="powerSaveMode" checked/);
-  assert.match(html, /data-figura-opcao="useStreamlines">/, 'as linhas de corrente nascem desligadas');
+  assert.match(html, /data-figura-opcao="useStreamlines" checked/, 'o campo nasce sem animação');
   assert.match(html, /data-figura-opcao="palette"[^>]*>[\s\S]*?value="bicolor" selected/);
   // O que o nuwell NÃO oferece no campo vetorial não pode aparecer.
   assert.ok(!html.includes('data-figura-opcao="enforce1to1"'));

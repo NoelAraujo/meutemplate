@@ -266,20 +266,21 @@ def conferir(porta: int) -> list[str]:
         padrao = folha['opcoes'] or {}
         for chave, esperado in (('palette', 'bicolor'), ('particleCount', 1400),
                                 ('fieldDensity', 18), ('domain', 4),
-                                ('useStreamlines', False), ('showGrid', True),
+                                ('useStreamlines', True), ('showGrid', True),
                                 ('powerSaveMode', True), ('targetFps', 30)):
             if padrao.get(chave) != esperado:
                 problemas.append(f'padrão do nuwell para {chave}: {padrao.get(chave)!r} != {esperado!r}')
 
-        # A animação muda a camada de partículas? (soma amostrada, dois instantes)
+        # O campo nasce PARADO (linhas de corrente): a camada de cima não muda
+        # entre dois instantes (soma amostrada). A animação é opt-in, no passo 3.
         amostra = ("() => { const c = document.querySelectorAll('#paginas canvas.campo-camada')[1];"
                    " let s = 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;"
                    " for (let i = 0; i < d.length; i += 97) s = (s + d[i]) % 1e9; return s; }")
         h1 = pg.evaluate(amostra)
         pg.wait_for_timeout(700)
         h2 = pg.evaluate(amostra)
-        if h1 == h2:
-            problemas.append('as partículas não se mexeram em 700ms: a animação não está rodando')
+        if h1 != h2:
+            problemas.append('o campo nasceu animado: o padrão tem de ser sem animação')
 
         # --- 3. as opções chegam ao motor -----------------------------------
         pg.evaluate('() => { const d = document.querySelector("#inspetor details.figura-config");'
@@ -293,9 +294,15 @@ def conferir(porta: int) -> list[str]:
         pg.evaluate('() => document.querySelector(\'#inspetor [data-figura-opcao="showGrid"]\').click()')
         pg.wait_for_timeout(1000)
         mexido = (pg.evaluate(MEDIR_CAMPO)['opcoes']) or {}
-        for chave, esperado in (('useStreamlines', True), ('particleCount', 2600), ('showGrid', False)):
+        for chave, esperado in (('useStreamlines', False), ('particleCount', 2600), ('showGrid', False)):
             if mexido.get(chave) != esperado:
                 problemas.append(f'a opção {chave} não chegou ao motor: {mexido.get(chave)!r} != {esperado!r}')
+        # Desligadas as linhas de corrente, as partículas andam.
+        h1 = pg.evaluate(amostra)
+        pg.wait_for_timeout(700)
+        h2 = pg.evaluate(amostra)
+        if h1 == h2:
+            problemas.append('ligada a animação, as partículas não se mexeram em 700ms')
 
         # --- 4. a barra de Espaço continua sendo da FOLHA --------------------
         if not pg.evaluate(MEDIR_ESPACO):

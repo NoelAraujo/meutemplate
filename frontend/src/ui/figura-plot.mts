@@ -43,8 +43,6 @@ import { opcoesEfetivas, type CandidatoFigura } from '../math/figuras-opcoes.mts
 const SEL_PAGINAS = '#paginas';
 const SEL_QUADRO = '[data-plot-id]';
 
-/** Teto de gráficos vivos guardados. Acima disso o mais antigo é purgado. */
-export const LIMITE_DE_QUADROS = 12;
 
 /**
  * O tema em que o gráfico é desenhado: SEMPRE claro.
@@ -112,8 +110,13 @@ export function criarFiguraPlot({
   // prende listeners e canvas, e o motor do campo vetorial roda
   // `requestAnimationFrame` para sempre. Um nó que sai do documento sem a purga
   // (ou sem o `destroy`) vaza a cada redesenho — que acontece a cada tecla.
+  //
+  // SEM teto: todo nó do cache está na folha, e purgar um deles apaga um gráfico
+  // à vista. Com teto 12, um documento com 16 gráficos ficava com os 4 primeiros
+  // em branco. O que sai do documento já é solto pela varredura no fim de cada
+  // passagem (`rodar`), então o teto não protegia nada além disso.
   const cache = criarCacheDeQuadros<NoDeFigura>({
-    limite: LIMITE_DE_QUADROS,
+    limite: Infinity,
     aoDescartar: (no) => descartarNo(no),
   });
 

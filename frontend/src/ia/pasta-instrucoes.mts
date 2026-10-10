@@ -4,7 +4,7 @@ import { catalogoPadrao, type PerfilDocumento } from '../perfis/documento.mts';
 import { FORMATO_NDJSON, FORMATOS_NDJSON_ACEITOS, parsear } from '../projeto.mts';
 import type { ArquivoLocal, PastaLocal } from '../ui/armazem.mts';
 import { gerarSchema } from './schema.mts';
-import { gerarCliPython } from './cli-python.mts';
+import { gerarCliPython, REGEX_CONDICAO_INICIAL } from './cli-python.mts';
 import { montarRegrasDoTemplate, SINTAXE_INLINE } from './instrucoes.mts';
 
 /**
@@ -13,7 +13,7 @@ import { montarRegrasDoTemplate, SINTAXE_INLINE } from './instrucoes.mts';
  * arquivo, não resposta no chat). Subir este número regrava os arquivos que
  * ainda têm o marcador de uma versão anterior.
  */
-export const VERSAO_ARQUIVOS_INSTRUCOES = 6;
+export const VERSAO_ARQUIVOS_INSTRUCOES = 13;
 const MARCADOR = `gerado pelo editor Artbook: instrucoes v${VERSAO_ARQUIVOS_INSTRUCOES}`;
 
 export interface ResultadoInstrucoesPasta {
@@ -158,24 +158,125 @@ RECEITAS
   nem número no começo; "marcada":"sim" para marcadores, "nao" para lista
   numerada. Nunca escreva "- item" ou "1. item" dentro de um parágrafo: divida
   em parágrafo, lista e parágrafo.
-- Figura ("T":"f"): d.imagem é o caminho de uma imagem que já está em
-  imagens/ (ex.: "imagens/arquivo.png"). Não invente arquivos: sem a imagem,
-  peça que ela seja adicionada pelo editor. d.etiqueta "fig:nome" permite
-  citar com \\ref{fig:nome}.
+- FIGURAS E ARQUIVOS DE IMAGEM
+  Quando a tarefa pedir ou se beneficiar claramente de uma imagem, você pode
+  criar a pasta \`imagens/\` dentro da pasta do projeto (por exemplo, rode
+  \`mkdir -p imagens\`), criar nela uma imagem pertinente e inserir a figura no
+  documento. Prefira uma ilustração original feita por você ou por uma
+  ferramenta de geração disponível. Salve-a como PNG ou JPEG com nome único e
+  simples, por exemplo \`imagens/projeto-metodo-a7f2.png\`; nunca sobrescreva,
+  renomeie nem apague uma imagem já usada pelo projeto. O caminho é relativo à
+  pasta que contém \`projeto.ndjson\` e \`artbook.py\`: grave em
+  \`<projeto>/imagens/arquivo.png\`, não em \`frontend/imagens/\`, na pasta-raiz
+  do repositório ou na pasta atual do agente por engano. No campo \`d.imagem\`
+  escreva exatamente \`imagens/arquivo.png\`: sem barra inicial, caminho absoluto,
+  \`./\`, espaços ou subpastas extras. Use nomes únicos com letras ASCII,
+  números, ponto, hífen ou sublinhado. A imagem precisa existir no disco antes
+  de gravar o bloco com a CLI.
+  Para imagens externas, use apenas material em domínio público ou com licença
+  que permita o uso pretendido. Registre autor, fonte/URL e licença no campo
+  \`credito\` da figura. Se não conseguir confirmar os direitos, se houver dúvida
+  sobre qual imagem ou representação científica usar, ou se a escolha envolver
+  pessoa real, logotipo ou imagem institucional, pergunte ao usuário antes de
+  escolher ou incluir. Não trate uma imagem encontrada publicamente na web como
+  livre para reutilização.
+  Na figura ("T":"f"), \`d.imagem\` é o caminho relativo, por exemplo
+  \`imagens/diagrama-metodo.png\`; preencha \`d.legenda\` e \`d.credito\`. Para uma
+  imagem criada pelo agente, indique autoria própria e que foi gerada por IA
+  quando aplicável; para uma imagem externa, registre autor, fonte/URL e licença.
+  Exemplo completo, rodado na pasta do projeto (substitua \`ID\` por um bloco
+  existente ou use \`--fim\`):
+  \`mkdir -p imagens\`
+  Crie/salve primeiro o arquivo \`imagens/projeto-metodo-a7f2.png\` e confirme
+  que ele não está vazio: \`test -s imagens/projeto-metodo-a7f2.png\`.
+  Grave \`figura.json\` como objeto JSON, sem cercas Markdown:
+  \`{"imagem":"imagens/projeto-metodo-a7f2.png","figuraLargura":"","legenda":"Fluxo do método proposto.","credito":"Autoria própria (imagem gerada por IA)","etiqueta":"fig:metodo"}\`
+  Valide antes e depois grave:
+  \`python3 artbook.py inserir --tipo figura --fim --dados-arquivo figura.json --simular\`
+  \`python3 artbook.py inserir --tipo figura --fim --dados-arquivo figura.json\`
+  \`python3 artbook.py conferir\`
+  Se a simulação disser \`imagem_ausente\`, pare: confirme a pasta atual com
+  \`pwd\`, confirme o nome e rode \`test -s imagens/projeto-metodo-a7f2.png\`.
+  Não contorne a validação usando caminho absoluto. Reabra/recarregue o projeto
+  no site para ver a imagem; para projetos numa pasta local selecionada, o site
+  lê os bytes de \`<projeto>/imagens/\` com a permissão da pasta escolhida. Ao
+  exportar o pacote LaTeX pelo site, as imagens locais citadas também são
+  incluídas no ZIP.
+  d.etiqueta "fig:nome" permite citar com \\ref{fig:nome}.
 - Número decimal dentro de LaTeX (bloco de equação ou entre $…$): a vírgula
   vai entre chaves, 0{,}8 — escrito 0,8 a fórmula mostra "0, 8".
 - Equação como figura (gráfico): no bloco da equação ("T":"e") acrescente
   d.figura. O gráfico toma o lugar da equação, e ela vira a legenda da figura.
-  Para desenhar, o latex tem de ser UMA igualdade com números no lugar das
-  letras: "M(x) = 10x(5-x)" desenha; "M(x) = \\frac{q x (L-x)}{2} = 10x(5-x)"
-  (duas igualdades, letras q e L) e "y = 2x \\text{ kN}" (unidade) NÃO desenham.
-  Ponha a fórmula geral numa equação comum logo antes, e a unidade no texto.
-  O tipo depende da forma da equação: "explicit_2d" para y = f(x), "polar" para
-  r = f(θ), "parametric_2d" para x(t) e y(t), "surface_3d" para z = f(x, y).
-  "altura" é em mm (40 a 80). Exemplo:
+  Para desenhar, cada parte do latex separada por vírgula tem UMA igualdade,
+  com números no lugar das constantes: "M(x) = 10x(5-x)" desenha;
+  "M(x) = \\frac{q x (L-x)}{2} = 10x(5-x)" (duas igualdades na mesma parte,
+  constantes q e L) e "y = 2x \\text{ kN}" (unidade) NÃO desenham. Ponha a
+  fórmula geral numa equação comum logo antes, e a unidade no texto. Várias
+  partes só existem quando o gráfico pede: uma por coordenada nas curvas
+  paramétricas, e a equação mais as condições iniciais na EDO.
+  O tipo (d.figura.tipo) depende da forma da equação. Cada exemplo abaixo
+  desenha como está:
+  explicit_2d            y = \\sin(x) + 0{,}5x   (curva implícita também: x^2 + y^2 = 4)
+  polar                  r = 1 + \\cos\\theta
+  parametric_2d          x(t) = \\cos t, y(t) = \\sin(2t)
+  linear_constraint      3x + 2y \\le 12   (a região da inequação; \\ge também)
+  definite_integral      \\int_0^2 x^2\\,dx   (a área sob a curva, sombreada)
+  indefinite_integral    \\int \\cos(x)\\,dx   (a curva, com as partes positiva e negativa)
+  ode_1st, ode_2nd       EDO com condição inicial (item seguinte)
+  surface_3d             z = x^2 - y^2   (superfície 3D)
+  contour_map            z = x^2 - y^2   (a mesma equação, como curvas de nível)
+  surface_3d_pm          x^2 + y^2 + z^2 = 1   (as duas metades, ±: esfera, elipsoide)
+  parametric_3d          x(t) = \\cos t, y(t) = \\sin t, z(t) = 0{,}2t   (curva no espaço)
+  parametric_surface_3d  \\vec{r}(u,v) = (u, v, u^2 - v^2)
+  vector_field_2d        \\vec{F}(x,y) = (-y, x)   (linhas de corrente, parado; animação opcional)
+  vector_field_3d        \\vec{F}(x,y,z) = (y, -x, 0{,}5z)
+  pde_heat               u_t = 0{,}1 u_{xx}   (equação do calor, u(x, t) como superfície)
+  Nas integrais, a função vai com parênteses: \\sin(x)\\,dx desenha, \\sin x\\,dx não.
+  "altura" é em mm (40 a 80; padrão 60). Exemplo:
   "figura":{"tipo":"explicit_2d","altura":60,"opcoes":{"windowXMin":"0","windowXMax":"6","windowYMin":"0","windowYMax":"5","showGrid":true}}
-  "opcoes" é opcional. Troque d.etiqueta para "fig:nome" para citar com
-  \\ref{fig:nome}. Para voltar a ser equação, apague d.figura.${camposDosPretextuais(perfil)}
+  "opcoes" é opcional (o editor enquadra sozinho); números vão como texto ("6"):
+  - 2D, integrais e EDOs: windowXMin, windowXMax, windowYMin, windowYMax
+    enquadram o que já foi calculado;
+  - superfícies, contorno, calor e campos vetoriais: domainXMin, domainXMax,
+    domainYMin, domainYMax (e domainZMin, domainZMax no campo 3D) definem a
+    região calculada;
+  - showGrid, showAxisLabels, showLegend, showColorbar: true/false; palette nos
+    coloridos: "viridis", "plasma", "inferno", "cividis", "jet", "spectral"…
+    \`python3 artbook.py tipos --tipo equacao\` mostra tudo.
+  - ANIMAÇÃO: só o vector_field_2d anima, e ele já vem PARADO (linhas de
+    corrente, useStreamlines true), que é o certo para uma folha que se lê e se
+    imprime. Não ponha useStreamlines no arquivo. Só se o pedido for
+    explicitamente de animação, use "opcoes":{"useStreamlines":false}, e aí
+    particleCount (100 a 4000), particleSpeed (0.1 a 3) e trailLength (0.5 a
+    0.99) ajustam as partículas. Os outros tipos não animam (os 3D só giram
+    quando o leitor arrasta).
+  Troque d.etiqueta para "fig:nome" para citar com \\ref{fig:nome}. Para voltar
+  a ser equação, apague d.figura.
+- EDO com condição inicial e o gráfico da solução: UM bloco de equação, com a
+  EDO e, depois de vírgula, a condição inicial, no mesmo latex. Com
+  d.figura.tipo "ode_1st" (1ª ordem) ou "ode_2nd" (2ª ordem), o editor resolve
+  a EDO e desenha a solução que passa pela condição, com o ponto inicial
+  marcado; a equação vira a legenda. Regras:
+  - derivada como y' e y'' ou \\frac{dy}{dt}; a variável pode ser outra
+    (x'' + 4x = 0, \\frac{dN}{dt} = 0{,}3N). Na 1ª ordem, y' desenha y(x); para
+    o eixo ser o tempo, escreva \\frac{dy}{dt} (no JSON, "\\\\frac{dy}{dt}");
+  - 1ª ordem leva uma condição, y(0) = 1; 2ª ordem leva DUAS, y(0) = 1, y'(0) = 0;
+    o instante pode não ser zero, y(2) = 3;
+  - separe com vírgula: nunca \\quad, \\text nem uma equação para cada condição;
+  - coeficientes são números (0{,}8y, não ky): ponha a EDO geral com letras
+    numa equação comum logo antes, se quiser mostrá-la;
+  - opcoes: windowXMin/windowXMax é o intervalo de tempo e windowYMin/windowYMax
+    o de y (texto com número; opcional, o editor enquadra sozinho).
+  Com a CLI, grave os dados em dados.json e rode
+  \`python3 artbook.py inserir --tipo equacao --depois ID --dados-arquivo dados.json\`.
+  1ª ordem (crescimento logístico):
+  {"latex":"y' = 0{,}8y(1-y), y(0) = 0{,}1","numerada":"sim","etiqueta":"fig:logistica","figura":{"tipo":"ode_1st","altura":60,"opcoes":{"windowXMin":"0","windowXMax":"10","windowYMin":"0","windowYMax":"1.2"}}}
+  2ª ordem (oscilador amortecido):
+  {"latex":"y'' + 0{,}3y' + 4y = 0, y(0) = 1, y'(0) = 0","numerada":"sim","etiqueta":"fig:oscilador","figura":{"tipo":"ode_2nd","altura":60}}
+  A CLI avisa edo_sem_condicao_inicial (falta a condição; na 2ª ordem, falta
+  y'(0)) e equacao_figura_nao_desenha (sobrou mais de uma igualdade, \\quad ou
+  \\text): corrija o latex até \`conferir\` não mostrar mais nada. Cite a figura
+  no texto com \\ref{fig:logistica}.${camposDosPretextuais(perfil)}
 
 ${SINTAXE_INLINE}
 COMO GRAVAR SEM PERDER NADA (o jeito recomendado)
@@ -237,7 +338,12 @@ for o in objs[1:]:
     m = re.match(r'\\s*@\\w+\\s*\\{\\s*([^,\\s]+)', str(o.get('d', {}).get('bibtex', '')))
     if o.get('T') == 'r' and m and m.group(1) != o['d'].get('chave'): print('CHAVE DO BIBTEX DIFERENTE DE d.chave em', o['i'], m.group(1), o['d'].get('chave'))
     latex = str(o.get('d', {}).get('latex', ''))
-    if o.get('T') == 'e' and o['d'].get('figura') and (latex.count('=') > 1 or '\\\\text' in latex): print('EQUAÇÃO-FIGURA QUE NÃO DESENHA em', o['i'])
+    figura = o['d'].get('figura') if o.get('T') == 'e' else None
+    tipo = str(figura.get('tipo', '')) if isinstance(figura, dict) else ''
+    partes = re.split(r',(?![^{(]*[})])', latex)
+    ci = len(re.findall(r"${REGEX_CONDICAO_INICIAL}", latex))
+    if figura and (any(p.count('=') > 1 for p in partes) or '\\\\text' in latex or '\\\\quad' in latex or ('integral' in tipo and re.search(r'\\\\(?:sin|cos|tan|ln|log|exp)(?![a-zA-Z(^\\\\])', latex))): print('EQUAÇÃO-FIGURA QUE NÃO DESENHA em', o['i'])
+    elif (tipo == 'ode_1st' and ci < 1) or (tipo == 'ode_2nd' and ci < 2): print('EDO SEM CONDIÇÃO INICIAL em', o['i'])
 PY
 Depois de editar, o total tem que ser o de antes + os blocos que você
 acrescentou − os que o pedido mandou apagar, sem ids repetidos. Se não bater,
@@ -246,8 +352,11 @@ Se aparecer CITAÇÃO SEM REFERÊNCIA, crie o bloco "T":"r" da obra; se aparecer
 NORMA MENCIONADA SEM CITAÇÃO num bloco que você escreveu ou mudou, ponha o
 \\citeonline{chave} (ou \\cite{chave}) da norma nele. Se aparecer CHAVE DO BIBTEX
 DIFERENTE, troque a chave do BibTeX pela de d.chave (é a que o texto cita). Se
-aparecer EQUAÇÃO-FIGURA QUE NÃO DESENHA, deixe no latex dela uma só igualdade,
-com números e sem unidade. Rode de novo até sumirem.
+aparecer EQUAÇÃO-FIGURA QUE NÃO DESENHA, deixe uma só igualdade em cada parte
+separada por vírgula, com números e sem unidade nem \\quad, e, nas integrais, a
+função entre parênteses (\\sin(x)\\,dx). Se aparecer EDO SEM CONDIÇÃO
+INICIAL, ponha a condição depois de vírgula: ", y(0) = 1" (2ª ordem:
+", y(0) = 1, y'(0) = 0"). Rode de novo até sumirem.
 Em JSON escrito à mão, aspas dentro de texto viram \\" e cada barra invertida do
 LaTeX vira duas (ex.: "\\\\cite{chave}", "\\\\frac{a}{b}"): "\\frac" com uma barra
 só vira um caractere de controle e estraga a fórmula.
@@ -284,7 +393,7 @@ O schema de cada linha está em \`artbook.schema.json\`. A skill deste projeto f
 `;
   const skill = `---
 name: editar-projeto-artbook
-description: Editar o conteúdo deste projeto Artbook (texto, capítulos, tabelas, figuras, referências, páginas pré-textuais, apêndices) gravando direto em projeto.ndjson.
+description: Editar o conteúdo deste projeto Artbook (texto, capítulos, tabelas, figuras, equações, gráficos de funções e de EDO com condição inicial, referências, páginas pré-textuais, apêndices) gravando direto em projeto.ndjson.
 ---
 <!-- ${MARCADOR} -->
 ${marcadorPerfil}
@@ -308,6 +417,11 @@ ${regrasTemplate}
   };
 }
 
+/** Arquivos atuais da CLI e das instruções, prontos para baixar como atualização. */
+export function arquivosDoAgente(textoProjeto: string): Record<string, string> {
+  return conteudoDosArquivos(textoProjeto);
+}
+
 /** O nome da skill de um template (pasta e campo `name` do SKILL.md). */
 export const nomeSkillDoTemplate = (perfil: string): string => `template-${perfil}`;
 
@@ -315,7 +429,7 @@ function skillDoTemplate(perfil: PerfilDocumento): string {
   const nome = nomeSkillDoTemplate(perfil.id);
   return `---
 name: ${nome}
-description: Editar um projeto Artbook do template ${perfil.nome} (${perfil.descricao.replace(/\.$/u, '')}). Use quando o cabeçalho (primeira linha) de projeto.ndjson tiver "p":{"id":"${perfil.id}"}.
+description: ${JSON.stringify(`Editar um projeto Artbook do template ${perfil.nome} (${perfil.descricao.replace(/\.$/u, '')}). Use quando o cabeçalho (primeira linha) de projeto.ndjson tiver "p":{"id":"${perfil.id}"}.`)}
 ---
 <!-- ${MARCADOR} -->
 <!-- artbook-template: ${perfil.id} -->
@@ -339,11 +453,11 @@ REGRAS DO TEMPLATE
 ${montarRegrasDoTemplate(perfil.id)}
 
 ARQUIVOS DE CADA PROJETO
-- \`<projeto>/projeto.ndjson\`: o documento (o único arquivo a editar).
+- \`<projeto>/projeto.ndjson\`: o documento; use a CLI para alterá-lo.
 - \`<projeto>/artbook.schema.json\`: o schema de cada linha.
 - \`<projeto>/AGENTS.md\`: o contexto do projeto, com as chaves de referências já cadastradas.
 - \`<projeto>/projeto.ndjson.backup\`: a versão anterior ao último salvamento; não edite nem apague.
-- \`<projeto>/imagens/\`: as imagens citadas pelo projeto; não renomeie nem apague.
+- \`<projeto>/imagens/\`: crie esta pasta quando necessário; pode acrescentar imagens pertinentes, preservando as existentes e seguindo as regras de direitos autorais em AGENTS.md.
 `;
 }
 

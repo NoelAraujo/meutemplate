@@ -187,6 +187,21 @@ test('gravar com esperada null sobrescreve (o "manter a minha" do conflito)', as
   assert.equal(raiz.texto('tcc', ARQUIVO_COPIA), ndjson(PARAGRAFO));
 });
 
+test('carimbo muda quando o arquivo muda por fora, sem ler o conteúdo; projeto inexistente é null', async () => {
+  const raiz = new PastaFalsa('raiz');
+  const armazem = criarArmazemPasta(raiz);
+  const { id } = await armazem.criar('tcc', ndjson());
+  const antes = await armazem.carimbo(id);
+  assert.equal(typeof antes, 'string');
+  assert.equal(await armazem.carimbo(id), antes, 'sem mudança, o carimbo é o mesmo');
+  // A IA reescreve o arquivo (outro tamanho e outra data).
+  const arquivo = raiz.itens.get(id).itens.get(ARQUIVO_PROJETO);
+  arquivo.bytes = new TextEncoder().encode(ndjson(PARAGRAFO));
+  arquivo.modificado += 1000;
+  assert.notEqual(await armazem.carimbo(id), antes);
+  assert.equal(await armazem.carimbo('nao-existe'), null);
+});
+
 test('gravar em projeto que sumiu é 404', async () => {
   const armazem = criarArmazemPasta(new PastaFalsa('raiz'));
   await rejeita(armazem.gravar('sumiu', ndjson(), null), 404);

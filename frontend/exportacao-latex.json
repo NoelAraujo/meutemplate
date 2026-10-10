@@ -199,6 +199,70 @@
       ],
       "aproximado": false,
       "observacoes": "Mesma classe do perfil em português, com `english` no babel (o resumo vira abstract e vem primeiro)."
+    },
+    "fapesp-regular": {
+      "classe": "article",
+      "opcoes": [
+        "12pt",
+        "a4paper"
+      ],
+      "motor": "xelatex",
+      "posClasse": [
+        "\\usepackage{fontspec}",
+        "\\setmainfont{texgyreheros-regular.otf}[Path=fonts/,BoldFont=texgyreheros-bold.otf,ItalicFont=texgyreheros-italic.otf,BoldItalicFont=texgyreheros-bolditalic.otf]",
+        "\\usepackage[brazil]{babel}",
+        "\\usepackage[left=30mm,right=15mm,top=30mm,bottom=20mm]{geometry}",
+        "\\AtBeginDocument{\\setstretch{1.5}}"
+      ],
+      "arquivosDeClasse": {
+        "pasta": "referencia",
+        "arquivos": []
+      },
+      "adaptadores": [
+        "meutemplate-fapesp"
+      ],
+      "fontes": true,
+      "citacao": "adaptador",
+      "dependencias": [
+        "texlive-latex-extra",
+        "texlive-fonts-recommended",
+        "texlive-lang-portuguese",
+        "texlive-xetex"
+      ],
+      "aproximado": true,
+      "observacoes": "Modelo autoral baseado no roteiro FAPESP. TeX Gyre Heros, equivalente à Helvetica/Arial, é incluída no pacote XeLaTeX. Complemento ABNT: superior 30 mm, inferior 20 mm; bolsas com margem direita de 20 mm. Confira limites de páginas, resumo e documentos separados no SAGe."
+    },
+    "fapesp-bolsas": {
+      "classe": "article",
+      "opcoes": [
+        "12pt",
+        "a4paper"
+      ],
+      "motor": "xelatex",
+      "posClasse": [
+        "\\usepackage{fontspec}",
+        "\\setmainfont{texgyreheros-regular.otf}[Path=fonts/,BoldFont=texgyreheros-bold.otf,ItalicFont=texgyreheros-italic.otf,BoldItalicFont=texgyreheros-bolditalic.otf]",
+        "\\usepackage[brazil]{babel}",
+        "\\usepackage[left=30mm,right=20mm,top=30mm,bottom=20mm]{geometry}",
+        "\\AtBeginDocument{\\setstretch{2}}"
+      ],
+      "arquivosDeClasse": {
+        "pasta": "referencia",
+        "arquivos": []
+      },
+      "adaptadores": [
+        "meutemplate-fapesp"
+      ],
+      "fontes": true,
+      "citacao": "adaptador",
+      "dependencias": [
+        "texlive-latex-extra",
+        "texlive-fonts-recommended",
+        "texlive-lang-portuguese",
+        "texlive-xetex"
+      ],
+      "aproximado": true,
+      "observacoes": "Modelo autoral baseado no roteiro FAPESP. TeX Gyre Heros, equivalente à Helvetica/Arial, é incluída no pacote XeLaTeX. Complemento ABNT: superior 30 mm, inferior 20 mm; bolsas com margem direita de 20 mm. Confira limites de páginas, resumo e documentos separados no SAGe."
     }
   }
 }

@@ -1,10 +1,12 @@
 import htmlEditor from '../../../editor.html?raw';
 import '../../../css/artbook.css';
+import '../../../css/cronograma.css';
 import '../../../css/ui.css';
 import '../../../css/inspetor.css';
 import '../../../css/mobile-editor.css';
 import academicoUrl from '../../../css/academico.css?url';
 import itaUrl from '../../../css/tg-ita.css?url';
+import fapespUrl from '../../../css/fapesp.css?url';
 import unipUrl from '../../../css/tcc-unip.css?url';
 import teseItaUrl from '../../../css/tese-ita.css?url';
 import teseUnifespUrl from '../../../css/tese-unifesp.css?url';
@@ -64,6 +66,7 @@ export function iniciarEditorCompleto(): Promise<void> {
   return boot ||= (async () => {
     await Promise.all([
       carregarCssPerfil('css/academico.css', academicoUrl),
+      carregarCssPerfil('css/fapesp.css', fapespUrl),
       carregarCssPerfil('css/tg-ita.css', itaUrl),
       carregarCssPerfil('css/tcc-unip.css', unipUrl),
       carregarCssPerfil('css/tese-ita.css', teseItaUrl),

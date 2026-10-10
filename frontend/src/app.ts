@@ -1,3 +1,5 @@
+import { criarIndicadorLimiteFapesp } from './ui/limite-fapesp.ts';
+import { secoesFapespAusentes, indiceDaSecaoFapesp, primeiraSecaoFapesp } from './perfis/roteiro-fapesp.mts';
 // filepath: web/src/app.js
 // ============================================================================
 // BANCADA — monta a paleta, a lista, o inspetor e desenha as folhas paginadas.
@@ -50,7 +52,7 @@ import { criarFolhas } from './app/folhas.ts';
 import { criarImagens } from './app/imagens.ts';
 import { criarLista } from './app/lista.ts';
 import { criarBarra } from './app/barra.ts';
-import { alvosDoBloco, definirCelulaPrancha, marcarCelulasPrancha, rolarAteBloco, revelarBloco, garantirNaVista } from './app/selecao.ts';
+import { alvosDoBloco, definirCelulaPrancha, marcarCelulasPrancha, pintarArrastoNaFolha, rolarAteBloco, revelarBloco, garantirNaVista } from './app/selecao.ts';
 import { $, elArea, elBanner, elContagem, elEstilo, elInspetor, elLista, elListaPretextuais, elLiteral, elPaginas, elPaleta, elVazio } from './app/dom.ts';
 
 
@@ -120,6 +122,8 @@ async function prepararEstilosDoPerfil(perfil: PerfilDocumento) {
  * documento em branco recebe ao ganhar um template (ver `aplicar` abaixo).
  */
 const PRETEXTUAL_POR_PERFIL: Record<string, string> = {
+  'fapesp-regular': 'pretextuais-fapesp',
+  'fapesp-bolsas': 'pretextuais-fapesp',
   'tg-ita': TIPO_BLOCO.PRETEXTUAIS_ITA,
   'tese-ita': TIPO_BLOCO.PRETEXTUAIS_ITA,
   'tcc-unip': TIPO_BLOCO.PRETEXTUAIS_UNIP,
@@ -170,7 +174,20 @@ const ativarPerfil = criarAtivadorPerfis({
     const pretextual = tipoPretextualDoPerfil(perfil.id);
     const preExistente = st.doc.blocks.find((bloco) => TIPOS_PRETEXTUAIS.has(bloco.tipo));
     const docVazio = !st.doc.blocks.length;
-    const semear = podeEscrever && (docVazio || (!!pretextual && preExistente?.tipo !== pretextual));
+    let secoesAusentes = secoesFapespAusentes(perfil.id, st.doc.blocks);
+    // O documento em branco do template genérico começa com um capítulo
+    // chamado “Introdução”. No FAPESP, os títulos do roteiro são seções
+    // irmãs, e um capítulo ali faria o menu Estrutura aninhar todas elas sob
+    // um título que não existe no roteiro (além de quebrar a página).
+    const primeiraSecao = primeiraSecaoFapesp(perfil.id);
+    const introducaoGenerica = primeiraSecao
+      ? st.doc.blocks.find((bloco) => bloco.tipo === TIPO_BLOCO.CAPITULO
+        && String(bloco.dados?.titulo ?? '').trim().toLocaleLowerCase('pt-BR') === 'introdução')
+      : undefined;
+    const migrarIntroducaoGenerica = !!introducaoGenerica
+      && !st.doc.blocks.some((bloco) => (bloco.tipo === TIPO_BLOCO.SECAO || bloco.tipo === TIPO_BLOCO.CAPITULO)
+        && String(bloco.dados?.titulo ?? '').trim().toLocaleLowerCase('pt-BR') === primeiraSecao!.toLocaleLowerCase('pt-BR'));
+    const semear = podeEscrever && (docVazio || secoesAusentes.length > 0 || migrarIntroducaoGenerica || (!!pretextual && preExistente?.tipo !== pretextual));
     if (semear) st.checkpoint();
     st.definirEstilo(estiloDoPerfil(perfil));
     let paragrafoInicial: string | null = null;
@@ -178,6 +195,11 @@ const ativarPerfil = criarAtivadorPerfis({
     let pretextuaisConvertidas = false;
     if (semear) {
       const inserir = () => {
+        if (migrarIntroducaoGenerica && introducaoGenerica && primeiraSecao) {
+          introducaoGenerica.tipo = TIPO_BLOCO.SECAO;
+          introducaoGenerica.dados.titulo = primeiraSecao;
+          secoesAusentes = secoesFapespAusentes(perfil.id, st.doc.blocks);
+        }
         if (pretextual) {
           if (preExistente && preExistente.tipo !== pretextual) {
             const alvo = (blocks as Record<string, { defaults: Record<string, any> }>)[pretextual].defaults;
@@ -200,7 +222,18 @@ const ativarPerfil = criarAtivadorPerfis({
               semHistorico: true });
           }
         }
-        if (docVazio) {
+        if (secoesAusentes.length) {
+          for (const titulo of secoesAusentes) {
+            const indice = indiceDaSecaoFapesp(perfil.id, titulo, st.doc.blocks);
+            st.insertBlockAt({ indice, tipo: TIPO_BLOCO.SECAO, dados: { titulo }, semHistorico: true });
+            const id = st.insertBlockAt({ indice: indice + 1, tipo: TIPO_BLOCO.PARAGRAFO, dados: { texto: '' }, semHistorico: true });
+            paragrafoInicial ||= id;
+            if (titulo.toLowerCase().includes('cronograma')) {
+              st.insertBlockAt({ indice: indice + 2, tipo: TIPO_BLOCO.CRONOGRAMA,
+                dados: structuredClone(blocks.cronograma.defaults!), semHistorico: true });
+            }
+          }
+        } else if (docVazio) {
           st.insertBlockAt({ indice: st.doc.blocks.length, tipo: TIPO_BLOCO.CAPITULO,
             dados: { numero: '', prefixo: '', titulo: 'Introdução' }, semHistorico: true });
           paragrafoInicial = st.insertBlockAt({ indice: st.doc.blocks.length, tipo: TIPO_BLOCO.PARAGRAFO,
@@ -233,7 +266,9 @@ const ativarPerfil = criarAtivadorPerfis({
       if (alvo) revelarBloco(alvo);
       elPaginas.querySelector<HTMLElement>(`[data-id="${paragrafoInicial}"][data-campo][contenteditable="true"]`)
         ?.focus({ preventScroll: true });
-      avisoRapido(comPretextuais
+      avisoRapido(perfil.id.startsWith('fapesp-')
+        ? 'Roteiro FAPESP criado. Preencha a identificação e os resumos no inspetor. Confira o limite de páginas e os anexos da modalidade no SAGe.'
+        : comPretextuais
         ? 'Estrutura criada: páginas pré-textuais, capítulo "Introdução" e uma página em branco para escrever.'
         : 'Documento iniciado com o capítulo "Introdução" e uma página em branco para escrever.', 6000);
     } else if (comPretextuais) {
@@ -298,7 +333,7 @@ elEstilo?.addEventListener('change', async () => {
 // dono do estado da formatação, junto com o perfil do documento.
 const seletorDeTemplates = criarSeletorDeTemplates({
   aoEscolher: (id) => {
-    if (elEstilo.value === id) {
+    if (elEstilo.value === id && !secoesFapespAusentes(id, st.doc.blocks).length) {
       avisoRapido(`O template ${resolverPerfil(catalogoPadrao, id)?.nome || id} já está em uso.`);
       return;
     }
@@ -461,6 +496,8 @@ function agendar() {
   }, 120);
 }
 
+const atualizarLimiteFapesp = criarIndicadorLimiteFapesp();
+
 function renderizar({ inspetor = false, documentoTemporario = null, seguir = null }: { inspetor?: boolean; documentoTemporario?: BlocoEstado[] | null; seguir?: string | null } = {}) {
   const previa = documentoTemporario !== null;
   // Um desenho explícito já resolve o que o editor tinha agendado.
@@ -510,6 +547,7 @@ function renderizar({ inspetor = false, documentoTemporario = null, seguir = nul
     }
     return false;
   }
+  if (!previa) atualizarLimiteFapesp(resultado.limiteFapesp);
   estado.tela.numeros = resultado.numeros;
   estado.tela.rotulos = resultado.rotulos || new Map();
   if (resultado.avisos.length) {
@@ -528,6 +566,7 @@ function renderizar({ inspetor = false, documentoTemporario = null, seguir = nul
 
   if (estado.editor) estado.editor.executarRedesenho(() => folhas.desenharFolhas(resultado.paginas));
   else folhas.desenharFolhas(resultado.paginas);
+  pintarArrastoNaFolha();
   estado.editor?.reposicionarCursoresRemotos();
   colaboracao.atualizarBotoesSala();
   estado.editor?.atualizarLeitura();

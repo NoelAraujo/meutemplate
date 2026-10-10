@@ -1,3 +1,4 @@
+import { avaliarLimiteFapesp, avisoLimiteFapesp, type LimiteFapesp } from './perfis/limite-fapesp.mts';
 // filepath: web/src/paginar.ts
 // ============================================================================
 // O PAGINADOR — distribui os blocos em folhas de 176x240mm.
@@ -44,6 +45,7 @@ export type { Fatia, MedidasPagina, Nota, Rotulo, PaginaFinal } from './paginar/
 
 export function paginar(doc: any, registry: any, { composicao = 'duas-colunas' }: { composicao?: string } = {}): {
   paginas: any[];
+  limiteFapesp: LimiteFapesp | null;
   avisos: string[];
   numeros: Map<string, string>;
   rotulos: Map<string, any>;
@@ -73,5 +75,8 @@ export function paginar(doc: any, registry: any, { composicao = 'duas-colunas' }
   // As páginas de cada cabeçalho do índice: só agora toda folha tem número.
   preencherIndice(paginas, doc);
 
-  return { paginas, avisos, numeros, rotulos, citacoes };
+  const limiteFapesp = avaliarLimiteFapesp(perfil, paginas);
+  const aviso = avisoLimiteFapesp(limiteFapesp);
+  if (aviso) avisos.push(aviso);
+  return { paginas, avisos, numeros, rotulos, citacoes, limiteFapesp };
 }

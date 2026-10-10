@@ -165,7 +165,9 @@ test('a pasta escolhida recebe uma skill por template, para Claude e para os out
   for (const id of TEMPLATES) {
     const skill = await lerArquivo(raiz, `.claude/skills/template-${id}/SKILL.md`);
     assert.equal(skill, await lerArquivo(raiz, `.agents/skills/template-${id}/SKILL.md`));
-    assert.match(skill, new RegExp(`^---\nname: template-${id}\ndescription: .+"p":\\{"id":"${id}"\\}`, 'u'));
+    assert.match(skill, new RegExp(`^---\nname: template-${id}\ndescription: `, 'u'));
+    const descricao = JSON.parse(skill.match(/^description: (.+)$/mu)[1]);
+    assert.ok(descricao.includes(`"p":{"id":"${id}"}`));
     assert.match(skill, new RegExp(marker()));
     assert.match(skill, new RegExp(`<!-- artbook-template: ${id} -->`));
   }
@@ -288,4 +290,57 @@ test('as regras do perfil no pacote não caem no genérico para nenhum template 
     assert.equal(anterior, undefined, `${perfil.id} e ${anterior} têm as MESMAS regras`);
     vistas.set(regras, perfil.id);
   }
+});
+
+test('todo exemplo de gráfico do AGENTS.md passa no artbook.py e no conferidor sem aviso', async (t) => {
+  const { mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
+  const { spawnSync } = await import('node:child_process');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { TIPOS_DE_FIGURA } = await import('../math/figuras-opcoes.mts');
+
+  const pasta = new PastaFalsa();
+  await sincronizarInstrucoesPasta(pasta, textoIta);
+  const agentes = pasta.arquivos.get('AGENTS.md');
+  // A tabela "tipo   latex   (comentário)" e as linhas JSON prontas da EDO.
+  const exemplos = [...agentes.matchAll(/^ {2}([a-z0-9_]+) {2,}(.+?)(?: {3}\(.*\))?$/gmu)]
+    .filter(([, tipo]) => TIPOS_DE_FIGURA.includes(tipo))
+    .map(([, tipo, latex]) => ({ tipo, latex }));
+  for (const linha of agentes.matchAll(/^ {2}(\{"latex":.*\})$/gmu)) {
+    const dados = JSON.parse(linha[1]);
+    exemplos.push({ tipo: dados.figura.tipo, latex: dados.latex });
+  }
+  // Os 16 tipos têm exemplo (a EDO vem das linhas JSON, não da tabela).
+  assert.deepEqual([...new Set(exemplos.map((e) => e.tipo))].sort(), [...TIPOS_DE_FIGURA].sort());
+
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'artbook-graficos-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(path.join(dir, 'artbook.py'), pasta.arquivos.get('artbook.py'));
+  writeFileSync(path.join(dir, 'artbook.schema.json'), pasta.arquivos.get('artbook.schema.json'));
+  const conferidor = [...agentes.matchAll(/<<'PY'\n([\s\S]*?)\nPY\n/gu)].map((m) => m[1]).find((s) => s.includes('collections'));
+  writeFileSync(path.join(dir, 'conferidor.py'), conferidor);
+  const projeto = (lista) => writeFileSync(path.join(dir, 'projeto.ndjson'), [textoIta.trim(), ...lista.map((e, n) => JSON.stringify(
+    { i: `b${String(n).padStart(8, '0')}`, T: 'e', d: { latex: e.latex, numerada: 'nao', anoFonte: '2026', etiqueta: '', figura: { tipo: e.tipo, altura: 60 } } }))].join('\n') + '\n');
+  const rodar = (...args) => spawnSync('python3', args, { cwd: dir, encoding: 'utf8' });
+
+  projeto(exemplos);
+  const cli = JSON.parse(rodar('artbook.py', 'conferir').stdout);
+  assert.deepEqual(cli.avisos, [], `artbook.py acusou exemplo documentado: ${JSON.stringify(cli.avisos)}`);
+  const saida = rodar('conferidor.py');
+  assert.equal(saida.stderr, '');
+  assert.doesNotMatch(saida.stdout, /NÃO DESENHA|SEM CONDIÇÃO/u, saida.stdout);
+
+  // E as escritas que não desenham são acusadas pelos dois.
+  const ruins = [
+    { tipo: 'explicit_2d', latex: String.raw`M(x) = \frac{qx}{2} = 10x` },
+    { tipo: 'definite_integral', latex: String.raw`\int_0^1 \sin x\,dx` },
+    { tipo: 'ode_1st', latex: String.raw`y' = -2y \quad y(0) = 1` },
+    { tipo: 'ode_1st', latex: "y' = -2y" },
+  ];
+  projeto(ruins);
+  const avisos = JSON.parse(rodar('artbook.py', 'conferir').stdout).avisos.map((a) => a.codigo);
+  assert.deepEqual(avisos, ['equacao_figura_nao_desenha', 'equacao_figura_nao_desenha',
+    'equacao_figura_nao_desenha', 'edo_sem_condicao_inicial']);
+  const linhas = rodar('conferidor.py').stdout.split('\n').filter((l) => /NÃO DESENHA|SEM CONDIÇÃO/u.test(l));
+  assert.equal(linhas.length, ruins.length, linhas.join('\n'));
 });

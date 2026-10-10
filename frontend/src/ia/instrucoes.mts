@@ -30,7 +30,7 @@
 import { esquemaPosTextual } from '../perfis/pos-textuais.mts';
 
 /** Instruções-base versionadas para orientar a edição de um trecho com IA. */
-export const VERSAO_INSTRUCOES = 'instrucoes v3';
+export const VERSAO_INSTRUCOES = 'instrucoes v4';
 /** A sintaxe dos campos de texto: vale para a resposta colada e para o arquivo. */
 export const SINTAXE_INLINE = `SINTAXE INLINE
 Nos campos de texto, preserve a sintaxe inline do editor: **negrito**,
@@ -61,8 +61,12 @@ serão tratados como remoções. Devolva também os blocos que não foram altera
 
 REGRAS
 Use somente tipos e campos existentes no catálogo fornecido junto do trecho.
-Não invente tipos, campos, ids nem imagens. Preserve a estrutura dos dados e
-não altere informações fora do pedido. Para citar uma obra, use somente uma
+Não invente tipos, campos nem ids. Nesta resposta em NDJSON, só aponte para
+imagens que já existam na pasta do projeto; nunca alegue que um arquivo de
+imagem foi criado se você não o gravou no disco. Agentes que editam diretamente
+os arquivos do projeto podem criar imagens seguindo as instruções de direitos
+autorais da skill do projeto. Preserve a estrutura dos dados e não altere
+informações fora do pedido. Para citar uma obra, use somente uma
 chave de referência fornecida, com a sintaxe \\cite{chave}; se a obra ainda não
 estiver na lista, acrescente um bloco de referência ao trecho.
 Use dados._posTextual SOMENTE nos templates que têm apêndice ou anexo no modelo
@@ -99,6 +103,8 @@ ${SINTAXE_INLINE}`;
  * recebe a seção (ver `blocoPretextualDoTemplate`).
  */
 const BLOCO_PRETEXTUAL: Record<string, { nome: string; chave: string }> = {
+  'fapesp-regular': { nome: 'pretextuais-fapesp', chave: '"T":"pretextuais-fapesp"' },
+  'fapesp-bolsas': { nome: 'pretextuais-fapesp', chave: '"T":"pretextuais-fapesp"' },
   'tcc-unip': { nome: 'pretextuais-unip', chave: '"T":"pretextuais-unip"' },
   'tese-unifesp': { nome: 'pretextuais-unifesp', chave: '"T":"U"' },
   'tg-ita': { nome: 'pretextuais-ita', chave: '"T":"I"' },
@@ -162,6 +168,73 @@ Exemplo completo (tabela no Apêndice A; o bloco ${bloco} tem "i":"bnjxa2kd4"):
 }
 
 export function montarRegrasDoTemplate(perfil: string): string {
+  if (perfil.startsWith('fapesp-')) return `FAPESP: modelo autoral baseado no roteiro oficial.
+Edite o bloco pretextuais-fapesp existente (linha com "T":"pretextuais-fapesp"): titulo, tituloIngles, pesquisador, instituicao,
+candidato, modalidade, resumo e abstract. Não invente pesquisadores, instituições ou resultados.
+Resumos: até 20 linhas. Auxílio Regular: duas folhas de rosto PT/EN, espaço 1,5,
+Arial 12, margens laterais 30/15 mm, até 25 páginas excluindo folhas de rosto e bibliografia.
+Bolsas: espaço duplo, até 20 páginas; conferir também a modalidade específica.
+Preserve as seções do roteiro, incluindo atividades da equipe no Regular.
+ESTRUTURA FAPESP NO MENU E NO DOCUMENTO
+Cada item principal do roteiro deve ser uma divisão de primeiro nível, com
+bloco capítulo ("T":"c"), como irmão dos demais capítulos. Não coloque
+"Resultados esperados", "Objetivos" nem outro item obrigatório como seção
+("T":"s") ou subseção dentro de Introdução. Use os títulos oficiais como
+títulos desses capítulos, na ordem do roteiro; não crie um capítulo genérico
+"Introdução" envolvendo os itens. Se o projeto já tiver esses títulos como
+seção, converta o próprio bloco para capítulo preservando ID, texto e conteúdo
+associado, em vez de duplicar o título. O bloco de cronograma fica logo depois
+do capítulo que trata do cronograma; parágrafos detalhados ficam junto à
+atividade correspondente.
+Use blocos referencia para bibliografia e figuras/tabelas com legenda explicativa.
+Orçamento e demais anexos são enviados separadamente no SAGe.
+
+ESCRITA DO PROJETO FAPESP
+Bolsas: resumo na identificação; depois Introdução e justificativa (com síntese da
+bibliografia fundamental), Objetivos, Plano de trabalho e cronograma de sua execução,
+Material e métodos e Forma de análise dos resultados, nessa ordem.
+Regular: Enunciado do problema, Resultados esperados, Desafios científicos e
+tecnológicos e os meios e métodos para superá-los, Cronograma de execução,
+Descrição das atividades desenvolvidas pela equipe, Disseminação e avaliação e Outros apoios.
+Preencha os blocos existentes; não duplique os títulos. Acrescente parágrafos
+nos lugares correspondentes. Fundamente afirmações com referências verificáveis,
+usando as chaves BibTeX do projeto. Não invente publicações, dados preliminares,
+recursos disponíveis, aprovações éticas ou resultados de pesquisa ainda não realizada.
+Consulte também a norma da modalidade/chamada: este template não reúne os anexos.
+Fontes: https://fapesp.br/253/projeto-de-pesquisa e
+https://fapesp.br/10408/roteiro-para-formatacao-do-projeto-de-pesquisa-auxilio-a-pesquisa-regular
+
+CRONOGRAMA E PARÁGRAFOS DAS ATIVIDADES
+O bloco tem "T":"cronograma". Seus campos relevantes são:
+- unidade: "Mês", "Bimestre", "Trimestre", "Semestre" ou "Ano";
+- periodos: string com um inteiro de 1 a 36;
+- atividades: uma linha por atividade, no formato "Título | 1-3, 6";
+- descricoes: array JSON de strings. A posição 0 descreve a primeira atividade,
+  a posição 1 a segunda, e assim por diante. Cada string aceita parágrafos e
+  marcação inline, incluindo citações. Use texto de execução, entregas e método,
+  mantendo o título curto para a grade;
+- mostrarDetalhes e mostrarNomes: booleanos JSON, não strings;
+- legenda e etiqueta: legenda textual e chave de referência cruzada.
+Ao reordenar, inserir ou remover atividades, faça a mesma mudança no array
+descricoes; preserve as descrições e os períodos das atividades não alteradas.
+Marque relatórios em períodos separados quando necessário, por exemplo 4, 8, 12.
+Não fixe o número da tabela: o editor calcula pela ordem no documento.
+
+CLI PARA ESCREVER OS CAMPOS
+Execute na pasta do projeto, onde estão artbook.py e projeto.ndjson:
+  python3 artbook.py conferir
+  python3 artbook.py listar
+  python3 artbook.py tipos --tipo cronograma
+Para escrever um parágrafo, grave texto.txt em UTF-8 e use o ID real:
+  python3 artbook.py alterar --id ID_PARAGRAFO --campo texto --texto-arquivo texto.txt --simular
+  python3 artbook.py alterar --id ID_PARAGRAFO --campo texto --texto-arquivo texto.txt
+Para o cronograma, grave um objeto JSON em cronograma.json com os campos que vai
+alterar, incluindo o array completo de descricoes se escrever descrições:
+  python3 artbook.py alterar --id ID_CRONOGRAMA --dados-arquivo cronograma.json --simular
+  python3 artbook.py alterar --id ID_CRONOGRAMA --dados-arquivo cronograma.json
+Não use --campo descricoes.0 na CLI: passe descricoes como array em --dados-arquivo.
+Finalize com conferir e examine os avisos. O limite de linhas e páginas precisa
+ser conferido no PDF final; a CLI não mede a diagramação.`;
   const bloco = blocoPretextualDoTemplate(perfil);
   const pretextual = bloco?.nome ?? '';
   const chavePretextual = bloco?.chave ?? '';

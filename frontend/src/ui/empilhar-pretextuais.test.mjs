@@ -9,7 +9,7 @@ import { instalarDomFalso } from '../test-dom.mts';
 
 // O DOM falso vem ANTES: o módulo observa o DOM na importação.
 instalarDomFalso({});
-const { empilhadoPorPadrao, ancoraDaPilha, temPilha, fimDaPilha, atualizarEmpilhamentoPretextuais } =
+const { empilhadoPorPadrao, ancoraDaPilha, temPilha, fimDaPilha, desenhoDaPilha, atualizarEmpilhamentoPretextuais } =
   await import('./empilhar-pretextuais.mts');
 
 test('o empilhamento nasce LIGADO; só o "nao" gravado desliga', () => {
@@ -67,4 +67,15 @@ test('o CONTRATO: com a pilha ligada só a âncora aparece, e a próxima folha �
   // A branca de paridade no meio da sequência também é recolhida (UNIP e USP).
   assert.equal(fimDaPilha([CAPA, EM_BRANCO, SUMARIO, CONTEUDO]), 3);
   assert.equal(fimDaPilha([CONTEUDO]), 0, 'sem pré-textual não há pilha');
+});
+
+test('folhas especiais depois do conteúdo não ativam uma pilha inexistente', () => {
+  assert.equal(temPilha([ROSTO, CONTEUDO, SUMARIO]), false);
+  assert.equal(fimDaPilha([ROSTO, CONTEUDO, SUMARIO]), 1);
+});
+test('duas ou três folhas usam sobreposição sem rotação; pilhas maiores mantêm o leque', () => {
+  assert.deepEqual(desenhoDaPilha(1), {estilo:'compacta',folhas:[{angulo:0,deslocamento:4}]});
+  assert.equal(desenhoDaPilha(2).folhas.every(f=>f.angulo===0),true);
+  assert.equal(desenhoDaPilha(3).estilo,'leque');
+  assert.equal(desenhoDaPilha(10).folhas.length,4);
 });

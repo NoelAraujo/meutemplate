@@ -42,6 +42,7 @@ export const TIPO_BLOCO = {
   CODIGO: 'codigo',
   EQUACAO: 'equacao',
   TABELA: 'tabela',
+  CRONOGRAMA: 'cronograma',
   FIGURA: 'figura',
   // Único tipo que os recursos de nuvem acrescentam: a cena 3D não tem análogo
   // na paleta e precisa de retrato para o PDF (ver registry/blocos/objeto-3d.ts).
@@ -51,6 +52,7 @@ export const TIPO_BLOCO = {
   REFERENCIA: 'referencia',
   INDICE: 'indice',
   PRANCHA: 'prancha',
+  PRETEXTUAIS_FAPESP: 'pretextuais-fapesp',
   PRETEXTUAIS_ITA: 'pretextuais-ita',
   PRETEXTUAIS_UNIP: 'pretextuais-unip',
   PRETEXTUAIS_UNIFESP: 'pretextuais-unifesp',

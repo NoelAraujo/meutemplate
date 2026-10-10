@@ -163,6 +163,7 @@ export function addBlock(tipo: string, dados: Record<string, unknown>, coluna?: 
 /** Mantém novos blocos dentro do fluxo principal, entre a abertura e o fim. */
 function limitarIndiceInsercao(indice: number, tipo: string): number {
   const tiposPretextuais: string[] = [
+    TIPO_BLOCO.PRETEXTUAIS_FAPESP,
     TIPO_BLOCO.PRETEXTUAIS_ITA, TIPO_BLOCO.PRETEXTUAIS_UNIP,
     TIPO_BLOCO.PRETEXTUAIS_UNIFESP, TIPO_BLOCO.PRETEXTUAIS_USP_IFSC,
   ];
@@ -288,6 +289,17 @@ function aplicarDados(id: string | null | undefined, campo: string, valor: unkno
     b.dados[chave] = linhas.map(([codigo, descricao]) => `${codigo} — ${descricao}`).join('\n');
     return true;
   }
+  const descricaoCronograma = /^descricoes\.(\d+)$/u.exec(campo);
+  if (b.tipo === 'cronograma' && descricaoCronograma) {
+    const indice = Number(descricaoCronograma[1]);
+    const quantidade = String(b.dados.atividades ?? '').split(/\r?\n/).filter(l => l.trim()).length;
+    if (indice >= quantidade) return false;
+    const descricoes = Array.isArray(b.dados.descricoes) ? [...b.dados.descricoes] : [];
+    while (descricoes.length <= indice) descricoes.push('');
+    descricoes[indice] = String(valor ?? '');
+    b.dados.descricoes = descricoes;
+    return true;
+  }
   const indiceAutor = /^autores\.(\d+)$/u.exec(campo);
   if (indiceAutor) {
     const indice = Number(indiceAutor[1]);
@@ -329,6 +341,10 @@ export function lerDados(bloco: BlocoEstado, campo: string | undefined): unknown
     const linha = String(bloco.dados[chave] || '').split(/\r?\n/u).filter((valor) => valor.trim())[Number(indiceTexto)] || '';
     const [codigo, ...descricao] = linha.split(/\s*[—–]\s*|\s+-\s+/u);
     return parte === 'codigo' ? codigo || '' : descricao.join(' — ') || '';
+  }
+  const descricaoCronograma = /^descricoes\.(\d+)$/u.exec(campo);
+  if (bloco.tipo === 'cronograma' && descricaoCronograma) {
+    return Array.isArray(bloco.dados.descricoes) ? bloco.dados.descricoes[Number(descricaoCronograma[1])] ?? '' : '';
   }
   const indiceAutor = /^autores\.(\d+)$/u.exec(campo);
   if (indiceAutor) {

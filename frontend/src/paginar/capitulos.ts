@@ -22,7 +22,7 @@ import { fatiaDePalavras } from './fatias.ts';
 
 function blocoTemConteudo(b: any): boolean {
   if (!b || !b.dados) return false;
-  if (b.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA || b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP
+  if (b.tipo === TIPO_BLOCO.PRETEXTUAIS_FAPESP || b.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA || b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP
     || b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIFESP
     || b.tipo === TIPO_BLOCO.PRETEXTUAIS_USP_IFSC) return false;
   return Object.entries(b.dados).some(([k, v]) => {
@@ -86,7 +86,8 @@ export function linhaDaReferencia(r: any, numero: number, estiloCitacao: any): s
  */
 export function frenteVersoAtivo(doc: any): boolean {
   const bloco = (doc?.blocks || []).find((b: any) =>
-    b.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA
+    b.tipo === TIPO_BLOCO.PRETEXTUAIS_FAPESP
+    || b.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA
     || b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP
     || b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIFESP
     || b.tipo === TIPO_BLOCO.PRETEXTUAIS_USP_IFSC);
@@ -105,7 +106,7 @@ export function frenteVersoAtivo(doc: any): boolean {
  * só sairia se houvesse citação no texto.
  */
 export const PERFIS_ACADEMICOS: readonly string[] = Object.freeze([
-  'tg-ita', 'tcc-unip', 'tese-ita', 'tese-unifesp', 'usp-ifsc', 'usp-ifsc-en',
+  'fapesp-regular', 'fapesp-bolsas', 'tg-ita', 'tcc-unip', 'tese-ita', 'tese-unifesp', 'usp-ifsc', 'usp-ifsc-en',
 ]);
 
 /**
@@ -143,7 +144,8 @@ export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas
   // No Artbook não existe pré-textual: lá a pós-textual (o índice) depende só do
   // conteúdo, senão o bloco ficaria inalcançável no perfil.
   const temBlocoPretextual = (doc.blocks || []).some((b: any) =>
-    b.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA
+    b.tipo === TIPO_BLOCO.PRETEXTUAIS_FAPESP
+    || b.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA
     || b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP
     || b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIFESP
     || b.tipo === TIPO_BLOCO.PRETEXTUAIS_USP_IFSC);

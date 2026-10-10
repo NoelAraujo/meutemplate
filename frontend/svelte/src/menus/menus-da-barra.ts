@@ -202,6 +202,12 @@ export const MENUS: MenuDaBarra[] = [
       { secao: 'Edição com a IA que você usa' },
       { id: 'ia-copiar', rotulo: 'Copiar trecho para a IA…', icone: 'icone-copiar' },
       { id: 'ia-colar', rotulo: 'Colar resposta da IA…', icone: 'icone-colar' },
+      'separador',
+      { secao: 'Arquivos do agente' },
+      {
+        id: 'ia-atualizar-arquivos', rotulo: 'Atualizar arquivos do agente', icone: 'icone-codigo',
+        titulo: 'Grava a CLI Python e as instruções/skills mais recentes direto na pasta deste projeto',
+      },
       { nota: { id: 'ia-bloqueio-sala', texto: 'Saia da sala para editar com IA.', classe: 'ia-bloqueio-sala', oculto: true } },
     ],
   },

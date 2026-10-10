@@ -17,6 +17,7 @@ import { estado } from './estado.ts';
 import * as st from '../state.ts';
 import { novaLinhaPrancha } from '../blocks/prancha.mts';
 import type { LinhaPrancha } from '../blocks/prancha.mts';
+import { criarEdicaoCronograma } from './cronograma.ts';
 import { executarAcaoDaTabela } from '../blocks/tabela.mts';
 import { TIPO_BLOCO } from '../constants.ts';
 import { normalizarAutores, adicionarAutor, removerAutor } from '../perfis/pretextuais-ita.mts';
@@ -26,7 +27,7 @@ import { criarListasDeBlocos } from '../ui/listas.ts';
 import { moverBlocoPara } from '../ui/mover-bloco.mts';
 import { blocks } from '../blocks/registry.ts';
 import { diagnosticarInsercao } from './diagnostico.ts';
-import { celulaPranchaDe, definirCelulaPrancha, destacarNaFolha, marcarCelulasPrancha, marcarSelecao, rolarAtePagina } from './selecao.ts';
+import { celulaPranchaDe, definirCelulaPrancha, destacarNaFolha, destacarArrastoNaFolha, marcarCelulasPrancha, marcarSelecao, rolarAtePagina } from './selecao.ts';
 import { referenciasCitadas } from '../exportar.ts';
 import type { BlocoEstado } from '../state.ts';
 import type { criarColaboracao } from './colaboracao.ts';
@@ -59,6 +60,7 @@ const listas = criarListasDeBlocos({
     documentoTemporario: blocos as BlocoEstado[], seguir: opts?.seguir ?? null,
   }),
   destacar: (id) => destacarNaFolha(id),
+  destacarArrasto: destacarArrastoNaFolha,
   irParaPagina: (numero) => rolarAtePagina(numero),
   selecionarCelula: (id, linha, tipo) => selecionarCelulaDaLinha(id, linha, tipo),
   aoMudarEstrutura: deps.colaboracao.publicarEstruturaColaborativa,
@@ -182,7 +184,7 @@ elPaginas.addEventListener('click', (e) => {
       return;
     }
   }
-  if ((e.target as Element).closest('[data-prancha-act], .prancha-opcoes, [data-tabela-act]')) return;
+  if ((e.target as Element).closest('[data-prancha-act], .prancha-opcoes, [data-tabela-act], [data-cronograma-act], [data-cronograma-periodo], .cronograma-ferramentas')) return;
   const alvo = (e.target as Element).closest<HTMLElement>('[data-id]');
   if (!alvo) return;
   // A célula da prancha é escolhida MESMO quando o clique cai num trecho
@@ -269,6 +271,8 @@ elPaginas.addEventListener('focusin', (e) => {
   // O editor seleciona o bloco no mesmo focusin, depois deste listener.
   queueMicrotask(marcarCelulasTabela);
 });
+
+criarEdicaoCronograma(elPaginas, () => deps.renderizar({ inspetor: true }));
 
 elPaginas.addEventListener('click', (e) => {
   const botao = (e.target as Element).closest<HTMLElement>('[data-tabela-act]');

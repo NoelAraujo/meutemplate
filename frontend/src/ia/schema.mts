@@ -1,5 +1,6 @@
 import { CATALOGO, type CampoCatalogo, type TipoCatalogo } from '../blocks/catalogo.mts';
 import { FORMATOS_NDJSON_ACEITOS } from '../projeto.mts';
+import { PALETAS, TIPOS_DE_FIGURA } from '../math/figuras-opcoes.mts';
 import { VERSAO_INSTRUCOES } from './instrucoes.mts';
 
 export type EsquemaJSON = Record<string, unknown>;
@@ -66,8 +67,51 @@ function esquemaDoCampo(campo: CampoCatalogo, padrao: unknown): EsquemaJSON {
   return esquema;
 }
 
+/**
+ * O `figura` da equação é "livre" no catálogo (o inspetor tem painel próprio),
+ * mas quem edita o arquivo precisa da forma exata: é a mesma que o
+ * `normalizarFigura` lê. Sem isto o `artbook.py` aceitava qualquer coisa, e a
+ * IA não tinha de onde saber que EDO é `ode_1st`/`ode_2nd`.
+ */
+const ESQUEMA_DA_FIGURA: EsquemaJSON = {
+  type: 'object',
+  description: 'Transforma a equação em gráfico: ele toma o lugar da equação, que vira a legenda. '
+    + 'Cada parte do latex separada por vírgula tem uma igualdade só, com números no lugar das '
+    + 'constantes; várias partes só nas paramétricas (uma por coordenada) e na EDO (a equação e as '
+    + 'condições iniciais: "y\' = -2y, y(0) = 1"; 2ª ordem: "y\'\' + 4y = 0, y(0) = 1, y\'(0) = 0").',
+  required: ['tipo'],
+  properties: {
+    tipo: {
+      enum: [...TIPOS_DE_FIGURA],
+      description: 'Pela forma da equação. explicit_2d: y = \\sin(x) (ou curva implícita, x^2 + y^2 = 4); '
+        + 'polar: r = 1 + \\cos\\theta; parametric_2d: x(t) = \\cos t, y(t) = \\sin(2t); '
+        + 'linear_constraint: 3x + 2y \\le 12; definite_integral: \\int_0^2 x^2\\,dx; '
+        + 'indefinite_integral: \\int \\cos(x)\\,dx (função sempre com parênteses); '
+        + 'ode_1st: y\' = -2y, y(0) = 1; ode_2nd: y\'\' + 4y = 0, y(0) = 1, y\'(0) = 0; '
+        + 'surface_3d e contour_map (curvas de nível): z = x^2 - y^2; '
+        + 'surface_3d_pm: x^2 + y^2 + z^2 = 1; parametric_3d: x(t) = \\cos t, y(t) = \\sin t, z(t) = 0{,}2t; '
+        + 'parametric_surface_3d: \\vec{r}(u,v) = (u, v, u^2 - v^2); vector_field_2d: \\vec{F}(x,y) = (-y, x); '
+        + 'vector_field_3d: \\vec{F}(x,y,z) = (y, -x, 0{,}5z); pde_heat: u_t = 0{,}1 u_{xx}.',
+    },
+    altura: { type: 'number', description: 'Altura do gráfico em mm, de 40 a 80 (padrão 60).' },
+    opcoes: {
+      type: 'object',
+      description: 'Opcional; números vão como texto ("10"). 2D, integrais e EDOs: windowXMin, '
+        + 'windowXMax, windowYMin, windowYMax (enquadram; na EDO o eixo x é o tempo). Superfícies, '
+        + 'contorno, calor e campos vetoriais: domainXMin, domainXMax, domainYMin, domainYMax (e '
+        + 'domainZMin, domainZMax no campo 3D: a região calculada). showGrid, showAxisLabels, '
+        + `showLegend, showColorbar: true/false. palette (nos coloridos): ${PALETAS.map((p) => p.valor).join(', ')}. `
+        + 'Animação: só o vector_field_2d anima, e ele já vem parado (linhas de corrente); '
+        + 'para animar de propósito, useStreamlines: false (e particleCount, particleSpeed, '
+        + 'trailLength ajustam as partículas). Chave que o tipo não usa é ignorada.',
+    },
+  },
+  additionalProperties: false,
+};
+
 function esquemaDeBloco(tipo: TipoCatalogo): EsquemaJSON {
   const propriedades = propriedadesDeObjeto(tipo.campos, tipo.defaults);
+  if (tipo.tipo === 'equacao' && propriedades.figura) propriedades.figura = ESQUEMA_DA_FIGURA;
   if (!tipo.tipo.startsWith('pretextuais-')) propriedades._posTextual = {
     type: 'object',
     description: 'Metadados internos de posição, usados pelo template TCC UNIP em apêndices e anexos.',

@@ -265,10 +265,13 @@ export const CAMPOS_DO_CAMPO_VETORIAL: (CampoAlternancia | CampoPaleta | CampoFa
     dica: 'A grade de setas que mostra a direção do campo em cada ponto, por baixo das partículas.' },
   campoFaixa('fieldDensity', 'Densidade das linhas de fundo',
     { padrao: 18, min: 8, max: 32, passo: 1 }),
-  { chave: 'useStreamlines', tipo: 'alternancia', label: 'Linhas de corrente (Jobard–Lefer)',
-    padrao: false,
-    dica: 'Troca as partículas animadas por linhas de corrente estáticas de espaçamento '
-      + 'constante — a geometria do campo fica mais fácil de ler sem o rastro por cima.' },
+  // Ligado por padrão (no nuwell nasce desligado): a figura vai para uma FOLHA,
+  // que se lê parada e se imprime, e partículas rodando ao lado do texto
+  // distraem e gastam quadro. A animação fica a um clique, para quem quiser.
+  { chave: 'useStreamlines', tipo: 'alternancia', label: 'Linhas de corrente (sem animação)',
+    padrao: true,
+    dica: 'Mostra o campo com linhas de corrente estáticas de espaçamento constante '
+      + '(Jobard–Lefer). Desligue para ver as partículas animadas.' },
   { chave: 'showGrid', tipo: 'alternancia', label: 'Mostrar grade cartesiana', padrao: true },
   { chave: 'palette', tipo: 'paleta', label: 'Paleta de Cores', padrao: 'bicolor' },
   campoFaixa('particleCount', 'Quantidade de Partículas',
@@ -283,6 +286,20 @@ export const CAMPOS_DO_CAMPO_VETORIAL: (CampoAlternancia | CampoPaleta | CampoFa
   { chave: 'powerSaveMode', tipo: 'alternancia', label: 'Limitar taxa de quadros (30 FPS)',
     padrao: true },
 ];
+
+/**
+ * Todos os tipos de figura que o motor do nuwell sabe desenhar (os ids do
+ * registry dele, que são os gravados em `dados.figura.tipo`). É o `enum` do
+ * schema que a IA recebe: tipo fora daqui não desenha. Um teste confere esta
+ * lista contra o bundle (`vendor/nuwell-plot/motor.mjs`), para atualizar o
+ * motor e esquecer daqui falhar no Node, e não na mão de quem escreve.
+ */
+export const TIPOS_DE_FIGURA: readonly string[] = Object.freeze([
+  'explicit_2d', 'polar', 'parametric_2d', 'linear_constraint',
+  'ode_1st', 'ode_2nd', 'definite_integral', 'indefinite_integral',
+  'surface_3d', 'surface_3d_pm', 'parametric_3d', 'parametric_surface_3d',
+  'contour_map', 'pde_heat', 'vector_field_2d', 'vector_field_3d',
+]);
 
 /**
  * Tipo do registry -> esquema especializado. Quem não está aqui usa o recorte

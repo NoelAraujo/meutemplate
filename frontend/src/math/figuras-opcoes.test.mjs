@@ -16,7 +16,7 @@ import { dirname, join } from 'node:path';
 import {
   AUTO, CAMPOS, CAMPOS_DO_CAMPO_VETORIAL, CAMPOS_POR_TIPO, ESQUEMAS_ESPECIALIZADOS,
   PALETAS, camposDoTipo, candidatoPedeEscalaIgual, normalizarOpcoes, numeroDaFaixa,
-  opcoesAlteradas, opcoesEfetivas, paletaValida, tituloDasConfiguracoes,
+  opcoesAlteradas, opcoesEfetivas, paletaValida, tituloDasConfiguracoes, TIPOS_DE_FIGURA,
 } from './figuras-opcoes.mts';
 
 const AQUI = dirname(fileURLToPath(import.meta.url));
@@ -33,6 +33,16 @@ const TIPOS = [
 // ---------------------------------------------------------------------------
 // O contrato com o MOTOR
 // ---------------------------------------------------------------------------
+
+test('TIPOS_DE_FIGURA é exatamente o registry do motor (é o enum que a IA recebe)', () => {
+  // Tipo a menos: o artbook.py recusa uma figura que o editor desenha. Tipo a
+  // mais: a IA grava uma figura que nunca aparece.
+  const motor = readFileSync(join(RAIZ, 'vendor', 'nuwell-plot', 'motor.mjs'), 'utf8');
+  const doMotor = [...new Set([...motor.matchAll(/get id\(\)\{return"([a-z0-9_]+)"\}/g)].map((m) => m[1]))].sort();
+  assert.ok(doMotor.length > 0, 'o padrão dos ids não casou com o bundle');
+  assert.deepEqual([...TIPOS_DE_FIGURA].sort(), doMotor);
+  assert.deepEqual([...TIPOS_DE_FIGURA].sort(), [...TIPOS].sort());
+});
 
 test('toda chave oferecida é lida pelo motor (settings.<chave>)', () => {
   // Varre a árvore vendorizada procurando `settings.<chave>`: se a UI mostra um
@@ -331,11 +341,12 @@ test('campo vetorial 2D: cada chave da UI é lida pelo motor de canvas (ou pelo 
   }
 });
 
-test('campo vetorial 2D: os padrões são os do nuwell', () => {
+test('campo vetorial 2D: os padrões são os do nuwell, menos a animação', () => {
   const efetivas = opcoesEfetivas({ tipo: 'vector_field_2d' });
   assert.equal(efetivas.showFieldLines, true);
   assert.equal(efetivas.fieldDensity, 18);
-  assert.equal(efetivas.useStreamlines, false);
+  // A única diferença de propósito: no editor o campo nasce PARADO.
+  assert.equal(efetivas.useStreamlines, true, 'o campo nasce sem animação');
   assert.equal(efetivas.showGrid, true);
   assert.equal(efetivas.palette, 'bicolor');
   assert.equal(efetivas.particleCount, 1400);
@@ -376,8 +387,10 @@ test('faixa: o documento guarda o NÚMERO mexido, e o padrão não ocupa espaço
     { particleCount: 2000 });
   assert.deepEqual(opcoesAlteradas({ tipo: 'vector_field_2d', opcoes: { particleCount: 1400 } }), {},
     'voltar ao padrão tira a chave do projeto.ndjson');
-  assert.deepEqual(opcoesAlteradas({ tipo: 'vector_field_2d', opcoes: { useStreamlines: true } }),
-    { useStreamlines: true });
+  // Animar é o que se MEXE: só o `false` vai para o documento.
+  assert.deepEqual(opcoesAlteradas({ tipo: 'vector_field_2d', opcoes: { useStreamlines: false } }),
+    { useStreamlines: false });
+  assert.deepEqual(opcoesAlteradas({ tipo: 'vector_field_2d', opcoes: { useStreamlines: true } }), {});
 });
 
 test('faixa: o documento carregado é saneado (número, faixa e chave do tipo)', () => {

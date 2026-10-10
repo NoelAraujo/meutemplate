@@ -1,0 +1,70 @@
+/* Grade inspirada na tabela 3 do exemplo de projeto de pós-doutorado. */
+.cronograma { margin: 0; color: #000; }
+.cronograma-grade { border-collapse: collapse; margin: 0 auto; table-layout: fixed; max-width: 100%; font: 10pt/14pt var(--mancha-font, serif); }
+.cronograma-grade th, .cronograma-grade td { border: .5pt solid #777; padding: 0; text-align: center; font-weight: normal; }
+.cronograma-grade th { padding: 0 3pt; overflow-wrap: anywhere; }
+.cronograma-grade .cronograma-canto { border-top: 0; border-left: 0; }
+.cronograma-grade td { min-width: 0; height: 14pt; }
+.cronograma-grade button { display: block; width: 100%; min-width: 0; height: 14pt; padding: 0; margin: 0; border: 0; border-radius: 0; background: transparent; color: inherit; cursor: pointer; }
+.cronograma-grade button span { opacity: 0; }
+.cronograma-grade .cronograma-ativo { background: #666; color: #666; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.cronograma-grade button:hover { outline: 1pt solid #174a80; outline-offset: -1pt; }
+.cronograma-grade button:focus-visible { outline: 2pt solid #174a80; outline-offset: -2pt; }
+.cronograma figcaption { margin-top: 6pt; font: 10pt/14pt var(--mancha-font, serif); text-align: center; }
+@media print { .cronograma-grade button { cursor: default; } }
+
+.cronograma-atividade { font: var(--corpo)/var(--entrelinha) var(--mancha-font, serif); text-align: left; padding-left: 18pt; text-indent: -18pt; }
+/* A regra global de botões pressionados usa dourado; dentro da grade,
+   o fundo deve preservar o cinza de execução, inclusive durante a edição. */
+.cronograma .cronograma-grade button { background: transparent; }
+.cronograma .cronograma-grade td.cronograma-ativo button { background: #666; color: #666; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+
+/* O documento é a superfície de edição. Ferramentas não entram no PDF. */
+.cronograma { position: relative; padding-top: 28pt; }
+.cronograma-ferramentas { position: absolute; top: 0; left: 0; right: 0; z-index: 2; }
+.cronograma-barra { display: flex; align-items: center; gap: 5pt; padding: 3pt 0; font: 8pt/14pt 'TeX Gyre Heros', Arial, sans-serif; color: #625d54; }
+.cronograma-barra select, .cronograma-barra button { min-height: 19pt; width: auto; padding: 0 5pt; border: 1px solid #dedbd5; border-radius: 4pt; background: #fff; color: #625d54; font: inherit; cursor: pointer; }
+.cronograma-barra select { max-width: 80pt; }
+.cronograma-barra button:hover:not(:disabled) { color: #27231e; background: #f4f2ed; border-color: #aaa49a; }
+.cronograma-duracao { display: inline-flex; align-items: center; gap: 5pt; white-space: nowrap; }
+.cronograma-duracao button { border: none; font-size: 12pt; }
+.cronograma-barra .cronograma-adicionar { margin-left: auto; white-space: nowrap; color: #37332c; }
+.cronograma-grade th[scope="row"] { position: relative; }
+.cronograma-grade th:has(.cronograma-nome) { text-align: left; padding: 3pt 5pt; }
+.cronograma-nome { display: inline; cursor: text; outline: none; }
+.cronograma-nome:empty::before { content: attr(data-placeholder); color: #999; }
+.cronograma-nome:focus { background: #f7f3e8; box-shadow: 0 1px 0 #a78232; }
+.cronograma-grade td, .cronograma-grade button { height: 20pt; }
+.cronograma-grade td button { touch-action: none; user-select: none; }
+.cronograma-grade td button:focus-visible { outline: 1.5pt solid #a78232; }
+.cronograma-linha-acoes { position: absolute; right: calc(100% + 3pt); top: 0; height: 100%; display: inline-flex; align-items: center; gap: 1pt; opacity: 0; transition: opacity 120ms ease; }
+.cronograma-linha-acoes button { width: 14pt; min-width: 14pt; height: 18pt; min-height: 18pt; border: 0; padding: 0; background: #f4f2ed; color: #777167; border-radius: 3pt; font: 9pt/18pt Arial, sans-serif; }
+.cronograma-linha-acoes button:hover:not(:disabled) { color: #29251f; background: #e7e2d8; }
+.cronograma-linha-acoes button[data-cronograma-act="remover"]:hover:not(:disabled) { color: #9d3434; background: #f9e9e9; }
+.cronograma-grade tr:hover .cronograma-linha-acoes, .cronograma-grade tr:focus-within .cronograma-linha-acoes,
+.cronograma-atividade:hover .cronograma-linha-acoes, .cronograma-atividade:focus-within .cronograma-linha-acoes { opacity: 1; }
+.cronograma-atividade { position: relative; }
+@media (prefers-reduced-motion: reduce) { .cronograma-linha-acoes { transition: none; } }
+@media (hover: none) { .cronograma-linha-acoes { opacity: 1; } }
+@media print {
+  .cronograma-ferramentas, .cronograma-linha-acoes { display: none !important; }
+  .cronograma-nome:focus { background: none; box-shadow: none; }
+  .cronograma-nome:empty::before { content: none; }
+}
+.cronograma-duracao label { display: inline-flex; align-items: center; gap: 3pt; }
+.cronograma-duracao input[type="number"] { width: 23pt; min-height: 19pt; box-sizing: border-box; padding: 0; border: 1px solid transparent; border-radius: 3pt; background: #fff; color: #37332c; text-align: center; font: inherit; appearance: textfield; }
+.cronograma-duracao input::-webkit-inner-spin-button, .cronograma-duracao input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.cronograma-duracao input:hover { border-color: #dedbd5; }
+.cronograma-duracao input:focus { border-color: #a78232; outline: 1px solid #a78232; }
+.cronograma .cronograma-grade td button:hover { background: inherit; }
+@media print {
+  .cronograma .cronograma-grade td button:is(:hover, :focus, :focus-visible) { outline: none; box-shadow: none; background: inherit; }
+}
+.cronograma-descricao { min-height: var(--entrelinha); text-align: justify; margin: 0 0 8pt; }
+.cronograma-descricao-em-branco::before { content: attr(data-placeholder); color: #8a857c; font-style: italic; }
+.cronograma-descricao-em-branco:focus::before { color: #aaa49a; }
+.cronograma-atividade:has(+ .cronograma-descricao) .cronograma-nome { font-weight: 700; }
+@media print {
+  .cronograma-descricao-em-branco::before { content: none; }
+  .cronograma-detalhe-vazio { display: none; }
+}

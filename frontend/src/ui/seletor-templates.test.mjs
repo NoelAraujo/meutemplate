@@ -51,13 +51,14 @@ test('busca vazia não filtra nada', () => {
 });
 
 test('o catálogo agrupa por instituição, sem repetir e na ordem de registro', () => {
-  assert.deepEqual(gruposDoCatalogo(catalogoPadrao), ['Autoral', 'ITA', 'UNIP', 'UNIFESP', 'USP']);
+  assert.deepEqual(gruposDoCatalogo(catalogoPadrao), ['Autoral', 'ITA', 'UNIP', 'UNIFESP', 'USP', 'FAPESP']);
   assert.deepEqual(contagemPorGrupo(catalogoPadrao), [
     { grupo: 'Autoral', total: 1 },
     { grupo: 'ITA', total: 2 },
     { grupo: 'UNIP', total: 1 },
     { grupo: 'UNIFESP', total: 1 },
     { grupo: 'USP', total: 2 },
+    { grupo: 'FAPESP', total: 2 },
   ]);
 });
 
@@ -117,6 +118,7 @@ test('cada grupo vira um cartão de entrada, com identidade, contagem e o ativo 
     ['UNIP', 1, false],
     ['UNIFESP', 1, true],
     ['USP', 2, false],
+    ['FAPESP', 2, false],
   ]);
   // O cartão quadrado desenha o logo oficial quando existe; o desenho de
   // reserva cobre quem não tem (o grupo Autoral, que não é instituição).
@@ -143,7 +145,7 @@ test('a cor do grupo é a mesma em todos os perfis dele', () => {
     if (anterior) assert.equal(p.identidade.cor, anterior);
     else porGrupo.set(p.grupo, p.identidade.cor);
   }
-  assert.equal(porGrupo.size, 5);
+  assert.equal(porGrupo.size, 6);
 });
 
 test('grupo sem identidade declarada ganha monograma e cor neutra', () => {

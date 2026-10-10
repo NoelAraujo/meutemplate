@@ -59,6 +59,12 @@ export interface Armazem {
   readonly nome: string;
   listar(): Promise<ItemProjeto[]>;
   ler(id: string): Promise<{ texto: string; revisao: string | null }>;
+  /**
+   * Impressão barata do arquivo (data de modificação e tamanho), sem ler o
+   * conteúdo: o editor a consulta a cada segundo para notar mudanças feitas
+   * por fora. Não é a revisão — só diz "olhe de novo". null: projeto sumiu.
+   */
+  carimbo(id: string): Promise<string | null>;
   criar(nome: string, texto: string): Promise<{ id: string; revisao: string | null }>;
   /** `esperada` null: sobrescreve sem conferir (o "manter a minha" do conflito). */
   gravar(id: string, texto: string, esperada: string | null): Promise<string | null>;
@@ -259,6 +265,17 @@ export function criarArmazemPasta(raiz: PastaLocal, opcoes: OpcoesPasta = {}): A
       const texto = new TextDecoder().decode(bytes);
       await sincronizarInstrucoesPasta(pasta, texto);
       return { texto, revisao: await revisaoDe(bytes) };
+    },
+
+    async carimbo(id) {
+      try {
+        const arquivo = await arquivoDoProjeto(await pastaDe(id));
+        if (!arquivo) return null;
+        const { lastModified, size } = await arquivo.getFile();
+        return `${lastModified}-${size}`;
+      } catch {
+        return null;
+      }
     },
 
     async criar(nome, texto) {

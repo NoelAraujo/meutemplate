@@ -183,8 +183,25 @@ export function carregarMotor(): Promise<MotorNuwell> {
  */
 export async function opcoesDaEquacao(latex: string): Promise<ResultadoOpcoes> {
     const motor = await carregarMotor();
-    return motor.opcoesDaEquacao(latex);
+    const resultado = await motor.opcoesDaEquacao(latex);
+    return {
+        ...resultado,
+        opcoes: resultado.opcoes.map((opcao) => {
+            const tipo = TIPO_DO_CANDIDATO[opcao.id];
+            return tipo && opcao.candidate?.type !== tipo
+                ? { ...opcao, candidate: { ...opcao.candidate, type: tipo } } : opcao;
+        }),
+    };
 }
+
+/**
+ * Tipos cujo detector no nuwell devolve o candidato de OUTRO tipo: o mapa de
+ * contorno reaproveita o da superfície (`type: 'surface_3d'`), e o motor
+ * desenha pelo `type` do candidato. Sem a troca, "Mapa de Contorno" saía
+ * idêntico à superfície 3D. Os campos que o contorno lê (`expr`, `vars`,
+ * `domains`) são os mesmos da superfície.
+ */
+const TIPO_DO_CANDIDATO: Record<string, string> = { contour_map: 'contour_map' };
 
 /**
  * Os tipos desenhados pelo motor de CANVAS (o campo vetorial 2D), e não pelo

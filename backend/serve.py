@@ -11,6 +11,7 @@ Rotas de persistência:
 - PUT  /api/projetos/{id} - Salva um projeto
 - DELETE /api/projetos/{id} - Deleta um projeto
 - POST /api/projetos/{id}/renomear - Renomeia a pasta do projeto
+- GET  /api/projetos/{id}/carimbo - Impressão barata do arquivo (mtime, tamanho), para o editor vigiar mudanças externas
 - POST /api/exportar - Pacote LaTeX (.zip) a partir do .tex/.bib gerados no editor
 
 Uso:
@@ -21,6 +22,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 import mimetypes
+import base64
 import glob
 import hashlib
 import io
@@ -42,6 +44,11 @@ except ImportError:  # execução direta: python3 servidor/serve.py
     from projeto_ndjson import decodificar as decodificar_projeto_ndjson
 
 LIMITE_IMAGEM = 40 * 1024 * 1024
+ARQUIVOS_AGENTE_PERMITIDOS = {
+    'AGENTS.md', 'CLAUDE.md', 'artbook.py', 'artbook.schema.json',
+    '.claude/skills/editar-projeto-artbook/SKILL.md',
+    '.agents/skills/editar-projeto-artbook/SKILL.md',
+}
 
 
 def ambiente(sufixo, padrao=''):
@@ -610,6 +617,22 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
             self._listar_imagens_orfas()
             return
         
+        id_carimbo = self._id_da_rota(caminho, 'carimbo')
+        if id_carimbo is not None:
+            # O editor pergunta isto a cada segundo enquanto a aba está visível:
+            # um stat, sem ler nem decodificar o arquivo. Quando muda (uma IA,
+            # um editor de texto, o Git), ele busca o projeto e confere a revisão.
+            caminho_proj = self._caminho_projeto_seguro(id_carimbo)
+            try:
+                info = (caminho_proj / 'projeto.ndjson').stat() if caminho_proj else None
+            except OSError:
+                info = None
+            if info is None:
+                self.responder_json(404, {'erro': 'Projeto não encontrado'})
+                return
+            self.responder_json(200, {'carimbo': f'{info.st_mtime_ns}-{info.st_size}-{info.st_ino}'})
+            return
+
         if caminho.startswith('/api/projetos/'):
             caminho_proj = self._caminho_projeto_seguro(self._id_da_rota(caminho))
             lido = caminho_proj and self._ler_projeto_com_revisao(caminho_proj)
@@ -641,6 +664,10 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
         id_renomear = self._id_da_rota(urlsplit(self.path).path, 'renomear')
         if id_renomear is not None:
             self._renomear_projeto(id_renomear)
+            return
+        id_agente = self._id_da_rota(urlsplit(self.path).path, 'agente')
+        if id_agente is not None:
+            self._atualizar_arquivos_agente(id_agente)
             return
         if urlsplit(self.path).path == '/api/imagens/limpar-orfas':
             self._limpar_imagens_orfas()
@@ -718,6 +745,52 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
         _, revisao = self._ler_projeto_com_revisao(caminho_proj)
         self.responder_json(201, {'id': id_projeto, 'revisao': revisao, 'imagensFaltando': faltando})
 
+    def _atualizar_arquivos_agente(self, id_projeto):
+        """Grava somente CLI/schema/instruções gerados na pasta do projeto."""
+        caminho_proj = self._caminho_projeto_seguro(id_projeto)
+        if not caminho_proj or not caminho_proj.is_dir():
+            self.responder_json(404, {'erro': 'Projeto não encontrado'})
+            return
+        try:
+            tamanho = int(self.headers.get('Content-Length', '0'))
+        except ValueError:
+            tamanho = 0
+        if not 0 < tamanho <= 5 * 1024 * 1024 or not (self.headers.get('Content-Type') or '').startswith('application/json'):
+            self.responder_json(400, {'erro': 'Envie os arquivos atualizados do agente em JSON.'})
+            return
+        try:
+            pedido = json.loads(self.rfile.read(tamanho))
+        except (ValueError, UnicodeDecodeError):
+            self.responder_json(400, {'erro': 'O pacote de arquivos do agente não é um JSON válido.'})
+            return
+        arquivos = pedido.get('arquivos') if isinstance(pedido, dict) else None
+        if not isinstance(arquivos, dict) or not arquivos or not set(arquivos).issubset(ARQUIVOS_AGENTE_PERMITIDOS) \
+                or not all(isinstance(conteudo, str) for conteudo in arquivos.values()):
+            self.responder_json(400, {'erro': 'O pacote contém caminhos ou conteúdos inválidos.'})
+            return
+        raiz = caminho_proj.resolve()
+        gravados = 0
+        try:
+            for nome, conteudo in arquivos.items():
+                destino = caminho_proj / nome
+                destino.parent.mkdir(parents=True, exist_ok=True)
+                pasta = destino.parent.resolve()
+                pasta.relative_to(raiz)
+                with tempfile.NamedTemporaryFile('wb', dir=pasta, suffix='.tmp', delete=False) as arquivo:
+                    temporario = Path(arquivo.name)
+                    arquivo.write(conteudo.encode('utf-8'))
+                os.chmod(temporario, 0o644)
+                os.replace(temporario, destino)
+                gravados += 1
+        except (OSError, ValueError) as e:
+            try:
+                temporario.unlink(missing_ok=True)
+            except (UnboundLocalError, OSError):
+                pass
+            self.responder_json(500, {'erro': f'Não foi possível atualizar os arquivos do agente: {e}'})
+            return
+        self.responder_json(200, {'atualizados': gravados})
+
     def _exportar_pacote(self):
         """ZIP compilável: o .tex e o .bib vêm prontos do editor (o mesmo código
         dos botões .tex e .bib); aqui só se junta o que eles pedem do disco.
@@ -726,6 +799,13 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
         qual classe vai junto, quais adaptadores, se as fontes entram e o que o
         README diz. Tudo dentro de uma pasta com o nome do projeto.
         """
+        try:
+            tamanho_pedido = int(self.headers.get('Content-Length', '0') or '0')
+        except ValueError:
+            tamanho_pedido = 0
+        if tamanho_pedido > 45 * 1024 * 1024:
+            self.responder_json(413, {'erro': 'As imagens locais passam do limite de 30 MiB para exportação. Reduza o tamanho e tente novamente.'})
+            return
         dados = self._ler_corpo_json()
         if not (isinstance(dados, dict) and isinstance(dados.get('tex'), str)):
             self.responder_json(400, {'erro': 'Pedido inválido.'})
@@ -734,6 +814,24 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
         tex = dados['tex']
         bib = dados.get('bib') if isinstance(dados.get('bib'), str) else ''
         perfil = str(dados.get('perfil') or 'artbook')
+        imagens_locais_codificadas = dados.get('imagensLocais') or {}
+        if not isinstance(imagens_locais_codificadas, dict):
+            self.responder_json(400, {'erro': 'A lista de imagens locais é inválida.'})
+            return
+        imagens_locais = {}
+        bytes_imagens_locais = 0
+        try:
+            for nome_imagem, conteudo in imagens_locais_codificadas.items():
+                if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]*', str(nome_imagem)) or not isinstance(conteudo, str):
+                    raise ValueError('nome ou conteúdo inválido')
+                bruto = base64.b64decode(conteudo, validate=True)
+                bytes_imagens_locais += len(bruto)
+                if bytes_imagens_locais > 30 * 1024 * 1024:
+                    raise ValueError('as imagens passam do limite de 30 MiB')
+                imagens_locais[nome_imagem] = bruto
+        except (ValueError, base64.binascii.Error) as e:
+            self.responder_json(400, {'erro': f'As imagens locais não puderam ser lidas: {e}.'})
+            return
         pacote = pacote_do_perfil(perfil)
         if not pacote:
             self.responder_json(500, {'erro': 'O manifesto da exportação LaTeX não foi encontrado.'})
@@ -758,7 +856,11 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
         for rel in dict.fromkeys(re.findall(r'\\includegraphics(?:\[[^\]]*\])?\{([^}]+)\}', tex)):
             achado = NOME_IMAGEM.fullmatch(rel)
             if achado:
-                origem = achar_imagem(achado.group(1), caminho_proj)
+                nome_imagem = achado.group(1)
+                if nome_imagem in imagens_locais:
+                    arquivos[rel] = imagens_locais[nome_imagem]
+                    continue
+                origem = achar_imagem(nome_imagem, caminho_proj)
             else:
                 # Caminho que não é do editor (escrito à mão): relativo ao livro.
                 origem = (WEB_ROOT / rel).resolve()

@@ -303,6 +303,7 @@ export function montarPaginas({ capitulos, M, registry, avisos, composicao = 'du
       const corrente = perfil === 'tese-unifesp' && !abreSecao && cap.cabecalho?.tituloSecao
         ? cap.cabecalho.tituloSecao : undefined;
       paginas.push({
+        secaoDocumento: cap.cabecalho?.id === '__referencias' ? 'bibliografia' : 'conteudo',
         capitulo: cabecalho,
         capituloId: cabecalho ? cap.cabecalho.id : undefined,
         semFolio: perfil === 'tese-unifesp' && abreSecao ? true : undefined,
@@ -314,7 +315,7 @@ export function montarPaginas({ capitulos, M, registry, avisos, composicao = 'du
     while (iNota < colunas.nota.length) {
       const nota = colunas.nota[iNota++];
       if (!nota.itens.length && !nota.rodape?.length) continue;
-      paginas.push({ nota, texto: { itens: [], rodape: [] } });
+      paginas.push({ secaoDocumento: cap.cabecalho?.id === '__referencias' ? 'bibliografia' : 'conteudo', nota, texto: { itens: [], rodape: [] } });
     }
   }
 

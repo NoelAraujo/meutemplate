@@ -16,7 +16,7 @@ import { status } from './diagnostico.ts';
 import * as st from '../state.ts';
 import { limparCacheDeMedidas } from '../paginar.ts';
 import { noModoColaborativo } from '../cola/modo.ts';
-import { idProjetoAberto } from '../ui/persistencia.mts';
+import { idProjetoAberto, urlImagemProjetoLocal } from '../ui/persistencia.mts';
 import { registrarDiagnostico } from '../diagnostico.mts';
 import { LIMITE_FIGURA_BYTES } from '../cola/figuras.ts';
 import { CONFIGURACAO_WEBP_FIGURA, comprimirFiguraWebp } from '../cola/compressao-figura.ts';
@@ -110,6 +110,44 @@ function observarImagens() {
   for (const img of elPaginas.querySelectorAll('.figura img, .prancha-figura img')) {
     const src = img.getAttribute('src') || '';
     const dados = dadosDaImagem(img);
+    const imagemElemento = img as HTMLImageElement;
+    if (imagemElemento.dataset.imagemLocalConsultada !== src && /^imagens\/[A-Za-z0-9][A-Za-z0-9._-]*$/u.test(src)) {
+      imagemElemento.dataset.imagemLocalConsultada = src;
+      void urlImagemProjetoLocal(src).then((url) => {
+        if (!url || !img.isConnected || img.getAttribute('src') !== src) {
+          // Uma busca feita antes da restauração do projeto ou da permissão da
+          // pasta não é um resultado definitivo. Libera nova tentativa quando
+          // o projeto ficar pronto ou a estrutura da página for redesenhada.
+          if (imagemElemento.dataset.imagemLocalConsultada === src) {
+            delete imagemElemento.dataset.imagemLocalConsultada;
+          }
+          return;
+        }
+        img.addEventListener('load', () => {
+          const imagem = img as HTMLImageElement;
+          if (!(imagem.naturalWidth > 0) || !(imagem.naturalHeight > 0)) return;
+          memorizarMedidas(src, imagem.naturalWidth, imagem.naturalHeight);
+          img.closest('.figura-imagem-wrap, .prancha-imagem-wrap')?.classList.remove('ausente');
+          const atual = dadosDaImagem(img);
+          const dimensoesMudaram = !!atual && (Number(atual.imagemLargura) !== imagem.naturalWidth
+            || Number(atual.imagemAltura) !== imagem.naturalHeight);
+          if (dimensoesMudaram) {
+            gravarMedidas(img, estado.medidasPorImagem.get(src));
+            limparCacheDeMedidas();
+            deps.renderizar();
+          }
+        }, { once: true });
+        // A render can reuse this <img> and restore its relative src. Keep the
+        // marker only while the lookup is pending; otherwise later renders
+        // would mistake the failed relative URL for an already checked image.
+        delete imagemElemento.dataset.imagemLocalConsultada;
+        imagemElemento.src = url;
+      }).catch(() => {
+        if (imagemElemento.dataset.imagemLocalConsultada === src) {
+          delete imagemElemento.dataset.imagemLocalConsultada;
+        }
+      });
+    }
     if (!semMedidas(src, dados)) continue;
     if (estado.medidasPorImagem.has(src)) continue;
     if ((img as HTMLImageElement).complete) {
@@ -139,6 +177,13 @@ function observarImagens() {
     }, { once: true });
   }
 }
+
+// A restauração do projeto e da permissão da pasta pode terminar depois da
+// primeira renderização. Nesse caso, refaz a busca sem depender de um clique
+// que provoque outra renderização.
+window.addEventListener('artbook:projeto-pronto-imagens', () => {
+  queueMicrotask(observarImagens);
+});
 
 async function guardarImagem(arquivo: File | Blob): Promise<string | null> {
   if (!arquivo) return null;

@@ -68,6 +68,8 @@ export interface PranchaInfo {
  * prancha, em branco) preenche só o que usa.
  */
 export interface PaginaFinal {
+  /** Origem semântica, inclusive nas continuações da bibliografia. */
+  secaoDocumento?: 'conteudo' | 'bibliografia';
   numero?: number;
   numeroImpresso?: number;
   paridade?: string;

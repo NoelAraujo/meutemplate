@@ -31,6 +31,8 @@ export interface TipoCatalogo extends MetadadosTipoBloco {
  * Defaults e campos são acrescentados ao catálogo na próxima etapa de F0.
  */
 export const TIPOS_CATALOGO: readonly MetadadosTipoBloco[] = [
+  { tipo: 'cronograma', nome: 'Cronograma de projeto', descricao: 'Grade de atividades por período, com células marcadas para indicar execução.', aliases: ['gantt', 'cronograma-projeto'] },
+  { tipo: 'pretextuais-fapesp', nome: 'Folhas de rosto · FAPESP', descricao: 'Identificação e resumo do projeto FAPESP; português e inglês no Auxílio Regular.', aliases: [], perfis: ['fapesp-regular', 'fapesp-bolsas'] },
   { tipo: 'capitulo', chaveCurta: 'c', nome: 'Capítulo', descricao: 'Abre um capítulo do trabalho.', aliases: ['chapter'] },
   { tipo: 'secao', chaveCurta: 's', nome: 'Seção', descricao: 'Organiza o texto em uma seção.', aliases: ['section'] },
   { tipo: 'subsecao', nome: 'Subseção', descricao: 'Organiza o texto em uma subseção.', aliases: ['subsection'] },
@@ -80,6 +82,7 @@ const credito = 'Autoria Própria';
 const ano = String(new Date().getFullYear());
 const linguagem = 'Julia';
 const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = {
+  'pretextuais-fapesp': { campos: [], defaults: { titulo: '', tituloIngles: '', pesquisador: '', instituicao: '', candidato: '', modalidade: 'Mestrado', resumo: '', abstract: '' } },
   capitulo: {
     campos: [campo('numero', 'texto', 'Número impresso do capítulo.'), campo('prefixo', 'texto', 'Prefixo usado na numeração das seções.'), campo('titulo', 'texto', 'Título do capítulo.')],
     defaults: { numero: '', prefixo: '', titulo: 'Novo capítulo' },
@@ -100,6 +103,10 @@ const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = 
   equacao: {
     campos: [campo('latex', 'area', 'Expressão matemática em LaTeX.', { inline: true }), campo('numerada', 'simnao', 'Exibe numeração.', { valores: ['sim', 'nao'] }), campo('anoFonte', 'texto', 'Ano da fonte quando a autoria é própria.'), campo('etiqueta', 'texto', 'Chave para referências cruzadas.'), campo('figura', 'livre', 'Configuração opcional do gráfico.', { obrigatorio: false })],
     defaults: { latex: 'x = 3', numerada: 'nao', anoFonte: ano, etiqueta: '' },
+  },
+  cronograma: {
+    campos: [campo('unidade', 'texto', 'Unidade do período.'), campo('periodos', 'texto', 'Quantidade de períodos, de 1 a 36.'), campo('atividades', 'area', 'Uma atividade por linha: nome | 1-3, 6.'), campo('descricoes', 'livre', 'Parágrafos de descrição, na ordem das atividades.'), campo('mostrarDetalhes', 'booleano', 'Exibe descrições antes da grade.'), campo('mostrarNomes', 'booleano', 'Mostra nomes em vez dos números das atividades.'), campo('legenda', 'texto', 'Legenda do cronograma.'), campo('etiqueta', 'texto', 'Chave para referências cruzadas.')],
+    defaults: { unidade: 'Trimestre', periodos: '12', atividades: 'Revisão bibliográfica | 1-5\nPreparação dos dados | 2-5\nDesenvolvimento do modelo | 2-7\nImplementação e experimentos | 8-11\nAnálise dos resultados | 9-11\nRedação dos relatórios | 4, 8, 12', mostrarNomes: true, mostrarDetalhes: true, descricoes: [], legenda: 'Cronograma de atividades do projeto.', etiqueta: '' },
   },
   tabela: {
     campos: [campo('legenda', 'area', 'Legenda da tabela.', { inline: true }), campo('credito', 'texto', 'Crédito da tabela.'), campo('nota', 'area', 'Nota geral: explica os sinais convencionais usados nas células (IBGE 1993 §4.8.2).', { inline: true }), campo('etiqueta', 'texto', 'Chave para referências cruzadas.'), campo('listrada', 'booleano', 'Alterna a cor das linhas.'), campo('tabela', 'tabela', 'Células organizadas em linhas e colunas.', { campos: [campo('linhas', 'linhas', 'Matriz de células de texto.')] })],

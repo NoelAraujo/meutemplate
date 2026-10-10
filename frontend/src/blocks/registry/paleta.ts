@@ -13,7 +13,7 @@
 // continua no registry e no `catalogo.mts` — só não tem botão.
 
 export const ordemDaPaleta: string[] = ['capitulo', 'secao', 'subsecao', 'subsubsecao', 'subsubsubsecao', 'paragrafo', 'lista', 'codigo', 'equacao',
-  'tabela', 'figura', 'prancha', 'nota-lateral', 'citacao', 'referencia', 'indice'];
+  'tabela', 'cronograma', 'figura', 'prancha', 'nota-lateral', 'citacao', 'referencia', 'indice'];
 
 export interface CategoriaPaleta {
   id: string;

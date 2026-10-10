@@ -282,6 +282,22 @@ const GRUPOS: Array<{ id: string; nome: string; identidade: IdentidadeDeGrupo; p
       },
     ],
   },
+  {
+    id: 'fapesp', nome: 'FAPESP',
+    // Marca oficial (bandeira + sigla) no azul institucional #014282, o mesmo do
+    // portal bv.fapesp.br. Ver `imagens/instituicoes/LEIA-ME.md`.
+    identidade: { logo: 'imagens/instituicoes/fapesp.svg', icone: '', cor: '#014282', fundo: null, logoCor: '#014282' },
+    perfis: [
+      { id: 'fapesp-regular', versao: 1, nome: 'FAPESP · Auxílio Regular',
+        css: ['css/academico.css', 'css/fapesp.css'], composicao: 'uma-coluna',
+        descricao: 'Modelo autoral baseado no roteiro FAPESP de março de 2025: Arial 12, espaço 1,5, duas folhas de rosto e até 25 páginas de conteúdo.',
+        termos: ['fapesp', 'projeto', 'pesquisa', 'auxílio', 'regular', 'submissão', 'sage'] },
+      { id: 'fapesp-bolsas', versao: 1, nome: 'FAPESP · Projeto para bolsa',
+        css: ['css/academico.css', 'css/fapesp.css'], composicao: 'uma-coluna',
+        descricao: 'Modelo autoral baseado no roteiro geral de bolsas: resumo de até 20 linhas, espaço duplo e até 20 páginas. Confira as exigências da modalidade.',
+        termos: ['fapesp', 'bolsa', 'projeto', 'pesquisa', 'iniciação científica', 'mestrado', 'doutorado', 'submissão'] },
+    ],
+  },
 ];
 
 /** Os perfis de todos os grupos, na ordem em que os grupos aparecem. */

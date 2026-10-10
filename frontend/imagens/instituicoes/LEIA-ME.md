@@ -18,6 +18,7 @@ por isso não tem arquivo: usa um desenho de reserva declarado no catálogo.
 | `unip.svg` | Universidade Paulista | cartão do seletor | `https://www.unip.br/assets/img/logo/logo-unip.svg` (marca da instituição) |
 | `usp.svg` | Universidade de São Paulo | cartão do seletor | [Logo USP.svg](https://commons.wikimedia.org/wiki/File:Webysther_20160310_-_Logo_USP.svg), Wikimedia Commons — **domínio público**, crédito aos autores (José Carlos de Araújo, João Delbucio Filho e Geny Yoshico Uehara) e à [identidade visual da USP](http://www.scs.usp.br/identidadevisual/) |
 | `unifesp.png` | Universidade Federal de São Paulo | cartão do seletor | [Logo Unifesp quadrado.png](https://commons.wikimedia.org/wiki/File:Logo_Unifesp_quadrado.png), Wikimedia Commons (crédito UNIFESP), CC BY-SA 4.0 |
+| `fapesp.svg` | Fundação de Amparo à Pesquisa do Estado de São Paulo | cartão do seletor | [Logo fapesp em preto.svg](https://commons.wikimedia.org/wiki/File:Logo_fapesp_em_preto.svg), Wikimedia Commons (autor: FAPESP), CC BY-SA 4.0 — recolorido para o azul institucional `#014282`, o da marca em [bv.fapesp.br](https://bv.fapesp.br/pt/) |
 
 ## Política de marcas
 

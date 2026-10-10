@@ -54,8 +54,7 @@ export function ancoraDaPilha(classesPorFolha: readonly (readonly string[])[]): 
 export function temPilha(classesPorFolha: readonly (readonly string[])[]): boolean {
   const ancora = ancoraDaPilha(classesPorFolha);
   if (ancora < 0) return false;
-  return classesPorFolha.some((classes, indice) => indice > ancora
-    && (classes.includes('papel-pretextual') || classes.includes('papel-em-branco-unip')));
+  return fimDaPilha(classesPorFolha) > ancora + 1;
 }
 
 /**
@@ -86,6 +85,13 @@ export function fimDaPilha(classesPorFolha: readonly (readonly string[])[]): num
   return fim;
 }
 
+/** Poucas folhas ficam alinhadas; o leque é reservado para pilhas maiores. */
+export function desenhoDaPilha(quantidade: number): { estilo: 'compacta' | 'leque'; folhas: Array<{ angulo: number; deslocamento: number }> } {
+  if (quantidade <= 2) return { estilo: 'compacta', folhas: Array.from({ length: Math.max(0, quantidade) }, (_, i) => ({ angulo: 0, deslocamento: (i + 1) * 4 })) };
+  const angulos = quantidade === 3 ? [-5, 0, 5] : [-5, -2.5, 2.5, 5];
+  return { estilo: 'leque', folhas: angulos.map(angulo => ({ angulo, deslocamento: 0 })) };
+}
+
 export function atualizarEmpilhamentoPretextuais(): void {
   if (!paginas || !botao) return;
   const folhas = [...paginas.querySelectorAll<HTMLElement>(':scope > .papel')];
@@ -103,13 +109,14 @@ export function atualizarEmpilhamentoPretextuais(): void {
     folha.classList.remove('pretextual-empilhada-oculta');
     folha.removeAttribute('data-pilha-quantidade');
     folha.removeAttribute('data-pilha-rotulo');
+    folha.removeAttribute('data-pilha-estilo');
     folha.removeAttribute('aria-hidden');
     folha.inert = false;
     folha.querySelector('.pretextuais-leque')?.remove();
   }
 
   if (recolher) {
-    // Um desenho só para todos os perfis (ver `fimDaPilha`): some tudo o que é
+    // A mesma regra para todos os perfis (ver `fimDaPilha`): some tudo o que é
     // pré-textual, e a próxima folha visível é a primeira escrita.
     const ocultas = folhas.slice(capa + 1, fimDaPilha(classesPorFolha));
     for (const folha of ocultas) {
@@ -124,10 +131,12 @@ export function atualizarEmpilhamentoPretextuais(): void {
       const leque = document.createElement('div');
       leque.className = 'pretextuais-leque';
       leque.setAttribute('aria-hidden', 'true');
-      const angulos = [[3], [-3, 3], [-5, 0, 5], [-5, -2.5, 2.5, 5]][Math.min(quantidade, 4) - 1] ?? [];
-      for (const angulo of angulos) {
+      const desenho = desenhoDaPilha(quantidade);
+      folhas[capa].dataset.pilhaEstilo = desenho.estilo;
+      for (const { angulo, deslocamento } of desenho.folhas) {
         const folha = document.createElement('span');
         folha.style.setProperty('--leque-angulo', `${angulo}deg`);
+        folha.style.setProperty('--pilha-deslocamento', `${deslocamento}px`);
         leque.appendChild(folha);
       }
       folhas[capa].prepend(leque);

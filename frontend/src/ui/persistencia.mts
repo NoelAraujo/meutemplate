@@ -29,6 +29,7 @@
 
 import { serializar, paraNDJSON } from '../projeto.mts';
 import type { DocumentoSerializavel } from '../projeto.mts';
+import { arquivosDoAgente, sincronizarInstrucoesPasta } from '../ia/pasta-instrucoes.mts';
 import { decidirRecarga, perfilDoArquivo } from '../ia/recarregar.mts';
 import * as st from '../state.ts';
 import { gerarBib, gerarTeX } from '../exportar.ts';
@@ -37,7 +38,7 @@ import { exportacaoLatexDisponivel, ICONE_DA_MARCA } from '../perfis/documento.m
 import type { BlocoExportavel, NumerosDaExportacao } from '../exportar.ts';
 import { noModoColaborativo } from '../cola/modo.ts';
 import { registrarDiagnostico } from '../diagnostico.mts';
-import { ErroArmazem, criarArmazemPasta, idDeNome } from './armazem.mts';
+import { ErroArmazem, criarArmazemPasta, idDeNome, imagensCitadas } from './armazem.mts';
 import type { Armazem, ItemProjeto } from './armazem.mts';
 import {
   escolherPastaLocal, lembrarPasta, pastaLembrada, suportaPastaLocal, temPermissao,
@@ -121,6 +122,91 @@ const temAlteracoes = (): boolean => app !== null && instantaneo(app.getDoc()) !
  */
 export const idProjetoAberto = (): string | null => (armazem.tipo === 'servidor' ? projeto?.id ?? null : null);
 
+const urlsImagensProjetosLocais = new Map<string, string>();
+const idsPastasImagens = new WeakMap<object, number>();
+let proximoIdPastaImagens = 1;
+function notificarProjetoProntoParaImagens(): void {
+  window.dispatchEvent(new Event('artbook:projeto-pronto-imagens'));
+}
+window.addEventListener('beforeunload', () => {
+  for (const url of urlsImagensProjetosLocais.values()) URL.revokeObjectURL(url);
+  urlsImagensProjetosLocais.clear();
+});
+
+/** Resolve uma imagem citada pelo projeto diretamente da pasta local selecionada. */
+export async function urlImagemProjetoLocal(caminho: string): Promise<string | null> {
+  const correspondencia = /^imagens\/([A-Za-z0-9][A-Za-z0-9._-]*)$/u.exec(caminho);
+  if (armazem.tipo !== 'pasta' || !projeto || !pastaEscolhida || !acessoPasta || !correspondencia) return null;
+  let idPasta = idsPastasImagens.get(pastaEscolhida);
+  if (!idPasta) { idPasta = proximoIdPastaImagens++; idsPastasImagens.set(pastaEscolhida, idPasta); }
+  const chave = `${idPasta}/${projeto.id}/${caminho}`;
+  const existente = urlsImagensProjetosLocais.get(chave);
+  if (existente) return existente;
+  try {
+    const pastaProjeto = await pastaEscolhida.getDirectoryHandle(projeto.id);
+    const pastaImagens = await pastaProjeto.getDirectoryHandle('imagens');
+    const arquivo = await (await pastaImagens.getFileHandle(correspondencia[1])).getFile();
+    const url = URL.createObjectURL(arquivo);
+    urlsImagensProjetosLocais.set(chave, url);
+    return url;
+  } catch {
+    return null;
+  }
+}
+
+/** Inclui no pedido de exportação as imagens do projeto que só existem na pasta local. */
+async function imagensLocaisParaExportacao(textoProjeto: string): Promise<Record<string, string>> {
+  const saida: Record<string, string> = {};
+  if (armazem.tipo !== 'pasta' || !projeto || !pastaEscolhida || !acessoPasta) return saida;
+  const pastaProjeto = await pastaEscolhida.getDirectoryHandle(projeto.id);
+  let totalBytes = 0;
+  for (const caminho of imagensCitadas(textoProjeto)) {
+    const correspondencia = /^imagens\/([A-Za-z0-9][A-Za-z0-9._-]*)$/u.exec(caminho);
+    if (!correspondencia) continue;
+    let arquivo: Blob;
+    try {
+      const pastaImagens = await pastaProjeto.getDirectoryHandle('imagens');
+      arquivo = await (await pastaImagens.getFileHandle(correspondencia[1])).getFile();
+    } catch {
+      // Se não estiver na pasta local, o servidor ainda pode encontrar a cópia
+      // da área de espera ou do projeto que ele próprio armazena.
+      continue;
+    }
+    totalBytes += arquivo.size;
+    if (totalBytes > 30 * 1024 * 1024) {
+      throw new Error('As imagens locais usadas no pacote LaTeX passam de 30 MiB. Reduza o tamanho dos arquivos e tente novamente.');
+    }
+    const bytes = new Uint8Array(await arquivo.arrayBuffer());
+    let binario = '';
+    for (let inicio = 0; inicio < bytes.length; inicio += 0x8000) {
+      binario += String.fromCharCode(...bytes.subarray(inicio, inicio + 0x8000));
+    }
+    saida[correspondencia[1]] = btoa(binario);
+  }
+  return saida;
+}
+
+/** Atualiza os arquivos de IA diretamente dentro da pasta do projeto aberto. */
+export async function atualizarArquivosAgente(textoProjeto: string): Promise<{ pasta: string; atualizados: number }> {
+  if (!projeto) throw new Error('Salve ou abra um projeto antes de atualizar os arquivos do agente.');
+  if (noModoColaborativo()) throw new Error('Saia da sala de colaboração para atualizar os arquivos do projeto.');
+  if (!(await garantirAcesso())) throw new Error(motivoIndisponivel());
+
+  if (armazem.tipo === 'pasta') {
+    if (!pastaEscolhida) throw new Error('A pasta do projeto não está disponível. Abra novamente a pasta de projetos.');
+    const destino = await pastaEscolhida.getDirectoryHandle(projeto.id);
+    const resultado = await sincronizarInstrucoesPasta(destino, textoProjeto);
+    if (resultado.erros.length) {
+      throw new Error(`Não foi possível gravar ${resultado.erros.map(({ arquivo }) => arquivo).join(', ')} na pasta do projeto.`);
+    }
+    return { pasta: `${pastaEscolhida.name}/${projeto.id}`, atualizados: resultado.criados.length + resultado.atualizados.length };
+  }
+
+  const arquivos = arquivosDoAgente(textoProjeto);
+  const { dados } = await api<{ atualizados?: number }>('POST', `${rotaProjeto(projeto.id)}/agente`, { corpo: { arquivos } });
+  return { pasta: `${pasta}/${projeto.id}`, atualizados: dados?.atualizados ?? Object.keys(arquivos).length };
+}
+
 function lembrar(): void {
   try {
     if (projeto) localStorage.setItem(CHAVE_PROJETO, JSON.stringify({ ...projeto, onde: armazem.tipo }));
@@ -202,6 +288,17 @@ const armazemServidor: Armazem = {
     const { dados, revisao } = await api<string>('GET', rotaProjeto(id));
     return { texto: dados, revisao };
   },
+  // `fetch` direto, sem o `api()`: este roda a cada segundo, e cada chamada do
+  // `api()` vira um registro de diagnóstico (que só guarda os 500 últimos).
+  async carimbo(id) {
+    try {
+      const resposta = await fetch(`${rotaProjeto(id)}/carimbo`);
+      if (!resposta.ok) return null;
+      return ((await resposta.json()) as { carimbo?: string }).carimbo ?? null;
+    } catch {
+      return null;
+    }
+  },
   async criar(nome, texto) {
     const { dados } = await api<{ id: string; revisao: string }>('POST', `${API}?nome=${encodeURIComponent(nome)}`, {
       corpo: texto, ndjson: true,
@@ -274,6 +371,7 @@ async function garantirAcesso(): Promise<boolean> {
   } else {
     agendarAutoSalvar();
   }
+  notificarProjetoProntoParaImagens();
   return true;
 }
 
@@ -730,6 +828,7 @@ async function abrirProjeto(id: string, { semGuarda = false }: { semGuarda?: boo
   ultimoSalvo = instantaneo(r.doc);
   lembrar();
   await app!.carregar(r.doc);
+  notificarProjetoProntoParaImagens();
   definirEstado('salvo');
   fecharModal('modal-projetos');
   avisoRapido(`“${id}” aberto`);
@@ -1198,13 +1297,17 @@ let conferindo = false;
 let revisaoRecusada: string | null = null;
 
 /**
- * O arquivo mudou enquanto a pessoa estava em outra janela (uma IA, um editor
- * de texto, o Git)? Sem alteração na tela, o disco manda e a tela recarrega;
- * com alteração, é conflito, e a pessoa decide.
+ * O arquivo mudou por fora (uma IA, um editor de texto, o Git)? Sem alteração
+ * na tela, o disco manda e a tela recarrega; com alteração, é conflito, e a
+ * pessoa decide.
+ *
+ * Devolve false quando NÃO conferiu (janela aberta, salvamento em curso…):
+ * o vigia usa isso para tentar de novo no próximo tique, em vez de dar a
+ * mudança por vista.
  */
-async function conferirDisco(): Promise<void> {
-  if (conferindo || noModoColaborativo() || !projeto || !disponivel() || pilha.length) return;
-  if (salvando || estado === 'salvando' || estado === 'conflito') return;
+async function conferirDisco(): Promise<boolean> {
+  if (conferindo || noModoColaborativo() || !projeto || !disponivel() || pilha.length) return false;
+  if (salvando || estado === 'salvando' || estado === 'conflito') return false;
   const alvo = projeto;
   conferindo = true;
   try {
@@ -1212,15 +1315,15 @@ async function conferirDisco(): Promise<void> {
     try {
       lido = await armazem.ler(alvo.id);
     } catch {
-      return; // sumiu ou sem rede: o próximo salvamento avisa
+      return true; // sumiu ou sem rede: o próximo salvamento avisa
     }
-    if (projeto !== alvo || !lido.revisao || lido.revisao === alvo.revisao || lido.revisao === revisaoRecusada) return;
+    if (projeto !== alvo || !lido.revisao || lido.revisao === alvo.revisao || lido.revisao === revisaoRecusada) return true;
     registrarDiagnostico('persistencia', 'mudanca-externa', { onde: armazem.tipo, comAlteracoes: temAlteracoes() });
     if (temAlteracoes()) {
       clearTimeout(timer ?? undefined);
       definirEstado('conflito');
       await resolverConflito();
-      return;
+      return true;
     }
     if (await abrirProjeto(alvo.id, { semGuarda: true })) {
       revisaoRecusada = null;
@@ -1228,8 +1331,42 @@ async function conferirDisco(): Promise<void> {
     } else {
       revisaoRecusada = lido.revisao;
     }
+    return true;
   } finally {
     conferindo = false;
+  }
+}
+
+/**
+ * O vigia do arquivo: com a aba visível, pergunta ao armazém o carimbo do
+ * projeto aberto (data + tamanho, sem ler o conteúdo) a cada segundo. Assim a
+ * edição de uma IA aparece na tela mesmo com o editor aberto ao lado do
+ * terminal, sem precisar trocar de janela (o `focus` só cobre quem troca).
+ *
+ * Só chama `conferirDisco` quando o carimbo mudou E ficou igual por um tique:
+ * quem grava o arquivo em partes (truncar, depois escrever) não faz a tela
+ * abrir um arquivo pela metade. O salvamento do próprio editor também muda o
+ * carimbo; aí o `conferirDisco` lê, vê a mesma revisão e não faz nada.
+ */
+const VIGIA_MS = 1000;
+let vigia: { id: string; visto: string | null; candidato: string | null } | null = null;
+let vigiando = false;
+
+async function vigiarDisco(): Promise<void> {
+  if (vigiando || document.visibilityState !== 'visible') return;
+  if (noModoColaborativo() || !projeto || !disponivel()) { vigia = null; return; }
+  const id = projeto.id;
+  vigiando = true;
+  try {
+    const carimbo = await armazem.carimbo(id);
+    if (projeto?.id !== id || carimbo === null) return;
+    // Projeto recém-aberto (ou trocado): o que está no disco é o que a tela tem.
+    if (vigia?.id !== id) { vigia = { id, visto: carimbo, candidato: null }; return; }
+    if (carimbo === vigia.visto) { vigia.candidato = null; return; }
+    if (carimbo !== vigia.candidato) { vigia.candidato = carimbo; return; } // ainda mudando
+    if (await conferirDisco()) vigia = { id, visto: carimbo, candidato: null };
+  } finally {
+    vigiando = false;
   }
 }
 
@@ -1276,6 +1413,7 @@ async function exportarLatex(): Promise<void> {
         body: JSON.stringify({
           nome,
           projeto: idProjetoAberto(),
+          imagensLocais: await imagensLocaisParaExportacao(paraNDJSON(serializar(doc))),
           tex: gerarTeX(doc, app!.getCtx().numeros,
             pacoteDoPerfil(document.documentElement.dataset.perfilDocumento)),
           bib: gerarBib(doc),
@@ -1359,6 +1497,7 @@ async function restaurarUltimoProjeto(): Promise<void> {
     ultimoSalvo = instantaneo(r.doc);
     definirEstado('salvo');
     agendarAutoSalvar();
+    notificarProjetoProntoParaImagens();
     return;
   }
   // O arquivo mudou desde a última vez: o disco manda.
@@ -1367,6 +1506,7 @@ async function restaurarUltimoProjeto(): Promise<void> {
   ultimoSalvo = instantaneo(r.doc);
   lembrar();
   await app!.carregar(r.doc);
+  notificarProjetoProntoParaImagens();
   definirEstado('salvo');
 }
 
@@ -1389,6 +1529,8 @@ function ligarEventos(): void {
   // Voltou para a aba (depois de pedir a uma IA, ou de editar no editor de
   // texto): confere se o arquivo mudou enquanto a pessoa estava fora.
   window.addEventListener('focus', () => { conferirDisco(); });
+  // Com a aba à vista, o vigia nota a mudança sem precisar do foco.
+  setInterval(() => { void vigiarDisco(); }, VIGIA_MS);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') conferirDisco();
   });

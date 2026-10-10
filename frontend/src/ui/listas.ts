@@ -139,6 +139,7 @@ export interface OpcoesDasListas {
   previsualizarDocumento: (blocos: BlocoDaLista[], opcoes?: { seguir: string | null }) => void;
   /** Realce na folha. */
   destacar: (id: string | null) => void;
+  destacarArrasto?: (id: string | null, linha?: string | null) => void;
   /** Rola a folha até a página. */
   irParaPagina: (numero: number) => void;
   /** Escolhe a célula clicada na lista (o app abre o painel dela). */
@@ -169,7 +170,7 @@ interface SortableCriado {
 
 export function criarListasDeBlocos({
   elLista, elListaPretextuais = null, elPainelPretextuais = null, elListaRefs, numeros, paginas, referenciasCitadas, celulaAtual, redesenhar,
-  previsualizarDocumento, destacar, irParaPagina, selecionarCelula,
+  previsualizarDocumento, destacar, destacarArrasto = () => {}, irParaPagina, selecionarCelula,
   aoMudarEstrutura = () => {},
 }: OpcoesDasListas): { desenhar: () => void; ligarArrasto: () => void; estaArrastando: () => boolean } {
   // Um arrasto termina com um clique; sem esta trava o bloco seria selecionado
@@ -533,6 +534,7 @@ export function criarListasDeBlocos({
   /** Tira a cara de "pegada" de todas as linhas (pointerup/cancel/dragend). */
   function limparPegada(): void {
     for (const el of elLista.querySelectorAll('.segurando')) el.classList.remove('segurando');
+    if (!arrastando) destacarArrasto(null);
   }
 
   /** Conta as folhas iniciais do documento, inclusive versos em branco UNIP. */
@@ -885,14 +887,21 @@ export function criarListasDeBlocos({
     // inteira aqui a faria explodir a cada rolada. O arrasto (segurar) abre.
     if (e.button !== 0 || arrastando || e.pointerType === 'touch') return;
     const alvo = e.target as Element | null;
-    if (alvo?.closest('.acoes, .chev, .pagina-cabecalho')) return;
+    if (alvo?.closest('.acoes, .chev, .pagina-cabecalho, button, input, select, textarea, a')) return;
     const li = alvo?.closest<HTMLElement>('li[data-id], li.linha-filha');
     if (!li) return;
     li.classList.add('segurando');
+    destacarPegada(li);
     abrirTudoAte(li);
   });
   window.addEventListener('pointerup', limparPegada);
-  window.addEventListener('pointercancel', limparPegada);
+  window.addEventListener('pointercancel', () => { limparPegada(); destacarArrasto(null); });
+  window.addEventListener('blur', () => { limparPegada(); destacarArrasto(null); });
+
+  function destacarPegada(li: HTMLElement): void {
+    const id = li.dataset.id ?? li.dataset.dona ?? li.querySelector<HTMLElement>('[data-id]')?.dataset.id ?? null;
+    destacarArrasto(id, li.dataset.linha ?? null);
+  }
 
   /** Destaca o grupo onde a linha vai cair: a página ou o cabeçalho (ou nada). */
   function marcarAlvo(lista: Element | null | undefined): void {
@@ -911,7 +920,7 @@ export function criarListasDeBlocos({
   function ordemDaArvore(novosPorLinha: Map<string, string[]>): string[] {
     // Elementos pré-textuais ficam fora da sequência reordenável de conteúdo.
     const blocos: BlocoDaLista[] = st.doc.blocks;
-    const tiposDaSequencia: string[] = [TIPO_BLOCO.PRETEXTUAIS_ITA, TIPO_BLOCO.PRETEXTUAIS_UNIP, TIPO_BLOCO.PRETEXTUAIS_UNIFESP];
+    const tiposDaSequencia: string[] = [TIPO_BLOCO.PRETEXTUAIS_ITA, TIPO_BLOCO.PRETEXTUAIS_UNIP, TIPO_BLOCO.PRETEXTUAIS_UNIFESP, TIPO_BLOCO.PRETEXTUAIS_USP_IFSC, TIPO_BLOCO.PRETEXTUAIS_FAPESP];
     const ids = blocos
       .filter((b) => tiposDaSequencia.includes(b.tipo))
       .map((b) => b.id);
@@ -1001,6 +1010,7 @@ export function criarListasDeBlocos({
       touchStartThreshold: 6,
       onChoose: (e: EventoDoSortable & { originalEvent?: { pointerType?: string } }) => {
         if (e.originalEvent?.pointerType === 'touch') navigator.vibrate?.(12);
+        destacarPegada(e.item);
       },
       // Os botões, a seta e o cabeçalho da página (que navega) não arrastam.
       filter: '.acoes, .chev, .pagina-cabecalho',
@@ -1008,7 +1018,7 @@ export function criarListasDeBlocos({
       ghostClass: 'arrastando-fantasma',
       chosenClass: 'arrastando',
       dragClass: 'arrastando-ativo',
-      onStart: (e) => { arrastando = true; abrirTudoAte(e.item); },
+      onStart: (e) => { arrastando = true; destacarPegada(e.item); abrirTudoAte(e.item); },
       // O Sortable já moveu a linha no DOM quando emite `change`. A folha passa
       // a acompanhar o documento que a ÁRVORE representa AGORA — inclusive
       // quando o que mudou foi a ESTRUTURA (célula saindo da prancha, bloco
@@ -1019,6 +1029,7 @@ export function criarListasDeBlocos({
       // fora da vista (é o que faz a TELA acompanhar, e não só o desenho).
       onChange: (e) => {
         const plano = planoDaArvore({ arrastado: e.item });
+        destacarArrasto(plano.seguir, e.item.closest('.prancha-filhos') ? e.item.dataset.linha ?? null : null);
         previsualizarDocumento(plano.blocks, { seguir: plano.seguir });
       },
       onEnd: (e) => {

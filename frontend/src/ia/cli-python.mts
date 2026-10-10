@@ -17,6 +17,17 @@ const POS_TEXTUAIS_JSON = JSON.stringify(POS_TEXTUAIS_POR_PERFIL).replace(/</gu,
 /** Tupla Python dos cabeçalhos aceitos — a MESMA lista que o editor usa. */
 const FORMATOS_PYTHON = `(${FORMATOS_NDJSON_ACEITOS.map((formato) => `'${formato}'`).join(', ')})`;
 
+const NUMERO_LATEX = String.raw`-?\d+(?:\.\d+|\{,\}\d+)?`;
+
+/**
+ * Condição inicial de EDO no fim do latex de uma equação-figura: ", y(0) = 1",
+ * ", y'(0) = 0", ",\ x(2) = -0{,}5", ", y(0) = \frac{1}{2}". É o que o motor
+ * de figuras lê para desenhar a solução que passa por ela. Expressão regular
+ * válida em Python e em JS, e sem aspas duplas: a CLI e o conferidor do
+ * AGENTS.md a escrevem como r"…". Uma fonte só, para os dois concordarem.
+ */
+export const REGEX_CONDICAO_INICIAL = String.raw`\s*[,;](?:\\[ ,;!]|\s)*(?:\\dot\{?[a-zA-Z]\}?|[a-zA-Z]+'*)\s*\(\s*${NUMERO_LATEX}\s*\)\s*=\s*(?:-?\\frac\{${NUMERO_LATEX}\}\{${NUMERO_LATEX}\}|${NUMERO_LATEX})`;
+
 /** CLI standalone: Python 3 + biblioteca padrão; o schema continua sendo o do editor. */
 export const FONTE_CLI_PYTHON = String.raw`#!/usr/bin/env python3
 # gerado pelo editor Artbook: instrucoes v__VERSAO__
@@ -264,6 +275,48 @@ def ler_projeto(caminho, schema):
             'perfil': perfil, 'tem_fim_de_linha': bruto.endswith(b'\n')}
 
 
+# Condição inicial de EDO no fim do latex da equação-figura: ", y(0) = 1",
+# ", y'(0) = 0", ",\ x(2) = -0{,}5". O editor a lê dali e desenha a solução
+# que passa por ela; tirada a condição, sobra a equação, com uma igualdade só.
+RE_CONDICAO_INICIAL = re.compile(r"${REGEX_CONDICAO_INICIAL}")
+
+
+# Na integral, o motor só lê a função com parênteses: \sin(x)\,dx desenha,
+# \sin x\,dx não (\sin^2(x) e \sin\left(x\right) também desenham).
+RE_FUNCAO_SEM_PARENTESES = re.compile(r"\\(?:sin|cos|tan|sec|csc|cot|ln|log|exp)(?![a-zA-Z(^\\])")
+
+
+def partes_da_equacao(latex):
+    """O latex dividido nas vírgulas (e ;) fora de chaves e parênteses: 0{,}8 é
+    um número só, e x(t) = …, y(t) = … são duas partes."""
+    partes, atual, nivel = [], '', 0
+    for c in latex:
+        nivel += (c in '({[') - (c in ')}]')
+        if c in ',;' and nivel == 0:
+            partes.append(atual)
+            atual = ''
+        else:
+            atual += c
+    return partes + [atual]
+
+
+def aviso_da_figura(latex, tipo):
+    """Equação-figura que não vira o gráfico pedido, ou None se desenha."""
+    latex = latex if isinstance(latex, str) else ''
+    # Uma igualdade por parte: as paramétricas têm uma parte por coordenada, e
+    # a EDO tem a equação e as condições iniciais.
+    if (any(parte.count('=') > 1 for parte in partes_da_equacao(latex))
+            or '\\text' in latex or '\\quad' in latex
+            or (tipo in ('definite_integral', 'indefinite_integral') and RE_FUNCAO_SEM_PARENTESES.search(latex))):
+        return 'equacao_figura_nao_desenha'
+    condicoes = RE_CONDICAO_INICIAL.findall(latex)
+    # Sem condição a EDO não tem UMA solução para desenhar; a de 2ª ordem
+    # precisa de duas (y(0) e y'(0)).
+    if (tipo == 'ode_1st' and not condicoes) or (tipo == 'ode_2nd' and len(condicoes) < 2):
+        return 'edo_sem_condicao_inicial'
+    return None
+
+
 def conferir_documento(doc, schema):
     objetos = doc['objetos']
     refs = {b['d'].get('chave') for b in objetos[1:] if b.get('T') == 'r' and isinstance(b.get('d'), dict)}
@@ -290,6 +343,10 @@ def conferir_documento(doc, schema):
                     etiquetas[rotulo] = bloco['i']
         if bloco['T'] == 'f':
             imagens.append(dados.get('imagem'))
+        if bloco['T'] == 'e' and isinstance(dados.get('figura'), dict):
+            codigo = aviso_da_figura(dados.get('latex'), dados['figura'].get('tipo'))
+            if codigo:
+                avisos.append({'codigo': codigo, 'id': bloco['i']})
         tipo = next((t for t in TIPOS if t['chave'] == bloco['T']), None)
         inline = set()
         if tipo:
@@ -300,8 +357,12 @@ def conferir_documento(doc, schema):
                       and k not in ('bibtex', 'codigo', 'imagem', 'etiqueta', 'chave', 'ano',
                                     'credito', 'anoFonte', 'id', 'numero', 'prefixo', 'linguagem',
                                     'figuraLargura', 'orientadorGenero', 'coorientadorGenero', 'tema', 'modelo')}
+        if bloco['T'] == 'cronograma':
+            inline.add('descricoes')
         for chave in inline:
             valor = dados.get(chave)
+            if chave == 'descricoes' and isinstance(valor, list):
+                valor = '\n'.join(v for v in valor if isinstance(v, str))
             if isinstance(valor, str):
                 for match in re.finditer(r'\\cite(?:online)?\{([^}]+)\}', valor):
                     for citada in match.group(1).split(','):

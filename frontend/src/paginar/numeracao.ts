@@ -143,7 +143,8 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
       contagem.secao += 1;
       contagem.subsecao = 0;
       contagem.subsubsecao = 0;
-      numeros.set(b.id, `${prefixoAtual()}.${contagem.secao}`);
+      numeros.set(b.id, doc.estilo?.id?.startsWith('fapesp-') && contagem.capitulo === 0
+        ? String(contagem.secao) : `${prefixoAtual()}.${contagem.secao}`);
     },
     subsecao(b) {
       const pos = numeroDeSecaoPosTextual(b, 'subsecao');
@@ -208,6 +209,11 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
           numeros.set(`${b.id}:${linha.id}:codigo`, `Programa ${contagem.programa}`);
         }
       }
+    },
+    cronograma(b) {
+      const numero = proximoNumero('tabela');
+      numeros.set(b.id, `Tabela ${numero}`);
+      registrarRotulo(b.dados.etiqueta, 'tabela', 'Tabela', numero, b.id);
     },
     tabela(b) {
       const numero = proximoNumero('tabela');

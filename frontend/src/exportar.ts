@@ -80,8 +80,8 @@ export function gerarBib(doc: DocumentoExportavel): string {
  * que os chamadores antigos esperam.
  */
 function preambulo(doc: DocumentoExportavel, pacote: PacoteDePerfil): string {
-  const temTabela = doc.blocks.some((b) => b.tipo === TIPO_BLOCO.TABELA);
-  const temListrada = doc.blocks.some((b) => b.tipo === TIPO_BLOCO.TABELA && b.dados.listrada);
+  const temTabela = doc.blocks.some((b) => b.tipo === TIPO_BLOCO.TABELA || b.tipo === TIPO_BLOCO.CRONOGRAMA);
+  const temListrada = doc.blocks.some((b) => (b.tipo === TIPO_BLOCO.TABELA && b.dados.listrada) || b.tipo === TIPO_BLOCO.CRONOGRAMA);
   // O recorte automático das pranchas precisa do `trimclip` e da macro
   // `\pranchacobrir` — só entram quando alguma prancha pede recorte.
   const temRecorte = doc.blocks.some((b) => b.tipo === TIPO_BLOCO.PRANCHA && recorteAtivo(b.dados));

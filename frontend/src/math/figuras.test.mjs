@@ -224,3 +224,12 @@ test('opcoesDaEquacao: entrada vazia não lança e não oferece nada', async () 
   assert.deepEqual(opcoes, []);
   assert.equal(motivo, '');
 });
+
+test('opcoesDaEquacao: o mapa de contorno desenha contorno, não a superfície', async () => {
+  // O detector do nuwell devolve o candidato da superfície para o contorno, e o
+  // motor desenha pelo `type` do candidato: sem a troca, as duas saem iguais.
+  const { opcoes } = await opcoesDaEquacao('z = x^2 - y^2');
+  const tipoDe = (id) => opcoes.find((opcao) => opcao.id === id)?.candidate?.type;
+  assert.equal(tipoDe('contour_map'), 'contour_map');
+  assert.equal(tipoDe('surface_3d'), 'surface_3d', 'a superfície não pode ser afetada');
+});

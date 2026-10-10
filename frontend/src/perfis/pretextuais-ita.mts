@@ -431,7 +431,7 @@ export function entradasListasIta({ blocks = [], dados = {}, numeros = new Map()
       if (imagem || (legenda && !legendaDeExemplo)) figuras.push(item(`Figura ${numeroSemTipo(numeros.get(bloco.id ?? ''), 'Figura', figuras.length + 1)}${separador}${legenda || 'sem legenda'}`, '', bloco.id));
     } else if (bloco.tipo === 'equacao' && normalizarFigura(bloco.dados?.figura)) {
       figuras.push(item(`Figura ${numeroSemTipo(numeros.get(bloco.id ?? ''), 'Figura', figuras.length + 1)}${separador}${texto(bloco.dados?.legenda) || 'gráfico da equação'}`, '', bloco.id));
-    } else if (bloco.tipo === 'tabela') {
+    } else if (bloco.tipo === 'tabela' || bloco.tipo === 'cronograma') {
       const legenda = texto(bloco.dados?.legenda);
       if (legenda) tabelas.push(item(`Tabela ${numeroSemTipo(numeros.get(bloco.id ?? ''), 'Tabela', tabelas.length + 1)}${separador}${legenda}`, '', bloco.id));
     } else if (bloco.tipo === 'prancha') {

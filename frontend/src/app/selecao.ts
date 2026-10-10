@@ -46,8 +46,44 @@ function alvosDoBloco(id: string | null | undefined) {
     .filter((el) => (el as HTMLElement).dataset.id === id && !dentroDoMesmoBloco(el, id));
 }
 
+let alvoDeArrasto: { id: string; linha: string | null } | null = null;
+
+/** Realce contínuo: sobrevive à troca dos nós na prévia do arrasto. */
+function pintarArrastoNaFolha(): void {
+  elPaginas.querySelectorAll('[data-arrasto]').forEach(el => el.removeAttribute('data-arrasto'));
+  if (!alvoDeArrasto) return;
+  elPaginas.querySelectorAll('[data-sel], [data-celula-sel]').forEach(el => { el.removeAttribute('data-sel'); el.removeAttribute('data-celula-sel'); });
+  elPaginas.querySelectorAll('.piscando').forEach(el => el.classList.remove('piscando'));
+  const { id, linha } = alvoDeArrasto;
+  const alvos = linha
+    ? [...elPaginas.querySelectorAll<HTMLElement>('[data-celula-linha][data-celula-tipo]')]
+      .filter(el => el.dataset.celulaLinha === linha && el.closest<HTMLElement>('[data-id]')?.dataset.id === id)
+    : [...elPaginas.querySelectorAll<HTMLElement>('[data-id][data-nome]')]
+      .filter(el => el.dataset.id === id && !dentroDoMesmoBloco(el, id));
+  // Um bloco composto pode ter títulos, descrições e continuações com o mesmo
+  // id. O gesto acende apenas seu componente principal, nunca todos os trechos.
+  const principais = alvos.filter(el => el.matches('.cronograma, .prancha-editor, .tabela, .figura'));
+  const candidatos = principais.length ? principais : alvos;
+  const area = elArea.getBoundingClientRect();
+  const visivel = candidatos.find(el => { const r = el.getBoundingClientRect(); return r.height > 0 && r.bottom > area.top && r.top < area.bottom; });
+  const alvo = visivel ?? candidatos[0];
+  const unico = linha ? alvo?.closest<HTMLElement>('.prancha-linha') ?? alvo : alvo;
+  unico?.setAttribute('data-arrasto', '1');
+}
+
+function destacarArrastoNaFolha(id: string | null, linha: string | null = null): void {
+  alvoDeArrasto = id ? { id, linha } : null;
+  document.documentElement.toggleAttribute('data-arrasto-na-folha', !!id);
+  if (id) estado.piscada = null;
+  pintarArrastoNaFolha();
+  if (!id) marcarSelecao();
+  const primeiro = elPaginas.querySelector('[data-arrasto]');
+  if (primeiro) garantirNaVista(primeiro);
+}
+
 /** Realce do bloco selecionado na folha, sem reconstruir as páginas. */
 function marcarSelecao() {
+  if (alvoDeArrasto) { pintarArrastoNaFolha(); return; }
   elPaginas.querySelectorAll('[data-sel]').forEach((el: { removeAttribute: (arg0: string) => any; }) => el.removeAttribute('data-sel'));
   // A célula também se solta quando não há mais bloco selecionado.
   marcarCelulasPrancha();
@@ -195,6 +231,8 @@ function pintarPiscada() {
 export {
   alvosDoBloco,
   marcarSelecao,
+  destacarArrastoNaFolha,
+  pintarArrastoNaFolha,
   celulaPranchaDe,
   definirCelulaPrancha,
   marcarCelulasPrancha,

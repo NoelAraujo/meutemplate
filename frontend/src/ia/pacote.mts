@@ -89,6 +89,11 @@ function descreverTipos(tipos: readonly TipoCatalogo[], completos: ReadonlySet<s
 }
 
 function regrasDoPerfil(perfil: string): string {
+  if (perfil.startsWith('fapesp-')) return [
+    `FAPESP (${perfil}): preserve o roteiro e edite identificação e resumos no bloco pretextuais-fapesp.`,
+    perfil === 'fapesp-regular' ? 'Regular: 25 páginas de conteúdo, duas folhas PT/EN e espaço 1,5.' : 'Bolsas: 20 páginas e espaço duplo. Confira as normas específicas da modalidade.',
+    'Resumos de até 20 linhas. Confira os anexos e preencha o orçamento no SAGe.',
+  ].join('\n');
   if (perfil === 'tg-ita') {
     return [
       'TG ITA: figura primeiro; identificação e título abaixo no formato “Figura 4.1 - Título”.',

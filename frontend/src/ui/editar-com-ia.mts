@@ -7,6 +7,8 @@ import { selecionarTrecho } from '../ia/trecho.mts';
 import { comparar } from '../ia/comparar.mts';
 import { aplicarRespostaIA } from './aplicar-resposta-ia.mts';
 import { assinaturaDoTrecho, trechoMudou, type ExportacaoPendente } from '../ia/aplicar.mts';
+import { paraNDJSON, serializar } from '../projeto.mts';
+import { atualizarArquivosAgente, avisoRapido } from './persistencia.mts';
 
 const CHAVE_PENDENTE = 'artbook.ia.exportacao-pendente.v1';
 const LIMITE_TOKENS_PADRAO = 24_000;
@@ -56,6 +58,7 @@ function doMenuIa<T extends HTMLElement = HTMLElement>(id: string): T {
 }
 const botaoCopiarMenu = doMenuIa<HTMLButtonElement>('ia-copiar');
 const botaoColarMenu = doMenuIa<HTMLButtonElement>('ia-colar');
+const botaoAtualizarArquivos = doMenuIa<HTMLButtonElement>('ia-atualizar-arquivos');
 const avisoSala = doMenuIa('ia-bloqueio-sala');
 let revisaoAtual: Revisao | null = null;
 
@@ -382,3 +385,16 @@ if (listaBlocos) {
 
 botaoCopiarMenu.addEventListener('click', () => montarDialogoCopia());
 botaoColarMenu.addEventListener('click', montarDialogoCola);
+botaoAtualizarArquivos.addEventListener('click', async () => {
+  botaoAtualizarArquivos.disabled = true;
+  try {
+    const resultado = await atualizarArquivosAgente(paraNDJSON(serializar(st.doc)));
+    avisoRapido(resultado.atualizados
+      ? `${resultado.atualizados} arquivos do agente atualizados em ${resultado.pasta}.`
+      : `Os arquivos do agente em ${resultado.pasta} já estão atualizados.`);
+  } catch (erro) {
+    avisoRapido((erro as Error).message || 'Não foi possível atualizar os arquivos do agente.', 5000);
+  } finally {
+    botaoAtualizarArquivos.disabled = false;
+  }
+});

@@ -1,0 +1,78 @@
+/* Roteiros oficiais: fapesp.br/10408 (24/03/2025), fapesp.br/253.
+   Arial 12, entrelinha 1,5 e margens laterais 30/15 mm: Auxílio Regular.
+   Espaço duplo: bolsas. Complemento ABNT nas medidas não especificadas:
+   superior 30 mm, inferior 20 mm; bolsas com margem direita de 20 mm.
+   Justificação e recuo de 12,5 mm são convenções editoriais acadêmicas. */
+html[data-perfil-documento^="fapesp-"] {
+  --m-topo: 30mm;
+  --m-base: 20mm;
+  --m-lat: 30mm;
+  --mancha-w: 165mm;
+  --mancha-h: 247mm;
+  --col-texto: 165mm;
+  --mancha-font: Arial, 'Liberation Sans', Helvetica, sans-serif;
+  --corpo: 12pt;
+  --entrelinha: 18pt;
+  --capitulo: 12pt;
+  --abaixo-capitulo: 6pt;
+}
+html[data-perfil-documento="fapesp-bolsas"] { --entrelinha: 24pt; }
+html[data-perfil-documento^="fapesp-"] :is(.capitulo, .secao, .subsecao, .subsubsecao) {
+  font-family: var(--mancha-font);
+  font-size: 12pt;
+  line-height: var(--entrelinha);
+  font-weight: 700;
+  text-transform: none;
+}
+html[data-perfil-documento^="fapesp-"] .fapesp-rosto { font: 12pt/var(--entrelinha) var(--mancha-font); }
+html[data-perfil-documento^="fapesp-"] .fapesp-rosto h1 {
+  font: bold 12pt/var(--entrelinha) var(--mancha-font);
+  margin: 24pt 0 36pt;
+  text-align: center;
+  text-transform: uppercase;
+}
+html[data-perfil-documento^="fapesp-"] .fapesp-rosto h2 { font: bold 12pt/var(--entrelinha) var(--mancha-font); margin: 24pt 0 6pt; }
+html[data-perfil-documento^="fapesp-"] .fapesp-rosto p { margin: 12pt 0 0; font-weight: bold; }
+html[data-perfil-documento^="fapesp-"] .fapesp-rosto [contenteditable] { min-height: var(--entrelinha); }
+
+html[data-perfil-documento^="fapesp-"] .fapesp-rosto [contenteditable]:empty::before {
+  content: attr(data-placeholder);
+  color: #777;
+}
+@media print {
+  html[data-perfil-documento^="fapesp-"] .fapesp-rosto [contenteditable]:empty::before { content: none; }
+}
+
+/* Complemento ABNT: superior 30 mm, inferior 20 mm; nas bolsas,
+   direita 20 mm. O Regular mantém os 15 mm exigidos pela FAPESP.
+   Recuo de 12,5 mm e justificação: convenção editorial acadêmica. */
+html[data-perfil-documento="fapesp-bolsas"] {
+  --mancha-w: 160mm;
+  --col-texto: 160mm;
+}
+/* Folhas especiais não usam .mancha: precisam de posição e margens próprias. */
+html[data-perfil-documento^="fapesp-"] .pagina-pretextual.papel-fapesp-rosto {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  padding: var(--m-topo) 15mm var(--m-base) var(--m-lat);
+  text-align: justify;
+}
+html[data-perfil-documento="fapesp-bolsas"] .pagina-pretextual.papel-fapesp-rosto {
+  padding-right: 20mm;
+}
+
+html[data-perfil-documento^="fapesp-"] .fapesp-modalidade {
+  text-align: center;
+  font-weight: 700;
+}
+html[data-perfil-documento^="fapesp-"] .fapesp-rosto h2 {
+  text-align: center;
+  text-transform: uppercase;
+}
+html[data-perfil-documento^="fapesp-"] :is(.fapesp-resumo, .fapesp-abstract) {
+  text-align: justify;
+  text-indent: 0;
+}
+html[data-perfil-documento^="fapesp-"] .par { text-align: justify; text-indent: 12.5mm; }
+html[data-perfil-documento^="fapesp-"] .par-literal { text-indent: 0; }

@@ -1032,6 +1032,10 @@ li.nivel.fixado > .chev { color: var(--ui-acento); }
     transform: rotate(var(--leque-angulo));
     box-shadow: 0 2px 5px #00000018, 0 6px 14px #00000012;
   }
+  :root[data-pretextuais-empilhados] .papel[data-pilha-estilo="compacta"] .pretextuais-leque > span {
+    transform: translate(var(--pilha-deslocamento), var(--pilha-deslocamento));
+    box-shadow: 0 1px 3px #00000016;
+  }
   :root[data-pretextuais-empilhados] .papel[data-pilha-quantidade] > .pagina-pretextual {
     z-index: 1;
     background: #fff;
@@ -2012,7 +2016,14 @@ button.perigo:hover:not(:disabled) { background: var(--ui-erro); border-color: v
   .ia-modal .modal-conteudo { max-height: calc(100vh - 12px); padding: 14px; }
   .ia-pacote, .ia-resposta { min-height: 180px; max-height: 35vh; }
 }
-.ia-editar-topico { margin-inline-start: 6px; min-width: 24px; height: 22px; padding: 0 5px; color: var(--ui-acento); }
+/* Ação junto ao título: não herda a altura mínima dos controles gerais. */
+.lista-blocos .ia-editar-topico {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; min-width: 20px; height: 20px; min-height: 20px;
+  margin-inline-start: 4px; padding: 0;
+  font-size: 11px; line-height: 1; vertical-align: middle;
+  color: var(--ui-acento);
+}
 
 
 /* --- Cartões de instituição no CELULAR -------------------------------------
@@ -2138,3 +2149,29 @@ button.perigo:hover:not(:disabled) { background: var(--ui-erro); border-color: v
 /* A procedência do catálogo (unidade, cidade, fonte, data) NÃO tem estilo aqui
  * porque não aparece na tela: é registro nosso, em `perfis/cursos.mts` e em
  * `docs/arquitetura/CURSOS-E-PROGRAMAS.md`. */
+
+/* Contagem APR: fora do papel e sempre disponível na estrutura. */
+.fapesp-limite-paginas { margin: 4px 0 10px; padding: 9px 10px; border: 1px solid var(--ui-linha); border-radius: 6px; background: var(--ui-painel-2); color: var(--ui-texto); font-size: 12px; line-height: 1.45; }
+.fapesp-limite-paginas[hidden] { display: none; }
+.fapesp-limite-paginas strong { display: block; font-weight: 600; }
+.fapesp-limite-paginas p { margin: 5px 0; }
+.fapesp-limite-paginas small { display: block; margin-top: 4px; color: var(--ui-suave); font-size: 10.5px; }
+.fapesp-limite-paginas a { display: inline-block; margin-top: 5px; color: inherit; font-size: 10.5px; }
+.fapesp-limite-paginas[data-excedido="true"] { border-color: var(--ui-erro); background: color-mix(in srgb, var(--ui-erro) 7%, var(--ui-painel)); }
+.fapesp-limite-paginas[data-excedido="true"] strong, .fapesp-limite-paginas[data-excedido="true"] p { color: var(--ui-erro); }
+@media print { .fapesp-limite-paginas { display: none !important; } }
+
+/* Bloco na mão: realce estável na posição que a prévia está propondo.
+   Contorno e sombra não alteram a geometria medida pelo paginador. */
+.paginas [data-arrasto="1"] {
+  outline: 2px solid #b07e24 !important;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 5px #b07e241c;
+  background: #b07e2414;
+}
+@media print {
+  .paginas [data-arrasto="1"] { outline: none !important; box-shadow: none; background: none; }
+}
+/* Durante o gesto, o realce é exclusivo do bloco segurado. */
+:root[data-arrasto-na-folha] .paginas [data-campo]:not([data-arrasto]):is(:hover, :focus) { background: transparent; }
+:root[data-arrasto-na-folha] .paginas .bloco:not([data-arrasto]):hover { outline: none; }

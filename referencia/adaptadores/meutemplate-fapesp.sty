@@ -1,0 +1,11 @@
+% Modelo autoral FAPESP: vocabulário compartilhado e bibliografia autor-data.
+% A tipografia e as margens são declaradas no manifesto por modalidade.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{meutemplate-fapesp}[2026/10/09 v1 projeto FAPESP]
+\RequirePackage{meutemplate-academico}
+\RequirePackage[alf,abnt-emphasize=bf]{abntex2cite}
+% O roteiro usa seções primárias sem exigir capítulos em páginas separadas.
+\renewcommand{\mtoTituloSecundario}[1]{\section{#1}}
+
+% Convenção acadêmica: recuo de primeira linha de 1,25 cm.
+\AtBeginDocument{\setlength{\parindent}{1.25cm}}

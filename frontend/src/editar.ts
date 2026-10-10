@@ -29,6 +29,7 @@
 // ============================================================================
 
 import * as st from './state.ts';
+import { renomearAtividade } from './blocks/cronograma.mts';
 import { atualizarCelulaDaTabela } from './blocks/tabela.mts';
 import { CAMPO_UMA_LINHA, CAMPO_TEXTO_CRU, CAMPO_NOTAS, DATA_ATTR, CLASSE_CSS } from './constants.ts';
 import { registrarDiagnostico } from './diagnostico.mts';
@@ -280,6 +281,8 @@ export function guardarCaret(paginas: HTMLElement, _notas: MapaNotas): PontoCare
 }
 
 function chaveDe(el: HTMLElement): string {
+  if (el.hasAttribute('data-cronograma-atividade')) return `[data-id="${el.dataset.id}"][data-cronograma-atividade="${el.dataset.cronogramaAtividade}"]`;
+
   if (el.dataset.nota != null) return `[data-nota="${el.dataset.nota}"]`;
   if (el.hasAttribute('data-tabela-celula')) {
     return `[data-id="${el.dataset.id}"][data-tabela-linha="${el.dataset.tabelaLinha}"][data-tabela-coluna="${el.dataset.tabelaColuna}"]`;
@@ -390,6 +393,11 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
       return;
     }
 
+    if (el.hasAttribute('data-cronograma-atividade')) {
+      const atividades = renomearAtividade(bloco.dados, Number(el.dataset.cronogramaAtividade), textoDoPre(el));
+      if (atividades !== null) st.updateDados(bloco.id, 'atividades', atividades);
+      return;
+    }
     if (el.hasAttribute('data-tabela-celula')) {
       const valor = paraMarcacao(el, notas(), st.doc.literal).replace(/\s*\n+\s*/g, ' ');
       const tabela = atualizarCelulaDaTabela(bloco.dados.tabela,
@@ -697,6 +705,7 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
     // a composição final é aplicada pelo callback colaborativo no compositionend.
     if (compondo && composicaoColaborativa) return;
     if (leituraAtiva()) { redesenharComCaret(); return; }
+    if (el.classList.contains('cronograma-descricao')) el.classList.toggle('cronograma-descricao-em-branco', !textoDoPre(el).trim());
     if (!ativo || ativo.el !== el) ativo = { el, id: el.dataset.id, campo: el.dataset.campo, mudou: false };
     if (!ativo.mudou) { st.checkpoint(); ativo.mudou = true; }   // um desfazer por sessão
     aplicar(el);
@@ -745,7 +754,7 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
       return;
     }
     if (e.key !== 'Enter') return;
-    if (el.hasAttribute('data-pretextual-uma-linha')) { e.preventDefault(); el.blur(); return; }
+    if (el.hasAttribute('data-pretextual-uma-linha') || el.hasAttribute('data-cronograma-atividade')) { e.preventDefault(); el.blur(); return; }
     if (UMA_LINHA.has(nomeCampo(campo)) || campo === CAMPO_NOTAS) { e.preventDefault(); el.blur(); return; }
     if (TEXTO_CRU.has(nomeCampo(campo))) return;                  // linha nova: natural
     if (st.doc.literal) return;                                  // literal: Enter = quebra de linha
