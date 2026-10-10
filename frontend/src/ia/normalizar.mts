@@ -1,5 +1,6 @@
 import { CATALOGO, tipoPorNome, type CampoCatalogo, type TipoCatalogo } from '../blocks/catalogo.mts';
 import { normalizarPrancha } from '../blocks/prancha.mts';
+import { TIPOS_DE_FIGURA } from '../math/figuras-opcoes.mts';
 import { analisarBibTeX, dadosDaEntradaBibTeX } from '../bibtex.mts';
 import { citacoes, type AvisoCitacao } from './citacoes.mts';
 import type { Extraido } from './extrair.mts';
@@ -236,6 +237,20 @@ export function normalizar(extraido: Extraido, contexto: ContextoNormalizacao): 
       if (dados.linhas !== undefined && !Array.isArray(dados.linhas)) {
         problema(saida.erros, 'N14-prancha', posicao, 'As linhas da prancha têm formato inválido.', 'Envie "linhas" como uma lista de células de figura e código.', id);
         continue;
+      }
+      for (const linha of dados.linhas as Array<Record<string, unknown>>) {
+        const figura = linha && ehObjeto(linha.figura) ? linha.figura : null;
+        if (figura?.tipo !== 'grafico') continue;
+        const config = ehObjeto(figura.grafico) ? figura.grafico : {};
+        if (config.tipo !== undefined && !TIPOS_DE_FIGURA.includes(String(config.tipo))) {
+          problema(saida.avisos, 'N26-grafico-tipo', posicao, 'O tipo do gráfico da subfigura é desconhecido; será usado o mapa de contorno.',
+            `Use um tipo de figura da lista permitida, como contour_map para z = x^2-y^2.`, id);
+        }
+        const latex = typeof figura.equacaoLatex === 'string' ? figura.equacaoLatex : '';
+        if ((latex.match(/=/gu) ?? []).length > 1 || /\\text\b/u.test(latex)) {
+          problema(saida.avisos, 'N25-figura-sem-grafico', posicao, 'A equação da subfigura tem mais de uma igualdade ou unidade em \\text; o gráfico pode não ser desenhado.',
+            'Use uma expressão plotável, por exemplo z = x^2-y^2 para contour_map, sem encadear igualdades nem incluir unidade.', id);
+        }
       }
       const normalizada = normalizarPrancha({ id, tipo: tipo.tipo, dados });
       Object.assign(dados, normalizada.dados);

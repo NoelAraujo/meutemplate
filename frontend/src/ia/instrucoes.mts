@@ -28,9 +28,10 @@
  *    cobra a coerência entre o catálogo, esta função e a CLI.
  */
 import { esquemaPosTextual } from '../perfis/pos-textuais.mts';
+import { EXEMPLO_FIGURA_MISTA } from './exemplo-figura-composta.mts';
 
 /** Instruções-base versionadas para orientar a edição de um trecho com IA. */
-export const VERSAO_INSTRUCOES = 'instrucoes v4';
+export const VERSAO_INSTRUCOES = 'instrucoes v6';
 /** A sintaxe dos campos de texto: vale para a resposta colada e para o arquivo. */
 export const SINTAXE_INLINE = `SINTAXE INLINE
 Nos campos de texto, preserve a sintaxe inline do editor: **negrito**,
@@ -168,7 +169,7 @@ Exemplo completo (tabela no Apêndice A; o bloco ${bloco} tem "i":"bnjxa2kd4"):
 }
 
 export function montarRegrasDoTemplate(perfil: string): string {
-  if (perfil.startsWith('fapesp-')) return `FAPESP: modelo autoral baseado no roteiro oficial.
+  const regrasFapesp = perfil.startsWith('fapesp-') ? `FAPESP: modelo autoral baseado no roteiro oficial.
 Edite o bloco pretextuais-fapesp existente (linha com "T":"pretextuais-fapesp"): titulo, tituloIngles, pesquisador, instituicao,
 candidato, modalidade, resumo e abstract. Não invente pesquisadores, instituições ou resultados.
 Resumos: até 20 linhas. Auxílio Regular: duas folhas de rosto PT/EN, espaço 1,5,
@@ -234,7 +235,7 @@ alterar, incluindo o array completo de descricoes se escrever descrições:
   python3 artbook.py alterar --id ID_CRONOGRAMA --dados-arquivo cronograma.json
 Não use --campo descricoes.0 na CLI: passe descricoes como array em --dados-arquivo.
 Finalize com conferir e examine os avisos. O limite de linhas e páginas precisa
-ser conferido no PDF final; a CLI não mede a diagramação.`;
+ser conferido no PDF final; a CLI não mede a diagramação.` : null;
   const bloco = blocoPretextualDoTemplate(perfil);
   const pretextual = bloco?.nome ?? '';
   const chavePretextual = bloco?.chave ?? '';
@@ -272,11 +273,92 @@ primeira linha são os cabeçalhos, e todas as linhas têm o mesmo número de
 colunas. Preencha d.legenda (sem "Tabela 1 -": o número é automático) e
 d.credito com a fonte dos dados (ou "Autoria Própria").`;
 
-  if (perfil === 'tg-ita') return [preTextuais, orientacao, tabelas, regrasDeApendiceLetrado('tg-ita', 'No TG ITA o apêndice e o anexo são identificados por LETRA — "APÊNDICE A – Título" —, como a ABNT e o modelo do ITA (a própria classe do ITA imprime o rótulo e a letra).')].join('\n\n');
+  const figuraComposta = `FIGURA COM SUBFIGURAS (a), (b)
+Nos templates acadêmicos, uma figura com partes é UM bloco Prancha ("T":"P"). Ela sai como
+"Figura 1 - Título", com as imagens lado a lado marcadas (a), (b)… e as
+descrições "(a) …; (b) …" embaixo. Não escreva "(a)", "(b)" nem o número à
+mão, e não faça duas figuras separadas: a letra e o número são automáticos.
+- d.titulo: o título da figura inteira. Na interface, use Inserir → Figura com
+  subfiguras; o título pode ser editado no mesmo inspetor da parte selecionada.
+- d.linhas: uma linha por subfigura, na ordem (a), (b)…, com id distinto
+  (l0, l1…) e "codigo":null. Em figura: imagem (arquivo que já existe em
+  imagens/), figuraLargura (fração da largura da célula: "1" ocupa toda a célula,
+  "0.75" ocupa 75%), legendaFigura (a descrição da parte), credito ("Autoria
+  Própria" ou \\citeonline{chave}, como em CITAR A FONTE DE UMA FIGURA) e
+  etiqueta ("fig:nome-a"), que \\ref{fig:nome-a} cita como "Figura 1(a)".
+As partes ficam em duas colunas e centralizadas verticalmente em cada fileira.
+figuraLargura não muda o número de colunas. Cada subfigura aceita figura.tipo
+"imagem", "equacao", "tikz" ou "grafico". Para fórmulas estáticas, preencha
+equacaoLatex. Para TikZ, grave o fonte em figura.tikz e deixe figura.imagem
+vazio: ao abrir/recarregar, o site compila automaticamente e salva o PNG. A
+pasta precisa estar autorizada; em colaboração, use a compilação manual.
+Para editar ou recompilar, selecione "Desenho TikZ" e use "Compilar TikZ e
+inserir na subfigura" no inspetor: Compilar, depois Inserir imagem. Também é
+possível alterar o fonte pela CLI e limpar figura.imagem para gerar outra imagem.
+A CLI Python não compila TikZ; não invente um PNG nem grave URLs blob: no arquivo.
+Para um gráfico de equação, use figura.tipo "grafico", equacaoLatex e
+figura.grafico (tipo, altura e opcoes). Exemplo de mapa de contorno:
+{"tipo":"grafico","equacaoLatex":"z=x^2-y^2","grafico":{"tipo":"contour_map",
+"altura":60,"opcoes":{"showGrid":true,"palette":"viridis","enforce1to1":false}}}. O editor
+renderiza o gráfico dinamicamente na página e gera o PNG ao exportar o LaTeX;
+figura.graficoPng é cache gerenciado pelo site, não crie nem edite esse campo.
+Legendas, créditos e etiquetas pertencem à parte, e as letras/numeração são
+automáticas.
+enforce1to1: false permite que contour_map preencha o painel retangular;
+true mantém escala igual dos eixos. Use booleanos; a altura é em mm, de 20 a
+160 (padrão 60). O site usa a mesma largura e configuração na imagem exportada.
+Grave em dados.json e rode \`python3 artbook.py inserir --tipo prancha --depois ID --dados-arquivo dados.json\`:
+{"titulo":"Comparação entre os dois métodos de medição","linhas":[{"id":"l0","figura":{"imagem":"imagens/metodo-a.png","figuraLargura":"1","legendaFigura":"Método por contato","credito":"Autoria Própria","etiqueta":"fig:metodo-a"},"codigo":null},{"id":"l1","figura":{"imagem":"imagens/metodo-b.png","figuraLargura":"1","legendaFigura":"Método óptico","credito":"\\\\citeonline{nasa2024terra}","etiqueta":"fig:metodo-b"},"codigo":null}]}
+EXEMPLO COMPLETO: IMAGEM, FÓRMULA, GRÁFICO E TIKZ
+Antes, salve uma imagem própria em imagens/metodo-a.png. Grave o JSON abaixo
+em figura-composta.json (sem cercas Markdown):
+${EXEMPLO_FIGURA_MISTA}
+\`python3 artbook.py inserir --tipo prancha --fim --dados-arquivo figura-composta.json --simular\`
+\`python3 artbook.py inserir --tipo prancha --fim --dados-arquivo figura-composta.json\`
+\`python3 artbook.py conferir\`
+A simulação não grava o projeto. A inserção preserva os outros blocos e cria
+um ID novo. Recarregue o projeto no site para desenhar o gráfico e compilar o
+TikZ; o Python não gera esses PNGs. Para editar uma composição existente, use
+\`python3 artbook.py alterar --id ID --dados-arquivo figura-composta.json --simular\`
+e depois o mesmo comando sem --simular. Ajuste os ids das linhas e etiquetas
+ao projeto e preserve as partes existentes que não fazem parte da alteração.
+No texto: "A \\ref{fig:metodo-a} mostra o método por contato, e a \\ref{fig:metodo-b}, o óptico."`;
 
-  if (perfil === 'tcc-unip') return [preTextuais, orientacao, tabelas, regrasDeApendiceLetrado('tcc-unip', 'No TCC UNIP o apêndice e o anexo são identificados por LETRA — "APÊNDICE A – Título" —, como manda a ABNT.')].join('\n\n');
+  if (regrasFapesp) return [regrasFapesp, tabelas, figuraComposta].join('\n\n');
 
-  if (perfil === 'artbook') return [tabelas, `APÊNDICES
+  if (perfil === 'tg-ita') return [preTextuais, orientacao, tabelas, figuraComposta, regrasDeApendiceLetrado('tg-ita', 'No TG ITA o apêndice e o anexo são identificados por LETRA — "APÊNDICE A – Título" —, como a ABNT e o modelo do ITA (a própria classe do ITA imprime o rótulo e a letra).')].join('\n\n');
+
+  if (perfil === 'tcc-unip') return [preTextuais, orientacao, tabelas, figuraComposta, regrasDeApendiceLetrado('tcc-unip', 'No TCC UNIP o apêndice e o anexo são identificados por LETRA — "APÊNDICE A – Título" —, como manda a ABNT.')].join('\n\n');
+
+  if (perfil === 'artbook') return [tabelas, `PRANCHAS, TIKZ E GRÁFICOS
+Mantenha cada bloco Prancha ("T":"P") como página inteira. Uma linha com figura
+pode ter tipo "imagem", "equacao", "tikz" ou "grafico". A equação estática usa
+equacaoLatex. Para TikZ, grave o fonte em figura.tikz com figura.imagem vazio:
+o site compila automaticamente ao abrir/recarregar, fora da sala colaborativa
+e quando a pasta está autorizada. Para recompilar um PNG existente, escolha
+"Desenho TikZ" e use "Compilar TikZ e inserir na subfigura" no inspetor,
+ou altere o fonte e limpe figura.imagem. Não invente caminho de imagem.
+Para gráfico dinâmico, use figura.tipo "grafico", equacaoLatex e a configuração
+figura.grafico. Exemplo de mapa de contorno:
+{"tipo":"grafico","equacaoLatex":"z=x^2-y^2","grafico":{"tipo":"contour_map",
+"altura":60,"opcoes":{"showGrid":true,"palette":"viridis","enforce1to1":false}}}. O editor
+renderiza a figura na página e cria figura.graficoPng ao exportar o LaTeX; esse
+campo é cache e não deve ser fabricado nem editado manualmente. A legenda, o
+crédito e a etiqueta ficam na própria parte.
+enforce1to1: false libera a proporção dos eixos do contorno para preencher o
+painel. figuraLargura é relativa à célula ("1" ou "0.75"); no modelo Livre,
+ela não muda o número de colunas. Os outros modelos da Prancha definem os slots.
+EXEMPLO COMPLETO: IMAGEM, FÓRMULA, GRÁFICO E TIKZ
+Salve uma imagem própria em imagens/metodo-a.png e grave este JSON em
+figura-composta.json, sem cercas Markdown:
+${EXEMPLO_FIGURA_MISTA}
+\`python3 artbook.py inserir --tipo prancha --fim --dados-arquivo figura-composta.json --simular\`
+\`python3 artbook.py inserir --tipo prancha --fim --dados-arquivo figura-composta.json\`
+\`python3 artbook.py conferir\`
+Recarregue o projeto no site: o Python grava/valida os dados; o site desenha o
+gráfico, compila o TikZ e gera os PNGs. Nunca preencha figura.graficoPng à mão.
+
+APÊNDICES
 O template Artbook não tem apêndice. Não invente um nem use _posTextual; se
 pedirem um apêndice, pergunte em qual seção existente o conteúdo deve entrar.`].join('\n\n');
 
@@ -288,7 +370,7 @@ A folha de rosto, o verso com a ficha catalográfica, o resumo, o abstract, as
 listas e o sumário moram no bloco pretextuais-ita (linha com "T":"I"). Ele já
 existe quando o autor o inseriu: edite os campos dele, nunca crie outro. Na pós
 NÃO existe capa — a primeira folha é a de rosto, com a natureza do trabalho e a
-banca na mesma página.`, orientacao, tabelas, regrasDeApendiceLetrado('tese-ita',
+banca na mesma página.`, orientacao, tabelas, figuraComposta, regrasDeApendiceLetrado('tese-ita',
     'Na Tese ITA o apêndice e o anexo são identificados por LETRA — "APÊNDICE A – Título" —, como a ABNT e o modelo do ITA (a própria classe do ITA imprime o rótulo e a letra).')].join('\n\n');
   }
 
@@ -304,7 +386,7 @@ autor o inseriu: edite os campos dele, nunca crie outro.
 O resumo da UNIFESP é ESTRUTURADO, em quatro partes: Objetivo, Métodos,
 Resultados e Conclusão (norma 4.1.12). Não escreva o resumo em parágrafo único.
 A declaração de uso de IA generativa é obrigatória (norma 4.1.10); quando não
-houve uso, fica a declaração negativa.`, orientacaoUnifesp, tabelas, `APÊNDICES E ANEXOS
+houve uso, fica a declaração negativa.`, orientacaoUnifesp, tabelas, figuraComposta, `APÊNDICES E ANEXOS
 Na UNIFESP o apêndice e o anexo são identificados por NÚMEROS consecutivos —
 "Apêndice 1 – Questionário inicial (maternidade)", não "APÊNDICE A" (norma
 4.3.1/4.3.2). Os campos são os mesmos do TCC UNIP: temApendice, tituloApendice e
@@ -348,7 +430,7 @@ contrário do ITA). orientadorGenero e coorientadorGenero decidem o rótulo
 linha da coorientação.
 Para a ficha catalográfica preencha também orientadorCorpoFicha ("orientadora
 Elisa Gonçalves Rodrigues") e orientadorFicha ("Rodrigues, Elisa Gonçalves,
-orient"), que é o formato que a Biblioteca usa.`, tabelas, regrasDeApendiceLetrado('usp-ifsc', 'A USP IFSC identifica o apêndice e o anexo por LETRA — "APÊNDICE A – Título" —, como a ABNT e o modelo do USPSC.'), `CITAÇÕES
+orient"), que é o formato que a Biblioteca usa.`, tabelas, figuraComposta, regrasDeApendiceLetrado('usp-ifsc', 'A USP IFSC identifica o apêndice e o anexo por LETRA — "APÊNDICE A – Título" —, como a ABNT e o modelo do USPSC.'), `CITAÇÕES
 A USP IFSC usa o sistema NUMÉRICO (a classe carrega "abntex2-num-USPSC"): a
 chamada no texto sai como número e a lista de Referências é numerada na ordem de
 citação, com a entrada no formato ABNT — não é Vancouver. Continue citando com
@@ -358,7 +440,7 @@ numera a lista.`].join('\n\n');
 
   // Perfil acadêmico ainda sem gerador de pré-textuais.
   if (!['tg-ita', 'tcc-unip', 'artbook'].includes(perfil)) {
-    return [tabelas, `TEMPLATE ${perfil}
+    return [tabelas, figuraComposta, `TEMPLATE ${perfil}
 Este template ainda não tem bloco de páginas pré-textuais no projeto.ndjson:
 capa, folha de rosto e resumo não são gerados pelo editor. Não crie um bloco
 "pretextuais-ita", "pretextuais-unip", "pretextuais-unifesp" nem
@@ -366,6 +448,6 @@ capa, folha de rosto e resumo não são gerados pelo editor. Não crie um bloco
 Escreva só o corpo do trabalho.`].join('\n\n');
   }
 
-  return [orientacao, tabelas,
+  return [orientacao, tabelas, figuraComposta,
     `Template ${perfil}: use só os campos listados e não invente suporte a apêndices.`].join('\n\n');
 }

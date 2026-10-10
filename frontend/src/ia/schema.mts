@@ -93,14 +93,17 @@ const ESQUEMA_DA_FIGURA: EsquemaJSON = {
         + 'parametric_surface_3d: \\vec{r}(u,v) = (u, v, u^2 - v^2); vector_field_2d: \\vec{F}(x,y) = (-y, x); '
         + 'vector_field_3d: \\vec{F}(x,y,z) = (y, -x, 0{,}5z); pde_heat: u_t = 0{,}1 u_{xx}.',
     },
-    altura: { type: 'number', description: 'Altura do gráfico em mm, de 40 a 80 (padrão 60).' },
+    altura: { type: 'number', description: 'Altura do gráfico em mm, de 20 a 160; recomendado 40 a 80 (padrão 60).' },
     opcoes: {
       type: 'object',
+      properties: {
+        enforce1to1: { type: 'boolean', description: 'true mantém escala igual dos eixos; false libera a proporção do quadro, inclusive em contour_map.' },
+      },
       description: 'Opcional; números vão como texto ("10"). 2D, integrais e EDOs: windowXMin, '
         + 'windowXMax, windowYMin, windowYMax (enquadram; na EDO o eixo x é o tempo). Superfícies, '
         + 'contorno, calor e campos vetoriais: domainXMin, domainXMax, domainYMin, domainYMax (e '
         + 'domainZMin, domainZMax no campo 3D: a região calculada). showGrid, showAxisLabels, '
-        + `showLegend, showColorbar: true/false. palette (nos coloridos): ${PALETAS.map((p) => p.valor).join(', ')}. `
+        + `showLegend, showColorbar, enforce1to1: true/false. palette (nos coloridos): ${PALETAS.map((p) => p.valor).join(', ')}. `
         + 'Animação: só o vector_field_2d anima, e ele já vem parado (linhas de corrente); '
         + 'para animar de propósito, useStreamlines: false (e particleCount, particleSpeed, '
         + 'trailLength ajustam as partículas). Chave que o tipo não usa é ignorada.',
@@ -109,9 +112,38 @@ const ESQUEMA_DA_FIGURA: EsquemaJSON = {
   additionalProperties: false,
 };
 
+/** Configuração de conteúdo de uma subfigura em uma linha de Prancha. */
+const ESQUEMA_DA_SUBFIGURA: EsquemaJSON = {
+  type: 'object',
+  properties: {
+    tipo: { enum: ['imagem', 'equacao', 'tikz', 'grafico'] },
+    imagem: { type: 'string' },
+    tikz: { type: 'string' },
+    equacaoLatex: { type: 'string' },
+    grafico: ESQUEMA_DA_FIGURA,
+    graficoPng: { type: 'object', properties: {
+      assinatura: { type: 'string' }, caminho: { type: 'string' }, largura: { type: 'number' },
+      altura: { type: 'number' }, dpi: { type: 'number' },
+    }, additionalProperties: false },
+    figuraLargura: { anyOf: [{ type: 'string' }, { type: 'number' }] },
+    legendaFigura: { type: 'string' },
+    credito: { type: 'string' },
+    etiqueta: { type: 'string' },
+    imagemLargura: { type: 'number' },
+    imagemAltura: { type: 'number' },
+  },
+  additionalProperties: false,
+};
+
 function esquemaDeBloco(tipo: TipoCatalogo): EsquemaJSON {
   const propriedades = propriedadesDeObjeto(tipo.campos, tipo.defaults);
   if (tipo.tipo === 'equacao' && propriedades.figura) propriedades.figura = ESQUEMA_DA_FIGURA;
+  if (tipo.tipo === 'prancha') {
+    const linhas = propriedades.linhas as { items?: { properties?: Record<string, EsquemaJSON> } } | undefined;
+    if (linhas?.items?.properties?.figura) {
+      linhas.items.properties.figura = { anyOf: [ESQUEMA_DA_SUBFIGURA, { type: 'null' }] };
+    }
+  }
   if (!tipo.tipo.startsWith('pretextuais-')) propriedades._posTextual = {
     type: 'object',
     description: 'Metadados internos de posição, usados pelo template TCC UNIP em apêndices e anexos.',

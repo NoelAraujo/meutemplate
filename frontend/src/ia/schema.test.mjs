@@ -44,6 +44,7 @@ function validar(valor, esquema) {
   if (esquema.type === 'boolean') return typeof valor === 'boolean';
   if (esquema.type === 'integer') return Number.isInteger(valor);
   if (esquema.type === 'number') return typeof valor === 'number' && Number.isFinite(valor);
+  if (esquema.type === 'null') return valor === null;
   return true;
 }
 
@@ -58,4 +59,25 @@ test('schema mínimo rejeita campo inventado e tipo de dado incorreto', () => {
   const ramo = ramosDeBloco.find(({ properties }) => properties.T.const === 'p');
   assert.equal(validar({ i: 'b12345678', T: 'p', d: { texto: 'ok', estilo: 'inventado' } }, ramo), false);
   assert.equal(validar({ i: 'b12345678', T: 'p', d: { texto: { x: 1 } } }, ramo), false);
+});
+
+test('schema da prancha valida os formatos imagem, equação, TikZ e gráfico', () => {
+  const ramo = ramosDeBloco.find(({ properties }) => properties.T.const === 'P');
+  const figura = ramo.properties.d.properties.linhas.items.properties.figura;
+  const parte = (tipo, extras = {}) => {
+    const d = structuredClone(CATALOGO.find((item) => item.tipo === 'prancha').defaults);
+    d.linhas = [{ id: 'l1', codigo: null, figura: { tipo, legendaFigura: 'Parte', credito: 'Autoria Própria', etiqueta: 'fig:parte', ...extras } }];
+    return { i: 'b12345678', T: 'P', d };
+  };
+  for (const linha of [
+    parte('imagem', { imagem: 'imagens/parte.png' }),
+    parte('equacao', { equacaoLatex: 'x^2+y^2=1' }),
+    parte('tikz', { imagem: 'imagens/tikz.png', tikz: String.raw`\begin{tikzpicture}\end{tikzpicture}` }),
+    parte('grafico', { equacaoLatex: 'z=x^2-y^2', grafico: { tipo: 'contour_map', altura: 60, opcoes: { showGrid: true } } }),
+  ]) assert.equal(validar(linha, ramo), true, linha.d.linhas[0].figura.tipo);
+  assert.equal(validar(parte('grafico', { equacaoLatex: 'z=x^2-y^2', grafico: { tipo: 'inventado' } }), ramo), false);
+  assert.equal(validar(parte('grafico', { equacaoLatex: 'z=x^2-y^2', grafico: { tipo: 'contour_map', opcoes: { enforce1to1: false } } }), ramo), true);
+  assert.equal(validar(parte('grafico', { equacaoLatex: 'z=x^2-y^2', grafico: { tipo: 'contour_map', opcoes: { enforce1to1: 'false' } } }), ramo), false);
+  assert.equal(validar({ id: 'l1', figura: null, codigo: {} }, ramo.properties.d.properties.linhas.items), true);
+  assert.equal(validar({}, figura), true);
 });

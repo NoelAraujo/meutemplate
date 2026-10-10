@@ -13,7 +13,7 @@ import { montarRegrasDoTemplate, SINTAXE_INLINE } from './instrucoes.mts';
  * arquivo, não resposta no chat). Subir este número regrava os arquivos que
  * ainda têm o marcador de uma versão anterior.
  */
-export const VERSAO_ARQUIVOS_INSTRUCOES = 13;
+export const VERSAO_ARQUIVOS_INSTRUCOES = 18;
 const MARCADOR = `gerado pelo editor Artbook: instrucoes v${VERSAO_ARQUIVOS_INSTRUCOES}`;
 
 export interface ResultadoInstrucoesPasta {
@@ -46,6 +46,12 @@ const BIBTEX_LIVRO = '@book{silva2020,\n  author = {Maria Silva and João Souza}
 const BIBTEX_NORMA = '@book{abnt6118,\n  author = {{Associação Brasileira de Normas Técnicas}},\n'
   + '  title = {NBR 6118: projeto de estruturas de concreto -- procedimento},\n  address = {Rio de Janeiro},\n'
   + '  publisher = {ABNT},\n  year = {2014}\n}';
+
+// Página da web: url e urldate viram "Disponível em: … Acesso em: …" na lista.
+// Órgão com "and" no nome também vai entre chaves duplas (é UM autor).
+const BIBTEX_ONLINE = '@online{nasa2024terra,\n  author = {{National Aeronautics and Space Administration}},\n'
+  + '  title = {Blue Marble: imagem composta da Terra},\n  year = {2024},\n'
+  + '  url = {https://science.nasa.gov/earth/earth-observatory/blue-marble/},\n  urldate = {2026-10-09}\n}';
 
 /** Os campos do bloco de pré-textuais do perfil (ele não tem linha-modelo: já existe). */
 function camposDosPretextuais(perfil: string): string {
@@ -174,8 +180,8 @@ RECEITAS
   números, ponto, hífen ou sublinhado. A imagem precisa existir no disco antes
   de gravar o bloco com a CLI.
   Para imagens externas, use apenas material em domínio público ou com licença
-  que permita o uso pretendido. Registre autor, fonte/URL e licença no campo
-  \`credito\` da figura. Se não conseguir confirmar os direitos, se houver dúvida
+  que permita o uso pretendido, e cite a fonte como manda CITAR A FONTE DE UMA
+  FIGURA (abaixo). Se não conseguir confirmar os direitos, se houver dúvida
   sobre qual imagem ou representação científica usar, ou se a escolha envolver
   pessoa real, logotipo ou imagem institucional, pergunte ao usuário antes de
   escolher ou incluir. Não trate uma imagem encontrada publicamente na web como
@@ -183,7 +189,8 @@ RECEITAS
   Na figura ("T":"f"), \`d.imagem\` é o caminho relativo, por exemplo
   \`imagens/diagrama-metodo.png\`; preencha \`d.legenda\` e \`d.credito\`. Para uma
   imagem criada pelo agente, indique autoria própria e que foi gerada por IA
-  quando aplicável; para uma imagem externa, registre autor, fonte/URL e licença.
+  quando aplicável; para uma imagem externa, cite a fonte (CITAR A FONTE DE UMA
+  FIGURA, abaixo).
   Exemplo completo, rodado na pasta do projeto (substitua \`ID\` por um bloco
   existente ou use \`--fim\`):
   \`mkdir -p imagens\`
@@ -203,6 +210,56 @@ RECEITAS
   exportar o pacote LaTeX pelo site, as imagens locais citadas também são
   incluídas no ZIP.
   d.etiqueta "fig:nome" permite citar com \\ref{fig:nome}.
+${perfil === 'artbook' ? `- No Artbook, mantenha as pranchas de composição como páginas inteiras.` : `- Figuras com subfiguras (a), (b): use UM bloco Prancha ("T":"P") como figura composta.
+  Na interface, use Inserir → Figuras, tabelas e código → Figura com subfiguras.
+  O botão cria duas partes; + subfigura acrescenta outras. O título geral é um
+  campo normal do inspetor, disponível também ao selecionar uma parte.
+  Cada linha com figura vira uma parte, em ordem alfabética; preencha legendaFigura,
+  credito e etiqueta em cada parte. Use d.titulo para o título geral. O sistema
+  numera a figura e as letras automaticamente; não escreva (a)/(b) manualmente.
+  Cada linha pode ter figura.tipo "imagem", "equacao", "tikz" ou "grafico".
+  Para equações estáticas, preencha equacaoLatex. Para TikZ, grave figura.tikz
+  com o fonte e figura.imagem vazio. Ao abrir/recarregar o projeto, o site
+  compila o desenho automaticamente, salva o PNG e preenche figura.imagem.
+  Se a pasta precisar de permissão, o bloco aguarda; em uma sala colaborativa,
+  a compilação é manual. O usuário pode selecionar a parte, escolher "Desenho
+  TikZ" e usar "Compilar TikZ e inserir na subfigura" no inspetor: Compilar,
+  depois Inserir imagem. Para refazer um desenho com PNG existente, use esse
+  editor ou altere o fonte e limpe figura.imagem para solicitar geração automática.
+  A CLI Python grava/valida o fonte; ela não executa o compilador TikZ.
+  Nunca invente caminho de PNG nem copie um caminho blob: para o documento.
+  Para gráfico de equação, use figura.tipo "grafico", figura.equacaoLatex com
+  uma expressão plotável e figura.grafico com tipo, altura e opções. Exemplo de
+  mapa de contorno: {"tipo":"grafico","equacaoLatex":"z=x^2-y^2",
+  "grafico":{"tipo":"contour_map","altura":60,"opcoes":{"showGrid":true,
+  "palette":"viridis","enforce1to1":false}}}. O editor desenha o gráfico dinamicamente na página;
+  a exportação LaTeX gera e guarda o PNG em figura.graficoPng. Não escreva
+  figura.graficoPng manualmente nem substitua esse cache. Use etiqueta, legendaFigura
+  e credito da própria parte; o número e a letra (a), (b)… são automáticos.
+  figuraLargura é relativa à célula: "1" ocupa toda a largura disponível e
+  "0.75" ocupa 75%. A composição acadêmica usa duas partes por fileira,
+  centralizadas verticalmente; diminuir a largura não cria uma terceira coluna.
+  enforce1to1: false libera a proporção dos eixos em contour_map para preencher
+  o painel retangular; true mantém a escala 1:1. Essas opções são booleanos,
+  não textos. O PNG exportado respeita a largura, altura e opções do gráfico.
+`}- CITAR A FONTE DE UMA FIGURA (imagem tirada de site, artigo, livro, banco de
+  imagens). A fonte é uma CITAÇÃO no crédito, e a obra é uma referência ABNT,
+  que o editor põe sozinho na página de Referências (só entra lá obra citada):
+  1. Crie a referência ("T":"r") da página ou obra, com a URL COMPLETA e a data
+     de acesso no BibTeX (url e urldate no formato AAAA-MM-DD). Na lista ela
+     sai "… Disponível em: <URL>. Acesso em: 9 out. 2026.". Página da web:
+  ${exemploDeReferencia(BIBTEX_ONLINE)}
+     Autoria institucional vai entre chaves duplas, como acima: o nome sai
+     inteiro, mesmo com "and" ou "e" dentro.
+  2. No crédito da figura (d.credito; numa subfigura da prancha,
+     figura.credito), escreva \\citeonline{chave}, ou
+     "Adaptado de \\citeonline{chave}" se a imagem foi modificada. Use
+     \\citeonline, e não \\cite: o template já põe o crédito entre parênteses
+     ou depois de "Fonte:", e \\cite daria "((AUTOR, 2024))".
+  A URL mora SÓ na referência: não escreva URL, nome do site, "Fonte:" nem
+  parênteses no crédito ou na legenda. Desenho feito por você: crédito
+  "Autoria Própria", sem referência. A conferência e o artbook.py acusam
+  CITAÇÃO SEM REFERÊNCIA (citacao_sem_referencia) se faltar o "T":"r".
 - Número decimal dentro de LaTeX (bloco de equação ou entre $…$): a vírgula
   vai entre chaves, 0{,}8 — escrito 0,8 a fórmula mostra "0, 8".
 - Equação como figura (gráfico): no bloco da equação ("T":"e") acrescente
@@ -232,7 +289,7 @@ RECEITAS
   vector_field_3d        \\vec{F}(x,y,z) = (y, -x, 0{,}5z)
   pde_heat               u_t = 0{,}1 u_{xx}   (equação do calor, u(x, t) como superfície)
   Nas integrais, a função vai com parênteses: \\sin(x)\\,dx desenha, \\sin x\\,dx não.
-  "altura" é em mm (40 a 80; padrão 60). Exemplo:
+  "altura" é em mm (20 a 160; recomendado 40 a 80; padrão 60). Exemplo:
   "figura":{"tipo":"explicit_2d","altura":60,"opcoes":{"windowXMin":"0","windowXMax":"6","windowYMin":"0","windowYMax":"5","showGrid":true}}
   "opcoes" é opcional (o editor enquadra sozinho); números vão como texto ("6"):
   - 2D, integrais e EDOs: windowXMin, windowXMax, windowYMin, windowYMax
@@ -331,7 +388,8 @@ print(len(objs) - 1, 'blocos | ids repetidos:', [i for i, c in ids.items() if c 
 import re
 chaves = {o['d'].get('chave') for o in objs[1:] if o.get('T') == 'r'}
 for o in objs[1:]:
-    texto = ' '.join(str(o.get('d', {}).get(c, '')) for c in ('texto', 'itens', 'legenda', 'corpo'))
+    d = o.get('d', {})
+    texto = ' '.join([str(d.get(c, '')) for c in ('texto', 'itens', 'legenda', 'corpo', 'credito')] + [str((l.get('figura') or {}).get(c, '')) for l in (d.get('linhas') or []) if isinstance(l, dict) for c in ('credito', 'legendaFigura')])
     citadas = [k.strip() for g in re.findall(r'\\\\cite(?:online)?\\{([^}]*)\\}', texto) for k in g.split(',')]
     if [k for k in citadas if k not in chaves]: print('CITAÇÃO SEM REFERÊNCIA em', o['i'], [k for k in citadas if k not in chaves])
     if re.search(r'\\bNBR ?\\d', texto) and not citadas: print('NORMA MENCIONADA SEM CITAÇÃO em', o['i'])

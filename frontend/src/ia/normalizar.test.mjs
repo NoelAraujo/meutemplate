@@ -324,6 +324,15 @@ test('N25: avisa quando a equação-figura não vai desenhar (igualdades encadea
   assert.deepEqual(saida.avisos.filter(({ codigo }) => codigo === 'N25-figura-sem-grafico').map(({ id }) => id), ['e1', 'e2']);
 });
 
+test('valida equações de gráfico em subfiguras e corrige tipo de gráfico desconhecido', () => {
+  const saida = normalizar(fixture([{ i: 'p1', T: 'P', d: { linhas: [
+    { id: 'l0', codigo: null, figura: { tipo: 'grafico', equacaoLatex: 'z=x^2-y^2', grafico: { tipo: 'contour_map' } } },
+    { id: 'l1', codigo: null, figura: { tipo: 'grafico', equacaoLatex: 'z=x=y', grafico: { tipo: 'inventado' } } },
+  ] } }]), contexto());
+  assert.deepEqual(saida.avisos.map(({ codigo }) => codigo), ['N26-grafico-tipo', 'N25-figura-sem-grafico']);
+  assert.equal(saida.blocos[0].dados.linhas[1].figura.grafico.tipo, 'contour_map');
+});
+
 test('N26: título de apêndice ou anexo sem o "Apêndice A" que o template já escreve', () => {
   const saida = normalizar(fixture([{ i: 'u1', T: 'pretextuais-unip', d: {
     tituloApendice: 'Apêndice A: Memorial de cálculo da V1', tituloAnexo: 'ANEXO A – Bitolas comerciais',

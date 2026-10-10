@@ -192,6 +192,8 @@ test('cada skill traz só os tipos e as regras do próprio template', async () =
   assert.match(unip, /"grupo":"__apendice-unip","letra":"A"/u);
   assert.match(artbook, /O template Artbook não tem apêndice/u);
   assert.match(artbook, /duas colunas independentes/u);
+  assert.match(artbook, /Compilar TikZ e inserir na subfigura/u);
+  assert.match(artbook, /"tipo":"contour_map"/u);
 });
 
 test('skill de template personalizada pelo aluno é preservada', async () => {
@@ -343,4 +345,64 @@ test('todo exemplo de gráfico do AGENTS.md passa no artbook.py e no conferidor 
     'equacao_figura_nao_desenha', 'edo_sem_condicao_inicial']);
   const linhas = rodar('conferidor.py').stdout.split('\n').filter((l) => /NÃO DESENHA|SEM CONDIÇÃO/u.test(l));
   assert.equal(linhas.length, ruins.length, linhas.join('\n'));
+});
+
+test('a figura composta do AGENTS.md do TG ITA entra pelo artbook.py, e a fonte citada no crédito é conferida', async (t) => {
+  const { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync } = await import('node:fs');
+  const { spawnSync } = await import('node:child_process');
+  const os = await import('node:os');
+  const path = await import('node:path');
+  const { defaultsDoTipo } = await import('../blocks/catalogo.mts');
+
+  const pasta = new PastaFalsa();
+  await sincronizarInstrucoesPasta(pasta, textoIta);
+  const agentes = pasta.arquivos.get('AGENTS.md');
+  assert.match(agentes, /FIGURA COM SUBFIGURAS \(a\), \(b\)/u);
+  assert.match(agentes, /Compilar TikZ e inserir na subfigura/u);
+  assert.match(agentes, /figura\.graficoPng/u);
+  assert.match(agentes, /"tipo":"contour_map"/u);
+  assert.doesNotMatch(agentes, /este template não tem figura composta/u);
+  const exemplo = agentes.split('\n').find((l) => l.startsWith('{"titulo":'));
+  const referencia = agentes.split('\n').map((l) => l.trim()).find((l) => l.startsWith('{"i":"bxxxxxxxx","T":"r"') && l.includes('urldate'));
+  assert.ok(exemplo && referencia, 'o AGENTS.md traz o exemplo da prancha e o da referência online');
+
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'artbook-composta-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(path.join(dir, 'artbook.py'), pasta.arquivos.get('artbook.py'));
+  writeFileSync(path.join(dir, 'artbook.schema.json'), pasta.arquivos.get('artbook.schema.json'));
+  mkdirSync(path.join(dir, 'imagens'));
+  for (const imagem of JSON.parse(exemplo).linhas.map((l) => l.figura.imagem)) writeFileSync(path.join(dir, imagem), 'png');
+  const cabecalho = textoIta.trim();
+  const pre = JSON.stringify({ i: 'bpre00001', T: 'I', d: defaultsDoTipo('pretextuais-ita') });
+  const rodar = (...args) => JSON.parse(spawnSync('python3', ['artbook.py', ...args], { cwd: dir, encoding: 'utf8' }).stdout);
+
+  // Sem a referência, a citação do crédito da subfigura é acusada.
+  writeFileSync(path.join(dir, 'projeto.ndjson'), `${cabecalho}\n${pre}\n`);
+  writeFileSync(path.join(dir, 'dados.json'), exemplo);
+  const sem = rodar('inserir', '--tipo', 'prancha', '--fim', '--dados-arquivo', 'dados.json');
+  assert.equal(sem.ok, true, JSON.stringify(sem));
+  assert.deepEqual(sem.avisos.map((a) => [a.codigo, a.chave]), [['citacao_sem_referencia', 'nasa2024terra']]);
+  // Também no crédito de uma figura comum.
+  writeFileSync(path.join(dir, 'fig.json'), JSON.stringify({ imagem: 'imagens/metodo-a.png', legenda: 'Arranjo',
+    credito: String.raw`Adaptado de \citeonline{outra2020}` }));
+  const figura = rodar('inserir', '--tipo', 'figura', '--fim', '--dados-arquivo', 'fig.json');
+  assert.ok(figura.avisos.some((a) => a.codigo === 'citacao_sem_referencia' && a.chave === 'outra2020'), JSON.stringify(figura.avisos));
+
+  // Com a referência online do AGENTS.md, a subfigura fica sem aviso, e a
+  // referência leva a URL e a data de acesso no BibTeX.
+  const ref = JSON.parse(referencia);
+  assert.match(ref.d.bibtex, /url = \{https:\/\//u);
+  assert.match(ref.d.bibtex, /urldate = \{\d{4}-\d{2}-\d{2}\}/u);
+  assert.equal(ref.d.autor, 'National Aeronautics and Space Administration');
+  writeFileSync(path.join(dir, 'projeto.ndjson'), `${cabecalho}\n${pre}\n${JSON.stringify({ ...ref, i: 'bref00001' })}\n`);
+  const com = rodar('inserir', '--tipo', 'prancha', '--fim', '--dados-arquivo', 'dados.json');
+  assert.deepEqual(com.avisos, [], JSON.stringify(com.avisos));
+  const prancha = readFileSync(path.join(dir, 'projeto.ndjson'), 'utf8').trim().split('\n').map(JSON.parse).find((b) => b.T === 'P');
+  assert.equal(prancha.d.linhas.length, 2);
+
+  // No Artbook, as pranchas continuam sendo páginas inteiras.
+  const outra = new PastaFalsa();
+  await sincronizarInstrucoesPasta(outra, textoIta.replace('"tg-ita"', '"artbook"'));
+  assert.match(outra.arquivos.get('AGENTS.md'), /Artbook.*pranchas de composição como páginas inteiras/u);
+  assert.doesNotMatch(outra.arquivos.get('AGENTS.md'), /FIGURA COM SUBFIGURAS/u);
 });

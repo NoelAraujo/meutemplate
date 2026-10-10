@@ -334,6 +334,14 @@ def conferir_documento(doc, schema):
                 if isinstance(figura, dict):
                     rotulos.append(figura.get('etiqueta'))
                     imagens.append(figura.get('imagem'))
+                    if figura.get('tipo') == 'grafico':
+                        config = figura.get('grafico') or {}
+                        latex = figura.get('equacaoLatex') or ''
+                        codigo = aviso_da_figura(latex, config.get('tipo', 'contour_map'))
+                        if not latex.strip():
+                            codigo = 'equacao_figura_nao_desenha'
+                        if codigo:
+                            avisos.append({'codigo': codigo, 'id': bloco['i'], 'linha': linha.get('id')})
         for rotulo in rotulos:
             if isinstance(rotulo, str) and rotulo:
                 if rotulo in etiquetas:
@@ -374,6 +382,22 @@ def conferir_documento(doc, schema):
                         avisos.append({'codigo': 'referencia_cruzada_sem_alvo', 'id': bloco['i'], 'chave': match.group(1)})
                 if any(ord(c) in (8, 9, 11, 12, 13) for c in valor):
                     avisos.append({'codigo': 'caractere_controle_em_texto', 'id': bloco['i'], 'campo': chave})
+        # A fonte de uma figura (crédito) também cita: "Adaptado de
+        # \citeonline{chave}" precisa da referência para entrar na lista. As
+        # subfiguras da prancha guardam crédito e descrição em cada linha.
+        fontes = [dados.get('credito')]
+        for linha in (dados.get('linhas') or []) if bloco['T'] == 'P' else []:
+            figura = linha.get('figura') if isinstance(linha, dict) else None
+            if isinstance(figura, dict):
+                fontes += [figura.get('credito'), figura.get('legendaFigura')]
+        for fonte in fontes:
+            if not isinstance(fonte, str):
+                continue
+            for match in re.finditer(r'\\cite(?:online)?\{([^}]+)\}', fonte):
+                for citada in match.group(1).split(','):
+                    citada = citada.strip()
+                    if citada and citada not in refs:
+                        avisos.append({'codigo': 'citacao_sem_referencia', 'id': bloco['i'], 'chave': citada})
     # Uma etiqueta citada pode surgir antes de a definição aparecer. Resolve
     # avisos de referência cruzada depois de coletar o documento inteiro.
     etiquetas_finais = set(etiquetas)
