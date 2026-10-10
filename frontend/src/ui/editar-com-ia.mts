@@ -5,6 +5,7 @@ import { normalizar } from '../ia/normalizar.mts';
 import { montarPacote, resumoTamanho } from '../ia/pacote.mts';
 import { selecionarTrecho } from '../ia/trecho.mts';
 import { comparar } from '../ia/comparar.mts';
+import { realcarAlteracoesIA } from './realce-ia.mts';
 import { aplicarRespostaIA } from './aplicar-resposta-ia.mts';
 import { assinaturaDoTrecho, trechoMudou, type ExportacaoPendente } from '../ia/aplicar.mts';
 import { paraNDJSON, serializar } from '../projeto.mts';
@@ -305,7 +306,10 @@ function exibirRevisao(
   const aplicarBotao = botao('Aplicar', async () => {
     if (!revisaoAtual || (requerConfirmacao && !confirmou) || revisao.erros.length) return;
     try {
-      if (revisao.aplicar) await revisao.aplicar();
+      if (revisao.aplicar) {
+        await revisao.aplicar();
+        realcarAlteracoesIA(revisao.originais, st.doc.blocks);
+      }
       else {
         aplicarRespostaIA(revisao.ids, revisao.novos);
       }

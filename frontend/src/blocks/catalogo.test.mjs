@@ -91,7 +91,10 @@ test('documento montado com defaults do catálogo passa em validar()', () => {
   const projeto = { blocks: CATALOGO.map(({ tipo, defaults }, i) => ({
     id: `b${String(i + 1).padStart(8, '0')}`, tipo, dados: structuredClone(defaults),
   })) };
-  assert.deepEqual(validar(projeto, registry), { ok: true, erros: [] });
+  const resultado = validar(projeto, registry);
+  assert.equal(resultado.ok, true);
+  assert.deepEqual(resultado.erros, []);
+  assert.ok(resultado.avisos.some((a) => a.codigo === 'tipo_fora_do_perfil'));
 });
 
 test('tipoPorNome resolve nome com acento, chave curta e alias', () => {

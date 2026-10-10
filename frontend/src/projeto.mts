@@ -76,6 +76,30 @@ const CHAVE_PARA_TIPO: Record<string, string> = Object.fromEntries(
 
 const COLUNAS_VALIDAS = new Set<string>([COLUNA.TEXTO, COLUNA.NOTA]);
 
+/** Incompatibilidade de um pré-textual conhecido: aviso, não corrupção. */
+export function pretextualForaDoPerfil(bloco: BlocoProjeto, perfil = PERFIL_PADRAO): boolean {
+  if (!bloco || typeof bloco !== 'object') return false;
+  const tipo = CATALOGO.find((item) => item.tipo === bloco.tipo);
+  return !!tipo?.tipo.startsWith('pretextuais-') && !!tipo.perfis?.length
+    && !tipo.perfis.includes(perfil);
+}
+
+export interface AvisoProjeto {
+  codigo: 'tipo_fora_do_perfil';
+  id: string | undefined;
+  tipo: string | undefined;
+  perfil: string;
+  mensagem: string;
+}
+
+export function avisosDePerfil(projeto: Projeto): AvisoProjeto[] {
+  const perfil = projeto.estilo?.id ?? PERFIL_PADRAO;
+  return (projeto.blocks ?? []).filter((b) => pretextualForaDoPerfil(b, perfil)).map((b) => ({
+    codigo: 'tipo_fora_do_perfil', id: b.id, tipo: b.tipo, perfil,
+    mensagem: `O bloco ${b.id} (${b.tipo}) não pertence ao perfil ${perfil}. Seus dados serão preservados ao editar outros blocos; suas páginas não aparecem neste perfil.`,
+  }));
+}
+
 /** Projeto serializado a partir do documento aberto. Não muta o documento. */
 export function serializar(doc: DocumentoSerializavel): Projeto {
   return {
@@ -189,11 +213,11 @@ function camposDeImagem(b: BlocoProjeto): Array<[unknown, string]> {
 
 /**
  * Valida um projeto contra o registry (tipo -> { defaults }). Devolve
- * { ok, erros: [] }; não lança exceção nem muta nada.
+ * { ok, erros, avisos }; não lança exceção nem muta nada.
  */
-export function validar(projeto: unknown, registry: Registry): { ok: boolean; erros: string[] } {
+export function validar(projeto: unknown, registry: Registry): { ok: boolean; erros: string[]; avisos: AvisoProjeto[] } {
   if (!projeto || typeof projeto !== 'object' || Array.isArray(projeto)) {
-    return { ok: false, erros: ['o projeto não é um objeto'] };
+    return { ok: false, erros: ['o projeto não é um objeto'], avisos: [] };
   }
   const p = projeto as Projeto;
   const erros: string[] = [];
@@ -212,7 +236,7 @@ export function validar(projeto: unknown, registry: Registry): { ok: boolean; er
   }
   if (!Array.isArray(p.blocks)) {
     erros.push('blocks não é uma lista');
-    return { ok: false, erros };
+    return { ok: false, erros, avisos: [] };
   }
   const ids = new Set<string>();
   for (const [i, b] of p.blocks.entries()) {
@@ -240,6 +264,21 @@ export function validar(projeto: unknown, registry: Registry): { ok: boolean; er
     if (faltantes.length) {
       erros.push(`bloco ${b.id} (${b.tipo}): campos obrigatórios ausentes: ${faltantes.join(', ')}`);
     }
+    if (pretextualForaDoPerfil(b, p.estilo?.id)) {
+      // Valida valores presentes sem completar ou reescrever o bloco preservado.
+      for (const campo of CATALOGO.find((item) => item.tipo === b.tipo)!.campos) {
+        if (!(campo.chave in b.dados)) continue;
+        const valor = b.dados[campo.chave];
+        const valido = (valor === null && campo.anulavel)
+          || (campo.tipo === 'booleano' && typeof valor === 'boolean')
+          || (campo.tipo === 'numero' && typeof valor === 'number' && Number.isFinite(valor))
+          || (['texto', 'area', 'imagem', 'simnao'].includes(campo.tipo) && typeof valor === 'string')
+          || campo.tipo === 'livre';
+        if (!valido || (campo.valores && !campo.valores.includes(valor as string))) {
+          erros.push(`bloco ${b.id}: dados.${campo.chave} inválido`);
+        }
+      }
+    }
     if (b.coluna !== undefined && !COLUNAS_VALIDAS.has(b.coluna)) {
       erros.push(`bloco ${b.id}: coluna inválida (${JSON.stringify(b.coluna)})`);
     }
@@ -247,7 +286,7 @@ export function validar(projeto: unknown, registry: Registry): { ok: boolean; er
       erros.push(...errosDeCaminho(caminho, onde));
     }
   }
-  return { ok: erros.length === 0, erros };
+  return { ok: erros.length === 0, erros, avisos: avisosDePerfil(p) };
 }
 
 /**
@@ -285,6 +324,7 @@ export function migrar(projeto: Projeto, registry: Registry): { projeto: Projeto
   // projeto salvo por uma versão anterior do editor, e a segunda passada não
   // acha mais nada para renomear.
   for (const b of Array.isArray(p.blocks) ? p.blocks : []) {
+    if (b && pretextualForaDoPerfil(b, p.estilo?.id)) continue;
     if (!b || b.tipo !== TIPO_BLOCO.PRETEXTUAIS_ITA || !b.dados || typeof b.dados !== 'object') continue;
     for (const [antigo, novo] of [
       ['temApendices', 'temApendice'], ['tituloApendices', 'tituloApendice'], ['apendices', 'conteudoApendice'],
@@ -321,6 +361,7 @@ export function migrar(projeto: Projeto, registry: Registry): { projeto: Projeto
   // v4 gravado antes de `temFolhaRegistro` existir virava "campos obrigatórios
   // ausentes" no validar e o arquivo inteiro não abria.
   for (const b of Array.isArray(p.blocks) ? p.blocks : []) {
+    if (b && pretextualForaDoPerfil(b, p.estilo?.id)) continue;
     const def = b && registry?.[b.tipo ?? ''];
     if (!def?.defaults || !b?.dados || typeof b.dados !== 'object') continue;
     for (const [k, v] of Object.entries(def.defaults)) {
@@ -371,18 +412,20 @@ export function abrir(textoOuProjeto: string | Projeto, registry: Registry): {
     metadadosAcademicos: Record<string, unknown>;
   } | null;
   migracoes: string[];
+  avisos: AvisoProjeto[];
 } {
   const entrada = typeof textoOuProjeto === 'string'
     ? parsear(textoOuProjeto)
     : { ok: true as const, projeto: textoOuProjeto };
-  if (!entrada.ok) return { ok: false, erros: [entrada.erro], doc: null, migracoes: [] };
+  if (!entrada.ok) return { ok: false, erros: [entrada.erro], doc: null, migracoes: [], avisos: [] };
   const migrado = migrar(entrada.projeto, registry);
   const v = validar(migrado.projeto, registry);
-  if (!v.ok) return { ok: false, erros: v.erros, doc: null, migracoes: migrado.alteracoes };
+  if (!v.ok) return { ok: false, erros: v.erros, doc: null, migracoes: migrado.alteracoes, avisos: v.avisos };
   return {
     ok: true,
     erros: [],
     migracoes: migrado.alteracoes,
+    avisos: v.avisos,
     doc: {
       blocks: migrado.projeto.blocks ?? [],
       literal: !!migrado.projeto.literal,

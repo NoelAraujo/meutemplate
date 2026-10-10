@@ -27,6 +27,7 @@
 // POST /api/projetos/{id}/renomear, POST /api/exportar, GET /api/status).
 // ============================================================================
 
+import { realcarAlteracoesIA } from './realce-ia.mts';
 import { serializar, paraNDJSON } from '../projeto.mts';
 import type { DocumentoSerializavel } from '../projeto.mts';
 import { arquivosDoAgente, sincronizarInstrucoesPasta } from '../ia/pasta-instrucoes.mts';
@@ -837,6 +838,7 @@ async function abrirProjeto(id: string, { semGuarda = false }: { semGuarda?: boo
     return true;
   }
 
+  const blocosAnteriores = projeto?.id === id ? structuredClone(app!.getDoc().blocks) : null;
   const r = { doc: recarga.doc };
   if (app!.preparar && !(await app!.preparar(r.doc))) {
     await avisar(`“${id}” não foi aberto`, 'A apresentação escolhida não pôde ser preparada. O documento atual continua aberto.');
@@ -849,10 +851,11 @@ async function abrirProjeto(id: string, { semGuarda = false }: { semGuarda?: boo
   ultimoSalvo = instantaneo(r.doc);
   lembrar();
   await app!.carregar(r.doc);
+  if (blocosAnteriores) realcarAlteracoesIA(blocosAnteriores as st.BlocoEstado[], st.doc.blocks);
   notificarProjetoProntoParaImagens();
   definirEstado('salvo');
   fecharModal('modal-projetos');
-  avisoRapido(`“${id}” aberto`);
+  avisoRapido(recarga.avisos.length ? recarga.avisos.map((a) => a.mensagem).join('\n') : `“${id}” aberto`, recarga.avisos.length ? 12000 : 3000);
   return true;
 }
 
@@ -1511,6 +1514,7 @@ async function restaurarUltimoProjeto(): Promise<void> {
     return;
   }
   const r = { doc: recarga.doc };
+  if (recarga.avisos.length) avisoRapido(recarga.avisos.map((a) => a.mensagem).join('\n'), 12000);
 
   if (resposta.revisao === anterior.revisao) {
     registrarDiagnostico('persistencia', 'restauracao-revisao-igual');

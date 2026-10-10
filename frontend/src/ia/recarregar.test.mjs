@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { defaultsDoTipo } from '../blocks/catalogo.mts';
 import { paraNDJSON } from '../projeto.mts';
 import { decidirRecarga, perfilDoArquivo } from './recarregar.mts';
 
@@ -118,4 +119,20 @@ test('reparo de LaTeX preserva tabela no apêndice UNIP ao recarregar projeto in
   assert.equal(resultado.erros.length, 0);
   assert.deepEqual(resultado.blocos.find(b => b.id === 't1').dados._posTextual, destino);
   assert.equal(resultado.blocos.find(b => b.id === 'e1').dados.latex, '\\frac{1}{2}');
+});
+
+test('recarga direta preserva UNIP no perfil Artbook e sinaliza incompatibilidade', () => {
+  const dados = defaultsDoTipo('pretextuais-unip');
+  const blocks = [
+    { id: 'u1', tipo: 'pretextuais-unip', dados },
+    { id: 'p1', tipo: 'paragrafo', dados: { texto: 'Texto editável.' } },
+  ];
+  const texto = paraNDJSON({ versao: 4, estilo: { id: 'artbook', versao: 1 }, metadadosAcademicos: {}, blocks });
+  const r = decidirRecarga(texto, contexto());
+  assert.equal(r.tipo, 'direto');
+  assert.deepEqual(r.doc.blocks, blocks);
+  assert.equal(r.avisos[0].codigo, 'tipo_fora_do_perfil');
+  for (const invalido of [texto + '{inválido}', texto + JSON.stringify({ i: 'p1', T: 'p', d: { texto: 'Duplicado' } }), texto + JSON.stringify({ i: 'x', T: 'nao-existe', d: {} })]) {
+    assert.equal(decidirRecarga(invalido, contexto()).tipo, 'falha');
+  }
 });

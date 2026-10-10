@@ -13,7 +13,7 @@ import { montarRegrasDoTemplate, SINTAXE_INLINE } from './instrucoes.mts';
  * arquivo, não resposta no chat). Subir este número regrava os arquivos que
  * ainda têm o marcador de uma versão anterior.
  */
-export const VERSAO_ARQUIVOS_INSTRUCOES = 19;
+export const VERSAO_ARQUIVOS_INSTRUCOES = 20;
 const MARCADOR = `gerado pelo editor Artbook: instrucoes v${VERSAO_ARQUIVOS_INSTRUCOES}`;
 
 export interface ResultadoInstrucoesPasta {
@@ -83,7 +83,7 @@ comandos na pasta do projeto. Não edite projeto.ndjson diretamente nem responda
 com o conteúdo no chat: use a CLI para gravar as mudanças.
 
 COMANDOS DA CLI
-- \`python3 artbook.py conferir\`: valida o arquivo e mostra seu SHA-256.
+- \`python3 artbook.py conferir\`: valida o arquivo e mostra seu SHA-256. Um pré-textual conhecido de outro perfil gera o aviso \`tipo_fora_do_perfil\` e é preservado ao editar outros blocos.
 - \`python3 artbook.py listar\`: lista IDs e tipos existentes.
 - \`python3 artbook.py tipos --tipo paragrafo\`: mostra campos e defaults.
 - Para texto longo ou LaTeX, grave o texto literal em arquivo UTF-8 e use

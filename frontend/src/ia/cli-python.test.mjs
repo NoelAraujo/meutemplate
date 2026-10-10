@@ -239,3 +239,66 @@ test('CLI insere EDO com condição inicial como gráfico e avisa a que não des
   assert.equal(inventado.saida.ok, false);
   assert.notEqual(inserir({ latex: "y' = -2y, y(0) = 1", figura: { tipo: 'ode_1st', cor: 'azul' } }).status, 0);
 });
+
+test('CLI confere e edita Artbook com pré-textual UNIP preservando linhas, dados, ordem e IDs', (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'artbook-cli-perfil-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const projeto = path.join(dir, 'projeto.ndjson');
+  writeFileSync(path.join(dir, 'artbook.py'), gerarCliPython(20));
+  writeFileSync(path.join(dir, 'artbook.schema.json'), JSON.stringify(gerarSchema()));
+  const objetos = [
+    { f: 'meutemplate/ndjson/1', v: 4, l: false, n: false, p: { id: 'artbook', versao: 1 }, m: {} },
+    { i: 'unip1', T: 'pretextuais-unip', d: { ...defaultsDoTipo('pretextuais-unip'), titulo: 'Título intacto', resumo: 'Acentuação e texto original.' } },
+    { i: 'c1', T: 'c', d: { numero: '', prefixo: '', titulo: 'Introdução' } },
+    { i: 'p1', T: 'p', d: { texto: 'Antes.' } },
+    { i: 'p2', T: 'p', d: { texto: 'Preservado.' }, C: 'nota' },
+  ];
+  const linhas = objetos.map((obj) => JSON.stringify(obj, null, 0).replaceAll(':', ': '));
+  const original = linhas.join('\n') + '\n';
+  writeFileSync(projeto, original);
+  const run = (...args) => spawnSync('python3', ['artbook.py', ...args], { cwd: dir, encoding: 'utf8' });
+  const conferir = run('conferir');
+  assert.equal(conferir.status, 0, conferir.stdout);
+  const aviso = JSON.parse(conferir.stdout).avisos.find((a) => a.codigo === 'tipo_fora_do_perfil');
+  assert.equal(aviso.id, 'unip1');
+  assert.equal(aviso.perfil, 'artbook');
+  assert.match(aviso.mensagem, /preservados/);
+  assert.equal(run('listar').status, 0);
+  writeFileSync(path.join(dir, 'texto.txt'), 'Depois.');
+  const argumentos = ['alterar', '--id', 'p1', '--campo', 'texto', '--texto-arquivo', 'texto.txt'];
+  const simulado = run(...argumentos, '--simular');
+  assert.equal(simulado.status, 0, simulado.stdout);
+  assert.equal(readFileSync(projeto, 'utf8'), original);
+  const alterado = run(...argumentos);
+  assert.equal(alterado.status, 0, alterado.stdout);
+  assert.ok(JSON.parse(alterado.stdout).avisos.some((a) => a.codigo === 'tipo_fora_do_perfil'));
+  const salvas = readFileSync(projeto, 'utf8').trimEnd().split('\n');
+  for (const i of [0, 1, 2, 4]) assert.equal(salvas[i], linhas[i], `linha ${i} deve permanecer byte a byte`);
+  const esperado = structuredClone(objetos);
+  esperado[3].d.texto = 'Depois.';
+  assert.deepEqual(salvas.map(JSON.parse), esperado);
+  assert.equal(readFileSync(projeto + '.backup', 'utf8'), original);
+  assert.equal(run('conferir').status, 0);
+
+  const invalidos = [
+    [original + '{quebrado}\n', 'json_invalido'],
+    [original + linhas[3] + '\n', 'id_duplicado'],
+    [original + JSON.stringify({ i: 'x', T: 'nao-existe', d: {} }) + '\n', 'tipo_desconhecido'],
+    [objetos.map((b, i) => JSON.stringify(i === 1 ? { ...b, d: [] } : b)).join('\n'), 'bloco_invalido'],
+    [objetos.map((b, i) => JSON.stringify(i === 1 ? { ...b, d: { ...b.d, titulo: 42 } } : b)).join('\n'), 'bloco_invalido'],
+  ];
+  for (const [texto, codigo] of invalidos) {
+    writeFileSync(projeto, texto);
+    for (const args of [['conferir'], argumentos]) {
+      const r = run(...args);
+      assert.equal(r.status, 2, r.stdout);
+      assert.equal(JSON.parse(r.stdout).erro, codigo);
+      assert.equal(readFileSync(projeto, 'utf8'), texto);
+    }
+  }
+  writeFileSync(projeto, original);
+  const inserir = run('inserir', '--tipo', 'pretextuais-unip', '--set', 'titulo="Novo"');
+  assert.equal(inserir.status, 2);
+  assert.equal(JSON.parse(inserir.stdout).erro, 'tipo_fora_do_perfil');
+  assert.equal(readFileSync(projeto, 'utf8'), original);
+});

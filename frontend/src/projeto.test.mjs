@@ -54,6 +54,8 @@ function docCompleto() {
       { id: 'b18', tipo: 'subsubsubsecao', dados: { titulo: 'Subsubsubseção' } },
       { id: 'b19', tipo: 'indice', dados: { ...registry.indice.defaults } },
       { id: 'b20', tipo: 'pretextuais-usp-ifsc', dados: { ...registry['pretextuais-usp-ifsc'].defaults } },
+      { id: 'b22', tipo: 'cronograma', dados: { ...registry.cronograma.defaults } },
+      { id: 'b23', tipo: 'pretextuais-fapesp', dados: { ...registry['pretextuais-fapesp'].defaults } },
       { id: 'b21', tipo: 'objeto-3d', dados: { ...registry['objeto-3d'].defaults,
         cena: { pontos: [[0, 0, 0]], esferas: [{ c: 0, r: 10 }], arestas: [] },
         nuvem: { capacidade: '3d.solido', entradas: {} } } },
@@ -74,12 +76,12 @@ test('serializar gera projeto com versão, opções e um bloco por entrada, sem 
   assert.equal(p.blocks.length, doc.blocks.length);
   // `coluna` só aparece quando difere do padrão do tipo.
   assert.deepEqual(p.blocks.map((b) => b.coluna ?? null),
-    [null, null, null, null, 'nota', null, null, null, null, null, null, 'nota', null, null, null, null, null, null, null, null, null]);
+    [null, null, null, null, 'nota', null, null, null, null, null, null, 'nota', null, null, null, null, null, null, null, null, null, null, null]);
   // Nada de numeração congelada: número de figura/página é derivado na
   // renderização, nunca gravado.
   for (const b of p.blocks) assert.equal(Object.hasOwn(b, 'numero'), false);
   // Não muta o documento.
-  assert.equal(doc.blocks.length, 21);
+  assert.equal(doc.blocks.length, 23);
 });
 
 test('serializar cobre todos os tipos do registry (nenhum tipo ficou de fora)', () => {
@@ -112,7 +114,9 @@ test('as chaves curtas do frontend coincidem com as do codec Python', () => {
 
 test('validar aceita um projeto serializado de todos os tipos', () => {
   const r = validar(serializar(docCompleto()), registry);
-  assert.deepEqual(r, { ok: true, erros: [] });
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.erros, []);
+  assert.ok(r.avisos.some((a) => a.codigo === 'tipo_fora_do_perfil'));
 });
 
 test('validar rejeita estrutura quebrada (objeto, blocks, id, tipo, dados)', () => {
@@ -436,4 +440,55 @@ test('o codec Python (backend) aceita exatamente os cabeçalhos do frontend', ()
   assert.equal(escritos[0], FORMATO_NDJSON, 'o Python e o frontend discordam do cabeçalho ESCRITO');
   assert.deepEqual([escritos[0], ...aceitos], [...FORMATOS_NDJSON_ACEITOS],
     'o Python e o frontend discordam dos cabeçalhos ACEITOS');
+});
+
+test('Artbook abre, confere e salva parágrafo preservando pré-textual UNIP e demais blocos', () => {
+  const original = {
+    versao: 4, literal: false, nocite: false,
+    estilo: { id: 'artbook', versao: 1 }, metadadosAcademicos: {},
+    blocks: [
+      { id: 'pre-unip', tipo: 'pretextuais-unip', dados: { ...registry['pretextuais-unip'].defaults, titulo: 'Título original', autor: 'José', resumo: 'Resumo intacto.' } },
+      { id: 'cap1', tipo: 'capitulo', dados: { numero: '', prefixo: '', titulo: 'Introdução' } },
+      { id: 'p1', tipo: 'paragrafo', dados: { texto: 'Antes.' } },
+      { id: 'p2', tipo: 'paragrafo', dados: { texto: 'Outro parágrafo.' }, coluna: 'nota' },
+    ],
+  };
+  const entrada = paraNDJSON(original);
+  const conferido = validar(original, registry);
+  assert.equal(conferido.ok, true);
+  assert.equal(conferido.avisos[0].codigo, 'tipo_fora_do_perfil');
+  const aberto = abrir(entrada, registry);
+  assert.equal(aberto.ok, true, aberto.erros.join('; '));
+  assert.equal(aberto.avisos[0].id, 'pre-unip');
+  assert.deepEqual(aberto.doc.blocks, original.blocks);
+  aberto.doc.blocks[2].dados.texto = 'Depois.';
+  const salvo = paraNDJSON(serializar(aberto.doc));
+  assert.equal(JSON.parse(salvo.split('\n')[0]).f, 'meutemplate/ndjson/1');
+  const reaberto = abrir(salvo, registry);
+  assert.equal(reaberto.ok, true);
+  const esperado = structuredClone(original.blocks);
+  esperado[2].dados.texto = 'Depois.';
+  assert.deepEqual(reaberto.doc.blocks, esperado);
+  assert.deepEqual(reaberto.doc.estilo, original.estilo);
+  assert.equal(entrada, paraNDJSON(original), 'abrir e conferir não mutam a entrada');
+});
+
+test('pré-textual fora do perfil não permite JSON inválido, IDs repetidos, tipos desconhecidos ou dados malformados', () => {
+  const original = { versao: 4, estilo: { id: 'artbook', versao: 1 }, metadadosAcademicos: {}, blocks: [
+    { id: 'u1', tipo: 'pretextuais-unip', dados: { ...registry['pretextuais-unip'].defaults } },
+    { id: 'p1', tipo: 'paragrafo', dados: { texto: 'Texto.' } },
+  ] };
+  const corrompidos = [
+    paraNDJSON(original) + '{quebrado}\n',
+    paraNDJSON({ ...original, blocks: [...original.blocks, original.blocks[1]] }),
+    paraNDJSON({ ...original, blocks: [...original.blocks, { id: 'x', tipo: 'desconhecido', dados: {} }] }),
+    paraNDJSON({ ...original, blocks: [{ ...original.blocks[0], dados: [] }, original.blocks[1]] }),
+    paraNDJSON({ ...original, blocks: [{ ...original.blocks[0], dados: { ...original.blocks[0].dados, titulo: 42 } }, original.blocks[1]] }),
+  ];
+  for (const texto of corrompidos) {
+    const r = abrir(texto, registry);
+    assert.equal(r.ok, false);
+    assert.equal(r.doc, null);
+    assert.ok(r.erros.length);
+  }
 });

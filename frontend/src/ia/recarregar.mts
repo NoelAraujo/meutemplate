@@ -4,7 +4,7 @@ import { extrair, type ProblemaExtracao } from './extrair.mts';
 import { normalizar, temBarrasLatexPerdidas, type ContextoNormalizacao, type ProblemaNormalizacao } from './normalizar.mts';
 
 export type DecisaoRecarga =
-  | { tipo: 'direto'; doc: NonNullable<ReturnType<typeof abrir>['doc']>; migracoes: string[] }
+  | { tipo: 'direto'; doc: NonNullable<ReturnType<typeof abrir>['doc']>; migracoes: string[]; avisos: ReturnType<typeof abrir>['avisos'] }
   | { tipo: 'reparo'; blocos: ReturnType<typeof normalizar>['blocos']; reparos: ProblemaNormalizacao[]; avisos: ReturnType<typeof normalizar>['avisos']; erros: ProblemaNormalizacao[] }
   | { tipo: 'falha'; problemas: Array<ProblemaExtracao | ProblemaNormalizacao>; errosEstritos: string[] };
 
@@ -34,10 +34,16 @@ export function decidirRecarga(textoDoDisco: string, contexto: ContextoNormaliza
   // normalizar devolve a barra — abrir direto mostraria a fórmula quebrada.
   if (estrito.ok && estrito.doc && estrito.doc.estilo?.id === contexto.perfil
     && !temBarrasLatexPerdidas(estrito.doc.blocks)) {
-    return { tipo: 'direto', doc: estrito.doc, migracoes: estrito.migracoes };
+    return { tipo: 'direto', doc: estrito.doc, migracoes: estrito.migracoes, avisos: estrito.avisos };
   }
 
   const extraido = extrair(textoDoDisco);
+  // Não recuperar um prefixo válido descartando blocos corrompidos, nem gerar
+  // novos IDs para ocultar duplicatas de um projeto canônico.
+  if (!estrito.ok && estrito.erros.some((erro) => /JSON inválido|id duplicado|tipo desconhecido|dados.*inválido|campos obrigatórios ausentes/.test(erro))) {
+    return { tipo: 'falha', problemas: extraido.problemas, errosEstritos: estrito.erros };
+  }
+
   const normalizado = normalizar(extraido, contexto);
   const problemas = [...extraido.problemas, ...normalizado.erros];
   // Um prefixo válido de um arquivo truncado não é projeto recuperável: aplicar

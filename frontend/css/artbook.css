@@ -1045,3 +1045,17 @@ span[contenteditable]:empty { display: inline-block; min-width: 1px; min-height:
   .paginas .papel { margin: 0; box-shadow: none; break-after: page; page-break-after: always; }
   .paginas .papel:last-child { break-after: auto; page-break-after: auto; }
 }
+
+/* Alterações da IA: mesma piscada da estrutura, em roxo e sem mudar medidas. */
+@keyframes artbook-piscar-ia {
+  0%, 100% { background-color: rgba(147, 51, 234, 0); box-shadow: 0 0 0 0 rgba(147, 51, 234, 0); }
+  18% { background-color: rgba(147, 51, 234, .22); box-shadow: 0 0 0 3px rgba(147, 51, 234, .30); }
+  55% { background-color: rgba(147, 51, 234, .10); box-shadow: 0 0 0 1px rgba(147, 51, 234, .14); }
+}
+.paginas [data-nome].piscando-ia {
+  animation: artbook-piscar-ia .9s ease-in-out 2;
+  border-radius: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .paginas [data-nome].piscando-ia { animation: none; background-color: rgba(147, 51, 234, .16); }
+}

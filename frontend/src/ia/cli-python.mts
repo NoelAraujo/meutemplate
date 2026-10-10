@@ -269,7 +269,9 @@ def ler_projeto(caminho, schema):
         except ValueError as erro:
             falhar('bloco_invalido', str(erro), id=id_bloco)
         item = next((t for t in TIPOS if t['chave'] == tipo), None)
-        if item and item['perfis'] and perfil not in item['perfis']:
+        # Um pré-textual conhecido já foi validado pelo schema acima.
+        # A incompatibilidade vira aviso; editar outro bloco preserva sua linha.
+        if item and item['perfis'] and perfil not in item['perfis'] and not item['tipo'].startswith('pretextuais-'):
             falhar('tipo_fora_do_perfil', f'{tipo} não pertence ao perfil {perfil}.', id=id_bloco)
     return {'bruto': bruto, 'linhas': linhas, 'objetos': objetos, 'mapa': mapa,
             'perfil': perfil, 'tem_fim_de_linha': bruto.endswith(b'\n')}
@@ -356,6 +358,10 @@ def conferir_documento(doc, schema):
             if codigo:
                 avisos.append({'codigo': codigo, 'id': bloco['i']})
         tipo = next((t for t in TIPOS if t['chave'] == bloco['T']), None)
+        if tipo and tipo['perfis'] and doc['perfil'] not in tipo['perfis']:
+            avisos.append({'codigo': 'tipo_fora_do_perfil', 'id': bloco['i'],
+                           'tipo': tipo['tipo'], 'perfil': doc['perfil'],
+                           'mensagem': f"O bloco {bloco['i']} ({tipo['tipo']}) não pertence ao perfil {doc['perfil']}. Seus dados serão preservados ao editar outros blocos; suas páginas não aparecem neste perfil."})
         inline = set()
         if tipo:
             # O schema marca texto/área, e os comandos inline são checados só

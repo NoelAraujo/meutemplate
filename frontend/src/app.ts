@@ -1,3 +1,4 @@
+import { pintarRealceIA } from './ui/realce-ia.mts';
 import { criarIndicadorLimiteFapesp } from './ui/limite-fapesp.ts';
 import { secoesFapespAusentes, indiceDaSecaoFapesp, primeiraSecaoFapesp } from './perfis/roteiro-fapesp.mts';
 // filepath: web/src/app.js
@@ -598,6 +599,7 @@ function renderizar({ inspetor = false, documentoTemporario = null, seguir = nul
   // Depois de desenhar: aprende o tamanho das imagens que ainda não têm, para a
   // PRÓXIMA paginação já contar com elas.
   imagens.observarImagens();
+  pintarRealceIA();
   void tikzAutomatico.verificar();
   return true;
 }

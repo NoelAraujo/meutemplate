@@ -1,5 +1,6 @@
 // Ponte de interface: o núcleo calcula o documento; state faz um checkpoint
 // único para que Ctrl+Z reverta a resposta inteira.
+import { realcarAlteracoesIA } from './realce-ia.mts';
 import * as estado from '../state.ts';
 import type { BlocoEstado } from '../state.ts';
 import { aplicar, type OpcoesAplicacao } from '../ia/aplicar.mts';
@@ -16,8 +17,10 @@ export function aplicarRespostaIA(
   novos: readonly BlocoEstado[],
   opcoes: OpcoesAplicacao<BlocoEstado> = {},
 ): BlocoEstado[] {
+  const antes = estado.doc.blocks;
   const resultado = aplicar(estado.doc.blocks, idsDoTrecho, novos, opcoes);
   estado.aplicarBlocos(resultado);
   atualizarInterface?.();
+  realcarAlteracoesIA(antes, resultado);
   return resultado;
 }
