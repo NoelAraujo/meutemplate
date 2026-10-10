@@ -79,6 +79,11 @@ export function attr(b: BlocoComum, def: DefinicaoBloco): string {
       + (posTextual.tipoElemento ? ` data-pos-textual-tipo="${esc(posTextual.tipoElemento)}"` : '') : '');
 }
 
+/** Marca um elemento visual cujo label LaTeX pode ser editado diretamente. */
+export function attrEtiqueta(b: BlocoComum, campo = 'etiqueta'): string {
+  return ` data-label-editable data-label-field="${esc(campo)}"`;
+}
+
 /**
  * data-* de um trecho editável na própria folha. O `editar.js` acha o campo
  * por `data-id` + `data-campo` e converte o HTML de volta para marcação ao

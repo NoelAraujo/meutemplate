@@ -1,7 +1,7 @@
 // filepath: web/src/blocks/registry/blocos/figura.ts
 import { paragrafos, textoSimples, paraLaTeX } from '../../../inline.ts';
 import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
-import { CAMPO_ETIQUETA, campoLarguraImagem, attr, comMarcas, creditoDe, esc } from '../comum.ts';
+import { CAMPO_ETIQUETA, campoLarguraImagem, attr, attrEtiqueta, comMarcas, creditoDe, esc } from '../comum.ts';
 import { attrMedidas, larguraDaFigura, legendaHTML, identificacaoIlustracaoUnipHTML, fonteIlustracaoUnipHTML, ehFonteAutoriaPropria } from '../desenho.ts';
 import type { DefinicaoBloco } from '../comum.ts';
 import { defaultsDoTipo } from '../../catalogo.mts';
@@ -56,7 +56,7 @@ export const figura: DefinicaoBloco = {
     const classeFloat = ctx.documento?.estilo?.id === 'tcc-unip' ? ' unip-float' : '';
     return [{
       tipo: TIPO_BLOCO.FIGURA, id: b.id, nome: 'Figura', campoNota: 'legenda',
-      html: `<figure class="figura${classeFloat}"${attr(b, figura)}>${moldura}`
+      html: `<figure class="figura${classeFloat}"${attr(b, figura)}${attrEtiqueta(b)}>${moldura}`
         + (ctx.documento?.estilo?.id === 'tcc-unip' ? legendaHTMLDaFigura + dentro + fonteHTMLDaFigura : dentro + legendaHTMLDaFigura)
         + '</div></figure>',
       notas: [], fatiar: null,

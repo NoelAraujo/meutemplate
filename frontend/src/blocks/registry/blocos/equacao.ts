@@ -2,7 +2,7 @@
 import { htmlMatematica } from '../../../matematica.ts';
 import { normalizarFigura } from '../../../math/figuras.ts';
 import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
-import { CAMPO_ETIQUETA, attr, creditoDe } from '../comum.ts';
+import { CAMPO_ETIQUETA, attr, attrEtiqueta, creditoDe } from '../comum.ts';
 import { equacaoComoBloco, equacaoEmModoMatematico, htmlDaEquacaoComFigura, toTeXDaEquacaoComFigura } from '../equacao-figura.ts';
 import { ehFonteAutoriaPropria } from '../desenho.ts';
 import type { DefinicaoBloco } from '../comum.ts';
@@ -47,7 +47,7 @@ export const equacao: DefinicaoBloco = {
           exibicao: true,
           bloco: true,
           numero: String(ctx.numeros?.get(b.id) || ''),
-          atributos: `${attr(b, equacao)} data-campo="latex"`,
+          atributos: `${attr(b, equacao)}${attrEtiqueta(b)} data-campo="latex"`,
         }),
       notas: [], fatiar: null,
     }];

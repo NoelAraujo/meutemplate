@@ -52,6 +52,7 @@ import { criarFolhas } from './app/folhas.ts';
 import { criarImagens } from './app/imagens.ts';
 import { criarTikzAutomatico } from './tikz/automatico.ts';
 import { criarLista } from './app/lista.ts';
+import { criarEditorEtiquetas } from './ui/editor-etiquetas.ts';
 import { criarBarra } from './app/barra.ts';
 import { alvosDoBloco, definirCelulaPrancha, marcarCelulasPrancha, pintarArrastoNaFolha, rolarAteBloco, revelarBloco, garantirNaVista } from './app/selecao.ts';
 import { $, elArea, elBanner, elContagem, elEstilo, elInspetor, elLista, elListaPretextuais, elLiteral, elPaginas, elPaleta, elVazio } from './app/dom.ts';
@@ -675,6 +676,7 @@ const lista = criarLista({
   desenharInspetor: () => inspetorUI.desenhar(),
   diagnosticarPerfil,
 });
+criarEditorEtiquetas({ paginas: elPaginas, aoAgendar: agendar });
 
 // ---------------------------------------------------------------------------
 // Inspetor

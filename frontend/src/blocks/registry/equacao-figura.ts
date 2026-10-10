@@ -2,7 +2,7 @@
 import { paraLaTeX } from '../../inline.ts';
 import { htmlMatematica } from '../../matematica.ts';
 import { htmlDoQuadro } from '../../math/figuras.ts';
-import { attr, creditoDe, esc } from './comum.ts';
+import { attr, attrEtiqueta, creditoDe, esc } from './comum.ts';
 import type { BlocoComum, ContextoBloco, DefinicaoBloco } from './comum.ts';
 import { legendaHTML, identificacaoIlustracaoUnipHTML, fonteIlustracaoUnipHTML } from './desenho.ts';
 
@@ -40,13 +40,13 @@ export function htmlDaEquacaoComFigura({ bloco, ctx, tex, figura, def }: {
     texto: equacao, campoLegenda: 'latex', textoEditavel: false });
   if (ctx.documento?.estilo?.id === 'tcc-unip') {
     const rotulo = esc(ctx.numeros?.get(bloco.id) || 'Figura');
-    return `<figure class="equacao-figura"${attr(bloco, def)}>`
+    return `<figure class="equacao-figura"${attr(bloco, def)}${attrEtiqueta(bloco)}>`
       + identificacaoIlustracaoUnipHTML({ bloco, ctx, rotulo, texto: equacao, campoLegenda: 'latex', textoEditavel: false })
       + htmlDoQuadro({ id: bloco.id, tipo: figura.tipo, tex, altura: figura.altura })
       + fonteIlustracaoUnipHTML({ bloco, ctx })
       + '</figure>';
   }
-  return `<figure class="equacao-figura"${attr(bloco, def)}>`
+  return `<figure class="equacao-figura"${attr(bloco, def)}${attrEtiqueta(bloco)}>`
     + htmlDoQuadro({ id: bloco.id, tipo: figura.tipo, tex, altura: figura.altura })
     + legenda
     + '</figure>';

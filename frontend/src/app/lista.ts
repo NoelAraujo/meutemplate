@@ -12,13 +12,14 @@
 // no ponto de entrada.
 // ============================================================================
 
-import { elInspetor, elLista, elListaPretextuais, elListaRefs, elPaginas, elPainelPretextuais } from './dom.ts';
+import { elArea, elInspetor, elLista, elListaPretextuais, elListaRefs, elPaginas, elPainelPretextuais } from './dom.ts';
 import { estado } from './estado.ts';
 import * as st from '../state.ts';
 import { novaLinhaPrancha } from '../blocks/prancha.mts';
 import type { LinhaPrancha } from '../blocks/prancha.mts';
 import { criarEdicaoCronograma } from './cronograma.ts';
 import { executarAcaoDaTabela } from '../blocks/tabela.mts';
+import { criarControlesTabela } from '../ui/tabela-controles.ts';
 import { TIPO_BLOCO } from '../constants.ts';
 import { normalizarAutores, adicionarAutor, removerAutor } from '../perfis/pretextuais-ita.mts';
 import { noModoColaborativo } from '../cola/modo.ts';
@@ -274,16 +275,14 @@ elPaginas.addEventListener('focusin', (e) => {
 
 criarEdicaoCronograma(elPaginas, () => deps.renderizar({ inspetor: true }));
 
-elPaginas.addEventListener('click', (e) => {
-  const botao = (e.target as Element).closest<HTMLElement>('[data-tabela-act]');
-  if (!botao || (botao as HTMLButtonElement).disabled) return;
-  const id = botao.closest<HTMLElement>('.tabela')?.dataset.id;
+function executarAcaoTabela(id: string | undefined, acao: string): void {
+  if (noModoColaborativo() && !estado.salaColaborativa?.editavel) return;
   const bloco = st.blocoPorId(id);
   if (!bloco || bloco.tipo !== TIPO_BLOCO.TABELA) return;
   const selecionada = estado.celulaTabela && estado.celulaTabela.id === id
     && estado.celulaTabela.linha !== undefined && estado.celulaTabela.coluna !== undefined
     ? { linha: estado.celulaTabela.linha, coluna: estado.celulaTabela.coluna } : null;
-  const resultado = executarAcaoDaTabela(bloco.dados.tabela, botao.dataset.tabelaAct!, selecionada);
+  const resultado = executarAcaoDaTabela(bloco.dados.tabela, acao, selecionada);
   if (!resultado) return;
   st.checkpoint();
   st.updateDados(id ?? null, 'tabela', resultado.tabela);
@@ -292,7 +291,15 @@ elPaginas.addEventListener('click', (e) => {
   deps.renderizar({ inspetor: true });
   const alvo = estado.celulaTabela!;
   elPaginas.querySelector<HTMLElement>(`.tabela[data-id="${id}"] [data-tabela-linha="${alvo.linha}"][data-tabela-coluna="${alvo.coluna}"]`)?.focus({ preventScroll: true });
+}
+
+elPaginas.addEventListener('click', (e) => {
+  const botao = (e.target as Element).closest<HTMLButtonElement>('[data-tabela-act]');
+  if (!botao || botao.disabled) return;
+  executarAcaoTabela(botao.closest<HTMLElement>('.tabela')?.dataset.id, botao.dataset.tabelaAct!);
 });
+
+criarControlesTabela({ paginas: elPaginas, area: elArea, aoExecutar: executarAcaoTabela });
 
 elPaginas.addEventListener('click', (e) => {
   const botao = (e.target as Element).closest<HTMLElement>('[data-prancha-act]');

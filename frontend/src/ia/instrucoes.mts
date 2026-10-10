@@ -330,7 +330,14 @@ No texto: "A \\ref{fig:metodo-a} mostra o método por contato, e a \\ref{fig:met
 
   if (perfil === 'tcc-unip') return [preTextuais, orientacao, tabelas, figuraComposta, regrasDeApendiceLetrado('tcc-unip', 'No TCC UNIP o apêndice e o anexo são identificados por LETRA — "APÊNDICE A – Título" —, como manda a ABNT.')].join('\n\n');
 
-  if (perfil === 'artbook') return [tabelas, `PRANCHAS, TIKZ E GRÁFICOS
+  if (perfil === 'artbook') return [tabelas, `LINHAS NO ARTBOOK
+Prefira linhas de conteúdo com até 37 caracteres, incluindo espaços: acima
+disso ocorre quebra automática de linha (wrap). É uma orientação para evitar
+quebras indesejadas, não uma proibição nem uma validação. Quando possível,
+encurte a redação ou organize quebras naturais, sem cortar conteúdo necessário.
+Essa referência vale para linhas exibidas no documento, não para as linhas
+do arquivo NDJSON: preserve um objeto JSON por linha e não fragmente parágrafos
+artificialmente para contar caracteres.`, `PRANCHAS, TIKZ E GRÁFICOS
 Mantenha cada bloco Prancha ("T":"P") como página inteira. Uma linha com figura
 pode ter tipo "imagem", "equacao", "tikz" ou "grafico". A equação estática usa
 equacaoLatex. Para TikZ, grave o fonte em figura.tikz com figura.imagem vazio:

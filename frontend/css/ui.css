@@ -179,6 +179,46 @@ body {
   background: color-mix(in srgb, var(--ui-erro) 12%, transparent);
   color: var(--ui-erro);
 }
+
+/* Campo contextual para labels LaTeX: leve e consistente com os popovers da barra. */
+.editor-etiqueta {
+  position: fixed;
+  z-index: 120;
+  padding: 11px 12px 10px;
+  border: 1px solid var(--ui-linha);
+  border-radius: 10px;
+  background: var(--ui-painel);
+  color: var(--ui-texto);
+  box-shadow: 0 8px 26px #1d2b1830;
+  opacity: 1;
+  transition: opacity .16s ease, transform .16s ease;
+}
+.editor-etiqueta[hidden] { display: none; }
+.editor-etiqueta label {
+  display: block;
+  margin: 0 0 6px;
+  color: var(--ui-suave);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.editor-etiqueta input {
+  width: 100%;
+  min-width: 0;
+  height: 34px;
+  padding: 0 9px;
+  border: 1px solid var(--ui-linha);
+  border-radius: 6px;
+  outline: none;
+  background: var(--ui-fundo, #fff);
+  color: var(--ui-texto);
+  font: inherit;
+  font-size: 13px;
+}
+.editor-etiqueta input:focus { border-color: var(--ui-acento); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ui-acento) 22%, transparent); }
+.editor-etiqueta-dica { display: block; margin-top: 6px; color: var(--ui-suave); font-size: 10px; }
+@media print { .editor-etiqueta { display: none !important; } }
 .barra-popover .status-colaboracao { max-width: 100%; margin: 2px 9px 6px; font-size: 11px; }
 /* Botão dos "Recursos científicos", pendurado na barra por
    `ui/figura-gerador-painel.ts`. A aparência mora AQUI, e não em estilo inline:
@@ -1266,6 +1306,16 @@ li.nivel.fixado > .chev { color: var(--ui-acento); }
   width: 19px; height: 19px; padding: 0;
   font: 700 12px/1 'TeX Gyre Heros', sans-serif;
 }
+/* No Artbook o overflow da coluna recorta o que fica acima da tabela.
+   A cópia flutuante pertence à bancada, sem interferir na medida do papel. */
+html[data-perfil-documento="artbook"] .paginas[data-tabela-controles-flutuantes="1"] .tabela > .tabela-acoes {
+  visibility: hidden; pointer-events: none;
+}
+.tabela-acoes-flutuante {
+  position: fixed; right: auto; top: auto; z-index: 80;
+  opacity: 1; pointer-events: auto;
+}
+.tabela-acoes-flutuante[hidden] { display: none; }
 .tabela-grade .tabela-celula-selecionada {
   outline: 1px dashed var(--ui-acento); outline-offset: -1px;
   background: color-mix(in srgb, var(--ui-acento) 9%, transparent);

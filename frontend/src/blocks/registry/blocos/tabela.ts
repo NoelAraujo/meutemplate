@@ -3,7 +3,7 @@ import { paragrafos, textoSimples, paraLaTeX } from '../../../inline.ts';
 import { modeloDaTabela, gradeDaTabelaFatiada, gradeDaTabelaTeX, indicacaoDaParte, textoQuebravelTeX } from '../../tabela.mts';
 import { fatiaDeLinhasDeTabela } from '../../../paginar.ts';
 import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
-import { CAMPO_ETIQUETA, attr, comMarcas, creditoDe, editavel, esc } from '../comum.ts';
+import { CAMPO_ETIQUETA, attr, attrEtiqueta, comMarcas, creditoDe, editavel, esc } from '../comum.ts';
 import {
   legendaHTML, identificacaoTabelaUnifespHTML, fonteTabelaUnifespHTML,
   identificacaoIlustracaoUnipHTML, fonteIlustracaoUnipHTML,
@@ -119,7 +119,7 @@ export const tabela: DefinicaoBloco = {
       const grade = gradeDaTabelaFatiada({
         celulas, atributos, listrada, de, ate, classesExtras: unifesp ? 'unifesp-tabela' : '',
       });
-      return `<figure class="${classes.join(' ')}"${attr(b, tabela)}>`
+      return `<figure class="${classes.join(' ')}"${attr(b, tabela)}${attrEtiqueta(b)}>`
         + (de === 0 ? acoes : '')
         // §8.3 a): cada página repete "o conteúdo do topo e o cabeçalho".
         + identificacao

@@ -174,6 +174,10 @@ export const MENUS: MenuDaBarra[] = [
         valor: { id: 'valor-empilhar-pretextuais', texto: 'Desligado' },
         titulo: 'Mantém a capa e a abertura do primeiro capítulo em foco',
       },
+      'separador',
+      { secao: 'Editar etiquetas LaTeX' },
+      { id: 'etiqueta-ao-clicar', rotulo: 'Ao clicar no objeto', icone: 'icone-texto', papel: 'menuitemradio', marcado: true },
+      { id: 'etiqueta-ao-passar', rotulo: 'Ao passar o mouse', icone: 'icone-texto', papel: 'menuitemradio' },
     ],
   },
   {

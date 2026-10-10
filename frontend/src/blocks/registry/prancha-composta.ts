@@ -6,7 +6,7 @@ import { textoSimples } from '../../inline.ts';
 import { htmlMatematica } from '../../matematica.ts';
 import { htmlDoQuadro, normalizarFigura } from '../../math/figuras.ts';
 import { attrCelula, attrMedidas, caminhoLinha, creditoLinha, larguraDaFigura } from './desenho.ts';
-import { comMarcas, editavel, esc } from './comum.ts';
+import { attrEtiqueta, comMarcas, editavel, esc } from './comum.ts';
 import type { BlocoComum, ContextoBloco } from './comum.ts';
 import { realcar } from './realce.ts';
 import { textoSemImagemTikz } from '../../tikz/situacao.mts';
@@ -37,7 +37,7 @@ export function fatiasDaPranchaComposta(bloco: BlocoComum, ctx: ContextoBloco): 
       ? ` (${marca(credito, creditoCampo)})` : '';
     const imagem = String(dados.imagem || '').trim();
     const tipo = String(dados.tipo || 'imagem');
-    const atributos = ` data-id="${esc(bloco.id)}" data-nome="Subfigura"${attrCelula(linha, 'figura')}`;
+    const atributos = ` data-id="${esc(bloco.id)}" data-nome="Subfigura"${attrCelula(linha, 'figura')}${attrEtiqueta(bloco, caminhoLinha(linha, 'figura', 'etiqueta'))}`;
     const latexEquacao = String(dados.equacaoLatex || '').trim();
     const grafico = normalizarFigura(dados.grafico || { tipo: 'contour_map', altura: 60, opcoes: {} });
     const desenho = tipo === 'grafico'
