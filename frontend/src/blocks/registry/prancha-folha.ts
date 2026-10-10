@@ -5,6 +5,8 @@ import { TIPO_LINHA_PRANCHA } from '../../constants.ts';
 import { OPCOES_LINGUAGEM, comMarcas, editavel, esc } from './comum.ts';
 import type { BlocoComum, ContextoBloco } from './comum.ts';
 import { attrCelula, caminhoLinha, creditoLinha, desenhoDaPrancha, larguraDaFigura, listagemDaPrancha, mostrarTituloDaPrancha } from './desenho.ts';
+import { htmlDoQuadro, normalizarFigura } from '../../math/figuras.ts';
+import { textoSemImagemTikz } from '../../tikz/situacao.mts';
 
 // ---------------------------------------------------------------------------
 // Prancha: o desenho na folha e o `.tex` correspondente
@@ -42,6 +44,7 @@ function celulaDaFigura({ bloco, ctx, linha, legenda = false, largura = false }:
 }): string {
   const f: CelulaFigura = linha.figura ?? {};
   const imagem = String(f.imagem || '').trim();
+  const grafico = normalizarFigura(f.grafico || { tipo: 'contour_map', altura: 60, opcoes: {} });
   const nome = esc(ctx.numeros?.get(`${bloco.id}:${linha.id}:figura`) || 'Figura');
   const legendaCampo = caminhoLinha(linha, 'figura', 'legendaFigura');
   const creditoCampo = caminhoLinha(linha, 'figura', 'credito');
@@ -49,7 +52,13 @@ function celulaDaFigura({ bloco, ctx, linha, legenda = false, largura = false }:
   return '<div class="prancha-celula prancha-figura" data-id="' + bloco.id + '" data-nome="Figura"'
     + attrCelula(linha, TIPO_LINHA_PRANCHA.FIGURA) + '>'
     + '<div class="prancha-imagem">'
-    + desenhoDaPrancha(imagem, legenda ? larguraDaFigura(f) : 1, f) + '</div>'
+    + (f.tipo === 'grafico'
+      ? (String(f.equacaoLatex || '').trim()
+        ? htmlDoQuadro({ id: bloco.id, linha: linha.id, tipo: grafico?.tipo || 'contour_map', tex: f.equacaoLatex, altura: grafico?.altura || 60, largura: largura ? larguraDaFigura(f) : 1 })
+        : '<div class="sem-imagem">(escreva uma equação para gerar o gráfico)</div>')
+      : f.tipo === 'tikz' && !imagem
+        ? '<div class="sem-imagem">' + esc(textoSemImagemTikz(String(bloco.id), String(linha.id), String(f.tikz || ''))) + '</div>'
+        : desenhoDaPrancha(imagem, legenda ? larguraDaFigura(f) : 1, f)) + '</div>'
     + (legenda
       ? '<figcaption class="legenda"><span class="rotulo">' + nome + '</span>'
         + '<span class="travessao">' + (credito ? ' -- ' : '') + '</span>'
@@ -58,7 +67,7 @@ function celulaDaFigura({ bloco, ctx, linha, legenda = false, largura = false }:
         + '<span class="texto"' + editavel(bloco, legendaCampo) + ' data-placeholder="Digite a legenda">'
         + comMarcas({ texto: f.legendaFigura || '', ctx, bloco, campo: legendaCampo }) + '</span></figcaption>'
       : '')
-    + opcoesDaFigura(linha, imagem, largura)
+    + (f.tipo === 'grafico' ? '' : opcoesDaFigura(linha, imagem, largura))
     + '<button type="button" class="prancha-remover" data-prancha-act="remover-figura" data-linha="'
     + linha.id + '" aria-label="Remover figura" title="Remover figura">✕</button></div>';
 }

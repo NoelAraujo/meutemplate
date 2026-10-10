@@ -41,6 +41,8 @@ import { MODELOS, capacidadeDoModelo, gradeDoModelo, linhasComFigura, modeloAcei
 import type { EntradaPrancha } from '../blocks/prancha.mts';
 import { COLUNA, DATA_ATTR, TIPO_BLOCO, TIPO_CAMPO, TIPO_LINHA_PRANCHA } from '../constants.ts';
 import { esc } from '../esc.ts';
+import { PALETAS, TIPOS_DE_FIGURA, camposDoTipo, opcoesEfetivas } from '../math/figuras-opcoes.mts';
+import { normalizarFigura } from '../math/figuras.ts';
 import {
   gerarAbstract, podeGerarAbstract, traduzirResumoLocal,
 } from '../perfis/traducao-resumo.mts';
@@ -221,6 +223,9 @@ interface CampoInspetor {
   dica?: string;
   inline?: boolean;
   opcoes?: Array<[string, string]>;
+  min?: number;
+  max?: number;
+  passo?: number;
 }
 type CargaFiguraInspetor =
   | { estado: 'carregando'; latex?: string }
@@ -537,9 +542,28 @@ export function criarInspetor({
       return `<div class="campo"><label>${esc(f.label)}</label>`
         + (v ? cartaoDeImagem.html(String(v), chave)
           : `<button type="button" data-upload-select="${esc(chave)}">Escolher imagem</button>`)
-        + `<button type="button" data-tikz="${esc(chave)}">Criar / editar TikZ</button>`
+        + `<button type="button" data-tikz="${esc(chave)}">${chave.startsWith('linhas.') ? 'Compilar TikZ e inserir na subfigura' : 'Criar / editar TikZ'}</button>`
         + `<input type="file" accept="image/*" hidden data-upload-key="${esc(chave)}">`
         + (v ? `<div class="ajuda">${esc(v)}</div>` : '')
+        + `${ajuda}</div>`;
+    }
+    if (f.tipo === 'faixa') {
+      const min = f.min ?? 1;
+      const max = f.max ?? 100;
+      const passo = f.passo ?? 1;
+      const bruto = Number(String(v ?? '').replace(',', '.'));
+      const percentual = Number.isFinite(bruto) && bruto > 0
+        ? Math.max(min, Math.min(max, bruto <= 1 ? bruto * 100 : bruto))
+        : max;
+      const valor = Number(percentual.toFixed(2));
+      return `<div class="campo"><label>${esc(f.label)}</label>`
+        + `<div class="controle-faixa-numero" data-faixa-pareada>`
+        + `<input type="range" min="${min}" max="${max}" step="${passo}" value="${valor}"`
+        + ` data-key="${esc(chave)}" aria-label="Ajustar ${esc(f.label)}">`
+        + '<div class="controle-faixa-numero-valor">'
+        + `<input type="number" min="${min}" max="${max}" step="${passo}" value="${valor}"`
+        + ` data-key="${esc(chave)}" aria-label="Digitar ${esc(f.label)}">`
+        + '<span aria-hidden="true">%</span></div></div>'
         + `${ajuda}</div>`;
     }
     return `<div class="campo"><label>${esc(f.label)}</label>`
@@ -562,30 +586,46 @@ export function criarInspetor({
 
   /** Num mockup a legenda não é desenhada na folha: o campo sai do painel da
    *  célula (senão o painel prometeria um texto que não aparece). */
-  function camposDaCelula(def: DefinicaoInspetor, celula: CelulaPrancha, modelo: ReturnType<typeof modeloPorId>): CampoInspetor[] {
+  function camposDaCelula(b: BlocoInspetor, def: DefinicaoInspetor, celula: CelulaPrancha, modelo: ReturnType<typeof modeloPorId>): CampoInspetor[] {
     const campos = def.camposCelula?.[celula.tipo] ?? [];
-    return estado.doc.estilo?.id === 'tg-ita' || modelo.tipo === 'livre' ? campos : campos.filter((f) => f.key !== 'legendaFigura');
+    const base = estado.doc.estilo?.id !== 'artbook' || modelo.tipo === 'livre' ? campos : campos.filter((f) => f.key !== 'legendaFigura');
+    if (celula.tipo !== TIPO_LINHA_PRANCHA.FIGURA) return base;
+    const linha = b.dados.linhas?.find((l) => l.id === celula.linha);
+    const conteudo = String(linha?.figura?.tipo || 'imagem');
+    return base.filter((f) => {
+      if (f.key === 'imagem') return conteudo === 'imagem' || conteudo === 'tikz';
+      if (f.key === 'equacaoLatex') return conteudo === 'equacao' || conteudo === 'grafico';
+      return true;
+    }).map((f) => f.key === 'imagem' && conteudo === 'tikz'
+      ? { ...f, label: 'Imagem do desenho TikZ', dica: 'Use Criar / editar TikZ para compilar o código e salvar o retrato que aparece na página e no PDF.' }
+      : f);
   }
 
-  /** O painel de UMA célula da prancha: só os campos dela e a volta. */
+  /** A parte selecionada mantém o título geral da composição no mesmo formulário. */
   function htmlDaCelula(b: BlocoInspetor, def: DefinicaoInspetor, celula: CelulaPrancha): string {
     const prefixo = `linhas.${celula.linha}.${celula.tipo}.`;
     const modelo = modeloPorId(b.dados.modelo);
-    const campos = camposDaCelula(def, celula, modelo);
+    const campos = camposDaCelula(b, def, celula, modelo);
     const numero = numeros().get(`${b.id}:${celula.linha}:${celula.tipo}`);
     const escritos = campos.filter((f) => f.inline).map((f) => esc(f.label)).join(' e ');
-    const tgIta = estado.doc.estilo?.id === 'tg-ita';
-    const notaModelo = tgIta || modelo.tipo === 'livre' ? ''
+    const compoeFigura = estado.doc.estilo?.id !== 'artbook';
+    const notaModelo = compoeFigura || modelo.tipo === 'livre' ? ''
       : ` O modelo <b>${esc(modelo.rotulo)}</b> não desenha legendas — a etiqueta continua`
         + ' valendo para o <code>\\ref{}</code> no texto.';
-    const nome = tgIta ? (celula.tipo === 'figura' ? 'Subfigura' : 'Código') : NOME_CELULA[celula.tipo];
+    const nome = compoeFigura ? (celula.tipo === 'figura' ? 'Subfigura' : 'Código') : NOME_CELULA[celula.tipo];
     const html = `<p class="vazio"><b>${esc(nome || 'Célula da prancha')}</b>`
       + (numero ? ` — ${esc(numero)}` : '') + '</p>'
       + '<div class="ajuda" style="margin-bottom:8px">'
       + (escritos ? `O texto de <b>${escritos}</b> é escrito na folha. ` : '')
-      + 'Este painel vale só para esta célula.' + notaModelo + '</div>'
-      + `<div class="campo"><button type="button" data-voltar-prancha>← ${tgIta ? 'Figura composta' : 'Opções da prancha'}</button></div>`;
+      + (compoeFigura ? '' : 'Este painel vale só para esta célula.') + notaModelo + '</div>'
+      + (compoeFigura ? '' : '<div class="campo"><button type="button" data-voltar-prancha>← Opções da prancha</button></div>');
     const itens: Array<{ chave: string; html: string }> = [];
+    if (compoeFigura) {
+      itens.push({ chave: 'titulo', html: campoHTML(
+        { key: 'titulo', label: 'Título da figura composta', tipo: TIPO_CAMPO.TEXTO },
+        b.dados.titulo ?? '', 'titulo',
+      ) });
+    }
     if (campos.some((f) => f.key === 'etiqueta')) {
       itens.push({ chave: 'etiqueta', html: ajudaEtiquetas() });
     }
@@ -594,7 +634,43 @@ export function criarInspetor({
       const chave = prefixo + f.key;
       itens.push({ chave: f.key, html: campoHTML(f, estado.lerDados(b, chave) ?? '', chave) });
     }
-    return html + agruparEmSecoes(itens, gruposAbertosConhecidos(abertos));
+    const configuracaoGrafico = celula.tipo === TIPO_LINHA_PRANCHA.FIGURA
+      && String(b.dados.linhas?.find((l) => l.id === celula.linha)?.figura?.tipo || '') === 'grafico'
+      ? htmlDaConfiguracaoGrafico(b, celula) : '';
+    return html + agruparEmSecoes(itens, gruposAbertosConhecidos(abertos)) + configuracaoGrafico;
+  }
+
+  function htmlDaConfiguracaoGrafico(b: BlocoInspetor, celula: CelulaPrancha): string {
+    const linha = b.dados.linhas?.find((l) => l.id === celula.linha);
+    const f = linha?.figura ?? {};
+    const atual = normalizarFigura(f.grafico || { tipo: 'contour_map', altura: 60, opcoes: {} })!;
+    const rotulos: Record<string, string> = {
+      explicit_2d: 'Função explícita 2D', polar: 'Polar', parametric_2d: 'Paramétrica 2D',
+      linear_constraint: 'Restrição linear', ode_1st: 'EDO de primeira ordem', ode_2nd: 'EDO de segunda ordem',
+      definite_integral: 'Integral definida', indefinite_integral: 'Integral indefinida',
+      surface_3d: 'Superfície 3D', surface_3d_pm: 'Superfície 3D (paramétrica)',
+      parametric_3d: 'Curva paramétrica 3D', parametric_surface_3d: 'Superfície paramétrica 3D',
+      contour_map: 'Mapa de contorno', pde_heat: 'Mapa de calor (EDP)',
+      vector_field_2d: 'Campo vetorial 2D', vector_field_3d: 'Campo vetorial 3D',
+    };
+    const tipo = TIPOS_DE_FIGURA.includes(atual.tipo) ? atual.tipo : 'contour_map';
+    const opcoes = opcoesEfetivas({ tipo, opcoes: atual.opcoes });
+    const path = `linhas.${celula.linha}.figura.grafico`;
+    const tipos = TIPOS_DE_FIGURA.map((id) => `<option value="${esc(id)}"${id === tipo ? ' selected' : ''}>${esc(rotulos[id] || id)}</option>`).join('');
+    const checks = ['showGrid', 'showAxisLabels', 'showColorbar', 'enforce1to1']
+      .filter((chave) => chave !== 'enforce1to1' || camposDoTipo(tipo).some((campo) => campo.chave === chave)).map((chave) => {
+      const rotulo = chave === 'showGrid' ? 'Grade de fundo' : chave === 'showAxisLabels' ? 'Rótulos dos eixos'
+        : chave === 'enforce1to1' ? 'Manter proporção 1:1 dos eixos' : 'Escala de cores';
+      return `<label><input type="checkbox" data-grafico-config="${chave}" data-grafico-path="${esc(path)}"${opcoes[chave] !== false ? ' checked' : ''}> ${rotulo}</label>`;
+    }).join('');
+    const paletas = PALETAS.map((p) => `<option value="${esc(p.valor)}"${p.valor === opcoes.palette ? ' selected' : ''}>${esc(p.label)}</option>`).join('');
+    return '<details class="campo figura-config" open><summary>Configuração do gráfico</summary><div class="figura-config-corpo">'
+      + `<label class="campo-rotulo">Tipo de gráfico<select data-grafico-config="tipo" data-grafico-path="${esc(path)}">${tipos}</select></label>`
+      + `<label class="campo-rotulo">Altura do gráfico (mm)<input type="number" min="20" max="160" step="5" value="${atual.altura}" data-grafico-config="altura" data-grafico-path="${esc(path)}"></label>`
+      + `<div class="opcoes-coluna">${checks}</div>`
+      + `<label class="campo-rotulo">Paleta de cores<select data-grafico-config="palette" data-grafico-path="${esc(path)}">${paletas}</select></label>`
+      + '<p class="ajuda">O tipo precisa ser compatível com a expressão. Exemplo de mapa de contorno: <code>z=x^2-y^2</code>.</p>'
+      + '</div></details>';
   }
 
   /**
@@ -627,8 +703,8 @@ export function criarInspetor({
     // nos mockups de célula fixa (grade e colunas), e o vão só nos mockups: no
     // Livre as linhas têm as proporções próprias, e os campos nem aparecem.
     const modelo = b.tipo === TIPO_BLOCO.PRANCHA ? modeloPorId(b.dados.modelo) : null;
-    const compostaIta = modelo && estado.doc.estilo?.id === 'tg-ita';
-    const definicaoCampos = (compostaIta
+    const figuraComposta = modelo && estado.doc.estilo?.id !== 'artbook';
+    const definicaoCampos = (figuraComposta
       ? [{ key: 'titulo', label: 'Título da figura composta', tipo: TIPO_CAMPO.TEXTO }]
       : typeof def.fields === 'function' ? def.fields(b) : def.fields) ?? [];
     const campos = definicaoCampos.filter((f) => {
@@ -640,12 +716,12 @@ export function criarInspetor({
       return true;
     });
     const temInline = definicaoCampos.some((f) => f.inline) || b.tipo === TIPO_BLOCO.PRANCHA;
-    let html = `<p class="vazio"><b>${esc(compostaIta ? 'Figura composta' : def.label)}</b></p>`;
+    let html = `<p class="vazio"><b>${esc(figuraComposta ? 'Figura composta' : def.label)}</b></p>`;
 
     // Só a dica PRÓPRIA do bloco (a da Prancha, a da Tabela…): a linha genérica
     // "o texto é editado na folha" se repetia em todo bloco e foi removida — não
     // valia uma vez por bloco, e o manual já diz isso.
-    if (temInline && def.dicaInline && !compostaIta) {
+    if (temInline && def.dicaInline && !figuraComposta) {
       html += `<div class="ajuda" style="margin-bottom:8px">${def.dicaInline}</div>`;
     }
     if (b.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA || b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP
@@ -1023,9 +1099,15 @@ export function criarInspetor({
     const input = campo instanceof HTMLInputElement ? campo : null;
     const chave = campo.dataset.key;
     if (!chave) return;
+    const faixaPareada = campo.closest<HTMLElement>('[data-faixa-pareada]');
+    if (faixaPareada && input) {
+      for (const par of faixaPareada.querySelectorAll<HTMLInputElement>('input[data-key]')) {
+        if (par !== input) par.value = input.value;
+      }
+    }
     if (input?.type === 'checkbox') estado.checkpoint();
     const valor = input?.type === 'checkbox' ? input.checked
-      : campo.type === 'number' ? Number(campo.value) : campo.value;
+      : campo.type === 'number' || campo.type === 'range' ? Number(campo.value) : campo.value;
     registrarDiagnostico('inspetor', 'campo-alterado', {
       blocoId: b.id,
       tipo: b.tipo,
@@ -1034,6 +1116,11 @@ export function criarInspetor({
       valor,
     });
     estado.updateDados(b.id, chave, valor);
+    if (chave.endsWith('.figura.tipo')) {
+      estado.salvar();
+      redesenhar({ inspetor: true });
+      return;
+    }
     // A CASCATA precisa reagir NA HORA: o `desenhar()` só acontece quando a
     // SELEÇÃO muda, então trocar a cidade não refazia a lista de programas.
     atualizarCascata(b, chave);
@@ -1335,6 +1422,28 @@ export function criarInspetor({
   elInspetor.addEventListener('change', (e: Event) => {
     const alvo = e.target instanceof Element ? e.target : null;
     if (!alvo) return;
+    const controleGrafico = alvo.closest<HTMLElement>('[data-grafico-config]');
+    if (controleGrafico) {
+      const bloco = estado.blocoPorId(estado.selecao);
+      const path = controleGrafico.dataset.graficoPath;
+      const chave = controleGrafico.dataset.graficoConfig;
+      if (!bloco || !path || !chave) return;
+      const atual = (estado.lerDados(bloco, path) as Record<string, unknown> | undefined)
+        || { tipo: 'contour_map', altura: 60, opcoes: {} };
+      const proximo = structuredClone(atual);
+      if (chave === 'tipo') proximo.tipo = TIPOS_DE_FIGURA.includes((alvo as HTMLSelectElement).value)
+        ? (alvo as HTMLSelectElement).value : 'contour_map';
+      else if (chave === 'altura') proximo.altura = Math.max(20, Math.min(160, Number((alvo as HTMLInputElement).value) || 60));
+      else {
+        const opcoes = (proximo.opcoes && typeof proximo.opcoes === 'object' ? proximo.opcoes : {}) as Record<string, unknown>;
+        opcoes[chave] = alvo instanceof HTMLInputElement && alvo.type === 'checkbox' ? alvo.checked : (alvo as HTMLSelectElement).value;
+        proximo.opcoes = opcoes;
+      }
+      estado.checkpoint();
+      estado.updateDados(bloco.id, path, proximo);
+      agendar();
+      return;
+    }
     const cidadeUnip = alvo.closest<HTMLSelectElement>('[data-unip-cidade-select]');
     if (cidadeUnip) {
       const bloco = estado.blocoPorId(estado.selecao);

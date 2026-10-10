@@ -57,6 +57,12 @@ test('todo perfil `uma-coluna` do catálogo é acadêmico no paginador', () => {
   assert.equal(PERFIS_ACADEMICOS.includes('artbook'), false, 'o Artbook não é trabalho acadêmico');
 });
 
+test('notas acadêmicas usam algarismo sobrescrito sem badge circular do Artbook', () => {
+  const css = ler('css/academico.css');
+  assert.match(css, /\.fnmark,[\s\S]*?\.rodape \.badge\s*\{[\s\S]*?vertical-align:\s*super/u);
+  assert.match(css, /\.rodape \.badge\s*\{[\s\S]*?border-radius:\s*0;[\s\S]*?background:\s*transparent/u);
+});
+
 test('as medidas da USP estão no CSS, com o número medido no exemplo oficial', () => {
   const css = ler('css/usp-ifsc.css');
   // Margem interna de 3 cm no anverso e no verso ela passa para a direita.

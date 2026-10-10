@@ -42,6 +42,11 @@ test('sem largura declarada a moldura não inventa teto', () => {
   assert.equal(/figura-moldura" style/.test(html), false);
 });
 
+test('a largura da figura usa o controle genérico de slider e número', () => {
+  const campo = figura.fields(bloco({})).find(({ key }) => key === 'figuraLargura');
+  assert.deepEqual([campo.tipo, campo.min, campo.max, campo.passo], ['faixa', 1, 100, 1]);
+});
+
 // Na UNIP a figura é um FLUTUANTE do LaTeX: o mockup medido marca `unip-float`,
 // que o CSS usa para o vão de `--unip-float-gap` (7,9701 pt) acima e abaixo.
 test('a figura da UNIP leva a classe do flutuante, e só ela', async () => {

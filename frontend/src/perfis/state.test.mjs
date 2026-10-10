@@ -48,3 +48,14 @@ test('localStorage conserva o perfil e os campos acadêmicos entre carregamentos
     else globalThis.localStorage = anterior;
   }
 });
+
+test('adiciona fonte TikZ em subfiguras antigas sem campo tikz', () => {
+  state.carregarDocumento({ blocks: [{
+    id: 'prancha-teste', tipo: 'prancha', dados: { linhas: [{
+      id: 'linha-teste', figura: { tipo: 'tikz', imagem: 'imagens/desenho.png' }, codigo: null,
+    }] },
+  }], estilo: { id: 'fapesp', versao: 1 } });
+
+  assert.equal(state.updateDados('prancha-teste', 'linhas.linha-teste.figura.tikz', '\\\\begin{tikzpicture}\\\\end{tikzpicture}'), true);
+  assert.equal(state.lerDados(state.blocoPorId('prancha-teste'), 'linhas.linha-teste.figura.tikz'), '\\\\begin{tikzpicture}\\\\end{tikzpicture}');
+});

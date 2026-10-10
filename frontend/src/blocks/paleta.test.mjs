@@ -24,6 +24,7 @@ import { instalarDomFalso } from '../test-dom.mts';
 instalarDomFalso();
 const { CATALOGO, TIPOS_CATALOGO } = await import('./catalogo.mts');
 const { blocks, CATEGORIAS, ordemDaPaleta, paletaPorCategoria } = await import('./registry.ts');
+const { novaFiguraComposta } = await import('./figura-composta.mts');
 
 const categoriasValidas = new Set(CATEGORIAS.map((c) => c.id));
 const comPerfis = new Set(TIPOS_CATALOGO.filter((t) => t.perfis).map((t) => t.tipo));
@@ -73,6 +74,36 @@ test('a paleta não perde bloco nem duplica tipo', () => {
   for (const grupo of paletaPorCategoria()) {
     assert.ok(grupo.tipos.length > 0, `categoria vazia: ${grupo.id}`);
   }
+});
+
+test('templates acadêmicos oferecem a composição junto das figuras, sem duplicar a prancha', () => {
+  for (const perfil of ['tg-ita', 'tese-ita', 'tcc-unip', 'tese-unifesp', 'usp-ifsc', 'fapesp-regular', 'fapesp-bolsa']) {
+    const grupos = paletaPorCategoria(perfil);
+    const figuras = grupos.find((grupo) => grupo.id === 'ilustracao').tipos;
+    assert.equal(figuras[figuras.indexOf('figura') + 1], 'prancha', perfil);
+    assert.equal(grupos.flatMap((grupo) => grupo.tipos).filter((tipo) => tipo === 'prancha').length, 1, perfil);
+    assert.ok(!grupos.some((grupo) => grupo.id === 'prancha'), perfil);
+  }
+  assert.deepEqual(paletaPorCategoria('artbook'), paletaPorCategoria());
+});
+
+test('nova figura composta cria duas partes editáveis e independentes, sem código de exemplo', () => {
+  const original = structuredClone(blocks.prancha.defaults);
+  const primeira = novaFiguraComposta();
+  const segunda = novaFiguraComposta();
+  assert.equal(primeira.titulo, '');
+  assert.equal(primeira.linhas.length, 2);
+  assert.equal(new Set([...primeira.linhas, ...segunda.linhas].map((linha) => linha.id)).size, 4);
+  for (const linha of primeira.linhas) {
+    assert.equal(linha.codigo, null);
+    assert.equal(linha.figura.tipo, 'imagem');
+    assert.equal(linha.figura.imagem, '');
+    assert.equal(linha.figura.legendaFigura, '');
+  }
+  primeira.linhas[0].figura.legendaFigura = 'Parte alterada';
+  assert.equal(primeira.linhas[1].figura.legendaFigura, '');
+  assert.equal(segunda.linhas[0].figura.legendaFigura, '');
+  assert.deepEqual(blocks.prancha.defaults, original);
 });
 
 test('objeto-3d fica fora da paleta e continua sendo um bloco de verdade', () => {

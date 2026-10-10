@@ -325,7 +325,15 @@ function aplicarDados(id: string | null | undefined, campo: string, valor: unkno
     if (!linhaId || !chave || (tipo !== TIPO_LINHA_PRANCHA.FIGURA && tipo !== TIPO_LINHA_PRANCHA.CODIGO)) return false;
     const linhas = Array.isArray(b.dados.linhas) ? b.dados.linhas as LinhaPranchaEstado[] : [];
     const item = linhas.find((linha) => linha.id === linhaId)?.[tipo];
-    if (!item || typeof item !== 'object' || !Object.hasOwn(item, chave)) return false;
+    if (!item || typeof item !== 'object') return false;
+    // `tikz` is optional in documents and figure cells created before TikZ
+    // support. Allow the editor to add it when it compiles a drawing; requiring
+    // the property to exist made the PNG appear while silently discarding its
+    // source code (so reopening/editing the drawing did not work). `imagem` is
+    // optional too: a TikZ cell written by the agent has only the source, and
+    // the PNG compiled from it had nowhere to go.
+    if (!Object.hasOwn(item, chave)
+        && !(tipo === TIPO_LINHA_PRANCHA.FIGURA && ['tikz', 'grafico', 'imagem'].includes(chave))) return false;
     item[chave] = valor;
     return true;
   }

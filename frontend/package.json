@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "fronteira": "node ../scripts/verificar-fronteira.mjs",
     "test": "python3 ../testes/reconstrucao-svelte/testes-isolados.py",
+    "test:prancha": "python3 tests/prancha-grafico.browser.py",
     "test:collab": "npm run build && python3 ../testes/cola-navegador.py --somente-editor --svelte-dist dist",
     "preview": "node dev-com-colaboracao.mjs preview"
   },

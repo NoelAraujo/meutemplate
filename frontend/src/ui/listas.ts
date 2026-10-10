@@ -647,7 +647,7 @@ export function criarListasDeBlocos({
     const li = document.createElement('li');
     li.dataset.id = b!.id;
     li.setAttribute('aria-selected', String(b!.id === st.selecao));
-    const nomeBloco = b!.tipo === TIPO_BLOCO.PRANCHA && st.doc.estilo?.id === 'tg-ita'
+    const nomeBloco = b!.tipo === TIPO_BLOCO.PRANCHA && st.doc.estilo?.id !== 'artbook'
       ? 'Figura composta' : def.label;
     li.innerHTML = `<span class="ord" title="Arraste para mover">${ordem}</span>`
       + `<span class="rot">${marca} <b>${esc(nomeBloco)}</b> <span>${esc(resumo)}</span></span>`

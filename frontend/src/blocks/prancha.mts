@@ -21,6 +21,8 @@
 // ============================================================================
 
 import { CREDITO_PADRAO, LINGUAGEM, TIPO_BLOCO, TIPO_LINHA_PRANCHA } from '../constants.ts';
+import { normalizarFigura } from '../math/figuras.ts';
+import { TIPOS_DE_FIGURA } from '../math/figuras-opcoes.mts';
 
 /** O crédito padrão do `.cls` (`\sidecaptioncredit` l.367, `\codigocredit`
  *  l.453): é este texto que o autor troca ou apaga. */
@@ -58,8 +60,12 @@ export interface Modelo {
 
 /** Uma célula de figura da linha. */
 export interface CelulaFigura {
+  tipo?: 'imagem' | 'equacao' | 'tikz' | 'grafico';
   tikz?: string;
+  grafico?: { tipo?: string; altura?: number; opcoes?: Record<string, unknown> };
+  graficoPng?: { assinatura?: string; caminho?: string; largura?: number; altura?: number; dpi?: number };
   imagem?: string;
+  equacaoLatex?: string;
   figuraLargura?: string;
   legendaFigura?: string;
   credito?: string;
@@ -320,7 +326,7 @@ export function novaLinhaPrancha(tipo = 'par'): LinhaPrancha {
   return {
     id: novoIdLinha(),
     figura: tipo === TIPO_LINHA_PRANCHA.CODIGO ? null : {
-      imagem: '', figuraLargura: '1', legendaFigura: '', credito: PADRAO_CREDITO, etiqueta: '',
+      tipo: 'imagem', imagem: '', equacaoLatex: '', figuraLargura: '1', legendaFigura: '', credito: PADRAO_CREDITO, etiqueta: '',
       // Tamanho intrínseco do arquivo, aprendido quando a imagem é escolhida ou
       // carregada: é ele que faz o paginador medir a célula certa (ver
       // `observarImagens` no app.js). Zero = ainda não sei.
@@ -351,6 +357,14 @@ export function tipoDaLinha(linha: LinhaPrancha | null | undefined): string | nu
 export function linhaDoBloco(b: { tipo?: string; dados?: Record<string, unknown> } | null | undefined): LinhaPrancha | null {
   if (!b?.dados) return null;
   const d = b.dados;
+  if (b.tipo === TIPO_BLOCO.EQUACAO) {
+    return {
+      id: novoIdLinha(),
+      figura: { tipo: 'equacao', imagem: '', equacaoLatex: String(d.latex || ''), figuraLargura: '1',
+        legendaFigura: '', credito: String(d.credito ?? PADRAO_CREDITO), etiqueta: String(d.etiqueta || '') },
+      codigo: null,
+    };
+  }
   if (b.tipo === TIPO_BLOCO.FIGURA) {
     return {
       id: novoIdLinha(),
@@ -389,6 +403,11 @@ export function linhaDoBloco(b: { tipo?: string; dados?: Record<string, unknown>
 export function blocoDaLinha(linha: LinhaPrancha | null | undefined): { tipo: string; dados: Record<string, unknown> } | null {
   if (linha?.figura) {
     const f = linha.figura;
+    if (f.tipo === 'equacao') {
+      return { tipo: TIPO_BLOCO.EQUACAO, dados: {
+        latex: String(f.equacaoLatex || ''), numerada: 'nao', etiqueta: String(f.etiqueta || ''),
+      } };
+    }
     // A largura só vira campo quando DIFERE do padrão (a coluna inteira): o
     // bloco que sai da prancha sai igual ao que entrou, sem campo novo à toa.
     const largura = !f.figuraLargura || Number(f.figuraLargura) === 1 ? '' : String(f.figuraLargura);
@@ -440,7 +459,17 @@ export function blocosDaLinha(linha: LinhaPrancha | null | undefined): Array<{ t
 function completarCelulas(linhas: LinhaPrancha[]): void {
   for (const linha of linhas) {
     if (!linha?.figura) continue;
+    if (linha.figura.tipo === undefined) linha.figura.tipo = 'imagem';
+    if (linha.figura.equacaoLatex === undefined) linha.figura.equacaoLatex = '';
+    if (linha.figura.tipo === 'grafico') {
+      const bruto = normalizarFigura(linha.figura.grafico || { tipo: 'contour_map', altura: 60, opcoes: {} });
+      const tipo = bruto && TIPOS_DE_FIGURA.includes(bruto.tipo) ? bruto.tipo : 'contour_map';
+      linha.figura.grafico = { tipo, altura: bruto?.altura || 60, opcoes: bruto?.opcoes || {} };
+    }
     if (linha.figura.etiqueta === undefined) linha.figura.etiqueta = '';
+    if (linha.figura.tipo === 'grafico' && !linha.figura.grafico) {
+      linha.figura.grafico = { tipo: 'contour_map', altura: 60, opcoes: {} };
+    }
     if (linha.figura.imagemLargura === undefined) linha.figura.imagemLargura = 0;
     if (linha.figura.imagemAltura === undefined) linha.figura.imagemAltura = 0;
   }

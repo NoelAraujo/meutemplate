@@ -24,6 +24,8 @@ test('o tipo está registrado e se apresenta na paleta', () => {
   assert.ok(blocks['objeto-3d'], 'objeto-3d fora do registry');
   assert.equal(objeto3d.label, 'Objeto 3D');
   assert.equal(objeto3d.categoria, 'ilustracao');
+  const largura = objeto3d.fields(bloco({})).find(({ key }) => key === 'figuraLargura');
+  assert.deepEqual([largura.tipo, largura.min, largura.max, largura.passo], ['faixa', 1, 100, 1]);
 });
 
 test('o retrato vai para o PDF, com a mesma moldura da figura', () => {
@@ -80,4 +82,6 @@ test('a procedência chega ao documento e não traz plano nem preço', () => {
   }
   // E a procedência está no bloco, que é de onde o painel a lê para regerar.
   assert.equal(dados.nuvem.capacidade, '3d.superficie');
+  assert.equal(objeto3d.fields(bloco(dados)).some(({ key }) => key === 'nuvem'), false,
+    'a procedência técnica não deve aparecer como campo editável no inspetor');
 });

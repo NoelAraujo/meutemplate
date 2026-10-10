@@ -29,7 +29,7 @@
 
 import { figura } from './figura.ts';
 import { TIPO_BLOCO } from '../../../constants.ts';
-import { CAMPO_ETIQUETA } from '../comum.ts';
+import { CAMPO_ETIQUETA, campoLarguraImagem } from '../comum.ts';
 import { attrMedidas, larguraDaFigura } from '../desenho.ts';
 import type { BlocoComum, ContextoBloco, DefinicaoBloco } from '../comum.ts';
 import { defaultsDoTipo } from '../../catalogo.mts';
@@ -65,13 +65,10 @@ export const objeto3d: DefinicaoBloco = {
   fields: (b) => [
     { key: 'imagem', label: 'Retrato da cena (vai para o PDF)', tipo: 'arquivo',
       dica: 'gerado ao inserir; gere de novo se girar a cena e quiser outro ângulo no PDF' },
-    { key: 'figuraLargura', label: 'Largura do retrato (% da coluna)', tipo: 'texto',
-      dica: 'ex.: 50 (ou 0.5) para a metade da coluna. Vazio = o tamanho do arquivo, limitado à coluna' },
+    campoLarguraImagem('Largura do retrato (% da coluna)'),
     { key: 'legenda', label: 'Legenda', tipo: 'area', inline: true },
     { key: 'credito', label: 'Crédito', tipo: 'texto',
       dica: 'aceita \\citeonline{chave}. Vazio: sai sem crédito' },
-    { key: 'nuvem', label: 'Procedência (capacidade e entradas)', tipo: 'livre',
-      dica: 'só leitura: é o que permite gerar de novo com os mesmos dados' },
     CAMPO_ETIQUETA,
   ],
 
@@ -85,7 +82,12 @@ export const objeto3d: DefinicaoBloco = {
     return base.map((fatia) => {
       const alvo = fatia as { html?: string };
       if (typeof alvo?.html !== 'string') return fatia;
-      return { ...alvo, html: alvo.html.replace('class="figura-imagem-wrap', 'class="objeto-3d-wrap') };
+      return {
+        ...alvo,
+        html: alvo.html
+          .replace('class="figura-imagem-wrap', 'class="objeto-3d-wrap')
+          .replace("closest('.figura-imagem-wrap')", "closest('.objeto-3d-wrap')"),
+      };
     });
   },
 

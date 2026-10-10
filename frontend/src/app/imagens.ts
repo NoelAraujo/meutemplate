@@ -127,7 +127,7 @@ function observarImagens() {
           const imagem = img as HTMLImageElement;
           if (!(imagem.naturalWidth > 0) || !(imagem.naturalHeight > 0)) return;
           memorizarMedidas(src, imagem.naturalWidth, imagem.naturalHeight);
-          img.closest('.figura-imagem-wrap, .prancha-imagem-wrap')?.classList.remove('ausente');
+          img.closest('.figura-imagem-wrap, .prancha-imagem-wrap, .objeto-3d-wrap')?.classList.remove('ausente');
           const atual = dadosDaImagem(img);
           const dimensoesMudaram = !!atual && (Number(atual.imagemLargura) !== imagem.naturalWidth
             || Number(atual.imagemAltura) !== imagem.naturalHeight);

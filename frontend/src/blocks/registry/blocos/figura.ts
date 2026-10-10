@@ -1,7 +1,7 @@
 // filepath: web/src/blocks/registry/blocos/figura.ts
 import { paragrafos, textoSimples, paraLaTeX } from '../../../inline.ts';
 import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
-import { CAMPO_ETIQUETA, attr, comMarcas, creditoDe, esc } from '../comum.ts';
+import { CAMPO_ETIQUETA, campoLarguraImagem, attr, comMarcas, creditoDe, esc } from '../comum.ts';
 import { attrMedidas, larguraDaFigura, legendaHTML, identificacaoIlustracaoUnipHTML, fonteIlustracaoUnipHTML, ehFonteAutoriaPropria } from '../desenho.ts';
 import type { DefinicaoBloco } from '../comum.ts';
 import { defaultsDoTipo } from '../../catalogo.mts';
@@ -12,9 +12,7 @@ export const figura: DefinicaoBloco = {
   label: 'Figura',
   fields: (b) => [
     { key: 'imagem', label: 'Imagem', tipo: 'arquivo', dica: 'escolha uma imagem do computador' },
-    { key: 'figuraLargura', label: 'Largura do desenho (% da coluna)', tipo: TIPO_CAMPO.TEXTO,
-      dica: 'ex.: 50 (ou 0.5) para a metade da coluna. Vazio = o tamanho do arquivo, '
-        + 'limitado à coluna; o valor nunca aumenta a imagem' },
+    campoLarguraImagem('Largura do desenho (% da coluna)'),
     { key: 'legenda', label: 'Legenda', tipo: TIPO_CAMPO.AREA, inline: true },
     { key: 'credito', label: 'Crédito', tipo: TIPO_CAMPO.TEXTO,
       dica: 'aceita \\citeonline{chave} — ex.: Adaptado de \\citeonline{backus1978}. Vazio: sai sem crédito' },

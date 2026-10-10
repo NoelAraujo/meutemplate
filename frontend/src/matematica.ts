@@ -281,7 +281,9 @@ export function criarEditorMatematico({ paginas, redesenhar, aoSelecionar }: {
     // Cursor no FIM, sem seleção: digitar um comando (`\beta`) com o texto
     // selecionado faz o MathLive engolir a barra invertida.
     try { campo.position = campo.lastOffset; } catch { /* versão sem position */ }
-    lixeira.hidden = !alvo.id;
+    // Equações de subfiguras editam um campo aninhado; a lixeira do editor
+    // remove blocos inteiros ou fórmulas inline e não deve apagar a prancha.
+    lixeira.hidden = !alvo.id || alvo.campo.startsWith('linhas.');
     painel.hidden = false;
     posicionar(r);
     // A caixa da figura depende de QUAL equação foi clicada: é aqui que se
@@ -332,6 +334,7 @@ export function criarEditorMatematico({ paginas, redesenhar, aoSelecionar }: {
   function remover() {
     if (!alvo || !alvo.id) return;
     const { id, campo: nomeCampo, indice } = alvo;
+    if (nomeCampo.startsWith('linhas.')) return;
     alvo = null;
     painel.hidden = true;
     latexDaCarga = null;

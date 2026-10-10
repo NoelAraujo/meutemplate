@@ -1,10 +1,10 @@
 // filepath: web/src/blocks/registry/blocos/prancha.ts
 import { modeloPorId, sangrarAtivo } from '../../prancha.mts';
 import { COLUNA, TIPO_CAMPO, TIPO_BLOCO, TIPO_LINHA_PRANCHA } from '../../../constants.ts';
-import { CAMPO_ETIQUETA, OPCOES_LINGUAGEM } from '../comum.ts';
+import { CAMPO_ETIQUETA, OPCOES_LINGUAGEM, campoLarguraImagem } from '../comum.ts';
 import { htmlDaDobra, htmlDaPrancha } from '../prancha-folha.ts';
-import { toTeXDaPrancha } from '../prancha-tex.ts';
-import { fatiasDaPranchaIta } from '../prancha-ita.ts';
+import { toTeXDaFiguraComposta, toTeXDaPrancha } from '../prancha-tex.ts';
+import { fatiasDaPranchaComposta } from '../prancha-composta.ts';
 import type { DefinicaoBloco } from '../comum.ts';
 import { defaultsDoTipo } from '../../catalogo.mts';
 
@@ -32,11 +32,13 @@ export const prancha: DefinicaoBloco = {
    */
   camposCelula: {
     [TIPO_LINHA_PRANCHA.FIGURA]: [
+      { key: 'tipo', label: 'Conteúdo da parte', tipo: TIPO_CAMPO.ESCOLHA,
+        opcoes: [['imagem', 'Imagem'], ['equacao', 'Equação'], ['tikz', 'Desenho TikZ'], ['grafico', 'Gráfico de equação']] },
       { key: 'imagem', label: 'Imagem', tipo: 'arquivo', dica: 'escolha uma imagem do computador' },
+      { key: 'equacaoLatex', label: 'Equação em LaTeX', tipo: TIPO_CAMPO.AREA,
+        dica: 'A fórmula será composta como uma subfigura matemática.' },
       { key: 'legendaFigura', label: 'Legenda', tipo: TIPO_CAMPO.AREA, inline: true },
-      { key: 'figuraLargura', label: 'Largura do desenho (% da célula)', tipo: TIPO_CAMPO.TEXTO,
-        dica: 'ex.: 50 (ou 0.5) para a metade da célula. Vazio = o tamanho do arquivo, '
-          + 'limitado à célula; o valor nunca aumenta a imagem' },
+      campoLarguraImagem('Largura do desenho (% da célula)'),
       { key: 'credito', label: 'Crédito', tipo: TIPO_CAMPO.TEXTO,
         dica: 'aceita \\citeonline{chave}. Vazio: sai sem crédito' },
       CAMPO_ETIQUETA,
@@ -59,7 +61,8 @@ export const prancha: DefinicaoBloco = {
    * como o par de páginas do livro — cada uma com o seu `dobra`.
    */
   fatias: (b, ctx) => {
-    if (ctx.documento?.estilo?.id === 'tg-ita') return fatiasDaPranchaIta(b, ctx);
+    const perfil = ctx.documento?.estilo?.id;
+    if (perfil && perfil !== 'artbook') return fatiasDaPranchaComposta(b, ctx);
     const base = { tipo: TIPO_BLOCO.PRANCHA, id: b.id, nome: 'Prancha', html: '', notas: [], fatiar: null };
     const escuro = b.dados?.tema !== 'claro';
     const sangrar = sangrarAtivo(b.dados ?? {});
@@ -72,6 +75,6 @@ export const prancha: DefinicaoBloco = {
     }
     return [{ ...base, prancha: { escuro, raio: '0.62', sangrar, html: htmlDaPrancha(b, ctx) } }];
   },
-  toTeX: (b) => toTeXDaPrancha(b),
+  toTeX: (b, ctx) => ctx.perfil && ctx.perfil !== 'artbook' ? toTeXDaFiguraComposta(b) : toTeXDaPrancha(b),
   resumo: (b) => String(b.dados?.titulo || b.dados?.numero || '').trim(),
 };

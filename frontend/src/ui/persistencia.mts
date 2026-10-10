@@ -154,6 +154,27 @@ export async function urlImagemProjetoLocal(caminho: string): Promise<string | n
   }
 }
 
+/**
+ * A pasta local está em uso, mas sem permissão de escrita nesta sessão? Quem
+ * gera imagem sozinho espera o `artbook:projeto-pronto-imagens` em vez de
+ * citar no documento um arquivo que não pode gravar.
+ */
+export const pastaLocalSemPermissao = (): boolean => armazem.tipo === 'pasta' && !acessoPasta;
+
+/**
+ * Grava em `<pasta>/<id>/imagens/` uma imagem que o servidor já guardou, ANTES
+ * de o documento citá-la. No servidor (ou sem projeto aberto) não há o que
+ * fazer: o `/api/imagens` já pôs o arquivo no projeto ou na espera, e a espera
+ * entra na pasta quando o projeto é criado.
+ */
+export async function gravarImagemNaPastaDoProjeto(caminho: string, dados: Blob): Promise<void> {
+  if (armazem.tipo !== 'pasta' || !projeto) return;
+  const correspondencia = /^imagens\/([A-Za-z0-9][A-Za-z0-9._-]*)$/u.exec(caminho);
+  if (!correspondencia) throw new Error(`Caminho de imagem inesperado: ${caminho}`);
+  if (!acessoPasta || !armazemPasta) throw new ErroArmazem(motivoIndisponivel(), 403);
+  await armazemPasta.gravarImagem(projeto.id, correspondencia[1], dados);
+}
+
 /** Inclui no pedido de exportação as imagens do projeto que só existem na pasta local. */
 async function imagensLocaisParaExportacao(textoProjeto: string): Promise<Record<string, string>> {
   const saida: Record<string, string> = {};
@@ -1106,25 +1127,27 @@ function linha(p: ItemProjeto): HTMLElement {
   abrirBtn.type = 'button';
   abrirBtn.className = 'linha-projeto-abrir';
   abrirBtn.title = atual ? 'Este é o projeto aberto' : `Abrir “${p.id}”`;
+  const cabecalho = document.createElement('span');
+  cabecalho.className = 'linha-projeto-cabecalho';
   const nome = document.createElement('span');
   nome.className = 'linha-projeto-nome';
   nome.textContent = p.id;
-  const meta = document.createElement('span');
-  meta.className = 'linha-projeto-meta';
-  meta.textContent = `${p.blocos ?? 0} ${p.blocos === 1 ? 'bloco' : 'blocos'} · editado ${quando(p.modificado)}`;
-  abrirBtn.append(nome, meta);
-  abrirBtn.addEventListener('click', () => abrirProjeto(p.id));
-
-  // Selo e ações no MESMO grupo da ponta: assim as colunas da grade não mudam
-  // de lugar conforme o projeto está aberto ou não.
-  const fim = document.createElement('div');
-  fim.className = 'linha-projeto-fim';
+  cabecalho.append(nome);
   if (atual) {
     const selo = document.createElement('span');
     selo.className = 'linha-projeto-selo';
     selo.textContent = 'Aberto';
-    fim.append(selo);
+    cabecalho.append(selo);
   }
+  const meta = document.createElement('span');
+  meta.className = 'linha-projeto-meta';
+  meta.textContent = `${p.blocos ?? 0} ${p.blocos === 1 ? 'bloco' : 'blocos'} · editado ${quando(p.modificado)}`;
+  abrirBtn.append(cabecalho, meta);
+  abrirBtn.addEventListener('click', () => abrirProjeto(p.id));
+
+  // As ações ficam no mesmo grupo da ponta, mantendo estáveis as colunas da grade.
+  const fim = document.createElement('div');
+  fim.className = 'linha-projeto-fim';
   const acoes = document.createElement('div');
   acoes.className = 'linha-projeto-acoes';
   const renomearBtn = document.createElement('button');

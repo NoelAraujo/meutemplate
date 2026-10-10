@@ -332,6 +332,24 @@ test('numeração: cada tipo conta na sua ordem, e a prancha numera o que está 
   assert.equal(r.rotulos.get('fig:prancha').tipo, 'figura');
 });
 
+test('template acadêmico dá um número único à prancha e numera as subfiguras com letras', async () => {
+  const { numerarBlocos } = await import('./paginar/numeracao.ts');
+  const { numeros, rotulos } = numerarBlocos({ estilo: { id: 'fapesp-regular' }, blocks: [
+    bloco('fig1', 'figura', { etiqueta: 'fig:anterior' }),
+    bloco('pr1', 'prancha', { linhas: [
+      { id: 'l1', figura: { etiqueta: 'fig:parte-a' } },
+      { id: 'l2', figura: { etiqueta: 'fig:parte-b' } },
+    ] }),
+    bloco('fig2', 'figura', { etiqueta: 'fig:posterior' }),
+  ] });
+  assert.equal(numeros.get('pr1'), 'Figura 2');
+  assert.equal(numeros.get('pr1:l1:figura'), 'Figura 2(a)');
+  assert.equal(numeros.get('pr1:l2:figura'), 'Figura 2(b)');
+  assert.equal(numeros.get('fig2'), 'Figura 3');
+  assert.equal(rotulos.get('fig:parte-a').numero, '2(a)');
+  assert.equal(rotulos.get('fig:parte-b').numero, '2(b)');
+});
+
 test('figura na dobra: as duas metades saem em páginas vizinhas, sem página no meio', () => {
   definirEscalaDeLinha(1);
   limparCacheDeMedidas();

@@ -83,6 +83,6 @@ export const blocks = {
 };
 
 /** A paleta agrupada, na ordem das categorias (categoria sem bloco sai fora). */
-export function paletaPorCategoria(): CategoriaAgrupada[] {
-  return agruparPorCategoria(blocks);
+export function paletaPorCategoria(perfil?: string): CategoriaAgrupada[] {
+  return agruparPorCategoria(blocks, perfil);
 }

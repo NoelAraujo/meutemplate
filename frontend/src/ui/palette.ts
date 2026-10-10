@@ -13,6 +13,7 @@
 import { blocks, paletaPorCategoria } from '../blocks/registry.ts';
 import { COLUNA } from '../constants.ts';
 import { esquemaPosTextual } from '../perfis/pos-textuais.mts';
+import { novaFiguraComposta } from '../blocks/figura-composta.mts';
 
 /** O que a paleta lê da definição de um bloco no registry (que ainda é JS). */
 interface DefinicaoDeBloco {
@@ -57,7 +58,7 @@ export function criarPaleta({
   pretextuaisAtivo = () => false,
   perfilPretextual = () => 'tg-ita',
 }: OpcoesDaPaleta): { desenhar: () => void } {
-  function montarBotao(tipo: string): void {
+  function montarBotao(tipo: string, perfil: string | undefined): void {
     // O registry é JS: o acesso é indexado, então a leitura passa por este
     // contrato estreito em vez de deixar o tipo vazar para o resto do módulo.
     const def: DefinicaoDeBloco | undefined = (blocks as Record<string, DefinicaoDeBloco | undefined>)[tipo];
@@ -65,18 +66,20 @@ export function criarPaleta({
     const b = document.createElement('button');
     b.type = 'button';
     b.dataset.tipo = tipo;
-    b.textContent = def.label;
-    b.title = `${def.colunaPadrao === COLUNA.NOTA ? 'Coluna de notas' : 'Coluna de leitura'}`
+    const figuraComposta = tipo === 'prancha' && !!perfil && perfil !== 'artbook';
+    b.textContent = figuraComposta ? 'Figura com subfiguras' : def.label;
+    b.title = figuraComposta ? 'Insere uma figura com duas partes (a) e (b). Clique em cada parte para escolher imagem, equação, gráfico ou TikZ.'
+      : `${def.colunaPadrao === COLUNA.NOTA ? 'Coluna de notas' : 'Coluna de leitura'}`
       + (def.foraDoFluxo ? ' · fora do fluxo do livro' : '');
-    b.addEventListener('click', () => aoAdicionar(tipo, structuredClone(def.defaults)));
+    b.addEventListener('click', () => aoAdicionar(tipo, figuraComposta ? novaFiguraComposta() : structuredClone(def.defaults)));
     elPaleta.appendChild(b);
   }
 
   return {
     desenhar() {
       elPaleta.innerHTML = '';
+      const perfil = perfilPretextual();
       if (pretextuaisAtivo() && aoInserirPretextuais) {
-        const perfil = perfilPretextual();
         const unip = perfil === 'tcc-unip';
         const teseIta = perfil === 'tese-ita';
         const teseUnifesp = perfil === 'tese-unifesp';
@@ -138,16 +141,16 @@ export function criarPaleta({
         abrir.addEventListener('click', aoAbrirNuvem);
         elPaleta.appendChild(abrir);
       }
-      const grupos: GrupoDaPaleta[] = paletaPorCategoria();
+      const grupos: GrupoDaPaleta[] = paletaPorCategoria(perfil);
       grupos.forEach(({ nome, tipos }) => {
         const disponiveis = pretextuaisAtivo()
-          ? tipos.filter((tipo) => tipo !== 'prancha' && tipo !== 'nota-lateral') : tipos;
+          ? tipos.filter((tipo) => tipo !== 'nota-lateral') : tipos;
         if (!disponiveis.length) return;
         const grupo = document.createElement('div');
         grupo.className = 'paleta-grupo';
         grupo.textContent = nome;
         elPaleta.appendChild(grupo);
-        disponiveis.forEach(montarBotao);
+        disponiveis.forEach((tipo) => montarBotao(tipo, perfil));
       });
     },
   };

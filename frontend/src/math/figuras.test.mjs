@@ -108,6 +108,12 @@ test('htmlDoQuadro: escapa o LaTeX (nada de HTML injetado pela equação)', () =
   assert.ok(!html.includes('x < 1'), 'o sinal de menor não pode sair cru');
 });
 
+test('quadro de subfigura respeita a largura relativa da célula e distingue sua instância', () => {
+  const html = htmlDoQuadro({ id: 'p', linha: 'mapa', tipo: 'contour_map', tex: 'z=x^2-y^2', altura: 60, largura: 0.75 });
+  assert.match(html, /data-plot-instancia="p:mapa"/u);
+  assert.match(html, /--plot-altura:60mm;width:75%;margin-inline:auto/u);
+});
+
 test('assinaturaDoQuadro: muda com tipo, tex, altura e tema; estável no resto', () => {
   const base = { id: 'b1', tipo: 'polar', tex: 'r = 2', altura: 60, tema: 'light' };
   const assinatura = assinaturaDoQuadro(base);

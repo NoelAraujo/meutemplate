@@ -125,8 +125,10 @@ export const CAMPOS_POR_TIPO: Record<string, string[]> = {
   parametric_3d: ['showGrid', 'showSurfaceGrid', 'showAxisLabels', 'showColorbar', 'enforce1to1', 'palette'],
   parametric_surface_3d: ['showGrid', 'showSurfaceGrid', 'showAxisLabels', 'showColorbar', 'enforce1to1', 'palette'],
   vector_field_3d: ['showGrid', 'showSurfaceGrid', 'showAxisLabels', 'showColorbar', 'enforce1to1', 'palette'],
-  // Mapa de contorno e EDP: escala de cores, mas sem grade de superfície nem 1:1.
-  contour_map: ['showGrid', 'showAxisLabels', 'showColorbar', 'palette'],
+  // Mapa de contorno e EDP: escala de cores, mas sem grade de superfície.
+  // `enforce1to1` pode ser desligado quando o painel é retangular; manter a
+  // opção no conjunto aceito também faz a normalização preservá-la.
+  contour_map: ['showGrid', 'showAxisLabels', 'showColorbar', 'enforce1to1', 'palette'],
   pde_heat: ['showGrid', 'showAxisLabels', 'showColorbar', 'palette'],
 };
 
@@ -400,7 +402,7 @@ export function numeroDaFaixa(campo: { padrao: number; max: number; min: number;
 /**
  * As opções que vão para o motor: o padrão de cada campo que o tipo oferece, o
  * `enforce1to1` do tipo (que vale MESMO quando o tipo não mostra o campo —
- * `contour_map` e `pde_heat` não o mostram e são 1:1 por natureza), e por cima
+ * `pde_heat` não o mostra e é 1:1 por padrão), e por cima
  * o que o usuário mexeu.
  *
  * Campo numérico vazio NÃO entra: vazio é "automático", e o motor decide.

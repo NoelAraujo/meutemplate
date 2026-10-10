@@ -50,6 +50,7 @@ import { diagnosticarInsercao, ehAvisoDeLayout, mostrarErro, status } from './ap
 import { criarColaboracao } from './app/colaboracao.ts';
 import { criarFolhas } from './app/folhas.ts';
 import { criarImagens } from './app/imagens.ts';
+import { criarTikzAutomatico } from './tikz/automatico.ts';
 import { criarLista } from './app/lista.ts';
 import { criarBarra } from './app/barra.ts';
 import { alvosDoBloco, definirCelulaPrancha, marcarCelulasPrancha, pintarArrastoNaFolha, rolarAteBloco, revelarBloco, garantirNaVista } from './app/selecao.ts';
@@ -596,6 +597,7 @@ function renderizar({ inspetor = false, documentoTemporario = null, seguir = nul
   // Depois de desenhar: aprende o tamanho das imagens que ainda não têm, para a
   // PRÓXIMA paginação já contar com elas.
   imagens.observarImagens();
+  void tikzAutomatico.verificar();
   return true;
 }
 
@@ -644,6 +646,8 @@ function avisarPaginacao(avisos: string[]) {
 }
 
 const imagens = criarImagens({ renderizar, colaboracao });
+// Subfiguras TikZ com código e sem imagem: compiladas depois do desenho.
+const tikzAutomatico = criarTikzAutomatico({ guardarImagem: imagens.guardarImagem, renderizar: () => renderizar(), status });
 
 // ---------------------------------------------------------------------------
 // Folhas de papel

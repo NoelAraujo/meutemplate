@@ -44,12 +44,13 @@ export const CATEGORIAS: CategoriaPaleta[] = [
 /** A paleta agrupada, na ordem das categorias (categoria sem bloco sai fora). */
 export function agruparPorCategoria(
   blocks: Record<string, { categoria?: string; naPaleta?: boolean }>,
+  perfil?: string,
 ): CategoriaAgrupada[] {
   return CATEGORIAS
     .map((cat) => ({
       ...cat,
       tipos: ordemDaPaleta.filter((t) => blocks[t]
-        && blocks[t].categoria === cat.id
+        && (t === 'prancha' && perfil && perfil !== 'artbook' ? 'ilustracao' : blocks[t].categoria) === cat.id
         && blocks[t].naPaleta !== false),
     }))
     .filter((cat) => cat.tipos.length > 0);

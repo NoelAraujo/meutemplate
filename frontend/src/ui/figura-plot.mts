@@ -59,7 +59,7 @@ export const TEMA_DO_PAPEL = 'light';
 interface BlocoDaEquacao {
   id: string;
   tipo: string;
-  dados: { figura?: unknown; latex?: unknown };
+  dados: { figura?: unknown; latex?: unknown; linhas?: unknown };
 }
 
 type FiguraNormalizada = NonNullable<ReturnType<typeof normalizarFigura>>;
@@ -156,19 +156,46 @@ export function criarFiguraPlot({
   let geracao = 0;
   let agendado: number | null = null;
   let destruido = false;
+  const largurasObservadas = new Map<HTMLElement, number>();
+  const redimensionamento = typeof ResizeObserver === 'function'
+    ? new ResizeObserver((entradas) => {
+      let mudou = false;
+      for (const entrada of entradas) {
+        const quadro = entrada.target as HTMLElement;
+        const largura = larguraDoQuadro(quadro);
+        if (largurasObservadas.get(quadro) !== largura) mudou = true;
+        largurasObservadas.set(quadro, largura);
+      }
+      if (mudou) sincronizar();
+    }) : null;
 
   /** A configuração do quadro, lida do BLOCO (o DOM só diz qual é o bloco). */
   function configDoQuadro(el: HTMLElement): ConfigDoQuadro | null {
     const bloco = st.blocoPorId(el.dataset.plotId ?? '') as BlocoDaEquacao | null;
-    if (!bloco || bloco.tipo !== TIPO_BLOCO.EQUACAO) return null;
-    const figura = normalizarFigura(bloco.dados.figura);
+    if (!bloco) return null;
+    const linhaId = el.dataset.plotLinha;
+    let bruto: unknown;
+    let tex: unknown;
+    if (linhaId && bloco.tipo === TIPO_BLOCO.PRANCHA) {
+      const linha = Array.isArray(bloco.dados.linhas)
+        ? (bloco.dados.linhas as Array<{ id?: string; figura?: { tipo?: string; grafico?: unknown; equacaoLatex?: unknown } | null }>).find((item) => item.id === linhaId)
+        : null;
+      if (!linha?.figura || linha.figura.tipo !== 'grafico') return null;
+      bruto = linha.figura.grafico || { tipo: 'contour_map', altura: 60, opcoes: {} };
+      tex = linha.figura.equacaoLatex;
+    } else {
+      if (bloco.tipo !== TIPO_BLOCO.EQUACAO) return null;
+      bruto = bloco.dados.figura;
+      tex = bloco.dados.latex;
+    }
+    const figura = normalizarFigura(bruto);
     if (!figura) return null;
     return {
-      id: bloco.id,
+      id: el.dataset.plotInstancia || bloco.id,
       tipo: figura.tipo,
       altura: figura.altura,
       opcoes: figura.opcoes,
-      tex: String(bloco.dados.latex || '').trim(),
+      tex: String(tex || '').trim(),
     };
   }
 
@@ -317,13 +344,25 @@ export function criarFiguraPlot({
     // compara para decidir entre mover o nó e refazer o layout (ver
     // `serveParaOQuadro`).
     no.dataset.plotLargura = String(largura);
+    no.dataset.plotAssinatura = assinatura;
     cache.guardar(assinatura, no);
   }
 
   async function rodar(): Promise<void> {
     const minhaGeracao = ++geracao;
     const pedidas = new Set<string>();
-    for (const el of [...paginas.querySelectorAll<HTMLElement>(SEL_QUADRO)]) {
+    const quadros = [...paginas.querySelectorAll<HTMLElement>(SEL_QUADRO)];
+    const presentes = new Set(quadros);
+    for (const antigo of largurasObservadas.keys()) {
+      if (presentes.has(antigo)) continue;
+      redimensionamento?.unobserve(antigo);
+      largurasObservadas.delete(antigo);
+    }
+    for (const el of quadros) {
+      if (!largurasObservadas.has(el)) {
+        largurasObservadas.set(el, larguraDoQuadro(el));
+        redimensionamento?.observe(el);
+      }
       if (destruido || minhaGeracao !== geracao) return;
       const config = configDoQuadro(el);
       if (!config) continue;
@@ -355,6 +394,8 @@ export function criarFiguraPlot({
     destruir() {
       destruido = true;
       observador.disconnect();
+      redimensionamento?.disconnect();
+      largurasObservadas.clear();
       olho?.disconnect();
       cache.limpar();
     },

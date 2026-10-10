@@ -439,21 +439,24 @@ html[data-revista="sim"] .papel[data-paridade="impar"] .grade > .coluna-texto { 
   padding: 5px 10px; color: var(--ui-acento); background: #fff;
   font: inherit; cursor: pointer;
 }
-.figura-imagem-wrap, .prancha-imagem-wrap {
+.figura-imagem-wrap, .prancha-imagem-wrap, .objeto-3d-wrap {
   position: relative;
   display: inline-block;
   max-width: 100%;
 }
 .figura-imagem-wrap .aviso-imagem-ausente,
-.prancha-imagem-wrap .aviso-imagem-ausente {
+.prancha-imagem-wrap .aviso-imagem-ausente,
+.objeto-3d-wrap .aviso-imagem-ausente {
   display: none;
 }
 .figura-imagem-wrap.ausente img,
-.prancha-imagem-wrap.ausente img {
+.prancha-imagem-wrap.ausente img,
+.objeto-3d-wrap.ausente img {
   display: none;
 }
 .figura-imagem-wrap.ausente .aviso-imagem-ausente,
-.prancha-imagem-wrap.ausente .aviso-imagem-ausente {
+.prancha-imagem-wrap.ausente .aviso-imagem-ausente,
+.objeto-3d-wrap.ausente .aviso-imagem-ausente {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -663,13 +666,17 @@ span[contenteditable]:empty { display: inline-block; min-width: 1px; min-height:
    paginação — um componente interativo não pode ser medido pelo paginador.
    -------------------------------------------------------------------------- */
 .equacao-figura { margin: 0; }
-.equacao-figura .equacao-plot {
+.equacao-figura .equacao-plot,
+.prancha-imagem > .equacao-plot,
+.figura-composta .equacao-plot {
   height: var(--plot-altura, 60mm);
   width: 100%;
   /* A folha é papel: o gráfico é recortado pela coluna, nunca vaza. */
   overflow: hidden;
 }
-.equacao-figura .plot-vivo { width: 100%; height: 100%; }
+.equacao-figura .plot-vivo,
+.prancha-imagem > .equacao-plot .plot-vivo,
+.figura-composta .equacao-plot .plot-vivo { width: 100%; height: 100%; }
 
 /* --- o CAMPO VETORIAL 2D, que não é Plotly --------------------------------
    Ele é um canvas animado — dois, na verdade: o fundo (grade, eixos, campo

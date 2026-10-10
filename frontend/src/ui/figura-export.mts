@@ -210,6 +210,63 @@ export async function exportarFiguras(
   const escala = DPI / PX_POR_POLEGADA;
   const resultado: ResultadoExportacaoFiguras = { geradas: 0, prontas: 0, falhas: [] };
 
+  // Gráficos de equação que vivem dentro de uma linha de prancha.
+  for (const b of doc?.blocks || []) {
+    const linhas = Array.isArray(b.dados.linhas) ? b.dados.linhas as Array<{
+      id?: string;
+      figura?: { tipo?: string; equacaoLatex?: unknown; grafico?: unknown; graficoPng?: { assinatura?: string; caminho?: string; largura?: number; altura?: number; dpi?: number }; [k: string]: unknown } | null;
+    }> : [];
+    for (const linha of linhas) {
+      const f = linha?.figura;
+      if (!linha?.id || f?.tipo !== 'grafico') continue;
+      const config = normalizarFigura(f.grafico || { tipo: 'contour_map', altura: 60, opcoes: {} });
+      const tex = String(f.equacaoLatex || '').trim();
+      if (!config || !tex) {
+        resultado.falhas.push({ id: `${b.id}:${linha.id}`, motivo: 'informe uma equação e uma configuração de gráfico' });
+        continue;
+      }
+      const quadro = [...(paginas?.querySelectorAll<HTMLElement>('.equacao-plot[data-plot-linha]') || [])]
+        .find((el) => el.dataset.plotId === b.id && el.dataset.plotLinha === linha.id) || null;
+      const candidatoVivo = quadro?.querySelector<NoVivoPlotly>('.plot-vivo') || null;
+      const largura = Math.max(1, Math.round(quadro?.clientWidth || larguraDaColuna(b.coluna)));
+      const altura = alturaDoQuadro(config.altura);
+      const id = `${b.id}:${linha.id}`;
+      const assinaturaQuadro = assinaturaDoQuadro({ id, tipo: config.tipo, tex, altura: config.altura,
+        tema: TEMA_DO_PAPEL, opcoes: config.opcoes });
+      // O autor pode exportar antes de o satélite terminar a atualização.
+      // Só capturamos um nó que já desenhou exatamente estas opções.
+      const vivo = candidatoVivo?.dataset?.plotAssinatura === assinaturaQuadro
+        ? candidatoVivo : null;
+      const assinatura = [assinaturaQuadro, `${largura}x${Math.round(altura)}`, DPI,
+        estadoDaVista(vivo)].join('\u0001');
+      if (f.graficoPng?.caminho && f.graficoPng.assinatura === assinatura) { resultado.prontas += 1; continue; }
+      try {
+        let dataUrl: string;
+        if (vivo) dataUrl = await imagemDoQuadro(vivo, { largura, altura, escala });
+        else {
+          const candidato = await candidatoPara(tex, config.tipo);
+          if (!candidato) throw new Error('esta equação não gera o tipo de gráfico escolhido');
+          const palco = document.createElement('div');
+          palco.style.cssText = `position:fixed;left:-10000px;top:0;width:${largura}px;height:${altura}px`;
+          document.body.appendChild(palco);
+          try {
+            await desenharFigura(palco, candidato, { theme: TEMA_DO_PAPEL,
+              ...opcoesEfetivas({ tipo: config.tipo, candidate: candidato, opcoes: config.opcoes }) });
+            dataUrl = await imagemDoQuadro(palco as NoComCampo, { largura, altura, escala });
+          } finally { await limparFigura(palco as NoComCampo); palco.remove(); }
+        }
+        const caminho = await salvarImagem(await blobDoDataUrl(dataUrl));
+        if (!caminho) throw new Error('o servidor não devolveu o caminho da imagem');
+        f.graficoPng = { assinatura, caminho, largura: Math.round(largura * escala), altura: Math.round(altura * escala), dpi: DPI };
+        resultado.geradas += 1;
+      } catch (erro) {
+        const motivo = String((erro as { message?: unknown })?.message || erro);
+        resultado.falhas.push({ id: `${b.id}:${linha.id}`, motivo });
+        aviso(`gráfico de ${b.id}/${linha.id}: ${motivo}`);
+      }
+    }
+  }
+
   for (const b of doc?.blocks || []) {
     const figura = figuraDoBloco(b);
     if (!figura) continue;
@@ -250,6 +307,8 @@ export async function exportarFiguras(
       resultado.falhas.push({ id: b.id, motivo: String((erro as { message?: unknown })?.message || erro) });
       aviso(`figura de ${b.id}: ${(erro as { message?: unknown })?.message || erro}`);
     }
+
+
   }
   return resultado;
 }

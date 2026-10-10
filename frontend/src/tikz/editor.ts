@@ -48,6 +48,17 @@ export async function pngDoTikz(svg: SVGSVGElement): Promise<File> {
   } finally { URL.revokeObjectURL(url); }
 }
 
+/**
+ * Compila o código e devolve o PNG, sem janela. Usa o mesmo motor do editor:
+ * dois motores disputariam o `window.__tikzRun` que o TikZJax instala.
+ */
+export async function compilarTikzParaPng(codigo: string): Promise<File> {
+  const figura = await engine.render(prepareTikz(codigo));
+  const svg = figura.querySelector('svg');
+  if (!svg) throw new Error('A compilação não gerou uma imagem SVG.');
+  return pngDoTikz(svg);
+}
+
 export function abrirEditorTikz({ codigo = '', inserir }: {
   codigo?: string;
   inserir: (arquivo: File, codigo: string) => Promise<void> | void;

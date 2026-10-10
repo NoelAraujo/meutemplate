@@ -15,6 +15,7 @@
 
 import { blocks } from './blocks/registry.ts';
 import { TEX_RECORTE, recorteAtivo } from './blocks/prancha.mts';
+import { linhasComFigura } from './blocks/prancha.mts';
 import { bibtexDe, chavesCitadas, chaveDeOrdem, type Referencia } from './bibliografia.ts';
 import { COLUNA, TIPO_BLOCO } from './constants.ts';
 import {
@@ -84,7 +85,8 @@ function preambulo(doc: DocumentoExportavel, pacote: PacoteDePerfil): string {
   const temListrada = doc.blocks.some((b) => (b.tipo === TIPO_BLOCO.TABELA && b.dados.listrada) || b.tipo === TIPO_BLOCO.CRONOGRAMA);
   // O recorte automático das pranchas precisa do `trimclip` e da macro
   // `\pranchacobrir` — só entram quando alguma prancha pede recorte.
-  const temRecorte = doc.blocks.some((b) => b.tipo === TIPO_BLOCO.PRANCHA && recorteAtivo(b.dados));
+  const temRecorte = pacote.perfil === 'artbook' && doc.blocks.some((b) => b.tipo === TIPO_BLOCO.PRANCHA && recorteAtivo(b.dados));
+  const temSubfiguras = pacote.perfil !== 'artbook' && doc.blocks.some((b) => b.tipo === TIPO_BLOCO.PRANCHA && linhasComFigura(b.dados).length > 1);
   const opcoes = opcoesDaClasse(pacote, doc);
   return `% Gerado pelo editor. Perfil: ${pacote.perfil}. Compila com ${pacote.motor}`
     + ' (ver README.md do pacote).\n'
@@ -96,7 +98,8 @@ function preambulo(doc: DocumentoExportavel, pacote: PacoteDePerfil): string {
     // dentro do `paracol` do artbook.cls.
     + (temTabela ? '\\usepackage{array}\n\\usepackage{seqsplit}\n\\usepackage{supertabular}\n' : '')
     + (temListrada ? '\\usepackage{colortbl}\n' : '')
-    + (temRecorte ? TEX_RECORTE : '');
+    + (temRecorte ? TEX_RECORTE : '')
+    + (temSubfiguras ? '\\newcounter{mtoSubfigura}[figure]\n\\renewcommand{\\themtoSubfigura}{\\thefigure(\\alph{mtoSubfigura})}\n' : '');
 }
 
 /** O corpo: cada capítulo cercado pela grade, e o que fica fora dela. */
@@ -182,6 +185,6 @@ export function gerarTeX(
     + '\n\\begin{document}\n\n'
     + corpo(doc, { numeros, perfil: escolhido.perfil }).join('\n')
     + rodapeDeReferencias(doc)
-    + descargaDePranchas(doc)
+    + (escolhido.perfil === 'artbook' ? descargaDePranchas(doc) : '')
     + '\n\\end{document}\n';
 }

@@ -10,9 +10,17 @@ import {
   recorteAtivo, repartirEmColunas,
 } from './prancha.mts';
 import { TIPO_BLOCO } from '../constants.ts';
+import { instalarDomFalso } from '../test-dom.mts';
+instalarDomFalso();
+const { prancha } = await import('./registry/blocos/prancha.ts');
 
 const figura = (imagem) => ({ imagem, figuraLargura: '1', legendaFigura: '', credito: '', etiqueta: '' });
 const linha = (id, imagem) => ({ id, figura: figura(imagem), codigo: null });
+
+test('a largura das imagens na prancha usa o controle genérico de slider e número', () => {
+  const campo = prancha.camposCelula.figura.find(({ key }) => key === 'figuraLargura');
+  assert.deepEqual([campo.tipo, campo.min, campo.max, campo.passo], ['faixa', 1, 100, 1]);
+});
 
 test('todo modelo de grade fecha as 12 colunas em cada linha', () => {
   for (const modelo of MODELOS.filter((m) => m.tipo === 'grade')) {
@@ -200,4 +208,15 @@ test('ida e volta linha <-> bloco preserva o que a prancha sabe desenhar', () =>
     dados: { linguagem: 'Python', titulo: '', credito: 'C2', quebra: 'sim', codigo: 'print(1)' },
   };
   assert.deepEqual(blocosDaLinha(linhaDoBloco(programa)), [programa]);
+});
+
+test('normaliza a configuração de gráfico da subfigura e corrige tipos desconhecidos', () => {
+  const b = { id: 'p', tipo: TIPO_BLOCO.PRANCHA, dados: { modelo: 'livre', linhas: [
+    { id: 'g', figura: { tipo: 'grafico', equacaoLatex: 'z=x^2-y^2', grafico: { tipo: 'contour_map', altura: 70, opcoes: { showColorbar: false, enforce1to1: false } } }, codigo: null },
+    { id: 'legacy', figura: { tipo: 'grafico', equacaoLatex: 'z=x+y', grafico: { tipo: 'nao-existe', altura: 999, opcoes: {} } }, codigo: null },
+  ] } };
+  normalizarPrancha(b);
+  assert.deepEqual(b.dados.linhas[0].figura.grafico, { tipo: 'contour_map', altura: 70, opcoes: { showColorbar: false, enforce1to1: false } });
+  assert.equal(b.dados.linhas[1].figura.grafico.tipo, 'contour_map');
+  assert.equal(b.dados.linhas[1].figura.grafico.altura, 160);
 });

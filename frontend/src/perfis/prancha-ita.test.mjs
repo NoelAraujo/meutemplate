@@ -7,7 +7,7 @@ import { letraDaSubfigura } from './figura-composta-ita.mts';
 instalarDomFalso(variaveisDoCss());
 const { paginar, limparCacheDeMedidas, medir } = await import('../paginar.ts');
 const { blocks } = await import('../blocks/registry.ts');
-const { fatiasDaPranchaIta } = await import('../blocks/registry/prancha-ita.ts');
+const { fatiasDaPranchaComposta } = await import('../blocks/registry/prancha-composta.ts');
 const bloco = (id, tipo, dados) => ({ id, tipo, dados });
 const linhas = Array.from({ length: 5 }, (_, i) => ({
   id: `l${i}`,
@@ -33,14 +33,14 @@ test('todos os layouts viram uma composição com todas as partes e códigos no 
     assert.equal(r.numeros.get('codigo'), 'Programa 6');
     assert.equal(r.rotulos.get('fig:parte4').numero, '4.1(e)');
     const html = htmlDoResultado(r);
-    assert.equal((html.match(/class="subfigura-ita"/g) || []).length, 5);
+    assert.equal((html.match(/class="subfigura subfigura-imagem"/g) || []).length, 5);
     for (let i = 0; i < 5; i++) {
       assert.ok(html.includes(`Descrição ${i}`));
       assert.ok(html.includes(`data-campo="linhas.l${i}.codigo.codigo"`));
     }
     assert.ok(html.includes('Autor (2024)'));
     assert.ok(html.includes('Comparação'));
-    assert.ok(!html.includes('prancha-editor'));
+    assert.ok(html.includes('figura-composta-editor'));
     assert.equal(JSON.stringify(doc), antes);
     const especiais = blocks['pretextuais-ita'].fatias;
     const ctx = { documento: doc, numeros: r.numeros, refsCitadas: [] };
@@ -53,7 +53,7 @@ test('todos os layouts viram uma composição com todas as partes e códigos no 
 test('composição quebra entre fileiras com letras e identificação preservadas', () => {
   const b = bloco('pr', 'prancha', { titulo: 'Conjunto', linhas });
   const ctx = { numeros: new Map([['pr', 'Figura 1.1']]), contadorNotas: { prox: 0 } };
-  const f = fatiasDaPranchaIta(b, ctx)[0];
+  const f = fatiasDaPranchaComposta(b, ctx)[0];
   f.largura = 300;
   // A medida falsa mantém o teste independente de fontes: limite entre as
   // alturas das primeiras duas imagens e do conjunto de cinco.
@@ -63,7 +63,7 @@ test('composição quebra entre fileiras com letras e identificação preservada
   assert.ok(corte.parte.html.includes('(a)'));
   assert.ok(corte.resto.html.includes('Figura 1.1 (continuação)'));
   assert.ok(corte.resto.html.includes('(e)'));
-  assert.equal((`${corte.parte.html}${corte.resto.html}`.match(/class="subfigura-ita"/g) || []).length, 5);
+  assert.equal((`${corte.parte.html}${corte.resto.html}`.match(/class="subfigura subfigura-imagem"/g) || []).length, 5);
 });
 
 test('uma imagem usa uma identificação sem subletras; prancha só de código não conta figura', () => {
@@ -76,4 +76,31 @@ test('uma imagem usa uma identificação sem subletras; prancha só de código n
   assert.equal(r.numeros.has('so-codigo'), false);
   assert.ok(!htmlDoResultado(r).includes('(a)'));
   assert.equal(letraDaSubfigura(26), 'aa');
+});
+
+test('subfiguras acadêmicas renderizam equação e desenho TikZ além de imagens', () => {
+  const f = fatiasDaPranchaComposta(bloco('pr', 'prancha', { titulo: 'Composição', linhas: [
+    { id: 'eq', figura: { tipo: 'equacao', equacaoLatex: 'x^2 + y^2 = 1', legendaFigura: 'Circunferência' } },
+    { id: 'tikz', figura: { tipo: 'tikz', imagem: 'imagens/tikz.png', tikz: String.raw`\begin{tikzpicture}\draw (0,0) circle (1);\end{tikzpicture}`, legendaFigura: 'Desenho vetorial' } },
+  ] }), { documento: { estilo: { id: 'fapesp-regular' } }, numeros: new Map([['pr', 'Figura 3']]) })[0].html;
+  assert.match(f, /subfigura-equacao/u);
+  assert.match(f, /x\^2 \+ y\^2 = 1/u);
+  assert.match(f, /subfigura-tikz/u);
+  assert.match(f, /imagens\/tikz\.png/u);
+});
+
+test('gráfico dinâmico é uma subfigura da prancha, com etiqueta e legenda próprias', () => {
+  const html = fatiasDaPranchaComposta(bloco('pr-grafico', 'prancha', { titulo: 'Mapas', linhas: [
+    { id: 'mapa', figura: { tipo: 'grafico', equacaoLatex: 'z=x^2-y^2', grafico: { tipo: 'contour_map', altura: 70, opcoes: { showColorbar: false } }, legendaFigura: 'Curvas de nível', credito: 'Autoria própria', etiqueta: 'fig:mapa' } },
+    { id: 'eq', figura: { tipo: 'equacao', equacaoLatex: 'x+y=1', legendaFigura: 'Equação simples' } },
+  ] }), { documento: { estilo: { id: 'artbook' } }, numeros: new Map([['pr-grafico', 'Figura 2']]) })[0].html;
+  assert.match(html, /class="subfigura subfigura-grafico"/u);
+  assert.match(html, /data-plot-id="pr-grafico" data-plot-linha="mapa"/u);
+  assert.match(html, /data-plot-tipo="contour_map"/u);
+  assert.match(html, /data-plot-tex="z=x\^2-y\^2"/u);
+  assert.match(html, /\(a\)/u);
+  assert.match(html, /Curvas de nível/u);
+  assert.match(html, /data-campo="linhas\.mapa\.figura\.legendaFigura"/u);
+  assert.match(html, /data-campo="linhas\.mapa\.figura\.credito"/u);
+  assert.match(html, /subfigura-equacao/u, 'a fórmula estática continua suportada na mesma composição');
 });

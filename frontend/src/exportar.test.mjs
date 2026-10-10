@@ -18,6 +18,7 @@ import assert from 'node:assert/strict';
 
 const { gerarTeX, gerarBib, referenciasCitadas } = await import('./exportar.ts');
 const { COLUNA } = await import('./constants.ts');
+const { pacoteDoPerfil } = await import('./perfis/exportacao-latex.mts');
 
 const b = (id, tipo, dados, coluna) => ({ id, tipo, dados, ...(coluna ? { coluna } : {}) });
 const doc = (blocks, extra = {}) => ({ blocks, nocite: false, ...extra });
@@ -182,6 +183,45 @@ test('prancha descarrega a fila do .cls (senão a prancha isolada não sai)', ()
   ]), new Map());
   assert.ok(comPrancha.includes('\\prancha@pendentes'));
   assert.ok(comPrancha.includes('\\prancha@emitindotrue'));
+});
+
+test('template acadêmico exporta prancha como figura composta, com referências às partes', () => {
+  const perfil = pacoteDoPerfil('fapesp-regular');
+  const tex = gerarTeX(doc([b('p1', 'prancha', { titulo: 'Dois métodos', linhas: [
+    { id: 'l0', figura: { imagem: 'imagens/a.png', figuraLargura: '0.48', legendaFigura: 'Método A', etiqueta: 'fig:metodo-a' } },
+    { id: 'l1', figura: { imagem: 'imagens/b.png', figuraLargura: '0.48', legendaFigura: 'Método B', etiqueta: 'fig:metodo-b' } },
+  ] })]), new Map(), perfil);
+  assert.match(tex, /\\newcounter\{mtoSubfigura\}\[figure\]/);
+  assert.match(tex, /\\begin\{sidefigure\}/);
+  assert.match(tex, /\\label\{fig:metodo-a\}/);
+  assert.match(tex, /\\label\{fig:metodo-b\}/);
+  assert.match(tex, /\\sidecaption\[Figura \\thefigure\]\{Dois métodos\}/);
+  assert.doesNotMatch(tex, /prancha@pendentes/);
+});
+
+test('subfiguras de equação, TikZ e gráfico dinâmico são preservadas no LaTeX acadêmico', () => {
+  const tex = gerarTeX(doc([b('p2', 'prancha', { titulo: 'Equação e desenho', linhas: [
+    { id: 'eq', figura: { tipo: 'equacao', equacaoLatex: String.raw`\begin{align*}x &= y \\\\ y &= 1\end{align*}`, etiqueta: 'fig:eq', legendaFigura: 'Sistema' } },
+    { id: 'tikz', figura: { tipo: 'tikz', imagem: 'imagens/diagrama.png', tikz: String.raw`\begin{tikzpicture}\draw (0,0) -- (1,1);\end{tikzpicture}`, etiqueta: 'fig:tikz', legendaFigura: 'Diagrama' } },
+    { id: 'mapa', figura: { tipo: 'grafico', equacaoLatex: 'z=x^2-y^2', grafico: { tipo: 'contour_map', altura: 60, opcoes: { showGrid: false, enforce1to1: false } }, graficoPng: { assinatura: 's', caminho: 'imagens/mapa-contorno.png' }, etiqueta: 'fig:mapa', legendaFigura: 'Curvas de nível' } },
+  ] })]), new Map(), pacoteDoPerfil('fapesp-regular'));
+  assert.match(tex, /\\begin\{aligned\}x &= y/u, 'ambiente de exibição vira modo matemático válido dentro da subfigura');
+  assert.match(tex, /\\includegraphics\[width=1\\linewidth\]\{imagens\/diagrama\.png\}/u);
+  assert.match(tex, /\\label\{fig:eq\}/u);
+  assert.match(tex, /\\label\{fig:tikz\}/u);
+  assert.match(tex, /\\includegraphics\[width=1\\linewidth\]\{imagens\/mapa-contorno\.png\}/u);
+  assert.match(tex, /\\begin\{minipage\}\[c\]\{0\.48\\linewidth\}/u, 'cada célula usa metade da composição, com alinhamento vertical central');
+  assert.match(tex, /\\label\{fig:mapa\}/u);
+  assert.match(tex, /Curvas de nível/u);
+});
+
+test('gráfico da prancha Artbook usa a imagem PNG compilada na exportação', () => {
+  const tex = gerarTeX(doc([b('p3', 'prancha', { tema: 'claro', linhas: [
+    { id: 'mapa', figura: { tipo: 'grafico', equacaoLatex: 'z=x^2-y^2', grafico: { tipo: 'contour_map' }, graficoPng: { assinatura: 's', caminho: 'imagens/mapa.png' }, legendaFigura: 'Curvas de nível', etiqueta: 'fig:mapa' } },
+  ] })]), new Map(), pacoteDoPerfil('artbook'));
+  assert.match(tex, /\\includegraphics\[[^\]]*\]\{imagens\/mapa\.png\}/u);
+  assert.match(tex, /Curvas de nível/u);
+  assert.match(tex, /fig:mapa/u);
 });
 
 test('figura de prancha com etiqueta sai com \\label (o \\ref do texto resolve)', () => {

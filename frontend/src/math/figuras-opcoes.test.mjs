@@ -138,13 +138,14 @@ test('candidato com equalScale: true vence o tipo', () => {
 test('o que o usuário escolheu vence o padrão do tipo', () => {
   assert.equal(opcoesEfetivas({ tipo: 'surface_3d', opcoes: { enforce1to1: false } }).enforce1to1, false);
   assert.equal(opcoesEfetivas({ tipo: 'definite_integral', opcoes: { enforce1to1: true } }).enforce1to1, true);
+  assert.equal(opcoesEfetivas({ tipo: 'contour_map', opcoes: { enforce1to1: false } }).enforce1to1, false);
+  assert.deepEqual(normalizarOpcoes('contour_map', { enforce1to1: false }), { enforce1to1: false });
 });
 
-test('o enforce1to1 do PADRÃO vale mesmo quando o tipo não mostra o campo', () => {
-  // `contour_map` e `pde_heat` não oferecem o campo e são 1:1 por natureza: o
-  // padrão tem de chegar ao motor de qualquer jeito.
-  assert.ok(!camposDoTipo('contour_map', null).some((c) => c.chave === 'enforce1to1'));
+test('o enforce1to1 padrão de mapa de contorno continua 1:1 e pode ser sobrescrito', () => {
+  assert.ok(camposDoTipo('contour_map', null).some((c) => c.chave === 'enforce1to1'));
   assert.equal(opcoesEfetivas({ tipo: 'contour_map' }).enforce1to1, true);
+  assert.equal(opcoesEfetivas({ tipo: 'contour_map', opcoes: { enforce1to1: false } }).enforce1to1, false);
 });
 
 // ---------------------------------------------------------------------------

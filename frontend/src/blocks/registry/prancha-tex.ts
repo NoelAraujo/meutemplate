@@ -4,6 +4,60 @@ import { PADRAO_CREDITO, gradeDoModelo, linhasComFigura, modeloPorId, recorteAti
 import type { CelulaFigura, LinhaPrancha, Modelo } from '../prancha.mts';
 import { creditoLinha, larguraDaFigura, mostrarTituloDaPrancha } from './desenho.ts';
 import type { BlocoComum } from './comum.ts';
+import { letraDaSubfigura, tituloDaFiguraComposta } from '../figura-composta.mts';
+import { equacaoEmModoMatematico } from './equacao-figura.ts';
+
+function imagemExportada(f: CelulaFigura | null | undefined): string {
+  return String(f?.tipo === 'grafico' ? f.graficoPng?.caminho || '' : f?.imagem || '').trim();
+}
+
+/** Exporta uma prancha como uma única figura composta nos templates acadêmicos. */
+export function toTeXDaFiguraComposta(b: BlocoComum): string {
+  const d: DadosPrancha = b.dados ?? {};
+  const figuras = linhasComFigura(d);
+  const composta = figuras.length > 1;
+  const titulo = paraLaTeX(tituloDaFiguraComposta(d));
+  const partes = ['\\begin{sidefigure}'];
+  partes.push('  \\refstepcounter{figure}');
+  const subfiguras = figuras.map((linha, i) => {
+    const f = linha.figura ?? {};
+    const etiqueta = String(f.etiqueta || '').trim();
+    const letra = composta ? `(${letraDaSubfigura(i)})` : '';
+    const img = String(f.imagem || '').trim();
+    const pngGrafico = String(f.graficoPng?.caminho || '').trim();
+    const w = larguraDaFigura(f);
+    // A minipage já ocupa metade da composição; w é relativo a essa célula,
+    // assim como o quadro e as imagens na folha.
+    const largura = w;
+    const texto = paraLaTeX(f.legendaFigura || '');
+    const credito = creditoLinha(f).trim();
+    const tipo = String(f.tipo || 'imagem');
+    const equacao = String(f.equacaoLatex || '').trim();
+    return '\\begin{minipage}[c]{' + (composta ? '0.48' : '1') + '\\linewidth}\n\\centering\n'
+      + (composta ? `\\refstepcounter{mtoSubfigura}\\label{${etiqueta || `fig:${b.id}-${letra.replace(/[()]/g, '')}`}}\\textbf{${letra}}\\par\n` : (etiqueta ? `\\label{${etiqueta}}\n` : ''))
+      + (tipo === 'grafico' && pngGrafico
+        ? `\\includegraphics[width=${largura}\\linewidth]{${pngGrafico}}\\par\n`
+        : tipo === 'grafico' && equacao
+          ? `$\\displaystyle ${equacaoEmModoMatematico(equacao)}$\\par\n`
+          : tipo === 'equacao' && equacao
+        ? `$\\displaystyle ${equacaoEmModoMatematico(equacao)}$\\par\n`
+        : (img ? `\\includegraphics[width=${largura}\\linewidth]{${img}}\\par\n` : ''))
+      + (texto ? `\\footnotesize ${letra ? `\\textbf{${letra} }` : ''}${texto}` : '')
+      + (credito && credito.toLocaleLowerCase('pt-BR') !== 'autoria própria' ? `\\par\\scriptsize ${paraLaTeX(credito)}` : '')
+      + '\n\\end{minipage}';
+  });
+  for (let i = 0; i < subfiguras.length; i += composta ? 2 : 1) {
+    partes.push('\\noindent ' + subfiguras.slice(i, i + (composta ? 2 : 1)).join('\\hfill\n') + '\\par\\medskip');
+  }
+  partes.push(`\\sidecaption[Figura \\thefigure]{${titulo}}`, '\\end{sidefigure}');
+  for (const linha of (d.linhas as LinhaPrancha[] | undefined) || []) {
+    if (!linha.codigo?.codigo) continue;
+    const c = linha.codigo;
+    const lang = c.linguagem ? `[${c.linguagem}]` : '';
+    partes.push(`\\begin{codigo}${lang}\n${String(c.codigo).replace(/\t/g, '    ')}\n\\end{codigo}`);
+  }
+  return partes.join('\n');
+}
 
 type DadosPrancha = Record<string, unknown>;
 
@@ -124,7 +178,7 @@ function contadorTeXDaFigura(figura: CelulaFigura | null | undefined): string {
  *  Com o recorte automático, a imagem COBRE a célula (`\pranchacobrir`) em vez de
  *  entrar pela largura: é o que deixa todas do mesmo tamanho. */
 function celulaTeXDaFigura(linha: LinhaPrancha, recorte = false): string[] {
-  const imagem = String(linha.figura?.imagem || '').trim();
+  const imagem = imagemExportada(linha.figura);
   const contador = contadorTeXDaFigura(linha.figura);
   if (!imagem) return [contador];
   // A largura da célula vale no `.tex` também (antes ela só existia na folha:
@@ -154,7 +208,7 @@ function toTeXDaLivre(b: BlocoComum): string {
     partes.push('\\begin{pranchalinha}[vao=' + (par ? '0.04\\linewidth' : '0pt') + ',depois=18pt]');
     if (linha.figura) {
       const f = linha.figura;
-      const imagem = String(f.imagem || '').trim();
+      const imagem = imagemExportada(f);
       partes.push('\\begin{pranchacelula}[largura=' + (par ? '0.46' : '1') + '\\linewidth]{'
         + (par ? 6 : 12) + '}');
       if (imagem) partes.push('\\begin{center}\\includegraphics[width=' + larguraDaFigura(f)
@@ -308,7 +362,7 @@ function toTeXDaDobra(b: BlocoComum): string {
   const d: DadosPrancha = b.dados ?? {};
   const escuro = d.tema !== 'claro';
   const figura = linhasComFigura(d)[0]?.figura;
-  const imagem = String(figura?.imagem || '').trim();
+  const imagem = imagemExportada(figura);
   const metade = '\\the\\pranchadobrameia\\space';
   const recorte = (trim: string): string => '\\begingroup\\edef\\pranchadobrafatiado{\\noexpand\\includegraphics'
     + '[width=\\linewidth, trim=' + trim + ', clip]{' + imagem + '}}\\pranchadobrafatiado\\endgroup';

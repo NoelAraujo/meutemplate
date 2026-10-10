@@ -161,6 +161,17 @@ export const CAMPO_ETIQUETA = {
   dica: 'para \\ref{} no texto — ex.: fig:curva, tab:dados, eq:energia',
 };
 
+/** Controle comum de largura para qualquer imagem editável no inspetor. */
+export const campoLarguraImagem = (label: string) => ({
+  key: 'figuraLargura',
+  label,
+  tipo: 'faixa',
+  min: 1,
+  max: 100,
+  passo: 1,
+  dica: 'Ajuste pelo slider ou digite uma porcentagem. A imagem não será ampliada além do tamanho original.',
+});
+
 /** Linguagens do realce (o `language=` do listings). A MESMA lista no bloco
  *  Código e na célula de código da prancha: duas listas divergiriam. */
 export const OPCOES_LINGUAGEM: Array<[string, string]> = [

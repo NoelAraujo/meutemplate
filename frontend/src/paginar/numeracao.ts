@@ -178,7 +178,9 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
       numeros.set(b.id, `Programa ${contagem.programa}`);
     },
     prancha(b) {
-      if (tgIta) {
+      // Nos templates acadêmicos a prancha é UMA figura composta; Artbook
+      // mantém a numeração individual das figuras da página inteira.
+      if (doc.estilo?.id && doc.estilo.id !== 'artbook') {
         const figuras = linhasComFigura(b.dados);
         if (figuras.length) {
           const numero = proximoNumero('figura');

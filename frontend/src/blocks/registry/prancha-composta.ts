@@ -1,25 +1,28 @@
 import { fatiaDeLinhas, medir } from '../../paginar.ts';
 import { linhasComFigura } from '../prancha.mts';
 import type { CelulaFigura, LinhaPrancha } from '../prancha.mts';
-import { letraDaSubfigura } from '../../perfis/figura-composta-ita.mts';
+import { letraDaSubfigura } from '../figura-composta.mts';
 import { textoSimples } from '../../inline.ts';
+import { htmlMatematica } from '../../matematica.ts';
+import { htmlDoQuadro, normalizarFigura } from '../../math/figuras.ts';
 import { attrCelula, attrMedidas, caminhoLinha, creditoLinha, larguraDaFigura } from './desenho.ts';
 import { comMarcas, editavel, esc } from './comum.ts';
 import type { BlocoComum, ContextoBloco } from './comum.ts';
 import { realcar } from './realce.ts';
+import { textoSemImagemTikz } from '../../tikz/situacao.mts';
 
-interface FatiaPranchaIta {
+interface FatiaPranchaComposta {
   tipo: string;
   id?: string;
   nome: string;
   notas: unknown[];
   html: string;
   largura?: number;
-  fatiar(espaco: number): { parte: FatiaPranchaIta; resto: FatiaPranchaIta } | null;
+  fatiar(espaco: number): { parte: FatiaPranchaComposta; resto: FatiaPranchaComposta } | null;
 }
 
-/** Projeção acadêmica: conserva os dados da prancha para a volta ao Artbook. */
-export function fatiasDaPranchaIta(bloco: BlocoComum, ctx: ContextoBloco): FatiaPranchaIta[] {
+/** Projeta as linhas de uma prancha como figura composta no fluxo acadêmico. */
+export function fatiasDaPranchaComposta(bloco: BlocoComum, ctx: ContextoBloco): FatiaPranchaComposta[] {
   const figuras = linhasComFigura(bloco.dados);
   const composto = figuras.length > 1;
   const numero = esc(ctx.numeros?.get(bloco.id) || 'Figura');
@@ -33,24 +36,40 @@ export function fatiasDaPranchaIta(bloco: BlocoComum, ctx: ContextoBloco): Fatia
     const fonte = credito && credito.toLocaleLowerCase('pt-BR') !== 'autoria própria'
       ? ` (${marca(credito, creditoCampo)})` : '';
     const imagem = String(dados.imagem || '').trim();
+    const tipo = String(dados.tipo || 'imagem');
     const atributos = ` data-id="${esc(bloco.id)}" data-nome="Subfigura"${attrCelula(linha, 'figura')}`;
-    const desenho = imagem
+    const latexEquacao = String(dados.equacaoLatex || '').trim();
+    const grafico = normalizarFigura(dados.grafico || { tipo: 'contour_map', altura: 60, opcoes: {} });
+    const desenho = tipo === 'grafico'
+      ? latexEquacao
+        ? htmlDoQuadro({ id: bloco.id, linha: linha.id, tipo: grafico?.tipo || 'contour_map', tex: latexEquacao, altura: grafico?.altura || 60, largura: larguraDaFigura(dados) })
+        : '<div class="sem-imagem">(escreva uma equação para gerar o gráfico)</div>'
+      : tipo === 'equacao'
+      ? `<div class="subfigura-equacao">${latexEquacao
+        ? htmlMatematica(latexEquacao, { exibicao: true, bloco: false, numero: '', atributos: ` data-id="${esc(bloco.id)}" data-campo="${esc(caminhoLinha(linha, 'figura', 'equacaoLatex'))}"` })
+        : '<span class="sem-imagem">(escreva uma equação no inspetor)</span>'}</div>`
+      : imagem
       ? `<div class="figura-imagem-wrap" style="max-width:${larguraDaFigura(dados) * 100}%"><img src="${esc(imagem)}" alt="${esc(textoSimples(dados.legendaFigura || ''))}"${attrMedidas(dados)} onerror="this.closest('.figura-imagem-wrap')?.classList.add('ausente')"><div class="aviso-imagem-ausente">Imagem não encontrada <code>${esc(imagem)}</code></div></div>`
-      : '<div class="sem-imagem">(figura)</div>';
+      : tipo === 'tikz'
+        ? `<div class="sem-imagem">${esc(textoSemImagemTikz(String(bloco.id), String(linha.id), String(dados.tikz || '')))}</div>`
+        : '<div class="sem-imagem">(figura)</div>';
     return {
-      imagem: `<div class="subfigura-ita"${atributos}>${desenho}<span class="subfigura-letra">${letra}</span></div>`,
+      imagem: `<div class="subfigura subfigura-${esc(tipo)}"${atributos}>${desenho}<span class="subfigura-letra">${letra}</span></div>`,
       legenda: `<span class="subfigura-descricao"${atributos}>${letra ? `<span>${letra} </span>` : ''}<span${editavel(bloco, campo)} data-placeholder="Descrição da parte">${marca(dados.legendaFigura, campo)}</span><span class="credito"${editavel(bloco, creditoCampo)}>${fonte}</span></span>`,
     };
   });
   // Quebra somente entre fileiras; repete a identificação com continuação e
   // mantém cada descrição junto de sua imagem, sem renumerar a composição.
-  const criarFigura = (de: number, ate: number): FatiaPranchaIta => ({
+  const criarFigura = (de: number, ate: number): FatiaPranchaComposta => ({
     tipo: 'figura', id: bloco.id, nome: 'Figura composta', notas: [],
-    html: `<figure class="figura figura-composta-ita" data-id="${esc(bloco.id)}" data-nome="Figura composta">`
-      + `<div class="subfiguras-ita${composto ? '' : ' subfiguras-unica'}">${partes.slice(de, ate).map((p) => p.imagem).join('')}</div>`
-      + `<figcaption class="legenda legenda-ita"><span class="rotulo">${numero}${de ? ' (continuação)' : ''}</span><span class="travessao"> - </span>`
+    html: `<div class="prancha-editor figura-composta-editor" data-id="${esc(bloco.id)}">`
+      + `<figure class="figura figura-composta" data-id="${esc(bloco.id)}" data-nome="Figura composta">`
+      + `<div class="subfiguras${composto ? '' : ' subfiguras-unica'}">${partes.slice(de, ate).map((p) => p.imagem).join('')}</div>`
+      + `<figcaption class="legenda legenda-composta"><span class="rotulo">${numero}${de ? ' (continuação)' : ''}</span><span class="travessao"> - </span>`
       + `<span class="texto"${de === 0 ? editavel(bloco, 'titulo') : ''} data-placeholder="Título da figura composta">${marca(bloco.dados?.titulo, 'titulo')}</span>`
-      + `<div class="subfiguras-legenda">${partes.slice(de, ate).map((p) => p.legenda).join('; ')}</div></figcaption></figure>`,
+      + `<div class="subfiguras-legenda">${partes.slice(de, ate).map((p) => p.legenda).join('; ')}</div></figcaption></figure>`
+      + (de === 0 ? '<div class="prancha-adicionar"><button type="button" data-prancha-act="adicionar-figura">+ subfigura</button><button type="button" data-prancha-act="adicionar-codigo">+ código</button></div>' : '')
+      + '</div>',
     fatiar(espaco: number) {
       for (let fim = de + Math.floor((ate - de - 1) / 2) * 2; fim > de; fim -= 2) {
         const parte = criarFigura(de, fim);
@@ -61,7 +80,7 @@ export function fatiasDaPranchaIta(bloco: BlocoComum, ctx: ContextoBloco): Fatia
       return null;
     },
   });
-  const fatias: FatiaPranchaIta[] = partes.length ? [criarFigura(0, partes.length)] : [];
+  const fatias: FatiaPranchaComposta[] = partes.length ? [criarFigura(0, partes.length)] : [];
   // Códigos de qualquer modelo entram no fluxo e podem quebrar entre páginas.
   for (const linha of (bloco.dados?.linhas as LinhaPrancha[] | undefined) || []) {
     if (!linha.codigo) continue;
@@ -80,7 +99,7 @@ export function fatiasDaPranchaIta(bloco: BlocoComum, ctx: ContextoBloco): Fatia
       },
       linhas: linhas.map((l) => dados.linguagem ? realcar(l, dados.linguagem) : esc(l)),
       de: 0, ate: linhas.length,
-    }) as unknown as FatiaPranchaIta);
+    }) as unknown as FatiaPranchaComposta);
   }
   return fatias;
 }

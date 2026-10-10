@@ -184,6 +184,8 @@ async function arquivoDoProjeto(pasta: PastaLocal): Promise<ArquivoLocal | null>
 export function criarArmazemPasta(raiz: PastaLocal, opcoes: OpcoesPasta = {}): Armazem & {
   /** Traz para `<id>/imagens/` as imagens citadas que ainda não estão lá. */
   sincronizarImagens(id: string, texto: string): Promise<{ trazidas: string[]; faltando: string[] }>;
+  /** Grava `<id>/imagens/<nome>` se ainda não existe (o nome é o hash: nunca sobrescreve). */
+  gravarImagem(id: string, nome: string, dados: Blob): Promise<void>;
   /** Gera as instruções nos projetos que já existem na pasta escolhida. */
   prepararInstrucoes(): Promise<void>;
 } {
@@ -229,6 +231,21 @@ export function criarArmazemPasta(raiz: PastaLocal, opcoes: OpcoesPasta = {}): A
     tipo: 'pasta',
     nome: raiz.name,
     sincronizarImagens,
+    async gravarImagem(id, nome, dados) {
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/u.test(nome)) throw new ErroArmazem('Nome de imagem inválido', 400);
+      try {
+        const imagens = await (await pastaDe(id)).getDirectoryHandle(PASTA_IMAGENS, { create: true });
+        try {
+          await imagens.getFileHandle(nome);
+          return;
+        } catch (e) {
+          if (nomeDoErro(e) !== 'NotFoundError') throw e;
+        }
+        await escrever(imagens, nome, dados);
+      } catch (e) {
+        throw traduzir(e, `“${id}/${PASTA_IMAGENS}/${nome}”`);
+      }
+    },
     prepararInstrucoes: async () => {
       await prepararInstrucoesProjetos(raiz);
       skillsDosTemplates = Promise.resolve();

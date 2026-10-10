@@ -116,9 +116,11 @@ function assinaturaDasOpcoes(opcoes: unknown): string {
 
 interface EntradaQuadro {
     id?: unknown;
+    linha?: unknown;
     tipo?: unknown;
     tex?: unknown;
     altura?: unknown;
+    largura?: number;
 }
 
 /**
@@ -128,12 +130,13 @@ interface EntradaQuadro {
  * gráfico de altura dependente do conteúdo mediria diferente no `#medidor` e na
  * folha, e a paginação sairia errada.
  */
-export function htmlDoQuadro({ id, tipo, tex, altura }: EntradaQuadro): string {
+export function htmlDoQuadro({ id, linha, tipo, tex, altura, largura }: EntradaQuadro): string {
     return `<div class="equacao-plot"`
         + ` data-plot-id="${esc(id)}"`
+        + (linha ? ` data-plot-linha="${esc(linha)}" data-plot-instancia="${esc(`${id}:${linha}`)}"` : '')
         + ` data-plot-tipo="${esc(tipo)}"`
         + ` data-plot-tex="${esc(tex)}"`
-        + ` style="--plot-altura:${alturaValida(altura)}mm"></div>`;
+        + ` style="--plot-altura:${alturaValida(altura)}mm${largura === undefined ? '' : `;width:${Math.min(1, Math.max(0.01, largura)) * 100}%;margin-inline:auto`}"></div>`;
 }
 
 // ---------------------------------------------------------------------------
