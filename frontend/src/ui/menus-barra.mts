@@ -1,6 +1,7 @@
 // Menus da barra. As ações continuam nos botões originais; este módulo cuida
 // da apresentação, navegação por teclado e sincronização dos controles.
 import { exportacaoLatexDisponivel } from '../perfis/documento.mts';
+import { analiseAutomaticaAtiva, definirAnaliseAutomatica } from '../referencias/paragrafo-analise.mts';
 
 interface EntradaMenu {
   botao: HTMLButtonElement;
@@ -13,6 +14,46 @@ const menus: EntradaMenu[] = [...document.querySelectorAll<HTMLButtonElement>(
   botao,
   menu: document.getElementById(botao.getAttribute('aria-controls')!)!,
 }));
+
+const botaoAnaliseAutomatica = document.getElementById('rascunho-analise-automatica') as HTMLButtonElement | null;
+const valorAnaliseAutomatica = document.getElementById('valor-rascunho-analise-automatica');
+function sincronizarAnaliseAutomatica(): void {
+  if (!botaoAnaliseAutomatica) return;
+  const ativa = analiseAutomaticaAtiva();
+  botaoAnaliseAutomatica.setAttribute('aria-checked', String(ativa));
+  botaoAnaliseAutomatica.setAttribute('aria-pressed', String(ativa));
+  if (valorAnaliseAutomatica) valorAnaliseAutomatica.textContent = ativa ? 'Ligado' : 'Desligado';
+}
+botaoAnaliseAutomatica?.addEventListener('click', () => {
+  definirAnaliseAutomatica(!analiseAutomaticaAtiva());
+  sincronizarAnaliseAutomatica();
+});
+sincronizarAnaliseAutomatica();
+
+const CHAVE_BLOCOS_ABERTOS = 'artbook-blocos-sempre-abertos-v1';
+const botaoBlocosAbertos = document.getElementById('blocos-sempre-abertos') as HTMLButtonElement | null;
+const valorBlocosAbertos = document.getElementById('valor-blocos-sempre-abertos');
+let estadoBlocosNaSessao: boolean | null = null;
+function blocosSempreAbertos(): boolean {
+  if (estadoBlocosNaSessao !== null) return estadoBlocosNaSessao;
+  try { return localStorage.getItem(CHAVE_BLOCOS_ABERTOS) === 'sim'; } catch { return false; }
+}
+function sincronizarBlocosAbertos(): void {
+  const ativo = blocosSempreAbertos();
+  document.documentElement.toggleAttribute('data-blocos-sempre-abertos', ativo);
+  if (botaoBlocosAbertos) {
+    botaoBlocosAbertos.setAttribute('aria-checked', String(ativo));
+    botaoBlocosAbertos.setAttribute('aria-pressed', String(ativo));
+  }
+  if (valorBlocosAbertos) valorBlocosAbertos.textContent = ativo ? 'Ligado' : 'Desligado';
+}
+botaoBlocosAbertos?.addEventListener('click', () => {
+  estadoBlocosNaSessao = !blocosSempreAbertos();
+  try { localStorage.setItem(CHAVE_BLOCOS_ABERTOS, estadoBlocosNaSessao ? 'sim' : 'nao'); }
+  catch { /* vale durante esta sessão */ }
+  sincronizarBlocosAbertos();
+});
+sincronizarBlocosAbertos();
 
 let aberto: EntradaMenu | null = null;
 

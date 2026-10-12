@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Worksheet — oito ideias de página</title>
+<style>
+:root { color-scheme:light; --ink:#242824; --muted:#7a7d76; --desk:#eeeee8; --rule:#dadbd2; --accent:#cabd70; --key:#315b79; font-family:Arial,Helvetica,sans-serif; color:var(--ink); background:var(--desk); }
+* { box-sizing:border-box; }
+body { margin:0; }
+button,select { font:inherit; }
+button { cursor:pointer; }
+button:focus-visible,select:focus-visible,a:focus-visible { outline:2px solid #49674e; outline-offset:3px; }
+.top { display:flex; justify-content:space-between; align-items:center; gap:18px; padding:23px 32px; background:#fafaf5; border-bottom:1px solid var(--rule); }
+.brand { display:flex; gap:16px; align-items:center; }
+.brand-icon { width:32px; height:38px; border:1.5px solid var(--ink); position:relative; background:white; }
+.brand-icon:before,.brand-icon:after { content:""; position:absolute; left:6px; right:6px; border-top:1px solid var(--ink); }
+.brand-icon:before { top:11px; } .brand-icon:after { top:20px; height:8px; border-bottom:1px solid var(--ink); }
+h1 { margin:0; font-size:20px; letter-spacing:-.6px; font-weight:600; }
+.top small { display:block; margin-top:5px; color:var(--muted); font-size:11px; }
+.top-label { color:#76796f; font:10px/1.5 monospace; text-transform:uppercase; letter-spacing:1px; }
+.app { display:grid; grid-template-columns:260px minmax(0,1fr); gap:27px; max-width:1660px; padding:28px 32px 50px; margin:auto; }
+.sidebar { align-self:start; }
+.overline { margin:0 0 12px; color:var(--muted); font-size:9px; letter-spacing:1.5px; text-transform:uppercase; font-weight:700; }
+.models { display:grid; gap:7px; }
+.model { display:flex; align-items:center; gap:13px; padding:11px; border:1px solid transparent; text-align:left; background:transparent; border-radius:5px; }
+.model:hover { background:#f5f5ef; }
+.model[aria-pressed=true] { background:#fafaf5; border-color:#b8baa7; box-shadow:0 2px 6px #00000006; }
+.thumb { width:40px; height:55px; flex:none; color:#b8b9ae; }
+.model[aria-pressed=true] .thumb { color:#777e63; }
+.model strong { display:block; font-size:12px; font-weight:600; margin-bottom:5px; }
+.model small { display:block; color:var(--muted); font-size:10px; line-height:1.4; }
+.sidebar-note { border-top:1px solid var(--rule); padding-top:16px; margin-top:19px; color:#777b71; font-size:11px; line-height:1.6; }
+details { border-top:1px solid var(--rule); margin-top:20px; padding-top:17px; }
+summary { cursor:pointer; color:#62675b; font-size:11px; }
+.reference-links { display:grid; gap:11px; margin-top:14px; }
+.reference-links a { color:#526651; font-size:11px; line-height:1.5; text-decoration-thickness:1px; text-underline-offset:3px; }
+.reference-links span { display:block; color:var(--muted); font-size:10px; }
+.preview { min-width:0; }
+.toolbar { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:13px; padding-bottom:18px; border-bottom:1px solid var(--rule); }
+.switch { display:flex; padding:3px; background:#dedfd5; border-radius:5px; }
+.switch button { border:0; color:#6e7368; padding:9px 13px; font-size:11px; background:transparent; border-radius:3px; }
+.switch button[aria-pressed=true] { color:var(--ink); background:#fffef9; box-shadow:0 1px 4px #00000012; }
+.options { display:flex; align-items:center; flex-wrap:wrap; gap:12px; font-size:11px; }
+.options label { color:#73776d; }
+.options select { font-size:11px; padding:7px 8px; background:transparent; border:1px solid #c8cbbd; border-radius:4px; color:#40483c; }
+.print { background:#2e372b; color:#fff; border:0; border-radius:4px; padding:10px 14px; font-size:11px; }
+.caption { display:flex; justify-content:space-between; align-items:center; gap:14px; padding:18px 0; }
+.caption h2 { margin:0; font-size:14px; font-weight:600; }
+.caption p { margin:5px 0 0; color:var(--muted); font-size:11px; line-height:1.5; max-width:670px; }
+.caption .paper-spec { flex:none; color:#777d6e; font:10px monospace; }
+.stage { display:grid; grid-template-columns:minmax(0,1fr); gap:20px; align-items:start; }
+.stage.compare { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.page-view { min-width:0; padding:18px; border:1px solid #dedfd5; border-radius:5px; background:#e5e6dc; overflow:hidden; }
+.version-label { display:flex; justify-content:space-between; font-size:9px; letter-spacing:1.2px; color:#73786b; text-transform:uppercase; padding-bottom:12px; }
+.page-wrap { margin:auto; position:relative; }
+.sheet { position:absolute; top:0; left:0; width:794px; height:1123px; transform-origin:top left; background:#fff; padding:49px 55px 55px; font:14px/1.5 Arial,Helvetica,sans-serif; box-shadow:0 4px 14px #0000000e; }
+.sheet-header { padding-bottom:20px; border-bottom:1.5px solid #343a31; margin-bottom:23px; }
+.sheet h3 { font:600 32px/1.12 Georgia,serif; letter-spacing:-1px; margin:0; max-width:570px; }
+.section-label { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:1px; padding-bottom:7px; margin:0 0 12px; border-bottom:1px solid #d5d8cd; }
+.questions { display:grid; gap:21px; }
+.q-title { display:flex; gap:10px; align-items:baseline; margin:0 0 9px; font-size:13px; line-height:1.5; font-weight:400; }
+.q-number { font:700 12px/1 Arial,sans-serif; flex:none; }
+.q-title strong { font-weight:600; }
+.response { height:var(--height,125px); position:relative; border:1px solid #8f9585; margin-top:10px; background:white; break-inside:avoid; }
+.box-label { position:absolute; top:-7px; left:10px; padding:0 5px; background:#fff; font-size:9px; color:#7f8775; letter-spacing:.6px; text-transform:uppercase; }
+.answer { height:100%; padding:16px 14px 12px; font:italic 15px/1.55 Georgia,serif; color:var(--key); overflow:hidden; outline:none; }
+.answer[contenteditable=true]:focus { background:#f7f9f3; box-shadow:inset 0 0 0 1px #829779; }
+.teacher .response { border-color:#8d9ba4; }
+.paper-lines .response { background-image:repeating-linear-gradient(to bottom,transparent 0 25px,#eaebe6 25px 26px); background-position:0 15px; }
+.paper-grid .response { background-image:linear-gradient(#eff0eb 1px,transparent 1px),linear-gradient(90deg,#eff0eb 1px,transparent 1px); background-size:16px 16px; }
+.two-columns { display:grid; grid-template-columns:1fr 1fr; gap:27px; }
+.column { display:grid; align-content:start; gap:20px; }
+.two-columns .q-title { min-height:43px; font-size:12px; }
+.split-boxes { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+.helper { font-size:11px; color:#777e70; margin:0 0 13px; }
+.data-table { width:100%; border-collapse:collapse; font-size:12px; margin:0 0 22px; }
+.data-table th,.data-table td { border:1px solid #b9beae; padding:9px 11px; text-align:left; }
+.data-table th { font-weight:600; background:#f4f5f0; }
+.data-table caption { text-align:left; font-size:10px; color:#767f6d; padding-bottom:7px; }
+.data-table .answer-cell { color:var(--key); font-style:italic; width:34%; height:48px; }
+.passage { font:17px/2.8 Georgia,serif; margin:0 0 27px; }
+.passage p { margin:0 0 19px; }
+.blank { display:inline-flex; vertical-align:baseline; align-items:center; justify-content:center; position:relative; width:var(--width,130px); height:27px; line-height:1.3; margin:0 4px; border-bottom:1px solid #777f6d; color:var(--key); font-size:15px; white-space:nowrap; outline:none; }
+.blank sup { position:absolute; left:-5px; top:-4px; font:8px Arial,sans-serif; color:#89907e; }
+.teacher .blank { background:#eff4f7; }
+.blank[contenteditable=true]:focus { background:#f3f6ec; }
+.letter-gap { display:inline-flex; align-items:center; gap:9px; position:relative; vertical-align:middle; margin:0 4px; white-space:nowrap; }
+.letter-gap sup { position:absolute; top:-12px; left:0; color:#89907e; font:8px Arial,sans-serif; }
+.letter-word { display:inline-flex; }
+.letter-cell { appearance:none; width:28px; height:28px; min-width:0; border:1px solid #747c6c; border-radius:0; padding:0; margin:0; background:white; color:var(--ink); font:600 15px/1 monospace; text-align:center; text-transform:uppercase; }
+.letter-cell + .letter-cell { margin-left:-1px; }
+.letter-cell:focus { outline:2px solid #687e59; outline-offset:-2px; background:#f3f6ec; position:relative; z-index:1; }
+.teacher .letter-cell { color:var(--key); background:#eff4f7; }
+.gap-sentences { display:grid; gap:21px; padding:0; list-style:none; font:15px/2.2 Georgia,serif; margin:0 0 27px; }
+.text-activities { display:grid; grid-template-columns:.9fr 1.2fr; gap:28px; }
+.reading-text { font:16px/1.85 Georgia,serif; }
+.reading-text p { margin:0 0 15px; }
+.reading-text aside { margin-top:19px; padding-top:13px; border-top:1px solid #b1b79f; font:11px/1.6 Arial,sans-serif; color:#6f7963; }
+.text-activities .column { gap:19px; }
+.text-activities .q-title { font-size:12px; }
+.bottom-question { margin-top:24px; }
+.matrix { display:grid; grid-template-columns:1fr 1fr; gap:24px 23px; margin-bottom:24px; }
+.matrix .q-title { min-height:39px; }
+.matrix .response { border-top:3px solid #a6ad93; }
+.matrix .box-label { display:none; }
+.sequence { display:flex; align-items:center; gap:10px; margin:19px 0 23px; }
+.sequence .response { flex:1; margin:0; --height:75px; }
+.sequence b { color:#869177; font-weight:400; }
+.mixed-top { display:grid; grid-template-columns:1.2fr .8fr; gap:23px; margin-bottom:25px; }
+.mixed-text { font:16px/2.5 Georgia,serif; margin:0; }
+.mixed-top .q-title { font-size:12px; }
+.drawing-box { height:180px; }
+.sheet-footer { position:absolute; bottom:35px; left:55px; right:55px; display:flex; justify-content:space-between; border-top:1px solid #d0d4c5; padding-top:9px; color:#858c7b; font-size:9px; letter-spacing:.4px; }
+.page-note { color:#7b8570; font-size:10px; margin-top:14px; }
+.sheet.compact-sheet { padding:36px 44px 45px; font-size:11px; }
+.compact-sheet h3 { font-size:25px; letter-spacing:-.7px; }
+.compact-sheet .sheet-header { padding-bottom:12px; margin-bottom:16px; }
+.compact-sheet .section-label { font-size:8px; margin-bottom:9px; padding-bottom:5px; letter-spacing:.8px; }
+.compact-cloze { display:grid; grid-template-columns:1fr 1fr; gap:7px 22px; margin-bottom:17px; }
+.compact-cloze .q-title { font:12px/2.2 Georgia,serif; gap:7px; min-height:53px; margin:0; }
+.compact-sheet .q-number { font-size:9px; }
+.compact-sheet .letter-gap { gap:5px; margin:0 3px; }
+.compact-sheet .letter-gap sup { font-size:6px; top:-9px; }
+.compact-sheet .letter-cell { width:18px; height:18px; font-size:10px; }
+.compact-sheet .data-table { font-size:10px; margin-bottom:13px; }
+.compact-sheet .data-table caption { font-size:8px; padding-bottom:5px; }
+.compact-sheet .data-table th,.compact-sheet .data-table td { padding:5px 8px; }
+.compact-answers { display:grid; grid-template-columns:1fr 1fr; gap:10px 22px; }
+.compact-answers .q-title { min-height:16px; font-size:11px; line-height:1.4; margin-bottom:0; gap:7px; }
+.compact-answers .response { margin-top:4px; }
+.compact-sheet .box-label { font-size:7px; line-height:8px; top:-4px; left:7px; padding:0 4px; }
+.compact-sheet .answer { padding:8px 10px 6px; font-size:12px; line-height:1.3; }
+.compact-sheet.paper-lines .response { background-image:repeating-linear-gradient(to bottom,transparent 0 18px,#eaebe6 18px 19px); background-position:0 8px; }
+.compact-sheet.paper-grid .response { background-size:12px 12px; }
+.compact-sheet .sheet-footer { left:44px; right:44px; bottom:29px; font-size:8px; }
+@media(max-width:1050px) { .app { grid-template-columns:215px minmax(0,1fr); gap:18px; padding:20px; } .top { padding:20px; } .page-view { padding:10px; } }
+@media(max-width:750px) { .top-label { display:none; } .app { display:block; padding:16px; } .models { grid-template-columns:repeat(2,minmax(0,1fr)); } .model { padding:8px; gap:9px; } .model strong { font-size:11px; } .thumb { width:30px;height:43px; } .sidebar-note,details { display:none; } .sidebar { margin-bottom:23px; } .toolbar { gap:10px; } .options { gap:8px; } .caption .paper-spec { display:none; } .stage.compare { gap:8px; } .switch button { padding:9px 11px; } }
+@page { size:A4; margin:0; }
+@media print {
+  html,body { margin:0; padding:0; background:white; }
+  .top,.sidebar,.toolbar,.caption,.version-label { display:none!important; }
+  .app,.preview,.stage,.stage.compare,.page-view,.page-wrap { display:block; padding:0; margin:0; border:0; background:white; width:auto!important; height:auto!important; overflow:visible; }
+  .sheet { position:relative; transform:none!important; width:210mm; height:297mm; box-shadow:none; break-after:page; page-break-after:always; }
+  .page-view:last-child .sheet { break-after:auto; page-break-after:auto; }
+  .sheet,.sheet * { print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="brand-icon" aria-hidden="true"></span><div><h1>Ideias de worksheet</h1><small>Oito formas de organizar a mesma folha de atividade.</small></div></div>
+  <span class="top-label">Laboratório 02<br>Caixas · colunas · lacunas</span>
+</header>
+<main class="app">
+  <aside class="sidebar">
+    <p class="overline">Escolha a composição</p>
+    <div class="models" id="models" role="group" aria-label="Modelos de página"></div>
+    <p class="sidebar-note">A versão do professor preenche os espaços da cópia do aluno. Caixas, lacunas e quebras de página ficam no mesmo lugar.<br><br>Na cópia do aluno, você pode clicar nas caixas e experimentar escrever.</p>
+    <details><summary>Referências pesquisadas</summary><div class="reference-links">
+      <a href="https://postext.dev/en/cookbook/worksheet-answer-boxes" target="_blank" rel="noreferrer">Postext · caixas de resposta<span>Caixas amplas e campos dentro das frases.</span></a>
+      <a href="https://sketchnote.app/tools/worksheet-formatter" target="_blank" rel="noreferrer">Sketchnote · uma ou duas colunas<span>Exercícios e espaços de resposta agrupados por coluna.</span></a>
+      <a href="https://printthesheet.com/fill-in-the-blank-worksheets/" target="_blank" rel="noreferrer">PrintTheSheet · texto com lacunas<span>Trechos incompletos e versão restaurada.</span></a>
+    </div></details>
+  </aside>
+  <section class="preview" aria-label="Prévia da atividade">
+    <div class="toolbar">
+      <div class="switch" role="group" aria-label="Versão"><button data-mode="student" aria-pressed="true">Aluno</button><button data-mode="teacher" aria-pressed="false">Professor</button><button data-mode="compare" aria-pressed="false">Comparar</button></div>
+      <div class="options">
+        <label for="paper-style">Caixas</label><select id="paper-style"><option value="blank">Em branco</option><option value="lines">Com linhas</option><option value="grid">Quadriculadas</option></select>
+        <button class="print" id="print">Imprimir / PDF</button>
+      </div>
+    </div>
+    <div class="caption"><div><h2 id="model-title"></h2><p id="model-description"></p></div><span class="paper-spec">A4 · 210 × 297 mm</span></div>
+    <div class="stage" id="stage"></div>
+  </section>
+</main>
+<script>
+const thumbnails = [
+  '<rect x="10" y="24" width="40" height="15"/><rect x="10" y="44" width="19" height="13"/><rect x="32" y="44" width="18" height="13"/><rect x="10" y="62" width="40" height="10"/>',
+  '<rect x="9" y="25" width="18" height="13"/><rect x="33" y="25" width="18" height="13"/><rect x="9" y="43" width="18" height="13"/><rect x="33" y="43" width="18" height="13"/><rect x="9" y="61" width="18" height="10"/><rect x="33" y="61" width="18" height="10"/>',
+  '<path d="M10 28h9m5 0h15m5 0h7M10 39h14m5 0h8m5 0h9M10 50h9m5 0h15m5 0h7M10 61h14m5 0h8m5 0h9"/>',
+  '<path d="M10 26h15m-15 6h15m-15 6h15m-15 6h15m-15 6h15m-15 6h15"/><rect x="32" y="25" width="19" height="18"/><rect x="32" y="49" width="19" height="21"/>',
+  '<rect x="10" y="25" width="19" height="21"/><rect x="32" y="25" width="18" height="21"/><rect x="10" y="50" width="19" height="21"/><rect x="32" y="50" width="18" height="21"/>',
+  '<path d="M10 27h16m5 0h20M10 34h9m5 0h16"/><rect x="10" y="42" width="19" height="17"/><rect x="33" y="42" width="18" height="17"/><path d="M10 66h41m-41 6h41"/>',
+  '<path d="M10 26h9m-9 17h14m-14 17h7"/><rect x="23" y="22" width="26" height="8"/><path d="M29 22v8m7-8v8m6-8v8"/><rect x="28" y="39" width="21" height="8"/><path d="M35 39v8m7-8v8"/><rect x="20" y="56" width="29" height="8"/><path d="M27 56v8m7-8v8m7-8v8"/>',
+  '<path d="M10 25h18m5 0h18M10 32h18m5 0h18"/><rect x="10" y="39" width="18" height="6"/><rect x="33" y="39" width="18" height="6"/><rect x="10" y="48" width="18" height="6"/><rect x="33" y="48" width="18" height="6"/><rect x="10" y="57" width="18" height="6"/><rect x="33" y="57" width="18" height="6"/><rect x="10" y="66" width="18" height="6"/><rect x="33" y="66" width="18" height="6"/>'
+];
+const models = [
+  { id:'boxes', name:'Caixas amplas', short:'Resposta livre e desenho', title:'Pensar, explicar e representar', subtitle:'Leia os dados e registre seu raciocínio nos espaços reservados.', description:'Caixas grandes para explicações; dois campos lado a lado para comparar; uma área de desenho.', render:boxesLayout },
+  { id:'columns', name:'Duas colunas', short:'Seis exercícios compactos', title:'Uma semana, quatro medições', subtitle:'Use os dados para resolver. Mostre o cálculo e escreva a resposta.', description:'Duas colunas de exercícios independentes, cada questão com sua própria caixa de resolução.', render:columnsLayout },
+  { id:'cloze', name:'Texto com lacunas', short:'Completar dentro do texto', title:'Uma viagem pelo ciclo da água', subtitle:'Complete os trechos com o que você estudou. Cada número corresponde a uma palavra ou expressão.', description:'Lacunas inseridas no texto para completar de memória e uma questão de síntese ao final.', render:clozeLayout },
+  { id:'reading', name:'Texto + atividades', short:'Leitura à esquerda, respostas à direita', title:'Da observação à decisão', subtitle:'Leia o relato na coluna da esquerda e responda ao lado.', description:'Uma coluna para consultar o texto e outra para responder, com uma conclusão atravessando a página.', render:readingLayout },
+  { id:'investigation', name:'Quadro de investigação', short:'Hipótese, dados e conclusão', title:'Uma ideia que podemos testar', subtitle:'Organize sua investigação. Diferencie o que imaginou do que observou.', description:'Quatro caixas em uma matriz: hipótese, procedimento, evidências e conclusão.', render:investigationLayout },
+  { id:'mixed', name:'Página mista', short:'Lacunas + caixas + tabela', title:'Complete, calcule e desenhe', subtitle:'Uma revisão com diferentes formas de registrar o que você aprendeu.', description:'Texto incompleto, esquema com campos, duas caixas e uma tabela para preencher na mesma página.', render:mixedLayout },
+  { id:'letter-cloze', name:'Lacunas letra por letra', short:'Caixinhas como palavras cruzadas', title:'Uma viagem pelo ciclo da água', description:'Cada lacuna tem uma caixinha por letra. Complete pelo contexto; a cópia do professor mostra o gabarito nas mesmas caixinhas.', render:letterClozeLayout },
+  { id:'compact', name:'Página compacta', short:'20 atividades em uma página', title:'Água e números: revisão rápida', description:'Textos menores, caixinhas de letras reduzidas e respostas curtas em duas colunas: 20 atividades na mesma página A4.', pageClass:'compact-sheet', render:compactLayout }
+];
+let selected='compact', mode='student', paperStyle='blank';
+const stage=document.getElementById('stage');
+const number=n=>String(n).padStart(2,'0');
+function box(answer,height=125,label='Resposta',extra='') {
+  return '<div class="response '+extra+'" style="--height:'+height+'px"><span class="box-label">'+label+'</span><div class="answer" contenteditable="'+(renderTeacher?'false':'true')+'" role="textbox" aria-multiline="true" aria-label="'+label+'">'+(renderTeacher?answer:'')+'</div></div>';
+}
+function gap(answer,n,width=130) {
+  return '<span class="blank" style="--width:'+width+'px" contenteditable="'+(renderTeacher?'false':'true')+'" role="textbox" aria-label="Lacuna '+n+'"><sup contenteditable="false">'+n+'</sup>'+(renderTeacher?answer:'')+'</span>';
+}
+function letterGap(answer,n) {
+  let index=0;
+  const words=answer.normalize('NFC').toLocaleUpperCase('pt-BR').split(' ').map(word=>
+    '<span class="letter-word">'+Array.from(word).map(letter=>{
+      index++;
+      return '<input class="letter-cell" type="text" maxlength="1" autocomplete="off" spellcheck="false" aria-label="Lacuna '+n+', letra '+index+'" value="'+(renderTeacher?letter:'')+'"'+(renderTeacher?' readonly':'')+'>';
+    }).join('')+'</span>'
+  ).join('');
+  return '<span class="letter-gap"><sup aria-hidden="true">'+n+'</sup>'+words+'</span>';
+}
+function question(n,prompt,answer,height=125,label='Resposta') {
+  return '<section><p class="q-title"><span class="q-number">'+number(n)+'</span><span>'+prompt+'</span></p>'+box(answer,height,label)+'</section>';
+}
+function dataTable() {
+  return '<table class="data-table"><caption>Consumo diário de uma escola — dados fictícios para a atividade.</caption><thead><tr><th>Dia</th><th>Segunda</th><th>Terça</th><th>Quarta</th><th>Quinta</th></tr></thead><tbody><tr><td>Litros</td><td>120</td><td>100</td><td>80</td><td>60</td></tr></tbody></table>';
+}
+function boxesLayout() {
+  return dataTable()+'<div class="questions">'+
+    question(1,'Explique o que aconteceu com o consumo ao longo dos quatro dias.','O consumo diminuiu em todos os dias. Passou de 120 para 60 litros, uma redução de 60 litros ou 50%.',135)+
+    '<section><p class="q-title"><span class="q-number">02</span><span>Compare duas formas de economizar água na escola.</span></p><div class="split-boxes">'+box('Fechar a torneira durante a escovação evita usar água enquanto ela não é necessária.',140,'Ação 1')+box('Consertar uma torneira com vazamento evita desperdício contínuo.',140,'Ação 2')+'</div></section>'+
+    question(3,'Desenhe uma situação de desperdício e indique o que poderia ser mudado.','Desenho livre: torneira aberta sem uso ou com vazamento. A indicação deve propor uma ação coerente com a cena.',180,'Desenho e legenda')+'</div>';
+}
+function columnsLayout() {
+  const left=question(1,'Qual foi o consumo médio nesses quatro dias?','(120 + 100 + 80 + 60) ÷ 4 = 360 ÷ 4 = 90 litros.',123,'Cálculo e resposta')+
+    question(2,'Quantos litros a escola economizou na quinta em relação à segunda?','120 − 60 = 60 litros.',123,'Cálculo e resposta')+
+    question(3,'Qual foi a redução percentual entre segunda e quinta?','60 ÷ 120 = 0,5. A redução foi de 50%.',123,'Cálculo e resposta');
+  const right=question(4,'Se o consumo de quinta aumentasse 20 litros, qual seria o novo valor?','60 + 20 = 80 litros.',123,'Cálculo e resposta')+
+    question(5,'Mantendo uma economia de 60 litros por dia, quanto seria poupado em 30 dias?','60 × 30 = 1.800 litros.',123,'Cálculo e resposta')+
+    question(6,'Que ação poderia explicar a queda de consumo? Justifique.','Uma hipótese possível é o conserto de um vazamento. Os dados sozinhos não comprovam a causa.',123,'Sua hipótese');
+  return dataTable()+'<div class="two-columns"><div class="column">'+left+'</div><div class="column">'+right+'</div></div>';
+}
+function clozeLayout(gapRenderer=gap) {
+  return '<div class="passage"><p>A energia do Sol aquece a água de mares, lagos e '+gapRenderer('rios',1,92)+'. Parte dessa água passa para o estado gasoso por meio da '+gapRenderer('evaporação',2,146)+'.</p>'+
+    '<p>O '+gapRenderer('vapor de água',3,155)+' presente no ar pode esfriar e formar pequenas gotas. Essa transformação recebe o nome de '+gapRenderer('condensação',4,160)+'.</p>'+
+    '<p>As gotas podem retornar à superfície na forma de '+gapRenderer('precipitação',5,155)+'. Parte da água infiltra no '+gapRenderer('solo',6,92)+' e parte escoa até os rios.</p></div>'+
+    '<p class="section-label">Agora, explique com suas palavras</p>'+
+    question(7,'Por que esse processo é chamado de ciclo?','Porque a água circula entre a superfície e a atmosfera, passando por transformações que se repetem.',150)+
+    '<p class="page-note">Releia o texto completo e veja se todas as frases fazem sentido.</p>';
+}
+function letterClozeLayout() {
+  return clozeLayout(letterGap);
+}
+function compactLayout() {
+  const sentences=[
+    ['A água passa para vapor por ','evaporação'],
+    ['O vapor forma gotas por ','condensação'],
+    ['A chuva é uma forma de ','precipitação'],
+    ['A água infiltra no ','solo'],
+    ['A água congelada está no estado ','sólido'],
+    ['A água que bebemos está no estado ','líquido'],
+    ['O vapor de água está no estado ','gasoso'],
+    ['Uma torneira pingando pode ter um ','vazamento']
+  ];
+  const exercises=[
+    ['Qual foi o consumo médio nos quatro dias?','360 ÷ 4 = 90 litros.'],
+    ['Quantos litros foram usados ao todo?','120 + 100 + 80 + 60 = 360 litros.'],
+    ['Qual a diferença entre segunda e quinta?','120 − 60 = 60 litros.'],
+    ['Qual foi a redução percentual entre segunda e quinta?','60 ÷ 120 × 100 = 50%.'],
+    ['Em qual dia houve o menor consumo?','Quinta-feira: 60 litros.'],
+    ['Quanto o consumo caiu de terça para quarta?','100 − 80 = 20 litros.'],
+    ['Se quinta aumentasse 20 litros, qual seria o consumo?','60 + 20 = 80 litros.'],
+    ['Qual a média de segunda e terça?','(120 + 100) ÷ 2 = 110 litros.'],
+    ['Uma economia de 60 L por dia poupa quanto em 7 dias?','60 × 7 = 420 litros.'],
+    ['E quanto seria poupado em 30 dias?','60 × 30 = 1.800 litros.'],
+    ['Qual seria o dobro do consumo de segunda?','120 × 2 = 240 litros.'],
+    ['Qual seria a metade do consumo de quinta?','60 ÷ 2 = 30 litros.']
+  ];
+  return '<p class="section-label">01–08 · Complete com uma letra em cada caixinha</p><div class="compact-cloze">'+
+    sentences.map((item,i)=>'<p class="q-title"><span class="q-number">'+number(i+1)+'</span><span>'+item[0]+letterGap(item[1],i+1)+'.</span></p>').join('')+'</div>'+
+    '<p class="section-label">09–20 · Calcule e registre nas caixas</p>'+dataTable()+'<div class="compact-answers">'+
+    exercises.map((item,i)=>question(i+9,item[0],item[1],63,'Resposta')).join('')+'</div>';
+}
+function readingLayout() {
+  return '<div class="text-activities"><div><p class="section-label">Texto para consulta</p><div class="reading-text"><p>Durante quatro dias, uma turma registrou o consumo de água da escola: 120, 100, 80 e 60 litros.</p><p>Na terça-feira, a equipe de manutenção consertou uma torneira que gotejava. A turma também passou a lembrar os colegas de fechar a torneira durante a escovação.</p><p>Os estudantes observaram a diminuição do consumo. Mas uma aluna perguntou: “Como saber quanto cada mudança contribuiu?”</p><aside>Relato fictício criado para comparar modelos de ficha. Os valores são exemplos, não medições reais.</aside></div></div>'+
+    '<div class="column">'+question(1,'Qual observação pode ser confirmada pelos dados?','O consumo caiu de 120 para 60 litros ao longo dos quatro dias.',104)+
+    question(2,'Copie uma informação do texto que possa ajudar a explicar essa mudança.','A equipe consertou uma torneira que gotejava; os alunos passaram a lembrar os colegas de fechar a torneira.',113)+
+    question(3,'O texto prova quanto cada ação economizou? Por quê?','Não. As duas mudanças ocorreram no mesmo período, e não há medições separadas de cada ação.',119)+'</div></div>'+
+    '<div class="bottom-question">'+question(4,'Proponha uma maneira de descobrir o efeito de uma das mudanças.','Medir o consumo em condições comparáveis, alterando uma ação por vez e repetindo a observação.',137)+'</div>';
+}
+function investigationLayout() {
+  return '<p class="helper">Pergunta de investigação: lembrar de fechar a torneira reduz o consumo de água?</p>'+
+    '<div class="matrix">'+question(1,'<strong>Hipótese</strong><br>O que você espera que aconteça?','Se as pessoas fecharem a torneira durante a escovação, o consumo nesse momento deve diminuir.',175)+
+    question(2,'<strong>Procedimento</strong><br>Como você vai verificar?','Comparar o volume utilizado em duas escovações de mesma duração: uma com a torneira aberta e outra com a torneira fechada enquanto se escova.',175)+
+    question(3,'<strong>Registro</strong><br>Que dados precisa anotar?','Volume de água utilizado em cada situação, duração da escovação e condições do teste.',175)+
+    question(4,'<strong>Conclusão</strong><br>O que os dados permitiriam afirmar?','Se o volume for menor com a torneira fechada, os resultados apoiam a hipótese. Registrar os valores e repetir o teste.',175)+'</div>'+
+    '<table class="data-table"><thead><tr><th>Situação</th><th>Volume medido</th><th>Observações</th></tr></thead><tbody><tr><td>Torneira aberta</td><td class="answer-cell" contenteditable="'+(!renderTeacher)+'">'+(renderTeacher?'Preencher após medir':'')+'</td><td></td></tr><tr><td>Torneira fechada ao escovar</td><td class="answer-cell" contenteditable="'+(!renderTeacher)+'">'+(renderTeacher?'Preencher após medir':'')+'</td><td></td></tr></tbody></table>'+
+    '<p class="page-note">Aqui, o professor indica o que deve ser observado; os resultados reais dependem do experimento.</p>';
+}
+function mixedLayout() {
+  return '<div class="mixed-top"><div><p class="section-label">01 · Complete o trecho</p><p class="mixed-text">Ao ser aquecida, a água pode passar para o estado gasoso por '+gap('evaporação',1,143)+'. Ao esfriar, o vapor pode formar gotas por '+gap('condensação',2,150)+'.</p></div><div><p class="section-label">02 · Responda</p>'+question(2,'O que retorna à superfície quando chove?','Água no estado líquido, na forma de gotas.',125)+'</div></div>'+
+    '<p class="section-label">03 · Preencha o esquema</p><div class="sequence">'+box('Água na superfície',75,'Início')+'<b>→</b>'+box('Vapor na atmosfera',75,'Transformação')+'<b>→</b>'+box('Gotas de água',75,'Retorno')+'</div>'+
+    '<div class="two-columns">'+question(4,'Escreva uma ação para economizar água e explique como ela ajuda.','Consertar vazamentos evita que água seja perdida continuamente.',160)+
+    question(5,'Desenhe uma etapa do ciclo da água e identifique o processo.','Desenho de evaporação, condensação ou precipitação, com uma legenda coerente.',160,'Desenho e legenda')+'</div>'+
+    '<div class="bottom-question"><p class="section-label">06 · Organize suas ideias</p><table class="data-table"><thead><tr><th>Uma transformação</th><th>Um exemplo do cotidiano</th></tr></thead><tbody><tr><td class="answer-cell" contenteditable="'+(!renderTeacher)+'">'+(renderTeacher?'Evaporação':'')+'</td><td class="answer-cell" contenteditable="'+(!renderTeacher)+'">'+(renderTeacher?'Roupa molhada secando':'')+'</td></tr></tbody></table></div>';
+}
+let renderTeacher=false;
+function sheet(model,teacher) {
+  renderTeacher=teacher;
+  return '<article class="sheet '+(teacher?'teacher':'student')+' paper-'+paperStyle+(model.pageClass?' '+model.pageClass:'')+'"><header class="sheet-header"><h3>'+model.title+'</h3></header><div class="sheet-content">'+model.render()+'</div><footer class="sheet-footer"><span>Modelo '+number(models.indexOf(model)+1)+' / '+model.name+'</span><span>Água e ambiente · 1</span></footer></article>';
+}
+function fitPages() {
+  document.querySelectorAll('.page-view').forEach(view=>{
+    const available=view.clientWidth-parseFloat(getComputedStyle(view).paddingLeft)-parseFloat(getComputedStyle(view).paddingRight);
+    const scale=Math.min(1,available/794);
+    const wrap=view.querySelector('.page-wrap');
+    wrap.style.width=794*scale+'px'; wrap.style.height=1123*scale+'px';
+    view.querySelector('.sheet').style.transform='scale('+scale+')';
+  });
+}
+function render() {
+  const model=models.find(m=>m.id===selected);
+  document.getElementById('model-title').textContent=number(models.indexOf(model)+1)+' / '+model.name;
+  document.getElementById('model-description').textContent=model.description;
+  document.querySelectorAll('[data-model]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.model===selected)));
+  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
+  stage.classList.toggle('compare',mode==='compare');
+  const versions=mode==='compare'?[false,true]:[mode==='teacher'];
+  stage.innerHTML=versions.map(teacher=>'<div class="page-view"><div class="version-label"><span>'+(teacher?'Professor / gabarito':'Aluno / campos em branco')+'</span><span>1 página</span></div><div class="page-wrap">'+sheet(model,teacher)+'</div></div>').join('');
+  requestAnimationFrame(fitPages);
+}
+document.getElementById('models').innerHTML=models.map((m,i)=>'<button class="model" data-model="'+m.id+'" aria-pressed="'+(m.id===selected)+'"><svg class="thumb" viewBox="0 0 60 82" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="3" y="2" width="54" height="78" fill="#fff"/><path d="M10 12h30m-30 6h40"/>'+thumbnails[i]+'</svg><span><strong>'+number(i+1)+' · '+m.name+'</strong><small>'+m.short+'</small></span></button>').join('');
+document.querySelectorAll('[data-model]').forEach(b=>b.addEventListener('click',()=>{selected=b.dataset.model;render();}));
+document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.mode;render();}));
+document.getElementById('paper-style').addEventListener('change',e=>{paperStyle=e.target.value;render();});
+stage.addEventListener('input',event=>{
+  const input=event.target;
+  if (!input.matches('.letter-cell') || input.readOnly || event.isComposing) return;
+  input.value=Array.from(input.value.normalize('NFC').toLocaleUpperCase('pt-BR').replace(/[^\p{L}]/gu,''))[0] || '';
+  if (!input.value) return;
+  const cells=[...input.closest('.letter-gap').querySelectorAll('.letter-cell')];
+  const next=cells[cells.indexOf(input)+1];
+  if (next) { next.focus(); next.select(); }
+});
+stage.addEventListener('keydown',event=>{
+  const input=event.target;
+  if (!input.matches('.letter-cell') || input.readOnly) return;
+  const offset=event.key==='ArrowRight'?1:event.key==='ArrowLeft'||(event.key==='Backspace'&&!input.value)?-1:0;
+  if (!offset) return;
+  const cells=[...input.closest('.letter-gap').querySelectorAll('.letter-cell')];
+  const next=cells[cells.indexOf(input)+offset];
+  if (next) { event.preventDefault(); next.focus(); next.select(); }
+});
+document.getElementById('print').addEventListener('click',()=>window.print());
+new ResizeObserver(fitPages).observe(stage);
+render();
+</script>
+</body>
+</html>

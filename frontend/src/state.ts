@@ -176,6 +176,43 @@ function limitarIndiceInsercao(indice: number, tipo: string): number {
   return Math.max(minimo, Math.min(maximo, indice));
 }
 
+/** Etiqueta curta e estável para um objeto recém-inserido. */
+function etiquetaAutomatica(tipo: string): string | null {
+  const prefixo = tipo === TIPO_BLOCO.FIGURA ? 'fig'
+    : tipo === TIPO_BLOCO.EQUACAO ? 'eq'
+      : tipo === TIPO_BLOCO.TABELA ? 'tab' : null;
+  if (!prefixo) return null;
+  const usadas = new Set(doc.blocks.map((bloco) => String(bloco.dados.etiqueta ?? '').trim()));
+  let numero = 1;
+  while (usadas.has(`${prefixo}-${numero}`)) numero++;
+  return `${prefixo}-${numero}`;
+}
+
+/** Mantém as chamadas cruzadas no texto ligadas quando uma etiqueta é renomeada. */
+function renomearCitacoes(etiquetaAntiga: string, etiquetaNova: string): Map<BlocoEstado, Set<string>> {
+  const alteracoes = new Map<BlocoEstado, Set<string>>();
+  if (!etiquetaAntiga || etiquetaAntiga === etiquetaNova) return alteracoes;
+  const comando = /\\(eqref|ref)\{([^{}]*)\}/gu;
+  const trocar = (valor: unknown, bloco: BlocoEstado, campoRaiz: string): unknown => {
+    if (typeof valor === 'string') return valor.replace(comando, (chamada, tipo: string, etiqueta: string) => {
+      if (etiqueta !== etiquetaAntiga) return chamada;
+      const campos = alteracoes.get(bloco) || new Set<string>();
+      campos.add(campoRaiz);
+      alteracoes.set(bloco, campos);
+      return etiquetaNova ? `\\${tipo}{${etiquetaNova}}` : '';
+    });
+    if (Array.isArray(valor)) return valor.map((item) => trocar(item, bloco, campoRaiz));
+    if (valor && typeof valor === 'object') {
+      for (const chave of Object.keys(valor)) (valor as Record<string, unknown>)[chave] = trocar((valor as Record<string, unknown>)[chave], bloco, campoRaiz);
+    }
+    return valor;
+  };
+  for (const bloco of doc.blocks) {
+    for (const [campo, valor] of Object.entries(bloco.dados)) trocar(valor, bloco, campo);
+  }
+  return alteracoes;
+}
+
 /** Insere no fluxo na posição indicada, com o mesmo histórico de addBlock. */
 export function insertBlockAt(
   indiceOuParams: number | OpcoesInsercao,
@@ -193,6 +230,11 @@ export function insertBlockAt(
   if (tipo === TIPO_BLOCO.REFERENCIA && !bloco.dados.bibtex && !bloco.dados.titulo) {
     bloco.dados.chave ||= id;
     bloco.dados.modoReferencia ||= 'livro';
+  }
+  if ((tipo === TIPO_BLOCO.FIGURA || tipo === TIPO_BLOCO.EQUACAO || tipo === TIPO_BLOCO.TABELA)
+      && !String(bloco.dados.etiqueta ?? '').trim()) {
+    bloco.dados.etiqueta = etiquetaAutomatica(tipo);
+    if (tipo === TIPO_BLOCO.EQUACAO) bloco.dados.numerada = 'sim';
   }
   if (coluna) bloco.coluna = coluna;
   const solicitada = Math.max(0, Math.min(doc.blocks.length, Math.trunc(indice) || 0));
@@ -264,7 +306,17 @@ function linhasDe(b: BlocoEstado): LinhaPranchaEstado[] {
 }
 
 export function updateDados(id: string | null | undefined, campo: string, valor: unknown, { remoto = false }: { remoto?: boolean } = {}) {
+  const blocoAntes = blocoPorId(id);
+  const etiquetaAntiga = campo === 'etiqueta' ? String(blocoAntes?.dados.etiqueta ?? '').trim() : '';
   const atualizado = aplicarDados(id, campo, valor);
+  if (atualizado && !remoto && campo === 'etiqueta') {
+    const alteracoes = renomearCitacoes(etiquetaAntiga, String(valor ?? '').trim());
+    for (const [bloco, campos] of alteracoes) {
+      for (const campoAlterado of campos) {
+        for (const callback of observadoresDados) callback({ bloco, campo: campoAlterado });
+      }
+    }
+  }
   if (atualizado && !remoto) {
     const bloco = blocoPorId(id);
     for (const callback of observadoresDados) callback({ bloco, campo });

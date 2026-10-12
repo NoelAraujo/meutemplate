@@ -18,6 +18,7 @@ import * as st from '../state.ts';
 import type { SelecaoLocal } from '../editar.ts';
 import type { DestinoPosTextual } from '../ui/inserter-inline.ts';
 import { TIPO_BLOCO } from '../constants.ts';
+import { paragrafoInicialDeAnalise } from '../referencias/paragrafo-analise.mts';
 import { esquemaPosTextual } from '../perfis/pos-textuais.mts';
 import { agendarAutoSalvar } from '../ui/persistencia.mts';
 import type { BlocoEstado } from '../state.ts';
@@ -242,13 +243,26 @@ function inserirBlocoNoPosTextual(tipo: string | undefined, indice: number, dest
       || tipo === TIPO_BLOCO.PRETEXTUAIS_UNIFESP) return false;
   const estrutura = st.blocoPorId(destino.id);
   if (!estrutura || estrutura.tipo !== TIPO_BLOCO.PRETEXTUAIS_UNIP) return false;
+  const posTextual = {
+    id: estrutura.id,
+    campo: destino.campo,
+    grupo: destino.grupo || (destino.campo === 'conteudoApendice' ? '__apendice-unip' : '__anexo-unip'),
+    letra: destino.letra || 'A',
+    tipoElemento: destino.tipoElemento || (destino.campo === 'conteudoApendice' ? 'apendice' : 'anexo'),
+  };
   let id;
   const inserir = () => {
     id = st.insertBlockAt({ indice, tipo, dados: structuredClone(defaults), semHistorico: true });
     const novo = st.blocoPorId(id);
-    if (novo) novo.dados._posTextual = { id: estrutura.id, campo: destino.campo,
-    grupo: destino.grupo || (destino.campo === 'conteudoApendice' ? '__apendice-unip' : '__anexo-unip'),
-    letra: destino.letra || 'A', tipoElemento: destino.tipoElemento || (destino.campo === 'conteudoApendice' ? 'apendice' : 'anexo') };
+    if (novo) novo.dados._posTextual = posTextual;
+    const textoInicial = novo ? paragrafoInicialDeAnalise(tipo, String(novo.dados.etiqueta || '')) : null;
+    if (textoInicial && id) {
+      const paragrafoId = st.insertBlockAt({ indice, tipo: TIPO_BLOCO.PARAGRAFO,
+        dados: { texto: textoInicial, _posTextual: posTextual }, semHistorico: true });
+      const paragrafo = st.blocoPorId(paragrafoId);
+      if (paragrafo) paragrafo.dados._posTextual = posTextual;
+      st.selecionar(id);
+    }
     if (noModoColaborativo()) publicarEstruturaColaborativa();
   };
   st.checkpoint();

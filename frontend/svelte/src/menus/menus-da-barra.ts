@@ -149,6 +149,19 @@ export const MENUS: MenuDaBarra[] = [
     ],
   },
   {
+    id: 'menu-revisao',
+    rotulo: 'Revisão',
+    itens: [
+      { id: 'revisar-citacoes', rotulo: 'Revisar citações de objetos', icone: 'icone-texto', titulo: 'Verifica se figuras, equações e tabelas foram citadas antes de aparecer' },
+      {
+        id: 'rascunho-analise-automatica', rotulo: 'Criar parágrafo de análise ao inserir', icone: 'icone-empilhar',
+        papel: 'menuitemcheckbox', marcado: true,
+        valor: { id: 'valor-rascunho-analise-automatica', texto: 'Ligado' },
+        titulo: 'Insere antes do objeto um parágrafo inicial com a referência para você completar',
+      },
+    ],
+  },
+  {
     id: 'menu-exibicao',
     rotulo: 'Exibição',
     itens: [
@@ -173,6 +186,16 @@ export const MENUS: MenuDaBarra[] = [
         id: 'empilhar-pretextuais', rotulo: 'Empilhar pré-textuais', icone: 'icone-empilhar', papel: 'menuitemcheckbox',
         valor: { id: 'valor-empilhar-pretextuais', texto: 'Desligado' },
         titulo: 'Mantém a capa e a abertura do primeiro capítulo em foco',
+      },
+      {
+        id: 'empilhar-pos-textuais', rotulo: 'Empilhar pós-textuais', icone: 'icone-empilhar', papel: 'menuitemcheckbox',
+        valor: { id: 'valor-empilhar-pos-textuais', texto: 'Desligado' },
+        titulo: 'Mantém a primeira folha de Referências como capa dos elementos pós-textuais',
+      },
+      {
+        id: 'blocos-sempre-abertos', rotulo: 'Manter blocos sempre abertos', icone: 'icone-empilhar',
+        papel: 'menuitemcheckbox', valor: { id: 'valor-blocos-sempre-abertos', texto: 'Desligado' },
+        titulo: 'Mantém capítulos, seções e páginas expandidos na lista de blocos',
       },
       'separador',
       { secao: 'Editar etiquetas LaTeX' },

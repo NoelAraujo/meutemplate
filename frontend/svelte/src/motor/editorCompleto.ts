@@ -78,6 +78,7 @@ export function iniciarEditorCompleto(): Promise<void> {
     await import('../../../src/ui/mobile-editor.mts');
     await import('../../../src/ui/editar-com-ia.mts');
     await import('../../../src/ui/menus-barra.mts');
+    await import('../../../src/ui/revisao-citacoes.mts');
     await import('../../../src/ui/navegador-paginas.mts');
     await import('../../../src/ui/figura-plot.mts');
     // As três abas são montadas pelo shell Svelte (incluindo Inspetor).

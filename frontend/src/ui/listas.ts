@@ -429,12 +429,17 @@ export function criarListasDeBlocos({
       const chave = chaveDe(li);
       const temFilhos = !!li.querySelector(':scope > .filhos > ol > *');
       const aberto = temFilhos && !!chave
-        && (fixados.has(chave) || hover.has(chave) || contexto.has(chave) || pousando.has(chave));
+        && (document.documentElement.hasAttribute('data-blocos-sempre-abertos')
+          || fixados.has(chave) || hover.has(chave) || contexto.has(chave) || pousando.has(chave));
       chev.setAttribute('aria-expanded', String(aberto));
       li.classList.toggle('aberto', aberto);
       if (chave) li.classList.toggle('fixado', fixados.has(chave));
     }
   }
+
+  new MutationObserver(() => sincronizar()).observe(document.documentElement, {
+    attributes: true, attributeFilter: ['data-blocos-sempre-abertos'],
+  });
 
   /** Põe `el` (se for um nível) e todos os `.nivel` ancestrais em `destino`. */
   function abrirCaminho(el: Element | null | undefined, destino: Set<string>): boolean {

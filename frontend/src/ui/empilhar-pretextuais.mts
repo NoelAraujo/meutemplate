@@ -5,6 +5,9 @@ const raiz = document.documentElement;
 const paginas = document.getElementById('paginas');
 const botao = document.getElementById('empilhar-pretextuais');
 const valor = document.getElementById('valor-empilhar-pretextuais');
+const botaoPos = document.getElementById('empilhar-pos-textuais');
+const valorPos = document.getElementById('valor-empilhar-pos-textuais');
+const CHAVE_POS = 'artbook-postextuais-empilhados-v1';
 
 /**
  * O padrão é EMPILHADO: o que se guarda é a EXCEÇÃO. Só um "nao" gravado
@@ -21,9 +24,11 @@ function lerPreferencia(): boolean {
 }
 
 let ativo = lerPreferencia();
+let ativoPos = (() => { try { return localStorage.getItem(CHAVE_POS) === 'sim'; } catch { return false; } })();
 
 function ajustarAltura(folhas: HTMLElement[]): void {
-  const visiveis = folhas.filter((folha) => !folha.classList.contains('pretextual-empilhada-oculta')).length;
+  const visiveis = folhas.filter((folha) => !folha.classList.contains('pretextual-empilhada-oculta')
+    && !folha.classList.contains('postextual-empilhada-oculta')).length;
   const estilo = getComputedStyle(raiz);
   const alturaFolha = parseFloat(estilo.getPropertyValue('--papel-h')) || 240;
   const vao = 8;
@@ -92,6 +97,39 @@ export function desenhoDaPilha(quantidade: number): { estilo: 'compacta' | 'lequ
   return { estilo: 'leque', folhas: angulos.map(angulo => ({ angulo, deslocamento: 0 })) };
 }
 
+function desenharPilha(folhas: HTMLElement[], ancora: number, ocultas: HTMLElement[], prefixo: 'pretextuais' | 'postextuais'): void {
+  if (!ocultas.length) return;
+  const nomeOculto = prefixo === 'pretextuais' ? 'pretextual' : 'postextual';
+  for (const folha of ocultas) {
+    folha.classList.add(`${nomeOculto}-empilhada-oculta`);
+    folha.setAttribute('aria-hidden', 'true');
+    folha.inert = true;
+  }
+  const capa = folhas[ancora];
+  capa.dataset.pilhaQuantidade = String(ocultas.length);
+  capa.dataset.pilhaRotulo = `${ocultas.length} ${ocultas.length === 1 ? 'página empilhada' : 'páginas empilhadas'}`;
+  const leque = document.createElement('div');
+  leque.className = `${prefixo}-leque`;
+  leque.setAttribute('aria-hidden', 'true');
+  const desenho = desenhoDaPilha(ocultas.length);
+  capa.dataset.pilhaEstilo = desenho.estilo;
+  desenho.folhas.forEach(({ angulo, deslocamento }, indice) => {
+    const folha = document.createElement('span');
+    folha.style.setProperty('--leque-angulo', `${angulo}deg`);
+    folha.style.setProperty('--pilha-deslocamento', `${deslocamento}px`);
+    folha.style.setProperty('--leque-indice', String(indice));
+    leque.appendChild(folha);
+  });
+  capa.prepend(leque);
+}
+
+function ancoraPosTextual(folhas: HTMLElement[]): number {
+  // A primeira página de Referências funciona como capa. Em documentos sem
+  // bibliografia, o primeiro apêndice/anexo disponível assume esse papel.
+  const referencia = folhas.findIndex((folha) => folha.querySelector('.capitulo-referencias'));
+  return referencia >= 0 ? referencia : folhas.findIndex((folha) => folha.querySelector('.capitulo-pos-textual'));
+}
+
 export function atualizarEmpilhamentoPretextuais(): void {
   if (!paginas || !botao) return;
   const folhas = [...paginas.querySelectorAll<HTMLElement>(':scope > .papel')];
@@ -105,47 +143,51 @@ export function atualizarEmpilhamentoPretextuais(): void {
   botao.hidden = !disponivel;
   const recolher = ativo && disponivel;
   raiz.toggleAttribute('data-pretextuais-empilhados', recolher);
+  const ancoraPos = ancoraPosTextual(folhas);
+  const disponivelPos = ancoraPos >= 0 && ancoraPos < folhas.length - 1;
+  const recolherPos = ativoPos && disponivelPos;
+  if (botaoPos) botaoPos.hidden = !disponivelPos;
+  raiz.toggleAttribute('data-postextuais-empilhados', recolherPos);
   for (const folha of folhas) {
     folha.classList.remove('pretextual-empilhada-oculta');
+    folha.classList.remove('postextual-empilhada-oculta');
     folha.removeAttribute('data-pilha-quantidade');
     folha.removeAttribute('data-pilha-rotulo');
     folha.removeAttribute('data-pilha-estilo');
     folha.removeAttribute('aria-hidden');
     folha.inert = false;
-    folha.querySelector('.pretextuais-leque')?.remove();
+    for (const antigo of folha.querySelectorAll('.pretextuais-leque, .postextuais-leque')) {
+      const expandindo = antigo.classList.contains('pretextuais-leque') ? !recolher : !recolherPos;
+      if (expandindo) {
+        antigo.classList.add('pilha-desempilhando');
+        window.setTimeout(() => antigo.remove(), 460);
+      } else antigo.remove();
+    }
   }
 
   if (recolher) {
     // A mesma regra para todos os perfis (ver `fimDaPilha`): some tudo o que é
     // pré-textual, e a próxima folha visível é a primeira escrita.
     const ocultas = folhas.slice(capa + 1, fimDaPilha(classesPorFolha));
-    for (const folha of ocultas) {
-      folha.classList.add('pretextual-empilhada-oculta');
-      folha.setAttribute('aria-hidden', 'true');
-      folha.inert = true;
-    }
     const quantidade = ocultas.length;
     if (quantidade) {
-      folhas[capa].dataset.pilhaQuantidade = String(quantidade);
-      folhas[capa].dataset.pilhaRotulo = `${quantidade} ${quantidade === 1 ? 'página empilhada' : 'páginas empilhadas'}`;
-      const leque = document.createElement('div');
-      leque.className = 'pretextuais-leque';
-      leque.setAttribute('aria-hidden', 'true');
-      const desenho = desenhoDaPilha(quantidade);
-      folhas[capa].dataset.pilhaEstilo = desenho.estilo;
-      for (const { angulo, deslocamento } of desenho.folhas) {
-        const folha = document.createElement('span');
-        folha.style.setProperty('--leque-angulo', `${angulo}deg`);
-        folha.style.setProperty('--pilha-deslocamento', `${deslocamento}px`);
-        leque.appendChild(folha);
-      }
-      folhas[capa].prepend(leque);
+      desenharPilha(folhas, capa, ocultas, 'pretextuais');
     }
   }
+
+  if (recolherPos) desenharPilha(folhas, ancoraPos, folhas.slice(ancoraPos + 1), 'postextuais');
 
   botao.setAttribute('aria-pressed', String(recolher));
   botao.setAttribute('aria-checked', String(recolher));
   if (valor) valor.textContent = recolher ? 'Ligado' : 'Desligado';
+  if (botaoPos) {
+    botaoPos.setAttribute('aria-pressed', String(recolherPos));
+    botaoPos.setAttribute('aria-checked', String(recolherPos));
+    botaoPos.title = recolherPos
+      ? 'Mostrar novamente todas as páginas pós-textuais'
+      : 'Recolhe os elementos pós-textuais a partir da primeira folha de Referências';
+  }
+  if (valorPos) valorPos.textContent = recolherPos ? 'Ligado' : 'Desligado';
   botao.title = recolher
     ? 'Mostrar novamente todas as páginas pré-textuais'
     : 'Recolhe as páginas pré-textuais e deixa a abertura do primeiro capítulo em foco';
@@ -155,6 +197,12 @@ export function atualizarEmpilhamentoPretextuais(): void {
 botao?.addEventListener('click', () => {
   ativo = !ativo;
   try { localStorage.setItem(CHAVE, ativo ? 'sim' : 'nao'); } catch { /* a opção segue ativa nesta sessão */ }
+  atualizarEmpilhamentoPretextuais();
+});
+
+botaoPos?.addEventListener('click', () => {
+  ativoPos = !ativoPos;
+  try { localStorage.setItem(CHAVE_POS, ativoPos ? 'sim' : 'nao'); } catch { /* a opção segue ativa nesta sessão */ }
   atualizarEmpilhamentoPretextuais();
 });
 

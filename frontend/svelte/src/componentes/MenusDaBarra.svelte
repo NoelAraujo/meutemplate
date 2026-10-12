@@ -1,5 +1,5 @@
 <script>
-  // Desenha os cinco menus da barra a partir da lista em `menus/menus-da-barra.ts`.
+  // Desenha os menus da barra a partir da lista em `menus/menus-da-barra.ts`.
   // O COMPORTAMENTO não mora aqui: os módulos de sempre continuam escutando os
   // mesmos `id`s (ver o cabeçalho daquele arquivo).
   import { MENUS, ICONES, ehSecao, ehNota } from '../menus/menus-da-barra.ts';

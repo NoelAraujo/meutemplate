@@ -1053,24 +1053,25 @@ li.nivel.fixado > .chev { color: var(--ui-acento); }
 .paginas .papel { box-shadow: var(--ui-sombra-papel); }
 
 /* Folhas decorativas do leque ficam fora do fluxo e da impressão. */
-.pretextuais-leque { display: none; }
+.pretextuais-leque, .postextuais-leque { display: none; }
 @media screen {
-  :root[data-pretextuais-empilhados] .paginas > .papel.pretextual-empilhada-oculta {
+  :root:is([data-pretextuais-empilhados], [data-postextuais-empilhados]) .paginas > .papel:is(.pretextual-empilhada-oculta, .postextual-empilhada-oculta) {
     display: none !important;
   }
-  :root[data-pretextuais-empilhados] .papel[data-pilha-quantidade] {
+  :root:is([data-pretextuais-empilhados], [data-postextuais-empilhados]) .papel[data-pilha-quantidade] {
     overflow: visible;
     isolation: isolate;
     box-shadow: none;
   }
-  :root[data-pretextuais-empilhados] .pretextuais-leque {
+  :root:is([data-pretextuais-empilhados], [data-postextuais-empilhados]) :is(.pretextuais-leque, .postextuais-leque),
+  .pilha-desempilhando {
     display: block;
     position: absolute;
     inset: 0;
     z-index: 0;
     pointer-events: none;
   }
-  .pretextuais-leque > span {
+  :is(.pretextuais-leque, .postextuais-leque) > span {
     position: absolute;
     inset: 0;
     background: #fff;
@@ -1079,21 +1080,31 @@ li.nivel.fixado > .chev { color: var(--ui-acento); }
     transform-origin: 50% 100%;
     transform: rotate(var(--leque-angulo));
     box-shadow: 0 2px 5px #00000018, 0 6px 14px #00000012;
+    animation: empilhar-folha 460ms cubic-bezier(.2,.8,.25,1) both;
+    animation-delay: calc(var(--leque-indice) * 24ms);
   }
-  :root[data-pretextuais-empilhados] .papel[data-pilha-estilo="compacta"] .pretextuais-leque > span {
+  .pilha-desempilhando > span { animation: desempilhar-folha 420ms cubic-bezier(.2,.8,.25,1) both; }
+  @keyframes empilhar-folha {
+    from { opacity: .72; transform: translateY(-16px) scale(.97) rotate(calc(var(--leque-angulo) * 2)); }
+    to { opacity: 1; transform: translate(var(--pilha-deslocamento), var(--pilha-deslocamento)) rotate(var(--leque-angulo)); }
+  }
+  @keyframes desempilhar-folha {
+    to { opacity: .2; transform: translateY(-20px) scale(.97) rotate(calc(var(--leque-angulo) * 2)); }
+  }
+  :root:is([data-pretextuais-empilhados], [data-postextuais-empilhados]) .papel[data-pilha-estilo="compacta"] :is(.pretextuais-leque, .postextuais-leque) > span {
     transform: translate(var(--pilha-deslocamento), var(--pilha-deslocamento));
     box-shadow: 0 1px 3px #00000016;
   }
-  :root[data-pretextuais-empilhados] .papel[data-pilha-quantidade] > .pagina-pretextual {
+  :root:is([data-pretextuais-empilhados], [data-postextuais-empilhados]) .papel[data-pilha-quantidade] > :is(.pagina-pretextual, .mancha) {
     z-index: 1;
     background: #fff;
     overflow: hidden;
     box-shadow: var(--ui-sombra-papel);
   }
-  :root[data-pretextuais-empilhados] .papel[data-pilha-quantidade] > .folio {
+  :root:is([data-pretextuais-empilhados], [data-postextuais-empilhados]) .papel[data-pilha-quantidade] > .folio {
     z-index: 2;
   }
-  :root[data-pretextuais-empilhados] .papel[data-pilha-quantidade]::after {
+  :root:is([data-pretextuais-empilhados], [data-postextuais-empilhados]) .papel[data-pilha-quantidade]::after {
     content: attr(data-pilha-rotulo);
     position: absolute;
     right: 6mm;
@@ -1107,6 +1118,10 @@ li.nivel.fixado > .chev { color: var(--ui-acento); }
     font: 10px/1.3 'TeX Gyre Heros', Helvetica, Arial, sans-serif;
     text-align: center;
     box-shadow: 0 2px 6px #00000018;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :is(.pretextuais-leque, .postextuais-leque) > span,
+    .pilha-desempilhando > span { animation-duration: 1ms; animation-delay: 0ms; }
   }
 }
 

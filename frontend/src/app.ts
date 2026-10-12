@@ -55,6 +55,7 @@ import { criarImagens } from './app/imagens.ts';
 import { criarTikzAutomatico } from './tikz/automatico.ts';
 import { criarLista } from './app/lista.ts';
 import { criarEditorEtiquetas } from './ui/editor-etiquetas.ts';
+import { paragrafoInicialDeAnalise } from './referencias/paragrafo-analise.mts';
 import { criarBarra } from './app/barra.ts';
 import { alvosDoBloco, definirCelulaPrancha, marcarCelulasPrancha, pintarArrastoNaFolha, rolarAteBloco, revelarBloco, garantirNaVista } from './app/selecao.ts';
 import { $, elArea, elBanner, elContagem, elEstilo, elInspetor, elLista, elListaPretextuais, elLiteral, elPaginas, elPaleta, elVazio } from './app/dom.ts';
@@ -470,7 +471,7 @@ const paleta = criarPaleta({
       const corte = dividirParagrafoNaBorda({ paginas: elPaginas, blocos: st.doc.blocks,
         divisao: tipo === TIPO_BLOCO.NOTA_LATERAL ? null : destino.divisao, notas: estado.tela.notas, literal: st.doc.literal });
       st.checkpoint();
-      let id;
+      let id: string | null = null;
       const inserir = () => {
         if (corte) {
           st.updateDados(corte.bloco.id, 'texto', corte.antes);
@@ -479,6 +480,17 @@ const paleta = criarPaleta({
             coluna: corte.bloco.coluna, semHistorico: true });
         }
         id = st.insertBlockAt({ indice: destino.indice, tipo, dados: defaults, semHistorico: true });
+        const objetoInserido = st.doc.blocks.find((bloco) => bloco.id === id);
+        const textoInicial = objetoInserido
+          ? paragrafoInicialDeAnalise(tipo, String(objetoInserido.dados.etiqueta || ''))
+          : null;
+        if (textoInicial && id) {
+          // O parágrafo vem imediatamente antes do objeto; a referência usa a
+          // etiqueta do documento para continuar válida se o autor a renomear.
+          st.insertBlockAt({ indice: destino.indice, tipo: TIPO_BLOCO.PARAGRAFO,
+            dados: { texto: textoInicial }, semHistorico: true });
+          st.selecionar(id);
+        }
         if (noModoColaborativo()) colaboracao.publicarEstruturaColaborativa();
       };
       if (noModoColaborativo()) estado.salaColaborativa!.sessao!.doc.transact(inserir, ORIGEM_LOCAL);
@@ -807,6 +819,15 @@ estado.inserterInline = criarInserterInline({
       }
       const dados = dadosDaNotaLateral(tipo, structuredClone((blocks as Record<string, { defaults: Record<string, any> }>)[tipo!].defaults), ancora, st.doc.blocks);
       id = st.insertBlockAt({ indice, tipo, dados, semHistorico: true });
+      const objetoInserido = st.doc.blocks.find((bloco) => bloco.id === id);
+      const textoInicial = objetoInserido
+        ? paragrafoInicialDeAnalise(tipo, String(objetoInserido.dados.etiqueta || ''))
+        : null;
+      if (textoInicial && id) {
+        st.insertBlockAt({ indice, tipo: TIPO_BLOCO.PARAGRAFO,
+          dados: { texto: textoInicial }, semHistorico: true });
+        st.selecionar(id);
+      }
       if (noModoColaborativo()) colaboracao.publicarEstruturaColaborativa();
     };
     if (noModoColaborativo()) estado.salaColaborativa!.sessao!.doc.transact(inserir, ORIGEM_LOCAL);
