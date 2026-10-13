@@ -1,5 +1,5 @@
 import { fatiaDeLinhas, medir } from '../../paginar.ts';
-import { linhasComFigura } from '../prancha.mts';
+import { gradeDoModelo, linhasComFigura, modeloPorId } from '../prancha.mts';
 import type { CelulaFigura, LinhaPrancha } from '../prancha.mts';
 import { letraDaSubfigura } from '../figura-composta.mts';
 import { textoSimples } from '../../inline.ts';
@@ -25,6 +25,19 @@ interface FatiaPranchaComposta {
 export function fatiasDaPranchaComposta(bloco: BlocoComum, ctx: ContextoBloco): FatiaPranchaComposta[] {
   const figuras = linhasComFigura(bloco.dados);
   const composto = figuras.length > 1;
+  const modelo = modeloPorId(bloco.dados?.modelo);
+  const grade = gradeDoModelo(modelo, figuras.length);
+  const colunas = composto ? Math.max(2, ...grade.map((linha) => linha.length)) : 1;
+  const colunasEfetivas = grade.length ? Math.max(...grade.map((linha) => linha.length)) : colunas;
+  const spans: number[] = [];
+  const limites: number[] = [];
+  // Repetir a última fileira conserva partes de documentos antigos que
+  // excedam a capacidade do modelo, sem quebrar uma fileira entre páginas.
+  for (let fila = 0; spans.length < figuras.length; fila += 1) {
+    const linha = grade.length ? grade[Math.min(fila, grade.length - 1)] : Array(colunas).fill(12 / colunas);
+    spans.push(...linha.slice(0, figuras.length - spans.length));
+    limites.push(spans.length);
+  }
   const numero = esc(ctx.numeros?.get(bloco.id) || 'Figura');
   const marca = (texto: unknown, campo: string): string => comMarcas({ texto: texto || '', ctx, bloco, campo });
   const partes = figuras.map((linha, indice) => {
@@ -54,7 +67,7 @@ export function fatiasDaPranchaComposta(bloco: BlocoComum, ctx: ContextoBloco): 
         ? `<div class="sem-imagem">${esc(textoSemImagemTikz(String(bloco.id), String(linha.id), String(dados.tikz || '')))}</div>`
         : '<div class="sem-imagem">(figura)</div>';
     return {
-      imagem: `<div class="subfigura subfigura-${esc(tipo)}"${atributos}>${desenho}<span class="subfigura-letra">${letra}</span></div>`,
+      imagem: `<div class="subfigura subfigura-${esc(tipo)}" style="grid-column:span ${spans[indice] * colunasEfetivas / 12}"${atributos}>${desenho}<span class="subfigura-letra">${letra}</span></div>`,
       legenda: `<span class="subfigura-descricao"${atributos}>${letra ? `<span>${letra} </span>` : ''}<span${editavel(bloco, campo)} data-placeholder="Descrição da parte">${marca(dados.legendaFigura, campo)}</span><span class="credito"${editavel(bloco, creditoCampo)}>${fonte}</span></span>`,
     };
   });
@@ -64,14 +77,14 @@ export function fatiasDaPranchaComposta(bloco: BlocoComum, ctx: ContextoBloco): 
     tipo: 'figura', id: bloco.id, nome: 'Figura composta', notas: [],
     html: `<div class="prancha-editor figura-composta-editor" data-id="${esc(bloco.id)}">`
       + `<figure class="figura figura-composta" data-id="${esc(bloco.id)}" data-nome="Figura composta">`
-      + `<div class="subfiguras${composto ? '' : ' subfiguras-unica'}">${partes.slice(de, ate).map((p) => p.imagem).join('')}</div>`
+      + `<div class="subfiguras${composto ? '' : ' subfiguras-unica'}" style="grid-template-columns:repeat(${colunasEfetivas},minmax(0,1fr))">${partes.slice(de, ate).map((p) => p.imagem).join('')}</div>`
       + `<figcaption class="legenda legenda-composta"><span class="rotulo">${numero}${de ? ' (continuação)' : ''}</span><span class="travessao"> - </span>`
       + `<span class="texto"${de === 0 ? editavel(bloco, 'titulo') : ''} data-placeholder="Título da figura composta">${marca(bloco.dados?.titulo, 'titulo')}</span>`
       + `<div class="subfiguras-legenda">${partes.slice(de, ate).map((p) => p.legenda).join('; ')}</div></figcaption></figure>`
       + (de === 0 ? '<div class="prancha-adicionar"><button type="button" data-prancha-act="adicionar-figura">+ subfigura</button><button type="button" data-prancha-act="adicionar-codigo">+ código</button></div>' : '')
       + '</div>',
     fatiar(espaco: number) {
-      for (let fim = de + Math.floor((ate - de - 1) / 2) * 2; fim > de; fim -= 2) {
+      for (const fim of limites.filter((limite) => limite > de && limite < ate).reverse()) {
         const parte = criarFigura(de, fim);
         if (medir(parte.html, this.largura || 0).altura <= espaco) {
           return { parte, resto: criarFigura(fim, ate) };

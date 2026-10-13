@@ -549,3 +549,20 @@ test('recorte com titulo: o titulo e medido e descontado da altura da grade', ()
   assert.ok(tex.includes('-\\ht\\pranchagradetitulo-\\dp\\pranchagradetitulo-10pt'));
   assert.ok(tex.includes('\\usebox{\\pranchagradetitulo}'), 'o titulo ja medido vai para a folha');
 });
+
+
+test('grade 3×1 exporta três subfiguras numa linha sem reservar uma segunda linha', () => {
+  const tex = gerarTeX(doc([pranchaMockup('grade-3x1', 3)]), new Map());
+  assert.equal((tex.match(/\\begin\{pranchalinha\}/g) || []).length, 1);
+  assert.equal((tex.match(/\\begin\{pranchacelula\}\{4\}/g) || []).length, 3);
+  assert.equal((tex.match(/\\includegraphics/g) || []).length, 3);
+  for (const imagem of ['f1.png', 'f2.png', 'f3.png']) assert.ok(tex.includes(imagem));
+});
+
+
+test('figura composta acadêmica respeita as três colunas sem quebrar na segunda linha', () => {
+  const tex = gerarTeX(doc([pranchaMockup('grade-3x1', 3)]), new Map(), pacoteDoPerfil('fapesp-regular'));
+  assert.equal((tex.match(/\\begin\{minipage\}\[c\]\{0\.32\\linewidth\}/g) || []).length, 3);
+  assert.equal((tex.match(/\\noindent /g) || []).length, 1);
+  assert.equal((tex.match(/\\includegraphics/g) || []).length, 3);
+});

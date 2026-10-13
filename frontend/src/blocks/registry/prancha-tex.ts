@@ -16,6 +16,11 @@ export function toTeXDaFiguraComposta(b: BlocoComum): string {
   const d: DadosPrancha = b.dados ?? {};
   const figuras = linhasComFigura(d);
   const composta = figuras.length > 1;
+  const grade = gradeDoModelo(modeloPorId(d.modelo), figuras.length);
+  const linhas = grade.length ? grade : Array.from({ length: Math.ceil(figuras.length / 2) }, (_, i) =>
+    figuras.slice(i * 2, i * 2 + 2).map(() => composta ? 6 : 12));
+  const larguras = linhas.flatMap((spans) => spans.map((span) =>
+    String(Number(((span / 12) * (spans.length > 1 ? 0.96 : 1)).toFixed(4)))));
   const titulo = paraLaTeX(tituloDaFiguraComposta(d));
   const partes = ['\\begin{sidefigure}'];
   partes.push('  \\refstepcounter{figure}');
@@ -26,14 +31,14 @@ export function toTeXDaFiguraComposta(b: BlocoComum): string {
     const img = String(f.imagem || '').trim();
     const pngGrafico = String(f.graficoPng?.caminho || '').trim();
     const w = larguraDaFigura(f);
-    // A minipage já ocupa metade da composição; w é relativo a essa célula,
+    // A minipage segue a grade escolhida; w é relativo a essa célula,
     // assim como o quadro e as imagens na folha.
     const largura = w;
     const texto = paraLaTeX(f.legendaFigura || '');
     const credito = creditoLinha(f).trim();
     const tipo = String(f.tipo || 'imagem');
     const equacao = String(f.equacaoLatex || '').trim();
-    return '\\begin{minipage}[c]{' + (composta ? '0.48' : '1') + '\\linewidth}\n\\centering\n'
+    return '\\begin{minipage}[c]{' + (larguras[i] || (composta ? '0.48' : '1')) + '\\linewidth}\n\\centering\n'
       + (composta ? `\\refstepcounter{mtoSubfigura}\\label{${etiqueta || `fig:${b.id}-${letra.replace(/[()]/g, '')}`}}\\textbf{${letra}}\\par\n` : (etiqueta ? `\\label{${etiqueta}}\n` : ''))
       + (tipo === 'grafico' && pngGrafico
         ? `\\includegraphics[width=${largura}\\linewidth]{${pngGrafico}}\\par\n`
@@ -46,8 +51,11 @@ export function toTeXDaFiguraComposta(b: BlocoComum): string {
       + (credito && credito.toLocaleLowerCase('pt-BR') !== 'autoria própria' ? `\\par\\scriptsize ${paraLaTeX(credito)}` : '')
       + '\n\\end{minipage}';
   });
-  for (let i = 0; i < subfiguras.length; i += composta ? 2 : 1) {
-    partes.push('\\noindent ' + subfiguras.slice(i, i + (composta ? 2 : 1)).join('\\hfill\n') + '\\par\\medskip');
+  let inicio = 0;
+  for (const spans of linhas) {
+    const linha = subfiguras.slice(inicio, inicio + spans.length);
+    if (linha.length) partes.push('\\noindent ' + linha.join('\\hfill\n') + '\\par\\medskip');
+    inicio += spans.length;
   }
   partes.push(`\\sidecaption[Figura \\thefigure]{${titulo}}`, '\\end{sidefigure}');
   for (const linha of (d.linhas as LinhaPrancha[] | undefined) || []) {

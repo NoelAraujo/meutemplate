@@ -220,3 +220,12 @@ test('normaliza a configuração de gráfico da subfigura e corrige tipos descon
   assert.equal(b.dados.linhas[1].figura.grafico.tipo, 'contour_map');
   assert.equal(b.dados.linhas[1].figura.grafico.altura, 160);
 });
+
+
+test('três imagens lado a lado ficam numa única linha, preservando o modelo escolhido', () => {
+  const modelo = modeloPorId(MODELO.GRADE_3X1);
+  assert.equal(capacidadeDoModelo(modelo), 3);
+  assert.deepEqual(gradeDoModelo(modelo, 3), [[4, 4, 4]]);
+  assert.equal(modeloParaFiguras(3, MODELO.GRADE_3X1), MODELO.GRADE_3X1);
+  assert.equal(modeloParaFiguras(4, MODELO.GRADE_3X1), MODELO.GRADE_2X2);
+});

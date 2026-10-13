@@ -104,3 +104,26 @@ test('gráfico dinâmico é uma subfigura da prancha, com etiqueta e legenda pr�
   assert.match(html, /data-campo="linhas\.mapa\.figura\.credito"/u);
   assert.match(html, /subfigura-equacao/u, 'a fórmula estática continua suportada na mesma composição');
 });
+
+test('composição acadêmica mostra as colunas escolhidas no catálogo Inserir', () => {
+  const ctx = { numeros: new Map([['pr', 'Figura 1.1']]), contadorNotas: { prox: 0 } };
+  for (const [modelo, colunas] of [['grade-3x1', 3], ['faixas', 1], ['duas', 2], ['grade-2x2', 2], ['livre', 2]]) {
+    const f = fatiasDaPranchaComposta(bloco('pr', 'prancha', { modelo, linhas: linhas.slice(0, 3) }), ctx)[0];
+    assert.ok(f.html.includes(`grid-template-columns:repeat(${colunas},minmax(0,1fr))`), modelo);
+    assert.equal((f.html.match(/class="subfigura subfigura-imagem"/g) || []).length, 3);
+  }
+});
+
+test('três subfiguras lado a lado nunca são separadas na paginação', () => {
+  const ctx = { numeros: new Map([['pr', 'Figura 1.1']]), contadorNotas: { prox: 0 } };
+  const f = fatiasDaPranchaComposta(bloco('pr', 'prancha', { modelo: 'grade-3x1', linhas: linhas.slice(0, 3) }), ctx)[0];
+  assert.equal(f.fatiar(Infinity), null, 'a fileira única deve continuar inteira');
+  const seis = [...linhas, { ...linhas[0], id: 'l5' }];
+  const grande = fatiasDaPranchaComposta(bloco('pr', 'prancha', { modelo: 'grade-3x1', linhas: seis }), ctx)[0];
+  const corte = grande.fatiar(Infinity);
+  assert.ok(corte);
+  assert.equal((corte.parte.html.match(/class="subfigura subfigura-imagem"/g) || []).length, 3);
+  assert.equal((corte.resto.html.match(/class="subfigura subfigura-imagem"/g) || []).length, 3);
+  assert.ok(corte.resto.html.includes('Figura 1.1 (continuação)'));
+  assert.ok(corte.resto.html.includes('(d)'));
+});
