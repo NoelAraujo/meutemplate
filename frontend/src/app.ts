@@ -26,6 +26,8 @@ import { criarControleDeZoom } from './ui/zoom.ts';
 import * as st from './state.ts';
 import { definirAtualizadorDaInterface } from './ui/aplicar-resposta-ia.mts';
 import { criarEditor } from './editar.ts';
+import { criarServicoRevisoes } from './revisoes/servico.ts';
+import { criarModoSugerir } from './ui/modo-sugerir.ts';
 import { criarEditorMatematico, FONTES_MATEMATICAS } from './matematica.ts';
 import { criarBarraDeFormato } from './formatar.ts';
 import { criarPaleta } from './ui/palette.ts';
@@ -378,6 +380,8 @@ $('#abrir-templates').addEventListener('click', () => {
 
 // A colaboração em tempo real vive em `app/colaboracao.ts`; aqui só se ligam as
 // pontas que são do orquestrador (redesenho, seleção, formatação).
+/** Serviço do modo Sugerir; criado junto do editor, lido pelo `renderizar()`. */
+let revisoes: ReturnType<typeof criarServicoRevisoes> | null = null;
 const colaboracao = criarColaboracao({
   renderizar,
   revelarBloco,
@@ -537,8 +541,28 @@ function agendar() {
 
 const atualizarLimiteFapesp = criarIndicadorLimiteFapesp();
 
+// Composição IME no modo Sugerir: o texto em composição vive só no DOM até o
+// `compositionend`. Redesenhar a folha no meio dela (um update remoto, o
+// autossalvamento) apagaria o que o IME está montando. O desenho fica
+// pendente e sai uma vez quando a composição termina.
+let sugestaoCompondo = false;
+let renderPendenteDaComposicao: { inspetor: boolean } | null = null;
+document.addEventListener('artbook:sugestao-composicao', (evento) => {
+  sugestaoCompondo = !!(evento as CustomEvent<{ ativo?: boolean }>).detail?.ativo;
+  if (sugestaoCompondo || !renderPendenteDaComposicao) return;
+  const pendente = renderPendenteDaComposicao;
+  renderPendenteDaComposicao = null;
+  renderizar(pendente);
+});
+
 function renderizar({ inspetor = false, documentoTemporario = null, seguir = null }: { inspetor?: boolean; documentoTemporario?: BlocoEstado[] | null; seguir?: string | null } = {}) {
   const previa = documentoTemporario !== null;
+  if (sugestaoCompondo && !previa) {
+    // Adiado, não recusado: o documento está íntegro e o desenho sai no fim
+    // da composição. Devolver `false` faria quem chamou desfazer a mudança.
+    renderPendenteDaComposicao = { inspetor: inspetor || !!renderPendenteDaComposicao?.inspetor };
+    return true;
+  }
   // Um desenho explícito já resolve o que o editor tinha agendado.
   estado.editor?.cancelarPendente();
   // Nada de reconstruir o DOM com um arrasto em andamento: o Sortable perde o
@@ -637,6 +661,10 @@ function renderizar({ inspetor = false, documentoTemporario = null, seguir = nul
   imagens.observarImagens();
   pintarRealceIA();
   void tikzAutomatico.verificar();
+  // Revisões chegam por update remoto sem passar pelo observador local de
+  // dados: o render é o ponto em que a folha nova existe para receber marcas.
+  revisoes?.sincronizar();
+  document.dispatchEvent(new CustomEvent('artbook:documento-renderizado'));
   return true;
 }
 
@@ -781,6 +809,43 @@ estado.editor = criarEditor({
   aoFinalizarComposicao: colaboracao.finalizarComposicaoColaborativa,
   aoSelecao: colaboracao.publicarCursorColaborativo,
   podeEditar: () => !noModoColaborativo() || !!estado.salaColaborativa?.editavel,
+});
+
+// ---------------------------------------------------------------------------
+// Modo Sugerir: revisões que só alteram o texto quando aceitas
+// ---------------------------------------------------------------------------
+// O serviço guarda revisões, respostas e votos como metadados `_revisao*` do
+// bloco (sincronizados como qualquer dado); a UI desenha as marcas sobre a
+// folha já paginada e intercepta a digitação quando o modo Sugerir está ativo.
+function autorDaRevisao() {
+  const sessao = estado.salaColaborativa?.sessao;
+  const nome = sessao?.provider.awareness.getLocalState()?.usuario?.nome;
+  return { id: sessao ? String(sessao.doc.clientID) : 'local', nome: typeof nome === 'string' && nome ? nome : 'Você' };
+}
+const podeRevisar = () => !noModoColaborativo() || !!estado.salaColaborativa?.editavel;
+revisoes = criarServicoRevisoes({
+  renderizar: () => renderizar(),
+  agendar,
+  podeEditar: podeRevisar,
+  autor: autorDaRevisao,
+  docCompartilhado: colaboracao.docCompartilhado,
+  // Só quem criou a sala prepara o update de aceite das revisões vindas de
+  // pares sem doc compartilhado; assim dois pares não geram structs rivais.
+  podePrepararCompartilhadas: () => !!estado.salaColaborativa?.criar && !!estado.salaColaborativa?.editavel,
+});
+const editorAtual = estado.editor;
+estado.modoSugerir = criarModoSugerir({
+  paginas: elPaginas,
+  // À direita dos menus, como no Foco; sem a barra de menus, vai para a área.
+  ancoraBarra: document.getElementById('mobile-editor-menus'),
+  servico: revisoes,
+  renderizar: () => renderizar(),
+  podeEditar: podeRevisar,
+  mapeamento: {
+    contexto: (range) => editorAtual.obterContextoFonte(range),
+    ranges: (id, campo, inicio, fim) => editorAtual.rangesFonte(id, campo, inicio, fim),
+    caret: (id, campo, pos) => editorAtual.caretFonte(id, campo, pos),
+  },
 });
 
 // Barra de formato na seleção (negrito, itálico, sublinhado, riscado…).

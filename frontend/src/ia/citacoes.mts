@@ -1,3 +1,4 @@
+import { textosSemRevisoes } from '../revisoes/conteudo.mts';
 import { chavesCitadas } from '../bibliografia.ts';
 
 /** Parte do bloco que a checagem de referências precisa ler. */
@@ -59,9 +60,7 @@ export function citacoes(
   const chavesAvisadas = new Set<string>();
   for (const [indice, bloco] of blocos.entries()) {
     if (bloco.tipo === 'referencia') continue;
-    const valoresDeTexto = Object.values(bloco.dados ?? {}).filter(
-      (valor): valor is string => typeof valor === 'string',
-    );
+    const valoresDeTexto = textosSemRevisoes(bloco.dados);
     for (const chave of chavesCitadas(valoresDeTexto)) {
       if (chavesExistentes.has(chave) || referenciasDaResposta.has(chave) || chavesAvisadas.has(chave)) continue;
       chavesAvisadas.add(chave);

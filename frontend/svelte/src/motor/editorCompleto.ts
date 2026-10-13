@@ -7,6 +7,7 @@ import '../../../css/mobile-editor.css';
 import '../../../css/foco-ambiente.css';
 import '../../../css/foco-controles.css';
 import '../../../css/foco-inserir.css';
+import '../../../css/modo-sugerir.css';
 import academicoUrl from '../../../css/academico.css?url';
 import itaUrl from '../../../css/tg-ita.css?url';
 import fapespUrl from '../../../css/fapesp.css?url';

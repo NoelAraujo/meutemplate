@@ -221,7 +221,10 @@ function renomearCitacoes(etiquetaAntiga: string, etiquetaNova: string): Map<Blo
     return valor;
   };
   for (const bloco of doc.blocks) {
-    for (const [campo, valor] of Object.entries(bloco.dados)) trocar(valor, bloco, campo);
+    for (const [campo, valor] of Object.entries(bloco.dados)) {
+      if (campo.startsWith('_revisao_') || campo.startsWith('_revisaoResposta_')) continue;
+      trocar(valor, bloco, campo);
+    }
   }
   return alteracoes;
 }

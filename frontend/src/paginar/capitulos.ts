@@ -8,6 +8,7 @@
 // UNIP e as pós-textuais/folha de registro do TG ITA — cada perfil monta as suas.
 // ============================================================================
 
+import { ehMetadadoRevisao } from '../revisoes/conteudo.mts';
 import { COLUNA, TIPO_BLOCO } from '../constants.ts';
 import { analisar, palavras } from '../inline.ts';
 import { entradaABNT } from '../bibliografia.ts';
@@ -26,7 +27,7 @@ function blocoTemConteudo(b: any): boolean {
     || b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIFESP
     || b.tipo === TIPO_BLOCO.PRETEXTUAIS_USP_IFSC) return false;
   return Object.entries(b.dados).some(([k, v]) => {
-    if (k === '_posTextual') return false;
+    if (k === '_posTextual' || ehMetadadoRevisao(k)) return false;
     if (v == null || v === '' || (Array.isArray(v) && !v.length)) return false;
     if (typeof v === 'object') {
       if (v instanceof Date) return true;

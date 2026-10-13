@@ -937,6 +937,7 @@ function atualizarBotoesSala() {
 }
   return {
     atualizarStatusColaboracao,
+    docCompartilhado: () => estado.salaColaborativa?.sessao?.doc ?? null,
     publicarEstruturaColaborativa,
     inserirBlocoEstrutural,
     inserirBlocoNoPosTextual,

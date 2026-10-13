@@ -14,6 +14,7 @@
 import type { PaginaFinal, Rotulo } from '../paginar.ts';
 import type { MapaNotas, Nota, SelecaoLocal } from '../editar.ts';
 import type { criarEditor } from '../editar.ts';
+import type { criarModoSugerir } from '../ui/modo-sugerir.ts';
 import type { criarEditorMatematico } from '../matematica.ts';
 import type { criarInserterInline } from '../ui/inserter-inline.ts';
 import type { criarPaleta } from '../ui/palette.ts';
@@ -79,6 +80,7 @@ export const estado = {
   // --- Widgets criados adiante, quando as funções de desenho já existem. ---
   editorMat: null as ReturnType<typeof criarEditorMatematico> | null,
   editor: null as ReturnType<typeof criarEditor> | null,
+  modoSugerir: null as ReturnType<typeof criarModoSugerir> | null,
   inserterInline: null as ReturnType<typeof criarInserterInline> | null,
   paleta: null as ReturnType<typeof criarPaleta> | null,
   listas: null as ReturnType<typeof criarListasDeBlocos> | null,

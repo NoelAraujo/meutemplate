@@ -13,6 +13,7 @@
 // duas colunas, e o que está fora da grade (a prancha) sai entre capítulos.
 // ============================================================================
 
+import { textosSemRevisoes } from './revisoes/conteudo.mts';
 import { blocks } from './blocks/registry.ts';
 import { TEX_RECORTE, recorteAtivo } from './blocks/prancha.mts';
 import { linhasComFigura } from './blocks/prancha.mts';
@@ -60,7 +61,7 @@ export function referenciasCitadas(doc: DocumentoExportavel): ReferenciaDoDocume
     .map((b) => ({ ...b.dados, id: b.id } as ReferenciaDoDocumento));
   const citadas = new Set(chavesCitadas(doc.blocks
     .filter((b) => b.tipo !== TIPO_BLOCO.REFERENCIA)
-    .flatMap((b) => Object.values(b.dados).filter((v) => typeof v === 'string'))));
+    .flatMap((b) => textosSemRevisoes(b.dados))));
   return refs
     .filter((r) => doc.nocite || citadas.has(String(r.chave || '').trim()))
     .sort((a, b) => chaveDeOrdem(a).localeCompare(chaveDeOrdem(b), 'pt-BR'));

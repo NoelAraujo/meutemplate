@@ -33,6 +33,7 @@ import { renomearAtividade } from './blocks/cronograma.mts';
 import { atualizarCelulaDaTabela } from './blocks/tabela.mts';
 import { CAMPO_UMA_LINHA, CAMPO_TEXTO_CRU, CAMPO_NOTAS, DATA_ATTR, CLASSE_CSS } from './constants.ts';
 import { registrarDiagnostico } from './diagnostico.mts';
+import { criarMapeamentoRevisoes } from './revisoes/mapeamento.ts';
 
 export type Nota = { id?: string; texto?: string; campo: string; indice: number };
 export type MapaNotas = ReadonlyMap<number, Nota>;
@@ -122,6 +123,9 @@ export function paraMarcacao(raiz: HTMLElement, notas: MapaNotas, literal = fals
     }
     if (filho.nodeType !== 1) continue;               // comentário, etc.
     const elemento = filho as HTMLElement;
+    // A proposta é uma camada de revisão; o campo continua serializando só
+    // o texto original até o autor aceitar a mudança.
+    if (elemento.hasAttribute('data-revisao-novo') || elemento.hasAttribute('data-revisao-ui')) continue;
     // Citação e referência: a fonte está no data-*, não no texto renderizado.
     if (elemento.hasAttribute(DATA_ATTR.CITE)) {
       const chaves = elemento.getAttribute(DATA_ATTR.CITE);
@@ -204,6 +208,7 @@ export function textoDoPre(el: HTMLElement): string {
     if (no.nodeType === 3) { saida += no.nodeValue; continue; }
     if (no.nodeType !== 1) continue;
     const elemento = no as HTMLElement;
+    if (elemento.hasAttribute('data-revisao-novo') || elemento.hasAttribute('data-revisao-ui')) continue;
     const tag = elemento.tagName;
     if (tag === 'BR') { saida += '\n'; continue; }
     saida += textoDoPre(elemento);
@@ -350,6 +355,12 @@ export function restaurarCaret(paginas: HTMLElement, p: PontoCaret | null): bool
  */
 export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar, podeEditar,
                               aoIniciarComposicao, aoFinalizarComposicao, aoSelecao }: OpcoesEditor) {
+  const mapeamentoRevisoes = criarMapeamentoRevisoes({ paginas, notas,
+    lerCampo: (id, campo) => {
+      const bloco = blocoEditavelPorId(id);
+      return bloco ? String(st.lerDados(bloco, campo) ?? '') : null;
+    },
+  });
   let ativo: CampoAtivo | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let redesenhando = false;  // estamos nós trocando o DOM
@@ -865,5 +876,8 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
     forcarLeitura(ativo: boolean) { forcarLeitura = ativo; atualizarLeitura(); },
     /** Bloco em edição agora (para o inspetor não roubar o foco). */
     emEdicao() { return ativo; },
+    obterContextoFonte: mapeamentoRevisoes.contexto,
+    rangesFonte: mapeamentoRevisoes.ranges,
+    caretFonte: mapeamentoRevisoes.caret,
   };
 }

@@ -1,0 +1,162 @@
+/* ==========================================================================
+   Modo Sugerir (ui/modo-sugerir.ts)
+   A bancada (barra, popover, seleção, anúncio) segue o tema do editor pelas
+   variáveis --ui-*. As MARCAS ficam na folha, que é papel claro nos dois
+   temas: por isso usam cores fixas — verde = proposta, vermelho riscado =
+   remoção, amarelo = comentário.
+   ========================================================================== */
+
+/* ----- barra: Editar/Sugerir + contador ---------------------------------- */
+.sugerir-barra {
+  display: flex; align-items: center; gap: 8px;
+  color: var(--ui-suave);
+  font: 12px/1.4 system-ui, sans-serif;
+}
+/* Na barra de menus (desktop), ocupa a ponta direita como no Foco. */
+.barra-menus > .sugerir-barra { margin-inline-start: auto; padding-inline-end: 4px; }
+/* Sem a barra de menus: faixa fixa no topo da área da folha. */
+.area > .sugerir-barra {
+  position: sticky; top: 0; z-index: 6;
+  flex: 0 0 100%; margin: -26px -26px 18px; padding: 8px 16px;
+  background: var(--ui-painel); border-bottom: 1px solid var(--ui-linha);
+}
+.area:has(> .sugerir-barra) { flex-wrap: wrap; align-content: flex-start; }
+
+.sugerir-barra button,
+.rv-popover button,
+.sugerir-selecao button {
+  font: inherit; cursor: pointer;
+  min-height: 28px; padding: 4px 10px;
+  color: var(--ui-texto); background: var(--ui-painel);
+  border: 1px solid var(--ui-linha-forte); border-radius: var(--ui-raio);
+}
+.sugerir-barra button:disabled,
+.rv-popover button:disabled { opacity: .5; cursor: default; }
+
+.sugerir-barra .edit-mode {
+  display: inline-flex; gap: 2px; padding: 2px;
+  border: 1px solid var(--ui-linha); border-radius: calc(var(--ui-raio) + 1px);
+  background: var(--ui-fundo);
+}
+.sugerir-barra .edit-mode button {
+  min-height: 24px; padding: 2px 9px;
+  border: 0; background: transparent; color: var(--ui-suave); white-space: nowrap;
+}
+.sugerir-barra .edit-mode button[aria-pressed="true"] {
+  background: var(--ui-painel); color: var(--ui-texto); font-weight: 600; box-shadow: var(--ui-sombra);
+}
+/* Sugerir ligado precisa ser inconfundível: o texto digitado NÃO entra. */
+.sugerir-barra .edit-mode button[data-mode="suggest"][aria-pressed="true"] {
+  background: var(--ui-acento-fraco); color: var(--ui-acento);
+}
+.sugerir-barra .review-next { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; }
+.count-badge {
+  display: inline-flex; justify-content: center; min-width: 18px; padding: 1px 5px;
+  border-radius: 9px; background: var(--ui-acento-fraco); color: var(--ui-texto); font-size: 10px;
+}
+.sugerir-ajuda { color: var(--ui-suave); }
+.barra-menus > .sugerir-barra .sugerir-ajuda { display: none; }
+
+/* ----- marcas na folha --------------------------------------------------- */
+.rv-mark {
+  padding: 0 1px; border-radius: 2px; cursor: pointer;
+  box-decoration-break: clone; -webkit-box-decoration-break: clone;
+}
+.rv-mark.comment { background: #fbf0d2; border-bottom: 1px dotted #bf9b43; }
+.rv-mark.replace,
+.rv-mark.remove { background: #f8ebe6; color: #a14d45; text-decoration: line-through; }
+.rv-mark[data-revisao-novo],
+.rv-typing {
+  color: #2f6a23; background: #e3efda; text-decoration: underline; text-underline-offset: 3px;
+}
+.rv-mark.replace[data-revisao-novo] { margin-inline-start: 3px; }
+/* Número da revisão (ordem de leitura), como no Foco. Não é texto do documento. */
+.rv-num {
+  margin-inline-start: 1px; font: 600 8px/1 system-ui, sans-serif; color: #6b7a8c;
+  cursor: pointer; user-select: none; -webkit-user-select: none;
+}
+.rv-mark.rv-active { outline: 2px solid var(--ui-acento); outline-offset: 1px; }
+.rv-mark:focus-visible,
+.sugerir-barra button:focus-visible,
+.rv-popover button:focus-visible,
+.sugerir-selecao button:focus-visible { outline: 2px solid var(--ui-acento); outline-offset: 2px; }
+/* O cursor na cor de acento lembra que a digitação vira proposta, não texto. */
+.paginas.suggesting [data-campo][contenteditable="true"] { caret-color: var(--ui-acento); }
+
+/* ----- popover da revisão ------------------------------------------------ */
+.rv-popover {
+  position: fixed; z-index: 150; width: 330px; max-width: calc(100vw - 16px);
+  overflow: auto; overscroll-behavior: contain; padding: 12px;
+  color: var(--ui-texto); background: var(--ui-painel);
+  border: 1px solid var(--ui-linha-forte); border-radius: calc(var(--ui-raio) + 2px);
+  box-shadow: var(--ui-sombra-alta);
+  font: 12px/1.5 system-ui, sans-serif;
+}
+.rv-popover[hidden],
+.sugerir-selecao[hidden] { display: none !important; }
+.rv-top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.rv-top button { margin-inline-start: auto; border: 0; background: transparent; font-size: 20px; line-height: 1; padding: 2px 8px; }
+.rv-badge { font-weight: 600; color: #2f6a23; }
+.rv-badge.remove { color: #a14d45; }
+.rv-badge.comment { color: #856819; }
+:root[data-tema="escuro"] .rv-badge { color: #9fd18a; }
+:root[data-tema="escuro"] .rv-badge.remove { color: var(--ui-erro); }
+:root[data-tema="escuro"] .rv-badge.comment { color: var(--ui-amarelo); }
+.rv-ordem { color: var(--ui-suave); font-size: 11px; font-variant-numeric: tabular-nums; }
+.rv-message { padding: 7px 0; border-bottom: 1px solid var(--ui-linha); }
+.rv-message p { margin: 4px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rv-popover label { display: block; color: var(--ui-suave); }
+.rv-popover textarea {
+  box-sizing: border-box; display: block; width: 100%; max-height: 180px;
+  margin: 5px 0 10px; padding: 7px 8px; resize: vertical;
+  font: 12px/1.5 system-ui, sans-serif; color: var(--ui-texto); background: var(--ui-fundo);
+  border: 1px solid var(--ui-linha-forte); border-radius: var(--ui-raio);
+}
+.rv-actions { display: flex; gap: 7px; margin: 10px 0; }
+.rv-actions .accept,
+.rv-popover .primary { background: var(--ui-acento); color: var(--ui-acento-texto); border-color: var(--ui-acento); }
+.rv-form-actions { display: flex; justify-content: flex-end; }
+.rv-reply { border-top: 1px solid var(--ui-linha); padding-top: 8px; }
+.rv-reply button { display: block; margin-inline-start: auto; }
+.rv-conflito { padding: 8px; border-radius: var(--ui-raio); background: #fff3e5; color: #80521c; }
+
+/* ----- ferramenta da seleção e anúncio ----------------------------------- */
+.sugerir-selecao {
+  position: fixed; z-index: 140; padding: 4px;
+  background: var(--ui-painel); border: 1px solid var(--ui-linha-forte);
+  border-radius: calc(var(--ui-raio) + 2px); box-shadow: var(--ui-sombra-alta);
+  font: 12px system-ui, sans-serif;
+}
+.sugerir-anuncio {
+  position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 160;
+  max-width: calc(100vw - 32px); padding: 8px 14px; border-radius: var(--ui-raio);
+  color: var(--ui-texto); background: var(--ui-painel); box-shadow: var(--ui-sombra-alta);
+  font: 12px/1.5 system-ui, sans-serif; pointer-events: none;
+}
+.sugerir-anuncio:empty { display: none; }
+
+/* ----- seção do navegador flutuante de páginas -------------------------- */
+.nav-revisoes { display: flex; flex-direction: column; gap: 4px; }
+.nav-revisoes[hidden] { display: none; }
+.nav-revisoes-cont {
+  display: flex; align-items: center; justify-content: center; gap: 3px;
+  height: 20px; color: var(--ui-acento);
+  font: 600 10.5px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.nav-revisoes-cont svg { flex: none; }
+
+@media (max-width: 680px) {
+  /* No celular a barra de menus vira gaveta: Editar/Sugerir fica no menu Revisão. */
+  .barra-menus > .sugerir-barra { display: none; }
+  .area > .sugerir-barra { padding: 6px 8px; margin: 0 0 8px; flex-wrap: wrap; }
+  .sugerir-ajuda { display: none; }
+  .sugerir-barra button,
+  .rv-popover button,
+  .sugerir-selecao button { min-height: 40px; }
+  .rv-popover { font-size: 14px; }
+  .rv-popover textarea { font-size: 16px; }
+  .sugerir-anuncio { bottom: 85px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rv-popover, .rv-mark, .sugerir-barra * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

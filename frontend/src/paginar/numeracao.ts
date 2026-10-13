@@ -9,6 +9,7 @@
 // abntex2-alf. Nada aqui toca o DOM — só lê `doc`/`registry`.
 // ============================================================================
 
+import { textosSemRevisoes } from '../revisoes/conteudo.mts';
 import { TIPO_BLOCO } from '../constants.ts';
 import type { EstiloCitacao } from '../perfis/estilo-citacao.mts';
 import { chavesCitadas, desambiguar, chaveDeOrdem } from '../bibliografia.ts';
@@ -22,13 +23,7 @@ import { letraDaSubfigura } from '../perfis/figura-composta-ita.mts';
  * escrita dentro de uma referência não conte).
  */
 function textosDoDocumento(blocks: any[]): string[] {
-  const textos: string[] = [];
-  const visitar = (v: any): void => {
-    if (typeof v === 'string') textos.push(v);
-    else if (v && typeof v === 'object') Object.values(v).forEach(visitar);
-  };
-  for (const b of blocks) if (b.tipo !== TIPO_BLOCO.REFERENCIA) visitar(b.dados);
-  return textos;
+  return blocks.filter(b => b.tipo !== TIPO_BLOCO.REFERENCIA).flatMap(b => textosSemRevisoes(b.dados));
 }
 
 /**

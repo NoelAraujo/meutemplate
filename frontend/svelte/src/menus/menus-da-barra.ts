@@ -45,6 +45,10 @@ export const ICONES: Record<string, string> = {
   'icone-imagem-mais': '<path d="M4 5.5h16v13H4z"/><path d="m4 15 4.5-4.5 4 4 2.5-2.5 5 5"/><path d="M8.5 9.5h.01"/><path d="M17.5 3v4m-2-2h4"/>',
   'icone-sair': '<path d="M14.5 4H18a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3.5"/><path d="M4 12h11"/><path d="m11.5 8.5 3.5 3.5-3.5 3.5"/>',
   'icone-copiar': '<path d="M9 9h10.5v11.5H9z"/><path d="M5 15.5V4.5h10"/>',
+  'icone-lapis': '<path d="M4.5 19.5h4L19 9l-4-4L4.5 15.5z"/><path d="m13 7 4 4"/>',
+  'icone-sugerir': '<path d="M12 4.5v9M7.5 9h9"/><path d="M7.5 18.5h9"/>',
+  'icone-comentario': '<path d="M4.5 5h15v10.5H11l-4.5 4v-4h-2z"/>',
+  'icone-proxima': '<path d="M5 12h13"/><path d="m13.5 7.5 4.5 4.5-4.5 4.5"/>',
   'icone-colar': '<path d="M9 4.5h6v3H9z"/><path d="M6.5 6H5v15h14V6h-1.5"/><path d="M9 12h6M9 16h4"/>',
 };
 
@@ -152,6 +156,25 @@ export const MENUS: MenuDaBarra[] = [
     id: 'menu-revisao',
     rotulo: 'Revisão',
     itens: [
+      // Comportamento em `ui/modo-sugerir.ts` (ligado por id).
+      { secao: 'Edição' },
+      {
+        id: 'modo-editar', rotulo: 'Editar diretamente', icone: 'icone-lapis', papel: 'menuitemradio', marcado: true,
+        valor: { id: 'valor-modo-editar', texto: 'ativo' }, titulo: 'As mudanças entram direto no texto',
+      },
+      {
+        id: 'modo-sugerir', rotulo: 'Sugerir alterações', icone: 'icone-sugerir', papel: 'menuitemradio',
+        valor: { id: 'valor-modo-sugerir', texto: '—' }, titulo: 'As mudanças viram sugestões que precisam ser aceitas',
+      },
+      {
+        id: 'comentar-trecho', rotulo: 'Comentar trecho', icone: 'icone-comentario',
+        valor: { texto: 'Ctrl+Alt+M' }, titulo: 'Abre um comentário no trecho selecionado da folha',
+      },
+      {
+        id: 'proxima-revisao', rotulo: 'Próxima revisão', icone: 'icone-proxima',
+        valor: { id: 'valor-proxima-revisao', texto: '0' }, titulo: 'Abre a próxima sugestão ou comentário pendente',
+      },
+      'separador',
       { id: 'revisar-citacoes', rotulo: 'Revisar citações de objetos', icone: 'icone-texto', titulo: 'Verifica se figuras, equações e tabelas foram citadas antes de aparecer' },
       {
         id: 'rascunho-analise-automatica', rotulo: 'Criar parágrafo de análise ao inserir', icone: 'icone-empilhar',
