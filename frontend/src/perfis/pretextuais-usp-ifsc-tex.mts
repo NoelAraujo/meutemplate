@@ -21,7 +21,7 @@
 
 import { paraLaTeX } from '../inline.ts';
 import { normalizarAutores } from './pretextuais-ita.mts';
-import { ROTULOS, rotuloDeOrientacao } from './pretextuais-usp-ifsc.mts';
+import { ROTULOS, rotuloDeOrientacao, textosPadraoUsp } from './pretextuais-usp-ifsc.mts';
 
 export interface DadosPretextuaisUsp {
   [campo: string]: unknown;
@@ -78,6 +78,8 @@ function metadados(dados: DadosPretextuaisUsp, ingles: boolean): string {
   const orientador = texto(dados.orientador);
   const coorientador = texto(dados.coorientador);
   const temCoorientador = dados.temCoorientador !== false && !!coorientador;
+  // Os campos vazios saem com o texto padrão que a FOLHA mostra.
+  const padrao = textosPadraoUsp(dados, ingles);
 
   const linhasSaida: string[] = ['% --- metadados: quem monta capa/rosto/ficha é a USPSC.cls ---'];
   const opcional = (comando: string, valor: string): void => {
@@ -88,7 +90,7 @@ function metadados(dados: DadosPretextuaisUsp, ingles: boolean): string {
   opcional('unidade', unidade);
   opcional('unidademin', unidademin);
   opcional('instituicao', `${unidademin}, ${universidademin}`);
-  opcional('notafolharosto', texto(dados.notaFolhaRosto));
+  opcional('notafolharosto', padrao.notaFolhaRosto);
   opcional('titulo', titulo);
   opcional('titleabstract', texto(dados.tituloIngles));
   // O título que entra na referência do resumo é o MESMO da folha de rosto
@@ -103,13 +105,13 @@ function metadados(dados: DadosPretextuaisUsp, ingles: boolean): string {
   // O rótulo do trabalho na referência: a folha do resumo (português) usa
   // `\imprimirtipotrabalho` e a do abstract `\imprimirtipotrabalhoabs` — e o
   // editor coleta os dois (o `tipoTrabalhoIngles` existe por isso mesmo).
-  opcional('tipotrabalho', texto(dados.tipoTrabalho));
-  opcional('tipotrabalhoabs', texto(dados.tipoTrabalhoIngles) || texto(dados.tipoTrabalho));
-  opcional('notaautorizacao', texto(dados.notaAutorizacao));
-  opcional('notabib', texto(dados.notaBiblioteca));
+  opcional('tipotrabalho', padrao.tipoTrabalho);
+  opcional('tipotrabalhoabs', padrao.tipoTrabalhoIngles);
+  opcional('notaautorizacao', padrao.autorizacao);
+  opcional('notabib', padrao.biblioteca);
   opcional('notaficha', texto(dados.notaFicha));
-  opcional('preambulo', texto(dados.preambulo));
-  opcional('area', texto(dados.area));
+  opcional('preambulo', padrao.preambulo);
+  opcional('area', padrao.area);
   opcional('opcao', texto(dados.opcao));
   if (orientador) {
     // O rótulo vem do gênero que o editor coleta — é o que evita "Orientador"
@@ -128,34 +130,59 @@ function metadados(dados: DadosPretextuaisUsp, ingles: boolean): string {
 }
 
 /** A ficha catalográfica: a tabela do modelo oficial, com os campos do editor. */
-function fichaCatalografica(dados: DadosPretextuaisUsp): string {
-  const autor = normalizarAutores(dados).map(texto).filter(Boolean).join('; ');
-  const titulo = texto(dados.titulo);
+function fichaCatalografica(dados: DadosPretextuaisUsp, ingles: boolean): string {
   const local = texto(dados.local) || 'São Carlos';
   const ano = texto(dados.ano);
-  const assuntos = linhas(dados.fichaAssuntos);
+  // Assuntos e nota com o texto padrão que a FOLHA mostra; as páginas, se o
+  // autor não as escreveu, são as do próprio PDF (`lastpage`) — antes "? p.".
+  const assuntos = linhas(dados.fichaAssuntos).length ? linhas(dados.fichaAssuntos) : [textosPadraoUsp(dados, ingles).assuntos];
   const paginas = texto(dados.fichaPaginas);
   // Assuntos: um por linha, na coluna da direita, como o modelo imprime.
   const assuntosTex = assuntos.length
     ? assuntos.map((assunto) => `            & ${paraLaTeX(assunto)}${/[.!?]$/u.test(assunto) ? '' : '.'}\\\\`).join('\n')
     : '            & \\\\';
   return '\\begin{fichacatalografica}\n'
-    + (texto(dados.notaAutorizacao) ? '  \\imprimirnotaautorizacao \\\\ \\\\\n' : '')
+    + '  \\imprimirnotaautorizacao \\\\ \\\\\n'
     + '  \\vspace*{\\fill}\n'
     + '  \\begin{center}\n'
-    + (texto(dados.notaBiblioteca) ? '    \\imprimirnotabib \\\\\n' : '')
+    + '    \\imprimirnotabib \\\\\n'
     + '    \\begin{table}[htb]\n      \\scriptsize\n      \\centering\n'
     + '      \\begin{tabular}{|p{0.9cm} p{8.7cm}|}\n        \\hline\n'
     + '             & \\\\\n'
     + `             & \\imprimirautorficha \\\\\n`
     + `        \\imprimircutter & \\hspace{0.4cm}\\imprimirtitulo~ / ~\\imprimirautor~; ~\\imprimirorientadorcorpoficha. -- ${paraLaTeX(local)}, ${paraLaTeX(ano)}. \\\\\n`
-    + `             & \\hspace{0.4cm}${paraLaTeX(paginas || '?')} p. : il. (algumas color.) ; 30 cm. \\\\\n`
+    + `             & \\hspace{0.4cm}${paginas ? paraLaTeX(paginas) : '\\pageref{LastPage}'} p. : il. (algumas color.) ; 30 cm. \\\\\n`
     + '             & \\\\\n'
     + `             & \\hspace{0.4cm}\\imprimirnotaficha ~--~ \\imprimirunidademin, \\imprimiruniversidademin, ${paraLaTeX(ano)}. \\\\\n`
     + '             & \\\\\n'
     + `${assuntosTex}\n`
     + '        \\hline\n      \\end{tabular}\n    \\end{table}\n  \\end{center}\n'
-    + '\\end{fichacatalografica}\n\n';
+    + '\\end{fichacatalografica}\n'
+    // A ficha é o VERSO da folha de rosto; a próxima folha abre em página
+    // ímpar (sem isto a dedicatória caía na mesma página da ficha).
+    + '\\cleardoublepage\n\n';
+}
+
+/**
+ * Folha de aprovação, como a folha desenha (`usp-aprovacao`): autores, título,
+ * preâmbulo, data e a banca preenchida. O ambiente é o da `USPSC.cls`.
+ */
+function folhaDeAprovacao(dados: DadosPretextuaisUsp, ingles: boolean): string {
+  const R = ingles ? ROTULOS.en : ROTULOS.pt;
+  const autores = normalizarAutores(dados).map(texto).filter(Boolean);
+  const titulo = texto(ingles ? (dados.tituloIngles || dados.titulo) : (dados.titulo || dados.tituloIngles));
+  const banca = [0, 1, 2, 3, 4]
+    .map((i) => ({ nome: texto(dados[`banca${i}`]), casa: texto(dados[`banca${i}Instituicao`]) }))
+    .filter(({ nome, casa }) => nome || casa);
+  return '\\begin{folhadeaprovacao}\n\\begin{center}\n'
+    + (autores.length ? `  {${autores.map((a) => paraLaTeX(a)).join('\\\\')}\\par}\n\\vspace{2em}\n` : '')
+    + (titulo ? `  {\\bfseries ${paraLaTeX(titulo)}\\par}\n` : '')
+    + '\\end{center}\n\\vspace{2em}\n'
+    + `\\noindent\\hfill\\begin{minipage}{0.5\\linewidth}\\small ${paraLaTeX(textosPadraoUsp(dados, ingles).preambulo)}\\end{minipage}\\par\n`
+    + (texto(dados.dataAprovacao) ? `\\vspace{2em}\\noindent ${paraLaTeX(texto(dados.dataAprovacao))}\\par\n` : '')
+    + `\\vspace{2em}\\begin{center}{\\bfseries ${paraLaTeX(R.banca)}\\par}\\end{center}\n`
+    + banca.map(({ nome, casa }) => `\\vspace{1.5em}\\noindent ${paraLaTeX(nome)}\\hfill ${paraLaTeX(casa)}\\par\n`).join('')
+    + '\\end{folhadeaprovacao}\n\\cleardoublepage\n\n';
 }
 
 /** Uma folha de resumo/abstract, com o cabeçalho de referência do modelo. */
@@ -195,7 +222,10 @@ function folhaDeResumo(chave: 'resumo' | 'abstract', dados: DadosPretextuaisUsp,
 
 /** Listas de siglas e símbolos — os ambientes da classe imprimem o título. */
 function listas(dados: DadosPretextuaisUsp): string {
-  const siglas = linhas(dados.siglas).concat(linhas(dados.abreviaturas));
+  // A mesma fonte da folha (`dados.abreviaturas ?? dados.siglas`): o bloco da
+  // USP chama o campo de `abreviaturas`; somar os dois fazia o PDF listar
+  // siglas que a folha não mostra.
+  const siglas = linhas(dados.abreviaturas ?? dados.siglas);
   const simbolos = linhas(dados.simbolos);
   const item = (linha: string): string => {
     // O modelo escreve `\item[SIGLA] Descrição`; sem o `]`, a linha toda é o rótulo.
@@ -220,9 +250,10 @@ function listas(dados: DadosPretextuaisUsp): string {
  * (abstract antes do resumo, como o pacote oficial manda em maiúsculas).
  */
 export function texDosPretextuaisUsp(dados: DadosPretextuaisUsp = {}, ingles = false): string {
-  const temDedicatoria = dados.temDedicatoria !== false && !!texto(dados.dedicatoria);
-  const temAgradecimentos = dados.temAgradecimentos !== false && !!texto(dados.agradecimentos);
-  const temEpigrafe = dados.temEpigrafe !== false && !!texto(dados.epigrafe);
+  // `=== true`, como a folha (`gerarPaginasPretextuaisUsp`).
+  const temDedicatoria = dados.temDedicatoria === true && !!texto(dados.dedicatoria);
+  const temAgradecimentos = dados.temAgradecimentos === true && !!texto(dados.agradecimentos);
+  const temEpigrafe = dados.temEpigrafe === true && !!texto(dados.epigrafe);
   const temErrata = dados.temErrata !== false && !!texto(dados.errata);
 
   const resumo = folhaDeResumo('resumo', dados, ingles);
@@ -231,8 +262,9 @@ export function texDosPretextuaisUsp(dados: DadosPretextuaisUsp = {}, ingles = f
   return '% ===== pré-textuais (a USPSC.cls imprime as folhas) =====\n'
     + metadados(dados, ingles)
     + '\\imprimircapa\n\\imprimirfolhaderosto*\n\n'
-    + fichaCatalografica(dados)
+    + fichaCatalografica(dados, ingles)
     + (temErrata ? `\\begin{errata}\n${paraLaTeX(texto(dados.errata))}\n\\end{errata}\n\n` : '')
+    + folhaDeAprovacao(dados, ingles)
     + (temDedicatoria ? `\\begin{dedicatoria}\n\\vspace*{\\fill}\n\\centering\n\\noindent\n\\textit{${paraLaTeX(texto(dados.dedicatoria))}}\n\\vspace*{\\fill}\n\\end{dedicatoria}\n\n` : '')
     + (temAgradecimentos ? `\\begin{agradecimentos}\n${paraLaTeX(texto(dados.agradecimentos))}\n\\end{agradecimentos}\n\n` : '')
     + (temEpigrafe ? `\\begin{epigrafe}\n\\vspace*{\\fill}\n\\begin{flushright}\n\\textit{${paraLaTeX(texto(dados.epigrafe))}`

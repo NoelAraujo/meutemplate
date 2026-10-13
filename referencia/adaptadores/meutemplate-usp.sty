@@ -30,3 +30,11 @@
 % A USPSC é uma extensão da memoir: `\chapter` numerado é o que o modelo usa.
 \renewcommand{\mtoTituloPrimario}[1]{\chapter{#1}}
 \renewcommand{\mtoTituloSecundario}[1]{\section{#1}}
+
+% Frente e verso (`twoside,openright` no manifesto): referências e pós-textuais
+% abrem em página ímpar, como a folha desenha.
+\renewcommand{\mtoQuebraPos}{\cleardoublepage}
+
+% Os links do hyperref (que a USPSC carrega) não podem aparecer como caixas
+% coloridas no documento impresso: a folha não tem moldura nenhuma.
+\AtBeginDocument{\@ifpackageloaded{hyperref}{\hypersetup{hidelinks}}{}}

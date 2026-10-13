@@ -179,6 +179,29 @@ const tipoTrabalhoPadrao = (ingles: boolean): string =>
 const tituloObtidoPadrao = (ingles: boolean): string =>
   (ingles ? 'Master of Science' : 'Mestre em Ciências');
 
+/**
+ * Os textos que a folha mostra quando o campo está vazio — exportados para o
+ * `.tex` (`pretextuais-usp-ifsc-tex.mts`) sair com o MESMO preâmbulo, nota de
+ * autorização, área e nota da folha de rosto. Sem isso o PDF omitia blocos que
+ * a tela desenha com o texto padrão.
+ */
+export function textosPadraoUsp(dados: Record<string, unknown>, ingles: boolean) {
+  const R = ingles ? ROTULOS.en : ROTULOS.pt;
+  const tipoTrabalho = texto(dados.tipoTrabalho) || tipoTrabalhoPadrao(false);
+  const tipoTrabalhoIngles = texto(dados.tipoTrabalhoIngles) || tipoTrabalhoPadrao(true);
+  const tituloObtido = texto(dados.tituloObtido) || tituloObtidoPadrao(ingles);
+  return {
+    tipoTrabalho,
+    tipoTrabalhoIngles,
+    preambulo: texto(dados.preambulo) || R.preambulo(ingles ? tipoTrabalhoIngles : tipoTrabalho, tituloObtido),
+    autorizacao: texto(dados.notaAutorizacao) || R.autorizacao,
+    biblioteca: texto(dados.notaBiblioteca) || R.biblioteca,
+    area: texto(dados.area) || R.areaPadrao,
+    notaFolhaRosto: texto(dados.notaFolhaRosto) || R.nota,
+    assuntos: R.fichaAssuntos,
+  };
+}
+
 /** Entrada de sumário/lista com o gancho que o paginador preenche. */
 function itemSumario(bloco: { id?: string; tipo?: string }, numero: unknown, titulo: unknown): string {
   const id = esc(bloco.id);
