@@ -34,6 +34,7 @@ import { arquivosDoAgente, sincronizarInstrucoesPasta } from '../ia/pasta-instru
 import { decidirRecarga, perfilDoArquivo } from '../ia/recarregar.mts';
 import * as st from '../state.ts';
 import { gerarBib, gerarTeX } from '../exportar.ts';
+import { extrairImagensEmbutidas } from './imagens-embutidas.mts';
 import { pacoteDoPerfil } from '../perfis/exportacao-latex.mts';
 import { exportacaoLatexDisponivel, ICONE_DA_MARCA } from '../perfis/documento.mts';
 import type { BlocoExportavel, NumerosDaExportacao } from '../exportar.ts';
@@ -1431,6 +1432,11 @@ async function exportarLatex(): Promise<void> {
           + `${figuras.falhas[0].motivo} — no .tex elas saem como equação.`, 6000);
       }
     }
+    // Figuras com a imagem EMBUTIDA no documento (`data:` URI) viram arquivos
+    // em `imagens/` — sem isso o `\\includegraphics` procurava um arquivo com o
+    // texto do URI e a figura saía vazia no PDF.
+    const embutidas = await extrairImagensEmbutidas(gerarTeX(doc, app!.getCtx().numeros,
+      pacoteDoPerfil(document.documentElement.dataset.perfilDocumento)));
     let resposta: Response;
     try {
       resposta = await fetch('/api/exportar', {
@@ -1439,9 +1445,8 @@ async function exportarLatex(): Promise<void> {
         body: JSON.stringify({
           nome,
           projeto: idProjetoAberto(),
-          imagensLocais: await imagensLocaisParaExportacao(paraNDJSON(serializar(doc))),
-          tex: gerarTeX(doc, app!.getCtx().numeros,
-            pacoteDoPerfil(document.documentElement.dataset.perfilDocumento)),
+          imagensLocais: { ...await imagensLocaisParaExportacao(paraNDJSON(serializar(doc))), ...embutidas.imagens },
+          tex: embutidas.tex,
           bib: gerarBib(doc),
           perfil: document.documentElement.dataset.perfilDocumento || 'artbook',
         }),
