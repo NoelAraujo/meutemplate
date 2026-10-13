@@ -1055,16 +1055,22 @@ li.nivel.fixado > .chev { color: var(--ui-acento); }
 /* Folhas decorativas do leque ficam fora do fluxo e da impressão. */
 .pretextuais-leque, .postextuais-leque { display: none; }
 @media screen {
-  :root:is([data-pretextuais-empilhados], [data-postextuais-empilhados]) .paginas > .papel:is(.pretextual-empilhada-oculta, .postextual-empilhada-oculta) {
+  :root:is([data-pretextuais-empilhados], [data-postextuais-empilhados]) .paginas > .papel:is(.pretextual-empilhada-oculta, .postextual-empilhada-oculta):not(.pilha-em-voo) {
     display: none !important;
+  }
+  /* Folha a caminho da pilha (`alternarComVoo`): já fora do fluxo — o vão
+     fecha por baixo dela —, desenhada no lugar de onde parte. */
+  .paginas > .papel.pilha-em-voo {
+    position: absolute;
+    margin: 0;
+    pointer-events: none;
   }
   :root:is([data-pretextuais-empilhados], [data-postextuais-empilhados]) .papel[data-pilha-quantidade] {
     overflow: visible;
     isolation: isolate;
     box-shadow: none;
   }
-  :root:is([data-pretextuais-empilhados], [data-postextuais-empilhados]) :is(.pretextuais-leque, .postextuais-leque),
-  .pilha-desempilhando {
+  :root:is([data-pretextuais-empilhados], [data-postextuais-empilhados]) :is(.pretextuais-leque, .postextuais-leque) {
     display: block;
     position: absolute;
     inset: 0;
@@ -1080,28 +1086,33 @@ li.nivel.fixado > .chev { color: var(--ui-acento); }
     transform-origin: 50% 100%;
     transform: rotate(var(--leque-angulo));
     box-shadow: 0 2px 5px #00000018, 0 6px 14px #00000012;
-    animation: empilhar-folha 460ms cubic-bezier(.2,.8,.25,1) both;
-    animation-delay: calc(var(--leque-indice) * 24ms);
-  }
-  .pilha-desempilhando > span { animation: desempilhar-folha 420ms cubic-bezier(.2,.8,.25,1) both; }
-  @keyframes empilhar-folha {
-    from { opacity: .72; transform: translateY(-16px) scale(.97) rotate(calc(var(--leque-angulo) * 2)); }
-    to { opacity: 1; transform: translate(var(--pilha-deslocamento), var(--pilha-deslocamento)) rotate(var(--leque-angulo)); }
-  }
-  @keyframes desempilhar-folha {
-    to { opacity: .2; transform: translateY(-20px) scale(.97) rotate(calc(var(--leque-angulo) * 2)); }
   }
   :root:is([data-pretextuais-empilhados], [data-postextuais-empilhados]) .papel[data-pilha-estilo="compacta"] :is(.pretextuais-leque, .postextuais-leque) > span {
     transform: translate(var(--pilha-deslocamento), var(--pilha-deslocamento));
     box-shadow: 0 1px 3px #00000016;
   }
-  :root:is([data-pretextuais-empilhados], [data-postextuais-empilhados]) .papel[data-pilha-quantidade] > :is(.pagina-pretextual, .mancha) {
+  /* A FACE da folha-âncora, por cima do leque. Na pré-textual ela é o
+     `.pagina-pretextual`, que cobre o papel inteiro (inset: 0). A âncora
+     pós-textual (Referências) é uma folha comum: a `.mancha` é só a área de
+     texto, dentro das margens — pintar a mancha deixava o leque à mostra nas
+     margens e a sombra em volta do bloco de texto. Lá a face é um ::before do
+     tamanho do papel, e o conteúdo sobe acima dela. */
+  :root:is([data-pretextuais-empilhados], [data-postextuais-empilhados]) .papel[data-pilha-quantidade] > .pagina-pretextual {
     z-index: 1;
     background: #fff;
     overflow: hidden;
     box-shadow: var(--ui-sombra-papel);
   }
-  :root:is([data-pretextuais-empilhados], [data-postextuais-empilhados]) .papel[data-pilha-quantidade] > .folio {
+  :root:is([data-pretextuais-empilhados], [data-postextuais-empilhados]) .papel[data-pilha-quantidade]:not(.papel-pretextual)::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: #fff;
+    box-shadow: var(--ui-sombra-papel);
+    pointer-events: none;
+  }
+  :root:is([data-pretextuais-empilhados], [data-postextuais-empilhados]) .papel[data-pilha-quantidade] > :is(.mancha, .folio, .cabecalho-corrente) {
     z-index: 2;
   }
   :root:is([data-pretextuais-empilhados], [data-postextuais-empilhados]) .papel[data-pilha-quantidade]::after {
@@ -1118,10 +1129,6 @@ li.nivel.fixado > .chev { color: var(--ui-acento); }
     font: 10px/1.3 'TeX Gyre Heros', Helvetica, Arial, sans-serif;
     text-align: center;
     box-shadow: 0 2px 6px #00000018;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    :is(.pretextuais-leque, .postextuais-leque) > span,
-    .pilha-desempilhando > span { animation-duration: 1ms; animation-delay: 0ms; }
   }
 }
 

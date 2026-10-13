@@ -117,7 +117,6 @@ function desenharPilha(folhas: HTMLElement[], ancora: number, ocultas: HTMLEleme
     const folha = document.createElement('span');
     folha.style.setProperty('--leque-angulo', `${angulo}deg`);
     folha.style.setProperty('--pilha-deslocamento', `${deslocamento}px`);
-    folha.style.setProperty('--leque-indice', String(indice));
     leque.appendChild(folha);
   });
   capa.prepend(leque);
@@ -132,6 +131,9 @@ function ancoraPosTextual(folhas: HTMLElement[]): number {
 
 export function atualizarEmpilhamentoPretextuais(): void {
   if (!paginas || !botao) return;
+  // Repaginar ou trocar de perfil no meio do voo: as folhas param onde a nova
+  // tela as quer, sem resto de animação.
+  pousarVoo();
   const folhas = [...paginas.querySelectorAll<HTMLElement>(':scope > .papel')];
   const classesPorFolha = folhas.map((folha) => [...folha.classList]);
   // A âncora é a PRIMEIRA pré-textual (capa quando há, folha de rosto quando
@@ -156,13 +158,7 @@ export function atualizarEmpilhamentoPretextuais(): void {
     folha.removeAttribute('data-pilha-estilo');
     folha.removeAttribute('aria-hidden');
     folha.inert = false;
-    for (const antigo of folha.querySelectorAll('.pretextuais-leque, .postextuais-leque')) {
-      const expandindo = antigo.classList.contains('pretextuais-leque') ? !recolher : !recolherPos;
-      if (expandindo) {
-        antigo.classList.add('pilha-desempilhando');
-        window.setTimeout(() => antigo.remove(), 460);
-      } else antigo.remove();
-    }
+    for (const antigo of folha.querySelectorAll('.pretextuais-leque, .postextuais-leque')) antigo.remove();
   }
 
   if (recolher) {
@@ -194,16 +190,186 @@ export function atualizarEmpilhamentoPretextuais(): void {
   ajustarAltura(folhas);
 }
 
-botao?.addEventListener('click', () => {
-  ativo = !ativo;
-  try { localStorage.setItem(CHAVE, ativo ? 'sim' : 'nao'); } catch { /* a opção segue ativa nesta sessão */ }
+/* --------------------------------------------------------------------------
+   O VOO das folhas — só quando o autor alterna a opção. Repaginar desenha a
+   pilha parada: animação a cada tecla seria ruído.
+
+   Empilhar: as folhas REAIS deslizam para baixo da âncora e pousam no lugar
+   das folhas do leque, que então assumem; as folhas seguintes sobem para
+   fechar o vão. Desempilhar é o inverso: as folhas saem de baixo da âncora,
+   uma após a outra, e as seguintes descem. É FLIP (mede antes, muda, mede
+   depois, anima a diferença): o layout final já está pronto desde o primeiro
+   quadro, a animação é só `transform` e `opacity`.
+
+   Só voa o que está perto da tela — uma tese tem dezenas de pré-textuais, e
+   folha fora de vista não precisa de coreografia.
+   -------------------------------------------------------------------------- */
+const DURACAO = 520;
+const ESCALONAMENTO = 45;
+const MAX_VOANDO = 8;
+const CURVA = 'cubic-bezier(.22,.75,.25,1)';
+
+let voo: { animacoes: Animation[]; limpar: Array<() => void> } | null = null;
+
+function pousarVoo(): void {
+  if (!voo) return;
+  const atual = voo;
+  voo = null;
+  for (const animacao of atual.animacoes) animacao.cancel();
+  for (const limpar of atual.limpar) limpar();
+}
+
+function movimentoReduzido(): boolean {
+  try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return true; }
+}
+
+function folhasNaTela(): HTMLElement[] {
+  return paginas ? [...paginas.querySelectorAll<HTMLElement>(':scope > .papel')] : [];
+}
+
+/** O retângulo da folha e o da tela útil (a `.area` que rola), em px de tela. */
+function janela(): { topo: number; base: number; altura: number } {
+  const area = paginas?.closest('.area')?.getBoundingClientRect();
+  const topo = area ? area.top : 0;
+  const base = area ? area.bottom : innerHeight;
+  return { topo, base, altura: base - topo };
+}
+
+function perto(r: DOMRect | undefined, j: ReturnType<typeof janela>): boolean {
+  return !!r && r.height > 0 && r.bottom > j.topo - j.altura * 0.5 && r.top < j.base + j.altura * 0.5;
+}
+
+/** A pose de cada folha do leque (o mesmo `desenhoDaPilha` que o desenha). */
+function poseNoLeque(indice: number, quantidade: number): { angulo: number; deslocamento: number } {
+  const desenho = desenhoDaPilha(quantidade).folhas;
+  return desenho[Math.min(indice, desenho.length - 1)] ?? { angulo: 0, deslocamento: 0 };
+}
+
+function alternarComVoo(prefixo: 'pretextuais' | 'postextuais', mudar: () => void): void {
+  pousarVoo();
+  if (!paginas || movimentoReduzido() || typeof Element.prototype.animate !== 'function') {
+    mudar();
+    atualizarEmpilhamentoPretextuais();
+    return;
+  }
+  const nomeOculto = prefixo === 'pretextuais' ? 'pretextual' : 'postextual';
+  const classeOculta = `${nomeOculto}-empilhada-oculta`;
+  const ancoraDe = (folhas: HTMLElement[]) => folhas.find((f) => f.querySelector(`:scope > .${prefixo}-leque`));
+
+  const folhasAntes = folhasNaTela();
+  const antes = new Map(folhasAntes.map((f) => [f, f.getBoundingClientRect()]));
+  const ancoraAntes = ancoraDe(folhasAntes);
+  const ocultasAntes = folhasAntes.filter((f) => f.classList.contains(classeOculta));
+
+  mudar();
   atualizarEmpilhamentoPretextuais();
+
+  const folhas = folhasNaTela();
+  const ancoraDepois = ancoraDe(folhas);
+  const recolhendo = !!ancoraDepois;
+  const ancora = ancoraDepois ?? ancoraAntes;
+  // Folhas trocadas pela repaginação ou nada a empilhar: só a troca seca.
+  if (!ancora || !folhas.includes(ancora) || folhas.length !== folhasAntes.length) return;
+
+  const ocultas = recolhendo ? folhas.filter((f) => f.classList.contains(classeOculta)) : ocultasAntes;
+  const quantidade = ocultas.length;
+  const depois = new Map(folhas.map((f) => [f, f.getBoundingClientRect()]));
+  const caixa = paginas.getBoundingClientRect();
+  // `.paginas` é escalada pela lupa: px de tela ÷ escala = px da folha.
+  const escala = paginas.offsetWidth ? caixa.width / paginas.offsetWidth : 1;
+  const j = janela();
+  const ancoraR = (recolhendo ? depois : antes).get(ancora)!;
+
+  const animacoes: Animation[] = [];
+  const limpar: Array<() => void> = [];
+  const estilo = (el: HTMLElement, props: Record<string, string>) => {
+    const anteriores = Object.keys(props).map((p) => [p, el.style.getPropertyValue(p)] as const);
+    for (const [p, v] of Object.entries(props)) el.style.setProperty(p, v);
+    limpar.push(() => { for (const [p, v] of anteriores) el.style.setProperty(p, v); });
+  };
+
+  // A âncora fica por cima de tudo o que voa: as folhas passam POR BAIXO dela.
+  estilo(ancora, { 'z-index': '1000' });
+
+  // As folhas da pilha, da mais próxima da âncora para a mais distante.
+  const voando = ocultas
+    .map((folha, indice) => ({ folha, indice }))
+    .filter(({ folha }) => perto((recolhendo ? antes : depois).get(folha), j))
+    .slice(0, MAX_VOANDO);
+  let ultimoPouso = 0;
+  voando.forEach(({ folha, indice }, ordem) => {
+    const r = (recolhendo ? antes : depois).get(folha)!;
+    const { angulo, deslocamento } = poseNoLeque(indice, quantidade);
+    const dx = (ancoraR.left - r.left) / escala + deslocamento;
+    const dy = (ancoraR.top - r.top) / escala + deslocamento;
+    const naPilha = `translate(${dx}px, ${dy}px) rotate(${angulo}deg)`;
+    const noLugar = 'translate(0px, 0px) rotate(0deg)';
+    const atraso = ordem * ESCALONAMENTO;
+    ultimoPouso = Math.max(ultimoPouso, atraso + DURACAO);
+    if (recolhendo) {
+      // A folha já saiu do fluxo; ela volta à tela, fora do fluxo, no lugar
+      // de onde parte — o vão fecha por baixo dela enquanto ela voa.
+      folha.classList.add('pilha-em-voo');
+      limpar.push(() => folha.classList.remove('pilha-em-voo'));
+      estilo(folha, {
+        left: `${(r.left - caixa.left) / escala}px`,
+        top: `${(r.top - caixa.top) / escala}px`,
+      });
+    }
+    estilo(folha, { 'z-index': String(999 - ordem), 'transform-origin': '50% 100%' });
+    animacoes.push(folha.animate(
+      recolhendo ? [{ transform: noLugar }, { transform: naPilha }] : [{ transform: naPilha }, { transform: noLugar }],
+      { duration: DURACAO, delay: atraso, easing: CURVA, fill: 'both' },
+    ));
+  });
+
+  // As demais folhas acompanham (FLIP). Quem estava longe entra pela borda
+  // da tela, em vez de atravessar metros de documento num quarto de segundo.
+  for (const folha of folhas) {
+    if (folha === ancora || ocultas.includes(folha)) continue;
+    const a = antes.get(folha);
+    const d = depois.get(folha);
+    if (!a || !d || (!perto(a, j) && !perto(d, j))) continue;
+    let dx = a.left - d.left;
+    let dy = a.top - d.top;
+    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
+    if (!perto(a, j)) dy = Math.sign(dy) * Math.min(Math.abs(dy), j.altura);
+    animacoes.push(folha.animate(
+      [{ transform: `translate(${dx / escala}px, ${dy / escala}px)` }, { transform: 'translate(0px, 0px)' }],
+      { duration: DURACAO, easing: CURVA, fill: 'backwards' },
+    ));
+  }
+
+  if (recolhendo) {
+    // O leque e o rótulo aparecem quando as folhas pousam no lugar deles.
+    const pouso = Math.max(0, ultimoPouso - 90);
+    const surgir = { duration: 140, delay: pouso, easing: 'linear', fill: 'backwards' as const };
+    for (const folhaDoLeque of ancora.querySelectorAll<HTMLElement>(`:scope > .${prefixo}-leque > span`)) {
+      animacoes.push(folhaDoLeque.animate([{ opacity: 0 }, { opacity: 1 }], surgir));
+    }
+    animacoes.push(ancora.animate([{ opacity: 0 }, { opacity: 1 }], { ...surgir, duration: 200, pseudoElement: '::after' }));
+  }
+
+  if (!animacoes.length) { for (const f of limpar) f(); return; }
+  const atual = { animacoes, limpar };
+  voo = atual;
+  Promise.all(animacoes.map((a) => a.finished)).then(() => {
+    if (voo === atual) pousarVoo();
+  }, () => { /* cancelada: quem cancelou já limpou */ });
+}
+
+botao?.addEventListener('click', () => {
+  alternarComVoo('pretextuais', () => {
+    ativo = !ativo;
+    try { localStorage.setItem(CHAVE, ativo ? 'sim' : 'nao'); } catch { /* a opção segue ativa nesta sessão */ }
+  });
 });
 
 botaoPos?.addEventListener('click', () => {
-  ativoPos = !ativoPos;
-  try { localStorage.setItem(CHAVE_POS, ativoPos ? 'sim' : 'nao'); } catch { /* a opção segue ativa nesta sessão */ }
-  atualizarEmpilhamentoPretextuais();
+  alternarComVoo('postextuais', () => {
+    ativoPos = !ativoPos;
+    try { localStorage.setItem(CHAVE_POS, ativoPos ? 'sim' : 'nao'); } catch { /* a opção segue ativa nesta sessão */ }
+  });
 });
 
 // O perfil e as páginas são trocados pelo app sem recarregar a página.
