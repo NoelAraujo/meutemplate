@@ -535,7 +535,7 @@ export function criarInspetor({
     }
     if (f.tipo === 'alternancia') {
       return '<div class="campo"><label class="campo-opcao">'
-        + `<input type="checkbox" data-key="${esc(chave)}"${v === true ? ' checked' : ''}> ${esc(f.label)}`
+        + `<input type="checkbox" data-key="${esc(chave)}"${(chave === 'cabecalho' ? v !== false : v === true) ? ' checked' : ''}> ${esc(f.label)}`
         + `</label>${ajuda}</div>`;
     }
     if (f.tipo === 'arquivo') {

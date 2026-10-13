@@ -369,7 +369,10 @@ export function gerarPaginasPretextuaisUnip({ id = '', blocks = [], dados = {}, 
     // em 57,41 mm) e o que o `.unip-lista-numero` estiliza com 5 em.
     const semRotulo = (valor: unknown, rotulo: string): string => String(valor || '').replace(new RegExp(`^${rotulo}\\s*`, 'u'), '');
     if (bloco.tipo === 'figura' && legenda) figuras.push({ numero: `Figura ${semRotulo(numeros.get(bloco.id), 'Figura')}.`, texto: legenda, ref: bloco.id });
-    if ((bloco.tipo === 'tabela' || bloco.tipo === 'cronograma') && legenda) tabelas.push({ numero: `Tabela ${semRotulo(numeros.get(bloco.id), 'Tabela')}.`, texto: legenda, ref: bloco.id });
+    if ((bloco.tipo === 'tabela' || bloco.tipo === 'cronograma') && legenda) {
+      const nome = bloco.dados?.tipoTabela === 'quadro' ? 'Quadro' : 'Tabela';
+      tabelas.push({ numero: `${nome} ${semRotulo(numeros.get(bloco.id), nome)}.`, texto: legenda, ref: bloco.id });
+    }
   }
   // `unip-lista-recuada`: as entradas das listas começam 1,5 em depois da mancha
   // (o `\@dottedtocline` do artigo), e as do sumário não — o `configurações.tex`

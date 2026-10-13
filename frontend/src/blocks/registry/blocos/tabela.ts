@@ -16,6 +16,8 @@ export const tabela: DefinicaoBloco = {
   categoria: 'ilustracao',
   label: 'Tabela',
   fields: [
+    { key: 'tipoTabela', label: 'Tipo', tipo: TIPO_CAMPO.ESCOLHA, opcoes: [['tabela', 'Tabela'], ['quadro', 'Quadro']] },
+    { key: 'cabecalho', label: 'Primeira linha como cabeçalho', tipo: 'alternancia' },
     { key: 'legenda', label: 'Legenda', tipo: TIPO_CAMPO.AREA, inline: true },
     { key: 'nota', label: 'Nota geral', tipo: TIPO_CAMPO.AREA, inline: true },
     { key: 'credito', label: 'Crédito', tipo: TIPO_CAMPO.TEXTO,
@@ -23,12 +25,15 @@ export const tabela: DefinicaoBloco = {
     CAMPO_ETIQUETA,
     { key: 'listrada', label: 'Linhas listradas (amarelo claro)', tipo: 'alternancia' },
   ],
-  dicaInline: 'Clique numa célula para escrever. A primeira linha é o cabeçalho. Os botões acima inserem ou removem linhas e colunas junto da célula selecionada.',
+  dicaInline: 'Clique numa célula para escrever. A primeira linha pode ser usada como cabeçalho. Os botões acima inserem ou removem linhas e colunas junto da célula selecionada.',
   defaults: defaultsDoTipo(TIPO_BLOCO.TABELA),
   colunaPadrao: COLUNA.TEXTO,
   espacos: { antes: 10, depois: 10 },
   fatias: (b, ctx) => {
-    const rotulo = ctx.numeros?.get(b.id) || 'Tabela';
+    const quadro = b.dados?.tipoTabela === 'quadro';
+    const nome = quadro ? 'Quadro' : 'Tabela';
+    const temCabecalho = b.dados?.cabecalho !== false;
+    const rotulo = ctx.numeros?.get(b.id) || nome;
     const { linhas } = modeloDaTabela(b.dados?.tabela);
     const colunas = linhas[0].length;
     const listrada = !!b.dados?.listrada;
@@ -50,10 +55,10 @@ export const tabela: DefinicaoBloco = {
       + '<button type="button" data-tabela-act="adicionar-coluna" title="Inserir coluna à direita da célula selecionada" aria-label="Inserir coluna à direita">+</button>'
       + '<button type="button" data-tabela-act="remover-coluna" title="Remover coluna da célula selecionada" aria-label="Remover coluna"'
       + (colunas > 1 ? '' : ' disabled') + '>✕</button></span></div>';
-    // `de`/`ate` são linhas de DADOS (o cabeçalho não entra na conta): é assim
+    // `de`/`ate` são linhas de DADOS (se ativo, o cabeçalho não entra na conta): é assim
     // que o corte reparte a tabela. O cabeçalho se repete em toda parte; a
     // legenda e os botões pertencem à tabela INTEIRA, não a um pedaço dela.
-    const totalDados = linhas.length - 1;
+    const totalDados = linhas.length - (temCabecalho ? 1 : 0);
     // IDENTIFICAÇÃO ACIMA, FONTE ABAIXO — nos quatro perfis, com as classes que
     // cada CSS já estilizava:
     //   tg-ita        o mockup medido (`sections/08-textuais.html`) traz o
@@ -108,7 +113,7 @@ export const tabela: DefinicaoBloco = {
             + `${comMarcas({ texto: creditoDe(b), ctx, bloco: b, campo: 'credito' })}</span></figcaption>`
           : '';
     const montar = (de: number, ate: number): string => {
-      const classes = ['tabela'];
+      const classes = quadro ? ['tabela', 'quadro'] : ['tabela'];
       if (de > 0) classes.push('tabela-continuacao');
       // `tabela-ultima` é o gancho do traço de fechamento: o IBGE 1993 §8.3 d)
       // manda o traço do rodapé aparecer SÓ na página que tem a última linha.
@@ -117,7 +122,7 @@ export const tabela: DefinicaoBloco = {
       // `(continuação)` nas do meio e `(conclusão)` na última.
       const indicacao = indicacaoDaParte(de, ate, totalDados);
       const grade = gradeDaTabelaFatiada({
-        celulas, atributos, listrada, de, ate, classesExtras: unifesp ? 'unifesp-tabela' : '',
+        celulas, atributos, listrada, temCabecalho, quadro, de, ate, classesExtras: unifesp ? 'unifesp-tabela' : '',
       });
       return `<figure class="${classes.join(' ')}"${attr(b, tabela)}${attrEtiqueta(b)}>`
         + (de === 0 ? acoes : '')
@@ -132,15 +137,19 @@ export const tabela: DefinicaoBloco = {
         + '</figure>';
     };
     return [fatiaDeLinhasDeTabela({
-      base: { tipo: TIPO_BLOCO.TABELA, id: b.id, nome: 'Tabela' },
+      base: { tipo: TIPO_BLOCO.TABELA, id: b.id, nome },
       de: 0, ate: totalDados, montar,
     })];
   },
-  toTeX: (b) => {
+  toTeX: (b, ctx = {}) => {
+    const quadro = b.dados?.tipoTabela === 'quadro';
+    const nome = quadro ? 'Quadro' : 'Tabela';
+    const temCabecalho = b.dados?.cabecalho !== false;
+    const contador = quadro ? 'mtQuadro' : 'table';
     const etiqueta = String(b.dados?.etiqueta || '').trim();
     const credito = creditoDe(b);
     const { especificacao, cabecalho, dados } = gradeDaTabelaTeX(b.dados?.tabela,
-      (celula) => paraLaTeX(celula, textoQuebravelTeX), !!b.dados?.listrada);
+      (celula) => paraLaTeX(celula, textoQuebravelTeX), !!b.dados?.listrada, temCabecalho, quadro);
     // `\refstepcounter{table}` + `\label{}` = número dinâmico no PDF, igual
     // ao da folha; rótulo e legenda vêm abaixo do tabular.
     //
@@ -151,15 +160,21 @@ export const tabela: DefinicaoBloco = {
     // `\tablehead`: é a que se vê na página em que a tabela começa, e o
     // `\tablehead` só desenha nas continuações.
     const complemento = credito ? ` -- ${paraLaTeX(credito)}` : '';
-    return `\\par\\refstepcounter{table}${etiqueta ? `\\label{${etiqueta}}` : ''}\n`
+    // O mapa do documento já resolve reinícios por capítulo e prefixos escritos
+    // pelo autor. O contador interno continua monotônico para âncoras únicas;
+    // a representação usada na legenda e no label acompanha a folha.
+    const numeroQuadro = quadro ? String(ctx.numeros?.get(b.id) ?? '').replace(/^Quadro\s+/, '').trim() : '';
+    const representacaoQuadro = numeroQuadro
+      ? `\\renewcommand{\\themtQuadro}{${paraLaTeX(numeroQuadro)}}\n` : '';
+    return `${quadro ? '\\ifcsname c@mtQuadro\\endcsname\\else\\newcounter{mtQuadro}\\fi\n' : ''}${representacaoQuadro}\\par\\refstepcounter{${contador}}${etiqueta ? `\\label{${etiqueta}}` : ''}\n`
       + `\\begin{center}\\small\n\\begin{supertabular}{${especificacao}}\n  \\hline\n`
-      + `${cabecalho}\n  \\hline\n`
-      + `  \\tablehead{\\hline\n${cabecalho}\n  \\hline}\n`
+      + (temCabecalho ? `${cabecalho}\n  \\hline\n` : '')
+      + (temCabecalho ? `  \\tablehead{\\hline\n${cabecalho}\n  \\hline}\n` : '  \\tablehead{\\hline}\n')
       + `  \\tabletail{\\hline}\n`
       + `${dados}\n  \\hline\n\\end{supertabular}\\end{center}\n`
       + `{\\justifying\\footnotesize\\color{notegray}\n`
-      + ` \\noindent\\textbf{\\textit{\\uline{Tabela \\thetable}}}${complemento}\\par\n`
+      + ` \\noindent\\textbf{\\textit{\\uline{${nome} \\the${contador}}}}${complemento}\\par\n`
       + ` \\vspace{2pt}\\leftskip=0.5cm\\relax ${paraLaTeX(b.dados?.legenda || '')}\\par}`;
   },
-  resumo: (b, ctx) => `Tabela ${ctx.numeros?.get(b.id) || ''} — ${String(textoSimples(b.dados?.legenda)).slice(0, 40)}`,
+  resumo: (b, ctx) => `${ctx.numeros?.get(b.id) || (b.dados?.tipoTabela === 'quadro' ? 'Quadro' : 'Tabela')} — ${String(textoSimples(b.dados?.legenda)).slice(0, 40)}`,
 };

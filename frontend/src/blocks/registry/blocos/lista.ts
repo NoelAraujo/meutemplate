@@ -12,6 +12,7 @@ export const lista: DefinicaoBloco = {
   label: 'Lista',
   fields: [
     { key: 'itens', label: 'Itens', tipo: TIPO_CAMPO.AREA, inline: true },
+    { key: 'estiloNumeracao', label: 'Numeração', tipo: TIPO_CAMPO.ESCOLHA, opcoes: [['decimal', '1. numérica'], ['alfabetica', 'a) alfabética']] },
     { key: 'marcada', label: 'Marcadores', tipo: TIPO_CAMPO.ESCOLHA, opcoes: [['sim', '• marcadores'], ['nao', '1. numerada']] },
   ],
   defaults: defaultsDoTipo(TIPO_BLOCO.LISTA),
@@ -33,7 +34,7 @@ export const lista: DefinicaoBloco = {
     return [fatiaDeItens({
       base: {
         tipo: TIPO_BLOCO.LISTA, id: b.id, nome: 'Lista',
-        atributos: `${attr(b, lista)}${editavel(b, 'itens')}`,
+        atributos: `${attr(b, lista)}${editavel(b, 'itens')}${b.dados?.marcada === 'nao' && b.dados?.estiloNumeracao === 'alfabetica' ? ' type="a" data-lista-alfabetica' : ''}`,
         campoNota: 'itens',
         ordenada: b.dados?.marcada === 'nao',
       },
@@ -44,7 +45,9 @@ export const lista: DefinicaoBloco = {
     const amb = b.dados?.marcada === 'nao' ? 'enumerate' : 'itemize';
     const itens = String(b.dados?.itens || '').split('\n').filter(Boolean)
       .map((i) => `  \\item ${paraLaTeX(i)}`).join('\n');
-    return `\\begin{${amb}}\n${itens}\n\\end{${amb}}`;
+    const formato = amb === 'enumerate' && b.dados?.estiloNumeracao === 'alfabetica'
+      ? '\\renewcommand{\\labelenumi}{\\alph{enumi})}\n' : '';
+    return `\\begin{${amb}}\n${formato}${itens}\n\\end{${amb}}`;
   },
   resumo: (b) => `${String(b.dados?.itens || '').split('\n').filter(Boolean).length} item(ns)`,
 };

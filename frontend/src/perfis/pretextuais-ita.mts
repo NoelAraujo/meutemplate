@@ -433,7 +433,8 @@ export function entradasListasIta({ blocks = [], dados = {}, numeros = new Map()
       figuras.push(item(`Figura ${numeroSemTipo(numeros.get(bloco.id ?? ''), 'Figura', figuras.length + 1)}${separador}${texto(bloco.dados?.legenda) || 'gráfico da equação'}`, '', bloco.id));
     } else if (bloco.tipo === 'tabela' || bloco.tipo === 'cronograma') {
       const legenda = texto(bloco.dados?.legenda);
-      if (legenda) tabelas.push(item(`Tabela ${numeroSemTipo(numeros.get(bloco.id ?? ''), 'Tabela', tabelas.length + 1)}${separador}${legenda}`, '', bloco.id));
+      const nome = bloco.dados?.tipoTabela === 'quadro' ? 'Quadro' : 'Tabela';
+      if (legenda) tabelas.push(item(`${nome} ${numeroSemTipo(numeros.get(bloco.id ?? ''), nome, tabelas.length + 1)}${separador}${legenda}`, '', bloco.id));
     } else if (bloco.tipo === 'prancha') {
       if (numeros.has(bloco.id ?? '')) {
         figuras.push(item(`${numeros.get(bloco.id ?? '')}${separador}${tituloDaFiguraComposta(bloco.dados as Parameters<typeof tituloDaFiguraComposta>[0]) || 'sem legenda'}`, '', bloco.id));

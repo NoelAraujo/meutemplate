@@ -116,11 +116,13 @@ export function indicacaoDaParte(de: number, ate: number, total: number): string
  * se a paridade reiniciasse em cada parte.
  */
 export function gradeDaTabelaFatiada({
-  celulas, atributos, listrada = false, de = 0, ate = celulas.length - 1, classesExtras = '',
+  celulas, atributos, listrada = false, temCabecalho = true, quadro = false, de = 0, ate = celulas.length - (temCabecalho ? 1 : 0), classesExtras = '',
 }: {
   celulas: string[][];
   atributos: AtributosCelulaTabela;
   listrada?: boolean;
+  temCabecalho?: boolean;
+  quadro?: boolean;
   de?: number;
   ate?: number;
   /** Classes do perfil que a grade precisa carregar (ex.: `unifesp-tabela`). */
@@ -129,15 +131,15 @@ export function gradeDaTabelaFatiada({
   const cabecalho = celulas[0] || [''];
   const colunas = Math.max(1, cabecalho.length);
   const renderizarLinha = (linha: string[], i: number): string => `<tr${deveListrarLinha(i, listrada) ? ' class="tabela-linha-listrada"' : ''}>` + linha.map((celula: string, j: number) => {
-    const tag = i === 0 ? 'th' : 'td';
+    const tag = temCabecalho && i === 0 ? 'th' : 'td';
     return `<${tag}${atributos(i, j)}>${celula}</${tag}>`;
   }).join('') + '</tr>';
   const colgroup = '<colgroup>' + Array.from({ length: colunas }, () =>
     `<col style="width:${100 / colunas}%">`).join('') + '</colgroup>';
-  // `de`/`ate` contam linhas de DADOS; no modelo a linha `k` de dados é a `k+1`.
-  const corpo = celulas.slice(de + 1, ate + 1)
-    .map((linha, k) => renderizarLinha(linha, de + 1 + k)).join('');
-  return `<table class="tabela-grade${listrada ? ' tabela-listrada' : ''}${classesExtras ? ' ' + classesExtras : ''}">${colgroup}<thead>${renderizarLinha(cabecalho, 0)}</thead>`
+  // `de`/`ate` contam dados; o deslocamento é 1 apenas com cabeçalho ativo.
+  const corpo = celulas.slice(de + (temCabecalho ? 1 : 0), ate + (temCabecalho ? 1 : 0))
+    .map((linha, k) => renderizarLinha(linha, de + (temCabecalho ? 1 : 0) + k)).join('');
+  return `<table class="tabela-grade${listrada ? ' tabela-listrada' : ''}${quadro ? ' quadro-grade' : ''}${classesExtras ? ' ' + classesExtras : ''}">${colgroup}${temCabecalho ? `<thead>${renderizarLinha(cabecalho, 0)}</thead>` : ''}`
     + `<tbody>${corpo}</tbody></table>`;
 }
 
@@ -166,6 +168,8 @@ export function gradeDaTabelaTeX(
   valor: unknown,
   formatar: FormatadorTabela,
   listrada = false,
+  temCabecalho = true,
+  quadro = false,
 ): { especificacao: string; corpo: string; cabecalho: string; dados: string } {
   const { linhas } = modeloDaTabela(valor);
   const colunas = linhas[0].length;
@@ -174,10 +178,10 @@ export function gradeDaTabelaTeX(
     + (deveListrarLinha(i, listrada) ? '\\rowcolor{codepapertop} ' : '')
     + linha.map(formatar).join(' & ') + ' \\\\');
   return {
-    especificacao: '@{}' + tipo.repeat(colunas) + '@{}',
+    especificacao: quadro ? '|' + Array(colunas).fill(tipo).join('|') + '|' : '@{}' + tipo.repeat(colunas) + '@{}',
     corpo: linhasTeX.join('\n'),
-    cabecalho: linhasTeX[0],
-    dados: linhasTeX.slice(1).join('\n'),
+    cabecalho: temCabecalho ? linhasTeX[0] : '',
+    dados: linhasTeX.slice(temCabecalho ? 1 : 0).join(quadro ? '\n  \\hline\n' : '\n'),
   };
 }
 

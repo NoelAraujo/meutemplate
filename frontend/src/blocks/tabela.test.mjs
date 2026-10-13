@@ -293,3 +293,69 @@ test('a nota geral sai depois da fonte, na ordem do IBGE', async () => {
   })[0].html;
   assert.equal(/tabela-nota-geral/.test(semNota), false);
 });
+
+test('sem cabeçalho a primeira linha permanece célula comum e não repete após corte', () => {
+  const celulas = [['primeira'], ['segunda'], ['terceira']];
+  const atributos = (i) => ` data-linha="${i}"`;
+  const inicio = gradeDaTabelaFatiada({ celulas, atributos, temCabecalho: false, de: 0, ate: 1 });
+  assert.doesNotMatch(inicio, /<thead>|<th[ >]/);
+  assert.match(inicio, /<td data-linha="0">primeira/);
+  const fim = gradeDaTabelaFatiada({ celulas, atributos, temCabecalho: false, de: 1, ate: 3 });
+  assert.doesNotMatch(fim, /primeira/);
+  assert.match(fim, /segunda.*terceira/);
+  const tex = gradeDaTabelaTeX({ linhas: celulas }, (s) => s, false, false, true);
+  assert.equal(tex.cabecalho, '');
+  assert.match(tex.dados, /primeira.*\n.*hline/);
+  assert.match(tex.especificacao, /^\|.*\|$/);
+});
+
+test('quadro conserva identificação e referência próprias, com células comuns', async () => {
+  const { tabela } = await import('./registry/blocos/tabela.ts');
+  const { numerarBlocos } = await import('../paginar/numeracao.ts');
+  const quadro = { id: 'q1', tipo: 'tabela', dados: { tipoTabela: 'quadro', cabecalho: false,
+    tabela: { linhas: [['A', 'B'], ['C', 'D']] }, etiqueta: 'qua-1', legenda: 'Comparação' } };
+  const { numeros, rotulos } = numerarBlocos({ blocks: [quadro] });
+  assert.equal(numeros.get('q1'), 'Quadro 1');
+  assert.equal(rotulos.get('qua-1').nome, 'Quadro');
+  const fatia = tabela.fatias(quadro, { numeros, literal: false })[0];
+  assert.match(fatia.html, /quadro-grade/);
+  assert.doesNotMatch(fatia.html, /<thead>|<th[ >]/);
+  assert.match(fatia.html, /A.*B.*C.*D/);
+  assert.match(tabela.toTeX(quadro), /refstepcounter\{mtQuadro\}/);
+  assert.match(tabela.toTeX(quadro), /Quadro \\themtQuadro/);
+});
+
+test('lista alfabética preserva letras após corte e exporta a) em LaTeX', async () => {
+  const { lista } = await import('./registry/blocos/lista.ts');
+  const bloco = { id: 'l1', tipo: 'lista', dados: { marcada: 'nao', estiloNumeracao: 'alfabetica', itens: 'Um\nDois\nTrês' } };
+  const fatia = lista.fatias(bloco, { literal: false, contadorNotas: { prox: 0 } })[0];
+  assert.match(fatia.html, /type="a" data-lista-alfabetica/);
+  const { fatiaDeItens } = await import('../paginar/fatias.ts');
+  const continuacao = fatiaDeItens({ base: fatia, itens: [{ html: 'Um' }, { html: 'Dois' }, { html: 'Três' }], de: 1, ate: 3 });
+  assert.match(continuacao.html, /start="2"/);
+  assert.match(continuacao.html, /type="a"/);
+  assert.match(lista.toTeX(bloco), /\\alph\{enumi\}\)/);
+});
+
+test('Quadro exportado segue reinício e prefixo de capítulo da folha em todos os perfis', async () => {
+  const { tabela } = await import('./registry/blocos/tabela.ts');
+  const { numerarBlocos } = await import('../paginar/numeracao.ts');
+  const capitulo = (id, numero, prefixo = '') => ({ id, tipo: 'capitulo', dados: { numero, prefixo } });
+  const quadro = (id) => ({ id, tipo: 'tabela', dados: { tipoTabela: 'quadro', cabecalho: false,
+    etiqueta: id, legenda: 'Quadro', tabela: { linhas: [['texto inicial'], ['texto final']] } } });
+  for (const perfil of ['artbook', 'tg-ita', 'tese-ita', 'tcc-unip', 'tese-unifesp']) {
+    const blocks = [capitulo('c1', '2'), quadro('q1'), quadro('q2'), capitulo('c2', '5', 'A'), quadro('q3')];
+    const { numeros } = numerarBlocos({ estilo: { id: perfil }, blocks });
+    const porCapitulo = ['tg-ita', 'tese-ita'].includes(perfil);
+    const esperados = porCapitulo ? ['2.1', '2.2', 'A.1'] : ['1', '2', '3'];
+    blocks.filter((b) => b.tipo === 'tabela').forEach((b, i) => {
+      assert.equal(numeros.get(b.id), `Quadro ${esperados[i]}`);
+      const tex = tabela.toTeX(b, { numeros, perfil });
+      assert.ok(tex.includes(`\\renewcommand{\\themtQuadro}{${esperados[i]}}`), `${perfil}: ${b.id}`);
+      assert.ok(tex.indexOf('\\renewcommand{\\themtQuadro}') < tex.indexOf('\\refstepcounter{mtQuadro}'));
+      assert.match(tex, /tablehead\{\\hline\}/);
+      assert.equal((tex.match(/texto inicial/g) || []).length, 1);
+      assert.equal((tex.match(/texto final/g) || []).length, 1);
+    });
+  }
+});

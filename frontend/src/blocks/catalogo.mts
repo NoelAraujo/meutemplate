@@ -93,7 +93,7 @@ const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = 
   subsubsubsecao: { campos: [campo('titulo', 'texto', 'Título da subsubsubseção.')], defaults: { titulo: 'Nova subsubsubseção' } },
   paragrafo: { campos: [campo('texto', 'area', 'Texto corrido; aceita marcação inline.', { inline: true })], defaults: { texto: 'Escreva aqui. Uma linha em branco começa outro parágrafo.' } },
   lista: {
-    campos: [campo('itens', 'area', 'Um item por linha.', { inline: true }), campo('marcada', 'simnao', 'Usa marcadores em vez de numeração.', { valores: ['sim', 'nao'] })],
+    campos: [campo('itens', 'area', 'Um item por linha.', { inline: true }), campo('estiloNumeracao', 'texto', 'Estilo da lista numerada.', { valores: ['decimal', 'alfabetica'], obrigatorio: false }), campo('marcada', 'simnao', 'Usa marcadores em vez de numeração.', { valores: ['sim', 'nao'] })],
     defaults: { itens: 'Primeiro item\nSegundo item', marcada: 'sim' },
   },
   codigo: {
@@ -109,7 +109,7 @@ const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = 
     defaults: { unidade: 'Trimestre', periodos: '12', atividades: 'Revisão bibliográfica | 1-5\nPreparação dos dados | 2-5\nDesenvolvimento do modelo | 2-7\nImplementação e experimentos | 8-11\nAnálise dos resultados | 9-11\nRedação dos relatórios | 4, 8, 12', mostrarNomes: true, mostrarDetalhes: true, descricoes: [], legenda: 'Cronograma de atividades do projeto.', etiqueta: '' },
   },
   tabela: {
-    campos: [campo('legenda', 'area', 'Legenda da tabela.', { inline: true }), campo('credito', 'texto', 'Crédito da tabela.'), campo('nota', 'area', 'Nota geral: explica os sinais convencionais usados nas células (IBGE 1993 §4.8.2).', { inline: true }), campo('etiqueta', 'texto', 'Chave para referências cruzadas.'), campo('listrada', 'booleano', 'Alterna a cor das linhas.'), campo('tabela', 'tabela', 'Células organizadas em linhas e colunas.', { campos: [campo('linhas', 'linhas', 'Matriz de células de texto.')] })],
+    campos: [campo('tipoTabela', 'texto', 'Tabela numérica ou quadro textual.', { valores: ['tabela', 'quadro'], obrigatorio: false }), campo('cabecalho', 'booleano', 'Trata a primeira linha como cabeçalho.', { obrigatorio: false }), campo('legenda', 'area', 'Legenda da tabela.', { inline: true }), campo('credito', 'texto', 'Crédito da tabela.'), campo('nota', 'area', 'Nota geral: explica os sinais convencionais usados nas células (IBGE 1993 §4.8.2).', { inline: true }), campo('etiqueta', 'texto', 'Chave para referências cruzadas.'), campo('listrada', 'booleano', 'Alterna a cor das linhas.'), campo('tabela', 'tabela', 'Células organizadas em linhas e colunas.', { campos: [campo('linhas', 'linhas', 'Matriz de células de texto.')] })],
     defaults: { legenda: 'O que a tabela mostra.', credito, nota: '', etiqueta: '', listrada: false, tabela: { linhas: [['Coluna A', 'Coluna B'], ['valor 1', 'valor 2']] } },
   },
   figura: {

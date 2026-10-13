@@ -45,13 +45,13 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
   // No Artbook, flutuantes e equações correm pelo documento inteiro. O perfil
   // TG ITA também mantém a contagem de programas global, mas reinicia figuras,
   // tabelas e equações em cada capítulo, como o exemplo 4.1 do modelo.
-  const contagem: Record<string, number> = { capitulo: 0, secao: 0, subsecao: 0, subsubsecao: 0, subsubsubsecao: 0, figura: 0, programa: 0, equacao: 0, tabela: 0 };
+  const contagem: Record<string, number> = { capitulo: 0, secao: 0, subsecao: 0, subsubsecao: 0, subsubsubsecao: 0, figura: 0, programa: 0, equacao: 0, tabela: 0, quadro: 0 };
   const tgIta = doc.estilo?.id === 'tg-ita';
   // A pós-graduação do ITA conta figura/tabela/equação por capítulo, como o TG
   // (o modelo traz "FIGURA 1.2" e "TABELA 4.1"). O UNIFESP conta tudo em
   // sequência contínua ("Figura 1", "Tabela 1", norma 3), como o Artbook.
   const numerarPorCapitulo = tgIta || doc.estilo?.id === 'tese-ita';
-  const contagemPorCapitulo: Record<string, number> = { figura: 0, equacao: 0, tabela: 0 };
+  const contagemPorCapitulo: Record<string, number> = { figura: 0, equacao: 0, tabela: 0, quadro: 0 };
   const contagensPosTextuais = new Map<string, any>();
 
   /** Etiqueta escrita pelo usuário -> o que o `\ref{}` resolve. */
@@ -133,6 +133,7 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
         contagemPorCapitulo.figura = 0;
         contagemPorCapitulo.equacao = 0;
         contagemPorCapitulo.tabela = 0;
+        contagemPorCapitulo.quadro = 0;
       }
       prefixo.set(b.id, prefixoDoCapitulo(b));
       numeros.set(b.id, b.dados.numero || String(contagem.capitulo));
@@ -218,9 +219,11 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
       registrarRotulo(b.dados.etiqueta, 'tabela', 'Tabela', numero, b.id);
     },
     tabela(b) {
-      const numero = proximoNumero('tabela');
-      numeros.set(b.id, `Tabela ${numero}`);
-      registrarRotulo(b.dados.etiqueta, 'tabela', 'Tabela', numero, b.id);
+      const quadro = b.dados.tipoTabela === 'quadro';
+      const nome = quadro ? 'Quadro' : 'Tabela';
+      const numero = proximoNumero(quadro ? 'quadro' : 'tabela');
+      numeros.set(b.id, `${nome} ${numero}`);
+      registrarRotulo(b.dados.etiqueta, 'tabela', nome, numero, b.id);
     },
     equacao(b) {
       // Com figura, o bloco vira FIGURA na folha e entra na MESMA contagem das
