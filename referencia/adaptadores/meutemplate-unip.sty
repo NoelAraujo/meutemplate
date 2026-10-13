@@ -23,8 +23,15 @@
   \RequirePackage[scaled]{helvet}%
   \renewcommand{\familydefault}{\sfdefault}%
 }{%
-  \PackageWarning{meutemplate-unip}{%
-    helvet (texlive-helvet) nao instalado: o texto sai na fonte padrao}%
+  % Sem as métricas do `helvet`, o TeX Gyre Heros (clone da Helvetica, no
+  % `tex-gyre`) mantém o texto sem serifa em vez de cair na Computer Modern.
+  \IfFileExists{tgheros.sty}{%
+    \RequirePackage{tgheros}%
+    \renewcommand{\familydefault}{\sfdefault}%
+  }{%
+    \PackageWarning{meutemplate-unip}{%
+      helvet (texlive-helvet) nao instalado: o texto sai na fonte padrao}%
+  }%
 }
 \RequirePackage{meutemplate-academico}
 
@@ -34,8 +41,31 @@
 
 % Capítulo vira SEÇÃO numerada (é `article`) e a seção do editor vira
 % subseção — a hierarquia do modelo.
-\renewcommand{\mtoTituloPrimario}[1]{\section{#1}}
+% Capítulo em caixa alta, no texto e no sumário ("1 INTRODUÇÃO"), como a folha.
+\renewcommand{\mtoTituloPrimario}[1]{\section{\MakeUppercase{#1}}}
 \renewcommand{\mtoTituloSecundario}[1]{\subsection{#1}}
+
+% Identificação de ilustração/tabela (`legenda-unip-identificacao` e
+% `legenda-unip-fonte` do tcc-unip.css): à esquerda, no x da ilustração,
+% "Figura 2 – título" acima e "Fonte: ..." abaixo.
+\renewcommand{\mtoLegendaFormato}{\raggedright\small}
+\renewcommand{\mtoFonteFormato}{\raggedright\small}
+\renewcommand{\mtoLegendaSeparador}{~--~}
 
 % Corpo e entrelinha medidos: 11,9552 pt / 21,6687 pt (`tcc-unip.css` l.24-25).
 \AtBeginDocument{\fontsize{11.9552}{21.6687}\selectfont}
+
+% Frente e verso (o padrão do modelo): `\mtoFrenteVerso`, emitido pelo gerador,
+% faz cada folha pré-textual, as referências e os pós-textuais abrirem em página
+% ÍMPAR, como a folha do editor desenha. O verso inserido sai sem número.
+\newcommand{\mtoFrenteVerso}{%
+  \renewcommand{\cleardoublepage}{\clearpage\ifodd\c@page\else
+    \hbox{}\thispagestyle{empty}\newpage\fi}%
+  \renewcommand{\mtoQuebraPos}{\cleardoublepage}}
+
+% Títulos das listas e do sumário como a folha os escreve.
+\addto\captionsbrazil{%
+  \renewcommand{\listfigurename}{LISTA DE ILUSTRAÇÕES}%
+  \renewcommand{\listtablename}{LISTA DE TABELAS}%
+  \renewcommand{\contentsname}{SUMÁRIO}%
+  \renewcommand{\refname}{REFERÊNCIAS}}

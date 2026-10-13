@@ -18,6 +18,7 @@
 // ============================================================================
 
 import { paraLaTeX } from '../inline.ts';
+import { apresentacaoOrientador } from './orientacao-ita.mts';
 import { normalizarAutores } from './pretextuais-ita.mts';
 
 export interface DadosPretextuaisUnip {
@@ -74,21 +75,27 @@ function folhaDeRosto(dados: DadosPretextuaisUnip): string {
   const autores = AUTORES(dados);
   const titulo = texto(dados.titulo);
   const subtitulo = texto(dados.subtitulo);
-  const natureza = texto(dados.natureza)
-    || `Trabalho de Conclusão de Curso apresentado à Universidade Paulista -- UNIP${texto(dados.curso) ? `, para obtenção do título de graduação em ${texto(dados.curso)}` : ''}.`;
+  // A MESMA regra da folha (`gerarPaginasPretextuaisUnip`): o texto livre só
+  // vale sem grau escolhido; com grau, a frase do modelo com o curso.
+  const graus: Record<string, string> = { bacharelado: 'bacharel', licenciatura: 'licenciado', tecnologia: 'tecnólogo' };
+  const grau = dados.grauGraduacao === 'outro' ? texto(dados.tituloGraduacao) : (graus[String(dados.grauGraduacao)] || 'graduação');
+  const natureza = texto(dados.natureza) && !dados.grauGraduacao
+    ? texto(dados.natureza)
+    : `Trabalho de conclusão de curso para obtenção do título de ${grau} em ${texto(dados.curso) || '[curso]'} apresentado à Universidade Paulista -- UNIP.`;
   const orientador = texto(dados.orientador);
   const coorientador = texto(dados.coorientador);
   const temCoorientador = dados.temCoorientador !== false && !!coorientador;
-  // "Orientador: Prof. Dr. Nome" — o modelo oficial escreve assim
-  // (`02-folhaRosto.tex` l.19: \textbf{Orientador:} Prof. Dr. ...).
-  const comTitulo = (titulo: string, nome: string): string =>
-    `${texto(titulo) ? `${paraLaTeX(texto(titulo))} ` : ''}${paraLaTeX(nome)}`;
-  const orientacao = (orientador
-    ? `\\textbf{Orientador:} ${comTitulo(texto(dados.orientadorTitulo), orientador)}`
-    : '')
-    + (temCoorientador
-      ? `\\\\[1pc]\\textbf{Coorientador:} ${comTitulo(texto(dados.coorientadorTitulo), coorientador)}`
-      : '');
+  // "Orientadora: Profa. Dra. Nome" — papel com gênero e titulação, como a
+  // folha (`apresentacaoOrientador`); o modelo oficial escreve
+  // `\textbf{Orientador:} Prof. Dr. ...` (`02-folhaRosto.tex` l.19).
+  const linhaOrientacao = (pessoa: 'orientador' | 'coorientador', nome: string): string => {
+    const info = apresentacaoOrientador({ ...dados, orientacaoPessoa: pessoa } as never);
+    // `orientadorTitulo` (texto livre) é o campo antigo: vale sem a titulação.
+    const titulo = info.titulo || texto(dados[`${pessoa}Titulo`]);
+    return `\\textbf{${info.papel}:} ${titulo ? `${paraLaTeX(titulo)} ` : ''}${paraLaTeX(nome)}`;
+  };
+  const orientacao = (orientador ? linhaOrientacao('orientador', orientador) : '')
+    + (temCoorientador ? `\\\\[1pc]${linhaOrientacao('coorientador', coorientador)}` : '');
   return SEM_FOLIO
     + '\\begin{center}\n'
     + (autores.length ? `  {${autores.map((autor) => paraLaTeX(autor)).join('\\\\')}\\par}\n` : '')
@@ -171,12 +178,15 @@ function folhaDeAprovacao(dados: DadosPretextuaisUnip): string {
     + '\\clearpage\n';
 }
 
+/** Errata (opcional): logo depois da ficha, antes da aprovação. */
+function errata(dados: DadosPretextuaisUnip): string {
+  if (!dados.temErrata || !texto(dados.errata)) return '';
+  return SEM_FOLIO + '\\begin{center}{\\bfseries ERRATA\\par}\\end{center}\n\\vspace{6mm}\n'
+    + `${paraLaTeX(texto(dados.errata))}\\par\n\\clearpage\n`;
+}
+
 function textosOpcionais(dados: DadosPretextuaisUnip): string {
   const partes: string[] = [];
-  if (dados.temErrata && texto(dados.errata)) {
-    partes.push(SEM_FOLIO + '\\begin{center}{\\bfseries ERRATA\\par}\\end{center}\n\\vspace{6mm}\n'
-      + `${paraLaTeX(texto(dados.errata))}\\par\n\\clearpage\n`);
-  }
   if (dados.temDedicatoria !== false && texto(dados.dedicatoria)) {
     partes.push(SEM_FOLIO + '\\vspace*{\\fill}\n\\begin{flushright}\n'
       + `\\begin{minipage}{82mm}\\itshape ${paraLaTeX(texto(dados.dedicatoria))}\\end{minipage}\\par\n`
@@ -222,13 +232,26 @@ function resumoEAbstract(dados: DadosPretextuaisUnip): string {
  * `.lof`/`.lot`, que o segundo passe preenche.
  */
 export function texDosPretextuaisUnip(dados: DadosPretextuaisUnip = {}): string {
+  // Frente e verso (o padrão do modelo e da folha): cada folha pré-textual abre
+  // numa página ÍMPAR, com o verso em branco — só a ficha fica no verso do
+  // rosto. `\mtoFrenteVerso` (meutemplate-unip.sty) troca o `\clearpage` por
+  // `\cleardoublepage` e faz o mesmo nas referências e pós-textuais.
+  const frenteVerso = dados.frenteVerso !== false;
+  const virar = (folha: string): string => (frenteVerso ? folha.replace(/\\clearpage\n$/u, '\\cleardoublepage\n') : folha);
+  const lista = (comando: string): string => `${comando}\n${frenteVerso ? '\\cleardoublepage' : '\\clearpage'}\n`;
   return '% ===== pré-textuais da UNIP (folhas nossas, medidas do CSS) =====\n'
-    + capa(dados)
+    + (frenteVerso ? '\\mtoFrenteVerso\n' : '')
+    + virar(capa(dados))
     + folhaDeRosto(dados)
-    + fichaCatalografica(dados)
-    + textosOpcionais(dados)
-    + folhaDeAprovacao(dados)
-    + resumoEAbstract(dados)
-    + '\\listoffigures\n\\listoftables\n\n'
-    + '\\tableofcontents\n';
+    + virar(fichaCatalografica(dados))
+    + virar(errata(dados))
+    // A ordem da folha: aprovação logo depois da ficha, e só então as opcionais.
+    + virar(folhaDeAprovacao(dados))
+    + textosOpcionais(dados).split(/(?<=\\clearpage\n)/u).map(virar).join('')
+    + resumoEAbstract(dados).split(/(?<=\\clearpage\n)/u).map(virar).join('')
+    // Cada lista e o sumário em página própria, e as listas só com o flag que a
+    // folha usa (`temListaFiguras`/`temListaTabelas`).
+    + (dados.temListaFiguras ? lista('\\listoffigures') : '')
+    + (dados.temListaTabelas ? lista('\\listoftables') : '')
+    + lista('\\tableofcontents');
 }

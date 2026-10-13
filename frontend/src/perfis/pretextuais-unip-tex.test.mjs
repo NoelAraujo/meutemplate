@@ -66,7 +66,8 @@ test('a folha de rosto repete a natureza no bloco de 82 mm e escreve a orientaç
     'a natureza ocupa 82 mm encostados à direita (CSS .unip-rosto-natureza l.347)');
   assert.ok(tex.includes('\\textbf{Orientador:} Prof. Dr. Adalberto Santos Dupont'),
     'a orientação sai como no modelo (02-folhaRosto.tex l.19)');
-  assert.ok(tex.includes('\\textbf{Coorientador:} Doralice Serra'));
+  // O papel é o da folha (`apresentacaoOrientador`): "Co-orientador", com hífen.
+  assert.ok(tex.includes('\\textbf{Co-orientador:} Doralice Serra'));
   assert.ok(!tex.includes('Orientador: Prof. Dr.:'), 'nada de dois-pontos duplos');
 });
 
@@ -101,7 +102,7 @@ test('o rótulo das palavras-chave é da FOLHA: Palavras-chave no resumo, Keywor
   assert.ok(tex.indexOf('RESUMO') < tex.indexOf('ABSTRACT'));
 });
 
-test('folha desligada ou vazia não sai, e as listas e o sumário são sempre', () => {
+test('folha desligada ou vazia não sai; o sumário é sempre e as listas seguem os flags', () => {
   const magro = texDosPretextuaisUnip({ titulo: 'Só o título' });
   for (const ausente of ['AGRADECIMENTOS', 'ERRATA', 'Isaac Newton']) {
     assert.ok(!magro.includes(ausente), `não deveria sair: ${ausente}`);
@@ -109,9 +110,12 @@ test('folha desligada ou vazia não sai, e as listas e o sumário são sempre', 
   // O resumo vazio NÃO vira folha: uma página com o título `RESUMO` e nada
   // embaixo é pior que a ausência dela.
   assert.ok(!magro.includes('RESUMO'), 'resumo sem texto não gera folha');
-  for (const sempre of ['UNIVERSIDADE PAULISTA -- UNIP', 'BANCA EXAMINADORA',
-    '\\listoffigures', '\\listoftables', '\\tableofcontents']) {
+  for (const sempre of ['UNIVERSIDADE PAULISTA -- UNIP', 'BANCA EXAMINADORA', '\\tableofcontents']) {
     assert.ok(magro.includes(sempre), `faltou ${sempre}`);
   }
+  // As listas seguem os flags da folha (`temListaFiguras`/`temListaTabelas`).
+  assert.ok(!magro.includes('\\listoffigures') && !magro.includes('\\listoftables'));
+  const comListas = texDosPretextuaisUnip({ titulo: 'T', temListaFiguras: true, temListaTabelas: true });
+  assert.ok(comListas.includes('\\listoffigures') && comListas.includes('\\listoftables'));
   assert.ok(magro.includes('Cidade') && magro.includes('Ano'));
 });
