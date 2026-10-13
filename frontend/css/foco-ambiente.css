@@ -1,0 +1,108 @@
+/* Ambiente Foco Essencial: só a bancada em tela. Os tokens ficam dentro de
+   .app para a barra superior manter as próprias cores e o papel conservar a
+   geometria medida pelo paginador e pela impressão. */
+@media screen {
+  :root:not([data-tema="escuro"]) .app {
+    --ui-fundo: var(--tema-fundo);
+    --ui-painel: var(--tema-painel);
+    --ui-painel-2: var(--tema-painel-2);
+    --ui-linha: var(--tema-linha);
+    --ui-linha-forte: var(--tema-linha-forte);
+    --ui-suave: var(--tema-suave);
+    --ui-texto: var(--tema-texto);
+    --ui-acento: var(--tema-acento);
+    --ui-acento-fraco: var(--tema-acento-fraco);
+    --ui-sombra: 0 1px 2px rgb(30 45 65 / 7%);
+    --ui-sombra-alta: 0 10px 26px rgb(30 45 65 / 12%);
+    --ui-sombra-papel: 0 1px 3px rgb(30 45 65 / 9%), 0 14px 34px rgb(30 45 65 / 11%);
+  }
+
+  :root:not([data-tema="escuro"]) .app .area {
+    background: radial-gradient(ellipse at 50% 0%, var(--ui-painel) 0%, var(--ui-fundo) 54%, #E7EDF5 100%);
+  }
+
+  :root:not([data-tema="escuro"]) .app .painel {
+    background: linear-gradient(180deg, var(--ui-painel) 0%, var(--ui-painel-2) 100%);
+  }
+
+  :root:not([data-tema="escuro"]) .app .paginas > .papel {
+    outline: 1px solid #dbe1e9;
+    box-shadow: var(--ui-sombra-papel);
+  }
+}
+
+/* Cabeçalho Foco: projeto e ações na primeira faixa; menus na segunda.
+   Os mesmos nós e IDs continuam sendo usados pelo runtime do editor. */
+.barra-foco-acoes { display: none; }
+@media screen and (min-width: 681px) {
+  :root:not([data-tema="escuro"]) .barra {
+    --ui-painel: var(--tema-painel);
+    --ui-painel-2: var(--tema-painel-2);
+    --ui-linha: var(--tema-linha);
+    --ui-suave: var(--tema-suave);
+    --ui-texto: var(--tema-texto);
+    --ui-acento: var(--tema-acento);
+    --ui-acento-fraco: var(--tema-acento-fraco);
+  }
+  .barra {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+    grid-template-rows: 56px 44px;
+    gap: 0 24px;
+    min-height: 100px;
+    padding: 0 24px;
+  }
+  .barra .barra-marca { grid-column: 1; grid-row: 1; gap: 9px; }
+  .barra h1 { font-size: 20px; font-weight: 600; }
+  .barra .barra-marca-icone { width: 30px; height: 33px; }
+  .barra .barra-marca .projeto-chip { max-width: min(44vw, 420px); }
+  .barra .projeto-chip-nome { max-width: none; font-size: 14px; font-weight: 550; }
+  .barra .projeto-chip-estado { font-size: 11px; }
+  .barra .espaco { display: none; }
+  .barra .barra-foco-acoes {
+    display: flex; align-items: center; gap: 12px; grid-column: 3; grid-row: 1;
+  }
+  .barra-foco-acoes button, .barra .barra-acao {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 36px; padding: 7px 13px; border-radius: 5px;
+    font-size: 12px; white-space: nowrap;
+  }
+  .barra-foco-acoes button.principal { font-weight: 600; }
+  /* Desfazer/Refazer: só ícone, colados, e um fio separando das ações. */
+  .barra-foco-acoes .barra-historico {
+    display: flex; gap: 2px; padding-inline-end: 10px; margin-inline-end: -2px;
+    border-inline-end: 1px solid var(--ui-linha);
+  }
+  .barra-foco-acoes .barra-historico button {
+    width: 34px; min-height: 34px; padding: 0;
+    border-color: transparent; background: transparent; color: var(--ui-texto);
+  }
+  .barra-foco-acoes .barra-historico button:hover:not(:disabled) { background: var(--ui-painel-2); border-color: var(--ui-linha); }
+  .barra-foco-acoes .barra-historico button:disabled { opacity: .35; cursor: default; }
+  .barra-foco-acoes button.principal:hover:not(:disabled) { background: color-mix(in srgb, var(--ui-acento) 88%, #000); border-color: var(--ui-acento); }
+  .barra :is(#conta-editor-svelte, #voz-editor-svelte) { grid-row: 1; justify-self: end; }
+  .barra #conta-editor-svelte { grid-column: 4; }
+  .barra #voz-editor-svelte { grid-column: 5; }
+  .barra :is(#conta-editor-svelte, #voz-editor-svelte):empty { display: none; }
+  .barra .barra-menus {
+    grid-column: 1 / -1; grid-row: 2; align-self: stretch;
+    margin-inline: -24px; padding-inline: 21px; padding-inline-start: 78px; gap: 2px;
+    border-top: 1px solid var(--ui-linha);
+  }
+  .barra .barra-menu-trigger { min-height: 30px; padding-inline: 9px; font-size: 12px; }
+  .barra .barra-acao { margin: 0; border-color: var(--ui-linha); background: var(--ui-painel-2); }
+  .barra-foco-acoes button:focus-visible, .barra .barra-acao:focus-visible { outline: 2px solid var(--ui-acento); outline-offset: 3px; }
+}
+  .barra > .barra-acao {
+    grid-column: 2; grid-row: 1; justify-self: start;
+    width: max-content; max-width: min(28vw, 240px); margin-inline-start: 0;
+  }
+@media screen and (min-width: 681px) and (max-width: 1000px) {
+  .barra { column-gap: 12px; padding-inline: 16px; }
+  .barra .barra-menus { margin-inline: -16px; padding-inline: 13px; padding-inline-start: 70px; }
+  .barra .projeto-chip-estado, .barra .projeto-chip-revisao { display: none; }
+  .barra .barra-foco-acoes { gap: 6px; }
+  .barra-foco-acoes button, .barra .barra-acao { padding-inline: 9px; }
+  .barra h1 { font-size: 17px; }
+}
+@media print { .barra-foco-acoes { display: none; } }

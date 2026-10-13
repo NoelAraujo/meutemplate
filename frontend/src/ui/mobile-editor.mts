@@ -143,7 +143,9 @@ function agendarAtualizacao(): void {
 }
 
 function ativarAba(alvo: ParentNode | null, id: string): void {
-  alvo?.querySelector<HTMLButtonElement>(`[data-tab="${id}"]`)?.click();
+  const seletor = `[data-tab="${id}"]`;
+  (alvo?.querySelector<HTMLButtonElement>(seletor)
+    ?? document.querySelector<HTMLButtonElement>(`.trilho-foco ${seletor}`))?.click();
 }
 
 function atualizarBotoes(modo: ModoCelular): void {

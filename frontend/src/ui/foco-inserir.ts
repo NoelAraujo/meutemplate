@@ -1,0 +1,241 @@
+import { blocks } from '../blocks/registry.ts';
+import { novaFiguraComposta } from '../blocks/figura-composta.mts';
+import { novaLinhaPrancha } from '../blocks/prancha.mts';
+import { esc } from '../esc.ts';
+import { vistaReferencia, enviarReferencia } from './foco-inserir-referencias.ts';
+
+interface Vista { title: string; body: string; back?: string; }
+interface Opcoes {
+  aoAdicionar(tipo: string, dados: Record<string, unknown>): void;
+  guardarImagem?: (arquivo: File | Blob) => Promise<string | null>;
+}
+const insIcon = (d: string): string => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const insIcons: Record<string, string> ={
+ capitulo:'<path d="M5 4h10l4 4v12H5z"/><path d="M9 11h6M9 15h4"/>',secao:'<path d="M6 6h12M6 12h8M6 18h5"/>',
+ paragrafo:'<path d="M5 6h14M5 10h14M5 14h14M5 18h9"/>',lista:'<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="5" cy="6" r="1"/><circle cx="5" cy="12" r="1"/><circle cx="5" cy="18" r="1"/>',
+ citacao:'<path d="M7 7h4v4c0 3-1.5 5-4 6M14 7h4v4c0 3-1.5 5-4 6"/>',equacao:'<path d="M5 8h6M8 5v6M13 7l6 6M19 7l-6 6M5 17h6"/>',
+ figura:'<path d="M4 5.5h16v13H4z"/><path d="m4 15 4.5-4.5 4 4 2.5-2.5 5 5"/><path d="M8.5 9.5h.01"/>',tabela:'<path d="M4 5h16v14H4zM4 10h16M4 15h16M10 5v14"/>',
+ codigo:'<path d="m9 8-4 4 4 4M15 8l4 4-4 4"/>',referencia:'<path d="M12 6.5C9.9 5 7.5 4.5 4.5 4.5v13c3 0 5.4.5 7.5 2 2.1-1.5 4.5-2 7.5-2v-13c-3 0-5.4.5-7.5 2z"/><path d="M12 6.5v13"/>'
+};
+Object.assign(insIcons, {
+ pretextuais: '<path d="M8 3h12v15H8zM4 7v14h12M11 7h6M11 11h6M11 15h3"/>',
+ cientifico: '<path d="M9 3h6M10 3v7l-6 9a1 1 0 0 0 1 2h14a1 1 0 0 0 1-2l-6-9V3M7 15h10"/>',
+ cronograma: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M7 14h5M12 18h5"/>',
+ prancha: '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M12 4v16M3 12h18"/>',
+ 'nota-lateral': '<path d="M4 5h10v14H4zM18 7h3M18 11h3M18 15h3M7 9h4M7 13h4"/>',
+ indice: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+ 'objeto-3d': '<path d="m12 3 9 5v8l-9 5-9-5V8zM3 8l9 5 9-5M12 13v8"/>',
+ apendice: '<path d="M5 3h10l4 4v14H5zM15 3v4h4M8 13h8M12 9v8"/>',
+ anexo: '<path d="M5 3h10l4 4v14H5zM15 3v4h4M9 16l5-5a2 2 0 0 0-3-3l-4 4a3 3 0 0 0 4 4l4-4"/>',
+});
+
+/** Aparência compartilhada por todos os itens da paleta de inserção. */
+export function conteudoDoItemInserir(tipo: string, rotulo: string, descricao: string, submenu = false): string {
+ const icone = insIcons[tipo.startsWith('pretextuais-') ? 'pretextuais' : tipo] ?? insIcons.paragrafo;
+ return `${insIcon(icone)}<span><strong>${esc(rotulo)}</strong><small>${esc(descricao)}</small></span>${submenu ? '<span class="insert-chevron" aria-hidden="true">›</span>' : ''}`;
+}
+
+const insCatalog: Array<{cat:string;items:Array<{id:string;label:string;desc:string;sub?:boolean}>}> =[
+ {cat:'Abertura',items:[{id:'capitulo',label:'Capítulo',desc:'Abre um capítulo do trabalho'}]},
+ {cat:'Texto principal',items:[
+  {id:'secao',label:'Seção',desc:'Seção, subseção e níveis seguintes',sub:true},
+  {id:'paragrafo',label:'Parágrafo',desc:'Texto corrido do trabalho'},
+  {id:'lista',label:'Lista',desc:'Com marcadores, numerada ou alfabética',sub:true},
+  {id:'citacao',label:'Citação longa',desc:'Mais de três linhas, com recuo'},
+  {id:'equacao',label:'Equação',desc:'Expressão matemática em LaTeX'}]},
+ {cat:'Figuras, tabelas e código',items:[
+  {id:'figura',label:'Figura',desc:'Do computador, por URL, TikZ ou composta',sub:true},
+  {id:'tabela',label:'Tabela',desc:'Escolha linhas e colunas iniciais',sub:true},
+  {id:'codigo',label:'Código',desc:'Código-fonte com linguagem'}]},
+ {cat:'Referências',items:[{id:'referencia',label:'Referência',desc:'Por DOI, BibTeX ou preenchendo os campos',sub:true}]}
+];
+
+const opt=(action:string,label:string,desc='')=>`<button type="button" class="fly-opt" data-fly="${action}"><span><strong>${label}</strong>${desc?`<small>${desc}</small>`:''}</span></button>`;
+const views: Record<string, () => Vista> = {
+ secao:()=>({title:'Seção',body:[1,2,3,4].map(n=>opt(`do:secao:${n}`,['Seção','Subseção','Subsubseção','Subsubsubseção'][n-1],['1.º nível · ex.: 1.3','2.º nível · ex.: 1.3.1','3.º nível · ex.: 1.3.1.1','4.º nível (5.º da NBR 6024)'][n-1])).join('')}),
+ lista:()=>({title:'Lista',body:opt('do:lista:ul','Com marcadores','• item')+opt('do:lista:ol','Numerada','1. item')+opt('do:lista:a','Alfabética','a) item')}),
+ figura:()=>({title:'Figura',body:opt('do:figura:arquivo','Do computador','PNG, JPEG, WebP ou SVG')+opt('view:figura-url','Por URL','Endereço de uma imagem na internet')+opt('view:figura-tikz','TikZ','Desenho escrito em LaTeX')+opt('view:figura-composta','Figura composta','Duas ou mais imagens com subfiguras (a), (b)…')}),
+ 'figura-url':()=>({title:'Figura por URL',back:'figura',body:`<form class="fly-form" data-form="figura-url"><label>Endereço da imagem<input type="url" required placeholder="https://…/imagem.png"></label><div class="fly-actions"><button class="primary" type="submit">Inserir figura</button></div></form>`}),
+ 'figura-tikz':()=>({title:'Figura TikZ',back:'figura',body:`<form class="fly-form" data-form="figura-tikz"><label>Código TikZ<textarea rows="6" required spellcheck="false">\\begin{tikzpicture}\n  \\draw[thick] (0,0) -- (3,0) -- (1.5,2) -- cycle;\n  \\node at (1.5,0.7) {área};\n\\end{tikzpicture}</textarea></label><p class="fly-hint">O desenho será compilado e salvo como imagem no projeto.</p><div class="fly-actions"><button class="primary" type="submit">Inserir figura</button></div></form>`}),
+ 'figura-composta':()=>({title:'Figura composta',back:'figura',body:`<p class="fly-hint">Escolha a disposição das subfiguras.</p><div class="fly-layouts">${([['1x2','2 lado a lado',2,1],['2x1','2 empilhadas',1,2],['1x3','3 lado a lado',3,1],['2x2','4 em grade',2,2]] as Array<[string,string,number,number]>).map(([id,l,c,r])=>`<button type="button" data-fly="do:figura:composta:${id}" aria-label="${l}"><span class="fly-layout" style="grid-template-columns:repeat(${c},1fr)">${Array.from({length:c*r},(_,i)=>`<i>${String.fromCharCode(97+i)}</i>`).join('')}</span><small>${l}</small></button>`).join('')}</div>`}),
+ tabela:()=>({title:'Tabela',body:`<div class="fly-seg" role="radiogroup" aria-label="Tipo"><button type="button" role="radio" aria-checked="true" data-table-kind="tabela">Tabela</button><button type="button" role="radio" aria-checked="false" data-table-kind="quadro">Quadro</button></div><p class="fly-hint" data-table-hint>Tabela: dados numéricos (IBGE).</p><div class="fly-grid" role="grid" aria-label="Escolha linhas e colunas">${Array.from({length:8},(_,r)=>`<div role="row">${Array.from({length:8},(_,c)=>`<button type="button" role="gridcell" data-r="${r+1}" data-c="${c+1}" aria-label="${r+1} × ${c+1}"></button>`).join('')}</div>`).join('')}</div><p class="fly-size" aria-live="polite">Passe o mouse para escolher</p><div class="fly-divider"></div><form class="fly-form fly-inline" data-form="tabela"><label>Linhas<input type="number" min="1" max="50" value="3"></label><label>Colunas<input type="number" min="1" max="20" value="3"></label><button class="primary" type="submit">Inserir</button></form><label class="fly-check"><input type="checkbox" data-table-header checked> Primeira linha é cabeçalho</label>`}),
+
+};
+const palavras: Record<string,string> = {secao:'subseção subsubseção nível',lista:'marcadores numerada alfabética',figura:'imagem url tikz composta computador subfigura',tabela:'quadro linhas colunas cabeçalho',referencia:'doi bibtex livro artigo site tese dissertação tcc norma bibliografia',equacao:'matemática latex',codigo:'programa linguagem'};
+
+/** Catálogo e submenus do Foco ligados ao mesmo fluxo de inserção do editor. */
+export function criarInserirFoco({aoAdicionar,guardarImagem}: Opcoes) {
+  const flyout=document.createElement('div');
+  flyout.className='insert-flyout foco-inserir-flyout';
+  flyout.setAttribute('role','dialog');
+  flyout.hidden=true;
+  document.body.append(flyout);
+  let ancora: HTMLButtonElement | null=null;
+  let pilha: string[]=[];
+  let paleta: HTMLElement | null=null;
+  let tipoTabela='tabela';
+  let versao=0;
+  let ultimaBusca='';
+
+  function fechar(focar=false) {
+    versao++;
+    flyout.hidden=true;
+    ancora?.setAttribute('aria-expanded','false');
+    if (focar) ancora?.focus({preventScroll:true});
+    ancora=null;pilha=[];
+  }
+  function posicionar() {
+    if(flyout.hidden||!ancora) return;
+    const r=ancora.getBoundingClientRect();
+    const painel=paleta?.closest('.painel-esq')?.getBoundingClientRect();
+    const mobile=window.matchMedia('(max-width: 680px)').matches;
+    const largura=flyout.offsetWidth;
+    const lado=(painel?.right??r.right)+8;
+    flyout.style.left=`${mobile?12:Math.max(12,Math.min(lado,innerWidth-largura-12))}px`;
+    flyout.style.top=`${Math.max(12,Math.min(mobile?r.top:r.top-8,innerHeight-flyout.offsetHeight-12))}px`;
+  }
+  function abrir(nome:string,push=true) {
+    const ref=vistaReferencia(nome);
+    const vista=ref?{title:ref.titulo,body:ref.html,back:ref.voltar}:views[nome]?.();
+    if(!vista) return;
+    versao++;
+    if(push) pilha.push(nome);
+    flyout.setAttribute('aria-label',vista.title);
+    flyout.innerHTML=`<div class="fly-head">${vista.back?'<button type="button" class="fly-back" data-fly="back" aria-label="Voltar">‹</button>':''}<strong>${esc(vista.title)}</strong><button type="button" class="fly-close" data-fly="close" aria-label="Fechar">×</button></div><div class="fly-body">${vista.body}</div>`;
+    flyout.hidden=false;
+    if(nome==='tabela')tipoTabela='tabela';
+    posicionar();
+    flyout.querySelector<HTMLElement>('.fly-body input, .fly-body textarea, .fly-body button')?.focus({preventScroll:true});
+  }
+  function adicionar(tipo:string,dados:Record<string,unknown>={}) {
+    const def=(blocks as Record<string, {defaults: Record<string, unknown>}>)[tipo];
+    if(!def) throw new Error(`Tipo de bloco indisponível: ${tipo}`);
+    aoAdicionar(tipo,{...structuredClone(def.defaults),...dados});
+  }
+  function erro(mensagem:string) {
+    let saida=flyout.querySelector<HTMLElement>('.fly-error');
+    if(!saida){saida=document.createElement('p');saida.className='fly-error';saida.setAttribute('role','alert');flyout.querySelector('.fly-body')?.append(saida);}
+    saida.textContent=mensagem;
+  }
+  function inserirTabela(linhas:number,colunas:number) {
+    const cabecalho=flyout.querySelector<HTMLInputElement>('[data-table-header]')?.checked??true;
+    const tipo=tipoTabela;
+    fechar();
+    adicionar('tabela',{tipoTabela:tipo,cabecalho,tabela:{linhas:Array.from({length:linhas},(_,r)=>Array.from({length:colunas},(_,c)=>cabecalho&&r===0?`Coluna ${c+1}`:''))}});
+  }
+  function pintar(r:number,c:number) {
+    flyout.querySelectorAll<HTMLElement>('[data-r]').forEach(cell=>cell.classList.toggle('on',Number(cell.dataset.r)<=r&&Number(cell.dataset.c)<=c));
+    const label=flyout.querySelector('.fly-size');if(label)label.textContent=`${r} ${r===1?'linha':'linhas'} × ${c} ${c===1?'coluna':'colunas'}`;
+  }
+  async function guardar(arquivo:File|Blob):Promise<string> {
+    if(!guardarImagem)throw new Error('Não foi possível acessar o armazenamento de imagens.');
+    const caminho=await guardarImagem(arquivo);
+    if(!caminho)throw new Error('Não foi possível salvar a imagem.');
+    return caminho;
+  }
+  const arquivo=document.createElement('input');arquivo.type='file';arquivo.accept='image/png,image/jpeg,image/webp,image/svg+xml';arquivo.hidden=true;document.body.append(arquivo);
+  arquivo.addEventListener('change',()=>{
+    const escolhido=arquivo.files?.[0];arquivo.value='';if(!escolhido)return;
+    // Só cria o bloco depois que a imagem estiver guardada no projeto.
+    void guardar(escolhido).then(imagem=>{fechar();adicionar('figura',{imagem});}).catch(e=>{
+      if(flyout.hidden){flyout.innerHTML='<div class="fly-head"><strong>Figura</strong><button type="button" data-fly="close" aria-label="Fechar">×</button></div><div class="fly-body"></div>';flyout.hidden=false;flyout.setAttribute('aria-label','Erro ao inserir figura');flyout.style.left='74px';flyout.style.top='80px';}
+      erro(e instanceof Error?e.message:String(e));
+    });
+  });
+  function executar(tipo:string,opcao:string) {
+    if(tipo==='secao'){fechar();adicionar(['secao','subsecao','subsubsecao','subsubsubsecao'][Number(opcao)-1]);}
+    else if(tipo==='lista'){fechar();adicionar('lista',{marcada:opcao==='ul'?'sim':'nao',estiloNumeracao:opcao==='a'?'alfabetica':'numerica'});}
+    else if(tipo==='figura'&&opcao==='arquivo'){arquivo.click();}
+    else if(tipo==='figura'&&opcao.startsWith('composta:')){
+      const layout=opcao.split(':')[1];
+      const modelos:Record<string,string>={'1x2':'duas','2x1':'faixas','1x3':'grade-3x1','2x2':'grade-2x2'};
+      const quantidade=layout==='2x2'?4:layout==='1x3'?3:2;
+      fechar();adicionar('prancha',{...novaFiguraComposta(),modelo:modelos[layout],linhas:Array.from({length:quantidade},()=>novaLinhaPrancha('figura'))});
+    }
+  }
+  flyout.addEventListener('click',e=>{
+    const alvo=e.target instanceof Element?e.target:null;
+    const tipo=alvo?.closest<HTMLElement>('[data-table-kind]');
+    if(tipo){tipoTabela=tipo.dataset.tableKind??'tabela';flyout.querySelectorAll('[data-table-kind]').forEach(b=>b.setAttribute('aria-checked',String(b===tipo)));const dica=flyout.querySelector('[data-table-hint]');if(dica)dica.textContent=tipoTabela==='quadro'?'Quadro: informações textuais, com bordas fechadas.':'Tabela: dados numéricos (IBGE).';return;}
+    const cell=alvo?.closest<HTMLElement>('[data-r]');if(cell){inserirTabela(Number(cell.dataset.r),Number(cell.dataset.c));return;}
+    const acao=alvo?.closest<HTMLElement>('[data-fly]')?.dataset.fly;
+    if(acao==='close')fechar(true);
+    else if(acao==='back'){pilha.pop();abrir(pilha.at(-1)??'referencia',false);}
+    else if(acao?.startsWith('view:'))abrir(acao.slice(5));
+    else if(acao?.startsWith('do:')){const [,tipo,...opcoes]=acao.split(':');executar(tipo,opcoes.join(':'));}
+  });
+  for(const evento of ['pointerover','focusin'])flyout.addEventListener(evento,e=>{
+    const cell=e.target instanceof Element?e.target.closest<HTMLElement>('[data-r]'):null;if(cell)pintar(Number(cell.dataset.r),Number(cell.dataset.c));
+  });
+  flyout.addEventListener('keydown',e=>{
+    const cell=e.target instanceof Element?e.target.closest<HTMLElement>('[data-r]'):null;
+    if(cell&&/^Arrow/.test(e.key)){e.preventDefault();const r=Number(cell.dataset.r)+(e.key==='ArrowDown'?1:e.key==='ArrowUp'?-1:0),c=Number(cell.dataset.c)+(e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0);flyout.querySelector<HTMLElement>(`[data-r="${Math.max(1,Math.min(8,r))}"][data-c="${Math.max(1,Math.min(8,c))}"]`)?.focus();}
+  });
+  flyout.addEventListener('submit',e=>{
+    e.preventDefault();const form=e.target;if(!(form instanceof HTMLFormElement))return;
+    const modo=form.dataset.form;
+    if(modo==='tabela'){const valores=Array.from(form.querySelectorAll('input')).map(x=>Number(x.value));inserirTabela(Math.max(1,Math.min(50,valores[0])),Math.max(1,Math.min(20,valores[1])));return;}
+    const atual=versao;
+    const botao=form.querySelector<HTMLButtonElement>('[type="submit"]');if(botao?.disabled)return;if(botao)botao.disabled=true;
+    void (async()=>{
+      if(modo?.startsWith('ref-')){if(await enviarReferencia(form,dados=>adicionar('referencia',dados))&&atual===versao)fechar();return;}
+      if(modo==='figura-url'){
+        const url=form.querySelector('input')?.value.trim()??'';
+        const resposta=await fetch(url,{signal:AbortSignal.timeout(30000)});
+        if(!resposta.ok)throw new Error('Não foi possível baixar a imagem desse endereço.');
+        const imagem=await guardar(await resposta.blob());if(atual!==versao)return;
+        fechar();adicionar('figura',{imagem});
+      }else if(modo==='figura-tikz'){
+        const tikz=form.querySelector('textarea')?.value??'';
+        const {compilarTikzParaPng}=await import('../tikz/editor.ts');
+        const imagem=await guardar(await compilarTikzParaPng(tikz));if(atual!==versao)return;
+        fechar();adicionar('figura',{imagem,tikz});
+      }
+    })().catch(e=>{if(atual===versao)erro(e instanceof Error?e.message:String(e));}).finally(()=>{if(botao?.isConnected)botao.disabled=false;});
+  });
+  document.addEventListener('pointerdown',e=>{
+    if(!flyout.hidden&&e.target instanceof Node&&!flyout.contains(e.target)&&!ancora?.contains(e.target))fechar();
+  });
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!flyout.hidden){e.preventDefault();e.stopPropagation();fechar(true);}});
+  window.addEventListener('resize',posicionar);
+  new ResizeObserver(posicionar).observe(flyout);
+  new MutationObserver(()=>{if(document.documentElement.dataset.painelEsq==='recolhido')fechar();}).observe(document.documentElement,{attributes:true,attributeFilter:['data-painel-esq']});
+  let observador: MutationObserver|null=null;
+  function filtrar() {
+    if(!paleta)return;
+    const termo=ultimaBusca.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
+    paleta.querySelectorAll<HTMLButtonElement>('.insert-item').forEach(b=>{
+      const texto=(b.textContent+' '+(palavras[b.dataset.tipo??'']??'')).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');b.hidden=!!termo&&!texto.includes(termo);
+    });
+    paleta.querySelectorAll<HTMLElement>('.insert-cat').forEach(cat=>{
+      let n=cat.nextElementSibling,visivel=false;while(n&&!n.classList.contains('insert-cat')){if(!n.hasAttribute('hidden'))visivel=true;n=n.nextElementSibling;}cat.hidden=!visivel;
+    });
+    const vazio=paleta.querySelector<HTMLElement>('.insert-empty');if(vazio)vazio.hidden=!!paleta.querySelector('.insert-item:not([hidden])');
+  }
+  return {
+    fechar,
+    atualizarBusca: filtrar,
+    desenhar(el:HTMLElement):Set<string> {
+      fechar();paleta=el;el.classList.add('foco-inserir');
+      const buscador=document.createElement('label');buscador.className='insert-search';
+      buscador.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><input type="search" id="insert-filter" placeholder="Buscar tipo de bloco" aria-label="Buscar tipo de bloco">';
+      const input=buscador.querySelector('input')!;input.value=ultimaBusca;input.addEventListener('input',()=>{ultimaBusca=input.value;fechar();filtrar();});
+      const cats=document.createElement('div');cats.className='insert-cats';
+      cats.innerHTML=insCatalog.map(cat=>`<p class="insert-cat">${cat.cat}</p>${cat.items.map(it=>`<button type="button" class="insert-item" data-tipo="${it.id}"${it.sub?' aria-haspopup="dialog" aria-expanded="false"':''}>${conteudoDoItemInserir(it.id,it.label,it.desc,it.sub)}</button>`).join('')}`).join('');
+      const vazio=document.createElement('p');vazio.className='insert-empty';vazio.textContent='Nenhum bloco encontrado.';vazio.setAttribute('role','status');vazio.hidden=true;
+      el.append(buscador,cats,vazio);
+      cats.addEventListener('click',e=>{
+        const b=e.target instanceof Element?e.target.closest<HTMLButtonElement>('.insert-item'):null;if(!b)return;
+        const item=insCatalog.flatMap(c=>c.items).find(it=>it.id===b.dataset.tipo);if(!item)return;
+        if(!item.sub){fechar();adicionar(item.id);return;}
+        if(ancora===b){fechar(true);return;}
+        fechar();ancora=b;b.setAttribute('aria-expanded','true');abrir(item.id);
+      });
+      observador?.disconnect();
+      const painel=el.closest('[role="tabpanel"]');
+      if(painel){observador=new MutationObserver(()=>{if(painel.hasAttribute('hidden'))fechar();});observador.observe(painel,{attributes:true,attributeFilter:['hidden']});}
+      filtrar();
+      return new Set([...insCatalog.flatMap(c=>c.items.map(it=>it.id)),'subsecao','subsubsecao','subsubsubsecao']);
+    }
+  };
+}

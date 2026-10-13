@@ -260,10 +260,11 @@ def rodar_bateria_testes():
         print("\n   [Cenário 7] Multipaginação: capítulos abrem páginas...")
         paginas_inicial = paginas_final = 0
         try:
-            page.click('#tab-inserir')
+            if not page.locator('#paleta').is_visible():
+                page.click('#tab-inserir')
             paginas_inicial = page.locator('.papel').count()
             for _ in range(3):
-                page.locator('#paleta button').filter(has_text='Cabeçalho de capítulo').first.click()
+                page.locator('#paleta button[data-tipo="capitulo"]').first.click()
                 page.wait_for_timeout(400)
             page.wait_for_timeout(500)
             paginas_final = page.locator('.papel').count()

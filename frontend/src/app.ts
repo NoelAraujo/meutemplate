@@ -425,6 +425,7 @@ elPaleta.addEventListener('click', (e) => {
 let abrirNuvem: (() => void) | null = null;
 const paleta = criarPaleta({
   elPaleta,
+  guardarImagem: (arquivo) => imagens.guardarImagem(arquivo),
   aoAbrirNuvem: () => abrirNuvem?.(),
   pretextuaisAtivo: () => !!tipoPretextualDoPerfil(document.documentElement.dataset.perfilDocumento),
   perfilPretextual: () => document.documentElement.dataset.perfilDocumento ?? 'artbook',

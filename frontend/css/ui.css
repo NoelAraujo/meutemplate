@@ -10,16 +10,31 @@
 /* Editorial claro é o PADRÃO. Tema é escolha da bancada, não do livro: os
    tokens do `artbook.css` (papel, tipos, fólio) não entram aqui. */
 :root {
+  /* Paleta azul compartilhada por toda a interface. */
+  --tema-fundo: #EDF1F6;
+  --tema-painel: #FAFBFD;
+  --tema-painel-2: #F0F4F9;
+  --tema-linha: #D9E1EC;
+  --tema-linha-forte: #BCCBE0;
+  --tema-suave: #606E82;
+  --tema-texto: #253247;
+  --tema-acento: #185ABD;
+  --tema-acento-fraco: #E3EDFC;
+  --ui-amarelo: #E9B949;
+  --ui-icone-fundo: #185ABD;
+  --ui-icone-traco: #FFFFFF;
+  --ui-acento-texto: #FFFFFF;
+
   /* cor */
-  --ui-fundo:        #e6e2d9;   /* o chão onde a folha senta */
-  --ui-painel:       #fcfbf8;
-  --ui-painel-2:     #f2efe8;   /* cabeçalho, campo e linha em repouso */
-  --ui-linha:        #ddd7ca;
-  --ui-linha-forte:  #c4bba9;
-  --ui-suave:        #7b7469;
-  --ui-texto:        #2e2b26;
-  --ui-acento:       #a9761a;
-  --ui-acento-fraco: #f6eeda;   /* fundo do que está ligado/selecionado */
+  --ui-fundo: var(--tema-fundo);   /* o chão onde a folha senta */
+  --ui-painel: var(--tema-painel);
+  --ui-painel-2: var(--tema-painel-2);   /* cabeçalho, campo e linha em repouso */
+  --ui-linha: var(--tema-linha);
+  --ui-linha-forte: var(--tema-linha-forte);
+  --ui-suave: var(--tema-suave);
+  --ui-texto: var(--tema-texto);
+  --ui-acento: var(--tema-acento);
+  --ui-acento-fraco: var(--tema-acento-fraco);   /* fundo do que está ligado/selecionado */
   --ui-ok:           #2e7d32;
   --ui-erro:         #b3261e;
 
@@ -44,18 +59,33 @@
 }
 
 /* --- Bancada escura (o botão #tema liga este bloco) ----------------------
-   Só cor: o âmbar é o mesmo da prancha escura do livro, e a folha continua a
+   Só cor: o azul acompanha os controles, e a folha continua a
    única coisa clara da tela. Nenhuma regra de layout depende do tema. */
 :root[data-tema="escuro"] {
-  --ui-fundo:        #1c1d22;
-  --ui-painel:       #26272e;
-  --ui-painel-2:     #2f3038;
-  --ui-linha:        #3a3c46;
-  --ui-linha-forte:  #4c4f5c;
-  --ui-suave:        #9b9dab;
-  --ui-texto:        #e6e3da;
-  --ui-acento:       #e9b44c;
-  --ui-acento-fraco: #3a3324;
+  /* Paleta azul compartilhada por toda a interface. */
+  --tema-fundo: #171D27;
+  --tema-painel: #202938;
+  --tema-painel-2: #293449;
+  --tema-linha: #36465E;
+  --tema-linha-forte: #506787;
+  --tema-suave: #A8B9D0;
+  --tema-texto: #E7EEF8;
+  --tema-acento: #92BAF4;
+  --tema-acento-fraco: #283F60;
+  --ui-amarelo: #E9B949;
+  --ui-icone-fundo: #185ABD;
+  --ui-icone-traco: #FFFFFF;
+  --ui-acento-texto: #142239;
+
+  --ui-fundo: var(--tema-fundo);
+  --ui-painel: var(--tema-painel);
+  --ui-painel-2: var(--tema-painel-2);
+  --ui-linha: var(--tema-linha);
+  --ui-linha-forte: var(--tema-linha-forte);
+  --ui-suave: var(--tema-suave);
+  --ui-texto: var(--tema-texto);
+  --ui-acento: var(--tema-acento);
+  --ui-acento-fraco: var(--tema-acento-fraco);
   --ui-ok:           #7bc47f;
   --ui-erro:         #ef8a80;
   --ui-raio:         6px;
@@ -63,10 +93,10 @@
   --ui-sombra-alta:  0 12px 34px #00000073;
   --ui-sombra-papel: 0 2px 8px #000000a6, 0 22px 50px #000000b3;
 }
-:root[data-tema="escuro"] .barra { background: #22232a; }
+:root[data-tema="escuro"] .barra { background: var(--ui-painel); }
 :root[data-tema="escuro"] .area {
   /* sem o degradê a folha fica num vazio preto chapado: pior de ler */
-  background: radial-gradient(120% 90% at 50% 0%, #26272e 0%, #17181c 100%);
+  background: radial-gradient(120% 90% at 50% 0%, var(--ui-painel) 0%, var(--ui-fundo) 100%);
 }
 :root[data-tema="escuro"] .status-ok { background: #1e3320; }
 :root[data-tema="escuro"] .lista-blocos .acoes button { background: #33343d; }
@@ -92,7 +122,7 @@ body {
   flex: 0 0 auto;
   position: relative; z-index: 600;
 }
-.barra-marca { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.barra-marca { display: flex; align-items: center; gap: 10px; flex: 0 1 auto; min-width: 0; }
 /* A marca da barra: o símbolo do grupo Autoral (ver `ICONE_DA_MARCA`, em
    `perfis/documento.mts`) — o desenho mora num lugar só; a cor sai daqui porque
    o SVG é de traço e usa `currentColor`. */
@@ -101,8 +131,7 @@ body {
 .barra h1 { font-size: 15px; margin: 0; font-weight: 700; letter-spacing: -.025em; white-space: nowrap; }
 .barra .espaco { flex: 1 1 auto; }
 .barra .grupo { display: flex; align-items: center; gap: 6px; }
-.barra-projeto { min-width: 0; }
-.barra .barra-projeto .projeto-chip { max-width: 240px; background: transparent; }
+.barra-marca .projeto-chip { max-width: min(38vw, 420px); min-width: 0; padding: 0; border: 0; background: transparent; text-align: left; }
 .barra-menus { display: flex; align-items: center; gap: 2px; }
 .barra-menu { position: relative; }
 .barra .barra-menu-trigger {
@@ -233,7 +262,7 @@ body {
 .barra-acao .barra-acao-curto { display: none; }
 @media (max-width: 1100px) {
   .barra { gap: 8px; padding-inline: 12px; }
-  .barra .barra-projeto .projeto-chip { max-width: 190px; }
+  .barra-marca .projeto-chip { max-width: 34vw; }
 }
 @media (max-width: 860px) {
   /* Duas linhas e três colunas: em cima marca | projeto | conta, embaixo
@@ -245,7 +274,6 @@ body {
     gap: 5px 8px; padding: 7px 12px 4px;
   }
   .barra-marca { grid-column: 1; grid-row: 1; }
-  .barra-projeto { grid-column: 2; grid-row: 1; justify-content: end; }
   .barra :is(#conta-editor-svelte, #voz-editor-svelte) {
     grid-column: 3; grid-row: 1; justify-self: end;
   }
@@ -257,7 +285,7 @@ body {
   .barra-acao .barra-acao-longo { display: none; }
   .barra-acao .barra-acao-curto { display: inline; }
   .barra .espaco { display: none; }
-  .barra .barra-projeto .projeto-chip { max-width: 100%; }
+  .barra-marca .projeto-chip { max-width: 100%; }
 }
 @media (max-width: 440px) {
   .barra { padding-inline: 8px; }
@@ -275,7 +303,7 @@ button, select {
 }
 button:hover:not(:disabled) { background: var(--ui-acento-fraco); border-color: var(--ui-acento); }
 button:disabled { opacity: .45; cursor: default; }
-button.principal { background: var(--ui-acento); border-color: var(--ui-acento); color: #fff; font-weight: 700; }
+button.principal { background: var(--ui-acento); border-color: var(--ui-acento); color: var(--ui-acento-texto); font-weight: 700; }
 button.icone { min-width: 28px; padding: 0 6px; line-height: 1.1; }
 /* Botão de dois estados ("texto literal", o tema): ligado fica no acento. */
 button[aria-pressed="true"] {
@@ -719,7 +747,7 @@ li.nivel.fixado > .chev { color: var(--ui-acento); }
 #inspetor .unip-opcoes-grade .rotulo-checkbox input { flex: 0 0 auto; margin: 2px 0 0; }
 #inspetor .unip-acoes-pos-textuais { display: flex; flex-wrap: wrap; gap: 8px; }
 #inspetor .unip-acoes-pos-textuais button { border: 1px solid var(--ui-acento); border-radius: 6px; padding: 6px 9px; color: var(--ui-acento); background: transparent; cursor: pointer; }
-#inspetor .unip-acoes-pos-textuais button:hover { color: #fff; background: var(--ui-acento); }
+#inspetor .unip-acoes-pos-textuais button:hover { color: var(--ui-acento-texto); background: var(--ui-acento); }
 
 /* --- modelos da prancha (a "página mockup" do inspetor) -------------------
    Cada botão desenha a PRÓPRIA grade do modelo: as proporções vêm dos spans,
@@ -897,6 +925,31 @@ li.nivel.fixado > .chev { color: var(--ui-acento); }
   flex: 1; min-width: 0; margin: 0; padding: 0 8px; border-bottom: 0;
 }
 .painel-esq-topo .painel-tab { white-space: nowrap; }
+.app > .trilho-foco {
+  display: flex; flex-direction: column; align-items: center;
+  min-height: 0; width: 62px; padding: 18px 9px;
+  border: 0; border-right: 1px solid var(--ui-linha);
+  background: var(--ui-painel-2);
+}
+.trilho-foco .trilho-abas-esq {
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  margin: 0; padding: 0; border: 0; background: transparent;
+}
+.trilho-foco :is(.painel-tab, .trilho-foco-modelo) {
+  display: grid; flex: 0 0 39px; place-items: center;
+  width: 39px; height: 39px; min-height: 39px; padding: 0;
+  border: 1px solid transparent; border-radius: 6px;
+  background: transparent; color: var(--ui-texto); box-shadow: none;
+}
+.trilho-foco .trilho-foco-modelo { margin-top: auto; }
+.trilho-foco .painel-tab[aria-selected="true"] { background: var(--ui-acento-fraco); color: var(--ui-acento); border-color: transparent; }
+.trilho-foco button:focus-visible { outline: 2px solid var(--ui-acento); outline-offset: 3px; }
+.trilho-abas-esq .painel-tab-rotulo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.trilho-foco button svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.trilho-foco .painel-tab svg {
+  width: 30px; height: 30px; padding: 6.5px; border-radius: 6px;
+  background: var(--ui-icone-fundo); color: var(--ui-icone-traco);
+}
 :root[data-painel-esq="recolhido"] { --ui-painel-esq: 48px; }
 :root[data-painel-esq="recolhido"] .painel-esq { padding: 0; }
 :root[data-painel-esq="recolhido"] .painel-esq > :not(.trilho-esq) { display: none !important; }
@@ -1141,7 +1194,7 @@ li.nivel.fixado > .chev { color: var(--ui-acento); }
   content: attr(data-nome);
   position: absolute; top: -1.15em; right: 0;
   font-size: 7pt; line-height: 1.3; letter-spacing: .02em;
-  background: var(--ui-acento); color: #fff;
+  background: var(--ui-acento); color: var(--ui-acento-texto);
   padding: 0 4px; border-radius: 2pt;
   white-space: nowrap; pointer-events: none;
 }
@@ -1181,7 +1234,7 @@ li.nivel.fixado > .chev { color: var(--ui-acento); }
 .fmt-barra button:hover { background: rgba(255, 255, 255, .14); }
 /* Botão aceso = o trecho selecionado já está assim (clicar desfaz). */
 .fmt-barra button[aria-pressed="true"] {
-  background: var(--ui-acento); color: #fff; font-weight: 700;
+  background: var(--ui-acento); color: var(--ui-acento-texto); font-weight: 700;
 }
 .fmt-barra .fmt-sep {
   width: 1px; height: 18px; margin: 0 3px;
@@ -1303,7 +1356,7 @@ li.nivel.fixado > .chev { color: var(--ui-acento); }
    faz parte do livro: usa a tipografia da bancada e some na impressão. */
 .vazio-folha {
   max-width: 320px; margin: 56px 24px 0;
-  color: var(--ui-suave); font-size: 13px; line-height: 1.5;
+  color: #606E82; font-size: 13px; line-height: 1.5;
   text-align: left; hyphens: none;
 }
 .vazio-folha code { background: var(--ui-painel-2); padding: 0 3px; border-radius: 3px; }
@@ -1654,7 +1707,7 @@ input.nav-paginas-atual:disabled { color: var(--ui-suave); }
   padding: 0 8px 0 10px;
 }
 .projeto-chip-nome {
-  font-weight: 700;
+  font-size: 18px; font-weight: 600;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .projeto-chip-revisao {

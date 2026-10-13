@@ -25,8 +25,19 @@
     const chamada = mount(ChamadaVoz, {
       target: raiz.querySelector('#voz-editor-svelte'),
     });
+    const acoesBarra = new AbortController();
+    for (const [acao, destino] of [
+      ['foco-compartilhar', 'abrir-menu-colaboracao'],
+      ['foco-exportar-pdf', 'imprimir'],
+    ]) {
+      raiz.querySelector('#' + acao).addEventListener('click', (event) => {
+        event.stopPropagation();
+        raiz.querySelector('#' + destino)?.click();
+      }, { signal: acoesBarra.signal });
+    }
     iniciarEditorCompleto().catch(e => { erro = e.message; });
     return () => {
+      acoesBarra.abort();
       unmount(chamada);
       unmount(conta);
       unmount(menus);
@@ -51,12 +62,23 @@
   @media print {
     :global(body > #app) { display: block; }
   }
-  :global(.app) { grid-template-columns: var(--ui-painel-esq) minmax(0, 1fr) !important; }
+  :global(.app) { grid-template-columns: 62px var(--ui-painel-esq) minmax(0, 1fr) !important; }
+  /* A faixa de ícones abre e recolhe os painéis. Os controles antigos ficam
+     no DOM para o wiring da bancada, sem ocupar uma linha no painel. */
+  :global(html[data-editor-svelte="sim"] .painel-esq-topo) { display: none; }
   :global(.inspetor-esquerdo) { border: 0; padding: 0; }
   :global(.inspetor-esquerdo[hidden]) { display: none !important; }
   :global(.inspetor-esquerdo #inspetor) { display: block !important; }
   :global(.inspetor-esquerdo .trilho),
   :global(.inspetor-esquerdo .painel-dir-titulo) { display: none !important; }
-  :global(html[data-painel-esq="recolhido"] .app) { grid-template-columns: 48px minmax(0, 1fr) !important; }
+  :global(html[data-painel-esq="recolhido"] .app) { grid-template-columns: 62px 0 minmax(0, 1fr) !important; }
+  :global(html[data-painel-esq="recolhido"] .app > .painel-esq) { visibility: hidden; border: 0; }
   :global(html[data-painel-esq="recolhido"] .painel-esq > [role="tabpanel"]) { display: none !important; }
+  @media screen and (max-width: 680px) {
+    :global(.app), :global(html[data-painel-esq="recolhido"] .app) { grid-template-columns: minmax(0, 1fr) !important; }
+    :global(html[data-painel-esq="recolhido"] .app > .painel-esq) { visibility: hidden; }
+    :global(html[data-painel-esq="recolhido"][data-mobile-mode="insert"] .app > .painel-esq),
+    :global(html[data-painel-esq="recolhido"][data-mobile-mode="edit"] .app > .painel-esq) { visibility: visible; }
+  }
+  @media print { :global(.trilho-foco) { display: none !important; } }
 </style>

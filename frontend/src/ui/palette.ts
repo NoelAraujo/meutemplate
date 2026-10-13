@@ -14,6 +14,8 @@ import { blocks, paletaPorCategoria } from '../blocks/registry.ts';
 import { COLUNA } from '../constants.ts';
 import { esquemaPosTextual } from '../perfis/pos-textuais.mts';
 import { novaFiguraComposta } from '../blocks/figura-composta.mts';
+import { TIPOS_CATALOGO } from '../blocks/catalogo.mts';
+import { criarInserirFoco, conteudoDoItemInserir } from './foco-inserir.ts';
 
 /** O que a paleta lê da definição de um bloco no registry (que ainda é JS). */
 interface DefinicaoDeBloco {
@@ -37,6 +39,7 @@ export interface OpcoesDaPaleta {
    * (cópia porque o bloco criado não pode compartilhar o objeto do registry).
    */
   aoAdicionar: (tipo: string, defaults: Record<string, unknown>) => void;
+  guardarImagem?: (arquivo: File | Blob) => Promise<string | null>;
   aoInserirPretextuais?: () => void;
   /**
    * Abre o diálogo dos recursos de nuvem. Não cria bloco direto: o tipo do
@@ -52,12 +55,22 @@ export interface OpcoesDaPaleta {
 export function criarPaleta({
   elPaleta,
   aoAdicionar,
+  guardarImagem,
   aoInserirPretextuais,
   aoAbrirNuvem,
   aoAdicionarPosTextual = () => {},
   pretextuaisAtivo = () => false,
   perfilPretextual = () => 'tg-ita',
 }: OpcoesDaPaleta): { desenhar: () => void } {
+  const foco = criarInserirFoco({ aoAdicionar, guardarImagem });
+  function estilizarItem(botao: HTMLButtonElement, tipo: string, rotulo: string, descricao: string): void {
+    botao.classList.add('insert-item');
+    botao.dataset.tipo = tipo;
+    botao.innerHTML = conteudoDoItemInserir(tipo, rotulo, descricao);
+  }
+  function adicionarNaPaleta(elemento: HTMLElement): void {
+    elPaleta.querySelector('.insert-cats')!.appendChild(elemento);
+  }
   function montarBotao(tipo: string, perfil: string | undefined): void {
     // O registry é JS: o acesso é indexado, então a leitura passa por este
     // contrato estreito em vez de deixar o tipo vazar para o resto do módulo.
@@ -67,17 +80,20 @@ export function criarPaleta({
     b.type = 'button';
     b.dataset.tipo = tipo;
     const figuraComposta = tipo === 'prancha' && !!perfil && perfil !== 'artbook';
-    b.textContent = figuraComposta ? 'Figura com subfiguras' : def.label;
+    estilizarItem(b, tipo, figuraComposta ? 'Figura com subfiguras' : def.label,
+      figuraComposta ? 'Imagens, equações, gráficos ou TikZ em partes'
+        : TIPOS_CATALOGO.find(item => item.tipo === tipo)?.descricao ?? 'Inserir no trabalho');
     b.title = figuraComposta ? 'Insere uma figura com duas partes (a) e (b). Clique em cada parte para escolher imagem, equação, gráfico ou TikZ.'
       : `${def.colunaPadrao === COLUNA.NOTA ? 'Coluna de notas' : 'Coluna de leitura'}`
       + (def.foraDoFluxo ? ' · fora do fluxo do livro' : '');
     b.addEventListener('click', () => aoAdicionar(tipo, figuraComposta ? novaFiguraComposta() : structuredClone(def.defaults)));
-    elPaleta.appendChild(b);
+    adicionarNaPaleta(b);
   }
 
   return {
     desenhar() {
       elPaleta.innerHTML = '';
+      const catalogados = foco.desenhar(elPaleta);
       const perfil = perfilPretextual();
       if (pretextuaisAtivo() && aoInserirPretextuais) {
         const unip = perfil === 'tcc-unip';
@@ -90,16 +106,16 @@ export function criarPaleta({
         // já tinha apêndice, não oferecia o botão.
         const posTextuais = esquemaPosTextual(perfil);
         const grupo = document.createElement('div');
-        grupo.className = 'paleta-grupo';
+        grupo.className = 'insert-cat';
         grupo.textContent = unip ? 'Trabalho acadêmico · UNIP'
           : usp ? 'Tese ou dissertação · USP IFSC'
           : teseIta ? 'Tese · ITA (pós-graduação)'
             : teseUnifesp ? 'Tese · UNIFESP' : 'Trabalho de Graduação · ITA';
-        elPaleta.appendChild(grupo);
+        adicionarNaPaleta(grupo);
         const atalho = document.createElement('button');
         atalho.type = 'button';
         atalho.className = 'paleta-pretextuais';
-        atalho.textContent = unip ? 'Inserir elementos pré-textuais' : 'Inserir páginas pré-textuais';
+        estilizarItem(atalho, 'pretextuais', unip ? 'Inserir elementos pré-textuais' : 'Inserir páginas pré-textuais', 'Capa, folhas iniciais, resumos, listas e sumário');
         atalho.title = unip
           ? 'Adiciona capa, rosto, ficha catalográfica, aprovação, resumos, listas e sumário'
           : usp
@@ -110,18 +126,18 @@ export function criarPaleta({
                 ? 'Adiciona capa, folha de rosto, ficha, folha de identificação, aprovação, declaração de IA, resumo estruturado, listas e sumário'
                 : 'Adiciona capa, folhas iniciais, resumos, listas necessárias e sumário em uma ação';
         atalho.addEventListener('click', aoInserirPretextuais);
-        elPaleta.appendChild(atalho);
+        adicionarNaPaleta(atalho);
         if (posTextuais?.marcador) {
           const tituloPosTextuais = document.createElement('div');
-          tituloPosTextuais.className = 'paleta-grupo';
+          tituloPosTextuais.className = 'insert-cat';
           tituloPosTextuais.textContent = 'Apêndices e anexos';
-          elPaleta.appendChild(tituloPosTextuais);
+          adicionarNaPaleta(tituloPosTextuais);
           for (const [tipo, rotulo] of [['apendice', 'Novo apêndice'], ['anexo', 'Novo anexo']] as Array<[string, string]>) {
             const botao = document.createElement('button');
             botao.type = 'button';
-            botao.textContent = rotulo;
+            estilizarItem(botao, tipo, rotulo, tipo === 'apendice' ? 'Material complementar de sua autoria' : 'Material complementar de outras fontes');
             botao.addEventListener('click', () => aoAdicionarPosTextual(tipo));
-            elPaleta.appendChild(botao);
+            adicionarNaPaleta(botao);
           }
         }
       }
@@ -129,29 +145,32 @@ export function criarPaleta({
         // Seção própria, e não um item entre os blocos: estes não criam bloco
         // local — o resultado vem do servidor e vira um bloco já existente.
         const grupoNuvem = document.createElement('div');
-        grupoNuvem.className = 'paleta-grupo';
+        grupoNuvem.className = 'insert-cat';
         grupoNuvem.textContent = 'Recursos científicos';
-        elPaleta.appendChild(grupoNuvem);
+        adicionarNaPaleta(grupoNuvem);
         const abrir = document.createElement('button');
         abrir.type = 'button';
         abrir.className = 'paleta-nuvem';
         abrir.dataset.abrirNuvem = '1';
-        abrir.textContent = 'Inserir recurso científico';
+        estilizarItem(abrir, 'cientifico', 'Inserir recurso científico', 'Estatística, figuras, química e objetos 3D');
+        abrir.setAttribute('aria-haspopup', 'dialog');
         abrir.title = 'Estatística, figuras, química, 3D e outras capacidades geradas no servidor';
         abrir.addEventListener('click', aoAbrirNuvem);
-        elPaleta.appendChild(abrir);
+        adicionarNaPaleta(abrir);
       }
       const grupos: GrupoDaPaleta[] = paletaPorCategoria(perfil);
       grupos.forEach(({ nome, tipos }) => {
         const disponiveis = pretextuaisAtivo()
-          ? tipos.filter((tipo) => tipo !== 'nota-lateral') : tipos;
+          ? tipos.filter((tipo) => tipo !== 'nota-lateral' && !catalogados.has(tipo))
+          : tipos.filter((tipo) => !catalogados.has(tipo));
         if (!disponiveis.length) return;
         const grupo = document.createElement('div');
-        grupo.className = 'paleta-grupo';
+        grupo.className = 'insert-cat';
         grupo.textContent = nome;
-        elPaleta.appendChild(grupo);
+        adicionarNaPaleta(grupo);
         disponiveis.forEach((tipo) => montarBotao(tipo, perfil));
       });
+      foco.atualizarBusca();
     },
   };
 }

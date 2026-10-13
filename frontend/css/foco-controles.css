@@ -1,0 +1,319 @@
+/* Acabamento Foco Essencial para os controles da bancada.
+   A folha é carregada separadamente da barra superior e não redefine tokens:
+   consome as cores azuis definidas em foco-ambiente.css apenas no tema claro. */
+@media screen {
+  /* A navegação inferior e os controles flutuantes pertencem à área de
+     trabalho; só a navegação superior mantém a paleta original. */
+  :root:not([data-tema="escuro"]) :is(.mobile-editor-nav, .nav-paginas) {
+    --ui-painel: var(--tema-painel);
+    --ui-painel-2: var(--tema-painel-2);
+    --ui-linha: var(--tema-linha);
+    --ui-suave: var(--tema-suave);
+    --ui-texto: var(--tema-texto);
+    --ui-acento: var(--tema-acento);
+    --ui-acento-fraco: var(--tema-acento-fraco);
+    --ui-sombra-alta: 0 8px 26px rgb(30 45 65 / 12%);
+  }
+
+  :root:not([data-tema="escuro"]) .mobile-editor-insert {
+    background: var(--ui-acento);
+    box-shadow: 0 5px 15px rgb(30 45 65 / 22%);
+  }
+
+  :root:not([data-tema="escuro"]) .mobile-editor-nav button:focus-visible,
+  :root:not([data-tema="escuro"]) .mobile-editor-insert:focus-visible,
+  :root:not([data-tema="escuro"]) .nav-paginas button:focus-visible {
+    outline: 2px solid var(--ui-acento);
+    outline-offset: 2px;
+  }
+
+  :root:not([data-tema="escuro"]) .app :is(.painel-esq, .painel-dir) {
+    scrollbar-color: var(--ui-linha-forte) transparent;
+    scrollbar-width: thin;
+  }
+
+  :root:not([data-tema="escuro"]) .app > .trilho-foco {
+    background: #f8fafe;
+  }
+
+  :root:not([data-tema="escuro"]) .app .trilho-abas-esq .painel-tab[aria-selected="true"] {
+    border-color: transparent;
+    background: #e5ebf5;
+    color: #53698c;
+    box-shadow: none;
+  }
+
+  @media (hover: hover) {
+    .app .trilho-foco button:hover { background: var(--ui-acento-fraco); }
+  }
+
+  :root:not([data-tema="escuro"]) .app .painel-tab:focus-visible,
+  :root:not([data-tema="escuro"]) .app .painel-esq-topo > button:focus-visible,
+  :root:not([data-tema="escuro"]) .app .lista-blocos button:focus-visible,
+  :root:not([data-tema="escuro"]) .app #paleta button:focus-visible,
+  :root:not([data-tema="escuro"]) .app #inspetor :is(button, summary, a):focus-visible {
+    outline: 2px solid var(--ui-acento);
+    outline-offset: 2px;
+  }
+
+  :root:not([data-tema="escuro"]) .app .paleta-grupo {
+    margin: 16px 5px 5px;
+    padding-bottom: 5px;
+    border-bottom: 1px solid var(--ui-linha);
+    color: var(--ui-suave);
+    font-size: 9.5px;
+    letter-spacing: .08em;
+  }
+
+  :root:not([data-tema="escuro"]) .app .paleta-grupo:first-child { margin-top: 2px; }
+
+  :root:not([data-tema="escuro"]) .app #paleta button {
+    min-height: 34px;
+    padding-inline: 9px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    color: var(--ui-texto);
+    font-size: 12px;
+    transition: background-color .14s ease, border-color .14s ease, color .14s ease;
+  }
+
+  :root:not([data-tema="escuro"]) .app #paleta button::before {
+    width: 16px;
+    color: #687892;
+  }
+
+  :root:not([data-tema="escuro"]) .app #paleta button:hover:not(:disabled),
+  :root:not([data-tema="escuro"]) .app #paleta button:focus-visible {
+    border-color: #d4dcea;
+    background: #eff3f8;
+    color: #414f65;
+  }
+
+  :root:not([data-tema="escuro"]) .app #paleta .paleta-pretextuais:not(.insert-item) {
+    border-color: #cbd5e5;
+    background: #f1f5fa;
+    color: #465367;
+  }
+
+  :root:not([data-tema="escuro"]) .app .lista-blocos li[data-id] {
+    min-height: 30px;
+    border-radius: 5px;
+    transition: background-color .13s ease, border-color .13s ease, color .13s ease;
+  }
+
+  :root:not([data-tema="escuro"]) .app .lista-blocos li[data-id]:hover:not([aria-selected="true"]) {
+    border-color: #e0e6ee;
+    background: #f0f4f9;
+  }
+
+  :root:not([data-tema="escuro"]) .app .lista-blocos li[data-id][aria-selected="true"] {
+    border-color: #c3cdde;
+    background: #eaeef5;
+    box-shadow: inset 2px 0 #6b7c97;
+  }
+
+  :root:not([data-tema="escuro"]) .app .lista-blocos li[data-id][aria-selected="true"] .ord {
+    color: #4c5a70;
+  }
+
+  :root:not([data-tema="escuro"]) .app .lista-blocos .acoes button {
+    border-color: #dce2ed;
+    border-radius: 4px;
+    background: var(--ui-painel);
+    color: var(--ui-suave);
+    box-shadow: 0 1px 2px rgb(30 45 65 / 8%);
+  }
+
+  :root:not([data-tema="escuro"]) .app .lista-blocos .acoes button:hover:not(:disabled) {
+    border-color: #b9c6db;
+    background: #edf1f9;
+    color: #485870;
+  }
+
+  :root:not([data-tema="escuro"]) .app .pagina-grupo.pagina-atual {
+    border-color: #dfe5ed;
+    background: color-mix(in srgb, #edf1f9 68%, transparent);
+  }
+
+  :root:not([data-tema="escuro"]) .app .pagina-cabecalho {
+    border-radius: 5px;
+    color: #636f81;
+  }
+
+  :root:not([data-tema="escuro"]) .app .pagina-cabecalho:hover {
+    background: #eff3f8;
+    color: #485870;
+  }
+
+  :root:not([data-tema="escuro"]) .app .painel-gaveta-refs {
+    border-color: var(--ui-linha);
+  }
+
+  :root:not([data-tema="escuro"]) .app .painel-gaveta-refs > summary {
+    border-radius: 5px;
+    transition: color .14s ease, background-color .14s ease;
+  }
+
+  :root:not([data-tema="escuro"]) .app .painel-gaveta-refs > summary:hover {
+    background: #f0f4f9;
+    color: #4c5a71;
+  }
+
+  :root:not([data-tema="escuro"]) .app .refs-opcao {
+    color: var(--ui-texto);
+  }
+
+  :root:not([data-tema="escuro"]) .app .painel-dir #inspetor .campo {
+    margin-bottom: 12px;
+  }
+
+  :root:not([data-tema="escuro"]) .app .painel-dir #inspetor .campo > label,
+  :root:not([data-tema="escuro"]) .app .painel-dir #inspetor .inspetor-rotulo,
+  :root:not([data-tema="escuro"]) .app .painel-dir #inspetor .campo-rotulo {
+    color: #66707e;
+    font-size: 10px;
+    letter-spacing: .065em;
+  }
+
+  :root:not([data-tema="escuro"]) .app .painel-dir #inspetor :is(input:not([type="checkbox"]):not([type="range"]), textarea, select) {
+    min-width: 0;
+    max-width: 100%;
+    border: 1px solid #d3dbe6;
+    border-radius: 5px;
+    background-color: #fff;
+    color: var(--ui-texto);
+    transition: border-color .14s ease, box-shadow .14s ease, background-color .14s ease;
+  }
+
+  :root:not([data-tema="escuro"]) .app .painel-dir #inspetor :is(input:not([type="checkbox"]):not([type="range"]), textarea, select):hover:not(:disabled) {
+    border-color: #aebacc;
+  }
+
+  :root:not([data-tema="escuro"]) .app .painel-dir #inspetor :is(input:not([type="checkbox"]):not([type="range"]), textarea, select):focus-visible {
+    border-color: #5c6c84;
+    outline: 2px solid color-mix(in srgb, #5c6c84 24%, transparent);
+    outline-offset: 1px;
+    box-shadow: 0 0 0 1px #5c6c84;
+  }
+
+  :root:not([data-tema="escuro"]) .app .painel-dir #inspetor input[type="range"],
+  :root:not([data-tema="escuro"]) .app .painel-dir #inspetor input[type="checkbox"] {
+    accent-color: #596983;
+  }
+
+  :root:not([data-tema="escuro"]) .app .painel-dir #inspetor .ajuda {
+    color: #6f7785;
+  }
+
+  :root:not([data-tema="escuro"]) .app .painel-dir #inspetor .grupo-campos {
+    border-color: #dee4ec;
+    border-radius: 6px;
+    background: #f7f9f5;
+  }
+
+  :root:not([data-tema="escuro"]) .app .painel-dir #inspetor .grupo-campos > summary:hover {
+    border-radius: 5px;
+    background: #edf1f9;
+    color: #4c5b73;
+  }
+
+  :root:not([data-tema="escuro"]) .app .painel-dir #inspetor .inspetor-stats > div,
+  :root:not([data-tema="escuro"]) .app .painel-dir #inspetor .referencia-previa,
+  :root:not([data-tema="escuro"]) .app .painel-dir #inspetor .inspetor-imagem {
+    border-color: #dee4ec;
+    border-radius: 6px;
+    background: #f7f9f5;
+  }
+
+  :root:not([data-tema="escuro"]) .app .painel-dir #inspetor .barra-sintaxe-inline button,
+  :root:not([data-tema="escuro"]) .app .painel-dir #inspetor .referencia-tipos button,
+  :root:not([data-tema="escuro"]) .app .painel-dir #inspetor .colunas button,
+  :root:not([data-tema="escuro"]) .app .painel-dir #inspetor .figura-acoes button,
+  :root:not([data-tema="escuro"]) .app .painel-dir #inspetor .inspetor-imagem-acoes button {
+    border-color: #d4dce8;
+    border-radius: 5px;
+    background: #fbfcf9;
+    color: #536279;
+  }
+
+  :root:not([data-tema="escuro"]) .app .painel-dir #inspetor .barra-sintaxe-inline button:hover,
+  :root:not([data-tema="escuro"]) .app .painel-dir #inspetor .referencia-tipos button:hover,
+  :root:not([data-tema="escuro"]) .app .painel-dir #inspetor .colunas button:hover,
+  :root:not([data-tema="escuro"]) .app .painel-dir #inspetor .figura-acoes button:hover,
+  :root:not([data-tema="escuro"]) .app .painel-dir #inspetor .inspetor-imagem-acoes button:hover {
+    border-color: #b9c6db;
+    background: #edf1f9;
+  }
+
+  :root:not([data-tema="escuro"]) .app .painel-dir #inspetor button[aria-pressed="true"],
+  :root:not([data-tema="escuro"]) .app .painel-dir #inspetor .modelo[aria-pressed="true"] {
+    border-color: #b9c6db;
+    background: #e8eef6;
+    color: #485870;
+  }
+
+  :root:not([data-tema="escuro"]) .app .recolher-painel:hover,
+  :root:not([data-tema="escuro"]) .app .abrir-painel:hover {
+    border-color: #b9c6db;
+    background: #edf1f9;
+    color: #485870;
+  }
+
+  /* Estes elementos vivem no body para escapar do overflow dos painéis; são
+     overlays do editor, por isso recebem o mesmo acabamento sem tocar menus. */
+  :root:not([data-tema="escuro"]) :is(.inserter-menu, .editor-etiqueta, .tabela-acoes-flutuante) {
+    border-color: #d1d9e7;
+    border-radius: 7px;
+    background-color: #fcfdfb;
+    color: #373e49;
+    box-shadow: 0 8px 24px rgb(30 45 65 / 14%);
+  }
+
+  :root:not([data-tema="escuro"]) .inserter-menu button {
+    min-height: 34px;
+    border-radius: 5px;
+    color: #373e49;
+  }
+
+  :root:not([data-tema="escuro"]) .inserter-menu button:hover:not(:disabled),
+  :root:not([data-tema="escuro"]) .inserter-menu button:focus-visible {
+    background: #edf1f9;
+    color: #485870;
+  }
+
+  :root:not([data-tema="escuro"]) .inserter-guia button {
+    border-color: #7688a6;
+    background: #fcfdfb;
+    color: #596983;
+  }
+
+  :root:not([data-tema="escuro"]) .editor-etiqueta input {
+    border-color: #d1d9e7;
+    border-radius: 5px;
+    background: #fff;
+    color: #373e49;
+  }
+
+  :root:not([data-tema="escuro"]) .editor-etiqueta input:focus {
+    border-color: #5c6c84;
+    box-shadow: 0 0 0 2px rgb(85 116 90 / 20%);
+  }
+
+  :root:not([data-tema="escuro"]) .tabela-acoes-flutuante button {
+    border-color: #d3dbe9;
+    border-radius: 4px;
+    background: #fcfdfb;
+    color: #536279;
+  }
+
+  :root:not([data-tema="escuro"]) .tabela-acoes-flutuante button:hover:not(:disabled) {
+    border-color: #b9c6db;
+    background: #edf1f9;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-tema="escuro"]) .app :is(.painel-tab, #paleta button, .lista-blocos li[data-id], .painel-gaveta-refs > summary, #inspetor input, #inspetor textarea, #inspetor select) {
+    transition: none;
+  }
+}

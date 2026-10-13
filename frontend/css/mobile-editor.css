@@ -6,32 +6,31 @@
 .mobile-editor-nav[hidden], .mobile-editor-insert[hidden], .mobile-page-card[hidden] { display: none !important; }
 
 @media screen and (max-width: 680px) {
-  :root:not([data-tema="escuro"]) {
-    --ui-texto: #242522; --ui-suave: #74766f; --ui-painel: #fffefa;
-    --ui-fundo: #eeece6; --ui-linha: #e3e0d8; --ui-linha-forte: #d8d1c1;
-    --ui-acento: #99752e; --ui-acento-fraco: #f4ecd9;
-  }
   html, body { height: 100%; height: 100dvh; }
   body { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
   .barra {
     display: flex; height: 54px; min-height: 54px; gap: 10px; padding: 0 14px;
     background: var(--ui-painel); border-bottom: 1px solid var(--ui-linha);
   }
-  .barra-marca, .barra .espaco { display: none; }
+  .barra .espaco { display: none; }
+  .barra-marca { display: flex; flex: 1; min-width: 0; gap: 8px; }
+  .barra-marca-icone { width: 23px; height: 25px; }
+  .barra-marca .projeto-chip { display: flex; flex: 1; min-width: 0; max-width: none; }
+  .barra-marca .mobile-project-label { display: none; }
   .mobile-editor-back, .mobile-editor-menu {
     display: grid; flex: 0 0 auto; width: 34px; height: 34px; min-height: 34px;
     place-items: center; padding: 0; border: 0; border-radius: 11px;
     background: transparent; font-size: 17px; color: var(--ui-texto);
   }
   .mobile-editor-back { font-size: 25px; }
-  .barra .barra-projeto { flex: 1; min-width: 0; justify-content: flex-start; }
-  .barra .barra-projeto .projeto-chip {
+
+  .barra-marca .projeto-chip {
     display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
     gap: 0; width: 100%; max-width: none; min-height: 0; padding: 0;
     border: 0; border-radius: 0; background: transparent; text-align: left;
   }
   .mobile-project-label { display: block; margin-bottom: 2px; color: var(--ui-suave); font-size: 9px; font-weight: 400; }
-  .barra .projeto-chip-nome { max-width: 100%; font: 500 16px Georgia, serif; }
+  .barra-marca .projeto-chip-nome { max-width: 100%; font: 600 16px Georgia, serif; }
   .barra :is(.projeto-chip-estado, .projeto-chip-revisao, .projeto-chip-seta) { display: none; }
   .mobile-contextbar {
     display: flex; min-height: 39px; flex: 0 0 39px; align-items: center; justify-content: space-between;
@@ -141,7 +140,7 @@
     background: var(--ui-painel); box-shadow: 0 -12px 30px #25251e1f;
     visibility: hidden; transform: translateY(105%); transition: transform .24s ease, visibility 0s linear .24s;
   }
-  .painel-esq-topo, .painel-dir-titulo, .painel-esq .trilho-esq, .painel-dir .trilho { display: none !important; }
+  .painel-esq-topo, .app > .trilho-foco, .painel-dir-titulo, .painel-esq .trilho-esq, .painel-dir .trilho { display: none !important; }
   /* No celular o painel é uma gaveta de largura inteira: arrastar a borda não
      faz sentido (e a alça de 12px roubaria o gesto de fechar). */
   .divisor-painel-esq { display: none !important; }
@@ -160,7 +159,7 @@
   .mobile-sheet-heading h4 { margin: 0 0 12px; font: 500 18px Georgia, serif; }
   .mobile-sheet-actions { display: flex; gap: 8px; margin-top: 12px; }
   .mobile-sheet-actions button { min-height: 37px; flex: 1; border: 1px solid var(--ui-linha); border-radius: 10px; background: var(--ui-painel); color: var(--ui-texto); font-size: 10px; }
-  .mobile-sheet-actions .primary { border-color: var(--ui-acento); background: var(--ui-acento); color: white; }
+  .mobile-sheet-actions .primary { border-color: var(--ui-acento); background: var(--ui-acento); color: var(--ui-acento-texto); }
   .mobile-sheet-actions button:disabled { opacity: .45; }
   /* A gaveta rola; as ações ficam no pé dela, sempre ao alcance. */
   .app > .painel > .mobile-sheet-actions {
@@ -181,7 +180,7 @@
   .mobile-editor-nav button:active { background: var(--ui-acento-fraco); }
   .mobile-editor-nav button span:first-child { font-size: 17px; line-height: 1; }
   .mobile-editor-nav button span:last-child { font-size: 9px; font-weight: 650; }
-  .mobile-editor-insert { position: fixed; z-index: 50; right: 22px; bottom: calc(81px + env(safe-area-inset-bottom)); display: block; width: 46px; min-width: 46px; height: 46px; padding: 0; border: 0; border-radius: 16px; background: var(--ui-acento); box-shadow: 0 5px 15px #59451d55; color: white; font-size: 25px; }
+  .mobile-editor-insert { position: fixed; z-index: 50; right: 22px; bottom: calc(81px + env(safe-area-inset-bottom)); display: block; width: 46px; min-width: 46px; height: 46px; padding: 0; border: 0; border-radius: 16px; background: var(--ui-acento); box-shadow: 0 5px 15px #185abd55; color: var(--ui-acento-texto); font-size: 25px; }
   .nav-paginas { display: none !important; }
   /* Segurar um bloco: o toque longo do sistema (menu, lupa, seleção) não
      disputa o gesto. */
