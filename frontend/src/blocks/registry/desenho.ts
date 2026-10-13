@@ -34,16 +34,30 @@ export function legendaHTML({ bloco, ctx, rotulo, texto, campoLegenda = 'legenda
   classeExtra?: string;
 }): string {
   const credito = incluirCredito ? creditoDe(bloco) : '';
-  if (ctx.documento?.estilo?.id === 'tg-ita') {
-    // O modelo ITA coloca título e fonte depois da identificação. Produção
-    // própria não recebe autocitação, embora o campo continue editável.
+  const perfil = ctx.documento?.estilo?.id;
+  if (perfil === 'tese-unifesp') {
+    // Norma 3 da UNIFESP: "Figura 1 – título" e a fonte na linha de baixo. O
+    // formato genérico (rótulo -- crédito + texto) colava os dois na mesma
+    // linha: "Figura 1 -- Autoria PrópriaEstruturas…".
+    return `<figcaption class="legenda unifesp-legenda-figura${classeExtra ? ' ' + classeExtra : ''}">`
+      + `<span class="rotulo">${rotulo}</span><span class="travessao"> – </span>`
+      + `<span class="texto"${textoEditavel ? editavel(bloco, campoLegenda) : ''}>${texto}</span>`
+      + (incluirCredito ? `<span class="unifesp-fonte"><span class="credito"${editavel(bloco, 'credito')}>`
+        + `${comMarcas({ texto: credito, ctx, bloco, campo: 'credito' })}</span></span>` : '')
+      + '</figcaption>';
+  }
+  if (perfil === 'tg-ita' || perfil === 'tese-ita') {
+    // O modelo ITA (TG e tese) coloca título e fonte depois da identificação.
+    // Produção própria não recebe autocitação, embora o campo continue editável.
     const autoriaPropria = credito.toLocaleLowerCase('pt-BR') === 'autoria própria';
     const creditoVisivel = credito && !autoriaPropria;
     const creditoHTML = creditoVisivel
       ? ` (${comMarcas({ texto: credito, ctx, bloco, campo: 'credito' })})` : '';
-    return `<figcaption class="legenda legenda-ita${classeExtra ? ' ' + classeExtra : ''}">`
+    // `legenda-ita` é a classe do TG (tg-ita.css); a tese tem as suas regras.
+    return `<figcaption class="legenda${perfil === 'tg-ita' ? ' legenda-ita' : ''}${classeExtra ? ' ' + classeExtra : ''}">`
       + `<span class="rotulo">${rotulo}</span>`
-      + '<span class="travessao"> - </span>'
+      // TG: hífen do modelo; Tese: travessão (`caption[labelsep=endash]`).
+      + `<span class="travessao">${perfil === 'tese-ita' ? ' – ' : ' - '}</span>`
       + `<span class="texto"${textoEditavel ? editavel(bloco, campoLegenda) : ''}>${texto}</span>`
       + `<span class="credito"${editavel(bloco, 'credito')}>${creditoHTML}</span>`
       + '</figcaption>';

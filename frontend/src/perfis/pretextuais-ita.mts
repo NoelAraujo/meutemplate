@@ -205,8 +205,9 @@ function tabelaEditavelLista(id: unknown, campo: string, conteudo: unknown, dado
 function linhas(textoMultilinha: unknown): string[] {
   return String(textoMultilinha ?? '').split(/\r?\n/u).map((linha) => linha.trim()).filter(Boolean);
 }
-function numeroSemTipo(valor: unknown, tipo: string, fallback: number): string {
-  return String(valor || fallback).replace(new RegExp(`^${tipo}\\s+`, 'u'), '');
+/** O rótulo pronto da numeração ("Figura 2.1", "Figure 1"), ou o tipo + posição. */
+function rotuloDaLista(valor: unknown, tipo: string, fallback: number): string {
+  return String(valor || '') || `${tipo} ${fallback}`;
 }
 function emPagina(id: string, conteudo: string, classes = ''): PaginaIta {
   return {
@@ -428,13 +429,13 @@ export function entradasListasIta({ blocks = [], dados = {}, numeros = new Map()
       const legenda = texto(bloco.dados?.legenda);
       const imagem = texto(bloco.dados?.imagem);
       const legendaDeExemplo = ['O que o desenho mostra.', 'O desenho à esquerda.'].includes(legenda);
-      if (imagem || (legenda && !legendaDeExemplo)) figuras.push(item(`Figura ${numeroSemTipo(numeros.get(bloco.id ?? ''), 'Figura', figuras.length + 1)}${separador}${legenda || 'sem legenda'}`, '', bloco.id));
+      if (imagem || (legenda && !legendaDeExemplo)) figuras.push(item(`${rotuloDaLista(numeros.get(bloco.id ?? ''), 'Figura', figuras.length + 1)}${separador}${legenda || 'sem legenda'}`, '', bloco.id));
     } else if (bloco.tipo === 'equacao' && normalizarFigura(bloco.dados?.figura)) {
-      figuras.push(item(`Figura ${numeroSemTipo(numeros.get(bloco.id ?? ''), 'Figura', figuras.length + 1)}${separador}${texto(bloco.dados?.legenda) || 'gráfico da equação'}`, '', bloco.id));
+      figuras.push(item(`${rotuloDaLista(numeros.get(bloco.id ?? ''), 'Figura', figuras.length + 1)}${separador}${texto(bloco.dados?.legenda) || 'gráfico da equação'}`, '', bloco.id));
     } else if (bloco.tipo === 'tabela' || bloco.tipo === 'cronograma') {
       const legenda = texto(bloco.dados?.legenda);
       const nome = bloco.dados?.tipoTabela === 'quadro' ? 'Quadro' : 'Tabela';
-      if (legenda) tabelas.push(item(`${nome} ${numeroSemTipo(numeros.get(bloco.id ?? ''), nome, tabelas.length + 1)}${separador}${legenda}`, '', bloco.id));
+      if (legenda) tabelas.push(item(`${rotuloDaLista(numeros.get(bloco.id ?? ''), nome, tabelas.length + 1)}${separador}${legenda}`, '', bloco.id));
     } else if (bloco.tipo === 'prancha') {
       if (numeros.has(bloco.id ?? '')) {
         figuras.push(item(`${numeros.get(bloco.id ?? '')}${separador}${tituloDaFiguraComposta(bloco.dados as Parameters<typeof tituloDaFiguraComposta>[0]) || 'sem legenda'}`, '', bloco.id));
@@ -444,7 +445,7 @@ export function entradasListasIta({ blocks = [], dados = {}, numeros = new Map()
         const legenda = texto(linha.figura?.legendaFigura);
         const imagem = texto(linha.figura?.imagem);
         if (linha.figura && (imagem || (legenda && !['O desenho à esquerda.', 'O que o desenho mostra.'].includes(legenda)))) {
-          figuras.push(item(`Figura ${numeroSemTipo(numeros.get(`${bloco.id}:${linha.id}:figura`), 'Figura', figuras.length + 1)}${separador}${legenda || 'sem legenda'}`, '', bloco.id));
+          figuras.push(item(`${rotuloDaLista(numeros.get(`${bloco.id}:${linha.id}:figura`), 'Figura', figuras.length + 1)}${separador}${legenda || 'sem legenda'}`, '', bloco.id));
         }
       }
     }
@@ -453,9 +454,11 @@ export function entradasListasIta({ blocks = [], dados = {}, numeros = new Map()
     const [codigo, ...descricao] = linha.split(/[—–-]/u);
     return `<li><b>${esc(codigo.trim())}</b><span>${esc(descricao.join('—').trim())}</span></li>`;
   });
+  // O símbolo é matemática (`$\\Delta h$`): a lista da tese mostrava o LaTeX cru.
+  // O separador exige espaços em volta, para não partir `$h_f-h_i$` no hífen.
   const simbolos = linhas(dados.simbolos).map((linha) => {
-    const [codigo, ...descricao] = linha.split(/[—–-]/u);
-    return `<li><b>${esc(codigo.trim())}</b><span>${esc(descricao.join('—').trim())}</span></li>`;
+    const [codigo, ...descricao] = linha.split(/\s+[—–-]\s+/u);
+    return `<li><b>${htmlCodigoLista(codigo.trim(), 'simbolos')}</b><span>${esc(descricao.join(' — ').trim())}</span></li>`;
   });
 
   return { listaFiguras: figuras, listaTabelas: tabelas, listaSiglas: siglas, listaSimbolos: simbolos };

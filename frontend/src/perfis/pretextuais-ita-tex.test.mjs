@@ -101,7 +101,8 @@ test('o que o autor desligou (ou deixou vazio) não vira folha', () => {
   // decide o que sai: capa e rosto sem dados saem em branco, mas não quebram).
   const vazio = texDosPretextuaisIta({}, 'tg-ita');
   assert.ok(vazio.includes('\\maketitle') && vazio.includes('\\frontmatter'));
-  assert.ok(!vazio.includes('\\author'), 'sem autor não sai \\author vazio');
+  // `\\authorgender` sai sempre; o que não pode sair é `\\author{}` sem nome.
+  assert.ok(!vazio.includes('\\author{'), 'sem autor não sai \\author vazio');
 });
 
 test('o grau não é decidido aqui: quem manda é o manifesto (opcoesDaClasse)', () => {

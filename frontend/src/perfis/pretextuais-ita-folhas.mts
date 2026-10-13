@@ -167,7 +167,7 @@ export function htmlFolhasIniciaisIta({
       <div class="autores-direitos">${autores.map((_, i) => `<div><div class="linha-assinatura" aria-hidden="true"></div><p>${autor(i)}<br>${ed(`enderecoAutor${i + 1}`, texto(dados[`enderecoAutor${i + 1}`]), 'Endereço do(a) autor(a)')}<br>${ed(`localAutor${i + 1}`, texto(dados[`localAutor${i + 1}`]), 'XXXXX-XXX, Cidade - UF')}</p></div>`).join('')}</div>`,
     aprovacao: `<h1>${titulo()}</h1><p class="descricao-aprovacao">Essa publicação foi aceita como Relatório Final de Trabalho de Graduação.</p>
       <div class="assinaturas assinaturas-${assinaturas.length}">${assinaturas.join('')}</div>
-      <footer>São José dos Campos, ${ed('dataAprovacao', texto(dados.dataAprovacao), 'XX de [mês]', { unica: true })} de ${ano()}</footer>`,
+      <footer>São José dos Campos, ${ed('dataAprovacao', texto(dados.dataAprovacao), 'XX de [mês]', { unica: true })}${/\d{4}\s*$/u.test(texto(dados.dataAprovacao)) ? '' : ` de ${ano()}`}</footer>`,
   };
 }
 

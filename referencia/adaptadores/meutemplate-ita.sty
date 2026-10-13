@@ -22,3 +22,83 @@
 % compartilham este adaptador e a diferença é de 0,04 pt — abaixo do que se
 % consegue medir em PDF —, então vale o valor do TG para os dois.
 \renewcommand{\mtoCitacaoFonte}{\fontsize{10}{13.8}\selectfont}
+
+% Identificação de figura/tabela como a folha desenha (`legenda-ita` do
+% tg-ita.css e `.legenda` do tese-ita.css): centralizada, no corpo do texto.
+% TG: "Figura 2.1 - título"; Tese: "FIGURA 2.1 – título" (caption labelsep=endash
+% do modelo, rótulo em caixa alta).
+\renewcommand{\mtoLegendaFormato}{\centering\normalsize}
+\renewcommand{\mtoFonteFormato}{\raggedright\small}
+\@ifclasswith{ita}{tg}{%
+  \renewcommand{\mtoLegendaSeparador}{~-~}%
+}{%
+  \renewcommand{\mtoLegendaSeparador}{~--~}%
+  \renewcommand{\mtoLegendaRotulo}[1]{\MakeUppercase{#1}}%
+}
+
+% ============================================================================
+% Remendos sobre a ita.cls oficial (sem tocar no arquivo vendorizado). Cada um
+% corrige uma diferença entre o PDF e a folha do editor; se a classe mudar e o
+% `\patchcmd` não achar o trecho, o pacote só avisa e segue com o original.
+% ============================================================================
+\RequirePackage{etoolbox}
+\newcommand{\mto@semremendo}[1]{\PackageWarning{meutemplate-ita}{remendo nao aplicado: #1}}
+
+% --- Vários autores. A classe guarda UM (`\author{nome}{sobrenome}`); o editor
+% aceita até cinco. `\mtoautores{em linha}{um por linha}{referência}{assinaturas}`
+% troca as quatro formas em que a classe imprime o autor. Sem ele, vale o único.
+\def\mto@autoresinline{\@authorfirst\ \@authorlast}
+\def\mto@autoreslinhas{\@authorfirst\ \@authorlast}
+\def\mto@autoresref{\MakeUppercase{\@authorlast}, \@authorfirst}
+\def\mto@assinaturasautores{\@authorfirst\ \@authorlast\par Autor(a)}
+\def\mto@assinaturascessao{\rule{75mm}{0.2mm}\\{\normalsize \@authorfirst\ \@authorlast}\par}
+\newcommand{\mtoautores}[5]{%
+  \gdef\mto@autoresinline{#1}\gdef\mto@autoreslinhas{#2}\gdef\mto@autoresref{#3}%
+  \gdef\mto@assinaturasautores{#4}\gdef\mto@assinaturascessao{#5}}
+% Capa, folha de rosto e aprovação da tese passam o nome por esta macro.
+\renewcommand{\itaformatauthorname}[1]{\large\textbf{\mto@autoreslinhas}}
+\patchcmd{\@cipwindow}{\@title\ / \@authorfirst\ \@authorlast.}{\@title\ / \mto@autoresinline.}{}{\mto@semremendo{CIP}}
+\patchcmd{\@bibref}{\MakeUppercase{\@authorlast}, \@authorfirst.}{\mto@autoresref.}{}{\mto@semremendo{referencia}}
+\patchcmd{\@rights}{{\normalsize \@authorfirst\ \@authorlast}}{{\normalsize \mto@autoresinline}}{}{\mto@semremendo{cessao}}
+% A assinatura da cessão imprimia o endereço do autor com `\\` mesmo vazio —
+% "There's no line here to end" no `\maketitle`. A folha mostra só os nomes.
+\patchcmd{\@rights}{\rule{75mm}{0.2mm}\\ {\normalsize\setlength{\baselineskip}{0.7\baselineskip} \@authorfirst\ \@authorlast\\ \@itaauthoraddress\\ \@itaauthorcep\ -- \@itaauthorcity\\}}{\mto@assinaturascessao}{}{\mto@semremendo{assinatura da cessao}}
+\patchcmd{\@listexaminators}{\small{\@authorfirst\ \@authorlast \par \@authorword\ifthenelse{\equal{\authorgendermf}{masc}}{}{\if@eng \else a\fi}}}{\small{\mto@assinaturasautores}}{}{\mto@semremendo{aprovacao}}
+
+% --- Orientação: "Profa. Dra. Marina Costa", sem os parênteses vazios da
+% instituição quando o editor não a coleta (a classe escrevia "Marina Costa ()").
+\newcommand{\mto@pessoa}[3]{\ifdefempty{#1}{}{#1~}#2\ifdefempty{#3}{}{~(#3)}}
+\renewcommand{\advisor}[4][\itaadvisorwordbabel]{%
+  \renewcommand{\itaadvisorname}{#3}\renewcommand{\itaadvisortitle}{#2}%
+  \gdef\@itaadvisorinst{#4}\renewcommand{\itaadvisorword}{#1}%
+  \gdef\@advisortg{#1 \\ \ifblank{#2}{}{#2~}#3\ifblank{#4}{}{~(#4)}}%
+  \gdef\@advisor{\ifblank{#2}{}{#2~}#3 \\ #1}%
+  \gdef\itaadvisorwordbabelll{#1}}
+\renewcommand{\coadvisor}[4][\itacoadvisorwordbabel]{%
+  \gdef\@itacoadvisorname{#3}\gdef\@itacoadvisortitle{#2}\gdef\@itacoadvisorinst{#4}%
+  \gdef\@coadvisortg{#1 \\ \ifblank{#2}{}{#2~}#3\ifblank{#4}{}{~(#4)}}%
+  \gdef\@coadvisor{\ifblank{#2}{}{#2~}#3 \\ #1}%
+  \gdef\itacoadvisorwordbabelll{#1}}
+\patchcmd{\@listexaminators}{\itaadvisorname\ (\@itaadvisorinst )}{\mto@pessoa{\itaadvisortitle}{\itaadvisorname}{\@itaadvisorinst}}{}{\mto@semremendo{orientador na aprovacao}}
+\patchcmd{\@listexaminators}{\@itacoadvisorname\ (\@itacoadvisorinst )}{\mto@pessoa{\@itacoadvisortitle}{\@itacoadvisorname}{\@itacoadvisorinst}}{}{\mto@semremendo{coorientador na aprovacao}}
+% A linha de assinatura do coordenador do curso só aparece com o nome dele (o
+% editor não o coleta; a folha não desenha a linha vazia).
+\patchcmd{\@listexaminators}{\hspace{3cm}\hrulefill\hspace{3cm} \par \small{\@bosscourse}}{\ifdefempty{\itabosscoursename}{}{\hspace{3cm}\hrulefill\hspace{3cm}\par\small{\@bosscourse}}}{}{\mto@semremendo{coordenador}}
+
+% --- CDU: a classe imprime "CDU \cdunumber", e o número padrão é a própria
+% palavra "CDU" ("CDU CDU" na folha de rosto). Sem `\cdu{...}`, nada sai.
+\newif\ifmto@temcdu
+\renewcommand{\cdu}[1]{\renewcommand{\cdunumber}{#1}\mto@temcdutrue}
+\patchcmd{\thetgtitlepage}{\MakeUppercase{\footnotesize CDU \cdunumber}}{\ifmto@temcdu\MakeUppercase{\footnotesize CDU \cdunumber}\fi}{}{\mto@semremendo{CDU}}
+
+% --- Pós-textuais com a forma da classe: "APÊNDICE A – título".
+\renewcommand{\mtoFormatoPos}[3]{\MakeUppercase{#1}~#2~--~#3}
+
+% --- Banca da TESE: a classe imprime a folha "Composição da Banca" sempre, só
+% com o orientador quando não há `\examiner`. A folha do editor não a desenha
+% sem examinadores (o editor não os coleta). No TG ela é a aprovação: fica.
+\let\mto@listexaminatorsoriginal\@listexaminators
+\renewcommand{\@listexaminators}{%
+  \ifthenelse{\equal{\itaoptionlevel}{tg}}%
+    {\mto@listexaminatorsoriginal}%
+    {\@ifundefined{metitlea}{}{\mto@listexaminatorsoriginal}}}

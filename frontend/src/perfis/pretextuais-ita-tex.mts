@@ -31,6 +31,7 @@
 
 import { paraLaTeX } from '../inline.ts';
 import { normalizarAutores, temCoorientadorAtivo } from './pretextuais-ita.mts';
+import { apresentacaoOrientador } from './orientacao-ita.mts';
 
 /** Os dados do bloco de pré-textuais, como o editor os guarda. */
 export interface DadosPretextuaisIta {
@@ -59,28 +60,77 @@ export function nomeESobrenome(nome: unknown): [string, string] {
   return [partes.slice(0, -1).join(' '), partes[partes.length - 1]];
 }
 
-/** `\author{nome}{sobrenome}` — vazio não vira comando (a classe imprimiria nada). */
+/**
+ * `\author{nome}{sobrenome}` do PRIMEIRO autor (é o que a classe guarda) e,
+ * com mais de um, `\mtoautores` — o adaptador troca por todos as formas em que
+ * a classe imprime o autor (capa, CIP, referência, cessão, aprovação), como a
+ * folha mostra. Vazio não vira comando (a classe imprimiria nada).
+ */
 function linhaAuthor(dados: DadosPretextuaisIta): string {
-  const [nome, sobrenome] = nomeESobrenome(normalizarAutores(dados.autores ?? dados)[0]);
-  return nome ? `\\author{${paraLaTeX(nome)}}{${paraLaTeX(sobrenome)}}\n` : '';
+  const autores = normalizarAutores(dados.autores ?? dados).map(texto).filter(Boolean);
+  const [nome, sobrenome] = nomeESobrenome(autores[0]);
+  if (!nome) return '';
+  const linha = `\\author{${paraLaTeX(nome)}}{${paraLaTeX(sobrenome)}}\n`;
+  if (autores.length < 2) return linha;
+  const tex = autores.map((autor) => paraLaTeX(autor));
+  const referencia = autores.map((autor) => {
+    const [n, s] = nomeESobrenome(autor);
+    return s ? `\\MakeUppercase{${paraLaTeX(s)}}, ${paraLaTeX(n)}` : paraLaTeX(n);
+  }).join('; ');
+  const assinaturas = tex.map((autor) => `${autor}\\par Autor(a)`)
+    .join('\\vspace*{\\stretch{1}}\\par\\hspace{3cm}\\hrulefill\\hspace{3cm}\\par ');
+  const cessao = tex.map((autor) => `\\rule{75mm}{0.2mm}\\\\{\\normalsize ${autor}}\\par\\vspace{2\\baselineskip}`).join('');
+  return linha + `\\mtoautores{${tex.join('; ')}}{${tex.join(' \\\\ ')}}{${referencia}}{${assinaturas}}{${cessao}}\n`;
+}
+
+/** "15 de dezembro de 2026" → ['15', 'dezembro', '2026']; o resto, só o ano. */
+function partesDaData(data: string, ano: string): [string, string, string] {
+  const m = /^\s*(\d{1,2})\s+de\s+([\p{L}]+)(?:\s+de\s+(\d{4}))?\s*$/u.exec(data);
+  return m ? [m[1], m[2], m[3] || ano] : ['', '', ano];
 }
 
 /** Bloco de metadados que a `\maketitle` consome. */
-function metadados(dados: DadosPretextuaisIta): string {
-  const curso = texto(dados.curso);
+function metadados(dados: DadosPretextuaisIta, perfil: string): string {
+  // A classe já escreve "Curso de" antes do nome (`\courseof\ \itaworkcourse`
+  // e as frases da ficha): o valor "Curso de Engenharia…" saía "Curso de Curso de".
+  const curso = texto(dados.curso).replace(/^curso\s+de\s+/iu, '');
   const area = texto(dados.area);
   const titulo = texto(dados.titulo);
   const orientador = texto(dados.orientador);
-  const orientadorVinculo = texto(dados.orientadorVinculo) || 'Orientador';
   const coorientador = texto(dados.coorientador);
-  const coorientadorVinculo = texto(dados.coorientadorVinculo) || 'Coorientador';
+  // No TG a folha escreve "Orientadora / Profa. Dra. Marina Costa": papel com
+  // gênero e titulação (`apresentacaoOrientador`). A tese mostra só o vínculo
+  // e o nome. O vínculo escrito pelo autor, quando há, sempre vence.
+  const tg = perfil === 'tg-ita';
+  const apOrientador = apresentacaoOrientador({ ...dados, orientacaoPessoa: 'orientador' } as never);
+  const apCoorientador = apresentacaoOrientador({ ...dados, orientacaoPessoa: 'coorientador' } as never);
+  const orientadorVinculo = texto(dados.orientadorVinculo) || (tg ? apOrientador.papel : 'Orientador');
+  const coorientadorVinculo = texto(dados.coorientadorVinculo) || (tg ? apCoorientador.papel : 'Coorientador');
+  const orientadorTitulo = tg ? apOrientador.titulo : '';
+  const coorientadorTitulo = tg ? apCoorientador.titulo : '';
+  const [dia, mes, anoData] = partesDaData(texto(dados.dataAprovacao), texto(dados.ano));
   const reitor = texto(dados.reitor);
   const reitorVinculo = texto(dados.reitorVinculo);
   const ano = texto(dados.ano);
   const endereco = linhas(dados.enderecoAutor).join(', ');
   const local = texto(dados.local) || 'São José dos Campos';
 
+  // Gênero: a classe flexiona "Orientador(a)"/"Coorientador(a)" e o nome do
+  // autor na cessão pelo `\*gender`; sem ele saía tudo no feminino. O editor
+  // guarda o do orientador e do coorientador; o do autor não é coletado, e a
+  // folha usa a forma genérica — no masculino, como "NOME DO AUTOR" da tese.
+  const genero = (valor: unknown) => (valor === 'feminino' ? 'fem' : 'masc');
+  const variosAutores = normalizarAutores(dados.autores ?? dados).map(texto).filter(Boolean).length > 1;
+  const generos = `\\authorgender{masc}\n\\advisorgender{${genero(dados.orientadorGenero)}}\n`
+    + `\\coadvisorgender{${genero(dados.coorientadorGenero)}}\n`
+    // Com mais de um autor, os textos da cessão no plural neutro da folha.
+    + (variosAutores
+      ? '\\gdef\\itacipauthorname{NOME DO(S) AUTOR(ES):}\n'
+        + '\\gdef\\itacesdirtgtextbabel{É concedida ao Instituto Tecnológico de Aeronáutica permissão para reproduzir cópias deste trabalho de graduação e para emprestar ou vender cópias somente para propósitos acadêmicos e científicos. O(s) autor(es) reserva(m) outros direitos de publicação e nenhuma parte deste trabalho de graduação pode ser reproduzida sem a autorização do(s) autor(es).}\n'
+      : '');
+
   return '% --- metadados: quem monta a capa/rosto/ficha é a ita.cls ---\n'
+    + generos
     + (curso ? `\\course{${paraLaTeX(curso)}}\n` : '')
     + (area ? `\\area{${paraLaTeX(area)}}\n` : '')
     + linhaAuthor(dados)
@@ -90,9 +140,9 @@ function metadados(dados: DadosPretextuaisIta): string {
     // imprime a palavra do autor no lugar do default da classe, que é flexionado
     // por gênero e sai "Orientadora" para um orientador homem — o editor não
     // coleta gênero, e adivinhar seria pior que respeitar o que a pessoa escreveu.
-    + (orientador ? `\\advisor[${paraLaTeX(orientadorVinculo)}]{}{${paraLaTeX(orientador)}}{}\n` : '')
+    + (orientador ? `\\advisor[${paraLaTeX(orientadorVinculo)}]{${paraLaTeX(orientadorTitulo)}}{${paraLaTeX(orientador)}}{}\n` : '')
     + (temCoorientadorAtivo(dados as never) && coorientador
-      ? `\\coadvisor[${paraLaTeX(coorientadorVinculo)}]{}{${paraLaTeX(coorientador)}}{}\n` : '')
+      ? `\\coadvisor[${paraLaTeX(coorientadorVinculo)}]{${paraLaTeX(coorientadorTitulo)}}{${paraLaTeX(coorientador)}}{}\n` : '')
     // A `\thethesistitlepage` imprime `\@boss` SEMPRE (l.502) e ele só existe
     // depois de `\boss` chamado — sem esta linha o `\maketitle` morre em
     // "Undefined control sequence". Quem assina a aprovação na folha de rosto do
@@ -108,7 +158,7 @@ function metadados(dados: DadosPretextuaisIta): string {
     + linhas(dados.fichaAssuntos).map((assunto) => `\\kwcip{${paraLaTeX(assunto)}}\n`).join('')
     // A folha de rosto da TESE imprime só o ano; a do TG imprime mês e dia —
     // que o editor ainda não coleta (buraco declarado no cabeçalho).
-    + (ano ? `\\date{}{}{${paraLaTeX(ano)}}\n` : '')
+    + (anoData || ano ? `\\date{${paraLaTeX(dia)}}{${paraLaTeX(mes)}}{${paraLaTeX(anoData || ano)}}\n` : '')
     + '\\frontmatter\n';
 }
 
@@ -174,7 +224,7 @@ export function texDosPretextuaisIta(dados: DadosPretextuaisIta = {}, perfil = '
   const temResumo = !!texto(dados.resumo) || !!texto(dados.abstract);
 
   return '% ===== pré-textuais (a ita.cls imprime as folhas) =====\n'
-    + metadados(dados)
+    + metadados(dados, perfil)
     + '\\maketitle\n\n'
     + (temDedicatoria ? `\\begin{itadedication}\n${paraLaTeX(texto(dados.dedicatoria))}\n\\end{itadedication}\n\n` : '')
     + (temAgradecimentos ? `\\begin{itathanks}\n${paraLaTeX(texto(dados.agradecimentos))}\n\\end{itathanks}\n\n` : '')
