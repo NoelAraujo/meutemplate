@@ -19,6 +19,7 @@
 
 import { paraLaTeX } from '../inline.ts';
 import { normalizarAutores, temCoorientadorAtivo } from './pretextuais-ita.mts';
+import { naturezaDoTrabalho } from './pretextuais-tese-unifesp.mts';
 
 export interface DadosPretextuaisUnifesp {
   [campo: string]: unknown;
@@ -50,8 +51,9 @@ function capaOuRosto(dados: DadosPretextuaisUnifesp, rosto: boolean): string {
   const autores = AUTORES(dados);
   const titulo = texto(dados.titulo);
   const subtitulo = texto(dados.subtitulo);
-  const natureza = texto(dados.natureza)
-    || `Tese apresentada à Universidade Federal de São Paulo para obtenção do título de Doutor(a).`;
+  // O MESMO texto padrão da folha (`naturezaDoTrabalho`): o `.tex` tinha um
+  // próprio ("Tese… Doutor(a)") e o PDF contradizia a tela ("Dissertação…").
+  const natureza = texto(dados.natureza) || naturezaDoTrabalho(dados as never);
   const orientador = texto(dados.orientador);
   const coorientador = texto(dados.coorientador);
   const orientacao = rosto && orientador
@@ -63,15 +65,16 @@ function capaOuRosto(dados: DadosPretextuaisUnifesp, rosto: boolean): string {
     + (autores.length ? `  {\\bfseries\\fontsize{14}{20.7}\\selectfont ${autores.map((a) => paraLaTeX(a)).join('\\\\')}\\par}\n` : '')
     // CSS .unifesp-capa-titulo l.375-377: 700 14pt, margin-top 44,82mm
     + '  \\vspace{44.82mm}\n'
-    + (titulo ? `  {\\bfseries\\fontsize{14}{20.7}\\selectfont ${paraLaTeX(titulo)}\\par}\n` : '')
-    + (subtitulo ? `  {\\fontsize{14}{20.7}\\selectfont ${paraLaTeX(subtitulo)}\\par}\n` : '')
+    // CSS l.379/413: título e subtítulo em caixa alta, na capa e na folha de rosto.
+    + (titulo ? `  {\\bfseries\\fontsize{14}{20.7}\\selectfont \\MakeUppercase{${paraLaTeX(titulo)}}\\par}\n` : '')
+    + (subtitulo ? `  {\\fontsize{14}{20.7}\\selectfont \\MakeUppercase{${paraLaTeX(subtitulo)}}\\par}\n` : '')
     + '\\end{center}\n'
     // CSS .unifesp-capa-natureza l.384-388: 82mm à direita, margin-top 53,15mm
     + blocoDireita(paraLaTeX(natureza), '53.15mm')
     + orientacao
     + '\\vfill\n\\begin{center}\n'
-    + `  {${paraLaTeX(texto(dados.cidade) || 'Cidade')}\\par}\n`
-    + `  {${paraLaTeX(texto(dados.ano) || 'Ano')}\\par}\n`
+    + `  {${paraLaTeX(texto(dados.cidade) || 'São Paulo')}\\par}\n`
+    + `  {${paraLaTeX(texto(dados.ano) || String(new Date().getFullYear()))}\\par}\n`
     + '\\end{center}\n'
     + (rosto ? '' : '% a capa é a parte externa: não conta fólio (norma 2.6)\n')
     + '\\clearpage\n';
@@ -132,12 +135,15 @@ function folhaDeAprovacao(dados: DadosPretextuaisUnifesp): string {
     + '\\clearpage\n';
 }
 
+/** Errata (opcional): logo depois da ficha, antes da identificação (norma 4.1). */
+function errata(dados: DadosPretextuaisUnifesp): string {
+  if (!dados.temErrata || !texto(dados.errata)) return '';
+  return SEM_FOLIO + '\\begin{center}{\\bfseries ERRATA\\par}\\end{center}\n\\vspace{6mm}\n'
+    + `${paraLaTeX(texto(dados.errata))}\\par\n\\clearpage\n`;
+}
+
 function textosOpcionais(dados: DadosPretextuaisUnifesp): string {
   const partes: string[] = [];
-  if (dados.temErrata && texto(dados.errata)) {
-    partes.push(SEM_FOLIO + '\\begin{center}{\\bfseries ERRATA\\par}\\end{center}\n\\vspace{6mm}\n'
-      + `${paraLaTeX(texto(dados.errata))}\\par\n\\clearpage\n`);
-  }
   if (dados.temDedicatoria === true && texto(dados.dedicatoria)) {
     partes.push(SEM_FOLIO + '\\vspace*{\\fill}\n\\begin{flushright}\n'
       + `\\begin{minipage}{82mm}\\itshape ${paraLaTeX(texto(dados.dedicatoria))}\\end{minipage}\\par\n`
@@ -179,8 +185,18 @@ function resumoEstruturado(dados: DadosPretextuaisUnifesp, ingles: boolean): str
     rotulo: ingles ? rotuloEn : rotuloPt,
     corpo: texto(dados[ingles ? en : pt]),
   })).filter(({ corpo }) => corpo);
-  if (!secoes.length) return '';
   const chaves = linhas(dados[ingles ? 'keywords' : 'palavrasChave']);
+  // Sem as seções estruturadas (documento que veio de outro perfil), o resumo
+  // corrido do bloco ainda é o resumo do trabalho — antes a folha sumia do PDF.
+  const corrido = texto(dados[ingles ? 'abstract' : 'resumo']);
+  if (!secoes.length && corrido) {
+    return SEM_FOLIO
+      + `\\begin{center}{\\bfseries ${ingles ? 'ABSTRACT' : 'RESUMO'}\\par}\\end{center}\n\\vspace{6mm}\n`
+      + `${paraLaTeX(corrido)}\\par\\vspace{1em}\n`
+      + (chaves.length ? `\\noindent\\textbf{${ingles ? 'Keywords' : 'Palavras-chave'}:} ${paraLaTeX(chaves.join(' '))}\\par\n` : '')
+      + '\\clearpage\n';
+  }
+  if (!secoes.length) return '';
   return SEM_FOLIO
     + `\\begin{center}{\\bfseries ${ingles ? 'ABSTRACT' : 'RESUMO'}\\par}\\end{center}\n\\vspace{6mm}\n`
     + secoes.map(({ rotulo, corpo }) => `\\noindent\\textbf{${rotulo}:} ${paraLaTeX(corpo)}\\par\\vspace{1em}\n`).join('')
@@ -197,11 +213,15 @@ export function texDosPretextuaisUnifesp(dados: DadosPretextuaisUnifesp = {}): s
     + capaOuRosto(dados, false)
     + capaOuRosto(dados, true)
     + fichaCatalografica(dados)
-    + textosOpcionais(dados)
+    + errata(dados)
+    // Norma 4.1 (e a folha): identificação e aprovação ANTES de dedicatória,
+    // agradecimentos, declaração de IA e epígrafe.
     + folhaDeIdentificacao(dados)
     + folhaDeAprovacao(dados)
+    + textosOpcionais(dados)
     + resumoEstruturado(dados, false)
     + resumoEstruturado(dados, true)
-    + '\\listoffigures\n\\listoftables\n\n'
-    + '\\tableofcontents\n';
+    // A ordem da folha: sumário e DEPOIS as listas, cada um em página própria.
+    + '\\tableofcontents\n\\clearpage\n'
+    + '\\listoffigures\n\\clearpage\n\\listoftables\n\\clearpage\n';
 }

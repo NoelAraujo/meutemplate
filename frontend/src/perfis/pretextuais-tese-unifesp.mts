@@ -92,8 +92,9 @@ function pagina(
   };
 }
 
-/** O texto da natureza do trabalho, montado como a norma 4.1.1 exemplifica. */
-function naturezaDoTrabalho(dados: DadosIta): string {
+/** O texto da natureza do trabalho, montado como a norma 4.1.1 exemplifica.
+ *  Exportado: o `.tex` (`pretextuais-unifesp-tex.mts`) usa o mesmo texto. */
+export function naturezaDoTrabalho(dados: DadosIta): string {
   const tipo = texto(dados.tipoTrabalho) || 'Dissertação';
   const unidade = texto(dados.unidade) || 'Escola Paulista de Medicina';
   const titulo = texto(dados.tituloObtido) || 'Mestre(a) em Ciências';
