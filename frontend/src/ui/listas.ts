@@ -183,6 +183,7 @@ export function criarListasDeBlocos({
   let sortablesDasListas: SortableCriado[] = [];
   /** Os blocos do fluxo do ÚLTIMO desenho, por id (o cabeçalho consulta aqui). */
   let porIdDoFluxo = new Map<string, BlocoDaLista>();
+  let selecaoCentralizada: string | null = null;
 
   // --- O estado do abrir/fechar da árvore -------------------------------------
   // Quatro motivos para uma linha de grupo estar aberta — e só UM deles pinta:
@@ -388,6 +389,12 @@ export function criarListasDeBlocos({
     // vista no topo e quem chamou precisa rolar de novo: era isso que fazia a
     // tela pular.
     if (scroller) scroller.scrollTop = rolagem;
+    if (st.selecao && st.selecao !== selecaoCentralizada) {
+      const idSelecionado = st.selecao;
+      requestAnimationFrame(() => centralizarSelecao(idSelecionado));
+    } else if (!st.selecao) {
+      selecaoCentralizada = null;
+    }
     requestAnimationFrame(() => elLista.classList.remove('sem-animacao'));
 
     elListaRefs.innerHTML = '';
@@ -464,6 +471,30 @@ export function criarListasDeBlocos({
     }
     return mudou;
   }
+
+  /** Centraliza o bloco selecionado na área visível da aba Estrutura. */
+  function centralizarSelecao(id: string): void {
+    if (st.selecao !== id) return;
+    const aba = document.getElementById('tab-estrutura');
+    if (aba && aba.getAttribute('aria-selected') !== 'true') return;
+    if (document.documentElement.dataset.painelEsq === 'recolhido') return;
+    const seletor = 'li[data-id="' + id + '"]';
+    const li = elLista.querySelector<HTMLElement>(seletor)
+      ?? elListaPretextuais?.querySelector<HTMLElement>(seletor)
+      ?? elListaRefs.querySelector<HTMLElement>(seletor);
+    const painel = elLista.closest<HTMLElement>('.painel');
+    if (!li || !painel) return;
+    const linha = li.getBoundingClientRect();
+    const quadro = painel.getBoundingClientRect();
+    const centroVisivel = quadro.top + painel.clientTop + painel.clientHeight / 2;
+    const delta = linha.top + linha.height / 2 - centroVisivel;
+    if (Math.abs(delta) > 1) painel.scrollTo({ top: painel.scrollTop + delta, behavior: 'smooth' });
+    selecaoCentralizada = id;
+  }
+
+  document.getElementById('tab-estrutura')?.addEventListener('click', () => {
+    if (st.selecao) requestAnimationFrame(() => centralizarSelecao(st.selecao!));
+  });
 
   /**
    * Só rola o painel se a linha estiver FORA da vista — e o mínimo para ela
