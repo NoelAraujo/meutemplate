@@ -125,6 +125,17 @@ export function chaveDeOrdem(ref: Referencia): string {
     return String(ref.titulo ?? '').toLocaleUpperCase('pt-BR');
 }
 
+/**
+ * Ordem da lista autor-data, a mesma do `abntex2-alf`: sobrenome, depois ano,
+ * depois título. Só o sobrenome deixava o empate na ordem de citação, e as
+ * letras 2026a/2026b da folha saíam trocadas em relação ao PDF.
+ */
+export function compararReferencias(a: Referencia, b: Referencia): number {
+    return chaveDeOrdem(a).localeCompare(chaveDeOrdem(b), 'pt-BR')
+        || String(a.ano ?? '').localeCompare(String(b.ano ?? ''), 'pt-BR')
+        || String(a.titulo ?? '').localeCompare(String(b.titulo ?? ''), 'pt-BR', { sensitivity: 'base' });
+}
+
 // ---------------------------------------------------------------------------
 // Citação no texto
 // ---------------------------------------------------------------------------

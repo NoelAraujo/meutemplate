@@ -28,6 +28,7 @@ import { definirAtualizadorDaInterface } from './ui/aplicar-resposta-ia.mts';
 import { criarEditor } from './editar.ts';
 import { criarServicoRevisoes } from './revisoes/servico.ts';
 import { criarModoSugerir } from './ui/modo-sugerir.ts';
+import { tipoPretextualDoPerfil, TIPOS_PRETEXTUAIS } from './perfis/pretextual-do-perfil.mts';
 import { criarEditorMatematico, FONTES_MATEMATICAS } from './matematica.ts';
 import { criarBarraDeFormato } from './formatar.ts';
 import { criarPaleta } from './ui/palette.ts';
@@ -149,18 +150,7 @@ async function prepararEstilosDoPerfil(perfil: PerfilDocumento) {
  * pelo botão "Inserir páginas pré-textuais" da paleta e pela semeadura que um
  * documento em branco recebe ao ganhar um template (ver `aplicar` abaixo).
  */
-const PRETEXTUAL_POR_PERFIL: Record<string, string> = {
-  'fapesp-regular': 'pretextuais-fapesp',
-  'fapesp-bolsas': 'pretextuais-fapesp',
-  'tg-ita': TIPO_BLOCO.PRETEXTUAIS_ITA,
-  'tese-ita': TIPO_BLOCO.PRETEXTUAIS_ITA,
-  'tcc-unip': TIPO_BLOCO.PRETEXTUAIS_UNIP,
-  'tese-unifesp': TIPO_BLOCO.PRETEXTUAIS_UNIFESP,
-  'usp-ifsc': TIPO_BLOCO.PRETEXTUAIS_USP_IFSC,
-  'usp-ifsc-en': TIPO_BLOCO.PRETEXTUAIS_USP_IFSC,
-};
-const tipoPretextualDoPerfil = (perfil: unknown): string | null => PRETEXTUAL_POR_PERFIL[String(perfil)] || null;
-const TIPOS_PRETEXTUAIS = new Set(Object.values(PRETEXTUAL_POR_PERFIL));
+// O mapa perfil → bloco pré-textual mora em `perfis/pretextual-do-perfil.mts`.
 
 /**
  * Campos que identificam a instituição, o curso e a cidade do template. Na

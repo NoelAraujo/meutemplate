@@ -12,7 +12,7 @@
 import { textosSemRevisoes } from '../revisoes/conteudo.mts';
 import { TIPO_BLOCO } from '../constants.ts';
 import type { EstiloCitacao } from '../perfis/estilo-citacao.mts';
-import { chavesCitadas, desambiguar, chaveDeOrdem } from '../bibliografia.ts';
+import { chavesCitadas, desambiguar, compararReferencias } from '../bibliografia.ts';
 import { normalizarFigura } from '../math/figuras.ts';
 import { linhasComFigura } from '../blocks/prancha.mts';
 import { letraDaSubfigura } from '../perfis/figura-composta-ita.mts';
@@ -50,9 +50,14 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
   const contagensPosTextuais = new Map<string, any>();
 
   /** Etiqueta escrita pelo usuário -> o que o `\ref{}` resolve. */
+  // O template em inglês (USP IFSC-en) nomeia os objetos em inglês: "Figure 1",
+  // e o `\ref` do texto também. Os demais seguem em português.
+  const NOMES_EN: Record<string, string> = { Figura: 'Figure', Tabela: 'Table', Quadro: 'Chart', Programa: 'Program', 'Equação': 'Equation' };
+  const ingles = doc.estilo?.id === 'usp-ifsc-en';
+  const N = (nome: string): string => (ingles ? NOMES_EN[nome] ?? nome : nome);
   const registrarRotulo = (etiqueta: any, tipo: string, nome: string, numero: string, id: string): void => {
     const chave = String(etiqueta || '').trim();
-    if (chave) rotulos.set(chave, { tipo, nome, numero, id });
+    if (chave) rotulos.set(chave, { tipo, nome: N(nome), numero, id });
   };
   const prefixoAtual = (): string => {
     for (let i = doc.blocks.length - 1; i >= 0; i -= 1) {
@@ -166,12 +171,12 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
     },
     figura(b) {
       const numero = proximoNumero('figura');
-      numeros.set(b.id, `Figura ${numero}`);
+      numeros.set(b.id, `${N('Figura')} ${numero}`);
       registrarRotulo(b.dados.etiqueta, 'figura', 'Figura', numero, b.id);
     },
     codigo(b) {
       contagem.programa += 1;
-      numeros.set(b.id, `Programa ${contagem.programa}`);
+      numeros.set(b.id, `${N('Programa')} ${contagem.programa}`);
     },
     prancha(b) {
       // Nos templates acadêmicos a prancha é UMA figura composta; Artbook
@@ -180,10 +185,10 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
         const figuras = linhasComFigura(b.dados);
         if (figuras.length) {
           const numero = proximoNumero('figura');
-          numeros.set(b.id, `Figura ${numero}`);
+          numeros.set(b.id, `${N('Figura')} ${numero}`);
           figuras.forEach((linha, i) => {
             const parte = figuras.length > 1 ? `${numero}(${letraDaSubfigura(i)})` : numero;
-            numeros.set(`${b.id}:${linha.id}:figura`, `Figura ${parte}`);
+            numeros.set(`${b.id}:${linha.id}:figura`, `${N('Figura')} ${parte}`);
             registrarRotulo(linha.figura?.etiqueta, 'figura', 'Figura', parte, b.id);
           });
         }
@@ -198,7 +203,7 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
       for (const linha of b.dados.linhas || []) {
         if (linha.figura) {
           const numero = proximoNumero('figura');
-          numeros.set(`${b.id}:${linha.id}:figura`, `Figura ${numero}`);
+          numeros.set(`${b.id}:${linha.id}:figura`, `${N('Figura')} ${numero}`);
           registrarRotulo(linha.figura.etiqueta, 'figura', 'Figura',
             numero, b.id);
         }
@@ -210,14 +215,14 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
     },
     cronograma(b) {
       const numero = proximoNumero('tabela');
-      numeros.set(b.id, `Tabela ${numero}`);
+      numeros.set(b.id, `${N('Tabela')} ${numero}`);
       registrarRotulo(b.dados.etiqueta, 'tabela', 'Tabela', numero, b.id);
     },
     tabela(b) {
       const quadro = b.dados.tipoTabela === 'quadro';
       const nome = quadro ? 'Quadro' : 'Tabela';
       const numero = proximoNumero(quadro ? 'quadro' : 'tabela');
-      numeros.set(b.id, `${nome} ${numero}`);
+      numeros.set(b.id, `${N(nome)} ${numero}`);
       registrarRotulo(b.dados.etiqueta, 'tabela', nome, numero, b.id);
     },
     equacao(b) {
@@ -227,7 +232,7 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
       // existir aqui — a equação agora é a legenda, não um display numerado.
       if (normalizarFigura(b.dados.figura)) {
         const numero = proximoNumero('figura');
-        numeros.set(b.id, `Figura ${numero}`);
+        numeros.set(b.id, `${N('Figura')} ${numero}`);
         registrarRotulo(b.dados.etiqueta, 'figura', 'Figura', numero, b.id);
         return;
       }
@@ -289,7 +294,7 @@ export function montarCitacoes(doc: any, estilo: EstiloCitacao = 'autor-data'): 
   // de citação, e é ela que a lista de referências segue (norma 5.3) — vale para
   // os DOIS numéricos (Vancouver na UNIFESP, ABNT numerado na USP).
   const refsCitadas = estilo === 'autor-data'
-    ? [...incluídas].sort((a: any, b: any) => chaveDeOrdem(a).localeCompare(chaveDeOrdem(b), 'pt-BR'))
+    ? [...incluídas].sort(compararReferencias)
     : [...incluídas].sort((a: any, b: any) => (numerosCitacao.get(String(a.chave)) ?? 0) - (numerosCitacao.get(String(b.chave)) ?? 0));
   const anosDesambiguados = desambiguar(refsCitadas);
   const citacoes = new Map<string, any>();

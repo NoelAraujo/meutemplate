@@ -17,8 +17,11 @@ import { textosSemRevisoes } from './revisoes/conteudo.mts';
 import { blocks } from './blocks/registry.ts';
 import { TEX_RECORTE, recorteAtivo } from './blocks/prancha.mts';
 import { linhasComFigura } from './blocks/prancha.mts';
-import { bibtexDe, chavesCitadas, chaveDeOrdem, type Referencia } from './bibliografia.ts';
+import { bibtexDe, chavesCitadas, compararReferencias, type Referencia } from './bibliografia.ts';
 import { COLUNA, TIPO_BLOCO } from './constants.ts';
+import { numerarBlocos } from './paginar/numeracao.ts';
+import { TIPOS_PRETEXTUAIS, tipoPretextualDoPerfil } from './perfis/pretextual-do-perfil.mts';
+import { texDosPosTextuais } from './perfis/pos-textuais-tex.mts';
 import {
   PERFIL_DO_PACOTE_PADRAO, opcoesDaClasse, pacoteDoPerfil, type PacoteDePerfil,
 } from './perfis/exportacao-latex.mts';
@@ -64,7 +67,7 @@ export function referenciasCitadas(doc: DocumentoExportavel): ReferenciaDoDocume
     .flatMap((b) => textosSemRevisoes(b.dados))));
   return refs
     .filter((r) => doc.nocite || citadas.has(String(r.chave || '').trim()))
-    .sort((a, b) => chaveDeOrdem(a).localeCompare(chaveDeOrdem(b), 'pt-BR'));
+    .sort(compararReferencias);
 }
 
 /** O `.bib` com as referências que a lista usa. */
@@ -119,7 +122,12 @@ function corpo(doc: DocumentoExportavel, ctx: ContextoBloco): string[] {
     capitulo = null;
   };
 
+  // O bloco pré-textual de OUTRO perfil não aparece na folha (o Artbook não tem
+  // pré-textuais; o TG ITA não desenha as folhas da UNIP) e não pode ir para o
+  // `.tex`: saía a capa do ITA, com comandos que a classe não conhece.
+  const pretextualDoPerfil = tipoPretextualDoPerfil(ctx.perfil);
   for (const b of doc.blocks) {
+    if (TIPOS_PRETEXTUAIS.has(b.tipo) && b.tipo !== pretextualDoPerfil) continue;
     const def: BlocoDoCatalogo | undefined = (blocks as Record<string, BlocoDoCatalogo | undefined>)[b.tipo];
     if (!def) continue;
     // Capítulo e o que está fora da grade fecham o capítulo corrente e saem
@@ -169,6 +177,33 @@ function descargaDePranchas(doc: DocumentoExportavel): string {
     + '\\fi\n\\makeatother\n';
 }
 
+/** Apêndice, anexo e glossário do bloco pré-textual do perfil (se houver). */
+function posTextuais(doc: DocumentoExportavel, perfil: string): string {
+  const tipo = tipoPretextualDoPerfil(perfil);
+  const bloco = tipo ? doc.blocks.find((b) => b.tipo === tipo) : null;
+  // A FAPESP não desenha apêndice/anexo na folha (o bloco dela só herda os
+  // campos de outro perfil); o glossário só existe na folha do ITA.
+  if (!bloco || tipo === 'pretextuais-fapesp') return '';
+  return texDosPosTextuais(bloco.dados, { glossario: perfil === 'tg-ita' || perfil === 'tese-ita' });
+}
+
+/**
+ * Referência cruzada com o NOME, como a folha: `A \\ref{fig:x}` aparece "A
+ * Figura 2.1" na tela (`textoDaReferencia` em `inline.ts`), mas o `\\ref` do
+ * LaTeX imprime só o número — o PDF dizia "A 2.1 apresenta". Aqui o nome vai
+ * junto, ligado por espaço inseparável, e a equação ganha os parênteses da
+ * folha. O número continua dinâmico (`\\ref`), só o nome é escrito.
+ */
+function comNomeNasReferencias(tex: string, doc: DocumentoExportavel, perfil: string): string {
+  const { rotulos } = numerarBlocos({ ...doc, estilo: { ...(doc as { estilo?: object }).estilo, id: perfil } });
+  return tex.replace(/(?<![A-Za-z@])\\ref\{([^}]*)\}/g, (inteiro, chave: string) => {
+    const alvo = rotulos.get(chave.trim());
+    if (!alvo) return inteiro;
+    if (alvo.tipo === TIPO_BLOCO.EQUACAO) return `(\\ref{${chave}})`;
+    return `${alvo.nome}~\\ref{${chave}}`;
+  });
+}
+
 /**
  * O `.tex` completo.
  *
@@ -182,10 +217,23 @@ export function gerarTeX(
 ): string {
   const escolhido = pacote || pacoteDoPerfil(PERFIL_DO_PACOTE_PADRAO);
   if (!escolhido) throw new Error('o manifesto não tem o pacote do perfil padrão');
-  return preambulo(doc, escolhido)
+  const tex = preambulo(doc, escolhido)
     + '\n\\begin{document}\n\n'
-    + corpo(doc, { numeros, perfil: escolhido.perfil }).join('\n')
+    + comNomeNasReferencias(corpo(doc, { numeros, perfil: escolhido.perfil }).join('\n'), doc, escolhido.perfil)
     + rodapeDeReferencias(doc)
+    + posTextuais(doc, escolhido.perfil)
     + (escolhido.perfil === 'artbook' ? descargaDePranchas(doc) : '')
     + '\n\\end{document}\n';
+  return escolhido.perfil === 'usp-ifsc-en' ? rotulosEmIngles(tex) : tex;
+}
+
+/**
+ * Template em inglês: as legendas dos blocos são escritas em português
+ * ("Figura \\thefigure"), e a folha mostra "Figure 1" (a numeração nomeia pelo
+ * idioma). Só o rótulo seguido do contador é trocado — texto do autor não.
+ */
+function rotulosEmIngles(tex: string): string {
+  const nomes: Record<string, string> = { Figura: 'Figure', Tabela: 'Table', Quadro: 'Chart', Programa: 'Program' };
+  return tex.replace(/\b(Figura|Tabela|Quadro|Programa)(~| )(\\the[a-zA-Z]+)/g,
+    (_, nome: string, espaco: string, contador: string) => `${nomes[nome]}${espaco}${contador}`);
 }
