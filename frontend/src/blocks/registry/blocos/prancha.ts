@@ -75,6 +75,6 @@ export const prancha: DefinicaoBloco = {
     }
     return [{ ...base, prancha: { escuro, raio: '0.62', sangrar, html: htmlDaPrancha(b, ctx) } }];
   },
-  toTeX: (b, ctx) => ctx.perfil && ctx.perfil !== 'artbook' ? toTeXDaFiguraComposta(b) : toTeXDaPrancha(b),
+  toTeX: (b, ctx) => ctx.perfil && ctx.perfil !== 'artbook' ? toTeXDaFiguraComposta(b, ctx.perfil) : toTeXDaPrancha(b),
   resumo: (b) => String(b.dados?.titulo || b.dados?.numero || '').trim(),
 };

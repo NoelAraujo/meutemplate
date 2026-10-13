@@ -4,6 +4,7 @@ import { fatiaDeLinhas } from '../../../paginar.ts';
 import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
 import { OPCOES_LINGUAGEM, attr, creditoDe, creditoDoPrograma, editavel, esc } from '../comum.ts';
 import { realcar } from '../realce.ts';
+import { perfilAbnt } from '../legenda-tex.ts';
 import type { DefinicaoBloco } from '../comum.ts';
 import { defaultsDoTipo } from '../../catalogo.mts';
 
@@ -47,16 +48,24 @@ export const codigo: DefinicaoBloco = {
       linhas: realcadas, de: 0, ate: realcadas.length,
     })];
   },
-  toTeX: (b) => {
+  toTeX: (b, ctx) => {
     const lang = b.dados?.linguagem ? `[${b.dados.linguagem}]` : '';
     const credito = creditoDe(b);
     // O crédito "Programa N" usa o contador `codigo` do .cls (l.452), o mesmo
     // que o `codepage` usa: o número é dinâmico no PDF, igual ao da folha.
     const complemento = credito ? ` -- ${paraLaTeX(credito)}` : '';
-    return `\\begin{codigo}${lang}\n${String(b.dados?.codigo ?? '')}\n\\end{codigo}\n`
+    // O título vai DENTRO do cartão, acima do código, como na folha
+    // (`\\codigotitulo`, do artbook.cls e do academico.sty).
+    const titulo = String(b.dados?.titulo ?? '').trim();
+    return (titulo ? `\\codigotitulo{${paraLaTeX(titulo)}}\n` : '')
+      + `\\begin{codigo}${lang}\n${String(b.dados?.codigo ?? '')}\n\\end{codigo}\n`
       + `\\par\\vspace{3pt}\\refstepcounter{codigo}\n`
-      + `{\\justifying\\footnotesize\\color{notegray}%\n`
-      + ` \\noindent\\textbf{\\textit{\\uline{Programa \\thecodigo}}}${complemento}\\par}`;
+      // Nos perfis ABNT a folha escreve "*Programa 1* -- crédito" no corpo do
+      // texto, em preto; o rótulo cinza sublinhado é o do Artbook.
+      + (perfilAbnt(ctx?.perfil)
+        ? `{\\small\\noindent\\textbf{\\textit{Programa \\thecodigo}}${complemento}\\par}`
+        : `{\\justifying\\footnotesize\\color{notegray}%\n`
+          + ` \\noindent\\textbf{\\textit{\\uline{Programa \\thecodigo}}}${complemento}\\par}`);
   },
   resumo: (b) => `${String(b.dados?.linguagem || 'texto')} · ${String(b.dados?.codigo || '').split('\n')[0].slice(0, 34)}`,
 };

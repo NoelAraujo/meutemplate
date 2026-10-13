@@ -9,6 +9,7 @@ import {
   identificacaoIlustracaoUnipHTML, fonteIlustracaoUnipHTML,
 } from '../desenho.ts';
 import type { DefinicaoBloco } from '../comum.ts';
+import { fonteTeX, identificacaoTeX, perfilAbnt } from '../legenda-tex.ts';
 import { defaultsDoTipo } from '../../catalogo.mts';
 
 // --- tabela: legenda abaixo; filetes como no exemplo do .cls) --------------
@@ -148,33 +149,51 @@ export const tabela: DefinicaoBloco = {
     const contador = quadro ? 'mtQuadro' : 'table';
     const etiqueta = String(b.dados?.etiqueta || '').trim();
     const credito = creditoDe(b);
+    const abnt = perfilAbnt(ctx.perfil);
     const { especificacao, cabecalho, dados } = gradeDaTabelaTeX(b.dados?.tabela,
-      (celula) => paraLaTeX(celula, textoQuebravelTeX), !!b.dados?.listrada, temCabecalho, quadro);
+      (celula) => paraLaTeX(celula, textoQuebravelTeX), !!b.dados?.listrada, temCabecalho, quadro, abnt);
     // `\refstepcounter{table}` + `\label{}` = número dinâmico no PDF, igual
-    // ao da folha; rótulo e legenda vêm abaixo do tabular.
+    // ao da folha.
     //
     // `supertabular` (e não `tabular`): a tabela PARTE entre páginas repetindo o
-    // cabeçalho (`\tablehead`), como as fatias da folha. O `longtable` não serve
-    // — ele exige uma coluna só, e o corpo do .cls vive num `paracol` de duas
-    // ("longtable not in 1-column mode"). A primeira linha sai na mão, ANTES do
-    // `\tablehead`: é a que se vê na página em que a tabela começa, e o
-    // `\tablehead` só desenha nas continuações.
-    const complemento = credito ? ` -- ${paraLaTeX(credito)}` : '';
+    // cabeçalho, como as fatias da folha. O `longtable` não serve — ele exige
+    // uma coluna só, e o corpo do artbook.cls vive num `paracol` de duas.
+    //
+    // ARMADILHA: `\tablehead`/`\tabletail` valem para a PRÓXIMA `supertabular`
+    // e são GLOBAIS. Emitidos dentro do ambiente (como antes), a primeira tabela
+    // saía sem eles e a SEGUINTE herdava o cabeçalho desta — "Extra alignment
+    // tab" quando as colunas diferiam. Por isso os quatro vão antes, sempre.
+    const topo = temCabecalho ? `\\hline\n${cabecalho}\n  \\hline` : '\\hline';
+    const grade = `\\tablefirsthead{${topo}}\n\\tablehead{${topo}}\n`
+      + '\\tabletail{\\hline}\n\\tablelasttail{\\hline}\n'
+      + `\\begin{supertabular}{${especificacao}}\n${dados}\n\\end{supertabular}`;
     // O mapa do documento já resolve reinícios por capítulo e prefixos escritos
     // pelo autor. O contador interno continua monotônico para âncoras únicas;
     // a representação usada na legenda e no label acompanha a folha.
     const numeroQuadro = quadro ? String(ctx.numeros?.get(b.id) ?? '').replace(/^Quadro\s+/, '').trim() : '';
     const representacaoQuadro = numeroQuadro
       ? `\\renewcommand{\\themtQuadro}{${paraLaTeX(numeroQuadro)}}\n` : '';
-    return `${quadro ? '\\ifcsname c@mtQuadro\\endcsname\\else\\newcounter{mtQuadro}\\fi\n' : ''}${representacaoQuadro}\\par\\refstepcounter{${contador}}${etiqueta ? `\\label{${etiqueta}}` : ''}\n`
-      + `\\begin{center}\\small\n\\begin{supertabular}{${especificacao}}\n  \\hline\n`
-      + (temCabecalho ? `${cabecalho}\n  \\hline\n` : '')
-      + (temCabecalho ? `  \\tablehead{\\hline\n${cabecalho}\n  \\hline}\n` : '  \\tablehead{\\hline}\n')
-      + `  \\tabletail{\\hline}\n`
-      + `${dados}\n  \\hline\n\\end{supertabular}\\end{center}\n`
+    const abertura = `${quadro ? '\\ifcsname c@mtQuadro\\endcsname\\else\\newcounter{mtQuadro}\\fi\n' : ''}${representacaoQuadro}\\par\\refstepcounter{${contador}}${etiqueta ? `\\label{${etiqueta}}` : ''}\n`;
+    const legenda = paraLaTeX(b.dados?.legenda || '');
+    const nota = String(b.dados?.nota ?? '').trim() ? `\\mtoFonte{${paraLaTeX(b.dados?.nota)}}` : '';
+    if (abnt) {
+      // Perfis ABNT: identificação ACIMA, fonte e nota geral abaixo (IBGE 1993
+      // §4.10 + NBR 14724 §5.9) — a ordem que a folha desenha.
+      return abertura
+        + identificacaoTeX({ perfil: ctx.perfil, bloco: b, tipo: 'tabela', rotulo: `${nome}~\\the${contador}`, titulo: legenda, contador })
+        + `\n\\begin{center}\\small\n${grade}\\end{center}\n`
+        + [fonteTeX(ctx.perfil, b, 'tabela'), nota].filter(Boolean).join('\n');
+    }
+    const complemento = credito ? ` -- ${paraLaTeX(credito)}` : '';
+    // Fora dos ABNT (USP, FAPESP) a legenda é a do artbook, mas a tabela ainda
+    // entra na lista de tabelas — a USP a imprime, e saía vazia.
+    const entradaNaLista = ctx.perfil && ctx.perfil !== 'artbook'
+      ? `\\addcontentsline{lot}{table}{\\protect\\numberline{\\the${contador}}{\\ignorespaces ${legenda}}}%\n` : '';
+    return abertura + entradaNaLista
+      + `\\begin{center}\\small\n${grade}\\end{center}\n`
       + `{\\justifying\\footnotesize\\color{notegray}\n`
       + ` \\noindent\\textbf{\\textit{\\uline{${nome} \\the${contador}}}}${complemento}\\par\n`
-      + ` \\vspace{2pt}\\leftskip=0.5cm\\relax ${paraLaTeX(b.dados?.legenda || '')}\\par}`;
+      + ` \\vspace{2pt}\\leftskip=0.5cm\\relax ${legenda}\\par}`;
   },
   resumo: (b, ctx) => `${ctx.numeros?.get(b.id) || (b.dados?.tipoTabela === 'quadro' ? 'Quadro' : 'Tabela')} — ${String(textoSimples(b.dados?.legenda)).slice(0, 40)}`,
 };

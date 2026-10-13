@@ -4,6 +4,7 @@ import { htmlMatematica } from '../../matematica.ts';
 import { htmlDoQuadro } from '../../math/figuras.ts';
 import { attr, attrEtiqueta, creditoDe, esc } from './comum.ts';
 import type { BlocoComum, ContextoBloco, DefinicaoBloco } from './comum.ts';
+import { fonteTeX, identificacaoAcima, identificacaoTeX, perfilAbnt } from './legenda-tex.ts';
 import { legendaHTML, identificacaoIlustracaoUnipHTML, fonteIlustracaoUnipHTML } from './desenho.ts';
 
 // ===========================================================================
@@ -122,14 +123,30 @@ export function equacaoComoBloco(tex: string, { numerada, etiqueta }: { numerada
  * figura — é a assimetria que existia entre a tela e o PDF que deixou de
  * existir aqui.
  */
-export function toTeXDaEquacaoComFigura({ bloco, tex, etiqueta, png }: {
+export function toTeXDaEquacaoComFigura({ bloco, tex, etiqueta, png, perfil }: {
   bloco: BlocoComum;
   tex: string;
   etiqueta: string;
   png: string;
+  perfil?: unknown;
 }): string {
   const credito = creditoDe(bloco);
   const legenda = `$\\displaystyle ${equacaoEmModoMatematico(tex)}$`;
+  if (perfilAbnt(perfil)) {
+    // Mesma identificação ABNT do bloco Figura (ver `blocos/figura.ts`).
+    const identificacao = identificacaoTeX({ perfil, bloco, tipo: 'figura', rotulo: 'Figura~\\thefigure', titulo: legenda });
+    const acima = identificacaoAcima(perfil, 'figura');
+    const fonte = fonteTeX(perfil, bloco, 'figura');
+    return '\\begin{sidefigure}\n'
+      + '  \\refstepcounter{figure}' + (etiqueta ? `\\label{${etiqueta}}` : '') + '\n'
+      + '  \\begin{minipage}{\\linewidth}\n'
+      + (acima ? `  ${identificacao}\n` : '')
+      + `  {\\centering\\includegraphics[width=\\linewidth]{${png}}\\par}\n`
+      + (acima ? '' : `  ${identificacao}\n`)
+      + (fonte ? `  ${fonte}\n` : '')
+      + '  \\end{minipage}\n'
+      + '\\end{sidefigure}';
+  }
   const linha = credito
     ? `  \\renewcommand{\\sidecaptioncredit}{${paraLaTeX(credito)}}\n`
       + `  \\sidecaption[Figura \\thefigure]{${legenda}}\n`

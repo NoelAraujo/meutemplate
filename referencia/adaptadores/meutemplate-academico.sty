@@ -38,11 +38,38 @@
 \providecommand{\singlespacing}{\setstretch{1.0}}
 \RequirePackage{indentfirst}
 \RequirePackage{listings}
+\RequirePackage{float}
+\RequirePackage{needspace}
+\RequirePackage[most]{tcolorbox}
 
 % Cores que o `.tex` nomeia. O artbook.cls define as dele; aqui são as mesmas
 % para o texto de apoio (legenda, crédito) sair no mesmo tom.
 \providecolor{notegray}{gray}{0.35}
 \providecolor{ink}{gray}{0.10}
+\providecolor{rulegray}{HTML}{9A9A9A}
+% A linha listrada da tabela (`\rowcolor{codepapertop}`) e o fundo do cartão de
+% código usam os nomes do artbook.cls. Sem estas definições o xcolor pinta a
+% linha de PRETO ("Undefined color") — era a faixa preta das tabelas listradas.
+\providecolor{codepapertop}{HTML}{FCF6EA}
+\providecolor{codepaperbottom}{HTML}{EFE7DA}
+
+% Termo-chave (`==termo==` no editor): negrito sublinhado, como na folha e no
+% artbook.cls (l.279).
+\providecommand{\keyterm}[1]{\textbf{\uline{#1}}}
+
+% Caixa de observação (`\begin{sideblock}[Título]`), a mesma do artbook.cls
+% (l.338) em uma coluna: título em negrito e corpo menor em cinza.
+\@ifundefined{sideblock}{%
+\newenvironment{sideblock}[1][]{%
+  \par\addvspace{10pt}\needspace{3\baselineskip}%
+  \def\mtoTituloBloco{#1}%
+  \ifx\mtoTituloBloco\@empty\else
+    {\small\bfseries\noindent #1\par}\vspace{2pt}%
+  \fi
+  \begingroup\small\color{notegray}\justifying
+  \setlength{\parindent}{0pt}\setlength{\parskip}{3pt}}%
+  {\par\endgroup\addvspace{10pt}}%
+}{}
 
 % Recuo do corpo da legenda em relação ao rótulo: 0,5 cm no artbook.cls (l.98),
 % e o `.tex` escreve `\leftskip=\captionlegendindent`.
@@ -89,18 +116,26 @@
      \setlength{\parsep}{0pt}}%
    \item\relax\singlespacing\mtoCitacaoFonte}%
   {\end{list}}
-% O autor da citação sai alinhado à direita, como no perfil (`academico.css`
-% l.195: `.citacao .autor { text-align: right }`).
-\newcommand{\quoteauthor}[1]{\par\nobreak\vspace{2pt}\noindent\hfill(#1)\par}
+% O autor da citação sai alinhado à direita e sem parênteses, como no perfil
+% (`academico.css` l.195: `.citacao .autor { text-align: right }`).
+\newcommand{\quoteauthor}[1]{\par\nobreak\vspace{2pt}\noindent\hfill#1\par}
 
 % ---------------------------------------------------------------------------
 % Figura e elementos de apoio. O gerador emite a imagem e DEPOIS a legenda —
 % é a ordem da NBR 14724 para figura (a identificação vem na parte inferior).
 % ---------------------------------------------------------------------------
-\newenvironment{sidefigure}{\begin{figure}[htbp]\centering}{\end{figure}}
+% `[H]`: a figura fica onde o autor a pôs, como na folha. Com `[htbp]` o LaTeX
+% a empurrava para outra página e a paginação do PDF divergia da tela.
+\newenvironment{sidefigure}{\begin{figure}[H]\centering}{\end{figure}}
 \providecommand{\sidecaptioncredit}{Autoria própria}
 \def\mtoVazio{}
-\providecommand{\sidecaption}[2][]{%
+% `\providecommand` + `\renewcommand`: a `memoir` (USPSC.cls) já tem um
+% `\sidecaption` próprio, de legenda na margem. Só com `\providecommand` o dela
+% ficava valendo e quebrava o grupo do float em toda figura — o pacote USP não
+% gerava PDF nenhum ("Extra }, or forgotten \endgroup").
+\providecommand{\sidecaption}{}
+\renewcommand{\sidecaption}[2][]{%
+  \addcontentsline{lof}{figure}{\protect\numberline{\thefigure}{\ignorespaces #2}}%
   \par\vspace{3pt}%
   {\justifying\fontsize{10}{13.8}\selectfont\color{notegray}%
    \setlength{\parindent}{0pt}\setlength{\parskip}{0pt}%
@@ -110,6 +145,30 @@
    \fi
    \leftskip=\captionlegendindent\relax
    #2\par}%
+}
+
+% ---------------------------------------------------------------------------
+% Identificação ABNT de ilustração e tabela (NBR 14724 §5.8/§5.9), para os
+% perfis em que a folha a desenha assim (TG ITA, Tese ITA, TCC UNIP, UNIFESP):
+%   \mtoIdentificacao{lof|lot}{figure|table}{Figura~\thefigure}{título}{entrada}
+% O gerador decide a POSIÇÃO (acima/abaixo) e o texto; o adaptador do perfil, a
+% forma (`\mtoLegendaFormato`, `\mtoLegendaRotulo`, `\mtoLegendaSeparador`).
+% A entrada vai para a lista de figuras/tabelas — sem ela as listas saíam só
+% com o título.
+% ---------------------------------------------------------------------------
+\providecommand{\mtoLegendaFormato}{\centering\normalsize}
+\providecommand{\mtoLegendaRotulo}[1]{#1}
+\providecommand{\mtoLegendaSeparador}{~--~}
+\providecommand{\mtoFonteFormato}{\raggedright\footnotesize}
+\newcommand{\mtoIdentificacao}[5]{%
+  \addcontentsline{#1}{#2}{\protect\numberline{\csname the#2\endcsname}{\ignorespaces #5}}%
+  \par\vspace{3pt}%
+  {\mtoLegendaFormato\setlength{\parindent}{0pt}\singlespacing
+   \mtoLegendaRotulo{#3}\mtoLegendaSeparador #4\par}%
+  \vspace{3pt}%
+}
+\newcommand{\mtoFonte}[1]{%
+  {\mtoFonteFormato\setlength{\parindent}{0pt}\singlespacing #1\par}\vspace{3pt}%
 }
 
 % Equação fora da grade (o artbook a encolhe para caber na coluna estreita; em
@@ -133,27 +192,73 @@
 \newcounter{codigo}
 \renewcommand{\thecodigo}{\arabic{codigo}}
 \RequirePackage{upquote}
+% O listings não traz Julia; a definição mínima é a mesma do artbook.cls.
+\lstdefinelanguage{Julia}{%
+  alsoletter={@,!},
+  morekeywords={function,end,for,in,if,else,elseif,return,while,using,
+    import,begin,let,local,global,const,struct,mutable,do,break,continue,
+    module,true,false,nothing,@threads,@spawn,@time,@elapsed,@btime,
+    @benchmark,@views,@inbounds,@simd,@assert},
+  sensitive=true, morecomment=[l]{\#}, morestring=[b]",
+}
+% O código fica em espaço SIMPLES mesmo no corpo 1,5 (o `setstretch` do perfil
+% chegava ao listings e espaçava cada linha como parágrafo).
 \lstdefinestyle{meutemplatecodigo}{%
   upquote=true,
   breaklines=true,
   columns=fullflexible,
+  keepspaces=true,
   showstringspaces=false,
-  basicstyle=\ttfamily\small,
-  literate={á}{{\'a}}1 {à}{{\`a}}1 {â}{{\^a}}1 {ã}{{\~a}}1
-           {é}{{\'e}}1 {ê}{{\^e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ô}{{\^o}}1
-           {õ}{{\~o}}1 {ú}{{\'u}}1 {ü}{{\"u}}1 {ç}{{\c c}}1
-           {Á}{{\'A}}1 {À}{{\`A}}1 {Â}{{\^A}}1 {Ã}{{\~A}}1
-           {É}{{\'E}}1 {Ê}{{\^E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ô}{{\^O}}1
-           {Õ}{{\~O}}1 {Ú}{{\'U}}1 {Ç}{{\c C}}1,
+  numbers=left, numberstyle=\tiny\color{rulegray}, numbersep=8pt,
+  keywordstyle=\bfseries,
+  basicstyle=\def\baselinestretch{1}\ttfamily\small,
+  % O glifo direto (posição Latin-1 = T1 = Unicode): `{\'e}` saía "è" dentro
+  % de string, porque o `upquote` mexe no apóstrofo que o acento usa.
+  literate={á}{{\char"E1}}1 {à}{{\char"E0}}1 {â}{{\char"E2}}1 {ã}{{\char"E3}}1 {é}{{\char"E9}}1 {ê}{{\char"EA}}1 {í}{{\char"ED}}1
+           {ó}{{\char"F3}}1 {ô}{{\char"F4}}1 {õ}{{\char"F5}}1 {ú}{{\char"FA}}1 {ü}{{\char"FC}}1 {ç}{{\char"E7}}1 {Á}{{\char"C1}}1
+           {À}{{\char"C0}}1 {Â}{{\char"C2}}1 {Ã}{{\char"C3}}1 {É}{{\char"C9}}1 {Ê}{{\char"CA}}1 {Í}{{\char"CD}}1 {Ó}{{\char"D3}}1
+           {Ô}{{\char"D4}}1 {Õ}{{\char"D5}}1 {Ú}{{\char"DA}}1 {Ç}{{\char"C7}}1,
 }
-\lstnewenvironment{codigo}[1][]{%
-  \def\mtoLinguagem{#1}%
-  \ifx\mtoLinguagem\mtoVazio
-    \lstset{style=meutemplatecodigo}%
-  \else
-    \lstset{style=meutemplatecodigo,language=#1}%
-  \fi
-}{}
+% O CARTÃO da folha: moldura fina e o título do programa dentro dela, acima
+% do código (`\codigotitulo{...}` antes do ambiente; vazio = sem título).
+\def\mto@codigotitulo{}
+\newcommand{\codigotitulo}[1]{\gdef\mto@codigotitulo{#1}}
+\tcbset{mtocodigo/.style={%
+  enhanced, breakable, listing only, sharp corners,
+  boxrule=0.4pt, colframe=black!70, colback=white,
+  left=18pt, right=8pt, top=4pt, bottom=4pt, before skip=6pt, after skip=3pt,
+  listing options={style=meutemplatecodigo}}}
+\tcbset{mtocodigolang/.code={\ifx\relax#1\relax\else\lstset{language=#1}\fi}}
+\newtcblisting{codigo}[1][]{%
+  mtocodigo, mtocodigolang={#1},
+  before upper={\ifx\mto@codigotitulo\@empty\else
+    {\normalfont\small\mto@codigotitulo\par}\vspace{2pt}\fi},
+  before={\par\needspace{4\baselineskip}\noindent},
+  after={\gdef\mto@codigotitulo{}}}
+
+% ---------------------------------------------------------------------------
+% Pós-textuais (apêndice, anexo, glossário), depois das referências, como a
+% folha: cada um em página nova, com o título no formato do perfil
+% (`\mtoFormatoPos{rótulo}{número}{título}`) e entrada no sumário.
+% ---------------------------------------------------------------------------
+% `\mtoQuebraPos`: a quebra antes das referências e de cada pós-textual. Em
+% frente e verso (UNIP) o adaptador a troca por `\cleardoublepage`.
+\providecommand{\mtoQuebraPos}{\clearpage}
+\newcounter{mtoApendice}\newcounter{mtoAnexo}
+\providecommand{\mtoNumeroPos}[1]{\Alph{#1}}
+\providecommand{\mtoFormatoPos}[3]{\MakeUppercase{#1~#2~--~#3}}
+\providecommand{\mtoTituloPosFormato}{\centering\bfseries\normalsize}
+\newcommand{\mto@tituloPos}[1]{%
+  \mtoQuebraPos
+  \@ifundefined{chapter}%
+    {\addcontentsline{toc}{section}{#1}}%
+    {\addcontentsline{toc}{chapter}{#1}}%
+  {\mtoTituloPosFormato\setlength{\parindent}{0pt}#1\par}\vspace{1.5\baselineskip}}
+\newcommand{\mtoapendice}[1]{\stepcounter{mtoApendice}%
+  \mto@tituloPos{\mtoFormatoPos{Apêndice}{\mtoNumeroPos{mtoApendice}}{#1}}}
+\newcommand{\mtoanexo}[1]{\stepcounter{mtoAnexo}%
+  \mto@tituloPos{\mtoFormatoPos{Anexo}{\mtoNumeroPos{mtoAnexo}}{#1}}}
+\newcommand{\mtoglossario}[1]{\mto@tituloPos{#1}}
 
 % ---------------------------------------------------------------------------
 % Referências. Mesma estrutura do artbook.cls (`\referencias`), mas com o estilo
@@ -165,7 +270,7 @@
 % já a carrega com as dela.
 % ---------------------------------------------------------------------------
 \newcommand{\referencias}[1]{%
-  \clearpage
+  \mtoQuebraPos
   \begingroup
     % QUEM IMPRIME O TÍTULO É A CLASSE, não nós: imprimir aqui também dava
     % "Referências" seguido de "Referências Bibliográficas" (o `\bibname` do

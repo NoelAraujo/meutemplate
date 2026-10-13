@@ -2,6 +2,7 @@
 import { paragrafos, textoSimples, paraLaTeX } from '../../../inline.ts';
 import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
 import { CAMPO_ETIQUETA, campoLarguraImagem, attr, attrEtiqueta, comMarcas, creditoDe, esc } from '../comum.ts';
+import { fonteTeX, identificacaoAcima, identificacaoTeX, perfilAbnt } from '../legenda-tex.ts';
 import { attrMedidas, larguraDaFigura, legendaHTML, identificacaoIlustracaoUnipHTML, fonteIlustracaoUnipHTML, ehFonteAutoriaPropria } from '../desenho.ts';
 import type { DefinicaoBloco } from '../comum.ts';
 import { defaultsDoTipo } from '../../catalogo.mts';
@@ -62,7 +63,7 @@ export const figura: DefinicaoBloco = {
       notas: [], fatiar: null,
     }];
   },
-  toTeX: (b) => {
+  toTeX: (b, ctx = {}) => {
     const etiqueta = String(b.dados?.etiqueta || '').trim();
     const credito = creditoDe(b);
     const legenda = paraLaTeX(b.dados?.legenda || '');
@@ -85,6 +86,22 @@ export const figura: DefinicaoBloco = {
     // documento que já existia continua saindo igual.
     const largura = larguraDaFigura(b.dados ?? {});
     const opcao = largura < 1 ? `[width=${largura}\\linewidth]` : '';
+    if (perfilAbnt(ctx.perfil)) {
+      // Perfis ABNT: imagem e identificação numa caixa da LARGURA DA IMAGEM — a
+      // legenda começa no x da ilustração (NBR 14724 §5.8), como a
+      // `.figura-moldura` da folha. Acima (UNIP) ou abaixo (ITA, UNIFESP).
+      const identificacao = identificacaoTeX({ perfil: ctx.perfil, bloco: b, tipo: 'figura', rotulo: 'Figura~\\thefigure', titulo: legenda });
+      const acima = identificacaoAcima(ctx.perfil, 'figura');
+      return '\\begin{sidefigure}\n'
+        + '  \\refstepcounter{figure}' + (etiqueta ? `\\label{${etiqueta}}` : '') + '\n'
+        + `  \\begin{minipage}{${largura}\\linewidth}\n`
+        + (acima ? `  ${identificacao}\n` : '')
+        + (imagem ? `  {\\centering\\includegraphics[width=\\linewidth]{${imagem}}\\par}\n` : '')
+        + (acima ? '' : `  ${identificacao}\n`)
+        + (fonteTeX(ctx.perfil, b, 'figura') ? `  ${fonteTeX(ctx.perfil, b, 'figura')}\n` : '')
+        + '  \\end{minipage}\n'
+        + '\\end{sidefigure}';
+    }
     return `\\begin{sidefigure}\n`
       + '  \\refstepcounter{figure}'
       + (etiqueta ? `\\label{${etiqueta}}` : '') + '\n'

@@ -6,13 +6,14 @@ import { creditoLinha, larguraDaFigura, mostrarTituloDaPrancha } from './desenho
 import type { BlocoComum } from './comum.ts';
 import { letraDaSubfigura, tituloDaFiguraComposta } from '../figura-composta.mts';
 import { equacaoEmModoMatematico } from './equacao-figura.ts';
+import { identificacaoTeX, perfilAbnt } from './legenda-tex.ts';
 
 function imagemExportada(f: CelulaFigura | null | undefined): string {
   return String(f?.tipo === 'grafico' ? f.graficoPng?.caminho || '' : f?.imagem || '').trim();
 }
 
 /** Exporta uma prancha como uma única figura composta nos templates acadêmicos. */
-export function toTeXDaFiguraComposta(b: BlocoComum): string {
+export function toTeXDaFiguraComposta(b: BlocoComum, perfil?: unknown): string {
   const d: DadosPrancha = b.dados ?? {};
   const figuras = linhasComFigura(d);
   const composta = figuras.length > 1;
@@ -57,7 +58,11 @@ export function toTeXDaFiguraComposta(b: BlocoComum): string {
     if (linha.length) partes.push('\\noindent ' + linha.join('\\hfill\n') + '\\par\\medskip');
     inicio += spans.length;
   }
-  partes.push(`\\sidecaption[Figura \\thefigure]{${titulo}}`, '\\end{sidefigure}');
+  // Na folha a identificação da figura composta vem DEPOIS das partes, em
+  // todos os perfis (`prancha-composta.ts`); nos ABNT, no formato do perfil.
+  partes.push(perfilAbnt(perfil)
+    ? identificacaoTeX({ perfil, bloco: b, tipo: 'figura', rotulo: 'Figura~\\thefigure', titulo })
+    : `\\sidecaption[Figura \\thefigure]{${titulo}}`, '\\end{sidefigure}');
   for (const linha of (d.linhas as LinhaPrancha[] | undefined) || []) {
     if (!linha.codigo?.codigo) continue;
     const c = linha.codigo;

@@ -52,7 +52,7 @@ export const equacao: DefinicaoBloco = {
       notas: [], fatiar: null,
     }];
   },
-  toTeX: (b) => {
+  toTeX: (b, ctx) => {
     const tex = String(b.dados?.latex || '').trim();
     const etiqueta = String(b.dados?.etiqueta || '').trim();
     const numerada = String(b.dados?.numerada || 'nao') === 'sim' || !!etiqueta;
@@ -62,7 +62,7 @@ export const equacao: DefinicaoBloco = {
     // ser plotável), cai no comportamento de sempre: a equação.
     const png = normalizarFigura(b.dados?.figura)
       ? String((b.dados?.figuraPng as { caminho?: unknown } | undefined)?.caminho || '').trim() : '';
-    if (png) return toTeXDaEquacaoComFigura({ bloco: b, tex, etiqueta, png });
+    if (png) return toTeXDaEquacaoComFigura({ bloco: b, tex, etiqueta, png, perfil: ctx?.perfil });
     if (b.coluna === COLUNA.NOTA) return `\\sideequation{${equacaoEmModoMatematico(tex)}}`;
     return equacaoComoBloco(tex, { numerada, etiqueta });
   },

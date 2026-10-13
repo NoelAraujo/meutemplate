@@ -512,9 +512,16 @@
 % O \needspace muda de página quando sobram menos de 6 linhas: sem ele um
 % trecho de 3 linhas partia no pé da página e deixava um `end' sozinho no topo
 % da seguinte (visto na Aula 01). Programas longos continuam partindo.
+% Título do programa DENTRO do cartão, acima do código, como na folha:
+% \codigotitulo{Média em Python} antes do ambiente (vale só para o próximo).
+\def\artbook@codigotitulo{}
+\newcommand{\codigotitulo}[1]{\gdef\artbook@codigotitulo{#1}}
 \newtcblisting{codigo}[1][]{%
   artbookcodebox, artbookcodelang={#1},
+  before upper={\ifx\artbook@codigotitulo\@empty\else
+    {\normalfont\footnotesize\color{ink}\artbook@codigotitulo\par}\vspace{3pt}\fi},
   before={\par\needspace{6\baselineskip}\addvspace{6pt}\noindent},
+  after={\gdef\artbook@codigotitulo{}},
   after skip=6pt}
 
 \newtcblisting{codepage}[3]{%

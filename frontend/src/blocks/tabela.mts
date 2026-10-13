@@ -170,6 +170,8 @@ export function gradeDaTabelaTeX(
   listrada = false,
   temCabecalho = true,
   quadro = false,
+  /** Cabeçalho em negrito, como a folha desenha o `<th>` nos perfis ABNT. */
+  negritoCabecalho = false,
 ): { especificacao: string; corpo: string; cabecalho: string; dados: string } {
   const { linhas } = modeloDaTabela(valor);
   const colunas = linhas[0].length;
@@ -180,7 +182,8 @@ export function gradeDaTabelaTeX(
   return {
     especificacao: quadro ? '|' + Array(colunas).fill(tipo).join('|') + '|' : '@{}' + tipo.repeat(colunas) + '@{}',
     corpo: linhasTeX.join('\n'),
-    cabecalho: temCabecalho ? linhasTeX[0] : '',
+    cabecalho: !temCabecalho ? ''
+      : negritoCabecalho ? `  ${linhas[0].map((c) => `\\textbf{${formatar(c)}}`).join(' & ')} \\\\` : linhasTeX[0],
     dados: linhasTeX.slice(temCabecalho ? 1 : 0).join(quadro ? '\n  \\hline\n' : '\n'),
   };
 }

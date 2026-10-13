@@ -68,17 +68,17 @@ test('preâmbulo: os pacotes de tabela só entram quando há tabela', () => {
   assert.ok(listrada.includes('\\usepackage{colortbl}'));
 });
 
-test('tabela sai como supertabular com \\tablehead: o PDF também parte a tabela', () => {
+test('tabela sai como supertabular com \\tablehead antes do ambiente: o PDF também parte a tabela', () => {
   const tex = gerarTeX(doc([
     b('tb1', 'tabela', { legenda: 'L', etiqueta: 'tab:x', tabela: { linhas: [['A', 'B'], ['1', '2'], ['3', '4']] } }),
   ]), new Map());
   assert.ok(tex.includes('\\usepackage{supertabular}'), 'sem o pacote o .tex nem compila');
   assert.doesNotMatch(tex, /\\begin\{tabular\}/, 'o `tabular` é uma caixa só: não parte entre páginas');
-  // O cabeçalho sai na mão ANTES do `\tablehead` (é a linha da página em que a
-  // tabela começa); o `\tablehead` repete o cabeçalho nas continuações.
-  assert.match(tex, /\\begin\{supertabular\}\{@\{\}[^\n]*\}\n  \\hline\n  A & B \\\\\n  \\hline\n/);
-  assert.match(tex, /\\tablehead\{\\hline\n  A & B \\\\\n  \\hline\}/);
-  assert.match(tex, /  \\tabletail\{\\hline\}\n  1 & 2 \\\\\n  3 & 4 \\\\\n  \\hline\n\\end\{supertabular\}/);
+  // `\tablehead`/`\tabletail` valem para a PRÓXIMA supertabular e são globais:
+  // vão todos ANTES do ambiente, senão a tabela seguinte herdava este cabeçalho.
+  assert.match(tex, /\\tablefirsthead\{\\hline\n  A & B \\\\\n  \\hline\}\n\\tablehead\{\\hline\n  A & B \\\\\n  \\hline\}\n\\tabletail\{\\hline\}\n\\tablelasttail\{\\hline\}\n\\begin\{supertabular\}/);
+  assert.match(tex, /\\begin\{supertabular\}\{@\{\}[^\n]*\}\n  1 & 2 \\\\\n  3 & 4 \\\\\n\\end\{supertabular\}/);
+  assert.equal(tex.split('A & B').length - 1, 2, 'o cabeçalho só aparece no first-head e no head');
 });
 
 // --- estrutura da grade ------------------------------------------------------
