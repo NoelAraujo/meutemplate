@@ -22,9 +22,9 @@ const ABERTURAS: Record<string, readonly ((referencia: string) => string)[]> = {
     (ref) => `Os dados da \\ref{${ref}} indicam [insira aqui a análise].`,
   ],
   [TIPO_BLOCO.EQUACAO]: [
-    (ref) => `A equação \\eqref{${ref}} expressa [explique aqui o significado dos termos e da relação].`,
-    (ref) => `Como mostra a equação \\eqref{${ref}}, [explique aqui o resultado].`,
-    (ref) => `A relação descrita pela equação \\eqref{${ref}} permite [insira aqui a análise].`,
+    (ref) => `A Equação \\eqref{${ref}} expressa [explique aqui o significado dos termos e da relação].`,
+    (ref) => `Como mostra a Equação \\eqref{${ref}}, [explique aqui o resultado].`,
+    (ref) => `A relação descrita pela Equação \\eqref{${ref}} permite [insira aqui a análise].`,
   ],
 };
 
