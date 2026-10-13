@@ -244,25 +244,46 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.key === 'z' || e.key === 'Z') {
     e.preventDefault();
-    if (noModoColaborativo()) {
-      if (e.shiftKey) estado.undoColaborativo?.redo();
-      else estado.undoColaborativo?.undo();
-      return;
-    }
-    if (e.shiftKey) st.redo();
-    else st.undo();
-    deps.sincronizarPerfilDoDocumento();
-    deps.atualizarBotaoLiteral();
-    deps.renderizar({ inspetor: true });
+    if (e.shiftKey) refazer();
+    else desfazer();
   } else if (e.key === 'y' || e.key === 'Y') {
     e.preventDefault();
-    if (noModoColaborativo()) { estado.undoColaborativo?.redo(); return; }
-    st.redo();
-    deps.sincronizarPerfilDoDocumento();
-    deps.atualizarBotaoLiteral();
-    deps.renderizar({ inspetor: true });
+    refazer();
   }
 });
+
+// Desfazer/Refazer: o atalho e os botões da barra passam pelo MESMO caminho.
+// Na sala, a pilha é a do Yjs (só o que é seu); fora dela, a do `state.ts`.
+function desfazer() {
+  if (noModoColaborativo()) { estado.undoColaborativo?.undo(); return; }
+  if (!st.undo()) return;
+  deps.sincronizarPerfilDoDocumento();
+  deps.atualizarBotaoLiteral();
+  deps.renderizar({ inspetor: true });
+}
+function refazer() {
+  if (noModoColaborativo()) { estado.undoColaborativo?.redo(); return; }
+  if (!st.redo()) return;
+  deps.sincronizarPerfilDoDocumento();
+  deps.atualizarBotaoLiteral();
+  deps.renderizar({ inspetor: true });
+}
+const botaoDesfazer = document.getElementById('desfazer') as HTMLButtonElement | null;
+const botaoRefazer = document.getElementById('refazer') as HTMLButtonElement | null;
+function atualizarBotoesHistorico() {
+  const sala = noModoColaborativo() ? estado.undoColaborativo : null;
+  if (botaoDesfazer) botaoDesfazer.disabled = sala ? sala.undoStack.length === 0 : !st.podeDesfazer();
+  if (botaoRefazer) botaoRefazer.disabled = sala ? sala.redoStack.length === 0 : !st.podeRefazer();
+}
+for (const [botao, acao] of [[botaoDesfazer, desfazer], [botaoRefazer, refazer]] as const) {
+  // Não rouba o foco: o cursor continua no campo onde a pessoa escrevia.
+  botao?.addEventListener('pointerdown', (e) => e.preventDefault());
+  botao?.addEventListener('click', () => { acao(); atualizarBotoesHistorico(); });
+}
+st.observarHistorico(atualizarBotoesHistorico);
+document.addEventListener('artbook:historico', atualizarBotoesHistorico);
+document.addEventListener('artbook:documento-renderizado', atualizarBotoesHistorico);
+atualizarBotoesHistorico();
 
 
   return {

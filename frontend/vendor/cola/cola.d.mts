@@ -69,6 +69,10 @@ declare namespace Y {
     undo(): void;
     redo(): void;
     destroy(): void;
+    /** Os botões Desfazer/Refazer da barra leem o tamanho das pilhas. */
+    undoStack: unknown[];
+    redoStack: unknown[];
+    on(evento: 'stack-item-added' | 'stack-item-popped' | 'stack-cleared', fn: () => void): void;
   }
 
   interface AbsolutePosition {

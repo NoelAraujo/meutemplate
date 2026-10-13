@@ -118,10 +118,21 @@ export function atualizarMetadadosAcademicos(campo: string, valor: unknown, { se
   return true;
 }
 
+/** Quem mostra "dá para desfazer/refazer?" (os botões da barra) ouve aqui. */
+const _ouvintesHistorico = new Set<() => void>();
+export function observarHistorico(fn: () => void): () => void {
+  _ouvintesHistorico.add(fn);
+  return () => _ouvintesHistorico.delete(fn);
+}
+function avisarHistorico() { for (const fn of _ouvintesHistorico) fn(); }
+export const podeDesfazer = () => _undo.length > 0;
+export const podeRefazer = () => _redo.length > 0;
+
 export function checkpoint() {
   _undo.push(snapshot());
   if (_undo.length > 120) _undo.shift();
   _redo.length = 0;
+  avisarHistorico();
 }
 
 export function undo(): boolean {
@@ -137,6 +148,7 @@ export function undo(): boolean {
   doc.metadadosAcademicos = anterior.metadadosAcademicos || {};
   doc.nocite = !!anterior.nocite;
   if (!doc.blocks.some((b) => b.id === selecao)) selecao = null;
+  avisarHistorico();
   return true;
 }
 
@@ -152,6 +164,7 @@ export function redo(): boolean {
   doc.estilo = proximo.estilo || { id: PERFIL_PADRAO, versao: VERSAO_PERFIL };
   doc.metadadosAcademicos = proximo.metadadosAcademicos || {};
   if (!doc.blocks.some((b) => b.id === selecao)) selecao = null;
+  avisarHistorico();
   return true;
 }
 
@@ -544,6 +557,7 @@ export function carregarDocumento({ blocks, literal, nocite, estilo, metadadosAc
   selecao = blocosValidos[0]?.id ?? null;
   _undo = [];
   _redo = [];
+  avisarHistorico();
 }
 
 export function substituir(blocks: BlocoEstado[]) {

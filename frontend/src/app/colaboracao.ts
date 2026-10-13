@@ -122,6 +122,12 @@ function instalarDesfazerColaborativo(docCompartilhado: Y.Doc) {
     trackedOrigins: new Set([ORIGEM_LOCAL]),
     captureTimeout: 500,
 });
+  // Os botões Desfazer/Refazer da barra acompanham a pilha da sala.
+  const avisar = () => document.dispatchEvent(new Event('artbook:historico'));
+  estado.undoColaborativo.on('stack-item-added', avisar);
+  estado.undoColaborativo.on('stack-item-popped', avisar);
+  estado.undoColaborativo.on('stack-cleared', avisar);
+  avisar();
 }
 
 async function hidratarEstadoColaborativo(sessao: SessaoCola) {
@@ -789,6 +795,7 @@ async function sairDaSala({ limparUrl = true } = {}) {
   estado.editor?.mostrarCursoresRemotos([]);
   estado.undoColaborativo?.destroy();
   estado.undoColaborativo = null;
+  document.dispatchEvent(new Event('artbook:historico'));
   estado.salaColaborativa = null;
   atualizarBotoesSala();
   definirModoColaborativo(false);
