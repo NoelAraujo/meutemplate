@@ -9,3 +9,13 @@
 
 % Convenção acadêmica: recuo de primeira linha de 1,25 cm.
 \AtBeginDocument{\setlength{\parindent}{1.25cm}}
+
+% Títulos com a numeração que a FOLHA mostra. O roteiro mistura seções soltas
+% ("1 Enunciado do problema") e capítulos com subseções ("1 Estrutura…",
+% "1.1 …"); o `\section` renumerava tudo em sequência (1 a 17). O gerador já
+% manda o número do editor em `#1`: ele é impresso como está.
+\newcommand{\mto@tituloNumerado}[2]{%
+  \section*{\ifx\relax#1\relax\else#1\hspace{0.6em}\fi#2}%
+  \addcontentsline{toc}{section}{\ifx\relax#1\relax\else#1\hspace{0.6em}\fi#2}}
+\renewcommand{\chapterhead}[2]{\clearpage\mto@tituloNumerado{#1}{#2}}
+\renewcommand{\subheading}[2]{\mto@tituloNumerado{#1}{#2}}

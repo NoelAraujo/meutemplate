@@ -17,6 +17,7 @@ test('Regular gera duas folhas, bolsas uma, e conteúdo é escapado', () => {
 test('exportação Regular inclui os dois resumos; bolsas inclui candidato', () => {
   assert.match(pretextuaisFapesp.toTeX(b, { perfil: 'fapesp-regular' }), /section\*\{Abstract\}/);
   assert.doesNotMatch(pretextuaisFapesp.toTeX(b, { perfil: 'fapesp-bolsas' }), /section\*\{Abstract\}/);
-  assert.match(pretextuaisFapesp.toTeX(b, { perfil: 'fapesp-bolsas' }), /Candidato:/);
+  // Rótulo da folha, sem dois-pontos, e o valor na linha de baixo.
+  assert.match(pretextuaisFapesp.toTeX(b, { perfil: 'fapesp-bolsas' }), /\{\\bfseries Candidato\\par\}/);
   assert.equal(catalogoPadrao.filter(p => p.grupo === 'FAPESP').length, 2);
 });

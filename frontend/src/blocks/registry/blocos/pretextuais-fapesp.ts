@@ -37,14 +37,20 @@ export const pretextuaisFapesp: DefinicaoBloco = {
         paginaEspecial: { id: `${b.id}-${ingles ? 'en' : 'pt'}`, titulo, html, classes: 'papel-pretextual papel-fapesp-rosto', blocoId: b.id, semFolio: false, contaFolha: true, paridadeAlvo: '' } };
     });
   },
+  // A mesma folha que `fatias` desenha: modalidade no topo, título, cada rótulo
+  // com o valor na linha de baixo e o resumo — antes o PDF omitia a modalidade
+  // e trocava os rótulos ("Pesquisador responsável / orientador:").
   toTeX: (b, ctx) => {
     const regular = (ctx.perfil ?? ctx.documento?.estilo?.id) === 'fapesp-regular';
     const tex = (key: string) => paraLaTeX(String(b.dados?.[key] ?? ''));
+    const item = (rotulo: string, chave: string) => `{\\bfseries ${rotulo}\\par}\n${tex(chave)}\\par\\medskip\n`;
     return (regular ? [false, true] : [false]).map((en) =>
-      `\\clearpage\n{\\centering\\normalsize\\bfseries \\MakeUppercase{${tex(en ? 'tituloIngles' : 'titulo')}}\\par}\n`
-      + `\\bigskip\n${en ? 'Principal Investigator' : 'Pesquisador responsável / orientador'}: ${tex('pesquisador')}\\par\n`
-      + (!regular ? `Candidato: ${tex('candidato')}\\par\nModalidade: ${tex('modalidade')}\\par\n` : '')
-      + `${en ? 'Host institution' : 'Instituição sede'}: ${tex('instituicao')}\\par\n`
+      '\\clearpage\n'
+      + `{\\centering\\normalsize ${regular ? (en ? 'Regular Research Grant' : 'Auxílio à Pesquisa Regular') : tex('modalidade')}\\par}\n\\bigskip\n`
+      + `{\\centering\\normalsize\\bfseries \\MakeUppercase{${tex(en ? 'tituloIngles' : 'titulo')}}\\par}\n\\bigskip\n`
+      + item(en ? 'Principal Investigator' : regular ? 'Pesquisador responsável' : 'Orientador', 'pesquisador')
+      + (!regular ? item('Candidato', 'candidato') : '')
+      + item(en ? 'Host institution' : 'Instituição sede', 'instituicao')
       + `{\\centering\\section*{${en ? 'Abstract' : 'Resumo'}}}\n\\noindent ${tex(en ? 'abstract' : 'resumo')}\n\\clearpage\n`).join('\n');
   },
   resumo: (b) => b.dados?.titulo || 'Identificação e resumos do projeto',
