@@ -237,9 +237,7 @@ html[data-perfil-documento="tcc-unip"] .unip-lista {
   padding: 0;
   margin: 0;
 }
-/* `gap: 0`: o vão entre o indicativo e o título é a COLUNA, não um espaço extra.
- * Medido no `main.pdf`: no sumário o título começa 6,32 mm depois do indicativo
- * (1,5 em) e nas listas 21,08 mm (5 em) — e nos dois a conta fecha com gap zero. */
+/* O vão entre o indicativo e o título pertence à coluna, sem gap adicional. */
 html[data-perfil-documento="tcc-unip"] .unip-lista li {
   display: flex;
   align-items: baseline;
@@ -249,16 +247,15 @@ html[data-perfil-documento="tcc-unip"] .unip-lista li {
   text-indent: 0;
 }
 html[data-perfil-documento="tcc-unip"] .unip-lista-numero { flex: 0 0 5em; }
-/* O SUMÁRIO usa a coluna do `\cftsecnumwidth` (1,5 em), não a das listas (5 em):
- * medido, o título do sumário fica em 36,32 mm e o da lista em 57,41 mm. A caixa
- * cresce sozinha quando o indicativo é mais largo que a coluna ("1.1"), que é o
- * que o tocloft também faz. */
-html[data-perfil-documento="tcc-unip"] .unip-lista-sumario .unip-lista-numero { flex: 0 0 1.5em; }
+/* Referência visual fornecida: ~165 px entre as origens do número e do título,
+ * com fonte de ~30,7 px na captura. A razão de 5,4 em independe do zoom. */
+html[data-perfil-documento="tcc-unip"] .unip-lista-sumario > li > .unip-lista-numero {
+  flex: 0 0 5.4em;
+}
 html[data-perfil-documento="tcc-unip"] .unip-lista-texto { min-width: 0; }
 html[data-perfil-documento="tcc-unip"] .unip-pontilhado {
   flex: 1 0 4mm;
   border-bottom: 1px dotted currentColor;
-  transform: translateY(-.15em);
 }
 html[data-perfil-documento="tcc-unip"] .unip-lista-pagina { flex: 0 0 auto; }
 /* As ENTRADAS das listas de figuras/tabelas começam 1,5 em depois da mancha e as
@@ -456,9 +453,7 @@ html[data-perfil-documento="tcc-unip"] .unip-lista-pagina h1 { text-transform: u
 html[data-perfil-documento="tcc-unip"] .unip-dedicatoria { position: absolute; right: 0; bottom: 25mm; left: 55mm; text-align: justify; }
 html[data-perfil-documento="tcc-unip"] .unip-epigrafe blockquote { position: absolute; right: 0; bottom: 25mm; left: 55mm; margin: 0; text-align: justify; }
 html[data-perfil-documento="tcc-unip"] .unip-epigrafe cite { display: block; margin-top: 1em; text-align: right; font-style: normal; }
-/* `gap: 0` também aqui: o vão entre o indicativo e o título é a COLUNA (1,5 em no
- * sumário, 5 em nas listas). Com os 2 mm de antes o título do sumário caía em
- * 38,32 mm, e o `main.pdf` compilado do template o põe em 36,32 mm. */
+/* A coluna do indicativo já reserva o espaço até o título. */
 html[data-perfil-documento="tcc-unip"] .unip-lista-pagina .unip-lista li { gap: 0; }
 html[data-perfil-documento="tcc-unip"] .unip-lista-pagina .unip-lista i { flex: 1; border-bottom: .25mm dotted #000; }
 html[data-perfil-documento="tcc-unip"] .unip-lista-pagina .unip-lista b { min-width: 7mm; text-align: right; font-weight: 400; }

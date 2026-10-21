@@ -1,0 +1,25 @@
+html[data-perfil-documento="poster-editorial"] {
+  --poster-fundo: #ffffff;
+  --poster-tinta: #3b302d;
+  --poster-suave: #77655e;
+  --poster-acento: #a7503b;
+  --poster-destaque: #d4a287;
+  --poster-cabecalho: #ffffff;
+  --poster-titulo: #3b302d;
+}
+html[data-perfil-documento="poster-editorial"] .papel { font-family: 'TeX Gyre Termes', Georgia, serif; }
+html[data-perfil-documento="poster-editorial"] .capitulo {
+  border-top: 7mm solid #a7503b;
+  border-bottom: 1px solid #eadbd5;
+  font-family: 'TeX Gyre Termes', Georgia, serif;
+  font-size: var(--capitulo);
+  font-weight: 700;
+}
+html[data-perfil-documento="poster-editorial"] .secao {
+  border-bottom: 1px solid #d9c5bd;
+  font-family: 'TeX Gyre Termes', Georgia, serif;
+  font-size: 42pt;
+  letter-spacing: .02em;
+  text-transform: none;
+}
+html[data-perfil-documento="poster-editorial"] .par { font-family: 'TeX Gyre Termes', Georgia, serif; }

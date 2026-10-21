@@ -35,9 +35,9 @@ import { criarPaleta } from './ui/palette.ts';
 import { dadosDaNotaLateral } from './ui/nota-lateral.ts';
 import { criarInspetor } from './ui/inspetor.ts';
 import { criarInserterInline, dividirParagrafoNaBorda, destinoDaPaleta } from './ui/inserter-inline.ts';
-import type { DestinoPosTextual, DivisaDeParagrafo } from './ui/inserter-inline.ts';
+import type { DestinoPosTextual, DivisaDeParagrafo, PosicaoDePoster } from './ui/inserter-inline.ts';
 import { TIPO_BLOCO } from './constants.ts';
-import { inicializarPersistencia, agendarAutoSalvar, avisoRapido } from './ui/persistencia.mts';
+import { inicializarPersistencia, agendarAutoSalvar, avisoRapido, novoProjetoComTemplate } from './ui/persistencia.mts';
 import type { DocumentoSerializavel } from './projeto.mts';
 import type { BlocoEstado } from './state.ts';
 import { inicializarMidia } from './ui/midia.ts';
@@ -67,6 +67,8 @@ import { $, elArea, elBanner, elContagem, elEstilo, elInspetor, elLista, elLista
 st.observarDados(({ bloco, campo, escopo }) => colaboracao.publicarAlteracaoLocal(bloco!, campo, escopo));
 
 if (estado.conviteColaboracao) definirModoColaborativo(true);
+
+let controleDeZoom: ReturnType<typeof criarControleDeZoom> | null = null;
 
 
 function diagnosticarPerfil(evento: { modulo?: string; etapa?: string; perfil?: unknown; [x: string]: unknown }) {
@@ -100,9 +102,17 @@ function fixarTamanhoDePaginaDoPerfil() {
 }
 
 function fixarPerfilNaTela(perfil: PerfilDocumento) {
+  const familiaAnterior = document.documentElement.dataset.familiaTemplate;
   document.documentElement.dataset.perfilDocumento = perfil.id;
-  document.documentElement.dataset.composicao = perfil.composicao;
+  document.documentElement.dataset.familiaTemplate = perfil.familia;
+  // O pôster continua usando os componentes tipográficos de uma coluna; o
+  // paginador recebe `poster` diretamente pelo perfil para montar três colunas.
+  document.documentElement.dataset.composicao = perfil.composicao === 'poster' ? 'uma-coluna' : perfil.composicao;
   fixarTamanhoDePaginaDoPerfil();
+  const trocouFamiliaDePoster = familiaAnterior !== perfil.familia
+    && (familiaAnterior === 'poster' || perfil.familia === 'poster');
+  if (trocouFamiliaDePoster) controleDeZoom?.encaixar('largura');
+  else controleDeZoom?.encaixar();
   if (elEstilo) elEstilo.value = perfil.id;
   atualizarRotuloTemplate(perfil.nome);
   paleta?.desenhar();
@@ -173,7 +183,7 @@ const CAMPOS_DO_TEMPLATE = [
   'banca3Instituicao', 'banca4Instituicao',
 ];
 
-const ativarPerfil = criarAtivadorPerfis({
+const ativarPerfilInterno = criarAtivadorPerfis({
   catalogo: catalogoPadrao,
   preparar: prepararEstilosDoPerfil,
   lerAtual: () => resolverPerfil(catalogoPadrao, document.documentElement.dataset.perfilDocumento)
@@ -205,7 +215,8 @@ const ativarPerfil = criarAtivadorPerfis({
     const migrarIntroducaoGenerica = !!introducaoGenerica
       && !st.doc.blocks.some((bloco) => (bloco.tipo === TIPO_BLOCO.SECAO || bloco.tipo === TIPO_BLOCO.CAPITULO)
         && String(bloco.dados?.titulo ?? '').trim().toLocaleLowerCase('pt-BR') === primeiraSecao!.toLocaleLowerCase('pt-BR'));
-    const semear = podeEscrever && (docVazio || secoesAusentes.length > 0 || migrarIntroducaoGenerica || (!!pretextual && preExistente?.tipo !== pretextual));
+    const semear = perfil.familia !== 'poster' && podeEscrever
+      && (docVazio || secoesAusentes.length > 0 || migrarIntroducaoGenerica || (!!pretextual && preExistente?.tipo !== pretextual));
     if (semear) st.checkpoint();
     st.definirEstilo(estiloDoPerfil(perfil));
     let paragrafoInicial: string | null = null;
@@ -308,6 +319,20 @@ const ativarPerfil = criarAtivadorPerfis({
   registrar: diagnosticarPerfil,
 });
 
+/** Impede conversões entre famílias; o seletor inicia um projeto ao cruzá-las. */
+async function ativarPerfil(valor: unknown): ReturnType<typeof ativarPerfilInterno> {
+  const alvo = resolverPerfil(catalogoPadrao, valor);
+  const atual = resolverPerfil(catalogoPadrao, document.documentElement.dataset.perfilDocumento);
+  if (alvo && atual && alvo.familia !== atual.familia) {
+    return {
+      ok: false,
+      perfil: atual.id,
+      erro: 'Este formato precisa ser iniciado em um projeto separado; conversões só são permitidas entre modelos da mesma família.',
+    };
+  }
+  return ativarPerfilInterno(valor);
+}
+
 /**
  * As opções do `<select>` escondido saem do CATÁLOGO, não do HTML.
  *
@@ -350,7 +375,13 @@ elEstilo?.addEventListener('change', async () => {
 // entra pela MESMA ativação do `<select>` escondido — que continua sendo o
 // dono do estado da formatação, junto com o perfil do documento.
 const seletorDeTemplates = criarSeletorDeTemplates({
-  aoEscolher: (id) => {
+  aoEscolher: async (id) => {
+    const destino = resolverPerfil(catalogoPadrao, id);
+    const atual = resolverPerfil(catalogoPadrao, document.documentElement.dataset.perfilDocumento);
+    if (destino && atual && destino.familia !== atual.familia) {
+      await novoProjetoComTemplate({ id: destino.id, nome: destino.nome });
+      return;
+    }
     if (elEstilo.value === id && !secoesFapespAusentes(id, st.doc.blocks).length) {
       avisoRapido(`O template ${resolverPerfil(catalogoPadrao, id)?.nome || id} já está em uso.`);
       return;
@@ -854,7 +885,7 @@ estado.inserterInline = criarInserterInline({
   paginas: elPaginas,
   area: elArea,
   blocos: () => st.doc.blocks,
-  aoAdicionar(tipo: string | undefined, indice: number, divisao: DivisaDeParagrafo | null | undefined, posTextual: DestinoPosTextual | null | undefined, ancora: string | undefined) {
+  aoAdicionar(tipo: string | undefined, indice: number, divisao: DivisaDeParagrafo | null | undefined, posTextual: DestinoPosTextual | null | undefined, ancora: string | undefined, posicaoPoster?: PosicaoDePoster) {
     if (!tipo) return;
     if (noModoColaborativo() && !estado.salaColaborativa?.editavel) return;
     if (colaboracao.inserirBlocoNoPosTextual(tipo, indice, posTextual, (blocks as Record<string, { defaults: Record<string, any> }>)[tipo]?.defaults || {})) return;
@@ -869,11 +900,14 @@ estado.inserterInline = criarInserterInline({
     const inserir = () => {
       if (corte) {
         st.updateDados(corte.bloco.id, 'texto', corte.antes);
+        const dadosRestantes: Record<string, unknown> = { ...structuredClone(corte.bloco.dados), texto: corte.depois };
+        delete dadosRestantes._posterPosicao;
         st.insertBlockAt({ indice, tipo: TIPO_BLOCO.PARAGRAFO,
-          dados: { ...structuredClone(corte.bloco.dados), texto: corte.depois },
+          dados: dadosRestantes,
           coluna: corte.bloco.coluna, semHistorico: true });
       }
       const dados = dadosDaNotaLateral(tipo, structuredClone((blocks as Record<string, { defaults: Record<string, any> }>)[tipo!].defaults), ancora, st.doc.blocks);
+      if (posicaoPoster) dados._posterPosicao = posicaoPoster;
       id = st.insertBlockAt({ indice, tipo, dados, semHistorico: true });
       const objetoInserido = st.doc.blocks.find((bloco) => bloco.id === id);
       const textoInicial = objetoInserido
@@ -881,7 +915,8 @@ estado.inserterInline = criarInserterInline({
         : null;
       if (textoInicial && id) {
         st.insertBlockAt({ indice, tipo: TIPO_BLOCO.PARAGRAFO,
-          dados: { texto: textoInicial }, semHistorico: true });
+          dados: { texto: textoInicial, ...(posicaoPoster ? { _posterPosicao: posicaoPoster } : {}) }, semHistorico: true });
+        if (posicaoPoster && objetoInserido) delete objetoInserido.dados._posterPosicao;
         st.selecionar(id);
       }
       if (noModoColaborativo()) colaboracao.publicarEstruturaColaborativa();
@@ -919,7 +954,7 @@ estado.inserterInline = criarInserterInline({
 // O zoom mantém seu estado, persistência e listeners isolados da orquestração
 // da tela. A criação continua no ponto original: antes do boot e do primeiro
 // desenho, para aplicar imediatamente uma ampliação salva em modo livre.
-const controleDeZoom = criarControleDeZoom({
+controleDeZoom = criarControleDeZoom({
   area: elArea,
   paginas: elPaginas,
   document,
@@ -996,6 +1031,8 @@ async function carregarDocumento(doc: DocumentoSerializavel) {
   }
   const anterior = structuredClone(st.doc);
   const perfilAnterior = resolverPerfil(catalogoPadrao, st.doc.estilo) || catalogoPadrao[0];
+  const trocouFamiliaDePoster = perfilAnterior.familia !== perfil.familia
+    && (perfilAnterior.familia === 'poster' || perfil.familia === 'poster');
   st.carregarDocumento(doc as Parameters<typeof st.carregarDocumento>[0]);
   fixarPerfilNaTela(perfil);
   limparCacheDeMedidas();
@@ -1008,6 +1045,7 @@ async function carregarDocumento(doc: DocumentoSerializavel) {
     diagnosticarPerfil({ modulo: 'perfil-documento', etapa: 'falha-abertura-composicao', perfil: perfil.id });
     return false;
   }
+  if (trocouFamiliaDePoster) elArea.scrollTo({ top: 0 });
   return true;
 }
 
@@ -1029,7 +1067,7 @@ async function carregarDocumento(doc: DocumentoSerializavel) {
     await carregarFontes();
     limparCacheDeMedidas();
     atualizarBotaoLiteral();
-    controleDeZoom.encaixar();
+    controleDeZoom?.encaixar();
     lista.listas.ligarArrasto();
     renderizar({ inspetor: true });
     // As famílias de matemática só entram na fila quando a primeira equação é

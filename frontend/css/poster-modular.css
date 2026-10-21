@@ -1,0 +1,28 @@
+html[data-perfil-documento="poster-modular"] {
+  --poster-fundo: #ffffff;
+  --poster-tinta: #24433c;
+  --poster-suave: #607c73;
+  --poster-acento: #287c68;
+  --poster-destaque: #dfa54a;
+  --poster-cabecalho: #e9f3ef;
+  --poster-titulo: #173d34;
+}
+html[data-perfil-documento="poster-modular"] .papel::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 12mm;
+  background: #287c68;
+  content: "";
+}
+html[data-perfil-documento="poster-modular"] .capitulo {
+  border-bottom: 1px solid #c9ddd4;
+  border-left: 12mm solid #287c68;
+}
+html[data-perfil-documento="poster-modular"] .secao {
+  padding: 4mm 5mm;
+  border: 0;
+  border-left: 3mm solid #287c68;
+  border-radius: 1.5mm;
+  background: #edf5f1;
+  color: #1f6656;
+}

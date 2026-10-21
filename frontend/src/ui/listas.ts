@@ -254,9 +254,11 @@ export function criarListasDeBlocos({
         const li = document.createElement('li');
         li.dataset.id = b.id;
         li.className = 'bloco-pretextual-fixo';
+        if (b.dados?._oculto === true) li.classList.add('bloco-oculto');
         li.setAttribute('aria-selected', String(b.id === st.selecao));
         li.innerHTML = '<span class="ord" aria-hidden="true">•</span>'
-          + `<span class="rot"><b>${esc(def.label)}</b> <span>${esc(def.resumo?.(b, ctx) || '')}</span></span>`
+          + `<span class="rot">${b.dados?._oculto === true ? '<span class="marca marca-oculto" title="Não aparece na folha nem na impressão">oculto</span> ' : ''}`
+          + `<b>${esc(def.label)}</b> <span>${esc(def.resumo?.(b, ctx) || '')}</span></span>`
           + '<span class="acoes"><button class="icone" data-act="del" title="Remover elementos pré-textuais" aria-label="Remover elementos pré-textuais">✕</button></span>';
         elListaPretextuais.appendChild(li);
       }
@@ -650,12 +652,14 @@ export function criarListasDeBlocos({
     const li = document.createElement('li');
     li.dataset.id = id;
     li.className = `nivel ${nivel}`;
+    if (b?.dados?._oculto === true) li.classList.add('bloco-oculto');
     li.setAttribute('aria-selected', String(id === st.selecao));
     const numero = String(ctx.numeros.get(id) || b?.dados?.numero || '');
     const titulo = String(b?.dados?.titulo ?? '');
     li.innerHTML = SETA_DA_LINHA
       + `<span class="ord">${esc(numero)}</span>`
-      + `<span class="rot"><b>${esc(titulo)}</b></span>`
+      + `<span class="rot">${b?.dados?._oculto === true ? '<span class="marca marca-oculto" title="Não aparece na folha nem na impressão">oculto</span> ' : ''}`
+      + `<b>${esc(titulo)}</b></span>`
       + ACOES_DA_LINHA
       + '<div class="filhos"><ol class="nivel-filhos"></ol></div>';
     return li;
@@ -682,11 +686,12 @@ export function criarListasDeBlocos({
     }
     const li = document.createElement('li');
     li.dataset.id = b!.id;
+    if (b!.dados?._oculto === true) li.classList.add('bloco-oculto');
     li.setAttribute('aria-selected', String(b!.id === st.selecao));
     const nomeBloco = b!.tipo === TIPO_BLOCO.PRANCHA && st.doc.estilo?.id !== 'artbook'
       ? 'Figura composta' : def.label;
     li.innerHTML = `<span class="ord" title="Arraste para mover">${ordem}</span>`
-      + `<span class="rot">${marca} <b>${esc(nomeBloco)}</b> <span>${esc(resumo)}</span></span>`
+      + `<span class="rot">${b!.dados?._oculto === true ? '<span class="marca marca-oculto" title="Não aparece na folha nem na impressão">oculto</span> ' : ''}${marca} <b>${esc(nomeBloco)}</b> <span>${esc(resumo)}</span></span>`
       + ACOES_DA_LINHA;
     // A prancha abre a sublista das células dela embaixo do próprio nome.
     if (b!.tipo === TIPO_BLOCO.PRANCHA) li.appendChild(listaDeCelulas(b!, ctx));

@@ -73,7 +73,7 @@ function cortarParaCaber({ fatia, pag, gap, espaco, largura, linha, fatias, indi
  * Distribui UMA coluna em páginas de coluna (`{ itens, rodape, notas, usado }`),
  * intercalando a folha inteira da prancha quando ela aparece.
  */
-function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos, ancoras }: {
+function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos, ancoras, posicoesPoster, colunasPorPagina = 1 }: {
   fatias: Fatia[];
   largura: number;
   capPrimeira: number;
@@ -81,24 +81,29 @@ function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos, an
   espacos: any;
   avisos: string[];
   ancoras?: Map<string, { pagina: number; y: number }>;
+  posicoesPoster?: Map<string, { pagina: number; y: number }>;
+  colunasPorPagina?: number;
 }): any[] {
   medirFatias(fatias, largura, M.linha);
   const saidas: any[] = [];
   let i = 0;
   let guarda = 0;
+  const posicoesAplicadas = new Set<string>();
 
   while (i < fatias.length) {
     guarda += 1;
     if (guarda > 20000) { avisos.push('paginação interrompida (laço)'); break; }
     const primeiraPagina = saidas.length === 0;
-    const capacidade = primeiraPagina ? capPrimeira : M.manchaH;
+    const capacidade = saidas.length < colunasPorPagina ? capPrimeira : M.manchaH;
     const pag: any = { itens: [], rodape: [], notas: [], usado: 0 };
     let avancou = false;
     let esperaAncora = false;
 
     while (i < fatias.length) {
       const f = fatias[i];
-      const ancora = ancoras?.get(f.blocoLateral);
+      const id = f.id || f.base?.id || '';
+      const posicaoPoster = !posicoesAplicadas.has(id) ? posicoesPoster?.get(id) : undefined;
+      const ancora = posicaoPoster || ancoras?.get(f.blocoLateral);
       if (ancora && ancora.pagina > saidas.length) {
         esperaAncora = true;
         break;
@@ -148,6 +153,7 @@ function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos, an
       const exigido = (precisa && i < fatias.length - 1) ? precisa * M.linha : 0;
 
       if (f.altura! + gap + exigido <= disponivel) {
+        if (posicaoPoster) posicoesAplicadas.add(id);
         pag.itens.push({ f, gap });
         pag.usado += gap + f.altura!;
         pag.notas.push(...novas);
@@ -163,6 +169,7 @@ function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos, an
         largura, linha: M.linha, fatias, indice: i,
       });
       if (novoIndice !== null) {
+        if (posicaoPoster) posicoesAplicadas.add(id);
         i = novoIndice;
         avancou = true;
         break;              // a página encheu
@@ -182,6 +189,7 @@ function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos, an
           : ': diminua ou divida o conteúdo';
         avisos.push(`bloco "${f.nome || f.tipo}" é mais alto que a coluna (${Math.round(f.altura!)}px > ${Math.round(capacidade)}px)${dica}`);
         pag.itens.push({ f, gap: 0 });
+        if (posicaoPoster) posicoesAplicadas.add(id);
         pag.usado += f.altura!;
         pag.notas.push(...novas);
         pag.rodape = pag.notas.slice();
@@ -250,13 +258,41 @@ export function montarPaginas({ capitulos, M, registry, avisos, composicao = 'du
       htmlCabecalho = cap.cabecalho.html;
       const m = medir(htmlCabecalho!, M.manchaW).altura;
       alturaCabecalho = m + pxDe(getComputedStyle(document.documentElement).getPropertyValue('--abaixo-capitulo') || '11.5pt');
+      if (composicao === 'poster') {
+        alturaCabecalho -= pxDe(getComputedStyle(document.documentElement).getPropertyValue('--m-topo') || '0mm');
+      }
     }
+    const colunasPoster = composicao === 'poster' ? 3 : 1;
     const capPrimeira = M.manchaH - alturaCabecalho;
     // A tabela de vãos é a da COMPOSIÇÃO: a do livro (registry) ou a medida no
     // modelo do ITA (`espacos-academico.mts`). Uma consulta por capítulo.
     const espacos = espacosDe(registry, composicao);
 
-    const texto = distribuirColuna({ fatias: cap.texto, largura: composicao === 'uma-coluna' ? M.manchaW : M.colTexto, capPrimeira, M, espacos, avisos });
+    const vaoColunasPoster = composicao === 'poster'
+      ? pxDe(getComputedStyle(document.documentElement).getPropertyValue('--poster-coluna-gap') || '0mm') : 0;
+    const larguraTexto = composicao === 'poster' ? (M.manchaW - vaoColunasPoster * (colunasPoster - 1)) / colunasPoster
+      : composicao === 'uma-coluna' ? M.manchaW : M.colTexto;
+    const posicoesPoster = new Map<string, { pagina: number; y: number }>();
+    if (composicao === 'poster') {
+      for (const f of cap.texto as Fatia[]) {
+        const p = f.posicaoPoster;
+        const id = f.id || f.base?.id;
+        if (p && id) posicoesPoster.set(id, {
+          pagina: Math.max(0, p.pagina - 1 - paginas.length) * 3 + p.coluna - 1,
+          y: p.topo,
+        });
+      }
+    }
+    const textoDistribuido = distribuirColuna({ fatias: cap.texto, largura: larguraTexto, capPrimeira, M, espacos, avisos,
+      colunasPorPagina: colunasPoster, posicoesPoster });
+    const texto: any[] = [];
+    if (composicao === 'poster') {
+      for (let i = 0; i < textoDistribuido.length; i += 3) {
+        const colunas = Array.from({ length: 3 }, (_, c) => textoDistribuido[i + c]
+          || { itens: [], rodape: [], notas: [], usado: 0 });
+        texto.push({ itens: colunas.flatMap((c) => c.itens), rodape: [], colunasPoster: colunas });
+      }
+    } else texto.push(...textoDistribuido);
     const ancoras = new Map<string, { pagina: number; y: number }>();
     let paginaTexto = 0;
     const idsTexto = new Set(cap.texto.map((f: Fatia) => f.id || f.base?.id));
@@ -281,7 +317,7 @@ export function montarPaginas({ capitulos, M, registry, avisos, composicao = 'du
       const pb = ancoras.get(b.blocoLateral) || { pagina: 0, y: 0 };
       return pa.pagina - pb.pagina || pa.y - pb.y;
     });
-    const colunas = composicao === 'uma-coluna'
+    const colunas = composicao !== 'duas-colunas'
       ? {
         nota: [{ itens: [], rodape: [], notas: [], usado: 0 }],
         texto,
@@ -326,12 +362,12 @@ export function montarPaginas({ capitulos, M, registry, avisos, composicao = 'du
       }
       const nota = colunas.nota[iNota] || { itens: [], rodape: [] };
       const cabecalho = primeira ? htmlCabecalho : null;
-      if (!tp.itens.length && !cabecalho && todasNotasVinculadas) continue;
+      if (!tp.itens.length && !cabecalho && todasNotasVinculadas && !tp.colunasPoster) continue;
       // Página sem nada NÃO é página: ela nasce quando o capítulo abre com uma
       // prancha (o `distribuir` reserva a folha do cabeçalho antes dela) e o
       // cabeçalho não existe. O número do fólio também não pode andar por causa
       // dela — é o mesmo motivo pelo qual o `.cls` não cria página vazia.
-      if (!tp.itens.length && !nota.itens.length && !nota.rodape?.length && !cabecalho) continue;
+      if (!tp.itens.length && !nota.itens.length && !nota.rodape?.length && !cabecalho && !tp.colunasPoster) continue;
       iNota += 1;
       // Norma UNIFESP 2.6: "a página de início de cada seção é contada, porém
       // NÃO é numerada" — e, com divisórias, "estas também são contadas, porém

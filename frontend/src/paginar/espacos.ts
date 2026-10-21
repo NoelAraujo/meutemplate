@@ -18,11 +18,14 @@ export function espacosDe(registry: any, composicao = 'duas-colunas'): any {
     for (const [tipo, def] of Object.entries(registry)) {
       tabela[tipo] = { ...((def as any).espacos || { antes: 0, depois: 0 }), precisaDepois: (def as any).precisaDepois || 0 };
     }
-    const troca = composicao === 'uma-coluna' ? ESPACOS_ACADEMICO : null;
+    const troca = composicao === 'uma-coluna' || composicao === 'poster' ? ESPACOS_ACADEMICO : null;
     for (const [tipo, vao] of Object.entries(troca || {})) {
       // Só troca o vão; `precisaDepois` (o `\needspace` do bloco) continua o do
       // registry — ele é do TIPO de bloco, não da composição.
       if (tabela[tipo]) tabela[tipo] = { ...tabela[tipo], ...vao };
+    }
+    if (composicao === 'poster' && tabela.paragrafo) {
+      tabela.paragrafo = { ...tabela.paragrafo, depois: 7 * 72 / 25.4 };
     }
     _espacosCache.set(composicao, tabela);
   }

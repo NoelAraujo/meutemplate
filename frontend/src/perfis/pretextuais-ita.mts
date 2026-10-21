@@ -612,8 +612,8 @@ export function atualizarPaginasReferenciadas(paginas: PaginaIta[], { numeroImpr
   for (const pagina of paginas) {
     if (!pagina.paginaEspecial) continue;
     pagina.paginaEspecial.html = pagina.paginaEspecial.html.replace(
-      /<b data-ref-page="([^"]+)"><\/b>/gu,
-      (_marcacao, id: string) => `<b data-ref-page="${id}">${esc(porBloco.get(id) || '')}</b>`,
+      /<b\b(?=[^>]*\bdata-ref-page="([^"]+)")[^>]*><\/b>/gu,
+      (marcacao, id: string) => `${marcacao.slice(0, -4)}${esc(porBloco.get(id) || '')}</b>`,
     );
     if (totalFolhas > 0) {
       pagina.paginaEspecial.html = pagina.paginaEspecial.html.replace(

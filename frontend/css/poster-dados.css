@@ -1,0 +1,21 @@
+html[data-perfil-documento="poster-dados"] {
+  --poster-fundo: #f7f9fb;
+  --poster-tinta: #26384c;
+  --poster-suave: #5e7083;
+  --poster-acento: #b75139;
+  --poster-destaque: #56a0a5;
+  --poster-cabecalho: #172d49;
+  --poster-titulo: #ffffff;
+}
+html[data-perfil-documento="poster-dados"] .capitulo {
+  border-top: 4mm solid #56a0a5;
+  border-bottom: 4mm solid #56a0a5;
+}
+html[data-perfil-documento="poster-dados"] .secao {
+  padding: 4mm 5mm;
+  border: 0;
+  border-radius: 2mm;
+  background: #eaf0f5;
+  color: #243c59;
+}
+html[data-perfil-documento="poster-dados"] .secao .tit { border-left: 2.5mm solid #b75139; padding-left: 3mm; }

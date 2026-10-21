@@ -52,11 +52,11 @@ test('documento sem perfil e perfil desconhecido recebem validação explícita'
 // estavam no repositório; com as classes vendorizadas e as folhas pré-textuais em
 // TeX (compilando e medidas contra os modelos oficiais), a exportação vale para
 // os sete.
-test('exportação LaTeX: todo perfil do catálogo tem pacote e exporta', () => {
+test('exportação LaTeX: documentos têm pacote; pôsteres aguardam aprovação visual', () => {
   assert.equal(exportacaoLatexDisponivel('artbook'), true);
   for (const perfil of catalogoPadrao) {
-    assert.equal(exportacaoLatexDisponivel(perfil.id), true,
-      `${perfil.id} deveria exportar (tem pacote no manifesto)`);
+    assert.equal(exportacaoLatexDisponivel(perfil.id), perfil.familia !== 'poster',
+      `${perfil.id}: a disponibilidade deve acompanhar a família e os pacotes aprovados`);
   }
   // Sem perfil na tela ainda (antes do boot) o pacote é o PADRÃO — o Artbook,
   // que é o perfil inicial do editor. Não é "exportar sem perfil": é exportar o

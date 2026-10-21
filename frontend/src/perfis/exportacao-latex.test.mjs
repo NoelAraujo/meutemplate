@@ -36,10 +36,10 @@ function preambuloDo(perfil, blocos = []) {
   return gerarTeX({ blocks: blocos }, new Map(), pacoteDoPerfil(perfil));
 }
 
-test('o manifesto cobre o catálogo inteiro: nem perfil sem pacote, nem pacote órfão', () => {
+test('o manifesto cobre os documentos; pôsteres ainda estão na etapa visual', () => {
   assert.deepEqual(
     perfisComPacote().sort(),
-    catalogoPadrao.map((perfil) => perfil.id).sort(),
+    catalogoPadrao.filter((perfil) => perfil.familia !== 'poster').map((perfil) => perfil.id).sort(),
   );
   assert.equal(PERFIL_DO_PACOTE_PADRAO, 'artbook');
   assert.ok(pacoteDoPerfil('artbook'));

@@ -39,6 +39,7 @@ import { pacoteDoPerfil } from '../perfis/exportacao-latex.mts';
 import { exportacaoLatexDisponivel, ICONE_DA_MARCA } from '../perfis/documento.mts';
 import type { BlocoExportavel, NumerosDaExportacao } from '../exportar.ts';
 import { noModoColaborativo } from '../cola/modo.ts';
+import { TIPO_BLOCO } from '../constants.ts';
 import { registrarDiagnostico } from '../diagnostico.mts';
 import { ErroArmazem, criarArmazemPasta, idDeNome, imagensCitadas } from './armazem.mts';
 import type { Armazem, ItemProjeto } from './armazem.mts';
@@ -860,32 +861,59 @@ async function abrirProjeto(id: string, { semGuarda = false }: { semGuarda?: boo
   return true;
 }
 
-async function novoProjeto(): Promise<void> {
+/** Estrutura inicial vazia para que um projeto de pôster já abra como pôster. */
+function blocosIniciaisDoPoster(): BlocoExportavel[] {
+  const blocos: BlocoExportavel[] = [{
+    id: st.novoIdBloco(), tipo: TIPO_BLOCO.CAPITULO,
+    dados: { numero: '', prefixo: '', titulo: 'Título do pôster' },
+  } as BlocoExportavel];
+  const adicionar = (tipo: string, dados: Record<string, unknown>) => {
+    blocos.push({ id: st.novoIdBloco(), tipo, dados } as BlocoExportavel);
+  };
+  adicionar(TIPO_BLOCO.PARAGRAFO, { texto: 'Autores · instituição' });
+  for (const titulo of ['Introdução', 'Objetivo', 'Métodos', 'Resultados', 'Conclusão', 'Referências']) {
+    adicionar(TIPO_BLOCO.SECAO, { titulo });
+    adicionar(TIPO_BLOCO.PARAGRAFO, { texto: '' });
+  }
+  return blocos;
+}
+
+async function novoProjeto(modelo?: { id: string; nome: string }): Promise<void> {
   if (noModoColaborativo()) return;
   if (!(await garantirAcesso())) { await avisar('Não dá para criar projetos agora', motivoIndisponivel()); return; }
   const doc = app!.getDoc();
   const n = doc.blocks.length;
   const id = await pedirNome({
-    titulo: 'Novo projeto',
+    titulo: modelo ? `Novo projeto · ${modelo.nome}` : 'Novo projeto',
     botao: 'criar',
     // Sem projeto aberto, o caso comum é "quero salvar o que já escrevi".
-    opcao: n ? { rotulo: `levar os ${n} ${n === 1 ? 'bloco' : 'blocos'} da tela`, marcada: !projeto } : null,
+    opcao: n && !modelo ? { rotulo: `levar os ${n} ${n === 1 ? 'bloco' : 'blocos'} da tela`, marcada: !projeto } : null,
     previa: (id, copiar) => {
       const onde = `Será criado em ${ondeCurto()}/${id}/`;
+      if (modelo) {
+        if (!n) return `${onde} — começa vazio com ${modelo.nome}.`;
+        if (projeto) return `${onde} — começa vazio com ${modelo.nome}; “${projeto.id}” continua salvo como está.`;
+        return `${onde} — começa vazio com ${modelo.nome}; o documento da tela, que não está salvo, será descartado.`;
+      }
       if (!n || copiar) return onde;
       return projeto
         ? `${onde} — começa vazio; “${projeto.id}” fica salvo como está.`
         : `${onde} — começa vazio; o documento da tela, que não está salvo, será descartado.`;
     },
     executar: async (nome, copiar) => {
+      if (modelo && app!.preparar) {
+        const rascunho = { blocks: [], estilo: { id: modelo.id, versao: 1 } } as DocumentoSerializavel;
+        if (!(await app!.preparar(rascunho))) throw new Error(`Não foi possível preparar ${modelo.nome}.`);
+      }
       // Grava o projeto aberto antes de sair dele.
       if (projeto && temAlteracoes() && !(await salvarAgora({ perguntar: false }))) {
         throw new Error(`Não foi possível salvar “${projeto.id}” antes de criar o novo: ${detalheEstado || 'conflito'}.`);
       }
       const atual = app!.getDoc();
       const novo = copiar ? atual : {
-        blocks: [], literal: false, nocite: false,
-        estilo: atual.estilo, metadadosAcademicos: atual.metadadosAcademicos,
+        blocks: modelo?.id.startsWith('poster-') ? blocosIniciaisDoPoster() : [], literal: false, nocite: false,
+        estilo: modelo ? { id: modelo.id, versao: 1 } : atual.estilo,
+        ...(modelo ? {} : { metadadosAcademicos: atual.metadadosAcademicos }),
       };
       const conteudo = serializar(novo);
       const texto = paraNDJSON(conteudo);
@@ -894,7 +922,10 @@ async function novoProjeto(): Promise<void> {
       projeto = { id: criado.id, revisao: criado.revisao };
       ultimoSalvo = texto;
       lembrar();
-      if (!copiar) await app!.carregar(novo);
+      if (!copiar) {
+        const carregou = await app!.carregar(novo);
+        if (carregou === false) throw new Error(`O projeto foi criado, mas ${modelo?.nome || 'o documento'} não pôde ser aberto.`);
+      }
       definirEstado('salvo');
       trazerImagensParaPasta(criado.id, texto);
       return criado.id;
@@ -903,6 +934,11 @@ async function novoProjeto(): Promise<void> {
   if (!id) return;
   fecharModal('modal-projetos');
   avisoRapido(`Projeto “${id}” criado`);
+}
+
+/** Inicia um modelo de outra família sem converter o documento aberto. */
+export function novoProjetoComTemplate(modelo: { id: string; nome: string }): Promise<void> {
+  return novoProjeto(modelo);
 }
 
 // ---------------------------------------------------------------------------
@@ -1548,7 +1584,7 @@ function ligarEventos(): void {
   $('exportar-latex').addEventListener('click', exportarLatex);
 
   $('projetos-fechar').addEventListener('click', () => fecharModal('modal-projetos'));
-  $('projetos-novo').addEventListener('click', novoProjeto);
+  $('projetos-novo').addEventListener('click', () => { void novoProjeto(); });
   $('projetos-salvar-como').addEventListener('click', () => salvarComo());
   $('projetos-escolher-pasta').addEventListener('click', escolherPasta);
   $('projetos-usar-servidor').addEventListener('click', () => trocarArmazem(null));

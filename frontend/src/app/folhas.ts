@@ -206,8 +206,27 @@ $('#refs-todas').addEventListener('change', () => {
 });
 
 /** O elemento da célula escolhida da prancha, ou null. */
-function preencherColuna(coluna: Element | null, dados: { itens: { f: Fatia; gap: number }[]; rodape?: Nota[] } | undefined) {
-  if (!coluna || !dados || !dados.itens.length) return;
+function preencherColuna(coluna: Element | null, dados: { itens: { f: Fatia; gap: number }[]; rodape?: Nota[]; colunasPoster?: any[] } | undefined) {
+  if (!coluna || !dados) return;
+  if (!dados.colunasPoster && coluna.classList.contains('coluna-texto')
+      && document.documentElement.dataset.familiaTemplate === 'poster') {
+    preencherColuna(coluna, { ...dados, colunasPoster: [dados, { itens: [] }, { itens: [] }] });
+    return;
+  }
+  if (dados.colunasPoster) {
+    const grade = document.createElement('div');
+    grade.className = 'poster-grade';
+    dados.colunasPoster.forEach((conteudo, indice) => {
+      const el = document.createElement('div');
+      el.className = 'coluna poster-coluna';
+      el.dataset.posterColuna = String(indice + 1);
+      preencherColuna(el, conteudo);
+      grade.append(el);
+    });
+    coluna.append(grade);
+    return;
+  }
+  if (!dados.itens.length && !coluna.classList.contains('poster-coluna')) return;
   const fluxo = document.createElement('div');
   fluxo.className = 'fluxo';
   for (const { f, gap } of dados.itens) {

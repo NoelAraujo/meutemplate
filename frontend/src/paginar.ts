@@ -55,25 +55,32 @@ export function paginar(doc: any, registry: any, { composicao = 'duas-colunas' }
   const avisos: string[] = [];
   const contadorNotas = { prox: 1 };
 
-  const { numeros, rotulos } = numerarBlocos(doc);
-  const estiloCitacao = estiloDeCitacao(doc.estilo?.id);
-  const { refsCitadas, citacoes, numerosCitacao } = montarCitacoes(doc, estiloCitacao);
+  // Blocos ocultos continuam no projeto e na lista do editor, mas não entram
+  // em nenhuma conta da folha: paginação, numeração, citações e pós-textuais.
+  const docVisivel = {
+    ...doc,
+    blocks: (doc.blocks || []).filter((bloco: any) => bloco.dados?._oculto !== true),
+  };
+
+  const { numeros, rotulos } = numerarBlocos(docVisivel);
+  const estiloCitacao = estiloDeCitacao(docVisivel.estilo?.id);
+  const { refsCitadas, citacoes, numerosCitacao } = montarCitacoes(docVisivel, estiloCitacao);
   // `literal` vale para todo o documento: é o botão "texto literal" do editor.
   // `numerosCitacao` só existe no estilo Vancouver (chamada numérica); no
   // autor-data ele fica vazio e as citações seguem como sempre.
-  const ctx = { numeros, contadorNotas, literal: !!doc.literal, citacoes, numerosCitacao, estiloCitacao, rotulos, documento: doc, refsCitadas };
+  const ctx = { numeros, contadorNotas, literal: !!docVisivel.literal, citacoes, numerosCitacao, estiloCitacao, rotulos, documento: docVisivel, refsCitadas };
   const capitulos = montarCapitulos({
-    doc, registry, ctx, contadorNotas, refsCitadas, citacoes, numerosCitacao, estiloCitacao, rotulos, composicao,
+    doc: docVisivel, registry, ctx, contadorNotas, refsCitadas, citacoes, numerosCitacao, estiloCitacao, rotulos, composicao,
   });
-  const perfil = doc.estilo?.id || '';
+  const perfil = docVisivel.estilo?.id || '';
   // Frente e verso: quem responde é o interruptor do bloco pré-textual (o padrão
   // vem da instituição). É o MESMO caminho para os quatro perfis.
-  const frenteVerso = frenteVersoAtivo(doc);
+  const frenteVerso = frenteVersoAtivo(docVisivel);
   const paginas = montarPaginas({ capitulos, M, registry, avisos, composicao, perfil, frenteVerso });
   numerarFolios(paginas, perfil);
   atualizarPaginasReferenciadas(paginas, { numeroImpresso: perfil === 'tcc-unip' });
   // As páginas de cada cabeçalho do índice: só agora toda folha tem número.
-  preencherIndice(paginas, doc);
+  preencherIndice(paginas, docVisivel);
 
   const limiteFapesp = avaliarLimiteFapesp(perfil, paginas);
   const aviso = avisoLimiteFapesp(limiteFapesp);

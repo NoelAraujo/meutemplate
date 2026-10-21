@@ -71,7 +71,7 @@ function aplicar(): void {
 
   const escuro = temaEscuro(estado);
   const elValorTema = $('#valor-tema');
-  if (elValorTema) elValorTema.textContent = escuro ? 'Bancada escura' : 'Editorial claro';
+  if (elValorTema) elValorTema.textContent = escuro ? 'Ligado' : 'Desligado';
   elTema?.setAttribute('aria-pressed', String(escuro));
   elTema?.setAttribute('aria-checked', String(escuro));
   if (elTema) {

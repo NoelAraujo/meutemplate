@@ -94,16 +94,18 @@
   .barra .barra-popover button:last-child { border-bottom: 0; }
   .barra .barra-popover button:hover:not(:disabled) { background: transparent; }
   .barra .barra-popover button:active:not(:disabled) { background: var(--ui-acento-fraco); }
-  .barra .barra-popover button > span:last-child { font-size: 12px; }
+  .barra .barra-popover :is(.barra-menu-valor, .barra-menu-marcador) { font-size: 12px; }
   .barra .barra-popover button:disabled { opacity: .45; }
   /* O ✓ acompanha o valor (a canaleta da esquerda agora é do ícone do item). */
-  .barra .barra-popover [aria-checked="true"] > span:last-child::before { font-size: 15px; }
+  .barra .barra-popover [aria-checked="true"] > :is(.barra-menu-valor, .barra-menu-marcador)::before { font-size: 15px; }
   .barra .barra-menu-titulo { margin: 16px 20px 6px; color: var(--ui-suave); font-size: 11px; letter-spacing: .08em; }
   .barra .barra-menu-separador { display: none; }
   .barra .barra-popover .status-colaboracao, .barra .ia-bloqueio-sala { margin: 8px 20px; font-size: 13px; }
   /* Encaixe/zoom e páginas lado a lado não existem com uma folha por vez. */
   #menu-exibicao > .barra-menu-titulo:first-child,
   .barra :is(#zoom-largura, #zoom-pagina, #revista) { display: none; }
+  /* Sem páginas para empilhar, o grupo não tem controles disponíveis no celular. */
+  #menu-exibicao:not(:has(#empilhar-pretextuais:not([hidden]), #empilhar-pos-textuais:not([hidden]))) #menu-exibicao-paginas { display: none; }
   .app { position: relative; display: block; min-height: 0; min-width: 0; overflow: hidden; }
   .app > .area {
     position: absolute; inset: 0; display: block; width: 100%; height: 100%;

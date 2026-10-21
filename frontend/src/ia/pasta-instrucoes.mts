@@ -517,7 +517,7 @@ description: ${JSON.stringify(`Editar um projeto Artbook do template ${perfil.no
 ESTE TEMPLATE
 - Nome: ${perfil.nome} (id \`${perfil.id}\`).
 - ${perfil.descricao}
-- Composição da página: ${perfil.composicao === 'duas-colunas' ? 'duas colunas independentes (nota e texto)' : 'uma coluna'}.
+  - Composição da página: ${perfil.composicao === 'poster' ? 'pôster acadêmico em três colunas' : perfil.composicao === 'duas-colunas' ? 'duas colunas independentes (nota e texto)' : 'uma coluna'}.
 
 COMO RECONHECER O PROJETO
 Cada projeto mora numa subpasta desta pasta: \`<projeto>/projeto.ndjson\`. A primeira

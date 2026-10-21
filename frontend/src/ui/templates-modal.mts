@@ -89,9 +89,22 @@ function gradeDeInstituicoes(instituicoes: readonly InstituicaoDeTemplates[], to
 /** O cartão de um template (segundo nível). */
 function cartaoDoTemplate(perfil: PerfilDocumento, ativo: string): string {
   const emUso = perfil.id === ativo;
-  return `<button type="button" class="template-cartao${emUso ? ' em-uso' : ''}"
+  const poster = perfil.familia === 'poster';
+  const classes = `template-cartao${poster ? ' template-cartao-poster' : ''}${emUso ? ' em-uso' : ''}`;
+  const previa = poster ? `<span class="poster-miniatura poster-miniatura--${esc(perfil.id)}" aria-hidden="true">
+    <span class="poster-mini-papel">
+      <span class="poster-mini-cabecalho"><b>Título do estudo</b><i>Autores · Instituição</i></span>
+      <span class="poster-mini-colunas">
+        <span class="poster-mini-coluna"><i>INTRODUÇÃO</i><u></u><u></u><u></u><i>MÉTODOS</i><u></u><u></u><u></u></span>
+        <span class="poster-mini-coluna"><i>RESULTADOS</i><u></u><u></u><u></u><span class="poster-mini-grafico"><b></b><b></b><b></b><b></b></span><u></u></span>
+        <span class="poster-mini-coluna"><i>DISCUSSÃO</i><u></u><u></u><u></u><i>CONCLUSÃO</i><u></u><u></u><u></u></span>
+      </span>
+    </span>
+  </span>` : '';
+  return `<button type="button" class="${classes}"
     role="option" aria-selected="${emUso}"${emUso ? ' aria-current="true"' : ''}
     data-template="${esc(perfil.id)}" title="Usar ${esc(perfil.nome)}">
+    ${previa}
     <span class="template-nome">${esc(perfil.nome)}</span>
     <span class="template-descricao">${esc(perfil.descricao)}</span>
     <span class="template-marca">${emUso ? 'em uso' : 'usar'}</span>
@@ -100,9 +113,9 @@ function cartaoDoTemplate(perfil: PerfilDocumento, ativo: string): string {
 
 /** O resultado agrupado, com o rótulo do grupo e a contagem. */
 function listaDeGrupos(grupos: readonly GrupoDeTemplates[], ativo: string): string {
-  return grupos.map(({ grupo, templates }) => `<section class="template-grupo" aria-label="${esc(grupo)}">
+  return grupos.map(({ grupo, templates }) => `<section class="template-grupo${templates[0]?.familia === 'poster' ? ' template-grupo-poster' : ''}" aria-label="${esc(grupo)}">
     <h3 class="template-grupo-titulo">${esc(grupo)}<span>${templates.length}</span></h3>
-    <div class="template-grupo-cartoes">${templates.map((p) => cartaoDoTemplate(p, ativo)).join('')}</div>
+    <div class="template-grupo-cartoes${templates[0]?.familia === 'poster' ? ' template-grupo-cartoes-poster' : ''}">${templates.map((p) => cartaoDoTemplate(p, ativo)).join('')}</div>
   </section>`).join('');
 }
 

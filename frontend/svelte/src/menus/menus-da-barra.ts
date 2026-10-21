@@ -41,6 +41,11 @@ export const ICONES: Record<string, string> = {
   'icone-lua': '<path d="M20 14.8A8.5 8.5 0 0 1 9.2 4a8.5 8.5 0 1 0 10.8 10.8z"/>',
   'icone-lado-a-lado': '<path d="M3.5 5h7.5v14H3.5zM13 5h7.5v14H13z"/>',
   'icone-empilhar': '<path d="M8 3.5h9.5v12H8z"/><path d="M5.5 6.5v14h11"/>',
+  'icone-pilha-inicio': '<path d="M10 6h11v15H10zM8 3h10M7 6v12"/><path d="M3.5 17V5m-2 2 2-2 2 2"/>',
+  'icone-pilha-fim': '<path d="M10 6h11v15H10zM8 3h10M7 6v12"/><path d="M3.5 5v12m-2-2 2 2 2-2"/>',
+  'icone-arvore-expandida': '<rect x="10" y="3" width="11" height="6" rx="1"/><rect x="10" y="15" width="11" height="6" rx="1"/><path d="M3 4v14h7M3 6h7"/>',
+  'icone-mouse-clique': '<rect x="6" y="2.5" width="12" height="19" rx="6"/><path d="M12 3v7M6 10h12"/><path d="M9 5.5v2" stroke-width="3"/>',
+  'icone-cursor-passagem': '<path d="m7 3 12 10-6 1-3 6zM3 6H1.5M4 2.5 2.5 1M3 10l-1.5 1.5"/>',
   'icone-convite': '<path d="M12 3.5v9m0-9L8.5 7M12 3.5 15.5 7"/><path d="M5 13.5v5A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5v-5"/>',
   'icone-imagem-mais': '<path d="M4 5.5h16v13H4z"/><path d="m4 15 4.5-4.5 4 4 2.5-2.5 5 5"/><path d="M8.5 9.5h.01"/><path d="M17.5 3v4m-2-2h4"/>',
   'icone-sair': '<path d="M14.5 4H18a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3.5"/><path d="M4 12h11"/><path d="m11.5 8.5 3.5 3.5-3.5 3.5"/>',
@@ -80,6 +85,7 @@ export interface ItemDeMenu {
  *  reescreve — hoje só o `Encaixe · Largura`. */
 export interface SecaoDeMenu {
   secao: string;
+  id?: string;
   extraId?: { id: string; texto: string };
 }
 
@@ -188,7 +194,7 @@ export const MENUS: MenuDaBarra[] = [
     id: 'menu-exibicao',
     rotulo: 'Exibição',
     itens: [
-      { secao: 'Encaixe ·', extraId: { id: 'zoom-modo', texto: 'Largura' } },
+      { secao: 'Zoom ·', extraId: { id: 'zoom-modo', texto: 'Largura' } },
       {
         id: 'zoom-largura', rotulo: 'Encaixar na largura', icone: 'icone-largura', papel: 'menuitemradio', marcado: true,
         valor: { id: 'valor-zoom-largura', texto: 'ativo' },
@@ -199,31 +205,33 @@ export const MENUS: MenuDaBarra[] = [
         valor: { id: 'valor-zoom-pagina', texto: '—' }, titulo: 'Uma página inteira de cada vez',
       },
       'separador',
-      { secao: 'Bancada' },
-      { id: 'tema', rotulo: 'Tema escuro', icone: 'icone-lua', papel: 'menuitemcheckbox', valor: { id: 'valor-tema', texto: 'Editorial claro' } },
+      { secao: 'Páginas', id: 'menu-exibicao-paginas' },
       {
         id: 'revista', rotulo: 'Páginas lado a lado', icone: 'icone-lado-a-lado', papel: 'menuitemcheckbox',
         valor: { id: 'valor-revista', texto: 'Desligado' }, titulo: 'Espelha as colunas nas páginas pares',
       },
       {
-        id: 'empilhar-pretextuais', rotulo: 'Empilhar pré-textuais', icone: 'icone-empilhar', papel: 'menuitemcheckbox',
+        id: 'empilhar-pretextuais', rotulo: 'Empilhar pré-textuais', icone: 'icone-pilha-inicio', papel: 'menuitemcheckbox',
         valor: { id: 'valor-empilhar-pretextuais', texto: 'Desligado' },
         titulo: 'Mantém a capa e a abertura do primeiro capítulo em foco',
       },
       {
-        id: 'empilhar-pos-textuais', rotulo: 'Empilhar pós-textuais', icone: 'icone-empilhar', papel: 'menuitemcheckbox',
+        id: 'empilhar-pos-textuais', rotulo: 'Empilhar pós-textuais', icone: 'icone-pilha-fim', papel: 'menuitemcheckbox',
         valor: { id: 'valor-empilhar-pos-textuais', texto: 'Desligado' },
         titulo: 'Mantém a primeira folha de Referências como capa dos elementos pós-textuais',
       },
+      'separador',
+      { secao: 'Área de trabalho' },
+      { id: 'tema', rotulo: 'Tema escuro', icone: 'icone-lua', papel: 'menuitemcheckbox', valor: { id: 'valor-tema', texto: 'Desligado' } },
       {
-        id: 'blocos-sempre-abertos', rotulo: 'Manter blocos sempre abertos', icone: 'icone-empilhar',
+        id: 'blocos-sempre-abertos', rotulo: 'Manter blocos expandidos', icone: 'icone-arvore-expandida',
         papel: 'menuitemcheckbox', valor: { id: 'valor-blocos-sempre-abertos', texto: 'Desligado' },
         titulo: 'Mantém capítulos, seções e páginas expandidos na lista de blocos',
       },
       'separador',
-      { secao: 'Editar etiquetas LaTeX' },
-      { id: 'etiqueta-ao-clicar', rotulo: 'Ao clicar no objeto', icone: 'icone-texto', papel: 'menuitemradio', marcado: true },
-      { id: 'etiqueta-ao-passar', rotulo: 'Ao passar o mouse', icone: 'icone-texto', papel: 'menuitemradio' },
+      { secao: 'Etiquetas LaTeX' },
+      { id: 'etiqueta-ao-clicar', rotulo: 'Editar ao clicar no objeto', icone: 'icone-mouse-clique', papel: 'menuitemradio', marcado: true },
+      { id: 'etiqueta-ao-passar', rotulo: 'Editar ao passar o mouse', icone: 'icone-cursor-passagem', papel: 'menuitemradio' },
     ],
   },
   {

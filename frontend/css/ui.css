@@ -188,12 +188,13 @@ body {
 }
 .barra-popover button:hover:not(:disabled),
 .barra-popover button:focus-visible { background: var(--ui-acento-fraco); border-color: transparent; }
-.barra-popover button > span:last-child { color: var(--ui-suave); font-size: 10px; white-space: nowrap; }
+.barra-popover .barra-menu-valor,
+.barra-popover .barra-menu-marcador { color: var(--ui-suave); font-size: 10px; white-space: nowrap; }
 .barra-popover .barra-menu-valor { font-variant-numeric: tabular-nums; }
 /* O ✓ do item ligado vai no FIM da linha, colado no valor. A canaleta da
    esquerda agora é do ÍCONE: com o glifo no fluxo lá dentro, o rótulo andava
    13px e cada item ficava com um recuo diferente. */
-.barra-popover [aria-checked="true"] > span:last-child::before {
+.barra-popover [aria-checked="true"] > :is(.barra-menu-valor, .barra-menu-marcador)::before {
   content: "✓"; margin-right: 5px; color: var(--ui-acento); font-weight: 700;
 }
 .barra-menu-separador { height: 1px; margin: 5px 7px; background: var(--ui-linha); }
@@ -697,6 +698,11 @@ li.nivel.fixado > .chev { color: var(--ui-acento); }
   background: var(--ui-painel-2); color: var(--ui-suave);
 }
 .lista-blocos .marca-citada { background: var(--ui-acento-fraco); color: var(--ui-acento); }
+.lista-blocos .rot .marca-oculto {
+  background: var(--ui-linha);
+  color: var(--ui-texto);
+  font-weight: 700;
+}
 
 /* Inspector: campos do bloco selecionado. */
 /* --- seções dobráveis do inspetor ----------------------------------------
@@ -782,6 +788,13 @@ li.nivel.fixado > .chev { color: var(--ui-acento); }
 }
 
 #inspetor .campo { margin-bottom: calc(var(--ui-ritmo) * 1.25); }
+#inspetor .campo.ocultar-bloco-opcao {
+  padding: 8px;
+  border-radius: var(--ui-raio);
+  background: var(--ui-painel-2);
+}
+#inspetor .ocultar-bloco-opcao > label { text-transform: none; letter-spacing: normal; }
+#inspetor .ocultar-bloco-opcao > .ajuda { margin: 5px 0 0 44px; }
 #inspetor .controle-faixa-numero {
   display: grid; grid-template-columns: minmax(0, 1fr) 82px;
   align-items: center; gap: 10px;
@@ -2069,6 +2082,116 @@ button.perigo:hover:not(:disabled) { background: var(--ui-erro); border-color: v
   background: var(--ui-painel); color: var(--ui-texto);
 }
 .templates-vazio button:hover { border-color: var(--ui-acento); background: var(--ui-acento-fraco); }
+
+/* Pré-visualizações dos pôsteres: esquemas em CSS para comparar a hierarquia e
+   a paleta sem depender de imagens ou de uma exportação LaTeX. */
+.template-grupo-cartoes-poster { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.template-cartao-poster {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "previa previa" "nome marca" "descricao marca";
+  align-content: start;
+  min-width: 0;
+  padding: 7px;
+}
+.template-cartao-poster .template-nome { font-size: 13px; }
+.template-cartao-poster .template-descricao { align-self: start; font-size: 10px; }
+.template-cartao-poster .template-marca { align-self: center; }
+.poster-miniatura {
+  grid-area: previa;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 112px;
+  margin-bottom: 3px;
+  overflow: hidden;
+  border: 1px solid var(--ui-linha);
+  border-radius: calc(var(--ui-raio) - 1px);
+  background: var(--ui-painel-2);
+}
+.poster-mini-papel {
+  display: flex;
+  flex-direction: column;
+  width: 72px;
+  height: 96px;
+  padding: 4px;
+  overflow: hidden;
+  box-sizing: border-box;
+  background: #fff;
+  color: #1c2c38;
+  box-shadow: 0 2px 6px #14212c2e;
+  text-align: left;
+}
+.poster-mini-cabecalho {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex: 0 0 22px;
+  gap: 2px;
+  padding: 3px;
+  overflow: hidden;
+  background: var(--poster-cabecalho, #173a59);
+  color: var(--poster-cabecalho-texto, #fff);
+}
+.poster-mini-cabecalho b { overflow: hidden; font-size: 4.4px; line-height: 1.15; }
+.poster-mini-cabecalho i { overflow: hidden; font-size: 2.8px; line-height: 1.1; font-style: normal; opacity: .82; }
+.poster-mini-colunas {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding-top: 4px;
+}
+.poster-mini-coluna { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.poster-mini-coluna > i {
+  display: block;
+  margin-bottom: 1px;
+  color: var(--poster-acento, #24566b);
+  font-size: 2.8px;
+  line-height: 1.15;
+  font-style: normal;
+  font-weight: 800;
+}
+.poster-mini-coluna > u {
+  display: block;
+  height: 1px;
+  border-radius: 1px;
+  background: #d9e0e3;
+  text-decoration: none;
+}
+.poster-mini-grafico {
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  gap: 2px;
+  height: 17px;
+  margin: 1px 0;
+  padding: 2px;
+  border: 1px solid color-mix(in srgb, var(--poster-acento, #24566b) 25%, white);
+  background: color-mix(in srgb, var(--poster-acento, #24566b) 7%, white);
+}
+.poster-mini-grafico b { width: 4px; height: 38%; background: var(--poster-acento, #24566b); }
+.poster-mini-grafico b:nth-child(2) { height: 72%; }
+.poster-mini-grafico b:nth-child(3) { height: 53%; background: var(--poster-grafico, #c77d58); }
+.poster-mini-grafico b:nth-child(4) { height: 88%; }
+.poster-miniatura--poster-classico { --poster-cabecalho: #173a59; --poster-acento: #173a59; --poster-grafico: #d5a84e; }
+.poster-miniatura--poster-modular { --poster-cabecalho: #e8f3ef; --poster-cabecalho-texto: #163c34; --poster-acento: #27816d; --poster-grafico: #e0a34a; }
+.poster-miniatura--poster-modular .poster-mini-papel { border-left: 3px solid #27816d; }
+.poster-miniatura--poster-editorial { --poster-cabecalho: #fff; --poster-cabecalho-texto: #362d2a; --poster-acento: #a64e39; --poster-grafico: #d9a47d; }
+.poster-miniatura--poster-editorial .poster-mini-cabecalho { border-top: 3px solid #a64e39; border-bottom: 1px solid #e4d8d2; }
+.poster-miniatura--poster-editorial .poster-mini-cabecalho b { font-family: Georgia, serif; font-size: 5px; }
+.poster-miniatura--poster-dados { --poster-cabecalho: #172b48; --poster-acento: #ba573c; --poster-grafico: #3f8f9a; }
+.poster-miniatura--poster-dados .poster-mini-coluna > i { padding: 2px; background: #f6e9e4; }
+@media (max-width: 680px) {
+  .template-grupo-cartoes-poster { grid-template-columns: minmax(0, 1fr); }
+  .template-cartao-poster {
+    grid-template-columns: 82px minmax(0, 1fr) auto;
+    grid-template-areas: "previa nome marca" "previa descricao marca";
+    column-gap: 9px;
+  }
+  .poster-miniatura { height: 104px; margin: 0; }
+  .poster-mini-papel { width: 62px; height: 84px; }
+}
 
 /* --- Janela de nome -------------------------------------------------------- */
 .nome-previa { font-size: 11px; margin: 6px 0 0 !important; overflow-wrap: anywhere; }

@@ -217,8 +217,16 @@ export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas
     }
     const def = registry[b.tipo];
     if (!def) continue;
-    const col = composicao === 'uma-coluna' ? COLUNA.TEXTO : (b.coluna || def.colunaPadrao);
+    const col = composicao === 'uma-coluna' || composicao === 'poster'
+      ? COLUNA.TEXTO : (b.coluna || def.colunaPadrao);
     const fatias = def.fatias(b, ctx);
+    if (composicao === 'poster' && fatias.length && b.dados?._posterPosicao) {
+      const p = b.dados._posterPosicao;
+      if (Number.isInteger(p.coluna) && p.coluna >= 1 && p.coluna <= 3
+          && Number.isInteger(p.pagina) && p.pagina >= 1 && Number.isFinite(p.topo) && p.topo >= 0) {
+        fatias[0].posicaoPoster = { pagina: p.pagina, coluna: p.coluna, topo: p.topo };
+      }
+    }
     if (tccUnip && b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP) {
       fatiasPretextuaisUnip.push(...fatias);
       continue;

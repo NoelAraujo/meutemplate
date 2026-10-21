@@ -242,8 +242,8 @@ const { montarPacote } = await import('./pacote.mts');
 test('todo template acadêmico tem bloco pré-textual; o Artbook não tem', () => {
   for (const id of TEMPLATES) {
     const bloco = blocoPretextualDoTemplate(id);
-    if (id === 'artbook') {
-      assert.equal(bloco, null, 'o Artbook é editorial: não tem folha pré-textual');
+    if (id === 'artbook' || perfisBase.find((p) => p.id === id)?.familia === 'poster') {
+      assert.equal(bloco, null, 'Artbook e pôsteres não têm folhas pré-textuais');
       continue;
     }
     assert.ok(bloco, `o template ${id} ficou sem bloco pré-textual`);

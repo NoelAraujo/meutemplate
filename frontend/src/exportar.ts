@@ -60,10 +60,10 @@ interface BlocoDoCatalogo {
  */
 export function referenciasCitadas(doc: DocumentoExportavel): ReferenciaDoDocumento[] {
   const refs = doc.blocks
-    .filter((b) => b.tipo === TIPO_BLOCO.REFERENCIA)
+    .filter((b) => b.tipo === TIPO_BLOCO.REFERENCIA && b.dados._oculto !== true)
     .map((b) => ({ ...b.dados, id: b.id } as ReferenciaDoDocumento));
   const citadas = new Set(chavesCitadas(doc.blocks
-    .filter((b) => b.tipo !== TIPO_BLOCO.REFERENCIA)
+    .filter((b) => b.tipo !== TIPO_BLOCO.REFERENCIA && b.dados._oculto !== true)
     .flatMap((b) => textosSemRevisoes(b.dados))));
   return refs
     .filter((r) => doc.nocite || citadas.has(String(r.chave || '').trim()))
@@ -72,7 +72,19 @@ export function referenciasCitadas(doc: DocumentoExportavel): ReferenciaDoDocume
 
 /** O `.bib` com as referências que a lista usa. */
 export function gerarBib(doc: DocumentoExportavel): string {
-  return bibtexDe(referenciasCitadas(doc));
+  const bibAtivoCompleto = bibtexDe(referenciasCitadas(doc));
+  const refsOcultas = doc.blocks.filter((b) => b.tipo === TIPO_BLOCO.REFERENCIA && b.dados._oculto === true);
+  if (!refsOcultas.length) return bibAtivoCompleto;
+  const bibAtivo = bibAtivoCompleto.trimEnd();
+  const comentarios = refsOcultas.map((b) => {
+    const original = String(b.dados.bibtex ?? '').trim();
+    const entrada = original || bibtexDe([b.dados as unknown as Referencia])
+      .match(/^@[\s\S]*/mu)?.[0]?.trim() || '';
+    if (!entrada) return '';
+    return '% Referência oculta no editor. Reexiba o bloco para voltar a usar esta entrada.\n'
+      + entrada.split(/\r?\n/u).map((linha) => `% ${linha}`).join('\n');
+  }).filter(Boolean);
+  return `${bibAtivo}\n\n${comentarios.join('\n\n')}\n`;
 }
 
 /**
@@ -85,18 +97,21 @@ export function gerarBib(doc: DocumentoExportavel): string {
  * que os chamadores antigos esperam.
  */
 function preambulo(doc: DocumentoExportavel, pacote: PacoteDePerfil): string {
-  const temTabela = doc.blocks.some((b) => b.tipo === TIPO_BLOCO.TABELA || b.tipo === TIPO_BLOCO.CRONOGRAMA);
-  const temListrada = doc.blocks.some((b) => (b.tipo === TIPO_BLOCO.TABELA && b.dados.listrada) || b.tipo === TIPO_BLOCO.CRONOGRAMA);
+  const blocosVisiveis = doc.blocks.filter((b) => b.dados._oculto !== true);
+  const temTabela = blocosVisiveis.some((b) => b.tipo === TIPO_BLOCO.TABELA || b.tipo === TIPO_BLOCO.CRONOGRAMA);
+  const temListrada = blocosVisiveis.some((b) => (b.tipo === TIPO_BLOCO.TABELA && b.dados.listrada) || b.tipo === TIPO_BLOCO.CRONOGRAMA);
   // O recorte automático das pranchas precisa do `trimclip` e da macro
   // `\pranchacobrir` — só entram quando alguma prancha pede recorte.
-  const temRecorte = pacote.perfil === 'artbook' && doc.blocks.some((b) => b.tipo === TIPO_BLOCO.PRANCHA && recorteAtivo(b.dados));
-  const temSubfiguras = pacote.perfil !== 'artbook' && doc.blocks.some((b) => b.tipo === TIPO_BLOCO.PRANCHA && linhasComFigura(b.dados).length > 1);
+  const temRecorte = pacote.perfil === 'artbook' && blocosVisiveis.some((b) => b.tipo === TIPO_BLOCO.PRANCHA && recorteAtivo(b.dados));
+  const temSubfiguras = pacote.perfil !== 'artbook' && blocosVisiveis.some((b) => b.tipo === TIPO_BLOCO.PRANCHA && linhasComFigura(b.dados).length > 1);
   const opcoes = opcoesDaClasse(pacote, doc);
   return `% Gerado pelo editor. Perfil: ${pacote.perfil}. Compila com ${pacote.motor}`
     + ' (ver README.md do pacote).\n'
     + `\\documentclass${opcoes.length ? `[${opcoes.join(',')}]` : ''}{${pacote.classe}}\n`
     + pacote.posClasse.map((linha) => `${linha}\n`).join('')
     + pacote.adaptadores.map((nome) => `\\usepackage{${nome}}\n`).join('')
+    + (doc.blocks.some((b) => b.tipo !== TIPO_BLOCO.REFERENCIA && b.dados._oculto === true)
+      ? '\\usepackage{comment}\n' : '')
     // `supertabular` é quem deixa a tabela PARTIR entre páginas repetindo o
     // cabeçalho — o `tabular` era uma caixa só, e o `longtable` não compila
     // dentro do `paracol` do artbook.cls.
@@ -107,7 +122,12 @@ function preambulo(doc: DocumentoExportavel, pacote: PacoteDePerfil): string {
 }
 
 /** O corpo: cada capítulo cercado pela grade, e o que fica fora dela. */
-function corpo(doc: DocumentoExportavel, ctx: ContextoBloco): string[] {
+function blocoEmComentario(b: BlocoExportavel, def: BlocoDoCatalogo, ctx: ContextoBloco): string {
+  const conteudo = def.toTeX(b, ctx).trim();
+  return `\\begin{comment}\n${conteudo}\n\\end{comment}`;
+}
+
+function corpo(doc: DocumentoExportavel, ctx: ContextoBloco, ctxOculto: ContextoBloco): string[] {
   const partes: string[] = [];
   let capitulo: { nota: string[]; texto: string[] } | null = null;
 
@@ -130,6 +150,17 @@ function corpo(doc: DocumentoExportavel, ctx: ContextoBloco): string[] {
     if (TIPOS_PRETEXTUAIS.has(b.tipo) && b.tipo !== pretextualDoPerfil) continue;
     const def: BlocoDoCatalogo | undefined = (blocks as Record<string, BlocoDoCatalogo | undefined>)[b.tipo];
     if (!def) continue;
+    // Referências vivem no `.bib`, fora do fluxo do `.tex`; as ocultas são
+    // preservadas como comentários nesse arquivo por `gerarBib`.
+    if (b.tipo === TIPO_BLOCO.REFERENCIA && b.dados._oculto === true) continue;
+    if (b.dados._oculto === true) {
+      const comentario = blocoEmComentario(b, def, ctxOculto);
+      // O comentário não abre nem fecha capítulo: ao ocultar um cabeçalho, o
+      // restante do texto segue no capítulo que o LaTeX realmente verá.
+      if (capitulo) capitulo.texto.push(comentario, '');
+      else partes.push(comentario, '');
+      continue;
+    }
     // Capítulo e o que está fora da grade fecham o capítulo corrente e saem
     // sozinhos, sem coluna.
     if (b.tipo === TIPO_BLOCO.CAPITULO) {
@@ -166,7 +197,7 @@ function rodapeDeReferencias(doc: DocumentoExportavel): string {
  * aqui permite exportar uma prancha isolada sem criar uma folha em branco.
  */
 function descargaDePranchas(doc: DocumentoExportavel): string {
-  if (!doc.blocks.some((b) => b.tipo === TIPO_BLOCO.PRANCHA)) return '';
+  if (!doc.blocks.some((b) => b.tipo === TIPO_BLOCO.PRANCHA && b.dados._oculto !== true)) return '';
   return '\n\\clearpage\n\\makeatletter\n'
     + '\\ifx\\prancha@pendentes\\@empty\\else\n'
     + '  \\global\\prancha@emitindotrue\n'
@@ -180,7 +211,7 @@ function descargaDePranchas(doc: DocumentoExportavel): string {
 /** Apêndice, anexo e glossário do bloco pré-textual do perfil (se houver). */
 function posTextuais(doc: DocumentoExportavel, perfil: string): string {
   const tipo = tipoPretextualDoPerfil(perfil);
-  const bloco = tipo ? doc.blocks.find((b) => b.tipo === tipo) : null;
+  const bloco = tipo ? doc.blocks.find((b) => b.tipo === tipo && b.dados._oculto !== true) : null;
   // A FAPESP não desenha apêndice/anexo na folha (o bloco dela só herda os
   // campos de outro perfil); o glossário só existe na folha do ITA.
   if (!bloco || tipo === 'pretextuais-fapesp') return '';
@@ -217,12 +248,20 @@ export function gerarTeX(
 ): string {
   const escolhido = pacote || pacoteDoPerfil(PERFIL_DO_PACOTE_PADRAO);
   if (!escolhido) throw new Error('o manifesto não tem o pacote do perfil padrão');
+  const docDoPerfil = { ...doc, estilo: { ...(doc as { estilo?: object }).estilo, id: escolhido.perfil } };
+  const docVisivel = {
+    ...docDoPerfil,
+    blocks: doc.blocks.filter((b) => b.dados._oculto !== true),
+  };
+  const numerosOcultos = numerarBlocos(docDoPerfil).numeros;
+  const ctx = { numeros, perfil: escolhido.perfil };
+  const ctxOculto = { numeros: numerosOcultos, perfil: escolhido.perfil };
   const tex = preambulo(doc, escolhido)
     + '\n\\begin{document}\n\n'
-    + comNomeNasReferencias(corpo(doc, { numeros, perfil: escolhido.perfil }).join('\n'), doc, escolhido.perfil)
-    + rodapeDeReferencias(doc)
-    + posTextuais(doc, escolhido.perfil)
-    + (escolhido.perfil === 'artbook' ? descargaDePranchas(doc) : '')
+    + comNomeNasReferencias(corpo(docDoPerfil, ctx, ctxOculto).join('\n'), docVisivel, escolhido.perfil)
+    + rodapeDeReferencias(docVisivel)
+    + posTextuais(docVisivel, escolhido.perfil)
+    + (escolhido.perfil === 'artbook' ? descargaDePranchas(docVisivel) : '')
     + '\n\\end{document}\n';
   return escolhido.perfil === 'usp-ifsc-en' ? rotulosEmIngles(tex) : tex;
 }

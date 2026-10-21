@@ -10,7 +10,8 @@ export const GRUPO_PADRAO = 'Geral';
 /** O grupo dos templates autorais — os donos da classe `artbook.cls`. */
 export const GRUPO_AUTORAL = 'Autoral';
 
-export type ComposicaoDePerfil = 'duas-colunas' | 'uma-coluna';
+export type ComposicaoDePerfil = 'duas-colunas' | 'uma-coluna' | 'poster';
+export type FamiliaDePerfil = 'documento' | 'poster';
 
 /**
  * Identidade visual de um grupo (instituição), usada nos cartões do seletor.
@@ -53,6 +54,8 @@ export interface PerfilDocumento {
   nome: string;
   /** Instituição ou tipo de trabalho: agrupa os templates na hora de escolher. */
   grupo: string;
+  /** Famílias diferentes iniciam projetos separados; só a mesma família converte. */
+  familia: FamiliaDePerfil;
   css: readonly string[];
   composicao: ComposicaoDePerfil;
   descricao: string;
@@ -70,6 +73,7 @@ export interface EntradaDePerfil {
   versao?: unknown;
   nome?: unknown;
   grupo?: unknown;
+  familia?: unknown;
   css?: unknown;
   composicao?: unknown;
   descricao?: unknown;
@@ -157,7 +161,7 @@ const IDENTIDADES_BASE: Record<string, IdentidadeDeGrupo> = {
 export const ICONE_DA_MARCA = IDENTIDADES_BASE.Autoral.icone;
 
 const ehComposicao = (valor: unknown): valor is ComposicaoDePerfil =>
-  valor === 'duas-colunas' || valor === 'uma-coluna';
+  valor === 'duas-colunas' || valor === 'uma-coluna' || valor === 'poster';
 
 const corValida = (valor: unknown): string | null =>
   typeof valor === 'string' && /^#[0-9a-fA-F]{6}$/.test(valor.trim()) ? valor.trim() : null;
@@ -298,6 +302,42 @@ const GRUPOS: Array<{ id: string; nome: string; identidade: IdentidadeDeGrupo; p
         termos: ['fapesp', 'bolsa', 'projeto', 'pesquisa', 'iniciação científica', 'mestrado', 'doutorado', 'submissão'] },
     ],
   },
+  {
+    id: 'posters', nome: 'Pôsteres acadêmicos',
+    identidade: {
+      logo: null, cor: '#24566B', fundo: null, logoCor: null,
+      icone: '<svg viewBox="0 0 24 24" aria-hidden="true">'
+        + '<rect x="5" y="2.5" width="14" height="19" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/>'
+        + '<path d="M8 7h8M8 10h3m2 0h3M8 13h3m2 0h3M8 16h3m2 0h3" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>'
+        + '</svg>',
+    },
+    perfis: [
+      {
+        id: 'poster-classico', versao: 1, nome: 'Pôster clássico', familia: 'poster',
+        css: ['css/academico.css', 'css/poster-base.css', 'css/poster-classico.css'], composicao: 'poster',
+        descricao: 'Faixa azul-marinho no título, três colunas e seções com hierarquia direta.',
+        termos: ['pôster', 'poster', 'congresso', 'científico', 'três colunas', 'clássico'],
+      },
+      {
+        id: 'poster-modular', versao: 1, nome: 'Pôster modular', familia: 'poster',
+        css: ['css/academico.css', 'css/poster-base.css', 'css/poster-modular.css'], composicao: 'poster',
+        descricao: 'Título em faixa clara, acento lateral verde e blocos de conteúdo destacados.',
+        termos: ['pôster', 'poster', 'congresso', 'modular', 'verde', 'blocos'],
+      },
+      {
+        id: 'poster-editorial', versao: 1, nome: 'Pôster editorial', familia: 'poster',
+        css: ['css/academico.css', 'css/poster-base.css', 'css/poster-editorial.css'], composicao: 'poster',
+        descricao: 'Título em tipografia serifada, composição arejada e detalhes em terracota.',
+        termos: ['pôster', 'poster', 'editorial', 'serifada', 'terracota', 'pesquisa'],
+      },
+      {
+        id: 'poster-dados', versao: 1, nome: 'Pôster de dados', familia: 'poster',
+        css: ['css/academico.css', 'css/poster-base.css', 'css/poster-dados.css'], composicao: 'poster',
+        descricao: 'Cabeçalho azul profundo, destaques gráficos e seções em cartões leves.',
+        termos: ['pôster', 'poster', 'dados', 'gráficos', 'visualização', 'pesquisa'],
+      },
+    ],
+  },
 ];
 
 /** Os perfis de todos os grupos, na ordem em que os grupos aparecem. */
@@ -316,6 +356,10 @@ export function criarCatalogoPerfis(lista: readonly EntradaDePerfil[]): Catalogo
     if (!ehComposicao(origem.composicao)) {
       throw new TypeError(`composição inválida para ${id}`);
     }
+    const familia = origem.familia == null || origem.familia === '' ? 'documento' : String(origem.familia);
+    if (familia !== 'documento' && familia !== 'poster') {
+      throw new TypeError(`família inválida para ${id}`);
+    }
     const css: string[] = Array.isArray(origem.css) ? (origem.css as unknown[]).map((valor) => String(valor)) : [];
     if (!css.length || css.some((url) => !/^[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_.-]+)*\.css$/.test(url) || url.split('/').includes('..'))) {
       throw new TypeError(`caminho CSS inválido no perfil ${id}`);
@@ -328,6 +372,7 @@ export function criarCatalogoPerfis(lista: readonly EntradaDePerfil[]): Catalogo
     const grupo = String(origem.grupo ?? '').trim() || GRUPO_PADRAO;
     return Object.freeze({
       id, versao, nome: String(origem.nome || id), css: Object.freeze(css), grupo,
+      familia: familia as FamiliaDePerfil,
       composicao: origem.composicao, descricao: String(origem.descricao || ''),
       termos: Object.freeze(termos),
       identidade: Object.freeze(identidadeDoGrupo(grupo, origem.identidade)),

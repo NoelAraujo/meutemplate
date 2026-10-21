@@ -89,6 +89,12 @@ function descreverTipos(tipos: readonly TipoCatalogo[], completos: ReadonlySet<s
 }
 
 function regrasDoPerfil(perfil: string): string {
+  if (perfil.startsWith('poster-')) return [
+    `Pôster acadêmico (${perfil}): folha de 90 × 120 cm, com três colunas de leitura.`,
+    'Preserve dados._posterPosicao (página, coluna e topo em pixels do papel) nos blocos já posicionados pelo autor.',
+    'O conteúdo segue de cima para baixo na coluna escolhida e continua na seguinte quando faltar espaço.',
+    'Use seções curtas, texto legível e figuras; título e autores ficam no próprio pôster.',
+  ].join('\n');
   if (perfil.startsWith('fapesp-')) return [
     `FAPESP (${perfil}): preserve o roteiro e edite identificação e resumos no bloco pretextuais-fapesp.`,
     perfil === 'fapesp-regular' ? 'Regular: 25 páginas de conteúdo, duas folhas PT/EN e espaço 1,5.' : 'Bolsas: 20 páginas e espaço duplo. Confira as normas específicas da modalidade.',

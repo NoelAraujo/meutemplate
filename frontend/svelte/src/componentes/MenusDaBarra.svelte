@@ -33,7 +33,7 @@
         {#if entrada === 'separador'}
           <div class="barra-menu-separador" role="separator"></div>
         {:else if ehSecao(entrada)}
-          <p class="barra-menu-titulo" role="presentation">{entrada.secao}{#if entrada.extraId} <span
+          <p id={entrada.id} class="barra-menu-titulo" role="presentation">{entrada.secao}{#if entrada.extraId} <span
                 id={entrada.extraId.id}>{entrada.extraId.texto}</span>{/if}</p>
         {:else if ehNota(entrada)}
           {#if entrada.nota.papel === 'status'}
@@ -61,7 +61,8 @@
           >
             <svg class="menu-icone" aria-hidden="true"><use href={'#' + entrada.icone}></use></svg>
             <span class="barra-menu-rotulo">{entrada.rotulo}</span>
-            {#if entrada.valor}<span class="barra-menu-valor" id={entrada.valor.id}>{entrada.valor.texto}</span>{/if}
+            {#if entrada.valor}<span class="barra-menu-valor" id={entrada.valor.id}>{entrada.valor.texto}</span>
+            {:else if entrada.papel}<span class="barra-menu-marcador" aria-hidden="true"></span>{/if}
           </button>
         {/if}
       {/each}

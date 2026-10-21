@@ -461,7 +461,8 @@ export function criarInspetor({
   }
 
   function usaUmaColuna(): boolean {
-    return resolverPerfil(catalogoPadrao, estado.doc)?.composicao === 'uma-coluna';
+    const composicao = resolverPerfil(catalogoPadrao, estado.doc)?.composicao;
+    return composicao !== 'duas-colunas';
   }
 
   /** A escolha de coluna só existe nas apresentações com duas colunas. */
@@ -717,6 +718,11 @@ export function criarInspetor({
     });
     const temInline = definicaoCampos.some((f) => f.inline) || b.tipo === TIPO_BLOCO.PRANCHA;
     let html = `<p class="vazio"><b>${esc(figuraComposta ? 'Figura composta' : def.label)}</b></p>`;
+    html += '<div class="campo ocultar-bloco-opcao">'
+      + `<label class="rotulo-checkbox campo-opcao"><input type="checkbox" data-key="_oculto"${b.dados._oculto === true ? ' checked' : ''}>`
+      + '<span>Ocultar este bloco da impressão</span></label>'
+      + '<div class="ajuda">O bloco continua salvo e editável. No LaTeX, fica dentro de <code>comment</code>; referências ficam comentadas no <code>.bib</code>.</div>'
+      + '</div>';
 
     // Só a dica PRÓPRIA do bloco (a da Prancha, a da Tabela…): a linha genérica
     // "o texto é editado na folha" se repetia em todo bloco e foi removida — não

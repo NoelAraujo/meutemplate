@@ -14,6 +14,11 @@ import fapespUrl from '../../../css/fapesp.css?url';
 import unipUrl from '../../../css/tcc-unip.css?url';
 import teseItaUrl from '../../../css/tese-ita.css?url';
 import teseUnifespUrl from '../../../css/tese-unifesp.css?url';
+import posterBaseUrl from '../../../css/poster-base.css?url';
+import posterClassicoUrl from '../../../css/poster-classico.css?url';
+import posterModularUrl from '../../../css/poster-modular.css?url';
+import posterEditorialUrl from '../../../css/poster-editorial.css?url';
+import posterDadosUrl from '../../../css/poster-dados.css?url';
 
 // O HTML e os módulos são os mesmos do editor principal. Svelte controla a
 // montagem; o runtime existente controla seus nós e o documento. Nunca montar
@@ -75,6 +80,11 @@ export function iniciarEditorCompleto(): Promise<void> {
       carregarCssPerfil('css/tcc-unip.css', unipUrl),
       carregarCssPerfil('css/tese-ita.css', teseItaUrl),
       carregarCssPerfil('css/tese-unifesp.css', teseUnifespUrl),
+      carregarCssPerfil('css/poster-base.css', posterBaseUrl),
+      carregarCssPerfil('css/poster-classico.css', posterClassicoUrl),
+      carregarCssPerfil('css/poster-modular.css', posterModularUrl),
+      carregarCssPerfil('css/poster-editorial.css', posterEditorialUrl),
+      carregarCssPerfil('css/poster-dados.css', posterDadosUrl),
       carregarCssMathlive(),
     ]);
     await import('../../../src/bancada.js');
