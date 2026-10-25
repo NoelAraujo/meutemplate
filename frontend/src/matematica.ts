@@ -213,6 +213,9 @@ export function criarEditorMatematico({ paginas, redesenhar, aoSelecionar }: {
       latex: b.dados.latex,
       carga: cargaFigura,
     });
+    // A caixa da figura muda a ALTURA do painel: reposiciona para não cobrir
+    // a figura da folha quando os controles terminam de carregar.
+    reancorar();
   }
 
   function carregarFigura() {
@@ -266,13 +269,30 @@ export function criarEditorMatematico({ paginas, redesenhar, aoSelecionar }: {
   function posicionar(r: DOMRect) {
     const largura = painel.offsetWidth || 420;
     const altura = painel.offsetHeight || 180;
-    const margem = 8;
-    let x = r.left + r.width / 2 - largura / 2;
-    let y = r.bottom + 8;
-    x = Math.max(margem, Math.min(x, window.innerWidth - largura - margem));
-    if (y + altura > window.innerHeight - margem) y = Math.max(margem, r.top - altura - 8);
-    painel.style.left = `${Math.round(x)}px`;
-    painel.style.top = `${Math.round(y)}px`;
+    // Coordenadas de CONTEÚDO de .area (o painel é absolute dentro dela):
+    // assim a caixa gruda na equação e a rolagem leva as duas juntas.
+    // **Sem clamp na janela** — é o que prendia o painel no canto ao rolar.
+    const area = paginas.closest<HTMLElement>('.area') ?? painel.parentElement;
+    const ar = area?.getBoundingClientRect() ?? { left: 0, top: 0 };
+    const deslX = area?.scrollLeft ?? 0;
+    const deslY = area?.scrollTop ?? 0;
+    // Preferir a LATERAL: a figura gerada cresce para baixo a partir da equação.
+    const espacoDireita = window.innerWidth - r.right - 12;
+    const espacoEsquerda = r.left - 12;
+    let xVis: number;
+    let yVis: number;
+    if (espacoDireita >= largura + 12) {
+      xVis = r.right + 12;
+      yVis = r.top;
+    } else if (espacoEsquerda >= largura + 12) {
+      xVis = r.left - largura - 12;
+      yVis = r.top;
+    } else {
+      xVis = r.left + r.width / 2 - largura / 2;
+      yVis = r.top - altura - 10 < 0 ? r.bottom + 10 : r.top - altura - 10;
+    }
+    painel.style.left = `${Math.round(xVis - ar.left + deslX)}px`;
+    painel.style.top = `${Math.round(yVis - ar.top + deslY)}px`;
   }
 
   function abrir(el: EquacaoRenderizada, r: DOMRect) {
@@ -291,6 +311,7 @@ export function criarEditorMatematico({ paginas, redesenhar, aoSelecionar }: {
     // Equações de subfiguras editam um campo aninhado; a lixeira do editor
     // remove blocos inteiros ou fórmulas inline e não deve apagar a prancha.
     lixeira.hidden = !alvo.id || alvo.campo.startsWith('linhas.');
+    painel.classList.remove('mat-painel-fora');
     painel.hidden = false;
     posicionar(r);
     // A caixa da figura depende de QUAL equação foi clicada: é aqui que se
@@ -404,19 +425,22 @@ export function criarEditorMatematico({ paginas, redesenhar, aoSelecionar }: {
   });
 
   /**
-   * Chamado depois de cada desenho: as páginas foram reconstruídas, então a
-   * equação clicada é outro nó. Reancora o painel nela. Se a equação sumiu
-   * (o texto foi editado por baixo), fecha sem gravar.
+   * Reancora depois de redesenhar (a equação vira outro nó) ou de zoom/resize.
+   * No scroll NÃO precisa de JS: o painel é absolute dentro de .area e rola
+   * junto com a folha — é isso que o mantém “grudado” na equação.
    */
   function reancorar() {
-    if (!alvo) return;
+    if (!alvo || painel.hidden) return;
     const seletor = alvo.indice === null
       ? `[data-id="${alvo.id}"][data-campo="${alvo.campo}"]`
       : `[data-id="${alvo.id}"][data-campo="${alvo.campo}"][data-mat="${alvo.indice}"]`;
     const el = paginas.querySelector<EquacaoRenderizada>(seletor);
     if (!el) { fechar(false); return; }
+    painel.classList.remove('mat-painel-fora');
     posicionar(el.getBoundingClientRect());
   }
+
+  window.addEventListener('resize', reancorar);
 
   function abrirBloco(id: string) {
     const el = paginas.querySelector<EquacaoRenderizada>(`[data-id="${id}"][data-campo="latex"][data-tex]`);

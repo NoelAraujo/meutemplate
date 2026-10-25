@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 320" width="640" height="320">
+  <rect width="640" height="320" fill="#fffef9"/>
+  <!-- solo -->
+  <line x1="40" y1="250" x2="600" y2="250" stroke="#1a2332" stroke-width="2"/>
+  <!-- torre / arranjo -->
+  <rect x="100" y="120" width="28" height="130" fill="#2c3e6b"/>
+  <rect x="88" y="100" width="52" height="28" fill="#1a2332"/>
+  <!-- feixe -->
+  <path d="M 140 130 L 520 70 L 520 160 Z" fill="#d4a017" opacity="0.35" stroke="#d4a017" stroke-width="1.5"/>
+  <!-- obstáculo -->
+  <rect x="360" y="170" width="70" height="80" fill="#c0392b" opacity="0.85"/>
+  <text x="395" y="215" font-family="Arial, sans-serif" font-size="13" fill="#fff" text-anchor="middle">obstáculo</text>
+  <!-- eco -->
+  <g stroke="#c0392b" stroke-width="1.8" fill="none" opacity="0.8">
+    <path d="M 360 150 Q 300 130 240 150"/>
+    <path d="M 360 140 Q 280 115 200 140"/>
+  </g>
+  <!-- alvo -->
+  <circle cx="520" cy="115" r="18" fill="#2c3e6b"/>
+  <text x="520" y="120" font-family="Arial, sans-serif" font-size="12" fill="#fff" text-anchor="middle">alvo</text>
+  <!-- rótulos -->
+  <text x="100" y="90" font-family="Times New Roman, serif" font-size="15" fill="#2c3e6b">arranjo</text>
+  <text x="470" y="55" font-family="Times New Roman, serif" font-size="15" fill="#d4a017">feixe</text>
+  <text x="24" y="36" font-family="Arial, sans-serif" font-size="15" fill="#2c3e6b">Cenário de radar de curto alcance</text>
+  <text x="320" y="300" font-family="Times New Roman, serif" font-size="14" fill="#1a2332" text-anchor="middle">Transmissão · reflexão no obstáculo · detecção do alvo</text>
+</svg>

@@ -33,7 +33,8 @@
     const atual = reencontrarAncora(paginas, ancora);
     if (!atual) { fechar(); return; }
     ancora = atual;
-    posicao = posicaoDoCard(atual.caixa, painel.offsetHeight || 92);
+    const area = paginas.closest<HTMLElement>('.area');
+    posicao = posicaoDoCard(atual.caixa, painel.offsetHeight || 92, area);
   }
 
   function abrir(alvo: AncoraEtiqueta, foco: boolean) {

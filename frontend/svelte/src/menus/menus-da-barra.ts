@@ -154,7 +154,7 @@ export const MENUS: MenuDaBarra[] = [
         valor: { id: 'valor-literal', texto: 'Parágrafos LaTeX' }, titulo: 'Preserva espaços e quebras de linha exatas',
       },
       'separador',
-      { id: 'exemplo', rotulo: 'Carregar Exemplo', icone: 'icone-exemplo', titulo: 'Carrega um documento TG ITA sobre palmeiras' },
+      { id: 'exemplo', rotulo: 'Carregar Exemplo', icone: 'icone-exemplo', titulo: 'Carrega um documento TG ITA de engenharia (radar / antenas)' },
       { id: 'limpar', rotulo: 'Limpar texto', icone: 'icone-lixo', perigo: true, titulo: 'Esvazia o documento' },
     ],
   },

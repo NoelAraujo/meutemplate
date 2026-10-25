@@ -31,12 +31,14 @@ import { esquemaPosTextual } from '../perfis/pos-textuais.mts';
 import { EXEMPLO_FIGURA_MISTA } from './exemplo-figura-composta.mts';
 
 /** Instruções-base versionadas para orientar a edição de um trecho com IA. */
-export const VERSAO_INSTRUCOES = 'instrucoes v6';
+export const VERSAO_INSTRUCOES = 'instrucoes v7';
 /** A sintaxe dos campos de texto: vale para a resposta colada e para o arquivo. */
 export const SINTAXE_INLINE = `SINTAXE INLINE
 Nos campos de texto, preserve a sintaxe inline do editor: **negrito**,
 *itálico*, \`código\`, ==termo-chave==, __sublinhado__, ~~riscado~~ e ~nota~.
-Equações no texto usam $x=3$; equações em linha própria usam $$x=3$$.
+Equações no texto usam $x=3$ (em linha, no meio da frase).
+NÃO use $$x=3$$ no meio de uma frase: $$ é display e QUEBRA o parágrafo.
+Para equação em linha própria, use o bloco Equação do documento (não $$ no parágrafo).
 Citações usam \\cite{chave} ou \\citeonline{chave}; referências cruzadas usam
 \\ref{fig:chave} e equações referenciadas usam \\eqref{eq:chave}. Não converta
 essas marcações em HTML ou formatação Markdown diferente.

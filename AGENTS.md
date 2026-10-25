@@ -2,6 +2,58 @@
 
 ## Armadilhas conhecidas (causaram bugs reais em produção)
 
+### Painéis flutuantes da folha (`#mat-painel`, `.editor-etiqueta`)
+
+Quem flutua em cima da folha (editor de equação, etiqueta LaTeX) **ancora no
+objeto e rola com a página**. O padrão é este — não invente outro:
+
+| Peça | Onde mora | Como se posiciona |
+|---|---|---|
+| `#mat-painel` | dentro de `section.area` (`editor.html`) | `position: absolute` |
+| `.editor-etiqueta` | montado em `.area` (`ui/editor-etiquetas.ts`) | `position: absolute` |
+| `.area` | `position: relative; overflow: auto` | contêiner de âncora e de rolagem |
+
+**Regras (as duas quebraram na produção):**
+
+1. **Coordenadas de conteúdo de `.area`**, não da viewport:
+   `left = xVis - area.getBoundingClientRect().left + area.scrollLeft`
+   (idem `top`). Aí o painel gruda no alvo e a rolagem leva os dois juntos.
+2. **NUNCA clampar na janela** (`Math.max(12, …)` / `Math.min(…, innerHeight)`).
+   É o clamp que “prega” o painel no canto quando você rola: o alvo sobe, o
+   clamp segura em `top: 12` e o card parece colado na borda.
+
+**Posição preferida:** lateral do alvo (direita, senão esquerda) — a figura
+gerada cresce para baixo a partir da equação, e um painel em `r.bottom` cobre o
+gráfico. Só cai para acima/centro sem lateral.
+
+**No scroll:** se o painel é `absolute` em `.area`, **não precisa de JS** para
+seguir o alvo (a folha leva junto). `reancorar()` é para o redesenho (o nó da
+equação é substituído) e para `resize`. `ui/ancora-etiqueta.ts` ainda recalcula
+no scroll para reencontrar a âncora da tabela repartida — desde que sem clamp,
+o resultado fica estável.
+
+**Não** mova o `<math-field>` para dentro de `#paginas`: a folha é medida e
+redesenhada pelo paginador; o campo interativo mora **fora do papel**, dentro
+de `.area`.
+
+### `$$` no meio do parágrafo quebra o texto
+
+`$$…$$` é matemática de **exibição** (display, `\[ … \]`): o editor a trata como
+bloco próprio. No meio de uma frase, ela **corta o parágrafo** (o resto da frase
+some ou cai em outro bloco) — bug real no exemplo de engenharia com
+`$$k = \frac{2\pi}{\lambda}$$` no meio da frase.
+
+| Situação | Marcação |
+|---|---|
+| Matemática **na frase** | `$k = 2\pi/\lambda$` (em linha) |
+| Equação **em bloco próprio** | bloco `equacao()` / Equação do editor |
+| `$$…$$` | só se for o conteúdo **inteiro** de um trecho sem prosa ao redor — e ainda assim, prefira o bloco Equação |
+
+**Em `frontend/src/exemplos/` e qualquer documento de demonstração gerado por
+CLI/IA: nunca use `$$` dentro de `par()`, `lista()`, `nota()`, `citacao()` ou
+título de seção/capítulo.** O helper `proibirDisplayNoTexto` em
+`exemplos/montar.ts` lança erro se isso acontecer — não remova a trava.
+
 ### `bancada.js` ≠ `bancada.mts` — NÃO confundir nos imports
 
 - `frontend/src/bancada.mts`: **lógica pura** (estado/normalização). Sem DOM, sem listeners, sem efeitos colaterais.

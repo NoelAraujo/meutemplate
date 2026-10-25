@@ -153,9 +153,29 @@
 
     <section class="area">
       <p id="vazio" class="vazio-folha">A folha está em branco. Use <strong>Adicionar bloco</strong> na esquerda
-        ou escolha <strong>Documento → Carregar exemplo TG ITA</strong> para ver um trabalho sobre palmeiras.</p>
+        ou escolha <strong>Documento → Carregar exemplo TG ITA</strong> para ver um trabalho de engenharia sobre antenas de radar.</p>
       <div class="lupa">
         <div class="paginas" id="paginas"></div>
+      </div>
+      <!-- Editor de equação (MathLive). Dentro de .area e position:absolute:
+           a caixa ANCORAR na equação e rolar junto com a folha (sem “ficar
+           para trás”). O <math-field> continua fora do papel, que é medido. -->
+      <div id="mat-painel" class="mat-painel" hidden>
+        <div class="mat-topo">
+          <span class="mat-rotulo">Equação</span>
+          <button id="mat-teclado" type="button" title="Mostrar o teclado de símbolos">teclado</button>
+          <button id="mat-limpar" type="button" title="Esvaziar o campo para escrever outra">limpar</button>
+          <button id="mat-remover" type="button" title="Apagar esta equação">remover</button>
+          <button id="mat-cancelar" type="button" title="Descartar (Esc)">cancelar</button>
+          <button id="mat-concluir" class="principal" type="button" title="Gravar e voltar para a folha">concluir</button>
+        </div>
+        <math-field id="mat-campo" class="mat-campo"></math-field>
+        <!-- Figura da equação (Plotly). Só o BLOCO Equação oferece figura. -->
+        <div id="mat-figura" class="mat-figura" hidden></div>
+        <div class="mat-dica">Digite LaTeX (<code>\beta</code>, <code>\frac{1}{2}</code>) ou
+          use a barra do teclado. <code>Esc</code> conclui. Para trocar tudo, use
+          <b>limpar</b> antes de digitar. No texto: <code>$x=3$</code> na linha,
+          <code>$$x=3$$</code> em linha própria.</div>
       </div>
       <nav class="mobile-page-card" aria-label="Páginas">
         <button id="mobile-pagina-anterior" type="button">‹ página anterior</button>
@@ -214,30 +234,6 @@
     <span class="fmt-sep" aria-hidden="true"></span>
     <button type="button" data-fmt="keyterm"   title="Termo-chave (negrito sublinhado)">==</button>
     <button type="button" data-fmt="code"      title="Código no meio do texto">&lt;/&gt;</button>
-  </div>
-
-  <!-- Editor de equação (MathLive). Painel flutuante, fora do papel: o
-       `<math-field>` é um componente interativo e não pode morar na folha, que
-       é medida e redesenhada pelo paginador. -->
-  <div id="mat-painel" class="mat-painel" hidden>
-    <div class="mat-topo">
-      <span class="mat-rotulo">Equação</span>
-      <button id="mat-teclado" type="button" title="Mostrar o teclado de símbolos">teclado</button>
-      <button id="mat-limpar" type="button" title="Esvaziar o campo para escrever outra">limpar</button>
-      <button id="mat-remover" type="button" title="Apagar esta equação">remover</button>
-      <button id="mat-cancelar" type="button" title="Descartar (Esc)">cancelar</button>
-      <button id="mat-concluir" class="principal" type="button" title="Gravar e voltar para a folha">concluir</button>
-    </div>
-    <math-field id="mat-campo" class="mat-campo"></math-field>
-    <!-- Figura da equação (Plotly). Só aparece para o BLOCO Equação — uma
-         equação no meio do texto não ganha a opção. Preenchido por
-         matematica.js com ui/figura-controles.mjs (o MESMO controle do painel
-         direito). -->
-    <div id="mat-figura" class="mat-figura" hidden></div>
-    <div class="mat-dica">Digite LaTeX (<code>\beta</code>, <code>\frac{1}{2}</code>) ou
-      use a barra do teclado. <code>Esc</code> conclui. Para trocar tudo, use
-      <b>limpar</b> antes de digitar. No texto: <code>$x=3$</code> na linha,
-      <code>$$x=3$$</code> em linha própria.</div>
   </div>
 
   <!-- O medidor do paginador: fica fora da tela, nunca é escalado. -->

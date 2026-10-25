@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { exemploPalmeiras } from '../exemplo.ts';
+import { exemploRadar } from '../exemplo.ts';
 import { comparar } from './comparar.mts';
 import { extrair } from './extrair.mts';
 import { normalizar } from './normalizar.mts';
 import { montarPacote } from './pacote.mts';
 
-test('exemploPalmeiras faz ida e volta sem reparos nem mudanças no trecho', () => {
-  const doc = structuredClone(exemploPalmeiras());
+test('exemploRadar faz ida e volta sem reparos nem mudanças no trecho', () => {
+  const doc = structuredClone(exemploRadar());
   const imagens = doc.blocks.flatMap(({ dados }) => typeof dados.imagem === 'string' && dados.imagem
     ? [dados.imagem] : []);
   const referencias = doc.blocks.filter(({ tipo }) => tipo === 'referencia')

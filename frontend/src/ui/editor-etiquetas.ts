@@ -4,8 +4,11 @@ import * as st from '../state.ts';
 
 /** Adaptador entre o estado legado do documento e a interface em Svelte. */
 export function criarEditorEtiquetas({ paginas, aoAgendar }: { paginas: HTMLElement; aoAgendar(): void }) {
+  // Dentro de .area (e não no body): o card usa position:absolute e rola com a
+  // folha, ancorado na etiqueta — igual ao #mat-painel.
+  const alvo = paginas.closest<HTMLElement>('.area') ?? document.body;
   const componente = mount(EditorEtiquetas, {
-    target: document.body,
+    target: alvo,
     props: {
       paginas,
       aoAgendar,

@@ -33,14 +33,38 @@ export function reencontrarAncora(paginas: HTMLElement, ancora: AncoraEtiqueta):
   return { ...ancora, elemento, caixa: elemento.getBoundingClientRect() };
 }
 
-export function posicaoDoCard(caixa: DOMRect, altura: number) {
+/**
+ * Posição do card em coordenadas de CONTEÚDO de `.area` (absolute dentro dela):
+ * fica grudado na etiqueta e rola com a folha. **Sem clamp na janela** — é o
+ * clamp que prendia o card no canto ao rolar.
+ */
+export function posicaoDoCard(caixa: DOMRect, altura: number, area?: HTMLElement | null) {
   const largura = Math.min(288, window.innerWidth - 24);
-  const esquerda = window.innerWidth - caixa.right >= largura + 12 ? caixa.right + 12
-    : caixa.left >= largura + 12 ? caixa.left - largura - 12
-      : Math.max(12, Math.min(window.innerWidth - largura - 12, caixa.left + (caixa.width - largura) / 2));
-  const topo = caixa.top + altura <= window.innerHeight - 12
-    ? Math.max(12, caixa.top) : Math.max(12, caixa.bottom - altura);
-  return { esquerda, topo, largura };
+  // Lateral da etiqueta (mesma regra do #mat-painel); sem espaço, acima/ao lado.
+  const espacoDireita = window.innerWidth - caixa.right - 12;
+  const espacoEsquerda = caixa.left - 12;
+  let xVis: number;
+  let yVis: number;
+  if (espacoDireita >= largura + 12) {
+    xVis = caixa.right + 12;
+    yVis = caixa.top;
+  } else if (espacoEsquerda >= largura + 12) {
+    xVis = caixa.left - largura - 12;
+    yVis = caixa.top;
+  } else {
+    xVis = caixa.left + (caixa.width - largura) / 2;
+    yVis = caixa.top - altura - 10 < 0 ? caixa.bottom + 10 : caixa.top - altura - 10;
+  }
+  if (!area) {
+    // Sem .area (fallback): ainda assim não pregar no canto da janela.
+    return { esquerda: xVis, topo: yVis, largura };
+  }
+  const ar = area.getBoundingClientRect();
+  return {
+    esquerda: xVis - ar.left + area.scrollLeft,
+    topo: yVis - ar.top + area.scrollTop,
+    largura,
+  };
 }
 
 /** Adaptação ao motor atual. Os observers ficam fora da interface do card. */

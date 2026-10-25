@@ -210,9 +210,10 @@ body {
   color: var(--ui-erro);
 }
 
-/* Campo contextual para labels LaTeX: leve e consistente com os popovers da barra. */
+/* Campo contextual para labels LaTeX: dentro de .area, absolute —
+   ancora na etiqueta e rola com a folha (mesmo padrão do #mat-painel). */
 .editor-etiqueta {
-  position: fixed;
+  position: absolute;
   z-index: 120;
   padding: 11px 12px 10px;
   border: 1px solid var(--ui-linha);
@@ -1023,6 +1024,7 @@ li.nivel.fixado > .chev { color: var(--ui-acento); }
 
 /* ----- área do papel ----------------------------------------------------- */
 .area {
+  position: relative; /* âncora do #mat-painel (absolute) */
   overflow: auto; scrollbar-gutter: stable; padding: 26px 26px 34px;
   display: flex; justify-content: safe center; align-items: flex-start;
   background: var(--ui-fundo);
@@ -1255,11 +1257,12 @@ li.nivel.fixado > .chev { color: var(--ui-acento); }
 }
 
 /* ----- editor de equação (MathLive) ---------------------------------------
-   Painel flutuante. Fica FORA do papel de propósito: o `<math-field>` é um
-   componente interativo, e a folha precisa continuar sendo HTML medível e
-   redesenhável. A posição vem do retângulo da equação clicada. */
+   Painel DENTRO de .area, com position:absolute: a caixa fica ancorada na
+   equação e rola junto com a folha (fluido, sem “ficar para trás”). Abre na
+   lateral para não cobrir a figura gerada. O `<math-field>` continua fora do
+   papel (`#paginas`), que é medido e redesenhado pelo paginador. */
 .mat-painel {
-  position: fixed; z-index: 60; width: 430px;
+  position: absolute; z-index: 60; width: 430px;
   background: var(--ui-painel);
   border: 1px solid var(--ui-acento); border-radius: 4px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, .28);

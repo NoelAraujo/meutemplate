@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 320" width="640" height="320">
+  <rect width="640" height="320" fill="#fffef9"/>
+  <!-- eixo do arranjo -->
+  <line x1="80" y1="160" x2="560" y2="160" stroke="#1a2332" stroke-width="2"/>
+  <!-- elementos N=8 -->
+  <g fill="#1a2332" stroke="#d4a017" stroke-width="2">
+    <rect x="110" y="120" width="18" height="80" rx="3"/>
+    <rect x="170" y="120" width="18" height="80" rx="3"/>
+    <rect x="230" y="120" width="18" height="80" rx="3"/>
+    <rect x="290" y="120" width="18" height="80" rx="3"/>
+    <rect x="350" y="120" width="18" height="80" rx="3"/>
+    <rect x="410" y="120" width="18" height="80" rx="3"/>
+    <rect x="470" y="120" width="18" height="80" rx="3"/>
+    <rect x="530" y="120" width="18" height="80" rx="3"/>
+  </g>
+  <!-- espaçamento d -->
+  <g stroke="#c0392b" stroke-width="1.5" fill="none">
+    <line x1="128" y1="90" x2="170" y2="90"/>
+    <line x1="128" y1="84" x2="128" y2="96"/>
+    <line x1="170" y1="84" x2="170" y2="96"/>
+  </g>
+  <text x="140" y="78" font-family="Times New Roman, serif" font-size="16" fill="#c0392b">d</text>
+  <!-- ondas -->
+  <g stroke="#2c3e6b" stroke-width="1.2" fill="none" opacity="0.55">
+    <path d="M140 220 Q 200 200 260 220 T 380 220 T 500 220"/>
+    <path d="M140 245 Q 210 220 280 245 T 420 245 T 540 245"/>
+    <path d="M140 270 Q 220 240 300 270 T 460 270"/>
+  </g>
+  <!-- rótulo N -->
+  <text x="310" y="305" font-family="Times New Roman, serif" font-size="18" fill="#1a2332" text-anchor="middle">N elementos · espaçamento d · comprimento de onda λ</text>
+  <!-- ângulo θ -->
+  <g stroke="#d4a017" stroke-width="2" fill="none">
+    <line x1="310" y1="160" x2="520" y2="60"/>
+  </g>
+  <path d="M 380 160 A 70 70 0 0 0 430 115" stroke="#d4a017" stroke-width="1.5" fill="none"/>
+  <text x="430" y="145" font-family="Times New Roman, serif" font-size="18" fill="#d4a017">θ</text>
+  <!-- título -->
+  <text x="24" y="36" font-family="Arial, sans-serif" font-size="15" fill="#2c3e6b">Arranjo linear de antenas</text>
+</svg>

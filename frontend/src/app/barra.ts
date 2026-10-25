@@ -13,7 +13,7 @@ import * as st from '../state.ts';
 import { gerarBib, gerarTeX } from '../exportar.ts';
 import { pacoteDoPerfil } from '../perfis/exportacao-latex.mts';
 import { exportacaoLatexDisponivel, ICONE_DA_MARCA } from '../perfis/documento.mts';
-import { exemploPalmeiras } from '../exemplo.ts';
+import { exemploRadar } from '../exemplo.ts';
 import { exportarFiguras } from '../ui/figura-export.mts';
 import { avisoRapido } from '../ui/persistencia.mts';
 import { limparCacheDeMedidas } from '../paginar.ts';
@@ -78,8 +78,8 @@ $('#sair-colaboracao').addEventListener('click', async () => {
 });
 
 $('#exemplo').addEventListener('click', async () => {
-  if (st.doc.blocks.length && !confirm('Substituir o documento atual pelo exemplo TG ITA sobre palmeiras?')) return;
-  const documento = exemploPalmeiras();
+  if (st.doc.blocks.length && !confirm('Substituir o documento atual pelo exemplo TG ITA de engenharia (radar)?')) return;
+  const documento = exemploRadar();
   if (!await deps.prepararDocumento(documento)) {
     avisoRapido('Não foi possível carregar o estilo TG ITA.');
     return;
@@ -102,7 +102,7 @@ $('#exemplo').addEventListener('click', async () => {
     return;
   }
   elArea.scrollTo({ top: 0, behavior: 'auto' });
-  deps.status('exemplo TG ITA', 'ok', 'Documento demonstrativo sobre palmeiras.');
+  deps.status('exemplo TG ITA', 'ok', 'Documento demonstrativo de engenharia: arranjo de antenas para radar.');
 });
 
 $('#limpar').addEventListener('click', () => {
