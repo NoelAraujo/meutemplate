@@ -19,7 +19,7 @@ import { secoesFapespAusentes, indiceDaSecaoFapesp, primeiraSecaoFapesp } from '
 // ============================================================================
 
 import { blocks } from './blocks/registry.ts';
-import { carregarPacoteCuda } from './blocks/cuda-loader.mts';
+import { carregarPacoteCuda, configurarEditorCuda } from './blocks/cuda-loader.mts';
 import { normalizarPrancha } from './blocks/prancha.mts';
 import { modeloDaTabela } from './blocks/tabela.mts';
 import { paginar, limparCacheDeMedidas } from './paginar.ts';
@@ -470,6 +470,7 @@ elPaleta.addEventListener('click', (e) => {
 // alça, preenchida logo abaixo. Antes de preencher, o clique não faz nada —
 // e a paleta só é redesenhada depois do boot.
 let abrirNuvem: (() => void) | null = null;
+configurarEditorCuda(() => renderizar({ inspetor: true }));
 const paleta = criarPaleta({
   elPaleta,
   guardarImagem: (arquivo) => imagens.guardarImagem(arquivo),

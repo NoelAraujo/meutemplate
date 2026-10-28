@@ -1,6 +1,19 @@
 import { registrarBlocoOpcional } from './registry.ts';
 
 let pacoteCuda: Promise<void> | null = null;
+let redesenharCuda: (() => void) | null = null;
+let instalarCuda: ((redesenhar: () => void) => void) | null = null;
+let editorInstalado = false;
+function iniciarEditor() {
+  if (!editorInstalado && redesenharCuda && instalarCuda) {
+    editorInstalado = true;
+    instalarCuda(redesenharCuda);
+  }
+}
+export function configurarEditorCuda(redesenhar: () => void) {
+  redesenharCuda = redesenhar;
+  iniciarEditor();
+}
 
 function carregarEstilo(): Promise<void> {
   if (document.querySelector('link[data-pacote-opcional="cuda"]')) return Promise.resolve();
@@ -23,9 +36,12 @@ export function carregarPacoteCuda(): Promise<void> {
   if (!pacoteCuda) {
     pacoteCuda = Promise.all([
       import('./registry/blocos/diagrama-cuda.ts'),
+      import('../ui/cuda-editor.ts'),
       carregarEstilo(),
-    ]).then(([modulo]) => {
+    ]).then(([modulo, editor]) => {
       registrarBlocoOpcional('diagrama-cuda', modulo.diagramaCuda);
+      instalarCuda = editor.instalarEditorCuda;
+      iniciarEditor();
     }).catch((erro) => {
       pacoteCuda = null;
       document.querySelector('link[data-pacote-opcional="cuda"]')?.remove();

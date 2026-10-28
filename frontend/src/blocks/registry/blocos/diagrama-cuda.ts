@@ -28,12 +28,12 @@ function svgCuda(d: Record<string, unknown>) {
     const x0 = gapX + block.x * (blockW + gapX);
     const y0 = planeTop + 14 + block.y * (blockH + gapY);
     const blockIndex = [block.x, block.y, block.z].slice(0, m.dim).join(',');
-    const header = `<text class="cuda-grupo" x="${x0}" y="${y0 - 3}">blockIdx=(${blockIndex})</text><rect class="cuda-moldura-bloco" x="${x0 - 2}" y="${y0}" width="${blockW + 4}" height="${blockH}"/>`;
+    const header = `<g data-cuda-block="${block.x},${block.y},${block.z}" role="button" tabindex="0" aria-label="Selecionar bloco (${blockIndex})"><text class="cuda-grupo" x="${x0}" y="${y0 - 3}">blockIdx=(${blockIndex})</text><rect class="cuda-moldura-bloco" x="${x0 - 2}" y="${y0}" width="${blockW + 4}" height="${blockH}"/></g>`;
     return header + block.cells.filter(c => c.local[2] === tz).map(c => {
     const x = x0 + c.local[0] * cw, y = y0 + c.local[1] * ch;
     const label = c.label.split('\n');
     const cls = `${c.valida ? 'cuda-valida' : 'cuda-invalida'}${c.destaque ? ' cuda-destaque' : ''}`;
-    return `<g class="${cls}"><rect x="${x}" y="${y}" width="${cw}" height="${ch}"/><text x="${x + cw / 2}" y="${y + 13}" text-anchor="middle">${safe(label[0])}</text><text x="${x + cw / 2}" y="${y + 26}" text-anchor="middle">${safe(label[1] || '')}</text>${!c.valida ? `<text class="cuda-selo" x="${x + cw / 2}" y="${y + ch - 2}" text-anchor="middle">fora</text>` : ''}</g>`;
+    return `<g class="${cls}" data-cuda-thread="${c.indice}" role="button" tabindex="0" aria-label="Selecionar thread ${c.indice}, bloco (${c.block.join(',')})"><rect x="${x}" y="${y}" width="${cw}" height="${ch}"/><text x="${x + cw / 2}" y="${y + 13}" text-anchor="middle">${safe(label[0])}</text><text x="${x + cw / 2}" y="${y + 26}" text-anchor="middle">${safe(label[1] || '')}</text>${!c.valida ? `<text class="cuda-selo" x="${x + cw / 2}" y="${y + ch - 2}" text-anchor="middle">fora</text>` : ''}</g>`;
     }).join('');
   })).join('');
   const formula = m.dim === 1 ? 'i = blockIdx.x × blockDim.x + threadIdx.x'
@@ -46,16 +46,12 @@ function svgCuda(d: Record<string, unknown>) {
 export const diagramaCuda: DefinicaoBloco = {
   label: 'Diagrama CUDA', categoria: 'ilustracao', colunaPadrao: COLUNA.TEXTO, trocaColuna: true,
   defaults: defaultsDoTipo('diagrama-cuda'), espacos: { antes: 10, depois: 10 }, precisaDepois: 4,
+  dicaInline: 'Selecione o diagrama para montar blocos e threads no editor visual. Clique nas células para selecionar e destacar.',
   fields: [
-    { key: 'dimGrid', label: 'Dimensão do grid', tipo: 'escolha', opcoes: ['1D','2D','3D'].map(x => [x,x]), dica: 'Eixos acima da dimensão escolhida devem valer 1.' },
-    { key: 'dimBloco', label: 'Dimensão do bloco', tipo: 'escolha', opcoes: ['1D','2D','3D'].map(x => [x,x]), dica: 'Independente do grid; eixos adicionais podem valer 1.' },
-    ...(['gridX','gridY','gridZ','blocoX','blocoY','blocoZ'] as const).map((key) => ({ key, label: ({gridX:'Blocos no eixo x',gridY:'Blocos no eixo y',gridZ:'Blocos no eixo z',blocoX:'Threads por bloco · x',blocoY:'Threads por bloco · y',blocoZ:'Threads por bloco · z'} as Record<string,string>)[key], tipo: 'texto', dica: 'Inteiro positivo; até 64 threads, 16 blocos e 8 células por eixo.' })),
-    { key: 'modo', label: 'Exibir', tipo: 'escolha', opcoes: [['estrutura','Estrutura'],['indices','Índices'],['trabalho','Trabalho']] },
-    { key: 'n', label: 'Tamanho n (regra i < n)', tipo: 'texto', dica: 'Vazio remove a regra de validade.' },
-    { key: 'destaques', label: 'Destacar índices globais', tipo: 'texto', dica: 'Separe índices por vírgula.' },
-    { key: 'rotuloTrabalho', label: 'Nome do elemento/tarefa', tipo: 'texto' },
-    { key: 'titulo', label: 'Título', tipo: 'texto' }, { key: 'legenda', label: 'Legenda', tipo: 'area' },
-    { key: 'credito', label: 'Crédito', tipo: 'texto' }, CAMPO_ETIQUETA, { key: 'descricao', label: 'Descrição acessível', tipo: 'area' },
+    { key: 'titulo', label: 'Título do diagrama', tipo: 'texto' },
+    { key: 'legenda', label: 'O que o diagrama explica?', tipo: 'area' },
+    { key: 'credito', label: 'Crédito', tipo: 'texto' }, CAMPO_ETIQUETA,
+    { key: 'descricao', label: 'Descrição acessível', tipo: 'area' },
   ],
   fatias: (b, ctx) => [{ tipo: 'diagrama-cuda', id: b.id, nome: 'Diagrama CUDA', html: `<figure class="diagrama-cuda"${attr(b, diagramaCuda)}>${String(b.dados?.titulo || '').trim() ? `<strong class="cuda-titulo">${safe(b.dados?.titulo)}</strong>` : ''}${svgCuda(b.dados ?? {})}<figcaption>${safe(ctx.numeros?.get(b.id) || 'Figura')}: ${safe(b.dados?.legenda || '')}${String(b.dados?.credito || '').trim() ? ` <span class="cuda-credito">— ${safe(b.dados?.credito)}</span>` : ''}</figcaption></figure>`, notas: [], fatiar: null }],
   toTeX: (b, ctx = {}) => {
