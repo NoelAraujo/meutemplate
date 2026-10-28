@@ -157,6 +157,21 @@ function regrasDoPerfil(perfil: string): string {
       'Preserve o crédito e cite as fontes usadas; não invente imagens nem referências.',
     ].join('\n');
   }
+  if (perfil === 'pagina-limpa') {
+    return [
+      'Página limpa (uma coluna): folha A4 sem capa, sumário ou pré-textuais — nada é obrigatório.',
+      'Escreva o conteúdo em blocos comuns (parágrafo, lista, tabela, figura, código); a numeração de figuras/tabelas é automática.',
+      'Não crie bloco pretextuais-*: este template não gera folhas pré-textuais.',
+    ].join('\n');
+  }
+  if (perfil === 'pagina-duas-colunas') {
+    return [
+      'Página limpa (duas colunas iguais): folha A4 sem capa, sumário ou pré-textuais.',
+      'Cada bloco pode ir para uma coluna: "coluna":"texto" (esquerda) ou "coluna":"nota" (direita); sem o campo, vai para a esquerda.',
+      'As duas colunas têm a mesma largura (76 mm) — o conteúdo de uma não continua na outra.',
+      'Não crie bloco pretextuais-*: este template não gera folhas pré-textuais.',
+    ].join('\n');
+  }
   return `Perfil ${perfil}: preserve o perfil atual e não invente regras de apresentação.`;
 }
 

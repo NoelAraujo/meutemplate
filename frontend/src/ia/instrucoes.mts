@@ -31,7 +31,7 @@ import { esquemaPosTextual } from '../perfis/pos-textuais.mts';
 import { EXEMPLO_FIGURA_MISTA } from './exemplo-figura-composta.mts';
 
 /** Instruções-base versionadas para orientar a edição de um trecho com IA. */
-export const VERSAO_INSTRUCOES = 'instrucoes v7';
+export const VERSAO_INSTRUCOES = 'instrucoes v8';
 /** A sintaxe dos campos de texto: vale para a resposta colada e para o arquivo. */
 export const SINTAXE_INLINE = `SINTAXE INLINE
 Nos campos de texto, preserve a sintaxe inline do editor: **negrito**,
@@ -332,13 +332,25 @@ No texto: "A \\ref{fig:metodo-a} mostra o método por contato, e a \\ref{fig:met
 
   if (perfil === 'tcc-unip') return [preTextuais, orientacao, tabelas, figuraComposta, regrasDeApendiceLetrado('tcc-unip', 'No TCC UNIP o apêndice e o anexo são identificados por LETRA — "APÊNDICE A – Título" —, como manda a ABNT.')].join('\n\n');
 
-  if (perfil === 'artbook') return [tabelas, `LINHAS NO ARTBOOK
-Prefira linhas de conteúdo com até 37 caracteres, incluindo espaços: acima
-disso ocorre quebra automática de linha (wrap). É uma orientação para evitar
-quebras indesejadas, não uma proibição nem uma validação. Quando possível,
-encurte a redação ou organize quebras naturais, sem cortar conteúdo necessário.
-Essa referência vale para linhas exibidas no documento, não para as linhas
-do arquivo NDJSON: preserve um objeto JSON por linha e não fragmente parágrafos
+  if (perfil === 'artbook') return [tabelas, `MATERIAL DO ALUNO E EXERCÍCIOS
+Um exercício NÃO é um tipo de bloco: é uma sequência de blocos comuns com o
+mesmo \`_grupo\` no \`d\` (ex.: "exercicio-banquete"). O \`_papel\` marca a
+categoria do bloco — "enunciado", "dica", "resolucao" ou "orientacao" — e a
+versão do aluno omite dica, resolução e orientação conforme
+\`m.material.ocultosNoAluno\`. Marque sempre o papel; não tente deduzi-lo do
+texto. Os atributos do grupo ficam em \`m.material.grupos\`.
+As atividades são resolvidas NO PAPEL: depois do enunciado, use um bloco
+"espaco-resposta" (T "R") com \`rotulo\` e \`linhas\` (1 a 30) para reservar as
+linhas pautadas da resposta escrita à mão. Não crie campo de resposta no site.`, `LINHAS NO ARTBOOK
+O limite é 37 caracteres por linha de CÓDIGO, incluindo espaços: a coluna de
+leitura mede ~45 colunas na fonte monoespaçada, e 37 deixam espaço para dois
+níveis de indentação sem quebra automática. A CLI valida: \`conferir\` avisa
+(código \`codigo_longo\`, com bloco, linha e comprimento) e as operações de
+gravação RECUSAM a linha longa sem truncar nada. Para outro formato, use
+\`--limite-codigo N\` (0 desliga). Quando possível, encurte a redação ou organize
+quebras naturais, sem cortar conteúdo necessário.
+O limite vale para o código exibido na folha, não para as linhas do arquivo
+NDJSON: preserve um objeto JSON por linha e não fragmente parágrafos
 artificialmente para contar caracteres.`, `PRANCHAS, TIKZ E GRÁFICOS
 Mantenha cada bloco Prancha ("T":"P") como página inteira. Uma linha com figura
 pode ter tipo "imagem", "equacao", "tikz" ou "grafico". A equação estática usa
@@ -445,6 +457,21 @@ chamada no texto sai como número e a lista de Referências é numerada na ordem
 citação, com a entrada no formato ABNT — não é Vancouver. Continue citando com
 \\cite{chave} e \\citeonline{chave}: o editor troca pela chamada numérica e
 numera a lista.`].join('\n\n');
+  }
+
+  // Folhas de composição livre: nada é obrigatório e não há pré-textuais.
+  if (perfil === 'pagina-limpa' || perfil === 'pagina-duas-colunas') {
+    const duas = perfil === 'pagina-duas-colunas';
+    return [tabelas, `PÁGINA LIMPA${duas ? ' · DUAS COLUNAS' : ' · UMA COLUNA'}
+Este template é uma folha A4 em branco: não tem capa, folha de rosto, sumário nem
+referências obrigatórias. Nada precisa existir — escreva só o que o usuário pediu,
+em blocos comuns (parágrafo, lista, tabela, figura, código, citação).
+Não crie bloco "pretextuais-*": nenhum pertence a este template.
+${duas
+      ? 'A folha tem DUAS colunas IGUAIS (76 mm cada): o campo "coluna" do bloco decide onde ele cai — "texto" é a coluna da ESQUERDA e "nota" a da DIREITA. Sem o campo, o bloco vai para a esquerda. O conteúdo de uma coluna não continua na outra.'
+      : 'A folha tem UMA coluna de 160 mm: não use o campo "coluna" (ele é ignorado aqui).'}
+A numeração de figuras, tabelas, equações e programas é automática; legenda,
+crédito e etiqueta ficam no próprio bloco.`].join('\n\n');
   }
 
   // Perfil acadêmico ainda sem gerador de pré-textuais.

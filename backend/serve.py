@@ -44,8 +44,9 @@ except ImportError:  # execução direta: python3 servidor/serve.py
     from projeto_ndjson import decodificar as decodificar_projeto_ndjson
 
 LIMITE_IMAGEM = 40 * 1024 * 1024
+VERSAO_PACOTE_CUDA = '1.0.0'
 ARQUIVOS_AGENTE_PERMITIDOS = {
-    'AGENTS.md', 'CLAUDE.md', 'artbook.py', 'artbook.schema.json',
+    'AGENTS.md', 'CLAUDE.md', 'GUIA-RECURSOS.md', 'artbook.py', 'artbook.schema.json',
     '.claude/skills/editar-projeto-artbook/SKILL.md',
     '.agents/skills/editar-projeto-artbook/SKILL.md',
 }
@@ -70,6 +71,11 @@ def ambiente(sufixo, padrao=''):
 # da pasta que contém este diretório.
 WEB_ROOT = Path(__file__).resolve().parent.parent
 ROOT = WEB_ROOT / 'frontend'
+ARQUIVOS_PACOTE_CUDA = (
+    ('estilo.css', ROOT / 'css' / 'cuda.css', 'text/css; charset=utf-8'),
+    ('cuda.py', ROOT / 'pacotes' / 'cuda' / 'cuda.py', 'text/x-python; charset=utf-8'),
+    ('REGRAS.md', ROOT / 'pacotes' / 'cuda' / 'REGRAS.md', 'text/markdown; charset=utf-8'),
+)
 # O build de produção é copiado aqui pelo Dockerfile. Em desenvolvimento
 # servimos o frontend-fonte (Vite cuida dos módulos Svelte).
 RAIZ_PUBLICA = Path(ambiente('FRONTEND_DIR', str(ROOT))).resolve()
@@ -363,12 +369,19 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
     """
 
     def end_headers(self):
-        # Mata o cache de todos os assets. Para desenvolvimento isso é correto:
-        # produção usaria ETag + Cache-Control: max-age=...
-        self.send_header('Cache-Control', 'no-store, no-cache, must-revalidate')
-        self.send_header('Pragma', 'no-cache')
-        self.send_header('Expires', '0')
+        # Por padrão, os assets do editor nunca são cacheados. Recursos do
+        # pacote CUDA podem sobrescrever isso apenas por resposta, com URL
+        # versionada e ETag; a exceção não vaza para a próxima requisição.
+        cache_control = getattr(self, '_cache_control_resposta', None)
+        if cache_control:
+            self.send_header('Cache-Control', cache_control)
+        else:
+            self.send_header('Cache-Control', 'no-store, no-cache, must-revalidate')
+            self.send_header('Pragma', 'no-cache')
+            self.send_header('Expires', '0')
         super().end_headers()
+        if hasattr(self, '_cache_control_resposta'):
+            del self._cache_control_resposta
 
     def send_response(self, code, message=None):
         # send_response é chamado em TUDO (GET, HEAD, erros, 304). Inserir o
@@ -410,6 +423,82 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
             self.send_header(nome, valor)
         self.end_headers()
         self.wfile.write(corpo)
+
+    def _responder_asset_pacote(self, corpo, mime, nome, versao_url):
+        """Entrega somente assets declarados no manifesto CUDA."""
+        etag = '"' + hashlib.sha256(corpo).hexdigest() + '"'
+        cache = ('public, max-age=31536000, immutable'
+                 if versao_url == VERSAO_PACOTE_CUDA else 'no-store')
+        if self.headers.get('If-None-Match') == etag:
+            self._cache_control_resposta = cache
+            self.send_response(304)
+            self.send_header('ETag', etag)
+            self.end_headers()
+            return
+        self._cache_control_resposta = cache
+        self.send_response(200)
+        self.send_header('Content-Type', mime)
+        self.send_header('Content-Length', str(len(corpo)))
+        self.send_header('ETag', etag)
+        if nome == 'pacote.zip':
+            self.send_header('Content-Disposition',
+                             f'attachment; filename="pacote-cuda-{VERSAO_PACOTE_CUDA}.zip"')
+        self.end_headers()
+        self.wfile.write(corpo)
+
+    def _rotear_pacote_cuda(self, caminho):
+        """Manifesto/assets opcionais CUDA. Caminhos e fontes são allowlist."""
+        if caminho == '/api/pacotes/cuda':
+            arquivos = [
+                {'nome': nome,
+                 'url': f'/api/pacotes/cuda/{nome}?v={VERSAO_PACOTE_CUDA}',
+                 'mimeType': mime}
+                for nome, _origem, mime in ARQUIVOS_PACOTE_CUDA
+            ]
+            arquivos.append({
+                'nome': 'pacote.zip',
+                'url': f'/api/pacotes/cuda/pacote.zip?v={VERSAO_PACOTE_CUDA}',
+                'mimeType': 'application/zip',
+            })
+            self.responder_json(200, {
+                'nome': 'diagrama-cuda',
+                'versao': VERSAO_PACOTE_CUDA,
+                'arquivos': arquivos,
+            })
+            return True
+        if not caminho.startswith('/api/pacotes/cuda/'):
+            return False
+        nome = caminho.removeprefix('/api/pacotes/cuda/')
+        permitidos = {item[0]: item for item in ARQUIVOS_PACOTE_CUDA}
+        if nome == 'pacote.zip':
+            try:
+                conteudo = io.BytesIO()
+                with zipfile.ZipFile(conteudo, 'w', compression=zipfile.ZIP_DEFLATED) as pacote:
+                    for arquivo, origem, _mime in ARQUIVOS_PACOTE_CUDA:
+                        info = zipfile.ZipInfo(arquivo, date_time=(1980, 1, 1, 0, 0, 0))
+                        info.compress_type = zipfile.ZIP_DEFLATED
+                        info.external_attr = 0o100644 << 16
+                        pacote.writestr(info, origem.read_bytes())
+                corpo = conteudo.getvalue()
+            except OSError as erro:
+                self.responder_json(503, {'erro': f'Pacote CUDA indisponível: {erro}'})
+                return True
+            versao = parse_qs(urlsplit(self.path).query).get('v', [''])[0]
+            self._responder_asset_pacote(corpo, 'application/zip', nome, versao)
+            return True
+        item = permitidos.get(nome)
+        if item is None:
+            self.responder_json(404, {'erro': 'Asset do pacote CUDA não encontrado.'})
+            return True
+        nome, origem, mime = item
+        try:
+            corpo = origem.read_bytes()
+        except OSError as erro:
+            self.responder_json(503, {'erro': f'Asset do pacote CUDA indisponível: {erro}'})
+            return True
+        versao = parse_qs(urlsplit(self.path).query).get('v', [''])[0]
+        self._responder_asset_pacote(corpo, mime, nome, versao)
+        return True
 
     def responder_ndjson(self, codigo, conteudo, cabecalhos=None):
         corpo = conteudo.encode('utf-8') if isinstance(conteudo, str) else conteudo
@@ -573,6 +662,9 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
 
         if self._rota_cloud(caminho):
             self._proxy_cloud('GET')
+            return
+        if caminho == '/api/pacotes/cuda' or caminho.startswith('/api/pacotes/cuda/'):
+            self._rotear_pacote_cuda(caminho)
             return
         
         # Rotas de API

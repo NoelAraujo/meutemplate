@@ -67,7 +67,7 @@ async function guardarArquivo(pasta, caminho, conteudo) {
 test('pasta vazia recebe instruções, importação Claude e schema com perfil', async () => {
   const pasta = new PastaFalsa();
   const resultado = await sincronizarInstrucoesPasta(pasta, textoIta);
-  assert.deepEqual(resultado.criados.sort(), ['AGENTS.md', 'CLAUDE.md', 'artbook.py', 'artbook.schema.json', ...arquivosSkill].sort());
+  assert.deepEqual(resultado.criados.sort(), ['AGENTS.md', 'CLAUDE.md', 'GUIA-RECURSOS.md', 'artbook.py', 'artbook.schema.json', ...arquivosSkill].sort());
   assert.ok(pasta.arquivos.has('artbook.py'));
   assert.match(pasta.arquivos.get('artbook.py'), new RegExp(marker()));
   assert.match(pasta.arquivos.get('AGENTS.md'), /python3 artbook.py conferir/u);
@@ -90,11 +90,12 @@ test('marcador de versão anterior é atualizado', async () => {
   const pasta = new PastaFalsa();
   pasta.arquivos.set('AGENTS.md', `<!-- ${marker(0)} -->\nversão antiga`);
   pasta.arquivos.set('CLAUDE.md', `<!-- ${marker(0)} -->\n@AGENTS.md`);
+  pasta.arquivos.set('GUIA-RECURSOS.md', `<!-- ${marker(0)} -->\nguia antigo`);
   pasta.arquivos.set('artbook.schema.json', JSON.stringify({ $comment: marker(0) }));
   pasta.arquivos.set('artbook.py', `# ${marker(0)}\ncli antiga`);
   for (const arquivo of arquivosSkill) await guardarArquivo(pasta, arquivo, `<!-- ${marker(0)} -->\nskill antiga`);
   const resultado = await sincronizarInstrucoesPasta(pasta, textoIta);
-  assert.deepEqual(resultado.atualizados.sort(), ['AGENTS.md', 'CLAUDE.md', 'artbook.py', 'artbook.schema.json', ...arquivosSkill].sort());
+  assert.deepEqual(resultado.atualizados.sort(), ['AGENTS.md', 'CLAUDE.md', 'GUIA-RECURSOS.md', 'artbook.py', 'artbook.schema.json', ...arquivosSkill].sort());
   assert.ok(pasta.arquivos.get('artbook.py').includes(marker()));
   assert.ok(pasta.arquivos.get('AGENTS.md').includes(marker()));
 });
@@ -103,11 +104,12 @@ test('marcador da versão atual não regrava arquivos', async () => {
   const pasta = new PastaFalsa();
   pasta.arquivos.set('AGENTS.md', `<!-- ${marker()} -->\npersonalização dentro do arquivo gerado`);
   pasta.arquivos.set('CLAUDE.md', `<!-- ${marker()} -->\n@AGENTS.md`);
+  pasta.arquivos.set('GUIA-RECURSOS.md', `<!-- ${marker()} -->\nguia personalizado`);
   pasta.arquivos.set('artbook.schema.json', JSON.stringify({ $comment: marker() }));
   pasta.arquivos.set('artbook.py', `# ${marker()}\ncli personalizada`);
   for (const arquivo of arquivosSkill) await guardarArquivo(pasta, arquivo, `<!-- ${marker()} -->\nskill atual`);
   const resultado = await sincronizarInstrucoesPasta(pasta, textoIta);
-  assert.deepEqual(resultado.preservados.sort(), ['AGENTS.md', 'CLAUDE.md', 'artbook.py', 'artbook.schema.json', ...arquivosSkill].sort());
+  assert.deepEqual(resultado.preservados.sort(), ['AGENTS.md', 'CLAUDE.md', 'GUIA-RECURSOS.md', 'artbook.py', 'artbook.schema.json', ...arquivosSkill].sort());
   assert.equal(pasta.arquivos.get('artbook.py'), `# ${marker()}\ncli personalizada`);
   assert.equal(pasta.createWritableChamadas, 0);
 });
@@ -117,7 +119,7 @@ test('arquivo sem marcador é preservado e os outros arquivos são gerados', asy
   pasta.arquivos.set('AGENTS.md', '# Instruções personalizadas pelo aluno');
   const resultado = await sincronizarInstrucoesPasta(pasta, textoIta);
   assert.deepEqual(resultado.preservados, ['AGENTS.md']);
-  assert.deepEqual(resultado.criados.sort(), ['CLAUDE.md', 'artbook.py', 'artbook.schema.json', ...arquivosSkill].sort());
+  assert.deepEqual(resultado.criados.sort(), ['CLAUDE.md', 'GUIA-RECURSOS.md', 'artbook.py', 'artbook.schema.json', ...arquivosSkill].sort());
   assert.ok(pasta.arquivos.has('artbook.py'));
   assert.equal(pasta.arquivos.get('AGENTS.md'), '# Instruções personalizadas pelo aluno');
 });
@@ -239,11 +241,14 @@ const { tiposDoPerfil } = await import('../blocks/catalogo.mts');
 const { blocoPretextualDoTemplate, montarRegrasDoTemplate } = await import('./instrucoes.mts');
 const { montarPacote } = await import('./pacote.mts');
 
-test('todo template acadêmico tem bloco pré-textual; o Artbook não tem', () => {
+test('todo template acadêmico tem bloco pré-textual; o Artbook e as páginas limpas não têm', () => {
+  // Templates SEM folhas pré-textuais: o Artbook (editorial), os pôsteres e as
+  // duas folhas de composição livre ("Página limpa"), que nascem em branco.
+  const semPretextual = new Set(['artbook', 'pagina-limpa', 'pagina-duas-colunas']);
   for (const id of TEMPLATES) {
     const bloco = blocoPretextualDoTemplate(id);
-    if (id === 'artbook' || perfisBase.find((p) => p.id === id)?.familia === 'poster') {
-      assert.equal(bloco, null, 'Artbook e pôsteres não têm folhas pré-textuais');
+    if (semPretextual.has(id) || perfisBase.find((p) => p.id === id)?.familia === 'poster') {
+      assert.equal(bloco, null, `${id} não tem folhas pré-textuais`);
       continue;
     }
     assert.ok(bloco, `o template ${id} ficou sem bloco pré-textual`);

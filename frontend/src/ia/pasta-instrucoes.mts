@@ -7,6 +7,7 @@ import { gerarSchema } from './schema.mts';
 import { gerarCliPython, REGEX_CONDICAO_INICIAL } from './cli-python.mts';
 import { montarRegrasDoTemplate, SINTAXE_INLINE } from './instrucoes.mts';
 import { EXEMPLO_NOTA_LATERAL } from './exemplo-nota-lateral.mts';
+import { GUIA_RECURSOS, NOME_DO_GUIA } from './guia-recursos.mts';
 
 /**
  * Versão dos arquivos gerados na pasta (AGENTS.md, skills, schema). É própria,
@@ -14,7 +15,7 @@ import { EXEMPLO_NOTA_LATERAL } from './exemplo-nota-lateral.mts';
  * arquivo, não resposta no chat). Subir este número regrava os arquivos que
  * ainda têm o marcador de uma versão anterior.
  */
-export const VERSAO_ARQUIVOS_INSTRUCOES = 21;
+export const VERSAO_ARQUIVOS_INSTRUCOES = 27;
 const MARCADOR = `gerado pelo editor Artbook: instrucoes v${VERSAO_ARQUIVOS_INSTRUCOES}`;
 
 export interface ResultadoInstrucoesPasta {
@@ -105,6 +106,22 @@ com o conteúdo no chat: use a CLI para gravar as mudanças.
 COMANDOS DA CLI
 - \`python3 artbook.py conferir\`: valida o arquivo e mostra seu SHA-256. Um pré-textual conhecido de outro perfil gera o aviso \`tipo_fora_do_perfil\` e é preservado ao editar outros blocos.
 - \`python3 artbook.py listar\`: lista IDs e tipos existentes.
+- \`python3 artbook.py estrutura\`: mostra capítulos e seções em árvore, com IDs e contagem de blocos.
+- \`python3 artbook.py mostrar --capitulo 3\`: mostra os campos textuais de cada bloco do capítulo, com IDs e tipos.
+- \`python3 artbook.py buscar "termo" --capitulo 3 --tipo paragrafo --campo texto\`: busca campos de conteúdo textual conhecidos pelo schema e mostra contexto, campo e ID. Campos desconhecidos, IDs, caminhos e metadados são preservados. Os filtros são opcionais; \`--campo\` pode ser repetido e aceita caminhos como \`tabela.linhas.0.0\`.
+- \`python3 artbook.py substituir "antigo" "novo" --simular\`: lista previamente os blocos e campos que mudariam. Busca literal é o padrão; \`--regex\` habilita expressão regular, e o texto novo continua literal, inclusive as barras invertidas. Repita os filtros de \`buscar\`. Depois de conferir a prévia, use \`--aplicar\` para gravar; a CLI valida tudo e cria o backup normal. IDs, caminhos, etiquetas e vínculos ficam fora da substituição.
+- Para editar textos longos num editor comum, exporte o capítulo, seção ou grupo com \`python3 artbook.py exportar-texto --capitulo 3 --saida capitulo.txt\` (ou use \`--secao ID\` / \`--grupo NOME\`). Edite o conteúdo entre os marcadores e importe com \`python3 artbook.py importar-texto --arquivo capitulo.txt --simular\`; revise a prévia e repita sem \`--simular\` para gravar. O arquivo preserva LaTeX, código e citações literalmente; IDs, tipos e campos não editados ficam intactos, e a ausência de um bloco não o exclui. O SHA-256 impede importar sobre mudanças feitas no projeto depois da exportação.
+- Para salvar um grupo de exercício como pacote portátil, use \`python3 artbook.py modelo salvar --grupo exercicio-a --nome "Exercício A" --saida modelos/exercicio-a.zip --simular\`; revise a prévia e repita sem \`--simular\`. O ZIP contém manifesto, configuração \`m.material.grupos\` e as imagens locais usadas pelo grupo. Vínculos de nota lateral para IDs fora do grupo são recusados: inclua o bloco de destino ou remova o vínculo antes de salvar.
+- Para inserir uma cópia em outro projeto, use \`python3 artbook.py modelo inserir --arquivo modelos/exercicio-a.zip --depois ID --simular\`; revise IDs, grupo, etiquetas, imagens e configuração na prévia e repita sem \`--simular\` para gravar. A CLI verifica se os tipos são compatíveis com o template de destino, cria IDs, renomeia etiquetas em conflito e remapeia vínculos e referências internas. Imagens iguais são reutilizadas; uma imagem diferente nunca é sobrescrita. A gravação cria o backup normal do projeto.
+- Para agrupar uma sequência de blocos num exercício, use \`python3 artbook.py agrupar --grupo exercicio-a --de ID_INICIAL --ate ID_FINAL\` (ou repita \`--id\`). O grupo é a UNIDADE: \`mover-grupo --grupo exercicio-a --depois ID\` move o exercício inteiro, \`duplicar --grupo exercicio-a\` cria uma cópia com IDs e etiquetas novos (vínculos internos remapeados, referências externas preservadas) e \`desagrupar --grupo exercicio-a\` só tira o nome — não apaga bloco nenhum. Para mover uma seção com todo o conteúdo, \`mover-secao --id ID_SECAO --fim\`; para um capítulo inteiro, \`mover-capitulo --numero 2 --depois ID\`.
+- Operações estruturais: \`dividir --id ID\` quebra o parágrafo pelas linhas em branco; \`juntar --id ID1 --id ID2\` junta parágrafos consecutivos e as notas laterais do removido passam a apontar para o que ficou; \`converter-lista --id ID --marcada nao\` vira uma linha de texto em um item; \`vincular-nota --nota ID_NOTA --bloco ID_BLOCO\` e \`desvincular-nota --nota ID_NOTA\` alinham a nota lateral a um bloco (ou devolvem à posição automática).
+- Diagramas a partir de JSON, sem IA e sem rede: \`python3 artbook.py diagrama --dados diagrama.json --largura-mm 80 --saida previa.tikz\` grava o TikZ para conferir; use \`--inserir-depois ID\` para criar a figura e \`--atualizar ID_FIGURA\` para regerar a existente (o ID do bloco não muda). \`--simular\` valida e rasteriza sem gravar. Tipos: cronograma, linha-do-tempo, passos, composição genérica, vetores, matriz, distribuição de trabalho e fluxograma. O JSON dos tipos comuns fica comentado no TikZ. Com \`--png\` (sem valor) o PNG local é anexado à Figura; isso requer TeX Live (xelatex, pdftoppm, standalone e TikZ).
+
+- Para composições com imagens reutilizáveis, o JSON usa \`resources: [{id, imagem}]\`, \`instancias: [{id, recurso, rotulo, estado, x?, y?}]\` e \`setas: [{de, para, rotulo?, estilo?}]\`. Exemplo: \`resources\` aponta para \`imagens/pessoa.svg\`; duas instâncias podem reutilizar o mesmo recurso. Coordenadas \`x\` e \`y\` são centros em milímetros; sem elas a CLI distribui os cartões em grade. A CLI rejeita cortes, cartões sobrepostos e altura superior a 240 mm. SVG requer ImageMagick com delegate RSVG; só referências locais e fragmentos internos são aceitos. Ao inserir com \`--png\`, \`d.diagrama\` conserva a fonte estruturada e os SVGs originais; os PNGs relativos usados pelo TikZ também viajam em modelos. Para regerar depois de importar o modelo, exporte \`d.diagrama\` para JSON e use \`--atualizar ID_FIGURA --png\`.
+- Conferência: \`conferir --alerta-titulos-vazios --alerta-paragrafos-repetidos --alerta-exercicio-sem-resolucao\` liga os alertas OPCIONAIS (informam, não reprovam) e \`--limite-codigo N\` troca o limite de colunas de código (padrão 37; a gravação RECUSA linha maior, sem truncar; 0 desliga).
+- Linha do tempo (figura EDITÁVEL, \`"T":"L"\`): grave em linha.json e insira com \`python3 artbook.py inserir --tipo linha-do-tempo --depois ID --dados-arquivo linha.json --simular\` (repita sem \`--simular\` para gravar). Editar uma existente é \`alterar --id ID --dados-arquivo linha.json\`.
+  {"eventos":"Início do projeto | 2024\nPrimeiro protótipo | 2025\nEntrega final | 2026 | marco","escala":"sequencia","orientacao":"horizontal","mostrarDatas":true,"legenda":"Linha do tempo do projeto.","credito":"Autoria Própria","etiqueta":"fig:tempo"}
+  Em \`eventos\` vai UMA LINHA POR EVENTO, no formato \`Rótulo | data | marco\`: o terceiro campo é opcional e desenha o losango do marco (entrega, defesa, publicação); o mínimo é 2 e o máximo 12 eventos. \`escala\` é \`sequencia\` (posição pela ordem) ou \`proporcional\` (pela data, que entende \`2024\`, \`2025-1\`, \`2025-02-15\`, \`15/02/2025\`, \`mar/2025\`, \`2025-S2\` e \`08:30\`); sem data reconhecível a figura avisa e sai em sequência. \`orientacao\` é \`horizontal\` ou \`vertical\`, e \`mostrarDatas\` liga/desliga as datas. O Python NÃO desenha: o site gera o SVG da folha e o TikZ do \`.tex\` — não grave imagem nem TikZ neste bloco.
 - \`python3 artbook.py tipos --tipo paragrafo\`: mostra campos e defaults.
 - Para texto longo ou LaTeX, grave o texto literal em arquivo UTF-8 e use
   \`python3 artbook.py inserir --tipo paragrafo --depois ID --campo texto --texto-arquivo texto.txt\`.
@@ -116,8 +133,15 @@ COMANDOS DA CLI
   Se a simulação estiver correta, rode de novo sem \`--simular\`. Cada operação
   de inserção aceita \`alias\`, e as seguintes podem referenciar \`depois_ref\` ou
   \`antes_ref\`. O arquivo só é gravado quando o plano inteiro passa.
-- A CLI cria um backup \`projeto.ndjson.backup\` antes de gravar. Preserve-o.
+- A CLI cria \`projeto.ndjson.backup\` antes de gravar. A saída JSON informa o caminho em \`backup\` e oferece \`recuperacao.comando\`: ele copia o backup para um arquivo recuperado com nome único e valida a cópia com \`conferir\`, sem sobrescrever o projeto atual. Confira o arquivo recuperado antes de usá-lo.
   Não edite o código do editor Artbook; \`artbook.py\` é a interface deste projeto.
+
+MATERIAL DO ALUNO E DO PROFESSOR
+- Cada bloco pode levar \`_papel\` no \`d\`: "enunciado", "dica", "resolucao" ou "orientacao". A versão do aluno omite dica, resolução e orientação (configurável); NADA é deduzido do texto — sem marcação, o bloco entra em todas as versões.
+- O exercício é um GRUPO, não um tipo de bloco: os blocos com o mesmo \`_grupo\` (ex.: "exercicio-a") formam a unidade que se move, duplica e oculta. Os atributos do grupo moram em \`m.material.grupos\`: {"tipo":"proposto","titulo":"","papel":null,"ocultoNaImpressao":false} (tipo: proposto, resolvido, dupla ou outro; \`outro\` não entra no recorte de exercícios).
+- A configuração do documento mora no CABEÇALHO, em \`m.material\`: {"versao":"professor" ou "aluno","somenteExercicios":true ou false,"layout":"uma-coluna" ou "duas-colunas","ocultosNoAluno":["dica","resolucao","orientacao"],"grupos":{…}}. A CLI não reescreve o cabeçalho: use o site (Documento → Material) e preserve o que já existe ao montar o projeto.
+- As atividades são respondidas NO PAPEL. Use o bloco "espaco-resposta" ("T":"R") com \`rotulo\`, \`linhas\` (1 a 30) e \`estilo\` ("linhas", "quadriculado" ou "caixa"). Não existe campo de resposta no site; o bloco imprime as linhas para o aluno escrever à mão.
+- "diagrama-cuda" (a linha usa \`"T":"diagrama-cuda"\`, sem chave curta) é uma figura configurável: grid/bloco em 1D–3D, \`n\` para a regra i < n, \`modo\` (estrutura, indices, trabalho), \`destaques\` (índices separados por vírgula) e textos de legenda/crédito/etiqueta. O desenho é derivado dos dados — nunca guarde só a imagem.
 
 O ARQUIVO projeto.ndjson
 - UTF-8, um objeto JSON por linha. Sem colchetes em volta e sem vírgula entre
@@ -468,7 +492,7 @@ REGRAS DO TEMPLATE
 ${regrasTemplate}
 
 OUTROS ARQUIVOS
-O schema de cada linha está em \`artbook.schema.json\`. A skill deste projeto fica em \`.claude/skills/editar-projeto-artbook/SKILL.md\` (e em \`.agents/skills/\`). Não apague \`projeto.ndjson.backup\`: ele guarda a versão anterior ao último salvamento.
+O schema de cada linha está em \`artbook.schema.json\`. A skill deste projeto fica em \`.claude/skills/editar-projeto-artbook/SKILL.md\` (e em \`.agents/skills/\`). O guia de uso dos recursos (exercícios, material do aluno/professor, resposta impressa, diagrama CUDA, diagramas por JSON e comandos da CLI) está em \`GUIA-RECURSOS.md\`, nesta mesma pasta. Não apague \`projeto.ndjson.backup\`: ele guarda a versão anterior ao último salvamento.
 `;
   const skill = `---
 name: editar-projeto-artbook
@@ -489,6 +513,10 @@ ${regrasTemplate}
   return {
     'AGENTS.md': agents,
     'CLAUDE.md': claude,
+    // O guia de uso acompanha a pasta: é o que ensina o professor (e a IA) a
+    // usar exercícios, material do aluno, resposta impressa e diagramas. O
+    // marcador no topo é o que faz a próxima atualização regravá-lo.
+    [NOME_DO_GUIA]: `<!-- ${MARCADOR} -->\n${GUIA_RECURSOS}`,
     'artbook.py': gerarCliPython(VERSAO_ARQUIVOS_INSTRUCOES),
     'artbook.schema.json': JSON.stringify({ ...gerarSchema(), $comment: MARCADOR }, null, 2) + '\n',
     '.claude/skills/editar-projeto-artbook/SKILL.md': skill,
@@ -504,6 +532,22 @@ export function arquivosDoAgente(textoProjeto: string): Record<string, string> {
 /** O nome da skill de um template (pasta e campo `name` do SKILL.md). */
 export const nomeSkillDoTemplate = (perfil: string): string => `template-${perfil}`;
 
+/**
+ * A composição da página em UMA linha, para a skill do template. A folha de
+ * composição livre tem duas colunas IGUAIS e o autor escolhe o lado de cada
+ * bloco — não é o "nota e texto" do Artbook, e dizer o contrário confundiria a
+ * IA que edita o projeto.
+ */
+function composicaoDaSkill(perfil: PerfilDocumento): string {
+  if (perfil.composicao === 'poster') return 'pôster acadêmico em três colunas';
+  if (perfil.colunasLivres) {
+    return 'duas colunas IGUAIS (texto à esquerda, notas à direita); o campo '
+      + '`coluna` do bloco escolhe o lado, e sem ele o bloco vai para a esquerda';
+  }
+  if (perfil.composicao === 'duas-colunas') return 'duas colunas independentes (nota e texto)';
+  return 'uma coluna';
+}
+
 function skillDoTemplate(perfil: PerfilDocumento): string {
   const nome = nomeSkillDoTemplate(perfil.id);
   return `---
@@ -517,7 +561,7 @@ description: ${JSON.stringify(`Editar um projeto Artbook do template ${perfil.no
 ESTE TEMPLATE
 - Nome: ${perfil.nome} (id \`${perfil.id}\`).
 - ${perfil.descricao}
-  - Composição da página: ${perfil.composicao === 'poster' ? 'pôster acadêmico em três colunas' : perfil.composicao === 'duas-colunas' ? 'duas colunas independentes (nota e texto)' : 'uma coluna'}.
+  - Composição da página: ${composicaoDaSkill(perfil)}.
 
 COMO RECONHECER O PROJETO
 Cada projeto mora numa subpasta desta pasta: \`<projeto>/projeto.ndjson\`. A primeira

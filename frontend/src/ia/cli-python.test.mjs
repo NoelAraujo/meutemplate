@@ -90,6 +90,73 @@ test('CLI Python valida, aplica operações em lote e preserva o projeto em falh
   assert.deepEqual(readFileSync(projeto), bytesAntes);
 });
 
+test('CLI visualiza estrutura, filtra busca e pré-visualiza substituição segura', (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'artbook-cli-busca-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const projeto = path.join(dir, 'projeto.ndjson');
+  const cli = path.join(dir, 'artbook.py');
+  writeFileSync(cli, gerarCliPython(5));
+  writeFileSync(path.join(dir, 'artbook.schema.json'), JSON.stringify(gerarSchema()));
+  const documento = [
+    { f: 'artbook/ndjson/1', v: 4, l: false, n: false, p: { id: 'artbook', versao: 1 }, m: {} },
+    { i: 'cap-1', T: 'c', d: { numero: '', prefixo: '', titulo: 'Introdução' } },
+    { i: 'sec-1', T: 's', d: { ...defaultsDoTipo('secao'), titulo: 'Contexto' } },
+    { i: 'banana-id', T: 'p', d: { texto: 'banana banana' } },
+    { i: 'cap-2', T: 'c', d: { numero: '', prefixo: '', titulo: 'Resultados' } },
+    { i: 'par-2', T: 'p', d: { texto: 'Banana distante' } },
+    { i: 'tab-1', T: 't', d: { ...defaultsDoTipo('tabela'), tabela: { linhas: [['banana']] } } },
+  ];
+  const original = documento.map((bloco) => JSON.stringify(bloco)).join('\n') + '\n';
+  writeFileSync(projeto, original);
+  const run = (...args) => spawnSync('python3', [cli, '--projeto', projeto, ...args], { encoding: 'utf8' });
+  const json = (resultado) => {
+    assert.equal(resultado.stderr, '', resultado.stderr);
+    let valor;
+    try { valor = JSON.parse(resultado.stdout); } catch { assert.fail(`saída JSON inválida: ${resultado.stdout}`); }
+    return { resultado, valor };
+  };
+
+  const estruturaRun = run('estrutura');
+  assert.equal(estruturaRun.status, 0, estruturaRun.stdout);
+  const estrutura = json(estruturaRun).valor;
+  const ajuda = run('--help');
+  assert.equal(ajuda.status, 0, ajuda.stderr);
+  for (const comando of ['estrutura', 'mostrar', 'buscar', 'substituir']) assert.match(ajuda.stdout, new RegExp(comando, 'u'));
+  assert.equal(estrutura.capitulos.length, 2);
+  assert.equal(estrutura.capitulos[0].id, 'cap-1');
+  assert.equal(estrutura.capitulos[0].secoes[0].id, 'sec-1');
+  assert.equal(estrutura.capitulos[0].secoes[0].blocos, 2);
+  const mostrar = json(run('mostrar', '--capitulo', '1')).valor;
+  assert.deepEqual(mostrar.blocos.map((bloco) => bloco.id), ['cap-1', 'sec-1', 'banana-id']);
+  const busca = json(run('buscar', 'banana', '--capitulo', '1', '--tipo', 'paragrafo', '--campo', 'texto')).valor;
+  assert.equal(busca.total, 2);
+  assert.equal(busca.ocorrencias[0].id, 'banana-id');
+  const literal = json(run('buscar', 'ban.na', '--capitulo', '1')).valor;
+  assert.equal(literal.total, 0);
+  const regex = json(run('buscar', 'ban.na', '--capitulo', '1', '--regex')).valor;
+  assert.equal(regex.total, 2);
+  const celula = json(run('buscar', 'banana', '--tipo', 'tabela', '--campo', 'tabela.linhas.0.0')).valor;
+  assert.equal(celula.total, 1);
+  assert.equal(celula.ocorrencias[0].campo, 'tabela.linhas.0.0');
+
+  const antes = readFileSync(projeto);
+  const previa = json(run('substituir', 'banana', 'mamão', '--capitulo', '1', '--campo', 'texto', '--simular')).valor;
+  assert.equal(previa.simulado, true);
+  assert.deepEqual(readFileSync(projeto), antes);
+  assert.deepEqual(previa.alteracoes.map((a) => a.id), ['banana-id']);
+  assert.equal(previa.alteracoes[0].campos[0].ocorrencias, 2);
+  const latexLiteral = json(run('substituir', 'banana', String.raw`\frac{a}{b}`, '--capitulo', '1', '--campo', 'texto', '--simular')).valor;
+  assert.equal(latexLiteral.alteracoes[0].campos[0].depois, String.raw`\frac{a}{b} \frac{a}{b}`);
+  const aplicada = json(run('substituir', 'banana', 'mamão', '--capitulo', '1', '--campo', 'texto', '--aplicar')).valor;
+  assert.equal(aplicada.gravado, true);
+  assert.equal(readFileSync(path.join(dir, 'projeto.ndjson.backup'), 'utf8'), original);
+  const final = readFileSync(projeto, 'utf8').trimEnd().split('\n').map((linha) => JSON.parse(linha));
+  assert.equal(final.find((bloco) => bloco.i === 'banana-id').d.texto, 'mamão mamão');
+  assert.equal(final.find((bloco) => bloco.i === 'banana-id').i, 'banana-id');
+  assert.equal(final.find((bloco) => bloco.i === 'cap-1').i, 'cap-1');
+  assert.equal(final.find((bloco) => bloco.i === 'par-2').d.texto, 'Banana distante');
+});
+
 // O `_posTextual` NÃO é uma particularidade da UNIP: a UNIFESP usa o mesmo
 // mecanismo com outro grupo e outro rótulo. A skill da UNIFESP manda usar
 // `__apendice-unifesp`, e o `artbook.py` recusava — o script contradizia a

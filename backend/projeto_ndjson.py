@@ -12,6 +12,7 @@ TIPO_PARA_CHAVE = {
     'capitulo': 'c', 'secao': 's', 'paragrafo': 'p', 'equacao': 'e',
     'prancha': 'P', 'tabela': 't', 'figura': 'f', 'codigo': 'k',
     'referencia': 'r', 'lista': 'l', 'nota-lateral': 'n', 'citacao': 'q',
+    'espaco-resposta': 'R', 'linha-do-tempo': 'L',
     'pretextuais-ita': 'I', 'pretextuais-unifesp': 'U',
 }
 CHAVE_PARA_TIPO = {chave: tipo for tipo, chave in TIPO_PARA_CHAVE.items()}
@@ -31,6 +32,10 @@ def decodificar(texto):
     if not isinstance(cabecalho, dict) or cabecalho.get('f') not in FORMATOS:
         raise ValueError(f'cabeçalho {" ou ".join(FORMATOS)} ausente')
     projeto = {
+        'extrasCabecalho': {
+            chave: valor for chave, valor in cabecalho.items()
+            if chave not in {'f', 'v', 'l', 'n', 'p', 'm'}
+        },
         'versao': cabecalho.get('v'),
         'literal': cabecalho.get('l'),
         'nocite': cabecalho.get('n'),
@@ -49,6 +54,10 @@ def decodificar(texto):
                 or 'd' not in registro):
             raise ValueError(f'linha {numero}: registro de bloco inválido')
         bloco = {
+            **{
+                chave: valor for chave, valor in registro.items()
+                if chave not in {'i', 'T', 'd', 'C'}
+            },
             'id': registro['i'],
             'tipo': CHAVE_PARA_TIPO.get(registro['T'], registro['T']),
             'dados': registro['d'],
@@ -62,6 +71,11 @@ def decodificar(texto):
 def codificar(projeto):
     """Codifica o objeto canônico com cabeçalho e uma linha por bloco."""
     cabecalho = {
+        **(projeto.get('extrasCabecalho') or {}),
+        **{
+            chave: valor for chave, valor in projeto.items()
+            if chave not in {'extrasCabecalho', 'versao', 'literal', 'nocite', 'estilo', 'metadadosAcademicos', 'blocks'}
+        },
         'f': FORMATO,
         'v': projeto.get('versao'),
         'l': bool(projeto.get('literal')),
@@ -74,6 +88,10 @@ def codificar(projeto):
     linhas = [json.dumps(cabecalho, ensure_ascii=False, separators=(',', ':'))]
     for bloco in projeto.get('blocks', []):
         registro = {
+            **{
+                chave: valor for chave, valor in bloco.items()
+                if chave not in {'id', 'tipo', 'dados', 'coluna', 'i', 'T', 'd', 'C'}
+            },
             'i': bloco.get('id'),
             'T': TIPO_PARA_CHAVE.get(bloco.get('tipo'), bloco.get('tipo')),
             'd': bloco.get('dados'),

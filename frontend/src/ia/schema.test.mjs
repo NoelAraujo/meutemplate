@@ -55,10 +55,38 @@ test('blocos montados com defaults passam no schema mínimo', () => {
   }
 });
 
+test('estilo do espaço de resposta usa as opções declaradas no catálogo', () => {
+  const ramo = ramosDeBloco.find(({ properties }) => properties.T.const === 'R');
+  const estilo = ramo.properties.d.properties.estilo;
+  assert.deepEqual(estilo.enum, ['linhas', 'quadriculado', 'caixa']);
+  assert.equal(ramo.properties.d.required.includes('estilo'), false, 'projetos antigos não tinham este campo');
+  assert.equal(validar({ i: 'b12345678', T: 'R', d: { rotulo: 'Resposta', linhas: '6' } }, ramo), true);
+  for (const valor of estilo.enum) {
+    assert.equal(validar({ i: 'b12345678', T: 'R', d: { rotulo: 'Resposta', linhas: '6', estilo: valor } }, ramo), true);
+  }
+  assert.equal(validar({ i: 'b12345678', T: 'R', d: { rotulo: 'Resposta', linhas: '6', estilo: 'fantasma' } }, ramo), false);
+});
+
 test('schema mínimo rejeita campo inventado e tipo de dado incorreto', () => {
   const ramo = ramosDeBloco.find(({ properties }) => properties.T.const === 'p');
   assert.equal(validar({ i: 'b12345678', T: 'p', d: { texto: 'ok', estilo: 'inventado' } }, ramo), false);
   assert.equal(validar({ i: 'b12345678', T: 'p', d: { texto: { x: 1 } } }, ramo), false);
+});
+
+test('schema aceita as marcações do material em todo bloco comum', () => {
+  const paragrafo = ramosDeBloco.find(({ properties }) => properties.T.const === 'p');
+  assert.deepEqual(validar({
+    i: 'b12345678', T: 'p',
+    d: { texto: 'ok', _papel: 'resolucao', _grupo: 'exercicio-banquete', _oculto: false },
+  }, paragrafo), true);
+  assert.equal(validar({ i: 'b12345678', T: 'p', d: { texto: 'ok', _papel: 'resposta' } }, paragrafo), false);
+  assert.equal(validar({ i: 'b12345678', T: 'p', d: { texto: 'ok', _oculto: 'sim' } }, paragrafo), false);
+  assert.equal(validar({ i: 'b12345678', T: 'p', d: { texto: 'ok', _grupo: 3 } }, paragrafo), false);
+  // O pré-textual é estrutural: não é peça de exercício nem se oculta.
+  const ita = ramosDeBloco.find(({ properties }) => properties.T.const === 'I');
+  assert.equal(Object.hasOwn(ita.properties.d.properties, '_papel'), false);
+  assert.equal(Object.hasOwn(ita.properties.d.properties, '_grupo'), false);
+  assert.equal(Object.hasOwn(ita.properties.d.properties, '_oculto'), false);
 });
 
 test('schema da prancha valida os formatos imagem, equação, TikZ e gráfico', () => {

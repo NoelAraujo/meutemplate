@@ -2,6 +2,7 @@ import { CATALOGO, type CampoCatalogo, type TipoCatalogo } from '../blocks/catal
 import { FORMATOS_NDJSON_ACEITOS } from '../projeto.mts';
 import { PALETAS, TIPOS_DE_FIGURA } from '../math/figuras-opcoes.mts';
 import { VERSAO_INSTRUCOES } from './instrucoes.mts';
+import { PAPEIS } from '../material.mts';
 
 export type EsquemaJSON = Record<string, unknown>;
 
@@ -24,6 +25,7 @@ function esquemaDoCampo(campo: CampoCatalogo, padrao: unknown): EsquemaJSON {
       esquema = Array.isArray(padrao) && padrao.every((item) => typeof item === 'string')
         ? { type: 'array', items: { type: 'string' } }
         : { type: 'string' };
+      if (campo.valores) esquema.enum = [...campo.valores];
       break;
     case 'imagem':
       esquema = { type: 'string' };
@@ -143,6 +145,26 @@ function esquemaDeBloco(tipo: TipoCatalogo): EsquemaJSON {
     if (linhas?.items?.properties?.figura) {
       linhas.items.properties.figura = { anyOf: [ESQUEMA_DA_SUBFIGURA, { type: 'null' }] };
     }
+  }
+  if (!tipo.tipo.startsWith('pretextuais-')) {
+    // Marcações do MATERIAL — valem em todo bloco comum e são a única fonte da
+    // versão do aluno e do material de exercícios (`src/material.mts`). Sem
+    // elas aqui, o `artbook.py` recusaria um projeto com um bloco marcado: o
+    // `_oculto` já era recusado antes desta entrada existir.
+    propriedades._oculto = {
+      type: 'boolean',
+      description: 'O bloco continua no projeto, mas não aparece na folha nem na impressão.',
+    };
+    propriedades._papel = {
+      enum: [...PAPEIS],
+      description: 'Categoria marcada pelo autor: enunciado, dica, resolução ou orientação ao professor. '
+        + 'A versão do aluno omite dica, resolução e orientação, conforme m.material.ocultosNoAluno.',
+    };
+    propriedades._grupo = {
+      type: 'string',
+      description: 'Nome do grupo a que o bloco pertence (ex.: exercicio-banquete). Os blocos do grupo '
+        + 'formam uma unidade de exercício; os atributos ficam em m.material.grupos.',
+    };
   }
   if (!tipo.tipo.startsWith('pretextuais-')) propriedades._posTextual = {
     type: 'object',
