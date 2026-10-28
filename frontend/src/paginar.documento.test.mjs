@@ -99,18 +99,32 @@ test('páginas pré-textuais TG ITA viram folhas A4 inteiras com fólio romano e
     bloco('t1', 'tabela', { legenda: 'Dados comparativos', tabela: { linhas: [['A'], ['B']] } }),
   ], estilo: { id: 'tg-ita', versao: 1 } }, blocks, { composicao: 'uma-coluna' });
   const especiais = r.paginas.map((pagina) => pagina.paginaEspecial).filter(Boolean);
-  assert.equal(especiais.length, 13, '11 folhas base, mais as listas reais de figuras e tabelas');
+  // 10 folhas base (capa, rosto, ficha, aprovação, dedicatória, agradecimentos,
+  // epígrafe, resumo, abstract, sumário) + as duas listas que têm entradas.
+  // A folha em branco de paridade NÃO entra: frente e verso nasce desligado no
+  // TG ITA (é o interruptor "Frente e verso (anverso)" do bloco pré-textual).
+  assert.equal(especiais.length, 12, '10 folhas base, mais as listas reais de figuras e tabelas');
   assert.equal(especiais[0].id, 'capa');
   assert.equal(r.paginas[0].folioSimples, '', 'a capa não mostra fólio');
   assert.equal(r.paginas[1].folioSimples, '', 'folha de rosto não exibe fólio');
   assert.equal(r.paginas[2].folioSimples, '', 'verso da folha de rosto não exibe fólio');
   assert.equal(r.paginas[3].folioSimples, 'iv');
-  assert.equal(r.paginas[7].folioSimples, 'viii', 'folha em branco mantém o fólio do modelo');
+  // Sem folha em branco, o resumo ocupa o fólio viii — a contagem romana segue
+  // a mesma do modelo, só não pula a folha.
+  assert.equal(r.paginas[7].folioSimples, 'viii', 'o resumo recebe o fólio viii');
   assert.ok(especiais.some((pagina) => pagina.id === 'lista-figuras'));
   assert.ok(especiais.some((pagina) => pagina.id === 'lista-tabelas'));
-  assert.match(especiais.find((pagina) => pagina.id === 'lista-figuras').html, /data-ref-page="f1">14</);
-  assert.match(especiais.find((pagina) => pagina.id === 'lista-tabelas').html, /data-ref-page="t1">14</);
-  assert.match(especiais.find((pagina) => pagina.id === 'sumario').html, /data-ref-page="cap-ita">14</,
+  // As referências das listas e do sumário apontam para a página REAL do corpo
+  // (o número muda com o layout; o que importa é apontar para onde o bloco caiu).
+  const paginaDaFigura = r.paginas.find((pagina) => idsDosItens(pagina.texto).includes('f1')).numero;
+  const paginaDaTabela = r.paginas.find((pagina) => idsDosItens(pagina.texto).includes('t1')).numero;
+  const paginaDoCapitulo = r.paginas.find((pagina) => pagina.capituloId === 'cap-ita').numero;
+  assert.match(especiais.find((pagina) => pagina.id === 'lista-figuras').html,
+    new RegExp(`data-ref-page="f1">${paginaDaFigura}<`, 'u'));
+  assert.match(especiais.find((pagina) => pagina.id === 'lista-tabelas').html,
+    new RegExp(`data-ref-page="t1">${paginaDaTabela}<`, 'u'));
+  assert.match(especiais.find((pagina) => pagina.id === 'sumario').html,
+    new RegExp(`data-ref-page="cap-ita">${paginaDoCapitulo}<`, 'u'),
     'capítulo entra no sumário com a página do cabeçalho');
   assert.ok(r.paginas.some((pagina) => idsDosItens(pagina.texto).includes('f1')));
   const artbook = paginar({ literal: false, nocite: false, estilo: { id: 'artbook', versao: 1 }, blocks: [
@@ -167,6 +181,9 @@ function resumo(r) {
 
 /** Pagina o exemplo da aula 01 na escala de entrelinha pedida. */
 function paginarExemplo(escala = 1) {
+  // Medidas do livro reinstaladas: um teste anterior pode ter trocado o `:root`
+  // para A4, e o golden de páginas depende da geometria do Artbook.
+  instalarDomFalso(MEDIDAS_DO_LIVRO);
   definirEscalaDeLinha(escala);
   limparCacheDeMedidas();
   return paginar({ blocks: exemploAula01(), literal: false, nocite: false }, blocks);

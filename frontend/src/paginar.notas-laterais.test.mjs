@@ -65,12 +65,21 @@ test('prancha inicial não desloca a nota para depois da página do alvo', () =>
   assert.equal(posicao(paginas, 'n', 'nota').pagina, posicao(paginas, 'alvo', 'texto').pagina);
 });
 
-test('nota que não cabe abaixo do alvo segue para outra folha sem desaparecer', () => {
+test('nota longa continua entre folhas sem perder texto nem vínculo com o alvo', () => {
   const lista = Array.from({ length: 7 }, (_, i) => par(`antes-${i}`));
-  const paginas = render([...lista, par('alvo'), nota('n', 'alvo', 'Nota com várias linhas de conteúdo. '.repeat(20))]);
-  const lateral = posicao(paginas, 'n', 'nota');
+  const corpo = `Introdução da nota.\n\n${Array.from({ length: 360 }, (_, i) => `palavra${String(i).padStart(3, '0')}`).join(' ')}`;
+  const paginas = render([...lista, par('alvo'), nota('n', 'alvo', corpo)]);
+  const partes = paginas.flatMap((pagina, indice) => (pagina.nota?.itens || [])
+    .filter(({ f }) => f.id === 'n')
+    .map(({ f }) => ({ pagina: indice, f })));
+  const lateral = partes[0];
   const alvo = posicao(paginas, 'alvo', 'texto');
-  assert.ok(lateral.pagina > alvo.pagina);
-  assert.ok(Number.isFinite(lateral.y));
-  assert.equal(paginas.flatMap(p => p.nota.itens).filter(({ f }) => f.id === 'n').length, 1);
+  assert.equal(lateral.pagina, alvo.pagina);
+  assert.ok(partes.length > 1, 'a nota precisa continuar em mais de uma parte');
+  assert.ok(partes.some(({ pagina }) => pagina > alvo.pagina), 'a continuação chega à folha seguinte');
+  assert.ok(partes.every(({ f }) => f.blocoLateral === 'alvo'));
+  assert.deepEqual(partes.map(({ pagina }) => pagina), partes.map(({ pagina }) => pagina).slice().sort((a, b) => a - b));
+  const html = partes.map(({ f }) => f.html).join(' ');
+  const encontradas = [...html.matchAll(/palavra\d{3}/g)].map(([palavra]) => palavra);
+  assert.deepEqual(encontradas, Array.from({ length: 360 }, (_, i) => `palavra${String(i).padStart(3, '0')}`));
 });

@@ -36,6 +36,9 @@ import { esc } from '../esc.ts';
 import { textoSimples } from '../inline.ts';
 import { TIPO_BLOCO, TIPO_LINHA_PRANCHA } from '../constants.ts';
 import {
+  ROTULO_PAPEL, blocoVisivel, materialDoDocumento, nomeDoGrupo, papelDoBloco,
+} from '../material.mts';
+import {
   blocosDaLinha, linhaDoBloco, linhasComFigura, modeloParaFiguras, tipoDaLinha,
   type LinhaPrancha,
 } from '../blocks/prancha.mts';
@@ -653,16 +656,34 @@ export function criarListasDeBlocos({
     li.dataset.id = id;
     li.className = `nivel ${nivel}`;
     if (b?.dados?._oculto === true) li.classList.add('bloco-oculto');
+    if (b && !blocoVisivel(b, materialDoDocumento(st.doc.metadadosAcademicos))) {
+      li.classList.add('bloco-fora-da-versao');
+    }
     li.setAttribute('aria-selected', String(id === st.selecao));
     const numero = String(ctx.numeros.get(id) || b?.dados?.numero || '');
     const titulo = String(b?.dados?.titulo ?? '');
     li.innerHTML = SETA_DA_LINHA
       + `<span class="ord">${esc(numero)}</span>`
-      + `<span class="rot">${b?.dados?._oculto === true ? '<span class="marca marca-oculto" title="Não aparece na folha nem na impressão">oculto</span> ' : ''}`
+      + `<span class="rot">${b?.dados?._oculto === true ? '<span class="marca marca-oculto" title="Não aparece na folha nem na impressão">oculto</span> ' : ''}${b ? marcaMaterial(b) : ''}`
       + `<b>${esc(titulo)}</b></span>`
       + ACOES_DA_LINHA
       + '<div class="filhos"><ol class="nivel-filhos"></ol></div>';
     return li;
+  }
+
+  /**
+   * As marcas do material na linha: o papel do bloco e o grupo a que ele
+   * pertence. Sem marcação não há marca — a lista não inventa categoria.
+   */
+  function marcaMaterial(b: BlocoDaLista): string {
+    const papel = papelDoBloco(b);
+    const grupo = nomeDoGrupo(b);
+    return (papel
+      ? `<span class="marca marca-papel" title="Papel marcado pelo autor no material">${esc(ROTULO_PAPEL[papel])}</span> `
+      : '')
+      + (grupo
+        ? `<span class="marca marca-grupo" title="Blocos com este nome formam um grupo (exercício)">${esc(grupo)}</span> `
+        : '');
   }
 
   /** Uma linha da lista de blocos (serve para as duas listas). */
@@ -687,11 +708,16 @@ export function criarListasDeBlocos({
     const li = document.createElement('li');
     li.dataset.id = b!.id;
     if (b!.dados?._oculto === true) li.classList.add('bloco-oculto');
+    // A versão do material pode omitir o bloco da folha sem tirá-lo do projeto:
+    // a linha continua aqui, apagada, com o papel e o grupo que o autor marcou.
+    if (!blocoVisivel(b!, materialDoDocumento(st.doc.metadadosAcademicos))) {
+      li.classList.add('bloco-fora-da-versao');
+    }
     li.setAttribute('aria-selected', String(b!.id === st.selecao));
     const nomeBloco = b!.tipo === TIPO_BLOCO.PRANCHA && st.doc.estilo?.id !== 'artbook'
       ? 'Figura composta' : def.label;
     li.innerHTML = `<span class="ord" title="Arraste para mover">${ordem}</span>`
-      + `<span class="rot">${b!.dados?._oculto === true ? '<span class="marca marca-oculto" title="Não aparece na folha nem na impressão">oculto</span> ' : ''}${marca} <b>${esc(nomeBloco)}</b> <span>${esc(resumo)}</span></span>`
+      + `<span class="rot">${b!.dados?._oculto === true ? '<span class="marca marca-oculto" title="Não aparece na folha nem na impressão">oculto</span> ' : ''}${marcaMaterial(b!)}${marca} <b>${esc(nomeBloco)}</b> <span>${esc(resumo)}</span></span>`
       + ACOES_DA_LINHA;
     // A prancha abre a sublista das células dela embaixo do próprio nome.
     if (b!.tipo === TIPO_BLOCO.PRANCHA) li.appendChild(listaDeCelulas(b!, ctx));

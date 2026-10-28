@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { CATALOGO } from './blocks/catalogo.mts';
 import { serializar, paraNDJSON, parsear, validar, migrar, abrir, VERSAO_ATUAL,
   FORMATO_NDJSON, FORMATOS_NDJSON_ACEITOS } from './projeto.mts';
+import * as st from './state.ts';
 
 // O registry real importa módulos de desenho que precisam de DOM. No Node,
 // a validação usa os mesmos defaults puros que alimentam esses módulos.
@@ -59,6 +60,9 @@ function docCompleto() {
       { id: 'b21', tipo: 'objeto-3d', dados: { ...registry['objeto-3d'].defaults,
         cena: { pontos: [[0, 0, 0]], esferas: [{ c: 0, r: 10 }], arestas: [] },
         nuvem: { capacidade: '3d.solido', entradas: {} } } },
+      { id: 'b24', tipo: 'espaco-resposta', dados: { ...registry['espaco-resposta'].defaults } },
+      { id: 'b25', tipo: 'diagrama-cuda', dados: { ...registry['diagrama-cuda'].defaults } },
+      { id: 'b26', tipo: 'linha-do-tempo', dados: { ...registry['linha-do-tempo'].defaults } },
     ],
   };
 }
@@ -76,12 +80,12 @@ test('serializar gera projeto com versão, opções e um bloco por entrada, sem 
   assert.equal(p.blocks.length, doc.blocks.length);
   // `coluna` só aparece quando difere do padrão do tipo.
   assert.deepEqual(p.blocks.map((b) => b.coluna ?? null),
-    [null, null, null, null, 'nota', null, null, null, null, null, null, 'nota', null, null, null, null, null, null, null, null, null, null, null]);
+    [null, null, null, null, 'nota', null, null, null, null, null, null, 'nota', null, null, null, null, null, null, null, null, null, null, null, null, null, null]);
   // Nada de numeração congelada: número de figura/página é derivado na
   // renderização, nunca gravado.
   for (const b of p.blocks) assert.equal(Object.hasOwn(b, 'numero'), false);
   // Não muta o documento.
-  assert.equal(doc.blocks.length, 23);
+  assert.equal(doc.blocks.length, 26);
 });
 
 test('serializar cobre todos os tipos do registry (nenhum tipo ficou de fora)', () => {
@@ -491,4 +495,40 @@ test('pré-textual fora do perfil não permite JSON inválido, IDs repetidos, ti
     assert.equal(r.doc, null);
     assert.ok(r.erros.length);
   }
+});
+
+test('site abre e salva metadados da CLI, dados futuros e extensões NDJSON sem apagá-los', () => {
+  const original = [
+    JSON.stringify({
+      f: FORMATO_NDJSON, v: 4, l: false, n: false,
+      p: { id: 'artbook', versao: 1 },
+      m: { material: { layout: 'duas-colunas' }, extensaoDaCli: { versao: 2 } },
+      campoCabecalhoFuturo: { autor: 'outro produtor' },
+    }),
+    JSON.stringify({
+      i: 'p1', T: 'p', campoRegistroFuturo: 'preservado',
+      d: { texto: 'Antes.', _grupo: 'exercicio-a', _papel: 'enunciado', campoFuturo: { chave: 7 } },
+    }),
+  ].join('\n') + '\n';
+  const aberto = abrir(original, registry);
+  assert.equal(aberto.ok, true, aberto.erros.join('\n'));
+  st.carregarDocumento(aberto.doc);
+  st.checkpoint();
+  st.doc.extrasCabecalho = { sobrescritoTemporariamente: true };
+  assert.equal(st.undo(), true);
+  assert.deepEqual(st.doc.extrasCabecalho, { campoCabecalhoFuturo: { autor: 'outro produtor' } });
+  st.doc.blocks[0].dados.texto = 'Editado pelo site.';
+
+  const salvo = paraNDJSON(serializar(st.doc)).trim().split('\n').map((linha) => JSON.parse(linha));
+  assert.deepEqual(salvo[0].m, { material: { layout: 'duas-colunas' }, extensaoDaCli: { versao: 2 } });
+  assert.deepEqual(salvo[0].campoCabecalhoFuturo, { autor: 'outro produtor' });
+  assert.equal(salvo[1].campoRegistroFuturo, 'preservado');
+  assert.deepEqual(salvo[1].d, {
+    texto: 'Editado pelo site.', _grupo: 'exercicio-a', _papel: 'enunciado', campoFuturo: { chave: 7 },
+  });
+
+  const reaberto = abrir(salvo.map((linha) => JSON.stringify(linha)).join('\n'), registry);
+  assert.equal(reaberto.ok, true, reaberto.erros.join('\n'));
+  assert.deepEqual(reaberto.doc.extrasCabecalho, { campoCabecalhoFuturo: { autor: 'outro produtor' } });
+  assert.equal(reaberto.doc.blocks[0].campoRegistroFuturo, 'preservado');
 });

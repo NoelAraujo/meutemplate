@@ -141,7 +141,10 @@ test('parágrafo: a parte justifica a última linha, o resto não herda isso', (
   const corte = f.fatiar(espacoQueCorta(f));
   assert.ok(corte);
   assert.match(corte.parte.html, /text-align-last:justify/);
-  assert.match(corte.resto.html, /^<p class="par">/, 'o resto não deve justificar a última linha');
+  // O resto carrega `data-continuacao-de` (o separador que a edição usa para
+  // rejuntar a continuação); o que NÃO pode haver é o `text-align-last:justify`.
+  assert.match(corte.resto.html, /^<p class="par"(?:\s[^>]*)?>/u, 'o resto não deve justificar a última linha');
+  assert.doesNotMatch(corte.resto.html, /text-align-last:justify/u);
 });
 
 // ---------------------------------------------------------------------------

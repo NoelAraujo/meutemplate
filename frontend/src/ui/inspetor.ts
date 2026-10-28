@@ -37,6 +37,11 @@ import {
 } from './referencia-controles.mts';
 import type { BlocoReferencia } from './referencia-controles.mts';
 import { blocks } from '../blocks/registry.ts';
+import {
+  PAPEIS, ROTULO_PAPEL, ROTULO_TIPO_GRUPO, TIPOS_GRUPO, blocosDoGrupo, comMaterial,
+  duplicarGrupo, grupoDoMaterial, materialDoDocumento, moverGrupo, nomeDoGrupo,
+  normalizarMaterial, papelDoBloco, type TipoGrupo,
+} from '../material.mts';
 import { MODELOS, capacidadeDoModelo, gradeDoModelo, linhasComFigura, modeloAceitaRecorte, modeloPorId } from '../blocks/prancha.mts';
 import type { EntradaPrancha } from '../blocks/prancha.mts';
 import { COLUNA, DATA_ATTR, TIPO_BLOCO, TIPO_CAMPO, TIPO_LINHA_PRANCHA } from '../constants.ts';
@@ -461,17 +466,26 @@ export function criarInspetor({
   }
 
   function usaUmaColuna(): boolean {
-    const composicao = resolverPerfil(catalogoPadrao, estado.doc)?.composicao;
-    return composicao !== 'duas-colunas';
+    const perfil = resolverPerfil(catalogoPadrao, estado.doc);
+    const material = materialDoDocumento(st.doc.metadadosAcademicos);
+    if (perfil?.id === 'artbook' && material.somenteExercicios) return material.layout === 'uma-coluna';
+    return perfil?.composicao !== 'duas-colunas';
   }
 
   /** A escolha de coluna só existe nas apresentações com duas colunas. */
   function campoColuna(def: DefinicaoInspetor, b: BlocoInspetor): string {
-    if (!def.trocaColuna || usaUmaColuna()) return '';
+    // Nas folhas de composição livre ("Página limpa · 2 colunas") QUALQUER bloco
+    // pode ir para qualquer coluna — é o usuário que monta a página. Nos demais
+    // perfis, só os tipos que declaram `trocaColuna` (citação, nota, figura…).
+    const colunasLivres = resolverPerfil(catalogoPadrao, estado.doc)?.colunasLivres === true;
+    if ((!def.trocaColuna && !colunasLivres) || usaUmaColuna()) return '';
     const atual = b.coluna || def.colunaPadrao;
-    return '<div class="campo"><label>Coluna</label><div class="colunas">'
-      + `<button data-coluna="texto" aria-pressed="${atual === COLUNA.TEXTO}">texto principal</button>`
-      + `<button data-coluna="nota" aria-pressed="${atual === COLUNA.NOTA}">notas laterais</button>`
+    const materialExercicios = resolverPerfil(catalogoPadrao, estado.doc)?.id === 'artbook'
+      && materialDoDocumento(st.doc.metadadosAcademicos).somenteExercicios;
+    const iguais = materialExercicios || colunasLivres;
+    return `<div class="campo"><label>${materialExercicios ? 'Coluna do exercício' : 'Coluna'}</label><div class="colunas">`
+      + `<button data-coluna="texto" aria-pressed="${atual === COLUNA.TEXTO}">${iguais ? 'esquerda' : 'texto principal'}</button>`
+      + `<button data-coluna="nota" aria-pressed="${atual === COLUNA.NOTA}">${iguais ? 'direita' : 'notas laterais'}</button>`
       + '</div></div>';
   }
 
@@ -723,6 +737,50 @@ export function criarInspetor({
       + '<span>Ocultar este bloco da impressão</span></label>'
       + '<div class="ajuda">O bloco continua salvo e editável. No LaTeX, fica dentro de <code>comment</code>; referências ficam comentadas no <code>.bib</code>.</div>'
       + '</div>';
+
+    // Material do aluno e do professor: o papel é a marcação do AUTOR (nada é
+    // deduzido do texto) e o grupo transforma uma sequência de blocos comuns na
+    // unidade do exercício. A decisão de quem aparece em cada versão fica em
+    // Documento → Material (ver `material.mts`).
+    if (!String(b.tipo || '').startsWith('pretextuais-')) {
+      const papelAtual = papelDoBloco(b) || '';
+      html += '<div class="campo material-do-bloco">'
+        + '<label class="campo-rotulo" for="material-papel">Papel no material</label>'
+        + '<select id="material-papel" class="campo" data-key="_papel">'
+        + '<option value=""' + (papelAtual ? '' : ' selected') + '>— Sem marcação —</option>'
+        + PAPEIS.map((papel) => `<option value="${esc(papel)}"${papelAtual === papel ? ' selected' : ''}>${esc(ROTULO_PAPEL[papel])}</option>`).join('')
+        + '</select>'
+        + '<label class="campo-rotulo" for="material-grupo">Grupo (exercício)</label>'
+        + `<input id="material-grupo" class="campo" type="text" data-key="_grupo" value="${esc(nomeDoGrupo(b))}" placeholder="ex.: exercicio-banquete">`
+        + '<div class="ajuda">Blocos com o mesmo grupo formam um exercício — o enunciado, a dica, a resolução e a figura dele. A versão do aluno omite dica, resolução e orientação; "somente exercícios" deixa o texto corrido de fora.</div>'
+        + '</div>';
+      // O grupo é uma UNIDADE: move e duplica inteiro, com os blocos na ordem
+      // em que estão. Só aparece quando o bloco já tem grupo.
+      const grupo = nomeDoGrupo(b);
+      if (grupo) {
+        const membros = blocosDoGrupo(st.doc.blocks, grupo).length;
+        const config = grupoDoMaterial(materialDoDocumento(st.doc.metadadosAcademicos), grupo);
+        const opcaoTipo = (tipo: TipoGrupo) => `<option value="${esc(tipo)}"${config.tipo === tipo ? ' selected' : ''}>${esc(ROTULO_TIPO_GRUPO[tipo])}</option>`;
+        const opcaoPapel = '<option value=""' + (config.papel ? '' : ' selected') + '>— Sem papel próprio —</option>'
+          + PAPEIS.map((papel) => `<option value="${esc(papel)}"${config.papel === papel ? ' selected' : ''}>${esc(ROTULO_PAPEL[papel])}</option>`).join('');
+        html += '<div class="campo material-grupo-acoes">'
+          + `<div class="ajuda"><b>${esc(grupo)}</b> · ${membros} bloco(s) neste exercício.</div>`
+          + '<label class="campo-rotulo" for="material-grupo-tipo">Natureza do grupo</label>'
+          + `<select id="material-grupo-tipo" class="campo" data-material-grupo="tipo">${TIPOS_GRUPO.map(opcaoTipo).join('')}</select>`
+          + '<label class="campo-rotulo" for="material-grupo-papel">Papel dos blocos sem marcação própria</label>'
+          + `<select id="material-grupo-papel" class="campo" data-material-grupo="papel">${opcaoPapel}</select>`
+          + `<label class="rotulo-checkbox campo-opcao"><input type="checkbox" data-material-grupo="ocultoNaImpressao"${config.ocultoNaImpressao ? ' checked' : ''}>`
+          + '<span>Ocultar o exercício da impressão</span></label>'
+          + `<label class="rotulo-checkbox campo-opcao"><input type="checkbox" data-material-grupo="paginaPropria"${config.paginaPropria ? ' checked' : ''}>`
+          + '<span>Começar em página nova</span></label>'
+          + '<div class="ajuda">O exercício continua no projeto e na lista; só não sai na folha nem na impressão.</div>'
+          + '<div class="material-grupo-botoes">'
+          + '<button type="button" class="campo-botao" data-material-acao="grupo-up" title="Mover o exercício inteiro para cima">↑ Subir o exercício</button>'
+          + '<button type="button" class="campo-botao" data-material-acao="grupo-down" title="Mover o exercício inteiro para baixo">↓ Descer o exercício</button>'
+          + '<button type="button" class="campo-botao" data-material-acao="grupo-dup" title="Duplicar o exercício inteiro, com IDs novos">⧉ Duplicar o exercício</button>'
+          + '</div></div>';
+      }
+    }
 
     // Só a dica PRÓPRIA do bloco (a da Prancha, a da Tabela…): a linha genérica
     // "o texto é editado na folha" se repetia em todo bloco e foi removida — não
@@ -1174,7 +1232,38 @@ export function criarInspetor({
     );
   }, true);
 
-  elInspetor.addEventListener('input', aoEditarCampo);
+  /** Muda um atributo do GRUPO (natureza, papel, ocultar) em `m.material`. */
+  function aoEditarGrupo(e: Event): boolean {
+    const alvo = e.target instanceof Element ? e.target : null;
+    const campo = alvo?.closest<HTMLInputElement | HTMLSelectElement>('[data-material-grupo]');
+    const b = estado.blocoPorId(estado.selecao);
+    const grupo = nomeDoGrupo(b);
+    if (!campo || !grupo) return false;
+    const material = materialDoDocumento(st.doc.metadadosAcademicos);
+    const config = grupoDoMaterial(material, grupo);
+    const chave = campo.dataset.materialGrupo!;
+    const valor = campo instanceof HTMLInputElement && campo.type === 'checkbox' ? campo.checked : campo.value;
+    const novo = normalizarMaterial({
+      ...material,
+      grupos: {
+        ...material.grupos,
+        [grupo]: {
+          ...config,
+          [chave]: chave === 'papel' ? (valor || null) : valor,
+        },
+      },
+    });
+    st.checkpoint();
+    st.doc.metadadosAcademicos = comMaterial(st.doc.metadadosAcademicos, novo);
+    st.salvar();
+    redesenhar({ inspetor: true });
+    return true;
+  }
+
+  elInspetor.addEventListener('input', (e: Event) => {
+    if (aoEditarGrupo(e)) return;
+    aoEditarCampo(e);
+  });
 
   // O texto da folha atualiza o state sem reconstruir o inspetor. Atualizamos
   // apenas este cartão, depois do listener de input do editor em #paginas.
@@ -1246,9 +1335,35 @@ export function criarInspetor({
     if (alvo?.closest('button[data-ins-acao]')) e.preventDefault();
   });
 
+  /**
+   * Mover/duplicar o GRUPO (o exercício inteiro). A conta é do `material.mts`
+   * — o inspetor só entrega o documento e o nome do grupo. Um clique é um
+   * passo do desfazer (`aplicarBlocos` faz o checkpoint).
+   */
+  function acaoDoGrupo(acao: string | undefined): void {
+    const b = estado.blocoPorId(estado.selecao);
+    const grupo = nomeDoGrupo(b);
+    if (!b || !grupo) return;
+    if (acao === 'grupo-dup') {
+      const resultado = duplicarGrupo(st.doc.blocks, grupo, st.novoIdBloco);
+      if (!resultado) return;
+      st.aplicarBlocos(resultado.blocos, { selecao: resultado.ids[0] });
+    } else if (acao === 'grupo-up' || acao === 'grupo-down') {
+      const novos = moverGrupo(estado.doc.blocks, grupo, acao === 'grupo-up' ? -1 : 1);
+      if (!novos) return;
+      st.aplicarBlocos(novos, { selecao: st.selecao });
+    } else {
+      return;
+    }
+    estado.salvar();
+    redesenhar({ inspetor: true });
+  }
+
   elInspetor.addEventListener('click', (e: MouseEvent) => {
     const alvo = e.target instanceof Element ? e.target : null;
     if (!alvo) return;
+    const acaoMaterial = alvo.closest<HTMLElement>('[data-material-acao]');
+    if (acaoMaterial) { acaoDoGrupo(acaoMaterial.dataset.materialAcao); return; }
     const adicionarPosTextual = alvo.closest<HTMLElement>('[data-adicionar-pos-textual]');
     if (adicionarPosTextual) {
       aoAdicionarPosTextual(adicionarPosTextual.dataset.adicionarPosTextual);
@@ -1331,9 +1446,11 @@ export function criarInspetor({
           ? 'O Resumo mudou durante a tradução. Gere novamente para usar a versão atual.'
           : resultado.motivo === 'palavras-chave-alteradas'
             ? 'As palavras-chave mudaram durante a tradução. Gere novamente para usar a versão atual.'
-            : resultado.motivo === 'saida-alterada'
-              ? 'Abstract ou Keywords foram editados durante a tradução; suas edições foram preservadas.'
-              : 'A tradução não retornou texto. Tente novamente.';
+            : resultado.motivo === 'abstract-preenchido'
+              ? 'O Abstract foi preenchido durante a tradução; o seu texto foi preservado.'
+              : resultado.motivo === 'keywords-preenchidos'
+                ? 'As Keywords foram preenchidas durante a tradução; o seu texto foi preservado.'
+                : 'A tradução não retornou texto. Tente novamente.';
         registrarDiagnostico({ modulo: 'traducao-resumo', etapa: 'nao-aplicada', perfil: perfilTraducao, motivo: resultado.motivo });
         if (status?.isConnected) status.textContent = mensagem;
         if (botaoAbstract.isConnected) {

@@ -53,7 +53,8 @@ test('busca vazia não filtra nada', () => {
 test('o catálogo agrupa por instituição, sem repetir e na ordem de registro', () => {
   assert.deepEqual(gruposDoCatalogo(catalogoPadrao), ['Autoral', 'ITA', 'UNIP', 'UNIFESP', 'USP', 'FAPESP', 'Pôsteres acadêmicos']);
   assert.deepEqual(contagemPorGrupo(catalogoPadrao), [
-    { grupo: 'Autoral', total: 1 },
+    // Autoral: Artbook + as duas páginas limpas (1 e 2 colunas).
+    { grupo: 'Autoral', total: 3 },
     { grupo: 'ITA', total: 2 },
     { grupo: 'UNIP', total: 1 },
     { grupo: 'UNIFESP', total: 1 },
@@ -114,7 +115,7 @@ test('os termos do catálogo são opcionais e viram lista congelada', () => {
 test('cada grupo vira um cartão de entrada, com identidade, contagem e o ativo marcado', () => {
   const instituicoes = instituicoesDoCatalogo(catalogoPadrao, 'tese-unifesp');
   assert.deepEqual(instituicoes.map((i) => [i.grupo, i.total, i.contemAtivo]), [
-    ['Autoral', 1, false],
+    ['Autoral', 3, false],
     ['ITA', 2, false],
     ['UNIP', 1, false],
     ['UNIFESP', 1, true],

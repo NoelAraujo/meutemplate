@@ -19,6 +19,7 @@ import { secoesFapespAusentes, indiceDaSecaoFapesp, primeiraSecaoFapesp } from '
 // ============================================================================
 
 import { blocks } from './blocks/registry.ts';
+import { carregarPacoteCuda } from './blocks/cuda-loader.mts';
 import { normalizarPrancha } from './blocks/prancha.mts';
 import { modeloDaTabela } from './blocks/tabela.mts';
 import { paginar, limparCacheDeMedidas } from './paginar.ts';
@@ -57,6 +58,11 @@ import { criarFolhas } from './app/folhas.ts';
 import { criarImagens } from './app/imagens.ts';
 import { criarTikzAutomatico } from './tikz/automatico.ts';
 import { criarLista } from './app/lista.ts';
+import { criarMaterialDoDocumento } from './ui/material.ts';
+import {
+  LAYOUT_FOLHA, TIPO_GRUPO, comMaterial, materialDoDocumento, modeloDeExercicio, nomeDeGrupoLivre,
+  prefixoDoGrupo, type TipoGrupo,
+} from './material.mts';
 import { criarEditorEtiquetas } from './ui/editor-etiquetas.ts';
 import { paragrafoInicialDeAnalise } from './referencias/paragrafo-analise.mts';
 import { criarBarra } from './app/barra.ts';
@@ -123,6 +129,21 @@ function sincronizarPerfilDoDocumento() {
   if (document.documentElement.dataset.perfilDocumento === perfil.id) return;
   fixarPerfilNaTela(perfil);
   limparCacheDeMedidas();
+}
+
+/** O layout de exercícios vira A4 só no recorte dedicado do perfil Artbook. */
+function sincronizarLayoutFolhaDeExercicios() {
+  const perfil = resolverPerfil(catalogoPadrao, st.doc.estilo) || catalogoPadrao[0];
+  const material = materialDoDocumento(st.doc.metadadosAcademicos);
+  const ativo = perfil.id === 'artbook' && material.somenteExercicios
+    ? material.layout : '';
+  const atual = document.documentElement.dataset.folhaExercicios || '';
+  if (ativo === atual) return;
+  if (ativo) document.documentElement.dataset.folhaExercicios = ativo;
+  else delete document.documentElement.dataset.folhaExercicios;
+  fixarTamanhoDePaginaDoPerfil();
+  limparCacheDeMedidas();
+  controleDeZoom?.encaixar();
 }
 
 async function prepararEstilosDoPerfil(perfil: PerfilDocumento) {
@@ -411,6 +432,7 @@ const colaboracao = criarColaboracao({
   diagnosticarPerfil,
   fixarPerfilNaTela,
   prepararEstilosDoPerfil,
+  mostrarErro,
 });
 
 /**
@@ -451,6 +473,7 @@ let abrirNuvem: (() => void) | null = null;
 const paleta = criarPaleta({
   elPaleta,
   guardarImagem: (arquivo) => imagens.guardarImagem(arquivo),
+  aoPrepararCuda: carregarPacoteCuda,
   aoAbrirNuvem: () => abrirNuvem?.(),
   pretextuaisAtivo: () => !!tipoPretextualDoPerfil(document.documentElement.dataset.perfilDocumento),
   perfilPretextual: () => document.documentElement.dataset.perfilDocumento ?? 'artbook',
@@ -484,6 +507,40 @@ const paleta = criarPaleta({
     avisoRapido(perfil === 'tcc-unip' || perfil === 'tese-unifesp'
       ? 'Elementos pré-textuais inseridos. Preencha os campos diretamente nas folhas.'
       : 'Páginas pré-textuais inseridas. Preencha os campos no painel à direita.');
+  },
+  /**
+   * Insere um MODELO de exercício no ponto em que a paleta inseriria um bloco.
+   * O grupo entra em `m.material.grupos` com o tipo escolhido, então a versão
+   * do aluno e o "somente exercícios" já sabem o que ele é.
+   */
+  aoInserirExercicio(tipo: 'proposto' | 'resolvido' | 'dupla') {
+    if (noModoColaborativo() && !estado.salaColaborativa?.editavel) return;
+    const destino = destinoDaPaleta({ paginas: elPaginas, area: elArea,
+      blocos: st.doc.blocks, selecao: st.selecao });
+    const tipoDoGrupo: TipoGrupo = tipo === 'dupla' ? TIPO_GRUPO.DUPLA
+      : tipo === 'resolvido' ? TIPO_GRUPO.RESOLVIDO : TIPO_GRUPO.PROPOSTO;
+    const grupo = nomeDeGrupoLivre(st.doc.blocks, prefixoDoGrupo(tipoDoGrupo));
+    const modelo = modeloDeExercicio(tipoDoGrupo, grupo);
+    st.checkpoint();
+    const ids: string[] = [];
+    modelo.forEach((bloco, i) => {
+      const id = st.insertBlockAt({
+        indice: destino.indice + i, tipo: bloco.tipo,
+        dados: structuredClone(bloco.dados), semHistorico: true,
+      });
+      if (id) ids.push(id);
+    });
+    if (!ids.length) return;
+    const material = materialDoDocumento(st.doc.metadadosAcademicos);
+    st.doc.metadadosAcademicos = comMaterial(st.doc.metadadosAcademicos, {
+      ...material,
+      grupos: { ...material.grupos, [grupo]: { tipo: tipoDoGrupo, titulo: '', papel: null, ocultoNaImpressao: false, paginaPropria: false } },
+    });
+    st.selecionar(ids[0]);
+    st.salvar();
+    renderizar({ inspetor: true });
+    agendarAutoSalvar();
+    avisoRapido(`Modelo inserido (${grupo}). Preencha o enunciado e a resolução na folha.`);
   },
   aoAdicionar(tipo, defaults) {
     if (noModoColaborativo() && !estado.salaColaborativa?.editavel) return;
@@ -562,6 +619,11 @@ function agendar() {
 
 const atualizarLimiteFapesp = criarIndicadorLimiteFapesp();
 
+// O menu Documento → Material reflete o projeto aberto. A ponte é preenchida
+// depois de `renderizar` existir; o redesenho a chama para o menu nunca mentir
+// sobre a versão que está na folha.
+let sincronizarMaterial: (() => void) | null = null;
+
 // Composição IME no modo Sugerir: o texto em composição vive só no DOM até o
 // `compositionend`. Redesenhar a folha no meio dela (um update remoto, o
 // autossalvamento) apagaria o que o IME está montando. O desenho fica
@@ -591,6 +653,7 @@ function renderizar({ inspetor = false, documentoTemporario = null, seguir = nul
   // documento que o arrasto está propondo, blocos novos inclusive; ao soltar, o
   // arrasto grava e faz o desenho completo.
   if (lista.listas.estaArrastando() && !previa) return false;
+  sincronizarLayoutFolhaDeExercicios();
   let resultado;
   try {
     // A prévia desenha o documento PROPOSTO; o documento de verdade só é tocado
@@ -681,6 +744,7 @@ function renderizar({ inspetor = false, documentoTemporario = null, seguir = nul
   // PRÓXIMA paginação já contar com elas.
   imagens.observarImagens();
   pintarRealceIA();
+  sincronizarMaterial?.();
   void tikzAutomatico.verificar();
   // Revisões chegam por update remoto sem passar pelo observador local de
   // dados: o render é o ponto em que a folha nova existe para receber marcas.
@@ -962,6 +1026,8 @@ controleDeZoom = criarControleDeZoom({
   obterStorage: () => window.localStorage,
 });
 
+sincronizarMaterial = criarMaterialDoDocumento({ renderizar }).sincronizar;
+
 const barra = criarBarra({
   renderizar, agendar, colaboracao, imagens, status, mostrarErro,
   atualizarBotaoLiteral, sincronizarPerfilDoDocumento, diagnosticarPerfil,
@@ -1017,6 +1083,13 @@ async function prepararDocumento(doc: DocumentoSerializavel) {
  * desfazer recomeça: Ctrl+Z não pode trazer de volta o projeto anterior.
  */
 async function carregarDocumento(doc: DocumentoSerializavel) {
+  if (doc.blocks?.some((bloco) => bloco.tipo === TIPO_BLOCO.DIAGRAMA_CUDA)) {
+    try { await carregarPacoteCuda(); }
+    catch (erro) {
+      mostrarErro(`Não foi possível carregar o pacote CUDA: ${(erro as Error).message || erro}`);
+      return false;
+    }
+  }
   const perfil = resolverPerfil(catalogoPadrao, doc.estilo);
   if (!perfil) {
     diagnosticarPerfil({ modulo: 'perfil-documento', etapa: 'abertura-recusada', perfil: doc.estilo?.id || 'desconhecido' });
@@ -1051,6 +1124,20 @@ async function carregarDocumento(doc: DocumentoSerializavel) {
 
 (async function boot() {
   try {
+    // O registry contém só um stub leve. Instalar o renderer antes da
+    // hidratação impede que `state.carregar` descarte diagramas salvos.
+    try {
+      const salvo = localStorage.getItem('artbook-doc-v2');
+      const blocosSalvos = salvo ? JSON.parse(salvo)?.blocks : null;
+      if (Array.isArray(blocosSalvos)
+        && blocosSalvos.some((bloco) => bloco?.tipo === TIPO_BLOCO.DIAGRAMA_CUDA)) {
+        await carregarPacoteCuda();
+      }
+    } catch (erro) {
+      if (erro instanceof SyntaxError) {
+        // `state.carregar` mantém sua validação e recuperação usual de JSON.
+      } else throw erro;
+    }
     st.carregar(blocks);
     const perfilPersistido = resolverPerfil(catalogoPadrao, st.doc.estilo);
     const perfilInicial = perfilPersistido || catalogoPadrao[0];

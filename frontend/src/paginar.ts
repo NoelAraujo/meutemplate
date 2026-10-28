@@ -30,12 +30,14 @@ import { avaliarLimiteFapesp, avisoLimiteFapesp, type LimiteFapesp } from './per
 // ============================================================================
 
 import { medidas } from './paginar/medidas.ts';
+import { blocosVisiveis, ehGrupoDeExercicio, grupoDoMaterial, materialDoDocumento, nomeDoGrupo } from './material.mts';
 import { numerarBlocos, montarCitacoes } from './paginar/numeracao.ts';
 import { estiloDeCitacao } from './perfis/estilo-citacao.mts';
 import { frenteVersoAtivo, montarCapitulos } from './paginar/capitulos.ts';
 import { montarPaginas, numerarFolios } from './paginar/paginas.ts';
 import { preencherIndice } from './paginar/indice.ts';
 import { atualizarPaginasReferenciadas } from './perfis/pretextuais-ita.mts';
+import { COLUNA } from './constants.ts';
 
 export { pxDe, medir, limparCacheDeMedidas } from './paginar/medidas.ts';
 export { medidas };
@@ -57,11 +59,32 @@ export function paginar(doc: any, registry: any, { composicao = 'duas-colunas' }
 
   // Blocos ocultos continuam no projeto e na lista do editor, mas não entram
   // em nenhuma conta da folha: paginação, numeração, citações e pós-textuais.
+  // O mesmo vale para o que a VERSÃO do material omite (dica, resolução,
+  // orientação na versão do aluno) e para o recorte "somente exercícios" —
+  // quem decide é `material.mts`, e a decisão é só do autor.
+  const material = materialDoDocumento(doc.metadadosAcademicos);
+  const composicaoFolha = material.somenteExercicios && doc.estilo?.id === 'artbook'
+    ? material.layout : composicao;
   const docVisivel = {
     ...doc,
-    blocks: (doc.blocks || []).filter((bloco: any) => bloco.dados?._oculto !== true),
+    blocks: blocosVisiveis(doc.blocks || [], material),
   };
-
+  const colunaDoGrupo = new Map<string, string>();
+  if (composicaoFolha === 'duas-colunas' && material.somenteExercicios && doc.estilo?.id === 'artbook') {
+    let proximaColuna: string = COLUNA.TEXTO;
+    for (const bloco of docVisivel.blocks) {
+      const grupo = nomeDoGrupo(bloco);
+      if (!grupo || colunaDoGrupo.has(grupo) || !ehGrupoDeExercicio(grupoDoMaterial(material, grupo))) continue;
+      // O exercício é a unidade de composição: seus blocos continuam juntos.
+      // Uma coluna já escolhida pelo autor vale para o grupo inteiro; sem escolha,
+      // os grupos alternam entre as duas colunas da folha.
+      const escolhida = docVisivel.blocks.find((membro: any) => nomeDoGrupo(membro) === grupo
+        && (membro.coluna === COLUNA.TEXTO || membro.coluna === COLUNA.NOTA))?.coluna;
+      const coluna = escolhida || proximaColuna;
+      colunaDoGrupo.set(grupo, coluna);
+      proximaColuna = coluna === COLUNA.TEXTO ? COLUNA.NOTA : COLUNA.TEXTO;
+    }
+  }
   const { numeros, rotulos } = numerarBlocos(docVisivel);
   const estiloCitacao = estiloDeCitacao(docVisivel.estilo?.id);
   const { refsCitadas, citacoes, numerosCitacao } = montarCitacoes(docVisivel, estiloCitacao);
@@ -70,13 +93,14 @@ export function paginar(doc: any, registry: any, { composicao = 'duas-colunas' }
   // autor-data ele fica vazio e as citações seguem como sempre.
   const ctx = { numeros, contadorNotas, literal: !!docVisivel.literal, citacoes, numerosCitacao, estiloCitacao, rotulos, documento: docVisivel, refsCitadas };
   const capitulos = montarCapitulos({
-    doc: docVisivel, registry, ctx, contadorNotas, refsCitadas, citacoes, numerosCitacao, estiloCitacao, rotulos, composicao,
+    doc: docVisivel, registry, ctx, contadorNotas, refsCitadas, citacoes, numerosCitacao, estiloCitacao, rotulos,
+    composicao: composicaoFolha, colunaDoGrupo,
   });
   const perfil = docVisivel.estilo?.id || '';
   // Frente e verso: quem responde é o interruptor do bloco pré-textual (o padrão
   // vem da instituição). É o MESMO caminho para os quatro perfis.
   const frenteVerso = frenteVersoAtivo(docVisivel);
-  const paginas = montarPaginas({ capitulos, M, registry, avisos, composicao, perfil, frenteVerso });
+  const paginas = montarPaginas({ capitulos, M, registry, avisos, composicao: composicaoFolha, perfil, frenteVerso });
   numerarFolios(paginas, perfil);
   atualizarPaginasReferenciadas(paginas, { numeroImpresso: perfil === 'tcc-unip' });
   // As páginas de cada cabeçalho do índice: só agora toda folha tem número.

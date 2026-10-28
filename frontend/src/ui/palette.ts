@@ -39,6 +39,8 @@ export interface OpcoesDaPaleta {
    * (cópia porque o bloco criado não pode compartilhar o objeto do registry).
    */
   aoAdicionar: (tipo: string, defaults: Record<string, unknown>) => void;
+  /** Carrega o renderer e o estilo do CUDA antes de inserir o primeiro bloco. */
+  aoPrepararCuda?: () => Promise<void>;
   guardarImagem?: (arquivo: File | Blob) => Promise<string | null>;
   aoInserirPretextuais?: () => void;
   /**
@@ -48,6 +50,8 @@ export interface OpcoesDaPaleta {
    */
   aoAbrirNuvem?: () => void;
   aoAdicionarPosTextual?: (tipo: string) => void;
+  /** Insere um MODELO de atividade (enunciado + dica + resolução já marcados). */
+  aoInserirExercicio?: (tipo: 'proposto' | 'resolvido' | 'dupla') => void;
   pretextuaisAtivo?: () => boolean;
   perfilPretextual?: () => string | undefined;
 }
@@ -55,10 +59,12 @@ export interface OpcoesDaPaleta {
 export function criarPaleta({
   elPaleta,
   aoAdicionar,
+  aoPrepararCuda,
   guardarImagem,
   aoInserirPretextuais,
   aoAbrirNuvem,
   aoAdicionarPosTextual = () => {},
+  aoInserirExercicio,
   pretextuaisAtivo = () => false,
   perfilPretextual = () => 'tg-ita',
 }: OpcoesDaPaleta): { desenhar: () => void } {
@@ -86,7 +92,12 @@ export function criarPaleta({
     b.title = figuraComposta ? 'Insere uma figura com duas partes (a) e (b). Clique em cada parte para escolher imagem, equação, gráfico ou TikZ.'
       : `${def.colunaPadrao === COLUNA.NOTA ? 'Coluna de notas' : 'Coluna de leitura'}`
       + (def.foraDoFluxo ? ' · fora do fluxo do livro' : '');
-    b.addEventListener('click', () => aoAdicionar(tipo, figuraComposta ? novaFiguraComposta() : structuredClone(def.defaults)));
+    b.addEventListener('click', async () => {
+      if (tipo === 'diagrama-cuda') await aoPrepararCuda?.();
+      const atual = (blocks as Record<string, DefinicaoDeBloco | undefined>)[tipo];
+      if (!atual) return;
+      aoAdicionar(tipo, figuraComposta ? novaFiguraComposta() : structuredClone(atual.defaults));
+    });
     adicionarNaPaleta(b);
   }
 
@@ -139,6 +150,27 @@ export function criarPaleta({
             botao.addEventListener('click', () => aoAdicionarPosTextual(tipo));
             adicionarNaPaleta(botao);
           }
+        }
+      }
+      if (aoInserirExercicio) {
+        // Modelos de atividade: o exercício é um GRUPO de blocos comuns, então
+        // o botão não cria um tipo novo — cria a estrutura já marcada, com os
+        // campos a preencher (ver `modeloDeExercicio` em `material.mts`).
+        const grupoExercicios = document.createElement('div');
+        grupoExercicios.className = 'insert-cat';
+        grupoExercicios.textContent = 'Exercícios';
+        adicionarNaPaleta(grupoExercicios);
+        for (const [tipo, rotulo, descricao] of [
+          ['proposto', 'Exercício proposto', 'Enunciado, dica e resolução'],
+          ['resolvido', 'Exercício resolvido', 'Enunciado e resolução'],
+          ['dupla', 'Atividade em dupla', 'Enunciado, orientação e resolução'],
+        ] as Array<['proposto' | 'resolvido' | 'dupla', string, string]>) {
+          const botao = document.createElement('button');
+          botao.type = 'button';
+          estilizarItem(botao, `exercicio-${tipo}`, rotulo, descricao);
+          botao.title = 'Insere o modelo com os campos a preencher; o grupo inteiro move e duplica junto';
+          botao.addEventListener('click', () => aoInserirExercicio(tipo));
+          adicionarNaPaleta(botao);
         }
       }
       if (aoAbrirNuvem) {

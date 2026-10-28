@@ -18,6 +18,7 @@ import * as st from '../state.ts';
 import type { SelecaoLocal } from '../editar.ts';
 import type { DestinoPosTextual } from '../ui/inserter-inline.ts';
 import { TIPO_BLOCO } from '../constants.ts';
+import { carregarPacoteCuda } from '../blocks/cuda-loader.mts';
 import { paragrafoInicialDeAnalise } from '../referencias/paragrafo-analise.mts';
 import { esquemaPosTextual } from '../perfis/pos-textuais.mts';
 import { agendarAutoSalvar } from '../ui/persistencia.mts';
@@ -74,6 +75,8 @@ export interface DepsDaColaboracao {
   diagnosticarPerfil(evento: { modulo?: string; etapa?: string; perfil?: unknown; [x: string]: unknown }): void;
   fixarPerfilNaTela(perfil: PerfilDocumento): void;
   prepararEstilosDoPerfil(perfil: PerfilDocumento): Promise<PerfilDocumento>;
+  /** Falha visível para o usuário (o pacote opcional que não carregou, por ex.). */
+  mostrarErro(mensagem: string): void;
 }
 
 export function criarColaboracao(deps: DepsDaColaboracao) {
@@ -150,6 +153,16 @@ async function hidratarEstadoColaborativo(sessao: SessaoCola) {
   }
 
   if (!estado.salaColaborativa?.hidratada) {
+    // A sala pode trazer um diagrama CUDA: o registry guarda só o stub, então o
+    // renderer precisa chegar ANTES do primeiro desenho (senão a folha quebra).
+    if (blocosDaSala(sessao.doc).some((bloco) => bloco.tipo === TIPO_BLOCO.DIAGRAMA_CUDA)) {
+      try {
+        await carregarPacoteCuda();
+      } catch (erro) {
+        deps.mostrarErro(`Não foi possível carregar o pacote CUDA: ${(erro as Error)?.message || erro}`);
+        return false;
+      }
+    }
     st.carregarDocumento({
       blocks: blocosDaSala(sessao.doc),
       literal: !!meta.get('literal'),

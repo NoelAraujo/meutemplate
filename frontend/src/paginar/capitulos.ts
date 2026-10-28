@@ -20,6 +20,7 @@ import { gerarPaginasPosTextuaisUnifesp } from '../perfis/pretextuais-tese-unife
 import { gerarPaginasPosTextuaisUspIfsc } from '../perfis/pretextuais-usp-ifsc.mts';
 import { paginaFolhaRegistroTeseIta } from '../perfis/pretextuais-tese-ita.mts';
 import { fatiaDePalavras } from './fatias.ts';
+import { grupoDoMaterial, materialDoDocumento, nomeDoGrupo } from '../material.mts';
 
 function blocoTemConteudo(b: any): boolean {
   if (!b || !b.dados) return false;
@@ -114,7 +115,7 @@ export const PERFIS_ACADEMICOS: readonly string[] = Object.freeze([
  * Blocos -> capítulos, cada um com os dois maços de fatias (coluna de notas e
  * coluna de texto). A página de Referências entra como um capítulo a mais.
  */
-export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas, citacoes, numerosCitacao, estiloCitacao = 'autor-data', rotulos, composicao }: any): any[] {
+export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas, citacoes, numerosCitacao, estiloCitacao = 'autor-data', rotulos, composicao, colunaDoGrupo }: any): any[] {
   const capitulos: any[] = [];
   const tccUnip = doc.estilo?.id === 'tcc-unip';
   const unifesp = doc.estilo?.id === 'tese-unifesp';
@@ -162,7 +163,9 @@ export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas
   const fatiasPretextuaisUnip: any[] = [];
   const blocosPosTextuais = new Map<string, any[]>();
   let atual: any = { cabecalho: null, nota: [], texto: [] };
-  for (const b of doc.blocks) {
+  const material = materialDoDocumento(doc.metadadosAcademicos);
+  for (let indiceBloco = 0; indiceBloco < doc.blocks.length; indiceBloco += 1) {
+    const b = doc.blocks[indiceBloco];
     if (posTextual && b.dados?._posTextual) {
       const destino = b.dados._posTextual;
       if (!destino.marcador) {
@@ -217,8 +220,16 @@ export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas
     }
     const def = registry[b.tipo];
     if (!def) continue;
+    const nomeGrupo = typeof b.dados?._grupo === 'string' ? b.dados._grupo.trim() : '';
+    const configGrupo = nomeGrupo ? grupoDoMaterial(material, nomeGrupo) : null;
+    const grupoAnterior = nomeDoGrupo(doc.blocks[indiceBloco - 1]);
+    if (configGrupo?.paginaPropria && nomeGrupo && grupoAnterior !== nomeGrupo
+      && (atual.cabecalho || atual.nota.length || atual.texto.length)) {
+      capitulos.push(atual);
+      atual = { cabecalho: null, nota: [], texto: [] };
+    }
     const col = composicao === 'uma-coluna' || composicao === 'poster'
-      ? COLUNA.TEXTO : (b.coluna || def.colunaPadrao);
+      ? COLUNA.TEXTO : (b.coluna || colunaDoGrupo?.get(nomeGrupo) || def.colunaPadrao);
     const fatias = def.fatias(b, ctx);
     if (composicao === 'poster' && fatias.length && b.dados?._posterPosicao) {
       const p = b.dados._posterPosicao;
@@ -232,6 +243,11 @@ export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas
       continue;
     }
     (col === COLUNA.NOTA ? atual.nota : atual.texto).push(...fatias);
+    const proximoMesmoGrupo = nomeGrupo && nomeDoGrupo(doc.blocks[indiceBloco + 1]) === nomeGrupo;
+    if (configGrupo?.paginaPropria && nomeGrupo && !proximoMesmoGrupo) {
+      capitulos.push(atual);
+      atual = { cabecalho: null, nota: [], texto: [] };
+    }
   }
   if (atual.cabecalho || atual.nota.length || atual.texto.length) capitulos.push(atual);
 

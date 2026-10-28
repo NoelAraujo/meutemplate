@@ -52,6 +52,8 @@ export interface Projeto {
   nocite?: boolean;
   estilo?: { id: string; versao: number } | null;
   metadadosAcademicos?: Record<string, unknown> | null;
+  /** Chaves adicionais do cabeçalho NDJSON, guardadas separadas das canônicas. */
+  extrasCabecalho?: Record<string, unknown>;
   blocks?: BlocoProjeto[];
 }
 
@@ -61,6 +63,7 @@ export interface DocumentoSerializavel {
   nocite?: boolean;
   estilo?: { id: string; versao: number } | null;
   metadadosAcademicos?: Record<string, unknown> | null;
+  extrasCabecalho?: Record<string, unknown>;
   blocks: BlocoProjeto[];
 }
 
@@ -108,18 +111,26 @@ export function serializar(doc: DocumentoSerializavel): Projeto {
     nocite: !!doc.nocite,
     estilo: { ...(doc.estilo || { id: PERFIL_PADRAO, versao: VERSAO_PERFIL }) },
     metadadosAcademicos: { ...(doc.metadadosAcademicos || {}) },
-    blocks: doc.blocks.map((b) => ({
-      id: b.id,
-      tipo: b.tipo,
-      dados: b.dados,
-      ...(b.coluna ? { coluna: b.coluna } : {}),
-    })),
+    ...(doc.extrasCabecalho && Object.keys(doc.extrasCabecalho).length
+      ? { extrasCabecalho: { ...doc.extrasCabecalho } } : {}),
+    blocks: doc.blocks.map((b) => {
+      const extras = Object.fromEntries(Object.entries(b as Record<string, unknown>)
+        .filter(([campo]) => !['id', 'tipo', 'dados', 'coluna'].includes(campo)));
+      return {
+        ...extras,
+        id: b.id,
+        tipo: b.tipo,
+        dados: b.dados,
+        ...(b.coluna ? { coluna: b.coluna } : {}),
+      };
+    }),
   };
 }
 
 /** Codifica o objeto canônico como uma linha de cabeçalho + uma linha por bloco. */
 export function paraNDJSON(projeto: Projeto): string {
   const cabecalho = {
+    ...(projeto.extrasCabecalho || {}),
     f: FORMATO_NDJSON,
     v: projeto.versao,
     l: !!projeto.literal,
@@ -129,7 +140,10 @@ export function paraNDJSON(projeto: Projeto): string {
   };
   const linhas = [JSON.stringify(cabecalho)];
   for (const bloco of projeto.blocks || []) {
+    const extras = Object.fromEntries(Object.entries(bloco)
+      .filter(([campo]) => !['id', 'tipo', 'dados', 'coluna', 'i', 'T', 'd', 'C'].includes(campo)));
     const registro = {
+      ...extras,
       i: bloco.id,
       T: TIPO_PARA_CHAVE[String(bloco.tipo ?? '')] || bloco.tipo,
       d: bloco.dados,
@@ -159,6 +173,9 @@ export function parsear(texto: string): { ok: true; projeto: Projeto } | { ok: f
     return { ok: false, erro: `formato inválido: esperado cabeçalho ${FORMATO_NDJSON}` };
   }
   const projeto: Projeto = {
+    ...(Object.keys(cab).some((campo) => !['f', 'v', 'l', 'n', 'p', 'm'].includes(campo))
+      ? { extrasCabecalho: Object.fromEntries(Object.entries(cab).filter(([campo]) => !['f', 'v', 'l', 'n', 'p', 'm'].includes(campo))) }
+      : {}),
     versao: cab.v as number | undefined,
     literal: cab.l as boolean | undefined,
     nocite: cab.n as boolean | undefined,
@@ -178,6 +195,7 @@ export function parsear(texto: string): { ok: true; projeto: Projeto } | { ok: f
       return { ok: false, erro: `linha ${i + 1}: registro de bloco inválido` };
     }
     projeto.blocks?.push({
+      ...Object.fromEntries(Object.entries(reg).filter(([campo]) => !['i', 'T', 'd', 'C'].includes(campo))),
       id: reg.i,
       tipo: CHAVE_PARA_TIPO[reg.T] || reg.T,
       dados: reg.d as Record<string, unknown>,
@@ -410,6 +428,7 @@ export function abrir(textoOuProjeto: string | Projeto, registry: Registry): {
     nocite: boolean;
     estilo: Projeto['estilo'];
     metadadosAcademicos: Record<string, unknown>;
+    extrasCabecalho?: Record<string, unknown>;
   } | null;
   migracoes: string[];
   avisos: AvisoProjeto[];
@@ -432,6 +451,8 @@ export function abrir(textoOuProjeto: string | Projeto, registry: Registry): {
       nocite: !!migrado.projeto.nocite,
       estilo: migrado.projeto.estilo,
       metadadosAcademicos: migrado.projeto.metadadosAcademicos ?? {},
+      ...(migrado.projeto.extrasCabecalho && Object.keys(migrado.projeto.extrasCabecalho).length
+        ? { extrasCabecalho: migrado.projeto.extrasCabecalho } : {}),
     },
   };
 }

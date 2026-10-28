@@ -20,11 +20,13 @@ import { linhasComFigura } from './blocks/prancha.mts';
 import { bibtexDe, chavesCitadas, compararReferencias, type Referencia } from './bibliografia.ts';
 import { COLUNA, TIPO_BLOCO } from './constants.ts';
 import { numerarBlocos } from './paginar/numeracao.ts';
+import { blocoVisivel, grupoDoMaterial, materialDoDocumento, nomeDoGrupo, type Material } from './material.mts';
 import { TIPOS_PRETEXTUAIS, tipoPretextualDoPerfil } from './perfis/pretextual-do-perfil.mts';
 import { texDosPosTextuais } from './perfis/pos-textuais-tex.mts';
 import {
   PERFIL_DO_PACOTE_PADRAO, opcoesDaClasse, pacoteDoPerfil, type PacoteDePerfil,
 } from './perfis/exportacao-latex.mts';
+import { catalogoPadrao, resolverPerfil } from './perfis/documento.mts';
 import type { ContextoBloco } from './blocks/registry/comum.ts';
 
 /** Um bloco cru do documento: os dados variam por tipo. */
@@ -37,8 +39,20 @@ export interface BlocoExportavel {
 
 export interface DocumentoExportavel {
   blocks: BlocoExportavel[];
+  estilo?: { id?: string } | null;
   /** Com `\nocite{*}`, todas as referências declaradas entram na lista. */
   nocite?: unknown;
+  /** `m` do cabeçalho: é onde mora a configuração do material (`m.material`). */
+  metadadosAcademicos?: unknown;
+}
+
+/**
+ * A versão do material decide o que entra: a do aluno omite dica, resolução e
+ * orientação; "somente exercícios" deixa o texto corrido fora. O que fica fora
+ * continua no `.tex`, dentro de `comment` — a exportação não apaga conteúdo.
+ */
+function materialDoDoc(doc: DocumentoExportavel): Material {
+  return materialDoDocumento(doc.metadadosAcademicos);
 }
 
 /** A numeração decidida pelo paginador, por id de bloco. */
@@ -59,11 +73,12 @@ interface BlocoDoCatalogo {
  * com `\nocite{*}`, todas as declaradas.
  */
 export function referenciasCitadas(doc: DocumentoExportavel): ReferenciaDoDocumento[] {
+  const material = materialDoDoc(doc);
   const refs = doc.blocks
-    .filter((b) => b.tipo === TIPO_BLOCO.REFERENCIA && b.dados._oculto !== true)
+    .filter((b) => b.tipo === TIPO_BLOCO.REFERENCIA && blocoVisivel(b, material))
     .map((b) => ({ ...b.dados, id: b.id } as ReferenciaDoDocumento));
   const citadas = new Set(chavesCitadas(doc.blocks
-    .filter((b) => b.tipo !== TIPO_BLOCO.REFERENCIA && b.dados._oculto !== true)
+    .filter((b) => b.tipo !== TIPO_BLOCO.REFERENCIA && blocoVisivel(b, material))
     .flatMap((b) => textosSemRevisoes(b.dados))));
   return refs
     .filter((r) => doc.nocite || citadas.has(String(r.chave || '').trim()))
@@ -73,7 +88,9 @@ export function referenciasCitadas(doc: DocumentoExportavel): ReferenciaDoDocume
 /** O `.bib` com as referências que a lista usa. */
 export function gerarBib(doc: DocumentoExportavel): string {
   const bibAtivoCompleto = bibtexDe(referenciasCitadas(doc));
-  const refsOcultas = doc.blocks.filter((b) => b.tipo === TIPO_BLOCO.REFERENCIA && b.dados._oculto === true);
+  const material = materialDoDoc(doc);
+  const refsOcultas = doc.blocks
+    .filter((b) => b.tipo === TIPO_BLOCO.REFERENCIA && !blocoVisivel(b, material));
   if (!refsOcultas.length) return bibAtivoCompleto;
   const bibAtivo = bibAtivoCompleto.trimEnd();
   const comentarios = refsOcultas.map((b) => {
@@ -97,8 +114,18 @@ export function gerarBib(doc: DocumentoExportavel): string {
  * que os chamadores antigos esperam.
  */
 function preambulo(doc: DocumentoExportavel, pacote: PacoteDePerfil): string {
-  const blocosVisiveis = doc.blocks.filter((b) => b.dados._oculto !== true);
+  const material = materialDoDoc(doc);
+  const folhaA4 = material.somenteExercicios && pacote.perfil === 'artbook';
+  const layoutFolha = folhaA4
+    ? material.layout === 'duas-colunas'
+      ? '\\geometry{paperwidth=210mm,paperheight=297mm,top=14mm,bottom=14mm,left=16mm,right=16mm}\n'
+        + '\\columnratio{.5}\\setlength{\\columnsep}{8mm}\n'
+      : '\\geometry{paperwidth=210mm,paperheight=297mm,top=14mm,bottom=14mm,left=16mm,right=16mm}\n'
+        + '\\renewcommand{\\gridstart}{}\\renewcommand{\\gridmid}{}\\renewcommand{\\gridend}{}\n'
+    : '';
+  const blocosVisiveis = doc.blocks.filter((b) => blocoVisivel(b, material));
   const temTabela = blocosVisiveis.some((b) => b.tipo === TIPO_BLOCO.TABELA || b.tipo === TIPO_BLOCO.CRONOGRAMA);
+  const temDiagramaCuda = blocosVisiveis.some((b) => b.tipo === TIPO_BLOCO.DIAGRAMA_CUDA);
   const temListrada = blocosVisiveis.some((b) => (b.tipo === TIPO_BLOCO.TABELA && b.dados.listrada) || b.tipo === TIPO_BLOCO.CRONOGRAMA);
   // O recorte automático das pranchas precisa do `trimclip` e da macro
   // `\pranchacobrir` — só entram quando alguma prancha pede recorte.
@@ -110,7 +137,9 @@ function preambulo(doc: DocumentoExportavel, pacote: PacoteDePerfil): string {
     + `\\documentclass${opcoes.length ? `[${opcoes.join(',')}]` : ''}{${pacote.classe}}\n`
     + pacote.posClasse.map((linha) => `${linha}\n`).join('')
     + pacote.adaptadores.map((nome) => `\\usepackage{${nome}}\n`).join('')
-    + (doc.blocks.some((b) => b.tipo !== TIPO_BLOCO.REFERENCIA && b.dados._oculto === true)
+    + (temDiagramaCuda ? '\\usepackage{tikz}\n' : '')
+    + layoutFolha
+    + (doc.blocks.some((b) => b.tipo !== TIPO_BLOCO.REFERENCIA && !blocoVisivel(b, material))
       ? '\\usepackage{comment}\n' : '')
     // `supertabular` é quem deixa a tabela PARTIR entre páginas repetindo o
     // cabeçalho — o `tabular` era uma caixa só, e o `longtable` não compila
@@ -128,6 +157,14 @@ function blocoEmComentario(b: BlocoExportavel, def: BlocoDoCatalogo, ctx: Contex
 }
 
 function corpo(doc: DocumentoExportavel, ctx: ContextoBloco, ctxOculto: ContextoBloco): string[] {
+  const material = materialDoDoc(doc);
+  const folhaUmaColuna = material.somenteExercicios && doc.estilo?.id === 'artbook'
+    && material.layout === 'uma-coluna';
+  // Composição de UMA coluna (perfis acadêmicos, página limpa de uma coluna e
+  // pôster): a coluna do bloco é ignorada, como o paginador faz. Sem isto, um
+  // bloco marcado como "nota" (projeto convertido) saía ANTES do texto no PDF.
+  const composicaoDoPerfil = resolverPerfil(catalogoPadrao, doc as { estilo?: unknown })?.composicao;
+  const umaColuna = composicaoDoPerfil === 'uma-coluna' || composicaoDoPerfil === 'poster';
   const partes: string[] = [];
   let capitulo: { nota: string[]; texto: string[] } | null = null;
 
@@ -146,20 +183,28 @@ function corpo(doc: DocumentoExportavel, ctx: ContextoBloco, ctxOculto: Contexto
   // pré-textuais; o TG ITA não desenha as folhas da UNIP) e não pode ir para o
   // `.tex`: saía a capa do ITA, com comandos que a classe não conhece.
   const pretextualDoPerfil = tipoPretextualDoPerfil(ctx.perfil);
-  for (const b of doc.blocks) {
+  for (let indiceBloco = 0; indiceBloco < doc.blocks.length; indiceBloco += 1) {
+    const b = doc.blocks[indiceBloco];
     if (TIPOS_PRETEXTUAIS.has(b.tipo) && b.tipo !== pretextualDoPerfil) continue;
     const def: BlocoDoCatalogo | undefined = (blocks as Record<string, BlocoDoCatalogo | undefined>)[b.tipo];
     if (!def) continue;
     // Referências vivem no `.bib`, fora do fluxo do `.tex`; as ocultas são
     // preservadas como comentários nesse arquivo por `gerarBib`.
-    if (b.tipo === TIPO_BLOCO.REFERENCIA && b.dados._oculto === true) continue;
-    if (b.dados._oculto === true) {
+    if (b.tipo === TIPO_BLOCO.REFERENCIA && !blocoVisivel(b, material)) continue;
+    if (!blocoVisivel(b, material)) {
       const comentario = blocoEmComentario(b, def, ctxOculto);
       // O comentário não abre nem fecha capítulo: ao ocultar um cabeçalho, o
       // restante do texto segue no capítulo que o LaTeX realmente verá.
       if (capitulo) capitulo.texto.push(comentario, '');
       else partes.push(comentario, '');
       continue;
+    }
+    const grupo = nomeDoGrupo(b);
+    const configGrupo = grupo ? grupoDoMaterial(material, grupo) : null;
+    const grupoAnterior = nomeDoGrupo(doc.blocks[indiceBloco - 1]);
+    if (configGrupo?.paginaPropria && grupo && grupoAnterior !== grupo) {
+      fecharCapitulo();
+      partes.push('\\clearpage', '');
     }
     // Capítulo e o que está fora da grade fecham o capítulo corrente e saem
     // sozinhos, sem coluna.
@@ -175,8 +220,16 @@ function corpo(doc: DocumentoExportavel, ctx: ContextoBloco, ctxOculto: Contexto
       continue;
     }
     if (!capitulo) capitulo = { nota: [], texto: [] };
-    const col = b.coluna || def.colunaPadrao;
+    const col = folhaUmaColuna || umaColuna ? COLUNA.TEXTO : (b.coluna || def.colunaPadrao);
     (col === COLUNA.NOTA ? capitulo.nota : capitulo.texto).push(def.toTeX(b, ctx), '');
+    if (configGrupo?.paginaPropria && grupo) {
+      const proximoMesmoGrupo = doc.blocks.slice(indiceBloco + 1)
+        .find((proximo) => blocoVisivel(proximo, material));
+      if (!proximoMesmoGrupo || nomeDoGrupo(proximoMesmoGrupo) !== grupo) {
+        fecharCapitulo();
+        partes.push('\\clearpage', '');
+      }
+    }
   }
   fecharCapitulo();
   return partes;
@@ -249,9 +302,10 @@ export function gerarTeX(
   const escolhido = pacote || pacoteDoPerfil(PERFIL_DO_PACOTE_PADRAO);
   if (!escolhido) throw new Error('o manifesto não tem o pacote do perfil padrão');
   const docDoPerfil = { ...doc, estilo: { ...(doc as { estilo?: object }).estilo, id: escolhido.perfil } };
+  const material = materialDoDoc(docDoPerfil);
   const docVisivel = {
     ...docDoPerfil,
-    blocks: doc.blocks.filter((b) => b.dados._oculto !== true),
+    blocks: doc.blocks.filter((b) => blocoVisivel(b, material)),
   };
   const numerosOcultos = numerarBlocos(docDoPerfil).numeros;
   const ctx = { numeros, perfil: escolhido.perfil };

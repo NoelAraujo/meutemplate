@@ -49,6 +49,8 @@ interface EstadoDocumento {
   nocite: boolean;
   estilo: EstiloEstado;
   metadadosAcademicos: Record<string, unknown>;
+  /** Extensões do cabeçalho NDJSON desconhecidas pelo editor atual. */
+  extrasCabecalho: Record<string, unknown>;
 }
 
 export const doc = {
@@ -68,6 +70,7 @@ export const doc = {
   nocite: false as boolean,
   estilo: { id: PERFIL_PADRAO, versao: VERSAO_PERFIL } as EstiloEstado,
   metadadosAcademicos: {} as Record<string, unknown>,
+  extrasCabecalho: {} as Record<string, unknown>,
 } satisfies EstadoDocumento;
 
 /** id do bloco selecionado (só um por vez), ou null. */
@@ -79,6 +82,7 @@ let _redo: string[] = [];
 const snapshot = () => JSON.stringify({
   blocks: doc.blocks, literal: doc.literal, nocite: doc.nocite,
   estilo: doc.estilo, metadadosAcademicos: doc.metadadosAcademicos,
+  extrasCabecalho: doc.extrasCabecalho,
 });
 
 /**
@@ -146,6 +150,7 @@ export function undo(): boolean {
   doc.nocite = !!anterior.nocite;
   doc.estilo = anterior.estilo || { id: PERFIL_PADRAO, versao: VERSAO_PERFIL };
   doc.metadadosAcademicos = anterior.metadadosAcademicos || {};
+  doc.extrasCabecalho = anterior.extrasCabecalho || {};
   doc.nocite = !!anterior.nocite;
   if (!doc.blocks.some((b) => b.id === selecao)) selecao = null;
   avisarHistorico();
@@ -163,6 +168,7 @@ export function redo(): boolean {
   doc.nocite = !!proximo.nocite;
   doc.estilo = proximo.estilo || { id: PERFIL_PADRAO, versao: VERSAO_PERFIL };
   doc.metadadosAcademicos = proximo.metadadosAcademicos || {};
+  doc.extrasCabecalho = proximo.extrasCabecalho || {};
   if (!doc.blocks.some((b) => b.id === selecao)) selecao = null;
   avisarHistorico();
   return true;
@@ -405,6 +411,13 @@ function aplicarDados(id: string | null | undefined, campo: string, valor: unkno
     item[chave] = valor;
     return true;
   }
+  // Marcações do material: vazio é "sem marcação", então a chave SAI do bloco
+  // em vez de virar string vazia — o schema só aceita `_papel` com um dos
+  // valores e o arquivo não precisa carregar campo sem informação.
+  if ((campo === '_papel' || campo === '_grupo') && String(valor ?? '').trim() === '') {
+    delete b.dados[campo];
+    return true;
+  }
   b.dados[campo] = valor;
   return true;
 }
@@ -532,6 +545,7 @@ export function carregar(registry: Record<string, unknown>): boolean {
     doc.nocite = !!anterior.nocite;
     doc.estilo = anterior.estilo || { id: PERFIL_PADRAO, versao: VERSAO_PERFIL };
     doc.metadadosAcademicos = anterior.metadadosAcademicos || {};
+    doc.extrasCabecalho = anterior.extrasCabecalho || {};
     selecao = doc.blocks[0]?.id ?? null;
     return doc.blocks.length > 0;
   } catch { return false; }
@@ -548,7 +562,7 @@ export function limpar() {
  * histórico novo: Ctrl+Z depois de abrir não pode trazer de volta o conteúdo
  * do projeto anterior — o salvamento automático o gravaria no projeto aberto.
  */
-export function carregarDocumento({ blocks, literal, nocite, estilo, metadadosAcademicos }: OpcoesDocumento) {
+export function carregarDocumento({ blocks, literal, nocite, estilo, metadadosAcademicos, extrasCabecalho }: OpcoesDocumento) {
   const blocosValidos = blocks.filter((bloco): bloco is BlocoEstado => typeof bloco.id === 'string'
     && typeof bloco.tipo === 'string' && !!bloco.dados && typeof bloco.dados === 'object');
   if (blocosValidos.length !== blocks.length) throw new TypeError('Documento contém bloco sem id, tipo ou dados válidos.');
@@ -557,6 +571,7 @@ export function carregarDocumento({ blocks, literal, nocite, estilo, metadadosAc
   doc.nocite = !!nocite;
   doc.estilo = estilo || { id: PERFIL_PADRAO, versao: VERSAO_PERFIL };
   doc.metadadosAcademicos = metadadosAcademicos || {};
+  doc.extrasCabecalho = extrasCabecalho || {};
   selecao = blocosValidos[0]?.id ?? null;
   _undo = [];
   _redo = [];

@@ -46,9 +46,13 @@ test('os dois templates da USP estão no catálogo, um por língua', () => {
   assert.match(nomes[1], /inglês/, 'o segundo é o modelo em inglês');
 });
 
-test('todo perfil `uma-coluna` do catálogo é acadêmico no paginador', () => {
-  // O Artbook é editorial (duas colunas) e por isso NÃO entra.
-  const academicos = perfisBase.filter((p) => p.composicao === 'uma-coluna').map((p) => p.id);
+test('todo perfil `uma-coluna` com pré-textual é acadêmico no paginador', () => {
+  // O Artbook é editorial (duas colunas) e por isso NÃO entra; as páginas
+  // limpas são uma coluna mas NÃO são trabalho acadêmico (não têm pré-textuais
+  // e as Referências delas saem só quando há citação).
+  const academicos = perfisBase
+    .filter((p) => p.composicao === 'uma-coluna' && !p.id.startsWith('pagina-'))
+    .map((p) => p.id);
   assert.ok(academicos.length >= 6, `esperava os seis perfis acadêmicos, veio ${academicos.length}`);
   for (const id of academicos) {
     assert.ok(PERFIS_ACADEMICOS.includes(id),

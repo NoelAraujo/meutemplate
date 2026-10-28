@@ -43,6 +43,8 @@ export const TIPO_BLOCO = {
   EQUACAO: 'equacao',
   TABELA: 'tabela',
   CRONOGRAMA: 'cronograma',
+  LINHA_DO_TEMPO: 'linha-do-tempo',
+  DIAGRAMA_CUDA: 'diagrama-cuda',
   FIGURA: 'figura',
   // Único tipo que os recursos de nuvem acrescentam: a cena 3D não tem análogo
   // na paleta e precisa de retrato para o PDF (ver registry/blocos/objeto-3d.ts).
@@ -51,6 +53,8 @@ export const TIPO_BLOCO = {
   CITACAO: 'citacao',
   REFERENCIA: 'referencia',
   INDICE: 'indice',
+  // Espaço para resposta ESCRITA À MÃO: as atividades são impressas em papel.
+  ESPACO_RESPOSTA: 'espaco-resposta',
   PRANCHA: 'prancha',
   PRETEXTUAIS_FAPESP: 'pretextuais-fapesp',
   PRETEXTUAIS_ITA: 'pretextuais-ita',

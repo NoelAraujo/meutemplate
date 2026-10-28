@@ -52,7 +52,7 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
   /** Etiqueta escrita pelo usuário -> o que o `\ref{}` resolve. */
   // O template em inglês (USP IFSC-en) nomeia os objetos em inglês: "Figure 1",
   // e o `\ref` do texto também. Os demais seguem em português.
-  const NOMES_EN: Record<string, string> = { Figura: 'Figure', Tabela: 'Table', Quadro: 'Chart', Programa: 'Program', 'Equação': 'Equation' };
+  const NOMES_EN: Record<string, string> = { Figura: 'Figure', Diagrama: 'Diagram', Tabela: 'Table', Quadro: 'Chart', Programa: 'Program', 'Equação': 'Equation' };
   const ingles = doc.estilo?.id === 'usp-ifsc-en';
   const N = (nome: string): string => (ingles ? NOMES_EN[nome] ?? nome : nome);
   const registrarRotulo = (etiqueta: any, tipo: string, nome: string, numero: string, id: string): void => {
@@ -173,6 +173,18 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
       const numero = proximoNumero('figura');
       numeros.set(b.id, `${N('Figura')} ${numero}`);
       registrarRotulo(b.dados.etiqueta, 'figura', 'Figura', numero, b.id);
+    },
+    'linha-do-tempo'(b) {
+      const numero = proximoNumero('figura');
+      numeros.set(b.id, `${N('Figura')} ${numero}`);
+      registrarRotulo(b.dados.etiqueta, 'figura', N('Figura'), numero, b.id);
+    },
+    'diagrama-cuda'(b) {
+      // O autor escreveu "Diagrama", não "Figura": o número e o `\ref` usam o
+      // MESMO nome que a legenda da folha (antes saía "Diagrama Figura 1").
+      const numero = proximoNumero('figura');
+      numeros.set(b.id, `${N('Diagrama')} ${numero}`);
+      registrarRotulo(b.dados.etiqueta, 'figura', N('Diagrama'), numero, b.id);
     },
     codigo(b) {
       contagem.programa += 1;
