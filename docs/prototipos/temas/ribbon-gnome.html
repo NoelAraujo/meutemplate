@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Meu Template — Ribbon e cores (GNOME)</title><style>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Cantarell:ital,wght@0,400;0,700&family=Source+Code+Pro:ital,wght@0,400;0,700&display=swap" rel="stylesheet"><title>Meu Template — Ribbon e cores (GNOME)</title><style>
 /* ============================================================================
    Ribbon e personalização de cores — PROTÓTIPO VISUAL "GNOME" (Adwaita /
    libadwaita, a linguagem do GNOME atual).
@@ -13,7 +13,9 @@
        acento colorido do macOS/Ubuntu) — é o contraste mais característico;
      - foco = contorno de 2 px do acento;
      - botão sugerido (primary) azul sólido; botões comuns cinza-claro flat;
-     - fonte Cantarell primeiro na pilha;
+     - TIPOGRAFIA: Cantarell (a fonte do Adwaita) via Google Fonts; na
+       pilha entra também "Adwaita Sans", a Inter derivada que o GNOME vem
+       adotando; "Source Code Pro" para os hexadecimais;
      - o wallpaper é o geométrico do GNOME: planos azuis inclinados.
 
    Todas as cores continuam saindo das variáveis do painel "Suas cores".
@@ -37,7 +39,7 @@
              0 3px 10px rgba(15,30,70,.14);
   --ring:0 0 0 3px color-mix(in srgb,var(--accent) 30%,transparent);
   --r-sm:6px; --r-md:9px; --r-lg:12px;
-  --ui:"Cantarell","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  --ui:"Cantarell","Adwaita Sans","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
   --serif:Georgia,"Times New Roman",serif;
   --dur:120ms;
 }
@@ -300,7 +302,7 @@ details[open] summary::before{transform:rotate(90deg)}
 .color-row input[type=color]::-webkit-color-swatch{border:0;border-radius:5px}
 .color-row input[type=text]{
   width:82px;padding:5px 6px;text-align:right;
-  font:11px/1.3 ui-monospace,"Cascadia Mono",Consolas,monospace;
+  font:11px/1.3 "Source Code Pro",ui-monospace,"Cascadia Mono",Consolas,monospace;
   letter-spacing:.02em;text-transform:uppercase;
   background:transparent;border-color:transparent;color:var(--text);
 }
