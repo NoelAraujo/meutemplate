@@ -142,3 +142,119 @@ O lado aberto pergunta por **capacidade** (`cloud.compilar`) e não sabe de plan
 - Sincronização offline (CP5 do `docs/arquitetura/PLANO-CRDT-HISTORICO-VERSOES.md`): `node testes/cola/sincronizacao-offline.test.mjs` — prova o merge CRDT no Node (Y.Doc real, transporte simulado; WebRTC não roda no Node).
 - Versões nomeadas (CP1+CP2) e pacotes `.artbook` (CP5.6): `node testes/cola/historico.test.mjs` e `node testes/cola/pacote.test.mjs` — serviço puro com armazenamento injetado (armazém em memória; o adaptador IndexedDB de `historico.mts` NÃO é coberto aqui, precisa de teste de navegador).
 - Apresentação animada da solução (não é teste): abrir `testes/apresentacao-sincronizacao/index.html` no navegador — 11 cenas autocontidas, sem build e sem CDN.
+
+## Material do aluno/professor e exercícios — `src/material.mts`
+
+- **O que é:** a marcação do AUTOR por bloco (`d._papel`: `enunciado` | `dica` |
+  `resolucao` | `orientacao`) e o grupo de exercício (`d._grupo`: um nome, ex.:
+  `exercicio-banquete`). Um exercício **não é um tipo de bloco**: é uma sequência
+  de blocos comuns com o mesmo `_grupo`, então mover, editar e paginar continuam
+  valendo. A configuração do documento mora em `m.material` (versão corrente,
+  categorias ocultas na versão do aluno, atributos de cada grupo).
+- **Quem decide o que aparece:** só `material.mts` (`blocoVisivel`). O paginador
+  (`paginar.ts`) e a exportação (`exportar.ts`) filtram pelo MESMO módulo — não
+  invente uma segunda regra em nenhum dos dois. No `.tex`, o que fica fora da
+  versão sai dentro de `comment` (nada é apagado).
+- **Armadilha do schema:** `d` tem `additionalProperties: false`; por isso
+  `_papel`, `_grupo` e `_oculto` são injetados em `ia/schema.mts` para todo bloco
+  não pré-textual. Antes disso, um projeto com `_oculto` era **recusado** pelo
+  `artbook.py`. Campo novo de material exige a mesma injeção — e o CLI valida
+  pelo schema gerado, então não precisa de código novo lá.
+- **Vazio é ausência:** `_papel`/`_grupo` vazios são REMOVIDOS de `d` em
+  `aplicarDados` (`state.ts`); `_papel: ''` não passa no schema (enum).
+- **Teste de navegador:** `python3 frontend/tests/material-versao.browser.py`
+  (Vite dev + Chromium) cobre versões, F5, lista, `.tex`, duplicar/mover o grupo
+  e os modelos da paleta. Testes puros: `src/material.test.mjs` e
+  `src/material.numeracao.test.mjs`.
+
+### CLI: grupos, unidades e limite de código (o que já existe)
+
+- `artbook.py` (gerado por `ia/cli-python.mts`) tem `agrupar`, `desagrupar`,
+  `mover-grupo`, `duplicar` (`--id` ou `--grupo`), `mover-secao` e
+  `mover-capitulo`. Todos aceitam `--simular` (a prévia lista `blocos`,
+  `notasVinculadas` e, ao duplicar, `vinculosExternos`), `--esperado` e
+  `--limite-codigo`.
+- **Limite de código = 37 colunas** (`LIMITE_CODIGO`): `conferir` avisa
+  (`codigo_longo`, com bloco/campo/linha/comprimento) e as gravações recusam.
+  A medida que sustenta o número está em `frontend/tests/codigo-37.browser.py`
+  (a coluna de leitura mede ~45 colunas na fonte monoespaçada).
+- **Alertas opcionais** (não reprovam `ok`): `--alerta-titulos-vazios`,
+  `--alerta-paragrafos-repetidos`, `--alerta-exercicio-sem-resolucao`.
+- **Armadilha do arquivo:** `cli-python.mts` é um template `String.raw` de JS.
+  Um acento grave (backtick) em QUALQUER linha do Python — inclusive em
+  comentário — fecha o template e o arquivo deixa de importar. Em `instrucoes.mts`
+  o texto é template literal: lá o acento grave precisa de `\``.
+- Testes: `src/ia/cli-python*.test.mjs` (7 arquivos) e
+  `node --test src/ia/*.test.mjs`.
+
+### Atividades impressas — decisão de produto (2026-10-27)
+
+**Os alunos respondem NO PAPEL; todo o material é impresso.** Por isso:
+
+- o exercício reserva **linhas pautadas** com o bloco `espaco-resposta`
+  (`T: "R"`, campos `rotulo` e `linhas` de 1 a 30, 9 mm por linha) — o
+  paginador mede a altura e **não corta** o bloco no meio;
+- **não existe campo de resposta no site**: o bloco não tem `contenteditable`
+  no miolo, e a versão do aluno mantém o espaço (papel `enunciado`);
+- os modelos da paleta (Exercício proposto / resolvido / dupla) já inserem o
+  espaço depois do enunciado — menos no "resolvido", que é gabarito;
+- no `.tex` o espaço sai com `\rule{\linewidth}{0.4pt}` repetido (LaTeX puro,
+  sem macro nova na classe).
+
+### CLI: arquivo de texto (exportar-texto / importar-texto)
+
+- `exportar-texto --capitulo N | --secao ID | --grupo NOME | --id ID --saida arq.txt`
+  grava um arquivo editável com **um marcador por campo**:
+  `<!-- artbook:bloco id="…" tipo="…" -->` envolve o bloco e
+  `<!-- artbook:campo id="…" campo="…" -->` envolve cada texto. O cabeçalho
+  `<!-- artbook:texto versao="1" projeto="<sha256>" -->` guarda o SHA do projeto.
+- `importar-texto --arquivo arq.txt [--simular]` aplica **só o que mudou**, via
+  plano `alterar` (mesma validação, backup e gravação atômica). Bloco ausente do
+  arquivo **não** é exclusão; campo identificador (`i`, `etiqueta`, `_grupo`…) é
+  recusado; SHA diferente = `projeto_alterado`, nada é gravado. Depois de
+  importar, o SHA do arquivo é atualizado para o projeto novo.
+- O corpo do campo é literal — LaTeX, código, citações e marcações inline não
+  são reinterpretados. Um marcador dentro do corpo é erro
+  (`marcador_sem_fechamento`), não conteúdo.
+
+### Pacote gravado na pasta do projeto
+
+"IA → Atualizar arquivos do agente" grava **sete** arquivos: `AGENTS.md`,
+`CLAUDE.md`, `GUIA-RECURSOS.md`, `artbook.py`, `artbook.schema.json` e as duas
+cópias da skill (`.claude/skills/...` e `.agents/skills/...`). O texto do guia
+tem **fonte única** em `frontend/src/ia/guia-recursos.mts`; o
+`docs/guias/GUIA-RECURSOS-EXERCICIOS-DIAGRAMAS.md` é o espelho e um teste compara
+os dois. O servidor só aceita esses caminhos (`ARQUIVOS_AGENTE_PERMITIDOS` em
+`backend/serve.py`) — arquivo novo no pacote exige entrada lá.
+
+### CLI: diagramas (JSON → TikZ) e o PNG no site
+
+- `artbook.py diagrama --dados d.json --largura-mm 80 [--saida x.tikz] [--inserir-depois ID | --atualizar ID]`
+  gera **TikZ puro** (sem `\usetikzlibrary`, sem rede, sem IA) para
+  `cronograma` (faixas, trabalho/espera, barreira, dependência, marco) e
+  `linha-do-tempo` (`escala`: `sequencia` avisa que não há escala temporal).
+  Coordenadas em `x=1mm,y=1mm`; a fonte tem piso de 6 pt e a figura usa
+  preenchimento cinza × tracejado (legível em P&B).
+- A CLI grava uma **Figura** (`T: "f"`) com `tikz` preenchido e `imagem` vazio.
+  O JSON de origem vai numa linha `% artbook-diagrama: {...}` no começo do TikZ
+  — dá para regerar/atualizar sem arquivo extra.
+- **Quem produz o PNG:** `tikz/automatico.ts` agora cobre **Figura e célula de
+  Prancha** (`tikz/pendentes.mts`, regra pura e testada). Ao abrir o projeto, o
+  TikZ é compilado e `imagem` é preenchida. A rasterização usa o TikZJax do
+  site e busca as fontes em `tikzjax.com` — sem rede, o desenho não vira PNG
+  (a geração do TikZ, essa, é 100% offline).
+- `--atualizar ID` preserva o ID do bloco; `--saida`/`--simular` mostram antes.
+- Tipos de diagrama aceitos hoje: `cronograma`, `linha-do-tempo`, `passos`,
+  `composicao`, `vetores`, `matriz`, `distribuicao-trabalho`, `fluxograma`. O layout é explícito no
+  gerador (sem biblioteca de layout): matriz = grade + colchetes desenhados,
+  fluxograma = BFS por níveis a partir dos nós sem entrada (ciclo solto vira
+  aviso `no_fora_do_fluxo`), distribuição = grade com marcas.
+- A composição genérica da CLI recebe `resources: [{id, imagem}]`,
+  `instancias: [{id, recurso, rotulo, estado, x?, y?}]` e
+  `setas: [{de, para, rotulo?, estilo?}]`. Imagens devem estar dentro de
+  `imagens/`; SVG requer ImageMagick com RSVG e referências externas são
+  recusadas. `--png` usa TeX Live e grava assets PNG locais; `d.diagrama`
+  mantém JSON fonte e caminhos dos recursos originais/renderizados para
+  transferência por modelos. A grade rejeita cartões sobrepostos/cortados e
+  composições com mais de 240 mm; cruzamentos de conectores ainda não são
+  detectados.

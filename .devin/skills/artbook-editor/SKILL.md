@@ -278,6 +278,46 @@ Confirme a sintaxe completa em `README.md`, seção **Marcação inline**. Não 
 - Ao mover blocos, mantenha a ordem solicitada e considere que referências são exibidas no fim, não na posição do array.
 - Depois de gravar, confira o projeto no navegador e reporte de forma breve o que foi alterado e qualquer recurso que não pôde ser conferido.
 
+## Recursos novos (CLI e material)
+
+- **Template do projeto** (primeira linha, `p.id`; `conferir` mostra em
+  `perfil`): além do Artbook e dos acadêmicos, existem dois templates simples —
+  `pagina-limpa` (A4, uma coluna) e `pagina-duas-colunas` (A4, duas colunas
+  **iguais**). Nos dois, nada é obrigatório: **não crie bloco `pretextuais-*`**,
+  capa, sumário ou listas. No de duas colunas, o campo `coluna` do bloco decide o
+  lado — `"texto"` é a **esquerda**, `"nota"` a **direita**; sem o campo, vai
+  para a esquerda, e o conteúdo de uma coluna não continua na outra. Nos perfis
+  de uma coluna o campo `coluna` é ignorado. A CLI não troca o template (isso é
+  no editor: Documento → Template).
+- **Exercício = grupo**: blocos com o mesmo `d._grupo` (ex.: `exercicio-a`). O
+  `d._papel` marca `enunciado`, `dica`, `resolucao` ou `orientacao`; a versão do
+  aluno omite dica/resolução/orientação conforme `m.material.ocultosNoAluno`.
+  Nunca deduza o papel pelo texto, e não apague `_grupo`, `_papel`, `_oculto`
+  nem `m.material` — são estado do autor.
+- **Resposta impressa**: bloco `espaco-resposta` (`T: "R"`) com `rotulo`,
+  `linhas` (1–30) e `estilo` (`linhas`, `quadriculado`, `caixa`). Não há campo de
+  resposta no site.
+- **Linha do tempo** (bloco editável `"T":"L"`, não é figura TikZ): insira com
+  `artbook.py inserir --tipo linha-do-tempo --depois ID --dados-arquivo linha.json`.
+  Em `d.eventos` vai **uma linha por evento**: `Rótulo | data | marco` (o
+  `marco` é opcional e vira losango; 2 a 12 eventos). `escala` é `sequencia` ou
+  `proporcional` (pela data: `2024`, `2025-1`, `2025-02-15`, `mar/2025`,
+  `2025-S2`, `08:30`); `orientacao` é `horizontal`/`vertical`; `mostrarDatas`
+  liga/desliga as datas. O Python **não desenha** — o site gera o SVG e o TikZ;
+  nunca grave imagem ou TikZ nesse bloco.
+- **Diagramas por JSON**: `artbook.py diagrama --dados d.json --largura-mm 80`
+  (`cronograma`, `linha-do-tempo`, `vetores`, `matriz`, `distribuicao-trabalho`,
+  `fluxograma`, `passos`). `--inserir-depois`/`--atualizar` criam/regeneram a
+  Figura; `--png` anexa o PNG local (exige TeX Live). O JSON de origem fica em
+  `% artbook-diagrama: {...}` no começo do TikZ.
+- **Grupos e unidades**: `agrupar`, `desagrupar`, `mover-grupo`, `duplicar`,
+  `mover-secao`, `mover-capitulo`. **Texto em arquivo**: `exportar-texto` /
+  `importar-texto`. **Estruturais**: `dividir`, `juntar`, `converter-lista`,
+  `vincular-nota`, `desvincular-nota`.
+- Guia completo, com exemplos e JSON de cada tipo: `GUIA-RECURSOS.md` na pasta
+  do projeto (regravado por "Atualizar arquivos do agente") e, no repositório,
+  `docs/guias/GUIA-RECURSOS-EXERCICIOS-DIAGRAMAS.md` — o mesmo texto.
+
 ## Fontes de verdade no código
 
 - Tipos e padrões de dados: `src/blocks/registry.js` e `src/blocks/registry/blocos/*.js`.

@@ -9,6 +9,10 @@ contribuir em `CONTRIBUTING.md`. A divisão entre o editor (aberto) e o produto
 hospedado (proprietário) está em
 [`docs/arquitetura/PLANO-OPEN-CORE.md`](docs/arquitetura/PLANO-OPEN-CORE.md).
 
+**Exercícios, material do aluno/professor, resposta impressa e diagramas por
+JSON:** o guia de uso é
+[`docs/guias/GUIA-RECURSOS-EXERCICIOS-DIAGRAMAS.md`](docs/guias/GUIA-RECURSOS-EXERCICIOS-DIAGRAMAS.md).
+
 Página web que monta o livro **na tela, com a mesma geometria e a mesma
 tipografia do `artbook.cls`**: papel de 176×240mm, grade de duas colunas,
 fólio de spread, notas de rodapé com badge mostarda e cartão de código em

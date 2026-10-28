@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Banco de ícones e imagens — meutemplate</title>
+<style>
+  :root {
+    --papel: #f7f2e7;
+    --tinta: #1a2332;
+    --azul: #2c3e6b;
+    --mostarda: #d4a017;
+    --lin: #e2d9c6;
+    --claro: #fffef9;
+    --suave: #5c6678;
+    --erro: #b3261e;
+    --ok: #2e7d32;
+    --raio: 10px;
+    --sombra: 0 10px 30px rgba(26, 35, 50, .12);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font: 15px/1.45 "Segoe UI", system-ui, sans-serif;
+    color: var(--tinta);
+    background: var(--papel);
+    display: flex; flex-direction: column;
+  }
+
+  header {
+    display: flex; align-items: center; gap: 14px;
+    padding: 14px 22px;
+    background: var(--tinta); color: var(--papel);
+    flex: 0 0 auto;
+  }
+  header h1 { font-size: 17px; font-weight: 700; letter-spacing: .2px; }
+  header .tag {
+    font-size: 11px; letter-spacing: .12em; text-transform: uppercase;
+    color: var(--mostarda); font-weight: 700;
+  }
+  header .dica { margin-left: auto; font-size: 12px; opacity: .75; }
+
+  .app {
+    flex: 1 1 auto; min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(320px, 420px) 1fr;
+    grid-template-rows: auto 1fr;
+    gap: 0;
+  }
+
+  /* —— painel de busca —— */
+  .busca {
+    grid-row: 1 / -1;
+    display: flex; flex-direction: column;
+    background: var(--claro);
+    border-right: 1px solid var(--lin);
+    min-height: 0;
+  }
+  .abas {
+    display: flex; border-bottom: 1px solid var(--lin);
+  }
+  .abas button {
+    flex: 1; padding: 14px 10px;
+    border: 0; background: transparent;
+    font-size: 13px; font-weight: 700;
+    letter-spacing: .06em; text-transform: uppercase;
+    color: var(--suave); cursor: pointer;
+    border-bottom: 3px solid transparent;
+  }
+  .abas button[aria-selected="true"] {
+    color: var(--tinta); border-bottom-color: var(--mostarda);
+    background: #fff;
+  }
+  .form {
+    padding: 14px 16px 10px;
+    display: grid; gap: 10px;
+    border-bottom: 1px solid var(--lin);
+    background: var(--claro);
+  }
+  .linha { display: flex; gap: 8px; }
+  .linha[hidden] { display: none !important; }
+  .form input[type="search"], .form select {
+    flex: 1; height: 40px; padding: 0 12px;
+    border: 1px solid var(--lin); border-radius: var(--raio);
+    background: #fff; font: inherit; color: var(--tinta);
+    outline: none;
+  }
+  .form input[type="search"]:focus, .form select:focus {
+    border-color: var(--azul); box-shadow: 0 0 0 3px rgba(44, 62, 107, .15);
+  }
+  .form .acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+  .form label {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 12px; color: var(--suave); cursor: pointer;
+    user-select: none;
+  }
+  .btn {
+    height: 40px; padding: 0 16px;
+    border-radius: var(--raio); border: 1px solid var(--tinta);
+    background: var(--tinta); color: var(--papel);
+    font-weight: 700; cursor: pointer;
+  }
+  .btn.sec { background: #fff; color: var(--tinta); }
+  .btn:hover { opacity: .9; }
+
+  .meta {
+    padding: 8px 16px; font-size: 11.5px; color: var(--suave);
+    background: var(--papel); border-bottom: 1px solid var(--lin);
+    min-height: 32px;
+  }
+  .meta.err { color: var(--erro); }
+
+  .grade {
+    flex: 1 1 auto; overflow: auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 10px; padding: 14px 16px 20px;
+    align-content: start;
+  }
+  .item {
+    display: flex; flex-direction: column; gap: 6px;
+    padding: 10px 8px 8px;
+    border: 1px solid var(--lin); border-radius: var(--raio);
+    background: #fff; cursor: pointer;
+    transition: border-color .12s, transform .12s, box-shadow .12s;
+    text-align: center;
+  }
+  .item:hover {
+    border-color: var(--azul);
+    transform: translateY(-2px);
+    box-shadow: var(--sombra);
+  }
+  .item:focus-visible { outline: 2px solid var(--azul); outline-offset: 2px; }
+  .item .previa {
+    height: 88px; display: flex; align-items: center; justify-content: center;
+    background: var(--papel); border-radius: 6px; overflow: hidden;
+  }
+  .item .previa img, .item .previa svg {
+    max-width: 100%; max-height: 100%;
+    width: auto; height: auto; object-fit: contain;
+  }
+  .item .previa img[src$=".svg"],
+  .item .previa img[src*="iconify"] {
+    width: 48px; height: 48px;
+  }
+  .item .nome {
+    font-size: 11px; line-height: 1.25; color: var(--tinta);
+    word-break: break-word; max-height: 2.5em; overflow: hidden;
+  }
+  .item .lic {
+    font-size: 9.5px; font-weight: 700; letter-spacing: .04em;
+    text-transform: uppercase;
+    padding: 2px 6px; border-radius: 999px;
+    background: #e8f5e9; color: var(--ok);
+    align-self: center;
+  }
+  .item .lic.atencao { background: #fff4d9; color: #8a5f12; }
+  .item .lic.restrito { background: #fdecea; color: var(--erro); }
+
+  /* —— tela (canvas) —— */
+  .tela-cabecalho {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 18px;
+    background: var(--claro); border-bottom: 1px solid var(--lin);
+  }
+  .tela-cabecalho h2 {
+    font-size: 13px; font-weight: 700;
+    letter-spacing: .08em; text-transform: uppercase;
+    color: var(--suave);
+  }
+  .tela-cabecalho .acoes { margin-left: auto; display: flex; gap: 8px; }
+  .tela-cabecalho .btn { height: 32px; font-size: 12px; padding: 0 12px; }
+
+  .tela {
+    position: relative;
+    overflow: auto;
+    padding: 28px;
+    background:
+      linear-gradient(90deg, rgba(44,62,107,.06) 1px, transparent 1px),
+      linear-gradient(rgba(44,62,107,.06) 1px, transparent 1px);
+    background-size: 24px 24px;
+    background-color: #ebe4d4;
+    min-height: 0;
+  }
+  .folha {
+    width: min(820px, 100%);
+    min-height: 980px;
+    margin: 0 auto;
+    background: var(--claro);
+    box-shadow: var(--sombra), 0 1px 0 rgba(0,0,0,.05);
+    padding: 56px 64px;
+    position: relative;
+  }
+  .folha .titulo {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 22px; font-weight: 700; margin-bottom: 8px;
+  }
+  .folha .sub { font-size: 12px; color: var(--suave); margin-bottom: 28px; }
+
+  .vazio-tela {
+    color: var(--suave); font-size: 14px; line-height: 1.6;
+    border: 1.5px dashed var(--lin); border-radius: var(--raio);
+    padding: 28px 20px; text-align: center;
+    background: rgba(255,255,255,.5);
+  }
+
+  /* itens inseridos na folha */
+  .inserido {
+    position: relative;
+    display: inline-flex; flex-direction: column; align-items: center;
+    gap: 6px;
+    margin: 10px 12px 10px 0;
+    padding: 10px;
+    border: 1px dashed transparent; border-radius: 8px;
+    vertical-align: top;
+    max-width: 220px;
+  }
+  .inserido:hover { border-color: var(--mostarda); background: rgba(212,160,23,.06); }
+  .inserido img, .inserido svg {
+    max-width: 180px; max-height: 140px;
+    width: auto; height: auto; display: block;
+  }
+  .inserido.icone svg { width: 64px; height: 64px; }
+  .inserido .legenda {
+    font-size: 10px; color: var(--suave); text-align: center;
+    max-width: 200px; word-break: break-word;
+  }
+  .inserido .rm {
+    position: absolute; top: -8px; right: -8px;
+    width: 22px; height: 22px; padding: 0;
+    border-radius: 50%; border: 1px solid var(--lin);
+    background: #fff; color: var(--erro);
+    font-size: 12px; line-height: 1; cursor: pointer;
+    opacity: 0;
+  }
+  .inserido:hover .rm { opacity: 1; }
+
+  /* rodapé de licença */
+  .rodape-lic {
+    margin-top: 32px; padding-top: 14px;
+    border-top: 1px solid var(--lin);
+    font-size: 11px; color: var(--suave); line-height: 1.5;
+  }
+
+  @media (max-width: 900px) {
+    .app { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+    .busca { grid-row: auto; max-height: 48vh; border-right: 0; border-bottom: 1px solid var(--lin); }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="tag">meutemplate</div>
+  <h1>Banco de ícones e imagens</h1>
+  <div class="dica">Clique no resultado para inserir na folha · sempre confira a licença</div>
+</header>
+
+<div class="app">
+  <!-- ——— busca ——— -->
+  <aside class="busca" aria-label="Busca">
+    <div class="abas" role="tablist">
+      <button type="button" role="tab" id="aba-icones" aria-selected="true">Ícones</button>
+      <button type="button" role="tab" id="aba-imagens" aria-selected="false">Imagens</button>
+    </div>
+
+    <div class="form">
+      <div class="linha">
+        <input type="search" id="q" placeholder="buscar (ex.: antena, book, campus…)" autofocus>
+        <button type="button" class="btn" id="buscar">Buscar</button>
+      </div>
+
+      <!-- opções só de ícones -->
+      <div class="linha" id="op-icones">
+        <select id="pacote" aria-label="Pacote de ícones">
+          <option value="lucide">Lucide (MIT) · 1,9 mil</option>
+          <option value="ph">Phosphor (MIT) · 9 mil</option>
+          <option value="tabler">Tabler (MIT) · 6 mil</option>
+          <option value="material-symbols">Material Symbols (Apache) · 15 mil</option>
+          <option value="mdi">Material Design Icons (Apache) · 7 mil</option>
+          <option value="heroicons">Heroicons (MIT) · 1,3 mil</option>
+          <option value="carbon">Carbon (Apache) · 2,6 mil</option>
+          <option value="solar">Solar (MIT) · 8 mil</option>
+          <option value="hugeicons">Huge Icons (MIT) · 6 mil</option>
+          <option value="iconoir">Iconoir (MIT) · 1,6 mil</option>
+          <option value="game-icons">Game Icons (CC BY) · 4 mil</option>
+          <option value="*">★ Todos os pacotes (Iconify)</option>
+        </select>
+      </div>
+
+      <!-- opções só de imagens -->
+      <div class="linha" id="op-imagens" hidden>
+        <select id="licenca" aria-label="Filtro de licença">
+          <option value="livre">Qualquer licença livre</option>
+          <option value="cc0">Só CC0 / domínio público</option>
+          <option value="by">CC BY (com crédito)</option>
+        </select>
+      </div>
+
+      <div class="acoes">
+        <label><input type="checkbox" id="so-svg"> Só vetores (SVG)</label>
+        <label><input type="checkbox" id="cor-atual"> Ícone em <code>currentColor</code></label>
+      </div>
+    </div>
+
+    <div class="meta" id="meta">Digite algo e clique em Buscar. Ícones: Iconify/Lucide · Imagens: Wikimedia Commons.</div>
+    <div class="grade" id="grade" role="list" aria-live="polite"></div>
+  </aside>
+
+  <!-- ——— tela ——— -->
+  <section aria-label="Tela">
+    <div class="tela-cabecalho">
+      <h2>Tela / folha</h2>
+      <div class="acoes">
+        <button type="button" class="btn sec" id="limpar-tela">Limpar</button>
+        <button type="button" class="btn" id="copiar-html">Copiar HTML dos itens</button>
+      </div>
+    </div>
+    <div class="tela" id="tela">
+      <div class="folha" id="folha">
+        <div class="titulo">Compôs aqui</div>
+        <div class="sub">Os ícones e imagens que você inserir aparecem nesta folha, com a licença registrada embaixo.</div>
+        <div class="vazio-tela" id="vazio">
+          Clique num ícone ou numa imagem no painel da esquerda para inserir nesta tela.<br>
+          O <strong>×</strong> no canto do item o remove.
+        </div>
+        <div id="area-itens"></div>
+        <div class="rodape-lic" id="rodape"></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  // ——— estado ———
+  let modo = 'icones'; // icones | imagens
+  let resultados = [];
+  const inseridos = []; // {tipo, nome, html, licenca, fonte, url}
+
+  const $ = (id) => document.getElementById(id);
+  const q = $('q');
+  const grade = $('grade');
+  const meta = $('meta');
+  const areaItens = $('area-itens');
+  const vazio = $('vazio');
+  const rodape = $('rodape');
+
+  function setModo(m) {
+    modo = m;
+    $('aba-icones').setAttribute('aria-selected', String(m === 'icones'));
+    $('aba-imagens').setAttribute('aria-selected', String(m === 'imagens'));
+    $('op-icones').hidden = m !== 'icones';
+    $('op-imagens').hidden = m !== 'imagens';
+    grade.innerHTML = '';
+    meta.className = 'meta';
+    meta.textContent = m === 'icones'
+      ? 'Ícones: pacotes abertos (MIT/Apache). SVG pronto para embutir.'
+      : 'Imagens: Wikimedia Commons. Cada arquivo tem a própria licença — confira o selo.';
+    q.placeholder = m === 'icones'
+      ? 'buscar ícone (ex.: book, antenna, calendar)'
+      : 'buscar imagem (ex.: antenna, laboratory, campus)';
+  }
+
+  $('aba-icones').addEventListener('click', () => setModo('icones'));
+  $('aba-imagens').addEventListener('click', () => setModo('imagens'));
+
+  // ——— busca de ícones (busca no Iconify; SVG baixado do jsDelivr —
+  //    o api.iconify.design bloqueia file:// com ORB/CORS) ———
+  /**
+   * Expansão de termo via DataMuse (banco de relações lexicais, sem chave).
+   * rel_trg = termos que costumam aparecer junto; ml = “mesmo campo semântico”.
+   * Não é dicionário fixo: vem da API.
+   */
+  async function termosRelacionados(termo, max = 10) {
+    const urls = [
+      'https://api.datamuse.com/words?rel_trg=' + encodeURIComponent(termo) + '&max=' + max,
+      'https://api.datamuse.com/words?ml=' + encodeURIComponent(termo) + '&max=' + max,
+    ];
+    const vistos = new Set();
+    const saida = [];
+    for (const url of urls) {
+      try {
+        const r = await fetch(url);
+        const d = await r.json();
+        for (const x of d || []) {
+          const w = String(x.word || '').toLowerCase().trim();
+          // só o que parece NOME de ícone (1 palavra, sem espaço/emoji)
+          if (!w || vistos.has(w) || w === termo.toLowerCase()) continue;
+          if (!/^[a-z][a-z0-9-]{1,20}$/.test(w)) continue;
+          vistos.add(w);
+          saida.push(w);
+          if (saida.length >= max) return saida;
+        }
+      } catch {
+        /* ignora falha de uma das fontes */
+      }
+    }
+    return saida;
+  }
+
+  /** SVG do ícone: preferir jsDelivr (funciona em file://); Iconify só como fallback. */
+  function urlsDoIcone(pref, nome) {
+    const jsd = (p) => ({ svgUrl: p, svgUrlGrande: p });
+    if (pref === 'lucide') {
+      return jsd(`https://cdn.jsdelivr.net/npm/lucide-static@latest/icons/${nome}.svg`);
+    }
+    if (pref === 'ph') {
+      const m = nome.match(/^(.*)-(thin|light|regular|bold|fill|duotone)$/);
+      const base = m ? m[1] : nome;
+      const estilo = m ? m[2] : 'regular';
+      return jsd(`https://cdn.jsdelivr.net/npm/@phosphor-icons/core@2.1.1/assets/${estilo}/${base}.svg`);
+    }
+    if (pref === 'tabler') {
+      return jsd(`https://cdn.jsdelivr.net/npm/@tabler/icons@3.31.0/icons/outline/${nome}.svg`);
+    }
+    if (pref === 'material-symbols') {
+      return jsd(`https://cdn.jsdelivr.net/npm/@material-symbols/svg-400@0.28.0/rounded/${nome}.svg`);
+    }
+    if (pref === 'mdi') {
+      return jsd(`https://cdn.jsdelivr.net/npm/@mdi/svg@7.4.47/svg/${nome}.svg`);
+    }
+    if (pref === 'heroicons') {
+      return jsd(`https://cdn.jsdelivr.net/npm/heroicons@2.2.0/24/outline/${nome}.svg`);
+    }
+    if (pref === 'carbon') {
+      return jsd(`https://cdn.jsdelivr.net/npm/@carbon/icons@11.57.0/svg/32/${nome}.svg`);
+    }
+    return jsd(`https://api.iconify.design/${pref}/${nome}.svg`);
+  }
+
+  /** Pacotes com SVG estável no jsDelivr (file://). Fora daqui o preview pode falhar. */
+  const PACOTES_OK = new Set([
+    'lucide', 'ph', 'tabler', 'material-symbols', 'mdi', 'heroicons', 'carbon',
+  ]);
+
+  function montarIcones(icones) {
+    return icones
+      .map((id) => {
+        const [pref, nome] = id.split(':');
+        return {
+          tipo: 'icone',
+          nome: id,
+          titulo: nome.replaceAll('-', ' '),
+          ...urlsDoIcone(pref, nome),
+          licenca: licencaDoPacote(pref),
+          fonte: `Iconify · ${pref}`,
+          url: `https://icon-sets.iconify.design/${pref}/${nome}/`,
+        };
+      });
+  }
+
+  function licencaDoPacote(pref) {
+    if (pref === 'material-symbols' || pref === 'mdi') return { rot: 'Apache 2.0', nivel: 'ok' };
+    if (pref === 'fa6' || pref === 'fortawesome') return { rot: 'CC BY 4.0', nivel: 'atencao' };
+    if (pref === 'game-icons') return { rot: 'CC BY 3.0', nivel: 'atencao' };
+    return { rot: 'MIT', nivel: 'ok' };
+  }
+
+  async function buscarIcones(termo) {
+    const pacote = $('pacote').value;
+    const limite = 40;
+    meta.className = 'meta';
+    meta.textContent = 'Buscando ícones…';
+
+    const uf = (t, comPacote) =>
+      'https://api.iconify.design/search?query=' + encodeURIComponent(t)
+      + '&limit=' + limite
+      + (comPacote && pacote !== '*' ? '&prefixes=' + pacote : '');
+
+    const pegar = async (t, comPacote) => {
+      try {
+        const r = await fetch(uf(t, comPacote));
+        const d = await r.json();
+        return (d.icons || []).slice(0, limite);
+      } catch {
+        return [];
+      }
+    };
+
+    try {
+      // 1) termo literal no pacote escolhido; se vazio, TODOS os pacotes
+      let diretos = await pegar(termo, true);
+      if (!diretos.length) diretos = await pegar(termo, false);
+      // sem pacote do Iconify com SVG estável, o preview quebra em file://
+      diretos = diretos.filter((id) => PACOTES_OK.has(id.split(':')[0]));
+
+      // 2) termos vizinhos no DataMuse (physics → atom, orbit… depende da API)
+      const vizinhos = await termosRelacionados(termo, 10);
+      const extras = [];
+      const fontesExp = [];
+      const vistos = new Set(diretos);
+      if (vizinhos.length) {
+        const respostas = await Promise.all(
+          vizinhos.map(async (t) => {
+            let icones = await pegar(t, true);
+            if (!icones.length) icones = await pegar(t, false);
+            icones = icones.filter((id) => PACOTES_OK.has(id.split(':')[0]));
+            return { t, icones: icones.slice(0, 10) };
+          }),
+        );
+        for (const { t, icones } of respostas) {
+          let achou = 0;
+          for (const id of icones) {
+            if (vistos.has(id)) continue;
+            vistos.add(id);
+            extras.push({ id, via: t });
+            achou++;
+          }
+          if (achou) fontesExp.push(t);
+        }
+      }
+
+      const mapa = new Map();
+      for (const id of diretos) mapa.set(id, { id, via: null });
+      for (const e of extras) mapa.set(e.id, e);
+      const lista = [...mapa.values()].slice(0, 72);
+
+      resultados = lista.map(({ id, via }) => {
+        const [pref, nome] = id.split(':');
+        return {
+          tipo: 'icone',
+          nome: id,
+          titulo: nome.replaceAll('-', ' '),
+          via,
+          ...urlsDoIcone(pref, nome),
+          licenca: licencaDoPacote(pref),
+          fonte: `Iconify · ${pref}`,
+          url: `https://icon-sets.iconify.design/${pref}/${nome}/`,
+        };
+      });
+
+      if (!resultados.length) {
+        meta.className = 'meta err';
+        meta.textContent = `Nenhum ícone para “${termo}”`
+          + (vizinhos.length
+            ? ` nem para os vizinhos do DataMuse (${vizinhos.slice(0, 5).join(', ')})`
+            : '')
+          + '. Tente o nome do objeto (atom, book, flask…) ou a aba Imagens.';
+      } else {
+        const n1 = diretos.length;
+        const n2 = extras.length;
+        meta.textContent = `${resultados.length} ícone(s) · “${termo}”`
+          + (n1 ? ` · ${n1} direto(s)` : '')
+          + (fontesExp.length
+            ? ` · +${n2} via DataMuse (${fontesExp.slice(0, 6).join(', ')})`
+            : '');
+      }
+    } catch (e) {
+      resultados = [];
+      meta.className = 'meta err';
+      meta.textContent = 'Falha na busca de ícones: ' + e.message;
+    }
+    renderizar();
+  }
+
+  // ——— busca de imagens (Wikimedia Commons) ———
+  async function buscarImagens(termo) {
+    meta.className = 'meta';
+    meta.textContent = 'Buscando no Wikimedia Commons…';
+    const filtro = $('licenca').value;
+    const soSvg = $('so-svg').checked;
+    const q = [
+      'action=query', 'generator=search',
+      `gsrsearch=${encodeURIComponent(termo)}`,
+      'gsrnamespace=6', 'gsrlimit=36',
+      'prop=imageinfo',
+      'iiprop=url|extmetadata|mime',
+      'iiurlwidth=320',
+      'format=json', 'origin=*',
+    ].join('&');
+    try {
+      const r = await fetch(`https://commons.wikimedia.org/w/api.php?${q}`);
+      const d = await r.json();
+      const pages = Object.values(d.query?.pages || {});
+      let lista = pages.map((p) => {
+        const ii = (p.imageinfo || [{}])[0];
+        const em = ii.extmetadata || {};
+        const lic = (em.LicenseShortName?.value || 'ver página').replace(/<[^>]+>/g, '');
+        const autor = (em.Artist?.value || '').replace(/<[^>]+>/g, '').trim().slice(0, 80);
+        return {
+          tipo: 'imagem',
+          nome: p.title.replace(/^File:/, ''),
+          titulo: p.title.replace(/^File:/, ''),
+          thumb: ii.thumburl || ii.url,
+          full: ii.url,
+          mime: ii.mime || '',
+          licenca: classificar(lic),
+          licBruta: lic,
+          autor,
+          fonte: 'Wikimedia Commons',
+          url: `https://commons.wikimedia.org/wiki/${encodeURIComponent(p.title)}`,
+        };
+      });
+      if (soSvg) lista = lista.filter((x) => /svg/i.test(x.mime) || /\.svg$/i.test(x.nome));
+      if (filtro === 'cc0') lista = lista.filter((x) => /cc0|public domain|pd/i.test(x.licBruta));
+      if (filtro === 'by') lista = lista.filter((x) => /\bby\b|attribution|cc by/i.test(x.licBruta) && !/sa\b|nc\b/i.test(x.licBruta));
+      resultados = lista;
+      meta.textContent = `${resultados.length} imagem(ns) no Commons · “${termo}”` +
+        (filtro !== 'livre' ? ` · filtro ${filtro}` : '');
+    } catch (e) {
+      resultados = [];
+      meta.className = 'meta err';
+      meta.textContent = 'Falha na busca de imagens: ' + e.message;
+    }
+    renderizar();
+  }
+
+  function classificar(lic) {
+    const s = lic.toLowerCase();
+    if (/cc0|public domain|domínio público|^pd/.test(s)) return { rot: lic, nivel: 'ok' };
+    if (/\bnc\b|noncommercial|não comercial/.test(s)) return { rot: lic, nivel: 'restrito' };
+    if (/\bsa\b|sharealike/.test(s)) return { rot: lic, nivel: 'atencao' };
+    if (/\bby\b|attribution|atribuição/.test(s)) return { rot: lic, nivel: 'atencao' };
+    return { rot: lic, nivel: 'atencao' };
+  }
+
+  // ——— render da grade ———
+  function renderizar() {
+    grade.innerHTML = '';
+    if (!resultados.length) {
+      meta.className = meta.className || 'meta';
+      return;
+    }
+    for (const it of resultados) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'item';
+      btn.setAttribute('role', 'listitem');
+      btn.title = `Inserir: ${it.titulo}\nLicença: ${it.licenca.rot}\nFonte: ${it.fonte}`;
+
+      const previa = document.createElement('div');
+      previa.className = 'previa';
+      if (it.tipo === 'icone') {
+        const img = document.createElement('img');
+        img.alt = it.titulo;
+        img.loading = 'lazy';
+        img.width = 48;
+        img.height = 48;
+        img.src = it.svgUrl;
+        previa.appendChild(img);
+      } else {
+        const img = document.createElement('img');
+        img.alt = it.titulo;
+        img.loading = 'lazy';
+        img.referrerPolicy = 'no-referrer';
+        img.src = it.thumb;
+        previa.appendChild(img);
+      }
+
+      const nome = document.createElement('div');
+      nome.className = 'nome';
+      nome.textContent = it.titulo;
+
+      const lic = document.createElement('div');
+      lic.className = 'lic ' + (it.licenca.nivel === 'ok' ? '' : it.licenca.nivel);
+      lic.textContent = it.licenca.rot;
+
+      btn.append(previa, nome, lic);
+      if (it.via) {
+        btn.title = `via ${it.via} (DataMuse)`;
+        const via = document.createElement('div');
+        via.className = 'lic atencao';
+        via.style.fontSize = '9px';
+        via.textContent = 'via ' + it.via;
+        btn.appendChild(via);
+      }
+      btn.addEventListener('click', () => inserir(it));
+      grade.appendChild(btn);
+    }
+  }
+
+  // ——— inserir na folha ———
+  async function inserir(it) {
+    vazio.hidden = true;
+    const bloco = document.createElement('div');
+    bloco.className = 'inserido ' + (it.tipo === 'icone' ? 'icone' : 'imagem');
+
+    if (it.tipo === 'icone') {
+      try {
+        const r = await fetch(it.svgUrlGrande || it.svgUrl);
+        let svg = await r.text();
+        // SVG do Iconify vem com width="1em": fixa 64px para caber na folha.
+        svg = svg.replace(/width="[^"]*"/, 'width="64"').replace(/height="[^"]*"/, 'height="64"');
+        if ($('cor-atual').checked) {
+          svg = svg.replace(/fill="(?!none)[^"]*"/g, 'fill="currentColor"')
+                   .replace(/stroke="(?!none)[^"]*"/g, 'stroke="currentColor"');
+        }
+        bloco.innerHTML = svg;
+      } catch {
+        const img = document.createElement('img');
+        img.src = it.svgUrlGrande || it.svgUrl; img.alt = it.titulo;
+        img.width = 64; img.height = 64;
+        bloco.appendChild(img);
+      }
+    } else {
+      const img = document.createElement('img');
+      img.src = it.thumb;
+      img.alt = it.titulo;
+      img.referrerPolicy = 'no-referrer';
+      bloco.appendChild(img);
+    }
+
+    const leg = document.createElement('div');
+    leg.className = 'legenda';
+    leg.textContent = it.tipo === 'icone'
+      ? `${it.titulo} · ${it.licenca.rot}`
+      : `${it.titulo.slice(0, 60)} · ${it.licenca.rot}`;
+    bloco.appendChild(leg);
+
+    const rm = document.createElement('button');
+    rm.type = 'button';
+    rm.className = 'rm';
+    rm.setAttribute('aria-label', 'Remover da tela');
+    rm.textContent = '×';
+    rm.addEventListener('click', (e) => {
+      e.stopPropagation();
+      bloco.remove();
+      const i = inseridos.findIndex((x) => x === registro);
+      if (i >= 0) inseridos.splice(i, 1);
+      if (!inseridos.length) vazio.hidden = false;
+      atualizarRodape();
+    });
+    bloco.appendChild(rm);
+
+    const registro = {
+      tipo: it.tipo,
+      nome: it.nome,
+      licenca: it.licenca.rot,
+      fonte: it.fonte,
+      url: it.url,
+      licNivel: it.licenca.nivel,
+    };
+    inseridos.push(registro);
+    areaItens.appendChild(bloco);
+    atualizarRodape();
+  }
+
+  function atualizarRodape() {
+    if (!inseridos.length) {
+      rodape.textContent = '';
+      return;
+    }
+    const linhas = inseridos.map((x, i) =>
+      `${i + 1}. ${x.nome} — ${x.licenca} · ${x.fonte} · ${x.url}`
+    );
+    rodape.innerHTML =
+      '<strong>Créditos e licenças (guarde isto no trabalho):</strong><br>'
+      + linhas.map((l) => l.replace(/</g, '&lt;')).join('<br>');
+  }
+
+  $('limpar-tela').addEventListener('click', () => {
+    areaItens.innerHTML = '';
+    inseridos.length = 0;
+    vazio.hidden = false;
+    atualizarRodape();
+  });
+
+  $('copiar-html').addEventListener('click', async () => {
+    const html = areaItens.innerHTML.trim();
+    if (!html) return;
+    try {
+      await navigator.clipboard.writeText(html);
+      meta.className = 'meta';
+      meta.textContent = 'HTML dos itens copiado.';
+    } catch {
+      meta.className = 'meta err';
+      meta.textContent = 'Não foi possível copiar (navegador bloqueou a área de transferência).';
+    }
+  });
+
+  // ——— eventos de busca ———
+  async function aoBuscar() {
+    const termo = q.value.trim();
+    if (!termo) {
+      meta.className = 'meta';
+      meta.textContent = 'Digite um termo para buscar.';
+      return;
+    }
+    if (modo === 'icones') await buscarIcones(termo);
+    else await buscarImagens(termo);
+  }
+  $('buscar').addEventListener('click', aoBuscar);
+  q.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); aoBuscar(); }
+  });
+
+  setModo('icones');
+})();
+</script>
+</body>
+</html>
