@@ -101,9 +101,50 @@ def main():
                 alinhada('p3', segunda_id)
                 assert page.locator('#paginas .par[data-id="p3"]').evaluate(
                     "el=>Number(el.closest('.papel').dataset.pagina)>1")
+
+                # Nota longa: os cortes conservam a ordem e o vínculo, e o editor
+                # remonta o campo completo ao sair de cada fragmento.
+                corpo_longo = ('Primeiro parágrafo com **destaque** e fórmula $x+y$.\n\n'
+                               'Segundo parágrafo. ' + ' '.join(f'palavra{i:03}' for i in range(320)))
+                page.evaluate("""async ({id,corpo}) => {
+                    const st=await import('/src/state.ts');
+                    st.blocoPorId(id).dados.corpo=corpo;
+                    document.getElementById('literal').click();
+                    document.getElementById('literal').click();
+                }""", {'id': segunda_id, 'corpo': corpo_longo})
+                page.wait_for_function("""id => document.querySelectorAll(
+                    '#paginas aside[data-id="'+id+'"]'
+                ).length > 1""", arg=segunda_id)
+                partes = page.locator(f'#paginas aside[data-id="{segunda_id}"]')
+                paginas_nota = partes.evaluate_all(
+                    "els=>els.map(el=>Number(el.closest('.papel').dataset.pagina))")
+                assert paginas_nota == sorted(paginas_nota) and len(set(paginas_nota)) > 1
+                texto_partes = ' '.join(partes.all_inner_texts())
+                assert all(f'palavra{i:03}' in texto_partes for i in (0, 159, 319))
+
+                for _ in range(2):
+                    original = page.evaluate("""async id => {
+                        const st=await import('/src/state.ts');
+                        return st.blocoPorId(id).dados.corpo;
+                    }""", segunda_id)
+                    page.evaluate("""id => {
+                        const campo=document.querySelector(
+                          '#paginas [data-id="'+id+'"][data-campo="corpo"]'
+                        );
+                        campo.focus();
+                        campo.dispatchEvent(new Event('input', {bubbles:true}));
+                        campo.blur();
+                    }""", segunda_id)
+                    page.wait_for_timeout(100)
+                    depois = page.evaluate("""async id => {
+                        const st=await import('/src/state.ts');
+                        return st.blocoPorId(id).dados.corpo;
+                    }""", segunda_id)
+                    assert depois == original, 'editar/blur preservou texto e parágrafos'
+                    page.evaluate("document.getElementById('literal').click()")
                 page.screenshot(path='/tmp/meutemplate-notas-laterais.png', full_page=True)
                 browser.close()
-                print('OK: paleta, reposicionamento, margem vazia e repaginação')
+                print('OK: paleta, reposicionamento, margem vazia, repaginação e notas longas')
         finally:
             servidor.terminate()
             servidor.wait(timeout=10)
