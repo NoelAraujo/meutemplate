@@ -51,7 +51,8 @@ export const notaLateral: DefinicaoBloco = {
           : '\n\n');
       const atributoContinuacao = separadorContinuacao == null ? ''
         : ` data-continuacao-de="${encodeURIComponent(separadorContinuacao)}"`;
-      return `<aside class="nota-lateral"${attr(b, notaLateral)}>`
+      const esquerda = String(b.dados?.alinhamento) === 'esquerda';
+      return `<aside class="nota-lateral${esquerda ? ' nota-esquerda' : ''}"${attr(b, notaLateral)}>`
         + (de === 0 && titulo ? `<div class="titulo"${editavel(b, 'titulo')}>${esc(titulo)}</div>` : '')
         + `<div class="conteudo"${editavel(b, 'corpo')}${atributoContinuacao}>${corpo}</div></aside>`;
     };
@@ -85,7 +86,14 @@ export const notaLateral: DefinicaoBloco = {
     });
     return [criarFatia(0, todos.length)];
   },
-  toTeX: (b) => `\\begin{sideblock}[${paraLaTeX(String(b.dados?.titulo || '').trim())}]\n`
-    + `${paragrafos(b.dados?.corpo).map((p) => paraLaTeX(p)).join('\n\n')}\n\\end{sideblock}`,
+  toTeX: (b) => {
+    // `\\raggedright` quando o autor pediu texto à esquerda: a coluna estreita
+    // justificada abre buracos, e o PDF tem de sair igual à folha.
+    const esquerda = String(b.dados?.alinhamento) === 'esquerda';
+    const corpo = paragrafos(b.dados?.corpo).map((p) => paraLaTeX(p)).join('\n\n');
+    return `\\begin{sideblock}[${paraLaTeX(String(b.dados?.titulo || '').trim())}]\n`
+      + (esquerda ? `{\\raggedright ${corpo}\\par}\n` : `${corpo}\n`)
+      + '\\end{sideblock}';
+  },
   resumo: (b) => `${String(b.dados?.titulo || '')} ${String(textoSimples(b.dados?.corpo || '')).slice(0, 40)}`.trim(),
 };

@@ -165,7 +165,15 @@ const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = 
     defaults: { imagem: '', figuraLargura: '', legenda: 'O que a cena mostra.', credito, anoFonte: ano, etiqueta: '' },
   },
   'nota-lateral': {
-    campos: [campo('titulo', 'texto', 'Título opcional da nota.', { inline: true }), campo('corpo', 'area', 'Conteúdo da nota.', { inline: true }), campo('blocoLateral', 'texto', 'ID do bloco de texto ao lado do qual a nota aparece. Vazio ou omitido usa a posição automática; só alinha em duas colunas.', { obrigatorio: false })],
+    campos: [
+      campo('titulo', 'texto', 'Título opcional da nota.', { inline: true }),
+      campo('corpo', 'area', 'Conteúdo da nota.', { inline: true }),
+      campo('blocoLateral', 'texto', 'ID do bloco de texto ao lado do qual a nota aparece. Vazio ou omitido usa a posição automática; só alinha em duas colunas.', { obrigatorio: false }),
+      // A coluna é estreita: justificar texto curto abre buracos. O autor escolhe.
+      // OPCIONAL de propósito: notas de projetos antigos não têm o campo e
+      // continuam válidas (ausente = justificado, o comportamento de sempre).
+      campo('alinhamento', 'texto', 'Alinhamento do texto da nota.', { valores: ['justificado', 'esquerda'], obrigatorio: false }),
+    ],
     defaults: { titulo: 'Observação', corpo: 'Conteúdo da nota lateral.' },
   },
   citacao: {

@@ -160,7 +160,7 @@ export const MENUS: MenuDaBarra[] = [
       // O material do aluno e do professor. A escolha mora no projeto
       // (`m.material`) e é a MESMA que o paginador e a exportação leem:
       // comportamento em `ui/material.ts` (ligado por id).
-      { secao: 'Material' },
+      { secao: 'Material', id: 'secao-material' },
       {
         id: 'material-professor', rotulo: 'Versão do professor', icone: 'icone-referencia', papel: 'menuitemradio',
         marcado: true, valor: { id: 'valor-material-professor', texto: 'ativo' },

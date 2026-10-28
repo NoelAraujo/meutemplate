@@ -348,6 +348,27 @@ html[data-revista="sim"] .papel[data-paridade="impar"] .grade > .coluna-texto { 
   margin: 0;
   text-align: justify;
   orphans: 2; widows: 2;   /* widowpenalty/clubpenalty = 10000 (l.968-969) */
+  /* Um token sem espaço no fim da linha (URL, `Threads.@threads`) abria
+     buracos na justificação; com isto ele pode quebrar dentro da palavra. */
+  overflow-wrap: break-word;
+}
+
+/* Código no meio do texto. Sem regra própria, o `<code>` herdava a
+   monoespaçada do navegador no MESMO corpo — e a monoespaçada tem altura de x
+   maior, então parecia maior que o texto. Um pouco menor devolve o equilíbrio,
+   e `anywhere` deixa o token comprido quebrar em vez de esticar a linha. */
+.par code,
+.citacao code,
+.nota code,
+.nota-lateral code,
+figcaption code,
+.credito-programa code,
+.tabela-grade code,
+.lt-rotulo-campo code {
+  font-family: ui-monospace, "DejaVu Sans Mono", "Liberation Mono", monospace;
+  font-size: .88em;
+  overflow-wrap: anywhere;
+  hyphens: none;
 }
 
 /* Modo literal (botão "texto literal"): o texto sai exatamente como digitado.
@@ -382,6 +403,10 @@ html[data-revista="sim"] .papel[data-paridade="impar"] .grade > .coluna-texto { 
   text-align: left;
 }
 .nota-lateral > .conteudo { color: var(--notegray); text-align: justify; }
+/* Nota curta justificada abre buracos na coluna estreita: o autor pode pedir
+   texto à esquerda (`d.alinhamento: "esquerda"`), na folha e no .tex. */
+.nota-lateral.nota-esquerda > .conteudo,
+.nota-lateral.nota-esquerda > .conteudo p { text-align: left; }
 .nota-lateral > .conteudo p { margin: 0 0 3pt; }   /* \parskip 3pt dentro do sideblock */
 .nota-lateral > .conteudo p:last-child { margin-bottom: 0; }
 
@@ -540,7 +565,18 @@ html[data-revista="sim"] .papel[data-paridade="impar"] .grade > .coluna-texto { 
 @media print {
   .codigo pre { white-space: pre-wrap !important; overflow: visible !important; }
 }
-.codigo .ln { color: var(--rulegray); font-size: 5pt; user-select: none; }
+/* Número da linha. Antes era 5pt em `--rulegray`: o "1" saía como um risco
+   fino e parecia um "L". Agora tem o MESMO corpo do código, algarismos
+   tabulares (a coluna não pula entre 9 e 10) e um cinza legível. */
+.codigo .ln,
+.codigo-escuro .ln {
+  color: var(--notegray);
+  font-size: var(--nota);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+/* Na prancha o número encosta no código (não há os espaços do cartão). */
+.codigo-escuro .ln { margin-right: 4pt; opacity: .75; }
 .codigo .kw { color: var(--mustard); font-weight: 700; }
 .codigo .cm { color: var(--notegray); font-style: italic; }
 .codigo .st { color: var(--codestring); }

@@ -151,6 +151,9 @@ function desembrulhar(el: Element): void {
  */
 function desfazer(fmt: Formato, range: Range): void {
   const seletor = seletorDe(fmt);
+  // O DONO do formato na seleção — guardado ANTES do recorte, porque depois o
+  // nó pode ficar vazio na árvore e o `range` já não aponta para ele.
+  const dono = donoDoFormato(fmt, range);
   const frag = range.extractContents();
 
   // O formato pode estar no próprio recorte (a seleção pegou o `<b>` inteiro)
@@ -159,7 +162,17 @@ function desfazer(fmt: Formato, range: Range): void {
   for (const el of [...(frag.querySelectorAll?.(seletor) || [])]) desembrulhar(el);
 
   const inseridos = [...frag.childNodes];
-  range.insertNode(frag);
+  // O caso mais comum (duplo clique na palavra) NÃO traz o elemento no recorte:
+  // a seleção é o CONTEÚDO do `<span class=keyterm>`, então o recorte é só
+  // texto e o elemento fica VAZIO na árvore. Reinserir dentro dele manteria o
+  // formato — era o "não consigo tirar o destaque". O recorte volta no LUGAR do
+  // dono, que sai da árvore.
+  if (dono && dono.isConnected && !dono.textContent?.trim() && dono.parentNode) {
+    dono.parentNode.insertBefore(frag, dono);
+    dono.remove();
+  } else {
+    range.insertNode(frag);
+  }
   if (inseridos.length) {
     const r = document.createRange();
     r.setStartBefore(inseridos[0]);
@@ -171,12 +184,16 @@ function desfazer(fmt: Formato, range: Range): void {
   }
 
   // Cascas vazias que sobraram nas beiradas (um `<b></b>` sem nada dentro).
+  // O `closest` inclui o PRÓPRIO contêiner: quando o recorte foi o conteúdo de
+  // um elemento do formato, é ele — e não um descendente — que ficou vazio.
   const campo = range.startContainer.nodeType === Node.TEXT_NODE
     ? range.startContainer.parentElement : range.startContainer;
   const raiz = campo instanceof Element ? campo : campo?.parentElement;
-  for (const el of raiz?.querySelectorAll(seletor) || []) {
-    if (!el.textContent.trim()) el.remove();
-  }
+  const cascas = new Set<Element>();
+  const propria = raiz?.closest(seletor);
+  if (propria) cascas.add(propria);
+  for (const el of raiz?.querySelectorAll(seletor) || []) cascas.add(el);
+  for (const el of cascas) if (!el.textContent?.trim()) el.remove();
 }
 
 /** Liga/desliga um formato no trecho selecionado. */

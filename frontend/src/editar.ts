@@ -111,7 +111,7 @@ const nomeCampo = (campo: string | undefined): string => String(campo || '').spl
  * uma quebra de bloco vira linha em branco — que separa parágrafos no modo TeX
  * e é uma quebra de linha no modo literal.
  */
-export function paraMarcacao(raiz: HTMLElement, notas: MapaNotas, literal = false): string {
+export function paraMarcacao(raiz: HTMLElement, notas: MapaNotas, literal = false, suave = false): string {
   // Equação: o LaTeX está no data-tex; descer no HTML do MathLive devolveria
   // uma sopa de spans. Na raiz (uma fatia que É a equação) volta o LaTeX puro;
   // como filho, volta com os cifrões que a marcação usa.
@@ -146,7 +146,7 @@ export function paraMarcacao(raiz: HTMLElement, notas: MapaNotas, literal = fals
     }
     const tag = elemento.tagName.toLowerCase();
     if (tag === 'br') { saida += '\n'; continue; }
-    const dentro = paraMarcacao(elemento, notas, literal);
+    const dentro = paraMarcacao(elemento, notas, literal, suave);
     if (tag === 'div' || tag === 'p') {
       // Limite de bloco no contenteditable: parágrafo novo (modo TeX) ou
       // simples quebra de linha (modo literal, onde cada linha é uma linha).
@@ -157,7 +157,7 @@ export function paraMarcacao(raiz: HTMLElement, notas: MapaNotas, literal = fals
     }
     saida += revestir(elemento, dentro, notas);
   }
-  return normalizar(saida, literal);
+  return normalizar(saida, literal, suave);
 }
 
 function revestir(el: HTMLElement, dentro: string, notas: MapaNotas): string {
@@ -177,12 +177,20 @@ function revestir(el: HTMLElement, dentro: string, notas: MapaNotas): string {
   }
 }
 
-/** Tira o que o navegador inventa e o TeX ignoraria de qualquer forma. */
-function normalizar(texto: string, literal: boolean): string {
+/**
+ * Tira o que o navegador inventa e o TeX ignoraria de qualquer forma.
+ *
+ * `suave` é o modo de DIGITAÇÃO: só o invisível sai (ZWSP, &nbsp; e o espaço do
+ * fim). Colapsar espaços no meio enquanto a pessoa digita apagava o segundo
+ * espaço antes de ela terminar de pensar — o texto era normalizado a cada
+ * tecla. A composição do LaTeX (espaços colapsados, linha em branco separando
+ * parágrafos) acontece quando o cursor SAI do bloco.
+ */
+function normalizar(texto: string, literal: boolean, suave = false): string {
   const limpo = texto
     .replace(/\u200b/g, '')           // ZWSP do Enter (ver keydown)
     .replace(/\u00a0/g, ' ');         // &nbsp; que o contenteditable semeia
-  if (literal) {
+  if (literal || suave) {
     // Modo literal: o que o usuário digitou é o que fica. Só o espaço do FIM
     // cai (é invisível, e o contenteditable costuma semear um).
     return limpo.replace(/[ \t]+$/, '');
@@ -387,7 +395,7 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
   }
 
   // --- ler o DOM e gravar no estado ---------------------------------------
-  function aplicar(el: HTMLElement): void {
+  function aplicar(el: HTMLElement, suave = false): void {
     if (!el.isConnected && el !== ativo?.el) { /* nó já trocado: ainda dá para ler */ }
     const campo = el.dataset.campo;
     if (!campo) return;
@@ -433,7 +441,7 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
     }
     if (TEXTO_CRU.has(nomeCampo(campo) ?? '')) { st.updateDados(bloco.id, campo, textoDoPre(el)); return; }
 
-    let valor = valorDoCampo(bloco, campo);
+    let valor = valorDoCampo(bloco, campo, suave);
     if (UMA_LINHA.has(nomeCampo(campo) ?? '')) valor = valor.replace(/\s*\n+\s*/g, ' ');
     st.updateDados(bloco.id, campo, valor);
   }
@@ -447,7 +455,7 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
    * apagaria os outros — foi um bug real: digitar no segundo parágrafo e sair
    * do campo apagava o primeiro.
    */
-  function valorDoCampo(bloco: BlocoEditavel, campo: string): string {
+  function valorDoCampo(bloco: BlocoEditavel, campo: string, suave = false): string {
     const seletor = `[data-id="${bloco.id}"][data-campo="${campo}"]`;
     // Só as partes de FORA: uma equação dentro do parágrafo tem o mesmo
     // data-campo do parágrafo que a contém, e entraria duas vezes na conta.
@@ -459,7 +467,7 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
     // e jamais devem ser concatenadas entre si.
     if (partes.some((parte) => parte.hasAttribute('data-pretextual-direct'))) {
       const alvo = (ativo?.el && partes.includes(ativo.el)) ? ativo.el : partes[0];
-      let valor = paraMarcacao(alvo, notas(), st.doc.literal);
+      let valor = paraMarcacao(alvo, notas(), st.doc.literal, suave);
       if (alvo.hasAttribute('data-pretextual-uma-linha') || UMA_LINHA.has(nomeCampo(campo) ?? '')) {
         valor = valor.replace(/\s+/gu, ' ').trim();
       }
@@ -468,12 +476,12 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
     if (campo === 'itens') {
       return partes
         .flatMap((parte) => [...parte.querySelectorAll('li')])
-        .map((li) => paraMarcacao(li, notas(), st.doc.literal))
+        .map((li) => paraMarcacao(li, notas(), st.doc.literal, suave))
         .join('\n');
     }
     const separador = st.doc.literal ? '\n' : (campo === 'legenda' ? ' ' : '\n\n');
     return partes.map((parte, indice) => {
-      const texto = paraMarcacao(parte, notas(), st.doc.literal);
+      const texto = paraMarcacao(parte, notas(), st.doc.literal, suave);
       if (indice === 0) return texto;
       // O paginador desenha cada continuação em outro <p>. Isso é uma quebra
       // visual de página, não um novo parágrafo do documento. O espaço exato
@@ -726,7 +734,9 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
     if (el.classList.contains('cronograma-descricao')) el.classList.toggle('cronograma-descricao-em-branco', !textoDoPre(el).trim());
     if (!ativo || ativo.el !== el) ativo = { el, id: el.dataset.id, campo: el.dataset.campo, mudou: false };
     if (!ativo.mudou) { st.checkpoint(); ativo.mudou = true; }   // um desfazer por sessão
-    aplicar(el);
+    // Digitação: NÃO normaliza espaços (ver `normalizar`). O ajuste fino sai no
+    // `focusout`, quando o cursor deixa o bloco.
+    aplicar(el, true);
     const bloco = blocoEditavelPorId(el.dataset.id);
     if (bloco) aoEditar?.(bloco.id, el.dataset.campo,
       String(st.lerDados(bloco, el.dataset.campo) ?? ''));
@@ -739,6 +749,8 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
   paginas.addEventListener('focusout', (e) => {
     const el = campoEditavelDoEvento(e.target);
     if (!el || redesenhando || el.hasAttribute(DATA_ATTR.TEX)) return;
+    // Saiu do bloco: agora sim a composição do LaTeX (espaços colapsados,
+    // linhas em branco) e o espaço do fim saem.
     aplicar(el);
     claro();
     // Passou de um campo da folha para outro: redesenhar AGORA destruiria o

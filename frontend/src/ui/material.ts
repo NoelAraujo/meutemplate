@@ -19,6 +19,7 @@ import {
   ROTULO_PAPEL,
   VERSAO_MATERIAL,
   comMaterial,
+  gruposDoDocumento,
   materialDoDocumento,
   normalizarMaterial,
   type Material,
@@ -52,8 +53,28 @@ export function criarMaterialDoDocumento(deps: DepsDoMaterial) {
     return materialDoDocumento(st.doc.metadadosAcademicos);
   }
 
+  /**
+   * A seção inteira some enquanto o documento não tem exercício nenhum: falar
+   * em "versão do aluno" num texto sem grupos só polui o menu. Volta sozinha
+   * no primeiro bloco com `_grupo`.
+   */
+  function sincronizarVisibilidade(): void {
+    const temExercicios = gruposDoDocumento(st.doc.blocks, atual()).length > 0;
+    const ids = [
+      'secao-material', 'material-professor', 'material-aluno',
+      'material-somente-exercicios', 'material-somente-texto-principal',
+      'material-layout-uma-coluna', 'material-layout-duas-colunas',
+      'material-aluno-dica', 'material-aluno-resolucao', 'material-aluno-orientacao', 'material-aluno-enunciado',
+    ];
+    for (const id of ids) {
+      const el = document.getElementById(id);
+      if (el) el.hidden = !temExercicios;
+    }
+  }
+
   /** O menu reflete o projeto — inclusive depois de abrir outro documento. */
   function sincronizar(): void {
+    sincronizarVisibilidade();
     const material = atual();
     const aluno = material.versao === VERSAO_MATERIAL.ALUNO;
     for (const [botao, marcado] of [

@@ -128,20 +128,27 @@ sobrevive ao F5 e é a mesma que o paginador e a exportação leem:
 ## 4. Diagrama CUDA no editor
 
 Paleta → **Figuras, tabelas e código → Diagrama CUDA** (bloco \`diagrama-cuda\`).
-É uma figura configurável pelos controles do inspetor — o desenho é **derivado
-dos dados**, nunca uma imagem colada:
+Selecione o desenho para abrir o **editor visual CUDA**. O inspetor guarda
+os campos editoriais (título, legenda, crédito, etiqueta e descrição).
 
-| Campo | O que faz |
-|---|---|
-| **Dimensão do grid / do bloco** | 1D, 2D ou 3D, independentes |
-| **Blocos no eixo x/y/z** | quantos blocos em cada eixo (até 16 no total) |
-| **Threads por bloco · x/y/z** | threads dentro de cada bloco (até 64 no total) |
-| **Exibir** | \`Estrutura\` (bloco/thread), \`Índices\` (com o índice global) ou \`Trabalho\` (o elemento que cada thread processa) |
-| **Tamanho n (regra i < n)** | vazio desliga; com \`n = 6\`, as threads de índice 6 e 7 saem marcadas **"sem elemento"** |
-| **Destacar índices globais** | índices separados por vírgula, com preenchimento |
-| **Nome do elemento/tarefa** | rótulo usado no modo Trabalho |
-| **Título / Legenda / Crédito / Etiqueta** | identificação da figura (a numeração é automática: *Diagrama 1*) |
-| **Descrição acessível** | texto alternativo do SVG (leitor de tela e impressão) |
+1. **Quantos blocos?** Escolha linha, grade ou camadas e ajuste a quantidade
+   em cada eixo. Somente os eixos usados aparecem.
+2. **Threads em cada bloco.** Configure a organização interna. Todos os blocos
+   CUDA compartilham esse tamanho.
+3. **O que mostrar?** Escolha coordenadas locais, índice global ou elemento
+   processado. A quantidade de elementos do vetor é opcional; fora dela, as
+   threads aparecem tracejadas.
+
+Clique em uma **thread** para ver suas coordenadas e índice, ou no
+**cabeçalho de um bloco** para selecionar o bloco. Use os botões para destacar
+uma thread, o bloco inteiro ou limpar os destaques. Enter/Espaço também
+selecionam as células pelo teclado. A seleção azul é temporária e não é impressa;
+os destaques são salvos no projeto e exportados.
+
+“Começar com um modelo” oferece exemplos 1D, 2D e 3D e substitui a geometria
+atual; Ctrl+Z desfaz a troca. Configurações fora dos limites visuais mostram um
+erro e mantêm a última configuração válida. O pacote continua sendo carregado
+somente ao usar CUDA, incluindo seu editor visual.
 
 As coordenadas começam em zero. Em 1D,
 \`i = blockIdx.x * blockDim.x + threadIdx.x\`. Em 2D/3D a linearização global é

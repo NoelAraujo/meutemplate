@@ -396,7 +396,10 @@ export function criarListasDeBlocos({
     if (scroller) scroller.scrollTop = rolagem;
     if (st.selecao && st.selecao !== selecaoCentralizada) {
       const idSelecionado = st.selecao;
-      requestAnimationFrame(() => centralizarSelecao(idSelecionado));
+      // Selecionar na folha NÃO pode mexer na lista além do necessário: abre o
+      // caminho até o bloco (sem pintar) e só rola se ele estiver fora da
+      // vista. Centralizar a cada seleção fazia a lista "andar" sem motivo.
+      requestAnimationFrame(() => revelarNaLista(idSelecionado));
     } else if (!st.selecao) {
       selecaoCentralizada = null;
     }
@@ -494,6 +497,24 @@ export function criarListasDeBlocos({
     const centroVisivel = quadro.top + painel.clientTop + painel.clientHeight / 2;
     const delta = linha.top + linha.height / 2 - centroVisivel;
     if (Math.abs(delta) > 1) painel.scrollTo({ top: painel.scrollTop + delta, behavior: 'smooth' });
+    selecaoCentralizada = id;
+  }
+
+  /**
+   * Revela o bloco selecionado na lista: abre os níveis até ele e rola o
+   * mínimo para ele caber. Diferente de `centralizarSelecao` (usada quando o
+   * autor CLICA na aba Estrutura), aqui nada se move se o bloco já está à vista.
+   */
+  function revelarNaLista(id: string): void {
+    if (document.documentElement.dataset.painelEsq === 'recolhido') return;
+    const seletor = 'li[data-id="' + id + '"]';
+    const li = elLista.querySelector<HTMLElement>(seletor)
+      ?? elListaPretextuais?.querySelector<HTMLElement>(seletor)
+      ?? elListaRefs.querySelector<HTMLElement>(seletor);
+    if (!li) return;
+    abrirCaminho(li, contexto);
+    sincronizar();
+    garantirVisivel(li);
     selecaoCentralizada = id;
   }
 
