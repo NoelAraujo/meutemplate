@@ -1,6 +1,7 @@
 import htmlEditor from '../../../editor.html?raw';
 import '../../../css/artbook.css';
 import '../../../css/cronograma.css';
+import '../../../css/linha-tempo.css';
 import '../../../css/ui.css';
 import '../../../css/inspetor.css';
 import '../../../css/mobile-editor.css';

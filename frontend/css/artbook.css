@@ -1063,3 +1063,71 @@ span[contenteditable]:empty { display: inline-block; min-width: 1px; min-height:
 @media (prefers-reduced-motion: reduce) {
   .paginas [data-nome].piscando-ia { animation: none; background-color: rgba(147, 51, 234, .16); }
 }
+
+/* ---------------------------------------------------------------------------
+   ESPAÇO PARA RESPOSTA (bloco `espaco-resposta`).
+
+   As atividades são resolvidas NO PAPEL: este bloco imprime linhas pautadas
+   para o aluno escrever à mão. A altura é exata — `--linhas-resposta` × 9 mm —
+   e o paginador mede o cartão inteiro, sem cortá-lo. Em preto e branco a pauta
+   continua legível porque é um traço, não uma cor.
+   --------------------------------------------------------------------------- */
+.espaco-resposta {
+  margin: 0;
+  border: var(--fio) dashed var(--rulegray);
+  border-radius: 4pt;
+  padding: 5pt 8pt 3pt;
+}
+.espaco-resposta .rotulo {
+  font-size: var(--pequeno); line-height: var(--pequeno-ent);
+  color: var(--notegray); margin-bottom: 3pt;
+}
+.espaco-resposta .linhas {
+  --linha-resposta: 9mm;
+  position: relative;
+  height: calc(var(--linhas-resposta, 6) * var(--linha-resposta));
+}
+
+/* Folha de exercícios do Artbook: o recorte dedicado usa o A4 das referências
+   de aula, sem trocar o formato do restante do documento. O paginador lê estes
+   mesmos tokens antes de calcular as páginas e `@page` é atualizado pelo app. */
+html[data-perfil-documento="artbook"][data-folha-exercicios="uma-coluna"],
+html[data-perfil-documento="artbook"][data-folha-exercicios="duas-colunas"] {
+  --papel-w: 210mm;
+  --papel-h: 297mm;
+  --m-topo: 14mm;
+  --m-base: 14mm;
+  --m-lat: 16mm;
+  --mancha-w: 178mm;
+  --mancha-h: 269mm;
+  --folio-topo: 9mm;
+  --folio-largura: 194mm;
+  --folio-bleed: 16mm;
+}
+html[data-perfil-documento="artbook"][data-folha-exercicios="uma-coluna"] {
+  --col-texto: 178mm;
+  --col-nota: 0mm;
+  --gutter: 0mm;
+}
+html[data-perfil-documento="artbook"][data-folha-exercicios="duas-colunas"] {
+  --col-texto: 85mm;
+  --col-nota: 85mm;
+  --gutter: 8mm;
+}
+html[data-perfil-documento="artbook"][data-folha-exercicios="uma-coluna"] .grade {
+  grid-template-columns: minmax(0, 1fr);
+}
+html[data-perfil-documento="artbook"][data-folha-exercicios="uma-coluna"] .grade > .coluna-nota {
+  display: none;
+}
+
+.espaco-resposta .pauta-svg { display: block; width: 100%; height: 100%; }
+.espaco-resposta .pauta-svg path {
+  fill: none; stroke: var(--rulegray); stroke-width: .35pt; vector-effect: non-scaling-stroke;
+  shape-rendering: crispEdges;
+}
+.espaco-resposta[data-estilo="caixa"] {
+  border-style: solid;
+  border-radius: 0;
+}
+/* Diagrama CUDA: tinta e padrões explícitos para impressão P&B. */

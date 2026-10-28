@@ -156,6 +156,61 @@ export const MENUS: MenuDaBarra[] = [
       'separador',
       { id: 'exemplo', rotulo: 'Carregar Exemplo', icone: 'icone-exemplo', titulo: 'Carrega um documento TG ITA de engenharia (radar / antenas)' },
       { id: 'limpar', rotulo: 'Limpar texto', icone: 'icone-lixo', perigo: true, titulo: 'Esvazia o documento' },
+      'separador',
+      // O material do aluno e do professor. A escolha mora no projeto
+      // (`m.material`) e é a MESMA que o paginador e a exportação leem:
+      // comportamento em `ui/material.ts` (ligado por id).
+      { secao: 'Material' },
+      {
+        id: 'material-professor', rotulo: 'Versão do professor', icone: 'icone-referencia', papel: 'menuitemradio',
+        marcado: true, valor: { id: 'valor-material-professor', texto: 'ativo' },
+        titulo: 'Material completo: inclui dicas, resoluções e orientações',
+      },
+      {
+        id: 'material-aluno', rotulo: 'Versão do aluno', icone: 'icone-texto', papel: 'menuitemradio',
+        valor: { id: 'valor-material-aluno', texto: '—' },
+        titulo: 'Omite dica, resolução e orientação ao professor (configurável no projeto)',
+      },
+      {
+        id: 'material-somente-exercicios', rotulo: 'Somente exercícios', icone: 'icone-pagina', papel: 'menuitemcheckbox',
+        valor: { id: 'valor-material-somente-exercicios', texto: 'Desligado' },
+        titulo: 'A folha, a impressão e o .tex trazem só os grupos de exercício, sem o texto corrido',
+      },
+      {
+        id: 'material-somente-texto-principal', rotulo: 'Somente texto principal', icone: 'icone-texto', papel: 'menuitemcheckbox',
+        valor: { id: 'valor-material-somente-texto-principal', texto: 'Desligado' },
+        titulo: 'Oculta os exercícios na folha e mantém o texto principal',
+      },
+      { secao: 'Folha de exercícios · Artbook' },
+      {
+        id: 'material-layout-uma-coluna', rotulo: 'Uma coluna · A4', icone: 'icone-pagina', papel: 'menuitemradio',
+        marcado: true, valor: { id: 'valor-material-layout-uma-coluna', texto: 'ativo' },
+        titulo: 'Uma coluna em folha A4 quando “Somente exercícios” estiver ligado',
+      },
+      {
+        id: 'material-layout-duas-colunas', rotulo: 'Duas colunas · A4', icone: 'icone-pagina', papel: 'menuitemradio',
+        valor: { id: 'valor-material-layout-duas-colunas', texto: '—' },
+        titulo: 'Duas colunas equilibradas em folha A4 quando “Somente exercícios” estiver ligado',
+      },
+      // Quais categorias a versão do aluno OMITE. A marcação é do autor; aqui só
+      // se decide o que sai da versão dele (comportamento em `ui/material.ts`).
+      { secao: 'Na versão do aluno' },
+      {
+        id: 'material-aluno-dica', rotulo: 'Ocultar dicas', icone: 'icone-texto', papel: 'menuitemcheckbox',
+        marcado: true, valor: { id: 'valor-material-aluno-dica', texto: 'oculta' },
+      },
+      {
+        id: 'material-aluno-resolucao', rotulo: 'Ocultar resoluções', icone: 'icone-texto', papel: 'menuitemcheckbox',
+        marcado: true, valor: { id: 'valor-material-aluno-resolucao', texto: 'oculta' },
+      },
+      {
+        id: 'material-aluno-orientacao', rotulo: 'Ocultar orientações ao professor', icone: 'icone-texto', papel: 'menuitemcheckbox',
+        marcado: true, valor: { id: 'valor-material-aluno-orientacao', texto: 'oculta' },
+      },
+      {
+        id: 'material-aluno-enunciado', rotulo: 'Ocultar enunciados', icone: 'icone-texto', papel: 'menuitemcheckbox',
+        valor: { id: 'valor-material-aluno-enunciado', texto: 'mostra' },
+      },
     ],
   },
   {

@@ -4,10 +4,14 @@ import {
   podeGerarAbstract, extrairTraducao, gerarAbstract,
 } from './traducao-resumo.mts';
 
-test('só permite gerar quando o resumo tem conteúdo e o abstract está vazio', () => {
+test('habilita a tradução quando há resumo ou palavras-chave, e não durante uma em andamento', () => {
+  // O Abstract preenchido NÃO desabilita o botão: a tradução roda e a gravação
+  // é recusada (o texto do autor é preservado) — ver o teste de saída alterada.
   assert.equal(podeGerarAbstract({ resumo: 'Texto', abstract: '' }), true);
   assert.equal(podeGerarAbstract({ resumo: '  ', abstract: '' }), false);
-  assert.equal(podeGerarAbstract({ resumo: 'Texto', abstract: 'Already written' }), false);
+  assert.equal(podeGerarAbstract({ resumo: 'Texto', abstract: 'Already written' }), true);
+  assert.equal(podeGerarAbstract({ resumo: '', palavrasChave: 'água, ciclo' }), true);
+  assert.equal(podeGerarAbstract({ resumo: 'Texto', emAndamento: true }), false);
 });
 
 test('extrai a resposta da pipeline de tradução sem aceitar retorno vazio', () => {
@@ -42,6 +46,7 @@ test('não substitui o abstract preenchido durante uma tradução assíncrona', 
   concluir('Translated text.');
   assert.deepEqual(await pendente, { gerado: false, motivo: 'abstract-preenchido' });
   assert.deepEqual(atualizacoes, []);
+  assert.equal(dados.abstract, 'Written by the author.', 'o texto do autor não é sobrescrito');
 });
 
 test('grava a tradução somente se o resumo continuar igual e o abstract vazio', async () => {
@@ -71,6 +76,6 @@ test('grava a resposta quando os campos seguem elegíveis', async () => {
     traduzir: async () => 'A valid abstract.',
     gravar: (texto) => atualizacoes.push(texto),
   });
-  assert.deepEqual(resultado, { gerado: true, texto: 'A valid abstract.' });
+  assert.deepEqual(resultado, { gerado: true, texto: 'A valid abstract.', keywords: '' });
   assert.deepEqual(atualizacoes, ['A valid abstract.']);
 });

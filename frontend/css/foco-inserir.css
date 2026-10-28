@@ -40,6 +40,19 @@
 .insert-flyout.foco-inserir-flyout .fly-hint{margin:2px 4px 6px;font-size:11px;line-height:1.45;color:var(--fi-muted)}
 .insert-flyout.foco-inserir-flyout .fly-error{margin:6px 4px;font-size:11px;color:#b3261e}
 .insert-flyout.foco-inserir-flyout .fly-form{display:grid;gap:8px;padding:2px 4px 4px}
+.insert-flyout.foco-inserir-flyout.flyout-linha-do-tempo{width:min(380px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overscroll-behavior:contain}
+.insert-flyout.foco-inserir-flyout .fly-timeline-form{gap:7px}
+.insert-flyout.foco-inserir-flyout .fly-timeline-form .fly-hint{margin:0 0 2px}
+.insert-flyout.foco-inserir-flyout .fly-timeline-head,.insert-flyout.foco-inserir-flyout .fly-timeline-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(88px,.72fr) 30px;align-items:center;gap:6px}
+.insert-flyout.foco-inserir-flyout .fly-timeline-head{padding:0 3px;font-size:10px;font-weight:650;color:var(--fi-muted)}
+.insert-flyout.foco-inserir-flyout .fly-timeline-rows{display:grid;gap:6px}
+.insert-flyout.foco-inserir-flyout .fly-timeline-row input{min-width:0;min-height:34px;padding:5px 7px;font:12px/1.35 system-ui,sans-serif}
+.insert-flyout.foco-inserir-flyout .fly-timeline-row button{width:30px;min-width:30px;min-height:30px;padding:0;border:1px solid var(--fi-line);border-radius:5px;background:transparent;color:var(--fi-muted);font-size:17px;line-height:1}
+.insert-flyout.foco-inserir-flyout .fly-timeline-row button:hover:not(:disabled){background:var(--fi-hover);color:var(--fi-text)}
+.insert-flyout.foco-inserir-flyout .fly-timeline-row button:disabled{opacity:.35}
+.insert-flyout.foco-inserir-flyout .fly-timeline-actions{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:3px}
+.insert-flyout.foco-inserir-flyout .fly-secondary{min-height:32px;padding:4px 8px;border:1px solid var(--fi-line);border-radius:5px;background:transparent;color:var(--fi-text);font:11px system-ui,sans-serif}
+.insert-flyout.foco-inserir-flyout .fly-secondary:disabled{opacity:.5}
 .insert-flyout.foco-inserir-flyout .fly-form label{display:grid;gap:3px;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--fi-muted)}
 .insert-flyout.foco-inserir-flyout .fly-form input,.insert-flyout.foco-inserir-flyout .fly-form textarea{width:100%;min-height:30px;padding:5px 8px;font:12px/1.4 system-ui,sans-serif;letter-spacing:0;text-transform:none;color:var(--fi-text);background:var(--fi-input);border:1px solid var(--fi-input-line);border-radius:5px}
 .insert-flyout.foco-inserir-flyout .fly-form textarea{font-family:ui-monospace,monospace;font-size:11px;resize:vertical}
@@ -84,6 +97,7 @@
 }
 @media (max-width:680px) {
   .insert-flyout.foco-inserir-flyout {z-index:1200;width:auto;right:12px;max-height:calc(100dvh - 160px);overscroll-behavior:contain}
+  .insert-flyout.foco-inserir-flyout.flyout-linha-do-tempo {width:min(380px,calc(100vw - 24px));right:auto;max-height:calc(100dvh - 24px)}
 }
 }
 @media print {

@@ -63,6 +63,16 @@ export interface PerfilDocumento {
   termos: readonly string[];
   /** Cara do grupo a que o perfil pertence. */
   identidade: IdentidadeDeGrupo;
+  /**
+   * O inspetor oferece a escolha de COLUNA para qualquer bloco, mesmo os que
+   * não declaram `trocaColuna` no registry.
+   *
+   * Existe para as folhas de composição livre ("Página limpa · 2 colunas"): ali
+   * as duas colunas são iguais e o autor decide onde cada bloco cai. Nos
+   * templates acadêmicos fica desligado — a coluna estreita é de nota lateral,
+   * e um parágrafo nela seria erro de composição.
+   */
+  colunasLivres?: boolean;
 }
 
 export type CatalogoDePerfis = readonly PerfilDocumento[];
@@ -79,6 +89,7 @@ export interface EntradaDePerfil {
   descricao?: unknown;
   termos?: unknown;
   identidade?: unknown;
+  colunasLivres?: unknown;
 }
 
 /** O resultado de `validarSelecaoPerfil`. */
@@ -219,6 +230,20 @@ const GRUPOS: Array<{ id: string; nome: string; identidade: IdentidadeDeGrupo; p
         css: ['css/artbook.css'], composicao: 'duas-colunas',
         descricao: 'Livro em duas colunas independentes.',
         termos: ['livro', 'revista', 'editorial', 'apostila'],
+      },
+      {
+        // Folha em branco, sem nada obrigatório: o usuário insere o que quiser.
+        id: 'pagina-limpa', versao: 1, nome: 'Página limpa · 1 coluna',
+        css: ['css/academico.css', 'css/pagina-limpa.css'], composicao: 'uma-coluna',
+        descricao: 'Folha A4 em branco, uma coluna, sem capa nem sumário: você adiciona o que precisar.',
+        termos: ['limpa', 'simples', 'branca', 'a4', 'uma coluna', 'folha', 'anotação', 'resumo'],
+      },
+      {
+        id: 'pagina-duas-colunas', versao: 1, nome: 'Página limpa · 2 colunas',
+        css: ['css/academico.css', 'css/pagina-limpa.css'], composicao: 'duas-colunas',
+        colunasLivres: true,
+        descricao: 'Folha A4 em branco com duas colunas iguais: cada bloco vai para a coluna que você escolher.',
+        termos: ['limpa', 'simples', 'branca', 'a4', 'duas colunas', 'jornal', 'ficha', 'exercícios'],
       },
     ],
   },
@@ -376,6 +401,7 @@ export function criarCatalogoPerfis(lista: readonly EntradaDePerfil[]): Catalogo
       composicao: origem.composicao, descricao: String(origem.descricao || ''),
       termos: Object.freeze(termos),
       identidade: Object.freeze(identidadeDoGrupo(grupo, origem.identidade)),
+      colunasLivres: origem.colunasLivres === true,
     });
   }));
 }

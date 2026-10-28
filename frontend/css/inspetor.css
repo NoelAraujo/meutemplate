@@ -117,3 +117,17 @@
 #inspetor .inspetor-imagem-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 #inspetor .inspetor-imagem-acoes a { color: var(--ui-acento); font-size: 12px; }
 @media print { #inspetor .inspetor-stats, #inspetor .barra-sintaxe-inline, #inspetor .inspetor-imagem { display: none !important; } }
+
+/* Ações do GRUPO (o exercício inteiro) no inspetor: mover e duplicar a
+   unidade. A lista lateral não carrega esses botões — a faixa de ações da
+   linha já ocupa a direita, e um quinto botão chegaria ao meio dela. */
+#inspetor .material-grupo-botoes {
+  display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 8px;
+}
+#inspetor .campo-botao {
+  flex: 1 1 auto; min-height: var(--ui-controle); padding: 4px 8px;
+  font: inherit; font-size: 11.5px; cursor: pointer;
+  color: var(--ui-texto); background: var(--ui-painel);
+  border: 1px solid var(--ui-linha); border-radius: var(--ui-raio);
+}
+#inspetor .campo-botao:hover { border-color: var(--ui-acento); color: var(--ui-acento); }

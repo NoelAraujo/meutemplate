@@ -1,0 +1,96 @@
+/* ============================================================================
+   PÁGINA LIMPA — A4, uma ou duas colunas, sem ornamento de template.
+
+   Dois templates do grupo Autoral usam este arquivo:
+     · "Página limpa · 1 coluna"  -> composição uma-coluna;
+     · "Página limpa · 2 colunas" -> composição duas-colunas.
+
+   A ideia é o oposto do TCC: NADA é obrigatório. O usuário abre a folha em
+   branco e insere o que quiser (parágrafo, lista, tabela, figura, código,
+   exercício…). Por isso não há capa, sumário, fólio decorado nem cor de marca.
+
+   Os componentes (`.par`, `.tabela`, `.codigo`, `.nota-lateral`…) vêm do
+   `artbook.css`, que é a base carregada sempre; o que este arquivo faz é
+   REDEFINIR as medidas da folha e a tipografia. A grade de duas colunas também
+   já existe (`.grade`/`.coluna` do `artbook.css`): aqui só se trocam as
+   larguras, de modo que as duas colunas fiquem IGUAIS.
+
+   A coluna da ESQUERDA é a de texto (`.coluna-texto`, `grid-column: 1`) e a da
+   DIREITA é a de notas (`.coluna-nota`, `grid-column: 3`) — é o mesmo modelo do
+   Artbook, e é o que o inspetor chama de "Coluna" quando o perfil permite
+   (`colunasLivres`). Assim o usuário põe cada bloco do lado que quiser.
+   ========================================================================== */
+
+/* --- medidas da folha: A4 com 25 mm de margem em toda a volta --------------
+   210 - 2*25 = 160 mm de mancha; 297 - 2*25 = 247 mm. */
+html[data-composicao="uma-coluna"],
+html[data-composicao="duas-colunas"] {
+  --papel-w: 210mm;
+  --papel-h: 297mm;
+  --m-topo: 25mm;
+  --m-base: 25mm;
+  --m-lat: 25mm;
+  --mancha-w: 160mm;
+  --mancha-h: 247mm;
+
+  /* corpo serifado de 11 pt com entrelinha 1,4 — legível e neutro */
+  --corpo: 11pt;
+  --entrelinha: 17pt;
+  --parskip: 6pt;
+  --pequeno: 10pt;
+  --pequeno-ent: 14pt;
+  --nota: 10pt;
+  --nota-ent: 14pt;
+  --capitulo: 20pt;
+  --abaixo-capitulo: 6pt;
+
+  /* fólio discreto, sem régua e sem sangria: só o número, centralizado */
+  --fio: 0.4pt;
+  --folio-topo: 12mm;
+  --folio-largura: 0mm;
+  --folio-bleed: 0mm;
+  --folio-vão: 0pt;
+
+  /* tinta em preto e cinzas neutros: nada de cor de marca */
+  --ink: #111;
+  --rulegray: #c9c9c9;
+  --notegray: #555;
+  --mustard: #111;
+  --mancha-font: 'Times New Roman', 'Liberation Serif', serif;
+}
+
+/* --- uma coluna: a mancha inteira ---------------------------------------- */
+html[data-composicao="uma-coluna"] {
+  --gutter: 0mm;
+  --col-nota: 0mm;
+  --col-texto: 160mm;
+}
+
+/* --- duas colunas IGUAIS: (160 - 8) / 2 = 76 mm cada --------------------- */
+html[data-composicao="duas-colunas"] {
+  --gutter: 8mm;
+  --col-nota: 76mm;
+  --col-texto: 76mm;
+}
+
+/* --- tipografia da folha -------------------------------------------------- */
+html[data-composicao="uma-coluna"] .papel,
+html[data-composicao="duas-colunas"] .papel {
+  font-family: var(--mancha-font);
+  font-size: var(--corpo);
+  line-height: var(--entrelinha);
+  color: var(--ink);
+}
+
+/* Título de capítulo e de seção: preto, sem régua de seção e sem mostarda.
+   A hierarquia fica só pelo tamanho e pelo negrito. */
+html[data-composicao="uma-coluna"] .capitulo .num,
+html[data-composicao="duas-colunas"] .capitulo .num { color: var(--ink); }
+html[data-composicao="uma-coluna"] .secao,
+html[data-composicao="duas-colunas"] .secao { border-bottom: 0; padding-bottom: 0; }
+
+/* Fólio: número centralizado no pé, sem a régua do livro. */
+html[data-composicao="uma-coluna"] .folio .regua,
+html[data-composicao="duas-colunas"] .folio .regua { display: none; }
+html[data-composicao="uma-coluna"] .folio .numero,
+html[data-composicao="duas-colunas"] .folio .numero { text-align: center; }

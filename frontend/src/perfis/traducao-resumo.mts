@@ -63,9 +63,14 @@ export async function gerarAbstract({
   if (String(dadosAtuais.palavrasChave ?? '').trim() !== palavrasChaveOriginais) {
     return { gerado: false, motivo: 'palavras-chave-alteradas' };
   }
-  if (String(dadosAtuais.abstract ?? '').trim() !== abstractAnterior
-      || String(dadosAtuais.keywords ?? '').trim() !== keywordsAnteriores) {
-    return { gerado: false, motivo: 'saida-alterada' };
+  // A saída pode mudar durante a tradução (o autor digitou no Abstract). O
+  // motivo diz QUAL campo mudou: a tela explica o que aconteceu em vez de um
+  // "saida-alterada" genérico.
+  if (String(dadosAtuais.abstract ?? '').trim() !== abstractAnterior) {
+    return { gerado: false, motivo: 'abstract-preenchido' };
+  }
+  if (String(dadosAtuais.keywords ?? '').trim() !== keywordsAnteriores) {
+    return { gerado: false, motivo: 'keywords-preenchidos' };
   }
   gravar(texto, keywordsTraduzidas);
   return { gerado: true, texto, keywords: keywordsTraduzidas };

@@ -1,0 +1,33 @@
+% ============================================================================
+% meutemplate-limpo-duas-colunas.sty — adaptador do perfil
+% "Página limpa · 2 colunas".
+%
+% Carrega o adaptador da página limpa e troca a "grade" do gerador por duas
+% colunas IGUAIS (76 mm cada, 8 mm de vão — `frontend/css/pagina-limpa.css`).
+%
+% O gerador (`exportar.ts`) cerca cada capítulo com:
+%     \gridstart  <coluna de texto>  \gridmid  <coluna de notas>  \gridend
+% Na página limpa de duas colunas isso vira um `paracol` de duas colunas: a de
+% texto sai à ESQUERDA e a de notas à DIREITA, igual à folha do editor (a mesma
+% ordem que o `artbook.cls` usa).
+%
+% Escrito por nós (AGPL-3.0).
+% ============================================================================
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{meutemplate-limpo-duas-colunas}[2026/10/27 v1 pagina limpa em duas colunas]
+
+\RequirePackage{meutemplate-limpo}
+\RequirePackage{paracol}
+
+% 2 × 76 mm + 8 mm de vão = 160 mm de mancha. O `paracol` calcula a largura de
+% cada coluna a partir do `\columnratio`; 0,5/0,5 deixa as duas iguais.
+\setcolumnwidth{76mm/8mm,76mm}
+\globalcounter*
+
+% ATENÇÃO à ORDEM: o gerador emite primeiro a coluna de NOTAS e depois a de
+% TEXTO (é a ordem do artbook.cls). Na folha do editor o texto fica à ESQUERDA,
+% então o `\gridstart` já troca para a coluna 2: as notas caem à direita e, no
+% `\gridmid`, o texto volta para a coluna 1 (esquerda).
+\renewcommand{\gridstart}{\begin{paracol}{2}\switchcolumn}
+\renewcommand{\gridmid}{\switchcolumn}
+\renewcommand{\gridend}{\end{paracol}}

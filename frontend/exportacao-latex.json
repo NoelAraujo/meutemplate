@@ -263,6 +263,59 @@
       ],
       "aproximado": true,
       "observacoes": "Modelo autoral baseado no roteiro FAPESP. TeX Gyre Heros, equivalente à Helvetica/Arial, é incluída no pacote XeLaTeX. Complemento ABNT: superior 30 mm, inferior 20 mm; bolsas com margem direita de 20 mm. Confira limites de páginas, resumo e documentos separados no SAGe."
+    },
+    "pagina-limpa": {
+      "classe": "article",
+      "opcoes": [
+        "11pt",
+        "a4paper"
+      ],
+      "motor": "xelatex",
+      "posClasse": [
+        "\\usepackage[T1]{fontenc}"
+      ],
+      "arquivosDeClasse": {
+        "pasta": "referencia/classes/limpo",
+        "todos": true
+      },
+      "adaptadores": [
+        "meutemplate-limpo"
+      ],
+      "fontes": false,
+      "citacao": "adaptador",
+      "dependencias": [
+        "abntex2",
+        "mathptmx"
+      ],
+      "aproximado": false,
+      "observacoes": "Página em branco, uma coluna. A base é a article do TeX Live; as medidas (A4, 25 mm de margem, 160x247 mm de mancha, corpo 11/17 pt) vêm de frontend/css/pagina-limpa.css e o adaptador as aplica. Nada é obrigatório: o usuário insere os blocos que quiser."
+    },
+    "pagina-duas-colunas": {
+      "classe": "article",
+      "opcoes": [
+        "11pt",
+        "a4paper"
+      ],
+      "motor": "xelatex",
+      "posClasse": [
+        "\\usepackage[T1]{fontenc}"
+      ],
+      "arquivosDeClasse": {
+        "pasta": "referencia/classes/limpo",
+        "todos": true
+      },
+      "adaptadores": [
+        "meutemplate-limpo-duas-colunas"
+      ],
+      "fontes": false,
+      "citacao": "adaptador",
+      "dependencias": [
+        "abntex2",
+        "mathptmx",
+        "paracol"
+      ],
+      "aproximado": false,
+      "observacoes": "Página em branco com duas colunas iguais (76 mm cada, 8 mm de vão). O adaptador redefine a grade do gerador com paracol: a coluna de texto sai à esquerda e a de notas à direita, como na folha. Cada bloco vai para a coluna escolhida no inspetor (o perfil declara colunasLivres)."
     }
   }
 }

@@ -27,6 +27,7 @@ export interface ContextoBloco {
   perfil?: string;
   documento?: {
     estilo?: { id?: string } | null;
+    metadadosAcademicos?: unknown;
     blocks?: BlocoComum[];
   } | null;
   refsCitadas?: unknown[];

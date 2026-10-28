@@ -21,6 +21,7 @@ import { registrarDiagnostico } from '../diagnostico.mts';
 import { gravarImagemNaPastaDoProjeto, pastaLocalSemPermissao } from '../ui/persistencia.mts';
 import { compilarTikzParaPng } from './editor.ts';
 import { definirSituacaoTikz, esquecerSituacoesTikz, situacaoTikz } from './situacao.mts';
+import { desenhosPendentes, type DesenhoPendente as Pendente } from './pendentes.mts';
 
 export interface DepsDoTikzAutomatico {
   guardarImagem(arquivo: File): Promise<string | null>;
@@ -28,25 +29,14 @@ export interface DepsDoTikzAutomatico {
   status(texto: string, classe: string, titulo?: string): void;
 }
 
-interface Pendente { blocoId: string; linhaId: string; codigo: string; }
-
-/** As células TikZ com código e sem imagem, na ordem do documento. */
-function pendentes(): Pendente[] {
-  const saida: Pendente[] = [];
-  for (const bloco of st.doc.blocks) {
-    if (bloco.tipo !== TIPO_BLOCO.PRANCHA || !Array.isArray(bloco.dados.linhas)) continue;
-    for (const linha of bloco.dados.linhas as Array<{ id?: string; figura?: Record<string, unknown> | null } | null>) {
-      const f = linha?.figura;
-      if (!linha?.id || !f || f.tipo !== 'tikz') continue;
-      const codigo = String(f.tikz || '');
-      if (codigo.trim() && !String(f.imagem || '').trim()) saida.push({ blocoId: bloco.id, linhaId: linha.id, codigo });
-    }
-  }
-  return saida;
-}
-
-/** A célula ainda é a mesma candidata (mesmo código, sem imagem)? */
+/** O desenho ainda é o mesmo candidato (mesmo código, sem imagem)? */
 function aindaPendente(p: Pendente): boolean {
+  const bloco = st.blocoPorId(p.blocoId) as { tipo?: string; dados?: Record<string, unknown> } | null;
+  if (!bloco?.dados) return false;
+  if (p.destino === 'figura') {
+    return bloco.tipo === TIPO_BLOCO.FIGURA && String(bloco.dados.tikz || '') === p.codigo
+      && !String(bloco.dados.imagem || '').trim();
+  }
   const figura = st.linhasDaPrancha(p.blocoId)?.find((l) => l.id === p.linhaId)?.figura;
   return !!figura && figura.tipo === 'tikz' && String(figura.tikz || '') === p.codigo
     && !String(figura.imagem || '').trim();
@@ -66,11 +56,15 @@ export function criarTikzAutomatico(deps: DepsDoTikzAutomatico) {
     // gravada antes de o documento citar a imagem.
     await gravarImagemNaPastaDoProjeto(caminho, arquivo);
     if (!aindaPendente(p)) return null;
-    if (!st.updateDados(p.blocoId, `linhas.${p.linhaId}.figura.imagem`, caminho)) {
-      throw new Error('A subfigura não aceitou a imagem.');
+    const campo = p.destino === 'figura' ? 'imagem' : `linhas.${p.linhaId}.figura.imagem`;
+    if (!st.updateDados(p.blocoId, campo, caminho)) {
+      throw new Error(p.destino === 'figura'
+        ? 'A figura não aceitou a imagem.' : 'A subfigura não aceitou a imagem.');
     }
     return caminho;
   }
+
+  const pendentes = () => desenhosPendentes(st.doc.blocks);
 
   /** Chamado depois de cada desenho; uma passada por vez, as outras se juntam a ela. */
   async function verificar(): Promise<void> {

@@ -37,9 +37,11 @@ import { codigo } from './registry/blocos/codigo.ts';
 import { equacao } from './registry/blocos/equacao.ts';
 import { prancha } from './registry/blocos/prancha.ts';
 import { cronograma } from './registry/blocos/cronograma.ts';
+import { linhaDoTempo } from './registry/blocos/linha-do-tempo.ts';
 import { tabela } from './registry/blocos/tabela.ts';
 import { referencia } from './registry/blocos/referencia.ts';
 import { indice } from './registry/blocos/indice.ts';
+import { espacoResposta } from './registry/blocos/espaco-resposta.ts';
 import { figura } from './registry/blocos/figura.ts';
 import { objeto3d } from './registry/blocos/objeto-3d.ts';
 import { pretextuaisIta } from './registry/blocos/pretextuais-ita.ts';
@@ -48,15 +50,20 @@ import { pretextuaisUnip } from './registry/blocos/pretextuais-unip.ts';
 import { pretextuaisUnifesp } from './registry/blocos/pretextuais-unifesp.ts';
 import { pretextuaisUspIfsc } from './registry/blocos/pretextuais-usp-ifsc.ts';
 import { agruparPorCategoria, type CategoriaAgrupada } from './registry/paleta.ts';
+import { defaultsDoTipo } from './catalogo.mts';
+import type { DefinicaoBloco } from './registry/comum.ts';
 
 // A API pública é a mesma de antes do split: `blocks`, `paletaPorCategoria`,
 // `realcar`, `ordemDaPaleta` e `CATEGORIAS`.
 export { realcar } from './registry/realce.ts';
 export { ordemDaPaleta, CATEGORIAS } from './registry/paleta.ts';
 
+// Mensagem única do renderer que ainda não chegou (ver o stub abaixo).
+export const PACOTE_CUDA_PENDENTE = 'O pacote do diagrama CUDA ainda não foi carregado.';
+
 // O tipo de cada entrada vem do próprio módulo do bloco; o contrato completo de
 // bloco (união de dados, renderizadores) é a tarefa B1 do checklist.
-export const blocks = {
+export const blocks: Record<string, DefinicaoBloco> = {
   capitulo,
   secao,
   subsecao,
@@ -71,8 +78,22 @@ export const blocks = {
   prancha,
   tabela,
   cronograma,
+  'linha-do-tempo': linhaDoTempo,
+  // Stub leve: mantém a ação disponível na paleta sem carregar modelo, SVG,
+  // TikZ nem helpers do renderer até o usuário importar/inserir o recurso.
+  // Até o chunk chegar, `fatias` falha com mensagem NOMEADA (o app mostra no
+  // lugar de um `TypeError` opaco) e `toTeX` sai como comentário, para uma
+  // exportação feita sem o pacote não gerar LaTeX inválido.
+  'diagrama-cuda': {
+    label: 'Diagrama CUDA', categoria: 'ilustracao', colunaPadrao: 'texto', trocaColuna: true,
+    defaults: defaultsDoTipo('diagrama-cuda'),
+    fatias: () => { throw new Error(PACOTE_CUDA_PENDENTE); },
+    toTeX: () => `% ${PACOTE_CUDA_PENDENTE}\n`,
+    resumo: () => 'Diagrama CUDA',
+  },
   referencia,
   indice,
+  'espaco-resposta': espacoResposta,
   figura,
   'objeto-3d': objeto3d,
   'pretextuais-ita': pretextuaisIta,
@@ -81,6 +102,11 @@ export const blocks = {
   'pretextuais-unifesp': pretextuaisUnifesp,
   'pretextuais-usp-ifsc': pretextuaisUspIfsc,
 };
+
+/** Instala um renderer opcional depois que seu chunk e seus assets carregam. */
+export function registrarBlocoOpcional(tipo: string, definicao: DefinicaoBloco): void {
+  blocks[tipo] = definicao;
+}
 
 /** A paleta agrupada, na ordem das categorias (categoria sem bloco sai fora). */
 export function paletaPorCategoria(perfil?: string): CategoriaAgrupada[] {

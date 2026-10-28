@@ -32,6 +32,8 @@ export interface TipoCatalogo extends MetadadosTipoBloco {
  */
 export const TIPOS_CATALOGO: readonly MetadadosTipoBloco[] = [
   { tipo: 'cronograma', nome: 'Cronograma de projeto', descricao: 'Grade de atividades por período, com células marcadas para indicar execução.', aliases: ['gantt', 'cronograma-projeto'] },
+  { tipo: 'linha-do-tempo', chaveCurta: 'L', nome: 'Linha do tempo', descricao: 'Eventos em sequência (ou proporcionais ao ano), com marcos em círculo preenchido.', aliases: ['timeline', 'cronologia', 'linha-tempo'] },
+  { tipo: 'diagrama-cuda', nome: 'Diagrama CUDA', descricao: 'Representa grid, blocos e threads CUDA com coordenadas e índices globais calculados.', aliases: ['cuda', 'grid-cuda', 'threads-cuda'] },
   { tipo: 'pretextuais-fapesp', nome: 'Folhas de rosto · FAPESP', descricao: 'Identificação e resumo do projeto FAPESP; português e inglês no Auxílio Regular.', aliases: [], perfis: ['fapesp-regular', 'fapesp-bolsas'] },
   { tipo: 'capitulo', chaveCurta: 'c', nome: 'Capítulo', descricao: 'Abre um capítulo do trabalho.', aliases: ['chapter'] },
   { tipo: 'secao', chaveCurta: 's', nome: 'Seção', descricao: 'Organiza o texto em uma seção.', aliases: ['section'] },
@@ -49,6 +51,7 @@ export const TIPOS_CATALOGO: readonly MetadadosTipoBloco[] = [
   { tipo: 'citacao', chaveCurta: 'q', nome: 'Citação destacada', descricao: 'Destaca uma citação com autoria.', aliases: ['quote', 'quotation'] },
   { tipo: 'referencia', chaveCurta: 'r', nome: 'Referência bibliográfica', descricao: 'Registra uma entrada bibliográfica em BibTeX.', aliases: ['reference', 'bibliography-entry'] },
   { tipo: 'indice', nome: 'Índice', descricao: 'Índice de assunto em ordem alfabética, com as páginas onde cada termo aparece (NBR 6034).', aliases: ['index'] },
+  { tipo: 'espaco-resposta', chaveCurta: 'R', nome: 'Espaço para resposta', descricao: 'Reserva linhas pautadas para o aluno escrever a resposta à mão na folha impressa.', aliases: ['resposta', 'answer-space', 'linhas-resposta'] },
   { tipo: 'prancha', chaveCurta: 'P', nome: 'Prancha', descricao: 'Compõe uma página inteira com figuras e código.', aliases: ['plate'] },
   { tipo: 'pretextuais-ita', chaveCurta: 'I', nome: 'Páginas pré-textuais · ITA', descricao: 'Gera as páginas pré-textuais do ITA: TG na graduação e folha de rosto, resumos, listas e sumário na pós-graduação.', aliases: ['ita-front-matter'], perfis: ['tg-ita', 'tese-ita'] },
   { tipo: 'pretextuais-unip', nome: 'Páginas pré-textuais · TCC UNIP', descricao: 'Gera as páginas pré-textuais do perfil TCC UNIP.', aliases: ['unip-front-matter'], perfis: ['tcc-unip'] },
@@ -108,12 +111,49 @@ const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = 
     campos: [campo('unidade', 'texto', 'Unidade do período.'), campo('periodos', 'texto', 'Quantidade de períodos, de 1 a 36.'), campo('atividades', 'area', 'Uma atividade por linha: nome | 1-3, 6.'), campo('descricoes', 'livre', 'Parágrafos de descrição, na ordem das atividades.'), campo('mostrarDetalhes', 'booleano', 'Exibe descrições antes da grade.'), campo('mostrarNomes', 'booleano', 'Mostra nomes em vez dos números das atividades.'), campo('legenda', 'texto', 'Legenda do cronograma.'), campo('etiqueta', 'texto', 'Chave para referências cruzadas.')],
     defaults: { unidade: 'Trimestre', periodos: '12', atividades: 'Revisão bibliográfica | 1-5\nPreparação dos dados | 2-5\nDesenvolvimento do modelo | 2-7\nImplementação e experimentos | 8-11\nAnálise dos resultados | 9-11\nRedação dos relatórios | 4, 8, 12', mostrarNomes: true, mostrarDetalhes: true, descricoes: [], legenda: 'Cronograma de atividades do projeto.', etiqueta: '' },
   },
+  'linha-do-tempo': {
+    campos: [
+      campo('eventos', 'area', 'Um evento por linha: Rótulo | data | marco (o "marco" é opcional e desenha o círculo preenchido).'),
+      campo('escala', 'texto', 'Posição dos eventos: sequência (ordem) ou proporcional (ano, mês e dia da data).', { valores: ['sequencia', 'proporcional'] }),
+      campo('orientacao', 'texto', 'Reta na horizontal ou na vertical.', { valores: ['horizontal', 'vertical'] }),
+      campo('mostrarDatas', 'booleano', 'Mostra a data de cada evento.'),
+      campo('titulo', 'texto', 'Título acima do desenho.'),
+      campo('legenda', 'texto', 'Legenda da figura.'),
+      campo('credito', 'texto', 'Crédito da figura.'),
+      campo('etiqueta', 'texto', 'Chave para referências cruzadas.'),
+      campo('descricao', 'area', 'Descrição acessível; vazio usa a lista de eventos.'),
+    ],
+    defaults: {
+      eventos: 'Início do projeto | 2024\nPrimeiro protótipo | 2024\nTestes com usuários | 2025\nEntrega final | 2026 | marco',
+      escala: 'sequencia',
+      orientacao: 'horizontal',
+      mostrarDatas: true,
+      titulo: '',
+      legenda: 'Linha do tempo do projeto.',
+      credito: 'Autoria Própria',
+      etiqueta: '',
+      descricao: '',
+    },
+  },
+  'diagrama-cuda': {
+    campos: [
+      campo('dimGrid', 'texto', 'Dimensão do grid.', { valores: ['1D', '2D', '3D'] }),
+      campo('dimBloco', 'texto', 'Dimensão do bloco.', { valores: ['1D', '2D', '3D'] }),
+      campo('gridX', 'texto', 'Quantidade de blocos no eixo x.'), campo('gridY', 'texto', 'Quantidade de blocos no eixo y.'), campo('gridZ', 'texto', 'Quantidade de blocos no eixo z.'),
+      campo('blocoX', 'texto', 'Threads por bloco no eixo x.'), campo('blocoY', 'texto', 'Threads por bloco no eixo y.'), campo('blocoZ', 'texto', 'Threads por bloco no eixo z.'),
+      campo('modo', 'texto', 'Informação exibida.', { valores: ['estrutura', 'indices', 'trabalho'] }),
+      campo('n', 'texto', 'Tamanho opcional do vetor; aplica a regra explícita i < n.'), campo('destaques', 'texto', 'Índices globais a destacar, separados por vírgula.'),
+      campo('rotuloTrabalho', 'texto', 'Rótulo do vetor, tarefa ou elemento associado.'),
+      campo('titulo', 'texto', 'Título do diagrama.'), campo('legenda', 'area', 'Legenda do diagrama.', { inline: true }), campo('credito', 'texto', 'Crédito.'), campo('etiqueta', 'texto', 'Chave para referências cruzadas.'), campo('descricao', 'area', 'Descrição acessível do diagrama.'),
+    ],
+    defaults: { dimGrid: '1D', dimBloco: '1D', gridX: '2', gridY: '1', gridZ: '1', blocoX: '4', blocoY: '1', blocoZ: '1', modo: 'indices', n: '6', destaques: '', rotuloTrabalho: 'elemento', titulo: 'Grid de threads CUDA', legenda: 'Cada thread calcula um índice global por linearização em ordem x.', credito, etiqueta: '', descricao: 'Grid CUDA com dois blocos de quatro threads; índices globais de 0 a 7 e regra de validade i menor que n.' },
+  },
   tabela: {
     campos: [campo('tipoTabela', 'texto', 'Tabela numérica ou quadro textual.', { valores: ['tabela', 'quadro'], obrigatorio: false }), campo('cabecalho', 'booleano', 'Trata a primeira linha como cabeçalho.', { obrigatorio: false }), campo('legenda', 'area', 'Legenda da tabela.', { inline: true }), campo('credito', 'texto', 'Crédito da tabela.'), campo('nota', 'area', 'Nota geral: explica os sinais convencionais usados nas células (IBGE 1993 §4.8.2).', { inline: true }), campo('etiqueta', 'texto', 'Chave para referências cruzadas.'), campo('listrada', 'booleano', 'Alterna a cor das linhas.'), campo('tabela', 'tabela', 'Células organizadas em linhas e colunas.', { campos: [campo('linhas', 'linhas', 'Matriz de células de texto.')] })],
     defaults: { legenda: 'O que a tabela mostra.', credito, nota: '', etiqueta: '', listrada: false, tabela: { linhas: [['Coluna A', 'Coluna B'], ['valor 1', 'valor 2']] } },
   },
   figura: {
-    campos: [campo('imagem', 'imagem', 'Caminho de imagem existente no projeto.'), campo('tikz', 'area', 'Código TikZ que gerou a imagem; recompilável no editor de imagens.', { obrigatorio: false }), campo('figuraLargura', 'texto', 'Largura máxima relativa à coluna.'), campo('legenda', 'area', 'Legenda da figura.', { inline: true }), campo('credito', 'texto', 'Crédito da figura.'), campo('anoFonte', 'texto', 'Ano da fonte quando a autoria é própria.'), campo('etiqueta', 'texto', 'Chave para referências cruzadas.'), campo('imagemLargura', 'numero', 'Largura original medida da imagem.', { obrigatorio: false }), campo('imagemAltura', 'numero', 'Altura original medida da imagem.', { obrigatorio: false })],
+    campos: [campo('imagem', 'imagem', 'Caminho de imagem existente no projeto.'), campo('tikz', 'area', 'Código TikZ que gerou a imagem; recompilável no editor de imagens.', { obrigatorio: false }), campo('diagrama', 'livre', 'Modelo estruturado opcional de composição de imagem usado por diagramas gerados pela CLI.', { obrigatorio: false }), campo('figuraLargura', 'texto', 'Largura máxima relativa à coluna.'), campo('legenda', 'area', 'Legenda da figura.', { inline: true }), campo('credito', 'texto', 'Crédito da figura.'), campo('anoFonte', 'texto', 'Ano da fonte quando a autoria é própria.'), campo('etiqueta', 'texto', 'Chave para referências cruzadas.'), campo('imagemLargura', 'numero', 'Largura original medida da imagem.', { obrigatorio: false }), campo('imagemAltura', 'numero', 'Altura original medida da imagem.', { obrigatorio: false })],
     defaults: { imagem: '', figuraLargura: '', legenda: 'O que o desenho mostra.', credito, anoFonte: ano, etiqueta: '' },
   },
   'objeto-3d': {
@@ -131,6 +171,13 @@ const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = 
   citacao: {
     campos: [campo('texto', 'area', 'Texto da citação.', { inline: true }), campo('autor', 'texto', 'Autoria da citação.', { inline: true })],
     defaults: { texto: 'A frase que merece destaque.', autor: credito },
+  },
+  'espaco-resposta': {
+    campos: [campo('rotulo', 'texto', 'Rótulo impresso acima do espaço (ex.: Resposta, Cálculo).'), campo('linhas', 'texto', 'Quantidade de linhas/quadros de 1 a 30.'), campo('estilo', 'texto', 'Aparência do espaço de resposta.', { valores: ['linhas', 'quadriculado', 'caixa'], obrigatorio: false })],
+    // `estilo` é OPCIONAL de propósito (projetos/blocos criados antes dele continuam
+    // válidos e caem em "linhas"). Por isso ele NÃO entra em `defaults`: a regra
+    // do catálogo é `defaults` == campos obrigatórios (ver catalogo.test.mjs).
+    defaults: { rotulo: 'Resposta', linhas: '6' },
   },
   indice: {
     campos: [campo('titulo', 'texto', 'Título do índice: ele define a função ("Índice de assunto", "Índice onomástico"...).'), campo('termos', 'area', 'Um termo por linha, em ordem livre — o índice ordena. "termo, ver outro" e "termo, ver também outro" criam remissivas.', { inline: true })],

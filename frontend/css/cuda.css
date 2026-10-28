@@ -1,0 +1,15 @@
+/* Estilo opcional do diagrama CUDA. Injetado pelo loader quando necessário. */
+.diagrama-cuda { break-inside: avoid; page-break-inside: avoid; margin: 8pt auto; max-width: 100%; color: #111; }
+.diagrama-cuda .cuda-titulo { display:block; margin-bottom:4pt; text-align:center; }
+.cuda-svg { display:block; width:100%; height:auto; max-height:180mm; overflow:visible; }
+.cuda-svg text { font: 10px sans-serif; fill:#111; }
+.cuda-svg .cuda-formula { font: 9px sans-serif; }
+.cuda-svg rect { fill:#fff; stroke:#111; stroke-width:1.2; }
+.cuda-svg .cuda-invalida rect { fill:#eee; stroke-dasharray:4 2; }
+.cuda-svg .cuda-destaque rect { stroke-width:2.5; }
+.cuda-svg .cuda-selo { font-size:7px; }
+.cuda-svg .cuda-moldura-bloco { fill:none; stroke:#555; stroke-width:.8; stroke-dasharray:3 2; }
+.cuda-svg .cuda-grupo, .cuda-svg .cuda-fatia { font-size:8px; font-weight:600; }
+.diagrama-cuda figcaption { margin-top:3pt; font-size:9pt; }
+.cuda-aviso { border:1px solid #222; padding:6pt; font-size:9pt; font-weight:600; }
+@media print { .cuda-svg, .cuda-svg * { print-color-adjust:exact; -webkit-print-color-adjust:exact; } }

@@ -704,6 +704,17 @@ li.nivel.fixado > .chev { color: var(--ui-acento); }
   color: var(--ui-texto);
   font-weight: 700;
 }
+/* Marcações do material: o papel que o autor deu ao bloco e o grupo a que ele
+   pertence. `bloco-fora-da-versao` é o bloco que a versão escolhida omite da
+   folha — continua na lista e no projeto, só não sai na impressão. */
+.lista-blocos .marca-papel { background: var(--ui-acento-fraco); color: var(--ui-acento); }
+.lista-blocos .marca-grupo { background: var(--ui-linha); color: var(--ui-texto); font-style: italic; }
+.lista-blocos .bloco-fora-da-versao > .rot,
+.lista-blocos li.bloco-fora-da-versao > .rot { opacity: .55; }
+.lista-blocos .bloco-fora-da-versao > .rot b::after {
+  content: ' · fora desta versão';
+  font-weight: 400; font-size: 10px; color: var(--ui-suave);
+}
 
 /* Inspector: campos do bloco selecionado. */
 /* --- seções dobráveis do inspetor ----------------------------------------
