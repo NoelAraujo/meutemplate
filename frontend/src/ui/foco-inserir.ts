@@ -6,7 +6,7 @@ import { esc } from '../esc.ts';
 import { vistaReferencia, enviarReferencia } from './foco-inserir-referencias.ts';
 
 interface Vista { title: string; body: string; back?: string; }
-interface Opcoes {
+export interface OpcoesInserirFoco {
   aoAdicionar(tipo: string, dados: Record<string, unknown>): void;
   guardarImagem?: (arquivo: File | Blob) => Promise<string | null>;
 }
@@ -37,7 +37,7 @@ export function conteudoDoItemInserir(tipo: string, rotulo: string, descricao: s
  return `${insIcon(icone)}<span><strong>${esc(rotulo)}</strong><small>${esc(descricao)}</small></span>${submenu ? '<span class="insert-chevron" aria-hidden="true">›</span>' : ''}`;
 }
 
-const insCatalog: Array<{cat:string;items:Array<{id:string;label:string;desc:string;sub?:boolean}>}> =[
+export const catalogoInserirFoco: Array<{cat:string;items:Array<{id:string;label:string;desc:string;sub?:boolean}>}> =[
  {cat:'Abertura',items:[{id:'capitulo',label:'Capítulo',desc:'Abre um capítulo do trabalho'}]},
  {cat:'Texto principal',items:[
   {id:'secao',label:'Seção',desc:'Seção, subseção e níveis seguintes',sub:true},
@@ -83,10 +83,10 @@ const views: Record<string, () => Vista> = {
  tabela:()=>({title:'Tabela',body:`<div class="fly-seg" role="radiogroup" aria-label="Tipo"><button type="button" role="radio" aria-checked="true" data-table-kind="tabela">Tabela</button><button type="button" role="radio" aria-checked="false" data-table-kind="quadro">Quadro</button></div><p class="fly-hint" data-table-hint>Tabela: dados numéricos (IBGE).</p><div class="fly-grid" role="grid" aria-label="Escolha linhas e colunas">${Array.from({length:8},(_,r)=>`<div role="row">${Array.from({length:8},(_,c)=>`<button type="button" role="gridcell" data-r="${r+1}" data-c="${c+1}" aria-label="${r+1} × ${c+1}"></button>`).join('')}</div>`).join('')}</div><p class="fly-size" aria-live="polite">Passe o mouse para escolher</p><div class="fly-divider"></div><form class="fly-form fly-inline" data-form="tabela"><label>Linhas<input type="number" min="1" max="50" value="3"></label><label>Colunas<input type="number" min="1" max="20" value="3"></label><button class="primary" type="submit">Inserir</button></form><label class="fly-check"><input type="checkbox" data-table-header checked> Primeira linha é cabeçalho</label>`}),
 
 };
-const palavras: Record<string,string> = {secao:'subseção subsubseção nível',lista:'marcadores numerada alfabética',figura:'imagem url tikz composta computador subfigura', 'linha-do-tempo':'timeline cronologia evento data marco',tabela:'quadro linhas colunas cabeçalho',referencia:'doi bibtex livro artigo site tese dissertação tcc norma bibliografia',equacao:'matemática latex',codigo:'programa linguagem'};
+export const palavrasDaInsercao: Record<string,string> = {secao:'subseção subsubseção nível',lista:'marcadores numerada alfabética',figura:'imagem url tikz composta computador subfigura', 'linha-do-tempo':'timeline cronologia evento data marco',tabela:'quadro linhas colunas cabeçalho',referencia:'doi bibtex livro artigo site tese dissertação tcc norma bibliografia',equacao:'matemática latex',codigo:'programa linguagem'};
 
 /** Catálogo e submenus do Foco ligados ao mesmo fluxo de inserção do editor. */
-export function criarInserirFoco({aoAdicionar,guardarImagem}: Opcoes) {
+export function criarInserirFoco({aoAdicionar,guardarImagem}: OpcoesInserirFoco) {
   const flyout=document.createElement('div');
   flyout.className='insert-flyout foco-inserir-flyout';
   flyout.setAttribute('role','dialog');
@@ -112,9 +112,10 @@ export function criarInserirFoco({aoAdicionar,guardarImagem}: Opcoes) {
     const painel=paleta?.closest('.painel-esq')?.getBoundingClientRect();
     const mobile=window.matchMedia('(max-width: 680px)').matches;
     const largura=flyout.offsetWidth;
-    const lado=(painel?.right??r.right)+8;
+    const noRibbon=!!ancora.closest('#ribbon-editor');
+    const lado=noRibbon?r.left:(painel?.right??r.right)+8;
     flyout.style.left=`${mobile?12:Math.max(12,Math.min(lado,innerWidth-largura-12))}px`;
-    flyout.style.top=`${Math.max(12,Math.min(mobile?r.top:r.top-8,innerHeight-flyout.offsetHeight-12))}px`;
+    flyout.style.top=`${Math.max(12,Math.min(noRibbon?r.bottom+8:mobile?r.top:r.top-8,innerHeight-flyout.offsetHeight-12))}px`;
   }
   function abrir(nome:string,push=true) {
     const ref=vistaReferencia(nome);
@@ -254,20 +255,29 @@ export function criarInserirFoco({aoAdicionar,guardarImagem}: Opcoes) {
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!flyout.hidden){e.preventDefault();e.stopPropagation();fechar(true);}});
   window.addEventListener('resize',posicionar);
   new ResizeObserver(posicionar).observe(flyout);
-  new MutationObserver(()=>{if(document.documentElement.dataset.painelEsq==='recolhido')fechar();}).observe(document.documentElement,{attributes:true,attributeFilter:['data-painel-esq']});
+  new MutationObserver(()=>{if(document.documentElement.dataset.painelEsq==='recolhido'&&ancora?.closest('.painel-esq'))fechar();}).observe(document.documentElement,{attributes:true,attributeFilter:['data-painel-esq']});
   let observador: MutationObserver|null=null;
   function filtrar() {
     if(!paleta)return;
     const termo=ultimaBusca.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
     paleta.querySelectorAll<HTMLButtonElement>('.insert-item').forEach(b=>{
-      const texto=(b.textContent+' '+(palavras[b.dataset.tipo??'']??'')).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');b.hidden=!!termo&&!texto.includes(termo);
+      const texto=(b.textContent+' '+(palavrasDaInsercao[b.dataset.tipo??'']??'')).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');b.hidden=!!termo&&!texto.includes(termo);
     });
     paleta.querySelectorAll<HTMLElement>('.insert-cat').forEach(cat=>{
       let n=cat.nextElementSibling,visivel=false;while(n&&!n.classList.contains('insert-cat')){if(!n.hasAttribute('hidden'))visivel=true;n=n.nextElementSibling;}cat.hidden=!visivel;
     });
     const vazio=paleta.querySelector<HTMLElement>('.insert-empty');if(vazio)vazio.hidden=!!paleta.querySelector('.insert-item:not([hidden])');
   }
+  function acionar(tipo:string,botao:HTMLButtonElement):boolean {
+    const item=catalogoInserirFoco.flatMap(c=>c.items).find(it=>it.id===tipo);
+    if(!item)return false;
+    if(item.id==='linha-do-tempo'){fechar();ancora=botao;botao.setAttribute('aria-expanded','true');abrir('figura-linha-do-tempo');return true;}
+    if(!item.sub){fechar();adicionar(item.id);return true;}
+    if(ancora===botao){fechar(true);return true;}
+    fechar();ancora=botao;botao.setAttribute('aria-expanded','true');abrir(item.id);return true;
+  }
   return {
+    acionar,
     fechar,
     atualizarBusca: filtrar,
     desenhar(el:HTMLElement):Set<string> {
@@ -276,22 +286,18 @@ export function criarInserirFoco({aoAdicionar,guardarImagem}: Opcoes) {
       buscador.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><input type="search" id="insert-filter" placeholder="Buscar tipo de bloco" aria-label="Buscar tipo de bloco">';
       const input=buscador.querySelector('input')!;input.value=ultimaBusca;input.addEventListener('input',()=>{ultimaBusca=input.value;fechar();filtrar();});
       const cats=document.createElement('div');cats.className='insert-cats';
-      cats.innerHTML=insCatalog.map(cat=>`<p class="insert-cat">${cat.cat}</p>${cat.items.map(it=>`<button type="button" class="insert-item" data-tipo="${it.id}"${it.sub?' aria-haspopup="dialog" aria-expanded="false"':''}>${conteudoDoItemInserir(it.id,it.label,it.desc,it.sub)}</button>`).join('')}`).join('');
+      cats.innerHTML=catalogoInserirFoco.map(cat=>`<p class="insert-cat">${cat.cat}</p>${cat.items.map(it=>`<button type="button" class="insert-item" data-tipo="${it.id}"${it.sub?' aria-haspopup="dialog" aria-expanded="false"':''}>${conteudoDoItemInserir(it.id,it.label,it.desc,it.sub)}</button>`).join('')}`).join('');
       const vazio=document.createElement('p');vazio.className='insert-empty';vazio.textContent='Nenhum bloco encontrado.';vazio.setAttribute('role','status');vazio.hidden=true;
       el.append(buscador,cats,vazio);
       cats.addEventListener('click',e=>{
         const b=e.target instanceof Element?e.target.closest<HTMLButtonElement>('.insert-item'):null;if(!b)return;
-        const item=insCatalog.flatMap(c=>c.items).find(it=>it.id===b.dataset.tipo);if(!item)return;
-        if(item.id==='linha-do-tempo'){ancora=b;b.setAttribute('aria-expanded','true');abrir('figura-linha-do-tempo');return;}
-        if(!item.sub){fechar();adicionar(item.id);return;}
-        if(ancora===b){fechar(true);return;}
-        fechar();ancora=b;b.setAttribute('aria-expanded','true');abrir(item.id);
+        acionar(b.dataset.tipo??'',b);
       });
       observador?.disconnect();
       const painel=el.closest('[role="tabpanel"]');
-      if(painel){observador=new MutationObserver(()=>{if(painel.hasAttribute('hidden'))fechar();});observador.observe(painel,{attributes:true,attributeFilter:['hidden']});}
+      if(painel){observador=new MutationObserver(()=>{if(painel.hasAttribute('hidden')&&ancora&&painel.contains(ancora))fechar();});observador.observe(painel,{attributes:true,attributeFilter:['hidden']});}
       filtrar();
-      return new Set([...insCatalog.flatMap(c=>c.items.map(it=>it.id)),'subsecao','subsubsecao','subsubsubsecao']);
+      return new Set([...catalogoInserirFoco.flatMap(c=>c.items.map(it=>it.id)),'subsecao','subsubsecao','subsubsubsecao']);
     }
   };
 }

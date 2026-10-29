@@ -1,0 +1,32 @@
+.ribbon-editor{flex:none;min-width:0;background:var(--editor-ribbon,#fff);color:var(--editor-text,#24364b);border-bottom:1px solid var(--editor-border,#dce3ed);font-family:Ubuntu,"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;z-index:15}
+.ribbon-categorias{display:flex;flex-wrap:wrap;gap:2px;padding:2px 10px 0}
+.ribbon-categorias button{font:inherit;font-size:13px;padding:8px 14px;color:var(--editor-muted,#5c697a);border:1px solid transparent;background:transparent;border-radius:6px 6px 0 0;cursor:pointer}
+.ribbon-categorias button:hover{background:var(--editor-selected,#e8ebfc);color:var(--editor-text,#24364b)}
+.ribbon-categorias button[aria-pressed=true]{background:var(--editor-panel,#f3f4fd);color:var(--editor-text,#24364b);border-color:var(--editor-border,#dce3ed);font-weight:600}
+.ribbon-faixa-shell{position:relative;padding-inline:54px;min-width:0}
+.ribbon-faixa{display:flex;flex-wrap:nowrap;gap:12px;overflow-x:auto;overflow-y:hidden;padding:8px 12px;min-height:104px;scroll-padding-inline:12px;scrollbar-width:thin;scrollbar-color:var(--editor-muted,#5c697a) transparent;overscroll-behavior-x:contain}
+.ribbon-grupo{display:flex;flex-direction:column;gap:5px;flex:0 0 auto;margin:0;padding:6px 12px;background:var(--editor-ribbon,#fff);border:1px solid transparent;border-radius:var(--editor-raio-cards,8px);transition:background 160ms ease,border-color 160ms ease,box-shadow 160ms ease}
+.ribbon-grupo.iluminado{background:var(--editor-panel,#f3f4fd);border-color:var(--editor-accent,#5267d8);box-shadow:0 3px 10px rgba(0,0,0,.09)}
+.ribbon-grupo-titulo{font:500 12px/1.4 Ubuntu,"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;text-transform:none;letter-spacing:0;color:var(--editor-text,#24364b);margin:0;padding:0;text-align:center;white-space:nowrap}
+.ribbon-grupo-ferramentas{display:flex;flex:1;align-items:flex-start;justify-content:flex-start;flex-wrap:nowrap;gap:4px;transition:opacity 160ms ease}
+.ribbon-grupo.discreto .ribbon-grupo-ferramentas{opacity:.45}
+.ribbon-grupo.discreto:hover .ribbon-grupo-ferramentas,.ribbon-grupo:focus-within .ribbon-grupo-ferramentas{opacity:1}
+.ribbon-ferramenta{display:flex;flex-direction:column;justify-content:flex-start;align-items:center;gap:5px;min-width:64px;min-height:52px;padding:4px 6px;font:400 12px/1.25 Ubuntu,"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;color:var(--editor-text,#24364b);border:1px solid transparent;background:transparent;border-radius:6px;white-space:nowrap;cursor:pointer}
+.ribbon-ferramenta:hover,.ribbon-ferramenta[aria-pressed=true]{background:var(--editor-selected,#e8ebfc)}
+.ribbon-ferramenta:disabled{opacity:.4;cursor:default}
+.ribbon-ferramenta svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.ribbon-seta{position:absolute;top:50%;transform:translateY(-50%);width:38px;height:62px;padding:6px;display:grid;place-items:center;background:var(--editor-panel,#f3f4fd);border:1px solid var(--editor-border,#dce3ed);border-radius:7px;color:var(--editor-accent,#5267d8);box-shadow:0 2px 6px rgba(0,0,0,.08);cursor:pointer}
+.ribbon-seta:hover{background:var(--editor-selected,#e8ebfc);border-color:var(--editor-accent,#5267d8)}
+.ribbon-seta:disabled{opacity:.35;cursor:default;box-shadow:none}
+.ribbon-seta svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ribbon-anterior{left:8px}.ribbon-proxima{right:8px}
+.ribbon-editor button:focus-visible,.ribbon-faixa:focus-visible{outline:2px solid var(--editor-accent,#5267d8);outline-offset:2px}
+.ribbon-editor [hidden]{display:none!important}
+@media(max-width:680px){.ribbon-categorias{padding-inline:6px}.ribbon-categorias button{font-size:12px;padding:7px 9px}.ribbon-faixa-shell{padding-inline:43px}.ribbon-faixa{padding:7px 10px;gap:10px;min-height:100px}.ribbon-grupo{padding:6px 9px}.ribbon-seta{width:32px;height:60px}.ribbon-anterior{left:5px}.ribbon-proxima{right:5px}.ribbon-ferramenta{min-width:60px}}
+@media(prefers-reduced-motion:reduce){.ribbon-grupo,.ribbon-grupo-ferramentas{transition:none}}
+@media print{.ribbon-editor{display:none!important}}
+.ribbon-feedback{margin:0;padding:7px 16px;font-size:12px;color:var(--editor-text,#24364b);background:var(--editor-selected,#e8ebfc)}
+
+/* Hierarquia do protótipo: título centralizado e separação das categorias. */
+.ribbon-grupo.iluminado .ribbon-grupo-titulo{font-weight:700}
+.ribbon-categoria-separador{flex:0 0 1px;align-self:stretch;margin-block:12px;background:var(--editor-border,#dce3ed)}

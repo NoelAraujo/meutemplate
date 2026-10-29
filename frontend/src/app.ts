@@ -473,6 +473,7 @@ let abrirNuvem: (() => void) | null = null;
 configurarEditorCuda(() => renderizar({ inspetor: true }));
 const paleta = criarPaleta({
   elPaleta,
+  podeInserir: () => !noModoColaborativo() || !!estado.salaColaborativa?.editavel,
   guardarImagem: (arquivo) => imagens.guardarImagem(arquivo),
   aoPrepararCuda: carregarPacoteCuda,
   aoAbrirNuvem: () => abrirNuvem?.(),

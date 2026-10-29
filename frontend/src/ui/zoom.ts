@@ -105,7 +105,8 @@ export function criarControleDeZoom({
       papelW: pxDe(raiz.getPropertyValue('--papel-w')),
       papelH: pxDe(raiz.getPropertyValue('--papel-h')),
       gap: pxDe(raiz.getPropertyValue('--spread-gap')),
-      revista: document.documentElement.dataset.revista === 'sim',
+      revista: document.documentElement.dataset.revista === 'sim'
+        || document.documentElement.dataset.paginasPares === 'sim',
     };
   }
 
@@ -178,6 +179,8 @@ export function criarControleDeZoom({
     });
   });
   observador.observe(area);
+
+  window.addEventListener('artbook:paginas-pares', () => { if (modoDeEncaixe) encaixar(); });
 
   window.addEventListener('artbook:revista', (evento: Event) => {
     if (modoDeEncaixe) encaixar();

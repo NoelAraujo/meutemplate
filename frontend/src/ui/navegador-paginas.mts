@@ -315,7 +315,10 @@ export function criarNavegador(
   }
 
   function areaScroll(): HTMLElement | null { return document.querySelector<HTMLElement>(SEL_AREA); }
-  function revistaAtiva() { return document.documentElement.dataset.revista === 'sim'; }
+  function revistaAtiva() {
+    return document.documentElement.dataset.revista === 'sim'
+      || document.documentElement.dataset.paginasPares === 'sim';
+  }
   function indiceDeNavegacao(i: number): number { return revistaAtiva() ? inicioDaAbertura(i) : i; }
 
   // Em uma abertura as duas folhas têm a mesma altura e interseção. Usamos a
@@ -522,6 +525,7 @@ export function criarNavegador(
   window.addEventListener('keydown', desarmar, true);
   const aoTrocarRevista = () => { amarrar(); aoRolar(); };
   window.addEventListener('artbook:revista', aoTrocarRevista);
+  window.addEventListener('artbook:paginas-pares', aoTrocarRevista);
   // O zoom muda o TAMANHO da folha, e com ele o alvo de rolagem que o restauro
   // calculou. Enquanto o leitor não mexeu, re-ancora a página salva no zoom
   // novo: sem isto o F5 caía na folha certa, mas olhando outra parte dela.
@@ -549,6 +553,7 @@ export function criarNavegador(
       window.removeEventListener('pointerdown', desarmar, true);
       window.removeEventListener('keydown', desarmar, true);
       window.removeEventListener('artbook:revista', aoTrocarRevista);
+      window.removeEventListener('artbook:paginas-pares', aoTrocarRevista);
       window.removeEventListener('artbook:zoom', aoTrocarZoom);
       if (timerLeitura !== null) clearTimeout(timerLeitura);
       if (restauroNativo != null) globalThis.history.scrollRestoration = restauroNativo;

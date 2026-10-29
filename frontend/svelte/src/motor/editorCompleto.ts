@@ -9,6 +9,8 @@ import '../../../css/foco-ambiente.css';
 import '../../../css/foco-controles.css';
 import '../../../css/foco-inserir.css';
 import '../../../css/modo-sugerir.css';
+import '../../../css/ribbon-editor.css';
+import '../../../css/bancada-refinada.css';
 import academicoUrl from '../../../css/academico.css?url';
 import itaUrl from '../../../css/tg-ita.css?url';
 import fapespUrl from '../../../css/fapesp.css?url';
@@ -100,5 +102,7 @@ export function iniciarEditorCompleto(): Promise<void> {
     await import('../../../src/ui/empilhar-pretextuais.mts');
     await import('../../../src/ui/tooltip-campos.mts');
     await import('../../../src/ui/comodidades-campos.mts');
+    const { iniciarInterfaceRefinada } = await import('../../../src/ui/editor-refinado.ts');
+    iniciarInterfaceRefinada();
   })();
 }
