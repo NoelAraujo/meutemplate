@@ -87,13 +87,16 @@ function aplicar(): void {
   elRecolherEsq?.setAttribute('aria-expanded', String(!esquerdoRecolhido));
   elAbrirEsq?.setAttribute('aria-expanded', String(!esquerdoRecolhido));
 
-  const revista = revistaLigada(estado);
+  const revista = elRaiz.dataset.editorRefinado === 'sim'
+    ? elRaiz.dataset.paginasPares === 'sim' : revistaLigada(estado);
   elRevista?.setAttribute('aria-pressed', String(revista));
   elRevista?.setAttribute('aria-checked', String(revista));
   const elValorRevista = $('#valor-revista');
   if (elValorRevista) elValorRevista.textContent = revista ? 'Ligado' : 'Desligado';
   if (elRevista) {
-    elRevista.title = revista
+    elRevista.title = elRaiz.dataset.editorRefinado === 'sim'
+      ? 'Mostra duas páginas lado a lado quando houver espaço, sem alterar o documento.'
+      : revista
       ? 'Modo revista ligado: páginas 1–2, 3–4 e seguintes lado a lado. '
         + 'As páginas pares têm as colunas espelhadas. Clique para voltar às folhas individuais.'
       : 'Modo revista: mostra duas páginas lado a lado e espelha as colunas nas páginas pares.';
@@ -239,6 +242,10 @@ elTema?.addEventListener('click', () => {
 });
 
 elRevista?.addEventListener('click', () => {
+  if (elRaiz.dataset.editorRefinado === 'sim') {
+    window.dispatchEvent(new Event('artbook:alternar-pares'));
+    return;
+  }
   const area = $('.area');
   const folhas = [...document.querySelectorAll<HTMLElement>('#paginas .papel')];
   const centro = area
