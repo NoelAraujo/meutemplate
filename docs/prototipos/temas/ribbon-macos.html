@@ -12,6 +12,8 @@
        border-radius grande);
      - acento único #007AFF (o azul do sistema); foco = halo do acento;
      - os três semáforos (fechar/minimizar/ampliar) à esquerda da barra;
+     - a FAIXA DIAGONAL do acento no canto marca o item aberto — nossa
+       assinatura de seleção (no lugar da pílula colorida do macOS);
      - toolbar praticamente transparente sobre o conteúdo;
      - sombras frias e PROFUNDAS, blur longo — a janela flutua mais;
      - papel com raio de janela (12 px) sobre um wallpaper azul-lago.
@@ -24,7 +26,7 @@
    ========================================================================== */
 :root{
   --title:#ececec; --titleText:#1b1b1d;
-  --ribbon:#f4f4f6; --panel:#f7f7f9; --canvas:#7fa8cc;
+  --ribbon:#f4f4f6; --panel:#f7f7f9; --canvas:#27517f;
   --text:#1b1b1d; --muted:#6a6a70; --border:#d4d4d8;
   --accent:#007aff; --onAccent:#ffffff; --selected:#e1eeff;
   --paper:#ffffff; --ink:#1b1b1d;
@@ -58,14 +60,15 @@ body{
 body::before{
   content:"";position:fixed;inset:0;z-index:-1;
   background:
-    /* reflexo do céu na água */
-    radial-gradient(80% 60% at 50% 108%, rgba(140,190,230,.5) 0%, transparent 60%),
-    /* massa das montanhas, à esquerda e à direita */
-    linear-gradient(160deg, transparent 42%, rgba(70,105,145,.5) 42.5%, rgba(50,85,125,.55) 60%, transparent 60.5%),
-    linear-gradient(200deg, transparent 36%, rgba(90,125,160,.45) 36.5%, rgba(60,95,135,.5) 52%, transparent 52.5%),
-    /* bruma luminosa no horizonte */
-    radial-gradient(90% 55% at 50% 34%, rgba(230,242,252,.6) 0%, transparent 62%),
-    linear-gradient(180deg, #bcd6ec 0%, #8fb4d4 34%, #4d7ba4 58%, #2f5d86 100%);
+    /* luz suave no horizonte, como a água refletindo o céu */
+    radial-gradient(110% 46% at 50% 40%, rgba(240,248,255,.65) 0%, transparent 62%),
+    /* matizes coloridos diluídos — o céu do Tahoe ao entardecer */
+    radial-gradient(55% 70% at 82% 8%,  rgba(150,140,220,.5) 0%, transparent 58%),
+    radial-gradient(60% 80% at 12% 90%, rgba(60,140,180,.55) 0%, transparent 60%),
+    radial-gradient(70% 80% at 70% 105%, rgba(120,80,160,.45) 0%, transparent 58%),
+    /* base: céu claro descendo ao lago profundo, sem arestas */
+    linear-gradient(180deg, #a9c9e8 0%, #7ba8d2 30%, #5889b8 46%,
+      #3d6b9b 60%, #27517f 78%, #1b3f66 100%);
 }
 
 button,input,select{font:inherit;color:inherit}
@@ -98,18 +101,10 @@ svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.4;
 .titlebar{
   height:50px;display:flex;align-items:center;gap:10px;padding:0 14px;
   color:var(--titleText);
-  background:color-mix(in srgb,var(--title) 55%, transparent);
+  background:color-mix(in srgb,var(--title) 42%, transparent);
   backdrop-filter:blur(22px) saturate(1.6);
   -webkit-backdrop-filter:blur(22px) saturate(1.6);
   border-bottom:1px solid rgba(0,0,0,.07);
-}
-/* os três semáforos — assinatura instantânea do macOS */
-.titlebar::before{
-  content:"";width:56px;height:12px;flex:none;margin-right:4px;
-  background:
-    radial-gradient(circle 5.5px at 8px 50%,  #ff5f57 98%, transparent 100%),
-    radial-gradient(circle 5.5px at 28px 50%, #febc2e 98%, transparent 100%),
-    radial-gradient(circle 5.5px at 48px 50%, #28c840 98%, transparent 100%);
 }
 .titlebar .brand{
   display:inline-flex;align-items:center;gap:9px;
@@ -238,25 +233,31 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:var(--ring)}
 .rail{
   display:flex;flex-direction:column;align-items:center;gap:6px;
   padding:12px 0;
-  background:color-mix(in srgb,var(--panel) 55%, transparent);
+  background:rgba(255,255,255,.34);
   backdrop-filter:blur(24px) saturate(1.5);
   -webkit-backdrop-filter:blur(24px) saturate(1.5);
   border-right:1px solid rgba(255,255,255,.3);
 }
 .rail button{
+  position:relative;
   width:36px;height:36px;display:grid;place-items:center;padding:0;
   border-radius:9px;color:#4c4c52;
 }
 .rail button:hover{background:rgba(255,255,255,.5)}
+/* a FAIXA DIAGONAL no canto = o item aberto — nossa marca de seleção */
 .rail button[aria-pressed=true]{
+  overflow:hidden;
   background:color-mix(in srgb,var(--accent) 14%,#ffffff);
   color:var(--accent);
-  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 25%,transparent);
+}
+.rail button[aria-pressed=true]::before{
+  content:"";position:absolute;top:-7px;right:-15px;width:34px;height:14px;
+  transform:rotate(45deg);background:var(--accent);
 }
 /* o painel: vibrancy claro, quase sólido */
 .sidebar{
   padding:16px 14px 24px;
-  background:color-mix(in srgb,var(--panel) 78%, transparent);
+  background:rgba(255,255,255,.62);
   backdrop-filter:blur(24px) saturate(1.5);
   -webkit-backdrop-filter:blur(24px) saturate(1.5);
   border-right:1px solid rgba(255,255,255,.3);
@@ -272,6 +273,7 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:var(--ring)}
 
 .outline{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:3px}
 .outline button{
+  position:relative;
   width:100%;text-align:left;padding:8px 10px;border-radius:8px;
   font-size:13px;line-height:1.35;font-weight:400;
 }
@@ -281,9 +283,14 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:var(--ring)}
 }
 /* seleção de sidebar do macOS: pílula inteira, tom do acento */
 .outline button.current{
+  overflow:hidden;
   background:var(--selected);
   color:color-mix(in srgb,var(--accent) 85%,#12233f);
   font-weight:500;
+}
+.outline button.current::before{
+  content:"";position:absolute;top:-9px;right:-18px;width:44px;height:18px;
+  transform:rotate(45deg);background:var(--accent);
 }
 .outline button.current small{color:color-mix(in srgb,var(--accent) 55%,var(--muted))}
 

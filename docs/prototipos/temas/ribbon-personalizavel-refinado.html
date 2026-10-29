@@ -1,0 +1,1214 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Ubuntu:ital,wght@0,300;0,400;0,500;0,700&family=Ubuntu+Mono:ital,wght@0,400;0,700&display=swap" rel="stylesheet"><title>Meu Template — Ribbon e cores</title><style>
+/* ============================================================================
+   Ribbon e personalização de cores — PROTÓTIPO VISUAL "UBUNTU" (Yaru).
+
+   A linguagem, da paleta oficial da Canonical e do tema Yaru:
+     - laranja #E95420 é o ÚNICO acento primário (seleção, foco, ação);
+     - aubergine #77216F → #2C001E fica no wallpaper e em detalhes de marca;
+     - chrome CLARO e QUENTE (porcelain #F7F7F7, warm gray #AEA79F) — nada de
+       azul-acinzentado;
+     - Yaru é FLAT: sem gradiente nem text-shadow nos controles; a profundidade
+       vem de bordas de 1 px e sombras baixas;
+     - a barra da esquerda é o DOCK: pílula escura semi-transparente sobre o
+       wallpaper — e a FAIXA DIAGONAL do acento no canto marca o painel aberto
+       (nossa assinatura de seleção, no lugar do pontinho/pearl dos SOs);
+     - a fonte Ubuntu é parte da identidade — declarada primeiro na pilha.
+
+     - TIPOGRAFIA: "Ubuntu" e "Ubuntu Mono" via Google Fonts (a fonte real
+       do sistema);
+
+   Todas as cores continuam saindo das variáveis do painel "Suas cores".
+   ========================================================================== */
+:root{
+  --title:#2b2a29; --titleText:#f5f3f1;
+  --ribbon:#f2f0ee; --panel:#fafafa; --canvas:#241026;
+  --text:#333333; --muted:#5d5d5d; --border:#d8d4d0;
+  --accent:#e95420; --onAccent:#ffffff; --selected:#fcebe5;
+  --paper:#ffffff; --ink:#2b2a29;
+  --painel-w:278px;
+  color-scheme:light;
+
+  /* derivadas que acompanham o painel de cores */
+  --accent-soft:color-mix(in srgb, var(--accent) 10%, var(--ribbon));
+  --accent-line:color-mix(in srgb, var(--accent) 38%, var(--border));
+  --hover:color-mix(in srgb, var(--muted) 8%, #ffffff);
+  --hover-strong:color-mix(in srgb, var(--muted) 14%, #ffffff);
+  --line-soft:color-mix(in srgb, var(--border) 60%, transparent);
+  --shadow-1:0 1px 2px rgba(24,18,20,.16);
+  --shadow-2:0 24px 60px -16px rgba(16,4,20,.6),
+             0 2px 8px rgba(16,4,20,.25);
+  --ring:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent);
+  --r-sm:6px; --r-md:8px; --r-lg:12px;
+  --ui:"Ubuntu","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  --serif:Georgia,"Times New Roman",serif;
+  --dur:120ms;
+}
+
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;font:13px/1.45 var(--ui);color:var(--text);
+  background:var(--canvas);
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+}
+/* O wallpaper mesh do Ubuntu: aubergine profundo abrindo em laranja nos
+   cantos — é o que aparece atrás do dock e da folha. */
+body::before{
+  content:"";position:fixed;inset:0;z-index:-1;
+  background:
+    radial-gradient(75% 95% at 88% 104%, color-mix(in srgb,var(--accent) 55%, #7a2b10) 0%, transparent 55%),
+    radial-gradient(85% 110% at 6% 92%,   #77216f 0%, transparent 62%),
+    radial-gradient(95% 120% at 72% -14%, #5e2750 0%, transparent 58%),
+    radial-gradient(70% 90% at 30% -6%,   rgba(146,77,139,.55) 0%, transparent 60%),
+    linear-gradient(158deg, #1d0b20 0%, #2c001e 48%, #451536 100%);
+}
+
+button,input,select{font:inherit;color:inherit}
+button{
+  cursor:pointer;background:transparent;border:1px solid transparent;
+  border-radius:var(--r-sm);padding:6px 10px;
+  transition:background var(--dur) ease,border-color var(--dur) ease,
+             box-shadow var(--dur) ease,color var(--dur) ease;
+}
+button:hover{background:var(--hover)}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{
+  outline:2px solid var(--accent);outline-offset:2px;
+}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;
+  stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+svg .acc{stroke:var(--accent)}
+
+/* --- faixa do protótipo ---------------------------------------------------- */
+.intro{
+  display:flex;align-items:center;gap:8px;
+  padding:6px 16px;font-size:11px;letter-spacing:.01em;
+  background:#1d0b20;color:#d9cfdc;
+  border-bottom:1px solid rgba(255,255,255,.07);
+}
+.intro::before{
+  content:"";width:6px;height:6px;border-radius:50%;
+  background:var(--accent);flex:none;
+}
+
+/* --- headerbar Yaru: escura, quente, flat ---------------------------------- */
+.titlebar{
+  height:50px;display:flex;align-items:center;gap:10px;padding:0 14px;
+  color:var(--titleText);
+  background:color-mix(in srgb,var(--title) 94%, transparent);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  border-bottom:1px solid rgba(0,0,0,.4);
+}
+.titlebar .brand{
+  display:inline-flex;align-items:center;gap:8px;
+  font-weight:500;font-size:12.5px;letter-spacing:.02em;
+  color:color-mix(in srgb,var(--titleText) 60%,transparent);
+  padding-right:12px;margin-right:2px;
+  border-right:1px solid rgba(255,255,255,.12);
+}
+/* o disco laranja da marca — flat, só com um toque de luz em cima */
+.titlebar .brand::before{
+  content:"";width:18px;height:18px;border-radius:50%;flex:none;
+  background:
+    radial-gradient(circle at 36% 28%, rgba(255,255,255,.28) 0 12%, transparent 42%),
+    var(--accent);
+  box-shadow:inset 0 -2px 3px rgba(90,20,0,.4), 0 1px 2px rgba(0,0,0,.4);
+}
+/* o título do projeto é o dono da barra — a marca é só o carimbo */
+.titlebar .docname{
+  font-size:15.5px;font-weight:600;letter-spacing:-.01em;
+  color:var(--titleText);
+}
+/* estado de salvamento — texto quieto + ponto de status (estilo "Salvo no Drive") */
+.titlebar .save-state{
+  display:inline-flex;align-items:center;gap:7px;
+  font-size:11.5px;color:color-mix(in srgb,var(--titleText) 60%,transparent);
+}
+.titlebar .save-state::before{
+  content:"";width:7px;height:7px;border-radius:50%;flex:none;
+  background:#8fd1a0;transition:background .25s;
+}
+.titlebar .save-state.sujo::before{background:#f0b45a}
+/* botões da headerbar: flat, hover clareia, nada de brilho azul */
+.titlebar button{
+  color:#e8e3e0;font-size:12.5px;padding:5px 12px;
+  border-radius:var(--r-sm);border:1px solid rgba(255,255,255,.16);
+  background:rgba(255,255,255,.06);
+}
+.titlebar button:hover{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.24)}
+.titlebar button:active{background:rgba(0,0,0,.3)}
+.titlebar button:focus-visible{outline-color:var(--accent)}
+.titlebar .quick{
+  width:28px;height:28px;padding:0;display:grid;place-items:center;
+  font-size:14px;line-height:1;border-radius:50%;
+  border-color:rgba(255,255,255,.16);
+}
+/* ação primária: o laranja Ubuntu, flat, escurecendo no hover */
+.titlebar .primary{
+  color:var(--onAccent);font-weight:500;
+  background:var(--accent);border-color:transparent;
+  box-shadow:0 1px 2px rgba(0,0,0,.3);
+}
+.titlebar .primary:hover{background:color-mix(in srgb,var(--accent) 88%,#000)}
+.titlebar .primary:active{background:color-mix(in srgb,var(--accent) 76%,#000)}
+.grow{flex:1}
+
+/* --- abas estilo Fluent: flutuam e se fundem com o ribbon ------------------- */
+.tabs{
+  display:flex;align-items:flex-end;gap:2px;padding:0 10px;
+  background:color-mix(in srgb,var(--ribbon) 60%, var(--border));
+  border-bottom:1px solid var(--border);
+  overflow-x:auto;scrollbar-width:none;
+}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{
+  position:relative;
+  border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;
+  margin:4px 0 -1px;padding:8px 14px 9px;font-size:12.5px;color:var(--muted);
+  background:transparent;white-space:nowrap;
+}
+.tabs button:hover{background:rgba(255,255,255,.55);color:var(--text)}
+.tabs button[aria-selected=true]{
+  background:var(--ribbon);
+  border-color:var(--border);border-bottom-color:var(--ribbon);
+  color:var(--text);font-weight:600;
+  box-shadow:0 -1px 3px rgba(0,0,0,.06);
+}
+
+/* --- ribbon: claro e flat ---------------------------------------------------- */
+.tools{
+  display:flex;align-items:stretch;gap:0;
+  min-height:88px;padding:7px 4px 4px;
+  background:var(--ribbon);
+  border-bottom:1px solid var(--border);
+  overflow-x:auto;
+}
+.toolgroup{
+  position:relative;display:flex;flex-direction:column;gap:2px;
+  padding:0 10px 2px;flex:none;
+}
+.toolgroup::after{
+  content:"";position:absolute;top:4px;right:0;bottom:15px;width:1px;
+  background:var(--line-soft);
+}
+.toolgroup:last-child::after{display:none}
+.group-controls{display:flex;align-items:flex-start;justify-content:center;gap:3px}
+.group-label{
+  margin-top:2px;font-size:10px;letter-spacing:.02em;
+  color:var(--muted);text-align:center;
+}
+/* flat: hover cinza-claro, nada de glow nem tinta colorida */
+.tool{
+  display:flex;flex-direction:column;align-items:center;gap:4px;
+  min-width:62px;padding:6px 6px 4px;
+  border:1px solid transparent;border-radius:6px;
+  font-size:11.5px;line-height:1.25;color:var(--text);text-align:center;
+}
+.tool svg{width:23px;height:23px;color:#4a4a4a}
+.tool:hover{background:var(--hover-strong);border-color:rgba(0,0,0,.06)}
+.tool:active{background:color-mix(in srgb,var(--text) 14%,#ffffff)}
+.stack{display:grid;gap:2px}
+.stack button{
+  display:flex;align-items:center;gap:8px;padding:5px 8px;font-size:12px;
+  border-radius:var(--r-sm);
+}
+.stack button svg{width:18px;height:18px;color:#4a4a4a}
+.ribbon-note{
+  align-self:center;margin-left:auto;padding-right:8px;
+  max-width:250px;font-size:11.5px;color:var(--muted);
+}
+
+/* --- campos ---------------------------------------------------------------- */
+input,select{
+  min-width:0;padding:6px 8px;border:1px solid var(--border);
+  border-radius:var(--r-sm);background:#ffffff;color:var(--text);
+  transition:border-color var(--dur) ease,box-shadow var(--dur) ease;
+}
+input:hover,select:hover{border-color:color-mix(in srgb,var(--border) 60%,var(--muted))}
+input:focus,select:focus{border-color:var(--accent);box-shadow:var(--ring)}
+
+/* --- bancada --------------------------------------------------------------- */
+.workspace{
+  display:grid;grid-template-columns:52px var(--painel-w) minmax(0,1fr);
+  min-height:calc(100vh - 218px);
+}
+/* Coluna de ícones como no novo frontend: clara, ícone dentro de um tile. */
+.rail{
+  display:flex;flex-direction:column;align-items:center;gap:10px;
+  align-self:stretch;justify-self:stretch;
+  padding:14px 0;
+  background:color-mix(in srgb,var(--panel) 78%,var(--border));
+  border-right:1px solid var(--border);
+}
+.rail button{
+  position:relative;
+  width:39px;height:39px;display:grid;place-items:center;padding:0;
+  border:1px solid transparent;border-radius:8px;color:var(--text);
+}
+.rail button svg{
+  width:30px;height:30px;padding:6px;border-radius:6px;
+  background:rgba(40,30,20,.06);color:#4a4a4a;
+}
+.rail svg .acc{stroke:var(--accent)}
+.rail button:hover svg{background:rgba(40,30,20,.11)}
+/* a CHAPA ASSIMÉTRICA = o item aberto — bloco escuro + cunha do acento */
+.rail button[aria-pressed=true]{
+  background:var(--title);
+  box-shadow:inset -3px -3px 0 0 var(--accent), 0 1px 2px rgba(40,30,20,.1);
+}
+.rail button[aria-pressed=true] svg{
+  background:transparent;color:#f5f0f2}
+.rail button[aria-pressed=true] svg .acc{
+  stroke:color-mix(in srgb,var(--accent) 60%,#ffffff)}
+/* o painel é chrome claro e opaco — Yaru não usa vidro dentro da janela */
+.sidebar{
+  padding:16px 14px 24px;
+  background:var(--panel);
+  border-right:1px solid var(--border);
+  overflow:auto;
+}
+.sidebar h2{
+  margin:0 0 4px;font-size:13.5px;font-weight:500;letter-spacing:.01em;
+}
+.sidebar p{margin:0 0 14px;font-size:12px;line-height:1.5;color:var(--muted)}
+.sidebar h3{margin:18px 0 8px;font-size:11px;font-weight:600;letter-spacing:.06em;
+  text-transform:uppercase;color:var(--muted)}
+.pane[hidden]{display:none}
+
+.outline{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:3px}
+.outline button{
+  position:relative;
+  width:100%;text-align:left;padding:8px 10px;border-radius:var(--r-md);
+  font-size:13px;line-height:1.35;font-weight:400;
+}
+.outline button:hover{background:var(--hover)}
+.outline button small{
+  display:block;margin-top:2px;font-size:11.5px;font-weight:400;color:var(--muted);
+}
+.outline button.current{
+  background:var(--title);color:#f5f3f1;font-weight:600;
+  box-shadow:inset -3px -3px 0 0 var(--accent), 0 1px 2px rgba(40,30,20,.1);
+}
+.outline button.current small{color:rgba(255,255,255,.62)}
+
+.wide{
+  display:flex;align-items:center;gap:8px;width:100%;margin-top:6px;padding:7px 10px;
+  font-size:12.5px;text-align:left;
+  background:#ffffff;border:1px solid var(--border);
+  box-shadow:0 1px 2px rgba(24,18,20,.08);
+}
+.wide:hover{border-color:var(--accent-line);color:var(--accent)}
+.separator{border:0;border-top:1px solid var(--line-soft);margin:16px 0}
+.edit-field{display:block;margin-top:14px;font-size:12px;color:var(--muted)}
+.edit-field input{width:100%;margin-top:6px;font-size:13px;color:var(--text)}
+.edit-field select{width:100%;margin-top:6px;font-size:13px;color:var(--text);min-height:36px}
+.edit-check{display:flex;align-items:center;gap:8px;color:var(--text)}
+.edit-check input{width:auto;margin:0;accent-color:var(--accent)}
+.block-kind{display:inline-flex;align-items:center;gap:8px;margin-top:14px;padding:4px 10px;border-radius:999px;background:var(--selected);color:var(--accent);font-size:12px;font-weight:600}
+.block-kind-ico{font-size:14px}
+.wide.danger{color:#a33;border-color:color-mix(in srgb,#a33 40%,var(--border))}
+.wide.danger:hover{background:color-mix(in srgb,#a33 8%,var(--panel))}
+.note{
+  margin-top:14px;padding:10px 12px;border-radius:var(--r-md);
+  background:var(--selected);
+  border:1px solid var(--accent-line);
+  color:color-mix(in srgb,var(--accent) 60%,var(--text));
+  font-size:12px;line-height:1.5;
+}
+details{margin-top:16px}
+details summary{
+  cursor:pointer;font-size:12px;font-weight:500;color:var(--muted);
+  padding:4px 0;list-style:none;
+}
+details summary::-webkit-details-marker{display:none}
+details summary::before{content:"▸";display:inline-block;margin-right:6px;transition:transform var(--dur)}
+details[open] summary::before{transform:rotate(90deg)}
+.error{margin:8px 0 0;font-size:11.5px;color:#c7162b}
+.import{display:none}
+
+/* --- cores ----------------------------------------------------------------- */
+.color-row{
+  display:grid;grid-template-columns:minmax(0,1fr) 28px 82px;
+  align-items:center;gap:8px;margin:6px 0;font-size:11.5px;color:var(--muted);
+}
+.color-row > span{line-height:1.3}
+.color-row input[type=color]{
+  width:26px;height:26px;padding:0;border:0;border-radius:6px;cursor:pointer;
+  background:transparent;
+  box-shadow:inset 0 0 0 1px rgba(40,30,36,.25);
+}
+.color-row input[type=color]::-webkit-color-swatch-wrapper{padding:2px}
+.color-row input[type=color]::-webkit-color-swatch{border:0;border-radius:4px}
+.color-row input[type=text]{
+  width:82px;padding:5px 6px;text-align:right;
+  font:11px/1.3 "Ubuntu Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+  letter-spacing:.02em;text-transform:uppercase;
+  background:transparent;border-color:transparent;color:var(--text);
+}
+.color-row input[type=text]:hover{background:#ffffff}
+.color-row input[type=text]:focus{background:#fff;border-color:var(--accent);box-shadow:var(--ring)}
+
+/* --- área da folha --------------------------------------------------------- */
+.canvas{min-width:0;padding:22px 32px 44px;background:transparent}
+.page-tools{
+  display:flex;align-items:center;gap:10px;
+  max-width:784px;margin:0 auto 12px;
+  font-size:11.5px;color:#f0e9ee;
+}
+.page-tools label{display:inline-flex;align-items:center;gap:6px}
+.page-tools select{height:28px;padding:0 6px;font-size:11.5px}
+
+/* a folha flutua sobre o wallpaper — papel branco, sombra funda */
+.paper{
+  display:flex;flex-direction:column;
+  max-width:784px;min-height:850px;margin:0 auto;padding:54px 62px 44px;
+  background:var(--paper);color:var(--ink);
+  border-radius:6px;
+  box-shadow:var(--shadow-2);
+  font-family:var(--serif);
+}
+.paper header{
+  display:flex;justify-content:space-between;align-items:baseline;
+  padding-bottom:10px;border-bottom:1px solid color-mix(in srgb,var(--ink) 26%,transparent);
+  font:10.5px/1.4 var(--ui);letter-spacing:.08em;text-transform:uppercase;
+  color:color-mix(in srgb,var(--ink) 60%,transparent);
+}
+.paper h2{
+  margin:26px 0 14px;font-size:33px;line-height:1.14;letter-spacing:-.015em;font-weight:700;
+}
+.paper h3{margin:24px 0 12px;font-size:17.5px;line-height:1.3;font-weight:700}
+.paper p{margin:0 0 14px;font-size:14.5px;line-height:1.72;text-align:justify;hyphens:auto}
+
+.selected{
+  position:relative;margin:26px -12px 22px;padding:22px 12px 14px;
+  border:2px solid var(--accent);border-radius:var(--r-md);
+  background:color-mix(in srgb,var(--accent) 4%,transparent);
+}
+.block-label{
+  position:absolute;top:-10px;left:10px;
+  padding:3px 9px;border-radius:999px;
+  background:var(--accent);color:var(--onAccent);
+  font:10.5px/1.5 var(--ui);font-weight:500;letter-spacing:.01em;
+  box-shadow:var(--shadow-1);
+}
+
+.timeline{
+  position:relative;display:grid;grid-template-columns:repeat(3,1fr);
+  padding-top:14px;
+}
+.timeline::before{
+  content:"";position:absolute;left:0;right:0;top:13.5px;height:1.5px;
+  background:color-mix(in srgb,var(--ink) 55%,transparent);
+}
+.event{
+  position:relative;padding:16px 8px 0;
+  font:11.5px/1.5 var(--ui);color:var(--ink);
+}
+.event::before{
+  content:"";position:absolute;top:-4.5px;left:8px;
+  width:8px;height:8px;border-radius:50%;
+  background:var(--paper);border:1.5px solid var(--ink);
+}
+.event b{display:block;font-weight:600}
+.event span{display:block;margin-top:2px;font-size:10.5px;color:color-mix(in srgb,var(--ink) 62%,transparent)}
+.caption{
+  margin-top:16px;font:10.5px/1.5 var(--ui);color:color-mix(in srgb,var(--ink) 68%,transparent);
+  text-align:center;
+}
+.answer{
+  height:72px;margin:4px 0 0;
+  background:repeating-linear-gradient(to bottom,
+    transparent 0 23px,color-mix(in srgb,var(--ink) 20%,transparent) 23px 24px);
+  border-top:1px solid color-mix(in srgb,var(--ink) 20%,transparent);
+}
+.paper footer{
+  display:flex;justify-content:space-between;
+  margin-top:auto;padding-top:8px;
+  border-top:1px solid color-mix(in srgb,var(--ink) 16%,transparent);
+  font:10px/1.4 var(--ui);color:color-mix(in srgb,var(--ink) 58%,transparent);
+}
+
+/* --- pé, aviso ------------------------------------------------------------- */
+.footbar{
+  display:flex;align-items:center;gap:18px;
+  padding:0 16px;height:30px;
+  border-top:1px solid var(--border);
+  background:var(--ribbon);
+  font-size:11px;color:var(--muted);
+}
+.toast{
+  position:fixed;left:50%;bottom:44px;transform:translate(-50%,8px);
+  padding:10px 16px;border-radius:var(--r-md);max-width:min(90vw,520px);
+  background:#2b2a29;color:#f5f3f1;font-size:12.5px;
+  border:1px solid rgba(255,255,255,.12);
+  box-shadow:0 8px 24px rgba(10,2,14,.5);
+  z-index:20;opacity:0;transition:opacity 160ms ease,transform 160ms ease;
+  pointer-events:none;
+}
+.toast:not(:empty){opacity:1;transform:translate(-50%,0)}
+
+/* --- barras de rolagem ----------------------------------------------------- */
+.sidebar,.tools,.canvas{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--muted) 35%,transparent) transparent}
+.sidebar::-webkit-scrollbar,.tools::-webkit-scrollbar{height:8px;width:8px}
+.sidebar::-webkit-scrollbar-thumb,.tools::-webkit-scrollbar-thumb{
+  background:color-mix(in srgb,var(--muted) 30%,transparent);border-radius:999px;
+}
+
+[hidden]{display:none!important}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition-duration:1ms!important;animation-duration:1ms!important}
+}
+
+@media(max-width:900px){
+  .workspace{grid-template-columns:52px 240px minmax(0,1fr)}
+  .canvas{padding:16px 18px 32px}
+  .paper{padding:34px 26px 28px;min-height:700px}
+  .paper h2{font-size:27px}
+  .docname{display:none}
+  .titlebar{gap:8px}
+  .brand{font-size:14px}
+}
+@media(max-width:650px){
+  .workspace{grid-template-columns:44px minmax(0,1fr)}
+  .rail{grid-row:1/3;margin:8px 0 8px 5px}
+  .sidebar{grid-column:2;grid-row:1;border-right:0;border-bottom:1px solid var(--border)}
+  .canvas{grid-column:2;grid-row:2}
+  .titlebar .save-state,.titlebar .quick{display:none}
+  .tabs{padding:0 4px}
+  .tabs button{padding:8px 10px 9px}
+  .tools{min-height:84px;padding-left:4px}
+  .group-controls{justify-content:flex-start}
+  .paper{padding:26px 20px;min-height:640px}
+  .paper h2{font-size:23px}
+  .event{font-size:10.5px}
+  .page-tools{flex-wrap:wrap}
+  .intro{font-size:10.5px}
+  .footbar{gap:10px;flex-wrap:wrap;height:auto;padding:6px 12px}
+}
+@media print{
+  @page{margin:16mm}
+  html,body{background:#fff}
+  body::before,.titlebar,.tabs,.tools,.sidebar,.rail,.intro,.footbar,.page-tools,.toast{display:none!important}
+  .workspace{display:block;min-height:0}
+  .canvas{padding:0;background:#fff}
+  .paper{display:block;box-shadow:none;border-radius:0;max-width:none;min-height:0;padding:0}
+  .paper footer{margin-top:24px}
+  .selected{border-color:transparent;background:transparent;margin-inline:0;padding-inline:0}
+  .block-label{display:none}
+}
+
+/* Apenas legibilidade do ribbon: textos maiores e espaço entre ícone e rótulo. */
+.tabs button{font-size:13px}
+.tools{background:#ffffff;padding-top:8px;padding-bottom:6px;min-height:96px}
+.toolgroup{padding-inline:14px}
+.tool{font-size:12px;gap:6px;min-width:66px}
+.group-label{font-size:12px;letter-spacing:0;margin-top:5px}
+
+
+/* Polimento da bancada; wallpaper e assinatura diagonal preservados. */
+::selection{background:var(--selected);color:var(--text)}
+input{caret-color:var(--accent)}
+body{display:flex;flex-direction:column;min-height:100vh;height:auto}
+.titlebar,.tabs,.tools,.footbar{flex-shrink:0}
+.titlebar{height:56px;gap:12px;padding-inline:16px}
+.titlebar .docname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.titlebar .brand{white-space:nowrap}
+.titlebar .primary{padding:7px 14px;font-size:13px;white-space:nowrap}
+.titlebar #open-colors{padding:7px 10px;white-space:nowrap}
+.titlebar .quick{flex-shrink:0}
+.tabs{padding-top:2px}
+.tools{border-bottom-color:color-mix(in srgb,var(--border) 75%,#fff)}
+.tool{min-height:62px}
+.tool:hover{border-color:var(--border)}
+.workspace{flex:1;min-height:calc(100vh - 226px)}
+.sidebar{padding:20px 16px 24px}
+.sidebar h2{font-size:15px;margin-bottom:6px}
+.sidebar p{font-size:12.5px;line-height:1.55}
+.outline{gap:5px;margin-top:18px}
+.outline button{padding:10px 12px;line-height:1.4}
+.outline button small{font-size:12px;margin-top:4px}
+.rail{padding-top:16px;gap:8px}
+.rail button{transition:background var(--dur) ease,color var(--dur) ease}
+.wide{min-height:36px;box-shadow:none}
+.edit-field{font-size:13px}
+.edit-field input{min-height:36px}
+.color-row{font-size:12px;margin-block:9px}
+.color-row input[type=text]{font-size:12px;font-variant-numeric:tabular-nums}
+.canvas{padding-top:24px}
+.page-tools{font-size:12px;margin-bottom:16px;min-height:30px}
+.page-tools select{font-size:12px}
+.paper header{gap:16px}
+.paper footer{gap:16px}
+.caption{font-size:11.5px;color:color-mix(in srgb,var(--ink) 78%,transparent)}
+.event span{font-size:11px;color:color-mix(in srgb,var(--ink) 76%,transparent)}
+.block-label{font-size:11.5px}
+.footbar{font-size:12px;min-height:32px;font-variant-numeric:tabular-nums}
+@media(max-width:1000px){.titlebar .save-state{display:none}}
+@media(max-width:900px){.titlebar{gap:8px;padding-inline:12px}.titlebar .docname{display:none}}
+@media(max-width:650px){
+ .titlebar{flex-wrap:wrap;height:auto;min-height:56px;padding:10px 12px}
+ .titlebar .brand{font-size:14px;margin-right:0;padding-right:0;border:0}
+ .titlebar #open-colors{font-size:12px;padding:6px}
+ .titlebar .primary{font-size:12px;padding:6px 9px}
+ .titlebar .grow{min-width:0}
+ .sidebar{padding:18px 16px}
+ .canvas{padding:18px 12px 30px}
+ .paper header{flex-wrap:wrap;gap:4px;font-size:10px}
+ .paper p{text-align:left}
+ .paper footer{font-size:10px;gap:12px}
+ .event{padding-inline:5px}
+ .event span{font-size:11px}
+ .block-label{font-size:11px}
+ .footbar{gap:8px;font-size:11px}
+}
+@media print{body{display:block}.workspace{min-height:0}.canvas{padding:0}.paper header{flex-wrap:nowrap}.paper p{text-align:justify}}
+
+
+/* Refluxo para zoom do navegador e janelas estreitas. */
+.titlebar{height:auto;min-height:56px;flex-wrap:wrap;padding-block:10px}
+.titlebar .docname{flex:1 1 220px;white-space:normal;overflow-wrap:anywhere}
+.titlebar .grow{flex:1 1 0}
+.tabs{flex-wrap:wrap;overflow:visible;align-items:stretch}
+.tabs button{margin-bottom:0}
+.tools{flex-wrap:wrap;overflow:visible;row-gap:12px}
+.toolgroup{max-width:100%;min-width:0;flex:0 1 auto}
+.group-controls{flex-wrap:wrap;max-width:100%}
+.tool{overflow-wrap:anywhere}
+.workspace{min-height:0;grid-template-columns:52px var(--painel-w) minmax(0,1fr)}
+.sidebar{min-width:0}
+.canvas{min-width:0}
+.paper{width:100%;overflow-wrap:anywhere}
+.page-tools{flex-wrap:wrap}
+.footbar{height:auto;padding-block:8px;flex-wrap:wrap}
+.color-row{grid-template-columns:minmax(0,1fr) 28px 82px}
+@media(max-width:1100px){
+ .workspace{grid-template-columns:48px var(--painel-w) minmax(0,1fr)}
+ .canvas{padding-inline:18px}
+ .paper{padding:36px 28px;min-height:740px}
+}
+@media(max-width:850px){
+ .workspace{grid-template-columns:44px minmax(0,1fr)}
+ .rail{grid-column:1;grid-row:1/3;margin:8px 0 8px 5px}
+ .sidebar{grid-column:2;grid-row:1;border-right:0;border-bottom:1px solid var(--border)}
+ .canvas{grid-column:2;grid-row:2}
+ .outline{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));align-items:start}
+ .titlebar .docname{display:block;order:2;flex-basis:100%;font-size:13px}
+ .titlebar .save-state{display:none}
+ .tools{padding-inline:4px}
+ .toolgroup{padding-inline:10px}
+ .group-controls{justify-content:flex-start}
+}
+@media(max-width:480px){
+ .titlebar{gap:8px}
+ .titlebar .brand{flex:1 1 100%;border:0}
+ .titlebar .grow{display:none}
+ .titlebar #open-colors,.titlebar .primary{flex:1 1 120px;min-height:36px}
+ .tabs{padding-inline:4px;gap:0}
+ .tabs button{padding:9px 10px;font-size:12px}
+ .toolgroup{padding-inline:6px}
+ .tool{min-width:58px;max-width:100%;padding-inline:4px;font-size:12px}
+ .canvas{padding:16px 10px 24px}
+ .sidebar{padding:16px 12px}
+ .paper{padding:28px 18px;min-height:640px}
+ .paper h2{font-size:25px}
+ .paper header{flex-wrap:wrap;gap:4px}
+ .paper footer{flex-wrap:wrap}
+ .selected{margin-inline:-6px;padding-inline:8px}
+ .block-label{max-width:calc(100% - 16px);white-space:normal;line-height:1.35}
+ .timeline{grid-template-columns:1fr;gap:18px;padding:8px 0 0 8px}
+ .timeline::before{left:8px;top:8px;bottom:0;right:auto;width:1.5px;height:auto}
+ .event{padding:0 0 0 18px;font-size:12px}
+ .event::before{left:-3.5px;top:5px}
+ .event span{font-size:11.5px}
+ .color-row{grid-template-columns:minmax(0,1fr) 28px}
+ .color-row input[type=text]{grid-column:1/-1;width:100%;text-align:left;border-color:var(--border);background:#fff}
+ .page-tools .grow{display:none}
+ .page-tools{justify-content:space-between}
+}
+@media print{
+ .titlebar,.tabs,.tools,.sidebar,.rail,.footbar,.page-tools{display:none!important}
+ .workspace{display:block}.canvas{padding:0}.paper{padding:0;min-height:0}
+ .timeline{grid-template-columns:repeat(3,1fr);gap:0;padding:14px 0 0}
+ .timeline::before{left:0;right:0;top:13.5px;bottom:auto;width:auto;height:1.5px}
+ .event{padding:16px 8px 0}.event::before{top:-4.5px;left:8px}
+}
+
+
+/* Folhas adicionais para experimentar a rolagem. */
+.paper-extra{margin-top:28px}
+@media print{.paper-extra{break-before:page;margin-top:0}}
+
+/* Cabeçalho e ribbon acompanham a navegação entre folhas. */
+.chrome-fixo{position:sticky;top:0;z-index:10;flex-shrink:0;background:var(--ribbon);box-shadow:0 2px 6px rgba(24,18,20,.16);max-height:55dvh;overflow:auto;scrollbar-width:thin}
+/* Ribbon recolhido (duplo clique na aba): some a faixa; ao espiar, ela
+   flutua por cima da bancada como no Office. */
+.chrome-fixo.ribbon-fechado{overflow:visible}
+.chrome-fixo.ribbon-fechado .ribbon-scroll,
+.chrome-fixo.ribbon-fechado .ribbon-ajuda{display:none}
+.chrome-fixo.ribbon-fechado.espiando .ribbon-scroll{
+  display:block;position:absolute;left:0;right:0;top:100%;z-index:60;
+  box-shadow:0 14px 28px -8px rgba(16,4,20,.3);
+}
+@media print{.chrome-fixo{display:none!important}}
+
+/* Dock acessível durante a rolagem, abaixo do ribbon. */
+.rail{position:sticky;top:calc(var(--chrome-height, 200px) + 8px);align-self:start;height:calc(100dvh - var(--chrome-height, 200px) - 24px);min-height:0;overflow-y:auto}
+@media print{.rail{display:none!important}}
+
+/* Bancada fixa: apenas a área de páginas e o conteúdo dos painéis rolam. */
+html{height:100%;overflow:hidden}
+body{height:100dvh;min-height:0;overflow:hidden;display:flex;flex-direction:column}
+.chrome-fixo{position:relative;flex:0 0 auto;max-height:45dvh;min-height:0}
+.workspace{flex:1 1 0;min-height:0;overflow:hidden;position:relative;grid-template-columns:52px var(--painel-w) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.rail{position:static;grid-column:1;grid-row:1;align-self:stretch;height:auto;min-height:0;margin:0;overflow:auto}
+.sidebar{grid-column:2;grid-row:1;overflow:auto;min-height:0;position:relative;border-right:1px solid var(--border);border-bottom:0}
+/* Alça de largura do painel: faixa invisível na borda que acende no hover/arrasto. */
+.divisor-painel{position:absolute;top:0;bottom:0;right:0;width:10px;cursor:col-resize;z-index:6;touch-action:none}
+.divisor-painel::after{content:"";position:absolute;top:0;bottom:0;right:0;width:2px;background:transparent;transition:background .15s}
+.divisor-painel:hover::after,.divisor-painel.arrastando::after{background:var(--accent)}
+body.arrastando-painel{cursor:col-resize;user-select:none}
+.workspace.menu-fechado .divisor-painel{display:none}
+.canvas{grid-column:3;grid-row:1;overflow:auto;min-height:0;padding-bottom:88px;overscroll-behavior:contain;scrollbar-gutter:stable}
+/* O próprio ícone do trilho abre e fecha o painel — sem botão extra. */
+.workspace.menu-fechado{grid-template-columns:52px minmax(0,1fr)}
+.workspace.menu-fechado .sidebar{display:none}
+.workspace.menu-fechado .canvas{grid-column:2}
+/* Navegador flutuante: pílula vertical no canto inferior direito — o mesmo
+   desenho do novo frontend (cartão com a página atual, chevrons, zoom). */
+.nav-paginas{
+  position:fixed;right:18px;bottom:22px;z-index:50;
+  display:inline-flex;flex-direction:column;align-items:stretch;gap:4px;
+  width:60px;padding:8px 6px;
+  background:color-mix(in srgb,var(--panel) 94%,transparent);
+  border:1px solid var(--border);border-radius:22px;
+  box-shadow:0 12px 32px -8px rgba(16,4,20,.45),0 2px 8px rgba(16,4,20,.2);
+  backdrop-filter:blur(8px);
+  color:var(--text);font-variant-numeric:tabular-nums;
+}
+.nav-paginas-num{display:flex;flex-direction:column;align-items:center;justify-content:center;height:52px;padding:0 4px;border-radius:14px;background:color-mix(in srgb,var(--ink) 4%,var(--panel));border:1px solid var(--border)}
+.nav-paginas-num:focus-within{background:var(--selected);border-color:var(--accent)}
+input.nav-paginas-atual{appearance:textfield;-moz-appearance:textfield;width:100%;padding:0;border:0;background:transparent;font-weight:700;font-size:20px;line-height:1;letter-spacing:-.01em;color:var(--text);text-align:center}
+input.nav-paginas-atual::-webkit-outer-spin-button,input.nav-paginas-atual::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+input.nav-paginas-atual:focus{outline:none}
+.nav-paginas-total{margin-top:2px;font-size:9.5px;color:var(--muted);letter-spacing:.04em}
+.nav-paginas-sep{height:1px;margin:2px 8px;background:var(--border);border:0}
+.nav-paginas button{display:grid;place-items:center;height:26px;padding:0;border-radius:6px;background:transparent;border:1px solid transparent;color:var(--text);font-size:13px;line-height:1}
+.nav-paginas button:hover:not(:disabled){background:var(--selected);border-color:var(--accent);color:var(--accent)}
+.nav-paginas button:disabled{opacity:.3;cursor:default;background:transparent;border-color:transparent}
+.nav-paginas-zoom{display:flex;flex-direction:column;gap:4px}
+.nav-paginas-zoom .nav-paginas-btn{font-size:16px}
+#zoom-val{font-size:10.5px;line-height:20px;text-align:center;color:var(--muted)}
+@media(max-width:1000px){.workspace{grid-template-columns:48px var(--painel-w) minmax(0,1fr)}.workspace.menu-fechado{grid-template-columns:48px minmax(0,1fr)}}
+@media(max-width:850px){
+ .workspace,.workspace.menu-fechado{grid-template-columns:44px minmax(0,1fr)}
+ .canvas,.workspace.menu-fechado .canvas{grid-column:2;grid-row:1}
+ .rail{grid-column:1;grid-row:1}
+ .workspace.menu-fechado .sidebar{display:none}
+ .sidebar{position:absolute;left:44px;top:0;bottom:0;width:min(var(--painel-w),calc(100% - 44px));z-index:8;box-shadow:6px 0 18px rgba(24,18,20,.2)}
+ .sidebar .divisor-painel{display:none}
+ .outline{grid-template-columns:1fr}
+ .nav-paginas{right:12px;bottom:12px}
+}
+@media print{
+ html,body{height:auto;overflow:visible;display:block}
+ .chrome-fixo,.nav-paginas,.rail,.sidebar{display:none!important}
+ .workspace,.workspace.menu-fechado{display:block;overflow:visible}
+ .canvas{overflow:visible;padding:0}
+}
+
+
+/* Ribbon inspirado na variação “Grupos em cartões”. */
+.tools{background:var(--ribbon);gap:8px;padding:10px 12px;align-items:stretch;min-height:104px}
+.toolgroup{background:#fff;border:1px solid var(--border);border-radius:8px;box-shadow:0 1px 2px rgba(24,18,20,.10);padding:6px 8px 5px;gap:3px}
+.toolgroup::after{display:none}
+.group-controls{flex:1;align-items:flex-start;gap:3px}
+.group-label{font-size:12px;line-height:1.4;margin-top:4px;letter-spacing:0;color:var(--muted)}
+.tool{min-height:56px;padding:5px 6px;gap:5px;min-width:64px;font-size:12px}
+.tool:hover{background:var(--hover);border-color:transparent}
+.tool:focus-visible{outline-offset:0}
+@media(max-width:480px){
+ .tools{padding:8px;gap:8px}
+ .toolgroup{padding:5px 6px;flex:1 1 auto}
+ .group-controls{justify-content:center;gap:2px}
+ .tool{min-width:54px;padding-inline:3px}
+}
+@media print{.tools{display:none!important}}
+
+
+@media(max-width:480px){.nav-paginas{right:10px;bottom:14px}}
+
+/* Cartões iluminados: todos os grupos permanecem na faixa horizont al. */
+.tools{display:flex;flex-wrap:nowrap;align-items:stretch;gap:12px;padding:12px;overflow-x:auto;overflow-y:hidden;min-height:116px;scroll-padding-inline:12px;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:var(--muted) transparent}
+.toolgroup{flex:0 0 auto;max-width:none;min-width:0;padding:10px 12px 8px;gap:8px;border-radius:8px;transition:background 160ms ease,border-color 160ms ease,box-shadow 160ms ease}
+.group-controls{flex:1;flex-wrap:nowrap;justify-content:flex-start;gap:4px}
+.group-label{order:0;text-align:center;margin:0;font-size:12px;font-weight:500;line-height:1.4}
+.tool{min-width:64px;min-height:56px;font-size:12px;padding:6px;gap:7px;white-space:nowrap}
+.toolgroup.illuminated{background:#fff;border:1px solid var(--accent);box-shadow:0 4px 12px rgba(100,49,20,.12)}
+.toolgroup.illuminated .group-label{color:color-mix(in srgb,var(--accent) 70%,#333);font-weight:700}
+.toolgroup.subdued{background:var(--ribbon);border:1px solid transparent;box-shadow:none}
+.toolgroup.subdued .group-controls{opacity:.45;transition:opacity 160ms ease}
+/* divisória vertical na fronteira entre categorias (Início | Inserir | …) */
+.cat-sep{flex:0 0 1px;align-self:stretch;margin-block:14px;background:var(--border)}
+.toolgroup.subdued:hover .group-controls,.toolgroup.subdued:focus-within .group-controls{opacity:1}
+.toolgroup::after{display:none}
+@media(max-width:480px){.tools{padding:10px;gap:10px}.toolgroup{flex:0 0 auto;padding:9px}.group-controls{justify-content:flex-start}.tool{min-width:60px}}
+@media(prefers-reduced-motion:reduce){.toolgroup,.toolgroup.subdued .group-controls{transition:none}}
+
+
+/* Setas visíveis e permanentes para explorar a faixa de ferramentas. */
+.ribbon-scroll{position:relative;padding-inline:54px;background:var(--ribbon);min-width:0}
+.ribbon-scroll .tools{border-bottom:0;scrollbar-width:thin}
+.ribbon-seta{position:absolute;top:50%;transform:translateY(-50%);width:38px;height:72px;padding:6px;display:grid;place-items:center;background:#fff8f3;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--border));border-radius:7px;color:color-mix(in srgb,var(--accent) 75%,#333);box-shadow:0 2px 6px rgba(51,34,17,.08);z-index:2}
+.ribbon-seta svg{width:25px;height:25px;stroke-width:2}
+.ribbon-seta:hover{background:var(--selected);border-color:var(--accent)}
+.ribbon-seta:disabled{opacity:.35;cursor:default;background:var(--panel);border-color:var(--border);box-shadow:none}
+.ribbon-anterior{left:8px}.ribbon-proxima{right:8px}
+.ribbon-ajuda{padding:0 16px 8px;background:var(--ribbon);color:var(--muted);font-size:11.5px;line-height:1.5;border-bottom:1px solid var(--border)}
+@media(max-width:480px){.ribbon-scroll{padding-inline:44px}.ribbon-seta{width:32px;height:68px}.ribbon-anterior{left:5px}.ribbon-proxima{right:5px}.ribbon-ajuda{font-size:11px;padding-inline:12px}}
+@media print{.ribbon-scroll,.ribbon-ajuda{display:none!important}}
+
+
+/* Branco + azul; superfícies e estados continuam ligados à paleta editável. */
+:root{--ribbon:#ffffff;--panel:#f3f4fd;--text:#24364b;--muted:#5c697a;--border:#dce3ed;--accent:#5267d8;--selected:#e8ebfc}
+.tabs{background:var(--ribbon)}
+.tabs button:hover{background:var(--selected);color:var(--text)}
+.tabs button[aria-selected=true]{background:var(--panel);color:var(--text);border-color:var(--border);box-shadow:none}
+.toolgroup.illuminated{background:var(--panel);border-color:var(--accent);box-shadow:0 3px 10px rgba(0,0,0,.09)}
+.toolgroup.illuminated .group-label{color:var(--text)}
+.toolgroup.subdued{background:var(--ribbon)}
+.tool,.tool svg{color:var(--text)}
+.tool:hover{background:var(--selected)}
+.ribbon-seta{background:var(--panel);color:var(--accent);border-color:var(--border)}
+.ribbon-seta:hover{background:var(--selected);border-color:var(--accent)}
+.ribbon-seta:disabled{background:var(--ribbon)}
+
+/* Painel lateral neutro, independente do destaque azul do ribbon. */
+.sidebar{background:#fafafa}
+
+/* Azul pervinca em harmonia com o wallpaper roxo. */
+.ribbon-seta:not(:disabled):hover{color:#4054bc}
+
+/* Duas páginas por abertura, com rolagem vertical entre os pares. */
+.folhas-em-pares{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 20px;max-width:1600px;margin-inline:auto;align-items:start}
+.folhas-em-pares .paper{width:100%;max-width:784px;margin:0;min-width:0;min-height:850px;padding:42px 36px 36px}
+.folhas-em-pares .paper h2{font-size:28px}
+.folhas-em-pares .paper p{font-size:14px;text-align:left}
+.canvas{container-type:inline-size}
+@container(max-width:760px){
+ .folhas-em-pares{grid-template-columns:minmax(0,1fr);max-width:784px}
+ .folhas-em-pares .paper{padding:34px 26px;min-height:740px}
+}
+@media(max-width:480px){.folhas-em-pares .paper{padding:28px 18px;min-height:640px}.folhas-em-pares .paper h2{font-size:25px}}
+@media print{.folhas-em-pares{display:block;max-width:none}.folhas-em-pares .paper{margin:0;padding:0;min-height:0;max-width:none}.paper-extra{break-before:page}}
+
+
+/* Folhas A4: 210 × 297 mm, reduzidas proporcionalmente na bancada. */
+.folhas-em-pares .paper{aspect-ratio:210 / 297;min-height:0;height:auto;container-type:inline-size;padding:clamp(18px,3vw,42px) clamp(16px,2.5vw,36px)}
+.folhas-em-pares .paper h2{font-size:clamp(20px,5cqw,33px);margin-top:4cqw;margin-bottom:2cqw}
+.folhas-em-pares .paper h3{font-size:clamp(14px,3cqw,18px);margin-top:3cqw;margin-bottom:2cqw}
+.folhas-em-pares .paper p{font-size:clamp(11px,2.45cqw,14.5px);line-height:1.6;margin-bottom:2cqw}
+.folhas-em-pares .selected{margin-block:4cqw 3cqw}
+.folhas-em-pares .paper header,.folhas-em-pares .paper footer{font-size:clamp(8px,1.8cqw,10.5px)}
+@media print{
+ @page{size:A4;margin:16mm}
+ .folhas-em-pares .paper{aspect-ratio:auto;container-type:normal;padding:0;min-height:265mm}
+ .folhas-em-pares .paper h2{font-size:24pt;margin:18pt 0 12pt}
+ .folhas-em-pares .paper h3{font-size:14pt;margin:16pt 0 10pt}
+ .folhas-em-pares .paper p{font-size:11pt;margin-bottom:10pt}
+}
+
+:root{--raio-cards:8px}
+.toolgroup{border-radius:var(--raio-cards)}
+.controle-raio{margin:20px 0;padding-top:16px;border-top:1px solid var(--border)}
+.controle-raio label{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;color:var(--text)}
+.controle-raio output{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--muted)}
+.controle-raio input{width:100%;padding:0;margin:14px 0 8px;accent-color:var(--accent);cursor:pointer}
+.controle-raio p{font-size:12px;margin:0}
+
+:root{--raio-paginas:6px}
+.folhas-em-pares .paper{border-radius:var(--raio-paginas)}
+@media print{.folhas-em-pares .paper{border-radius:0}}
+
+/* O fundo acompanha a cor da bancada, sem pigmentos roxos fixos. */
+body::before{background:linear-gradient(145deg,color-mix(in srgb,var(--canvas) 88%,#fff),var(--canvas) 70%,color-mix(in srgb,var(--canvas) 92%,#000))}
+.sidebar{background:color-mix(in srgb,var(--ribbon) 97%,var(--text))}
+.ribbon-seta:not(:disabled):hover{color:var(--accent)}
+.seletor-temas{margin:18px 0 22px;padding-bottom:16px;border-bottom:1px solid var(--border)}
+.seletor-temas>label{display:block;font-size:13px;font-weight:500;margin-bottom:8px}
+.seletor-temas select{width:100%;min-height:36px;background:var(--ribbon);color:var(--text)}
+.seletor-temas p{font-size:12px;margin:10px 0 0}
+#amostra-tema{display:flex;gap:6px;margin-top:12px}
+#amostra-tema span{width:26px;height:26px;border-radius:5px;border:1px solid var(--border)}
+.titlebar .docname,.titlebar .save-state{color:var(--titleText)}
+
+
+#galeria-temas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}
+.tema-previa{padding:0;overflow:hidden;border:1px solid #d5d6db;border-radius:6px;text-align:left;background:#fff;color:#333;min-width:0}
+.tema-previa:hover{border-color:var(--accent);background:#fff}
+.tema-previa[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:2px}
+.tema-mini{display:block;height:76px;background:var(--mini-fundo);position:relative;overflow:hidden}
+.tema-mini-topo{display:block;height:10px;background:var(--mini-titulo)}
+.tema-mini-ribbon{display:flex;gap:3px;padding:4px;height:22px;background:white}
+.tema-mini-ribbon i{width:24%;border-radius:2px;background:#f0f0f0}
+.tema-mini-ribbon i:first-child{background:var(--mini-acento);border:1px solid var(--mini-acento)}
+.tema-mini-papel{position:absolute;left:29%;top:38px;bottom:-3px;width:52%;background:#fff;box-shadow:0 2px 4px #0002}
+.tema-mini-papel::after{content:"";position:absolute;left:7px;right:7px;top:8px;height:2px;background:#ddd;box-shadow:0 5px #eee,0 10px #eee}
+.tema-previa-nome{display:block;padding:8px 7px 4px;font-size:11px;line-height:1.4;min-height:38px}
+.tema-previa-cores{display:flex;gap:3px;padding:0 7px 8px}
+.tema-previa-cores i{height:7px;flex:1;border:1px solid #0001}
+
+</style></head><body><div class="chrome-fixo"><header class="titlebar"><span class="brand">meutemplate</span><button class="quick" data-action="undo" aria-label="Desfazer cor">↶</button><span class="docname">Introdução à computação paralela</span><span class="save-state" id="save-state">Salvo localmente</span><span class="grow"></span><button id="open-colors">Personalizar cores</button><button id="print-top" class="primary">Exportar PDF</button></header><nav class="tabs" role="tablist" aria-label="Ribbon"></nav><div class="ribbon-scroll"><button class="ribbon-seta ribbon-anterior" aria-label="Rolar ferramentas para a esquerda" title="Ferramentas anteriores"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><section class="tools" id="tools" role="tabpanel" aria-label="Ferramentas"></section><button class="ribbon-seta ribbon-proxima" aria-label="Rolar ferramentas para a direita" title="Próximas ferramentas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></div></div><main class="workspace"><nav class="rail" aria-label="Painéis"></nav><aside class="sidebar" id="painel-lateral"><section class="pane" id="pane-structure"><h2>Estrutura</h2><p>Organize os blocos do documento.</p><ul class="outline"><li><button>Do problema à solução paralela<small>Título</small></button></li><li><button>Dividir uma tarefa…<small>Parágrafo</small></button></li><li><button>Um projeto em três momentos<small>Título</small></button></li><li><button class="current" id="select-timeline">Etapas do projeto<small>Linha do tempo</small></button></li><li><button>Atividades em aula<small>Seção de exercícios</small></button></li></ul></section><section class="pane" id="pane-edit" hidden><h2>Inspetor</h2><p>Propriedades do bloco selecionado.</p><div class="block-kind"><span class="block-kind-ico">◴</span> Linha do tempo</div><label class="edit-field">Legenda<input id="caption-input" value="Etapas do projeto"></label><label class="edit-field">Alinhamento na página<select><option>Centralizado</option><option>À esquerda</option><option>À direita</option></select></label><label class="edit-field">Visível em<select><option>Aluno e professor</option><option>Somente professor</option><option>Somente aluno</option></select></label><label class="edit-field edit-check"><input type="checkbox" checked> Mostrar legenda na folha</label><hr class="separator"><button class="wide" data-action="demo">Duplicar bloco</button><button class="wide danger" data-action="demo">Excluir bloco</button><div class="note">Cada tipo de bloco mostra as propriedades que fazem sentido para ele.</div></section><section class="pane" id="pane-colors" hidden><h2>Suas cores</h2><p>Escolha a cor ou escreva um código hexadecimal. A prévia muda na hora.</p><div class="seletor-temas"><label for="tema-completo">Tema completo</label><select id="tema-completo"><option value="custom">Personalizado</option></select><div id="amostra-tema" aria-hidden="true"></div><div id="galeria-temas" aria-label="Prévias dos temas"></div><p><a href="https://mycolor.space/?hex=%233D1739&amp;sub=1" target="_blank" rel="noopener">Ameixa</a> · <a href="https://mycolor.space/?hex=%23142D4E&amp;sub=1" target="_blank" rel="noopener">Navy</a> · <a href="https://mycolor.space/?hex=%23123C35&amp;sub=1" target="_blank" rel="noopener">Floresta</a></p><p>Escolha pela prévia: combinações suaves e contrastantes do ColorSpace. Os temas com “+” combinam famílias de cor diferentes. Papel e arredondamentos são preservados.</p></div><div id="color-controls"></div><div class="controle-raio"><label for="raio-cards">Arredondamento dos cartões <output id="valor-raio" for="raio-cards">8 px</output></label><input id="raio-cards" type="range" min="0" max="16" step="1" value="8"><p>0 px deixa os cantos retos. Valores menores dão um aspecto mais sóbrio.</p></div><div class="controle-raio"><label for="raio-paginas">Arredondamento das páginas <output id="valor-raio-paginas" for="raio-paginas">6 px</output></label><input id="raio-paginas" type="range" min="0" max="16" step="1" value="6"><p>0 px reproduz os cantos retos de uma folha de papel. A impressão mantém os cantos retos.</p></div><p class="error" id="color-error" role="status"></p><p id="save-status" role="status">Cores prontas para editar</p><details><summary>Cores da folha na prévia</summary><div id="paper-controls"></div><p>Estas duas cores afetam a folha deste mockup.</p></details><hr class="separator"><button class="wide" id="export-json">Exportar paleta JSON</button><button class="wide" id="export-css">Exportar cores CSS</button><button class="wide" id="import-theme">Importar paleta JSON</button><input class="import" type="file" id="import-file" accept="application/json,.json"><button class="wide" id="reset">Restaurar cores iniciais</button></section><div class="divisor-painel" id="divisor-painel" role="separator" aria-orientation="vertical" aria-label="Ajustar a largura do painel" title="Arraste para ajustar a largura"></div></aside><section class="canvas"><div class="folhas-em-pares"><article class="paper"><header><span>Ciência da computação</span><span>Material de aula / 03</span></header><h2>Do problema<br>à solução paralela</h2><p>Dividir uma tarefa em partes menores permite que diferentes unidades trabalhem ao mesmo tempo. A organização desse trabalho é tão importante quanto a velocidade de execução.</p><h3>Um projeto em três momentos</h3><div class="selected"><span class="block-label">Linha do tempo selecionada</span><div class="timeline"><div class="event"><b>Exploração</b><span>2024</span></div><div class="event"><b>Primeiro protótipo</b><span>2025 · 1º semestre</span></div><div class="event"><b>Entrega</b><span>2026</span></div></div><div class="caption" id="caption">Figura 1 — Etapas do projeto</div></div><h3>Atividades em aula</h3><p><b>1.</b> Uma tarefa processa 32 elementos usando blocos de 8 threads. Quantos blocos são necessários? Explique sua resposta.</p><div class="answer" aria-label="Linhas para resposta impressa"></div><footer><span>Introdução à computação paralela</span><span>1</span></footer></article><article class="paper paper-extra" aria-label="Página 2"><header><span>Ciência da computação</span><span>Material de aula / 03</span></header><h2>Dividir para executar</h2><h3>Decomposição do problema</h3><p>Uma tarefa grande pode ser organizada em partes independentes. Antes de distribuir o trabalho, é preciso identificar quais dados cada parte utiliza e quais resultados ela produz.</p><h3>Observe as dependências</h3><p>Quando uma etapa depende do resultado de outra, as duas não podem começar ao mesmo tempo. Representar essas relações ajuda a planejar a execução.</p><h3>Atividades em aula</h3><p><b>2.</b> Descreva uma tarefa cotidiana que possa ser dividida entre quatro pessoas. Quais etapas precisam acontecer em ordem?</p><div class="answer" style="height:144px" aria-label="Linhas para resposta impressa"></div><footer><span>Introdução à computação paralela</span><span>2</span></footer></article><article class="paper paper-extra" aria-label="Página 3"><header><span>Ciência da computação</span><span>Material de aula / 03</span></header><h2>Organizar as unidades de trabalho</h2><h3>Distribuição dos dados</h3><p>Em uma divisão equilibrada, cada unidade recebe uma quantidade semelhante de trabalho. Entretanto, partes do mesmo tamanho podem exigir tempos diferentes de processamento.</p><h3>Compare duas estratégias</h3><p>Uma distribuição fixa define as partes antes do início. Uma distribuição dinâmica entrega novas partes conforme cada unidade termina o trabalho anterior.</p><h3>Atividades em aula</h3><p><b>3.</b> Um conjunto contém 96 elementos. Divida-o entre seis unidades e explique como lidar com uma unidade que demora mais que as outras.</p><div class="answer" style="height:144px" aria-label="Linhas para resposta impressa"></div><footer><span>Introdução à computação paralela</span><span>3</span></footer></article><article class="paper paper-extra" aria-label="Página 4"><header><span>Ciência da computação</span><span>Material de aula / 03</span></header><h2>Sincronizar os resultados</h2><h3>Pontos de encontro</h3><p>Algumas etapas exigem que todas as unidades terminem antes de continuar. Esse ponto de encontro é uma barreira de sincronização.</p><h3>O custo da espera</h3><p>Se uma unidade leva mais tempo, as demais podem ficar paradas. Reduzir esse desequilíbrio pode melhorar o tempo total de execução.</p><h3>Atividades em aula</h3><p><b>4.</b> Desenhe uma sequência com três unidades de trabalho e uma barreira. Indique onde cada unidade poderia ficar esperando.</p><div class="answer" style="height:144px" aria-label="Linhas para resposta impressa"></div><footer><span>Introdução à computação paralela</span><span>4</span></footer></article><article class="paper paper-extra" aria-label="Página 5"><header><span>Ciência da computação</span><span>Material de aula / 03</span></header><h2>Medir e comparar</h2><h3>Tempo de execução</h3><p>Para avaliar uma solução, compare execuções com a mesma entrada e nas mesmas condições. Repita a medição e registre a variação dos resultados.</p><h3>Interprete as medidas</h3><p>Adicionar unidades de processamento nem sempre reduz o tempo na mesma proporção. Comunicação, espera e etapas sequenciais também fazem parte do custo.</p><h3>Atividades em aula</h3><p><b>5.</b> Uma execução sequencial leva 40 segundos e a paralela leva 16 segundos. Compare os tempos e indique quais outros dados você registraria.</p><div class="answer" style="height:144px" aria-label="Linhas para resposta impressa"></div><footer><span>Introdução à computação paralela</span><span>5</span></footer></article><article class="paper paper-extra" aria-label="Página 6"><header><span>Ciência da computação</span><span>Material de aula / 03</span></header><h2>Revisar a solução</h2><h3>Do planejamento à avaliação</h3><p>Uma solução paralela envolve decompor o problema, distribuir o trabalho, coordenar dependências e reunir os resultados. Cada decisão afeta o comportamento do conjunto.</p><h3>Prepare uma nova versão</h3><p>Revise o planejamento inicial a partir das medidas. Identifique uma mudança, explique o efeito esperado e defina como verificar se houve melhora.</p><h3>Atividades em aula</h3><p><b>6.</b> Escreva uma proposta de melhoria para o seu projeto. Inclua a mudança, a justificativa e uma forma de avaliar o resultado.</p><div class="answer" style="height:144px" aria-label="Linhas para resposta impressa"></div><footer><span>Introdução à computação paralela</span><span>6</span></footer></article></div></section></main><nav class="nav-paginas" aria-label="Navegação de páginas e zoom"><div class="nav-paginas-num" role="group" title="Clique no número para ir a uma página (Enter salta)"><input id="pagina-atual" class="nav-paginas-atual" type="number" min="1" max="6" value="1" aria-label="Página atual"><span class="nav-paginas-total">de 6</span></div><hr class="nav-paginas-sep" aria-hidden="true"><button id="pagina-anterior" class="nav-paginas-btn" type="button" title="Página anterior" aria-label="Página anterior"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 10.5 L8 6 L13 10.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="pagina-proxima" class="nav-paginas-btn" type="button" title="Próxima página" aria-label="Próxima página"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 5.5 L8 10 L13 5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button><hr class="nav-paginas-sep" aria-hidden="true"><div class="nav-paginas-zoom" role="group" aria-label="Zoom da folha"><button id="zoom-mais" class="nav-paginas-btn" type="button" title="Aumentar zoom" aria-label="Aumentar zoom">+</button><span id="zoom-val" aria-live="polite">100%</span><button id="zoom-menos" class="nav-paginas-btn" type="button" title="Diminuir zoom" aria-label="Diminuir zoom">−</button></div></nav><div class="toast" role="status" id="toast"></div><script>
+const chromeFixo=document.querySelector('.chrome-fixo');
+new ResizeObserver(()=>document.documentElement.style.setProperty('--chrome-height',chromeFixo.getBoundingClientRect().height+'px')).observe(chromeFixo);
+
+const icons={"salvar": "<path d=\"M12 3v9m0 0 3.5-3.5M12 12 8.5 8.5\"/><path d=\"M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3\"/>", "pasta": "<path d=\"M3 7.5A2.5 2.5 0 0 1 5.5 5h3.2l2 2.5h7.8A2.5 2.5 0 0 1 21 10v7.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z\"/>", "pacote": "<path d=\"M3.5 8 12 4l8.5 4v8L12 20l-8.5-4z\"/><path d=\"M3.5 8 12 12l8.5-4M12 12v8\"/>", "codigo": "<path d=\"M6 3h7.5L18 7.5V21H6z\"/><path d=\"M13.5 3v4.5H18\"/><path d=\"m11 12.5-2.5 2.5L11 17.5m3 0 2.5-2.5L14 12.5\"/>", "referencia": "<path d=\"M12 6.5C9.9 5 7.5 4.5 4.5 4.5v13c3 0 5.4.5 7.5 2 2.1-1.5 4.5-2 7.5-2v-13c-3 0-5.4.5-7.5 2z\"/><path d=\"M12 6.5v13\"/>", "impressora": "<path d=\"M7 8.5V3.5h10v5\"/><path d=\"M5 8.5h14a2 2 0 0 1 2 2V16h-3.5\"/><path d=\"M5 16H3v-5.5a2 2 0 0 1 2-2\"/><path d=\"M6.5 14h11v6.5h-11z\"/>", "template": "<path d=\"M4 5h16v14H4z\"/><path d=\"M4 9.5h16M10.5 9.5V19\"/>", "texto": "<path d=\"m6 19 6-14 6 14\"/><path d=\"M9 13.5h6\"/>", "exemplo": "<path d=\"M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z\"/><path d=\"M18.5 16.5v4M16.5 18.5h4\"/>", "lixo": "<path d=\"M4.5 7h15\"/><path d=\"M9.5 7V4.5h5V7\"/><path d=\"m6.5 7 .9 13h9.2l.9-13\"/><path d=\"M10.5 11v5.5m3-5.5v5.5\"/>", "largura": "<path d=\"M6 4.5v15M18 4.5v15\"/><path d=\"M9 12h6\"/><path d=\"m11 9.5-2.5 2.5L11 14.5m2-5 2.5 2.5L13 14.5\"/>", "pagina": "<path d=\"M5 3.5h14v17H5z\"/><path d=\"M8.5 8h7M8.5 12h7M8.5 16h4\"/>", "lua": "<path d=\"M20 14.8A8.5 8.5 0 0 1 9.2 4a8.5 8.5 0 1 0 10.8 10.8z\"/>", "lado-a-lado": "<path d=\"M3.5 5h7.5v14H3.5zM13 5h7.5v14H13z\"/>", "empilhar": "<path d=\"M8 3.5h9.5v12H8z\"/><path d=\"M5.5 6.5v14h11\"/>", "pilha-inicio": "<path d=\"M10 6h11v15H10zM8 3h10M7 6v12\"/><path d=\"M3.5 17V5m-2 2 2-2 2 2\"/>", "pilha-fim": "<path d=\"M10 6h11v15H10zM8 3h10M7 6v12\"/><path d=\"M3.5 5v12m-2-2 2 2 2-2\"/>", "arvore-expandida": "<rect x=\"10\" y=\"3\" width=\"11\" height=\"6\" rx=\"1\"/><rect x=\"10\" y=\"15\" width=\"11\" height=\"6\" rx=\"1\"/><path d=\"M3 4v14h7M3 6h7\"/>", "mouse-clique": "<rect x=\"6\" y=\"2.5\" width=\"12\" height=\"19\" rx=\"6\"/><path d=\"M12 3v7M6 10h12\"/><path d=\"M9 5.5v2\" stroke-width=\"3\"/>", "cursor-passagem": "<path d=\"m7 3 12 10-6 1-3 6zM3 6H1.5M4 2.5 2.5 1M3 10l-1.5 1.5\"/>", "convite": "<path d=\"M12 3.5v9m0-9L8.5 7M12 3.5 15.5 7\"/><path d=\"M5 13.5v5A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5v-5\"/>", "imagem-mais": "<path d=\"M4 5.5h16v13H4z\"/><path d=\"m4 15 4.5-4.5 4 4 2.5-2.5 5 5\"/><path d=\"M8.5 9.5h.01\"/><path d=\"M17.5 3v4m-2-2h4\"/>", "sair": "<path d=\"M14.5 4H18a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3.5\"/><path d=\"M4 12h11\"/><path d=\"m11.5 8.5 3.5 3.5-3.5 3.5\"/>", "copiar": "<path d=\"M9 9h10.5v11.5H9z\"/><path d=\"M5 15.5V4.5h10\"/>", "desfazer": "<path d=\"M9 5.5 4.5 10 9 14.5\"/><path d=\"M4.5 10h9.5a5 5 0 0 1 0 10H10\"/>", "lapis": "<path d=\"M4.5 19.5h4L19 9l-4-4L4.5 15.5z\"/><path d=\"m13 7 4 4\"/>", "sugerir": "<path d=\"M12 4.5v9M7.5 9h9\"/><path d=\"M7.5 18.5h9\"/>", "comentario": "<path d=\"M4.5 5h15v10.5H11l-4.5 4v-4h-2z\"/>", "proxima": "<path d=\"M5 12h13\"/><path d=\"m13.5 7.5 4.5 4.5-4.5 4.5\"/>", "colar": "<path d=\"M9 4.5h6v3H9z\"/><path d=\"M6.5 6H5v15h14V6h-1.5\"/><path d=\"M9 12h6M9 16h4\"/>"};
+const acc={"salvar":"<path d=\"M12 3v9m0 0 3.5-3.5M12 12 8.5 8.5\"/>","pasta":"<path d=\"M3.5 11h17\"/>","pacote":"<path d=\"M3.5 8 12 12l8.5-4M12 12v8\"/>","codigo":"<path d=\"m11 12.5-2.5 2.5L11 17.5m3 0 2.5-2.5L14 12.5\"/>","referencia":"<path d=\"M12 6.5v13\"/>","impressora":"<path d=\"M6.5 14h11v6.5h-11z\"/>","template":"<path d=\"M4 9.5h16M10.5 9.5V19\"/>","texto":"<path d=\"M9 13.5h6\"/>","exemplo":"<path d=\"M18.5 16.5v4M16.5 18.5h4\"/>","lixo":"<path d=\"M10.5 11v5.5m3-5.5v5.5\"/>","largura":"<path d=\"m11 9.5-2.5 2.5L11 14.5m2-5 2.5 2.5L13 14.5\"/>","pagina":"<path d=\"M8.5 8h7M8.5 12h7M8.5 16h4\"/>","lua":"<path d=\"M16.5 5.5h.01M19.5 9h.01\"/>","lado-a-lado":"<path d=\"M13 5h7.5v14H13z\"/>","empilhar":"<path d=\"M5.5 6.5v14h11\"/>","pilha-inicio":"<path d=\"M3.5 17V5m-2 2 2-2 2 2\"/>","pilha-fim":"<path d=\"M3.5 5v12m-2-2 2 2 2-2\"/>","arvore-expandida":"<path d=\"M3 4v14h7M3 6h7\"/>","mouse-clique":"<path d=\"M9 5.5v2\" stroke-width=\"3\"/>","cursor-passagem":"<path d=\"M3 6H1.5M4 2.5 2.5 1M3 10l-1.5 1.5\"/>","convite":"<path d=\"M12 3.5v9m0-9L8.5 7M12 3.5 15.5 7\"/>","imagem-mais":"<path d=\"M17.5 3v4m-2-2h4\"/>","sair":"<path d=\"M4 12h11M11.5 8.5l3.5 3.5-3.5 3.5\"/>","copiar":"<path d=\"M5 15.5V4.5h10\"/>","desfazer":"<path d=\"M9 5.5 4.5 10 9 14.5\"/>","lapis":"<path d=\"m13 7 4 4\"/>","sugerir":"<path d=\"M12 4.5v9M7.5 9h9\"/>","comentario":"<path d=\"M8 9h8M8 12h5\"/>","proxima":"<path d=\"m13.5 7.5 4.5 4.5-4.5 4.5\"/>","colar":"<path d=\"M9 4.5h6v3H9z\"/>"};
+
+const icon=n=>'<svg viewBox="0 0 24 24" aria-hidden="true">'+(icons[n]||icons.pagina)+(acc[n]?'<g class="acc">'+acc[n]+'</g>':'')+'</svg>';
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const defaults={title:'#2b2a29',titleText:'#f5f3f1',ribbon:'#ffffff',panel:'#f3f4fd',canvas:'#241026',text:'#24364b',muted:'#5c697a',border:'#dce3ed',accent:'#5267d8',onAccent:'#ffffff',selected:'#e8ebfc',paper:'#ffffff',ink:'#2b2a29'};
+const labels={title:'Barra do projeto',titleText:'Texto da barra',ribbon:'Fundo do ribbon',panel:'Painéis e ícones',canvas:'Área ao redor da folha',text:'Texto dos controles',muted:'Texto secundário',border:'Bordas e divisórias',accent:'Botões e seleção',onAccent:'Texto dos botões',selected:'Fundo selecionado',paper:'Papel',ink:'Texto da folha'};
+let palette={...defaults},history=[],timer;try{const v=JSON.parse(localStorage.getItem('meutemplate-ribbon-pervinca-v1'));for(const k in defaults)if(/^#[0-9a-f]{6}$/i.test(v?.[k]))palette[k]=v[k]}catch{}
+function notice(t){$('#toast').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('#toast').textContent='',3000)}
+function apply(){for(const [k,v] of Object.entries(palette))document.documentElement.style.setProperty('--'+k,v);try{localStorage.setItem('meutemplate-ribbon-pervinca-v1',JSON.stringify(palette));$('#save-status').textContent='Cores salvas neste navegador'}catch{$('#save-status').textContent='Prévia ativa; armazenamento indisponível'}}
+function controls(){for(const place of ['#color-controls','#paper-controls'])$(place).innerHTML=Object.keys(defaults).filter(k=>place==='#paper-controls'?['paper','ink'].includes(k):!['paper','ink'].includes(k)).map(k=>'<label class="color-row"><span>'+labels[k]+'</span><input type="color" data-key="'+k+'" value="'+palette[k]+'" aria-label="'+labels[k]+'"><input type="text" data-hex="'+k+'" value="'+palette[k].toUpperCase()+'" aria-label="Código hexadecimal: '+labels[k]+'" maxlength="7" spellcheck="false"></label>').join('')}
+function setColor(k,v){if(!/^#[0-9a-f]{6}$/i.test(v)){$('#color-error').textContent='Use # seguido de seis caracteres, por exemplo #245BA5.';return}$('#color-error').textContent='';if(palette[k]!==v){history.push({...palette});palette[k]=v;apply()}const c=document.querySelector('[data-key="'+k+'"]'),h=document.querySelector('[data-hex="'+k+'"]');if(c)c.value=v;if(h&&document.activeElement!==h)h.value=v.toUpperCase()}
+document.addEventListener('input',e=>{if(e.target.dataset.key)setColor(e.target.dataset.key,e.target.value);if(e.target.dataset.hex&&/^#[0-9a-f]{6}$/i.test(e.target.value))setColor(e.target.dataset.hex,e.target.value)});document.addEventListener('change',e=>{if(e.target.dataset.hex)setColor(e.target.dataset.hex,e.target.value)});
+const groups={
+'Arquivo':[['Projeto',[['pasta','Abrir projeto'],['salvar','Salvar cópia']]],['Exportar',[['impressora','Exportar PDF','print'],['codigo','Exportar LaTeX']]]],
+'Início':[['Edição',[['copiar','Copiar'],['colar','Colar'],['desfazer','Desfazer cor','undo']]],['Texto',[['texto','Parágrafo'],['texto','Título']]],['Formatação',[['texto','Negrito','bold'],['texto','Itálico','italic']]],['Documento',[['template','Modelo'],['pagina','Configurar folha']]]],
+'Inserir':[['Conteúdo',[['texto','Texto'],['imagem-mais','Imagem'],['codigo','Código']]],['Ciência',[['texto','Equação'],['template','Tabela'],['pacote','CUDA']]],['Diagramas',[['largura','Linha do tempo','timeline'],['template','Cronograma']]],['Aula',[['lapis','Exercício'],['pagina','Página de exercícios']]]],
+'Layout':[['Página',[['pagina','Quebra de página'],['largura','Margens']]],['Material',[['referencia','Versão do aluno'],['lapis','Versão do professor']]]],
+'Revisão':[['Revisar',[['comentario','Comentários'],['sugerir','Sugestões']]],['Colaboração',[['convite','Compartilhar'],['referencia','Histórico']]]],
+'Exibir':[['Bancada',[['arvore-expandida','Estrutura','structure'],['lapis','Inspetor','edit']]],['Visualização',[['pagina','Prévia da folha','preview'],['lado-a-lado','Lado a lado']]],['Personalização',[['template','Minhas cores','colors']]]],
+'Aparência':[['Personalizar',[['template','Editar todas as cores','colors'],['desfazer','Desfazer cor','undo']]],['Paleta',[['salvar','Exportar JSON','json'],['codigo','Exportar CSS','css'],['pasta','Importar JSON','import']]],['Começar de novo',[['template','Restaurar cores','reset']]]]
+};
+function tab(name){
+ $$('.tabs button').forEach(b=>{b.setAttribute('aria-selected',String(b.textContent===name));b.tabIndex=b.textContent===name?0:-1});
+ const track=$('#tools');
+ if(!track.children.length){
+  track.innerHTML=Object.entries(groups).flatMap(([category,list],ci)=>(ci?['<i class="cat-sep" aria-hidden="true"></i>']:[]).concat(list.map(([label,buttons])=>'<div class="toolgroup" data-category="'+category+'" role="group" aria-label="'+category+' — '+label+'"><span class="group-label">'+label+'</span><div class="group-controls">'+buttons.map(([i,t,a])=>'<button class="tool" data-action="'+(a||'demo')+'">'+icon(i)+'<span>'+t+'</span></button>').join('')+'</div></div>'))).join('');
+  track.addEventListener('wheel',e=>{if(e.shiftKey&&Math.abs(e.deltaY)>Math.abs(e.deltaX)){e.preventDefault();track.scrollLeft+=e.deltaY}},{passive:false});
+ }
+ let first;
+ [...track.children].forEach(card=>{const related=card.dataset.category===name;card.classList.toggle('illuminated',related);card.classList.toggle('subdued',!related);if(related)first??=card});
+ requestAnimationFrame(()=>{if(first)track.scrollTo({left:track.scrollLeft+first.getBoundingClientRect().left-track.getBoundingClientRect().left-12,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'})});
+ if(name==='Aparência')pane('colors');
+}
+$('.tabs').innerHTML=Object.keys(groups).map((n,i)=>'<button role="tab" id="tab-'+i+'" aria-controls="tools" aria-selected="false">'+n+'</button>').join('');$$('.tabs button').forEach(b=>b.onclick=()=>tab(b.textContent));$('.tabs').onkeydown=e=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;e.preventDefault();let a=$$('.tabs button'),i=a.indexOf(document.activeElement);i=e.key==='Home'?0:e.key==='End'?a.length-1:(i+(e.key==='ArrowRight'?1:-1)+a.length)%a.length;a[i].click();a[i].focus()};
+const panes=[['structure','arvore-expandida','Estrutura'],['edit','lapis','Inspetor'],['colors','template','Personalizar cores']];$('.rail').innerHTML=panes.map(([id,i,t])=>'<button data-pane="'+id+'" aria-label="'+t+'" title="'+t+'" aria-pressed="false">'+icon(i)+'</button>').join('');function pane(id){$$('.pane').forEach(p=>p.hidden=p.id!=='pane-'+id);$$('[data-pane]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.pane===id)))}$$('[data-pane]').forEach(b=>b.onclick=()=>{
+  const aberto=!bancada.classList.contains('menu-fechado');
+  if(b.getAttribute('aria-pressed')==='true'&&aberto){menuAberto(false);return}
+  pane(b.dataset.pane);menuAberto(true);
+});
+function download(name,text,type){const u=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
+function exportJSON(){download('minhas-cores.json',JSON.stringify({version:1,colors:palette},null,2),'application/json')}
+function exportCSS(){download('minhas-cores.css',':root {\n'+Object.entries(palette).map(([k,v])=>'  --'+k+': '+v+';').join('\n')+'\n}\n','text/css')}
+function reset(){history.push({...palette});palette={...defaults};apply();controls();notice('Cores iniciais restauradas. Você pode desfazer.')}
+function undo(){if(!history.length){notice('Nenhuma mudança de cor para desfazer.');return}palette=history.pop();apply();controls();notice('Última mudança de cor desfeita.')}
+function action(a,t){if(a==='colors'){tab('Aparência');pane('colors')}else if(a==='undo')undo();else if(a==='json')exportJSON();else if(a==='css')exportCSS();else if(a==='import')$('#import-file').click();else if(a==='reset')reset();else if(a==='structure'||a==='edit')pane(a);else if(a==='timeline')pane('edit');else if(a==='print')window.print();else if(a==='preview'){const hide=!$('.block-label').hidden;$('.block-label').hidden=hide;$('.selected').style.borderColor=hide?'transparent':''}else notice('“'+t+'” é uma demonstração de posição no ribbon.')}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(b)action(b.dataset.action,b.textContent.trim())});$('#open-colors').onclick=()=>action('colors');$('#print-top').onclick=()=>window.print();$('#select-timeline').onclick=()=>pane('edit');$('.selected').onclick=()=>pane('edit');$('#caption-input').oninput=e=>$('#caption').textContent='Figura 1 — '+e.target.value;$('#export-json').onclick=exportJSON;$('#export-css').onclick=exportCSS;$('#reset').onclick=reset;$('#import-theme').onclick=()=>$('#import-file').click();$('#import-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{if(f.size>100000)throw Error();const j=JSON.parse(await f.text()),v=j.colors||j;let next={...palette},count=0;for(const k in defaults){if(Object.hasOwn(v,k)){if(!/^#[0-9a-f]{6}$/i.test(v[k]))throw Error();next[k]=v[k];count++}}if(!count)throw Error();history.push({...palette});palette=next;apply();controls();notice('Paleta importada.')}catch{notice('Arquivo inválido. Importe uma paleta JSON com cores #RRGGBB.')}e.target.value=''};controls();apply();pane('structure');tab('Início');
+
+const bancada=document.querySelector('.workspace');
+const areaFolhas=document.querySelector('.canvas');
+const folhas=[...document.querySelectorAll('.paper')];
+const campoPagina=document.querySelector('#pagina-atual');
+const anterior=document.querySelector('#pagina-anterior');
+const proxima=document.querySelector('#pagina-proxima');
+let indicePagina=0;
+function menuAberto(aberto){
+ bancada.classList.toggle('menu-fechado',!aberto);
+ document.querySelectorAll('[data-pane]').forEach(b=>b.setAttribute('aria-expanded',String(aberto&&b.getAttribute('aria-pressed')==='true')));
+}
+if(matchMedia('(max-width:850px)').matches)menuAberto(false);
+document.querySelectorAll('[data-pane]').forEach(b=>{
+ b.setAttribute('aria-controls','painel-lateral');
+});
+document.querySelector('#open-colors').addEventListener('click',()=>menuAberto(true));
+document.addEventListener('click',e=>{if(e.target.closest('[data-action="colors"],[data-action="edit"],[data-action="structure"],[data-action="timeline"],#select-timeline,.selected'))menuAberto(true)});
+function atualizarPagina(){
+ const topo=areaFolhas.getBoundingClientRect().top;
+ const linha=topo+areaFolhas.clientHeight*.35;
+ let perto=Infinity;
+ folhas.forEach((f,i)=>{const r=f.getBoundingClientRect();const distancia=linha<r.top?r.top-linha:linha>r.bottom?linha-r.bottom:0;if(distancia<perto){perto=distancia;indicePagina=i}});
+ if(document.activeElement!==campoPagina)campoPagina.value=indicePagina+1;
+ anterior.disabled=indicePagina===0;proxima.disabled=indicePagina===folhas.length-1;
+}
+function irPagina(i){
+ i=Math.max(0,Math.min(folhas.length-1,i));
+ areaFolhas.scrollTo({top:areaFolhas.scrollTop+folhas[i].getBoundingClientRect().top-areaFolhas.getBoundingClientRect().top-20,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
+}
+anterior.onclick=()=>irPagina(indicePagina-1);
+proxima.onclick=()=>irPagina(indicePagina+1);
+campoPagina.onchange=()=>{const n=Number(campoPagina.value);if(Number.isInteger(n)&&n>=1&&n<=folhas.length)irPagina(n-1);else campoPagina.value=indicePagina+1};
+campoPagina.onkeydown=e=>{if(e.key==='Enter'){campoPagina.blur();}};
+areaFolhas.addEventListener('scroll',atualizarPagina,{passive:true});
+new ResizeObserver(atualizarPagina).observe(areaFolhas);
+atualizarPagina();
+
+
+const faixaRibbon=document.querySelector('#tools');
+const setaAnterior=document.querySelector('.ribbon-anterior');
+const setaProxima=document.querySelector('.ribbon-proxima');
+function atualizarSetasRibbon(){
+ const limite=faixaRibbon.scrollWidth-faixaRibbon.clientWidth;
+ setaAnterior.disabled=faixaRibbon.scrollLeft<=2;
+ setaProxima.disabled=faixaRibbon.scrollLeft>=limite-2;
+}
+setaAnterior.onclick=()=>faixaRibbon.scrollBy({left:-faixaRibbon.clientWidth*.75,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
+setaProxima.onclick=()=>faixaRibbon.scrollBy({left:faixaRibbon.clientWidth*.75,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
+faixaRibbon.addEventListener('scroll',atualizarSetasRibbon,{passive:true});
+new ResizeObserver(atualizarSetasRibbon).observe(faixaRibbon);
+atualizarSetasRibbon();
+
+/* Recolher o ribbon: duplo clique na aba esconde; com ele fechado, um clique
+   espia por cima da folha e usar uma ferramenta (ou clicar fora / Esc) recolhe. */
+let ribbonFechado=false,espiando=false;
+function ribbon(){
+ chromeFixo.classList.toggle('ribbon-fechado',ribbonFechado);
+ chromeFixo.classList.toggle('espiando',ribbonFechado&&espiando);
+}
+$$('.tabs button').forEach(b=>{
+ b.title='Duplo clique recolhe o ribbon';
+ b.addEventListener('dblclick',()=>{ribbonFechado=!ribbonFechado;espiando=false;ribbon()});
+ b.addEventListener('click',()=>{if(ribbonFechado){espiando=true;ribbon()}});
+});
+document.addEventListener('click',e=>{
+ if(!espiando||e.target.closest('.tabs'))return;
+ if(e.target.closest('.tool')||!e.target.closest('.chrome-fixo')){espiando=false;ribbon()}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&espiando){espiando=false;ribbon()}});
+
+/* Alça de largura do painel lateral (200–460 px, lembra a escolha). */
+const divisor=document.querySelector('#divisor-painel');
+const LARG_MIN=200,LARG_MAX=460;
+try{const w=+localStorage.getItem('meutemplate-painel-w');if(w>=LARG_MIN&&w<=LARG_MAX)bancada.style.setProperty('--painel-w',w+'px')}catch{}
+divisor.addEventListener('pointerdown',e=>{
+ e.preventDefault();
+ divisor.classList.add('arrastando');document.body.classList.add('arrastando-painel');
+ const base=document.querySelector('.sidebar').getBoundingClientRect().width,inicio=e.clientX;
+ const mover=ev=>bancada.style.setProperty('--painel-w',Math.max(LARG_MIN,Math.min(LARG_MAX,base+ev.clientX-inicio))+'px');
+ const soltar=()=>{
+  divisor.classList.remove('arrastando');document.body.classList.remove('arrastando-painel');
+  window.removeEventListener('pointermove',mover);
+  try{localStorage.setItem('meutemplate-painel-w',parseInt(getComputedStyle(bancada).getPropertyValue('--painel-w')))}catch{}
+ };
+ window.addEventListener('pointermove',mover);
+ window.addEventListener('pointerup',soltar,{once:true});
+});
+
+const saveState=$('#save-state');let timerSalvo;
+function editou(){
+ saveState.classList.add('sujo');saveState.textContent='Salvando\u2026';
+ clearTimeout(timerSalvo);timerSalvo=setTimeout(()=>{saveState.classList.remove('sujo');saveState.textContent='Salvo localmente'},900);
+}
+document.addEventListener('input',e=>{if(e.target.closest('.sidebar'))editou()});
+document.addEventListener('click',e=>{if(e.target.closest('.tool[data-action]'))editou()});
+
+/* Zoom em degraus, igual ao novo frontend: + / − em torno do rótulo de %. */
+const passosZoom=[.5,.6,.7,.85,1,1.15,1.3,1.5];let zoom=1;
+function aplicarZoom(){
+ $$('.paper').forEach(p=>p.style.zoom=zoom);
+ $('#zoom-val').textContent=Math.round(zoom*100)+'%';
+ $('#zoom-menos').disabled=zoom<=passosZoom[0];
+ $('#zoom-mais').disabled=zoom>=passosZoom[passosZoom.length-1];
+}
+$('#zoom-mais').onclick=()=>{zoom=passosZoom.find(p=>p>zoom+.001)||passosZoom[passosZoom.length-1];aplicarZoom()};
+$('#zoom-menos').onclick=()=>{zoom=[...passosZoom].reverse().find(p=>p<zoom-.001)||passosZoom[0];aplicarZoom()};
+aplicarZoom();
+
+
+
+const controleRaio=document.querySelector('#raio-cards');
+const valorRaio=document.querySelector('#valor-raio');
+function aplicarRaio(valor){
+ const numero=Number(valor);
+ const raio=Number.isFinite(numero)?Math.max(0,Math.min(16,numero)):8;
+ controleRaio.value=raio;
+ valorRaio.textContent=raio+' px';
+ document.documentElement.style.setProperty('--raio-cards',raio+'px');
+}
+try{const salvo=localStorage.getItem('meutemplate-ribbon-raio-cards');if(salvo!==null)aplicarRaio(salvo)}catch{}
+controleRaio.addEventListener('input',()=>{
+ aplicarRaio(controleRaio.value);
+ try{localStorage.setItem('meutemplate-ribbon-raio-cards',controleRaio.value)}catch{}
+});
+
+
+const controleRaioPaginas=document.querySelector('#raio-paginas');
+function aplicarRaioPaginas(valor){
+ const numero=Number(valor);
+ const raio=Number.isFinite(numero)?Math.max(0,Math.min(16,numero)):6;
+ controleRaioPaginas.value=raio;
+ document.querySelector('#valor-raio-paginas').textContent=raio+' px';
+ document.documentElement.style.setProperty('--raio-paginas',raio+'px');
+}
+try{const salvo=localStorage.getItem('meutemplate-ribbon-raio-paginas');if(salvo!==null)aplicarRaioPaginas(salvo)}catch{}
+controleRaioPaginas.addEventListener('input',()=>{
+ aplicarRaioPaginas(controleRaioPaginas.value);
+ try{localStorage.setItem('meutemplate-ribbon-raio-paginas',controleRaioPaginas.value)}catch{}
+});
+
+// Presets usam a mesma paleta da edição manual, exportação, importação e desfazer.
+const temasCompletos=[
+  {
+    "id": "cs-matching",
+    "nome": "ColorSpace · Matching Gradient",
+    "cores": [
+      "#3d1739",
+      "#ffffff",
+      "#ffffff",
+      "#fafafa",
+      "#413c6b",
+      "#413c6b",
+      "#625c65",
+      "#ddd9df",
+      "#256497",
+      "#ffffff",
+      "#e8e7f2"
+    ]
+  },
+  {
+    "id": "cs-small",
+    "nome": "ColorSpace · Small Switch",
+    "cores": [
+      "#3d1739",
+      "#ffffff",
+      "#ffffff",
+      "#fafafa",
+      "#3d1739",
+      "#3d1739",
+      "#625c65",
+      "#ddd9df",
+      "#7a77a4",
+      "#ffffff",
+      "#e8e7f2"
+    ]
+  },
+  {
+    "id": "cs-classy",
+    "nome": "ColorSpace · Classy",
+    "cores": [
+      "#3d1739",
+      "#ffffff",
+      "#ffffff",
+      "#fafafa",
+      "#3e1d00",
+      "#3e1d00",
+      "#625c65",
+      "#ddd9df",
+      "#71492c",
+      "#ffffff",
+      "#f5efea"
+    ]
+  },
+  {
+    "id": "cs-skip",
+    "nome": "ColorSpace · Skip Gradient",
+    "cores": [
+      "#3d1739",
+      "#ffffff",
+      "#ffffff",
+      "#fafafa",
+      "#007e82",
+      "#3d1739",
+      "#625c65",
+      "#ddd9df",
+      "#007e82",
+      "#ffffff",
+      "#e9f7f6"
+    ]
+  },
+  {
+    "id": "cs-spot",
+    "nome": "ColorSpace · Spot",
+    "cores": [
+      "#3d1739",
+      "#ffffff",
+      "#ffffff",
+      "#fafafa",
+      "#6e4468",
+      "#3d1739",
+      "#625c65",
+      "#ddd9df",
+      "#6e4468",
+      "#ffffff",
+      "#ffe6ff"
+    ]
+  },
+  {
+    "id": "cs-switch",
+    "nome": "ColorSpace · Switch",
+    "cores": [
+      "#3d1739",
+      "#ffffff",
+      "#ffffff",
+      "#fafafa",
+      "#3d1739",
+      "#3d1739",
+      "#625c65",
+      "#ddd9df",
+      "#007e82",
+      "#ffffff",
+      "#efefdc"
+    ]
+  }
+];
+
+// Novas famílias extraídas do ColorSpace: navy #142D4E e floresta #123C35.
+[
+ ['navy-spot','Navy · Spot','#142d4e','#475a7f','#e1f1ff','#142d4e'],
+ ['navy-matching','Navy · Matching','#40456e','#6c5e8e','#f4eef8','#142d4e'],
+ ['navy-switch','Navy · Small Switch','#142d4e','#328c86','#d9f0ed','#142d4e'],
+ ['navy-classy','Navy · Classy','#142d4e','#7f4b56','#f4ecee','#4b1d29'],
+ ['navy-shades','Navy · Shades','#3e5276','#3e5276','#e8effc','#142d4e'],
+ ['forest-classy','Floresta · Classy','#123c35','#53657f','#edf1f6','#24374e'],
+ ['forest-collective','Floresta · Collective','#123c35','#00696f','#e6f2f2','#2e537b'],
+ ['forest-threedom','Floresta · Threedom','#123c35','#665e8d','#f0edf6','#6a4327']
+].forEach(([id,nome,canvas,accent,selected,text])=>temasCompletos.push({id,nome,cores:[canvas,'#ffffff','#ffffff','#fafafa',canvas,text,'#625c65','#ddd9df',accent,'#ffffff',selected]}));
+
+// Combinações contrastantes ColorSpace: Spot, Twisted Spot, Cube, Switch e Threedom.
+[
+ ['navy-ouro','Navy + dourado · Spot','#142d4e','#d9a21b','#e1f1ff','#142d4e','#142d4e'],
+ ['navy-turquesa','Navy + turquesa · Cube','#142d4e','#00c6bc','#fff7d6','#142d4e','#142d4e'],
+ ['navy-vinho','Navy + vinho · Classy','#142d4e','#7f4b56','#bea5a9','#4b1d29','#ffffff'],
+ ['ameixa-menta','Ameixa + menta · Spot','#3d1739','#00c894','#ffe6ff','#3d1739','#163c32'],
+ ['menta-ameixa','Menta + ameixa · Twisted Spot','#518071','#3d1739','#c8fcea','#3d1739','#ffffff'],
+ ['navy-creme','Creme + navy + ouro · Switch','#f1f1e6','#142d4e','#b3c5f0','#142d4e','#ffffff'],
+ ['floresta-lilas','Floresta + lilás · Spot','#123c35','#e785fa','#c4fcf0','#123c35','#3d1746'],
+ ['lilas-floresta','Lilás + floresta · Twisted Spot','#886f8c','#123c35','#ffe7ff','#123c35','#ffffff'],
+ ['floresta-violeta','Floresta + violeta · Threedom','#123c35','#665e8d','#f0edf6','#6a4327','#ffffff']
+].forEach(([id,nome,canvas,accent,selected,text,onAccent])=>temasCompletos.push({id,nome,cores:[text,'#ffffff','#ffffff','#fafafa',canvas,text,'#625c65','#ddd9df',accent,onAccent,selected]}));
+const chavesTema=['title','titleText','ribbon','panel','canvas','text','muted','border','accent','onAccent','selected'];
+const seletorTema=document.querySelector('#tema-completo');
+for(const tema of temasCompletos){const option=document.createElement('option');option.value=tema.id;option.textContent=tema.nome;seletorTema.append(option)}
+function atualizarTemaSelecionado(){
+ const atual=temasCompletos.find(t=>chavesTema.every((k,i)=>palette[k].toLowerCase()===t.cores[i].toLowerCase()));
+ seletorTema.value=atual?.id||'custom';
+ document.querySelectorAll('.tema-previa').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tema===atual?.id)));
+ const amostra=document.querySelector('#amostra-tema');amostra.replaceChildren();
+ for(const k of ['canvas','title','ribbon','panel','accent']){const cor=document.createElement('span');cor.style.background=palette[k];amostra.append(cor)}
+}
+seletorTema.onchange=()=>{
+ const tema=temasCompletos.find(t=>t.id===seletorTema.value);if(!tema)return;
+ history.push({...palette});
+ chavesTema.forEach((k,i)=>palette[k]=tema.cores[i]);
+ apply();controls();atualizarTemaSelecionado();notice('Tema aplicado. Você pode ajustar as cores ou desfazer.');
+};
+const aplicarPaletaOriginal=apply;
+apply=function(){aplicarPaletaOriginal();atualizarTemaSelecionado()};
+atualizarTemaSelecionado();
+
+
+const galeriaTemas=document.querySelector('#galeria-temas');
+for(const tema of temasCompletos){
+ const b=document.createElement('button');b.className='tema-previa';b.dataset.tema=tema.id;b.setAttribute('aria-pressed',String(seletorTema.value===tema.id));b.setAttribute('aria-label','Aplicar tema '+tema.nome);
+ const c=tema.cores;
+ b.style.setProperty('--mini-fundo',c[4]);b.style.setProperty('--mini-titulo',c[0]);b.style.setProperty('--mini-acento',c[8]);b.style.setProperty('--mini-selecao',c[10]);
+ b.innerHTML='<span class="tema-mini" aria-hidden="true"><span class="tema-mini-topo"></span><span class="tema-mini-ribbon"><i></i><i></i><i></i></span><span class="tema-mini-papel"></span></span><span class="tema-previa-nome"></span><span class="tema-previa-cores" aria-hidden="true"></span>';
+ b.querySelector('.tema-previa-nome').textContent=tema.nome.replace('ColorSpace · ','Ameixa · ');
+ for(const color of [c[4],c[8],c[10],'#ffffff']){const dot=document.createElement('i');dot.style.background=color;b.querySelector('.tema-previa-cores').append(dot)}
+ b.onclick=()=>{seletorTema.value=tema.id;seletorTema.dispatchEvent(new Event('change'))};galeriaTemas.append(b);
+}
+
+</script></body></html>
