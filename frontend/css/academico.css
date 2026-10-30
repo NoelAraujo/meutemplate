@@ -170,8 +170,8 @@ html[data-composicao="uma-coluna"] .folio {
 }
 html[data-composicao="uma-coluna"] .folio .regua { display: none; }
 html[data-composicao="uma-coluna"] .folio .numero { padding: 0; }
-html[data-composicao="uma-coluna"] .folio .numero .revista { display: none !important; }
-html[data-composicao="uma-coluna"] .folio .numero .simples { display: inline !important; }
+html[data-composicao="uma-coluna"] .folio .numero .revista { display: none; }
+html[data-composicao="uma-coluna"] .folio .numero .simples { display: inline; }
 /* No acadêmico o número fica sempre à direita: a inversão par/ímpar do modo
    revista é detalhe de composição do artbook e não se aplica aqui. */
 html[data-composicao="uma-coluna"][data-revista="sim"] .papel[data-paridade="impar"] .folio .numero { text-align: right; }
