@@ -40,8 +40,13 @@ with sync_playwright() as p:
     # Regressão: a raiz Svelte deve limitar a bancada, permitindo alcançar
     # páginas pré-textuais por scroll e pelo navegador de páginas.
     page.locator('#estilo-documento').evaluate("el => { el.value = 'tg-ita'; el.dispatchEvent(new Event('change', {bubbles:true})); }")
-    page.locator('#tab-inserir').click()
-    page.locator('#paleta .paleta-pretextuais').click()
+    # A aba ativa RECOLHE o painel ao ser clicada (o `ArrowRight` da linha
+    # anterior já deixou "Inserir" selecionada) — só clicar se não estiver.
+    if page.locator('#tab-inserir').get_attribute('aria-selected') != 'true':
+        page.locator('#tab-inserir').click()
+    # A paleta atual desenha os blocos como `.insert-item[data-tipo]`
+    # (o antigo `.paleta-pretextuais` não existe mais).
+    page.locator('#paleta .insert-item[data-tipo="pretextuais"]').click()
     page.wait_for_function('document.querySelectorAll("#paginas .papel").length >= 4')
     area = page.locator('.area')
     metrics = area.evaluate('(el) => ({height:el.clientHeight, scroll:el.scrollHeight, viewport:innerHeight})')
