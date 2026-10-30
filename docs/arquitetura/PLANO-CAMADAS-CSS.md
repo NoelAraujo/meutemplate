@@ -18,6 +18,20 @@
 
 ---
 
+## Estado final — concluído em 2026-10-30
+
+**105 → 1 `!important` próprio**, reservado ao interruptor estrutural `[hidden]`;
+zero em componentes/perfis/impressão. **15 → 13 `:global` legados** na ponte
+Svelte. Prebuild e orçamento ativos; Docker inclui o verificador.
+**409 imagens finais idênticas**, sondas, PDFs e testes aprovados no escopo da
+migração. O gate de publicação mantém duas pendências preexistentes, detalhadas
+no [resultado final](css-camadas/RESULTADO.md).
+Referências anexadas ao commit da Fase 1 em [nota Git](css-camadas/REFERENCIAS-VISUAIS.md).
+Os levantamentos e propostas nas fases abaixo registram o percurso histórico;
+o contrato atual está no `AGENTS.md` e no orçamento CSS.
+
+---
+
 ## Estado inicial (medido em 2026-10-29)
 
 Total: **105 `!important` em 22 arquivos** — contagem por **ocorrência** (não
@@ -316,14 +330,12 @@ históricos; o orçamento corrente está em `scripts/css-orcamento.json`.
 
 ## Fase 6 — Travas para não voltar
 
-- [ ] `scripts/verificar-css.mjs`: falha se `!important` **ou `:global(`**
-      aumentarem em relação ao orçamento por arquivo (mesmo padrão do
-      `verificar-fronteira.mjs`); unidade = ocorrência, comentários não contam
-      — esboço pronto e testado (Claude `css-trava`, liberado): Fase 0 = 105
-      `!important` em 22 arquivos, 15 `:global(` em 1. **Pendente:** depois da
-      Fase 5, regravar o orçamento (`--atualizar`) e ligar a trava a
-      build/CI. Qualquer fase que reduzir a contagem pode rodar `--atualizar`
-      para travar o ganho
+- [x] `scripts/verificar-css.mjs`: falha se `!important` ou `:global(`
+      aumentarem por arquivo, inclusive fonte nova sem orçamento. Trava ligada
+      ao `prebuild`; orçamento final **1/13**. Comentários tratados por linguagem,
+      com AST TypeScript para JS/TS; 8 testes e 256 variantes geradas passaram.
+      Docker inclui script/orçamento e passou no Podman. GPT Luna finalizou
+      parser/testes e Codex integrou pipeline/empacotamento.
 - [x] `AGENTS.md`: "CSS novo entra na camada X" + "`!important` só com motivo
       escrito no comentário"
 - [x] `AGENTS.md`: **peça de interface nova é componente Svelte com estilo
@@ -344,10 +356,10 @@ Referências anexadas ao commit Fase 1: [REFERENCIAS-VISUAIS.md](css-camadas/REF
 
 ## Fase 7 — Fechar
 
-- [ ] Suíte completa + paridade + capturas finais
-- [ ] Métrica final (meta: **0** em componentes e perfis; `!important` só se o
+- [x] Suíte completa + paridade + capturas finais
+- [x] Métrica final (meta: **0** em componentes e perfis; `!important` só se o
       navegador exigir)
-- [ ] Commits por fase
+- [x] Commits por fase
 
 ---
 

@@ -7,10 +7,10 @@
 >
 > O plano diz *por que a fronteira é assim*. A fila diz *o que fazer amanhã*.
 >
-> **Dívida de CSS:** o editor acumula sobrescritas entre base, componentes,
-> shell e perfis. O plano de migração para camadas (`@layer`),
-> com checklist por fase e critério de aceite, está em
-> `PLANO-CAMADAS-CSS.md`.
+> **CSS em camadas — concluído em 2026-10-30:** 105 → 1 importante
+> estrutural, zero em componentes/perfis/impressão; orçamento conferido no
+> prebuild. Plano e provas em `PLANO-CAMADAS-CSS.md` e
+> `css-camadas/RESULTADO.md` (inclui a pendência preexistente do gate de publicação).
 
 ---
 
