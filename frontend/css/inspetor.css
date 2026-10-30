@@ -117,7 +117,6 @@
 #inspetor .inspetor-imagem-meta { color: var(--ui-suave); font-size: 11px; }
 #inspetor .inspetor-imagem-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 #inspetor .inspetor-imagem-acoes a { color: var(--ui-acento); font-size: 12px; }
-@media print { #inspetor .inspetor-stats, #inspetor .barra-sintaxe-inline, #inspetor .inspetor-imagem { display: none !important; } }
 
 /* Ações do GRUPO (o exercício inteiro) no inspetor: mover e duplicar a
    unidade. A lista lateral não carrega esses botões — a faixa de ações da
@@ -132,4 +131,9 @@
   border: 1px solid var(--ui-linha); border-radius: var(--ui-raio);
 }
 #inspetor .campo-botao:hover { border-color: var(--ui-acento); color: var(--ui-acento); }
+}
+
+/* Impressão: saiu da camada de origem para utilidades, na mesma ordem. */
+@layer utilidades {
+@media print { #inspetor .inspetor-stats, #inspetor .barra-sintaxe-inline, #inspetor .inspetor-imagem { display: none; } }
 }

@@ -24,7 +24,6 @@
 .ribbon-editor button:focus-visible,.ribbon-faixa:focus-visible{outline:2px solid var(--editor-accent,#5267d8);outline-offset:2px}
 @media(max-width:680px){.ribbon-categorias{padding-inline:6px}.ribbon-categorias button{font-size:12px;padding:7px 9px}.ribbon-faixa-shell{padding-inline:43px}.ribbon-faixa{padding:7px 10px;gap:10px;min-height:100px}.ribbon-grupo{padding:6px 9px}.ribbon-seta{width:32px;height:60px}.ribbon-anterior{left:5px}.ribbon-proxima{right:5px}.ribbon-ferramenta{min-width:60px}}
 @media(prefers-reduced-motion:reduce){.ribbon-grupo,.ribbon-grupo-ferramentas{transition:none}}
-@media print{.ribbon-editor{display:none!important}}
 .ribbon-feedback{margin:0;padding:7px 16px;font-size:12px;color:var(--editor-text,#24364b);background:var(--editor-selected,#e8ebfc)}
 
 /* Hierarquia do protótipo: título centralizado e separação das categorias. */
@@ -37,4 +36,9 @@
 
 /* A seta identifica os comandos que oferecem tipos antes de inserir. */
 .ribbon-ferramenta[aria-haspopup] > span::after{content:"";display:inline-block;width:5px;height:5px;margin-inline-start:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg)}
+}
+
+/* Impressão: saiu da camada de origem para utilidades, na mesma ordem. */
+@layer utilidades {
+@media print{.ribbon-editor{display:none}}
 }

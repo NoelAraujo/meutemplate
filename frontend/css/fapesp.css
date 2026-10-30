@@ -40,9 +40,6 @@ html[data-perfil-documento^="fapesp-"] .fapesp-rosto [contenteditable]:empty::be
   content: attr(data-placeholder);
   color: #777;
 }
-@media print {
-  html[data-perfil-documento^="fapesp-"] .fapesp-rosto [contenteditable]:empty::before { content: none; }
-}
 
 /* Complemento ABNT: superior 30 mm, inferior 20 mm; nas bolsas,
    direita 20 mm. O Regular mantém os 15 mm exigidos pela FAPESP.
@@ -77,4 +74,11 @@ html[data-perfil-documento^="fapesp-"] :is(.fapesp-resumo, .fapesp-abstract) {
 }
 html[data-perfil-documento^="fapesp-"] .par { text-align: justify; text-indent: 12.5mm; }
 html[data-perfil-documento^="fapesp-"] .par-literal { text-indent: 0; }
+}
+
+/* Impressão: saiu da camada de origem para utilidades, na mesma ordem. */
+@layer utilidades {
+@media print {
+  html[data-perfil-documento^="fapesp-"] .fapesp-rosto [contenteditable]:empty::before { content: none; }
+}
 }

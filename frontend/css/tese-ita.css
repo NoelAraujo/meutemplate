@@ -592,12 +592,16 @@ html[data-perfil-documento="tese-ita"] .ita-cip-natureza { margin-top: 1mm; text
 html[data-perfil-documento="tese-ita"] .ita-cip-extensao { text-indent: 0; }
 html[data-perfil-documento="tese-ita"] .ita-cip-natureza { margin-top: 3mm; }
 
+}
+
+/* Impressão: saiu da camada de origem para utilidades, na mesma ordem. */
+@layer utilidades {
 @media print {
   html[data-perfil-documento="tese-ita"] .pagina-pretextual button[data-pretextual-act] { display: none; }
   html[data-perfil-documento="tese-ita"] .pretextual-editavel:empty::before { content: ''; }
   html[data-perfil-documento="tese-ita"] .codigo pre {
-    white-space: pre-wrap !important;
-    overflow: visible !important;
+    white-space: pre-wrap;
+    overflow: visible;
     overflow-wrap: anywhere;
   }
   html[data-perfil-documento="tese-ita"] .paginas .papel {

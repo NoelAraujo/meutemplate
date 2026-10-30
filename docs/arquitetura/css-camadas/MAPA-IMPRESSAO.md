@@ -114,3 +114,19 @@ Ordem proposta: base, tema, componentes, bancada, perfis, utilidades. Para norma
 - Conteúdo vazio, destaques pré-textuais, cores/gráficos em PDF.
 
 Mapa preparatório; não é aceite runtime/visual. Integrar limpeza só depois dos aceites prévios do plano.
+
+## Integração da Fase 4 — 2026-10-30
+
+Patch preparado por Claude Sonnet e integrado pelo coordenador: 32 blocos
+originais de impressão extraídos para `utilidades`, sem mover `@page`; 31
+importantes removidos. Duas exceções temporárias: reset do arrasto continua
+na camada de componentes para vencer o destaque ainda importante; impressão do
+menu de comodidades mantém importante para vencer o display inline autoral.
+Esses produtores serão normalizados na Fase 5.
+
+Aceite: 112 PNGs padrão e 310 itens suplementares idênticos às referências,
+com PDFs completos e pré-textuais do conjunto de código. Build passou.
+`css-comodidades.browser.py` também passou: menu real de curso TG ITA abre em
+screen, some em print apesar do inline, reaparece em screen e fecha por Escape;
+realce de arrasto do bloco real some em print. Sem erros de página.
+O total global passou de 82 para 51 importantes.

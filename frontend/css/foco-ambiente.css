@@ -108,5 +108,9 @@
   .barra-foco-acoes button, .barra .barra-acao { padding-inline: 9px; }
   .barra h1 { font-size: 17px; }
 }
+}
+
+/* Impressão: saiu da camada de origem para utilidades, na mesma ordem. */
+@layer utilidades {
 @media print { .barra-foco-acoes { display: none; } }
 }

@@ -61,9 +61,6 @@
   }
   .editor-original-svelte { display: contents; }
   :global(html[data-editor-svelte="sim"] .nav-paginas) { right: 16px; }
-  @media print {
-    :global(body > #app) { display: block; }
-  }
   /* A faixa de ícones abre e recolhe os painéis. Os controles antigos ficam
      no DOM para o wiring da bancada, sem ocupar uma linha no painel. */
   :global(html[data-editor-svelte="sim"] .painel-esq-topo) { display: none; }
@@ -78,6 +75,12 @@
     :global(html[data-painel-esq="recolhido"][data-mobile-mode="insert"] .app > .painel-esq),
     :global(html[data-painel-esq="recolhido"][data-mobile-mode="edit"] .app > .painel-esq) { visibility: visible; }
   }
-  @media print { :global(.trilho-foco) { display: none !important; } }
+  }
+  /* Impressão: saiu da camada de origem para utilidades, na mesma ordem. */
+  @layer utilidades {
+  @media print {
+    :global(body > #app) { display: block; }
+  }
+  @media print { :global(.trilho-foco) { display: none; } }
   }
 </style>

@@ -36,7 +36,6 @@
  :root[data-bancada="sim"] .mobile-page-card{display:none}
  :root[data-bancada="sim"] .fechar-painel-bancada{display:none}
 }
-@media print{:root[data-bancada="sim"] .fechar-painel-bancada,:root[data-bancada="sim"] .dock-aparencia{display:none!important}:root[data-bancada="sim"] .paginas>.papel{border-radius:0}}
 
 /* Uma única headerbar; os menus antigos continuam no DOM como destinos dos
    comandos do ribbon e do botão Compartilhar, sem repetir os gatilhos. */
@@ -127,4 +126,9 @@
 @media screen and (max-width:680px){
  :root[data-bancada="sim"][data-aparencia-aberta="sim"] .app>.painel-esq{display:block!important;visibility:visible!important;position:absolute;inset:0;width:100%;z-index:90;transform:none;transition:none;max-height:none;border-radius:0;box-shadow:none}
 }
+}
+
+/* Impressão: saiu da camada de origem para utilidades, na mesma ordem. */
+@layer utilidades {
+@media print{:root[data-bancada="sim"] .fechar-painel-bancada,:root[data-bancada="sim"] .dock-aparencia{display:none}:root[data-bancada="sim"] .paginas>.papel{border-radius:0}}
 }

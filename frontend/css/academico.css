@@ -289,6 +289,10 @@ html[data-composicao="uma-coluna"] .codigo .st,
 html[data-composicao="uma-coluna"] .codigo .ln { color: #000; }
 
 @page { size: A4; margin: 0; }
+}
+
+/* Impressão: saiu da camada de origem para utilidades, na mesma ordem. */
+@layer utilidades {
 @media print {
   html[data-composicao="uma-coluna"] .paginas .papel { margin: 0; box-shadow: none; break-after: page; }
   html[data-composicao="uma-coluna"] .paginas .papel:last-child { break-after: auto; }

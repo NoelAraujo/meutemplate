@@ -272,14 +272,21 @@ tratados na Fase 4. Total corrente: **82**. Commits por perfil:
       [MAPA-IMPRESSAO.md](css-camadas/MAPA-IMPRESSAO.md). Somente análise,
       sem mover regras ou executar PDF/build concorrente com o Claude.
 
-- [ ] Mover os blocos `@media print` próprios para a camada `utilidades`,
+- [x] Mover os blocos `@media print` próprios para a camada `utilidades`,
       preservando a ordem relativa necessária entre regras de impressão
-- [ ] Mapear os `!important` que ainda competem com a impressão: mover um
+- [x] Mapear os `!important` que ainda competem com a impressão: mover um
       `!important` para a última camada pode fazê-lo perder; removê-lo também
       não permite vencer outro importante. Resolver e provar cada conflito
-- [ ] Remover os `!important` de ocultação de chrome (barra, painel, trilho,
+- [x] Remover os `!important` de ocultação de chrome (barra, painel, trilho,
       navegador, modais, sombras)
-- [ ] Comparar o PDF de cada perfil com a Fase 0
+- [x] Comparar o PDF de cada perfil com a Fase 0
+
+Aceite da Fase 4: **112 imagens padrão idênticas + 310 itens suplementares
+iguais**, build passou; menu de curso real fica oculto em print e realce de
+arrasto some. **51 importantes** restantes. Exceções temporárias justificadas:
+reset print do arrasto permanece em `componentes` até retirar o importante do
+realce; menu de comodidades mantém importante print até trocar o display inline
+por `hidden`. Ambas serão resolvidas na Fase 5; `@page` não foi movido.
 
 ## Fase 5 — Componentes (`ui.css` 37, `mobile-editor` 11, `bancada` 7, `aparencia` 6, `EditorCompleto.svelte` 5…)
 

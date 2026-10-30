@@ -55,11 +55,15 @@
 .aparencia-editor :is(button,input,select,summary,a):focus-visible{outline:2px solid var(--editor-accent,#5267d8);outline-offset:2px}
 @media screen{html[data-bancada] .papel{border-radius:var(--editor-raio-paginas,6px)}}
 @media(max-width:480px){.aparencia-editor{left:44px;width:calc(100% - 44px);max-width:300px;padding:14px}.aparencia-editor-cor{grid-template-columns:minmax(0,1fr) 28px 76px;gap:5px}}
-@media print{.aparencia-editor{display:none!important}}
 /* No celular, a navegação da folha não cobre os controles do painel aberto. */
 @media(max-width:850px){html[data-aparencia-aberta="sim"] .nav-paginas{visibility:hidden;pointer-events:none}}
 :root[data-bancada] .aparencia-editor{background:color-mix(in srgb,var(--editor-ribbon) 97%,var(--editor-text));color:var(--editor-text)}
 :root[data-aparencia-aberta="sim"] #divisor-painel-esq{visibility:hidden;pointer-events:none}
 
 .aparencia-editor-galeria .aparencia-editor-mini-ribbon{background:var(--editor-ribbon)}
+}
+
+/* Impressão: saiu da camada de origem para utilidades, na mesma ordem. */
+@layer utilidades {
+@media print{.aparencia-editor{display:none}}
 }

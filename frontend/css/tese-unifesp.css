@@ -643,13 +643,17 @@ html[data-perfil-documento="tese-unifesp"] .unifesp-errata .local { flex: 0 0 55
 html[data-perfil-documento="tese-unifesp"] .unifesp-declaracao-ia .par { text-indent: 0; margin: 0 0 var(--entrelinha); }
 
 
+}
+
+/* Impressão: saiu da camada de origem para utilidades, na mesma ordem. */
+@layer utilidades {
 @media print {
   html[data-perfil-documento="tese-unifesp"] .pagina-pretextual button[data-pretextual-act] { display: none; }
   html[data-perfil-documento="tese-unifesp"] .pretextual-editavel:empty::before { content: ''; }
   html[data-perfil-documento="tese-unifesp"] .unifesp-fonte .credito:empty::before { content: ''; }
   html[data-perfil-documento="tese-unifesp"] .codigo pre {
-    white-space: pre-wrap !important;
-    overflow: visible !important;
+    white-space: pre-wrap;
+    overflow: visible;
     overflow-wrap: anywhere;
   }
   html[data-perfil-documento="tese-unifesp"] .paginas .papel {

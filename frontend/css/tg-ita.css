@@ -23,9 +23,6 @@ html[data-perfil-documento="tg-ita"] .figura-composta-ita [data-placeholder]:emp
   content: attr(data-placeholder);
   color: #777;
 }
-@media print {
-  html[data-perfil-documento="tg-ita"] .figura-composta-ita [data-placeholder]:empty::before { content: ''; }
-}
 html[data-perfil-documento="tg-ita"] {
   /* O corpo do modelo oficial (4.Modelo_TG.pdf, 49 páginas) começa a 30,01 mm e
      termina a 19,92 mm da borda direita — medido com o PyMuPDF nas páginas 3, 6 e
@@ -402,14 +399,6 @@ html[data-perfil-documento="tg-ita"] .pagina-pretextual.sumario .sumario-titulo 
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.sumario .sumario-capitulo .sumario-titulo { text-transform: uppercase; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.sumario li b { flex: 0 0 auto; min-width: 5mm; text-align: right; font-weight: inherit; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.sumario .sumario-vazio { display: block; }
-@media print {
-  html[data-perfil-documento="tg-ita"] .pagina-pretextual button[data-pretextual-act] { display: none; }
-  html[data-perfil-documento="tg-ita"] .pagina-pretextual [data-placeholder]:empty::before { content: ''; }
-  html[data-perfil-documento="tg-ita"] .pagina-pretextual [data-pretextual-pendente="true"],
-  html[data-perfil-documento="tg-ita"][data-pretextual-destaques="todos"] .pagina-pretextual [data-pretextual-direct] {
-    color: #000; background: transparent; box-shadow: none; text-decoration: none;
-  }
-}
 
 
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.lista.siglas .tabela-lista-sem-bordas {
@@ -504,5 +493,20 @@ html[data-perfil-documento="tg-ita"] .pagina-pretextual .folha-registro .sigilo 
 /* Na tela o formulário é editável: o realce só aparece no foco. */
 html[data-perfil-documento="tg-ita"] .pagina-pretextual .folha-registro [contenteditable="true"]:focus {
   outline: 1px dotted var(--ui-acento); outline-offset: 1px;
+}
+}
+
+/* Impressão: saiu da camada de origem para utilidades, na mesma ordem. */
+@layer utilidades {
+@media print {
+  html[data-perfil-documento="tg-ita"] .figura-composta-ita [data-placeholder]:empty::before { content: ''; }
+}
+@media print {
+  html[data-perfil-documento="tg-ita"] .pagina-pretextual button[data-pretextual-act] { display: none; }
+  html[data-perfil-documento="tg-ita"] .pagina-pretextual [data-placeholder]:empty::before { content: ''; }
+  html[data-perfil-documento="tg-ita"] .pagina-pretextual [data-pretextual-pendente="true"],
+  html[data-perfil-documento="tg-ita"][data-pretextual-destaques="todos"] .pagina-pretextual [data-pretextual-direct] {
+    color: #000; background: transparent; box-shadow: none; text-decoration: none;
+  }
 }
 }

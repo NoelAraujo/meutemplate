@@ -13,7 +13,6 @@
 .cuda-svg .cuda-grupo, .cuda-svg .cuda-fatia { font-size:8px; font-weight:600; }
 .diagrama-cuda figcaption { margin-top:3pt; font-size:9pt; }
 .cuda-aviso { border:1px solid #222; padding:6pt; font-size:9pt; font-weight:600; }
-@media print { .cuda-svg, .cuda-svg * { print-color-adjust:exact; -webkit-print-color-adjust:exact; } }
 
 /* Editor opcional, fora da folha, com as mesmas cores da aplicação. */
 .cuda-editor { position:absolute; z-index:40; width:360px; max-width:calc(100% - 24px); box-sizing:border-box; padding:14px; border:1px solid var(--ui-linha-forte); border-radius:12px; background:var(--ui-painel); color:var(--ui-texto); box-shadow:0 10px 26px #0003; overflow:auto; overscroll-behavior:contain; font:13px/1.45 var(--ui-font,system-ui,sans-serif); color-scheme:light; }
@@ -37,10 +36,15 @@
 .cuda-svg [data-cuda-thread] { cursor:pointer; }
 .cuda-svg [data-cuda-thread]:focus-visible { outline:2px solid #165dcc; }
 @media screen { .cuda-svg .cuda-selecionada rect { stroke:#165dcc; stroke-width:3; } }
-@media print { .cuda-editor { display:none!important; } }
 .cuda-svg [data-cuda-block] { cursor:pointer; }
 @media screen { .cuda-svg .cuda-bloco-selecionado .cuda-moldura-bloco { stroke:#165dcc; stroke-width:2.5; stroke-dasharray:none; } }
 .cuda-editor details { margin-top:12px; }
 .cuda-editor summary { cursor:pointer; color:var(--ui-suave); padding:5px 0; }
 .cuda-editor .cuda-modelos { margin-top:6px; }
+}
+
+/* Impressão: saiu da camada de origem para utilidades, na mesma ordem. */
+@layer utilidades {
+@media print { .cuda-svg, .cuda-svg * { print-color-adjust:exact; -webkit-print-color-adjust:exact; } }
+@media print { .cuda-editor { display:none; } }
 }

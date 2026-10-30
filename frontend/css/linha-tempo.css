@@ -230,9 +230,13 @@
 }
 .lt-credito { color: #7a7264; }
 
+}
+
+/* Impressão: saiu da camada de origem para utilidades, na mesma ordem. */
+@layer utilidades {
 /* --- impressão: a folha leva o DESENHO, não a interface de edição --------- */
 @media print {
-  .lt-painel { display: none !important; }
+  .lt-painel { display: none; }
   .lt-aviso { color: #333; }
   .lt-svg .lt-eixo, .lt-svg .lt-ponto, .lt-svg .lt-marco { stroke: #000; }
   .lt-svg .lt-marco { fill: #000; }

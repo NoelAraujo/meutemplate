@@ -100,10 +100,14 @@
   .insert-flyout.foco-inserir-flyout.flyout-linha-do-tempo {width:min(380px,calc(100vw - 24px));right:auto;max-height:calc(100dvh - 24px)}
 }
 }
-@media print {
-  .foco-inserir, .insert-flyout.foco-inserir-flyout {display:none!important}
-}
 .lista[data-lista-alfabetica] > li::marker {content:counter(list-item, lower-alpha) ") ";}
 .quadro-grade {border-collapse:collapse;}
 .quadro-grade th, .quadro-grade td {border:1px solid currentColor;}
+}
+
+/* Impressão: saiu da camada de origem para utilidades, na mesma ordem. */
+@layer utilidades {
+@media print {
+  .foco-inserir, .insert-flyout.foco-inserir-flyout {display:none}
+}
 }

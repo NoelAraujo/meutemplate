@@ -250,7 +250,6 @@ body {
 }
 .editor-etiqueta input:focus { border-color: var(--ui-acento); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ui-acento) 22%, transparent); }
 .editor-etiqueta-dica { display: block; margin-top: 6px; color: var(--ui-suave); font-size: 10px; }
-@media print { .editor-etiqueta { display: none !important; } }
 .barra-popover .status-colaboracao { max-width: 100%; margin: 2px 9px 6px; font-size: 11px; }
 /* Botão dos "Recursos científicos", pendurado na barra por
    `ui/figura-gerador-painel.ts`. A aparência mora AQUI, e não em estilo inline:
@@ -1634,34 +1633,6 @@ input.nav-paginas-atual:disabled { color: var(--ui-suave); }
 .painel-gaveta-refs > #painel-referencias {
   padding: var(--ui-ritmo) 0;
 }
-@media print {
-  body { display: block; overflow: visible; background: #fff; }
-  .barra, .painel, .erro-modulo, .vazio-folha { display: none !important; }
-  .app { display: block; }
-  .area { display: block; padding: 0; overflow: visible; }
-  .lupa { width: auto; height: auto; }
-  .paginas { transform: none; width: auto; }
-  #medidor { display: none; }
-  .paginas [data-campo] { background: none !important; }
-  .mat-painel { display: none !important; }
-  .fmt-barra { display: none !important; }
-  .trilho { display: none !important; }
-  /* a sombra é da bancada: no papel não existe */
-  .paginas .papel { box-shadow: none !important; }
-  .tabela-acoes, .prancha-adicionar, .prancha-linha-acoes, .prancha-remover, .prancha-opcoes,
-  .prancha-remover-titulo,
-  .prancha-aviso,
-  .prancha-modelo-aviso {
-    display: none !important;
-  }
-  .prancha-editor [data-placeholder]:empty::before { content: '' !important; }
-  .tabela-grade .tabela-celula-selecionada { outline: none; background: none; }
-  .paginas .prancha-celula[data-celula-sel="1"] { outline: none; }
-  .prancha-editor [data-campo] { outline: none !important; }
-  .modal, .aviso-rapido, .nav-paginas, .inserter-guia, .inserter-menu { display: none !important; }
-  /* Frente 3: abas do painel e gaveta de referências não vão pro papel. */
-  .painel-tabs, .painel-gaveta-refs { display: none !important; }
-}
 
 /* --- Projeto: chip da barra ----------------------------------------------
    Nome do projeto + estado do arquivo. O ponto colorido é o estado. */
@@ -2261,9 +2232,6 @@ button.perigo:hover:not(:disabled) { background: var(--ui-erro); border-color: v
  * é carregado quando aquele perfil está ativo — enquanto este bloco viveu no
  * `tg-ita.css`, o menu aparecia sem estilo em qualquer outro perfil.
  * --------------------------------------------------------------------------- */
-@media print {
-  #menu-comodidades-campo { display: none !important; }
-}
 
 /* Menu flutuante de comodidades e sugestões de campos pré-textuais */
 #menu-comodidades-campo {
@@ -2367,7 +2335,6 @@ button.perigo:hover:not(:disabled) { background: var(--ui-erro); border-color: v
 .fapesp-limite-paginas a { display: inline-block; margin-top: 5px; color: inherit; font-size: 10.5px; }
 .fapesp-limite-paginas[data-excedido="true"] { border-color: var(--ui-erro); background: color-mix(in srgb, var(--ui-erro) 7%, var(--ui-painel)); }
 .fapesp-limite-paginas[data-excedido="true"] strong, .fapesp-limite-paginas[data-excedido="true"] p { color: var(--ui-erro); }
-@media print { .fapesp-limite-paginas { display: none !important; } }
 
 /* Bloco na mão: realce estável na posição que a prévia está propondo.
    Contorno e sombra não alteram a geometria medida pelo paginador. */
@@ -2377,10 +2344,52 @@ button.perigo:hover:not(:disabled) { background: var(--ui-erro); border-color: v
   box-shadow: 0 0 0 5px #b07e241c;
   background: #b07e2414;
 }
+/* Exceção da Fase 4 (sai na Fase 5): o realce do arrasto acima é !important na mesma camada;
+   em utilidades este reset perderia e o contorno iria para o PDF. */
 @media print {
-  .paginas [data-arrasto="1"] { outline: none !important; box-shadow: none; background: none; }
+  .paginas [data-arrasto="1"] { outline: none !important; }
 }
 /* Durante o gesto, o realce é exclusivo do bloco segurado. */
 :root[data-arrasto-na-folha] .paginas [data-campo]:not([data-arrasto]):is(:hover, :focus) { background: transparent; }
 :root[data-arrasto-na-folha] .paginas .bloco:not([data-arrasto]):hover { outline: none; }
+}
+
+/* Impressão: saiu da camada de origem para utilidades, na mesma ordem. */
+@layer utilidades {
+@media print { .editor-etiqueta { display: none; } }
+@media print {
+  body { display: block; overflow: visible; background: #fff; }
+  .barra, .painel, .erro-modulo, .vazio-folha { display: none; }
+  .app { display: block; }
+  .area { display: block; padding: 0; overflow: visible; }
+  .lupa { width: auto; height: auto; }
+  .paginas { transform: none; width: auto; }
+  #medidor { display: none; }
+  .paginas [data-campo] { background: none; }
+  .mat-painel { display: none; }
+  .fmt-barra { display: none; }
+  .trilho { display: none; }
+  /* a sombra é da bancada: no papel não existe */
+  .paginas .papel { box-shadow: none; }
+  .tabela-acoes, .prancha-adicionar, .prancha-linha-acoes, .prancha-remover, .prancha-opcoes,
+  .prancha-remover-titulo,
+  .prancha-aviso,
+  .prancha-modelo-aviso {
+    display: none;
+  }
+  .prancha-editor [data-placeholder]:empty::before { content: ''; }
+  .tabela-grade .tabela-celula-selecionada { outline: none; background: none; }
+  .paginas .prancha-celula[data-celula-sel="1"] { outline: none; }
+  .prancha-editor [data-campo] { outline: none; }
+  .modal, .aviso-rapido, .nav-paginas, .inserter-guia, .inserter-menu { display: none; }
+  /* Frente 3: abas do painel e gaveta de referências não vão pro papel. */
+  .painel-tabs, .painel-gaveta-refs { display: none; }
+}
+@media print {
+  #menu-comodidades-campo { display: none !important; }
+}
+@media print { .fapesp-limite-paginas { display: none; } }
+@media print {
+  .paginas [data-arrasto="1"] { box-shadow: none; background: none; }
+}
 }

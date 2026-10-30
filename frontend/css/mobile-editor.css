@@ -210,8 +210,12 @@
   #conta-editor-svelte, #voz-editor-svelte { display: none; }
   @media (prefers-reduced-motion: reduce) { .app > .painel-esq, .app > .painel-dir { transition: none; } .barra .barra-menus { animation: none; } }
 }
+}
+
+/* Impressão: saiu da camada de origem para utilidades, na mesma ordem. */
+@layer utilidades {
 @media print {
   .mobile-editor-back, .mobile-project-label, .mobile-contextbar, .mobile-editor-nav,
-  .mobile-editor-insert, .mobile-editor-scrim, .mobile-page-card, .mobile-sheet-heading, .mobile-sheet-actions { display: none !important; }
+  .mobile-editor-insert, .mobile-editor-scrim, .mobile-page-card, .mobile-sheet-heading, .mobile-sheet-actions { display: none; }
 }
 }

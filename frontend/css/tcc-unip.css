@@ -212,14 +212,6 @@ html[data-perfil-documento="tcc-unip"] .credito-programa .rotulo {
   font-style: normal;
   text-decoration: none;
 }
-@media print {
-  html[data-perfil-documento="tcc-unip"] .legenda-unip-fonte .credito:empty::before { content: ''; }
-  html[data-perfil-documento="tcc-unip"] .codigo pre {
-    white-space: pre-wrap !important;
-    overflow: visible !important;
-    overflow-wrap: anywhere;
-  }
-}
 
 /* Resumo sem indentação (l.114–119), sem tomar emprestadas posições ITA. */
 html[data-perfil-documento="tcc-unip"] .unip-resumo :is(p, .par) { text-indent: 0; }
@@ -546,6 +538,18 @@ html[data-perfil-documento="tcc-unip"] .fnmark {
   color: #000;
 }
 
+}
+
+/* Impressão: saiu da camada de origem para utilidades, na mesma ordem. */
+@layer utilidades {
+@media print {
+  html[data-perfil-documento="tcc-unip"] .legenda-unip-fonte .credito:empty::before { content: ''; }
+  html[data-perfil-documento="tcc-unip"] .codigo pre {
+    white-space: pre-wrap;
+    overflow: visible;
+    overflow-wrap: anywhere;
+  }
+}
 @media print {
   html[data-perfil-documento="tcc-unip"] .pagina-pretextual button[data-pretextual-act] { display: none; }
   html[data-perfil-documento="tcc-unip"] .pagina-pretextual button[data-pretextual-act] { display: none; }

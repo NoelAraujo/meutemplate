@@ -563,12 +563,6 @@ figcaption code,
   padding-bottom: 2pt;
 }
 
-/* Na impressão o código quebra SEMPRE — é o que o PDF faz, porque as duas
-   listagens do `.cls` usam `breaklines=true`. Sem isto, um cartão em modo "não
-   quebrar" sairia impresso com o resto da linha cortado. */
-@media print {
-  .codigo pre { white-space: pre-wrap !important; overflow: visible !important; }
-}
 /* Número da linha. Antes era 5pt em `--rulegray`: o "1" saía como um risco
    fino e parecia um "L". Agora tem o MESMO corpo do código, algarismos
    tabulares (a coluna não pula entre 9 e 10) e um cinza legível. */
@@ -820,9 +814,6 @@ span[contenteditable]:empty { display: inline-block; min-width: 1px; min-height:
   color: var(--rulegray);
   font-style: italic;
   font-weight: 400;
-}
-@media print {
-  .credito:empty::before { content: ''; }
 }
 
 /* \keyterm (l.279): negrito + sublinhado. */
@@ -1085,10 +1076,6 @@ span[contenteditable]:empty { display: inline-block; min-width: 1px; min-height:
    (geralmente A4), deixando a folha 176x240mm no canto da página PDF. Perfis
    acadêmicos carregam depois e declaram seu próprio tamanho A4. */
 @page { size: 176mm 240mm; margin: 0; }
-@media print {
-  .paginas .papel { margin: 0; box-shadow: none; break-after: page; page-break-after: always; }
-  .paginas .papel:last-child { break-after: auto; page-break-after: auto; }
-}
 
 /* Alterações da IA: mesma piscada da estrutura, em roxo e sem mudar medidas. */
 @keyframes artbook-piscar-ia {
@@ -1171,4 +1158,21 @@ html[data-perfil-documento="artbook"][data-folha-exercicios="uma-coluna"] .grade
   border-radius: 0;
 }
 /* Diagrama CUDA: tinta e padrões explícitos para impressão P&B. */
+}
+
+/* Impressão: saiu da camada de origem para utilidades, na mesma ordem. */
+@layer utilidades {
+/* Na impressão o código quebra SEMPRE — é o que o PDF faz, porque as duas
+   listagens do `.cls` usam `breaklines=true`. Sem isto, um cartão em modo "não
+   quebrar" sairia impresso com o resto da linha cortado. */
+@media print {
+  .codigo pre { white-space: pre-wrap; overflow: visible; }
+}
+@media print {
+  .credito:empty::before { content: ''; }
+}
+@media print {
+  .paginas .papel { margin: 0; box-shadow: none; break-after: page; page-break-after: always; }
+  .paginas .papel:last-child { break-after: auto; page-break-after: auto; }
+}
 }

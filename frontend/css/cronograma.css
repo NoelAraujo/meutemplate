@@ -12,7 +12,6 @@
 .cronograma-grade button:hover { outline: 1pt solid #174a80; outline-offset: -1pt; }
 .cronograma-grade button:focus-visible { outline: 2pt solid #174a80; outline-offset: -2pt; }
 .cronograma figcaption { margin-top: 6pt; font: 10pt/14pt var(--mancha-font, serif); text-align: center; }
-@media print { .cronograma-grade button { cursor: default; } }
 
 .cronograma-atividade { font: var(--corpo)/var(--entrelinha) var(--mancha-font, serif); text-align: left; padding-left: 18pt; text-indent: -18pt; }
 /* A regra global de botões pressionados usa dourado; dentro da grade,
@@ -47,24 +46,29 @@
 .cronograma-atividade { position: relative; }
 @media (prefers-reduced-motion: reduce) { .cronograma-linha-acoes { transition: none; } }
 @media (hover: none) { .cronograma-linha-acoes { opacity: 1; } }
-@media print {
-  .cronograma-ferramentas, .cronograma-linha-acoes { display: none !important; }
-  .cronograma-nome:focus { background: none; box-shadow: none; }
-  .cronograma-nome:empty::before { content: none; }
-}
 .cronograma-duracao label { display: inline-flex; align-items: center; gap: 3pt; }
 .cronograma-duracao input[type="number"] { width: 23pt; min-height: 19pt; box-sizing: border-box; padding: 0; border: 1px solid transparent; border-radius: 3pt; background: #fff; color: #37332c; text-align: center; font: inherit; appearance: textfield; }
 .cronograma-duracao input::-webkit-inner-spin-button, .cronograma-duracao input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .cronograma-duracao input:hover { border-color: #dedbd5; }
 .cronograma-duracao input:focus { border-color: #a78232; outline: 1px solid #a78232; }
 .cronograma .cronograma-grade td button:hover { background: inherit; }
-@media print {
-  .cronograma .cronograma-grade td button:is(:hover, :focus, :focus-visible) { outline: none; box-shadow: none; background: inherit; }
-}
 .cronograma-descricao { min-height: var(--entrelinha); text-align: justify; margin: 0 0 8pt; }
 .cronograma-descricao-em-branco::before { content: attr(data-placeholder); color: #8a857c; font-style: italic; }
 .cronograma-descricao-em-branco:focus::before { color: #aaa49a; }
 .cronograma-atividade:has(+ .cronograma-descricao) .cronograma-nome { font-weight: 700; }
+}
+
+/* Impressão: saiu da camada de origem para utilidades, na mesma ordem. */
+@layer utilidades {
+@media print { .cronograma-grade button { cursor: default; } }
+@media print {
+  .cronograma-ferramentas, .cronograma-linha-acoes { display: none; }
+  .cronograma-nome:focus { background: none; box-shadow: none; }
+  .cronograma-nome:empty::before { content: none; }
+}
+@media print {
+  .cronograma .cronograma-grade td button:is(:hover, :focus, :focus-visible) { outline: none; box-shadow: none; background: inherit; }
+}
 @media print {
   .cronograma-descricao-em-branco::before { content: none; }
   .cronograma-detalhe-vazio { display: none; }
