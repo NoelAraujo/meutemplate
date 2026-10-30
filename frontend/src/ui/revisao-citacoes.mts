@@ -9,8 +9,12 @@ const gatilho = document.getElementById('revisar-citacoes');
 if (paginas && gatilho) {
   const estilo = document.createElement('style');
   estilo.textContent = `
-    .revisao-citacao-ok { outline: 3px solid #16834a !important; outline-offset: 3px; }
-    .revisao-citacao-pendente { outline: 3px solid #c83232 !important; outline-offset: 3px; }
+    @layer componentes {
+    /* O estado de revisão ganha de hover/seleção por especificidade, mas deixa
+       foco do bloco e arrasto para os estados importantes do editor. */
+    #paginas .revisao-citacao-ok:not(.bloco:focus-within):not([data-arrasto="1"]) { outline: 3px solid #16834a; }
+    #paginas .revisao-citacao-pendente:not(.bloco:focus-within):not([data-arrasto="1"]) { outline: 3px solid #c83232; }
+    #paginas .revisao-citacao-ok, #paginas .revisao-citacao-pendente { outline-offset: 3px; }
     #painel-revisao-citacoes { position: fixed; z-index: 1200; top: 76px; right: 18px; bottom: 18px; width: min(360px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 12px; padding: 18px; overflow: auto; color: var(--texto, #202124); background: var(--fundo-painel, #fff); border: 1px solid #c9cdd2; border-radius: 12px; box-shadow: 0 12px 38px #0003; font: 14px/1.45 system-ui, sans-serif; }
     #painel-revisao-citacoes[hidden] { display: none; }
     #painel-revisao-citacoes header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -24,6 +28,7 @@ if (paginas && gatilho) {
     #painel-revisao-citacoes .revisao-item.ok { border-color: #16834a; border-left-color: #16834a; background: #f0faf4; color: #14532d; }
     #painel-revisao-citacoes .revisao-vazio { margin: 0; color: #555; }
     @media (max-width: 640px) { #painel-revisao-citacoes { top: auto; left: 12px; right: 12px; bottom: 12px; width: auto; max-height: 62vh; } }
+    }
   `;
   document.head.append(estilo);
 

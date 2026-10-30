@@ -256,6 +256,7 @@ export function criarGeradorDeFiguras({
     d.style.cssText = 'width:min(1180px,96vw);height:88vh;max-height:92vh;overflow:hidden;padding:0;border-radius:14px';
     d.innerHTML = `
       <style>
+        @layer componentes {
         /* O display fica AQUI e nunca inline: estilo inline ganha de qualquer
            seletor, então um \`display:none\` no atributo \`style\` venceria o
            \`.nuvem-dialogo[open]\` e o diálogo abriria invisível — com \`open\`
@@ -377,6 +378,7 @@ export function criarGeradorDeFiguras({
           border:1px solid #fecaca;border-radius:8px}
         .vazio{opacity:.6;font-size:13px}
         .nuvem-papel .vazio{padding:28px 8px;text-align:center}
+        }
       </style>
       <div class="nuvem-topo">
         <h2 data-titulo>Biblioteca científica</h2>

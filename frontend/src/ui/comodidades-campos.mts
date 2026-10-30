@@ -56,6 +56,7 @@ function criarMenu(): HTMLDivElement {
   menu.setAttribute('role', 'listbox');
   menu.setAttribute('aria-label', 'Sugestões de preenchimento');
   menu.setAttribute('aria-hidden', 'true');
+  menu.hidden = true;
   menu.tabIndex = -1;
   document.body.appendChild(menu);
 
@@ -79,8 +80,8 @@ function criarMenu(): HTMLDivElement {
 }
 
 function fecharMenu(): void {
-  if (!menu || menu.style.display === 'none') return;
-  menu.style.display = 'none';
+  if (!menu || menu.hidden) return;
+  menu.hidden = true;
   menu.setAttribute('aria-hidden', 'true');
   campoAlvo = null;
   indiceAtivo = -1;
@@ -119,7 +120,7 @@ function selecionarOpcao(valor: string): void {
 }
 
 function reposicionar(): void {
-  if (!campoAlvo || !menu || menu.style.display === 'none') return;
+  if (!campoAlvo || !menu || menu.hidden) return;
   const rect = campoAlvo.getBoundingClientRect();
   if (rect.width === 0 && rect.height === 0) {
     fecharMenu();
@@ -196,7 +197,7 @@ function renderizarMenu(catalogo: Catalogo, textoDigitado = ''): void {
   }
 
   m.innerHTML = html;
-  m.style.display = 'flex';
+  m.hidden = false;
   m.setAttribute('aria-hidden', 'false');
   reposicionar();
 
@@ -256,7 +257,7 @@ if (paginas) {
 
 document.addEventListener('keydown', (e: KeyboardEvent) => {
   const alvo = campoAlvo || campoComCatalogo(document.activeElement);
-  if (!alvo || !menu || menu.style.display === 'none') return;
+  if (!alvo || !menu || menu.hidden) return;
 
   if (e.key === 'ArrowDown') {
     if (!itensFiltrados.length) return;

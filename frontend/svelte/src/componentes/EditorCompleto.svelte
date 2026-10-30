@@ -65,11 +65,15 @@
      no DOM para o wiring da bancada, sem ocupar uma linha no painel. */
   :global(html[data-editor-svelte="sim"] .painel-esq-topo) { display: none; }
   :global(.inspetor-esquerdo) { border: 0; padding: 0; }
-    :global(.inspetor-esquerdo #inspetor) { display: block !important; }
+  /* Exceção de ponte: o markup do editor chega por `{@html}`, então estes `:global` (já existentes)
+     são o único jeito de alcançá-lo; nenhum novo foi criado. Sem !important: (1,1,0) e (0,2,0)
+     vencem `.painel h2` (0,1,1); o único concorrente de display no #inspetor é o `[hidden]` da
+     camada base, que vence de qualquer forma. */
+  :global(.inspetor-esquerdo #inspetor) { display: block; }
   :global(.inspetor-esquerdo .trilho),
-  :global(.inspetor-esquerdo .painel-dir-titulo) { display: none !important; }
+  :global(.inspetor-esquerdo .painel-dir-titulo) { display: none; }
   :global(html[data-painel-esq="recolhido"] .app > .painel-esq) { visibility: hidden; border: 0; }
-  :global(html[data-painel-esq="recolhido"] .painel-esq > [role="tabpanel"]) { display: none !important; }
+  /* Ocultar os tabpanels com o painel esquerdo recolhido é da bancada (`bancada.css`). */
   @media screen and (max-width: 680px) {
     :global(html[data-painel-esq="recolhido"] .app > .painel-esq) { visibility: hidden; }
     :global(html[data-painel-esq="recolhido"][data-mobile-mode="insert"] .app > .painel-esq),

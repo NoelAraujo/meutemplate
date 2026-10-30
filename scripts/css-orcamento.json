@@ -1,17 +1,8 @@
 {
   "!important": {
-    "frontend/css/abertura-paginas.css": 2,
-    "frontend/css/aparencia-editor.css": 3,
-    "frontend/css/artbook.css": 1,
-    "frontend/css/bancada.css": 6,
-    "frontend/css/fontes-inline.css": 2,
-    "frontend/css/mobile-editor.css": 7,
-    "frontend/css/modo-sugerir.css": 3,
-    "frontend/css/ui.css": 22,
-    "frontend/src/ui/revisao-citacoes.mts": 2,
-    "frontend/svelte/src/componentes/EditorCompleto.svelte": 3
+    "frontend/css/artbook.css": 1
   },
   ":global(": {
-    "frontend/svelte/src/componentes/EditorCompleto.svelte": 14
+    "frontend/svelte/src/componentes/EditorCompleto.svelte": 13
   }
 }

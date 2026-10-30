@@ -14,12 +14,14 @@
 .fmt-barra .fmt-fontes button{background:var(--editor-ribbon,#fff);width:100%;height:auto;white-space:normal;line-height:1.4;color:var(--editor-text,#333);text-align:left;padding:8px;min-height:32px}
 .fmt-barra .fmt-fontes button:hover,.fmt-barra .fmt-fontes button[aria-pressed=true]{background:var(--editor-selected,#e8ebfc);color:var(--editor-text,#333)}
 .fmt-barra button:focus-visible{outline:2px solid var(--editor-accent,#5267d8);outline-offset:2px}
-
-/* O catálogo publica a permissão no HTML; modelos normativos ocultam o seletor. */
-:root[data-fontes-inline="nao"] #fmt-barra :is([aria-controls="fmt-fontes"],.fmt-fontes){display:none!important}
-
 /* O submenu aberto fica acima da ferramenta de comentários da mesma seleção. */
 .fmt-barra:has(.fmt-fontes:not([hidden])){z-index:141}
+}
+
+@layer componentes {
+/* O catálogo publica a permissão no HTML; modelos normativos ocultam o seletor. */
+:root[data-fontes-inline="nao"] #fmt-barra :is([aria-controls="fmt-fontes"],.fmt-fontes){display:none}
+
 /* Só uma ação contextual ocupa a seleção enquanto o menu de fontes está aberto. */
-:root:has(#fmt-barra [aria-controls="fmt-fontes"][aria-expanded="true"]) .sugerir-selecao{display:none!important}
+:root:has(#fmt-barra [aria-controls="fmt-fontes"][aria-expanded="true"]) .sugerir-selecao{display:none}
 }

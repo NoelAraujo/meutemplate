@@ -112,10 +112,9 @@
     padding: 12px 15px calc(90px + env(safe-area-inset-bottom));
     overflow: auto; scrollbar-gutter: auto;
   }
-  .area .lupa { width: 100% !important; height: auto !important; }
   :root[data-mobile-mode] .paginas {
-    display: flex; width: 100% !important; flex-direction: column; align-items: center;
-    gap: 15px; transform: none !important;
+    display: flex; flex-direction: column; align-items: center;
+    gap: 15px;
   }
   :root[data-mobile-mode] .paginas > .papel { margin: 0; box-shadow: 0 4px 16px #4b493f18; }
   /* Como no mockup: uma folha por vez; o cartão abaixo dela troca a página.
@@ -142,10 +141,10 @@
     background: var(--ui-painel); box-shadow: 0 -12px 30px #25251e1f;
     visibility: hidden; transform: translateY(105%); transition: transform .24s ease, visibility 0s linear .24s;
   }
-  .painel-esq-topo, .app > .trilho-foco, .painel-dir-titulo, .painel-esq .trilho-esq, .painel-dir .trilho { display: none !important; }
+  .painel-esq-topo, .app > .trilho-foco, .painel-dir-titulo, .painel-esq .trilho-esq, .painel-dir .trilho { display: none; }
   /* No celular o painel é uma gaveta de largura inteira: arrastar a borda não
      faz sentido (e a alça de 12px roubaria o gesto de fechar). */
-  .divisor-painel-esq { display: none !important; }
+  .divisor-painel-esq { display: none; }
   :root[data-mobile-mode="insert"] .app > .painel-esq,
   :root[data-mobile-mode="edit"] .app > .painel-dir,
   :root[data-mobile-mode="edit"] .app > .painel-esq:has(> .inspetor-esquerdo) {
@@ -153,7 +152,7 @@
   }
   :root[data-mobile-mode] .painel-esq > .inspetor-esquerdo { position: static; width: auto; padding: 0; overflow: visible; border: 0; background: transparent; }
     :root[data-mobile-mode] .painel-esq > [role="tabpanel"]:not([hidden]),
-  :root[data-mobile-mode] .painel-dir #inspetor { display: block !important; }
+  :root[data-mobile-mode] .painel-dir #inspetor { display: block; }
   :root[data-mobile-mode] .painel-esq > h2, :root[data-mobile-mode] #aba-estrutura > h2, :root[data-mobile-mode] #aba-inserir > h2 { display: none; }
   .mobile-sheet-heading { display: block; }
   .mobile-sheet-heading::before { content: ""; display: block; width: 34px; height: 4px; margin: 0 auto 13px; border-radius: 4px; background: var(--ui-linha-forte); }

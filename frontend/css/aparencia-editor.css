@@ -23,7 +23,7 @@
 .aparencia-editor-rotulo{display:block;font-size:13px;font-weight:500;margin-bottom:7px}
 .aparencia-editor select{width:100%;padding:7px 8px;min-height:36px;border:1px solid var(--editor-border,#dce3ed);border-radius:6px;background:var(--editor-ribbon,#fff)}
 .aparencia-editor-galeria{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
-.aparencia-editor-tema{padding:0;overflow:hidden;min-width:0;text-align:left!important;background:#fff!important;color:#333!important}
+.aparencia-editor-galeria .aparencia-editor-tema{padding:0;overflow:hidden;min-width:0;text-align:left;background:#fff;color:#333}
 .aparencia-editor-tema[aria-pressed=true]{outline:2px solid var(--editor-accent,#5267d8);outline-offset:2px}
 .aparencia-editor-mini{display:block;height:72px;background:var(--mini-fundo);position:relative;overflow:hidden}
 .aparencia-editor-mini-topo{display:block;height:10px;background:var(--mini-barra)}

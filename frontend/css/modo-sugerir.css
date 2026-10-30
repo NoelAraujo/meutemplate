@@ -156,7 +156,10 @@
   .rv-popover textarea { font-size: 16px; }
   .sugerir-anuncio { bottom: 85px; }
 }
+}
+
+@layer utilidades {
 @media (prefers-reduced-motion: reduce) {
-  .rv-popover, .rv-mark, .sugerir-barra * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  .rv-popover, .rv-mark, .sugerir-barra * { animation: none; transition: none; scroll-behavior: auto; }
 }
 }

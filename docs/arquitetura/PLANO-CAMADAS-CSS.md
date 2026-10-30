@@ -295,15 +295,24 @@ depois das Fases 2 e 4 (que já levam o `[hidden]` e a impressão) precisa ser
 reclassificado por finalidade contra
 [BASELINE-IMPORTANT.md](css-camadas/BASELINE-IMPORTANT.md) antes de começar.
 
-- [ ] Reclassificar o restante por grupo, com contagem que feche com
+- [x] Reclassificar o restante por grupo, com contagem que feche com
       `node scripts/verificar-css.mjs`
-- [ ] Foco/arrasto (4) — conferir teclado e arrasto de bloco
-- [ ] Tipografia de modal/IA (11) — comparar os modais lado a lado
-- [ ] Colapso de painel (3) — trocar por `:not([hidden])` + estado
-- [ ] Mobile (11) — conferir 390 px e 768 px
-- [ ] Bancada (7) e aparência (6) — popover, sobreposição do painel
-- [ ] `EditorCompleto.svelte` (5) e CSS injetado por TS (3) — mover para
+- [x] Foco/arrasto (4) — conferir teclado e arrasto de bloco
+- [x] Tipografia de modal/IA (11) — comparar os modais lado a lado
+- [x] Colapso de painel (3) — trocar por `:not([hidden])` + estado
+- [x] Mobile (11) — conferir 390 px e 768 px
+- [x] Bancada (7) e aparência (6) — popover, sobreposição do painel
+- [x] `EditorCompleto.svelte` (5) e CSS injetado por TS (3) — mover para
       estilo escopado ou para a camada certa (ver a regra de `:global` na Fase 6)
+
+Aceite da Fase 5: **112 imagens padrão idênticas + 310 itens suplementares
+iguais**, build/tipos e **1168 testes Node** passaram. Sondas: 12 estados de
+componentes, 32 de revisão e movimento reduzido idênticos; menu real, hidden e
+diálogo passaram; arrasto real reordenou o documento e o armazenamento, teclado
+mudou foco/aba. As duas exceções temporárias de impressão foram eliminadas.
+**Resta 1 importante estrutural em `base`, zero em componentes/perfis/utilidades**;
+13 `:global` legados de ponte documentados. Os números dos subitens acima são
+históricos; o orçamento corrente está em `scripts/css-orcamento.json`.
 
 ## Fase 6 — Travas para não voltar
 
