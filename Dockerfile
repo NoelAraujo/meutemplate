@@ -8,6 +8,8 @@ COPY frontend/ ./
 # pasta, então sem esta linha o build MORRE com "Could not resolve", depois de
 # já ter gastado o `npm ci`. O `.dockerignore` não exclui `packages/`.
 COPY packages/ /app/packages/
+# O prebuild confere o orçamento CSS a partir da raiz do monorepo.
+COPY scripts/verificar-css.mjs scripts/css-orcamento.json /app/scripts/
 ARG VITE_USE_MOCK_BACKEND=false
 ENV VITE_USE_MOCK_BACKEND=${VITE_USE_MOCK_BACKEND}
 RUN npm run build

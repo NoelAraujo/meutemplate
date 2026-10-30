@@ -25,7 +25,7 @@ por linha), comentários excluídos, reproduzível com
 `node scripts/verificar-css.mjs`. São 97 em 19 arquivos de `frontend/css/`,
 5 no `<style>` de `EditorCompleto.svelte` e 3 em CSS injetado por TypeScript
 (`revisao-citacoes.mts` 2, `figura-gerador-painel.ts` 1). A primeira versão
-desta tabela (87 em 30) contava linhas; a classificação por finalidade está em
+desta tabela (87 em 30) era um levantamento desatualizado; a classificação por finalidade está em
 [BASELINE-IMPORTANT.md](css-camadas/BASELINE-IMPORTANT.md) (102: não percorre
 o CSS injetado por TS).
 
@@ -109,7 +109,7 @@ Reunir as mudanças e verificar o conjunto antes de avançar a fase.
 ## Fase 0 — Baseline e inventário (não muda nada)
 
 > **Coordenação atual:** Codex assumiu após o usuário encerrar o Claude externo.
-> Artefatos anteriores serão conferidos por GPT Luna `css_verificacao`
+> Artefatos anteriores foram conferidos por GPT Luna `css_verificacao`
 > ([ACEITE-FASE0.md](css-camadas/ACEITE-FASE0.md), conferência concluída).
 > Não há mais executor externo ativo neste plano.
 
@@ -335,6 +335,12 @@ históricos; o orçamento corrente está em `scripts/css-orcamento.json`.
       boa parte dos `!important` do `ui.css`. O que é global por natureza
       (perfil sobre a folha, impressão, `[hidden]`) continua com `@layer`
 - [x] Apontar este plano em `docs/arquitetura/FILA-DE-TRABALHO.md`
+
+Aceite da Fase 6: `prebuild` ativo, **8 testes do verificador** (incluindo
+256 variantes geradas), comentários inline corrigidos com AST TypeScript,
+casos de aumento/arquivo novo rejeitados e build do estágio frontend no Podman
+aprovado com o gate. O Dockerfile copia verificador e orçamento para o build.
+Referências anexadas ao commit Fase 1: [REFERENCIAS-VISUAIS.md](css-camadas/REFERENCIAS-VISUAIS.md).
 
 ## Fase 7 — Fechar
 
