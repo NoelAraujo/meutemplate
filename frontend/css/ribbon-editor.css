@@ -22,7 +22,6 @@
 .ribbon-seta svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ribbon-anterior{left:8px}.ribbon-proxima{right:8px}
 .ribbon-editor button:focus-visible,.ribbon-faixa:focus-visible{outline:2px solid var(--editor-accent,#5267d8);outline-offset:2px}
-.ribbon-editor [hidden]{display:none!important}
 @media(max-width:680px){.ribbon-categorias{padding-inline:6px}.ribbon-categorias button{font-size:12px;padding:7px 9px}.ribbon-faixa-shell{padding-inline:43px}.ribbon-faixa{padding:7px 10px;gap:10px;min-height:100px}.ribbon-grupo{padding:6px 9px}.ribbon-seta{width:32px;height:60px}.ribbon-anterior{left:5px}.ribbon-proxima{right:5px}.ribbon-ferramenta{min-width:60px}}
 @media(prefers-reduced-motion:reduce){.ribbon-grupo,.ribbon-grupo-ferramentas{transition:none}}
 @media print{.ribbon-editor{display:none!important}}

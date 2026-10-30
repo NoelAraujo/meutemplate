@@ -264,8 +264,7 @@ export function criarGeradorDeFiguras({
         /* Qualquer \`display\` declarado aqui dentro ganha do \`hidden\` do UA
            stylesheet — foi assim que o detalhe (display:grid) vazava na lista.
            A regra genérica restaura a semântica do atributo. */
-        .nuvem-dialogo [hidden]{display:none !important}
-        /* O topo é FIXO, não centralizado: \`dialog:modal\` traz \`margin:auto\`, e
+                /* O topo é FIXO, não centralizado: \`dialog:modal\` traz \`margin:auto\`, e
            com ele cada troca de conteúdo (lista ⇄ capacidade) mudava a altura e
            o navegador RECENTRALIZAVA — o modal pulava na tela. Com 4vh de topo e
            \`margin-bottom:auto\` ele fica parado e só cresce para baixo; a troca é

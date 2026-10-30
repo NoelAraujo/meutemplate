@@ -103,3 +103,13 @@ Para cada caso, registrar a propriedade de `display` quando visível (não basta
 ## Referência normativa e limite
 
 A [seção de interação do HTML Standard sobre o atributo `hidden`](https://html.spec.whatwg.org/multipage/interaction.html#the-hidden-attribute) distingue os estados Hidden e Hidden Until Found, descreve a remoção do atributo ao revelar por busca/fragmento e alerta que CSS de autor pode cancelar a semântica. A [seção de rendering do HTML Standard](https://html.spec.whatwg.org/multipage/rendering.html#hidden-elements) recomenda estilo UA que não aplique `display:none` ao estado `until-found`. Essa referência explica por que uma regra global indiscriminada tem risco futuro; o código atual não usa esse estado. A matriz acima é um plano de aceite, não resultado de execução.
+
+## Implementação e aceite da Fase 2 (2026-10-30)
+
+A regra estrutural foi integrada em `base`, excluindo `until-found`; os 12
+blocos locais foram removidos. `python3 frontend/tests/css-hidden.browser.py`
+passou com abas, seleção/Inspetor, fixture autoral importante/inline e diálogo
+científico real (catálogo vazio interceptado), incluindo fechar e recuperar foco.
+Nenhum erro de página. A captura `estados-fase2` passou contra a referência:
+310 itens iguais, 297 imagens em 15 perfis e PDFs completos. Build passou.
+O orçamento passou de 104 para 93 importantes; `:global` passou de 15 para 14.

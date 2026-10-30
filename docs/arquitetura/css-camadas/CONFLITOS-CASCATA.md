@@ -29,4 +29,3 @@
 5. Regras print só concorrem se elemento, propriedade, condições de seletor e mídia coincidirem. Estarem no mesmo arquivo/bloco não prova conflito.
 
 Esta análise não fecha aceite runtime, não valida PDF nem aparência e não substitui as capturas da Fase 0. Comparar estilos computados/capturas antes e depois e reavaliar todo caso em que o vencedor mudar, inclusive quando os valores fonte aparentam coincidir.
-

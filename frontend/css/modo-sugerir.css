@@ -93,8 +93,6 @@
   box-shadow: var(--ui-sombra-alta);
   font: 12px/1.5 system-ui, sans-serif;
 }
-.rv-popover[hidden],
-.sugerir-selecao[hidden] { display: none !important; }
 .rv-top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 .rv-top button { margin-inline-start: auto; border: 0; background: transparent; font-size: 20px; line-height: 1; padding: 2px 8px; }
 .rv-badge { font-weight: 600; color: #2f6a23; }

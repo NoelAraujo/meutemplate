@@ -235,11 +235,16 @@ Alternativa a 12 trocas locais: **uma** regra
 `!important`, a camada mais antiga vence todas as posteriores, e o atributo
 volta a ser o interruptor único. Decidir aqui; provar com os estados abaixo.
 
-- [ ] Escolher entre a regra única em `base` e as trocas por `:not([hidden])`
-- [ ] Remover as 12 regras locais (ou trocá-las)
-- [ ] Conferir abas Estrutura/Inserir/Inspetor, a gaveta de referências,
+- [x] Escolher entre a regra única em `base` e as trocas por `:not([hidden])`
+      — regra única estrutural, excluindo `hidden="until-found"`
+- [x] Remover as 12 regras locais (ou trocá-las)
+- [x] Conferir abas Estrutura/Inserir/Inspetor, a gaveta de referências,
       aparência, ribbon, modo sugerir, flyout de inserir, mobile e o diálogo de nuvem
-- [ ] Ganho: o atributo `hidden` volta a ser o interruptor único
+- [x] Ganho: o atributo `hidden` volta a ser o interruptor único
+
+Aceite da Fase 2: `css-hidden.browser.py` passou (abas, diálogo científico,
+fixture de cascata e `until-found`); `estados-fase2` passou com **310 itens
+iguais**. Build passou. Orçamento atualizado: **93 `!important`, 14 `:global`**.
 
 ## Fase 3 — Perfis (17 em 5 arquivos)
 

@@ -8,7 +8,6 @@
  --ui-texto:var(--editor-text);--ui-suave:var(--editor-muted);--ui-linha:var(--editor-border);--ui-linha-forte:color-mix(in srgb,var(--editor-border) 70%,var(--editor-text));
  --ui-acento:var(--editor-accent);--ui-acento-fraco:var(--editor-selected);--ui-acento-texto:var(--editor-on-accent);
 }
-.aparencia-editor[hidden]{display:none!important}
 /* A gaveta precisa ficar acima do inspetor e de sua alça de redimensionamento. */
 .aparencia-editor{position:absolute;left:52px;top:0;bottom:0;z-index:90;width:min(300px,calc(100% - 52px));padding:16px;overflow:auto;overscroll-behavior:contain;background:var(--ui-painel,#fafafa);color:var(--editor-text,#24364b);border-right:1px solid var(--editor-border,#dce3ed);box-shadow:6px 0 18px #0002;font:13px/1.5 Ubuntu,system-ui,sans-serif;scrollbar-width:thin;scrollbar-color:var(--editor-border,#dce3ed) transparent}
 .aparencia-editor *{box-sizing:border-box}
@@ -62,6 +61,5 @@
 :root[data-bancada] .aparencia-editor{background:color-mix(in srgb,var(--editor-ribbon) 97%,var(--editor-text));color:var(--editor-text)}
 :root[data-aparencia-aberta="sim"] #divisor-painel-esq{visibility:hidden;pointer-events:none}
 
-.aparencia-editor-tema[hidden]{display:none!important}
 .aparencia-editor-galeria .aparencia-editor-mini-ribbon{background:var(--editor-ribbon)}
 }

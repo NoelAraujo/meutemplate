@@ -1586,7 +1586,6 @@ input.nav-paginas-atual:disabled { color: var(--ui-suave); }
   color: var(--ui-suave);
   cursor: pointer;
 }
-.painel-tab[hidden] { display: none !important; }
 .paleta-pretextuais {
   width: 100%; margin: 0 0 8px; padding: 9px 10px; text-align: left;
   border-color: var(--ui-acento); background: var(--ui-acento-fraco); font-weight: 700;
@@ -1603,7 +1602,6 @@ input.nav-paginas-atual:disabled { color: var(--ui-suave); }
 
 /* Conteúdo das abas: o JS aplica `.hidden` (`display:none`) no que não
    pertence à aba ativa. Mantém `display` original nos estados visíveis. */
-.painel-tab-conteudo[hidden] { display: none !important; }
 
 /* Gaveta de Referências ABNT (Frente 3.3). O `<details>` envelopa o
    #painel-referencias que o app.js mantém. O sumário fica parecido com um

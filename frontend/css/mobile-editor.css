@@ -4,7 +4,6 @@
 .mobile-editor-back, .mobile-project-label, .mobile-contextbar,
 .mobile-editor-nav, .mobile-editor-insert, .mobile-editor-scrim,
 .mobile-page-card, .mobile-sheet-heading, .mobile-sheet-actions { display: none; }
-.mobile-editor-nav[hidden], .mobile-editor-insert[hidden], .mobile-page-card[hidden] { display: none !important; }
 
 @media screen and (max-width: 680px) {
   html, body { height: 100%; height: 100dvh; }
@@ -153,8 +152,7 @@
     visibility: visible; transform: translateY(0); transition-delay: 0s;
   }
   :root[data-mobile-mode] .painel-esq > .inspetor-esquerdo { position: static; width: auto; padding: 0; overflow: visible; border: 0; background: transparent; }
-  :root[data-mobile-mode] .painel-esq > [role="tabpanel"][hidden] { display: none !important; }
-  :root[data-mobile-mode] .painel-esq > [role="tabpanel"]:not([hidden]),
+    :root[data-mobile-mode] .painel-esq > [role="tabpanel"]:not([hidden]),
   :root[data-mobile-mode] .painel-dir #inspetor { display: block !important; }
   :root[data-mobile-mode] .painel-esq > h2, :root[data-mobile-mode] #aba-estrutura > h2, :root[data-mobile-mode] #aba-inserir > h2 { display: none; }
   .mobile-sheet-heading { display: block; }

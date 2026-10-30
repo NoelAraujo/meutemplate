@@ -114,4 +114,3 @@ Ordem proposta: base, tema, componentes, bancada, perfis, utilidades. Para norma
 - Conteúdo vazio, destaques pré-textuais, cores/gráficos em PDF.
 
 Mapa preparatório; não é aceite runtime/visual. Integrar limpeza só depois dos aceites prévios do plano.
-

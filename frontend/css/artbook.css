@@ -1,4 +1,7 @@
 @layer base {
+  /* [hidden] é estrutural: mantenha o atributo como interruptor único.
+     Exclua until-found para preservar a busca e revelação previstas no HTML. */
+  :where([hidden]:not([hidden="until-found" i])) { display: none !important; }
 /* filepath: web/css/artbook.css
  * ============================================================================
  * O LIVRO — folha de estilo que reproduz o artbook.cls.

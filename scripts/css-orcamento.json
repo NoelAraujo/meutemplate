@@ -2,28 +2,27 @@
   "!important": {
     "frontend/css/abertura-paginas.css": 2,
     "frontend/css/academico.css": 2,
-    "frontend/css/aparencia-editor.css": 6,
-    "frontend/css/artbook.css": 2,
+    "frontend/css/aparencia-editor.css": 4,
+    "frontend/css/artbook.css": 3,
     "frontend/css/bancada.css": 7,
     "frontend/css/cronograma.css": 1,
     "frontend/css/cuda.css": 1,
-    "frontend/css/foco-inserir.css": 2,
-    "frontend/css/fontes-inline.css": 3,
+    "frontend/css/foco-inserir.css": 1,
+    "frontend/css/fontes-inline.css": 2,
     "frontend/css/inspetor.css": 1,
     "frontend/css/linha-tempo.css": 1,
-    "frontend/css/mobile-editor.css": 11,
-    "frontend/css/modo-sugerir.css": 4,
-    "frontend/css/ribbon-editor.css": 2,
+    "frontend/css/mobile-editor.css": 8,
+    "frontend/css/modo-sugerir.css": 3,
+    "frontend/css/ribbon-editor.css": 1,
     "frontend/css/tcc-unip.css": 6,
     "frontend/css/tese-ita.css": 4,
     "frontend/css/tese-unifesp.css": 4,
     "frontend/css/tg-ita.css": 1,
-    "frontend/css/ui.css": 37,
-    "frontend/src/ui/figura-gerador-painel.ts": 1,
+    "frontend/css/ui.css": 35,
     "frontend/src/ui/revisao-citacoes.mts": 2,
-    "frontend/svelte/src/componentes/EditorCompleto.svelte": 5
+    "frontend/svelte/src/componentes/EditorCompleto.svelte": 4
   },
   ":global(": {
-    "frontend/svelte/src/componentes/EditorCompleto.svelte": 15
+    "frontend/svelte/src/componentes/EditorCompleto.svelte": 14
   }
 }

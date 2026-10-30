@@ -86,7 +86,6 @@
 .insert-flyout.foco-inserir-flyout .primary {border:1px solid var(--fi-accent);border-radius:5px;background:var(--fi-accent);color:var(--ui-acento-texto);font-weight:600;cursor:pointer}
 .insert-flyout.foco-inserir-flyout .primary:disabled {opacity:.55;cursor:default}
 .insert-flyout.foco-inserir-flyout .fly-check input {accent-color:var(--fi-accent)}
-.insert-flyout.foco-inserir-flyout [hidden], .foco-inserir [hidden] {display:none!important}
 :root[data-tema="escuro"] :is(.foco-inserir, .insert-flyout.foco-inserir-flyout) {
   --fi-text:var(--ui-texto,#e4e8ee); --fi-muted:var(--ui-suave,#a7b1c0);
   --fi-line:var(--ui-linha,#3c4655); --fi-hover:#2e3847; --fi-hover-line:#4c5c74;

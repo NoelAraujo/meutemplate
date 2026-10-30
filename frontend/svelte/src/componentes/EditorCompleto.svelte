@@ -68,8 +68,7 @@
      no DOM para o wiring da bancada, sem ocupar uma linha no painel. */
   :global(html[data-editor-svelte="sim"] .painel-esq-topo) { display: none; }
   :global(.inspetor-esquerdo) { border: 0; padding: 0; }
-  :global(.inspetor-esquerdo[hidden]) { display: none !important; }
-  :global(.inspetor-esquerdo #inspetor) { display: block !important; }
+    :global(.inspetor-esquerdo #inspetor) { display: block !important; }
   :global(.inspetor-esquerdo .trilho),
   :global(.inspetor-esquerdo .painel-dir-titulo) { display: none !important; }
   :global(html[data-painel-esq="recolhido"] .app > .painel-esq) { visibility: hidden; border: 0; }

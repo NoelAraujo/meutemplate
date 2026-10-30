@@ -11,7 +11,6 @@
 :root[data-fontes-inline="sim"] [data-fonte-inline="sans"]{font-family:'MT Sans',sans-serif}
 :root[data-fontes-inline="sim"] [data-fonte-inline="padrao"]{font-family:var(--mancha-font,'TeX Gyre Heros',Helvetica,Arial,sans-serif)}
 .fmt-fontes{position:absolute;top:calc(100% + 6px);left:0;width:230px;max-width:calc(100vw - 12px);padding:5px;display:grid;gap:3px;background:var(--editor-ribbon,#fff);border:1px solid var(--editor-border,#ddd);border-radius:6px;box-shadow:0 5px 18px #0003}
-.fmt-fontes[hidden],.fmt-barra [hidden]{display:none!important}
 .fmt-barra .fmt-fontes button{background:var(--editor-ribbon,#fff);width:100%;height:auto;white-space:normal;line-height:1.4;color:var(--editor-text,#333);text-align:left;padding:8px;min-height:32px}
 .fmt-barra .fmt-fontes button:hover,.fmt-barra .fmt-fontes button[aria-pressed=true]{background:var(--editor-selected,#e8ebfc);color:var(--editor-text,#333)}
 .fmt-barra button:focus-visible{outline:2px solid var(--editor-accent,#5267d8);outline-offset:2px}
