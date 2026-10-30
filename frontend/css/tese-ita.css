@@ -1,3 +1,4 @@
+@layer perfis {
 /* Modelo de Tese do ITA — pós-graduação (mestrado/doutorado/qualificação).
  *
  * Ordem de carregamento: artbook.css → academico.css → tese-ita.css.
@@ -608,4 +609,5 @@ html[data-perfil-documento="tese-ita"] .ita-cip-natureza { margin-top: 3mm; }
     break-after: page;
   }
   html[data-perfil-documento="tese-ita"] .paginas .papel:last-child { break-after: auto; }
+}
 }

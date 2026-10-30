@@ -62,6 +62,8 @@
 {/if}
 
 <style>
+  @layer componentes {
+
   .chamada {
     position: fixed;
     z-index: 30;
@@ -95,5 +97,6 @@
   @media (max-width: 700px) {
     .chamada { top: auto; bottom: 12px; right: 12px; flex-wrap: wrap; }
     .erro { flex-basis: 100%; }
+  }
   }
 </style>

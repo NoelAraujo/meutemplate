@@ -1,3 +1,4 @@
+@layer componentes {
 /* Catálogo e submenus do Foco Essencial. Escopo restrito ao painel Inserir. */
 @media screen {
 .foco-inserir, .insert-flyout.foco-inserir-flyout {
@@ -106,3 +107,4 @@
 .lista[data-lista-alfabetica] > li::marker {content:counter(list-item, lower-alpha) ") ";}
 .quadro-grade {border-collapse:collapse;}
 .quadro-grade th, .quadro-grade td {border:1px solid currentColor;}
+}

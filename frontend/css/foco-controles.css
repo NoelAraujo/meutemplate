@@ -1,3 +1,4 @@
+@layer componentes {
 /* Acabamento Foco Essencial para os controles da bancada.
    A folha é carregada separadamente da barra superior e não redefine tokens:
    consome as cores azuis definidas em foco-ambiente.css apenas no tema claro. */
@@ -316,4 +317,5 @@
   :root:not([data-tema="escuro"]) .app :is(.painel-tab, #paleta button, .lista-blocos li[data-id], .painel-gaveta-refs > summary, #inspetor input, #inspetor textarea, #inspetor select) {
     transition: none;
   }
+}
 }

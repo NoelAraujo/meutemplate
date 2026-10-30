@@ -1,3 +1,4 @@
+@layer base {
 /* filepath: web/css/artbook.css
  * ============================================================================
  * O LIVRO — folha de estilo que reproduz o artbook.cls.
@@ -1167,3 +1168,4 @@ html[data-perfil-documento="artbook"][data-folha-exercicios="uma-coluna"] .grade
   border-radius: 0;
 }
 /* Diagrama CUDA: tinta e padrões explícitos para impressão P&B. */
+}

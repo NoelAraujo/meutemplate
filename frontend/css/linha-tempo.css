@@ -1,3 +1,4 @@
+@layer tema {
 /* ============================================================================
    LINHA DO TEMPO — o desenho, a barra de edição e a lista de eventos.
 
@@ -236,4 +237,5 @@
   .lt-svg .lt-eixo, .lt-svg .lt-ponto, .lt-svg .lt-marco { stroke: #000; }
   .lt-svg .lt-marco { fill: #000; }
   .lt-svg .lt-data { fill: #333; }
+}
 }

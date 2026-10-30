@@ -1,3 +1,4 @@
+@layer componentes {
 /* filepath: web/frontend/svelte/src/estilos/modal.css
    Chrome compartilhado dos modais (backdrop, card, cabeçalho e campos).
    Antes, cada um dos quatro modais repetia estas regras no próprio <style>;
@@ -107,4 +108,5 @@
   padding: 8px 12px;
   border-radius: 4px;
   font-size: 12px;
+}
 }

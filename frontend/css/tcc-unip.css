@@ -1,3 +1,4 @@
+@layer perfis {
 /* TemplateTCC_Unip_Noel: article[12pt,a4paper,twoside] + configurações.tex.
  * Ordem: artbook.css → academico.css → tcc-unip.css.
  * Escopo: html[data-perfil-documento="tcc-unip"][data-composicao="uma-coluna"].
@@ -558,4 +559,5 @@ html[data-perfil-documento="tcc-unip"] .fnmark {
     break-after: page;
   }
   html[data-perfil-documento="tcc-unip"] .paginas .papel:last-child { break-after: auto; }
+}
 }

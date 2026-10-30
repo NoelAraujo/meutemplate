@@ -1,3 +1,4 @@
+@layer perfis {
 /* Base de composição acadêmica de uma coluna. Instituições estendem os tokens
    e componentes em um CSS próprio, sem alterar o seletor ou o paginador. */
 html[data-composicao="uma-coluna"] {
@@ -37,7 +38,8 @@ html[data-composicao="uma-coluna"] {
 }
 
 html[data-composicao="uma-coluna"] .papel {
-  overflow: hidden;
+  /* Pilhas de pré/pós-textuais precisam deixar o leque sair do papel. */
+  overflow: var(--papel-overflow, hidden);
   background: #fff;
   color: #000;
   font-family: var(--mancha-font);
@@ -290,4 +292,5 @@ html[data-composicao="uma-coluna"] .codigo .ln { color: #000; }
 @media print {
   html[data-composicao="uma-coluna"] .paginas .papel { margin: 0; box-shadow: none; break-after: page; }
   html[data-composicao="uma-coluna"] .paginas .papel:last-child { break-after: auto; }
+}
 }

@@ -1,3 +1,4 @@
+@layer perfis {
 html[data-perfil-documento="poster-editorial"] {
   --poster-fundo: #ffffff;
   --poster-tinta: #3b302d;
@@ -23,3 +24,4 @@ html[data-perfil-documento="poster-editorial"] .secao {
   text-transform: none;
 }
 html[data-perfil-documento="poster-editorial"] .par { font-family: 'TeX Gyre Termes', Georgia, serif; }
+}

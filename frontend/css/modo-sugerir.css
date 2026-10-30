@@ -1,3 +1,4 @@
+@layer componentes {
 /* ==========================================================================
    Modo Sugerir (ui/modo-sugerir.ts)
    A bancada (barra, popover, seleção, anúncio) segue o tema do editor pelas
@@ -159,4 +160,5 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .rv-popover, .rv-mark, .sugerir-barra * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
 }

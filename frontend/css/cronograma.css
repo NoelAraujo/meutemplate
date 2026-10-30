@@ -1,3 +1,4 @@
+@layer tema {
 /* Grade inspirada na tabela 3 do exemplo de projeto de pós-doutorado. */
 .cronograma { margin: 0; color: #000; }
 .cronograma-grade { border-collapse: collapse; margin: 0 auto; table-layout: fixed; max-width: 100%; font: 10pt/14pt var(--mancha-font, serif); }
@@ -67,4 +68,5 @@
 @media print {
   .cronograma-descricao-em-branco::before { content: none; }
   .cronograma-detalhe-vazio { display: none; }
+}
 }

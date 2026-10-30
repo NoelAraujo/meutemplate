@@ -1,3 +1,4 @@
+@layer componentes {
 /* Cartões e ações do inspetor (Frente 6). */
 #inspetor .referencia-tipos { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 12px; }
 #inspetor .referencia-tipos button { font-size: 11px; }
@@ -131,3 +132,4 @@
   border: 1px solid var(--ui-linha); border-radius: var(--ui-raio);
 }
 #inspetor .campo-botao:hover { border-color: var(--ui-acento); color: var(--ui-acento); }
+}

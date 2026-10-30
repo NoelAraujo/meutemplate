@@ -1,3 +1,4 @@
+@layer bancada {
 /* --- ABERTURA DE DUAS PÁGINAS: SÓ O ARTBOOK ------------------------------
    Cada template tem a sua composição; nada disto vale para TG ITA, UNIFESP,
    UNIP etc. O que muda é só a VISTA (o papel e o PDF continuam iguais).
@@ -17,3 +18,4 @@
 :root[data-bancada="sim"][data-paginas-pares="sim"][data-perfil-documento="artbook"] .papel[data-paridade="impar"] .grade{grid-template-columns:var(--col-nota) var(--gutter) var(--col-texto)}
 :root[data-bancada="sim"][data-paginas-pares="sim"][data-perfil-documento="artbook"] .papel[data-paridade="impar"] .grade>.coluna-nota{grid-column:1}
 :root[data-bancada="sim"][data-paginas-pares="sim"][data-perfil-documento="artbook"] .papel[data-paridade="impar"] .grade>.coluna-texto{grid-column:3}
+}

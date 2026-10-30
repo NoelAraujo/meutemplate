@@ -1,3 +1,4 @@
+@layer tema {
 /* Reusa fontes versionadas; a escolha não depende de CDN. */
 @font-face{font-family:'MT Roman';src:url('../fonts/lmroman12-regular.otf') format('opentype');font-style:normal;font-weight:400;font-display:block}
 @font-face{font-family:'MT Roman';src:url('../fonts/lmroman12-bold.otf') format('opentype');font-style:normal;font-weight:700;font-display:block}
@@ -22,3 +23,4 @@
 .fmt-barra:has(.fmt-fontes:not([hidden])){z-index:141}
 /* Só uma ação contextual ocupa a seleção enquanto o menu de fontes está aberto. */
 :root:has(#fmt-barra [aria-controls="fmt-fontes"][aria-expanded="true"]) .sugerir-selecao{display:none!important}
+}

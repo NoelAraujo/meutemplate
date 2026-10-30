@@ -1,3 +1,4 @@
+@layer componentes {
 /* Ambiente Foco Essencial: só a bancada em tela. Os tokens ficam dentro de
    .app para a barra superior manter as próprias cores e o papel conservar a
    geometria medida pelo paginador e pela impressão. */
@@ -15,6 +16,8 @@
     --ui-sombra: 0 1px 2px rgb(30 45 65 / 7%);
     --ui-sombra-alta: 0 10px 26px rgb(30 45 65 / 12%);
     --ui-sombra-papel: 0 1px 3px rgb(30 45 65 / 9%), 0 14px 34px rgb(30 45 65 / 11%);
+    /* A bancada consome a aparência sem disputar a camada do shell. */
+    --editor-sombra-paginas: var(--ui-sombra-papel);
   }
 
   :root:not([data-tema="escuro"]) .app .area {
@@ -106,3 +109,4 @@
   .barra h1 { font-size: 17px; }
 }
 @media print { .barra-foco-acoes { display: none; } }
+}

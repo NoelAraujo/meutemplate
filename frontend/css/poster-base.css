@@ -1,3 +1,4 @@
+@layer perfis {
 /* Base comum dos pôsteres: folha vertical 90 × 120 cm, em três colunas. */
 html[data-familia-template="poster"] {
   --papel-w: 900mm;
@@ -141,4 +142,5 @@ html[data-familia-template="poster"] .par {
 html[data-familia-template="poster"] :is(.figura, .tabela, .quadro, .equacao) {
   break-inside: avoid;
   max-width: 100%;
+}
 }

@@ -48,6 +48,8 @@
 <div class="editor-original-svelte" bind:this={raiz}>{@html markupEditor}</div>
 {#if erro}<p role="alert">{erro}</p>{/if}
 <style>
+  @layer componentes {
+
   /* O body original é flex; a raiz Svelte precisa transmitir sua altura
      limitada à bancada para que .area tenha scroll próprio. */
   :global(body > #app) {
@@ -78,4 +80,5 @@
     :global(html[data-painel-esq="recolhido"][data-mobile-mode="edit"] .app > .painel-esq) { visibility: visible; }
   }
   @media print { :global(.trilho-foco) { display: none !important; } }
+  }
 </style>

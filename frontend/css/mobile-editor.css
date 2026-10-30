@@ -1,3 +1,4 @@
+@layer componentes {
 /* Proposta 01 de testes/responsividade-celular: mesmos tokens e medidas,
    aplicados aos nós e controles reais do editor. */
 .mobile-editor-back, .mobile-project-label, .mobile-contextbar,
@@ -183,7 +184,9 @@
   .mobile-editor-nav button span:first-child { font-size: 17px; line-height: 1; }
   .mobile-editor-nav button span:last-child { font-size: 9px; font-weight: 650; }
   .mobile-editor-insert { position: fixed; z-index: 50; right: 22px; bottom: calc(81px + env(safe-area-inset-bottom)); display: block; width: 46px; min-width: 46px; height: 46px; padding: 0; border: 0; border-radius: 16px; background: var(--ui-acento); box-shadow: 0 5px 15px #185abd55; color: var(--ui-acento-texto); font-size: 25px; }
-  .nav-paginas { display: none !important; }
+  /* Na bancada, o navegador permanece visível: o shell controla seu display.
+     Sem important, a camada componentes não inverte essa precedência. */
+  .nav-paginas { display: none; }
   /* Segurar um bloco: o toque longo do sistema (menu, lupa, seleção) não
      disputa o gesto. */
   :root[data-mobile-mode] .paginas { -webkit-touch-callout: none; }
@@ -212,4 +215,5 @@
 @media print {
   .mobile-editor-back, .mobile-project-label, .mobile-contextbar, .mobile-editor-nav,
   .mobile-editor-insert, .mobile-editor-scrim, .mobile-page-card, .mobile-sheet-heading, .mobile-sheet-actions { display: none !important; }
+}
 }

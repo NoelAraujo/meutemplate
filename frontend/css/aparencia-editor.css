@@ -1,3 +1,4 @@
+@layer componentes {
 /* Preferências da interface: nunca modifica medidas, cores ou conteúdo do livro. */
 :root[data-bancada] {
  --editor-title:#2b2a29;--editor-title-text:#f5f3f1;--editor-ribbon:#fff;--editor-panel:#f1f3f6;--editor-canvas:#292e36;
@@ -63,3 +64,4 @@
 
 .aparencia-editor-tema[hidden]{display:none!important}
 .aparencia-editor-galeria .aparencia-editor-mini-ribbon{background:var(--editor-ribbon)}
+}

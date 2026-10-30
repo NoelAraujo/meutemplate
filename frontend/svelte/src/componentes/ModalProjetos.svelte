@@ -112,6 +112,8 @@
 </Modal>
 
 <style>
+  @layer componentes {
+
   .criar-bar {
     display: flex;
     gap: 8px;
@@ -229,5 +231,6 @@
     font-size: 12.5px;
     color: var(--ui-suave);
     margin: 24px 0;
+  }
   }
 </style>

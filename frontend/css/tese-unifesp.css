@@ -1,3 +1,4 @@
+@layer perfis {
 /* UNIFESP — dissertações e teses (pós-graduação), Biblioteca do Campus São Paulo.
  *
  * Ordem de carregamento: artbook.css → academico.css → tese-unifesp.css.
@@ -660,4 +661,5 @@ html[data-perfil-documento="tese-unifesp"] .unifesp-declaracao-ia .par { text-in
     break-after: page;
   }
   html[data-perfil-documento="tese-unifesp"] .paginas .papel:last-child { break-after: auto; }
+}
 }

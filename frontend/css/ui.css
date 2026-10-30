@@ -1,3 +1,4 @@
+@layer componentes {
 /* filepath: web/css/ui.css
  * ============================================================================
  * A BANCADA — o que é do editor, não do livro.
@@ -1081,6 +1082,8 @@ li.nivel.fixado > .chev { color: var(--ui-acento); }
     pointer-events: none;
   }
   :root:is([data-pretextuais-empilhados], [data-postextuais-empilhados]) .papel[data-pilha-quantidade] {
+    /* O perfil consome o estado do leque mesmo estando numa camada posterior. */
+    --papel-overflow: visible;
     overflow: visible;
     isolation: isolate;
     box-shadow: none;
@@ -2382,3 +2385,4 @@ button.perigo:hover:not(:disabled) { background: var(--ui-erro); border-color: v
 /* Durante o gesto, o realce é exclusivo do bloco segurado. */
 :root[data-arrasto-na-folha] .paginas [data-campo]:not([data-arrasto]):is(:hover, :focus) { background: transparent; }
 :root[data-arrasto-na-folha] .paginas .bloco:not([data-arrasto]):hover { outline: none; }
+}

@@ -1,3 +1,4 @@
+@layer perfis {
 /* Roteiros oficiais: fapesp.br/10408 (24/03/2025), fapesp.br/253.
    Arial 12, entrelinha 1,5 e margens laterais 30/15 mm: Auxílio Regular.
    Espaço duplo: bolsas. Complemento ABNT nas medidas não especificadas:
@@ -76,3 +77,4 @@ html[data-perfil-documento^="fapesp-"] :is(.fapesp-resumo, .fapesp-abstract) {
 }
 html[data-perfil-documento^="fapesp-"] .par { text-align: justify; text-indent: 12.5mm; }
 html[data-perfil-documento^="fapesp-"] .par-literal { text-indent: 0; }
+}

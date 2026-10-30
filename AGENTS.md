@@ -70,6 +70,13 @@ O editor tem **um shell**: `frontend/css/bancada.css` (grade `trilho | painel | 
 - **`!important` só com motivo escrito**: fólio contra CSS de perfil (`.folio .numero .revista/.simples`), impressão, popover da barra e sobreposição do painel de aparência. Fora desses, use especificidade.
 - **Teste de guarda**: `testes/reconstrucao-svelte/testes-paridade.py` afirma `display:grid` no `.app` e que a `.area` rola — se a bancada perder o shell, ele acusa antes de virar bug de tela.
 
+### Camadas CSS e estilos de interface (migração em andamento)
+
+- Consulte `docs/arquitetura/PLANO-CAMADAS-CSS.md` e os mapas de `docs/arquitetura/css-camadas/` antes de mexer em CSS. A ordem proposta é `base, tema, componentes, bancada, perfis, utilidades`; durante a migração, trate-a como mapa de destino, não como declaração já aplicada. Quando a Fase 1 for integrada, a ordem deve ser declarada inline no `frontend/index.html` antes de qualquer CSS. Até os aceites das fases pendentes, siga o status e os limites do plano; não inicie uma reescrita ampla nem mova regras por conta própria.
+- O mapa atual reserva `artbook.css` para `base`, arquivos de tema para `tema`, CSS de interface para `componentes`, `bancada.css` para o shell único da bancada, estilos de documento para `perfis` e `utilidades` para regras globais como impressão. Não reintroduza um segundo shell em `ui.css`; confira também `display`, `position` e `overflow` quando alterar regras herdadas.
+- Peça nova de interface deve ser componente Svelte com estilo escopado. Reserve `frontend/css/` para regras globais de base, tema, perfis e impressão, cada grupo na camada aprovada pelo plano. Estilos globais Svelte (`:global`) só quando a regra precisar atingir um alvo global.
+- `!important` e `:global(` exigem justificativa escrita junto da regra. Preserve as exceções e regressões documentadas acima; isso não autoriza remoção em massa. Acompanhe cada ocorrência no orçamento por arquivo com `node scripts/verificar-css.mjs`, conforme a unidade e o orçamento definidos no plano. A cascata de `!important` inverte a ordem das camadas: `base` tem prioridade maior que `utilidades`.
+
 ### Editor × disco
 
 Arquivos que um agente edita fora do IDE podem ser sobrescritos por buffers antigos abertos no editor, revertendo a mudança em silêncio. Já aconteceu com `app.ts`, `pretextuais-ita-folhas.mts` e `editorCompleto.ts`. Se um diff inexplicado aparecer num arquivo recém-editado, suspeitar de buffer antigo salvo por cima.

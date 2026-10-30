@@ -1,3 +1,4 @@
+@layer perfis {
 html[data-perfil-documento="poster-classico"] {
   --poster-fundo: #ffffff;
   --poster-tinta: #253746;
@@ -12,4 +13,5 @@ html[data-perfil-documento="poster-classico"] .capitulo {
 }
 html[data-perfil-documento="poster-classico"] .secao {
   border-bottom-color: #b8c8d0;
+}
 }

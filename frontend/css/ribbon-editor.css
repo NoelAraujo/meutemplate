@@ -1,3 +1,4 @@
+@layer componentes {
 .ribbon-editor{flex:none;min-width:0;background:var(--editor-ribbon,#fff);color:var(--editor-text,#24364b);border-bottom:1px solid var(--editor-border,#dce3ed);font-family:Ubuntu,"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;z-index:15}
 .ribbon-categorias{display:flex;flex-wrap:wrap;gap:2px;padding:2px 10px 0}
 .ribbon-categorias button{font:inherit;font-size:13px;padding:8px 14px;color:var(--editor-muted,#5c697a);border:1px solid transparent;background:transparent;border-radius:6px 6px 0 0;cursor:pointer}
@@ -37,3 +38,4 @@
 
 /* A seta identifica os comandos que oferecem tipos antes de inserir. */
 .ribbon-ferramenta[aria-haspopup] > span::after{content:"";display:inline-block;width:5px;height:5px;margin-inline-start:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg)}
+}

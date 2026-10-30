@@ -1,3 +1,4 @@
+@layer perfis {
 /* ============================================================================
    PÁGINA LIMPA — A4, uma ou duas colunas, sem ornamento de template.
 
@@ -94,3 +95,4 @@ html[data-composicao="uma-coluna"] .folio .regua,
 html[data-composicao="duas-colunas"] .folio .regua { display: none; }
 html[data-composicao="uma-coluna"] .folio .numero,
 html[data-composicao="duas-colunas"] .folio .numero { text-align: center; }
+}

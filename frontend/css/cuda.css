@@ -1,3 +1,4 @@
+@layer tema {
 /* Estilo opcional do diagrama CUDA. Injetado pelo loader quando necessário. */
 .diagrama-cuda { break-inside: avoid; page-break-inside: avoid; margin: 8pt auto; max-width: 100%; color: #111; }
 .diagrama-cuda .cuda-titulo { display:block; margin-bottom:4pt; text-align:center; }
@@ -42,3 +43,4 @@
 .cuda-editor details { margin-top:12px; }
 .cuda-editor summary { cursor:pointer; color:var(--ui-suave); padding:5px 0; }
 .cuda-editor .cuda-modelos { margin-top:6px; }
+}

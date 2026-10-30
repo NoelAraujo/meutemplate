@@ -1,3 +1,4 @@
+@layer perfis {
 html[data-perfil-documento="poster-dados"] {
   --poster-fundo: #f7f9fb;
   --poster-tinta: #26384c;
@@ -19,3 +20,4 @@ html[data-perfil-documento="poster-dados"] .secao {
   color: #243c59;
 }
 html[data-perfil-documento="poster-dados"] .secao .tit { border-left: 2.5mm solid #b75139; padding-left: 3mm; }
+}

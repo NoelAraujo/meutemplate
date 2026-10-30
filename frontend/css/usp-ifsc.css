@@ -1,3 +1,4 @@
+@layer perfis {
 /* Modelos da USP de São Carlos — IFSC, em PORTUGUÊS e em INGLÊS.
  *
  * Ordem de carregamento: artbook.css → academico.css → usp-ifsc.css.
@@ -562,3 +563,4 @@ html[data-perfil-documento="usp-ifsc"] .usp-sumario .nivel-4,
 html[data-perfil-documento="usp-ifsc-en"] .usp-sumario .nivel-4 { padding-left: 15mm; }
 html[data-perfil-documento="usp-ifsc"] .usp-sumario .nivel-5,
 html[data-perfil-documento="usp-ifsc-en"] .usp-sumario .nivel-5 { padding-left: 20mm; }
+}
