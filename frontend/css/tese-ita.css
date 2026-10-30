@@ -153,8 +153,8 @@ html[data-perfil-documento="tese-ita"] .folio {
 }
 html[data-perfil-documento="tese-ita"] .folio .numero { text-align: inherit; padding: 0; }
 html[data-perfil-documento="tese-ita"] .folio .regua { display: none; }
-html[data-perfil-documento="tese-ita"] .folio .numero .revista { display: none !important; }
-html[data-perfil-documento="tese-ita"] .folio .numero .simples { display: inline !important; }
+html[data-perfil-documento="tese-ita"] .folio .numero .revista { display: none; }
+html[data-perfil-documento="tese-ita"] .folio .numero .simples { display: inline; }
 html[data-perfil-documento="tese-ita"] .papel:is([data-estilo-pagina="plain"], [data-estilo-pagina="empty"]) .folio {
   display: none;
 }
