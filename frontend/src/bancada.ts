@@ -87,14 +87,14 @@ function aplicar(): void {
   elRecolherEsq?.setAttribute('aria-expanded', String(!esquerdoRecolhido));
   elAbrirEsq?.setAttribute('aria-expanded', String(!esquerdoRecolhido));
 
-  const revista = elRaiz.dataset.editorRefinado === 'sim'
+  const revista = elRaiz.dataset.bancada === 'sim'
     ? elRaiz.dataset.paginasPares === 'sim' : revistaLigada(estado);
   elRevista?.setAttribute('aria-pressed', String(revista));
   elRevista?.setAttribute('aria-checked', String(revista));
   const elValorRevista = $('#valor-revista');
   if (elValorRevista) elValorRevista.textContent = revista ? 'Ligado' : 'Desligado';
   if (elRevista) {
-    elRevista.title = elRaiz.dataset.editorRefinado === 'sim'
+    elRevista.title = elRaiz.dataset.bancada === 'sim'
       ? 'Mostra duas páginas lado a lado quando houver espaço, sem alterar o documento.'
       : revista
       ? 'Modo revista ligado: páginas 1–2, 3–4 e seguintes lado a lado. '
@@ -242,7 +242,7 @@ elTema?.addEventListener('click', () => {
 });
 
 elRevista?.addEventListener('click', () => {
-  if (elRaiz.dataset.editorRefinado === 'sim') {
+  if (elRaiz.dataset.bancada === 'sim') {
     window.dispatchEvent(new Event('artbook:alternar-pares'));
     return;
   }

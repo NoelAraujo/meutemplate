@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Integração da bancada refinada com o motor real.
+"""Integração da bancada (shell do editor) com o motor real.
 
 Execute com Vite + backend locais (dados de teste isolados):
-  MEUTEMPLATE_TEST_URL=http://127.0.0.1:15200 python3 tests/editor-refinado.browser.py
+  MEUTEMPLATE_TEST_URL=http://127.0.0.1:15200 python3 tests/editor-bancada.browser.py
 Também aceita URL de preview do build. Não usa projetos do usuário.
 """
 import os
@@ -76,7 +76,7 @@ with sync_playwright() as p:
     assert page.locator('#zoom-val').inner_text() != zoom_antes
     print('OK: pares, paginação, rolagem interna e zoom reais')
 
-    page.locator('.fechar-painel-refinado button').click()
+    page.locator('.fechar-painel-bancada button').click()
     assert page.evaluate('document.documentElement.dataset.painelEsq') == 'recolhido'
     page.locator('#tab-estrutura').click()
     assert page.evaluate('document.documentElement.dataset.painelEsq') != 'recolhido'

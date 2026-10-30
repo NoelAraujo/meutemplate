@@ -237,7 +237,17 @@ def preparar_pagina(app_dist: Path | None = None) -> None:
         (DIR_PAGINA / 'app.html').symlink_to(app_dist / 'index.html')
         (DIR_PAGINA / 'assets').symlink_to(app_dist / 'assets')
     else:
-        (DIR_PAGINA / 'app.html').symlink_to(FRONTEND / 'editor.html')
+        # `frontend/editor.html` é só marcação (o shell Svelte é quem carrega
+        # CSS e liga os módulos). O teste precisa do build; falhar aqui com a
+        # instrução é melhor do que servir uma página sem editor.
+        padrao = FRONTEND / 'dist'
+        if not (padrao / 'index.html').is_file():
+            raise SystemExit(
+                'cola-navegador: o editor precisa do build do app.\n'
+                '  rode: (cd frontend && npm run build)\n'
+                '  ou passe --svelte-dist <pasta-do-dist>')
+        (DIR_PAGINA / 'app.html').symlink_to(padrao / 'index.html')
+        (DIR_PAGINA / 'assets').symlink_to(padrao / 'assets')
     (DIR_PAGINA / 'index.html').write_text(
         PAGINA_HTML.replace('__PROBE__', PROBE_JS), encoding='utf-8')
     SERVIDOR_SCRIPT.parent.mkdir(parents=True, exist_ok=True)

@@ -1,35 +1,28 @@
 <!doctype html>
-<!-- filepath: web/index.html
-     Editor de blocos do artbook.cls. A folha desenhada no centro é uma
-     reprodução do .cls (ver artbook.css); a bancada em volta é do editor.
+<!-- MARCAÇÃO DO EDITOR — não é uma página que se abre sozinha.
+     Este arquivo é injetado pelo shell Svelte (`editor.html?raw` em
+     `svelte/src/motor/editorCompleto.ts`). Quem carrega CSS e liga os módulos é
+     o entry único `main.js` → `App.svelte` → `editorCompleto.ts`; abrir este
+     arquivo direto no navegador mostra o HTML sem estilo e sem editor.
 
-     Pasta local: `.overleaf/sync-ignore` e `overleaf-workshop.ignore-patterns`
-     filtram web/, então nada daqui sobe para o Overleaf.
+     Cada peça tem o seu CSS, importado naquele entry:
+       artbook.css ......... papel e tema (medidas, fólio, grade)
+       css/<perfil>.css .... um por template, carregado em runtime
+       ui.css .............. chrome geral da bancada
+       ribbon-editor.css ... ribbon
+       aparencia-editor.css  painel de aparência
+       bancada.css  shell da bancada (grade, área, painel)
+       abertura-paginas.css  vista de duas páginas (Artbook)
 
-     Abra sempre com `./web/scripts/abrir.sh`: ele sobe web/backend/serve.py, que manda
-     Cache-Control: no-store. As fontes do livro são versionadas em frontend/fonts/
-     (ver o README de lá), então a página não depende do servidor para
-     desenhá-las — e funciona publicada como site estático. -->
+     O shell antigo (grid de três painéis) segue em `ui.css`, guardado por
+     `:root:not([data-bancada="sim"])` — a bancada é a única que roda
+     em produção (`index.html` → `main.js`). -->
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>meutemplate · editor</title>
   <link rel="icon" href="data:,">
-  <!-- ordem importa: artbook.css define as variáveis de medida que ui.css usa -->
-  <link rel="stylesheet" href="css/artbook.css">
-  <link rel="stylesheet" href="css/cronograma.css">
-  <link rel="stylesheet" href="css/linha-tempo.css">
-  <link rel="stylesheet" href="css/ui.css">
-  <link rel="stylesheet" href="css/inspetor.css">
-  <link rel="stylesheet" href="css/mobile-editor.css">
-  <link rel="stylesheet" href="css/foco-ambiente.css">
-  <link rel="stylesheet" href="css/foco-controles.css">
-  <link rel="stylesheet" href="css/foco-inserir.css">
-  <link rel="stylesheet" href="css/modo-sugerir.css">
-  <!-- MathLive vendorizado (MIT): fontes e regras do desenho estático das
-       equações. O editor interativo vem do .mjs, importado por matematica.js. -->
-  <link rel="stylesheet" href="vendor/mathlive/mathlive-static.css">
 </head>
 <body>
   <header class="barra">
@@ -366,27 +359,5 @@
     <button id="zoom-menos" class="nav-paginas-btn" type="button" title="Diminuir zoom" aria-label="Diminuir zoom">−</button>
   </div>
 
-  <!-- A bancada (tema e painel) é independente do documento: um módulo só
-       para ela, carregado ao lado do app.js. -->
-  <script type="module" src="src/bancada.js"></script>
-  <script type="module" src="src/app.ts"></script>
-  <script type="module" src="src/ui/mobile-editor.mts"></script>
-  <script type="module" src="src/ui/editar-com-ia.mts"></script>
-  <script type="module" src="src/ui/menus-barra.mts"></script>
-  <!-- Navegador flutuante de páginas (Frente 5 do checklist). Auto-monta: usa
-       MutationObserver em #paginas para se re-apertar a cada redesenho do app,
-       então não exige acoplamento direto com src/app.js. -->
-  <script type="module" src="src/ui/navegador-paginas.mts"></script>
-  <!-- Figuras Plotly das equações. Mesmo padrão do navegador de páginas: a
-       folha é reconstruída a cada redesenho, e este satélite redesenha (ou
-       MOVE, para não perder o zoom do usuário) os gráficos depois. O motor do
-       nuwell só é carregado quando a folha tiver alguma figura. -->
-  <script type="module" src="src/ui/figura-plot.mts"></script>
-  <!-- Painel esquerdo dinâmico (Frente 3 do checklist): abas Estrutura/Inserir,
-       badge de página e gaveta de referências. Satélite igual ao navegador. -->
-  <script type="module" src="src/ui/painel-tabs.mts"></script>
-  <script type="module" src="src/ui/empilhar-pretextuais.mts"></script>
-  <script type="module" src="src/ui/tooltip-campos.mts"></script>
-  <script type="module" src="src/ui/comodidades-campos.mts"></script>
 </body>
 </html>

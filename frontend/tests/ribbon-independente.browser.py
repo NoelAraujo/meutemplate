@@ -48,7 +48,7 @@ with sync_playwright() as p:
 
     # Exclui a interface antiga por completo. Não basta escondê-la e clicar nela por código.
     if page.evaluate('document.documentElement.dataset.painelEsq') != 'recolhido':
-        page.locator('.fechar-painel-refinado button').click()
+        page.locator('.fechar-painel-bancada button').click()
     page.evaluate('document.querySelector("#paleta").remove()')
     tab.click()
     antes = len(blocos(page))

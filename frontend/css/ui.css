@@ -390,14 +390,8 @@ textarea { resize: vertical; min-height: 4.5em; line-height: 1.45; }
 .erro-modulo button { background: transparent; border: 0; color: inherit; cursor: pointer; }
 
 /* ----- bancada: paleta | papel | inspetor --------------------------------- */
-.app {
-  flex: 1 1 auto; min-height: 0;
-  display: grid;
-  grid-template-columns: var(--ui-painel-esq) minmax(0, 1fr) var(--ui-painel-dir);
-  /* `grid-template-columns` interpola quando as duas listas de trilhas têm a
-     mesma forma: é o que faz o painel direito abrir e fechar sem salto. */
-  transition: grid-template-columns .18s ease;
-}
+/* A bancada (`bancada.css`) define a grade do `.app`: trilho de ícones |
+   painel | folha. O shell de três painéis do editor antigo foi removido. */
 .painel {
   background: var(--ui-painel);
   overflow: auto;
@@ -880,58 +874,6 @@ li.nivel.fixado > .chev { color: var(--ui-acento); }
 #inspetor .vazio { margin: 0 0 var(--ui-ritmo); color: var(--ui-texto); font-size: 12.5px; }
 #inspetor .ajuda { font-size: 11.5px; color: var(--ui-suave); line-height: 1.45; }
 
-/* ----- painel direito recolhido (o trilho) -------------------------------
-   `data-painel="recolhido"` no <html> é o único interruptor. O trilho fica
-   DENTRO do painel: assim o `#inspetor` continua no mesmo lugar do DOM e o
-   app.js não precisa saber que existe um trilho.
-
-   Ele não é uma coluna de botões soltos: tem o abrir no topo, a marca do bloco
-   selecionado e o nome do bloco na vertical. Sem isso o painel fechado não diz
-   o que está selecionado. */
-.trilho { display: none; }
-.recolher-painel {
-  display: flex; align-items: center; justify-content: center;
-  flex: 0 0 22px; min-height: 22px; height: 22px; width: 22px; padding: 0;
-  font-size: 12px; line-height: 0; border-radius: 50%;
-  color: var(--ui-suave); background: transparent; border-color: var(--ui-linha-forte);
-}
-.recolher-painel svg { display: block; flex: none; }
-.recolher-painel:hover { color: var(--ui-acento); border-color: var(--ui-acento); }
-
-:root[data-painel="recolhido"] { --ui-painel-dir: 48px; }
-:root[data-painel="recolhido"] .painel-dir { padding: 0; }
-:root[data-painel="recolhido"] .painel-dir > h2,
-:root[data-painel="recolhido"] .painel-dir #inspetor { display: none; }
-:root[data-painel="recolhido"] .painel-dir .trilho {
-  display: flex; flex-direction: column; align-items: center;
-  width: 100%; height: 100%;
-  background: var(--ui-painel-2);
-}
-.trilho .abrir-painel {
-  width: 100%; height: 38px; min-height: 38px; padding: 0;
-  font-size: 15px; font-weight: 700; color: var(--ui-acento);
-  background: transparent; border: 0; border-bottom: 1px solid var(--ui-linha);
-  border-radius: 0;
-}
-.trilho .abrir-painel:hover { background: var(--ui-acento-fraco); }
-.trilho .marca-bloco {
-  display: flex; align-items: center; justify-content: center;
-  width: 26px; height: 26px; margin: 10px 0 8px;
-  background: var(--ui-acento-fraco); color: var(--ui-acento);
-  border: 1px solid var(--ui-acento); border-radius: var(--ui-raio);
-  font-size: 12px; font-weight: 700;
-}
-.trilho .marca-bloco:empty { visibility: hidden; }
-.trilho .rotulo-vertical {
-  writing-mode: vertical-rl; text-orientation: mixed; white-space: nowrap;
-  font-size: 11px; letter-spacing: .04em; color: var(--ui-suave);
-  max-height: calc(100% - 120px); overflow: hidden;
-}
-/* O rótulo não pode encostar no botão que abre o painel. No painel DIREITO quem
-   separa é a marca do bloco (10px acima dela); no ESQUERDO não há marca, e o
-   texto vertical ficava colado no filete do botão — 0px medidos. A folga é a
-   mesma dos dois lados de propósito: os dois trilhos são o mesmo componente. */
-.trilho .abrir-painel + .rotulo-vertical { margin-top: 10px; }
 
 /* O painel esquerdo usa o mesmo trilho, com estado independente do direito. */
 .painel-esq-topo {
@@ -950,12 +892,6 @@ li.nivel.fixado > .chev { color: var(--ui-acento); }
   flex: 1; min-width: 0; margin: 0; padding: 0 8px; border-bottom: 0;
 }
 .painel-esq-topo .painel-tab { white-space: nowrap; }
-.app > .trilho-foco {
-  display: flex; flex-direction: column; align-items: center;
-  min-height: 0; width: 62px; padding: 18px 9px;
-  border: 0; border-right: 1px solid var(--ui-linha);
-  background: var(--ui-painel-2);
-}
 .trilho-foco .trilho-abas-esq {
   display: flex; flex-direction: column; align-items: center; gap: 10px;
   margin: 0; padding: 0; border: 0; background: transparent;

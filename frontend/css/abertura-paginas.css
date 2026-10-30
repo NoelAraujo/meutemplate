@@ -1,0 +1,19 @@
+/* --- ABERTURA DE DUAS PÁGINAS: SÓ O ARTBOOK ------------------------------
+   Cada template tem a sua composição; nada disto vale para TG ITA, UNIFESP,
+   UNIP etc. O que muda é só a VISTA (o papel e o PDF continuam iguais).
+
+   1) Paridade fixa: ímpar à ESQUERDA, par à DIREITA. Sem isto, uma pilha de
+      pré-textuais (que ocupa uma célula só) desloca o fluxo e a abertura
+      seguinte vira "par | ímpar".
+   2) Fólio de abertura: a página da direita leva o par ("n-1–n") e a da
+      esquerda fica sem número — o desenho do modo revista do `artbook.cls`.
+   3) Colunas laterais espelhadas: a coluna de notas vai para a BORDA EXTERNA
+      de cada página da abertura (na esquerda, para o lado esquerdo), e o texto
+      fica para dentro, junto da lombada. */
+:root[data-bancada="sim"][data-paginas-pares="sim"][data-perfil-documento="artbook"] .paginas>.papel[data-paridade="impar"]{grid-column:1}
+:root[data-bancada="sim"][data-paginas-pares="sim"][data-perfil-documento="artbook"] .paginas>.papel[data-paridade="par"]{grid-column:2}
+:root[data-bancada="sim"][data-paginas-pares="sim"][data-perfil-documento="artbook"] .folio .numero .revista{display:inline!important}
+:root[data-bancada="sim"][data-paginas-pares="sim"][data-perfil-documento="artbook"] .folio .numero .simples{display:none!important}
+:root[data-bancada="sim"][data-paginas-pares="sim"][data-perfil-documento="artbook"] .papel[data-paridade="impar"] .grade{grid-template-columns:var(--col-nota) var(--gutter) var(--col-texto)}
+:root[data-bancada="sim"][data-paginas-pares="sim"][data-perfil-documento="artbook"] .papel[data-paridade="impar"] .grade>.coluna-nota{grid-column:1}
+:root[data-bancada="sim"][data-paginas-pares="sim"][data-perfil-documento="artbook"] .papel[data-paridade="impar"] .grade>.coluna-texto{grid-column:3}
