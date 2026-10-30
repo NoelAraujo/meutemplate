@@ -405,20 +405,20 @@ html[data-perfil-documento="tcc-unip"] .unip-ficha-quadro p {
 html[data-perfil-documento="tcc-unip"] .unip-ficha-quadro .unip-ficha-autor {
   text-indent: 0;
 }
-html[data-perfil-documento="tcc-unip"] .unip-ficha-obra {
-  margin-top: 1mm !important;
+html[data-perfil-documento="tcc-unip"] .unip-ficha-quadro .unip-ficha-obra {
+  margin-top: 1mm;
 }
 html[data-perfil-documento="tcc-unip"] .unip-ficha-obra [data-campo="titulo"] {
   text-transform: uppercase;
 }
-html[data-perfil-documento="tcc-unip"] .unip-ficha-extensao {
-  margin-top: 1mm !important;
+html[data-perfil-documento="tcc-unip"] .unip-ficha-quadro .unip-ficha-extensao {
+  margin-top: 1mm;
 }
-html[data-perfil-documento="tcc-unip"] .unip-ficha-natureza {
-  margin-top: 3mm !important;
+html[data-perfil-documento="tcc-unip"] .unip-ficha-quadro .unip-ficha-natureza {
+  margin-top: 3mm;
 }
-html[data-perfil-documento="tcc-unip"] .unip-ficha-assuntos {
-  margin-top: 3mm !important;
+html[data-perfil-documento="tcc-unip"] .unip-ficha-quadro .unip-ficha-assuntos {
+  margin-top: 3mm;
 }
 html[data-perfil-documento="tcc-unip"] .unip-ficha-creditos {
   position: absolute;
