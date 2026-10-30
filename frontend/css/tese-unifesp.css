@@ -118,8 +118,8 @@ html[data-perfil-documento="tese-unifesp"] .cabecalho-corrente {
   color: #000;
 }
 html[data-perfil-documento="tese-unifesp"] .folio .regua { display: none; }
-html[data-perfil-documento="tese-unifesp"] .folio .numero .revista { display: none !important; }
-html[data-perfil-documento="tese-unifesp"] .folio .numero .simples { display: inline !important; }
+html[data-perfil-documento="tese-unifesp"] .folio .numero .revista { display: none; }
+html[data-perfil-documento="tese-unifesp"] .folio .numero .simples { display: inline; }
 html[data-perfil-documento="tese-unifesp"] .papel:is([data-estilo-pagina="plain"], [data-estilo-pagina="empty"]) .folio {
   display: none;
 }
