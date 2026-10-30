@@ -422,7 +422,7 @@ html[data-perfil-documento="tg-ita"] .pagina-pretextual.lista.siglas .tabela-lis
   padding: 0;
 }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.lista.siglas .tabela-lista-sem-bordas td {
-  border: 0 !important;
+  border: 0;
   outline: 0;
   padding: 0;
   vertical-align: baseline;
