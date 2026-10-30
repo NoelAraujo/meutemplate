@@ -595,14 +595,14 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
 
     @staticmethod
     def _id_de_nome(nome):
-        """O id é o nome da pasta: só letras minúsculas, dígitos, - e _.
+        """O id é o nome da pasta: letras maiúsculas/minúsculas, dígitos, - e _.
 
-        Acentos caem ("Física" → "fisica"). O `idDeNome` do
-        src/ui/persistencia.mjs faz a mesma conta para mostrar a prévia.
+        Acentos caem ("Física" → "Fisica"). O `idDeNome` do
+        src/ui/armazem.mts faz a mesma conta para mostrar a prévia.
         """
         sem_acento = ''.join(c for c in unicodedata.normalize('NFKD', str(nome))
                              if not unicodedata.combining(c))
-        return re.sub(r'[^a-z0-9_-]+', '-', sem_acento.lower()).strip('-_')[:50]
+        return re.sub(r'[^A-Za-z0-9_-]+', '-', sem_acento).strip('-_')[:50]
 
     def _rota_cloud(self, caminho):
         """Verifica se a rota começa com /api/cloud/v1/."""
