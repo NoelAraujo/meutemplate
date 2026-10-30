@@ -1,7 +1,6 @@
 {
   "!important": {
     "frontend/css/abertura-paginas.css": 2,
-    "frontend/css/academico.css": 2,
     "frontend/css/aparencia-editor.css": 4,
     "frontend/css/artbook.css": 3,
     "frontend/css/bancada.css": 7,
@@ -14,10 +13,9 @@
     "frontend/css/mobile-editor.css": 8,
     "frontend/css/modo-sugerir.css": 3,
     "frontend/css/ribbon-editor.css": 1,
-    "frontend/css/tcc-unip.css": 6,
-    "frontend/css/tese-ita.css": 4,
-    "frontend/css/tese-unifesp.css": 4,
-    "frontend/css/tg-ita.css": 1,
+    "frontend/css/tcc-unip.css": 2,
+    "frontend/css/tese-ita.css": 2,
+    "frontend/css/tese-unifesp.css": 2,
     "frontend/css/ui.css": 35,
     "frontend/src/ui/revisao-citacoes.mts": 2,
     "frontend/svelte/src/componentes/EditorCompleto.svelte": 4

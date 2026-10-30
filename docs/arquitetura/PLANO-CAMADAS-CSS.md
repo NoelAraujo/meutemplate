@@ -248,15 +248,24 @@ iguais**. Build passou. Orçamento atualizado: **93 `!important`, 14 `:global`**
 
 ## Fase 3 — Perfis (17 em 5 arquivos)
 
-- [ ] **Piloto `tese-ita`**: dos 4 `!important`, 2 são de fólio e 2 são de
+- [x] **Piloto `tese-ita`**: dos 4 `!important`, 2 são de fólio e 2 são de
       impressão (`white-space` e `overflow`). Remover os 2 de fólio e conferir
       simples, duas páginas e impressão; tratar os outros 2 na Fase 4
-- [ ] Se o piloto provar: `tese-unifesp` (4), `tcc-unip` (6), `academico` (2),
+- [x] Se o piloto provar: `tese-unifesp` (4), `tcc-unip` (6), `academico` (2),
       `tg-ita` (1), separando antes os de impressão para a Fase 4. Os 17 da
-      contagem inicial não são todos de fólio
-- [ ] **Um commit por perfil** — reverter um não afeta os outros
+      contagem inicial não são todos de fólio.
+      GPT Luna `css_inventario`: `academico.css`/`tese-unifesp.css`;
+      GPT Luna `css_verificacao`: `tcc-unip.css`/`tg-ita.css`.
+      Coordenador valida o conjunto e grava um commit por perfil
+- [x] **Um commit por perfil** — reverter um não afeta os outros
 
-## Fase 4 — Impressão (~13)
+Aceite da Fase 3: **112 imagens padrão idênticas + 310 itens suplementares
+iguais**, build passou. Restam nos perfis apenas os 6 importantes de impressão,
+tratados na Fase 4. Total corrente: **82**. Commits por perfil:
+`tese-ita` cad5335, `academico` ece5ed0, `tese-unifesp` 7103dc5,
+`tcc-unip` 066fd72, `tg-ita` 1a4d208.
+
+## Fase 4 — Impressão (33 declarações em 32 blocos, levantamento atualizado)
 
 - [x] Preparar mapa de impressão por fonte e conflitos ao mover para `utilidades`
       — GPT Luna `css_metrica`; saída exclusiva
