@@ -24,8 +24,8 @@
 zero em componentes/perfis/impressão. **15 → 13 `:global` legados** na ponte
 Svelte. Prebuild e orçamento ativos; Docker inclui o verificador.
 **409 imagens finais idênticas**, sondas, PDFs e testes aprovados no escopo da
-migração. O gate de publicação mantém duas pendências preexistentes, detalhadas
-no [resultado final](css-camadas/RESULTADO.md).
+migração. O gate de publicação passa após a confirmação de autoria e origem
+pelo responsável em 2026-10-30; ver o [resultado final](css-camadas/RESULTADO.md).
 Referências anexadas ao commit da Fase 1 em [nota Git](css-camadas/REFERENCIAS-VISUAIS.md).
 Os levantamentos e propostas nas fases abaixo registram o percurso histórico;
 o contrato atual está no `AGENTS.md` e no orçamento CSS.

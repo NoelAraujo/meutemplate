@@ -10,7 +10,7 @@
 > **CSS em camadas — concluído em 2026-10-30:** 105 → 1 importante
 > estrutural, zero em componentes/perfis/impressão; orçamento conferido no
 > prebuild. Plano e provas em `PLANO-CAMADAS-CSS.md` e
-> `css-camadas/RESULTADO.md` (inclui a pendência preexistente do gate de publicação).
+> `css-camadas/RESULTADO.md` (inclui a resolução dos alertas do gate de publicação).
 
 ---
 
@@ -182,8 +182,8 @@ a do arquivo. O `construir.sh` e o `origem/` da pasta dizem de onde veio.
 T3/T4 e por dois itens pequenos.
 
 **Pré-requisitos:**
-- T3 e T4 concluídos, e `--publicacao` passando (hoje reprova em 1 item:
-  `referencia/artbook.cls` — confirmar autoria/licença).
+- T3 e T4 concluídos, e `--publicacao` passando (gate aprovado em 2026-10-30
+  após confirmação autoral da classe e registro de procedência do logo ITA).
 - Preencher o titular no `NOTICE` (está `<TITULAR — PREENCHER>`).
 - Bot de aceite do CLA (hoje o aceite é manual na PR).
 - **Resolver a branch.** O repo está em `feat/lista-blocos-por-pagina`, com um

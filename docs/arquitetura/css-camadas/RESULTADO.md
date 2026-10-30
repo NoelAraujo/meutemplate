@@ -78,12 +78,14 @@ O detector visual estático apontou quatro recomendações já presentes na base
 (fontes e bordas de acento); os quatro snippets foram confirmados em `cebce29`.
 A tipografia institucional e a aparência existente foram preservadas.
 
-**Gate de publicação:** continua reprovando dois arquivos de referência,
-com a mesma saída na worktree da Fase 1 (`c92fcd5`) e sem alterações dos
-arquivos ou do gate desde a base `cebce29`:
-`referencia/classes/ita/Cap0/ita_logo.jpg` e `referencia/artbook.cls`.
-Ele pede confirmação de autoria/licença; os materiais não foram removidos.
-Essa pendência preexistente está registrada, sem publicar nem alterar a infra.
+**Gate de publicação:** aprovado após a confirmação do responsável em
+2026-10-30. No encerramento da migração havia dois alertas preexistentes:
+`referencia/artbook.cls` e `referencia/classes/ita/Cap0/ita_logo.jpg`.
+A autoria da classe e a declaração de origem livre do logo na Wikipedia foram
+registradas em `referencia/README.md` e `referencia/classes/ita/LEIA-ME.md`.
+O gate deixou de classificar a classe própria como material de terceiros e
+reconhece o hash exato do logo revisado. Os assets foram preservados.
+Não houve publicação nem alteração de infraestrutura.
 
 ## Commits de implementação
 

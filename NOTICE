@@ -32,7 +32,8 @@ Este repositório inclui bibliotecas copiadas manualmente para dentro da árvore
 > automáticas de verificação NÃO cobrem código vendorizado. Enquanto a auditoria
 > não for concluída, este NOTICE não pode ser considerado completo.
 
-A classe LaTeX `referencia/artbook.cls` é do PRÓPRIO EDITOR (escrita para ele) e é
+A classe LaTeX `referencia/artbook.cls` é autoral do responsável pelo projeto
+(com auxílio de IA, confirmado em 2026-10-30), sob a AGPL-3.0 do projeto, e é
 o que o pacote exportado embute no perfil Artbook. Ver `referencia/README.md`.
 
 As classes INSTITUCIONAIS que o pacote leva por perfil estão vendorizadas em

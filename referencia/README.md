@@ -8,6 +8,14 @@ esta pasta acompanha a aplicação e não depende do diretório pai:
 ../../artbook.cls        <- fonte original do projeto Overleaf, se disponível
 ```
 
+## Autoria e licença
+
+Em 2026-10-30, o responsável pelo projeto confirmou que escreveu a classe
+`artbook.cls` com auxílio de IA e que ela é integralmente autoral. A classe
+integra o código próprio do projeto, sob a AGPL-3.0 registrada no `NOTICE`.
+A referência bibliográfica de inspiração visual no cabeçalho não identifica
+uma implementação de terceiros incorporada à classe.
+
 ## Por que a cópia existe
 
 O `README.md` da raiz e o `artbook.css` citam o `.cls` **linha por linha** no

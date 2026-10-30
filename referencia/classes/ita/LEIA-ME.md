@@ -21,7 +21,17 @@ A capa do TG (`\maketgcover`, l.534) inclui `Cap0/ita_logo` — por isso a pasta
 decisão de produto registrada para o editor: o produto reproduz o modelo que a
 instituição publica, e a marca do ITA já está na capa do TG ITA do editor
 (`.marca-ita`, em `css/tg-ita.css`, no lugar medido do modelo). O arquivo vem do
-mesmo pacote oficial da classe, coberto pelo `LICENSE` (GPL-2) que está aqui.
+mesmo pacote oficial da classe.
+
+Em **2026-10-30**, o responsável pelo projeto confirmou que obteve o logo do
+ITA na **Wikipedia, sob licença livre**. Essa é a declaração de procedência
+registrada para a revisão do gate; a página exata e a modalidade da licença
+não foram fornecidas. Não atribuímos automaticamente a licença da classe ao
+logo. O gate reconhece somente o JPG com o hash abaixo.
+
+Este JPG horizontal não é o escudo `frontend/imagens/instituicoes/ita.svg`:
+a atribuição específica de CC BY-SA 4.0 desse SVG está no LEIA-ME daquela pasta
+e não deve ser transferida entre variantes.
 
 ## Licença
 

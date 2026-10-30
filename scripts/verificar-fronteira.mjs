@@ -14,6 +14,7 @@
  * Sai com código != 0 se qualquer regra reprovar.
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { join, relative, extname, sep } from 'node:path';
@@ -192,8 +193,8 @@ for (const arquivo of arquivos()) {
 // (ver .gitignore): o material de preço fica no disco e fora do HISTÓRICO,
 // porque histórico publicado não se limpa com `git rm`.
 //
-// O que este portão pega é o material de TERCEIROS versionado, que não é
-// licença de software: é documento institucional e logotipo.
+// O portão pede revisão de procedência para documentos e logotipos versionados.
+// Materiais com procedência registrada podem ter exceção específica abaixo.
 // ---------------------------------------------------------------------------
 const publicacao = process.argv.includes('--publicacao');
 if (publicacao) {
@@ -211,8 +212,8 @@ if (publicacao) {
     }
   }
 
-  // Documentos normativos e marcas de terceiros: o editor implementa o formato,
-  // mas não pode redistribuir o documento nem a logo.
+  // Documentos e marcas precisam de procedência registrada; a extensão sozinha
+  // não determina se a redistribuição é permitida.
   //
   // ARQUIVOS COMPACTADOS entram na lista de propósito: um `.zip` do template da
   // faculdade passa batido por uma varredura que só olha a extensão final, e foi
@@ -220,15 +221,19 @@ if (publicacao) {
   // versionado com o wallpaper e o fluxograma institucionais dentro, sem que o
   // gate reclamasse. Quem esconde o arquivo num arquivo contorna o gate.
   const TERCEIROS = /\.(pdf|docx?|pptx?|xlsx?|zip|tar\.gz|tgz|7z|rar)$|logo.*\.(png|jpe?g|svg)$/i;
+  // Confirmação do responsável em 2026-10-30: Wikipedia, licença livre.
+  // Procedência e distinção das variantes: referencia/classes/ita/LEIA-ME.md.
+  // O hash limita a revisão a este asset; uma substituição pede nova revisão.
+  const MARCA_ITA_REVISADA = '7cb2e1a8c4eb96cb037c022979511b8b3b839bfa189fc244226424a95733cff1';
   for (const arquivo of versionados) {
+    if (arquivo === 'referencia/classes/ita/Cap0/ita_logo.jpg'
+        && createHash('sha256').update(readFileSync(join(RAIZ, arquivo))).digest('hex') === MARCA_ITA_REVISADA) continue;
     if (TERCEIROS.test(arquivo)) {
       anotar(arquivo, 0, 'material de terceiros versionado: confirmar licença ou remover antes de publicar');
     }
   }
-  if (versionados.includes('referencia/artbook.cls')) {
-    anotar('referencia/artbook.cls', 0,
-      'material de terceiros: confirmar autoria/licença da classe LaTeX antes de publicar');
-  }
+  // artbook.cls é implementação autoral do responsável pelo projeto,
+  // confirmada em 2026-10-30; ver referencia/README.md e NOTICE.
 }
 
 // ---------------------------------------------------------------------------
