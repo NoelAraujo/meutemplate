@@ -61,6 +61,15 @@ título de seção/capítulo.** O helper `proibirDisplayNoTexto` em
 - `frontend/svelte/src/motor/editorCompleto.ts` (boot do editor, ~linha 68) **tem que importar `bancada.js`**, não `bancada.mts`. Com `.mts` o build passa, nenhum erro aparece no console, e todos os botões da bancada morrem silenciosamente — bug confirmado em produção duas vezes.
 - **Regra geral para a migração TS**: ao renomear `X.mjs`→`X.mts` (módulo puro), nunca reescreva imports que apontam para `X.js` (módulo de wiring) — são arquivos diferentes com papéis diferentes. Antes de trocar um specifier, cheque se o módulo-alvo tem efeito colateral (listeners, `document.`, `localStorage`).
 
+### CSS da bancada: um dono por regra (a armadilha do `:not()`)
+
+O editor tem **um shell**: `frontend/css/bancada.css` (grade `trilho | painel | folha`, área, painel, recolher, navegador). O shell antigo de três painéis saiu do `ui.css`; o que restou dele é histórico e não deve voltar.
+
+- **`data-bancada="sim"`** no `<html>` é o interruptor, escrito por `src/ui/aparencia-inicial.ts` antes da montagem. Não use outro nome para “modo novo”.
+- **Ao guardar uma regra antiga** com `:root:not([data-bancada="sim"]) …`, confira **o que a regra nova herdava dela**. Foi assim que uma limpeza derrubou a bancada: o `.app` refinado só declarava `grid-template-columns`, herdava `display:grid` do antigo — ao guardar o antigo, o `.app` virou `block`, a `.area` cresceu para 1820 px e a rolagem interna morreu. **`display`, `position` e `overflow` são os que somem primeiro.** Hoje o dono declara tudo (`display:grid` incluído).
+- **`!important` só com motivo escrito**: fólio contra CSS de perfil (`.folio .numero .revista/.simples`), impressão, popover da barra e sobreposição do painel de aparência. Fora desses, use especificidade.
+- **Teste de guarda**: `testes/reconstrucao-svelte/testes-paridade.py` afirma `display:grid` no `.app` e que a `.area` rola — se a bancada perder o shell, ele acusa antes de virar bug de tela.
+
 ### Editor × disco
 
 Arquivos que um agente edita fora do IDE podem ser sobrescritos por buffers antigos abertos no editor, revertendo a mudança em silêncio. Já aconteceu com `app.ts`, `pretextuais-ita-folhas.mts` e `editorCompleto.ts`. Se um diff inexplicado aparecer num arquivo recém-editado, suspeitar de buffer antigo salvo por cima.

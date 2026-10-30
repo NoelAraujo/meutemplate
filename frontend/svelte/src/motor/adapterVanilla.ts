@@ -19,6 +19,7 @@ import { blocks, paletaPorCategoria } from '../../../src/blocks/registry.ts';
 import { COLUNA, TIPO_BLOCO } from '../../../src/constants.js';
 import { paginar, limparCacheDeMedidas } from '../../../src/paginar.ts';
 import { esc } from '../../../src/esc.ts';
+import { folioHTML } from '../../../src/app/folio-html.mts';
 import { criarEditor } from '../../../src/editar.ts';
 import { abrir, serializar, paraNDJSON } from '../../../src/projeto.mts';
 import { catalogoPadrao, resolverPerfil, estiloDoPerfil } from '../../../src/perfis/documento.mts';
@@ -70,12 +71,6 @@ function alturaPapelMm(): number {
     getComputedStyle(document.documentElement).getPropertyValue('--papel-h')
   );
   return valor || ALTURA_PAPEL_PADRAO_MM;
-}
-
-function folioHTML(p: Pagina): string {
-  return `<div class="folio" aria-hidden="true"><div class="regua"></div>`
-    + `<div class="numero"><span class="revista">${esc(p.folio)}</span>`
-    + `<span class="simples">${esc(p.folioSimples)}</span></div></div>`;
 }
 
 /**

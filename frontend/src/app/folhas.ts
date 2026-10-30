@@ -12,6 +12,7 @@ import { $, elPaginas, elVazio } from './dom.ts';
 import { estado } from './estado.ts';
 import * as st from '../state.ts';
 import { esc } from '../esc.ts';
+import { folioHTML } from './folio-html.mts';
 import { referenciasCitadas } from '../exportar.ts';
 import { atualizarEmpilhamentoPretextuais } from '../ui/empilhar-pretextuais.mts';
 import { marcarSelecao, pintarPiscada } from './selecao.ts';
@@ -37,12 +38,6 @@ function cabecalhoCorrenteHTML(p: Pick<PaginaFinal, "cabecalhoCorrente" | "numer
     + `<span class="secao">${esc(p.cabecalhoCorrente)}</span>`
     + `<span class="separador">|</span>`
     + `<span class="pagina">${esc(p.numeroCorrente)}</span></div>`;
-}
-
-function folioHTML(p: Pick<PaginaFinal, "folio" | "folioSimples">) {
-  return `<div class="folio" aria-hidden="true"><div class="regua"></div>`
-    + `<div class="numero"><span class="revista">${esc(p.folio)}</span>`
-    + `<span class="simples">${esc(p.folioSimples)}</span></div></div>`;
 }
 
 function desenharFolhas(paginas: PaginaFinal[]) {

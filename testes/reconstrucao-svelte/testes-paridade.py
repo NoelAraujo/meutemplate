@@ -21,6 +21,11 @@ with sync_playwright() as p:
     page.wait_for_function('window.__artbook && document.querySelector("#paleta button")')
     for id_ in original.ids:
         assert page.locator(f'[id="{id_}"]').count() == 1, id_
+    # A bancada é a ÚNICA dona da grade do `.app`. Se alguém guardar a regra
+    # antiga com `:not()` e esquecer o que a nova herdava dela, o `.app` vira
+    # `block`, a `.area` cresce além da janela e a rolagem interna morre.
+    assert page.locator('main.app').evaluate(
+        'el => getComputedStyle(el).display') == 'grid', 'a bancada perdeu o display:grid'
     assert page.locator('main.app > .painel-dir').count() == 0
     assert page.locator('.painel-esq #inspetor').count() == 1
     page.locator('#tab-inserir').click()
