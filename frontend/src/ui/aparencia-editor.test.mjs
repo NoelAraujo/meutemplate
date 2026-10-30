@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CHAVES_CORES, TEMAS_EDITOR, aparenciaPadrao, importarAparencia,
-  lerAparenciaSalva, cssDaAparencia, temaDaPaleta,
+  lerAparenciaSalva, cssDaAparencia, temaDaPaleta, temaDoPerfil, aparenciaDoPerfil, coresEscurasDoTema,
 } from './aparencia-editor-modelo.mts';
 
 test('todos os temas sobrevivem ao JSON sem perder contraste, cores ou raios', () => {
@@ -24,7 +24,7 @@ test('paleta parcial preserva ajustes locais e não importa a cor do papel do mo
   assert.equal(next.pageRadius, 0);
   assert.equal('paper' in next.colors, false);
   assert.equal('ink' in next.colors, false);
-  assert.equal(anterior.colors.accent, '#5267d8');
+  assert.equal(anterior.colors.accent, '#475569');
 });
 
 test('rejeita entradas inválidas atomicamente, inclusive raios e versões', () => {
@@ -43,7 +43,49 @@ test('preferências corrompidas voltam ao padrão sem bloquear o boot', () => {
 
 test('CSS exportado contém só tokens da interface e raios da prévia', () => {
   const css = cssDaAparencia(aparenciaPadrao());
-  assert.match(css, /--editor-accent: #5267d8;/);
+  assert.match(css, /--editor-accent: #475569;/);
   assert.match(css, /--editor-raio-paginas: 6px;/);
   assert.doesNotMatch(css, /--papel|--ink|--paper|\.papel|@page/);
+});
+
+function contraste(a, b) {
+  const luminancia = cor => {
+    const [r,g,b] = cor.match(/[a-f0-9]{2}/gi).map(v => parseInt(v,16)/255)
+      .map(v => v <= .04045 ? v/12.92 : ((v+.055)/1.055)**2.4);
+    return .2126*r + .7152*g + .0722*b;
+  };
+  const [clara,escura] = [luminancia(a),luminancia(b)].sort((a,b)=>b-a);
+  return (clara+.05)/(escura+.05);
+}
+
+test('temas institucionais cobrem os templates e preservam escolhas manuais até a troca', () => {
+  assert.deepEqual(TEMAS_EDITOR.map(t => t.id), ['meutemplate','ita','usp','unip','unifesp','fapesp']);
+  for (const [perfil,id] of [['artbook','meutemplate'],['pagina-limpa','meutemplate'],['tg-ita','ita'],['tese-ita','ita'],['usp-ifsc','usp'],['usp-ifsc-en','usp'],['tcc-unip','unip'],['tese-unifesp','unifesp'],['fapesp-regular','fapesp'],['fapesp-bolsas','fapesp']]) {
+    assert.equal(temaDoPerfil(perfil).id,id);
+  }
+  const ita = aparenciaDoPerfil(aparenciaPadrao(), 'tg-ita');
+  const manual = { ...ita, colors: { ...temaDoPerfil('usp-ifsc').colors } };
+  const salvo = lerAparenciaSalva(JSON.stringify(manual));
+  assert.deepEqual(aparenciaDoPerfil(salvo, 'tg-ita').colors, manual.colors);
+  assert.deepEqual(aparenciaDoPerfil(salvo, 'tese-ita').colors, ita.colors);
+  assert.equal(aparenciaDoPerfil(salvo, 'tcc-unip').temaTemplate, 'unip');
+});
+
+test('todos os temas claros e escuros têm contraste legível nos controles e na estrutura', () => {
+  for (const tema of TEMAS_EDITOR) for (const c of [tema.colors,coresEscurasDoTema(tema)]) {
+    for (const [texto,fundo] of [['titleText','title'],['text','ribbon'],['muted','ribbon'],['text','panel'],['muted','panel'],['text','selected'],['onAccent','accent']]) {
+      assert.ok(contraste(c[texto],c[fundo]) >= 4.5, `${tema.id}: ${texto}/${fundo}`);
+    }
+  }
+});
+
+test('a antiga paleta USP é atualizada sem apagar cores personalizadas', () => {
+  const antiga = { ...aparenciaPadrao(), colors: {
+    title: '#1b3a6b', titleText: '#ffffff', ribbon: '#ffffff', panel: '#eef6f7',
+    canvas: '#163c47', text: '#183c48', muted: '#496773', border: '#c9dde1',
+    accent: '#007884', onAccent: '#ffffff', selected: '#d8eef0',
+  } };
+  assert.deepEqual(lerAparenciaSalva(JSON.stringify(antiga)).colors, temaDoPerfil('usp-ifsc').colors);
+  const personalizada = { ...antiga, colors: { ...antiga.colors, accent: '#123456' } };
+  assert.deepEqual(lerAparenciaSalva(JSON.stringify(personalizada)), personalizada);
 });

@@ -1,14 +1,15 @@
 /* Preferências da interface: nunca modifica medidas, cores ou conteúdo do livro. */
-:root[data-editor-refinado] {
- --editor-title:#2b2a29;--editor-title-text:#f5f3f1;--editor-ribbon:#fff;--editor-panel:#f3f4fd;--editor-canvas:#241026;
- --editor-text:#24364b;--editor-muted:#5c697a;--editor-border:#dce3ed;--editor-accent:#5267d8;--editor-on-accent:#fff;--editor-selected:#e8ebfc;
+:root[data-bancada] {
+ --editor-title:#2b2a29;--editor-title-text:#f5f3f1;--editor-ribbon:#fff;--editor-panel:#f1f3f6;--editor-canvas:#292e36;
+ --editor-text:#24364b;--editor-muted:#5c697a;--editor-border:#dce3ed;--editor-accent:#475569;--editor-on-accent:#fff;--editor-selected:#e7ecf2;
  --editor-raio-cards:8px;--editor-raio-paginas:6px;
  --ui-fundo:var(--editor-canvas);--ui-painel:color-mix(in srgb,var(--editor-ribbon) 97%,var(--editor-text));--ui-painel-2:var(--editor-panel);
  --ui-texto:var(--editor-text);--ui-suave:var(--editor-muted);--ui-linha:var(--editor-border);--ui-linha-forte:color-mix(in srgb,var(--editor-border) 70%,var(--editor-text));
  --ui-acento:var(--editor-accent);--ui-acento-fraco:var(--editor-selected);--ui-acento-texto:var(--editor-on-accent);
 }
 .aparencia-editor[hidden]{display:none!important}
-.aparencia-editor{position:absolute;left:52px;top:0;bottom:0;z-index:45;width:min(300px,calc(100% - 52px));padding:16px;overflow:auto;overscroll-behavior:contain;background:var(--ui-painel,#fafafa);color:var(--editor-text,#24364b);border-right:1px solid var(--editor-border,#dce3ed);box-shadow:6px 0 18px #0002;font:13px/1.5 Ubuntu,system-ui,sans-serif;scrollbar-width:thin;scrollbar-color:var(--editor-border,#dce3ed) transparent}
+/* A gaveta precisa ficar acima do inspetor e de sua alça de redimensionamento. */
+.aparencia-editor{position:absolute;left:52px;top:0;bottom:0;z-index:90;width:min(300px,calc(100% - 52px));padding:16px;overflow:auto;overscroll-behavior:contain;background:var(--ui-painel,#fafafa);color:var(--editor-text,#24364b);border-right:1px solid var(--editor-border,#dce3ed);box-shadow:6px 0 18px #0002;font:13px/1.5 Ubuntu,system-ui,sans-serif;scrollbar-width:thin;scrollbar-color:var(--editor-border,#dce3ed) transparent}
 .aparencia-editor *{box-sizing:border-box}
 .aparencia-editor-topo{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
 .aparencia-editor h2{font-size:16px;font-weight:500;margin:0}
@@ -52,12 +53,13 @@
 .aparencia-editor-status{font-size:12px;line-height:1.5;color:var(--editor-muted,#5c697a);margin:14px 0 0}
 .aparencia-editor-status-erro{color:#b3261e}
 .aparencia-editor :is(button,input,select,summary,a):focus-visible{outline:2px solid var(--editor-accent,#5267d8);outline-offset:2px}
-@media screen{html[data-editor-refinado] .papel{border-radius:var(--editor-raio-paginas,6px)}}
+@media screen{html[data-bancada] .papel{border-radius:var(--editor-raio-paginas,6px)}}
 @media(max-width:480px){.aparencia-editor{left:44px;width:calc(100% - 44px);max-width:300px;padding:14px}.aparencia-editor-cor{grid-template-columns:minmax(0,1fr) 28px 76px;gap:5px}}
 @media print{.aparencia-editor{display:none!important}}
 /* No celular, a navegação da folha não cobre os controles do painel aberto. */
 @media(max-width:850px){html[data-aparencia-aberta="sim"] .nav-paginas{visibility:hidden;pointer-events:none}}
-:root[data-editor-refinado] .aparencia-editor{background:color-mix(in srgb,var(--editor-ribbon) 97%,var(--editor-text));color:var(--editor-text)}
-/* A gaveta precisa ficar acima do inspetor e de sua alça de redimensionamento. */
-.aparencia-editor{z-index:90}
+:root[data-bancada] .aparencia-editor{background:color-mix(in srgb,var(--editor-ribbon) 97%,var(--editor-text));color:var(--editor-text)}
 :root[data-aparencia-aberta="sim"] #divisor-painel-esq{visibility:hidden;pointer-events:none}
+
+.aparencia-editor-tema[hidden]{display:none!important}
+.aparencia-editor-galeria .aparencia-editor-mini-ribbon{background:var(--editor-ribbon)}

@@ -73,6 +73,8 @@ export interface PerfilDocumento {
    * e um parágrafo nela seria erro de composição.
    */
   colunasLivres?: boolean;
+  /** Permite trocar a fonte dos trechos; ausente preserva a tipografia do modelo. */
+  fontesLivres?: boolean;
 }
 
 export type CatalogoDePerfis = readonly PerfilDocumento[];
@@ -90,6 +92,7 @@ export interface EntradaDePerfil {
   termos?: unknown;
   identidade?: unknown;
   colunasLivres?: unknown;
+  fontesLivres?: unknown;
 }
 
 /** O resultado de `validarSelecaoPerfil`. */
@@ -226,20 +229,20 @@ const GRUPOS: Array<{ id: string; nome: string; identidade: IdentidadeDeGrupo; p
     identidade: IDENTIDADES_BASE.Autoral,
     perfis: [
       {
-        id: 'artbook', versao: 1, nome: 'Artbook',
+        id: 'artbook', fontesLivres: true, versao: 1, nome: 'Artbook',
         css: ['css/artbook.css'], composicao: 'duas-colunas',
         descricao: 'Livro em duas colunas independentes.',
         termos: ['livro', 'revista', 'editorial', 'apostila'],
       },
       {
         // Folha em branco, sem nada obrigatório: o usuário insere o que quiser.
-        id: 'pagina-limpa', versao: 1, nome: 'Página limpa · 1 coluna',
+        id: 'pagina-limpa', fontesLivres: true, versao: 1, nome: 'Página limpa · 1 coluna',
         css: ['css/academico.css', 'css/pagina-limpa.css'], composicao: 'uma-coluna',
         descricao: 'Folha A4 em branco, uma coluna, sem capa nem sumário: você adiciona o que precisar.',
         termos: ['limpa', 'simples', 'branca', 'a4', 'uma coluna', 'folha', 'anotação', 'resumo'],
       },
       {
-        id: 'pagina-duas-colunas', versao: 1, nome: 'Página limpa · 2 colunas',
+        id: 'pagina-duas-colunas', fontesLivres: true, versao: 1, nome: 'Página limpa · 2 colunas',
         css: ['css/academico.css', 'css/pagina-limpa.css'], composicao: 'duas-colunas',
         colunasLivres: true,
         descricao: 'Folha A4 em branco com duas colunas iguais: cada bloco vai para a coluna que você escolher.',
@@ -402,6 +405,7 @@ export function criarCatalogoPerfis(lista: readonly EntradaDePerfil[]): Catalogo
       termos: Object.freeze(termos),
       identidade: Object.freeze(identidadeDoGrupo(grupo, origem.identidade)),
       colunasLivres: origem.colunasLivres === true,
+      fontesLivres: origem.fontesLivres === true,
     });
   }));
 }

@@ -21,11 +21,11 @@ export const lista: DefinicaoBloco = {
   fatias: (b, ctx) => {
     const contadorMat = { prox: 0 };
     const contexto = meio(ctx, b, 'itens');
-    const itens = String(b.dados?.itens || '').split('\n').map((l) => l.trim()).filter(Boolean)
+    const itens = String(b.dados?.itens || '').split('\n')
       .map((linha) => {
         const { pedacos } = analisar(linha, ctx.contadorNotas, contadorMat);
         return {
-          html: html(pedacos, contexto),
+          html: html(pedacos, contexto) || '<br>',
           notas: pedacos.filter((p) => p.fn != null).map((p) => ({ n: p.fn, texto: p.nota })),
         };
       });

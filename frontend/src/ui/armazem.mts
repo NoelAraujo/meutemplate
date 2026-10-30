@@ -75,7 +75,7 @@ export interface Armazem {
 /** Espelho do `_id_de_nome` do serve.py: o id é o nome da pasta. */
 export function idDeNome(nome: string): string {
   return String(nome).normalize('NFKD').replace(/[̀-ͯ]/g, '')
-    .toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^[-_]+|[-_]+$/g, '').slice(0, 50);
+    .replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^[-_]+|[-_]+$/g, '').slice(0, 50);
 }
 
 /** sha256 dos bytes, 16 hex — a mesma revisão do serve.py. */

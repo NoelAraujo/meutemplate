@@ -35,6 +35,7 @@ import type { EstiloCitacao } from './perfis/estilo-citacao.mts';
 import { chamadaEhNumerica } from './perfis/estilo-citacao.mts';
 import { COLUNA, TIPO_BLOCO } from './constants.ts';
 import { esc } from './esc.ts';
+import { fonteInline, fonteInlineParaTeX, type FonteInlineId } from './fontes-inline.mts';
 
 /**
  * Comandos LaTeX que o editor entende no meio do texto. A regra é a MESMA do
@@ -58,6 +59,7 @@ function fecharChaves(txt: string, ini: number): number {
 
 /** As marcas de formatação de um trecho inline (negrito, itálico…). */
 export interface MarcasInline {
+    fonte?: FonteInlineId;
     b?: boolean;
     i?: boolean;
     mono?: boolean;
@@ -219,6 +221,17 @@ function varrer(
         // `\ref` do LaTeX sabem resolver.
         if (txt[i] === '\\') {
             const alvo = txt.slice(i);
+            const fonte = /^\\fonte\{([a-z]+)\}\{/.exec(alvo);
+            if (fonte && fonteInline(fonte[1]) && prof < LIMITE_DE_PROFUNDIDADE) {
+                const inicio = fonte[0].length - 1;
+                const fim = fecharChaves(alvo, inicio);
+                if (fim >= inicio) {
+                    despejar();
+                    varrer(alvo.slice(inicio + 1, fim), { ...marcas, fonte: fonte[1] as FonteInlineId }, saida, contador, contadorMat, prof + 1);
+                    i += fim + 1;
+                    continue;
+                }
+            }
             const cite = RE_CITE_INI.exec(alvo);
             if (cite) {
                 despejar();
@@ -328,6 +341,7 @@ function htmlDoPedaco(p: Pedaco, ctx: ContextoRender | null): string {
     if (p.u)    s = `<u>${s}</u>`;
     if (p.s)    s = `<s>${s}</s>`;
     if (p.key)  s = `<span class="keyterm">${s}</span>`;
+    if (p.fonte) s = `<span data-fonte-inline="${p.fonte}">${s}</span>`;
     return s;
 }
 
@@ -399,9 +413,28 @@ export function html(pedacos: Pedaco[], ctx: ContextoRender | null = null): stri
     return htmlDePalavras(palavras(pedacos), 0, undefined, ctx);
 }
 
+function semMarcasDeFonte(txt: string, profundidade = 0): string {
+    if (profundidade >= LIMITE_DE_PROFUNDIDADE) return txt;
+    let saida = '';
+    for (let i = 0; i < txt.length;) {
+        const fonte = txt[i] === '\\' ? /^\\fonte\{([a-z]+)\}\{/.exec(txt.slice(i)) : null;
+        if (fonte && fonteInline(fonte[1])) {
+            const inicio = i + fonte[0].length - 1;
+            const fim = fecharChaves(txt, inicio);
+            if (fim >= inicio) {
+                saida += semMarcasDeFonte(txt.slice(inicio + 1, fim), profundidade + 1);
+                i = fim + 1;
+                continue;
+            }
+        }
+        saida += txt[i++];
+    }
+    return saida;
+}
+
 /** Texto puro, para rótulos de lista/paleta (sem marcação). */
 export function textoSimples(marcado: unknown): string {
-    return String(marcado ?? '').replace(/\s+/g, ' ')
+    return semMarcasDeFonte(String(marcado ?? '')).replace(/\s+/g, ' ')
         .replace(/\*\*(.+?)\*\*/g, '$1')
         .replace(/==(.+?)==/g, '$1')
         .replace(/__(.+?)__/g, '$1')
@@ -467,6 +500,7 @@ export function paraLaTeX(marcado: unknown, renderizarTexto: RenderizadorTexto =
         if (p.u)    t = `\\uline{${t}}`;
         if (p.s)    t = `\\sout{${t}}`;
         if (p.key)  t = `\\keyterm{${t}}`;
+        if (p.fonte) t = fonteInlineParaTeX(p.fonte, t);
         return t;
     }).join('');
 }

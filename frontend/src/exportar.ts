@@ -1,3 +1,4 @@
+import { permiteFonteInline } from './fontes-inline.mts';
 // filepath: web/src/exportar.ts
 // ============================================================================
 // EXPORTAÇÃO — o `.tex` e o `.bib` que o usuário baixa.
@@ -136,6 +137,7 @@ function preambulo(doc: DocumentoExportavel, pacote: PacoteDePerfil): string {
     + ' (ver README.md do pacote).\n'
     + `\\documentclass${opcoes.length ? `[${opcoes.join(',')}]` : ''}{${pacote.classe}}\n`
     + pacote.posClasse.map((linha) => `${linha}\n`).join('')
+    + (permiteFonteInline(doc.estilo?.id ?? 'artbook') && JSON.stringify(doc.blocks).includes('\\\\fonte{') ? '\\newcommand{\\meutemplateFontesLivres}{}\n' : '')
     + pacote.adaptadores.map((nome) => `\\usepackage{${nome}}\n`).join('')
     + (temDiagramaCuda ? '\\usepackage{tikz}\n' : '')
     + layoutFolha

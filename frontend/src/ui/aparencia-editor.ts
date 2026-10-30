@@ -1,5 +1,4 @@
-import '../../css/aparencia-editor.css';
-import { CHAVE_APARENCIA, CHAVES_CORES, NOMES_CORES, TOKENS_CORES, TEMAS_EDITOR, aparenciaPadrao, corValida, cssDaAparencia, importarAparencia, lerAparenciaSalva, temaDaPaleta } from './aparencia-editor-modelo.mts';
+import { CHAVE_APARENCIA, CHAVES_CORES, NOMES_CORES, TOKENS_CORES, TEMAS_EDITOR, aparenciaPadrao, corValida, cssDaAparencia, importarAparencia, lerAparenciaSalva, temaDaPaleta, temaDoPerfil, aparenciaDoPerfil, coresEscurasDoTema } from './aparencia-editor-modelo.mts';
 import type { AparenciaEditor, ChaveCor, PaletaEditor } from './aparencia-editor-modelo.mts';
 
 export interface PainelAparenciaEditor {
@@ -35,10 +34,10 @@ export function montarAparenciaEditor(host?: HTMLElement): PainelAparenciaEditor
   const painel = document.createElement('aside'); painel.id = 'aparencia-editor'; painel.className = 'aparencia-editor'; painel.hidden = true; painel.setAttribute('aria-label', 'Suas cores');
   painel.innerHTML = `
     <div class="aparencia-editor-topo"><h2>Suas cores</h2><button type="button" data-aparencia="fechar" aria-label="Fechar Suas cores" title="Fechar Suas cores"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button></div>
-    <p class="aparencia-editor-intro">Escolha um tema ou ajuste cada cor. Suas preferências ficam neste navegador.</p>
-    <label class="aparencia-editor-rotulo" for="aparencia-editor-tema">Tema completo</label><select id="aparencia-editor-tema"><option value="personalizado">Personalizado</option></select>
+    <p class="aparencia-editor-intro">Ao trocar de template, o tema da instituição é ativado. Depois, escolha outro tema ou personalize as cores.</p>
+    <label class="aparencia-editor-rotulo" for="aparencia-editor-tema">Tema da interface</label><select id="aparencia-editor-tema"><option value="personalizado" disabled>Personalizado</option></select>
     <div class="aparencia-editor-galeria" aria-label="Prévias dos temas"></div>
-    <p class="aparencia-editor-fontes">Paletas <a href="https://mycolor.space/?hex=%233D1739&amp;sub=1" target="_blank" rel="noopener">ameixa</a>, <a href="https://mycolor.space/?hex=%23142D4E&amp;sub=1" target="_blank" rel="noopener">navy</a> e <a href="https://mycolor.space/?hex=%23123C35&amp;sub=1" target="_blank" rel="noopener">floresta</a> do ColorSpace.</p>
+    <p class="aparencia-editor-fontes">A aparência da interface não altera a formatação das folhas.</p>
     <details class="aparencia-editor-ajustes" open><summary>Ajustar cores</summary><div class="aparencia-editor-cores"></div></details><div class="aparencia-editor-raios"></div>
     <div class="aparencia-editor-acoes"><button type="button" data-aparencia="desfazer">Desfazer alteração</button><button type="button" data-aparencia="json">Exportar paleta JSON</button><button type="button" data-aparencia="css">Exportar cores CSS</button><button type="button" data-aparencia="importar">Importar paleta JSON</button><button type="button" data-aparencia="restaurar">Restaurar aparência inicial</button></div>
     <input class="aparencia-editor-arquivo" type="file" accept="application/json,.json" hidden><p class="aparencia-editor-status" role="status" aria-live="polite"></p>`;
@@ -61,7 +60,8 @@ export function montarAparenciaEditor(host?: HTMLElement): PainelAparenciaEditor
     button.style.setProperty('--mini-fundo', tema.colors.canvas); button.style.setProperty('--mini-barra', tema.colors.title); button.style.setProperty('--mini-acento', tema.colors.accent);
     button.querySelector<HTMLElement>('.aparencia-editor-tema-nome')!.textContent = tema.nome;
     for (const color of [tema.colors.canvas, tema.colors.accent, tema.colors.selected, tema.colors.ribbon]) { const swatch = document.createElement('i'); swatch.style.backgroundColor = color; button.querySelector('.aparencia-editor-amostras')!.append(swatch); }
-    button.addEventListener('click', () => aplicarTema(tema.id), { signal }); galeria.append(button); miniaturas.set(tema.id, button);
+    button.addEventListener('click', () => aplicarTema(tema.id), { signal });
+    galeria.append(button); miniaturas.set(tema.id, button);
   }
   for (const key of CHAVES_CORES) {
     const row = document.createElement('div'); row.className = 'aparencia-editor-cor'; const label = document.createElement('label'); label.htmlFor = `aparencia-cor-${key}`; label.textContent = NOMES_CORES[key];
@@ -87,14 +87,24 @@ export function montarAparenciaEditor(host?: HTMLElement): PainelAparenciaEditor
   function aplicar(salvar = true): void {
     for (const key of CHAVES_CORES) raiz.style.setProperty(TOKENS_CORES[key], estado.colors[key]);
     raiz.style.setProperty('--editor-raio-cards', `${estado.cardRadius}px`); raiz.style.setProperty('--editor-raio-paginas', `${estado.pageRadius}px`);
-    const tema = temaDaPaleta(estado.colors); seletor.value = tema ?? 'personalizado'; miniaturas.forEach((button, id) => button.setAttribute('aria-pressed', String(id === tema)));
+    const tema = temaDoPerfil(raiz.dataset.perfilDocumento);
+    raiz.dataset.temaInstitucional = tema.id;
+    const escolhido = temaDaPaleta(estado.colors);
+    seletor.value = escolhido ?? 'personalizado';
+    miniaturas.forEach((preview, id) => preview.setAttribute('aria-pressed', String(id === escolhido)));
     controles.forEach((inputs, key) => { inputs.cor.value = estado.colors[key]; if (document.activeElement !== inputs.hex) { inputs.hex.value = estado.colors[key].toUpperCase(); inputs.hex.removeAttribute('aria-invalid'); } });
     controlesRaio.forEach((control, key) => { control.input.value = String(estado[key]); control.output.value = `${estado[key]} px`; }); desfazer.disabled = historico.length === 0;
     if (salvar) { try { localStorage.setItem(CHAVE_APARENCIA, JSON.stringify(estado)); avisar('Aparência salva neste navegador.'); } catch { avisar('Prévia aplicada. O navegador não permitiu salvar as preferências.'); } }
     document.dispatchEvent(new CustomEvent('meutemplate:aparencia-alterada', { detail: { ...estado, colors: { ...estado.colors } } }));
   }
   function alterarCor(key: ChaveCor, valor: string): void { if (!corValida(valor) || estado.colors[key] === valor.toLowerCase()) return; lembrar(key); estado = { ...estado, colors: { ...estado.colors, [key]: valor.toLowerCase() } }; preferenciaExplicita(); aplicar(); }
-  function aplicarTema(id: string): void { const tema = TEMAS_EDITOR.find(item => item.id === id); if (!tema) return; lembrar(); estado = { ...estado, colors: { ...tema.colors } }; preferenciaExplicita(); aplicar(); }
+
+  function aplicarTema(id: string): void {
+    const tema = TEMAS_EDITOR.find(item => item.id === id);
+    if (!tema) return;
+    lembrar(); estado = { ...estado, colors: { ...tema.colors } };
+    preferenciaExplicita(); aplicar();
+  }
   function baixar(nome: string, conteudo: string, tipo: string): void { const url = URL.createObjectURL(new Blob([conteudo], { type: tipo })); const link = document.createElement('a'); link.href = url; link.download = nome; document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
   function aberto(): boolean {
     return incorporado ? !pai!.hidden && raiz.dataset.painelEsq !== 'recolhido' : !painel.hidden;
@@ -130,7 +140,7 @@ export function montarAparenciaEditor(host?: HTMLElement): PainelAparenciaEditor
     const action = (e.target instanceof Element ? e.target.closest<HTMLElement>('[data-aparencia]') : null)?.dataset.aparencia;
     if (action === 'fechar') fechar();
     if (action === 'desfazer') { edicaoAtiva = null; const anterior = historico.pop(); if (anterior) { estado = anterior; preferenciaExplicita(); aplicar(); } }
-    if (action === 'restaurar') { lembrar(); estado = aparenciaPadrao(); preferenciaExplicita(); aplicar(); }
+    if (action === 'restaurar') { lembrar(); estado = aparenciaDoPerfil(aparenciaPadrao(), raiz.dataset.perfilDocumento); preferenciaExplicita(); aplicar(); }
     if (action === 'json') baixar('meutemplate-aparencia.json', JSON.stringify(estado, null, 2), 'application/json');
     if (action === 'css') baixar('meutemplate-aparencia.css', cssDaAparencia(estado), 'text/css');
     if (action === 'importar') arquivo.click();
@@ -149,16 +159,28 @@ export function montarAparenciaEditor(host?: HTMLElement): PainelAparenciaEditor
     ultimoTema = atual;
     if (atual === 'escuro') {
       coresClaras = { ...estado.colors }; guardarCoresClaras();
-      estado = { ...estado, colors: {
-        title: '#20232b', titleText: '#f5f5fa', ribbon: '#242733', panel: '#303546',
-        canvas: '#171923', text: '#edf0f8', muted: '#b8c0d3', border: '#48516a',
-        accent: '#a8b8ff', onAccent: '#20232b', selected: '#3e496d',
-      } };
+      estado = { ...estado, colors: coresEscurasDoTema(TEMAS_EDITOR.find(t => t.id === temaDaPaleta(coresClaras)) ?? temaDoPerfil(raiz.dataset.perfilDocumento)) };
     } else estado = { ...estado, colors: { ...coresClaras } };
     aplicar();
   });
   observarTema.observe(raiz, { attributes: true, attributeFilter: ['data-tema'] });
-  aplicar(false); avisar('Aparência pronta para editar.');
-  const api: PainelAparenciaEditor = { elemento: painel, abrir, fechar, alternar: () => aberto() ? fechar() : abrir(), destruir: () => { destruido = true; abort.abort(); observarTema.disconnect(); visibilidade.disconnect(); painel.remove(); raiz.removeAttribute('data-aparencia-aberta'); painelMontado = null; } };
+  function acompanharPerfil(): void {
+    const perfil = raiz.dataset.perfilDocumento;
+    if (!perfil) return;
+    const proxima = aparenciaDoPerfil(estado, perfil);
+    if (proxima === estado) return;
+    estado = proxima;
+    coresClaras = { ...estado.colors }; guardarCoresClaras();
+    if (raiz.getAttribute('data-tema') === 'escuro') {
+      estado = { ...estado, colors: coresEscurasDoTema(temaDoPerfil(perfil)) };
+    }
+    historico.length = 0;
+    aplicar();
+  }
+  const observarPerfil = new MutationObserver(acompanharPerfil);
+  observarPerfil.observe(raiz, { attributes: true, attributeFilter: ['data-perfil-documento'] });
+  acompanharPerfil();
+  aplicar(false); avisar('Escolha um tema ou personalize as cores.');
+  const api: PainelAparenciaEditor = { elemento: painel, abrir, fechar, alternar: () => aberto() ? fechar() : abrir(), destruir: () => { destruido = true; abort.abort(); observarTema.disconnect(); observarPerfil.disconnect(); visibilidade.disconnect(); painel.remove(); raiz.removeAttribute('data-aparencia-aberta'); painelMontado = null; } };
   painelMontado = api; return api;
 }

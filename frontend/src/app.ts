@@ -1,3 +1,4 @@
+import { permiteFonteInline } from './fontes-inline.mts';
 import { pintarRealceIA } from './ui/realce-ia.mts';
 import { criarIndicadorLimiteFapesp } from './ui/limite-fapesp.ts';
 import { secoesFapespAusentes, indiceDaSecaoFapesp, primeiraSecaoFapesp } from './perfis/roteiro-fapesp.mts';
@@ -110,6 +111,7 @@ function fixarTamanhoDePaginaDoPerfil() {
 function fixarPerfilNaTela(perfil: PerfilDocumento) {
   const familiaAnterior = document.documentElement.dataset.familiaTemplate;
   document.documentElement.dataset.perfilDocumento = perfil.id;
+  document.documentElement.dataset.fontesInline = permiteFonteInline(perfil.id) ? 'sim' : 'nao';
   document.documentElement.dataset.familiaTemplate = perfil.familia;
   // O pôster continua usando os componentes tipográficos de uma coluna; o
   // paginador recebe `poster` diretamente pelo perfil para montar três colunas.
@@ -890,6 +892,7 @@ elLiteral.addEventListener('click', () => {
 estado.editor = criarEditor({
   paginas: elPaginas,
   redesenhar: () => renderizar(),
+  aoEditar: () => agendarAutoSalvar(),
   notas: () => estado.tela.notas,
   aoSelecionar: lista.selecionarDoEditor,
   aoIniciarComposicao: colaboracao.iniciarComposicaoColaborativa,
@@ -936,7 +939,7 @@ estado.modoSugerir = criarModoSugerir({
 });
 
 // Barra de formato na seleção (negrito, itálico, sublinhado, riscado…).
-criarBarraDeFormato({ paginas: elPaginas, area: elArea });
+criarBarraDeFormato({ paginas: elPaginas, area: elArea, aoTrocarFonte: limparCacheDeMedidas });
 
 // Editor de equação (MathLive): clique numa equação da folha abre o painel.
 estado.editorMat = criarEditorMatematico({

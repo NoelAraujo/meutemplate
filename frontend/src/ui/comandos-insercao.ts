@@ -63,7 +63,8 @@ export function configurarComandosInsercao(opcoes: OpcoesComandosInsercao): Coma
       ]) itens.push({ id: `exercicio-${tipo}`, grupo: 'Exercícios', rotulo, descricao });
     }
     if (opcoes.aoAbrirNuvem) itens.push({ id: 'cientifico', grupo: 'Recursos científicos', rotulo: 'Recurso científico', descricao: 'Estatística, figuras, química e objetos 3D', submenu: true });
-    const presentes = new Set(itens.map(item => item.id));
+    // Os níveis seguintes já estão no submenu de Seção; não duplicar no ribbon.
+    const presentes = new Set([...itens.map(item => item.id), 'subsecao', 'subsubsecao', 'subsubsubsecao']);
     for (const grupo of paletaPorCategoria(perfil)) {
       for (const tipo of grupo.tipos) {
         if (presentes.has(tipo) || (pretextuais && tipo === 'nota-lateral')) continue;

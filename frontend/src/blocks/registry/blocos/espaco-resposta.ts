@@ -45,7 +45,7 @@ function svgResposta(linhas: number, estilo: EstiloResposta, colunas: number): s
 }
 
 export const espacoResposta: DefinicaoBloco = {
-  categoria: 'texto',
+  categoria: 'exercicios',
   label: 'Espaço para resposta',
   fields: [
     { key: 'rotulo', label: 'Rótulo', tipo: TIPO_CAMPO.TEXTO, inline: true },

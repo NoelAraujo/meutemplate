@@ -1,3 +1,4 @@
+import { fonteInline } from './fontes-inline.mts';
 // filepath: web/src/editar.js
 // ============================================================================
 // EDIÇÃO NA PRÓPRIA FOLHA
@@ -161,6 +162,8 @@ export function paraMarcacao(raiz: HTMLElement, notas: MapaNotas, literal = fals
 }
 
 function revestir(el: HTMLElement, dentro: string, notas: MapaNotas): string {
+  const fonte = fonteInline(el.dataset.fonteInline);
+  if (fonte) return dentro ? `\\fonte{${fonte.id}}{${dentro}}` : '';
   const cls = el.classList;
   if (cls.contains('keyterm')) return dentro ? `==${dentro}==` : '';
   if (cls.contains('fnmark')) {
@@ -180,8 +183,7 @@ function revestir(el: HTMLElement, dentro: string, notas: MapaNotas): string {
 /**
  * Tira o que o navegador inventa e o TeX ignoraria de qualquer forma.
  *
- * `suave` é o modo de DIGITAÇÃO: só o invisível sai (ZWSP, &nbsp; e o espaço do
- * fim). Colapsar espaços no meio enquanto a pessoa digita apagava o segundo
+ * `suave` é o modo de DIGITAÇÃO: só o ZWSP sai e o &nbsp; vira espaço. Colapsar espaços no meio enquanto a pessoa digita apagava o segundo
  * espaço antes de ela terminar de pensar — o texto era normalizado a cada
  * tecla. A composição do LaTeX (espaços colapsados, linha em branco separando
  * parágrafos) acontece quando o cursor SAI do bloco.
@@ -191,9 +193,8 @@ function normalizar(texto: string, literal: boolean, suave = false): string {
     .replace(/\u200b/g, '')           // ZWSP do Enter (ver keydown)
     .replace(/\u00a0/g, ' ');         // &nbsp; que o contenteditable semeia
   if (literal || suave) {
-    // Modo literal: o que o usuário digitou é o que fica. Só o espaço do FIM
-    // cai (é invisível, e o contenteditable costuma semear um).
-    return limpo.replace(/[ \t]+$/, '');
+    // O espaço final também pertence à edição: a próxima palavra vem depois dele.
+    return limpo;
   }
   const agressivo = limpo
     .replace(/[ \t]+/g, ' ')
@@ -476,7 +477,11 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
     if (campo === 'itens') {
       return partes
         .flatMap((parte) => [...parte.querySelectorAll('li')])
-        .map((li) => paraMarcacao(li, notas(), st.doc.literal, suave))
+        .map((li) => {
+          // O <br> solitário é o apoio do cursor num item vazio, não outro item.
+          if (li.childNodes.length === 1 && li.firstChild instanceof HTMLBRElement) return '';
+          return paraMarcacao(li, notas(), st.doc.literal, true);
+        })
         .join('\n');
     }
     const separador = st.doc.literal ? '\n' : (campo === 'legenda' ? ' ' : '\n\n');
@@ -697,6 +702,13 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
     claro();
     timer = setTimeout(() => {
       if (compondo) return;
+      // A composição para impressão descarta a cola final. Espere a próxima
+      // palavra antes de redesenhar; o DOM mantém o espaço/item que recebe o cursor.
+      if (ativo?.el.contains(document.activeElement)) {
+        const bloco = blocoEditavelPorId(ativo.id);
+        const texto = bloco ? String(st.lerDados(bloco, ativo.campo ?? '') ?? '') : '';
+        if (!texto || /\s$/.test(texto)) { st.salvar(); return; }
+      }
       const p = guardarCaret(paginas, notas());
       redesenhando = true;
       try {
@@ -733,7 +745,12 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
     if (leituraAtiva()) { redesenharComCaret(); return; }
     if (el.classList.contains('cronograma-descricao')) el.classList.toggle('cronograma-descricao-em-branco', !textoDoPre(el).trim());
     if (!ativo || ativo.el !== el) ativo = { el, id: el.dataset.id, campo: el.dataset.campo, mudou: false };
-    if (!ativo.mudou) { st.checkpoint(); ativo.mudou = true; }   // um desfazer por sessão
+    // Cada comando de formato é uma ação independente da digitação anterior.
+    // InputEvent cobre também Ctrl+B/Ctrl+I nativos, além da barra contextual.
+    const formato = e instanceof InputEvent && e.inputType.startsWith('format');
+    if (formato || !ativo.mudou) st.checkpoint();
+    // A próxima digitação começa outro passo, sem se juntar ao formato.
+    ativo.mudou = !formato;
     // Digitação: NÃO normaliza espaços (ver `normalizar`). O ajuste fino sai no
     // `focusout`, quando o cursor deixa o bloco.
     aplicar(el, true);
@@ -787,6 +804,7 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
     if (el.hasAttribute('data-pretextual-uma-linha') || el.hasAttribute('data-cronograma-atividade')
         || el.hasAttribute('data-evento-rotulo')) { e.preventDefault(); el.blur(); return; }
     if (UMA_LINHA.has(nomeCampo(campo)) || campo === CAMPO_NOTAS) { e.preventDefault(); el.blur(); return; }
+    if (campo === 'itens') return;                              // Enter cria um <li> nativo
     if (TEXTO_CRU.has(nomeCampo(campo))) return;                  // linha nova: natural
     if (st.doc.literal) return;                                  // literal: Enter = quebra de linha
     if (e.shiftKey) return;                                      // Shift+Enter: espaço

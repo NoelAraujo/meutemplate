@@ -1,14 +1,16 @@
+import { catalogoPadrao } from '../perfis/documento.mts';
+
 /** Preferências locais da bancada: nunca entram no documento ou na exportação. */
 export const CHAVE_APARENCIA = 'meutemplate-aparencia-editor-v1';
 export const CHAVES_CORES = ['title', 'titleText', 'ribbon', 'panel', 'canvas', 'text', 'muted', 'border', 'accent', 'onAccent', 'selected'] as const;
 export type ChaveCor = typeof CHAVES_CORES[number];
 export type PaletaEditor = Record<ChaveCor, string>;
-export interface AparenciaEditor { version: 1; colors: PaletaEditor; cardRadius: number; pageRadius: number }
-export interface TemaEditor { id: string; nome: string; colors: PaletaEditor }
+export interface AparenciaEditor { version: 1; colors: PaletaEditor; cardRadius: number; pageRadius: number; temaTemplate?: string; perfilTemplate?: string }
+export interface TemaEditor { id: string; nome: string; colors: PaletaEditor; grupo?: string }
 export const CORES_PADRAO: PaletaEditor = {
-  title: '#2b2a29', titleText: '#f5f3f1', ribbon: '#ffffff', panel: '#f3f4fd',
-  canvas: '#241026', text: '#24364b', muted: '#5c697a', border: '#dce3ed',
-  accent: '#5267d8', onAccent: '#ffffff', selected: '#e8ebfc',
+  title: '#2b2a29', titleText: '#f5f3f1', ribbon: '#ffffff', panel: '#f1f3f6',
+  canvas: '#292e36', text: '#24364b', muted: '#5c697a', border: '#dce3ed',
+  accent: '#475569', onAccent: '#ffffff', selected: '#e7ecf2',
 };
 export const NOMES_CORES: Record<ChaveCor, string> = {
   title: 'Barra superior', titleText: 'Texto da barra superior', ribbon: 'Fundo do ribbon',
@@ -53,410 +55,80 @@ export function importarAparencia(bruto: unknown, anterior: AparenciaEditor = ap
     if (!raioValido(valor[key])) throw new Error('O arredondamento deve ser um número inteiro de 0 a 16.');
     next[key] = valor[key];
   }
+  if (typeof valor.temaTemplate === 'string' && TEMAS_EDITOR.some(t => t.id === valor.temaTemplate)) next.temaTemplate = valor.temaTemplate;
+  if (typeof valor.perfilTemplate === 'string' && catalogoPadrao.some(p => p.id === valor.perfilTemplate)) next.perfilTemplate = valor.perfilTemplate;
   return next;
 }
 export function lerAparenciaSalva(bruto: string | null): AparenciaEditor {
-  try { return bruto ? importarAparencia(bruto) : aparenciaPadrao(); }
+  try {
+    const estado = bruto ? importarAparencia(bruto) : aparenciaPadrao();
+    // Atualiza apenas a antiga paleta pronta da USP; ajustes manuais ficam intactos.
+    const antigaUSP: PaletaEditor = {
+      title: '#1b3a6b', titleText: '#ffffff', ribbon: '#ffffff', panel: '#eef6f7',
+      canvas: '#163c47', text: '#183c48', muted: '#496773', border: '#c9dde1',
+      accent: '#007884', onAccent: '#ffffff', selected: '#d8eef0',
+    };
+    return CHAVES_CORES.every(k => estado.colors[k].toLowerCase() === antigaUSP[k])
+      ? { ...estado, colors: { ...temaDoPerfil('usp-ifsc').colors } } : estado;
+  }
   catch { return aparenciaPadrao(); }
 }
 export function cssDaAparencia(estado: AparenciaEditor): string {
   return ':root {\n' + CHAVES_CORES.map(k => `  ${TOKENS_CORES[k]}: ${estado.colors[k]};`).join('\n')
     + `\n  --editor-raio-cards: ${estado.cardRadius}px;\n  --editor-raio-paginas: ${estado.pageRadius}px;\n}\n`;
 }
-/** ColorSpace: https://mycolor.space/?hex=%233D1739&sub=1 (e bases navy/floresta). */
+/** Paletas da interface inspiradas nas identidades já presentes no catálogo. */
 export const TEMAS_EDITOR: readonly TemaEditor[] = [
-  {
-    "id": "cs-matching",
-    "nome": "Ameixa · Matching Gradient",
-    "colors": {
-      "title": "#3d1739",
-      "titleText": "#ffffff",
-      "ribbon": "#ffffff",
-      "panel": "#fafafa",
-      "canvas": "#413c6b",
-      "text": "#413c6b",
-      "muted": "#625c65",
-      "border": "#ddd9df",
-      "accent": "#256497",
-      "onAccent": "#ffffff",
-      "selected": "#e8e7f2"
-    }
-  },
-  {
-    "id": "cs-small",
-    "nome": "Ameixa · Small Switch",
-    "colors": {
-      "title": "#3d1739",
-      "titleText": "#ffffff",
-      "ribbon": "#ffffff",
-      "panel": "#fafafa",
-      "canvas": "#3d1739",
-      "text": "#3d1739",
-      "muted": "#625c65",
-      "border": "#ddd9df",
-      "accent": "#7a77a4",
-      "onAccent": "#ffffff",
-      "selected": "#e8e7f2"
-    }
-  },
-  {
-    "id": "cs-classy",
-    "nome": "Ameixa · Classy",
-    "colors": {
-      "title": "#3d1739",
-      "titleText": "#ffffff",
-      "ribbon": "#ffffff",
-      "panel": "#fafafa",
-      "canvas": "#3e1d00",
-      "text": "#3e1d00",
-      "muted": "#625c65",
-      "border": "#ddd9df",
-      "accent": "#71492c",
-      "onAccent": "#ffffff",
-      "selected": "#f5efea"
-    }
-  },
-  {
-    "id": "cs-skip",
-    "nome": "Ameixa · Skip Gradient",
-    "colors": {
-      "title": "#3d1739",
-      "titleText": "#ffffff",
-      "ribbon": "#ffffff",
-      "panel": "#fafafa",
-      "canvas": "#007e82",
-      "text": "#3d1739",
-      "muted": "#625c65",
-      "border": "#ddd9df",
-      "accent": "#007e82",
-      "onAccent": "#ffffff",
-      "selected": "#e9f7f6"
-    }
-  },
-  {
-    "id": "cs-spot",
-    "nome": "Ameixa · Spot",
-    "colors": {
-      "title": "#3d1739",
-      "titleText": "#ffffff",
-      "ribbon": "#ffffff",
-      "panel": "#fafafa",
-      "canvas": "#6e4468",
-      "text": "#3d1739",
-      "muted": "#625c65",
-      "border": "#ddd9df",
-      "accent": "#6e4468",
-      "onAccent": "#ffffff",
-      "selected": "#ffe6ff"
-    }
-  },
-  {
-    "id": "cs-switch",
-    "nome": "Ameixa · Switch",
-    "colors": {
-      "title": "#3d1739",
-      "titleText": "#ffffff",
-      "ribbon": "#ffffff",
-      "panel": "#fafafa",
-      "canvas": "#3d1739",
-      "text": "#3d1739",
-      "muted": "#625c65",
-      "border": "#ddd9df",
-      "accent": "#007e82",
-      "onAccent": "#ffffff",
-      "selected": "#efefdc"
-    }
-  },
-  {
-    "id": "navy-spot",
-    "nome": "Navy · Spot",
-    "colors": {
-      "title": "#142d4e",
-      "titleText": "#ffffff",
-      "ribbon": "#ffffff",
-      "panel": "#fafafa",
-      "canvas": "#142d4e",
-      "text": "#142d4e",
-      "muted": "#625c65",
-      "border": "#ddd9df",
-      "accent": "#475a7f",
-      "onAccent": "#ffffff",
-      "selected": "#e1f1ff"
-    }
-  },
-  {
-    "id": "navy-matching",
-    "nome": "Navy · Matching",
-    "colors": {
-      "title": "#40456e",
-      "titleText": "#ffffff",
-      "ribbon": "#ffffff",
-      "panel": "#fafafa",
-      "canvas": "#40456e",
-      "text": "#142d4e",
-      "muted": "#625c65",
-      "border": "#ddd9df",
-      "accent": "#6c5e8e",
-      "onAccent": "#ffffff",
-      "selected": "#f4eef8"
-    }
-  },
-  {
-    "id": "navy-switch",
-    "nome": "Navy · Small Switch",
-    "colors": {
-      "title": "#142d4e",
-      "titleText": "#ffffff",
-      "ribbon": "#ffffff",
-      "panel": "#fafafa",
-      "canvas": "#142d4e",
-      "text": "#142d4e",
-      "muted": "#625c65",
-      "border": "#ddd9df",
-      "accent": "#328c86",
-      "onAccent": "#ffffff",
-      "selected": "#d9f0ed"
-    }
-  },
-  {
-    "id": "navy-classy",
-    "nome": "Navy · Classy",
-    "colors": {
-      "title": "#142d4e",
-      "titleText": "#ffffff",
-      "ribbon": "#ffffff",
-      "panel": "#fafafa",
-      "canvas": "#142d4e",
-      "text": "#4b1d29",
-      "muted": "#625c65",
-      "border": "#ddd9df",
-      "accent": "#7f4b56",
-      "onAccent": "#ffffff",
-      "selected": "#f4ecee"
-    }
-  },
-  {
-    "id": "navy-shades",
-    "nome": "Navy · Shades",
-    "colors": {
-      "title": "#3e5276",
-      "titleText": "#ffffff",
-      "ribbon": "#ffffff",
-      "panel": "#fafafa",
-      "canvas": "#3e5276",
-      "text": "#142d4e",
-      "muted": "#625c65",
-      "border": "#ddd9df",
-      "accent": "#3e5276",
-      "onAccent": "#ffffff",
-      "selected": "#e8effc"
-    }
-  },
-  {
-    "id": "forest-classy",
-    "nome": "Floresta · Classy",
-    "colors": {
-      "title": "#123c35",
-      "titleText": "#ffffff",
-      "ribbon": "#ffffff",
-      "panel": "#fafafa",
-      "canvas": "#123c35",
-      "text": "#24374e",
-      "muted": "#625c65",
-      "border": "#ddd9df",
-      "accent": "#53657f",
-      "onAccent": "#ffffff",
-      "selected": "#edf1f6"
-    }
-  },
-  {
-    "id": "forest-collective",
-    "nome": "Floresta · Collective",
-    "colors": {
-      "title": "#123c35",
-      "titleText": "#ffffff",
-      "ribbon": "#ffffff",
-      "panel": "#fafafa",
-      "canvas": "#123c35",
-      "text": "#2e537b",
-      "muted": "#625c65",
-      "border": "#ddd9df",
-      "accent": "#00696f",
-      "onAccent": "#ffffff",
-      "selected": "#e6f2f2"
-    }
-  },
-  {
-    "id": "forest-threedom",
-    "nome": "Floresta · Threedom",
-    "colors": {
-      "title": "#123c35",
-      "titleText": "#ffffff",
-      "ribbon": "#ffffff",
-      "panel": "#fafafa",
-      "canvas": "#123c35",
-      "text": "#6a4327",
-      "muted": "#625c65",
-      "border": "#ddd9df",
-      "accent": "#665e8d",
-      "onAccent": "#ffffff",
-      "selected": "#f0edf6"
-    }
-  },
-  {
-    "id": "navy-ouro",
-    "nome": "Navy + dourado · Spot",
-    "colors": {
-      "title": "#142d4e",
-      "titleText": "#ffffff",
-      "ribbon": "#ffffff",
-      "panel": "#fafafa",
-      "canvas": "#142d4e",
-      "text": "#142d4e",
-      "muted": "#625c65",
-      "border": "#ddd9df",
-      "accent": "#d9a21b",
-      "onAccent": "#142d4e",
-      "selected": "#e1f1ff"
-    }
-  },
-  {
-    "id": "navy-turquesa",
-    "nome": "Navy + turquesa · Cube",
-    "colors": {
-      "title": "#142d4e",
-      "titleText": "#ffffff",
-      "ribbon": "#ffffff",
-      "panel": "#fafafa",
-      "canvas": "#142d4e",
-      "text": "#142d4e",
-      "muted": "#625c65",
-      "border": "#ddd9df",
-      "accent": "#00c6bc",
-      "onAccent": "#142d4e",
-      "selected": "#fff7d6"
-    }
-  },
-  {
-    "id": "navy-vinho",
-    "nome": "Navy + vinho · Classy",
-    "colors": {
-      "title": "#4b1d29",
-      "titleText": "#ffffff",
-      "ribbon": "#ffffff",
-      "panel": "#fafafa",
-      "canvas": "#142d4e",
-      "text": "#4b1d29",
-      "muted": "#625c65",
-      "border": "#ddd9df",
-      "accent": "#7f4b56",
-      "onAccent": "#ffffff",
-      "selected": "#bea5a9"
-    }
-  },
-  {
-    "id": "ameixa-menta",
-    "nome": "Ameixa + menta · Spot",
-    "colors": {
-      "title": "#3d1739",
-      "titleText": "#ffffff",
-      "ribbon": "#ffffff",
-      "panel": "#fafafa",
-      "canvas": "#3d1739",
-      "text": "#3d1739",
-      "muted": "#625c65",
-      "border": "#ddd9df",
-      "accent": "#00c894",
-      "onAccent": "#163c32",
-      "selected": "#ffe6ff"
-    }
-  },
-  {
-    "id": "menta-ameixa",
-    "nome": "Menta + ameixa · Twisted Spot",
-    "colors": {
-      "title": "#3d1739",
-      "titleText": "#ffffff",
-      "ribbon": "#ffffff",
-      "panel": "#fafafa",
-      "canvas": "#518071",
-      "text": "#3d1739",
-      "muted": "#625c65",
-      "border": "#ddd9df",
-      "accent": "#3d1739",
-      "onAccent": "#ffffff",
-      "selected": "#c8fcea"
-    }
-  },
-  {
-    "id": "navy-creme",
-    "nome": "Creme + navy + ouro · Switch",
-    "colors": {
-      "title": "#142d4e",
-      "titleText": "#ffffff",
-      "ribbon": "#ffffff",
-      "panel": "#fafafa",
-      "canvas": "#f1f1e6",
-      "text": "#142d4e",
-      "muted": "#625c65",
-      "border": "#ddd9df",
-      "accent": "#142d4e",
-      "onAccent": "#ffffff",
-      "selected": "#b3c5f0"
-    }
-  },
-  {
-    "id": "floresta-lilas",
-    "nome": "Floresta + lilás · Spot",
-    "colors": {
-      "title": "#123c35",
-      "titleText": "#ffffff",
-      "ribbon": "#ffffff",
-      "panel": "#fafafa",
-      "canvas": "#123c35",
-      "text": "#123c35",
-      "muted": "#625c65",
-      "border": "#ddd9df",
-      "accent": "#e785fa",
-      "onAccent": "#3d1746",
-      "selected": "#c4fcf0"
-    }
-  },
-  {
-    "id": "lilas-floresta",
-    "nome": "Lilás + floresta · Twisted Spot",
-    "colors": {
-      "title": "#123c35",
-      "titleText": "#ffffff",
-      "ribbon": "#ffffff",
-      "panel": "#fafafa",
-      "canvas": "#886f8c",
-      "text": "#123c35",
-      "muted": "#625c65",
-      "border": "#ddd9df",
-      "accent": "#123c35",
-      "onAccent": "#ffffff",
-      "selected": "#ffe7ff"
-    }
-  },
-  {
-    "id": "floresta-violeta",
-    "nome": "Floresta + violeta · Threedom",
-    "colors": {
-      "title": "#6a4327",
-      "titleText": "#ffffff",
-      "ribbon": "#ffffff",
-      "panel": "#fafafa",
-      "canvas": "#123c35",
-      "text": "#6a4327",
-      "muted": "#625c65",
-      "border": "#ddd9df",
-      "accent": "#665e8d",
-      "onAccent": "#ffffff",
-      "selected": "#f0edf6"
-    }
-  }
+  { id: 'meutemplate', nome: 'meutemplate', colors: { ...CORES_PADRAO } },
+  { id: 'ita', nome: 'ITA', grupo: 'ITA', colors: {
+    title: '#153951', titleText: '#ffffff', ribbon: '#ffffff', panel: '#edf3f8',
+    canvas: '#142a3c', text: '#203748', muted: '#526677', border: '#cddce7',
+    accent: '#1f4e79', onAccent: '#ffffff', selected: '#dceaf5',
+  } },
+  // Portal IFSC (2026-10-29): azul do cabeçalho e dourado dos botões.
+  // https://www2.ifsc.usp.br/portal-ifsc/
+  { id: 'usp', nome: 'USP · IFSC', grupo: 'USP', colors: {
+    title: '#010337', titleText: '#ffffff', ribbon: '#ffffff', panel: '#f6f6fa',
+    canvas: '#ededed', text: '#010337', muted: '#5c5c72', border: '#d8d8e2',
+    accent: '#ebaf42', onAccent: '#010337', selected: '#fff0cd',
+  } },
+  { id: 'unip', nome: 'UNIP', grupo: 'UNIP', colors: {
+    title: '#0b4c8c', titleText: '#ffed00', ribbon: '#ffffff', panel: '#f0f4fa',
+    canvas: '#122e50', text: '#193953', muted: '#52667b', border: '#ccd9e7',
+    accent: '#0b4c8c', onAccent: '#ffffff', selected: '#fff9cf',
+  } },
+  { id: 'unifesp', nome: 'UNIFESP', grupo: 'UNIFESP', colors: {
+    title: '#075735', titleText: '#ffffff', ribbon: '#ffffff', panel: '#edf5f0',
+    canvas: '#153b2d', text: '#213e32', muted: '#526b5e', border: '#cbded1',
+    accent: '#0b7a4b', onAccent: '#ffffff', selected: '#dcefe3',
+  } },
+  { id: 'fapesp', nome: 'FAPESP', grupo: 'FAPESP', colors: {
+    title: '#014282', titleText: '#ffffff', ribbon: '#ffffff', panel: '#eef2f8',
+    canvas: '#18283e', text: '#243a55', muted: '#54657c', border: '#ced9e7',
+    accent: '#014282', onAccent: '#ffffff', selected: '#dfeafa',
+  } },
 ];
+
+export function temaDoPerfil(perfil: unknown): TemaEditor {
+  const grupo = catalogoPadrao.find(p => p.id === perfil)?.grupo;
+  return TEMAS_EDITOR.find(t => t.grupo && t.grupo === grupo) ?? TEMAS_EDITOR[0];
+}
+
+/** Ajustes de cor sobrevivem ao F5; outra instituição recebe sua própria paleta. */
+export function aparenciaDoPerfil(estado: AparenciaEditor, perfil: unknown): AparenciaEditor {
+  const tema = temaDoPerfil(perfil);
+  return estado.temaTemplate === tema.id && estado.perfilTemplate === perfil ? estado
+    : { ...estado, temaTemplate: tema.id, perfilTemplate: typeof perfil === 'string' ? perfil : undefined, colors: { ...tema.colors } };
+}
+
+export function coresEscurasDoTema(tema: TemaEditor): PaletaEditor {
+  return {
+    ...tema.colors, ribbon: '#202833', panel: '#2b3542', canvas: '#151c25',
+    text: '#edf0f8', muted: '#bdc7d4', border: '#536172',
+    accent: tema.colors.selected, onAccent: tema.colors.title, selected: tema.colors.title,
+  };
+}
+
 export function temaDaPaleta(colors: PaletaEditor): string | null {
   return TEMAS_EDITOR.find(t => CHAVES_CORES.every(k => t.colors[k].toLowerCase() === colors[k].toLowerCase()))?.id ?? null;
 }

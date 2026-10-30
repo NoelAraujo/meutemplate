@@ -14,14 +14,14 @@ const insIcon = (d: string): string => `<svg viewBox="0 0 24 24" aria-hidden="tr
 const insIcons: Record<string, string> ={
  capitulo:'<path d="M5 4h10l4 4v12H5z"/><path d="M9 11h6M9 15h4"/>',secao:'<path d="M6 6h12M6 12h8M6 18h5"/>',
  paragrafo:'<path d="M5 6h14M5 10h14M5 14h14M5 18h9"/>',lista:'<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="5" cy="6" r="1"/><circle cx="5" cy="12" r="1"/><circle cx="5" cy="18" r="1"/>',
- citacao:'<path d="M7 7h4v4c0 3-1.5 5-4 6M14 7h4v4c0 3-1.5 5-4 6"/>',equacao:'<path d="M5 8h6M8 5v6M13 7l6 6M19 7l-6 6M5 17h6"/>',
+ citacao:'<path d="M7 7h4v4c0 3-1.5 5-4 6M14 7h4v4c0 3-1.5 5-4 6"/>',equacao:'<path d="M19 6V4H5l8 8-8 8h14v-2"/>',
  figura:'<path d="M4 5.5h16v13H4z"/><path d="m4 15 4.5-4.5 4 4 2.5-2.5 5 5"/><path d="M8.5 9.5h.01"/>',tabela:'<path d="M4 5h16v14H4zM4 10h16M4 15h16M10 5v14"/>',
  codigo:'<path d="m9 8-4 4 4 4M15 8l4 4-4 4"/>',referencia:'<path d="M12 6.5C9.9 5 7.5 4.5 4.5 4.5v13c3 0 5.4.5 7.5 2 2.1-1.5 4.5-2 7.5-2v-13c-3 0-5.4.5-7.5 2z"/><path d="M12 6.5v13"/>'
 };
 Object.assign(insIcons, {
  pretextuais: '<path d="M8 3h12v15H8zM4 7v14h12M11 7h6M11 11h6M11 15h3"/>',
  cientifico: '<path d="M9 3h6M10 3v7l-6 9a1 1 0 0 0 1 2h14a1 1 0 0 0 1-2l-6-9V3M7 15h10"/>',
- cronograma: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M7 14h5M12 18h5"/>',
+ cronograma: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M6 14h6M12 18h6"/>',
  prancha: '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M12 4v16M3 12h18"/>',
  'nota-lateral': '<path d="M4 5h10v14H4zM18 7h3M18 11h3M18 15h3M7 9h4M7 13h4"/>',
  'linha-do-tempo': '<path d="M3 12h18M6 9v6M12 6v12M18 9v6"/><circle cx="6" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="18" cy="12" r="1.5"/>',
@@ -31,9 +31,23 @@ Object.assign(insIcons, {
  anexo: '<path d="M5 3h10l4 4v14H5zM15 3v4h4M9 16l5-5a2 2 0 0 0-3-3l-4 4a3 3 0 0 0 4 4l4-4"/>',
 });
 
+Object.assign(insIcons, {
+ 'espaco-resposta': '<path d="M4 10h9M4 15h12M4 20h16M16 4l3 3m-6 3 6-6 2 2-6 6-3 1z"/>',
+ 'diagrama-cuda': '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3M10 10h4v4h-4z"/>',
+ exercicio: '<rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V3h6v2M8 11l1.5 1.5L12 10M14 11h2M8 17h8"/>',
+});
+
+/** O ribbon e a paleta usam o mesmo desenho para a mesma ação. */
+export function iconeDoBlocoInserir(tipo: string): string {
+ const chave = tipo.startsWith('pretextuais-') ? 'pretextuais'
+   : tipo.startsWith('exercicio-') ? 'exercicio'
+   : /^sub(?:sub)*secao$/.test(tipo) ? 'secao' : tipo;
+ return insIcons[chave] ?? insIcons.paragrafo;
+}
+
 /** Aparência compartilhada por todos os itens da paleta de inserção. */
 export function conteudoDoItemInserir(tipo: string, rotulo: string, descricao: string, submenu = false): string {
- const icone = insIcons[tipo.startsWith('pretextuais-') ? 'pretextuais' : tipo] ?? insIcons.paragrafo;
+ const icone = iconeDoBlocoInserir(tipo);
  return `${insIcon(icone)}<span><strong>${esc(rotulo)}</strong><small>${esc(descricao)}</small></span>${submenu ? '<span class="insert-chevron" aria-hidden="true">›</span>' : ''}`;
 }
 

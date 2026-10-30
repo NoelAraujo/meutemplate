@@ -38,7 +38,7 @@ export function criarModoSugerir({ paginas, ancoraBarra, servico: servicoReal, r
   let selecao: Range | null = null, desenhando = false;
   const barra = document.createElement('div');
   barra.className = 'sugerir-barra';
-  barra.innerHTML = `<div class="edit-mode" role="group" aria-label="Modo de edição"><button type="button" data-mode="edit" aria-pressed="true" title="As mudanças entram diretamente no texto">✎ Editar</button><button type="button" data-mode="suggest" aria-pressed="false" title="As mudanças precisam ser aceitas antes de alterar o texto">± Sugerir</button></div><button type="button" class="review-next" aria-label="Ir para a próxima revisão">Revisões <span class="count-badge">0</span></button><span class="sugerir-ajuda">Selecione texto para comentar</span>`;
+  barra.innerHTML = `<button type="button" class="review-next" aria-label="Ir para a próxima revisão">Revisões <span class="count-badge">0</span></button><span class="sugerir-ajuda">Selecione texto para comentar</span>`;
   if (ancoraBarra) ancoraBarra.append(barra); else (paginas.closest('.area') ?? paginas.parentElement)?.prepend(barra);
   const popover = document.createElement('section');
   popover.className = 'rv-popover'; popover.setAttribute('role', 'dialog'); popover.hidden = true;
@@ -239,7 +239,6 @@ export function criarModoSugerir({ paginas, ancoraBarra, servico: servicoReal, r
   function definirModo(valor: 'edit' | 'suggest', { silencioso = false } = {}) {
     terminarDigitacao(); modo = valor;
     try { localStorage.setItem(CHAVE_MODO, modo); } catch { /* o modo segue valendo nesta sessão */ }
-    barra.querySelectorAll<HTMLElement>('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === modo)));
     // Itens do menu Revisão: o rótulo de valor é do componente; só o span com id muda.
     for (const [id, m] of [['modo-editar', 'edit'], ['modo-sugerir', 'suggest']] as const) {
       document.getElementById(id)?.setAttribute('aria-checked', String(modo === m));
@@ -276,7 +275,7 @@ export function criarModoSugerir({ paginas, ancoraBarra, servico: servicoReal, r
     terminarDigitacao(); if (ocupado(ctx)) { anunciar('Este trecho já tem uma revisão.'); return; }
     rascunho = { contexto: ctx, tipo: 'comment', novo: '', mensagem: '' }; selecionada = null; ferramentas.hidden = true; painel(); focarNoFim(popover.querySelector<HTMLTextAreaElement>('textarea'));
   }
-  escutar(barra, 'click', e => { const alvo = (e.target as Element).closest<HTMLElement>('button'); if (alvo?.dataset.mode) definirModo(alvo.dataset.mode as 'edit' | 'suggest'); else if (alvo?.classList.contains('review-next')) proxima(); });
+  escutar(barra, 'click', e => { const alvo = (e.target as Element).closest<HTMLElement>('button'); if (alvo?.classList.contains('review-next')) proxima(); });
   escutar(ferramentas, 'pointerdown', e => e.preventDefault()); escutar(ferramentas, 'click', comentar);
   escutar(document, 'selectionchange', () => {
     if (desenhando || digitacao || composicao || !popover.hidden) return;
@@ -285,7 +284,10 @@ export function criarModoSugerir({ paginas, ancoraBarra, servico: servicoReal, r
     if (!ferramentas.hidden && s) { selecao = s.getRangeAt(0).cloneRange(); posicionar(ferramentas, selecao.getBoundingClientRect()); }
   });
   escutar(paginas, 'beforeinput', e => {
-    const event = e as InputEvent; if (modo !== 'suggest' || !podeEditar()) return; if (event.inputType.includes('Composition')) { if (composicao) event.stopImmediatePropagation(); return; }
+    const event = e as InputEvent; if (modo !== 'suggest' || !podeEditar()) return;
+    // Formatação altera a marcação pelo editor e tem histórico próprio.
+    if (event.inputType.startsWith('format') && !digitacao && !composicao) return;
+    if (event.inputType.includes('Composition')) { if (composicao) event.stopImmediatePropagation(); return; }
     const ctx = digitacao?.contexto ?? contexto(); if (!ctx) return;
     event.preventDefault(); event.stopImmediatePropagation();
     if (event.inputType.startsWith('delete')) apagar(ctx, event.inputType);
@@ -297,10 +299,10 @@ export function criarModoSugerir({ paginas, ancoraBarra, servico: servicoReal, r
   escutar(paginas, 'paste', e => { if (modo !== 'suggest') return; const ctx = digitacao?.contexto ?? contexto(); if (!ctx) return; e.preventDefault(); e.stopImmediatePropagation(); inserir((e as ClipboardEvent).clipboardData?.getData('text/plain') ?? '', ctx); }, true);
   escutar(paginas, 'cut', e => { if (modo !== 'suggest') return; const ctx = contexto(); if (!ctx || ctx.inicio === ctx.fim) return; e.preventDefault(); e.stopImmediatePropagation(); (e as ClipboardEvent).clipboardData?.setData('text/plain', getSelection()?.toString() ?? ctx.texto); apagar(ctx, 'deleteByCut'); }, true);
   escutar(paginas, 'compositionstart', e => { if (modo !== 'suggest') return; const ctx = digitacao?.contexto ?? contexto(); if (!ctx) return; composicao = { contexto: ctx, textoAntes: (e.target as HTMLElement).innerHTML }; document.dispatchEvent(new CustomEvent('artbook:sugestao-composicao', { detail: { ativo: true } })); e.stopImmediatePropagation(); }, true);
-  escutar(paginas, 'input', e => { if (modo === 'suggest' && (composicao || digitacao || contexto())) e.stopImmediatePropagation(); }, true);
+  escutar(paginas, 'input', e => { if ((e as InputEvent).inputType?.startsWith('format') && !digitacao && !composicao) return; if (modo === 'suggest' && (composicao || digitacao || contexto())) e.stopImmediatePropagation(); }, true);
   escutar(paginas, 'compositionend', e => { if (!composicao) return; e.stopImmediatePropagation(); const c = composicao; composicao = null; if (c.textoAntes != null && e.target instanceof HTMLElement) e.target.innerHTML = c.textoAntes; inserir((e as CompositionEvent).data, c.contexto); document.dispatchEvent(new CustomEvent('artbook:sugestao-composicao', { detail: { ativo: false } })); }, true);
   escutar(paginas, 'click', e => { const mark = (e.target as Element).closest<HTMLElement>('[data-revisao-id]'); if (mark && getSelection()?.isCollapsed !== false) { e.stopImmediatePropagation(); abrir(mark.dataset.revisaoId!); } }, true);
-  escutar(paginas, 'keydown', e => { const key = e as KeyboardEvent; if (modo === 'suggest' && !key.isComposing && (digitacao?.contexto ?? contexto())) { if (key.key === 'Enter') { key.preventDefault(); e.stopImmediatePropagation(); terminarDigitacao(); anunciar('Sugestão registrada. Para criar um novo bloco, use Inserir.'); return; } if ((key.ctrlKey || key.metaKey) && key.key.toLowerCase() === 'z') { key.preventDefault(); e.stopImmediatePropagation(); if (digitacao) { const ctx = digitacao.contexto; digitacao = null; decorar(); mapeamento.caret(ctx.blocoId, ctx.campo, ctx.inicio); } else if (rascunho) fechar(); else anunciar('O texto original continua preservado. Recuse uma sugestão para descartá-la.'); return; } } const mark = (e.target as Element).closest<HTMLElement>('[data-revisao-id]'); if (mark && (key.key === 'Enter' || key.key === ' ')) { key.preventDefault(); abrir(mark.dataset.revisaoId!); } }, true);
+  escutar(paginas, 'keydown', e => { const key = e as KeyboardEvent; if (modo === 'suggest' && !key.isComposing && (digitacao?.contexto ?? contexto())) { if (key.key === 'Enter') { key.preventDefault(); e.stopImmediatePropagation(); terminarDigitacao(); anunciar('Sugestão registrada. Para criar um novo bloco, use Inserir.'); return; } if ((key.ctrlKey || key.metaKey) && (key.key.toLowerCase() === 'z' || key.code === 'KeyZ') && (digitacao || rascunho)) { key.preventDefault(); e.stopImmediatePropagation(); if (digitacao) { const ctx = digitacao.contexto; digitacao = null; decorar(); mapeamento.caret(ctx.blocoId, ctx.campo, ctx.inicio); } else fechar(); return; } } const mark = (e.target as Element).closest<HTMLElement>('[data-revisao-id]'); if (mark && (key.key === 'Enter' || key.key === ' ')) { key.preventDefault(); abrir(mark.dataset.revisaoId!); } }, true);
   escutar(document, 'pointerdown', e => { if (digitacao && !(e.target as Element).closest('.rv-typing')) terminarDigitacao(); if (!popover.hidden && !popover.contains(e.target as Node) && !(e.target as Element).closest('[data-revisao-id],.sugerir-selecao,.nav-revisoes') && !rascunho) fechar(); }, true);
   escutar(navRevisoes, 'click', e => { const passo = (e.target as Element).closest<HTMLElement>('[data-rv-nav]')?.dataset.rvNav; if (passo) navegar(passo === '1' ? 1 : -1, false); });
   escutar(paginas, 'focusout', e => { if (digitacao && !paginas.contains((e as FocusEvent).relatedTarget as Node)) terminarDigitacao(); }, true);

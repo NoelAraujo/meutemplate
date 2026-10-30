@@ -1,5 +1,6 @@
 import htmlEditor from '../../../editor.html?raw';
 import '../../../css/artbook.css';
+import '../../../css/fontes-inline.css';
 import '../../../css/cronograma.css';
 import '../../../css/linha-tempo.css';
 import '../../../css/ui.css';
@@ -10,7 +11,9 @@ import '../../../css/foco-controles.css';
 import '../../../css/foco-inserir.css';
 import '../../../css/modo-sugerir.css';
 import '../../../css/ribbon-editor.css';
-import '../../../css/bancada-refinada.css';
+import '../../../css/aparencia-editor.css';
+import '../../../css/bancada.css';
+import '../../../css/abertura-paginas.css';
 import academicoUrl from '../../../css/academico.css?url';
 import itaUrl from '../../../css/tg-ita.css?url';
 import fapespUrl from '../../../css/fapesp.css?url';
@@ -26,6 +29,12 @@ import posterDadosUrl from '../../../css/poster-dados.css?url';
 // O HTML e os módulos são os mesmos do editor principal. Svelte controla a
 // montagem; o runtime existente controla seus nós e o documento. Nunca montar
 // o adaptador mínimo ou a folha demonstrativa sobre este mesmo estado.
+// Reserva a mesma faixa durante o carregamento dos comandos do motor.
+const ribbonInicial = `<section id="ribbon-carregando" class="ribbon-editor" aria-busy="true" aria-label="Carregando ferramentas">
+  <nav class="ribbon-categorias" aria-label="Categorias de ferramentas">${['Arquivo','Início','Inserir','Layout','Revisão','Exibir','Aparência','IA'].map(nome => `<button type="button" disabled aria-pressed="${nome === 'Início'}">${nome}</button>`).join('')}</nav>
+  <div class="ribbon-faixa-shell"><div class="ribbon-faixa"><div class="ribbon-grupo iluminado"><span class="ribbon-grupo-titulo">Carregando ferramentas…</span></div></div></div>
+</section>`;
+
 const PONTO_DE_MONTAGEM_DA_CONTA = 'conta-editor-svelte';
 
 /** Corpo do index.html original, sem scripts e com o encaixe da conta. */
@@ -33,7 +42,7 @@ function extrairMarkupDoEditor(htmlCompleto: string): string {
   const corpo = htmlCompleto.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1] || '';
   return corpo
     .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
-    .replace('</header>', `<div id="${PONTO_DE_MONTAGEM_DA_CONTA}"></div><div id="voz-editor-svelte"></div></header>`);
+    .replace('</header>', `<div id="${PONTO_DE_MONTAGEM_DA_CONTA}"></div><div id="voz-editor-svelte"></div></header>${ribbonInicial}`);
 }
 
 export const markupEditor = extrairMarkupDoEditor(htmlEditor);
@@ -102,7 +111,7 @@ export function iniciarEditorCompleto(): Promise<void> {
     await import('../../../src/ui/empilhar-pretextuais.mts');
     await import('../../../src/ui/tooltip-campos.mts');
     await import('../../../src/ui/comodidades-campos.mts');
-    const { iniciarInterfaceRefinada } = await import('../../../src/ui/editor-refinado.ts');
-    iniciarInterfaceRefinada();
+    const { iniciarInterfaceBancada } = await import('../../../src/ui/bancada-interface.ts');
+    iniciarInterfaceBancada();
   })();
 }

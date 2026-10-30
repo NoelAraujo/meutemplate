@@ -16,7 +16,7 @@ const def = blocks['espaco-resposta'];
 test('o tipo existe no registry, no catálogo e na paleta', () => {
   assert.ok(def, 'espaco-resposta precisa estar no registry');
   assert.ok(CATALOGO.some((tipo) => tipo.tipo === 'espaco-resposta'));
-  assert.equal(def.categoria, 'texto');
+  assert.equal(def.categoria, 'exercicios');
   assert.equal(def.label, 'Espaço para resposta');
 });
 

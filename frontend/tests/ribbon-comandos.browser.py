@@ -106,6 +106,21 @@ def main():
         assert page.evaluate('window.scrollY') == 0
 
         categoria(page, 'Inserir')
+        # Os níveis são escolhas do submenu, sem três botões extras na faixa.
+        for tipo in ['subsecao', 'subsubsecao', 'subsubsubsecao']:
+            assert page.locator(f'#ribbon-editor [data-ribbon-target="inserir:{tipo}"]').count() == 0
+        secao = page.locator('.ribbon-grupo[data-categoria="Inserir"] [data-ribbon-target="inserir:secao"]')
+        for nivel, tipo in [(1, 'secao'), (2, 'subsecao'), (3, 'subsubsecao'), (4, 'subsubsubsecao')]:
+            antes = page.evaluate('async () => (await window.__testeSvelte.obterMotor()).documento().blocks.length')
+            secao.click()
+            assert secao.get_attribute('aria-expanded') == 'true'
+            assert page.locator('.foco-inserir-flyout [data-fly^="do:secao:"]').count() == 4
+            page.locator(f'[data-fly="do:secao:{nivel}"]').click()
+            page.wait_for_function("""async ({antes,tipo}) => {
+                const blocos = (await window.__testeSvelte.obterMotor()).documento().blocks;
+                return blocos.length === antes + 1 && blocos.some(b => b.tipo === tipo);
+            }""", arg={'antes': antes, 'tipo': tipo})
+            assert secao.get_attribute('aria-expanded') == 'false'
         page.locator('[data-ribbon-target="inserir:tabela"]').click()
         assert page.evaluate("document.documentElement.dataset.painelEsq === 'recolhido'")
         assert page.locator('[data-form=tabela]').is_visible()
@@ -124,8 +139,9 @@ def main():
             campo.dispatchEvent(new InputEvent('input', {bubbles:true, inputType:'insertText', data:'Texto para testar'}));
         }""")
         selecionar_campo(page)
-        bold = page.locator('[data-ribbon-target=\'#fmt-barra [data-fmt="bold"]\']')
-        page.wait_for_function("!document.querySelector('[data-ribbon-target=\\'#fmt-barra [data-fmt=\"bold\"]\\']').disabled")
+        assert page.locator('.ribbon-grupo', has_text='Formatação').count() == 0
+        bold = page.locator('#fmt-barra [data-fmt="bold"]')
+        bold.wait_for(state='visible')
         bold.click()
         page.wait_for_selector('#paginas [contenteditable=true] b')
         assert 'Texto para testar' in page.locator('#paginas [contenteditable=true] b').first.inner_text()

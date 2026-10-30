@@ -34,6 +34,7 @@
 // ============================================================================
 
 import { DATA_ATTR, CLASSE_CSS, ehCampoTextoCru } from './constants.ts';
+import { FONTES_INLINE, fonteInline, permiteFonteInline, type FonteInlineId } from './fontes-inline.mts';
 
 type Formato = 'bold' | 'italic' | 'underline' | 'strike' | 'keyterm' | 'code';
 type TagFormato = 'b' | 'em' | 'u' | 's' | 'span' | 'code';
@@ -46,6 +47,7 @@ interface DefinicaoFormato {
 interface OpcoesBarraDeFormato {
   paginas: HTMLElement;
   area: HTMLElement;
+  aoTrocarFonte?: () => void;
 }
 
 interface BarraDeFormato {
@@ -212,15 +214,38 @@ function alternar(fmt: Formato): boolean {
  * Liga a barra de formato à folha.
  *
  */
-export function criarBarraDeFormato({ paginas, area }: OpcoesBarraDeFormato): BarraDeFormato {
+export function criarBarraDeFormato({ paginas, area, aoTrocarFonte }: OpcoesBarraDeFormato): BarraDeFormato {
   const elementoBarra = document.getElementById('fmt-barra');
   if (!elementoBarra) return { esconder() {} };
   const barra: HTMLElement = elementoBarra;
 
+  const seletorFonte = document.createElement('button');
+  seletorFonte.type = 'button'; seletorFonte.textContent = 'Fonte ▾';
+  seletorFonte.setAttribute('aria-label', 'Fonte do trecho selecionado');
+  seletorFonte.setAttribute('aria-expanded', 'false');
+  seletorFonte.setAttribute('aria-controls', 'fmt-fontes');
+  const menuFontes = document.createElement('div'); menuFontes.id = 'fmt-fontes';
+  menuFontes.className = 'fmt-fontes'; menuFontes.hidden = true;
+  menuFontes.setAttribute('role', 'group'); menuFontes.setAttribute('aria-label', 'Fontes do trecho');
+  for (const fonte of FONTES_INLINE) {
+    const botao = document.createElement('button'); botao.type = 'button';
+    botao.dataset.fonte = fonte.id; botao.textContent = fonte.nome;
+    if (fonte.familia) botao.style.fontFamily = fonte.familia;
+    menuFontes.append(botao);
+  }
+  barra.append(seletorFonte, menuFontes);
+  function fecharFontes(): void { menuFontes.hidden = true; seletorFonte.setAttribute('aria-expanded', 'false'); }
+  function atualizarPerfilFonte(): void {
+    seletorFonte.hidden = !permiteFonteInline(document.documentElement.dataset.perfilDocumento);
+    if (seletorFonte.hidden) fecharFontes();
+  }
+  new MutationObserver(atualizarPerfilFonte).observe(document.documentElement, { attributes: true, attributeFilter: ['data-perfil-documento'] });
+  atualizarPerfilFonte();
   let campoAtual: HTMLElement | null = null;   // o [data-campo] onde a seleção está
 
   const esconder = () => {
     barra.hidden = true;
+    fecharFontes();
     campoAtual = null;
   };
 
@@ -278,6 +303,37 @@ export function criarBarraDeFormato({ paginas, area }: OpcoesBarraDeFormato): Ba
     acesos();
   }
 
+  async function aplicarFonte(id: FonteInlineId): Promise<void> {
+    if (!permiteFonteInline(document.documentElement.dataset.perfilDocumento)) return;
+    const fonte = fonteInline(id), campo = campoAtual || campoDaSelecao();
+    const selecao = window.getSelection();
+    if (!fonte || !campo || !selecao?.rangeCount) return;
+    const range = selecao.getRangeAt(0).cloneRange();
+    if (range.collapsed) return;
+    fecharFontes();
+    if (fonte.familia) await document.fonts.load(`12px "${fonte.familia}"`);
+    if (!campo.isConnected || !campo.contains(range.commonAncestorContainer)) return;
+    if (!permiteFonteInline(document.documentElement.dataset.perfilDocumento)) return;
+    const conteudo = range.extractContents();
+    for (const filho of [...conteudo.querySelectorAll('[data-fonte-inline]')]) desembrulhar(filho);
+    const span = document.createElement('span'); span.dataset.fonteInline = fonte.id;
+    span.append(conteudo); range.insertNode(span); selecionarNo(span);
+    aoTrocarFonte?.();
+    campo.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'formatFontName' }));
+    atualizar();
+  }
+  seletorFonte.addEventListener('click', () => {
+    menuFontes.hidden = !menuFontes.hidden;
+    seletorFonte.setAttribute('aria-expanded', String(!menuFontes.hidden));
+  });
+  menuFontes.addEventListener('click', e => {
+    const botao = e.target instanceof Element ? e.target.closest<HTMLButtonElement>('[data-fonte]') : null;
+    const fonte = fonteInline(botao?.dataset.fonte);
+    if (fonte) void aplicarFonte(fonte.id);
+  });
+  document.addEventListener('pointerdown', e => { if (e.target instanceof Node && !barra.contains(e.target)) fecharFontes(); });
+  barra.addEventListener('keydown', e => { if (e.key === 'Escape' && !menuFontes.hidden) { e.preventDefault(); fecharFontes(); seletorFonte.focus(); } });
+
   // --- eventos -------------------------------------------------------------
   document.addEventListener('selectionchange', atualizar);
   area.addEventListener('scroll', () => {
@@ -298,11 +354,11 @@ export function criarBarraDeFormato({ paginas, area }: OpcoesBarraDeFormato): Ba
     const campo = campoAtual || campoDaSelecao();
     if (!campo) { esconder(); return; }
 
-    alternar(fmt);
+    if (!alternar(fmt)) return;
 
     // Avisa o editor: o mesmo caminho de quando se digita (grava no estado,
     // agenda o redesenho com o cursor preservado).
-    campo.dispatchEvent(new Event('input', { bubbles: true }));
+    campo.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: `format${fmt[0].toUpperCase()}${fmt.slice(1)}` }));
     atualizar();
   });
 

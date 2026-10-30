@@ -35,6 +35,7 @@ export interface CategoriaAgrupada extends CategoriaPaleta {
 export const CATEGORIAS: CategoriaPaleta[] = [
   { id: 'abertura',   nome: 'Abertura' },
   { id: 'texto',      nome: 'Texto principal' },
+  { id: 'exercicios', nome: 'Exercícios' },
   { id: 'ilustracao', nome: 'Figuras, tabelas e código' },
   { id: 'aparte',     nome: 'Apartes na margem' },
   { id: 'prancha',    nome: 'Pranchas (página inteira)' },

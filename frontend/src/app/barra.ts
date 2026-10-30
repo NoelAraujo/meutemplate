@@ -237,16 +237,17 @@ function limparImagemSelecionada() {
 }
 
 document.addEventListener('keydown', (e) => {
+  if (e.defaultPrevented || e.isComposing) return;
   const mod = e.ctrlKey || e.metaKey;
   if (!mod) {
     if ((e.key === 'Delete' || e.key === 'Backspace') && limparImagemSelecionada()) e.preventDefault();
     return;
   }
-  if (e.key === 'z' || e.key === 'Z') {
+  if (e.key.toLowerCase() === 'z' || e.code === 'KeyZ') {
     e.preventDefault();
     if (e.shiftKey) refazer();
     else desfazer();
-  } else if (e.key === 'y' || e.key === 'Y') {
+  } else if (e.key.toLowerCase() === 'y' || e.code === 'KeyY') {
     e.preventDefault();
     refazer();
   }

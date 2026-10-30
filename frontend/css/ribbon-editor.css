@@ -30,3 +30,10 @@
 /* Hierarquia do protótipo: título centralizado e separação das categorias. */
 .ribbon-grupo.iluminado .ribbon-grupo-titulo{font-weight:700}
 .ribbon-categoria-separador{flex:0 0 1px;align-self:stretch;margin-block:12px;background:var(--editor-border,#dce3ed)}
+
+/* A faixa inicial reserva o espaço do ribbon antes de os comandos carregarem. */
+#ribbon-carregando .ribbon-grupo{height:88px;min-width:170px}
+#ribbon-carregando .ribbon-categorias button{cursor:default;opacity:1}
+
+/* A seta identifica os comandos que oferecem tipos antes de inserir. */
+.ribbon-ferramenta[aria-haspopup] > span::after{content:"";display:inline-block;width:5px;height:5px;margin-inline-start:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg)}

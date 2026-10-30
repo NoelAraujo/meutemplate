@@ -1,0 +1,24 @@
+/* Reusa fontes versionadas; a escolha não depende de CDN. */
+@font-face{font-family:'MT Roman';src:url('../fonts/lmroman12-regular.otf') format('opentype');font-style:normal;font-weight:400;font-display:block}
+@font-face{font-family:'MT Roman';src:url('../fonts/lmroman12-bold.otf') format('opentype');font-style:normal;font-weight:700;font-display:block}
+@font-face{font-family:'MT Roman';src:url('../fonts/lmroman12-italic.otf') format('opentype');font-style:italic;font-weight:400;font-display:block}
+@font-face{font-family:'MT Roman';src:url('../fonts/lmroman10-bolditalic.otf') format('opentype');font-style:italic;font-weight:700;font-display:block}
+@font-face{font-family:'MT Sans';src:url('../fonts/lmsans10-regular.otf') format('opentype');font-style:normal;font-weight:400;font-display:block}
+@font-face{font-family:'MT Sans';src:url('../fonts/lmsans10-bold.otf') format('opentype');font-style:normal;font-weight:700;font-display:block}
+:root[data-fontes-inline="sim"] [data-fonte-inline="heros"]{font-family:'TeX Gyre Heros',Helvetica,Arial,sans-serif}
+:root[data-fontes-inline="sim"] [data-fonte-inline="roman"]{font-family:'MT Roman',serif}
+:root[data-fontes-inline="sim"] [data-fonte-inline="sans"]{font-family:'MT Sans',sans-serif}
+:root[data-fontes-inline="sim"] [data-fonte-inline="padrao"]{font-family:var(--mancha-font,'TeX Gyre Heros',Helvetica,Arial,sans-serif)}
+.fmt-fontes{position:absolute;top:calc(100% + 6px);left:0;width:230px;max-width:calc(100vw - 12px);padding:5px;display:grid;gap:3px;background:var(--editor-ribbon,#fff);border:1px solid var(--editor-border,#ddd);border-radius:6px;box-shadow:0 5px 18px #0003}
+.fmt-fontes[hidden],.fmt-barra [hidden]{display:none!important}
+.fmt-barra .fmt-fontes button{background:var(--editor-ribbon,#fff);width:100%;height:auto;white-space:normal;line-height:1.4;color:var(--editor-text,#333);text-align:left;padding:8px;min-height:32px}
+.fmt-barra .fmt-fontes button:hover,.fmt-barra .fmt-fontes button[aria-pressed=true]{background:var(--editor-selected,#e8ebfc);color:var(--editor-text,#333)}
+.fmt-barra button:focus-visible{outline:2px solid var(--editor-accent,#5267d8);outline-offset:2px}
+
+/* O catálogo publica a permissão no HTML; modelos normativos ocultam o seletor. */
+:root[data-fontes-inline="nao"] #fmt-barra :is([aria-controls="fmt-fontes"],.fmt-fontes){display:none!important}
+
+/* O submenu aberto fica acima da ferramenta de comentários da mesma seleção. */
+.fmt-barra:has(.fmt-fontes:not([hidden])){z-index:141}
+/* Só uma ação contextual ocupa a seleção enquanto o menu de fontes está aberto. */
+:root:has(#fmt-barra [aria-controls="fmt-fontes"][aria-expanded="true"]) .sugerir-selecao{display:none!important}

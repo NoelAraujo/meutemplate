@@ -96,8 +96,8 @@ test('a revisão é a mesma do serve.py: sha256 dos bytes, 16 hex', async () => 
 });
 
 test('idDeNome espelha o _id_de_nome do serve.py', () => {
-  assert.equal(idDeNome('Física Moderna — Cap. 1'), 'fisica-moderna-cap-1');
-  assert.equal(idDeNome('  __TCC__  '), 'tcc');
+  assert.equal(idDeNome('Física Moderna — Cap. 1'), 'Fisica-Moderna-Cap-1');
+  assert.equal(idDeNome('  __TCC__  '), 'TCC');
   assert.equal(idDeNome('!!!'), '');
 });
 
@@ -106,8 +106,8 @@ test('criar grava <pasta>/<id>/projeto.ndjson e devolve a revisão do conteúdo'
   const armazem = criarArmazemPasta(raiz);
   const texto = ndjson(PARAGRAFO);
   const { id, revisao } = await armazem.criar('Meu TCC', texto);
-  assert.equal(id, 'meu-tcc');
-  assert.equal(raiz.texto('meu-tcc', ARQUIVO_PROJETO), texto);
+  assert.equal(id, 'Meu-TCC');
+  assert.equal(raiz.texto('Meu-TCC', ARQUIVO_PROJETO), texto);
   assert.equal(revisao, await revisaoDe(texto));
   assert.equal(armazem.tipo, 'pasta');
   assert.equal(armazem.nome, 'Meus TCCs');
@@ -118,7 +118,7 @@ test('criar recusa nome vazio (400) e projeto que já existe (409), inclusive ar
   const armazem = criarArmazemPasta(raiz);
   await rejeita(armazem.criar('***', ndjson()), 400);
   await armazem.criar('tcc', ndjson());
-  await rejeita(armazem.criar('TCC', ndjson()), 409);
+  await rejeita(armazem.criar('tcc', ndjson()), 409);
   await raiz.escreverTexto('notas', 'um arquivo solto');
   await rejeita(armazem.criar('notas', ndjson()), 409);
 });
@@ -230,14 +230,27 @@ test('renomear leva a pasta inteira (imagens e cópia) e recusa nome ocupado', a
   await raiz.escreverTexto('velho/imagens/abc.png', 'PNG');
   await armazem.criar('ocupado', ndjson());
 
-  await rejeita(armazem.renomear('velho', 'Ocupado'), 409);
-  assert.equal(await armazem.renomear('velho', 'Novo Nome'), 'novo-nome');
+  await rejeita(armazem.renomear('velho', 'ocupado'), 409);
+  assert.equal(await armazem.renomear('velho', 'Novo Nome'), 'Novo-Nome');
   assert.equal(raiz.itens.has('velho'), false);
-  assert.equal(raiz.texto('novo-nome', ARQUIVO_PROJETO), ndjson(PARAGRAFO));
-  assert.equal(raiz.texto('novo-nome', ARQUIVO_COPIA), ndjson());
-  assert.equal(raiz.texto('novo-nome', 'imagens', 'abc.png'), 'PNG');
-  assert.equal(await armazem.renomear('novo-nome', 'novo-nome'), 'novo-nome');
+  assert.equal(raiz.texto('Novo-Nome', ARQUIVO_PROJETO), ndjson(PARAGRAFO));
+  assert.equal(raiz.texto('Novo-Nome', ARQUIVO_COPIA), ndjson());
+  assert.equal(raiz.texto('Novo-Nome', 'imagens', 'abc.png'), 'PNG');
+  assert.equal(await armazem.renomear('Novo-Nome', 'Novo-Nome'), 'Novo-Nome');
   await rejeita(armazem.renomear('nao-existe', 'x'), 404);
+});
+
+test('renomear só a capitalização preserva o documento e os arquivos', async () => {
+  const raiz = new PastaFalsa('raiz');
+  const armazem = criarArmazemPasta(raiz);
+  const texto = ndjson(PARAGRAFO);
+  await armazem.criar('fapesp-2026', texto);
+  await raiz.escreverTexto('fapesp-2026/imagens/abc.png', 'PNG');
+  assert.equal(await armazem.renomear('fapesp-2026', 'FAPESP-2026'), 'FAPESP-2026');
+  assert.equal(raiz.itens.has('fapesp-2026'), false);
+  assert.equal(raiz.texto('FAPESP-2026', ARQUIVO_PROJETO), texto);
+  assert.equal(raiz.texto('FAPESP-2026', 'imagens', 'abc.png'), 'PNG');
+  assert.deepEqual((await armazem.listar()).map(p => p.id), ['FAPESP-2026']);
 });
 
 test('excluir apaga a pasta do projeto; inexistente é 404', async () => {

@@ -1,3 +1,4 @@
+import { idDeNome } from '../../../src/ui/armazem.mts';
 import { requisicao, requisicaoJson, erroDaResposta } from './apiClient.ts';
 import { CONFIG } from './config.ts';
 import { LATENCIA, MENSAGEM } from '../constants.ts';
@@ -70,7 +71,7 @@ class ProjetoService {
       };
     }
     await simularLatencia(LATENCIA.CRIAR);
-    const id = nome.toLowerCase().replace(/[^a-z0-9]/g, '-');
+    const id = idDeNome(nome);
     const projeto = { id, nome, modificado: 'Agora', blocos: contarBlocos(ndjson) || 1 };
     this.#projetos.unshift(projeto);
     return projeto;

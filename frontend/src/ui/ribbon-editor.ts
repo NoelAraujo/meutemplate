@@ -1,8 +1,9 @@
 import { obterComandosInsercao } from './comandos-insercao.ts';
+import { iconeDoBlocoInserir } from './foco-inserir.ts';
 import { ICONES, MENUS } from '../../svelte/src/menus/menus-da-barra.ts';
 type Comando = {
     rotulo: string;
-    icone: string;
+    icone?: string;
     seletor?: string;
     painel?: string;
     aparencia?: boolean;
@@ -17,24 +18,12 @@ type Grupo = {
     comandos: Comando[];
 };
 const alvo = (seletor: string, rotulo: string, icone = 'icone-texto'): Comando => ({ seletor, rotulo, icone });
-const inserir = (tipo: string, rotulo: string, icone = 'icone-texto'): Comando => ({ insercao: tipo, rotulo, icone });
-function iconeDaInsercao(tipo: string): string {
-    if (/pretextuais|capitulo|secao|resposta/.test(tipo)) return 'icone-pagina';
-    if (/figura|prancha/.test(tipo)) return 'icone-imagem-mais';
-    if (/tabela|cronograma/.test(tipo)) return 'icone-template';
-    if (/codigo|cuda/.test(tipo)) return 'icone-codigo';
-    if (/referencia/.test(tipo)) return 'icone-referencia';
-    if (/tempo/.test(tipo)) return 'icone-largura';
-    if (/exercicio/.test(tipo)) return 'icone-lapis';
-    if (/cientifico/.test(tipo)) return 'icone-pacote';
-    return 'icone-texto';
-}
+const inserir = (tipo: string, rotulo: string): Comando => ({ insercao: tipo, rotulo });
 function catalogo(): Grupo[] {
     const grupos: Grupo[] = [
         { categoria: 'Início', titulo: 'Área de transferência', comandos: [{ rotulo: 'Copiar', icone: 'icone-copiar', clipboard: 'copiar' }, { rotulo: 'Colar', icone: 'icone-colar', clipboard: 'colar' }] },
         { categoria: 'Início', titulo: 'Histórico', comandos: [alvo('#desfazer', 'Desfazer', 'icone-pilha-inicio'), alvo('#refazer', 'Refazer', 'icone-pilha-fim')] },
-        { categoria: 'Início', titulo: 'Texto', comandos: [inserir('paragrafo', 'Parágrafo'), inserir('secao', 'Título'), inserir('lista', 'Lista', 'icone-arvore-expandida')] },
-        { categoria: 'Início', titulo: 'Formatação', comandos: ['bold', 'italic', 'underline', 'strike', 'keyterm', 'code'].map((f, i) => ({ ...alvo(`#fmt-barra [data-fmt="${f}"]`, ['Negrito', 'Itálico', 'Sublinhado', 'Riscado', 'Termo-chave', 'Código inline'][i]), formato: true })) },
+        { categoria: 'Início', titulo: 'Texto', comandos: [inserir('paragrafo', 'Parágrafo'), { ...inserir('secao', 'Título'), submenu: true }, inserir('lista', 'Lista')] },
         { categoria: 'Exibir', titulo: 'Painéis', comandos: [{ rotulo: 'Estrutura', icone: 'icone-arvore-expandida', painel: 'estrutura' }, { rotulo: 'Inserir', icone: 'icone-imagem-mais', painel: 'inserir' }, { rotulo: 'Inspetor', icone: 'icone-lapis', painel: 'inspetor' }] },
         { categoria: 'Aparência', titulo: 'Suas cores', comandos: [{ rotulo: 'Personalizar cores', icone: 'icone-template', aparencia: true }] }
     ];
@@ -42,7 +31,7 @@ function catalogo(): Grupo[] {
     for (const item of obterComandosInsercao()?.listar() ?? []) {
         let grupo = porGrupo.get(item.grupo);
         if (!grupo) { grupo = { categoria: 'Inserir', titulo: item.grupo, comandos: [] }; porGrupo.set(item.grupo, grupo); grupos.push(grupo); }
-        grupo.comandos.push({ insercao: item.id, rotulo: item.rotulo, icone: iconeDaInsercao(item.id), submenu: item.submenu });
+        grupo.comandos.push({ insercao: item.id, rotulo: item.rotulo, submenu: item.submenu });
     }
     for (const menu of MENUS) {
         const categoria = ({ Documento: 'Layout', Exibição: 'Exibir', Colaboração: 'Revisão' } as Record<string, string>)[menu.rotulo] ?? menu.rotulo;
@@ -97,6 +86,7 @@ export function montarRibbonEditor(): RibbonEditor {
     shell.append(anterior, faixa, proxima);
     root.append(categorias, shell);
     barra.after(root);
+    document.getElementById('ribbon-carregando')?.remove();
     document.documentElement.dataset.ribbonEditor = 'sim';
     const comandos = new Map<HTMLButtonElement, Comando>();
     let grupos = catalogo();
@@ -124,7 +114,7 @@ export function montarRibbonEditor(): RibbonEditor {
             const b = document.createElement('button');
             b.type = 'button';
             b.className = 'ribbon-ferramenta';
-            b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICONES[c.icone] ?? ICONES['icone-texto']}</svg>`;
+            b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${c.insercao ? iconeDoBlocoInserir(c.insercao) : ICONES[c.icone ?? 'icone-texto'] ?? ICONES['icone-texto']}</svg>`;
             const label = document.createElement('span');
             label.textContent = c.rotulo;
             b.append(label);

@@ -565,10 +565,14 @@ function pedirNome({ titulo, botao, inicial = '', previa, opcao = null, executar
     campo.oninput = atualizar;
     caixa.onchange = atualizar;
     $('nome-cancelar').onclick = () => fim(null);
+    let enviando = false;
     form.onsubmit = async (e) => {
       e.preventDefault();
-      if (!idDeNome(campo.value)) return;
+      if (enviando || !idDeNome(campo.value)) return;
+      enviando = true;
       confirmarBtn.disabled = true;
+      confirmarBtn.textContent = 'Aguarde…';
+      form.setAttribute('aria-busy', 'true');
       erro.hidden = true;
       try {
         fim(await executar(campo.value.trim(), caixa.checked));
@@ -578,6 +582,10 @@ function pedirNome({ titulo, botao, inicial = '', previa, opcao = null, executar
         confirmarBtn.disabled = false;
         campo.focus();
         campo.select();
+      } finally {
+        enviando = false;
+        confirmarBtn.textContent = botao;
+        form.removeAttribute('aria-busy');
       }
     };
 
@@ -1217,19 +1225,26 @@ async function renomear(p: ItemProjeto): Promise<void> {
     inicial: p.id,
     previa: (id) => `A pasta passa a ser ${ondeCurto()}/${id}/`,
     executar: async (nome) => {
+      if (idDeNome(nome) === p.id) {
+        throw new Error(`O nome da pasta continua “${p.id}”. Use um nome diferente; espaços e acentos são convertidos no nome mostrado acima.`);
+      }
+      if (!(await garantirAcesso())) throw new Error(motivoIndisponivel());
       // Grava o que estiver pendente antes de a pasta mudar de nome.
       if (projeto?.id === p.id && temAlteracoes() && !(await salvarAgora({ perguntar: false }))) {
         throw new Error(`Salve “${p.id}” antes de renomear: ${detalheEstado || 'o arquivo mudou fora do editor'}.`);
       }
-      return armazem.renomear(p.id, nome);
+      // Uma gravação já iniciada precisa terminar ainda na pasta antiga.
+      if (projeto?.id === p.id && salvando) await salvando;
+      const renomeado = await armazem.renomear(p.id, nome);
+      if (projeto?.id === p.id) {
+        projeto = { ...projeto, id: renomeado };
+        lembrar();
+        definirEstado(estado, detalheEstado);
+      }
+      return renomeado;
     },
   });
   if (!novoId) return;
-  if (projeto?.id === p.id) {
-    projeto.id = novoId;
-    lembrar();
-    definirEstado(estado, detalheEstado);
-  }
   avisoRapido(`Renomeado para “${novoId}”`);
   await carregarLista();
 }

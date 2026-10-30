@@ -292,14 +292,14 @@ export class MotorVanillaAdapter {
   /** Ctrl+Z / Ctrl+Shift+Z e Ctrl+Y para desfazer/refazer no documento real. */
   #ligarAtalhosUndoRedo(): void {
     const aoKeydown = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey)) return;
+      if (e.defaultPrevented || e.isComposing || !(e.ctrlKey || e.metaKey)) return;
       const tecla = e.key.toLowerCase();
-      if (tecla === 'z') {
+      if (tecla === 'z' || e.code === 'KeyZ') {
         e.preventDefault();
         if (e.shiftKey) st.redo();
         else st.undo();
         this.renderizar();
-      } else if (tecla === 'y') {
+      } else if (tecla === 'y' || e.code === 'KeyY') {
         e.preventDefault();
         st.redo();
         this.renderizar();
