@@ -522,6 +522,8 @@ export function criarInserterInline({ paginas, area, blocos, aoAdicionar }: {
 
   document.addEventListener('pointermove', (evento) => {
     if (!menu.hidden) return;
+    // A equação curta fica no centro da coluna, bem sob o "+": sobre ela, o clique é dela.
+    if (document.elementsFromPoint(evento.clientX, evento.clientY).some((el) => el.matches('#paginas .mat-bloco, #paginas .mat-bloco *'))) { fechar(); return; }
     const alvo = evento.target as Node | null;
     if (guia.contains(alvo)) return;
     if (!paginas.contains(alvo)) { fechar(); return; }

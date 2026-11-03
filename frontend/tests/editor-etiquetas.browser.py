@@ -91,8 +91,7 @@ def main():
                 page.emulate_media(media='screen')
                 campo.press('Enter')
                 assert painel.is_hidden()
-                page.click('#abrir-menu-exibicao')
-                page.click('#etiqueta-ao-passar .barra-menu-rotulo')
+                page.locator('[data-ribbon-target="#etiqueta-ao-passar"]').first.evaluate('(b) => b.click()')
                 figura.locator('img').hover()
                 painel.wait_for(state='visible')
                 perto_da_figura()
@@ -107,8 +106,7 @@ def main():
                         botao.replaceWith(botao.cloneNode(true));
                     }
                 }""")
-                page.click('#abrir-menu-exibicao')
-                page.click('#etiqueta-ao-clicar .barra-menu-rotulo')
+                page.locator('[data-ribbon-target="#etiqueta-ao-clicar"]').first.evaluate('(b) => b.click()')
                 figura.locator('img').hover()
                 page.wait_for_timeout(250)
                 assert painel.is_hidden(), 'Selecionar clique pelo menu precisa desativar hover'
