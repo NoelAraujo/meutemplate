@@ -26,6 +26,13 @@ Este repositório inclui bibliotecas copiadas manualmente para dentro da árvore
     frontend/vendor/cola/         CRDT/cola
     frontend/vendor/bergamot/     Bergamot (tradução PT→EN)
 
+Também são de terceiros, copiados para a árvore:
+
+    frontend/src/ui/ribbon-icones.mts   desenhos dos Bootstrap Icons, licença MIT,
+                                        Copyright (c) 2019-2024 The Bootstrap Authors
+    frontend/fonts/hanken-grotesk-*     Hanken Grotesk, SIL OFL 1.1
+                                        (texto em frontend/fonts/hanken-grotesk-OFL.txt)
+
 > ATENÇÃO: a auditoria de licenças destas bibliotecas está PENDENTE e é
 > pré-requisito da publicação (PLANO-OPEN-CORE.md, Fase 0, item 8). A AGPL-3.0
 > exige que toda dependência distribuída seja compatível; ferramentas

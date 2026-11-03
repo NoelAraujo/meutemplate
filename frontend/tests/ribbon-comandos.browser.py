@@ -13,15 +13,27 @@ CHROMIUM = os.environ.get('CHROMIUM', '/usr/bin/chromium-browser')
 
 
 def categoria(page, nome):
-    botao = page.locator('.ribbon-categorias').get_by_role('button', name=nome, exact=True)
-    if botao.get_attribute('aria-expanded') != 'true':
-        botao.click()
+    # click() por código tem detail 0: não conta como duplo clique, que recolheria o ribbon.
+    page.locator('.ribbon-categorias').get_by_role('button', name=nome, exact=True).evaluate('b => b.click()')
     page.wait_for_function("""nome => {
         const faixa = document.querySelector('.ribbon-faixa');
-        const primeiro = faixa.querySelector('.ribbon-grupo.iluminado');
-        return primeiro?.dataset.categoria === nome &&
-            (Math.abs(primeiro.getBoundingClientRect().left - faixa.getBoundingClientRect().left - 12) < 3 || faixa.scrollLeft >= faixa.scrollWidth - faixa.clientWidth - 2);
+        const grupos = [...faixa.querySelectorAll('.ribbon-grupo.iluminado')].filter(g => !g.hidden);
+        if (grupos[0]?.dataset.categoria !== nome) return false;
+        const caixa = faixa.getBoundingClientRect();
+        const esq = grupos[0].getBoundingClientRect().left, dir = grupos.at(-1).getBoundingClientRect().right;
+        const centrada = Math.abs((esq + dir) / 2 - (caixa.left + caixa.width / 2)) < 3;
+        const nasPontas = faixa.scrollLeft <= 2 || faixa.scrollLeft >= faixa.scrollWidth - faixa.clientWidth - 2;
+        const maiorQueATela = dir - esq > faixa.clientWidth - 88 && Math.abs(esq - caixa.left - 44) < 3;
+        return centrada || nasPontas || maiorQueATela;
     }""", arg=nome)
+
+
+def desvio_do_centro(page):
+    return page.evaluate("""() => {
+        const faixa = document.querySelector('.ribbon-faixa'), caixa = faixa.getBoundingClientRect();
+        const g = [...faixa.querySelectorAll('.ribbon-grupo.iluminado')].filter(x => !x.hidden);
+        return Math.abs((g[0].getBoundingClientRect().left + g.at(-1).getBoundingClientRect().right) / 2 - (caixa.left + caixa.width / 2));
+    }""")
 
 
 def selecionar_campo(page):
@@ -96,6 +108,108 @@ def main():
         for nome in ['Arquivo', 'Início', 'Inserir', 'Layout', 'Revisão', 'Exibir', 'Aparência', 'IA']:
             categoria(page, nome)
             assert page.locator('.ribbon-grupo.iluminado').count() > 0
+
+        # Longe das pontas e menor que a tela, a categoria fica no centro exato.
+        for nome in ['Layout', 'Revisão']:
+            categoria(page, nome)
+            page.wait_for_timeout(800)
+            assert desvio_do_centro(page) < 3, nome
+
+        # Na troca, o destaque passa de uma categoria à outra durante o deslize, e não antes dele.
+        categoria(page, 'Layout')
+        page.wait_for_timeout(700)
+        quadros = page.evaluate("""() => new Promise(fim => {
+            const faixa = document.querySelector('.ribbon-faixa');
+            const velho = document.querySelector('.ribbon-grupo[data-categoria="Layout"]');
+            const novo = document.querySelector('.ribbon-grupo[data-categoria="Revisão"]');
+            const aba = [...document.querySelectorAll('.ribbon-categorias button')].find(b => b.textContent === 'Revisão');
+            const veu = g => Number(getComputedStyle(g, '::after').opacity), inicio = faixa.scrollLeft, q = [];
+            aba.click();
+            const t0 = performance.now();
+            const ler = () => {
+                q.push({ t: performance.now() - t0, s: faixa.scrollLeft - inicio, velho: veu(velho), novo: veu(novo) });
+                performance.now() - t0 < 900 ? requestAnimationFrame(ler) : fim(q);
+            };
+            ler();
+        })""")
+        percurso = quadros[-1]['s']
+        assert percurso > 100, percurso
+        assert quadros[0]['velho'] < .1 and quadros[0]['novo'] > .75, quadros[0]
+        assert quadros[-1]['velho'] > .8 and quadros[-1]['novo'] < .05, quadros[-1]
+        meio = min(quadros, key=lambda q: abs(q['s'] - percurso / 2))
+        assert .2 < meio['velho'] < .65 and .2 < meio['novo'] < .65, meio
+        categoria(page, 'Revisão')
+
+        # Fora da categoria ativa: véu de 85% e desfoque, que somem com o mouse.
+        estado_veu = """() => {
+            const g = document.querySelector('.ribbon-grupo.discreto:not([hidden])');
+            return [getComputedStyle(g, '::after').opacity, getComputedStyle(g.querySelector('.ribbon-grupo-titulo')).filter];
+        }"""
+        page.mouse.move(2, 2)
+        page.wait_for_function("getComputedStyle(document.querySelector('.ribbon-grupo.discreto:not([hidden])'), '::after').opacity === '0.85'")
+        assert page.evaluate(estado_veu)[1] == 'blur(1.1px)'
+        assert page.locator('.ribbon-grupo.iluminado').first.evaluate("(g) => getComputedStyle(g, '::after').opacity") == '0'
+        vizinho = page.locator('.ribbon-grupo.discreto:not([hidden])').first
+        vizinho.evaluate("(g) => { g.scrollIntoView({inline:'nearest'}) }")
+        vizinho.hover()
+        page.wait_for_function("""() => {
+            const g = document.querySelector('.ribbon-grupo.discreto:hover');
+            return g && getComputedStyle(g, '::after').opacity === '0' && getComputedStyle(g.querySelector('.ribbon-grupo-titulo')).filter === 'none';
+        }""")
+        page.mouse.move(2, 2)
+
+        # Ícones Bootstrap (grade 16, preenchidos), com o tamanho seguindo a hierarquia.
+        assert page.evaluate("""() => [...document.querySelectorAll('.ribbon-ferramenta svg')].every(s => s.getAttribute('viewBox') === '0 0 16 16' && s.querySelector('path,g'))""")
+        assert page.locator('[data-ribbon-target="#desfazer"].ribbon-ferramenta-pequena').count() == 1
+        assert page.locator('.ribbon-ferramenta-principal[data-ribbon-target="inserir:capitulo"]').count() == 1
+
+        # Deslizar à mão muda a aba para a categoria do centro; nas pontas, a primeira e a última.
+        page.wait_for_timeout(1000)
+        faixa_mao = page.locator('.ribbon-faixa')
+        faixa_mao.evaluate('(el) => { el.scrollLeft = 0 }')
+        page.wait_for_function("document.querySelector('.ribbon-categorias [aria-pressed=true]').textContent === 'Arquivo'")
+        faixa_mao.evaluate('(el) => { el.scrollLeft = el.scrollWidth }')
+        page.wait_for_function("document.querySelector('.ribbon-categorias [aria-pressed=true]').textContent === 'IA'")
+
+        # Clicar num comando de outra categoria ativa a categoria dele e executa o comando.
+        ativa = "document.querySelector('.ribbon-categorias [aria-pressed=true]').textContent"
+        categoria(page, 'Início')
+        page.wait_for_timeout(800)
+        blocos_antes = page.evaluate('async () => (await window.__testeSvelte.obterMotor()).documento().blocks.length')
+        capitulo = page.locator('.ribbon-grupo[data-categoria="Inserir"] [data-ribbon-target="inserir:capitulo"]')
+        capitulo.click()
+        assert page.evaluate(ativa) == 'Inserir'
+        page.wait_for_function("async (n) => (await window.__testeSvelte.obterMotor()).documento().blocks.length === n + 1", arg=blocos_antes)
+        page.wait_for_timeout(800)
+        assert page.evaluate("[...document.querySelectorAll('.ribbon-grupo.iluminado')].every(g => g.dataset.categoria === 'Inserir')")
+
+        # Com submenu: o painel só abre quando o botão termina de deslizar, e abre colado nele.
+        categoria(page, 'Início')
+        page.wait_for_timeout(800)
+        secao_fora = page.locator('.ribbon-grupo[data-categoria="Inserir"] [data-ribbon-target="inserir:secao"]')
+        x_antes = secao_fora.bounding_box()['x']
+        secao_fora.click()
+        assert page.evaluate(ativa) == 'Inserir'
+        assert secao_fora.get_attribute('aria-expanded') == 'false', 'o submenu abriu antes de a categoria chegar'
+        page.wait_for_selector('.foco-inserir-flyout:not([hidden])')
+        caixa_secao, caixa_painel = secao_fora.bounding_box(), page.locator('.foco-inserir-flyout').bounding_box()
+        assert abs(caixa_secao['x'] - x_antes) > 5, (caixa_secao, x_antes)
+        assert abs(caixa_painel['x'] - caixa_secao['x']) < 2 and abs(caixa_painel['y'] - (caixa_secao['y'] + caixa_secao['height'] + 8)) < 2, (caixa_painel, caixa_secao)
+        page.keyboard.press('Escape')
+        page.locator('.foco-inserir-flyout [data-fly="close"]').evaluate('(b) => b.isConnected && !b.closest("[hidden]") && b.click()')
+
+        # Comando desativado de outra categoria: troca a categoria sem executar nada.
+        categoria(page, 'Arquivo')
+        page.wait_for_timeout(800)
+        colar = page.locator('.ribbon-grupo[data-categoria="Início"] [data-ribbon-target="clipboard:colar"]')
+        page.evaluate("document.getSelection().removeAllRanges(); document.dispatchEvent(new Event('selectionchange'))")
+        page.wait_for_function("document.querySelector('[data-ribbon-target=\"clipboard:colar\"]').disabled")
+        blocos_antes = page.evaluate('async () => (await window.__testeSvelte.obterMotor()).documento().blocks.length')
+        caixa_colar = colar.bounding_box()
+        page.mouse.click(caixa_colar['x'] + caixa_colar['width'] / 2, caixa_colar['y'] + caixa_colar['height'] / 2)
+        page.wait_for_function(f"{ativa} === 'Início'")
+        assert page.evaluate('async () => (await window.__testeSvelte.obterMotor()).documento().blocks.length') == blocos_antes
+        page.wait_for_timeout(800)
 
         # Setas e Shift + roda movem a faixa sem rolar a página.
         faixa = page.locator('.ribbon-faixa')

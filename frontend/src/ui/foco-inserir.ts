@@ -37,7 +37,7 @@ Object.assign(insIcons, {
  exercicio: '<rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V3h6v2M8 11l1.5 1.5L12 10M14 11h2M8 17h8"/>',
 });
 
-/** O ribbon e a paleta usam o mesmo desenho para a mesma ação. */
+/** Desenho da paleta de inserção. O ribbon tem conjunto próprio, em `ribbon-icones.mts`. */
 export function iconeDoBlocoInserir(tipo: string): string {
  const chave = tipo.startsWith('pretextuais-') ? 'pretextuais'
    : tipo.startsWith('exercicio-') ? 'exercicio'

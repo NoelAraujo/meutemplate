@@ -1,12 +1,20 @@
 # web/fonts/ — as fontes do editor, dentro do repositório
 
-Duas famílias, ambas versionadas aqui e carregadas por `@font-face`:
+As famílias, todas versionadas aqui e carregadas por `@font-face`:
 
 | Família | Arquivos | Quem usa |
 | --- | --- | --- |
 | TeX Gyre Heros (clone do Helvetica) | `texgyreheros-*.otf` | `css/artbook.css` — o livro; e, por herança, os perfis acadêmicos sem fonte própria |
 | Latin Modern Roman (clone do Computer Modern) | `lmroman12-{regular,bold,italic}.otf`, `lmroman10-bolditalic.otf` | `css/tese-ita.css` — a pós-graduação do ITA; e `css/usp-ifsc.css` — o corpo da USP/IFSC |
 | Latin Modern Sans (a sans do Computer Modern) | `lmsans10-{regular,bold}.otf` | `css/usp-ifsc.css` — os TÍTULOS da USP/IFSC |
+| Hanken Grotesk (variável, subconjunto latino) | `hanken-grotesk-latin-wght.woff2` | `css/ribbon-editor.css` — a interface do ribbon, não o documento |
+
+## Hanken Grotesk (ribbon)
+
+Só a interface usa; nada aqui entra no PDF nem no pacote LaTeX. Sem este arquivo
+a pilha cairia na fonte do sistema, e o ribbon mudaria de máquina para máquina.
+Licença SIL OFL 1.1, em `hanken-grotesk-OFL.txt`. Vem do pacote npm
+`@fontsource-variable/hanken-grotesk`, arquivo `hanken-grotesk-latin-wght-normal.woff2`.
 
 ## Latin Modern (perfil `tese-ita`)
 

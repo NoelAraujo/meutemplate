@@ -13,8 +13,8 @@ export const CORES_PADRAO: PaletaEditor = {
   accent: '#475569', onAccent: '#ffffff', selected: '#e7ecf2',
 };
 export const NOMES_CORES: Record<ChaveCor, string> = {
-  title: 'Barra superior', titleText: 'Texto da barra superior', ribbon: 'Fundo do ribbon',
-  panel: 'Cartão ativo', canvas: 'Fundo da bancada', text: 'Texto da interface',
+  title: 'Barra superior', titleText: 'Texto da barra superior', ribbon: 'Cartão ativo',
+  panel: 'Fundo do ribbon', canvas: 'Fundo da bancada', text: 'Texto da interface',
   muted: 'Texto secundário', border: 'Bordas', accent: 'Cor de destaque',
   onAccent: 'Texto sobre o destaque', selected: 'Seleção suave',
 };

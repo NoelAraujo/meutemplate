@@ -1,41 +1,80 @@
-@layer componentes {
-.ribbon-editor{flex:none;min-width:0;background:var(--editor-ribbon,#fff);color:var(--editor-text,#24364b);border-bottom:1px solid var(--editor-border,#dce3ed);font-family:Ubuntu,"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;z-index:15}
-.ribbon-categorias{display:flex;flex-wrap:wrap;gap:2px;padding:2px 10px 0}
-.ribbon-categorias button{font:inherit;font-size:13px;padding:8px 14px;color:var(--editor-muted,#5c697a);border:1px solid transparent;background:transparent;border-radius:6px 6px 0 0;cursor:pointer}
-.ribbon-categorias button:hover{background:var(--editor-selected,#e8ebfc);color:var(--editor-text,#24364b)}
-.ribbon-categorias button[aria-pressed=true]{background:var(--editor-panel,#f3f4fd);color:var(--editor-text,#24364b);border-color:var(--editor-border,#dce3ed);font-weight:600}
-.ribbon-faixa-shell{position:relative;padding-inline:54px;min-width:0}
-.ribbon-faixa{display:flex;flex-wrap:nowrap;gap:12px;overflow-x:auto;overflow-y:hidden;padding:8px 12px;min-height:104px;scroll-padding-inline:12px;scrollbar-width:thin;scrollbar-color:var(--editor-muted,#5c697a) transparent;overscroll-behavior-x:contain}
-.ribbon-grupo{display:flex;flex-direction:column;gap:5px;flex:0 0 auto;margin:0;padding:6px 12px;background:var(--editor-ribbon,#fff);border:1px solid transparent;border-radius:var(--editor-raio-cards,8px);transition:background 160ms ease,border-color 160ms ease,box-shadow 160ms ease}
-.ribbon-grupo.iluminado{background:var(--editor-panel,#f3f4fd);border-color:var(--editor-accent,#5267d8);box-shadow:0 3px 10px rgba(0,0,0,.09)}
-.ribbon-grupo-titulo{font:500 12px/1.4 Ubuntu,"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;text-transform:none;letter-spacing:0;color:var(--editor-text,#24364b);margin:0;padding:0;text-align:center;white-space:nowrap}
-.ribbon-grupo-ferramentas{display:flex;flex:1;align-items:flex-start;justify-content:flex-start;flex-wrap:nowrap;gap:4px;transition:opacity 160ms ease}
-.ribbon-grupo.discreto .ribbon-grupo-ferramentas{opacity:.45}
-.ribbon-grupo.discreto:hover .ribbon-grupo-ferramentas,.ribbon-grupo:focus-within .ribbon-grupo-ferramentas{opacity:1}
-.ribbon-ferramenta{display:flex;flex-direction:column;justify-content:flex-start;align-items:center;gap:5px;min-width:64px;min-height:52px;padding:4px 6px;font:400 12px/1.25 Ubuntu,"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;color:var(--editor-text,#24364b);border:1px solid transparent;background:transparent;border-radius:6px;white-space:nowrap;cursor:pointer}
-.ribbon-ferramenta:hover,.ribbon-ferramenta[aria-pressed=true]{background:var(--editor-selected,#e8ebfc)}
-.ribbon-ferramenta:disabled{opacity:.4;cursor:default}
-.ribbon-ferramenta svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.ribbon-seta{position:absolute;top:50%;transform:translateY(-50%);width:38px;height:62px;padding:6px;display:grid;place-items:center;background:var(--editor-panel,#f3f4fd);border:1px solid var(--editor-border,#dce3ed);border-radius:7px;color:var(--editor-accent,#5267d8);box-shadow:0 2px 6px rgba(0,0,0,.08);cursor:pointer}
-.ribbon-seta:hover{background:var(--editor-selected,#e8ebfc);border-color:var(--editor-accent,#5267d8)}
-.ribbon-seta:disabled{opacity:.35;cursor:default;box-shadow:none}
-.ribbon-seta svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.ribbon-anterior{left:8px}.ribbon-proxima{right:8px}
-.ribbon-editor button:focus-visible,.ribbon-faixa:focus-visible{outline:2px solid var(--editor-accent,#5267d8);outline-offset:2px}
-@media(max-width:680px){.ribbon-categorias{padding-inline:6px}.ribbon-categorias button{font-size:12px;padding:7px 9px}.ribbon-faixa-shell{padding-inline:43px}.ribbon-faixa{padding:7px 10px;gap:10px;min-height:100px}.ribbon-grupo{padding:6px 9px}.ribbon-seta{width:32px;height:60px}.ribbon-anterior{left:5px}.ribbon-proxima{right:5px}.ribbon-ferramenta{min-width:60px}}
-@media(prefers-reduced-motion:reduce){.ribbon-grupo,.ribbon-grupo-ferramentas{transition:none}}
-.ribbon-feedback{margin:0;padding:7px 16px;font-size:12px;color:var(--editor-text,#24364b);background:var(--editor-selected,#e8ebfc)}
+/* Fonte do ribbon, hospedada aqui para não depender da máquina nem de CDN (ver fonts/README.md). */
+@font-face{font-family:"Hanken Grotesk";src:url('../fonts/hanken-grotesk-latin-wght.woff2') format('woff2');font-weight:100 900;font-style:normal;font-display:swap}
 
-/* Hierarquia do protótipo: título centralizado e separação das categorias. */
-.ribbon-grupo.iluminado .ribbon-grupo-titulo{font-weight:700}
-.ribbon-categoria-separador{flex:0 0 1px;align-self:stretch;margin-block:12px;background:var(--editor-border,#dce3ed)}
+@layer componentes {
+/* Bandeja: a faixa é a bandeja (--editor-panel); as peças da categoria ativa levantam dela (--editor-ribbon).
+   --ribbon-selecao reforça o token de seleção, que no tema escuro quase some sobre o ribbon. */
+.ribbon-editor{--ribbon-fonte:"Hanken Grotesk","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;--ribbon-sombra:var(--editor-text,#24364b);--ribbon-selecao:color-mix(in srgb,var(--editor-selected,#e7ecf2) 88%,var(--editor-accent,#475569));--ribbon-veu:.85;--ribbon-desfoque:1.1px;--ribbon-troca:340ms;--ribbon-curva:cubic-bezier(.65,0,.35,1);flex:none;min-width:0;background:var(--editor-panel,#f1f3f6);color:var(--editor-text,#24364b);border-bottom:1px solid var(--editor-border,#dce3ed);font-family:var(--ribbon-fonte);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;z-index:15}
+
+/* Abas em controle segmentado. */
+.ribbon-categorias{display:flex;width:max-content;max-width:calc(100% - 20px);overflow-x:auto;scrollbar-width:none;gap:1px;margin:8px 10px 0;padding:3px;border-radius:9px;background:color-mix(in srgb,var(--editor-text,#24364b) 8%,var(--editor-panel,#f1f3f6))}
+.ribbon-categorias button{flex:none;white-space:nowrap;font:500 12.5px/24px var(--ribbon-fonte);min-height:0;padding:0 11px;color:var(--editor-muted,#5c697a);border:0;background:transparent;border-radius:6px;cursor:pointer;transition:background-color var(--ribbon-troca) var(--ribbon-curva),color var(--ribbon-troca) var(--ribbon-curva),box-shadow var(--ribbon-troca) var(--ribbon-curva)}
+.ribbon-categorias button:hover{color:var(--editor-text,#24364b)}
+.ribbon-categorias button[aria-pressed=true]{background:var(--editor-ribbon,#fff);color:var(--editor-text,#24364b);box-shadow:0 0 0 .5px color-mix(in srgb,var(--ribbon-sombra) 16%,transparent),0 1px 1px color-mix(in srgb,var(--ribbon-sombra) 8%,transparent),0 2px 5px -1px color-mix(in srgb,var(--ribbon-sombra) 16%,transparent)}
+
+/* A faixa contínua. O esmaecimento das pontas fica sobre ela, sem reservar espaço. */
+.ribbon-faixa-shell{position:relative;min-width:0}
+.ribbon-faixa-shell::before,.ribbon-faixa-shell::after{content:"";position:absolute;z-index:1;top:0;bottom:0;width:44px;pointer-events:none;opacity:0;transition:opacity 140ms ease-out}
+.ribbon-faixa-shell::before{left:0;background:linear-gradient(90deg,var(--editor-panel,#f1f3f6) 55%,transparent)}
+.ribbon-faixa-shell::after{right:0;background:linear-gradient(270deg,var(--editor-panel,#f1f3f6) 55%,transparent)}
+.ribbon-faixa-shell.tem-anterior::before,.ribbon-faixa-shell.tem-proxima::after{opacity:1}
+.ribbon-faixa{display:flex;flex-wrap:nowrap;align-items:stretch;gap:8px;overflow-x:auto;overflow-y:hidden;padding:5px 10px 7px;min-height:103px;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--editor-muted,#5c697a) 40%,transparent) transparent;overscroll-behavior-x:contain}
+
+/* Peça da categoria ativa: fundo e sombra. Fora dela, véu e desfoque que somem com o mouse ou o foco.
+   O véu existe em todo grupo, com opacidade 0 na categoria ativa: um pseudo-elemento que nasce ou
+   morre na troca de classe não tem transição. --ribbon-troca e --ribbon-curva são as mesmas do
+   deslize em ribbon-editor.ts, para o destaque passar de uma categoria à outra durante o movimento. */
+.ribbon-grupo{position:relative;display:flex;flex-direction:column;gap:3px;flex:0 0 auto;margin:0;padding:5px 7px 6px;border-radius:var(--editor-raio-cards,8px);transition:background-color var(--ribbon-troca) var(--ribbon-curva),box-shadow var(--ribbon-troca) var(--ribbon-curva)}
+.ribbon-grupo::after{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--editor-panel,#f1f3f6);opacity:0;pointer-events:none;transition:opacity var(--ribbon-troca) var(--ribbon-curva)}
+.ribbon-grupo > *{transition:filter var(--ribbon-troca) var(--ribbon-curva)}
+.ribbon-grupo.iluminado{background:var(--editor-ribbon,#fff);box-shadow:0 0 0 .5px color-mix(in srgb,var(--ribbon-sombra) 15%,transparent),0 1px 1px color-mix(in srgb,var(--ribbon-sombra) 7%,transparent),0 5px 12px -7px color-mix(in srgb,var(--ribbon-sombra) 26%,transparent)}
+.ribbon-grupo.discreto::after{opacity:var(--ribbon-veu)}
+/* A peça inteira traz a categoria para o centro. Botão desativado não dispara clique:
+   com pointer-events:none, o clique dele chega à peça. */
+.ribbon-grupo.discreto{cursor:pointer}
+.ribbon-grupo.discreto .ribbon-ferramenta:disabled{pointer-events:none}
+.ribbon-grupo.discreto > *{filter:blur(var(--ribbon-desfoque))}
+/* O mouse responde na hora; só a troca de categoria acompanha o deslize. */
+.ribbon-grupo.discreto:is(:hover,:focus-within)::after{opacity:0;transition:opacity 150ms ease-out}
+.ribbon-grupo.discreto:is(:hover,:focus-within) > *{filter:none;transition:filter 150ms ease-out}
+.ribbon-grupo-titulo{font:600 11px/14px var(--ribbon-fonte);text-transform:none;letter-spacing:0;color:var(--editor-muted,#5c697a);margin:0;padding:0 5px;text-align:left;white-space:nowrap}
+.ribbon-grupo-ferramentas{display:flex;flex:1;align-items:flex-start;justify-content:flex-start;flex-wrap:nowrap;gap:2px}
+.ribbon-pilha{display:grid;grid-auto-flow:column;grid-template-rows:repeat(3,min-content);grid-auto-columns:max-content;align-content:start}
+
+/* Comandos: os principais com ícone grande e nome embaixo; os outros empilhados. */
+.ribbon-ferramenta{display:flex;align-items:center;flex:none;font:500 11.5px/13.5px var(--ribbon-fonte);color:var(--editor-text,#24364b);border:0;background:transparent;border-radius:6px;cursor:pointer;transition:background-color 110ms ease-out,transform 110ms ease-out}
+.ribbon-ferramenta svg{display:block;flex:none;fill:currentColor}
+.ribbon-ferramenta-principal{flex-direction:column;justify-content:flex-start;gap:4px;min-width:54px;max-width:112px;min-height:56px;padding:4px 6px 3px;text-align:center}
+.ribbon-ferramenta-principal span{text-wrap:balance}
+.ribbon-ferramenta-principal svg{width:24px;height:24px}
+.ribbon-ferramenta-pequena{gap:6px;width:100%;height:21px;min-height:0;padding:0 8px 0 5px;white-space:nowrap}
+.ribbon-ferramenta-pequena svg{width:16px;height:16px}
+.ribbon-ferramenta:hover{background:color-mix(in srgb,var(--editor-text,#24364b) 7%,transparent)}
+.ribbon-ferramenta:active{background:var(--ribbon-selecao);transform:translateY(.5px)}
+.ribbon-ferramenta[aria-pressed=true]{background:var(--ribbon-selecao)}
+.ribbon-ferramenta:disabled{color:color-mix(in srgb,var(--editor-muted,#5c697a) 48%,var(--editor-ribbon,#fff));background:transparent;cursor:default;transform:none}
+/* A seta identifica os comandos que oferecem tipos antes de inserir. */
+.ribbon-ferramenta[aria-haspopup] > span::after{content:"";display:inline-block;width:5px;height:5px;margin-inline-start:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg)}
+
+/* Setas sobre a faixa; somem nas pontas. */
+.ribbon-seta{position:absolute;z-index:2;top:50%;width:26px;height:40px;margin-top:-20px;padding:0;display:grid;place-items:center;background:var(--editor-ribbon,#fff);border:0;border-radius:7px;color:var(--editor-text,#24364b);box-shadow:0 0 0 .5px color-mix(in srgb,var(--ribbon-sombra) 18%,transparent),0 1px 1px color-mix(in srgb,var(--ribbon-sombra) 8%,transparent),0 3px 8px -3px color-mix(in srgb,var(--ribbon-sombra) 30%,transparent);cursor:pointer;transition:opacity 140ms ease-out,background-color 110ms ease-out}
+.ribbon-seta:hover{background:var(--ribbon-selecao)}
+.ribbon-seta:disabled{opacity:0;pointer-events:none}
+.ribbon-seta svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ribbon-anterior{left:7px}.ribbon-proxima{right:7px}
+
+.ribbon-editor button:focus-visible,.ribbon-faixa:focus-visible{outline:2px solid var(--editor-accent,#475569);outline-offset:1px}
+.ribbon-faixa:focus-visible{outline-offset:-2px}
+.ribbon-feedback{margin:0;padding:7px 16px;font-size:12px;color:var(--editor-text,#24364b);background:var(--editor-selected,#e7ecf2)}
+
+@media(max-width:680px){.ribbon-categorias{margin-inline:6px;max-width:calc(100% - 12px)}.ribbon-categorias button{padding:0 9px}.ribbon-faixa{padding-inline:8px;gap:6px}.ribbon-seta{width:24px;height:36px;margin-top:-18px}.ribbon-anterior{left:4px}.ribbon-proxima{right:4px}}
+@media(prefers-reduced-motion:reduce){.ribbon-categorias button,.ribbon-faixa-shell::before,.ribbon-faixa-shell::after,.ribbon-grupo,.ribbon-grupo::after,.ribbon-grupo > *,.ribbon-grupo.discreto:is(:hover,:focus-within)::after,.ribbon-grupo.discreto:is(:hover,:focus-within) > *,.ribbon-ferramenta,.ribbon-seta{transition:none}}
+
+.ribbon-categoria-separador{flex:0 0 1px;align-self:stretch;margin:10px 4px;background:color-mix(in srgb,var(--editor-text,#24364b) 16%,var(--editor-panel,#f1f3f6))}
 
 /* A faixa inicial reserva o espaço do ribbon antes de os comandos carregarem. */
-#ribbon-carregando .ribbon-grupo{height:88px;min-width:170px}
+#ribbon-carregando .ribbon-grupo{min-height:91px;min-width:170px}
 #ribbon-carregando .ribbon-categorias button{cursor:default;opacity:1}
-
-/* A seta identifica os comandos que oferecem tipos antes de inserir. */
-.ribbon-ferramenta[aria-haspopup] > span::after{content:"";display:inline-block;width:5px;height:5px;margin-inline-start:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg)}
 }
 
 /* Impressão: saiu da camada de origem para utilidades, na mesma ordem. */
