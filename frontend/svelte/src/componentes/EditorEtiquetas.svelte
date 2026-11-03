@@ -1,6 +1,6 @@
 <script lang="ts">
   import { flushSync, onMount, tick } from 'svelte';
-  import { ancoraDoEvento, reencontrarAncora, posicaoDoCard, observarLayoutEtiquetas } from '../../../src/ui/ancora-etiqueta.ts';
+  import { ancoraDoEvento, caixaDoCard, reencontrarAncora, posicaoDoCard, observarLayoutEtiquetas } from '../../../src/ui/ancora-etiqueta.ts';
   import type { AncoraEtiqueta } from '../../../src/ui/ancora-etiqueta.ts';
 
   interface Props {
@@ -34,7 +34,7 @@
     if (!atual) { fechar(); return; }
     ancora = atual;
     const area = paginas.closest<HTMLElement>('.area');
-    posicao = posicaoDoCard(atual.caixa, painel.offsetHeight || 92, area);
+    posicao = posicaoDoCard(caixaDoCard(atual.elemento), painel.offsetHeight || 92, area);
   }
 
   function abrir(alvo: AncoraEtiqueta, foco: boolean) {

@@ -34,6 +34,14 @@ export function reencontrarAncora(paginas: HTMLElement, ancora: AncoraEtiqueta):
 }
 
 /**
+ * Caixa que o card evita. Na figura composta é a composição inteira: ao lado de uma
+ * subfigura, ele cobriria a vizinha e o botão de acrescentar outra.
+ */
+export function caixaDoCard(elemento: HTMLElement): DOMRect {
+  return (elemento.closest<HTMLElement>('.figura-composta-editor') ?? elemento).getBoundingClientRect();
+}
+
+/**
  * Posição do card em coordenadas de CONTEÚDO de `.area` (absolute dentro dela):
  * fica grudado na etiqueta e rola com a folha. **Sem clamp na janela** — é o
  * clamp que prendia o card no canto ao rolar.

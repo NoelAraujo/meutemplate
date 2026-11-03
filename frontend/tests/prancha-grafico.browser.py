@@ -73,7 +73,9 @@ def main():
                     page.locator(seletor).wait_for()
                     assert page.locator(seletor+' .subfigura').count() == 2
                     page.locator(seletor+' .subfigura').first.click()
-                    page.click('#tab-inspetor')
+                    # Clicar na aba que já está aberta recolhe o painel.
+                    if not page.locator('#inspetor').is_visible():
+                        page.click('#tab-inspetor')
                     assert page.locator('#inspetor [data-voltar-prancha]').count() == 0
                     titulo = page.locator('#inspetor input[data-key="titulo"]')
                     titulo.fill('Título geral da composição')
