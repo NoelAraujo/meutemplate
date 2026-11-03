@@ -92,9 +92,10 @@ def executar():
                    f'remover hidden deve revelar fixture apesar do inline normal; display={display_visivel}')
             etapas.append('fixture revelada')
 
-            # The four real left-panel tabs each use the native hidden property.
+            # The three visible left-panel tabs each use the native hidden property.
+            # Inserir keeps its hidden tab and panel: `criarPaleta` registers the insertion commands there.
             verificar_hidden(page, 'estrutura inicial')
-            for aba in ('inserir', 'inspetor', 'aparencia', 'estrutura'):
+            for aba in ('inspetor', 'aparencia', 'estrutura'):
                 page.locator(f'#tab-{aba}').click()
                 page.wait_for_function("aba => document.querySelector(`#aba-${aba}`)?.hidden === false", arg=aba)
                 estado = page.evaluate("""aba => ({

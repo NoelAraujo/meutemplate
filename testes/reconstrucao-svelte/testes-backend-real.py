@@ -171,7 +171,7 @@ def rodar_cenarios(page):
         T.docStore.projetoRevisao = criado.revisao;
         return criado;
         """,
-        lambda r: isinstance(r.get('id'), str) and r['id'].startswith(PREFIXO)
+        lambda r: isinstance(r.get('id'), str) and r['id'].lower().startswith(PREFIXO)
         and bool(r.get('revisao')))
     registrar_id(criado.get('id') if isinstance(criado, dict) else None)
 
@@ -179,7 +179,7 @@ def rodar_cenarios(page):
     avaliar(
         "S4: carregar() devolve NDJSON + revisão",
         "return await T.projetoService.carregar(T.docStore.projetoAtivoId);",
-        lambda r: 'artbook/ndjson/1' in (r.get('texto') or '') and bool(r.get('revisao')))
+        lambda r: 'meutemplate/ndjson/1' in (r.get('texto') or '') and bool(r.get('revisao')))
 
     # -- S5: salvar via docStore (PUT NDJSON + If-Match) --------------------
     avaliar(

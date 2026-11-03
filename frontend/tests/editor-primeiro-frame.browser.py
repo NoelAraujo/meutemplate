@@ -9,7 +9,7 @@ from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.environ.get('CHROME', '/usr/bin/chromium-browser'), args=['--no-sandbox'])
     page = browser.new_page(viewport={'width': 1440, 'height': 1000})
-    page.add_init_script('''localStorage.setItem('meutemplate-aparencia-editor-v1', JSON.stringify({version:1,colors:{title:'#123456',canvas:'#193b4f'},cardRadius:3,pageRadius:0}));''')
+    page.add_init_script('''localStorage.setItem('meutemplate-aparencia-editor-v1', JSON.stringify({version:1,colors:{title:'#123456',canvas:'#193b4f'},cardRadius:3,pageRadius:0,temaTemplate:'meutemplate',perfilTemplate:'artbook'}));''')
     def atrasar_motor(route):
         response = route.fetch()
         route.fulfill(response=response, body='await new Promise(r=>setTimeout(r,1500));\n' + response.text())

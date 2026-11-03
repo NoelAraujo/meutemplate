@@ -93,7 +93,7 @@ with sync_playwright() as p:
     # Finaliza o blur dos campos do inspetor antes de comparar preferências de tela.
     page.wait_for_timeout(250)
     estado_documento = documento(page)
-    tema = page.locator('#aparencia-editor-tema option').nth(7).get_attribute('value')
+    tema = 'ita'
     page.locator('#aparencia-editor-tema').select_option(tema)
     cor = page.evaluate('getComputedStyle(document.documentElement).getPropertyValue("--editor-canvas").trim()')
     fundo = page.locator('.area').evaluate('(e)=>getComputedStyle(e).backgroundImage')
@@ -104,7 +104,7 @@ with sync_playwright() as p:
     geometria_depois = page.locator('.papel').first.evaluate('(e)=>({w:e.offsetWidth,h:e.offsetHeight})')
     assert geometria_depois == {'w': geometria[0]['w'], 'h': geometria[0]['h']}
     assert documento(page) == estado_documento
-    page.locator('#aparencia-editor-tema').select_option('cs-classy')
+    page.locator('#aparencia-editor-tema').select_option('unifesp')
     assert page.locator('.area').evaluate('(e)=>getComputedStyle(e).backgroundImage') != fundo
     page.locator('#aparencia-editor-tema').select_option(tema)
     # Exportar e importar usa o formato real da personalização, não o documento.
@@ -123,9 +123,9 @@ with sync_playwright() as p:
     # O toggle escuro existente restaura a personalização ao ser desligado.
     comando(page, '#tema')
     page.wait_for_function('document.documentElement.dataset.tema==="escuro"')
-    page.wait_for_function('getComputedStyle(document.documentElement).getPropertyValue("--editor-canvas").trim()==="#171923"')
+    page.wait_for_function('getComputedStyle(document.documentElement).getPropertyValue("--editor-canvas").trim()==="#151c25"')
     comando(page, '#tema')
-    page.wait_for_function('getComputedStyle(document.documentElement).getPropertyValue("--editor-canvas").trim()!=="#171923"')
+    page.wait_for_function('getComputedStyle(document.documentElement).getPropertyValue("--editor-canvas").trim()!=="#151c25"')
     assert page.locator('#aparencia-editor-tema').input_value() == tema
     page.reload()
     page.wait_for_selector('#ribbon-editor')

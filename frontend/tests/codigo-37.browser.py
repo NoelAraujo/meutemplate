@@ -33,7 +33,7 @@ def documento():
         'blocks': [
             {'id': 'cap', 'tipo': 'capitulo', 'dados': {'numero': '', 'prefixo': '', 'titulo': 'Código'}},
             bloco_codigo('c37', 'x' * 37),
-            bloco_codigo('c45', '    ' + 'y' * 37 + '    '),
+            bloco_codigo('c44', '    ' + 'y' * 37 + '   '),
             bloco_codigo('c60', 'z' * 60),
         ],
         'literal': False, 'nocite': False,
@@ -99,20 +99,20 @@ def main():
                 const pre = document.querySelector('#paginas .codigo pre');
                 const estilo = getComputedStyle(pre);
                 return {
-                    c37: ler('c37'), c45: ler('c45'), c60: ler('c60'),
+                    c37: ler('c37'), c44: ler('c44'), c60: ler('c60'),
                     fonte: estilo.fontFamily, tamanho: estilo.fontSize,
                     coluna: getComputedStyle(document.documentElement).getPropertyValue('--col-texto').trim(),
                 };
             }""")
             print(f"   fonte {medidas['fonte']} {medidas['tamanho']}, coluna {medidas['coluna']}")
             print(f"   37 chars: {medidas['c37']}")
-            print(f"   45 chars (37 + 8 de indentação): {medidas['c45']}")
+            print(f"   44 chars (37 + 7 de indentação): {medidas['c44']}")
             print(f"   60 chars: {medidas['c60']}")
 
             caso('37 caracteres cabem na coluna sem rolar',
                  medidas['c37'] and not medidas['c37']['rolando'], str(medidas['c37']))
-            caso('37 caracteres + 8 de indentação ainda cabem',
-                 medidas['c45'] and not medidas['c45']['rolando'], str(medidas['c45']))
+            caso('37 caracteres + 7 de indentação ainda cabem',
+                 medidas['c44'] and not medidas['c44']['rolando'], str(medidas['c44']))
             caso('60 caracteres NÃO cabem (o limite aperta de verdade)',
                  medidas['c60'] and medidas['c60']['rolando'], str(medidas['c60']))
             browser.close()

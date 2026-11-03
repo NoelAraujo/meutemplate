@@ -67,16 +67,9 @@ def iniciar_servidor():
 
 
 def escolher(page, item):
-    for _ in range(3):
-        page.click('#abrir-menu-documento')
-        try:
-            page.click(f'#{item}', timeout=4000)
-            break
-        except Exception:  # o menu Svelte pode trocar o nó junto com o redesenho
-            page.wait_for_timeout(250)
-    else:
-        raise AssertionError(f'Não consegui selecionar {item}')
-    page.wait_for_timeout(500)
+    # O comando chega pelo ribbon, que dispara o mesmo item do menu.
+    page.locator(f'[data-ribbon-target="#{item}"]').first.evaluate('(b) => b.click()')
+    page.wait_for_timeout(600)
 
 
 def main():
@@ -111,7 +104,8 @@ def main():
             })""")
             caso('Layout de uma coluna usa papel A4', medidas['layout'] == 'uma-coluna'
                  and '793.' in medidas['largura'] and '1122.' in medidas['altura'], str(medidas))
-            caso('A grade da composição de uma coluna preenche a mancha', len(medidas['colunas'].split()) == 1,
+            # As faixas da nota e do espaço entre colunas continuam na grade, com largura zero.
+            caso('A grade da composição de uma coluna preenche a mancha', len([v for v in medidas['colunas'].split() if float(v.replace('px', '')) > 0]) == 1,
                  medidas['colunas'])
             caso('Os três estilos aparecem na prévia', medidas['estilos'] == ['linhas', 'quadriculado', 'caixa', 'linhas'],
                  str(medidas['estilos']))
@@ -140,8 +134,9 @@ def main():
             medidas_colunas = [float(valor.replace('px', '')) for valor in colunas['colunas'].split()]
             caso('As colunas de exercício têm larguras equivalentes', len(medidas_colunas) == 3
                  and abs(medidas_colunas[0] - medidas_colunas[2]) < 1, colunas['colunas'])
-            direita = page.evaluate("""() => document.querySelector('.coluna-nota')?.innerText.includes('Segundo exercício')""")
-            caso('Grupos completos alternam entre esquerda e direita', direita)
+            # O fluxo entre as colunas é medido em folha-duas-colunas.browser.py: aqui cabe tudo na esquerda.
+            esquerda = page.evaluate("""() => document.querySelector('.coluna-texto')?.innerText.includes('Segundo exercício')""")
+            caso('Exercícios curtos enchem a coluna da esquerda primeiro', esquerda)
 
             tex = page.evaluate("""async () => {
               const st = await import('/src/state.ts');

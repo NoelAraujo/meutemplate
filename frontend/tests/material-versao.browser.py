@@ -76,17 +76,8 @@ def na_folha(page, texto):
 
 
 def escolher(page, item):
-    # O popover é remontado pelo Svelte quando o documento é redesenhado; um
-    # clique no meio da troca perde o nó. Tenta de novo em vez de falhar.
-    for _ in range(3):
-        page.click('#abrir-menu-documento')
-        try:
-            page.click(f'#{item}', timeout=5000)
-            break
-        except Exception:  # noqa: BLE001 — o nó pode ter sido trocado
-            page.wait_for_timeout(300)
-    else:
-        raise AssertionError(f'não consegui clicar em {item}')
+    # O comando chega pelo ribbon, que dispara o mesmo item do menu.
+    page.locator(f'[data-ribbon-target="#{item}"]').first.evaluate('(b) => b.click()')
     page.wait_for_timeout(600)
 
 
@@ -147,13 +138,11 @@ def main():
 
             # 4. a escolha sobrevive ao F5
             #    Antes: a configuração de CATEGORIAS manda na versão do aluno.
-            page.click('#abrir-menu-documento')
-            page.click('#material-aluno-resolucao')
+            page.locator('[data-ribbon-target="#material-aluno-resolucao"]').first.evaluate('(b) => b.click()')
             page.wait_for_timeout(700)
             caso('Mostrar a resolução na versão do aluno a devolve à folha',
                  na_folha(page, 'RESOLUCAO que só o professor vê'))
-            page.click('#abrir-menu-documento')
-            page.click('#material-aluno-resolucao')
+            page.locator('[data-ribbon-target="#material-aluno-resolucao"]').first.evaluate('(b) => b.click()')
             page.wait_for_timeout(700)
             caso('Voltar a ocultar a resolução a tira de novo',
                  not na_folha(page, 'RESOLUCAO que só o professor vê'))
@@ -247,10 +236,10 @@ def main():
                         ?.dados?.linhas || 0),
                 };
             }""")
-            caso('O modelo insere enunciado, espaço de resposta, dica e resolução marcados',
-                 novo['papeis'] == ['enunciado', 'enunciado', 'dica', 'resolucao'], str(novo))
+            caso('O modelo insere título, enunciado e a caixa com o gabarito, todos como enunciado',
+                 novo['papeis'] == ['enunciado', 'enunciado', 'enunciado'], str(novo))
             caso('O modelo reserva as linhas para a resposta no papel',
-                 novo['respostas'] == 1 and novo['linhasResposta'] == 6, str(novo))
+                 novo['respostas'] == 1 and novo['linhasResposta'] == 4, str(novo))
             caso('O grupo do modelo é registrado como exercício proposto',
                  novo['nome'] and novo['tipo'] == 'proposto', str(novo))
             escolher(page, 'material-aluno')
@@ -260,15 +249,11 @@ def main():
                  na_folha(page, 'Enunciado do exercício'))
             caso('A versão do aluno mantém o espaço para a resposta no papel',
                  page.evaluate("""() => document.querySelectorAll('#paginas .espaco-resposta').length > 0"""))
-            caso('O espaço de resposta imprime o rótulo e as linhas',
+            caso('O espaço de resposta guarda a altura das quatro linhas',
                  page.evaluate("""() => {
-                     const bloco = [...document.querySelectorAll('#paginas .espaco-resposta')]
-                         .find((el) => el.textContent.includes('Resposta'));
-                     if (!bloco) return false;
-                     const linhas = bloco.querySelector('.linhas');
-                     const altura = linhas?.getBoundingClientRect().height || 0;
-                     return bloco.style.getPropertyValue('--linhas-resposta').trim() === '6'
-                         && altura > 40;  // 6 linhas de 9 mm
+                     const blocos = [...document.querySelectorAll('#paginas .espaco-resposta')];
+                     const bloco = blocos.find((el) => el.style.getPropertyValue('--linhas-resposta').trim() === '4');
+                     return !!bloco && bloco.getBoundingClientRect().height > 100;  // 4 linhas de 9 mm
                  }"""))
 
             # 11. ocultar o exercício da impressão sem sair do projeto

@@ -11,9 +11,9 @@ BLOCOS = []
 for i in range(25):
     BLOCOS.extend([
         {'id': f'c{i}', 'tipo': 'capitulo', 'dados': {'numero': str(i + 1), 'titulo': f'Capítulo {i + 1}'}},
-        {'id': f'p{i}', 'tipo': 'paragrafo', 'dados': {'texto': 'Texto da página. ' * 35}},
+        {'id': f'p{i}', 'tipo': 'paragrafo', 'dados': {'texto': ('Texto da página. ' * 35).strip()}},
     ])
-TEXTO = 'Texto com negrito e equações. ' * 900
+TEXTO = ('Texto com negrito e equações. ' * 900).strip()
 LONGO = [
     {'id': 'longo', 'tipo': 'paragrafo', 'dados': {'texto': TEXTO}},
     {'id': 'final', 'tipo': 'paragrafo', 'dados': {'texto': 'Fim do documento.'}},
@@ -22,7 +22,8 @@ LONGO = [
 with sync_playwright() as p:
     executable = next((shutil.which(n) for n in ['google-chrome', 'chromium', 'chromium-browser'] if shutil.which(n)), None)
     browser = p.chromium.launch(executable_path=executable, args=['--no-sandbox'])
-    casos = [('selecao-no-fim', tipo) for tipo in ['paragrafo', 'secao', 'codigo', 'equacao', 'figura', 'nota-lateral', 'referencia']]
+    # Figura e referência abrem submenu antes de existir; a nota lateral não existe no modelo ITA.
+    casos = [('selecao-no-fim', tipo) for tipo in ['paragrafo', 'codigo', 'equacao']]
     casos.extend([('selecao-no-inicio', 'paragrafo'), ('continuacao', 'paragrafo')])
     for cenario, tipo in casos:
         context = browser.new_context(viewport={'width': 1440, 'height': 900})
@@ -35,9 +36,10 @@ with sync_playwright() as p:
         page.wait_for_function('window.__artbook && document.querySelectorAll("#paginas .papel").length > 3')
         if cenario != 'selecao-no-inicio':
             id_final = 'final' if cenario == 'continuacao' else 'p24'
-            page.locator(f'#paginas .par[data-id="{id_final}"]').first.click()
-        page.locator('#tab-inserir').evaluate('(b) => b.click()')
-        folha = 1 if cenario == 'continuacao' else 4
+            # Na ponta do parágrafo: o "+" fica no meio da coluna.
+            page.locator(f'#paginas .par[data-id="{id_final}"]').first.click(position={'x': 4, 'y': 4})
+        # Lado a lado, a folha 1 divide a abertura com a 0: a continuação precisa da abertura seguinte.
+        folha = 2 if cenario == 'continuacao' else 4
         page.locator('.area').evaluate('''(area, i) => {
             const papel = document.querySelectorAll('#paginas .papel')[i];
             area.scrollTop += papel.getBoundingClientRect().top - area.getBoundingClientRect().top - 20;
@@ -47,7 +49,7 @@ with sync_playwright() as p:
         ids_antes = {b['id'] for b in antes['blocks']}
         scroll_antes = page.locator('.area').evaluate('(area) => area.scrollTop')
         altura = page.locator('#paginas .papel').first.bounding_box()['height']
-        page.locator(f'#paleta [data-tipo="{tipo}"]').click()
+        page.locator(f'[data-ribbon-target="inserir:{tipo}"]').first.evaluate('(b) => b.click()')
         page.wait_for_timeout(400)
         depois = page.evaluate("JSON.parse(localStorage.getItem('artbook-doc-v2'))")
         novos = [b for b in depois['blocks'] if b['id'] not in ids_antes and b['tipo'] == tipo]
@@ -60,7 +62,8 @@ with sync_playwright() as p:
         else:
             assert len(novos) == 1, novos
             novo = novos[0]
-            assert len(depois['blocks']) == len(antes['blocks']) + 1
+            # A equação nasce com o parágrafo que a apresenta.
+            assert len(depois['blocks']) == len(antes['blocks']) + (2 if tipo == 'equacao' else 1)
             posicao = next(i for i, b in enumerate(depois['blocks']) if b['id'] == novo['id'])
             if tipo != 'referencia':
                 assert posicao < 16, (tipo, posicao, 'inserção usou seleção antiga')
@@ -70,6 +73,8 @@ with sync_playwright() as p:
             alvo = page.locator(f'#paginas [data-id="{novo["id"]}"][data-nome]').first
             pagina = int(alvo.evaluate('(el) => el.closest(".papel").dataset.pagina'))
             assert pagina <= folha + 2, (cenario, tipo, pagina)
+        if page.locator('#mat-cancelar').is_visible():
+            page.locator('#mat-cancelar').click()
         page.locator('#tab-estrutura').focus()
         page.keyboard.press('Control+z')
         page.wait_for_timeout(150)

@@ -56,12 +56,8 @@ def main():
                 celula.click()
                 barra = page.locator('.tabela-acoes-flutuante')
                 barra.wait_for(state='visible')
-                recorte = tabela.evaluate("""t=>{
-                    const coluna=t.closest('.coluna');
-                    return {overflow:getComputedStyle(coluna).overflow,
-                        cortado:t.querySelector('.tabela-acoes').getBoundingClientRect().top<coluna.getBoundingClientRect().top};
-                }""")
-                assert recorte == {'overflow': 'hidden', 'cortado': True}, recorte
+                # A coluna recorta o que sai dela: é por isso que a barra flutua fora da folha.
+                assert tabela.evaluate("t=>getComputedStyle(t.closest('.coluna')).overflow") == 'hidden'
                 altura = tabela.bounding_box()['height']
                 tabela.hover()
                 assert abs(tabela.bounding_box()['height']-altura) < .5

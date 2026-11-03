@@ -193,7 +193,7 @@ O lado aberto pergunta por **capacidade** (`cloud.compilar`) e não sabe de plan
 - **Limite de código = 37 colunas** (`LIMITE_CODIGO`): `conferir` avisa
   (`codigo_longo`, com bloco/campo/linha/comprimento) e as gravações recusam.
   A medida que sustenta o número está em `frontend/tests/codigo-37.browser.py`
-  (a coluna de leitura mede ~45 colunas na fonte monoespaçada).
+  (a coluna de leitura mede 44 colunas na fonte monoespaçada).
 - **Alertas opcionais** (não reprovam `ok`): `--alerta-titulos-vazios`,
   `--alerta-paragrafos-repetidos`, `--alerta-exercicio-sem-resolucao`.
 - **Armadilha do arquivo:** `cli-python.mts` é um template `String.raw` de JS.

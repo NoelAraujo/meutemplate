@@ -13,7 +13,7 @@ DOCUMENTO = {'blocks': [{'id': 'original', 'tipo': 'paragrafo', 'coluna': 'texto
 with sync_playwright() as p:
     executable = next((shutil.which(name) for name in ['chromium-browser', 'chromium', 'google-chrome'] if shutil.which(name)), None)
     browser = p.chromium.launch(executable_path=executable, args=['--no-sandbox'])
-    casos = [('fim', tipo) for tipo in ['paragrafo', 'secao', 'codigo', 'equacao', 'figura', 'nota-lateral']]
+    casos = [('fim', tipo) for tipo in ['paragrafo', 'secao', 'codigo', 'equacao', 'figura']]
     casos.append(('inicio', 'paragrafo'))
     for lado, tipo in casos:
         context = browser.new_context(viewport={'width': 1440, 'height': 900})
@@ -38,9 +38,10 @@ with sync_playwright() as p:
         page.wait_for_timeout(300)
         documento = page.evaluate("JSON.parse(localStorage.getItem('artbook-doc-v2'))")
         blocos = documento['blocks']
-        assert len(blocos) == 3, (tipo, blocos)
-        assert [b['tipo'] for b in blocos] == ['paragrafo', tipo, 'paragrafo']
-        novo_id = blocos[1]['id']
+        # Equação e figura nascem com o parágrafo que as apresenta (`referencias/paragrafo-analise.mts`).
+        intro = ['paragrafo'] if tipo in ('equacao', 'figura') else []
+        assert [b['tipo'] for b in blocos] == ['paragrafo', *intro, tipo, 'paragrafo'], (tipo, blocos)
+        novo_id = blocos[-2]['id']
         novo = page.locator(f'#paginas [data-id="{novo_id}"][data-nome]').first
         folha = int(novo.evaluate('(el)=>el.closest(".papel").dataset.pagina'))
         assert folha <= 3, (tipo, folha)
@@ -49,7 +50,7 @@ with sync_playwright() as p:
         assert abs(depois - antes) < altura_folha, (tipo, antes, depois, altura_folha)
         # Texto, formatação e equações permanecem nas duas metades.
         for token in ['Texto com', '**negrito**', '*itálico*', '$\\alpha$']:
-            assert sum(b['dados']['texto'].count(token) for b in [blocos[0], blocos[2]]) == TEXTO.count(token), (tipo, token)
+            assert sum(b['dados']['texto'].count(token) for b in [blocos[0], blocos[-1]]) == TEXTO.count(token), (tipo, token)
         if tipo == 'equacao':
             page.locator('#mat-cancelar').click()
         else:

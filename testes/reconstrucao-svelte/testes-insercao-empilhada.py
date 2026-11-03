@@ -18,12 +18,11 @@ with sync_playwright() as p:
             errors = []
             page.on('pageerror', lambda error: errors.append(str(error)))
             page.goto(URL, wait_until='networkidle')
-            page.locator('#abrir-menu-documento').click()
-            page.locator('#exemplo').click()
+            page.locator('[data-ribbon-target="#exemplo"]').first.evaluate('(b) => b.click()')
             page.wait_for_function('document.querySelectorAll("#paginas .papel").length > 20')
             page.wait_for_timeout(150)
             assert bool(page.locator('.pretextual-empilhada-oculta').count()) == empilhar
-            alvo = page.locator('#paginas [data-id="palmeiras-8"][data-nome]').first
+            alvo = page.locator('#paginas [data-id="radar-9"][data-nome]').first
             if origem == 'paleta':
                 alvo.click()
                 page.locator('#tab-inserir').evaluate('(b) => b.click()')
@@ -40,14 +39,14 @@ with sync_playwright() as p:
                 page.locator('.inserter-guia button').click()
                 page.locator('.inserter-menu [data-tipo="codigo"]').click()
             else:
-                page.locator('#paleta [data-tipo="codigo"]').click()
+                page.locator('[data-ribbon-target="inserir:codigo"]').first.evaluate('(b) => b.click()')
             page.wait_for_timeout(400)
             depois = page.evaluate("JSON.parse(localStorage.getItem('artbook-doc-v2'))")
             assert len(depois['blocks']) == len(antes['blocks']) + 1
-            novo = depois['blocks'][8]
+            novo = depois['blocks'][10]
             assert novo['tipo'] == 'codigo', novo
-            assert depois['blocks'][7]['id'] == 'palmeiras-8'
-            assert depois['blocks'][9]['id'] == 'palmeiras-9'
+            assert depois['blocks'][9]['id'] == 'radar-9'
+            assert depois['blocks'][11]['id'] == 'radar-10'
             scroll_depois = area.evaluate('(a) => a.scrollTop')
             assert abs(scroll_depois - scroll_antes) < altura, (empilhar, origem, scroll_antes, scroll_depois)
             visivel = page.locator(f'#paginas [data-id="{novo["id"]}"][data-nome]').first.evaluate('''el => {

@@ -15,8 +15,7 @@ with sync_playwright() as p:
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('dialog', lambda dialog: dialog.accept())
     page.goto(os.environ.get('SVELTE_URL', 'http://127.0.0.1:5200'), wait_until='networkidle')
-    page.locator('#abrir-menu-documento').click()
-    page.locator('#exemplo').click()
+    page.locator('[data-ribbon-target="#exemplo"]').first.evaluate('(b) => b.click()')
     page.wait_for_function("document.documentElement.dataset.perfilDocumento === 'tg-ita' && document.querySelectorAll('#paginas .papel').length > 12")
     page.wait_for_function("Array.from(document.querySelectorAll('#paginas img')).every(img => img.complete && img.naturalWidth > 0)")
     documento = page.evaluate("JSON.parse(localStorage.getItem('artbook-doc-v2'))")
@@ -29,16 +28,18 @@ with sync_playwright() as p:
     assert esperadas <= paginas, (esperadas - paginas)
     texto = page.locator('#paginas').inner_text()
     assert '??' not in texto, 'Referência cruzada não resolvida'
-    assert 'Guia demonstrativo' in texto and 'Caderno demonstrativo' in texto
+    assert 'Arranjo linear de antenas' in texto and 'Caderno demonstrativo' in texto
     assert page.locator('#paginas .tabela').count() == 2
     assert page.locator('#paginas .equacao-plot').count() == 1
     page.wait_for_selector('#paginas .equacao-plot .js-plotly-plot', timeout=15000)
     total = page.locator('#paginas .papel').count()
     assert page.locator('.area').evaluate('(el)=>el.scrollTop') < 100
-    page.locator('#abrir-menu-documento').focus()
+    page.locator('#tab-estrutura').focus()
     page.keyboard.press('Control+z')
     page.wait_for_function("document.documentElement.dataset.perfilDocumento === 'artbook'")
     restaurado = page.evaluate("JSON.parse(localStorage.getItem('artbook-doc-v2'))")
+    # O estado acrescenta o campo vazio de extras do cabeçalho.
+    assert restaurado.pop('extrasCabecalho', {}) == {}
     assert restaurado == anterior, (restaurado, anterior)
     assert not errors, errors
     print(f'OK: exemplo TG ITA com {len(documento["blocks"])} blocos e {total} folhas; imagens, listas, referências e desfazer verificados.')

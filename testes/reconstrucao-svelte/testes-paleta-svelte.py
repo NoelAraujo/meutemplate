@@ -24,16 +24,15 @@ def documento(page):
 
 
 def inserir(page, tipo):
-    page.locator('#tab-inserir').evaluate('(b) => b.click()')
     ids_antes = {bloco['id'] for bloco in documento(page)['blocks']}
-    antes = len(ids_antes)
-    page.locator(f'#paleta [data-tipo="{tipo}"]').click()
+    page.locator(f'#paleta [data-tipo="{tipo}"]').evaluate('(b) => b.click()')
     blocos = documento(page)['blocks']
-    assert len(blocos) == antes + 1, (tipo, antes, len(blocos))
-    novos = [bloco for bloco in blocos if bloco['id'] not in ids_antes]
-    assert len(novos) == 1, novos
+    # Equação e figura podem nascer com o parágrafo que as apresenta.
+    novos = [bloco for bloco in blocos if bloco['id'] not in ids_antes and bloco['tipo'] == tipo]
+    assert len(novos) == 1, (tipo, novos)
     novo = novos[0]
-    assert novo['tipo'] == tipo, novo
+    if page.locator('#mat-cancelar').is_visible():
+        page.locator('#mat-cancelar').click()
     lista = '#lista-referencias' if tipo == 'referencia' else '#lista-blocos'
     assert page.locator(f'{lista} li[data-id="{novo["id"]}"]').count() == 1
     registros = page.evaluate('window.artbookDiagnosticos.listar().filter(e => e.area === "insercao")')
@@ -54,25 +53,27 @@ with sync_playwright() as p:
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.goto(URL, wait_until='networkidle')
         esperar_editor(page)
-        tipos = page.locator('#paleta [data-tipo]').evaluate_all('(botoes) => botoes.map(b => b.dataset.tipo)')
-        assert len(tipos) == (14 if perfil == 'artbook' else 13), tipos
+        tipos = page.locator('#paleta [data-tipo]:not([aria-haspopup])').evaluate_all('(botoes) => botoes.map(b => b.dataset.tipo)')
+        # Modelos, janelas e pré-textuais não criam um único bloco do próprio tipo.
+        tipos = [t for t in tipos if t not in {'pretextuais', 'exercicio-proposto', 'exercicio-resolvido', 'cientifico', 'diagrama-cuda', 'apendice', 'anexo'}]
+        assert {'capitulo', 'paragrafo', 'codigo', 'equacao'} <= set(tipos), tipos
         for tipo in tipos:
             inserir(page, tipo)
+        total = len(documento(page)['blocks'])
         page.locator('#tab-estrutura').focus()
         page.keyboard.press('Control+z')
-        assert len(documento(page)['blocks']) == len(tipos) - 1
+        assert len(documento(page)['blocks']) == total - 1
         page.keyboard.press('Control+y')
-        assert len(documento(page)['blocks']) == len(tipos)
+        assert len(documento(page)['blocks']) == total
 
         if perfil == 'tg-ita':
-            page.locator('#tab-inserir').evaluate('(b) => b.click()')
-            page.locator('#paleta .paleta-pretextuais').click()
+            page.locator('#paleta [data-tipo="pretextuais"]').evaluate('(b) => b.click()')
             assert documento(page)['blocks'][0]['tipo'] == 'pretextuais-ita'
             assert page.locator('#paginas .papel-pretextual').count() >= 4
-            page.locator('#paleta .paleta-pretextuais').click()
-            assert len(documento(page)['blocks']) == len(tipos) + 1
+            page.locator('#paleta [data-tipo="pretextuais"]').evaluate('(b) => b.click()')
+            assert len(documento(page)['blocks']) == total + 1
         else:
-            for fonte in [WEB / 'frontend/svelte/src/componentes/EditorCompleto.svelte', WEB / 'frontend/src/ui/palette.js']:
+            for fonte in [WEB / 'frontend/svelte/src/componentes/EditorCompleto.svelte', WEB / 'frontend/src/ui/palette.ts']:
                 original = fonte.read_text()
                 comentario = '\n<!-- teste temporário de HMR da paleta -->\n' if fonte.suffix == '.svelte' else '\n// teste temporário de HMR da paleta\n'
                 temporario = original + comentario
