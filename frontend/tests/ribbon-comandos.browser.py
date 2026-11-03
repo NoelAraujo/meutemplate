@@ -158,6 +158,13 @@ def main():
         }""")
         page.mouse.move(2, 2)
 
+        # O título de cada grupo fica centralizado na peça.
+        assert page.evaluate("""() => [...document.querySelectorAll('.ribbon-grupo:not([hidden]) .ribbon-grupo-titulo')].every(t => {
+            const g = t.closest('.ribbon-grupo').getBoundingClientRect(), r = document.createRange();
+            r.selectNodeContents(t);
+            const c = r.getBoundingClientRect();
+            return Math.abs((c.left + c.right) / 2 - (g.left + g.right) / 2) < 1.5;
+        })"""), 'título de grupo fora do centro da peça'
         # Ícones Bootstrap (grade 16, preenchidos), com o tamanho seguindo a hierarquia.
         assert page.evaluate("""() => [...document.querySelectorAll('.ribbon-ferramenta svg')].every(s => s.getAttribute('viewBox') === '0 0 16 16' && s.querySelector('path,g'))""")
         assert page.locator('[data-ribbon-target="#desfazer"].ribbon-ferramenta-pequena').count() == 1
