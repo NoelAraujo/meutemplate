@@ -69,8 +69,14 @@ export function paginar(doc: any, registry: any, { composicao = 'duas-colunas' }
     ...doc,
     blocks: blocosVisiveis(doc.blocks || [], material),
   };
+  // Duas colunas iguais correm como um texto só: a esquerda enche e continua na
+  // direita, depois na folha seguinte. Um bloco com coluna escolhida à mão desliga o
+  // fluxo no documento: quem escolheu está montando a página, e as colunas são dele.
+  const folhaDeExercicios = composicaoFolha === 'duas-colunas' && material.somenteExercicios && doc.estilo?.id === 'artbook';
+  const colunaEscolhida = docVisivel.blocks.some((b: any) => b.coluna && b.coluna !== registry[b.tipo]?.colunaPadrao);
+  const fluxoEntreColunas = (folhaDeExercicios || doc.estilo?.id === 'pagina-duas-colunas') && !colunaEscolhida;
   const colunaDoGrupo = new Map<string, string>();
-  if (composicaoFolha === 'duas-colunas' && material.somenteExercicios && doc.estilo?.id === 'artbook') {
+  if (folhaDeExercicios && !fluxoEntreColunas) {
     let proximaColuna: string = COLUNA.TEXTO;
     for (const bloco of docVisivel.blocks) {
       const grupo = nomeDoGrupo(bloco);
@@ -94,13 +100,13 @@ export function paginar(doc: any, registry: any, { composicao = 'duas-colunas' }
   const ctx = { numeros, contadorNotas, literal: !!docVisivel.literal, citacoes, numerosCitacao, estiloCitacao, rotulos, documento: docVisivel, refsCitadas };
   const capitulos = montarCapitulos({
     doc: docVisivel, registry, ctx, contadorNotas, refsCitadas, citacoes, numerosCitacao, estiloCitacao, rotulos,
-    composicao: composicaoFolha, colunaDoGrupo,
+    composicao: composicaoFolha, colunaDoGrupo, fluxoEntreColunas,
   });
   const perfil = docVisivel.estilo?.id || '';
   // Frente e verso: quem responde é o interruptor do bloco pré-textual (o padrão
   // vem da instituição). É o MESMO caminho para os quatro perfis.
   const frenteVerso = frenteVersoAtivo(docVisivel);
-  const paginas = montarPaginas({ capitulos, M, registry, avisos, composicao: composicaoFolha, perfil, frenteVerso });
+  const paginas = montarPaginas({ capitulos, M, registry, avisos, composicao: composicaoFolha, perfil, frenteVerso, fluxoEntreColunas });
   numerarFolios(paginas, perfil);
   atualizarPaginasReferenciadas(paginas, { numeroImpresso: perfil === 'tcc-unip' });
   // As páginas de cada cabeçalho do índice: só agora toda folha tem número.

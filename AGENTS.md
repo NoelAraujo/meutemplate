@@ -223,6 +223,20 @@ O lado aberto pergunta por **capacidade** (`cloud.compilar`) e não sabe de plan
 - no `.tex` o espaço sai com `\rule{\linewidth}{0.4pt}` repetido (LaTeX puro,
   sem macro nova na classe).
 
+### Duas colunas iguais: fluxo, e não alternância
+
+Na folha de exercícios do Artbook (Somente exercícios + Duas colunas) e no modelo
+Página limpa · 2 colunas, o texto corre como um só: a coluna da esquerda enche, continua
+na direita e só então muda de folha (`fluxoEntreColunas` em `paginar.ts`). O exercício
+tenta ficar inteiro: se não cabe no que sobrou, mas cabe na coluna seguinte, vai para ela.
+
+- **Coluna escolhida à mão desliga o fluxo no documento inteiro**: quem escolheu está
+  montando a página. Sem isso, o inspetor perderia o sentido.
+- **Esquerda e direita são fixas nessas folhas.** O espelhamento par/ímpar é do livro e
+  existe em dois lugares: `artbook.css` e `abertura-paginas.css` (camada `bancada`, que
+  vence a de `artbook.css`). Testar só a primeira folha esconde a inversão.
+- O `.tex` ainda não segue este fluxo.
+
 ### CLI: arquivo de texto (exportar-texto / importar-texto)
 
 - `exportar-texto --capitulo N | --secao ID | --grupo NOME | --id ID --saida arq.txt`

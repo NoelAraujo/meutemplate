@@ -15,7 +15,7 @@
 :root[data-bancada="sim"][data-paginas-pares="sim"][data-perfil-documento="artbook"] .paginas>.papel[data-paridade="par"]{grid-column:2}
 :root[data-bancada="sim"][data-paginas-pares="sim"][data-perfil-documento="artbook"] .folio .numero .revista{display:inline}
 :root[data-bancada="sim"][data-paginas-pares="sim"][data-perfil-documento="artbook"] .folio .numero .simples{display:none}
-:root[data-bancada="sim"][data-paginas-pares="sim"][data-perfil-documento="artbook"] .papel[data-paridade="impar"] .grade{grid-template-columns:var(--col-nota) var(--gutter) var(--col-texto)}
-:root[data-bancada="sim"][data-paginas-pares="sim"][data-perfil-documento="artbook"] .papel[data-paridade="impar"] .grade>.coluna-nota{grid-column:1}
-:root[data-bancada="sim"][data-paginas-pares="sim"][data-perfil-documento="artbook"] .papel[data-paridade="impar"] .grade>.coluna-texto{grid-column:3}
+:root[data-bancada="sim"][data-paginas-pares="sim"][data-perfil-documento="artbook"]:not([data-folha-exercicios="duas-colunas"]) .papel[data-paridade="impar"] .grade{grid-template-columns:var(--col-nota) var(--gutter) var(--col-texto)}
+:root[data-bancada="sim"][data-paginas-pares="sim"][data-perfil-documento="artbook"]:not([data-folha-exercicios="duas-colunas"]) .papel[data-paridade="impar"] .grade>.coluna-nota{grid-column:1}
+:root[data-bancada="sim"][data-paginas-pares="sim"][data-perfil-documento="artbook"]:not([data-folha-exercicios="duas-colunas"]) .papel[data-paridade="impar"] .grade>.coluna-texto{grid-column:3}
 }

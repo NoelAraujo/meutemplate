@@ -136,7 +136,8 @@ function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos, an
       // é em px. Sem esta conversão o vão entraria 0,75x menor.
       const gapPt = anterior
         ? vao(espacos, anterior.tipo ?? '', f.tipo ?? '')
-        : (primeiraPagina ? (espacos[f.tipo ?? '']?.antes ?? 0) : 0);
+        // No fluxo entre colunas, as duas colunas começam na mesma altura.
+        : (primeiraPagina && colunasPorPagina !== 2 ? (espacos[f.tipo ?? '']?.antes ?? 0) : 0);
       const gapNatural = pxDe(`${gapPt}pt`);
       const gap = ancora && ancora.pagina === saidas.length
         ? Math.max(anterior ? gapNatural : 0, ancora.y - pag.usado) : gapNatural;
@@ -144,6 +145,18 @@ function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos, an
       const novas = (f.notas || []).filter((nt: any) => !pag.notas.some((j: any) => j.n === nt.n));
       const hRodape = alturaRodape(pag.notas.concat(novas), largura);
       const disponivel = capacidade - pag.usado - hRodape;
+
+      // Exercício que não cabe no que sobrou da coluna, mas cabe inteiro na próxima,
+      // vai para ela. Maior que uma coluna, ele corre normalmente.
+      if (colunasPorPagina > 1 && f.grupoNaColuna && anterior && anterior.grupoNaColuna !== f.grupoNaColuna) {
+        let alturaDoGrupo = 0;
+        for (let j = i; j < fatias.length && fatias[j].grupoNaColuna === f.grupoNaColuna; j += 1) {
+          if (j > i) alturaDoGrupo += pxDe(`${vao(espacos, fatias[j - 1].tipo ?? '', fatias[j].tipo ?? '')}pt`);
+          alturaDoGrupo += fatias[j].altura ?? 0;
+        }
+        const capacidadeDaProxima = saidas.length + 1 < colunasPorPagina ? capPrimeira : M.manchaH;
+        if (gap + alturaDoGrupo > disponivel && alturaDoGrupo <= capacidadeDaProxima) break;
+      }
 
       // \needspace{n\baselineskip}: o bloco só entra se, além dele, ainda
       // couberem n linhas do que vem depois (é o que impede um título de
@@ -218,7 +231,7 @@ function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos, an
  * Junta as duas colunas de cada capítulo em folhas. É aqui que a prancha vira
  * folha inteira e que a página vazia de abertura é descartada.
  */
-export function montarPaginas({ capitulos, M, registry, avisos, composicao = 'duas-colunas', perfil = '', frenteVerso = false }: any): any[] {
+export function montarPaginas({ capitulos, M, registry, avisos, composicao = 'duas-colunas', perfil = '', frenteVerso = false, fluxoEntreColunas = false }: any): any[] {
   const paginas: any[] = [];
 
   for (const cap of capitulos) {
@@ -284,19 +297,36 @@ export function montarPaginas({ capitulos, M, registry, avisos, composicao = 'du
       }
     }
     const textoDistribuido = distribuirColuna({ fatias: cap.texto, largura: larguraTexto, capPrimeira, M, espacos, avisos,
-      colunasPorPagina: colunasPoster, posicoesPoster });
+      colunasPorPagina: fluxoEntreColunas ? 2 : colunasPoster, posicoesPoster });
     const texto: any[] = [];
+    const notaNoFluxo: any[] = [];
     if (composicao === 'poster') {
       for (let i = 0; i < textoDistribuido.length; i += 3) {
         const colunas = Array.from({ length: 3 }, (_, c) => textoDistribuido[i + c]
           || { itens: [], rodape: [], notas: [], usado: 0 });
         texto.push({ itens: colunas.flatMap((c) => c.itens), rodape: [], colunasPoster: colunas });
       }
+    } else if (fluxoEntreColunas) {
+      // A coluna de texto é a da esquerda nesta composição. Prancha e folha especial
+      // fecham a folha corrente: a direita fica vazia e o texto segue depois delas.
+      const vazia = () => ({ itens: [], rodape: [], notas: [], usado: 0 });
+      let esquerda: any = null;
+      for (const coluna of textoDistribuido) {
+        if (coluna.prancha || coluna.paginaEspecial) {
+          if (esquerda) { texto.push(esquerda); notaNoFluxo.push(vazia()); esquerda = null; }
+          texto.push(coluna);
+        } else if (!esquerda) {
+          esquerda = coluna;
+        } else {
+          texto.push(esquerda); notaNoFluxo.push(coluna); esquerda = null;
+        }
+      }
+      if (esquerda) { texto.push(esquerda); notaNoFluxo.push(vazia()); }
     } else texto.push(...textoDistribuido);
     const ancoras = new Map<string, { pagina: number; y: number }>();
     let paginaTexto = 0;
     const idsTexto = new Set(cap.texto.map((f: Fatia) => f.id || f.base?.id));
-    const todasNotasVinculadas = cap.nota.every((f: Fatia) => idsTexto.has(f.blocoLateral));
+    const todasNotasVinculadas = !fluxoEntreColunas && cap.nota.every((f: Fatia) => idsTexto.has(f.blocoLateral));
     if (cap.cabecalho) ancoras.set(cap.cabecalho.id, { pagina: 0, y: 0 });
     for (const pagina of texto) {
       if (pagina.prancha || pagina.paginaEspecial) continue;
@@ -323,7 +353,8 @@ export function montarPaginas({ capitulos, M, registry, avisos, composicao = 'du
         texto,
       }
       : {
-        nota: distribuirColuna({ fatias: cap.nota, largura: M.colNota, capPrimeira, M, espacos, avisos, ancoras }),
+        nota: fluxoEntreColunas ? notaNoFluxo
+          : distribuirColuna({ fatias: cap.nota, largura: M.colNota, capPrimeira, M, espacos, avisos, ancoras }),
         texto,
       };
     // A prancha ocupa a folha inteira: a coluna de notas NÃO gasta uma página

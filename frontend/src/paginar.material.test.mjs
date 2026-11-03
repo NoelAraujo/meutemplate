@@ -93,17 +93,22 @@ test('exercício marcado com página própria começa e termina em sua folha', (
   'a quebra envolve o exercício');
 });
 
-test('duas colunas: os grupos alternam de coluna e não se misturam', () => {
+test('duas colunas: o texto corre pela coluna da esquerda antes de usar a direita', () => {
   const { paginas } = paginar(documento({ somenteExercicios: true, layout: 'duas-colunas' }), blocks);
   const { texto, nota } = colunas(paginas);
+  // Dois exercícios curtos cabem na primeira coluna, na ordem do projeto.
+  assert.ok(texto.indexOf('g1a') >= 0 && texto.indexOf('g1a') < texto.indexOf('g2a'));
+  assert.equal(nota.length, 0, 'a direita só recebe o que não coube na esquerda');
+});
+
+test('duas colunas: a coluna escolhida à mão desliga o fluxo e vale para o grupo', () => {
+  const doc = documento({ somenteExercicios: true, layout: 'duas-colunas' });
+  doc.blocks.find((b) => b.id === 'g2a').coluna = 'nota';
+  const { texto, nota } = colunas(paginar(doc, blocks).paginas);
   const colunaDe = (id) => (texto.includes(id) ? 'texto' : nota.includes(id) ? 'nota' : null);
-  // O grupo inteiro fica na mesma coluna.
+  assert.equal(colunaDe('g2a'), 'nota');
+  assert.equal(colunaDe('g2b'), 'nota', 'o grupo inteiro acompanha a escolha');
   assert.equal(colunaDe('g1a'), colunaDe('g1b'));
-  assert.equal(colunaDe('g2a'), colunaDe('g2b'));
-  // E os dois grupos não disputam a mesma coluna.
-  assert.notEqual(colunaDe('g1a'), colunaDe('g2a'));
-  // A composição é a de duas colunas de verdade.
-  assert.ok(nota.length > 0, 'a coluna de notas recebe um dos exercícios');
 });
 
 test('a versão do aluno omite a resolução antes de compor', () => {

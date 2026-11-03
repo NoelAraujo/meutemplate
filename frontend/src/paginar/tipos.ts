@@ -9,6 +9,8 @@
 /** Uma fatia colocável: um pedaço de bloco que o paginador mede e corta. */
 export interface Fatia {
   tipo?: string;
+  /** Grupo de exercício que tenta ficar inteiro na coluna, no fluxo entre colunas. */
+  grupoNaColuna?: string;
   id?: string;
   nome?: string;
   html: string;

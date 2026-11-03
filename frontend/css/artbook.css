@@ -1164,6 +1164,12 @@ html[data-perfil-documento="artbook"][data-folha-exercicios="duas-colunas"] {
 html[data-perfil-documento="artbook"][data-folha-exercicios="uma-coluna"] .grade {
   grid-template-columns: minmax(0, 1fr);
 }
+/* Duas colunas iguais têm esquerda e direita fixas: o espelhamento das páginas pares
+   e ímpares é do livro, e aqui inverteria a ordem de leitura. */
+html[data-perfil-documento="artbook"][data-folha-exercicios="duas-colunas"] .papel[data-paridade] .grade > .coluna-texto,
+html[data-perfil-documento="pagina-duas-colunas"] .papel[data-paridade] .grade > .coluna-texto { grid-column: 1; }
+html[data-perfil-documento="artbook"][data-folha-exercicios="duas-colunas"] .papel[data-paridade] .grade > .coluna-nota,
+html[data-perfil-documento="pagina-duas-colunas"] .papel[data-paridade] .grade > .coluna-nota { grid-column: 3; }
 html[data-perfil-documento="artbook"][data-folha-exercicios="uma-coluna"] .grade > .coluna-nota {
   display: none;
 }

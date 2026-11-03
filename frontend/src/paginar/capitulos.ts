@@ -20,7 +20,7 @@ import { gerarPaginasPosTextuaisUnifesp } from '../perfis/pretextuais-tese-unife
 import { gerarPaginasPosTextuaisUspIfsc } from '../perfis/pretextuais-usp-ifsc.mts';
 import { paginaFolhaRegistroTeseIta } from '../perfis/pretextuais-tese-ita.mts';
 import { fatiaDePalavras } from './fatias.ts';
-import { grupoDoMaterial, materialDoDocumento, nomeDoGrupo } from '../material.mts';
+import { ehGrupoDeExercicio, grupoDoMaterial, materialDoDocumento, nomeDoGrupo } from '../material.mts';
 
 function blocoTemConteudo(b: any): boolean {
   if (!b || !b.dados) return false;
@@ -115,7 +115,7 @@ export const PERFIS_ACADEMICOS: readonly string[] = Object.freeze([
  * Blocos -> capítulos, cada um com os dois maços de fatias (coluna de notas e
  * coluna de texto). A página de Referências entra como um capítulo a mais.
  */
-export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas, citacoes, numerosCitacao, estiloCitacao = 'autor-data', rotulos, composicao, colunaDoGrupo }: any): any[] {
+export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas, citacoes, numerosCitacao, estiloCitacao = 'autor-data', rotulos, composicao, colunaDoGrupo, fluxoEntreColunas }: any): any[] {
   const capitulos: any[] = [];
   const tccUnip = doc.estilo?.id === 'tcc-unip';
   const unifesp = doc.estilo?.id === 'tese-unifesp';
@@ -228,9 +228,13 @@ export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas
       capitulos.push(atual);
       atual = { cabecalho: null, nota: [], texto: [] };
     }
-    const col = composicao === 'uma-coluna' || composicao === 'poster'
+    const col = composicao === 'uma-coluna' || composicao === 'poster' || fluxoEntreColunas
       ? COLUNA.TEXTO : (b.coluna || colunaDoGrupo?.get(nomeGrupo) || def.colunaPadrao);
     const fatias = def.fatias(b, ctx);
+    // No fluxo entre colunas, o exercício tenta ficar inteiro na mesma coluna.
+    if (fluxoEntreColunas && nomeGrupo && configGrupo && ehGrupoDeExercicio(configGrupo)) {
+      for (const fatia of fatias) fatia.grupoNaColuna = nomeGrupo;
+    }
     if (composicao === 'poster' && fatias.length && b.dados?._posterPosicao) {
       const p = b.dados._posterPosicao;
       if (Number.isInteger(p.coluna) && p.coluna >= 1 && p.coluna <= 3
