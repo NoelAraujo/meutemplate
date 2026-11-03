@@ -523,7 +523,9 @@ export function criarNavegador(
   areaObservada?.addEventListener('touchstart', desarmar, { passive: true });
   window.addEventListener('pointerdown', desarmar, true);
   window.addEventListener('keydown', desarmar, true);
-  const aoTrocarRevista = () => { amarrar(); aoRolar(); };
+  // Lado a lado a folha salva muda de altura na rolagem: o boot liga esse modo depois do
+  // primeiro restauro, e sem refazê-lo o F5 caía longe, com o número da folha certo.
+  const aoTrocarRevista = () => { amarrar(); if (restauroArmado) restaurar(); aoRolar(); };
   window.addEventListener('artbook:revista', aoTrocarRevista);
   window.addEventListener('artbook:paginas-pares', aoTrocarRevista);
   // O zoom muda o TAMANHO da folha, e com ele o alvo de rolagem que o restauro
