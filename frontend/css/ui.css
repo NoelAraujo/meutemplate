@@ -1080,18 +1080,25 @@ li.nivel.fixado > .chev { color: var(--ui-acento); }
   :root:is([data-pretextuais-empilhados], [data-postextuais-empilhados]) .paginas > .papel:is(.pretextual-empilhada-oculta, .postextual-empilhada-oculta):not(.pilha-em-voo) {
     display: none;
   }
-  /* Folha a caminho da pilha (`alternarComVoo`): já fora do fluxo — o vão
-     fecha por baixo dela —, desenhada no lugar de onde parte. */
+  /* Folha a caminho da pilha (`alternarComVoo`): já fora do fluxo, desenhada no
+     lugar de onde parte. `position` e `margin` chegam pelo style da folha, porque
+     a camada `perfis` declara `position` nas pré-textuais e venceria esta. */
   .paginas > .papel.pilha-em-voo {
-    position: absolute;
-    margin: 0;
     pointer-events: none;
+  }
+  /* O leque passa POR TRÁS das folhas vizinhas: a pilha vem depois no documento e,
+     sem isto, pintaria por cima da página anterior e da folha de cima. */
+  :root:is([data-pretextuais-empilhados], [data-postextuais-empilhados]) .paginas > .papel:not([data-pilha-quantidade], .pilha-em-voo) {
+    position: relative;
+    z-index: 1;
   }
   :root:is([data-pretextuais-empilhados], [data-postextuais-empilhados]) .papel[data-pilha-quantidade] {
     /* O perfil consome o estado do leque mesmo estando numa camada posterior. */
     --papel-overflow: visible;
     overflow: visible;
     isolation: isolate;
+    position: relative;
+    z-index: 0;
     box-shadow: none;
   }
   :root:is([data-pretextuais-empilhados], [data-postextuais-empilhados]) :is(.pretextuais-leque, .postextuais-leque) {

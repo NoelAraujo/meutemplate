@@ -117,6 +117,8 @@ function desenharPilha(folhas: HTMLElement[], ancora: number, ocultas: HTMLEleme
     const folha = document.createElement('span');
     folha.style.setProperty('--leque-angulo', `${angulo}deg`);
     folha.style.setProperty('--pilha-deslocamento', `${deslocamento}px`);
+    // A primeira folha fica por cima, na mesma ordem em que as folhas reais pousam.
+    folha.style.zIndex = String(desenho.folhas.length - indice);
     leque.appendChild(folha);
   });
   capa.prepend(leque);
@@ -195,11 +197,15 @@ export function atualizarEmpilhamentoPretextuais(): void {
    pilha parada: animação a cada tecla seria ruído.
 
    Empilhar: as folhas REAIS deslizam para baixo da âncora e pousam no lugar
-   das folhas do leque, que então assumem; as folhas seguintes sobem para
-   fechar o vão. Desempilhar é o inverso: as folhas saem de baixo da âncora,
-   uma após a outra, e as seguintes descem. É FLIP (mede antes, muda, mede
-   depois, anima a diferença): o layout final já está pronto desde o primeiro
-   quadro, a animação é só `transform` e `opacity`.
+   das folhas do leque, que assumem uma a uma, cada uma quando a sua folha
+   pousa; as folhas seguintes sobem para fechar o vão. Desempilhar é o inverso:
+   as folhas saem de baixo da âncora, uma após a outra, e as seguintes descem.
+   É FLIP (mede antes, muda, mede depois, anima a diferença): o layout final já
+   está pronto desde o primeiro quadro, a animação é só `transform` e `opacity`.
+
+   As camadas não mudam durante o voo: o que voa fica atrás da âncora e das
+   vizinhas (z-index negativo), que é onde o leque mora depois. Trocar a ordem
+   só no pouso faria as pontas do leque saltarem de cima para baixo da vizinha.
 
    Só voa o que está perto da tela — uma tese tem dezenas de pré-textuais, e
    folha fora de vista não precisa de coreografia.
@@ -288,15 +294,15 @@ function alternarComVoo(prefixo: 'pretextuais' | 'postextuais', mudar: () => voi
     limpar.push(() => { for (const [p, v] of anteriores) el.style.setProperty(p, v); });
   };
 
-  // A âncora fica por cima de tudo o que voa: as folhas passam POR BAIXO dela.
-  estilo(ancora, { 'z-index': '1000' });
-
   // As folhas da pilha, da mais próxima da âncora para a mais distante.
   const voando = ocultas
     .map((folha, indice) => ({ folha, indice }))
     .filter(({ folha }) => perto((recolhendo ? antes : depois).get(folha), j))
     .slice(0, MAX_VOANDO);
   let ultimoPouso = 0;
+  /** Quando cada folha do leque recebe a sua folha real: a pose de índice i pousa em `pousos[i]`. */
+  const pousos = new Map<number, number>();
+  const totalDePoses = desenhoDaPilha(quantidade).folhas.length;
   voando.forEach(({ folha, indice }, ordem) => {
     const r = (recolhendo ? antes : depois).get(folha)!;
     const { angulo, deslocamento } = poseNoLeque(indice, quantidade);
@@ -306,17 +312,24 @@ function alternarComVoo(prefixo: 'pretextuais' | 'postextuais', mudar: () => voi
     const noLugar = 'translate(0px, 0px) rotate(0deg)';
     const atraso = ordem * ESCALONAMENTO;
     ultimoPouso = Math.max(ultimoPouso, atraso + DURACAO);
+    const pose = Math.min(indice, totalDePoses - 1);
+    pousos.set(pose, Math.max(pousos.get(pose) ?? 0, atraso + DURACAO));
     if (recolhendo) {
-      // A folha já saiu do fluxo; ela volta à tela, fora do fluxo, no lugar
-      // de onde parte — o vão fecha por baixo dela enquanto ela voa.
+      // A folha já saiu do fluxo; ela volta à tela, fora do fluxo, no lugar de
+      // onde parte. `position` e `margin` vão no style, e não só na classe: a
+      // `.pilha-em-voo` está na camada `componentes`, e a camada `perfis` (folhas
+      // pré-textuais) vence — sem isto a folha fica `relative`, ocupa a grade e
+      // só devolve o espaço no fim, quando a página seguinte pula para o lugar.
       folha.classList.add('pilha-em-voo');
       limpar.push(() => folha.classList.remove('pilha-em-voo'));
       estilo(folha, {
+        position: 'absolute',
+        margin: '0',
         left: `${(r.left - caixa.left) / escala}px`,
         top: `${(r.top - caixa.top) / escala}px`,
       });
     }
-    estilo(folha, { 'z-index': String(999 - ordem), 'transform-origin': '50% 100%' });
+    estilo(folha, { 'z-index': String(-1 - ordem), 'transform-origin': '50% 100%' });
     animacoes.push(folha.animate(
       recolhendo ? [{ transform: noLugar }, { transform: naPilha }] : [{ transform: naPilha }, { transform: noLugar }],
       { duration: DURACAO, delay: atraso, easing: CURVA, fill: 'both' },
@@ -341,13 +354,14 @@ function alternarComVoo(prefixo: 'pretextuais' | 'postextuais', mudar: () => voi
   }
 
   if (recolhendo) {
-    // O leque e o rótulo aparecem quando as folhas pousam no lugar deles.
-    const pouso = Math.max(0, ultimoPouso - 90);
-    const surgir = { duration: 140, delay: pouso, easing: 'linear', fill: 'backwards' as const };
-    for (const folhaDoLeque of ancora.querySelectorAll<HTMLElement>(`:scope > .${prefixo}-leque > span`)) {
-      animacoes.push(folhaDoLeque.animate([{ opacity: 0 }, { opacity: 1 }], surgir));
-    }
-    animacoes.push(ancora.animate([{ opacity: 0 }, { opacity: 1 }], { ...surgir, duration: 200, pseudoElement: '::after' }));
+    // Cada folha do leque assume quando a sua folha real pousa, e o rótulo aparece
+    // por último. A folha real continua embaixo até o fim, então nada pisca.
+    const SURGIR = 140;
+    ancora.querySelectorAll<HTMLElement>(`:scope > .${prefixo}-leque > span`).forEach((folhaDoLeque, pose) => {
+      const delay = Math.max(0, (pousos.get(pose) ?? ultimoPouso) - SURGIR);
+      animacoes.push(folhaDoLeque.animate([{ opacity: 0 }, { opacity: 1 }], { duration: SURGIR, delay, easing: 'ease-out', fill: 'backwards' }));
+    });
+    animacoes.push(ancora.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, delay: Math.max(0, ultimoPouso - 60), easing: 'linear', fill: 'backwards', pseudoElement: '::after' }));
   }
 
   if (!animacoes.length) { for (const f of limpar) f(); return; }
