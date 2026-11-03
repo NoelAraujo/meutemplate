@@ -310,8 +310,8 @@ export function gerarTeX(
     blocks: doc.blocks.filter((b) => blocoVisivel(b, material)),
   };
   const numerosOcultos = numerarBlocos(docDoPerfil).numeros;
-  const ctx = { numeros, perfil: escolhido.perfil };
-  const ctxOculto = { numeros: numerosOcultos, perfil: escolhido.perfil };
+  const ctx = { numeros, perfil: escolhido.perfil, material };
+  const ctxOculto = { numeros: numerosOcultos, perfil: escolhido.perfil, material };
   const tex = preambulo(doc, escolhido)
     + '\n\\begin{document}\n\n'
     + comNomeNasReferencias(corpo(docDoPerfil, ctx, ctxOculto).join('\n'), docVisivel, escolhido.perfil)

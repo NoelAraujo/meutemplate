@@ -85,5 +85,48 @@ test('os defaults do catálogo alimentam um bloco válido', () => {
   const dados = defaultsDoTipo('espaco-resposta');
   // `estilo` é opcional: sem ele o bloco usa "linhas" (ver `estiloDaResposta`).
   assert.deepEqual(dados, { rotulo: 'Resposta', linhas: '6' });
-  assert.equal(def.fields.length, 3);
+  assert.equal(def.fields.length, 4);
+});
+
+const VERSAO_ALUNO = { documento: { metadadosAcademicos: { material: { versao: 'aluno' } } } };
+const VERSAO_PROFESSOR = { documento: { metadadosAcademicos: { material: { versao: 'professor' } } } };
+
+test('o gabarito sai dentro das linhas na versão do professor, com as marcações', () => {
+  const b = { id: 'g1', dados: { rotulo: '', linhas: '3', resposta: '6 ÷ 2 = **3 porções**.' } };
+  const miolo = def.fatias(b, VERSAO_PROFESSOR)[0].html.split('class="linhas"')[1];
+  assert.match(miolo, /class="gabarito"/u);
+  assert.match(miolo, /data-campo="resposta"/u);
+  assert.match(miolo, /<b>3<\/b> <b>porções<\/b>/u);
+});
+
+test('a versão do aluno não leva o gabarito, nem editável, e mantém as mesmas linhas', () => {
+  const b = { id: 'g2', dados: { rotulo: '', linhas: '3', resposta: 'Segredo do professor' } };
+  const html = def.fatias(b, VERSAO_ALUNO)[0].html;
+  assert.doesNotMatch(html, /Segredo|class="gabarito"|contenteditable/u);
+  assert.match(html, /--linhas-resposta:3/u);
+});
+
+test('quem mantém as resoluções na versão do aluno mantém também o gabarito', () => {
+  const ctx = { documento: { metadadosAcademicos: { material: { versao: 'aluno', ocultosNoAluno: ['dica'] } } } };
+  const b = { id: 'g3', dados: { linhas: '2', resposta: 'Visível' } };
+  assert.match(def.fatias(b, ctx)[0].html, /Visível/u);
+});
+
+test('o LaTeX imprime o gabarito na do professor e só comenta na do aluno, sem mudar a altura', () => {
+  const material = (versao) => ({ versao, ocultosNoAluno: ['dica', 'resolucao', 'orientacao'] });
+  for (const estilo of ['caixa', 'linhas', 'quadriculado']) {
+    const b = { id: 'g4', dados: { linhas: '2', estilo, resposta: 'Linha um **forte**\n\nLinha dois' } };
+    const prof = def.toTeX(b, { material: material('professor') });
+    assert.match(prof, /\\textbf\{forte\}/u, estilo);
+    assert.doesNotMatch(prof, /^%/mu, estilo);
+    const aluno = def.toTeX(b, { material: material('aluno') });
+    assert.doesNotMatch(aluno, /^[^%\n]*Linha um/mu, estilo);
+    assert.match(aluno, /^% Linha um/mu, estilo);
+    assert.doesNotMatch(aluno, /\\(?:begin|end)\{comment\}/u, estilo);
+  }
+});
+
+test('a caixa vazia do LaTeX tem conteúdo para não sair estreita', () => {
+  const tex = def.toTeX({ id: 'rv', dados: { linhas: '2', estilo: 'caixa' } });
+  assert.match(tex, /\\parbox\[t\]\[18mm\]\[t\]\{\.98\\linewidth\}\{\\small\\strut/u);
 });

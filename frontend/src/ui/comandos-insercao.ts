@@ -57,9 +57,9 @@ export function configurarComandosInsercao(opcoes: OpcoesComandosInsercao): Coma
     }
     if (opcoes.aoInserirExercicio) {
       for (const [tipo, rotulo, descricao] of [
-        ['proposto', 'Exercício proposto', 'Enunciado, espaço de resposta, dica e resolução'],
-        ['resolvido', 'Exercício resolvido', 'Enunciado e resolução'],
-        ['dupla', 'Atividade em dupla', 'Enunciado, espaço de resposta, orientação e resolução'],
+        ['proposto', 'Exercício proposto', 'Título numerado, enunciado e caixa com gabarito'],
+        ['resolvido', 'Exercício resolvido', 'Título numerado, enunciado e resolução'],
+        ['dupla', 'Atividade em dupla', 'Título numerado, enunciado, caixa com gabarito e orientação'],
       ]) itens.push({ id: `exercicio-${tipo}`, grupo: 'Exercícios', rotulo, descricao });
     }
     if (opcoes.aoAbrirNuvem) itens.push({ id: 'cientifico', grupo: 'Recursos científicos', rotulo: 'Recurso científico', descricao: 'Estatística, figuras, química e objetos 3D', submenu: true });

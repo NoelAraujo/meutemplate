@@ -42,6 +42,7 @@ import { tabela } from './registry/blocos/tabela.ts';
 import { referencia } from './registry/blocos/referencia.ts';
 import { indice } from './registry/blocos/indice.ts';
 import { espacoResposta } from './registry/blocos/espaco-resposta.ts';
+import { exercicioTitulo } from './registry/blocos/exercicio-titulo.ts';
 import { figura } from './registry/blocos/figura.ts';
 import { objeto3d } from './registry/blocos/objeto-3d.ts';
 import { pretextuaisIta } from './registry/blocos/pretextuais-ita.ts';
@@ -94,6 +95,7 @@ export const blocks: Record<string, DefinicaoBloco> = {
   referencia,
   indice,
   'espaco-resposta': espacoResposta,
+  'exercicio-titulo': exercicioTitulo,
   figura,
   'objeto-3d': objeto3d,
   'pretextuais-ita': pretextuaisIta,

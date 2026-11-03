@@ -50,9 +50,9 @@ resolução continuam sendo blocos normais — cada um com o seu tipo e o seu ID
 1. Abra o projeto no editor (`npm run dev` em `frontend/`, depois
    <http://127.0.0.1:5200>).
 2. Na paleta, em **Exercícios**, escolha:
-   - **Exercício proposto** — enunciado + espaço de resposta + dica + resolução;
-   - **Exercício resolvido** — enunciado + resolução (é gabarito);
-   - **Atividade em dupla** — enunciado + espaço + orientação + resolução.
+   - **Exercício proposto** — título numerado + enunciado + caixa com gabarito;
+   - **Exercício resolvido** — título numerado + enunciado + resolução (é gabarito);
+   - **Atividade em dupla** — título numerado + enunciado + caixa com gabarito + orientação.
 3. Preencha os textos na folha. O bloco novo já vem selecionado.
 
 ### Marcar o papel de cada bloco
@@ -83,11 +83,18 @@ Paleta → **Texto principal → Espaço para resposta** (bloco `espaco-resposta
 
 - **Rótulo** — o que sai acima das linhas (`Resposta`, `Cálculo`…);
 - **Linhas/quadros** — 1 a 30;
-- **Aparência** — linhas pautadas, quadriculado ou caixa em branco.
+- **Aparência** — linhas pautadas, quadriculado ou caixa em branco;
+- **Gabarito dentro do espaço** — a resposta do professor. Sai dentro da caixa e
+  some na versão do aluno **sem mudar a altura**, então as duas versões têm o mesmo
+  layout. Só um gabarito maior que o espaço faz a caixa crescer.
 
 O paginador mede a altura (9 mm por linha) e **não corta** o espaço no meio: se
 não couber, ele vai inteiro para a folha seguinte. Na impressão, a pauta é um
 traço (legível em preto e branco e com "imprimir fundos" desligado).
+
+- **Título de exercício** (bloco `exercicio-titulo`) — dá nome ao exercício. O número
+  é automático (`01 /`, `02 /`…) e se refaz sozinho ao mover, duplicar ou ocultar.
+  Os modelos da paleta já nascem com ele, com o enunciado e a caixa de resposta.
 
 ---
 

@@ -267,6 +267,11 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
     if (b.dados?._posTextual?.marcador) continue;
     numeradores[b.tipo]?.(b);
   }
+  // Exercícios correm pelo documento inteiro, com dois dígitos: "01 /".
+  let exercicios = 0;
+  for (const b of doc.blocks) {
+    if (b.tipo === 'exercicio-titulo') numeros.set(b.id, String(++exercicios).padStart(2, '0'));
+  }
   return { numeros, rotulos };
 }
 

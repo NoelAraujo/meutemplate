@@ -663,6 +663,8 @@ def conferir_documento(doc, schema, limite=LIMITE_CODIGO, alertas=()):
                 continue
             if any((b.get('d') or {}).get('_papel') == 'resolucao' for b in blocos):
                 continue
+            if any(str((b.get('d') or {}).get('resposta') or '').strip() for b in blocos):
+                continue
             avisos.append({'codigo': 'exercicio_sem_resolucao', 'grupo': nome,
                            'ids': [b['i'] for b in blocos],
                            'mensagem': f'O grupo {nome} não tem bloco marcado como resolução.'})

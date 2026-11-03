@@ -1,10 +1,10 @@
 // filepath: web/src/blocks/registry/blocos/espaco-resposta.ts
-import { textoSimples, paraLaTeX } from '../../../inline.ts';
+import { paragrafos, textoSimples, paraLaTeX } from '../../../inline.ts';
 import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
-import { attr, editavel, esc } from '../comum.ts';
+import { attr, comMarcas, editavel, esc } from '../comum.ts';
 import type { DefinicaoBloco } from '../comum.ts';
 import { defaultsDoTipo } from '../../catalogo.mts';
-import { materialDoDocumento } from '../../../material.mts';
+import { gabaritoImpresso, materialDoDocumento, type Material } from '../../../material.mts';
 
 /**
  * ESPAÇO PARA RESPOSTA — as atividades são resolvidas NO PAPEL.
@@ -15,6 +15,11 @@ import { materialDoDocumento } from '../../../material.mts';
  *
  * A altura NÃO pode ser cortada no meio: `fatiar: null` mantém o espaço
  * inteiro, e o paginador o leva para a folha seguinte quando não couber.
+ *
+ * O GABARITO (`resposta`) é o único texto dentro do espaço: é do professor, e
+ * não do aluno. Quem decide se ele aparece é `material.mts`. A altura é a mesma
+ * com e sem gabarito, para as duas versões terem o mesmo layout; só um gabarito
+ * maior que o espaço faz a caixa crescer, porque cortar a resposta seria pior.
  */
 
 /** Quantidade de linhas pedida no bloco, entre 1 e 30 (o padrão é 6). */
@@ -44,6 +49,24 @@ function svgResposta(linhas: number, estilo: EstiloResposta, colunas: number): s
     + `<path d="${[...horizontais, ...verticais].join(' ')}"></path></svg>`;
 }
 
+function textoDoGabarito(dados: Record<string, unknown> | undefined): string {
+  return String(dados?.resposta ?? '').trim();
+}
+
+/**
+ * O gabarito no LaTeX. Fora da versão ele continua no `.tex`, como comentário:
+ * a exportação não apaga conteúdo. É `%` e não `comment` porque o bloco inteiro
+ * pode já estar dentro de um `comment`, que não aninha.
+ */
+function gabaritoEmLaTeX(texto: string, material: Material | undefined): { dentro: string; fora: string } {
+  if (!texto) return { dentro: '', fora: '' };
+  if (material && !gabaritoImpresso(material)) {
+    const linhas = texto.split('\n').map((linha) => `% ${linha}`).join('\n');
+    return { dentro: '', fora: `% Gabarito, fora desta versão:\n${linhas}\n` };
+  }
+  return { dentro: paragrafos(texto).map((p) => paraLaTeX(p)).join('\\par '), fora: '' };
+}
+
 export const espacoResposta: DefinicaoBloco = {
   categoria: 'exercicios',
   label: 'Espaço para resposta',
@@ -52,6 +75,7 @@ export const espacoResposta: DefinicaoBloco = {
     { key: 'linhas', label: 'Linhas/quadros (1 a 30)', tipo: TIPO_CAMPO.TEXTO },
     { key: 'estilo', label: 'Aparência do espaço', tipo: TIPO_CAMPO.ESCOLHA,
       opcoes: [['linhas', 'Linhas pautadas'], ['quadriculado', 'Quadriculado'], ['caixa', 'Caixa em branco']] },
+    { key: 'resposta', label: 'Gabarito dentro do espaço (some na versão do aluno)', tipo: TIPO_CAMPO.AREA, inline: true },
   ],
   defaults: defaultsDoTipo(TIPO_BLOCO.ESPACO_RESPOSTA),
   colunaPadrao: COLUNA.TEXTO,
@@ -64,16 +88,23 @@ export const espacoResposta: DefinicaoBloco = {
     const layoutFolha = ctx?.documento?.estilo?.id === 'artbook' && material.somenteExercicios
       ? material.layout : '';
     const colunasGrade = layoutFolha === 'uma-coluna' ? 36 : layoutFolha === 'duas-colunas' ? 17 : 27;
+    const gabarito = gabaritoImpresso(material) ? textoDoGabarito(b.dados) : '';
+    const htmlGabarito = gabarito
+      ? `<div class="gabarito"${editavel(b, 'resposta')}>`
+        + paragrafos(gabarito, !!ctx?.literal).map((p) => `<p>${comMarcas({ texto: p, ctx: ctx ?? {}, bloco: b, campo: 'resposta' })}</p>`).join('')
+        + '</div>'
+      : '';
     return [{
       tipo: TIPO_BLOCO.ESPACO_RESPOSTA, id: b.id, nome: 'Espaço para resposta',
       campoNota: 'rotulo',
       html: `<div class="espaco-resposta"${attr(b, espacoResposta)} data-estilo="${estilo}" style="--linhas-resposta:${linhas}">`
         + (rotulo ? `<div class="rotulo"${editavel(b, 'rotulo')}>${esc(rotulo)}</div>` : '')
-        + `<div class="linhas">${svgResposta(linhas, estilo, colunasGrade)}</div></div>`,
+        + `<div class="linhas">${svgResposta(linhas, estilo, colunasGrade)}${htmlGabarito}</div></div>`,
       notas: [], fatiar: null,
     }];
   },
-  toTeX: (b) => {
+  toTeX: (b, ctx) => {
+    const { dentro, fora } = gabaritoEmLaTeX(textoDoGabarito(b.dados), (ctx as { material?: Material } | undefined)?.material);
     const linhas = linhasDaResposta(b.dados);
     const rotulo = String(b.dados?.rotulo ?? '').trim();
     const estilo = estiloDaResposta(b.dados);
@@ -82,7 +113,9 @@ export const espacoResposta: DefinicaoBloco = {
     const altura = `${linhas * 9}mm`;
     let espaco: string;
     if (estilo === 'caixa') {
-      espaco = `\\noindent\\fbox{\\parbox[t][${altura}][t]{.98\\linewidth}{}}\\par`;
+      // O `\\strut` dá largura à caixa vazia (sem ele o `\\parbox` sai estreito) e a mesma
+      // primeira linha com e sem gabarito.
+      espaco = `\\noindent\\fbox{\\parbox[t][${altura}][t]{.98\\linewidth}{\\small\\strut ${dentro}}}\\par`;
     } else if (estilo === 'quadriculado') {
       const colunas = 20;
       const especificacao = `@{\\extracolsep{\\fill}}${'|c'.repeat(colunas)}|`;
@@ -95,7 +128,13 @@ export const espacoResposta: DefinicaoBloco = {
         () => '\\vspace{6mm}\\noindent\\rule{\\linewidth}{0.4pt}\\par').join('\n');
       espaco = `\\vspace{3mm}\n${pauta}`;
     }
-    return `\\par\\noindent${rotulo ? `{\\small ${paraLaTeX(rotulo)}}\\par\n` : ''}${espaco}`;
+    // Nas linhas e no quadriculado, o gabarito é uma caixa de altura zero, e o espaço
+    // é desenhado por cima dela. Guardar \\prevdepth mantém a entrelinha do que vem
+    // depois: a altura é a mesma com ou sem resposta.
+    const sobreposto = dentro && estilo !== 'caixa'
+      ? `\\par\\dimen0=\\prevdepth\\nointerlineskip\\vbox to 0pt{\\hsize=\\linewidth\\parindent=0pt\\small ${dentro}\\vss}\\prevdepth=\\dimen0\\relax\n`
+      : '';
+    return `${fora}\\par\\noindent${rotulo ? `{\\small ${paraLaTeX(rotulo)}}\\par\n` : ''}${sobreposto}${espaco}`;
   },
   resumo: (b) => {
     const rotulo = textoSimples(b.dados?.rotulo || '') || 'Resposta';

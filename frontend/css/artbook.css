@@ -1112,8 +1112,28 @@ span[contenteditable]:empty { display: inline-block; min-width: 1px; min-height:
 .espaco-resposta .linhas {
   --linha-resposta: 9mm;
   position: relative;
-  height: calc(var(--linhas-resposta, 6) * var(--linha-resposta));
+  /* min-height: só um gabarito maior que o espaço faz a caixa crescer. */
+  min-height: calc(var(--linhas-resposta, 6) * var(--linha-resposta));
 }
+/* O texto de um exercício não abre com recuo de parágrafo, em nenhum perfil. */
+html[data-perfil-documento] .par[data-papel] { text-indent: 0; }
+/* Título de exercício: "01 / Conte a porção". O número é automático. */
+.exercicio-titulo {
+  display: flex; gap: 3pt; margin: 0;
+  font-size: var(--corpo); line-height: var(--entrelinha); font-weight: 700;
+  text-align: left; hyphens: manual;
+}
+.exercicio-titulo .num { flex: none; color: var(--exercicio-numero, var(--mustard)); }
+.exercicio-titulo .tit { min-width: 0; flex: 1; }
+/* O gabarito fica DENTRO do espaço: as duas versões têm a mesma altura. */
+.espaco-resposta .gabarito {
+  position: relative;
+  font-size: var(--pequeno); line-height: var(--pequeno-ent);
+  padding-block: 1mm;
+  text-align: left;
+  hyphens: manual;
+}
+.espaco-resposta .gabarito p { margin: 0; }
 
 /* Folha de exercícios do Artbook: o recorte dedicado usa o A4 das referências
    de aula, sem trocar o formato do restante do documento. O paginador lê estes
@@ -1148,7 +1168,8 @@ html[data-perfil-documento="artbook"][data-folha-exercicios="uma-coluna"] .grade
   display: none;
 }
 
-.espaco-resposta .pauta-svg { display: block; width: 100%; height: 100%; }
+/* Altura da pauta fixa: se o gabarito fizer a caixa crescer, as linhas não esticam. */
+.espaco-resposta .pauta-svg { position: absolute; inset: 0 0 auto; display: block; width: 100%; height: calc(var(--linhas-resposta, 6) * var(--linha-resposta)); }
 .espaco-resposta .pauta-svg path {
   fill: none; stroke: var(--rulegray); stroke-width: .35pt; vector-effect: non-scaling-stroke;
   shape-rendering: crispEdges;

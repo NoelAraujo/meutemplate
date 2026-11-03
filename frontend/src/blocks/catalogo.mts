@@ -52,6 +52,7 @@ export const TIPOS_CATALOGO: readonly MetadadosTipoBloco[] = [
   { tipo: 'referencia', chaveCurta: 'r', nome: 'Referência bibliográfica', descricao: 'Registra uma entrada bibliográfica em BibTeX.', aliases: ['reference', 'bibliography-entry'] },
   { tipo: 'indice', nome: 'Índice', descricao: 'Índice de assunto em ordem alfabética, com as páginas onde cada termo aparece (NBR 6034).', aliases: ['index'] },
   { tipo: 'espaco-resposta', chaveCurta: 'R', nome: 'Espaço para resposta', descricao: 'Reserva linhas pautadas para o aluno escrever a resposta à mão na folha impressa.', aliases: ['resposta', 'answer-space', 'linhas-resposta'] },
+  { tipo: 'exercicio-titulo', nome: 'Título de exercício', descricao: 'Dá nome e número automático ao exercício: 01 / Título.', aliases: ['exercise-title'] },
   { tipo: 'prancha', chaveCurta: 'P', nome: 'Prancha', descricao: 'Compõe uma página inteira com figuras e código.', aliases: ['plate'] },
   { tipo: 'pretextuais-ita', chaveCurta: 'I', nome: 'Páginas pré-textuais · ITA', descricao: 'Gera as páginas pré-textuais do ITA: TG na graduação e folha de rosto, resumos, listas e sumário na pós-graduação.', aliases: ['ita-front-matter'], perfis: ['tg-ita', 'tese-ita'] },
   { tipo: 'pretextuais-unip', nome: 'Páginas pré-textuais · TCC UNIP', descricao: 'Gera as páginas pré-textuais do perfil TCC UNIP.', aliases: ['unip-front-matter'], perfis: ['tcc-unip'] },
@@ -180,8 +181,12 @@ const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = 
     campos: [campo('texto', 'area', 'Texto da citação.', { inline: true }), campo('autor', 'texto', 'Autoria da citação.', { inline: true })],
     defaults: { texto: 'A frase que merece destaque.', autor: credito },
   },
+  'exercicio-titulo': {
+    campos: [campo('titulo', 'texto', 'Título do exercício. O número é automático.')],
+    defaults: { titulo: 'Título do exercício' },
+  },
   'espaco-resposta': {
-    campos: [campo('rotulo', 'texto', 'Rótulo impresso acima do espaço (ex.: Resposta, Cálculo).'), campo('linhas', 'texto', 'Quantidade de linhas/quadros de 1 a 30.'), campo('estilo', 'texto', 'Aparência do espaço de resposta.', { valores: ['linhas', 'quadriculado', 'caixa'], obrigatorio: false })],
+    campos: [campo('rotulo', 'texto', 'Rótulo impresso acima do espaço (ex.: Resposta, Cálculo).'), campo('linhas', 'texto', 'Quantidade de linhas/quadros de 1 a 30.'), campo('estilo', 'texto', 'Aparência do espaço de resposta.', { valores: ['linhas', 'quadriculado', 'caixa'], obrigatorio: false }), campo('resposta', 'area', 'Gabarito impresso dentro do espaço. Segue a regra das resoluções: some na versão do aluno, sem mudar a altura.', { obrigatorio: false })],
     // `estilo` é OPCIONAL de propósito (projetos/blocos criados antes dele continuam
     // válidos e caem em "linhas"). Por isso ele NÃO entra em `defaults`: a regra
     // do catálogo é `defaults` == campos obrigatórios (ver catalogo.test.mjs).

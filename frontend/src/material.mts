@@ -233,16 +233,27 @@ export function blocoVisivel(bloco: BlocoComMaterial, material: Material): boole
   const nome = nomeDoGrupo(bloco);
   const grupo = nome ? material.grupos[nome] : null;
   if (grupo?.ocultoNaImpressao) return false;
-  if (material.versao === VERSAO_MATERIAL.ALUNO) {
-    const papel = papelEfetivo(bloco, material);
-    if (papel && material.ocultosNoAluno.includes(papel)) return false;
-  }
+  const papel = papelEfetivo(bloco, material);
+  if (papel && !papelImpresso(material, papel)) return false;
   if (material.somenteExercicios) {
     if (!nome || !ehGrupoDeExercicio(grupoDoMaterial(material, nome))) return false;
   }
   if (material.somenteTextoPrincipal && nome
     && ehGrupoDeExercicio(grupoDoMaterial(material, nome))) return false;
   return true;
+}
+
+/** Esta versão imprime o que tem este papel? A do professor imprime tudo. */
+export function papelImpresso(material: Material, papel: Papel): boolean {
+  return material.versao !== VERSAO_MATERIAL.ALUNO || !material.ocultosNoAluno.includes(papel);
+}
+
+/**
+ * O gabarito escrito dentro do espaço para resposta segue a mesma regra da
+ * resolução: quem oculta as resoluções na versão do aluno oculta os dois.
+ */
+export function gabaritoImpresso(material: Material): boolean {
+  return papelImpresso(material, PAPEL.RESOLUCAO);
 }
 
 /** Os blocos que esta versão do material mostra, na ordem do projeto. */
@@ -399,7 +410,7 @@ const TEXTO_DO_MODELO: Readonly<Record<TipoGrupo, { enunciado: string; dica: str
   [TIPO_GRUPO.PROPOSTO]: {
     enunciado: 'Enunciado do exercício. Escreva o que o aluno deve resolver e o que ele deve entregar.',
     dica: 'Dica para o aluno. A versão do aluno omite esta marcação por padrão.',
-    resolucao: 'Resolução do exercício. A versão do aluno omite esta marcação por padrão.',
+    resolucao: 'Resposta esperada. Sai aqui dentro e some na versão do aluno.',
     orientacao: 'Orientação ao professor: o que observar na correção.',
   },
   [TIPO_GRUPO.RESOLVIDO]: {
@@ -411,7 +422,7 @@ const TEXTO_DO_MODELO: Readonly<Record<TipoGrupo, { enunciado: string; dica: str
   [TIPO_GRUPO.DUPLA]: {
     enunciado: 'Atividade em dupla. Descreva a tarefa e como as duas pessoas devem registrar a resposta.',
     dica: 'Dica para a dupla, se ela travar.',
-    resolucao: 'Resposta esperada da atividade em dupla.',
+    resolucao: 'Resposta esperada da dupla. Sai aqui dentro e some na versão do aluno.',
     orientacao: 'Orientação ao professor: como formar as duplas e o que observar na conversa.',
   },
   [TIPO_GRUPO.OUTRO]: {
@@ -433,19 +444,38 @@ export function modeloDeExercicio(tipo: TipoGrupo, grupo: string): BlocoDeModelo
     tipo: 'paragrafo',
     dados: { texto, _papel: papel, _grupo: grupo },
   });
-  // As atividades são resolvidas NO PAPEL: o modelo já reserva as linhas
-  // pautadas logo depois do enunciado. O espaço carrega o papel do enunciado
-  // para continuar na versão do aluno.
-  const resposta = (rotulo: string): BlocoDeModelo => ({
+  // O número é automático: o autor só dá nome ao exercício.
+  const titulo: BlocoDeModelo = {
+    tipo: 'exercicio-titulo',
+    dados: { titulo: 'Título do exercício', _papel: PAPEL.ENUNCIADO, _grupo: grupo },
+  };
+  // As atividades são resolvidas NO PAPEL: o modelo reserva uma caixa logo depois
+  // do enunciado, e o gabarito mora dentro dela. O espaço carrega o papel do
+  // enunciado para continuar na versão do aluno; só o gabarito some.
+  const resposta: BlocoDeModelo = {
     tipo: 'espaco-resposta',
-    dados: { rotulo, linhas: '6', estilo: 'linhas', _papel: PAPEL.ENUNCIADO, _grupo: grupo },
-  });
-  const blocos = [bloco(PAPEL.ENUNCIADO, textos.enunciado)];
-  if (tipo !== TIPO_GRUPO.RESOLVIDO) blocos.push(resposta(tipo === TIPO_GRUPO.DUPLA ? 'Resposta da dupla' : 'Resposta'));
+    dados: { rotulo: '', linhas: '4', estilo: 'caixa', resposta: textos.resolucao, _papel: PAPEL.ENUNCIADO, _grupo: grupo },
+  };
+  const blocos = [titulo, bloco(PAPEL.ENUNCIADO, textos.enunciado)];
+  // O resolvido é exemplo de aula: a resolução fica à vista, sem caixa para responder.
+  if (tipo === TIPO_GRUPO.RESOLVIDO) blocos.push(bloco(PAPEL.RESOLUCAO, textos.resolucao));
+  else blocos.push(resposta);
   if (tipo === TIPO_GRUPO.DUPLA) blocos.push(bloco(PAPEL.ORIENTACAO, textos.orientacao));
-  if (tipo === TIPO_GRUPO.PROPOSTO) blocos.push(bloco(PAPEL.DICA, textos.dica));
-  blocos.push(bloco(PAPEL.RESOLUCAO, textos.resolucao));
   return blocos;
+}
+
+/**
+ * Onde um exercício novo entra: nunca no meio de outro. O ponto de inserção vem
+ * do bloco selecionado, e o selecionado costuma ser o título do exercício anterior.
+ */
+export function indiceForaDoGrupo(blocos: readonly BlocoComMaterial[], indice: number): number {
+  let fim = indice;
+  while (fim > 0 && fim < blocos.length) {
+    const anterior = nomeDoGrupo(blocos[fim - 1]);
+    if (!anterior || nomeDoGrupo(blocos[fim]) !== anterior) break;
+    fim += 1;
+  }
+  return fim;
 }
 
 /** O primeiro nome livre daquela família: `exercicio-1`, `exercicio-2`… */

@@ -19,6 +19,7 @@ import {
   duplicarGrupo,
   faixaDoGrupo,
   modeloDeExercicio,
+  indiceForaDoGrupo,
   moverGrupo,
   nomeDeGrupoLivre,
   prefixoDoGrupo,
@@ -227,19 +228,31 @@ test('duplicar o grupo gera IDs novos, nome novo e remapeia os vínculos interno
   assert.equal(outra.grupo, 'exercicio-copia-2');
 });
 
+test('um exercício novo nunca entra no meio de outro', () => {
+  const blocos = [bloco('t'), bloco('a1', { _grupo: 'a' }), bloco('a2', { _grupo: 'a' }), bloco('a3', { _grupo: 'a' }), bloco('b1', { _grupo: 'b' }), bloco('u')];
+  assert.equal(indiceForaDoGrupo(blocos, 2), 4, 'selecionado o título do exercício: vai para depois dele');
+  assert.equal(indiceForaDoGrupo(blocos, 1), 1, 'antes do exercício continua antes');
+  assert.equal(indiceForaDoGrupo(blocos, 4), 4, 'entre dois exercícios continua entre eles');
+  assert.equal(indiceForaDoGrupo(blocos, 6), 6, 'no fim do documento');
+  assert.equal(indiceForaDoGrupo(blocos, 0), 0, 'no começo do documento');
+});
+
 test('modelos de atividade já vêm marcados, com campos a preencher e sem $$', () => {
   const proposto = modeloDeExercicio(TIPO_GRUPO.PROPOSTO, 'exercicio-1');
-  assert.deepEqual(proposto.map((b) => b.dados._papel), ['enunciado', 'enunciado', 'dica', 'resolucao']);
-  // O modelo já reserva as linhas pautadas: a resposta é escrita no papel.
-  assert.deepEqual(proposto.map((b) => b.tipo), ['paragrafo', 'espaco-resposta', 'paragrafo', 'paragrafo']);
+  assert.deepEqual(proposto.map((b) => b.dados._papel), ['enunciado', 'enunciado', 'enunciado']);
+  // Título numerado, enunciado e a caixa: a resposta é escrita no papel, e o
+  // gabarito mora dentro da caixa, para as duas versões terem o mesmo layout.
+  assert.deepEqual(proposto.map((b) => b.tipo), ['exercicio-titulo', 'paragrafo', 'espaco-resposta']);
+  assert.equal(proposto[2].dados.estilo, 'caixa');
+  assert.ok(String(proposto[2].dados.resposta).length > 10);
   assert.ok(proposto.every((b) => b.dados._grupo === 'exercicio-1'));
   assert.ok(proposto.filter((b) => b.tipo === 'paragrafo')
     .every((b) => String(b.dados.texto).length > 20));
 
   assert.deepEqual(modeloDeExercicio(TIPO_GRUPO.RESOLVIDO, 'x').map((b) => b.dados._papel),
-    ['enunciado', 'resolucao']);
+    ['enunciado', 'enunciado', 'resolucao']);
   assert.deepEqual(modeloDeExercicio(TIPO_GRUPO.DUPLA, 'y').map((b) => b.dados._papel),
-    ['enunciado', 'enunciado', 'orientacao', 'resolucao']);
+    ['enunciado', 'enunciado', 'enunciado', 'orientacao']);
 
   // Regra do AGENTS: `$$` no meio de parágrafo quebra o texto.
   assert.equal(JSON.stringify(modeloDeExercicio(TIPO_GRUPO.PROPOSTO, 'z')).includes('$$'), false);

@@ -341,7 +341,10 @@ versão do aluno omite dica, resolução e orientação conforme
 texto. Os atributos do grupo ficam em \`m.material.grupos\`.
 As atividades são resolvidas NO PAPEL: depois do enunciado, use um bloco
 "espaco-resposta" (T "R") com \`rotulo\` e \`linhas\` (1 a 30) para reservar as
-linhas pautadas da resposta escrita à mão. Não crie campo de resposta no site.`, `LINHAS NO ARTBOOK
+linhas pautadas da resposta escrita à mão. Não crie campo de resposta no site.
+O campo \`resposta\` desse bloco é o GABARITO do professor: sai dentro do espaço e
+some na versão do aluno, sem mudar a altura. Prefira-o a uma resolução em bloco
+separado quando as duas versões precisarem do mesmo layout.`, `LINHAS NO ARTBOOK
 O limite é 37 caracteres por linha de CÓDIGO, incluindo espaços: a coluna de
 leitura mede ~45 colunas na fonte monoespaçada, e 37 deixam espaço para dois
 níveis de indentação sem quebra automática. A CLI valida: \`conferir\` avisa

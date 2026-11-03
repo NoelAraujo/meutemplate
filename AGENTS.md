@@ -212,8 +212,14 @@ O lado aberto pergunta por **capacidade** (`cloud.compilar`) e não sabe de plan
   paginador mede a altura e **não corta** o bloco no meio;
 - **não existe campo de resposta no site**: o bloco não tem `contenteditable`
   no miolo, e a versão do aluno mantém o espaço (papel `enunciado`);
-- os modelos da paleta (Exercício proposto / resolvido / dupla) já inserem o
-  espaço depois do enunciado — menos no "resolvido", que é gabarito;
+- o único texto dentro do espaço é o **gabarito do professor** (campo `resposta`):
+  segue a regra das resoluções (`gabaritoImpresso` em `material.mts`) e some na versão
+  do aluno sem mudar a altura; não é campo para o aluno responder;
+- os modelos da paleta (Exercício proposto / resolvido / dupla) nascem com o bloco
+  `exercicio-titulo`, de número automático (`01 /`, em `numerarBlocos`, sobre o material
+  visível), o enunciado e a caixa com o gabarito dentro; o "resolvido" não tem caixa,
+  porque a resolução fica à vista. Um modelo novo nunca entra no meio de outro
+  (`indiceForaDoGrupo`);
 - no `.tex` o espaço sai com `\rule{\linewidth}{0.4pt}` repetido (LaTeX puro,
   sem macro nova na classe).
 

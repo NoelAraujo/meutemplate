@@ -55,6 +55,7 @@ export const TIPO_BLOCO = {
   INDICE: 'indice',
   // Espaço para resposta ESCRITA À MÃO: as atividades são impressas em papel.
   ESPACO_RESPOSTA: 'espaco-resposta',
+  EXERCICIO_TITULO: 'exercicio-titulo',
   PRANCHA: 'prancha',
   PRETEXTUAIS_FAPESP: 'pretextuais-fapesp',
   PRETEXTUAIS_ITA: 'pretextuais-ita',

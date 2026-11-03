@@ -73,7 +73,9 @@ export const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"]/g, (c
 /** data-* que liga o pedaço desenhado ao bloco (realce e seleção). */
 export function attr(b: BlocoComum, def: DefinicaoBloco): string {
   const posTextual = (b.dados?._posTextual ?? null) as PosTextual | null;
+  const papel = typeof b.dados?._papel === 'string' ? b.dados._papel : '';
   return ` data-id="${b.id}" data-nome="${esc(def.label)}"`
+    + (papel ? ` data-papel="${esc(papel)}"` : '')
     + (posTextual ? ` data-pos-textual-bloco="${esc(posTextual.id)}" data-pos-textual-campo="${esc(posTextual.campo)}"`
       + (posTextual.grupo ? ` data-pos-textual-grupo="${esc(posTextual.grupo)}"` : '')
       + (posTextual.letra ? ` data-pos-textual-letra="${esc(posTextual.letra)}"` : '')

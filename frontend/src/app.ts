@@ -63,6 +63,7 @@ import { criarMaterialDoDocumento } from './ui/material.ts';
 import {
   LAYOUT_FOLHA, TIPO_GRUPO, comMaterial, materialDoDocumento, modeloDeExercicio, nomeDeGrupoLivre,
   prefixoDoGrupo, type TipoGrupo,
+  indiceForaDoGrupo,
 } from './material.mts';
 import { criarEditorEtiquetas } from './ui/editor-etiquetas.ts';
 import { paragrafoInicialDeAnalise } from './referencias/paragrafo-analise.mts';
@@ -525,11 +526,12 @@ const paleta = criarPaleta({
       : tipo === 'resolvido' ? TIPO_GRUPO.RESOLVIDO : TIPO_GRUPO.PROPOSTO;
     const grupo = nomeDeGrupoLivre(st.doc.blocks, prefixoDoGrupo(tipoDoGrupo));
     const modelo = modeloDeExercicio(tipoDoGrupo, grupo);
+    const inicio = indiceForaDoGrupo(st.doc.blocks, destino.indice);
     st.checkpoint();
     const ids: string[] = [];
     modelo.forEach((bloco, i) => {
       const id = st.insertBlockAt({
-        indice: destino.indice + i, tipo: bloco.tipo,
+        indice: inicio + i, tipo: bloco.tipo,
         dados: structuredClone(bloco.dados), semHistorico: true,
       });
       if (id) ids.push(id);
@@ -544,7 +546,7 @@ const paleta = criarPaleta({
     st.salvar();
     renderizar({ inspetor: true });
     agendarAutoSalvar();
-    avisoRapido(`Modelo inserido (${grupo}). Preencha o enunciado e a resolução na folha.`);
+    avisoRapido(`Modelo inserido (${grupo}). Preencha o título, o enunciado e o gabarito na folha.`);
   },
   aoAdicionar(tipo, defaults) {
     if (noModoColaborativo() && !estado.salaColaborativa?.editavel) return;
