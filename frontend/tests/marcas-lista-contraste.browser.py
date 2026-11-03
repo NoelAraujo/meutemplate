@@ -66,7 +66,8 @@ def aplicar(page, nome, valores):
     escuro = page.evaluate("document.documentElement.dataset.tema === 'escuro'")
     if (nome == 'escuro') != escuro:
         page.locator('[data-ribbon-target="#tema"]').first.evaluate('(b) => b.click()')
-        page.wait_for_timeout(200)
+        # A troca de tema tem transição: medir antes do fim lê uma cor intermediária.
+        page.wait_for_timeout(500)
     page.evaluate("""([chaves, valores]) => {
         chaves.forEach((c, i) => valores ? document.documentElement.style.setProperty('--editor-' + c, valores[i]) : document.documentElement.style.removeProperty('--editor-' + c));
     }""", [CHAVES, None if nome == 'escuro' else valores])
