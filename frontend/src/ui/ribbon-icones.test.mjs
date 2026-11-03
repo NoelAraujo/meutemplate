@@ -22,7 +22,7 @@ test('todo bloco inserível e toda inserção do catálogo têm desenho', () => 
   const ids = [...catalogo.matchAll(/id:'([\w-]+)'/g)].map((m) => m[1]);
   assert.ok(ids.length >= 10);
   const comandos = fonte('./comandos-insercao.ts');
-  const extras = ['pretextuais', 'apendice', 'anexo', 'cientifico', 'exercicio-proposto', 'exercicio-resolvido', 'exercicio-dupla'];
+  const extras = ['pretextuais', 'apendice', 'anexo', 'cientifico', 'exercicio-proposto', 'exercicio-resolvido'];
   for (const id of extras.slice(0, 4)) assert.match(comandos, new RegExp(`'${id}'`));
   const blocos = ['nota-lateral', 'prancha', 'cronograma', 'diagrama-cuda', 'espaco-resposta', 'objeto-3d', 'indice'];
   const faltam = [...ids, ...extras, ...blocos].filter((id) => !INSERCOES_MAPEADAS.includes(id));

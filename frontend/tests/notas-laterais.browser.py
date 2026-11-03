@@ -48,8 +48,7 @@ def main():
                     document.getElementById('literal').click();
                 }""")
                 page.locator('#paginas .par[data-id="p2"]').click()
-                page.click('#tab-inserir')
-                page.click('#paleta [data-tipo="nota-lateral"]')
+                page.locator('[data-ribbon-target="inserir:nota-lateral"]').first.evaluate('(b) => b.click()')
                 nota_id = page.evaluate("""async () => {
                     const st = await import('/src/state.ts');
                     const nota = st.doc.blocks.find(b=>b.tipo==='nota-lateral');

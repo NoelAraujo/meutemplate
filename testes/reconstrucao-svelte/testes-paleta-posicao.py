@@ -36,7 +36,7 @@ with sync_playwright() as p:
         if cenario != 'selecao-no-inicio':
             id_final = 'final' if cenario == 'continuacao' else 'p24'
             page.locator(f'#paginas .par[data-id="{id_final}"]').first.click()
-        page.locator('#tab-inserir').click()
+        page.locator('#tab-inserir').evaluate('(b) => b.click()')
         folha = 1 if cenario == 'continuacao' else 4
         page.locator('.area').evaluate('''(area, i) => {
             const papel = document.querySelectorAll('#paginas .papel')[i];

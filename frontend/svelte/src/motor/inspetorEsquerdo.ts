@@ -1,4 +1,8 @@
 /** Abas do painel esquerdo, na ordem em que aparecem. */
+// `inserir` não tem botão visível: inserir é sempre pelo ribbon. O painel fica no DOM
+// porque `criarPaleta` monta nele e é quem registra os comandos de inserção do ribbon.
+const ABA_SEM_BOTAO = 'inserir';
+
 const ABAS = [
   { id: 'estrutura', rotulo: 'Estrutura', icone: '<path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6M9 16h6"/>' },
   { id: 'inserir', rotulo: 'Inserir', icone: '<path d="M12 5v14M5 12h14"/>' },
@@ -32,7 +36,7 @@ export function montarAbasEditor(raiz: HTMLElement): void {
 function lerAbaSalva(): IdAba {
   try {
     const salva = localStorage.getItem(CHAVE_ABA_ATIVA);
-    return ABAS.find(aba => aba.id === salva)?.id ?? ABAS[0].id;
+    return ABAS.find(aba => aba.id === salva && aba.id !== ABA_SEM_BOTAO)?.id ?? ABAS[0].id;
   } catch {
     // Armazenamento bloqueado não impede a montagem do editor.
     return ABAS[0].id;
@@ -84,6 +88,7 @@ function criarBarraDeAbas(topo: HTMLElement, paineis: Paineis): HTMLDivElement {
     botao.className = id === 'aparencia' ? 'painel-tab dock-aparencia' : 'painel-tab';
     botao.id = `tab-${id}`;
     botao.dataset.tab = id;
+    botao.hidden = id === ABA_SEM_BOTAO;
     botao.setAttribute('role', 'tab');
     botao.setAttribute('aria-controls', painel.id);
     botao.setAttribute('aria-label', rotulo);
@@ -158,7 +163,7 @@ function ligarNavegacao(tabs: HTMLElement, ativar: (id: IdAba) => void): void {
   });
 
   tabs.addEventListener('keydown', (e) => {
-    const botoes = Array.from(tabs.children) as HTMLButtonElement[];
+    const botoes = (Array.from(tabs.children) as HTMLButtonElement[]).filter(botao => !botao.hidden);
     const destino = indiceDaTecla(e.key, botoes.indexOf(document.activeElement as HTMLButtonElement), botoes.length);
     if (destino === -1) return;
     e.preventDefault();

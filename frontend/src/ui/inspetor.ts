@@ -38,7 +38,7 @@ import {
 import type { BlocoReferencia } from './referencia-controles.mts';
 import { blocks } from '../blocks/registry.ts';
 import {
-  PAPEIS, ROTULO_PAPEL, ROTULO_TIPO_GRUPO, TIPOS_GRUPO, blocosDoGrupo, comMaterial,
+  PAPEIS, ROTULO_PAPEL, ROTULO_TIPO_GRUPO, TIPO_GRUPO, TIPOS_GRUPO, blocosDoGrupo, comMaterial,
   duplicarGrupo, grupoDoMaterial, materialDoDocumento, moverGrupo, nomeDoGrupo,
   normalizarMaterial, papelDoBloco, type TipoGrupo,
 } from '../material.mts';
@@ -766,7 +766,7 @@ export function criarInspetor({
         html += '<div class="campo material-grupo-acoes">'
           + `<div class="ajuda"><b>${esc(grupo)}</b> · ${membros} bloco(s) neste exercício.</div>`
           + '<label class="campo-rotulo" for="material-grupo-tipo">Natureza do grupo</label>'
-          + `<select id="material-grupo-tipo" class="campo" data-material-grupo="tipo">${TIPOS_GRUPO.map(opcaoTipo).join('')}</select>`
+          + `<select id="material-grupo-tipo" class="campo" data-material-grupo="tipo">${TIPOS_GRUPO.filter((tipo) => tipo !== TIPO_GRUPO.DUPLA || config.tipo === TIPO_GRUPO.DUPLA).map(opcaoTipo).join('')}</select>`
           + '<label class="campo-rotulo" for="material-grupo-papel">Papel dos blocos sem marcação própria</label>'
           + `<select id="material-grupo-papel" class="campo" data-material-grupo="papel">${opcaoPapel}</select>`
           + `<label class="rotulo-checkbox campo-opcao"><input type="checkbox" data-material-grupo="ocultoNaImpressao"${config.ocultoNaImpressao ? ' checked' : ''}>`

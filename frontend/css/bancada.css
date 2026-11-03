@@ -42,7 +42,9 @@
  :root[data-bancada="sim"] .fechar-painel-bancada{display:none}
 }
 
-/* O shell é dono do estado recolhido, também quando o painel contém tabpanels Svelte. */
+/* O shell é dono do estado recolhido, também quando o painel contém tabpanels Svelte.
+   O trilho só existe com o painel fechado: aberto, ele sobrava em cima da Estrutura. */
+:root[data-bancada="sim"]:not([data-painel-esq="recolhido"]) .app>.painel-esq>.trilho-esq{display:none}
 :root[data-bancada="sim"][data-painel-esq="recolhido"] .app>.painel-esq>:not(.trilho-esq){display:none}
 
 /* Uma única headerbar; os menus antigos continuam no DOM como destinos dos

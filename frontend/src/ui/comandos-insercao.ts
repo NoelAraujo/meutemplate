@@ -18,7 +18,7 @@ export interface OpcoesComandosInsercao {
   aoInserirPretextuais?: () => void;
   aoAbrirNuvem?: () => void;
   aoAdicionarPosTextual?: (tipo: string) => void;
-  aoInserirExercicio?: (tipo: 'proposto' | 'resolvido' | 'dupla') => void;
+  aoInserirExercicio?: (tipo: 'proposto' | 'resolvido') => void;
   pretextuaisAtivo?: () => boolean;
   perfilPretextual?: () => string | undefined;
   podeInserir?: () => boolean;
@@ -59,7 +59,6 @@ export function configurarComandosInsercao(opcoes: OpcoesComandosInsercao): Coma
       for (const [tipo, rotulo, descricao] of [
         ['proposto', 'Exercício proposto', 'Título numerado, enunciado e caixa com gabarito'],
         ['resolvido', 'Exercício resolvido', 'Título numerado, enunciado e resolução'],
-        ['dupla', 'Atividade em dupla', 'Título numerado, enunciado, caixa com gabarito e orientação'],
       ]) itens.push({ id: `exercicio-${tipo}`, grupo: 'Exercícios', rotulo, descricao });
     }
     if (opcoes.aoAbrirNuvem) itens.push({ id: 'cientifico', grupo: 'Recursos científicos', rotulo: 'Recurso científico', descricao: 'Estatística, figuras, química e objetos 3D', submenu: true });
@@ -85,7 +84,7 @@ export function configurarComandosInsercao(opcoes: OpcoesComandosInsercao): Coma
     if (id === 'pretextuais') opcoes.aoInserirPretextuais?.();
     else if (id === 'apendice' || id === 'anexo') opcoes.aoAdicionarPosTextual?.(id);
     else if (id === 'cientifico') opcoes.aoAbrirNuvem?.();
-    else if (id.startsWith('exercicio-')) opcoes.aoInserirExercicio?.(id.slice(10) as 'proposto' | 'resolvido' | 'dupla');
+    else if (id.startsWith('exercicio-')) opcoes.aoInserirExercicio?.(id.slice(10) as 'proposto' | 'resolvido');
     else {
       if (id === 'diagrama-cuda') await opcoes.aoPrepararCuda?.();
       // A permissão e o perfil podem mudar enquanto o chunk opcional carrega.

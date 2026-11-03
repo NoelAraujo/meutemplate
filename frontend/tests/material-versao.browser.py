@@ -230,8 +230,7 @@ def main():
                  and ordem[3:6] == ['exercicio-banquete'] * 3, str(ordem))
 
             # 10. modelo de exercício pela paleta: já nasce marcado e agrupado
-            page.click('#tab-inserir')
-            page.locator('#paleta button').filter(has_text='Exercício proposto').first.click()
+            page.locator('[data-ribbon-target="inserir:exercicio-proposto"]').first.evaluate('(b) => b.click()')
             page.wait_for_timeout(800)
             novo = page.evaluate("""() => {
                 const doc = JSON.parse(localStorage.getItem('artbook-doc-v2'));

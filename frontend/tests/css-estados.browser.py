@@ -274,14 +274,10 @@ def estados_mobile(browser, url, perfil, sessao):
     page.goto(url)
     base.preparar(page, perfil, 'nao')
     sessao.foto(page, 'mobile-page')
-    for modo in ('edit', 'insert'):
-        botao = page.locator('#mobile-editor-insert' if modo == 'insert' else f'[data-mobile-mode="{modo}"]')
+    for modo in ('edit',):
+        botao = page.locator(f'[data-mobile-mode="{modo}"]')
         if botao.count() == 0 or not botao.first.is_visible():
-            if modo == 'insert' and perfil != 'artbook':
-                # `mobile-editor.mts:atualizarBreakpoint`: o "+" só existe no Artbook.
-                sessao.info.setdefault('nao_aplicavel', []).append(f'mobile-{modo}')
-            else:
-                sessao.lacuna(f'mobile-{modo}', f'botão do modo {modo} ausente ou invisível')
+            sessao.lacuna(f'mobile-{modo}', f'botão do modo {modo} ausente ou invisível')
             continue
         como = tocar(page, botao.first, sessao, f'mobile-{modo}')
         estado = f'mobile-{modo}' if como == 'real' else f'mobile-{modo}-sintetico'

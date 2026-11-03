@@ -16,7 +16,7 @@ with sync_playwright() as p:
  b=p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox']);page=b.new_page(viewport={'width':1500,'height':1000},device_scale_factor=1.5)
  page.goto('http://127.0.0.1:5200');page.wait_for_function('window.__artbook')
  page.locator('#estilo-documento').evaluate("el=>{el.value='tg-ita';el.dispatchEvent(new Event('change',{bubbles:true}))}")
- page.locator('#tab-inserir').click();page.locator('.paleta-pretextuais').click();page.wait_for_timeout(500)
+ page.locator('#tab-inserir').evaluate('(b) => b.click()');page.locator('.paleta-pretextuais').click();page.wait_for_timeout(500)
  page.evaluate("document.documentElement.style.setProperty('--zoom','1')")
  capa=page.locator('.pagina-pretextual.capa').first
  print(capa.evaluate("el=>{const s=getComputedStyle(el,'::before');const h=el.querySelector('header');return {capa:el.getBoundingClientRect().toJSON(),header:h.getBoundingClientRect().toJSON(),molduraTop:s.top,molduraLeft:s.left,molduraWidth:s.width,headerStyle:getComputedStyle(h).font}}"))

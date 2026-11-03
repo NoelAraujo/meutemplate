@@ -143,8 +143,8 @@ def executar():
               selected: document.activeElement?.getAttribute('aria-selected') || '',
               tag: document.activeElement?.tagName || '',
             })""")
-            exigir(foco_teclado['id'] == 'tab-inserir' and foco_teclado['selected'] == 'true',
-                   f'navegação de teclado não moveu o foco efetivo para Inserir: {foco_teclado}')
+            exigir(foco_teclado['id'] == 'tab-inspetor' and foco_teclado['selected'] == 'true',
+                   f'navegação de teclado não moveu o foco efetivo para Inspetor: {foco_teclado}')
 
             exigir(not page_errors, f'erros de página: {page_errors}')
             print(json.dumps({

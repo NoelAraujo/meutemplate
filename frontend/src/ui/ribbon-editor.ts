@@ -18,7 +18,7 @@ function catalogo(): Grupo[] {
         { categoria: 'Início', titulo: 'Área de transferência', comandos: [{ rotulo: 'Colar', clipboard: 'colar', principal: true }, { rotulo: 'Copiar', clipboard: 'copiar' }] },
         { categoria: 'Início', titulo: 'Histórico', comandos: [alvo('#desfazer', 'Desfazer'), alvo('#refazer', 'Refazer')] },
         { categoria: 'Início', titulo: 'Texto', comandos: [{ ...inserir('paragrafo', 'Parágrafo'), principal: true }, { ...inserir('secao', 'Título'), submenu: true, simbolo: 'type-h1', principal: true }, { ...inserir('lista', 'Lista'), principal: true }] },
-        { categoria: 'Exibir', titulo: 'Painéis', comandos: [{ rotulo: 'Estrutura', painel: 'estrutura' }, { rotulo: 'Inserir', painel: 'inserir' }, { rotulo: 'Inspetor', painel: 'inspetor' }] },
+        { categoria: 'Exibir', titulo: 'Painéis', comandos: [{ rotulo: 'Estrutura', painel: 'estrutura' }, { rotulo: 'Inspetor', painel: 'inspetor' }] },
         { categoria: 'Aparência', titulo: 'Suas cores', comandos: [{ rotulo: 'Personalizar cores', aparencia: true }] }
     ];
     const porGrupo = new Map<string, Grupo>();

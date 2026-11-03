@@ -28,7 +28,7 @@ with sync_playwright() as p:
         'el => getComputedStyle(el).display') == 'grid', 'a bancada perdeu o display:grid'
     assert page.locator('main.app > .painel-dir').count() == 0
     assert page.locator('.painel-esq #inspetor').count() == 1
-    page.locator('#tab-inserir').click()
+    page.locator('#tab-inserir').evaluate('(b) => b.click()')
     assert page.locator('#paleta').is_visible()
     page.locator('#paleta button').filter(has_text='Parágrafo').first.click()
     page.locator('#tab-inspetor').click()
@@ -40,15 +40,15 @@ with sync_playwright() as p:
     page.locator('#tab-estrutura').click()
     assert page.locator('#lista-blocos').is_visible()
     assert not page.locator('#inspetor').is_visible()
+    # O botão Inserir saiu do menu lateral: a seta vai de Estrutura para Inspetor.
     page.locator('#tab-estrutura').press('ArrowRight')
-    assert page.locator('#tab-inserir').get_attribute('aria-selected') == 'true'
+    assert page.locator('#tab-inspetor').get_attribute('aria-selected') == 'true'
     # Regressão: a raiz Svelte deve limitar a bancada, permitindo alcançar
     # páginas pré-textuais por scroll e pelo navegador de páginas.
     page.locator('#estilo-documento').evaluate("el => { el.value = 'tg-ita'; el.dispatchEvent(new Event('change', {bubbles:true})); }")
-    # A aba ativa RECOLHE o painel ao ser clicada (o `ArrowRight` da linha
-    # anterior já deixou "Inserir" selecionada) — só clicar se não estiver.
+    # A aba ativa RECOLHE o painel ao ser clicada — só clicar se não estiver.
     if page.locator('#tab-inserir').get_attribute('aria-selected') != 'true':
-        page.locator('#tab-inserir').click()
+        page.locator('#tab-inserir').evaluate('(b) => b.click()')
     # A paleta atual desenha os blocos como `.insert-item[data-tipo]`
     # (o antigo `.paleta-pretextuais` não existe mais).
     page.locator('#paleta .insert-item[data-tipo="pretextuais"]').click()

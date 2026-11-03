@@ -152,16 +152,16 @@ def rodar_bateria_testes():
         # ------------------------------------------------------------------
         print("\n   [Cenário 2] Troca de abas por clique e por teclado...")
         try:
-            page.click('#tab-inserir')
+            page.locator('#tab-inserir').evaluate('(b) => b.click()')
             inserir_ok = painel_ativo(page, 'aba-inserir') and not painel_ativo(page, 'aba-inspetor')
 
             page.click('#tab-estrutura')
             estrutura_ok = painel_ativo(page, 'aba-estrutura') and not painel_ativo(page, 'aba-inserir')
 
             page.locator('#tab-estrutura').press('ArrowRight')
-            teclado_ok = page.locator('#tab-inserir').get_attribute('aria-selected') == 'true'
+            # O botão Inserir saiu do menu lateral: a seta vai de Estrutura para Inspetor.
+            teclado_ok = page.locator('#tab-inspetor').get_attribute('aria-selected') == 'true'
 
-            page.click('#tab-inspetor')
             inspetor_ok = (painel_ativo(page, 'aba-inspetor')
                            and page.locator('#tab-inspetor').get_attribute('aria-selected') == 'true')
             passou = inserir_ok and estrutura_ok and teclado_ok and inspetor_ok
@@ -178,7 +178,7 @@ def rodar_bateria_testes():
         print("\n   [Cenário 3] Inserção de parágrafo pela paleta...")
         qtd_inicial = qtd_final = 0
         try:
-            page.click('#tab-inserir')
+            page.locator('#tab-inserir').evaluate('(b) => b.click()')
             qtd_inicial = page.locator('#paginas [contenteditable="true"]').count()
             page.locator('#paleta button').filter(has_text='Parágrafo').first.click()
             page.wait_for_timeout(700)
@@ -261,7 +261,7 @@ def rodar_bateria_testes():
         paginas_inicial = paginas_final = 0
         try:
             if not page.locator('#paleta').is_visible():
-                page.click('#tab-inserir')
+                page.locator('#tab-inserir').evaluate('(b) => b.click()')
             paginas_inicial = page.locator('.papel').count()
             for _ in range(3):
                 page.locator('#paleta button[data-tipo="capitulo"]').first.click()

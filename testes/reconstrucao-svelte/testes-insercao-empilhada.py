@@ -26,7 +26,7 @@ with sync_playwright() as p:
             alvo = page.locator('#paginas [data-id="palmeiras-8"][data-nome]').first
             if origem == 'paleta':
                 alvo.click()
-                page.locator('#tab-inserir').click()
+                page.locator('#tab-inserir').evaluate('(b) => b.click()')
             box = alvo.bounding_box()
             area = page.locator('.area')
             area.evaluate('(a, delta) => a.scrollTop += delta', box['y'] + box['height'] - 550)

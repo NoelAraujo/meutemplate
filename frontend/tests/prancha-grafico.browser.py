@@ -56,8 +56,9 @@ def main():
                         seletor.value=perfil;seletor.dispatchEvent(new Event('change',{bubbles:true}));
                     }""", perfil)
                     page.wait_for_function('(perfil)=>document.documentElement.dataset.perfilDocumento===perfil', arg=perfil)
-                    page.click('#tab-inserir')
-                    botao = page.locator('#paleta button[data-tipo="prancha"]')
+                    page.wait_for_selector('#ribbon-editor')
+                    botao = page.locator('[data-ribbon-target="inserir:prancha"]')
+                    botao.first.wait_for(state='attached')
                     assert botao.count() == 1
                     assert botao.inner_text() == 'Figura com subfiguras'
                     botao.click()
@@ -96,7 +97,7 @@ def main():
                     seletor.value='artbook';seletor.dispatchEvent(new Event('change',{bubbles:true}));
                 }""")
                 page.wait_for_function('document.documentElement.dataset.perfilDocumento==="artbook"')
-                assert page.locator('#paleta button[data-tipo="prancha"]').inner_text() == 'Prancha (página inteira)'
+                assert page.locator('[data-ribbon-target="inserir:prancha"]').inner_text() == 'Prancha (página inteira)'
                 print('OK: botão de figura com subfiguras nos templates acadêmicos, edição das partes e inclusão de (c); Artbook preservado')
                 page.evaluate("""async () => {
                     const st = await import('/src/state.ts');

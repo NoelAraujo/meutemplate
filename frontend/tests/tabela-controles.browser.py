@@ -48,8 +48,8 @@ def main():
                 page = browser.new_page(viewport={'width': 1400, 'height': 1000})
                 page.goto(url)
                 page.wait_for_function('window.__artbook')
-                page.click('#tab-inserir')
-                page.locator('#paleta button[data-tipo="tabela"]').click()
+                page.locator('[data-ribbon-target="inserir:tabela"]').first.evaluate('(b) => b.click()')
+                page.locator('[data-form="tabela"]').get_by_role('button', name='Inserir', exact=True).click()
                 tabela = page.locator('#paginas .tabela').first
                 tabela.wait_for()
                 celula = tabela.locator('[data-tabela-celula]').first

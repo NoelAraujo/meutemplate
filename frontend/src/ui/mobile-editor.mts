@@ -1,9 +1,8 @@
-type ModoCelular = 'page' | 'insert' | 'edit';
+type ModoCelular = 'page' | 'edit';
 
 const raiz = document.documentElement;
 const consultaCelular = window.matchMedia('(max-width: 680px)');
 const navegacao = document.getElementById('mobile-editor-nav');
-const botaoInserir = document.getElementById('mobile-editor-insert') as HTMLButtonElement | null;
 const painelEsquerdo = document.querySelector<HTMLElement>('.painel-esq');
 const sombra = document.getElementById('mobile-editor-scrim');
 const botaoMenu = document.getElementById('mobile-editor-menu');
@@ -99,12 +98,11 @@ function atualizarFolhaEContexto(): void {
   if (botaoAnterior) botaoAnterior.disabled = indiceFolha <= 0;
   if (botaoProxima) botaoProxima.disabled = indiceFolha >= total - 1;
 
-  // A gaveta da esquerda é a paleta (Inserir) ou, nos perfis que põem o
-  // inspetor à esquerda, o Editar.
+  // A gaveta da esquerda é o Editar: inserir, no celular, também é pelo ribbon.
   const linha = linhaSelecionada();
   const nome = nomeDaLinha(linha);
   const editar = nome ? `Editar ${nome}` : 'Editar bloco';
-  definirTexto(tituloEsquerdo, raiz.dataset.mobileMode === 'insert' ? 'Inserir bloco' : editar);
+  definirTexto(tituloEsquerdo, editar);
   definirTexto(tituloDireito, editar);
   acoesEditar?.querySelectorAll<HTMLButtonElement>('[data-mobile-acao="dup"], [data-mobile-acao="del"]').forEach((botao) => {
     botao.disabled = !linha?.querySelector(`:scope > .acoes button[data-act="${botao.dataset.mobileAcao}"]`);
@@ -152,14 +150,12 @@ function atualizarBotoes(modo: ModoCelular): void {
   navegacao?.querySelectorAll<HTMLButtonElement>('[data-mobile-mode]').forEach((botao) => {
     botao.setAttribute('aria-pressed', String(botao.dataset.mobileMode === modo));
   });
-  botaoInserir?.setAttribute('aria-pressed', String(modo === 'insert'));
 }
 
 function mudarModo(modo: ModoCelular): void {
   if (!consultaCelular.matches) return;
   raiz.dataset.mobileMode = modo;
   atualizarBotoes(modo);
-  if (modo === 'insert') ativarAba(painelEsquerdo, 'inserir');
   if (modo === 'edit') ativarAba(painelEsquerdo, 'inspetor');
   atualizarFolhaEContexto();
 }
@@ -168,18 +164,14 @@ function atualizarBreakpoint(): void {
   if (consultaCelular.matches) {
     navegacao?.removeAttribute('hidden');
     if (raiz.dataset.mobileMode !== 'page'
-      && raiz.dataset.mobileMode !== 'insert'
       && raiz.dataset.mobileMode !== 'edit') {
       raiz.dataset.mobileMode = 'page';
     }
-    const inserirDisponivel = raiz.dataset.perfilDocumento === 'artbook';
-    if (botaoInserir) botaoInserir.hidden = !inserirDisponivel;
     atualizarBotoes(raiz.dataset.mobileMode as ModoCelular);
     agendarAtualizacao();
   } else {
     terminarArrasto(false);
     navegacao?.setAttribute('hidden', '');
-    if (botaoInserir) botaoInserir.hidden = true;
     delete raiz.dataset.mobileMode;
   }
 }
@@ -191,7 +183,6 @@ navegacao?.addEventListener('click', (evento) => {
   if (botao) mudarModo(botao.dataset.mobileMode as ModoCelular);
 });
 
-botaoInserir?.addEventListener('click', () => mudarModo('insert'));
 sombra?.addEventListener('click', () => mudarModo('page'));
 // O "···" mostra os menus da barra (Arquivo, Documento…) num cartão. Os
 // gatilhos abrem cada submenu ali dentro (menus-barra.mts cuida deles); só uma
@@ -214,14 +205,6 @@ menus?.addEventListener('click', (evento) => {
 });
 consultaCelular.addEventListener('change', atualizarBreakpoint);
 window.addEventListener('resize', agendarAtualizacao);
-
-// Ao inserir pela paleta, volta para a folha para mostrar onde o novo bloco
-// entrou.
-painelEsquerdo?.addEventListener('click', (evento) => {
-  const alvo = evento.target;
-  if (!(alvo instanceof Element) || !consultaCelular.matches) return;
-  if (alvo.closest('#paleta button')) requestAnimationFrame(() => mudarModo('page'));
-});
 
 document.addEventListener('keydown', (evento) => {
   if (evento.key === 'Escape' && arrasto) terminarArrasto(false);

@@ -1,4 +1,5 @@
-// A paleta é uma apresentação do mesmo serviço usado pelo ribbon.
+// A paleta é uma apresentação do mesmo serviço usado pelo ribbon. Ela não tem mais botão;
+// continua aqui porque este módulo é quem configura os comandos de inserção.
 // Nenhum consumidor depende dos botões ou da existência deste contêiner.
 import { configurarComandosInsercao, type OpcoesComandosInsercao } from './comandos-insercao.ts';
 import { conteudoDoItemInserir, palavrasDaInsercao } from './foco-inserir.ts';

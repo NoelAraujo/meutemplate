@@ -25,7 +25,7 @@ de instituição:
 - **Como escolher:** chip do projeto → **Documento → Template…** → cartão
   **Autoral** → *Página limpa*. A escolha fica no projeto.
 - A folha abre **vazia**: sem capa, folha de rosto, sumário, listas ou
-  pré-textuais. Todos os blocos da paleta continuam disponíveis.
+  pré-textuais. Todos os blocos continuam disponíveis.
 - Na versão de **duas colunas**, o inspetor mostra **Coluna** para **qualquer
   bloco**: *esquerda* é a coluna de texto, *direita* é a de notas. Sem escolha, o
   bloco vai para a esquerda; o conteúdo de uma coluna **não continua** na outra.
@@ -49,10 +49,9 @@ resolução continuam sendo blocos normais — cada um com o seu tipo e o seu ID
 
 1. Abra o projeto no editor (`npm run dev` em `frontend/`, depois
    <http://127.0.0.1:5200>).
-2. Na paleta, em **Exercícios**, escolha:
+2. Na aba **Inserir** do ribbon, em **Exercícios**, escolha:
    - **Exercício proposto** — título numerado + enunciado + caixa com gabarito;
-   - **Exercício resolvido** — título numerado + enunciado + resolução (é gabarito);
-   - **Atividade em dupla** — título numerado + enunciado + caixa com gabarito + orientação.
+   - **Exercício resolvido** — título numerado + enunciado + resolução (é gabarito).
 3. Preencha os textos na folha. O bloco novo já vem selecionado.
 
 ### Marcar o papel de cada bloco
@@ -68,7 +67,7 @@ Sem marcação, o bloco entra em **todas** as versões. Nada é deduzido do text
 
 Com grupo preenchido, o inspetor também mostra:
 
-- **Natureza do grupo** — exercício proposto, resolvido, atividade em dupla ou
+- **Natureza do grupo** — exercício proposto, resolvido ou
   agrupamento do texto (`outro` não entra no recorte de exercícios);
 - **Papel dos blocos sem marcação própria** — vale para o grupo inteiro;
 - **Ocultar o exercício da impressão** — some da folha e do PDF, sem sair do
@@ -78,7 +77,7 @@ Com grupo preenchido, o inspetor também mostra:
 
 ### Espaço para resposta impressa
 
-Paleta → **Texto principal → Espaço para resposta** (bloco `espaco-resposta`,
+Aba **Inserir** do ribbon → **Texto principal → Espaço para resposta** (bloco `espaco-resposta`,
 `"T":"R"`):
 
 - **Rótulo** — o que sai acima das linhas (`Resposta`, `Cálculo`…);
@@ -94,7 +93,7 @@ traço (legível em preto e branco e com "imprimir fundos" desligado).
 
 - **Título de exercício** (bloco `exercicio-titulo`) — dá nome ao exercício. O número
   é automático (`01 /`, `02 /`…) e se refaz sozinho ao mover, duplicar ou ocultar.
-  Os modelos da paleta já nascem com ele, com o enunciado e a caixa de resposta.
+  Os modelos já nascem com ele, com o enunciado e a caixa de resposta.
 
 ---
 
@@ -123,7 +122,7 @@ sobrevive ao F5 e é a mesma que o paginador e a exportação leem:
 
 ## 4. Diagrama CUDA no editor
 
-Paleta → **Figuras, tabelas e código → Diagrama CUDA** (bloco `diagrama-cuda`).
+Aba **Inserir** do ribbon → **Figuras, tabelas e código → Diagrama CUDA** (bloco `diagrama-cuda`).
 Selecione o desenho para abrir o **editor visual CUDA**. O inspetor guarda
 os campos editoriais (título, legenda, crédito, etiqueta e descrição).
 
@@ -167,7 +166,7 @@ threads na coluna.
 
 ## 5. Linha do tempo no editor
 
-Paleta → **Figuras, tabelas e código → Linha do tempo** (bloco `linha-do-tempo`,
+Aba **Inserir** do ribbon → **Figuras, tabelas e código → Linha do tempo** (bloco `linha-do-tempo`,
 `"T":"L"`). É uma figura **editável**: o desenho sai dos dados, não de uma imagem.
 
 | Campo | O que faz |

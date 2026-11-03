@@ -158,6 +158,8 @@ def main():
         }""")
         page.mouse.move(2, 2)
 
+        # A atividade em dupla saiu do menu de inserção.
+        assert page.locator('[data-ribbon-target="inserir:exercicio-dupla"]').count() == 0
         # O título de cada grupo fica centralizado na peça.
         assert page.evaluate("""() => [...document.querySelectorAll('.ribbon-grupo:not([hidden]) .ribbon-grupo-titulo')].every(t => {
             const g = t.closest('.ribbon-grupo').getBoundingClientRect(), r = document.createRange();

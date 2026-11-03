@@ -24,7 +24,7 @@ def documento(page):
 
 
 def inserir(page, tipo):
-    page.locator('#tab-inserir').click()
+    page.locator('#tab-inserir').evaluate('(b) => b.click()')
     ids_antes = {bloco['id'] for bloco in documento(page)['blocks']}
     antes = len(ids_antes)
     page.locator(f'#paleta [data-tipo="{tipo}"]').click()
@@ -65,7 +65,7 @@ with sync_playwright() as p:
         assert len(documento(page)['blocks']) == len(tipos)
 
         if perfil == 'tg-ita':
-            page.locator('#tab-inserir').click()
+            page.locator('#tab-inserir').evaluate('(b) => b.click()')
             page.locator('#paleta .paleta-pretextuais').click()
             assert documento(page)['blocks'][0]['tipo'] == 'pretextuais-ita'
             assert page.locator('#paginas .papel-pretextual').count() >= 4

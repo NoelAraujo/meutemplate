@@ -518,12 +518,11 @@ const paleta = criarPaleta({
    * O grupo entra em `m.material.grupos` com o tipo escolhido, então a versão
    * do aluno e o "somente exercícios" já sabem o que ele é.
    */
-  aoInserirExercicio(tipo: 'proposto' | 'resolvido' | 'dupla') {
+  aoInserirExercicio(tipo: 'proposto' | 'resolvido') {
     if (noModoColaborativo() && !estado.salaColaborativa?.editavel) return;
     const destino = destinoDaPaleta({ paginas: elPaginas, area: elArea,
       blocos: st.doc.blocks, selecao: st.selecao });
-    const tipoDoGrupo: TipoGrupo = tipo === 'dupla' ? TIPO_GRUPO.DUPLA
-      : tipo === 'resolvido' ? TIPO_GRUPO.RESOLVIDO : TIPO_GRUPO.PROPOSTO;
+    const tipoDoGrupo: TipoGrupo = tipo === 'resolvido' ? TIPO_GRUPO.RESOLVIDO : TIPO_GRUPO.PROPOSTO;
     const grupo = nomeDeGrupoLivre(st.doc.blocks, prefixoDoGrupo(tipoDoGrupo));
     const modelo = modeloDeExercicio(tipoDoGrupo, grupo);
     const inicio = indiceForaDoGrupo(st.doc.blocks, destino.indice);
