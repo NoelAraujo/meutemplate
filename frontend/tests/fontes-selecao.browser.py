@@ -20,9 +20,12 @@ with sync_playwright() as p:
     fonte=page.get_by_role('button',name='Fonte do trecho selecionado',exact=True)
     fonte.click()
     assert not page.locator('.sugerir-selecao').is_visible()
-    # O fundo das opções deve ser opaco, sem herdar a barra escura.
+    # O fundo das opções deve ser opaco e o texto escuro, sem herdar a barra escura:
+    # em outra camada, os dois vinham da barra e as opções sumiam no menu branco.
     opcao=page.locator('#fmt-fontes [data-fonte="roman"]')
     assert opcao.evaluate('(e)=>getComputedStyle(e).backgroundColor') != 'rgba(0, 0, 0, 0)'
+    cor_opcao,cor_barra=opcao.evaluate('(e)=>[getComputedStyle(e).color,getComputedStyle(document.querySelector("#fmt-barra [data-fmt=bold]")).color]')
+    assert cor_opcao!=cor_barra,(cor_opcao,cor_barra)
     opcao.click()
     page.wait_for_selector('#paginas [data-fonte-inline="roman"]')
     page.wait_for_timeout(700)
