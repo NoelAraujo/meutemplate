@@ -75,6 +75,15 @@ html[data-composicao="duas-colunas"] {
 }
 
 /* --- tipografia da folha -------------------------------------------------- */
+/* O paginador mede com a letra da folha. Sem isto, as duas colunas eram medidas em
+   TeX Gyre Heros, mais larga que a Times: a coluna fechava antes do fim e o corte do
+   parágrafo deixava palavra solta na última linha. */
+html[data-perfil-documento="pagina-duas-colunas"] #medidor {
+  font-family: var(--mancha-font);
+  font-size: var(--corpo);
+  line-height: var(--entrelinha);
+  color: var(--ink);
+}
 html[data-composicao="uma-coluna"] .papel,
 html[data-composicao="duas-colunas"] .papel {
   font-family: var(--mancha-font);
@@ -95,4 +104,22 @@ html[data-composicao="uma-coluna"] .folio .regua,
 html[data-composicao="duas-colunas"] .folio .regua { display: none; }
 html[data-composicao="uma-coluna"] .folio .numero,
 html[data-composicao="duas-colunas"] .folio .numero { text-align: center; }
+/* O pé é só destes dois modelos: `data-composicao` também vale nos perfis acadêmicos,
+   em que a norma põe o número no alto. O seletor é longo para vencer o espelhamento
+   par/ímpar do modo lado a lado, e o número é sempre o da própria folha. */
+html:is([data-perfil-documento="pagina-limpa"], [data-perfil-documento="pagina-duas-colunas"])[data-composicao] .papel[data-paridade] .folio {
+  top: auto;
+  bottom: 12.5mm;
+  color: #000;
+  font-family: var(--mancha-font);
+  font-size: 12pt;
+  line-height: 13.8pt;
+  text-align: center;
+}
+html:is([data-perfil-documento="pagina-limpa"], [data-perfil-documento="pagina-duas-colunas"])[data-composicao] .papel[data-paridade] .folio .numero {
+  padding: 0;
+  text-align: center;
+}
+html:is([data-perfil-documento="pagina-limpa"], [data-perfil-documento="pagina-duas-colunas"])[data-composicao] .papel[data-paridade] .folio .numero .revista { display: none; }
+html:is([data-perfil-documento="pagina-limpa"], [data-perfil-documento="pagina-duas-colunas"])[data-composicao] .papel[data-paridade] .folio .numero .simples { display: inline; }
 }
