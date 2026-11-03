@@ -3,7 +3,7 @@ import { estado } from './estado.ts';
 import { noModoColaborativo } from '../cola/modo.ts';
 import { agendarAutoSalvar } from '../ui/persistencia.mts';
 import {
-  adicionarEvento, alternarMarco, moverEvento, removerEvento,
+  adicionarEvento, alternarMarco, moverEvento, removerEvento, renomearEvento,
   lerEventos, serializarEventos,
 } from '../blocks/linha-do-tempo.mts';
 
@@ -11,9 +11,8 @@ import {
  * Edição da linha do tempo NA FOLHA: a barra (escala, orientação, datas, novo
  * evento) e os botões de cada evento (marco, subir, descer, remover).
  *
- * O rótulo em si é editado como texto (o `editar.ts` cuida do `data-evento-rotulo`);
- * aqui só se mexe na ESTRUTURA. Toda mudança passa pelo estado, para o Ctrl+Z e
- * o autosave valerem como nos outros blocos.
+ * Toda mudança passa pelo estado, para o Ctrl+Z e o autosave valerem como nos
+ * outros blocos.
  */
 export function criarEdicaoLinhaDoTempo(paginas: HTMLElement, renderizar: () => unknown): void {
   const podeEditar = () => !noModoColaborativo() || !!estado.salaColaborativa?.editavel;
@@ -40,6 +39,29 @@ export function criarEdicaoLinhaDoTempo(paginas: HTMLElement, renderizar: () => 
     if (eventos[indice].data === data) return;
     eventos[indice].data = data;
     salvar(bloco.id, 'eventos', serializarEventos(eventos));
+  });
+
+  // O rótulo mora no card, fora de `#paginas`, onde os listeners de texto do `editar.ts`
+  // não chegam. Enter grava e Esc desiste, como nos outros campos de uma linha.
+  const rotuloDoCard = (alvo: EventTarget | null) => (alvo instanceof HTMLElement
+    && alvo.matches('#lt-painel [data-evento-rotulo]') ? alvo : null);
+  const rotuloSalvo = (campo: HTMLElement) => lerEventos(blocoDe(campo)?.dados?.eventos)[Number(campo.dataset.eventoRotulo)]?.rotulo;
+
+  document.addEventListener('keydown', (evento) => {
+    const campo = rotuloDoCard(evento.target);
+    if (!campo || (evento.key !== 'Enter' && evento.key !== 'Escape')) return;
+    evento.preventDefault();
+    if (evento.key === 'Escape') campo.textContent = rotuloSalvo(campo) ?? '';
+    campo.blur();
+  });
+  document.addEventListener('focusout', (evento) => {
+    const campo = rotuloDoCard(evento.target);
+    const bloco = campo && blocoDe(campo);
+    if (!campo || bloco?.tipo !== 'linha-do-tempo') return;
+    const eventos = podeEditar() ? renomearEvento(bloco.dados ?? {}, Number(campo.dataset.eventoRotulo), campo.textContent ?? '') : null;
+    // Sem texto (ou sem permissão) não há o que gravar: o campo volta a mostrar o nome salvo.
+    if (eventos === null) { campo.textContent = rotuloSalvo(campo) ?? ''; return; }
+    if (eventos !== serializarEventos(lerEventos(bloco.dados?.eventos))) salvar(bloco.id, 'eventos', eventos);
   });
 
   // Delegação no DOCUMENTO: os botões vivem no card flutuante (`#lt-painel`),

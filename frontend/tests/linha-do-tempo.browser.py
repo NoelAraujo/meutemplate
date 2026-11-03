@@ -164,6 +164,24 @@ def main():
                  'Começo | 2024' in renomeado['eventos'] and 'Começo' in (renomeado['primeiro'] or ''),
                  str(renomeado))
 
+            # Esc desiste e rótulo vazio não apaga o evento: os dois devolvem o nome salvo.
+            page.click('#lt-painel [data-evento-rotulo="0"]')
+            page.keyboard.press('Control+A')
+            page.keyboard.type('Rascunho')
+            page.keyboard.press('Escape')
+            page.wait_for_timeout(300)
+            page.click('#lt-painel [data-evento-rotulo="0"]')
+            page.keyboard.press('Control+A')
+            page.keyboard.press('Delete')
+            page.keyboard.press('Enter')
+            page.wait_for_timeout(300)
+            desistiu = page.evaluate("""() => ({
+                eventos: JSON.parse(localStorage.getItem('artbook-doc-v2')).blocks[0].dados.eventos,
+                campo: document.querySelector('#lt-painel [data-evento-rotulo="0"]')?.textContent,
+            })""")
+            caso('Esc e rótulo vazio mantêm o nome salvo',
+                 'Começo | 2024' in desistiu['eventos'] and desistiu['campo'] == 'Começo', str(desistiu))
+
             # --- marcar um evento como marco ------------------------------
             page.click('#lt-painel [data-lt-act="marco"][data-lt-indice="0"]')
             page.wait_for_timeout(500)
@@ -182,6 +200,9 @@ def main():
             page.reload()
             page.wait_for_selector('#paginas .linha-do-tempo .lt-svg')
             page.wait_for_timeout(400)
+            # Depois do F5 nada está selecionado, e o card só aparece com a figura selecionada.
+            page.click('#paginas .linha-do-tempo')
+            page.wait_for_selector('#lt-painel:not([hidden])')
             posicoes = lambda: page.evaluate("""() => [...document.querySelectorAll('#paginas .lt-ponto, #paginas .lt-marco')]
                 .map((el) => Number(el.getAttribute('cx') || el.getAttribute('d').split(' ')[0].slice(1)))""")
             antes_x = posicoes()
