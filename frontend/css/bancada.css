@@ -121,6 +121,8 @@
  :root[data-bancada="sim"] .app .lista-blocos li[data-id][aria-selected=true] > .rot :is(b,span),
  :root[data-bancada="sim"] .app .lista-blocos li[data-id][aria-selected=true] > .acoes button{color:var(--editor-title-text)}
  :root[data-bancada="sim"] .app .lista-blocos li[data-id][aria-selected=true] > .acoes button{background:var(--editor-title)}
+ /* Na linha selecionada o fundo do badge acompanha o texto claro, em vez de ficar claro como ele. */
+ :root[data-bancada="sim"] .app .lista-blocos li[data-id][aria-selected=true] > .rot .marca{background:color-mix(in srgb,var(--editor-title-text) 18%,transparent);color:var(--editor-title-text)}
  /* O capítulo contém toda a árvore: só seu cabeçalho recebe o fundo selecionado. */
  :root[data-bancada="sim"] .app .lista-blocos li[data-id][aria-selected=true] > .filhos{background:var(--ui-painel);color:var(--ui-texto)}
  /* Ações pertencem à linha, e não ao envelope dos descendentes. */
