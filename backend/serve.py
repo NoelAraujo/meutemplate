@@ -21,22 +21,21 @@ Uso:
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
-import mimetypes
 import base64
 import glob
 import hashlib
 import io
 import json
+import mimetypes
 import os
 import re
+import shutil
 import sys
 import tempfile
 import unicodedata
-import zipfile
-import shutil
-import subprocess
-import urllib.request
 import urllib.error
+import urllib.request
+import zipfile
 
 try:
     from .projeto_ndjson import decodificar as decodificar_projeto_ndjson
