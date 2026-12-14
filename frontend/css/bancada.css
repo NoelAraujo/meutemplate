@@ -52,15 +52,15 @@
    comandos do ribbon e do botão Compartilhar, sem repetir os gatilhos. */
 @media screen {
  :root[data-bancada="sim"] .barra {
-   display:flex;flex-wrap:wrap;align-items:center;gap:10px;min-height:56px;
-   height:auto;padding:9px 16px;grid-template-columns:none;grid-template-rows:none;
+   display:flex;flex-wrap:wrap;align-items:center;gap:10px;min-height:40px;
+   height:auto;padding:4px 12px;grid-template-columns:none;grid-template-rows:none;
    background:var(--editor-title,#2b2a29);color:var(--editor-title-text,#f5f3f1);
    border-bottom:1px solid rgb(0 0 0 / 30%);
    --ui-painel:var(--editor-title,#2b2a29);--ui-texto:var(--editor-title-text,#f5f3f1);
    --ui-suave:var(--editor-title-text,#f5f3f1);--ui-linha:rgb(255 255 255 / 18%);
  }
  :root[data-bancada="sim"] .barra .barra-marca{flex:1 1 220px;min-width:0;gap:9px}
- :root[data-bancada="sim"] .barra .barra-marca-icone{width:24px;height:26px;color:var(--editor-accent,#5267d8)}
+ :root[data-bancada="sim"] .barra .barra-marca-icone{width:19px;height:21px;color:var(--editor-accent,#5267d8)}
  :root[data-bancada="sim"] .barra .projeto-chip{background:transparent;border-color:transparent;color:var(--editor-title-text,#f5f3f1);max-width:100%;padding:2px 8px;border-radius:6px}
  :root[data-bancada="sim"] .barra .projeto-chip:hover{background:rgb(255 255 255 / 10%)}
  :root[data-bancada="sim"] .barra .projeto-chip-nome{color:inherit;font:500 14px/1.4 Ubuntu,system-ui,sans-serif;max-width:36ch}
@@ -69,7 +69,7 @@
  :root[data-bancada="sim"] .barra .barra-menu{position:static;display:contents}
  :root[data-bancada="sim"] .barra .barra-menu-trigger{display:none}
  :root[data-bancada="sim"] .barra .barra-popover{
-   position:fixed;top:58px;right:16px;left:auto;bottom:auto;margin:0;
+   position:fixed;top:42px;right:16px;left:auto;bottom:auto;margin:0;
    width:min(340px,calc(100vw - 24px));max-height:calc(100dvh - 80px);
    overflow:auto;z-index:960;border-radius:8px;padding:6px;
    background:var(--editor-ribbon,#fff);color:var(--editor-text,#24364b);
@@ -80,11 +80,11 @@
  :root[data-bancada="sim"] .barra .barra-foco-acoes{display:flex;gap:8px;align-items:center;margin-left:auto}
  :root[data-bancada="sim"] .barra .barra-foco-acoes button,
  :root[data-bancada="sim"] .barra>.barra-acao{
-   min-height:34px;padding:6px 10px;max-width:none;margin:0;
+   min-height:28px;padding:3px 10px;max-width:none;margin:0;
    background:rgb(255 255 255 / 6%);border:1px solid rgb(255 255 255 / 16%);
    color:var(--editor-title-text,#f5f3f1);font-size:12px;border-radius:6px;
  }
- :root[data-bancada="sim"] .barra .barra-foco-acoes .barra-historico button{width:30px;padding:0;background:transparent;border-color:transparent;color:var(--editor-title-text,#f5f3f1)}
+ :root[data-bancada="sim"] .barra .barra-foco-acoes .barra-historico button{width:28px;padding:0;background:transparent;border-color:transparent;color:var(--editor-title-text,#f5f3f1)}
  :root[data-bancada="sim"] .barra .barra-foco-acoes button.principal{background:var(--editor-accent,#5267d8);color:var(--editor-on-accent,#fff);border-color:transparent}
  :root[data-bancada="sim"] .barra .barra-foco-acoes button:hover:not(:disabled),
  :root[data-bancada="sim"] .barra>.barra-acao:hover{background:rgb(255 255 255 / 14%)}
@@ -101,7 +101,7 @@
  :root[data-bancada="sim"] .barra .sugerir-barra .review-next{display:none}
 }
 @media screen and (max-width:680px){
- :root[data-bancada="sim"] .barra{padding:8px 12px;gap:6px}
+ :root[data-bancada="sim"] .barra{padding:4px 12px;gap:6px}
  :root[data-bancada="sim"] .barra .barra-marca{flex:1 1 150px}
  :root[data-bancada="sim"] .barra .barra-marca .projeto-chip{display:flex;flex-direction:row;align-items:center;min-height:32px;padding:0}
  :root[data-bancada="sim"] .barra .barra-foco-acoes{gap:5px}
