@@ -1197,6 +1197,22 @@ li.nivel.fixado > .chev { color: var(--ui-acento); }
 .paginas figure.figura.bloco:focus-within { outline: none; }
 .paginas .bloco:focus-within::after { display: none; }
 
+/* ----- edição fluida ------------------------------------------------------
+   Sem caixas no texto: o que mostra o bloco atual é ele ficar escuro e os
+   outros claros. Só cor e opacidade, em tela: a paginação e o PDF não mudam.
+   Objetos sem cursor (figura, tabela…) mantêm o contorno da seleção. */
+@media screen {
+  :root[data-edicao-fluida] .paginas .bloco:hover { outline: none; }
+  :root[data-edicao-fluida] .paginas [data-campo]:hover,
+  :root[data-edicao-fluida] .paginas [data-campo]:focus { background: transparent; }
+  :root[data-edicao-fluida] .paginas :is(.par, .secao, .lista, .citacao, .capitulo)[data-sel="1"] { outline: none; }
+  :root[data-edicao-fluida] .paginas :is(.par, .secao, .lista, .citacao, .capitulo)[data-sel="1"]::after { display: none; }
+  :root[data-edicao-fluida] .paginas:has([data-campo]:focus)
+    [data-id][data-nome]:not([data-sel], [data-sel] *, [data-id][data-nome] [data-id][data-nome]) { opacity: .4; }
+}
+.menu-barra-inserir { max-height: min(320px, 60vh); overflow-y: auto; }
+.menu-barra-inserir button[aria-selected="true"] { background: var(--ui-acento-fraco); }
+
 /* ----- barra de formato na seleção ----------------------------------------
    Flutua sobre a seleção, fora do papel. `position: fixed` porque a posição vem
    do retângulo do trecho selecionado, que já inclui o zoom do papel. */

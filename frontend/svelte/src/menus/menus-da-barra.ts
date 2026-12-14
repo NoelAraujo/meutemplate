@@ -277,6 +277,11 @@ export const MENUS: MenuDaBarra[] = [
       },
       'separador',
       { secao: 'Área de trabalho' },
+      {
+        id: 'edicao-fluida', rotulo: 'Edição fluida', icone: 'icone-texto', papel: 'menuitemcheckbox',
+        valor: { id: 'valor-edicao-fluida', texto: 'Ligada' },
+        titulo: 'Escrever na folha como num editor de texto: Enter cria o bloco seguinte e só o bloco atual fica em destaque',
+      },
       { id: 'tema', rotulo: 'Tema escuro', icone: 'icone-lua', papel: 'menuitemcheckbox', valor: { id: 'valor-tema', texto: 'Desligado' } },
       {
         id: 'blocos-sempre-abertos', rotulo: 'Manter blocos expandidos', icone: 'icone-arvore-expandida',
