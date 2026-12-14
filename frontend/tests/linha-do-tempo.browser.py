@@ -30,7 +30,7 @@ DOC = {
             'eventos': 'Início do projeto | 2024\nPrimeiro protótipo | 2025\nEntrega final | 2026 | marco',
             'escala': 'sequencia', 'orientacao': 'horizontal', 'mostrarDatas': True,
             'titulo': 'Cronologia do projeto', 'legenda': 'Linha do tempo do projeto.',
-            'credito': 'Autoria Própria', 'etiqueta': 'fig:tempo', 'descricao': '',
+            'credito': r'Adaptado de \citeonline{gao1992}', 'etiqueta': 'fig:tempo', 'descricao': '',
         },
     }],
     'literal': False, 'nocite': False,
@@ -82,6 +82,11 @@ def main():
             page.reload()
             page.wait_for_selector('#paginas .linha-do-tempo .lt-svg')
             page.wait_for_timeout(500)
+
+            credito = page.text_content('#paginas .linha-do-tempo .lt-credito')
+            caso('O \\citeonline do crédito vira citação na folha',
+                 'citeonline' not in credito and 'gao1992' in credito
+                 and page.locator('#paginas .lt-credito .cit').count() == 1, credito)
 
             # A FOLHA não tem barra nem lista: só o desenho e a legenda.
             caso('A folha não mostra a barra de edição (só o desenho)',
@@ -246,6 +251,8 @@ def main():
             caso('O .tex sai em TikZ com os eventos e a etiqueta',
                  '\\begin{tikzpicture}' in tex and 'Início' in tex and 'fig:tempo' in tex,
                  tex[:200])
+            caso('O .tex leva o crédito da figura',
+                 '\\renewcommand{\\sidecaptioncredit}{Adaptado de \\citeonline{gao1992}}' in tex)
             Path('/tmp/linha-do-tempo.tex').write_text(tex)
 
             caso('Sem erro de página', not erros, '; '.join(erros[:3]))
