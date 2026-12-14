@@ -1,0 +1,844 @@
+// Edição fluida: escrever na folha como num editor de texto. Cada campo continua
+// sendo o seu próprio `contenteditable` (ver `editar.ts`); este módulo só cuida
+// das PASSAGENS entre eles (Enter, Backspace, Delete, setas), dos atalhos do
+// começo da linha, do menu "/" e do texto colado.
+//
+// Toda mudança de estrutura segue o mesmo caminho (`operar`): um passo de
+// desfazer, o documento, o redesenho e o cursor no lugar novo.
+//
+// Em sala colaborativa, no modo Sugerir e no modo literal a estrutura não muda
+// por aqui: vale o comportamento de sempre.
+
+import { blocks } from '../blocks/registry.ts';
+import * as st from '../state.ts';
+import { TIPO_BLOCO, ehCampoUmaLinha } from '../constants.ts';
+import { reconhecerAtalho, separarColado } from '../atalhos-bloco.mts';
+import { ajustarNiveis, escreverItens, lerItens, mudarNivel, numerarItens, tipoDoNumero } from '../blocks/lista-niveis.mts';
+import type { BlocoReconhecido } from '../atalhos-bloco.mts';
+import { dividirParagrafoNaBorda } from './inserter-inline.ts';
+import { textoDoPre } from '../editar.ts';
+import type { MapaNotas } from '../editar.ts';
+import type { BlocoEstado } from '../state.ts';
+
+const CHAVE = 'artbook-edicao-fluida-v1';
+
+const TITULOS = new Set<string>([
+  TIPO_BLOCO.CAPITULO, TIPO_BLOCO.SECAO, TIPO_BLOCO.SUBSECAO,
+  TIPO_BLOCO.SUBSUBSECAO, TIPO_BLOCO.SUBSUBSUBSECAO,
+]);
+
+/** O que o menu "/" oferece, na ordem em que aparece. */
+const TIPOS_DO_MENU = ['paragrafo', 'capitulo', 'secao', 'subsecao', 'subsubsecao', 'lista',
+  'citacao', 'codigo', 'equacao', 'figura', 'tabela', 'nota-lateral'];
+
+/** Onde o cursor deve parar: posição contada no texto de TODOS os fragmentos. */
+interface Ponto {
+  id: string;
+  campo: string;
+  pos: number;
+  /** Seleciona o campo inteiro (texto provisório que se troca digitando). */
+  tudo?: boolean;
+  /** Em listas, itens vazios não têm texto: vale o índice do item. */
+  item?: { indice: number; de: number; ate: number; indiceFim: number };
+}
+
+interface Alvo {
+  el: HTMLElement;
+  bloco: BlocoEstado;
+  campo: string;
+  offset: number;
+  range: Range;
+}
+
+export interface OpcoesEdicaoFluida {
+  paginas: HTMLElement;
+  renderizar: () => unknown;
+  notas: () => MapaNotas;
+  podeEditar: () => boolean;
+  colaborando: () => boolean;
+  sugerindo: () => boolean;
+  selecionar: (id: string) => void;
+  /** A inserção do "+": o bloco novo toma o lugar de `substituir`. */
+  inserir: (tipo: string, indice: number, ancora: string | undefined, substituir: string) => void;
+  abrirEquacao: (id: string) => void;
+  avisar: (mensagem: string) => void;
+}
+
+type Definicao = { label: string; defaults: Record<string, unknown> };
+const definicao = (tipo: string): Definicao => (blocks as unknown as Record<string, Definicao>)[tipo];
+
+const semAcento = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const vazio = (s: unknown): boolean => !String(s ?? '').replace(/[\s​]/g, '');
+
+/** Metadados do material que o bloco novo herda; revisão e posição não passam. */
+function herdados(dados: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(dados).filter(([chave]) =>
+    chave.startsWith('_') && !chave.startsWith('_revisao') && chave !== '_posterPosicao'));
+}
+
+const temRevisao = (bloco: BlocoEstado): boolean => Object.keys(bloco.dados).some((k) => k.startsWith('_revisao'));
+
+export function criarEdicaoFluida(opcoes: OpcoesEdicaoFluida) {
+  const { paginas, renderizar, notas } = opcoes;
+  const raiz = document.documentElement;
+  const botao = document.getElementById('edicao-fluida');
+  const rotulo = document.getElementById('valor-edicao-fluida');
+
+  // ---- preferência --------------------------------------------------------
+  // Ligada por padrão: só fica desligada para quem a desligou.
+  let ligada = true;
+  try { ligada = localStorage.getItem(CHAVE) !== 'nao'; } catch { /* sem armazenamento */ }
+
+  function sincronizarPreferencia(): void {
+    raiz.toggleAttribute('data-edicao-fluida', ligada);
+    botao?.setAttribute('aria-checked', String(ligada));
+    botao?.setAttribute('aria-pressed', String(ligada));
+    if (rotulo) rotulo.textContent = ligada ? 'Ligada' : 'Desligada';
+  }
+  botao?.addEventListener('click', () => {
+    ligada = !ligada;
+    try { localStorage.setItem(CHAVE, ligada ? 'sim' : 'nao'); } catch { /* vale nesta sessão */ }
+    fecharMenu();
+    sincronizarPreferencia();
+  });
+  sincronizarPreferencia();
+
+  /** Pode criar, juntar e converter blocos agora? */
+  const estrutural = (): boolean => ligada && !st.doc.literal && opcoes.podeEditar()
+    && !opcoes.colaborando() && !opcoes.sugerindo();
+
+  // ---- ler a folha --------------------------------------------------------
+  function campoDe(no: Node | null): HTMLElement | null {
+    const base = no instanceof Element ? no : no?.parentElement;
+    const el = base?.closest<HTMLElement>('[data-campo][contenteditable="true"]') ?? null;
+    if (!el || !paginas.contains(el) || el.hasAttribute('data-tex')) return null;
+    // Campos com regras próprias continuam como sempre.
+    if (el.dataset.nota != null || el.closest('[data-tabela-celula], [data-pretextual-direct], '
+      + '[data-cronograma-atividade], [data-evento-rotulo], [data-pos-textual-campo], .prancha-editor')) return null;
+    return el;
+  }
+
+  function alvoAtual(): Alvo | null {
+    const selecao = window.getSelection();
+    if (!selecao?.rangeCount) return null;
+    const range = selecao.getRangeAt(0);
+    const el = campoDe(range.startContainer);
+    if (!el || campoDe(range.endContainer) !== el) return null;
+    const bloco = st.blocoPorId(el.dataset.id);
+    const campo = el.dataset.campo;
+    if (!bloco || !campo || bloco.tipo.startsWith('pretextuais')) return null;
+    const antes = document.createRange();
+    antes.selectNodeContents(el);
+    antes.setEnd(range.startContainer, range.startOffset);
+    return { el, bloco, campo, offset: antes.toString().length, range };
+  }
+
+  /** Os fragmentos de um campo (parágrafos do bloco e pedaços entre folhas). */
+  function fragmentos(id: string, campo: string): HTMLElement[] {
+    const seletor = `[data-id="${id}"][data-campo="${campo}"]`;
+    return [...paginas.querySelectorAll<HTMLElement>(seletor)].filter((el) => !el.parentElement?.closest(seletor));
+  }
+
+  const comprimento = (elementos: HTMLElement[]): number =>
+    elementos.reduce((soma, el) => soma + (el.textContent?.length ?? 0), 0);
+
+  function pontoDe(alvo: Alvo): Ponto {
+    if (alvo.campo === 'itens') {
+      const item = selecaoDeItens(alvo);
+      if (item) return { id: alvo.bloco.id, campo: 'itens', pos: 0, item };
+    }
+    const partes = fragmentos(alvo.bloco.id, alvo.campo);
+    return { id: alvo.bloco.id, campo: alvo.campo,
+      pos: comprimento(partes.slice(0, partes.indexOf(alvo.el))) + alvo.offset };
+  }
+
+  // ---- pôr o cursor -------------------------------------------------------
+  function colocar(el: HTMLElement, offset: number, ate = offset): void {
+    const limite = (alvo: number): [Node, number] => {
+      const percurso = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let resto = alvo;
+      let ultimo: Text | null = null;
+      let no: Node | null;
+      while ((no = percurso.nextNode())) {
+        ultimo = no as Text;
+        if (resto <= ultimo.length) return [ultimo, Math.max(0, resto)];
+        resto -= ultimo.length;
+      }
+      if (ultimo) return [ultimo, ultimo.length];
+      // Item de lista vazio: o cursor mora no primeiro <li>.
+      return [el.querySelector('li') ?? el, 0];
+    };
+    if (document.activeElement !== el) el.focus({ preventScroll: true });
+    const range = document.createRange();
+    range.setStart(...limite(offset));
+    range.setEnd(...limite(ate));
+    const selecao = window.getSelection();
+    selecao?.removeAllRanges();
+    selecao?.addRange(range);
+    el.scrollIntoView({ block: 'nearest' });
+  }
+
+  function focar(ponto: Ponto): void {
+    const partes = fragmentos(ponto.id, ponto.campo);
+    if (!partes.length) return;
+    opcoes.selecionar(ponto.id);
+    if (ponto.item) { colocarEmItens(ponto.id, ponto.item); return; }
+    if (ponto.tudo) { colocar(partes[0], 0, comprimento([partes[0]])); return; }
+    let resto = ponto.pos;
+    for (let i = 0; i < partes.length; i += 1) {
+      const tamanho = comprimento([partes[i]]);
+      if (resto <= tamanho || i === partes.length - 1) { colocar(partes[i], Math.min(resto, tamanho)); return; }
+      resto -= tamanho;
+    }
+  }
+
+  // ---- itens de lista -----------------------------------------------------
+  const todosOsItens = (id: string): HTMLLIElement[] =>
+    fragmentos(id, 'itens').flatMap((ul) => [...ul.querySelectorAll('li')]);
+
+  function selecaoDeItens(alvo: Alvo): Ponto['item'] | null {
+    const itens = todosOsItens(alvo.bloco.id);
+    const ponta = (no: Node, offset: number): { indice: number; offset: number } | null => {
+      const li = (no instanceof Element ? no : no.parentElement)?.closest('li');
+      if (!li) return null;
+      const antes = document.createRange();
+      antes.selectNodeContents(li);
+      antes.setEnd(no, offset);
+      return { indice: itens.indexOf(li), offset: antes.toString().length };
+    };
+    const a = ponta(alvo.range.startContainer, alvo.range.startOffset);
+    const b = ponta(alvo.range.endContainer, alvo.range.endOffset);
+    return a && b ? { indice: a.indice, de: a.offset, indiceFim: b.indice, ate: b.offset } : null;
+  }
+
+  function colocarEmItens(id: string, item: NonNullable<Ponto['item']>): void {
+    const itens = todosOsItens(id);
+    const limite = (indice: number, offset: number): [Node, number] => {
+      const li = itens[Math.min(indice, itens.length - 1)];
+      const percurso = document.createTreeWalker(li, NodeFilter.SHOW_TEXT);
+      let resto = offset;
+      let ultimo: Text | null = null;
+      let no: Node | null;
+      while ((no = percurso.nextNode())) {
+        ultimo = no as Text;
+        if (resto <= ultimo.length) return [ultimo, resto];
+        resto -= ultimo.length;
+      }
+      return ultimo ? [ultimo, ultimo.length] : [li, 0];
+    };
+    if (!itens.length) return;
+    const lista = itens[Math.min(item.indice, itens.length - 1)].closest<HTMLElement>('[data-campo]');
+    if (lista && document.activeElement !== lista) lista.focus({ preventScroll: true });
+    const range = document.createRange();
+    range.setStart(...limite(item.indice, item.de));
+    range.setEnd(...limite(item.indiceFim, item.ate));
+    const selecao = window.getSelection();
+    selecao?.removeAllRanges();
+    selecao?.addRange(range);
+  }
+
+  /** O Enter nativo copia os atributos do `<li>`: acerta os números na hora. */
+  function renumerar(alvo: Alvo): void {
+    if (alvo.bloco.dados.marcada !== 'nao') return;
+    const itens = todosOsItens(alvo.bloco.id);
+    if (!itens.some((li) => li.dataset.nivel)) return;
+    const niveis = itens.map((li) => Number(li.dataset.nivel) || 0);
+    const numeros = numerarItens(niveis);
+    itens.forEach((li, i) => {
+      li.value = numeros[i];
+      li.type = tipoDoNumero(niveis[i], alvo.bloco.dados.estiloNumeracao === 'alfabetica');
+    });
+  }
+
+  function recuar(alvo: Alvo, delta: 1 | -1): void {
+    const item = selecaoDeItens(alvo);
+    if (!item) return;
+    const { bloco } = alvo;
+    const novos = escreverItens(mudarNivel(lerItens(bloco.dados.itens), item.indice, item.indiceFim, delta));
+    if (novos === bloco.dados.itens) return;
+    const ponto: Ponto = { id: bloco.id, campo: 'itens', pos: 0, item };
+    operar(() => { st.updateDados(bloco.id, 'itens', novos); return ponto; }, ponto);
+  }
+
+  // ---- Tab ----------------------------------------------------------------
+  /** Tab e Shift+Tab: identação no código, nível na lista. */
+  function tabNoCodigo(alvo: Alvo, recua: boolean): void {
+    const { el, range } = alvo;
+    const texto = textoDoPre(el);
+    const ate = (no: Node, offset: number): number => {
+      const antes = document.createRange();
+      antes.selectNodeContents(el);
+      antes.setEnd(no, offset);
+      const caixa = document.createElement('div');
+      caixa.append(antes.cloneContents());
+      return textoDoPre(caixa).length;
+    };
+    let inicio = ate(range.startContainer, range.startOffset);
+    let fim = ate(range.endContainer, range.endOffset);
+    const linha = texto.lastIndexOf('\n', inicio - 1) + 1;
+    let novo: string;
+    if (!recua && range.collapsed) {
+      // Até a próxima parada de 4 colunas, como num editor de código.
+      const espacos = ' '.repeat(4 - ((inicio - linha) % 4));
+      novo = texto.slice(0, inicio) + espacos + texto.slice(inicio);
+      inicio += espacos.length;
+      fim = inicio;
+    } else {
+      // Várias linhas (ou Shift+Tab): mexe no começo de cada uma.
+      const linhas = texto.slice(linha, fim).split('\n');
+      const resto = texto.slice(fim);
+      const mudadas = linhas.map((l) => (recua ? l.replace(/^( {1,4}|\t)/, '') : `    ${l}`));
+      novo = texto.slice(0, linha) + mudadas.join('\n') + resto;
+      const primeira = mudadas[0].length - linhas[0].length;
+      const total = mudadas.join('\n').length - linhas.join('\n').length;
+      inicio = Math.max(linha, inicio + primeira);
+      fim = Math.max(inicio, fim + total);
+    }
+    if (novo === texto) return;
+    el.textContent = novo;
+    colocar(el, inicio, fim);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  function tab(recua: boolean): boolean {
+    const alvo = alvoAtual();
+    if (!alvo) return false;
+    if (alvo.campo === 'codigo') tabNoCodigo(alvo, recua);
+    else if (alvo.campo === 'itens') recuar(alvo, recua ? -1 : 1);
+    // Nos outros textos o Tab não faz nada: sem pular para um botão da tela
+    // (Esc sai do campo, e aí o Tab navega como sempre).
+    return true;
+  }
+
+  // ---- mudar a estrutura --------------------------------------------------
+  /** Para o Ctrl+Z logo depois de uma ação devolver também o cursor. */
+  let retorno: Ponto | null = null;
+
+  function operar(acao: () => Ponto | null, origem: Ponto): Ponto | null {
+    fecharMenu();
+    st.checkpoint();
+    const destino = acao();
+    if (renderizar() === false) { st.undo(); renderizar(); focar(origem); return null; }
+    if (destino) focar(destino);
+    retorno = origem;
+    return destino;
+  }
+
+  const indiceDe = (bloco: BlocoEstado): number => st.doc.blocks.findIndex((b) => b.id === bloco.id);
+
+  function criar(indice: number, tipo: string, dados: Record<string, unknown>, coluna?: string): string {
+    return st.insertBlockAt({ indice, tipo, dados, coluna, semHistorico: true })!;
+  }
+
+  const paragrafo = (indice: number, texto: string, modelo?: BlocoEstado): string =>
+    criar(indice, TIPO_BLOCO.PARAGRAFO, { ...(modelo ? herdados(modelo.dados) : {}), texto },
+      modelo?.tipo === TIPO_BLOCO.PARAGRAFO ? modelo.coluna : undefined);
+
+  const inicioDe = (id: string): Ponto => ({ id, campo: 'texto', pos: 0 });
+
+  /** Parágrafo vazio logo depois do bloco (reaproveita o que já houver). */
+  function paragrafoDepois(bloco: BlocoEstado, origem: Ponto): void {
+    const seguinte = st.doc.blocks[indiceDe(bloco) + 1];
+    if (seguinte?.tipo === TIPO_BLOCO.PARAGRAFO && vazio(seguinte.dados.texto)) { focar(inicioDe(seguinte.id)); return; }
+    operar(() => inicioDe(paragrafo(indiceDe(bloco) + 1, '', bloco)), origem);
+  }
+
+  // ---- parágrafo: dividir -------------------------------------------------
+  const partesDoParagrafo = (id: string): HTMLElement[] =>
+    [...paginas.querySelectorAll<HTMLElement>('.fluxo > .par[data-id][data-campo="texto"]')]
+      .filter((el) => el.dataset.id === id);
+
+  /** A marcação antes e depois de um ponto do parágrafo. */
+  function dividir(bloco: BlocoEstado, el: HTMLElement, offset: number): { antes: string; depois: string } | null {
+    const partes = partesDoParagrafo(bloco.id);
+    const parte = partes.indexOf(el);
+    if (parte < 0) return null;
+    const texto = String(bloco.dados.texto ?? '');
+    const conteudo = el.textContent ?? '';
+    if (parte === 0 && vazio(conteudo.slice(0, offset))) return { antes: '', depois: texto };
+    if (parte === partes.length - 1 && vazio(conteudo.slice(offset))) return { antes: texto, depois: '' };
+    const corte = dividirParagrafoNaBorda({ paginas, blocos: st.doc.blocks,
+      divisao: { id: bloco.id, parte, offsetTexto: offset }, notas: notas(), literal: false });
+    return corte && { antes: corte.antes, depois: corte.depois };
+  }
+
+  /** Devolve false quando o parágrafo não se deixa dividir (vale o Enter de sempre). */
+  function enterNoParagrafo(alvo: Alvo): boolean {
+    const { bloco, el, offset } = alvo;
+    const corte = dividir(bloco, el, offset);
+    if (!corte) return false;
+    // Parágrafo vazio + Enter não empilha parágrafos vazios.
+    if (vazio(corte.antes) && vazio(corte.depois)) return true;
+    operar(() => {
+      const indice = indiceDe(bloco);
+      if (!corte.antes) {
+        paragrafo(indice, '', bloco);
+        return inicioDe(bloco.id);
+      }
+      st.updateDados(bloco.id, 'texto', corte.antes);
+      return inicioDe(paragrafo(indice + 1, corte.depois, bloco));
+    }, pontoDe(alvo));
+    return true;
+  }
+
+  // ---- lista --------------------------------------------------------------
+  const itensDe = (bloco: BlocoEstado): string[] => String(bloco.dados.itens ?? '').split('\n');
+  const ajustar = (linhas: string[]): string => escreverItens(ajustarNiveis(lerItens(linhas.join('\n'))));
+  const nivelDe = (bloco: BlocoEstado, indice: number): number => lerItens(bloco.dados.itens)[indice]?.nivel ?? 0;
+
+  function itemSobCursor(alvo: Alvo): { indice: number; noInicio: boolean } | null {
+    const base = alvo.range.startContainer instanceof Element
+      ? alvo.range.startContainer : alvo.range.startContainer.parentElement;
+    const li = base?.closest('li');
+    if (!li) return null;
+    const antes = document.createRange();
+    antes.selectNodeContents(li);
+    antes.setEnd(alvo.range.startContainer, alvo.range.startOffset);
+    const todos = fragmentos(alvo.bloco.id, 'itens').flatMap((ul) => [...ul.querySelectorAll('li')]);
+    return { indice: todos.indexOf(li), noInicio: antes.toString().replace(/​/g, '') === '' };
+  }
+
+  /** Tira o item `indice` da lista e o transforma em parágrafo no mesmo lugar. */
+  function itemViraParagrafo(alvo: Alvo, indice: number): void {
+    const { bloco } = alvo;
+    operar(() => {
+      const itens = itensDe(bloco);
+      const texto = itens[indice] ?? '';
+      const resto = itens.slice(indice + 1);
+      const posicao = indiceDe(bloco);
+      if (indice === 0 && !resto.length) {
+        st.removeBlock(bloco.id, { semHistorico: true });
+        return inicioDe(paragrafo(posicao, texto, bloco));
+      }
+      if (indice === 0) {
+        st.updateDados(bloco.id, 'itens', ajustar(resto));
+        return inicioDe(paragrafo(posicao, texto, bloco));
+      }
+      st.updateDados(bloco.id, 'itens', itens.slice(0, indice).join('\n'));
+      const id = paragrafo(posicao + 1, texto.replace(/^\t+/, ''), bloco);
+      if (resto.length) {
+        criar(posicao + 2, TIPO_BLOCO.LISTA, { ...structuredClone(bloco.dados), itens: ajustar(resto) }, bloco.coluna);
+      }
+      return inicioDe(id);
+    }, pontoDe(alvo));
+  }
+
+  // ---- Enter --------------------------------------------------------------
+  /** Devolve true quando tratou a tecla. */
+  function enter(): boolean {
+    const alvo = alvoAtual();
+    if (!alvo) return false;
+    const { bloco, el, campo } = alvo;
+    if (!alvo.range.collapsed) {
+      // O navegador não apaga a seleção por nós: apaga e avisa o editor.
+      alvo.range.deleteContents();
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      return enter();
+    }
+    if (bloco.tipo === TIPO_BLOCO.PARAGRAFO && campo === 'texto') return enterNoParagrafo(alvo);
+    if (campo === 'itens') {
+      const item = itemSobCursor(alvo);
+      if (!item || !vazio(itensDe(bloco)[item.indice])) return false; // Enter nativo cria o <li>
+      // Subitem vazio sobe um nível; no primeiro nível, sai da lista.
+      if (nivelDe(bloco, item.indice) > 0) recuar(alvo, -1);
+      else itemViraParagrafo(alvo, item.indice);
+      return true;
+    }
+    if (campo === 'codigo') {
+      // Enter numa linha vazia no fim sai do código.
+      const codigo = el.textContent ?? '';
+      if (alvo.offset < codigo.length || !codigo.endsWith('\n')) return false;
+      const destino = pontoDe(alvo);
+      operar(() => {
+        st.updateDados(bloco.id, 'codigo', codigo.replace(/\n+$/, ''));
+        return inicioDe(paragrafo(indiceDe(bloco) + 1, '', bloco));
+      }, destino);
+      return true;
+    }
+    const fimDeCitacao = bloco.tipo === TIPO_BLOCO.CITACAO && campo === 'texto'
+      && vazio((el.textContent ?? '').slice(alvo.offset));
+    // Campos de várias linhas (nota lateral, por exemplo) mantêm o Enter deles.
+    if (!fimDeCitacao && !ehCampoUmaLinha(campo)) return false;
+    // Título, legenda, autor, crédito e fim de citação: segue escrevendo abaixo.
+    paragrafoDepois(bloco, pontoDe(alvo));
+    return true;
+  }
+
+  // ---- Backspace e Delete -------------------------------------------------
+  /** O fim do bloco desenhado, para onde o cursor vai sem apagar nada. */
+  function fimDe(bloco: BlocoEstado): Ponto | null {
+    const campos = [...paginas.querySelectorAll<HTMLElement>(`[data-id="${bloco.id}"][data-campo]`)]
+      .filter((el) => campoDe(el) === el);
+    const campo = campos.at(-1)?.dataset.campo;
+    return campo ? { id: bloco.id, campo, pos: comprimento(fragmentos(bloco.id, campo)) } : null;
+  }
+
+  function selecionarObjeto(id: string): void {
+    (document.activeElement as HTMLElement | null)?.blur();
+    opcoes.selecionar(id);
+  }
+
+  const mesmaMarcacao = (a: BlocoEstado, b: BlocoEstado): boolean =>
+    a.dados._grupo === b.dados._grupo && a.dados._papel === b.dados._papel && a.coluna === b.coluna;
+
+  /** Junta o parágrafo `segundo` (ou a sua primeira linha) no fim de `primeiro`. */
+  function juntar(primeiro: BlocoEstado, segundo: BlocoEstado, origem: Ponto): void {
+    operar(() => {
+      const texto = String(segundo.dados.texto ?? '');
+      if (primeiro.tipo === TIPO_BLOCO.LISTA) {
+        const pos = comprimento(fragmentos(primeiro.id, 'itens'));
+        st.updateDados(primeiro.id, 'itens', String(primeiro.dados.itens ?? '') + texto.replace(/\n+/g, ' '));
+        st.removeBlock(segundo.id, { semHistorico: true });
+        return { id: primeiro.id, campo: 'itens', pos };
+      }
+      if (vazio(primeiro.dados.texto)) {
+        st.removeBlock(primeiro.id, { semHistorico: true });
+        return inicioDe(segundo.id);
+      }
+      const pos = comprimento(fragmentos(primeiro.id, 'texto'));
+      st.updateDados(primeiro.id, 'texto', String(primeiro.dados.texto ?? '') + texto);
+      st.removeBlock(segundo.id, { semHistorico: true });
+      return { id: primeiro.id, campo: 'texto', pos };
+    }, origem);
+  }
+
+  function voltarNoParagrafo(alvo: Alvo): boolean {
+    const { bloco, el } = alvo;
+    const partes = partesDoParagrafo(bloco.id);
+    const parte = partes.indexOf(el);
+    if (parte < 0) return false;
+    if (parte > 0) {
+      // Continuação na folha seguinte: o cursor volta ao fim do pedaço anterior.
+      if (el.dataset.continuacaoDe != null) {
+        colocar(partes[parte - 1], comprimento([partes[parte - 1]]));
+        return false;
+      }
+      // Bloco antigo com vários parágrafos: junta os dois.
+      const corte = dividir(bloco, el, 0);
+      if (!corte) return false;
+      const origem = pontoDe(alvo);
+      operar(() => {
+        st.updateDados(bloco.id, 'texto', corte.antes + corte.depois);
+        return origem;
+      }, origem);
+      return true;
+    }
+    const anterior = st.doc.blocks[indiceDe(bloco) - 1];
+    if (!anterior || anterior.tipo.startsWith('pretextuais')) return true;
+    const semTexto = vazio(bloco.dados.texto);
+    if ((anterior.tipo === TIPO_BLOCO.PARAGRAFO || anterior.tipo === TIPO_BLOCO.LISTA)
+        && fragmentos(anterior.id, anterior.tipo === TIPO_BLOCO.LISTA ? 'itens' : 'texto').length
+        && mesmaMarcacao(anterior, bloco) && !temRevisao(anterior) && !temRevisao(bloco)) {
+      juntar(anterior, bloco, pontoDe(alvo));
+      return true;
+    }
+    // Título ou objeto antes: apaga só o parágrafo vazio; nunca o vizinho.
+    const fim = fimDe(anterior);
+    if (semTexto && !temRevisao(bloco)) {
+      operar(() => { st.removeBlock(bloco.id, { semHistorico: true }); return fim; }, pontoDe(alvo));
+      if (!TITULOS.has(anterior.tipo) && !fim) selecionarObjeto(anterior.id);
+    } else if (TITULOS.has(anterior.tipo) && fim) focar(fim);
+    else selecionarObjeto(anterior.id);
+    return true;
+  }
+
+  function voltar(): boolean {
+    const alvo = alvoAtual();
+    if (!alvo || !alvo.range.collapsed) return false;
+    const { bloco, campo } = alvo;
+    if (campo === 'itens') {
+      const item = itemSobCursor(alvo);
+      if (item?.noInicio && nivelDe(bloco, item.indice) > 0) { recuar(alvo, -1); return true; }
+      if (!item || item.indice !== 0 || !item.noInicio) return false; // nativo junta os <li>
+      itemViraParagrafo(alvo, 0);
+      return true;
+    }
+    if (alvo.offset !== 0) return false;
+    if (bloco.tipo === TIPO_BLOCO.PARAGRAFO && campo === 'texto') return voltarNoParagrafo(alvo);
+    const conversivel = (TITULOS.has(bloco.tipo) && campo === 'titulo')
+      || (bloco.tipo === TIPO_BLOCO.CITACAO && campo === 'texto') || campo === 'codigo';
+    if (!conversivel) return false;
+    // Vazio vira parágrafo; com texto, o cursor só sobe.
+    if (vazio(alvo.el.textContent) && !temRevisao(bloco)) {
+      operar(() => {
+        const indice = indiceDe(bloco);
+        st.removeBlock(bloco.id, { semHistorico: true });
+        return inicioDe(paragrafo(indice, '', bloco));
+      }, pontoDe(alvo));
+      return true;
+    }
+    const anterior = st.doc.blocks[indiceDe(bloco) - 1];
+    const fim = anterior && fimDe(anterior);
+    if (fim) focar(fim);
+    return true;
+  }
+
+  function apagarAdiante(): boolean {
+    const alvo = alvoAtual();
+    if (!alvo || !alvo.range.collapsed) return false;
+    const { bloco, el } = alvo;
+    if (bloco.tipo !== TIPO_BLOCO.PARAGRAFO) return false;
+    const partes = partesDoParagrafo(bloco.id);
+    if (el !== partes.at(-1) || alvo.offset < (el.textContent ?? '').length) return false;
+    const seguinte = st.doc.blocks[indiceDe(bloco) + 1];
+    if (seguinte?.tipo === TIPO_BLOCO.PARAGRAFO && partesDoParagrafo(seguinte.id).length
+        && mesmaMarcacao(bloco, seguinte) && !temRevisao(bloco) && !temRevisao(seguinte)) {
+      juntar(bloco, seguinte, pontoDe(alvo));
+    }
+    return true;
+  }
+
+  // ---- setas entre os campos ----------------------------------------------
+  /** Campos na ordem do documento (e não na das colunas da folha). */
+  function camposEmOrdem(): HTMLElement[] {
+    const ordem = new Map(st.doc.blocks.map((b, i) => [b.id, i]));
+    return [...paginas.querySelectorAll<HTMLElement>('[data-id][data-campo][contenteditable="true"]')]
+      .filter((el) => campoDe(el) === el && ordem.has(el.dataset.id!))
+      .sort((a, b) => ordem.get(a.dataset.id!)! - ordem.get(b.dataset.id!)!);
+  }
+
+  function navegar(tecla: string): boolean {
+    const alvo = alvoAtual();
+    if (!alvo || !alvo.range.collapsed) return false;
+    const { el } = alvo;
+    const praTras = tecla === 'ArrowUp' || tecla === 'ArrowLeft';
+    if (tecla === 'ArrowLeft' || tecla === 'ArrowRight') {
+      const borda = praTras ? alvo.offset === 0 : alvo.offset >= (el.textContent ?? '').length;
+      // Numa lista, o começo do texto é o primeiro item; o nativo anda nos <li>.
+      if (!borda) return false;
+    } else {
+      // Na primeira (ou última) linha visual do campo?
+      const caixa = el.getBoundingClientRect();
+      const cursor = alvo.range.getClientRects()[0];
+      if (cursor) {
+        const folga = cursor.height * 0.8;
+        if (praTras ? cursor.top - caixa.top > folga : caixa.bottom - cursor.bottom > folga) return false;
+      } else if (!vazio(el.textContent)) return false;
+    }
+    const campos = camposEmOrdem();
+    const destino = campos[campos.indexOf(el) + (praTras ? -1 : 1)];
+    if (!destino) return false;
+    colocar(destino, praTras ? comprimento([destino]) : 0);
+    return true;
+  }
+
+  // ---- atalhos do começo da linha -----------------------------------------
+  function converter(alvo: Alvo): boolean {
+    const { bloco, el, campo, offset } = alvo;
+    if (bloco.tipo !== TIPO_BLOCO.PARAGRAFO || campo !== 'texto' || temRevisao(bloco)) return false;
+    const partes = partesDoParagrafo(bloco.id);
+    if (partes.length !== 1 || partes[0] !== el) return false;
+    const conteudo = el.textContent ?? '';
+    const atalho = reconhecerAtalho(conteudo.slice(0, offset), conteudo.slice(offset));
+    if (!atalho) return false;
+    const resto = vazio(conteudo.slice(offset)) ? '' : dividir(bloco, el, offset)?.depois;
+    if (resto == null) return false;
+    let novo: Ponto | null = null;
+    operar(() => {
+      const indice = indiceDe(bloco);
+      st.removeBlock(bloco.id, { semHistorico: true });
+      const id = criarReconhecido(indice, { ...atalho, texto: resto }, bloco);
+      // Código vazio não é desenhado: nasce um texto provisório, já selecionado.
+      novo = atalho.tipo === 'equacao' ? null
+        : atalho.tipo === 'codigo' ? { id, campo: 'codigo', pos: 0, tudo: true }
+          : { id, campo: atalho.tipo === 'lista' ? 'itens' : atalho.tipo === 'citacao' ? 'texto' : 'titulo', pos: 0 };
+      if (atalho.tipo === 'equacao') queueMicrotask(() => opcoes.abrirEquacao(id));
+      return novo;
+    }, pontoDe(alvo));
+    return true;
+  }
+
+  /** Cria o bloco que um atalho ou uma colagem reconheceu. */
+  function criarReconhecido(indice: number, item: BlocoReconhecido, modelo: BlocoEstado): string {
+    if (item.tipo === 'paragrafo') return paragrafo(indice, item.texto, modelo);
+    const dados: Record<string, unknown> = { ...structuredClone(definicao(item.tipo).defaults), ...herdados(modelo.dados) };
+    if (item.tipo === 'lista') { dados.itens = item.texto; dados.marcada = item.marcada ?? 'sim'; }
+    else if (item.tipo === 'citacao') { dados.texto = item.texto; dados.autor = ''; }
+    else if (item.tipo === 'codigo') { dados.codigo = item.texto || 'código'; dados.credito = ''; }
+    else if (item.tipo === 'equacao') { if (item.texto) dados.latex = item.texto; }
+    else dados.titulo = item.texto.replace(/\s*\n+\s*/g, ' ');
+    return criar(indice, item.tipo, dados);
+  }
+
+  // ---- menu "/" -----------------------------------------------------------
+  const menu = document.createElement('div');
+  menu.className = 'inserter-menu menu-barra-inserir';
+  menu.setAttribute('role', 'listbox');
+  menu.setAttribute('aria-label', 'Inserir bloco');
+  menu.hidden = true;
+  document.body.append(menu);
+  let opcoesDoMenu: string[] = [];
+  let ativa = 0;
+  let donoDoMenu: string | null = null;
+  let dispensado: string | null = null;
+
+  function fecharMenu(): void { menu.hidden = true; donoDoMenu = null; }
+
+  function escolher(tipo: string): void {
+    const id = donoDoMenu;
+    const indice = st.doc.blocks.findIndex((b) => b.id === id);
+    fecharMenu();
+    if (!id || indice < 0) return;
+    if (tipo === TIPO_BLOCO.PARAGRAFO) {
+      st.checkpoint();
+      st.updateDados(id, 'texto', '');
+      renderizar();
+      focar(inicioDe(id));
+      return;
+    }
+    opcoes.inserir(tipo, indice, st.doc.blocks[indice - 1]?.id, id);
+  }
+
+  function atualizarMenu(alvo: Alvo): void {
+    const { bloco, el } = alvo;
+    const texto = (el.textContent ?? '').replace(/​/g, '');
+    if (bloco.tipo !== TIPO_BLOCO.PARAGRAFO || !texto.startsWith('/') || partesDoParagrafo(bloco.id).length !== 1) {
+      if (dispensado === bloco.id) dispensado = null;
+      fecharMenu();
+      return;
+    }
+    if (dispensado === bloco.id) return;
+    const busca = semAcento(texto.slice(1));
+    const artbook = raiz.dataset.perfilDocumento === 'artbook';
+    opcoesDoMenu = TIPOS_DO_MENU.filter((tipo) => definicao(tipo) && (artbook || tipo !== 'nota-lateral')
+      && semAcento(definicao(tipo).label).includes(busca));
+    if (!opcoesDoMenu.length) { fecharMenu(); return; }
+    if (donoDoMenu !== bloco.id) ativa = 0;
+    donoDoMenu = bloco.id;
+    ativa = Math.min(ativa, opcoesDoMenu.length - 1);
+    desenharMenu(el.getBoundingClientRect());
+  }
+
+  function desenharMenu(ancora?: DOMRect): void {
+    menu.replaceChildren(...opcoesDoMenu.map((tipo, i) => {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.dataset.tipo = tipo;
+      item.setAttribute('role', 'option');
+      item.setAttribute('aria-selected', String(i === ativa));
+      item.textContent = definicao(tipo).label;
+      // Sem tirar o foco da folha antes do clique.
+      item.addEventListener('pointerdown', (e) => e.preventDefault());
+      item.addEventListener('click', () => escolher(tipo));
+      return item;
+    }));
+    menu.hidden = false;
+    if (ancora) {
+      const { offsetWidth: largura, offsetHeight: altura } = menu;
+      menu.style.left = `${Math.max(8, Math.min(window.innerWidth - largura - 8, ancora.left))}px`;
+      menu.style.top = `${ancora.bottom + altura + 8 > window.innerHeight
+        ? Math.max(8, ancora.top - altura - 4) : ancora.bottom + 4}px`;
+    }
+    menu.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+  }
+
+  function teclaNoMenu(e: KeyboardEvent): boolean {
+    if (menu.hidden) return false;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      ativa = (ativa + (e.key === 'ArrowDown' ? 1 : -1) + opcoesDoMenu.length) % opcoesDoMenu.length;
+      desenharMenu();
+    } else if (e.key === 'Enter' || e.key === 'Tab') escolher(opcoesDoMenu[ativa]);
+    else if (e.key === 'Escape') { dispensado = donoDoMenu; fecharMenu(); }
+    else return false;
+    return true;
+  }
+
+  // ---- colar --------------------------------------------------------------
+  function colar(texto: string): boolean {
+    const alvo = alvoAtual();
+    if (!alvo || alvo.bloco.tipo !== TIPO_BLOCO.PARAGRAFO || alvo.campo !== 'texto' || temRevisao(alvo.bloco)) return false;
+    const novos = separarColado(texto);
+    if (!novos.length || (novos.length === 1 && novos[0].tipo === 'paragrafo')) return false; // colagem normal
+    const { bloco, el } = alvo;
+    if (!alvo.range.collapsed) {
+      alvo.range.deleteContents();
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    const atual = alvoAtual();
+    const corte = atual && dividir(bloco, atual.el, atual.offset);
+    if (!corte) return false;
+    operar(() => {
+      let indice = indiceDe(bloco);
+      const modelo = structuredClone(bloco);
+      if (corte.antes) { st.updateDados(bloco.id, 'texto', corte.antes); indice += 1; }
+      else st.removeBlock(bloco.id, { semHistorico: true });
+      let ultimo = '';
+      for (const item of novos) ultimo = criarReconhecido(indice++, item, modelo);
+      if (corte.depois) paragrafo(indice, corte.depois, modelo);
+      const tipo = novos.at(-1)!.tipo;
+      const campo = tipo === 'paragrafo' || tipo === 'citacao' ? 'texto' : tipo === 'lista' ? 'itens'
+        : tipo === 'codigo' ? 'codigo' : tipo === 'equacao' ? null : 'titulo';
+      return campo ? { id: ultimo, campo, pos: Number.MAX_SAFE_INTEGER } : null;
+    }, pontoDe(atual));
+    opcoes.avisar(`${novos.length} blocos identificados na colagem. Ctrl+Z desfaz.`);
+    return true;
+  }
+
+  // ---- eventos ------------------------------------------------------------
+  // Na captura: o que for tratado aqui não chega ao `keydown` do `editar.ts`.
+  const consumir = (e: Event): void => { e.preventDefault(); e.stopPropagation(); };
+
+  paginas.addEventListener('keydown', (e) => {
+    if (e.isComposing || !ligada) return;
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && !e.shiftKey && e.key.toLowerCase() === 'z' && retorno && estrutural()) {
+      consumir(e);
+      const ponto = retorno;
+      retorno = null;
+      fecharMenu();
+      if (st.undo()) { renderizar(); focar(ponto); }
+      return;
+    }
+    if (mod || e.altKey || e.defaultPrevented) return;
+    if (teclaNoMenu(e)) { consumir(e); return; }
+    // Vale também em sala: só muda o texto do próprio campo.
+    if (e.key === 'Tab') {
+      if (opcoes.podeEditar() && !opcoes.sugerindo() && tab(e.shiftKey)) consumir(e);
+      return;
+    }
+    if (e.shiftKey || !estrutural()) return;
+    const tratou = e.key === 'Enter' ? enter()
+      : e.key === 'Backspace' ? voltar()
+        : e.key === 'Delete' ? apagarAdiante()
+          : e.key.startsWith('Arrow') ? navegar(e.key) : false;
+    if (tratou) consumir(e);
+  }, true);
+
+  // Teclado de celular nem sempre informa a tecla no `keydown`.
+  paginas.addEventListener('beforeinput', (e) => {
+    if (!estrutural() || e.isComposing) return;
+    const tratou = e.inputType === 'insertParagraph' ? enter()
+      : e.inputType === 'deleteContentBackward' ? voltar()
+        : e.inputType === 'deleteContentForward' ? apagarAdiante() : false;
+    if (tratou) consumir(e);
+  }, true);
+
+  function depoisDeDigitar(): void {
+    retorno = null;
+    const alvo = alvoAtual();
+    if (alvo?.campo === 'itens') renumerar(alvo);
+    if (!estrutural()) return;
+    if (!alvo || !alvo.range.collapsed) { fecharMenu(); return; }
+    if (!converter(alvo)) atualizarMenu(alvo);
+  }
+  // Registrados depois dos do editor: o estado já tem o texto digitado.
+  paginas.addEventListener('input', (e) => { if (!(e as InputEvent).isComposing) depoisDeDigitar(); });
+  paginas.addEventListener('compositionend', () => depoisDeDigitar());
+
+  paginas.addEventListener('paste', (e) => {
+    if (!estrutural() || e.defaultPrevented || e.clipboardData?.files.length) return;
+    if (colar(e.clipboardData?.getData('text/plain') ?? '')) consumir(e);
+  }, true);
+
+  document.addEventListener('pointerdown', (e) => {
+    retorno = null;
+    if (!menu.hidden && !menu.contains(e.target as Node)) fecharMenu();
+  });
+  window.addEventListener('resize', fecharMenu);
+
+  return {
+    /** O "+" sai de cena quando a edição fluida dá conta da inserção ali. */
+    dispensaGuia: (borda: { posTextual?: unknown; posicaoPoster?: unknown; apenasNota?: boolean }): boolean =>
+      estrutural() && !borda.posTextual && !borda.posicaoPoster && !borda.apenasNota,
+  };
+}

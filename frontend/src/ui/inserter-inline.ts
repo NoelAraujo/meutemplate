@@ -465,10 +465,12 @@ export function dividirParagrafoNaBorda<T extends BlocoDaBancada>({ paginas, blo
   return { bloco, antes: juntar(partes.slice(0, divisao.corte)), depois: juntar(partes.slice(divisao.corte)) };
 }
 
-export function criarInserterInline({ paginas, area, blocos, aoAdicionar }: {
+export function criarInserterInline({ paginas, area, blocos, ocultar, aoAdicionar }: {
   paginas: HTMLElement;
   area: HTMLElement;
   blocos: () => BlocoDaBancada[];
+  /** Bordas em que o guia não deve aparecer (edição fluida). */
+  ocultar?: (borda: BordaDeInsercao) => boolean;
   aoAdicionar: (
     tipo: string, indice: number,
     divisao: DivisaDeParagrafo | null | undefined,
@@ -528,7 +530,7 @@ export function criarInserterInline({ paginas, area, blocos, aoAdicionar }: {
     if (guia.contains(alvo)) return;
     if (!paginas.contains(alvo)) { fechar(); return; }
     const candidata = bordaDeInsercao({ paginas, x: evento.clientX, y: evento.clientY, blocos: blocos() });
-    if (candidata) mostrar(candidata);
+    if (candidata && !ocultar?.(candidata)) mostrar(candidata);
     else fechar();
   });
 

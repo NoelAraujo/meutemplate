@@ -5,6 +5,7 @@ import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
 import { attr, editavel, meio } from '../comum.ts';
 import type { DefinicaoBloco } from '../comum.ts';
 import { defaultsDoTipo } from '../../catalogo.mts';
+import { ajustarNiveis, lerItens, numerarItens, tipoDoNumero } from '../../lista-niveis.mts';
 
 // --- lista (itemize/enumerate) ------------------------------------------
 export const lista: DefinicaoBloco = {
@@ -21,16 +22,24 @@ export const lista: DefinicaoBloco = {
   fatias: (b, ctx) => {
     const contadorMat = { prox: 0 };
     const contexto = meio(ctx, b, 'itens');
-    const itens = String(b.dados?.itens || '').split('\n')
-      .map((linha) => {
-        const { pedacos } = analisar(linha, ctx.contadorNotas, contadorMat);
-        return {
-          html: html(pedacos, contexto) || '<br>',
-          notas: pedacos.filter((p) => p.fn != null).map((p) => ({ n: p.fn, texto: p.nota })),
-        };
-      });
+    const linhas = ajustarNiveis(lerItens(b.dados?.itens || ''));
+    // Sem subitens, a lista sai exatamente como sempre saiu.
+    const comNiveis = linhas.some((linha) => linha.nivel > 0);
+    const numeros = numerarItens(linhas.map((linha) => linha.nivel));
+    const ordenada = b.dados?.marcada === 'nao';
+    const alfabetica = b.dados?.estiloNumeracao === 'alfabetica';
+    const itens = linhas.map(({ nivel, texto }, i) => {
+      const { pedacos } = analisar(texto, ctx.contadorNotas, contadorMat);
+      const numero = comNiveis && ordenada
+        ? ` value="${numeros[i]}" type="${tipoDoNumero(nivel, alfabetica)}"` : '';
+      return {
+        html: html(pedacos, contexto) || '<br>',
+        atributos: `${nivel ? ` data-nivel="${nivel}"` : ''}${numero}`,
+        notas: pedacos.filter((p) => p.fn != null).map((p) => ({ n: p.fn, texto: p.nota })),
+      };
+    });
     // Lista vazia continua com um item vazio, pelo mesmo motivo do parágrafo.
-    if (!itens.length) itens.push({ html: '', notas: [] });
+    if (!itens.length) itens.push({ html: '', atributos: '', notas: [] });
     return [fatiaDeItens({
       base: {
         tipo: TIPO_BLOCO.LISTA, id: b.id, nome: 'Lista',
@@ -43,11 +52,18 @@ export const lista: DefinicaoBloco = {
   },
   toTeX: (b) => {
     const amb = b.dados?.marcada === 'nao' ? 'enumerate' : 'itemize';
-    const itens = String(b.dados?.itens || '').split('\n').filter(Boolean)
-      .map((i) => `  \\item ${paraLaTeX(i)}`).join('\n');
+    const linhas = ajustarNiveis(lerItens(b.dados?.itens || '').filter((linha) => linha.texto.trim()));
+    let corpo = '';
+    let aberto = 0;
+    for (const { nivel, texto } of linhas) {
+      while (aberto < nivel) { aberto += 1; corpo += `${'  '.repeat(aberto)}\\begin{${amb}}\n`; }
+      while (aberto > nivel) { corpo += `${'  '.repeat(aberto)}\\end{${amb}}\n`; aberto -= 1; }
+      corpo += `${'  '.repeat(nivel + 1)}\\item ${paraLaTeX(texto)}\n`;
+    }
+    while (aberto > 0) { corpo += `${'  '.repeat(aberto)}\\end{${amb}}\n`; aberto -= 1; }
     const formato = amb === 'enumerate' && b.dados?.estiloNumeracao === 'alfabetica'
       ? '\\renewcommand{\\labelenumi}{\\alph{enumi})}\n' : '';
-    return `\\begin{${amb}}\n${formato}${itens}\n\\end{${amb}}`;
+    return `\\begin{${amb}}\n${formato}${corpo}\\end{${amb}}`;
   },
-  resumo: (b) => `${String(b.dados?.itens || '').split('\n').filter(Boolean).length} item(ns)`,
+  resumo: (b) => `${lerItens(b.dados?.itens || '').filter((linha) => linha.texto.trim()).length} item(ns)`,
 };

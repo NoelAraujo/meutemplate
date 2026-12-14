@@ -388,6 +388,13 @@ figcaption code,
 .lista { margin: 0; padding-left: 25pt; }
 .lista li { margin-bottom: 2pt; text-align: justify; }
 .lista li:last-child { margin-bottom: 0; }
+/* Subitens: a lista continua plana (um <li> por item) e o nível vira recuo. */
+.lista li[data-nivel="1"] { margin-left: 1.5em; }
+.lista li[data-nivel="2"] { margin-left: 3em; }
+.lista li[data-nivel="3"] { margin-left: 4.5em; }
+ul.lista li[data-nivel="1"] { list-style-type: "– "; }
+ul.lista li[data-nivel="2"] { list-style-type: "∗ "; }
+ul.lista li[data-nivel="3"] { list-style-type: "· "; }
 
 /* --- coluna estreita (l.288-350) ------------------------------------------
    Título em negrito na cor do texto, corpo em \footnotesize cinza,

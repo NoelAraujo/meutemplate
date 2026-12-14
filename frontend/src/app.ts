@@ -68,7 +68,8 @@ import {
 import { criarEditorEtiquetas } from './ui/editor-etiquetas.ts';
 import { paragrafoInicialDeAnalise } from './referencias/paragrafo-analise.mts';
 import { criarBarra } from './app/barra.ts';
-import { alvosDoBloco, definirCelulaPrancha, marcarCelulasPrancha, pintarArrastoNaFolha, rolarAteBloco, revelarBloco, garantirNaVista } from './app/selecao.ts';
+import { criarEdicaoFluida } from './ui/edicao-fluida.ts';
+import { alvosDoBloco, marcarSelecao, definirCelulaPrancha, marcarCelulasPrancha, pintarArrastoNaFolha, rolarAteBloco, revelarBloco, garantirNaVista } from './app/selecao.ts';
 import { $, elArea, elBanner, elContagem, elEstilo, elInspetor, elLista, elListaPretextuais, elLiteral, elPaginas, elPaleta, elVazio } from './app/dom.ts';
 
 
@@ -949,13 +950,9 @@ estado.editorMat = criarEditorMatematico({
   aoSelecionar: lista.selecionarDoEditor,
 });
 
-// O guia vive fora da folha para não afetar a paginação. A posição vem do
-// bloco desenhado, mas a inserção usa a ordem real de st.doc.blocks.
-estado.inserterInline = criarInserterInline({
-  paginas: elPaginas,
-  area: elArea,
-  blocos: () => st.doc.blocks,
-  aoAdicionar(tipo: string | undefined, indice: number, divisao: DivisaDeParagrafo | null | undefined, posTextual: DestinoPosTextual | null | undefined, ancora: string | undefined, posicaoPoster?: PosicaoDePoster) {
+// A inserção na folha, do "+" e do menu "/". No "/", o bloco novo toma o lugar
+// do parágrafo que o chamou (`substituir`), no mesmo passo de desfazer.
+function inserirNaFolha(tipo: string | undefined, indice: number, divisao: DivisaDeParagrafo | null | undefined, posTextual: DestinoPosTextual | null | undefined, ancora: string | undefined, posicaoPoster?: PosicaoDePoster, substituir?: string) {
     if (!tipo) return;
     if (noModoColaborativo() && !estado.salaColaborativa?.editavel) return;
     if (colaboracao.inserirBlocoNoPosTextual(tipo, indice, posTextual, (blocks as Record<string, { defaults: Record<string, any> }>)[tipo]?.defaults || {})) return;
@@ -989,6 +986,7 @@ estado.inserterInline = criarInserterInline({
         if (posicaoPoster && objetoInserido) delete objetoInserido.dados._posterPosicao;
         st.selecionar(id);
       }
+      if (substituir) st.removeBlock(substituir, { semHistorico: true });
       if (noModoColaborativo()) colaboracao.publicarEstruturaColaborativa();
     };
     if (noModoColaborativo()) estado.salaColaborativa!.sessao!.doc.transact(inserir, ORIGEM_LOCAL);
@@ -1018,7 +1016,31 @@ estado.inserterInline = criarInserterInline({
     } else {
       elInspetor.querySelector<HTMLElement>('input[data-key], textarea[data-key]')?.focus({ preventScroll: true });
     }
-  },
+}
+
+// Depois do editor da folha: os `input` daqui leem o estado já atualizado.
+const edicaoFluida = criarEdicaoFluida({
+  paginas: elPaginas,
+  renderizar: () => renderizar(),
+  notas: () => estado.tela.notas,
+  podeEditar: () => !noModoColaborativo() || !!estado.salaColaborativa?.editavel,
+  colaborando: () => noModoColaborativo(),
+  sugerindo: () => estado.modoSugerir?.modo === 'suggest',
+  selecionar: (id) => { lista.selecionarDoEditor(id); marcarSelecao(); },
+  inserir: (tipo, indice, ancora, substituir) =>
+    inserirNaFolha(tipo, indice, null, null, ancora, undefined, substituir),
+  abrirEquacao: (id) => estado.editorMat?.abrirBloco(id),
+  avisar: (mensagem) => avisoRapido(mensagem, 5000),
+});
+
+// O guia vive fora da folha para não afetar a paginação. A posição vem do
+// bloco desenhado, mas a inserção usa a ordem real de st.doc.blocks.
+estado.inserterInline = criarInserterInline({
+  paginas: elPaginas,
+  area: elArea,
+  blocos: () => st.doc.blocks,
+  ocultar: edicaoFluida.dispensaGuia,
+  aoAdicionar: inserirNaFolha,
 });
 
 // O zoom mantém seu estado, persistência e listeners isolados da orquestração

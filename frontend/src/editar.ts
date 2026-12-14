@@ -478,9 +478,11 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
       return partes
         .flatMap((parte) => [...parte.querySelectorAll('li')])
         .map((li) => {
+          // O nível do subitem vira tabulação no começo da linha.
+          const recuo = '\t'.repeat(Number(li.dataset.nivel) || 0);
           // O <br> solitário é o apoio do cursor num item vazio, não outro item.
-          if (li.childNodes.length === 1 && li.firstChild instanceof HTMLBRElement) return '';
-          return paraMarcacao(li, notas(), st.doc.literal, true);
+          if (li.childNodes.length === 1 && li.firstChild instanceof HTMLBRElement) return recuo;
+          return recuo + paraMarcacao(li, notas(), st.doc.literal, true);
         })
         .join('\n');
     }

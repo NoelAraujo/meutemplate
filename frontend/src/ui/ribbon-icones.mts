@@ -130,6 +130,7 @@ const POR_ALVO: Record<string, SimboloRibbon> = {
   "#imprimir": "printer",
   "#abrir-templates": "layout-text-window",
   "#literal": "type",
+  "#edicao-fluida": "text-paragraph",
   "#exemplo": "file-text",
   "#limpar": "eraser",
   "#material-professor": "person-workspace",
