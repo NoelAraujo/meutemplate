@@ -156,7 +156,7 @@
   :root[data-mobile-mode] .painel-esq > h2, :root[data-mobile-mode] #aba-estrutura > h2, :root[data-mobile-mode] #aba-inserir > h2 { display: none; }
   .mobile-sheet-heading { display: block; }
   .mobile-sheet-heading::before { content: ""; display: block; width: 34px; height: 4px; margin: 0 auto 13px; border-radius: 4px; background: var(--ui-linha-forte); }
-  .mobile-sheet-heading h4 { margin: 0 0 12px; font: 500 18px Georgia, serif; }
+  .mobile-sheet-heading h3 { margin: 0 0 12px; font: 500 18px Georgia, serif; }
   .mobile-sheet-actions { display: flex; gap: 8px; margin-top: 12px; }
   .mobile-sheet-actions button { min-height: 37px; flex: 1; border: 1px solid var(--ui-linha); border-radius: 10px; background: var(--ui-painel); color: var(--ui-texto); font-size: 10px; }
   .mobile-sheet-actions .primary { border-color: var(--ui-acento); background: var(--ui-acento); color: var(--ui-acento-texto); }

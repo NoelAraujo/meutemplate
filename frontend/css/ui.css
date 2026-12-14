@@ -1345,6 +1345,11 @@ li.nivel.fixado > .chev { color: var(--ui-acento); }
 }
 .vazio-folha code { background: var(--ui-painel-2); padding: 0 3px; border-radius: 3px; }
 .vazio-folha[hidden] { display: none; }
+/* Estrutura sem blocos: diz para que serve o painel em vez de ficar em branco. */
+#lista-blocos:empty::before {
+  content: "Os blocos que você inserir aparecem aqui";
+  display: block; color: var(--ui-suave); font-size: 12.5px; line-height: 1.5;
+}
 
 /* Controles estruturais na própria folha (ocultos na impressão). */
 .tabela-acoes {
@@ -1539,7 +1544,7 @@ input.nav-paginas-atual:focus { outline: none; }
 input.nav-paginas-atual:disabled { color: var(--ui-suave); }
 .nav-paginas-total {
   margin-top: 2px;
-  font-size: 9.5px;
+  font-size: 11px;
   color: var(--ui-suave);
   letter-spacing: .04em;
   text-transform: lowercase;
@@ -1571,8 +1576,10 @@ input.nav-paginas-atual:disabled { color: var(--ui-suave); }
 }
 .nav-paginas-zoom[hidden] { display: none; }
 .nav-paginas-zoom .nav-paginas-btn { font-size: 18px; }
+/* Alvo de toque no celular. */
+@media (max-width: 680px) { .nav-paginas-btn { height: 32px; } }
 .nav-paginas-zoom #zoom-val {
-  font-size: 10.5px; line-height: 20px;
+  font-size: 11px; line-height: 20px;
   text-align: center; color: var(--ui-suave);
 }
 

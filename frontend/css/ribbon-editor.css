@@ -8,7 +8,7 @@
 
 /* Abas em controle segmentado. */
 .ribbon-categorias{display:flex;width:max-content;max-width:calc(100% - 20px);overflow-x:auto;scrollbar-width:none;gap:1px;margin:8px 10px 0;padding:3px;border-radius:9px;background:color-mix(in srgb,var(--editor-text,#24364b) 8%,var(--editor-panel,#f1f3f6))}
-.ribbon-categorias button{flex:none;white-space:nowrap;font:500 12.5px/24px var(--ribbon-fonte);min-height:0;padding:0 11px;color:var(--editor-muted,#5c697a);border:0;background:transparent;border-radius:6px;cursor:pointer;transition:background-color var(--ribbon-troca) var(--ribbon-curva),color var(--ribbon-troca) var(--ribbon-curva),box-shadow var(--ribbon-troca) var(--ribbon-curva)}
+.ribbon-categorias button{flex:none;white-space:nowrap;font:500 12.5px/24px var(--ribbon-fonte);min-height:0;padding:0 11px;color:color-mix(in srgb,var(--editor-muted,#5c697a) 80%,var(--editor-text,#24364b));border:0;background:transparent;border-radius:6px;cursor:pointer;transition:background-color var(--ribbon-troca) var(--ribbon-curva),color var(--ribbon-troca) var(--ribbon-curva),box-shadow var(--ribbon-troca) var(--ribbon-curva)}
 .ribbon-categorias button:hover{color:var(--editor-text,#24364b)}
 .ribbon-categorias button[aria-pressed=true]{background:var(--editor-ribbon,#fff);color:var(--editor-text,#24364b);box-shadow:0 0 0 .5px color-mix(in srgb,var(--ribbon-sombra) 16%,transparent),0 1px 1px color-mix(in srgb,var(--ribbon-sombra) 8%,transparent),0 2px 5px -1px color-mix(in srgb,var(--ribbon-sombra) 16%,transparent)}
 
@@ -57,7 +57,7 @@
 .ribbon-ferramenta[aria-haspopup] > span::after{content:"";display:inline-block;width:5px;height:5px;margin-inline-start:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg)}
 
 /* Setas sobre a faixa; somem nas pontas. */
-.ribbon-seta{position:absolute;z-index:2;top:50%;width:26px;height:40px;margin-top:-20px;padding:0;display:grid;place-items:center;background:var(--editor-ribbon,#fff);border:0;border-radius:7px;color:var(--editor-text,#24364b);box-shadow:0 0 0 .5px color-mix(in srgb,var(--ribbon-sombra) 18%,transparent),0 1px 1px color-mix(in srgb,var(--ribbon-sombra) 8%,transparent),0 3px 8px -3px color-mix(in srgb,var(--ribbon-sombra) 30%,transparent);cursor:pointer;transition:opacity 140ms ease-out,background-color 110ms ease-out}
+.ribbon-seta{position:absolute;z-index:2;top:50%;width:26px;height:40px;margin-top:-20px;padding:0;display:grid;place-items:center;background:var(--editor-ribbon,#fff);border:0;border-radius:6px;color:var(--editor-text,#24364b);box-shadow:0 0 0 .5px color-mix(in srgb,var(--ribbon-sombra) 18%,transparent),0 1px 1px color-mix(in srgb,var(--ribbon-sombra) 8%,transparent),0 3px 8px -3px color-mix(in srgb,var(--ribbon-sombra) 30%,transparent);cursor:pointer;transition:opacity 140ms ease-out,background-color 110ms ease-out}
 .ribbon-seta:hover{background:var(--ribbon-selecao)}
 .ribbon-seta:disabled{opacity:0;pointer-events:none}
 .ribbon-seta svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -67,7 +67,7 @@
 .ribbon-faixa:focus-visible{outline-offset:-2px}
 .ribbon-feedback{margin:0;padding:7px 16px;font-size:12px;color:var(--editor-text,#24364b);background:var(--editor-selected,#e7ecf2)}
 
-@media(max-width:680px){.ribbon-categorias{margin-inline:6px;max-width:calc(100% - 12px)}.ribbon-categorias button{padding:0 9px}.ribbon-faixa{padding-inline:8px;gap:6px}.ribbon-seta{width:24px;height:36px;margin-top:-18px}.ribbon-anterior{left:4px}.ribbon-proxima{right:4px}}
+@media(max-width:680px){.ribbon-categorias{margin-inline:6px;max-width:calc(100% - 12px)}.ribbon-categorias button{padding:0 9px;line-height:32px}.ribbon-ferramenta-pequena{height:24px}.ribbon-faixa{padding-inline:8px;gap:6px}.ribbon-seta{width:32px;height:44px;margin-top:-22px}.ribbon-anterior{left:4px}.ribbon-proxima{right:4px}}
 @media(prefers-reduced-motion:reduce){.ribbon-categorias button,.ribbon-faixa-shell::before,.ribbon-faixa-shell::after,.ribbon-grupo,.ribbon-grupo::after,.ribbon-grupo > *,.ribbon-grupo.discreto:is(:hover,:focus-within)::after,.ribbon-grupo.discreto:is(:hover,:focus-within) > *,.ribbon-ferramenta,.ribbon-seta{transition:none}}
 
 .ribbon-categoria-separador{flex:0 0 1px;align-self:stretch;margin:10px 4px;background:color-mix(in srgb,var(--editor-text,#24364b) 16%,var(--editor-panel,#f1f3f6))}
