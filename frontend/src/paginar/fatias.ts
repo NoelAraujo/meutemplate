@@ -238,7 +238,7 @@ export function fatiaDeItens({ base, itens, de, ate }: {
   const fatia: Fatia = {
     ...base,
     get html() {
-      const dentro = itens.slice(de, ate).map((i) => `<li>${i.html}</li>`).join('');
+      const dentro = itens.slice(de, ate).map((i) => `<li${i.atributos || ''}>${i.html}</li>`).join('');
       const comeco = base.ordenada && de > 0 ? ` start="${de + 1}"` : '';
       return `<${base.ordenada ? 'ol' : 'ul'} class="lista"${comeco}${base.atributos}>${dentro}</${base.ordenada ? 'ol' : 'ul'}>`;
     },

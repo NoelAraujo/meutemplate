@@ -100,7 +100,7 @@
   .insert-flyout.foco-inserir-flyout.flyout-linha-do-tempo {width:min(380px,calc(100vw - 24px));right:auto;max-height:calc(100dvh - 24px)}
 }
 }
-.lista[data-lista-alfabetica] > li::marker {content:counter(list-item, lower-alpha) ") ";}
+.lista[data-lista-alfabetica] > li:not([data-nivel])::marker {content:counter(list-item, lower-alpha) ") ";}
 .quadro-grade {border-collapse:collapse;}
 .quadro-grade th, .quadro-grade td {border:1px solid currentColor;}
 }

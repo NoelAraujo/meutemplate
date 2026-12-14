@@ -208,7 +208,8 @@ RECEITAS
   crie o "T":"r". Repita até a conferência não mostrar mais nada.
 - Listas são um bloco próprio ("T":"l"): um item por linha em d.itens, sem "-"
   nem número no começo; "marcada":"sim" para marcadores, "nao" para lista
-  numerada. Nunca escreva "- item" ou "1. item" dentro de um parágrafo: divida
+  numerada. Subitem é uma tabulação (\\t no JSON) no começo da linha, até 3.
+  Nunca escreva "- item" ou "1. item" dentro de um parágrafo: divida
   em parágrafo, lista e parágrafo.
 - FIGURAS E ARQUIVOS DE IMAGEM
   Quando a tarefa pedir ou se beneficiar claramente de uma imagem, você pode
