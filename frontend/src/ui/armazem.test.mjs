@@ -299,3 +299,27 @@ test('sincronizarImagens traz para <id>/imagens/ só as que faltam, e conta as q
   assert.equal(raiz.texto('tcc', 'imagens', 'nova.png'), 'bytes de nova.png');
   assert.equal(raiz.texto('tcc', 'imagens', 'ja-tem.png'), 'antiga');
 });
+
+test('a pasta de UM projeto vira a única entrada: abre e salva nela, sem criar nada ao redor', async () => {
+  const pasta = new PastaFalsa('meu-trabalho');
+  await pasta.escreverTexto(ARQUIVO_PROJETO, ndjson(PARAGRAFO));
+  await (await pasta.getDirectoryHandle('vazio', { create: true })).escreverTexto(ARQUIVO_PROJETO, ndjson());
+  const armazem = criarArmazemPasta(pasta);
+
+  await armazem.prepararInstrucoes();
+  assert.deepEqual([...pasta.itens.keys()], [ARQUIVO_PROJETO, 'vazio']);
+  assert.deepEqual((await armazem.listar()).map((p) => p.id), ['meu-trabalho']);
+
+  const { revisao } = await armazem.ler('meu-trabalho');
+  await armazem.gravar('meu-trabalho', ndjson(), revisao);
+  assert.equal(pasta.texto(ARQUIVO_PROJETO), ndjson());
+  assert.equal(pasta.texto(ARQUIVO_COPIA), ndjson(PARAGRAFO));
+  assert.equal(pasta.itens.has('meu-trabalho'), false);
+  assert.equal(pasta.itens.has('.claude') && pasta.itens.get('.claude').itens.get('skills').itens.has('template-artbook'), false);
+
+  await rejeita(armazem.criar('outro', ndjson()), 400);
+  await rejeita(armazem.renomear('meu-trabalho', 'outro'), 400);
+  await rejeita(armazem.excluir('meu-trabalho'), 400);
+  assert.equal(pasta.texto(ARQUIVO_PROJETO), ndjson());
+  assert.equal(pasta.itens.has('outro'), false);
+});

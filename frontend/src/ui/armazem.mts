@@ -181,7 +181,44 @@ async function arquivoDoProjeto(pasta: PastaLocal): Promise<ArquivoLocal | null>
   }
 }
 
-export function criarArmazemPasta(raiz: PastaLocal, opcoes: OpcoesPasta = {}): Armazem & {
+/** A pasta escolhida já é um projeto (tem o projeto.ndjson), e não a que os contém? */
+export async function ehPastaDeProjeto(pasta: PastaLocal): Promise<boolean> {
+  return Boolean(await arquivoDoProjeto(pasta));
+}
+
+const PASTA_E_UM_PROJETO = 'A pasta escolhida é um projeto só. Para criar, renomear ou excluir projetos, '
+  + 'escolha em “Trocar pasta…” a pasta que os contém.';
+
+/**
+ * A raiz que o armazém enxerga. Se a pessoa escolheu a pasta de UM projeto, a
+ * raiz passa a ter só ele (com o nome da própria pasta): abre e salva no lugar,
+ * sem criar, mover ou apagar nada ao redor. Senão, é a própria pasta.
+ */
+export function raizDeProjetos(escolhida: PastaLocal): PastaLocal {
+  const soUm = () => ehPastaDeProjeto(escolhida);
+  const recusar = () => new ErroArmazem(PASTA_E_UM_PROJETO, 400);
+  return {
+    kind: 'directory',
+    name: escolhida.name,
+    async *values() {
+      if (await soUm()) yield escolhida;
+      else yield* escolhida.values();
+    },
+    async getDirectoryHandle(nome, opcoes) {
+      if (!await soUm()) return escolhida.getDirectoryHandle(nome, opcoes);
+      if (nome === escolhida.name) return escolhida;
+      if (opcoes?.create) throw recusar();
+      throw new DOMException(nome, 'NotFoundError');
+    },
+    getFileHandle: (nome, opcoes) => escolhida.getFileHandle(nome, opcoes),
+    async removeEntry(nome, opcoes) {
+      if (await soUm()) throw recusar();
+      await escolhida.removeEntry(nome, opcoes);
+    },
+  };
+}
+
+export function criarArmazemPasta(escolhida: PastaLocal, opcoes: OpcoesPasta = {}): Armazem & {
   /** Traz para `<id>/imagens/` as imagens citadas que ainda não estão lá. */
   sincronizarImagens(id: string, texto: string): Promise<{ trazidas: string[]; faltando: string[] }>;
   /** Grava `<id>/imagens/<nome>` se ainda não existe (o nome é o hash: nunca sobrescreve). */
@@ -189,11 +226,16 @@ export function criarArmazemPasta(raiz: PastaLocal, opcoes: OpcoesPasta = {}): A
   /** Gera as instruções nos projetos que já existem na pasta escolhida. */
   prepararInstrucoes(): Promise<void>;
 } {
+  const raiz = raizDeProjetos(escolhida);
+
   // As skills dos templates (uma por template, na raiz) saem ao escolher a
   // pasta; uma pasta escolhida antes de elas existirem as recebe no primeiro
   // salvamento. Uma vez por sessão: o modelo delas não muda com o documento.
   let skillsDosTemplates: Promise<unknown> | null = null;
-  const garantirSkillsDosTemplates = () => (skillsDosTemplates ??= sincronizarSkillsDosTemplates(raiz).catch(() => {}));
+  // Na pasta de um projeto só elas não saem: descrevem a pasta que contém vários.
+  const garantirSkillsDosTemplates = () => (skillsDosTemplates ??= ehPastaDeProjeto(escolhida)
+    .then((soUm) => (soUm ? null : sincronizarSkillsDosTemplates(raiz)))
+    .catch(() => {}));
 
   async function pastaDe(id: string): Promise<PastaLocal> {
     conferirId(id);
@@ -247,6 +289,8 @@ export function criarArmazemPasta(raiz: PastaLocal, opcoes: OpcoesPasta = {}): A
       }
     },
     prepararInstrucoes: async () => {
+      // Um projeto só recebe os arquivos dele ao ser aberto.
+      if (await ehPastaDeProjeto(escolhida)) return;
       await prepararInstrucoesProjetos(raiz);
       skillsDosTemplates = Promise.resolve();
     },

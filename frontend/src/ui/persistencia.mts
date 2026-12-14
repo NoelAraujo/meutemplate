@@ -41,7 +41,7 @@ import type { BlocoExportavel, NumerosDaExportacao } from '../exportar.ts';
 import { noModoColaborativo } from '../cola/modo.ts';
 import { TIPO_BLOCO } from '../constants.ts';
 import { registrarDiagnostico } from '../diagnostico.mts';
-import { ErroArmazem, criarArmazemPasta, idDeNome, imagensCitadas } from './armazem.mts';
+import { ErroArmazem, criarArmazemPasta, idDeNome, imagensCitadas, ehPastaDeProjeto, raizDeProjetos } from './armazem.mts';
 import type { Armazem, ItemProjeto } from './armazem.mts';
 import {
   escolherPastaLocal, lembrarPasta, pastaLembrada, suportaPastaLocal, temPermissao,
@@ -146,7 +146,7 @@ export async function urlImagemProjetoLocal(caminho: string): Promise<string | n
   const existente = urlsImagensProjetosLocais.get(chave);
   if (existente) return existente;
   try {
-    const pastaProjeto = await pastaEscolhida.getDirectoryHandle(projeto.id);
+    const pastaProjeto = await raizDeProjetos(pastaEscolhida).getDirectoryHandle(projeto.id);
     const pastaImagens = await pastaProjeto.getDirectoryHandle('imagens');
     const arquivo = await (await pastaImagens.getFileHandle(correspondencia[1])).getFile();
     const url = URL.createObjectURL(arquivo);
@@ -182,7 +182,7 @@ export async function gravarImagemNaPastaDoProjeto(caminho: string, dados: Blob)
 async function imagensLocaisParaExportacao(textoProjeto: string): Promise<Record<string, string>> {
   const saida: Record<string, string> = {};
   if (armazem.tipo !== 'pasta' || !projeto || !pastaEscolhida || !acessoPasta) return saida;
-  const pastaProjeto = await pastaEscolhida.getDirectoryHandle(projeto.id);
+  const pastaProjeto = await raizDeProjetos(pastaEscolhida).getDirectoryHandle(projeto.id);
   let totalBytes = 0;
   for (const caminho of imagensCitadas(textoProjeto)) {
     const correspondencia = /^imagens\/([A-Za-z0-9][A-Za-z0-9._-]*)$/u.exec(caminho);
@@ -218,7 +218,7 @@ export async function atualizarArquivosAgente(textoProjeto: string): Promise<{ p
 
   if (armazem.tipo === 'pasta') {
     if (!pastaEscolhida) throw new Error('A pasta do projeto não está disponível. Abra novamente a pasta de projetos.');
-    const destino = await pastaEscolhida.getDirectoryHandle(projeto.id);
+    const destino = await raizDeProjetos(pastaEscolhida).getDirectoryHandle(projeto.id);
     const resultado = await sincronizarInstrucoesPasta(destino, textoProjeto);
     if (resultado.erros.length) {
       throw new Error(`Não foi possível gravar ${resultado.erros.map(({ arquivo }) => arquivo).join(', ')} na pasta do projeto.`);
@@ -1335,6 +1335,7 @@ async function trocarArmazem(destino: PastaEscolhida | null): Promise<void> {
     if (!seguir) return;
   }
   const anterior = projeto;
+  const telaGravada = Boolean(anterior) && !temAlteracoes();
   clearTimeout(timer ?? undefined);
   timer = null;
   usarPasta(destino);
@@ -1352,6 +1353,11 @@ async function trocarArmazem(destino: PastaEscolhida | null): Promise<void> {
   registrarDiagnostico('persistencia', 'armazem-trocado', { para: armazem.tipo });
   desenharOndeMora();
   await carregarLista();
+  // A pasta de um projeto só: abre direto, sem oferecer cópia do que estava na tela.
+  if (destino && disponivel() && await ehPastaDeProjeto(destino).catch(() => false)) {
+    await abrirProjeto(destino.name, { semGuarda: telaGravada });
+    return;
+  }
   if (anterior && app!.getDoc().blocks.length && disponivel()) {
     const levar = await confirmar({
       titulo: 'Levar o documento para cá?',
