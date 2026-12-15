@@ -2046,102 +2046,39 @@ button.perigo:hover:not(:disabled) { background: var(--ui-erro); border-color: v
 .projetos-vazio-acoes { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 6px; }
 .projetos-vazio-acoes button { height: 30px; padding: 0 12px; }
 
-/* --- Seletor de templates --------------------------------------------------
-   Dois níveis: instituições em cartões quadrados (com o ícone do grupo) e,
-   dentro de cada uma, os templates. Quem manda nos grupos, ícones e cores é o
-   catálogo (`perfis/documento.mts`). A altura do palco é FIXA: com `flex` ou
-   `max-height`, ela encolhia conforme o resultado e o modal inteiro mudava de
-   altura a cada tecla — a busca e os cartões pulando de lugar. Fixa, o modal
-   fica parado e quem rola é o palco.
-   O `clamp` mantém busca, contagem e dica sempre visíveis em janela baixa. */
-.templates-barra { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-.templates-barra input[type="search"] { flex: 1 1 auto; width: auto; height: var(--ui-controle); font-size: 13px; }
-.templates-contagem { flex: 0 0 auto; font-size: 11px; color: var(--ui-suave); font-variant-numeric: tabular-nums; }
-.templates-voltar {
-  flex: 0 0 auto; height: var(--ui-controle); padding: 0 11px;
-  border: 1px solid var(--ui-linha-forte); border-radius: var(--ui-raio);
-  background: var(--ui-painel); color: var(--ui-texto); font-size: 12px; white-space: nowrap;
-}
-.templates-voltar:hover { border-color: var(--ui-acento); background: var(--ui-acento-fraco); }
-.templates-voltar[hidden] { display: none; }
+/* Seletor de templates. A lista rola sem deslocar a busca e a prévia. */
 .templates-palco {
-  flex: 0 0 auto;
-  height: clamp(260px, 43dvh, 430px);
-  overflow: hidden auto;
-  padding: 2px;
-  scrollbar-gutter: stable;
+  flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column;
+  overflow: hidden auto; scrollbar-gutter: stable;
 }
 .templates-conteudo:empty { display: none; }
 .templates-palco:focus-visible { outline: 2px solid var(--ui-acento); outline-offset: -2px; }
-
-/* --- Nível 1: as instituições --------------------------------------------- */
-.instituicoes {
-  display: grid; gap: 10px;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  align-content: start;
-}
-.instituicao-cartao {
-  position: relative;
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 6px; aspect-ratio: 1 / 1; width: 100%; min-height: 0; padding: 12px;
-  border: 1px solid var(--ui-linha); border-radius: calc(var(--ui-raio) + 2px);
-  background: var(--ui-painel); color: var(--ui-texto);
-}
-.instituicao-cartao:hover, .instituicao-cartao:focus-visible {
-  border-color: var(--grupo-cor, var(--ui-acento));
-  background: color-mix(in srgb, var(--grupo-cor, var(--ui-acento)) 8%, var(--ui-painel));
-}
-.instituicao-cartao.em-uso { border-color: var(--grupo-cor, var(--ui-acento)); }
-/* A moldura da marca: mesmo tamanho para todos, com o logo oficial dentro em
-   `contain`. A superfície NÃO é decoração, é legibilidade — e por isso é uma
-   PLACA CLARA fixa, não a cor do tema:
-     · no tema claro, o papel já é claro e a placa passa despercebida;
-     · no tema escuro, a placa continua clara: um logo de traço escuro sobre
-       superfície escura sumiria (o escudo do ITA media 1,1:1 e o do UNIFESP
-       1,8:1 antes disso);
-     · quem tem cor própria que não se lê em placa clara declara
-       `--grupo-fundo` na identidade do grupo (o UNIP: amarelo oficial sobre o
-       azul institucional, 7,2:1).
-   O teste `todo logo colorido tem contraste suficiente na superfície do cartão`
-   guarda essa regra. */
+.modal-templates .projetos-faixa { overflow: hidden; scrollbar-gutter: stable; padding: 3px 2px; margin: -3px 0 7px; }
+.modal-templates .projetos-barra input[type="search"] { max-width: none; }
+/* As marcas das instituições na lateral: a mesma placa clara de antes (é ela que
+   garante a leitura dos logos nos dois temas), em tamanho de ícone de lista. */
 .template-icone {
   display: flex; align-items: center; justify-content: center;
-  width: clamp(52px, 46%, 82px); height: clamp(48px, 40%, 68px);
-  padding: 6px; box-sizing: border-box; border-radius: var(--ui-raio);
+  width: 28px; height: 22px; flex: none; padding: 2px; box-sizing: border-box; border-radius: 4px;
   background: var(--grupo-fundo, #FFFFFF);
   color: var(--grupo-cor, var(--ui-acento));
+  border: 1px solid var(--ui-linha);
 }
 .template-icone > svg, .template-icone > img {
   display: block; max-width: 100%; max-height: 100%;
   width: auto; height: auto; object-fit: contain;
 }
 .template-icone > svg { width: 100%; height: 100%; }
-.instituicao-nome {
-  font-size: 13px; font-weight: 700; letter-spacing: .01em; text-align: center;
-}
-.instituicao-conta { font-size: 10.5px; color: var(--ui-suave); }
-/* Selo do canto: o cartão da instituição que tem o template em uso. */
-.instituicao-selo {
-  position: absolute; top: 7px; left: 8px;
-  font-size: 8.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
-  color: var(--grupo-cor, var(--ui-acento));
-}
-
-/* --- Nível 2: os templates da instituição --------------------------------- */
-.templates-palco[data-nivel="templates"] {
-  border: 1px solid var(--ui-linha); border-radius: calc(var(--ui-raio) + 1px);
-  background: var(--ui-painel-2);
-}
-.template-grupo + .template-grupo { border-top: 1px solid var(--ui-linha); }
+.template-item-uso { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--ui-acento); }
 .template-grupo-titulo {
   position: sticky; top: 0; z-index: 1;
   display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
-  margin: 0; padding: 8px 12px 6px;
-  background: var(--ui-painel-2);
+  margin: 0; padding: 8px 2px 6px;
+  background: var(--ui-painel);
   font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
   color: var(--ui-suave);
 }
-.template-grupo-cartoes { display: grid; gap: 6px; padding: 0 8px 8px; }
+.template-grupo-cartoes { display: grid; gap: 6px; padding: 0 2px 8px; }
 /* O cartão é uma grade com ÁREAS NOMEADAS de propósito: com
    `grid-template-columns` + auto-placement, o `<span>` da marca (que ocupa as
    duas linhas) fazia o navegador jogar o nome para a coluna da direita. Com
@@ -2162,7 +2099,7 @@ button.perigo:hover:not(:disabled) { background: var(--ui-erro); border-color: v
 .template-cartao:hover, .template-cartao:focus-visible {
   border-color: var(--ui-acento); background: var(--ui-acento-fraco);
 }
-.template-cartao.em-uso { border-color: var(--ui-acento); background: var(--ui-acento-fraco); }
+
 .template-nome { grid-area: nome; font-size: 14px; font-weight: 700; color: var(--ui-texto); }
 .template-descricao {
   grid-area: descricao; font-size: 11px; line-height: 1.4; color: var(--ui-suave);
@@ -2173,6 +2110,8 @@ button.perigo:hover:not(:disabled) { background: var(--ui-erro); border-color: v
   color: var(--ui-suave);
 }
 .template-cartao.em-uso .template-marca { color: var(--ui-acento); }
+
+.template-grupo + .template-grupo { border-top: 1px solid var(--ui-linha); margin-top: 8px; }
 /* O aviso de vazio mora DENTRO do palco (que tem altura fixa): assim o modal
    não muda de tamanho quando a busca não acha nada, e o aviso fica no meio da
    área que os cartões ocupariam.
@@ -2196,114 +2135,50 @@ button.perigo:hover:not(:disabled) { background: var(--ui-erro); border-color: v
 }
 .templates-vazio button:hover { border-color: var(--ui-acento); background: var(--ui-acento-fraco); }
 
-/* Pré-visualizações dos pôsteres: esquemas em CSS para comparar a hierarquia e
-   a paleta sem depender de imagens ou de uma exportação LaTeX. */
-.template-grupo-cartoes-poster { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.template-cartao-poster {
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: "previa previa" "nome marca" "descricao marca";
-  align-content: start;
-  min-width: 0;
-  padding: 7px;
+/* O modelo em uso e a escolha temporária são estados independentes. */
+.modal-templates .projetos-painel { width: min(1340px, 100%); height: min(860px, calc(100dvh - 32px)); }
+.modal-templates .projetos-principal { flex: 1 1 34%; padding-inline: 14px; }
+.modal-templates .template-cartao { white-space: normal; height: auto; column-gap: 6px; }
+.modal-templates .template-descricao { grid-column: 1 / -1; }
+.modal-templates .template-marca { grid-row: 1; }
+.template-cartao[aria-pressed="true"] {
+  border-color: var(--ui-acento); background: var(--ui-acento-fraco);
+  box-shadow: inset 3px 0 var(--ui-acento);
 }
-.template-cartao-poster .template-nome { font-size: 13px; }
-.template-cartao-poster .template-descricao { align-self: start; font-size: 10px; }
-.template-cartao-poster .template-marca { align-self: center; }
-.poster-miniatura {
-  grid-area: previa;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 112px;
-  margin-bottom: 3px;
-  overflow: hidden;
-  border: 1px solid var(--ui-linha);
-  border-radius: calc(var(--ui-raio) - 1px);
-  background: var(--ui-painel-2);
+.templates-previa {
+  display: flex; flex: 1 1 48%; flex-direction: column; gap: 12px;
+  min-width: 0; min-height: 0; padding: 16px;
+  border-left: 1px solid var(--ui-linha); background: var(--ui-painel-2);
 }
-.poster-mini-papel {
-  display: flex;
-  flex-direction: column;
-  width: 72px;
-  height: 96px;
-  padding: 4px;
-  overflow: hidden;
-  box-sizing: border-box;
-  background: #fff;
-  color: #1c2c38;
-  box-shadow: 0 2px 6px #14212c2e;
-  text-align: left;
+.templates-previa :is(header,footer,.previa-abas) { display: flex; align-items: center; gap: 8px; }
+.templates-previa header { justify-content: space-between; }
+.templates-previa h3 { font-size: 16px; margin: 0; }
+.templates-previa footer { justify-content: end; margin-top: auto; }
+.templates-previa button { padding: 0 12px; height: 32px; white-space: nowrap; }
+.previa-abas:has(button[hidden]) { display: none; }
+.previa-abas button[aria-pressed="true"] { color: var(--ui-acento); border-color: currentColor; background: var(--ui-acento-fraco); }
+#previa-folha { width: 100%; flex: 1; min-height: 0; border: 0; background: white; border-radius: 4px; }
+#previa-medidas { color: var(--ui-texto); font-size: 12px; line-height: 1.5; }
+.modal-templates.previa-expandida { padding: 0; }
+.modal-templates.previa-expandida .projetos-painel {
+  width: 100%; height: 100dvh; max-height: 100dvh; border-radius: 0;
 }
-.poster-mini-cabecalho {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  flex: 0 0 22px;
-  gap: 2px;
-  padding: 3px;
-  overflow: hidden;
-  background: var(--poster-cabecalho, #173a59);
-  color: var(--poster-cabecalho-texto, #fff);
+.previa-expandida :is(.projetos-lateral,.projetos-principal) { display: none; }
+.previa-expandida #previa-folha { max-width: 1000px; align-self: center; }
+@media (min-width: 821px) and (max-width: 1080px) {
+  .modal-templates .projetos-lateral { flex-basis: 192px; }
 }
-.poster-mini-cabecalho b { overflow: hidden; font-size: 4.4px; line-height: 1.15; }
-.poster-mini-cabecalho i { overflow: hidden; font-size: 2.8px; line-height: 1.1; font-style: normal; opacity: .82; }
-.poster-mini-colunas {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 3px;
-  flex: 1 1 auto;
-  min-height: 0;
-  padding-top: 4px;
+@media (max-width: 820px) {
+  .modal-templates .projetos-lateral { max-height: 105px; }
+  .modal-templates .projetos-principal { padding: 8px 12px; }
+  .templates-previa { padding: 8px 12px; gap: 6px; border-top: 1px solid var(--ui-linha); }
+  .templates-previa button { height: 28px; padding-inline: 8px; }
+  .modal-templates:not(.previa-expandida) #previa-medidas { display: none; }
 }
-.poster-mini-coluna { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.poster-mini-coluna > i {
-  display: block;
-  margin-bottom: 1px;
-  color: var(--poster-acento, #24566b);
-  font-size: 2.8px;
-  line-height: 1.15;
-  font-style: normal;
-  font-weight: 800;
-}
-.poster-mini-coluna > u {
-  display: block;
-  height: 1px;
-  border-radius: 1px;
-  background: #d9e0e3;
-  text-decoration: none;
-}
-.poster-mini-grafico {
-  display: flex;
-  align-items: end;
-  justify-content: center;
-  gap: 2px;
-  height: 17px;
-  margin: 1px 0;
-  padding: 2px;
-  border: 1px solid color-mix(in srgb, var(--poster-acento, #24566b) 25%, white);
-  background: color-mix(in srgb, var(--poster-acento, #24566b) 7%, white);
-}
-.poster-mini-grafico b { width: 4px; height: 38%; background: var(--poster-acento, #24566b); }
-.poster-mini-grafico b:nth-child(2) { height: 72%; }
-.poster-mini-grafico b:nth-child(3) { height: 53%; background: var(--poster-grafico, #c77d58); }
-.poster-mini-grafico b:nth-child(4) { height: 88%; }
-.poster-miniatura--poster-classico { --poster-cabecalho: #173a59; --poster-acento: #173a59; --poster-grafico: #d5a84e; }
-.poster-miniatura--poster-modular { --poster-cabecalho: #e8f3ef; --poster-cabecalho-texto: #163c34; --poster-acento: #27816d; --poster-grafico: #e0a34a; }
-.poster-miniatura--poster-modular .poster-mini-papel { border-left: 3px solid #27816d; }
-.poster-miniatura--poster-editorial { --poster-cabecalho: #fff; --poster-cabecalho-texto: #362d2a; --poster-acento: #a64e39; --poster-grafico: #d9a47d; }
-.poster-miniatura--poster-editorial .poster-mini-cabecalho { border-top: 3px solid #a64e39; border-bottom: 1px solid #e4d8d2; }
-.poster-miniatura--poster-editorial .poster-mini-cabecalho b { font-family: Georgia, serif; font-size: 5px; }
-.poster-miniatura--poster-dados { --poster-cabecalho: #172b48; --poster-acento: #ba573c; --poster-grafico: #3f8f9a; }
-.poster-miniatura--poster-dados .poster-mini-coluna > i { padding: 2px; background: #f6e9e4; }
-@media (max-width: 680px) {
-  .template-grupo-cartoes-poster { grid-template-columns: minmax(0, 1fr); }
-  .template-cartao-poster {
-    grid-template-columns: 82px minmax(0, 1fr) auto;
-    grid-template-areas: "previa nome marca" "previa descricao marca";
-    column-gap: 9px;
-  }
-  .poster-miniatura { height: 104px; margin: 0; }
-  .poster-mini-papel { width: 62px; height: 84px; }
+@media (max-height: 620px) and (max-width: 820px) {
+  .modal-templates:not(.previa-expandida) .projetos-painel { overflow-y: auto; }
+  .modal-templates .projetos-principal { min-height: 200px; }
+  .templates-previa { min-height: 260px; }
 }
 
 /* --- Janela de nome -------------------------------------------------------- */

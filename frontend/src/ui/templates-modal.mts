@@ -1,7 +1,7 @@
 // Seletor de templates: o modal em que se escolhe a formatação do documento.
 //
-// Dois níveis: primeiro as INSTITUIÇÕES em cartões quadrados (com o ícone do
-// grupo), depois os templates daquela instituição. Quem decide o que é grupo,
+// Mesmo desenho da janela de Projetos: à esquerda as INSTITUIÇÕES (com a marca
+// e a contagem), à direita a busca e a lista dos templates. Quem decide o que é grupo,
 // ícone e cor é o catálogo (`perfis/documento.mts`) — aqui só há DOM, e a
 // busca/filtro saem de `seletor-templates.mts` (puros e testados).
 //
@@ -14,13 +14,14 @@
 // indefinido — o `$<T>(sel)!` do TypeScript não protege em runtime (ver
 // AGENTS.md).
 
+import { gerarPrevia } from './previa-template.mts';
+import { tipoPretextualDoPerfil } from '../perfis/pretextual-do-perfil.mts';
 import { abrirModal, fecharModal } from './persistencia.mts';
 import {
   filtrarTemplates,
   instituicoesDoCatalogo,
   totalDeTemplates,
   type GrupoDeTemplates,
-  type InstituicaoDeTemplates,
 } from './seletor-templates.mts';
 import { catalogoPadrao, type CatalogoDePerfis, type IdentidadeDeGrupo, type PerfilDocumento } from '../perfis/documento.mts';
 
@@ -59,72 +60,43 @@ function marcaDoGrupo({ logo, icone, cor, fundo }: IdentidadeDeGrupo): string {
   return `<span class="template-icone" style="${estilo}" aria-hidden="true">${conteudo}</span>`;
 }
 
-/** O cartão quadrado de uma instituição (primeiro nível). */
-function cartaoDaInstituicao({ grupo, total, identidade, contemAtivo }: InstituicaoDeTemplates): string {
-  return `<button type="button" class="instituicao-cartao${contemAtivo ? ' em-uso' : ''}"
-    data-grupo="${esc(grupo)}" title="Ver os templates de ${esc(grupo)}">
-    ${marcaDoGrupo(identidade)}
-    <span class="instituicao-nome">${esc(grupo)}</span>
-    <span class="instituicao-conta">${total} ${total === 1 ? 'template' : 'templates'}</span>
-    ${contemAtivo ? '<span class="instituicao-selo">em uso</span>' : ''}
+/** Um item da barra lateral: a marca pequena, o nome e a contagem (como "Todos" e "Recentes" em Projetos). */
+function itemDaLateral(
+  { grupo, rotulo, total, identidade, contemAtivo, marcado }:
+  { grupo: string; rotulo: string; total: number; identidade: IdentidadeDeGrupo | null; contemAtivo: boolean; marcado: boolean },
+): string {
+  const marca = identidade ? marcaDoGrupo(identidade) : '';
+  return `<button type="button" class="projetos-item template-item" data-grupo="${esc(grupo)}" aria-pressed="${marcado}"
+    title="${grupo ? `Ver os templates de ${esc(grupo)}` : 'Ver todos os templates'}">
+    ${marca}<span class="projetos-item-nome">${esc(rotulo)}</span>
+    ${contemAtivo ? '<span class="template-item-uso" title="Template em uso" aria-label="Template em uso"></span>' : ''}
+    <span class="projetos-item-n">${total}</span>
   </button>`;
 }
 
-/** A grade do primeiro nível: uma instituição por cartão. */
-function gradeDeInstituicoes(instituicoes: readonly InstituicaoDeTemplates[], total: number): string {
-  const todos = `<button type="button" class="instituicao-cartao instituicao-todos"
-    data-grupo="" title="Ver todos os templates">
-    <span class="template-icone" aria-hidden="true"><svg viewBox="0 0 108 108">
-      <rect x="20" y="20" width="28" height="28" rx="6" fill="none" stroke="currentColor" stroke-width="6"/>
-      <rect x="60" y="20" width="28" height="28" rx="6" fill="none" stroke="currentColor" stroke-width="6"/>
-      <rect x="20" y="60" width="28" height="28" rx="6" fill="none" stroke="currentColor" stroke-width="6"/>
-      <rect x="60" y="60" width="28" height="28" rx="6" fill="none" stroke="currentColor" stroke-width="6"/>
-    </svg></span>
-    <span class="instituicao-nome">Todos</span>
-    <span class="instituicao-conta">${total} templates</span>
-  </button>`;
-  return `<div class="instituicoes" role="list">${todos}${instituicoes.map(cartaoDaInstituicao).join('')}</div>`;
-}
-
-/** O cartão de um template (segundo nível). */
 function cartaoDoTemplate(perfil: PerfilDocumento, ativo: string): string {
   const emUso = perfil.id === ativo;
-  const poster = perfil.familia === 'poster';
-  const classes = `template-cartao${poster ? ' template-cartao-poster' : ''}${emUso ? ' em-uso' : ''}`;
-  const previa = poster ? `<span class="poster-miniatura poster-miniatura--${esc(perfil.id)}" aria-hidden="true">
-    <span class="poster-mini-papel">
-      <span class="poster-mini-cabecalho"><b>Título do estudo</b><i>Autores · Instituição</i></span>
-      <span class="poster-mini-colunas">
-        <span class="poster-mini-coluna"><i>INTRODUÇÃO</i><u></u><u></u><u></u><i>MÉTODOS</i><u></u><u></u><u></u></span>
-        <span class="poster-mini-coluna"><i>RESULTADOS</i><u></u><u></u><u></u><span class="poster-mini-grafico"><b></b><b></b><b></b><b></b></span><u></u></span>
-        <span class="poster-mini-coluna"><i>DISCUSSÃO</i><u></u><u></u><u></u><i>CONCLUSÃO</i><u></u><u></u><u></u></span>
-      </span>
-    </span>
-  </span>` : '';
-  return `<button type="button" class="${classes}"
-    role="option" aria-selected="${emUso}"${emUso ? ' aria-current="true"' : ''}
-    data-template="${esc(perfil.id)}" title="Usar ${esc(perfil.nome)}">
-    ${previa}
+  return `<button type="button" class="template-cartao${emUso ? ' em-uso' : ''}"
+    data-template="${esc(perfil.id)}" aria-pressed="false">
     <span class="template-nome">${esc(perfil.nome)}</span>
     <span class="template-descricao">${esc(perfil.descricao)}</span>
-    <span class="template-marca">${emUso ? 'em uso' : 'usar'}</span>
+    <span class="template-marca">${emUso ? 'em uso' : ''}</span>
   </button>`;
 }
 
 /** O resultado agrupado, com o rótulo do grupo e a contagem. */
-function listaDeGrupos(grupos: readonly GrupoDeTemplates[], ativo: string): string {
+function listaDeGrupos(grupos: readonly GrupoDeTemplates[], ativo: string, comTitulo: boolean): string {
   return grupos.map(({ grupo, templates }) => `<section class="template-grupo${templates[0]?.familia === 'poster' ? ' template-grupo-poster' : ''}" aria-label="${esc(grupo)}">
-    <h3 class="template-grupo-titulo">${esc(grupo)}<span>${templates.length}</span></h3>
-    <div class="template-grupo-cartoes${templates[0]?.familia === 'poster' ? ' template-grupo-cartoes-poster' : ''}">${templates.map((p) => cartaoDoTemplate(p, ativo)).join('')}</div>
+    ${comTitulo ? `<h3 class="template-grupo-titulo">${esc(grupo)}<span>${templates.length}</span></h3>` : ''}
+    <div class="template-grupo-cartoes">${templates.map((p) => cartaoDoTemplate(p, ativo)).join('')}</div>
   </section>`).join('');
 }
 
 /**
  * Cria o seletor amarrado ao modal já presente no `editor.html`.
  *
- * Nível 1 mostra as instituições; escolher uma (ou "Todos") abre o nível 2 com
- * a lista daquele grupo. A busca vale nos dois níveis: no primeiro, filtra os
- * cartões de instituição; no segundo, os templates.
+ * A instituição e a busca filtram a lista. A prévia só altera o documento
+ * quando a pessoa confirma a escolha.
  */
 export function criarSeletorDeTemplates({ catalogo = catalogoPadrao, aoEscolher }: OpcoesDoSeletor): SeletorDeTemplates {
   // Falhar cedo e com o nome do elemento: o `editor.html` é fixo, então um
@@ -138,52 +110,102 @@ export function criarSeletorDeTemplates({ catalogo = catalogoPadrao, aoEscolher 
   const busca = porId<HTMLInputElement>('templates-busca');
   const contagem = porId<HTMLElement>('templates-contagem');
   const vazio = porId<HTMLElement>('templates-vazio');
-  const palco = porId<HTMLElement>('templates-palco');
   const conteudo = porId<HTMLElement>('templates-conteudo');
-  const voltar = porId<HTMLButtonElement>('templates-voltar');
+  const lateral = porId<HTMLElement>('templates-grupos');
+  const tituloDaVisao = porId<HTMLElement>('templates-visao-titulo');
 
-  // Estado do modal. `grupo === null` é o primeiro nível (instituições);
-  // `''` é "Todos" no segundo nível.
-  let nivel: 'instituicoes' | 'templates' = 'instituicoes';
-  let grupo: string | null = null;
+  // Estado do modal. `grupo === ''` é "Todos".
+  let grupo = '';
   let ativo = '';
   let ocupado = false;
-  const instituicoes = (): InstituicaoDeTemplates[] => instituicoesDoCatalogo(catalogo, ativo);
   const total = catalogo.length;
 
-  /** A busca reduz o que aparece em cada nível; vazio = tudo. */
-  function instituicoesVisiveis(): InstituicaoDeTemplates[] {
-    const termo = busca.value.trim();
-    if (!termo) return instituicoes();
-    // Uma instituição aparece se o próprio nome casa ou se algum template dela
-    // casa — quem digita "tese" quer achar a instituição que tem a tese.
-    const comTemplate = new Set(filtrarTemplates(catalogo, { busca: termo }).map((g) => g.grupo));
-    const nomeCasa = (nome: string): boolean => nome.toLocaleLowerCase().includes(termo.toLocaleLowerCase());
-    return instituicoes().filter((i) => comTemplate.has(i.grupo) || nomeCasa(i.grupo));
+  const folha = porId<HTMLIFrameElement>('previa-folha');
+  const capa = porId<HTMLButtonElement>('previa-capa');
+  const miolo = porId<HTMLButtonElement>('previa-miolo');
+  const aplicar = porId<HTMLButtonElement>('previa-aplicar');
+  const ampliar = porId<HTMLButtonElement>('previa-ampliar');
+  const medidas = porId<HTMLElement>('previa-medidas');
+  let selecionado: PerfilDocumento | undefined;
+  let mostrarCapa = false;
+
+  function ajustarCapa() {
+    const papel = folha.contentDocument?.querySelector<HTMLElement>('.papel-pretextual');
+    if (papel?.offsetWidth && folha.clientWidth) {
+      papel.style.zoom = String(Math.min(1, folha.clientWidth / papel.offsetWidth));
+    }
+  }
+  new ResizeObserver(ajustarCapa).observe(folha);
+  folha.addEventListener('load', () => {
+    const doc = folha.contentDocument;
+    if (!doc || !selecionado || doc.documentElement.dataset.perfilDocumento !== selecionado.id) return;
+    ajustarCapa();
+    const estilo = getComputedStyle(doc.documentElement);
+    const valor = (nome: string) => estilo.getPropertyValue('--' + nome).trim();
+    const papel = doc.querySelector('.papel');
+    if (!papel) return;
+    const fonte = getComputedStyle(papel).fontFamily.split(',')[0].replace(/["']/g, '');
+    const colunas = selecionado.familia === 'poster' ? 3 : selecionado.composicao === 'duas-colunas' ? 2 : 1;
+    medidas.textContent = [fonte, valor('corpo'), 'Entrelinha ' + valor('entrelinha'),
+      colunas === 1 ? '1 coluna' : colunas + ' colunas',
+      'Margens superior e esquerda ' + valor('m-topo') + ' e ' + valor('m-lat')].join(' · ');
+  });
+
+  function exibir(perfil?: PerfilDocumento) {
+    selecionado = perfil;
+    for (const item of conteudo.querySelectorAll<HTMLElement>('[data-template]')) {
+      item.setAttribute('aria-pressed', String(item.dataset.template === perfil?.id));
+    }
+    porId('previa-nome').textContent = perfil?.nome ?? 'Nenhum resultado';
+    aplicar.disabled = ampliar.disabled = folha.hidden = !perfil;
+    const atual = catalogo.find(p => p.id === ativo);
+    aplicar.textContent = atual && perfil && atual.familia !== perfil.familia ? 'Criar novo projeto' : 'Aplicar';
+    capa.hidden = miolo.hidden = !perfil || !tipoPretextualDoPerfil(perfil.id);
+    mostrarCapa = mostrarCapa && !capa.hidden;
+    capa.textContent = perfil?.id === 'tese-ita' || perfil?.id.startsWith('fapesp-') ? 'Folha de rosto' : 'Capa';
+    capa.setAttribute('aria-pressed', String(mostrarCapa));
+    miolo.setAttribute('aria-pressed', String(!mostrarCapa));
+    const exemplo = perfil ? gerarPrevia(perfil, mostrarCapa) : '';
+    if (folha.srcdoc !== exemplo) {
+      medidas.textContent = '';
+      folha.srcdoc = exemplo;
+    }
   }
 
+  function expandir(sim: boolean) {
+    modal.classList.toggle('previa-expandida', sim);
+    ampliar.textContent = sim ? 'Voltar à lista' : 'Ampliar';
+  }
+  ampliar.onclick = () => expandir(!modal.classList.contains('previa-expandida'));
+  capa.onclick = () => { mostrarCapa = true; exibir(selecionado); };
+  miolo.onclick = () => { mostrarCapa = false; exibir(selecionado); };
+  aplicar.onclick = () => { if (selecionado) void escolher(selecionado.id); };
+  porId('previa-cancelar').onclick = () => fecharModal(MODAL);
+
   function desenhar(): void {
-    if (nivel === 'instituicoes') {
-      const visiveis = instituicoesVisiveis();
-      palco.dataset.nivel = 'instituicoes';
-      voltar.hidden = true;
-      conteudo.innerHTML = visiveis.length ? gradeDeInstituicoes(visiveis, total) : '';
-      const filtro = busca.value.trim();
-      contagem.textContent = filtro
-        ? `${visiveis.length} de ${instituicoes().length} instituições`
-        : `${instituicoes().length} instituições · ${total} templates`;
-      vazio.hidden = visiveis.length > 0;
-      return;
-    }
-    const filtroGrupo = grupo === '' ? null : grupo;
-    const grupos = filtrarTemplates(catalogo, { busca: busca.value, grupo: filtroGrupo });
+    const termo = busca.value;
+    // Com busca, a lateral mostra quantos templates de cada instituição casam.
+    const casam = new Map(filtrarTemplates(catalogo, { busca: termo }).map((g) => [g.grupo, g.templates.length] as const));
+    const instituicoes = instituicoesDoCatalogo(catalogo, ativo);
+    const totalCasam = [...casam.values()].reduce((soma, n) => soma + n, 0);
+    lateral.innerHTML = itemDaLateral({
+      grupo: '', rotulo: 'Todos', total: totalCasam, identidade: null,
+      contemAtivo: false, marcado: grupo === '',
+    }) + instituicoes.map((i) => itemDaLateral({
+      grupo: i.grupo, rotulo: i.grupo, total: casam.get(i.grupo) ?? 0, identidade: i.identidade,
+      contemAtivo: i.contemAtivo, marcado: grupo === i.grupo,
+    })).join('');
+    const grupos = filtrarTemplates(catalogo, { busca: termo, grupo: grupo || null });
     const quantos = totalDeTemplates(grupos);
-    palco.dataset.nivel = 'templates';
-    voltar.hidden = false;
-    voltar.textContent = grupo ? `‹ ${grupo}` : '‹ Instituições';
-    conteudo.innerHTML = quantos ? listaDeGrupos(grupos, ativo) : '';
-    contagem.textContent = quantos === total ? `${total} templates` : `${quantos} de ${total} templates`;
+    tituloDaVisao.textContent = grupo ? grupo : 'Todos os templates';
+    conteudo.innerHTML = quantos ? listaDeGrupos(grupos, ativo, !grupo) : '';
+    contagem.textContent = termo.trim() || grupo
+      ? `${quantos} ${quantos === 1 ? 'template' : 'templates'}${termo.trim() ? ' encontrados' : ''}`
+      : `${instituicoes.length} instituições · ${total} templates`;
     vazio.hidden = quantos > 0;
+    const visiveis = grupos.flatMap(g => g.templates);
+    exibir(visiveis.find(p => p.id === selecionado?.id) ?? visiveis.find(p => p.id === ativo) ?? visiveis[0]);
+    porId('templates-palco').scrollTop = 0;
   }
 
   async function escolher(id: string): Promise<void> {
@@ -197,18 +219,15 @@ export function criarSeletorDeTemplates({ catalogo = catalogoPadrao, aoEscolher 
     }
   }
 
+  lateral.addEventListener('click', (evento) => {
+    const item = (evento.target as HTMLElement).closest<HTMLElement>('[data-grupo]');
+    if (!item) return;
+    grupo = item.dataset.grupo ?? '';
+    desenhar();
+  });
   conteudo.addEventListener('click', (evento) => {
-    const alvo = evento.target as HTMLElement;
-    const instituicao = alvo.closest<HTMLElement>('[data-grupo]');
-    if (instituicao) {
-      grupo = instituicao.dataset.grupo ?? null;
-      nivel = 'templates';
-      busca.value = '';
-      desenhar();
-      return;
-    }
-    const cartao = alvo.closest<HTMLElement>('[data-template]');
-    if (cartao) void escolher(cartao.dataset.template!);
+    const cartao = (evento.target as HTMLElement).closest<HTMLElement>('[data-template]');
+    if (cartao) exibir(catalogo.find(p => p.id === cartao.dataset.template));
   });
   conteudo.addEventListener('keydown', (evento: KeyboardEvent) => {
     if (evento.key !== 'ArrowDown' && evento.key !== 'ArrowUp') return;
@@ -217,15 +236,9 @@ export function criarSeletorDeTemplates({ catalogo = catalogoPadrao, aoEscolher 
     if (atual < 0) return;
     evento.preventDefault();
     const passo = evento.key === 'ArrowDown' ? 1 : -1;
-    cartoes[(atual + passo + cartoes.length) % cartoes.length]?.focus();
-  });
-  // O "voltar" NÃO limpa a busca: o caminho natural é filtrar ("tese") para
-  // descobrir quais instituições têm o modelo, entrar numa e voltar.
-  voltar.addEventListener('click', () => {
-    nivel = 'instituicoes';
-    grupo = null;
-    desenhar();
-    busca.focus();
+    const proximo = cartoes[(atual + passo + cartoes.length) % cartoes.length];
+    proximo?.focus();
+    proximo?.click();
   });
   busca.addEventListener('input', desenhar);
   porId<HTMLButtonElement>('templates-fechar').addEventListener('click', () => fecharModal(MODAL));
@@ -240,9 +253,11 @@ export function criarSeletorDeTemplates({ catalogo = catalogoPadrao, aoEscolher 
   return {
     abrir(qual = ''): void {
       ativo = qual;
-      // Abrir sempre no primeiro nível: a pergunta é "de qual instituição?".
-      nivel = 'instituicoes';
-      grupo = null;
+      selecionado = undefined;
+      mostrarCapa = false;
+      expandir(false);
+      // Abre na instituição do template em uso (ou em "Todos").
+      grupo = catalogo.find((p) => p.id === qual)?.grupo ?? '';
       busca.value = '';
       desenhar();
       // Abrir duas vezes (duplo clique no menu) não empilha outra janela.

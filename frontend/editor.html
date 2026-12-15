@@ -310,32 +310,51 @@
        (`src/perfis/documento.mts`); a montagem dos dois níveis é do
        `src/ui/templates-modal.mts`. Nada aqui precisa mudar para acrescentar
        um template ou uma instituição. -->
-  <div id="modal-templates" class="modal" hidden>
-    <div class="modal-conteudo modal-grande" role="dialog" aria-modal="true" aria-labelledby="templates-titulo">
-      <div class="modal-topo">
-        <div>
-          <h2 id="templates-titulo">Template</h2>
-          <p class="modal-sub">Escolha a instituição e depois o modelo. A formatação decide margens, fontes e a estrutura das páginas.</p>
+  <div id="modal-templates" class="modal modal-projetos modal-templates" hidden>
+    <div class="modal-conteudo modal-grande projetos-painel" role="dialog" aria-modal="true" aria-labelledby="templates-titulo">
+      <aside class="projetos-lateral" aria-label="Instituições">
+        <h2 id="templates-titulo">Template</h2>
+        <nav id="templates-grupos" class="projetos-nav" aria-label="Instituições"></nav>
+      </aside>
+      <section class="projetos-principal">
+        <header class="projetos-topo">
+          <div class="projetos-topo-texto">
+            <h3 id="templates-visao-titulo">Todos os templates</h3>
+            <p id="templates-contagem" class="projetos-subtitulo" role="status" aria-live="polite"></p>
+          </div>
+          <button id="templates-fechar" class="modal-x" type="button" title="Fechar (Esc)" aria-label="Fechar">✕</button>
+        </header>
+        <div class="projetos-faixa">
+          <div class="projetos-barra">
+            <input type="search" id="templates-busca" placeholder="Buscar instituição ou template…" autocomplete="off"
+                   aria-label="Buscar instituição ou template" aria-describedby="templates-contagem">
+          </div>
         </div>
-        <button id="templates-fechar" class="modal-x" type="button" title="Fechar (Esc)" aria-label="Fechar">✕</button>
-      </div>
-      <div class="templates-barra">
-        <button id="templates-voltar" class="templates-voltar" type="button" hidden>‹ Instituições</button>
-        <input type="search" id="templates-busca" placeholder="Buscar instituição ou template…" autocomplete="off"
-               aria-label="Buscar instituição ou template" aria-describedby="templates-contagem">
-      </div>
-      <!-- Os dois níveis (instituições / templates) são desenhados aqui. O aviso
-           de vazio mora DENTRO do palco (que tem altura fixa), então o modal não
-           muda de tamanho quando a busca não acha nada. -->
-      <div id="templates-palco" class="templates-palco" data-nivel="instituicoes"
-           aria-label="Templates disponíveis">
-        <div id="templates-conteudo" class="templates-conteudo"></div>
-        <p id="templates-vazio" class="templates-vazio" hidden>
-          Nada combina com essa busca.
-          <button id="templates-limpar" type="button">limpar busca</button>
-        </p>
-      </div>
-      <p id="templates-contagem" class="templates-contagem modal-dica" role="status" aria-live="polite"></p>
+        <!-- A lista rola dentro do painel (altura fixa); o aviso de vazio mora
+             dentro dela, então a janela não muda de tamanho ao filtrar. -->
+        <div id="templates-palco" class="templates-palco" aria-label="Templates disponíveis">
+          <div id="templates-conteudo" class="templates-conteudo"></div>
+          <p id="templates-vazio" class="templates-vazio" hidden>
+            Nada combina com essa busca.
+            <button id="templates-limpar" type="button">limpar busca</button>
+          </p>
+        </div>
+      </section>
+      <section class="templates-previa" aria-label="Prévia do template">
+        <header><h3 id="previa-nome"></h3>
+          <button type="button" id="previa-ampliar">Ampliar</button>
+        </header>
+        <div class="previa-abas">
+          <button type="button" id="previa-miolo">Miolo</button>
+          <button type="button" id="previa-capa">Capa</button>
+        </div>
+        <iframe id="previa-folha" title="Exemplo de formatação" sandbox="allow-same-origin"></iframe>
+        <div id="previa-medidas"></div>
+        <footer>
+          <button type="button" id="previa-cancelar">Cancelar</button>
+          <button type="button" id="previa-aplicar" class="principal">Aplicar</button>
+        </footer>
+      </section>
     </div>
   </div>
 
