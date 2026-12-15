@@ -21,6 +21,7 @@ import { gerarPaginasPosTextuaisUspIfsc } from '../perfis/pretextuais-usp-ifsc.m
 import { paginaFolhaRegistroTeseIta } from '../perfis/pretextuais-tese-ita.mts';
 import { fatiaDePalavras } from './fatias.ts';
 import { ehGrupoDeExercicio, grupoDoMaterial, materialDoDocumento, nomeDoGrupo } from '../material.mts';
+import { conteudoDepoisDaFolha } from '../blocks/folha-atividade.mts';
 
 function blocoTemConteudo(b: any): boolean {
   if (!b || !b.dados) return false;
@@ -232,7 +233,36 @@ export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas
     }
     const col = composicao === 'uma-coluna' || composicao === 'poster' || fluxoEntreColunas
       ? COLUNA.TEXTO : (b.coluna || colunaDoGrupo?.get(nomeGrupo) || def.colunaPadrao);
-    const fatias = def.fatias(b, ctx);
+    // A FOLHA DE ATIVIDADE consome, como conteúdo dela, os blocos seguintes até
+    // o próximo `folha`/`capitulo`. Eles são renderizados pelo MESMO `fatias` de
+    // sempre (e já passaram pelo filtro do `material.mts` em `docVisivel`), mas
+    // o HTML entra dentro da página inteira da folha em vez de virar fatias
+    // soltas no fluxo. O callback adia a renderização até depois do cabeçalho,
+    // para notas de rodapé e lacunas seguirem a ordem do texto na folha.
+    let fatias: any[];
+    if (b.tipo === TIPO_BLOCO.FOLHA) {
+      const faixa = conteudoDepoisDaFolha(doc.blocks, indiceBloco);
+      let conteudo: Array<{ id?: string; tipo?: string; dados?: Record<string, unknown>; html: string }> | null = null;
+      const renderizarConteudo = () => {
+        if (conteudo) return conteudo;
+        conteudo = [];
+        for (const filho of faixa.blocos) {
+          const defFilho = registry[filho.tipo ?? ''];
+          if (!defFilho?.fatias) continue;
+          const fatiasFilho = defFilho.fatias(filho, ctx) as any[];
+          const html = fatiasFilho
+            .map((fatia) => String(fatia?.html || fatia?.prancha?.html || ''))
+            .join('');
+          if (html) conteudo.push({ id: filho.id, tipo: filho.tipo, dados: filho.dados, html });
+        }
+        return conteudo;
+      };
+      fatias = def.fatias(b, { ...ctx, folhaConteudo: renderizarConteudo }) as any[];
+      // Pula os blocos que já foram consumidos pela folha.
+      indiceBloco = faixa.fim - 1;
+    } else {
+      fatias = def.fatias(b, ctx) as any[];
+    }
     // No fluxo entre colunas, o exercício tenta ficar inteiro na mesma coluna.
     if (fluxoEntreColunas && nomeGrupo && configGrupo && ehGrupoDeExercicio(configGrupo)) {
       for (const fatia of fatias) fatia.grupoNaColuna = nomeGrupo;

@@ -10,7 +10,7 @@ FORMATO = 'meutemplate/ndjson/1'
 FORMATOS = (FORMATO, 'artbook/ndjson/1')
 TIPO_PARA_CHAVE = {
     'capitulo': 'c', 'secao': 's', 'paragrafo': 'p', 'equacao': 'e',
-    'prancha': 'P', 'tabela': 't', 'figura': 'f', 'codigo': 'k',
+    'prancha': 'P', 'folha': 'F', 'tabela': 't', 'figura': 'f', 'codigo': 'k',
     'referencia': 'r', 'lista': 'l', 'nota-lateral': 'n', 'citacao': 'q',
     'espaco-resposta': 'R', 'linha-do-tempo': 'L',
     'pretextuais-ita': 'I', 'pretextuais-unifesp': 'U',

@@ -1,0 +1,472 @@
+/* filepath: web/css/atividade-folha.css
+ * ============================================================================
+ * FOLHA DE ATIVIDADE — a página inteira do bloco `folha`.
+ *
+ * Reusa a página da Prancha (`.papel-prancha` / `.prancha-conteudo`) e restringe
+ * o visual à folha que contém `.folha-atividade`: papel branco, margens da
+ * mancha e fólio no rodapé da própria folha. Todas as medidas saem das variáveis
+ * do editor (`--mancha-*`, `--fio`, `--corpo`, `--entrelinha`…), para a folha
+ * acompanhar o perfil e a composição sem números soltos.
+ * ============================================================================ */
+@layer componentes {
+  :root {
+    --folha-pauta-linha: color-mix(in srgb, var(--rulegray) 38%, transparent);
+    /* Mesmo passo do `pauta-svg` do bloco de resposta (linhas de 9 mm, quadros
+       de 5 mm): o fundo da caixa e o vetor impresso caem no mesmo lugar. */
+    --folha-pauta-passo: 9mm;
+    --folha-quadro-passo: 5mm;
+  }
+
+  /* A página da folha é uma página de papel comum — o `:has()` não deixa as
+     regras vazarem para as pranchas de verdade. */
+  .papel-prancha:has(.folha-atividade) { background: #fff; }
+  .papel-prancha:has(.folha-atividade) > .folio { display: none; }
+  .papel-prancha:has(.folha-atividade) > .prancha-conteudo {
+    display: block; justify-content: initial; align-items: initial;
+  }
+  .papel .folha-atividade { height: 100%; }
+
+  .folha-atividade {
+    display: flex; flex-direction: column;
+    box-sizing: border-box;
+    color: var(--ink);
+    font-family: 'TeX Gyre Heros', Helvetica, Arial, sans-serif;
+    font-size: var(--corpo); line-height: var(--entrelinha);
+    /* Nas colunas estreitas da folha, justificar abria vãos enormes entre as
+       palavras. A folha é toda alinhada à esquerda e sem hifenização. */
+    text-align: left; hyphens: manual;
+    -webkit-hyphens: manual;
+    --folha-vao: calc(var(--entrelinha) * 0.85);
+    --folha-foco: #1456b8;   /* azul escuro: contraste no papel branco nos dois temas do editor */
+    /* Medidas do HTML de referência (A4 794×1123 px = 96 dpi): 1 px = .75 pt.
+       O vão das duas colunas segue a especificação do modelo (27 mm). */
+    --folha-colunas-vao: 27mm;
+    --folha-leitura-vao: 21pt;            /* 28 px */
+    --folha-leitura-aside-vao: 14.25pt;   /* 19 px */
+    --folha-leitura-aside-pad: 9.75pt;    /* 13 px */
+    --folha-matriz-borda: 2.25pt;         /* 3 px, borda de topo da matriz */
+    --folha-matriz-vao-linha: 18pt;       /* 24 px */
+    --folha-matriz-vao-coluna: 17.25pt;   /* 23 px */
+    --folha-mista-vao: 17.25pt;           /* 23 px */
+    --folha-mista-vao-baixo: 18.75pt;     /* 25 px */
+  }
+
+  /* --- cabeçalho: linha de identificação + título serifado ---------------- */
+  .folha-atividade-cabecalho {
+    padding-bottom: calc(var(--entrelinha) * 1.1);
+    margin-bottom: calc(var(--entrelinha) * 1.2);
+    border-bottom: calc(var(--fio) * 3) solid var(--ink);
+  }
+  .folha-atividade-identificacao {
+    display: flex; flex-wrap: wrap; gap: calc(var(--nota-ent) * 1.4);
+    margin-bottom: calc(var(--entrelinha) * 0.8);
+    font-size: var(--nota); line-height: var(--nota-ent);
+    color: var(--notegray);
+  }
+  .folha-atividade-campo {
+    display: inline-flex; align-items: baseline; gap: .35em;
+    flex: 1 1 28%; min-width: 0;
+  }
+  .folha-atividade-campo b { font-weight: 700; color: var(--ink); }
+  .folha-atividade-linha {
+    flex: 1 1 auto; min-width: calc(var(--mancha-w) * 0.16);
+    border-bottom: var(--fio) solid var(--rulegray);
+  }
+  .folha-atividade-titulo {
+    margin: 0; color: var(--ink);
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: calc(var(--capitulo) * 1.15);
+    font-weight: 600; line-height: 1.12; letter-spacing: -0.02em;
+    text-align: left;
+  }
+  .folha-atividade-subtitulo {
+    margin: calc(var(--entrelinha) * 0.35) 0 0;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: var(--corpo); line-height: var(--entrelinha);
+    color: var(--notegray);
+  }
+  .folha-atividade-titulo:empty::before,
+  .folha-atividade-subtitulo:empty::before {
+    content: attr(data-placeholder); opacity: .55; pointer-events: none;
+  }
+
+  /* --- aviso de conteúdo maior que a página -------------------------------- */
+  .folha-atividade-aviso {
+    margin: 0 0 calc(var(--entrelinha) * 0.5);
+    padding: calc(var(--nota-ent) * 0.45) calc(var(--nota) * 0.8);
+    border: calc(var(--fio) * 2) solid var(--mustard);
+    background: var(--codetop);
+    color: var(--ink);
+    font-size: var(--nota); line-height: var(--nota-ent);
+    font-weight: 700;
+  }
+
+  /* --- áreas (no modelo `caixas`, uma só, de largura total) ---------------- */
+  .folha-atividade-areas {
+    flex: 1 1 auto; min-height: 0;
+    display: flex; flex-direction: column; gap: var(--folha-vao);
+  }
+  .folha-atividade-area {
+    flex: 1 1 auto; min-height: 0; min-width: 0; overflow: hidden;
+    box-sizing: border-box;
+    padding: calc(var(--entrelinha) * 0.75);
+    border: var(--fio) solid var(--rulegray);
+    background-color: #fff;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  /* Regras do Artbook que justificam texto (parágrafo, lista, nota, citação,
+     legenda, rodapé, tabela) precisam ser desfeitas DENTRO da folha: o
+     `text-align: left` herdado não vence um `text-align: justify` declarado no
+     próprio elemento. */
+  .folha-atividade .par,
+  .folha-atividade .lista li,
+  .folha-atividade .nota-lateral > .conteudo,
+  .folha-atividade .citacao,
+  .folha-atividade .legenda,
+  .folha-atividade .credito-programa,
+  .folha-atividade .rodape,
+  .folha-atividade .tabela-grade,
+  .folha-atividade .tabela-grade th,
+  .folha-atividade .tabela-grade td,
+  .folha-atividade .espaco-resposta .gabarito {
+    text-align: left;
+    hyphens: manual;
+    -webkit-hyphens: manual;
+  }
+  .folha-atividade-item { min-width: 0; text-align: left; }
+  .folha-atividade-item + .folha-atividade-item { margin-top: var(--folha-vao); }
+  .folha-atividade-item > .par:first-child { margin-top: 0; }
+
+  /* O papel da folha vale SÓ dentro das caixas de resposta com linhas ou
+     quadriculado: a área fica em branco, como no `.paper-lines .response` da
+     referência. Caixa em branco e desenho continuam opacos e sem pauta. */
+  .folha-atividade[data-papel="pautado"] .espaco-resposta[data-estilo="linhas"],
+  .folha-atividade[data-papel="quadriculado"] .espaco-resposta[data-estilo="quadriculado"] {
+    background-color: #fff;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .folha-atividade[data-papel="pautado"] .espaco-resposta[data-estilo="linhas"] {
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0 calc(var(--folha-pauta-passo) - var(--fio)),
+      var(--folha-pauta-linha) calc(var(--folha-pauta-passo) - var(--fio)) var(--folha-pauta-passo)
+    );
+  }
+  .folha-atividade[data-papel="quadriculado"] .espaco-resposta[data-estilo="quadriculado"] {
+    background-image:
+      linear-gradient(var(--folha-pauta-linha) var(--fio), transparent var(--fio)),
+      linear-gradient(90deg, var(--folha-pauta-linha) var(--fio), transparent var(--fio));
+    background-size: var(--folha-quadro-passo) var(--folha-quadro-passo);
+  }
+  /* Na TELA o fundo acima é a pauta; no papel impresso quem desenha é o
+     `.pauta-svg` vetorial (sobrevive a imprimir sem fundos). Evita duas séries
+     de linhas no mesmo lugar. */
+  @media screen {
+    .folha-atividade[data-papel="pautado"] .espaco-resposta[data-estilo="linhas"] .pauta-svg,
+    .folha-atividade[data-papel="quadriculado"] .espaco-resposta[data-estilo="quadriculado"] .pauta-svg {
+      display: none;
+    }
+  }
+
+  /* --- modelos de página ---------------------------------------------------
+     Cada modelo diz quais áreas existem; os blocos já foram distribuídos pelo
+     modelo puro (`folha-atividade.mts`). A grade aqui só desenha o arranjo. */
+
+  /* Duas colunas de mesma largura, com esquerda e direita fixas (sem
+     espelhamento de par/ímpar: é folha de atividade, não livro). */
+  .folha-atividade[data-modelo="colunas"] .folha-atividade-areas {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: var(--folha-colunas-vao);
+  }
+
+  /* Texto à esquerda (.9fr) e atividades à direita (1.2fr). O texto de leitura
+     é serifado e maior; a nota de fonte (`aside`, ex.: uma Nota lateral) fica
+     no fim da área, separada por um fio. */
+  .folha-atividade[data-modelo="leitura"] .folha-atividade-areas {
+    display: grid;
+    grid-template-columns: minmax(0, .9fr) minmax(0, 1.2fr);
+    column-gap: var(--folha-leitura-vao);
+  }
+  .folha-atividade[data-modelo="leitura"] .folha-atividade-area[data-area="a"] {
+    display: flex; flex-direction: column;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 1.143em; line-height: 1.85;
+    text-align: left; hyphens: manual;
+  }
+  .folha-atividade[data-modelo="leitura"] .folha-atividade-area[data-area="a"] aside {
+    margin: var(--folha-leitura-aside-vao) 0 0;
+    padding-top: var(--folha-leitura-aside-pad);
+    border-top: var(--fio) solid var(--rulegray);
+    font-family: 'TeX Gyre Heros', Helvetica, Arial, sans-serif;
+    font-size: .688em; line-height: 1.6;
+    color: var(--notegray); text-align: left; hyphens: manual;
+  }
+  .folha-atividade[data-modelo="leitura"] .folha-atividade-area[data-area="a"] .folha-atividade-item:has(> aside) {
+    margin-top: auto;
+  }
+
+  /* Matriz 2×2: hipótese, procedimento, registro e conclusão. O rótulo da
+     área aparece no topo; a borda de topo é grossa e neutra, como no modelo
+     de referência. O espaço de resposta dentro da área ocupa o restante. */
+  .folha-atividade[data-modelo="investigacao"] .folha-atividade-areas {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: var(--folha-matriz-vao-linha) var(--folha-matriz-vao-coluna);
+  }
+  .folha-atividade[data-modelo="investigacao"] .folha-atividade-area {
+    display: flex; flex-direction: column;
+    border-top: var(--folha-matriz-borda) solid var(--rulegray);
+  }
+  .folha-atividade[data-modelo="investigacao"] .folha-atividade-area::before {
+    content: attr(data-rotulo);
+    flex: 0 0 auto;
+    margin-bottom: calc(var(--entrelinha) * .35);
+    font-size: var(--nota); line-height: var(--nota-ent);
+    font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+    color: var(--notegray);
+  }
+  .folha-atividade[data-modelo="investigacao"] .folha-atividade-item {
+    flex: 1 1 auto; min-height: 0;
+    display: flex; flex-direction: column;
+  }
+  .folha-atividade[data-modelo="investigacao"] .folha-atividade-item > .espaco-resposta {
+    flex: 1 1 auto; min-height: 0;
+    display: flex; flex-direction: column;
+  }
+  .folha-atividade[data-modelo="investigacao"] .folha-atividade-item > .espaco-resposta > .linhas {
+    flex: 1 1 auto;
+  }
+
+  /* Página mista: topo em duas colunas (1.2fr / .8fr), com o texto lacunado à
+     esquerda e o esquema/figura à direita; a área `c` atravessa a largura
+     toda embaixo. O texto lacunado usa a mesma serifa maior do modelo leitura. */
+  .folha-atividade[data-modelo="mista"] .folha-atividade-areas {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr);
+    grid-template-rows: minmax(0, auto) minmax(0, 1fr);
+    grid-template-areas: "a b" "c c";
+    gap: var(--folha-mista-vao-baixo) var(--folha-mista-vao);
+  }
+  .folha-atividade[data-modelo="mista"] .folha-atividade-area[data-area="a"] {
+    grid-area: a;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 1.143em; line-height: 2.5;
+  }
+  .folha-atividade[data-modelo="mista"] .folha-atividade-area[data-area="b"] { grid-area: b; }
+  .folha-atividade[data-modelo="mista"] .folha-atividade-area[data-area="c"] { grid-area: c; }
+
+  /* --- densidade compacta --------------------------------------------------
+     Espelha o `.compact-sheet` da referência: corpo menor, margens internas
+     enxutas, vãos das áreas e das caixas reduzidos e caixinhas de letra de
+     18px/10px (tabelas 10px). A meta é caber ~20 atividades curtas numa A4. */
+  .folha-atividade[data-densidade="compacta"] {
+    font-size: calc(var(--corpo) * 0.8);
+    line-height: 1.4;
+    --folha-vao: calc(var(--corpo) * 0.35);
+    --folha-colunas-vao: 6mm;
+    --folha-leitura-vao: 10pt;
+    --folha-leitura-aside-vao: 7pt;
+    --folha-leitura-aside-pad: 5pt;
+    --folha-matriz-vao-linha: 9pt;
+    --folha-matriz-vao-coluna: 8pt;
+    --folha-mista-vao: 8pt;
+    --folha-mista-vao-baixo: 9pt;
+  }
+  .folha-atividade[data-densidade="compacta"] .folha-atividade-cabecalho {
+    padding-bottom: .6em;
+    margin-bottom: .8em;
+  }
+  .folha-atividade[data-densidade="compacta"] .folha-atividade-identificacao {
+    gap: .7em;
+    margin-bottom: .5em;
+    font-size: .75em;
+    line-height: 1.25;
+  }
+  .folha-atividade[data-densidade="compacta"] .folha-atividade-titulo {
+    font-size: calc(var(--capitulo) * 0.9);
+  }
+  .folha-atividade[data-densidade="compacta"] .folha-atividade-subtitulo {
+    margin-top: .25em;
+    font-size: .9em;
+    line-height: 1.35;
+  }
+  .folha-atividade[data-densidade="compacta"] .folha-atividade-area {
+    padding: calc(var(--corpo) * 0.35);
+  }
+  .folha-atividade[data-densidade="compacta"] .folha-atividade-aviso {
+    margin-bottom: .35em;
+    padding: .25em .5em;
+    font-size: .85em;
+  }
+  .folha-atividade[data-densidade="compacta"] .folha-atividade-rodape {
+    margin-top: .5em;
+    padding-top: .3em;
+    font-size: .8em;
+    line-height: 1.3;
+  }
+  /* Caixas de resposta: menos enchimento, rótulo e gabarito proporcionais. */
+  .folha-atividade[data-densidade="compacta"] .espaco-resposta {
+    padding: 3pt 5pt 2pt;
+    border-radius: 2pt;
+  }
+  .folha-atividade[data-densidade="compacta"] .espaco-resposta[data-lado="sim"] {
+    gap: 5pt;
+  }
+  .folha-atividade[data-densidade="compacta"] .espaco-resposta[data-lado="sim"] > .espaco-resposta-caixa {
+    padding: 3pt 5pt 2pt;
+    border-radius: 2pt;
+  }
+  .folha-atividade[data-densidade="compacta"] .espaco-resposta .rotulo {
+    margin-bottom: 1.5pt;
+    font-size: .75em;
+    line-height: 1.2;
+  }
+  .folha-atividade[data-densidade="compacta"] .espaco-resposta .gabarito {
+    padding-block: .5mm;
+    font-size: .85em;
+    line-height: 1.35;
+  }
+  .folha-atividade[data-densidade="compacta"] .espaco-resposta[data-rotulo-flutuante="sim"] .rotulo {
+    top: -.55em;
+    padding: 0 2pt;
+  }
+  /* Caixinhas de letra: 18px de lado com 10px de letra (referência compacta). */
+  .folha-atividade[data-densidade="compacta"] .lacuna-em-letras {
+    gap: .35em;
+    margin-inline: 1pt;
+  }
+  .folha-atividade[data-densidade="compacta"] .lacuna-letra {
+    width: 18px;
+    height: 18px;
+    font-size: 10px;
+  }
+  .folha-atividade[data-densidade="compacta"] .exercicio-titulo {
+    gap: 2pt;
+    font-size: 1em;
+    line-height: 1.35;
+  }
+  .folha-atividade[data-densidade="compacta"] :is(.nota-lateral, .citacao) {
+    font-size: .85em;
+    line-height: 1.35;
+  }
+  .folha-atividade[data-densidade="compacta"] .tabela-grade {
+    font-size: 10px;
+    line-height: 1.35;
+  }
+  .folha-atividade[data-densidade="compacta"] .tabela-grade th,
+  .folha-atividade[data-densidade="compacta"] .tabela-grade td {
+    padding: 1pt 4pt 1pt 0;
+  }
+  .folha-atividade[data-densidade="compacta"] .tabela .legenda {
+    margin-top: 2pt;
+    font-size: 8px;
+    line-height: 1.3;
+  }
+  .folha-atividade[data-densidade="compacta"][data-modelo="leitura"] .folha-atividade-area[data-area="a"] {
+    line-height: 1.55;
+  }
+  .folha-atividade[data-densidade="compacta"][data-modelo="leitura"] .folha-atividade-area[data-area="a"] aside {
+    font-size: .8em;
+    line-height: 1.4;
+  }
+  .folha-atividade[data-densidade="compacta"][data-modelo="mista"] .folha-atividade-area[data-area="a"] {
+    line-height: 1.9;
+  }
+  .folha-atividade[data-densidade="compacta"][data-modelo="investigacao"] .folha-atividade-area::before {
+    margin-bottom: .2em;
+    font-size: .8em;
+    line-height: 1.2;
+  }
+
+  /* --- rodapé: modelo à esquerda, número da página à direita -------------- */
+  .papel { counter-increment: folha-pagina; }
+  .folha-atividade-rodape {
+    display: flex; justify-content: space-between; align-items: baseline;
+    gap: var(--nota);
+    margin-top: calc(var(--entrelinha) * 0.9);
+    padding-top: calc(var(--nota-ent) * 0.7);
+    border-top: var(--fio) solid var(--rulegray);
+    color: var(--notegray);
+    font-size: var(--nota); line-height: var(--nota-ent);
+    letter-spacing: .03em;
+  }
+  .folha-atividade-numero::before {
+    content: counter(folha-pagina, decimal-leading-zero);
+  }
+
+  /* Foco de edição da folha: acima de `.paginas [data-campo]:focus` (ui.css),
+     que zera o contorno. O azul fixo (`--folha-foco`) tem contraste no papel
+     branco também no tema escuro do editor, onde `--ui-acento` é claro. */
+  .paginas .folha-atividade [data-campo]:focus-visible,
+  .paginas .folha-atividade [contenteditable="true"]:focus-visible {
+    outline: 2px solid var(--folha-foco);
+    outline-offset: 2px;
+  }
+
+  /* Telas estreitas: a folha já é escalada pelo shell mobile; o conteúdo não
+     pode criar largura maior que a página. */
+  @media screen and (max-width: 600px) {
+    .folha-atividade,
+    .folha-atividade-areas,
+    .folha-atividade-area,
+    .folha-atividade-item { min-width: 0; max-width: 100%; }
+    .folha-atividade :is(table, img, svg, pre, code) { max-width: 100%; }
+  }
+
+  /* Impressão: A4 do perfil, sem sombras da bancada, tinta preta/cinza na pauta
+     e nas bordas e nenhum fundo colorido essencial. O aviso de estouro (que só
+     existe no HTML quando estoura) continua visível e em tinta. */
+  @media print {
+    .folha-atividade [data-placeholder]:empty::before { content: ''; }
+    /* Só na tela: dica de área vazia e indicador de "1 página". */
+    .folha-atividade-area-vazia,
+    .folha-atividade-estado { display: none; }
+    .paginas .papel-prancha:has(.folha-atividade) {
+      margin: 0;
+      border-radius: 0;
+      box-shadow: none;
+      break-after: page;
+      page-break-after: always;
+    }
+    .paginas .papel-prancha:has(.folha-atividade):last-child {
+      break-after: auto;
+      page-break-after: auto;
+    }
+    .folha-atividade,
+    .folha-atividade * {
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .folha-atividade[data-modelo] .folha-atividade-area,
+    .folha-atividade .espaco-resposta,
+    .folha-atividade .espaco-resposta[data-lado="sim"] > .espaco-resposta-caixa,
+    .folha-atividade .tabela-grade,
+    .folha-atividade .tabela-grade thead th { border-color: #555; }
+    .folha-atividade .pauta-svg path { stroke: #555; }
+    .folha-atividade .folha-atividade-linha { border-color: #555; }
+    .folha-atividade .folha-atividade-cabecalho,
+    .folha-atividade .folha-atividade-rodape { border-color: #222; }
+    .folha-atividade-aviso {
+      margin: 0 0 .5em;
+      border: 1pt solid #000;
+      background: transparent;
+      color: #000;
+    }
+    .folha-atividade .tabela-grade .tabela-linha-listrada { background: transparent; }
+    /* No papel a pauta é o vetor (`.pauta-svg`); o fundo da tela sai para não
+       duplicar os traços nem depender de fundo colorido. */
+    .folha-atividade[data-papel="pautado"] .espaco-resposta[data-estilo="linhas"],
+    .folha-atividade[data-papel="quadriculado"] .espaco-resposta[data-estilo="quadriculado"] {
+      background-image: none;
+    }
+    .paginas .folha-atividade [data-campo]:focus-visible,
+    .paginas .folha-atividade [contenteditable="true"]:focus-visible { outline: none; }
+    .folha-atividade .exercicio-titulo .num,
+    .folha-atividade .lacuna-resolvida { color: #333; }
+    .folha-atividade .codigo { background: #fff; }
+  }
+}

@@ -57,6 +57,10 @@ export const TIPO_BLOCO = {
   ESPACO_RESPOSTA: 'espaco-resposta',
   EXERCICIO_TITULO: 'exercicio-titulo',
   PRANCHA: 'prancha',
+  // Página A4 de atividade: o bloco guarda o cabeçalho (título, subtítulo,
+  // modelo) e os blocos comuns seguintes até o próximo `folha`/`capitulo` são
+  // o conteúdo dela (ver blocks/folha-atividade.mts).
+  FOLHA: 'folha',
   PRETEXTUAIS_FAPESP: 'pretextuais-fapesp',
   PRETEXTUAIS_ITA: 'pretextuais-ita',
   PRETEXTUAIS_UNIP: 'pretextuais-unip',

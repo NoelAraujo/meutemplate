@@ -36,6 +36,7 @@ import { citacao } from './registry/blocos/citacao.ts';
 import { codigo } from './registry/blocos/codigo.ts';
 import { equacao } from './registry/blocos/equacao.ts';
 import { prancha } from './registry/blocos/prancha.ts';
+import { folhaAtividade } from './registry/blocos/folha-atividade.ts';
 import { cronograma } from './registry/blocos/cronograma.ts';
 import { linhaDoTempo } from './registry/blocos/linha-do-tempo.ts';
 import { tabela } from './registry/blocos/tabela.ts';
@@ -77,6 +78,7 @@ export const blocks: Record<string, DefinicaoBloco> = {
   codigo,
   equacao,
   prancha,
+  folha: folhaAtividade,
   tabela,
   cronograma,
   'linha-do-tempo': linhaDoTempo,

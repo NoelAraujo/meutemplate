@@ -13,6 +13,7 @@
 
 import { TIPO_BLOCO, TIPO_LINHA_PRANCHA } from './constants.ts';
 import { PERFIL_PADRAO, VERSAO_PERFIL } from './perfis/documento.mts';
+import { areasDaFolha, folhaDoBloco } from './ui/inspetor-folha.mts';
 
 export interface BlocoEstado {
   id: string;
@@ -417,6 +418,19 @@ function aplicarDados(id: string | null | undefined, campo: string, valor: unkno
   if ((campo === '_papel' || campo === '_grupo') && String(valor ?? '').trim() === '') {
     delete b.dados[campo];
     return true;
+  }
+  // A área da folha segue a mesma regra: vazio (ou a área padrão 'a' num
+  // modelo de área única, como `caixas`) não é informação e SAI do bloco. Num
+  // modelo de várias áreas, 'a' é uma escolha explícita e fica guardada.
+  if (campo === '_area') {
+    const escolhida = String(valor ?? '').trim();
+    const folha = folhaDoBloco(doc.blocks, b.id);
+    const areas = folha ? areasDaFolha(folha) : [];
+    const areaUnicaPadrao = areas.length === 1 && areas[0]?.id === 'a';
+    if (escolhida === '' || (escolhida === 'a' && areaUnicaPadrao)) {
+      delete b.dados._area;
+      return true;
+    }
   }
   b.dados[campo] = valor;
   return true;

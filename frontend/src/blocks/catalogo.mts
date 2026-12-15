@@ -54,6 +54,7 @@ export const TIPOS_CATALOGO: readonly MetadadosTipoBloco[] = [
   { tipo: 'espaco-resposta', chaveCurta: 'R', nome: 'Espaço para resposta', descricao: 'Reserva linhas pautadas para o aluno escrever a resposta à mão na folha impressa.', aliases: ['resposta', 'answer-space', 'linhas-resposta'] },
   { tipo: 'exercicio-titulo', nome: 'Título de exercício', descricao: 'Dá nome e número automático ao exercício: 01 / Título.', aliases: ['exercise-title'] },
   { tipo: 'prancha', chaveCurta: 'P', nome: 'Prancha', descricao: 'Compõe uma página inteira com figuras e código.', aliases: ['plate'] },
+  { tipo: 'folha', chaveCurta: 'F', nome: 'Folha de atividade', descricao: 'Página inteira de atividade: cabeçalho, áreas de conteúdo e rodapé, com os blocos seguintes como conteúdo.', aliases: ['folha-atividade', 'worksheet', 'atividade'], perfis: ['artbook', 'pagina-limpa', 'pagina-duas-colunas'] },
   { tipo: 'pretextuais-ita', chaveCurta: 'I', nome: 'Páginas pré-textuais · ITA', descricao: 'Gera as páginas pré-textuais do ITA: TG na graduação e folha de rosto, resumos, listas e sumário na pós-graduação.', aliases: ['ita-front-matter'], perfis: ['tg-ita', 'tese-ita'] },
   { tipo: 'pretextuais-unip', nome: 'Páginas pré-textuais · TCC UNIP', descricao: 'Gera as páginas pré-textuais do perfil TCC UNIP.', aliases: ['unip-front-matter'], perfis: ['tcc-unip'] },
   { tipo: 'pretextuais-unifesp', chaveCurta: 'U', nome: 'Páginas pré-textuais · UNIFESP', descricao: 'Gera as páginas pré-textuais da tese ou dissertação da UNIFESP.', aliases: ['unifesp-front-matter'], perfis: ['tese-unifesp'] },
@@ -186,9 +187,22 @@ const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = 
     defaults: { titulo: 'Título do exercício' },
   },
   'espaco-resposta': {
-    campos: [campo('rotulo', 'texto', 'Rótulo impresso acima do espaço (ex.: Resposta, Cálculo).'), campo('linhas', 'texto', 'Quantidade de linhas/quadros de 1 a 30.'), campo('estilo', 'texto', 'Aparência do espaço de resposta.', { valores: ['linhas', 'quadriculado', 'caixa'], obrigatorio: false }), campo('resposta', 'area', 'Gabarito impresso dentro do espaço. Segue a regra das resoluções: some na versão do aluno, sem mudar a altura.', { obrigatorio: false })],
-    // `estilo` é OPCIONAL de propósito (projetos/blocos criados antes dele continuam
-    // válidos e caem em "linhas"). Por isso ele NÃO entra em `defaults`: a regra
+    campos: [
+      campo('rotulo', 'texto', 'Rótulo impresso acima do espaço (ex.: Resposta, Cálculo).'),
+      campo('linhas', 'texto', 'Quantidade de linhas/quadros de 1 a 30.'),
+      campo('estilo', 'texto', 'Aparência do espaço de resposta.', { valores: ['linhas', 'quadriculado', 'caixa'], obrigatorio: false }),
+      campo('resposta', 'area', 'Gabarito impresso dentro do espaço. Segue a regra das resoluções: some na versão do aluno, sem mudar a altura.', { obrigatorio: false }),
+      campo('rotuloFlutuante', 'booleano', 'Põe o rótulo como etiqueta sobre a borda superior da caixa, em caixa alta e com o fundo da folha.', { obrigatorio: false }),
+      campo('alturaMm', 'numero', 'Altura em mm (10 a 250); quando presente vale no lugar de linhas × 9 mm.', { obrigatorio: false }),
+      campo('papel', 'texto', 'Papel do espaço; prevalece sobre a aparência quando diferente de "herdar".', { valores: ['herdar', 'branco', 'pautado', 'quadriculado'], obrigatorio: false }),
+      campo('lado', 'texto', 'Texto opcional que ativa um segundo campo de resposta igual ao lado.', { obrigatorio: false }),
+      campo('rotuloLado', 'texto', 'Rótulo do segundo campo de resposta ao lado.', { obrigatorio: false }),
+      campo('respostaLado', 'area', 'Gabarito do segundo campo ao lado. Segue a regra das resoluções: some na versão do aluno, sem mudar a altura.', { obrigatorio: false }),
+      campo('desenho', 'booleano', 'Caixa de desenho: sem pauta, borda sólida e altura própria (padrão 60 mm).', { obrigatorio: false }),
+    ],
+    // `estilo` e os campos novos são OPCIONAIS de propósito (projetos/blocos
+    // criados antes deles continuam válidos; estilo ausente cai em "linhas" e os
+    // novos são ausência pura). Por isso eles NÃO entram em `defaults`: a regra
     // do catálogo é `defaults` == campos obrigatórios (ver catalogo.test.mjs).
     defaults: { rotulo: 'Resposta', linhas: '6' },
   },
@@ -241,6 +255,19 @@ const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = 
       temApendice: false, tituloApendice: '', conteudoApendice: '',
       temAnexo: false, tituloAnexo: '', conteudoAnexo: '',
     },
+  },
+  // A folha de atividade é a página inteira de exercícios: o cabeçalho mora
+  // nela; o conteúdo são os blocos comuns que vêm depois no documento.
+  folha: {
+    campos: [
+      campo('titulo', 'texto', 'Título serifado no topo da folha.', { inline: true }),
+      campo('subtitulo', 'texto', 'Linha de orientação abaixo do título.', { inline: true }),
+      campo('modelo', 'texto', 'Modelo da folha: caixas, colunas, leitura, investigacao ou mista.', { valores: ['caixas', 'colunas', 'leitura', 'investigacao', 'mista'] }),
+      campo('papel', 'texto', 'Fundo das áreas de resposta.', { valores: ['branco', 'pautado', 'quadriculado'] }),
+      campo('densidade', 'texto', 'Espaçamento do conteúdo da folha.', { valores: ['normal', 'compacta'] }),
+      campo('cabecalho', 'booleano', 'Imprime a linha Nome / Turma / Data acima do título.'),
+    ],
+    defaults: { titulo: '', subtitulo: '', modelo: 'caixas', papel: 'branco', densidade: 'normal', cabecalho: true },
   },
   'pretextuais-unip': {
     campos: [],

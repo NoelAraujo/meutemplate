@@ -44,6 +44,10 @@ import {
 } from '../material.mts';
 import { MODELOS, capacidadeDoModelo, gradeDoModelo, linhasComFigura, modeloAceitaRecorte, modeloPorId } from '../blocks/prancha.mts';
 import type { EntradaPrancha } from '../blocks/prancha.mts';
+import { MODELOS_FOLHA, modeloDaFolha } from '../blocks/folha-atividade.mts';
+import {
+  folhaDoBloco, htmlDaAreaDaFolha, htmlDoSeletorDeModeloDaFolha,
+} from './inspetor-folha.mts';
 import { COLUNA, DATA_ATTR, TIPO_BLOCO, TIPO_CAMPO, TIPO_LINHA_PRANCHA } from '../constants.ts';
 import { esc } from '../esc.ts';
 import { PALETAS, TIPOS_DE_FIGURA, camposDoTipo, opcoesEfetivas } from '../math/figuras-opcoes.mts';
@@ -62,6 +66,7 @@ import { GRUPO, GRUPOS_ABERTOS_PADRAO, agruparEmSecoes } from './grupos.ts';
 import type { IdGrupo } from './grupos.ts';
 import { ACOES_INLINE, calcularEstatisticasTexto, htmlEstatisticas, htmlBarraSintaxe } from './inspetor-stats.mts';
 import { criarCartaoDeImagem } from './inspetor-imagem.ts';
+import { htmlDasLacunas, removerLacuna, trocarLacuna } from './inspetor-lacunas.mts';
 import {
   acaoDoEvento, aoMudarEquacao, figuraDaAcao, htmlDoControle, opcoesPara, tipoEscolhido,
 } from './figura-controles.mts';
@@ -451,6 +456,39 @@ export function criarInspetor({
       cartao.outerHTML = htmlEstatisticas(calcularEstatisticasTexto(b.dados.texto));
     }
   }
+  /**
+   * Reconstrói só a lista de lacunas do inspetor, sem mexer no resto do painel.
+   * O bloco muda por fora do formulário (desfazer, edição direta na folha, um
+   * update remoto), e a lista precisa acompanhar sem perder o cursor de quem
+   * está digitando nem a rolagem do painel.
+   */
+  function atualizarLacunas(): void {
+    const b = estado.blocoPorId(estado.selecao);
+    if (!b) return;
+    const def = blocks[b.tipo] as unknown as DefinicaoInspetor;
+    // A referência retorna antes da lista no `htmlDoBloco` (e o BibTeX tem
+    // chaves duplas de verdade); não inventa uma seção que o desenho não tem.
+    if (b.tipo === TIPO_BLOCO.REFERENCIA || celulaEscolhida(b, def)) return;
+    const atuais = [...elInspetor.querySelectorAll<HTMLElement>('.inspetor-lacunas')];
+    // Quem está digitando a resposta já vê o valor no próprio campo; trocar o nó
+    // agora tiraria o foco e o cursor a cada pausa do redesenho adiado.
+    const foco = document.activeElement;
+    if (foco && atuais.some((secao) => secao.contains(foco))) return;
+    const { definicaoCampos } = camposDoFormulario(b, def);
+    let html = '';
+    for (const f of definicaoCampos) {
+      if (f.tipo === TIPO_CAMPO.TEXTO || f.tipo === TIPO_CAMPO.AREA) html += htmlDasLacunas(f.key, b.dados[f.key]);
+    }
+    const primeiro = atuais[0] ?? null;
+    const barra = elInspetor.querySelector('.barra-sintaxe-inline');
+    const pai = primeiro?.parentNode ?? barra?.parentNode ?? elInspetor;
+    const referencia = primeiro ?? barra;
+    const modelo = document.createElement('div');
+    modelo.innerHTML = html;
+    for (const nova of [...modelo.children]) pai.insertBefore(nova, referencia);
+    for (const secao of atuais) secao.remove();
+  }
+
   /** Lista as etiquetas do documento, para copiar no `\ref{}` do texto. */
   function ajudaEtiquetas(): string {
     const atuais = rotulos();
@@ -711,8 +749,8 @@ export function criarInspetor({
     return `<div class="ajuda" style="margin-bottom:8px">${notas.join(' ')}</div>`;
   }
 
-  /** O formulário do bloco inteiro (o caminho de sempre). */
-  function htmlDoBloco(b: BlocoInspetor, def: DefinicaoInspetor): string {
+  /** Os campos do formulário e os recortes que valem para o bloco. */
+  function camposDoFormulario(b: BlocoInspetor, def: DefinicaoInspetor) {
     // Campos com `inline: true` são editados na própria folha: aqui não aparecem,
     // para não existirem dois lugares dizendo a mesma coisa. O recorte só vale
     // nos mockups de célula fixa (grade e colunas), e o vão só nos mockups: no
@@ -731,6 +769,12 @@ export function criarInspetor({
       return true;
     });
     const temInline = definicaoCampos.some((f) => f.inline) || b.tipo === TIPO_BLOCO.PRANCHA;
+    return { definicaoCampos, campos, temInline, figuraComposta };
+  }
+
+  /** O formulário do bloco inteiro (o caminho de sempre). */
+  function htmlDoBloco(b: BlocoInspetor, def: DefinicaoInspetor): string {
+    const { definicaoCampos, campos, temInline, figuraComposta } = camposDoFormulario(b, def);
     let html = `<p class="vazio"><b>${esc(figuraComposta ? 'Figura composta' : def.label)}</b></p>`;
     html += '<div class="campo ocultar-bloco-opcao">'
       + `<label class="rotulo-checkbox campo-opcao"><input type="checkbox" data-key="_oculto"${b.dados._oculto === true ? ' checked' : ''}>`
@@ -785,6 +829,10 @@ export function criarInspetor({
     // Só a dica PRÓPRIA do bloco (a da Prancha, a da Tabela…): a linha genérica
     // "o texto é editado na folha" se repetia em todo bloco e foi removida — não
     // valia uma vez por bloco, e o manual já diz isso.
+    // O bloco de conteúdo dentro de uma folha escolhe em qual área do modelo
+    // daquela folha entra — a mesma regra do paginador (`folhaDoBloco`).
+    const folhaDona = folhaDoBloco(st.doc.blocks, b.id);
+    if (folhaDona) html += htmlDaAreaDaFolha(folhaDona, b);
     if (temInline && def.dicaInline && !figuraComposta) {
       html += `<div class="ajuda" style="margin-bottom:8px">${def.dicaInline}</div>`;
     }
@@ -1062,13 +1110,21 @@ export function criarInspetor({
         : (b.dados[f.key] ?? '');
       itens.push({
         chave: f.key,
-        html: f.tipo === TIPO_CAMPO.FIGURA
-          ? caixaDaFigura(b)
-          : campoHTML(f, valor),
+        html: b.tipo === TIPO_BLOCO.FOLHA && f.key === 'modelo'
+          ? htmlDoSeletorDeModeloDaFolha(f, valor)
+          : f.tipo === TIPO_CAMPO.FIGURA
+            ? caixaDaFigura(b)
+            : campoHTML(f, valor),
       });
     }
 
     html += agruparEmSecoes(itens, gruposAbertosConhecidos(abertos));
+    // Lacunas de atividade: o texto do bloco pode trazer várias; a lista edita
+    // cada uma. Vale para os campos `inline` também, porque é no texto escrito
+    // direto na folha que elas costumam aparecer.
+    for (const f of definicaoCampos) {
+      if (f.tipo === TIPO_CAMPO.TEXTO || f.tipo === TIPO_CAMPO.AREA) html += htmlDasLacunas(f.key, b.dados[f.key]);
+    }
     const textoComAtalhos = b.tipo === TIPO_BLOCO.PARAGRAFO || b.tipo === TIPO_BLOCO.CITACAO || b.tipo === TIPO_BLOCO.NOTA_LATERAL;
     if (textoComAtalhos) {
       html += htmlBarraSintaxe();
@@ -1260,10 +1316,54 @@ export function criarInspetor({
     return true;
   }
 
+  /** Edita uma lacuna pela lista do inspetor: reescreve só a marcação dela no campo. */
+  function aoEditarLacuna(e: Event): boolean {
+    const alvo = e.target instanceof Element ? e.target : null;
+    const item = alvo?.closest<HTMLElement>('[data-lacuna-indice]');
+    const b = estado.blocoPorId(estado.selecao);
+    if (!alvo || !item || !b) return false;
+    const campo = item.dataset.lacunaCampo ?? '';
+    const indice = Number(item.dataset.lacunaIndice);
+    const atual = String(b.dados[campo] ?? '');
+    let novo = atual;
+    if (alvo.closest('[data-lacuna-remover]')) {
+      if (e.type !== 'click') return true;
+      novo = removerLacuna(atual, indice);
+    } else if (alvo instanceof HTMLInputElement && alvo.hasAttribute('data-lacuna-resposta')) {
+      novo = trocarLacuna(atual, indice, { resposta: alvo.value });
+    } else if (alvo instanceof HTMLInputElement && alvo.hasAttribute('data-lacuna-letras')) {
+      novo = trocarLacuna(atual, indice, { letras: alvo.checked });
+    } else if (alvo instanceof HTMLInputElement && alvo.hasAttribute('data-lacuna-largura')) {
+      const mm = alvo.value === '' ? null : Math.max(5, Math.min(170, Number(alvo.value)));
+      novo = trocarLacuna(atual, indice, { largura: mm });
+    } else return false;
+    if (novo === atual) return true;
+    if (e.type !== 'input' || alvo instanceof HTMLInputElement && alvo.type === 'checkbox') estado.checkpoint();
+    estado.updateDados(b.id, campo, novo);
+    if (e.type === 'input' && alvo instanceof HTMLInputElement && alvo.type === 'text') agendar();
+    else { estado.salvar(); redesenhar({ inspetor: true }); }
+    return true;
+  }
+  elInspetor.addEventListener('click', (e: Event) => { aoEditarLacuna(e); });
+  elInspetor.addEventListener('change', (e: Event) => {
+    const alvo = e.target instanceof Element ? e.target : null;
+    if (alvo?.closest('[data-lacuna-indice]') && alvo.matches('input[type=checkbox], input[type=number]')) aoEditarLacuna(e);
+  });
+
   elInspetor.addEventListener('input', (e: Event) => {
+    const alvo = e.target instanceof Element ? e.target : null;
+    if (alvo?.closest('[data-lacuna-indice]')) {
+      if (alvo.matches('input[type=text]')) aoEditarLacuna(e);
+      return;
+    }
     if (aoEditarGrupo(e)) return;
     aoEditarCampo(e);
   });
+  // O desenho do documento também pode ter mudado o texto do bloco (desfazer,
+  // update remoto, edição na folha). A lista de lacunas é refeita por inteiro
+  // no `desenhar()`, mas o render comum não chama o inspetor; aqui ela se
+  // atualiza sozinha, sem tocar nos outros campos.
+  document.addEventListener('artbook:documento-renderizado', atualizarLacunas);
 
   // O texto da folha atualiza o state sem reconstruir o inspetor. Atualizamos
   // apenas este cartão, depois do listener de input do editor em #paginas.
@@ -1272,6 +1372,7 @@ export function criarInspetor({
     if (!alvo) return;
     if (paginas.contains(alvo) && alvo.closest<HTMLElement>('[data-id]')?.dataset.id === estado.selecao) {
       atualizarEstatisticas();
+      atualizarLacunas();
     }
     const campoPretextual = alvo.closest<HTMLElement>('[data-pretextual-direct]');
     if (!campoPretextual || !paginas.contains(campoPretextual)
@@ -1473,15 +1574,27 @@ export function criarInspetor({
       });
       return;
     }
-    // Modelo da prancha: troca o mockup e REPAGINA (a folha muda de desenho).
+    // Modelo da prancha/folha: troca o mockup e REPAGINA (a folha muda de desenho).
     const btnModelo = alvo.closest<HTMLButtonElement>('button[data-modelo]');
     if (btnModelo) {
       const bloco = estado.blocoPorId(estado.selecao);
-      if (!bloco || bloco.tipo !== TIPO_BLOCO.PRANCHA) return;
-      if (modeloPorId(bloco.dados.modelo).id === btnModelo.dataset.modelo) return;
-      estado.checkpoint();
-      estado.updateDados(bloco.id, 'modelo', btnModelo.dataset.modelo);
-      redesenhar({ inspetor: true });
+      if (!bloco) return;
+      const escolhido = btnModelo.dataset.modelo;
+      if (bloco.tipo === TIPO_BLOCO.PRANCHA) {
+        if (modeloPorId(bloco.dados.modelo).id === escolhido) return;
+        estado.checkpoint();
+        estado.updateDados(bloco.id, 'modelo', escolhido);
+        redesenhar({ inspetor: true });
+        return;
+      }
+      if (bloco.tipo === TIPO_BLOCO.FOLHA) {
+        if (!escolhido || !MODELOS_FOLHA.some((m) => m.id === escolhido)) return;
+        if (modeloDaFolha(bloco.dados.modelo).id === escolhido) return;
+        estado.checkpoint();
+        estado.updateDados(bloco.id, 'modelo', escolhido);
+        redesenhar({ inspetor: true });
+        return;
+      }
       return;
     }
     // Figura da equação: gerar, trocar ou remover.

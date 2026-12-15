@@ -23,6 +23,7 @@ Object.assign(insIcons, {
  cientifico: '<path d="M9 3h6M10 3v7l-6 9a1 1 0 0 0 1 2h14a1 1 0 0 0 1-2l-6-9V3M7 15h10"/>',
  cronograma: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M6 14h6M12 18h6"/>',
  prancha: '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M12 4v16M3 12h18"/>',
+ folha: '<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M8 7h8M8 11h4M8 15h8M8 18h6"/>',
  'nota-lateral': '<path d="M4 5h10v14H4zM18 7h3M18 11h3M18 15h3M7 9h4M7 13h4"/>',
  'linha-do-tempo': '<path d="M3 12h18M6 9v6M12 6v12M18 9v6"/><circle cx="6" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="18" cy="12" r="1.5"/>',
  indice: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
