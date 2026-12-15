@@ -1181,6 +1181,26 @@ function miniatura(p: ItemProjeto): HTMLElement {
   return el;
 }
 
+/**
+ * A folha em miniatura sobre uma pilha de folhas: quanto maior o projeto, mais
+ * folhas aparecem atrás (0, 1 ou 2). É só uma pista de tamanho; o número de
+ * páginas não vem na listagem. As folhas de trás são decoração e a lista as
+ * esconde (ver `.projeto-folha` no CSS).
+ */
+function pilhaDeFolhas(p: ItemProjeto): HTMLElement {
+  const el = document.createElement('span');
+  el.className = 'projeto-pilha';
+  const atras = p.erro ? 0 : (p.blocos ?? 0) >= 60 ? 2 : (p.blocos ?? 0) >= 12 ? 1 : 0;
+  for (let i = 0; i < atras; i += 1) {
+    const folha = document.createElement('span');
+    folha.className = 'projeto-folha';
+    folha.setAttribute('aria-hidden', 'true');
+    el.append(folha);
+  }
+  el.append(miniatura(p));
+  return el;
+}
+
 /** Os projetos que a visão, o template e a busca deixam ver, na ordem escolhida. */
 function projetosVisiveis(): ItemProjeto[] {
   const busca = semAcento($<HTMLInputElement>('busca-projetos').value.trim());
@@ -1377,7 +1397,7 @@ function cartao(p: ItemProjeto): HTMLElement {
     : atual ? 'Este é o projeto aberto' : `Abrir “${p.id}”`;
   const vitrine = document.createElement('span');
   vitrine.className = 'projeto-vitrine';
-  vitrine.append(miniatura(p));
+  vitrine.append(pilhaDeFolhas(p));
   const selos = document.createElement('span');
   selos.className = 'projeto-selos';
   if (atual || p.erro) {

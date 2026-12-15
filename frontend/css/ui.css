@@ -1983,10 +1983,23 @@ button.perigo:hover:not(:disabled) { background: var(--ui-erro); border-color: v
 .projeto-mini.quebrado { align-items: center; justify-content: center; background: repeating-linear-gradient(135deg, #fff 0 6px, #f6f1f1 6px 12px); }
 .projeto-mini.quebrado b { font-size: 26px; line-height: 1; color: #b3261e; }
 
+/* Pilha de folhas: as de trás saem de baixo da miniatura, inclinadas. */
+.projeto-pilha { position: relative; display: block; }
+.projeto-pilha .projeto-mini { position: relative; }
+.projeto-folha {
+  position: absolute; inset: 0; background: #fff; border: 1px solid #d5dbe6; border-radius: 1px;
+  box-shadow: 0 1px 3px #0000001a;
+}
+.projeto-folha:nth-child(1) { transform: translate(9px, 2px) rotate(5deg); }
+.projeto-folha:nth-child(2) { transform: translate(-9px, 3px) rotate(-5deg); }
+.projeto-pilha > .projeto-folha:only-of-type:nth-child(1) { transform: translate(8px, 2px) rotate(4deg); }
+.lista-projetos[data-modo="lista"] .projeto-pilha { display: contents; }
+.lista-projetos[data-modo="lista"] .projeto-folha { display: none; }
+
 /* Lista: o mesmo cartão em linha. */
 .lista-projetos[data-modo="lista"] .cartao-projeto { flex-direction: row; align-items: center; border-radius: var(--ui-raio); }
 .lista-projetos[data-modo="lista"] .linha-projeto-abrir { flex-direction: row; align-items: center; gap: 12px; padding: 6px 10px 6px 40px; min-height: 48px; }
-.lista-projetos[data-modo="lista"] .projeto-vitrine { height: 38px; width: 30px; flex: none; background: var(--ui-linha); border: 0; border-radius: 2px; overflow: hidden; display: block; }
+.lista-projetos[data-modo="lista"] .projeto-vitrine { height: 38px; width: 30px; flex: none; background: var(--ui-linha); border: 0; border-radius: 2px; overflow: hidden; display: block; place-items: start; }
 .lista-projetos[data-modo="lista"] .projeto-vitrine .projeto-mini { transform: scale(.3); transform-origin: top left; box-shadow: none; border-color: transparent; }
 .lista-projetos[data-modo="lista"] .projeto-corpo { flex: 1; padding: 0; flex-direction: row; align-items: baseline; gap: 14px; }
 .lista-projetos[data-modo="lista"] .linha-projeto-nome { flex: 1; }
