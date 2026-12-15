@@ -160,12 +160,12 @@ test('área sem conteúdo recebe data-vazia e a dica discreta; área com conteú
     assert.match(vazia, /data-vazia="sim"/u);
     assert.match(vazia, /class="folha-atividade-area-vazia"/u);
     assert.ok(vazia.includes(TEXTO_AREA_VAZIA));
-    assert.ok(vazia.includes('Área vazia — insira blocos aqui'));
+    assert.ok(vazia.includes('Arraste um bloco para cá'));
   }
   // Folha inteira vazia (modelo caixas): a única área também mostra a dica.
   const semConteudo = renderFolha();
   assert.match(semConteudo, /data-area="a"[^>]*data-vazia="sim"/u);
-  assert.match(semConteudo, /<p class="folha-atividade-area-vazia">Área vazia — insira blocos aqui<\/p>/u);
+  assert.match(semConteudo, /<p class="folha-atividade-area-vazia">Arraste um bloco para cá<\/p>/u);
 });
 
 test('áreas têm role=group e aria-label "Área: <rótulo>"; o rótulo visível fica em data-rotulo', () => {

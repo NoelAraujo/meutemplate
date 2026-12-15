@@ -15,7 +15,7 @@ import { GUIA_RECURSOS, NOME_DO_GUIA } from './guia-recursos.mts';
  * arquivo, não resposta no chat). Subir este número regrava os arquivos que
  * ainda têm o marcador de uma versão anterior.
  */
-export const VERSAO_ARQUIVOS_INSTRUCOES = 29;
+export const VERSAO_ARQUIVOS_INSTRUCOES = 30;
 const MARCADOR = `gerado pelo editor Artbook: instrucoes v${VERSAO_ARQUIVOS_INSTRUCOES}`;
 
 export interface ResultadoInstrucoesPasta {

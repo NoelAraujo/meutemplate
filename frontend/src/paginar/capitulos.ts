@@ -249,7 +249,9 @@ export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas
         for (const filho of faixa.blocos) {
           const defFilho = registry[filho.tipo ?? ''];
           if (!defFilho?.fatias) continue;
-          const fatiasFilho = defFilho.fatias(filho, ctx) as any[];
+          // O filho precisa saber a folha dona e a versão da prova: é o que
+          // embaralha as alternativas da questão (e o gabarito acompanha).
+          const fatiasFilho = defFilho.fatias(filho, { ...ctx, folhaId: b.id, folhaVersao: b.dados?.versao ?? '' }) as any[];
           const html = fatiasFilho
             .map((fatia) => String(fatia?.html || fatia?.prancha?.html || ''))
             .join('');

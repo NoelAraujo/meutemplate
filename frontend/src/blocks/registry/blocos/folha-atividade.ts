@@ -8,6 +8,8 @@ import {
   MODELOS_FOLHA, TEXTO_AREA_VAZIA, areaDoBloco, densidadeDaFolha, modeloDaFolha, papelDaFolha,
   rotuloAcessivelDaArea, rotuloAcessivelDaFolha, textoEstadoDaFolha, transbordou,
   agruparTeXDaFolha, opcoesTeXDaFolha, type ItemTeXDaFolha,
+  FORMATOS_FOLHA, ROTULO_FORMATO_FOLHA, caixaDoFormato, camposDoCabecalho, formatoDaFolha,
+  ordemDeExibicaoDaFolha, textoDePontos, totalDePontos, versaoDaFolha, versaoEmbaralha,
 } from '../../folha-atividade.mts';
 import { medir, pxDe } from '../../../paginar/medidas.ts';
 
@@ -48,21 +50,27 @@ const AVISO_TRANSBORDO = '<div class="folha-atividade-aviso" role="status" aria-
   + 'Conteúdo maior que a página</div>';
 
 function htmlDaFolha({
-  bloco, cabecalho, areas, rodape, estourou,
+  bloco, cabecalho, areas, rodape, estourou, copia = false, par = false,
 }: {
   bloco: { id?: string; dados?: Record<string, unknown> };
   cabecalho: string;
   areas: string;
   rodape: string;
   estourou: boolean;
+  /** A segunda via do formato "duas por página": só leitura, sem ids nem campos. */
+  copia?: boolean;
+  /** Envolve a folha e a cópia com a linha de corte (só no HTML final, não na medição). */
+  par?: boolean;
 }): string {
   const d = bloco.dados ?? {};
   const modelo = modeloDaFolha(d.modelo);
+  const formato = formatoDaFolha(d.formato);
   const rotulo = rotuloAcessivelDaFolha(textoSimples(d.titulo || ''));
-  return `<section class="folha-atividade" role="group" aria-label="${esc(rotulo)}"`
+  const secao = `<section class="folha-atividade${copia ? ' folha-atividade-copia' : ''}" role="group" aria-label="${esc(rotulo)}"`
     + ` data-id="${esc(bloco.id)}" data-nome="Folha de atividade"`
     + ` data-modelo="${esc(modelo.id)}" data-papel="${esc(papelDaFolha(d.papel))}"`
-    + ` data-densidade="${esc(densidadeDaFolha(d.densidade))}"`
+    + ` data-densidade="${esc(densidadeDaFolha(d.densidade))}" data-formato="${formato}"`
+    + (versaoDaFolha(d.versao) ? ` data-versao="${versaoDaFolha(d.versao)}"` : '')
     + (d.cabecalho === false ? ' data-sem-identificacao="sim"' : '')
     + (estourou ? ' data-transbordou="sim"' : '') + '>'
     + cabecalho
@@ -70,6 +78,22 @@ function htmlDaFolha({
     + `<div class="folha-atividade-areas">${areas}</div>`
     + rodape
     + '</section>';
+  if (copia) return somenteLeitura(secao);
+  if (!par || formato !== FORMATOS_FOLHA.DUAS) return secao;
+  return '<div class="folha-atividade-par">' + secao
+    + '<div class="folha-atividade-corte" aria-hidden="true"><span>✂ recorte aqui</span></div>'
+    + htmlDaFolha({ bloco, cabecalho, areas, rodape, estourou, copia: true }) + '</div>';
+}
+
+/**
+ * A segunda via é um retrato: sai sem ids, campos editáveis e botões, para o
+ * editor e o leitor de tela enxergarem UMA folha só.
+ */
+function somenteLeitura(html: string): string {
+  return html
+    .replace(/<button\b[^>]*data-adicionar-area[\s\S]*?<\/button>/g, '')
+    .replace(/ (?:data-id|data-nome|data-campo|data-folha-bloco|contenteditable|spellcheck|data-lacuna)="[^"]*"/g, '')
+    .replace(/<section class="folha-atividade folha-atividade-copia" role="group"/, '<section class="folha-atividade folha-atividade-copia" aria-hidden="true"');
 }
 
 /**
@@ -93,15 +117,29 @@ function alturaDaParte(
   }), largura).altura;
 }
 
-/** O cabeçalho: linha Nome/Turma/Data (opcional), título serifado e subtítulo. */
-function htmlDoCabecalho(bloco: { id?: string; dados?: Record<string, unknown> }, ctx: ContextoBloco): string {
+/** O cabeçalho: escola, linha de identificação, título serifado e subtítulo. */
+function htmlDoCabecalho(
+  bloco: { id?: string; dados?: Record<string, unknown> }, ctx: ContextoBloco, totalPontos: number,
+): string {
   const d = bloco.dados ?? {};
-  const identificacao = d.cabecalho === false ? '' : '<div class="folha-atividade-identificacao">'
-    + '<span class="folha-atividade-campo"><b>Nome:</b><span class="folha-atividade-linha"></span></span>'
-    + '<span class="folha-atividade-campo"><b>Turma:</b><span class="folha-atividade-linha"></span></span>'
-    + '<span class="folha-atividade-campo"><b>Data:</b><span class="folha-atividade-linha"></span></span>'
-    + '</div>';
+  const campos = camposDoCabecalho(d).map((nome) =>
+    `<span class="folha-atividade-campo"><b>${esc(nome)}:</b><span class="folha-atividade-linha"></span></span>`);
+  if (d.nota === true && totalPontos > 0) {
+    campos.push(`<span class="folha-atividade-campo folha-atividade-campo-nota"><b>Nota:</b>`
+      + `<span class="folha-atividade-linha"></span><span class="folha-atividade-total">/ ${esc(String(totalPontos).replace('.', ','))}</span></span>`);
+  } else if (d.nota === true) {
+    campos.push('<span class="folha-atividade-campo folha-atividade-campo-nota"><b>Nota:</b><span class="folha-atividade-linha"></span></span>');
+  }
+  const identificacao = d.cabecalho === false ? ''
+    : `<div class="folha-atividade-identificacao">${campos.join('')}</div>`;
+  const escola = String(d.escola ?? '').trim();
+  const versao = versaoDaFolha(d.versao);
+  const faixa = escola || versao
+    ? '<div class="folha-atividade-escola">'
+      + (escola ? `<span>${esc(escola)}</span>` : '')
+      + (versao ? `<span class="folha-atividade-versao">Versão ${versao}</span>` : '') + '</div>' : '';
   return '<header class="folha-atividade-cabecalho">'
+    + faixa
     + identificacao
     + `<h2 class="folha-atividade-titulo"${editavel(bloco, 'titulo')} data-placeholder="Título da atividade">`
     + comMarcas({ texto: d.titulo || '', ctx, bloco, campo: 'titulo' }) + '</h2>'
@@ -110,9 +148,26 @@ function htmlDoCabecalho(bloco: { id?: string; dados?: Record<string, unknown> }
     + '</header>';
 }
 
+/**
+ * Embaralhando as questões, o número impresso (01 /, 02 /…) acompanha a ordem
+ * NOVA: as questões trocam de lugar, mas a prova continua contando 1, 2, 3.
+ */
+function renumerarTitulos(originais: ItemDeConteudo[], exibidos: ItemDeConteudo[]): ItemDeConteudo[] {
+  const padrao = /<span class="num">([^<]*) \/<\/span>/;
+  const numeros = originais.filter((i) => i.tipo === 'exercicio-titulo').map((i) => padrao.exec(i.html)?.[1] ?? '');
+  if (numeros.every((n) => !n)) return exibidos;
+  let proximo = 0;
+  return exibidos.map((item) => (item.tipo !== 'exercicio-titulo' ? item
+    : { ...item, html: item.html.replace(padrao, `<span class="num">${numeros[proximo++] ?? ''} /</span>`) }));
+}
+
 /** As áreas do modelo, cada uma com os blocos de conteúdo que escolheram `_area`. */
-function htmlDasAreas(bloco: { id?: string; dados?: Record<string, unknown> }, itens: ItemDeConteudo[]): string {
+function htmlDasAreas(bloco: { id?: string; dados?: Record<string, unknown> }, original: ItemDeConteudo[]): string {
   const modelo = modeloDaFolha(bloco.dados?.modelo);
+  // Versão B/C: as questões trocam de lugar dentro de cada área.
+  const itens = versaoEmbaralha(bloco.dados?.versao)
+    ? renumerarTitulos(original, ordemDeExibicaoDaFolha(original, modelo, bloco.id, bloco.dados?.versao))
+    : original;
   const porArea = new Map<string, string[]>();
   for (const area of modelo.areas) porArea.set(area.id, []);
   for (const item of itens) {
@@ -129,6 +184,10 @@ function htmlDasAreas(bloco: { id?: string; dados?: Record<string, unknown> }, i
       // o leitor de tela, sem mudar o texto que o CSS desenha (attr(data-rotulo)).
       + ` aria-label="${esc(rotuloAcessivelDaArea(area.rotulo))}" data-rotulo="${esc(area.rotulo)}"`
       + (vazia ? ' data-vazia="sim"' : '') + '>'
+      // Botão da tela: "+ Adicionar aqui" (some na impressão e fica fora do .tex).
+      + `<button type="button" class="folha-atividade-adicionar" data-adicionar-area="${esc(area.id)}"`
+      + ` contenteditable="false" aria-label="Adicionar bloco na área ${esc(area.rotulo)}">`
+      + '+ Adicionar aqui</button>'
       + conteudo.join('')
       // A dica só aparece na tela: o @media print esconde pela classe.
       + (vazia ? `<p class="folha-atividade-area-vazia">${esc(TEXTO_AREA_VAZIA)}</p>` : '')
@@ -141,13 +200,29 @@ function htmlDasAreas(bloco: { id?: string; dados?: Record<string, unknown> }, i
  * contador CSS). O número é só repetição visual e fica `aria-hidden`; o rodapé
  * inteiro NÃO fica, porque carrega o estado ao vivo (`aria-live="polite"`).
  */
-function htmlDoRodape(bloco: { dados?: Record<string, unknown> }, estourou: boolean): string {
+function htmlDoRodape(bloco: { dados?: Record<string, unknown> }, estourou: boolean, totalPontos = 0): string {
   const modelo = modeloDaFolha(bloco.dados?.modelo);
+  const formato = formatoDaFolha(bloco.dados?.formato);
+  const sufixo = formato === FORMATOS_FOLHA.PAGINA ? '' : ` · ${ROTULO_FORMATO_FOLHA[formato]}`;
   return '<footer class="folha-atividade-rodape">'
-    + `<span class="folha-atividade-rodape-rotulo">Folha de atividade · ${esc(modelo.rotulo)}</span>`
+    + `<span class="folha-atividade-rodape-rotulo">Folha de atividade · ${esc(modelo.rotulo)}${esc(sufixo)}`
+    + (totalPontos > 0 ? ` · Total: ${esc(textoDePontos(totalPontos))}` : '') + '</span>'
     + `<span class="folha-atividade-estado" aria-live="polite">${esc(textoEstadoDaFolha(estourou))}</span>`
     + '<span class="folha-atividade-numero" aria-hidden="true"></span>'
     + '</footer>';
+}
+
+/** O TeX dos filhos na ordem da versão; o número "01 /" dos títulos é refeito em sequência. */
+function ordenarTeXPelaVersao(
+  itens: ItemTeXDaFolha[], modelo: ReturnType<typeof modeloDaFolha>, folhaId: unknown, versao: unknown,
+): ItemTeXDaFolha[] {
+  const ordem = ordemDeExibicaoDaFolha(itens.map((i) => i.bloco), modelo, folhaId, versao);
+  const exibidos = ordem.map((bloco) => itens.find((i) => i.bloco === bloco)!).filter(Boolean);
+  const padrao = /\\textbf\{(\d+) \//;
+  const numeros = itens.filter((i) => i.bloco.tipo === 'exercicio-titulo').map((i) => padrao.exec(i.tex)?.[1] ?? '');
+  let proximo = 0;
+  return exibidos.map((i) => (i.bloco.tipo !== 'exercicio-titulo' || !numeros[proximo] ? i
+    : { ...i, tex: i.tex.replace(padrao, `\\textbf{${numeros[proximo++]} /`) }));
 }
 
 export const folhaAtividade: DefinicaoBloco = {
@@ -160,11 +235,24 @@ export const folhaAtividade: DefinicaoBloco = {
       opcoes: MODELOS_FOLHA.map((modelo) => [modelo.id, modelo.rotulo]),
       dica: 'o modelo define as áreas; use “Área” no bloco de conteúdo para escolher onde ele entra' },
     { key: 'papel', label: 'Fundo das áreas', tipo: TIPO_CAMPO.ESCOLHA,
-      opcoes: [['branco', 'Em branco'], ['pautado', 'Pautado'], ['quadriculado', 'Quadriculado']] },
+      opcoes: [['branco', 'Em branco'], ['pautado', 'Pautado'], ['quadriculado', 'Quadriculado'],
+        ['caligrafia', 'Caligrafia'], ['milimetrado', 'Milimetrado'], ['pontilhado', 'Pontilhado']] },
+    { key: 'formato', label: 'Formato da folha', tipo: TIPO_CAMPO.ESCOLHA,
+      opcoes: [['pagina', ROTULO_FORMATO_FOLHA.pagina], ['duas', ROTULO_FORMATO_FOLHA.duas], ['a5', ROTULO_FORMATO_FOLHA.a5]],
+      dica: 'Duas por página repete a atividade com uma linha de corte; A5 reserva um quarto do papel A4.' },
+    { key: 'versao', label: 'Versão da prova', tipo: TIPO_CAMPO.ESCOLHA,
+      opcoes: [['', 'Sem versão'], ['A', 'Versão A (ordem do autor)'], ['B', 'Versão B (embaralhada)'], ['C', 'Versão C (embaralhada)']],
+      dica: 'B e C embaralham as questões e as alternativas; o gabarito acompanha a ordem.' },
     { key: 'densidade', label: 'Densidade', tipo: TIPO_CAMPO.ESCOLHA,
       opcoes: [['normal', 'Normal'], ['compacta', 'Compacta']] },
-    { key: 'cabecalho', label: 'Linha Nome / Turma / Data', tipo: 'alternancia',
+    { key: 'cabecalho', label: 'Linha de identificação', tipo: 'alternancia',
       dica: 'imprime a identificação acima do título' },
+    { key: 'camposCabecalho', label: 'Campos da identificação', tipo: TIPO_CAMPO.TEXTO,
+      dica: 'Separados por vírgula, até 6. Vazio = Nome, Turma, Data.' },
+    { key: 'escola', label: 'Escola ou disciplina', tipo: TIPO_CAMPO.TEXTO,
+      dica: 'Aparece em letras pequenas acima da identificação.' },
+    { key: 'nota', label: 'Campo “Nota: ___ / total”', tipo: 'alternancia',
+      dica: 'O total é a soma dos pontos das questões da folha.' },
   ],
   defaults: defaultsDoTipo(TIPO_BLOCO.FOLHA),
   colunaPadrao: COLUNA.TEXTO,
@@ -175,13 +263,15 @@ export const folhaAtividade: DefinicaoBloco = {
     if (ctx.contadorLacunas) ctx.contadorLacunas.prox = 1;
     // Cabeçalho primeiro: ele pode conter nota de rodapé/lacuna, e a ordem dos
     // contadores tem de ser a ordem em que o texto aparece na folha.
-    const cabecalho = htmlDoCabecalho(b, ctx);
     const itens = conteudoDaFolha(ctx);
+    const totalPontos = totalDePontos(itens);
+    const cabecalho = htmlDoCabecalho(b, ctx, totalPontos);
     const areas = htmlDasAreas(b, itens);
     // Mede o rodapé com o texto do estado normal; se estourar, o estado final
     // muda o texto, mas o transbordo já está decidido (e só cresce, nunca some).
-    const rodapeBase = htmlDoRodape(b, false);
-    const { largura, altura: alturaDaMancha } = medidasDaMancha();
+    const rodapeBase = htmlDoRodape(b, false, totalPontos);
+    // O formato (duas por página, A5) diminui a caixa que o conteúdo pode ocupar.
+    const { largura, altura: alturaDaMancha } = caixaDoFormato(formatoDaFolha(b.dados?.formato), medidasDaMancha());
     // A altura REAL disponível para o conteúdo é a mancha menos o cabeçalho e o
     // rodapé — cada parte medida com o mesmo layout da folha, para as margens
     // do flex entrarem na conta. É a sobra (não a mancha cheia) que se compara
@@ -191,8 +281,8 @@ export const folhaAtividade: DefinicaoBloco = {
     const alturaConteudo = alturaDaParte(b, ctx, { areas }, largura);
     const alturaDisponivel = alturaDaMancha - alturaCabecalho - alturaRodape;
     const estourou = alturaDaMancha > 0 && transbordou(alturaConteudo, alturaDisponivel);
-    const rodape = htmlDoRodape(b, estourou);
-    const html = htmlDaFolha({ bloco: b, cabecalho, areas, rodape, estourou });
+    const rodape = htmlDoRodape(b, estourou, totalPontos);
+    const html = htmlDaFolha({ bloco: b, cabecalho, areas, rodape, estourou, par: true });
     return [{
       tipo: TIPO_BLOCO.FOLHA, id: b.id, nome: 'Folha de atividade',
       html: '', notas: [], fatiar: null,
@@ -209,7 +299,9 @@ export const folhaAtividade: DefinicaoBloco = {
     const d = b.dados ?? {};
     const modelo = modeloDaFolha(d.modelo);
     const bruto = (ctx as { folhaTeX?: unknown } | undefined)?.folhaTeX;
-    const itens = Array.isArray(bruto) ? bruto as ItemTeXDaFolha[] : [];
+    const originais = Array.isArray(bruto) ? bruto as ItemTeXDaFolha[] : [];
+    // Versão B/C: mesma ordem da tela, e os números dos títulos seguem a ordem nova.
+    const itens = versaoEmbaralha(d.versao) ? ordenarTeXPelaVersao(originais, modelo, b.id, d.versao) : originais;
     const porArea = agruparTeXDaFolha(itens, modelo);
     const titulo = paraLaTeX(String(d.titulo ?? '').trim());
     const subtitulo = paraLaTeX(String(d.subtitulo ?? '').trim());

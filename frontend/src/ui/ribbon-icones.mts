@@ -113,6 +113,7 @@ const POR_INSERCAO: Record<string, SimboloRibbon> = {
   "nota-lateral": "layout-sidebar-reverse",
   "prancha": "grid",
   "folha": "card-checklist",
+  "questao": "check2-square",
   "pretextuais": "files",
   "apendice": "file-earmark-plus",
   "anexo": "paperclip",

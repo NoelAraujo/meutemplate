@@ -4,6 +4,7 @@ import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
 import { attr, comMarcas, editavel, esc } from '../comum.ts';
 import type { DefinicaoBloco } from '../comum.ts';
 import { defaultsDoTipo } from '../../catalogo.mts';
+import { pontosDoBloco, textoDePontos } from '../../folha-atividade.mts';
 
 /**
  * TÍTULO DE EXERCÍCIO: "01 / Conte a porção".
@@ -19,6 +20,7 @@ export const exercicioTitulo: DefinicaoBloco = {
   naPaleta: false,
   fields: [
     { key: 'titulo', label: 'Título', tipo: TIPO_CAMPO.TEXTO, inline: true },
+    { key: 'pontos', label: 'Pontos', tipo: TIPO_CAMPO.TEXTO, dica: 'Vale na soma da folha. Ex.: 2 ou 0,5.' },
   ],
   defaults: defaultsDoTipo(TIPO_BLOCO.EXERCICIO_TITULO),
   colunaPadrao: COLUNA.TEXTO,
@@ -33,10 +35,12 @@ export const exercicioTitulo: DefinicaoBloco = {
     html: `<h3 class="exercicio-titulo"${attr(b, exercicioTitulo)}>`
       + `<span class="num">${esc(ctx.numeros?.get(b.id) || '')} /</span>`
       + `<span class="tit"${editavel(b, 'titulo')}>`
-      + `${comMarcas({ texto: b.dados?.titulo, ctx, bloco: b, campo: 'titulo' })}</span></h3>`,
+      + `${comMarcas({ texto: b.dados?.titulo, ctx, bloco: b, campo: 'titulo' })}</span>`
+      + (pontosDoBloco(b.dados) ? `<span class="pts">${esc(textoDePontos(pontosDoBloco(b.dados), true))}</span>` : '')
+      + '</h3>',
     notas: [], fatiar: null,
   }];
   },
-  toTeX: (b, ctx) => `\\par\\medskip\\noindent\\textbf{${ctx.numeros?.get(b.id) || ''} / ${paraLaTeX(b.dados?.titulo || '')}}\\par\\nopagebreak`,
+  toTeX: (b, ctx) => `\\par\\medskip\\noindent\\textbf{${ctx.numeros?.get(b.id) || ''} / ${paraLaTeX(b.dados?.titulo || '')}}${pontosDoBloco(b.dados) ? ` \\hfill\\textit{(${textoDePontos(pontosDoBloco(b.dados), true)})}` : ''}\\par\\nopagebreak`,
   resumo: (b, ctx) => `${ctx.numeros?.get(b.id) || ''} / ${textoSimples(b.dados?.titulo || '')}`,
 };

@@ -10,10 +10,10 @@
  * ============================================================================ */
 @layer componentes {
   :root {
-    --folha-pauta-linha: color-mix(in srgb, var(--rulegray) 38%, transparent);
+    --folha-pauta-linha: color-mix(in srgb, var(--rulegray) 80%, transparent);
     /* Mesmo passo do `pauta-svg` do bloco de resposta (linhas de 9 mm, quadros
        de 5 mm): o fundo da caixa e o vetor impresso caem no mesmo lugar. */
-    --folha-pauta-passo: 9mm;
+    --folha-pauta-passo: 7mm;
     --folha-quadro-passo: 5mm;
   }
 
@@ -469,4 +469,166 @@
     .folha-atividade .lacuna-resolvida { color: #333; }
     .folha-atividade .codigo { background: #fff; }
   }
+}
+
+/* "+ Adicionar aqui": só na tela, só enquanto a folha está em foco ou sob o mouse. */
+@layer componentes {
+  .folha-atividade-area { position: relative; }
+  .folha-atividade-adicionar {
+    position: absolute; top: 4px; right: 4px; z-index: 2; display: none; align-items: center; gap: 6px;
+    font: 600 10.5px/1 system-ui, sans-serif; padding: 3px 7px; cursor: pointer;
+    color: var(--editor-accent, #2f5fd0); background: var(--editor-ribbon, #fff);
+    border: 1px solid var(--editor-accent, #2f5fd0); border-radius: 4px;
+  }
+  .folha-atividade:hover .folha-atividade-adicionar,
+  .folha-atividade:focus-within .folha-atividade-adicionar { display: inline-flex; }
+  .folha-atividade:hover .folha-atividade-area,
+  .folha-atividade:focus-within .folha-atividade-area { outline: 1px dashed var(--editor-accent, #2f5fd0); outline-offset: -3px; }
+  .folha-atividade-adicionar:focus-visible { outline: 2px solid var(--editor-accent, #2f5fd0); outline-offset: 2px; }
+  .folha-atividade-area-vazia { text-align: center; opacity: .55; font-style: italic; }
+
+  .folha-area-menu {
+    position: fixed; z-index: 150; min-width: 190px; padding: 4px; display: grid; gap: 2px;
+    background: var(--editor-ribbon, #fff); color: var(--editor-text, #333);
+    border: 1px solid var(--editor-border, #ddd); border-radius: 8px; box-shadow: 0 8px 24px #0004;
+    font: 13px/1.2 system-ui, sans-serif;
+  }
+  .folha-area-menu button {
+    text-align: left; font: inherit; color: inherit; background: none; border: 0; border-radius: 4px;
+    padding: 8px 10px; cursor: pointer;
+  }
+  .folha-area-menu button:hover, .folha-area-menu button:focus-visible { background: var(--editor-selected, #e8ebfc); outline: none; }
+  @media print {
+    .folha-atividade-adicionar, .folha-area-menu { display: none; }
+  }
+}
+
+/* O papel da folha manda nas caixas de resposta com a pauta PADRÃO ("linhas"):
+   Branco tira as linhas, Pautado mantém, Quadriculado troca pelo quadriculado.
+   Caixa em branco e quadriculado escolhidos no próprio bloco não mudam. */
+@layer componentes {
+  .folha-atividade[data-papel="branco"] .espaco-resposta[data-estilo="linhas"] .pauta-svg,
+  .folha-atividade[data-papel="quadriculado"] .espaco-resposta[data-estilo="linhas"] .pauta-svg { display: none; }
+  .folha-atividade[data-papel="quadriculado"] .espaco-resposta[data-estilo="linhas"] {
+    background-color: #fff;
+    background-image:
+      linear-gradient(var(--folha-pauta-linha) var(--fio), transparent var(--fio)),
+      linear-gradient(90deg, var(--folha-pauta-linha) var(--fio), transparent var(--fio));
+    background-size: var(--folha-quadro-passo) var(--folha-quadro-passo);
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+
+/* --- mais papéis, formatos da folha, cabeçalho e questões ------------------
+   Tudo em `componentes`, sem !important. Os papéis valem para as caixas de
+   resposta com a pauta padrão (`linhas`), como o quadriculado; o fundo é
+   desenhado em CSS com `print-color-adjust: exact` para sair na impressão. */
+@layer componentes {
+  .folha-atividade[data-papel="caligrafia"] .espaco-resposta[data-estilo="linhas"] .pauta-svg,
+  .folha-atividade[data-papel="milimetrado"] .espaco-resposta[data-estilo="linhas"] .pauta-svg,
+  .folha-atividade[data-papel="pontilhado"] .espaco-resposta[data-estilo="linhas"] .pauta-svg { display: none; }
+
+  .folha-atividade[data-papel="caligrafia"] .espaco-resposta[data-estilo="linhas"],
+  .folha-atividade[data-papel="milimetrado"] .espaco-resposta[data-estilo="linhas"],
+  .folha-atividade[data-papel="pontilhado"] .espaco-resposta[data-estilo="linhas"] {
+    background-color: #fff;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  /* Caligrafia: linha de base cheia e linha do meio mais fraca, a cada 9 mm. */
+  .folha-atividade[data-papel="caligrafia"] .espaco-resposta[data-estilo="linhas"] {
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0 calc(4.5mm - var(--fio)),
+      color-mix(in srgb, var(--folha-pauta-linha) 55%, transparent) calc(4.5mm - var(--fio)) 4.5mm,
+      transparent 4.5mm calc(9mm - var(--fio)),
+      var(--folha-pauta-linha) calc(9mm - var(--fio)) 9mm
+    );
+  }
+  /* Milimetrado: malha de 1 mm e traço mais forte a cada 5 mm. */
+  .folha-atividade[data-papel="milimetrado"] .espaco-resposta[data-estilo="linhas"] {
+    background-image:
+      linear-gradient(var(--folha-pauta-linha) var(--fio), transparent var(--fio)),
+      linear-gradient(90deg, var(--folha-pauta-linha) var(--fio), transparent var(--fio)),
+      linear-gradient(color-mix(in srgb, var(--folha-pauta-linha) 45%, transparent) var(--fio), transparent var(--fio)),
+      linear-gradient(90deg, color-mix(in srgb, var(--folha-pauta-linha) 45%, transparent) var(--fio), transparent var(--fio));
+    background-size: 5mm 5mm, 5mm 5mm, 1mm 1mm, 1mm 1mm;
+  }
+  /* Pontilhado: um ponto a cada 5 mm. */
+  .folha-atividade[data-papel="pontilhado"] .espaco-resposta[data-estilo="linhas"] {
+    background-image: radial-gradient(circle, var(--folha-pauta-linha) 0.5mm, transparent 0.55mm);
+    background-size: 5mm 5mm;
+    background-position: 2.5mm 2.5mm;
+  }
+
+  /* --- formato: duas por página (com corte) e A5 -------------------------- */
+  .folha-atividade-par { display: flex; flex-direction: column; height: 100%; }
+  .papel .folha-atividade-par > .folha-atividade { flex: 1 1 0; height: auto; min-height: 0; overflow: hidden; }
+  .folha-atividade-corte {
+    flex: 0 0 8mm; position: relative; display: flex; align-items: center; justify-content: center;
+    font-size: var(--nota); color: var(--rulegray); text-transform: none; letter-spacing: 0;
+  }
+  .folha-atividade-corte::before {
+    content: ''; position: absolute; left: 0; right: 0; top: 50%;
+    border-top: calc(var(--fio) * 1.5) dashed currentColor;
+  }
+  .folha-atividade-corte span { position: relative; padding: 0 2mm; background: #fff; }
+  .folha-atividade-copia { pointer-events: none; user-select: none; }
+  .papel .folha-atividade[data-formato="a5"] {
+    width: 148mm; max-width: 100%; height: min(210mm, 100%); margin: 0 auto;
+    outline: calc(var(--fio) * 1.5) dashed color-mix(in srgb, var(--rulegray) 70%, transparent); outline-offset: 2mm;
+  }
+  .papel:has(.folha-atividade[data-formato="a5"]) .folha-atividade-areas { overflow: hidden; }
+
+  /* --- cabeçalho: escola e versão ----------------------------------------- */
+  .folha-atividade-escola {
+    display: flex; justify-content: space-between; gap: 6mm; margin-bottom: calc(var(--entrelinha) * .5);
+    font-size: var(--nota); line-height: var(--nota-ent); color: var(--rulegray);
+  }
+  .folha-atividade-versao {
+    margin-left: auto; padding: 0 2.4mm; border: calc(var(--fio) * 1.5) solid var(--ink); border-radius: 99px;
+    color: var(--ink); font-weight: 600; white-space: nowrap;
+  }
+  .folha-atividade-total { color: var(--rulegray); white-space: nowrap; }
+  .exercicio-titulo .pts {
+    flex: none; align-self: center; margin-left: auto; padding: 0 2mm;
+    border: calc(var(--fio) * 1.5) solid currentColor; border-radius: 99px;
+    font-size: var(--nota); font-weight: 600; white-space: nowrap;
+  }
+
+  /* --- questão: múltipla escolha, V/F, ligar, banco e ordenar -------------- */
+  .questao { break-inside: avoid; }
+  .questao-cabeca { display: flex; justify-content: space-between; align-items: baseline; gap: 3mm; }
+  .questao-enunciado { flex: 1 1 auto; min-width: 0; font-weight: 500; }
+  .questao-pontos {
+    flex: none; padding: 0 2mm; border: calc(var(--fio) * 1.5) solid currentColor; border-radius: 99px;
+    font-size: var(--nota); font-weight: 600; white-space: nowrap;
+  }
+  .questao-itens, .questao-coluna { list-style: none; margin: 1.6mm 0 0; padding: 0; }
+  .questao-item { display: flex; align-items: baseline; gap: 2.4mm; padding: .7mm 0; }
+  .questao-caixa {
+    flex: none; align-self: center; display: inline-flex; align-items: center; justify-content: center;
+    width: 4.4mm; height: 4.4mm; box-sizing: border-box; font-size: .78em; font-weight: 700;
+    border: calc(var(--fio) * 1.5) solid currentColor;
+  }
+  .questao[data-forma="multipla"] .questao-caixa { border-radius: 50%; }
+  .questao[data-forma="vf"] .questao-caixa, .questao[data-forma="ordenar"] .questao-caixa { border-radius: 1mm; }
+  .questao-marca { flex: none; font-weight: 600; min-width: 1.6em; }
+  .questao-texto { min-width: 0; }
+  .questao-item[data-correto="sim"] .questao-texto { font-weight: 700; }
+  .questao-gabarito { margin-top: 1.6mm; font-size: var(--nota); font-weight: 700; color: #1a6b3a; }
+  .questao-colunas { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14mm; }
+  .questao-par { display: flex; align-items: baseline; gap: 2mm; padding: 1.2mm 0; }
+  .questao-coluna:first-child .questao-texto { flex: 1 1 auto; }
+  .questao-ponto {
+    flex: none; align-self: center; width: 2.6mm; height: 2.6mm; box-sizing: border-box;
+    border: calc(var(--fio) * 1.5) solid currentColor; border-radius: 50%;
+  }
+  .questao-banco {
+    display: flex; flex-wrap: wrap; gap: 1.4mm 4mm; list-style: none; margin: 1.6mm 0 0; padding: 2.4mm 3mm;
+    border: calc(var(--fio) * 1.5) dashed currentColor; border-radius: 2mm; font-weight: 600;
+  }
+  .folha-atividade[data-densidade="compacta"] .questao-item { padding: .2mm 0; }
+  .folha-atividade[data-densidade="compacta"] .questao-par { padding: .5mm 0; }
 }

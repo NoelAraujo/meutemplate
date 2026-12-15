@@ -56,6 +56,8 @@ export const TIPO_BLOCO = {
   // Espaço para resposta ESCRITA À MÃO: as atividades são impressas em papel.
   ESPACO_RESPOSTA: 'espaco-resposta',
   EXERCICIO_TITULO: 'exercicio-titulo',
+  // Pergunta pronta (múltipla escolha, V/F, ligar colunas, banco de palavras, ordenar).
+  QUESTAO: 'questao',
   PRANCHA: 'prancha',
   // Página A4 de atividade: o bloco guarda o cabeçalho (título, subtítulo,
   // modelo) e os blocos comuns seguintes até o próximo `folha`/`capitulo` são

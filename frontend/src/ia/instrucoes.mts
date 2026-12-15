@@ -195,7 +195,13 @@ seguido dos blocos comuns com \`_grupo\` e \`_papel\`.
 Modelos e áreas: "caixas" (a), "colunas" (a esquerda, b direita), "leitura"
 (a texto, b atividades), "investigacao" (a hipótese, b procedimento, c registro,
 d conclusão) e "mista" (a texto, b esquema/figura, c largura total). Papel:
-branco, pautado ou quadriculado. Densidade: normal ou compacta. Escolha a área
+branco, pautado, quadriculado, caligrafia, milimetrado ou pontilhado. Densidade:
+normal ou compacta. Opcionais da folha: formato ("pagina", "duas" = duas cópias
+por página com linha de corte, ou "a5"), versao ("", "A", "B" ou "C": B e C
+embaralham as questões e as alternativas, e o gabarito acompanha), escola
+(texto pequeno acima da identificação), camposCabecalho (campos separados por
+vírgula, até 6; vazio = Nome, Turma, Data) e nota (booleano: imprime "Nota:
+___ / total"). Escolha a área
 com \`d._area\` no bloco de conteúdo; ausente ou fora do modelo, ele cai na
 primeira área e nunca some.
 Lacunas no texto: {{resposta}} sai em branco e numerada na versão do aluno, e
@@ -208,6 +214,17 @@ papel (herdar, branco, pautado ou quadriculado), desenho (booleano), lado (texto
 que ativa um segundo campo), rotuloLado e respostaLado. resposta e respostaLado
 são o GABARITO do professor: saem na versão do professor e somem na do aluno sem
 mudar a altura.
+Questão pronta ("T":"Q"): campos forma ("multipla", "vf", "ligar", "banco" ou
+"ordenar"), enunciado, itens (um por linha) e os opcionais resposta e pontos.
+Múltipla escolha: itens são as alternativas e resposta é a letra (B ou B, D).
+Verdadeiro ou falso: itens são as afirmações e resposta é V F V. Ligar colunas:
+cada item é "esquerda = direita" (a coluna direita é embaralhada pela folha).
+Banco de palavras: itens são as palavras (use {{palavra}} no texto). Ordenar:
+itens na ordem CERTA (a folha os embaralha). A resposta só aparece na versão do
+professor. exercicio-titulo e questao aceitam pontos (texto, ex.: "2" ou "0,5");
+a folha soma e mostra "Total" no rodapé, e a numeração dos exercícios recomeça
+em 01 a cada folha. Gabarito separado: gere uma folha a partir da barra da
+folha; no arquivo ela é uma folha com "_papel":"resolucao" (some para o aluno).
 Regras: a folha é UMA página — conteúdo demais gera o aviso visível "Conteúdo
 maior que a página" e não é dividido; não digite a numeração dos exercícios nem
 das lacunas; não use folha em template de universidade (só Artbook, Página limpa
@@ -221,6 +238,7 @@ Exemplo de linha da folha (todas as chaves do bloco):
 {"i":"bfolha01","T":"F","d":{"titulo":"Ciclo da água","subtitulo":"Leia e responda.","modelo":"mista","papel":"branco","densidade":"normal","cabecalho":true}}
 Depois dela, o conteúdo:
 {"i":"bp1","T":"p","d":{"texto":"A água {{evapora}} ao receber calor.","_papel":"enunciado","_area":"a"}}
+{"i":"bq1","T":"Q","d":{"forma":"multipla","enunciado":"Qual fase forma as nuvens?","itens":"Evaporação\nCondensação\nPrecipitação","resposta":"B","pontos":"1","_area":"b"}}
 {"i":"br1","T":"R","d":{"rotulo":"Resposta","linhas":"4","estilo":"linhas","rotuloFlutuante":true,"alturaMm":45,"papel":"branco","lado":"sim","rotuloLado":"Cálculo","resposta":"Vapor de água.","respostaLado":"Q = m·L","desenho":false}}`;
 
 // Versão do pacote: mesma lição, sem bloco JSON literal para o extrator não

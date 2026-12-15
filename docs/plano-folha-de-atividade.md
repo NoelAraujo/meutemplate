@@ -89,3 +89,31 @@ caixa, `resposta` como gabarito), `exercicio-titulo`, Prancha (página inteira).
 - [x] Versões aluno e professor geram `.tex` distintos.
 - [x] Teste de `gerarTeX` para cada modelo e compilação real do pacote exportado. (compilado com `artbook.cls`; o perfil `pagina-limpa` NÃO foi compilado aqui: falta `abntex2cite`/babel português no TeX Live local)
 - [~] Conferir que o PDF bate com a folha da tela (lado a lado). (estrutura confere nos 5 modelos; ajuste fino pendente: linha de base de alguns traços de lacuna)
+
+## Fase 8 — Nova experiência de uso (mockup `docs/prototipos/folha-atividade-ux.html`)
+Decisão: a largura em mm da lacuna vale só para o TRAÇO; nas caixinhas o tamanho segue o número de letras.
+- [x] Alça ⋮⋮ em cada bloco na folha (edição fluida DESLIGADA), linha de encaixe e área de destino destacada.
+- [x] Arrastar bloco entre posições e entre áreas da folha (grava `_area` sozinho); Alt+↑/↓ move o bloco focado; Ctrl+Z desfaz.
+- [x] Com a edição fluida LIGADA a alça some (texto manda); Alt+setas continua.
+- [x] Áreas visíveis ao focar a folha: zona tracejada com rótulo e botão "+ Adicionar aqui" (menu de blocos) que insere no fim DAQUELA área.
+- [x] Área vazia mostra "Arraste um bloco para cá".
+- [x] Botão "Lacuna ▾" com rótulo na barra de formato, popover Traço | Letra por letra + largura (só traço).
+- [x] Clicar numa lacuna existente abre popover: resposta, Traço/Letras, largura, "Desfazer lacuna".
+- [x] Ctrl+Shift+L repete a última escolha de lacuna.
+- [x] Galeria de modelos (cartões com miniatura e frase) ao inserir a folha; "Trocar modelo" na barra da folha, preservando o conteúdo.
+- [x] Barra da folha: modelo, papel, densidade, Aluno | Professor e indicador "1 página"/estouro.
+- [x] Verificação no navegador real: lacunas, galeria/barra, "+ Adicionar aqui" e arrastar (mouse e Alt+setas). Tema escuro e toque não testados.
+
+## Fase 9 — Flexibilidade para montar a atividade (por pedido do professor)
+Decisões: os recursos novos valem só nos templates autorais (mesmo bloco `folha`); modelos salvos ficam no navegador (`localStorage`), não no projeto; o gabarito separado é um SNAPSHOT editável (não se atualiza sozinho); a versão A/B/C embaralha só dentro de cada área e só com `exercicio-titulo` marcando o início da questão.
+- [x] 1. Duplicar folha (folha + conteúdo, ids novos) e "Salvar como modelo…" / "Inserir modelo salvo…" (menu "Mais" da barra).
+- [x] 2. Bloco `Questão` (`T:"Q"`): múltipla escolha, verdadeiro ou falso, ligar colunas, banco de palavras e ordenar passos; atalhos no "+ Adicionar aqui".
+- [x] 3. Pontos em `exercicio-titulo` e `questao`, total no rodapé, campo "Nota: ___ / total" e numeração dos exercícios que recomeça em 01 a cada folha.
+- [x] 4. Gerar folha de gabarito (respostas das questões, das caixas e das lacunas, na ordem da versão; some na versão do aluno).
+- [x] 5. Versões A/B/C da prova: B e C embaralham questões (com renumeração) e alternativas; o gabarito acompanha. No `.tex` também.
+- [x] 6. Formato da folha: página inteira, duas por página (linha de corte) e A5.
+- [x] 7. Cabeçalho configurável: campos de identificação à escolha (até 6), escola/disciplina e campo de nota.
+- [x] 8. Mais papéis: caligrafia, milimetrado e pontilhado.
+- [x] Instruções da IA e schema atualizados (`VERSAO_ARQUIVOS_INSTRUCOES` 30).
+- [x] Testes: puros (`folha-recursos`, `acoes-folha`), de desenho no paginador (`atividade-folha-recursos`) e navegador (formatos, papéis, questões, duplicar, gabarito, modelos salvos).
+- [ ] `.tex`: papéis novos, formato (duas por página / A5), escola, campos do cabeçalho e nota ainda NÃO têm equivalente no LaTeX (as questões, os pontos e a ordem da versão têm). Logo da escola não foi feito.

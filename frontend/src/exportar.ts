@@ -230,7 +230,9 @@ function corpo(doc: DocumentoExportavel, ctx: ContextoBloco, ctxOculto: Contexto
         itens.push({ bloco: filho, tex: blocoEmComentario(filho, defFilho, ctxOculto) });
         continue;
       }
-      const tex = defFilho.toTeX(filho, ctx).trim();
+      // A questão precisa da folha dona e da versão: embaralha igual à tela.
+      const folhaDona = doc.blocks[indiceFolha];
+      const tex = defFilho.toTeX(filho, { ...ctx, folhaId: folhaDona.id, folhaVersao: folhaDona.dados?.versao ?? '' }).trim();
       if (tex) itens.push({ bloco: filho, tex });
     }
     return { fim, itens };

@@ -270,6 +270,8 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
   // Exercícios correm pelo documento inteiro, com dois dígitos: "01 /".
   let exercicios = 0;
   for (const b of doc.blocks) {
+    // Cada folha de atividade recomeça em 01: a prova do aluno tem a questão 1.
+    if (b.tipo === 'folha') exercicios = 0;
     if (b.tipo === 'exercicio-titulo') numeros.set(b.id, String(++exercicios).padStart(2, '0'));
   }
   return { numeros, rotulos };

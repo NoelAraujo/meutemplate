@@ -46,7 +46,7 @@ test('o bloco folha está no catálogo, no registry e na paleta de Exercícios',
   assert.equal(tipo.chaveCurta, 'F');
   assert.equal(tipoPorNome('folha')?.tipo, 'folha');
   assert.deepEqual(tipo.campos.map((campo) => campo.chave).sort(),
-    ['cabecalho', 'densidade', 'modelo', 'papel', 'subtitulo', 'titulo']);
+    ['cabecalho', 'camposCabecalho', 'densidade', 'escola', 'formato', 'modelo', 'nota', 'papel', 'subtitulo', 'titulo', 'versao']);
   assert.equal(tipo.defaults.modelo, 'caixas');
   assert.equal(tipo.defaults.cabecalho, true);
   assert.ok(blocks.folha, 'folha ausente do registry');
