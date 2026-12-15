@@ -2,7 +2,7 @@ import { COLUNA } from '../../../constants.ts';
 import { paraLaTeX } from '../../../inline.ts';
 import { defaultsDoTipo } from '../../catalogo.mts';
 import { modeloLinhaDoTempo, type EventoDaLinha, type ModeloLinhaDoTempo } from '../../linha-do-tempo.mts';
-import { attr, esc, editavel, CAMPO_ETIQUETA, type DefinicaoBloco } from '../comum.ts';
+import { attr, comMarcas, esc, editavel, CAMPO_ETIQUETA, type DefinicaoBloco } from '../comum.ts';
 
 // ============================================================================
 // O desenho. As medidas são as do viewBox (1 unidade ≈ 1 mm na largura da
@@ -231,8 +231,9 @@ export const linhaDoTempo: DefinicaoBloco = {
       + (titulo ? `<strong class="lt-titulo">${esc(titulo)}</strong>` : '')
       + corpo
       + aviso
-      + `<figcaption>${esc(rotulo)}: ${esc(legenda)}`
-      + (credito ? ` <span class="lt-credito">— ${esc(credito)}</span>` : '')
+      // Legenda e crédito são texto marcado: `\citeonline{}` vira a citação.
+      + `<figcaption>${esc(rotulo)}: ${comMarcas({ texto: legenda, ctx, bloco: b, campo: 'legenda' })}`
+      + (credito ? ` <span class="lt-credito">— ${comMarcas({ texto: credito, ctx, bloco: b, campo: 'credito' })}</span>` : '')
       + '</figcaption></figure>';
     return [{ tipo: 'linha-do-tempo', id: b.id, nome: 'Linha do tempo', html, notas: [], fatiar: null }];
   },
@@ -241,6 +242,7 @@ export const linhaDoTempo: DefinicaoBloco = {
     const etiqueta = String(b.dados?.etiqueta || '').trim();
     const legenda = paraLaTeX(String(b.dados?.legenda || ''));
     const titulo = paraLaTeX(String(b.dados?.titulo || ''));
+    const credito = String(b.dados?.credito || '').trim();
     if (modelo.erro) return `\\par\\noindent\\textbf{Linha do tempo não gerada: ${paraLaTeX(modelo.erro)}}\\par\n`;
     const numero = '\\refstepcounter{figure}' + (etiqueta ? `\\label{${etiqueta}}` : '');
     const corpo = modelo.orientacao === 'vertical'
@@ -252,6 +254,8 @@ export const linhaDoTempo: DefinicaoBloco = {
       + '  \\begin{center}\n'
       + `  ${corpo}\n`
       + '  \\end{center}\n'
+      // Sem redefinir o crédito, o `.cls` imprimiria "Autoria Própria".
+      + (credito ? `  \\renewcommand{\\sidecaptioncredit}{${paraLaTeX(credito)}}\n` : '')
       + `  \\sidecaption[Figura \\thefigure]{${legenda || titulo}}\n`
       + `${aviso}\n`
       + '\\end{sidefigure}';
