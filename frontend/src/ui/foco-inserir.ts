@@ -1,3 +1,4 @@
+import { escolherModeloDaFolha } from './galeria-modelos-folha.ts';
 import { blocks } from '../blocks/registry.ts';
 import { MINIMO_DE_EVENTOS, serializarEventos } from '../blocks/linha-do-tempo.mts';
 import { novaFiguraComposta } from '../blocks/figura-composta.mts';
@@ -33,6 +34,7 @@ Object.assign(insIcons, {
 });
 
 Object.assign(insIcons, {
+ questao: '<circle cx="6" cy="7" r="2"/><circle cx="6" cy="15" r="2"/><path d="M11 7h9M11 15h9"/>',
  'espaco-resposta': '<path d="M4 10h9M4 15h12M4 20h16M16 4l3 3m-6 3 6-6 2 2-6 6-3 1z"/>',
  'diagrama-cuda': '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3M10 10h4v4h-4z"/>',
  exercicio: '<rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V3h6v2M8 11l1.5 1.5L12 10M14 11h2M8 17h8"/>',
@@ -149,7 +151,13 @@ export function criarInserirFoco({aoAdicionar,guardarImagem}: OpcoesInserirFoco)
   function adicionar(tipo:string,dados:Record<string,unknown>={}) {
     const def=(blocks as Record<string, {defaults: Record<string, unknown>}>)[tipo];
     if(!def) throw new Error(`Tipo de bloco indisponível: ${tipo}`);
-    aoAdicionar(tipo,{...structuredClone(def.defaults),...dados});
+    const base={...structuredClone(def.defaults),...dados};
+    // A folha nasce já no modelo escolhido numa galeria (não num padrão que o usuário só descobre depois).
+    if(tipo==='folha'&&dados.modelo===undefined){
+      void escolherModeloDaFolha().then((modelo)=>{ if(modelo) aoAdicionar(tipo,{...base,modelo}); });
+      return;
+    }
+    aoAdicionar(tipo,base);
   }
   function erro(mensagem:string) {
     let saida=flyout.querySelector<HTMLElement>('.fly-error');

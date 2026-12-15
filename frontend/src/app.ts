@@ -33,6 +33,11 @@ import { criarModoSugerir } from './ui/modo-sugerir.ts';
 import { tipoPretextualDoPerfil, TIPOS_PRETEXTUAIS } from './perfis/pretextual-do-perfil.mts';
 import { criarEditorMatematico, FONTES_MATEMATICAS } from './matematica.ts';
 import { criarBarraDeFormato } from './formatar.ts';
+import { criarPopoverLacuna } from './ui/lacuna-popover.ts';
+import { criarBarraDaFolha } from './ui/barra-folha.ts';
+import { criarAreaDaFolha } from './ui/area-folha.ts';
+import { criarArrastarBlocos } from './ui/arrastar-blocos.ts';
+import { tiposDoPerfil } from './blocks/catalogo.mts';
 import { criarPaleta } from './ui/palette.ts';
 import { dadosDaNotaLateral } from './ui/nota-lateral.ts';
 import { criarInspetor } from './ui/inspetor.ts';
@@ -948,6 +953,15 @@ estado.modoSugerir = criarModoSugerir({
 
 // Barra de formato na seleção (negrito, itálico, sublinhado, riscado…).
 criarBarraDeFormato({ paginas: elPaginas, area: elArea, aoTrocarFonte: limparCacheDeMedidas });
+criarPopoverLacuna({ paginas: elPaginas });
+criarBarraDaFolha({ paginas: elPaginas, area: elArea, renderizar: (opts) => renderizar(opts) });
+criarArrastarBlocos({ paginas: elPaginas, renderizar: (opts) => renderizar(opts), podeEditar: () => !noModoColaborativo() || !!estado.salaColaborativa?.editavel });
+criarAreaDaFolha({
+  paginas: elPaginas,
+  tiposPermitidos: () => new Set(tiposDoPerfil(document.documentElement.dataset.perfilDocumento || '').map((t) => t.tipo)),
+  inserir: (tipo, indice) => inserirNaFolha(tipo, indice, null, null, undefined),
+  renderizar: (opts) => renderizar(opts),
+});
 
 // Editor de equação (MathLive): clique numa equação da folha abre o painel.
 estado.editorMat = criarEditorMatematico({

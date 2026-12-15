@@ -4,6 +4,7 @@ import '../../../css/fontes-inline.css';
 import '../../../css/atividade.css';
 import '../../../css/atividade-resposta.css';
 import '../../../css/atividade-folha.css';
+import '../../../css/folha-barra.css';
 import '../../../css/comparar-versoes.css';
 import '../../../css/cronograma.css';
 import '../../../css/linha-tempo.css';

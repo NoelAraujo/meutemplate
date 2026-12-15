@@ -33,6 +33,7 @@
 //    a barra emite um `input` no campo — o mesmo caminho de quando se digita.
 // ============================================================================
 
+import { guardarUltimaEscolha, lerUltimaEscolha, type ModoLacuna } from './ui/lacuna-popover.mts';
 import { DATA_ATTR, CLASSE_CSS, ehCampoTextoCru } from './constants.ts';
 import { FONTES_INLINE, fonteInline, permiteFonteInline, type FonteInlineId } from './fontes-inline.mts';
 
@@ -72,17 +73,21 @@ interface BarraDeFormato {
  * Devolve false quando a seleção não serve (vazia, com quebra de linha ou com
  * `|`/`}`, que a sintaxe não comporta).
  */
-export function transformarEmLacuna(range: Range, letras: boolean): boolean {
+export function transformarEmLacuna(range: Range, letras: boolean, larguraMm: number | null = null): boolean {
   const texto = range.toString().replace(/\s+/g, ' ').trim();
   if (!texto || /[|{}]/.test(texto)) return false;
   const lacuna = document.createElement('span');
-  lacuna.setAttribute('data-lacuna', letras ? `${texto}|letras` : texto);
+  const marca = letras ? `${texto}|letras` : larguraMm ? `${texto}|${Math.round(larguraMm)}` : texto;
+  lacuna.setAttribute('data-lacuna', marca);
   lacuna.setAttribute('contenteditable', 'false');
   lacuna.textContent = texto;
   range.deleteContents();
   range.insertNode(lacuna);
   return true;
 }
+
+/** localStorage, ou null onde ele não existe (testes, modo privado). */
+const guardaLocal = (): Storage | null => { try { return window.localStorage; } catch { return null; } };
 
 export const campoAceitaFormato = (campo?: string): boolean => !ehCampoTextoCru(campo);
 
@@ -252,6 +257,23 @@ export function criarBarraDeFormato({ paginas, area, aoTrocarFonte }: OpcoesBarr
     menuFontes.append(botao);
   }
   barra.append(seletorFonte, menuFontes);
+
+  // Menu "Lacuna ▾": duas opções visuais e a largura do traço em botões (um
+  // <input> tomaria o foco, colapsaria a seleção e a barra sumiria).
+  const botaoLacuna = barra.querySelector<HTMLButtonElement>('#fmt-lacuna');
+  const menuLacuna = barra.querySelector<HTMLElement>('#fmt-lacuna-menu');
+  let larguraLacuna: number | null = lerUltimaEscolha(guardaLocal()).largura;
+  function marcarLargura(): void {
+    menuLacuna?.querySelectorAll<HTMLButtonElement>('[data-lacuna-largura]').forEach((b) => {
+      const v = b.dataset.lacunaLargura ? Number(b.dataset.lacunaLargura) : null;
+      b.setAttribute('aria-pressed', String(v === larguraLacuna));
+    });
+  }
+  marcarLargura();
+  function fecharLacuna(): void {
+    if (!menuLacuna || !botaoLacuna) return;
+    menuLacuna.hidden = true; botaoLacuna.setAttribute('aria-expanded', 'false');
+  }
   function fecharFontes(): void { menuFontes.hidden = true; seletorFonte.setAttribute('aria-expanded', 'false'); }
   function atualizarPerfilFonte(): void {
     seletorFonte.hidden = !permiteFonteInline(document.documentElement.dataset.perfilDocumento);
@@ -264,6 +286,7 @@ export function criarBarraDeFormato({ paginas, area, aoTrocarFonte }: OpcoesBarr
   const esconder = () => {
     barra.hidden = true;
     fecharFontes();
+    fecharLacuna();
     campoAtual = null;
   };
 
@@ -341,6 +364,7 @@ export function criarBarraDeFormato({ paginas, area, aoTrocarFonte }: OpcoesBarr
     atualizar();
   }
   seletorFonte.addEventListener('click', () => {
+    fecharLacuna();
     menuFontes.hidden = !menuFontes.hidden;
     seletorFonte.setAttribute('aria-expanded', String(!menuFontes.hidden));
   });
@@ -350,7 +374,31 @@ export function criarBarraDeFormato({ paginas, area, aoTrocarFonte }: OpcoesBarr
     if (fonte) void aplicarFonte(fonte.id);
   });
   document.addEventListener('pointerdown', e => { if (e.target instanceof Node && !barra.contains(e.target)) fecharFontes(); });
-  barra.addEventListener('keydown', e => { if (e.key === 'Escape' && !menuFontes.hidden) { e.preventDefault(); fecharFontes(); seletorFonte.focus(); } });
+  barra.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !menuFontes.hidden) { e.preventDefault(); fecharFontes(); seletorFonte.focus(); }
+    if (e.key === 'Escape' && menuLacuna && !menuLacuna.hidden) { e.preventDefault(); fecharLacuna(); botaoLacuna?.focus(); }
+  });
+
+  /** Aplica a lacuna na seleção atual e lembra a escolha para o Ctrl+Shift+L. */
+  function aplicarLacuna(modo: ModoLacuna, largura: number | null): void {
+    const campo = campoAtual || campoDaSelecao();
+    const sel = window.getSelection();
+    if (!campo || !sel?.rangeCount || sel.getRangeAt(0).collapsed) return;
+    const larg = modo === 'traco' ? largura : null;   // a largura vale só no traço
+    if (!transformarEmLacuna(sel.getRangeAt(0), modo === 'letras', larg)) return;
+    guardarUltimaEscolha(guardaLocal(), { modo, largura });
+    campo.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'formatLacuna' }));
+    esconder();
+  }
+
+  // Ctrl+Shift+L: repete a última escolha (traço, na primeira vez).
+  document.addEventListener('keydown', (e: KeyboardEvent) => {
+    if (!(e.ctrlKey || e.metaKey) || !e.shiftKey || e.key.toLowerCase() !== 'l') return;
+    if (!campoDaSelecao()) return;
+    e.preventDefault();
+    const ultima = lerUltimaEscolha(guardaLocal());
+    aplicarLacuna(ultima.modo, ultima.largura);
+  });
 
   // --- eventos -------------------------------------------------------------
   document.addEventListener('selectionchange', atualizar);
@@ -365,14 +413,23 @@ export function criarBarraDeFormato({ paginas, area, aoTrocarFonte }: OpcoesBarr
 
   barra.addEventListener('click', (e: MouseEvent) => {
     const alvo = e.target;
-    const botaoLacuna = alvo instanceof Element ? alvo.closest<HTMLButtonElement>('button[data-lacuna-acao]') : null;
-    if (botaoLacuna) {
-      const campo = campoAtual || campoDaSelecao();
-      const sel = window.getSelection();
-      if (!campo || !sel?.rangeCount || sel.getRangeAt(0).collapsed) return;
-      if (!transformarEmLacuna(sel.getRangeAt(0), botaoLacuna.dataset.lacunaAcao === 'letras')) return;
-      campo.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'formatLacuna' }));
-      esconder();
+    const alvoEl = alvo instanceof Element ? alvo : null;
+    if (alvoEl?.closest('#fmt-lacuna')) {
+      if (!menuLacuna || !botaoLacuna) return;
+      fecharFontes();
+      menuLacuna.hidden = !menuLacuna.hidden;
+      botaoLacuna.setAttribute('aria-expanded', String(!menuLacuna.hidden));
+      return;
+    }
+    const botaoLargura = alvoEl?.closest<HTMLButtonElement>('button[data-lacuna-largura]');
+    if (botaoLargura) {
+      larguraLacuna = botaoLargura.dataset.lacunaLargura ? Number(botaoLargura.dataset.lacunaLargura) : null;
+      marcarLargura();
+      return;
+    }
+    const botaoAcaoLacuna = alvoEl?.closest<HTMLButtonElement>('button[data-lacuna-acao]');
+    if (botaoAcaoLacuna) {
+      aplicarLacuna(botaoAcaoLacuna.dataset.lacunaAcao === 'letras' ? 'letras' : 'traco', larguraLacuna);
       return;
     }
     const botao = alvo instanceof Element ? alvo.closest<HTMLButtonElement>('button[data-fmt]') : null;
