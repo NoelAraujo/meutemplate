@@ -33,6 +33,7 @@ sincronizarAnaliseAutomatica();
 const CHAVE_BLOCOS_ABERTOS = 'artbook-blocos-sempre-abertos-v1';
 const botaoBlocosAbertos = document.getElementById('blocos-sempre-abertos') as HTMLButtonElement | null;
 const valorBlocosAbertos = document.getElementById('valor-blocos-sempre-abertos');
+const iconeBlocosAbertos = document.getElementById('estrutura-sempre-aberta') as HTMLButtonElement | null;
 let estadoBlocosNaSessao: boolean | null = null;
 function blocosSempreAbertos(): boolean {
   if (estadoBlocosNaSessao !== null) return estadoBlocosNaSessao;
@@ -45,14 +46,17 @@ function sincronizarBlocosAbertos(): void {
     botaoBlocosAbertos.setAttribute('aria-checked', String(ativo));
     botaoBlocosAbertos.setAttribute('aria-pressed', String(ativo));
   }
+  iconeBlocosAbertos?.setAttribute('aria-pressed', String(ativo));
   if (valorBlocosAbertos) valorBlocosAbertos.textContent = ativo ? 'Ligado' : 'Desligado';
 }
-botaoBlocosAbertos?.addEventListener('click', () => {
+function alternarBlocosAbertos(): void {
   estadoBlocosNaSessao = !blocosSempreAbertos();
   try { localStorage.setItem(CHAVE_BLOCOS_ABERTOS, estadoBlocosNaSessao ? 'sim' : 'nao'); }
   catch { /* vale durante esta sessão */ }
   sincronizarBlocosAbertos();
-});
+}
+botaoBlocosAbertos?.addEventListener('click', alternarBlocosAbertos);
+iconeBlocosAbertos?.addEventListener('click', alternarBlocosAbertos);
 sincronizarBlocosAbertos();
 
 let aberto: EntradaMenu | null = null;

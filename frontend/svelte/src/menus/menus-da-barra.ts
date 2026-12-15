@@ -306,9 +306,9 @@ export const MENUS: MenuDaBarra[] = [
       },
       { id: 'tema', rotulo: 'Tema escuro', icone: 'icone-lua', papel: 'menuitemcheckbox', valor: { id: 'valor-tema', texto: 'Desligado' } },
       {
-        id: 'blocos-sempre-abertos', rotulo: 'Manter blocos expandidos', icone: 'icone-arvore-expandida',
+        id: 'blocos-sempre-abertos', rotulo: 'Estrutura sempre aberta', icone: 'icone-arvore-expandida',
         papel: 'menuitemcheckbox', valor: { id: 'valor-blocos-sempre-abertos', texto: 'Desligado' },
-        titulo: 'Mantém capítulos, seções e páginas expandidos na lista de blocos',
+        titulo: 'Mantém capítulos, seções e páginas abertos no painel Estrutura',
       },
       'separador',
       { secao: 'Etiquetas LaTeX' },
