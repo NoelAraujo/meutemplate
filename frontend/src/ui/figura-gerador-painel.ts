@@ -252,8 +252,8 @@ export function criarGeradorDeFiguras({
   function montarDialogo(): HTMLDialogElement {
     const d = document.createElement('dialog');
     d.dataset.geradorFiguras = '1';
-    d.className = 'nuvem-dialogo';
-    d.style.cssText = 'width:min(1180px,96vw);height:88vh;max-height:92vh;overflow:hidden;padding:0;border-radius:14px';
+    d.className = 'nuvem-dialogo modal-projetos';
+    d.style.cssText = 'width:min(1180px,96vw);height:min(740px,calc(100dvh - 32px));overflow:hidden;padding:0;border-radius:12px';
     d.innerHTML = `
       <style>
         @layer componentes {
@@ -261,7 +261,9 @@ export function criarGeradorDeFiguras({
            seletor, então um \`display:none\` no atributo \`style\` venceria o
            \`.nuvem-dialogo[open]\` e o diálogo abriria invisível — com \`open\`
            verdadeiro, o conteúdo montado e nada na tela. */
-        .nuvem-dialogo{display:none;flex-direction:column}
+        .nuvem-dialogo{display:none;flex-direction:row;background:var(--ui-painel);color:var(--ui-texto);
+          border:1px solid var(--ui-linha);box-shadow:0 18px 60px rgba(0,0,0,.35)}
+        .nuvem-dialogo::backdrop{background:rgba(20,22,30,.45)}
         /* Qualquer \`display\` declarado aqui dentro ganha do \`hidden\` do UA
            stylesheet — foi assim que o detalhe (display:grid) vazava na lista.
            A regra genérica restaura a semântica do atributo. */
@@ -270,51 +272,57 @@ export function criarGeradorDeFiguras({
            o navegador RECENTRALIZAVA — o modal pulava na tela. Com 4vh de topo e
            \`margin-bottom:auto\` ele fica parado e só cresce para baixo; a troca é
            animada por \`comAlturaAnimada\`. */
-        .nuvem-dialogo[open]{display:flex;margin:4vh auto auto}
-        .nuvem-topo{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid #e5e7eb}
-        .nuvem-topo h2{margin:0;font-size:17px}
-        .nuvem-topo .contagem{font-size:12px;opacity:.7}
-        .nuvem-topo .espaco{flex:1}
-        .nuvem-fechar{border:0;background:transparent;font:inherit;font-size:18px;cursor:pointer;padding:2px 8px}
+        .nuvem-dialogo[open]{display:flex;margin:auto}
+        .nuvem-principal{flex:1 1 auto;min-width:0;min-height:0;display:flex;flex-direction:column}
+        .nuvem-topo{display:flex;align-items:center;gap:8px;padding:16px 20px 10px}
+        .nuvem-topo-texto{flex:1;min-width:0}
+        .nuvem-topo h3{margin:0;font-size:18px;font-weight:700}
+        .nuvem-topo .contagem{margin:1px 0 0;font-size:12px;color:var(--projetos-suave,var(--ui-suave))}
+        .nuvem-fechar{border:0;background:transparent;font:inherit;font-size:14px;cursor:pointer;width:30px;height:30px;
+          color:var(--ui-suave);border-radius:var(--ui-raio)}
+        .nuvem-fechar:hover{background:color-mix(in srgb,var(--ui-texto) 7%,transparent)}
         /* Navegação em MENU LATERAL (o desenho do site antigo): a lista fica
            sempre à esquerda e o recurso escolhido abre à direita — sem etapas.
            O corpo é uma faixa horizontal; o menu é uma coluna rolável fixa. */
         .nuvem-lado{flex:1;display:flex;min-height:0}
-        .nuvem-menu{flex:0 0 250px;width:250px;display:flex;flex-direction:column;min-height:0;
-          border-right:1px solid #e5e7eb;background:#fbfbfa}
-        .nuvem-busca{padding:10px 12px;border-bottom:1px solid #e5e7eb}
-        .nuvem-busca input{width:100%;box-sizing:border-box;padding:7px 9px;border-radius:8px;
-          border:1px solid #cbd5e1;font:inherit;font-size:13px}
-        .nuvem-corpo{flex:1;overflow:auto;padding:6px 8px 14px}
-        .cat-grupo{margin-top:8px}
-        .cat-cabecalho{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;
-          opacity:.65;padding:5px 6px 3px}
-        .cat-cabecalho .qtd{opacity:.6;font-weight:400;margin-left:6px}
-        .cat-itens{display:flex;flex-direction:column;gap:1px}
-        .cat-item{display:flex;flex-direction:column;text-align:left;padding:5px 8px;border:0;
-          border-left:3px solid transparent;border-radius:0 6px 6px 0;background:transparent;
-          cursor:pointer;font:inherit}
-        .cat-item:hover{background:#f1f5f9}
-        .cat-item.ativo{background:var(--ui-acento-fraco,#f6eeda);
-          border-left-color:var(--ui-acento,#a9761a)}
-        .cat-item .titulo{font-weight:600;font-size:13px}
-        .cat-item .id{font-size:10.5px;opacity:.55;font-family:ui-monospace,monospace}
+        .nuvem-menu{flex:0 0 236px;width:236px;display:flex;flex-direction:column;min-height:0;
+          border-right:1px solid var(--ui-linha);background:var(--ui-painel-2)}
+        .nuvem-menu h2{margin:0;padding:16px 18px 10px;font-size:inherit}
+        .nuvem-busca{padding:0 10px 8px}
+        .nuvem-resumo{margin:6px 8px 0;font-size:11.5px;color:var(--projetos-suave,var(--ui-suave));font-variant-numeric:tabular-nums}
+        .nuvem-busca input{width:100%;box-sizing:border-box;height:30px;padding:0 9px;border-radius:var(--ui-raio);
+          border:1px solid var(--ui-linha-forte);background:var(--ui-painel);color:var(--ui-texto);font:inherit;font-size:13px}
+        .nuvem-corpo{flex:1;overflow:auto;padding:0 10px 14px}
+        .cat-grupo{margin-top:10px}
+        .cat-cabecalho{display:flex;justify-content:space-between;font-size:12px;font-weight:600;
+          color:var(--projetos-suave,var(--ui-suave));padding:0 8px 4px}
+        .cat-cabecalho .qtd{font-weight:400;font-variant-numeric:tabular-nums}
+        .cat-itens{display:flex;flex-direction:column;gap:2px}
+        .cat-item{display:flex;align-items:center;text-align:left;height:32px;padding:0 8px;
+          border:0;border-radius:var(--ui-raio);background:none;color:var(--ui-texto);cursor:pointer;font:inherit}
+        .cat-item:hover{background:color-mix(in srgb,var(--ui-texto) 7%,transparent)}
+        .cat-item.ativo{background:var(--ui-acento-fraco);color:var(--projetos-acento,var(--ui-acento))}
+        .cat-item .titulo{font-weight:500;font-size:13px}
+        .cat-item.ativo .titulo{font-weight:700}
         .nuvem-detalhe{flex:1;display:grid;grid-template-columns:minmax(280px,1fr) minmax(300px,1.05fr);
-          gap:16px;min-width:0;min-height:0;padding:14px 16px 16px;overflow:auto;align-items:start}
+          gap:24px;min-width:0;min-height:0;padding:8px 20px 20px;overflow:auto;align-items:start}
+        .nuvem-dialogo[data-estado="inicial"] .nuvem-detalhe{grid-template-columns:1fr;align-content:center}
+        .nuvem-dialogo[data-estado="inicial"] .nuvem-previa,.nuvem-dialogo[data-estado="inicial"] .nuvem-acoes{display:none}
+        .nuvem-dialogo[data-estado="inicial"] .vazio{text-align:center;font-size:14px}
         /* Tela estreita: o menu sobe como faixa rolável e o detalhe empilha. */
         @media (max-width:780px){
           .nuvem-lado{flex-direction:column}
           .nuvem-menu{flex:0 0 auto;width:100%;max-height:32vh;border-right:0;
-            border-bottom:1px solid #e5e7eb}
+            border-bottom:1px solid var(--ui-linha)}
           .nuvem-detalhe{grid-template-columns:1fr}
         }
         .nuvem-campos .campo{display:flex;flex-direction:column;gap:3px;margin-bottom:10px}
-        .nuvem-campos .campo>label{font-size:12px;font-weight:600}
-        .nuvem-campos input,.nuvem-campos select,.nuvem-campos textarea{font:inherit;padding:5px 7px;
-          border-radius:7px;border:1px solid #cbd5e1;max-width:100%}
+        .nuvem-campos .campo>label{font-size:12px;font-weight:600;text-transform:none;letter-spacing:normal}
+        .nuvem-campos input:not([type="checkbox"]),.nuvem-campos select,.nuvem-campos textarea{font:inherit;padding:5px 7px;
+          border-radius:7px;border:1px solid var(--ui-linha-forte);background:var(--ui-painel);color:var(--ui-texto);max-width:100%}
         .nuvem-campos .campo small{font-size:11px;opacity:.65}
-        .nuvem-campos .campo-erro input,.nuvem-campos .campo-erro textarea,.nuvem-campos .campo-erro select{border-color:#b3261e}
-        .nuvem-campos small.erro{color:#b3261e;font-size:11px;display:block}
+        .nuvem-campos .campo-erro input:not([type="checkbox"]),.nuvem-campos .campo-erro textarea,.nuvem-campos .campo-erro select{border-color:#b3261e}
+        .nuvem-campos small.erro{color:#b3261e;font-size:11px;display:block;text-transform:none;letter-spacing:normal;font-weight:400}
         .grade-editor table{border-collapse:collapse;width:100%}
         .grade-editor th,.grade-editor td{border:1px solid #e2e8f0;padding:2px 4px;font-size:12px}
         .grade-editor th{background:#f1f5f9;font-size:11px;text-align:left;white-space:nowrap}
@@ -341,16 +349,23 @@ export function criarGeradorDeFiguras({
         .chip button{border:0;background:transparent;cursor:pointer;font:inherit;padding:0 3px}
         .rotacao .eixo{display:grid;grid-template-columns:96px 1fr 46px;gap:6px;align-items:center;font-size:12px}
         .rotacao output{font-variant-numeric:tabular-nums;text-align:right}
-        .checklist{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12px;max-height:160px;overflow:auto}
-        .checklist label{display:inline-flex;align-items:center;gap:4px}
+        .checklist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px;font-size:12.5px}
+        .checklist label{display:flex;flex-direction:row-reverse;align-items:center;justify-content:space-between;
+          gap:10px;min-height:32px;padding:0 2px;border-bottom:1px solid var(--ui-linha);
+          text-transform:none;letter-spacing:normal;font-weight:400;font-size:12.5px;cursor:pointer}
+        .checklist label:hover{background:color-mix(in srgb,var(--ui-texto) 5%,transparent)}
+        .checklist-unica{grid-template-columns:1fr}
+        @media (max-width:1000px){.checklist{grid-template-columns:1fr}}
         .intervalo,.cor-campo{display:flex;gap:8px;align-items:center;font-size:12px}
         .lista-numerica textarea{width:100%;box-sizing:border-box;font-family:ui-monospace,monospace;font-size:12px}
         .resumo-lista{font-size:11px;opacity:.7}
         .nuvem-previa{display:flex;flex-direction:column;gap:8px;min-width:0;position:sticky;top:0}
-        .nuvem-abas{display:flex;gap:6px}
-        .nuvem-abas button{border:1px solid #cbd5e1;background:#fff;border-radius:999px;padding:3px 10px;
-          font-size:12px;cursor:pointer}
-        .nuvem-abas button.ativa{background:#1f2937;color:#fff;border-color:#1f2937}
+        .nuvem-abas{display:inline-flex;align-self:flex-start;gap:2px;padding:2px;border-radius:var(--ui-raio);
+          background:var(--ui-painel-2);border:1px solid var(--ui-linha)}
+        .nuvem-abas button{border:0;background:transparent;color:var(--projetos-suave,var(--ui-suave));
+          border-radius:calc(var(--ui-raio) - 2px);height:26px;padding:0 12px;font:inherit;font-size:12px;cursor:pointer}
+        .nuvem-abas button.ativa{background:var(--ui-painel);color:var(--ui-texto);font-weight:600;
+          box-shadow:0 0 0 1px var(--ui-linha)}
         /* A prévia imita a folha do documento: cartão claro, sombra baixa e a
            imagem contida — sem ela um PNG 900px de lado estourava a coluna. */
         .nuvem-papel{border:1px solid #e2e8f0;border-radius:10px;padding:14px;background:#fcfcfa;
@@ -363,15 +378,13 @@ export function criarGeradorDeFiguras({
         .nuvem-legenda{font-size:11.5px;opacity:.75;margin-top:8px;border-top:1px dashed #e2e8f0;padding-top:6px}
         .nuvem-pre-block{font-size:11px;background:#f6f8fa;border-radius:8px;padding:8px;max-height:34vh;
           overflow:auto;white-space:pre-wrap;margin:0}
-        .nuvem-acoes{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
-        .nuvem-acoes>button{font:inherit;font-size:13px;padding:6px 14px;border-radius:8px;
-          border:1px solid #cbd5e1;background:#fff;cursor:pointer}
-        .nuvem-acoes>button:hover:not(:disabled){border-color:var(--ui-acento,#a9761a);
-          background:var(--ui-acento-fraco,#f6eeda)}
-        .nuvem-acoes>button[data-inserir]{background:var(--ui-acento,#a9761a);
-          border-color:var(--ui-acento,#a9761a);color:#fff;font-weight:700}
-        .nuvem-acoes>button[data-inserir]:hover:not(:disabled){filter:brightness(1.08)}
-        .nuvem-acoes>button:disabled{opacity:.55;cursor:default}
+        .nuvem-acoes{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between;margin-top:16px}
+        .nuvem-formato{display:flex;flex-direction:column;gap:4px}
+        .nuvem-formato span{font-size:12px;font-weight:600}
+        .nuvem-formato select{height:32px;font:inherit;font-size:13px;padding:0 8px;border-radius:var(--ui-raio);
+          border:1px solid var(--ui-linha-forte);background:var(--ui-painel);color:var(--ui-texto)}
+        .nuvem-acoes>button{height:32px;font:inherit;font-size:13px;padding:0 14px;border-radius:var(--ui-raio);cursor:pointer}
+        .nuvem-acoes>button:disabled{opacity:.5;cursor:default}
         .nuvem-acoes .aviso{font-size:12px;opacity:.75}
         .nuvem-erro{color:#b3261e;font-size:12px;white-space:pre-line}
         .nuvem-erro:not(:empty){margin-top:10px;padding:8px 10px;background:#fef2f2;
@@ -380,46 +393,51 @@ export function criarGeradorDeFiguras({
         .nuvem-papel .vazio{padding:28px 8px;text-align:center}
         }
       </style>
-      <div class="nuvem-topo">
-        <h2 data-titulo>Biblioteca científica</h2>
-        <span class="contagem" data-contagem></span>
-        <span class="espaco"></span>
-        <button class="nuvem-fechar" type="button" data-fechar aria-label="Fechar">&times;</button>
-      </div>
       <div class="nuvem-lado">
         <aside class="nuvem-menu">
+          <h2>Recursos científicos</h2>
           <div class="nuvem-busca" data-busca-caixa>
-            <input type="search" data-busca autocomplete="off"
-              placeholder="Filtrar (ex.: amostra, viga, pH, 3d)">
+            <input type="search" data-busca autocomplete="off" aria-label="Filtrar recursos"
+              placeholder="Filtrar recursos…" title="Ex.: amostra, viga, pH, 3d">
+            <p class="nuvem-resumo" data-resumo role="status" aria-live="polite"></p>
           </div>
           <div class="nuvem-corpo" data-corpo></div>
         </aside>
+        <div class="nuvem-principal">
+        <div class="nuvem-topo">
+          <div class="nuvem-topo-texto">
+            <h3 data-titulo>Biblioteca científica</h3>
+            <p class="contagem" data-contagem></p>
+          </div>
+          <button class="nuvem-fechar" type="button" data-fechar title="Fechar (Esc)" aria-label="Fechar">&#10005;</button>
+        </div>
         <div class="nuvem-detalhe" data-detalhe>
           <div>
             <div class="nuvem-campos" data-campos>
               <div class="vazio">Escolha um recurso na lista à esquerda.</div>
             </div>
             <div class="nuvem-acoes">
-              <label style="font-size:12px">Formato da saída
+              <label class="nuvem-formato"><span>Formato da saída</span>
                 <select data-formato>
                   <option value="tabela">Tabela</option>
                   <option value="texto">Texto corrido</option>
                   <option value="automatico">Automático (o que couber)</option>
                 </select>
               </label>
-              <button type="button" data-inserir disabled>Inserir no documento</button>
+              <button type="button" class="principal" data-inserir disabled>Inserir no documento</button>
             </div>
             <div class="nuvem-erro" data-erros></div>
           </div>
           <div class="nuvem-previa">
             <div class="nuvem-abas">
               <button type="button" data-aba="documento" class="ativa">Documento</button>
-              <button type="button" data-aba="bloco">Bloco NDJSON</button>
+              <button type="button" data-aba="bloco">NDJSON</button>
             </div>
             <div class="nuvem-papel" data-previa-documento><div class="vazio">Escolha um recurso na lista à esquerda.</div></div>
             <pre class="nuvem-pre-block" data-previa-bloco hidden></pre>
             <div class="aviso" data-previa-estado style="font-size:12px;opacity:.75"></div>
           </div>
+        </div>
         </div>
       </div>`;
 
@@ -467,7 +485,7 @@ export function criarGeradorDeFiguras({
 
   function desenharLista(busca = ''): void {
     const corpo = el<HTMLElement>('[data-corpo]');
-    const contagem = el<HTMLElement>('[data-contagem]');
+    const contagem = el<HTMLElement>('[data-resumo]');
     const itens = filtrarCatalogo(catalogo, busca);
     if (catalogo === null) {
       corpo.innerHTML = '<div class="vazio" style="padding:20px">O catálogo ainda não foi carregado.</div>';
@@ -481,7 +499,7 @@ export function criarGeradorDeFiguras({
     }
     if (!itens.length) {
       corpo.innerHTML = '<div class="vazio" style="padding:20px">Nenhum recurso corresponde ao filtro.</div>';
-      contagem.textContent = `0 de ${catalogo.length}`;
+      contagem.textContent = `Nenhum de ${catalogo.length}`;
       return;
     }
 
@@ -493,7 +511,9 @@ export function criarGeradorDeFiguras({
       grupos.get(area)!.push(item);
     }
     const areas = [...grupos.keys()].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-    contagem.textContent = `${itens.length} de ${catalogo.length} · ${areas.length} temática(s)`;
+    contagem.textContent = busca.trim()
+      ? `${itens.length} de ${catalogo.length} recursos`
+      : `${catalogo.length} recursos · ${areas.length} ${areas.length === 1 ? 'área' : 'áreas'}`;
 
     corpo.innerHTML = areas.map((area) => {
       const lista = grupos.get(area)!
@@ -502,9 +522,8 @@ export function criarGeradorDeFiguras({
       return `<div class="cat-grupo"><div class="cat-cabecalho">${esc(area)}<span class="qtd">${lista.length}</span></div>`
         + '<div class="cat-itens">'
         + lista.map((item) => `<button type="button" class="cat-item`
-          + `${escolhido && escolhido.id === item.id ? ' ativo' : ''}" data-item="${esc(item.id)}">`
-          + `<span class="titulo">${esc(item.titulo || item.id)}</span>`
-          + `<span class="id">${esc(item.id)}</span></button>`).join('')
+          + `${escolhido && escolhido.id === item.id ? ' ativo' : ''}" data-item="${esc(item.id)}" title="${esc(item.id)}">`
+          + `<span class="titulo">${esc(item.titulo || item.id)}</span></button>`).join('')
         + '</div></div>';
     }).join('');
 
@@ -525,14 +544,16 @@ export function criarGeradorDeFiguras({
     escolhido = null;
     consulta = null;
     destruirVisualizador();
-    el<HTMLElement>('[data-titulo]').textContent = 'Biblioteca científica';
+    dialogo!.dataset.estado = 'inicial';
+    el<HTMLElement>('[data-titulo]').textContent = 'Escolha um recurso';
+    el<HTMLElement>('[data-contagem]').textContent = 'Figuras, tabelas, textos e objetos 3D gerados no servidor.';
     el<HTMLElement>('[data-erros]').textContent = '';
     el<HTMLElement>('[data-previa-bloco]').textContent = '';
     el<HTMLElement>('[data-previa-estado]').textContent = '';
     el<HTMLElement>('[data-previa-documento]').innerHTML =
       '<div class="vazio">Escolha um recurso na lista à esquerda.</div>';
     el<HTMLElement>('[data-campos]').innerHTML =
-      '<div class="vazio">Escolha um recurso na lista à esquerda.</div>';
+      '<div class="vazio">Escolha um recurso na lista para configurar e ver a prévia.</div>';
     el<HTMLButtonElement>('[data-inserir]').disabled = true;
     desenharLista(el<HTMLInputElement>('[data-busca]').value);
   }
@@ -546,12 +567,13 @@ export function criarGeradorDeFiguras({
       escolhido = item;
       consulta = null;
       destruirVisualizador();
+      if (dialogo) dialogo.dataset.estado = 'escolhido';
       // A marcação do item no menu é o "fio" que diz onde a navegação está.
       for (const b of dialogo?.querySelectorAll<HTMLElement>('.cat-item') ?? []) {
         b.classList.toggle('ativo', b.dataset.item === item.id);
       }
       el<HTMLElement>('[data-titulo]').textContent = String(item.titulo || item.id);
-      el<HTMLElement>('[data-contagem]').textContent = `${item.id} · ${item.area || ''}`;
+      el<HTMLElement>('[data-contagem]').textContent = `${item.area ? `${item.area} · ` : ''}${item.id}`;
       el<HTMLElement>('[data-erros]').textContent = '';
       el<HTMLElement>('[data-previa-bloco]').textContent = '';
       el<HTMLElement>('[data-previa-documento]').innerHTML = '<div class="vazio">Gerando a prévia…</div>';

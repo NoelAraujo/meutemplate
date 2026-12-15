@@ -930,7 +930,7 @@ export function criarInspetor({
         const opcaoU = (chave: string, rotulo: string) => `<label class="rotulo-checkbox"><input type="checkbox" data-key="${chave}"${b.dados[chave] === true ? ' checked' : ''}> <span>${rotulo}</span></label>`;
         html += '<div class="ajuda">Capa, folha de rosto, ficha, folha de identificação, aprovação e resumo estruturado são editados diretamente nas folhas.</div>';
         html += '<details class="grupo-campos" data-grupo="unifesp-pre-textuais" open><summary>Páginas opcionais</summary><div class="grupo-corpo">'
-          + '<div class="opcoes-coluna" style="display:flex;flex-direction:column;gap:6px;margin:6px 0;">'
+          + '<div class="opcoes-coluna" style="display:flex;flex-direction:column;gap:2px;margin:6px 0;">'
           + opcaoU('temErrata', 'Errata')
           + opcaoU('temDedicatoria', 'Dedicatória')
           + opcaoU('temAgradecimentos', 'Agradecimentos')
@@ -942,7 +942,7 @@ export function criarInspetor({
           + '</div></details>';
         html += '<details class="grupo-campos" data-grupo="unifesp-listas"><summary>Listas</summary><div class="grupo-corpo">'
           + '<div class="ajuda">A norma 4.1.15 pede a lista de figuras e a de tabelas quando houver cinco ou mais. Deixe desmarcado para seguir a contagem automática.</div>'
-          + '<div class="opcoes-coluna" style="display:flex;flex-direction:column;gap:6px;margin:6px 0;">'
+          + '<div class="opcoes-coluna" style="display:flex;flex-direction:column;gap:2px;margin:6px 0;">'
           + opcaoU('temListaFiguras', 'Lista de figuras')
           + opcaoU('temListaTabelas', 'Lista de tabelas')
           + opcaoU('temAbreviaturas', 'Lista de abreviaturas, siglas e símbolos')
@@ -1003,7 +1003,7 @@ export function criarInspetor({
         const listas = entradasListasIta({ blocks: estado.doc.blocks, dados: b.dados, numeros: numeros() });
         let opcoesPaginas = '<div class="campo pretextual-paginas-opcionais">'
           + '<label>Páginas Opcionais</label>'
-          + '<div class="opcoes-coluna" style="display:flex;flex-direction:column;gap:6px;margin:6px 0;">'
+          + '<div class="opcoes-coluna" style="display:flex;flex-direction:column;gap:2px;margin:6px 0;">'
           + `<label class="rotulo-checkbox"><input type="checkbox" data-key="temDedicatoria"${temDedicatoria ? ' checked' : ''}> <span>Dedicatória</span></label>`
           + `<label class="rotulo-checkbox"><input type="checkbox" data-key="temAgradecimentos"${temAgradecimentos ? ' checked' : ''}> <span>Agradecimentos</span></label>`
           + `<label class="rotulo-checkbox"><input type="checkbox" data-key="temEpigrafe"${temEpigrafe ? ' checked' : ''}> <span>Epígrafe</span></label>`
@@ -1023,7 +1023,7 @@ export function criarInspetor({
           + '</div>';
         opcoesPaginas += '</div>';
         opcoesPaginas += '<div class="campo pretextual-pos-textuais"><label>Páginas pós-textuais</label>'
-          + '<div class="opcoes-coluna" style="display:flex;flex-direction:column;gap:6px;margin:6px 0;">';
+          + '<div class="opcoes-coluna" style="display:flex;flex-direction:column;gap:2px;margin:6px 0;">';
         for (const pagina of PAGINAS_POS_TEXTUAIS_ITA) {
           const prop = `tem${pagina.chave[0].toUpperCase()}${pagina.chave.slice(1)}`;
           const ativa = b.dados[prop] === true;

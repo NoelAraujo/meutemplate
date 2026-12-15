@@ -78,14 +78,13 @@
 .insert-flyout.foco-inserir-flyout .fly-layouts small{font-size:10px;color:var(--fi-muted)}
 .insert-flyout.foco-inserir-flyout .fly-layout{display:grid;gap:3px;width:70px}
 .insert-flyout.foco-inserir-flyout .fly-layout i{display:grid;place-items:center;height:22px;font:9px system-ui;font-style:normal;color:var(--fi-icon);background:var(--fi-layout-bg);border:1px solid var(--fi-layout-line);border-radius:3px}
-.insert-flyout.foco-inserir-flyout .fly-check input{flex:0 0 auto;width:14px;height:14px;min-height:0;margin:0;padding:0;accent-color:var(--fi-accent)}
+.insert-flyout.foco-inserir-flyout .fly-check input{min-height:0;margin:0}
 .insert-flyout.foco-inserir-flyout .fly-inline label{min-width:0}
 .foco-inserir .insert-item:focus-visible,
 .foco-inserir .insert-search input:focus-visible,
 .insert-flyout.foco-inserir-flyout :is(button,input,textarea):focus-visible {outline:2px solid var(--fi-accent);outline-offset:2px}
 .insert-flyout.foco-inserir-flyout .primary {border:1px solid var(--fi-accent);border-radius:5px;background:var(--fi-accent);color:var(--ui-acento-texto);font-weight:600;cursor:pointer}
 .insert-flyout.foco-inserir-flyout .primary:disabled {opacity:.55;cursor:default}
-.insert-flyout.foco-inserir-flyout .fly-check input {accent-color:var(--fi-accent)}
 :root[data-tema="escuro"] :is(.foco-inserir, .insert-flyout.foco-inserir-flyout) {
   --fi-text:var(--ui-texto,#e4e8ee); --fi-muted:var(--ui-suave,#a7b1c0);
   --fi-line:var(--ui-linha,#3c4655); --fi-hover:#2e3847; --fi-hover-line:#4c5c74;

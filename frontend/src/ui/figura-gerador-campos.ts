@@ -452,7 +452,10 @@ function criarChecklist(opcoes: string[], valor: unknown, aoMudar: () => void): 
       else marcados.delete(opcao);
       aoMudar();
     });
-    label.append(caixa, document.createTextNode(opcao.replace(/_/g, ' ')));
+    const nome = opcao.replace(/_/g, ' ').toLowerCase();
+    const texto = document.createElement('span');
+    texto.textContent = nome.charAt(0).toUpperCase() + nome.slice(1);
+    label.append(caixa, texto);
     wrapper.appendChild(label);
     if (!primeira) primeira = caixa;
   });
@@ -551,18 +554,21 @@ function criarSelecao(valor: unknown, opcoes: string[], obrigatorio: boolean, ao
   return { elemento: select, entrada: select, obter: () => (select.value === '' ? undefined : select.value) };
 }
 
-/** Um `<select>` sim/não. */
+/** Um interruptor sim/não: o texto à esquerda e o toggle na borda direita, como a checklist. */
 function criarBooleano(valor: unknown, aoMudar: () => void): ControleDeCampo {
-  const select = document.createElement('select');
-  for (const [v, rotulo] of [['true', 'sim'], ['false', 'não']] as Array<[string, string]>) {
-    const o = document.createElement('option');
-    o.value = v;
-    o.textContent = rotulo;
-    select.appendChild(o);
-  }
-  if (valor !== undefined && valor !== null) select.value = String(valor);
-  select.addEventListener('change', aoMudar);
-  return { elemento: select, entrada: select, obter: () => select.value === 'true' };
+  const wrapper = document.createElement('div');
+  wrapper.className = 'checklist checklist-unica';
+  const label = document.createElement('label');
+  const caixa = document.createElement('input');
+  caixa.type = 'checkbox';
+  caixa.checked = valor === true || valor === 'true';
+  const texto = document.createElement('span');
+  const atualizar = (): void => { texto.textContent = caixa.checked ? 'Sim' : 'Não'; };
+  atualizar();
+  caixa.addEventListener('change', () => { atualizar(); aoMudar(); });
+  label.append(caixa, texto);
+  wrapper.appendChild(label);
+  return { elemento: wrapper, entrada: caixa, obter: () => caixa.checked };
 }
 
 /** Campo numérico solto, com o mínimo/máximo do catálogo no próprio controle. */

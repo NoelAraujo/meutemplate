@@ -111,7 +111,11 @@
         <ol id="lista-pretextuais" class="lista-blocos lista-pretextuais" aria-label="Estrutura pré-textual"></ol>
       </section>
 
-      <h2>Blocos <span id="contagem" style="font-weight:400"></span></h2>
+      <h2>Blocos <span id="contagem" style="font-weight:400"></span>
+        <button type="button" id="estrutura-sempre-aberta" class="estrutura-aberta-toggle" aria-pressed="false"
+                aria-label="Estrutura sempre aberta" title="Estrutura sempre aberta: mantém capítulos, seções e páginas expandidos">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="10" y="3" width="11" height="6" rx="1"/><rect x="10" y="15" width="11" height="6" rx="1"/><path d="M3 4v14h7M3 6h7"/></svg>
+        </button></h2>
       <ol id="lista-blocos" class="lista-blocos"></ol>
 
       <!-- A página de Referências só existe quando alguém é citado. Esta
@@ -228,8 +232,22 @@
     <button type="button" data-fmt="keyterm"   title="Termo-chave (negrito sublinhado)">==</button>
     <button type="button" data-fmt="code"      title="Código no meio do texto">&lt;/&gt;</button>
     <span class="fmt-sep" aria-hidden="true"></span>
-    <button type="button" data-lacuna-acao="traco"  title="Transformar a seleção em lacuna: o aluno vê um traço, o professor vê a resposta">__&nbsp;</button>
-    <button type="button" data-lacuna-acao="letras" title="Lacuna letra por letra: uma caixinha para cada letra">▯▯</button>
+    <button type="button" id="fmt-lacuna" aria-haspopup="true" aria-expanded="false" aria-controls="fmt-lacuna-menu" title="Transformar a seleção em lacuna (Ctrl+Shift+L): o aluno vê um traço, o professor vê a resposta">Lacuna ▾</button>
+    <div id="fmt-lacuna-menu" class="fmt-lacuna-menu" hidden role="group" aria-label="Tipo de lacuna">
+      <div class="fmt-lacuna-opcoes">
+        <button type="button" data-lacuna-acao="traco"><span class="fmt-lacuna-amostra fmt-lacuna-amostra-traco" aria-hidden="true"></span><span>Traço</span></button>
+        <button type="button" data-lacuna-acao="letras" title="Uma caixinha para cada letra"><span class="fmt-lacuna-amostra" aria-hidden="true">▯▯▯▯</span><span>Letra por letra</span></button>
+      </div>
+      <div class="fmt-lacuna-largura" role="group" aria-label="Largura do traço, em milímetros">
+        <span>Largura do traço</span>
+        <button type="button" data-lacuna-largura="" aria-pressed="true">auto</button>
+        <button type="button" data-lacuna-largura="20" aria-pressed="false">20</button>
+        <button type="button" data-lacuna-largura="30" aria-pressed="false">30</button>
+        <button type="button" data-lacuna-largura="40" aria-pressed="false">40</button>
+        <button type="button" data-lacuna-largura="60" aria-pressed="false">60</button>
+        <span>mm</span>
+      </div>
+    </div>
   </div>
 
   <!-- O medidor do paginador: fica fora da tela, nunca é escalado. -->
