@@ -932,6 +932,7 @@ function atualizarBotoesSala() {
   $<HTMLButtonElement>('#salvar-menu').disabled = bloqueado;
   $<HTMLButtonElement>('#literal').disabled = bloqueado;
   $<HTMLButtonElement>('#exemplo').disabled = bloqueado;
+  $<HTMLButtonElement>('#exemplo-atividades').disabled = bloqueado;
   $<HTMLButtonElement>('#limpar').disabled = bloqueado;
   const estruturalBloqueado = bloqueado && !estado.salaColaborativa?.editavel;
   if (elPaleta.inert !== estruturalBloqueado) {

@@ -182,6 +182,55 @@ o editor monta a chamada e a lista no sistema escolhido, então não digite
 altere \`m.citacao\` sem o usuário pedir. Só os templates autorais têm essa escolha: nos de
 universidade o sistema é fixo, e \`m.citacao\` ali é ignorado.`;
 
+/**
+ * Regras da Folha de atividade e das lacunas — só nos três templates AUTORAIS
+ * que têm o bloco `folha` (Artbook, Página limpa e Página limpa · 2 colunas).
+ * É a mesma seção para o pacote colado e para a skill/AGENTS.md da pasta.
+ */
+const REGRAS_FOLHA_E_LACUNAS_BASE = `FOLHA DE ATIVIDADE E LACUNAS
+Use a folha ("T":"F") e o espaço de resposta ("T":"R") para atividades impressas.
+A folha ocupa UMA página: os blocos comuns que vêm DEPOIS dela (até o próximo
+"T":"F" ou "T":"c") são o conteúdo dela, e o exercício é um \`exercicio-titulo\`
+seguido dos blocos comuns com \`_grupo\` e \`_papel\`.
+Modelos e áreas: "caixas" (a), "colunas" (a esquerda, b direita), "leitura"
+(a texto, b atividades), "investigacao" (a hipótese, b procedimento, c registro,
+d conclusão) e "mista" (a texto, b esquema/figura, c largura total). Papel:
+branco, pautado ou quadriculado. Densidade: normal ou compacta. Escolha a área
+com \`d._area\` no bloco de conteúdo; ausente ou fora do modelo, ele cai na
+primeira área e nunca some.
+Lacunas no texto: {{resposta}} sai em branco e numerada na versão do aluno, e
+com a resposta na do professor; {{resposta|letras}} desenha uma caixinha por
+letra; {{resposta|40}} ou {{resposta|letras|40}} fixa a largura em mm. A
+numeração é automática e reinicia em cada exercicio-titulo — não digite números.
+Espaço de resposta: campos rotulo, linhas (1 a 30), estilo (linhas, quadriculado
+ou caixa) e os opcionais rotuloFlutuante (booleano), alturaMm (10 a 250, em mm),
+papel (herdar, branco, pautado ou quadriculado), desenho (booleano), lado (texto
+que ativa um segundo campo), rotuloLado e respostaLado. resposta e respostaLado
+são o GABARITO do professor: saem na versão do professor e somem na do aluno sem
+mudar a altura.
+Regras: a folha é UMA página — conteúdo demais gera o aviso visível "Conteúdo
+maior que a página" e não é dividido; não digite a numeração dos exercícios nem
+das lacunas; não use folha em template de universidade (só Artbook, Página limpa
+e Página limpa · 2 colunas).`;
+
+// A linha NDJSON de exemplo fica SÓ na skill/AGENTS.md: no pacote colado ela
+// seria lida por `extrair` como se fosse um bloco da resposta (o pacote é
+// NDJSON puro no TRECHO, e os exemplos de lá não podem virar blocos).
+export const REGRAS_FOLHA_E_LACUNAS = `${REGRAS_FOLHA_E_LACUNAS_BASE}
+Exemplo de linha da folha (todas as chaves do bloco):
+{"i":"bfolha01","T":"F","d":{"titulo":"Ciclo da água","subtitulo":"Leia e responda.","modelo":"mista","papel":"branco","densidade":"normal","cabecalho":true}}
+Depois dela, o conteúdo:
+{"i":"bp1","T":"p","d":{"texto":"A água {{evapora}} ao receber calor.","_papel":"enunciado","_area":"a"}}
+{"i":"br1","T":"R","d":{"rotulo":"Resposta","linhas":"4","estilo":"linhas","rotuloFlutuante":true,"alturaMm":45,"papel":"branco","lado":"sim","rotuloLado":"Cálculo","resposta":"Vapor de água.","respostaLado":"Q = m·L","desenho":false}}`;
+
+// Versão do pacote: mesma lição, sem bloco JSON literal para o extrator não
+// confundir o exemplo com o trecho que a IA deve devolver.
+export const REGRAS_FOLHA_E_LACUNAS_DO_PACOTE = `${REGRAS_FOLHA_E_LACUNAS_BASE}
+Para criar uma folha, grave uma linha NDJSON com "i", "T":"F" e "d" contendo
+titulo, subtitulo, modelo, papel, densidade e cabecalho (por exemplo, T "F" com
+modelo "mista"); as linhas seguintes são o conteúdo, com T "p" para o texto e
+T "R" para o espaço de resposta.`;
+
 export function montarRegrasDoTemplate(perfil: string): string {
   const regrasFapesp = perfil.startsWith('fapesp-') ? `FAPESP: modelo autoral baseado no roteiro oficial.
 Edite o bloco pretextuais-fapesp existente (linha com "T":"pretextuais-fapesp"): titulo, tituloIngles, pesquisador, instituicao,
@@ -356,7 +405,7 @@ As atividades são resolvidas NO PAPEL: depois do enunciado, use um bloco
 linhas pautadas da resposta escrita à mão. Não crie campo de resposta no site.
 O campo \`resposta\` desse bloco é o GABARITO do professor: sai dentro do espaço e
 some na versão do aluno, sem mudar a altura. Prefira-o a uma resolução em bloco
-separado quando as duas versões precisarem do mesmo layout.`, `LINHAS NO ARTBOOK
+separado quando as duas versões precisarem do mesmo layout.`, REGRAS_FOLHA_E_LACUNAS, `LINHAS NO ARTBOOK
 O limite é 37 caracteres por linha de CÓDIGO, incluindo espaços: a coluna de
 leitura mede ~45 colunas na fonte monoespaçada, e 37 deixam espaço para dois
 níveis de indentação sem quebra automática. A CLI valida: \`conferir\` avisa
@@ -486,7 +535,7 @@ ${duas
       ? 'A folha tem DUAS colunas IGUAIS (76 mm cada): o campo "coluna" do bloco decide onde ele cai — "texto" é a coluna da ESQUERDA e "nota" a da DIREITA. Sem o campo, o bloco vai para a esquerda. O conteúdo de uma coluna não continua na outra.'
       : 'A folha tem UMA coluna de 160 mm: não use o campo "coluna" (ele é ignorado aqui).'}
 A numeração de figuras, tabelas, equações e programas é automática; legenda,
-crédito e etiqueta ficam no próprio bloco.`, REGRA_CITACAO_AUTORAL].join('\n\n');
+crédito e etiqueta ficam no próprio bloco.`, REGRAS_FOLHA_E_LACUNAS, REGRA_CITACAO_AUTORAL].join('\n\n');
   }
 
   // Perfil acadêmico ainda sem gerador de pré-textuais.

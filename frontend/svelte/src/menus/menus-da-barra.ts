@@ -38,6 +38,7 @@ export const ICONES: Record<string, string> = {
   'icone-lixo': '<path d="M4.5 7h15"/><path d="M9.5 7V4.5h5V7"/><path d="m6.5 7 .9 13h9.2l.9-13"/><path d="M10.5 11v5.5m3-5.5v5.5"/>',
   'icone-largura': '<path d="M6 4.5v15M18 4.5v15"/><path d="M9 12h6"/><path d="m11 9.5-2.5 2.5L11 14.5m2-5 2.5 2.5L13 14.5"/>',
   'icone-pagina': '<path d="M5 3.5h14v17H5z"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/>',
+  'icone-comparar': '<path d="M4 4h7v16H4zM13 4h7v16h-7z"/><path d="M6.5 8h2M6.5 12h2M15.5 8h2M15.5 12h2M15.5 16h2"/>',
   'icone-lua': '<path d="M20 14.8A8.5 8.5 0 0 1 9.2 4a8.5 8.5 0 1 0 10.8 10.8z"/>',
   'icone-lado-a-lado': '<path d="M3.5 5h7.5v14H3.5zM13 5h7.5v14H13z"/>',
   'icone-empilhar': '<path d="M8 3.5h9.5v12H8z"/><path d="M5.5 6.5v14h11"/>',
@@ -155,6 +156,7 @@ export const MENUS: MenuDaBarra[] = [
       },
       'separador',
       { id: 'exemplo', rotulo: 'Carregar Exemplo', icone: 'icone-exemplo', titulo: 'Carrega um documento TG ITA de engenharia (radar / antenas)' },
+      { id: 'exemplo-atividades', rotulo: 'Carregar Exemplo de atividades', icone: 'icone-exemplo', titulo: 'Carrega um documento Artbook com cinco folhas de atividade (ciclo da água)' },
       { id: 'limpar', rotulo: 'Limpar texto', icone: 'icone-lixo', perigo: true, titulo: 'Esvazia o documento' },
       'separador',
       // Como as citações aparecem no texto e na lista de Referências. SÓ nos
@@ -185,6 +187,11 @@ export const MENUS: MenuDaBarra[] = [
         id: 'material-aluno', rotulo: 'Versão do aluno', icone: 'icone-texto', papel: 'menuitemradio',
         valor: { id: 'valor-material-aluno', texto: '—' },
         titulo: 'Omite dica, resolução e orientação ao professor (configurável no projeto)',
+      },
+      {
+        id: 'comparar-versoes', rotulo: 'Comparar versões', icone: 'icone-comparar', papel: 'menuitemcheckbox',
+        valor: { id: 'valor-comparar-versoes', texto: 'Desligado' },
+        titulo: 'Mostra lado a lado a versão do aluno e a do professor, sem alterar o documento',
       },
       {
         id: 'material-somente-exercicios', rotulo: 'Somente exercícios', icone: 'icone-pagina', papel: 'menuitemcheckbox',

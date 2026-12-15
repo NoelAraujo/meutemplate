@@ -13,7 +13,7 @@ import * as st from '../state.ts';
 import { gerarBib, gerarTeX } from '../exportar.ts';
 import { pacoteDoPerfil } from '../perfis/exportacao-latex.mts';
 import { exportacaoLatexDisponivel, ICONE_DA_MARCA } from '../perfis/documento.mts';
-import { exemploRadar } from '../exemplo.ts';
+import { exemploAtividades, exemploRadar } from '../exemplo.ts';
 import { exportarFiguras } from '../ui/figura-export.mts';
 import { avisoRapido } from '../ui/persistencia.mts';
 import { limparCacheDeMedidas } from '../paginar.ts';
@@ -77,11 +77,19 @@ $('#sair-colaboracao').addEventListener('click', async () => {
   catch (erro) { deps.status('falha ao sair', 'erro', (erro as Error).message || String(erro)); }
 });
 
-$('#exemplo').addEventListener('click', async () => {
-  if (st.doc.blocks.length && !confirm('Substituir o documento atual pelo exemplo TG ITA de engenharia (radar)?')) return;
-  const documento = exemploRadar();
+type DocumentoDeExemplo = ReturnType<typeof exemploRadar> | ReturnType<typeof exemploAtividades>;
+
+async function carregarExemplo(documento: DocumentoDeExemplo, {
+  pergunta, falhaEstilo, status, descricao,
+}: {
+  pergunta: string;
+  falhaEstilo: string;
+  status: string;
+  descricao: string;
+}) {
+  if (st.doc.blocks.length && !confirm(pergunta)) return;
   if (!await deps.prepararDocumento(documento)) {
-    avisoRapido('Não foi possível carregar o estilo TG ITA.');
+    avisoRapido(falhaEstilo);
     return;
   }
   st.substituir(documento.blocks);
@@ -102,8 +110,22 @@ $('#exemplo').addEventListener('click', async () => {
     return;
   }
   elArea.scrollTo({ top: 0, behavior: 'auto' });
-  deps.status('exemplo TG ITA', 'ok', 'Documento demonstrativo de engenharia: arranjo de antenas para radar.');
-});
+  deps.status(status, 'ok', descricao);
+}
+
+$('#exemplo').addEventListener('click', () => carregarExemplo(exemploRadar(), {
+  pergunta: 'Substituir o documento atual pelo exemplo TG ITA de engenharia (radar)?',
+  falhaEstilo: 'Não foi possível carregar o estilo TG ITA.',
+  status: 'exemplo TG ITA',
+  descricao: 'Documento demonstrativo de engenharia: arranjo de antenas para radar.',
+}));
+
+$('#exemplo-atividades').addEventListener('click', () => carregarExemplo(exemploAtividades(), {
+  pergunta: 'Substituir o documento atual pelo exemplo de atividades (folhas de exercícios)?',
+  falhaEstilo: 'Não foi possível carregar o estilo Artbook.',
+  status: 'exemplo de atividades',
+  descricao: 'Documento demonstrativo com cinco folhas de atividade sobre o ciclo da água.',
+}));
 
 $('#limpar').addEventListener('click', () => {
   if (!st.doc.blocks.length) return;

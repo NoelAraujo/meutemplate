@@ -165,6 +165,11 @@ function esquemaDeBloco(tipo: TipoCatalogo): EsquemaJSON {
       description: 'Nome do grupo a que o bloco pertence (ex.: exercicio-banquete). Os blocos do grupo '
         + 'formam uma unidade de exercício; os atributos ficam em m.material.grupos.',
     };
+    propriedades._area = {
+      enum: ['a', 'b', 'c', 'd'],
+      description: 'Área do modelo da Folha de atividade em que o bloco de conteúdo entra '
+        + '(a letra é a área declarada pelo modelo; área ausente ou desconhecida cai na padrão).',
+    };
   }
   if (!tipo.tipo.startsWith('pretextuais-')) propriedades._posTextual = {
     type: 'object',

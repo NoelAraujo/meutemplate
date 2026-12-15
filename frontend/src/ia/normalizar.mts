@@ -1,5 +1,6 @@
 import { CATALOGO, tipoPorNome, type CampoCatalogo, type TipoCatalogo } from '../blocks/catalogo.mts';
 import { normalizarPrancha } from '../blocks/prancha.mts';
+import { PAPEIS } from '../material.mts';
 import { TIPOS_DE_FIGURA } from '../math/figuras-opcoes.mts';
 import { analisarBibTeX, dadosDaEntradaBibTeX } from '../bibtex.mts';
 import { citacoes, type AvisoCitacao } from './citacoes.mts';
@@ -41,6 +42,20 @@ const ehObjeto = (valor: unknown): valor is Record<string, unknown> => !!valor
   && typeof valor === 'object' && !Array.isArray(valor);
 const texto = (valor: unknown): string => String(valor ?? '').trim();
 const colunaPadrao = (tipo: string): string => ['citacao', 'nota-lateral'].includes(tipo) ? 'nota' : 'texto';
+
+/**
+ * Marcações que o schema injeta em todo bloco comum (`ia/schema.mts`):
+ * material do aluno/professor e área da folha de atividade. Elas NÃO são
+ * campos do catálogo, mas o arquivo as carrega — a IA que edita um projeto de
+ * atividade devolve os mesmos blocos, e aqui elas precisam sobreviver ao
+ * vaivém em vez de virarem "campo desconhecido".
+ */
+const MARCACOES_DO_BLOCO: readonly CampoCatalogo[] = [
+  { chave: '_oculto', tipo: 'booleano', obrigatorio: false, descricao: 'O bloco não aparece na folha nem na impressão.' },
+  { chave: '_papel', tipo: 'texto', obrigatorio: false, valores: PAPEIS, descricao: 'Categoria do bloco no material do aluno/professor.' },
+  { chave: '_grupo', tipo: 'texto', obrigatorio: false, descricao: 'Grupo de exercício a que o bloco pertence.' },
+  { chave: '_area', tipo: 'texto', obrigatorio: false, valores: ['a', 'b', 'c', 'd'], descricao: 'Área da folha de atividade em que o bloco entra.' },
+];
 
 /** Repara chaves, tipos, ids e dados dos blocos antes de qualquer aplicação. */
 export function normalizar(extraido: Extraido, contexto: ContextoNormalizacao): Normalizado {
@@ -158,14 +173,18 @@ export function normalizar(extraido: Extraido, contexto: ContextoNormalizacao): 
         }
         continue;
       }
-      const campo = tipo.campos.find((item) => item.chave === chave);
+      const campo = tipo.campos.find((item) => item.chave === chave)
+        ?? (tipo.tipo.startsWith('pretextuais-') ? undefined : MARCACOES_DO_BLOCO.find((item) => item.chave === chave));
       if (!campo) {
         problema(saida.reparos, 'N8-campo-desconhecido', posicao, `O campo ${chave} não existe em ${tipo.tipo} e foi removido.`, `Remova o campo ${chave} de ${tipo.tipo}.`, id);
         continue;
       }
       const convertido = converter(valor, campo);
       if (!convertido.ok) {
-        problema(saida.erros, 'N9-campo-invalido', posicao, `O campo ${chave} de ${tipo.tipo} não pôde ser convertido.`, `Envie ${chave} como ${campo.tipo} no bloco ${id}.`, id);
+        const instrucao = campo.valores?.length
+          ? `Use em ${chave} um destes valores: ${campo.valores.join(', ')}.`
+          : `Envie ${chave} como ${campo.tipo} no bloco ${id}.`;
+        problema(saida.erros, 'N9-campo-invalido', posicao, `O campo ${chave} de ${tipo.tipo} não pôde ser convertido.`, instrucao, id);
         continue;
       }
       if (convertido.reparado) problema(saida.reparos, 'N9-coercao', posicao, `O campo ${chave} foi convertido para o formato esperado.`, `Envie ${chave} no formato ${campo.tipo}.`, id);
@@ -530,7 +549,10 @@ function converter(valor: unknown, campo: CampoCatalogo): { ok: boolean; valor?:
     return { ok: true, valor: { linhas }, reparado };
   }
   if (campo.tipo === 'linhas') return Array.isArray(valor) ? { ok: true, valor: structuredClone(valor) } : { ok: false };
-  if (typeof valor === 'string') return { ok: true, valor };
+  if (typeof valor === 'string') {
+    if (campo.valores?.length && !campo.valores.includes(valor)) return { ok: false };
+    return { ok: true, valor };
+  }
   if (typeof valor === 'number' && Number.isFinite(valor)) return { ok: true, valor: String(valor), reparado: true };
   if (Array.isArray(valor) && valor.every((item) => typeof item === 'string')) return { ok: true, valor: valor.join('\n\n'), reparado: true };
   return { ok: false };

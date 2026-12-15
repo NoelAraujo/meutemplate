@@ -1,5 +1,5 @@
 import { tiposDoPerfil, type TipoCatalogo } from '../blocks/catalogo.mts';
-import { montarInstrucoes } from './instrucoes.mts';
+import { montarInstrucoes, REGRAS_FOLHA_E_LACUNAS_DO_PACOTE } from './instrucoes.mts';
 
 export interface BlocoPacote {
   id: string;
@@ -158,6 +158,7 @@ function regrasDoPerfil(perfil: string): string {
       'Preencha a legenda no campo do bloco de figura ou tabela; não digite rótulos ou numeração automáticos.',
       'Preserve o crédito e cite as fontes usadas; não invente imagens nem referências.',
       CITACAO_AUTORAL_RESUMO,
+      REGRAS_FOLHA_E_LACUNAS_DO_PACOTE,
     ].join('\n');
   }
   if (perfil === 'pagina-limpa') {
@@ -166,6 +167,7 @@ function regrasDoPerfil(perfil: string): string {
       'Escreva o conteúdo em blocos comuns (parágrafo, lista, tabela, figura, código); a numeração de figuras/tabelas é automática.',
       'Não crie bloco pretextuais-*: este template não gera folhas pré-textuais.',
       CITACAO_AUTORAL_RESUMO,
+      REGRAS_FOLHA_E_LACUNAS_DO_PACOTE,
     ].join('\n');
   }
   if (perfil === 'pagina-duas-colunas') {
@@ -175,6 +177,7 @@ function regrasDoPerfil(perfil: string): string {
       'As duas colunas têm a mesma largura (76 mm) — o conteúdo de uma não continua na outra.',
       'Não crie bloco pretextuais-*: este template não gera folhas pré-textuais.',
       CITACAO_AUTORAL_RESUMO,
+      REGRAS_FOLHA_E_LACUNAS_DO_PACOTE,
     ].join('\n');
   }
   return `Perfil ${perfil}: preserve o perfil atual e não invente regras de apresentação.`;
