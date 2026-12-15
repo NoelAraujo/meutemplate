@@ -21,7 +21,7 @@ import { linhasComFigura } from './blocks/prancha.mts';
 import { bibtexDe, chavesCitadas, compararReferencias, type Referencia } from './bibliografia.ts';
 import { COLUNA, TIPO_BLOCO } from './constants.ts';
 import { numerarBlocos } from './paginar/numeracao.ts';
-import { blocoVisivel, grupoDoMaterial, materialDoDocumento, nomeDoGrupo, type Material } from './material.mts';
+import { blocoVisivel, gabaritoImpresso, grupoDoMaterial, materialDoDocumento, nomeDoGrupo, type Material } from './material.mts';
 import { TIPOS_PRETEXTUAIS, tipoPretextualDoPerfil } from './perfis/pretextual-do-perfil.mts';
 import { texDosPosTextuais } from './perfis/pos-textuais-tex.mts';
 import {
@@ -30,6 +30,7 @@ import {
 import { catalogoPadrao, resolverPerfil } from './perfis/documento.mts';
 import { escolhaDeCitacao, estiloDeCitacao, perfilEscolheCitacao } from './perfis/estilo-citacao.mts';
 import type { ContextoBloco } from './blocks/registry/comum.ts';
+import { ehLimiteDaFolha, type ItemTeXDaFolha } from './blocks/folha-atividade.mts';
 
 /** Um bloco cru do documento: os dados variam por tipo. */
 export interface BlocoExportavel {
@@ -133,6 +134,22 @@ function preambulo(doc: DocumentoExportavel, pacote: PacoteDePerfil): string {
   // `\pranchacobrir` — só entram quando alguma prancha pede recorte.
   const temRecorte = pacote.perfil === 'artbook' && blocosVisiveis.some((b) => b.tipo === TIPO_BLOCO.PRANCHA && recorteAtivo(b.dados));
   const temSubfiguras = pacote.perfil !== 'artbook' && blocosVisiveis.some((b) => b.tipo === TIPO_BLOCO.PRANCHA && linhasComFigura(b.dados).length > 1);
+  // O pacote `atividade-lacunas` só é carregado no preâmbulo quando o
+  // documento realmente usa as macros dele (lacuna `{{...}}` ou caixa de
+  // resposta com os campos novos). Assim o `.tex` antigo sai idêntico e os
+  // perfis cujo adaptador não o carrega (ITA, UNIP, UNIFESP, USP, FAPESP)
+  // também compilam; no artbook e na página limpa o `\RequirePackage` da
+  // classe/adaptador já o carregou (o segundo `\usepackage` é ignorado).
+  const usaAtividade = blocosVisiveis.some((b) => {
+    if (JSON.stringify(b.dados ?? {}).includes('{{')) return true;
+    if (b.tipo !== TIPO_BLOCO.ESPACO_RESPOSTA) return false;
+    const d = b.dados ?? {};
+    const ligado = (v: unknown) => v === true || v === 'sim' || v === 'true' || v === 1 || v === '1';
+    return ligado(d.rotuloFlutuante) || ligado(d.desenho)
+      || String(d.alturaMm ?? '').trim() !== ''
+      || String(d.lado ?? '').trim() !== ''
+      || ['branco', 'pautado', 'quadriculado'].includes(String(d.papel ?? '').trim());
+  });
   const opcoes = opcoesDaClasse(pacote, doc);
   // Citação numérica escolhida num template autoral: o artbook recebe a opção
   // da classe; os perfis de adaptador, a macro que o adaptador procura.
@@ -146,6 +163,7 @@ function preambulo(doc: DocumentoExportavel, pacote: PacoteDePerfil): string {
     + (citacaoNumerica && pacote.citacao === 'adaptador' ? '\\newcommand{\\mtoCitacaoNumerica}{}\n' : '')
     + (permiteFonteInline(doc.estilo?.id ?? 'artbook') && JSON.stringify(doc.blocks).includes('\\\\fonte{') ? '\\newcommand{\\meutemplateFontesLivres}{}\n' : '')
     + pacote.adaptadores.map((nome) => `\\usepackage{${nome}}\n`).join('')
+    + (usaAtividade ? '\\usepackage{atividade-lacunas}\n' : '')
     + (temDiagramaCuda ? '\\usepackage{tikz}\n' : '')
     + layoutFolha
     + (doc.blocks.some((b) => b.tipo !== TIPO_BLOCO.REFERENCIA && !blocoVisivel(b, material))
@@ -192,6 +210,31 @@ function corpo(doc: DocumentoExportavel, ctx: ContextoBloco, ctxOculto: Contexto
   // pré-textuais; o TG ITA não desenha as folhas da UNIP) e não pode ir para o
   // `.tex`: saía a capa do ITA, com comandos que a classe não conhece.
   const pretextualDoPerfil = tipoPretextualDoPerfil(ctx.perfil);
+  // A folha de atividade consome os blocos seguintes (até o próximo folha ou
+  // capítulo VISÍVEL, como o filtro do paginador) e os entrega ao `toTeX` dela
+  // já separados: os visíveis com o contexto normal e os ocultos com o
+  // contexto da numeração oculta, dentro de `comment` (nada é apagado).
+  const conteudoTeXDaFolha = (indiceFolha: number): { fim: number; itens: ItemTeXDaFolha[] } => {
+    const itens: ItemTeXDaFolha[] = [];
+    let fim = indiceFolha + 1;
+    while (fim < doc.blocks.length) {
+      const filho = doc.blocks[fim];
+      if (ehLimiteDaFolha(filho) && blocoVisivel(filho, material)) break;
+      fim += 1;
+      if (TIPOS_PRETEXTUAIS.has(filho.tipo) && filho.tipo !== pretextualDoPerfil) continue;
+      const defFilho: BlocoDoCatalogo | undefined = (blocks as Record<string, BlocoDoCatalogo | undefined>)[filho.tipo];
+      if (!defFilho) continue;
+      const visivel = blocoVisivel(filho, material);
+      if (filho.tipo === TIPO_BLOCO.REFERENCIA && !visivel) continue;
+      if (!visivel) {
+        itens.push({ bloco: filho, tex: blocoEmComentario(filho, defFilho, ctxOculto) });
+        continue;
+      }
+      const tex = defFilho.toTeX(filho, ctx).trim();
+      if (tex) itens.push({ bloco: filho, tex });
+    }
+    return { fim, itens };
+  };
   for (let indiceBloco = 0; indiceBloco < doc.blocks.length; indiceBloco += 1) {
     const b = doc.blocks[indiceBloco];
     if (TIPOS_PRETEXTUAIS.has(b.tipo) && b.tipo !== pretextualDoPerfil) continue;
@@ -217,6 +260,15 @@ function corpo(doc: DocumentoExportavel, ctx: ContextoBloco, ctxOculto: Contexto
     }
     // Capítulo e o que está fora da grade fecham o capítulo corrente e saem
     // sozinhos, sem coluna.
+    if (b.tipo === TIPO_BLOCO.FOLHA) {
+      // A folha é página inteira fora da grade: fecha o capítulo corrente e
+      // leva os blocos de conteúdo para dentro do ambiente LaTeX.
+      fecharCapitulo();
+      const { fim, itens } = conteudoTeXDaFolha(indiceBloco);
+      partes.push(def.toTeX(b, { ...ctx, folhaTeX: itens }), '');
+      indiceBloco = fim - 1;
+      continue;
+    }
     if (b.tipo === TIPO_BLOCO.CAPITULO) {
       fecharCapitulo();
       partes.push(def.toTeX(b, ctx), '');
@@ -317,8 +369,9 @@ export function gerarTeX(
     blocks: doc.blocks.filter((b) => blocoVisivel(b, material)),
   };
   const numerosOcultos = numerarBlocos(docDoPerfil).numeros;
-  const ctx = { numeros, perfil: escolhido.perfil, material };
-  const ctxOculto = { numeros: numerosOcultos, perfil: escolhido.perfil, material };
+  const gabarito = gabaritoImpresso(material);
+  const ctx = { numeros, perfil: escolhido.perfil, material, gabarito };
+  const ctxOculto = { numeros: numerosOcultos, perfil: escolhido.perfil, material, gabarito };
   const tex = preambulo(doc, escolhido)
     + '\n\\begin{document}\n\n'
     + comNomeNasReferencias(corpo(docDoPerfil, ctx, ctxOculto).join('\n'), docVisivel, escolhido.perfil)

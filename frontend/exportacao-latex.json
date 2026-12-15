@@ -17,7 +17,9 @@
       "arquivosDeClasse": {
         "pasta": "referencia",
         "arquivos": [
-          "artbook.cls"
+          "artbook.cls",
+          "atividade-folha.sty",
+          "atividade-lacunas.sty"
         ]
       },
       "adaptadores": [],
@@ -43,7 +45,8 @@
         "todos": true
       },
       "adaptadores": [
-        "meutemplate-ita"
+        "meutemplate-ita",
+        "../atividade-lacunas"
       ],
       "fontes": false,
       "citacao": "adaptador",
@@ -72,7 +75,8 @@
         "todos": true
       },
       "adaptadores": [
-        "meutemplate-ita"
+        "meutemplate-ita",
+        "../atividade-lacunas"
       ],
       "fontes": false,
       "citacao": "adaptador",
@@ -99,7 +103,8 @@
         "todos": true
       },
       "adaptadores": [
-        "meutemplate-unip"
+        "meutemplate-unip",
+        "../atividade-lacunas"
       ],
       "fontes": false,
       "citacao": "adaptador",
@@ -125,7 +130,8 @@
         "todos": true
       },
       "adaptadores": [
-        "meutemplate-unifesp"
+        "meutemplate-unifesp",
+        "../atividade-lacunas"
       ],
       "fontes": false,
       "citacao": "adaptador",
@@ -156,7 +162,8 @@
         "todos": true
       },
       "adaptadores": [
-        "meutemplate-usp"
+        "meutemplate-usp",
+        "../atividade-lacunas"
       ],
       "fontes": false,
       "citacao": "adaptador",
@@ -189,7 +196,8 @@
         "todos": true
       },
       "adaptadores": [
-        "meutemplate-usp"
+        "meutemplate-usp",
+        "../atividade-lacunas"
       ],
       "fontes": false,
       "citacao": "adaptador",
@@ -216,10 +224,13 @@
       ],
       "arquivosDeClasse": {
         "pasta": "referencia",
-        "arquivos": []
+        "arquivos": [
+          "atividade-lacunas.sty"
+        ]
       },
       "adaptadores": [
-        "meutemplate-fapesp"
+        "meutemplate-fapesp",
+        "../atividade-lacunas"
       ],
       "fontes": true,
       "citacao": "adaptador",
@@ -248,10 +259,13 @@
       ],
       "arquivosDeClasse": {
         "pasta": "referencia",
-        "arquivos": []
+        "arquivos": [
+          "atividade-lacunas.sty"
+        ]
       },
       "adaptadores": [
-        "meutemplate-fapesp"
+        "meutemplate-fapesp",
+        "../atividade-lacunas"
       ],
       "fontes": true,
       "citacao": "adaptador",
@@ -275,11 +289,14 @@
         "\\usepackage[T1]{fontenc}"
       ],
       "arquivosDeClasse": {
-        "pasta": "referencia/classes/limpo",
-        "todos": true
+        "pasta": "referencia",
+        "arquivos": [
+          "atividade-folha.sty"
+        ]
       },
       "adaptadores": [
-        "meutemplate-limpo"
+        "meutemplate-limpo",
+        "../atividade-lacunas"
       ],
       "fontes": false,
       "citacao": "adaptador",
@@ -301,11 +318,14 @@
         "\\usepackage[T1]{fontenc}"
       ],
       "arquivosDeClasse": {
-        "pasta": "referencia/classes/limpo",
-        "todos": true
+        "pasta": "referencia",
+        "arquivos": [
+          "atividade-folha.sty"
+        ]
       },
       "adaptadores": [
-        "meutemplate-limpo-duas-colunas"
+        "meutemplate-limpo-duas-colunas",
+        "../atividade-lacunas"
       ],
       "fontes": false,
       "citacao": "adaptador",

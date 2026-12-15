@@ -1,0 +1,200 @@
+% ============================================================================
+% atividade-lacunas.sty — lacunas e caixas de resposta das atividades.
+%
+% Escrito por nós (AGPL-3.0). Carrega só `xcolor` (já carregado pelo
+% `artbook.cls` e pelos adaptadores acadêmicos) e usa o kernel LaTeX2e/expl3,
+% para compilar tanto com o artbook quanto com a página limpa (article).
+%
+% Vocabulário:
+%   \mtoLacuna{resposta}{n}{largura}  traço numerado; no professor a resposta
+%                                     sai em `gabaritocor` sobre o traço.
+%   \mtoLacunaLetras{resposta}{n}     uma caixinha de 5 mm por letra (mono);
+%                                     no professor as maiúsculas entram dentro.
+%   \mtoRespostaCaixa{largura}{altura}{linhas}{estilo}{flutuante}{rotulo}{gabarito}
+%                                     caixa de resposta (pautado, quadriculado
+%                                     ou branco/desenho), com rótulo opcional
+%                                     flutuando sobre a borda.
+%
+% Quem decide entre a versão do professor e a do aluno é \ifmtoGabarito; o
+% gerador (frontend/src/inline.ts) envolve a lacuna do aluno em
+% `{\mtoGabaritoNao ...}` e deixa o professor no padrão (sim).
+% ============================================================================
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{atividade-lacunas}[2026/10/27 v1 lacunas e caixas de atividade]
+
+\RequirePackage{xcolor}
+
+% Azul 49,91,121 = `--gabarito-cor` (#315b79) do CSS da atividade. `providecolor`
+% não briga com quem já tenha definido a cor.
+\providecolor{gabaritocor}{RGB}{49,91,121}
+\providecolor{mto@rule}{gray}{0.55}
+
+% ---------------------------------------------------------------------------
+% Interruptor professor/aluno. O padrão é o professor: o aluno só é o caso
+% especial e o `.tex` dele marca cada lacuna com `{\mtoGabaritoNao ...}`.
+% ---------------------------------------------------------------------------
+\newif\ifmtoGabarito
+\newcommand{\mtoGabaritoSim}{\mtoGabaritotrue}
+\newcommand{\mtoGabaritoNao}{\mtoGabaritofalse}
+\mtoGabaritoSim
+
+% Medidas compartilhadas.
+\newlength{\mto@largura}
+\newlength{\mto@altura}
+\newlength{\mto@passo}
+\newlength{\mto@rin}
+\newbox{\mto@lacuna}
+\newbox{\mto@rbox}
+\newbox{\mto@texto}
+\newbox{\mto@fundoA}
+\newbox{\mto@fundoB}
+
+% Aceita a largura da lacuna com ou sem unidade (`40` = 40 mm, `40mm`).
+\ExplSyntaxOn
+\cs_new_protected:Npn \mto_set_largura:n #1
+  {
+    \regex_match:nnTF { [a-zA-Z] } {#1}
+      { \setlength{\mto@largura}{#1} }
+      { \setlength{\mto@largura}{#1mm} }
+  }
+\cs_new_protected:Npn \mto@setLargura #1
+  { \mto_set_largura:n {#1} }
+\ExplSyntaxOff
+
+% ---------------------------------------------------------------------------
+% \mtoLacuna{resposta}{n}{largura} — traço numerado.
+% O número fica em sobrescrito à esquerda do traço (como no CSS); a resposta,
+% quando visível, é centralizada em cima do traço e em `gabaritocor`.
+% ---------------------------------------------------------------------------
+\newcommand{\mtoLacuna}[3]{%
+  \leavevmode
+  \begingroup
+    \mto@setLargura{#3}%
+    \setbox\mto@lacuna=\hbox{\ifmtoGabarito\color{gabaritocor}\itshape #1\else\strut\fi}%
+    \rlap{\rule[-0.35ex]{\mto@largura}{0.4pt}}%
+    \rlap{\raisebox{1.05ex}{\scriptsize #2}}%
+    \ifdim\wd\mto@lacuna>\mto@largura
+      \hbox{\box\mto@lacuna}%
+    \else
+      \hbox to \mto@largura{\hss\box\mto@lacuna\hss}%
+    \fi
+  \endgroup
+}
+
+% ---------------------------------------------------------------------------
+% \mtoLacunaLetras{resposta}{n} — uma caixinha quadrada de 5 mm por letra,
+% fonte monoespaçada, com vão entre palavras. A resposta é iterada por
+% `\text_map_inline:nn` (expl3) para tratar acentos UTF-8 como uma letra só.
+% A caixa interna mede 5 mm descontadas a borda (0,4 pt de cada lado).
+% ---------------------------------------------------------------------------
+\ExplSyntaxOn
+\cs_new_protected:Npn \mto_caixa_letra:n #1
+  {
+    \fbox{
+      \parbox[c][4.2mm][c]{4.2mm}{
+        \centering\ttfamily\small
+        \ifmtoGabarito\MakeUppercase{#1}\else\strut\fi
+      }
+    }
+  }
+\cs_new_protected:Npn \mto_palavra_caixas:n #1
+  {
+    \text_map_inline:nn {#1} { \mto_caixa_letra:n {##1} }
+  }
+\NewDocumentCommand{\mtoLacunaLetras}{ m m }
+  {
+    \leavevmode
+    \begingroup
+      \setlength{\fboxsep}{0pt}%
+      \setlength{\fboxrule}{0.4pt}%
+      \rlap{\raisebox{1.35ex}{\scriptsize #2}}%
+      \seq_set_split:Nnn \l_tmpa_seq { ~ } {#1}
+      \seq_remove_all:Nn \l_tmpa_seq {}
+      \seq_map_indexed_inline:Nn \l_tmpa_seq
+        {
+          \int_compare:nNnT {##1} > { 1 } { \hspace{0.35em} }
+          \mto_palavra_caixas:n {##2}
+        }
+    \endgroup
+  }
+\ExplSyntaxOff
+
+% ---------------------------------------------------------------------------
+% \mtoRespostaCaixa{largura}{altura}{linhas}{estilo}{flutuante}{rotulo}{gabarito}
+%
+% `largura`/`altura` são medidas TeX (ex.: `\linewidth`, `45mm`); `linhas` é o
+% número de pautas; `estilo` é linhas|quadriculado|caixa (branco/desenho não
+% têm pauta); `flutuante` é `s` (rótulo sobre a borda) ou `n` (acima da
+% caixa); `rotulo` e `gabarito` já chegam como LaTeX (o gerador escapa).
+% ---------------------------------------------------------------------------
+\def\mto@estlinhas{linhas}
+\def\mto@estquad{quadriculado}
+\def\mto@estcaixa{caixa}
+
+% Fundo pautado: N linhas de 0,35 pt distribuidas pela altura; a linha de cima
+% alinha no topo da caixa, como o SVG da folha.
+\newcommand{\mto@fundoPauta}[2]{% #1 altura, #2 nº de linhas
+  \vbox to #1{\offinterlineskip
+    \setlength{\mto@passo}{#1}%
+    \divide\mto@passo by #2\relax
+    \leaders\vbox to \mto@passo{\vss\hbox to \mto@rin{\rule{\mto@rin}{0.35pt}}}\vfill
+  }%
+}
+
+% Fundo quadriculado: grade de 5 mm x 5 mm (horizontal + vertical), em dois
+% quadros sobrepostos para não depender de TikZ na classe limpa.
+\newcommand{\mto@fundoGradeH}[1]{% #1 altura
+  \vbox to #1{\offinterlineskip
+    \leaders\vbox to 5mm{\vss\hbox to \mto@rin{\rule{\mto@rin}{0.35pt}}}\vfill
+  }%
+}
+\newcommand{\mto@fundoGradeV}[1]{% #1 altura
+  \vbox to #1{\offinterlineskip
+    \hbox to \mto@rin{\leaders\hbox to 5mm{\rule{0.35pt}{#1}\hss}\hfill}%
+  }%
+}
+
+\newcommand{\mtoRespostaCaixa}[7]{%
+  \ifhmode\else\noindent\fi
+  \begingroup
+    \setlength{\fboxsep}{4pt}%
+    \setlength{\fboxrule}{0.4pt}%
+    \setlength{\mto@largura}{#1}%
+    \setlength{\mto@altura}{#2}%
+    \setlength{\mto@rin}{\dimexpr\mto@largura-2\fboxsep-2\fboxrule\relax}%
+    \def\mto@est{#4}%
+    \def\mto@flut{#5}%
+    % O rótulo normal fica dentro da borda, como no CSS da folha; o flutuante
+    % sai só na sobreposição acima da borda.
+    \sbox{\mto@texto}{%
+      \parbox[t][\mto@altura][t]{\mto@rin}{%
+        \ifx\mto@flut\mto@fluts\else{\small #6\par}\fi
+        \small #7\strut
+      }%
+    }%
+    \sbox{\mto@rbox}{%
+      \fbox{%
+        \hbox to \mto@rin{%
+          \ifx\mto@est\mto@estlinhas
+            \sbox{\mto@fundoA}{\mto@fundoPauta{\mto@altura}{#3}}%
+            \rlap{\raisebox{-\dimexpr\mto@altura-\ht\mto@texto\relax}{\usebox{\mto@fundoA}}}%
+          \else\ifx\mto@est\mto@estquad
+            \sbox{\mto@fundoA}{\mto@fundoGradeH{\mto@altura}}%
+            \sbox{\mto@fundoB}{\mto@fundoGradeV{\mto@altura}}%
+            \rlap{\raisebox{-\dimexpr\mto@altura-\ht\mto@texto\relax}{\usebox{\mto@fundoA}}}%
+            \rlap{\raisebox{-\dimexpr\mto@altura-\ht\mto@texto\relax}{\usebox{\mto@fundoB}}}%
+          \fi\fi
+          \usebox{\mto@texto}%
+        }%
+      }%
+    }%
+    \ifx\mto@flut\mto@fluts
+      \smash{\rlap{\hspace{2mm}\raisebox{\dimexpr\ht\mto@rbox-0.65\baselineskip\relax}{%
+        \colorbox{white}{\small\strut #6}}}}%
+    \fi
+    \usebox{\mto@rbox}%
+  \endgroup
+}
+\def\mto@fluts{s}
+
+\endinput

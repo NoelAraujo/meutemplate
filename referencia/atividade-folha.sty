@@ -1,0 +1,562 @@
+% ============================================================================
+% atividade-folha.sty — a FOLHA DE ATIVIDADE em LaTeX.
+%
+% Escrito por nós (AGPL-3.0). Desenha a página inteira do bloco `folha`
+% (`frontend/css/atividade-folha.css`): cabeçalho com linha de identificação,
+% título serifado, filete, áreas por modelo e rodapé. A folha NÃO se divide:
+% o conteúdo vive num único `\vbox`; se passar da mancha, o pacote avisa
+% (`\PackageWarning`) e mantém todo o conteúdo na página (não corta).
+%
+% Interface usada pelo gerador (`folha-atividade.ts` + `exportar.ts`):
+%   \begin{folhaatividade}[modelo=...,densidade=...,papel=...,cabecalho=...]{Título}{Subtítulo}
+%     \begin{folhaarea}{a} ... \end{folhaarea}
+%     ...
+%   \end{folhaatividade}
+%
+% Sem pacotes novos pesados: só a `minipage`/`lrbox` do kernel e o `xcolor`
+% (que o `artbook.cls` e o `meutemplate-academico.sty` já carregam).
+% ============================================================================
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{atividade-folha}[2026/10/27 v1 folha de atividade A4]
+
+\RequirePackage{xcolor}
+% Cores do artbook/academico; o `providecolor` não briga com a classe quando
+% ela já definiu os mesmos nomes.
+\providecolor{ink}{HTML}{2B2B2B}
+\providecolor{rulegray}{HTML}{9A9A9A}
+\providecolor{notegray}{HTML}{5A5A5A}
+
+% ---------------------------------------------------------------------------
+% Opções e estado da folha corrente.
+% ---------------------------------------------------------------------------
+\newif\iffolha@compacta
+\newif\iffolha@mostrarCabecalho
+\newif\iffolha@mcaixas
+\newif\iffolha@mcolunas
+\newif\iffolha@mleitura
+\newif\iffolha@minvestigacao
+\newif\iffolha@mmista
+
+\def\folha@id@caixas{caixas}
+\def\folha@id@colunas{colunas}
+\def\folha@id@leitura{leitura}
+\def\folha@id@investigacao{investigacao}
+\def\folha@id@mista{mista}
+\def\folha@area@a{a}
+\def\folha@area@b{b}
+\def\folha@area@c{c}
+\def\folha@area@d{d}
+\def\folha@valor@false{false}
+\def\folha@valor@nao{nao}
+\def\folha@id@compacta{compacta}
+\def\folha@chave@modelo{modelo}
+\def\folha@chave@densidade{densidade}
+\def\folha@chave@papel{papel}
+\def\folha@chave@cabecalho{cabecalho}
+
+\def\folha@aplicarOpcao#1=#2\@nil{%
+  \def\folha@chave{#1}%
+  \def\folha@valor{#2}%
+  \ifx\folha@chave\folha@chave@modelo
+    \def\folha@modelo{#2}%
+  \else\ifx\folha@chave\folha@chave@densidade
+    \def\folha@densidade{#2}%
+  \else\ifx\folha@chave\folha@chave@papel
+    \def\folha@papel{#2}%
+  \else\ifx\folha@chave\folha@chave@cabecalho
+    \def\folha@valorCabecalho{#2}%
+  \else
+    \PackageWarning{atividade-folha}{Opcao desconhecida: \folha@chave}%
+  \fi\fi\fi\fi
+}
+
+\def\folha@definirOpcoes#1{%
+  \if\relax\detokenize{#1}\relax\else
+    \@for\folha@opcao:=#1\do{%
+      \expandafter\folha@aplicarOpcao\folha@opcao\@nil
+    }%
+  \fi
+}
+
+% Rótulos das áreas da matriz de investigação (o CSS mostra em caixa alta).
+\def\folha@rotuloa{HIP\'OTESE}
+\def\folha@rotulob{PROCEDIMENTO}
+\def\folha@rotuloc{REGISTRO}
+\def\folha@rotulod{CONCLUS\~AO}
+
+% Rótulo do modelo no rodapé (espelha MODELOS_FOLHA de folha-atividade.mts).
+\def\folha@rotulomodelo@caixas{Caixas}
+\def\folha@rotulomodelo@colunas{Duas colunas}
+\def\folha@rotulomodelo@leitura{Texto + atividades}
+\def\folha@rotulomodelo@investigacao{Quadro de investiga\c{c}\~ao}
+\def\folha@rotulomodelo@mista{P\'agina mista}
+
+\newcommand{\folha@rotuloDoModelo}{%
+  \@ifundefined{folha@rotulomodelo@\folha@modelo}%
+    {Caixas}%
+    {\csname folha@rotulomodelo@\folha@modelo\endcsname}%
+}
+
+% ---------------------------------------------------------------------------
+% Medidas e caixas.
+% ---------------------------------------------------------------------------
+\newlength{\folha@pad}
+\newlength{\folha@fio}
+\newlength{\folha@fioGrosso}
+\newlength{\folha@topoGrosso}
+\newlength{\folha@gapColunas}
+\newlength{\folha@gapLeitura}
+\newlength{\folha@gapInvCol}
+\newlength{\folha@gapInvLinha}
+\newlength{\folha@gapMista}
+\newlength{\folha@gapMistaBaixo}
+\newlength{\folha@parskip}
+\newlength{\folha@depoisCabecalho}
+\newlength{\folha@antesRodape}
+\newlength{\folha@identificacaoAbaixo}
+\newlength{\folha@subtituloAcima}
+\newlength{\folha@fileteAcima}
+\newlength{\folha@rotuloAbaixo}
+\newlength{\folha@rodapeAcimaTexto}
+\newlength{\folha@larguraa}
+\newlength{\folha@largurab}
+\newlength{\folha@largurac}
+\newlength{\folha@largurad}
+\newlength{\folha@larguraConteudo}
+\newlength{\folha@largCelula}
+\newlength{\folha@altCelula}
+\newlength{\folha@larguraInterna}
+\newlength{\folha@alturaInterna}
+\newlength{\folha@alturaConteudoa}
+\newlength{\folha@alturaConteudob}
+\newlength{\folha@alturaConteudoc}
+\newlength{\folha@alturaConteudod}
+\newlength{\folha@reqa}
+\newlength{\folha@reqb}
+\newlength{\folha@reqc}
+\newlength{\folha@reqd}
+\newlength{\folha@linhaA}
+\newlength{\folha@linhaB}
+\newlength{\folha@altCabecalho}
+\newlength{\folha@altRodape}
+\newlength{\folha@disponivel}
+\newlength{\folha@alturaPagina}
+\newlength{\folha@excesso}
+
+\newbox\folha@caixaa
+\newbox\folha@caixab
+\newbox\folha@caixac
+\newbox\folha@caixad
+\newbox\folha@cabecalhocx
+\newbox\folha@rodapecx
+\newbox\folha@areasCx
+\newbox\folha@tempbox
+\newbox\folha@celulaBox
+\newbox\folha@paginaCx
+
+% ---------------------------------------------------------------------------
+% Configuração a partir das opções (modelo, densidade, papel e cabeçalho).
+% ---------------------------------------------------------------------------
+\def\folha@configurar{%
+  \folha@mcaixasfalse
+  \folha@mcolunasfalse
+  \folha@mleiturafalse
+  \folha@minvestigacaofalse
+  \folha@mmistafalse
+  \ifx\folha@modelo\folha@id@caixas \folha@mcaixastrue
+  \else\ifx\folha@modelo\folha@id@colunas \folha@mcolunastrue
+  \else\ifx\folha@modelo\folha@id@leitura \folha@mleituratrue
+  \else\ifx\folha@modelo\folha@id@investigacao \folha@minvestigacaotrue
+  \else\ifx\folha@modelo\folha@id@mista \folha@mmistatrue
+  \else \def\folha@modelo{caixas}\folha@mcaixastrue
+  \fi\fi\fi\fi\fi
+  \folha@compactafalse
+  \ifx\folha@densidade\folha@id@compacta \folha@compactatrue\fi
+  \folha@mostrarCabecalhotrue
+  \ifx\folha@valorCabecalho\folha@valor@false\folha@mostrarCabecalhofalse\fi
+  \ifx\folha@valorCabecalho\folha@valor@nao\folha@mostrarCabecalhofalse\fi
+  \setlength{\folha@fio}{0.3pt}%
+  \setlength{\folha@fioGrosso}{2.25pt}%
+  \setlength{\folha@topoGrosso}{0pt}%
+  \setlength{\folha@pad}{7pt}%
+  \setlength{\folha@parskip}{3pt}%
+  \setlength{\folha@gapColunas}{27mm}%
+  \setlength{\folha@gapLeitura}{21pt}%
+  \setlength{\folha@gapInvCol}{17.25pt}%
+  \setlength{\folha@gapInvLinha}{18pt}%
+  \setlength{\folha@gapMista}{17.25pt}%
+  \setlength{\folha@gapMistaBaixo}{18.75pt}%
+  \setlength{\folha@depoisCabecalho}{10pt}%
+  \setlength{\folha@antesRodape}{7pt}%
+  \setlength{\folha@identificacaoAbaixo}{5pt}%
+  \setlength{\folha@subtituloAcima}{2pt}%
+  \setlength{\folha@fileteAcima}{6pt}%
+  \setlength{\folha@rotuloAbaixo}{3pt}%
+  \setlength{\folha@rodapeAcimaTexto}{2pt}%
+  \iffolha@compacta
+    \setlength{\folha@pad}{4pt}%
+    \setlength{\folha@parskip}{2pt}%
+    \setlength{\folha@gapColunas}{6mm}%
+    \setlength{\folha@gapLeitura}{10pt}%
+    \setlength{\folha@gapInvCol}{8pt}%
+    \setlength{\folha@gapInvLinha}{9pt}%
+    \setlength{\folha@gapMista}{8pt}%
+    \setlength{\folha@gapMistaBaixo}{9pt}%
+    \setlength{\folha@depoisCabecalho}{5pt}%
+    \setlength{\folha@antesRodape}{4pt}%
+    \setlength{\folha@identificacaoAbaixo}{3pt}%
+    \setlength{\folha@subtituloAcima}{1pt}%
+    \setlength{\folha@fileteAcima}{3pt}%
+    \setlength{\folha@rotuloAbaixo}{1.5pt}%
+    \setlength{\folha@rodapeAcimaTexto}{1pt}%
+  \fi
+  \ifdim\folha@topoGrosso=0pt
+    \iffolha@minvestigacao \setlength{\folha@topoGrosso}{\folha@fioGrosso}\fi
+  \fi
+  \folha@calcularLarguras
+}
+\def\folha@calcularLarguras{%
+  \setlength{\folha@larguraa}{\textwidth}%
+  \setlength{\folha@largurab}{0pt}%
+  \setlength{\folha@largurac}{0pt}%
+  \setlength{\folha@largurad}{0pt}%
+  \iffolha@mcolunas
+    \setlength{\folha@larguraa}{\dimexpr(\textwidth-\folha@gapColunas)/2\relax}%
+    \setlength{\folha@largurab}{\folha@larguraa}%
+  \fi
+  \iffolha@mleitura
+    \setlength{\folha@larguraa}{\dimexpr(\textwidth-\folha@gapLeitura)*9/21\relax}%
+    \setlength{\folha@largurab}{\dimexpr(\textwidth-\folha@gapLeitura)*12/21\relax}%
+  \fi
+  \iffolha@minvestigacao
+    \setlength{\folha@larguraa}{\dimexpr(\textwidth-\folha@gapInvCol)/2\relax}%
+    \setlength{\folha@largurab}{\folha@larguraa}%
+    \setlength{\folha@largurac}{\folha@larguraa}%
+    \setlength{\folha@largurad}{\folha@larguraa}%
+  \fi
+  \iffolha@mmista
+    \setlength{\folha@larguraa}{\dimexpr(\textwidth-\folha@gapMista)*12/20\relax}%
+    \setlength{\folha@largurab}{\dimexpr(\textwidth-\folha@gapMista)*8/20\relax}%
+    \setlength{\folha@largurac}{\textwidth}%
+  \fi
+}
+
+% ---------------------------------------------------------------------------
+% Áreas: cada `folhaarea` é capturada numa `lrbox` com o texto já na largura
+% interna da célula; o `\end{folhaatividade}` monta as linhas e as molduras.
+% ---------------------------------------------------------------------------
+\def\folha@estilodaarea{%
+  \iffolha@minvestigacao
+    {\footnotesize\bfseries\color{notegray}%
+      \ifx\folha@area@id\folha@area@a \folha@rotuloa
+      \else\ifx\folha@area@id\folha@area@b \folha@rotulob
+      \else\ifx\folha@area@id\folha@area@c \folha@rotuloc
+      \else \folha@rotulod \fi\fi\fi
+      \par}%
+    \vspace{\folha@rotuloAbaixo}%
+  \fi
+  \iffolha@mleitura
+    \ifx\folha@area@id\folha@area@a
+      \rmfamily
+      \iffolha@compacta
+        \normalsize\linespread{1.25}\selectfont
+      \else
+        \large\linespread{1.35}\selectfont
+      \fi
+    \fi
+  \fi
+  \iffolha@mmista
+    \ifx\folha@area@id\folha@area@a
+      \rmfamily
+      \iffolha@compacta
+        \normalsize\linespread{1.3}\selectfont
+      \else
+        \large\linespread{1.7}\selectfont
+      \fi
+    \fi
+  \fi
+}
+
+\def\folha@prepararArea{%
+  \ifx\folha@area@id\folha@area@a \setlength{\folha@largCelula}{\folha@larguraa}%
+  \else\ifx\folha@area@id\folha@area@b \setlength{\folha@largCelula}{\folha@largurab}%
+  \else\ifx\folha@area@id\folha@area@c \setlength{\folha@largCelula}{\folha@largurac}%
+  \else\ifx\folha@area@id\folha@area@d \setlength{\folha@largCelula}{\folha@largurad}%
+  \else \setlength{\folha@largCelula}{\textwidth}%
+  \fi\fi\fi\fi
+  \setlength{\folha@larguraConteudo}%
+    {\dimexpr\folha@largCelula-2\folha@pad-2\folha@fio\relax}%
+}
+
+\def\folha@iniciarConteudo#1{%
+  \global\setbox#1\vbox\bgroup
+    \hsize=\folha@larguraConteudo
+    \linewidth=\hsize
+    \textwidth=\hsize
+    \columnwidth=\hsize
+    % O filete de altura zero dá à caixa a largura da célula mesmo quando o
+    % conteúdo é curto (sem ele a moldura encolheria até a última palavra).
+    \hrule height 0pt width \hsize
+    \raggedright
+    \iffolha@compacta\footnotesize\else\normalsize\fi
+    \setlength{\parindent}{0pt}%
+    \setlength{\parskip}{\folha@parskip}%
+    \folha@estilodaarea
+}
+
+\def\folha@fecharConteudo{%
+  \par\egroup
+}
+
+\def\folha@abrir@a{\folha@iniciarConteudo{\folha@caixaa}}
+\def\folha@abrir@b{\folha@iniciarConteudo{\folha@caixab}}
+\def\folha@abrir@c{\folha@iniciarConteudo{\folha@caixac}}
+\def\folha@abrir@d{\folha@iniciarConteudo{\folha@caixad}}
+
+\newenvironment{folhaarea}[1]{%
+  \def\folha@area@id{#1}%
+  \folha@prepararArea
+  \@ifundefined{folha@abrir@#1}%
+    {\PackageWarning{atividade-folha}{Area desconhecida: #1}\folha@abrir@a}%
+    {\csname folha@abrir@#1\endcsname}%
+}{%
+  \folha@fecharConteudo
+}
+
+% ---------------------------------------------------------------------------
+% Cabeçalho, rodapé e montagem da página.
+% ---------------------------------------------------------------------------
+\def\folha@montarCabecalho{%
+  \setbox\folha@cabecalhocx\vbox{%
+    \hsize=\textwidth
+    \linewidth=\hsize
+    \textwidth=\hsize
+    \iffolha@mostrarCabecalho
+      {\footnotesize\color{notegray}%
+        \hbox to\hsize{%
+          \textbf{Nome:}\ \underline{\hbox to .26\hsize{}}\hfill
+          \textbf{Turma:}\ \underline{\hbox to .16\hsize{}}\hfill
+          \textbf{Data:}\ \underline{\hbox to .18\hsize{}}%
+        }\par
+        \vspace{\folha@identificacaoAbaixo}%
+      }%
+    \fi
+    \ifx\folha@titulo\@empty\else
+      {\rmfamily\bfseries\color{ink}%
+        \iffolha@compacta
+          \fontsize{15}{18}\selectfont
+        \else
+          \fontsize{18}{21}\selectfont
+        \fi
+        \folha@titulo\par}%
+    \fi
+    \ifx\folha@subtitulo\@empty\else
+      \vspace{\folha@subtituloAcima}%
+      {\rmfamily\small\color{notegray}\folha@subtitulo\par}%
+    \fi
+    \vspace{\folha@fileteAcima}%
+    {\color{ink}\hrule height 0.9pt}%
+  }%
+}
+
+\def\folha@montarRodape{%
+  \setbox\folha@rodapecx\vbox{%
+    \hsize=\textwidth
+    \linewidth=\hsize
+    {\color{rulegray}\hrule height \folha@fio}%
+    \vspace{\folha@rodapeAcimaTexto}%
+    \hbox to\hsize{%
+      {\footnotesize\color{notegray}%
+        Folha de atividade \textperiodcentered\ \folha@rotuloDoModelo\hfill
+        \ifnum\value{page}<10 0\fi\thepage}%
+    }%
+  }%
+}
+
+% Altura de conteúdo + moldura (2*pad + 2*fio + filete superior grosso).
+\def\folha@calcularRequisitos{%
+  \setlength{\folha@alturaConteudoa}{\dimexpr\ht\folha@caixaa+\dp\folha@caixaa\relax}%
+  \setlength{\folha@alturaConteudob}{\dimexpr\ht\folha@caixab+\dp\folha@caixab\relax}%
+  \setlength{\folha@alturaConteudoc}{\dimexpr\ht\folha@caixac+\dp\folha@caixac\relax}%
+  \setlength{\folha@alturaConteudod}{\dimexpr\ht\folha@caixad+\dp\folha@caixad\relax}%
+  \setlength{\folha@reqa}{\dimexpr\folha@alturaConteudoa+2\folha@pad+2\folha@fio+\folha@topoGrosso\relax}%
+  \setlength{\folha@reqb}{\dimexpr\folha@alturaConteudob+2\folha@pad+2\folha@fio+\folha@topoGrosso\relax}%
+  \setlength{\folha@reqc}{\dimexpr\folha@alturaConteudoc+2\folha@pad+2\folha@fio+\folha@topoGrosso\relax}%
+  \setlength{\folha@reqd}{\dimexpr\folha@alturaConteudod+2\folha@pad+2\folha@fio+\folha@topoGrosso\relax}%
+}
+
+\def\folha@calcularLinhas{%
+  \iffolha@mcaixas
+    \setlength{\folha@linhaA}{\folha@disponivel}%
+    \ifdim\folha@reqa>\folha@linhaA\setlength{\folha@linhaA}{\folha@reqa}\fi
+  \fi
+  \iffolha@mcolunas
+    \setlength{\folha@linhaA}{\folha@disponivel}%
+    \ifdim\folha@reqa>\folha@linhaA\setlength{\folha@linhaA}{\folha@reqa}\fi
+    \ifdim\folha@reqb>\folha@linhaA\setlength{\folha@linhaA}{\folha@reqb}\fi
+  \fi
+  \iffolha@mleitura
+    \setlength{\folha@linhaA}{\folha@disponivel}%
+    \ifdim\folha@reqa>\folha@linhaA\setlength{\folha@linhaA}{\folha@reqa}\fi
+    \ifdim\folha@reqb>\folha@linhaA\setlength{\folha@linhaA}{\folha@reqb}\fi
+  \fi
+  \iffolha@minvestigacao
+    \setlength{\folha@linhaA}{\dimexpr(\folha@disponivel-\folha@gapInvLinha)/2\relax}%
+    \setlength{\folha@linhaB}{\folha@linhaA}%
+    \ifdim\folha@reqa>\folha@linhaA\setlength{\folha@linhaA}{\folha@reqa}\fi
+    \ifdim\folha@reqb>\folha@linhaA\setlength{\folha@linhaA}{\folha@reqb}\fi
+    \ifdim\folha@reqc>\folha@linhaB\setlength{\folha@linhaB}{\folha@reqc}\fi
+    \ifdim\folha@reqd>\folha@linhaB\setlength{\folha@linhaB}{\folha@reqd}\fi
+  \fi
+  \iffolha@mmista
+    \setlength{\folha@linhaA}{\folha@reqa}%
+    \ifdim\folha@reqb>\folha@linhaA\setlength{\folha@linhaA}{\folha@reqb}\fi
+    \setlength{\folha@linhaB}{\dimexpr\folha@disponivel-\folha@gapMistaBaixo-\folha@linhaA\relax}%
+    \ifdim\folha@linhaB<\folha@reqc\setlength{\folha@linhaB}{\folha@reqc}\fi
+  \fi
+}
+
+\newcommand{\folha@celula}[4]{%
+  % #1 = id da área; #2 = largura externa; #3 = altura externa; #4 = filete
+  % superior grosso (0pt nos modelos que não são a matriz).
+  \begingroup
+  \setlength{\fboxsep}{\folha@pad}%
+  \setlength{\fboxrule}{\folha@fio}%
+  \setlength{\folha@larguraInterna}{\dimexpr#2-2\fboxsep-2\fboxrule\relax}%
+  \setlength{\folha@alturaInterna}{\dimexpr#3-#4-2\fboxsep-2\fboxrule\relax}%
+  \setbox\folha@tempbox\vbox to \folha@alturaInterna{%
+    \hsize=\folha@larguraInterna
+    \linewidth=\hsize
+    \expandafter\copy\csname folha@caixa#1\endcsname
+    \vss
+  }%
+  \setbox\folha@celulaBox\vbox to #3{%
+    \offinterlineskip
+    \ifdim#4>0pt
+      \hbox to #2{\color{rulegray}\rule{#2}{#4}\hss}%
+      \nointerlineskip
+    \fi
+    \hbox to #2{\hss\fcolorbox{rulegray}{white}{\box\folha@tempbox}\hss}%
+    \vss
+  }%
+  \box\folha@celulaBox
+  \endgroup
+}
+
+\def\folha@montarAreas{%
+  \iffolha@mcaixas
+    \setbox\folha@areasCx\vbox{%
+      \offinterlineskip
+      \hbox to\textwidth{%
+        \folha@celula{a}{\folha@larguraa}{\folha@linhaA}{0pt}\hss}%
+    }%
+  \fi
+  \iffolha@mcolunas
+    \setbox\folha@areasCx\vbox{%
+      \offinterlineskip
+      \hbox to\textwidth{%
+        \folha@celula{a}{\folha@larguraa}{\folha@linhaA}{0pt}%
+        \hskip\folha@gapColunas
+        \folha@celula{b}{\folha@largurab}{\folha@linhaA}{0pt}%
+        \hss}%
+    }%
+  \fi
+  \iffolha@mleitura
+    \setbox\folha@areasCx\vbox{%
+      \offinterlineskip
+      \hbox to\textwidth{%
+        \folha@celula{a}{\folha@larguraa}{\folha@linhaA}{0pt}%
+        \hskip\folha@gapLeitura
+        \folha@celula{b}{\folha@largurab}{\folha@linhaA}{0pt}%
+        \hss}%
+    }%
+  \fi
+  \iffolha@minvestigacao
+    \setbox\folha@areasCx\vbox{%
+      \offinterlineskip
+      \hbox to\textwidth{%
+        \folha@celula{a}{\folha@larguraa}{\folha@linhaA}{\folha@fioGrosso}%
+        \hskip\folha@gapInvCol
+        \folha@celula{b}{\folha@largurab}{\folha@linhaA}{\folha@fioGrosso}%
+        \hss}%
+      \vskip\folha@gapInvLinha
+      \hbox to\textwidth{%
+        \folha@celula{c}{\folha@largurac}{\folha@linhaB}{\folha@fioGrosso}%
+        \hskip\folha@gapInvCol
+        \folha@celula{d}{\folha@largurad}{\folha@linhaB}{\folha@fioGrosso}%
+        \hss}%
+    }%
+  \fi
+  \iffolha@mmista
+    \setbox\folha@areasCx\vbox{%
+      \offinterlineskip
+      \hbox to\textwidth{%
+        \folha@celula{a}{\folha@larguraa}{\folha@linhaA}{0pt}%
+        \hskip\folha@gapMista
+        \folha@celula{b}{\folha@largurab}{\folha@linhaA}{0pt}%
+        \hss}%
+      \vskip\folha@gapMistaBaixo
+      \hbox to\textwidth{%
+        \folha@celula{c}{\folha@largurac}{\folha@linhaB}{0pt}\hss}%
+    }%
+  \fi
+}
+
+\def\folha@finalizar{%
+  \folha@montarCabecalho
+  \folha@montarRodape
+  \setlength{\folha@altCabecalho}{\dimexpr\ht\folha@cabecalhocx+\dp\folha@cabecalhocx\relax}%
+  \setlength{\folha@altRodape}{\dimexpr\ht\folha@rodapecx+\dp\folha@rodapecx\relax}%
+  \setlength{\folha@disponivel}%
+    {\dimexpr\textheight-\folha@altCabecalho-\folha@altRodape-\folha@depoisCabecalho-\folha@antesRodape\relax}%
+  \folha@calcularRequisitos
+  \folha@calcularLinhas
+  \folha@montarAreas
+  \setbox\folha@paginaCx\vbox{%
+    \offinterlineskip
+    \box\folha@cabecalhocx
+    \vskip\folha@depoisCabecalho
+    \box\folha@areasCx
+    \vskip\folha@antesRodape
+    \box\folha@rodapecx
+  }%
+  \setlength{\folha@alturaPagina}{\dimexpr\ht\folha@paginaCx+\dp\folha@paginaCx\relax}%
+  \setlength{\folha@excesso}%
+    {\dimexpr\folha@alturaPagina-\textheight-0.5pt\relax}%
+  \ifdim\folha@excesso>0pt
+    \PackageWarning{atividade-folha}{%
+      O conteudo da folha de atividade excede a mancha; nada foi cortado}%
+    % Sem isto a caixa maior que \pagegoal faria o TeX pular a página corrente
+    % (em branco) antes de pôr a folha. Aumentar o \vsize localmente mantém a
+    % folha na página em que ela deve começar; o conteúdo inteiro continua na
+    % caixa (o TeX registra o overflow, mas não corta o bloco em duas folhas).
+    \vsize=\folha@alturaPagina
+  \fi
+  \thispagestyle{empty}%
+  \box\folha@paginaCx
+}
+
+\newenvironment{folhaatividade}[3][]{%
+  \clearpage
+  \begingroup
+  \def\folha@modelo{caixas}%
+  \def\folha@densidade{normal}%
+  \def\folha@papel{branco}%
+  \def\folha@valorCabecalho{true}%
+  \def\folha@titulo{#2}%
+  \def\folha@subtitulo{#3}%
+  \folha@definirOpcoes{#1}%
+  \folha@configurar
+  % Limpa as caixas: uma área vazia do modelo ainda é desenhada (com a moldura),
+  % como na folha do editor.
+  \global\setbox\folha@caixaa\hbox{}%
+  \global\setbox\folha@caixab\hbox{}%
+  \global\setbox\folha@caixac\hbox{}%
+  \global\setbox\folha@caixad\hbox{}%
+}{%
+  \folha@finalizar
+  \endgroup
+  \clearpage
+}
+
+\endinput

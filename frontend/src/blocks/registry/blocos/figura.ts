@@ -1,11 +1,12 @@
 // filepath: web/src/blocks/registry/blocos/figura.ts
-import { paragrafos, textoSimples, paraLaTeX } from '../../../inline.ts';
+import { escaparLaTeX, paragrafos, textoSimples, paraLaTeX } from '../../../inline.ts';
 import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
 import { CAMPO_ETIQUETA, campoLarguraImagem, attr, attrEtiqueta, comMarcas, creditoDe, esc } from '../comum.ts';
 import { fonteTeX, identificacaoAcima, identificacaoTeX, perfilAbnt } from '../legenda-tex.ts';
 import { attrMedidas, larguraDaFigura, legendaHTML, identificacaoIlustracaoUnipHTML, fonteIlustracaoUnipHTML, ehFonteAutoriaPropria } from '../desenho.ts';
 import type { DefinicaoBloco } from '../comum.ts';
 import { defaultsDoTipo } from '../../catalogo.mts';
+import { gabaritoImpresso, type Material } from '../../../material.mts';
 
 // --- \begin{sidefigure} + \sidecaption (l.368-389) ----------------------
 export const figura: DefinicaoBloco = {
@@ -64,16 +65,19 @@ export const figura: DefinicaoBloco = {
     }];
   },
   toTeX: (b, ctx = {}) => {
+    const material = (ctx as { material?: Material } | undefined)?.material;
+    const gabarito = typeof ctx.gabarito === 'boolean' ? ctx.gabarito
+      : material ? gabaritoImpresso(material) : true;
     const etiqueta = String(b.dados?.etiqueta || '').trim();
     const credito = creditoDe(b);
-    const legenda = paraLaTeX(b.dados?.legenda || '');
+    const legenda = paraLaTeX(b.dados?.legenda || '', escaparLaTeX, { gabarito });
     // `\refstepcounter{figure}` + `\label{}`: é o que faz o número da figura
     // ser dinâmico no PDF, como é na folha. A legenda usa `\thefigure`.
     // Com crédito, usa o `\sidecaption` do .cls e redefine
     // `\sidecaptioncredit` (l.367), que é o crédito oficial dele. Sem
     // crédito, escreve a linha à mão para não sobrar o travessão.
     const linha = credito
-      ? `  \\renewcommand{\\sidecaptioncredit}{${paraLaTeX(credito)}}\n`
+      ? `  \\renewcommand{\\sidecaptioncredit}{${paraLaTeX(credito, escaparLaTeX, { gabarito })}}\n`
         + `  \\sidecaption[Figura \\thefigure]{${legenda}}\n`
       : '  {\\justifying\\footnotesize\\color{notegray}%\n'
         + '   \\noindent\\textbf{\\textit{\\uline{Figura \\thefigure}}}\\par\n'
@@ -90,7 +94,7 @@ export const figura: DefinicaoBloco = {
       // Perfis ABNT: imagem e identificação numa caixa da LARGURA DA IMAGEM — a
       // legenda começa no x da ilustração (NBR 14724 §5.8), como a
       // `.figura-moldura` da folha. Acima (UNIP) ou abaixo (ITA, UNIFESP).
-      const identificacao = identificacaoTeX({ perfil: ctx.perfil, bloco: b, tipo: 'figura', rotulo: 'Figura~\\thefigure', titulo: legenda });
+      const identificacao = identificacaoTeX({ perfil: ctx.perfil, bloco: b, tipo: 'figura', rotulo: 'Figura~\\thefigure', titulo: legenda, gabarito });
       const acima = identificacaoAcima(ctx.perfil, 'figura');
       return '\\begin{sidefigure}\n'
         + '  \\refstepcounter{figure}' + (etiqueta ? `\\label{${etiqueta}}` : '') + '\n'
@@ -98,7 +102,7 @@ export const figura: DefinicaoBloco = {
         + (acima ? `  ${identificacao}\n` : '')
         + (imagem ? `  {\\centering\\includegraphics[width=\\linewidth]{${imagem}}\\par}\n` : '')
         + (acima ? '' : `  ${identificacao}\n`)
-        + (fonteTeX(ctx.perfil, b, 'figura') ? `  ${fonteTeX(ctx.perfil, b, 'figura')}\n` : '')
+        + (fonteTeX(ctx.perfil, b, 'figura', gabarito) ? `  ${fonteTeX(ctx.perfil, b, 'figura', gabarito)}\n` : '')
         + '  \\end{minipage}\n'
         + '\\end{sidefigure}';
     }

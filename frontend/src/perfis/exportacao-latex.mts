@@ -15,7 +15,10 @@ import manifesto from '../../exportacao-latex.json' with { type: 'json' };
 /** Onde os arquivos da classe moram, relativo à raiz do repositório. */
 export interface ArquivosDeClasse {
   pasta: string;
-  /** Lista explícita (o artbook só leva `artbook.cls`). */
+  /**
+   * Lista explícita relativa a `pasta`: o artbook leva a classe e o pacote
+   * `atividade-folha.sty`; os perfis da página limpa levam só o mesmo pacote.
+   */
   arquivos?: readonly string[];
   /** `true` = todos os arquivos da pasta (as classes vendorizadas). */
   todos?: boolean;
@@ -79,7 +82,18 @@ export function pacoteDoPerfil(idPerfil: unknown): PacoteDePerfil | null {
     ...entrada,
     opcoes: [...(entrada.opcoes || [])],
     posClasse: [...(entrada.posClasse || [])],
-    adaptadores: [...(entrada.adaptadores || [])],
+    // O manifesto também lista, em `adaptadores`, o pacote compartilhado
+    // `../atividade-lacunas`: o backend copia `referencia/adaptadores/<nome>.sty`
+    // para a raiz do .zip e é por esse mesmo caminho que ele vai junto em todos
+    // os perfis. Não é adaptador de perfil — não entra como `\usepackage` do
+    // preâmbulo (a classe/adaptador carrega, ou `exportar.ts` o carrega quando
+    // o documento usa lacuna/caixa nova).
+    adaptadores: [...(entrada.adaptadores || [])].filter((nome) => !nome.startsWith('../')),
+    arquivosDeClasse: {
+      ...entrada.arquivosDeClasse,
+      ...(entrada.arquivosDeClasse?.arquivos
+        ? { arquivos: [...entrada.arquivosDeClasse.arquivos] } : {}),
+    },
     dependencias: [...(entrada.dependencias || [])],
   };
 }

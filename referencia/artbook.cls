@@ -87,6 +87,7 @@
 \definecolor{ink}{HTML}{2B2B2B}
 \definecolor{rulegray}{HTML}{9A9A9A}
 \definecolor{notegray}{HTML}{5A5A5A}
+\RequirePackage{atividade-lacunas}
 
 
 % ============================================================
@@ -151,6 +152,7 @@
 \RequirePackage{amsmath}
 \RequirePackage{amssymb}
 \RequirePackage[normalem]{ulem}
+\RequirePackage{atividade-folha}
 
 \AtBeginDocument{\color{ink}}
 

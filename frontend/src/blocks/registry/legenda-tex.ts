@@ -9,7 +9,7 @@
 // desenha. Quem dá a FORMA (alinhamento, corpo, rótulo em caixa alta) é o
 // adaptador `.sty` do perfil; aqui só se decide o quê e onde.
 // ============================================================================
-import { paraLaTeX } from '../../inline.ts';
+import { escaparLaTeX, paraLaTeX } from '../../inline.ts';
 import { creditoDe } from './comum.ts';
 import type { BlocoComum } from './comum.ts';
 import { ehFonteAutoriaPropria } from './desenho.ts';
@@ -24,21 +24,22 @@ export function perfilAbnt(perfil: unknown): boolean {
 const ita = (perfil: unknown) => perfil === 'tg-ita' || perfil === 'tese-ita';
 
 /** A fonte abaixo da ilustração/tabela, como a folha a escreve ('' = nenhuma). */
-export function fonteTeX(perfil: unknown, bloco: BlocoComum, tipo: 'figura' | 'tabela'): string {
+export function fonteTeX(perfil: unknown, bloco: BlocoComum, tipo: 'figura' | 'tabela', gabarito = true): string {
   const credito = creditoDe(bloco);
+  const opcoes = { gabarito };
   if (perfil === 'tcc-unip') {
     // `fonteIlustracaoUnipHTML`: autoria própria vira "Elaborado pelo autor (ano)".
     if (ehFonteAutoriaPropria(credito)) {
       const ano = String(bloco.dados?.anoFonte || new Date().getFullYear());
-      return `\\mtoFonte{Fonte: Elaborado pelo autor (${paraLaTeX(ano)}).}`;
+      return `\\mtoFonte{Fonte: Elaborado pelo autor (${paraLaTeX(ano, escaparLaTeX, opcoes)}).}`;
     }
     if (!credito) return '';
-    return `\\mtoFonte{Fonte: ${paraLaTeX(credito)}${/[.!?]$/u.test(credito) ? '' : '.'}}`;
+    return `\\mtoFonte{Fonte: ${paraLaTeX(credito, escaparLaTeX, opcoes)}${/[.!?]$/u.test(credito) ? '' : '.'}}`;
   }
-  if (perfil === 'tese-unifesp') return credito ? `\\mtoFonte{${paraLaTeX(credito)}}` : '';
+  if (perfil === 'tese-unifesp') return credito ? `\\mtoFonte{${paraLaTeX(credito, escaparLaTeX, opcoes)}}` : '';
   // ITA: a figura leva o crédito entre parênteses na própria identificação
   // (`legendaHTML`, ramo tg-ita); a tabela, "Fonte:" no rodapé.
-  if (ita(perfil) && tipo === 'tabela' && credito) return `\\mtoFonte{\\textbf{Fonte:} ${paraLaTeX(credito)}}`;
+  if (ita(perfil) && tipo === 'tabela' && credito) return `\\mtoFonte{\\textbf{Fonte:} ${paraLaTeX(credito, escaparLaTeX, opcoes)}}`;
   return '';
 }
 
@@ -51,7 +52,7 @@ export function identificacaoAcima(perfil: unknown, tipo: 'figura' | 'tabela'): 
  * `\mtoIdentificacao` completo. `rotulo` é o "Figura~\thefigure" (o número
  * continua dinâmico no PDF); `titulo` já é LaTeX.
  */
-export function identificacaoTeX({ perfil, bloco, tipo, rotulo, titulo, contador }: {
+export function identificacaoTeX({ perfil, bloco, tipo, rotulo, titulo, contador, gabarito = true }: {
   perfil: unknown;
   bloco: BlocoComum;
   tipo: 'figura' | 'tabela';
@@ -59,11 +60,14 @@ export function identificacaoTeX({ perfil, bloco, tipo, rotulo, titulo, contador
   titulo: string;
   /** Contador LaTeX do número (o Quadro tem o seu, `mtQuadro`). */
   contador?: string;
+  /** Versão do professor: a legenda com lacuna mostra a resposta. */
+  gabarito?: boolean;
 }): string {
   const credito = creditoDe(bloco);
+  const opcoes = { gabarito };
   // TG/Tese ITA: "Figura 2.1 - título (crédito)", sem autocitar autoria própria.
   const comCredito = ita(perfil) && tipo === 'figura' && credito && !ehFonteAutoriaPropria(credito)
-    ? `${titulo} (${paraLaTeX(credito)})` : titulo;
+    ? `${titulo} (${paraLaTeX(credito, escaparLaTeX, opcoes)})` : titulo;
   const lista = tipo === 'figura' ? 'lof' : 'lot';
   const numero = contador ?? (tipo === 'figura' ? 'figure' : 'table');
   return `\\mtoIdentificacao{${lista}}{${numero}}{${rotulo}}{${comCredito}}{${titulo}}`;
