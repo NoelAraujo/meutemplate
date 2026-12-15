@@ -15,7 +15,7 @@ import { GUIA_RECURSOS, NOME_DO_GUIA } from './guia-recursos.mts';
  * arquivo, não resposta no chat). Subir este número regrava os arquivos que
  * ainda têm o marcador de uma versão anterior.
  */
-export const VERSAO_ARQUIVOS_INSTRUCOES = 27;
+export const VERSAO_ARQUIVOS_INSTRUCOES = 28;
 const MARCADOR = `gerado pelo editor Artbook: instrucoes v${VERSAO_ARQUIVOS_INSTRUCOES}`;
 
 export interface ResultadoInstrucoesPasta {
@@ -184,7 +184,8 @@ RECEITAS
   ${exemploDeReferencia(BIBTEX_LIVRO)}
   Norma técnica (autoria de uma instituição, entre chaves duplas no BibTeX):
   ${exemploDeReferencia(BIBTEX_NORMA)}
-  Para citar, escreva \\cite{chave} (autor e ano entre parênteses) ou
+  Para citar, escreva \\cite{chave} (autor e ano entre parênteses, ou [1] se o
+  template autoral estiver no sistema numérico) ou
   \\citeonline{chave} (autor no texto) dentro de um campo de texto. Não
   escreva a citação nem a lista de referências à mão.
 - Texto acadêmico cita o que menciona: ao falar de uma norma, livro ou artigo

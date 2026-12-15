@@ -170,6 +170,18 @@ Exemplo completo (tabela no Apêndice A; o bloco ${bloco} tem "i":"bnjxa2kd4"):
 {"i":"bt4bela01","T":"t","d":{"legenda":"Composição de frutos por 100 g","credito":"Autoria Própria","etiqueta":"","listrada":false,"tabela":{"linhas":[["Fruto","Energia (kcal)"],["Coco","354"]]},"_posTextual":{"id":"bnjxa2kd4","campo":"conteudoApendice","grupo":"${esquema.apendice}","letra":"A","tipoElemento":"apendice"}}}`;
 }
 
+/** Texto único sobre o sistema de citação dos templates AUTORAIS (a escolha mora em m.citacao). */
+export const REGRA_CITACAO_AUTORAL = `CITAÇÕES: AUTOR-DATA OU NUMÉRICO
+Neste template o usuário escolhe como as citações saem, em Layout > Referências.
+A escolha fica em \`m.citacao\` (linha 1 do projeto.ndjson): ausente, vale o
+AUTOR-DATA da ABNT — chamada "(SOBRENOME, 2020)", lista em ordem alfabética —, e
+"numerico" troca por chamada "[1]", com a lista numerada na ordem de citação
+("[1] SOBRENOME, Nome. Título…"). Escreva SEMPRE \\cite{chave} e \\citeonline{chave}:
+o editor monta a chamada e a lista no sistema escolhido, então não digite
+"(Silva, 2020)" nem "[1]" à mão, não renumere nem reordene as referências, e não
+altere \`m.citacao\` sem o usuário pedir. Só os templates autorais têm essa escolha: nos de
+universidade o sistema é fixo, e \`m.citacao\` ali é ignorado.`;
+
 export function montarRegrasDoTemplate(perfil: string): string {
   const regrasFapesp = perfil.startsWith('fapesp-') ? `FAPESP: modelo autoral baseado no roteiro oficial.
 Edite o bloco pretextuais-fapesp existente (linha com "T":"pretextuais-fapesp"): titulo, tituloIngles, pesquisador, instituicao,
@@ -384,7 +396,7 @@ gráfico, compila o TikZ e gera os PNGs. Nunca preencha figura.graficoPng à mã
 
 APÊNDICES
 O template Artbook não tem apêndice. Não invente um nem use _posTextual; se
-pedirem um apêndice, pergunte em qual seção existente o conteúdo deve entrar.`].join('\n\n');
+pedirem um apêndice, pergunte em qual seção existente o conteúdo deve entrar.`, REGRA_CITACAO_AUTORAL].join('\n\n');
 
   // `tese-ita` compartilha o bloco `pretextuais-ita` com o TG, mas as folhas são
   // outras (a pós não tem capa; tem verso com a ficha catalográfica).
@@ -474,7 +486,7 @@ ${duas
       ? 'A folha tem DUAS colunas IGUAIS (76 mm cada): o campo "coluna" do bloco decide onde ele cai — "texto" é a coluna da ESQUERDA e "nota" a da DIREITA. Sem o campo, o bloco vai para a esquerda. O conteúdo de uma coluna não continua na outra.'
       : 'A folha tem UMA coluna de 160 mm: não use o campo "coluna" (ele é ignorado aqui).'}
 A numeração de figuras, tabelas, equações e programas é automática; legenda,
-crédito e etiqueta ficam no próprio bloco.`].join('\n\n');
+crédito e etiqueta ficam no próprio bloco.`, REGRA_CITACAO_AUTORAL].join('\n\n');
   }
 
   // Perfil acadêmico ainda sem gerador de pré-textuais.

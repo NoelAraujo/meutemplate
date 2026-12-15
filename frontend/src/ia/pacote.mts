@@ -88,6 +88,8 @@ function descreverTipos(tipos: readonly TipoCatalogo[], completos: ReadonlySet<s
   }).join('\n');
 }
 
+const CITACAO_AUTORAL_RESUMO = 'Citações: o usuário escolhe autor-data "(SOBRENOME, 2020)" ou numérico "[1]" (m.citacao, linha 1 do arquivo). Escreva sempre \\cite{chave}; o editor monta a chamada e a lista — não digite "(Silva, 2020)" nem "[1]" à mão.';
+
 function regrasDoPerfil(perfil: string): string {
   if (perfil.startsWith('poster-')) return [
     `Pôster acadêmico (${perfil}): folha de 90 × 120 cm, com três colunas de leitura.`,
@@ -155,6 +157,7 @@ function regrasDoPerfil(perfil: string): string {
       'Artbook: escreva conteúdo para um livro em duas colunas; o editor controla colunas, páginas e apresentação.',
       'Preencha a legenda no campo do bloco de figura ou tabela; não digite rótulos ou numeração automáticos.',
       'Preserve o crédito e cite as fontes usadas; não invente imagens nem referências.',
+      CITACAO_AUTORAL_RESUMO,
     ].join('\n');
   }
   if (perfil === 'pagina-limpa') {
@@ -162,6 +165,7 @@ function regrasDoPerfil(perfil: string): string {
       'Página limpa (uma coluna): folha A4 sem capa, sumário ou pré-textuais — nada é obrigatório.',
       'Escreva o conteúdo em blocos comuns (parágrafo, lista, tabela, figura, código); a numeração de figuras/tabelas é automática.',
       'Não crie bloco pretextuais-*: este template não gera folhas pré-textuais.',
+      CITACAO_AUTORAL_RESUMO,
     ].join('\n');
   }
   if (perfil === 'pagina-duas-colunas') {
@@ -170,6 +174,7 @@ function regrasDoPerfil(perfil: string): string {
       'Cada bloco pode ir para uma coluna: "coluna":"texto" (esquerda) ou "coluna":"nota" (direita); sem o campo, vai para a esquerda.',
       'As duas colunas têm a mesma largura (76 mm) — o conteúdo de uma não continua na outra.',
       'Não crie bloco pretextuais-*: este template não gera folhas pré-textuais.',
+      CITACAO_AUTORAL_RESUMO,
     ].join('\n');
   }
   return `Perfil ${perfil}: preserve o perfil atual e não invente regras de apresentação.`;

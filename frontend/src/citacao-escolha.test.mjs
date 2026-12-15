@@ -116,3 +116,18 @@ test('projeto: a escolha vai no cabeçalho do arquivo e volta na leitura', () =>
   assert.equal(lido.ok, true);
   assert.equal(escolhaDeCitacao(lido.projeto.metadadosAcademicos), 'numerico');
 });
+
+test('instruções da IA: a escolha de citação é descrita só nos templates autorais', async () => {
+  const { montarRegrasDoTemplate } = await import('./ia/instrucoes.mts');
+  const { montarPacote } = await import('./ia/pacote.mts');
+  for (const id of AUTORAIS) {
+    assert.match(montarRegrasDoTemplate(id), /m\.citacao/, `regras de ${id}`);
+    const pacote = montarPacote({ doc: { blocks: [] }, idsDoTrecho: [], perfil: id });
+    assert.match(pacote, /m\.citacao/, `pacote de ${id}`);
+  }
+  for (const id of INSTITUCIONAIS) {
+    assert.doesNotMatch(montarRegrasDoTemplate(id), /m\.citacao/, `regras de ${id}`);
+    const pacote = montarPacote({ doc: { blocks: [] }, idsDoTrecho: [], perfil: id });
+    assert.doesNotMatch(pacote, /m\.citacao/, `pacote de ${id}`);
+  }
+});
