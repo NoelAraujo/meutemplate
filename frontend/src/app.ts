@@ -60,6 +60,7 @@ import { criarImagens } from './app/imagens.ts';
 import { criarTikzAutomatico } from './tikz/automatico.ts';
 import { criarLista } from './app/lista.ts';
 import { criarMaterialDoDocumento } from './ui/material.ts';
+import { criarCitacaoDoDocumento } from './ui/citacao.ts';
 import {
   LAYOUT_FOLHA, TIPO_GRUPO, comMaterial, materialDoDocumento, modeloDeExercicio, nomeDeGrupoLivre,
   prefixoDoGrupo, type TipoGrupo,
@@ -629,6 +630,7 @@ const atualizarLimiteFapesp = criarIndicadorLimiteFapesp();
 // depois de `renderizar` existir; o redesenho a chama para o menu nunca mentir
 // sobre a versão que está na folha.
 let sincronizarMaterial: (() => void) | null = null;
+let sincronizarCitacao: (() => void) | null = null;
 
 // Composição IME no modo Sugerir: o texto em composição vive só no DOM até o
 // `compositionend`. Redesenhar a folha no meio dela (um update remoto, o
@@ -751,6 +753,7 @@ function renderizar({ inspetor = false, documentoTemporario = null, seguir = nul
   imagens.observarImagens();
   pintarRealceIA();
   sincronizarMaterial?.();
+  sincronizarCitacao?.();
   void tikzAutomatico.verificar();
   // Revisões chegam por update remoto sem passar pelo observador local de
   // dados: o render é o ponto em que a folha nova existe para receber marcas.
@@ -1055,6 +1058,7 @@ controleDeZoom = criarControleDeZoom({
 });
 
 sincronizarMaterial = criarMaterialDoDocumento({ renderizar }).sincronizar;
+sincronizarCitacao = criarCitacaoDoDocumento({ renderizar }).sincronizar;
 
 const barra = criarBarra({
   renderizar, agendar, colaboracao, imagens, status, mostrarErro,

@@ -32,7 +32,7 @@ import { avaliarLimiteFapesp, avisoLimiteFapesp, type LimiteFapesp } from './per
 import { medidas } from './paginar/medidas.ts';
 import { blocosVisiveis, ehGrupoDeExercicio, grupoDoMaterial, materialDoDocumento, nomeDoGrupo } from './material.mts';
 import { numerarBlocos, montarCitacoes } from './paginar/numeracao.ts';
-import { estiloDeCitacao } from './perfis/estilo-citacao.mts';
+import { escolhaDeCitacao, estiloDeCitacao } from './perfis/estilo-citacao.mts';
 import { frenteVersoAtivo, montarCapitulos } from './paginar/capitulos.ts';
 import { montarPaginas, numerarFolios } from './paginar/paginas.ts';
 import { preencherIndice } from './paginar/indice.ts';
@@ -92,7 +92,7 @@ export function paginar(doc: any, registry: any, { composicao = 'duas-colunas' }
     }
   }
   const { numeros, rotulos } = numerarBlocos(docVisivel);
-  const estiloCitacao = estiloDeCitacao(docVisivel.estilo?.id);
+  const estiloCitacao = estiloDeCitacao(docVisivel.estilo?.id, escolhaDeCitacao(docVisivel.metadadosAcademicos));
   const { refsCitadas, citacoes, numerosCitacao } = montarCitacoes(docVisivel, estiloCitacao);
   // `literal` vale para todo o documento: é o botão "texto literal" do editor.
   // `numerosCitacao` só existe no estilo Vancouver (chamada numérica); no

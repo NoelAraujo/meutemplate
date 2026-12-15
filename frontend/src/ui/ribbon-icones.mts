@@ -143,6 +143,8 @@ const POR_ALVO: Record<string, SimboloRibbon> = {
   "#material-aluno-resolucao": "check2-square",
   "#material-aluno-orientacao": "chat-square-text",
   "#material-aluno-enunciado": "question-square",
+  "#citacao-autor-data": "journal-bookmark",
+  "#citacao-numerico": "list-ol",
   "#modo-editar": "pencil",
   "#modo-sugerir": "pen",
   "#comentar-trecho": "chat-text",

@@ -157,6 +157,21 @@ export const MENUS: MenuDaBarra[] = [
       { id: 'exemplo', rotulo: 'Carregar Exemplo', icone: 'icone-exemplo', titulo: 'Carrega um documento TG ITA de engenharia (radar / antenas)' },
       { id: 'limpar', rotulo: 'Limpar texto', icone: 'icone-lixo', perigo: true, titulo: 'Esvazia o documento' },
       'separador',
+      // Como as citações aparecem no texto e na lista de Referências. SÓ nos
+      // templates autorais: os institucionais seguem a norma da instituição, e
+      // `ui/citacao.ts` esconde a seção inteira neles (ligado por id).
+      { secao: 'Referências', id: 'secao-citacao' },
+      {
+        id: 'citacao-autor-data', rotulo: 'Autor-data (SOBRENOME, 2020)', icone: 'icone-referencia', papel: 'menuitemradio',
+        marcado: true, valor: { id: 'valor-citacao-autor-data', texto: 'ativo' },
+        titulo: 'Sistema ABNT autor-data: a chamada mostra o sobrenome e o ano, e a lista fica em ordem alfabética',
+      },
+      {
+        id: 'citacao-numerico', rotulo: 'Numérico [1]', icone: 'icone-referencia', papel: 'menuitemradio',
+        valor: { id: 'valor-citacao-numerico', texto: '—' },
+        titulo: 'Sistema numérico: a chamada mostra o número, e a lista é numerada na ordem de citação',
+      },
+      'separador',
       // O material do aluno e do professor. A escolha mora no projeto
       // (`m.material`) e é a MESMA que o paginador e a exportação leem:
       // comportamento em `ui/material.ts` (ligado por id).

@@ -28,6 +28,7 @@ import {
   PERFIL_DO_PACOTE_PADRAO, opcoesDaClasse, pacoteDoPerfil, type PacoteDePerfil,
 } from './perfis/exportacao-latex.mts';
 import { catalogoPadrao, resolverPerfil } from './perfis/documento.mts';
+import { escolhaDeCitacao, estiloDeCitacao, perfilEscolheCitacao } from './perfis/estilo-citacao.mts';
 import type { ContextoBloco } from './blocks/registry/comum.ts';
 
 /** Um bloco cru do documento: os dados variam por tipo. */
@@ -133,10 +134,16 @@ function preambulo(doc: DocumentoExportavel, pacote: PacoteDePerfil): string {
   const temRecorte = pacote.perfil === 'artbook' && blocosVisiveis.some((b) => b.tipo === TIPO_BLOCO.PRANCHA && recorteAtivo(b.dados));
   const temSubfiguras = pacote.perfil !== 'artbook' && blocosVisiveis.some((b) => b.tipo === TIPO_BLOCO.PRANCHA && linhasComFigura(b.dados).length > 1);
   const opcoes = opcoesDaClasse(pacote, doc);
+  // Citação numérica escolhida num template autoral: o artbook recebe a opção
+  // da classe; os perfis de adaptador, a macro que o adaptador procura.
+  const citacaoNumerica = perfilEscolheCitacao(pacote.perfil)
+    && estiloDeCitacao(pacote.perfil, escolhaDeCitacao(doc.metadadosAcademicos)) === 'numerico-colchetes';
+  if (citacaoNumerica && pacote.citacao === 'na-classe') opcoes.push('citnum');
   return `% Gerado pelo editor. Perfil: ${pacote.perfil}. Compila com ${pacote.motor}`
     + ' (ver README.md do pacote).\n'
     + `\\documentclass${opcoes.length ? `[${opcoes.join(',')}]` : ''}{${pacote.classe}}\n`
     + pacote.posClasse.map((linha) => `${linha}\n`).join('')
+    + (citacaoNumerica && pacote.citacao === 'adaptador' ? '\\newcommand{\\mtoCitacaoNumerica}{}\n' : '')
     + (permiteFonteInline(doc.estilo?.id ?? 'artbook') && JSON.stringify(doc.blocks).includes('\\\\fonte{') ? '\\newcommand{\\meutemplateFontesLivres}{}\n' : '')
     + pacote.adaptadores.map((nome) => `\\usepackage{${nome}}\n`).join('')
     + (temDiagramaCuda ? '\\usepackage{tikz}\n' : '')

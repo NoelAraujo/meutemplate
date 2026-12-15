@@ -306,7 +306,7 @@ function htmlDoPedaco(p: Pedaco, ctx: ContextoRender | null): string {
         // autor-data quem manda na chamada é o sobrenome.
         const numeros = ctx?.numerosCitacao;
         const texto = chamadaEhNumerica(ctx?.estiloCitacao) && numeros?.size
-            ? textoDaCitacaoNumerica(p.cit.chaves, numeros)
+            ? textoDaCitacaoNumerica(p.cit.chaves, numeros, ctx?.estiloCitacao === 'numerico-colchetes')
             : textoDaCitacaoMultipla(p.cit.chaves, p.cit.online, ctx?.citacoes);
         return `<span class="cit" data-cite="${esc(chaves)}"`
             + `${p.cit.online ? ' data-citeonline="1"' : ''}>`

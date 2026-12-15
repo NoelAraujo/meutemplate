@@ -185,12 +185,14 @@ function vancouverDeBibTeX(tipo: string, campos: Record<string, string>): string
  *
  * ICMJE: uma obra por número; várias separadas por vírgula; três ou mais
  * CONSECUTIVAS viram intervalo com hífen — `(1)`, `(1,4)`, `(1-3)`, `(1-3,7)`.
+ * Com `colchetes` (o numérico dos templates autorais) sai `[1]`, `[1,4]`, `[1-3]`.
  */
-export function textoDaCitacaoNumerica(chaves: string[], numeros: ReadonlyMap<string, number>): string {
+export function textoDaCitacaoNumerica(chaves: string[], numeros: ReadonlyMap<string, number>, colchetes = false): string {
+  const [abre, fecha] = colchetes ? ['[', ']'] : ['(', ')'];
   const valores = chaves
     .map((chave) => numeros.get(String(chave || '').trim()))
     .filter((n): n is number => typeof n === 'number' && n > 0);
-  if (!valores.length) return '(?)';
+  if (!valores.length) return `${abre}?${fecha}`;
   const ordenados = [...new Set(valores)].sort((a, b) => a - b);
   const partes: string[] = [];
   let inicio = ordenados[0];
@@ -203,5 +205,5 @@ export function textoDaCitacaoNumerica(chaves: string[], numeros: ReadonlyMap<st
     anterior = n;
   }
   fechar();
-  return `(${partes.join(',')})`;
+  return `${abre}${partes.join(',')}${fecha}`;
 }

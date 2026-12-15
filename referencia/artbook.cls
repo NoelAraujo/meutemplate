@@ -36,6 +36,10 @@
 \NeedsTeXFormat{LaTeX2e}
 \ProvidesClass{artbook}[2026/09/27 Art-book layout]
 
+% citnum: referências NUMÉRICAS (abntex2-num) no lugar do autor-data. O editor só
+% gera esta opção quando o autor a escolhe num template autoral.
+\newif\ifartbook@citnum
+\DeclareOption{citnum}{\artbook@citnumtrue}
 \DeclareOption*{\PassOptionsToClass{\CurrentOption}{extarticle}}
 \ProcessOptions\relax
 \LoadClass[10pt]{extarticle}
@@ -1019,7 +1023,9 @@
 
 % ------------------------------------------------------------
 % Referências (ABNT NBR 6023/10520, sistema autor-data): abntex2cite com o
-% estilo abntex2-alf. As entradas ficam em referencias.bib.
+% estilo abntex2-alf. As entradas ficam em referencias.bib. Com a opção
+% `citnum`, o sistema é numérico (abntex2cite[num] e abntex2-num): \cite sai
+% como [1] e a lista é numerada na ordem de citação.
 %
 %   \cite{chave}          -> (SOBRENOME, ano)    entre parênteses
 %   \citeonline{chave}    -> Sobrenome (ano)     como parte da frase
@@ -1029,7 +1035,7 @@
 % "Adaptado de \citeonline{chave}" (ou "Autoria própria, com base em ...").
 % ------------------------------------------------------------
 \IfFileExists{abntex2cite.sty}{%
-  \RequirePackage[alf]{abntex2cite}%
+  \ifartbook@citnum\RequirePackage[num]{abntex2cite}\else\RequirePackage[alf]{abntex2cite}\fi%
 }{%
   \newcommand{\citeonline}[1]{\cite{##1}}%
 }
@@ -1041,7 +1047,7 @@
   \thispagestyle{opener}%
   \noindent{\bfseries\LARGE\refname}\par
   \vspace{\chapterheadbelow}%
-  \bibliographystyle{abntex2-alf}%
+  \ifartbook@citnum\bibliographystyle{abntex2-num}\else\bibliographystyle{abntex2-alf}\fi%
   \begingroup
     % O thebibliography do extarticle abre com \section*{\refname}; o título
     % já foi escrito acima, então esse \section* é engolido aqui.

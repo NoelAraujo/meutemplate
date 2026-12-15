@@ -55,9 +55,10 @@ export function documentoTemConteudo(doc: any): boolean {
 /**
  * A linha da lista de Referências, no formato do estilo do perfil.
  *
- * São TRÊS formatos, e não dois:
+ * São QUATRO formatos:
  *   - autor-data (ITA, UNIP, Artbook) — sem número, com o autor no formato ABNT;
  *   - numérico NLM/Vancouver (UNIFESP) — "1. SILVA A. Título." (norma 5.3);
+ *   - numérico com colchetes (autorais, à escolha; `abntex2-num`) — "[1] SILVA, Ana. Título.";
  *   - numérico ABNT (USP/IFSC, `abntex2-num-USPSC`) — "1 SILVA, Ana. Título.",
  *     que é o que o exemplo oficial da biblioteca imprime (medido na p.39).
  *
@@ -66,6 +67,7 @@ export function documentoTemConteudo(doc: any): boolean {
  */
 export function linhaDaReferencia(r: any, numero: number, estiloCitacao: any): string {
   if (entradaEhVancouver(estiloCitacao)) return `${numero}. ${entradaVancouver(r)}`;
+  if (estiloCitacao === 'numerico-colchetes') return `[${numero}] ${entradaABNT(r)}`;
   if (chamadaEhNumerica(estiloCitacao)) return `${numero} ${entradaABNT(r)}`;
   return entradaABNT(r);
 }

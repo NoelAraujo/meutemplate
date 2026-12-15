@@ -17,11 +17,14 @@
 //                       sem virar NLM. Sem esta distinção a USP herdava a
 //                       entrada Vancouver da UNIFESP, que é de outra norma.
 //
+//   - `numerico-colchetes` — a chamada é [1] e a entrada é ABNT numerada "[1] SILVA…":
+//                       é o que o autor ESCOLHE nos templates autorais (`abntex2-num`).
+//
 // Ver `bibliografia-vancouver.mts` para as entradas NLM e `bibliografia.ts`
 // (`entradaABNT`) para as ABNT.
 // ============================================================================
 
-export type EstiloCitacao = 'autor-data' | 'numerico' | 'numerico-abnt';
+export type EstiloCitacao = 'autor-data' | 'numerico' | 'numerico-abnt' | 'numerico-colchetes';
 
 /** Chamada é o número E a entrada é NLM/Vancouver (UNIFESP). */
 const NUMERICO_VANCOUVER = new Set(['tese-unifesp']);
@@ -29,10 +32,38 @@ const NUMERICO_VANCOUVER = new Set(['tese-unifesp']);
 /** Chamada é o número, mas a entrada continua ABNT (USP/IFSC). */
 const NUMERICO_ABNT = new Set(['usp-ifsc', 'usp-ifsc-en']);
 
-export function estiloDeCitacao(perfil: unknown): EstiloCitacao {
+/**
+ * Os perfis em que a PESSOA escolhe o sistema de chamada: os autorais, que não
+ * seguem norma de instituição nenhuma. Nos templates institucionais a norma da
+ * instituição manda (ITA e UNIP: autor-data; UNIFESP e USP: numérico) e a
+ * opção NÃO existe — nem na tela, nem se o arquivo trouxer a escolha gravada.
+ * O teste `estilo-citacao.test.mjs` confere esta lista com o grupo `autoral`
+ * do catálogo, para um template autoral novo não ficar de fora.
+ */
+const PERFIS_COM_ESCOLHA = new Set(['artbook', 'pagina-limpa', 'pagina-duas-colunas']);
+
+export const perfilEscolheCitacao = (perfil: unknown): boolean => PERFIS_COM_ESCOLHA.has(String(perfil ?? ''));
+
+/** O que a pessoa pode escolher onde há escolha. */
+export type EscolhaDeCitacao = 'autor-data' | 'numerico';
+
+/** A escolha gravada no projeto (`m.citacao`); qualquer outra coisa vale autor-data. */
+export function escolhaDeCitacao(metadados: unknown): EscolhaDeCitacao {
+  const meta = metadados && typeof metadados === 'object' && !Array.isArray(metadados)
+    ? metadados as Record<string, unknown> : {};
+  return meta.citacao === 'numerico' ? 'numerico' : 'autor-data';
+}
+
+/**
+ * O sistema de chamada do documento. Num template institucional só o perfil
+ * decide; nos autorais, a escolha do projeto vale — o numérico leva a entrada
+ * ABNT numerada (`numerico-colchetes`: a chamada sai [1], como o `abntex2-num`).
+ */
+export function estiloDeCitacao(perfil: unknown, escolha?: EscolhaDeCitacao | null): EstiloCitacao {
   const id = String(perfil ?? '');
   if (NUMERICO_VANCOUVER.has(id)) return 'numerico';
   if (NUMERICO_ABNT.has(id)) return 'numerico-abnt';
+  if (PERFIS_COM_ESCOLHA.has(id) && escolha === 'numerico') return 'numerico-colchetes';
   return 'autor-data';
 }
 
@@ -42,7 +73,7 @@ export function estiloDeCitacao(perfil: unknown): EstiloCitacao {
  * responde é `entradaEhVancouver`.
  */
 export const chamadaEhNumerica = (estilo: EstiloCitacao | null | undefined): boolean =>
-  estilo === 'numerico' || estilo === 'numerico-abnt';
+  estilo === 'numerico' || estilo === 'numerico-abnt' || estilo === 'numerico-colchetes';
 
 /**
  * A entrada da lista de referências segue o formato NLM/Vancouver. É `false` no
