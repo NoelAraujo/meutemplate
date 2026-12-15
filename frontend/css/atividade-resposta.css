@@ -1,0 +1,87 @@
+/* filepath: web/css/atividade-resposta.css
+ * ============================================================================
+ * ESPAÇO DE RESPOSTA — variações de atividade: rótulo flutuante, altura em mm,
+ * papel imposto, dois campos lado a lado, caixa de desenho e lacuna em célula
+ * de tabela.
+ *
+ * Fica em @layer componentes para vencer as regras de papel de artbook.css sem
+ * `!important`. O caso legado (sem campos novos) continua com o desenho base de
+ * artbook.css: as regras aqui só mudam o que tem o atributo/custom property.
+ * ============================================================================ */
+@layer componentes {
+  /* Altura em mm: `--altura-resposta` só existe quando o bloco a declara.
+     Sem ele, a altura continua linhas × 9 mm como antes. */
+  .espaco-resposta .linhas {
+    min-height: var(--altura-resposta, calc(var(--linhas-resposta, 6) * var(--linha-resposta)));
+  }
+  .espaco-resposta .pauta-svg {
+    height: var(--altura-resposta, calc(var(--linhas-resposta, 6) * var(--linha-resposta)));
+  }
+  /* Altura fixa (alturaMm ou caixa de desenho): as duas versões, com e sem
+     gabarito, medem o MESMO — é o que o paginador lê pela altura do HTML. */
+  .espaco-resposta[data-altura-fixa="sim"] .linhas {
+    height: var(--altura-resposta);
+    min-height: var(--altura-resposta);
+    overflow: hidden;
+  }
+
+  /* Caixa de desenho e estilo "caixa" são papel EM BRANCO: nunca recebem a
+     pauta/quadrícula do papel da folha. O fundo opaco (com impressão exata)
+     cobre o background-image da `.folha-atividade-area` que fica atrás da
+     caixa transparente. Só linhas/quadriculado (ou `papel` explícito) seguem
+     o padrão da folha. */
+  .espaco-resposta[data-estilo="caixa"],
+  .espaco-resposta[data-desenho="sim"] {
+    background-color: #fff;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  /* Rótulo flutuante: etiqueta pequena, em caixa alta, sobre a borda superior.
+     O fundo é o da folha para "cortar" o fio da borda atrás da etiqueta. */
+  .espaco-resposta[data-rotulo-flutuante="sim"] { position: relative; overflow: visible; }
+  .espaco-resposta[data-rotulo-flutuante="sim"] .rotulo {
+    position: absolute;
+    top: -.65em;
+    left: 8pt;
+    z-index: 1;
+    margin: 0;
+    padding: 0 3pt;
+    background: var(--color-surface, #fff);
+    font-size: var(--nota);
+    line-height: 1;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  /* Dois campos iguais lado a lado: grade de 2 colunas com o mesmo vão.
+     O contorno sai da caixa externa e passa para cada caixa interna. */
+  .espaco-resposta[data-lado="sim"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8pt;
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+  }
+  .espaco-resposta[data-lado="sim"] > .espaco-resposta-caixa {
+    position: relative;
+    min-width: 0;
+    border: var(--fio) dashed var(--rulegray);
+    border-radius: 4pt;
+    padding: 5pt 8pt 3pt;
+  }
+  .espaco-resposta[data-lado="sim"][data-estilo="caixa"] > .espaco-resposta-caixa {
+    border-style: solid;
+    border-radius: 0;
+  }
+
+  /* Célula de tabela com lacuna: o traço e o número da lacuna precisam de
+     altura mínima de 1.5em para não encostarem no filete. */
+  .tabela-grade td[data-tabela-lacuna="sim"],
+  .tabela-grade th[data-tabela-lacuna="sim"] {
+    min-height: 1.5em;
+    height: 1.5em;
+  }
+}

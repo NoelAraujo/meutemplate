@@ -85,7 +85,8 @@ test('os defaults do catálogo alimentam um bloco válido', () => {
   const dados = defaultsDoTipo('espaco-resposta');
   // `estilo` é opcional: sem ele o bloco usa "linhas" (ver `estiloDaResposta`).
   assert.deepEqual(dados, { rotulo: 'Resposta', linhas: '6' });
-  assert.equal(def.fields.length, 4);
+  // 4 campos de antes + 7 opcionais (rótulo flutuante, altura, papel, lado e desenho).
+  assert.equal(def.fields.length, 11);
 });
 
 const VERSAO_ALUNO = { documento: { metadadosAcademicos: { material: { versao: 'aluno' } } } };

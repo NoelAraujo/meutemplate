@@ -1,5 +1,5 @@
 // filepath: web/src/blocks/registry/blocos/tabela.ts
-import { paragrafos, textoSimples, paraLaTeX } from '../../../inline.ts';
+import { escaparLaTeX, paragrafos, textoSimples, paraLaTeX } from '../../../inline.ts';
 import { modeloDaTabela, gradeDaTabelaFatiada, gradeDaTabelaTeX, indicacaoDaParte, textoQuebravelTeX } from '../../tabela.mts';
 import { fatiaDeLinhasDeTabela } from '../../../paginar.ts';
 import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
@@ -11,6 +11,7 @@ import {
 import type { DefinicaoBloco } from '../comum.ts';
 import { fonteTeX, identificacaoTeX, perfilAbnt } from '../legenda-tex.ts';
 import { defaultsDoTipo } from '../../catalogo.mts';
+import { gabaritoImpresso, type Material } from '../../../material.mts';
 
 // --- tabela: legenda abaixo; filetes como no exemplo do .cls) --------------
 export const tabela: DefinicaoBloco = {
@@ -43,8 +44,12 @@ export const tabela: DefinicaoBloco = {
     // não é barato.
     const celulas = linhas.map((linha) => linha.map((celula) =>
       comMarcas({ texto: celula, ctx, bloco: b, campo: 'tabela' })));
+    // A célula com lacuna (`{{resposta}}`) ganha marca própria: o CSS garante
+    // altura mínima de 1.5em para o traço e o número não encostarem no filete.
+    const celulasComLacuna = celulas.map((linha) => linha.map((celula) => /class="lacuna[ "]/u.test(celula)));
     const atributos = (i: number, j: number) =>
-      `${editavel(b, 'tabela')} data-tabela-celula data-tabela-linha="${i}" data-tabela-coluna="${j}"`;
+      `${editavel(b, 'tabela')} data-tabela-celula data-tabela-linha="${i}" data-tabela-coluna="${j}"`
+      + (celulasComLacuna[i]?.[j] ? ' data-tabela-lacuna="sim"' : '');
     const legenda = legendaHTML({ bloco: b, ctx, rotulo: esc(rotulo),
       texto: paragrafos(b.dados?.legenda, ctx.literal).map((t) => comMarcas({ texto: t, ctx, bloco: b, campo: 'legenda' })).join(' ') });
     const acoes = '<div class="tabela-acoes" role="group" aria-label="Editar estrutura da tabela">'
@@ -150,8 +155,14 @@ export const tabela: DefinicaoBloco = {
     const etiqueta = String(b.dados?.etiqueta || '').trim();
     const credito = creditoDe(b);
     const abnt = perfilAbnt(ctx.perfil);
+    // A célula com lacuna segue o gabarito do material: professor mostra a
+    // resposta; aluno mantém só o traço/caixinhas em branco.
+    const material = (ctx as { material?: Material } | undefined)?.material;
+    const gabarito = typeof ctx.gabarito === 'boolean'
+      ? ctx.gabarito : material ? gabaritoImpresso(material) : true;
     const { especificacao, cabecalho, dados } = gradeDaTabelaTeX(b.dados?.tabela,
-      (celula) => paraLaTeX(celula, textoQuebravelTeX), !!b.dados?.listrada, temCabecalho, quadro, abnt);
+      (celula) => paraLaTeX(celula, textoQuebravelTeX, { gabarito }), !!b.dados?.listrada, temCabecalho, quadro, abnt);
+    const opcoesLaTeX = { gabarito };
     // `\refstepcounter{table}` + `\label{}` = número dinâmico no PDF, igual
     // ao da folha.
     //
@@ -174,17 +185,17 @@ export const tabela: DefinicaoBloco = {
     const representacaoQuadro = numeroQuadro
       ? `\\renewcommand{\\themtQuadro}{${paraLaTeX(numeroQuadro)}}\n` : '';
     const abertura = `${quadro ? '\\ifcsname c@mtQuadro\\endcsname\\else\\newcounter{mtQuadro}\\fi\n' : ''}${representacaoQuadro}\\par\\refstepcounter{${contador}}${etiqueta ? `\\label{${etiqueta}}` : ''}\n`;
-    const legenda = paraLaTeX(b.dados?.legenda || '');
-    const nota = String(b.dados?.nota ?? '').trim() ? `\\mtoFonte{${paraLaTeX(b.dados?.nota)}}` : '';
+    const legenda = paraLaTeX(b.dados?.legenda || '', escaparLaTeX, opcoesLaTeX);
+    const nota = String(b.dados?.nota ?? '').trim() ? `\\mtoFonte{${paraLaTeX(b.dados?.nota, escaparLaTeX, opcoesLaTeX)}}` : '';
     if (abnt) {
       // Perfis ABNT: identificação ACIMA, fonte e nota geral abaixo (IBGE 1993
       // §4.10 + NBR 14724 §5.9) — a ordem que a folha desenha.
       return abertura
-        + identificacaoTeX({ perfil: ctx.perfil, bloco: b, tipo: 'tabela', rotulo: `${nome}~\\the${contador}`, titulo: legenda, contador })
+        + identificacaoTeX({ perfil: ctx.perfil, bloco: b, tipo: 'tabela', rotulo: `${nome}~\\the${contador}`, titulo: legenda, contador, gabarito })
         + `\n\\begin{center}\\small\n${grade}\\end{center}\n`
-        + [fonteTeX(ctx.perfil, b, 'tabela'), nota].filter(Boolean).join('\n');
+        + [fonteTeX(ctx.perfil, b, 'tabela', gabarito), nota].filter(Boolean).join('\n');
     }
-    const complemento = credito ? ` -- ${paraLaTeX(credito)}` : '';
+    const complemento = credito ? ` -- ${paraLaTeX(credito, escaparLaTeX, opcoesLaTeX)}` : '';
     // Fora dos ABNT (USP, FAPESP) a legenda é a do artbook, mas a tabela ainda
     // entra na lista de tabelas — a USP a imprime, e saía vazia.
     const entradaNaLista = ctx.perfil && ctx.perfil !== 'artbook'
