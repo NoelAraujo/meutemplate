@@ -700,6 +700,7 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
                                     'modificado': (caminho_proj / 'projeto.ndjson').stat().st_mtime,
                                     'versao': projeto.get('versao', 1),
                                     'blocos': len(blocos) if isinstance(blocos, list) else 0,
+                                    'perfil': (projeto.get('estilo') or {}).get('id') if isinstance(projeto.get('estilo'), dict) else None,
                                 })
             self.responder_json(200, {'projetos': projetos})
             return

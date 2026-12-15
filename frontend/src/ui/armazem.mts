@@ -41,7 +41,16 @@ const RE_IMAGEM = /imagens\/([A-Za-z0-9][A-Za-z0-9._-]*)/g;
 // ---------------------------------------------------------------------------
 
 /** Um projeto na listagem. `modificado` em segundos, como o serve.py manda. */
-export interface ItemProjeto { id: string; blocos?: number; modificado: number; revisao?: string | null; }
+export interface ItemProjeto {
+  id: string;
+  blocos?: number;
+  modificado: number;
+  revisao?: string | null;
+  /** O template do projeto (`p.id` do cabeçalho), quando se sabe. */
+  perfil?: string | null;
+  /** O projeto.ndjson existe mas não abre: o motivo. Só a pasta local lista assim. */
+  erro?: string;
+}
 
 /**
  * Erro com o status HTTP equivalente: 400 nome inválido, 403 sem permissão,
@@ -303,13 +312,18 @@ export function criarArmazemPasta(escolhida: PastaLocal, opcoes: OpcoesPasta = {
           const arquivo = await arquivoDoProjeto(entrada);
           if (!arquivo) continue;
           const conteudo = await arquivo.getFile();
-          // Como no serve.py: um projeto.ndjson que não abre fica fora da lista.
+          // Um projeto.ndjson que não abre continua na lista, marcado: sumir
+          // sem aviso faria parecer que o trabalho se perdeu.
           const lido = parsear(await conteudo.text());
-          if (!lido.ok) continue;
+          if (!lido.ok) {
+            itens.push({ id: entrada.name, modificado: conteudo.lastModified / 1000, blocos: 0, erro: String(lido.erro || 'o arquivo não abre') });
+            continue;
+          }
           itens.push({
             id: entrada.name,
             modificado: conteudo.lastModified / 1000,
             blocos: lido.projeto.blocks?.length ?? 0,
+            perfil: lido.projeto.estilo?.id ?? null,
           });
         }
       } catch (e) {

@@ -36,7 +36,7 @@ import * as st from '../state.ts';
 import { gerarBib, gerarTeX } from '../exportar.ts';
 import { extrairImagensEmbutidas } from './imagens-embutidas.mts';
 import { pacoteDoPerfil } from '../perfis/exportacao-latex.mts';
-import { exportacaoLatexDisponivel, ICONE_DA_MARCA } from '../perfis/documento.mts';
+import { catalogoPadrao, exportacaoLatexDisponivel, ICONE_DA_MARCA } from '../perfis/documento.mts';
 import type { BlocoExportavel, NumerosDaExportacao } from '../exportar.ts';
 import { noModoColaborativo } from '../cola/modo.ts';
 import { TIPO_BLOCO } from '../constants.ts';
@@ -112,6 +112,15 @@ let acessoPasta = false;   // o navegador já deu permissão de escrita nela nes
 let restaurarPendente = false; // reabrir o último projeto assim que a permissão vier
 let listaCache: ItemProjeto[] = [];
 let ordenacao: string | undefined = 'data';
+/** A janela de projetos: a visão e o template filtrados, o modo e o que está marcado. */
+type VisaoProjetos = 'todos' | 'recentes' | 'problema';
+let visaoProjetos: VisaoProjetos = 'todos';
+let templateFiltrado: string | null = null;
+const CHAVE_MODO_PROJETOS = 'artbook-projetos-modo';
+let modoProjetos: 'grade' | 'lista' = (() => {
+  try { return localStorage.getItem(CHAVE_MODO_PROJETOS) === 'lista' ? 'lista' : 'grade'; } catch { return 'grade'; }
+})();
+const marcadasProjetos = new Set<string>();
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
 const rotaProjeto = (id: string): string => `${API}/${encodeURIComponent(id)}`;
@@ -959,12 +968,15 @@ async function abrirJanelaProjetos(): Promise<void> {
   await garantirAcesso();
   abrirModal('modal-projetos');
   $<HTMLInputElement>('busca-projetos').value = '';
+  visaoProjetos = 'todos';
+  templateFiltrado = null;
+  marcadasProjetos.clear();
   desenharOndeMora();
   await carregarLista();
   if (!$('modal-projetos').hidden) $<HTMLInputElement>('busca-projetos').focus();
 }
 
-/** O topo da janela: onde os projetos moram, e os ajustes para trocar. */
+/** A lateral da janela: onde os projetos moram, o estado disso e os ajustes para trocar. */
 function desenharOndeMora(): void {
   const naPasta = armazem.tipo === 'pasta';
   const ok = disponivel();
@@ -979,9 +991,19 @@ function desenharOndeMora(): void {
   escolher.hidden = !suportaPastaLocal();
   escolher.textContent = naPasta ? 'Trocar pasta…' : 'Escolher pasta no computador…';
   $('projetos-usar-servidor').hidden = !naPasta || !servidorOk;
+  const estadoLinha = $('projetos-estado');
+  if (!ok) { estadoLinha.textContent = 'Sem acesso à pasta'; estadoLinha.dataset.nivel = 'aviso'; }
+  else if (naPasta) { estadoLinha.textContent = 'Acompanhando o disco'; estadoLinha.dataset.nivel = 'ok'; }
+  else { estadoLinha.textContent = 'Salvando no servidor'; estadoLinha.dataset.nivel = 'ok'; }
   const aviso = $('projetos-aviso');
-  aviso.hidden = ok;
-  aviso.textContent = ok ? '' : motivoIndisponivel();
+  // Sem o seletor de pasta, dizer por quê: um botão que some sem explicação
+  // faz parecer que o site não consegue ler os arquivos do computador.
+  const semSeletor = !suportaPastaLocal() && !naPasta;
+  aviso.hidden = ok && !semSeletor;
+  aviso.textContent = !ok ? motivoIndisponivel()
+    : semSeletor ? 'Este navegador não deixa o site ler uma pasta do computador, então os projetos ficam no servidor. '
+      + 'Para trabalhar numa pasta sua, abra o editor no Chrome ou no Edge (no Brave, ligue brave://flags/#file-system-access-api).'
+      : '';
   $<HTMLButtonElement>('projetos-novo').disabled = !ok;
   $<HTMLButtonElement>('projetos-salvar-como').disabled = !ok || !app!.getDoc().blocks.length;
 }
@@ -1003,6 +1025,7 @@ async function carregarLista(): Promise<void> {
     lista.setAttribute('aria-busy', 'false');
     return;
   }
+  for (const id of [...marcadasProjetos]) if (!listaCache.some((p) => p.id === id)) marcadasProjetos.delete(id);
   desenharLista();
   await verificarImagensOrfas();
   lista.setAttribute('aria-busy', 'false');
@@ -1097,16 +1120,18 @@ function estadoVazio({ icone = false, titulo, texto = '', acoes = [] }: {
   return caixa;
 }
 
-/** Três linhas cinzentas enquanto a lista não chega (sem texto, é decoração). */
+/** Cartões cinzentos enquanto a lista não chega (sem texto, é decoração). */
 function esqueletoDeLista(quantas = 3): HTMLElement[] {
   return Array.from({ length: quantas }, () => {
     const el = document.createElement('div');
-    el.className = 'linha-projeto esqueleto';
+    el.className = 'cartao-projeto esqueleto';
     el.setAttribute('aria-hidden', 'true');
-    const texto = document.createElement('span');
-    texto.className = 'esqueleto-texto';
-    texto.innerHTML = '<span class="esqueleto-barra"></span><span class="esqueleto-barra curta"></span>';
-    el.append(texto);
+    const vitrine = document.createElement('div');
+    vitrine.className = 'projeto-vitrine';
+    const corpo = document.createElement('span');
+    corpo.className = 'projeto-corpo esqueleto-texto';
+    corpo.innerHTML = '<span class="esqueleto-barra"></span><span class="esqueleto-barra curta"></span>';
+    el.append(vitrine, corpo);
     return el;
   });
 }
@@ -1121,25 +1146,196 @@ function quando(segundos: number): string {
   return data.toLocaleDateString('pt-BR');
 }
 
+const semAcento = (t: string): string => t.normalize('NFD').replace(/[̀-ͯ]/gu, '').toLowerCase();
+const DIA_MS = 24 * 60 * 60 * 1000;
+
+/** O template de um projeto: nome, cor e o desenho da miniatura. */
+function templateDe(p: ItemProjeto): { nome: string; cor: string; tipo: 'texto' | 'capa' | 'poster' } {
+  const perfil = catalogoPadrao.find((x) => x.id === p.perfil);
+  if (!perfil) return { nome: p.perfil ? String(p.perfil) : 'Sem template', cor: '#185ABD', tipo: 'texto' };
+  const tipo = perfil.composicao === 'poster' ? 'poster' : perfil.identidade.logo || perfil.grupo !== 'autoral' ? 'capa' : 'texto';
+  return { nome: perfil.nome, cor: perfil.identidade.cor || '#185ABD', tipo };
+}
+
+/** A folha em miniatura, só com formas (o HTML é fixo; nada do projeto entra nele). */
+function miniatura(p: ItemProjeto): HTMLElement {
+  const el = document.createElement('div');
+  el.setAttribute('aria-hidden', 'true');
+  if (p.erro) {
+    el.className = 'projeto-mini quebrado';
+    el.innerHTML = '<b>!</b>';
+    return el;
+  }
+  const { cor, tipo } = templateDe(p);
+  el.style.setProperty('--cor', cor);
+  if (tipo === 'poster') {
+    el.className = 'projeto-mini poster';
+    el.innerHTML = `<div class="cab"></div><div class="cols">${'<div><i class="s"></i><i></i><i></i><i class="c"></i><div class="cx"></div></div>'.repeat(3)}</div>`;
+  } else if (tipo === 'capa') {
+    el.className = 'projeto-mini capa';
+    el.innerHTML = '<div class="brasao"></div><i class="f"></i><i class="t"></i><i class="t"></i><i class="f"></i>';
+  } else {
+    el.className = 'projeto-mini';
+    el.innerHTML = '<i class="t"></i><i></i><i></i><i class="c"></i><div class="cx"></div><i class="s"></i><i></i><i></i><i></i><i class="c"></i>';
+  }
+  return el;
+}
+
+/** Os projetos que a visão, o template e a busca deixam ver, na ordem escolhida. */
+function projetosVisiveis(): ItemProjeto[] {
+  const busca = semAcento($<HTMLInputElement>('busca-projetos').value.trim());
+  const agora = Date.now();
+  return listaCache
+    .filter((p) => {
+      if (visaoProjetos === 'problema') return Boolean(p.erro);
+      if (visaoProjetos === 'recentes' && (p.erro || agora - p.modificado * 1000 > 7 * DIA_MS)) return false;
+      if (templateFiltrado && p.perfil !== templateFiltrado) return false;
+      return !busca || semAcento(`${p.id} ${templateDe(p).nome}`).includes(busca);
+    })
+    .sort((a, b) => {
+      if (ordenacao === 'nome') return a.id.localeCompare(b.id, 'pt');
+      if (ordenacao === 'blocos') return (b.blocos ?? 0) - (a.blocos ?? 0);
+      return b.modificado - a.modificado;
+    });
+}
+
+function itemDeNavegacao(rotulo: string, n: number, ativo: boolean, aoClicar: () => void,
+  { cor, problema = false }: { cor?: string; problema?: boolean } = {}): HTMLElement {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'projetos-item' + (problema ? ' problema' : '');
+  b.setAttribute('aria-pressed', String(ativo));
+  if (cor) {
+    const ponto = document.createElement('span');
+    ponto.className = 'projetos-ponto';
+    ponto.style.setProperty('--cor', cor);
+    b.append(ponto);
+  }
+  const nome = document.createElement('span');
+  nome.className = 'projetos-item-nome';
+  nome.textContent = rotulo;
+  const contagem = document.createElement('span');
+  contagem.className = 'projetos-item-n';
+  contagem.textContent = String(n);
+  b.append(nome, contagem);
+  b.addEventListener('click', aoClicar);
+  return b;
+}
+
+function desenharNavegacao(): void {
+  const agora = Date.now();
+  const comProblema = listaCache.filter((p) => p.erro).length;
+  const recentes = listaCache.filter((p) => !p.erro && agora - p.modificado * 1000 <= 7 * DIA_MS).length;
+  if (visaoProjetos === 'problema' && !comProblema) visaoProjetos = 'todos';
+  const escolher = (v: VisaoProjetos, t: string | null) => () => {
+    visaoProjetos = v;
+    templateFiltrado = t;
+    desenharLista();
+  };
+  const visoes = [
+    itemDeNavegacao('Todos', listaCache.length, visaoProjetos === 'todos' && !templateFiltrado, escolher('todos', null)),
+    itemDeNavegacao('Recentes', recentes, visaoProjetos === 'recentes' && !templateFiltrado, escolher('recentes', null)),
+  ];
+  if (comProblema) {
+    visoes.push(itemDeNavegacao('Com problema', comProblema, visaoProjetos === 'problema', escolher('problema', null), { problema: true }));
+  }
+  $('projetos-visoes').replaceChildren(...visoes);
+
+  const porTemplate = new Map<string, ItemProjeto[]>();
+  for (const p of listaCache) if (!p.erro && p.perfil) porTemplate.set(p.perfil, [...(porTemplate.get(p.perfil) ?? []), p]);
+  const nav = $('projetos-templates');
+  if (!porTemplate.size) { nav.replaceChildren(); return; }
+  const rotulo = document.createElement('div');
+  rotulo.className = 'projetos-nav-rotulo';
+  rotulo.textContent = 'TEMPLATES';
+  nav.replaceChildren(rotulo, ...[...porTemplate].map(([id, itens]) => itemDeNavegacao(
+    templateDe(itens[0]).nome, itens.length, templateFiltrado === id,
+    escolher('todos', templateFiltrado === id ? null : id), { cor: templateDe(itens[0]).cor },
+  )));
+}
+
+function desenharContinuar(): void {
+  const lugar = $('projetos-continuar');
+  const busca = $<HTMLInputElement>('busca-projetos').value.trim();
+  const ultimo = [...listaCache].filter((p) => !p.erro).sort((a, b) => b.modificado - a.modificado)[0];
+  if (!ultimo || busca || templateFiltrado || visaoProjetos !== 'todos' || ultimo.id === projeto?.id) {
+    lugar.replaceChildren();
+    return;
+  }
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'projetos-continuar';
+  const mini = document.createElement('span');
+  mini.className = 'projetos-continuar-mini';
+  mini.append(miniatura(ultimo));
+  const texto = document.createElement('span');
+  texto.className = 'projetos-continuar-texto';
+  const pequeno = document.createElement('small');
+  pequeno.textContent = 'Continuar de onde parou';
+  const nome = document.createElement('strong');
+  nome.textContent = ultimo.id;
+  texto.append(pequeno, nome);
+  const quandoEl = document.createElement('span');
+  quandoEl.className = 'projetos-continuar-quando';
+  quandoEl.textContent = `${templateDe(ultimo).nome} · ${quando(ultimo.modificado)}`;
+  const ir = document.createElement('span');
+  ir.className = 'projetos-continuar-ir';
+  ir.textContent = 'Abrir ›';
+  b.append(mini, texto, quandoEl, ir);
+  b.addEventListener('click', () => abrirProjeto(ultimo.id));
+  lugar.replaceChildren(b);
+}
+
+function desenharSelecao(): void {
+  const n = marcadasProjetos.size;
+  $('projetos-faixa').dataset.selecao = n ? 'sim' : 'nao';
+  $('projetos-lote').hidden = n === 0;
+  $('projetos-lote-n').textContent = `${n} ${n === 1 ? 'selecionado' : 'selecionados'}`;
+  $('lista-projetos').dataset.selecao = n ? 'sim' : 'nao';
+}
+
+function alternarMarca(id: string, cartao: HTMLElement, marca: HTMLElement): void {
+  const marcada = !marcadasProjetos.has(id);
+  if (marcada) marcadasProjetos.add(id); else marcadasProjetos.delete(id);
+  cartao.classList.toggle('marcado', marcada);
+  marca.setAttribute('aria-pressed', String(marcada));
+  desenharSelecao();
+}
+
 function desenharLista(): void {
   const lista = $('lista-projetos');
-  const busca = $<HTMLInputElement>('busca-projetos').value.trim().toLowerCase();
-  const itens = listaCache
-    .filter((p) => p.id.toLowerCase().includes(busca))
-    .sort((a, b) => (ordenacao === 'data' ? b.modificado - a.modificado : a.id.localeCompare(b.id)));
+  const itens = projetosVisiveis();
+  const busca = $<HTMLInputElement>('busca-projetos').value.trim();
 
   // Sem projeto nenhum a barra SOME: as ações vão para o estado vazio, que é
-  // onde a pessoa está olhando (a busca e a ordenação não teriam o que fazer).
-  // Com projetos ela fica — inclusive quando a busca não acha nada, porque é
-  // ali que se limpa a busca.
+  // onde a pessoa está olhando. Com projetos ela fica — inclusive quando a
+  // busca não acha nada, porque é ali que se limpa a busca.
   const semProjetos = !listaCache.length;
   $('modal-projetos').dataset.vazio = semProjetos ? 'sim' : 'nao';
+  lista.dataset.modo = modoProjetos;
+  document.querySelectorAll<HTMLElement>('#modal-projetos [data-modo]').forEach((b) => {
+    const ativo = b.dataset.modo === modoProjetos;
+    b.classList.toggle('ativo', ativo);
+    b.setAttribute('aria-pressed', String(ativo));
+  });
+  desenharNavegacao();
+  desenharContinuar();
+  desenharSelecao();
+
+  const titulo = templateFiltrado ? templateDe(listaCache.find((p) => p.perfil === templateFiltrado) ?? { id: '', modificado: 0, perfil: templateFiltrado }).nome
+    : visaoProjetos === 'recentes' ? 'Recentes' : visaoProjetos === 'problema' ? 'Com problema' : 'Todos os projetos';
+  $('projetos-visao-titulo').textContent = titulo;
+  $('projetos-subtitulo').textContent = semProjetos ? 'Nenhum projeto nesta pasta'
+    : `${itens.length} de ${listaCache.length} · ordenados por ${{ nome: 'nome', blocos: 'tamanho' }[ordenacao ?? ''] ?? 'data'}`;
 
   if (semProjetos) {
     lista.replaceChildren(estadoVazio({
       icone: true,
       titulo: 'Nenhum projeto ainda',
-      texto: 'Crie um projeto novo ou salve como projeto o documento que está na tela.',
+      texto: armazem.tipo === 'pasta'
+        ? 'Crie um projeto novo ou salve como projeto o documento da tela. Se a pasta escolhida já tem projetos, '
+          + 'cada subpasta com um projeto.ndjson aparece aqui; se ela mesma é um projeto, o editor a abre direto.'
+        : 'Crie um projeto novo ou salve como projeto o documento que está na tela.',
       acoes: [
         { rotulo: 'Novo projeto', principal: true, aoClicar: () => { void novoProjeto(); } },
         { rotulo: 'Salvar como…', aoClicar: () => { void salvarComo(); } },
@@ -1149,12 +1345,14 @@ function desenharLista(): void {
   }
   if (!itens.length) {
     lista.replaceChildren(estadoVazio({
-      titulo: `Nada combina com “${busca}”`,
-      texto: 'A busca olha o nome dos projetos.',
+      titulo: busca ? `Nada combina com “${busca}”` : 'Nada nesta visão',
+      texto: 'A busca olha o nome do projeto e o do template.',
       acoes: [{
-        rotulo: 'Limpar busca',
+        rotulo: 'Limpar busca e filtros',
         aoClicar: () => {
           $<HTMLInputElement>('busca-projetos').value = '';
+          visaoProjetos = 'todos';
+          templateFiltrado = null;
           desenharLista();
           $<HTMLInputElement>('busca-projetos').focus();
         },
@@ -1162,40 +1360,58 @@ function desenharLista(): void {
     }));
     return;
   }
-  lista.replaceChildren(...itens.map(linha));
+  lista.replaceChildren(...itens.map(cartao));
 }
 
-function linha(p: ItemProjeto): HTMLElement {
+function cartao(p: ItemProjeto): HTMLElement {
   const atual = projeto?.id === p.id;
+  const marcado = marcadasProjetos.has(p.id);
   const el = document.createElement('div');
-  el.className = 'linha-projeto' + (atual ? ' atual' : '');
+  el.className = 'cartao-projeto' + (atual ? ' atual' : '') + (marcado ? ' marcado' : '') + (p.erro ? ' quebrado' : '');
   el.setAttribute('role', 'listitem');
 
   const abrirBtn = document.createElement('button');
   abrirBtn.type = 'button';
   abrirBtn.className = 'linha-projeto-abrir';
-  abrirBtn.title = atual ? 'Este é o projeto aberto' : `Abrir “${p.id}”`;
-  const cabecalho = document.createElement('span');
-  cabecalho.className = 'linha-projeto-cabecalho';
+  abrirBtn.title = p.erro ? `“${p.id}” não abre: ${p.erro}. Clique para ver o que está errado.`
+    : atual ? 'Este é o projeto aberto' : `Abrir “${p.id}”`;
+  const vitrine = document.createElement('span');
+  vitrine.className = 'projeto-vitrine';
+  vitrine.append(miniatura(p));
+  const selos = document.createElement('span');
+  selos.className = 'projeto-selos';
+  if (atual || p.erro) {
+    const selo = document.createElement('span');
+    selo.className = 'linha-projeto-selo' + (p.erro ? ' erro' : '');
+    selo.textContent = p.erro ? 'não abre' : 'Aberto';
+    selos.append(selo);
+  }
+  vitrine.append(selos);
+  const corpo = document.createElement('span');
+  corpo.className = 'projeto-corpo';
   const nome = document.createElement('span');
   nome.className = 'linha-projeto-nome';
   nome.textContent = p.id;
-  cabecalho.append(nome);
-  if (atual) {
-    const selo = document.createElement('span');
-    selo.className = 'linha-projeto-selo';
-    selo.textContent = 'Aberto';
-    cabecalho.append(selo);
-  }
   const meta = document.createElement('span');
   meta.className = 'linha-projeto-meta';
-  meta.textContent = `${p.blocos ?? 0} ${p.blocos === 1 ? 'bloco' : 'blocos'} · editado ${quando(p.modificado)}`;
-  abrirBtn.append(cabecalho, meta);
-  abrirBtn.addEventListener('click', () => abrirProjeto(p.id));
+  meta.textContent = p.erro ? p.erro
+    : `${templateDe(p).nome} · ${p.blocos ?? 0} ${p.blocos === 1 ? 'bloco' : 'blocos'} · ${quando(p.modificado)}`;
+  corpo.append(nome, meta);
+  abrirBtn.append(vitrine, corpo);
+  abrirBtn.addEventListener('click', () => {
+    // Com projetos marcados, o clique no cartão marca em vez de abrir.
+    if (marcadasProjetos.size) alternarMarca(p.id, el, marca);
+    else void abrirProjeto(p.id);
+  });
 
-  // As ações ficam no mesmo grupo da ponta, mantendo estáveis as colunas da grade.
-  const fim = document.createElement('div');
-  fim.className = 'linha-projeto-fim';
+  const marca = document.createElement('button');
+  marca.type = 'button';
+  marca.className = 'projeto-marca';
+  marca.setAttribute('aria-pressed', String(marcado));
+  marca.setAttribute('aria-label', `Selecionar “${p.id}”`);
+  marca.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>';
+  marca.addEventListener('click', () => alternarMarca(p.id, el, marca));
+
   const acoes = document.createElement('div');
   acoes.className = 'linha-projeto-acoes';
   const renomearBtn = document.createElement('button');
@@ -1212,9 +1428,8 @@ function linha(p: ItemProjeto): HTMLElement {
   excluirBtn.setAttribute('aria-label', `Excluir “${p.id}”`);
   excluirBtn.addEventListener('click', () => excluir(p));
   acoes.append(renomearBtn, excluirBtn);
-  fim.append(acoes);
 
-  el.append(abrirBtn, fim);
+  el.append(abrirBtn, marca, acoes);
   return el;
 }
 
@@ -1250,32 +1465,46 @@ async function renomear(p: ItemProjeto): Promise<void> {
 }
 
 async function excluir(p: ItemProjeto): Promise<void> {
+  await excluirVarios([p]);
+}
+
+async function excluirVarios(ps: ItemProjeto[]): Promise<void> {
+  if (!ps.length) return;
+  const um = ps.length === 1;
+  const abertoEntre = ps.some((p) => projeto?.id === p.id);
   const ok = await confirmar({
-    titulo: `Excluir “${p.id}”?`,
-    texto: `A pasta ${ondeCurto()}/${p.id}/ será apagada do disco, com o projeto.ndjson, as imagens e a cópia de segurança. `
+    titulo: um ? `Excluir “${ps[0].id}”?` : `Excluir ${ps.length} projetos?`,
+    texto: (um
+      ? `A pasta ${ondeCurto()}/${ps[0].id}/ será apagada do disco, com o projeto.ndjson, as imagens e a cópia de segurança. `
+      : `As pastas ${ps.map((p) => `${p.id}/`).join(', ')} serão apagadas de ${ondeCurto()}/, com os projetos, as imagens e as cópias de segurança. `)
       + 'Isto não pode ser desfeito.'
-      + (projeto?.id === p.id ? ' O documento continua na tela, mas sem projeto.' : ''),
+      + (abertoEntre ? ' O documento aberto continua na tela, mas sem projeto.' : ''),
     botoes: [
       { valor: false, rotulo: 'cancelar' },
-      { valor: true, rotulo: 'excluir', perigo: true },
+      { valor: true, rotulo: um ? 'excluir' : `excluir ${ps.length}`, perigo: true },
     ],
   });
   if (!ok) return;
-  try {
-    // O projeto aberto continua na tela: as imagens dele não podem sumir junto.
-    await armazem.excluir(p.id, { manterImagens: projeto?.id === p.id });
-  } catch (e) {
-    await avisar(`Não foi possível excluir “${p.id}”`, (e as Error).message);
-    return;
+  const apagados: string[] = [];
+  for (const p of ps) {
+    try {
+      // O projeto aberto continua na tela: as imagens dele não podem sumir junto.
+      await armazem.excluir(p.id, { manterImagens: projeto?.id === p.id });
+      apagados.push(p.id);
+    } catch (e) {
+      await avisar(`Não foi possível excluir “${p.id}”`, (e as Error).message);
+      break;
+    }
   }
-  if (projeto?.id === p.id) {
+  if (projeto && apagados.includes(projeto.id)) {
     clearTimeout(timer ?? undefined);
     projeto = null;
     ultimoSalvo = null;
     lembrar();
     definirEstado('sem-projeto');
   }
-  avisoRapido(`“${p.id}” excluído`);
+  for (const id of apagados) marcadasProjetos.delete(id);
+  if (apagados.length) avisoRapido(apagados.length === 1 ? `“${apagados[0]}” excluído` : `${apagados.length} projetos excluídos`);
   await carregarLista();
 }
 
@@ -1625,17 +1854,28 @@ function ligarEventos(): void {
   });
   $('projetos-orfas-limpar')?.addEventListener('click', limparImagensOrfas);
   $<HTMLInputElement>('busca-projetos').addEventListener('input', desenharLista);
-  document.querySelectorAll<HTMLElement>('#modal-projetos [data-ordenar]').forEach((btn) => {
+  $<HTMLSelectElement>('projetos-ordem').addEventListener('change', (e) => {
+    ordenacao = (e.target as HTMLSelectElement).value;
+    desenharLista();
+  });
+  document.querySelectorAll<HTMLElement>('#modal-projetos [data-modo]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      ordenacao = btn.dataset.ordenar;
-      document.querySelectorAll<HTMLElement>('#modal-projetos [data-ordenar]')
-        .forEach((b) => {
-          const ativo = b === btn;
-          b.classList.toggle('ativo', ativo);
-          b.setAttribute('aria-pressed', String(ativo));
-        });
+      modoProjetos = btn.dataset.modo === 'lista' ? 'lista' : 'grade';
+      try { localStorage.setItem(CHAVE_MODO_PROJETOS, modoProjetos); } catch { /* o modo só não fica lembrado */ }
       desenharLista();
     });
+  });
+  $('projetos-lote-limpar').addEventListener('click', () => { marcadasProjetos.clear(); desenharLista(); });
+  $('projetos-lote-excluir').addEventListener('click', () => {
+    void excluirVarios(listaCache.filter((p) => marcadasProjetos.has(p.id)));
+  });
+  // "/" leva à busca, como nas listas de trabalho; digitando num campo, vale o texto.
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || $('modal-projetos').hidden) return;
+    if (pilha.at(-1)?.id !== 'modal-projetos') return;
+    if (/^(INPUT|SELECT|TEXTAREA)$/u.test((document.activeElement as HTMLElement | null)?.tagName ?? '')) return;
+    e.preventDefault();
+    $<HTMLInputElement>('busca-projetos').focus();
   });
 
   // Clicar no fundo escuro fecha a janela de cima (a mesma coisa que Esc).

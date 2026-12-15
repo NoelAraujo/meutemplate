@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup · Painel de projetos</title>
+<!--
+  Mockup (não faz parte do editor): como o overlay "Projetos" ficaria como um
+  painel de trabalho, inspirado no dashboard do nuwell. Os dados são fictícios.
+  Usa as mesmas cores (--tema-*) e a mesma fonte do editor, claro e escuro.
+  Atalhos: / busca · N novo · G/L grade e lista · T tema · Esc limpa a seleção.
+-->
+<style>
+:root {
+  --fundo: #EEF1F7; --painel: #FFFFFF; --painel-2: #F5F7FB; --linha: #DCE3ED; --linha-forte: #B9C4D4;
+  --suave: #606E82; --texto: #253247; --acento: #185ABD; --acento-fraco: #E3EDFC; --acento-texto: #FFFFFF;
+  --ok: #2e7d32; --ok-fraco: #E8F4E9; --aviso: #9A5B00; --aviso-fraco: #FFF3DC; --erro: #b3261e; --erro-fraco: #FDECEA;
+  --sombra: 0 1px 2px #0000001a; --sombra-alta: 0 10px 30px #00000024; --sombra-papel: 0 1px 3px #0000001f, 0 8px 20px #00000014;
+  --raio: 6px; --raio-g: 12px;
+  --fonte: 'TeX Gyre Heros', Helvetica, Arial, sans-serif;
+}
+:root[data-tema="escuro"] {
+  --fundo: #171D27; --painel: #202938; --painel-2: #293449; --linha: #36465E; --linha-forte: #506787;
+  --suave: #A8B9D0; --texto: #E7EEF8; --acento: #92BAF4; --acento-fraco: #283F60; --acento-texto: #142239;
+  --ok: #7bc47f; --ok-fraco: #1f3a2a; --aviso: #F0C070; --aviso-fraco: #3d3220; --erro: #ef8a80; --erro-fraco: #43262a;
+  --sombra: 0 1px 3px #00000059; --sombra-alta: 0 12px 34px #00000073;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { font: 13px/1.4 var(--fonte); color: var(--texto); background: var(--fundo); overflow: hidden; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+
+/* --- o editor, esmaecido atrás do painel --- */
+.editor-fundo { position: fixed; inset: 0; background: #2b2a29; }
+.editor-fundo .barra { height: 40px; background: #2b2a29; color: #f5f3f1; display: flex; align-items: center; padding: 0 16px; gap: 10px; font-weight: 600; }
+.editor-fundo .fita { height: 142px; background: #E9EDF5; }
+.editor-fundo .corpo { position: absolute; inset: 182px 0 0 0; background: #4a5565; display: flex; justify-content: center; }
+.editor-fundo .folha { width: 520px; margin-top: 4px; background: #fff; opacity: .9; }
+
+/* --- o painel --- */
+.veu { position: fixed; inset: 0; background: #0b1220a8; backdrop-filter: blur(2px); display: grid; place-items: center; padding: 20px 20px 56px; }
+.painel { width: min(1240px, 100%); height: min(780px, 100%); background: var(--painel); border: 1px solid var(--linha); border-radius: var(--raio-g);
+  box-shadow: var(--sombra-alta); display: grid; grid-template-columns: 248px 1fr; overflow: hidden; }
+
+/* barra lateral */
+.lateral { background: var(--painel-2); border-right: 1px solid var(--linha); display: flex; flex-direction: column; min-height: 0; padding: 14px 10px; gap: 14px; overflow-y: auto; }
+.lateral h2 { font-size: 15px; margin: 0; padding: 2px 8px; display: flex; align-items: center; justify-content: space-between; }
+.nav { display: flex; flex-direction: column; gap: 2px; }
+.nav-rotulo { font-size: 10.5px; letter-spacing: .04em; color: var(--suave); padding: 0 8px 4px; font-weight: 700; display: flex; justify-content: space-between; }
+.item { display: flex; align-items: center; gap: 9px; height: 30px; padding: 0 8px; border: 0; background: none; border-radius: var(--raio); text-align: left; width: 100%; color: var(--texto); }
+.item:hover { background: color-mix(in srgb, var(--texto) 7%, transparent); }
+.item[aria-pressed="true"] { background: var(--acento-fraco); color: var(--acento); font-weight: 600; }
+.item .n { margin-left: auto; font-size: 11.5px; color: var(--suave); font-variant-numeric: tabular-nums; }
+.item[aria-pressed="true"] .n { color: inherit; }
+.item .pt { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.item.erro .n { color: var(--erro); font-weight: 700; }
+
+.armazem { margin-top: auto; background: var(--painel); border: 1px solid var(--linha); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.armazem-topo { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--suave); }
+.armazem-nome { display: flex; align-items: center; gap: 7px; font-weight: 700; font-size: 13px; min-width: 0; }
+.armazem-nome span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.estado { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; }
+.estado::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+.estado.aviso::before { background: var(--aviso); } .estado.erro::before { background: var(--erro); }
+.armazem-acoes { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* botões */
+.btn { height: 30px; padding: 0 12px; border: 1px solid var(--linha-forte); background: var(--painel); border-radius: var(--raio); display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.btn:hover { background: var(--painel-2); }
+.btn.p { background: var(--acento); border-color: var(--acento); color: var(--acento-texto); font-weight: 600; }
+.btn.p:hover { filter: brightness(1.08); }
+.btn.sm { height: 26px; padding: 0 9px; font-size: 12px; }
+.btn.perigo { color: var(--erro); }
+.btn.fantasma { border-color: transparent; background: none; }
+.btn.fantasma:hover { background: color-mix(in srgb, var(--texto) 8%, transparent); }
+.btn.ic { width: 30px; padding: 0; justify-content: center; }
+.btn.sm.ic { width: 26px; }
+.btn:disabled { opacity: .45; cursor: default; }
+kbd { font: 10.5px var(--fonte); border: 1px solid var(--linha-forte); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; color: var(--suave); background: var(--painel); }
+
+/* área principal */
+.principal { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.topo { display: flex; align-items: center; gap: 10px; padding: 14px 20px 10px; }
+.topo h1 { font-size: 18px; margin: 0; }
+.topo .sub { color: var(--suave); font-size: 12px; margin-top: 1px; }
+.topo .esp { flex: 1; }
+.fechar { margin-left: 4px; }
+
+.aviso-faixa { margin: 0 20px 10px; padding: 9px 12px; border-radius: 8px; display: flex; align-items: center; gap: 10px; border: 1px solid; font-size: 12.5px; }
+.aviso-faixa.aviso { background: var(--aviso-fraco); border-color: color-mix(in srgb, var(--aviso) 35%, transparent); }
+.aviso-faixa.info { background: var(--acento-fraco); border-color: color-mix(in srgb, var(--acento) 30%, transparent); }
+.aviso-faixa .esp { flex: 1; }
+.aviso-faixa b { font-weight: 700; }
+
+.continuar { margin: 0 20px 12px; display: flex; align-items: center; gap: 14px; padding: 10px 14px 10px 10px; width: calc(100% - 40px); text-align: left;
+  background: var(--painel); border: 1px solid var(--linha); border-radius: 10px; }
+.continuar:hover { border-color: var(--acento); }
+.continuar .mw { width: 44px; height: 58px; flex: none; position: relative; overflow: hidden; }
+.continuar .mw .mini { transform: scale(.45); transform-origin: top left; box-shadow: none; position: absolute; }
+.continuar small { display: block; color: var(--suave); font-size: 11px; }
+.continuar strong { font-size: 14px; }
+.continuar .quando { margin-left: auto; color: var(--suave); font-size: 12px; }
+.continuar .ir { color: var(--acento); font-weight: 600; display: flex; align-items: center; gap: 6px; }
+
+.ferramentas { display: flex; align-items: center; gap: 8px; padding: 0 20px 10px; }
+.busca { position: relative; flex: 1; max-width: 420px; }
+.busca svg { position: absolute; left: 9px; top: 7px; color: var(--suave); }
+.busca input { width: 100%; height: 30px; padding: 0 34px 0 31px; border: 1px solid var(--linha-forte); border-radius: var(--raio); background: var(--painel-2); }
+.busca input:focus { background: var(--painel); outline: 2px solid var(--acento); outline-offset: -1px; }
+.busca kbd { position: absolute; right: 7px; top: 5px; }
+select { height: 30px; border: 1px solid var(--linha-forte); border-radius: var(--raio); background: var(--painel); padding: 0 8px; }
+.seg { display: inline-flex; border: 1px solid var(--linha-forte); border-radius: var(--raio); overflow: hidden; }
+.seg button { height: 28px; width: 32px; border: 0; background: var(--painel); display: grid; place-items: center; }
+.seg button + button { border-left: 1px solid var(--linha-forte); }
+.seg button[aria-pressed="true"] { background: var(--acento-fraco); color: var(--acento); }
+
+.faixa-acoes { display: grid; margin: 0 20px 10px; }
+.faixa-acoes > * { grid-area: 1 / 1; }
+.faixa-acoes .ferramentas { padding: 0; }
+.faixa-acoes.com-lote .ferramentas { visibility: hidden; }
+.lote { height: 38px; align-self: center; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 12px; border-radius: 8px; background: var(--acento-fraco);
+  border: 1px solid color-mix(in srgb, var(--acento) 30%, transparent); visibility: hidden; }
+.lote.ativo { visibility: visible; }
+.lote strong { margin-right: 4px; }
+.lote .esp { flex: 1; }
+
+.conteudo { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 20px 20px; }
+.meta { color: var(--suave); font-size: 12px; padding: 0 2px 8px; display: flex; justify-content: space-between; }
+
+/* grade */
+.grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(212px, 1fr)); gap: 14px; }
+.cartao { position: relative; background: var(--painel); border: 1px solid var(--linha); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; cursor: pointer;
+  transition: border-color .13s, box-shadow .13s, transform .13s; }
+.cartao:hover { border-color: var(--linha-forte); box-shadow: 0 8px 22px #1d2c4414; transform: translateY(-1px); }
+.cartao[aria-selected="true"] { border-color: var(--acento); box-shadow: 0 0 0 1px var(--acento); }
+.cartao.quebrado { border-style: dashed; }
+.vitrine { height: 150px; background: var(--painel-2); display: grid; place-items: center; position: relative; border-bottom: 1px solid var(--linha); }
+.cartao .marca { position: absolute; top: 8px; left: 8px; width: 20px; height: 20px; border-radius: 5px; border: 1.5px solid var(--linha-forte); background: var(--painel);
+  display: grid; place-items: center; opacity: 0; padding: 0; color: var(--acento-texto); }
+.cartao:hover .marca, .cartao[aria-selected="true"] .marca, .com-selecao .cartao .marca { opacity: 1; }
+.cartao[aria-selected="true"] .marca { background: var(--acento); border-color: var(--acento); }
+.marca svg { width: 12px; height: 12px; stroke-width: 3; opacity: 0; }
+.cartao[aria-selected="true"] .marca svg { opacity: 1; }
+.abrir-rapido { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); opacity: 0; }
+.cartao:hover .abrir-rapido { opacity: 1; }
+.corpo { padding: 10px 12px 11px; display: flex; flex-direction: column; gap: 3px; }
+.linha-titulo { display: flex; align-items: center; gap: 6px; }
+.nome { font-weight: 700; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.det { color: var(--suave); font-size: 11.5px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.det.um { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.selos { position: absolute; top: 8px; right: 8px; display: flex; gap: 4px; }
+.selo { font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 99px; }
+.selo.fora { background: var(--aviso-fraco); color: var(--aviso); }
+.selo.erro { background: var(--erro-fraco); color: var(--erro); }
+.selo.atual { background: var(--acento-fraco); color: var(--acento); }
+
+/* a folha em miniatura (desenhada, sem imagem) */
+.mini { width: 96px; height: 128px; background: #fff; border: 1px solid #d5dbe6; box-shadow: var(--sombra-papel); padding: 9px 9px; display: flex; flex-direction: column; gap: 4px; overflow: hidden; border-radius: 1px; }
+.mini i { display: block; height: 2px; background: #c9d1de; border-radius: 1px; }
+.mini i.t { height: 5px; background: #2b3a55; width: 62%; margin-bottom: 3px; }
+.mini i.s { height: 3px; background: var(--cor, #185ABD); width: 40%; margin-top: 3px; }
+.mini i.c { width: 74%; } .mini i.m { width: 88%; }
+.mini .cx { height: 22px; background: #eef2f8; border: 1px solid #dbe2ee; margin: 2px 0; }
+.mini.capa { align-items: center; justify-content: center; text-align: center; gap: 6px; }
+.mini.capa i.t { width: 70%; height: 6px; } .mini.capa i.f { width: 40%; height: 3px; background: #aab4c6; }
+.mini.capa .brasao { width: 18px; height: 18px; border-radius: 50%; background: var(--cor, #185ABD); }
+.mini.poster { width: 128px; height: 96px; flex-direction: column; }
+.mini.poster .cab { height: 16px; background: var(--cor, #185ABD); margin: -9px -9px 4px; }
+.mini.poster .cols { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; flex: 1; }
+.mini.poster .cols div { display: flex; flex-direction: column; gap: 3px; }
+.mini.erro-m { background: repeating-linear-gradient(135deg, #fff 0 6px, #f6f1f1 6px 12px); align-items: center; justify-content: center; color: var(--erro); }
+
+/* lista */
+.tabela { width: 100%; border-collapse: collapse; }
+.tabela th { text-align: left; font-size: 11px; color: var(--suave); font-weight: 700; padding: 6px 10px; border-bottom: 1px solid var(--linha); position: sticky; top: 0; background: var(--painel); z-index: 1; }
+.tabela td { padding: 0 10px; height: 46px; border-bottom: 1px solid var(--linha); }
+.tabela tr.l { cursor: pointer; }
+.tabela tr.l:hover td { background: var(--painel-2); }
+.tabela tr[aria-selected="true"] td { background: var(--acento-fraco); }
+.tabela .num { text-align: right; font-variant-numeric: tabular-nums; color: var(--suave); }
+.tabela .nm { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+.tabela .nm .mini { width: 24px; height: 32px; padding: 3px; gap: 2px; box-shadow: none; }
+.tabela .nm .mini * { display: none; }
+.tabela .ac { text-align: right; white-space: nowrap; }
+.tabela .ac .btn { opacity: 0; } .tabela tr:hover .ac .btn { opacity: 1; }
+.cx-marca { width: 18px; height: 18px; border-radius: 4px; border: 1.5px solid var(--linha-forte); background: var(--painel); display: grid; place-items: center; padding: 0; color: var(--acento-texto); }
+tr[aria-selected="true"] .cx-marca { background: var(--acento); border-color: var(--acento); }
+.cx-marca svg { width: 11px; height: 11px; stroke-width: 3; opacity: 0; } tr[aria-selected="true"] .cx-marca svg { opacity: 1; }
+
+/* vazio e estados */
+.vazio { margin: 40px auto; max-width: 440px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; color: var(--suave); }
+.vazio h3 { margin: 0; color: var(--texto); font-size: 16px; }
+.vazio .acoes { display: flex; gap: 8px; margin-top: 6px; }
+
+/* menu de contexto e aviso */
+.menu { position: fixed; z-index: 20; min-width: 190px; background: var(--painel); border: 1px solid var(--linha-forte); border-radius: 8px; box-shadow: var(--sombra-alta); padding: 4px; }
+.menu button { display: flex; align-items: center; gap: 9px; width: 100%; height: 30px; padding: 0 9px; border: 0; background: none; border-radius: 5px; text-align: left; }
+.menu button:hover { background: var(--acento-fraco); }
+.menu button.perigo { color: var(--erro); }
+.menu hr { border: 0; border-top: 1px solid var(--linha); margin: 4px 2px; }
+.menu kbd { margin-left: auto; }
+.aviso-toast { position: fixed; left: 50%; bottom: 36px; transform: translateX(-50%); z-index: 30; background: #1d2433; color: #f4f6fb; padding: 9px 14px; border-radius: 8px; box-shadow: var(--sombra-alta); font-size: 12.5px; opacity: 0; pointer-events: none; transition: opacity .15s; }
+.aviso-toast.v { opacity: 1; }
+
+/* seletor de estados do mockup */
+.demo { position: fixed; left: 12px; bottom: 12px; z-index: 40; background: #1d2433; color: #dfe6f3; border-radius: 8px; padding: 6px 8px; display: flex; align-items: center; gap: 6px; font-size: 11.5px; box-shadow: var(--sombra-alta); }
+.demo select { height: 24px; background: #2a3347; color: inherit; border-color: #435068; font-size: 11.5px; }
+
+@media (max-width: 900px) { .painel { grid-template-columns: 1fr; } .lateral { display: none; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<div class="editor-fundo" aria-hidden="true">
+  <div class="barra">sem projeto</div><div class="fita"></div>
+  <div class="corpo"><div class="folha"></div></div>
+</div>
+
+<div class="veu">
+  <div class="painel" role="dialog" aria-modal="true" aria-labelledby="titulo-painel">
+
+    <aside class="lateral" aria-label="Filtros e local de armazenamento">
+      <h2>Projetos
+        <button class="btn fantasma ic sm" id="tema" title="Tema claro/escuro (T)" aria-label="Alternar tema claro e escuro">
+          <svg class="i" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg>
+        </button>
+      </h2>
+
+      <nav class="nav" aria-label="Visões" id="nav-visoes"></nav>
+      <nav class="nav" aria-label="Por template" id="nav-templates"></nav>
+
+      <section class="armazem" id="armazem" aria-label="Onde os projetos ficam salvos"></section>
+    </aside>
+
+    <main class="principal">
+      <header class="topo">
+        <div>
+          <h1 id="titulo-painel">Todos os projetos</h1>
+          <div class="sub" id="subtitulo"></div>
+        </div>
+        <span class="esp"></span>
+        <button class="btn" id="btn-salvar-como" title="Cria um projeto novo com o documento da tela (Ctrl+Shift+S)">
+          <svg class="i" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2zM17 21v-8H7v8M7 3v5h8"/></svg>Salvar o da tela como…</button>
+        <button class="btn p" id="btn-novo" title="Novo projeto (N)">
+          <svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Novo projeto</button>
+        <button class="btn fantasma ic fechar" aria-label="Fechar (Esc)" title="Fechar (Esc)">
+          <svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </header>
+
+      <div id="faixa"></div>
+      <div id="continuar"></div>
+
+      <div class="faixa-acoes" id="faixa-acoes">
+      <div class="ferramentas" id="ferramentas">
+        <label class="busca">
+          <svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="busca" type="search" placeholder="Buscar por nome ou template" autocomplete="off" aria-label="Buscar projeto">
+          <kbd>/</kbd>
+        </label>
+        <select id="ordem" aria-label="Ordenar por">
+          <option value="data">Mais recentes</option>
+          <option value="nome">Nome (A–Z)</option>
+          <option value="blocos">Mais blocos</option>
+        </select>
+        <div class="seg" role="group" aria-label="Modo de exibição">
+          <button id="m-grade" aria-pressed="true" title="Grade (G)" aria-label="Grade"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></button>
+          <button id="m-lista" aria-pressed="false" title="Lista (L)" aria-label="Lista"><svg class="i" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button>
+        </div>
+      </div>
+
+      <div class="lote" id="lote" aria-live="polite">
+        <strong id="lote-n">0 selecionados</strong>
+        <button class="btn sm" data-lote="duplicar">Duplicar</button>
+        <button class="btn sm" data-lote="exportar">Exportar .zip</button>
+        <button class="btn sm perigo" data-lote="excluir">Excluir</button>
+        <span class="esp"></span>
+        <button class="btn sm fantasma" data-lote="limpar">Limpar seleção <kbd>Esc</kbd></button>
+      </div>
+      </div>
+
+      <section class="conteudo" id="conteudo" aria-live="polite"></section>
+    </main>
+  </div>
+</div>
+
+<div class="demo">Estado do mockup
+  <select id="demo-estado" aria-label="Estado do mockup">
+    <option value="ok">Pasta conectada</option>
+    <option value="permissao">Permissão expirou</option>
+    <option value="semapi">Navegador sem acesso a pastas</option>
+    <option value="servidor">Pasta do servidor</option>
+    <option value="vazio">Pasta sem projetos</option>
+  </select>
+</div>
+<div class="aviso-toast" id="toast" role="status"></div>
+
+<script>
+/* ------------------------------------------------------------------ dados */
+const TEMPLATES = {
+  'artbook':         { nome: 'Artbook',        cor: '#185ABD', tipo: 'texto' },
+  'usp-ifsc':        { nome: 'USP IFSC',       cor: '#1B6E4A', tipo: 'capa' },
+  'tese-ita':        { nome: 'Tese ITA',       cor: '#8A2432', tipo: 'capa' },
+  'tcc-unip':        { nome: 'TCC UNIP',       cor: '#C26A00', tipo: 'capa' },
+  'fapesp-regular':  { nome: 'FAPESP',         cor: '#2C6E9B', tipo: 'texto' },
+  'poster-modular':  { nome: 'Pôster modular', cor: '#6A3FA0', tipo: 'poster' },
+};
+const min = 60e3, h = 60 * min, d = 24 * h;
+const AGORA = Date.now();
+const TODOS = [
+  { id: 'introducao-algebra-linear',   t: 'artbook',        blocos: 38,  m: AGORA - 4 * min, fora: true },
+  { id: 'iniciacao-cientifica-2026',   t: 'usp-ifsc',       blocos: 112, m: AGORA - 2 * h },
+  { id: 'auxilio-regular-rascunho',    t: 'fapesp-regular', blocos: 74,  m: AGORA - 1 * d },
+  { id: 'poster-congresso-sbpc',       t: 'poster-modular', blocos: 21,  m: AGORA - 2 * d },
+  { id: 'tcc-estruturas-de-concreto',  t: 'tcc-unip',       blocos: 203, m: AGORA - 5 * d },
+  { id: 'tese-capitulo-3',             t: 'tese-ita',       blocos: 156, m: AGORA - 9 * d },
+  { id: 'lista-de-exercicios-02',      t: 'artbook',        blocos: 29,  m: AGORA - 12 * d },
+  { id: 'notas-de-aula-metodos',       t: 'artbook',        blocos: 64,  m: AGORA - 20 * d },
+  { id: 'rascunho-quebrado',           t: 'artbook',        blocos: 0,   m: AGORA - 3 * d, erro: 'a linha 14 do projeto.ndjson não é um JSON válido' },
+];
+const ATUAL = 'iniciacao-cientifica-2026';
+
+/* ----------------------------------------------------------------- estado */
+const S = { visao: 'todos', template: null, busca: '', ordem: 'data', modo: 'grade', marcadas: new Set(), estado: 'ok', dados: TODOS };
+const $ = (s) => document.querySelector(s);
+const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
+const ICO = {
+  pasta: '<svg class="i" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
+  relogio: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  grade: '<svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>',
+  alerta: '<svg class="i" viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>',
+  mais: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/></svg>',
+  ok: '<svg class="i" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>',
+  seta: '<svg class="i" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>',
+};
+
+/* ------------------------------------------------------------- utilidades */
+const semAcento = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+function quando(ms) {
+  const dif = AGORA - ms;
+  if (dif < 2 * min) return 'agora há pouco';
+  if (dif < h) return `há ${Math.round(dif / min)} min`;
+  if (dif < d) return `há ${Math.round(dif / h)} h`;
+  const dias = Math.round(dif / d);
+  return dias === 1 ? 'ontem' : `há ${dias} dias`;
+}
+function toast(txt) { const t = $('#toast'); t.textContent = txt; t.classList.add('v'); clearTimeout(toast.k); toast.k = setTimeout(() => t.classList.remove('v'), 2200); }
+
+function miniatura(p) {
+  const T = TEMPLATES[p.t];
+  if (p.erro) return `<div class="mini erro-m">${ICO.alerta}</div>`;
+  const cor = `style="--cor:${T.cor}"`;
+  if (T.tipo === 'poster') return `<div class="mini poster" ${cor}><div class="cab"></div><div class="cols">
+    ${'<div><i class="s"></i><i class="m"></i><i class="m"></i><i class="c"></i><div class="cx"></div></div>'.repeat(3)}</div></div>`;
+  if (T.tipo === 'capa') return `<div class="mini capa" ${cor}><div class="brasao"></div><i class="f"></i><i class="t"></i><i class="t"></i><i class="f"></i></div>`;
+  return `<div class="mini" ${cor}><i class="t"></i><i class="m"></i><i class="m"></i><i class="c"></i><div class="cx"></div><i class="s"></i><i class="m"></i><i class="m"></i><i class="m"></i><i class="c"></i></div>`;
+}
+
+/* ----------------------------------------------------------------- filtro */
+function visiveis() {
+  let l = S.dados.slice();
+  if (S.visao === 'recentes') l = l.filter((p) => AGORA - p.m < 7 * d && !p.erro);
+  if (S.visao === 'erro') l = l.filter((p) => p.erro);
+  if (S.template) l = l.filter((p) => p.t === S.template);
+  const q = semAcento(S.busca.trim());
+  if (q) l = l.filter((p) => semAcento(p.id.replace(/-/g, ' ') + ' ' + TEMPLATES[p.t].nome).includes(q));
+  const cmp = { data: (a, b) => b.m - a.m, nome: (a, b) => a.id.localeCompare(b.id, 'pt'), blocos: (a, b) => b.blocos - a.blocos }[S.ordem];
+  return l.sort(cmp);
+}
+
+/* ------------------------------------------------------------------ pintar */
+function pintarLateral() {
+  const v = $('#nav-visoes');
+  const erros = S.dados.filter((p) => p.erro).length;
+  const recentes = S.dados.filter((p) => AGORA - p.m < 7 * d && !p.erro).length;
+  const itens = [
+    ['todos', ICO.grade, 'Todos', S.dados.length], ['recentes', ICO.relogio, 'Recentes', recentes],
+  ];
+  if (erros) itens.push(['erro', ICO.alerta, 'Com problema', erros, 'erro']);
+  v.replaceChildren(...itens.map(([k, ic, nome, n, cls]) => {
+    const b = el(`<button class="item ${cls || ''}" aria-pressed="${S.visao === k && !S.template}">${ic}<span>${nome}</span><span class="n">${n}</span></button>`);
+    b.onclick = () => { S.visao = k; S.template = null; render(); };
+    return b;
+  }));
+
+  const contagem = {};
+  S.dados.forEach((p) => { contagem[p.t] = (contagem[p.t] || 0) + 1; });
+  const t = $('#nav-templates');
+  t.replaceChildren(el('<div class="nav-rotulo">TEMPLATES</div>'), ...Object.entries(contagem).map(([k, n]) => {
+    const b = el(`<button class="item" aria-pressed="${S.template === k}"><span class="pt" style="background:${TEMPLATES[k].cor}"></span><span>${TEMPLATES[k].nome}</span><span class="n">${n}</span></button>`);
+    b.onclick = () => { S.template = S.template === k ? null : k; S.visao = 'todos'; render(); };
+    return b;
+  }));
+  t.hidden = !Object.keys(contagem).length;
+}
+
+function pintarArmazem() {
+  const a = $('#armazem');
+  const e = S.estado;
+  const nomePasta = e === 'servidor' ? 'projetos/ (servidor)' : 'meus-documentos';
+  let estado = '<span class="estado">Acompanhando o disco</span>';
+  let acoes = `<button class="btn sm" data-a="trocar">Trocar pasta…</button>${e !== 'servidor' ? '<button class="btn sm fantasma" data-a="servidor">Usar o servidor</button>' : ''}`;
+  if (e === 'permissao') { estado = '<span class="estado aviso">Sem acesso à pasta</span>'; acoes = '<button class="btn sm p" data-a="reconectar">Reconectar pasta</button><button class="btn sm fantasma" data-a="trocar">Trocar…</button>'; }
+  if (e === 'semapi') { estado = '<span class="estado erro">Este navegador não lê pastas</span>'; acoes = ''; }
+  if (e === 'servidor') { estado = '<span class="estado">Salvando no servidor</span>'; acoes = '<button class="btn sm" data-a="trocar">Usar pasta do computador…</button>'; }
+  a.replaceChildren(el(`<div class="armazem-topo">SALVANDO EM</div>`),
+    el(`<div class="armazem-nome">${ICO.pasta}<span title="${nomePasta}">${e === 'semapi' ? 'projetos/ (servidor)' : nomePasta}</span></div>`),
+    el(estado), el(`<div class="armazem-acoes">${acoes}</div>`));
+  a.querySelectorAll('[data-a]').forEach((b) => b.onclick = () => {
+    const k = b.dataset.a;
+    if (k === 'reconectar') { toast('O navegador pediria a permissão agora; depois a lista recarrega.'); S.estado = 'ok'; $('#demo-estado').value = 'ok'; render(); }
+    else if (k === 'servidor') { S.estado = 'servidor'; $('#demo-estado').value = 'servidor'; render(); }
+    else toast('Abriria o seletor de pasta do sistema.');
+  });
+}
+
+function pintarFaixa() {
+  const f = $('#faixa'); f.replaceChildren();
+  const e = S.estado;
+  if (e === 'permissao') f.append(el(`<div class="aviso-faixa aviso" role="alert">${ICO.alerta}<span><b>O navegador pediu a permissão de novo.</b> Enquanto isso, o editor não vê os arquivos da pasta nem acompanha mudanças feitas por fora.</span><span class="esp"></span><button class="btn sm p" data-a="r">Reconectar pasta</button></div>`));
+  if (e === 'semapi') f.append(el(`<div class="aviso-faixa info" role="status">${ICO.alerta}<span><b>Este navegador não deixa o site ler uma pasta do computador.</b> Use o Chrome ou o Edge (no Brave, ligue em brave://flags/#file-system-access-api). Por enquanto os projetos ficam no servidor.</span></div>`));
+  if (e === 'ok' && S.dados.some((p) => p.fora)) f.append(el(`<div class="aviso-faixa info" role="status">${ICO.ok}<span><b>“introducao-algebra-linear” mudou no disco</b> há 4 min (editado por fora). Ela será recarregada ao abrir.</span></div>`));
+  f.querySelector('[data-a="r"]')?.addEventListener('click', () => { S.estado = 'ok'; $('#demo-estado').value = 'ok'; render(); toast('Pasta reconectada.'); });
+}
+
+function pintarContinuar() {
+  const c = $('#continuar'); c.replaceChildren();
+  const p = S.dados.find((x) => x.id === ATUAL);
+  if (!p || S.busca || S.template || S.visao !== 'todos' || S.estado === 'vazio') return;
+  const b = el(`<button class="continuar"><span class="mw">${miniatura(p)}</span><span><small>Continuar de onde parou</small><strong>${p.id}</strong></span><span class="quando">${TEMPLATES[p.t].nome} · ${quando(p.m)}</span><span class="ir">Abrir ${ICO.seta}</span></button>`);
+  b.onclick = () => abrir(p);
+  c.append(b);
+}
+
+function cartao(p) {
+  const T = TEMPLATES[p.t], sel = S.marcadas.has(p.id);
+  const c = el(`<article class="cartao ${p.erro ? 'quebrado' : ''}" tabindex="0" aria-selected="${sel}" aria-label="${p.id}">
+    <div class="vitrine">${miniatura(p)}
+      <div class="selos">${p.id === ATUAL ? '<span class="selo atual">aberto</span>' : ''}${p.fora ? '<span class="selo fora">mudou no disco</span>' : ''}${p.erro ? '<span class="selo erro">não abre</span>' : ''}</div>
+      <button class="marca" aria-label="Selecionar ${p.id}" aria-pressed="${sel}">${ICO.ok}</button>
+      ${p.erro ? '' : '<button class="btn sm abrir-rapido">Abrir</button>'}
+    </div>
+    <div class="corpo">
+      <div class="linha-titulo"><span class="nome" title="${p.id}">${p.id}</span>
+        <button class="btn fantasma ic sm menu-b" aria-label="Mais ações de ${p.id}">${ICO.mais}</button></div>
+      <div class="det ${p.erro ? 'um' : ''}" ${p.erro ? `title="${p.erro}"` : ''}>${p.erro ? `<span>${p.erro}</span>` : `<span>${T.nome}</span><span>·</span><span>${p.blocos} blocos</span><span>·</span><span>${quando(p.m)}</span>`}</div>
+    </div></article>`);
+  ligar(c, p);
+  return c;
+}
+
+function linha(p) {
+  const T = TEMPLATES[p.t], sel = S.marcadas.has(p.id);
+  const tr = el(`<table><tr class="l" tabindex="0" aria-selected="${sel}">
+    <td style="width:34px"><button class="cx-marca" aria-label="Selecionar ${p.id}" aria-pressed="${sel}">${ICO.ok}</button></td>
+    <td><div class="nm">${miniatura(p)}<span>${p.id}</span>${p.id === ATUAL ? '<span class="selo atual">aberto</span>' : ''}${p.fora ? '<span class="selo fora">mudou no disco</span>' : ''}${p.erro ? '<span class="selo erro">não abre</span>' : ''}</div></td>
+    <td>${T.nome}</td><td class="num">${p.erro ? '—' : p.blocos}</td><td class="num">${quando(p.m)}</td>
+    <td class="ac">${p.erro ? '' : '<button class="btn sm abrir-l">Abrir</button>'}<button class="btn fantasma ic sm menu-b" aria-label="Mais ações de ${p.id}">${ICO.mais}</button></td></tr></table>`).querySelector('tr');
+  ligar(tr, p);
+  return tr;
+}
+
+function ligar(n, p) {
+  n.addEventListener('click', (e) => {
+    if (e.target.closest('.marca, .cx-marca')) { alternar(p.id); return; }
+    if (e.target.closest('.menu-b')) { e.stopPropagation(); abrirMenu(e, p); return; }
+    if (S.marcadas.size && !e.target.closest('.abrir-rapido, .abrir-l')) { alternar(p.id); return; }
+    abrir(p);
+  });
+  n.addEventListener('keydown', (e) => {
+    if (e.target !== n) return;
+    if (e.key === 'Enter') abrir(p);
+    if (e.key === ' ') { e.preventDefault(); alternar(p.id); }
+  });
+  n.addEventListener('contextmenu', (e) => { e.preventDefault(); abrirMenu(e, p); });
+}
+
+function pintarConteudo() {
+  const c = $('#conteudo');
+  const l = visiveis();
+  const vazioPasta = S.estado === 'vazio';
+  $('#faixa-acoes').style.display = vazioPasta ? 'none' : '';
+  if (vazioPasta) {
+    c.replaceChildren(el(`<div class="vazio">${ICO.pasta.replace('class="i"', 'class="i" style="width:34px;height:34px"')}<h3>Nenhum projeto nesta pasta</h3>
+      <div>Se a pasta que você escolheu já é um projeto, o editor a abre direto. Se ela guarda vários, cada subpasta com um <code>projeto.ndjson</code> aparece aqui.</div>
+      <div class="acoes"><button class="btn p" data-n>Novo projeto</button><button class="btn" data-t>Escolher outra pasta…</button></div></div>`));
+    c.querySelector('[data-n]').onclick = () => toast('Abriria “Novo projeto”.');
+    c.querySelector('[data-t]').onclick = () => toast('Abriria o seletor de pasta do sistema.');
+    return;
+  }
+  if (!l.length) {
+    c.replaceChildren(el(`<div class="vazio"><h3>Nada encontrado</h3><div>Nenhum projeto combina com “${S.busca || 'esse filtro'}”.</div>
+      <div class="acoes"><button class="btn" data-l>Limpar busca e filtros</button></div></div>`));
+    c.querySelector('[data-l]').onclick = () => { S.busca = ''; S.template = null; S.visao = 'todos'; $('#busca').value = ''; render(); };
+    return;
+  }
+  const meta = el(`<div class="meta"><span>${l.length} ${l.length === 1 ? 'projeto' : 'projetos'}</span><span>${S.marcadas.size ? '' : 'Clique para abrir · botão direito para mais ações'}</span></div>`);
+  if (S.modo === 'grade') {
+    const g = el('<div class="grade"></div>'); l.forEach((p) => g.append(cartao(p)));
+    c.replaceChildren(meta, g);
+  } else {
+    const t = el(`<table class="tabela"><thead><tr><th></th><th>Projeto</th><th>Template</th><th class="num" style="text-align:right">Blocos</th><th style="text-align:right">Modificado</th><th></th></tr></thead><tbody></tbody></table>`);
+    l.forEach((p) => t.tBodies[0].append(linha(p)));
+    c.replaceChildren(meta, t);
+  }
+  c.classList.toggle('com-selecao', S.marcadas.size > 0);
+}
+
+function pintarTopo() {
+  const l = visiveis();
+  let tit = 'Todos os projetos';
+  if (S.template) tit = TEMPLATES[S.template].nome;
+  else if (S.visao === 'recentes') tit = 'Recentes';
+  else if (S.visao === 'erro') tit = 'Com problema';
+  $('#titulo-painel').textContent = tit;
+  $('#subtitulo').textContent = S.estado === 'vazio' ? 'Pasta sem projetos' : `${l.length} de ${S.dados.length} · ordenados por ${{ data: 'data', nome: 'nome', blocos: 'tamanho' }[S.ordem]}`;
+  const n = S.marcadas.size;
+  $('#lote').classList.toggle('ativo', n > 0);
+  $('#faixa-acoes').classList.toggle('com-lote', n > 0);
+  $('#lote-n').textContent = `${n} ${n === 1 ? 'selecionado' : 'selecionados'}`;
+  $('#m-grade').setAttribute('aria-pressed', S.modo === 'grade');
+  $('#m-lista').setAttribute('aria-pressed', S.modo === 'lista');
+}
+
+function render() {
+  S.dados = S.estado === 'vazio' ? [] : TODOS;
+  S.marcadas = new Set([...S.marcadas].filter((id) => S.dados.some((p) => p.id === id)));
+  pintarLateral(); pintarArmazem(); pintarFaixa(); pintarContinuar(); pintarConteudo(); pintarTopo();
+}
+
+/* ------------------------------------------------------------------- ações */
+function alternar(id) { S.marcadas.has(id) ? S.marcadas.delete(id) : S.marcadas.add(id); pintarConteudo(); pintarTopo(); }
+function abrir(p) { if (p.erro) { toast('Abriria o relatório de recuperação: ' + p.erro + '.'); return; } toast(`Abriria “${p.id}” no editor.`); }
+
+let menuAberto = null;
+function fecharMenu() { menuAberto?.remove(); menuAberto = null; }
+function abrirMenu(e, p) {
+  fecharMenu();
+  const itens = p.erro
+    ? [['Ver o que está errado', 'recuperar'], ['—'], ['Mostrar na pasta', 'pasta']]
+    : [['Abrir', 'abrir', 'Enter'], ['Renomear…', 'renomear', 'F2'], ['Duplicar', 'duplicar'], ['Exportar .zip', 'exportar'], ['Mostrar na pasta', 'pasta'], ['—'], ['Excluir…', 'excluir', '', 'perigo']];
+  const m = el('<div class="menu" role="menu"></div>');
+  itens.forEach(([r, k, atalho, cls]) => {
+    if (r === '—') { m.append(el('<hr>')); return; }
+    const b = el(`<button role="menuitem" class="${cls || ''}">${r}${atalho ? `<kbd>${atalho}</kbd>` : ''}</button>`);
+    b.onclick = () => { fecharMenu(); if (k === 'abrir') abrir(p); else toast(`${r.replace('…', '')}: ${p.id}`); };
+    m.append(b);
+  });
+  document.body.append(m);
+  const r = e.currentTarget.getBoundingClientRect?.() ?? { left: e.clientX, bottom: e.clientY };
+  const x = e.type === 'contextmenu' ? e.clientX : r.left, y = e.type === 'contextmenu' ? e.clientY : r.bottom + 2;
+  m.style.left = Math.min(x, innerWidth - m.offsetWidth - 8) + 'px';
+  m.style.top = Math.min(y, innerHeight - m.offsetHeight - 8) + 'px';
+  menuAberto = m;
+}
+document.addEventListener('click', (e) => { if (!e.target.closest('.menu')) fecharMenu(); });
+
+document.querySelectorAll('[data-lote]').forEach((b) => b.onclick = () => {
+  const k = b.dataset.lote;
+  if (k === 'limpar') { S.marcadas.clear(); pintarConteudo(); pintarTopo(); return; }
+  toast(`${{ duplicar: 'Duplicar', exportar: 'Exportar', excluir: 'Excluir' }[k]} ${S.marcadas.size} projeto(s)${k === 'excluir' ? ' — pediria confirmação' : ''}.`);
+});
+$('#busca').oninput = (e) => { S.busca = e.target.value; render(); };
+$('#ordem').onchange = (e) => { S.ordem = e.target.value; render(); };
+$('#m-grade').onclick = () => { S.modo = 'grade'; render(); };
+$('#m-lista').onclick = () => { S.modo = 'lista'; render(); };
+$('#btn-novo').onclick = () => toast('Abriria o diálogo “Novo projeto” (nome + template).');
+$('#btn-salvar-como').onclick = () => toast('Salvaria o documento da tela como projeto novo.');
+$('#tema').onclick = alternarTema;
+$('#demo-estado').onchange = (e) => { S.estado = e.target.value; render(); };
+document.querySelector('.fechar').onclick = () => toast('Fecharia o painel.');
+
+function alternarTema() {
+  const r = document.documentElement;
+  r.dataset.tema = r.dataset.tema === 'escuro' ? '' : 'escuro';
+}
+document.addEventListener('keydown', (e) => {
+  const digitando = /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName);
+  if (e.key === 'Escape') { if (menuAberto) fecharMenu(); else if (digitando) document.activeElement.blur(); else if (S.marcadas.size) { S.marcadas.clear(); pintarConteudo(); pintarTopo(); } return; }
+  if (digitando || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === '/') { e.preventDefault(); $('#busca').focus(); }
+  else if (e.key === 'n') $('#btn-novo').click();
+  else if (e.key === 'g') $('#m-grade').click();
+  else if (e.key === 'l') $('#m-lista').click();
+  else if (e.key === 't') alternarTema();
+});
+
+render();
+</script>
+</body>
+</html>

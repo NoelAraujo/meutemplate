@@ -207,7 +207,7 @@ test('gravar em projeto que sumiu é 404', async () => {
   await rejeita(armazem.gravar('sumiu', ndjson(), null), 404);
 });
 
-test('listar mostra só subpastas com projeto.ndjson que abre, com blocos e data em segundos', async () => {
+test('listar mostra as subpastas com projeto.ndjson (as que não abrem, marcadas), com blocos e data em segundos', async () => {
   const raiz = new PastaFalsa('raiz');
   const armazem = criarArmazemPasta(raiz);
   await armazem.criar('a', ndjson(PARAGRAFO));
@@ -218,7 +218,10 @@ test('listar mostra só subpastas com projeto.ndjson que abre, com blocos e data
   await raiz.escreverTexto('solto.txt', 'oi');
 
   const itens = (await armazem.listar()).sort((x, y) => x.id.localeCompare(y.id));
-  assert.deepEqual(itens.map((i) => [i.id, i.blocos]), [['a', 1], ['b', 0]]);
+  assert.deepEqual(itens.map((i) => [i.id, i.blocos]), [['a', 1], ['b', 0], ['quebrado', 0]]);
+  // O que não abre fica na lista, com o motivo, em vez de sumir sem aviso.
+  assert.equal(itens.find((i) => i.id === 'quebrado').erro?.includes('JSON'), true);
+  assert.equal(itens.find((i) => i.id === 'a').erro, undefined);
   assert.ok(itens.every((i) => i.modificado > 1e9 && i.modificado < 1e11), 'modificado em segundos');
 });
 

@@ -233,53 +233,71 @@
   <div id="medidor"></div>
 
   <!-- Janela de projetos: a única porta de entrada para os arquivos. Cada
-       projeto é uma pasta em web/projetos/ com um projeto.ndjson dentro.
-
-       A forma segue a HIG (ver docs do modal em ui/persistencia.mts):
-       uma ação principal só ("Novo projeto"), busca e ordenação na mesma
-       barra, e os ajustes de ONDE os projetos ficam como texto quieto — eles
-       são escopo/permissão, não são irmãos da ação principal. -->
+       projeto é uma pasta com um projeto.ndjson dentro (a do servidor ou uma
+       do computador). O desenho é um painel de trabalho: à esquerda, as visões,
+       os templates e ONDE os projetos moram; à direita, a busca e os projetos
+       em cartões (ou lista). A lógica está em ui/persistencia.mts; o mockup
+       que originou o desenho é docs/prototipos/painel-de-projetos.html. -->
   <div id="modal-projetos" class="modal modal-projetos" hidden>
-    <div class="modal-conteudo modal-grande" role="dialog" aria-modal="true" aria-labelledby="projetos-titulo">
-      <div class="modal-topo">
-        <div>
-          <h2 id="projetos-titulo">Projetos</h2>
-          <p class="modal-sub projetos-onde-linha">
-            <span id="projetos-onde">Salvando em</span>
-            <code id="projetos-pasta" title="">projetos/</code>
-            <span class="projetos-onde-nota">as alterações são salvas sozinhas</span>
-          </p>
+    <div class="modal-conteudo modal-grande projetos-painel" role="dialog" aria-modal="true" aria-labelledby="projetos-titulo">
+      <aside class="projetos-lateral" aria-label="Filtros e local dos projetos">
+        <h2 id="projetos-titulo">Projetos</h2>
+        <nav id="projetos-visoes" class="projetos-nav" aria-label="Visões"></nav>
+        <nav id="projetos-templates" class="projetos-nav" aria-label="Por template"></nav>
+        <section class="projetos-armazem" aria-label="Onde os projetos ficam salvos">
+          <span id="projetos-onde" class="projetos-rotulo">Salvando em</span>
+          <code id="projetos-pasta" class="projetos-armazem-nome" title="">projetos/</code>
+          <span id="projetos-estado" class="projetos-estado"></span>
+          <div class="projetos-local projetos-onde-acoes">
+            <button id="projetos-permitir" class="principal" type="button" hidden>Reconectar pasta</button>
+            <button id="projetos-escolher-pasta" type="button" hidden
+                    title="Os projetos passam a ser salvos numa pasta do seu computador, onde outros programas também os alcançam">Escolher pasta no computador…</button>
+            <button id="projetos-usar-servidor" class="ligacao" type="button" hidden>Voltar para a pasta do editor</button>
+          </div>
+        </section>
+      </aside>
+
+      <section class="projetos-principal">
+        <header class="projetos-topo">
+          <div class="projetos-topo-texto">
+            <h3 id="projetos-visao-titulo">Todos os projetos</h3>
+            <p id="projetos-subtitulo" class="projetos-subtitulo"></p>
+          </div>
+          <button id="projetos-salvar-como" type="button" title="Cria um projeto novo com o documento que está na tela (Ctrl+Shift+S)">Salvar o da tela como…</button>
+          <button id="projetos-novo" class="principal" type="button">Novo projeto</button>
+          <button id="projetos-fechar" class="modal-x" type="button" title="Fechar (Esc)" aria-label="Fechar">✕</button>
+        </header>
+        <p id="projetos-aviso" class="modal-aviso" hidden></p>
+        <div id="projetos-continuar" class="projetos-continuar-lugar"></div>
+        <!-- Busca e seleção dividem o mesmo lugar: marcar projetos troca a barra
+             sem empurrar a lista. Sem projeto nenhum, tudo isto some. -->
+        <div class="projetos-faixa" id="projetos-faixa">
+          <div class="projetos-barra">
+            <input type="search" id="busca-projetos" placeholder="Buscar por nome ou template  ( / )" autocomplete="off"
+                   aria-label="Buscar projeto">
+            <select id="projetos-ordem" aria-label="Ordenar por">
+              <option value="data">Mais recentes</option>
+              <option value="nome">Nome (A–Z)</option>
+              <option value="blocos">Mais blocos</option>
+            </select>
+            <div class="segmentado" role="group" aria-label="Modo de exibição">
+              <button type="button" class="filtro-botao ativo" data-modo="grade" aria-pressed="true" title="Cartões">Cartões</button>
+              <button type="button" class="filtro-botao" data-modo="lista" aria-pressed="false" title="Lista">Lista</button>
+            </div>
+          </div>
+          <div class="projetos-lote" id="projetos-lote" hidden>
+            <strong id="projetos-lote-n">0 selecionados</strong>
+            <button id="projetos-lote-excluir" class="perigo" type="button">Excluir</button>
+            <span class="espaco"></span>
+            <button id="projetos-lote-limpar" class="ligacao" type="button">Limpar seleção</button>
+          </div>
         </div>
-        <button id="projetos-fechar" class="modal-x" type="button" title="Fechar (Esc)" aria-label="Fechar">✕</button>
-      </div>
-      <!-- Onde os projetos moram: a pasta do servidor ou uma pasta do computador
-           (Chrome/Edge). A escolha fica lembrada entre as sessões. -->
-      <div class="projetos-local projetos-onde-acoes">
-        <button id="projetos-permitir" class="ligacao" type="button" hidden>Permitir acesso à pasta</button>
-        <button id="projetos-escolher-pasta" class="ligacao" type="button" hidden
-                title="Os projetos passam a ser salvos numa pasta do seu computador, onde outros programas também os alcançam">Escolher pasta no computador…</button>
-        <button id="projetos-usar-servidor" class="ligacao" type="button" hidden>Voltar para a pasta do editor</button>
-      </div>
-      <p id="projetos-aviso" class="modal-aviso" hidden></p>
-      <!-- Uma barra só: encontrar, ordenar, agir. Quando não há projeto nenhum
-           ela some e as ações vão para o estado vazio (o vazio precisa da ação,
-           não de uma barra distante). -->
-      <div class="projetos-barra">
-        <input type="search" id="busca-projetos" placeholder="Buscar projeto" autocomplete="off"
-               aria-label="Buscar projeto">
-        <div class="segmentado" role="group" aria-label="Ordenar por">
-          <button type="button" class="filtro-botao ativo" data-ordenar="data" aria-pressed="true">Recentes</button>
-          <button type="button" class="filtro-botao" data-ordenar="nome" aria-pressed="false">Nome</button>
+        <div id="lista-projetos" class="lista-projetos" role="list" aria-label="Projetos"></div>
+        <div id="projetos-orfas-container" class="projetos-orfas-container" hidden>
+          <span id="projetos-orfas-info"></span>
+          <button id="projetos-orfas-limpar" type="button" class="ligacao">Limpar imagens não utilizadas</button>
         </div>
-        <span class="espaco"></span>
-        <button id="projetos-salvar-como" type="button" title="Cria um projeto novo com o documento que está na tela (Ctrl+Shift+S)">Salvar como…</button>
-        <button id="projetos-novo" class="principal" type="button">Novo projeto</button>
-      </div>
-      <div id="lista-projetos" class="lista-projetos" role="list" aria-label="Projetos"></div>
-      <div id="projetos-orfas-container" class="projetos-orfas-container" hidden>
-        <span id="projetos-orfas-info"></span>
-        <button id="projetos-orfas-limpar" type="button" class="ligacao">Limpar imagens não utilizadas</button>
-      </div>
+      </section>
     </div>
   </div>
 
