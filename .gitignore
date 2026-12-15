@@ -64,3 +64,20 @@ docs/privado/*
 # NÃO descomente sozinho: `referencia/artbook.cls` é necessário para compilar o
 # .tex exportado no `check-latex.py`, e os PDFs de `mockup-tcc/Trabalhos_de_graduacao/`
 # são a fonte das medidas de fidelidade do perfil TG ITA.
+
+# Configuração local do Claude Code e das skills instaladas (em qualquer nível).
+.claude/
+skills-lock.json
+
+# Arquivos temporários: editores, sistema, logs e sobras de merge.
+*.tmp
+*.temp
+*.bak
+*.orig
+*.rej
+*.swp
+*.swo
+*~
+*.log
+.DS_Store
+Thumbs.db
