@@ -28,7 +28,7 @@ export const notaLateral: DefinicaoBloco = {
     const contexto = meio(ctx, b, 'corpo');
     const classe = ctx.literal ? ' class="par-literal"' : '';
     const itens = paragrafos(b.dados?.corpo, ctx.literal).map((p, indice) => {
-      const { pedacos } = analisar(p, ctx.contadorNotas, contadorMat);
+      const { pedacos } = analisar(p, ctx.contadorNotas, contadorMat, ctx.contadorLacunas);
       return { indice, palavras: palavras(pedacos) };
     });
     const todos: (Palavra & { paragrafo: number })[] = itens.flatMap(({ indice, palavras: palavrasDoParagrafo }) =>

@@ -134,6 +134,10 @@ export function paraMarcacao(raiz: HTMLElement, notas: MapaNotas, literal = fals
       saida += elemento.hasAttribute(DATA_ATTR.CITEONLINE) ? `\\citeonline{${chaves}}` : `\\cite{${chaves}}`;
       continue;
     }
+    if (elemento.hasAttribute('data-lacuna')) {
+      saida += `{{${elemento.getAttribute('data-lacuna')}}}`;
+      continue;
+    }
     if (elemento.hasAttribute(DATA_ATTR.REF)) {
       const alvo = elemento.getAttribute(DATA_ATTR.REF);
       saida += elemento.hasAttribute(DATA_ATTR.REFEQ) ? `\\eqref{${alvo}}` : `\\ref{${alvo}}`;

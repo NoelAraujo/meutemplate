@@ -16,6 +16,9 @@
 //   \citeonline{a}->  Silva (2020)    citação como parte da frase
 //   \ref{fig:x}   ->  Figura 2        referência cruzada dinâmica
 //   \eqref{eq:x}  ->  (3)             referência a equação
+//   {{água}}      ->  ______          lacuna numerada (aluno); a resposta (professor)
+//   {{água|letras}} ->  uma caixinha por letra
+//   {{água|40}}   ->  largura fixa de 40 mm
 //
 // Duas razões para existir:
 //
@@ -88,6 +91,18 @@ const DELIMITADORES: Array<[string, Marca]> = [
     ['$',  { mat: true }],
 ];
 
+/** Uma lacuna de atividade: `{{resposta}}`, `{{resposta|letras}}`, `{{resposta|40}}`. */
+export interface Lacuna {
+    resposta: string;
+    letras: boolean;
+    /** Largura fixa em mm; sem ela a lacuna acompanha o tamanho da resposta. */
+    largura: number | null;
+    /** Número impresso sobre a lacuna (1, 2, 3…), na ordem do exercício. */
+    n: number;
+    /** O texto exato entre `{{` e `}}`, para devolver à marcação sem perda. */
+    fonte: string;
+}
+
 /** Um pedaço do texto analisado (literal, nota, equação, citação ou referência). */
 export interface Pedaco extends MarcasInline {
     txt?: string;
@@ -99,6 +114,7 @@ export interface Pedaco extends MarcasInline {
     cit?: { chaves: string[]; online: boolean };
     ref?: string;
     eq?: boolean;
+    lacuna?: Lacuna;
 }
 
 /** Uma palavra (a unidade de quebra do paginador). */
@@ -129,6 +145,8 @@ export interface ContextoRender {
     /** Qual sistema de chamada o perfil usa (ver `perfis/estilo-citacao.mts`). */
     estiloCitacao?: EstiloCitacao | null;
     rotulos?: ReadonlyMap<string, Rotulo> | null;
+    /** Versão do professor: a lacuna mostra a resposta. No aluno ela sai em branco. */
+    gabarito?: boolean;
 }
 
 /**
@@ -151,14 +169,37 @@ export function analisar(
     texto: unknown,
     contador: Contador = { prox: 1 },
     contadorMat: Contador = { prox: 0 },
+    contadorLacuna: Contador = { prox: 1 },
 ): { pedacos: Pedaco[]; temNota: boolean; temMat: boolean } {
     const pedacos: Pedaco[] = [];
+    contadorDeLacunas = contadorLacuna;
     varrer(String(texto ?? ''), {}, pedacos, contador, contadorMat, 0);
     return {
         pedacos,
         temNota: pedacos.some((p) => p.fn != null),
         temMat: pedacos.some((p) => p.mat != null),
     };
+}
+
+/** Numeração das lacunas da análise em curso (a análise é síncrona). */
+let contadorDeLacunas: Contador = { prox: 1 };
+
+/**
+ * Lê o que há entre `{{` e `}}`. `resposta|letras`, `resposta|40` (mm) e as duas
+ * juntas (`resposta|letras|40`). Vazio, com quebra de linha ou sem fechar: não é
+ * lacuna e o texto segue como está.
+ */
+export function lerLacuna(fonte: string): Omit<Lacuna, 'n'> | null {
+    if (!fonte.trim() || /[\n\r]/.test(fonte)) return null;
+    const [resposta, ...opcoes] = fonte.split('|');
+    if (!resposta.trim()) return null;
+    let letras = false;
+    let largura: number | null = null;
+    for (const opcao of opcoes.map((o) => o.trim().toLowerCase())) {
+        if (opcao === 'letras') letras = true;
+        else if (/^\d+(\.\d+)?$/.test(opcao)) largura = Math.max(5, Math.min(170, Number(opcao)));
+    }
+    return { resposta: resposta.trim(), letras, largura, fonte };
 }
 
 /** Até que profundidade a marcação inline é re-escaneada (`**` dentro de `*`…). */
@@ -263,6 +304,16 @@ function varrer(
                 }
             }
         }
+        if (txt.startsWith('{{', i)) {
+            const fim = txt.indexOf('}}', i + 2);
+            const lacuna = fim > i + 2 ? lerLacuna(txt.slice(i + 2, fim)) : null;
+            if (lacuna) {
+                despejar();
+                saida.push({ lacuna: { ...lacuna, n: contadorDeLacunas.prox++ } });
+                i = fim + 2;
+                continue;
+            }
+        }
         for (const [delim, marca] of DELIMITADORES) {
             if (!txt.startsWith(delim, i)) continue;
             const fim = txt.indexOf(delim, i + delim.length);
@@ -286,6 +337,32 @@ function textoDaReferencia(rotulo: string, eq: boolean, rotulos: ReadonlyMap<str
     if (!alvo) return '??';                       // mesma promessa do LaTeX
     if (eq || alvo.tipo === TIPO_BLOCO.EQUACAO) return `(${alvo.numero})`;
     return `${alvo.nome} ${alvo.numero}`;
+}
+
+/** Letras da resposta em caixinhas; o espaço entre palavras vira um vão. */
+function caixinhas(resposta: string, mostrar: boolean): string {
+    const palavrasDaResposta = resposta.normalize('NFC').toLocaleUpperCase('pt-BR').split(/\s+/).filter(Boolean);
+    return palavrasDaResposta.map((palavra) => '<span class="lacuna-palavra">'
+        + [...palavra].map((letra) => `<span class="lacuna-letra">${mostrar ? esc(letra) : ''}</span>`).join('')
+        + '</span>').join('<span class="lacuna-vao"></span>');
+}
+
+/**
+ * HTML de uma lacuna. `data-lacuna` guarda o texto exato, para o vaivém
+ * DOM -> marcação devolver `{{...}}` sem perder a resposta (no aluno a resposta
+ * não aparece na tela, mas continua no documento). `contenteditable=false`
+ * faz a lacuna ser editada como uma peça só, como a equação.
+ */
+function htmlDaLacuna(l: Lacuna, gabarito: boolean): string {
+    // Sem largura fixa, a lacuna mede a resposta (em caracteres, entre 7 e 41).
+    const medida = l.largura != null ? `--largura-lacuna:${l.largura}mm`
+        : `--tamanho:${Math.min(40, Math.max(6, l.resposta.length)) + 1}`;
+    const numero = `<sup class="lacuna-n">${l.n}</sup>`;
+    const miolo = l.letras
+        ? caixinhas(l.resposta, gabarito)
+        : `<span class="lacuna-texto">${gabarito ? esc(l.resposta) : ''}</span>`;
+    return `<span class="lacuna${l.letras ? ' lacuna-em-letras' : ''}${gabarito ? ' lacuna-resolvida' : ''}"`
+        + ` data-lacuna="${esc(l.fonte)}" contenteditable="false" style="${medida}">${numero}${miolo}</span>`;
 }
 
 /** HTML de um pedaço (sem os espaços — quem junta é `html`). */
@@ -317,6 +394,7 @@ function htmlDoPedaco(p: Pedaco, ctx: ContextoRender | null): string {
             + `${p.eq ? ' data-refeq="1"' : ''}`
             + `>${esc(textoDaReferencia(p.ref, !!p.eq, ctx?.rotulos))}</span>`;
     }
+    if (p.lacuna) return htmlDaLacuna(p.lacuna, !!ctx?.gabarito);
     if (p.fn != null) {
         return `<sup class="fnmark">${p.fn}</sup>`;
     }
@@ -356,7 +434,7 @@ export function palavras(pedacos: Pedaco[]): Palavra[] {
     for (const p of pedacos) {
         // Nota e equação são atômicas: não se parte uma equação entre linhas por
         // causa de um espaço dentro do LaTeX.
-        if (p.fn != null || p.mat != null || p.cit || p.ref != null) {
+        if (p.fn != null || p.mat != null || p.cit || p.ref != null || p.lacuna) {
             itens.push({ ...p, espaco, espacoAntes: !!espaco });
             espaco = '';
             continue;
@@ -446,7 +524,8 @@ export function textoSimples(marcado: unknown): string {
         .replace(/\$([^$\n]+?)\$/g, '$1')
         .replace(/\\(?:citeonline|cite)\{([^}]*)\}/g, '($1)')
         .replace(/\\(?:eqref|ref)\{([^}]*)\}/g, '[$1]')
-        .replace(/\\footnote\{([^}]*)\}/g, '[$1]');
+        .replace(/\\footnote\{([^}]*)\}/g, '[$1]')
+        .replace(/\{\{[^}\n]+\}\}/g, '[…]');
 }
 
 /**
@@ -467,6 +546,15 @@ export function escaparLaTeX(texto: unknown): string {
 export type RenderizadorTexto = (texto: string, escapar: (t: unknown) => string) => string;
 
 /**
+ * Opções do `.tex`: `gabarito` diz se a resposta da lacuna aparece (professor)
+ * ou fica em branco (aluno). O padrão é professor, como no render HTML
+ * (`ctx.gabarito !== false`).
+ */
+export interface OpcoesLaTeX {
+    gabarito?: boolean;
+}
+
+/**
  * Converte a marcação inline no LaTeX equivalente.
  *
  * Existe porque o `.tex` exportado NÃO pode levar `**negrito**`: em LaTeX isso
@@ -480,19 +568,34 @@ export type RenderizadorTexto = (texto: string, escapar: (t: unknown) => string)
  * `renderizarTexto` transforma só os trechos literais; a tabela o usa para
  * inserir pontos de quebra em palavras longas, inclusive dentro de negrito.
  */
-export function paraLaTeX(marcado: unknown, renderizarTexto: RenderizadorTexto = escaparLaTeX): string {
+export function paraLaTeX(
+    marcado: unknown,
+    renderizarTexto: RenderizadorTexto = escaparLaTeX,
+    opcoes: OpcoesLaTeX = {},
+): string {
     // Também é usada como callback de Array.map, que passa o índice no segundo
     // argumento. Só uma função explícita substitui a conversão padrão.
     if (typeof renderizarTexto !== 'function') renderizarTexto = escaparLaTeX;
+    const gabarito = opcoes?.gabarito !== false;
     const { pedacos } = analisar(marcado, { prox: 1 }, { prox: 0 });
     return pedacos.map((p) => {
-        if (p.fn != null) return `\\footnote{${paraLaTeX(p.nota, renderizarTexto)}}`;
+        if (p.fn != null) return `\\footnote{${paraLaTeX(p.nota, renderizarTexto, opcoes)}}`;
         if (p.mat != null) return p.exibicao ? `\\[ ${p.tex ?? ''} \\]` : `$${p.tex ?? ''}$`;
         if (p.cit) {
             const comando = p.cit.online ? 'citeonline' : 'cite';
             return `\\${comando}{${p.cit.chaves.join(',')}}`;
         }
         if (p.ref != null) return `\\${p.eq ? 'eqref' : 'ref'}{${p.ref}}`;
+        // A lacuna vira macro do pacote `atividade-lacunas.sty`: o aluno recebe
+        // o interruptor `\mtoGabaritoNao` (traço vazio / letras em branco) e o
+        // professor usa o padrão do pacote (resposta em `gabaritocor`).
+        if (p.lacuna) {
+            const resposta = escaparLaTeX(p.lacuna.resposta);
+            const comando = p.lacuna.letras
+                ? `\\mtoLacunaLetras{${resposta}}{${p.lacuna.n}}`
+                : `\\mtoLacuna{${resposta}}{${p.lacuna.n}}{${p.lacuna.largura ?? 30}mm}`;
+            return gabarito ? comando : `{\\mtoGabaritoNao${comando}}`;
+        }
         let t = renderizarTexto(p.txt ?? '', escaparLaTeX);
         if (p.mono) t = `\\texttt{${t}}`;
         if (p.i)    t = `\\emph{${t}}`;

@@ -131,6 +131,112 @@
   border: 1px solid var(--ui-linha); border-radius: var(--ui-raio);
 }
 #inspetor .campo-botao:hover { border-color: var(--ui-acento); color: var(--ui-acento); }
+
+/* Lacunas de atividade: uma linha compacta por lacuna — número, resposta,
+   "letras", largura em mm e o botão que desfaz. Os tokens `--ui-*` acompanham
+   os dois temas (claro e escuro) e o foco visível segue o dos demais campos. */
+#inspetor .inspetor-lacunas { margin-top: 4px; }
+#inspetor .lacuna-lista {
+  display: grid;
+  gap: 4px;
+  margin: 2px 0 6px;
+  padding: 0;
+  list-style: none;
+}
+#inspetor .lacuna-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 3px 4px;
+  background: var(--ui-painel-2);
+  border: 1px solid var(--ui-linha);
+  border-radius: var(--ui-raio);
+}
+#inspetor .lacuna-item-n {
+  flex: 0 0 1.4em;
+  color: var(--ui-suave);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+#inspetor .lacuna-item input[type="text"] {
+  flex: 1 1 5rem;
+  min-width: 0;
+  width: auto;
+  padding: 3px 6px;
+  font-size: 12px;
+}
+#inspetor .lacuna-item-letras {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 3px;
+  color: var(--ui-suave);
+  font-size: 10.5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+#inspetor .lacuna-item-letras input[type="checkbox"] {
+  margin: 0;
+  accent-color: var(--ui-acento);
+}
+#inspetor .lacuna-item input[type="number"] {
+  flex: 0 0 4.5rem;
+  width: 4.5rem;
+  min-width: 0;
+  padding: 3px 5px;
+  font-size: 12px;
+}
+#inspetor .lacuna-item button {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  color: var(--ui-suave);
+  font-size: 14px;
+  line-height: 1;
+}
+#inspetor .lacuna-item button:hover:not(:disabled) { color: var(--ui-acento); }
+#inspetor .lacuna-item :is(input, button):focus-visible {
+  outline: 2px solid var(--ui-acento);
+  outline-offset: 2px;
+}
+#inspetor .inspetor-lacunas .ajuda { margin: 0; }
+
+/* Folha de atividade: os cartões de modelo reusam `.modelos`/`.modelo` da
+   Prancha; o que é próprio daqui é a miniatura SVG ~40×55 com um retângulo
+   por área do modelo, e o seletor de área do bloco de conteúdo. */
+#inspetor .modelo-folha {
+  align-items: center;
+  text-align: center;
+}
+#inspetor .folha-modelo-svg {
+  display: block;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 55px;
+  color: var(--ui-texto);
+}
+#inspetor .folha-modelo-area {
+  fill: currentColor;
+  fill-opacity: .16;
+  stroke: currentColor;
+  stroke-opacity: .55;
+  stroke-width: 1;
+}
+#inspetor .modelo[aria-pressed="true"] .folha-modelo-area {
+  fill-opacity: .3;
+  stroke: var(--ui-acento);
+  stroke-opacity: 1;
+}
+#inspetor .modelo-folha .modelo-nome { text-align: center; }
+#inspetor .folha-area-campo .ajuda { margin: 4px 0 0; }
 }
 
 /* Impressão: saiu da camada de origem para utilidades, na mesma ordem. */

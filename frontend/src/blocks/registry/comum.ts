@@ -33,6 +33,9 @@ export interface ContextoBloco {
   refsCitadas?: unknown[];
   literal?: boolean;
   contadorNotas?: Contador;
+  contadorLacunas?: Contador;
+  /** Versão do professor: a lacuna mostra a resposta. */
+  gabarito?: boolean;
   [chave: string]: unknown;
 }
 
@@ -116,6 +119,7 @@ export function meio(ctx: Record<string, unknown>, b: BlocoComum, campo: string)
     numerosCitacao: ctx.numerosCitacao as ContextoRender['numerosCitacao'],
     estiloCitacao: ctx.estiloCitacao as ContextoRender['estiloCitacao'],
     rotulos: ctx.rotulos as ContextoRender['rotulos'],
+    gabarito: ctx.gabarito !== false,
   };
 }
 
@@ -129,7 +133,7 @@ export function comMarcas({ texto, ctx, bloco, campo, contadorMat = null }: {
   campo: string;
   contadorMat?: Contador | null;
 }): string {
-  const { pedacos } = analisar(texto, (ctx.contadorNotas as Contador) ?? { prox: 1 }, contadorMat || { prox: 0 });
+  const { pedacos } = analisar(texto, (ctx.contadorNotas as Contador) ?? { prox: 1 }, contadorMat || { prox: 0 }, ctx.contadorLacunas as Contador | undefined);
   return html(pedacos, meio(ctx, bloco, campo));
 }
 

@@ -30,7 +30,7 @@ import { avaliarLimiteFapesp, avisoLimiteFapesp, type LimiteFapesp } from './per
 // ============================================================================
 
 import { medidas } from './paginar/medidas.ts';
-import { blocosVisiveis, ehGrupoDeExercicio, grupoDoMaterial, materialDoDocumento, nomeDoGrupo } from './material.mts';
+import { blocosVisiveis, ehGrupoDeExercicio, gabaritoImpresso, grupoDoMaterial, materialDoDocumento, nomeDoGrupo } from './material.mts';
 import { numerarBlocos, montarCitacoes } from './paginar/numeracao.ts';
 import { escolhaDeCitacao, estiloDeCitacao } from './perfis/estilo-citacao.mts';
 import { frenteVersoAtivo, montarCapitulos } from './paginar/capitulos.ts';
@@ -97,7 +97,9 @@ export function paginar(doc: any, registry: any, { composicao = 'duas-colunas' }
   // `literal` vale para todo o documento: é o botão "texto literal" do editor.
   // `numerosCitacao` só existe no estilo Vancouver (chamada numérica); no
   // autor-data ele fica vazio e as citações seguem como sempre.
-  const ctx = { numeros, contadorNotas, literal: !!docVisivel.literal, citacoes, numerosCitacao, estiloCitacao, rotulos, documento: docVisivel, refsCitadas };
+  const contadorLacunas = { prox: 1 };
+  const gabarito = gabaritoImpresso(materialDoDocumento(docVisivel.metadadosAcademicos));
+  const ctx = { numeros, contadorNotas, contadorLacunas, gabarito, literal: !!docVisivel.literal, citacoes, numerosCitacao, estiloCitacao, rotulos, documento: docVisivel, refsCitadas };
   const capitulos = montarCapitulos({
     doc: docVisivel, registry, ctx, contadorNotas, refsCitadas, citacoes, numerosCitacao, estiloCitacao, rotulos,
     composicao: composicaoFolha, colunaDoGrupo, fluxoEntreColunas,

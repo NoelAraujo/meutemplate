@@ -1,0 +1,47 @@
+/* filepath: web/css/atividade.css
+ * ============================================================================
+ * ATIVIDADES — lacunas no texto, caixas de resposta e a Folha de atividade.
+ *
+ * Tudo aqui é papel: tinta preta e cinza, traço em vez de fundo, para
+ * sobreviver à impressão em preto e branco. A cor do gabarito vem de
+ * `--gabarito-cor`, que o professor vê na tela e na cópia dele.
+ * ============================================================================ */
+@layer componentes {
+  :root { --gabarito-cor: #315b79; --lacuna-fio: .5pt; }
+
+  /* Lacuna em traço: `{{resposta}}`. A largura acompanha a resposta (em ch). */
+  .lacuna {
+    position: relative; display: inline-block; vertical-align: baseline;
+        margin-inline: 1.5pt; text-align: center; white-space: nowrap;
+  }
+  .lacuna:not(.lacuna-em-letras) {
+    min-width: var(--largura-lacuna, calc(var(--tamanho, 12) * 1ch));
+    border-bottom: var(--lacuna-fio) solid currentColor;
+    line-height: 1.15;
+  }
+
+  .lacuna-n {
+    /* Suprasscrito legível (~.65em) e acima o bastante para não encostar no
+       traço da lacuna nem nas caixinhas de letra. */
+    position: absolute; left: -.2em; top: -.8em;
+    font-size: .65em; line-height: 1; color: var(--notegray, #777); font-weight: 600;
+  }
+  /* Nas caixinhas de letra o topo é a borda da célula: sobe um pouco mais para
+     o número ficar fora do caminho do quadro. */
+  .lacuna-em-letras > .lacuna-n { top: -1.06em; }
+  .lacuna-texto { display: inline-block; min-height: 1.15em; }
+  .lacuna-resolvida { color: var(--gabarito-cor); }
+  .lacuna-resolvida .lacuna-texto { font-style: italic; }
+
+  /* Lacuna letra por letra: uma caixinha por letra, as palavras separadas por um vão. */
+  .lacuna-em-letras { display: inline-flex; align-items: center; gap: .6em; vertical-align: middle; margin-inline: 2pt; }
+  .lacuna-palavra { display: inline-flex; }
+  .lacuna-letra {
+    box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
+    width: 1.55em; height: 1.55em; margin-left: -.5pt;
+    border: var(--lacuna-fio) solid currentColor; background: transparent;
+    font-family: ui-monospace, "DejaVu Sans Mono", monospace; font-size: .85em; font-weight: 600; line-height: 1;
+  }
+  .lacuna-palavra > .lacuna-letra:first-child { margin-left: 0; }
+  .lacuna-vao { width: .4em; }
+}

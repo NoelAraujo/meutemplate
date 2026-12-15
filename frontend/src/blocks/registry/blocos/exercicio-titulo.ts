@@ -25,14 +25,18 @@ export const exercicioTitulo: DefinicaoBloco = {
   espacos: { antes: 12, depois: 3 },
   // O título não fica sozinho no pé da folha, longe do enunciado.
   precisaDepois: 4,
-  fatias: (b, ctx) => [{
+  fatias: (b, ctx) => {
+    // As lacunas numeram de novo em cada exercício.
+    if (ctx.contadorLacunas) ctx.contadorLacunas.prox = 1;
+    return [{
     tipo: TIPO_BLOCO.EXERCICIO_TITULO, id: b.id, nome: 'Título de exercício',
     html: `<h3 class="exercicio-titulo"${attr(b, exercicioTitulo)}>`
       + `<span class="num">${esc(ctx.numeros?.get(b.id) || '')} /</span>`
       + `<span class="tit"${editavel(b, 'titulo')}>`
       + `${comMarcas({ texto: b.dados?.titulo, ctx, bloco: b, campo: 'titulo' })}</span></h3>`,
     notas: [], fatiar: null,
-  }],
+  }];
+  },
   toTeX: (b, ctx) => `\\par\\medskip\\noindent\\textbf{${ctx.numeros?.get(b.id) || ''} / ${paraLaTeX(b.dados?.titulo || '')}}\\par\\nopagebreak`,
   resumo: (b, ctx) => `${ctx.numeros?.get(b.id) || ''} / ${textoSimples(b.dados?.titulo || '')}`,
 };

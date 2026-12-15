@@ -54,7 +54,7 @@ export const cronograma: DefinicaoBloco = {
       if (!textos.length) textos.push('');
       const contadorMat = { prox: 0 };
       for (const texto of textos) {
-        const { pedacos } = analisar(texto, ctx.contadorNotas, contadorMat);
+        const { pedacos } = analisar(texto, ctx.contadorNotas, contadorMat, ctx.contadorLacunas);
         const itens = palavras(pedacos);
         lista.push(fatiaDePalavras({ base: {
           tipo: 'cronograma', id: b.id, nome: 'Descrição da atividade',

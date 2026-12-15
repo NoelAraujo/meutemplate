@@ -66,6 +66,24 @@ interface BarraDeFormato {
  * O `data-campo` de uma listagem da prancha é um caminho
  * (`linhas.<id>.codigo.codigo`); `ehCampoTextoCru` olha o último segmento.
  */
+/**
+ * Transforma a seleção numa lacuna de atividade (`{{texto}}` ou `{{texto|letras}}`).
+ * O trecho vira o elemento `data-lacuna`, que o `editar.ts` devolve à marcação.
+ * Devolve false quando a seleção não serve (vazia, com quebra de linha ou com
+ * `|`/`}`, que a sintaxe não comporta).
+ */
+export function transformarEmLacuna(range: Range, letras: boolean): boolean {
+  const texto = range.toString().replace(/\s+/g, ' ').trim();
+  if (!texto || /[|{}]/.test(texto)) return false;
+  const lacuna = document.createElement('span');
+  lacuna.setAttribute('data-lacuna', letras ? `${texto}|letras` : texto);
+  lacuna.setAttribute('contenteditable', 'false');
+  lacuna.textContent = texto;
+  range.deleteContents();
+  range.insertNode(lacuna);
+  return true;
+}
+
 export const campoAceitaFormato = (campo?: string): boolean => !ehCampoTextoCru(campo);
 
 /**
@@ -347,6 +365,16 @@ export function criarBarraDeFormato({ paginas, area, aoTrocarFonte }: OpcoesBarr
 
   barra.addEventListener('click', (e: MouseEvent) => {
     const alvo = e.target;
+    const botaoLacuna = alvo instanceof Element ? alvo.closest<HTMLButtonElement>('button[data-lacuna-acao]') : null;
+    if (botaoLacuna) {
+      const campo = campoAtual || campoDaSelecao();
+      const sel = window.getSelection();
+      if (!campo || !sel?.rangeCount || sel.getRangeAt(0).collapsed) return;
+      if (!transformarEmLacuna(sel.getRangeAt(0), botaoLacuna.dataset.lacunaAcao === 'letras')) return;
+      campo.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'formatLacuna' }));
+      esconder();
+      return;
+    }
     const botao = alvo instanceof Element ? alvo.closest<HTMLButtonElement>('button[data-fmt]') : null;
     if (!botao) return;
     const fmt = botao.dataset.fmt;

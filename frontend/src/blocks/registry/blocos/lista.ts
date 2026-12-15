@@ -1,11 +1,12 @@
 // filepath: web/src/blocks/registry/blocos/lista.ts
-import { analisar, html, paraLaTeX } from '../../../inline.ts';
+import { analisar, escaparLaTeX, html, paraLaTeX } from '../../../inline.ts';
 import { fatiaDeItens } from '../../../paginar.ts';
 import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
 import { attr, editavel, meio } from '../comum.ts';
 import type { DefinicaoBloco } from '../comum.ts';
 import { defaultsDoTipo } from '../../catalogo.mts';
 import { ajustarNiveis, lerItens, numerarItens, tipoDoNumero } from '../../lista-niveis.mts';
+import { gabaritoImpresso, type Material } from '../../../material.mts';
 
 // --- lista (itemize/enumerate) ------------------------------------------
 export const lista: DefinicaoBloco = {
@@ -29,7 +30,7 @@ export const lista: DefinicaoBloco = {
     const ordenada = b.dados?.marcada === 'nao';
     const alfabetica = b.dados?.estiloNumeracao === 'alfabetica';
     const itens = linhas.map(({ nivel, texto }, i) => {
-      const { pedacos } = analisar(texto, ctx.contadorNotas, contadorMat);
+      const { pedacos } = analisar(texto, ctx.contadorNotas, contadorMat, ctx.contadorLacunas);
       const numero = comNiveis && ordenada
         ? ` value="${numeros[i]}" type="${tipoDoNumero(nivel, alfabetica)}"` : '';
       return {
@@ -50,7 +51,10 @@ export const lista: DefinicaoBloco = {
       itens, de: 0, ate: itens.length,
     })];
   },
-  toTeX: (b) => {
+  toTeX: (b, ctx = {}) => {
+    const material = (ctx as { material?: Material } | undefined)?.material;
+    const gabarito = typeof ctx.gabarito === 'boolean' ? ctx.gabarito
+      : material ? gabaritoImpresso(material) : true;
     const amb = b.dados?.marcada === 'nao' ? 'enumerate' : 'itemize';
     const linhas = ajustarNiveis(lerItens(b.dados?.itens || '').filter((linha) => linha.texto.trim()));
     let corpo = '';
@@ -58,7 +62,7 @@ export const lista: DefinicaoBloco = {
     for (const { nivel, texto } of linhas) {
       while (aberto < nivel) { aberto += 1; corpo += `${'  '.repeat(aberto)}\\begin{${amb}}\n`; }
       while (aberto > nivel) { corpo += `${'  '.repeat(aberto)}\\end{${amb}}\n`; aberto -= 1; }
-      corpo += `${'  '.repeat(nivel + 1)}\\item ${paraLaTeX(texto)}\n`;
+      corpo += `${'  '.repeat(nivel + 1)}\\item ${paraLaTeX(texto, escaparLaTeX, { gabarito })}\n`;
     }
     while (aberto > 0) { corpo += `${'  '.repeat(aberto)}\\end{${amb}}\n`; aberto -= 1; }
     const formato = amb === 'enumerate' && b.dados?.estiloNumeracao === 'alfabetica'

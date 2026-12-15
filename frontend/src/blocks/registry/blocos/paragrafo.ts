@@ -1,10 +1,11 @@
 // filepath: web/src/blocks/registry/blocos/paragrafo.ts
-import { analisar, palavras, paragrafos, textoSimples, paraLaTeX } from '../../../inline.ts';
+import { analisar, escaparLaTeX, palavras, paragrafos, textoSimples, paraLaTeX } from '../../../inline.ts';
 import { fatiaDePalavras } from '../../../paginar.ts';
 import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
 import { attr, editavel, meio } from '../comum.ts';
 import type { DefinicaoBloco } from '../comum.ts';
 import { defaultsDoTipo } from '../../catalogo.mts';
+import { gabaritoImpresso, type Material } from '../../../material.mts';
 
 // --- parágrafo do corpo: divisível entre páginas ------------------------
 export const paragrafo: DefinicaoBloco = {
@@ -25,7 +26,7 @@ export const paragrafo: DefinicaoBloco = {
     // parseados um a um, e o índice da equação tem de valer no campo todo.
     const contadorMat = { prox: 0 };
     return textos.map((texto) => {
-      const { pedacos } = analisar(texto, ctx.contadorNotas, contadorMat);
+      const { pedacos } = analisar(texto, ctx.contadorNotas, contadorMat, ctx.contadorLacunas);
       const itens = palavras(pedacos);
       return fatiaDePalavras({
         base: {
@@ -40,6 +41,12 @@ export const paragrafo: DefinicaoBloco = {
   },
   // `paraLaTeX`: a marcação inline vira comando (`**x**` -> `\textbf{x}`).
   // Sem isso o .tex levaria asteriscos literais.
-  toTeX: (b) => paragrafos(b.dados?.texto).map((p) => paraLaTeX(p)).join('\n\n'),
+  toTeX: (b, ctx = {}) => {
+    const material = (ctx as { material?: Material } | undefined)?.material;
+    const gabarito = typeof ctx.gabarito === 'boolean' ? ctx.gabarito
+      : material ? gabaritoImpresso(material) : true;
+    return paragrafos(b.dados?.texto)
+      .map((p) => paraLaTeX(p, escaparLaTeX, { gabarito })).join('\n\n');
+  },
   resumo: (b) => String(textoSimples(paragrafos(b.dados?.texto)[0] || '')).slice(0, 60),
 };
