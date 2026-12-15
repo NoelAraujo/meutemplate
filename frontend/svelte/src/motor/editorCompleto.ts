@@ -1,6 +1,10 @@
 import htmlEditor from '../../../editor.html?raw';
 import '../../../css/artbook.css';
 import '../../../css/fontes-inline.css';
+import '../../../css/atividade.css';
+import '../../../css/atividade-resposta.css';
+import '../../../css/atividade-folha.css';
+import '../../../css/comparar-versoes.css';
 import '../../../css/cronograma.css';
 import '../../../css/linha-tempo.css';
 import '../../../css/ui.css';

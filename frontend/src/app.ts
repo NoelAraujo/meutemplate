@@ -61,6 +61,7 @@ import { criarTikzAutomatico } from './tikz/automatico.ts';
 import { criarLista } from './app/lista.ts';
 import { criarMaterialDoDocumento } from './ui/material.ts';
 import { criarCitacaoDoDocumento } from './ui/citacao.ts';
+import { criarCompararVersoes } from './ui/comparar-versoes.ts';
 import {
   LAYOUT_FOLHA, TIPO_GRUPO, comMaterial, materialDoDocumento, modeloDeExercicio, nomeDeGrupoLivre,
   prefixoDoGrupo, type TipoGrupo,
@@ -631,6 +632,7 @@ const atualizarLimiteFapesp = criarIndicadorLimiteFapesp();
 // sobre a versão que está na folha.
 let sincronizarMaterial: (() => void) | null = null;
 let sincronizarCitacao: (() => void) | null = null;
+let sincronizarCompararVersoes: (() => void) | null = null;
 
 // Composição IME no modo Sugerir: o texto em composição vive só no DOM até o
 // `compositionend`. Redesenhar a folha no meio dela (um update remoto, o
@@ -754,6 +756,7 @@ function renderizar({ inspetor = false, documentoTemporario = null, seguir = nul
   pintarRealceIA();
   sincronizarMaterial?.();
   sincronizarCitacao?.();
+  sincronizarCompararVersoes?.();
   void tikzAutomatico.verificar();
   // Revisões chegam por update remoto sem passar pelo observador local de
   // dados: o render é o ponto em que a folha nova existe para receber marcas.
@@ -1059,6 +1062,21 @@ controleDeZoom = criarControleDeZoom({
 
 sincronizarMaterial = criarMaterialDoDocumento({ renderizar }).sincronizar;
 sincronizarCitacao = criarCitacaoDoDocumento({ renderizar }).sincronizar;
+sincronizarCompararVersoes = criarCompararVersoes({
+  paginarOutra(doc) {
+    // Mesmo caminho do `renderizar()`: perfil/composição e resolução das
+    // figuras P2P — só o material da cópia mudou de versão.
+    const perfil = resolverPerfil(catalogoPadrao, doc.estilo) || catalogoPadrao[0];
+    const docDoDesenho = { ...doc, blocks: estado.figurasP2P.prepararBlocos(doc.blocks) };
+    docDoDesenho.blocks.forEach(normalizarPrancha);
+    docDoDesenho.blocks.forEach((bloco) => {
+      if (bloco.tipo === TIPO_BLOCO.TABELA && typeof bloco.dados.tabela === 'string') {
+        bloco.dados.tabela = modeloDaTabela(bloco.dados.tabela);
+      }
+    });
+    return paginar(docDoDesenho, blocks, { composicao: perfil.composicao });
+  },
+}).sincronizar;
 
 const barra = criarBarra({
   renderizar, agendar, colaboracao, imagens, status, mostrarErro,

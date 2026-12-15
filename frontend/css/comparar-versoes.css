@@ -1,0 +1,116 @@
+/* filepath: frontend/css/comparar-versoes.css
+ * ============================================================================
+ * COMPARAR VERSÕES — a prévia lado a lado do aluno e do professor.
+ *
+ * A coluna principal continua sendo a `.lupa` do editor, movida para dentro de
+ * `.comparar-coluna-principal`; a outra versão é um painel somente leitura com
+ * um `.paginas` próprio. Tudo fica dentro de `.area`, que continua sendo o
+ * contêiner de rolagem da folha (painéis flutuantes ancoram nela).
+ * ============================================================================ */
+@layer componentes {
+  .comparar-versoes {
+    --comparar-gap: 18px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: var(--comparar-gap);
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-height: 100%;
+    margin-inline: auto;
+  }
+
+  /* Esquerda = aluno, direita = professor. Quando a versão em edição é a do
+     professor, a coluna principal vai para a direita e a prévia do aluno fica
+     à esquerda — o editor real não deixa de ser a coluna principal. */
+  .comparar-versoes[data-versao-atual="professor"] { flex-direction: row-reverse; }
+
+  .comparar-coluna {
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 auto;
+    width: var(--comparar-largura-coluna, calc(var(--papel-w) * var(--zoom)));
+    min-width: 0;
+  }
+
+  /* A coluna da outra versão fica presa à vista; o conteúdo dela rola em si. */
+  .comparar-coluna-outra {
+    position: sticky;
+    top: 0;
+    align-self: flex-start;
+    height: calc(100vh - 160px);
+    min-height: 0;
+  }
+
+  .comparar-rotulo {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: 30px;
+    max-width: 100%;
+    margin: 0 0 10px;
+    padding: 6px 12px;
+    border: 1px solid var(--ui-linha);
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--ui-painel) 92%, transparent);
+    color: var(--ui-texto);
+    font: 600 11px/1.25 Ubuntu, "Segoe UI", system-ui, sans-serif;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    box-shadow: var(--ui-sombra);
+    backdrop-filter: blur(4px);
+  }
+  .comparar-coluna-principal .comparar-rotulo { align-self: flex-start; }
+  .comparar-coluna-outra .comparar-rotulo { position: static; }
+
+  .comparar-rolagem {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    padding: 0 0 24px;
+  }
+
+  /* A prévia é só leitura: o painel já é `inert` no HTML; aqui bloqueamos
+     também ponteiro/seleção para nenhum hover parecer editável. */
+  .comparar-conteudo {
+    pointer-events: none;
+    user-select: none;
+  }
+
+  .comparar-coluna .lupa { margin-inline: auto; }
+
+  .comparar-erro {
+    margin: 0;
+    padding: 14px;
+    border: 1px solid var(--ui-linha);
+    border-radius: 8px;
+    background: var(--ui-painel);
+    color: var(--ui-texto);
+    font: 13px/1.45 Ubuntu, "Segoe UI", system-ui, sans-serif;
+  }
+}
+
+@layer utilidades {
+  @media print {
+    /* Imprimir continua sendo imprimir o documento em edição: a prévia e os
+       rótulos não podem virar folhas extras no PDF. */
+    .comparar-rotulo,
+    .comparar-coluna-outra { display: none; }
+    .comparar-versoes {
+      display: block;
+      width: auto;
+      min-height: 0;
+      margin: 0;
+    }
+    .comparar-coluna {
+      display: block;
+      width: auto;
+    }
+  }
+}
