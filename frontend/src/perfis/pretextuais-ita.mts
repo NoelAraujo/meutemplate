@@ -2,6 +2,7 @@ import { normalizarFigura } from '../math/figuras.ts';
 import { htmlFolhasIniciaisIta, htmlFolhaRegistroIta } from './pretextuais-ita-folhas.mts';
 import type { EditorFolha } from './pretextuais-ita-folhas.mts';
 import { dividirListaIta } from './pretextuais-ita-listas.mts';
+import { atributosDaParte, classeDaParte, dividirTextoIta, estiloDoResumoNoRegistro } from './texto-em-folhas-ita.mts';
 import { tituloDaFiguraComposta } from './figura-composta-ita.mts';
 import { registrarDiagnostico } from '../diagnostico.mts';
 import { htmlMatematica } from '../matematica.ts';
@@ -46,6 +47,8 @@ export interface PaginaIta {
 export interface OpcoesEditavel {
   unica?: boolean;
   tag?: string;
+  /** Atributos extras (`atributosDaParte`, do campo que ocupa mais de uma folha). */
+  atributos?: string;
 }
 
 const texto = (valor: unknown): string => String(valor ?? '').trim();
@@ -72,7 +75,7 @@ export function removerAutor(autores: unknown, indice: unknown): string[] {
   if (!Number.isInteger(indice) || (indice as number) < 0 || (indice as number) >= lista.length || lista.length <= 1) return lista;
   return lista.filter((_, i) => i !== indice);
 }
-function editavel(id: unknown, campo: string, valor: unknown, placeholder = '', { unica = false, tag = 'span' }: OpcoesEditavel = {}): string {
+function editavel(id: unknown, campo: string, valor: unknown, placeholder = '', { unica = false, tag = 'span', atributos = '' }: OpcoesEditavel = {}): string {
   const classe = unica ? ' pretextual-uma-linha' : '';
   const attrUnica = unica ? ' data-pretextual-uma-linha="true"' : '';
   const vazio = !String(valor ?? '').trim();
@@ -80,7 +83,7 @@ function editavel(id: unknown, campo: string, valor: unknown, placeholder = '', 
   const textoSeguro = esc(valor).replace(/\r?\n/gu, '<br>');
   const attrDica = placeholder ? ` data-dica="${esc(placeholder)}" title="${esc(placeholder)}"` : '';
   const attrPlaceholder = (vazio && placeholder) ? ` data-placeholder="${esc(placeholder)}"` : '';
-  return `<${tag} class="pretextual-editavel${classe}" data-id="${esc(id)}" data-campo="${esc(campo)}" data-pretextual-direct="true"${attrUnica}${pendente}${attrDica}${attrPlaceholder} contenteditable="true" spellcheck="false">${textoSeguro}</${tag}>`;
+  return `<${tag} class="pretextual-editavel${classe}" data-id="${esc(id)}" data-campo="${esc(campo)}" data-pretextual-direct="true"${atributos}${attrUnica}${pendente}${attrDica}${attrPlaceholder} contenteditable="true" spellcheck="false">${textoSeguro}</${tag}>`;
 }
 function autoresEditaveis(id: unknown, autores: string[], { controles = false }: { controles?: boolean } = {}): string {
   const html = autores.map((autor, indice) => `<div class="pretextual-linha-autor">${editavel(id, `autores.${indice}`, autor, 'Nome completo do(a) autor(a)', { unica: true })}${controles && autores.length > 1 ? `<button type="button" data-pretextual-act="remover-autor" data-id="${esc(id)}" data-autor-indice="${indice}" aria-label="Remover aluno ${indice + 1}">×</button>` : ''}</div>`).join('');
@@ -394,8 +397,10 @@ export function folhaRegistroAtiva(dados: DadosIta = {}): boolean {
 export function paginaFolhaRegistroIta({ id = '', dados = {} }: { id?: string; dados?: DadosIta } = {}): PaginaIta | null {
   if (!folhaRegistroAtiva(dados)) return null;
   const ed: EditorFolha = (campo, valor, placeholder, opcoes) => editavel(id, campo, valor, placeholder, opcoes as OpcoesEditavel);
-  const pagina = emPagina(PAGINA_FOLHA_REGISTRO_ITA,
-    htmlFolhaRegistroIta({ id, dados, ed }), 'folha-registro-pagina');
+  const montar = (estiloResumo: string): string => htmlFolhaRegistroIta({ id, dados, ed, estiloResumo });
+  const pagina = emPagina(PAGINA_FOLHA_REGISTRO_ITA, montar(estiloDoResumoNoRegistro({
+    montar, classes: 'folha-registro-pagina', seletor: '.folha-registro', alturaMm: 219,
+  })), 'folha-registro-pagina');
   // Sem fólio: o formulário é preenchido pela Biblioteca e não conta na
   // numeração (as outras folhas sem fólio são capa, rosto e ficha).
   pagina.paginaEspecial!.semFolio = true;
@@ -490,6 +495,18 @@ export function gerarPaginasPretextuaisIta({ id = '', blocks = [], dados = {}, n
   });
 
   const temDedicatoria = paginaOpcionalAtiva(dados, 'dedicatoria');
+  /** Uma folha de texto corrido, ou várias quando ele não cabe em uma. */
+  const folhasDeTexto = (campo: string, valor: unknown, dica: string, cabecalho: string, fecho = ''): PaginaIta[] => {
+    const montar = ({ texto: trecho, separador }: { texto: string; separador: string }, i: number, ultima: boolean, total = i + (ultima ? 1 : 2)) => ({
+      html: `${i ? '' : cabecalho}<p class="${classeDaParte(trecho, ultima)}">${ed(campo, trecho, dica, { atributos: atributosDaParte(i, total, separador) })}</p>${ultima ? fecho : ''}`,
+      classes: i ? `${campo} continuacao` : campo,
+    });
+    const partes = dividirTextoIta({ texto: String(valor ?? ''), montar });
+    return partes.map((parte, i) => {
+      const { html, classes } = montar(parte, i, i === partes.length - 1, partes.length);
+      return emPagina(i ? `${campo}-${i + 1}` : campo, html, classes);
+    });
+  };
   const temAgradecimentos = paginaOpcionalAtiva(dados, 'agradecimentos');
   const temEpigrafe = paginaOpcionalAtiva(dados, 'epigrafe');
 
@@ -510,9 +527,8 @@ export function gerarPaginasPretextuaisIta({ id = '', blocks = [], dados = {}, n
       'dedicatoria'));
   }
   if (temAgradecimentos) {
-    paginas.push(emPagina('agradecimentos',
-      `${btnOcultar('desativar-agradecimentos', 'agradecimentos')}<h1>Agradecimentos</h1><p>${ed('agradecimentos', String(dados.agradecimentos ?? ''), 'Agradecimentos — escreva aqui o texto.')}</p>`,
-      'agradecimentos'));
+    paginas.push(...folhasDeTexto('agradecimentos', dados.agradecimentos, 'Agradecimentos — escreva aqui o texto.',
+      `${btnOcultar('desativar-agradecimentos', 'agradecimentos')}<h1>Agradecimentos</h1>`));
   }
   if (temEpigrafe) {
     paginas.push(emPagina('epigrafe',
@@ -528,8 +544,10 @@ export function gerarPaginasPretextuaisIta({ id = '', blocks = [], dados = {}, n
   });
 
   paginas.push(
-    emPagina('resumo', `<h1>Resumo</h1><p>${ed('resumo', String(dados.resumo ?? ''), 'Escreva aqui o resumo do trabalho.')}</p><p><b>Palavras-chave:</b> ${ed('palavrasChave', String(dados.palavrasChave ?? ''), 'palavra-chave 1. palavra-chave 2.')}</p>`, 'resumo'),
-    emPagina('abstract', `<h1>Abstract</h1><p>${ed('abstract', String(dados.abstract ?? ''), 'Write the abstract here.')}</p><p><b>Keywords:</b> ${ed('keywords', String(dados.keywords ?? ''), 'keyword 1. keyword 2.')}</p>`, 'abstract'),
+    ...folhasDeTexto('resumo', dados.resumo, 'Escreva aqui o resumo do trabalho.', '<h1>Resumo</h1>',
+      `<p><b>Palavras-chave:</b> ${ed('palavrasChave', String(dados.palavrasChave ?? ''), 'palavra-chave 1. palavra-chave 2.')}</p>`),
+    ...folhasDeTexto('abstract', dados.abstract, 'Write the abstract here.', '<h1>Abstract</h1>',
+      `<p><b>Keywords:</b> ${ed('keywords', String(dados.keywords ?? ''), 'keyword 1. keyword 2.')}</p>`),
   );
 
   const listas = entradasListasIta({ blocks, dados, numeros, renderizar });

@@ -32,6 +32,8 @@ export interface EntradaFolhaRegistroIta {
   id?: string;
   dados?: DadosFolha;
   ed?: EditorFolha;
+  /** Estilo do resumo quando ele precisa diminuir (`estiloDoResumoNoRegistro`). */
+  estiloResumo?: string;
 }
 
 const texto = (valor: unknown): string => String(valor ?? '');
@@ -188,7 +190,7 @@ export function htmlFolhasIniciaisIta({
  * formulário; os outros vêm dos dados do trabalho e continuam editáveis na
  * folha, como o resto das páginas do TG.
  */
-export function htmlFolhaRegistroIta({ dados = {}, ed = () => '' }: EntradaFolhaRegistroIta): string {
+export function htmlFolhaRegistroIta({ dados = {}, ed = () => '', estiloResumo = '' }: EntradaFolhaRegistroIta): string {
   const esc = (valor: unknown): string => String(valor ?? '').replace(/[&<>"]/g, (c) => (
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] ?? c
   ));
@@ -233,7 +235,7 @@ export function htmlFolhaRegistroIta({ dados = {}, ed = () => '' }: EntradaFolha
             + `${ed('coorientador', texto(dados.coorientador), 'Nome completo do(a) co-orientador(a)')}`
           : '')
         + `. Publicado em ${ed('ano', texto(dados.ano), '20XX', { unica: true })}.</p>`, 'registro-linha-10')}
-      ${campo('11. RESUMO:', `<p>${ed('resumo', texto(dados.resumo), 'Reproduza aqui o resumo do Trabalho de Graduação.')}</p>`, 'registro-linha-11 resumo')}
+      ${campo('11. RESUMO:', `<p${estiloResumo ? ` style="${estiloResumo}"` : ''}>${ed('resumo', texto(dados.resumo), 'Reproduza aqui o resumo do Trabalho de Graduação.')}</p>`, 'registro-linha-11 resumo')}
       ${campo('12. GRAU DE SIGILO:', `<p class="sigilo">${ed('registroSigilo', texto(dados.registroSigilo) || '( X ) OSTENSIVO     ( ) RESERVADO     ( ) SECRETO', '( X ) OSTENSIVO   ( ) RESERVADO   ( ) SECRETO', { unica: true })}</p>`, 'registro-linha-12')}
     </tbody>
   </table>`;
@@ -253,7 +255,7 @@ export function htmlFolhaRegistroIta({ dados = {}, ed = () => '' }: EntradaFolha
  * A classificação (campo 1) é derivada do tipo do trabalho: o cls imprime `TC`
  * para TG, `DM` para mestrado e `TD` para doutorado.
  */
-export function htmlFolhaRegistroTeseIta({ dados = {}, ed = () => '' }: EntradaFolhaRegistroIta): string {
+export function htmlFolhaRegistroTeseIta({ dados = {}, ed = () => '', estiloResumo = '' }: EntradaFolhaRegistroIta): string {
   const esc = (valor: unknown): string => String(valor ?? '').replace(/[&<>"]/g, (c) => (
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] ?? c
   ));
@@ -303,7 +305,7 @@ export function htmlFolhaRegistroTeseIta({ dados = {}, ed = () => '' }: EntradaF
       ${campo('10. APRESENTAÇÃO:',
     `<p class="apresentacao">${ed('registroNacional', texto(dados.registroNacional) || '( X ) Nacional     ( ) Internacional', '( X ) Nacional     ( ) Internacional', { unica: true })}</p>`
     + `<p>${ed('registroApresentacao', texto(dados.registroApresentacao), 'Texto de apresentação do trabalho')}</p>`)}
-      ${campo('11. RESUMO:', `<p>${ed('resumo', texto(dados.resumo), 'Reproduza aqui o resumo da tese ou dissertação.')}</p>`, '', 'resumo')}
+      ${campo('11. RESUMO:', `<p${estiloResumo ? ` style="${estiloResumo}"` : ''}>${ed('resumo', texto(dados.resumo), 'Reproduza aqui o resumo da tese ou dissertação.')}</p>`, '', 'resumo')}
       ${campo('12. GRAU DE SIGILO:',
     `<p class="grau-sigilo-opcoes">${ed('registroSigilo', texto(dados.registroSigilo) || '( X ) OSTENSIVO     ( ) RESERVADO     ( ) SECRETO', '( X ) OSTENSIVO   ( ) RESERVADO   ( ) SECRETO', { unica: true })}</p>`,
     'grau-sigilo')}

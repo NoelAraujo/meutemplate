@@ -354,6 +354,8 @@ html[data-perfil-documento="tg-ita"] .pagina-pretextual.epigrafe blockquote { po
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.epigrafe cite { display: block; font-style: normal; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.resumo, html[data-perfil-documento="tg-ita"] .pagina-pretextual.abstract { padding-top: 52.8mm; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.resumo > p, html[data-perfil-documento="tg-ita"] .pagina-pretextual.abstract > p { text-align: justify; text-indent: 0; }
+/* Resumo, abstract e agradecimentos que não cabem numa folha continuam na seguinte, sem o título. */
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.continuacao { padding-top: 30mm; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.resumo > p + p, html[data-perfil-documento="tg-ita"] .pagina-pretextual.abstract > p + p { margin-top: 8mm; }
 
 /* Listas e sumário: o corpo tem posição e passo próprios, independentes do título. */

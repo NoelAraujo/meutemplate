@@ -465,6 +465,8 @@ html[data-perfil-documento="tese-ita"] .ita-resumo {
 }
 html[data-perfil-documento="tese-ita"] .ita-resumo :is(p, .par) { text-indent: 0; }
 html[data-perfil-documento="tese-ita"] .ita-resumo .palavras-chave { margin-top: 1em; }
+/* O texto que passa do fim da folha segue na próxima, sem o título. */
+html[data-perfil-documento="tese-ita"] .pagina-pretextual.continuacao .ita-resumo { margin-top: 0; }
 
 /* Sumário: nível 1 em versalete \large (14,35 pt medidos), níveis seguintes em
  * 12 pt com recuo de 5 mm por nível, pontilhado até o número da página. */
@@ -529,7 +531,9 @@ html[data-perfil-documento="tese-ita"] .ita-frd .titulo {
   text-align: center;
   letter-spacing: .08em;
 }
-html[data-perfil-documento="tese-ita"] .ita-frd .campo { white-space: nowrap; }
+html[data-perfil-documento="tese-ita"] .ita-frd .campo { display: table-row; white-space: nowrap; }
+html[data-perfil-documento="tese-ita"] .ita-frd p { margin: 0; text-indent: 0; text-align: left; line-height: 11.9552pt; }
+html[data-perfil-documento="tese-ita"] .ita-frd .rotulo-campo { display: block; line-height: 9pt; }
 html[data-perfil-documento="tese-ita"] .ita-frd .rotulo-campo { font-size: 7.9696pt; }
 html[data-perfil-documento="tese-ita"] .ita-frd .resumo { height: 118mm; }
 html[data-perfil-documento="tese-ita"] .ita-frd .grau-sigilo td { text-align: center; }

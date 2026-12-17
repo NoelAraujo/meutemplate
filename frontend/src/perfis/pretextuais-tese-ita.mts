@@ -27,6 +27,7 @@
 import { normalizarAutores, entradasListasIta, temCoorientadorAtivo, gerarPaginasPosTextuaisIta, paginaGlossarioIta } from './pretextuais-ita.mts';
 import type { BlocoIta, DadosIta, PaginaIta } from './pretextuais-ita.mts';
 import { dividirListaIta } from './pretextuais-ita-listas.mts';
+import { atributosDaParte, classeDaParte, dividirTextoIta, estiloDoResumoNoRegistro } from './texto-em-folhas-ita.mts';
 import { htmlFolhaRegistroTeseIta } from './pretextuais-ita-folhas.mts';
 import { folhaRegistroAtiva } from './pretextuais-ita.mts';
 import { defaultsDoTipo } from '../blocks/catalogo.mts';
@@ -46,6 +47,8 @@ export interface OpcoesTeseIta {
 export interface OpcoesEditavelTese {
   unica?: boolean;
   tag?: string;
+  /** Atributos extras (`atributosDaParte`, do campo que ocupa mais de uma folha). */
+  atributos?: string;
 }
 
 const texto = (valor: unknown): string => String(valor ?? '').trim();
@@ -59,7 +62,7 @@ function editavel(
   campo: string,
   valor: unknown,
   placeholder = '',
-  { unica = false, tag = 'span' }: OpcoesEditavelTese = {},
+  { unica = false, tag = 'span', atributos = '' }: OpcoesEditavelTese = {},
 ): string {
   const classe = unica ? ' pretextual-uma-linha' : '';
   const attrUnica = unica ? ' data-pretextual-uma-linha="true"' : '';
@@ -68,7 +71,7 @@ function editavel(
   const attrDica = placeholder ? ` data-dica="${esc(placeholder)}" title="${esc(placeholder)}"` : '';
   const attrPlaceholder = (vazio && placeholder) ? ` data-placeholder="${esc(placeholder)}"` : '';
   return `<${tag} class="pretextual-editavel${classe}" data-id="${esc(id)}" data-campo="${esc(campo)}"`
-    + ` data-pretextual-direct="true"${attrUnica}${pendente}${attrDica}${attrPlaceholder}`
+    + ` data-pretextual-direct="true"${atributos}${attrUnica}${pendente}${attrDica}${attrPlaceholder}`
     + ` contenteditable="true" spellcheck="false">${esc(valor).replace(/\r?\n/gu, '<br>')}</${tag}>`;
 }
 
@@ -226,9 +229,10 @@ export function gerarPaginasPretextuaisTeseIta({
       'dedicatoria'));
   }
   if (dados.temAgradecimentos === true) {
-    paginas.push(emPagina('agradecimentos',
-      `<h1>Agradecimentos</h1><div class="ita-texto-pretextual">${editavel(id, 'agradecimentos', dados.agradecimentos, 'Agradecimentos — opcional', { tag: 'span' })}</div>`,
-      'agradecimentos'));
+    paginas.push(...folhasDeTexto('agradecimentos', dados.agradecimentos, 'Agradecimentos — opcional', {
+      cabecalho: '<h1>Agradecimentos</h1>',
+      corpo: (campo, classe) => `<div class="ita-texto-pretextual ${classe}">${campo}</div>`,
+    }));
   }
   if (dados.temEpigrafe === true) {
     paginas.push(emPagina('epigrafe',
@@ -238,16 +242,34 @@ export function gerarPaginasPretextuaisTeseIta({
   }
 
   // --- 4. Resumo e abstract --------------------------------------------------
-  paginas.push(emPagina('resumo',
-    `<header class="capitulo capitulo-pos-textual"><span class="tit">Resumo</span></header>`
-    + `<div class="ita-resumo"><p class="par-literal">${editavel(id, 'resumo', dados.resumo, 'Escreva aqui o resumo do trabalho.', { tag: 'span' })}</p>`
-    + `<p class="par-literal palavras-chave"><b>Palavras-chave:</b> ${editavel(id, 'palavrasChave', dados.palavrasChave, 'palavra-chave 1; palavra-chave 2', { unica: true })}</p></div>`,
-    'resumo'));
-  paginas.push(emPagina('abstract',
-    `<header class="capitulo capitulo-pos-textual"><span class="tit">Abstract</span></header>`
-    + `<div class="ita-resumo"><p class="par-literal">${editavel(id, 'abstract', dados.abstract, 'Write the abstract here.', { tag: 'span' })}</p>`
-    + `<p class="par-literal palavras-chave"><b>Keywords:</b> ${editavel(id, 'keywords', dados.keywords, 'keyword 1; keyword 2', { unica: true })}</p></div>`,
-    'abstract'));
+  /** Uma folha de texto corrido, ou várias quando ele não cabe em uma. */
+  function folhasDeTexto(campo: string, valor: unknown, dica: string, { cabecalho, corpo, fecho = '', fechaSemFecho = '' }: {
+    cabecalho: string; corpo: (campo: string, classe: string) => string; fecho?: string; fechaSemFecho?: string;
+  }): PaginaIta[] {
+    const montar = ({ texto: trecho, separador }: { texto: string; separador: string }, i: number, ultima: boolean, total = i + (ultima ? 1 : 2)) => ({
+      html: (i ? '' : cabecalho)
+        + corpo(editavel(id, campo, trecho, dica, { tag: 'span', atributos: atributosDaParte(i, total, separador) }), classeDaParte(trecho, ultima))
+        + (ultima ? fecho : fechaSemFecho),
+      classes: i ? `${campo} continuacao` : campo,
+    });
+    const partes = dividirTextoIta({ texto: String(valor ?? ''), montar });
+    return partes.map((parte, i) => {
+      const { html, classes } = montar(parte, i, i === partes.length - 1, partes.length);
+      return emPagina(i ? `${campo}-${i + 1}` : campo, html, classes);
+    });
+  }
+  paginas.push(...folhasDeTexto('resumo', dados.resumo, 'Escreva aqui o resumo do trabalho.', {
+    cabecalho: '<header class="capitulo capitulo-pos-textual"><span class="tit">Resumo</span></header>',
+    corpo: (campo, classe) => `<div class="ita-resumo"><p class="par-literal ${classe}">${campo}</p>`,
+    fecho: `<p class="par-literal palavras-chave"><b>Palavras-chave:</b> ${editavel(id, 'palavrasChave', dados.palavrasChave, 'palavra-chave 1; palavra-chave 2', { unica: true })}</p></div>`,
+    fechaSemFecho: '</div>',
+  }));
+  paginas.push(...folhasDeTexto('abstract', dados.abstract, 'Write the abstract here.', {
+    cabecalho: '<header class="capitulo capitulo-pos-textual"><span class="tit">Abstract</span></header>',
+    corpo: (campo, classe) => `<div class="ita-resumo"><p class="par-literal ${classe}">${campo}</p>`,
+    fecho: `<p class="par-literal palavras-chave"><b>Keywords:</b> ${editavel(id, 'keywords', dados.keywords, 'keyword 1; keyword 2', { unica: true })}</p></div>`,
+    fechaSemFecho: '</div>',
+  }));
 
   // --- 5. Listas -------------------------------------------------------------
   const listas = entradasListasIta({ blocks, dados, numeros, renderizar });
@@ -320,7 +342,10 @@ export function paginaFolhaRegistroTeseIta({ id = '', dados = {} }: { id?: strin
   if (!folhaRegistroAtiva(dados)) return null;
   const ed = (campo: string, valor: unknown, placeholder = '', opcoes: OpcoesEditavelTese = {}) =>
     editavel(id, campo, valor, placeholder, opcoes);
-  const pagina = emPagina('__registro', htmlFolhaRegistroTeseIta({ id, dados, ed }), 'folha-registro-pagina ita-frd-pagina');
+  const montar = (estiloResumo: string): string => htmlFolhaRegistroTeseIta({ id, dados, ed, estiloResumo });
+  const pagina = emPagina('__registro', montar(estiloDoResumoNoRegistro({
+    montar, classes: 'folha-registro-pagina ita-frd-pagina', seletor: '.ita-frd .valor.resumo td', alturaMm: 118,
+  })), 'folha-registro-pagina ita-frd-pagina');
   pagina.paginaEspecial!.semFolio = true;
   pagina.paginaEspecial!.titulo = 'Folha de Registro do Documento';
   pagina.titulo = 'Folha de Registro do Documento';
