@@ -87,7 +87,7 @@
    background:rgb(255 255 255 / 6%);border:1px solid rgb(255 255 255 / 16%);
    color:var(--editor-title-text,#f5f3f1);font-size:12px;border-radius:6px;
  }
- :root[data-bancada="sim"] .barra .barra-foco-acoes .barra-historico button{width:28px;padding:0;background:transparent;border-color:transparent;color:var(--editor-title-text,#f5f3f1)}
+ :root[data-bancada="sim"] .barra .barra-foco-acoes .barra-historico{display:none}
  :root[data-bancada="sim"] .barra .barra-foco-acoes button.principal{background:var(--editor-accent,#5267d8);color:var(--editor-on-accent,#fff);border-color:transparent;border-radius:20px;padding-inline:14px}
  :root[data-bancada="sim"] .barra .barra-foco-acoes button:hover:not(:disabled),
  :root[data-bancada="sim"] .barra>.barra-acao:hover{background:color-mix(in srgb,var(--editor-title-text) 9%,transparent)}

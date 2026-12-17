@@ -1,11 +1,34 @@
 import { obterComandosInsercao } from './comandos-insercao.ts';
 import { MENUS } from '../../svelte/src/menus/menus-da-barra.ts';
 import { comandoPrincipal, desenhoDoSimbolo, simboloDoComando, type ComandoRibbon } from './ribbon-icones.mts';
+import { fonteInline, permiteFonteInline } from '../fontes-inline.mts';
 type Comando = ComandoRibbon & {
     rotulo: string;
     formato?: boolean;
     submenu?: boolean;
+    soIcone?: boolean;
+    tipografia?: 'fonte' | 'tamanho';
 };
+const ICONE_CADEADO = '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 1a2 2 0 0 1 2 2v4H6V3a2 2 0 0 1 2-2m3 6V3a3 3 0 0 0-6 0v4a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2M5 8h6a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1"/></svg>';
+function tipografiaDoModelo(): { fonte: string; tamanho: string } {
+    const estiloRaiz = getComputedStyle(document.documentElement);
+    const papel = document.querySelector<HTMLElement>('#paginas .papel');
+    const mancha = estiloRaiz.getPropertyValue('--mancha-font').trim();
+    const familiaBruta = mancha || (papel ? getComputedStyle(papel).fontFamily : '') || 'TeX Gyre Heros';
+    const fonte = familiaBruta.split(',')[0].replace(/["']/g, '').trim() || 'Fonte';
+    const corpo = estiloRaiz.getPropertyValue('--corpo').trim();
+    const matchPt = corpo.match(/([\d.]+)\s*pt/i);
+    let tamanho = '';
+    if (matchPt) {
+        const pt = Math.round(Number(matchPt[1]) * 10) / 10;
+        const arredondado = Math.abs(pt - Math.round(pt)) <= 0.1 ? String(Math.round(pt)) : String(pt).replace('.', ',');
+        tamanho = `${arredondado} pt`;
+    } else if (papel) {
+        const px = parseFloat(getComputedStyle(papel).fontSize);
+        if (px > 0) tamanho = `${Math.round(px * 0.75)} pt`;
+    }
+    return { fonte, tamanho: tamanho || '12 pt' };
+}
 type Grupo = {
     categoria: string;
     titulo: string;
@@ -17,9 +40,10 @@ const categoriasEditor = ['Arquivo', 'Início', 'Inserir', 'Layout', 'Revisão',
 function catalogo(): Grupo[] {
     const grupos: Grupo[] = [
         { categoria: 'Início', titulo: 'Área de transferência', comandos: [{ rotulo: 'Colar', clipboard: 'colar', principal: true }, { rotulo: 'Copiar', clipboard: 'copiar' }] },
-        { categoria: 'Início', titulo: 'Histórico', comandos: [alvo('#desfazer', 'Desfazer'), alvo('#refazer', 'Refazer')] },
+        { categoria: 'Início', titulo: 'Histórico', comandos: [{ ...alvo('#desfazer', 'Desfazer'), soIcone: true }, { ...alvo('#refazer', 'Refazer'), soIcone: true }] },
         { categoria: 'Início', titulo: 'Formatação', comandos: [
-            { seletor: '#fmt-barra [aria-controls="fmt-fontes"]', rotulo: 'Fonte', formato: true },
+            { seletor: '#fmt-barra [aria-controls="fmt-fontes"]', rotulo: 'Fonte', formato: true, tipografia: 'fonte' },
+            { rotulo: 'Tamanho da fonte', formato: true, tipografia: 'tamanho' },
             { seletor: '[data-fmt="bold"]', rotulo: 'Negrito', formato: true },
             { seletor: '[data-fmt="italic"]', rotulo: 'Itálico', formato: true },
             { seletor: '[data-fmt="underline"]', rotulo: 'Sublinhado', formato: true },
@@ -115,15 +139,25 @@ export function montarRibbonEditor(): RibbonEditor {
             b.type = 'button';
             b.className = 'ribbon-ferramenta ' + (principal ? 'ribbon-ferramenta-principal' : 'ribbon-ferramenta-pequena');
             b.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">${desenhoDoSimbolo(simboloDoComando(c))}</svg>`;
-            const label = document.createElement('span');
-            label.textContent = c.rotulo;
-            b.append(label);
-            if (c.formato) {
+            if (c.soIcone) {
                 b.setAttribute('aria-label', c.rotulo);
-                b.innerHTML = ({ Fonte: 'Fonte ▾', Negrito: '<b>N</b>', Itálico: '<i>I</i>', Sublinhado: '<u>S</u>' } as Record<string,string>)[c.rotulo];
+                b.dataset.soIcone = 'sim';
+            } else {
+                const label = document.createElement('span');
+                label.textContent = c.rotulo;
+                b.append(label);
+            }
+            if (c.tipografia) {
+                b.setAttribute('aria-label', c.rotulo);
+                b.dataset.ribbonTipografia = c.tipografia;
+                b.innerHTML = '<span class="ribbon-tipografia-valor"></span><span class="ribbon-tipografia-indicador" aria-hidden="true"></span>';
+            }
+            else if (c.formato) {
+                b.setAttribute('aria-label', c.rotulo);
+                b.innerHTML = ({ Negrito: '<b>N</b>', Itálico: '<i>I</i>', Sublinhado: '<u>S</u>' } as Record<string,string>)[c.rotulo];
             }
             b.title = c.rotulo;
-            b.dataset.ribbonTarget = c.seletor ?? (c.insercao ? `inserir:${c.insercao}` : c.clipboard ? `clipboard:${c.clipboard}` : c.aparencia ? 'aparencia' : `painel:${c.painel}`);
+            b.dataset.ribbonTarget = c.seletor ?? (c.tipografia ? `tipografia:${c.tipografia}` : c.insercao ? `inserir:${c.insercao}` : c.clipboard ? `clipboard:${c.clipboard}` : c.aparencia ? 'aparencia' : `painel:${c.painel}`);
             if (c.submenu) { b.setAttribute('aria-haspopup', 'dialog'); b.setAttribute('aria-expanded', 'false'); }
             comandos.set(b, c);
             (principal ? tools : pilha).append(b);
@@ -331,7 +365,50 @@ export function montarRibbonEditor(): RibbonEditor {
     function sincronizar() {
         const insercao = obterComandosInsercao();
         const disponiveis = new Set(insercao?.listar().map(item => item.id));
+        const { fonte: fonteModelo, tamanho: tamanhoModelo } = tipografiaDoModelo();
+        const perfilAtual = document.documentElement.dataset.perfilDocumento;
+        const fontesLivres = document.documentElement.dataset.fontesInline === 'sim'
+            || (document.documentElement.dataset.fontesInline !== 'nao' && permiteFonteInline(perfilAtual));
+        const noSelecao = selecaoSalva?.commonAncestorContainer;
+        const elSelecao = noSelecao ? (noSelecao instanceof Element ? noSelecao : noSelecao.parentElement) : null;
+        const idFonteSelecao = elSelecao?.closest<HTMLElement>('[data-fonte-inline]')?.dataset.fonteInline;
+        const fonteAtual = fontesLivres && idFonteSelecao && idFonteSelecao !== 'padrao'
+            ? (fonteInline(idFonteSelecao)?.nome ?? fonteModelo)
+            : fonteModelo;
         for (const [b, c] of comandos) {
+            if (c.tipografia === 'tamanho') {
+                const valor = b.querySelector('.ribbon-tipografia-valor');
+                const indicador = b.querySelector('.ribbon-tipografia-indicador');
+                if (valor) valor.textContent = tamanhoModelo;
+                if (indicador) indicador.innerHTML = ICONE_CADEADO;
+                b.hidden = false;
+                b.disabled = true;
+                b.dataset.fixo = 'sim';
+                b.title = `Tamanho da fonte fixado pelo modelo (${tamanhoModelo}). Não pode ser alterado neste template.`;
+                b.setAttribute('aria-label', `Tamanho da fonte: ${tamanhoModelo} (fixado pelo modelo)`);
+                continue;
+            }
+            if (c.tipografia === 'fonte') {
+                const valor = b.querySelector('.ribbon-tipografia-valor');
+                const indicador = b.querySelector('.ribbon-tipografia-indicador');
+                if (valor) valor.textContent = fonteAtual;
+                b.hidden = false;
+                if (!fontesLivres) {
+                    if (indicador) indicador.innerHTML = ICONE_CADEADO;
+                    b.disabled = true;
+                    b.dataset.fixo = 'sim';
+                    b.title = `Fonte fixada pelo modelo (${fonteAtual}). Não pode ser alterada neste template.`;
+                    b.setAttribute('aria-label', `Fonte: ${fonteAtual} (fixada pelo modelo)`);
+                } else {
+                    const alvo = c.seletor ? document.querySelector<HTMLButtonElement>(c.seletor) : null;
+                    if (indicador) indicador.textContent = '▾';
+                    b.disabled = !alvo || alvo.disabled || !!document.getElementById('fmt-barra')?.hidden;
+                    b.dataset.fixo = 'nao';
+                    b.title = b.disabled ? `Fonte do modelo (${fonteAtual}). Selecione um trecho para alterar.` : (alvo?.title || 'Fonte do trecho selecionado');
+                    b.setAttribute('aria-label', 'Fonte');
+                }
+                continue;
+            }
             if (c.insercao) { b.disabled = !insercao?.permitido(); b.hidden = !disponiveis.has(c.insercao); continue; }
             if (c.clipboard) {
                 b.disabled = !campoSalvo?.isConnected || !selecaoSalva || (c.clipboard === 'copiar' && selecaoSalva.collapsed) || !navigator.clipboard;
@@ -363,6 +440,7 @@ export function montarRibbonEditor(): RibbonEditor {
     const observer = new MutationObserver(sincronizar);
     for (const alvo of document.querySelectorAll('#mobile-editor-menus,#fmt-barra,.barra-historico'))
         observer.observe(alvo, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled', 'hidden', 'aria-checked', 'aria-pressed', 'title'] });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-perfil-documento', 'data-fontes-inline'] });
     document.addEventListener('meutemplate:insercao-atualizada', () => {
         grupos = catalogo(); desenharGrupos(); sincronizar(); selecionarCategoria(categoriaAtual, false);
     }, { signal });
