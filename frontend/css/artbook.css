@@ -1191,6 +1191,97 @@ html[data-perfil-documento="artbook"][data-folha-exercicios="uma-coluna"] .grade
   border-style: solid;
   border-radius: 0;
 }
+/* Capa editorial em página inteira (Nuwell-Report / titlepage):
+   faixa superior sangrada de 14 mm (#006C65) e faixa inferior de 27 mm (#ECF5F3). */
+.papel:has(> .papel-capa-editorial) {
+  padding: 0;
+}
+.pagina-pretextual.papel-capa-editorial {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.papel-capa-editorial .capa-folha {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: #fff;
+  font-family: var(--nr-sans, 'Libertinus Sans', 'Hanken Grotesk', 'TeX Gyre Heros', sans-serif);
+  color: var(--nr-tinta, #163447);
+  text-align: left;
+}
+.papel-capa-editorial .capa-faixa-topo {
+  flex: 0 0 14mm;
+  width: 100%;
+  background: var(--nr-mar, #006C65);
+}
+.papel-capa-editorial .capa-faixa-base {
+  flex: 0 0 27mm;
+  width: 100%;
+  background: var(--nr-fundo, #ECF5F3);
+}
+.papel-capa-editorial .capa-corpo {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  padding: 49mm 24mm 18mm;
+  box-sizing: border-box;
+}
+.papel-capa-editorial .capa-bloco-superior {
+  display: flex;
+  flex-direction: column;
+}
+.papel-capa-editorial .capa-etiqueta {
+  font-size: 12pt;
+  font-weight: 700;
+  letter-spacing: .04em;
+  color: var(--nr-mar, #006C65);
+  margin: 0 0 8mm;
+}
+.papel-capa-editorial .capa-titulo {
+  margin: 0 0 10mm;
+  font-family: inherit;
+  font-size: 32pt;
+  line-height: 38pt;
+  font-weight: 700;
+  color: var(--nr-tinta, #163447);
+  text-align: left;
+}
+.papel-capa-editorial .capa-subtitulo {
+  font-size: 14.5pt;
+  line-height: 20pt;
+  font-weight: 400;
+  color: var(--nr-tinta, #163447);
+  margin: 0;
+}
+.papel-capa-editorial .capa-bloco-inferior {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3mm;
+}
+.papel-capa-editorial .capa-descricao {
+  font-size: 12pt;
+  line-height: 16pt;
+  color: var(--nr-tinta, #163447);
+}
+.papel-capa-editorial .capa-data {
+  font-size: 11pt;
+  line-height: 15pt;
+  color: var(--nr-tinta, #163447);
+}
+.papel-capa-editorial [data-placeholder]:empty::before {
+  content: attr(data-placeholder);
+  opacity: .38;
+}
+
 /* Diagrama CUDA: tinta e padrões explícitos para impressão P&B. */
 }
 

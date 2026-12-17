@@ -45,7 +45,7 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
   // A pós-graduação do ITA conta figura/tabela/equação por capítulo, como o TG
   // (o modelo traz "FIGURA 1.2" e "TABELA 4.1"). O UNIFESP conta tudo em
   // sequência contínua ("Figura 1", "Tabela 1", norma 3), como o Artbook.
-  const numerarPorCapitulo = tgIta || doc.estilo?.id === 'tese-ita';
+  const numerarPorCapitulo = tgIta || doc.estilo?.id === 'tese-ita' || doc.estilo?.id === 'nuwell-report';
   const contagemPorCapitulo: Record<string, number> = { figura: 0, equacao: 0, tabela: 0, quadro: 0 };
   const contagensPosTextuais = new Map<string, any>();
 
@@ -124,6 +124,10 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
    */
   const numeradores: Record<string, (b: any) => void> = {
     capitulo(b) {
+      if (b.dados?.semNumero) {
+        numeros.set(b.id, '');
+        return;
+      }
       contagem.capitulo += 1;
       contagem.secao = 0;
       contagem.subsecao = 0;
@@ -139,6 +143,7 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
       numeros.set(b.id, b.dados.numero || String(contagem.capitulo));
     },
     secao(b) {
+      if (b.dados?.semNumero) { numeros.set(b.id, ''); return; }
       const pos = numeroDeSecaoPosTextual(b, 'secao');
       if (pos) { numeros.set(b.id, pos); return; }
       contagem.secao += 1;
@@ -148,6 +153,7 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
         ? String(contagem.secao) : `${prefixoAtual()}.${contagem.secao}`);
     },
     subsecao(b) {
+      if (b.dados?.semNumero) { numeros.set(b.id, ''); return; }
       const pos = numeroDeSecaoPosTextual(b, 'subsecao');
       if (pos) { numeros.set(b.id, pos); return; }
       contagem.subsecao += 1;
@@ -155,6 +161,7 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
       numeros.set(b.id, `${prefixoAtual()}.${contagem.secao}.${contagem.subsecao}`);
     },
     subsubsecao(b) {
+      if (b.dados?.semNumero) { numeros.set(b.id, ''); return; }
       const pos = numeroDeSecaoPosTextual(b, 'subsubsecao');
       if (pos) { numeros.set(b.id, pos); return; }
       contagem.subsubsecao += 1;
@@ -191,13 +198,14 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
       numeros.set(b.id, `${N('Programa')} ${contagem.programa}`);
     },
     prancha(b) {
-      // Nos templates acadêmicos a prancha é UMA figura composta; Artbook
-      // mantém a numeração individual das figuras da página inteira.
-      if (doc.estilo?.id && doc.estilo.id !== 'artbook') {
+      // Nos templates acadêmicos (ou prancha `noTexto`) a prancha é UMA figura composta;
+      // Artbook em página inteira mantém a numeração individual das figuras.
+      if (b.dados?.noTexto || (doc.estilo?.id && doc.estilo.id !== 'artbook')) {
         const figuras = linhasComFigura(b.dados);
         if (figuras.length) {
           const numero = proximoNumero('figura');
           numeros.set(b.id, `${N('Figura')} ${numero}`);
+          registrarRotulo(b.dados?.etiqueta, 'figura', 'Figura', numero, b.id);
           figuras.forEach((linha, i) => {
             const parte = figuras.length > 1 ? `${numero}(${letraDaSubfigura(i)})` : numero;
             numeros.set(`${b.id}:${linha.id}:figura`, `${N('Figura')} ${parte}`);

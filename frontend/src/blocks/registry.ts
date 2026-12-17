@@ -46,6 +46,7 @@ import { espacoResposta } from './registry/blocos/espaco-resposta.ts';
 import { questao } from './registry/blocos/questao.ts';
 import { exercicioTitulo } from './registry/blocos/exercicio-titulo.ts';
 import { figura } from './registry/blocos/figura.ts';
+import { capa } from './registry/blocos/capa.ts';
 import { objeto3d } from './registry/blocos/objeto-3d.ts';
 import { pretextuaisIta } from './registry/blocos/pretextuais-ita.ts';
 import { pretextuaisFapesp } from './registry/blocos/pretextuais-fapesp.ts';
@@ -101,6 +102,7 @@ export const blocks: Record<string, DefinicaoBloco> = {
   questao,
   'exercicio-titulo': exercicioTitulo,
   figura,
+  capa,
   'objeto-3d': objeto3d,
   'pretextuais-ita': pretextuaisIta,
   'pretextuais-fapesp': pretextuaisFapesp,

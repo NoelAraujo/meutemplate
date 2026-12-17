@@ -100,6 +100,7 @@ const POR_INSERCAO: Record<string, SimboloRibbon> = {
   "citacao": "quote",
   "equacao": "calculator",
   "figura": "image",
+  "capa": "layout-text-window",
   "linha-do-tempo": "signpost-2",
   "tabela": "table",
   "codigo": "code",

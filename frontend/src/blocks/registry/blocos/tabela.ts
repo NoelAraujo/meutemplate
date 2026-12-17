@@ -81,7 +81,7 @@ export const tabela: DefinicaoBloco = {
     // As regras do IBGE valem para os perfis ACADÊMICOS. No Artbook a legenda
     // pertence à tabela INTEIRA (sai uma vez, no fim) — comportamento antigo,
     // que o teste da tabela comprida prende.
-    const academico = ['tg-ita', 'tcc-unip', 'tese-ita', 'tese-unifesp'].includes(String(perfil));
+    const academico = ['tg-ita', 'tcc-unip', 'tese-ita', 'tese-unifesp', 'nuwell-report'].includes(String(perfil));
     const unifesp = perfil === 'tese-unifesp';
     const itaPos = perfil === 'tese-ita';
     const unip = perfil === 'tcc-unip';

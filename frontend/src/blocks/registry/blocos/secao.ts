@@ -22,14 +22,17 @@ export const secao: DefinicaoBloco = {
   // \needspace{10\baselineskip} (l.937): o título tem de arrastar consigo
   // as 10 linhas seguintes, senão muda de página.
   precisaDepois: 10,
-  fatias: (b, ctx) => [{
-    tipo: TIPO_BLOCO.SECAO, id: b.id, nome: 'Seção',
-    html: `<header class="secao"${attr(b, secao)}>`
-      + `<span class="num">${esc(ctx.numeros?.get(b.id) || '')}</span>`
-      + `<span class="tit"${editavel(b, 'titulo')}>`
-      + `${comMarcas({ texto: b.dados?.titulo, ctx, bloco: b, campo: 'titulo' })}</span></header>`,
-    notas: [], fatiar: null,
-  }],
+  fatias: (b, ctx) => {
+    const num = b.dados?.semNumero ? '' : (ctx.numeros?.get(b.id) || '');
+    return [{
+      tipo: TIPO_BLOCO.SECAO, id: b.id, nome: 'Seção',
+      html: `<header class="secao"${attr(b, secao)}>`
+        + (num ? `<span class="num">${esc(num)}</span>` : '')
+        + `<span class="tit"${editavel(b, 'titulo')}>`
+        + `${comMarcas({ texto: b.dados?.titulo, ctx, bloco: b, campo: 'titulo' })}</span></header>`,
+      notas: [], fatiar: null,
+    }];
+  },
   toTeX: (b, ctx) => `\\subheading{${ctx.numeros?.get(b.id) || ''}}{${paraLaTeX(b.dados?.titulo || '')}}`
     + (normalizarEtiquetaLatex(b.dados?.etiqueta) ? `\\label{${normalizarEtiquetaLatex(b.dados?.etiqueta)}}` : ''),
   resumo: (b, ctx) => `${ctx.numeros?.get(b.id) || ''} ${String(b.dados?.titulo ?? '')}`,

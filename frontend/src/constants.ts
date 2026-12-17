@@ -63,6 +63,7 @@ export const TIPO_BLOCO = {
   // modelo) e os blocos comuns seguintes até o próximo `folha`/`capitulo` são
   // o conteúdo dela (ver blocks/folha-atividade.mts).
   FOLHA: 'folha',
+  CAPA: 'capa',
   PRETEXTUAIS_FAPESP: 'pretextuais-fapesp',
   PRETEXTUAIS_ITA: 'pretextuais-ita',
   PRETEXTUAIS_UNIP: 'pretextuais-unip',

@@ -78,25 +78,25 @@ html[data-composicao="uma-coluna"] .grade > .coluna-texto {
 }
 html[data-composicao="uma-coluna"] .coluna > .fluxo { display: block; flex: 0 0 auto; }
 
-/* Figura composta: prancha reutilizada como figura acadêmica com partes. */
-html[data-composicao="uma-coluna"] .figura-composta { margin: 0 auto; width: 100%; }
-html[data-composicao="uma-coluna"] .figura-composta .subfiguras {
+/* Figura composta: prancha reutilizada como figura com subfiguras no fluxo do texto. */
+.figura-composta { margin: 0 auto; width: 100%; }
+.figura-composta .subfiguras {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center; justify-items: center; gap: 10pt 12pt;
 }
-html[data-composicao="uma-coluna"] .figura-composta .subfiguras-unica { grid-template-columns: 1fr; }
-html[data-composicao="uma-coluna"] .figura-composta .subfigura { width: 100%; min-width: 0; text-align: center; }
-html[data-composicao="uma-coluna"] .figura-composta .figura-imagem-wrap { margin: 0 auto; }
-html[data-composicao="uma-coluna"] .figura-composta .figura-imagem-wrap img { max-width: 100%; height: auto; }
-html[data-composicao="uma-coluna"] .figura-composta .subfigura-equacao { display: flex; min-height: 24pt; align-items: center; justify-content: center; overflow-x: auto; }
-html[data-composicao="uma-coluna"] .figura-composta .subfigura-equacao .mat-exibicao { margin: 0; }
-html[data-composicao="uma-coluna"] .figura-composta .subfigura-letra { display: block; font-size: var(--pequeno); line-height: 1.2; }
-html[data-composicao="uma-coluna"] .figura-composta .legenda-composta { display: block; text-align: left; margin-top: 8pt; }
+.figura-composta .subfiguras-unica { grid-template-columns: 1fr; }
+.figura-composta .subfigura { width: 100%; min-width: 0; text-align: center; }
+.figura-composta .figura-imagem-wrap { margin: 0 auto; }
+.figura-composta .figura-imagem-wrap img { max-width: 100%; height: auto; }
+.figura-composta .subfigura-equacao { display: flex; min-height: 24pt; align-items: center; justify-content: center; overflow-x: auto; }
+.figura-composta .subfigura-equacao .mat-exibicao { margin: 0; }
+.figura-composta .subfigura-letra { display: block; font-size: var(--pequeno); line-height: 1.2; }
+.figura-composta .legenda-composta { display: block; text-align: left; margin-top: 8pt; }
 /* O separador do título não depende do crédito das subfiguras. */
-html[data-composicao="uma-coluna"] .figura-composta .legenda-composta > .travessao { display: inline; white-space: pre; }
-html[data-composicao="uma-coluna"] .figura-composta .legenda-composta > .texto { display: inline; margin: 0; }
-html[data-composicao="uma-coluna"] .figura-composta .subfiguras-legenda { margin-top: 3pt; font-size: var(--pequeno); line-height: var(--pequeno-ent); }
-html[data-composicao="uma-coluna"] .figura-composta-editor .prancha-adicionar {
+.figura-composta .legenda-composta > .travessao { display: inline; white-space: pre; }
+.figura-composta .legenda-composta > .texto { display: inline; margin: 0; }
+.figura-composta .subfiguras-legenda { margin-top: 3pt; font-size: var(--pequeno); line-height: var(--pequeno-ent); }
+.figura-composta-editor .prancha-adicionar {
   position: static; display: flex; gap: 6px; margin-top: 4px;
 }
 

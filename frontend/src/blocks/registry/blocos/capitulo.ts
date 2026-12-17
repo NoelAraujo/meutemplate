@@ -19,14 +19,17 @@ export const capitulo: DefinicaoBloco = {
   defaults: defaultsDoTipo(TIPO_BLOCO.CAPITULO),
   colunaPadrao: COLUNA.TEXTO,
   espacos: { antes: 0, depois: 0 },
-  fatias: (b, ctx) => [{
-    tipo: TIPO_BLOCO.CAPITULO, id: b.id, nome: 'Cabeçalho de capítulo',
-    html: `<header class="capitulo"${attr(b, capitulo)}>`
-      + `<span class="num"${editavel(b, 'numero')}>${esc(ctx.numeros?.get(b.id) || b.dados?.numero || '')}</span>`
-      + `<span class="tit"${editavel(b, 'titulo')}>`
-      + `${comMarcas({ texto: b.dados?.titulo, ctx, bloco: b, campo: 'titulo' })}</span></header>`,
-    notas: [], fatiar: null,
-  }],
+  fatias: (b, ctx) => {
+    const num = b.dados?.semNumero ? '' : (ctx.numeros?.get(b.id) || b.dados?.numero || '');
+    return [{
+      tipo: TIPO_BLOCO.CAPITULO, id: b.id, nome: 'Cabeçalho de capítulo',
+      html: `<header class="capitulo"${attr(b, capitulo)}>`
+        + (num ? `<span class="num"${editavel(b, 'numero')}>${esc(num)}</span>` : '')
+        + `<span class="tit"${editavel(b, 'titulo')}>`
+        + `${comMarcas({ texto: b.dados?.titulo, ctx, bloco: b, campo: 'titulo' })}</span></header>`,
+      notas: [], fatiar: null,
+    }];
+  },
   toTeX: (b, ctx) => `\\clearpage\n\\chapterhead{${ctx.numeros?.get(b.id) || b.dados?.numero || ''}}`
     + `{${paraLaTeX(b.dados?.titulo || '')}}`
     + (normalizarEtiquetaLatex(b.dados?.etiqueta) ? `\\label{${normalizarEtiquetaLatex(b.dados?.etiqueta)}}` : ''),

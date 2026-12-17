@@ -16,6 +16,8 @@ export const prancha: DefinicaoBloco = {
   fields: [
     { key: 'modelo', label: 'Modelo da página', tipo: 'modelos',
       dica: 'o mockup distribui as figuras na mancha; "Livre" são as linhas de figura e código' },
+    { key: 'noTexto', label: 'No fluxo do texto (figura composta)', tipo: 'alternancia',
+      dica: 'exibe as subfiguras em grade dentro do texto em vez de ocupar uma página inteira' },
     { key: 'recorte', label: 'Recortar para preencher a célula', tipo: 'alternancia',
       dica: 'corta o excesso de cada figura para todas ficarem do mesmo tamanho (os mockups de grade e de colunas)' },
     { key: 'vao', label: 'Vão entre as figuras', tipo: TIPO_CAMPO.TEXTO,
@@ -62,7 +64,7 @@ export const prancha: DefinicaoBloco = {
    */
   fatias: (b, ctx) => {
     const perfil = ctx.documento?.estilo?.id;
-    if (perfil && perfil !== 'artbook') return fatiasDaPranchaComposta(b, ctx);
+    if (b.dados?.noTexto || (perfil && perfil !== 'artbook')) return fatiasDaPranchaComposta(b, ctx);
     const base = { tipo: TIPO_BLOCO.PRANCHA, id: b.id, nome: 'Prancha', html: '', notas: [], fatiar: null };
     const escuro = b.dados?.tema !== 'claro';
     const sangrar = sangrarAtivo(b.dados ?? {});
@@ -75,6 +77,8 @@ export const prancha: DefinicaoBloco = {
     }
     return [{ ...base, prancha: { escuro, raio: '0.62', sangrar, html: htmlDaPrancha(b, ctx) } }];
   },
-  toTeX: (b, ctx) => ctx.perfil && ctx.perfil !== 'artbook' ? toTeXDaFiguraComposta(b, ctx.perfil) : toTeXDaPrancha(b),
+  toTeX: (b, ctx) => (b.dados?.noTexto || (ctx.perfil && ctx.perfil !== 'artbook'))
+    ? toTeXDaFiguraComposta(b, ctx.perfil || 'artbook')
+    : toTeXDaPrancha(b),
   resumo: (b) => String(b.dados?.titulo || b.dados?.numero || '').trim(),
 };

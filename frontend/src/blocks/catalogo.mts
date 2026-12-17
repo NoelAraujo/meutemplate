@@ -35,6 +35,7 @@ export const TIPOS_CATALOGO: readonly MetadadosTipoBloco[] = [
   { tipo: 'linha-do-tempo', chaveCurta: 'L', nome: 'Linha do tempo', descricao: 'Eventos em sequência (ou proporcionais ao ano), com marcos em círculo preenchido.', aliases: ['timeline', 'cronologia', 'linha-tempo'] },
   { tipo: 'diagrama-cuda', nome: 'Diagrama CUDA', descricao: 'Representa grid, blocos e threads CUDA com coordenadas e índices globais calculados.', aliases: ['cuda', 'grid-cuda', 'threads-cuda'] },
   { tipo: 'pretextuais-fapesp', nome: 'Folhas de rosto · FAPESP', descricao: 'Identificação e resumo do projeto FAPESP; português e inglês no Auxílio Regular.', aliases: [], perfis: ['fapesp-regular', 'fapesp-bolsas'] },
+  { tipo: 'capa', nome: 'Capa', descricao: 'Capa editorial em página inteira (selo, título, subtítulo, autoria e data), sem número de página.', aliases: ['titlepage', 'cover'], perfis: ['nuwell-report', 'artbook', 'pagina-limpa', 'pagina-duas-colunas'] },
   { tipo: 'capitulo', chaveCurta: 'c', nome: 'Capítulo', descricao: 'Abre um capítulo do trabalho.', aliases: ['chapter'] },
   { tipo: 'secao', chaveCurta: 's', nome: 'Seção', descricao: 'Organiza o texto em uma seção.', aliases: ['section'] },
   { tipo: 'subsecao', nome: 'Subseção', descricao: 'Organiza o texto em uma subseção.', aliases: ['subsection'] },
@@ -55,7 +56,7 @@ export const TIPOS_CATALOGO: readonly MetadadosTipoBloco[] = [
   { tipo: 'questao', chaveCurta: 'Q', nome: 'Questão', descricao: 'Pergunta pronta para a folha de atividade: múltipla escolha, verdadeiro ou falso, ligar colunas, banco de palavras ou ordenar passos.', aliases: ['question', 'multipla-escolha', 'quiz'] },
   { tipo: 'exercicio-titulo', nome: 'Título de exercício', descricao: 'Dá nome e número automático ao exercício: 01 / Título.', aliases: ['exercise-title'] },
   { tipo: 'prancha', chaveCurta: 'P', nome: 'Prancha', descricao: 'Compõe uma página inteira com figuras e código.', aliases: ['plate'] },
-  { tipo: 'folha', chaveCurta: 'F', nome: 'Folha de atividade', descricao: 'Página inteira de atividade: cabeçalho, áreas de conteúdo e rodapé, com os blocos seguintes como conteúdo.', aliases: ['folha-atividade', 'worksheet', 'atividade'], perfis: ['artbook', 'pagina-limpa', 'pagina-duas-colunas'] },
+  { tipo: 'folha', chaveCurta: 'F', nome: 'Folha de atividade', descricao: 'Página inteira de atividade: cabeçalho, áreas de conteúdo e rodapé, com os blocos seguintes como conteúdo.', aliases: ['folha-atividade', 'worksheet', 'atividade'], perfis: ['artbook', 'pagina-limpa', 'pagina-duas-colunas', 'nuwell-report'] },
   { tipo: 'pretextuais-ita', chaveCurta: 'I', nome: 'Páginas pré-textuais · ITA', descricao: 'Gera as páginas pré-textuais do ITA: TG na graduação e folha de rosto, resumos, listas e sumário na pós-graduação.', aliases: ['ita-front-matter'], perfis: ['tg-ita', 'tese-ita'] },
   { tipo: 'pretextuais-unip', nome: 'Páginas pré-textuais · TCC UNIP', descricao: 'Gera as páginas pré-textuais do perfil TCC UNIP.', aliases: ['unip-front-matter'], perfis: ['tcc-unip'] },
   { tipo: 'pretextuais-unifesp', chaveCurta: 'U', nome: 'Páginas pré-textuais · UNIFESP', descricao: 'Gera as páginas pré-textuais da tese ou dissertação da UNIFESP.', aliases: ['unifesp-front-matter'], perfis: ['tese-unifesp'] },
@@ -89,6 +90,7 @@ const ano = String(new Date().getFullYear());
 const linguagem = 'Julia';
 const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = {
   'pretextuais-fapesp': { campos: [], defaults: { titulo: '', tituloIngles: '', pesquisador: '', instituicao: '', candidato: '', modalidade: 'Mestrado', resumo: '', abstract: '' } },
+  capa: { campos: [], defaults: { etiqueta: '', titulo: '', subtitulo: '', descricao: '', data: '' } },
   capitulo: {
     campos: [campo('numero', 'texto', 'Número impresso do capítulo.'), campo('prefixo', 'texto', 'Prefixo usado na numeração das seções.'), campo('titulo', 'texto', 'Título do capítulo.'), campo('etiqueta', 'texto', 'Etiqueta LaTeX para referências cruzadas.', { obrigatorio: false })],
     defaults: { numero: '', prefixo: '', titulo: 'Novo capítulo' },

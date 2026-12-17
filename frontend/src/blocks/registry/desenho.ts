@@ -35,6 +35,15 @@ export function legendaHTML({ bloco, ctx, rotulo, texto, campoLegenda = 'legenda
 }): string {
   const credito = incluirCredito ? creditoDe(bloco) : '';
   const perfil = ctx.documento?.estilo?.id;
+  if (perfil === 'nuwell-report') {
+    const autoriaPropria = credito.toLocaleLowerCase('pt-BR') === 'autoria própria';
+    const fonte = incluirCredito && credito && !autoriaPropria
+      ? ` <span class="credito"${editavel(bloco, 'credito')}>(${comMarcas({ texto: credito, ctx, bloco, campo: 'credito' })})</span>`
+      : '';
+    return `<figcaption class="legenda nr-legenda${classeExtra ? ' ' + classeExtra : ''}">`
+      + `<span class="rotulo">${rotulo}.</span> `
+      + `<span class="texto"${textoEditavel ? editavel(bloco, campoLegenda) : ''}>${texto}</span>${fonte}</figcaption>`;
+  }
   if (perfil === 'tese-unifesp') {
     // Norma 3 da UNIFESP: "Figura 1 – título" e a fonte na linha de baixo. O
     // formato genérico (rótulo -- crédito + texto) colava os dois na mesma
