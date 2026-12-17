@@ -472,7 +472,7 @@ html[data-perfil-documento="tg-ita"] .pretextual-adicionar-linha-lista {
    Quem prova é `testes/retrato-app.py --conferir-registro`. */
 html[data-perfil-documento="tg-ita"] .pagina-pretextual .folha-registro {
   position: absolute;
-  left: 25mm; top: 38mm; width: 159mm; height: 219mm;
+  left: 16.5mm; top: 30mm; width: 179mm; height: 241mm;
   margin: 0; padding: 0;
   border-collapse: collapse; table-layout: fixed;
   border: .75pt solid #000;
@@ -485,23 +485,23 @@ html[data-perfil-documento="tg-ita"] .pagina-pretextual .folha-registro th {
   border: .75pt solid #000; padding: 1mm;
   vertical-align: top; text-align: left; font-weight: 400;
 }
-html[data-perfil-documento="tg-ita"] .pagina-pretextual .folha-registro .registro-cabecalho { height: 14mm; }
+html[data-perfil-documento="tg-ita"] .pagina-pretextual .folha-registro .registro-cabecalho { height: 14.8mm; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual .folha-registro .registro-cabecalho th {
   vertical-align: middle; text-align: center; font-size: 12pt; line-height: 13.8pt;
 }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual .folha-registro .registro-cabecalho small { color: #f00; font-size: inherit; }
-html[data-perfil-documento="tg-ita"] .pagina-pretextual .folha-registro .registro-identificacao { height: 11.5mm; }
+html[data-perfil-documento="tg-ita"] .pagina-pretextual .folha-registro .registro-identificacao { height: 11.9mm; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual .folha-registro .registro-identificacao td { text-align: center; font-size: 9pt; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual .folha-registro strong {
   display: block; font-size: 8pt; line-height: 9.2pt; font-weight: 400;
 }
-html[data-perfil-documento="tg-ita"] .pagina-pretextual .folha-registro .registro-linha-5,
+html[data-perfil-documento="tg-ita"] .pagina-pretextual .folha-registro .registro-linha-5 { height: 12.2mm; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual .folha-registro .registro-linha-6,
-html[data-perfil-documento="tg-ita"] .pagina-pretextual .folha-registro .registro-linha-7 { height: 12mm; }
-html[data-perfil-documento="tg-ita"] .pagina-pretextual .folha-registro .registro-linha-8 { height: 10mm; }
-html[data-perfil-documento="tg-ita"] .pagina-pretextual .folha-registro .registro-linha-9 { height: 11mm; }
-html[data-perfil-documento="tg-ita"] .pagina-pretextual .folha-registro .registro-linha-10 { height: 23mm; }
-html[data-perfil-documento="tg-ita"] .pagina-pretextual .folha-registro .registro-linha-12 { height: 19mm; }
+html[data-perfil-documento="tg-ita"] .pagina-pretextual .folha-registro .registro-linha-7 { height: 11.9mm; }
+html[data-perfil-documento="tg-ita"] .pagina-pretextual .folha-registro .registro-linha-8 { height: 11.9mm; }
+html[data-perfil-documento="tg-ita"] .pagina-pretextual .folha-registro .registro-linha-9 { height: 14.5mm; }
+html[data-perfil-documento="tg-ita"] .pagina-pretextual .folha-registro .registro-linha-10 { height: 14.2mm; }
+html[data-perfil-documento="tg-ita"] .pagina-pretextual .folha-registro .registro-linha-12 { height: 11.9mm; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual .folha-registro .campo-registro p {
   margin: 1mm 0 0; padding: 0; text-indent: 0;
   font-size: 10pt; line-height: 11.5pt; text-align: left;
@@ -776,15 +776,16 @@ html[data-perfil-documento="tg-ita"][data-composicao] .referencia,
 html[data-perfil-documento="tg-ita"][data-composicao] .referencias .item {
   /* MEDIDO em tese.pdf p.23: 5,10 mm dentro da entrada e 7,71 mm entre a última
    * linha de uma e a primeira da seguinte — 2,61 mm de vão. */
-  margin: 0 0 2.61mm;
-  font: 400 var(--corpo)/var(--ita-simples) var(--mancha-font);
+  /* O paginador grava a margem inline (5pt entre parágrafos): o resto do vão (9,05pt no total) vai em padding. */
+  margin: 0; padding-bottom: 4.05pt; text-align: left; text-align-last: left;
+  font: 400 var(--corpo)/14.95pt var(--mancha-font);
   text-align: left;
   text-indent: 0;
 }
 html[data-perfil-documento="tg-ita"][data-composicao] .referencias { text-align: left; }
 /* A lista do abntex2 abre mais espaço depois do título que os outros blocos;
  * a margem tem de vencer o `--abaixo-capitulo` do título para valer. */
-html[data-perfil-documento="tg-ita"][data-composicao] .referencia:first-of-type { margin-top: 18.37mm; }
+html[data-perfil-documento="tg-ita"][data-composicao] .papel:has(.capitulo-referencias) .fluxo > .referencia:first-child { padding-top: 13.2mm; }
 html[data-perfil-documento="tg-ita"][data-composicao] .referencias .item:last-child { margin-bottom: 0; }
 html[data-perfil-documento="tg-ita"][data-composicao] .rodape {
   padding-top: var(--nota-ent);

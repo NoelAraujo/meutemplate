@@ -410,7 +410,7 @@ export function paginaFolhaRegistroIta({ id = '', dados = {} }: { id?: string; d
   const ed: EditorFolha = (campo, valor, placeholder, opcoes) => editavel(id, campo, valor, placeholder, opcoes as OpcoesEditavel);
   const montar = (estiloResumo: string): string => htmlFolhaRegistroIta({ id, dados, ed, estiloResumo });
   const pagina = emPagina(PAGINA_FOLHA_REGISTRO_ITA, montar(estiloDoResumoNoRegistro({
-    montar, classes: 'folha-registro-pagina', seletor: '.folha-registro', alturaMm: 219,
+    montar, classes: 'folha-registro-pagina', seletor: '.folha-registro', alturaMm: 241,
   })), 'folha-registro-pagina');
   // Sem fólio: o formulário é preenchido pela Biblioteca e não conta na
   // numeração (as outras folhas sem fólio são capa, rosto e ficha).

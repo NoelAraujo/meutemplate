@@ -343,6 +343,7 @@ export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas
       cabecalho: {
         id: '__referencias',
         tituloSecao: 'Referências',
+        marcaCorrente: ita ? 'REFERÊNCIAS' : undefined,
         html: '<header class="capitulo capitulo-referencias">'
           + '<span class="tit">Referências</span></header>',
       },
