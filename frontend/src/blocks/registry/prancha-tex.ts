@@ -4,7 +4,7 @@ import { PADRAO_CREDITO, gradeDoModelo, linhasComFigura, modeloPorId, recorteAti
 import type { CelulaFigura, LinhaPrancha, Modelo } from '../prancha.mts';
 import { creditoLinha, larguraDaFigura, mostrarTituloDaPrancha } from './desenho.ts';
 import type { BlocoComum } from './comum.ts';
-import { letraDaSubfigura, tituloDaFiguraComposta } from '../figura-composta.mts';
+import { lerRotuloDaSubfigura, letraDaSubfigura, rotuloAcimaDaSubfigura, tituloDaFiguraComposta } from '../figura-composta.mts';
 import { equacaoEmModoMatematico } from './equacao-figura.ts';
 import { identificacaoTeX, perfilAbnt } from './legenda-tex.ts';
 
@@ -23,6 +23,7 @@ export function toTeXDaFiguraComposta(b: BlocoComum, perfil?: unknown): string {
   const larguras = linhas.flatMap((spans) => spans.map((span) =>
     String(Number(((span / 12) * (spans.length > 1 ? 0.96 : 1)).toFixed(4)))));
   const titulo = paraLaTeX(tituloDaFiguraComposta(d));
+  const rotuloAcima = rotuloAcimaDaSubfigura(perfil);
   const partes = ['\\begin{sidefigure}'];
   partes.push('  \\refstepcounter{figure}');
   const subfiguras = figuras.map((linha, i) => {
@@ -39,8 +40,19 @@ export function toTeXDaFiguraComposta(b: BlocoComum, perfil?: unknown): string {
     const credito = creditoLinha(f).trim();
     const tipo = String(f.tipo || 'imagem');
     const equacao = String(f.equacaoLatex || '').trim();
-    return '\\begin{minipage}[c]{' + (larguras[i] || (composta ? '0.48' : '1')) + '\\linewidth}\n\\centering\n'
-      + (composta ? `\\refstepcounter{mtoSubfigura}\\label{${etiqueta || `fig:${b.id}-${letra.replace(/[()]/g, '')}`}}\\textbf{${letra}}\\par\n` : (etiqueta ? `\\label{${etiqueta}}\n` : ''))
+    const ancora = composta
+      ? `\\refstepcounter{mtoSubfigura}\\label{${etiqueta || `fig:${b.id}-${letra.replace(/[()]/g, '')}`}}`
+      : (etiqueta ? `\\label{${etiqueta}}` : '');
+    // O rótulo do Nuwell vem antes da imagem; nos demais, letra em cima e
+    // descrição embaixo.
+    const { temLetra, pontuacao } = lerRotuloDaSubfigura(f.legendaFigura);
+    const rotulo = (letra && !temLetra ? `\\textbf{${letra}} ` : '') + (pontuacao
+      ? `${paraLaTeX(pontuacao.rotulo)}\\hfill{\\color{faixa-${pontuacao.faixa}}${paraLaTeX(pontuacao.nota).replace('·', '\\textperiodcentered{}')}}` : texto);
+    const abertura = rotuloAcima
+      ? (rotulo ? `{\\raggedright\\sffamily\\footnotesize\\strut${ancora} ${rotulo}\\par}\\vspace{2pt}` : ancora) + '\n\\centering\n'
+      : '\\centering\n' + (composta ? `${ancora}\\textbf{${letra}}\\par\n` : (ancora ? `${ancora}\n` : ''));
+    return `\\begin{minipage}[${rotuloAcima ? 't' : 'c'}]{` + (larguras[i] || (composta ? '0.48' : '1')) + '\\linewidth}\n'
+      + abertura
       + (tipo === 'grafico' && pngGrafico
         ? `\\includegraphics[width=${largura}\\linewidth]{${pngGrafico}}\\par\n`
         : tipo === 'grafico' && equacao
@@ -48,7 +60,7 @@ export function toTeXDaFiguraComposta(b: BlocoComum, perfil?: unknown): string {
           : tipo === 'equacao' && equacao
         ? `$\\displaystyle ${equacaoEmModoMatematico(equacao)}$\\par\n`
         : (img ? `\\includegraphics[width=${largura}\\linewidth]{${img}}\\par\n` : ''))
-      + (texto ? `\\footnotesize ${letra ? `\\textbf{${letra} }` : ''}${texto}` : '')
+      + (texto && !rotuloAcima ? `\\footnotesize ${letra ? `\\textbf{${letra} }` : ''}${texto}` : '')
       + (credito && credito.toLocaleLowerCase('pt-BR') !== 'autoria própria' ? `\\par\\scriptsize ${paraLaTeX(credito)}` : '')
       + '\n\\end{minipage}';
   });

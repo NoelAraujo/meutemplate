@@ -1,7 +1,7 @@
 import { fatiaDeLinhas, medir } from '../../paginar.ts';
 import { gradeDoModelo, linhasComFigura, modeloPorId } from '../prancha.mts';
 import type { CelulaFigura, LinhaPrancha } from '../prancha.mts';
-import { letraDaSubfigura } from '../figura-composta.mts';
+import { lerRotuloDaSubfigura, letraDaSubfigura, rotuloAcimaDaSubfigura } from '../figura-composta.mts';
 import { textoSimples } from '../../inline.ts';
 import { htmlMatematica } from '../../matematica.ts';
 import { htmlDoQuadro, normalizarFigura } from '../../math/figuras.ts';
@@ -39,6 +39,7 @@ export function fatiasDaPranchaComposta(bloco: BlocoComum, ctx: ContextoBloco): 
     limites.push(spans.length);
   }
   const numero = esc(ctx.numeros?.get(bloco.id) || 'Figura');
+  const rotuloAcima = rotuloAcimaDaSubfigura(ctx.documento?.estilo?.id);
   const marca = (texto: unknown, campo: string): string => comMarcas({ texto: texto || '', ctx, bloco, campo });
   const partes = figuras.map((linha, indice) => {
     const dados: CelulaFigura = linha.figura ?? {};
@@ -66,6 +67,23 @@ export function fatiasDaPranchaComposta(bloco: BlocoComum, ctx: ContextoBloco): 
       : tipo === 'tikz'
         ? `<div class="sem-imagem">${esc(textoSemImagemTikz(String(bloco.id), String(linha.id), String(dados.tikz || '')))}</div>`
         : '<div class="sem-imagem">(figura)</div>';
+    if (rotuloAcima) {
+      const { temLetra, pontuacao } = lerRotuloDaSubfigura(dados.legendaFigura);
+      // Os dois spans são neutros para o leitor do campo (`paraMarcacao`): o
+      // rótulo continua um texto só, e o salvo não muda.
+      const texto = pontuacao
+        ? `<span>${marca(pontuacao.rotulo, campo)}</span> <span class="subfigura-pontuacao faixa-${pontuacao.faixa}">${marca(pontuacao.nota, campo)}</span>`
+        : marca(dados.legendaFigura, campo);
+      const rotulo = composto || String(dados.legendaFigura || '').trim()
+        ? `<div class="subfigura-rotulo">${letra && !temLetra ? `<span class="subfigura-letra">${letra}</span> ` : ''}`
+          + `<span class="subfigura-descricao${pontuacao ? ' com-pontuacao' : ''}"${editavel(bloco, campo)} data-placeholder="Descrição da parte">${texto}</span></div>`
+        : '';
+      return {
+        imagem: `<div class="subfigura subfigura-${esc(tipo)}" style="grid-column:span ${spans[indice] * colunasEfetivas / 12}"${atributos}>${rotulo}${desenho}`
+          + (fonte ? `<div class="credito"${editavel(bloco, creditoCampo)}>${marca(credito, creditoCampo)}</div>` : '') + '</div>',
+        legenda: '',
+      };
+    }
     return {
       imagem: `<div class="subfigura subfigura-${esc(tipo)}" style="grid-column:span ${spans[indice] * colunasEfetivas / 12}"${atributos}>${desenho}<span class="subfigura-letra">${letra}</span></div>`,
       legenda: `<span class="subfigura-descricao"${atributos}>${letra ? `<span>${letra} </span>` : ''}<span${editavel(bloco, campo)} data-placeholder="Descrição da parte">${marca(dados.legendaFigura, campo)}</span>${fonte ? `<span class="credito"${editavel(bloco, creditoCampo)}>${fonte}</span>` : ''}</span>`,
@@ -80,7 +98,8 @@ export function fatiasDaPranchaComposta(bloco: BlocoComum, ctx: ContextoBloco): 
       + `<div class="subfiguras${composto ? '' : ' subfiguras-unica'}" style="grid-template-columns:repeat(${colunasEfetivas},minmax(0,1fr))">${partes.slice(de, ate).map((p) => p.imagem).join('')}</div>`
       + `<figcaption class="legenda legenda-composta"><span class="rotulo">${numero}${de ? ' (continuação)' : ''}</span><span class="travessao">${ctx.documento?.estilo?.id === 'nuwell-report' ? '. ' : ' - '}</span>`
       + `<span class="texto"${de === 0 ? editavel(bloco, 'titulo') : ''} data-placeholder="Título da figura composta">${marca(bloco.dados?.titulo, 'titulo')}</span>`
-      + `<div class="subfiguras-legenda">${partes.slice(de, ate).map((p) => p.legenda).join('; ')}</div></figcaption></figure>`
+      + (rotuloAcima ? '' : `<div class="subfiguras-legenda">${partes.slice(de, ate).map((p) => p.legenda).join('; ')}</div>`)
+      + '</figcaption></figure>'
       + (de === 0 ? '<div class="prancha-adicionar"><button type="button" data-prancha-act="adicionar-figura">+ subfigura</button><button type="button" data-prancha-act="adicionar-codigo">+ código</button></div>' : '')
       + '</div>',
     fatiar(espaco: number) {

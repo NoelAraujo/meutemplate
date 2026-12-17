@@ -176,6 +176,44 @@ html[data-perfil-documento="nuwell-report"] .legenda-composta .texto {
   display: inline;
   margin: 0;
 }
+/* Subfiguras: o rótulo fica ACIMA da imagem (o `\tela` do white paper), com a
+   pontuação à direita na cor da faixa. O rótulo é um campo só, editável. */
+html[data-perfil-documento="nuwell-report"] .figura-composta .subfiguras { align-items: start; }
+html[data-perfil-documento="nuwell-report"] .subfigura-rotulo {
+  display: flex;
+  gap: 4pt;
+  margin-bottom: 3pt;
+  min-height: 12pt;
+  font-family: var(--nr-sans);
+  font-size: 9pt;
+  line-height: 12pt;
+  color: var(--nr-tinta);
+  text-align: left;
+}
+html[data-perfil-documento="nuwell-report"] .subfigura-rotulo > .subfigura-letra {
+  font-size: inherit;
+  line-height: inherit;
+  font-weight: 700;
+}
+html[data-perfil-documento="nuwell-report"] .subfigura-rotulo > .subfigura-descricao { flex: 1 1 auto; min-width: 0; }
+html[data-perfil-documento="nuwell-report"] .subfigura-descricao.com-pontuacao {
+  display: flex;
+  justify-content: space-between;
+  gap: 8pt;
+}
+html[data-perfil-documento="nuwell-report"] .subfigura-pontuacao { flex: none; }
+html[data-perfil-documento="nuwell-report"] .subfigura-pontuacao.faixa-simples { color: #5B7083; }
+html[data-perfil-documento="nuwell-report"] .subfigura-pontuacao.faixa-ok { color: #1F7A4D; }
+html[data-perfil-documento="nuwell-report"] .subfigura-pontuacao.faixa-atencao { color: #8A5A00; }
+html[data-perfil-documento="nuwell-report"] .subfigura-pontuacao.faixa-vermelho { color: #B3261E; }
+html[data-perfil-documento="nuwell-report"] .subfigura > .credito {
+  margin-top: 2pt;
+  font-family: var(--nr-sans);
+  font-size: 8.5pt;
+  line-height: 12pt;
+  color: var(--notegray);
+  text-align: left;
+}
 html[data-perfil-documento="nuwell-report"] .tabela-nota-geral {
   font-family: var(--nr-sans);
   font-size: 8.5pt;
@@ -259,21 +297,59 @@ html[data-perfil-documento="nuwell-report"] .tabela td {
   background: transparent;
 }
 
-/* Fólio no rodapé direito em sans negrito, sem régua superior do Artbook */
-html[data-perfil-documento="nuwell-report"] .folio .regua { display: none; }
-html[data-perfil-documento="nuwell-report"][data-composicao] .papel[data-paridade] .folio {
-  top: auto;
-  bottom: 12mm;
+/* Cabeçalho corrente e rodapé do Nuwell-Report (estilo.tex: fancyhdr) */
+html[data-perfil-documento="nuwell-report"] .folio { display: none; }
+html[data-perfil-documento="nuwell-report"] .nr-cabecalho {
+  position: absolute;
+  top: 11mm;
+  left: var(--m-lat);
+  right: var(--m-lat);
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12pt;
+  padding-bottom: 3pt;
+  border-bottom: .5pt solid var(--nr-tinta);
   font-family: var(--nr-sans);
+  font-size: 9pt;
+  line-height: 1.2;
+}
+html[data-perfil-documento="nuwell-report"] .nr-cab-esq {
+  font-weight: 700;
+  letter-spacing: .03em;
+  color: var(--nr-mar);
+  white-space: nowrap;
+}
+html[data-perfil-documento="nuwell-report"] .nr-cab-dir {
+  color: var(--nr-tinta);
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html[data-perfil-documento="nuwell-report"] .nr-rodape {
+  position: absolute;
+  bottom: 11mm;
+  left: var(--m-lat);
+  right: var(--m-lat);
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12pt;
+  font-family: var(--nr-sans);
+  font-size: 9pt;
+  line-height: 1.2;
+}
+html[data-perfil-documento="nuwell-report"] .nr-rod-esq {
+  color: var(--nr-mar);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html[data-perfil-documento="nuwell-report"] .nr-rod-dir {
   font-size: 9.5pt;
   font-weight: 700;
   color: var(--nr-tinta);
-  text-align: right;
+  flex: 0 0 auto;
 }
-html[data-perfil-documento="nuwell-report"][data-composicao] .papel[data-paridade] .folio .numero {
-  padding: 0;
-  text-align: right;
-}
-html[data-perfil-documento="nuwell-report"][data-composicao] .papel[data-paridade] .folio .numero .revista { display: none; }
-html[data-perfil-documento="nuwell-report"][data-composicao] .papel[data-paridade] .folio .numero .simples { display: inline; }
 }

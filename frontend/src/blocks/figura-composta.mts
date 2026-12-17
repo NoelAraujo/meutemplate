@@ -28,6 +28,31 @@ export function letraDaSubfigura(indice: number): string {
   return letra;
 }
 
+/** Só o Nuwell-Report põe o rótulo da subfigura ACIMA da imagem. */
+export function rotuloAcimaDaSubfigura(perfil: unknown): boolean {
+  return perfil === 'nuwell-report';
+}
+
+const FAIXAS: Record<string, string> = { simples: 'simples', ok: 'ok', 'atenção': 'atencao', vermelho: 'vermelho' };
+
+export interface RotuloDaSubfigura {
+  /** O rótulo já traz a letra dele ("A. Antes"): a automática seria repetição. */
+  temLetra: boolean;
+  /** `**rótulo** **37 · atenção**`: a pontuação vai à direita, na cor da faixa. */
+  pontuacao: { rotulo: string; nota: string; faixa: string } | null;
+}
+
+/** Lê o rótulo no formato do `\tela` do white paper do Nuwell. */
+export function lerRotuloDaSubfigura(legenda: unknown): RotuloDaSubfigura {
+  const texto = String(legenda ?? '').trim();
+  // Editado na folha, o negrito volta palavra a palavra: `**37** **·** **atenção**`.
+  const partes = /^(.*\S)\s+(\*\*\d[\d.,]*[\s*]*·[\s*]*(simples|ok|atenção|vermelho)\*\*)$/isu.exec(texto);
+  return {
+    temLetra: /^(?:\*\*)?[A-Z]\.(?:\*\*)?\s/u.test(texto),
+    pontuacao: partes ? { rotulo: partes[1], nota: partes[2], faixa: FAIXAS[partes[3].toLocaleLowerCase('pt-BR')] } : null,
+  };
+}
+
 /** Título geral explícito ou, na ausência dele, as descrições das partes. */
 export function tituloDaFiguraComposta(dados: DadosFiguraComposta | null | undefined): string {
   const titulo = String(dados?.titulo || '').trim();
