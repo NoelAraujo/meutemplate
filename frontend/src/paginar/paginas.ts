@@ -413,13 +413,16 @@ export function montarPaginas({ capitulos, M, registry, avisos, composicao = 'du
       // Cabeçalho CORRENTE da UNIFESP (norma 2.6, "se quiser"): as folhas de
       // continuação imprimem o nome da seção e a página no alto, à direita. A
       // folha de abertura não o leva — ela já traz o próprio título.
-      const corrente = (perfil === 'tese-unifesp' || perfil === 'nuwell-report') && !abreSecao && cap.cabecalho?.tituloSecao
-        ? cap.cabecalho.tituloSecao : undefined;
+      const corrente = (perfil === 'tese-ita' || perfil === 'tg-ita')
+        ? (!abreSecao ? cap.cabecalho?.marcaCorrente : undefined)
+        : (perfil === 'tese-unifesp' || perfil === 'nuwell-report') && !abreSecao && cap.cabecalho?.tituloSecao
+          ? cap.cabecalho.tituloSecao : undefined;
       paginas.push({
         secaoDocumento: cap.cabecalho?.id === '__referencias' ? 'bibliografia' : 'conteudo',
         capitulo: cabecalho,
         capituloId: cabecalho ? cap.cabecalho.id : undefined,
-        semFolio: perfil === 'tese-unifesp' && abreSecao ? true : undefined,
+        // ita.cls: a folha que abre o capítulo é `plain` (sem cabeçalho nem número), mas conta.
+        semFolio: (perfil === 'tese-unifesp' || perfil === 'tese-ita' || perfil === 'tg-ita') && abreSecao ? true : undefined,
         cabecalhoCorrente: corrente,
         nota, texto: tp,
       });
@@ -507,7 +510,7 @@ export function numerarFolios(paginas: any[], perfil = ''): void {
     // não no canto: guarda o número e não deixa o fólio aparecer duas vezes.
     if (p.cabecalhoCorrente) {
       p.numeroCorrente = `${folioContado}`;
-      if (perfil === 'tese-unifesp') {
+      if (perfil === 'tese-unifesp' || perfil === 'tese-ita' || perfil === 'tg-ita') {
         p.folio = ''; p.folioSimples = '';
         return;
       }

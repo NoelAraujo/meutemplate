@@ -118,6 +118,14 @@ export const PERFIS_ACADEMICOS: readonly string[] = Object.freeze([
  * Blocos -> capítulos, cada um com os dois maços de fatias (coluna de notas e
  * coluna de texto). A página de Referências entra como um capítulo a mais.
  */
+/** O `\leftmark` do cabeçalho `fancy` da ita.cls, sem marcação. */
+function marcaCorrenteIta(numero: string, titulo: string): string | undefined {
+  // `*itálico*` e `**negrito**` do título viram texto simples no cabeçalho.
+  const t = titulo.replace(/<[^>]*>/g, '').replace(/\*+/g, '').replace(/\s+/g, ' ').trim();
+  const m = numero ? `CAPÍTULO ${numero}. ${t}` : t;
+  return m.trim() ? m.toLocaleUpperCase('pt-BR') : undefined;
+}
+
 export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas, citacoes, numerosCitacao, estiloCitacao = 'autor-data', rotulos, composicao, colunaDoGrupo, fluxoEntreColunas }: any): any[] {
   const capitulos: any[] = [];
   const tccUnip = doc.estilo?.id === 'tcc-unip';
@@ -209,7 +217,12 @@ export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas
       atual = {
         // `tituloSecao` é o texto PURO do título: o cabeçalho corrente da UNIFESP
         // imprime o nome da seção nas folhas de continuação.
-        cabecalho: { html: registry.capitulo.fatias(b, ctx)[0].html, id: b.id, tituloSecao: titulo },
+        cabecalho: {
+          html: registry.capitulo.fatias(b, ctx)[0].html, id: b.id, tituloSecao: titulo,
+          // `\leftmark` da ita.cls (fancyhdr): "CAPÍTULO N. TÍTULO" em caixa alta
+          // (capítulo sem número: só o título). Texto cru — quem desenha escapa.
+          marcaCorrente: ita ? marcaCorrenteIta(String(ctx.numeros?.get(b.id) || ''), String(b.dados?.titulo || '')) : undefined,
+        },
         nota: [],
         texto: [],
         // O título NÃO se repete na página seguinte (a norma diz que não é

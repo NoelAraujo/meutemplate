@@ -160,6 +160,37 @@ html[data-perfil-documento="tese-ita"] .papel:is([data-estilo-pagina="plain"], [
   display: none;
 }
 
+/* CABEÇALHO CORRENTE (ita.cls l.952-957, estilo `fancy`): `\lhead{\leftmark}`
+ * à esquerda ("CAPÍTULO N. TÍTULO"), `\rhead{\thepage}` à direita e um fio de
+ * 0,5 pt (`\headrulewidth`) logo abaixo. Só nas folhas de continuação: a de
+ * abertura do capítulo, o sumário, as referências e as pós-textuais são `plain`. */
+html[data-perfil-documento="tese-ita"] .cabecalho-corrente {
+  position: absolute;
+  top: var(--folio-topo);
+  left: 30mm;
+  width: 160mm;
+  height: 5.6mm;
+  box-sizing: content-box;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  border-bottom: .5pt solid #000;
+  font: var(--corpo)/var(--ita-simples) var(--mancha-font);
+  color: #000;
+  white-space: nowrap;
+}
+html[data-perfil-documento="tese-ita"] .cabecalho-corrente .secao {
+  /* `.secao` também é a classe do título de seção: aqui é só texto corrido. */
+  font: inherit; font-weight: 400; text-transform: none; letter-spacing: normal; color: inherit; margin: 0; padding: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html[data-perfil-documento="tese-ita"] .cabecalho-corrente .separador { display: none; }
+html[data-perfil-documento="tese-ita"] .cabecalho-corrente .pagina { margin-left: auto; padding-left: 4mm; }
+html[data-perfil-documento="tese-ita"] .papel:is([data-estilo-pagina="plain"], [data-estilo-pagina="empty"]) .cabecalho-corrente {
+  display: none;
+}
+
 /* --- Títulos ---------------------------------------------------------------
  * \@makechapterhead (l.1316): `\vspace*{50pt}`, `\huge\bfseries \thechapter`,
  * `\Huge\bfseries #1`, `\vskip 40pt`. \@makeschapterhead (l.1031): o mesmo,
