@@ -111,20 +111,34 @@ export function htmlFolhasIniciaisIta({
   const autor = (i: number): string => ed(`autores.${i}`, autores[i], 'Nome completo do(a) autor(a)', { unica: true });
   const nomes = (): string => autores.map((_, i) => autor(i)).join('; ');
   const orientacao = apresentacaoOrientador(dados as DadosOrientacaoIta);
-  const orientador = (): string => (orientacao.titulo ? `${esc(orientacao.titulo)} ` : '')
+  // "Profa." sai com o "a" elevado, como a ita.cls (`Prof$^a$.`).
+  const tratamento = (t: string): string => esc(t).replace(/^Prof(a)\./u, 'Prof<sup>$1</sup>.');
+  const instituicaoDe = (papel: 'orientador' | 'coorientador'): string => texto(dados[`${papel}Instituicao`]);
+  const comInstituicao = (nome: string, papel: 'orientador' | 'coorientador'): string =>
+    (instituicaoDe(papel) ? `${nome} (${esc(instituicaoDe(papel))})` : nome);
+  const orientador = (): string => (orientacao.titulo ? `${tratamento(orientacao.titulo)} ` : '')
     + ed('orientador', texto(dados.orientador), `Nome completo ${orientacao.papel === 'Orientadora' ? 'da orientadora' : 'do orientador'}`);
   const dadosCo = { ...dados, orientacaoPessoa: 'coorientador' };
   const coorientacao = apresentacaoOrientador(dadosCo as DadosOrientacaoIta);
-  const coorientador = (): string => (coorientacao.titulo ? `${esc(coorientacao.titulo)} ` : '')
+  const coorientador = (): string => (coorientacao.titulo ? `${tratamento(coorientacao.titulo)} ` : '')
     + ed('coorientador', texto(dados.coorientador), `Nome completo ${coorientacao.papel === 'Co-orientadora' ? 'da co-orientadora' : 'do co-orientador'}`);
   const folhas = (): string => ed('folhas', texto(dados.folhas), '[número de folhas]', { unica: true });
   const assinatura = (nome: string, papel: string): string => `<div class="bloco-assinatura"><div class="linha-assinatura" aria-hidden="true"></div><p>${nome}</p><p>${papel}</p></div>`;
-  const assinaturas = autores.map((_, i) => assinatura(autor(i), 'Autor(a)'));
-  assinaturas.push(assinatura(orientador(), orientacao.papel));
-  if (temCoorientador) assinaturas.push(assinatura(coorientador(), coorientacao.papel));
+  const papelAutor = dados.autorGenero === 'feminino' ? 'Autora' : dados.autorGenero === 'masculino' ? 'Autor' : 'Autor(a)';
+  // Com a instituição informada a folha de aprovação imprime "Nome (ITA)", sem a titulação.
+  const nomeNaAprovacao = (papel: 'orientador' | 'coorientador'): string => (instituicaoDe(papel)
+    ? comInstituicao(ed(papel, texto(dados[papel]), 'Nome completo'), papel)
+    : (papel === 'orientador' ? orientador() : coorientador()));
+  const assinaturas = autores.map((_, i) => assinatura(autor(i), papelAutor));
+  assinaturas.push(assinatura(nomeNaAprovacao('orientador'), orientacao.papel));
+  if (temCoorientador) assinaturas.push(assinatura(nomeNaAprovacao('coorientador'), coorientacao.papel));
+  if (texto(dados.coordenador)) {
+    assinaturas.push(assinatura(ed('coordenador', texto(dados.coordenador), 'Nome do coordenador'),
+      `Coordenad${dados.coordenadorGenero === 'feminino' ? 'ora' : 'or'} do Curso de ${esc(nomeDoCursoSemPrefixo(dados.curso) || '[curso]')}`));
+  }
 
   const coorientadorHTML = temCoorientador
-    ? `<div class="coorientadores"><p>${coorientacao.papel}</p><div class="linha-coorientador">${coorientador()}<button type="button" class="pretextual-remover-coorientador" data-pretextual-act="remover-coorientador" data-id="${esc(id)}" aria-label="Remover co-orientador(a)" title="Remover co-orientador(a)">×</button></div></div>`
+    ? `<div class="coorientadores"><p>${coorientacao.papel}</p><div class="linha-coorientador"><span>${comInstituicao(coorientador(), 'coorientador')}</span><button type="button" class="pretextual-remover-coorientador" data-pretextual-act="remover-coorientador" data-id="${esc(id)}" aria-label="Remover co-orientador(a)" title="Remover co-orientador(a)">×</button></div></div>`
     : `<div class="coorientadores coorientador-vazio"><button type="button" class="pretextual-adicionar-coorientador" data-pretextual-act="adicionar-coorientador" data-id="${esc(id)}">+ Adicionar co-orientador(a)</button></div>`;
 
   const autoresRef = (): string => {
@@ -150,8 +164,8 @@ export function htmlFolhasIniciaisIta({
       <div class="autores autores-capa">${autoresCapaHTML}</div>
       <h1>${titulo()}</h1><p class="tipo-trabalho">Trabalho de Graduação</p>
       <p class="ano-capa">${ano()}</p><footer>${cursoCapa()}</footer>`,
-    rosto: `<div class="autores">${autoresHTML}</div><h1>${titulo()}</h1>
-      <div class="orientadores"><p>${orientacao.papel}</p><p>${orientador()}</p>
+    rosto: `${texto(dados.cdu) ? `<p class="cdu-rosto">CDU ${ed('cdu', texto(dados.cdu), '681.3', { unica: true })}</p>` : ''}<div class="autores">${autoresHTML}</div><h1>${titulo()}</h1>
+      <div class="orientadores"><p>${orientacao.papel}</p><p>${comInstituicao(orientador(), 'orientador')}</p>
       ${coorientadorHTML}</div>
       <p class="curso-rosto">${cursoRosto()}</p>
       <footer><p>São José dos Campos</p><p>Instituto Tecnológico de Aeronáutica</p><p class="ano-rosto">${ano()}</p></footer>`,

@@ -660,7 +660,13 @@ html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.rosto .
 html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.aprovacao h1 { top: 29.35mm; font-size: 17.2154pt; line-height: 22pt; }
 html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.aprovacao .descricao-aprovacao { top: 78.0mm; font-size: 10.9507pt; line-height: 14.4pt; }
 html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.aprovacao .assinaturas { top: 116.31mm; font-size: 10.9507pt; line-height: 19pt; grid-auto-rows: 105pt; grid-template-rows: 88.2pt; }
-html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.aprovacao .assinaturas > * { padding-top: 0; }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.aprovacao .assinaturas > * { padding-top: 6pt; }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual :is(.rosto, .aprovacao) sup { line-height: 0; }
+/* `\cdu{…}` da ita.cls: "CDU 681.3" à direita, acima do nome do autor (p.2 do PDF). */
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.rosto .cdu-rosto {
+  position: absolute; top: 30.7mm; left: 30mm; width: 160mm; margin: 0;
+  text-align: right; font-size: var(--nota); line-height: 12pt;
+}
 html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.aprovacao footer { top: 269.21mm; font-size: 10.9507pt; line-height: 14.4pt; }
 html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual .linha-assinatura { width: 100mm; }
 

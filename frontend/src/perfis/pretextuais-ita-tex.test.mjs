@@ -125,3 +125,12 @@ test('TG com vários autores: cada assinatura da cessão leva o próprio endere�
   assert.match(tex, /Bia Lima\\mtoenderecoautor\{Rua B, 2\}\{12\.228-460\}\{Jacareí - SP\}/u);
   assert.match(tex, /\{\\normalsize Caio Reis\}/u, 'sem endereço, só o nome');
 });
+
+test('TG: coordenação, CDU e instituição do orientador voltam para o .tex', () => {
+  const tex = texDosPretextuaisIta({
+    ...TESE, orientadorInstituicao: 'ITA', coordenador: 'Prof. Dr. Davi Nunes', cdu: '681.3',
+  }, 'tg-ita');
+  assert.ok(tex.includes('\\bosscourse{Prof.~Dr.}{Davi Nunes}'));
+  assert.ok(tex.includes('\\cdu{681.3}'));
+  assert.ok(/\\advisor\[[^\]]*\]\{[^}]*\}\{Adalberto Santos Dupont\}\{ITA\}/u.test(tex));
+});

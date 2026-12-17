@@ -118,8 +118,10 @@ test('o bloco pré-textual abre o documento e o que não tem campo vira aviso', 
   assert.deepEqual(convertido.blocks.map((b) => b.tipo), ['pretextuais-ita', 'capitulo', 'paragrafo']);
   assert.equal(convertido.blocks[0].dados.temGlossario, false, 'campos não lidos ficam com o padrão do catálogo');
   const aviso = convertido.avisos.find((a) => a.codigo === 'dado_sem_campo');
-  assert.equal(aviso.trecho, 'banca: Eva Prado · coordenação do curso: Davi Nunes · CDU: 681.3');
+  assert.equal(aviso.trecho, 'banca: Eva Prado');
   assert.equal(aviso.linha, 12);
+  assert.equal(convertido.blocks[0].dados.coordenador, 'Prof. Dr. Davi Nunes');
+  assert.equal(convertido.blocks[0].dados.cdu, '681.3');
 });
 
 test('outra classe não é ITA, mesmo com os mesmos comandos', async () => {

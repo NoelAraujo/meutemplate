@@ -262,7 +262,8 @@ test('gênero e titulação do orientador aparecem nas três folhas sem alterar 
     const dados = { orientador: 'Alex Silva', orientadorGenero: genero, orientadorTitulacao: 'doutor' };
     const paginas = gerarPaginasPretextuaisIta({ id: 'pre', blocks: [], dados });
     for (const id of ['rosto', 'ficha', 'aprovacao']) {
-      const html = paginas.find(p => p.id === id).paginaEspecial.html;
+      // O "a" de "Profa." sai elevado (`<sup>a</sup>`), como na ita.cls.
+      const html = paginas.find(p => p.id === id).paginaEspecial.html.replace('<sup>a</sup>', 'a');
       assert.ok(html.includes(papel), id);
       assert.ok(html.includes(titulo), id);
       assert.ok(html.includes('Alex Silva'), id);
@@ -411,4 +412,20 @@ test('a margem alinha os títulos de todos os níveis e nunca deixa o indicativo
         `${item.numero} termina em ${fimDoIndicativo} e o título começa em ${xTitulo}`);
     }
   }
+});
+
+test('TG: CDU, instituição dos orientadores e coordenação do curso saem nas folhas', () => {
+  const dados = {
+    orientador: 'Alex Silva', orientadorGenero: 'feminino', orientadorTitulacao: 'doutor', orientadorInstituicao: 'ITA',
+    coordenador: 'Prof. Dr. Davi Nunes', cdu: '681.3', autores: ['Ana Lima'], autorGenero: 'feminino', curso: 'Engenharia da Computação',
+  };
+  const paginas = gerarPaginasPretextuaisIta({ id: 'pre', blocks: [], dados });
+  const html = (id) => paginas.find(p => p.id === id).paginaEspecial.html;
+  assert.match(html('rosto'), /CDU[\s\S]*681\.3/u);
+  assert.match(html('rosto'), /Alex Silva[\s\S]*\(ITA\)/u);
+  assert.match(html('aprovacao'), /Alex Silva[\s\S]*\(ITA\)/u);
+  assert.match(html('aprovacao'), /Davi Nunes[\s\S]*Coordenador do Curso de Engenharia da Computação/u);
+  assert.match(html('aprovacao'), /Autora/u);
+  const sem = gerarPaginasPretextuaisIta({ id: 'pre', blocks: [], dados: { orientador: 'Alex' } });
+  assert.ok(!sem.find(p => p.id === 'rosto').paginaEspecial.html.includes('CDU'), 'sem CDU, sem a linha');
 });

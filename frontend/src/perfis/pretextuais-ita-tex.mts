@@ -157,9 +157,9 @@ function metadados(dados: DadosPretextuaisIta, perfil: string): string {
     // imprime a palavra do autor no lugar do default da classe, que é flexionado
     // por gênero e sai "Orientadora" para um orientador homem — o editor não
     // coleta gênero, e adivinhar seria pior que respeitar o que a pessoa escreveu.
-    + (orientador ? `\\advisor[${paraLaTeX(orientadorVinculo)}]{${paraLaTeX(orientadorTitulo)}}{${paraLaTeX(orientador)}}{}\n` : '')
+    + (orientador ? `\\advisor[${paraLaTeX(orientadorVinculo)}]{${paraLaTeX(orientadorTitulo)}}{${paraLaTeX(orientador)}}{${paraLaTeX(texto(dados.orientadorInstituicao))}}\n` : '')
     + (temCoorientadorAtivo(dados as never) && coorientador
-      ? `\\coadvisor[${paraLaTeX(coorientadorVinculo)}]{${paraLaTeX(coorientadorTitulo)}}{${paraLaTeX(coorientador)}}{}\n` : '')
+      ? `\\coadvisor[${paraLaTeX(coorientadorVinculo)}]{${paraLaTeX(coorientadorTitulo)}}{${paraLaTeX(coorientador)}}{${paraLaTeX(texto(dados.coorientadorInstituicao))}}\n` : '')
     // A `\thethesistitlepage` imprime `\@boss` SEMPRE (l.502) e ele só existe
     // depois de `\boss` chamado — sem esta linha o `\maketitle` morre em
     // "Undefined control sequence". Quem assina a aprovação na folha de rosto do
@@ -171,7 +171,13 @@ function metadados(dados: DadosPretextuaisIta, perfil: string): string {
     // curso) e quebra se `\bosscourse` nunca foi chamado. O editor não coleta
     // esse nome: a linha sai vazia em vez de receber um nome errado (buraco
     // declarado — inventar aqui seria pior que a linha em branco).
-    + '\\bosscourse{}{}\n'
+    + (() => {
+      // "Prof. Dr. Nome" → tratamento e nome, como o `\bosscourse{Prof.~Dr.}{Nome}` do modelo.
+      const completo = texto(dados.coordenador);
+      const partes = /^((?:Prof[a.]*\.?|Dra?\.|M[ea]\.|Esp\.)(?:\s+(?:Dra?\.|M[ea]\.|Esp\.))*)\s+(.+)$/u.exec(completo);
+      return `\\bosscourse{${partes ? partes[1].split(/\s+/u).map((t) => paraLaTeX(t)).join('~') : ''}}{${paraLaTeX(partes ? partes[2] : completo)}}\n`;
+    })()
+    + (texto(dados.cdu) ? `\\cdu{${paraLaTeX(texto(dados.cdu))}}\n` : '')
     + linhas(dados.fichaAssuntos).map((assunto) => `\\kwcip{${paraLaTeX(assunto)}}\n`).join('')
     // A folha de rosto da TESE imprime só o ano; a do TG imprime mês e dia —
     // que o editor ainda não coleta (buraco declarado no cabeçalho).

@@ -143,6 +143,25 @@ function lerOrientacao(
     ...(perfil === 'tese-ita' && genero === 'feminino' ? { [`${papel}Vinculo`]: papel === 'orientador' ? 'Orientadora' : 'Coorientadora' } : {}),
     ...(palavra && !padraoDaPalavra.test(palavra) ? { [`${papel}Vinculo`]: palavra } : {}),
     ...(papel === 'coorientador' ? { temCoorientador: true } : {}),
+    // 3.º argumento de `\advisor`/`\coadvisor`: a instituição, impressa "(ITA)".
+    ...(perfil === 'tg-ita' && leitor.linha(chamada.obrigatorios[2], chamada.inicio)
+      ? { [`${papel}Instituicao`]: leitor.linha(chamada.obrigatorios[2], chamada.inicio) } : {}),
+  };
+}
+
+/** Coordenação do curso, CDU e gênero do autor: o que a folha de aprovação e a de rosto do TG imprimem. */
+function lerExtrasTg(texto: string, perfil: PerfilIta, leitor: Leitor): Record<string, unknown> {
+  if (perfil !== 'tg-ita') return {};
+  const coordenacao = ultimaChamada(texto, 'bosscourse', 2);
+  const nomeCoordenacao = coordenacao && leitor.linha(coordenacao.obrigatorios[1], coordenacao.inicio)
+    ? nomeComTratamento(coordenacao, generoDe(texto, 'bosscoursegender') === 'feminino', leitor) : '';
+  const cdu = ultimaChamada(texto, 'cdu', 1);
+  const numeroCdu = cdu ? leitor.linha(cdu.obrigatorios[0], cdu.inicio) : '';
+  const genero = ultimaChamada(texto, 'authorgender', 1)?.obrigatorios[0].trim();
+  return {
+    ...(nomeCoordenacao ? { coordenador: nomeCoordenacao, coordenadorGenero: generoDe(texto, 'bosscoursegender') } : {}),
+    ...(numeroCdu ? { cdu: numeroCdu } : {}),
+    ...(genero === 'fem' ? { autorGenero: 'feminino' } : genero === 'masc' ? { autorGenero: 'masculino' } : {}),
   };
 }
 
@@ -225,6 +244,7 @@ function lerIdentificacao(texto: string, perfil: PerfilIta, opcoes: readonly str
     ...lerData(texto, leitor),
     ...lerEndereco(texto, perfil, leitor),
     ...lerAssuntos(texto, leitor),
+    ...lerExtrasTg(texto, perfil, leitor),
     ...(perfil === 'tese-ita' ? textosDoGrau(opcoes, curso, area) : {}),
   };
 }
@@ -380,8 +400,9 @@ function avisoDoQueNaoCabe(texto: string, perfil: PerfilIta, leitor: Leitor): Av
   const nomes = (comando: string, quantidade: number, nome: number): string[] => chamadas(texto, comando, quantidade)
     .map(({ obrigatorios, inicio }) => leitor.linha(obrigatorios[nome], inicio)).filter(Boolean);
   const banca = nomes('examiner', 4, 1);
-  const coordenador = perfil === 'tg-ita' ? nomes('bosscourse', 2, 1) : [];
-  const cdu = nomes('cdu', 1, 0);
+  // No TG a coordenação e o CDU têm campo (`lerExtrasTg`); na tese, só o CDU segue sem.
+  const coordenador: string[] = [];
+  const cdu = perfil === 'tg-ita' ? [] : nomes('cdu', 1, 0);
   const partes = [
     ...(banca.length ? [`banca: ${banca.join(', ')}`] : []),
     ...(coordenador.length ? [`coordenação do curso: ${coordenador.at(-1)}`] : []),
