@@ -86,7 +86,7 @@ export function fatiasDaPranchaComposta(bloco: BlocoComum, ctx: ContextoBloco): 
     }
     return {
       imagem: `<div class="subfigura subfigura-${esc(tipo)}" style="grid-column:span ${spans[indice] * colunasEfetivas / 12}"${atributos}>${desenho}<span class="subfigura-letra">${letra}</span></div>`,
-      legenda: `<span class="subfigura-descricao"${atributos}>${letra ? `<span>${letra} </span>` : ''}<span${editavel(bloco, campo)} data-placeholder="Descrição da parte">${marca(dados.legendaFigura, campo)}</span>${fonte ? `<span class="credito"${editavel(bloco, creditoCampo)}>${fonte}</span>` : ''}</span>`,
+      legenda: `<span class="subfigura-descricao"${atributos}>${letra ? `<span>${letra} </span>` : ''}<span${editavel(bloco, campo)} data-placeholder="Descrição da parte">${marca(dados.legendaFigura, campo)}</span><span class="credito"${editavel(bloco, creditoCampo)}>${fonte}</span></span>`,
     };
   });
   // Quebra somente entre fileiras; repete a identificação com continuação e
