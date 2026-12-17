@@ -24,8 +24,8 @@ if (paginas && gatilho) {
     #painel-revisao-citacoes .revisao-legenda span::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 50%; background: #16834a; }
     #painel-revisao-citacoes .revisao-legenda span:last-child::before { background: #c83232; }
     #painel-revisao-citacoes [data-revisao-lista] { display: grid; gap: 8px; }
-    #painel-revisao-citacoes .revisao-item { display: block; width: 100%; padding: 10px 12px; text-align: left; border: 1px solid #c83232; border-left: 4px solid #c83232; border-radius: 8px; background: #fff7f7; color: #641c1c; cursor: pointer; }
-    #painel-revisao-citacoes .revisao-item.ok { border-color: #16834a; border-left-color: #16834a; background: #f0faf4; color: #14532d; }
+    #painel-revisao-citacoes .revisao-item { display: block; width: 100%; padding: 10px 12px; text-align: left; border: 1px solid #c83232; border-radius: 8px; background: #fff7f7; color: #641c1c; cursor: pointer; }
+    #painel-revisao-citacoes .revisao-item.ok { border-color: #16834a; background: #f0faf4; color: #14532d; }
     #painel-revisao-citacoes .revisao-vazio { margin: 0; color: #555; }
     @media (max-width: 640px) { #painel-revisao-citacoes { top: auto; left: 12px; right: 12px; bottom: 12px; width: auto; max-height: 62vh; } }
     }
