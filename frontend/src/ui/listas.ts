@@ -295,23 +295,25 @@ export function criarListasDeBlocos({
     // cada elemento está e em que página.
     let ordem = 0;
     const linhasDe = (grupo: GrupoDePagina): HTMLLIElement[] =>
-      grupo.ids.map((id) => linhaDeBloco({ b: porIdDoFluxo.get(id), ordem: ++ordem, ctx, citadas }));
-    const noDeSecao = (secao: { id: string; paginas: GrupoDePagina[] }): HTMLLIElement => {
-      const li = linhaDeCabecalho(secao.id, 'sec', ctx);
-      const ol = li.querySelector<HTMLElement>('.filhos > ol')!;
-      for (const grupo of secao.paginas) ol.appendChild(grupoDePagina(grupo.pagina, linhasDe(grupo)));
-      return li;
-    };
-    const noDeCapitulo = (cap: { id: string; avulsas: GrupoDePagina[]; secoes: { id: string; paginas: GrupoDePagina[] }[] }): HTMLLIElement => {
-      const li = linhaDeCabecalho(cap.id, 'cap', ctx);
-      const ol = li.querySelector<HTMLElement>('.filhos > ol')!;
-      for (const grupo of cap.avulsas) ol.appendChild(grupoDePagina(grupo.pagina, linhasDe(grupo)));
-      for (const secao of cap.secoes) ol.appendChild(noDeSecao(secao));
-      return li;
-    };
-    for (const grupo of arvore.soltos) frag.appendChild(grupoDePagina(grupo.pagina, linhasDe(grupo)));
-    for (const secao of arvore.secoesSoltas) frag.appendChild(noDeSecao(secao));
-    for (const cap of arvore.capitulos) frag.appendChild(noDeCapitulo(cap));
+      grupo.ids.map(id => {
+        // A ordem do arraste é lida do DOM. Preservar o título na posição
+        // original sem criar uma linha visível ou um nível de navegação.
+        if (nivelDoCabecalho(id)) {
+          const ancora = document.createElement('li');
+          ancora.hidden = true;
+          ancora.dataset.id = id;
+          return ancora;
+        }
+        return linhaDeBloco({ b: porIdDoFluxo.get(id), ordem: ++ordem, ctx, citadas });
+      });
+    const tGrupos = performance.now();
+    for (const grupo of grupos) {
+      const linhas = linhasDe(grupo);
+      const pagina = grupoDePagina(grupo.pagina, linhas);
+      pagina.hidden = linhas.every(linha => linha.hidden);
+      frag.appendChild(pagina);
+    }
+    registrar('lista.linhas+grupos', performance.now() - tGrupos);
     // Os grupos pós-textuais da árvore saem do ESQUEMA do perfil, e não de um
     // `if (unip)`: enquanto o gate era o perfil, o ITA (que tem apêndice) e a USP
     // não mostravam os grupos — o autor não via onde o apêndice estava nem tinha
@@ -411,14 +413,14 @@ export function criarListasDeBlocos({
     }
     requestAnimationFrame(() => { for (const g of semAnimar) g.classList.remove('sem-animacao'); });
 
+    const tRefs = performance.now();
     elListaRefs.innerHTML = '';
     const fragRefs = document.createDocumentFragment();
-    const tRefs = performance.now();
     deFora.forEach((b, i) => fragRefs.appendChild(linhaDeBloco({ b, ordem: i + 1, ctx, citadas })));
     elListaRefs.appendChild(fragRefs);
+    registrar('lista.refs', performance.now() - tRefs);
     agendarAquecimentoArrasto();
   }
-    registrar('lista.refs', performance.now() - tRefs);
 
   /**
    * O que um id é, do ponto de vista da árvore. Os três níveis de seção andam
@@ -449,7 +451,7 @@ export function criarListasDeBlocos({
     const chev = li.querySelector<HTMLElement>(':scope > .chev');
     if (!chev) return;              // grupo sem cabeçalho: sempre aberto
     const chave = chaveDe(li);
-    const temFilhos = !!li.querySelector(':scope > .filhos > ol')?.firstElementChild;
+    const temFilhos = !!li.querySelector(':scope > .filhos > ol > li:not([hidden])');
     const aberto = temFilhos && !!chave
       && (sempreAberto || fixados.has(chave) || hover.has(chave) || contexto.has(chave) || pousando.has(chave));
     chev.setAttribute('aria-expanded', String(aberto));
@@ -689,33 +691,6 @@ export function criarListasDeBlocos({
     filhos.className = 'filhos';
     filhos.appendChild(ol);
     li.appendChild(filhos);
-    return li;
-  }
-
-  /**
-   * A linha de um CAPÍTULO ou de uma SEÇÃO. É a linha do BLOCO — mesmo grid,
-   * mesmas ações, mesma seleção, mesmo arrasto — com a seta de abrir/fechar à
-   * esquerda e o envelope dos filhos. O número sai do paginador: é o mesmo que
-   * aparece no PDF.
-   */
-  function linhaDeCabecalho(id: string, nivel: 'cap' | 'sec', ctx: Ctx): HTMLLIElement {
-    const b = porIdDoFluxo.get(id);
-    const li = document.createElement('li');
-    li.dataset.id = id;
-    li.className = `nivel ${nivel}`;
-    if (b?.dados?._oculto === true) li.classList.add('bloco-oculto');
-    if (b && !blocoVisivel(b, materialDoDocumento(st.doc.metadadosAcademicos))) {
-      li.classList.add('bloco-fora-da-versao');
-    }
-    li.setAttribute('aria-selected', String(id === st.selecao));
-    const numero = String(ctx.numeros.get(id) || b?.dados?.numero || '');
-    const titulo = textoSimples(b?.dados?.titulo);
-    li.innerHTML = SETA_DA_LINHA
-      + `<span class="ord">${esc(numero)}</span>`
-      + `<span class="rot">${b?.dados?._oculto === true ? '<span class="marca marca-oculto" title="Não aparece na folha nem na impressão">oculto</span> ' : ''}${b ? marcaMaterial(b) : ''}`
-      + `<b>${esc(titulo)}</b></span>`
-      + ACOES_DA_LINHA
-      + '<div class="filhos"><ol class="nivel-filhos"></ol></div>';
     return li;
   }
 
@@ -1183,8 +1158,6 @@ export function criarListasDeBlocos({
 
   /** Arrastar para reordenar (SortableJS, vendorizado). */
   function ligarArrasto(): void {
-        // O Sortable move linhas entre grupos: o DOM vivo deixa de ser o que nasceu.
-        marcacaoDeNascenca = new WeakMap();
     const comum: OpcoesDeArrasto = {
       animation: 140,
       // `forceFallback`: o arrasto nativo do HTML5 desenha um fantasma que é uma
@@ -1210,6 +1183,8 @@ export function criarListasDeBlocos({
       dragClass: 'arrastando-ativo',
       onStart: (e) => {
         arrastando = true;
+        // O Sortable move linhas entre grupos: o DOM vivo deixa de ser o que nasceu.
+        marcacaoDeNascenca = new WeakMap();
         elLista.classList.add('em-arrasto');
         destacarPegada(e.item);
         abrirTudoAte(e.item);
