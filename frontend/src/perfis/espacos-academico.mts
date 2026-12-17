@@ -42,3 +42,17 @@ export const ESPACOS_ACADEMICO: Record<TipoBlocoAcademico, EspacosBlocoAcademico
   // última linha do parágrafo (13,4 a 14,6 mm), como nos outros níveis.
   subsubsubsecao: { antes: 24.2, depois: 24.8 },
 };
+
+/**
+ * Vãos da `ita.cls` (TG e tese). MEDIDOS no PDF compilado do TG (`TG_relatório.pdf`),
+ * de linha-base a linha-base: texto -> seção 52 pt, seção -> texto 36 pt,
+ * texto -> subseção 46 pt, subseção -> texto 31,5 pt (book.cls: `-3,5ex`/`2,3ex` e
+ * `-3,25ex`/`1,5ex`, com `\parskip` de 6 pt). Os números abaixo são os que fazem o
+ * editor reproduzir essas distâncias com as caixas dos títulos da ita.cls.
+ */
+export const ESPACOS_ITA: Record<TipoBlocoAcademico, EspacosBlocoAcademico> = {
+  secao: { antes: 30.2, depois: 17.8 },
+  subsecao: { antes: 27.2, depois: 14.3 },
+  subsubsecao: { antes: 27.2, depois: 14.3 },
+  subsubsubsecao: { antes: 27.2, depois: 14.3 },
+};

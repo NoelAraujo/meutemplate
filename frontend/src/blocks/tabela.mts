@@ -106,6 +106,24 @@ export function indicacaoDaParte(de: number, ate: number, total: number): string
 }
 
 /**
+ * Larguras das colunas, em %. Iguais por padrão; com `porConteudo` cada coluna
+ * pesa o texto mais longo dela (de 3 a 40 caracteres, mais 2 de respiro), que é
+ * o que o `tabular` faz: "G_GRAREP" não quebra e "0,06" não ocupa uma coluna cheia.
+ * Usa TODAS as linhas — não só a fatia — para a largura não mudar entre as partes.
+ */
+export function largurasDasColunas(celulas: string[][], colunas: number, porConteudo = false): number[] {
+  if (!porConteudo) return Array.from({ length: colunas }, () => 100 / colunas);
+  const tamanho = (html: string): number => {
+    const t = String(html ?? '').replace(/<[^>]*>/g, '');
+    return t.trim().length;
+  };
+  const pesos = Array.from({ length: colunas }, (_, j) =>
+    Math.min(40, Math.max(3, ...celulas.map((l) => tamanho(l[j])))) + 2);
+  const soma = pesos.reduce((a, b) => a + b, 0);
+  return pesos.map((p) => Math.round((p / soma) * 1000) / 10);
+}
+
+/**
  * A grade de UMA FATIA da tabela: o cabeçalho (linha 0 do modelo) repete em
  * TODA parte e o corpo são as linhas de dados `de .. ate` — índices de linha de
  * DADOS, sem contar o cabeçalho, porque é assim que o paginador conta o corte.
@@ -116,7 +134,7 @@ export function indicacaoDaParte(de: number, ate: number, total: number): string
  * se a paridade reiniciasse em cada parte.
  */
 export function gradeDaTabelaFatiada({
-  celulas, atributos, listrada = false, temCabecalho = true, quadro = false, de = 0, ate = celulas.length - (temCabecalho ? 1 : 0), classesExtras = '',
+  celulas, atributos, listrada = false, temCabecalho = true, quadro = false, de = 0, ate = celulas.length - (temCabecalho ? 1 : 0), classesExtras = '', larguraPorConteudo = false,
 }: {
   celulas: string[][];
   atributos: AtributosCelulaTabela;
@@ -127,6 +145,8 @@ export function gradeDaTabelaFatiada({
   ate?: number;
   /** Classes do perfil que a grade precisa carregar (ex.: `unifesp-tabela`). */
   classesExtras?: string;
+  /** Colunas proporcionais ao texto (como o `tabular` do LaTeX), e não iguais. */
+  larguraPorConteudo?: boolean;
 }): string {
   const cabecalho = celulas[0] || [''];
   const colunas = Math.max(1, cabecalho.length);
@@ -134,8 +154,8 @@ export function gradeDaTabelaFatiada({
     const tag = temCabecalho && i === 0 ? 'th' : 'td';
     return `<${tag}${atributos(i, j)}>${celula}</${tag}>`;
   }).join('') + '</tr>';
-  const colgroup = '<colgroup>' + Array.from({ length: colunas }, () =>
-    `<col style="width:${100 / colunas}%">`).join('') + '</colgroup>';
+  const colgroup = '<colgroup>' + largurasDasColunas(celulas, colunas, larguraPorConteudo)
+    .map((w) => `<col style="width:${w}%">`).join('') + '</colgroup>';
   // `de`/`ate` contam dados; o deslocamento é 1 apenas com cabeçalho ativo.
   const corpo = celulas.slice(de + (temCabecalho ? 1 : 0), ate + (temCabecalho ? 1 : 0))
     .map((linha, k) => renderizarLinha(linha, de + (temCabecalho ? 1 : 0) + k)).join('');

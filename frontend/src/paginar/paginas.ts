@@ -287,7 +287,7 @@ export function montarPaginas({ capitulos, M, registry, avisos, composicao = 'du
     const capPrimeira = M.manchaH - alturaCabecalho;
     // A tabela de vãos é a da COMPOSIÇÃO: a do livro (registry) ou a medida no
     // modelo do ITA (`espacos-academico.mts`). Uma consulta por capítulo.
-    const espacos = espacosDe(registry, composicao);
+    const espacos = espacosDe(registry, composicao, perfil);
 
     const larguraTexto = composicao === 'poster' ? (M.manchaW - vaoColunasPoster * (colunasPoster - 1)) / colunasPoster
       : composicao === 'uma-coluna' ? M.manchaW : M.colTexto;

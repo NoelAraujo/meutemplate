@@ -8,17 +8,19 @@
 // `vao` é a regra do `\addvspace`: o vão entre dois blocos é o MAIOR dos dois.
 // ============================================================================
 
-import { ESPACOS_ACADEMICO } from '../perfis/espacos-academico.mts';
+import { ESPACOS_ACADEMICO, ESPACOS_ITA } from '../perfis/espacos-academico.mts';
 
 const _espacosCache = new Map<string, any>();
 
-export function espacosDe(registry: any, composicao = 'duas-colunas'): any {
-  if (!_espacosCache.has(composicao)) {
+export function espacosDe(registry: any, composicao = 'duas-colunas', perfil = ''): any {
+  const chave = `${composicao}|${perfil === 'tg-ita' || perfil === 'tese-ita' ? 'ita' : ''}`;
+  if (!_espacosCache.has(chave)) {
     const tabela: any = {};
     for (const [tipo, def] of Object.entries(registry)) {
       tabela[tipo] = { ...((def as any).espacos || { antes: 0, depois: 0 }), precisaDepois: (def as any).precisaDepois || 0 };
     }
-    const troca = composicao === 'uma-coluna' || composicao === 'poster' ? ESPACOS_ACADEMICO : null;
+    const ita = perfil === 'tg-ita' || perfil === 'tese-ita';
+    const troca = composicao === 'uma-coluna' || composicao === 'poster' ? (ita ? ESPACOS_ITA : ESPACOS_ACADEMICO) : null;
     for (const [tipo, vao] of Object.entries(troca || {})) {
       // Só troca o vão; `precisaDepois` (o `\needspace` do bloco) continua o do
       // registry — ele é do TIPO de bloco, não da composição.
@@ -27,9 +29,9 @@ export function espacosDe(registry: any, composicao = 'duas-colunas'): any {
     if (composicao === 'poster' && tabela.paragrafo) {
       tabela.paragrafo = { ...tabela.paragrafo, depois: 7 * 72 / 25.4 };
     }
-    _espacosCache.set(composicao, tabela);
+    _espacosCache.set(chave, tabela);
   }
-  return _espacosCache.get(composicao);
+  return _espacosCache.get(chave);
 }
 
 export function limparEspacos(): void { _espacosCache.clear(); }

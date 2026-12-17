@@ -128,7 +128,8 @@ export const tabela: DefinicaoBloco = {
       // `(continuação)` nas do meio e `(conclusão)` na última.
       const indicacao = indicacaoDaParte(de, ate, totalDados);
       const grade = gradeDaTabelaFatiada({
-        celulas, atributos, listrada, temCabecalho, quadro, de, ate, classesExtras: unifesp ? 'unifesp-tabela' : '',
+        celulas, atributos, listrada, temCabecalho, quadro, de, ate, classesExtras: unifesp ? 'unifesp-tabela' : (perfil === 'tg-ita' ? 'ita-tabela' : ''),
+        larguraPorConteudo: perfil === 'tg-ita',
       });
       return `<figure class="${classes.join(' ')}"${attr(b, tabela)}${attrEtiqueta(b)}>`
         + (de === 0 ? acoes : '')
