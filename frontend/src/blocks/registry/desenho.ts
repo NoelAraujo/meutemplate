@@ -65,8 +65,8 @@ export function legendaHTML({ bloco, ctx, rotulo, texto, campoLegenda = 'legenda
     // `legenda-ita` é a classe do TG (tg-ita.css); a tese tem as suas regras.
     return `<figcaption class="legenda${perfil === 'tg-ita' ? ' legenda-ita' : ''}${classeExtra ? ' ' + classeExtra : ''}">`
       + `<span class="rotulo">${rotulo}</span>`
-      // TG: hífen do modelo; Tese: travessão (`caption[labelsep=endash]`).
-      + `<span class="travessao">${perfil === 'tese-ita' ? ' – ' : ' - '}</span>`
+      // Travessão nos dois modelos: `4.Modelo_TG.pdf` e `caption[labelsep=endash]` da ita.cls.
+      + '<span class="travessao"> – </span>'
       + `<span class="texto"${textoEditavel ? editavel(bloco, campoLegenda) : ''}>${texto}</span>`
       + `<span class="credito"${editavel(bloco, 'credito')}>${creditoHTML}</span>`
       + '</figcaption>';

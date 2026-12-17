@@ -104,9 +104,9 @@ function regrasDoPerfil(perfil: string): string {
   ].join('\n');
   if (perfil === 'tg-ita') {
     return [
-      'TG ITA: figura primeiro; identificação e título abaixo no formato “Figura 4.1 - Título”.',
-      'TG ITA: identificação e título da tabela acima da grade no formato “Tabela 4.1 - Título”.',
-      'O editor gera numeração, identificação e hífen; não os digite no campo da legenda.',
+      'TG ITA: figura primeiro; identificação e título abaixo no formato “Figura 4.1 – Título”.',
+      'TG ITA: identificação e título da tabela acima da grade no formato “Tabela 4.1 – Título”.',
+      'O editor gera numeração, identificação e travessão; não os digite no campo da legenda.',
       'Inclua citação da fonte em legendas de figuras e dados de tabelas que não sejam de produção própria.',
     ].join('\n');
   }

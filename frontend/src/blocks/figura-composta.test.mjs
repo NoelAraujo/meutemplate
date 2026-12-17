@@ -41,11 +41,23 @@ test('Nuwell-Report: rótulo acima da imagem, uma vez só e editável', () => {
 });
 
 test('os outros templates seguem com a letra e a descrição embaixo', () => {
-  for (const perfil of ['artbook', 'tg-ita', 'tcc-unip', 'pagina-limpa']) {
+  for (const perfil of ['artbook', 'tcc-unip', 'pagina-limpa']) {
     const h = html(perfil);
     assert.ok(h.indexOf('src="b.png"') < h.indexOf('subfiguras-legenda'), perfil);
     assert.ok(h.indexOf('subfiguras-legenda') < h.indexOf('atenção'), perfil);
     assert.doesNotMatch(h, /subfigura-rotulo|subfigura-pontuacao/u, perfil);
+  }
+});
+
+test('ITA: cada descrição fica sob a sua imagem e a legenda geral vem por último', () => {
+  for (const perfil of ['tg-ita', 'tese-ita']) {
+    const h = html(perfil);
+    const ordem = ['src="a.png"', '(a)', 'atenção', 'src="b.png"', '(b)', 'Sem letra', 'Autor (2024)', '<figcaption', 'Legenda geral'];
+    const posicoes = ordem.map((trecho) => h.indexOf(trecho));
+    assert.deepEqual(posicoes, [...posicoes].sort((a, b) => a - b), perfil);
+    assert.ok(!posicoes.includes(-1), perfil);
+    assert.equal(h.split('class="credito"').length, 2, 'só a parte com crédito o mostra');
+    assert.doesNotMatch(h, /subfiguras-legenda/u, perfil);
   }
 });
 
@@ -56,7 +68,8 @@ test('LaTeX: o rótulo acompanha a folha', () => {
   assert.match(nuwell, /begin\{minipage\}\[t\]/u);
   const ita = toTeXDaFiguraComposta(bloco, 'tg-ita');
   assert.ok(ita.indexOf('{a.png}') < ita.indexOf('um item longo'));
-  assert.doesNotMatch(ita, /faixa-|minipage\}\[t\]/u);
+  assert.match(ita, /mtoLegendaDaParte\{\(a\) /u);
+  assert.doesNotMatch(ita, /faixa-/u);
 });
 
 test('capa do Nuwell-Report define o título e o cabeçalho que o adaptador repete nas páginas', () => {

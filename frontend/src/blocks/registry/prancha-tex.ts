@@ -5,7 +5,7 @@ import type { CelulaFigura, LinhaPrancha, Modelo } from '../prancha.mts';
 import { creditoLinha, larguraDaFigura, mostrarTituloDaPrancha } from './desenho.ts';
 import { normalizarEtiquetaLatex } from './comum.ts';
 import type { BlocoComum } from './comum.ts';
-import { lerRotuloDaSubfigura, letraDaSubfigura, rotuloAcimaDaSubfigura, tituloDaFiguraComposta } from '../figura-composta.mts';
+import { lerRotuloDaSubfigura, letraDaSubfigura, perfilDoIta, rotuloAcimaDaSubfigura, tituloDaFiguraComposta } from '../figura-composta.mts';
 import { equacaoEmModoMatematico } from './equacao-figura.ts';
 import { identificacaoTeX, perfilAbnt } from './legenda-tex.ts';
 
@@ -25,6 +25,10 @@ export function toTeXDaFiguraComposta(b: BlocoComum, perfil?: unknown): string {
     String(Number(larguraDaCelula(spans, span).toFixed(4)))));
   const titulo = paraLaTeX(tituloDaFiguraComposta(d));
   const rotuloAcima = rotuloAcimaDaSubfigura(perfil);
+  // No ITA a letra da subfigura vem embaixo, junto da descrição — "(a) Descrição" —, como no modelo.
+  // `[t]` com a imagem na primeira linha (`\leavevmode`) alinha as imagens pela base e as
+  // descrições pelo topo, como o `\subfloat`.
+  const letraEmbaixo = perfilDoIta(perfil);
   const partes = ['\\begin{sidefigure}'];
   // A etiqueta da figura inteira ("Figura 3.2"); as das partes vêm em cada uma.
   const etiquetaGeral = normalizarEtiquetaLatex(d.etiqueta);
@@ -54,8 +58,8 @@ export function toTeXDaFiguraComposta(b: BlocoComum, perfil?: unknown): string {
       ? `${paraLaTeX(pontuacao.rotulo)}\\hfill{\\color{faixa-${pontuacao.faixa}}${paraLaTeX(pontuacao.nota).replace('·', '\\textperiodcentered{}')}}` : texto);
     const abertura = rotuloAcima
       ? (rotulo ? `{\\raggedright\\sffamily\\footnotesize\\strut${ancora} ${rotulo}\\par}\\vspace{2pt}` : ancora) + '\n\\centering\n'
-      : '\\centering\n' + (composta ? `${ancora}\\textbf{${letra}}\\par\n` : (ancora ? `${ancora}\n` : ''));
-    return `\\begin{minipage}[${rotuloAcima ? 't' : 'c'}]{` + (larguras[i] || (composta ? '0.48' : '1')) + '\\linewidth}\n'
+      : '\\centering\n' + (composta ? (letraEmbaixo ? `\\leavevmode${ancora}%\n` : `${ancora}\\textbf{${letra}}\\par\n`) : (ancora ? `${ancora}\n` : ''));
+    return `\\begin{minipage}[${rotuloAcima || letraEmbaixo ? 't' : 'c'}]{` + (larguras[i] || (composta ? '0.48' : '1')) + '\\linewidth}\n'
       + abertura
       + (tipo === 'grafico' && pngGrafico
         ? `\\includegraphics[width=${largura}\\linewidth]{${pngGrafico}}\\par\n`
@@ -64,7 +68,8 @@ export function toTeXDaFiguraComposta(b: BlocoComum, perfil?: unknown): string {
           : tipo === 'equacao' && equacao
         ? `$\\displaystyle ${equacaoEmModoMatematico(equacao)}$\\par\n`
         : (img ? (rotuloAcima && pontuacao ? `\\mtoTela{${largura}}{${img}}\\par\n` : `\\includegraphics[width=${largura}\\linewidth]{${img}}\\par\n`) : ''))
-      + (texto && !rotuloAcima ? `\\footnotesize ${letra ? `\\textbf{${letra} }` : ''}${texto}` : '')
+      + (letraEmbaixo ? (letra || texto ? `\\vspace{4pt}\\mtoLegendaDaParte{${letra}${letra && texto ? ' ' : ''}${texto}}` : '')
+        : texto && !rotuloAcima ? `\\footnotesize ${letra ? `\\textbf{${letra} }` : ''}${texto}` : '')
       + (credito && credito.toLocaleLowerCase('pt-BR') !== 'autoria própria' ? `\\par\\scriptsize ${paraLaTeX(credito)}` : '')
       + '\n\\end{minipage}';
   });

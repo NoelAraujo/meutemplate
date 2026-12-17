@@ -272,7 +272,7 @@ export function gerarPaginasPretextuaisTeseIta({
   }));
 
   // --- 5. Listas -------------------------------------------------------------
-  const listas = entradasListasIta({ blocks, dados, numeros, renderizar });
+  const listas = entradasListasIta({ blocks, dados, numeros, separador: ' – ', renderizar });
   for (const lista of LISTAS_TESE) {
     const entradas = listas[lista.chave] || [];
     if (!listaAtiva(dados, lista.chave, entradas)) continue;

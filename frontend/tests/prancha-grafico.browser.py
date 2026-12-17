@@ -85,7 +85,7 @@ def main():
                     }""", arg=criado['id'])
                     separador = page.locator(seletor+' .legenda-composta > .travessao')
                     assert separador.is_visible()
-                    assert separador.inner_text() == ' - '
+                    assert separador.inner_text() == (' – ' if perfil == 'tg-ita' else ' - ')
                     tipo = page.locator(f'#inspetor select[data-key="linhas.{criado["dados"]["linhas"][0]["id"]}.figura.tipo"]')
                     assert tipo.count() == 1
                     assert set(tipo.locator('option').evaluate_all('(opcoes)=>opcoes.map(o=>o.value)')) == {'imagem','equacao','tikz','grafico'}

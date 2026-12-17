@@ -432,8 +432,8 @@ export function entradasListasIta({ blocks = [], dados = {}, numeros = new Map()
   dados?: DadosIta;
   numeros?: Map<string, unknown>;
   /**
-   * O vão entre a identificação e o título. O ITA e a UNIP usam hífen
-   * (`Figura 4.1 - Título`); o modelo da USP usa travessão (`Figura 1 – Título`).
+   * O vão entre a identificação e o título. A UNIP usa hífen
+   * (`Figura 4.1 - Título`); os modelos do ITA e da USP, travessão (`Figura 1 – Título`).
    * Fica como parâmetro para o gerador da USP não ter de recriar a varredura dos
    * blocos só por causa de um caractere.
    */
@@ -559,7 +559,7 @@ export function gerarPaginasPretextuaisIta({ id = '', blocks = [], dados = {}, n
       `<p><b>Keywords:</b> ${ed('keywords', String(dados.keywords ?? ''), 'keyword 1. keyword 2.')}</p>`),
   );
 
-  const listas = entradasListasIta({ blocks, dados, numeros, renderizar });
+  const listas = entradasListasIta({ blocks, dados, numeros, separador: ' – ', renderizar });
   for (const lista of LISTAS_OPCIONAIS_ITA) {
     const entradas = listas[lista.chave];
     if (!listaOpcionalAtiva(dados, lista.chave, entradas)) continue;

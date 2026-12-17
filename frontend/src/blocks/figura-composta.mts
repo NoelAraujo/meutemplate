@@ -33,6 +33,14 @@ export function rotuloAcimaDaSubfigura(perfil: unknown): boolean {
   return perfil === 'nuwell-report';
 }
 
+/**
+ * TG e Tese do ITA: a descrição fica sob cada parte, "(a) Descrição", e a legenda ocupa a mancha
+ * (centrada quando cabe numa linha), como a `ita.cls` compõe.
+ */
+export function perfilDoIta(perfil: unknown): boolean {
+  return perfil === 'tg-ita' || perfil === 'tese-ita';
+}
+
 const FAIXAS: Record<string, string> = { simples: 'simples', ok: 'ok', 'atenção': 'atencao', vermelho: 'vermelho' };
 
 export interface RotuloDaSubfigura {

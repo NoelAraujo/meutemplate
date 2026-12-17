@@ -189,12 +189,14 @@
 \providecommand{\mtoLegendaFormato}{\centering\normalsize}
 \providecommand{\mtoLegendaRotulo}[1]{#1}
 \providecommand{\mtoLegendaSeparador}{~--~}
+\providecommand{\mtoLegendaEntrelinha}{\singlespacing}
+\providecommand{\mtoLegendaCorpo}[1]{#1\par}
 \providecommand{\mtoFonteFormato}{\raggedright\footnotesize}
 \newcommand{\mtoIdentificacao}[5]{%
   \addcontentsline{#1}{#2}{\protect\numberline{\csname the#2\endcsname}{\ignorespaces #5}}%
   \par\vspace{3pt}%
-  {\mtoLegendaFormato\setlength{\parindent}{0pt}\singlespacing
-   \mtoLegendaRotulo{#3}\mtoLegendaSeparador #4\par}%
+  {\mtoLegendaFormato\setlength{\parindent}{0pt}\mtoLegendaEntrelinha
+   \mtoLegendaCorpo{\mtoLegendaRotulo{#3}\mtoLegendaSeparador #4}}%
   \vspace{3pt}%
 }
 \newcommand{\mtoFonte}[1]{%

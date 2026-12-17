@@ -3,6 +3,8 @@
 // (`4.Modelo_TG.pdf` p.26/40/42) e o `.docx` da UNIFESP (p.24/26/27/28) —
 // começam a legenda no MESMO x da imagem, e não na mancha.
 //
+// No ITA vale a `ita.cls`: a moldura é só da imagem e a legenda usa a mancha.
+//
 // O que este teste prende é a ESTRUTURA que faz isso valer: imagem e legenda
 // dentro de uma moldura que carrega o teto de largura da figura. Sem ela a
 // legenda vira uma caixa de 165 mm e atravessa a mancha — foi o estado antigo,
@@ -16,10 +18,10 @@ import { instalarDomFalso } from '../test-dom.mts';
 instalarDomFalso();
 const { figura } = await import('./registry/blocos/figura.ts');
 
-const contexto = { documento: { estilo: { id: 'tg-ita' } }, numeros: new Map(), rotulos: {} };
+const contextoDe = (perfil) => ({ documento: { estilo: { id: perfil } }, numeros: new Map(), rotulos: {} });
 const bloco = (dados) => ({ id: 'f1', tipo: 'figura', dados });
 
-const htmlDe = (dados) => figura.fatias(bloco(dados), contexto)[0].html;
+const htmlDe = (dados, perfil = 'tese-unifesp') => figura.fatias(bloco(dados), contextoDe(perfil))[0].html;
 
 test('imagem e legenda ficam na mesma moldura, com o teto de largura da figura', () => {
   const html = htmlDe({
@@ -34,6 +36,17 @@ test('imagem e legenda ficam na mesma moldura, com o teto de largura da figura',
   assert.ok(abre < imagem && imagem < legenda && legenda < fecha,
     `ordem inesperada: moldura ${abre}, imagem ${imagem}, legenda ${legenda}, fim ${fecha}`);
   assert.equal((html.match(/figura-moldura/gu) || []).length, 1, 'a moldura aparece mais de uma vez');
+});
+
+test('no ITA a legenda fica fora da moldura e ocupa a mancha', () => {
+  for (const perfil of ['tg-ita', 'tese-ita']) {
+    const html = htmlDe({ imagem: 'diagrama.png', figuraLargura: '60', legenda: 'Uma legenda.', credito: '' }, perfil);
+    assert.match(html, /<div class="figura-moldura" style="max-width:60\.0000%"><div class="figura-imagem-wrap">.*<\/div><\/div><\/div><figcaption class="legenda/u, perfil);
+    assert.match(html, /<span class="travessao"> – <\/span>/u, perfil);
+    const tex = figura.toTeX(bloco({ imagem: 'diagrama.png', figuraLargura: '60', legenda: 'Uma legenda.' }), { perfil });
+    assert.match(tex, /includegraphics\[width=0\.6\\linewidth\]/u, perfil);
+    assert.doesNotMatch(tex, /minipage/u, perfil);
+  }
 });
 
 test('sem largura declarada a moldura não inventa teto', () => {

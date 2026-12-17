@@ -251,6 +251,33 @@ html[data-composicao="uma-coluna"] .credito-programa .rotulo { text-decoration: 
  * na mancha; dentro dela a legenda é alinhada à esquerda, como os modelos. */
 html[data-composicao="uma-coluna"] .figura-moldura { margin-inline: auto; }
 html[data-composicao="uma-coluna"] .figura .legenda { text-align: left; }
+/* Figura do ITA (TG e tese), como a `ita.cls` compõe: a legenda ocupa a mancha,
+   justificada, e só fica centrada quando cabe numa linha (`fit-content`). A
+   descrição de cada parte vai sob a imagem dela, "(a) Descrição"; a subgrade
+   alinha as imagens da fileira pela base e as descrições pelo topo. */
+:is(html[data-perfil-documento="tg-ita"], html[data-perfil-documento="tese-ita"]) .figura > .legenda {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin: 6pt auto 4pt;
+  text-align: justify;
+}
+:is(html[data-perfil-documento="tg-ita"], html[data-perfil-documento="tese-ita"]) .figura-composta .subfiguras { align-items: stretch; row-gap: 0; }
+:is(html[data-perfil-documento="tg-ita"], html[data-perfil-documento="tese-ita"]) .figura-composta .subfigura {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  justify-items: center;
+}
+:is(html[data-perfil-documento="tg-ita"], html[data-perfil-documento="tese-ita"]) .figura-composta .subfigura > :first-child { align-self: end; width: 100%; }
+:is(html[data-perfil-documento="tg-ita"], html[data-perfil-documento="tese-ita"]) .figura-composta .subfigura-rotulo {
+  width: fit-content;
+  margin: 4pt 0 6pt;
+  font-size: 10pt;
+  line-height: 13.8pt;
+  text-align: justify;
+}
+:is(html[data-perfil-documento="tg-ita"], html[data-perfil-documento="tese-ita"]) .figura-composta .subfigura-letra { display: inline; font-size: inherit; line-height: inherit; }
 /* IBGE 1993 §8.3 — tabela que atravessa a página:
  *   b) cada parte leva a sua indicação ("continua" / "continuação" / "conclusão");
  *   d) o traço que fecha o rodapé aparece SÓ na parte com a última linha.

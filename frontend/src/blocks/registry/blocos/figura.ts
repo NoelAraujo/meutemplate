@@ -4,6 +4,7 @@ import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
 import { CAMPO_ETIQUETA, campoLarguraImagem, attr, attrEtiqueta, comMarcas, creditoDe, esc, normalizarEtiquetaLatex } from '../comum.ts';
 import { fonteTeX, identificacaoAcima, identificacaoTeX, perfilAbnt } from '../legenda-tex.ts';
 import { attrMedidas, larguraDaFigura, legendaHTML, identificacaoIlustracaoUnipHTML, fonteIlustracaoUnipHTML, ehFonteAutoriaPropria } from '../desenho.ts';
+import { perfilDoIta } from '../../figura-composta.mts';
 import type { DefinicaoBloco } from '../comum.ts';
 import { defaultsDoTipo } from '../../catalogo.mts';
 import { gabaritoImpresso, type Material } from '../../../material.mts';
@@ -53,6 +54,8 @@ export const figura: DefinicaoBloco = {
     // (Δ ≤ 0,33 mm), não na mancha. Por isso a moldura leva o MESMO teto de
     // largura da imagem e envolve os dois: a caixa da legenda passa a ser a caixa
     // da ilustração. Sem a moldura a legenda atravessava a mancha inteira.
+    // No ITA quem manda é a `ita.cls`: a legenda sai da moldura e usa a mancha.
+    const legendaNaMancha = perfilDoIta(ctx.documento?.estilo?.id);
     const moldura = `<div class="figura-moldura"${estilo}>`;
     // Na UNIP a figura é um FLUTUANTE do LaTeX: o mockup medido marca
     // `unip-float`, que no CSS é o vão de `--unip-float-gap` (7,9701 pt) acima e
@@ -61,8 +64,8 @@ export const figura: DefinicaoBloco = {
     return [{
       tipo: TIPO_BLOCO.FIGURA, id: b.id, nome: 'Figura', campoNota: 'legenda',
       html: `<figure class="figura${classeFloat}"${attr(b, figura)}${attrEtiqueta(b)}>${moldura}`
-        + (ctx.documento?.estilo?.id === 'tcc-unip' ? legendaHTMLDaFigura + dentro + fonteHTMLDaFigura : dentro + legendaHTMLDaFigura)
-        + '</div></figure>',
+        + (ctx.documento?.estilo?.id === 'tcc-unip' ? legendaHTMLDaFigura + dentro + fonteHTMLDaFigura : dentro + (legendaNaMancha ? '' : legendaHTMLDaFigura))
+        + `</div>${legendaNaMancha ? legendaHTMLDaFigura : ''}</figure>`,
       notas: [], fatiar: null,
     }];
   },
@@ -98,6 +101,12 @@ export const figura: DefinicaoBloco = {
       // `.figura-moldura` da folha. Acima (UNIP) ou abaixo (ITA, UNIFESP).
       const identificacao = identificacaoTeX({ perfil: ctx.perfil, bloco: b, tipo: 'figura', rotulo: 'Figura~\\thefigure', titulo: legenda, gabarito });
       const acima = identificacaoAcima(ctx.perfil, 'figura');
+      if (perfilDoIta(ctx.perfil)) {
+        return '\\begin{sidefigure}\n'
+          + '  \\refstepcounter{figure}' + (etiqueta ? `\\label{${etiqueta}}` : '') + '\n'
+          + (imagem ? `  \\includegraphics[width=${largura}\\linewidth]{${imagem}}\\par\n` : '')
+          + `  ${identificacao}\n\\end{sidefigure}`;
+      }
       return '\\begin{sidefigure}\n'
         + '  \\refstepcounter{figure}' + (etiqueta ? `\\label{${etiqueta}}` : '') + '\n'
         + `  \\begin{minipage}{${largura}\\linewidth}\n`

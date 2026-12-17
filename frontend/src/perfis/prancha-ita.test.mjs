@@ -45,7 +45,7 @@ test('todos os layouts viram uma composição com todas as partes e códigos no 
     const especiais = blocks['pretextuais-ita'].fatias;
     const ctx = { documento: doc, numeros: r.numeros, refsCitadas: [] };
     const listas = especiais(bloco('pre', 'pretextuais-ita', {}), ctx).map((f) => f.paginaEspecial.html).join('');
-    assert.ok(listas.includes('Figura 4.1 - Comparação'));
+    assert.ok(listas.includes('Figura 4.1 – Comparação'));
     assert.ok(!listas.includes('Figura 4.1(e)'));
   }
 });

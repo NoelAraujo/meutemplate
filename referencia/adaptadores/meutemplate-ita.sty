@@ -26,16 +26,27 @@
 % consegue medir em PDF —, então vale o valor do TG para os dois.
 \renewcommand{\mtoCitacaoFonte}{\fontsize{10}{13.8}\selectfont}
 
-% Identificação de figura/tabela como a folha desenha (`legenda-ita` do
-% tg-ita.css e `.legenda` do tese-ita.css): centralizada, no corpo do texto.
-% TG: "Figura 2.1 - título"; Tese: "FIGURA 2.1 – título" (caption labelsep=endash
-% do modelo, rótulo em caixa alta).
-\renewcommand{\mtoLegendaFormato}{\centering\normalsize}
+% Identificação de figura/tabela como o pacote `caption` da `ita.cls`: ocupa a
+% mancha, justificada, e só é centralizada quando cabe numa linha.
+% TG: "Figura 2.1 – título" em 10 pt (`4.Modelo_TG.pdf` p.40); Tese: "FIGURA 2.1 –
+% título" em 12 pt (labelsep=endash, rótulo em caixa alta).
+\renewcommand{\mtoLegendaFormato}{\normalsize}
+\newsavebox{\mtoLegendaCaixa}
+% A legenda é composta duas vezes (medir e imprimir): na medição, nota e etiqueta
+% não podem contar.
+\renewcommand{\mtoLegendaCorpo}[1]{%
+  \sbox{\mtoLegendaCaixa}{\let\footnote\@gobble\let\label\@gobble #1}%
+  \ifdim\wd\mtoLegendaCaixa>\linewidth\justifying\else\centering\fi
+  \setlength{\parindent}{0pt}#1\par}
+% `\singlespacing` ainda soltaria uma linha em branco entre a imagem e a legenda.
+\renewcommand{\mtoLegendaEntrelinha}{\setstretch{1}}
+% A descrição de cada subfigura, sob a imagem: "(a) Descrição".
+\newcommand{\mtoLegendaDaParte}[1]{%
+  {\footnotesize\setstretch{1}\mtoLegendaCorpo{#1}}}
 \renewcommand{\mtoFonteFormato}{\raggedright\small}
 \@ifclasswith{ita}{tg}{%
-  \renewcommand{\mtoLegendaSeparador}{~-~}%
+  \renewcommand{\mtoLegendaFormato}{\footnotesize}%
 }{%
-  \renewcommand{\mtoLegendaSeparador}{~--~}%
   \renewcommand{\mtoLegendaRotulo}[1]{\MakeUppercase{#1}}%
 }
 

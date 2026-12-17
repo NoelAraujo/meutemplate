@@ -1,7 +1,7 @@
 import { fatiaDeLinhas, medir } from '../../paginar.ts';
 import { gradeDoModelo, linhasComFigura, modeloPorId } from '../prancha.mts';
 import type { CelulaFigura, LinhaPrancha } from '../prancha.mts';
-import { lerRotuloDaSubfigura, letraDaSubfigura, rotuloAcimaDaSubfigura } from '../figura-composta.mts';
+import { lerRotuloDaSubfigura, letraDaSubfigura, perfilDoIta, rotuloAcimaDaSubfigura } from '../figura-composta.mts';
 import { textoSimples } from '../../inline.ts';
 import { htmlMatematica } from '../../matematica.ts';
 import { htmlDoQuadro, normalizarFigura } from '../../math/figuras.ts';
@@ -39,7 +39,10 @@ export function fatiasDaPranchaComposta(bloco: BlocoComum, ctx: ContextoBloco): 
     limites.push(spans.length);
   }
   const numero = esc(ctx.numeros?.get(bloco.id) || 'Figura');
-  const rotuloAcima = rotuloAcimaDaSubfigura(ctx.documento?.estilo?.id);
+  const perfil = ctx.documento?.estilo?.id;
+  const rotuloAcima = rotuloAcimaDaSubfigura(perfil);
+  const ita = perfilDoIta(perfil);
+  const separador = perfil === 'nuwell-report' ? '. ' : ita ? ' – ' : ' - ';
   const marca = (texto: unknown, campo: string): string => comMarcas({ texto: texto || '', ctx, bloco, campo });
   const partes = figuras.map((linha, indice) => {
     const dados: CelulaFigura = linha.figura ?? {};
@@ -84,6 +87,15 @@ export function fatiasDaPranchaComposta(bloco: BlocoComum, ctx: ContextoBloco): 
         legenda: '',
       };
     }
+    if (ita) {
+      const creditoHTML = fonte ? `<span class="credito"${editavel(bloco, creditoCampo)}>${fonte}</span>` : '';
+      return {
+        imagem: `<div class="subfigura subfigura-${esc(tipo)}" style="grid-column:span ${spans[indice] * colunasEfetivas / 12}"${atributos}>${desenho}`
+          + `<div class="subfigura-rotulo">${letra ? `<span class="subfigura-letra">${letra}</span> ` : ''}`
+          + `<span class="subfigura-descricao"${editavel(bloco, campo)} data-placeholder="Descrição da parte">${marca(dados.legendaFigura, campo)}</span>${creditoHTML}</div></div>`,
+        legenda: '',
+      };
+    }
     return {
       imagem: `<div class="subfigura subfigura-${esc(tipo)}" style="grid-column:span ${spans[indice] * colunasEfetivas / 12}"${atributos}>${desenho}<span class="subfigura-letra">${letra}</span></div>`,
       legenda: `<span class="subfigura-descricao"${atributos}>${letra ? `<span>${letra} </span>` : ''}<span${editavel(bloco, campo)} data-placeholder="Descrição da parte">${marca(dados.legendaFigura, campo)}</span><span class="credito"${editavel(bloco, creditoCampo)}>${fonte}</span></span>`,
@@ -96,9 +108,9 @@ export function fatiasDaPranchaComposta(bloco: BlocoComum, ctx: ContextoBloco): 
     html: `<div class="prancha-editor figura-composta-editor" data-id="${esc(bloco.id)}">`
       + `<figure class="figura figura-composta" data-id="${esc(bloco.id)}" data-nome="Figura composta">`
       + `<div class="subfiguras${composto ? '' : ' subfiguras-unica'}" style="grid-template-columns:repeat(${colunasEfetivas},minmax(0,1fr))">${partes.slice(de, ate).map((p) => p.imagem).join('')}</div>`
-      + `<figcaption class="legenda legenda-composta"><span class="rotulo">${numero}${de ? ' (continuação)' : ''}</span><span class="travessao">${ctx.documento?.estilo?.id === 'nuwell-report' ? '. ' : ' - '}</span>`
+      + `<figcaption class="legenda legenda-composta${perfil === 'tg-ita' ? ' legenda-ita' : ''}"><span class="rotulo">${numero}${de ? ' (continuação)' : ''}</span><span class="travessao">${separador}</span>`
       + `<span class="texto"${de === 0 ? editavel(bloco, 'titulo') : ''} data-placeholder="Título da figura composta">${marca(bloco.dados?.titulo, 'titulo')}</span>`
-      + (rotuloAcima ? '' : `<div class="subfiguras-legenda">${partes.slice(de, ate).map((p) => p.legenda).join('; ')}</div>`)
+      + (rotuloAcima || ita ? '' : `<div class="subfiguras-legenda">${partes.slice(de, ate).map((p) => p.legenda).join('; ')}</div>`)
       + '</figcaption></figure>'
       + (de === 0 ? '<div class="prancha-adicionar"><button type="button" data-prancha-act="adicionar-figura">+ subfigura</button><button type="button" data-prancha-act="adicionar-codigo">+ código</button></div>' : '')
       + '</div>',
