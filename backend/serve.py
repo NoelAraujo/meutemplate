@@ -823,17 +823,27 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
         if not isinstance(conteudo.get('blocks'), list):
             self.responder_json(400, {'erro': 'Conteúdo do projeto inválido.'})
             return
+        temporario = None
         try:
             DIRETORIO_PROJETOS.mkdir(exist_ok=True)
-            caminho_proj.mkdir()
+            if caminho_proj.exists():
+                self.responder_json(409, {'erro': f'Já existe um projeto chamado "{id_projeto}".'})
+                return
+            temporario = Path(tempfile.mkdtemp(prefix='.importando-', dir=DIRETORIO_PROJETOS))
+            self._gravar_ndjson_atomico(temporario / 'projeto.ndjson', bruto)
+            faltando = trazer_imagens(temporario, conteudo)
+            # A pasta visível só aparece depois que documento e assets estão prontos.
+            temporario.rename(caminho_proj)
+            temporario = None
         except FileExistsError:
             self.responder_json(409, {'erro': f'Já existe um projeto chamado "{id_projeto}".'})
             return
         except OSError as e:
-            self.responder_json(500, {'erro': f'Erro ao criar a pasta do projeto: {e}'})
+            self.responder_json(500, {'erro': f'Não foi possível concluir a criação do projeto: {e}'})
             return
-        self._gravar_ndjson_atomico(caminho_proj / 'projeto.ndjson', bruto)
-        faltando = trazer_imagens(caminho_proj, conteudo)
+        finally:
+            if temporario is not None:
+                shutil.rmtree(temporario, ignore_errors=True)
         _, revisao = self._ler_projeto_com_revisao(caminho_proj)
         self.responder_json(201, {'id': id_projeto, 'revisao': revisao, 'imagensFaltando': faltando})
 
