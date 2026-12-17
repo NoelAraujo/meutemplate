@@ -4,7 +4,7 @@
 // painel esquerdo (arrastável até 25% do espaço horizontal).
 //
 // Módulo PURO: não toca no DOM nem no localStorage. Recebe lixo e devolve
-// estado válido, para o módulo de DOM (`bancada.js`) ficar só com a ligação —
+// estado válido, para o módulo de DOM (`bancada.ts`) ficar só com a ligação —
 // e para isto rodar no Node (ver bancada.test.mjs).
 //
 // O estado NÃO é do livro: tema e painel são da bancada, então não entram no
@@ -26,7 +26,7 @@ export const CHAVE_BANCADA = 'artbook-bancada-v1';
 /* --- REDIMENSIONAMENTO DO PAINEL ESQUERDO --------------------------------
    O painel esquerdo (Estrutura / Inserir / Inspetor) é arrastável pela borda.
    Estes três números são a regra inteira; o módulo de DOM
-   (`bancada.js`/`bancada.ts`) só mede a bancada e chama a função pura. */
+   (`bancada.ts`) só mede a bancada e chama a função pura. */
 
 /** Largura padrão do painel, em px — a mesma de `--ui-painel-esq`. */
 export const LARGURA_ESQ_PADRAO = 280;

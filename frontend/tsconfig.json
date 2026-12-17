@@ -19,5 +19,5 @@
     "allowImportingTsExtensions": true,
     "skipLibCheck": true
   },
-  "include": ["src", "svelte/src", "main.js", "vite.config.js", "dev-com-colaboracao.mjs", "rede-local.mjs"]
+  "include": ["src", "svelte/src", "main.ts", "vite.config.js", "dev-com-colaboracao.mjs", "rede-local.mjs"]
 }

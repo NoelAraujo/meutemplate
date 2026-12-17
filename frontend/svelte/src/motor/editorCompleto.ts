@@ -111,7 +111,7 @@ export function iniciarEditorCompleto(): Promise<void> {
     const folhasBase = Promise.all([carregarCssPerfil('css/academico.css', academicoUrl), carregarCssMathlive()]);
     // Os módulos abaixo não dependem uns dos outros: o download começa junto e a
     // ordem de avaliação segue a de antes (cada `await` espera o seu).
-    await import('../../../src/bancada.js');
+    await import('../../../src/bancada.ts');
     await import('../../../src/app.ts');
     const modulos = [
       import('../../../src/ui/mobile-editor.mts'),

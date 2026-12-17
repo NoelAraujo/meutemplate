@@ -2,7 +2,7 @@
 <!-- MARCAÇÃO DO EDITOR — não é uma página que se abre sozinha.
      Este arquivo é injetado pelo shell Svelte (`editor.html?raw` em
      `svelte/src/motor/editorCompleto.ts`). Quem carrega CSS e liga os módulos é
-     o entry único `main.js` → `App.svelte` → `editorCompleto.ts`; abrir este
+     o entry único `main.ts` → `App.svelte` → `editorCompleto.ts`; abrir este
      arquivo direto no navegador mostra o HTML sem estilo e sem editor.
 
      Cada peça tem o seu CSS, importado naquele entry:
@@ -16,7 +16,7 @@
 
      O shell antigo (grid de três painéis) segue em `ui.css`, guardado por
      `:root:not([data-bancada="sim"])` — a bancada é a única que roda
-     em produção (`index.html` → `main.js`). -->
+     em produção (`index.html` → `main.ts`). -->
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
@@ -158,7 +158,7 @@
            title="Arraste para ajustar a largura do painel (até 25% da tela)"></div>
     </aside>
 
-    <section class="area">
+    <section class="area" data-carregando>
       <!-- Esqueleto da folha: visível até o editor terminar de subir (ver
            EditorCompleto.svelte) e enquanto um projeto é aberto (persistencia.mts). -->
       <div id="folha-carregando" class="folha-carregando" role="status" aria-live="polite">
@@ -219,7 +219,7 @@
       <!-- Recolhido, o painel vira este trilho. Ele fica DENTRO do painel para
            o `#inspetor` não mudar de lugar no DOM; quem mostra um ou outro é o
            `data-painel` do <html> (ver ui.css). O rótulo do bloco é preenchido
-           pelo bancada.js a partir da lista da esquerda. -->
+           pelo bancada.ts a partir da lista da esquerda. -->
       <div class="trilho" id="trilho">
         <button id="abrir-painel" class="abrir-painel" type="button"
                 aria-expanded="true" aria-controls="inspetor"

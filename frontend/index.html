@@ -10,7 +10,7 @@
 <body>
   <div id="app">
     <!-- Casca de carregamento: aparece no primeiro quadro, antes de qualquer JS.
-         main.js a remove ao montar o shell Svelte. Cores translúcidas para
+         main.ts a remove ao montar o shell Svelte. Cores translúcidas para
          valer em qualquer tema. -->
     <style>
       .casca{display:grid;grid-template-columns:56px 260px 1fr;grid-template-rows:44px 96px 1fr;height:100vh;gap:0;color:#808080}
@@ -27,6 +27,6 @@
       <div class="trilho"></div><div class="painel"></div><div class="folha"><i></i></div>
     </div>
   </div>
-  <script type="module" src="./main.js"></script>
+  <script type="module" src="./main.ts"></script>
 </body>
 </html>

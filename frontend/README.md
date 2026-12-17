@@ -1,7 +1,7 @@
 # Frontend Artbook
 
 Este é o frontend principal. A aplicação Svelte fica em `svelte/src/`; o
-`index.html` e `main.js` montam essa aplicação. O código de edição e paginação
+`index.html` e `main.ts` montam essa aplicação. O código de edição e paginação
 que ela incorpora fica em `src/`, com os estilos, fontes e dependências locais
 nas pastas irmãs. O HTML anterior, usado como base do motor híbrido, está em
 `editor.html`.
