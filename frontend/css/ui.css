@@ -1724,6 +1724,16 @@ input.nav-paginas-atual:disabled { color: var(--ui-suave); }
 .projeto-chip-estado[data-estado="conflito"],
 .projeto-chip-estado[data-estado="offline"]  { color: var(--ui-erro); font-weight: 700; }
 .projeto-chip-seta { color: var(--ui-suave); font-size: 10px; }
+/* Documento com blocos e sem projeto: ainda não está no disco. */
+.projeto-chip-nome.sem-nome { font-style: italic; color: var(--ui-suave); }
+.projeto-chip.nao-salvo .projeto-chip-estado { color: var(--ui-acento); font-weight: 700; }
+.projeto-salvar-nome {
+  flex: none; padding: 3px 10px; font-size: 12px; font-weight: 600; white-space: nowrap;
+  color: var(--ui-acento); border: 1.5px solid var(--ui-acento); border-radius: 999px; background: transparent;
+}
+.projeto-salvar-nome:hover { background: var(--ui-acento); color: #fff; }
+.projeto-salvar-nome[hidden] { display: none; }
+@media (max-width: 440px) { .projeto-salvar-nome { padding: 2px 8px; font-size: 11px; } }
 @keyframes pulsar { from { opacity: 1; } to { opacity: .3; } }
 @media (prefers-reduced-motion: reduce) {
   .projeto-chip-estado[data-estado="salvando"]::before { animation: none; }

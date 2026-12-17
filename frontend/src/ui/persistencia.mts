@@ -427,7 +427,7 @@ async function garantirAcesso(): Promise<boolean> {
 // ---------------------------------------------------------------------------
 
 const ROTULOS: Record<EstadoSalvamento, string> = {
-  'sem-projeto': 'não salvo',
+  'sem-projeto': 'não salvo · dê um nome',
   salvo: 'salvo',
   pendente: 'editando…',
   salvando: 'salvando…',
@@ -443,9 +443,15 @@ function definirEstado(novo: EstadoSalvamento, detalhe = ''): void {
   const el = $('status-salvamento');
   el.dataset.estado = novo;
   // Documento vazio e sem projeto: não há o que salvar, não há o que avisar.
-  const vazio = novo === 'sem-projeto' && !app?.getDoc().blocks.length;
+  const vazio0 = (): boolean => !app?.getDoc().blocks.length;
+  const vazio = novo === 'sem-projeto' && vazio0();
   el.textContent = vazio ? '' : ROTULOS[novo];
-  $('projeto-nome').textContent = projeto ? projeto.id : 'sem projeto';
+  const naoNomeado = !projeto && !vazio0();
+  $('projeto-nome').textContent = projeto ? projeto.id : naoNomeado ? 'Sem nome' : 'sem projeto';
+  $('projeto-nome').classList.toggle('sem-nome', naoNomeado);
+  $('projeto-chip').classList.toggle('nao-salvo', naoNomeado);
+  const salvarBtn = document.getElementById('projeto-salvar-nome');
+  if (salvarBtn) salvarBtn.hidden = !naoNomeado || novo !== 'sem-projeto';
   const revisao = $('projeto-revisao');
   revisao.hidden = !projeto?.revisao;
   revisao.textContent = projeto?.revisao ? `rev. ${projeto.revisao.slice(0, 7)}` : '';
@@ -1523,7 +1529,7 @@ async function excluirVarios(ps: ItemProjeto[]): Promise<void> {
       ? `A pasta ${ondeCurto()}/${ps[0].id}/ será apagada do disco, com o projeto.ndjson, as imagens e a cópia de segurança. `
       : `As pastas ${ps.map((p) => `${p.id}/`).join(', ')} serão apagadas de ${ondeCurto()}/, com os projetos, as imagens e as cópias de segurança. `)
       + 'Isto não pode ser desfeito.'
-      + (abertoEntre ? ' O documento aberto continua na tela, mas sem projeto.' : ''),
+      + (abertoEntre ? ' A página será esvaziada: os blocos do projeto aberto saem da tela.' : ''),
     botoes: [
       { valor: false, rotulo: 'cancelar' },
       { valor: true, rotulo: um ? 'excluir' : `excluir ${ps.length}`, perigo: true },
@@ -1567,7 +1573,15 @@ function usarPasta(escolhida: PastaEscolhida | null): void {
 async function recuperarPasta(): Promise<void> {
   const lembrada = await pastaLembrada();
   if (!lembrada) return;
+    // O projeto sumiu do disco: a página não pode seguir mostrando o que não
+    // existe mais. Fica em branco (mesmo template), pronta para um novo projeto.
+    const atual = app!.getDoc();
+    await app!.carregar({
+      blocks: [], literal: false, nocite: false,
+      estilo: atual.estilo ?? null, metadadosAcademicos: {},
+    } as DocumentoSerializavel);
   usarPasta(lembrada);
+    fecharModal('modal-projetos');
   acessoPasta = await temPermissao(lembrada);
   registrarDiagnostico('persistencia', 'pasta-recuperada', { comPermissao: acessoPasta });
 }
@@ -2177,6 +2191,7 @@ function ligarEventos(): void {
         });
       } catch { /* corpo grande demais para keepalive: fica a confirmação */ }
     }
+  document.getElementById('projeto-salvar-nome')?.addEventListener('click', () => { void salvar(); });
     e.preventDefault();
     e.returnValue = '';
   });
