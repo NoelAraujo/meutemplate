@@ -1,3 +1,4 @@
+import { montarFundos } from './ambientes/painel.ts';
 import { CHAVE_APARENCIA, CHAVES_CORES, NOMES_CORES, TOKENS_CORES, TEMAS_EDITOR, aparenciaPadrao, corValida, cssDaAparencia, importarAparencia, lerAparenciaSalva, temaDaPaleta, temaDoPerfil, aparenciaDoPerfil, coresEscurasDoTema } from './aparencia-editor-modelo.mts';
 import type { AparenciaEditor, ChaveCor, PaletaEditor } from './aparencia-editor-modelo.mts';
 
@@ -9,7 +10,7 @@ let painelMontado: PainelAparenciaEditor | null = null;
 export function montarAparenciaEditor(host?: HTMLElement): PainelAparenciaEditor {
   if (painelMontado) return painelMontado;
   const pai = host ?? document.querySelector<HTMLElement>('.app');
-  if (!pai) throw new Error('Suas cores: contêiner .app não encontrado.');
+  if (!pai) throw new Error('Aparência: contêiner .app não encontrado.');
   const abort = new AbortController(); const { signal } = abort;
   let destruido = false; let focoAnterior: HTMLElement | null = null; let estado = aparenciaPadrao();
   try { estado = lerAparenciaSalva(localStorage.getItem(CHAVE_APARENCIA)); } catch { /* Preferências locais opcionais. */ }
@@ -31,24 +32,31 @@ export function montarAparenciaEditor(host?: HTMLElement): PainelAparenciaEditor
       if (toggle instanceof HTMLElement) toggle.click();
     }
   }
-  const painel = document.createElement('aside'); painel.id = 'aparencia-editor'; painel.className = 'aparencia-editor'; painel.hidden = true; painel.setAttribute('aria-label', 'Suas cores');
+  const painel = document.createElement('aside'); painel.id = 'aparencia-editor'; painel.className = 'aparencia-editor'; painel.hidden = true; painel.setAttribute('aria-label', 'Aparência');
   painel.innerHTML = `
-    <div class="aparencia-editor-topo"><h2>Suas cores</h2><button type="button" data-aparencia="fechar" aria-label="Fechar Suas cores" title="Fechar Suas cores"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button></div>
+    <div class="aparencia-editor-topo"><h2>Aparência</h2><button type="button" data-aparencia="fechar" aria-label="Fechar Aparência" title="Fechar Aparência"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button></div>
+    <div class="aparencia-vistas" role="group" aria-label="Personalizar aparência">
+      <button type="button" data-vista-aparencia="cores" aria-controls="aparencia-cores" aria-pressed="true">Cores</button>
+      <button type="button" data-vista-aparencia="fundos" aria-controls="aparencia-fundos" aria-pressed="false">Fundos</button>
+    </div>
+    <section id="aparencia-fundos" hidden></section>
+    <section id="aparencia-cores">
     <p class="aparencia-editor-intro">Ao trocar de template, o tema da instituição é ativado. Depois, escolha outro tema ou personalize as cores.</p>
     <label class="aparencia-editor-rotulo" for="aparencia-editor-tema">Tema da interface</label><select id="aparencia-editor-tema"><option value="personalizado" disabled>Personalizado</option></select>
     <div class="aparencia-editor-galeria" aria-label="Prévias dos temas"></div>
     <p class="aparencia-editor-fontes">A aparência da interface não altera a formatação das folhas.</p>
     <details class="aparencia-editor-ajustes" open><summary>Ajustar cores</summary><div class="aparencia-editor-cores"></div></details><div class="aparencia-editor-raios"></div>
-    <div class="aparencia-editor-acoes"><button type="button" data-aparencia="desfazer">Desfazer alteração</button><button type="button" data-aparencia="json">Exportar paleta JSON</button><button type="button" data-aparencia="css">Exportar cores CSS</button><button type="button" data-aparencia="importar">Importar paleta JSON</button><button type="button" data-aparencia="restaurar">Restaurar aparência inicial</button></div>
-    <input class="aparencia-editor-arquivo" type="file" accept="application/json,.json" hidden><p class="aparencia-editor-status" role="status" aria-live="polite"></p>`;
+    <div class="aparencia-editor-acoes"><button type="button" data-aparencia="desfazer">Desfazer alteração</button><button type="button" data-aparencia="json">Exportar paleta JSON</button><button type="button" data-aparencia="css">Exportar cores CSS</button><button type="button" data-aparencia="importar">Importar paleta JSON</button><button type="button" data-aparencia="restaurar">Restaurar cores e cantos</button></div>
+    <input class="aparencia-editor-arquivo" type="file" accept="application/json,.json" hidden><p class="aparencia-editor-status" role="status" aria-live="polite"></p></section>`;
   const incorporado = pai.id === 'aba-aparencia';
   if (incorporado) { painel.classList.add('aparencia-editor-incorporada'); painel.hidden = false; }
   pai.append(painel);
   const el = <T extends HTMLElement>(seletor: string): T => {
-    const node = painel.querySelector<T>(seletor); if (!node) throw new Error(`Suas cores: elemento ${seletor} não encontrado.`); return node;
+    const node = painel.querySelector<T>(seletor); if (!node) throw new Error(`Aparência: elemento ${seletor} não encontrado.`); return node;
   };
-  const seletor = el<HTMLSelectElement>('#aparencia-editor-tema'), galeria = el<HTMLDivElement>('.aparencia-editor-galeria');
-  const cores = el<HTMLDivElement>('.aparencia-editor-cores'), status = el<HTMLParagraphElement>('.aparencia-editor-status');
+  montarFundos(painel, signal);
+  const seletor = el<HTMLSelectElement>('#aparencia-editor-tema'), galeria = el<HTMLDivElement>('#aparencia-cores .aparencia-editor-galeria');
+  const cores = el<HTMLDivElement>('.aparencia-editor-cores'), status = el<HTMLParagraphElement>('#aparencia-cores .aparencia-editor-status');
   const arquivo = el<HTMLInputElement>('.aparencia-editor-arquivo'), desfazer = el<HTMLButtonElement>('[data-aparencia="desfazer"]');
   const controles = new Map<ChaveCor, { cor: HTMLInputElement; hex: HTMLInputElement }>();
   const controlesRaio = new Map<'cardRadius' | 'pageRadius', { input: HTMLInputElement; output: HTMLOutputElement }>();
@@ -148,7 +156,7 @@ export function montarAparenciaEditor(host?: HTMLElement): PainelAparenciaEditor
   arquivo.addEventListener('change', async () => {
     const file = arquivo.files?.[0]; if (!file) return;
     try { if (file.size > 100_000) throw new Error('O arquivo é grande demais. Importe uma paleta JSON de até 100 KB.'); const proxima = importarAparencia(await file.text(), estado); if (destruido) return; lembrar(); estado = proxima; preferenciaExplicita(); aplicar(); avisar('Paleta importada e salva neste navegador.'); }
-    catch (erro) { if (!destruido) avisar(erro instanceof SyntaxError ? 'JSON inválido. Escolha um arquivo exportado em Suas cores.' : erro instanceof Error ? erro.message : 'Não foi possível importar a paleta.', true); }
+    catch (erro) { if (!destruido) avisar(erro instanceof SyntaxError ? 'JSON inválido. Escolha um arquivo exportado em Aparência.' : erro instanceof Error ? erro.message : 'Não foi possível importar a paleta.', true); }
     arquivo.value = '';
   }, { signal });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && aberto()) { e.preventDefault(); fechar(); } }, { signal });

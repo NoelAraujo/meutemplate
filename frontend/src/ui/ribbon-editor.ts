@@ -19,7 +19,7 @@ function catalogo(): Grupo[] {
         { categoria: 'Início', titulo: 'Histórico', comandos: [alvo('#desfazer', 'Desfazer'), alvo('#refazer', 'Refazer')] },
         { categoria: 'Início', titulo: 'Texto', comandos: [{ ...inserir('paragrafo', 'Parágrafo'), principal: true }, { ...inserir('secao', 'Título'), submenu: true, simbolo: 'type-h1', principal: true }, { ...inserir('lista', 'Lista'), principal: true }] },
         { categoria: 'Exibir', titulo: 'Painéis', comandos: [{ rotulo: 'Estrutura', painel: 'estrutura' }, { rotulo: 'Inspetor', painel: 'inspetor' }] },
-        { categoria: 'Aparência', titulo: 'Suas cores', comandos: [{ rotulo: 'Personalizar cores', aparencia: true }] }
+        { categoria: 'Aparência', titulo: 'Aparência', comandos: [{ rotulo: 'Cores e fundos', aparencia: true }] }
     ];
     const porGrupo = new Map<string, Grupo>();
     for (const item of obterComandosInsercao()?.listar() ?? []) {

@@ -7,7 +7,7 @@ const ABAS = [
   { id: 'estrutura', rotulo: 'Estrutura', icone: '<path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6M9 16h6"/>' },
   { id: 'inserir', rotulo: 'Inserir', icone: '<path d="M12 5v14M5 12h14"/>' },
   { id: 'inspetor', rotulo: 'Inspetor', icone: '<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/>' },
-  { id: 'aparencia', rotulo: 'Suas cores', icone: '<path d="M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1.4-3.4 1.5 1.5 0 0 1 1.1-2.6H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8Z"/><circle cx="7" cy="10" r=".8"/><circle cx="10" cy="6.5" r=".8"/><circle cx="15" cy="7" r=".8"/>' },
+  { id: 'aparencia', rotulo: 'Aparência', icone: '<path d="M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1.4-3.4 1.5 1.5 0 0 1 1.1-2.6H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8Z"/><circle cx="7" cy="10" r=".8"/><circle cx="10" cy="6.5" r=".8"/><circle cx="15" cy="7" r=".8"/>' },
 ] as const;
 
 const CHAVE_ABA_ATIVA = 'meutemplate-aba-editor-v1';

@@ -22,9 +22,9 @@
 .aparencia-editor-intro{font-size:12px;color:var(--editor-muted,#5c697a);margin:0 0 20px}
 .aparencia-editor-rotulo{display:block;font-size:13px;font-weight:500;margin-bottom:7px}
 .aparencia-editor select{width:100%;padding:7px 8px;min-height:36px;border:1px solid var(--editor-border,#dce3ed);border-radius:6px;background:var(--editor-ribbon,#fff)}
-.aparencia-editor-galeria{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.aparencia-editor-galeria,.fundo-galeria{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
 .aparencia-editor-galeria .aparencia-editor-tema{padding:0;overflow:hidden;min-width:0;text-align:left;background:#fff;color:#333}
-.aparencia-editor-tema[aria-pressed=true]{outline:2px solid var(--editor-accent,#5267d8);outline-offset:2px}
+.fundo-item[aria-pressed=true],.aparencia-editor-tema[aria-pressed=true]{outline:2px solid var(--editor-accent,#5267d8);outline-offset:2px}
 .aparencia-editor-mini{display:block;height:72px;background:var(--mini-fundo);position:relative;overflow:hidden}
 .aparencia-editor-mini-topo{display:block;height:10px;background:var(--mini-barra)}
 .aparencia-editor-mini-ribbon{display:flex;gap:3px;padding:4px;height:21px;background:#fff}
@@ -66,4 +66,40 @@
 /* Impressão: saiu da camada de origem para utilidades, na mesma ordem. */
 @layer utilidades {
 @media print{.aparencia-editor{display:none}}
+}
+
+@layer componentes {
+  .aparencia-vistas {
+    display:grid; grid-template-columns:1fr 1fr; gap:3px;
+    padding:3px; margin:10px 0 16px; border-radius:9px;
+    background:var(--editor-panel);
+  }
+  .aparencia-vistas button { padding:7px; background:transparent; border-color:transparent }
+  .aparencia-vistas button[aria-pressed=true] {
+    color:var(--editor-on-accent); background:var(--editor-accent); font-weight:500;
+  }
+  .fundo-atual { display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:10px }
+  .fundo-atual button, .fundo-opcoes button { padding:5px 9px; font-size:12px }
+  .fundo-opcoes { padding:8px 0 10px; border-bottom:1px solid var(--editor-border) }
+  .fundo-opcoes label { display:flex; align-items:center; gap:6px; margin:6px 0; font-size:12px }
+  .fundo-opcoes output { margin-left:auto; font-variant-numeric:tabular-nums }
+  .fundo-opcoes input { accent-color:var(--editor-accent); cursor:pointer }
+  .fundo-opcoes input[type=range] { width:100%; margin:0 0 8px }
+  .fundo-opcoes button { margin-top:6px }
+  .fundo-galeria .fundo-item { padding:0; overflow:hidden; min-width:0; text-align:left; color:var(--editor-text); position:relative; display:flex; flex-direction:column; align-items:stretch }
+  .fundo-item img, .fundo-item .fundo-cor { display:block; width:100%; aspect-ratio:3/2; object-fit:cover }
+  .fundo-cor { background:var(--editor-canvas) }
+  .fundo-item[aria-pressed=true]::after {
+    content:"✓"; position:absolute; top:5px; right:5px; border-radius:50%;
+    width:20px; height:20px; text-align:center; line-height:20px;
+    background:var(--editor-accent); color:var(--editor-on-accent); box-shadow:0 0 0 1px white;
+  }
+}
+@layer bancada {
+  @media screen {
+    :root[data-bancada="sim"] .app>.area.com-ambiente { background:transparent }
+    .fundo-bancada { position:absolute; overflow:hidden; pointer-events:none; user-select:none }
+    .fundo-bancada canvas { position:absolute; inset:0; width:100%; height:100% }
+  }
+  @media print { .fundo-bancada { display:none } }
 }
