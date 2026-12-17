@@ -307,6 +307,34 @@
       "aproximado": false,
       "observacoes": "Página em branco, uma coluna. A base é a article do TeX Live; as medidas (A4, 25 mm de margem, 160x247 mm de mancha, corpo 11/17 pt) vêm de frontend/css/pagina-limpa.css e o adaptador as aplica. Nada é obrigatório: o usuário insere os blocos que quiser."
     },
+    "nuwell-report": {
+      "classe": "article",
+      "opcoes": [
+        "11pt",
+        "a4paper"
+      ],
+      "motor": "xelatex",
+      "posClasse": [
+        "\\usepackage[T1]{fontenc}"
+      ],
+      "arquivosDeClasse": {
+        "pasta": "referencia",
+        "arquivos": [
+          "atividade-folha.sty"
+        ]
+      },
+      "adaptadores": [
+        "meutemplate-nuwell-report",
+        "../atividade-lacunas"
+      ],
+      "fontes": false,
+      "citacao": "adaptador",
+      "dependencias": [
+        "abntex2"
+      ],
+      "aproximado": false,
+      "observacoes": "Relatório técnico / white paper ilustrado Nuwell-Report (A4, margens 24/25 mm, paleta mar #006C65, tinta #163447 e fundo #ECF5F3)."
+    },
     "pagina-duas-colunas": {
       "classe": "article",
       "opcoes": [

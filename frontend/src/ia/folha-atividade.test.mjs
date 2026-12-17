@@ -10,7 +10,7 @@ import { gerarSchema } from './schema.mts';
 import { extrair } from './extrair.mts';
 import { normalizar } from './normalizar.mts';
 
-const AUTORAIS = ['artbook', 'pagina-limpa', 'pagina-duas-colunas'];
+const AUTORAIS = ['artbook', 'pagina-limpa', 'pagina-duas-colunas', 'nuwell-report'];
 const OUTROS = catalogoPadrao.map((perfil) => perfil.id).filter((id) => !AUTORAIS.includes(id));
 
 const CONCEITOS = [
@@ -20,8 +20,8 @@ const CONCEITOS = [
   'GABARITO', 'UMA página', 'universidade', 'conteúdo demais',
 ];
 
-test('regras e pacote ensinam a folha e as lacunas só nos três templates autorais', () => {
-  assert.deepEqual(AUTORAIS, ['artbook', 'pagina-limpa', 'pagina-duas-colunas']);
+test('regras e pacote ensinam a folha e as lacunas só nos templates autorais', () => {
+  assert.deepEqual(AUTORAIS, ['artbook', 'pagina-limpa', 'pagina-duas-colunas', 'nuwell-report']);
   assert.ok(OUTROS.length >= 8, 'o catálogo precisa ter os institucionais para a negação valer');
   for (const id of AUTORAIS) {
     const regras = montarRegrasDoTemplate(id);

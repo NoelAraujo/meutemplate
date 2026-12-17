@@ -180,6 +180,15 @@ function regrasDoPerfil(perfil: string): string {
       REGRAS_FOLHA_E_LACUNAS_DO_PACOTE,
     ].join('\n');
   }
+  if (perfil === 'nuwell-report') {
+    return [
+      'Nuwell-Report: relatório técnico / white paper ilustrado em A4 (uma coluna, margens 24/25 mm, paleta mar #006C65, tinta #163447 e fundo #ECF5F3).',
+      'Use capítulos, seções, parágrafos, figuras (inclusive figuras compostas com subfiguras no fluxo do texto), tabelas, equações e citações/destaques.',
+      'Não crie bloco pretextuais-*: este template autoral não exige folhas pré-textuais institucionais.',
+      CITACAO_AUTORAL_RESUMO,
+      REGRAS_FOLHA_E_LACUNAS_DO_PACOTE,
+    ].join('\n');
+  }
   return `Perfil ${perfil}: preserve o perfil atual e não invente regras de apresentação.`;
 }
 

@@ -244,7 +244,7 @@ const { montarPacote } = await import('./pacote.mts');
 test('todo template acadêmico tem bloco pré-textual; o Artbook e as páginas limpas não têm', () => {
   // Templates SEM folhas pré-textuais: o Artbook (editorial), os pôsteres e as
   // duas folhas de composição livre ("Página limpa"), que nascem em branco.
-  const semPretextual = new Set(['artbook', 'pagina-limpa', 'pagina-duas-colunas']);
+  const semPretextual = new Set(['artbook', 'pagina-limpa', 'pagina-duas-colunas', 'nuwell-report']);
   for (const id of TEMPLATES) {
     const bloco = blocoPretextualDoTemplate(id);
     if (semPretextual.has(id) || perfisBase.find((p) => p.id === id)?.familia === 'poster') {

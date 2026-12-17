@@ -556,6 +556,16 @@ A numeração de figuras, tabelas, equações e programas é automática; legend
 crédito e etiqueta ficam no próprio bloco.`, REGRAS_FOLHA_E_LACUNAS, REGRA_CITACAO_AUTORAL].join('\n\n');
   }
 
+  if (perfil === 'nuwell-report') {
+    return [tabelas, figuraComposta, `NUWELL-REPORT
+Este template autoral é um relatório técnico / white paper ilustrado em folha A4
+(uma coluna de 162 mm, margens 24/25 mm, paleta mar #006C65, tinta #163447 e
+fundo #ECF5F3). Não crie bloco "pretextuais-*": nenhum pertence a este template.
+Organize o texto em capítulos, seções, parágrafos, figuras (simples ou compostas
+com subfiguras no fluxo do texto), tabelas, equações, blocos de código e citações.
+A numeração de figuras, tabelas, equações e programas é automática.`, REGRAS_FOLHA_E_LACUNAS, REGRA_CITACAO_AUTORAL].join('\n\n');
+  }
+
   // Perfil acadêmico ainda sem gerador de pré-textuais.
   if (!['tg-ita', 'tcc-unip', 'artbook'].includes(perfil)) {
     return [tabelas, figuraComposta, `TEMPLATE ${perfil}

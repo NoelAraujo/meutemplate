@@ -1,0 +1,58 @@
+% ============================================================================
+% meutemplate-nuwell-report.sty — adaptador do perfil autoral "Nuwell-Report".
+%
+% Adaptado diretamente de `estilo.tex` do white paper do Nuwell:
+%   - A4, margens 24 mm laterais, 25 mm topo/base (mancha 162 x 247 mm)
+%   - Paleta: mar (#006C65), tinta (#163447), fundo (#ECF5F3), ocre (#EAB04B)
+%   - Corpo 11 pt (linespread 1.08, parskip 5.5 pt, parindent 0 pt)
+%   - Títulos, legendas e fólio em sans-serif negrito; rótulos em mar
+%
+% Escrito por nós (AGPL-3.0).
+% ============================================================================
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{meutemplate-nuwell-report}[2026/12/17 v1 adaptador Nuwell-Report]
+
+\RequirePackage[T1]{fontenc}
+\RequirePackage[brazil]{babel}
+\RequirePackage[a4paper,margin=24mm,top=25mm,bottom=25mm,headheight=16pt]{geometry}
+\RequirePackage{xcolor}
+\RequirePackage{tikz}
+\RequirePackage{titlesec}
+\RequirePackage{caption}
+\RequirePackage{fancyhdr}
+
+\definecolor{mar}{HTML}{006C65}
+\definecolor{tinta}{HTML}{163447}
+\definecolor{fundo}{HTML}{ECF5F3}
+\definecolor{ocre}{HTML}{EAB04B}
+
+\RequirePackage{meutemplate-academico}
+\RequirePackage{atividade-folha}
+\RequirePackage{atividade-lacunas}
+
+\ifdefined\mtoCitacaoNumerica
+  \RequirePackage[num,abnt-emphasize=bf,abnt-etal-cite=3,abnt-etal-list=5,abnt-etal-text=it]{abntex2cite}
+  \renewcommand{\mtoBibStyle}{abntex2-num}
+\else
+  \RequirePackage[alf,abnt-emphasize=bf,abnt-etal-cite=3,abnt-etal-list=5,abnt-etal-text=it]{abntex2cite}
+  \renewcommand{\mtoBibStyle}{abntex2-alf}
+\fi
+
+\setlength{\parskip}{5.5pt}
+\setlength{\parindent}{0pt}
+\linespread{1.08}
+\AtBeginDocument{\color{tinta}}
+
+\titleformat{\section}{\sffamily\bfseries\Large\color{mar}}{\thesection}{8pt}{}
+\titlespacing*{\section}{0pt}{10pt}{3pt}
+\titleformat{\subsection}{\sffamily\bfseries\large\color{tinta}}{\thesubsection}{6pt}{}
+
+\captionsetup{labelsep=period,font={small,sf},labelfont={bf,color=mar},justification=raggedright,singlelinecheck=false}
+\captionsetup[table]{position=above,skip=4pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyfoot[R]{\sffamily\bfseries\color{tinta}\thepage}
+
+\renewcommand{\mtoTituloPrimario}[1]{\section{#1}}

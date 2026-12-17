@@ -1,0 +1,279 @@
+@layer perfis {
+/* ============================================================================
+   NUWELL-REPORT — Relatório técnico / white paper ilustrado (A4, 1 coluna).
+
+   Adaptado diretamente de `estilo.tex` do white paper de referência do Nuwell:
+     · Papel A4 (210 × 297 mm), margens 24 mm laterais / 25 mm topo e base
+       (mancha 162 × 247 mm, coluna única);
+     · Paleta: mar (#006C65), tinta (#163447), fundo (#ECF5F3), ocre (#EAB04B);
+     · Corpo serifado 11 pt (entrelinha ~15,5 pt, parskip 5,5 pt, sem recuo);
+     · Capítulos em display: "Capítulo N" em mar acima do título em tinta;
+       capítulos não numerados (ex.: Resumo) alinhados à esquerda sem número;
+     · Seções em sans-serif negrito na cor mar (sem régua inferior);
+     · Caixas de destaque (`tcolorbox` / `\ideia` -> `.nota-lateral`): fundo
+       #ECF5F3, filete esquerdo mar de 2,2 pt, borda suave #C7DFDB, título
+       em negrito mar inline seguido do texto no mesmo corpo de 11 pt;
+     · Legendas em sans pequeno à esquerda com rótulo em mar; tabelas booktabs.
+   ========================================================================== */
+
+html[data-perfil-documento="nuwell-report"] {
+  --papel-w: 210mm;
+  --papel-h: 297mm;
+  --m-topo: 25mm;
+  --m-base: 25mm;
+  --m-lat: 24mm;
+  --mancha-w: 162mm;
+  --mancha-h: 247mm;
+  --gutter: 0mm;
+  --col-nota: 0mm;
+  --col-texto: 162mm;
+
+  /* Paleta do white paper (estilo.tex) */
+  --nr-mar: #006C65;
+  --nr-tinta: #163447;
+  --nr-fundo: #ECF5F3;
+  --nr-ocre: #EAB04B;
+  --nr-borda: #C7DFDB;
+
+  --ink: var(--nr-tinta);
+  --rulegray: var(--nr-borda);
+  --notegray: #486273;
+  --mustard: var(--nr-mar);
+
+  /* Tipografia */
+  --mancha-font: 'Libertinus Serif', 'Latin Modern Roman', 'Liberation Serif', Georgia, serif;
+  --nr-sans: 'Libertinus Sans', 'Hanken Grotesk', 'TeX Gyre Heros', 'Liberation Sans', sans-serif;
+  --nr-mono: 'Latin Modern Mono', ui-monospace, 'Cascadia Mono', monospace;
+
+  --corpo: 11pt;
+  --entrelinha: 15.5pt;
+  --parskip: 5.5pt;
+  --pequeno: 9.5pt;
+  --pequeno-ent: 13.5pt;
+  --nota: 10.5pt;
+  --nota-ent: 15pt;
+  --capitulo: 22pt;
+  --abaixo-capitulo: 12pt;
+
+  /* Fólio discreto no pé direito, sem régua de sangria */
+  --fio: 0.5pt;
+  --folio-topo: 12mm;
+  --folio-largura: 0mm;
+  --folio-bleed: 0mm;
+  --folio-vão: 0pt;
+}
+
+html[data-perfil-documento="nuwell-report"] #medidor,
+html[data-perfil-documento="nuwell-report"] .papel {
+  font-family: var(--mancha-font);
+  font-size: var(--corpo);
+  line-height: var(--entrelinha);
+  color: var(--nr-tinta);
+}
+
+html[data-perfil-documento="nuwell-report"] .par {
+  text-indent: 0;
+  text-align: left;
+  margin-bottom: var(--parskip);
+}
+
+html[data-perfil-documento="nuwell-report"] code {
+  font-family: var(--nr-mono);
+  font-size: .87em;
+}
+
+/* Capítulo em estilo display: vence o `display: flex` de `academico.css`.
+   Quando numerado, "Capítulo N" aparece acima do título; quando sem número
+   (ex.: Resumo), o título entra direto à esquerda sem margem extra. */
+html[data-perfil-documento="nuwell-report"][data-composicao="uma-coluna"] .capitulo,
+html[data-perfil-documento="nuwell-report"][data-composicao="uma-coluna"] .capitulo:has(.num) {
+  display: block;
+  font-family: var(--nr-sans);
+  font-size: 22pt;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--nr-tinta);
+  border: 0;
+  padding: 0;
+  margin: 0 0 var(--abaixo-capitulo);
+  text-align: left;
+}
+html[data-perfil-documento="nuwell-report"][data-composicao="uma-coluna"] .capitulo .num {
+  display: block;
+  font-family: var(--nr-sans);
+  font-size: 11.5pt;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: .01em;
+  color: var(--nr-mar);
+  margin: 0 0 3pt;
+}
+html[data-perfil-documento="nuwell-report"][data-composicao="uma-coluna"] .capitulo .num::before {
+  content: "Capítulo ";
+}
+html[data-perfil-documento="nuwell-report"][data-composicao="uma-coluna"] .capitulo .tit {
+  display: block;
+  margin-left: 0;
+}
+
+/* Seções em sans-serif negrito na cor mar (inclusive o número) */
+html[data-perfil-documento="nuwell-report"][data-composicao="uma-coluna"] .secao {
+  font-family: var(--nr-sans);
+  font-size: 14.5pt;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--nr-mar);
+  border-bottom: 0;
+  padding-bottom: 0;
+  margin: 10pt 0 4pt;
+}
+html[data-perfil-documento="nuwell-report"][data-composicao="uma-coluna"] .secao .num {
+  color: var(--nr-mar);
+  margin-right: 8pt;
+}
+html[data-perfil-documento="nuwell-report"][data-composicao="uma-coluna"] .secao .tit {
+  margin-left: 0;
+}
+html[data-perfil-documento="nuwell-report"][data-composicao="uma-coluna"] .subsecao,
+html[data-perfil-documento="nuwell-report"][data-composicao="uma-coluna"] .subsubsecao {
+  font-family: var(--nr-sans);
+  font-weight: 700;
+  color: var(--nr-tinta);
+}
+html[data-perfil-documento="nuwell-report"][data-composicao="uma-coluna"] .subsecao .num,
+html[data-perfil-documento="nuwell-report"][data-composicao="uma-coluna"] .subsubsecao .num {
+  color: var(--nr-mar);
+  margin-right: 6pt;
+}
+
+/* Legendas de figuras e tabelas: sans pequeno, alinhado à esquerda,
+   rótulo em mar negrito reto seguido de ponto e texto inline. */
+html[data-perfil-documento="nuwell-report"] .legenda,
+html[data-perfil-documento="nuwell-report"] .legenda-composta {
+  font-family: var(--nr-sans);
+  font-size: var(--pequeno);
+  line-height: var(--pequeno-ent);
+  color: var(--nr-tinta);
+  text-align: left;
+  margin-top: 6pt;
+}
+html[data-perfil-documento="nuwell-report"] .tabela > .legenda {
+  margin-top: 0;
+  margin-bottom: 4pt;
+}
+html[data-perfil-documento="nuwell-report"] .legenda .rotulo,
+html[data-perfil-documento="nuwell-report"] .legenda-composta .rotulo {
+  color: var(--nr-mar);
+  font-style: normal;
+  font-weight: 700;
+}
+html[data-perfil-documento="nuwell-report"] .legenda-composta > .travessao {
+  color: var(--nr-mar);
+  font-weight: 700;
+}
+html[data-perfil-documento="nuwell-report"] .legenda .texto,
+html[data-perfil-documento="nuwell-report"] .legenda-composta .texto {
+  display: inline;
+  margin: 0;
+}
+html[data-perfil-documento="nuwell-report"] .tabela-nota-geral {
+  font-family: var(--nr-sans);
+  font-size: 8.5pt;
+  line-height: 12.5pt;
+  color: var(--notegray);
+  text-align: left;
+  margin-top: 4pt;
+}
+
+/* Caixas de destaque (`tcolorbox` / `\ideia` -> `.nota-lateral`):
+   fundo #ECF5F3, filete esquerdo mar de 2,2 pt, contorno fino #C7DFDB,
+   título inline em negrito mar seguido do corpo no mesmo tamanho de leitura. */
+html[data-perfil-documento="nuwell-report"] .nota-lateral {
+  background: var(--nr-fundo);
+  border: .5pt solid var(--nr-borda);
+  border-left: 2.2pt solid var(--nr-mar);
+  padding: 6.5pt 10pt;
+  margin: 8pt 0;
+  font-family: var(--mancha-font);
+  font-size: var(--corpo);
+  line-height: var(--entrelinha);
+  color: var(--nr-tinta);
+}
+html[data-perfil-documento="nuwell-report"] .nota-lateral > .titulo {
+  display: inline;
+  font-family: var(--mancha-font);
+  font-size: inherit;
+  line-height: inherit;
+  font-weight: 700;
+  color: var(--nr-mar);
+  margin: 0 9pt 0 0;
+}
+html[data-perfil-documento="nuwell-report"] .nota-lateral > .conteudo {
+  display: inline;
+}
+html[data-perfil-documento="nuwell-report"] .nota-lateral > .conteudo > p {
+  margin: 0 0 4pt;
+}
+html[data-perfil-documento="nuwell-report"] .nota-lateral > .conteudo > p:first-child {
+  display: inline;
+}
+html[data-perfil-documento="nuwell-report"] .nota-lateral > .conteudo > p:last-child {
+  margin-bottom: 0;
+}
+
+/* Citações longas com o mesmo acabamento suave */
+html[data-perfil-documento="nuwell-report"] .citacao {
+  background: var(--nr-fundo);
+  border-left: 2.2pt solid var(--nr-mar);
+  padding: 6pt 10pt;
+  margin: 8pt 0;
+  color: var(--nr-tinta);
+}
+
+/* Blocos de código com fundo suave e filete mar */
+html[data-perfil-documento="nuwell-report"] .codigo {
+  background: var(--nr-fundo);
+  border: .5pt solid var(--nr-borda);
+  border-left: 2.2pt solid var(--nr-mar);
+  border-radius: 0;
+  font-family: var(--nr-mono);
+  font-size: 9.5pt;
+}
+
+/* Tabelas no estilo booktabs (como no white paper): sem fundo cinza/verde no cabeçalho
+   e sem linhas horizontais entre linhas de dados — apenas toprule, midrule e bottomrule. */
+html[data-perfil-documento="nuwell-report"] .tabela table {
+  border-top: 1pt solid var(--nr-tinta);
+  border-bottom: 1pt solid var(--nr-tinta);
+  border-collapse: collapse;
+}
+html[data-perfil-documento="nuwell-report"] .tabela th {
+  font-family: var(--mancha-font);
+  font-weight: 400;
+  color: var(--nr-tinta);
+  background: transparent;
+  border-bottom: .6pt solid var(--nr-tinta);
+}
+html[data-perfil-documento="nuwell-report"] .tabela td {
+  border-bottom: 0;
+  background: transparent;
+}
+
+/* Fólio no rodapé direito em sans negrito, sem régua superior do Artbook */
+html[data-perfil-documento="nuwell-report"] .folio .regua { display: none; }
+html[data-perfil-documento="nuwell-report"][data-composicao] .papel[data-paridade] .folio {
+  top: auto;
+  bottom: 12mm;
+  font-family: var(--nr-sans);
+  font-size: 9.5pt;
+  font-weight: 700;
+  color: var(--nr-tinta);
+  text-align: right;
+}
+html[data-perfil-documento="nuwell-report"][data-composicao] .papel[data-paridade] .folio .numero {
+  padding: 0;
+  text-align: right;
+}
+html[data-perfil-documento="nuwell-report"][data-composicao] .papel[data-paridade] .folio .numero .revista { display: none; }
+html[data-perfil-documento="nuwell-report"][data-composicao] .papel[data-paridade] .folio .numero .simples { display: inline; }
+}

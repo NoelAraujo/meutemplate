@@ -248,6 +248,12 @@ const GRUPOS: Array<{ id: string; nome: string; identidade: IdentidadeDeGrupo; p
         descricao: 'Folha A4 em branco com duas colunas iguais: cada bloco vai para a coluna que você escolher.',
         termos: ['limpa', 'simples', 'branca', 'a4', 'duas colunas', 'jornal', 'ficha', 'exercícios'],
       },
+      {
+        id: 'nuwell-report', fontesLivres: true, versao: 1, nome: 'Nuwell-Report',
+        css: ['css/academico.css', 'css/nuwell-report.css'], composicao: 'uma-coluna',
+        descricao: 'Relatório técnico e white paper ilustrado em A4 (1 coluna, paleta mar/tinta/fundo do Nuwell).',
+        termos: ['nuwell', 'report', 'relatório', 'whitepaper', 'white paper', 'monografia', 'técnico', 'a4'],
+      },
     ],
   },
   {

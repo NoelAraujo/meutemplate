@@ -40,7 +40,7 @@ const NUMERICO_ABNT = new Set(['usp-ifsc', 'usp-ifsc-en']);
  * O teste `estilo-citacao.test.mjs` confere esta lista com o grupo `autoral`
  * do catálogo, para um template autoral novo não ficar de fora.
  */
-const PERFIS_COM_ESCOLHA = new Set(['artbook', 'pagina-limpa', 'pagina-duas-colunas']);
+const PERFIS_COM_ESCOLHA = new Set(['artbook', 'pagina-limpa', 'pagina-duas-colunas', 'nuwell-report']);
 
 export const perfilEscolheCitacao = (perfil: unknown): boolean => PERFIS_COM_ESCOLHA.has(String(perfil ?? ''));
 
