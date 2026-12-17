@@ -313,7 +313,7 @@ test('Folha de Registro: os doze campos saem dos dados do trabalho e sem fólio'
   assert.match(html, /table-layout|folha-registro/u);
   assert.equal((html.match(/colspan="4"/gu) || []).length, 9);
   // Orientadora vira "Profa. Dra." como nas outras folhas.
-  assert.ok(html.includes('Profa. Dra.'));
+  assert.ok(html.includes('Prof<sup>a</sup>. Dra.'));
 });
 
 test('Folha de Registro: o interruptor do inspetor desliga a folha', () => {
@@ -428,4 +428,10 @@ test('TG: CDU, instituição dos orientadores e coordenação do curso saem nas 
   assert.match(html('aprovacao'), /Autora/u);
   const sem = gerarPaginasPretextuaisIta({ id: 'pre', blocks: [], dados: { orientador: 'Alex' } });
   assert.ok(!sem.find(p => p.id === 'rosto').paginaEspecial.html.includes('CDU'), 'sem CDU, sem a linha');
+});
+
+test('a ficha usa o sobrenome composto que o autor escreveu', async () => {
+  const { formatarNomeReferencia } = await import('./pretextuais-ita-folhas.mts');
+  assert.equal(formatarNomeReferencia('Felipe Marques Sampaio', { maiusculas: false, sobrenome: 'Marques Sampaio' }), 'Marques Sampaio, Felipe');
+  assert.equal(formatarNomeReferencia('Felipe Marques Sampaio', { maiusculas: false }), 'Sampaio, Felipe Marques');
 });

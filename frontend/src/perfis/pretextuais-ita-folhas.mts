@@ -5,6 +5,8 @@ import type { DadosOrientacaoIta } from './orientacao-ita.mts';
 
 export interface OpcoesFormatacaoNome {
   maiusculas?: boolean;
+  /** Sobrenome dito pelo autor (pode ser composto); vale mais que a última palavra. */
+  sobrenome?: string;
 }
 
 /** Callback de campo editável injetado pelo inspetor. */
@@ -38,14 +40,20 @@ export interface EntradaFolhaRegistroIta {
 
 const texto = (valor: unknown): string => String(valor ?? '');
 
-export function formatarNomeReferencia(nomeCompleto: unknown, { maiusculas = true }: OpcoesFormatacaoNome = {}): string {
+export function formatarNomeReferencia(nomeCompleto: unknown, { maiusculas = true, sobrenome: sobrenomeDado = '' }: OpcoesFormatacaoNome = {}): string {
   const limpo = String(nomeCompleto ?? '').trim();
   if (!limpo) return '';
+  // O autor disse onde começa o sobrenome (`\author{Felipe}{Marques Sampaio}`): vale mais que a última palavra.
+  const dado = String(sobrenomeDado).trim();
+  if (dado && !limpo.includes(',') && limpo.length > dado.length && limpo.toLocaleLowerCase('pt-BR').endsWith(` ${dado.toLocaleLowerCase('pt-BR')}`)) {
+    return formatarNomeReferencia(`${dado}, ${limpo.slice(0, limpo.length - dado.length).trim()}`, { maiusculas });
+  }
   if (limpo.includes(',')) {
     const [sobrenome, ...prenomes] = limpo.split(',');
     const s = sobrenome.trim();
     const p = prenomes.join(',').trim();
-    const sFormatado = maiusculas ? s.toUpperCase() : (s[0].toUpperCase() + s.slice(1).toLowerCase());
+    const sFormatado = maiusculas ? s.toUpperCase()
+      : s.split(/\s+/u).map((w) => w[0].toUpperCase() + w.slice(1).toLowerCase()).join(' ');
     return p ? `${sFormatado}, ${p}` : sFormatado;
   }
   const partes = limpo.split(/\s+/u);
@@ -145,7 +153,7 @@ export function htmlFolhasIniciaisIta({
     const formatado = formatarAutoresReferencia(autores, { maiusculas: true });
     return formatado ? esc(formatado) : autor(0);
   };
-  const autorCip0 = (): string => (autores[0] ? esc(formatarNomeReferencia(autores[0], { maiusculas: false })) : autor(0));
+  const autorCip0 = (): string => (autores[0] ? esc(formatarNomeReferencia(autores[0], { maiusculas: false, sobrenome: texto(dados.autorSobrenome) })) : autor(0));
   const cursoLimpo = (): string => esc(nomeDoCursoSemPrefixo(dados.curso || 'Engenharia [nome do curso]'));
   const graduacaoCurso = (): string => {
     const nomeCurso = nomeDoCursoSemPrefixo(dados.curso || '');
@@ -217,6 +225,7 @@ export function htmlFolhaRegistroIta({ dados = {}, ed = () => '', estiloResumo =
   const orientacao = apresentacaoOrientador(dados as DadosOrientacaoIta);
   const temCoorientador = Boolean(String(dados.coorientador || '').trim());
   const coorientacao = apresentacaoOrientador({ ...dados, orientacaoPessoa: 'coorientador' } as DadosOrientacaoIta);
+  const tratamento = (t: string): string => esc(t).replace(/^Prof(a)\./u, 'Prof<sup>$1</sup>.');
   const campo = (rotulo: string, conteudo: string, classe = ''): string => (
     `<tr class="${classe}"><td class="campo-registro" colspan="4">`
     + `<strong>${esc(rotulo)}</strong>${conteudo}</td></tr>`
@@ -244,10 +253,10 @@ export function htmlFolhaRegistroIta({ dados = {}, ed = () => '', estiloResumo =
         + `<p>ITA, São José dos Campos. Curso de Graduação em ${curso
           ? ed('curso', curso, 'Engenharia [nome do curso]')
           : ed('curso', '', 'Engenharia [nome do curso]')}. `
-        + `Orientador(es): ${orientacao.titulo ? `${esc(orientacao.titulo)} ` : ''}`
+        + `${esc(orientacao.papel)}: ${orientacao.titulo ? `${tratamento(orientacao.titulo)} ` : ''}`
         + `${ed('orientador', texto(dados.orientador), `Nome completo ${orientacao.papel === 'Orientadora' ? 'da orientadora' : 'do orientador'}`)}`
         + (temCoorientador
-          ? `; coorientador(es): ${coorientacao.titulo ? `${esc(coorientacao.titulo)} ` : ''}`
+          ? `; ${esc(coorientacao.papel.toLocaleLowerCase('pt-BR'))}: ${coorientacao.titulo ? `${tratamento(coorientacao.titulo)} ` : ''}`
             + `${ed('coorientador', texto(dados.coorientador), 'Nome completo do(a) co-orientador(a)')}`
           : '')
         + `. Publicado em ${ed('ano', texto(dados.ano), '20XX', { unica: true })}.</p>`, 'registro-linha-10')}

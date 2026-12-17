@@ -79,7 +79,7 @@ test('TG: os dados da folha de rosto vão para os campos do bloco pré-textual',
   assert.equal(perfil, 'tg-ita');
   assert.deepEqual(dados.autores, ['Ana Silva Reis']);
   assert.equal(dados.titulo, 'Controle robusto de antenas', 'a folha é texto puro: a ênfase viraria asterisco');
-  assert.deepEqual([dados.curso, dados.ano, dados.dataAprovacao], ['Engenharia Eletrônica', '2026', '11 de junho']);
+  assert.deepEqual([dados.curso, dados.ano, dados.dataAprovacao], ['Engenharia Eletrônica', '2026', '11 de Junho']);
   assert.deepEqual([dados.orientador, dados.orientadorGenero, dados.orientadorTitulacao], ['Bia Costa', 'feminino', 'doutor']);
   assert.equal('coorientador' in dados, false, 'o coorientador está comentado');
   assert.deepEqual([dados.enderecoAutor1, dados.localAutor1], ['Rua Um, 10', '12.228-460, São José dos Campos–SP']);

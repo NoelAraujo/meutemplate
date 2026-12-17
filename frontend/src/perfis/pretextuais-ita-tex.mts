@@ -68,7 +68,10 @@ export function nomeESobrenome(nome: unknown): [string, string] {
 function linhaAuthor(dados: DadosPretextuaisIta, tg: boolean): string {
   const todos = normalizarAutores(dados.autores ?? dados).map(texto);
   const autores = todos.filter(Boolean);
-  const [nome, sobrenome] = nomeESobrenome(autores[0]);
+  let [nome, sobrenome] = nomeESobrenome(autores[0]);
+  // O sobrenome composto que o autor escreveu na importação (`{Felipe}{Marques Sampaio}`).
+  const composto = texto(dados.autorSobrenome).trim();
+  if (composto && autores[0].endsWith(` ${composto}`)) [nome, sobrenome] = [autores[0].slice(0, -composto.length).trim(), composto];
   if (!nome) return '';
   const linha = `\\author{${paraLaTeX(nome)}}{${paraLaTeX(sobrenome)}}\n`;
   if (autores.length < 2) return linha;
@@ -281,9 +284,9 @@ export function texDaFolhaDeRegistro(dados: DadosPretextuaisIta = {}, perfil = '
   const pessoa = (papel: 'orientador' | 'coorientador'): string =>
     [apresentacaoOrientador({ ...dados, orientacaoPessoa: papel } as never).titulo, texto(dados[papel])].filter(Boolean).join(' ');
   const coorientacao = temCoorientadorAtivo(dados as never) && texto(dados.coorientador)
-    ? `; coorientador(es): ${pessoa('coorientador')}` : '';
+    ? `; ${apresentacaoOrientador({ ...dados, orientacaoPessoa: 'coorientador' } as never).papel.toLocaleLowerCase('pt-BR')}: ${pessoa('coorientador')}` : '';
   const apresentacaoTg = `ITA, São José dos Campos. Curso de Graduação em ${texto(dados.curso).replace(/^curso\s+de\s+/iu, '')}. `
-    + `Orientador(es): ${pessoa('orientador')}${coorientacao}. Publicado em ${texto(dados.ano)}.`;
+    + `${apresentacaoOrientador({ ...dados, orientacaoPessoa: 'orientador' } as never).papel}: ${pessoa('orientador')}${coorientacao}. Publicado em ${texto(dados.ano)}.`;
   const campo = (macro: string, valor: string): string => `\\${macro}{${valor}}\n`;
   return '\n% ===== folha de registro do documento =====\n'
     + campo('FRDitadata', emBranco)

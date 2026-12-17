@@ -180,7 +180,7 @@ function lerData(texto: string, leitor: Leitor): Record<string, unknown> {
   const [dia, mes, ano] = data.obrigatorios.map((parte) => leitor.linha(parte, data.inicio));
   return {
     ...(ano ? { ano } : {}),
-    ...(dia && mes ? { dataAprovacao: `${dia} de ${mes.toLocaleLowerCase('pt-BR')}` } : {}),
+    ...(dia && mes ? { dataAprovacao: `${dia} de ${mes}` } : {}),
   };
 }
 
@@ -228,6 +228,9 @@ function lerIdentificacao(texto: string, perfil: PerfilIta, opcoes: readonly str
     return chamada ? leitor.linha(chamada.obrigatorios[0], chamada.inicio) : '';
   };
   const autores = lerAutores(texto, leitor);
+  // `\author{Felipe}{Marques Sampaio}`: o segundo argumento é o sobrenome (composto, às vezes).
+  const chamadaAutor = ultimaChamada(texto, 'author', 2);
+  const autorSobrenome = chamadaAutor && autores.length === 1 ? leitor.linha(chamadaAutor.obrigatorios[1], chamadaAutor.inicio) : '';
   const titulo = simples('title');
   const curso = simples('course');
   const area = simples('area');
@@ -235,6 +238,7 @@ function lerIdentificacao(texto: string, perfil: PerfilIta, opcoes: readonly str
   const nomeDoReitor = reitor ? nomeComTratamento(reitor, generoDe(texto, 'bossgender') === 'feminino', leitor) : '';
   return {
     ...(autores.length ? { autores } : {}),
+    ...(autorSobrenome ? { autorSobrenome } : {}),
     ...(titulo ? { titulo } : {}),
     ...(curso ? { curso } : {}),
     ...(area ? { area } : {}),
