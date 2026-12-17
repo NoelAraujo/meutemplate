@@ -1,8 +1,12 @@
 /** Converte os blocos neutros do parser LaTeX nos tipos de bloco do editor. */
 import { COLUNA, TIPO_BLOCO } from '../constants.ts';
+import { defaultsDoTipo } from '../blocks/catalogo.mts';
 import { MODELO, largurasDasCelulas, modeloParaFiguras } from '../blocks/prancha.mts';
 import type { LinhaPrancha } from '../blocks/prancha.mts';
+import { tipoPretextualDoPerfil } from '../perfis/pretextual-do-perfil.mts';
+import { esquemaPosTextual } from '../perfis/pos-textuais.mts';
 import { PASTA_TIKZ } from './imagens.mts';
+import { textoDeCampo } from './marcacao.mts';
 import { LARGURA_DO_TEXTO_CM, percentualDaFracao } from './texto.mts';
 import { normalizarRotuloLatex } from './rotulo.mts';
 import { avisosDeCitacoes, referenciasDeBibTeX } from './bibliografia.mts';
@@ -156,8 +160,12 @@ function converterBloco(bloco: BlocoComFonte, avisos: AvisoImportacaoLatex[], ge
   }
 }
 
-/** Título, autores e data do `\title`/`\author`/`\date`, antes do corpo. */
+/** Folhas pré-textuais do modelo reconhecido ou, sem modelo, título e autores antes do corpo. */
 function blocosDeCabecalho(projeto: ProjetoLatex): Array<Omit<BlocoImportado, 'id'>> {
+  const pretextual = projeto.modelo && tipoPretextualDoPerfil(projeto.modelo.perfil);
+  if (projeto.modelo && pretextual) {
+    return [{ tipo: pretextual, coluna: COLUNA.TEXTO, dados: { ...defaultsDoTipo(pretextual), ...projeto.modelo.dados } }];
+  }
   const { titulo, autores } = projeto.meta;
   const primeiro = projeto.blocos[0];
   const tituloJaNoCorpo = !!titulo && primeiro?.tipo === 'titulo' && primeiro.titulo === titulo;
@@ -166,6 +174,48 @@ function blocosDeCabecalho(projeto: ProjetoLatex): Array<Omit<BlocoImportado, 'i
     ...(titulo && !tituloJaNoCorpo ? [{ tipo: TIPO_BLOCO.CAPITULO, dados: { numero: '', prefixo: '', titulo, semNumero: true } }] : []),
     ...(autores ? [{ tipo: TIPO_BLOCO.PARAGRAFO, dados: { texto: autores } }] : []),
   ];
+}
+
+/** `1` → `A`, `27` → `AA`: a letra do apêndice ou anexo. */
+function letraDoElemento(ordem: number): string {
+  const resto = (ordem - 1) % 26;
+  const anteriores = Math.floor((ordem - 1) / 26);
+  return (anteriores ? letraDoElemento(anteriores) : '') + String.fromCharCode(65 + resto);
+}
+
+/**
+ * Leva cada capítulo escrito depois de `\appendix`/`\annex`, com tudo o que vem dentro dele, para
+ * o apêndice ou anexo do modelo. O primeiro de cada tipo mora no bloco pré-textual (`temApendice`,
+ * `tituloApendice`); os seguintes são capítulos marcados com a própria letra.
+ */
+function criarDestinoPosTextual(pretextual: BlocoImportado | undefined, perfil: string | undefined) {
+  const esquema = esquemaPosTextual(perfil);
+  const ordem = { apendice: 0, anexo: 0 };
+  let destino: Record<string, unknown> | null = null;
+  /** O bloco no lugar certo; `null` quando ele abriu o elemento A, que não é um bloco. */
+  return (bloco: BlocoImportado, origem: BlocoComFonte): BlocoImportado | null => {
+    if (!pretextual || !esquema?.marcador) return bloco;
+    if (origem.tipo === 'titulo' && origem.nivel === 1) {
+      destino = null;
+      const { elemento } = origem;
+      if (!elemento) return bloco;
+      const sufixo = elemento === 'apendice' ? 'Apendice' : 'Anexo';
+      const titulo = textoDeCampo(origem.titulo);
+      ordem[elemento] += 1;
+      const primeiro = ordem[elemento] === 1;
+      destino = {
+        id: pretextual.id, campo: `conteudo${sufixo}`, grupo: primeiro ? esquema[elemento] : bloco.id,
+        letra: letraDoElemento(ordem[elemento]), tipoElemento: elemento,
+      };
+      if (!primeiro) return { ...bloco, dados: { ...bloco.dados, titulo, _posTextual: { ...destino, marcador: true } } };
+      Object.assign(pretextual.dados, {
+        [`tem${sufixo}`]: true, [`titulo${sufixo}`]: titulo,
+        ...(bloco.dados.etiqueta ? { [`etiqueta${sufixo}`]: bloco.dados.etiqueta } : {}),
+      });
+      return null;
+    }
+    return destino ? { ...bloco, dados: { ...bloco.dados, _posTextual: { ...destino } } } : bloco;
+  };
 }
 
 /** Blocos do editor, avisos e origem (arquivo:linha) de um projeto LaTeX analisado. */
@@ -177,12 +227,13 @@ export function blocosDoProjeto(projeto: ProjetoLatex, gerarId: GerarId): Result
   }
   for (const bloco of blocosDeCabecalho(projeto)) resultado.blocks.push({ id: gerarId(), ...bloco });
 
+  const posicionar = criarDestinoPosTextual(resultado.blocks[0], projeto.modelo?.perfil);
   for (const bloco of projeto.blocos) {
     const avisosDoBloco: AvisoImportacaoLatex[] = [];
-    const convertido: BlocoImportado = { id: gerarId(), ...converterBloco(bloco, avisosDoBloco, gerarId) };
-    resultado.blocks.push(convertido);
+    const convertido = posicionar({ id: gerarId(), ...converterBloco(bloco, avisosDoBloco, gerarId) }, bloco);
+    if (convertido) resultado.blocks.push(convertido);
     if (bloco.fonte) {
-      resultado.origensBlocos[convertido.id] = bloco.fonte;
+      if (convertido) resultado.origensBlocos[convertido.id] = bloco.fonte;
       for (const aviso of avisosDoBloco) { aviso.arquivo = bloco.fonte.arquivo; aviso.linha = bloco.fonte.linha; }
     }
     resultado.avisos.push(...avisosDoBloco);

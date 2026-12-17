@@ -1,4 +1,5 @@
 /** Tipos neutros do parser LaTeX e o contexto que acompanha a conversão. */
+import type { ModeloReconhecido } from './modelo-ita.mts';
 
 export interface AvisoParser {
   codigo: string;
@@ -44,7 +45,11 @@ export interface DadosTabela {
 
 export interface DadosEquacao { tipo: 'equacao'; latex: string; numerada: boolean; etiqueta: string }
 
-export interface DadosTitulo { tipo: 'titulo'; nivel: number; titulo: string; etiqueta: string; semNumero?: boolean }
+export interface DadosTitulo {
+  tipo: 'titulo'; nivel: number; titulo: string; etiqueta: string; semNumero?: boolean;
+  /** Título de abertura escrito depois de `\\appendix` ou `\\annex`. */
+  elemento?: 'apendice' | 'anexo';
+}
 
 export interface DadosCapaLatex {
   tipo: 'capa';
@@ -73,6 +78,8 @@ export type BlocoLatex = DadosBloco & { origem: number };
 
 export interface DocumentoLatex {
   meta: { titulo?: string; autores?: string; data?: string };
+  /** Modelo institucional reconhecido pela classe, com os dados das folhas pré-textuais. */
+  modelo: ModeloReconhecido | null;
   blocos: BlocoLatex[];
   avisos: AvisoParser[];
   descartes: Descarte[];

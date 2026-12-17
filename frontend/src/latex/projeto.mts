@@ -51,6 +51,7 @@ export interface ProjetoLatex {
   arquivoPrincipal: string;
   includes: string[];
   meta: DocumentoLatex['meta'];
+  modelo: DocumentoLatex['modelo'];
   blocos: BlocoComFonte[];
   avisos: AvisoImportacaoLatex[];
   citacoes: string[];
@@ -179,7 +180,7 @@ function converterParaProjeto(
   aoProgresso?.({ etapa: 'Finalizando análise…', porcentagem: 96 });
 
   return {
-    candidatos, arquivoPrincipal: principal, includes: expandido.includes, meta: documento.meta, avisos, ...imagens,
+    candidatos, arquivoPrincipal: principal, includes: expandido.includes, meta: documento.meta, modelo: documento.modelo, avisos, ...imagens,
     descartes: documento.descartes.map(comFonte),
     citacoes: documento.citacoes, bibliografias, comandosBibliograficos, usaBiblatex,
     nociteTodos: /\\nocite\s*\{\s*\*\s*\}/u.test(ativo),

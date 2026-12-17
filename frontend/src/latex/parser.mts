@@ -20,6 +20,7 @@ import { converterEquacao, ehAmbienteDeEquacao, unificarEtiquetas } from './equa
 import { converterFigura } from './figuras.mts';
 import { expandirMacros } from './macros.mts';
 import { finalizarMarcacao, negrito } from './marcacao.mts';
+import { lerModeloIta } from './modelo-ita.mts';
 import { ajustarReferencias } from './referencias.mts';
 import { converterTabelas } from './tabelas.mts';
 import { TABELA_INTERNA } from './tabular.mts';
@@ -112,7 +113,7 @@ function converterCitacaoEmBloco({ nome, corpo, opcoes }: Ambiente, ctx: Context
 /** Ambientes só de aparência: o conteúdo segue como texto. O número é a quantidade de argumentos a pular. */
 const AMBIENTES_TRANSPARENTES = new Map([
   ['center', 0], ['flushleft', 0], ['flushright', 0], ['document', 0], ['subequations', 0],
-  ['landscape', 0], ['threeparttable', 0], ['abstract', 0], ['spacing', 1], ['minipage', 1], ['multicols', 1],
+  ['landscape', 0], ['threeparttable', 0], ['appendices', 0], ['abstract', 0], ['spacing', 1], ['minipage', 1], ['multicols', 1],
 ]);
 
 /**
@@ -412,6 +413,22 @@ function lerMetadados(texto: string): DocumentoLatex['meta'] {
   return { titulo: ler('title'), autores: ler('author'), data: data === '\\today' ? undefined : data };
 }
 
+const INICIO_DE_POS_TEXTUAL = /\\(appendix|annex|backmatter)(?![A-Za-z@])|\\begin\s*\{appendices\}/gu;
+
+/** Marca os capítulos que o autor pôs depois de `\appendix` ou `\annex`. */
+function marcarPosTextuais(texto: string, blocos: BlocoLatex[]): void {
+  const inicios = [...texto.matchAll(INICIO_DE_POS_TEXTUAL)].map((achado) => ({
+    posicao: achado.index,
+    elemento: achado[1] === 'backmatter' ? null : achado[1] === 'annex' ? 'anexo' as const : 'apendice' as const,
+  }));
+  if (!inicios.length) return;
+  for (const bloco of blocos) {
+    if (bloco.tipo !== 'titulo' || bloco.nivel !== 1 || bloco.semNumero) continue;
+    const elemento = inicios.findLast(({ posicao }) => posicao <= bloco.origem)?.elemento;
+    if (elemento) bloco.elemento = elemento;
+  }
+}
+
 /**
  * Converte um documento LaTeX (já com `\input`/`\include` expandidos) em blocos neutros.
  * `definicoes` são fontes extras de macros textuais, como os `.sty` do projeto.
@@ -421,9 +438,12 @@ export function parseLatex(textoOriginal: string, definicoes = ''): DocumentoLat
   const inicio = /\\begin\s*\{document\}/u.exec(original);
   const inicioCorpo = inicio ? inicio.index + inicio[0].length : 0;
   const fimDocumento = inicio ? /\\end\s*\{document\}/u.exec(original.slice(inicioCorpo)) : null;
-  const corpo = original.slice(inicioCorpo, fimDocumento ? inicioCorpo + fimDocumento.index : original.length);
+  const fimCorpo = fimDocumento ? inicioCorpo + fimDocumento.index : original.length;
   const preambulo = inicio ? original.slice(0, inicio.index) : '';
   const macros = `${removerComentarios(definicoes)}\n${preambulo}`;
+
+  const reconhecido = lerModeloIta(original, inicioCorpo, fimCorpo, macros);
+  const corpo = reconhecido?.corpo ?? original.slice(inicioCorpo, fimCorpo);
 
   const classe = /\\documentclass(?:\s*\[[^\]]*\])?\s*\{([^}]+)\}/u.exec(preambulo);
   const ctx = criarContexto(/\\chapter(?![A-Za-z])/u.test(corpo) || (!!classe && /\b(?:book|report|memoir)\b/u.test(classe[1])));
@@ -431,13 +451,15 @@ export function parseLatex(textoOriginal: string, definicoes = ''): DocumentoLat
   const { texto, mapa } = expandirMacros(corpo, macros);
   const blocos = parseBlocos(texto, 0, ctx);
   ajustarReferencias(blocos, ctx);
+  marcarPosTextuais(texto, blocos);
 
   const paraOriginal = (posicao: number): number =>
     inicioCorpo + (mapa ? mapa[Math.min(Math.max(posicao, 0), mapa.length - 1)] ?? 0 : posicao);
   for (const item of [...blocos, ...ctx.avisos, ...ctx.descartes]) item.origem = paraOriginal(item.origem);
 
   return {
-    meta: lerMetadados(expandirMacros(original, macros).texto),
-    blocos, avisos: ctx.avisos, descartes: ctx.descartes, citacoes: [...ctx.citacoes],
+    meta: lerMetadados(expandirMacros(original, macros).texto), modelo: reconhecido?.modelo ?? null,
+    blocos, avisos: [...(reconhecido?.avisos ?? []), ...ctx.avisos], descartes: ctx.descartes,
+    citacoes: [...new Set([...(reconhecido?.citacoes ?? []), ...ctx.citacoes])],
   };
 }

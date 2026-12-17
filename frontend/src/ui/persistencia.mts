@@ -36,7 +36,7 @@ import * as st from '../state.ts';
 import { gerarBib, gerarTeX } from '../exportar.ts';
 import { extrairImagensEmbutidas } from './imagens-embutidas.mts';
 import { pacoteDoPerfil } from '../perfis/exportacao-latex.mts';
-import { catalogoPadrao, exportacaoLatexDisponivel, ICONE_DA_MARCA } from '../perfis/documento.mts';
+import { catalogoPadrao, estiloDoPerfil, exportacaoLatexDisponivel, ICONE_DA_MARCA, resolverPerfil } from '../perfis/documento.mts';
 import type { BlocoExportavel, NumerosDaExportacao } from '../exportar.ts';
 import { noModoColaborativo } from '../cola/modo.ts';
 import { TIPO_BLOCO } from '../constants.ts';
@@ -2003,13 +2003,19 @@ async function prepararImportacaoLatex(arquivo: File): Promise<ImportacaoLatexPr
   }
 }
 
+const estiloDoModelo = (id: string): { id: string; versao: number } | null => {
+  const perfil = resolverPerfil(catalogoPadrao, id);
+  return perfil && estiloDoPerfil(perfil);
+};
+
 function documentoImportado(
   blocks: BlocoImportado[], { projeto, convertido }: ImportacaoLatexPreparada, nomeDoZip: string,
 ): DocumentoSerializavel {
   const atual = app!.getDoc();
   return {
     blocks, literal: false, nocite: projeto.nociteTodos,
-    estilo: atual.estilo,
+    // Modelo reconhecido no ZIP: o projeto já abre no tema dele, com a folha de rosto preenchida.
+    estilo: projeto.modelo ? estiloDoModelo(projeto.modelo.perfil) ?? atual.estilo : atual.estilo,
     metadadosAcademicos: {
       ...(atual.metadadosAcademicos || {}),
       ...(convertido.metadados || {}),

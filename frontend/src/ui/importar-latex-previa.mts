@@ -4,6 +4,8 @@ import { textoSimples } from '../inline.ts';
 import type { BlocoImportado, ResultadoImportacaoLatex } from '../latex/blocos.mts';
 import { MIME_PDF, MIME_SVG, MIME_TIKZ } from '../latex/imagens.mts';
 import type { ProjetoLatex } from '../latex/projeto.mts';
+import { catalogoPadrao, resolverPerfil } from '../perfis/documento.mts';
+import { TIPOS_PRETEXTUAIS } from '../perfis/pretextual-do-perfil.mts';
 
 const ENTRADAS_NA_ESTRUTURA = 200;
 
@@ -66,6 +68,8 @@ function extrairEstrutura(
   };
 
   for (const bloco of blocos) {
+    // As folhas do modelo têm o painel delas; aqui é só o texto do trabalho.
+    if (TIPOS_PRETEXTUAIS.has(bloco.tipo)) continue;
     const info = NIVEIS_TITULO[bloco.tipo];
     const origem = origens[bloco.id];
     if (info) {
@@ -117,6 +121,40 @@ function cartaoMetrica(valor: string | number, rotulo: string, detalhe = ''): HT
   card.append(elemento('strong', String(valor)), elemento('span', rotulo));
   if (detalhe) card.append(elemento('small', detalhe));
   return card;
+}
+
+/** Campos da folha de rosto que vale a pena conferir antes de importar, na ordem da folha. */
+const CAMPOS_DA_FOLHA_DE_ROSTO: ReadonlyArray<[chave: string, rotulo: string]> = [
+  ['autores', 'Autoria'], ['titulo', 'Título'], ['curso', 'Curso'], ['area', 'Área'], ['orientador', 'Orientação'],
+  ['coorientador', 'Coorientação'], ['dataAprovacao', 'Data'], ['ano', 'Ano'], ['dedicatoria', 'Dedicatória'],
+  ['agradecimentos', 'Agradecimentos'], ['epigrafe', 'Epígrafe'], ['resumo', 'Resumo'], ['abstract', 'Abstract'],
+  ['palavrasChave', 'Palavras-chave'], ['siglas', 'Siglas'], ['simbolos', 'Símbolos'],
+];
+const LIMITE_DO_CAMPO = 110;
+
+/** O modelo que o importador reconheceu e os dados que já vão preenchidos; `null` sem modelo. */
+function painelDoModelo({ modelo }: ProjetoLatex): HTMLElement | null {
+  const perfil = modelo && resolverPerfil(catalogoPadrao, modelo.perfil);
+  if (!modelo || !perfil) return null;
+  const painel = elemento('div', '', 'latex-estrutura');
+  const lista = elemento('ol', '', 'latex-estrutura-lista');
+  for (const [chave, rotulo] of CAMPOS_DA_FOLHA_DE_ROSTO) {
+    const valor = [modelo.dados[chave] ?? ''].flat().join(', ').replace(/\s+/gu, ' ');
+    if (!valor) continue;
+    const item = elemento('li', '', 'latex-estrutura-item');
+    const linha = elemento('div', '', 'latex-estrutura-linha');
+    linha.append(
+      elemento('span', rotulo, 'latex-estrutura-badge'),
+      elemento('span', valor.length > LIMITE_DO_CAMPO ? `${valor.slice(0, LIMITE_DO_CAMPO)}…` : valor, 'latex-estrutura-nome'),
+    );
+    item.append(linha);
+    lista.append(item);
+  }
+  painel.append(
+    elemento('h3', `Modelo reconhecido: ${perfil.nome}. O projeto abre neste tema, com estes dados preenchidos:`, 'latex-estrutura-titulo'),
+    lista,
+  );
+  return painel;
 }
 
 /**
@@ -181,6 +219,8 @@ export function montarPreviaLatex(
     conversoes.join(' · '),
   ));
   raiz.append(grade);
+  const doModelo = painelDoModelo(projeto);
+  if (doModelo) raiz.append(doModelo);
 
   const entradas = extrairEstrutura(convertido.blocks, convertido.origensBlocos);
   const blocoEstrutura = elemento('div', '', 'latex-estrutura');

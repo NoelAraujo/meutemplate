@@ -127,6 +127,10 @@ export const monoespacado = semDelimitador('`');
 export const sublinhado = semDelimitador('__');
 export const riscado = semDelimitador('~~');
 
+/** Texto para um campo que a folha desenha sem marcação; a matemática fica. */
+export const textoDeCampo = (texto: string): string =>
+  texto.split(/(\$[^$]*\$)/u).map((parte, i) => (i % 2 ? parte : parte.replace(/\*+|`|__|~~/gu, ''))).join('');
+
 /** Link: o editor não tem marca de link, então o endereço vai por extenso. */
 export function link(endereco: string, rotulo: string): string {
   const url = textoLiteral(endereco.replace(/\\([%#&_~])/gu, '$1').trim());

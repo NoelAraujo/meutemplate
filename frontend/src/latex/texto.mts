@@ -53,7 +53,7 @@ const APARENCIA: Record<string, number> = {
   LARGE: 0, huge: 0, Huge: 0, sffamily: 0, rmfamily: 0, scshape: 0, upshape: 0, mdseries: 0, selectfont: 0, rm: 0, sf: 0, sc: 0,
   singlespacing: 0, onehalfspacing: 0, doublespacing: 0, sloppy: 0, fussy: 0, relax: 0, strut: 0, null: 0, item: 0,
   maketitle: 0, tableofcontents: 0, listoffigures: 0, listoftables: 0, printbibliography: 0, printindex: 0, makeindex: 0,
-  appendix: 0, frontmatter: 0, mainmatter: 0, backmatter: 0, phantomsection: 0, FloatBarrier: 0, endgroup: 0, begingroup: 0,
+  appendix: 0, annex: 0, frontmatter: 0, mainmatter: 0, backmatter: 0, phantomsection: 0, FloatBarrier: 0, endgroup: 0, begingroup: 0,
   vspace: 1, hspace: 1, vskip: 0, index: 1, color: 1, cellcolor: 1, pagestyle: 1, thispagestyle: 1, pagenumbering: 1,
   bibliographystyle: 1, bibliography: 1, addbibresource: 1, graphicspath: 1, captionsetup: 1, hypersetup: 1, markright: 1,
   linespread: 1, enlargethispage: 1, selectlanguage: 1, needspace: 1, hyphenation: 1, setstretch: 1, stepcounter: 1,
