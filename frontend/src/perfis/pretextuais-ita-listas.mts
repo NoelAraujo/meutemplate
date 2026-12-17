@@ -37,7 +37,7 @@ export function dividirListaIta({
       lista.insertAdjacentHTML('beforeend', entrada);
       if (lista.getBoundingClientRect().bottom > fim + .5 && grupos.at(-1)!.length) {
         lista.replaceChildren();
-        if (classes === 'sumario') article.classList.add('sumario-continuacao');
+        article.classList.add(classes === 'sumario' ? 'sumario-continuacao' : 'lista-continuacao');
         grupos.push([]);
         lista.insertAdjacentHTML('beforeend', entrada);
       }

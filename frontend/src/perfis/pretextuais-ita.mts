@@ -234,12 +234,14 @@ function paginasDeLista(id: string, titulo: string, entradas: string[], classes 
   return dividirListaIta({ entradas, titulo, classes }).map((grupo, i) => {
     const indice = i + 1;
     const continuacao = indice > 1 ? ' (continuação)' : '';
-    const sumarioContinua = classes === 'sumario' && indice > 1;
+    // A ita.cls não repete o título nas folhas seguintes de uma lista ou do sumário:
+    // elas levam o cabeçalho corrente ("LISTA DE FIGURAS", "SUMÁRIO") e o número.
+    const sumarioContinua = indice > 1;
     const opcional = ['lista-figuras', 'lista-tabelas', 'lista-siglas', 'lista-simbolos'].includes(id);
     const cabecalho = sumarioContinua ? '' : `<h1>${esc(titulo + continuacao)}${opcional ? ' <span class="lista-opcional">(opcional)</span>' : ''}</h1>`;
     return emPagina(indice === 1 ? id : `${id}-${indice}`,
       `${cabecalho}<ul${atributosUl}>${grupo.join('')}</ul>`,
-      sumarioContinua ? `${classes} sumario-continuacao` : classes);
+      sumarioContinua ? `${classes} ${classes.startsWith('sumario') ? 'sumario-continuacao' : 'lista-continuacao'}` : classes);
   });
 }
 
@@ -427,7 +429,7 @@ export function listaOpcionalAtiva(dados: DadosIta, chave: string, entradas: str
   return typeof dados[prop] === 'boolean' ? dados[prop] : entradas.length > 0;
 }
 
-export function entradasListasIta({ blocks = [], dados = {}, numeros = new Map(), separador = ' - ', renderizar = renderizadorDeEntrada() }: {
+export function entradasListasIta({ blocks = [], dados = {}, numeros = new Map(), separador = ' - ', renderizar = renderizadorDeEntrada(), marcarRotulo = false }: {
   blocks?: BlocoIta[];
   dados?: DadosIta;
   numeros?: Map<string, unknown>;
@@ -439,10 +441,12 @@ export function entradasListasIta({ blocks = [], dados = {}, numeros = new Map()
    */
   separador?: string;
   renderizar?: RenderizarEntrada;
+  /** Envolve "Figura 1.1 –" num `<span class="lista-rotulo">` (o TG pendura o título nele). */
+  marcarRotulo?: boolean;
 } = {}): { listaFiguras: string[]; listaTabelas: string[]; listaSiglas: string[]; listaSimbolos: string[]; [chave: string]: string[] } {
   const figuras: string[] = [];
   const tabelas: string[] = [];
-  const entrada = (rotulo: unknown, titulo: string, id?: string): string => item(`${esc(rotulo)}${separador}${renderizar(titulo)}`, '', id);
+  const entrada = (rotulo: unknown, titulo: string, id?: string): string => item(marcarRotulo ? `<span class="lista-rotulo">${esc(rotulo)}${separador}</span>${renderizar(titulo)}` : `${esc(rotulo)}${separador}${renderizar(titulo)}`, '', id);
   for (const bloco of blocks) {
     if (bloco.tipo === 'figura') {
       const legenda = texto(bloco.dados?.legenda);
@@ -559,7 +563,7 @@ export function gerarPaginasPretextuaisIta({ id = '', blocks = [], dados = {}, n
       `<p><b>Keywords:</b> ${ed('keywords', String(dados.keywords ?? ''), 'keyword 1. keyword 2.')}</p>`),
   );
 
-  const listas = entradasListasIta({ blocks, dados, numeros, separador: ' – ', renderizar });
+  const listas = entradasListasIta({ blocks, dados, numeros, separador: ' – ', renderizar, marcarRotulo: true });
   for (const lista of LISTAS_OPCIONAIS_ITA) {
     const entradas = listas[lista.chave];
     if (!listaOpcionalAtiva(dados, lista.chave, entradas)) continue;

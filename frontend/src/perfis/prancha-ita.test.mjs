@@ -44,7 +44,7 @@ test('todos os layouts viram uma composição com todas as partes e códigos no 
     assert.equal(JSON.stringify(doc), antes);
     const especiais = blocks['pretextuais-ita'].fatias;
     const ctx = { documento: doc, numeros: r.numeros, refsCitadas: [] };
-    const listas = especiais(bloco('pre', 'pretextuais-ita', {}), ctx).map((f) => f.paginaEspecial.html).join('');
+    const listas = especiais(bloco('pre', 'pretextuais-ita', {}), ctx).map((f) => f.paginaEspecial.html).join('').replace(/<span class="lista-rotulo">(.*?)<\/span>/g, '$1');
     assert.ok(listas.includes('Figura 4.1 – Comparação'));
     assert.ok(!listas.includes('Figura 4.1(e)'));
   }

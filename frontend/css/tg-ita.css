@@ -42,6 +42,24 @@ html[data-perfil-documento="tg-ita"][data-composicao] {
   --mancha-w: 160mm;
   /* Espaço 1,5 do corpo a 12 pt, como no PDF do modelo (24 px a 100% = 18 pt). */
   --entrelinha: 17.9327pt;
+  /* Corpo, títulos e vãos da ita.cls (12 pt, \onehalfspacing): as mesmas medidas
+   * da tese, medidas no PDF compilado — o TG usa a mesma classe. */
+  --corpo: 11.9552pt;
+  --ita-parskip: 5.9776pt;
+  --parskip: var(--ita-parskip);
+  --ita-indent: 17.9327pt;
+  --capitulo: 24.7867pt;
+  --ita-capitulo-linha: 29.8878pt;
+  --ita-secao: 17.2154pt;
+  --ita-secao-linha: 21.9177pt;
+  --ita-subsecao: 14.3462pt;
+  --ita-subsecao-linha: 17.9327pt;
+  --ita-simples: 14.4462pt;
+  /* Capítulo -> seção: 73 pt de linha-base a linha-base no PDF do TG. */
+  --abaixo-capitulo: 19.9pt;
+  --ita-capitulo-topo: 28.13mm;
+  --nota: 9.9626pt;
+  --nota-ent: 11.9552pt;
 }
 html[data-perfil-documento="tg-ita"] .capitulo,
 html[data-perfil-documento="tg-ita"] .secao,
@@ -50,9 +68,6 @@ html[data-perfil-documento="tg-ita"] .subsecao {
   text-transform: none;
   letter-spacing: normal;
 }
-html[data-perfil-documento="tg-ita"] .capitulo { font-size: 18pt; }
-html[data-perfil-documento="tg-ita"] .secao { font-size: 14pt; }
-html[data-perfil-documento="tg-ita"] .subsecao { font-size: 12pt; }
 html[data-perfil-documento="tg-ita"] .subsubsecao { font-size: 12pt; }
 /* O 5.º nível (a seção quinária da NBR 6024) tem o MESMO corpo do 4.º nos
    modelos: no da UNIFESP o título quinário sai em 13 pt, como o quaternário. */
@@ -319,17 +334,17 @@ html[data-perfil-documento="tg-ita"] .pagina-pretextual.rosto footer { position:
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.rosto .ano-rosto { margin-top: 9mm; }
 
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.ficha { padding: 0; font-size: 12pt; line-height: 13.8pt; }
-html[data-perfil-documento="tg-ita"] .pagina-pretextual.ficha h1 { top: 35.8mm; font-size: 10pt; line-height: 11.5pt; text-align: left; }
-html[data-perfil-documento="tg-ita"] .pagina-pretextual.ficha .caixa-cip { position: absolute; left: 28.7mm; top: 45.4mm; width: 162.6mm; min-height: 49mm; border: .5pt solid #000; padding: 0 2mm 1mm 10.8mm; font-size: 10pt; line-height: 11.5pt; }
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.ficha h1 { top: 30.55mm; font-size: 10pt; line-height: 12pt; text-align: left; }
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.ficha .caixa-cip { position: absolute; left: 30mm; top: 39.6mm; width: 160mm; min-height: 46.2mm; box-sizing: border-box; border: .5pt solid #000; padding: 2pt 2mm 1mm 4.9mm; font-size: 10pt; line-height: 10.8pt; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.ficha .assuntos-cip { margin-top: 4mm; text-indent: 6.4mm; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.ficha h2 { font-size: 12pt; line-height: 13.8pt; font-weight: 700; text-align: left; }
-html[data-perfil-documento="tg-ita"] .pagina-pretextual.ficha .referencia-cip { position: absolute; top: 114.2mm; left: 30mm; width: 160mm; }
-html[data-perfil-documento="tg-ita"] .pagina-pretextual.ficha .referencia-cip p { margin-top: 4.8mm; }
-html[data-perfil-documento="tg-ita"] .pagina-pretextual.ficha .cessao-cip { position: absolute; top: 162.8mm; left: 30mm; width: 160mm; }
-html[data-perfil-documento="tg-ita"] .pagina-pretextual.ficha .cessao-cip h2 { margin-bottom: 4.8mm; }
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.ficha .referencia-cip { position: absolute; top: 108mm; line-height: 12.5pt; left: 30mm; width: 160mm; }
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.ficha .referencia-cip p { margin-top: 1.7mm; }
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.ficha .cessao-cip { position: absolute; top: 173.2mm; line-height: 12.5pt; left: 30mm; width: 160mm; }
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.ficha .cessao-cip h2 { margin-bottom: 1.7mm; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.ficha .rotulo-cip { font-size: 10pt; }
-html[data-perfil-documento="tg-ita"] .pagina-pretextual.ficha .texto-direitos { position: absolute; top: 196.9mm; left: 30mm; width: 160mm; text-align: justify; }
-html[data-perfil-documento="tg-ita"] .pagina-pretextual.ficha .autores-direitos { position: absolute; top: 236mm; left: 30mm; width: 160mm; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8mm 12.4mm; }
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.ficha .texto-direitos { position: absolute; top: 204.5mm; line-height: 12.5pt; left: 30mm; width: 160mm; text-align: justify; }
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.ficha .autores-direitos { position: absolute; top: 247.5mm; left: 30mm; width: 160mm; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8mm 12.4mm; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.ficha .autores-direitos .linha-assinatura { width: 100%; margin-bottom: 4mm; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.ficha .autores-direitos .pretextual-uma-linha { white-space: normal; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.ficha:is(.autores-3,.autores-4,.autores-5) .autores-direitos {
@@ -501,6 +516,282 @@ html[data-perfil-documento="tg-ita"] .pagina-pretextual .folha-registro .sigilo 
 html[data-perfil-documento="tg-ita"] .pagina-pretextual .folha-registro [contenteditable="true"]:focus {
   outline: 1px dotted var(--ui-acento); outline-offset: 1px;
 }
+
+/* --- Tabelas (booktabs, 10 pt) --------------------------------------------
+ * MEDIDO no PDF do TG (p.57): corpo da tabela em 10 pt com passo de 12 pt entre
+ * linhas, sem respiro vertical; fio de 0,8 pt no topo e no fim e de 0,4 pt sob o
+ * cabeçalho; colunas pelo conteúdo, centradas (a 1.ª, à esquerda). O editor
+ * desenhava 17,8 pt por linha e quebrava "G_HOPE" em duas. */
+html[data-perfil-documento="tg-ita"][data-composicao] .tabela-grade.ita-tabela {
+  border-top: .8pt solid #000;
+  border-bottom: .8pt solid #000;
+  font-size: var(--nota);
+  line-height: var(--nota-ent);
+}
+html[data-perfil-documento="tg-ita"][data-composicao] .tabela-grade.ita-tabela :is(th, td) {
+  padding: 0 3pt;
+  line-height: var(--nota-ent);
+  text-align: center;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+html[data-perfil-documento="tg-ita"][data-composicao] .tabela-grade.ita-tabela :is(th, td):first-child { text-align: left; padding-left: 0; }
+html[data-perfil-documento="tg-ita"][data-composicao] .tabela-grade.ita-tabela thead th {
+  padding-top: 2pt;
+  padding-bottom: 2.6pt;
+  border-bottom: .4pt solid #000;
+}
+html[data-perfil-documento="tg-ita"][data-composicao] .tabela-grade.ita-tabela tbody tr:first-child td { padding-top: 2.6pt; }
+html[data-perfil-documento="tg-ita"][data-composicao] .tabela-grade.ita-tabela tbody tr:last-child td { padding-bottom: 2pt; }
+/* Legenda, nota e rótulo de subfigura: 10 pt com passo de 12 pt (\footnotesize). */
+html[data-perfil-documento="tg-ita"][data-composicao] :is(.legenda, .subfigura-rotulo) { line-height: var(--nota-ent); }
+
+/* --- Folhas pré-textuais, como a ita.cls as compõe ---------------------------
+ * MEDIDO no PDF do TG (p.6 a 14): título em \huge (24,79 pt) com a linha-base a
+ * 189 pt do topo; o corpo do Resumo/Abstract começa na linha-base 253 pt, em
+ * 12 pt com passo de 18 pt; a lista de figuras na 263 e o sumário na 261; nas
+ * folhas de continuação o texto sobe para a linha-base 96 pt. A folha em que o
+ * título abre NÃO leva número; a continuação leva o número, e as de lista e
+ * sumário também o cabeçalho "LISTA DE FIGURAS" / "SUMÁRIO". */
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual:is(.resumo, .abstract, .lista, .sumario, .agradecimentos, .errata) h1 {
+  top: 58.5mm;
+  font-size: var(--capitulo);
+  line-height: var(--ita-capitulo-linha);
+}
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual:is(.resumo, .abstract, .agradecimentos) {
+  padding-top: 84.7mm;
+  font: 400 var(--corpo)/var(--entrelinha) 'Times New Roman', 'Liberation Serif', serif;
+}
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual:is(.resumo, .abstract, .agradecimentos) > p + p { margin-top: var(--ita-parskip); }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.lista { padding-top: 88.2mm; font: 400 var(--corpo)/var(--entrelinha) 'Times New Roman', 'Liberation Serif', serif; }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.sumario { padding-top: 86.2mm; }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual:is(.continuacao, .lista-continuacao) { padding-top: 29.3mm; }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.sumario-continuacao { padding-top: 28.3mm; }
+/* Fólio: some na folha que abre; a continuação mostra o número em romano. */
+html[data-perfil-documento="tg-ita"][data-composicao] .papel-pretextual:has(.pagina-pretextual:is(.resumo, .abstract, .lista, .sumario, .agradecimentos, .errata, .dedicatoria, .epigrafe):not(.continuacao):not(.sumario-continuacao):not(.lista-continuacao)) .folio { display: none; }
+html[data-perfil-documento="tg-ita"][data-composicao] .papel-pretextual-aprovacao .folio { display: none; }
+html[data-perfil-documento="tg-ita"][data-composicao] .papel-pretextual .folio { top: 19.4mm; font: 400 var(--corpo)/var(--ita-simples) 'Times New Roman', 'Liberation Serif', serif; }
+html[data-perfil-documento="tg-ita"][data-composicao] .papel-pretextual:is([class*="papel-pretextual-lista-"], [class*="papel-pretextual-sumario-"]) .folio {
+  height: 5.6mm; box-sizing: content-box; border-bottom: .5pt solid #000; display: flex; justify-content: space-between; align-items: flex-end;
+}
+html[data-perfil-documento="tg-ita"][data-composicao] .papel-pretextual[class*="papel-pretextual-lista-figuras-"] .folio::before { content: 'LISTA DE FIGURAS'; }
+html[data-perfil-documento="tg-ita"][data-composicao] .papel-pretextual[class*="papel-pretextual-lista-tabelas-"] .folio::before { content: 'LISTA DE TABELAS'; }
+html[data-perfil-documento="tg-ita"][data-composicao] .papel-pretextual[class*="papel-pretextual-sumario-"] .folio::before { content: 'SUMÁRIO'; }
+html[data-perfil-documento="tg-ita"][data-composicao] .papel-pretextual .folio .regua { display: none; }
+/* "(opcional)" é dica de edição: some quando a lista já tem entradas. */
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual:has(li:not(.sumario-vazio)) .lista-opcional { display: none; }
+
+/* Lista de figuras/tabelas: "FIGURA 1.1 –" pendurada a 79 pt; o pontilhado (9,3 pt de
+ * passo, como no PDF) continua o texto na ÚLTIMA linha e passa por baixo do número,
+ * que fica colado na direita (fundo branco). */
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.lista:not(.siglas) li {
+  display: block; position: relative; overflow: hidden;
+  padding: 0 30pt 0 79pt; text-indent: -79pt; text-align: justify; hyphens: auto;
+  line-height: var(--entrelinha);
+}
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.lista:not(.siglas) li + li { margin-top: var(--ita-parskip); }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.lista:not(.siglas) li > span { display: inline; padding: 0; margin: 0; }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.lista:not(.siglas) .lista-rotulo { display: inline-block; width: 79pt; text-indent: 0; text-transform: uppercase; }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.lista:not(.siglas) li > i {
+  display: inline-block; width: 0; height: 1em; margin: 0; background: none; text-indent: 0; white-space: nowrap; text-align: left; overflow: visible;
+}
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.lista:not(.siglas) li > i::before {
+  content: '\a0. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .';
+  letter-spacing: 1.65pt;
+}
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.lista:not(.siglas) li > b {
+  position: absolute; right: 0; bottom: 0; min-width: 0; padding-left: 6pt;
+  background: #fff; text-indent: 0; font-weight: 400; line-height: var(--entrelinha);
+}
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.sumario li > i {
+  flex: 1 0 8mm; height: 2pt; margin: 0 5pt 0 0;
+  background: radial-gradient(circle, #000 .55pt, transparent .7pt) left center / 9.3pt 2pt repeat-x;
+}
+
+/* Sumário: capítulo em versalete \large; seções em negrito; recuos de 5 mm por nível
+ * (medidos no PDF: 85 -> 99 -> 113 pt; títulos a 106, 132 e 157 pt). */
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.sumario li { line-height: 23.79pt; gap: 0; }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.sumario li.sumario-capitulo {
+  font: 400 var(--ita-subsecao)/23.79pt 'Times New Roman', 'Liberation Serif', serif;
+  font-variant: small-caps; padding-left: 0; margin-top: 8.2pt;
+}
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.sumario li.sumario-capitulo:first-child { margin-top: 0; }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.sumario li.sumario-capitulo .sumario-titulo { text-transform: none; }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.sumario li.sumario-capitulo .sumario-numero { flex: 0 0 7.59mm; }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.sumario li.sumario-secao { font: 700 var(--corpo)/23.79pt 'Times New Roman', 'Liberation Serif', serif; padding-left: 5mm; }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.sumario li.sumario-secao .sumario-numero { flex: 0 0 11.56mm; }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.sumario li.sumario-subsecao { font: 400 var(--corpo)/23.79pt 'Times New Roman', 'Liberation Serif', serif; padding-left: 10mm; }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.sumario li.sumario-subsecao .sumario-numero { flex: 0 0 15.28mm; }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.sumario li.sumario-subsubsecao { font: 400 var(--corpo)/23.79pt 'Times New Roman', 'Liberation Serif', serif; padding-left: 15mm; }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.sumario li.sumario-subsubsecao .sumario-numero { flex: 0 0 17mm; }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.sumario li > b { min-width: 14pt; }
+
+/* --- Capa, folha de rosto e aprovação: posições medidas no PDF do TG (p.1, 2 e 4) ---
+ * Tamanhos da ita.cls: \Large 17,2 pt, \large 14,3 pt, \Huge 24,8 pt. Cada `top` abaixo
+ * leva a linha-base do texto à altura medida (pt do topo): capa 104/334/385/562/680,
+ * rosto 96/138/210/353/589/702/789, aprovação 100/232/349…/774. Títulos sem hifenização. */
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual :is(h1, .autores, .autores-capa) { hyphens: none; -webkit-hyphens: none; }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.capa::before { left: 28.2mm; top: 30.07mm; width: 163.4mm; height: 234.2mm; }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.capa header { left: 30mm; width: 160mm; top: 30.77mm; font: 700 17.2154pt/21.9177pt 'Times New Roman', 'Liberation Serif', serif; }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.capa .marca-ita { left: 69.3mm; top: 57.9mm; width: 80mm; }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.capa .autores-capa { left: 30mm; width: 160mm; top: 112.96mm; font-size: 14.3462pt; line-height: 17.9327pt; }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.capa h1 { --capa-titulo-topo: 129.89mm; font-size: 17.2154pt; line-height: 22pt; text-transform: uppercase; left: 30mm; width: 160mm; }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.capa .tipo-trabalho { top: 192.33mm; font-size: 17.2154pt; line-height: 22pt; }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.capa .ano-capa { top: 200.09mm; font-size: 17.2154pt; line-height: 22pt; }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.capa footer { top: 231.67mm; font-size: 24.7867pt; line-height: 29.8878pt; }
+
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.rosto .autores { top: 43.81mm; font-size: 14.3462pt; line-height: 17.9327pt; }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.rosto h1 { top: 68.15mm; font-size: 17.2154pt; line-height: 22pt; }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.rosto.autores-4 h1 { top: 74.15mm; }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.rosto.autores-5 h1 { top: 80.15mm; }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.rosto .orientadores { top: 118.06mm; font-size: 14.3462pt; line-height: 27pt; }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.rosto .coorientadores { margin-top: 55pt; }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.rosto .curso-rosto { top: 202.91mm; font-size: 14.3462pt; line-height: 17.9327pt; }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.rosto footer { top: 242.77mm; font-size: 14.3462pt; line-height: 18pt; font-variant: small-caps; text-transform: none; }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.rosto .ano-rosto { margin-top: 51pt; font-variant: normal; }
+
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.aprovacao h1 { top: 29.35mm; font-size: 17.2154pt; line-height: 22pt; }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.aprovacao .descricao-aprovacao { top: 78.0mm; font-size: 10.9507pt; line-height: 14.4pt; }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.aprovacao .assinaturas { top: 116.31mm; font-size: 10.9507pt; line-height: 19pt; grid-auto-rows: 105pt; grid-template-rows: 88.2pt; }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.aprovacao .assinaturas > * { padding-top: 0; }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.aprovacao footer { top: 269.21mm; font-size: 10.9507pt; line-height: 14.4pt; }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual .linha-assinatura { width: 100mm; }
+
+/* CABEÇALHO CORRENTE (ita.cls l.952-957, estilo `fancy`): `\lhead{\leftmark}`
+ * à esquerda ("CAPÍTULO N. TÍTULO"), `\rhead{\thepage}` à direita e um fio de
+ * 0,5 pt (`\headrulewidth`) logo abaixo. Só nas folhas de continuação: a de
+ * abertura do capítulo, o sumário, as referências e as pós-textuais são `plain`. */
+html[data-perfil-documento="tg-ita"][data-composicao] .cabecalho-corrente {
+  position: absolute;
+  top: 19.4mm;
+  left: 30mm;
+  width: 160mm;
+  height: 5.6mm;
+  box-sizing: content-box;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  border-bottom: .5pt solid #000;
+  font: 12pt/14.5pt 'Times New Roman', 'Liberation Serif', serif;
+  color: #000;
+  white-space: nowrap;
+}
+html[data-perfil-documento="tg-ita"][data-composicao] .cabecalho-corrente .secao {
+  /* `.secao` também é a classe do título de seção: aqui é só texto corrido. */
+  font: inherit; font-weight: 400; line-height: inherit; text-transform: none; letter-spacing: normal; color: inherit; margin: 0; padding: 0; border: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html[data-perfil-documento="tg-ita"][data-composicao] .cabecalho-corrente .separador { display: none; }
+html[data-perfil-documento="tg-ita"][data-composicao] .cabecalho-corrente .pagina { margin-left: auto; padding-left: 4mm; }
+html[data-perfil-documento="tg-ita"][data-composicao] .papel:is([data-estilo-pagina="plain"], [data-estilo-pagina="empty"]) .cabecalho-corrente {
+  display: none;
+}
+
+/* === Corpo do ITA, igual ao da tese (títulos, parágrafo, lista, referências, notas) ===
+ * Estas regras vieram de tese-ita.css, onde foram medidas no PDF da ita.cls.
+ * `[data-composicao]` sobe a especificidade: o academico.css empata e vem depois. */
+html[data-perfil-documento="tg-ita"][data-composicao] .capitulo {
+  margin: 0 0 var(--abaixo-capitulo);
+  padding: var(--ita-capitulo-topo) 0 0;
+  border: 0;
+  color: #000;
+  font: 700 var(--capitulo)/var(--ita-capitulo-linha) var(--mancha-font);
+  text-align: left;
+  text-transform: none;
+}
+html[data-perfil-documento="tg-ita"][data-composicao] .capitulo .num,
+html[data-perfil-documento="tg-ita"][data-composicao] .capitulo .tit {
+  font: inherit;
+  color: inherit;
+}
+html[data-perfil-documento="tg-ita"][data-composicao] .capitulo .tit { margin-left: .5em; }
+/* \chapter* (Resumo, Abstract, Sumário, Referências, Apêndice/Anexo sem
+ * número): título centrado, sem indicativo. */
+html[data-perfil-documento="tg-ita"][data-composicao] :is(.capitulo-referencias, .capitulo-pos-textual) {
+  text-align: center;
+}
+html[data-perfil-documento="tg-ita"][data-composicao] :is(.capitulo-referencias, .capitulo-pos-textual) .tit {
+  margin-left: 0;
+}
+
+html[data-perfil-documento="tg-ita"][data-composicao] .secao {
+  margin: 49.9pt 0 20.93pt;
+  padding: 0;
+  border: 0;
+  color: #000;
+  font: 700 var(--ita-secao)/var(--ita-secao-linha) var(--mancha-font);
+}
+html[data-perfil-documento="tg-ita"][data-composicao] .subsecao {
+  margin: 46.6pt 0 14.4pt;
+  padding: 0;
+  border: 0;
+  color: #000;
+  font: 700 var(--ita-subsecao)/var(--ita-subsecao-linha) var(--mancha-font);
+}
+/* O 5.º nível usa o MESMO corpo e os mesmos vãos do 4.º: medido no modelo da
+ * UNIFESP (p.24), o vão depois do título quinário é 15,22 mm e o do quaternário
+ * 15,23 mm. */
+html[data-perfil-documento="tg-ita"][data-composicao] .subsubsecao,
+html[data-perfil-documento="tg-ita"][data-composicao] .subsubsubsecao {
+  margin: 43.3pt 0 8.5pt;
+  padding: 0;
+  border: 0;
+  color: #000;
+  font: 700 var(--corpo)/var(--entrelinha) var(--mancha-font);
+}
+html[data-perfil-documento="tg-ita"][data-composicao] :is(.secao, .subsecao, .subsubsecao, .subsubsubsecao) .num {
+  font: inherit;
+  color: inherit;
+}
+html[data-perfil-documento="tg-ita"][data-composicao] :is(.secao, .subsecao, .subsubsecao, .subsubsubsecao) .tit {
+  margin-left: .5em;
+}
+
+/* --- Corpo ----------------------------------------------------------------- */
+html[data-perfil-documento="tg-ita"][data-composicao] .par { text-indent: var(--ita-indent); }
+/* O parskip só separa parágrafo de parágrafo: depois de um título o vão é o da
+ * margem do título, e a lista tem o dela. */
+html[data-perfil-documento="tg-ita"][data-composicao] :is(.par, .par-literal) + :is(.par, .par-literal) {
+  margin-top: var(--ita-parskip);
+}
+html[data-perfil-documento="tg-ita"][data-composicao] .par-literal { text-indent: 0; }
+/* book.cls itemize: \leftmargin 2,5em com o marcador em \textbullet. MEDIDO
+ * em tese.pdf p.14: o marcador começa a 6,2 mm da margem. */
+/* O marcador do itemize cai a 6,2 mm da margem (medido em tese.pdf p.14):
+ * 1,5em de recuo menos o ombro do marcador. */
+html[data-perfil-documento="tg-ita"][data-composicao] .lista:not(.pagina-pretextual) {
+  padding-left: 6.35mm;
+  /* MEDIDO em tese.pdf p.14: do último parágrafo ao primeiro item 11,83 mm; de
+   * um item ao seguinte 9,83 mm (o `\itemsep` do itemize do book.cls). */
+  margin: 5.5mm 0 0;
+}
+html[data-perfil-documento="tg-ita"][data-composicao] .lista:not(.pagina-pretextual) li + li { margin-top: 10.37pt; }
+/* Depois da lista o título de seção sobe mais que depois do capítulo: MEDIDO
+ * em tese.pdf p.14, do último item ao título de seção 16,64 mm. */
+html[data-perfil-documento="tg-ita"][data-composicao] .lista:not(.pagina-pretextual) + .secao { margin-top: 9.7mm; }
+html[data-perfil-documento="tg-ita"][data-composicao] .lista:not(.pagina-pretextual) li { text-indent: 0; }
+
+html[data-perfil-documento="tg-ita"][data-composicao] .referencia,
+html[data-perfil-documento="tg-ita"][data-composicao] .referencias .item {
+  /* MEDIDO em tese.pdf p.23: 5,10 mm dentro da entrada e 7,71 mm entre a última
+   * linha de uma e a primeira da seguinte — 2,61 mm de vão. */
+  margin: 0 0 2.61mm;
+  font: 400 var(--corpo)/var(--ita-simples) var(--mancha-font);
+  text-align: left;
+  text-indent: 0;
+}
+html[data-perfil-documento="tg-ita"][data-composicao] .referencias { text-align: left; }
+/* A lista do abntex2 abre mais espaço depois do título que os outros blocos;
+ * a margem tem de vencer o `--abaixo-capitulo` do título para valer. */
+html[data-perfil-documento="tg-ita"][data-composicao] .referencia:first-of-type { margin-top: 18.37mm; }
+html[data-perfil-documento="tg-ita"][data-composicao] .referencias .item:last-child { margin-bottom: 0; }
+html[data-perfil-documento="tg-ita"][data-composicao] .rodape {
+  padding-top: var(--nota-ent);
+  font: var(--nota)/var(--nota-ent) var(--mancha-font);
+}
+html[data-perfil-documento="tg-ita"][data-composicao] .rodape .regua { width: 50mm; height: .4pt; background: #000; }
+html[data-perfil-documento="tg-ita"][data-composicao] .rodape .nota + .nota { margin-top: 0; }
 }
 
 /* Impressão: saiu da camada de origem para utilidades, na mesma ordem. */
@@ -516,35 +807,4 @@ html[data-perfil-documento="tg-ita"] .pagina-pretextual .folha-registro [content
     color: #000; background: transparent; box-shadow: none; text-decoration: none;
   }
 }
-}
-
-/* CABEÇALHO CORRENTE (ita.cls l.952-957, estilo `fancy`): `\lhead{\leftmark}`
- * à esquerda ("CAPÍTULO N. TÍTULO"), `\rhead{\thepage}` à direita e um fio de
- * 0,5 pt (`\headrulewidth`) logo abaixo. Só nas folhas de continuação: a de
- * abertura do capítulo, o sumário, as referências e as pós-textuais são `plain`. */
-html[data-perfil-documento="tg-ita"] .cabecalho-corrente {
-  position: absolute;
-  top: 19.4mm;
-  left: 30mm;
-  width: 160mm;
-  height: 5.6mm;
-  box-sizing: content-box;
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  border-bottom: .5pt solid #000;
-  font: 12pt/14.5pt 'Times New Roman', 'Liberation Serif', serif;
-  color: #000;
-  white-space: nowrap;
-}
-html[data-perfil-documento="tg-ita"] .cabecalho-corrente .secao {
-  /* `.secao` também é a classe do título de seção: aqui é só texto corrido. */
-  font: inherit; font-weight: 400; text-transform: none; letter-spacing: normal; color: inherit; margin: 0; padding: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-html[data-perfil-documento="tg-ita"] .cabecalho-corrente .separador { display: none; }
-html[data-perfil-documento="tg-ita"] .cabecalho-corrente .pagina { margin-left: auto; padding-left: 4mm; }
-html[data-perfil-documento="tg-ita"] .papel:is([data-estilo-pagina="plain"], [data-estilo-pagina="empty"]) .cabecalho-corrente {
-  display: none;
 }
