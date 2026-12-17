@@ -31,7 +31,7 @@ import { criarEditor } from './editar.ts';
 import { criarServicoRevisoes } from './revisoes/servico.ts';
 import { criarModoSugerir } from './ui/modo-sugerir.ts';
 import { tipoPretextualDoPerfil, TIPOS_PRETEXTUAIS } from './perfis/pretextual-do-perfil.mts';
-import { criarEditorMatematico, FONTES_MATEMATICAS } from './matematica.ts';
+import { aoCarregarMatematica, criarEditorMatematico, documentoTemMatematica, prepararMatematica } from './matematica.ts';
 import { criarBarraDeFormato } from './formatar.ts';
 import { criarPopoverLacuna } from './ui/lacuna-popover.ts';
 import { criarBarraDaFolha } from './ui/barra-folha.ts';
@@ -968,7 +968,10 @@ estado.editorMat = criarEditorMatematico({
   paginas: elPaginas,
   redesenhar: () => renderizar(),
   aoSelecionar: lista.selecionarDoEditor,
+  aoFalhar: avisoRapido,
 });
+// Uma equação inserida antes de o MathLive chegar saiu crua e foi medida assim.
+aoCarregarMatematica(() => { limparCacheDeMedidas(); renderizar(); });
 
 // A inserção na folha, do "+" e do menu "/". No "/", o bloco novo toma o lugar
 // do parágrafo que o chamou (`substituir`), no mesmo passo de desfazer.
@@ -1107,8 +1110,6 @@ async function carregarFontes() {
     '700 10pt "TeX Gyre Heros"',
     'italic 10pt "TeX Gyre Heros"',
     '700 italic 10pt "TeX Gyre Heros"',
-    // as do desenho das equações (KaTeX, embutidas no MathLive vendorizado)
-    ...FONTES_MATEMATICAS,
   ].map((f) => document.fonts.load(f).catch(() => {}));
   await Promise.all(cargas);
   await document.fonts.ready;
@@ -1143,6 +1144,19 @@ async function prepararDocumento(doc: DocumentoSerializavel) {
 }
 
 /**
+ * Espera o MathLive se o documento tiver equação, para a primeira paginação já
+ * sair certa. Sem ele o documento abre assim mesmo, com o LaTeX cru no lugar.
+ */
+async function esperarMatematica(doc: unknown) {
+  if (!documentoTemMatematica(doc)) return;
+  try { await prepararMatematica(); }
+  catch (erro) {
+    registrarDiagnostico('matematica', 'falha-carregamento');
+    avisoRapido(`As equações não puderam ser desenhadas: ${(erro as Error).message || erro}`);
+  }
+}
+
+/**
  * Troca o documento da tela por um projeto aberto do disco. O histórico de
  * desfazer recomeça: Ctrl+Z não pode trazer de volta o projeto anterior.
  */
@@ -1166,6 +1180,7 @@ async function carregarDocumento(doc: DocumentoSerializavel) {
     erro: String((erro as Error | null)?.message || erro).slice(0, 180) });
     return false;
   }
+  await esperarMatematica(doc);
   const anterior = structuredClone(st.doc);
   const perfilAnterior = resolverPerfil(catalogoPadrao, st.doc.estilo) || catalogoPadrao[0];
   const trocouFamiliaDePoster = perfilAnterior.familia !== perfil.familia
@@ -1203,6 +1218,7 @@ async function carregarDocumento(doc: DocumentoSerializavel) {
       } else throw erro;
     }
     st.carregar(blocks);
+    const matematica = esperarMatematica(st.doc); // baixa junto com o CSS e as fontes
     const perfilPersistido = resolverPerfil(catalogoPadrao, st.doc.estilo);
     const perfilInicial = perfilPersistido || catalogoPadrao[0];
     // ANTES do `fixarPerfilNaTela`: é ele que escreve o id do perfil no select.
@@ -1215,7 +1231,7 @@ async function carregarDocumento(doc: DocumentoSerializavel) {
     }
     // Sem isso, a primeira paginação mediria com Arial/DejaVu e as páginas
     // sairiam com alturas erradas.
-    await carregarFontes();
+    await Promise.all([carregarFontes(), matematica]);
     limparCacheDeMedidas();
     atualizarBotaoLiteral();
     controleDeZoom?.encaixar();
@@ -1228,6 +1244,10 @@ async function carregarDocumento(doc: DocumentoSerializavel) {
     limparCacheDeMedidas();
     renderizar();
     status('ok', 'ok', `${perfilInicial.nome} · ${st.doc.blocks.length} bloco(s)`);
+    // Com a folha já na tela, o MathLive vem em segundo plano: a primeira
+    // equação não espera rede e o editor segue completo se ela cair depois.
+    const emFolga = window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 1500));
+    emFolga(() => { prepararMatematica().catch(() => { /* tenta de novo na primeira equação */ }); });
     // Inicializar UI de persistência
     await inicializarPersistencia({
       getDoc, getCtx, carregar: carregarDocumento, preparar: prepararDocumento,

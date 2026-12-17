@@ -17,12 +17,17 @@
 // editor não depende de CDN para abrir. Só o `.mjs`, o CSS estático e as
 // fontes; os sons ficam de fora (`soundsDirectory = null`).
 //
+// Ele pesa mais que todos os blocos somados, então vem num chunk próprio
+// (`prepararMatematica`). O desenho continua SÍNCRONO para quem pagina: quem
+// abre um documento com equação espera a carga antes (`documentoTemMatematica`);
+// se uma equação surgir antes dela, sai o LaTeX cru e `aoCarregarMatematica`
+// avisa a hora de redesenhar.
+//
 // A regra que decide o que é equação mora em `RE_MATEMATICA`, usada pelo
 // parser (`inline.ts`) e por quem troca a equação (`trocarMatematica`) — uma
 // verdade só, senão o índice da equação clicada apontaria para outra.
 // ============================================================================
 
-import { convertLatexToMarkup, MathfieldElement } from '../vendor/mathlive/mathlive.mjs';
 import * as st from './state.ts';
 import { esc } from './esc.ts';
 import { TIPO_BLOCO } from './constants.ts';
@@ -76,14 +81,55 @@ function blocoPorId(id: string): BlocoEquacao | null {
 // ---------------------------------------------------------------------------
 // Configuração do MathLive
 // ---------------------------------------------------------------------------
-// `fontsDirectory` é relativo à PÁGINA (o app é servido da raiz de web/).
-MathfieldElement.fontsDirectory = 'vendor/mathlive/fonts';
-MathfieldElement.soundsDirectory = null;          // não usamos os .wav
-(MathfieldElement as typeof MathfieldElement & { mathVirtualKeyboardPolicy: string }).mathVirtualKeyboardPolicy = 'manual';
-MathfieldElement.plonkSound = null;
+type MotorMathlive = typeof import('../vendor/mathlive/mathlive.mjs');
+let motor: MotorMathlive | null = null;
+let carga: Promise<void> | null = null;
+let desenhouSemMotor = false;
+const aoCarregar = new Set<() => void>();
 
-/** Famílias que o desenho estático usa — carregadas no boot do app. */
-export const FONTES_MATEMATICAS = [
+function configurar({ MathfieldElement }: MotorMathlive): void {
+  // `fontsDirectory` é relativo à PÁGINA (o app é servido da raiz de web/).
+  MathfieldElement.fontsDirectory = 'vendor/mathlive/fonts';
+  MathfieldElement.soundsDirectory = null;          // não usamos os .wav
+  (MathfieldElement as typeof MathfieldElement & { mathVirtualKeyboardPolicy: string }).mathVirtualKeyboardPolicy = 'manual';
+  MathfieldElement.plonkSound = null;
+}
+
+/**
+ * Baixa o MathLive e as fontes do desenho. Idempotente; uma falha (rede) não
+ * fica guardada, a próxima chamada tenta de novo.
+ */
+export function prepararMatematica(): Promise<void> {
+  return carga ||= (async () => {
+    const [modulo] = await Promise.all([
+      import('../vendor/mathlive/mathlive.mjs'),
+      // Sem as fontes a equação seria MEDIDA com a de fallback.
+      ...(typeof document !== 'undefined' && document.fonts
+        ? FONTES_MATEMATICAS.map((f) => document.fonts.load(f).catch(() => {})) : []),
+    ]);
+    configurar(modulo);
+    motor = modulo;
+    if (!desenhouSemMotor) return;
+    desenhouSemMotor = false;
+    for (const avisar of aoCarregar) avisar();
+  })().catch((erro: unknown) => { carga = null; throw erro; });
+}
+
+/** Chamado quando o MathLive chega DEPOIS de alguma equação ter saído crua. */
+export function aoCarregarMatematica(avisar: () => void): void { aoCarregar.add(avisar); }
+
+/**
+ * O documento pode ter equação? Na dúvida responde sim: o custo de errar para
+ * mais é esperar um download; para menos, é a folha repaginar à vista.
+ */
+export function documentoTemMatematica(doc: unknown): boolean {
+  const texto = JSON.stringify(doc) ?? '';
+  return texto.includes('$') || texto.includes(`"tipo":"${TIPO_BLOCO.EQUACAO}"`)
+    || /"(?:equacaoLatex|latex)":"[^"]/.test(texto);   // figuras da prancha, inclusive a antiga
+}
+
+/** Famílias que o desenho estático usa — carregadas junto com o MathLive. */
+const FONTES_MATEMATICAS = [
   '1em KaTeX_Main', 'italic 1em KaTeX_Main', 'bold 1em KaTeX_Main',
   'italic 1em KaTeX_Math', 'bold italic 1em KaTeX_Math',
   '1em KaTeX_Size1', '1em KaTeX_Size2', '1em KaTeX_Size3', '1em KaTeX_Size4',
@@ -114,7 +160,13 @@ export const RE_MATEMATICA_G = new RegExp(RE_MATEMATICA.source, 'g');
  *                                   direita, como o `\begin{equation}` do LaTeX
  */
 export function htmlMatematica(tex: string, { exibicao = false, bloco = false, atributos = '', numero = '' }: OpcoesMatematica = {}) {
-  const corpo = convertLatexToMarkup(String(tex ?? ''), { displayMode: !!exibicao });
+  let corpo: string;
+  if (motor) corpo = motor.convertLatexToMarkup(String(tex ?? ''), { displayMode: !!exibicao });
+  else {
+    corpo = esc(tex);
+    desenhouSemMotor = true;
+    prepararMatematica().catch(() => { /* fica o LaTeX cru; o próximo desenho tenta de novo */ });
+  }
   const tag = bloco ? 'div' : 'span';
   let classe = bloco ? 'mat-bloco' : (exibicao ? 'mat mat-exibicao' : 'mat');
   const num = (bloco && numero) ? `<span class="mat-num">(${esc(numero)})</span>` : '';
@@ -168,12 +220,14 @@ export function contarMatematica(texto: string): number {
  * @param {HTMLElement} opcoes.paginas contêiner das folhas
  * @param {() => void} opcoes.redesenhar repagina e desenha
  * @param {(id:string) => void} opcoes.aoSelecionar seleciona o bloco dono
+ * @param {(mensagem:string) => void} opcoes.aoFalhar o MathLive não baixou
  * @returns {{fechar:Function, aberto:Function}}
  */
-export function criarEditorMatematico({ paginas, redesenhar, aoSelecionar }: {
+export function criarEditorMatematico({ paginas, redesenhar, aoSelecionar, aoFalhar }: {
   paginas: HTMLElement;
   redesenhar: () => void;
   aoSelecionar?: (id: string | undefined) => void;
+  aoFalhar?: (mensagem: string) => void;
 }): { fechar: (gravar?: boolean) => void; aberto: () => boolean; reancorar: () => void; abrirBloco: (id: string) => void } {
   const painel = elementoObrigatorio<HTMLElement>('mat-painel');
   const campo = elementoObrigatorio<CampoMath>('mat-campo');
@@ -296,6 +350,12 @@ export function criarEditorMatematico({ paginas, redesenhar, aoSelecionar }: {
   }
 
   function abrir(el: EquacaoRenderizada, r: DOMRect) {
+    // Antes da carga o <math-field> é um elemento qualquer: `campo.value = …`
+    // criaria uma propriedade solta que esconderia a do componente.
+    if (!motor) {
+      prepararMatematica().then(() => abrir(el, r)).catch(() => aoFalhar?.('Não foi possível carregar o editor de equações. Confira a conexão e tente de novo.'));
+      return;
+    }
     alvo = {
       id: el.dataset.id || null,
       campo: el.dataset.campo || '',
