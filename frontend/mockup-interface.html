@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Atlas do litoral • MeuTemplate — estudo de interface</title>
+<style>
+@font-face{font-family:Hanken;src:url(fonts/hanken-grotesk-latin-wght.woff2)}
+@font-face{font-family:Roman;src:url(fonts/lmroman12-regular.woff2)}
+@font-face{font-family:Roman;font-style:italic;src:url(fonts/lmroman12-italic.woff2)}
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;display:flex;flex-direction:column;font:14px Hanken,sans-serif;color:#26364b;background:var(--surface);--header:#183a61;--header-ink:#f8fbff;--blue:#24558a;--line:#d8e0ea;--accent:#3478c8;--surface:#f5f7fa;--rail:#edf2f8;--canvas:#d4dbe5;--selection:#e8f1fb;--selection-border:#c7d9ee;--hover:rgba(66,107,152,.09);--muted:#657991}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:7px 10px;border-radius:5px;font-weight:520}
+button:hover{background:var(--hover)}
+button.active{color:var(--blue);background:var(--selection);font-weight:700}
+svg.icon{width:17px;height:17px;flex:none}
+header,nav,#tools,footer,.row{display:flex;align-items:center;gap:6px;flex:none}
+header{height:53px;background:var(--header);color:var(--header-ink);padding:0 18px;gap:14px}
+header button:hover{background:#ffffff20}
+.brand{display:flex;align-items:center;gap:9px;font-size:19px;letter-spacing:-.7px;font-weight:740}
+.brand svg{width:30px}
+.sep{width:1px;height:21px;background:currentColor;opacity:.18;margin:0 6px;flex:none}
+.muted{opacity:.68;font-size:13px}
+.push{margin-left:auto}
+.avatar{background:#f3b27e;color:#512f23;border-radius:50%;width:30px;height:30px;display:grid;place-items:center;font-size:12px;font-weight:750;flex:none}
+header .export{background:var(--selection);color:var(--header);font-weight:700;padding-inline:15px}
+header .export:hover{background:white}
+nav,#tools{padding:0 15px;overflow:auto;scrollbar-width:none;border-bottom:1px solid var(--line)}
+nav{gap:2px;height:41px}
+nav button{height:100%;padding-inline:13px;border-radius:0;position:relative}
+nav button.active{background:transparent}
+nav button.active:after{content:'';position:absolute;bottom:0;height:3px;background:var(--accent);left:10px;right:10px}
+#tools{height:49px;background:#fffefa;gap:2px;box-shadow:0 2px 5px #14241f09;z-index:2}
+#tools button{padding:7px 9px;font-size:13px}
+select,input{border:1px solid #d4d8cf;background:#fffefa;padding:6px 9px;border-radius:5px;max-width:100%}
+select{margin-right:4px;font-size:13px}
+main{display:flex;flex:1;min-height:0;position:relative}
+#rail,aside{border-right:1px solid var(--line);display:flex;flex-direction:column;background:var(--surface)}
+#rail{width:53px;align-items:center;gap:8px;padding:14px 0;background:var(--rail);flex:none}
+#rail button{padding:10px}
+#rail svg{width:19px;height:19px}
+#rail .active{background:var(--blue);color:white}
+.rail-sep{width:22px;height:1px;background:var(--line);margin:3px 0}
+aside{width:clamp(235px,19vw,300px);padding:19px 13px 12px;flex:none;overflow:auto;scrollbar-width:thin}
+h2{margin:0 5px 17px;font-size:19px;letter-spacing:-.5px}
+h2 button{padding:3px 7px;color:#5c6e83}
+small{display:block;font-size:10.5px;letter-spacing:1.5px;text-transform:uppercase;font-weight:750;color:var(--muted);margin:23px 7px 8px}
+aside button{justify-content:flex-start;text-align:left;white-space:normal}
+aside input{width:100%}
+.tree{display:flex;flex-direction:column;font-size:13.5px}
+.tree button{min-height:36px;padding:8px;gap:7px;border:1px solid transparent}
+.tree .child{padding-left:25px;font-size:13px;font-weight:450}
+.tree .active{background:var(--selection);border-color:var(--selection-border);font-weight:670}
+.num{font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted)}
+details summary{cursor:pointer;padding:9px 4px;font-weight:700}
+details>div{display:grid;margin-left:7px}
+.add{margin-top:auto;padding-top:24px}
+.add button{border:1px solid #c8d3e0;justify-content:center;width:100%}
+#desk{flex:1;min-width:0;position:relative;background:var(--canvas) url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' width='160' height='160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23232c28' filter='url(%23n)' opacity='.18' d='M0 0H160V160H0z'/%3E%3C/svg%3E")}
+#scroll{position:absolute;inset:0;overflow:auto;padding:32px 22px 70px;scrollbar-width:thin}
+#sheet{position:relative;width:min(720px,100%);margin:auto}
+article{background:#fffef8;color:#202f2d;font:17px/1.55 Roman,serif;padding:6% 11% 10%;min-height:980px;box-shadow:0 1px 3px #24221847,0 4px #fcfbf2,0 5px #aca99f,0 8px #eeede5,0 13px 28px #28241833}
+.running{display:flex;justify-content:space-between;border-bottom:1px solid #aebed0;padding-bottom:9px;font:650 10px Hanken;letter-spacing:1.9px;text-transform:uppercase;color:#365578}
+.chapter{color:var(--accent);font:700 12px Hanken;letter-spacing:2.4px;text-transform:uppercase;margin-top:8%}
+h1{font:normal clamp(31px,3.45vw,52px)/1.1 Roman;letter-spacing:-1.7px;margin:10px 0 18px}
+p{text-align:justify;hyphens:auto}
+mark{background:#f8e7a4;color:inherit}
+figure{margin:24px 0}
+figure svg{display:block;width:100%;background:#f6f1de}
+figcaption{font-size:14px;margin-top:10px;line-height:1.35}
+#note{position:absolute;top:210px;left:calc(100% + 26px);width:200px;background:#fff9dc;padding:15px;border-top:3px solid #da8640;box-shadow:0 3px 9px #20251820;font-size:13px}
+#note:before{content:'';position:absolute;right:100%;top:21px;width:50px;border-bottom:1px solid #ba733d}
+#note p{text-align:left;line-height:1.45}
+#note button{padding:4px;font-size:12px;font-weight:700}
+#note input{width:100%}
+#desk:has(#note:not([hidden])) #sheet{width:min(720px,100% - 234px);left:-117px}
+footer{height:32px;font-size:12px;padding:0 16px;border-top:1px solid var(--line)}
+footer button{padding:3px 8px}
+dialog{border:0;background:#fffdf6;color:inherit;padding:24px;width:min(390px,92vw);border-radius:10px;box-shadow:0 14px 60px #08221c44}
+dialog::backdrop{background:#102b284d}
+dialog>button{display:flex;width:100%;justify-content:flex-start;padding:12px;border-top:1px solid var(--line)}
+.focus #rail,.focus #tools,.focus nav,.focus #note{display:none}
+.focus #desk:has(#note) #sheet{left:auto;width:min(720px,100%)}
+[hidden]{display:none!important}
+.gallery{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.gallery button{display:block;font-size:12px;padding:5px}
+.gallery img{display:block;width:100%;border-radius:4px;margin-bottom:4px}
+.page-summary{display:flex;align-items:center;gap:7px;margin:0 4px 12px;color:var(--muted);font-size:12px}
+.page-summary strong{color:#26364b;font-size:13px}
+.page-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 9px;padding:2px 2px 20px}
+.page-card{display:flex;flex-direction:column;gap:5px;min-width:0;padding:4px;border:1px solid transparent;border-radius:7px;white-space:normal}
+.page-card:hover{background:var(--hover)}
+.page-card.active{background:var(--selection);border-color:var(--selection-border)}
+.mini-page{width:100%;aspect-ratio:.72;background:#fffef9;box-shadow:0 1px 4px #1d2b2630;border:1px solid #e6e2d7;padding:10% 9%;display:flex;flex-direction:column;gap:5%;overflow:hidden}
+.mini-head{height:3px;background:#66809e;width:100%;margin-bottom:5%;opacity:.75}
+.mini-title{height:7px;background:#344a64;width:76%;border-radius:2px;margin-bottom:2%}
+.mini-title.short{width:52%}
+.mini-line{height:2px;background:#aaa99f;width:100%;opacity:.65;border-radius:2px}
+.mini-line.med{width:84%}.mini-line.short{width:62%}
+.mini-figure{height:34%;background:linear-gradient(155deg,#e9d9b2 0 24%,#558b83 25% 54%,#215c61 55% 75%,#eee8d7 76%);border:1px solid #d3d0c3;margin:3% 0}
+.mini-figure.map{background:radial-gradient(ellipse at 60% 45%,#d5c39a 0 12%,transparent 13%),repeating-linear-gradient(15deg,#dce8df 0 4px,#729e91 5px 6px,#dce8df 7px 10px)}
+.mini-figure.table{height:25%;background:repeating-linear-gradient(0deg,transparent 0 5px,#a5afa6 6px),repeating-linear-gradient(90deg,#edf0e6 0 17%,#b0b9ae 18%)}
+.mini-equation{height:8px;width:58%;align-self:center;background:#e8e4d8;border-radius:2px;margin:2% 0}
+.mini-caption{height:2px;width:62%;align-self:center;background:#b6b1a2}
+.page-label{font-size:11px;color:#485d77;font-variant-numeric:tabular-nums}
+.page-card.active .page-label{font-weight:750;color:var(--blue)}
+.theme-options{display:grid;gap:9px;margin-top:18px}
+.theme-option{width:100%;justify-content:space-between;gap:12px;padding:12px;border:1px solid var(--line);background:#fff;border-radius:8px;text-align:left}
+.theme-option:hover{background:var(--selection);border-color:var(--selection-border)}
+.theme-option strong{display:block;font-size:14px}
+.theme-option .theme-description{display:block;margin-top:2px;color:#68788a;font-size:12px;font-weight:450}
+.theme-swatches{display:flex;flex:none}
+.theme-swatches i{width:18px;height:18px;border:1px solid #00000012;border-radius:50%;margin-left:-4px}
+@keyframes enter{from{opacity:.2;transform:translateY(4px)}}
+@media(prefers-reduced-motion:no-preference){aside>* ,#tools>*,dialog[open],#note{animation:enter .18s ease-out}}
+@media(max-width:1180px){
+#desk:has(#note:not([hidden])) #sheet{width:min(720px,100%);left:auto}
+#note{position:relative;top:auto;left:auto;width:100%;margin-top:24px}
+#note:before{display:none}
+}
+@media(max-width:850px){
+aside{position:absolute;left:53px;top:0;bottom:0;z-index:3;box-shadow:8px 0 28px #102a2422;width:min(290px,100% - 53px)}
+.optional{display:none}
+header{padding:0 9px;gap:5px}
+header button{padding:5px}
+nav,#tools{padding:0 5px}
+#scroll{padding:15px 9px 50px}
+article{padding:8%;font-size:15px}
+.running{font-size:8px;letter-spacing:1px}
+#rail{width:44px}
+aside{left:44px;width:min(290px,100% - 44px)}
+footer{padding:0 5px}
+}
+body{color:#262c35}
+header{border-bottom:1px solid var(--line)}
+header button:hover{background:color-mix(in srgb,currentColor 9%,transparent)}
+header .export,header .export:hover{background:var(--blue);color:white;border-radius:20px}
+header .export:hover{filter:brightness(.92)}
+.brand svg{fill:var(--accent)}
+.brand svg path:last-child{fill:color-mix(in srgb,var(--accent) 65%,white)}
+#tools,select,input,dialog,article{background:white}
+select,input{border-color:var(--line)}
+#desk{background:var(--canvas)}
+article{box-shadow:0 1px 5px #18263730;color:#222}
+.chapter{color:#365578}
+[data-theme=pdf] nav button.active:after{background:var(--blue);height:2px}
+[data-theme=pdf] #rail .active,[data-theme=docs] #rail .active{background:var(--selection);color:var(--blue)}
+[data-theme=pdf] #rail{background:white}
+body[data-theme=docs] header,body[data-theme=docs] nav{border:0}
+body[data-theme=docs] nav{height:34px}
+body[data-theme=docs] nav button.active{background:var(--selection);border-radius:18px}
+body[data-theme=docs] nav button.active:after{display:none}
+body[data-theme=docs] #tools{margin:6px 12px;background:var(--rail);border:0;border-radius:26px;box-shadow:none;height:44px}
+body[data-theme=docs] select{background:transparent;border-color:transparent}
+body[data-theme=docs] #rail{background:transparent;border:0}
+body[data-theme=docs] #rail button{border-radius:50%}
+body[data-theme=docs] article{box-shadow:0 0 0 1px #c7cbd1}
+body[data-theme=word] header{height:45px;border:0}
+body[data-theme=word] .brand svg{fill:white}
+body[data-theme=word] header .export{background:white;color:var(--blue);border-radius:4px}
+body[data-theme=word] #tools{margin:0 8px 7px;border-radius:6px;box-shadow:0 2px 4px #132d501c;height:56px}
+body[data-theme=word] nav{border:0}
+body[data-theme=word] aside{background:white}
+dialog.chooser{position:fixed;inset:58px 12px auto auto;margin:0;padding:16px;width:min(340px,94vw);max-height:calc(100dvh - 70px);z-index:10;border:1px solid var(--line);box-shadow:0 8px 32px #15283f26}
+.chooser h2{font-size:17px;margin-bottom:0}
+.theme-option{white-space:normal}
+.theme-option[aria-pressed=true]{background:var(--selection);border-color:var(--blue)}
+.theme-option[aria-pressed=true] strong:after{content:'  ✓';color:var(--blue)}
+@media(max-width:550px){header [data-do=Cores]{font-size:0;gap:0}header .export{padding-inline:6px}header [data-do=Arquivo]{overflow:hidden;min-width:0;justify-content:start}}
+</style>
+</head>
+<body>
+<header>
+<div class="brand"><svg viewBox="0 0 34 32" fill="#b9d8ff"><path d="M1 5l14 5v20L1 24zm32 0L19 10v20l14-6z"/><path d="M7 0l10 4L27 0v4L17 8 7 4z" fill="#78b7ff"/></svg><span class="optional">MeuTemplate</span></div>
+<span class="sep optional"></span><span class="optional muted">Projetos　 /</span>
+<button data-do="Arquivo">Atlas do litoral ⌄</button>
+<span class="muted optional">✓ Salvo</span><div class="push"></div>
+<button data-do="Comentários" data-icon="chat-text" title="Comentários">1</button>
+<button data-do="Cores" data-icon="palette" aria-label="Cores" title="Escolher estilo da interface">Cores</button>
+<div class="avatar optional">ML</div>
+<button class="export" data-do="Exportar">Exportar ↓</button>
+</header>
+<nav aria-label="Faixa de opções"></nav>
+<div id="tools"></div>
+<main>
+<div id="rail"></div>
+<aside></aside>
+<section id="desk">
+<div id="scroll"><div id="sheet">
+<article>
+<div class="running">Atlas do litoral brasileiro <span>Oceanografia　 /　 15</span></div>
+<div class="chapter">Capítulo 03</div>
+<h1>Dinâmica das ondas</h1>
+<p>Ao se aproximar da costa, a onda começa a sentir o fundo. A diminuição da profundidade reduz sua velocidade e encurta a distância entre as cristas. <mark>A frente de onda se curva</mark> ao longo dos bancos de areia, acompanhando o relevo submerso.</p>
+<figure><svg id="sea" viewBox="0 0 600 263" role="img" aria-label="Gravura de uma onda quebrando junto à costa"></svg>
+<figcaption><i>Figura 3.1</i>　 Formação da crista e início da quebra em águas rasas. Ilustração esquemática, sem escala.</figcaption></figure>
+<h3>3.1　Refração</h3>
+<p>Quando a onda chega obliquamente à praia, a porção que alcança primeiro as águas rasas avança mais devagar. O restante da crista continua em águas profundas por mais tempo, mudando a orientação da frente de onda.</p>
+</article>
+<div id="note"><div class="row"><span class="avatar">LC</span><strong>Luísa Costa</strong><span class="muted push">10h42</span></div><p>Que tal ligar esse trecho ao mapa de profundidade da página anterior?</p><div class="row"><button data-do="Responder">Responder</button><button class="push" data-do="Resolver">✓ Resolver</button></div></div>
+</div></div>
+</section>
+</main>
+<footer><button data-do="Páginas">Página 15 de 42</button><span class="sep"></span>8.412 palavras<span class="optional">　 ·　 Português (BR)</span><div class="push"></div><button data-do="Reduzir">−</button><button id="zoom" data-do="Restaurar">100%</button><button data-do="Ampliar">＋</button><button data-do="Foco" title="Modo foco" data-icon="layout-split"></button></footer>
+<dialog></dialog>
+<script type="module" src="./mockup-interface.js"></script>
+</body></html>
