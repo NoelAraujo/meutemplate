@@ -267,6 +267,7 @@ def tikz_composicao(dados, largura_mm, project_dir, caminhos_render=None):
 
 def rasterizar_composicao_com_assets_local(dados, largura_mm, project_dir, dpi=300):
     """Renderiza sem rede e devolve os PNGs dos recursos referenciados pelo TikZ."""
+    import os
     import shutil
     import subprocess
     import tempfile
@@ -302,10 +303,13 @@ def rasterizar_composicao_com_assets_local(dados, largura_mm, project_dir, dpi=3
                                    '-limit', 'width', '4096', '-limit', 'height', '4096',
                                    '-density', '144', str(origem), '-background', 'white',
                                    '-alpha', 'remove', '-alpha', 'off', str(caminho_png)])
+                # O ImageMagick pode delegar ao Inkscape, que se registra no D-Bus: dois ao
+                # mesmo tempo colidem e um deles cai. Sem barramento, cada um roda sozinho.
                 try:
                     resultado = subprocess.run(argumentos, stdin=subprocess.DEVNULL,
                                                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                               text=True, timeout=30, check=False)
+                                               text=True, timeout=30, check=False,
+                                               env={**os.environ, 'DBUS_SESSION_BUS_ADDRESS': 'disabled:'})
                 except subprocess.TimeoutExpired:
                     _composicao_falhar(f'A conversão local do SVG {recurso["imagem"]!r} excedeu 30 segundos.',
                                        'conversao_svg_tempo_esgotado')
