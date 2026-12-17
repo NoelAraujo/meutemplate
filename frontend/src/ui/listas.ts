@@ -175,7 +175,7 @@ export function criarListasDeBlocos({
   elLista, elListaPretextuais = null, elPainelPretextuais = null, elListaRefs, numeros, paginas, referenciasCitadas, celulaAtual, redesenhar,
   previsualizarDocumento, destacar, destacarArrasto = () => {}, irParaPagina, selecionarCelula,
   aoMudarEstrutura = () => {},
-}: OpcoesDasListas): { desenhar: () => void; ligarArrasto: () => void; estaArrastando: () => boolean } {
+}: OpcoesDasListas): { desenhar: () => void; atualizarSelecao: () => void; ligarArrasto: () => void; estaArrastando: () => boolean } {
   // Um arrasto termina com um clique; sem esta trava o bloco seria selecionado
   // logo depois de solto, e o clique poderia cair num botão da linha.
   let arrastouRecentemente = false;
@@ -184,6 +184,7 @@ export function criarListasDeBlocos({
   /** As listas de cada página são recriadas a cada desenho, e o Sortable junto. */
   let opcoesDoArrasto: OpcoesDeArrasto | null = null;
   let sortablesDasListas: SortableCriado[] = [];
+  let arrastoDasListasLigado = false;
   /** Os blocos do fluxo do ÚLTIMO desenho, por id (o cabeçalho consulta aqui). */
   let porIdDoFluxo = new Map<string, BlocoDaLista>();
   let selecaoCentralizada: string | null = null;
@@ -364,7 +365,9 @@ export function criarListasDeBlocos({
       }
     }
     elLista.appendChild(frag);
-    ligarArrastoDasListas();
+    sortablesDasListas.forEach((s) => s.destroy());
+    sortablesDasListas = [];
+    arrastoDasListasLigado = false;
 
     // A árvore foi recriada recolhida; os conjuntos reabrem o que sobreviveu.
     // SEM ANIMAÇÃO: quem chamou mede posições logo em seguida (o
@@ -436,19 +439,23 @@ export function criarListasDeBlocos({
     return null;
   };
 
+  function sincronizarLinha(li: HTMLElement, sempreAberto = document.documentElement.hasAttribute('data-blocos-sempre-abertos')): void {
+    const chev = li.querySelector<HTMLElement>(':scope > .chev');
+    if (!chev) return;              // grupo sem cabeçalho: sempre aberto
+    const chave = chaveDe(li);
+    const temFilhos = !!li.querySelector(':scope > .filhos > ol')?.firstElementChild;
+    const aberto = temFilhos && !!chave
+      && (sempreAberto || fixados.has(chave) || hover.has(chave) || contexto.has(chave) || pousando.has(chave));
+    chev.setAttribute('aria-expanded', String(aberto));
+    li.classList.toggle('aberto', aberto);
+    if (chave) li.classList.toggle('fixado', fixados.has(chave));
+  }
+
   /** Aplica os conjuntos ao DOM: `.aberto`, a seta e o `.fixado` de cada grupo. */
   function sincronizar(): void {
+    const sempreAberto = document.documentElement.hasAttribute('data-blocos-sempre-abertos');
     for (const li of elLista.querySelectorAll<HTMLElement>('li.nivel')) {
-      const chev = li.querySelector<HTMLElement>(':scope > .chev');
-      if (!chev) continue;              // grupo sem cabeçalho: sempre aberto
-      const chave = chaveDe(li);
-      const temFilhos = !!li.querySelector(':scope > .filhos > ol > *');
-      const aberto = temFilhos && !!chave
-        && (document.documentElement.hasAttribute('data-blocos-sempre-abertos')
-          || fixados.has(chave) || hover.has(chave) || contexto.has(chave) || pousando.has(chave));
-      chev.setAttribute('aria-expanded', String(aberto));
-      li.classList.toggle('aberto', aberto);
-      if (chave) li.classList.toggle('fixado', fixados.has(chave));
+      sincronizarLinha(li, sempreAberto);
     }
   }
 
@@ -457,25 +464,35 @@ export function criarListasDeBlocos({
   });
 
   /** Põe `el` (se for um nível) e todos os `.nivel` ancestrais em `destino`. */
-  function abrirCaminho(el: Element | null | undefined, destino: Set<string>): boolean {
+  function abrirCaminho(el: Element | null | undefined, destino: Set<string>, alteradas?: HTMLElement[]): boolean {
     let mudou = false;
     let alvo = el?.classList.contains('nivel') ? el : el?.closest('li.nivel');
     while (alvo) {
       const chave = chaveDe(alvo);
-      if (chave && !destino.has(chave)) { destino.add(chave); mudou = true; }
+      if (chave && !destino.has(chave)) {
+        destino.add(chave);
+        mudou = true;
+        alteradas?.push(alvo as HTMLElement);
+      }
       alvo = alvo.parentElement?.closest('li.nivel');
     }
     return mudou;
   }
 
   /** Tira do `hover` a linha que o cursor deixou e tudo o que está dentro dela. */
-  function fecharSubarvore(li: Element): boolean {
+  function fecharSubarvore(li: Element, alteradas?: HTMLElement[]): boolean {
     let mudou = false;
     const propria = chaveDe(li);
-    if (propria && hover.delete(propria)) mudou = true;
+    if (propria && hover.delete(propria)) {
+      mudou = true;
+      alteradas?.push(li as HTMLElement);
+    }
     for (const d of li.querySelectorAll('li.nivel')) {
       const chave = chaveDe(d);
-      if (chave && hover.delete(chave)) mudou = true;
+      if (chave && hover.delete(chave)) {
+        mudou = true;
+        alteradas?.push(d as HTMLElement);
+      }
     }
     return mudou;
   }
@@ -934,13 +951,21 @@ export function criarListasDeBlocos({
   elLista.addEventListener('mouseover', (e) => {
     if (arrastando || porToque()) return;
     const li = (e.target as Element | null)?.closest('li.nivel');
-    if (li && abrirCaminho(li, hover)) sincronizar();
+    const alteradas: HTMLElement[] = [];
+    if (li && abrirCaminho(li, hover, alteradas)) {
+      const sempreAberto = document.documentElement.hasAttribute('data-blocos-sempre-abertos');
+      for (const el of alteradas) sincronizarLinha(el, sempreAberto);
+    }
   });
   elLista.addEventListener('mouseout', (e) => {
     if (arrastando || porToque()) return;
     const li = (e.target as Element | null)?.closest('li.nivel');
     if (!li || (e.relatedTarget instanceof Node && li.contains(e.relatedTarget))) return;
-    if (fecharSubarvore(li)) sincronizar();
+    const alteradas: HTMLElement[] = [];
+    if (fecharSubarvore(li, alteradas)) {
+      const sempreAberto = document.documentElement.hasAttribute('data-blocos-sempre-abertos');
+      for (const el of alteradas) sincronizarLinha(el, sempreAberto);
+    }
   });
   // Tirar o mouse do painel é o gesto que fecha o que o arrasto abriu — sem
   // isto a árvore ficaria aberta para sempre depois de soltar.
@@ -954,13 +979,21 @@ export function criarListasDeBlocos({
   elLista.addEventListener('focusin', (e) => {
     if (arrastando || porToque()) return;
     const li = (e.target as Element | null)?.closest('li.nivel');
-    if (li && abrirCaminho(li, hover)) sincronizar();
+    const alteradas: HTMLElement[] = [];
+    if (li && abrirCaminho(li, hover, alteradas)) {
+      const sempreAberto = document.documentElement.hasAttribute('data-blocos-sempre-abertos');
+      for (const el of alteradas) sincronizarLinha(el, sempreAberto);
+    }
   });
   elLista.addEventListener('focusout', (e) => {
     if (arrastando || porToque()) return;
     const li = (e.target as Element | null)?.closest('li.nivel');
     if (!li || (e.relatedTarget instanceof Node && li.contains(e.relatedTarget))) return;
-    if (fecharSubarvore(li)) sincronizar();
+    const alteradas: HTMLElement[] = [];
+    if (fecharSubarvore(li, alteradas)) {
+      const sempreAberto = document.documentElement.hasAttribute('data-blocos-sempre-abertos');
+      for (const el of alteradas) sincronizarLinha(el, sempreAberto);
+    }
   });
 
   /**
@@ -1081,6 +1114,12 @@ export function criarListasDeBlocos({
     }
   }
 
+  function garantirArrastoDasListas(): void {
+    if (arrastoDasListasLigado || !opcoesDoArrasto) return;
+    arrastoDasListasLigado = true;
+    ligarArrastoDasListas();
+  }
+
   /** Arrastar para reordenar (SortableJS, vendorizado). */
   function ligarArrasto(): void {
     const comum: OpcoesDeArrasto = {
@@ -1147,7 +1186,8 @@ export function criarListasDeBlocos({
     // referências, nem uma referência dentro do fluxo. As listas do fluxo e as
     // sublistas das pranchas são ligadas a cada desenho.
     opcoesDoArrasto = comum;
-    ligarArrastoDasListas();
+    elLista.addEventListener('pointerdown', garantirArrastoDasListas, { capture: true, passive: true });
+    elLista.addEventListener('touchstart', garantirArrastoDasListas, { capture: true, passive: true });
     Sortable.create(elListaRefs, { ...comum, group: 'referencias' });
   }
 
@@ -1302,5 +1342,36 @@ export function criarListasDeBlocos({
     if (modelo !== prancha.dados.modelo) prancha.dados.modelo = modelo;
   }
 
-  return { desenhar, ligarArrasto, estaArrastando: () => arrastando };
+  /** Atualiza apenas a seleção visual na barra lateral sem reconstruir o DOM. */
+  function atualizarSelecao(): void {
+    for (const raiz of [elLista, elListaPretextuais, elListaRefs]) {
+      if (!raiz) continue;
+      for (const li of raiz.querySelectorAll<HTMLElement>('li[aria-selected="true"]')) {
+        li.setAttribute('aria-selected', 'false');
+      }
+    }
+    for (const gp of elLista.querySelectorAll<HTMLElement>('.pagina-grupo.pagina-atual')) {
+      gp.classList.remove('pagina-atual');
+    }
+    const sel = st.selecao;
+    if (!sel) return;
+    const alvo = elLista.querySelector<HTMLElement>(`li[data-id="${sel}"]`)
+      || elListaPretextuais?.querySelector<HTMLElement>(`li[data-id="${sel}"]`)
+      || elListaRefs.querySelector<HTMLElement>(`li[data-id="${sel}"]`);
+    if (!alvo) return;
+    alvo.setAttribute('aria-selected', 'true');
+    alvo.closest('.pagina-grupo')?.classList.add('pagina-atual');
+    const cel = celulaAtual?.();
+    if (cel && cel.id === sel && cel.linha) {
+      elLista.querySelector<HTMLElement>(`li.linha-filha[data-dona="${cel.id}"][data-linha="${cel.linha}"]`)
+        ?.setAttribute('aria-selected', 'true');
+    }
+    const alteradas: HTMLElement[] = [];
+    if (abrirCaminho(alvo, contexto, alteradas)) {
+      const sempreAberto = document.documentElement.hasAttribute('data-blocos-sempre-abertos');
+      for (const el of alteradas) sincronizarLinha(el, sempreAberto);
+    }
+  }
+
+  return { desenhar, atualizarSelecao, ligarArrasto, estaArrastando: () => arrastando };
 }

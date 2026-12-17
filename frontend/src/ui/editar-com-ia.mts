@@ -111,7 +111,7 @@ function selecionarOpcao<T extends string>(label: string, options: Array<{ value
   rotulo.append(select); corpo.append(rotulo);
   return select;
 }
-function blocoAtual(id = st.selecao): Bloco | undefined { return st.doc.blocks.find((bloco) => bloco.id === id); }
+function blocoAtual(id = st.selecao): Bloco | undefined { return (st.blocoPorId(id) as Bloco | null) ?? undefined; }
 function idsDaSelecao(tipo: string, idAncora = st.selecao): string[] {
   const blocos = st.doc.blocks;
   if (tipo === 'documento') return selecionarTrecho(blocos, { tipo: 'documento' });
@@ -383,7 +383,7 @@ function acrescentarAcoesDeCabecalho(): void {
   }
 }
 if (listaBlocos) {
-  new MutationObserver(acrescentarAcoesDeCabecalho).observe(listaBlocos, { childList: true, subtree: true });
+  new MutationObserver(acrescentarAcoesDeCabecalho).observe(listaBlocos, { childList: true });
   acrescentarAcoesDeCabecalho();
 }
 

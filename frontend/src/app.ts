@@ -319,7 +319,7 @@ const ativarPerfilInterno = criarAtivadorPerfis({
         metaCola(estado.salaColaborativa!.sessao!.doc).set('estilo', estiloDoPerfil(perfil));
       }, ORIGEM_LOCAL);
     }
-    st.salvar();
+    st.agendarSalvar();
     agendarAutoSalvar();
     status(perfil.nome, 'ok', `Formatação: ${perfil.nome}`);
     if (paragrafoInicial) {
@@ -509,7 +509,7 @@ const paleta = criarPaleta({
       id = st.insertBlockAt(0, tipo, structuredClone((blocks as Record<string, { defaults: Record<string, any> }>)[tipo].defaults));
     }
     if (!id) return;
-    st.salvar();
+    st.agendarSalvar();
     agendarAutoSalvar();
     renderizar({ inspetor: true });
     diagnosticarPerfil({ modulo: tipo, etapa: 'insercao-lote', perfil: perfil ?? 'artbook',
@@ -550,7 +550,7 @@ const paleta = criarPaleta({
       grupos: { ...material.grupos, [grupo]: { tipo: tipoDoGrupo, titulo: '', papel: null, ocultoNaImpressao: false, paginaPropria: false } },
     });
     st.selecionar(ids[0]);
-    st.salvar();
+    st.agendarSalvar();
     renderizar({ inspetor: true });
     agendarAutoSalvar();
     avisoRapido(`Modelo inserido (${grupo}). Preencha o título, o enunciado e o gabarito na folha.`);
@@ -752,7 +752,7 @@ function renderizar({ inspetor = false, documentoTemporario = null, seguir = nul
   const quantidadeBlocosEditaveis = st.doc.blocks.filter((bloco) =>
     bloco.tipo !== TIPO_BLOCO.PRETEXTUAIS_ITA && bloco.tipo !== TIPO_BLOCO.PRETEXTUAIS_UNIP).length;
   elContagem.textContent = quantidadeBlocosEditaveis ? `(${quantidadeBlocosEditaveis})` : '';
-  st.salvar();
+  st.agendarSalvar();
   // Grava o projeto aberto se o documento mudou (ui/persistencia.mjs compara).
   agendarAutoSalvar();
   // Depois de desenhar: aprende o tamanho das imagens que ainda não têm, para a

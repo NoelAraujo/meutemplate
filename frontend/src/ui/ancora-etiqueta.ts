@@ -83,18 +83,18 @@ export function observarLayoutEtiquetas(paginas: HTMLElement, atualizar: () => v
     quadro = requestAnimationFrame(() => { quadro = undefined; atualizar(); });
   };
   const folhas = new MutationObserver(agendar);
-  folhas.observe(paginas, { childList: true, subtree: true });
+  folhas.observe(paginas, { childList: true });
   const escala = new MutationObserver(agendar);
   escala.observe(document.documentElement, {
     attributes: true, attributeFilter: ['style', 'data-perfil-documento', 'data-revista'],
   });
   window.addEventListener('resize', agendar);
-  window.addEventListener('scroll', agendar, true);
+  window.addEventListener('scroll', agendar, { capture: true, passive: true });
   return () => {
     folhas.disconnect();
     escala.disconnect();
     window.removeEventListener('resize', agendar);
-    window.removeEventListener('scroll', agendar, true);
+    window.removeEventListener('scroll', agendar, { capture: true });
     if (quadro !== undefined) cancelAnimationFrame(quadro);
   };
 }

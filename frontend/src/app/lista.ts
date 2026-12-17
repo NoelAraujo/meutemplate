@@ -78,7 +78,7 @@ function selecionarCelulaDaLinha(pranchaId: string | null | undefined, linhaId: 
   definirCelulaPrancha(celulaPranchaDe(pranchaId, linhaId, tipo));
   // Selecionar não muda a composição. Trocar as folhas aqui interrompia a
   // rolagem e invalidava os nós que o navegador de páginas estava observando.
-  listas.desenhar();
+  listas.atualizarSelecao();
   deps.desenharInspetor();
   marcarSelecao();
   destacarNaFolha(pranchaId);
@@ -210,7 +210,10 @@ const celula = (e.target as Element).closest<HTMLElement>('[data-celula-tipo]');
   // DEPOIS de selecionar o bloco: o realce de célula descarta a escolha cujo
   // bloco não é o selecionado, e é isso que mantém os dois em sincronia.
   definirCelulaPrancha(nova);
-  deps.renderizar({ inspetor: true });
+  // Selecionar não muda a composição das folhas; evita repaginar o livro inteiro.
+  listas.atualizarSelecao();
+  deps.desenharInspetor();
+  marcarSelecao();
   // A linha pode estar em qualquer uma das duas listas (fluxo ou referências).
   (elLista.querySelector(`li[data-id="${alvo.dataset.id}"]`)
     || elListaRefs.querySelector(`li[data-id="${alvo.dataset.id}"]`))
@@ -404,7 +407,7 @@ function selecionarDoEditor(id: string | null | undefined) {
   if (!id || st.selecao === id) return;
   st.selecionar(id);
   diagnosticarInsercao('selecao-na-folha', { id });
-  listas.desenhar();
+  listas.atualizarSelecao();
   deps.desenharInspetor();
   marcarSelecao();
 }

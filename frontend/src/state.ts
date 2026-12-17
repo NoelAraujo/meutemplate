@@ -463,14 +463,26 @@ export function lerDados(bloco: BlocoEstado, campo: string | undefined): unknown
 }
 
 export function setColuna(id: string, coluna: string) {
-  const b = doc.blocks.find((x) => x.id === id);
+  const b = blocoPorId(id);
   if (!b) return;
   checkpoint();
   b.coluna = coluna;
   for (const callback of observadoresDados) callback({ bloco: b, campo: 'coluna', escopo: 'bloco' });
 }
 
-export function blocoPorId(id: string | null | undefined): BlocoEstado | null { return doc.blocks.find((b) => b.id === id) || null; }
+let _mapaPorId: Map<string, BlocoEstado> | null = null;
+let _blocksRef: BlocoEstado[] | null = null;
+let _blocksLen = -1;
+
+export function blocoPorId(id: string | null | undefined): BlocoEstado | null {
+  if (!id) return null;
+  if (!_mapaPorId || _blocksRef !== doc.blocks || _blocksLen !== doc.blocks.length) {
+    _mapaPorId = new Map(doc.blocks.map((b) => [b.id, b]));
+    _blocksRef = doc.blocks;
+    _blocksLen = doc.blocks.length;
+  }
+  return _mapaPorId.get(id) ?? null;
+}
 
 // ---------------------------------------------------------------------------
 // LINHAS DA PRANCHA (as células) — o arrasto e os botões da barra lateral.
@@ -540,8 +552,29 @@ export function moverLinha(linhaId: string | undefined, delta: number) {
 // ---------------------------------------------------------------------------
 const CHAVE = 'artbook-doc-v2';
 
+let _timerSalvar: number | null = null;
+
 export function salvar() {
+  if (_timerSalvar !== null) {
+    clearTimeout(_timerSalvar);
+    _timerSalvar = null;
+  }
   try { localStorage.setItem(CHAVE, snapshot()); } catch { /* cota cheia: ignora */ }
+}
+
+/** Versão com debounce para não serializar documentos grandes a cada render. */
+export function agendarSalvar() {
+  if (_timerSalvar !== null) clearTimeout(_timerSalvar);
+  _timerSalvar = window.setTimeout(() => {
+    _timerSalvar = null;
+    salvar();
+  }, 800);
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeunload', () => {
+    if (_timerSalvar !== null) salvar();
+  });
 }
 
 /**

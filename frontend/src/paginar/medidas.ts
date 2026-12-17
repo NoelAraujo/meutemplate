@@ -76,6 +76,15 @@ class Medidor {
     return this.#el;
   }
 
+  #evictarSeCheio(): void {
+    if (this.#cache.size <= 6000) return;
+    let removidos = 0;
+    for (const chave of this.#cache.keys()) {
+      this.#cache.delete(chave);
+      if (++removidos >= 500) break;
+    }
+  }
+
   /** Altura (px) de um HTML na largura de uma coluna. */
   medir(html: string, larguraPx: number): { altura: number; largura: number } {
     const chave = `${larguraPx.toFixed(3)}|${html}`;
@@ -88,9 +97,51 @@ class Medidor {
     const altura = el ? el.getBoundingClientRect().height : 0;
     m.innerHTML = '';
     const medida = { altura, largura: larguraPx };
-    if (this.#cache.size > 4000) this.#cache.clear();
+    this.#evictarSeCheio();
     this.#cache.set(chave, medida);
     return medida;
+  }
+
+  /** Mede vários HTMLs na mesma largura em uma única passagem de layout. */
+  medirLote(htmls: readonly string[], larguraPx: number): number[] {
+    const prefixo = `${larguraPx.toFixed(3)}|`;
+    const alturas = new Array<number>(htmls.length);
+    const pendentes: Array<{ indice: number; chave: string; html: string }> = [];
+    const vistos = new Map<string, number[]>();
+
+    for (let i = 0; i < htmls.length; i++) {
+      const chave = prefixo + htmls[i];
+      const guardado = this.#cache.get(chave);
+      if (guardado != null) {
+        alturas[i] = guardado.altura;
+      } else {
+        const lista = vistos.get(chave);
+        if (lista) lista.push(i);
+        else {
+          vistos.set(chave, [i]);
+          pendentes.push({ indice: i, chave, html: htmls[i] });
+        }
+      }
+    }
+    if (!pendentes.length) return alturas;
+
+    const m = this.#elemento();
+    m.style.width = `${larguraPx}px`;
+    // Cada item entra num envelope neutro (`display: flow-root`) para evitar
+    // colapso de margens entre irmãos e medir cada bloco como filho único.
+    m.innerHTML = pendentes.map((p) => `<div style="display:flow-root">${p.html}</div>`).join('');
+    const filhos = m.children;
+    for (let j = 0; j < pendentes.length; j++) {
+      const wrap = filhos[j];
+      const el = wrap?.firstElementChild;
+      const altura = el ? el.getBoundingClientRect().height : 0;
+      const { chave } = pendentes[j];
+      this.#evictarSeCheio();
+      this.#cache.set(chave, { altura, largura: larguraPx });
+      for (const idx of vistos.get(chave)!) alturas[idx] = altura;
+    }
+    m.innerHTML = '';
+    return alturas;
   }
 
   /** Esquece as alturas medidas (a fonte ou o CSS mudou). */
@@ -101,6 +152,9 @@ const medidor = new Medidor();
 
 /** Altura (px) de um HTML na largura de uma coluna. */
 export function medir(html: string, larguraPx: number): { altura: number; largura: number } { return medidor.medir(html, larguraPx); }
+
+/** Mede vários HTMLs na mesma largura em uma única passagem de layout. */
+export function medirLote(htmls: readonly string[], larguraPx: number): number[] { return medidor.medirLote(htmls, larguraPx); }
 
 /** Esquece as alturas medidas — obrigatório depois de trocar a fonte. */
 export function limparCacheDeMedidas(): void { medidor.limpar(); }

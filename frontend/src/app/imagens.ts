@@ -14,9 +14,8 @@ import { $, elPaginas } from './dom.ts';
 import { estado } from './estado.ts';
 import { status } from './diagnostico.ts';
 import * as st from '../state.ts';
-import { limparCacheDeMedidas } from '../paginar.ts';
 import { noModoColaborativo } from '../cola/modo.ts';
-import { idProjetoAberto, urlImagemProjetoLocal } from '../ui/persistencia.mts';
+import { idProjetoAberto, urlImagemProjetoLocal, urlImagemProjetoLocalEmCache } from '../ui/persistencia.mts';
 import { registrarDiagnostico } from '../diagnostico.mts';
 import { LIMITE_FIGURA_BYTES } from '../cola/figuras.ts';
 import { CONFIGURACAO_WEBP_FIGURA, comprimirFiguraWebp } from '../cola/compressao-figura.ts';
@@ -102,6 +101,15 @@ function aplicarMedidasConhecidas() {
   }
 }
 
+let timerRenderizarImagens: number | null = null;
+function agendarRenderizarPorImagem() {
+  if (timerRenderizarImagens !== null) return;
+  timerRenderizarImagens = window.setTimeout(() => {
+    timerRenderizarImagens = null;
+    deps.renderizar();
+  }, 80);
+}
+
 /**
  * Olha as imagens da folha que ainda não têm dimensões: as que já carregaram
  * ensinam agora (e pedem UM redesenho), as outras ensinam quando carregarem.
@@ -112,41 +120,45 @@ function observarImagens() {
     const dados = dadosDaImagem(img);
     const imagemElemento = img as HTMLImageElement;
     if (imagemElemento.dataset.imagemLocalConsultada !== src && /^imagens\/[A-Za-z0-9][A-Za-z0-9._-]*$/u.test(src)) {
-      imagemElemento.dataset.imagemLocalConsultada = src;
-      void urlImagemProjetoLocal(src).then((url) => {
-        if (!url || !img.isConnected || img.getAttribute('src') !== src) {
-          // Uma busca feita antes da restauração do projeto ou da permissão da
-          // pasta não é um resultado definitivo. Libera nova tentativa quando
-          // o projeto ficar pronto ou a estrutura da página for redesenhada.
+      const emCache = urlImagemProjetoLocalEmCache(src);
+      if (emCache) {
+        imagemElemento.src = emCache;
+      } else {
+        imagemElemento.dataset.imagemLocalConsultada = src;
+        void urlImagemProjetoLocal(src).then((url) => {
+          if (!url || !img.isConnected || img.getAttribute('src') !== src) {
+            // Uma busca feita antes da restauração do projeto ou da permissão da
+            // pasta não é um resultado definitivo. Libera nova tentativa quando
+            // o projeto ficar pronto ou a estrutura da página for redesenhada.
+            if (imagemElemento.dataset.imagemLocalConsultada === src) {
+              delete imagemElemento.dataset.imagemLocalConsultada;
+            }
+            return;
+          }
+          img.addEventListener('load', () => {
+            const imagem = img as HTMLImageElement;
+            if (!(imagem.naturalWidth > 0) || !(imagem.naturalHeight > 0)) return;
+            memorizarMedidas(src, imagem.naturalWidth, imagem.naturalHeight);
+            img.closest('.figura-imagem-wrap, .prancha-imagem-wrap, .objeto-3d-wrap')?.classList.remove('ausente');
+            const atual = dadosDaImagem(img);
+            const dimensoesMudaram = !!atual && (Number(atual.imagemLargura) !== imagem.naturalWidth
+              || Number(atual.imagemAltura) !== imagem.naturalHeight);
+            if (dimensoesMudaram) {
+              gravarMedidas(img, estado.medidasPorImagem.get(src));
+              agendarRenderizarPorImagem();
+            }
+          }, { once: true });
+          // A render can reuse this <img> and restore its relative src. Keep the
+          // marker only while the lookup is pending; otherwise later renders
+          // would mistake the failed relative URL for an already checked image.
+          delete imagemElemento.dataset.imagemLocalConsultada;
+          imagemElemento.src = url;
+        }).catch(() => {
           if (imagemElemento.dataset.imagemLocalConsultada === src) {
             delete imagemElemento.dataset.imagemLocalConsultada;
           }
-          return;
-        }
-        img.addEventListener('load', () => {
-          const imagem = img as HTMLImageElement;
-          if (!(imagem.naturalWidth > 0) || !(imagem.naturalHeight > 0)) return;
-          memorizarMedidas(src, imagem.naturalWidth, imagem.naturalHeight);
-          img.closest('.figura-imagem-wrap, .prancha-imagem-wrap, .objeto-3d-wrap')?.classList.remove('ausente');
-          const atual = dadosDaImagem(img);
-          const dimensoesMudaram = !!atual && (Number(atual.imagemLargura) !== imagem.naturalWidth
-            || Number(atual.imagemAltura) !== imagem.naturalHeight);
-          if (dimensoesMudaram) {
-            gravarMedidas(img, estado.medidasPorImagem.get(src));
-            limparCacheDeMedidas();
-            deps.renderizar();
-          }
-        }, { once: true });
-        // A render can reuse this <img> and restore its relative src. Keep the
-        // marker only while the lookup is pending; otherwise later renders
-        // would mistake the failed relative URL for an already checked image.
-        delete imagemElemento.dataset.imagemLocalConsultada;
-        imagemElemento.src = url;
-      }).catch(() => {
-        if (imagemElemento.dataset.imagemLocalConsultada === src) {
-          delete imagemElemento.dataset.imagemLocalConsultada;
-        }
-      });
+        });
+      }
     }
     if (!semMedidas(src, dados)) continue;
     if (estado.medidasPorImagem.has(src)) continue;
@@ -158,9 +170,8 @@ function observarImagens() {
       if (!gravarMedidas(img, estado.medidasPorImagem.get(src))) continue;
       if (estado.aprendizadosEmCurso.has(src)) continue;
       estado.aprendizadosEmCurso.add(src);
-      // A paginação desta passagem contou com a altura errada: refaz uma vez.
-      limparCacheDeMedidas();
-      queueMicrotask(() => deps.renderizar());
+      // A paginação desta passagem contou com a altura errada: refaz em lote.
+      agendarRenderizarPorImagem();
       continue;
     }
     img.addEventListener('load', () => {
@@ -172,8 +183,7 @@ function observarImagens() {
       gravarMedidas(img, estado.medidasPorImagem.get(src));
       if (estado.aprendizadosEmCurso.has(src)) return;
       estado.aprendizadosEmCurso.add(src);
-      limparCacheDeMedidas();
-      deps.renderizar();
+      agendarRenderizarPorImagem();
     }, { once: true });
   }
 }

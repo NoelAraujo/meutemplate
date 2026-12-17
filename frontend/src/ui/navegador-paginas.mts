@@ -311,7 +311,6 @@ export function criarNavegador(
     if (!Number.isFinite(i) || i === indiceVisivel || restauroArmado) return;
     indiceVisivel = i;
     pintar();
-    memorizar();
   }
 
   function areaScroll(): HTMLElement | null { return document.querySelector<HTMLElement>(SEL_AREA); }
@@ -321,15 +320,26 @@ export function criarNavegador(
   }
   function indiceDeNavegacao(i: number): number { return revistaAtiva() ? inicioDaAbertura(i) : i; }
 
-  // Em uma abertura as duas folhas têm a mesma altura e interseção. Usamos a
-  // linha cujo centro está mais perto do centro visível da área.
+  // Em uma abertura as duas folhas têm a mesma altura e interseção. Busca binária
+  // na lista verticalmente ordenada evita ler getBoundingClientRect de todas as folhas.
   function indiceNaVista() {
     const area = areaScroll();
     if (!area || !paginas.length) return indiceVisivel;
     const rArea = area.getBoundingClientRect();
     const centro = (rArea.top + rArea.bottom) / 2;
+    const passo = revistaAtiva() ? 2 : 1;
+    const total = Math.ceil(paginas.length / passo);
+    let esq = 0;
+    let dir = total - 1;
+    while (esq < dir) {
+      const meio = (esq + dir) >> 1;
+      const r = paginas[meio * passo].getBoundingClientRect();
+      if (r.bottom < centro) esq = meio + 1;
+      else dir = meio;
+    }
     let melhor: { indice: number; distancia: number } | null = null;
-    for (let i = 0; i < paginas.length; i += revistaAtiva() ? 2 : 1) {
+    for (let k = Math.max(0, esq - 1); k <= Math.min(total - 1, esq + 1); k++) {
+      const i = k * passo;
       const r = paginas[i].getBoundingClientRect();
       if (r.bottom <= rArea.top || r.top >= rArea.bottom) continue;
       const distancia = Math.abs((r.top + r.bottom) / 2 - centro);

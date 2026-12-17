@@ -44,6 +44,7 @@ function desenharFolhas(paginas: PaginaFinal[]) {
   estado.inserterInline?.fechar();
   elPaginas.innerHTML = '';
   const frag = document.createDocumentFragment();
+  const alturaPapelMm = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--papel-h')) || 240;
   // Documento sem bloco nenhum: o papel aparece assim mesmo, em branco. É o
   // chão onde o usuário vai começar, e o aviso de "folha em branco" mora
   // DENTRO dele (o `#vazio` é movido para a mancha no fim do laço).
@@ -93,7 +94,6 @@ function desenharFolhas(paginas: PaginaFinal[]) {
       // (é o `sangrar` do `.cls`), e a página não leva fólio.
       if (p.prancha.sangrar) sec.classList.add('papel-prancha-sangrada');
       const raio = Number(p.prancha.raio) || 0.62;
-      const alturaPapelMm = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--papel-h')) || 240;
       sec.style.setProperty('--prancha-raio', `${(raio * alturaPapelMm).toFixed(2)}mm`);
       sec.innerHTML = (escura ? '<div class="prancha-fundo"></div>' : '')
         + (escura || p.prancha.sangrar ? '' : folioHTML(p))
@@ -129,7 +129,6 @@ function desenharFolhas(paginas: PaginaFinal[]) {
 
   // A lupa reserva a altura do fluxo simples e das aberturas de revista.
   const vao = 8; // mm entre folhas (igual ao .paginas .papel do artbook.css)
-  const alturaPapelMm = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--papel-h')) || 240;
   const altura = lista.length * alturaPapelMm + (lista.length - 1) * vao;
   document.documentElement.style.setProperty('--altura-livro', `${altura}mm`);
   const aberturas = Math.ceil(lista.length / 2);

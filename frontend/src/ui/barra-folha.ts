@@ -147,12 +147,12 @@ export function criarBarraDaFolha({ paginas, area, renderizar }: OpcoesBarraFolh
   // Redesenho do paginador, rolagem e zoom: a barra se refaz a partir do documento.
   let pendente = false;
   const refazer = () => {
-    if (pendente) return;
+    if (!folhaId || pendente) return;
     pendente = true;
     requestAnimationFrame(() => { pendente = false; if (folhaId) desenhar(); });
   };
   new MutationObserver(refazer).observe(paginas, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-transbordou', 'data-modelo'] });
-  area.addEventListener('scroll', refazer, true);
+  area.addEventListener('scroll', refazer, { capture: true, passive: true });
   window.addEventListener('resize', refazer);
 
   return { esconder() { folhaId = null; barra.hidden = true; } };

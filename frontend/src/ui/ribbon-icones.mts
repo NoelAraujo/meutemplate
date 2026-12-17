@@ -182,7 +182,7 @@ const POR_ACAO: Record<string, SimboloRibbon> = {
 };
 
 const INSERCOES_PRINCIPAIS = new Set(['capitulo', 'secao', 'paragrafo', 'figura', 'tabela', 'referencia', 'exercicio-proposto', 'cientifico', 'nota-lateral', 'prancha', 'pretextuais']);
-const ALVOS_PRINCIPAIS = new Set(['#salvar-menu', '#abrir-projetos', '#imprimir', '#exportar-latex', '#abrir-templates', '#modo-editar', '#modo-sugerir', '#comentar-trecho', '#colaborar', '#revista', '#ia-atualizar-arquivos']);
+const ALVOS_PRINCIPAIS = new Set(['#salvar-menu', '#abrir-projetos', '#importar-latex', '#imprimir', '#exportar-latex', '#abrir-templates', '#modo-editar', '#modo-sugerir', '#comentar-trecho', '#colaborar', '#revista', '#ia-atualizar-arquivos']);
 
 export const SIMBOLO_PADRAO: SimboloRibbon = "file-text";
 export const INSERCOES_MAPEADAS = Object.keys(POR_INSERCAO);

@@ -11,15 +11,18 @@
 
 import { CLASSE_CSS, TIPO_BLOCO } from '../constants.ts';
 import { registrarDiagnostico } from '../diagnostico.mts';
-import { medir, pxDe } from './medidas.ts';
+import { medir, medirLote, pxDe } from './medidas.ts';
 import { espacosDe, vao } from './espacos.ts';
 import type { Fatia, MedidasPagina } from './tipos.ts';
 
 /** Fixa largura, altura e entrelinha em cada fatia — é o que `fatiar` usa. */
 function medirFatias(fatias: Fatia[], largura: number, linha: number): void {
-  for (const f of fatias) {
+  if (!fatias.length) return;
+  const alturas = medirLote(fatias.map((f) => f.html), largura);
+  for (let i = 0; i < fatias.length; i++) {
+    const f = fatias[i];
     f.largura = largura;
-    f.altura = medir(f.html, largura).altura;
+    f.altura = alturas[i];
     f.linhaAltura = f.linhaAltura || linha;
   }
 }
@@ -233,6 +236,10 @@ function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos, an
  */
 export function montarPaginas({ capitulos, M, registry, avisos, composicao = 'duas-colunas', perfil = '', frenteVerso = false, fluxoEntreColunas = false }: any): any[] {
   const paginas: any[] = [];
+  const estiloRaiz = getComputedStyle(document.documentElement);
+  const abaixoCapituloPx = pxDe(estiloRaiz.getPropertyValue('--abaixo-capitulo') || '11.5pt');
+  const mTopoPosterPx = composicao === 'poster' ? pxDe(estiloRaiz.getPropertyValue('--m-topo') || '0mm') : 0;
+  const vaoColunasPoster = composicao === 'poster' ? pxDe(estiloRaiz.getPropertyValue('--poster-coluna-gap') || '0mm') : 0;
 
   for (const cap of capitulos) {
     // FRENTE E VERSO: a seção primária começa no ANVERSO (o manual da UNIP exige;
@@ -270,9 +277,9 @@ export function montarPaginas({ capitulos, M, registry, avisos, composicao = 'du
     if (cap.cabecalho) {
       htmlCabecalho = cap.cabecalho.html;
       const m = medir(htmlCabecalho!, M.manchaW).altura;
-      alturaCabecalho = m + pxDe(getComputedStyle(document.documentElement).getPropertyValue('--abaixo-capitulo') || '11.5pt');
+      alturaCabecalho = m + abaixoCapituloPx;
       if (composicao === 'poster') {
-        alturaCabecalho -= pxDe(getComputedStyle(document.documentElement).getPropertyValue('--m-topo') || '0mm');
+        alturaCabecalho -= mTopoPosterPx;
       }
     }
     const colunasPoster = composicao === 'poster' ? 3 : 1;
@@ -281,8 +288,6 @@ export function montarPaginas({ capitulos, M, registry, avisos, composicao = 'du
     // modelo do ITA (`espacos-academico.mts`). Uma consulta por capítulo.
     const espacos = espacosDe(registry, composicao);
 
-    const vaoColunasPoster = composicao === 'poster'
-      ? pxDe(getComputedStyle(document.documentElement).getPropertyValue('--poster-coluna-gap') || '0mm') : 0;
     const larguraTexto = composicao === 'poster' ? (M.manchaW - vaoColunasPoster * (colunasPoster - 1)) / colunasPoster
       : composicao === 'uma-coluna' ? M.manchaW : M.colTexto;
     const posicoesPoster = new Map<string, { pagina: number; y: number }>();

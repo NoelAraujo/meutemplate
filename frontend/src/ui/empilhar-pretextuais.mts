@@ -133,6 +133,7 @@ function ancoraPosTextual(folhas: HTMLElement[]): number {
 
 export function atualizarEmpilhamentoPretextuais(): void {
   if (!paginas || !botao) return;
+  moPaginas?.takeRecords();
   // Repaginar ou trocar de perfil no meio do voo: as folhas param onde a nova
   // tela as quer, sem resto de animação.
   pousarVoo();
@@ -152,6 +153,7 @@ export function atualizarEmpilhamentoPretextuais(): void {
   const recolherPos = ativoPos && disponivelPos;
   if (botaoPos) botaoPos.hidden = !disponivelPos;
   raiz.toggleAttribute('data-postextuais-empilhados', recolherPos);
+  for (const antigo of paginas.querySelectorAll('.pretextuais-leque, .postextuais-leque')) antigo.remove();
   for (const folha of folhas) {
     folha.classList.remove('pretextual-empilhada-oculta');
     folha.classList.remove('postextual-empilhada-oculta');
@@ -160,7 +162,6 @@ export function atualizarEmpilhamentoPretextuais(): void {
     folha.removeAttribute('data-pilha-estilo');
     folha.removeAttribute('aria-hidden');
     folha.inert = false;
-    for (const antigo of folha.querySelectorAll('.pretextuais-leque, .postextuais-leque')) antigo.remove();
   }
 
   if (recolher) {
@@ -387,8 +388,9 @@ botaoPos?.addEventListener('click', () => {
 });
 
 // O perfil e as páginas são trocados pelo app sem recarregar a página.
-if (paginas) {
-  new MutationObserver(atualizarEmpilhamentoPretextuais).observe(paginas, { childList: true });
+const moPaginas = paginas ? new MutationObserver(atualizarEmpilhamentoPretextuais) : null;
+if (paginas && moPaginas) {
+  moPaginas.observe(paginas, { childList: true });
 }
 new MutationObserver(atualizarEmpilhamentoPretextuais).observe(raiz, {
   attributes: true,
