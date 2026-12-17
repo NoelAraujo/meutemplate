@@ -645,6 +645,10 @@ li.nivel.fixado > .chev { color: var(--ui-acento); }
 .lista-blocos.sem-animacao li.nivel > .filhos > * { transition: none; }
 .lista-blocos.assentando .filhos { transition: grid-template-rows .5s cubic-bezier(.3,.7,.2,1); }
 .lista-blocos.assentando .filhos > * { transition: opacity .42s ease, visibility 0s linear .5s; }
+.lista-blocos.em-arrasto { user-select: none; }
+.lista-blocos.em-arrasto li[data-id],
+.lista-blocos.em-arrasto .pagina-grupo,
+.lista-blocos.em-arrasto .acoes { transition: none; }
 
 
 /* As CÉLULAS da prancha (ui/listas.js): a sublista indentada, com a mesma cara

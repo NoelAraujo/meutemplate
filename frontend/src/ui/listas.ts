@@ -180,6 +180,11 @@ export function criarListasDeBlocos({
   let opcoesDoArrasto: OpcoesDeArrasto | null = null;
   let sortablesDasListas: SortableCriado[] = [];
   let arrastoDasListasLigado = false;
+  let filaArrasto: HTMLElement[] = [];
+  let aquecimentoArrastoId: number | null = null;
+  let aquecimentoUsaIdle = false;
+  let previaArrastoTimer: number | undefined;
+  let alvoArrastoAtual: Element | null = null;
   /** Os blocos do fluxo do ÚLTIMO desenho, por id (o cabeçalho consulta aqui). */
   let porIdDoFluxo = new Map<string, BlocoDaLista>();
   let selecaoCentralizada: string | null = null;
@@ -321,8 +326,11 @@ export function criarListasDeBlocos({
       }
     }
     elLista.appendChild(frag);
+    cancelarAquecimentoArrasto();
+    alvoArrastoAtual = null;
     sortablesDasListas.forEach((s) => s.destroy());
     sortablesDasListas = [];
+    filaArrasto = [];
     arrastoDasListasLigado = false;
 
     // A árvore foi recriada recolhida; os conjuntos reabrem o que sobreviveu.
@@ -369,6 +377,7 @@ export function criarListasDeBlocos({
     const fragRefs = document.createDocumentFragment();
     deFora.forEach((b, i) => fragRefs.appendChild(linhaDeBloco({ b, ordem: i + 1, ctx, citadas })));
     elListaRefs.appendChild(fragRefs);
+    agendarAquecimentoArrasto();
   }
 
   /**
@@ -412,10 +421,11 @@ export function criarListasDeBlocos({
   let focoAgendado = false;
   /** Marca, uma vez por quadro, os níveis com o cursor ou o foco DENTRO dos filhos. */
   function agendarFocoNosFilhos(): void {
-    if (focoAgendado) return;
+    if (focoAgendado || arrastando) return;
     focoAgendado = true;
     requestAnimationFrame(() => {
       focoAgendado = false;
+      if (arrastando) return;
       const ativos = new Set([...elLista.querySelectorAll('.filhos:is(:hover, :focus-within)')].map((f) => f.parentElement));
       for (const li of elLista.querySelectorAll('.foco-nos-filhos')) if (!ativos.has(li as HTMLElement)) li.classList.remove('foco-nos-filhos');
       for (const li of ativos) li?.classList.add('foco-nos-filhos');
@@ -552,17 +562,20 @@ export function criarListasDeBlocos({
    * cresceu acima dela. A linha fica PARADA na tela; só o entorno se acomoda.
    */
   function abrirTudoAte(ancora: HTMLElement | null): void {
-    if (pousando.size) return;          // já está aberto: não compensa de novo
+    if (pousando.size || document.documentElement.hasAttribute('data-blocos-sempre-abertos')) return;
+    const abrir: HTMLElement[] = [];
+    for (const li of elLista.querySelectorAll<HTMLElement>('li.nivel')) {
+      if (li.classList.contains('sem-filhos')) continue;
+      const chave = chaveDe(li);
+      if (!chave) continue;
+      pousando.add(chave);
+      if (!li.classList.contains('aberto')) abrir.push(li);
+    }
+    if (!abrir.length) return;
     const scroller = elLista.closest('.painel');
     elLista.classList.add('sem-animacao');
-    pousando.clear();
-    for (const li of elLista.querySelectorAll<HTMLElement>('li.nivel')) {
-      if (!li.querySelector(':scope > .filhos > ol > *')) continue;
-      const chave = chaveDe(li);
-      if (chave) pousando.add(chave);
-    }
     const antes = ancora?.getBoundingClientRect().top;
-    sincronizar();
+    for (const li of abrir) sincronizarLinha(li, false);
     if (ancora && antes !== undefined && scroller) {
       scroller.scrollTop += ancora.getBoundingClientRect().top - antes;
     }
@@ -974,7 +987,6 @@ export function criarListasDeBlocos({
     if (!li) return;
     li.classList.add('segurando');
     destacarPegada(li);
-    abrirTudoAte(li);
   });
   window.addEventListener('pointerup', limparPegada);
   window.addEventListener('pointercancel', () => { limparPegada(); destacarArrasto(null); });
@@ -988,10 +1000,10 @@ export function criarListasDeBlocos({
   /** Destaca o grupo onde a linha vai cair: a página ou o cabeçalho (ou nada). */
   function marcarAlvo(lista: Element | null | undefined): void {
     const alvo = lista?.closest('.pagina-grupo, li.nivel') || null;
-    for (const grupo of elLista.querySelectorAll('.pagina-alvo')) {
-      if (grupo !== alvo) grupo.classList.remove('pagina-alvo');
-    }
+    if (alvo === alvoArrastoAtual) return;
+    alvoArrastoAtual?.classList.remove('pagina-alvo');
     alvo?.classList.add('pagina-alvo');
+    alvoArrastoAtual = alvo;
   }
 
   /**
@@ -1049,36 +1061,84 @@ export function criarListasDeBlocos({
    * `elLista` e as `.nivel-filhos` são listas do grupo `fluxo`). As antigas
    * morrem junto com as listas delas.
    */
-  function ligarArrastoDasListas(): void {
-    sortablesDasListas.forEach((s) => s.destroy());
-    sortablesDasListas = [];
-    const comum = opcoesDoArrasto;
-    if (!comum) return;
-    const listas = [
+  function cancelarAquecimentoArrasto(): void {
+    if (aquecimentoArrastoId === null) return;
+    const w = window as Window & { cancelIdleCallback?: (id: number) => void };
+    if (aquecimentoUsaIdle && typeof w.cancelIdleCallback === 'function') w.cancelIdleCallback(aquecimentoArrastoId);
+    else window.clearTimeout(aquecimentoArrastoId);
+    aquecimentoArrastoId = null;
+    aquecimentoUsaIdle = false;
+  }
+
+  function ligarUmaLista(ol: HTMLElement, comum: OpcoesDeArrasto, animacao: number): void {
+    // Nos níveis de grupo os itens pegáveis são os cabeçalhos e as páginas;
+    // a linha de comandos pós-textuais e os espaços não se movem.
+    const ehGrupo = ol === elLista || ol.classList.contains('nivel-filhos');
+    sortablesDasListas.push(Sortable.create(ol, {
+      ...comum,
+      animation: animacao,
+      ...(ehGrupo ? { draggable: 'li.nivel, li.pagina-grupo' } : {}),
+      group: { name: 'fluxo', put: (to: { el: Element }, from: unknown, el: HTMLElement) => aceitaNaLista(to.el, el) },
+      onStart: (e: EventoDoSortable) => { comum.onStart(e); marcarAlvo(e.from); },
+      onMove: (e: EventoDoSortable) => { marcarAlvo(e.to); },
+      onEnd: (e: EventoDoSortable) => { marcarAlvo(null); comum.onEnd(e); },
+    }));
+  }
+
+  function coletarListasArrastaveis(): HTMLElement[] {
+    return [
       elLista,
       ...elLista.querySelectorAll<HTMLElement>('.nivel-filhos'),
       ...elLista.querySelectorAll<HTMLElement>('.pagina-blocos'),
       ...elLista.querySelectorAll<HTMLElement>('.prancha-filhos'),
     ];
-    for (const ol of listas) {
-      // Nos níveis de grupo os itens pegáveis são os cabeçalhos e as páginas;
-      // a linha de comandos pós-textuais e os espaços não se movem.
-      const ehGrupo = ol === elLista || ol.classList.contains('nivel-filhos');
-      sortablesDasListas.push(Sortable.create(ol, {
-        ...comum,
-        ...(ehGrupo ? { draggable: 'li.nivel, li.pagina-grupo' } : {}),
-        group: { name: 'fluxo', put: (to: { el: Element }, from: unknown, el: HTMLElement) => aceitaNaLista(to.el, el) },
-        onStart: (e: EventoDoSortable) => { comum.onStart(e); marcarAlvo(e.from); },
-        onMove: (e: EventoDoSortable) => { marcarAlvo(e.to); },
-        onEnd: (e: EventoDoSortable) => { marcarAlvo(null); comum.onEnd(e); },
-      }));
+  }
+
+  function agendarAquecimentoArrasto(): void {
+    if (arrastoDasListasLigado || !opcoesDoArrasto) return;
+    cancelarAquecimentoArrasto();
+    if (!filaArrasto.length) filaArrasto = coletarListasArrastaveis();
+    const w = window as Window & {
+      requestIdleCallback?: (cb: (d: { timeRemaining: () => number }) => void, opts?: { timeout: number }) => number;
+    };
+    const processar = (deadline?: { timeRemaining: () => number }): void => {
+      aquecimentoArrastoId = null;
+      aquecimentoUsaIdle = false;
+      const comum = opcoesDoArrasto;
+      if (arrastoDasListasLigado || !comum) return;
+      const animacao = st.doc.blocks.length > 150 ? 0 : 100;
+      let processadas = 0;
+      while (filaArrasto.length && processadas < 35 && (!deadline || deadline.timeRemaining() > 4)) {
+        const ol = filaArrasto.shift()!;
+        if (ol.isConnected) ligarUmaLista(ol, comum, animacao);
+        processadas += 1;
+      }
+      if (!filaArrasto.length) {
+        arrastoDasListasLigado = true;
+      } else {
+        agendarAquecimentoArrasto();
+      }
+    };
+    if (typeof w.requestIdleCallback === 'function') {
+      aquecimentoUsaIdle = true;
+      aquecimentoArrastoId = w.requestIdleCallback(processar, { timeout: 600 });
+    } else {
+      aquecimentoUsaIdle = false;
+      aquecimentoArrastoId = window.setTimeout(() => processar(), 60);
     }
   }
 
   function garantirArrastoDasListas(): void {
     if (arrastoDasListasLigado || !opcoesDoArrasto) return;
+    cancelarAquecimentoArrasto();
+    const comum = opcoesDoArrasto;
+    const pendentes = filaArrasto.length ? filaArrasto : coletarListasArrastaveis();
+    filaArrasto = [];
+    const animacao = st.doc.blocks.length > 150 ? 0 : 100;
+    for (const ol of pendentes) {
+      if (ol.isConnected) ligarUmaLista(ol, comum, animacao);
+    }
     arrastoDasListasLigado = true;
-    ligarArrastoDasListas();
   }
 
   /** Arrastar para reordenar (SortableJS, vendorizado). */
@@ -1106,22 +1166,35 @@ export function criarListasDeBlocos({
       ghostClass: 'arrastando-fantasma',
       chosenClass: 'arrastando',
       dragClass: 'arrastando-ativo',
-      onStart: (e) => { arrastando = true; destacarPegada(e.item); abrirTudoAte(e.item); },
-      // O Sortable já moveu a linha no DOM quando emite `change`. A folha passa
-      // a acompanhar o documento que a ÁRVORE representa AGORA — inclusive
-      // quando o que mudou foi a ESTRUTURA (célula saindo da prancha, bloco
-      // entrando nela), e não só a ordem. A lista sob o ponteiro não é
-      // reconstruída: só as folhas.
-      //
-      // `seguir` é o bloco que está NA MÃO: o app rola até ele quando ele cai
-      // fora da vista (é o que faz a TELA acompanhar, e não só o desenho).
+      onStart: (e) => {
+        arrastando = true;
+        elLista.classList.add('em-arrasto');
+        destacarPegada(e.item);
+        abrirTudoAte(e.item);
+      },
+      // O Sortable já moveu a linha no DOM quando emite `change`. Em vez de
+      // repaginar o livro inteiro a cada pixel atravessado, a prévia da folha
+      // acompanha com debounce leve (mais longo em documentos grandes) e é
+      // cancelada imediatamente ao soltar, mantendo o arrasto fluido.
       onChange: (e) => {
-        const plano = planoDaArvore({ arrastado: e.item });
-        destacarArrasto(plano.seguir, e.item.closest('.prancha-filhos') ? e.item.dataset.linha ?? null : null);
-        previsualizarDocumento(plano.blocks, { seguir: plano.seguir });
+        const itemArrastado = e.item;
+        const dono = itemArrastado.closest<HTMLElement>('.prancha-filhos')?.dataset.dona;
+        destacarArrasto(dono ?? itemArrastado.dataset.id ?? null, dono ? itemArrastado.dataset.linha ?? null : null);
+        window.clearTimeout(previaArrastoTimer);
+        const atrasoPrevia = st.doc.blocks.length > 120 ? 420 : 140;
+        previaArrastoTimer = window.setTimeout(() => {
+          previaArrastoTimer = undefined;
+          if (!arrastando) return;
+          const plano = planoDaArvore({ arrastado: itemArrastado });
+          destacarArrasto(plano.seguir, itemArrastado.closest('.prancha-filhos') ? itemArrastado.dataset.linha ?? null : null);
+          previsualizarDocumento(plano.blocks, { seguir: plano.seguir });
+        }, atrasoPrevia);
       },
       onEnd: (e) => {
+        window.clearTimeout(previaArrastoTimer);
+        previaArrastoTimer = undefined;
         arrastando = false;
+        elLista.classList.remove('em-arrasto');
         arrastouRecentemente = true;
         setTimeout(() => { arrastouRecentemente = false; }, 250);
         limparPegada();
@@ -1170,7 +1243,11 @@ export function criarListasDeBlocos({
    * fotografia evita que ela se perca no caminho.
    */
   function planoDaArvore({ arrastado = null }: { arrastado?: HTMLElement | null } = {}): PlanoDaArvore {
-    const blocos: BlocoDaLista[] = structuredClone(st.doc.blocks);
+    const blocos: BlocoDaLista[] = st.doc.blocks.map((b: BlocoDaLista) => ({
+      ...b,
+      dados: b.tipo === TIPO_BLOCO.PRANCHA ? structuredClone(b.dados) : { ...b.dados },
+    }));
+    const porId = new Map<string, BlocoDaLista>(blocos.map((b) => [b.id, b]));
     const celula: { valor: CelulaEscolhida | null } = { valor: null };
     let selecao: string | null = st.selecao;
     const linhasDoDocumento = new Map<string, LinhaPrancha>();
@@ -1189,7 +1266,9 @@ export function criarListasDeBlocos({
       const ids = conversao.map((conv) => {
         const id = st.novoIdBloco() as string;
         // `blocosDaLinha` só devolve conversão de célula com figura ou código.
-        blocos.push({ id, tipo: conv!.tipo, dados: conv!.dados as DadosDaLista });
+        const novoBloco: BlocoDaLista = { id, tipo: conv!.tipo, dados: conv!.dados as DadosDaLista };
+        blocos.push(novoBloco);
+        porId.set(id, novoBloco);
         selecao = id;      // o bloco novo nasce selecionado, como no `insertBlockAt`
         return id;
       });
@@ -1213,12 +1292,13 @@ export function criarListasDeBlocos({
           const linha = linhaDoBloco(bloco);
           if (!linha) continue;
           blocos.splice(i, 1);
+          porId.delete(bloco.id);
           if (selecao === bloco.id) selecao = blocos[Math.min(i, blocos.length - 1)]?.id ?? null;
           novas.push(linha);
           celula.valor = { id: dona, linha: linha.id!, tipo: tipoDaLinha(linha) };
         }
       }
-      const prancha = blocos.find((b) => b.id === dona);
+      const prancha = porId.get(dona);
       if (!prancha) continue;
       prancha.dados.linhas = novas;
       subirEscada(prancha);
@@ -1227,19 +1307,27 @@ export function criarListasDeBlocos({
     // 3) A ordem do livro são os DOIS grupos: o fluxo na ordem da lista, e as
     //    referências depois (elas não caem no meio do texto).
     const blocksOrdenados = reordenarLocal(blocos, ordemDaArvore(novosPorLinha));
-    for (const grupo of elLista.querySelectorAll<HTMLElement>('.pagina-grupo[data-pos-textual-campo]')) {
-      for (const li of grupo.querySelectorAll(':scope .pagina-blocos > li[data-id]')) {
-        const bloco = blocksOrdenados.find((b) => b.id === (li as HTMLElement).dataset.id);
-        if (bloco) bloco.dados._posTextual = { id: grupo.dataset.posTextualId, campo: grupo.dataset.posTextualCampo,
-          grupo: grupo.dataset.posTextualGrupo, letra: grupo.dataset.posTextualLetra, tipoElemento: grupo.dataset.posTextualTipo };
+    const gruposPos = elLista.querySelectorAll<HTMLElement>('.pagina-grupo[data-pos-textual-campo]');
+    const temPosTextual = gruposPos.length > 0 || blocksOrdenados.some((b) => b.dados?._posTextual);
+    if (temPosTextual) {
+      const posTextualIds = new Set<string>();
+      for (const grupo of gruposPos) {
+        for (const li of grupo.querySelectorAll(':scope .pagina-blocos > li[data-id]')) {
+          const id = (li as HTMLElement).dataset.id;
+          if (!id) continue;
+          posTextualIds.add(id);
+          const bloco = porId.get(id);
+          if (bloco) bloco.dados._posTextual = { id: grupo.dataset.posTextualId, campo: grupo.dataset.posTextualCampo,
+            grupo: grupo.dataset.posTextualGrupo, letra: grupo.dataset.posTextualLetra, tipoElemento: grupo.dataset.posTextualTipo };
+        }
       }
-    }
-    const posTextualIds = new Set([...elLista.querySelectorAll<HTMLElement>('.pagina-grupo[data-pos-textual-campo] .pagina-blocos > li[data-id]')]
-      .map((li) => li.dataset.id));
-    for (const grupo of elLista.querySelectorAll<HTMLElement>('.pagina-grupo:not([data-pos-textual-campo])')) {
-      for (const li of grupo.querySelectorAll(':scope .pagina-blocos > li[data-id]')) {
-        const bloco = blocksOrdenados.find((b) => b.id === (li as HTMLElement).dataset.id);
-        if (bloco && !posTextualIds.has(bloco.id)) delete bloco.dados._posTextual;
+      for (const grupo of elLista.querySelectorAll<HTMLElement>('.pagina-grupo:not([data-pos-textual-campo])')) {
+        for (const li of grupo.querySelectorAll(':scope .pagina-blocos > li[data-id]')) {
+          const id = (li as HTMLElement).dataset.id;
+          if (!id || posTextualIds.has(id)) continue;
+          const bloco = porId.get(id);
+          if (bloco?.dados?._posTextual) delete bloco.dados._posTextual;
+        }
       }
     }
     return {

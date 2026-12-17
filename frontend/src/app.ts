@@ -668,7 +668,7 @@ function renderizar({ inspetor = false, documentoTemporario = null, seguir = nul
   // documento que o arrasto está propondo, blocos novos inclusive; ao soltar, o
   // arrasto grava e faz o desenho completo.
   if (lista.listas.estaArrastando() && !previa) return false;
-  sincronizarLayoutFolhaDeExercicios();
+  if (!previa) sincronizarLayoutFolhaDeExercicios();
   let resultado;
   try {
     // A prévia desenha o documento PROPOSTO; o documento de verdade só é tocado
@@ -729,10 +729,6 @@ function renderizar({ inspetor = false, documentoTemporario = null, seguir = nul
   if (estado.editor) estado.editor.executarRedesenho(() => folhas.desenharFolhas(resultado.paginas));
   else folhas.desenharFolhas(resultado.paginas);
   pintarArrastoNaFolha();
-  estado.editor?.reposicionarCursoresRemotos();
-  colaboracao.atualizarBotoesSala();
-  estado.editor?.atualizarLeitura();
-  lista.marcarCelulasTabela();
   // Prévia do arrasto: o desenho já está na folha, mas quem está com o bloco na
   // mão pode tê-lo levado para outra página — e a vista ficaria na de origem.
   if (previa) {
@@ -740,6 +736,10 @@ function renderizar({ inspetor = false, documentoTemporario = null, seguir = nul
     if (alvo) garantirNaVista(alvo);
     return;
   }
+  estado.editor?.reposicionarCursoresRemotos();
+  colaboracao.atualizarBotoesSala();
+  estado.editor?.atualizarLeitura();
+  lista.marcarCelulasTabela();
   estado.tela.paginas = resultado.paginas;
   folhas.desenharPainelReferencias();
   // O painel de equação aponta para um nó que acabou de ser trocado: reancora
