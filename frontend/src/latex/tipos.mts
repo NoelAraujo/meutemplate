@@ -47,6 +47,8 @@ export interface DadosEquacao { tipo: 'equacao'; latex: string; numerada: boolea
 
 export interface DadosTitulo {
   tipo: 'titulo'; nivel: number; titulo: string; etiqueta: string; semNumero?: boolean;
+  /** `\\paragraph*{…}`: o título corre dentro do parágrafo que vem depois (ver `juntarTitulosEmLinha`). */
+  emLinha?: boolean;
   /** Título de abertura escrito depois de `\\appendix` ou `\\annex`. */
   elemento?: 'apendice' | 'anexo';
 }

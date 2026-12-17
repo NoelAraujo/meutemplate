@@ -307,6 +307,7 @@ function lerTitulo(texto: string, indice: number, ctx: Contexto): { bloco: Dados
     titulo: textoInline(rotulo?.resto ?? grupo.conteudo, ctx),
     etiqueta: unificarEtiquetas(rotulo?.argumentos ?? [], ctx),
     ...(achado[2] === '*' ? { semNumero: true } : {}),
+    ...(achado[2] === '*' && /^(?:sub)?paragraph$/u.test(achado[1]) ? { emLinha: true } : {}),
   };
   // O `\label` depois do título é lido como texto e se liga ao título em vigor.
   ctx.tituloAtual = bloco;
@@ -415,6 +416,25 @@ function lerMetadados(texto: string): DocumentoLatex['meta'] {
 
 const INICIO_DE_POS_TEXTUAL = /\\(appendix|annex|backmatter)(?![A-Za-z@])|\\begin\s*\{appendices\}/gu;
 
+/**
+ * `\paragraph*{NPI e tempo.} Texto…` é um título que CORRE dentro do parágrafo, em negrito. Como
+ * título de linha própria ficaria diferente do PDF; vira a abertura do parágrafo: `**NPI e tempo.** Texto…`.
+ * Com `\label` ou sem parágrafo logo depois, continua título (não há onde embutir).
+ */
+function juntarTitulosEmLinha(blocos: BlocoLatex[]): void {
+  for (let i = blocos.length - 2; i >= 0; i -= 1) {
+    const titulo = blocos[i];
+    const seguinte = blocos[i + 1];
+    if (titulo.tipo !== 'titulo' || !titulo.emLinha) continue;
+    if (titulo.etiqueta || seguinte.tipo !== 'paragrafo' || !titulo.titulo.trim()) {
+      delete titulo.emLinha;
+      continue;
+    }
+    blocos.splice(i, 2, { ...seguinte, texto: `**${titulo.titulo.trim()}** ${seguinte.texto}`, origem: titulo.origem });
+  }
+  for (const bloco of blocos) if (bloco.tipo === 'titulo') delete bloco.emLinha;
+}
+
 /** Marca os capítulos que o autor pôs depois de `\appendix` ou `\annex`. */
 function marcarPosTextuais(texto: string, blocos: BlocoLatex[]): void {
   const inicios = [...texto.matchAll(INICIO_DE_POS_TEXTUAL)].map((achado) => ({
@@ -451,6 +471,7 @@ export function parseLatex(textoOriginal: string, definicoes = ''): DocumentoLat
   const { texto, mapa } = expandirMacros(corpo, macros);
   const blocos = parseBlocos(texto, 0, ctx);
   ajustarReferencias(blocos, ctx);
+  juntarTitulosEmLinha(blocos);
   marcarPosTextuais(texto, blocos);
 
   const paraOriginal = (posicao: number): number =>
