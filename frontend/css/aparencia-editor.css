@@ -1,27 +1,27 @@
 @layer componentes {
 /* Preferências da interface: nunca modifica medidas, cores ou conteúdo do livro. */
 :root[data-bancada] {
- --editor-title:#2b2a29;--editor-title-text:#f5f3f1;--editor-ribbon:#fff;--editor-panel:#f1f3f6;--editor-canvas:#292e36;
- --editor-text:#24364b;--editor-muted:#5c697a;--editor-border:#dce3ed;--editor-accent:#475569;--editor-on-accent:#fff;--editor-selected:#e7ecf2;
- --editor-raio-cards:8px;--editor-raio-paginas:6px;
- --ui-fundo:var(--editor-canvas);--ui-painel:color-mix(in srgb,var(--editor-ribbon) 97%,var(--editor-text));--ui-painel-2:var(--editor-panel);
+ --editor-title:#ffffff;--editor-title-text:#242424;--editor-ribbon:#fff;--editor-panel:#ffffff;--editor-canvas:#e6e6e6;
+ --editor-text:#262c35;--editor-muted:#596574;--editor-border:#dedede;--editor-accent:#1456cc;--editor-on-accent:#fff;--editor-selected:#e5efff;
+ --editor-raio-cards:5px;--editor-raio-paginas:0px;
+ --ui-fundo:var(--editor-canvas);--ui-painel:var(--editor-ribbon);--ui-painel-2:var(--editor-panel);
  --ui-texto:var(--editor-text);--ui-suave:var(--editor-muted);--ui-linha:var(--editor-border);--ui-linha-forte:color-mix(in srgb,var(--editor-border) 70%,var(--editor-text));
  --ui-acento:var(--editor-accent);--ui-acento-fraco:var(--editor-selected);--ui-acento-texto:var(--editor-on-accent);
 }
 /* A gaveta precisa ficar acima do inspetor e de sua alça de redimensionamento. */
-.aparencia-editor{position:absolute;left:52px;top:0;bottom:0;z-index:90;width:min(300px,calc(100% - 52px));padding:16px;overflow:auto;overscroll-behavior:contain;background:var(--ui-painel,#fafafa);color:var(--editor-text,#24364b);border-right:1px solid var(--editor-border,#dce3ed);box-shadow:6px 0 18px #0002;font:13px/1.5 Ubuntu,system-ui,sans-serif;scrollbar-width:thin;scrollbar-color:var(--editor-border,#dce3ed) transparent}
+.aparencia-editor{position:absolute;left:52px;top:0;bottom:0;z-index:90;width:min(300px,calc(100% - 52px));padding:16px;overflow:auto;overscroll-behavior:contain;background:var(--ui-painel,#fafafa);color:var(--editor-text,#262c35);border-right:1px solid var(--editor-border,#dedede);box-shadow:6px 0 18px #0002;font:13px/1.5 Ubuntu,system-ui,sans-serif;scrollbar-width:thin;scrollbar-color:var(--editor-border,#dedede) transparent}
 .aparencia-editor *{box-sizing:border-box}
 .aparencia-editor-topo{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
 .aparencia-editor h2{font-size:16px;font-weight:500;margin:0}
 .aparencia-editor button,.aparencia-editor input,.aparencia-editor select{font:inherit;color:inherit}
-.aparencia-editor button{cursor:pointer;border:1px solid var(--editor-border,#dce3ed);border-radius:6px;background:var(--editor-ribbon,#fff)}
+.aparencia-editor button{cursor:pointer;border:1px solid var(--editor-border,#dedede);border-radius:6px;background:var(--editor-ribbon,#fff)}
 .aparencia-editor button:hover{border-color:var(--editor-accent,#5267d8);background:var(--editor-selected,#e8ebfc)}
 .aparencia-editor button:disabled{opacity:.45;cursor:default}
 .aparencia-editor-topo button{width:32px;height:32px;display:grid;place-items:center;padding:5px}
 .aparencia-editor svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}
-.aparencia-editor-intro{font-size:12px;color:var(--editor-muted,#5c697a);margin:0 0 20px}
+.aparencia-editor-intro{font-size:12px;color:var(--editor-muted,#596574);margin:0 0 20px}
 .aparencia-editor-rotulo{display:block;font-size:13px;font-weight:500;margin-bottom:7px}
-.aparencia-editor select{width:100%;padding:7px 8px;min-height:36px;border:1px solid var(--editor-border,#dce3ed);border-radius:6px;background:var(--editor-ribbon,#fff)}
+.aparencia-editor select{width:100%;padding:7px 8px;min-height:36px;border:1px solid var(--editor-border,#dedede);border-radius:6px;background:var(--editor-ribbon,#fff)}
 .aparencia-editor-galeria,.fundo-galeria{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
 .aparencia-editor-galeria .aparencia-editor-tema{padding:0;overflow:hidden;min-width:0;text-align:left;background:#fff;color:#333}
 .fundo-item[aria-pressed=true],.aparencia-editor-tema[aria-pressed=true]{outline:2px solid var(--editor-accent,#5267d8);outline-offset:2px}
@@ -35,29 +35,29 @@
 .aparencia-editor-tema-nome{display:block;padding:8px 7px 5px;font-size:11px;line-height:1.4;min-height:38px}
 .aparencia-editor-amostras{display:flex;gap:3px;padding:0 7px 8px}
 .aparencia-editor-amostras i{height:7px;flex:1;border:1px solid #0001}
-.aparencia-editor-fontes{font-size:11px;line-height:1.6;color:var(--editor-muted,#5c697a);margin:14px 0 20px}
-.aparencia-editor a{color:var(--editor-text,#24364b);text-decoration:underline;text-underline-offset:3px}
-.aparencia-editor-ajustes{border-top:1px solid var(--editor-border,#dce3ed);padding-top:14px}
+.aparencia-editor-fontes{font-size:11px;line-height:1.6;color:var(--editor-muted,#596574);margin:14px 0 20px}
+.aparencia-editor a{color:var(--editor-text,#262c35);text-decoration:underline;text-underline-offset:3px}
+.aparencia-editor-ajustes{border-top:1px solid var(--editor-border,#dedede);padding-top:14px}
 .aparencia-editor summary{cursor:pointer;font-weight:500;font-size:13px;padding:4px 0 10px}
 .aparencia-editor-cor{display:grid;grid-template-columns:minmax(0,1fr) 28px 78px;align-items:center;gap:7px;margin:10px 0;font-size:12px}
-.aparencia-editor input[type=color]{width:28px;height:28px;padding:2px;border:1px solid var(--editor-border,#dce3ed);border-radius:5px;background:var(--editor-ribbon,#fff);cursor:pointer}
-.aparencia-editor input[type=text]{width:100%;min-width:0;padding:5px;border:1px solid var(--editor-border,#dce3ed);border-radius:5px;background:var(--editor-ribbon,#fff);font-size:11px;font-variant-numeric:tabular-nums}
+.aparencia-editor input[type=color]{width:28px;height:28px;padding:2px;border:1px solid var(--editor-border,#dedede);border-radius:5px;background:var(--editor-ribbon,#fff);cursor:pointer}
+.aparencia-editor input[type=text]{width:100%;min-width:0;padding:5px;border:1px solid var(--editor-border,#dedede);border-radius:5px;background:var(--editor-ribbon,#fff);font-size:11px;font-variant-numeric:tabular-nums}
 .aparencia-editor input[aria-invalid=true]{border-color:#b3261e}
-.aparencia-editor-raio{margin:20px 0;padding-top:16px;border-top:1px solid var(--editor-border,#dce3ed)}
+.aparencia-editor-raio{margin:20px 0;padding-top:16px;border-top:1px solid var(--editor-border,#dedede)}
 .aparencia-editor-raio label{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px}
-.aparencia-editor-raio output{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--editor-muted,#5c697a)}
+.aparencia-editor-raio output{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--editor-muted,#596574)}
 .aparencia-editor-raio input{width:100%;margin:14px 0 8px;accent-color:var(--editor-accent,#5267d8);padding:0;cursor:pointer}
-.aparencia-editor-raio p{font-size:11px;color:var(--editor-muted,#5c697a);margin:0}
+.aparencia-editor-raio p{font-size:11px;color:var(--editor-muted,#596574);margin:0}
 .aparencia-editor-acoes{display:grid;gap:8px;margin-top:20px}
 .aparencia-editor-acoes button{text-align:left;min-height:36px;padding:7px 10px;font-size:12px}
-.aparencia-editor-status{font-size:12px;line-height:1.5;color:var(--editor-muted,#5c697a);margin:14px 0 0}
+.aparencia-editor-status{font-size:12px;line-height:1.5;color:var(--editor-muted,#596574);margin:14px 0 0}
 .aparencia-editor-status-erro{color:#b3261e}
 .aparencia-editor :is(button,input,select,summary,a):focus-visible{outline:2px solid var(--editor-accent,#5267d8);outline-offset:2px}
 @media screen{html[data-bancada] .papel{border-radius:var(--editor-raio-paginas,6px)}}
 @media(max-width:480px){.aparencia-editor{left:44px;width:calc(100% - 44px);max-width:300px;padding:14px}.aparencia-editor-cor{grid-template-columns:minmax(0,1fr) 28px 76px;gap:5px}}
 /* No celular, a navegação da folha não cobre os controles do painel aberto. */
 @media(max-width:850px){html[data-aparencia-aberta="sim"] .nav-paginas{visibility:hidden;pointer-events:none}}
-:root[data-bancada] .aparencia-editor{background:color-mix(in srgb,var(--editor-ribbon) 97%,var(--editor-text));color:var(--editor-text)}
+:root[data-bancada] .aparencia-editor{background:var(--editor-ribbon);color:var(--editor-text)}
 :root[data-aparencia-aberta="sim"] #divisor-painel-esq{visibility:hidden;pointer-events:none}
 
 .aparencia-editor-galeria .aparencia-editor-mini-ribbon{background:var(--editor-ribbon)}

@@ -19,7 +19,7 @@ export function montarAparenciaEditor(host?: HTMLElement): PainelAparenciaEditor
   let ultimoTema = raiz.getAttribute('data-tema') ?? 'claro';
   let coresClaras: PaletaEditor = { ...estado.colors };
   if (ultimoTema === 'escuro') {
-    try { const salvo = localStorage.getItem(chaveClara); coresClaras = salvo ? importarAparencia(salvo).colors : { ...aparenciaPadrao().colors }; }
+    try { const salvo = localStorage.getItem(chaveClara); coresClaras = salvo ? lerAparenciaSalva(salvo).colors : { ...aparenciaPadrao().colors }; }
     catch { coresClaras = { ...aparenciaPadrao().colors }; }
   }
   function guardarCoresClaras(): void {
@@ -175,12 +175,13 @@ export function montarAparenciaEditor(host?: HTMLElement): PainelAparenciaEditor
   function acompanharPerfil(): void {
     const perfil = raiz.dataset.perfilDocumento;
     if (!perfil) return;
-    const proxima = aparenciaDoPerfil(estado, perfil);
-    if (proxima === estado) return;
+    const base = ultimoTema === 'escuro' ? { ...estado, colors: coresClaras } : estado;
+    const proxima = aparenciaDoPerfil(base, perfil);
+    if (proxima === base) return;
     estado = proxima;
     coresClaras = { ...estado.colors }; guardarCoresClaras();
     if (raiz.getAttribute('data-tema') === 'escuro') {
-      estado = { ...estado, colors: coresEscurasDoTema(temaDoPerfil(perfil)) };
+      estado = { ...estado, colors: coresEscurasDoTema(TEMAS_EDITOR.find(t => t.id === temaDaPaleta(coresClaras)) ?? TEMAS_EDITOR[0]) };
     }
     historico.length = 0;
     aplicar();

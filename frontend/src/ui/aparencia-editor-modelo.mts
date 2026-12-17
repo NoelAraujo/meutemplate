@@ -7,10 +7,15 @@ export type ChaveCor = typeof CHAVES_CORES[number];
 export type PaletaEditor = Record<ChaveCor, string>;
 export interface AparenciaEditor { version: 1; colors: PaletaEditor; cardRadius: number; pageRadius: number; temaTemplate?: string; perfilTemplate?: string }
 export interface TemaEditor { id: string; nome: string; colors: PaletaEditor; grupo?: string }
-export const CORES_PADRAO: PaletaEditor = {
+const CORES_ANTERIORES: PaletaEditor = {
   title: '#2b2a29', titleText: '#f5f3f1', ribbon: '#ffffff', panel: '#f1f3f6',
   canvas: '#292e36', text: '#24364b', muted: '#5c697a', border: '#dce3ed',
   accent: '#475569', onAccent: '#ffffff', selected: '#e7ecf2',
+};
+export const CORES_PADRAO: PaletaEditor = {
+  title: '#ffffff', titleText: '#242424', ribbon: '#ffffff', panel: '#ffffff',
+  canvas: '#e6e6e6', text: '#262c35', muted: '#596574', border: '#dedede',
+  accent: '#1456cc', onAccent: '#ffffff', selected: '#e5efff',
 };
 export const NOMES_CORES: Record<ChaveCor, string> = {
   title: 'Barra superior', titleText: 'Texto da barra superior', ribbon: 'Cartão ativo',
@@ -25,7 +30,7 @@ export const TOKENS_CORES: Record<ChaveCor, string> = {
   onAccent: '--editor-on-accent', selected: '--editor-selected',
 };
 export function aparenciaPadrao(): AparenciaEditor {
-  return { version: 1, colors: { ...CORES_PADRAO }, cardRadius: 8, pageRadius: 6 };
+  return { version: 1, colors: { ...CORES_PADRAO }, cardRadius: 5, pageRadius: 0 };
 }
 export function corValida(cor: unknown): cor is string { return typeof cor === 'string' && /^#[0-9a-f]{6}$/i.test(cor); }
 function registro(valor: unknown): valor is Record<string, unknown> {
@@ -62,6 +67,9 @@ export function importarAparencia(bruto: unknown, anterior: AparenciaEditor = ap
 export function lerAparenciaSalva(bruto: string | null): AparenciaEditor {
   try {
     const estado = bruto ? importarAparencia(bruto) : aparenciaPadrao();
+    if (CHAVES_CORES.every(k => estado.colors[k] === CORES_ANTERIORES[k])) {
+      return { ...estado, colors: { ...CORES_PADRAO } };
+    }
     // Atualiza apenas a antiga paleta pronta da USP; ajustes manuais ficam intactos.
     const antigaUSP: PaletaEditor = {
       title: '#1b3a6b', titleText: '#ffffff', ribbon: '#ffffff', panel: '#eef6f7',
@@ -114,14 +122,23 @@ export function temaDoPerfil(perfil: unknown): TemaEditor {
   return TEMAS_EDITOR.find(t => t.grupo && t.grupo === grupo) ?? TEMAS_EDITOR[0];
 }
 
-/** Ajustes de cor sobrevivem ao F5; outra instituição recebe sua própria paleta. */
+/** A bancada começa neutra em cada perfil. Preserva os ajustes locais do perfil atual. */
 export function aparenciaDoPerfil(estado: AparenciaEditor, perfil: unknown): AparenciaEditor {
-  const tema = temaDoPerfil(perfil);
+  const tema = TEMAS_EDITOR[0];
+  if (estado.perfilTemplate === perfil && estado.temaTemplate !== tema.id &&
+      temaDaPaleta(estado.colors) !== estado.temaTemplate) {
+    return { ...estado, temaTemplate: tema.id };
+  }
   return estado.temaTemplate === tema.id && estado.perfilTemplate === perfil ? estado
     : { ...estado, temaTemplate: tema.id, perfilTemplate: typeof perfil === 'string' ? perfil : undefined, colors: { ...tema.colors } };
 }
 
 export function coresEscurasDoTema(tema: TemaEditor): PaletaEditor {
+  if (tema.id === 'meutemplate') return {
+    title: '#191b1f', titleText: '#ffffff', ribbon: '#24272c', panel: '#292d33',
+    canvas: '#15171a', text: '#f1f4fa', muted: '#bdc7d4', border: '#464b53',
+    accent: '#94bdff', onAccent: '#102345', selected: '#263f64',
+  };
   return {
     ...tema.colors, ribbon: '#202833', panel: '#2b3542', canvas: '#151c25',
     text: '#edf0f8', muted: '#bdc7d4', border: '#536172',

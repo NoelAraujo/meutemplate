@@ -24,7 +24,7 @@ test('paleta parcial preserva ajustes locais e não importa a cor do papel do mo
   assert.equal(next.pageRadius, 0);
   assert.equal('paper' in next.colors, false);
   assert.equal('ink' in next.colors, false);
-  assert.equal(anterior.colors.accent, '#475569');
+  assert.equal(anterior.colors.accent, '#1456cc');
 });
 
 test('rejeita entradas inválidas atomicamente, inclusive raios e versões', () => {
@@ -43,8 +43,8 @@ test('preferências corrompidas voltam ao padrão sem bloquear o boot', () => {
 
 test('CSS exportado contém só tokens da interface e raios da prévia', () => {
   const css = cssDaAparencia(aparenciaPadrao());
-  assert.match(css, /--editor-accent: #475569;/);
-  assert.match(css, /--editor-raio-paginas: 6px;/);
+  assert.match(css, /--editor-accent: #1456cc;/);
+  assert.match(css, /--editor-raio-paginas: 0px;/);
   assert.doesNotMatch(css, /--papel|--ink|--paper|\.papel|@page/);
 });
 
@@ -64,11 +64,12 @@ test('temas institucionais cobrem os templates e preservam escolhas manuais até
     assert.equal(temaDoPerfil(perfil).id,id);
   }
   const ita = aparenciaDoPerfil(aparenciaPadrao(), 'tg-ita');
+  assert.deepEqual(ita.colors, aparenciaPadrao().colors);
   const manual = { ...ita, colors: { ...temaDoPerfil('usp-ifsc').colors } };
   const salvo = lerAparenciaSalva(JSON.stringify(manual));
   assert.deepEqual(aparenciaDoPerfil(salvo, 'tg-ita').colors, manual.colors);
   assert.deepEqual(aparenciaDoPerfil(salvo, 'tese-ita').colors, ita.colors);
-  assert.equal(aparenciaDoPerfil(salvo, 'tcc-unip').temaTemplate, 'unip');
+  assert.equal(aparenciaDoPerfil(salvo, 'tcc-unip').temaTemplate, 'meutemplate');
 });
 
 test('todos os temas claros e escuros têm contraste legível nos controles e na estrutura', () => {
