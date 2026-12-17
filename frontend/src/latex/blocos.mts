@@ -1,5 +1,7 @@
 /** Converte os blocos neutros do parser LaTeX nos tipos de bloco do editor. */
 import { COLUNA, TIPO_BLOCO } from '../constants.ts';
+import { MODELO, modeloParaFiguras } from '../blocks/prancha.mts';
+import type { LinhaPrancha } from '../blocks/prancha.mts';
 import { normalizarRotuloLatex } from './rotulo.mts';
 import { avisosDeCitacoes, referenciasDeBibTeX } from './bibliografia.mts';
 import type { AvisoImportacaoLatex, BlocoComFonte, FonteLinha, ProjetoLatex } from './projeto.mts';
@@ -39,12 +41,30 @@ function etiquetaDoBloco(
   return etiqueta ? { etiqueta } : {};
 }
 
-function converterBloco(bloco: BlocoComFonte, avisos: AvisoImportacaoLatex[]): Omit<BlocoImportado, 'id'> {
+function converterBloco(bloco: BlocoComFonte, avisos: AvisoImportacaoLatex[], gerarId: GerarId): Omit<BlocoImportado, 'id'> {
   switch (bloco.tipo) {
     case 'titulo': {
       const tipo = TIPOS_DE_TITULO[Math.max(1, Math.min(4, bloco.nivel)) - 1];
-      return { tipo, dados: { titulo: bloco.titulo, ...etiquetaDoBloco(bloco.etiqueta, 'etiqueta_invalida', avisos) } };
+      return {
+        tipo,
+        dados: {
+          titulo: bloco.titulo,
+          ...(bloco.semNumero ? { semNumero: true } : {}),
+          ...etiquetaDoBloco(bloco.etiqueta, 'etiqueta_invalida', avisos),
+        },
+      };
     }
+    case 'capa':
+      return {
+        tipo: TIPO_BLOCO.CAPA,
+        dados: {
+          etiqueta: bloco.etiqueta,
+          titulo: bloco.titulo,
+          subtitulo: bloco.subtitulo,
+          descricao: bloco.descricao,
+          data: bloco.data,
+        },
+      };
     case 'paragrafo':
       return { tipo: TIPO_BLOCO.PARAGRAFO, dados: { texto: bloco.texto } };
     case 'equacao':
@@ -62,7 +82,11 @@ function converterBloco(bloco: BlocoComFonte, avisos: AvisoImportacaoLatex[]): O
     case 'citacao':
       return { tipo: TIPO_BLOCO.CITACAO, dados: { texto: bloco.texto, autor: bloco.autor } };
     case 'nota':
-      return { tipo: TIPO_BLOCO.NOTA_LATERAL, dados: { titulo: '', corpo: bloco.texto } };
+      return {
+        tipo: TIPO_BLOCO.NOTA_LATERAL,
+        ...(bloco.titulo ? { coluna: COLUNA.TEXTO } : {}),
+        dados: { titulo: bloco.titulo ?? '', corpo: bloco.texto },
+      };
     case 'figura':
       return {
         tipo: TIPO_BLOCO.FIGURA,
@@ -70,6 +94,29 @@ function converterBloco(bloco: BlocoComFonte, avisos: AvisoImportacaoLatex[]): O
           // Crédito vazio é explícito: sem o campo, o editor escreveria "Autoria Própria".
           imagem: bloco.imagem, legenda: bloco.legenda, credito: bloco.credito, figuraLargura: bloco.largura,
           ...etiquetaDoBloco(bloco.etiqueta, 'etiqueta_figura_invalida', avisos),
+        },
+      };
+    case 'prancha':
+      return {
+        tipo: TIPO_BLOCO.PRANCHA,
+        dados: {
+          modelo: modeloParaFiguras(bloco.subfiguras.length, MODELO.UNICA),
+          noTexto: true,
+          tema: 'claro',
+          titulo: bloco.titulo,
+          credito: bloco.credito,
+          ...etiquetaDoBloco(bloco.etiqueta, 'etiqueta_figura_invalida', avisos),
+          linhas: bloco.subfiguras.map((sub): LinhaPrancha => ({
+            id: gerarId(),
+            figura: {
+              tipo: 'imagem',
+              imagem: sub.imagem,
+              legendaFigura: sub.legenda,
+              credito: sub.credito,
+              figuraLargura: sub.largura,
+              ...etiquetaDoBloco(sub.etiqueta, 'etiqueta_figura_invalida', avisos),
+            },
+          })),
         },
       };
     case 'tabela': {
@@ -114,7 +161,7 @@ export function blocosDoProjeto(projeto: ProjetoLatex, gerarId: GerarId): Result
 
   for (const bloco of projeto.blocos) {
     const avisosDoBloco: AvisoImportacaoLatex[] = [];
-    const convertido: BlocoImportado = { id: gerarId(), ...converterBloco(bloco, avisosDoBloco) };
+    const convertido: BlocoImportado = { id: gerarId(), ...converterBloco(bloco, avisosDoBloco, gerarId) };
     resultado.blocks.push(convertido);
     if (bloco.fonte) {
       resultado.origensBlocos[convertido.id] = bloco.fonte;
@@ -139,18 +186,24 @@ export function apontarImagens(
   urlPorArquivoZip: ReadonlyMap<string, string>,
   dimensoesPorArquivoZip?: ReadonlyMap<string, { largura: number; altura: number }>,
 ): BlocoImportado[] {
-  return blocos.map((bloco) => {
-    if (bloco.tipo !== TIPO_BLOCO.FIGURA) return bloco;
-    const caminho = String(bloco.dados.imagem ?? '');
+  const resolver = (caminhoBruto: unknown) => {
+    const caminho = String(caminhoBruto ?? '');
     const url = urlPorArquivoZip.get(caminho) ?? '';
     const dim = url ? dimensoesPorArquivoZip?.get(caminho) : undefined;
-    return {
-      ...bloco,
-      dados: {
-        ...bloco.dados,
-        imagem: url,
-        ...(dim ? { imagemLargura: dim.largura, imagemAltura: dim.altura } : {}),
-      },
-    };
+    return { imagem: url, ...(dim ? { imagemLargura: dim.largura, imagemAltura: dim.altura } : {}) };
+  };
+  return blocos.map((bloco) => {
+    if (bloco.tipo === TIPO_BLOCO.FIGURA) {
+      return { ...bloco, dados: { ...bloco.dados, ...resolver(bloco.dados.imagem) } };
+    }
+    if (bloco.tipo === TIPO_BLOCO.PRANCHA && Array.isArray(bloco.dados.linhas)) {
+      const linhas = (bloco.dados.linhas as LinhaPrancha[]).map((linha) => (
+        linha.figura
+          ? { ...linha, figura: { ...linha.figura, ...resolver(linha.figura.imagem) } }
+          : linha
+      ));
+      return { ...bloco, dados: { ...bloco.dados, linhas } };
+    }
+    return bloco;
   });
 }

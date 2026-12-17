@@ -17,14 +17,22 @@ const PARTE_DA_FIGURA = /^(?:subfigure|subcaptionblock|minipage)\*?$/u;
 interface Parte { figuras: DadosFigura[]; identificacao: Identificacao }
 
 /** Retira as imagens de um trecho e lê o que sobrou como identificação. */
-function lerParte(corpo: string, ctx: Contexto): Parte {
+function lerParte(corpo: string, ctx: Contexto, extrairTextoSolto = false): Parte {
   const figuras: DadosFigura[] = [];
   let resto = corpo;
   for (let achado = extrairComando(resto, 'includegraphics'); achado; achado = extrairComando(resto, 'includegraphics')) {
     figuras.push(figuraDeImagem(achado.argumentos[0], achado.opcionais.join(','), ctx));
     resto = achado.resto;
   }
-  return { figuras, identificacao: lerIdentificacao(resto, ctx) };
+  const identificacao = lerIdentificacao(resto, ctx);
+  if (extrairTextoSolto && !identificacao.legenda && identificacao.nota && figuras.length) {
+    const solto = identificacao.nota.replace(/\s+/gu, ' ').trim();
+    if (solto && solto.length <= 160) {
+      identificacao.legenda = solto;
+      identificacao.nota = '';
+    }
+  }
+  return { figuras, identificacao };
 }
 
 /** Subfiguras por comando: `\subfloat[legenda]{…}` e `\subcaptionbox{legenda}{…}`. */
@@ -76,16 +84,26 @@ export function converterFigura(corpo: string, fonte: string, ctx: Contexto): Da
   const subfloats = extrairSubfloats(internos.resto);
   const partes = [
     ...internos.ambientes.map(({ corpo: interno }) => interno.slice(lerArgumentos(interno, 0, 1).fim)), ...subfloats.partes,
-  ].map((trecho) => lerParte(trecho, ctx));
+  ].map((trecho) => lerParte(trecho, ctx, true));
   for (const parte of partes) if (parte.figuras.length) identificar(parte.figuras[parte.figuras.length - 1], parte.identificacao, ctx);
 
   const conjunto = lerParte(subfloats.resto, ctx);
   const figuras = [...partes, conjunto].flatMap((parte) => parte.figuras);
-  identificar(figuras[figuras.length - 1], conjunto.identificacao, ctx);
-  if (figuras.length > 1) {
-    avisar(ctx, 'figura_com_varias_imagens',
-      `A figura tem ${figuras.length} imagens; cada uma virou um bloco de figura, com numeração própria, e a legenda geral ficou na última.`);
-  }
   const notas = [...partes, conjunto].map((parte) => parte.identificacao.nota).filter(Boolean);
+
+  if (figuras.length > 1) {
+    return [
+      {
+        tipo: 'prancha',
+        titulo: conjunto.identificacao.legenda,
+        etiqueta: conjunto.identificacao.etiqueta,
+        credito: conjunto.identificacao.credito,
+        subfiguras: figuras,
+      },
+      ...notas.map((texto): DadosBloco => ({ tipo: 'paragrafo', texto })),
+    ];
+  }
+
+  identificar(figuras[figuras.length - 1], conjunto.identificacao, ctx);
   return [...figuras, ...notas.map((texto): DadosBloco => ({ tipo: 'paragrafo', texto }))];
 }

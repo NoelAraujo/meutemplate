@@ -59,7 +59,7 @@ function extrairEstrutura(
 
   const contar = (entrada: EntradaEstrutura, tipo: string): void => {
     if (tipo === TIPO_BLOCO.PARAGRAFO) entrada.paragrafos += 1;
-    else if (tipo === TIPO_BLOCO.FIGURA) entrada.figuras += 1;
+    else if (tipo === TIPO_BLOCO.FIGURA || tipo === TIPO_BLOCO.PRANCHA) entrada.figuras += 1;
     else if (tipo === TIPO_BLOCO.TABELA) entrada.tabelas += 1;
     else if (tipo === TIPO_BLOCO.EQUACAO) entrada.equacoes += 1;
     else entrada.outros += 1;
@@ -143,6 +143,8 @@ export function montarPreviaLatex(
   if (totalTikz) conversoes.push(`${totalTikz} TikZ → PNG`);
 
   const figuras = convertido.blocks.filter((b) => b.tipo === TIPO_BLOCO.FIGURA);
+  const pranchas = convertido.blocks.filter((b) => b.tipo === TIPO_BLOCO.PRANCHA);
+  const totalFiguras = figuras.length + pranchas.length;
   const figurasSemArquivo = figuras.filter((b) => !b.dados.imagem).length;
 
   const grade = elemento('div', '', 'latex-resumo-metricas');
@@ -155,11 +157,14 @@ export function montarPreviaLatex(
   if (secoes) grade.append(cartaoMetrica(secoes, secoes === 1 ? 'Seção' : 'Seções'));
   const paragrafos = porTipo.get(TIPO_BLOCO.PARAGRAFO) ?? 0;
   if (paragrafos) grade.append(cartaoMetrica(paragrafos, paragrafos === 1 ? 'Parágrafo' : 'Parágrafos'));
-  if (figuras.length) {
+  if (totalFiguras) {
+    const detalhesFig: string[] = [];
+    if (pranchas.length) detalhesFig.push(`${pranchas.length} composta(s)`);
+    if (figurasSemArquivo) detalhesFig.push(`${figurasSemArquivo} sem imagem`);
     grade.append(cartaoMetrica(
-      figuras.length,
-      figuras.length === 1 ? 'Figura' : 'Figuras',
-      figurasSemArquivo ? `${figurasSemArquivo} sem imagem` : '',
+      totalFiguras,
+      totalFiguras === 1 ? 'Figura' : 'Figuras',
+      detalhesFig.join(' · '),
     ));
   }
   const tabelas = porTipo.get(TIPO_BLOCO.TABELA) ?? 0;

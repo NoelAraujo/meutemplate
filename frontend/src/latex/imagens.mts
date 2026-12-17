@@ -101,11 +101,18 @@ export function resolverImagens(
     return chave;
   };
 
+  const resolverFigura = <T extends { imagem: string; tikzFonte?: string }>(fig: T, fonte: BlocoComFonte['fonte']): T => {
+    if (fig.imagem) return { ...fig, imagem: usar(fig.imagem, fonte) };
+    if (fig.tikzFonte) return { ...fig, imagem: usarTikz(fig.tikzFonte, fonte) };
+    return fig;
+  };
+
   return {
     blocos: blocos.map((bloco) => {
-      if (bloco.tipo !== 'figura') return bloco;
-      if (bloco.imagem) return { ...bloco, imagem: usar(bloco.imagem, bloco.fonte) };
-      if (bloco.tikzFonte) return { ...bloco, imagem: usarTikz(bloco.tikzFonte, bloco.fonte) };
+      if (bloco.tipo === 'figura') return resolverFigura(bloco, bloco.fonte);
+      if (bloco.tipo === 'prancha') {
+        return { ...bloco, subfiguras: bloco.subfiguras.map((sub) => resolverFigura(sub, bloco.fonte)) };
+      }
       return bloco;
     }),
     assets,

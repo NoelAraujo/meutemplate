@@ -93,12 +93,12 @@ test('macros com argumento opcional, sem argumento e definidas com \\def', () =>
   assert.equal(paragrafo.texto, 'padrao/A; opcao/B; OK; *C*; $\\operatorname*{arg\\,max}_x f(x)$.');
 });
 
-test('macro com condicional não é parcialmente expandida', () => {
-  const preambulo = '\\documentclass{article}\n\\newcommand{\\estado}[1]{\\ifstrequal{#1}{ok}{OK}{não}}';
-  const resultado = parseLatex(doc('Resultado: \\estado{ok}.', preambulo));
-  assert.match(resultado.blocos[0].texto, /\\estado\{ok\}/u);
+test('macro com condicional TeX não é parcialmente expandida', () => {
+  const preambulo = '\\documentclass{article}\n\\newcommand{\\estado}[1]{\\ifnum#1>0 OK\\else não\\fi}';
+  const resultado = parseLatex(doc('Resultado: \\estado{1}.', preambulo));
+  assert.match(resultado.blocos[0].texto, /\\estado\{1\}/u);
   assert.ok(resultado.avisos.some((aviso) => aviso.codigo === 'latex_literal_inline'));
-  assert.doesNotMatch(resultado.blocos[0].texto, /\\ifstrequal/u);
+  assert.doesNotMatch(resultado.blocos[0].texto, /\\ifnum/u);
 });
 
 test('expansão de macros não altera código literal ou comandos verbatim inline', () => {
@@ -160,6 +160,30 @@ test('figura em TikZ mantém legenda, etiqueta e fonte para compilação sanitiz
   assert.deepEqual(lista.map((b) => b.tipo), ['figura']);
   assert.deepEqual([lista[0].imagem, lista[0].legenda, lista[0].etiqueta], ['', 'L', 'f']);
   assert.match(lista[0].tikzFonte, /\\draw/);
+});
+
+test('figura com várias subfiguras vira prancha composta com legendas individuais', () => {
+  const tex = '\\begin{figure}'
+    + '\\begin{minipage}{.48\\linewidth}\\textbf{A. Um}\\includegraphics{a.png}\\end{minipage}'
+    + '\\begin{minipage}{.48\\linewidth}\\textbf{B. Dois}\\includegraphics{b.png}\\end{minipage}'
+    + '\\caption{Legenda geral}\\label{fig:par}\\end{figure}';
+  const lista = blocos(tex);
+  assert.equal(lista.length, 1);
+  assert.equal(lista[0].tipo, 'prancha');
+  assert.equal(lista[0].titulo, 'Legenda geral');
+  assert.equal(lista[0].etiqueta, 'fig:par');
+  assert.deepEqual(lista[0].subfiguras.map((s) => [s.imagem, s.legenda]), [
+    ['a.png', '**A. Um**'],
+    ['b.png', '**B. Dois**'],
+  ]);
+});
+
+test('macro com \\ifstrequal expande o ramo correspondente', () => {
+  const tex = '\\documentclass{article}\n'
+    + '\\newcommand{\\nomefaixa}[1]{\\ifstrequal{#1}{ok}{OK}{\\ifstrequal{#1}{atencao}{atenção}{#1}}}\n'
+    + '\\begin{document}\\nomefaixa{simples}, \\nomefaixa{ok}, \\nomefaixa{atencao}\\end{document}';
+  const res = parseLatex(tex);
+  assert.equal(res.blocos[0].texto, 'simples, OK, atenção');
 });
 
 test('citação em bloco traz a autoria e nota de margem vira nota', () => {
@@ -243,7 +267,7 @@ test('ZIP sem documento principal explica o problema', async () => {
   await assert.rejects(analisarProjetoLatex(criarZip({ 'x.tex': 'so texto' })), /documentclass/);
 });
 
-test('titlepage resiliente: extrai título e metadados sem virar bloco de código', () => {
+test('titlepage resiliente: extrai bloco capa estruturado sem virar bloco de código', () => {
   const tex = [
     '\\begin{document}',
     '\\begin{titlepage}',
@@ -253,16 +277,21 @@ test('titlepage resiliente: extrai título e metadados sem virar bloco de códig
     '{\\bfseries\\fontsize{32}{38}\\selectfont Título Principal\\\\ da Obra\\par}',
     '{\\Large Subtítulo descritivo\\par}',
     '\\vfill',
+    '{\\large Monografia técnica ilustrada\\par}',
     '{16 de dezembro de 2026\\par}',
     '\\end{titlepage}',
     '\\end{document}',
   ].join('\n');
   const res = parseLatex(tex);
-  assert.deepEqual(res.blocos.map((b) => [b.tipo, b.titulo ?? b.texto]), [
-    ['paragrafo', '**WHITE PAPER**'],
-    ['titulo', 'Título Principal da Obra'],
-    ['paragrafo', 'Subtítulo descritivo'],
-    ['paragrafo', '16 de dezembro de 2026'],
-  ]);
+  assert.equal(res.blocos.length, 1);
+  assert.deepEqual({ ...res.blocos[0], origem: 0 }, {
+    tipo: 'capa',
+    etiqueta: 'WHITE PAPER',
+    titulo: 'Título Principal da Obra',
+    subtitulo: 'Subtítulo descritivo',
+    descricao: 'Monografia técnica ilustrada',
+    data: '16 de dezembro de 2026',
+    origem: 0,
+  });
   assert.ok(res.avisos.some((a) => a.codigo === 'capa_decoracao_ignorada'));
 });

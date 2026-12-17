@@ -57,9 +57,9 @@ function lerMacros(preambulo: string): Map<string, Macro> {
     else if (comando === 'DeclareMathOperator') lida = lerOperador(preambulo, alvo.nome, alvo.fim, estrela);
     else lida = lerNewcommand(preambulo, alvo.nome, alvo.fim);
     if (!lida) continue;
-    // Não escolher um ramo de condicional TeX sem interpretar a semântica do pacote.
-    // Deixar a chamada original para o parser preservar como LaTeX literal e avisar.
-    const expansivel = !/\\(?:if[A-Za-z@]*|else|fi)(?![A-Za-z@])/u.test(lida.macro.corpo);
+    // Não escolher um ramo de condicional TeX sem interpretar a semântica do pacote,
+    // exceto `\ifstrequal{a}{b}{sim}{nao}` (etoolbox), que é comparação pura de strings.
+    const expansivel = !/\\(?:(?!ifstrequal(?![A-Za-z@]))if[A-Za-z@]*|else|fi)(?![A-Za-z@])/u.test(lida.macro.corpo);
     macros.set(lida.nome, { ...lida.macro, expansivel });
     definicao.lastIndex = lida.fim;
   }
@@ -145,10 +145,45 @@ function expandirUma({ texto, mapa }: { texto: string; mapa: number[] }, nome: s
   return { texto: partes.join(''), mapa: mapaNovo };
 }
 
+/** Avalia `\ifstrequal{a}{b}{sim}{nao}` (etoolbox) fora de trechos literais. */
+function expandirIfstrequal({ texto, mapa }: { texto: string; mapa: number[] }): { texto: string; mapa: number[] } | null {
+  if (!texto.includes('\\ifstrequal')) return null;
+  const literais = intervalosLiterais(texto);
+  const padrao = /\\ifstrequal(?![A-Za-z@])/gu;
+  const partes: string[] = [];
+  const mapaNovo: number[] = [];
+  let cursor = 0;
+  const copiarAte = (fim: number): void => {
+    partes.push(texto.slice(cursor, fim));
+    for (let i = cursor; i < fim; i++) mapaNovo.push(mapa[i]);
+  };
+  for (const achado of texto.matchAll(padrao)) {
+    if (achado.index < cursor) continue;
+    if (literais.some(([inicio, fim]) => achado.index >= inicio && achado.index < fim)) continue;
+    let pos = achado.index + achado[0].length;
+    const args: string[] = [];
+    for (let k = 0; k < 4; k++) {
+      const g = lerGrupo(texto, pularEspacos(texto, pos));
+      if (!g) break;
+      args.push(g.conteudo);
+      pos = g.fim;
+    }
+    if (args.length !== 4) continue;
+    const escolhido = args[0] === args[1] ? args[2] : args[3];
+    copiarAte(achado.index);
+    partes.push(escolhido);
+    for (let i = 0; i < escolhido.length; i++) mapaNovo.push(mapa[achado.index]);
+    cursor = pos;
+  }
+  if (!cursor) return null;
+  copiarAte(texto.length);
+  return { texto: partes.join(''), mapa: mapaNovo };
+}
+
 /** Expande macros simples do preâmbulo (com argumento opcional padrão), mantendo o mapa de posições. */
 export function expandirMacros(texto: string, preambulo: string): TextoComMapa {
   const macros = lerMacros(preambulo);
-  if (!macros.size) return { texto, mapa: null };
+  if (!macros.size && !texto.includes('\\ifstrequal')) return { texto, mapa: null };
   let atual = { texto, mapa: Array.from({ length: texto.length }, (_, i) => i) };
   for (let passada = 0; passada < PASSADAS_DE_MACROS; passada++) {
     let mudou = false;
@@ -160,6 +195,11 @@ export function expandirMacros(texto: string, preambulo: string): TextoComMapa {
         throw new Error('A expansão de macros excede o limite de 5 MB (macro recursiva?).');
       }
       atual = expandido;
+      mudou = true;
+    }
+    const cond = expandirIfstrequal(atual);
+    if (cond) {
+      atual = cond;
       mudou = true;
     }
     if (!mudou) break;

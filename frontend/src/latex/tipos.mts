@@ -23,6 +23,14 @@ export interface DadosFigura {
   tikzFonte?: string;
 }
 
+export interface DadosPranchaLatex {
+  tipo: 'prancha';
+  titulo: string;
+  etiqueta: string;
+  credito: string;
+  subfiguras: DadosFigura[];
+}
+
 export interface DadosTabela {
   tipo: 'tabela';
   linhas: string[][];
@@ -36,17 +44,28 @@ export interface DadosTabela {
 
 export interface DadosEquacao { tipo: 'equacao'; latex: string; numerada: boolean; etiqueta: string }
 
-export interface DadosTitulo { tipo: 'titulo'; nivel: number; titulo: string; etiqueta: string }
+export interface DadosTitulo { tipo: 'titulo'; nivel: number; titulo: string; etiqueta: string; semNumero?: boolean }
+
+export interface DadosCapaLatex {
+  tipo: 'capa';
+  etiqueta: string;
+  titulo: string;
+  subtitulo: string;
+  descricao: string;
+  data: string;
+}
 
 export type DadosBloco =
   | DadosTitulo
+  | DadosCapaLatex
   | { tipo: 'paragrafo'; texto: string }
   | DadosEquacao
   | { tipo: 'lista'; itens: string; ordenada: boolean }
   | { tipo: 'codigo'; codigo: string; linguagem: string }
   | { tipo: 'citacao'; texto: string; autor: string }
-  | { tipo: 'nota'; texto: string }
+  | { tipo: 'nota'; texto: string; titulo?: string }
   | DadosFigura
+  | DadosPranchaLatex
   | DadosTabela
   | { tipo: 'latex'; latex: string; ambiente: string };
 

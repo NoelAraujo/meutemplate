@@ -111,9 +111,44 @@ function converterCitacaoEmBloco({ nome, corpo, opcoes }: Ambiente, ctx: Context
 
 /** Ambientes só de aparência: o conteúdo segue como texto. O número é a quantidade de argumentos a pular. */
 const AMBIENTES_TRANSPARENTES = new Map([
-  ['center', 0], ['flushleft', 0], ['flushright', 0], ['tcolorbox', 0], ['document', 0], ['subequations', 0],
+  ['center', 0], ['flushleft', 0], ['flushright', 0], ['document', 0], ['subequations', 0],
   ['landscape', 0], ['threeparttable', 0], ['abstract', 0], ['spacing', 1], ['minipage', 1], ['multicols', 1],
 ]);
+
+/**
+ * Converte `\begin{tcolorbox}...\end{tcolorbox}` (incluindo macros como `\ideia{título}{texto}`)
+ * em bloco de destaque (`nota` com título opcional), preservando o quadro visual.
+ */
+function converterTcolorbox({ corpo, opcoes }: Ambiente, ctx: Contexto): Convertido {
+  let titulo = '';
+  let resto = corpo.trim();
+  const tituloOpcao = /(?:^|,)\s*title\s*=\s*(?:\{([^{}]*)\}|([^,\]]*))/u.exec(opcoes);
+  if (tituloOpcao) {
+    titulo = textoInline((tituloOpcao[1] ?? tituloOpcao[2] ?? '').trim(), ctx);
+  }
+  if (!titulo) {
+    // Padrão `\textbf{\color{mar}Título}\quad Texto` (como `\ideia{...}{...}`).
+    const destaque = /^\\(?:textbf|emph)\s*\{/u.exec(resto);
+    if (destaque) {
+      const grupo = lerGrupo(resto, destaque[0].length - 1);
+      if (grupo) {
+        const apos = resto.slice(grupo.fim);
+        const sep = /^\s*(?:\\(?:q?quad|hfill|par|newline)(?![A-Za-z])|\\\\|\n\s*\n)\s*/u.exec(apos);
+        if (sep) {
+          titulo = textoInline(grupo.conteudo, ctx);
+          resto = apos.slice(sep[0].length);
+        }
+      }
+    }
+  }
+  const texto = resto
+    .split(/\n\s*\n|\\par(?![A-Za-z])/u)
+    .map((p) => textoInline(p, ctx))
+    .filter(Boolean)
+    .join('\n\n');
+  if (!titulo && !texto) return [];
+  return [{ tipo: 'nota', titulo, texto }];
+}
 
 function converterCodigo({ nome, corpo, opcoes }: Ambiente): DadosBloco {
   const minted = nome === 'minted' ? lerGrupo(corpo, pularEspacos(corpo, 0)) : null;
@@ -138,19 +173,20 @@ function pontuacaoTituloCapa(trecho: string): number {
   return 0;
 }
 
-function limparTituloCapa(texto: string): string {
+function limparLinhaCapa(texto: string): string {
   const plano = texto.replace(/\s*\n+\s*/gu, ' ').replace(/\s{2,}/gu, ' ').trim();
   return /^\*\*[^*]+\*\*$/u.test(plano) ? plano.slice(2, -2).trim() : plano;
 }
 
 /**
- * Converte `\begin{titlepage}...\end{titlepage}` de forma resiliente: remove decorações
- * TikZ puras, preserva imagens reais e extrai título e linhas de metadados como blocos editáveis.
+ * Converte `\begin{titlepage}...\end{titlepage}` em bloco `capa` estruturado
+ * (selo/categoria, título, subtítulo, descrição/autoria e data), preservando
+ * eventuais imagens reais e omitindo decorações TikZ puras.
  */
 function converterTitlepage(ambiente: Ambiente, ctx: Contexto): Convertido {
   const { ambientes: decoracoes, resto } = extrairAmbientes(ambiente.corpo, /^(?:tikzpicture|pgfpicture)$/u);
   if (decoracoes.length) {
-    avisar(ctx, 'capa_decoracao_ignorada', 'Elementos gráficos decorativos da capa foram omitidos; o texto da capa foi importado.');
+    avisar(ctx, 'capa_decoracao_ignorada', 'Elementos gráficos decorativos da capa foram omitidos; os dados da capa foram importados.');
   }
   // `\par` no fim de um grupo (`{\Large Texto\par}`) precisa encerrar o parágrafo fora das chaves.
   const normalizado = resto
@@ -158,40 +194,65 @@ function converterTitlepage(ambiente: Ambiente, ctx: Contexto): Convertido {
     .replace(/\\(?:par|vfill)(?![A-Za-z])/gu, '\n\n');
 
   const fatias = normalizado.split(/\n[^\S\n]*\n+/u).map((s) => s.trim()).filter(Boolean);
-  const convertidos: Array<{ bloco: DadosBloco; pontos: number }> = [];
+  const textos: Array<{ texto: string; pontos: number }> = [];
+  const extras: DadosBloco[] = [];
 
   for (const fatia of fatias) {
     const pontos = pontuacaoTituloCapa(fatia);
     for (const bloco of parseBlocos(fatia, ambiente.inicioCorpo, ctx)) {
-      convertidos.push({ bloco, pontos: bloco.tipo === 'paragrafo' ? pontos : -1 });
+      if (bloco.tipo === 'paragrafo') textos.push({ texto: limparLinhaCapa(bloco.texto), pontos });
+      else extras.push(bloco);
     }
   }
-  if (!convertidos.length) return [];
+  if (!textos.length) return extras;
 
-  let indiceTitulo = -1;
+  let indiceTitulo = 0;
   let melhor = 0;
-  convertidos.forEach(({ bloco, pontos }, i) => {
-    if (bloco.tipo === 'paragrafo' && pontos > melhor) {
+  textos.forEach(({ pontos }, i) => {
+    if (pontos > melhor) {
       melhor = pontos;
       indiceTitulo = i;
     }
   });
-  if (indiceTitulo < 0) {
-    indiceTitulo = convertidos.findIndex(({ bloco }) => bloco.tipo === 'paragrafo');
+
+  const antes = textos.slice(0, indiceTitulo).map((t) => t.texto).filter(Boolean);
+  const depois = textos.slice(indiceTitulo + 1).map((t) => t.texto).filter(Boolean);
+  const pareceData = (s: string): boolean => /\b(?:19|20)\d{2}\b/u.test(s);
+
+  const etiqueta = antes.join(' · ');
+  const titulo = textos[indiceTitulo].texto;
+  let subtitulo = '';
+  let descricao = '';
+  let data = '';
+
+  if (depois.length >= 3) {
+    subtitulo = depois[0];
+    data = depois[depois.length - 1];
+    descricao = depois.slice(1, -1).join(' · ');
+  } else if (depois.length === 2) {
+    if (pareceData(depois[1])) {
+      subtitulo = depois[0];
+      data = depois[1];
+    } else {
+      subtitulo = depois[0];
+      descricao = depois[1];
+    }
+  } else if (depois.length === 1) {
+    if (pareceData(depois[0])) data = depois[0];
+    else subtitulo = depois[0];
   }
 
-  return convertidos.map(({ bloco }, i) => {
-    if (i === indiceTitulo && bloco.tipo === 'paragrafo') {
-      return { tipo: 'titulo', nivel: 1, titulo: limparTituloCapa(bloco.texto), etiqueta: '' };
-    }
-    return bloco;
-  });
+  return [
+    { tipo: 'capa', etiqueta, titulo, subtitulo, descricao, data },
+    ...extras,
+  ];
 }
 
 function converterAmbiente(ambiente: Ambiente, fonte: string, ctx: Contexto): Convertido {
   const { nome, corpo } = ambiente;
   if (nome === 'comment') return [];
   if (nome === 'titlepage') return converterTitlepage(ambiente, ctx);
+  if (nome === 'tcolorbox') return converterTcolorbox(ambiente, ctx);
   if (AMBIENTE_DE_LISTA.test(nome)) {
     return [{ tipo: 'lista', itens: linhasDaLista(ambiente, 0, ctx).join('\n'), ordenada: nome === 'enumerate' }];
   }
@@ -221,7 +282,7 @@ function converterAmbiente(ambiente: Ambiente, fonte: string, ctx: Contexto): Co
 // Títulos e parágrafos
 // ---------------------------------------------------------------------------
 
-const TITULO = /\\(chapter|section|subsection|subsubsection|paragraph|subparagraph)\*?(?:\s*\[([^\]]*)\])?\s*\{/uy;
+const TITULO = /\\(chapter|section|subsection|subsubsection|paragraph|subparagraph)(\*?)(?:\s*\[([^\]]*)\])?\s*\{/uy;
 
 /** Nível do editor (1 = capítulo) para cada comando de seção; em documentos com `\chapter` tudo desce um nível. */
 function nivelDoTitulo(comando: string, temCapitulo: boolean): number {
@@ -238,12 +299,13 @@ function lerTitulo(texto: string, indice: number, ctx: Contexto): { bloco: Dados
   if (!achado) return null;
   const grupo = lerGrupo(texto, TITULO.lastIndex - 1);
   if (!grupo) return null;
-  if (achado[2]) descartar(ctx, `Título curto: ${achado[2]}`);
+  if (achado[3]) descartar(ctx, `Título curto: ${achado[3]}`);
   const rotulo = extrairComando(grupo.conteudo, 'label');
   const bloco: DadosTitulo = {
     tipo: 'titulo', nivel: nivelDoTitulo(achado[1], ctx.temCapitulo),
     titulo: textoInline(rotulo?.resto ?? grupo.conteudo, ctx),
     etiqueta: unificarEtiquetas(rotulo?.argumentos ?? [], ctx),
+    ...(achado[2] === '*' ? { semNumero: true } : {}),
   };
   // O `\label` depois do título é lido como texto e se liga ao título em vigor.
   ctx.tituloAtual = bloco;

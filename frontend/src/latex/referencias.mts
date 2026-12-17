@@ -13,13 +13,23 @@ type Alvo = 'figura' | 'tabela' | 'equacao' | 'titulo';
 
 function alvosDe(blocos: readonly BlocoLatex[], ctx: Contexto): Map<string, Alvo> {
   const alvos = new Map<string, Alvo>();
-  for (const bloco of blocos) {
-    if (!('etiqueta' in bloco) || !bloco.etiqueta) continue;
-    if (alvos.has(bloco.etiqueta)) {
-      ctx.origemAtual = bloco.origem;
-      avisar(ctx, 'etiqueta_repetida', 'A mesma etiqueta aparece em mais de um elemento; as referências podem apontar para o errado.', bloco.etiqueta);
+  const registrar = (etiqueta: string, tipo: Alvo, origem: number): void => {
+    if (!etiqueta) return;
+    if (alvos.has(etiqueta)) {
+      ctx.origemAtual = origem;
+      avisar(ctx, 'etiqueta_repetida', 'A mesma etiqueta aparece em mais de um elemento; as referências podem apontar para o errado.', etiqueta);
     }
-    alvos.set(bloco.etiqueta, bloco.tipo);
+    alvos.set(etiqueta, tipo);
+  };
+  for (const bloco of blocos) {
+    if (bloco.tipo === 'prancha') {
+      registrar(bloco.etiqueta, 'figura', bloco.origem);
+      for (const sub of bloco.subfiguras) registrar(sub.etiqueta, 'figura', bloco.origem);
+      continue;
+    }
+    if (bloco.tipo === 'capa') continue;
+    if (!('etiqueta' in bloco) || !bloco.etiqueta) continue;
+    registrar(bloco.etiqueta, bloco.tipo, bloco.origem);
   }
   return alvos;
 }
@@ -32,6 +42,14 @@ function trocarTextos(bloco: BlocoLatex, trocar: (texto: string) => string): voi
     case 'citacao': bloco.texto = trocar(bloco.texto); bloco.autor = trocar(bloco.autor); break;
     case 'lista': bloco.itens = trocar(bloco.itens); break;
     case 'figura': bloco.legenda = trocar(bloco.legenda); bloco.credito = trocar(bloco.credito); break;
+    case 'prancha':
+      bloco.titulo = trocar(bloco.titulo);
+      bloco.credito = trocar(bloco.credito);
+      for (const sub of bloco.subfiguras) {
+        sub.legenda = trocar(sub.legenda);
+        sub.credito = trocar(sub.credito);
+      }
+      break;
     case 'tabela':
       bloco.legenda = trocar(bloco.legenda);
       bloco.credito = trocar(bloco.credito);
