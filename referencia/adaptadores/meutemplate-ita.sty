@@ -58,17 +58,28 @@
 \def\mto@autoreslinhas{\@authorfirst\ \@authorlast}
 \def\mto@autoresref{\MakeUppercase{\@authorlast}, \@authorfirst}
 \def\mto@assinaturasautores{\@authorfirst\ \@authorlast\par Autor(a)}
-\def\mto@assinaturascessao{\rule{75mm}{0.2mm}\\{\normalsize \@authorfirst\ \@authorlast}\par}
+% Endereço do autor sob a assinatura da cessão: só quando o editor o tem (a classe
+% o imprimia com `\\` mesmo vazio). Sem rua nem CEP, a cidade sozinha não sai.
+\providecommand{\@itaauthoraddress}{}\providecommand{\@itaauthorcep}{}\providecommand{\@itaauthorcity}{}
+\newcommand{\mtoenderecoautor}[3]{%
+  \ifblank{#1}{}{\\#1}\ifblank{#2}{\ifblank{#1}{}{\ifblank{#3}{}{\\#3}}}{\\#2\ifblank{#3}{}{\ --\ #3}}}
+\def\mto@enderecoautor{\expandafter\mto@enderecoautor@a\expandafter{\@itaauthorcity}}
+\def\mto@enderecoautor@a#1{\expandafter\mto@enderecoautor@b\expandafter{\@itaauthorcep}{#1}}
+\def\mto@enderecoautor@b#1#2{\expandafter\mtoenderecoautor\expandafter{\@itaauthoraddress}{#1}{#2}}
+\def\mto@assinaturascessao{\rule{75mm}{0.2mm}\\{\normalsize \@authorfirst\ \@authorlast\mto@enderecoautor}\par}
 \newcommand{\mtoautores}[5]{%
   \gdef\mto@autoresinline{#1}\gdef\mto@autoreslinhas{#2}\gdef\mto@autoresref{#3}%
   \gdef\mto@assinaturasautores{#4}\gdef\mto@assinaturascessao{#5}}
 % Capa, folha de rosto e aprovação da tese passam o nome por esta macro.
 \renewcommand{\itaformatauthorname}[1]{\large\textbf{\mto@autoreslinhas}}
+% ...e a folha de rosto do TG usa a MESMA macro para o curso, que saía trocado pelo
+% nome do autor.
+\patchcmd{\thetgtitlepage}{\itaformatauthorname{\MakeUppercase{\textbf{\itaworkcourse}}}}{\large\textbf{\MakeUppercase{\itaworkcourse}}}{}{\mto@semremendo{curso na folha de rosto}}
 \patchcmd{\@cipwindow}{\@title\ / \@authorfirst\ \@authorlast.}{\@title\ / \mto@autoresinline.}{}{\mto@semremendo{CIP}}
 \patchcmd{\@bibref}{\MakeUppercase{\@authorlast}, \@authorfirst.}{\mto@autoresref.}{}{\mto@semremendo{referencia}}
 \patchcmd{\@rights}{{\normalsize \@authorfirst\ \@authorlast}}{{\normalsize \mto@autoresinline}}{}{\mto@semremendo{cessao}}
 % A assinatura da cessão imprimia o endereço do autor com `\\` mesmo vazio —
-% "There's no line here to end" no `\maketitle`. A folha mostra só os nomes.
+% "There's no line here to end" no `\maketitle`. Aqui ele sai só quando existe.
 \patchcmd{\@rights}{\rule{75mm}{0.2mm}\\ {\normalsize\setlength{\baselineskip}{0.7\baselineskip} \@authorfirst\ \@authorlast\\ \@itaauthoraddress\\ \@itaauthorcep\ -- \@itaauthorcity\\}}{\mto@assinaturascessao}{}{\mto@semremendo{assinatura da cessao}}
 \patchcmd{\@listexaminators}{\small{\@authorfirst\ \@authorlast \par \@authorword\ifthenelse{\equal{\authorgendermf}{masc}}{}{\if@eng \else a\fi}}}{\small{\mto@assinaturasautores}}{}{\mto@semremendo{aprovacao}}
 
@@ -103,6 +114,23 @@
 % Figura, tabela e equação do apêndice recomeçam com a letra dele ("Figura A.1").
 \renewcommand{\mtoZeraFlutuantesPos}{%
   \setcounter{figure}{0}\setcounter{table}{0}\setcounter{equation}{0}}
+
+% --- Folha de registro: todos os autores, e o resumo no maior corpo que cabe nos
+% 12 cm do formulário (a classe deixava o texto longo passar por cima da moldura).
+\patchcmd{\itaFRD}{\textbf{\@authorfirst\ \@authorlast}}{\textbf{\mto@autoresinline}}{}{\mto@semremendo{autores na folha de registro}}
+\newsavebox{\mto@caixaresumo}
+\newcommand{\mtoResumoFRD}[1]{%
+  \let\mto@corpoescolhido\relax
+  \@for\mto@corpo:={10}{12},{9}{10.8},{8}{9.6},{7}{8.4},{6}{7.2},{5}{6}\do{%
+    \ifx\mto@corpoescolhido\relax
+      \setbox\mto@caixaresumo=\vbox{\hsize=.95\textwidth\parindent=\z@
+        \expandafter\mto@corpoFRD\mto@corpo#1\par}%
+      \ifdim\dimexpr\ht\mto@caixaresumo+\dp\mto@caixaresumo\relax<11.9cm
+        \let\mto@corpoescolhido\mto@corpo\fi
+    \fi}%
+  \ifx\mto@corpoescolhido\relax\def\mto@corpoescolhido{{5}{6}}\fi
+  \expandafter\mto@corpoFRD\mto@corpoescolhido#1}
+\newcommand{\mto@corpoFRD}[2]{\fontsize{#1}{#2}\selectfont}
 
 % --- Banca da TESE: a classe imprime a folha "Composição da Banca" sempre, só
 % com o orientador quando não há `\examiner`. A folha do editor não a desenha

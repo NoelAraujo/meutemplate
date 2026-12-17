@@ -24,13 +24,12 @@
 // frontmatter e fecham com `\mainmatter`, senão o primeiro capítulo continuaria
 // com fólio romano.
 //
-// BUURACO DECLARADO: a folha de REGISTRO do TG (`\itaFRD` + `\FRDita*`) precisa
-// de data, número do documento e órgão interno, que o editor não coleta; e a
-// ERRATA não existe no modelo do ITA. Nenhuma das duas é emitida ainda.
+// A folha de REGISTRO (`\itaFRD`) sai no fim do documento, por `texDaFolhaDeRegistro`.
+// A ERRATA não existe no modelo do ITA e não é emitida.
 // ============================================================================
 
 import { paraLaTeX } from '../inline.ts';
-import { normalizarAutores, temCoorientadorAtivo } from './pretextuais-ita.mts';
+import { folhaRegistroAtiva, normalizarAutores, temCoorientadorAtivo } from './pretextuais-ita.mts';
 import { apresentacaoOrientador } from './orientacao-ita.mts';
 
 /** Os dados do bloco de pré-textuais, como o editor os guarda. */
@@ -66,8 +65,9 @@ export function nomeESobrenome(nome: unknown): [string, string] {
  * a classe imprime o autor (capa, CIP, referência, cessão, aprovação), como a
  * folha mostra. Vazio não vira comando (a classe imprimiria nada).
  */
-function linhaAuthor(dados: DadosPretextuaisIta): string {
-  const autores = normalizarAutores(dados.autores ?? dados).map(texto).filter(Boolean);
+function linhaAuthor(dados: DadosPretextuaisIta, tg: boolean): string {
+  const todos = normalizarAutores(dados.autores ?? dados).map(texto);
+  const autores = todos.filter(Boolean);
   const [nome, sobrenome] = nomeESobrenome(autores[0]);
   if (!nome) return '';
   const linha = `\\author{${paraLaTeX(nome)}}{${paraLaTeX(sobrenome)}}\n`;
@@ -79,7 +79,13 @@ function linhaAuthor(dados: DadosPretextuaisIta): string {
   }).join('; ');
   const assinaturas = tex.map((autor) => `${autor}\\par Autor(a)`)
     .join('\\vspace*{\\stretch{1}}\\par\\hspace{3cm}\\hrulefill\\hspace{3cm}\\par ');
-  const cessao = tex.map((autor) => `\\rule{75mm}{0.2mm}\\\\{\\normalsize ${autor}}\\par\\vspace{2\\baselineskip}`).join('');
+  // Cada autor do TG tem o próprio endereço, sob a própria assinatura.
+  const enderecos = todos.flatMap((autor, i) => {
+    if (!autor) return [];
+    const [rua, cep, cidade] = enderecoDoAutor(dados, tg, i + 1);
+    return [tg && (rua || cep) ? `\\mtoenderecoautor{${paraLaTeX(rua)}}{${paraLaTeX(cep)}}{${paraLaTeX(cidade)}}` : ''];
+  });
+  const cessao = tex.map((autor, i) => `\\rule{75mm}{0.2mm}\\\\{\\normalsize ${autor}${enderecos[i]}}\\par\\vspace{2\\baselineskip}`).join('');
   return linha + `\\mtoautores{${tex.join('; ')}}{${tex.join(' \\\\ ')}}{${referencia}}{${assinaturas}}{${cessao}}\n`;
 }
 
@@ -87,6 +93,18 @@ function linhaAuthor(dados: DadosPretextuaisIta): string {
 function partesDaData(data: string, ano: string): [string, string, string] {
   const m = /^\s*(\d{1,2})\s+de\s+([\p{L}]+)(?:\s+de\s+(\d{4}))?\s*$/u.exec(data);
   return m ? [m[1], m[2], m[3] || ano] : ['', '', ano];
+}
+
+/**
+ * Endereço do autor → (rua, CEP, cidade), os três argumentos de `\itaauthoraddress`. A folha do TG
+ * o guarda em dois campos e a da tese num só; sem CEP no texto, a cidade é o local do trabalho.
+ */
+function enderecoDoAutor(dados: DadosPretextuaisIta, tg: boolean, autor = 1): [string, string, string] {
+  const doTg = tg ? [dados[`enderecoAutor${autor}`], dados[`localAutor${autor}`]].map(texto).filter(Boolean) : [];
+  const completo = (doTg.length || autor > 1 ? doTg : linhas(dados.enderecoAutor)).join(', ');
+  const local = texto(dados.local) || 'São José dos Campos';
+  const partes = /^(.*?)[\s,]*(\d{2}\.?\d{3}-\d{3})[\s,–-]*(.*)$/u.exec(completo);
+  return partes ? [partes[1], partes[2], partes[3] || local] : [completo, '', local];
 }
 
 /** Bloco de metadados que a `\maketitle` consome. */
@@ -112,8 +130,7 @@ function metadados(dados: DadosPretextuaisIta, perfil: string): string {
   const reitor = texto(dados.reitor);
   const reitorVinculo = texto(dados.reitorVinculo);
   const ano = texto(dados.ano);
-  const endereco = linhas(dados.enderecoAutor).join(', ');
-  const local = texto(dados.local) || 'São José dos Campos';
+  const [rua, cep, local] = enderecoDoAutor(dados, tg);
 
   // Gênero: a classe flexiona "Orientador(a)"/"Coorientador(a)" e o nome do
   // autor na cessão pelo `\*gender`; sem ele saía tudo no feminino. O editor
@@ -133,8 +150,8 @@ function metadados(dados: DadosPretextuaisIta, perfil: string): string {
     + generos
     + (curso ? `\\course{${paraLaTeX(curso)}}\n` : '')
     + (area ? `\\area{${paraLaTeX(area)}}\n` : '')
-    + linhaAuthor(dados)
-    + (endereco || local ? `\\itaauthoraddress{${paraLaTeX(endereco)}}{}{${paraLaTeX(local)}}\n` : '')
+    + linhaAuthor(dados, tg)
+    + `\\itaauthoraddress{${paraLaTeX(rua)}}{${paraLaTeX(cep)}}{${paraLaTeX(local)}}\n`
     + (titulo ? `\\title{${paraLaTeX(titulo)}}\n` : '')
     // A PALAVRA vem do editor (o campo de vínculo): `\advisor[palavra]{}{nome}{}`
     // imprime a palavra do autor no lugar do default da classe, que é flexionado
@@ -169,7 +186,8 @@ function epigrafe(dados: DadosPretextuaisIta): string {
   if (!citacao) return '';
   return '\\thispagestyle{empty}\n'
     + '\\begin{flushright}\n\\begin{spacing}{1}\n\\mbox{}\\vfill\n'
-    + `{\\sffamily\\itshape\n${paraLaTeX(citacao)}\\par}\n`
+    // A quebra de linha da folha é do autor (verso, por exemplo) e vale também no PDF.
+    + `{\\sffamily\\itshape\n${linhas(citacao).map((linha) => paraLaTeX(linha)).join('\\\\\n')}\\par}\n`
     + (autor ? `\\par\\textsc{${paraLaTeX(autor)}}\n` : '')
     + '\\end{spacing}\n\\end{flushright}\n\n';
 }
@@ -230,10 +248,46 @@ export function texDosPretextuaisIta(dados: DadosPretextuaisIta = {}, perfil = '
     + (temAgradecimentos ? `\\begin{itathanks}\n${paraLaTeX(texto(dados.agradecimentos))}\n\\end{itathanks}\n\n` : '')
     + (temEpigrafe ? epigrafe(dados) : '')
     + (temResumo ? resumo(dados) : '')
-    + '\\listoffigures\n\\listoftables\n\n'
+    // Lista que o autor desligou na folha não sai no PDF; sem a escolha, a classe decide.
+    + (dados.temListaFiguras === false ? '' : '\\listoffigures\n')
+    + (dados.temListaTabelas === false ? '' : '\\listoftables\n') + '\n'
     + listas(dados)
     + '\\tableofcontents\n\n'
     // Fecha os pré-textuais: sem isto o primeiro capítulo seguiria com fólio
     // romano (o `\frontmatter` foi emitido antes do `\maketitle`).
     + '\\mainmatter\n';
+}
+
+/** A letra da opção marcada com `( X )` num campo como `( X ) OSTENSIVO  ( ) RESERVADO`. */
+function opcaoMarcada(valor: unknown, opcoes: ReadonlyArray<[nome: RegExp, letra: string]>): string {
+  const marcada = /\(\s*x\s*\)\s*(\p{L}+)/iu.exec(texto(valor))?.[1] ?? '';
+  return (opcoes.find(([nome]) => nome.test(marcada)) ?? opcoes[0])[1];
+}
+
+/**
+ * A Folha de Registro do Documento: os campos do formulário da `ita.cls` (`\itaFRD`), com os mesmos
+ * textos que a folha do editor mostra. Data e número ficam para a Biblioteca.
+ */
+export function texDaFolhaDeRegistro(dados: DadosPretextuaisIta = {}, perfil = 'tese-ita'): string {
+  if (!folhaRegistroAtiva(dados)) return '';
+  const tg = perfil === 'tg-ita';
+  const emBranco = '\\textit{deixe em branco}';
+  const pessoa = (papel: 'orientador' | 'coorientador'): string =>
+    [apresentacaoOrientador({ ...dados, orientacaoPessoa: papel } as never).titulo, texto(dados[papel])].filter(Boolean).join(' ');
+  const coorientacao = temCoorientadorAtivo(dados as never) && texto(dados.coorientador)
+    ? `; coorientador(es): ${pessoa('coorientador')}` : '';
+  const apresentacaoTg = `ITA, São José dos Campos. Curso de Graduação em ${texto(dados.curso).replace(/^curso\s+de\s+/iu, '')}. `
+    + `Orientador(es): ${pessoa('orientador')}${coorientacao}. Publicado em ${texto(dados.ano)}.`;
+  const campo = (macro: string, valor: string): string => `\\${macro}{${valor}}\n`;
+  return '\n% ===== folha de registro do documento =====\n'
+    + campo('FRDitadata', emBranco)
+    + campo('FRDitadocnro', emBranco)
+    + campo('FRDitaorgaointerno', paraLaTeX(texto(dados.registroOrgaoInterno) || 'Instituto Tecnológico de Aeronáutica – ITA'))
+    + campo('FRDitapalavrasautor', paraLaTeX(linhas(dados.palavrasChave).join('; ')))
+    + campo('FRDitapalavrasresult', paraLaTeX(texto(dados.registroPalavrasResult)))
+    + campo('FRDitapalavraapresentacao', paraLaTeX(texto(dados.registroApresentacao) || (tg ? apresentacaoTg : '')))
+    + campo('FRDitaresumo', `\\mtoResumoFRD{${paraLaTeX(texto(dados.resumo))}}`)
+    + `\\FRDitaOpcoes{${opcaoMarcada(dados.registroNacional, [[/^nac/iu, 'N'], [/^int/iu, 'I']])}}`
+    + `{${opcaoMarcada(dados.registroSigilo, [[/^ost/iu, 'O'], [/^res/iu, 'R'], [/^sec/iu, 'S']])}}\n`
+    + '\\itaFRD\n';
 }

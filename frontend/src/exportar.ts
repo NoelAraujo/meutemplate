@@ -27,6 +27,8 @@ import { texDosPosTextuais } from './perfis/pos-textuais-tex.mts';
 import { esquemaPosTextual } from './perfis/pos-textuais.mts';
 import { normalizarEtiquetaLatex } from './blocks/registry/comum.ts';
 import { geradorPosTextual } from './perfis/paginas-pos-textuais.mts';
+import { texDaFolhaDeRegistro } from './perfis/pretextuais-ita-tex.mts';
+import { documentoTemConteudo } from './paginar/capitulos.ts';
 import {
   PERFIL_DO_PACOTE_PADRAO, opcoesDaClasse, pacoteDoPerfil, type PacoteDePerfil,
 } from './perfis/exportacao-latex.mts';
@@ -329,7 +331,7 @@ function descargaDePranchas(doc: DocumentoExportavel): string {
     + '\\fi\n\\makeatother\n';
 }
 
-/** Apêndices, anexos (com os blocos de dentro) e glossário do perfil. */
+/** Apêndices, anexos (com os blocos de dentro), glossário e folha de registro do perfil. */
 function posTextuais(doc: DocumentoExportavel, perfil: string, corpoDosBlocos: (blocos: BlocoExportavel[]) => string): string {
   const tipo = tipoPretextualDoPerfil(perfil);
   const bloco = tipo ? doc.blocks.find((b) => b.tipo === tipo && b.dados._oculto !== true) : null;
@@ -351,7 +353,8 @@ function posTextuais(doc: DocumentoExportavel, perfil: string, corpoDosBlocos: (
         return !!pos && !pos.marcador && (pos.grupo || esquema?.[pos.tipoElemento === 'anexo' ? 'anexo' : 'apendice']) === grupo;
       })),
     }));
-  return texDosPosTextuais(elementos, bloco.dados, { glossario: ita });
+  return texDosPosTextuais(elementos, bloco.dados, { glossario: ita })
+    + (ita && documentoTemConteudo(doc) ? texDaFolhaDeRegistro(bloco.dados, perfil) : '');
 }
 
 /**

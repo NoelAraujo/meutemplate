@@ -114,3 +114,14 @@ test('o grau não é decidido aqui: quem manda é o manifesto (opcoesDaClasse)',
     assert.ok(!tex.includes('\\usepackage{meutemplate'));
   }
 });
+
+test('TG com vários autores: cada assinatura da cessão leva o próprio endereço', () => {
+  const tex = texDosPretextuaisIta({
+    autores: ['Ana Souza', '', 'Bia Lima', 'Caio Reis'],
+    enderecoAutor1: 'Rua A, 1', localAutor1: '12228-900, Taubaté - SP',
+    enderecoAutor3: 'Rua B, 2', localAutor3: '12.228-460, Jacareí - SP',
+  }, 'tg-ita');
+  assert.match(tex, /Ana Souza\\mtoenderecoautor\{Rua A, 1\}\{12228-900\}\{Taubaté - SP\}/u);
+  assert.match(tex, /Bia Lima\\mtoenderecoautor\{Rua B, 2\}\{12\.228-460\}\{Jacareí - SP\}/u);
+  assert.match(tex, /\{\\normalsize Caio Reis\}/u, 'sem endereço, só o nome');
+});

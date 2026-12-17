@@ -222,7 +222,9 @@ export function htmlFolhaRegistroIta({ dados = {}, ed = () => '', estiloResumo =
       ${campo('6. AUTOR(ES):', `<p>${nomes}</p>`, 'registro-linha-6')}
       ${campo('7. INSTITUIÇÃO(ÕES)/ÓRGÃO(S) INTERNO(S)/DIVISÃO(ÕES):', '<p>Instituto Tecnológico de Aeronáutica - ITA</p>', 'registro-linha-7')}
       ${campo('8. PALAVRAS-CHAVE SUGERIDAS PELO AUTOR:', `<p>${ed('palavrasChave', texto(dados.palavrasChave), 'palavra-chave 1. palavra-chave 2.')}</p>`, 'registro-linha-8')}
-      ${campo('9. PALAVRAS-CHAVE RESULTANTES DE INDEXAÇÃO:', '<p><em>Solicite o preenchimento dos campos 2, 3 e 9 — envie este formulário para doc.pt@ita.br</em></p>', 'registro-linha-9')}
+      ${campo('9. PALAVRAS-CHAVE RESULTANTES DE INDEXAÇÃO:', texto(dados.registroPalavrasResult)
+    ? `<p>${ed('registroPalavrasResult', texto(dados.registroPalavrasResult), 'Preenchido pela Biblioteca')}</p>`
+    : '<p><em>Solicite o preenchimento dos campos 2, 3 e 9 — envie este formulário para doc.pt@ita.br</em></p>', 'registro-linha-9')}
       ${campo('10. APRESENTAÇÃO:', '<p class="sigilo">'
         + `${ed('registroNacional', texto(dados.registroNacional) || '( X ) Nacional', '( X ) Nacional     ( ) Internacional', { unica: true })}</p>`
         + `<p>ITA, São José dos Campos. Curso de Graduação em ${curso
