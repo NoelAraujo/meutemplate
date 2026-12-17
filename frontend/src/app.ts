@@ -1,3 +1,4 @@
+import { medir } from './perf.mts';
 import { permiteFonteInline } from './fontes-inline.mts';
 import { pintarRealceIA } from './ui/realce-ia.mts';
 import { criarIndicadorLimiteFapesp } from './ui/limite-fapesp.ts';
@@ -690,7 +691,7 @@ function renderizar({ inspetor = false, documentoTemporario = null, seguir = nul
     // imagem carregar, e sem as dimensões um `<img>` mede 46px (a legenda)
     // enquanto a folha desenha 613px — a última figura da página saía cortada.
     const perfil = resolverPerfil(catalogoPadrao, st.doc.estilo) || catalogoPadrao[0];
-    resultado = paginar(docDoDesenho, blocks, { composicao: perfil.composicao });
+    resultado = medir('render.paginar', () => paginar(docDoDesenho, blocks, { composicao: perfil.composicao }));
     if (resultado?.avisos?.length) diagnosticarPerfil({
       modulo: 'composicao', etapa: 'avisos-paginacao', perfil: perfil.id,
       paginas: resultado.paginas.length, avisos: resultado.avisos.slice(0, 8),
@@ -726,8 +727,10 @@ function renderizar({ inspetor = false, documentoTemporario = null, seguir = nul
   // na soltura, justamente quando o autor está olhando para onde o bloco vai.
   if (previa) estado.piscada = null;
 
-  if (estado.editor) estado.editor.executarRedesenho(() => folhas.desenharFolhas(resultado.paginas));
-  else folhas.desenharFolhas(resultado.paginas);
+  medir('render.desenharFolhas', () => {
+    if (estado.editor) estado.editor.executarRedesenho(() => folhas.desenharFolhas(resultado.paginas));
+    else folhas.desenharFolhas(resultado.paginas);
+  });
   pintarArrastoNaFolha();
   // Prévia do arrasto: o desenho já está na folha, mas quem está com o bloco na
   // mão pode tê-lo levado para outra página — e a vista ficaria na de origem.
@@ -746,8 +749,8 @@ function renderizar({ inspetor = false, documentoTemporario = null, seguir = nul
   // (ou fecha, se a equação sumiu) em vez de deixar a caixa apontando para o
   // nada. Ele NÃO fecha a cada tecla digitada no texto, só quando a âncora some.
   estado.editorMat?.reancorar();
-  lista.listas.desenhar();
-  if (inspetor) inspetorUI.desenhar();
+  medir('render.lista', () => lista.listas.desenhar());
+  if (inspetor) medir('render.inspetor', () => inspetorUI.desenhar());
   elVazio.hidden = st.doc.blocks.length > 0;
   const quantidadeBlocosEditaveis = st.doc.blocks.filter((bloco) =>
     bloco.tipo !== TIPO_BLOCO.PRETEXTUAIS_ITA && bloco.tipo !== TIPO_BLOCO.PRETEXTUAIS_UNIP).length;
@@ -762,11 +765,11 @@ function renderizar({ inspetor = false, documentoTemporario = null, seguir = nul
   sincronizarMaterial?.();
   sincronizarCitacao?.();
   sincronizarCompararVersoes?.();
-  void tikzAutomatico.verificar();
+  medir('render.tikz', () => { void tikzAutomatico.verificar(); });
   // Revisões chegam por update remoto sem passar pelo observador local de
   // dados: o render é o ponto em que a folha nova existe para receber marcas.
   revisoes?.sincronizar();
-  document.dispatchEvent(new CustomEvent('artbook:documento-renderizado'));
+  medir('render.ouvintes(documento-renderizado)', () => document.dispatchEvent(new CustomEvent('artbook:documento-renderizado')));
   return true;
 }
 

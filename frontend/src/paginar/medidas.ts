@@ -15,6 +15,7 @@
 
 import { MEDICAO } from '../constants.ts';
 import type { MedidasPagina } from './tipos.ts';
+import { medir as medirPerf, perfAtivo, registrar } from '../perf.mts';
 
 const PX_POR_MM = MEDICAO.PX_POR_MM;
 
@@ -89,13 +90,17 @@ class Medidor {
   medir(html: string, larguraPx: number): { altura: number; largura: number } {
     const chave = `${larguraPx.toFixed(3)}|${html}`;
     const guardado = this.#cache.get(chave);
-    if (guardado != null) return guardado;
+    if (guardado != null) { if (perfAtivo) registrar('medidor.acertos(contagem)', 1); return guardado; }
+    if (perfAtivo) registrar('medidor.erros(contagem)', 1);
     const m = this.#elemento();
     m.style.width = `${larguraPx}px`;
-    m.innerHTML = html;
-    const el = m.firstElementChild;
-    const altura = el ? el.getBoundingClientRect().height : 0;
-    m.innerHTML = '';
+    const altura = medirPerf('medidor.dom(unitario)', () => {
+      m.innerHTML = html;
+      const el = m.firstElementChild;
+      const h = el ? el.getBoundingClientRect().height : 0;
+      m.innerHTML = '';
+      return h;
+    });
     const medida = { altura, largura: larguraPx };
     this.#evictarSeCheio();
     this.#cache.set(chave, medida);
@@ -123,6 +128,10 @@ class Medidor {
         }
       }
     }
+    if (perfAtivo) {
+      registrar('medidor.acertos(contagem)', htmls.length - pendentes.length);
+      registrar('medidor.erros(contagem)', pendentes.length);
+    }
     if (!pendentes.length) return alturas;
 
     const m = this.#elemento();
@@ -131,6 +140,7 @@ class Medidor {
     // colapso de margens entre irmãos e medir cada bloco como filho único.
     m.innerHTML = pendentes.map((p) => `<div style="display:flow-root">${p.html}</div>`).join('');
     const filhos = m.children;
+    const t0 = perfAtivo ? performance.now() : 0;
     for (let j = 0; j < pendentes.length; j++) {
       const wrap = filhos[j];
       const el = wrap?.firstElementChild;
@@ -141,6 +151,7 @@ class Medidor {
       for (const idx of vistos.get(chave)!) alturas[idx] = altura;
     }
     m.innerHTML = '';
+    if (perfAtivo) registrar('medidor.dom(lote)', performance.now() - t0);
     return alturas;
   }
 

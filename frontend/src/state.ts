@@ -11,6 +11,7 @@
 // O que continua guardado no bloco é a COLUNA (a grade do .cls tem duas).
 // ============================================================================
 
+import { medir } from './perf.mts';
 import { TIPO_BLOCO, TIPO_LINHA_PRANCHA } from './constants.ts';
 import { PERFIL_PADRAO, VERSAO_PERFIL } from './perfis/documento.mts';
 import { areasDaFolha, folhaDoBloco } from './ui/inspetor-folha.mts';
@@ -134,7 +135,7 @@ export const podeDesfazer = () => _undo.length > 0;
 export const podeRefazer = () => _redo.length > 0;
 
 export function checkpoint() {
-  _undo.push(snapshot());
+  _undo.push(medir('state.snapshot', snapshot));
   if (_undo.length > 120) _undo.shift();
   _redo.length = 0;
   avisarHistorico();

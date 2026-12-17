@@ -38,6 +38,7 @@ import { montarPaginas, numerarFolios } from './paginar/paginas.ts';
 import { preencherIndice } from './paginar/indice.ts';
 import { atualizarPaginasReferenciadas } from './perfis/pretextuais-ita.mts';
 import { COLUNA } from './constants.ts';
+import { medir as medirPerf } from './perf.mts';
 
 export { pxDe, medir, limparCacheDeMedidas } from './paginar/medidas.ts';
 export { medidas };
@@ -91,24 +92,24 @@ export function paginar(doc: any, registry: any, { composicao = 'duas-colunas' }
       proximaColuna = coluna === COLUNA.TEXTO ? COLUNA.NOTA : COLUNA.TEXTO;
     }
   }
-  const { numeros, rotulos } = numerarBlocos(docVisivel);
+  const { numeros, rotulos } = medirPerf('paginar.numerarBlocos', () => numerarBlocos(docVisivel));
   const estiloCitacao = estiloDeCitacao(docVisivel.estilo?.id, escolhaDeCitacao(docVisivel.metadadosAcademicos));
-  const { refsCitadas, citacoes, numerosCitacao } = montarCitacoes(docVisivel, estiloCitacao);
+  const { refsCitadas, citacoes, numerosCitacao } = medirPerf('paginar.montarCitacoes', () => montarCitacoes(docVisivel, estiloCitacao));
   // `literal` vale para todo o documento: é o botão "texto literal" do editor.
   // `numerosCitacao` só existe no estilo Vancouver (chamada numérica); no
   // autor-data ele fica vazio e as citações seguem como sempre.
   const contadorLacunas = { prox: 1 };
   const gabarito = gabaritoImpresso(materialDoDocumento(docVisivel.metadadosAcademicos));
   const ctx = { numeros, contadorNotas, contadorLacunas, gabarito, literal: !!docVisivel.literal, citacoes, numerosCitacao, estiloCitacao, rotulos, documento: docVisivel, refsCitadas };
-  const capitulos = montarCapitulos({
+  const capitulos = medirPerf('paginar.montarCapitulos', () => montarCapitulos({
     doc: docVisivel, registry, ctx, contadorNotas, refsCitadas, citacoes, numerosCitacao, estiloCitacao, rotulos,
     composicao: composicaoFolha, colunaDoGrupo, fluxoEntreColunas,
-  });
+  }));
   const perfil = docVisivel.estilo?.id || '';
   // Frente e verso: quem responde é o interruptor do bloco pré-textual (o padrão
   // vem da instituição). É o MESMO caminho para os quatro perfis.
   const frenteVerso = frenteVersoAtivo(docVisivel);
-  const paginas = montarPaginas({ capitulos, M, registry, avisos, composicao: composicaoFolha, perfil, frenteVerso, fluxoEntreColunas });
+  const paginas = medirPerf('paginar.montarPaginas', () => montarPaginas({ capitulos, M, registry, avisos, composicao: composicaoFolha, perfil, frenteVerso, fluxoEntreColunas }));
   numerarFolios(paginas, perfil);
   atualizarPaginasReferenciadas(paginas, { numeroImpresso: perfil === 'tcc-unip' });
   // As páginas de cada cabeçalho do índice: só agora toda folha tem número.
