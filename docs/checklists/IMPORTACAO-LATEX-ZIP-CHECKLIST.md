@@ -33,7 +33,7 @@ o ecossistema TeX; deve identificar limitações e recomendar que a pessoa guard
 - [x] Mapear o formato persistido do projeto, os caminhos permitidos para
   imagens/recursos e as rotas existentes para criação/abertura de projetos.
 - [x] Decidir o parser estrutural: usar parser próprio em TypeScript, executado no navegador (Web Worker), sem Pandoc nem executável externo; o site não depende de backend para analisar o ZIP.
-- [x] Inspecionar o parser próprio em `/home/noel/Documents/GITHUB-REPOS/nuwell/nuwell-backend/src/parsers/formats/beamer`: ele é focado em Beamer e produz Markdown de slides; o caminho sem frames faz limpeza genérica do corpo, sem mapear capítulos/seções/tabelas em blocos de artigo.
+- [x] Inspecionar o parser próprio em `src/parsers/formats/beamer` do repositório `nuwell-backend`: ele é focado em Beamer e produz Markdown de slides; o caminho sem frames faz limpeza genérica do corpo, sem mapear capítulos/seções/tabelas em blocos de artigo.
 - [x] Adaptar técnicas reutilizáveis do NuWell (grupos balanceados, macros, matemática, listas, tabelas e figuras) para saída estrutural compatível com o editor; revisão do corpus identificou limites em condicionais e células mescladas.
 - [x] Definir e implementar a representação AST de cabeçalhos, matemática, citações, figuras, legendas e etiquetas para o parser próprio.
 - [x] Definir a recuperação de posições de origem e conteúdo literal que não

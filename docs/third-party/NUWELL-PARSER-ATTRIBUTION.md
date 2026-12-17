@@ -3,7 +3,7 @@
 O parser próprio de importação em `frontend/src/latex/parser.mts` adapta
 técnicas e estruturas do parser Beamer do NuWell, mantido em:
 
-`/home/noel/Documents/GITHUB-REPOS/nuwell/nuwell-backend/src/parsers/formats/beamer/`
+`src/parsers/formats/beamer/`, no repositório `NoelAraujo/nuwell-backend`
 
 As partes adaptadas incluem leitura de grupos LaTeX balanceados, expansão
 limitada de macros textuais, proteção de matemática e reconhecimento de listas,
