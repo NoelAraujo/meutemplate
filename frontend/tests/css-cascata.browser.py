@@ -37,7 +37,7 @@ SNAPSHOT = r"""() => {
   const code = one('#paginas .codigo pre');
   const targets = [
     ...[...document.querySelectorAll('.folio .numero .revista, .folio .numero .simples')].slice(0,12).map(el=>({kind:'folio',...style(el)})),
-    ...['.app','.area','.nav-paginas','.inspetor-esquerdo','#mat-painel','#painel-pretextuais','.nav-paginas-zoom'].map(s=>({kind:s,...(one(s)||{missing:true})})),
+    ...['.app','.area','.nav-paginas','.inspetor-esquerdo','#mat-painel','.nav-paginas-zoom'].map(s=>({kind:s,...(one(s)||{missing:true})})),
     ...many('.painel-tab, .painel-tab-conteudo').map(el=>({kind:'tab-state',...el})),
     ...(code?[{kind:'print-code',...code}]:[{kind:'print-code',missing:true}]),
   ];
@@ -53,7 +53,7 @@ SNAPSHOT = r"""() => {
     for (let i=0;i<rules.length;i++) {
       const r=rules[i], name=r.constructor?.name||'';
       if (r.selectorText && r.style) {
-        for (const target of document.querySelectorAll('.folio .numero .revista, .folio .numero .simples, .app, .area, .nav-paginas, .inspetor-esquerdo, #mat-painel, #painel-pretextuais, .painel-tab, .painel-tab-conteudo, .nav-paginas-zoom, #paginas .codigo pre')) {
+        for (const target of document.querySelectorAll('.folio .numero .revista, .folio .numero .simples, .app, .area, .nav-paginas, .inspetor-esquerdo, #mat-painel, .painel-tab, .painel-tab-conteudo, .nav-paginas-zoom, #paginas .codigo pre')) {
           let matches=false; try { matches=target.matches(r.selectorText); } catch {}
           if (!matches) continue;
           const declarations=[];

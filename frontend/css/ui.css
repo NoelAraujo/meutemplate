@@ -448,11 +448,6 @@ textarea { resize: vertical; min-height: 4.5em; line-height: 1.45; }
 }
 .lista-blocos li[data-id]:hover { background: var(--ui-painel-2); }
 .lista-blocos li[data-id]:active { cursor: grabbing; }
-.lista-pretextuais { margin-bottom: 12px; }
-.lista-pretextuais li[data-id] { cursor: pointer; }
-.lista-pretextuais li[data-id]:active { cursor: pointer; }
-.lista-pretextuais .acoes { visibility: visible; }
-.lista-pretextuais .acoes button:not([data-act="del"]) { display: none; }
 
 /* Estados do arrasto (SortableJS). */
 .lista-blocos li[data-id].arrastando-fantasma { opacity: .35; background: var(--ui-acento-fraco); }

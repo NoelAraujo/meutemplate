@@ -125,8 +125,6 @@ export interface PlanoDaArvore {
 export interface OpcoesDasListas {
   /** Lista dos blocos do fluxo. */
   elLista: HTMLElement;
-  elListaPretextuais?: HTMLElement | null;
-  elPainelPretextuais?: HTMLElement | null;
   /** Lista das referências. */
   elListaRefs: HTMLElement;
   /** Numeração atual (do paginador). */
@@ -172,7 +170,7 @@ interface SortableCriado {
 }
 
 export function criarListasDeBlocos({
-  elLista, elListaPretextuais = null, elPainelPretextuais = null, elListaRefs, numeros, paginas, referenciasCitadas, celulaAtual, redesenhar,
+  elLista, elListaRefs, numeros, paginas, referenciasCitadas, celulaAtual, redesenhar,
   previsualizarDocumento, destacar, destacarArrasto = () => {}, irParaPagina, selecionarCelula,
   aoMudarEstrutura = () => {},
 }: OpcoesDasListas): { desenhar: () => void; atualizarSelecao: () => void; ligarArrasto: () => void; estaArrastando: () => boolean } {
@@ -218,18 +216,12 @@ export function criarListasDeBlocos({
     if (arrastando) return;
     const ctx: Ctx = { numeros: numeros() };
     const citadas = new Set(referenciasCitadas().map((r) => r.chave));
-    const unipAtivo = st.doc.estilo?.id === 'tcc-unip';
     const perfilAtivo = st.doc.estilo?.id ?? '';
-    const tipoPretextualAtivo = unipAtivo ? TIPO_BLOCO.PRETEXTUAIS_UNIP
-      : ['tg-ita', 'tese-ita'].includes(perfilAtivo) ? TIPO_BLOCO.PRETEXTUAIS_ITA
-        : perfilAtivo === 'tese-unifesp' ? TIPO_BLOCO.PRETEXTUAIS_UNIFESP : null;
     const tiposPretextuais = new Set<string>([
       TIPO_BLOCO.PRETEXTUAIS_ITA, TIPO_BLOCO.PRETEXTUAIS_UNIP, TIPO_BLOCO.PRETEXTUAIS_UNIFESP,
     ]);
     const todosDoDocumento: BlocoDaLista[] = st.doc.blocks;
     const todosPretextuais = todosDoDocumento.filter((b) => tiposPretextuais.has(b.tipo));
-    const pretextuais = tipoPretextualAtivo
-      ? todosPretextuais.filter((b) => b.tipo === tipoPretextualAtivo) : [];
     const idsPretextuais = new Set(todosPretextuais.map((b) => b.id));
     const todosDoFluxo = todosDoDocumento.filter((b) => {
       const def = definicao(b.tipo);
@@ -241,32 +233,6 @@ export function criarListasDeBlocos({
       const def = definicao(b.tipo);
       return !!def && !!def.foraDoFluxo && !idsPretextuais.has(b.id);
     });
-
-    if (elPainelPretextuais) {
-      elPainelPretextuais.hidden = pretextuais.length === 0;
-      const paginasIniciais = contarPaginasPretextuais(paginas());
-      const titulo = elPainelPretextuais.querySelector('#titulo-painel-pretextuais');
-      if (titulo && paginasIniciais > 0) {
-        const perfil = unipAtivo ? 'TCC UNIP' : 'TG ITA';
-        titulo.textContent = `Pré-textuais · ${perfil} · páginas 01–${String(paginasIniciais).padStart(2, '0')}`;
-      }
-    }
-    if (elListaPretextuais) {
-      elListaPretextuais.innerHTML = '';
-      for (const b of pretextuais) {
-        const def = definicao(b.tipo)!;
-        const li = document.createElement('li');
-        li.dataset.id = b.id;
-        li.className = 'bloco-pretextual-fixo';
-        if (b.dados?._oculto === true) li.classList.add('bloco-oculto');
-        li.setAttribute('aria-selected', String(b.id === st.selecao));
-        li.innerHTML = '<span class="ord" aria-hidden="true">•</span>'
-          + `<span class="rot">${b.dados?._oculto === true ? '<span class="marca marca-oculto" title="Não aparece na folha nem na impressão">oculto</span> ' : ''}`
-          + `<b>${esc(def.label)}</b> <span>${esc(def.resumo?.(b, ctx) || '')}</span></span>`
-          + '<span class="acoes"><button class="icone" data-act="del" title="Remover elementos pré-textuais" aria-label="Remover elementos pré-textuais">✕</button></span>';
-        elListaPretextuais.appendChild(li);
-      }
-    }
 
     // Os blocos pós-textuais são desenhados em grupos próprios abaixo, mas
     // usam o mesmo renderer de linha que os blocos do fluxo principal.
@@ -520,7 +486,6 @@ export function criarListasDeBlocos({
     if (document.documentElement.dataset.painelEsq === 'recolhido') return;
     const seletor = 'li[data-id="' + id + '"]';
     const li = elLista.querySelector<HTMLElement>(seletor)
-      ?? elListaPretextuais?.querySelector<HTMLElement>(seletor)
       ?? elListaRefs.querySelector<HTMLElement>(seletor);
     const painel = elLista.closest<HTMLElement>('.painel');
     if (!li || !painel) return;
@@ -541,7 +506,6 @@ export function criarListasDeBlocos({
     if (document.documentElement.dataset.painelEsq === 'recolhido') return;
     const seletor = 'li[data-id="' + id + '"]';
     const li = elLista.querySelector<HTMLElement>(seletor)
-      ?? elListaPretextuais?.querySelector<HTMLElement>(seletor)
       ?? elListaRefs.querySelector<HTMLElement>(seletor);
     if (!li) return;
     abrirCaminho(li, contexto);
@@ -629,18 +593,6 @@ export function criarListasDeBlocos({
   function limparPegada(): void {
     for (const el of elLista.querySelectorAll('.segurando')) el.classList.remove('segurando');
     if (!arrastando) destacarArrasto(null);
-  }
-
-  /** Conta as folhas iniciais do documento, inclusive versos em branco UNIP. */
-  function contarPaginasPretextuais(listaPaginas: readonly PaginaPaginada[] | null | undefined): number {
-    if (!Array.isArray(listaPaginas)) return 0;
-    let total = 0;
-    for (const pagina of listaPaginas) {
-      if (pagina.paginaEspecial && !pagina.paginaEspecial.id?.startsWith('__')) total += 1;
-      else if (pagina.paginaEmBrancoUnip) total += 1;
-      else break;
-    }
-    return total;
   }
 
   /**
@@ -954,7 +906,6 @@ export function criarListasDeBlocos({
 
   // As duas listas (fluxo e referências) respondem igual.
   elLista.addEventListener('click', aoClicar);
-  elListaPretextuais?.addEventListener('click', aoClicar);
   elListaRefs.addEventListener('click', aoClicar);
 
   // As ações são da linha, não dos descendentes: com o cursor (ou o foco) nos
@@ -1364,7 +1315,7 @@ export function criarListasDeBlocos({
 
   /** Atualiza apenas a seleção visual na barra lateral sem reconstruir o DOM. */
   function atualizarSelecao(): void {
-    for (const raiz of [elLista, elListaPretextuais, elListaRefs]) {
+    for (const raiz of [elLista, elListaRefs]) {
       if (!raiz) continue;
       for (const li of raiz.querySelectorAll<HTMLElement>('li[aria-selected="true"]')) {
         li.setAttribute('aria-selected', 'false');
@@ -1376,7 +1327,6 @@ export function criarListasDeBlocos({
     const sel = st.selecao;
     if (!sel) return;
     const alvo = elLista.querySelector<HTMLElement>(`li[data-id="${sel}"]`)
-      || elListaPretextuais?.querySelector<HTMLElement>(`li[data-id="${sel}"]`)
       || elListaRefs.querySelector<HTMLElement>(`li[data-id="${sel}"]`);
     if (!alvo) return;
     alvo.setAttribute('aria-selected', 'true');

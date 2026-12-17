@@ -12,7 +12,7 @@
 // no ponto de entrada.
 // ============================================================================
 
-import { elArea, elInspetor, elLista, elListaPretextuais, elListaRefs, elPaginas, elPainelPretextuais } from './dom.ts';
+import { elArea, elInspetor, elLista, elListaRefs, elPaginas } from './dom.ts';
 import { estado } from './estado.ts';
 import * as st from '../state.ts';
 import { novaLinhaPrancha } from '../blocks/prancha.mts';
@@ -51,8 +51,6 @@ export interface DepsDaLista {
 export function criarLista(deps: DepsDaLista) {
 const listas = criarListasDeBlocos({
   elLista,
-  elPainelPretextuais,
-  elListaPretextuais,
   elListaRefs,
   numeros: () => estado.tela.numeros,
   paginas: () => estado.tela.paginas,
@@ -228,6 +226,15 @@ elInspetor.addEventListener('click', (e) => {
   botao.setAttribute('aria-pressed', String(ativo));
   botao.textContent = ativo ? 'Ocultar realce adicional' : 'Realçar campos editáveis';
   deps.diagnosticarPerfil({ modulo: 'pretextuais-ita', etapa: 'realce-campos', perfil: 'tg-ita', ativo });
+});
+
+// A lista da Estrutura não mostra o bloco pré-textual: quem o remove é o painel dele.
+elInspetor.addEventListener('click', (e) => {
+  if (!(e.target as HTMLElement).closest('[data-pretextual-remover]') || !st.selecao) return;
+  if (noModoColaborativo() && !estado.salaColaborativa?.editavel) return;
+  st.removeBlock(st.selecao);
+  deps.colaboracao.publicarEstruturaColaborativa();
+  deps.renderizar({ inspetor: true });
 });
 
 elPaginas.addEventListener('input', (e) => {

@@ -78,7 +78,7 @@ import { paragrafoInicialDeAnalise } from './referencias/paragrafo-analise.mts';
 import { criarBarra } from './app/barra.ts';
 import { criarEdicaoFluida } from './ui/edicao-fluida.ts';
 import { alvosDoBloco, marcarSelecao, definirCelulaPrancha, marcarCelulasPrancha, pintarArrastoNaFolha, rolarAteBloco, revelarBloco, garantirNaVista } from './app/selecao.ts';
-import { $, elArea, elBanner, elContagem, elEstilo, elInspetor, elLista, elListaPretextuais, elLiteral, elPaginas, elPaleta, elVazio } from './app/dom.ts';
+import { $, elArea, elBanner, elContagem, elEstilo, elInspetor, elLista, elLiteral, elPaginas, elPaleta, elVazio } from './app/dom.ts';
 
 
 st.observarDados(({ bloco, campo, escopo }) => colaboracao.publicarAlteracaoLocal(bloco!, campo, escopo));
@@ -517,7 +517,6 @@ const paleta = criarPaleta({
       paginas: elPaginas.querySelectorAll('.papel-pretextual').length,
       listasFiguras: elPaginas.querySelectorAll('.papel-pretextual-lista-figuras').length,
       listasTabelas: elPaginas.querySelectorAll('.papel-pretextual-lista-tabelas').length });
-    elListaPretextuais.querySelector(`li[data-id="${id}"]`)?.scrollIntoView({ block: 'nearest' });
     avisoRapido(perfil === 'tcc-unip' || perfil === 'tese-unifesp'
       ? 'Elementos pré-textuais inseridos. Preencha os campos diretamente nas folhas.'
       : 'Páginas pré-textuais inseridas. Preencha os campos no painel à direita.');
