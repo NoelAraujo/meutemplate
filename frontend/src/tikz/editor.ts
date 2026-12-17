@@ -1,3 +1,4 @@
+import { rasterizarSvg } from '../rasterizar-svg.mts';
 import { TikzEngine } from './engine.ts';
 import { prepareTikz } from './preprocess.mts';
 import { EXAMPLES } from './examples.mts';
@@ -31,21 +32,8 @@ export async function pngDoTikz(svg: SVGSVGElement): Promise<File> {
   const estilo = document.createElementNS('http://www.w3.org/2000/svg', 'style');
   estilo.textContent = fontes;
   copia.prepend(estilo);
-  const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copia)], { type: 'image/svg+xml' }));
-  try {
-    const imagem = new Image();
-    imagem.src = url;
-    await imagem.decode();
-    const canvas = document.createElement('canvas');
-    const escala = Math.min(300 / 96, 8192 / Math.max(imagem.naturalWidth, imagem.naturalHeight));
-    canvas.width = Math.max(1, Math.ceil(imagem.naturalWidth * escala));
-    canvas.height = Math.max(1, Math.ceil(imagem.naturalHeight * escala));
-    const contexto = canvas.getContext('2d');
-    if (!contexto) throw new Error('Não foi possível gerar a imagem.');
-    contexto.drawImage(imagem, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error('Falha ao gerar PNG.')), 'image/png'));
-    return new File([blob], 'figura-tikz.png', { type: 'image/png' });
-  } finally { URL.revokeObjectURL(url); }
+  const png = await rasterizarSvg(new Blob([new XMLSerializer().serializeToString(copia)], { type: 'image/svg+xml' }));
+  return new File([png], 'figura-tikz.png', { type: 'image/png' });
 }
 
 /**
