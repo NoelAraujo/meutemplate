@@ -35,7 +35,9 @@
         raiz.querySelector('#' + destino)?.click();
       }, { signal: acoesBarra.signal });
     }
-    iniciarEditorCompleto().catch(e => { erro = e.message; });
+    iniciarEditorCompleto()
+      .catch(e => { erro = e.message; })
+      .finally(() => { raiz.querySelector('#folha-carregando')?.setAttribute('hidden', ''); });
     return () => {
       acoesBarra.abort();
       unmount(chamada);

@@ -874,7 +874,20 @@ async function pedirRevisaoRecuperacao(
 }
 
 /** Abre um projeto do disco. Se o arquivo estiver com problema, nada muda na tela. */
-async function abrirProjeto(id: string, { semGuarda = false }: { semGuarda?: boolean } = {}): Promise<boolean> {
+/** Esqueleto da folha por cima da área de edição enquanto algo carrega. */
+function folhaCarregando(ligado: boolean, texto = 'Abrindo o projeto…'): void {
+  const el = document.getElementById('folha-carregando');
+  if (!el) return;
+  const rotulo = document.getElementById('folha-carregando-texto');
+  if (rotulo) rotulo.textContent = texto;
+  el.hidden = !ligado;
+}
+
+async function abrirProjeto(id: string, opcoes: { semGuarda?: boolean } = {}): Promise<boolean> {
+  try { return await abrirProjetoSemEsqueleto(id, opcoes); } finally { folhaCarregando(false); }
+}
+
+async function abrirProjetoSemEsqueleto(id: string, { semGuarda = false }: { semGuarda?: boolean } = {}): Promise<boolean> {
   if (noModoColaborativo()) return false;
   if (projeto?.id === id && !semGuarda) {
     fecharModal('modal-projetos');
@@ -882,10 +895,12 @@ async function abrirProjeto(id: string, { semGuarda = false }: { semGuarda?: boo
   }
   if (!semGuarda && !(await podeTrocarDocumento())) return false;
 
+  folhaCarregando(true);
   let resposta: { texto: string; revisao: string | null };
   try {
     resposta = await armazem.ler(id);
   } catch (e) {
+    folhaCarregando(false);
     await avisar(`Não foi possível abrir “${id}”`, (e as Error).message);
     return false;
   }
@@ -1786,6 +1801,8 @@ async function exportarLatex(): Promise<void> {
   const nome = projeto?.id || 'capitulo';
   const botao = $<HTMLButtonElement>('exportar-latex');
   botao.disabled = true;
+  botao.classList.add('carregando');
+  avisoRapido('Gerando o pacote LaTeX…', 60000);
   try {
     // ANTES do .tex: as figuras de equação viram PNG e vão para `imagens/` do
     // projeto — é o que faz o pacote levar o gráfico (e não a equação) e o PDF
@@ -1840,11 +1857,13 @@ async function exportarLatex(): Promise<void> {
       avisoRapido(`${nome}.zip baixado — descompacte e rode xelatex capitulo.tex`);
     }
   } catch (e) {
+    $('aviso-rapido').hidden = true;
     await avisar('Não foi possível exportar', (e as Error).message);
   } finally {
     // Quem manda no `disabled` é o perfil: reabilitar aqui reabriria a porta
     // se o template tivesse trocado durante o envio.
     botao.disabled = !exportacaoLatexDisponivel(document.documentElement.dataset.perfilDocumento);
+    botao.classList.remove('carregando');
   }
 }
 

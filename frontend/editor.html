@@ -152,6 +152,18 @@
     </aside>
 
     <section class="area">
+      <!-- Esqueleto da folha: visível até o editor terminar de subir (ver
+           EditorCompleto.svelte) e enquanto um projeto é aberto (persistencia.mts). -->
+      <div id="folha-carregando" class="folha-carregando" role="status" aria-live="polite">
+        <div class="folha-esqueleto" aria-hidden="true">
+          <span class="esqueleto-barra titulo"></span>
+          <span class="esqueleto-barra"></span><span class="esqueleto-barra"></span>
+          <span class="esqueleto-barra curta"></span>
+          <span class="esqueleto-barra" style="margin-top:14px"></span><span class="esqueleto-barra"></span>
+          <span class="esqueleto-barra"></span><span class="esqueleto-barra curta"></span>
+        </div>
+        <span class="carregando-rotulo"><span class="spinner" aria-hidden="true"></span><span id="folha-carregando-texto">Carregando o editor…</span></span>
+      </div>
       <p id="vazio" class="vazio-folha">A folha está em branco. Use a aba <strong>Inserir</strong>
         ou escolha <strong>Layout → Carregar Exemplo</strong> para ver um trabalho de engenharia sobre antenas de radar.</p>
       <div class="lupa">

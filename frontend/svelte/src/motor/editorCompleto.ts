@@ -90,33 +90,36 @@ export function iniciarEditorCompleto(): Promise<void> {
   // O runtime atual tem handlers globais: sua montagem é única durante a
   // vida da aplicação. Abrir menus/modais nunca remonta o editor.
   return boot ||= (async () => {
-    await Promise.all([
-      carregarCssPerfil('css/academico.css', academicoUrl),
-      carregarCssPerfil('css/fapesp.css', fapespUrl),
-      carregarCssPerfil('css/tg-ita.css', itaUrl),
-      carregarCssPerfil('css/tcc-unip.css', unipUrl),
-      carregarCssPerfil('css/tese-ita.css', teseItaUrl),
-      carregarCssPerfil('css/tese-unifesp.css', teseUnifespUrl),
-      carregarCssPerfil('css/poster-base.css', posterBaseUrl),
-      carregarCssPerfil('css/poster-classico.css', posterClassicoUrl),
-      carregarCssPerfil('css/poster-modular.css', posterModularUrl),
-      carregarCssPerfil('css/poster-editorial.css', posterEditorialUrl),
-      carregarCssPerfil('css/poster-dados.css', posterDadosUrl),
-      carregarCssMathlive(),
-    ]);
+    // O CSS dos perfis NÃO bloqueia o boot: `prepararEstilosDoPerfil` (app.ts)
+    // espera pela folha do perfil ativo antes de desenhar, e acha o <link> já
+    // criado aqui. Só o MathLive e a base acadêmica seguram a subida.
+    const emSegundoPlano = [
+      ['css/fapesp.css', fapespUrl], ['css/tg-ita.css', itaUrl], ['css/tcc-unip.css', unipUrl],
+      ['css/tese-ita.css', teseItaUrl], ['css/tese-unifesp.css', teseUnifespUrl],
+      ['css/poster-base.css', posterBaseUrl], ['css/poster-classico.css', posterClassicoUrl],
+      ['css/poster-modular.css', posterModularUrl], ['css/poster-editorial.css', posterEditorialUrl],
+      ['css/poster-dados.css', posterDadosUrl],
+    ] as const;
+    for (const [caminho, url] of emSegundoPlano) carregarCssPerfil(caminho, url).catch(() => {});
+    await Promise.all([carregarCssPerfil('css/academico.css', academicoUrl), carregarCssMathlive()]);
+    // Os módulos abaixo não dependem uns dos outros: o download começa junto e a
+    // ordem de avaliação segue a de antes (cada `await` espera o seu).
     await import('../../../src/bancada.js');
     await import('../../../src/app.ts');
-    await import('../../../src/ui/mobile-editor.mts');
-    await import('../../../src/ui/editar-com-ia.mts');
-    await import('../../../src/ui/menus-barra.mts');
-    await import('../../../src/ui/revisao-citacoes.mts');
-    await import('../../../src/ui/navegador-paginas.mts');
-    await import('../../../src/ui/figura-plot.mts');
-    // As três abas são montadas pelo shell Svelte (incluindo Inspetor).
-    await import('../../../src/ui/empilhar-pretextuais.mts');
-    await import('../../../src/ui/tooltip-campos.mts');
-    await import('../../../src/ui/comodidades-campos.mts');
-    const { iniciarInterfaceBancada } = await import('../../../src/ui/bancada-interface.ts');
-    iniciarInterfaceBancada();
+    const modulos = [
+      import('../../../src/ui/mobile-editor.mts'),
+      import('../../../src/ui/editar-com-ia.mts'),
+      import('../../../src/ui/menus-barra.mts'),
+      import('../../../src/ui/revisao-citacoes.mts'),
+      import('../../../src/ui/navegador-paginas.mts'),
+      import('../../../src/ui/figura-plot.mts'),
+      // As três abas são montadas pelo shell Svelte (incluindo Inspetor).
+      import('../../../src/ui/empilhar-pretextuais.mts'),
+      import('../../../src/ui/tooltip-campos.mts'),
+      import('../../../src/ui/comodidades-campos.mts'),
+    ];
+    const bancadaInterface = import('../../../src/ui/bancada-interface.ts');
+    for (const m of modulos) await m;
+    (await bancadaInterface).iniciarInterfaceBancada();
   })();
 }
