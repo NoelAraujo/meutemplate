@@ -9,6 +9,21 @@ As famílias, todas versionadas aqui e carregadas por `@font-face`:
 | Latin Modern Sans (a sans do Computer Modern) | `lmsans10-{regular,bold}.otf` | `css/usp-ifsc.css` — os TÍTULOS da USP/IFSC |
 | Hanken Grotesk (variável, subconjunto latino) | `hanken-grotesk-latin-wght.woff2` | `css/ribbon-editor.css` — a interface do ribbon, não o documento |
 
+## `.otf` e `.woff2`: os dois ficam
+
+Cada `.otf` do documento tem um `.woff2` ao lado, gerado dele sem subconjunto:
+mesmos glifos, larguras e métricas, cerca de 60% menor.
+
+- O navegador baixa o `.woff2` (é o que os `@font-face` apontam).
+- O pacote LaTeX leva o `.otf` (`backend/serve.py` junta `fonts/*.otf`; o
+  XeLaTeX não lê woff2). Não apague os `.otf`.
+
+Trocou um `.otf`? Gere o par de novo (`pip install fonttools brotli`):
+
+```sh
+fonttools ttLib.woff2 compress frontend/fonts/ARQUIVO.otf
+```
+
 ## Hanken Grotesk (ribbon)
 
 Só a interface usa; nada aqui entra no PDF nem no pacote LaTeX. Sem este arquivo

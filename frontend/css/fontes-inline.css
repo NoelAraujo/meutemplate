@@ -1,11 +1,11 @@
 @layer tema {
 /* Reusa fontes versionadas; a escolha não depende de CDN. */
-@font-face{font-family:'MT Roman';src:url('../fonts/lmroman12-regular.otf') format('opentype');font-style:normal;font-weight:400;font-display:block}
-@font-face{font-family:'MT Roman';src:url('../fonts/lmroman12-bold.otf') format('opentype');font-style:normal;font-weight:700;font-display:block}
-@font-face{font-family:'MT Roman';src:url('../fonts/lmroman12-italic.otf') format('opentype');font-style:italic;font-weight:400;font-display:block}
-@font-face{font-family:'MT Roman';src:url('../fonts/lmroman10-bolditalic.otf') format('opentype');font-style:italic;font-weight:700;font-display:block}
-@font-face{font-family:'MT Sans';src:url('../fonts/lmsans10-regular.otf') format('opentype');font-style:normal;font-weight:400;font-display:block}
-@font-face{font-family:'MT Sans';src:url('../fonts/lmsans10-bold.otf') format('opentype');font-style:normal;font-weight:700;font-display:block}
+@font-face{font-family:'MT Roman';src:url('../fonts/lmroman12-regular.woff2') format('woff2');font-style:normal;font-weight:400;font-display:block}
+@font-face{font-family:'MT Roman';src:url('../fonts/lmroman12-bold.woff2') format('woff2');font-style:normal;font-weight:700;font-display:block}
+@font-face{font-family:'MT Roman';src:url('../fonts/lmroman12-italic.woff2') format('woff2');font-style:italic;font-weight:400;font-display:block}
+@font-face{font-family:'MT Roman';src:url('../fonts/lmroman10-bolditalic.woff2') format('woff2');font-style:italic;font-weight:700;font-display:block}
+@font-face{font-family:'MT Sans';src:url('../fonts/lmsans10-regular.woff2') format('woff2');font-style:normal;font-weight:400;font-display:block}
+@font-face{font-family:'MT Sans';src:url('../fonts/lmsans10-bold.woff2') format('woff2');font-style:normal;font-weight:700;font-display:block}
 :root[data-fontes-inline="sim"] [data-fonte-inline="heros"]{font-family:'TeX Gyre Heros',Helvetica,Arial,sans-serif}
 :root[data-fontes-inline="sim"] [data-fonte-inline="roman"]{font-family:'MT Roman',serif}
 :root[data-fontes-inline="sim"] [data-fonte-inline="sans"]{font-family:'MT Sans',sans-serif}
