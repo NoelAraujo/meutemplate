@@ -140,7 +140,7 @@
  /* Ações pertencem à linha, e não ao envelope dos descendentes. */
  :root[data-bancada="sim"] .app .lista-blocos li[data-id] > .acoes{visibility:hidden}
  :root[data-bancada="sim"] .app .lista-blocos li[data-id]:is(:hover,:focus-within) > .acoes{visibility:visible}
- :root[data-bancada="sim"] .app .lista-blocos li[data-id]:has(> .filhos:is(:hover,:focus-within)) > .acoes{visibility:hidden}
+ :root[data-bancada="sim"] .app .lista-blocos li[data-id].foco-nos-filhos > .acoes{visibility:hidden}
  :root[data-bancada="sim"] .app .lista-blocos li[data-id].nivel > .acoes{top:calc(var(--ui-controle) / 2)}
  :root[data-bancada="sim"] .aparencia-editor-incorporada{position:static;width:auto;max-width:none;padding:0;overflow:visible;border:0;box-shadow:none;background:transparent;font:inherit}
  :root[data-bancada="sim"][data-aparencia-aberta="sim"] .fechar-painel-bancada{display:none}

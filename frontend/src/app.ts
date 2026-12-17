@@ -1237,12 +1237,16 @@ async function carregarDocumento(doc: DocumentoSerializavel) {
     controleDeZoom?.encaixar();
     lista.listas.ligarArrasto();
     renderizar({ inspetor: true });
-    // As famílias de matemática só entram na fila quando a primeira equação é
-    // desenhada. Sem este segundo passe, uma equação medida com a fonte de
-    // fallback ficaria com altura errada na paginação.
-    await document.fonts.ready;
-    limparCacheDeMedidas();
-    renderizar();
+    // O desenho pode ter pedido uma fonte que o `carregarFontes` não conhece (a
+    // Latin Modern do ITA, por exemplo): o que foi medido com a de fallback tem
+    // altura errada. Sem fonte pendente não há o que refazer, e paginar um TCC
+    // inteiro de novo é caro.
+    void elPaginas.offsetHeight; // a folha só pede a fonte dela no layout
+    if (document.fonts.status === 'loading') {
+      await document.fonts.ready;
+      limparCacheDeMedidas();
+      renderizar();
+    }
     status('ok', 'ok', `${perfilInicial.nome} · ${st.doc.blocks.length} bloco(s)`);
     // Com a folha já na tela, o MathLive vem em segundo plano: a primeira
     // equação não espera rede e o editor segue completo se ela cair depois.

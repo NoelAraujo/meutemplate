@@ -392,6 +392,7 @@ export function criarListasDeBlocos({
     // plana garantia de graça.
     for (const sel of elLista.querySelectorAll('li[aria-selected="true"]')) abrirCaminho(sel, contexto);
     sincronizar();
+    agendarFocoNosFilhos();
     // ORDEM IMPORTA: abrir ANTES de repor a rolagem. Com a árvore recolhida
     // não há altura para rolar e o valor se perde — depois, abrir tudo deixa a
     // vista no topo e quem chamou precisa rolar de novo: era isso que fazia a
@@ -448,7 +449,21 @@ export function criarListasDeBlocos({
       && (sempreAberto || fixados.has(chave) || hover.has(chave) || contexto.has(chave) || pousando.has(chave));
     chev.setAttribute('aria-expanded', String(aberto));
     li.classList.toggle('aberto', aberto);
+    li.classList.toggle('sem-filhos', !temFilhos);   // esconde a seta (ui.css)
     if (chave) li.classList.toggle('fixado', fixados.has(chave));
+  }
+
+  let focoAgendado = false;
+  /** Marca, uma vez por quadro, os níveis com o cursor ou o foco DENTRO dos filhos. */
+  function agendarFocoNosFilhos(): void {
+    if (focoAgendado) return;
+    focoAgendado = true;
+    requestAnimationFrame(() => {
+      focoAgendado = false;
+      const ativos = new Set([...elLista.querySelectorAll('.filhos:is(:hover, :focus-within)')].map((f) => f.parentElement));
+      for (const li of elLista.querySelectorAll('.foco-nos-filhos')) if (!ativos.has(li as HTMLElement)) li.classList.remove('foco-nos-filhos');
+      for (const li of ativos) li?.classList.add('foco-nos-filhos');
+    });
   }
 
   /** Aplica os conjuntos ao DOM: `.aberto`, a seta e o `.fixado` de cada grupo. */
@@ -941,6 +956,11 @@ export function criarListasDeBlocos({
   elLista.addEventListener('click', aoClicar);
   elListaPretextuais?.addEventListener('click', aoClicar);
   elListaRefs.addEventListener('click', aoClicar);
+
+  // As ações são da linha, não dos descendentes: com o cursor (ou o foco) nos
+  // filhos, as do pai somem. Era um `:has()` no CSS, que encarecia cada medida
+  // do paginador (ver `#medidor` em ui.css).
+  for (const tipo of ['mouseover', 'mouseout', 'focusin', 'focusout']) elLista.addEventListener(tipo, agendarFocoNosFilhos);
 
   // --- O HOVER abre o nível sob o cursor; sair de cima fecha. Como cada `li`
   // contém os próprios filhos, mover o cursor PARA DENTRO do que abriu mantém

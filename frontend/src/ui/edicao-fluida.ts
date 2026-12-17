@@ -778,6 +778,11 @@ export function criarEdicaoFluida(opcoes: OpcoesEdicaoFluida) {
   // Na captura: o que for tratado aqui não chega ao `keydown` do `editar.ts`.
   const consumir = (e: Event): void => { e.preventDefault(); e.stopPropagation(); };
 
+  // Só escrever num campo esmaece os outros blocos; um botão da folha, não. O
+  // `:focus-within` do CSS cuida de o campo sumir no redesenho com o foco dentro.
+  paginas.addEventListener('focusin', (e) => {
+    paginas.toggleAttribute('data-foco-no-campo', (e.target as Element).matches('[data-campo]'));
+  });
   paginas.addEventListener('keydown', (e) => {
     if (e.isComposing || !ligada) return;
     const mod = e.ctrlKey || e.metaKey;

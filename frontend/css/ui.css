@@ -613,7 +613,7 @@ li.nivel.aberto > .filhos > * {
 .nivel-filhos { list-style: none; margin: 0; padding: 0 0 0 12px; }
 
 /* Sem filhos a seta some — não há o que abrir. */
-li.nivel:not(:has(> .filhos > ol > *)) > .chev { visibility: hidden; }
+li.nivel.sem-filhos > .chev { visibility: hidden; }
 
 /* Fixado pela seta: a única marcação de grupo que pinta de acento. */
 li.nivel.fixado > .chev { color: var(--ui-acento); }
@@ -1221,7 +1221,7 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: .5; }
   :root[data-edicao-fluida] .paginas [data-campo]:focus { background: transparent; }
   :root[data-edicao-fluida] .paginas :is(.par, .secao, .lista, .citacao, .capitulo)[data-sel="1"] { outline: none; }
   :root[data-edicao-fluida] .paginas :is(.par, .secao, .lista, .citacao, .capitulo)[data-sel="1"]::after { display: none; }
-  :root[data-edicao-fluida] .paginas:has([data-campo]:focus)
+  :root[data-edicao-fluida] .paginas[data-foco-no-campo]:focus-within
     [data-id][data-nome]:not([data-sel], [data-sel] *, [data-id][data-nome] [data-id][data-nome]) { opacity: .4; }
 }
 .menu-barra-inserir { max-height: min(320px, 60vh); overflow-y: auto; }
@@ -1353,6 +1353,10 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: .5; }
 /* Medidor do paginador: fora da tela, nunca visível.
    Precisa do MESMO contexto tipográfico do papel (.papel em artbook.css),
    senão a altura medida não é a altura desenhada. */
+/* CUIDADO COM `:has()` que alcance as folhas ou a lista de blocos: cada medida
+   insere um nó aqui, e três regras dessas faziam a inserção recalcular o estilo
+   do documento inteiro (3,5 ms por medida num TCC de 150 páginas, contra 0,06).
+   O estado que elas deduziam vem de classes e atributos postos pelo JS. */
 #medidor {
   position: absolute; left: -100000px; top: 0;
   visibility: hidden; pointer-events: none;
