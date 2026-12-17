@@ -24,6 +24,9 @@ import { numerarBlocos } from './paginar/numeracao.ts';
 import { blocoVisivel, gabaritoImpresso, grupoDoMaterial, materialDoDocumento, nomeDoGrupo, type Material } from './material.mts';
 import { TIPOS_PRETEXTUAIS, tipoPretextualDoPerfil } from './perfis/pretextual-do-perfil.mts';
 import { texDosPosTextuais } from './perfis/pos-textuais-tex.mts';
+import { esquemaPosTextual } from './perfis/pos-textuais.mts';
+import { normalizarEtiquetaLatex } from './blocks/registry/comum.ts';
+import { geradorPosTextual } from './perfis/paginas-pos-textuais.mts';
 import {
   PERFIL_DO_PACOTE_PADRAO, opcoesDaClasse, pacoteDoPerfil, type PacoteDePerfil,
 } from './perfis/exportacao-latex.mts';
@@ -326,14 +329,29 @@ function descargaDePranchas(doc: DocumentoExportavel): string {
     + '\\fi\n\\makeatother\n';
 }
 
-/** Apêndice, anexo e glossário do bloco pré-textual do perfil (se houver). */
-function posTextuais(doc: DocumentoExportavel, perfil: string): string {
+/** Apêndices, anexos (com os blocos de dentro) e glossário do perfil. */
+function posTextuais(doc: DocumentoExportavel, perfil: string, corpoDosBlocos: (blocos: BlocoExportavel[]) => string): string {
   const tipo = tipoPretextualDoPerfil(perfil);
   const bloco = tipo ? doc.blocks.find((b) => b.tipo === tipo && b.dados._oculto !== true) : null;
   // A FAPESP não desenha apêndice/anexo na folha (o bloco dela só herda os
   // campos de outro perfil); o glossário só existe na folha do ITA.
   if (!bloco || tipo === 'pretextuais-fapesp') return '';
-  return texDosPosTextuais(bloco.dados, { glossario: perfil === 'tg-ita' || perfil === 'tese-ita' });
+  const ita = perfil === 'tg-ita' || perfil === 'tese-ita';
+  const esquema = esquemaPosTextual(perfil);
+  const vistos = new Set<string>();
+  const elementos = (geradorPosTextual(perfil)?.({ id: bloco.id, dados: bloco.dados, blocos: doc.blocks }) ?? [])
+    .filter(({ grupo }) => !vistos.has(grupo) && vistos.add(grupo))
+    .map(({ tipoElemento, grupo, textoTitulo, texto, blocoId, tituloDireto }) => ({
+      tipoElemento, titulo: textoTitulo, texto,
+      etiqueta: normalizarEtiquetaLatex(tituloDireto
+        ? bloco.dados[tipoElemento === 'apendice' ? 'etiquetaApendice' : 'etiquetaAnexo']
+        : doc.blocks.find((b) => b.id === blocoId)?.dados.etiqueta),
+      blocos: corpoDosBlocos(doc.blocks.filter(({ dados }) => {
+        const pos = dados._posTextual as { marcador?: unknown; grupo?: string; tipoElemento?: string } | undefined;
+        return !!pos && !pos.marcador && (pos.grupo || esquema?.[pos.tipoElemento === 'anexo' ? 'anexo' : 'apendice']) === grupo;
+      })),
+    }));
+  return texDosPosTextuais(elementos, bloco.dados, { glossario: ita });
 }
 
 /**
@@ -377,11 +395,16 @@ export function gerarTeX(
   const gabarito = gabaritoImpresso(material);
   const ctx = { numeros, perfil: escolhido.perfil, material, gabarito };
   const ctxOculto = { numeros: numerosOcultos, perfil: escolhido.perfil, material, gabarito };
+  // O que o autor pôs num apêndice ou anexo sai com ele, depois das referências.
+  const foraDosPosTextuais = geradorPosTextual(escolhido.perfil)
+    ? doc.blocks.filter((b) => !b.dados._posTextual) : doc.blocks;
+  const corpoDosBlocos = (blocos: BlocoExportavel[]): string =>
+    corpo({ ...docDoPerfil, blocks: blocos }, ctx, ctxOculto).join('\n').trim();
   const tex = preambulo(doc, escolhido)
     + '\n\\begin{document}\n\n'
-    + comNomeNasReferencias(corpo(docDoPerfil, ctx, ctxOculto).join('\n'), docVisivel, escolhido.perfil)
+    + comNomeNasReferencias(corpo({ ...docDoPerfil, blocks: foraDosPosTextuais }, ctx, ctxOculto).join('\n'), docVisivel, escolhido.perfil)
     + rodapeDeReferencias(docVisivel)
-    + posTextuais(docVisivel, escolhido.perfil)
+    + comNomeNasReferencias(posTextuais(docVisivel, escolhido.perfil, corpoDosBlocos), docVisivel, escolhido.perfil)
     + (escolhido.perfil === 'artbook' ? descargaDePranchas(docVisivel) : '')
     + '\n\\end{document}\n';
   return escolhido.perfil === 'usp-ifsc-en' ? rotulosEmIngles(tex) : tex;

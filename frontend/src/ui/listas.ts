@@ -44,10 +44,7 @@ import {
 } from '../blocks/prancha.mts';
 import { idParaPaginas, type GrupoDePagina, type PaginaPaginada } from './paginas-dos-blocos.mts';
 import { montarArvore } from './arvore-blocos.mts';
-import { gerarPaginasPosTextuaisUnip } from '../perfis/pretextuais-unip.mts';
-import { gerarPaginasPosTextuaisIta } from '../perfis/pretextuais-ita.mts';
-import { gerarPaginasPosTextuaisUspIfsc } from '../perfis/pretextuais-usp-ifsc.mts';
-import { gerarPaginasPosTextuaisUnifesp } from '../perfis/pretextuais-tese-unifesp.mts';
+import { geradorPosTextual } from '../perfis/paginas-pos-textuais.mts';
 import { esquemaPosTextual } from '../perfis/pos-textuais.mts';
 
 /** A seta de abrir/fechar de uma linha com filhos. */
@@ -281,18 +278,11 @@ export function criarListasDeBlocos({
     // onde soltar um bloco dentro dele.
     const esquemaPos = esquemaPosTextual(perfilAtivo);
     const ancoraPos = esquemaPos ? todosPretextuais.find((b) => b.tipo === esquemaPos.bloco) : undefined;
-    const geradoresPosTextuais: Record<string, (o: any) => any[]> = {
-      'tcc-unip': gerarPaginasPosTextuaisUnip,
-      'tg-ita': gerarPaginasPosTextuaisIta,
-      'tese-ita': gerarPaginasPosTextuaisIta,
-      'usp-ifsc': gerarPaginasPosTextuaisUspIfsc,
-      'usp-ifsc-en': gerarPaginasPosTextuaisUspIfsc,
-      'tese-unifesp': gerarPaginasPosTextuaisUnifesp,
-    };
-    if (esquemaPos && ancoraPos) {
+    const gerarPosTextuais = geradorPosTextual(perfilAtivo);
+    if (esquemaPos && ancoraPos && gerarPosTextuais) {
       const estrutura = ancoraPos;
       const mapaPaginas = idParaPaginas(paginas());
-      const elementosPosTextuais = geradoresPosTextuais[perfilAtivo]({
+      const elementosPosTextuais = gerarPosTextuais({
         id: estrutura.id, dados: estrutura.dados, blocos: st.doc.blocks, incluirDesativados: true,
       }) || [];
       for (const pos of elementosPosTextuais) {
@@ -323,7 +313,7 @@ export function criarListasDeBlocos({
           const ids = pertencentes.filter((b) => pagina === null || mapaPaginas.get(b.id) === pagina).map((b) => b.id);
           frag.appendChild(grupoDePagina(pagina, linhasDe({ pagina: pagina ?? null, ids }), {
             // A UNIFESP identifica por NÚMERO (`numero`), os outros por `letra`.
-            posTextual: { id: estrutura.id, campo: pos.campo, grupo: pos.grupo, letra: pos.letra ?? pos.numero,
+            posTextual: { id: estrutura.id, campo: pos.campo as string | undefined, grupo: pos.grupo, letra: (pos.letra ?? pos.numero) as string | undefined,
               tipoElemento: pos.tipoElemento, marcadorId: marker?.id },
             titulo: `${label}${pagina ? ` · página ${String(pagina).padStart(2, '0')}` : ''}`,
           }));

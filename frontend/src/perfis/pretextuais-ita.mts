@@ -350,6 +350,15 @@ export function gerarPaginasPosTextuaisIta({
   return saida;
 }
 
+/** As seções escritas dentro de um apêndice ou anexo (`A.1`, `A.1.1`…), para o sumário. */
+export function secoesDoPosTextual(blocos: ReadonlyArray<BlocoIta>, grupo: string): BlocoIta[] {
+  return blocos.filter((bloco) => {
+    const pos = bloco.dados?._posTextual as PosTextualIta | undefined;
+    return !!pos && !pos.marcador && pos.grupo === grupo
+      && ['secao', 'subsecao', 'subsubsecao', 'subsubsubsecao'].includes(bloco.tipo ?? '');
+  });
+}
+
 /**
  * A folha do Glossário.
  *
@@ -583,6 +592,9 @@ export function gerarPaginasPretextuaisIta({ id = '', blocks = [], dados = {}, n
   // outros perfis — e o glossário, que não tem letra, vem depois deles.
   for (const pagina of gerarPaginasPosTextuaisIta({ id, dados, blocos: blocks })) {
     entradasSumario.push(itemSumario({ id: pagina.id, tipo: 'pos-textual' }, '', renderizar(pagina.titulo)));
+    for (const secao of secoesDoPosTextual(blocks, pagina.grupo)) {
+      entradasSumario.push(itemSumario(secao, numeros.get(secao.id ?? '') || '', renderizar(texto(secao.dados?.titulo) || 'Sem título')));
+    }
   }
   const glossario = paginaGlossarioIta({ id, dados });
   if (glossario) entradasSumario.push(itemSumario({ id: glossario.id, tipo: 'pos-textual' }, '', renderizar(glossario.titulo)));

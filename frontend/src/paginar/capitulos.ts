@@ -408,6 +408,7 @@ export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas
     const titulo = `${escHtml(rotulo)} – <span ${tituloAtributos} data-campo="${pagina.tituloCampo}" data-placeholder="Título do ${tipoElemento}" contenteditable="true" spellcheck="false">${escHtml(pagina.textoTitulo)}</span>`;
     const posAttrs = `data-pos-textual-bloco="${escHtml(blocoPretextual?.id || '')}" data-pos-textual-campo="${pagina.campo}" data-pos-textual-grupo="${escHtml(pagina.grupo)}" data-pos-textual-letra="${escHtml(pagina.letra)}" data-pos-textual-tipo="${pagina.tipoElemento}"`;
     let texto: any[] = [];
+    const blocosDentro = blocosPosTextuais.get(pagina.grupo) || [];
     if (String(pagina.texto ?? '').trim()) {
       const { pedacos } = analisar(pagina.texto, contadorNotas, { prox: 0 });
       texto = [fatiaDePalavras({
@@ -419,14 +420,15 @@ export function montarCapitulos({ doc, registry, ctx, contadorNotas, refsCitadas
         },
         itens: palavras(pedacos), de: 0, ate: palavras(pedacos).length, continua: false,
       })];
-    } else {
+    } else if (!blocosDentro.length) {
+      // Com blocos dentro, o convite para escrever seria uma linha em branco antes deles.
       texto = [{
         id: pagina.id, tipo: TIPO_BLOCO.PARAGRAFO, nome: pagina.titulo,
         html: `<p class="par" data-id="${escHtml(pagina.blocoId)}" data-nome="${escHtml(pagina.titulo)}" data-campo="${pagina.campo}" ${posAttrs} data-placeholder="Escreva o conteúdo deste elemento." contenteditable="true" spellcheck="false"></p>`,
         notas: [], fatiar: null,
       }];
     }
-    for (const blocoPosTextual of blocosPosTextuais.get(pagina.grupo) || []) {
+    for (const blocoPosTextual of blocosDentro) {
       const definicao = registry[blocoPosTextual.tipo];
       if (definicao) texto.push(...definicao.fatias(blocoPosTextual, ctx));
     }

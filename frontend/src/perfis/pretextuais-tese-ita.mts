@@ -24,7 +24,7 @@
 // pacote que a instituição distribui para a pós.
 // ============================================================================
 
-import { normalizarAutores, entradasListasIta, temCoorientadorAtivo, gerarPaginasPosTextuaisIta, paginaGlossarioIta } from './pretextuais-ita.mts';
+import { normalizarAutores, entradasListasIta, temCoorientadorAtivo, gerarPaginasPosTextuaisIta, paginaGlossarioIta, secoesDoPosTextual } from './pretextuais-ita.mts';
 import type { BlocoIta, DadosIta, PaginaIta } from './pretextuais-ita.mts';
 import { dividirListaIta } from './pretextuais-ita-listas.mts';
 import { atributosDaParte, classeDaParte, dividirTextoIta, estiloDoResumoNoRegistro } from './texto-em-folhas-ita.mts';
@@ -300,6 +300,9 @@ export function gerarPaginasPretextuaisTeseIta({
   if (temReferencias) entradasSumario.push(itemSumario({ id: '__referencias', tipo: 'referencia' }, '', 'Referências'));
   for (const pagina of gerarPaginasPosTextuaisIta({ id, dados, blocos: blocks })) {
     entradasSumario.push(itemSumario({ id: pagina.id, tipo: 'pos-textual' }, '', renderizar(pagina.titulo)));
+    for (const secao of secoesDoPosTextual(blocks, pagina.grupo)) {
+      entradasSumario.push(itemSumario(secao, numeros.get(secao.id ?? '') || '', renderizar(texto(secao.dados?.titulo) || 'Sem título')));
+    }
   }
   const glossario = paginaGlossarioIta({ id, dados });
   if (glossario) entradasSumario.push(itemSumario({ id: glossario.id, tipo: 'pos-textual' }, '', renderizar(glossario.titulo)));

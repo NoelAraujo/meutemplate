@@ -48,6 +48,7 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
   const numerarPorCapitulo = tgIta || doc.estilo?.id === 'tese-ita' || doc.estilo?.id === 'nuwell-report';
   const contagemPorCapitulo: Record<string, number> = { figura: 0, equacao: 0, tabela: 0, quadro: 0 };
   const contagensPosTextuais = new Map<string, any>();
+  const contagemPorLetra = new Map<string, number>();
 
   /** Etiqueta escrita pelo usuário -> o que o `\ref{}` resolve. */
   // O template em inglês (USP IFSC-en) nomeia os objetos em inglês: "Figure 1",
@@ -79,7 +80,19 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
     if (escrito) return escrito;
     return String(b.dados.numero || '').trim() || String(contagem.capitulo);
   };
-  const proximoNumero = (tipo: string): string => {
+  /**
+   * Figura, tabela e equação de apêndice/anexo: onde a numeração recomeça por capítulo, ela
+   * recomeça também por letra ("Figura A.1"), como a `ita.cls` faz depois do `\appendix`.
+   */
+  const proximoNumero = (tipo: string, b: any): string => {
+    const pos = b.dados?._posTextual;
+    if (numerarPorCapitulo && pos) {
+      const letra = String(pos.letra || 'A').toLocaleUpperCase('pt-BR');
+      const chave = `${pos.tipoElemento}:${letra}:${tipo}`;
+      const ordem = (contagemPorLetra.get(chave) ?? 0) + 1;
+      contagemPorLetra.set(chave, ordem);
+      return `${letra}.${ordem}`;
+    }
     contagem[tipo] += 1;
     if (!numerarPorCapitulo) return String(contagem[tipo]);
     contagemPorCapitulo[tipo] += 1;
@@ -177,19 +190,19 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
       numeros.set(b.id, `${prefixoAtual()}.${contagem.secao}.${contagem.subsecao}.${contagem.subsubsecao}.${contagem.subsubsubsecao}`);
     },
     figura(b) {
-      const numero = proximoNumero('figura');
+      const numero = proximoNumero('figura', b);
       numeros.set(b.id, `${N('Figura')} ${numero}`);
       registrarRotulo(b.dados.etiqueta, 'figura', 'Figura', numero, b.id);
     },
     'linha-do-tempo'(b) {
-      const numero = proximoNumero('figura');
+      const numero = proximoNumero('figura', b);
       numeros.set(b.id, `${N('Figura')} ${numero}`);
       registrarRotulo(b.dados.etiqueta, 'figura', N('Figura'), numero, b.id);
     },
     'diagrama-cuda'(b) {
       // O autor escreveu "Diagrama", não "Figura": o número e o `\ref` usam o
       // MESMO nome que a legenda da folha (antes saía "Diagrama Figura 1").
-      const numero = proximoNumero('figura');
+      const numero = proximoNumero('figura', b);
       numeros.set(b.id, `${N('Diagrama')} ${numero}`);
       registrarRotulo(b.dados.etiqueta, 'figura', N('Diagrama'), numero, b.id);
     },
@@ -203,7 +216,7 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
       if (b.dados?.noTexto || (doc.estilo?.id && doc.estilo.id !== 'artbook')) {
         const figuras = linhasComFigura(b.dados);
         if (figuras.length) {
-          const numero = proximoNumero('figura');
+          const numero = proximoNumero('figura', b);
           numeros.set(b.id, `${N('Figura')} ${numero}`);
           registrarRotulo(b.dados?.etiqueta, 'figura', 'Figura', numero, b.id);
           figuras.forEach((linha, i) => {
@@ -222,7 +235,7 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
       // célula vira rótulo do documento, como a do bloco Figura.
       for (const linha of b.dados.linhas || []) {
         if (linha.figura) {
-          const numero = proximoNumero('figura');
+          const numero = proximoNumero('figura', b);
           numeros.set(`${b.id}:${linha.id}:figura`, `${N('Figura')} ${numero}`);
           registrarRotulo(linha.figura.etiqueta, 'figura', 'Figura',
             numero, b.id);
@@ -234,14 +247,14 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
       }
     },
     cronograma(b) {
-      const numero = proximoNumero('tabela');
+      const numero = proximoNumero('tabela', b);
       numeros.set(b.id, `${N('Tabela')} ${numero}`);
       registrarRotulo(b.dados.etiqueta, 'tabela', 'Tabela', numero, b.id);
     },
     tabela(b) {
       const quadro = b.dados.tipoTabela === 'quadro';
       const nome = quadro ? 'Quadro' : 'Tabela';
-      const numero = proximoNumero(quadro ? 'quadro' : 'tabela');
+      const numero = proximoNumero(quadro ? 'quadro' : 'tabela', b);
       numeros.set(b.id, `${N(nome)} ${numero}`);
       registrarRotulo(b.dados.etiqueta, 'tabela', nome, numero, b.id);
     },
@@ -251,7 +264,7 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
       // N" da legenda bater com o resto do livro. O número da equação deixa de
       // existir aqui — a equação agora é a legenda, não um display numerado.
       if (normalizarFigura(b.dados.figura)) {
-        const numero = proximoNumero('figura');
+        const numero = proximoNumero('figura', b);
         numeros.set(b.id, `${N('Figura')} ${numero}`);
         registrarRotulo(b.dados.etiqueta, 'figura', 'Figura', numero, b.id);
         return;
@@ -261,7 +274,7 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
       const numerada = String(b.dados.numerada || 'nao') === 'sim'
         || String(b.dados.rotulo || '').trim() !== '';
       if (!numerarPorCapitulo && !numerada) { numeros.set(b.id, ''); return; }
-      const numero = proximoNumero('equacao');
+      const numero = proximoNumero('equacao', b);
       numeros.set(b.id, numero);
       registrarRotulo(b.dados.etiqueta, 'equacao', 'Equação', numero, b.id);
     },
@@ -277,7 +290,13 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
     // o identifica é a LETRA (APÊNDICE B), que sai do `_posTextual`. Antes esta
     // guarda era só do TCC UNIP — o ITA, que entrou no mesmo mecanismo, contava
     // o apêndice como "2 Introdução"-style.
-    if (b.dados?._posTextual?.marcador) continue;
+    if (b.dados?._posTextual?.marcador) {
+      registrarRotulo(b.dados.etiqueta, b.tipo, '', String(b.dados._posTextual.letra || ''), b.id);
+      continue;
+    }
+    // O elemento A mora no bloco pré-textual, com a etiqueta ao lado do título.
+    if (b.dados?.temApendice === true) registrarRotulo(b.dados.etiquetaApendice, TIPO_BLOCO.CAPITULO, '', 'A', b.id);
+    if (b.dados?.temAnexo === true) registrarRotulo(b.dados.etiquetaAnexo, TIPO_BLOCO.CAPITULO, '', 'A', b.id);
     numeradores[b.tipo]?.(b);
     if (TITULOS.has(b.tipo)) registrarRotulo(b.dados?.etiqueta, b.tipo, '', numeros.get(b.id) ?? '', b.id);
   }

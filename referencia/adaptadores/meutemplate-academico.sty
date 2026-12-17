@@ -278,17 +278,32 @@
 \providecommand{\mtoNumeroPos}[1]{\Alph{#1}}
 \providecommand{\mtoFormatoPos}[3]{\MakeUppercase{#1~#2~--~#3}}
 \providecommand{\mtoTituloPosFormato}{\centering\bfseries\normalsize}
-\newcommand{\mto@tituloPos}[1]{%
+% Dentro de um apêndice ou anexo, seção é "A.1" (e figura também, onde o adaptador
+% numera por capítulo: `\mtoZeraFlutuantesPos`). O `\label` guarda a letra.
+\providecommand{\mtoZeraFlutuantesPos}{}
+\renewcommand{\themtoApendice}{\mtoNumeroPos{mtoApendice}}
+\renewcommand{\themtoAnexo}{\mtoNumeroPos{mtoAnexo}}
+\newcommand{\mto@abrePos}[1]{%
   \mtoQuebraPos
+  \refstepcounter{#1}%
+  \@ifundefined{chapter}%
+    {\setcounter{subsection}{0}%
+     \expandafter\gdef\expandafter\thesection\expandafter{\csname the#1\endcsname}%
+     \gdef\theHsection{#1.\arabic{#1}}}%
+    {\setcounter{section}{0}%
+     \expandafter\gdef\expandafter\thechapter\expandafter{\csname the#1\endcsname}%
+     \gdef\theHchapter{#1.\arabic{#1}}}%
+  \mtoZeraFlutuantesPos}
+\newcommand{\mto@tituloPos}[1]{%
   \@ifundefined{chapter}%
     {\addcontentsline{toc}{section}{#1}}%
     {\addcontentsline{toc}{chapter}{#1}}%
   {\mtoTituloPosFormato\setlength{\parindent}{0pt}#1\par}\vspace{1.5\baselineskip}}
-\newcommand{\mtoapendice}[1]{\stepcounter{mtoApendice}%
+\newcommand{\mtoapendice}[1]{\mto@abrePos{mtoApendice}%
   \mto@tituloPos{\mtoFormatoPos{Apêndice}{\mtoNumeroPos{mtoApendice}}{#1}}}
-\newcommand{\mtoanexo}[1]{\stepcounter{mtoAnexo}%
+\newcommand{\mtoanexo}[1]{\mto@abrePos{mtoAnexo}%
   \mto@tituloPos{\mtoFormatoPos{Anexo}{\mtoNumeroPos{mtoAnexo}}{#1}}}
-\newcommand{\mtoglossario}[1]{\mto@tituloPos{#1}}
+\newcommand{\mtoglossario}[1]{\mtoQuebraPos\mto@tituloPos{#1}}
 
 % ---------------------------------------------------------------------------
 % Referências. Mesma estrutura do artbook.cls (`\referencias`), mas com o estilo

@@ -100,6 +100,9 @@
 
 % --- Pós-textuais com a forma da classe: "APÊNDICE A – título".
 \renewcommand{\mtoFormatoPos}[3]{\MakeUppercase{#1}~#2~--~#3}
+% Figura, tabela e equação do apêndice recomeçam com a letra dele ("Figura A.1").
+\renewcommand{\mtoZeraFlutuantesPos}{%
+  \setcounter{figure}{0}\setcounter{table}{0}\setcounter{equation}{0}}
 
 % --- Banca da TESE: a classe imprime a folha "Composição da Banca" sempre, só
 % com o orientador quando não há `\examiner`. A folha do editor não a desenha
