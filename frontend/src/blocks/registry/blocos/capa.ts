@@ -14,6 +14,7 @@ export const capa: DefinicaoBloco = {
   dicaInline: 'Capa em página inteira (sem número de página). Clique em qualquer campo para editar diretamente na folha.',
   fields: [
     { key: 'etiqueta', label: 'Categoria / selo', tipo: TIPO_CAMPO.TEXTO, inline: true, dica: 'ex.: WHITE PAPER, RELATÓRIO TÉCNICO' },
+    { key: 'cabecalho', label: 'Cabeçalho das páginas', tipo: TIPO_CAMPO.TEXTO, dica: 'texto à esquerda no topo das páginas (vazio = usa o selo)' },
     { key: 'titulo', label: 'Título', tipo: TIPO_CAMPO.AREA, inline: true },
     { key: 'subtitulo', label: 'Subtítulo', tipo: TIPO_CAMPO.TEXTO, inline: true },
     { key: 'descricao', label: 'Tipo / autoria', tipo: TIPO_CAMPO.TEXTO, inline: true, dica: 'ex.: Monografia técnica ilustrada' },

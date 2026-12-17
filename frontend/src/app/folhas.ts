@@ -40,6 +40,26 @@ function cabecalhoCorrenteHTML(p: Pick<PaginaFinal, "cabecalhoCorrente" | "numer
     + `<span class="pagina">${esc(p.numeroCorrente)}</span></div>`;
 }
 
+function nuwellCabecalhoRodapeHTML(p: PaginaFinal, perfil: string): string | null {
+  if (perfil !== 'nuwell-report') return null;
+  if (p.semFolio || p.paginaEspecial?.semFolio) return '';
+  const capa = st.doc.blocks.find((b) => b.tipo === TIPO_BLOCO.CAPA);
+  const cabEsq = String(capa?.dados?.cabecalho || capa?.dados?.etiqueta || 'NUWELL / REPORT').trim();
+  const rodEsq = String(capa?.dados?.titulo || st.doc.metadadosAcademicos?.titulo || 'Nuwell-Report').trim();
+  const num = p.folioSimples || p.numeroCorrente || String(p.numero || '');
+  const topo = p.cabecalhoCorrente
+    ? `<header class="nr-cabecalho" aria-hidden="true">`
+      + `<span class="nr-cab-esq">${esc(cabEsq)}</span>`
+      + `<span class="nr-cab-dir">${esc(p.cabecalhoCorrente)}</span></header>`
+    : '';
+  const rodape = num
+    ? `<footer class="nr-rodape" aria-hidden="true">`
+      + `<span class="nr-rod-esq">${esc(rodEsq)}</span>`
+      + `<span class="nr-rod-dir">${esc(num)}</span></footer>`
+    : '';
+  return topo + rodape;
+}
+
 function desenharFolhas(paginas: PaginaFinal[]) {
   estado.inserterInline?.fechar();
   elPaginas.innerHTML = '';
@@ -103,8 +123,10 @@ function desenharFolhas(paginas: PaginaFinal[]) {
     }
 
     // Numa folha com cabeçalho corrente o número vive nele — o fólio do canto
-    // sairia repetido.
-    sec.innerHTML = (cabecalhoCorrenteHTML(p) || folioHTML(p))
+    // sairia repetido. No Nuwell-Report o cabeçalho e o rodapé são próprios.
+    const perfilFolha = document.documentElement.dataset.perfilDocumento || 'artbook';
+    const adornoFolha = nuwellCabecalhoRodapeHTML(p, perfilFolha) ?? (cabecalhoCorrenteHTML(p) || folioHTML(p));
+    sec.innerHTML = adornoFolha
       + `<div class="mancha">${p.capitulo || ''}<div class="grade">`
       + `<div class="coluna coluna-nota"></div><div class="coluna coluna-texto"></div>`
       + '</div></div>';
