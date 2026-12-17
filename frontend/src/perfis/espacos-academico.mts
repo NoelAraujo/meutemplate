@@ -50,9 +50,13 @@ export const ESPACOS_ACADEMICO: Record<TipoBlocoAcademico, EspacosBlocoAcademico
  * `-3,25ex`/`1,5ex`, com `\parskip` de 6 pt). Os números abaixo são os que fazem o
  * editor reproduzir essas distâncias com as caixas dos títulos da ita.cls.
  */
-export const ESPACOS_ITA: Record<TipoBlocoAcademico, EspacosBlocoAcademico> = {
+export const ESPACOS_ITA: Record<TipoBlocoAcademico | 'tabela', EspacosBlocoAcademico> = {
   secao: { antes: 30.2, depois: 17.8 },
   subsecao: { antes: 27.2, depois: 14.3 },
   subsubsecao: { antes: 27.2, depois: 14.3 },
   subsubsubsecao: { antes: 27.2, depois: 14.3 },
+  // Tabela (legenda em cima): texto -> legenda 29 pt de linha-base a linha-base,
+  // tabela -> legenda 38,6 pt e tabela -> texto 55 pt. O vão é o MAIOR dos dois
+  // lados; 31 pt é o meio-termo entre o que vem depois (legenda, 25; texto, 37).
+  tabela: { antes: 16, depois: 31 },
 };
