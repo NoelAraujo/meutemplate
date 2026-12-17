@@ -46,10 +46,11 @@
       if (appPronto && !raiz.querySelector('#ribbon-carregando')) { tirarEsqueleto(); vigia.disconnect(); }
     });
     vigia.observe(raiz, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
-    iniciarEditorCompleto()
-      .catch(e => { erro = e.message; })
-      .finally(() => { vigia.disconnect(); tirarEsqueleto(); });
+    // Resolver aqui só diz que os módulos baixaram: o boot do app.ts continua
+    // (fontes, paginação) e quem avisa o fim dele é o #status, no vigia acima.
+    iniciarEditorCompleto().catch(e => { erro = e.message; vigia.disconnect(); tirarEsqueleto(); });
     return () => {
+      vigia.disconnect();
       acoesBarra.abort();
       unmount(chamada);
       unmount(conta);

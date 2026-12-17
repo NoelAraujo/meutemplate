@@ -2127,14 +2127,19 @@ button.perigo:hover:not(:disabled) { background: var(--ui-erro); border-color: v
 .cartao-projeto.esqueleto .projeto-vitrine { height: 148px; }
 .esqueleto-texto { display: flex; flex-direction: column; gap: 7px; }
 .esqueleto-barra {
-  height: 9px; border-radius: 4px;
-  background: linear-gradient(90deg, var(--ui-linha) 0%, var(--ui-painel) 45%, var(--ui-linha) 90%);
-  background-size: 220% 100%;
+  position: relative; overflow: hidden; display: block;
+  height: 9px; border-radius: 4px; background: var(--ui-linha);
+}
+/* O brilho anda por `transform` (compositor): com `background-position` ele
+   congelava justamente enquanto o JS do boot ocupava a thread principal. */
+.esqueleto-barra::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent, var(--ui-painel), transparent);
   animation: esqueleto-corre 1.2s linear infinite;
 }
 .esqueleto-barra.curta { width: 38%; }
-@keyframes esqueleto-corre { from { background-position: 120% 0; } to { background-position: -120% 0; } }
-@media (prefers-reduced-motion: reduce) { .esqueleto-barra { animation: none; } }
+@keyframes esqueleto-corre { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .esqueleto-barra::after { animation: none; opacity: 0; } }
 
 /* --- Spinner e esqueleto da folha ------------------------------------------ */
 .spinner {
@@ -2164,10 +2169,7 @@ button.carregando::before {
 .folha-esqueleto .esqueleto-barra { height: 10px; }
 .folha-esqueleto .esqueleto-barra.titulo { height: 18px; width: 55%; margin-bottom: 14px; }
 .carregando-rotulo { order: -1; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--ui-suave); }
-.folha-esqueleto .esqueleto-barra {
-  background: linear-gradient(90deg, var(--ui-linha) 0%, var(--ui-linha-forte) 50%, var(--ui-linha) 100%);
-  background-size: 220% 100%;
-}
+.folha-esqueleto .esqueleto-barra { background: var(--ui-linha-forte); }
 
 /* Estado vazio: ícone, o que é o espaço, e a ação — aqui, não numa barra. */
 .projetos-vazio {
