@@ -13,14 +13,23 @@ type Grupo = {
 };
 const alvo = (seletor: string, rotulo: string): Comando => ({ seletor, rotulo });
 const inserir = (tipo: string, rotulo: string): Comando => ({ insercao: tipo, rotulo });
+const categoriasEditor = ['Arquivo', 'Início', 'Inserir', 'Layout', 'Revisão', 'Exibir', 'Aparência', 'IA'];
 function catalogo(): Grupo[] {
     const grupos: Grupo[] = [
         { categoria: 'Início', titulo: 'Área de transferência', comandos: [{ rotulo: 'Colar', clipboard: 'colar', principal: true }, { rotulo: 'Copiar', clipboard: 'copiar' }] },
         { categoria: 'Início', titulo: 'Histórico', comandos: [alvo('#desfazer', 'Desfazer'), alvo('#refazer', 'Refazer')] },
+        { categoria: 'Início', titulo: 'Formatação', comandos: [
+            { seletor: '#fmt-barra [aria-controls="fmt-fontes"]', rotulo: 'Fonte', formato: true },
+            { seletor: '[data-fmt="bold"]', rotulo: 'Negrito', formato: true },
+            { seletor: '[data-fmt="italic"]', rotulo: 'Itálico', formato: true },
+            { seletor: '[data-fmt="underline"]', rotulo: 'Sublinhado', formato: true },
+        ] },
         { categoria: 'Início', titulo: 'Texto', comandos: [{ ...inserir('paragrafo', 'Parágrafo'), principal: true }, { ...inserir('secao', 'Título'), submenu: true, simbolo: 'type-h1', principal: true }, { ...inserir('lista', 'Lista'), principal: true }] },
+        { categoria: 'Início', titulo: 'Painéis', comandos: [{ rotulo: 'Inspetor', painel: 'inspetor' }] },
         { categoria: 'Exibir', titulo: 'Painéis', comandos: [{ rotulo: 'Estrutura', painel: 'estrutura' }, { rotulo: 'Inspetor', painel: 'inspetor' }] },
         { categoria: 'Aparência', titulo: 'Aparência', comandos: [{ rotulo: 'Cores e fundos', aparencia: true }] }
     ];
+
     const porGrupo = new Map<string, Grupo>();
     for (const item of obterComandosInsercao()?.listar() ?? []) {
         let grupo = porGrupo.get(item.grupo);
@@ -46,7 +55,7 @@ function catalogo(): Grupo[] {
         }
         salvar();
     }
-    const ordem = ['Arquivo', 'Início', 'Inserir', 'Layout', 'Revisão', 'Exibir', 'Aparência', 'IA'];
+    const ordem = categoriasEditor;
     return grupos.sort((a, b) => ordem.indexOf(a.categoria) - ordem.indexOf(b.categoria));
 }
 export interface RibbonEditor {
@@ -86,18 +95,12 @@ export function montarRibbonEditor(): RibbonEditor {
     let grupos = catalogo();
     function desenharGrupos(): void {
     comandos.clear(); faixa.replaceChildren();
-    let categoriaAnterior: string | undefined;
     for (const grupo of grupos) {
-        if (categoriaAnterior && categoriaAnterior !== grupo.categoria) {
-            const separador = document.createElement('div');
-            separador.className = 'ribbon-categoria-separador';
-            separador.setAttribute('aria-hidden', 'true');
-            faixa.append(separador);
-        }
-        categoriaAnterior = grupo.categoria;
+        if (!grupo.comandos.length) continue;
         const card = document.createElement('section');
         card.className = 'ribbon-grupo';
         card.dataset.categoria = grupo.categoria;
+        if (grupo.categoria === 'Início' && grupo.titulo === 'Painéis') card.classList.add('ribbon-inspetor');
         card.setAttribute('aria-label', grupo.categoria + ': ' + grupo.titulo);
         const h = document.createElement('h2');
         h.className = 'ribbon-grupo-titulo';
@@ -115,6 +118,10 @@ export function montarRibbonEditor(): RibbonEditor {
             const label = document.createElement('span');
             label.textContent = c.rotulo;
             b.append(label);
+            if (c.formato) {
+                b.setAttribute('aria-label', c.rotulo);
+                b.innerHTML = ({ Fonte: 'Fonte ▾', Negrito: '<b>N</b>', Itálico: '<i>I</i>', Sublinhado: '<u>S</u>' } as Record<string,string>)[c.rotulo];
+            }
             b.title = c.rotulo;
             b.dataset.ribbonTarget = c.seletor ?? (c.insercao ? `inserir:${c.insercao}` : c.clipboard ? `clipboard:${c.clipboard}` : c.aparencia ? 'aparencia' : `painel:${c.painel}`);
             if (c.submenu) { b.setAttribute('aria-haspopup', 'dialog'); b.setAttribute('aria-expanded', 'false'); }
@@ -133,12 +140,6 @@ export function montarRibbonEditor(): RibbonEditor {
     let categoriaAtual = 'Início';
     let recolhido = false;
     let animacao: Animation | null = null;
-    const MARGEM_DA_SETA = 44;
-    let rolagemProgramada = false;
-    let rolagemTimer: ReturnType<typeof setTimeout> | undefined;
-    let quadroRolagem = 0;
-    let quadroDeslize = 0;
-    let aoChegar: (() => void) | null = null;
     function definirRecolhimento(fechar: boolean): void {
         if (recolhido === fechar) return;
         const alturaAtual = shell.hidden ? 0 : shell.getBoundingClientRect().height;
@@ -165,110 +166,29 @@ export function montarRibbonEditor(): RibbonEditor {
             animacao = null;
         };
     }
-    function marcarCategoria(nome: string): void {
+    function atualizarGrupos(): void {
+        for (const grupo of faixa.querySelectorAll<HTMLElement>('.ribbon-grupo')) {
+            grupo.hidden = grupo.dataset.categoria !== categoriaAtual ||
+                !grupo.querySelector('.ribbon-ferramenta:not([hidden])');
+        }
+        atualizarSetas();
+    }
+    function selecionarCategoria(nome: string, expandir = true): void {
+        if (categoriaAtual !== nome) {
+            obterComandosInsercao()?.fechar();
+            faixa.scrollLeft = 0;
+        }
         categoriaAtual = nome;
-        for (const botao of tabs) botao.setAttribute('aria-expanded', String(!recolhido && botao.textContent === nome));
-        for (const b of tabs)
-            b.setAttribute('aria-pressed', String(b.textContent === nome));
-        for (const c of faixa.querySelectorAll<HTMLElement>('.ribbon-grupo')) {
-            const ativo = c.dataset.categoria === nome;
-            c.classList.toggle('iluminado', ativo);
-            c.classList.toggle('discreto', !ativo);
+        for (const tab of tabs) {
+            const ativa = tab.textContent === nome;
+            tab.setAttribute('aria-pressed', String(ativa));
+            tab.setAttribute('aria-expanded', String(ativa && (expandir || !recolhido)));
+            if (ativa) tab.scrollIntoView({block:'nearest', inline:'nearest'});
         }
-    }
-    /** Centraliza a categoria quando ela cabe; maior que a área útil, ela começa logo depois da seta. */
-    function posicaoDaCategoria(nome: string): number | null {
-        const visiveis = [...faixa.querySelectorAll<HTMLElement>('.ribbon-grupo')].filter(c => c.dataset.categoria === nome && !c.hidden);
-        if (!visiveis.length)
-            return null;
-        const base = faixa.getBoundingClientRect().left - faixa.scrollLeft;
-        const inicio = visiveis[0].getBoundingClientRect().left - base;
-        const fim = visiveis[visiveis.length - 1].getBoundingClientRect().right - base;
-        return fim - inicio <= faixa.clientWidth - 2 * MARGEM_DA_SETA ? (inicio + fim - faixa.clientWidth) / 2 : inicio - MARGEM_DA_SETA;
-    }
-    function pararDeslize(): void {
-        cancelAnimationFrame(quadroDeslize);
-        quadroDeslize = 0;
-    }
-    function chegou(): void {
-        const acao = aoChegar;
-        aoChegar = null;
-        acao?.();
-    }
-    /** Mesmo relógio do CSS: a duração vira --ribbon-troca e a curva é a de --ribbon-curva. */
-    function deslizar(destino: number, duracao: number): void {
-        pararDeslize();
-        const inicio = faixa.scrollLeft, percurso = destino - inicio;
-        let comeco: number | null = null;
-        const passo = (agora: number) => {
-            comeco ??= agora;
-            const t = Math.min(1, (agora - comeco) / duracao);
-            const curva = t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
-            faixa.scrollLeft = inicio + percurso * curva;
-            if (t < 1) {
-                quadroDeslize = requestAnimationFrame(passo);
-                return;
-            }
-            quadroDeslize = 0;
-            soltarRolagem(120);
-            chegou();
-        };
-        quadroDeslize = requestAnimationFrame(passo);
-    }
-    function soltarRolagem(espera: number): void {
-        clearTimeout(rolagemTimer);
-        rolagemTimer = setTimeout(() => { rolagemProgramada = false; }, espera);
-    }
-    function selecionarCategoria(nome: string, expandir = true, comportamento: ScrollBehavior = movimento(), depois?: () => void) {
-        // Outra escolha do autor desfaz o que esperava a chegada; um reposicionamento automático, não.
-        if (depois || comportamento !== 'auto')
-            aoChegar = depois ?? null;
+        atualizarGrupos();
         if (expandir) definirRecolhimento(false);
-        const left = posicaoDaCategoria(nome);
-        const destino = left === null ? faixa.scrollLeft : Math.max(0, Math.min(left, faixa.scrollWidth - faixa.clientWidth));
-        // Percurso longo pede mais tempo; a transição do destaque usa a mesma duração.
-        const duracao = comportamento === 'smooth' ? Math.round(Math.min(620, 300 + Math.abs(destino - faixa.scrollLeft) * .1)) : 0;
-        root.style.setProperty('--ribbon-troca', duracao + 'ms');
-        marcarCategoria(nome);
-        if (left === null) {
-            chegou();
-            return;
-        }
-        // A rolagem programada não pode trocar a aba escolhida pelo caminho.
-        rolagemProgramada = true;
-        clearTimeout(rolagemTimer);
-        if (duracao) {
-            deslizar(destino, duracao);
-            return;
-        }
-        pararDeslize();
-        faixa.scrollLeft = destino;
-        soltarRolagem(120);
-        chegou();
     }
-    /** Deslizar à mão: vale a categoria da peça no centro da faixa, ou a primeira/última nas pontas. */
-    function acompanharRolagem(): void {
-        if (recolhido || rolagemProgramada)
-            return;
-        const visiveis = [...faixa.querySelectorAll<HTMLElement>('.ribbon-grupo')].filter(c => !c.hidden);
-        if (!visiveis.length)
-            return;
-        let alvoDaRolagem = visiveis[0];
-        if (faixa.scrollLeft + faixa.clientWidth >= faixa.scrollWidth - 2)
-            alvoDaRolagem = visiveis[visiveis.length - 1];
-        else if (faixa.scrollLeft > 2) {
-            const caixa = faixa.getBoundingClientRect(), centro = caixa.left + caixa.width / 2;
-            let menor = Infinity;
-            for (const c of visiveis) {
-                const r = c.getBoundingClientRect();
-                const distancia = centro < r.left ? r.left - centro : centro > r.right ? centro - r.right : 0;
-                if (distancia < menor) { menor = distancia; alvoDaRolagem = c; }
-            }
-        }
-        if (alvoDaRolagem.dataset.categoria && alvoDaRolagem.dataset.categoria !== categoriaAtual)
-            marcarCategoria(alvoDaRolagem.dataset.categoria);
-    }
-    for (const nome of [...new Set(grupos.map(g => g.categoria))]) {
+    for (const nome of categoriasEditor) {
         const b = document.createElement('button');
         b.type = 'button';
         b.textContent = nome;
@@ -305,7 +225,7 @@ export function montarRibbonEditor(): RibbonEditor {
     }
     root.addEventListener('mousedown', e => {
         // Também fora da categoria ativa: trocar de categoria não pode apagar a seleção do texto.
-        const b = e.target instanceof Element ? e.target.closest<HTMLElement>('.ribbon-ferramenta, .ribbon-grupo.discreto') : null;
+        const b = e.target instanceof Element ? e.target.closest<HTMLElement>('.ribbon-ferramenta, .ribbon-categorias button') : null;
         if (b)
             e.preventDefault();
     }, { signal });
@@ -398,28 +318,9 @@ export function montarRibbonEditor(): RibbonEditor {
     }
     faixa.addEventListener('click', e => {
         const alvoDoClique = e.target instanceof Element ? e.target : null;
-        const card = alvoDoClique?.closest<HTMLElement>('.ribbon-grupo');
-        const outraCategoria = card?.classList.contains('discreto') ? card.dataset.categoria : undefined;
         const b = alvoDoClique?.closest<HTMLButtonElement>('.ribbon-ferramenta');
         const c = b && !b.disabled ? comandos.get(b) : undefined;
-        if (!b || !c) {
-            // Comando desativado ou espaço livre da peça: só traz a categoria para o centro.
-            if (outraCategoria)
-                selecionarCategoria(outraCategoria);
-            return;
-        }
-        if (!outraCategoria) {
-            acionarComando(b, c);
-            return;
-        }
-        // O painel do submenu é posicionado uma vez, a partir do botão, e não segue a
-        // rolagem: nesse caso ele só abre quando o botão termina de deslizar.
-        if (c.submenu) {
-            selecionarCategoria(outraCategoria, true, movimento(), () => acionarComando(b, c));
-            return;
-        }
-        selecionarCategoria(outraCategoria);
-        acionarComando(b, c);
+        if (b && c) acionarComando(b, c);
     }, { signal });
     function atualizarSetas() {
         anterior.disabled = faixa.scrollLeft <= 2;
@@ -448,28 +349,11 @@ export function montarRibbonEditor(): RibbonEditor {
                 b.removeAttribute('aria-pressed');
             b.title = alvo?.title || c.rotulo;
         }
-        for (const card of faixa.querySelectorAll<HTMLElement>('.ribbon-grupo'))
-            card.hidden = !card.querySelector('.ribbon-ferramenta:not([hidden])');
-        atualizarSetas();
+        atualizarGrupos();
     }
-    anterior.addEventListener('click', () => { assumirComAMao(); root.style.removeProperty('--ribbon-troca'); faixa.scrollBy({ left: -faixa.clientWidth * .75, behavior: movimento() }); }, { signal });
-    proxima.addEventListener('click', () => { assumirComAMao(); root.style.removeProperty('--ribbon-troca'); faixa.scrollBy({ left: faixa.clientWidth * .75, behavior: movimento() }); }, { signal });
-    faixa.addEventListener('scroll', () => {
-        atualizarSetas();
-        cancelAnimationFrame(quadroRolagem);
-        quadroRolagem = requestAnimationFrame(acompanharRolagem);
-    }, { signal, passive: true });
-    // Quem pega a faixa com a mão assume o movimento: o deslize automático para ali.
-    function assumirComAMao(): void {
-        if (!quadroDeslize)
-            return;
-        pararDeslize();
-        root.style.removeProperty('--ribbon-troca');
-        soltarRolagem(0);
-        chegou();
-    }
-    faixa.addEventListener('pointerdown', assumirComAMao, { signal, passive: true });
-    faixa.addEventListener('wheel', assumirComAMao, { signal, passive: true });
+    anterior.addEventListener('click', () => { faixa.scrollBy({ left: -faixa.clientWidth * .75, behavior: movimento() }); }, { signal });
+    proxima.addEventListener('click', () => { faixa.scrollBy({ left: faixa.clientWidth * .75, behavior: movimento() }); }, { signal });
+    faixa.addEventListener('scroll', atualizarSetas, { signal, passive: true });
     faixa.addEventListener('wheel', e => {
         if (e.shiftKey && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
             e.preventDefault();
@@ -480,21 +364,13 @@ export function montarRibbonEditor(): RibbonEditor {
     for (const alvo of document.querySelectorAll('#mobile-editor-menus,#fmt-barra,.barra-historico'))
         observer.observe(alvo, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled', 'hidden', 'aria-checked', 'aria-pressed', 'title'] });
     document.addEventListener('meutemplate:insercao-atualizada', () => {
-        grupos = catalogo(); desenharGrupos(); sincronizar(); selecionarCategoria(categoriaAtual, false, 'auto');
+        grupos = catalogo(); desenharGrupos(); sincronizar(); selecionarCategoria(categoriaAtual, false);
     }, { signal });
     for (const evento of ['artbook:historico', 'artbook:documento-renderizado']) document.addEventListener(evento, sincronizar, { signal });
-    let larguraDaFaixa = faixa.clientWidth;
-    const resize = new ResizeObserver(() => {
-        atualizarSetas();
-        if (faixa.clientWidth !== larguraDaFaixa && !recolhido) {
-            larguraDaFaixa = faixa.clientWidth;
-            selecionarCategoria(categoriaAtual, false, 'auto');
-        }
-    });
+    const resize = new ResizeObserver(atualizarSetas);
     resize.observe(faixa);
     sincronizar();
-    requestAnimationFrame(() => selecionarCategoria('Início', true, 'auto'));
-    // A fonte muda a largura das peças: reposiciona quando ela terminar de carregar.
-    void document.fonts?.ready.then(() => { if (!signal.aborted && !recolhido) selecionarCategoria(categoriaAtual, false, 'auto'); });
-    return { selecionarCategoria, destruir() { animacao?.cancel(); controller.abort(); clearTimeout(feedbackTimer); clearTimeout(rolagemTimer); cancelAnimationFrame(quadroRolagem); pararDeslize(); observer.disconnect(); resize.disconnect(); root.remove(); delete document.documentElement.dataset.ribbonEditor; } };
+    selecionarCategoria('Início');
+    void document.fonts?.ready.then(() => { if (!signal.aborted) atualizarSetas(); });
+    return { selecionarCategoria, destruir() { animacao?.cancel(); controller.abort(); clearTimeout(feedbackTimer); observer.disconnect(); resize.disconnect(); root.remove(); delete document.documentElement.dataset.ribbonEditor; } };
 }
