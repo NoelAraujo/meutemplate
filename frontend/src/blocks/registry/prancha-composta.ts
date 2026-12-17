@@ -79,7 +79,7 @@ export function fatiasDaPranchaComposta(bloco: BlocoComum, ctx: ContextoBloco): 
           + `<span class="subfigura-descricao${pontuacao ? ' com-pontuacao' : ''}"${editavel(bloco, campo)} data-placeholder="Descrição da parte">${texto}</span></div>`
         : '';
       return {
-        imagem: `<div class="subfigura subfigura-${esc(tipo)}" style="grid-column:span ${spans[indice] * colunasEfetivas / 12}"${atributos}>${rotulo}${desenho}`
+        imagem: `<div class="subfigura subfigura-${esc(tipo)}${pontuacao ? ' subfigura-tela' : ''}" style="grid-column:span ${spans[indice] * colunasEfetivas / 12}"${atributos}>${rotulo}${desenho}`
           + (fonte ? `<div class="credito"${editavel(bloco, creditoCampo)}>${marca(credito, creditoCampo)}</div>` : '') + '</div>',
         legenda: '',
       };

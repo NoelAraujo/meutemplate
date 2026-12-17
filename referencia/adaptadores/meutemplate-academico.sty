@@ -91,6 +91,36 @@
 }
 \newcommand{\subheading}[2]{\mtoTituloSecundario{#2}}
 
+% Níveis abaixo da seção: \mtoSubtitulo{3|4|5}{número}{título}. O padrão é o da
+% `article`, em que o capítulo é \section; onde ele é \chapter (ITA, USP) o
+% adaptador sobe tudo um nível.
+\providecommand{\mtoTituloTerciario}[1]{\subsubsection{#1}}
+\providecommand{\mtoTituloQuaternario}[1]{\paragraph{#1}}
+\providecommand{\mtoTituloQuinario}[1]{\subparagraph{#1}}
+\newcommand{\mtoSubtitulo}[3]{%
+  \ifcase#1\or\or\or\mtoTituloTerciario{#3}\or\mtoTituloQuaternario{#3}\else\mtoTituloQuinario{#3}\fi}
+% Na `article` o 4.º e o 5.º níveis são corridos (o texto segue na mesma linha)
+% e sem número; a folha os desenha como título, numerados.
+\@ifclassloaded{article}{%
+  \setcounter{secnumdepth}{5}%
+  \renewcommand{\paragraph}{\@startsection{paragraph}{4}{\z@}%
+    {2.25ex \@plus 1ex \@minus .2ex}{1ex \@plus .2ex}{\normalfont\normalsize\bfseries}}%
+  \renewcommand{\subparagraph}{\@startsection{subparagraph}{5}{\z@}%
+    {2.25ex \@plus 1ex \@minus .2ex}{1ex \@plus .2ex}{\normalfont\normalsize\bfseries}}%
+}{}
+
+% A `memoir` (USP) não tem o `titlepage`, que o bloco Capa usa.
+\@ifundefined{titlepage}{%
+  \newenvironment{titlepage}{\clearpage\thispagestyle{empty}}{\clearpage}}{}
+
+% Título sem número e fora da contagem ("Resumo"), mas no sumário e no
+% cabeçalho: abaixo do `secnumdepth` a classe não numera nem avança o contador.
+\newcounter{mtoProfundidade}
+\newcommand{\mtoSemNumero}[1]{%
+  \setcounter{mtoProfundidade}{\value{secnumdepth}}\setcounter{secnumdepth}{-1}%
+  #1%
+  \setcounter{secnumdepth}{\value{mtoProfundidade}}}
+
 % A grade de duas colunas do artbook não existe em uma coluna: vira nada. O
 % gerador cerca TODO capítulo com ela (ver `exportar.ts`), então os três
 % comandos têm de existir.

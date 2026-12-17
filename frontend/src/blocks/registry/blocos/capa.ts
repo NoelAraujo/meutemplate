@@ -72,6 +72,8 @@ export const capa: DefinicaoBloco = {
       // O adaptador do Nuwell repete os dois no topo e no pé das páginas.
       ...(ctx.perfil === 'nuwell-report' && titulo ? [`\\title{${titulo}}`] : []),
       ...(ctx.perfil === 'nuwell-report' && cabecalho ? [`\\renewcommand{\\mtoNuwellCabecalho}{${cabecalho}}`] : []),
+      // Só o adaptador do Nuwell define as cores; nos outros elas nascem aqui.
+      ...(ctx.perfil === 'nuwell-report' ? [] : ['\\providecolor{mar}{HTML}{006C65}\\providecolor{tinta}{HTML}{163447}\\providecolor{fundo}{HTML}{ECF5F3}']),
       '\\begin{titlepage}',
       '\\begin{tikzpicture}[remember picture,overlay]',
       '\\fill[mar] (current page.north west) rectangle ([yshift=-1.4cm]current page.north east);',

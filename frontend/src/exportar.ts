@@ -129,11 +129,13 @@ function preambulo(doc: DocumentoExportavel, pacote: PacoteDePerfil): string {
   const blocosVisiveis = doc.blocks.filter((b) => blocoVisivel(b, material));
   const temTabela = blocosVisiveis.some((b) => b.tipo === TIPO_BLOCO.TABELA || b.tipo === TIPO_BLOCO.CRONOGRAMA);
   const temDiagramaCuda = blocosVisiveis.some((b) => b.tipo === TIPO_BLOCO.DIAGRAMA_CUDA);
+  const temCapa = blocosVisiveis.some((b) => b.tipo === TIPO_BLOCO.CAPA);
   const temListrada = blocosVisiveis.some((b) => (b.tipo === TIPO_BLOCO.TABELA && b.dados.listrada) || b.tipo === TIPO_BLOCO.CRONOGRAMA);
   // O recorte automático das pranchas precisa do `trimclip` e da macro
   // `\pranchacobrir` — só entram quando alguma prancha pede recorte.
   const temRecorte = pacote.perfil === 'artbook' && blocosVisiveis.some((b) => b.tipo === TIPO_BLOCO.PRANCHA && recorteAtivo(b.dados));
-  const temSubfiguras = pacote.perfil !== 'artbook' && blocosVisiveis.some((b) => b.tipo === TIPO_BLOCO.PRANCHA && linhasComFigura(b.dados).length > 1);
+  // No Artbook a prancha só vira figura composta quando está no fluxo do texto.
+  const temSubfiguras = blocosVisiveis.some((b) => b.tipo === TIPO_BLOCO.PRANCHA && (pacote.perfil !== 'artbook' || b.dados.noTexto) && linhasComFigura(b.dados).length > 1);
   // O pacote `atividade-lacunas` só é carregado no preâmbulo quando o
   // documento realmente usa as macros dele (lacuna `{{...}}` ou caixa de
   // resposta com os campos novos). Assim o `.tex` antigo sai idêntico e os
@@ -164,7 +166,7 @@ function preambulo(doc: DocumentoExportavel, pacote: PacoteDePerfil): string {
     + (permiteFonteInline(doc.estilo?.id ?? 'artbook') && JSON.stringify(doc.blocks).includes('\\\\fonte{') ? '\\newcommand{\\meutemplateFontesLivres}{}\n' : '')
     + pacote.adaptadores.map((nome) => `\\usepackage{${nome}}\n`).join('')
     + (usaAtividade ? '\\usepackage{atividade-lacunas}\n' : '')
-    + (temDiagramaCuda ? '\\usepackage{tikz}\n' : '')
+    + (temDiagramaCuda || temCapa ? '\\usepackage{tikz}\n' : '')
     + layoutFolha
     + (doc.blocks.some((b) => b.tipo !== TIPO_BLOCO.REFERENCIA && !blocoVisivel(b, material))
       ? '\\usepackage{comment}\n' : '')

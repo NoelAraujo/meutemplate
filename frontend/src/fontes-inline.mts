@@ -19,6 +19,9 @@ export function fonteInlineParaTeX(id: FonteInlineId, texto: string): string {
   // A exportação acadêmica não define o sinalizador: a seleção volta à fonte normativa.
   // O ramo pdfLaTeX usa as famílias equivalentes distribuídas com o TeX Live.
   const familia = id === 'heros' ? 'qhv' : id === 'roman' ? 'lmr' : 'lmss';
-  const selecao = `\\ifdefined\\fontspec\\fontspec[Path=fonts/,BoldFont=${fonte.bold},ItalicFont=${fonte.italic},BoldItalicFont=${fonte.boldItalic}]{${fonte.arquivo}}\\else\\fontfamily{${familia}}\\selectfont\\fi`;
+  const opcoes = `BoldFont=${fonte.bold},ItalicFont=${fonte.italic},BoldItalicFont=${fonte.boldItalic}`;
+  // Nem todo pacote leva a pasta `fonts/`; sem ela, valem as mesmas do TeX Live.
+  const otf = `\\IfFileExists{fonts/${fonte.arquivo}}{\\fontspec[Path=fonts/,${opcoes}]{${fonte.arquivo}}}{\\fontspec[${opcoes}]{${fonte.arquivo}}}`;
+  const selecao = `\\ifdefined\\fontspec${otf}\\else\\fontfamily{${familia}}\\selectfont\\fi`;
   return `{\\ifdefined\\meutemplateFontesLivres${selecao}\\fi ${texto}}`;
 }

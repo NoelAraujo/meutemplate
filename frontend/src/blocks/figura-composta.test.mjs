@@ -64,5 +64,7 @@ test('capa do Nuwell-Report define o título e o cabeçalho que o adaptador repe
   const tex = capa.toTeX(b, { perfil: 'nuwell-report' });
   assert.ok(tex.startsWith('\\title{Custo \\& carga}\n\\renewcommand{\\mtoNuwellCabecalho}{WHITE PAPER}\n\\begin{titlepage}'), tex.slice(0, 120));
   assert.match(capa.toTeX({ ...b, dados: { ...b.dados, cabecalho: 'Topo' } }, { perfil: 'nuwell-report' }), /mtoNuwellCabecalho\}\{Topo\}/u);
-  assert.ok(capa.toTeX(b, { perfil: 'artbook' }).startsWith('\\begin{titlepage}'), 'os outros não têm a macro');
+  const noArtbook = capa.toTeX(b, { perfil: 'artbook' });
+  assert.doesNotMatch(noArtbook, /mtoNuwellCabecalho/u, 'os outros não têm a macro');
+  assert.match(noArtbook, /^\\providecolor\{mar\}/u, 'nem as cores');
 });

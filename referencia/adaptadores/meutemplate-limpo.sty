@@ -15,7 +15,10 @@
 \NeedsTeXFormat{LaTeX2e}
 \ProvidesPackage{meutemplate-limpo}[2026/10/27 v1 adaptador da pagina limpa]
 
-\RequirePackage[T1]{fontenc}
+% O motor do pacote é o XeLaTeX: com T1 ele PERDIA aspas curvas e travessões
+% ("Missing character") e trocava `·` e `º`. T1 só no pdfLaTeX.
+\RequirePackage{iftex}
+\ifPDFTeX \RequirePackage[T1]{fontenc}\fi
 \RequirePackage[brazil]{babel}
 % 210 - 2*25 = 160 mm de texto; 297 - 2*25 = 247 mm de altura.
 \RequirePackage[a4paper,top=25mm,left=25mm,textwidth=160mm,textheight=247mm]{geometry}
@@ -35,6 +38,14 @@
       Times/TeX Gyre Termes indisponivel: o texto sai na fonte padrao}%
   }%
 }
+
+% No XeLaTeX o texto usa a Times em OpenType; `no-math` deixa a matemática acima.
+\ifPDFTeX\else
+  \RequirePackage[no-math]{fontspec}
+  \IfFontExistsTF{texgyretermes-regular.otf}{%
+    \setmainfont{texgyretermes}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,%
+      ItalicFont=*-italic,BoldItalicFont=*-bolditalic]}{}
+\fi
 
 \RequirePackage{meutemplate-academico}
 \RequirePackage{atividade-folha}

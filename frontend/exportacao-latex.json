@@ -285,9 +285,7 @@
         "a4paper"
       ],
       "motor": "xelatex",
-      "posClasse": [
-        "\\usepackage[T1]{fontenc}"
-      ],
+      "posClasse": [],
       "arquivosDeClasse": {
         "pasta": "referencia",
         "arquivos": [
@@ -314,9 +312,7 @@
         "a4paper"
       ],
       "motor": "xelatex",
-      "posClasse": [
-        "\\usepackage[T1]{fontenc}"
-      ],
+      "posClasse": [],
       "arquivosDeClasse": {
         "pasta": "referencia",
         "arquivos": [
@@ -342,9 +338,7 @@
         "a4paper"
       ],
       "motor": "xelatex",
-      "posClasse": [
-        "\\usepackage[T1]{fontenc}"
-      ],
+      "posClasse": [],
       "arquivosDeClasse": {
         "pasta": "referencia",
         "arquivos": [

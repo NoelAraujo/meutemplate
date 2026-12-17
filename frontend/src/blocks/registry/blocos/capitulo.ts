@@ -30,8 +30,14 @@ export const capitulo: DefinicaoBloco = {
       notas: [], fatiar: null,
     }];
   },
-  toTeX: (b, ctx) => `\\clearpage\n\\chapterhead{${ctx.numeros?.get(b.id) || b.dados?.numero || ''}}`
-    + `{${paraLaTeX(b.dados?.titulo || '')}}`
-    + (normalizarEtiquetaLatex(b.dados?.etiqueta) ? `\\label{${normalizarEtiquetaLatex(b.dados?.etiqueta)}}` : ''),
+  toTeX: (b, ctx) => {
+    const semNumero = !!b.dados?.semNumero;
+    const titulo = `\\chapterhead{${semNumero ? '' : ctx.numeros?.get(b.id) || b.dados?.numero || ''}}`
+      + `{${paraLaTeX(b.dados?.titulo || '')}}`;
+    // Fora do artbook.cls quem numera é a classe: ela precisa saber que este não conta.
+    return '\\clearpage\n'
+      + (semNumero && ctx.perfil && ctx.perfil !== 'artbook' ? `\\mtoSemNumero{${titulo}}` : titulo)
+      + (normalizarEtiquetaLatex(b.dados?.etiqueta) ? `\\label{${normalizarEtiquetaLatex(b.dados?.etiqueta)}}` : '');
+  },
   resumo: (b) => b.dados?.titulo,
 };

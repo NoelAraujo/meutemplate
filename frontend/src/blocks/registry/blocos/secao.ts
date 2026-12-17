@@ -2,10 +2,24 @@
 import { paraLaTeX } from '../../../inline.ts';
 import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
 import { attr, comMarcas, editavel, esc, CAMPO_ETIQUETA, normalizarEtiquetaLatex } from '../comum.ts';
-import type { DefinicaoBloco } from '../comum.ts';
+import type { BlocoComum, ContextoBloco, DefinicaoBloco } from '../comum.ts';
 import { defaultsDoTipo } from '../../catalogo.mts';
 
 // --- \subheading (l.936-943) --------------------------------------------
+/**
+ * O título no `.tex`. No artbook.cls os níveis têm o mesmo desenho e o número é
+ * o que o editor manda; nos demais quem numera é a CLASSE, então o nível tem de
+ * ir junto: só com `\subheading`, um "2.1.1" saía "2.2" no PDF.
+ */
+function secaoTeX(b: BlocoComum, ctx: ContextoBloco, nivel: number): string {
+  const numero = b.dados?.semNumero ? '' : (ctx.numeros?.get(b.id) || '');
+  const corpo = `{${numero}}{${paraLaTeX(b.dados?.titulo || '')}}`;
+  const daClasse = ctx.perfil && ctx.perfil !== 'artbook';
+  const comando = daClasse && nivel > 2 ? `\\mtoSubtitulo{${nivel}}${corpo}` : `\\subheading${corpo}`;
+  const etiqueta = normalizarEtiquetaLatex(b.dados?.etiqueta);
+  return (daClasse && b.dados?.semNumero ? `\\mtoSemNumero{${comando}}` : comando) + (etiqueta ? `\\label{${etiqueta}}` : '');
+}
+
 export const secao: DefinicaoBloco = {
   categoria: 'texto',
   label: 'Seção',
@@ -33,13 +47,12 @@ export const secao: DefinicaoBloco = {
       notas: [], fatiar: null,
     }];
   },
-  toTeX: (b, ctx) => `\\subheading{${ctx.numeros?.get(b.id) || ''}}{${paraLaTeX(b.dados?.titulo || '')}}`
-    + (normalizarEtiquetaLatex(b.dados?.etiqueta) ? `\\label{${normalizarEtiquetaLatex(b.dados?.etiqueta)}}` : ''),
+  toTeX: (b, ctx) => secaoTeX(b, ctx, 2),
   resumo: (b, ctx) => `${ctx.numeros?.get(b.id) || ''} ${String(b.dados?.titulo ?? '')}`,
 };
 
 /** Subníveis compartilham a edição e o comportamento de quebra da seção. */
-function criarSubnivel(tipo: string, label: string): DefinicaoBloco {
+function criarSubnivel(tipo: string, label: string, nivel: number): DefinicaoBloco {
   const def: DefinicaoBloco = {
     ...secao,
     label,
@@ -47,15 +60,16 @@ function criarSubnivel(tipo: string, label: string): DefinicaoBloco {
     fatias: (b, ctx) => [{
       tipo, id: b.id, nome: label,
       html: `<header class="secao ${tipo}"${attr(b, def)}>`
-        + `<span class="num">${esc(ctx.numeros?.get(b.id) || '')}</span>`
+        + (b.dados?.semNumero ? '' : `<span class="num">${esc(ctx.numeros?.get(b.id) || '')}</span>`)
         + `<span class="tit"${editavel(b, 'titulo')}>`
         + `${comMarcas({ texto: b.dados?.titulo, ctx, bloco: b, campo: 'titulo' })}</span></header>`,
       notas: [], fatiar: null,
     }],
+    toTeX: (b, ctx) => secaoTeX(b, ctx, nivel),
   };
   return def;
 }
 
-export const subsecao = criarSubnivel(TIPO_BLOCO.SUBSECAO, 'Subseção');
-export const subsubsecao = criarSubnivel(TIPO_BLOCO.SUBSUBSECAO, 'Subsubseção');
-export const subsubsubsecao = criarSubnivel(TIPO_BLOCO.SUBSUBSUBSECAO, 'Subsubsubseção');
+export const subsecao = criarSubnivel(TIPO_BLOCO.SUBSECAO, 'Subseção', 3);
+export const subsubsecao = criarSubnivel(TIPO_BLOCO.SUBSUBSECAO, 'Subsubseção', 4);
+export const subsubsubsecao = criarSubnivel(TIPO_BLOCO.SUBSUBSUBSECAO, 'Subsubsubseção', 5);

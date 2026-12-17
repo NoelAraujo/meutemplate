@@ -30,6 +30,11 @@
 % A USPSC é uma extensão da memoir: `\chapter` numerado é o que o modelo usa.
 \renewcommand{\mtoTituloPrimario}[1]{\chapter{#1}}
 \renewcommand{\mtoTituloSecundario}[1]{\section{#1}}
+\renewcommand{\mtoTituloTerciario}[1]{\subsection{#1}}
+\renewcommand{\mtoTituloQuaternario}[1]{\subsubsection{#1}}
+\renewcommand{\mtoTituloQuinario}[1]{\paragraph{#1}}
+% Equação corre pelo documento inteiro, como figura e tabela (ABNT) e como na folha.
+\counterwithout{equation}{chapter}
 
 % Frente e verso (`twoside,openright` no manifesto): referências e pós-textuais
 % abrem em página ímpar, como a folha desenha.

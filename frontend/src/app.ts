@@ -69,7 +69,7 @@ import { criarMaterialDoDocumento } from './ui/material.ts';
 import { criarCitacaoDoDocumento } from './ui/citacao.ts';
 import { criarCompararVersoes } from './ui/comparar-versoes.ts';
 import {
-  LAYOUT_FOLHA, TIPO_GRUPO, comMaterial, materialDoDocumento, modeloDeExercicio, nomeDeGrupoLivre,
+  TIPO_GRUPO, comMaterial, materialDoDocumento, modeloDeExercicio, nomeDeGrupoLivre,
   prefixoDoGrupo, type TipoGrupo,
   indiceForaDoGrupo,
 } from './material.mts';

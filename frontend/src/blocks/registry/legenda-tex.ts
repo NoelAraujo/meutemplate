@@ -2,6 +2,7 @@
 // Identificação de ilustração e tabela no `.tex`, por perfil — o espelho do que
 // `desenho.ts`/`tabela.ts` desenham na folha.
 //
+// O Nuwell-Report não é ABNT, mas usa o mesmo mecanismo ("Figura 2.1. título").
 // Nos quatro perfis ABNT (TG ITA, Tese ITA, TCC UNIP, Tese UNIFESP) a folha
 // segue a NBR 14724 §5.8/§5.9: "Tipo N – título", acima ou abaixo conforme o
 // modelo, e a fonte logo depois. Os demais (Artbook, USP, FAPESP) continuam com
@@ -14,9 +15,9 @@ import { creditoDe } from './comum.ts';
 import type { BlocoComum } from './comum.ts';
 import { ehFonteAutoriaPropria } from './desenho.ts';
 
-const PERFIS_ABNT = new Set(['tg-ita', 'tese-ita', 'tcc-unip', 'tese-unifesp']);
+const PERFIS_ABNT = new Set(['tg-ita', 'tese-ita', 'tcc-unip', 'tese-unifesp', 'nuwell-report']);
 
-/** O perfil desenha a identificação ABNT (e não o `\sidecaption`)? */
+/** O perfil desenha a identificação ABNT (e não o `\sidecaption`)? Inclui o Nuwell. */
 export function perfilAbnt(perfil: unknown): boolean {
   return PERFIS_ABNT.has(String(perfil ?? ''));
 }
@@ -65,8 +66,8 @@ export function identificacaoTeX({ perfil, bloco, tipo, rotulo, titulo, contador
 }): string {
   const credito = creditoDe(bloco);
   const opcoes = { gabarito };
-  // TG/Tese ITA: "Figura 2.1 - título (crédito)", sem autocitar autoria própria.
-  const comCredito = ita(perfil) && tipo === 'figura' && credito && !ehFonteAutoriaPropria(credito)
+  // TG/Tese ITA e Nuwell: "Figura 2.1 - título (crédito)", sem autocitar autoria própria.
+  const comCredito = (ita(perfil) || perfil === 'nuwell-report') && tipo === 'figura' && credito && !ehFonteAutoriaPropria(credito)
     ? `${titulo} (${paraLaTeX(credito, escaparLaTeX, opcoes)})` : titulo;
   const lista = tipo === 'figura' ? 'lof' : 'lot';
   const numero = contador ?? (tipo === 'figura' ? 'figure' : 'table');

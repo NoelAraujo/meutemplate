@@ -49,7 +49,9 @@ export const codigo: DefinicaoBloco = {
     })];
   },
   toTeX: (b, ctx) => {
-    const lang = b.dados?.linguagem ? `[${b.dados.linguagem}]` : '';
+    // O `[]` vai sempre: sem ele o LaTeX procura o argumento opcional na primeira linha
+    // do código, e um `#` ali dá erro de compilação e um `[` some da listagem.
+    const lang = `[${b.dados?.linguagem || ''}]`;
     const credito = creditoDe(b);
     // O crédito "Programa N" usa o contador `codigo` do .cls (l.452), o mesmo
     // que o `codepage` usa: o número é dinâmico no PDF, igual ao da folha.

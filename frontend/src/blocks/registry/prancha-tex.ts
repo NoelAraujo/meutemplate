@@ -3,6 +3,7 @@ import { paraLaTeX } from '../../inline.ts';
 import { PADRAO_CREDITO, gradeDoModelo, linhasComFigura, modeloPorId, recorteAtivo, repartirEmColunas, sangrarAtivo, vaoTeX } from '../prancha.mts';
 import type { CelulaFigura, LinhaPrancha, Modelo } from '../prancha.mts';
 import { creditoLinha, larguraDaFigura, mostrarTituloDaPrancha } from './desenho.ts';
+import { normalizarEtiquetaLatex } from './comum.ts';
 import type { BlocoComum } from './comum.ts';
 import { lerRotuloDaSubfigura, letraDaSubfigura, rotuloAcimaDaSubfigura, tituloDaFiguraComposta } from '../figura-composta.mts';
 import { equacaoEmModoMatematico } from './equacao-figura.ts';
@@ -25,7 +26,10 @@ export function toTeXDaFiguraComposta(b: BlocoComum, perfil?: unknown): string {
   const titulo = paraLaTeX(tituloDaFiguraComposta(d));
   const rotuloAcima = rotuloAcimaDaSubfigura(perfil);
   const partes = ['\\begin{sidefigure}'];
-  partes.push('  \\refstepcounter{figure}');
+  // A etiqueta da figura inteira ("Figura 3.2"); as das partes vêm em cada uma.
+  const etiquetaGeral = normalizarEtiquetaLatex(d.etiqueta);
+  const repetida = figuras.some((linha) => String(linha.figura?.etiqueta || '').trim() === etiquetaGeral);
+  partes.push('  \\refstepcounter{figure}' + (etiquetaGeral && !repetida ? `\\label{${etiquetaGeral}}` : ''));
   const subfiguras = figuras.map((linha, i) => {
     const f = linha.figura ?? {};
     const etiqueta = String(f.etiqueta || '').trim();
@@ -59,7 +63,7 @@ export function toTeXDaFiguraComposta(b: BlocoComum, perfil?: unknown): string {
           ? `$\\displaystyle ${equacaoEmModoMatematico(equacao)}$\\par\n`
           : tipo === 'equacao' && equacao
         ? `$\\displaystyle ${equacaoEmModoMatematico(equacao)}$\\par\n`
-        : (img ? `\\includegraphics[width=${largura}\\linewidth]{${img}}\\par\n` : ''))
+        : (img ? (rotuloAcima && pontuacao ? `\\mtoTela{${largura}}{${img}}\\par\n` : `\\includegraphics[width=${largura}\\linewidth]{${img}}\\par\n`) : ''))
       + (texto && !rotuloAcima ? `\\footnotesize ${letra ? `\\textbf{${letra} }` : ''}${texto}` : '')
       + (credito && credito.toLocaleLowerCase('pt-BR') !== 'autoria própria' ? `\\par\\scriptsize ${paraLaTeX(credito)}` : '')
       + '\n\\end{minipage}';
@@ -78,7 +82,8 @@ export function toTeXDaFiguraComposta(b: BlocoComum, perfil?: unknown): string {
   for (const linha of (d.linhas as LinhaPrancha[] | undefined) || []) {
     if (!linha.codigo?.codigo) continue;
     const c = linha.codigo;
-    const lang = c.linguagem ? `[${c.linguagem}]` : '';
+    // `[]` sempre, pelo mesmo motivo do bloco de código.
+    const lang = `[${c.linguagem || ''}]`;
     partes.push(`\\begin{codigo}${lang}\n${String(c.codigo).replace(/\t/g, '    ')}\n\\end{codigo}`);
   }
   return partes.join('\n');

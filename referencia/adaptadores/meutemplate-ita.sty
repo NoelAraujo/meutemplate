@@ -15,6 +15,9 @@
 
 \renewcommand{\mtoTituloPrimario}[1]{\chapter{#1}}
 \renewcommand{\mtoTituloSecundario}[1]{\section{#1}}
+\renewcommand{\mtoTituloTerciario}[1]{\subsection{#1}}
+\renewcommand{\mtoTituloQuaternario}[1]{\subsubsection{#1}}
+\renewcommand{\mtoTituloQuinario}[1]{\paragraph{#1}}
 \renewcommand{\mtoBibStyle}{abntex2-alf}
 
 % Citação longa: o CSS mede 10 pt/13,8 pt no TG (`academico.css` l.17-18) e
@@ -47,6 +50,10 @@
 % --- Vários autores. A classe guarda UM (`\author{nome}{sobrenome}`); o editor
 % aceita até cinco. `\mtoautores{em linha}{um por linha}{referência}{assinaturas}`
 % troca as quatro formas em que a classe imprime o autor. Sem ele, vale o único.
+% Capa ainda sem autor ou orientador: a classe usa estes nomes sem tê-los definido
+% (erro em cada folha). Vazios, a folha sai com o espaço em branco.
+\providecommand{\@authorfirst}{}\providecommand{\@authorlast}{}
+\providecommand{\@advisortg}{}\providecommand{\@advisor}{}
 \def\mto@autoresinline{\@authorfirst\ \@authorlast}
 \def\mto@autoreslinhas{\@authorfirst\ \@authorlast}
 \def\mto@autoresref{\MakeUppercase{\@authorlast}, \@authorfirst}

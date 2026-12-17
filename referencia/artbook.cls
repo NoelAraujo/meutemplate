@@ -971,7 +971,7 @@
 \newcommand{\chapterhead}[2]{%
   \gdef\@currentlabel{#1}%
   \thispagestyle{opener}%
-  \noindent{\color{mustard}\bfseries\LARGE #1}\hspace{10pt}{\bfseries\LARGE #2}\par
+  \noindent\ifx\relax#1\relax\else{\color{mustard}\bfseries\LARGE #1}\hspace{10pt}\fi{\bfseries\LARGE #2}\par
   \vspace{\chapterheadbelow}
 }
 
@@ -995,7 +995,7 @@
   \gdef\@currentlabel{#1}%
   \needspace{10\baselineskip}% keep the heading with the first lines of its text
   \vspace{\subheadingabove}
-  \noindent{\color{mustard}\bfseries\small #1}\hspace{6pt}{\bfseries\normalsize #2}\par
+  \noindent\ifx\relax#1\relax\else{\color{mustard}\bfseries\small #1}\hspace{6pt}\fi{\bfseries\normalsize #2}\par
   \vspace{\subheadingrulegap}%             título -> régua: a régua encosta no título
   {\color{rulegray}\hrule height 0.3pt}% régua em modo vertical (sem caixa de linha)
   \vspace{\subheadingbelow}%               régua -> texto
