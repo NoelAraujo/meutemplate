@@ -295,7 +295,7 @@ document.addEventListener('click', (e: MouseEvent) => {
 });
 
 window.addEventListener('resize', reposicionar);
-document.addEventListener('scroll', reposicionar, true);
+document.addEventListener('scroll', reposicionar, { capture: true, passive: true });
 
 export function fecharComodidades(): void {
   fecharMenu();

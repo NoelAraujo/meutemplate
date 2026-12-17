@@ -76,11 +76,15 @@ export function posicaoDoCard(caixa: DOMRect, altura: number, area?: HTMLElement
 }
 
 /** Adaptação ao motor atual. Os observers ficam fora da interface do card. */
-export function observarLayoutEtiquetas(paginas: HTMLElement, atualizar: () => void) {
+export function observarLayoutEtiquetas(
+  paginas: HTMLElement,
+  atualizar: () => void,
+  ativo?: () => boolean,
+) {
   let quadro: number | undefined;
   const agendar = () => {
-    if (quadro !== undefined) return;
-    quadro = requestAnimationFrame(() => { quadro = undefined; atualizar(); });
+    if (quadro !== undefined || (ativo && !ativo())) return;
+    quadro = requestAnimationFrame(() => { quadro = undefined; if (!ativo || ativo()) atualizar(); });
   };
   const folhas = new MutationObserver(agendar);
   folhas.observe(paginas, { childList: true });

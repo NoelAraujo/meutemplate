@@ -2157,7 +2157,7 @@ export function criarAmbiente(canvas, areaWrap, inicial, aoPausar = (_pausa) => 
     function loop(ts) {
       const dt = Math.min(0.05, (ts - ultimoTs) / 1000);
       ultimoTs = ts;
-      const pausado = pausadoManual || pausadoDigitando || document.hidden;
+      const pausado = pausadoManual || pausadoDigitando || pausadoRolando || document.hidden;
       quadro = 0;
       if (document.hidden || (pausado && !atualizarFundo)) return;
       atualizarFundo = false;
@@ -2216,6 +2216,17 @@ export function criarAmbiente(canvas, areaWrap, inicial, aoPausar = (_pausa) => 
     }, { signal });
     areaWrap.addEventListener('pointerleave', () => { mouse.ativo = false; }, { signal });
 
+    let pausadoRolando = false;
+    let timerRolar = 0;
+    areaWrap.addEventListener('scroll', () => {
+      pausadoRolando = true;
+      clearTimeout(timerRolar);
+      timerRolar = setTimeout(() => {
+        pausadoRolando = false;
+        agendar();
+      }, 180);
+    }, { capture: true, passive: true, signal });
+
     areaWrap.addEventListener('input', () => {
       if (!pausarAoDigitar) return;
       pausadoDigitando = true;
@@ -2261,6 +2272,7 @@ export function criarAmbiente(canvas, areaWrap, inicial, aoPausar = (_pausa) => 
         abort.abort();
         tamanho.disconnect();
         clearTimeout(timerDigitar);
+        clearTimeout(timerRolar);
         clearTimeout(atraso);
         cancelAnimationFrame(quadro);
       }

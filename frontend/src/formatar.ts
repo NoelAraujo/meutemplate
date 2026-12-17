@@ -406,7 +406,7 @@ export function criarBarraDeFormato({ paginas, area, aoTrocarFonte }: OpcoesBarr
     if (barra.hidden) return;
     const sel = window.getSelection();
     if (sel?.rangeCount) posicionar(sel.getRangeAt(0));
-  }, true);
+  }, { capture: true, passive: true });
 
   // O `mousedown` não pode colapsar a seleção (ver comentário do topo).
   barra.addEventListener('mousedown', (e: MouseEvent) => e.preventDefault());

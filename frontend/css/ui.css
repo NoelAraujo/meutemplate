@@ -545,6 +545,33 @@ textarea { resize: vertical; min-height: 4.5em; line-height: 1.45; }
   position: relative; display: block;
   aspect-ratio: 210 / 297; width: 100%; padding: 0; box-sizing: border-box;
   border: 1px solid var(--ui-linha); border-radius: 3px; background: #fff; overflow: hidden;
+  contain: layout paint style; content-visibility: auto; contain-intrinsic-size: 108px 153px;
+}
+.estrutura-mini-folha:not([data-renderizada="1"])::before {
+  content: '';
+  position: absolute; inset: 12% 11%;
+  background:
+    linear-gradient(#d8dee7 0 0) 0 0 / 58% 6px no-repeat,
+    linear-gradient(#e6ebf1 0 0) 0 16px / 100% 4px no-repeat,
+    linear-gradient(#e6ebf1 0 0) 0 25px / 92% 4px no-repeat,
+    linear-gradient(#e6ebf1 0 0) 0 34px / 76% 4px no-repeat,
+    linear-gradient(#e6ebf1 0 0) 0 50px / 100% 4px no-repeat,
+    linear-gradient(#e6ebf1 0 0) 0 59px / 88% 4px no-repeat,
+    linear-gradient(#e6ebf1 0 0) 0 68px / 95% 4px no-repeat,
+    linear-gradient(#e6ebf1 0 0) 0 77px / 64% 4px no-repeat;
+}
+.estrutura-mini-folha:not([data-renderizada="1"])::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(110deg, transparent 22%, rgba(255, 255, 255, .75) 50%, transparent 78%);
+  transform: translateX(-100%);
+  animation: estrutura-mini-shimmer 1.25s ease-in-out infinite;
+}
+@keyframes estrutura-mini-shimmer {
+  to { transform: translateX(100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .estrutura-mini-folha:not([data-renderizada="1"])::after { animation: none; display: none; }
 }
 .estrutura-mini-clone {
   position: absolute; top: 0; left: 0; pointer-events: none; user-select: none;
@@ -1209,6 +1236,13 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: .5; }
 /* A sombra é da bancada, não do livro: por isso mora aqui e não no
    artbook.css. Sem ela a folha branca encosta no fundo e some. */
 .paginas .papel { box-shadow: var(--ui-sombra-papel); }
+@media screen {
+  .paginas > .papel {
+    contain: layout paint style;
+    content-visibility: auto;
+    contain-intrinsic-size: var(--papel-w) var(--papel-h);
+  }
+}
 
 /* Folhas decorativas do leque ficam fora do fluxo e da impressão. */
 .pretextuais-leque, .postextuais-leque { display: none; }

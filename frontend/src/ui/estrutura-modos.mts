@@ -231,6 +231,12 @@ export function criarModosEstrutura(opcoes: OpcoesModosEstrutura) {
 
   /** Folha (0-based) que o leitor está vendo, vinda do navegador de páginas. */
   let folhaVisivel = 0;
+  /** Escolha explícita no preview: impede o scroll suave ou o par da esquerda de roubar o destaque. */
+  let folhaEscolhida: { indice: number; ate: number } | null = null;
+  const emPares = () => document.documentElement.dataset.paginasPares === 'sim'
+    || document.documentElement.dataset.revista === 'sim';
+
+  let timerAcompanhar: ReturnType<typeof setTimeout> | null = null;
 
   /** Destaca a miniatura da folha visível e a traz para a vista, sem roubar o foco. */
   function acompanharFolha(rolar: boolean): void {
@@ -241,19 +247,72 @@ export function criarModosEstrutura(opcoes: OpcoesModosEstrutura) {
       card.classList.toggle('atual', atual);
       if (atual) { card.setAttribute('aria-current', 'page'); alvo = card; } else card.removeAttribute('aria-current');
     }
-    if (rolar) alvo?.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+    if (timerAcompanhar !== null) { clearTimeout(timerAcompanhar); timerAcompanhar = null; }
+    if (rolar && alvo) {
+      const destino = alvo;
+      timerAcompanhar = setTimeout(() => {
+        timerAcompanhar = null;
+        if (destino.isConnected && modo === 'paginas' && !elVista!.hidden) {
+          destino.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+        }
+      }, 120);
+    }
   }
 
   window.addEventListener('artbook:pagina-visivel', (e) => {
-    folhaVisivel = (e as CustomEvent<{ indice: number }>).detail.indice;
+    const indice = (e as CustomEvent<{ indice: number }>).detail.indice;
+    const mesmoPar = (a: number, b: number) => emPares() && Math.floor(a / 2) === Math.floor(b / 2);
+    if (folhaEscolhida) {
+      if (indice === folhaEscolhida.indice || mesmoPar(indice, folhaEscolhida.indice)) {
+        folhaVisivel = folhaEscolhida.indice;
+        folhaEscolhida = null;
+        acompanharFolha(false);
+        return;
+      }
+      if (Date.now() < folhaEscolhida.ate) return;
+      folhaEscolhida = null;
+    }
+    if (mesmoPar(indice, folhaVisivel)) return;
+    folhaVisivel = indice;
     acompanharFolha(true);
   });
 
   let obsMiniaturas: IntersectionObserver | null = null;
+  let filaMiniaturas: HTMLElement[] = [];
+  let agendadoMiniatura: number | null = null;
+  const usarIdle = typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function';
+
+  function drenarFilaMiniaturas(): void {
+    agendadoMiniatura = null;
+    while (filaMiniaturas.length) {
+      const slot = filaMiniaturas.shift()!;
+      if (!slot.isConnected || slot.dataset.renderizada === '1') continue;
+      montarMiniaturaReal(slot, Number(slot.dataset.indiceFolha));
+      break; // uma folha por quadro/fatia ociosa para não travar a rolagem
+    }
+    if (filaMiniaturas.length) agendarFilaMiniaturas();
+  }
+
+  function agendarFilaMiniaturas(): void {
+    if (agendadoMiniatura !== null) return;
+    agendadoMiniatura = usarIdle
+      ? window.requestIdleCallback(drenarFilaMiniaturas, { timeout: 250 })
+      : window.requestAnimationFrame(drenarFilaMiniaturas);
+  }
 
   function desconectarMiniaturas(): void {
     obsMiniaturas?.disconnect();
     obsMiniaturas = null;
+    filaMiniaturas = [];
+    if (timerAcompanhar !== null) {
+      clearTimeout(timerAcompanhar);
+      timerAcompanhar = null;
+    }
+    if (agendadoMiniatura !== null) {
+      if (usarIdle && typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(agendadoMiniatura);
+      else window.cancelAnimationFrame(agendadoMiniatura);
+      agendadoMiniatura = null;
+    }
   }
 
   function montarMiniaturaReal(slot: HTMLElement, indiceFolha: number): void {
@@ -333,7 +392,12 @@ export function criarModosEstrutura(opcoes: OpcoesModosEstrutura) {
       rodape.append(el('strong', '', String(numPag).padStart(2, '0')), el('span', '', rotuloPag));
 
       card.append(folha, rodape);
-      card.addEventListener('click', () => irParaPagina(numPag));
+      card.addEventListener('click', () => {
+        folhaVisivel = idx;
+        folhaEscolhida = { indice: idx, ate: Date.now() + 900 };
+        acompanharFolha(false);
+        irParaPagina(numPag);
+      });
       grade.append(card);
       total += 1;
     }
@@ -349,12 +413,21 @@ export function criarModosEstrutura(opcoes: OpcoesModosEstrutura) {
     if (typeof IntersectionObserver !== 'undefined') {
       obsMiniaturas = new IntersectionObserver((entradas) => {
         for (const entrada of entradas) {
-          if (!entrada.isIntersecting) continue;
           const slot = entrada.target as HTMLElement;
-          montarMiniaturaReal(slot, Number(slot.dataset.indiceFolha));
-          obsMiniaturas?.unobserve(slot);
+          if (!entrada.isIntersecting) {
+            if (slot.dataset.renderizada === '1') {
+              slot.textContent = '';
+              delete slot.dataset.renderizada;
+            }
+            const pos = filaMiniaturas.indexOf(slot);
+            if (pos >= 0) filaMiniaturas.splice(pos, 1);
+            continue;
+          }
+          if (slot.dataset.renderizada === '1') continue;
+          if (!filaMiniaturas.includes(slot)) filaMiniaturas.push(slot);
         }
-      }, { root: raizScroll, rootMargin: '180px 0px' });
+        if (filaMiniaturas.length) agendarFilaMiniaturas();
+      }, { root: raizScroll, rootMargin: '420px 0px' });
       for (const slot of slotsParaObservar) obsMiniaturas.observe(slot);
     } else {
       for (const slot of slotsParaObservar.slice(0, 12)) {
@@ -369,6 +442,7 @@ export function criarModosEstrutura(opcoes: OpcoesModosEstrutura) {
     for (let i = 0; i < st.doc.blocks.length; i++) {
       const b = st.doc.blocks[i];
       const num = nums.get(b.id) || '';
+      if (b.tipo !== TIPO_BLOCO.CAPA && b.tipo in NIVEIS_TITULO) continue;
       const texto = resumoDoBloco(b);
       if (!normalizarBusca(`${b.tipo} ${num} ${texto}`).includes(q)) continue;
       const item = el('button', 'estrutura-toc-item');

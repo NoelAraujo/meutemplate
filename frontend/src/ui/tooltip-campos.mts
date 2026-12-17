@@ -149,7 +149,7 @@ document.addEventListener('focusout', (e: FocusEvent) => {
   }
 }, true);
 
-window.addEventListener('scroll', reposicionar, true);
+window.addEventListener('scroll', reposicionar, { capture: true, passive: true });
 window.addEventListener('resize', reposicionar);
 
 new MutationObserver(() => {

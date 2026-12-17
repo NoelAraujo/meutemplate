@@ -719,7 +719,7 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
   }
 
   document.addEventListener('selectionchange', agendarPublicacaoSelecao);
-  window.addEventListener('scroll', desenharCursoresRemotos, true);
+  window.addEventListener('scroll', desenharCursoresRemotos, { capture: true, passive: true });
   window.addEventListener('resize', desenharCursoresRemotos);
 
   // --- redesenho com pausa -------------------------------------------------

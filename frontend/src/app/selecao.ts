@@ -147,8 +147,16 @@ function visivelNaArea(el: Element) {
  * vêm na escala da tela.
  */
 function rolarAteBloco(el: Element, comportamento: ScrollBehavior = 'smooth') {
-  const r = el.getBoundingClientRect();
   const a = elArea.getBoundingClientRect();
+  let r = el.getBoundingClientRect();
+  const folha = el.closest('.papel');
+  // Com content-visibility: auto, folhas fora da vista podem pular layout interno:
+  // traz a folha primeiro para o bloco ganhar geometria real antes de centralizar.
+  if (folha && r.height === 0 && r.width === 0) {
+    const fp = folha.getBoundingClientRect();
+    elArea.scrollTo({ top: Math.max(0, elArea.scrollTop + fp.top - a.top - 20), behavior: 'auto' });
+    r = el.getBoundingClientRect();
+  }
   const alvo = elArea.scrollTop + (r.top - a.top) + r.height / 2 - a.height / 2;
   elArea.scrollTo({ top: Math.max(0, alvo), behavior: comportamento });
 }
@@ -196,11 +204,14 @@ function garantirNaVista(el: Element) {
 
 /** Rola a área do papel até o topo da folha `numero` (cabeçalho da lista). */
 function rolarAtePagina(numero: number | string) {
-  const folha = elPaginas.querySelector(`.papel[data-pagina="${numero}"]`);
+  const folha = elPaginas.querySelector<HTMLElement>(`.papel[data-pagina="${numero}"]`);
   if (!folha) return;
   const r = folha.getBoundingClientRect();
   const a = elArea.getBoundingClientRect();
-  elArea.scrollTo({ top: Math.max(0, elArea.scrollTop + r.top - a.top - 20), behavior: 'smooth' });
+  const top = Math.max(0, elArea.scrollTop + r.top - a.top - 20);
+  const foraHorizontal = r.left < a.left || r.right > a.right;
+  const left = foraHorizontal ? Math.max(0, elArea.scrollLeft + r.left - a.left - 20) : elArea.scrollLeft;
+  elArea.scrollTo({ top, left, behavior: 'smooth' });
 }
 
 /**
