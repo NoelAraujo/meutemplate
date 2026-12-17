@@ -880,6 +880,7 @@ function folhaCarregando(ligado: boolean, texto = 'Abrindo o projeto…'): void 
   if (!el) return;
   const rotulo = document.getElementById('folha-carregando-texto');
   if (rotulo) rotulo.textContent = texto;
+  if (ligado) el.parentElement?.scrollTo(0, 0);
   el.hidden = !ligado;
 }
 

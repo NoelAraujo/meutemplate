@@ -2281,10 +2281,19 @@ button.carregando::before {
   border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%;
   animation: girar .7s linear infinite; vertical-align: -0.12em;
 }
+.area:has(> #folha-carregando:not([hidden])) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+.area:has(> #folha-carregando:not([hidden])) > :not(#folha-carregando) {
+  visibility: hidden;
+  pointer-events: none;
+}
 .folha-carregando {
   position: absolute; inset: 0; z-index: 5;
   display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 14px;
   padding: 26px; overflow: hidden;
+  cursor: progress; user-select: none; touch-action: none;
   background: inherit;   /* o da área: sem salto de cor quando a folha entra */
 }
 .folha-carregando[hidden] { display: none; }
