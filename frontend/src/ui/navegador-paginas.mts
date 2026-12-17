@@ -175,15 +175,15 @@ export function criarNavegador(
   nav.className = 'nav-paginas';
   nav.setAttribute('aria-label', 'Navegação de páginas e zoom');
   nav.innerHTML = [
-    // Cartão no topo: input numérico grande (o número é SEMPRE editável) com o
-    // total pequeno logo abaixo. Não tem mais "modo salto" — o input É a UI.
+    // Cartão no topo: input numérico grande (o número é SEMPRE editável); o total
+    // de páginas fica num segundo cartão logo abaixo. Não tem mais "modo salto" — o input É a UI.
     '<div class="nav-paginas-num" data-nav="num" role="group"',
     '     title="Clique no número para ir a uma página (Enter salta; Esc cancela)">',
     '  <input type="number" min="1" step="1" inputmode="numeric"',
     '         class="nav-paginas-atual" data-nav="atual"',
     '         aria-label="Página atual">',
-    '  <span class="nav-paginas-total" data-nav="total">de 0</span>',
     '</div>',
+    '<div class="nav-paginas-total" data-nav="total" title="Total de páginas" aria-label="Total de páginas">0</div>',
     '<hr class="nav-paginas-sep" aria-hidden="true">',
     // Chevrons redondos, um em cima do outro. Os glifos SVG são mais
     // amigáveis que `▲/▼` no desenho em escala alta.
@@ -405,7 +405,7 @@ export function criarNavegador(
   }
 
   function pintar() {
-    elTotal.textContent = `de ${total}`;
+    elTotal.textContent = String(total);
     elInput.value = total ? String(indiceVisivel + 1) : '';
     elInput.placeholder = total ? '' : '—';
     ajustarLarguraDoChip();

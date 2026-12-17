@@ -1700,8 +1700,8 @@ html[data-perfil-documento="artbook"] .paginas[data-tabela-controles-flutuantes=
    repouso, o input parece um número estático; ao focar, aparece o cursor. */
 .nav-paginas-num {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  height: 52px; padding: 0 4px;
-  border-radius: 14px;
+  height: 38px; padding: 0 4px;
+  border-radius: 12px;
   background: var(--ui-painel-2);
   border: 1px solid var(--ui-linha);
 }
@@ -1733,11 +1733,14 @@ input.nav-paginas-atual::-webkit-inner-spin-button {
 input.nav-paginas-atual:focus { outline: none; }
 input.nav-paginas-atual:disabled { color: var(--ui-suave); }
 .nav-paginas-total {
-  margin-top: 2px;
-  font-size: 11px;
+  /* Segundo cartão, logo abaixo do número atual: só o total, sem "de". */
+  display: flex; align-items: center; justify-content: center;
+  height: 28px; padding: 0 4px; margin-top: 4px;
+  border-radius: 10px;
+  border: 1px dashed var(--ui-linha);
+  font: 600 13px/1 'TeX Gyre Heros', Helvetica, Arial, sans-serif;
   color: var(--ui-suave);
-  letter-spacing: .04em;
-  text-transform: lowercase;
+  cursor: default;
 }
 
 /* Separador entre o cartão e os chevrons — discreto, como na captura. */
