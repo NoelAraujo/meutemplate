@@ -76,7 +76,7 @@ with sync_playwright() as p:
     assert page.locator('#zoom-val').inner_text() != zoom_antes
     print('OK: pares, paginação, rolagem interna e zoom reais')
 
-    page.locator('.fechar-painel-bancada button').click()
+    page.locator('#tab-estrutura').click()
     assert page.evaluate('document.documentElement.dataset.painelEsq') == 'recolhido'
     page.locator('#tab-estrutura').click()
     assert page.evaluate('document.documentElement.dataset.painelEsq') != 'recolhido'

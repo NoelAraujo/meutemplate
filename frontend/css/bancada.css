@@ -12,17 +12,13 @@
  :root[data-bancada="sim"] .trilho-foco :is(.painel-tab,.trilho-foco-modelo){position:relative;overflow:hidden;flex-shrink:0;padding:0;border:1px solid transparent;background:transparent}
  :root[data-bancada="sim"] .trilho-foco .dock-aparencia{display:grid;place-items:center;margin-top:0}
  :root[data-bancada="sim"] .trilho-foco .dock-aparencia svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
- :root[data-bancada="sim"] .fechar-painel-bancada{display:flex;justify-content:flex-end;margin-bottom:8px}
- :root[data-bancada="sim"] .fechar-painel-bancada button{display:grid;place-items:center;width:30px;height:30px;padding:4px;background:transparent;color:var(--ui-suave);border:1px solid var(--ui-linha);border-radius:6px}
- :root[data-bancada="sim"] .fechar-painel-bancada button:hover{background:color-mix(in srgb,var(--editor-text,#24364b) 7%,transparent);color:var(--editor-text,#24364b)}
- :root[data-bancada="sim"] .fechar-painel-bancada svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
  /* Pares é preferência de tela, sem ativar as colunas espelhadas de revista. */
  :root[data-bancada="sim"][data-paginas-pares="sim"] .lupa{width:calc(var(--largura-spread)*var(--zoom));height:calc(var(--altura-revista)*var(--zoom))}
  :root[data-bancada="sim"][data-paginas-pares="sim"] .paginas{display:grid;width:var(--largura-spread);grid-template-columns:var(--papel-w) var(--papel-w);grid-auto-rows:var(--papel-h);column-gap:var(--spread-gap);row-gap:var(--spread-row-gap)}
  :root[data-bancada="sim"][data-paginas-pares="sim"] .paginas>.papel{margin-bottom:0}
  :root[data-bancada="sim"] .paginas>.papel{border-radius:var(--editor-raio-paginas,6px);box-shadow:var(--editor-sombra-paginas,0 12px 32px -8px rgb(12 4 22 / 28%),0 2px 6px rgb(12 4 22 / 15%))}
  :root[data-bancada="sim"] .nav-paginas{display:inline-flex;right:16px;bottom:18px;border-radius:10px;background:var(--editor-panel,#fafafa);color:var(--editor-text,var(--ui-texto));border-color:var(--editor-border,var(--ui-linha));box-shadow:0 4px 18px rgb(24 18 20 / 22%);backdrop-filter:none}
- :root[data-bancada="sim"] .trilho-foco button:focus-visible,:root[data-bancada="sim"] .fechar-painel-bancada button:focus-visible{outline:2px solid var(--editor-accent,var(--ui-acento));outline-offset:2px}
+ :root[data-bancada="sim"] .trilho-foco button:focus-visible{outline:2px solid var(--editor-accent,var(--ui-acento));outline-offset:2px}
 }
 @media screen and (min-width:681px) and (max-width:850px){
  :root[data-bancada="sim"] .app,:root[data-bancada="sim"][data-painel-esq="recolhido"] .app{grid-template-columns:52px 0 minmax(0,1fr)}
@@ -40,7 +36,6 @@
  :root[data-bancada="sim"] .divisor-painel-esq{display:none}
  :root[data-bancada="sim"] .nav-paginas{right:10px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:55}
  :root[data-bancada="sim"] .mobile-page-card{display:none}
- :root[data-bancada="sim"] .fechar-painel-bancada{display:none}
 }
 
 /* O shell é dono do estado recolhido, também quando o painel contém tabpanels Svelte.
@@ -143,7 +138,6 @@
  :root[data-bancada="sim"] .app .lista-blocos li[data-id].foco-nos-filhos > .acoes{visibility:hidden}
  :root[data-bancada="sim"] .app .lista-blocos li[data-id].nivel > .acoes{top:calc(var(--ui-controle) / 2)}
  :root[data-bancada="sim"] .aparencia-editor-incorporada{position:static;width:auto;max-width:none;padding:0;overflow:visible;border:0;box-shadow:none;background:transparent;font:inherit}
- :root[data-bancada="sim"][data-aparencia-aberta="sim"] .fechar-painel-bancada{display:none}
 }
 @media screen and (max-width:680px){
  :root[data-bancada="sim"][data-aparencia-aberta="sim"] .app>.painel-esq{display:block;visibility:visible;position:absolute;inset:0;width:100%;z-index:90;transform:none;transition:none;max-height:none;border-radius:0;box-shadow:none}
@@ -152,5 +146,5 @@
 
 /* Impressão: saiu da camada de origem para utilidades, na mesma ordem. */
 @layer utilidades {
-@media print{:root[data-bancada="sim"] .fechar-painel-bancada,:root[data-bancada="sim"] .dock-aparencia{display:none}:root[data-bancada="sim"] .paginas>.papel{border-radius:0}}
+@media print{:root[data-bancada="sim"] .dock-aparencia{display:none}:root[data-bancada="sim"] .paginas>.papel{border-radius:0}}
 }

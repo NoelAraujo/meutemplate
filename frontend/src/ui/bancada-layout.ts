@@ -7,16 +7,6 @@ export function iniciarBancadaLayout(): () => void {
     document.getElementById('revista')?.click();
   }
   raiz.dataset.bancada = 'sim';
-  const painel = document.querySelector<HTMLElement>('.app > .painel-esq');
-  const dock = document.querySelector<HTMLElement>('.trilho-foco');
-  const fechar = document.createElement('div');
-  fechar.className = 'fechar-painel-bancada';
-  fechar.innerHTML = '<button type="button" aria-label="Recolher painel lateral" title="Recolher painel lateral"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button>';
-  fechar.querySelector('button')!.addEventListener('click', () => {
-    document.getElementById('recolher-painel-esq')?.click();
-    dock?.querySelector<HTMLButtonElement>('[role="tab"][tabindex="0"]')?.focus();
-  });
-  painel?.prepend(fechar);
   const larga = matchMedia('(min-width: 851px)');
   const chavePares = 'meutemplate-paginas-pares-v1';
   const animacoesFolha = new WeakMap<HTMLElement, Animation>();
@@ -83,7 +73,6 @@ export function iniciarBancadaLayout(): () => void {
   return () => {
     larga.removeEventListener('change', atualizarPares);
     window.removeEventListener('artbook:alternar-pares', alternarPares);
-    fechar.remove();
     delete raiz.dataset.paginasPares;
   };
 }
