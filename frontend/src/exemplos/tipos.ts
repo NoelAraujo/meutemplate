@@ -7,6 +7,8 @@ export type BlocoExemplo = {
   tipo: TipoBloco;
   coluna: (typeof COLUNA)[keyof typeof COLUNA];
   dados: Record<string, unknown>;
+  /** Caminho no projeto LaTeX. O exemplo TG grava isso para a árvore de pastas. */
+  arquivo?: string;
 };
 
 export type DocumentoExemplo = {
@@ -15,6 +17,7 @@ export type DocumentoExemplo = {
   nocite: false;
   estilo: { id: 'tg-ita'; versao: 1 };
   metadadosAcademicos: Record<string, never>;
+  extrasCabecalho?: Record<string, unknown>;
 };
 
 export type AreaExemplo = 'engenharia' | 'saude' | 'humanas';

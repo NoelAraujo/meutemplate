@@ -97,6 +97,9 @@ async function carregarExemplo(documento: DocumentoDeExemplo, {
   st.doc.literal = documento.literal;
   st.doc.nocite = documento.nocite;
   st.doc.metadadosAcademicos = documento.metadadosAcademicos;
+  st.doc.extrasCabecalho = 'extrasCabecalho' in documento && documento.extrasCabecalho
+    ? { ...documento.extrasCabecalho }
+    : {};
   estado.piscada = null;
   deps.sincronizarPerfilDoDocumento();
   limparCacheDeMedidas();

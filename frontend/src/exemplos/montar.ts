@@ -108,5 +108,6 @@ export function fecharDocumento(blocks: BlocoExemplo[]): DocumentoExemplo {
     nocite: false,
     estilo: { id: 'tg-ita', versao: 1 },
     metadadosAcademicos: {},
+    extrasCabecalho: { latexPastas: ['pretextuais', 'capitulos', 'figuras'] },
   };
 }

@@ -78,6 +78,7 @@ import { criarEditorEtiquetas } from './ui/editor-etiquetas.ts';
 import { paragrafoInicialDeAnalise } from './referencias/paragrafo-analise.mts';
 import { criarBarra } from './app/barra.ts';
 import { criarEdicaoFluida } from './ui/edicao-fluida.ts';
+import { iniciarModoLatex } from './ui/modo-latex-painel.ts';
 import { alvosDoBloco, marcarSelecao, definirCelulaPrancha, marcarCelulasPrancha, pintarArrastoNaFolha, rolarAteBloco, revelarBloco, garantirNaVista } from './app/selecao.ts';
 import { $, elAbaBlocos, elArea, elBanner, elEstilo, elInspetor, elLista, elLiteral, elPaginas, elPaleta, elVazio } from './app/dom.ts';
 
@@ -1298,6 +1299,15 @@ async function carregarDocumento(doc: DocumentoSerializavel) {
       guardarImagem: imagens.guardarImagem,
       avisoRapido,
     }).abrir;
+    iniciarModoLatex({
+      renderizar: (opcoes) => renderizar(opcoes),
+      numeros: () => estado.tela.numeros,
+      mostrarSelecao: () => {
+        lista.listas.atualizarSelecao();
+        inspetorUI.desenhar();
+        marcarSelecao();
+      },
+    });
   } catch (err) {
     mostrarErro(`Falha no boot: ${err && (err as Error).message || err}`);
   }

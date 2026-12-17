@@ -173,3 +173,43 @@
   :root[data-bancada="sim"] .barra .barra-popover{border:1px solid var(--editor-border);box-shadow:0 6px 24px rgb(22 32 52 / 14%)}
  }
 }
+
+/* Código LaTeX ao lado da folha. A folha continua sendo a .area que rola. */
+@layer bancada {
+ .painel-latex{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--editor-panel,#f7f5f2);color:var(--editor-text,#241c19);border-right:1px solid var(--editor-border,#e4ddd6);font:13px/1.45 "Hanken Grotesk",system-ui,sans-serif}
+ .painel-latex-topo{display:flex;align-items:center;gap:10px;min-width:0;padding:8px 14px;border-bottom:1px solid var(--editor-border,#e4ddd6)}
+ .painel-latex-topo strong{font-weight:650}
+ .painel-latex-estado{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--editor-muted,#75685f);font-size:12px}
+ .painel-latex-acoes{margin-left:auto;display:flex;gap:6px}
+ .painel-latex-pastas,.painel-latex-quebrar{border:1px solid var(--editor-border,#e4ddd6);background:transparent;color:inherit;border-radius:6px;padding:2px 8px;font:600 12px/1.4 "Hanken Grotesk",system-ui,sans-serif;cursor:pointer}
+ .painel-latex-pastas[aria-pressed="true"],.painel-latex-quebrar[aria-pressed="true"]{background:var(--editor-selected);border-color:transparent}
+ .painel-latex-corpo{flex:1 1 auto;min-height:0;min-width:0;display:flex}
+ .painel-latex-arvore{flex:0 0 172px;min-height:0;overflow:auto;padding:6px 6px 14px;border-right:1px solid var(--editor-border,#e4ddd6);background:color-mix(in srgb,var(--editor-panel,#f7f5f2) 86%,var(--editor-text,#241c19))}
+ .painel-latex[data-pastas="nao"] .painel-latex-arvore{display:none}
+ .painel-latex-arvore-topo{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:2px 4px 8px;font:600 11px/1.3 "Hanken Grotesk",system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--editor-muted,#75685f)}
+ .painel-latex-arvore-topo button,.painel-latex-arvore .latex-novo-arquivo{border:0;background:transparent;color:var(--editor-accent);font:600 11px/1.3 "Hanken Grotesk",system-ui,sans-serif;cursor:pointer;padding:2px 4px}
+ .painel-latex-arvore details{margin:0 0 4px}
+ .painel-latex-arvore summary{cursor:pointer;font:600 12.5px/1.4 "Hanken Grotesk",system-ui,sans-serif;padding:3px 4px}
+ .painel-latex-arvore button[data-caminho]{display:block;width:100%;text-align:left;border:0;background:transparent;color:inherit;font:12px/1.35 ui-monospace,"Cascadia Code","Source Code Pro",monospace;padding:3px 6px 3px 14px;border-radius:4px;cursor:pointer;overflow-wrap:anywhere}
+ .painel-latex-arvore button[data-caminho][aria-current="page"]{background:var(--editor-selected);color:var(--editor-text)}
+ .painel-latex-editor{flex:1 1 auto;min-width:0;min-height:0;position:relative;overflow:hidden}
+ .painel-latex-editor .cm-editor{position:absolute;inset:0}
+ .painel-latex-divisor{position:absolute;top:0;right:-3px;bottom:0;width:6px;cursor:col-resize}
+ @media screen and (min-width:681px){
+  :root[data-bancada="sim"][data-modo-latex="sim"] .app{grid-template-columns:52px var(--ui-painel-esq) minmax(280px,var(--latex-col,36%)) minmax(0,1fr)}
+  :root[data-bancada="sim"][data-modo-latex="sim"][data-painel-esq="recolhido"] .app{grid-template-columns:52px 0 minmax(280px,var(--latex-col,36%)) minmax(0,1fr)}
+  :root[data-bancada="sim"][data-modo-latex="sim"] .app>.painel-latex{grid-area:1 / 3}
+  :root[data-bancada="sim"][data-modo-latex="sim"] .app>.area{grid-area:1 / 4}
+ }
+ @media screen and (max-width:680px){
+  :root[data-bancada="sim"][data-modo-latex="sim"] .app,:root[data-bancada="sim"][data-modo-latex="sim"][data-painel-esq="recolhido"] .app{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(160px,42%) minmax(0,1fr);height:100%}
+  :root[data-bancada="sim"][data-modo-latex="sim"] .app>.painel-latex{position:relative;min-height:0}
+  :root[data-bancada="sim"][data-modo-latex="sim"] .app>.area{position:relative;inset:auto;height:auto;min-height:0}
+  :root[data-bancada="sim"][data-modo-latex="sim"] .painel-latex-divisor{display:none}
+  :root[data-bancada="sim"][data-modo-latex="sim"] .painel-latex-corpo{flex-direction:column}
+  :root[data-bancada="sim"][data-modo-latex="sim"] .painel-latex-arvore{flex:0 0 auto;max-height:42%;width:auto;border-right:0;border-bottom:1px solid var(--editor-border,#e4ddd6)}
+ }
+}
+@layer utilidades {
+ @media print { .painel-latex { display: none; } }
+}

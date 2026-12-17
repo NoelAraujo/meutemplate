@@ -9,6 +9,12 @@ test('proibirDisplayNoTexto rejeita $$ e aceita $…$', () => {
   assert.throws(() => proibirDisplayNoTexto('a $$k=1$$ frase', 'par()'), /não use \$\$/);
 });
 
+test('exemploRadar reparte o LaTeX em pastas que sobrevivem no documento', () => {
+  const doc = exemploRadar();
+  assert.ok(doc.blocks.every((bloco) => typeof bloco.arquivo === 'string' && !bloco.arquivo.includes('..')));
+  assert.deepEqual(doc.extrasCabecalho.latexPastas, ['pretextuais', 'capitulos', 'figuras']);
+});
+
 test('exemploRadar não tem $$ em campos de texto corrido', () => {
   const doc = exemploRadar();
   const campos = ['texto', 'itens', 'titulo', 'corpo', 'legenda', 'resumo', 'abstract', 'glossario', 'dedicatoria', 'agradecimentos', 'epigrafe', 'conteudoApendice', 'conteudoAnexo'];

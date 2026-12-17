@@ -21,6 +21,8 @@ export interface BlocoEstado {
   tipo: string;
   dados: Record<string, unknown>;
   coluna?: string;
+  /** Caminho no projeto LaTeX, como `capitulos/01-introducao.tex`. Ausente: `main.tex`. */
+  arquivo?: string;
 }
 
 interface LinhaPranchaEstado {

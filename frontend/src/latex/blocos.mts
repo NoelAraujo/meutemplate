@@ -11,7 +11,7 @@ import { LARGURA_DO_TEXTO_CM, percentualDaFracao } from './texto.mts';
 import { normalizarRotuloLatex } from './rotulo.mts';
 import { avisosDeCitacoes, referenciasDeBibTeX } from './bibliografia.mts';
 import type { AvisoImportacaoLatex, BlocoComFonte, FonteLinha, ProjetoLatex } from './projeto.mts';
-import type { DadosFigura } from './tipos.mts';
+import type { BlocoLatex, DadosFigura } from './tipos.mts';
 
 export interface BlocoImportado {
   id: string;
@@ -216,6 +216,12 @@ function criarDestinoPosTextual(pretextual: BlocoImportado | undefined, perfil: 
     }
     return destino ? { ...bloco, dados: { ...bloco.dados, _posTextual: { ...destino } } } : bloco;
   };
+}
+
+/** Um bloco neutro do parser vira um bloco do editor, com o id pedido. */
+export function importarBlocoLatex(bloco: BlocoLatex, id: string): BlocoImportado {
+  const convertido = converterBloco({ ...bloco, fonte: null }, [], () => `${id}-p`);
+  return { id, ...convertido };
 }
 
 /** Blocos do editor, avisos e origem (arquivo:linha) de um projeto LaTeX analisado. */

@@ -158,6 +158,11 @@ export const MENUS: MenuDaBarra[] = [
         id: 'literal', rotulo: 'Texto Literal', icone: 'icone-texto', papel: 'menuitemcheckbox',
         valor: { id: 'valor-literal', texto: 'Parágrafos LaTeX' }, titulo: 'Preserva espaços e quebras de linha exatas',
       },
+      {
+        id: 'modo-latex', rotulo: 'Código LaTeX ao lado', icone: 'icone-codigo', papel: 'menuitemcheckbox',
+        valor: { id: 'valor-modo-latex', texto: 'Desligado' },
+        titulo: 'Divide a tela entre o código LaTeX e a folha. Os dois lados editam o mesmo documento.',
+      },
       'separador',
       { id: 'exemplo', rotulo: 'Carregar Exemplo', icone: 'icone-exemplo', titulo: 'Carrega um documento TG ITA de engenharia (radar / antenas)' },
       { id: 'exemplo-atividades', rotulo: 'Carregar Exemplo de atividades', icone: 'icone-exemplo', titulo: 'Carrega um documento Artbook com cinco folhas de atividade (ciclo da água)' },

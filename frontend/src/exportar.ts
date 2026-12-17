@@ -66,6 +66,18 @@ function materialDoDoc(doc: DocumentoExportavel): Material {
 /** A numeração decidida pelo paginador, por id de bloco. */
 export type NumerosDaExportacao = Map<string, unknown>;
 
+/** O modo lado a lado marca cada bloco com um comentário. O `.tex` baixado não usa isso. */
+export interface OpcoesTeX {
+  marcarBlocos?: boolean;
+}
+
+function comMarca(id: string, tex: string, marcar: boolean): string {
+  if (!marcar) return tex;
+  const miolo = String(tex ?? '').trim();
+  if (!miolo) return tex;
+  return `% meutemplate:bloco id=${id}\n${miolo}\n% meutemplate:fim id=${id}`;
+}
+
 /** A entrada de referência que a lista usa: os dados do bloco mais o id. */
 export type ReferenciaDoDocumento = Referencia & { id: string };
 
@@ -256,8 +268,9 @@ function corpo(doc: DocumentoExportavel, ctx: ContextoBloco, ctxOculto: Contexto
       const comentario = blocoEmComentario(b, def, ctxOculto);
       // O comentário não abre nem fecha capítulo: ao ocultar um cabeçalho, o
       // restante do texto segue no capítulo que o LaTeX realmente verá.
-      if (capitulo) capitulo.texto.push(comentario, '');
-      else partes.push(comentario, '');
+      const marcado = comMarca(b.id, comentario, ctx.marcarBlocos === true);
+      if (capitulo) capitulo.texto.push(marcado, '');
+      else partes.push(marcado, '');
       continue;
     }
     const grupo = nomeDoGrupo(b);
@@ -274,24 +287,25 @@ function corpo(doc: DocumentoExportavel, ctx: ContextoBloco, ctxOculto: Contexto
       // leva os blocos de conteúdo para dentro do ambiente LaTeX.
       fecharCapitulo();
       const { fim, itens } = conteudoTeXDaFolha(indiceBloco);
-      partes.push(def.toTeX(b, { ...ctx, folhaTeX: itens }), '');
+      partes.push(comMarca(b.id, def.toTeX(b, { ...ctx, folhaTeX: itens }), ctx.marcarBlocos === true), '');
       indiceBloco = fim - 1;
       continue;
     }
     if (b.tipo === TIPO_BLOCO.CAPITULO) {
       fecharCapitulo();
-      partes.push(def.toTeX(b, ctx), '');
+      partes.push(comMarca(b.id, def.toTeX(b, ctx), ctx.marcarBlocos === true), '');
       capitulo = { nota: [], texto: [] };
       continue;
     }
     if (def.foraDaGrade) {
       fecharCapitulo();
-      partes.push(def.toTeX(b, ctx), '');
+      partes.push(comMarca(b.id, def.toTeX(b, ctx), ctx.marcarBlocos === true), '');
       continue;
     }
     if (!capitulo) capitulo = { nota: [], texto: [] };
     const col = folhaUmaColuna || umaColuna ? COLUNA.TEXTO : (b.coluna || def.colunaPadrao);
-    (col === COLUNA.NOTA ? capitulo.nota : capitulo.texto).push(def.toTeX(b, ctx), '');
+    (col === COLUNA.NOTA ? capitulo.nota : capitulo.texto).push(
+      comMarca(b.id, def.toTeX(b, ctx), ctx.marcarBlocos === true), '');
     if (configGrupo?.paginaPropria && grupo) {
       const proximoMesmoGrupo = doc.blocks.slice(indiceBloco + 1)
         .find((proximo) => blocoVisivel(proximo, material));
@@ -385,6 +399,7 @@ export function gerarTeX(
   doc: DocumentoExportavel,
   numeros: NumerosDaExportacao,
   pacote: PacoteDePerfil | null = null,
+  opcoes: OpcoesTeX = {},
 ): string {
   const escolhido = pacote || pacoteDoPerfil(PERFIL_DO_PACOTE_PADRAO);
   if (!escolhido) throw new Error('o manifesto não tem o pacote do perfil padrão');
@@ -396,8 +411,8 @@ export function gerarTeX(
   };
   const numerosOcultos = numerarBlocos(docDoPerfil).numeros;
   const gabarito = gabaritoImpresso(material);
-  const ctx = { numeros, perfil: escolhido.perfil, material, gabarito };
-  const ctxOculto = { numeros: numerosOcultos, perfil: escolhido.perfil, material, gabarito };
+  const ctx = { numeros, perfil: escolhido.perfil, material, gabarito, marcarBlocos: opcoes.marcarBlocos === true };
+  const ctxOculto = { numeros: numerosOcultos, perfil: escolhido.perfil, material, gabarito, marcarBlocos: opcoes.marcarBlocos === true };
   // O que o autor pôs num apêndice ou anexo sai com ele, depois das referências.
   const foraDosPosTextuais = geradorPosTextual(escolhido.perfil)
     ? doc.blocks.filter((b) => !b.dados._posTextual) : doc.blocks;

@@ -1,5 +1,6 @@
 // Exemplo de Engenharia — radar / arranjo de antenas.
 // Dados, pessoas e referências são fictícios.
+import { organizarExemploEmPastas } from '../latex/arquivos.mts';
 import {
   LINGUAGEM, criarFabrica, fecharDocumento,
 } from './montar.ts';
@@ -128,5 +129,5 @@ export function exemploRadar(): DocumentoExemplo {
     b.referencia('cadernoRadar', 'Caderno demonstrativo de simulações de radar (referência fictícia)'),
   ];
 
-  return fecharDocumento(blocks);
+  return fecharDocumento(organizarExemploEmPastas(blocks));
 }
