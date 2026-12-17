@@ -35,9 +35,20 @@
         raiz.querySelector('#' + destino)?.click();
       }, { signal: acoesBarra.signal });
     }
+    // O esqueleto sai quando a folha está estável: o app declarou o estado
+    // ("carregando" some do #status: fontes e paginação prontas) E o ribbon real
+    // já trocou o placeholder (é ele que dispara o último reajuste de zoom).
+    // Antes disso a folha aparece sem fonte/zoom finais. O resto vai enchendo.
+    const esqueleto = raiz.querySelector('#folha-carregando');
+    const tirarEsqueleto = () => esqueleto?.setAttribute('hidden', '');
+    const vigia = new MutationObserver(() => {
+      const appPronto = !raiz.querySelector('#status')?.classList.contains('status-carregando');
+      if (appPronto && !raiz.querySelector('#ribbon-carregando')) { tirarEsqueleto(); vigia.disconnect(); }
+    });
+    vigia.observe(raiz, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
     iniciarEditorCompleto()
       .catch(e => { erro = e.message; })
-      .finally(() => { raiz.querySelector('#folha-carregando')?.setAttribute('hidden', ''); });
+      .finally(() => { vigia.disconnect(); tirarEsqueleto(); });
     return () => {
       acoesBarra.abort();
       unmount(chamada);

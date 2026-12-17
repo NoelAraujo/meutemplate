@@ -8,7 +8,25 @@
   <meta name="description" content="Editor acadêmico com templates prontos (Artbook, TG ITA, TCC UNIP). Funciona offline, sem conta.">
 </head>
 <body>
-  <div id="app"></div>
+  <div id="app">
+    <!-- Casca de carregamento: aparece no primeiro quadro, antes de qualquer JS.
+         main.js a remove ao montar o shell Svelte. Cores translúcidas para
+         valer em qualquer tema. -->
+    <style>
+      .casca{display:grid;grid-template-columns:56px 260px 1fr;grid-template-rows:44px 96px 1fr;height:100vh;gap:0;color:#808080}
+      .casca>*{background:rgba(128,128,128,.12);animation:casca-pulsa 1.1s ease-in-out infinite alternate}
+      .casca .topo{grid-column:1/4}.casca .faixa{grid-column:1/4;background:rgba(128,128,128,.07)}
+      .casca .folha{background:rgba(128,128,128,.07);display:flex;justify-content:center;padding:26px;animation:none}
+      .casca .folha i{display:block;width:min(100%,520px);aspect-ratio:210/297;background:rgba(128,128,128,.14);animation:casca-pulsa 1.1s ease-in-out infinite alternate}
+      @keyframes casca-pulsa{from{opacity:1}to{opacity:.5}}
+      @media(max-width:680px){.casca{grid-template-columns:1fr}.casca .trilho,.casca .painel{display:none}}
+      @media(prefers-reduced-motion:reduce){.casca>*,.casca .folha i{animation:none}}
+    </style>
+    <div class="casca" role="status" aria-label="Carregando o editor">
+      <div class="topo"></div><div class="faixa"></div>
+      <div class="trilho"></div><div class="painel"></div><div class="folha"><i></i></div>
+    </div>
+  </div>
   <script type="module" src="./main.js"></script>
 </body>
 </html>

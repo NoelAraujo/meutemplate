@@ -13,6 +13,7 @@ if (import.meta.hot) {
 
 prepararAparenciaInicial();
 
+document.getElementById('app').replaceChildren(); // sai a casca de index.html
 const app = mount(App, {
   target: document.getElementById('app')
 });

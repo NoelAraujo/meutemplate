@@ -2163,7 +2163,11 @@ button.carregando::before {
 }
 .folha-esqueleto .esqueleto-barra { height: 10px; }
 .folha-esqueleto .esqueleto-barra.titulo { height: 18px; width: 55%; margin-bottom: 14px; }
-.carregando-rotulo { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ui-suave); }
+.carregando-rotulo { order: -1; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--ui-suave); }
+.folha-esqueleto .esqueleto-barra {
+  background: linear-gradient(90deg, var(--ui-linha) 0%, var(--ui-linha-forte) 50%, var(--ui-linha) 100%);
+  background-size: 220% 100%;
+}
 
 /* Estado vazio: ícone, o que é o espaço, e a ação — aqui, não numa barra. */
 .projetos-vazio {

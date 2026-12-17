@@ -101,7 +101,9 @@ export function iniciarEditorCompleto(): Promise<void> {
       ['css/poster-dados.css', posterDadosUrl],
     ] as const;
     for (const [caminho, url] of emSegundoPlano) carregarCssPerfil(caminho, url).catch(() => {});
-    await Promise.all([carregarCssPerfil('css/academico.css', academicoUrl), carregarCssMathlive()]);
+    // Os <link> já estão no DOM (é isso que o app.ts procura); a espera pelas
+    // folhas acontece em paralelo com o download do JS, não antes dele.
+    const folhasBase = Promise.all([carregarCssPerfil('css/academico.css', academicoUrl), carregarCssMathlive()]);
     // Os módulos abaixo não dependem uns dos outros: o download começa junto e a
     // ordem de avaliação segue a de antes (cada `await` espera o seu).
     await import('../../../src/bancada.js');
@@ -120,6 +122,7 @@ export function iniciarEditorCompleto(): Promise<void> {
     ];
     const bancadaInterface = import('../../../src/ui/bancada-interface.ts');
     for (const m of modulos) await m;
+    await folhasBase;
     (await bancadaInterface).iniciarInterfaceBancada();
   })();
 }
