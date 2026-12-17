@@ -2162,9 +2162,15 @@ button.carregando::before {
 .folha-carregando {
   position: absolute; inset: 0; z-index: 5;
   display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 14px;
-  padding: 26px; background: var(--ui-fundo);
+  padding: 26px; overflow: hidden;
+  background: inherit;   /* o da área: sem salto de cor quando a folha entra */
 }
 .folha-carregando[hidden] { display: none; }
+/* O retrato das primeiras folhas (ui/retrato.mts) no lugar do esqueleto. */
+.folha-retrato { position: absolute; cursor: progress; }
+.folha-carregando.com-retrato .folha-esqueleto { display: none; }
+.folha-carregando.com-retrato .carregando-rotulo { position: absolute; bottom: 18px; z-index: 1; }
+.retrato-vaga { background: var(--ui-linha); }
 .folha-esqueleto {
   display: flex; flex-direction: column; gap: 10px;
   width: min(100%, 560px); aspect-ratio: 210 / 297; padding: 12% 10%;
@@ -2172,7 +2178,11 @@ button.carregando::before {
 }
 .folha-esqueleto .esqueleto-barra { height: 10px; }
 .folha-esqueleto .esqueleto-barra.titulo { height: 18px; width: 55%; margin-bottom: 14px; }
-.carregando-rotulo { order: -1; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--ui-suave); }
+.carregando-rotulo {
+  order: -1; display: inline-flex; align-items: center; gap: 8px;
+  padding: 6px 14px; border-radius: 999px; border: 1px solid var(--ui-linha);
+  background: var(--ui-painel); color: var(--ui-texto); font-size: 13px; font-weight: 600;
+}
 .folha-esqueleto .esqueleto-barra { background: var(--ui-linha-forte); }
 
 /* Estado vazio: ícone, o que é o espaço, e a ação — aqui, não numa barra. */

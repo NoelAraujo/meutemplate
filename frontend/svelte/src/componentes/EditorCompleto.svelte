@@ -7,6 +7,8 @@
   import MenusDaBarra from './MenusDaBarra.svelte';
   import { markupEditor, iniciarEditorCompleto } from '../motor/editorCompleto.ts';
   import { montarAbasEditor } from '../motor/inspetorEsquerdo.ts';
+  import { lerRetrato, mostrarRetrato, tirarRetrato } from '../../../src/ui/retrato.mts';
+  const retrato = lerRetrato();
   let { onAbrirProjetos } = $props();
   let raiz;
   let erro = $state('');
@@ -40,7 +42,10 @@
     // já trocou o placeholder (é ele que dispara o último reajuste de zoom).
     // Antes disso a folha aparece sem fonte/zoom finais. O resto vai enchendo.
     const esqueleto = raiz.querySelector('#folha-carregando');
-    const tirarEsqueleto = () => esqueleto?.setAttribute('hidden', '');
+    const tirarEsqueleto = () => {
+      esqueleto?.setAttribute('hidden', '');
+      tirarRetrato(esqueleto);
+    };
     const vigia = new MutationObserver(() => {
       const appPronto = !raiz.querySelector('#status')?.classList.contains('status-carregando');
       if (appPronto && !raiz.querySelector('#ribbon-carregando')) { tirarEsqueleto(); vigia.disconnect(); }
@@ -49,6 +54,9 @@
     // Resolver aqui só diz que os módulos baixaram: o boot do app.ts continua
     // (fontes, paginação) e quem avisa o fim dele é o #status, no vigia acima.
     iniciarEditorCompleto().catch(e => { erro = e.message; vigia.disconnect(); tirarEsqueleto(); });
+    // Depois da linha acima, que cria os <link> do CSS dos perfis: o retrato
+    // das primeiras folhas toma o lugar do esqueleto, se houver um que sirva.
+    void mostrarRetrato(esqueleto, retrato);
     return () => {
       vigia.disconnect();
       acoesBarra.abort();

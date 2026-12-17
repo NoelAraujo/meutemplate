@@ -24,7 +24,7 @@ export function iniciarBancadaLayout(): () => void {
   const animarPares = (anterior: string | undefined, proximo: string): void => {
     // A preferência inicial não deve animar o primeiro desenho do documento.
     if ((anterior !== 'sim' && anterior !== 'nao') || anterior === proximo) return;
-    const folhas = [...document.querySelectorAll<HTMLElement>('.app > .area .paginas > .papel')];
+    const folhas = [...document.querySelectorAll<HTMLElement>('#paginas > .papel')];
     if (folhas.length === 0) return;
     for (const folha of folhas) animacoesFolha.get(folha)?.cancel();
     const antes = new Map(folhas.map(folha => [folha, folha.getBoundingClientRect()]));

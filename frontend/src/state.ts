@@ -562,6 +562,15 @@ export function salvar() {
   try { localStorage.setItem(CHAVE, snapshot()); } catch { /* cota cheia: ignora */ }
 }
 
+/** O texto gravado, se for exatamente o documento em memória (senão, null). */
+export function textoSalvo(): string | null {
+  if (_timerSalvar !== null) salvar();
+  try {
+    const cru = localStorage.getItem(CHAVE);
+    return cru !== null && doc.blocks.length > 0 && cru === snapshot() ? cru : null;
+  } catch { return null; }
+}
+
 /** Versão com debounce para não serializar documentos grandes a cada render. */
 export function agendarSalvar() {
   if (_timerSalvar !== null) clearTimeout(_timerSalvar);

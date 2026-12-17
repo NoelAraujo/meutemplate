@@ -57,6 +57,7 @@ import { criarAtivadorPerfis } from './perfis/ativacao.mts';
 import { criarSeletorDeTemplates } from './ui/templates-modal.mts';
 import { atualizarRotuloTemplate } from './ui/menus-barra.mts';
 import { registrarDiagnostico } from './diagnostico.mts';
+import { criarRetratista } from './ui/retrato.mts';
 import { estado } from './app/estado.ts';
 import { diagnosticarInsercao, ehAvisoDeLayout, mostrarErro, status } from './app/diagnostico.ts';
 import { criarColaboracao } from './app/colaboracao.ts';
@@ -1248,6 +1249,20 @@ async function carregarDocumento(doc: DocumentoSerializavel) {
       renderizar();
     }
     status('ok', 'ok', `${perfilInicial.nome} · ${st.doc.blocks.length} bloco(s)`);
+    // As primeiras folhas ficam guardadas para a próxima abertura mostrar algo
+    // enquanto o motor baixa. No celular e na revista a folha tem outra
+    // geometria; no pôster, o encaixe de zoom depende da família ainda não fixada.
+    criarRetratista({
+      area: elArea,
+      paginas: elPaginas,
+      textoSalvo: st.textoSalvo,
+      css: () => (resolverPerfil(catalogoPadrao, st.doc.estilo) || catalogoPadrao[0]).css,
+      permitido: () => {
+        const { familiaTemplate, revista, mobileMode, compararVersoes } = document.documentElement.dataset;
+        return !noModoColaborativo() && !lista.listas.estaArrastando() && familiaTemplate !== 'poster'
+          && revista !== 'sim' && !mobileMode && !compararVersoes;
+      },
+    });
     // Com a folha já na tela, o MathLive vem em segundo plano: a primeira
     // equação não espera rede e o editor segue completo se ela cair depois.
     const emFolga = window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 1500));
