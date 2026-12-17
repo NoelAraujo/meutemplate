@@ -134,7 +134,7 @@ test('o campo curso do ITA tem catálogo oficial (o menu vem do catálogo, não 
   assert.match(capa, /data-campo="curso"/);
 });
 
-test('co-orientador é opcional: exibe botão quando inativo e campo com remover quando ativo', async () => {
+test('coorientador é opcional: exibe botão quando inativo e campo com remover quando ativo', async () => {
   const { temCoorientadorAtivo } = await import('./pretextuais-ita.mts');
   assert.equal(temCoorientadorAtivo({}), false);
   assert.equal(temCoorientadorAtivo({ temCoorientador: true }), true);
@@ -147,8 +147,8 @@ test('co-orientador é opcional: exibe botão quando inativo e campo com remover
   const fichaSem = semCo.find((p) => p.id === 'ficha').html;
   const aprovSem = semCo.find((p) => p.id === 'aprovacao').html;
   assert.match(rostoSem, /data-pretextual-act="adicionar-coorientador"/);
-  assert.doesNotMatch(fichaSem, /Co-orientador/);
-  assert.doesNotMatch(aprovSem, /Co-orientador/);
+  assert.doesNotMatch(fichaSem, /Coorientador/);
+  assert.doesNotMatch(aprovSem, /Coorientador/);
 
   // Ativo
   const comCo = gerarPaginasPretextuaisIta({ id: 'pre-1', blocks: [], dados: { temCoorientador: true, coorientador: 'Profa. Dra. Maria' } });
@@ -157,8 +157,8 @@ test('co-orientador é opcional: exibe botão quando inativo e campo com remover
   const aprovCom = comCo.find((p) => p.id === 'aprovacao').html;
   assert.match(rostoCom, /data-pretextual-act="remover-coorientador"/);
   assert.match(rostoCom, /Profa\. Dra\. Maria/);
-  assert.match(fichaCom, /Co-orientador:/);
-  assert.match(aprovCom, /Co-orientador/);
+  assert.match(fichaCom, /Coorientador:/);
+  assert.match(aprovCom, /Coorientador/);
 });
 
 test('páginas opcionais (dedicatória, agradecimentos, epígrafe) podem ser desativadas sem folhas fantasmas', async () => {

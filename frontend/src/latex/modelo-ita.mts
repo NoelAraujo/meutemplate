@@ -135,7 +135,7 @@ function lerOrientacao(
   const genero = generoDe(texto, `${comando}gender`);
   const titulacao = titulacaoDe(chamada.obrigatorios[0]);
   const palavra = leitor.linha(chamada.opcionais[0], chamada.inicio);
-  // "Co-orientador(a)" é o que o editor escreve sozinho; "Coorientadora" (sem hífen) é escolha do autor e se guarda.
+  // "Coorientador(a)" é o que o editor escreve sozinho; "Coorientadora" (sem hífen) é escolha do autor e se guarda.
   const padraoDaPalavra = /^(?:co-)?orientadora?$/iu;
   return {
     // A folha do TG escreve a titulação sozinha; a da tese só imprime o campo do nome.

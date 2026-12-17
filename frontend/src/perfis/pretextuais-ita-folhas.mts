@@ -129,7 +129,7 @@ export function htmlFolhasIniciaisIta({
   const dadosCo = { ...dados, orientacaoPessoa: 'coorientador' };
   const coorientacao = apresentacaoOrientador(dadosCo as DadosOrientacaoIta);
   const coorientador = (): string => (coorientacao.titulo ? `${tratamento(coorientacao.titulo)} ` : '')
-    + ed('coorientador', texto(dados.coorientador), `Nome completo ${coorientacao.papel === 'Co-orientadora' ? 'da co-orientadora' : 'do co-orientador'}`);
+    + ed('coorientador', texto(dados.coorientador), `Nome completo ${coorientacao.papel === 'Coorientadora' ? 'da coorientadora' : 'do coorientador'}`);
   const folhas = (): string => ed('folhas', texto(dados.folhas), '[número de folhas]', { unica: true });
   const assinatura = (nome: string, papel: string): string => `<div class="bloco-assinatura"><div class="linha-assinatura" aria-hidden="true"></div><p>${nome}</p><p>${papel}</p></div>`;
   const papelAutor = dados.autorGenero === 'feminino' ? 'Autora' : dados.autorGenero === 'masculino' ? 'Autor' : 'Autor(a)';
@@ -146,8 +146,8 @@ export function htmlFolhasIniciaisIta({
   }
 
   const coorientadorHTML = temCoorientador
-    ? `<div class="coorientadores"><p>${coorientacao.papel}</p><div class="linha-coorientador"><span>${comInstituicao(coorientador(), 'coorientador')}</span><button type="button" class="pretextual-remover-coorientador" data-pretextual-act="remover-coorientador" data-id="${esc(id)}" aria-label="Remover co-orientador(a)" title="Remover co-orientador(a)">×</button></div></div>`
-    : `<div class="coorientadores coorientador-vazio"><button type="button" class="pretextual-adicionar-coorientador" data-pretextual-act="adicionar-coorientador" data-id="${esc(id)}">+ Adicionar co-orientador(a)</button></div>`;
+    ? `<div class="coorientadores"><p>${coorientacao.papel}</p><div class="linha-coorientador"><span>${comInstituicao(coorientador(), 'coorientador')}</span><button type="button" class="pretextual-remover-coorientador" data-pretextual-act="remover-coorientador" data-id="${esc(id)}" aria-label="Remover coorientador(a)" title="Remover coorientador(a)">×</button></div></div>`
+    : `<div class="coorientadores coorientador-vazio"><button type="button" class="pretextual-adicionar-coorientador" data-pretextual-act="adicionar-coorientador" data-id="${esc(id)}">+ Adicionar coorientador(a)</button></div>`;
 
   const autoresRef = (): string => {
     const formatado = formatarAutoresReferencia(autores, { maiusculas: true });
@@ -257,7 +257,7 @@ export function htmlFolhaRegistroIta({ dados = {}, ed = () => '', estiloResumo =
         + `${ed('orientador', texto(dados.orientador), `Nome completo ${orientacao.papel === 'Orientadora' ? 'da orientadora' : 'do orientador'}`)}`
         + (temCoorientador
           ? `; ${esc(coorientacao.papel.toLocaleLowerCase('pt-BR'))}: ${coorientacao.titulo ? `${tratamento(coorientacao.titulo)} ` : ''}`
-            + `${ed('coorientador', texto(dados.coorientador), 'Nome completo do(a) co-orientador(a)')}`
+            + `${ed('coorientador', texto(dados.coorientador), 'Nome completo do(a) coorientador(a)')}`
           : '')
         + `. Publicado em ${ed('ano', texto(dados.ano), '20XX', { unica: true })}.</p>`, 'registro-linha-10')}
       ${campo('11. RESUMO:', `<p${estiloResumo ? ` style="${estiloResumo}"` : ''}>${ed('resumo', texto(dados.resumo), 'Reproduza aqui o resumo do Trabalho de Graduação.')}</p>`, 'registro-linha-11 resumo')}

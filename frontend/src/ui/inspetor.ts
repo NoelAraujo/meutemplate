@@ -328,8 +328,8 @@ function controlesOrientador(dados: DadosInspetor, pessoa: 'orientador' | 'coori
   return '<div class="campo">'
     + `<label for="${generoKey}">Gênero do ${pessoaLabel}</label>`
     + `<select id="${generoKey}" class="campo" data-key="${generoKey}">`
-    + `<option value="masculino"${genero === 'masculino' ? ' selected' : ''}>Masculino — ${co ? 'Co-orientador' : 'Orientador'}</option>`
-    + `<option value="feminino"${genero === 'feminino' ? ' selected' : ''}>Feminino — ${co ? 'Co-orientadora' : 'Orientadora'}</option>`
+    + `<option value="masculino"${genero === 'masculino' ? ' selected' : ''}>Masculino — ${co ? 'Coorientador' : 'Orientador'}</option>`
+    + `<option value="feminino"${genero === 'feminino' ? ' selected' : ''}>Feminino — ${co ? 'Coorientadora' : 'Orientadora'}</option>`
     + '</select></div>'
     + `<div class="campo"><label for="${titulacaoKey}">Titulação do ${pessoaLabel}</label>`
     + `<select id="${titulacaoKey}" class="campo" data-key="${titulacaoKey}">`
@@ -997,7 +997,7 @@ export function criarInspetor({
           + '<div class="campo pretextual-coorientador-campo">'
           + '<label class="rotulo-checkbox">'
           + `<input type="checkbox" data-key="temCoorientador"${temCoorientador ? ' checked' : ''}>`
-          + ' <span>Incluir co-orientador(a)</span>'
+          + ' <span>Incluir coorientador(a)</span>'
           + '</label></div>'
           + (temCoorientador ? controlesOrientador(b.dados, 'coorientador') : ''));
 

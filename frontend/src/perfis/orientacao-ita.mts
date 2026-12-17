@@ -47,8 +47,8 @@ export function apresentacaoOrientador(dados: DadosOrientacaoIta = {}): Apresent
   const titulo = TITULACOES_ORIENTADOR.find(t => t.valor === valorTitulacao);
   const pessoa = genero === 'feminino' ? 'feminino' : 'masculino';
   const sujeito = dados.orientacaoPessoa === 'coorientador' ? 'coorientador' : 'orientador';
-  const prefixo = sujeito === 'coorientador' ? (pessoa === 'feminino' ? 'Co-orientadora' : 'Co-orientador') : (pessoa === 'feminino' ? 'Orientadora' : 'Orientador');
+  const prefixo = sujeito === 'coorientador' ? (pessoa === 'feminino' ? 'Coorientadora' : 'Coorientador') : (pessoa === 'feminino' ? 'Orientadora' : 'Orientador');
   const tituloPessoa = titulo?.[pessoa] || '';
   const proprio = String((sujeito === 'coorientador' ? dados.coorientadorVinculo : dados.orientadorVinculo) ?? '').trim();
-  return { papel: proprio || prefixo, titulo: tituloPessoa, nomeCampo: sujeito, rotulo: sujeito === 'coorientador' ? 'Co-orientador(a)' : (proprio || prefixo) };
+  return { papel: proprio || prefixo, titulo: tituloPessoa, nomeCampo: sujeito, rotulo: sujeito === 'coorientador' ? 'Coorientador(a)' : (proprio || prefixo) };
 }

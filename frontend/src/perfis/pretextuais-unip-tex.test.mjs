@@ -66,8 +66,8 @@ test('a folha de rosto repete a natureza no bloco de 82 mm e escreve a orientaç
     'a natureza ocupa 82 mm encostados à direita (CSS .unip-rosto-natureza l.347)');
   assert.ok(tex.includes('\\textbf{Orientador:} Prof. Dr. Adalberto Santos Dupont'),
     'a orientação sai como no modelo (02-folhaRosto.tex l.19)');
-  // O papel é o da folha (`apresentacaoOrientador`): "Co-orientador", com hífen.
-  assert.ok(tex.includes('\\textbf{Co-orientador:} Doralice Serra'));
+  // O papel é o da folha (`apresentacaoOrientador`): "Coorientador", com hífen.
+  assert.ok(tex.includes('\\textbf{Coorientador:} Doralice Serra'));
   assert.ok(!tex.includes('Orientador: Prof. Dr.:'), 'nada de dois-pontos duplos');
 });
 

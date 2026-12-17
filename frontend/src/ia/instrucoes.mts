@@ -335,7 +335,7 @@ coorientadorGenero como "feminino" ou "masculino" e coorientadorTitulacao com a
 titulação, se fornecida. O orientador usa os campos orientador,
 orientadorGenero e orientadorTitulacao, do mesmo jeito.
 Nos campos de nome vai só o nome, sem título nem papel ("Helena Duarte", não
-"Profa. Dra. Helena Duarte"): o template monta "Orientadora", "Co-orientador" e
+"Profa. Dra. Helena Duarte"): o template monta "Orientadora", "Coorientador" e
 o título a partir do gênero e da titulação. A titulação aceita SOMENTE estes
 valores: "doutor" (Dr., Dra., PhD), "mestre" (Me., Ma., MSc), "especialista"
 (Esp.), "professor" (só Prof./Profa.) ou "" (não informada).` : '';
