@@ -27,6 +27,7 @@ import teseItaUrl from '../../../css/tese-ita.css?url';
 import teseUnifespUrl from '../../../css/tese-unifesp.css?url';
 import uspIfscUrl from '../../../css/usp-ifsc.css?url';
 import paginaLimpaUrl from '../../../css/pagina-limpa.css?url';
+import nuwellUrl from '../../../css/nuwell-report.css?url';
 import posterBaseUrl from '../../../css/poster-base.css?url';
 import posterClassicoUrl from '../../../css/poster-classico.css?url';
 import posterModularUrl from '../../../css/poster-modular.css?url';
@@ -99,6 +100,7 @@ export function iniciarEditorCompleto(): Promise<void> {
       ['css/fapesp.css', fapespUrl], ['css/tg-ita.css', itaUrl], ['css/tcc-unip.css', unipUrl],
       ['css/tese-ita.css', teseItaUrl], ['css/tese-unifesp.css', teseUnifespUrl],
       ['css/usp-ifsc.css', uspIfscUrl], ['css/pagina-limpa.css', paginaLimpaUrl],
+      ['css/nuwell-report.css', nuwellUrl],
       ['css/poster-base.css', posterBaseUrl], ['css/poster-classico.css', posterClassicoUrl],
       ['css/poster-modular.css', posterModularUrl], ['css/poster-editorial.css', posterEditorialUrl],
       ['css/poster-dados.css', posterDadosUrl],

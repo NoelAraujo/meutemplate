@@ -106,9 +106,9 @@ export function frenteVersoAtivo(doc: any): boolean {
  * A lista é explícita de propósito — o Artbook é editorial, não é trabalho
  * acadêmico —, mas ela NÃO pode ficar para trás quando um perfil novo entra: o
  * `paginar.perfis-academicos.test.mjs` cobra que todo perfil de composição
- * `uma-coluna` do catálogo esteja aqui. Foi assim que o esquecimento do perfil
- * da USP apareceria: sem esta lista, a página de Referências de uma tese da USP
- * só sairia se houvesse citação no texto.
+ * `uma-coluna` com bloco pré-textual esteja aqui. Foi assim que o esquecimento
+ * do perfil da USP apareceria: sem esta lista, a página de Referências de uma
+ * tese da USP só sairia se houvesse citação no texto.
  */
 export const PERFIS_ACADEMICOS: readonly string[] = Object.freeze([
   'fapesp-regular', 'fapesp-bolsas', 'tg-ita', 'tcc-unip', 'tese-ita', 'tese-unifesp', 'usp-ifsc', 'usp-ifsc-en',

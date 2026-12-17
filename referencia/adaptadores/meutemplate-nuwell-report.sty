@@ -55,10 +55,15 @@
 \captionsetup{labelsep=period,font={small,sf},labelfont={bf,color=mar},justification=raggedright,singlelinecheck=false}
 \captionsetup[table]{position=above,skip=4pt}
 
+% Rodapé e cabeçalho: a capa troca os dois (`\title` e `\mtoNuwellCabecalho`).
+% Sem o padrão, um documento sem capa pararia em "No \title given".
+\title{Nuwell-Report}
+\newcommand{\mtoNuwellCabecalho}{NUWELL\quad / \quad REPORT}
+
 \pagestyle{fancy}
 \fancyhf{}
 \renewcommand{\headrulewidth}{0.4pt}
-\fancyhead[L]{\color{mar}\sffamily\small\bfseries NUWELL\quad / \quad REPORT}
+\fancyhead[L]{\color{mar}\sffamily\small\bfseries\mtoNuwellCabecalho}
 \fancyhead[R]{\small\sffamily\color{tinta}\nouppercase{\leftmark}}
 \fancyfoot[L]{\small\sffamily\color{mar}\@title}
 \fancyfoot[R]{\sffamily\bfseries\color{tinta}\thepage}

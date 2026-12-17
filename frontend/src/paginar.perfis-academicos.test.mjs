@@ -3,7 +3,7 @@
 //
 // O que este arquivo prova:
 //   1. os dois perfis existem no catálogo, compartilham o CSS e são `uma-coluna`;
-//   2. todo perfil de composição `uma-coluna` do catálogo está em
+//   2. todo perfil de composição `uma-coluna` com bloco pré-textual está em
 //      `PERFIS_ACADEMICOS` — sem isso a página de REFERÊNCIAS de uma tese da USP
 //      só sairia se houvesse citação no texto (o `montarCapitulos` pergunta
 //      `academico && posTextuaisAtivas`);
@@ -25,6 +25,7 @@ instalarDomFalso({
   '--col-nota': '0mm', '--col-texto': '160mm', '--entrelinha': '17.9327pt', '--nota-ent': '11.9552pt',
 });
 const { perfisBase, catalogoPadrao } = await import('./perfis/documento.mts');
+const { tipoPretextualDoPerfil } = await import('./perfis/pretextual-do-perfil.mts');
 const { PERFIS_ACADEMICOS } = await import('./paginar/capitulos.ts');
 
 const raiz = fileURLToPath(new URL('..', import.meta.url));
@@ -48,17 +49,20 @@ test('os dois templates da USP estão no catálogo, um por língua', () => {
 
 test('todo perfil `uma-coluna` com pré-textual é acadêmico no paginador', () => {
   // O Artbook é editorial (duas colunas) e por isso NÃO entra; as páginas
-  // limpas são uma coluna mas NÃO são trabalho acadêmico (não têm pré-textuais
-  // e as Referências delas saem só quando há citação).
+  // limpas e o Nuwell-Report são uma coluna mas NÃO são trabalho acadêmico: sem
+  // pré-textuais, as Referências saem só quando há citação — e, na lista, o
+  // índice deles nunca sairia (`posTextuaisAtivas` exige o bloco pré-textual).
   const academicos = perfisBase
-    .filter((p) => p.composicao === 'uma-coluna' && !p.id.startsWith('pagina-'))
+    .filter((p) => p.composicao === 'uma-coluna' && tipoPretextualDoPerfil(p.id))
     .map((p) => p.id);
   assert.ok(academicos.length >= 6, `esperava os seis perfis acadêmicos, veio ${academicos.length}`);
   for (const id of academicos) {
     assert.ok(PERFIS_ACADEMICOS.includes(id),
       `o perfil ${id} é uma-coluna e ficou de fora de PERFIS_ACADEMICOS: a Referências dele não sairia sem citação`);
   }
-  assert.equal(PERFIS_ACADEMICOS.includes('artbook'), false, 'o Artbook não é trabalho acadêmico');
+  for (const id of ['artbook', 'pagina-limpa', 'nuwell-report']) {
+    assert.equal(PERFIS_ACADEMICOS.includes(id), false, `${id} não é trabalho acadêmico`);
+  }
 });
 
 test('notas acadêmicas usam algarismo sobrescrito sem badge circular do Artbook', () => {

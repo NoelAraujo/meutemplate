@@ -5,6 +5,7 @@ import { lerRotuloDaSubfigura } from './figura-composta.mts';
 
 instalarDomFalso(variaveisDoCss());
 const { fatiasDaPranchaComposta } = await import('./registry/prancha-composta.ts');
+const { capa } = await import('./registry/blocos/capa.ts');
 const { toTeXDaFiguraComposta } = await import('./registry/prancha-tex.ts');
 
 const bloco = { id: 'pr', tipo: 'prancha', dados: { modelo: 'duas', noTexto: true, titulo: 'Legenda geral', linhas: [
@@ -56,4 +57,12 @@ test('LaTeX: o rótulo acompanha a folha', () => {
   const ita = toTeXDaFiguraComposta(bloco, 'tg-ita');
   assert.ok(ita.indexOf('{a.png}') < ita.indexOf('um item longo'));
   assert.doesNotMatch(ita, /faixa-|minipage\}\[t\]/u);
+});
+
+test('capa do Nuwell-Report define o título e o cabeçalho que o adaptador repete nas páginas', () => {
+  const b = { id: 'c', tipo: 'capa', dados: { etiqueta: 'WHITE PAPER', titulo: 'Custo & carga' } };
+  const tex = capa.toTeX(b, { perfil: 'nuwell-report' });
+  assert.ok(tex.startsWith('\\title{Custo \\& carga}\n\\renewcommand{\\mtoNuwellCabecalho}{WHITE PAPER}\n\\begin{titlepage}'), tex.slice(0, 120));
+  assert.match(capa.toTeX({ ...b, dados: { ...b.dados, cabecalho: 'Topo' } }, { perfil: 'nuwell-report' }), /mtoNuwellCabecalho\}\{Topo\}/u);
+  assert.ok(capa.toTeX(b, { perfil: 'artbook' }).startsWith('\\begin{titlepage}'), 'os outros não têm a macro');
 });

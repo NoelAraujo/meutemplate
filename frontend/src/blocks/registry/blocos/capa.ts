@@ -60,14 +60,18 @@ export const capa: DefinicaoBloco = {
       },
     }];
   },
-  toTeX: (b) => {
+  toTeX: (b, ctx) => {
     const tex = (chave: string) => paraLaTeX(String(b.dados?.[chave] ?? '').trim());
     const etiqueta = tex('etiqueta');
     const titulo = tex('titulo');
     const subtitulo = tex('subtitulo');
     const descricao = tex('descricao');
     const data = tex('data');
+    const cabecalho = tex('cabecalho') || etiqueta;
     return [
+      // O adaptador do Nuwell repete os dois no topo e no pé das páginas.
+      ...(ctx.perfil === 'nuwell-report' && titulo ? [`\\title{${titulo}}`] : []),
+      ...(ctx.perfil === 'nuwell-report' && cabecalho ? [`\\renewcommand{\\mtoNuwellCabecalho}{${cabecalho}}`] : []),
       '\\begin{titlepage}',
       '\\begin{tikzpicture}[remember picture,overlay]',
       '\\fill[mar] (current page.north west) rectangle ([yshift=-1.4cm]current page.north east);',
