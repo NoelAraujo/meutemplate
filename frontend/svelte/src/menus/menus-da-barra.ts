@@ -129,6 +129,10 @@ export const MENUS: MenuDaBarra[] = [
         titulo: 'Forçar a gravação agora — o editor salva sozinho enquanto você escreve',
       },
       { id: 'abrir-projetos', rotulo: 'Abrir projetos…', icone: 'icone-pasta', valor: { texto: 'Ctrl+O' } },
+      {
+        id: 'importar-latex', rotulo: 'Importar projeto LaTeX…', icone: 'icone-pacote', valor: { texto: '.zip' },
+        titulo: 'Converte um projeto ZIP em blocos editáveis e mostra avisos antes de criar o projeto',
+      },
       'separador',
       { secao: 'Exportação' },
       {

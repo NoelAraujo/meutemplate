@@ -1,0 +1,168 @@
+/** Expansão limitada de macros textuais (`\newcommand`, `\def` simples, `\DeclareMathOperator`). */
+import { lerGrupo, pularEspacos } from './leitura.mts';
+
+const LIMITE_TEXTO_EXPANDIDO = 5_000_000;
+const PASSADAS_DE_MACROS = 8;
+
+interface Macro { quantidade: number; padrao: string | null; corpo: string; expansivel?: boolean }
+interface MacroLida { nome: string; macro: Macro; fim: number }
+type Intervalo = [inicio: number, fim: number];
+
+const DEFINICAO = /\\(newcommand|renewcommand|providecommand|DeclareRobustCommand|DeclareMathOperator|def)(\*?)(?![A-Za-z])/gu;
+
+/** Nome da macro, escrito como `{\nome}` ou `\nome`. */
+function lerNome(texto: string, inicio: number): { nome: string; fim: number } | null {
+  const grupo = lerGrupo(texto, inicio);
+  if (grupo) return { nome: grupo.conteudo.trim().replace(/^\\/u, ''), fim: grupo.fim };
+  const direto = /^\\([A-Za-z@]+)/u.exec(texto.slice(inicio, inicio + 64));
+  return direto && { nome: direto[1], fim: inicio + direto[0].length };
+}
+
+function lerNewcommand(texto: string, nome: string, inicio: number): MacroLida | null {
+  let fim = pularEspacos(texto, inicio);
+  let quantidade = 0;
+  const grupoQuantidade = lerGrupo(texto, fim, '[', ']');
+  if (grupoQuantidade) {
+    quantidade = Number.parseInt(grupoQuantidade.conteudo.trim(), 10);
+    if (!Number.isInteger(quantidade)) return null;
+    fim = pularEspacos(texto, grupoQuantidade.fim);
+  }
+  const grupoPadrao = quantidade ? lerGrupo(texto, fim, '[', ']') : null;
+  if (grupoPadrao) fim = pularEspacos(texto, grupoPadrao.fim);
+  const corpo = lerGrupo(texto, fim);
+  return corpo && { nome, macro: { quantidade, padrao: grupoPadrao?.conteudo ?? null, corpo: corpo.conteudo }, fim: corpo.fim };
+}
+
+/** `\def\nome#1#2{corpo}`: só parâmetros simples, sem delimitadores. */
+function lerDef(texto: string, nome: string, inicio: number): MacroLida | null {
+  const parametros = /^(?:#\d)*/u.exec(texto.slice(inicio, inicio + 32))![0];
+  const corpo = lerGrupo(texto, pularEspacos(texto, inicio + parametros.length));
+  return corpo && { nome, macro: { quantidade: parametros.length / 2, padrao: null, corpo: corpo.conteudo }, fim: corpo.fim };
+}
+
+function lerOperador(texto: string, nome: string, inicio: number, estrela: string): MacroLida | null {
+  const corpo = lerGrupo(texto, pularEspacos(texto, inicio));
+  return corpo && { nome, macro: { quantidade: 0, padrao: null, corpo: `\\operatorname${estrela}{${corpo.conteudo}}` }, fim: corpo.fim };
+}
+
+function lerMacros(preambulo: string): Map<string, Macro> {
+  const macros = new Map<string, Macro>();
+  const definicao = new RegExp(DEFINICAO);
+  for (let achado = definicao.exec(preambulo); achado; achado = definicao.exec(preambulo)) {
+    const [, comando, estrela] = achado;
+    const alvo = lerNome(preambulo, pularEspacos(preambulo, definicao.lastIndex));
+    if (!alvo) continue;
+    let lida: MacroLida | null;
+    if (comando === 'def') lida = lerDef(preambulo, alvo.nome, alvo.fim);
+    else if (comando === 'DeclareMathOperator') lida = lerOperador(preambulo, alvo.nome, alvo.fim, estrela);
+    else lida = lerNewcommand(preambulo, alvo.nome, alvo.fim);
+    if (!lida) continue;
+    // Não escolher um ramo de condicional TeX sem interpretar a semântica do pacote.
+    // Deixar a chamada original para o parser preservar como LaTeX literal e avisar.
+    const expansivel = !/\\(?:if[A-Za-z@]*|else|fi)(?![A-Za-z@])/u.test(lida.macro.corpo);
+    macros.set(lida.nome, { ...lida.macro, expansivel });
+    definicao.lastIndex = lida.fim;
+  }
+  return macros;
+}
+
+/** Trechos em que uma macro TeX não expande: código literal e comandos verbatim inline. */
+function intervalosLiterais(texto: string): Intervalo[] {
+  const intervalos: Intervalo[] = [];
+  const ambientes = /\\begin\s*\{(verbatim\*?|Verbatim|lstlisting|minted)\}/gu;
+  for (const abertura of texto.matchAll(ambientes)) {
+    const fim = new RegExp(`\\\\end\\s*\\{${abertura[1]}\\}`).exec(texto.slice(abertura.index + abertura[0].length));
+    intervalos.push([
+      abertura.index,
+      fim ? abertura.index + abertura[0].length + fim.index + fim[0].length : texto.length,
+    ]);
+  }
+
+  const dentroDeAmbiente = (indice: number): boolean =>
+    intervalos.some(([inicio, fim]) => indice >= inicio && indice < fim);
+  const inline = [
+    /\\verb\*?([^\s])[\s\S]*?\1/gu,
+    /\\lstinline\*?(?:\[[^\]\n]*\])?([^\s])[\s\S]*?\1/gu,
+    /\\mintinline\*?(?:\[[^\]\n]*\])?\s*\{[^{}]*\}\s*([^\s])[\s\S]*?\1/gu,
+  ];
+  for (const padrao of inline) {
+    for (const trecho of texto.matchAll(padrao)) {
+      if (!dentroDeAmbiente(trecho.index)) intervalos.push([trecho.index, trecho.index + trecho[0].length]);
+    }
+  }
+  return intervalos.sort((a, b) => a[0] - b[0]);
+}
+
+/** Argumentos de uma chamada da macro; `null` quando faltam argumentos. */
+function lerChamada(texto: string, inicio: number, macro: Macro): { argumentos: string[]; fim: number } | null {
+  const argumentos: string[] = [];
+  let fim = inicio;
+  if (macro.quantidade && macro.padrao !== null) {
+    const opcional = lerGrupo(texto, pularEspacos(texto, fim), '[', ']');
+    argumentos.push(opcional ? opcional.conteudo : macro.padrao);
+    if (opcional) fim = opcional.fim;
+  }
+  while (argumentos.length < macro.quantidade) {
+    const grupo = lerGrupo(texto, pularEspacos(texto, fim));
+    if (!grupo) return null;
+    argumentos.push(grupo.conteudo);
+    fim = grupo.fim;
+  }
+  return { argumentos, fim };
+}
+
+export interface TextoComMapa {
+  texto: string;
+  /** Para cada caractere de `texto`, a posição equivalente no original; `null` = identidade. */
+  mapa: number[] | null;
+}
+
+/** Troca todas as chamadas de uma macro; `null` quando não há nenhuma. */
+function expandirUma({ texto, mapa }: { texto: string; mapa: number[] }, nome: string, macro: Macro): { texto: string; mapa: number[] } | null {
+  if (!texto.includes(`\\${nome}`)) return null;
+  const literais = intervalosLiterais(texto);
+  const padrao = new RegExp(`\\\\${nome.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}(?![A-Za-z@])`, 'gu');
+  const partes: string[] = [];
+  const mapaNovo: number[] = [];
+  let cursor = 0;
+  const copiarAte = (fim: number): void => {
+    partes.push(texto.slice(cursor, fim));
+    for (let i = cursor; i < fim; i++) mapaNovo.push(mapa[i]);
+  };
+  for (const achado of texto.matchAll(padrao)) {
+    if (achado.index < cursor) continue;
+    if (literais.some(([inicio, fim]) => achado.index >= inicio && achado.index < fim)) continue;
+    const chamada = lerChamada(texto, achado.index + achado[0].length, macro);
+    if (!chamada) continue;
+    const expandido = macro.corpo.replace(/#(\d)/gu, (_, n: string) => chamada.argumentos[Number(n) - 1] ?? '');
+    copiarAte(achado.index);
+    partes.push(expandido);
+    for (let i = 0; i < expandido.length; i++) mapaNovo.push(mapa[achado.index]);
+    cursor = chamada.fim;
+  }
+  if (!cursor) return null;
+  copiarAte(texto.length);
+  return { texto: partes.join(''), mapa: mapaNovo };
+}
+
+/** Expande macros simples do preâmbulo (com argumento opcional padrão), mantendo o mapa de posições. */
+export function expandirMacros(texto: string, preambulo: string): TextoComMapa {
+  const macros = lerMacros(preambulo);
+  if (!macros.size) return { texto, mapa: null };
+  let atual = { texto, mapa: Array.from({ length: texto.length }, (_, i) => i) };
+  for (let passada = 0; passada < PASSADAS_DE_MACROS; passada++) {
+    let mudou = false;
+    for (const [nome, macro] of macros) {
+      if (!macro.expansivel) continue;
+      const expandido = expandirUma(atual, nome, macro);
+      if (!expandido) continue;
+      if (expandido.texto.length > LIMITE_TEXTO_EXPANDIDO) {
+        throw new Error('A expansão de macros excede o limite de 5 MB (macro recursiva?).');
+      }
+      atual = expandido;
+      mudou = true;
+    }
+    if (!mudou) break;
+  }
+  return atual;
+}

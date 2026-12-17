@@ -1,0 +1,144 @@
+/** Converte os blocos neutros do parser LaTeX nos tipos de bloco do editor. */
+import { COLUNA, TIPO_BLOCO } from '../constants.ts';
+import { normalizarRotuloLatex } from './rotulo.mts';
+import { avisosDeCitacoes, referenciasDeBibTeX } from './bibliografia.mts';
+import type { AvisoImportacaoLatex, BlocoComFonte, FonteLinha, ProjetoLatex } from './projeto.mts';
+
+export interface BlocoImportado {
+  id: string;
+  tipo: string;
+  dados: Record<string, unknown>;
+  coluna?: string;
+}
+
+export interface ResultadoImportacaoLatex {
+  blocks: BlocoImportado[];
+  avisos: AvisoImportacaoLatex[];
+  metadados?: Record<string, string>;
+  origensBlocos: Record<string, FonteLinha>;
+}
+
+type GerarId = () => string;
+
+const TIPOS_DE_TITULO = [
+  TIPO_BLOCO.CAPITULO, TIPO_BLOCO.SECAO, TIPO_BLOCO.SUBSECAO, TIPO_BLOCO.SUBSUBSECAO,
+];
+const LINGUAGENS_DE_CODIGO: Record<string, string> = {
+  python: 'Python', py: 'Python', julia: 'Julia', jl: 'Julia', c: 'C',
+  sh: 'sh', bash: 'sh', shell: 'sh', r: 'R', matlab: 'Matlab',
+};
+
+/** Etiqueta pronta para o bloco, avisando quando ela não é segura para o TeX gerado. */
+function etiquetaDoBloco(
+  bruta: string, codigo: string, avisos: AvisoImportacaoLatex[],
+): { etiqueta: string } | Record<string, never> {
+  const etiqueta = normalizarRotuloLatex(bruta);
+  if (bruta && !etiqueta) {
+    avisos.push({ codigo, mensagem: 'A etiqueta contém caracteres não suportados e não foi exportada.', trecho: bruta.slice(0, 120) });
+  }
+  return etiqueta ? { etiqueta } : {};
+}
+
+function converterBloco(bloco: BlocoComFonte, avisos: AvisoImportacaoLatex[]): Omit<BlocoImportado, 'id'> {
+  switch (bloco.tipo) {
+    case 'titulo': {
+      const tipo = TIPOS_DE_TITULO[Math.max(1, Math.min(4, bloco.nivel)) - 1];
+      return { tipo, dados: { titulo: bloco.titulo, ...etiquetaDoBloco(bloco.etiqueta, 'etiqueta_invalida', avisos) } };
+    }
+    case 'paragrafo':
+      return { tipo: TIPO_BLOCO.PARAGRAFO, dados: { texto: bloco.texto } };
+    case 'equacao':
+      return {
+        tipo: TIPO_BLOCO.EQUACAO,
+        dados: { latex: bloco.latex, numerada: bloco.numerada ? 'sim' : 'nao', ...etiquetaDoBloco(bloco.etiqueta, 'etiqueta_equacao_invalida', avisos) },
+      };
+    case 'lista':
+      return { tipo: TIPO_BLOCO.LISTA, dados: { itens: bloco.itens, marcada: bloco.ordenada ? 'nao' : 'sim' } };
+    case 'codigo':
+      return {
+        tipo: TIPO_BLOCO.CODIGO,
+        dados: { codigo: bloco.codigo, linguagem: LINGUAGENS_DE_CODIGO[bloco.linguagem.toLowerCase()] ?? '', credito: '' },
+      };
+    case 'citacao':
+      return { tipo: TIPO_BLOCO.CITACAO, dados: { texto: bloco.texto, autor: bloco.autor } };
+    case 'nota':
+      return { tipo: TIPO_BLOCO.NOTA_LATERAL, dados: { titulo: '', corpo: bloco.texto } };
+    case 'figura':
+      return {
+        tipo: TIPO_BLOCO.FIGURA,
+        dados: {
+          // Crédito vazio é explícito: sem o campo, o editor escreveria "Autoria Própria".
+          imagem: bloco.imagem, legenda: bloco.legenda, credito: bloco.credito, figuraLargura: bloco.largura,
+          ...etiquetaDoBloco(bloco.etiqueta, 'etiqueta_figura_invalida', avisos),
+        },
+      };
+    case 'tabela': {
+      const colunas = Math.max(...bloco.linhas.map((linha) => linha.length));
+      return {
+        tipo: TIPO_BLOCO.TABELA,
+        dados: {
+          tabela: { linhas: bloco.linhas.map((linha) => Array.from({ length: colunas }, (_, i) => linha[i] ?? '')) },
+          cabecalho: bloco.cabecalho, legenda: bloco.legenda, credito: bloco.credito, nota: bloco.nota,
+          tipoTabela: bloco.quadro ? 'quadro' : 'tabela',
+          ...etiquetaDoBloco(bloco.etiqueta, 'etiqueta_tabela_invalida', avisos),
+        },
+      };
+    }
+    case 'latex':
+      return {
+        tipo: TIPO_BLOCO.CODIGO, coluna: COLUNA.TEXTO,
+        dados: { codigo: bloco.latex, linguagem: '', credito: '', titulo: `Ambiente LaTeX: ${bloco.ambiente}` },
+      };
+  }
+}
+
+/** Título, autores e data do `\title`/`\author`/`\date`, antes do corpo. */
+function blocosDeCabecalho(projeto: ProjetoLatex): Array<Omit<BlocoImportado, 'id'>> {
+  const { titulo, autores } = projeto.meta;
+  const primeiro = projeto.blocos[0];
+  const tituloJaNoCorpo = !!titulo && primeiro?.tipo === 'titulo' && primeiro.titulo === titulo;
+  return [
+    ...(titulo && !tituloJaNoCorpo ? [{ tipo: TIPO_BLOCO.CAPITULO, dados: { numero: '', prefixo: '', titulo } }] : []),
+    ...(autores ? [{ tipo: TIPO_BLOCO.PARAGRAFO, dados: { texto: autores } }] : []),
+  ];
+}
+
+/** Blocos do editor, avisos e origem (arquivo:linha) de um projeto LaTeX analisado. */
+export function blocosDoProjeto(projeto: ProjetoLatex, gerarId: GerarId): ResultadoImportacaoLatex {
+  const resultado: ResultadoImportacaoLatex = { blocks: [], avisos: [...projeto.avisos], origensBlocos: {} };
+  const { titulo, autores, data } = projeto.meta;
+  if (titulo || autores || data) {
+    resultado.metadados = { ...(titulo ? { titulo } : {}), ...(autores ? { autores } : {}), ...(data ? { data } : {}) };
+  }
+  for (const bloco of blocosDeCabecalho(projeto)) resultado.blocks.push({ id: gerarId(), ...bloco });
+
+  for (const bloco of projeto.blocos) {
+    const avisosDoBloco: AvisoImportacaoLatex[] = [];
+    const convertido: BlocoImportado = { id: gerarId(), ...converterBloco(bloco, avisosDoBloco) };
+    resultado.blocks.push(convertido);
+    if (bloco.fonte) {
+      resultado.origensBlocos[convertido.id] = bloco.fonte;
+      for (const aviso of avisosDoBloco) { aviso.arquivo = bloco.fonte.arquivo; aviso.linha = bloco.fonte.linha; }
+    }
+    resultado.avisos.push(...avisosDoBloco);
+  }
+
+  const bibliografia = referenciasDeBibTeX(projeto.bibliografias, gerarId);
+  resultado.blocks.push(...bibliografia.referencias);
+  Object.assign(resultado.origensBlocos, bibliografia.origens);
+  resultado.avisos.push(
+    ...bibliografia.avisos,
+    ...avisosDeCitacoes(projeto.citacoes, bibliografia.referencias, projeto.nociteTodos),
+  );
+  return resultado;
+}
+
+/** Aponta cada figura para a URL da imagem já guardada (ou '' quando a imagem não veio no ZIP). */
+export function apontarImagens(
+  blocos: readonly BlocoImportado[], urlPorArquivoZip: ReadonlyMap<string, string>,
+): BlocoImportado[] {
+  return blocos.map((bloco) => {
+    if (bloco.tipo !== TIPO_BLOCO.FIGURA) return bloco;
+    return { ...bloco, dados: { ...bloco.dados, imagem: urlPorArquivoZip.get(String(bloco.dados.imagem ?? '')) ?? '' } };
+  });
+}

@@ -1,0 +1,94 @@
+/** Tipos neutros do parser LaTeX e o contexto que acompanha a conversão. */
+
+export interface AvisoParser {
+  codigo: string;
+  mensagem: string;
+  trecho?: string;
+  /** Posição no texto de entrada (antes da expansão de macros). */
+  origem: number;
+}
+
+/** Comando de aparência ou de controle que não vira conteúdo; o relatório o lista. */
+export interface Descarte { trecho: string; origem: number }
+
+export interface DadosFigura {
+  tipo: 'figura';
+  imagem: string;
+  legenda: string;
+  etiqueta: string;
+  credito: string;
+  /** Percentual da largura do texto ('' = tamanho original). */
+  largura: string;
+}
+
+export interface DadosTabela {
+  tipo: 'tabela';
+  linhas: string[][];
+  cabecalho: boolean;
+  quadro: boolean;
+  legenda: string;
+  etiqueta: string;
+  credito: string;
+  nota: string;
+}
+
+export interface DadosEquacao { tipo: 'equacao'; latex: string; numerada: boolean; etiqueta: string }
+
+export interface DadosTitulo { tipo: 'titulo'; nivel: number; titulo: string; etiqueta: string }
+
+export type DadosBloco =
+  | DadosTitulo
+  | { tipo: 'paragrafo'; texto: string }
+  | DadosEquacao
+  | { tipo: 'lista'; itens: string; ordenada: boolean }
+  | { tipo: 'codigo'; codigo: string; linguagem: string }
+  | { tipo: 'citacao'; texto: string; autor: string }
+  | { tipo: 'nota'; texto: string }
+  | DadosFigura
+  | DadosTabela
+  | { tipo: 'latex'; latex: string; ambiente: string };
+
+export type BlocoLatex = DadosBloco & { origem: number };
+
+export interface DocumentoLatex {
+  meta: { titulo?: string; autores?: string; data?: string };
+  blocos: BlocoLatex[];
+  avisos: AvisoParser[];
+  descartes: Descarte[];
+  /** Chaves de todas as citações encontradas, na ordem de aparição. */
+  citacoes: string[];
+}
+
+export interface Contexto {
+  avisos: AvisoParser[];
+  descartes: Descarte[];
+  citacoes: Set<string>;
+  temCapitulo: boolean;
+  /** Título em vigor: é ele que um `\label` solto no texto numera. */
+  tituloAtual: DadosTitulo | null;
+  /** Etiqueta secundária → etiqueta do bloco que a representa no editor. */
+  etiquetasEquivalentes: Map<string, string>;
+  /** Blocos achados onde só cabe texto (item, célula, legenda); saem logo depois do bloco atual. */
+  sobras: DadosBloco[];
+  /** Posição (no texto expandido) do bloco em conversão; vira a origem dos avisos. */
+  origemAtual: number;
+}
+
+const LIMITE_TRECHO_AVISO = 160;
+
+export function criarContexto(temCapitulo: boolean): Contexto {
+  return {
+    avisos: [], descartes: [], citacoes: new Set(), temCapitulo, tituloAtual: null,
+    etiquetasEquivalentes: new Map(), sobras: [], origemAtual: 0,
+  };
+}
+
+export function avisar(ctx: Contexto, codigo: string, mensagem: string, trecho?: string): void {
+  ctx.avisos.push({
+    codigo, mensagem, ...(trecho ? { trecho: trecho.slice(0, LIMITE_TRECHO_AVISO) } : {}), origem: ctx.origemAtual,
+  });
+}
+
+export function descartar(ctx: Contexto, trecho: string): void {
+  ctx.descartes.push({ trecho: trecho.trim().slice(0, LIMITE_TRECHO_AVISO), origem: ctx.origemAtual });
+}

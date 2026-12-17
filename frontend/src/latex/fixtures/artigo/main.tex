@@ -1,0 +1,70 @@
+\documentclass{article}
+\usepackage{estilo,graphicx,amsmath,tabularx,longtable,tikz}
+\graphicspath{{figuras/}}
+\newcommand{\termo}[1]{\emph{#1}}
+\begin{document}
+\section{Dados}\label{sec:dados}
+O \projeto{} usa \termo{macros} locais, como em \cite{silva2020} e \citeonline{reis2021}.
+A Figura~\ref{fig:png}, a Tabela~\ref{tab:simples}, a Equação~(\ref{eq:energia}) e a Seção~\ref{sec:dados} são citadas.
+Observe\marginpar{Nota de margem.} o comando \semequivalente{conteúdo mantido}.
+
+\begin{figure}
+  \centering
+  \includegraphics[width=0.5\textwidth]{ponto}
+  \caption{Imagem PNG}\label{fig:png}
+  \fonte{Dados do corpus}
+\end{figure}
+\begin{figure}
+  \includegraphics{foto.jpg}
+  \caption{Imagem JPEG}\label{fig:jpeg}
+\end{figure}
+\begin{figure}
+  \includegraphics{traco}
+  \caption{Imagem SVG}\label{fig:svg}
+\end{figure}
+\begin{figure}
+  \includegraphics{grafico.pdf}
+  \caption{Imagem PDF}\label{fig:pdf}
+\end{figure}
+\begin{figure}
+  \begin{tikzpicture}\draw (0,0) -- (1,1);\end{tikzpicture}
+  \caption{Desenho em código}\label{fig:tikz}
+\end{figure}
+
+\begin{equation}\label{eq:energia}
+  E = mc^2
+\end{equation}
+\begin{align}
+  a &= b \\
+  c &= d
+\end{align}
+
+\begin{table}
+  \caption{Tabela simples}\label{tab:simples}
+  \begin{tabular}{lr}
+    \hline Item & Valor \\ \hline
+    A & 1 \\ B & 2 \\ \hline
+  \end{tabular}
+\end{table}
+\begin{table}
+  \caption{Tabela larga}\label{tab:larga}
+  \begin{tabularx}{\textwidth}{lX}
+    \hline Nome & Descrição \\ \hline
+    A & Texto longo \\ \hline
+  \end{tabularx}
+\end{table}
+\begin{longtable}{ll}
+  \caption{Tabela longa}\label{tab:longa}\\
+  \hline Ano & Total \\ \hline \endfirsthead
+  \hline Ano & Total \\ \hline \endhead
+  2020 & 10 \\
+  2021 & 12 \\ \hline
+\end{longtable}
+
+\begin{ambienteinventado}
+Conteúdo que precisa continuar existindo.
+\end{ambienteinventado}
+
+\bibliographystyle{plain}
+\bibliography{referencias}
+\end{document}

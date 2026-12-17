@@ -1,0 +1,81 @@
+/**
+ * Ambientes de figura → blocos de figura.
+ *
+ * Desenho em código (TikZ, PGF…) nunca é compilado na importação: a figura entra sem imagem,
+ * com legenda e etiqueta, e o código original vem logo abaixo, num bloco de código.
+ */
+import { avisar } from './tipos.mts';
+import type { Contexto, DadosBloco, DadosFigura } from './tipos.mts';
+import { extrairAmbientes, extrairComando, lerArgumentos } from './leitura.mts';
+import { lerIdentificacao } from './flutuante.mts';
+import type { Identificacao } from './flutuante.mts';
+import { figuraDeImagem } from './texto.mts';
+
+const DESENHO = /\\begin\s*\{(?:tikzpicture|pgfpicture|axis|circuitikz|forest|tikzcd|picture|pspicture|asy)\*?\}|\\(?:tikz|pgfimage|chemfig)(?![A-Za-z])/u;
+const PARTE_DA_FIGURA = /^(?:subfigure|subcaptionblock|minipage)\*?$/u;
+
+interface Parte { figuras: DadosFigura[]; identificacao: Identificacao }
+
+/** Retira as imagens de um trecho e lê o que sobrou como identificação. */
+function lerParte(corpo: string, ctx: Contexto): Parte {
+  const figuras: DadosFigura[] = [];
+  let resto = corpo;
+  for (let achado = extrairComando(resto, 'includegraphics'); achado; achado = extrairComando(resto, 'includegraphics')) {
+    figuras.push(figuraDeImagem(achado.argumentos[0], achado.opcionais.join(','), ctx));
+    resto = achado.resto;
+  }
+  return { figuras, identificacao: lerIdentificacao(resto, ctx) };
+}
+
+/** Subfiguras por comando: `\subfloat[legenda]{…}` e `\subcaptionbox{legenda}{…}`. */
+function extrairSubfloats(corpo: string): { partes: string[]; resto: string } {
+  const partes: string[] = [];
+  let resto = corpo;
+  for (const [comando, quantidade] of [['subfloat', 1], ['subfigure', 1], ['subcaptionbox', 2]] as const) {
+    for (let achado = extrairComando(resto, comando, quantidade); achado; achado = extrairComando(resto, comando, quantidade)) {
+      const legenda = quantidade === 2 ? achado.argumentos[0] : achado.opcionais[achado.opcionais.length - 1] ?? '';
+      partes.push(`${achado.argumentos[quantidade - 1]}${legenda ? `\\caption{${legenda}}` : ''}`);
+      resto = achado.resto;
+    }
+  }
+  return { partes, resto };
+}
+
+/** Junta a identificação do conjunto à de uma das imagens (a última, onde a legenda fica). */
+function identificar(figura: DadosFigura, conjunto: Identificacao, ctx: Contexto): void {
+  if (conjunto.etiqueta && figura.etiqueta) ctx.etiquetasEquivalentes.set(figura.etiqueta, conjunto.etiqueta);
+  figura.etiqueta = conjunto.etiqueta || figura.etiqueta;
+  figura.credito = conjunto.credito || figura.credito;
+  figura.legenda = conjunto.legenda && figura.legenda ? `${conjunto.legenda} (${figura.legenda})` : conjunto.legenda || figura.legenda;
+}
+
+function preservarDesenho(corpo: string, fonte: string, ctx: Contexto): DadosBloco[] {
+  avisar(ctx, 'figura_sem_arquivo',
+    'A figura é desenhada por código (TikZ ou similar), que a importação não executa. A legenda entrou numa figura sem imagem e o código original foi mantido logo abaixo.');
+  const { legenda, etiqueta, credito } = lerIdentificacao(extrairAmbientes(corpo, /^(?!minipage|center)/u).resto, ctx);
+  const codigo: DadosBloco = { tipo: 'latex', latex: fonte, ambiente: 'figure' };
+  return legenda || etiqueta
+    ? [{ tipo: 'figura', imagem: '', legenda, etiqueta, credito, largura: '' }, codigo]
+    : [codigo];
+}
+
+export function converterFigura(corpo: string, fonte: string, ctx: Contexto): DadosBloco[] {
+  if (DESENHO.test(corpo) || !/\\includegraphics/u.test(corpo)) return preservarDesenho(corpo, fonte, ctx);
+
+  const internos = extrairAmbientes(corpo, PARTE_DA_FIGURA);
+  const subfloats = extrairSubfloats(internos.resto);
+  const partes = [
+    ...internos.ambientes.map(({ corpo: interno }) => interno.slice(lerArgumentos(interno, 0, 1).fim)), ...subfloats.partes,
+  ].map((trecho) => lerParte(trecho, ctx));
+  for (const parte of partes) if (parte.figuras.length) identificar(parte.figuras[parte.figuras.length - 1], parte.identificacao, ctx);
+
+  const conjunto = lerParte(subfloats.resto, ctx);
+  const figuras = [...partes, conjunto].flatMap((parte) => parte.figuras);
+  identificar(figuras[figuras.length - 1], conjunto.identificacao, ctx);
+  if (figuras.length > 1) {
+    avisar(ctx, 'figura_com_varias_imagens',
+      `A figura tem ${figuras.length} imagens; cada uma virou um bloco de figura, com numeração própria, e a legenda geral ficou na última.`);
+  }
+  const notas = [...partes, conjunto].map((parte) => parte.identificacao.nota).filter(Boolean);
+  return [...figuras, ...notas.map((texto): DadosBloco => ({ tipo: 'paragrafo', texto }))];
+}

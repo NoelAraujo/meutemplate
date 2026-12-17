@@ -40,6 +40,16 @@ import { catalogoPadrao, exportacaoLatexDisponivel, ICONE_DA_MARCA } from '../pe
 import type { BlocoExportavel, NumerosDaExportacao } from '../exportar.ts';
 import { noModoColaborativo } from '../cola/modo.ts';
 import { TIPO_BLOCO } from '../constants.ts';
+import { analisarZipLatex } from '../latex/cliente.mts';
+import type { ResultadoAnalise } from '../latex/cliente.mts';
+import { apontarImagens, blocosDoProjeto } from '../latex/blocos.mts';
+import type { BlocoImportado, ResultadoImportacaoLatex } from '../latex/blocos.mts';
+import { ehProjetoAnalisado } from '../latex/projeto.mts';
+import type { ProjetoLatex } from '../latex/projeto.mts';
+import { montarRelatorio } from '../latex/relatorio.mts';
+import { guardarImagensImportadas } from './importar-latex-imagens.mts';
+import { montarPreviaLatex, resumoDaImportacao } from './importar-latex-previa.mts';
+import { elementoDoRelatorio } from './importar-latex-relatorio.mts';
 import { registrarDiagnostico } from '../diagnostico.mts';
 import { ErroArmazem, criarArmazemPasta, idDeNome, imagensCitadas, ehPastaDeProjeto, raizDeProjetos } from './armazem.mts';
 import type { Armazem, ItemProjeto } from './armazem.mts';
@@ -370,13 +380,17 @@ async function buscarImagemNoServidor(nome: string): Promise<Blob | null> {
 }
 
 /** Completa `<pasta>/<id>/imagens/` em segundo plano: não atrasa o salvamento. */
-function trazerImagensParaPasta(id: string, texto: string): void {
-  if (armazem !== armazemPasta || !armazemPasta) return;
-  armazemPasta.sincronizarImagens(id, texto).then(({ trazidas, faltando }) => {
+function trazerImagensParaPasta(id: string, texto: string): Promise<{ trazidas: string[]; faltando: string[] } | null> {
+  if (armazem !== armazemPasta || !armazemPasta) return Promise.resolve(null);
+  return armazemPasta.sincronizarImagens(id, texto).then(({ trazidas, faltando }) => {
     if (trazidas.length || faltando.length) {
       registrarDiagnostico('persistencia', 'imagens-na-pasta', { trazidas: trazidas.length, faltando: faltando.length });
     }
-  }).catch(() => { /* a imagem continua na folha; o próximo salvamento tenta de novo */ });
+    return { trazidas, faltando };
+  }).catch(() => {
+    // O próximo salvamento tenta de novo; a importação informa a falha local.
+    return { trazidas: [], faltando: imagensCitadas(texto) };
+  });
 }
 
 /** Dá para ler e gravar projetos agora? */
@@ -487,13 +501,24 @@ function fecharTopo(): void {
  * Pergunta com botões. `botoes[0]` é a resposta de cancelar (Esc, clique fora).
  * @param {{titulo: string, texto: string, botoes: {valor: any, rotulo: string, principal?: boolean, perigo?: boolean}[]}} p
  */
-function confirmar({ titulo, texto, botoes }: { titulo: string; texto: string; botoes: BotaoConfirmar[] }): Promise<any> {
+function confirmar({ titulo, texto, botoes, conteudo, largura }: {
+  titulo: string; texto: string; botoes: BotaoConfirmar[]; conteudo?: HTMLElement; largura?: 'grande';
+}): Promise<any> {
   return new Promise((resolver) => {
     $('confirmar-titulo').textContent = titulo;
     $('confirmar-texto').textContent = texto;
+    const extra = $('confirmar-conteudo');
+    extra.replaceChildren(...(conteudo ? [conteudo] : []));
+    extra.hidden = !conteudo;
+    $('modal-confirmar').querySelector('.modal-conteudo')?.classList.toggle('modal-grande', largura === 'grande');
     const caixa = $('confirmar-botoes');
     caixa.replaceChildren();
-    const fim = (valor: any) => { fecharModal('modal-confirmar'); resolver(valor); };
+    const fim = (valor: any) => {
+      fecharModal('modal-confirmar');
+      extra.replaceChildren(); extra.hidden = true;
+      $('modal-confirmar').querySelector('.modal-conteudo')?.classList.remove('modal-grande');
+      resolver(valor);
+    };
     let foco: HTMLButtonElement | null = null;
     for (const b of botoes) {
       const el = document.createElement('button');
@@ -1789,6 +1814,214 @@ async function exportarLatex(): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
+// Importar projeto LaTeX (.zip) — a análise roda inteira no navegador
+// ---------------------------------------------------------------------------
+
+const LIMITE_ZIP_LATEX = 50 * 1024 * 1024;
+const LIMITE_CANDIDATOS_LATEX = 20;
+
+interface ImportacaoLatexPreparada {
+  projeto: ProjetoLatex;
+  convertido: ResultadoImportacaoLatex;
+}
+
+/** Abre o seletor de arquivos; `null` quando a pessoa cancela. */
+async function escolherZipLatex(): Promise<File | null> {
+  const seletor = Object.assign(document.createElement('input'), { type: 'file', accept: '.zip,application/zip' });
+  seletor.hidden = true;
+  document.body.append(seletor);
+  return new Promise<File | null>((resolver) => {
+    seletor.onchange = () => resolver(seletor.files?.[0] ?? null);
+    seletor.addEventListener('cancel', () => resolver(null), { once: true });
+    seletor.click();
+  }).finally(() => seletor.remove());
+}
+
+/** Analisa o ZIP num worker, com um diálogo que permite cancelar. */
+async function analisarZipComProgresso(arquivo: File, bytes: Uint8Array, principal?: string): Promise<ResultadoAnalise> {
+  const modal = 'modal-importacao-progresso';
+  const controlador = new AbortController();
+  const cancelar = (): void => { controlador.abort(); fecharModal(modal); };
+  const botaoCancelar = $('importacao-progresso-cancelar');
+  $('importacao-progresso-texto').textContent = principal
+    ? `Convertendo ${principal} de ${arquivo.name}. Você pode cancelar esta operação.`
+    : `Lendo e analisando ${arquivo.name}. Você pode cancelar esta operação.`;
+  botaoCancelar.addEventListener('click', cancelar, { once: true });
+  abrirModal(modal, cancelar);
+  botaoCancelar.focus();
+  try {
+    return await analisarZipLatex(bytes, principal, controlador.signal);
+  } finally {
+    botaoCancelar.removeEventListener('click', cancelar);
+    if (!$(modal).hidden) fecharModal(modal);
+  }
+}
+
+async function escolherPrincipalLatex(candidatos: string[]): Promise<string | null> {
+  if (candidatos.length > LIMITE_CANDIDATOS_LATEX) {
+    throw new Error(`O ZIP tem mais de ${LIMITE_CANDIDATOS_LATEX} documentos LaTeX completos. Exporte um ZIP menor ou renomeie o principal para main.tex.`);
+  }
+  return await confirmar({
+    titulo: 'Qual arquivo é o documento principal?',
+    texto: `Encontrei ${candidatos.length} arquivos LaTeX completos no ZIP. Escolha qual importar.`,
+    botoes: [
+      { valor: null, rotulo: 'cancelar' },
+      ...candidatos.map((nome) => ({ valor: nome, rotulo: nome, principal: /(^|\/)main\.tex$/iu.test(nome) })),
+    ],
+  }) as string | null;
+}
+
+/** Mostra a prévia; devolve `true` para importar, `false` para cancelar ou 'trocar-principal'. */
+async function mostrarPreviaLatex(
+  { projeto, convertido }: ImportacaoLatexPreparada,
+): Promise<boolean | 'trocar-principal'> {
+  const previa = montarPreviaLatex(convertido.blocks, projeto.assets, convertido.origensBlocos);
+  const conteudo = Object.assign(document.createElement('div'), { className: 'latex-importacao' });
+  conteudo.append(previa.elemento, elementoDoRelatorio(montarRelatorio(projeto, convertido), projeto.arquivoPrincipal));
+  try {
+    return await confirmar({
+      titulo: 'Prévia da importação LaTeX',
+      texto: resumoDaImportacao(projeto, convertido),
+      conteudo,
+      largura: 'grande',
+      botoes: [
+        { valor: false, rotulo: 'cancelar' },
+        ...(projeto.candidatos.length > 1 ? [{ valor: 'trocar-principal', rotulo: 'escolher outro .tex' }] : []),
+        { valor: true, rotulo: 'continuar', principal: true },
+      ],
+    });
+  } finally {
+    previa.liberar();
+  }
+}
+
+/** Analisa, converte e pede a confirmação da pessoa; `null` quando ela desiste. */
+async function prepararImportacaoLatex(arquivo: File): Promise<ImportacaoLatexPreparada | null> {
+  const bytes = new Uint8Array(await arquivo.arrayBuffer());
+  let principal: string | undefined;
+  for (;;) {
+    const analise = await analisarZipComProgresso(arquivo, bytes, principal);
+    if (!ehProjetoAnalisado(analise)) {
+      principal = await escolherPrincipalLatex(analise.candidatos) ?? undefined;
+      if (!principal) return null;
+      continue;
+    }
+    const convertido = blocosDoProjeto(analise, st.novoIdBloco);
+    if (!convertido.blocks.length) throw new Error('O arquivo principal não contém texto ou blocos que possam ser importados.');
+    const preparada = { projeto: analise, convertido };
+    const decisao = await mostrarPreviaLatex(preparada);
+    if (decisao === 'trocar-principal') {
+      principal = await escolherPrincipalLatex(analise.candidatos) ?? undefined;
+      if (!principal) return null;
+      continue;
+    }
+    return decisao ? preparada : null;
+  }
+}
+
+function documentoImportado(
+  blocks: BlocoImportado[], { projeto, convertido }: ImportacaoLatexPreparada, nomeDoZip: string,
+): DocumentoSerializavel {
+  const atual = app!.getDoc();
+  return {
+    blocks, literal: false, nocite: projeto.nociteTodos,
+    estilo: atual.estilo,
+    metadadosAcademicos: {
+      ...(atual.metadadosAcademicos || {}),
+      ...(convertido.metadados || {}),
+      importacaoLatex: {
+        arquivoZip: nomeDoZip,
+        arquivoPrincipal: projeto.arquivoPrincipal,
+        importadoEm: new Date().toISOString(),
+        comandosBibliograficos: projeto.comandosBibliograficos,
+        usaBiblatex: projeto.usaBiblatex,
+        origensBlocos: convertido.origensBlocos,
+      },
+    },
+  } as DocumentoSerializavel;
+}
+
+/** Cria o projeto novo com o conteúdo importado e o abre; devolve o id criado. */
+async function criarProjetoImportado(nome: string, nomeDoZip: string, preparada: ImportacaoLatexPreparada): Promise<string> {
+  if (projeto && temAlteracoes() && !(await salvarAgora({ perguntar: false }))) {
+    throw new Error(`Não foi possível salvar “${projeto.id}” antes da importação: ${detalheEstado || 'conflito'}.`);
+  }
+  const { urls, falhas } = await guardarImagensImportadas(preparada.projeto.assets);
+  const doc = documentoImportado(apontarImagens(preparada.convertido.blocks, urls), preparada, nomeDoZip);
+  const textoProjeto = paraNDJSON(serializar(doc));
+  const criado = await armazem.criar(nome, textoProjeto);
+  clearTimeout(timer ?? undefined);
+  projeto = { id: criado.id, revisao: criado.revisao };
+  ultimoSalvo = textoProjeto;
+  lembrar();
+  if (await app!.carregar(doc) === false) throw new Error('O projeto foi criado, mas não consegui abrir o documento importado.');
+  definirEstado('salvo');
+  const sincronizacao = await trazerImagensParaPasta(criado.id, textoProjeto);
+  fecharModal('modal-projetos');
+  if (falhas.length) {
+    await avisar('Imagens não convertidas',
+      `Não consegui converter para PNG: ${falhas.join(', ')}. As figuras entraram sem arquivo; escolha uma imagem em cada bloco.`);
+  }
+  if (armazem === armazemPasta && sincronizacao?.faltando.length) {
+    await avisar('Projeto criado com imagens pendentes',
+      `${sincronizacao.faltando.length} imagem(ns) não foram copiadas para a pasta local. Abra o projeto novamente com acesso ao servidor para tentar sincronizá-las.`);
+  }
+  return criado.id;
+}
+
+let importacaoLatexEmCurso = false;
+
+async function importarLatex(): Promise<void> {
+  if (importacaoLatexEmCurso) return;
+  importacaoLatexEmCurso = true;
+  try { await executarImportacaoLatex(); }
+  finally { importacaoLatexEmCurso = false; }
+}
+
+async function executarImportacaoLatex(): Promise<void> {
+  if (noModoColaborativo()) {
+    await avisar('Importação indisponível na sala', 'Saia da edição colaborativa para importar um projeto LaTeX.');
+    return;
+  }
+  const arquivo = await escolherZipLatex();
+  if (!arquivo) return;
+  if (!arquivo.name.toLowerCase().endsWith('.zip')) {
+    await avisar('Arquivo inválido', 'Escolha um projeto LaTeX compactado em .zip.');
+    return;
+  }
+  if (arquivo.size > LIMITE_ZIP_LATEX) {
+    await avisar('Arquivo grande demais', 'O ZIP deve ter até 50 MB.');
+    return;
+  }
+  if (!(await garantirAcesso())) {
+    await avisar('Não dá para importar agora', motivoIndisponivel());
+    return;
+  }
+
+  try {
+    const preparada = await prepararImportacaoLatex(arquivo);
+    if (!preparada) return;
+    if (!projeto && app!.getDoc().blocks.length) {
+      const continuar = await confirmar({
+        titulo: 'O documento atual não está salvo',
+        texto: 'Criar o projeto importado vai substituir o conteúdo atual da tela. Salve esse rascunho antes ou cancele a importação.',
+        botoes: [{ valor: false, rotulo: 'cancelar' }, { valor: true, rotulo: 'continuar', principal: true }],
+      });
+      if (!continuar) return;
+    }
+    const id = await pedirNome({
+      titulo: 'Criar projeto importado', botao: 'importar', inicial: arquivo.name.replace(/\.zip$/iu, '').trim(),
+      previa: (novoId) => `Será criado em ${ondeCurto()}/${novoId}/ como um projeto novo.`,
+      executar: (nome) => criarProjetoImportado(nome, arquivo.name, preparada),
+    });
+    if (id) avisoRapido(`Projeto “${id}” importado`);
+  } catch (erro) {
+    if (erro instanceof DOMException && erro.name === 'AbortError') return;
+    await avisar('Não foi possível importar o projeto LaTeX', (erro as Error).message);
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Inicialização
 // ---------------------------------------------------------------------------
 
@@ -1852,6 +2085,7 @@ function ligarEventos(): void {
   $('projeto-chip').addEventListener('click', abrirJanelaProjetos);
   $('salvar-menu').addEventListener('click', salvar);
   $('exportar-latex').addEventListener('click', exportarLatex);
+  $('importar-latex').addEventListener('click', importarLatex);
 
   $('projetos-fechar').addEventListener('click', () => fecharModal('modal-projetos'));
   $('projetos-novo').addEventListener('click', () => { void novoProjeto(); });

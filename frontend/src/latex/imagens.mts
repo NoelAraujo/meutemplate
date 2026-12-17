@@ -1,0 +1,80 @@
+/** Imagens do ZIP citadas pelas figuras: localização, formato e limites. */
+import { ErroImportacaoLatex } from './zip.mts';
+import { diretorioDe, extensaoDe, juntarCaminho } from './caminhos.mts';
+import type { AvisoImportacaoLatex, BlocoComFonte } from './projeto.mts';
+
+const MAX_IMAGENS_BYTES = 12 * 1024 * 1024;
+const EXTENSOES_IMPLICITAS = ['.png', '.jpg', '.jpeg', '.svg', '.pdf', '.eps'];
+const GRAPHICSPATH = /\\graphicspath\s*\{((?:\s*\{[^{}]*\}\s*)+)\}/gu;
+
+export const MIME_SVG = 'image/svg+xml';
+
+/** Os bytes entram como estão no ZIP: transparência, resolução e proporção não mudam. */
+export interface ImagemImportada { mime: string; dados: Uint8Array }
+
+/** O formato vem do conteúdo, não da extensão: o armazenamento recusa PNG/JPEG de fachada. */
+export function mimeDaImagem(caminho: string, dados: Uint8Array): string | null {
+  const comeca = (...assinatura: number[]): boolean => assinatura.every((byte, i) => dados[i] === byte);
+  if (comeca(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return 'image/png';
+  if (comeca(0xff, 0xd8, 0xff)) return 'image/jpeg';
+  return extensaoDe(caminho) === '.svg' ? MIME_SVG : null;
+}
+
+/** Pastas do `\graphicspath`, na ordem em que foram declaradas. */
+export function pastasGraficasDe(texto: string): string[] {
+  return [...texto.matchAll(GRAPHICSPATH)]
+    .flatMap(([, grupo]) => [...grupo.matchAll(/\{([^{}]*)\}/gu)].map(([, pasta]) => pasta.trim()))
+    .filter((pasta) => pasta && !pasta.startsWith('/'));
+}
+
+interface Acervo {
+  arquivos: ReadonlyMap<string, Uint8Array>;
+  principal: string;
+  pastasGraficas: readonly string[];
+}
+
+function localizarImagem(citada: string, arquivo: string, acervo: Acervo, porMinusculas: ReadonlyMap<string, string>): string | null {
+  const nome = citada.replaceAll('"', '').trim();
+  if (!nome || nome.startsWith('/')) return null;
+  const bases = [diretorioDe(acervo.principal), diretorioDe(arquivo), ''];
+  const pastas = ['', ...acervo.pastasGraficas];
+  const caminhos = pastas.flatMap((pasta) => bases.map((base) => juntarCaminho(base, pasta, nome)))
+    .filter((caminho): caminho is string => !!caminho);
+  const tentativas = caminhos.flatMap((caminho) => [caminho, ...EXTENSOES_IMPLICITAS.map((extensao) => caminho + extensao)]);
+  const exata = tentativas.find((caminho) => acervo.arquivos.has(caminho));
+  if (exata) return exata;
+  // Projeto feito em Windows ou macOS: o nome pode diferir só em maiúsculas.
+  const semCaixa = tentativas.find((caminho) => porMinusculas.has(caminho.toLowerCase()));
+  return semCaixa ? porMinusculas.get(semCaixa.toLowerCase())! : null;
+}
+
+/** Troca o caminho citado de cada figura pelo caminho no ZIP ('' sem imagem utilizável) e junta os arquivos. */
+export function resolverImagens(
+  blocos: readonly BlocoComFonte[], acervo: Acervo, avisos: AvisoImportacaoLatex[],
+): { blocos: BlocoComFonte[]; assets: Record<string, ImagemImportada> } {
+  const porMinusculas = new Map([...acervo.arquivos.keys()].map((caminho) => [caminho.toLowerCase(), caminho]));
+  const assets: Record<string, ImagemImportada> = {};
+  let total = 0;
+
+  const usar = (citada: string, fonte: BlocoComFonte['fonte']): string => {
+    const avisar = (codigo: string, mensagem: string): string => { avisos.push({ codigo, mensagem, ...fonte }); return ''; };
+    const caminho = localizarImagem(citada, fonte?.arquivo ?? acervo.principal, acervo, porMinusculas);
+    if (!caminho) return avisar('imagem_ausente', `Imagem ausente no ZIP: ${citada}`);
+    if (Object.hasOwn(assets, caminho)) return caminho;
+    const dados = acervo.arquivos.get(caminho)!;
+    const mime = mimeDaImagem(caminho, dados);
+    if (!mime) {
+      return avisar('imagem_formato_nao_suportado',
+        `Formato de imagem não importado: ${caminho}. Converta para PNG e escolha o arquivo no bloco da figura.`);
+    }
+    total += dados.byteLength;
+    if (total > MAX_IMAGENS_BYTES) throw new ErroImportacaoLatex('As imagens referenciadas excedem o limite total de 12 MB.');
+    assets[caminho] = { mime, dados };
+    return caminho;
+  };
+
+  return {
+    blocos: blocos.map((bloco) => (bloco.tipo === 'figura' && bloco.imagem ? { ...bloco, imagem: usar(bloco.imagem, bloco.fonte) } : bloco)),
+    assets,
+  };
+}

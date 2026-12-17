@@ -1,0 +1,307 @@
+/**
+ * Parser estrutural de LaTeX para article/report/book — roda no navegador.
+ *
+ * Não compila TeX nem executa macros: reconhece a estrutura (títulos, parágrafos,
+ * listas, tabelas, figuras, matemática, citações) e devolve blocos neutros que
+ * `blocos.mts` converte para os blocos do editor. O que não tem equivalente é
+ * preservado como LaTeX editável, com aviso — nada some em silêncio.
+ *
+ * Leitura de grupos balanceados, expansão limitada de macros textuais e
+ * reconhecimento de listas/tabelas adaptam técnicas do parser Beamer do NuWell
+ * (AGPL-3.0); ver docs/third-party/NUWELL-PARSER-ATTRIBUTION.md.
+ */
+import { avisar, criarContexto, descartar } from './tipos.mts';
+import type { BlocoLatex, Contexto, DadosBloco, DadosTitulo, DocumentoLatex } from './tipos.mts';
+import {
+  encontrarAmbiente, extrairAmbientes, extrairComando, lerArgumentos, lerGrupo, pularEspacos, removerComentarios,
+} from './leitura.mts';
+import type { Ambiente } from './leitura.mts';
+import { converterEquacao, ehAmbienteDeEquacao, unificarEtiquetas } from './equacoes.mts';
+import { converterFigura } from './figuras.mts';
+import { expandirMacros } from './macros.mts';
+import { finalizarMarcacao, negrito } from './marcacao.mts';
+import { ajustarReferencias } from './referencias.mts';
+import { converterTabelas } from './tabelas.mts';
+import { TABELA_INTERNA } from './tabular.mts';
+import { converterInline, textoInline } from './texto.mts';
+
+type Convertido = Array<DadosBloco & { origem?: number }>;
+
+// ---------------------------------------------------------------------------
+// Listas e citações em bloco
+// ---------------------------------------------------------------------------
+
+const AMBIENTE_DE_LISTA = /^(?:itemize|enumerate|description)$/u;
+
+interface ItemBruto { termo: string; corpo: string }
+
+/** Corta o corpo da lista em itens, respeitando chaves e ambientes aninhados. */
+function dividirItens(texto: string): ItemBruto[] {
+  const itens: Array<ItemBruto & { inicio: number }> = [];
+  const marcador = /\\(?:(begin|end)\s*\{[^{}]*\}|(item)(?![A-Za-z])|[\s\S])/uy;
+  let nivel = 0;
+  const fecharItem = (fim: number): void => {
+    const ultimo = itens[itens.length - 1];
+    if (ultimo) ultimo.corpo = texto.slice(ultimo.inicio, fim).trim();
+  };
+  for (let i = 0; i < texto.length;) {
+    if (texto[i] !== '\\') {
+      if (texto[i] === '{') nivel++;
+      else if (texto[i] === '}') nivel = Math.max(0, nivel - 1);
+      i++;
+      continue;
+    }
+    marcador.lastIndex = i;
+    const achado = marcador.exec(texto);
+    if (!achado) break;
+    const fim = marcador.lastIndex;
+    if (achado[1]) nivel += achado[1] === 'begin' ? 1 : -1;
+    if (achado[2] && nivel === 0) {
+      fecharItem(i);
+      const termo = lerGrupo(texto, pularEspacos(texto, fim), '[', ']');
+      itens.push({ termo: termo?.conteudo ?? '', corpo: '', inicio: termo?.fim ?? fim });
+      i = termo?.fim ?? fim;
+    } else i = fim;
+  }
+  fecharItem(texto.length);
+  return itens;
+}
+
+/** Itens de uma lista como linhas de texto; cada nível abaixo ganha uma tabulação, como no editor. */
+function linhasDaLista(lista: Ambiente, nivel: number, ctx: Contexto): string[] {
+  return dividirItens(lista.corpo).flatMap(({ termo, corpo }) => {
+    const { ambientes: sublistas, resto } = extrairAmbientes(corpo, AMBIENTE_DE_LISTA);
+    if (sublistas.some((sublista) => (sublista.nome === 'enumerate') !== (lista.nome === 'enumerate'))) {
+      avisar(ctx, 'lista_mista', 'A lista mistura itens numerados e com marcador; no editor todos os níveis usam o tipo da lista externa.');
+    }
+    // A etiqueta de um item numera o item, e o editor não tem referência a item de lista.
+    const texto = textoInline(resto.replace(/\\label\s*\{[^{}]*\}/gu, ' '), ctx);
+    const rotulo = termo ? `${lista.nome === 'description' ? negrito(textoInline(termo, ctx)) : textoInline(termo, ctx)} ` : '';
+    const linha = `${rotulo}${texto}`.trim();
+    return [
+      ...(linha ? [`${'\t'.repeat(nivel)}${linha}`] : []),
+      ...sublistas.flatMap((sublista) => linhasDaLista(sublista, nivel + 1, ctx)),
+    ];
+  });
+}
+
+const AMBIENTE_DE_CITACAO = /^(?:quote|quotation|displayquote|citacao|verse)$/u;
+const AUTORIA_NO_FIM = /(?:\\\\(?:\[[^\]]*\])?|\n)\s*(?:(?:\\hfill|\\raggedleft|\\hspace\*?\{[^{}]*\})\s*(?:---?|—|–)?|---?|—|–)\s*([^\n]+?)\s*$/u;
+
+/** Separa a autoria escrita no fim da citação (`--- Autor`, `\hfill Autor`, `flushright`). */
+function separarAutoria(corpo: string): { texto: string; autor: string } {
+  const alinhado = extrairAmbientes(corpo, /^flushright$/u);
+  if (alinhado.ambientes.length === 1) {
+    return { texto: alinhado.resto, autor: alinhado.ambientes[0].corpo.trim().replace(/^(?:---?|—|–)\s*/u, '') };
+  }
+  const achado = AUTORIA_NO_FIM.exec(corpo);
+  return achado ? { texto: corpo.slice(0, achado.index), autor: achado[1] } : { texto: corpo, autor: '' };
+}
+
+function converterCitacaoEmBloco({ nome, corpo, opcoes }: Ambiente, ctx: Contexto): Convertido {
+  const separada = separarAutoria(corpo);
+  const texto = separada.texto.split(/\n\s*\n/u).map((paragrafo) => textoInline(paragrafo, ctx)).filter(Boolean).join('\n\n');
+  const autor = separada.autor || (nome === 'displayquote' ? opcoes : '');
+  return texto ? [{ tipo: 'citacao', texto, autor: textoInline(autor, ctx) }] : [];
+}
+
+// ---------------------------------------------------------------------------
+// Ambientes
+// ---------------------------------------------------------------------------
+
+/** Ambientes só de aparência: o conteúdo segue como texto. O número é a quantidade de argumentos a pular. */
+const AMBIENTES_TRANSPARENTES = new Map([
+  ['center', 0], ['flushleft', 0], ['flushright', 0], ['tcolorbox', 0], ['document', 0], ['subequations', 0],
+  ['landscape', 0], ['threeparttable', 0], ['abstract', 0], ['spacing', 1], ['minipage', 1], ['multicols', 1],
+]);
+
+function converterCodigo({ nome, corpo, opcoes }: Ambiente): DadosBloco {
+  const minted = nome === 'minted' ? lerGrupo(corpo, pularEspacos(corpo, 0)) : null;
+  const linguagem = minted?.conteudo ?? /language\s*=\s*\{?([A-Za-z+#]+)\}?/u.exec(opcoes)?.[1] ?? '';
+  return { tipo: 'codigo', codigo: corpo.slice(minted?.fim ?? 0).replace(/^\s*\n|\s+$/gu, ''), linguagem };
+}
+
+function converterAmbiente(ambiente: Ambiente, fonte: string, ctx: Contexto): Convertido {
+  const { nome, corpo } = ambiente;
+  if (nome === 'comment') return [];
+  if (AMBIENTE_DE_LISTA.test(nome)) {
+    return [{ tipo: 'lista', itens: linhasDaLista(ambiente, 0, ctx).join('\n'), ordenada: nome === 'enumerate' }];
+  }
+  if (ehAmbienteDeEquacao(nome)) return [converterEquacao(ambiente, ctx)];
+  if (/^(?:verbatim\*?|Verbatim|lstlisting|minted)$/u.test(nome)) return [converterCodigo(ambiente)];
+  if (AMBIENTE_DE_CITACAO.test(nome)) return converterCitacaoEmBloco(ambiente, ctx);
+  const argumentos = AMBIENTES_TRANSPARENTES.get(nome);
+  if (argumentos !== undefined) {
+    if (nome === 'abstract') {
+      avisar(ctx, 'resumo_como_texto', 'O resumo (abstract) entrou como parágrafos comuns; se o modelo tiver uma folha de resumo, mova o texto para lá.');
+    }
+    const inicio = lerArgumentos(corpo, 0, argumentos).fim;
+    return parseBlocos(corpo.slice(inicio), ambiente.inicioCorpo + inicio, ctx);
+  }
+  if (/^(?:figure|wrapfigure|SCfigure)\*?$/u.test(nome)) return converterFigura(corpo, fonte, ctx);
+  if (TABELA_INTERNA.test(nome) || /^(?:table|quadro|sidewaystable)\*?$/u.test(nome)) {
+    const tabelas = converterTabelas(ambiente, ctx);
+    if (tabelas.length) return tabelas;
+    if (/\\includegraphics/u.test(corpo)) return converterFigura(corpo, fonte, ctx);
+  }
+  avisar(ctx, 'ambiente_nao_convertido',
+    `O ambiente “${nome}” não tem bloco equivalente; foi mantido como LaTeX editável e não será executado.`);
+  return [{ tipo: 'latex', latex: fonte, ambiente: nome }];
+}
+
+// ---------------------------------------------------------------------------
+// Títulos e parágrafos
+// ---------------------------------------------------------------------------
+
+const TITULO = /\\(chapter|section|subsection|subsubsection|paragraph|subparagraph)\*?(?:\s*\[([^\]]*)\])?\s*\{/uy;
+
+/** Nível do editor (1 = capítulo) para cada comando de seção; em documentos com `\chapter` tudo desce um nível. */
+function nivelDoTitulo(comando: string, temCapitulo: boolean): number {
+  const base: Record<string, number> = {
+    chapter: 1, section: 1, subsection: 2, subsubsection: 3, paragraph: 4, subparagraph: 4,
+  };
+  const deslocamento = temCapitulo && ['section', 'subsection', 'subsubsection'].includes(comando) ? 1 : 0;
+  return base[comando] + deslocamento;
+}
+
+function lerTitulo(texto: string, indice: number, ctx: Contexto): { bloco: DadosTitulo; fim: number } | null {
+  TITULO.lastIndex = indice;
+  const achado = TITULO.exec(texto);
+  if (!achado) return null;
+  const grupo = lerGrupo(texto, TITULO.lastIndex - 1);
+  if (!grupo) return null;
+  if (achado[2]) descartar(ctx, `Título curto: ${achado[2]}`);
+  const rotulo = extrairComando(grupo.conteudo, 'label');
+  const bloco: DadosTitulo = {
+    tipo: 'titulo', nivel: nivelDoTitulo(achado[1], ctx.temCapitulo),
+    titulo: textoInline(rotulo?.resto ?? grupo.conteudo, ctx),
+    etiqueta: unificarEtiquetas(rotulo?.argumentos ?? [], ctx),
+  };
+  // O `\label` depois do título é lido como texto e se liga ao título em vigor.
+  ctx.tituloAtual = bloco;
+  return { bloco, fim: grupo.fim };
+}
+
+/** Parágrafo: o texto vira um ou mais blocos (equações e imagens soltas saem como blocos próprios). */
+function converterParagrafo(texto: string, ctx: Contexto): Convertido {
+  const blocos: Convertido = [];
+  const notas: Convertido = [];
+  let corrente = '';
+  const descarregar = (): void => {
+    const limpo = finalizarMarcacao(corrente);
+    if (limpo) blocos.push({ tipo: 'paragrafo', texto: limpo });
+    corrente = '';
+  };
+  for (const segmento of converterInline(texto, ctx)) {
+    if (typeof segmento === 'string') corrente += segmento;
+    else if (segmento.tipo === 'nota') notas.push(segmento);
+    else { descarregar(); blocos.push(segmento); }
+  }
+  descarregar();
+  return [...blocos, ...notas];
+}
+
+const LIMITE_DE_PARAGRAFO = /\n[^\S\n]*\n|\\par(?![A-Za-z])|\\(?:chapter|section|subsection|subsubsection|paragraph|subparagraph)\*?\s*[[{]|\\begin\s*\{/uy;
+
+/** Fim do parágrafo: linha em branco ou começo de outra estrutura, fora de chaves. */
+function proximoLimiteDeParagrafo(texto: string, desde: number): number {
+  let nivel = 0;
+  let dentroDeChaves = -1;
+  for (let i = desde; i < texto.length; i++) {
+    LIMITE_DE_PARAGRAFO.lastIndex = i;
+    if (i > desde && LIMITE_DE_PARAGRAFO.test(texto)) {
+      if (nivel <= 0) return i;
+      if (dentroDeChaves < 0) dentroDeChaves = i;
+    }
+    if (texto[i] === '\\') i++;
+    else if (texto[i] === '{') nivel++;
+    else if (texto[i] === '}') nivel--;
+  }
+  // Chave que nunca fecha não pode engolir o resto do documento.
+  return nivel > 0 && dentroDeChaves >= 0 ? dentroDeChaves : texto.length;
+}
+
+/** Grupo que cerca blocos inteiros (`{\small … }`): o conteúdo é lido como se não houvesse chaves. */
+function lerGrupoDeBlocos(texto: string, indice: number): string | null {
+  const grupo = lerGrupo(texto, indice);
+  return grupo && /\n\s*\n|\\begin\s*\{/u.test(grupo.conteudo) ? grupo.conteudo : null;
+}
+
+/** `base` é a posição de `texto` dentro do texto expandido, para que a origem dos blocos aninhados fique correta. */
+function parseBlocos(texto: string, base: number, ctx: Contexto): BlocoLatex[] {
+  const saida: BlocoLatex[] = [];
+  const adicionar = (convertidos: Convertido, origem: number): void => {
+    for (const bloco of [...convertidos, ...ctx.sobras.splice(0)]) {
+      // O título em vigor ainda pode receber uma etiqueta: o bloco é o mesmo objeto.
+      saida.push(Object.assign(bloco, { origem: (bloco as BlocoLatex).origem ?? origem }));
+    }
+  };
+  for (let indice = pularEspacos(texto, 0); indice < texto.length; indice = pularEspacos(texto, indice)) {
+    const origem = base + indice;
+    ctx.origemAtual = origem;
+
+    const titulo = lerTitulo(texto, indice, ctx);
+    if (titulo) { adicionar([titulo.bloco], origem); indice = titulo.fim; continue; }
+
+    const ambiente = texto.startsWith('\\begin', indice) ? encontrarAmbiente(texto, indice) : null;
+    if (ambiente) {
+      adicionar(converterAmbiente(ambiente, texto.slice(indice, ambiente.fim), ctx), origem);
+      indice = ambiente.fim;
+      continue;
+    }
+    const grupo = lerGrupoDeBlocos(texto, indice);
+    if (grupo !== null) {
+      adicionar(parseBlocos(grupo, origem + 1, ctx), origem);
+      indice += grupo.length + 2;
+      continue;
+    }
+    const fim = proximoLimiteDeParagrafo(texto, indice);
+    adicionar(converterParagrafo(texto.slice(indice, fim), ctx), origem);
+    indice = fim;
+  }
+  return saida;
+}
+
+// ---------------------------------------------------------------------------
+// Documento
+// ---------------------------------------------------------------------------
+
+/** Metadados do preâmbulo; os avisos daqui não interessam ao relatório. */
+function lerMetadados(texto: string): DocumentoLatex['meta'] {
+  const ler = (comando: string): string | undefined => {
+    const valor = extrairComando(texto, comando)?.argumentos[0];
+    return (valor && textoInline(valor.replace(/\s*\\and(?![A-Za-z])/gu, ', '), criarContexto(false))) || undefined;
+  };
+  const data = ler('date');
+  return { titulo: ler('title'), autores: ler('author'), data: data === '\\today' ? undefined : data };
+}
+
+/**
+ * Converte um documento LaTeX (já com `\input`/`\include` expandidos) em blocos neutros.
+ * `definicoes` são fontes extras de macros textuais, como os `.sty` do projeto.
+ */
+export function parseLatex(textoOriginal: string, definicoes = ''): DocumentoLatex {
+  const original = removerComentarios(textoOriginal);
+  const inicio = /\\begin\s*\{document\}/u.exec(original);
+  const inicioCorpo = inicio ? inicio.index + inicio[0].length : 0;
+  const fimDocumento = inicio ? /\\end\s*\{document\}/u.exec(original.slice(inicioCorpo)) : null;
+  const corpo = original.slice(inicioCorpo, fimDocumento ? inicioCorpo + fimDocumento.index : original.length);
+  const preambulo = inicio ? original.slice(0, inicio.index) : '';
+  const macros = `${removerComentarios(definicoes)}\n${preambulo}`;
+
+  const classe = /\\documentclass(?:\s*\[[^\]]*\])?\s*\{([^}]+)\}/u.exec(preambulo);
+  const ctx = criarContexto(/\\chapter(?![A-Za-z])/u.test(corpo) || (!!classe && /\b(?:book|report|memoir)\b/u.test(classe[1])));
+
+  const { texto, mapa } = expandirMacros(corpo, macros);
+  const blocos = parseBlocos(texto, 0, ctx);
+  ajustarReferencias(blocos, ctx);
+
+  const paraOriginal = (posicao: number): number =>
+    inicioCorpo + (mapa ? mapa[Math.min(Math.max(posicao, 0), mapa.length - 1)] ?? 0 : posicao);
+  for (const item of [...blocos, ...ctx.avisos, ...ctx.descartes]) item.origem = paraOriginal(item.origem);
+
+  return {
+    meta: lerMetadados(expandirMacros(original, macros).texto),
+    blocos, avisos: ctx.avisos, descartes: ctx.descartes, citacoes: [...ctx.citacoes],
+  };
+}

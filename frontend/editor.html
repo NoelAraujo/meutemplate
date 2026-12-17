@@ -395,12 +395,22 @@
     </form>
   </div>
 
+  <div id="modal-importacao-progresso" class="modal" hidden>
+    <div class="modal-conteudo" role="dialog" aria-modal="true" aria-labelledby="importacao-progresso-titulo" aria-describedby="importacao-progresso-texto">
+      <h2 id="importacao-progresso-titulo">Analisando projeto LaTeX</h2>
+      <p id="importacao-progresso-texto">Lendo e convertendo o ZIP neste navegador. Você pode cancelar esta operação.</p>
+      <div class="importacao-progresso-animacao" aria-hidden="true"></div>
+      <div class="modal-botoes"><button id="importacao-progresso-cancelar" type="button">cancelar</button></div>
+    </div>
+  </div>
+
   <!-- Confirmação genérica (excluir, descartar, conflito, erro). Os botões são
        montados pelo src/ui/persistencia.mjs conforme a pergunta. -->
   <div id="modal-confirmar" class="modal" hidden>
     <div class="modal-conteudo" role="alertdialog" aria-modal="true" aria-labelledby="confirmar-titulo" aria-describedby="confirmar-texto">
       <h2 id="confirmar-titulo"></h2>
       <p id="confirmar-texto"></p>
+      <div id="confirmar-conteudo" hidden></div>
       <div class="modal-botoes" id="confirmar-botoes"></div>
     </div>
   </div>

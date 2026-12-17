@@ -1,0 +1,244 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parseLatex } from './parser.mts';
+import { analisarProjetoLatex, ErroImportacaoLatex } from './projeto.mts';
+import { blocosDoProjeto } from './blocos.mts';
+import { criarZip } from './fixtures/corpus.mjs';
+
+const doc = (corpo, preambulo = '\\documentclass{article}') =>
+  `${preambulo}\n\\begin{document}\n${corpo}\n\\end{document}\n`;
+const blocos = (corpo, preambulo) => parseLatex(doc(corpo, preambulo)).blocos;
+
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+
+// ---------------------------------------------------------------------------
+// Parser
+// ---------------------------------------------------------------------------
+test('títulos e parágrafos com ênfase, links e matemática inline', () => {
+  const [titulo, paragrafo] = blocos('\\section{Intro}\\label{sec:intro}\nTexto \\emph{forte} e \\textbf{negrito} com $x^2$ e \\url{http://a.b}.');
+  assert.deepEqual({ ...titulo, origem: 0 }, { tipo: 'titulo', nivel: 1, titulo: 'Intro', etiqueta: 'sec:intro', origem: 0 });
+  assert.equal(paragrafo.texto, 'Texto *forte* e **negrito** com $x^2$ e http://a.b.');
+});
+
+test('com \\chapter, as seções descem um nível', () => {
+  const lista = blocos('\\chapter{A}\n\\section{B}\n\\subsection{C}', '\\documentclass{book}');
+  assert.deepEqual(lista.map((b) => b.nivel), [1, 2, 3]);
+});
+
+test('equação em display separa o parágrafo; ambientes mantêm etiqueta e numeração', () => {
+  const lista = blocos('Antes $$a=b$$ depois.\n\n\\begin{equation}\n E=mc^2 \\label{eq:e}\n\\end{equation}\n\\begin{align*}a&=b\\\\c&=d\\end{align*}');
+  assert.deepEqual(lista.map((b) => b.tipo), ['paragrafo', 'equacao', 'paragrafo', 'equacao', 'equacao']);
+  assert.deepEqual([lista[3].latex, lista[3].numerada, lista[3].etiqueta], ['E=mc^2', true, 'eq:e']);
+  assert.equal(lista[4].numerada, false);
+  assert.match(lista[4].latex, /^\\begin\{aligned\}/);
+});
+
+test('listas aninhadas viram linhas indentadas', () => {
+  const [lista] = blocos('\\begin{itemize}\\item A\\begin{enumerate}\\item A1\\item A2\\end{enumerate}\\item B\\end{itemize}');
+  assert.equal(lista.itens, 'A\n\tA1\n\tA2\nB');
+  assert.equal(lista.ordenada, false);
+});
+
+test('tabela com cabeçalho, legenda e etiqueta', () => {
+  const [tabela] = blocos('\\begin{table}\\caption{Dados}\\label{tab:d}\\begin{tabular}{ll}\\toprule A & B \\\\ \\midrule 1 & $2$ \\\\ \\bottomrule\\end{tabular}\\end{table}');
+  assert.deepEqual(tabela.linhas, [['A', 'B'], ['1', '$2$']]);
+  assert.equal(tabela.cabecalho, true);
+  assert.equal(tabela.legenda, 'Dados');
+  assert.equal(tabela.etiqueta, 'tab:d');
+});
+
+test('figura com imagem; sem imagem preserva o LaTeX e avisa', () => {
+  const { blocos: lista, avisos } = parseLatex(doc(
+    '\\begin{figure}\\includegraphics[width=3cm]{img/a}\\caption{Legenda}\\label{fig:a}\\end{figure}\n'
+    + '\\begin{figure}\\begin{tikzpicture}\\draw (0,0);\\end{tikzpicture}\\end{figure}'));
+  assert.deepEqual([lista[0].tipo, lista[0].imagem, lista[0].legenda, lista[0].etiqueta], ['figura', 'img/a', 'Legenda', 'fig:a']);
+  assert.equal(lista[1].tipo, 'latex');
+  assert.ok(avisos.some((a) => a.codigo === 'figura_sem_arquivo'));
+});
+
+test('\\includegraphics solto no texto vira figura em vez de sumir', () => {
+  const lista = blocos('Veja:\n\n\\includegraphics{x.png}');
+  assert.deepEqual(lista.map((b) => b.tipo), ['paragrafo', 'figura']);
+  assert.equal(lista[1].imagem, 'x.png');
+});
+
+test('verbatim preserva % e a linguagem do lstlisting', () => {
+  const lista = blocos('\\begin{lstlisting}[language=Python]\nprint("100%")  # ok\n\\end{lstlisting}\n\\begin{verbatim}\na % b\n\\end{verbatim}');
+  assert.deepEqual([lista[0].codigo, lista[0].linguagem], ['print("100%")  # ok', 'Python']);
+  assert.equal(lista[1].codigo, 'a % b');
+});
+
+test('citações são coletadas; comentários e nocite são ignorados', () => {
+  const resultado = parseLatex(doc('Ver \\cite{a,b} e \\textcite{c}. % \\cite{fantasma}\n\\nocite{d}'));
+  assert.deepEqual(resultado.citacoes, ['a', 'b', 'c']);
+  assert.equal(resultado.blocos[0].texto, 'Ver \\cite{a,b} e \\citeonline{c}.');
+});
+
+test('macros do preâmbulo são expandidas e a origem aponta para o texto original', () => {
+  const fonte = doc('Linha um.\n\n\\negrito{ola}', '\\documentclass{article}\n\\newcommand{\\negrito}[1]{\\textbf{#1}}');
+  const { blocos: lista } = parseLatex(fonte);
+  assert.equal(lista[1].texto, '**ola**');
+  assert.equal(fonte.slice(lista[1].origem).startsWith('\\negrito{ola}'), true);
+});
+
+test('macros com argumento opcional, sem argumento e definidas com \\def', () => {
+  const preambulo = [
+    '\\documentclass{article}',
+    '\\newcommand{\\marca}[2][padrao]{#1/#2}',
+    '\\newcommand{\\sinal}{OK}',
+    '\\def\\enfase#1{\\emph{#1}}',
+    '\\DeclareMathOperator*{\\argmax}{arg\\,max}',
+  ].join('\n');
+  const [paragrafo] = parseLatex(doc('\\marca{A}; \\marca[opcao]{B}; \\sinal; \\enfase{C}; $\\argmax_x f(x)$.', preambulo)).blocos;
+  assert.equal(paragrafo.texto, 'padrao/A; opcao/B; OK; *C*; $\\operatorname*{arg\\,max}_x f(x)$.');
+});
+
+test('macro com condicional não é parcialmente expandida', () => {
+  const preambulo = '\\documentclass{article}\n\\newcommand{\\estado}[1]{\\ifstrequal{#1}{ok}{OK}{não}}';
+  const resultado = parseLatex(doc('Resultado: \\estado{ok}.', preambulo));
+  assert.match(resultado.blocos[0].texto, /\\estado\{ok\}/u);
+  assert.ok(resultado.avisos.some((aviso) => aviso.codigo === 'latex_literal_inline'));
+  assert.doesNotMatch(resultado.blocos[0].texto, /\\ifstrequal/u);
+});
+
+test('expansão de macros não altera código literal ou comandos verbatim inline', () => {
+  const preambulo = [
+    '\\documentclass{article}',
+    '\\newcommand{\\raw}{\\verb|\\acao{literalmacro}|}',
+    '\\newcommand{\\acao}[1]{EXPANDIDO:#1}',
+  ].join('\n');
+  const fonte = [
+    '\\begin{verbatim}\\acao{verbatim}\\end{verbatim}',
+    '\\begin{lstlisting}\\acao{listing}\\end{lstlisting}',
+    '\\begin{minted}{tex}\\acao{minted}\\end{minted}',
+    'Inline: \\verb|\\acao{verb}| e \\lstinline[language=TeX]!\\acao{lstinline}!, macro: \\raw.',
+  ].join('\n\n');
+  const { blocos: lista } = parseLatex(doc(fonte, preambulo));
+  assert.equal(lista[0].codigo, '\\acao{verbatim}');
+  assert.equal(lista[1].codigo, '\\acao{listing}');
+  assert.equal(lista[2].codigo, '\\acao{minted}');
+  assert.match(lista[3].texto, /`\\acao\{verb\}`/u);
+  assert.match(lista[3].texto, /`\\acao\{lstinline\}`/u);
+  assert.match(lista[3].texto, /`\\acao\{literalmacro\}`/u);
+  assert.doesNotMatch(JSON.stringify(lista), /EXPANDIDO/u);
+});
+
+test('comando desconhecido e ambiente desconhecido não somem: ficam como LaTeX com aviso', () => {
+  const { blocos: lista, avisos } = parseLatex(doc('Texto \\foo{bar} fim.\n\n\\begin{caixaestranha}Conteúdo\\end{caixaestranha}'));
+  assert.match(lista[0].texto, /\\foo\{bar\}/);
+  assert.equal(lista[1].tipo, 'latex');
+  assert.deepEqual(avisos.map((a) => a.codigo), ['latex_literal_inline', 'ambiente_nao_convertido']);
+});
+
+test('fragmento sem \\begin{document} não quebra e mantém as origens', () => {
+  const { blocos: lista } = parseLatex('\\section{Solto}\n\nTexto.');
+  assert.deepEqual(lista.map((b) => b.origem), [0, 17]);
+});
+
+test('\\noindent não engole o grupo seguinte', () => {
+  assert.equal(blocos('\\noindent {importante}')[0].texto, 'importante');
+});
+
+test('caracteres que o editor leria como marca continuam literais', () => {
+  assert.equal(blocos('De R\\$ 5 a R\\$ 9, 2*3*4')[0].texto,
+    'De R$\\text{\\textdollar}$ 5 a R$\\text{\\textdollar}$ 9, 2$\\ast$3$\\ast$4');
+  assert.equal(blocos('Custa R\\$ 5.')[0].texto, 'Custa R$ 5.');
+});
+
+test('til vira espaço, acentos por comando viram letras e comentário não parte o parágrafo', () => {
+  const lista = blocos("a~b e c~d, informa\\c{c}\\~{a}o\n% nota\nfim");
+  assert.deepEqual(lista.map((b) => b.texto), ['a b e c d, informação fim']);
+});
+
+test('\\ref não repete o nome que o editor já escreve', () => {
+  const lista = blocos('A Figura~\\ref{f} e (\\ref{e}).\n\\begin{figure}\\includegraphics{a}\\label{f}\\end{figure}\n\\begin{equation}x\\label{e}\\end{equation}');
+  assert.equal(lista[0].texto, 'A \\ref{f} e \\eqref{e}.');
+});
+
+test('figura em TikZ mantém legenda e etiqueta, e o código vira bloco sem ser executado', () => {
+  const lista = blocos('\\begin{figure}\\begin{tikzpicture}\\draw (0,0);\\end{tikzpicture}\\caption{L}\\label{f}\\end{figure}');
+  assert.deepEqual(lista.map((b) => b.tipo), ['figura', 'latex']);
+  assert.deepEqual([lista[0].imagem, lista[0].legenda, lista[0].etiqueta], ['', 'L', 'f']);
+  assert.match(lista[1].latex, /\\draw/);
+});
+
+test('citação em bloco traz a autoria e nota de margem vira nota', () => {
+  const lista = blocos('\\begin{quote}Frase.\\\\ --- Ana\\end{quote}\nTexto\\marginpar{lado} segue.');
+  assert.deepEqual([lista[0].texto, lista[0].autor], ['Frase.', 'Ana']);
+  assert.deepEqual(lista.slice(1).map((b) => b.texto), ['Texto segue.', 'lado']);
+});
+
+test('rótulo de item, título curto e legenda curta não somem', () => {
+  const { blocos: lista, descartes } = parseLatex(doc(
+    '\\section[Curto]{Longo}\n\\begin{itemize}\\item[a)] Um\\end{itemize}\n\\begin{figure}\\includegraphics{x}\\caption[Breve]{Inteira}\\end{figure}'));
+  assert.deepEqual([lista[0].titulo, lista[1].itens, lista[2].legenda], ['Longo', 'a) Um', 'Inteira']);
+  assert.deepEqual(descartes.map((d) => d.trecho), ['Título curto: Curto', 'Legenda curta: Breve']);
+});
+
+test('abstract, minipage e multicols viram texto editável', () => {
+  const { blocos: lista, avisos } = parseLatex(doc(
+    '\\begin{abstract}Resumo.\\end{abstract}\n\\begin{minipage}[t]{0.5\\textwidth}Caixa.\\end{minipage}\n\\begin{multicols}{2}Colunas.\\end{multicols}'));
+  assert.deepEqual(lista.map((b) => [b.tipo, b.texto]), [['paragrafo', 'Resumo.'], ['paragrafo', 'Caixa.'], ['paragrafo', 'Colunas.']]);
+  assert.deepEqual(avisos.map((a) => a.codigo), ['resumo_como_texto']);
+});
+
+test('\\nocite{*} chega ao projeto; em comentário não conta', async () => {
+  const importar = (corpo) => analisarProjetoLatex(criarZip({ 'main.tex': doc(corpo) }));
+  assert.equal((await importar('a \\nocite{*}')).nociteTodos, true);
+  assert.equal((await importar('a % \\nocite{*}')).nociteTodos, false);
+});
+
+// ---------------------------------------------------------------------------
+// Projeto ZIP
+// ---------------------------------------------------------------------------
+test('importa ZIP com include, imagem, bibliografia e origem arquivo:linha', async () => {
+  const zip = criarZip({
+    'main.tex': doc('\\input{cap/um}\nVeja \\cite{k}.\n\\begin{figure}\\includegraphics{fig}\\caption{F}\\end{figure}\n\\input{falta}'),
+    'cap/um.tex': '\\section{Um}\nTexto do capítulo.',
+    'fig.png': PNG,
+    'refs.bib': '@book{k, author={Ana Silva}, title={Livro}, year={2020}, publisher={Ed}}',
+    'sobra.txt': 'x',
+  }, { comprimir: true });
+  const projeto = await analisarProjetoLatex(zip);
+  assert.equal(projeto.arquivoPrincipal, 'main.tex');
+  assert.deepEqual(projeto.includes, ['cap/um.tex']);
+  assert.deepEqual(Object.keys(projeto.assets), ['fig.png']);
+  assert.equal(projeto.blocos.find((b) => b.tipo === 'figura').imagem, 'fig.png');
+  assert.deepEqual(projeto.arquivosIgnorados, ['sobra.txt']);
+  assert.equal(projeto.blocos[0].fonte.arquivo, 'cap/um.tex');
+  assert.equal(projeto.blocos[1].fonte.linha, 2);
+  assert.ok(projeto.avisos.some((a) => a.codigo === 'include_ausente'));
+
+  let n = 0;
+  const convertido = blocosDoProjeto(projeto, () => `id${n++}`);
+  assert.deepEqual(convertido.blocks.map((b) => b.tipo).slice(0, 4), ['capitulo', 'paragrafo', 'figura', 'referencia']);
+  assert.equal(convertido.blocks.at(-1).tipo, 'referencia');
+  assert.equal(convertido.avisos.some((a) => a.codigo === 'citacao_sem_referencia'), false);
+});
+
+test('vários documentos completos exigem escolha, a menos que haja um main.tex', async () => {
+  const completo = doc('x');
+  const ambiguo = criarZip({ 'a.tex': completo, 'b.tex': completo });
+  assert.deepEqual((await analisarProjetoLatex(ambiguo)).candidatos, ['a.tex', 'b.tex']);
+  assert.equal((await analisarProjetoLatex(ambiguo, 'b.tex')).arquivoPrincipal, 'b.tex');
+  assert.equal((await analisarProjetoLatex(criarZip({ 'a.tex': completo, 'main.tex': completo }))).arquivoPrincipal, 'main.tex');
+});
+
+test('ciclos de include falham com mensagem clara', async () => {
+  const zip = criarZip({ 'main.tex': doc('\\input{a}'), 'a.tex': '\\input{main}' });
+  await assert.rejects(analisarProjetoLatex(zip), /Ciclo de includes/);
+});
+
+test('ZIP com path traversal ou inválido é rejeitado', async () => {
+  await assert.rejects(analisarProjetoLatex(criarZip({ '../fora.tex': 'x' })), ErroImportacaoLatex);
+  await assert.rejects(analisarProjetoLatex(new Uint8Array([1, 2, 3, 4])), /não é um ZIP válido/);
+});
+
+test('ZIP com razão de compressão absurda é rejeitado antes de descompactar', async () => {
+  const bomba = criarZip({ 'main.tex': 'a'.repeat(2_000_000) }, { comprimir: true });
+  await assert.rejects(analisarProjetoLatex(bomba), /razão de compressão/);
+});
+
+test('ZIP sem documento principal explica o problema', async () => {
+  await assert.rejects(analisarProjetoLatex(criarZip({ 'x.tex': 'so texto' })), /documentclass/);
+});

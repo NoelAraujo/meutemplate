@@ -127,6 +127,7 @@ const POR_ALVO: Record<string, SimboloRibbon> = {
   "#salvar-menu": "floppy",
   "#abrir-projetos": "folder",
   "#exportar-latex": "box",
+  "#importar-latex": "box",
   "#tex": "file-code",
   "#bib": "bookshelf",
   "#imprimir": "printer",
