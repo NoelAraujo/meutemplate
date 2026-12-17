@@ -58,9 +58,10 @@ function moverPaineisOriginais(esquerda: HTMLElement, direita: HTMLElement): Pai
   paineis.inserir.append(paleta.previousElementSibling!, paleta);
 
   const lista = esquerda.querySelector<HTMLElement>('#lista-blocos')!;
-  const tituloEstrutura = lista.previousElementSibling?.firstChild;
-  if (tituloEstrutura?.nodeType === Node.TEXT_NODE) tituloEstrutura.textContent = 'Estrutura ';
-  paineis.estrutura.append(lista.previousElementSibling!, lista, esquerda.querySelector('#painel-referencias')!);
+  const titulo = document.createElement('h2');
+  titulo.id = 'titulo-navegacao';
+  paineis.estrutura.append(titulo, esquerda.querySelector('#estrutura-nav')!,
+    esquerda.querySelector('#estrutura-vista')!, lista, esquerda.querySelector('#painel-referencias')!);
 
   // Os botões de recolher o painel direito continuam presentes para o runtime,
   // mas a aba passa a controlar a visibilidade do conteúdo completo.
@@ -95,6 +96,28 @@ function criarBarraDeAbas(topo: HTMLElement, paineis: Paineis): HTMLDivElement {
     botao.title = rotulo;
     botao.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${icone}</svg><span class="painel-tab-rotulo">${rotulo}</span>`;
     tabs.append(botao);
+    if (id === 'estrutura') {
+      // O acionador original atende aos comandos do ribbon e às gavetas móveis.
+      botao.hidden = true;
+      const desenhos: Record<string, string> = {
+        sumario: 'M4 5h16M8 10h12M8 15h12M4 20h16',
+        blocos: 'M4 4h16v6H4zM4 14h16v6H4z',
+        elementos: 'M3 4h18v16H3zM3 17l6-6 5 5 3-3 4 4M16 8a1.5 1.5 0 1 0 .01 0',
+        paginas: 'M8 3h12v15H8zM4 7v14h12',
+      };
+      for (const modo of painel.querySelectorAll<HTMLButtonElement>('[data-estrutura-modo]')) {
+        const chave = modo.dataset.estruturaModo!;
+        const nome = modo.textContent!.trim();
+        const atalho = botao.cloneNode(false) as HTMLButtonElement;
+        atalho.hidden = false;
+        atalho.id = 'tab-' + chave;
+        atalho.dataset.modo = chave;
+        atalho.title = nome;
+        atalho.setAttribute('aria-label', nome);
+        atalho.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${desenhos[chave]}"/></svg>`;
+        tabs.append(atalho);
+      }
+    }
   }
 
   const trilho = document.createElement('nav');
@@ -107,7 +130,20 @@ function criarBarraDeAbas(topo: HTMLElement, paineis: Paineis): HTMLDivElement {
   modelo.setAttribute('aria-label', modelo.title);
   modelo.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 3h7a3 3 0 0 1 3 3v15a4 4 0 0 0-4-2H4z"/><path d="M14 6a3 3 0 0 1 3-3h3v16h-2a4 4 0 0 0-4 2"/></svg>';
   modelo.addEventListener('click', () => document.getElementById('abrir-templates')?.click());
-  trilho.append(tabs, modelo);
+  const busca = document.createElement('button');
+  busca.type = 'button';
+  busca.className = 'trilho-busca';
+  busca.title = 'Buscar nos blocos';
+  busca.setAttribute('aria-label', busca.title);
+  busca.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>';
+  busca.addEventListener('click', () => {
+    const blocos = tabs.querySelector<HTMLButtonElement>('#tab-blocos')!;
+    if (blocos.getAttribute('aria-selected') !== 'true') blocos.click();
+    const campo = paineis.estrutura.querySelector<HTMLInputElement>('#estrutura-busca')!;
+    campo.focus();
+    campo.select();
+  });
+  trilho.append(tabs, busca, modelo);
   topo.closest('.app')!.prepend(trilho);
   return tabs;
 }
@@ -123,9 +159,24 @@ function criarAtivador(tabs: HTMLElement, paineis: Paineis): (id: IdAba) => void
       if (!botao) continue;
       botao.setAttribute('aria-selected', String(aberto && nome === atual));
       botao.setAttribute('aria-expanded', String(aberto && nome === atual));
-      botao.tabIndex = nome === atual ? 0 : -1;
+      botao.tabIndex = nome === atual && !botao.hidden ? 0 : -1;
+    }
+    const modo = paineis.estrutura.querySelector<HTMLElement>('[data-estrutura-modo].ativo')?.dataset.estruturaModo;
+    for (const tab of tabs.querySelectorAll<HTMLButtonElement>('[data-modo]')) {
+      const selecionado = modo === tab.dataset.modo;
+      const ativo = selecionado && atual === 'estrutura';
+      tab.tabIndex = ativo ? 0 : -1;
+      tab.setAttribute('aria-selected', String(aberto && ativo));
+      tab.setAttribute('aria-expanded', String(aberto && ativo));
+      if (selecionado) {
+        paineis.estrutura.setAttribute('aria-labelledby', tab.id);
+        paineis.estrutura.querySelector('#titulo-navegacao')!.textContent = tab.title;
+      }
     }
   };
+  new MutationObserver(sincronizar).observe(paineis.estrutura.querySelector('.estrutura-modos')!, {
+    subtree: true, attributes: true, attributeFilter: ['class']
+  });
   new MutationObserver(sincronizar).observe(document.documentElement, {
     attributes: true, attributeFilter: ['data-painel-esq']
   });
@@ -141,11 +192,14 @@ function criarAtivador(tabs: HTMLElement, paineis: Paineis): (id: IdAba) => void
 }
 
 function ligarNavegacao(tabs: HTMLElement, ativar: (id: IdAba) => void): void {
-  const mostrar = (id: IdAba): void => {
+  const mostrar = (tab: HTMLButtonElement): void => {
     if (document.documentElement.dataset.painelEsq === 'recolhido') {
       document.getElementById('abrir-painel-esq')?.click();
     }
-    ativar(id);
+    if (tab.dataset.modo) {
+      document.querySelector<HTMLButtonElement>(`#estrutura-nav [data-estrutura-modo="${tab.dataset.modo}"]`)?.click();
+    }
+    ativar(tab.dataset.tab as IdAba);
   };
   tabs.addEventListener('click', (e) => {
     const alvo = e.target;
@@ -158,7 +212,7 @@ function ligarNavegacao(tabs: HTMLElement, ativar: (id: IdAba) => void): void {
       && tab.getAttribute('aria-selected') === 'true') {
       document.getElementById('recolher-painel-esq')?.click();
     } else {
-      mostrar(tab.dataset.tab as IdAba);
+      mostrar(tab);
     }
   });
 
@@ -167,7 +221,7 @@ function ligarNavegacao(tabs: HTMLElement, ativar: (id: IdAba) => void): void {
     const destino = indiceDaTecla(e.key, botoes.indexOf(document.activeElement as HTMLButtonElement), botoes.length);
     if (destino === -1) return;
     e.preventDefault();
-    mostrar(botoes[destino].dataset.tab as IdAba);
+    mostrar(botoes[destino]);
     botoes[destino].focus();
   });
 }
