@@ -32,7 +32,7 @@ export const CHAVE_BANCADA = 'artbook-bancada-v1';
 export const LARGURA_ESQ_PADRAO = 280;
 
 /** Menor largura utilizável: abaixo disto os campos não caberiam. */
-export const LARGURA_ESQ_MIN = 232;
+export const LARGURA_ESQ_MIN = 260;
 
 /**
  * Teto do arrasto: 25% do espaço horizontal da bancada. É o que o usuário pediu

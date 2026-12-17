@@ -78,7 +78,7 @@ import { paragrafoInicialDeAnalise } from './referencias/paragrafo-analise.mts';
 import { criarBarra } from './app/barra.ts';
 import { criarEdicaoFluida } from './ui/edicao-fluida.ts';
 import { alvosDoBloco, marcarSelecao, definirCelulaPrancha, marcarCelulasPrancha, pintarArrastoNaFolha, rolarAteBloco, revelarBloco, garantirNaVista } from './app/selecao.ts';
-import { $, elArea, elBanner, elContagem, elEstilo, elInspetor, elLista, elLiteral, elPaginas, elPaleta, elVazio } from './app/dom.ts';
+import { $, elAbaBlocos, elArea, elBanner, elEstilo, elInspetor, elLista, elLiteral, elPaginas, elPaleta, elVazio } from './app/dom.ts';
 
 
 st.observarDados(({ bloco, campo, escopo }) => colaboracao.publicarAlteracaoLocal(bloco!, campo, escopo));
@@ -751,7 +751,7 @@ function renderizar({ inspetor = false, documentoTemporario = null, seguir = nul
   elVazio.hidden = st.doc.blocks.length > 0;
   const quantidadeBlocosEditaveis = st.doc.blocks.filter((bloco) =>
     bloco.tipo !== TIPO_BLOCO.PRETEXTUAIS_ITA && bloco.tipo !== TIPO_BLOCO.PRETEXTUAIS_UNIP).length;
-  elContagem.textContent = quantidadeBlocosEditaveis ? `(${quantidadeBlocosEditaveis})` : '';
+  elAbaBlocos.title = quantidadeBlocosEditaveis ? `Blocos (${quantidadeBlocosEditaveis})` : 'Blocos';
   st.agendarSalvar();
   // Grava o projeto aberto se o documento mudou (ui/persistencia.mjs compara).
   agendarAutoSalvar();

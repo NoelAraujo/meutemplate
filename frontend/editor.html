@@ -108,11 +108,23 @@
       <!-- Preenchido pelo app.js em grupos de categoria (ver paletaPorCategoria) -->
       <div id="paleta"></div>
 
-      <h2>Blocos <span id="contagem" style="font-weight:400"></span>
-        <button type="button" id="estrutura-sempre-aberta" class="estrutura-aberta-toggle" aria-pressed="false"
-                aria-label="Estrutura sempre aberta" title="Estrutura sempre aberta: mantém capítulos, seções e páginas expandidos">
-          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="10" y="3" width="11" height="6" rx="1"/><rect x="10" y="15" width="11" height="6" rx="1"/><path d="M3 4v14h7M3 6h7"/></svg>
-        </button></h2>
+      <div id="estrutura-nav" class="estrutura-nav">
+        <div class="estrutura-modos" role="tablist" aria-label="Modo de navegação da estrutura">
+          <button type="button" class="estrutura-modo-btn" data-estrutura-modo="sumario" role="tab" aria-selected="false">Sumário</button>
+          <button type="button" class="estrutura-modo-btn ativo" data-estrutura-modo="blocos" role="tab" aria-selected="true">Blocos</button>
+          <button type="button" class="estrutura-modo-btn" data-estrutura-modo="elementos" role="tab" aria-selected="false">Figuras</button>
+          <button type="button" class="estrutura-modo-btn" data-estrutura-modo="paginas" role="tab" aria-selected="false">Páginas</button>
+        </div>
+        <div class="estrutura-filtro">
+          <input id="estrutura-busca" class="estrutura-busca" type="search" placeholder="Filtrar títulos, figuras, blocos…" aria-label="Filtrar estrutura">
+          <button type="button" id="estrutura-sempre-aberta" class="estrutura-aberta-toggle" aria-pressed="false"
+                  aria-label="Estrutura sempre aberta" title="Estrutura sempre aberta: mantém capítulos, seções e páginas expandidos">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="10" y="3" width="11" height="6" rx="1"/><rect x="10" y="15" width="11" height="6" rx="1"/><path d="M3 4v14h7M3 6h7"/></svg>
+          </button>
+        </div>
+        <div id="estrutura-subbarra" class="estrutura-subbarra" hidden></div>
+      </div>
+      <div id="estrutura-vista" class="estrutura-vista" hidden></div>
       <ol id="lista-blocos" class="lista-blocos"></ol>
 
       <!-- A página de Referências só existe quando alguém é citado. Esta

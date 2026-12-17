@@ -27,6 +27,7 @@ import { normalizarAutores, adicionarAutor, removerAutor } from '../perfis/prete
 import { noModoColaborativo } from '../cola/modo.ts';
 import { registrarDiagnostico } from '../diagnostico.mts';
 import { criarListasDeBlocos } from '../ui/listas.ts';
+import { criarModosEstrutura } from '../ui/estrutura-modos.mts';
 import { moverBlocoPara } from '../ui/mover-bloco.mts';
 import { blocks } from '../blocks/registry.ts';
 import { diagnosticarInsercao } from './diagnostico.ts';
@@ -66,6 +67,36 @@ const listas = criarListasDeBlocos({
   selecionarCelula: (id, linha, tipo) => selecionarCelulaDaLinha(id, linha, tipo),
   aoMudarEstrutura: deps.colaboracao.publicarEstruturaColaborativa,
 });
+
+const modosEstrutura = criarModosEstrutura({
+  elNav: document.getElementById('estrutura-nav'),
+  elVista: document.getElementById('estrutura-vista'),
+  elLista,
+  numeros: () => estado.tela.numeros,
+  paginas: () => estado.tela.paginas,
+  selecionarBloco: (id) => {
+    st.selecionar(id);
+    definirCelulaPrancha(null);
+    listas.atualizarSelecao();
+    modosEstrutura.atualizarSelecao();
+    deps.desenharInspetor();
+    marcarSelecao();
+    destacarNaFolha(id);
+  },
+  irParaPagina: (numero) => rolarAtePagina(numero),
+});
+
+const listasComModos = {
+  ...listas,
+  desenhar: () => {
+    listas.desenhar();
+    modosEstrutura.atualizar();
+  },
+  atualizarSelecao: () => {
+    listas.atualizarSelecao();
+    modosEstrutura.atualizarSelecao();
+  },
+};
 
 /**
  * Escolhe uma célula a partir da BARRA LATERAL: seleciona a prancha e abre o
@@ -421,7 +452,7 @@ function selecionarDoEditor(id: string | null | undefined) {
 
 
   return {
-    listas,
+    listas: listasComModos,
     marcarCelulasTabela,
     selecionarDoEditor,
   };

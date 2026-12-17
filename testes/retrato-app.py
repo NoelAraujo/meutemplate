@@ -70,7 +70,7 @@ RETRATO_JS = """() => {
       rotulos: [...a.rotulos],
       citacoes: [...a.citacoes],
     } : null,
-    contagem: document.querySelector('#contagem')?.textContent ?? null,
+    contagem: document.querySelector('[data-estrutura-modo="blocos"]')?.title ?? null,
     vazioOculto: document.querySelector('#vazio')?.hidden ?? null,
     bannerOculto: document.querySelector('#erro-modulo')?.hidden ?? null,
     selecao: document.querySelectorAll('[data-sel]').length,

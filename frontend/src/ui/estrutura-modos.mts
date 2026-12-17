@@ -1,0 +1,433 @@
+/**
+ * Modos de navegação compactos da barra de Estrutura:
+ *   · Sumário (Capítulos / Seções / Subseções com filtro de profundidade)
+ *   · Blocos (árvore completa com drag-and-drop + busca instantânea)
+ *   · Figuras (índice de Figuras, Tabelas, Equações e Destaques)
+ *   · Páginas (grade de miniaturas estruturais das folhas)
+ */
+import * as st from '../state.ts';
+import type { BlocoEstado } from '../state.ts';
+import { TIPO_BLOCO } from '../constants.ts';
+import { textoSimples } from '../inline.ts';
+import { htmlMatematica } from '../matematica.ts';
+import { linhasComFigura } from '../blocks/prancha.mts';
+import type { PaginaFinal } from '../paginar.ts';
+
+export type ModoEstrutura = 'sumario' | 'blocos' | 'elementos' | 'paginas';
+type FiltroElemento = 'todos' | 'figura' | 'tabela' | 'equacao' | 'destaque';
+
+const CHAVE_MODO = 'artbook-estrutura-modo';
+
+const NIVEIS_TITULO: Record<string, number> = {
+  [TIPO_BLOCO.CAPA]: 1,
+  [TIPO_BLOCO.CAPITULO]: 1,
+  [TIPO_BLOCO.SECAO]: 2,
+  [TIPO_BLOCO.SUBSECAO]: 3,
+  [TIPO_BLOCO.SUBSUBSECAO]: 4,
+  [TIPO_BLOCO.SUBSUBSUBSECAO]: 4,
+};
+
+export interface OpcoesModosEstrutura {
+  elNav: HTMLElement | null;
+  elVista: HTMLElement | null;
+  elLista: HTMLElement;
+  numeros: () => Map<string, string>;
+  paginas: () => PaginaFinal[];
+  selecionarBloco: (id: string) => void;
+  irParaPagina: (numero: number) => void;
+}
+
+const normalizarBusca = (texto: string): string =>
+  texto.normalize('NFD').replace(/[\u0300-\u036f]/gu, '').toLowerCase();
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, classe = '', texto = ''): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  if (classe) node.className = classe;
+  if (texto) node.textContent = texto;
+  return node;
+}
+
+function lerModoSalvo(): ModoEstrutura {
+  try {
+    const salvo = localStorage.getItem(CHAVE_MODO);
+    if (salvo === 'sumario' || salvo === 'blocos' || salvo === 'elementos' || salvo === 'paginas') return salvo;
+  } catch { /* sem localStorage */ }
+  return 'blocos';
+}
+
+function salvarModo(modo: ModoEstrutura): void {
+  try { localStorage.setItem(CHAVE_MODO, modo); } catch { /* ignora */ }
+}
+
+function mapaPaginasDosBlocos(paginas: readonly PaginaFinal[]): Map<string, number> {
+  const mapa = new Map<string, number>();
+  for (let i = 0; i < paginas.length; i++) {
+    const p = paginas[i];
+    const num = p.numero ?? i + 1;
+    if (p.capituloId && !mapa.has(p.capituloId)) mapa.set(p.capituloId, num);
+    if (p.paginaEspecial?.blocoId && !mapa.has(p.paginaEspecial.blocoId)) mapa.set(p.paginaEspecial.blocoId, num);
+    for (const item of [...(p.texto?.itens ?? []), ...(p.nota?.itens ?? [])]) {
+      const id = item?.f?.id;
+      if (id && !mapa.has(id)) mapa.set(id, num);
+    }
+  }
+  return mapa;
+}
+
+function resumoDoBloco(b: BlocoEstado): string {
+  const d = b.dados ?? {};
+  if (b.tipo === TIPO_BLOCO.CAPA) return textoSimples(d.titulo || d.etiqueta || 'Capa');
+  if (b.tipo in NIVEIS_TITULO) return textoSimples(d.titulo || '(sem título)');
+  if (b.tipo === TIPO_BLOCO.FIGURA) return textoSimples(d.legenda || d.imagem || '(figura)');
+  if (b.tipo === TIPO_BLOCO.PRANCHA) {
+    const qtd = linhasComFigura(d).length;
+    const tit = textoSimples(d.titulo || '');
+    return tit ? `${tit}${qtd > 1 ? ` (${qtd} subfig.)` : ''}` : `Figura composta (${qtd})`;
+  }
+  if (b.tipo === TIPO_BLOCO.TABELA) return textoSimples(d.legenda || '(tabela)');
+  if (b.tipo === TIPO_BLOCO.EQUACAO) return String(d.latex || '(equação)').trim();
+  if (b.tipo === TIPO_BLOCO.NOTA_LATERAL) return textoSimples(d.titulo || d.corpo || '(destaque)');
+  if (b.tipo === TIPO_BLOCO.CODIGO) return textoSimples(d.titulo || d.codigo || '(código)');
+  return textoSimples(d.texto || d.itens || d.titulo || b.tipo);
+}
+
+function categoriaElemento(b: BlocoEstado): Exclude<FiltroElemento, 'todos'> | null {
+  if (b.tipo === TIPO_BLOCO.FIGURA || b.tipo === TIPO_BLOCO.PRANCHA) return 'figura';
+  if (b.tipo === TIPO_BLOCO.TABELA) return 'tabela';
+  if (b.tipo === TIPO_BLOCO.EQUACAO) return 'equacao';
+  if (b.tipo === TIPO_BLOCO.NOTA_LATERAL) return 'destaque';
+  return null;
+}
+
+export function criarModosEstrutura(opcoes: OpcoesModosEstrutura) {
+  const { elNav, elVista, elLista, numeros, paginas, selecionarBloco, irParaPagina } = opcoes;
+  if (!elNav || !elVista) {
+    return { atualizar: () => {}, atualizarSelecao: () => {} };
+  }
+
+  let modo: ModoEstrutura = lerModoSalvo();
+  let profundidade = 3; // 1=Cap, 2=Seç, 3=Subseções+
+  let filtroElem: FiltroElemento = 'todos';
+  let busca = '';
+
+  const elBusca = elNav.querySelector<HTMLInputElement>('#estrutura-busca');
+  const elSubbarra = elNav.querySelector<HTMLElement>('#estrutura-subbarra');
+  const botoesModo = [...elNav.querySelectorAll<HTMLButtonElement>('[data-estrutura-modo]')];
+
+  function renderSubbarra(): void {
+    if (!elSubbarra) return;
+    elSubbarra.textContent = '';
+
+    if (modo === 'sumario') {
+      elSubbarra.hidden = false;
+      const itens: Array<[number, string]> = [[1, 'Capítulos'], [2, 'Seções'], [3, 'Tudo']];
+      for (const [valor, rotulo] of itens) {
+        const btn = el('button', `estrutura-chip${profundidade === valor ? ' ativo' : ''}`, rotulo);
+        btn.type = 'button';
+        btn.addEventListener('click', () => { profundidade = valor; atualizar(); });
+        elSubbarra.append(btn);
+      }
+      return;
+    }
+
+    if (modo === 'elementos') {
+      elSubbarra.hidden = false;
+      const elems = st.doc.blocks.filter((b) => categoriaElemento(b) !== null);
+      const contar = (k: FiltroElemento) => (k === 'todos' ? elems.length : elems.filter((b) => categoriaElemento(b) === k).length);
+      const chips: Array<[FiltroElemento, string]> = [
+        ['todos', 'Todos'],
+        ['figura', 'Figuras'],
+        ['tabela', 'Tabelas'],
+        ['equacao', 'Equações'],
+        ['destaque', 'Destaques'],
+      ];
+      for (const [chave, rotulo] of chips) {
+        const btn = el('button', `estrutura-chip${filtroElem === chave ? ' ativo' : ''}`, `${rotulo} (${contar(chave)})`);
+        btn.type = 'button';
+        btn.addEventListener('click', () => { filtroElem = chave; atualizar(); });
+        elSubbarra.append(btn);
+      }
+      return;
+    }
+
+    elSubbarra.hidden = true;
+  }
+
+  function renderSumario(mapaPag: Map<string, number>, nums: Map<string, string>, q: string): void {
+    const frag = document.createDocumentFragment();
+    let total = 0;
+    for (const b of st.doc.blocks) {
+      const nivel = NIVEIS_TITULO[b.tipo];
+      if (!nivel) continue;
+      if (!q && nivel > (profundidade === 3 ? 4 : profundidade)) continue;
+      const num = nums.get(b.id) || '';
+      const titulo = resumoDoBloco(b);
+      if (q && !normalizarBusca(`${num} ${titulo}`).includes(q)) continue;
+
+      const item = el('button', `estrutura-toc-item nivel-${nivel}`);
+      item.type = 'button';
+      item.dataset.id = b.id;
+      item.setAttribute('aria-selected', String(st.selecao === b.id));
+      if (b.tipo === TIPO_BLOCO.CAPA) {
+        item.append(el('span', 'estrutura-toc-badge', 'Capa'));
+      } else if (num) {
+        item.append(el('span', 'estrutura-toc-num', num));
+      }
+      item.append(el('span', 'estrutura-toc-tit', titulo));
+      const pag = mapaPag.get(b.id);
+      if (pag) item.append(el('span', 'estrutura-toc-pag', `p. ${pag}`));
+      item.addEventListener('click', () => selecionarBloco(b.id));
+      frag.append(item);
+      total += 1;
+    }
+    elVista!.textContent = '';
+    if (!total) {
+      elVista!.append(el('p', 'estrutura-vazio', q ? 'Nenhum título encontrado.' : 'Sem títulos neste documento.'));
+    } else {
+      elVista!.append(frag);
+    }
+  }
+
+  function renderElementos(mapaPag: Map<string, number>, nums: Map<string, string>, q: string): void {
+    const frag = document.createDocumentFragment();
+    let total = 0;
+    for (const b of st.doc.blocks) {
+      const cat = categoriaElemento(b);
+      if (!cat) continue;
+      if (filtroElem !== 'todos' && cat !== filtroElem) continue;
+      const numBruto = nums.get(b.id) || '';
+      const rotulo = cat === 'equacao'
+        ? (numBruto ? (/\bequa/iu.test(numBruto) ? numBruto : `Equação ${numBruto}`) : 'Equação')
+        : (numBruto || (cat === 'destaque' ? 'Destaque' : cat === 'figura' ? 'Figura' : 'Tabela'));
+      const texto = resumoDoBloco(b);
+      if (q && !normalizarBusca(`${rotulo} ${texto}`).includes(q)) continue;
+
+      const card = el('button', 'estrutura-elem-card');
+      card.type = 'button';
+      card.dataset.id = b.id;
+      card.setAttribute('aria-selected', String(st.selecao === b.id));
+      const topo = el('span', 'estrutura-elem-topo');
+      topo.append(el('span', 'estrutura-elem-badge', rotulo));
+      const pag = mapaPag.get(b.id);
+      if (pag) topo.append(el('span', 'estrutura-toc-pag', `p. ${pag}`));
+      if (cat === 'equacao' && texto) {
+        const eq = el('span', 'estrutura-elem-eq');
+        eq.innerHTML = htmlMatematica(texto, { exibicao: false, bloco: false, numero: '' });
+        card.append(topo, eq);
+      } else {
+        card.append(topo, el('span', 'estrutura-elem-texto', texto));
+      }
+      card.addEventListener('click', () => selecionarBloco(b.id));
+      frag.append(card);
+      total += 1;
+    }
+    elVista!.textContent = '';
+    if (!total) {
+      elVista!.append(el('p', 'estrutura-vazio', 'Nenhum elemento encontrado.'));
+    } else {
+      elVista!.append(frag);
+    }
+  }
+
+  let obsMiniaturas: IntersectionObserver | null = null;
+
+  function desconectarMiniaturas(): void {
+    obsMiniaturas?.disconnect();
+    obsMiniaturas = null;
+  }
+
+  function montarMiniaturaReal(slot: HTMLElement, indiceFolha: number): void {
+    if (slot.dataset.renderizada === '1') return;
+    const folhasReais = document.querySelectorAll<HTMLElement>('#paginas > .papel');
+    const origem = folhasReais[indiceFolha];
+    if (!origem) return;
+    const larguraOrigem = origem.offsetWidth || 794;
+    const alturaOrigem = origem.offsetHeight || 1123;
+    const larguraSlot = slot.clientWidth || 108;
+    const escala = larguraSlot / larguraOrigem;
+
+    const clone = origem.cloneNode(true) as HTMLElement;
+    clone.removeAttribute('id');
+    clone.classList.add('estrutura-mini-clone');
+    clone.style.width = `${larguraOrigem}px`;
+    clone.style.height = `${alturaOrigem}px`;
+    clone.style.transform = `scale(${escala.toFixed(4)})`;
+    clone.style.transformOrigin = 'top left';
+    clone.style.margin = '0';
+    clone.style.boxShadow = 'none';
+    clone.style.display = 'block';
+    clone.style.visibility = 'visible';
+    clone.classList.remove('pretextual-empilhada-oculta', 'postextual-empilhada-oculta');
+    clone.inert = true;
+    clone.setAttribute('aria-hidden', 'true');
+    for (const edit of clone.querySelectorAll('[contenteditable]')) edit.removeAttribute('contenteditable');
+    for (const comId of clone.querySelectorAll('[id]')) comId.removeAttribute('id');
+    for (const lixo of clone.querySelectorAll('.tabela-acoes, .prancha-adicionar, .folha-barra, .pretextuais-leque, .postextuais-leque')) {
+      lixo.remove();
+    }
+
+    slot.textContent = '';
+    slot.style.aspectRatio = `${larguraOrigem} / ${alturaOrigem}`;
+    slot.append(clone);
+    slot.dataset.renderizada = '1';
+  }
+
+  function renderPaginas(q: string): void {
+    desconectarMiniaturas();
+    const grade = el('div', 'estrutura-grade-paginas');
+    const lista = paginas();
+    const selPag = st.selecao ? mapaPaginasDosBlocos(lista).get(st.selecao) : null;
+    const slotsParaObservar: HTMLElement[] = [];
+    let total = 0;
+
+    for (let idx = 0; idx < lista.length; idx++) {
+      const p = lista[idx];
+      const numPag = p.numero ?? idx + 1;
+      const itens = [...(p.texto?.itens ?? []), ...(p.nota?.itens ?? [])];
+      let tituloPag = p.paginaEspecial?.titulo || '';
+      if (p.capituloId) {
+        const cap = st.blocoPorId(p.capituloId);
+        if (cap) tituloPag = resumoDoBloco(cap);
+      }
+      if (!tituloPag) {
+        for (const it of itens) {
+          if (it?.f?.id) {
+            const blk = st.blocoPorId(it.f.id);
+            if (blk && blk.tipo in NIVEIS_TITULO) { tituloPag = resumoDoBloco(blk); break; }
+          }
+        }
+      }
+      const rotuloPag = tituloPag || `Página ${numPag}`;
+      if (q && !normalizarBusca(`${numPag} ${rotuloPag}`).includes(q)) continue;
+
+      const card = el('button', 'estrutura-mini-pag');
+      card.type = 'button';
+      card.dataset.pagina = String(numPag);
+      card.setAttribute('aria-selected', String(selPag === numPag));
+
+      const folha = el('span', 'estrutura-mini-folha');
+      folha.dataset.indiceFolha = String(idx);
+      slotsParaObservar.push(folha);
+
+      const rodape = el('span', 'estrutura-mini-rodape');
+      rodape.append(el('strong', '', String(numPag).padStart(2, '0')), el('span', '', rotuloPag));
+
+      card.append(folha, rodape);
+      card.addEventListener('click', () => irParaPagina(numPag));
+      grade.append(card);
+      total += 1;
+    }
+    elVista!.textContent = '';
+    if (!total) {
+      elVista!.append(el('p', 'estrutura-vazio', 'Nenhuma página encontrada.'));
+      return;
+    }
+    elVista!.append(grade);
+
+    const raizScroll = elVista!.closest('.painel') ?? null;
+    if (typeof IntersectionObserver !== 'undefined') {
+      obsMiniaturas = new IntersectionObserver((entradas) => {
+        for (const entrada of entradas) {
+          if (!entrada.isIntersecting) continue;
+          const slot = entrada.target as HTMLElement;
+          montarMiniaturaReal(slot, Number(slot.dataset.indiceFolha));
+          obsMiniaturas?.unobserve(slot);
+        }
+      }, { root: raizScroll, rootMargin: '180px 0px' });
+      for (const slot of slotsParaObservar) obsMiniaturas.observe(slot);
+    } else {
+      for (const slot of slotsParaObservar.slice(0, 12)) {
+        montarMiniaturaReal(slot, Number(slot.dataset.indiceFolha));
+      }
+    }
+  }
+
+  function renderBuscaBlocos(mapaPag: Map<string, number>, nums: Map<string, string>, q: string): void {
+    const frag = document.createDocumentFragment();
+    let total = 0;
+    for (let i = 0; i < st.doc.blocks.length; i++) {
+      const b = st.doc.blocks[i];
+      const num = nums.get(b.id) || '';
+      const texto = resumoDoBloco(b);
+      if (!normalizarBusca(`${b.tipo} ${num} ${texto}`).includes(q)) continue;
+      const item = el('button', 'estrutura-toc-item');
+      item.type = 'button';
+      item.dataset.id = b.id;
+      item.setAttribute('aria-selected', String(st.selecao === b.id));
+      item.append(
+        el('span', 'estrutura-toc-num', num || String(i + 1)),
+        el('span', 'estrutura-toc-tit', texto),
+      );
+      const pag = mapaPag.get(b.id);
+      if (pag) item.append(el('span', 'estrutura-toc-pag', `p. ${pag}`));
+      item.addEventListener('click', () => selecionarBloco(b.id));
+      frag.append(item);
+      total += 1;
+      if (total >= 120) break;
+    }
+    elVista!.textContent = '';
+    if (!total) {
+      elVista!.append(el('p', 'estrutura-vazio', 'Nenhum bloco encontrado.'));
+    } else {
+      elVista!.append(frag);
+    }
+  }
+
+  function atualizar(): void {
+    for (const btn of botoesModo) {
+      const ativo = btn.dataset.estruturaModo === modo;
+      btn.classList.toggle('ativo', ativo);
+      btn.setAttribute('aria-selected', String(ativo));
+    }
+    renderSubbarra();
+
+    const q = normalizarBusca(busca.trim());
+    const mostrarArvorePadrao = modo === 'blocos' && !q;
+    if (modo !== 'paginas') desconectarMiniaturas();
+    elLista.hidden = !mostrarArvorePadrao;
+    elVista!.hidden = mostrarArvorePadrao;
+    if (mostrarArvorePadrao) return;
+
+    const mapaPag = mapaPaginasDosBlocos(paginas());
+    const nums = numeros();
+    if (modo === 'sumario') renderSumario(mapaPag, nums, q);
+    else if (modo === 'elementos') renderElementos(mapaPag, nums, q);
+    else if (modo === 'paginas') renderPaginas(q);
+    else renderBuscaBlocos(mapaPag, nums, q);
+  }
+
+  function atualizarSelecao(): void {
+    if (elVista!.hidden) return;
+    const sel = st.selecao;
+    for (const item of elVista!.querySelectorAll<HTMLElement>('[aria-selected="true"]')) {
+      item.setAttribute('aria-selected', 'false');
+    }
+    if (!sel) return;
+    if (modo === 'paginas') {
+      const pag = mapaPaginasDosBlocos(paginas()).get(sel);
+      if (pag) {
+        elVista!.querySelector<HTMLElement>(`[data-pagina="${pag}"]`)?.setAttribute('aria-selected', 'true');
+      }
+      return;
+    }
+    elVista!.querySelector<HTMLElement>(`[data-id="${sel}"]`)?.setAttribute('aria-selected', 'true');
+  }
+
+  for (const btn of botoesModo) {
+    btn.addEventListener('click', () => {
+      const proximo = btn.dataset.estruturaModo as ModoEstrutura | undefined;
+      if (!proximo || proximo === modo) return;
+      modo = proximo;
+      salvarModo(modo);
+      atualizar();
+    });
+  }
+
+  elBusca?.addEventListener('input', () => {
+    busca = elBusca.value;
+    atualizar();
+  });
+
+  atualizar();
+  return { atualizar, atualizarSelecao };
+}

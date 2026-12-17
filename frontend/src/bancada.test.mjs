@@ -202,8 +202,8 @@ test('arrastar para trás não some com o painel', () => {
 });
 
 test('numa bancada estreita o mínimo cede ao teto de 25%', () => {
-  // 800px de bancada: 25% = 200px, abaixo do mínimo de 232px. Sem esta regra o
-  // painel (232) ficaria maior que o próprio limite (200).
+  // 800px de bancada: 25% = 200px, abaixo do mínimo de 260px. Sem esta regra o
+  // painel (260) ficaria maior que o próprio limite (200).
   const { min, max } = limitesPainelEsq(800);
   assert.equal(max, 200);
   assert.equal(min, 200);

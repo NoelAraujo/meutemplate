@@ -16,7 +16,8 @@ export const elBanner = $('#erro-modulo');
 export const elPaleta = $('#paleta');
 export const elLista = $('#lista-blocos');
 export const elListaRefs = $('#lista-referencias');
-export const elContagem = $('#contagem');
+/** Aba "Blocos" da Estrutura: o total de blocos aparece na dica dela. */
+export const elAbaBlocos = $('[data-estrutura-modo="blocos"]');
 export const elInspetor = $('#inspetor');
 export const elPaginas = $('#paginas');
 export const elVazio = $('#vazio');

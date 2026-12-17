@@ -110,10 +110,10 @@
   .modelos-salvos-lista button:focus-visible { outline: 2px solid var(--editor-accent, #5267d8); outline-offset: 2px; }
 }
 
-/* Atalho no cabeçalho do painel Estrutura: liga/desliga "Estrutura sempre aberta". */
+/* Atalho ao lado do filtro da Estrutura: liga/desliga "Estrutura sempre aberta". */
 @layer componentes {
   .estrutura-aberta-toggle {
-    float: right; display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0; margin-top: -3px;
+    flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0;
     color: var(--editor-muted, #777); background: transparent; border: 1px solid transparent; border-radius: 5px; cursor: pointer;
   }
   .estrutura-aberta-toggle:hover { background: var(--editor-selected, #e8ebfc); color: var(--editor-text, #333); }

@@ -435,15 +435,136 @@ textarea { resize: vertical; min-height: 4.5em; line-height: 1.45; }
   color: var(--ui-acento); font-weight: 700;
 }
 
+/* Navegação compacta da barra de Estrutura (Sumário / Blocos / Figuras / Páginas). */
+.estrutura-nav {
+  display: flex; flex-direction: column; gap: 4px;
+  margin: 0 0 6px;
+}
+.estrutura-modos {
+  display: grid; grid-template-columns: repeat(4, minmax(max-content, 1fr)); gap: 2px;
+  padding: 2px; border-radius: var(--ui-raio);
+  background: var(--ui-painel-2); border: 1px solid var(--ui-linha);
+}
+.estrutura-modo-btn {
+  border: 0; background: transparent; color: var(--ui-suave);
+  min-height: 22px; padding: 2px 6px; border-radius: calc(var(--ui-raio) - 2px);
+  font: 600 11px/1 var(--ui-fonte, inherit); cursor: pointer;
+  white-space: nowrap;
+}
+.estrutura-modo-btn:hover { color: var(--ui-texto); }
+.estrutura-modo-btn.ativo {
+  background: var(--ui-painel); color: var(--ui-texto);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 10%);
+}
+.estrutura-filtro { display: flex; align-items: center; gap: 4px; }
+.estrutura-busca {
+  flex: 1 1 auto; min-width: 0; box-sizing: border-box; height: 25px; padding: 0 8px;
+  border: 1px solid var(--ui-linha); border-radius: var(--ui-raio);
+  background: var(--ui-painel); color: var(--ui-texto);
+  font: inherit; font-size: 11.5px;
+}
+.estrutura-busca:focus-visible { outline: 2px solid var(--ui-acento); outline-offset: 1px; border-color: var(--ui-acento); }
+.estrutura-subbarra {
+  display: flex; flex-wrap: wrap; gap: 3px;
+}
+.estrutura-chip {
+  border: 1px solid var(--ui-linha); background: var(--ui-painel); color: var(--ui-suave);
+  padding: 1px 6px; border-radius: 999px; font: 600 10px/1.3 inherit; cursor: pointer;
+}
+.estrutura-chip:hover { color: var(--ui-texto); border-color: var(--ui-linha-forte); }
+.estrutura-chip.ativo {
+  background: var(--ui-acento-fraco); color: var(--ui-acento);
+  border-color: color-mix(in srgb, var(--ui-acento) 40%, transparent);
+}
+.estrutura-vista { display: flex; flex-direction: column; gap: 1px; }
+.estrutura-vazio { margin: 12px 4px; text-align: center; font-size: 11.5px; color: var(--ui-suave); }
+.estrutura-toc-item {
+  width: 100%; display: flex; align-items: baseline; gap: 5px;
+  padding: 3px 6px; border: 1px solid transparent; border-radius: calc(var(--ui-raio) - 1px);
+  background: transparent; color: var(--ui-texto); text-align: left;
+  font: inherit; font-size: 11.5px; line-height: 1.3; cursor: pointer;
+}
+.estrutura-toc-item:hover { background: var(--ui-painel-2); }
+.estrutura-toc-item[aria-selected="true"] {
+  background: var(--ui-acento-fraco); border-color: var(--ui-acento);
+}
+.estrutura-toc-item.nivel-1 { font-weight: 700; margin-top: 2px; }
+.estrutura-toc-item.nivel-2 { padding-left: 14px; }
+.estrutura-toc-item.nivel-3 { padding-left: 24px; font-size: 11px; color: var(--ui-suave); }
+.estrutura-toc-item.nivel-4 { padding-left: 34px; font-size: 10.5px; color: var(--ui-suave); }
+.estrutura-toc-num {
+  flex: 0 0 auto; font-size: 10.5px; font-weight: 700; color: var(--ui-acento);
+  font-variant-numeric: tabular-nums;
+}
+.estrutura-toc-badge {
+  flex: 0 0 auto; padding: 1px 4px; border-radius: 4px;
+  font-size: 9.5px; font-weight: 700; background: var(--ui-acento-fraco); color: var(--ui-acento);
+}
+.estrutura-toc-tit {
+  flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.estrutura-toc-pag {
+  flex: 0 0 auto; font-size: 10px; color: var(--ui-suave); font-variant-numeric: tabular-nums;
+}
+.estrutura-elem-card {
+  width: 100%; display: flex; flex-direction: column; gap: 2px;
+  padding: 5px 7px; margin-bottom: 3px;
+  border: 1px solid var(--ui-linha); border-radius: calc(var(--ui-raio) - 1px);
+  background: var(--ui-painel); color: var(--ui-texto); text-align: left;
+  font: inherit; cursor: pointer;
+}
+.estrutura-elem-card:hover { border-color: var(--ui-acento); }
+.estrutura-elem-card[aria-selected="true"] { background: var(--ui-acento-fraco); border-color: var(--ui-acento); }
+.estrutura-elem-topo { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.estrutura-elem-badge {
+  font-size: 10.5px; font-weight: 700; color: var(--ui-acento);
+}
+.estrutura-elem-texto {
+  font-size: 11.5px; line-height: 1.35; color: var(--ui-texto);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.estrutura-elem-eq {
+  display: block; width: 100%; overflow: hidden; padding: 2px 0;
+  font-size: 11.5px; line-height: 1.4; color: var(--ui-texto);
+}
+.estrutura-elem-eq .katex { font-size: 1em; }
+.estrutura-grade-paginas {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;
+}
+.estrutura-mini-pag {
+  display: flex; flex-direction: column; gap: 5px; padding: 6px;
+  border: 1px solid var(--ui-linha); border-radius: var(--ui-raio);
+  background: var(--ui-painel); color: var(--ui-texto); text-align: left;
+  font: inherit; cursor: pointer;
+}
+.estrutura-mini-pag:hover { border-color: var(--ui-acento); }
+.estrutura-mini-pag[aria-selected="true"] { border-color: var(--ui-acento); background: var(--ui-acento-fraco); }
+.estrutura-mini-folha {
+  position: relative; display: block;
+  aspect-ratio: 210 / 297; width: 100%; padding: 0; box-sizing: border-box;
+  border: 1px solid var(--ui-linha); border-radius: 3px; background: #fff; overflow: hidden;
+}
+.estrutura-mini-clone {
+  position: absolute; top: 0; left: 0; pointer-events: none; user-select: none;
+}
+.estrutura-mini-rodape {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 4px; font-size: 10.5px;
+}
+.estrutura-mini-rodape strong { flex: 0 0 auto; font-variant-numeric: tabular-nums; }
+.estrutura-mini-rodape span {
+  flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 10px; color: var(--ui-suave);
+}
+
 /* Lista de blocos, na ordem do livro. */
 .lista-blocos { list-style: none; margin: 0; padding: 0; }
 .lista-blocos li[data-id] {
   position: relative;
-  display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 6px;
+  display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 4px;
   align-items: center;
-  min-height: var(--ui-controle); padding: 0 6px;
+  min-height: 23px; padding: 0 4px;
   border: 1px solid transparent; border-radius: var(--ui-raio);
-  cursor: grab; font-size: 12.5px; color: var(--ui-texto);
+  cursor: grab; font-size: 12px; color: var(--ui-texto);
   user-select: none;
 }
 .lista-blocos li[data-id]:hover { background: var(--ui-painel-2); }
@@ -516,8 +637,8 @@ li.sortable-fallback .acoes, li.sortable-fallback .marca { display: none; }
    paginador: o grupo diz onde cada bloco COMEÇA, e arrastar um bloco para o
    grupo de outra página só muda a ordem dele no livro. */
 .pagina-grupo {
-  margin-bottom: 6px; padding: 2px 4px 4px;
-  border: 1px solid transparent; border-radius: calc(var(--ui-raio) + 3px);
+  margin-bottom: 2px; padding: 1px 2px 2px;
+  border: 1px solid transparent; border-radius: calc(var(--ui-raio) + 2px);
   transition: background .15s, border-color .15s;
 }
 /* A página do bloco selecionado. */
@@ -528,10 +649,10 @@ li.sortable-fallback .acoes, li.sortable-fallback .marca { display: none; }
 /* Onde o bloco arrastado vai cair. */
 .pagina-grupo.pagina-alvo { background: var(--ui-acento-fraco); border-color: var(--ui-acento); }
 .pagina-cabecalho {
-  display: flex; align-items: center; gap: 8px; width: 100%;
-  min-height: 0; padding: 5px 6px 6px;
+  display: flex; align-items: center; gap: 6px; width: 100%;
+  min-height: 0; padding: 2px 4px;
   color: var(--ui-texto); background: transparent; border: 0; box-shadow: none;
-  font-size: 11.5px; font-weight: 700; text-align: left;
+  font-size: 11px; font-weight: 700; text-align: left;
 }
 .pagina-cabecalho:hover { color: var(--ui-acento); background: transparent; }
 .pagina-alvo .pagina-cabecalho { color: var(--ui-acento); }
@@ -539,25 +660,25 @@ li.sortable-fallback .acoes, li.sortable-fallback .marca { display: none; }
 .pagina-cabecalho-pos-textual { cursor: default; }
 .pagina-cabecalho-pos-textual:hover { color: var(--ui-texto); }
 .pagina-titulo { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pagina-seta { color: var(--ui-suave); font-size: 15px; line-height: 1; }
+.pagina-seta { color: var(--ui-suave); font-size: 14px; line-height: 1; }
 /* `min-height`: a página que perdeu o único bloco no arrasto ainda recebe a soltura. */
-.pagina-blocos { list-style: none; min-height: 6px; margin: 0; padding: 0 0 0 12px; }
+.pagina-blocos { list-style: none; min-height: 4px; margin: 0; padding: 0 0 0 6px; }
 
 /* --- ÁRVORE DA LISTA (ui/arvore-blocos.mts) ------------------------------
    A lista do fluxo deixou de ser plana: capítulo → seção → página → blocos.
    Capítulo e seção são BLOCOS de verdade, então a linha do cabeçalho é a linha
    do bloco — mesmo grid, mesmas ações, mesma seleção, mesmo arrasto — e ganha
-   só a seta de abrir/fechar à esquerda (a `.ord` cede 20px de recuo para ela).
+   só a seta de abrir/fechar à esquerda (a `.ord` cede 16px de recuo para ela).
    Nada aqui muda o que a lista SIGNIFICA: a ordem do DOM continua sendo a ordem
    do livro, e `.pagina-blocos` continua sendo o container que o Sortable pega. */
 .lista-blocos li[data-id].nivel {
-  padding-left: 20px;
-  grid-template-rows: var(--ui-controle) auto;
+  padding-left: 16px;
+  grid-template-rows: 23px auto;
 }
 .lista-blocos li[data-id].nivel > .chev,
 .pagina-grupo.nivel > .chev {
   position: absolute; left: 1px; top: 0;
-  width: 18px; height: var(--ui-controle);
+  width: 15px; height: 23px;
   display: grid; place-items: center;
   padding: 0; border: 0; background: transparent; box-shadow: none;
   color: var(--ui-suave); font-size: 9px; line-height: 1;
