@@ -23,7 +23,10 @@ html[data-perfil-documento="tg-ita"] .figura-composta-ita [data-placeholder]:emp
   content: attr(data-placeholder);
   color: #777;
 }
-html[data-perfil-documento="tg-ita"] {
+/* `[data-composicao]` sobe a especificidade: o `academico.css` é carregado DEPOIS
+ * deste arquivo e, no mesmo nível, ganhava — a mancha saía a 25 mm com 165 mm e
+ * a entrelinha em 20,7 pt (medido no editor contra o PDF do modelo). */
+html[data-perfil-documento="tg-ita"][data-composicao] {
   /* O corpo do modelo oficial (4.Modelo_TG.pdf, 49 páginas) começa a 30,01 mm e
      termina a 19,92 mm da borda direita — medido com o PyMuPDF nas páginas 3, 6 e
      9 (páginas de texto corrido, não capa nem lista). O 25 mm que estava aqui
@@ -37,6 +40,8 @@ html[data-perfil-documento="tg-ita"] {
      no editor e falha se eles voltarem a sair do lugar. */
   --m-lat: 30mm;
   --mancha-w: 160mm;
+  /* Espaço 1,5 do corpo a 12 pt, como no PDF do modelo (24 px a 100% = 18 pt). */
+  --entrelinha: 17.9327pt;
 }
 html[data-perfil-documento="tg-ita"] .capitulo,
 html[data-perfil-documento="tg-ita"] .secao,
