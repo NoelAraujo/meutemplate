@@ -116,6 +116,19 @@ export function montarRibbonEditor(): RibbonEditor {
     document.getElementById('ribbon-carregando')?.remove();
     document.documentElement.dataset.ribbonEditor = 'sim';
     const comandos = new Map<HTMLButtonElement, Comando>();
+    /**
+     * O botão que um comando aciona. Seletores de atributo (`[data-fmt="bold"]`)
+     * varrem o documento inteiro, e `sincronizar` roda a cada render: guarda o
+     * achado enquanto ele continua na página.
+     */
+    const alvosAchados = new Map<string, HTMLButtonElement>();
+    function acharAlvo(seletor: string): HTMLButtonElement | null {
+        const guardado = alvosAchados.get(seletor);
+        if (guardado?.isConnected) return guardado;
+        const achado = document.querySelector<HTMLButtonElement>(seletor);
+        if (achado) alvosAchados.set(seletor, achado); else alvosAchados.delete(seletor);
+        return achado;
+    }
     let grupos = catalogo();
     function desenharGrupos(): void {
     comandos.clear(); faixa.replaceChildren();
@@ -348,7 +361,7 @@ export function montarRibbonEditor(): RibbonEditor {
         if (c.painel)
             abrirPainel(c.painel);
         if (c.seletor)
-            document.querySelector<HTMLButtonElement>(c.seletor)?.click();
+            acharAlvo(c.seletor)?.click();
     }
     faixa.addEventListener('click', e => {
         const alvoDoClique = e.target instanceof Element ? e.target : null;
@@ -400,7 +413,7 @@ export function montarRibbonEditor(): RibbonEditor {
                     b.title = `Fonte fixada pelo modelo (${fonteAtual}). Não pode ser alterada neste template.`;
                     b.setAttribute('aria-label', `Fonte: ${fonteAtual} (fixada pelo modelo)`);
                 } else {
-                    const alvo = c.seletor ? document.querySelector<HTMLButtonElement>(c.seletor) : null;
+                    const alvo = c.seletor ? acharAlvo(c.seletor) : null;
                     if (indicador) indicador.textContent = '▾';
                     b.disabled = !alvo || alvo.disabled || !!document.getElementById('fmt-barra')?.hidden;
                     b.dataset.fixo = 'nao';
@@ -416,7 +429,7 @@ export function montarRibbonEditor(): RibbonEditor {
             }
             if (!c.seletor)
                 continue;
-            const alvo = document.querySelector<HTMLButtonElement>(c.seletor);
+            const alvo = acharAlvo(c.seletor);
             b.disabled = !alvo || alvo.disabled || !!(c.formato && document.getElementById('fmt-barra')?.hidden);
             b.hidden = !!alvo?.hidden;
             const marcado = alvo?.getAttribute('aria-checked') ?? alvo?.getAttribute('aria-pressed');

@@ -274,7 +274,12 @@ export function criarBarraDeFormato({ paginas, area, aoTrocarFonte }: OpcoesBarr
     if (!menuLacuna || !botaoLacuna) return;
     menuLacuna.hidden = true; botaoLacuna.setAttribute('aria-expanded', 'false');
   }
-  function fecharFontes(): void { menuFontes.hidden = true; seletorFonte.setAttribute('aria-expanded', 'false'); }
+  /** `aria-expanded` e o atributo da raiz juntos: o CSS lê o da raiz (um `:root:has()` custava ~4 ms por mutação do DOM). */
+  function marcarFontesAbertas(aberto: boolean): void {
+    seletorFonte.setAttribute('aria-expanded', String(aberto));
+    document.documentElement.toggleAttribute('data-fontes-abertas', aberto);
+  }
+  function fecharFontes(): void { menuFontes.hidden = true; marcarFontesAbertas(false); }
   function atualizarPerfilFonte(): void {
     seletorFonte.hidden = !permiteFonteInline(document.documentElement.dataset.perfilDocumento);
     if (seletorFonte.hidden) fecharFontes();
@@ -366,7 +371,7 @@ export function criarBarraDeFormato({ paginas, area, aoTrocarFonte }: OpcoesBarr
   seletorFonte.addEventListener('click', () => {
     fecharLacuna();
     menuFontes.hidden = !menuFontes.hidden;
-    seletorFonte.setAttribute('aria-expanded', String(!menuFontes.hidden));
+    marcarFontesAbertas(!menuFontes.hidden);
   });
   menuFontes.addEventListener('click', e => {
     const botao = e.target instanceof Element ? e.target.closest<HTMLButtonElement>('[data-fonte]') : null;

@@ -162,8 +162,13 @@ export function criarModoSugerir({ paginas, ancoraBarra, servico: servicoReal, r
     });
   }
   function limparMarcas() {
-    paginas.querySelectorAll('[data-revisao-novo],[data-revisao-ui]').forEach(el => el.remove());
-    paginas.querySelectorAll('.rv-mark[data-revisao-id]').forEach(el => el.replaceWith(...el.childNodes));
+    const novos = paginas.querySelectorAll('[data-revisao-novo],[data-revisao-ui]');
+    const marcas = paginas.querySelectorAll('.rv-mark[data-revisao-id]');
+    // Sem marca nenhuma não há texto a reunir: o `normalize()` percorre a folha
+    // inteira, e `decorar` roda a cada desenho mesmo fora do modo Sugerir.
+    if (!novos.length && !marcas.length) return;
+    novos.forEach(el => el.remove());
+    marcas.forEach(el => el.replaceWith(...el.childNodes));
     paginas.normalize();
   }
   function marca(id: string, tipo: string) {

@@ -6,7 +6,7 @@
  :root[data-bancada="sim"] .app{display:grid;position:relative;flex:1 1 0;min-width:0;min-height:0;overflow:hidden;grid-template-columns:52px var(--ui-painel-esq) minmax(0,1fr);grid-template-rows:minmax(0,1fr);transition:none}
  :root[data-bancada="sim"][data-painel-esq="recolhido"] .app{grid-template-columns:52px 0 minmax(0,1fr)}
  :root[data-bancada="sim"] .app>.area{min-width:0;min-height:0;position:relative;overflow:auto;padding:24px 28px 80px;overscroll-behavior:contain;background:var(--editor-canvas)}
- :root[data-bancada="sim"] .app>.area:has(> #folha-carregando:not([hidden])){overflow:hidden;overscroll-behavior:none}
+ :root[data-bancada="sim"] .app>.area[data-carregando]{overflow:hidden;overscroll-behavior:none}
  :root[data-bancada="sim"] .app>.painel-esq{--ui-texto:var(--editor-text);--ui-suave:var(--editor-muted);--ui-linha:var(--editor-border);--ui-acento:var(--editor-accent);--ui-acento-fraco:var(--editor-selected);min-width:0;min-height:0;overflow:auto;background:var(--editor-ribbon);border-color:var(--editor-border,var(--ui-linha));padding:8px 10px 16px;font:12.5px/1.35 "Hanken Grotesk","Segoe UI",system-ui,sans-serif;color:var(--editor-text)}
  :root[data-bancada="sim"] .app .inspetor-esquerdo{background:transparent;border:0;padding:0}
  :root[data-bancada="sim"] .app>.trilho-foco{display:flex;flex-direction:column;width:52px;margin:0;padding:14px 0;min-height:0;overflow:auto;gap:10px;align-items:center;background:var(--editor-panel);border:0;border-right:1px solid var(--editor-border);border-radius:0;box-shadow:none}

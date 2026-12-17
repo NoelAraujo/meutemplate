@@ -127,8 +127,18 @@ function desenharPilha(folhas: HTMLElement[], ancora: number, ocultas: HTMLEleme
 function ancoraPosTextual(folhas: HTMLElement[]): number {
   // A primeira página de Referências funciona como capa. Em documentos sem
   // bibliografia, o primeiro apêndice/anexo disponível assume esse papel.
-  const referencia = folhas.findIndex((folha) => folha.querySelector('.capitulo-referencias'));
-  return referencia >= 0 ? referencia : folhas.findIndex((folha) => folha.querySelector('.capitulo-pos-textual'));
+  // Uma consulta na raiz acha o primeiro elemento em ordem de documento; subir
+  // até a folha dá o índice. Consultar folha por folha varria cada uma delas.
+  const primeiraFolhaCom = (seletor: string): number => {
+    let el: Element | null = paginas?.querySelector(seletor) ?? null;
+    while (el && el.parentElement !== paginas) el = el.parentElement;
+    if (!el) return -1;
+    const indice = folhas.indexOf(el as HTMLElement);
+    // O achado fora de uma folha direta (não esperado): cai no caminho antigo.
+    return indice >= 0 ? indice : folhas.findIndex((folha) => folha.querySelector(seletor));
+  };
+  const referencia = primeiraFolhaCom('.capitulo-referencias');
+  return referencia >= 0 ? referencia : primeiraFolhaCom('.capitulo-pos-textual');
 }
 
 export function atualizarEmpilhamentoPretextuais(): void {

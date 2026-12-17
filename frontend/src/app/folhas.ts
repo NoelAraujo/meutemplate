@@ -17,6 +17,7 @@ import { referenciasCitadas } from '../exportar.ts';
 import { atualizarEmpilhamentoPretextuais } from '../ui/empilhar-pretextuais.mts';
 import { marcarSelecao, pintarPiscada } from './selecao.ts';
 import { COLUNA, TIPO_BLOCO } from '../constants.ts';
+import { medir as medirPerf, perfAtivo, registrar } from '../perf.mts';
 import type { Fatia, Nota, PaginaFinal } from '../paginar.ts';
 import type { MapaNotas } from '../editar.ts';
 
@@ -26,6 +27,34 @@ export interface DepsDasFolhas {
 }
 
 export function criarFolhas(deps: DepsDasFolhas) {
+/**
+ * Folhas que sobrevivem de um desenho para o outro. A chave é a assinatura do
+ * que a folha mostra (o objeto da página + o contexto que o desenho lê); folha
+ * com a mesma assinatura é a MESMA marcação, então o nó fica onde está — sem
+ * reconstruir, sem perder foco, cursor nem rolagem. Quem muda o DOM da folha
+ * sem passar pelo documento (digitação direta) invalida a assinatura abaixo.
+ */
+const assinaturas = new WeakMap<Element, string>();
+elPaginas.addEventListener('input', (e) => {
+  const folha = (e.target as Element | null)?.closest?.('.papel');
+  if (folha) assinaturas.delete(folha);
+}, true);
+
+/** Qualquer parte pode pedir o desenho do zero (e os testes comparam os dois caminhos). */
+let geracao = 0;
+document.addEventListener('artbook:invalidar-folhas', () => { geracao += 1; });
+
+/** O que, fora da página, entra na marcação da folha. */
+function contextoDoDesenho(alturaPapelMm: number): string {
+  const raiz = document.documentElement.dataset;
+  const capa = st.doc.blocks.find((b) => b.tipo === TIPO_BLOCO.CAPA);
+  return [geracao, alturaPapelMm, raiz.perfilDocumento, raiz.familiaTemplate, raiz.composicao, raiz.revista,
+    raiz.perfilDocumento === 'nuwell-report' ? JSON.stringify([capa?.dados, st.doc.metadadosAcademicos?.titulo]) : ''].join('|');
+}
+
+function assinaturaDaFolha(p: PaginaFinal, contexto: string): string | null {
+  try { return `${contexto}#${JSON.stringify(p)}`; } catch { return null; }
+}
 /**
  * O cabeçalho corrente da UNIFESP: "Nome da seção | página", no alto à direita,
  * nas folhas de CONTINUAÇÃO (norma 2.6 — "se quiser poderá colocar o título de
@@ -60,21 +89,59 @@ function nuwellCabecalhoRodapeHTML(p: PaginaFinal, perfil: string): string | nul
   return topo + rodape;
 }
 
+/**
+ * Deixa em `#paginas` exatamente `desejadas`, na ordem, sem mexer nos nós que
+ * já estão no lugar certo (mover um nó focado o faria perder o foco).
+ * O que não está na lista (folhas velhas, leques de pilha) sai.
+ */
+function reconciliar(desejadas: readonly HTMLElement[]) {
+  const manter = new Set<Node>(desejadas);
+  for (const filho of [...elPaginas.children]) if (!manter.has(filho)) filho.remove();
+  let cursor: Element | null = elPaginas.firstElementChild;
+  for (const folha of desejadas) {
+    if (cursor === folha) { cursor = cursor.nextElementSibling; continue; }
+    elPaginas.insertBefore(folha, cursor);
+  }
+}
+
 function desenharFolhas(paginas: PaginaFinal[]) {
   estado.inserterInline?.fechar();
-  elPaginas.innerHTML = '';
-  const frag = document.createDocumentFragment();
   const alturaPapelMm = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--papel-h')) || 240;
   // Documento sem bloco nenhum: o papel aparece assim mesmo, em branco. É o
   // chão onde o usuário vai começar, e o aviso de "folha em branco" mora
   // DENTRO dele (o `#vazio` é movido para a mancha no fim do laço).
   const emBranco = paginas.length === 0;
+  const contexto = contextoDoDesenho(alturaPapelMm);
   const lista = emBranco
     ? [{ numero: 1, paridade: 'impar', folio: '', folioSimples: '',
          nota: { itens: [], rodape: [] }, texto: { itens: [], rodape: [] } }]
     : paginas;
+  const tMontar = performance.now();
+  // Folhas do desenho anterior, por assinatura (várias podem repetir a mesma).
+  const antigas = new Map<string, HTMLElement[]>();
+  if (!emBranco) {
+    for (const filho of elPaginas.children) {
+      const chave = assinaturas.get(filho);
+      if (chave) (antigas.get(chave) ?? antigas.set(chave, []).get(chave)!).push(filho as HTMLElement);
+    }
+  }
+  const sequencia: HTMLElement[] = [];
+  const novas = new Set<HTMLElement>();
+  let reaproveitadas = 0;
   for (const p of lista) {
+    const assinatura = emBranco ? null : assinaturaDaFolha(p, contexto);
+    const guardada = assinatura ? antigas.get(assinatura)?.shift() : undefined;
+    if (guardada) {
+      sequencia.push(guardada);
+      reaproveitadas += 1;
+      continue;
+    }
     const sec = document.createElement('section');
+    const adicionar = (): void => {
+      sequencia.push(sec);
+      novas.add(sec);
+      if (assinatura) assinaturas.set(sec, assinatura);
+    };
     sec.className = 'papel';
     sec.dataset.paridade = p.paridade;
     sec.dataset.pagina = String(p.numero);
@@ -93,7 +160,7 @@ function desenharFolhas(paginas: PaginaFinal[]) {
 
     if (p.paginaEmBrancoUnip) {
       sec.classList.add('papel-em-branco-unip');
-      frag.appendChild(sec);
+      adicionar();
       continue;
     }
 
@@ -101,7 +168,7 @@ function desenharFolhas(paginas: PaginaFinal[]) {
       sec.classList.add('papel-pretextual', `papel-pretextual-${p.paginaEspecial.id}`);
       sec.innerHTML = folioHTML(p)
         + `<article class="pagina-pretextual ${p.paginaEspecial.classes || ''}" data-id="${esc(p.paginaEspecial.blocoId || '')}" data-nome="${esc(p.paginaEspecial.titulo || 'Páginas pré-textuais · TG ITA')}" aria-label="${p.paginaEspecial.id}">${p.paginaEspecial.html}</article>`;
-      frag.appendChild(sec);
+      adicionar();
       continue;
     }
 
@@ -118,7 +185,7 @@ function desenharFolhas(paginas: PaginaFinal[]) {
       sec.innerHTML = (escura ? '<div class="prancha-fundo"></div>' : '')
         + (escura || p.prancha.sangrar ? '' : folioHTML(p))
         + `<div class="prancha-conteudo">${p.prancha.html}</div>`;
-      frag.appendChild(sec);
+      adicionar();
       continue;
     }
 
@@ -133,10 +200,13 @@ function desenharFolhas(paginas: PaginaFinal[]) {
     preencherColuna(sec.querySelector('.coluna-nota'), p.nota);
     preencherColuna(sec.querySelector('.coluna-texto'), p.texto);
     if (emBranco) sec.querySelector('.mancha')?.prepend(elVazio);
-    frag.appendChild(sec);
+    adicionar();
   }
-  elPaginas.appendChild(frag);
-  for (const papel of elPaginas.querySelectorAll('.papel-prancha')) {
+  if (perfAtivo) registrar('folhas.montar(js+parse)', performance.now() - tMontar);
+  if (perfAtivo) { registrar('folhas.reaproveitadas(contagem)', reaproveitadas); registrar('folhas.novas(contagem)', novas.size); }
+  medirPerf('folhas.inserir', () => reconciliar(sequencia));
+  for (const papel of elPaginas.querySelectorAll<HTMLElement>('.papel-prancha')) {
+    if (!novas.has(papel)) continue;
     const area = papel.querySelector('.prancha-conteudo');
     const conteudo = papel.querySelector('.prancha-editor');
     if (conteudo && area && conteudo.getBoundingClientRect().height > area.getBoundingClientRect().height) {
@@ -146,8 +216,8 @@ function desenharFolhas(paginas: PaginaFinal[]) {
       papel.appendChild(aviso);
     }
   }
-  estado.tela.notas = colherNotas(lista);
-  marcarSelecao();
+  medirPerf('folhas.colherNotas', () => { estado.tela.notas = colherNotas(lista); });
+  medirPerf('folhas.marcarSelecao', () => marcarSelecao());
 
   // A lupa reserva a altura do fluxo simples e das aberturas de revista.
   const vao = 8; // mm entre folhas (igual ao .paginas .papel do artbook.css)
@@ -159,8 +229,8 @@ function desenharFolhas(paginas: PaginaFinal[]) {
   // As coordenadas usadas pela inserção precisam refletir a bancada final.
   // Esperar o MutationObserver deixava as páginas iniciais abertas durante
   // revelarBloco(), que então rolava milhares de pixels além do destino.
-  atualizarEmpilhamentoPretextuais();
-  pintarPiscada();          // reaplica o destaque com as páginas já recolhidas
+  medirPerf('folhas.empilharPretextuais', () => atualizarEmpilhamentoPretextuais());
+  medirPerf('folhas.piscada', () => pintarPiscada());          // reaplica o destaque com as páginas já recolhidas
 }
 
 /**

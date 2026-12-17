@@ -26,5 +26,5 @@
 :root[data-fontes-inline="nao"] #fmt-barra :is([aria-controls="fmt-fontes"],.fmt-fontes){display:none}
 
 /* Só uma ação contextual ocupa a seleção enquanto o menu de fontes está aberto. */
-:root:has(#fmt-barra [aria-controls="fmt-fontes"][aria-expanded="true"]) .sugerir-selecao{display:none}
+:root[data-fontes-abertas] .sugerir-selecao{display:none}
 }

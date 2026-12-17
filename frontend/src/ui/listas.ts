@@ -29,6 +29,7 @@
 // O estado do documento ele acessa direto pelo `state.js` — é o dono dele.
 // ============================================================================
 
+import { medir, registrar } from '../perf.mts';
 import Sortable from '../../vendor/sortable/sortable.esm.js';
 import * as st from '../state.ts';
 import { blocks } from '../blocks/registry.ts';
@@ -42,8 +43,7 @@ import {
   blocosDaLinha, linhaDoBloco, linhasComFigura, modeloParaFiguras, tipoDaLinha,
   type LinhaPrancha,
 } from '../blocks/prancha.mts';
-import { idParaPaginas, type GrupoDePagina, type PaginaPaginada } from './paginas-dos-blocos.mts';
-import { montarArvore } from './arvore-blocos.mts';
+import { agruparPorPagina, idParaPaginas, type GrupoDePagina, type PaginaPaginada } from './paginas-dos-blocos.mts';
 import { geradorPosTextual } from '../perfis/paginas-pos-textuais.mts';
 import { esquemaPosTextual } from '../perfis/pos-textuais.mts';
 
@@ -212,16 +212,58 @@ export function criarListasDeBlocos({
    * Desenha as DUAS listas: os blocos do fluxo do livro (na ordem do livro) e,
    * separadas, as referências.
    */
+  /**
+   * Como cada grupo de página era ao nascer (antes de qualquer estado de abrir,
+   * fechar ou selecionar). Grupo novo com a mesma marcação de um que já está na
+   * tela é o MESMO grupo: o nó fica, e o navegador não refaz o layout de
+   * centenas de linhas a cada edição. O estado vivo (aberto, fixado, selecionado)
+   * é reposto logo depois pelos mesmos passos de sempre.
+   */
+  let marcacaoDeNascenca = new WeakMap<Element, string>();
+  /** Os grupos que o último desenho criou (os demais são os que já estavam na tela). */
+  let gruposNovos: HTMLElement[] = [];
+
+  function reconciliarGrupos(frag: DocumentFragment): void {
+    const novos = [...frag.children] as HTMLElement[];
+    const antigos = new Map<string, Element[]>();
+    for (const filho of elLista.children) {
+      const marca = marcacaoDeNascenca.get(filho);
+      if (marca !== undefined) (antigos.get(marca) ?? antigos.set(marca, []).get(marca)!).push(filho);
+    }
+    gruposNovos = [];
+    const desejados = novos.map((grupo) => {
+      const marca = grupo.outerHTML;
+      const velho = antigos.get(marca)?.shift();
+      if (velho) return velho;
+      marcacaoDeNascenca.set(grupo, marca);
+      gruposNovos.push(grupo);
+      return grupo;
+    });
+    const manter = new Set<Node>(desejados);
+    for (const filho of [...elLista.children]) if (!manter.has(filho)) filho.remove();
+    let cursor: Element | null = elLista.firstElementChild;
+    for (const grupo of desejados) {
+      if (cursor === grupo) { cursor = cursor.nextElementSibling; continue; }
+      elLista.insertBefore(grupo, cursor);
+    }
+    atualizarSelecao();
+  }
+
   function desenhar(): void {
+    medir('lista.desenhar(total)', desenharSemMedida);
+  }
+
+  function desenharSemMedida(): void {
     // Trocar as listas no meio de um arrasto tiraria do Sortable a linha que
     // está na mão dele. Ao soltar, o `onEnd` redesenha tudo.
     if (arrastando) return;
     const ctx: Ctx = { numeros: numeros() };
-    const citadas = new Set(referenciasCitadas().map((r) => r.chave));
+    const citadas = medir('lista.referenciasCitadas', () => new Set(referenciasCitadas().map((r) => r.chave)));
     const perfilAtivo = st.doc.estilo?.id ?? '';
     const tiposPretextuais = new Set<string>([
       TIPO_BLOCO.PRETEXTUAIS_ITA, TIPO_BLOCO.PRETEXTUAIS_UNIP, TIPO_BLOCO.PRETEXTUAIS_UNIFESP,
     ]);
+    const tPrep = performance.now();
     const todosDoDocumento: BlocoDaLista[] = st.doc.blocks;
     const todosPretextuais = todosDoDocumento.filter((b) => tiposPretextuais.has(b.tipo));
     const idsPretextuais = new Set(todosPretextuais.map((b) => b.id));
@@ -239,26 +281,19 @@ export function criarListasDeBlocos({
     // Os blocos pós-textuais são desenhados em grupos próprios abaixo, mas
     // usam o mesmo renderer de linha que os blocos do fluxo principal.
     porIdDoFluxo = new Map(todosDoFluxo.map((b) => [b.id, b]));
-    // A árvore: capítulo → seção → página → blocos. O capítulo e a seção são
-    // BLOCOS do documento (têm id, seleção, arrasto e ações), então a linha do
-    // cabeçalho é a linha deles; `arvore-blocos.mts` só diz onde cada um abre
-    // grupo. A página continua vindo do paginador.
-    const arvore = montarArvore(doFluxo.map((b) => b.id), nivelDoCabecalho, idParaPaginas(paginas()));
+    const grupos = agruparPorPagina(doFluxo.map(b => b.id), idParaPaginas(paginas()));
+    registrar('lista.preparo(filtros+grupos)', performance.now() - tPrep);
     // A árvore nasce RECOLHIDA e reabre só o que os conjuntos guardam, então o
     // documento encolhe e cresce no mesmo desenho: sem a fotografia da rolagem
     // a vista voltaria sempre ao topo.
     const scroller = elLista.closest('.painel');
-    const rolagem = scroller?.scrollTop ?? 0;
-    elLista.innerHTML = '';
+    const rolagem = medir('lista.lerScrollTop(layout)', () => scroller?.scrollTop ?? 0);
     const frag = document.createDocumentFragment();
     // Os apêndices e anexos NÃO se criam daqui: quem cria é a paleta (aba
     // Inserir), onde estão todos os outros elementos. Este painel é a ÁRVORE do
     // que já existe — e os grupos abaixo (APÊNDICE A, ANEXO A…) já dizem onde
     // cada elemento está e em que página.
     let ordem = 0;
-    // `ordem` é a numeração das linhas (1..N, na ordem do livro), e por isso o
-    // contador vive aqui: os grupos são desenhados em profundidade, mas a
-    // contagem atravessa a árvore inteira.
     const linhasDe = (grupo: GrupoDePagina): HTMLLIElement[] =>
       grupo.ids.map((id) => linhaDeBloco({ b: porIdDoFluxo.get(id), ordem: ++ordem, ctx, citadas }));
     const noDeSecao = (secao: { id: string; paginas: GrupoDePagina[] }): HTMLLIElement => {
@@ -325,10 +360,10 @@ export function criarListasDeBlocos({
         }
       }
     }
-    elLista.appendChild(frag);
+    medir('lista.reconciliar', () => reconciliarGrupos(frag));
     cancelarAquecimentoArrasto();
     alvoArrastoAtual = null;
-    sortablesDasListas.forEach((s) => s.destroy());
+    medir('lista.sortable.destroy', () => sortablesDasListas.forEach((s) => s.destroy()));
     sortablesDasListas = [];
     filaArrasto = [];
     arrastoDasListasLigado = false;
@@ -337,10 +372,13 @@ export function criarListasDeBlocos({
     // SEM ANIMAÇÃO: quem chamou mede posições logo em seguida (o
     // `garantirVisivel` depois de soltar cairia num documento que ainda ia
     // crescer, e a rolagem erraria por milhares de pixels).
-    elLista.classList.add('sem-animacao');
+    const semAnimar = [...gruposNovos];
+    const doSelecionado = elLista.querySelector('li[aria-selected="true"]')?.closest('li.nivel');
+    if (doSelecionado) semAnimar.push(doSelecionado as HTMLElement);
+    for (const g of semAnimar) g.classList.add('sem-animacao');
     // As chaves que morreram no redesenho (o primeiro bloco da página mudou,
     // o grupo virou outro) não podem ficar presas nos conjuntos.
-    const vivas = new Set([...elLista.querySelectorAll('li.nivel')].map((li) => chaveDe(li)));
+    const vivas = medir('lista.vivas', () => new Set([...elLista.querySelectorAll('li.nivel')].map((li) => chaveDe(li))));
     for (const set of [fixados, contexto, pousando]) {
       for (const chave of [...set]) if (!vivas.has(chave)) set.delete(chave);
     }
@@ -348,20 +386,20 @@ export function criarListasDeBlocos({
     // reconstrução do DOM, e os ancestrais do elemento sob o ponteiro casam
     // junto — é exatamente o caminho que o hover mantinha aberto.
     hover.clear();
-    if (!porToque()) for (const li of elLista.querySelectorAll('li.nivel:hover')) {
+    if (!porToque()) for (const li of medir('lista.hover', () => [...elLista.querySelectorAll('li.nivel:hover')])) {
       const chave = chaveDe(li);
       if (chave) hover.add(chave);
     }
     // E o caminho até o bloco selecionado fica sempre aberto — é o que a lista
     // plana garantia de graça.
     for (const sel of elLista.querySelectorAll('li[aria-selected="true"]')) abrirCaminho(sel, contexto);
-    sincronizar();
+    medir('lista.sincronizar', sincronizar);
     agendarFocoNosFilhos();
     // ORDEM IMPORTA: abrir ANTES de repor a rolagem. Com a árvore recolhida
     // não há altura para rolar e o valor se perde — depois, abrir tudo deixa a
     // vista no topo e quem chamou precisa rolar de novo: era isso que fazia a
     // tela pular.
-    if (scroller) scroller.scrollTop = rolagem;
+    medir('lista.escreverScrollTop(layout)', () => { if (scroller && scroller.scrollTop !== rolagem) scroller.scrollTop = rolagem; });
     if (st.selecao && st.selecao !== selecaoCentralizada) {
       const idSelecionado = st.selecao;
       // Selecionar na folha NÃO pode mexer na lista além do necessário: abre o
@@ -371,14 +409,16 @@ export function criarListasDeBlocos({
     } else if (!st.selecao) {
       selecaoCentralizada = null;
     }
-    requestAnimationFrame(() => elLista.classList.remove('sem-animacao'));
+    requestAnimationFrame(() => { for (const g of semAnimar) g.classList.remove('sem-animacao'); });
 
     elListaRefs.innerHTML = '';
     const fragRefs = document.createDocumentFragment();
+    const tRefs = performance.now();
     deFora.forEach((b, i) => fragRefs.appendChild(linhaDeBloco({ b, ordem: i + 1, ctx, citadas })));
     elListaRefs.appendChild(fragRefs);
     agendarAquecimentoArrasto();
   }
+    registrar('lista.refs', performance.now() - tRefs);
 
   /**
    * O que um id é, do ponto de vista da árvore. Os três níveis de seção andam
@@ -1143,6 +1183,8 @@ export function criarListasDeBlocos({
 
   /** Arrastar para reordenar (SortableJS, vendorizado). */
   function ligarArrasto(): void {
+        // O Sortable move linhas entre grupos: o DOM vivo deixa de ser o que nasceu.
+        marcacaoDeNascenca = new WeakMap();
     const comum: OpcoesDeArrasto = {
       animation: 140,
       // `forceFallback`: o arrasto nativo do HTML5 desenha um fantasma que é uma

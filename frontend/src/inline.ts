@@ -171,15 +171,42 @@ export function analisar(
     contadorMat: Contador = { prox: 0 },
     contadorLacuna: Contador = { prox: 1 },
 ): { pedacos: Pedaco[]; temNota: boolean; temMat: boolean } {
+    const fonte = String(texto ?? '');
+    // A análise só depende do texto e de onde os três contadores começam; o que
+    // ela faz com eles é avançá-los. Repaginar re-analisava todo bloco a cada render.
+    const chave = `${contador.prox}|${contadorMat.prox}|${contadorLacuna.prox}|${fonte}`;
+    const guardada = analisesGuardadas.get(chave);
+    if (guardada) {
+        contador.prox += guardada.dNotas;
+        contadorMat.prox += guardada.dMat;
+        contadorLacuna.prox += guardada.dLacunas;
+        return { pedacos: [...guardada.pedacos], temNota: guardada.temNota, temMat: guardada.temMat };
+    }
     const pedacos: Pedaco[] = [];
     contadorDeLacunas = contadorLacuna;
-    varrer(String(texto ?? ''), {}, pedacos, contador, contadorMat, 0);
-    return {
+    const antes = { notas: contador.prox, mat: contadorMat.prox, lacunas: contadorLacuna.prox };
+    varrer(fonte, {}, pedacos, contador, contadorMat, 0);
+    const resultado = {
         pedacos,
         temNota: pedacos.some((p) => p.fn != null),
         temMat: pedacos.some((p) => p.mat != null),
     };
+    if (fonte.length <= LIMITE_TEXTO_GUARDADO) {
+        if (analisesGuardadas.size >= LIMITE_ANALISES) analisesGuardadas.delete(analisesGuardadas.keys().next().value as string);
+        analisesGuardadas.set(chave, {
+            pedacos: [...pedacos], temNota: resultado.temNota, temMat: resultado.temMat,
+            dNotas: contador.prox - antes.notas, dMat: contadorMat.prox - antes.mat, dLacunas: contadorLacuna.prox - antes.lacunas,
+        });
+    }
+    return resultado;
 }
+
+interface AnaliseGuardada {
+    pedacos: Pedaco[]; temNota: boolean; temMat: boolean; dNotas: number; dMat: number; dLacunas: number;
+}
+const analisesGuardadas = new Map<string, AnaliseGuardada>();
+const LIMITE_ANALISES = 4000;
+const LIMITE_TEXTO_GUARDADO = 20000;
 
 /** Numeração das lacunas da análise em curso (a análise é síncrona). */
 let contadorDeLacunas: Contador = { prox: 1 };
@@ -514,7 +541,21 @@ function semMarcasDeFonte(txt: string, profundidade = 0): string {
 }
 
 /** Texto puro, para rótulos de lista/paleta (sem marcação). */
+const textosSimples = new Map<string, string>();
+
 export function textoSimples(marcado: unknown): string {
+    const fonte = String(marcado ?? '');
+    const guardado = textosSimples.get(fonte);
+    if (guardado !== undefined) return guardado;
+    const simples = textoSimplesSemGuarda(fonte);
+    if (fonte.length <= 20000) {
+        if (textosSimples.size >= 4000) textosSimples.delete(textosSimples.keys().next().value as string);
+        textosSimples.set(fonte, simples);
+    }
+    return simples;
+}
+
+function textoSimplesSemGuarda(marcado: unknown): string {
     return semMarcasDeFonte(String(marcado ?? '')).replace(/\s+/g, ' ')
         .replace(/\*\*(.+?)\*\*/g, '$1')
         .replace(/==(.+?)==/g, '$1')

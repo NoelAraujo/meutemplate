@@ -882,6 +882,7 @@ function folhaCarregando(ligado: boolean, texto = 'Abrindo o projeto…'): void 
   if (rotulo) rotulo.textContent = texto;
   if (ligado) el.parentElement?.scrollTo(0, 0);
   el.hidden = !ligado;
+  el.parentElement?.toggleAttribute('data-carregando', ligado);
 }
 
 async function abrirProjeto(id: string, opcoes: { semGuarda?: boolean } = {}): Promise<boolean> {

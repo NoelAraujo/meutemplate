@@ -44,6 +44,7 @@
     const esqueleto = raiz.querySelector('#folha-carregando');
     const tirarEsqueleto = () => {
       esqueleto?.setAttribute('hidden', '');
+      esqueleto?.parentElement?.removeAttribute('data-carregando');
       tirarRetrato(esqueleto);
     };
     const vigia = new MutationObserver(() => {

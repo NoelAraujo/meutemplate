@@ -792,7 +792,11 @@ li.nivel.fixado > .chev { color: var(--ui-acento); }
    seletores a (0,4,1) e vencem também o `.assentando` (0,3,0), sem !important. `.filhos`
    é sempre filho direto de `li.nivel` (ver a regra de grid acima e `listas.ts`). */
 .lista-blocos.sem-animacao li.nivel > .filhos,
-.lista-blocos.sem-animacao li.nivel > .filhos > * { transition: none; }
+.lista-blocos.sem-animacao li.nivel > .filhos > *,
+/* O desenho da lista marca só os grupos que nasceram (ou que abrem por causa da
+   seleção): a classe no contêiner custava ~24 ms de estilo, duas vezes por render. */
+.lista-blocos li.nivel.sem-animacao > .filhos,
+.lista-blocos li.nivel.sem-animacao > .filhos > * { transition: none; }
 .lista-blocos.assentando .filhos { transition: grid-template-rows .5s cubic-bezier(.3,.7,.2,1); }
 .lista-blocos.assentando .filhos > * { transition: opacity .42s ease, visibility 0s linear .5s; }
 .lista-blocos.em-arrasto { user-select: none; }
@@ -2318,11 +2322,13 @@ button.carregando::before {
   border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%;
   animation: girar .7s linear infinite; vertical-align: -0.12em;
 }
-.area:has(> #folha-carregando:not([hidden])) {
+/* `data-carregando` na .area (não `:has()`): um :has() aqui reavaliava o estilo da
+   área a cada nó inserido no #medidor — 12 ms por medida, ~200 ms por edição. */
+.area[data-carregando] {
   overflow: hidden;
   overscroll-behavior: none;
 }
-.area:has(> #folha-carregando:not([hidden])) > :not(#folha-carregando) {
+.area[data-carregando] > :not(#folha-carregando) {
   visibility: hidden;
   pointer-events: none;
 }

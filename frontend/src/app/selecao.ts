@@ -42,8 +42,11 @@ function alvosDoBloco(id: string | null | undefined) {
   if (!id) return [];
   const celula = estado.celulaPrancha?.id === id ? elementoDaCelulaPrancha() : null;
   if (celula) return [celula];
-  return [...elPaginas.querySelectorAll('[data-id][data-nome]')]
-    .filter((el) => (el as HTMLElement).dataset.id === id && !dentroDoMesmoBloco(el, id));
+  // O seletor já filtra pelo id: varrer todos os blocos da folha e filtrar em JS
+  // custava ~7 ms por chamada num documento de 170 páginas.
+  const valor = id.replace(/["\\\n]/g, '\\$&');
+  return [...elPaginas.querySelectorAll(`[data-id="${valor}"][data-nome]`)]
+    .filter((el) => !dentroDoMesmoBloco(el, id));
 }
 
 let alvoDeArrasto: { id: string; linha: string | null } | null = null;

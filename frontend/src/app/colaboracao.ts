@@ -910,6 +910,8 @@ const apiColaboracaoTeste = {
 };
 window.__artbookCollab = apiColaboracaoTeste;
 
+let controlesDaFolhaBloqueados = false;
+
 function atualizarBotoesSala() {
   const colaborar = $('#colaborar');
   const sair = $('#sair-colaboracao');
@@ -943,10 +945,16 @@ function atualizarBotoesSala() {
   elLista.inert = estruturalBloqueado;
   elListaRefs.inert = estruturalBloqueado;
   elInspetor.inert = estruturalBloqueado;
-  elPaginas.querySelectorAll('button, input, select, textarea').forEach((el) => {
-    if ((el as HTMLButtonElement).dataset.disabledRegra === undefined) (el as HTMLButtonElement).dataset.disabledRegra = String((el as HTMLButtonElement).disabled);
-    (el as HTMLButtonElement).disabled = estruturalBloqueado || (el as HTMLButtonElement).dataset.disabledRegra === 'true';
-  });
+  // Só há o que mexer nos controles da folha enquanto estão (ou acabaram de
+  // estar) bloqueados: o laço passava por todos eles a cada desenho, à toa. Um
+  // controle novo guarda o `disabled` de origem na primeira vez que o bloqueio o alcança.
+  if (estruturalBloqueado || controlesDaFolhaBloqueados) {
+    elPaginas.querySelectorAll('button, input, select, textarea').forEach((el) => {
+      if ((el as HTMLButtonElement).dataset.disabledRegra === undefined) (el as HTMLButtonElement).dataset.disabledRegra = String((el as HTMLButtonElement).disabled);
+      (el as HTMLButtonElement).disabled = estruturalBloqueado || (el as HTMLButtonElement).dataset.disabledRegra === 'true';
+    });
+    controlesDaFolhaBloqueados = estruturalBloqueado;
+  }
   atualizarStatusColaboracao();
 }
   return {

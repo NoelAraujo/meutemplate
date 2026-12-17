@@ -147,6 +147,24 @@ export const RE_MATEMATICA = /\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$/;
 export const RE_MATEMATICA_G = new RegExp(RE_MATEMATICA.source, 'g');
 
 /**
+ * `convertLatexToMarkup` é puro e é o item mais caro de repaginar um documento
+ * com muitas equações (cada render recompunha todas). Guarda o HTML por
+ * (modo, LaTeX); só o resultado do motor entra, nunca o texto cru do fallback.
+ */
+const marcacaoGuardada = new Map<string, string>();
+const LIMITE_MARCACOES = 3000;
+
+function marcacaoDoMotor(tex: string, exibicao: boolean): string {
+  const chave = `${exibicao ? 'd' : 'i'}|${tex}`;
+  const guardada = marcacaoGuardada.get(chave);
+  if (guardada !== undefined) return guardada;
+  const corpo = motor!.convertLatexToMarkup(tex, { displayMode: exibicao });
+  if (marcacaoGuardada.size >= LIMITE_MARCACOES) marcacaoGuardada.delete(marcacaoGuardada.keys().next().value as string);
+  marcacaoGuardada.set(chave, corpo);
+  return corpo;
+}
+
+/**
  * HTML estático de uma equação, já com os data-* que ligam o desenho ao
  * bloco (para o editor saber QUAL equação foi clicada).
  *
@@ -161,7 +179,7 @@ export const RE_MATEMATICA_G = new RegExp(RE_MATEMATICA.source, 'g');
  */
 export function htmlMatematica(tex: string, { exibicao = false, bloco = false, atributos = '', numero = '' }: OpcoesMatematica = {}) {
   let corpo: string;
-  if (motor) corpo = motor.convertLatexToMarkup(String(tex ?? ''), { displayMode: !!exibicao });
+  if (motor) corpo = marcacaoDoMotor(String(tex ?? ''), !!exibicao);
   else {
     corpo = esc(tex);
     desenhouSemMotor = true;
