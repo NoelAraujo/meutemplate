@@ -22,10 +22,14 @@
    (`colunasLivres`). Assim o usuário põe cada bloco do lado que quiser.
    ========================================================================== */
 
+/* As regras são SÓ destes dois templates: a folha fica carregada depois de uma
+   troca, e o Artbook também é `duas-colunas` — sem o escopo ele virava A4 com
+   letra serifada. `:where()` mantém a especificidade de antes. */
+
 /* --- medidas da folha: A4 com 25 mm de margem em toda a volta --------------
    210 - 2*25 = 160 mm de mancha; 297 - 2*25 = 247 mm. */
-html[data-composicao="uma-coluna"],
-html[data-composicao="duas-colunas"] {
+html:where([data-perfil-documento="pagina-limpa"], [data-perfil-documento="pagina-duas-colunas"])[data-composicao="uma-coluna"],
+html:where([data-perfil-documento="pagina-limpa"], [data-perfil-documento="pagina-duas-colunas"])[data-composicao="duas-colunas"] {
   --papel-w: 210mm;
   --papel-h: 297mm;
   --m-topo: 25mm;
@@ -61,14 +65,14 @@ html[data-composicao="duas-colunas"] {
 }
 
 /* --- uma coluna: a mancha inteira ---------------------------------------- */
-html[data-composicao="uma-coluna"] {
+html:where([data-perfil-documento="pagina-limpa"], [data-perfil-documento="pagina-duas-colunas"])[data-composicao="uma-coluna"] {
   --gutter: 0mm;
   --col-nota: 0mm;
   --col-texto: 160mm;
 }
 
 /* --- duas colunas IGUAIS: (160 - 8) / 2 = 76 mm cada --------------------- */
-html[data-composicao="duas-colunas"] {
+html:where([data-perfil-documento="pagina-limpa"], [data-perfil-documento="pagina-duas-colunas"])[data-composicao="duas-colunas"] {
   --gutter: 8mm;
   --col-nota: 76mm;
   --col-texto: 76mm;
@@ -84,8 +88,8 @@ html[data-perfil-documento="pagina-duas-colunas"] #medidor {
   line-height: var(--entrelinha);
   color: var(--ink);
 }
-html[data-composicao="uma-coluna"] .papel,
-html[data-composicao="duas-colunas"] .papel {
+html:where([data-perfil-documento="pagina-limpa"], [data-perfil-documento="pagina-duas-colunas"])[data-composicao="uma-coluna"] .papel,
+html:where([data-perfil-documento="pagina-limpa"], [data-perfil-documento="pagina-duas-colunas"])[data-composicao="duas-colunas"] .papel {
   font-family: var(--mancha-font);
   font-size: var(--corpo);
   line-height: var(--entrelinha);
@@ -94,16 +98,16 @@ html[data-composicao="duas-colunas"] .papel {
 
 /* Título de capítulo e de seção: preto, sem régua de seção e sem mostarda.
    A hierarquia fica só pelo tamanho e pelo negrito. */
-html[data-composicao="uma-coluna"] .capitulo .num,
-html[data-composicao="duas-colunas"] .capitulo .num { color: var(--ink); }
-html[data-composicao="uma-coluna"] .secao,
-html[data-composicao="duas-colunas"] .secao { border-bottom: 0; padding-bottom: 0; }
+html:where([data-perfil-documento="pagina-limpa"], [data-perfil-documento="pagina-duas-colunas"])[data-composicao="uma-coluna"] .capitulo .num,
+html:where([data-perfil-documento="pagina-limpa"], [data-perfil-documento="pagina-duas-colunas"])[data-composicao="duas-colunas"] .capitulo .num { color: var(--ink); }
+html:where([data-perfil-documento="pagina-limpa"], [data-perfil-documento="pagina-duas-colunas"])[data-composicao="uma-coluna"] .secao,
+html:where([data-perfil-documento="pagina-limpa"], [data-perfil-documento="pagina-duas-colunas"])[data-composicao="duas-colunas"] .secao { border-bottom: 0; padding-bottom: 0; }
 
 /* Fólio: número centralizado no pé, sem a régua do livro. */
-html[data-composicao="uma-coluna"] .folio .regua,
-html[data-composicao="duas-colunas"] .folio .regua { display: none; }
-html[data-composicao="uma-coluna"] .folio .numero,
-html[data-composicao="duas-colunas"] .folio .numero { text-align: center; }
+html:where([data-perfil-documento="pagina-limpa"], [data-perfil-documento="pagina-duas-colunas"])[data-composicao="uma-coluna"] .folio .regua,
+html:where([data-perfil-documento="pagina-limpa"], [data-perfil-documento="pagina-duas-colunas"])[data-composicao="duas-colunas"] .folio .regua { display: none; }
+html:where([data-perfil-documento="pagina-limpa"], [data-perfil-documento="pagina-duas-colunas"])[data-composicao="uma-coluna"] .folio .numero,
+html:where([data-perfil-documento="pagina-limpa"], [data-perfil-documento="pagina-duas-colunas"])[data-composicao="duas-colunas"] .folio .numero { text-align: center; }
 /* O pé é só destes dois modelos: `data-composicao` também vale nos perfis acadêmicos,
    em que a norma põe o número no alto. O seletor é longo para vencer o espelhamento
    par/ímpar do modo lado a lado, e o número é sempre o da própria folha. */

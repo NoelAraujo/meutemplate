@@ -46,8 +46,11 @@ test('o CSS da folha limpa define a geometria A4 e as duas colunas iguais', () =
     assert.match(CSS, new RegExp(`${nome}:\\s*${valor};`, 'u'), `${nome} = ${valor}`);
   }
   // Uma coluna: a mancha inteira. Duas: 76 + 8 + 76 = 160 mm.
-  assert.match(CSS, /html\[data-composicao="uma-coluna"\] \{\s*--gutter: 0mm;\s*--col-nota: 0mm;\s*--col-texto: 160mm;/u);
-  assert.match(CSS, /html\[data-composicao="duas-colunas"\] \{\s*--gutter: 8mm;\s*--col-nota: 76mm;\s*--col-texto: 76mm;/u);
+  assert.match(CSS, /\[data-composicao="uma-coluna"\] \{\s*--gutter: 0mm;\s*--col-nota: 0mm;\s*--col-texto: 160mm;/u);
+  assert.match(CSS, /\[data-composicao="duas-colunas"\] \{\s*--gutter: 8mm;\s*--col-nota: 76mm;\s*--col-texto: 76mm;/u);
+  // O Artbook também é `duas-colunas`, e esta folha fica carregada depois de uma
+  // troca de template: regra sem o id do perfil deformaria o livro.
+  assert.doesNotMatch(CSS, /html\[data-composicao/u);
   // Sem cor de marca e sem a régua do fólio do livro.
   assert.match(CSS, /--mustard: #111;/u);
   assert.match(CSS, /\.folio \.regua \{ display: none; \}/u);
