@@ -111,6 +111,9 @@ function valorDaVariavel(vars: ReadonlyMap<string, string>, nome: string): strin
   return Number.isFinite(n) ? `${n * escalaDeLinha}pt` : cru;
 }
 
+/** O envelope em que `medirLote` põe cada item. Mudou lá, muda aqui. */
+const ENVELOPE_DO_LOTE = '<div style="display:flow-root">';
+
 class El {
   tagName: string;
   style: Record<string, string>;
@@ -134,6 +137,18 @@ class El {
   }
 
   get innerHTML(): string { return this._html; }
+
+  /**
+   * Só os envelopes do `medirLote` (paginar/medidas.ts): cada filho mede o HTML
+   * que embrulha, com a mesma altura falsa que `medir` daria para ele sozinho.
+   */
+  get children(): Array<{ firstElementChild: El['firstElementChild'] }> {
+    const w = parseFloat(this.style.width) || 0;
+    return this._html.split(ENVELOPE_DO_LOTE).slice(1).map((parte) => {
+      const html = parte.slice(0, -'</div>'.length);
+      return { firstElementChild: html ? { getBoundingClientRect: () => ({ height: alturaDe(html, w) }) } : null };
+    });
+  }
 
   getBoundingClientRect(): { height: number } { return { height: alturaDe(this._html, parseFloat(this.style.width) || 0) }; }
 
