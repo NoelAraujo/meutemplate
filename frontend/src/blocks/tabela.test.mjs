@@ -359,3 +359,11 @@ test('Quadro exportado segue reinício e prefixo de capítulo da folha em todos 
     });
   }
 });
+
+test('tabela agrupada na 1.ª coluna marca o início de cada grupo (\\cmidrule do TG do ITA)', () => {
+  const celulas = [['A', 'v'], ['2', '1'], ['', '2'], ['6', '3'], ['', '4'], ['Média', '5']];
+  const html = gradeDaTabelaFatiada({ celulas, atributos: () => '', larguraPorConteudo: true });
+  assert.equal((html.match(/tabela-grupo-ini/g) || []).length, 2, 'grupos "6" e "Média"');
+  const sem = gradeDaTabelaFatiada({ celulas, atributos: () => '' });
+  assert.ok(!sem.includes('tabela-grupo-ini'), 'só no perfil que pede');
+});

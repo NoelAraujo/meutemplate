@@ -543,6 +543,13 @@ html[data-perfil-documento="tg-ita"][data-composicao] .tabela-grade.ita-tabela t
 }
 html[data-perfil-documento="tg-ita"][data-composicao] .tabela-grade.ita-tabela tbody tr:first-child td { padding-top: 2.6pt; }
 html[data-perfil-documento="tg-ita"][data-composicao] .tabela-grade.ita-tabela tbody tr:last-child td { padding-bottom: 2pt; }
+html[data-perfil-documento="tg-ita"][data-composicao] .tabela-grade.ita-tabela thead th { font-weight: 400; }
+/* \cmidrule entre os grupos da 1.ª coluna (fio de .4 pt). */
+html[data-perfil-documento="tg-ita"][data-composicao] .tabela-grade.ita-tabela tr.tabela-grupo-ini > td { border-top: .4pt solid #000; }
+/* MEDIDO no PDF (p.54, 57): legenda de figura e de tabela justificada, com a
+ * última linha à esquerda e o rótulo ("FIGURA 5.1", "TABELA 5.2") em caixa alta. */
+html[data-perfil-documento="tg-ita"][data-composicao] .legenda-ita { text-align: justify; text-align-last: left; hyphens: none; }
+html[data-perfil-documento="tg-ita"][data-composicao] .legenda-ita .rotulo { text-transform: uppercase; }
 /* Legenda, nota e rótulo de subfigura: 10 pt com passo de 12 pt (\footnotesize). */
 html[data-perfil-documento="tg-ita"][data-composicao] :is(.legenda, .subfigura-rotulo) { line-height: var(--nota-ent); }
 
@@ -624,7 +631,7 @@ html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.sumario
 html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.sumario li.sumario-subsecao .sumario-numero { flex: 0 0 15.28mm; }
 html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.sumario li.sumario-subsubsecao { font: 400 var(--corpo)/23.79pt 'Times New Roman', 'Liberation Serif', serif; padding-left: 15mm; }
 html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.sumario li.sumario-subsubsecao .sumario-numero { flex: 0 0 17mm; }
-html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.sumario li > b { min-width: 14pt; }
+html[data-perfil-documento="tg-ita"][data-composicao] .pagina-pretextual.sumario li > b { min-width: 14pt; font-weight: 400; font-size: var(--corpo); }
 
 /* --- Capa, folha de rosto e aprovação: posições medidas no PDF do TG (p.1, 2 e 4) ---
  * Tamanhos da ita.cls: \Large 17,2 pt, \large 14,3 pt, \Huge 24,8 pt. Cada `top` abaixo

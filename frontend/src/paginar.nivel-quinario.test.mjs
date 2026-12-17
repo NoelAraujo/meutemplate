@@ -37,7 +37,7 @@ test('o 5.º nível é numerado em cinco partes, como a NBR 6024 manda', () => {
   assert.equal(numeros.get('ssss2'), '1.1.1.1.2', 'o contador do 5.º nível é próprio');
 });
 
-test('o 5.º nível entra no sumário dos quatro perfis acadêmicos', () => {
+test('o 5.º nível entra no sumário dos perfis acadêmicos (o TG do ITA para na subseção)', () => {
   for (const perfil of ['tg-ita', 'tcc-unip', 'tese-ita', 'tese-unifesp']) {
     limparCacheDeMedidas();
     const r = paginar({
@@ -49,6 +49,11 @@ test('o 5.º nível entra no sumário dos quatro perfis acadêmicos', () => {
     }, blocks, { composicao: 'uma-coluna' });
     const sumario = r.paginas.find((p) => String(p.paginaEspecial?.id || '').startsWith('sumario'));
     assert.ok(sumario, `${perfil}: sumário gerado`);
+    if (perfil === 'tg-ita') {
+      // ita.cls: `tocdepth` = 3, o sumário não passa da subseção.
+      assert.doesNotMatch(sumario.paginaEspecial.html, /1\.1\.1\.1\.1/, 'tg-ita: sem o 5.º nível');
+      continue;
+    }
     assert.match(sumario.paginaEspecial.html, /1\.1\.1\.1\.1/,
       `${perfil}: o indicativo quinário tem de aparecer no sumário`);
     assert.match(sumario.paginaEspecial.html, /Um, um, um e um/,

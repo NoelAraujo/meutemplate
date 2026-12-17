@@ -150,7 +150,16 @@ export function gradeDaTabelaFatiada({
 }): string {
   const cabecalho = celulas[0] || [''];
   const colunas = Math.max(1, cabecalho.length);
-  const renderizarLinha = (linha: string[], i: number): string => `<tr${deveListrarLinha(i, listrada) ? ' class="tabela-linha-listrada"' : ''}>` + linha.map((celula: string, j: number) => {
+  // Tabela com a 1.ª coluna agrupada (célula vazia = continua o grupo acima): o
+  // `\cmidrule` do LaTeX separa os grupos, então marcamos onde um grupo começa.
+  const vazia = (c: string | undefined): boolean => !String(c ?? '').replace(/<[^>]*>|&nbsp;|\s/g, '');
+  const dados = celulas.slice(temCabecalho ? 1 : 0);
+  const agrupada = larguraPorConteudo && dados.length > 2 && dados.some((l, k) => k > 0 && vazia(l[0]));
+  const inicioDeGrupo = (i: number): boolean => agrupada && i > (temCabecalho ? 1 : 0)
+    && !vazia(celulas[i]?.[0]) && vazia(celulas[i - 1]?.[0]);
+  const classesLinha = (i: number): string => [deveListrarLinha(i, listrada) ? 'tabela-linha-listrada' : '', inicioDeGrupo(i) ? 'tabela-grupo-ini' : '']
+    .filter(Boolean).join(' ');
+  const renderizarLinha = (linha: string[], i: number): string => `<tr${classesLinha(i) ? ` class="${classesLinha(i)}"` : ''}>` + linha.map((celula: string, j: number) => {
     const tag = temCabecalho && i === 0 ? 'th' : 'td';
     return `<${tag}${atributos(i, j)}>${celula}</${tag}>`;
   }).join('') + '</tr>';

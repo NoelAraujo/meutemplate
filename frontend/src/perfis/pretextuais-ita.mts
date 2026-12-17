@@ -582,7 +582,8 @@ export function gerarPaginasPretextuaisIta({ id = '', blocks = [], dados = {}, n
   // não é uma entrada numerada do sumário — quem o representa é a linha
   // "APÊNDICE B – …", acrescentada logo abaixo, com a letra dele.
   const sumario = blocks.filter((bloco) => !bloco.dados?._posTextual
-    && ['capitulo', 'secao', 'subsecao', 'subsubsecao', 'subsubsubsecao', 'indice'].includes(bloco.tipo ?? ''));
+    // A ita.cls fixa `tocdepth` em 3: o sumário para na subseção (2.4.1).
+    && ['capitulo', 'secao', 'subsecao', 'indice'].includes(bloco.tipo ?? ''));
   const itensSumario = sumario.map((bloco) => ({
     tipo: bloco.tipo, numero: texto(numeros.get(bloco.id ?? '')),
   }));
