@@ -77,7 +77,7 @@ function cortarParaCaber({ fatia, pag, gap, espaco, largura, linha, fatias, indi
  * Distribui UMA coluna em páginas de coluna (`{ itens, rodape, notas, usado }`),
  * intercalando a folha inteira da prancha quando ela aparece.
  */
-function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos, ancoras, posicoesPoster, colunasPorPagina = 1 }: {
+function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos, ancoras, posicoesPoster, colunasPorPagina = 1, flutuar = false }: {
   fatias: Fatia[];
   largura: number;
   capPrimeira: number;
@@ -87,14 +87,20 @@ function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos, an
   ancoras?: Map<string, { pagina: number; y: number }>;
   posicoesPoster?: Map<string, { pagina: number; y: number }>;
   colunasPorPagina?: number;
+  /** Figura e tabela flutuam (`[tbp]` do LaTeX): o que não cabe espera e o texto segue. */
+  flutuar?: boolean;
 }): any[] {
   medirFatias(fatias, largura, M.linha);
+  const adiados: Fatia[] = [];
+  const ehFlutuante = (x: Fatia): boolean => x.tipo === TIPO_BLOCO.FIGURA || x.tipo === TIPO_BLOCO.TABELA;
   const saidas: any[] = [];
   let i = 0;
   let guarda = 0;
   const posicoesAplicadas = new Set<string>();
 
-  while (i < fatias.length) {
+  while (i < fatias.length || adiados.length) {
+    // Página nova: o que ficou esperando abre a página, na ordem em que apareceu.
+    if (adiados.length) { fatias.splice(i, 0, ...adiados.splice(0)); }
     guarda += 1;
     if (guarda > 20000) { avisos.push('paginação interrompida (laço)'); break; }
     const primeiraPagina = saidas.length === 0;
@@ -169,6 +175,12 @@ function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos, an
       const precisa = ancora ? 0 : espacos[f.tipo ?? '']?.precisaDepois || 0;
       const exigido = (precisa && i < fatias.length - 1) ? precisa * M.linha : 0;
 
+      if (flutuar && adiados.length && ehFlutuante(f)) {
+        adiados.push(f);
+        i += 1;
+        continue;
+      }
+
       if (f.altura! + gap + exigido <= disponivel) {
         if (posicaoPoster) posicoesAplicadas.add(id);
         pag.itens.push({ f, gap });
@@ -177,6 +189,15 @@ function distribuirColuna({ fatias, largura, capPrimeira, M, espacos, avisos, an
         pag.rodape = pag.notas.slice();
         i += 1;
         avancou = true;
+        continue;
+      }
+
+      // Flutuante que não coube no que sobrou: espera a próxima página e o texto
+      // que vem depois preenche esta (o `[tbp]` do LaTeX). Uma flutuante que já
+      // espera segura as seguintes, para a ordem não se inverter.
+      if (flutuar && ehFlutuante(f) && pag.itens.length && f.altura! <= M.manchaH) {
+        adiados.push(f);
+        i += 1;
         continue;
       }
 
@@ -303,7 +324,8 @@ export function montarPaginas({ capitulos, M, registry, avisos, composicao = 'du
       }
     }
     const textoDistribuido = distribuirColuna({ fatias: cap.texto, largura: larguraTexto, capPrimeira, M, espacos, avisos,
-      colunasPorPagina: fluxoEntreColunas ? 2 : colunasPoster, posicoesPoster });
+      colunasPorPagina: fluxoEntreColunas ? 2 : colunasPoster, posicoesPoster,
+      flutuar: composicao === 'uma-coluna' && (perfil === 'tg-ita' || perfil === 'tese-ita') });
     const texto: any[] = [];
     const notaNoFluxo: any[] = [];
     if (composicao === 'poster') {
