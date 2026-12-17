@@ -263,7 +263,7 @@ function preencherColuna(coluna: Element | null, dados: { itens: { f: Fatia; gap
     rod.innerHTML = '<div class="regua"></div>' + dados.rodape.map((nt) => (
       `<div class="nota"><span class="badge">${esc(nt.n)}</span>`
       + `<span class="texto" data-nota="${esc(nt.n)}" data-campo="nota"`
-      + ` contenteditable="true" spellcheck="false">${nt.texto}</span></div>`
+      + ` contenteditable="true" spellcheck="false">${nt.html ?? esc(nt.texto)}</span></div>`
     )).join('');
     coluna.appendChild(rod);
   }

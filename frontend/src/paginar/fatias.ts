@@ -11,7 +11,7 @@
 // ============================================================================
 
 import { CLASSE_CSS } from '../constants.ts';
-import { htmlDePalavras } from '../inline.ts';
+import { analisar, html, htmlDePalavras } from '../inline.ts';
 import { medir } from './medidas.ts';
 import type { Fatia } from './tipos.ts';
 
@@ -108,7 +108,7 @@ export function fatiaDePalavras({ base, itens, de, ate, continua }: {
       return `<p class="${base.classe || 'par'}"${base.atributos || ''}${atributoContinuacao}${just}>${corpo()}</p>`;
     },
     get notas() {
-      return itens.slice(de, ate).filter((p) => p.fn != null).map((p) => ({ n: p.fn, texto: p.nota }));
+      return itens.slice(de, ate).filter((p) => p.fn != null).map((p) => ({ n: p.fn, texto: p.nota, html: html(analisar(p.nota).pedacos, base.ctx) }));
     },
     /** Corta o maior prefixo que cabe em `espaco` px. */
     fatiar(espaco: number) {

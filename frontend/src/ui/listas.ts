@@ -656,7 +656,7 @@ export function criarListasDeBlocos({
     }
     li.setAttribute('aria-selected', String(id === st.selecao));
     const numero = String(ctx.numeros.get(id) || b?.dados?.numero || '');
-    const titulo = String(b?.dados?.titulo ?? '');
+    const titulo = textoSimples(b?.dados?.titulo);
     li.innerHTML = SETA_DA_LINHA
       + `<span class="ord">${esc(numero)}</span>`
       + `<span class="rot">${b?.dados?._oculto === true ? '<span class="marca marca-oculto" title="Não aparece na folha nem na impressão">oculto</span> ' : ''}${b ? marcaMaterial(b) : ''}`

@@ -9,6 +9,7 @@
 // textos de fólio (o número e o intervalo do modo revista).
 // ============================================================================
 
+import { esc } from '../esc.ts';
 import { CLASSE_CSS, TIPO_BLOCO } from '../constants.ts';
 import { registrarDiagnostico } from '../diagnostico.mts';
 import { medir, medirLote, pxDe } from './medidas.ts';
@@ -35,7 +36,7 @@ function alturaRodape(notas: any[], largura: number): number {
   // `.rodape .badge`. Com um espaço a mais aqui, a medida saía maior que o
   // desenho e a última palavra da nota podia quebrar em linha diferente.
   const html = `<div class="rodape"><div class="regua"></div>${
-    notas.map((nt) => `<div class="${CLASSE_CSS.NOTA}"><span class="badge">${nt.n}</span><span class="texto">${nt.texto}</span></div>`).join('')
+    notas.map((nt) => `<div class="${CLASSE_CSS.NOTA}"><span class="badge">${nt.n}</span><span class="texto">${nt.html ?? esc(nt.texto)}</span></div>`).join('')
   }</div>`;
   return medir(html, largura).altura;
 }

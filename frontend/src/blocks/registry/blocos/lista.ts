@@ -36,7 +36,7 @@ export const lista: DefinicaoBloco = {
       return {
         html: html(pedacos, contexto) || '<br>',
         atributos: `${nivel ? ` data-nivel="${nivel}"` : ''}${numero}`,
-        notas: pedacos.filter((p) => p.fn != null).map((p) => ({ n: p.fn, texto: p.nota })),
+        notas: pedacos.filter((p) => p.fn != null).map((p) => ({ n: p.fn, texto: p.nota, html: html(analisar(p.nota).pedacos, contexto) })),
       };
     });
     // Lista vazia continua com um item vazio, pelo mesmo motivo do parágrafo.

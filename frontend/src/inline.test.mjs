@@ -70,3 +70,15 @@ test('itálico que termina junto do negrito não deixa asterisco solto', () => {
   assert.equal(paraLaTeX('**a *b***'), '\\textbf{a }\\textbf{\\emph{b}}');
   assert.equal(paraLaTeX('**a** e *b*'), '\\textbf{a} e \\emph{b}');
 });
+
+test('TG preserva a fonte da nota e resolve a referência no rodapé', async () => {
+  const { fatiaDePalavras } = await import('./paginar/fatias.ts');
+  const { palavras } = await import('./inline.ts');
+  const nota = 'Ver Capítulo \\ref{cap:background}.';
+  const itens = palavras(analisar(`Texto\\footnote{${nota}}`).pedacos);
+  const rotulos = new Map([['cap:background', { nome: '', numero: '2', tipo: 'capitulo' }]]);
+  const f = fatiaDePalavras({ base: { ctx: { rotulos } }, itens, de: 0, ate: itens.length });
+  assert.equal(f.notas[0].texto, nota);
+  assert.match(f.notas[0].html, /Capítulo <span class="ref" data-ref="cap:background">2<\/span>/);
+  assert.equal(textoSimples('*Background*'), 'Background');
+});

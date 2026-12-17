@@ -14,7 +14,7 @@ export interface Fatia {
   id?: string;
   nome?: string;
   html: string;
-  notas: Array<{ n: number; texto: string }>;
+  notas: Nota[];
   fatiar: ((espaco: number) => { parte: Fatia; resto: Fatia | null } | null) | null;
   largura?: number;
   altura?: number;
@@ -36,7 +36,7 @@ export interface MedidasPagina {
 }
 
 /** Uma nota de rodapé já resolvida para o desenho. */
-export interface Nota { n: number; texto: string }
+export interface Nota { n: number; texto: string; html?: string }
 
 /** Uma etiqueta `\label{}` do documento: o que o `\ref{}` imprime. */
 export interface Rotulo { tipo: string; nome: string; numero: string; id: string }

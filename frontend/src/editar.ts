@@ -446,7 +446,7 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
       const info = notas().get(Number(nota));
       if (!info) return;
       const bruto = String(bloco.dados[info.campo] ?? '');
-      const novo = textoDoPre(el).replace(/\s*\n\s*/g, ' ');
+      const novo = paraMarcacao(el, notas(), false, suave).replace(/\s*\n\s*/g, ' ');
       st.updateDados(bloco.id, info.campo, trocarNota(bruto, info.indice, novo));
       return;
     }
