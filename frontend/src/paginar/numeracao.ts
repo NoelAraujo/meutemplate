@@ -259,6 +259,11 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
     },
   };
 
+  // Título não tem nome próprio na referência: como no LaTeX, `\ref` traz só o
+  // número e quem escreve "Seção" ou "Capítulo" é o autor.
+  const TITULOS = new Set<string>([TIPO_BLOCO.CAPITULO, TIPO_BLOCO.SECAO, TIPO_BLOCO.SUBSECAO,
+    TIPO_BLOCO.SUBSUBSECAO, TIPO_BLOCO.SUBSUBSUBSECAO]);
+
   for (const b of doc.blocks) {
     // O capítulo que ABRE um apêndice/anexo extra não é capítulo numerado: quem
     // o identifica é a LETRA (APÊNDICE B), que sai do `_posTextual`. Antes esta
@@ -266,6 +271,7 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
     // o apêndice como "2 Introdução"-style.
     if (b.dados?._posTextual?.marcador) continue;
     numeradores[b.tipo]?.(b);
+    if (TITULOS.has(b.tipo)) registrarRotulo(b.dados?.etiqueta, b.tipo, '', numeros.get(b.id) ?? '', b.id);
   }
   // Exercícios correm pelo documento inteiro, com dois dígitos: "01 /".
   let exercicios = 0;

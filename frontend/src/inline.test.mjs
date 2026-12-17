@@ -64,3 +64,9 @@ test('o desenho do marcador e o LaTeX exportado não mudam', () => {
 test('textoSimples resume a nota como [nota], igual ao til', () => {
   assert.equal(textoSimples('a \\footnote{ver apêndice} b'), 'a [ver apêndice] b');
 });
+
+test('itálico que termina junto do negrito não deixa asterisco solto', () => {
+  assert.equal(paraLaTeX('***x***'), '\\textbf{\\emph{x}}');
+  assert.equal(paraLaTeX('**a *b***'), '\\textbf{a }\\textbf{\\emph{b}}');
+  assert.equal(paraLaTeX('**a** e *b*'), '\\textbf{a} e \\emph{b}');
+});

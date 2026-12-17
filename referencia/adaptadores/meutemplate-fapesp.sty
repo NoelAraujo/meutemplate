@@ -16,6 +16,7 @@
 % manda o número do editor em `#1`: ele é impresso como está.
 \newcommand{\mto@tituloNumerado}[2]{%
   \section*{\ifx\relax#1\relax\else#1\hspace{0.6em}\fi#2}%
+  \gdef\@currentlabel{#1}% o \ref do título imprime o número da folha
   \addcontentsline{toc}{section}{\ifx\relax#1\relax\else#1\hspace{0.6em}\fi#2}}
 \renewcommand{\chapterhead}[2]{\clearpage\mto@tituloNumerado{#1}{#2}}
 \renewcommand{\subheading}[2]{\mto@tituloNumerado{#1}{#2}}

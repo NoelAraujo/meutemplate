@@ -346,6 +346,7 @@ function comNomeNasReferencias(tex: string, doc: DocumentoExportavel, perfil: st
   return tex.replace(/(?<![A-Za-z@])\\ref\{([^}]*)\}/g, (inteiro, chave: string) => {
     const alvo = rotulos.get(chave.trim());
     if (!alvo) return inteiro;
+    if (!alvo.nome) return inteiro;
     if (alvo.tipo === TIPO_BLOCO.EQUACAO) return `(\\ref{${chave}})`;
     return `${alvo.nome}~\\ref{${chave}}`;
   });

@@ -1,7 +1,7 @@
 // filepath: web/src/blocks/registry/blocos/capitulo.ts
 import { paraLaTeX } from '../../../inline.ts';
 import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
-import { attr, comMarcas, editavel, esc } from '../comum.ts';
+import { attr, comMarcas, editavel, esc, CAMPO_ETIQUETA, normalizarEtiquetaLatex } from '../comum.ts';
 import type { DefinicaoBloco } from '../comum.ts';
 import { defaultsDoTipo } from '../../catalogo.mts';
 
@@ -14,6 +14,7 @@ export const capitulo: DefinicaoBloco = {
     { key: 'prefixo', label: 'Prefixo das seções', tipo: TIPO_CAMPO.TEXTO,
       dica: 'vazio = número escrito no capítulo; sem número, a ordem do livro (1, 2, …)' },
     { key: 'titulo',  label: 'Título',  tipo: TIPO_CAMPO.TEXTO, inline: true },
+    CAMPO_ETIQUETA,
   ],
   defaults: defaultsDoTipo(TIPO_BLOCO.CAPITULO),
   colunaPadrao: COLUNA.TEXTO,
@@ -27,6 +28,7 @@ export const capitulo: DefinicaoBloco = {
     notas: [], fatiar: null,
   }],
   toTeX: (b, ctx) => `\\clearpage\n\\chapterhead{${ctx.numeros?.get(b.id) || b.dados?.numero || ''}}`
-    + `{${paraLaTeX(b.dados?.titulo || '')}}`,
+    + `{${paraLaTeX(b.dados?.titulo || '')}}`
+    + (normalizarEtiquetaLatex(b.dados?.etiqueta) ? `\\label{${normalizarEtiquetaLatex(b.dados?.etiqueta)}}` : ''),
   resumo: (b) => b.dados?.titulo,
 };

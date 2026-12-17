@@ -965,7 +965,11 @@
 % Chapter-opening heading: large number + title. Sem régua horizontal: ela
 % foi removida a pedido (o \rule que existia aqui não deve voltar). Só os
 % cabeçalhos de seção (\subheading, abaixo) levam régua.
+%
+% `#1` é o número que a folha mostra; vira o \@currentlabel para que um \label
+% logo depois do título faça o \ref imprimir esse número.
 \newcommand{\chapterhead}[2]{%
+  \gdef\@currentlabel{#1}%
   \thispagestyle{opener}%
   \noindent{\color{mustard}\bfseries\LARGE #1}\hspace{10pt}{\bfseries\LARGE #2}\par
   \vspace{\chapterheadbelow}
@@ -988,6 +992,7 @@
 % documento vai para 10 páginas e volta a 9 com 3pt ou 5pt. Confira o total depois de
 % mexer; não presuma que mais espaço significa mais páginas.
 \newcommand{\subheading}[2]{%
+  \gdef\@currentlabel{#1}%
   \needspace{10\baselineskip}% keep the heading with the first lines of its text
   \vspace{\subheadingabove}
   \noindent{\color{mustard}\bfseries\small #1}\hspace{6pt}{\bfseries\normalsize #2}\par

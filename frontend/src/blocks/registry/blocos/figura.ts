@@ -1,7 +1,7 @@
 // filepath: web/src/blocks/registry/blocos/figura.ts
 import { escaparLaTeX, paragrafos, textoSimples, paraLaTeX } from '../../../inline.ts';
 import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
-import { CAMPO_ETIQUETA, campoLarguraImagem, attr, attrEtiqueta, comMarcas, creditoDe, esc } from '../comum.ts';
+import { CAMPO_ETIQUETA, campoLarguraImagem, attr, attrEtiqueta, comMarcas, creditoDe, esc, normalizarEtiquetaLatex } from '../comum.ts';
 import { fonteTeX, identificacaoAcima, identificacaoTeX, perfilAbnt } from '../legenda-tex.ts';
 import { attrMedidas, larguraDaFigura, legendaHTML, identificacaoIlustracaoUnipHTML, fonteIlustracaoUnipHTML, ehFonteAutoriaPropria } from '../desenho.ts';
 import type { DefinicaoBloco } from '../comum.ts';
@@ -68,7 +68,7 @@ export const figura: DefinicaoBloco = {
     const material = (ctx as { material?: Material } | undefined)?.material;
     const gabarito = typeof ctx.gabarito === 'boolean' ? ctx.gabarito
       : material ? gabaritoImpresso(material) : true;
-    const etiqueta = String(b.dados?.etiqueta || '').trim();
+    const etiqueta = normalizarEtiquetaLatex(b.dados?.etiqueta);
     const credito = creditoDe(b);
     const legenda = paraLaTeX(b.dados?.legenda || '', escaparLaTeX, { gabarito });
     // `\refstepcounter{figure}` + `\label{}`: é o que faz o número da figura

@@ -316,7 +316,10 @@ function varrer(
         }
         for (const [delim, marca] of DELIMITADORES) {
             if (!txt.startsWith(delim, i)) continue;
-            const fim = txt.indexOf(delim, i + delim.length);
+            let fim = txt.indexOf(delim, i + delim.length);
+            // `***x***` e `**a *b***`: o itálico de dentro fecha antes do negrito.
+            if (delim === '**' && fim > 0 && txt[fim + 2] === '*'
+                && txt.slice(i + 2, fim).split('*').length % 2 === 0) fim += 1;
             // delim vazio ("****") ou sem par: trata como texto comum.
             if (fim <= i + delim.length) continue;
             const dentro = txt.slice(i + delim.length, fim);
@@ -336,7 +339,7 @@ function textoDaReferencia(rotulo: string, eq: boolean, rotulos: ReadonlyMap<str
     const alvo = rotulos?.get(rotulo);
     if (!alvo) return '??';                       // mesma promessa do LaTeX
     if (eq || alvo.tipo === TIPO_BLOCO.EQUACAO) return `(${alvo.numero})`;
-    return `${alvo.nome} ${alvo.numero}`;
+    return `${alvo.nome} ${alvo.numero}`.trim();
 }
 
 /** Letras da resposta em caixinhas; o espaço entre palavras vira um vão. */

@@ -3,6 +3,7 @@ import { analisar, html } from '../../inline.ts';
 import type { ContextoRender, Contador } from '../../inline.ts';
 import { PADRAO_CREDITO } from '../prancha.mts';
 import { TIPO_CAMPO, LINGUAGEM } from '../../constants.ts';
+import { normalizarRotuloLatex } from '../../latex/rotulo.mts';
 
 /** Bloco, como os renderizadores o recebem. */
 export interface BlocoComum {
@@ -172,6 +173,9 @@ export const CAMPO_ETIQUETA = {
   key: 'etiqueta', label: 'Etiqueta (LaTeX)', tipo: TIPO_CAMPO.TEXTO,
   dica: 'para \\ref{} no texto — ex.: fig:curva, tab:dados, eq:energia',
 };
+
+/** Rejeita comandos e caracteres de controle antes de inserir uma etiqueta no TeX. */
+export const normalizarEtiquetaLatex = normalizarRotuloLatex;
 
 /** Controle comum de largura para qualquer imagem editável no inspetor. */
 export const campoLarguraImagem = (label: string) => ({

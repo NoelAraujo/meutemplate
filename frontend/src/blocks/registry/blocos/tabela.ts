@@ -3,7 +3,7 @@ import { escaparLaTeX, paragrafos, textoSimples, paraLaTeX } from '../../../inli
 import { modeloDaTabela, gradeDaTabelaFatiada, gradeDaTabelaTeX, indicacaoDaParte, textoQuebravelTeX } from '../../tabela.mts';
 import { fatiaDeLinhasDeTabela } from '../../../paginar.ts';
 import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
-import { CAMPO_ETIQUETA, attr, attrEtiqueta, comMarcas, creditoDe, editavel, esc } from '../comum.ts';
+import { CAMPO_ETIQUETA, attr, attrEtiqueta, comMarcas, creditoDe, editavel, esc, normalizarEtiquetaLatex } from '../comum.ts';
 import {
   legendaHTML, identificacaoTabelaUnifespHTML, fonteTabelaUnifespHTML,
   identificacaoIlustracaoUnipHTML, fonteIlustracaoUnipHTML,
@@ -152,7 +152,7 @@ export const tabela: DefinicaoBloco = {
     const nome = quadro ? 'Quadro' : 'Tabela';
     const temCabecalho = b.dados?.cabecalho !== false;
     const contador = quadro ? 'mtQuadro' : 'table';
-    const etiqueta = String(b.dados?.etiqueta || '').trim();
+    const etiqueta = normalizarEtiquetaLatex(b.dados?.etiqueta);
     const credito = creditoDe(b);
     const abnt = perfilAbnt(ctx.perfil);
     // A célula com lacuna segue o gabarito do material: professor mostra a

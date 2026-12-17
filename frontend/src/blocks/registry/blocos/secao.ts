@@ -1,7 +1,7 @@
 // filepath: web/src/blocks/registry/blocos/secao.ts
 import { paraLaTeX } from '../../../inline.ts';
 import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
-import { attr, comMarcas, editavel, esc } from '../comum.ts';
+import { attr, comMarcas, editavel, esc, CAMPO_ETIQUETA, normalizarEtiquetaLatex } from '../comum.ts';
 import type { DefinicaoBloco } from '../comum.ts';
 import { defaultsDoTipo } from '../../catalogo.mts';
 
@@ -11,6 +11,7 @@ export const secao: DefinicaoBloco = {
   label: 'Seção',
   fields: [
     { key: 'titulo', label: 'Título', tipo: TIPO_CAMPO.TEXTO },
+    CAMPO_ETIQUETA,
   ],
   defaults: defaultsDoTipo(TIPO_BLOCO.SECAO),
   colunaPadrao: COLUNA.TEXTO,
@@ -29,7 +30,8 @@ export const secao: DefinicaoBloco = {
       + `${comMarcas({ texto: b.dados?.titulo, ctx, bloco: b, campo: 'titulo' })}</span></header>`,
     notas: [], fatiar: null,
   }],
-  toTeX: (b, ctx) => `\\subheading{${ctx.numeros?.get(b.id) || ''}}{${paraLaTeX(b.dados?.titulo || '')}}`,
+  toTeX: (b, ctx) => `\\subheading{${ctx.numeros?.get(b.id) || ''}}{${paraLaTeX(b.dados?.titulo || '')}}`
+    + (normalizarEtiquetaLatex(b.dados?.etiqueta) ? `\\label{${normalizarEtiquetaLatex(b.dados?.etiqueta)}}` : ''),
   resumo: (b, ctx) => `${ctx.numeros?.get(b.id) || ''} ${String(b.dados?.titulo ?? '')}`,
 };
 

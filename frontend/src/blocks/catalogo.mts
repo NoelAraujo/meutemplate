@@ -90,13 +90,13 @@ const linguagem = 'Julia';
 const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = {
   'pretextuais-fapesp': { campos: [], defaults: { titulo: '', tituloIngles: '', pesquisador: '', instituicao: '', candidato: '', modalidade: 'Mestrado', resumo: '', abstract: '' } },
   capitulo: {
-    campos: [campo('numero', 'texto', 'Número impresso do capítulo.'), campo('prefixo', 'texto', 'Prefixo usado na numeração das seções.'), campo('titulo', 'texto', 'Título do capítulo.')],
+    campos: [campo('numero', 'texto', 'Número impresso do capítulo.'), campo('prefixo', 'texto', 'Prefixo usado na numeração das seções.'), campo('titulo', 'texto', 'Título do capítulo.'), campo('etiqueta', 'texto', 'Etiqueta LaTeX para referências cruzadas.', { obrigatorio: false })],
     defaults: { numero: '', prefixo: '', titulo: 'Novo capítulo' },
   },
-  secao: { campos: [campo('titulo', 'texto', 'Título da seção.')], defaults: { titulo: 'Nova seção' } },
-  subsecao: { campos: [campo('titulo', 'texto', 'Título da subseção.')], defaults: { titulo: 'Nova subseção' } },
-  subsubsecao: { campos: [campo('titulo', 'texto', 'Título da subsubseção.')], defaults: { titulo: 'Nova subsubseção' } },
-  subsubsubsecao: { campos: [campo('titulo', 'texto', 'Título da subsubsubseção.')], defaults: { titulo: 'Nova subsubsubseção' } },
+  secao: { campos: [campo('titulo', 'texto', 'Título da seção.'), campo('etiqueta', 'texto', 'Etiqueta LaTeX para referências cruzadas.', { obrigatorio: false })], defaults: { titulo: 'Nova seção' } },
+  subsecao: { campos: [campo('titulo', 'texto', 'Título da subseção.'), campo('etiqueta', 'texto', 'Etiqueta LaTeX para referências cruzadas.', { obrigatorio: false })], defaults: { titulo: 'Nova subseção' } },
+  subsubsecao: { campos: [campo('titulo', 'texto', 'Título da subsubseção.'), campo('etiqueta', 'texto', 'Etiqueta LaTeX para referências cruzadas.', { obrigatorio: false })], defaults: { titulo: 'Nova subsubseção' } },
+  subsubsubsecao: { campos: [campo('titulo', 'texto', 'Título da subsubsubseção.'), campo('etiqueta', 'texto', 'Etiqueta LaTeX para referências cruzadas.', { obrigatorio: false })], defaults: { titulo: 'Nova subsubsubseção' } },
   paragrafo: { campos: [campo('texto', 'area', 'Texto corrido; aceita marcação inline.', { inline: true })], defaults: { texto: 'Escreva aqui. Uma linha em branco começa outro parágrafo.' } },
   lista: {
     campos: [campo('itens', 'area', 'Um item por linha.', { inline: true }), campo('estiloNumeracao', 'texto', 'Estilo da lista numerada.', { valores: ['decimal', 'alfabetica'], obrigatorio: false }), campo('marcada', 'simnao', 'Usa marcadores em vez de numeração.', { valores: ['sim', 'nao'] })],
