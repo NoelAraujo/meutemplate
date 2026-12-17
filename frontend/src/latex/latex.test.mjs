@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseLatex } from './parser.mts';
 import { analisarProjetoLatex, ErroImportacaoLatex } from './projeto.mts';
-import { blocosDoProjeto } from './blocos.mts';
+import { apontarImagens, blocosDoProjeto } from './blocos.mts';
 import { criarZip } from './fixtures/corpus.mjs';
 
 const doc = (corpo, preambulo = '\\documentclass{article}') =>
@@ -188,6 +188,15 @@ test('\\ref não repete o nome que o editor já escreve', () => {
   assert.equal(lista[0].texto, 'A \\ref{f} e \\eqref{e}.');
 });
 
+test('subfiguras em TikZ viram uma prancha, com um desenho e uma legenda para cada', () => {
+  const lista = blocos('\\begin{figure}\\subfloat[Antes]{\\begin{tikzpicture}\\draw (0,0);\\end{tikzpicture}\\label{a}}\\hspace{1cm}\\subfloat[Depois]{\\begin{tikzpicture}\\draw (1,1);\\end{tikzpicture}\\label{b}}\\caption{Conjunto}\\label{c}\\end{figure}');
+  assert.deepEqual(lista.map((b) => b.tipo), ['prancha']);
+  assert.equal(lista[0].titulo, 'Conjunto');
+  assert.equal(lista[0].etiqueta, 'c');
+  assert.deepEqual(lista[0].subfiguras.map((f) => [f.legenda, f.etiqueta]), [['Antes', 'a'], ['Depois', 'b']]);
+  assert.match(lista[0].subfiguras[1].tikzFonte, /\\draw \(1,1\)/);
+});
+
 test('figura em TikZ mantém legenda, etiqueta e fonte para compilação sanitizada', () => {
   const lista = blocos('\\begin{figure}\\begin{tikzpicture}\\draw (0,0);\\end{tikzpicture}\\caption{L}\\label{f}\\end{figure}');
   assert.deepEqual(lista.map((b) => b.tipo), ['figura']);
@@ -209,6 +218,35 @@ test('figura com várias subfiguras vira prancha composta com legendas individua
     ['a.png', '**A. Um**'],
     ['b.png', '**B. Dois**'],
   ]);
+});
+
+test('largura das subfiguras: a do LaTeX é da página, a do bloco é da célula', async () => {
+  const importar = async (corpo) => {
+    const projeto = await analisarProjetoLatex(criarZip({ 'main.tex': doc(corpo), 'a.png': PNG, 'b.png': PNG, 'c.png': PNG }));
+    return blocosDoProjeto(projeto, () => 'id').blocks.find((b) => b.tipo === 'prancha').dados;
+  };
+  const larguras = (dados) => dados.linhas.map((l) => l.figura.figuraLargura);
+  const par = await importar('\\begin{figure}\\subfloat[A]{\\includegraphics[width=0.45\\textwidth]{a.png}}\\subfloat[B]{\\includegraphics[width=0.24\\textwidth]{b.png}}\\caption{C}\\end{figure}');
+  assert.deepEqual([par.modelo, larguras(par)], ['duas', ['94', '50']]);
+  // `\\linewidth` dentro da minipage é a largura da minipage.
+  const caixas = await importar('\\begin{figure}\\begin{minipage}{.48\\linewidth}\\includegraphics[width=\\linewidth]{a.png}\\end{minipage}\\begin{minipage}{.48\\linewidth}\\includegraphics[width=.5\\linewidth]{b.png}\\end{minipage}\\caption{C}\\end{figure}');
+  assert.deepEqual(larguras(caixas), ['', '50']);
+  const empilhadas = await importar('\\begin{figure}\\subfloat[A]{\\includegraphics[width=0.8\\textwidth]{a.png}}\\subfloat[B]{\\includegraphics[width=8cm]{b.png}}\\caption{C}\\end{figure}');
+  assert.deepEqual([empilhadas.modelo, larguras(empilhadas)], ['faixas', ['80', '50']]);
+  const trio = await importar('\\begin{figure}' + ['a', 'b', 'c'].map((n) => `\\subfloat[${n}]{\\includegraphics[width=0.32\\textwidth]{${n}.png}}`).join('') + '\\caption{C}\\end{figure}');
+  assert.deepEqual([trio.modelo, larguras(trio)], ['grade-3x1', ['', '', '']]);
+});
+
+test('desenho em TikZ sem largura declarada entra no tamanho natural', () => {
+  const figura = (largura) => ({ id: 'f', tipo: 'figura', dados: { imagem: 'tikz/figura-1.tikz', figuraLargura: largura } });
+  const apontar = (bloco, largura) => apontarImagens([bloco],
+    new Map([['tikz/figura-1.tikz', 'imagens/x.png']]), new Map([['tikz/figura-1.tikz', { largura, altura: 10 }]]))[0].dados;
+  // 945 px a 300 dpi são 8 cm, metade dos 16 cm do texto.
+  assert.equal(apontar(figura(''), 945).figuraLargura, '50');
+  assert.equal(apontar(figura(''), 2500).figuraLargura, '');
+  assert.equal(apontar(figura('100'), 945).figuraLargura, '100', 'a largura do \\resizebox prevalece');
+  const prancha = { id: 'p', tipo: 'prancha', dados: { modelo: 'duas', linhas: ['a', 'b'].map((id) => ({ id, figura: { imagem: 'tikz/figura-1.tikz', figuraLargura: '' } })) } };
+  assert.equal(apontar(prancha, 454).linhas[0].figura.figuraLargura, '50');
 });
 
 test('macro com \\ifstrequal expande o ramo correspondente', () => {

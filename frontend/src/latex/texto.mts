@@ -104,16 +104,36 @@ function converterCitacao({ texto, nome, inicio, fimDoNome }: Comando, ctx: Cont
   return { segmentos: [nome === 'footcite' ? `\\footnote{${saida}}` : saida], fim };
 }
 
-/** Só `width` relativa à página vira largura do bloco; o resto da transformação é avisado. */
-export function figuraDeImagem(imagem: string, opcoes: string, ctx: Contexto): DadosFigura {
+const CENTIMETROS: Record<string, number> = { cm: 1, mm: 0.1, in: 2.54, pt: 2.54 / 72.27, bp: 2.54 / 72 };
+/** Largura do texto numa página A4 com margens de 3 cm e 2 cm (ABNT). */
+export const LARGURA_DO_TEXTO_CM = 16;
+
+/**
+ * Medida do LaTeX como fração da largura do texto da página; `null` quando não dá para saber.
+ * `base` é a largura da caixa em volta: dentro de uma `minipage`, `\linewidth` é a da minipage.
+ */
+export function fracaoDaPagina(medida: string, base = 1): number | null {
+  const relativa = /^\s*([\d.]*)\s*\\(?:text|line|column|paper|h)(?:width|size)/u.exec(medida);
+  if (relativa) return Number(relativa[1] || 1) * base;
+  const absoluta = /^\s*([\d.]+)\s*(cm|mm|in|pt|bp)\b/u.exec(medida);
+  return absoluta ? Number(absoluta[1]) * CENTIMETROS[absoluta[2]] / LARGURA_DO_TEXTO_CM : null;
+}
+
+/** Percentual que vai para o bloco: '' quando a figura ocupa a largura toda ou não declara largura. */
+export function percentualDaFracao(fracao: number | null): string {
+  const percentual = fracao === null ? 100 : Math.round(fracao * 100);
+  return percentual > 0 && percentual < 100 ? String(percentual) : '';
+}
+
+/** Só `width` vira largura do bloco; o resto da transformação é avisado. */
+export function figuraDeImagem(imagem: string, opcoes: string, ctx: Contexto, base = 1): DadosFigura {
   if (/\b(?:angle|trim|clip|viewport)\b/u.test(opcoes)) {
     avisar(ctx, 'imagem_transformada', 'O recorte ou a rotação da imagem não é aplicado; o arquivo entra inteiro.', opcoes);
   }
-  const relativa = /(?:^|,)\s*width\s*=\s*([\d.]*)\s*\\(?:text|line|column|paper)width/u.exec(opcoes);
-  const percentual = relativa ? Math.round(Number(relativa[1] || 1) * 100) : 100;
+  const declarada = /(?:^|,)\s*width\s*=\s*([^,]+)/u.exec(opcoes);
+  const largura = percentualDaFracao(declarada ? fracaoDaPagina(declarada[1], base) : null);
   return {
-    tipo: 'figura', imagem: imagem.trim(), legenda: '', etiqueta: '', credito: '',
-    largura: percentual > 0 && percentual < 100 ? String(percentual) : '',
+    tipo: 'figura', imagem: imagem.trim(), legenda: '', etiqueta: '', credito: '', largura,
   };
 }
 

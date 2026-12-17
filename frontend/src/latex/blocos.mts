@@ -1,10 +1,13 @@
 /** Converte os blocos neutros do parser LaTeX nos tipos de bloco do editor. */
 import { COLUNA, TIPO_BLOCO } from '../constants.ts';
-import { MODELO, modeloParaFiguras } from '../blocks/prancha.mts';
+import { MODELO, largurasDasCelulas, modeloParaFiguras } from '../blocks/prancha.mts';
 import type { LinhaPrancha } from '../blocks/prancha.mts';
+import { PASTA_TIKZ } from './imagens.mts';
+import { LARGURA_DO_TEXTO_CM, percentualDaFracao } from './texto.mts';
 import { normalizarRotuloLatex } from './rotulo.mts';
 import { avisosDeCitacoes, referenciasDeBibTeX } from './bibliografia.mts';
 import type { AvisoImportacaoLatex, BlocoComFonte, FonteLinha, ProjetoLatex } from './projeto.mts';
+import type { DadosFigura } from './tipos.mts';
 
 export interface BlocoImportado {
   id: string;
@@ -39,6 +42,16 @@ function etiquetaDoBloco(
     avisos.push({ codigo, mensagem: 'A etiqueta contém caracteres não suportados e não foi exportada.', trecho: bruta.slice(0, 120) });
   }
   return etiqueta ? { etiqueta } : {};
+}
+
+/** A disposição que as larguras do LaTeX produzem: empilhadas quando duas não cabem na linha, três lado a lado quando cabem. */
+function modeloDasSubfiguras(subfiguras: readonly DadosFigura[]): string {
+  const larguras = subfiguras.map(({ largura }) => Number(largura) / 100);
+  if (larguras.every((largura) => largura > 0)) {
+    if (larguras.slice(1).every((largura, i) => largura + larguras[i] > 1)) return MODELO.FAIXAS;
+    if (larguras.length === 3 && larguras[0] + larguras[1] + larguras[2] <= 1) return MODELO.GRADE_3X1;
+  }
+  return modeloParaFiguras(subfiguras.length, MODELO.UNICA);
 }
 
 function converterBloco(bloco: BlocoComFonte, avisos: AvisoImportacaoLatex[], gerarId: GerarId): Omit<BlocoImportado, 'id'> {
@@ -96,29 +109,33 @@ function converterBloco(bloco: BlocoComFonte, avisos: AvisoImportacaoLatex[], ge
           ...etiquetaDoBloco(bloco.etiqueta, 'etiqueta_figura_invalida', avisos),
         },
       };
-    case 'prancha':
+    case 'prancha': {
+      const modelo = modeloDasSubfiguras(bloco.subfiguras);
+      const celulas = largurasDasCelulas(modelo, bloco.subfiguras.length);
       return {
         tipo: TIPO_BLOCO.PRANCHA,
         dados: {
-          modelo: modeloParaFiguras(bloco.subfiguras.length, MODELO.UNICA),
+          modelo,
           noTexto: true,
           tema: 'claro',
           titulo: bloco.titulo,
           credito: bloco.credito,
           ...etiquetaDoBloco(bloco.etiqueta, 'etiqueta_figura_invalida', avisos),
-          linhas: bloco.subfiguras.map((sub): LinhaPrancha => ({
+          linhas: bloco.subfiguras.map((sub, i): LinhaPrancha => ({
             id: gerarId(),
             figura: {
               tipo: 'imagem',
               imagem: sub.imagem,
               legendaFigura: sub.legenda,
               credito: sub.credito,
-              figuraLargura: sub.largura,
+              // No LaTeX a largura é da página; no bloco, da célula.
+              figuraLargura: sub.largura && percentualDaFracao(Number(sub.largura) / 100 / celulas[i]),
               ...etiquetaDoBloco(sub.etiqueta, 'etiqueta_figura_invalida', avisos),
             },
           })),
         },
       };
+    }
     case 'tabela': {
       const colunas = Math.max(...bloco.linhas.map((linha) => linha.length));
       return {
@@ -181,26 +198,37 @@ export function blocosDoProjeto(projeto: ProjetoLatex, gerarId: GerarId): Result
   return resultado;
 }
 
+/** O desenho em TikZ vira PNG a 300 dpi: os pixels dizem o tamanho que ele tem no PDF. */
+const PIXELS_DO_TEXTO = LARGURA_DO_TEXTO_CM / 2.54 * 300;
+
 /** Aponta cada figura para a URL da imagem já guardada (ou '' quando a imagem não veio no ZIP). */
 export function apontarImagens(
   blocos: readonly BlocoImportado[],
   urlPorArquivoZip: ReadonlyMap<string, string>,
   dimensoesPorArquivoZip?: ReadonlyMap<string, { largura: number; altura: number }>,
 ): BlocoImportado[] {
-  const resolver = (caminhoBruto: unknown) => {
+  const resolver = (caminhoBruto: unknown, largura: unknown, celula = 1) => {
     const caminho = String(caminhoBruto ?? '');
     const url = urlPorArquivoZip.get(caminho) ?? '';
     const dim = url ? dimensoesPorArquivoZip?.get(caminho) : undefined;
-    return { imagem: url, ...(dim ? { imagemLargura: dim.largura, imagemAltura: dim.altura } : {}) };
+    // Sem largura declarada, o TikZ sai no tamanho natural; senão, seria esticado até a margem.
+    const natural = dim && !largura && caminho.startsWith(PASTA_TIKZ)
+      ? percentualDaFracao(dim.largura / PIXELS_DO_TEXTO / celula) : '';
+    return {
+      imagem: url,
+      ...(dim ? { imagemLargura: dim.largura, imagemAltura: dim.altura } : {}),
+      ...(natural ? { figuraLargura: natural } : {}),
+    };
   };
   return blocos.map((bloco) => {
     if (bloco.tipo === TIPO_BLOCO.FIGURA) {
-      return { ...bloco, dados: { ...bloco.dados, ...resolver(bloco.dados.imagem) } };
+      return { ...bloco, dados: { ...bloco.dados, ...resolver(bloco.dados.imagem, bloco.dados.figuraLargura) } };
     }
     if (bloco.tipo === TIPO_BLOCO.PRANCHA && Array.isArray(bloco.dados.linhas)) {
-      const linhas = (bloco.dados.linhas as LinhaPrancha[]).map((linha) => (
+      const celulas = largurasDasCelulas(bloco.dados.modelo, bloco.dados.linhas.length);
+      const linhas = (bloco.dados.linhas as LinhaPrancha[]).map((linha, i) => (
         linha.figura
-          ? { ...linha, figura: { ...linha.figura, ...resolver(linha.figura.imagem) } }
+          ? { ...linha, figura: { ...linha.figura, ...resolver(linha.figura.imagem, linha.figura.figuraLargura, celulas[i]) } }
           : linha
       ));
       return { ...bloco, dados: { ...bloco.dados, linhas } };

@@ -1,6 +1,6 @@
 // filepath: web/src/blocks/registry/prancha-tex.ts
 import { paraLaTeX } from '../../inline.ts';
-import { PADRAO_CREDITO, gradeDoModelo, linhasComFigura, modeloPorId, recorteAtivo, repartirEmColunas, sangrarAtivo, vaoTeX } from '../prancha.mts';
+import { PADRAO_CREDITO, gradeDoModelo, larguraDaCelula, linhasComFigura, modeloPorId, recorteAtivo, repartirEmColunas, sangrarAtivo, vaoTeX } from '../prancha.mts';
 import type { CelulaFigura, LinhaPrancha, Modelo } from '../prancha.mts';
 import { creditoLinha, larguraDaFigura, mostrarTituloDaPrancha } from './desenho.ts';
 import { normalizarEtiquetaLatex } from './comum.ts';
@@ -22,7 +22,7 @@ export function toTeXDaFiguraComposta(b: BlocoComum, perfil?: unknown): string {
   const linhas = grade.length ? grade : Array.from({ length: Math.ceil(figuras.length / 2) }, (_, i) =>
     figuras.slice(i * 2, i * 2 + 2).map(() => composta ? 6 : 12));
   const larguras = linhas.flatMap((spans) => spans.map((span) =>
-    String(Number(((span / 12) * (spans.length > 1 ? 0.96 : 1)).toFixed(4)))));
+    String(Number(larguraDaCelula(spans, span).toFixed(4)))));
   const titulo = paraLaTeX(tituloDaFiguraComposta(d));
   const rotuloAcima = rotuloAcimaDaSubfigura(perfil);
   const partes = ['\\begin{sidefigure}'];

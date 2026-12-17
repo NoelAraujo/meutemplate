@@ -11,6 +11,8 @@ const GRAPHICSPATH = /\\graphicspath\s*\{((?:\s*\{[^{}]*\}\s*)+)\}/gu;
 export const MIME_SVG = 'image/svg+xml';
 export const MIME_PDF = 'application/pdf';
 export const MIME_TIKZ = 'text/x-tikz';
+/** Pasta dos desenhos em TikZ entre os arquivos do projeto importado. */
+export const PASTA_TIKZ = 'tikz/';
 
 /** Os bytes entram como estão no ZIP: transparência, resolução e proporção não mudam. */
 export interface ImagemImportada { mime: string; dados: Uint8Array }
@@ -95,7 +97,7 @@ export function resolverImagens(
       return '';
     }
     contadorTikz += 1;
-    const chave = `tikz/figura-${contadorTikz}.tikz`;
+    const chave = `${PASTA_TIKZ}figura-${contadorTikz}.tikz`;
     const dados = codificador.encode(JSON.stringify(sanitizado.dados));
     assets[chave] = { mime: MIME_TIKZ, dados };
     return chave;

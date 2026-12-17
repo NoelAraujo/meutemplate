@@ -225,6 +225,18 @@ export function gradeDoModelo(modelo: Modelo | null | undefined, quantas: number
   return modelo?.grade || [];
 }
 
+/** Fração da linha que uma célula ocupa: lado a lado, 4% da linha ficam para os vãos. */
+export function larguraDaCelula(linha: readonly number[], span: number): number {
+  return (span / 12) * (linha.length > 1 ? 0.96 : 1);
+}
+
+/** A mesma fração para cada uma das `quantas` figuras do modelo, na ordem em que são desenhadas. */
+export function largurasDasCelulas(modeloId: unknown, quantas: number): number[] {
+  const celulas = gradeDoModelo(modeloPorId(modeloId), quantas)
+    .flatMap((linha) => linha.map((span) => larguraDaCelula(linha, span)));
+  return Array.from({ length: quantas }, (_, i) => celulas[i] ?? 1);
+}
+
 /**
  * O recorte automático está LIGADO nesta prancha?
  *
