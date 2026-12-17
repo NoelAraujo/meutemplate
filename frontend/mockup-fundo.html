@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mockup — Fundos Realistas e Detalhados (MeuTemplate)</title>
+  <style>
+    :root {
+      --bg-panel: #f5f8fa;
+      --bg-rail: #e9eff4;
+      --border: #d2dce6;
+      --text: #163447;
+      --muted: #5a6f82;
+      --accent: #006c65;
+      --accent-soft: #dff1ee;
+    }
+    [data-tema="escuro"] {
+      --bg-panel: #121821;
+      --bg-rail: #0c1017;
+      --border: #233040;
+      --text: #e6eef6;
+      --muted: #8ea3b8;
+      --accent: #38d9c0;
+      --accent-soft: rgba(56, 217, 192, 0.14);
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; height: 100%; overflow: hidden;
+      font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Ubuntu, sans-serif;
+      color: var(--text); background: var(--bg-panel);
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 48px 322px minmax(0, 1fr);
+      height: 100vh;
+    }
+
+    /* Trilho */
+    .rail {
+      background: var(--bg-rail);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; align-items: center;
+      padding: 12px 0; gap: 10px;
+    }
+    .rail-btn {
+      width: 34px; height: 34px; border-radius: 8px;
+      border: 1px solid transparent; background: transparent;
+      color: var(--muted); cursor: pointer;
+      display: grid; place-items: center;
+    }
+    .rail-btn.ativo {
+      background: var(--text); color: #fff;
+      box-shadow: inset -3px -3px 0 var(--accent);
+    }
+    [data-tema="escuro"] .rail-btn.ativo {
+      background: var(--accent); color: #091318;
+      box-shadow: inset -3px -3px 0 rgba(0, 0, 0, 0.25);
+    }
+    .rail-btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* Painel */
+    .painel {
+      background: var(--bg-panel);
+      border-right: 1px solid var(--border);
+      padding: 13px 13px 18px;
+      overflow-y: auto;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .painel-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .painel h1 { margin: 0; font-size: 14px; font-weight: 700; }
+    .badge {
+      font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+      background: var(--accent-soft); color: var(--accent); white-space: nowrap;
+    }
+    .subtitulo { margin: -6px 0 0; font-size: 11.2px; color: var(--muted); }
+    .secao-titulo {
+      font-size: 10px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.06em; color: var(--muted); margin: 2px 0 5px;
+    }
+
+    /* Grade de cenários */
+    .grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .card {
+      border: 1px solid var(--border);
+      background: color-mix(in srgb, var(--bg-panel) 72%, var(--bg-rail));
+      border-radius: 9px; padding: 6px; text-align: left;
+      cursor: pointer; color: var(--text);
+      display: flex; flex-direction: column; gap: 4px;
+      transition: border-color 120ms ease, box-shadow 120ms ease, transform 120ms ease;
+    }
+    .card:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .card.ativo {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 26%, transparent);
+    }
+    .thumb {
+      height: 36px; border-radius: 6px; position: relative; overflow: hidden;
+      border: 1px solid rgba(0,0,0,.15);
+    }
+    .card strong { font-size: 11px; line-height: 1.15; display: block; }
+    .card span { font-size: 9.8px; color: var(--muted); line-height: 1.15; display: block; }
+
+    /* Thumbs */
+    .t-vidraca { background: radial-gradient(circle 12px at 26% 65%, rgba(255,190,95,.75), transparent), radial-gradient(circle 14px at 74% 38%, rgba(86,207,225,.55), transparent), linear-gradient(180deg, #162433, #0b131d); }
+    .t-koi { background: radial-gradient(ellipse 20px 8px at 36% 52%, #ff6b35 0 60%, transparent), radial-gradient(ellipse 14px 6px at 72% 35%, #f7f7f7 0 60%, transparent), linear-gradient(135deg, #0d2a2b, #07191a); }
+    .t-floresta { background: linear-gradient(180deg, #f4c095 0%, #6c8b9c 45%, #1b363d 72%, #0c1d22 100%); }
+    .t-lareira { background: radial-gradient(ellipse 36px 26px at 50% 88%, #fff3b0, #ff7b00 45%, #7a1c00 75%, #160908 100%); }
+    .t-nuvens { background: linear-gradient(180deg, #2d315c 0%, #8c4a6b 40%, #e78a5d 76%, #ffd28a 100%); }
+    .t-neve { background: radial-gradient(circle 28px at 75% 40%, rgba(255,214,138,.55), transparent), linear-gradient(180deg, #0c1729, #1b2e47); }
+    .t-incenso { background: radial-gradient(ellipse 18px 34px at 50% 55%, rgba(210,230,245,.32), transparent), linear-gradient(180deg, #0f1318, #191d24); }
+    .t-nebulosa { background: radial-gradient(circle 22px at 34% 48%, rgba(217,70,239,.65), transparent), radial-gradient(circle 24px at 68% 54%, rgba(45,212,191,.6), transparent), linear-gradient(135deg, #070914, #101528); }
+    .t-aurora { background: linear-gradient(180deg, #06101c 0%, #103843 52%, #07131e 100%); }
+    .t-aurora::after { content: ""; position: absolute; inset: 4px 0 12px; background: linear-gradient(105deg, transparent 15%, rgba(56,239,125,.6), rgba(129,140,248,.5), transparent 85%); filter: blur(4px); }
+    .t-noronha { background: linear-gradient(170deg,#55b5ec 15%,#c8edfa 42%,#04759a 43%,#29d5c3 68%,#fff 70%,#f0cf94 75%); }
+    .t-oceano { background: radial-gradient(circle 8px at 75% 24%, #fff6d1, transparent 70%), linear-gradient(180deg, #071426 0%, #0d2b45 55%, #006c65 100%); }
+    .t-astrolabio { background: radial-gradient(circle at 50% 50%, #1f3042, #0b141f); }
+    .t-astrolabio::before { content: ""; position: absolute; width: 26px; height: 26px; left: 50%; top: 50%; transform: translate(-50%,-50%); border-radius: 50%; border: 1.5px solid #eab04b; box-shadow: 0 0 0 5px rgba(56,217,192,.25); }
+    .t-fluxo { background: radial-gradient(ellipse 55% 40% at 30% 45%, #2ec4b6, transparent), radial-gradient(ellipse 55% 40% at 75% 65%, #f6bd60, transparent), #0d1a26; }
+
+    /* Controles */
+    .grupo {
+      display: flex; flex-direction: column; gap: 8px;
+      padding: 9px 10px; border-radius: 9px;
+      border: 1px solid var(--border);
+      background: color-mix(in srgb, var(--bg-panel) 84%, var(--bg-rail));
+    }
+    .linha-slider { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; align-items: center; font-size: 11.2px; }
+    .linha-slider input[type="range"] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); margin: 0; }
+    .valor { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 10.8px; }
+    .toggle { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.2px; cursor: pointer; }
+    .toggle input { accent-color: var(--accent); width: 15px; height: 15px; cursor: pointer; }
+
+    .descricao {
+      font-size: 11px; color: var(--muted); line-height: 1.42;
+      padding: 8px 10px; border-radius: 8px;
+      background: var(--accent-soft); border-left: 3px solid var(--accent);
+    }
+    .descricao strong { color: var(--text); }
+
+    /* Bancada */
+    .area-wrap { position: relative; overflow: hidden; background: #0b131d; }
+    #canvas-fundo { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+    .barra-demo {
+      position: absolute; top: 12px; right: 16px; z-index: 10;
+      display: flex; gap: 6px; align-items: center;
+    }
+    .chip-demo {
+      border: 1px solid rgba(255,255,255,.22);
+      background: rgba(12, 18, 28, 0.62);
+      backdrop-filter: blur(10px);
+      color: #f3f7fa; font-size: 11px; font-weight: 600;
+      padding: 6px 11px; border-radius: 999px; cursor: pointer;
+    }
+    .chip-demo:hover { background: rgba(0, 108, 101, 0.88); }
+
+    .area-scroll {
+      position: relative; z-index: 2;
+      height: 100%; overflow: auto;
+      padding: 44px 28px 64px;
+      display: flex; justify-content: center; align-items: flex-start; gap: 24px;
+      transition: opacity 280ms ease, transform 280ms ease;
+    }
+    .esconder-folhas .area-scroll { opacity: 0; transform: translateY(14px) scale(0.98); pointer-events: none; }
+
+    .papel {
+      width: 440px; min-height: 615px; flex-shrink: 0;
+      background: #ffffff; color: #163447; border-radius: 6px;
+      box-shadow: 0 24px 56px -14px rgba(2, 8, 16, 0.56), 0 3px 10px rgba(2, 8, 16, 0.22);
+      padding: 36px 40px 32px; position: relative;
+      font-family: Georgia, "Times New Roman", serif;
+    }
+    .papel-cabecalho {
+      display: flex; justify-content: space-between;
+      font-family: system-ui, sans-serif; font-size: 9.5px; font-weight: 700;
+      letter-spacing: 0.08em; color: #006c65;
+      border-bottom: 1px solid #d5e2e0; padding-bottom: 6px; margin-bottom: 20px;
+    }
+    .papel-cabecalho span:last-child { color: #5b7083; font-weight: 500; letter-spacing: 0; }
+    .papel h2 { font-family: system-ui, sans-serif; font-size: 18.5px; margin: 0 0 11px; color: #163447; }
+    .papel h2 .num { color: #006c65; margin-right: 6px; }
+    .papel p { font-size: 12.2px; line-height: 1.65; margin: 0 0 11px; text-align: justify; }
+    .caixa-nota {
+      background: #ecf5f3; border-left: 3px solid #006c65; border-radius: 0 6px 6px 0;
+      padding: 9px 13px; margin: 14px 0;
+      font-family: system-ui, sans-serif; font-size: 11.2px; line-height: 1.48; color: #1f3c4d;
+    }
+    .caixa-nota strong { color: #006c65; display: block; margin-bottom: 3px; }
+    .papel-editavel { outline: none; border-radius: 4px; padding: 4px 6px; margin: 0 -6px 11px; }
+    .papel-editavel:focus { background: rgba(0, 108, 101, 0.08); }
+    .papel-rodape {
+      position: absolute; left: 40px; right: 40px; bottom: 18px;
+      display: flex; justify-content: space-between;
+      font-family: system-ui, sans-serif; font-size: 9.5px; color: #5b7083;
+    }
+    .papel-rodape strong { color: #006c65; }
+    .uma-pagina .papel.segunda { display: none; }
+    @media (max-width: 1280px) { .papel.segunda { display: none; } }
+  </style>
+</head>
+<body data-tema="escuro">
+  <div class="app">
+    <nav class="rail" aria-label="Abas laterais">
+      <button class="rail-btn" title="Estrutura"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6M9 16h6"/></svg></button>
+      <button class="rail-btn" title="Inspetor"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg></button>
+      <button class="rail-btn ativo" title="Ambiente da bancada"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1.4-3.4 1.5 1.5 0 0 1 1.1-2.6H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8Z"/><circle cx="7" cy="10" r=".8"/><circle cx="10" cy="6.5" r=".8"/><circle cx="15" cy="7" r=".8"/></svg></button>
+    </nav>
+
+    <aside class="painel">
+      <div class="painel-topo">
+        <h1>Ambientes realistas</h1>
+        <span class="badge" id="badge-status">Em movimento</span>
+      </div>
+      <p class="subtitulo">Use <b>Ver só o fundo</b> no canto superior direito para inspecionar os detalhes em tela cheia.</p>
+
+      <div>
+        <div class="secao-titulo">Novos — Realistas &amp; Detalhados</div>
+        <div class="grade" id="cenas">
+          <button class="card ativo" data-cena="vidraca">
+            <div class="thumb t-vidraca"></div>
+            <strong>Café na chuva</strong>
+            <span>Vidro embaçado + rastro real</span>
+          </button>
+          <button class="card" data-cena="noronha">
+            <div class="thumb t-noronha"></div>
+            <strong>Cacimba do Padre</strong>
+            <span>Fernando de Noronha · PE</span>
+          </button>
+          <button class="card" data-cena="koi">
+            <div class="thumb t-koi"></div>
+            <strong>Lago de carpas Koi</strong>
+            <span>Peixes articulados + pedras</span>
+          </button>
+          <button class="card" data-cena="floresta">
+            <div class="thumb t-floresta"></div>
+            <strong>Floresta com neblina</strong>
+            <span>Pinheiros, névoa e raios de sol</span>
+          </button>
+          <button class="card" data-cena="lareira">
+            <div class="thumb t-lareira"></div>
+            <strong>Lareira à noite</strong>
+            <span>Chamas, brasas e faíscas</span>
+          </button>
+          <button class="card" data-cena="nuvens">
+            <div class="thumb t-nuvens"></div>
+            <strong>Pôr do sol e nuvens</strong>
+            <span>Cúmulos dourados + crepúsculo</span>
+          </button>
+          <button class="card" data-cena="neve">
+            <div class="thumb t-neve"></div>
+            <strong>Neve no lampião</strong>
+            <span>Cone de luz + 4 camadas de neve</span>
+          </button>
+          <button class="card" data-cena="incenso">
+            <div class="thumb t-incenso"></div>
+            <strong>Fumaça de incenso</strong>
+            <span>Vórtices sedosos + brasa</span>
+          </button>
+          <button class="card" data-cena="nebulosa">
+            <div class="thumb t-nebulosa"></div>
+            <strong>Espaço profundo</strong>
+            <span>Nebulosa Hubble + estrelas</span>
+          </button>
+
+          <button class="card" data-cena="aurora">
+            <div class="thumb t-aurora"></div>
+            <strong>Aurora no fiorde</strong>
+            <span>Véus refletidos no lago</span>
+          </button>
+          <button class="card" data-cena="oceano">
+            <div class="thumb t-oceano"></div>
+            <strong>Mar sob o luar</strong>
+            <span>Reflexo da lua + bioluminescência</span>
+          </button>
+          <button class="card" data-cena="astrolabio">
+            <div class="thumb t-astrolabio"></div>
+            <strong>Astrolábio dourado</strong>
+            <span>Filigrana, órbitas e constelações</span>
+          </button>
+          <button class="card" data-cena="fluxo">
+            <div class="thumb t-fluxo"></div>
+            <strong>Seda de tinta</strong>
+            <span>Fluxo fluido + turbilhão</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="grupo">
+        <div class="secao-titulo" style="margin:0">Ajustes</div>
+        <label class="linha-slider">
+          <span>Velocidade</span>
+          <span class="valor" id="val-velocidade">1.0×</span>
+          <input type="range" id="ctrl-velocidade" min="20" max="180" value="100" />
+        </label>
+        <label class="linha-slider">
+          <span>Escurecer fundo (foco)</span>
+          <span class="valor" id="val-veu">0%</span>
+          <input type="range" id="ctrl-veu" min="0" max="65" value="0" />
+        </label>
+        <label class="toggle">
+          <span>Interagir com o mouse</span>
+          <input type="checkbox" id="ctrl-mouse" checked />
+        </label>
+        <label class="toggle">
+          <span>Pausar enquanto digito</span>
+          <input type="checkbox" id="ctrl-digitar" checked />
+        </label>
+      </div>
+
+      <div class="descricao" id="descricao-cena">
+        <strong>Café na chuva:</strong> cada gota escorre pelo vidro embaçado limpando a condensação atrás de si, com fusão de gotas, brilho especular e luzes quentes desfocadas lá fora.
+      </div>
+    </aside>
+
+    <main class="area-wrap" id="area-wrap">
+      <canvas id="canvas-fundo" aria-hidden="true"></canvas>
+
+      <div class="barra-demo">
+        <button class="chip-demo" id="btn-folhas">👁 Ver só o fundo</button>
+        <button class="chip-demo" id="btn-tema">☀ Painel claro</button>
+        <button class="chip-demo" id="btn-pausa">⏸ Pausar</button>
+        <button class="chip-demo" id="btn-paginas">2 páginas</button>
+      </div>
+
+      <div class="area-scroll" id="area-scroll">
+        <article class="papel">
+          <div class="papel-cabecalho">
+            <span>NUWELL / S-SCORE</span>
+            <span>Da informação à leitura</span>
+          </div>
+          <h2><span class="num">1</span>Quantificação da carga visual</h2>
+          <p class="papel-editavel" contenteditable="true" spellcheck="false">
+            Clique aqui e digite para testar a pausa automática. Experimente também clicar em "Ver só o fundo" e mexer o mouse no Lago de carpas Koi, na Fumaça de incenso, no Café na chuva ou na Lareira.
+          </p>
+          <div class="caixa-nota">
+            <strong>Detalhamento + conforto visual</strong>
+            Use o controle <em>Escurecer fundo (foco)</em> para deixar o cenário bem discreto atrás da folha quando quiser máxima concentração, sem desligar a atmosfera.
+          </div>
+          <p>
+            Cada ambiente usa camadas de profundidade, iluminação volumétrica e física própria — renderizados em tempo real sem nenhum vídeo pesado para baixar.
+          </p>
+          <div class="papel-rodape">
+            <strong>Quantificação da carga visual e informacional em slides</strong>
+            <span>1</span>
+          </div>
+        </article>
+
+        <article class="papel segunda">
+          <div class="papel-cabecalho">
+            <span>NUWELL / S-SCORE</span>
+            <span>Avaliação experimental</span>
+          </div>
+          <h2><span class="num">2</span>Atmosfera sem peso</h2>
+          <p>
+            O navegador reutiliza partes do cenário, como as pedras do lago e os pinheiros. Com WebGL 2, ele também calcula a luz e os reflexos a cada quadro.
+          </p>
+          <p>
+            No Lago de carpas Koi, cada peixe tem coluna articulada de 10 segmentos, nadadeiras peitorais, cauda fluida e sombra projetada no leito de pedras.
+          </p>
+          <div class="papel-rodape">
+            <strong>Quantificação da carga visual e informacional em slides</strong>
+            <span>2</span>
+          </div>
+        </article>
+      </div>
+    </main>
+  </div>
+
+  <script type="module">
+    import { criarAmbiente } from './src/ui/ambientes/motor.js';
+    const body = document.body;
+    const areaWrap = document.getElementById('area-wrap');
+    const areaScroll = document.getElementById('area-scroll');
+    const canvas = document.getElementById('canvas-fundo');
+    const badgeStatus = document.getElementById('badge-status');
+    const descEl = document.getElementById('descricao-cena');
+    const btnFolhas = document.getElementById('btn-folhas');
+    const btnTema = document.getElementById('btn-tema');
+    const btnPausa = document.getElementById('btn-pausa');
+    const btnPaginas = document.getElementById('btn-paginas');
+
+    const DESCRICOES = {
+      vidraca: '<strong>Café na chuva:</strong> gotas escorrem pelo vidro embaçado limpando a condensação, fundindo-se quando se encontram, sobre luzes quentes desfocadas e chuva lá fora.',
+      koi: '<strong>Lago de carpas Koi:</strong> carpas com coluna articulada de 10 segmentos, nadadeiras e sombra sobre leito de pedras, folhas de lótus e ondulações ao mover o mouse.',
+      floresta: '<strong>Floresta com neblina:</strong> 4 planos de montanhas e pinheiros em paralaxe, bancos de névoa volumétrica, raios de sol oblíquos, pólen iluminado e pássaros distantes.',
+      lareira: '<strong>Lareira à noite:</strong> parede de tijolos iluminada pelo clarão pulsante do fogo, toras em brasa, chamas em múltiplas camadas, faíscas subindo e fumaça quente.',
+      nuvens: '<strong>Pôr do sol e nuvens:</strong> cúmulos volumétricos com bordas douradas e base violeta, raios crepusculares saindo do sol baixo e deriva lenta no horizonte.',
+      neve: '<strong>Neve no lampião:</strong> poste noturno projetando cone de luz dourada quente, 4 camadas de flocos com profundidade de campo e rajadas suaves de vento.',
+      incenso: '<strong>Fumaça de incenso:</strong> ponta de incenso em brasa liberando filamentos translúcidos de fumaça que formam vórtices e se abrem quando o cursor passa.',
+      nebulosa: '<strong>Espaço profundo:</strong> nuvens cósmicas em camadas (estilo Hubble), estrelas com temperatura de cor realista, picos de difração e meteoros ocasionais.',
+      aurora: '<strong>Aurora no fiorde:</strong> céu estrelado, estrelas cadentes, cortinas de aurora boreal e reflexo cintilante nas águas calmas de um fiorde.',
+      noronha: '<strong>Cacimba do Padre, PE</strong> — os Dois Irmãos vistos da areia, com ondas turquesa e espuma na maré.',
+      oceano: '<strong>Mar sob o luar:</strong> luar atravessando nuvens em movimento e reflexos prateados na superfície ondulada do mar.',
+      astrolabio: '<strong>Astrolábio dourado:</strong> anéis graduados em latão, filigranas, linhas de constelação e planetas orbitando com rastros luminosos.',
+      fluxo: '<strong>Seda de tinta:</strong> centenas de filamentos luminosos fluindo num campo vetorial contínuo com redemoinho interativo.',
+    };
+
+    let cena = 'vidraca';
+    let velocidade = 1.0;
+    let veu = 0;
+    let reagirMouse = true;
+    let pausarAoDigitar = true;
+    let pausadoManual = false;
+    let pausadoDigitando = false;
+    const opcoes = () => ({ cena, velocidade, veu, mouse: reagirMouse, digitar: pausarAoDigitar, pausado: pausadoManual });
+    const ambiente = criarAmbiente(canvas, areaWrap, opcoes(), pausa => {
+      pausadoDigitando = pausa;
+      atualizarStatus();
+    });
+    function atualizarStatus() {
+      badgeStatus.textContent = pausadoDigitando ? 'Pausado (digitando)' : pausadoManual ? 'Pausado' : 'Em movimento';
+      btnPausa.textContent = pausadoManual ? '▶ Retomar' : '⏸ Pausar';
+    }
+
+    document.getElementById('cenas').addEventListener('click', (e) => {
+      const card = e.target.closest('.card');
+      if (!card) return;
+      document.querySelectorAll('.card').forEach(c => c.classList.toggle('ativo', c === card));
+      cena = card.dataset.cena;
+      descEl.innerHTML = DESCRICOES[cena];
+      ambiente.configurar(opcoes());
+    });
+
+    document.getElementById('ctrl-velocidade').addEventListener('input', (e) => {
+      velocidade = Number(e.target.value) / 100;
+      ambiente.configurar(opcoes());
+      document.getElementById('val-velocidade').textContent = `${velocidade.toFixed(1)}×`;
+    });
+
+    document.getElementById('ctrl-veu').addEventListener('input', (e) => {
+      veu = Number(e.target.value) / 100;
+      ambiente.configurar(opcoes());
+      document.getElementById('val-veu').textContent = `${e.target.value}%`;
+    });
+
+    document.getElementById('ctrl-mouse').addEventListener('change', (e) => { reagirMouse = e.target.checked; ambiente.configurar(opcoes()); });
+    document.getElementById('ctrl-digitar').addEventListener('change', (e) => {
+      pausarAoDigitar = e.target.checked;
+      ambiente.configurar(opcoes());
+    });
+
+    btnFolhas.addEventListener('click', () => {
+      const esc = areaWrap.classList.toggle('esconder-folhas');
+      btnFolhas.textContent = esc ? '📄 Mostrar folhas' : '👁 Ver só o fundo';
+    });
+
+    btnTema.addEventListener('click', () => {
+      const escuro = body.dataset.tema === 'escuro';
+      body.dataset.tema = escuro ? 'claro' : 'escuro';
+      btnTema.textContent = escuro ? '🌙 Painel escuro' : '☀ Painel claro';
+    });
+
+    btnPausa.addEventListener('click', () => {
+      pausadoManual = !pausadoManual;
+      ambiente.configurar(opcoes());
+      atualizarStatus();
+    });
+
+    btnPaginas.addEventListener('click', () => {
+      const uma = areaScroll.classList.toggle('uma-pagina');
+      btnPaginas.textContent = uma ? '1 página' : '2 páginas';
+    });
+
+    atualizarStatus();
+  </script>
+</body>
+</html>
