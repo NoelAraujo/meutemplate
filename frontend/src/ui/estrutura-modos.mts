@@ -229,6 +229,26 @@ export function criarModosEstrutura(opcoes: OpcoesModosEstrutura) {
     }
   }
 
+  /** Folha (0-based) que o leitor está vendo, vinda do navegador de páginas. */
+  let folhaVisivel = 0;
+
+  /** Destaca a miniatura da folha visível e a traz para a vista, sem roubar o foco. */
+  function acompanharFolha(rolar: boolean): void {
+    if (modo !== 'paginas' || elVista!.hidden) return;
+    let alvo: HTMLElement | null = null;
+    for (const card of elVista!.querySelectorAll<HTMLElement>('.estrutura-mini-pag')) {
+      const atual = card.querySelector<HTMLElement>('.estrutura-mini-folha')?.dataset.indiceFolha === String(folhaVisivel);
+      card.classList.toggle('atual', atual);
+      if (atual) { card.setAttribute('aria-current', 'page'); alvo = card; } else card.removeAttribute('aria-current');
+    }
+    if (rolar) alvo?.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+  }
+
+  window.addEventListener('artbook:pagina-visivel', (e) => {
+    folhaVisivel = (e as CustomEvent<{ indice: number }>).detail.indice;
+    acompanharFolha(true);
+  });
+
   let obsMiniaturas: IntersectionObserver | null = null;
 
   function desconectarMiniaturas(): void {
@@ -323,6 +343,7 @@ export function criarModosEstrutura(opcoes: OpcoesModosEstrutura) {
       return;
     }
     elVista!.append(grade);
+    acompanharFolha(true);
 
     const raizScroll = elVista!.closest('.painel') ?? null;
     if (typeof IntersectionObserver !== 'undefined') {

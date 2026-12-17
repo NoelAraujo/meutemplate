@@ -409,6 +409,8 @@ export function criarNavegador(
     elInput.value = total ? String(indiceVisivel + 1) : '';
     elInput.placeholder = total ? '' : '—';
     ajustarLarguraDoChip();
+    // A Estrutura (modo Páginas) acompanha a folha que o leitor está vendo.
+    window.dispatchEvent(new CustomEvent('artbook:pagina-visivel', { detail: { indice: indiceVisivel } }));
     const semTotal = !total;
     const anterior = revistaAtiva() ? indiceAberturaAdjacente(indiceVisivel, -1) : indiceVisivel - 1;
     const proxima = revistaAtiva() ? indiceAberturaAdjacente(indiceVisivel, 1) : indiceVisivel + 1;

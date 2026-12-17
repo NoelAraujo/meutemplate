@@ -539,6 +539,8 @@ textarea { resize: vertical; min-height: 4.5em; line-height: 1.45; }
 }
 .estrutura-mini-pag:hover { border-color: var(--ui-acento); }
 .estrutura-mini-pag[aria-selected="true"] { border-color: var(--ui-acento); background: var(--ui-acento-fraco); }
+/* A folha que está na tela do leitor: contorno forte, sem mudar o fundo da selecionada. */
+.estrutura-mini-pag.atual { border-color: var(--ui-acento); box-shadow: 0 0 0 2px var(--ui-acento); }
 .estrutura-mini-folha {
   position: relative; display: block;
   aspect-ratio: 210 / 297; width: 100%; padding: 0; box-sizing: border-box;
