@@ -399,7 +399,13 @@ function parseBlocos(texto: string, base: number, ctx: Contexto): BlocoLatex[] {
 /** Metadados do preâmbulo; os avisos daqui não interessam ao relatório. */
 function lerMetadados(texto: string): DocumentoLatex['meta'] {
   const ler = (comando: string): string | undefined => {
-    const valor = extrairComando(texto, comando)?.argumentos[0];
+    // Classe institucional parte o valor: `\author{Nome}{Sobrenome}` e `\date{11}{Junho}{2026}` na ita.cls.
+    const achado = new RegExp(`\\\\${comando}(?![A-Za-z@])\\s*(?:\\[[^\\]]*\\]\\s*)?`, 'u').exec(texto);
+    const grupos: string[] = [];
+    for (let grupo = achado && lerGrupo(texto, achado.index + achado[0].length); grupo; grupo = lerGrupo(texto, grupo.fim)) {
+      grupos.push(grupo.conteudo);
+    }
+    const valor = grupos.join(' ').trim();
     return (valor && textoInline(valor.replace(/\s*\\and(?![A-Za-z])/gu, ', '), criarContexto(false))) || undefined;
   };
   const data = ler('date');

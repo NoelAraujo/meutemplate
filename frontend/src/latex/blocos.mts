@@ -145,7 +145,8 @@ function blocosDeCabecalho(projeto: ProjetoLatex): Array<Omit<BlocoImportado, 'i
   const primeiro = projeto.blocos[0];
   const tituloJaNoCorpo = !!titulo && primeiro?.tipo === 'titulo' && primeiro.titulo === titulo;
   return [
-    ...(titulo && !tituloJaNoCorpo ? [{ tipo: TIPO_BLOCO.CAPITULO, dados: { numero: '', prefixo: '', titulo } }] : []),
+    // Sem número: o título do trabalho como capítulo 1 empurrava a Introdução para 2.
+    ...(titulo && !tituloJaNoCorpo ? [{ tipo: TIPO_BLOCO.CAPITULO, dados: { numero: '', prefixo: '', titulo, semNumero: true } }] : []),
     ...(autores ? [{ tipo: TIPO_BLOCO.PARAGRAFO, dados: { texto: autores } }] : []),
   ];
 }

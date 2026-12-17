@@ -4,8 +4,9 @@ import { lerGrupo, pularEspacos } from './leitura.mts';
 const LIMITE_TEXTO_EXPANDIDO = 5_000_000;
 const PASSADAS_DE_MACROS = 8;
 
-interface Macro { quantidade: number; padrao: string | null; corpo: string; expansivel?: boolean }
+interface Macro { quantidade: number; padrao: string | null; corpo: string }
 interface MacroLida { nome: string; macro: Macro; fim: number }
+interface Definicao extends MacroLida { inicio: number }
 type Intervalo = [inicio: number, fim: number];
 
 const DEFINICAO = /\\(newcommand|renewcommand|providecommand|DeclareRobustCommand|DeclareMathOperator|def)(\*?)(?![A-Za-z])/gu;
@@ -45,23 +46,65 @@ function lerOperador(texto: string, nome: string, inicio: number, estrela: strin
   return corpo && { nome, macro: { quantidade: 0, padrao: null, corpo: `\\operatorname${estrela}{${corpo.conteudo}}` }, fim: corpo.fim };
 }
 
-function lerMacros(preambulo: string): Map<string, Macro> {
-  const macros = new Map<string, Macro>();
+/**
+ * Comandos que fazem do corpo da macro uma IMPLEMENTAÇÃO, e não um texto: atribuições e
+ * olhadas à frente do TeX. Expandir `\cite` do abntcite.sty
+ * (`\let\@cite\ABCI@cite\@ifnextchar[{…}{…}`) punha esse código no lugar de cada citação.
+ */
+const PRIMITIVA = /\\(?:let|futurelet|[gex]?def|global|long|csname|expandafter|noexpand|begingroup|endgroup)(?![A-Za-z@])/u;
+
+// Não escolher um ramo de condicional TeX sem interpretar a semântica do pacote,
+// exceto `\ifstrequal{a}{b}{sim}{nao}` (etoolbox), que é comparação pura de strings.
+const CONDICIONAL = /\\(?:(?!ifstrequal(?![A-Za-z@]))if[A-Za-z@]*|else|fi)(?![A-Za-z@])/u;
+
+function listarDefinicoes(texto: string): Definicao[] {
+  const definicoes: Definicao[] = [];
   const definicao = new RegExp(DEFINICAO);
-  for (let achado = definicao.exec(preambulo); achado; achado = definicao.exec(preambulo)) {
+  for (let achado = definicao.exec(texto); achado; achado = definicao.exec(texto)) {
     const [, comando, estrela] = achado;
-    const alvo = lerNome(preambulo, pularEspacos(preambulo, definicao.lastIndex));
+    const alvo = lerNome(texto, pularEspacos(texto, definicao.lastIndex));
     if (!alvo) continue;
     let lida: MacroLida | null;
-    if (comando === 'def') lida = lerDef(preambulo, alvo.nome, alvo.fim);
-    else if (comando === 'DeclareMathOperator') lida = lerOperador(preambulo, alvo.nome, alvo.fim, estrela);
-    else lida = lerNewcommand(preambulo, alvo.nome, alvo.fim);
+    if (comando === 'def') lida = lerDef(texto, alvo.nome, alvo.fim);
+    else if (comando === 'DeclareMathOperator') lida = lerOperador(texto, alvo.nome, alvo.fim, estrela);
+    else lida = lerNewcommand(texto, alvo.nome, alvo.fim);
     if (!lida) continue;
-    // Não escolher um ramo de condicional TeX sem interpretar a semântica do pacote,
-    // exceto `\ifstrequal{a}{b}{sim}{nao}` (etoolbox), que é comparação pura de strings.
-    const expansivel = !/\\(?:(?!ifstrequal(?![A-Za-z@]))if[A-Za-z@]*|else|fi)(?![A-Za-z@])/u.test(lida.macro.corpo);
-    macros.set(lida.nome, { ...lida.macro, expansivel });
+    definicoes.push({ ...lida, inicio: achado.index });
     definicao.lastIndex = lida.fim;
+  }
+  return definicoes;
+}
+
+/**
+ * Definições feitas no CORPO (`\newcommand{\perfil}[3]{\begin{figure}…}` no alto de um
+ * capítulo). Só as que valem para o documento todo: definidas uma vez e sem
+ * correspondente no preâmbulo. A redefinida no meio do texto depende da posição, e fica como está.
+ */
+function definicoesDoCorpo(corpo: string, doPreambulo: Definicao[]): Definicao[] {
+  const todas = listarDefinicoes(corpo);
+  if (!todas.length) return [];
+  const vezes = new Map<string, number>();
+  for (const { nome } of [...doPreambulo, ...todas]) vezes.set(nome, (vezes.get(nome) ?? 0) + 1);
+  const literais = intervalosLiterais(corpo);
+  return todas.filter(({ nome, inicio }) => vezes.get(nome) === 1
+    && !literais.some(([de, ate]) => inicio >= de && inicio < ate));
+}
+
+/** As macros que são texto. Comando interno (`\x@y`) só passa quando também é uma delas. */
+function macrosDeTexto(definicoes: Definicao[]): Map<string, Macro> {
+  const macros = new Map<string, Macro>();
+  for (const { nome, macro } of definicoes) macros.set(nome, macro);
+  for (const [nome, { corpo }] of macros) {
+    if (CONDICIONAL.test(corpo) || PRIMITIVA.test(corpo)) macros.delete(nome);
+  }
+  for (let mudou = true; mudou;) {
+    mudou = false;
+    for (const [nome, { corpo }] of macros) {
+      const internos = corpo.match(/\\[A-Za-z]*@[A-Za-z@]*/gu) ?? [];
+      if (internos.every((interno) => macros.has(interno.slice(1)))) continue;
+      macros.delete(nome);
+      mudou = true;
+    }
   }
   return macros;
 }
@@ -180,15 +223,33 @@ function expandirIfstrequal({ texto, mapa }: { texto: string; mapa: number[] }):
   return { texto: partes.join(''), mapa: mapaNovo };
 }
 
-/** Expande macros simples do preâmbulo (com argumento opcional padrão), mantendo o mapa de posições. */
+/** Tira do texto as definições já lidas: o corpo delas não é conteúdo do documento. */
+function semDefinicoes(texto: string, definicoes: Definicao[]): { texto: string; mapa: number[] } {
+  const partes: string[] = [];
+  const mapa: number[] = [];
+  let cursor = 0;
+  const copiarAte = (fim: number): void => {
+    partes.push(texto.slice(cursor, fim));
+    for (let i = cursor; i < fim; i++) mapa.push(i);
+  };
+  for (const { inicio, fim } of definicoes) {
+    copiarAte(inicio);
+    cursor = fim;
+  }
+  copiarAte(texto.length);
+  return { texto: partes.join(''), mapa };
+}
+
+/** Expande as macros de texto do preâmbulo e do próprio corpo, mantendo o mapa de posições. */
 export function expandirMacros(texto: string, preambulo: string): TextoComMapa {
-  const macros = lerMacros(preambulo);
-  if (!macros.size && !texto.includes('\\ifstrequal')) return { texto, mapa: null };
-  let atual = { texto, mapa: Array.from({ length: texto.length }, (_, i) => i) };
+  const doPreambulo = listarDefinicoes(preambulo);
+  const doCorpo = definicoesDoCorpo(texto, doPreambulo);
+  const macros = macrosDeTexto([...doPreambulo, ...doCorpo]);
+  if (!macros.size && !doCorpo.length && !texto.includes('\\ifstrequal')) return { texto, mapa: null };
+  let atual = semDefinicoes(texto, doCorpo);
   for (let passada = 0; passada < PASSADAS_DE_MACROS; passada++) {
     let mudou = false;
     for (const [nome, macro] of macros) {
-      if (!macro.expansivel) continue;
       const expandido = expandirUma(atual, nome, macro);
       if (!expandido) continue;
       if (expandido.texto.length > LIMITE_TEXTO_EXPANDIDO) {

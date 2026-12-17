@@ -101,6 +101,39 @@ test('macro com condicional TeX não é parcialmente expandida', () => {
   assert.doesNotMatch(resultado.blocos[0].texto, /\\ifnum/u);
 });
 
+test('\\cite redefinido por pacote do projeto continua citação, e não vira o código do pacote', () => {
+  const pacote = [
+    '\\DeclareRobustCommand\\cite{%', '  \\let\\@cite\\ABCI@cite%',
+    '  \\@ifnextchar[{\\@tempswatrue\\@citex}{\\@tempswafalse\\@citex[]}}',
+    '\\renewcommand{\\author}[2]{\\gdef\\@authorfirst{#1}\\gdef\\@authorlast{#2}}',
+    '\\newcommand{\\nome@interno}{Projeto}', '\\newcommand{\\projeto}{\\nome@interno{} Alfa}',
+    '\\newcommand{\\rodape}{\\outra@coisa}',
+  ].join('\n');
+  const preambulo = '\\documentclass{article}\n\\title{T}\n\\author{Ana}{Maria Silva}\n\\date{11}{Junho}{2026}';
+  const resultado = parseLatex(doc('Ver \\cite{a}, do \\projeto.', preambulo), pacote);
+  assert.equal(resultado.blocos[0].texto, 'Ver \\cite{a}, do Projeto Alfa.');
+  assert.deepEqual(resultado.citacoes, ['a']);
+  assert.deepEqual([resultado.meta.autores, resultado.meta.data], ['Ana Maria Silva', '11 Junho 2026']);
+});
+
+test('macro definida no corpo do documento é expandida, e a definição não vira conteúdo', () => {
+  const fonte = doc([
+    '\\newcommand{\\perfil}[2]{%', '\\begin{figure}', '\\subfloat[Um]{\\includegraphics{#1_a.png}}',
+    '\\subfloat[Dois]{\\includegraphics{#1_b.png}}', '\\caption{#2}', '\\label{fig:#1}', '\\end{figure}}',
+    '', 'Texto.', '', '\\perfil{exp}{Legenda}',
+  ].join('\n'));
+  const { blocos: lista } = parseLatex(fonte);
+  assert.deepEqual(lista.map((b) => b.tipo), ['paragrafo', 'prancha']);
+  assert.deepEqual([lista[1].titulo, lista[1].etiqueta], ['Legenda', 'fig:exp']);
+  assert.deepEqual(lista[1].subfiguras.map((f) => f.imagem), ['exp_a.png', 'exp_b.png']);
+  assert.ok(fonte.slice(lista[1].origem).startsWith('\\perfil{exp}'), 'a origem aponta para a chamada');
+});
+
+test('macro redefinida no meio do corpo não é expandida com o valor errado', () => {
+  const { blocos: lista } = parseLatex(doc('\\newcommand{\\fase}{um}A \\fase.\n\n\\renewcommand{\\fase}{dois}B \\fase.'));
+  assert.doesNotMatch(lista.map((b) => b.texto).join(' '), /A dois|B um/u);
+});
+
 test('expansão de macros não altera código literal ou comandos verbatim inline', () => {
   const preambulo = [
     '\\documentclass{article}',
