@@ -74,6 +74,8 @@ const campo = (chave: string, tipo: CampoCatalogo['tipo'], descricao: string,
   opcoes: Partial<CampoCatalogo> = {}): CampoCatalogo => Object.freeze({
   chave, tipo, obrigatorio: true, descricao, ...opcoes,
 });
+
+const semNumero = campo('semNumero', 'booleano', 'Título sem número, fora da contagem (ex.: Resumo).', { obrigatorio: false });
 const camposPorDefaults = (defaults: Record<string, unknown>, descricao: string): CampoCatalogo[] => (
   Object.entries(defaults).map(([chave, valor]) => campo(chave,
       // `null` = três estados (sim/não/automático): o default nulo diz que o
@@ -90,15 +92,25 @@ const ano = String(new Date().getFullYear());
 const linguagem = 'Julia';
 const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = {
   'pretextuais-fapesp': { campos: [], defaults: { titulo: '', tituloIngles: '', pesquisador: '', instituicao: '', candidato: '', modalidade: 'Mestrado', resumo: '', abstract: '' } },
-  capa: { campos: [], defaults: { etiqueta: '', titulo: '', subtitulo: '', descricao: '', data: '' } },
+  capa: {
+    campos: [
+      campo('etiqueta', 'texto', 'Categoria ou selo acima do título (ex.: WHITE PAPER).', { inline: true }),
+      campo('titulo', 'area', 'Título do documento.', { inline: true }),
+      campo('subtitulo', 'texto', 'Subtítulo.', { inline: true }),
+      campo('descricao', 'texto', 'Tipo do documento ou autoria.', { inline: true }),
+      campo('data', 'texto', 'Data impressa no pé da capa.', { inline: true }),
+      campo('cabecalho', 'texto', 'Texto à esquerda no topo das páginas do Nuwell-Report; vazio usa a etiqueta.', { obrigatorio: false }),
+    ],
+    defaults: { etiqueta: '', titulo: '', subtitulo: '', descricao: '', data: '' },
+  },
   capitulo: {
-    campos: [campo('numero', 'texto', 'Número impresso do capítulo.'), campo('prefixo', 'texto', 'Prefixo usado na numeração das seções.'), campo('titulo', 'texto', 'Título do capítulo.'), campo('etiqueta', 'texto', 'Etiqueta LaTeX para referências cruzadas.', { obrigatorio: false })],
+    campos: [campo('numero', 'texto', 'Número impresso do capítulo.'), campo('prefixo', 'texto', 'Prefixo usado na numeração das seções.'), campo('titulo', 'texto', 'Título do capítulo.'), campo('etiqueta', 'texto', 'Etiqueta LaTeX para referências cruzadas.', { obrigatorio: false }), semNumero],
     defaults: { numero: '', prefixo: '', titulo: 'Novo capítulo' },
   },
-  secao: { campos: [campo('titulo', 'texto', 'Título da seção.'), campo('etiqueta', 'texto', 'Etiqueta LaTeX para referências cruzadas.', { obrigatorio: false })], defaults: { titulo: 'Nova seção' } },
-  subsecao: { campos: [campo('titulo', 'texto', 'Título da subseção.'), campo('etiqueta', 'texto', 'Etiqueta LaTeX para referências cruzadas.', { obrigatorio: false })], defaults: { titulo: 'Nova subseção' } },
-  subsubsecao: { campos: [campo('titulo', 'texto', 'Título da subsubseção.'), campo('etiqueta', 'texto', 'Etiqueta LaTeX para referências cruzadas.', { obrigatorio: false })], defaults: { titulo: 'Nova subsubseção' } },
-  subsubsubsecao: { campos: [campo('titulo', 'texto', 'Título da subsubsubseção.'), campo('etiqueta', 'texto', 'Etiqueta LaTeX para referências cruzadas.', { obrigatorio: false })], defaults: { titulo: 'Nova subsubsubseção' } },
+  secao: { campos: [campo('titulo', 'texto', 'Título da seção.'), campo('etiqueta', 'texto', 'Etiqueta LaTeX para referências cruzadas.', { obrigatorio: false }), semNumero], defaults: { titulo: 'Nova seção' } },
+  subsecao: { campos: [campo('titulo', 'texto', 'Título da subseção.'), campo('etiqueta', 'texto', 'Etiqueta LaTeX para referências cruzadas.', { obrigatorio: false }), semNumero], defaults: { titulo: 'Nova subseção' } },
+  subsubsecao: { campos: [campo('titulo', 'texto', 'Título da subsubseção.'), campo('etiqueta', 'texto', 'Etiqueta LaTeX para referências cruzadas.', { obrigatorio: false }), semNumero], defaults: { titulo: 'Nova subsubseção' } },
+  subsubsubsecao: { campos: [campo('titulo', 'texto', 'Título da subsubsubseção.'), campo('etiqueta', 'texto', 'Etiqueta LaTeX para referências cruzadas.', { obrigatorio: false }), semNumero], defaults: { titulo: 'Nova subsubsubseção' } },
   paragrafo: { campos: [campo('texto', 'area', 'Texto corrido; aceita marcação inline.', { inline: true })], defaults: { texto: 'Escreva aqui. Uma linha em branco começa outro parágrafo.' } },
   lista: {
     campos: [campo('itens', 'area', 'Um item por linha.', { inline: true }), campo('estiloNumeracao', 'texto', 'Estilo da lista numerada.', { valores: ['decimal', 'alfabetica'], obrigatorio: false }), campo('marcada', 'simnao', 'Usa marcadores em vez de numeração.', { valores: ['sim', 'nao'] })],
@@ -228,7 +240,7 @@ const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = 
     defaults: { bibtex: '', chave: '', autor: '', titulo: '', ano: '', detalhes: '' },
   },
   prancha: {
-    campos: [campo('modelo', 'texto', 'Modelo de composição da página.'), campo('recorte', 'booleano', 'Recorta imagens para preencher as células.'), campo('sangrar', 'booleano', 'Usa a página inteira, sem margens.'), campo('vao', 'texto', 'Espaço entre elementos.'), campo('tema', 'texto', 'Tema visual da página.', { valores: ['escuro', 'claro'] }), campo('mostrarTitulo', 'booleano', 'Exibe o título.'), campo('numero', 'texto', 'Número da prancha.'), campo('titulo', 'texto', 'Título da prancha.'), campo('linhas', 'linhas', 'Linhas de figuras e código.', { campos: [campo('id', 'texto', 'Identificador da linha.'), campo('figura', 'livre', 'Uma parte de figura: imagem, equação, gráfico dinâmico ou desenho TikZ rasterizado, com legenda e crédito.', { campos: [campo('tipo', 'texto', 'Conteúdo da parte: imagem, equacao, tikz ou grafico.', { valores: ['imagem', 'equacao', 'tikz', 'grafico'], obrigatorio: false }), campo('imagem', 'imagem', 'Imagem da parte; no tipo tikz é o PNG produzido pelo editor TikZ.', { obrigatorio: false }), campo('tikz', 'area', 'Código fonte do desenho TikZ.', { obrigatorio: false }), campo('equacaoLatex', 'area', 'Equação em LaTeX quando tipo=equacao ou grafico.', { obrigatorio: false }), campo('grafico', 'livre', 'Configuração do gráfico de equação (tipo, altura e opções).', { obrigatorio: false }), campo('graficoPng', 'livre', 'PNG gerado na exportação LaTeX.', { obrigatorio: false }), campo('figuraLargura', 'texto', 'Largura máxima da imagem.', { obrigatorio: false }), campo('legendaFigura', 'area', 'Descrição desta parte.', { inline: true }), campo('credito', 'texto', 'Crédito desta parte.', { obrigatorio: false }), campo('etiqueta', 'texto', 'Rótulo para citar a subfigura.', { obrigatorio: false })] }), campo('codigo', 'livre', 'Linguagem, código e crédito do programa.')] })],
+    campos: [campo('modelo', 'texto', 'Modelo de composição da página.'), campo('noTexto', 'booleano', 'Figura composta no fluxo do texto, em vez de página inteira.', { obrigatorio: false }), campo('etiqueta', 'texto', 'Etiqueta LaTeX da figura composta inteira, para referências cruzadas.', { obrigatorio: false }), campo('credito', 'texto', 'Crédito geral guardado na importação LaTeX; não é impresso.', { obrigatorio: false }), campo('recorte', 'booleano', 'Recorta imagens para preencher as células.'), campo('sangrar', 'booleano', 'Usa a página inteira, sem margens.'), campo('vao', 'texto', 'Espaço entre elementos.'), campo('tema', 'texto', 'Tema visual da página.', { valores: ['escuro', 'claro'] }), campo('mostrarTitulo', 'booleano', 'Exibe o título.'), campo('numero', 'texto', 'Número da prancha.'), campo('titulo', 'texto', 'Título da prancha.'), campo('linhas', 'linhas', 'Linhas de figuras e código.', { campos: [campo('id', 'texto', 'Identificador da linha.'), campo('figura', 'livre', 'Uma parte de figura: imagem, equação, gráfico dinâmico ou desenho TikZ rasterizado, com legenda e crédito.', { campos: [campo('tipo', 'texto', 'Conteúdo da parte: imagem, equacao, tikz ou grafico.', { valores: ['imagem', 'equacao', 'tikz', 'grafico'], obrigatorio: false }), campo('imagem', 'imagem', 'Imagem da parte; no tipo tikz é o PNG produzido pelo editor TikZ.', { obrigatorio: false }), campo('tikz', 'area', 'Código fonte do desenho TikZ.', { obrigatorio: false }), campo('equacaoLatex', 'area', 'Equação em LaTeX quando tipo=equacao ou grafico.', { obrigatorio: false }), campo('grafico', 'livre', 'Configuração do gráfico de equação (tipo, altura e opções).', { obrigatorio: false }), campo('graficoPng', 'livre', 'PNG gerado na exportação LaTeX.', { obrigatorio: false }), campo('figuraLargura', 'texto', 'Largura máxima da imagem.', { obrigatorio: false }), campo('legendaFigura', 'area', 'Descrição desta parte.', { inline: true }), campo('credito', 'texto', 'Crédito desta parte.', { obrigatorio: false }), campo('etiqueta', 'texto', 'Rótulo para citar a subfigura.', { obrigatorio: false })] }), campo('codigo', 'livre', 'Linguagem, código e crédito do programa.')] })],
     defaults: { modelo: 'livre', recorte: false, sangrar: false, vao: '', tema: 'escuro', mostrarTitulo: false, numero: '', titulo: '', linhas: [{ id: 'l0', figura: { tipo: 'imagem', imagem: '', equacaoLatex: '', figuraLargura: '1', legendaFigura: 'O desenho à esquerda.', credito, etiqueta: '' }, codigo: { linguagem, codigo: 'function curva(x)\n    return sin(x) / (1 + x^2)\nend', creditoPrograma: credito } }] },
   },
   'pretextuais-ita': {

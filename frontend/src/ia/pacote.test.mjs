@@ -103,6 +103,23 @@ test('pacote dos defaults de todos os tipos do perfil volta sem diferenças', ()
   assert.deepEqual(comparar(blocosCanonicos, reparado.blocos).iguais, blocosCanonicos.map(({ id }) => id));
 });
 
+test('campos opcionais da capa, dos títulos e da figura composta não se perdem na IA', () => {
+  const blocos = [
+    { id: 'capa', tipo: 'capa', dados: { etiqueta: 'WHITE PAPER', titulo: 'Título', subtitulo: 'Sub', descricao: 'Autoria', data: '2026', cabecalho: 'Topo' } },
+    { id: 'cap', tipo: 'capitulo', dados: { numero: '', prefixo: '', titulo: 'Resumo', semNumero: true } },
+    { id: 'sec', tipo: 'secao', dados: { titulo: 'Seção', semNumero: true } },
+    { id: 'pr', tipo: 'prancha', dados: { ...structuredClone(CATALOGO.find(({ tipo }) => tipo === 'prancha').defaults), noTexto: true, etiqueta: 'fig:par', credito: '' } },
+  ];
+  const volta = normalizar(extrair(montarPacote({ doc: { blocks: blocos }, perfil: 'nuwell-report' })), {
+    perfil: 'nuwell-report', novoId: () => 'novo', idsDoTrecho: blocos.map(({ id }) => id), chavesDeReferencia: [],
+  });
+  assert.deepEqual(volta.erros, []);
+  assert.deepEqual(volta.reparos, []);
+  for (const [i, campos] of [[0, ['titulo', 'subtitulo', 'data', 'cabecalho']], [1, ['semNumero']], [2, ['semNumero']], [3, ['noTexto', 'etiqueta', 'credito']]]) {
+    for (const c of campos) assert.equal(volta.blocos[i].dados[c], blocos[i].dados[c], `${blocos[i].tipo}.${c}`);
+  }
+});
+
 test('todos os tipos listados no pacote pertencem ao catálogo', () => {
   const pacote = montarPacote({
     doc: { blocks: [{ id: 'p1', tipo: 'paragrafo', dados: { texto: 'Texto' } }] },
