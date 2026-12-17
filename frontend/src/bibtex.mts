@@ -87,9 +87,38 @@ export function analisarBibTeX(texto: string | null | undefined): EntradaBibTeX 
 
 const campo = (dados: CamposBibTeX, nome: string): string => String(dados[nome] ?? '').trim();
 
+const ACENTOS_TEX: Record<string, string> = {
+  "'": '\u0301', '`': '\u0300', '^': '\u0302', '"': '\u0308', '~': '\u0303', '=': '\u0304', '.': '\u0307',
+  c: '\u0327', v: '\u030c', u: '\u0306', H: '\u030b', k: '\u0328', r: '\u030a',
+};
+const LETRAS_TEX: Record<string, string> = {
+  ss: 'ß', o: 'ø', O: 'Ø', aa: 'å', AA: 'Å', ae: 'æ', AE: 'Æ', oe: 'œ', OE: 'Œ', l: 'ł', L: 'Ł', i: 'ı', j: 'ȷ',
+};
+
+/**
+ * O texto de um campo BibTeX como se lê na referência: `MART{\'I}NEZ` → `MARTÍNEZ`,
+ * `{HIN2Vec}` → `HIN2Vec`, `Morgan \& Claypool` → `Morgan & Claypool`. O texto
+ * original continua guardado na entrada (o `.bib` não muda); só a exibição limpa.
+ */
+export function limparTeXDoBibTeX(valor: string, { manterChaves = false } = {}): string {
+  let texto = String(valor ?? '');
+  // \'{e}, \'e, {\'e}, \c{c}, \c c, \'{\i}: o acento vira diacrítico combinante.
+  texto = texto.replace(/\\(['`^"~=.])\s*(?:\{\s*(\\[ij](?![A-Za-z])|[A-Za-z])\s*\}|(\\[ij](?![A-Za-z])|[A-Za-z]))/gu,
+    (_t, acento: string, a: string | undefined, b: string | undefined) => {
+      const letra = (a ?? b ?? '').replace(/^\\([ij])$/u, '$1');
+      return `${letra}${ACENTOS_TEX[acento]}`;
+    });
+  texto = texto.replace(/\\([cvuHkr])(?:\s*\{\s*([A-Za-z])\s*\}|\s+([A-Za-z]))/gu,
+    (_t, acento: string, a: string | undefined, b: string | undefined) => `${a ?? b}${ACENTOS_TEX[acento]}`);
+  texto = texto.replace(/\\(ss|aa|AA|ae|AE|oe|OE|o|O|l|L)(?![A-Za-z])\s*(?:\{\})?/gu, (_t, nome: string) => LETRAS_TEX[nome]);
+  texto = texto.replace(/\\([&%$#_{}])/gu, '$1').replace(/\\(?:textit|emph|textbf|textsc|texttt)\s*\{([^{}]*)\}/gu, '$1');
+  // O que sobrou de chaves é proteção de maiúscula ({HIN2Vec}), sem efeito na leitura.
+  return (manterChaves ? texto : texto.replace(/[{}]/gu, '')).normalize('NFC').replace(/\s+/gu, ' ').trim();
+}
+
 /** Converte os campos editoriais mais comuns para a linha complementar da ABNT. */
 export function detalhesABNTBibTeX({ tipo, campos = {} }: Pick<EntradaBibTeX, 'tipo'> & { campos?: CamposBibTeX }): string {
-  const get = (nome: string): string => campo(campos, nome);
+  const get = (nome: string): string => limparTeXDoBibTeX(campo(campos, nome));
   const partes: string[] = [];
   const local = get('address') || get('location');
   const editora = get('publisher');
@@ -160,23 +189,23 @@ export function dadosDaEntradaBibTeX(entrada: EntradaBibTeX | null | undefined) 
   const fonteAutores = campo(c, 'author') || campo(c, 'editor');
   const autor = nomesDoBibTeX(fonteAutores).map((nome) => {
     // As chaves internas do BibTeX indicam uma autoria institucional inteira.
-    if (/^\{.*\}$/u.test(nome)) return nome.slice(1, -1);
+    if (/^\{.*\}$/u.test(nome)) return limparTeXDoBibTeX(nome.slice(1, -1));
     const partes = nome.split(',').map((parte) => parte.trim());
-    if (partes.length > 1) return `${partes[0]}, ${partes.slice(1).join(' ')}`;
+    if (partes.length > 1) return limparTeXDoBibTeX(`${partes[0]}, ${partes.slice(1).join(' ')}`);
     const palavras = nome.trim().split(/\s+/).filter(Boolean);
-    if (palavras.length < 2) return palavras[0] || '';
+    if (palavras.length < 2) return limparTeXDoBibTeX(palavras[0] || '');
     let inicioSobrenome = palavras.length - 1;
     while (inicioSobrenome > 0 && /^(da|das|de|do|dos|van|von|del|della|la|le)$/i.test(palavras[inicioSobrenome - 1])) {
       inicioSobrenome--;
     }
-    return `${palavras.slice(inicioSobrenome).join(' ')}, ${palavras.slice(0, inicioSobrenome).join(' ')}`;
+    return limparTeXDoBibTeX(`${palavras.slice(inicioSobrenome).join(' ')}, ${palavras.slice(0, inicioSobrenome).join(' ')}`);
   }).filter(Boolean).join('; ');
   const data = campo(c, 'year') || campo(c, 'date');
   const ano = data.match(/\b\d{4}\b/)?.[0] || '';
   return {
     chave: entrada.chave,
     autor,
-    titulo: campo(c, 'title'),
+    titulo: limparTeXDoBibTeX(campo(c, 'title'), { manterChaves: true }),
     ano,
     detalhes: detalhesABNTBibTeX(entrada),
   };
@@ -206,7 +235,7 @@ function dataABNT(valor: string): string {
 /** Marcação da referência para os materiais disponíveis nos formulários. */
 export function entradaABNTBibTeX(entrada: EntradaBibTeX): string {
   const { tipo, campos } = entrada;
-  const get = (nome: string): string => campo(campos, nome).replace(/\\([{}])/gu, '$1');
+  const get = (nome: string): string => limparTeXDoBibTeX(campo(campos, nome));
   const autor = (dadosDaEntradaBibTeX(entrada)?.autor ?? '').split(/;\s*/u).map(nome => {
     const [sobrenome, ...resto] = nome.split(',');
     return [sobrenome.toLocaleUpperCase('pt-BR'), ...resto].join(',');
@@ -246,7 +275,7 @@ export function entradaABNTBibTeX(entrada: EntradaBibTeX): string {
         get('eventyear'), get('venue')].filter(Boolean).join(', '));
       adicionar(destaque(get('booktitle')));
     } else {
-      const organizadores = nomesDoBibTeX(get('editor')).map(n => n.replace(/^\{(.*)\}$/u, '$1')).join('; ');
+      const organizadores = nomesDoBibTeX(campo(campos, 'editor')).map(n => limparTeXDoBibTeX(n)).join('; ');
       adicionar(`In: ${organizadores ? `${organizadores}. ` : ''}${destaque(get('booktitle'))}`);
     }
     if (edicao) adicionar(/^\d+$/u.test(edicao) ? `${edicao}. ed.` : edicao);

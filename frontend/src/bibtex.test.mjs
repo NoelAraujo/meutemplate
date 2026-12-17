@@ -43,3 +43,15 @@ test('autoria institucional com "and" no nome é UM autor (as chaves protegem)',
     + '  title = {Blue Marble},\n  year = {2024},\n  url = {https://science.nasa.gov/},\n  urldate = {2026-10-09}\n}');
   assert.equal(dadosDaEntradaBibTeX(entrada).autor, 'National Aeronautics and Space Administration');
 });
+
+test('limparTeXDoBibTeX tira acentos TeX, proteção de maiúscula e escapes', async () => {
+  const { limparTeXDoBibTeX, analisarBibTeX, dadosDaEntradaBibTeX } = await import('./bibtex.mts');
+  assert.equal(limparTeXDoBibTeX("MART{\\'I}NEZ-GAVARA"), 'MARTÍNEZ-GAVARA');
+  assert.equal(limparTeXDoBibTeX('{HIN2Vec}: Explore'), 'HIN2Vec: Explore');
+  assert.equal(limparTeXDoBibTeX('Morgan \\& Claypool'), 'Morgan & Claypool');
+  assert.equal(limparTeXDoBibTeX("MOR\\'{E}, Jorge"), 'MORÉ, Jorge');
+  assert.equal(limparTeXDoBibTeX('Fran\\c{c}a'), 'França');
+  const dados = dadosDaEntradaBibTeX(analisarBibTeX("@article{k, author={Napoletano, Antonio and MART{\\'I}NEZ, Rafael}, title={{GraRep}: Learning}, year={2019}}"));
+  assert.equal(dados.autor, 'Napoletano, Antonio; MARTÍNEZ, Rafael');
+  assert.equal(dados.titulo, '{GraRep}: Learning', 'as chaves do título ficam (o contrato de dadosDaEntrada)');
+});

@@ -15,10 +15,14 @@ export interface DadosOrientacaoIta {
   coorientadorGenero?: GeneroOrientacao;
   orientadorTitulacao?: string;
   coorientadorTitulacao?: string;
+  /** Palavra própria do autor para o papel; vazio = a do editor. */
+  orientadorVinculo?: string;
+  coorientadorVinculo?: string;
 }
 
 export interface ApresentacaoOrientador {
-  papel: 'Orientador' | 'Orientadora' | 'Co-orientador' | 'Co-orientadora';
+  /** O padrão do editor, ou a palavra que o autor escolheu (ex.: "Coorientadora"). */
+  papel: string;
   titulo: string;
   nomeCampo: PessoaOrientacao;
   rotulo: string;
@@ -45,5 +49,6 @@ export function apresentacaoOrientador(dados: DadosOrientacaoIta = {}): Apresent
   const sujeito = dados.orientacaoPessoa === 'coorientador' ? 'coorientador' : 'orientador';
   const prefixo = sujeito === 'coorientador' ? (pessoa === 'feminino' ? 'Co-orientadora' : 'Co-orientador') : (pessoa === 'feminino' ? 'Orientadora' : 'Orientador');
   const tituloPessoa = titulo?.[pessoa] || '';
-  return { papel: prefixo, titulo: tituloPessoa, nomeCampo: sujeito, rotulo: sujeito === 'coorientador' ? 'Co-orientador(a)' : prefixo };
+  const proprio = String((sujeito === 'coorientador' ? dados.coorientadorVinculo : dados.orientadorVinculo) ?? '').trim();
+  return { papel: proprio || prefixo, titulo: tituloPessoa, nomeCampo: sujeito, rotulo: sujeito === 'coorientador' ? 'Co-orientador(a)' : (proprio || prefixo) };
 }
