@@ -155,6 +155,15 @@ window.addEventListener('beforeunload', () => {
   urlsImagensProjetosLocais.clear();
 });
 
+/** Versão síncrona em cache de `urlImagemProjetoLocal`; `null` se ainda não foi aberta. */
+export function urlImagemProjetoLocalEmCache(caminho: string): string | null {
+  const correspondencia = /^imagens\/([A-Za-z0-9][A-Za-z0-9._-]*)$/u.exec(caminho);
+  if (armazem.tipo !== 'pasta' || !projeto || !pastaEscolhida || !acessoPasta || !correspondencia) return null;
+  const idPasta = idsPastasImagens.get(pastaEscolhida);
+  if (!idPasta) return null;
+  return urlsImagensProjetosLocais.get(`${idPasta}/${projeto.id}/${caminho}`) ?? null;
+}
+
 /** Resolve uma imagem citada pelo projeto diretamente da pasta local selecionada. */
 export async function urlImagemProjetoLocal(caminho: string): Promise<string | null> {
   const correspondencia = /^imagens\/([A-Za-z0-9][A-Za-z0-9._-]*)$/u.exec(caminho);
@@ -571,7 +580,7 @@ function pedirNome({ titulo, botao, inicial = '', previa, opcao = null, executar
   inicial?: string;
   previa: (id: string, marcada: boolean) => string;
   opcao?: { rotulo: string; marcada: boolean } | null;
-  executar: (nome: string, marcada: boolean) => any;
+  executar: (nome: string, marcada: boolean, aoProgresso: (etapa: string, porcentagem: number) => void) => any;
 }): Promise<any> {
   return new Promise((resolver) => {
     const form = $<HTMLFormElement>('form-nome');
@@ -580,11 +589,18 @@ function pedirNome({ titulo, botao, inicial = '', previa, opcao = null, executar
     const caixa = $<HTMLInputElement>('nome-copiar');
     const rotuloOpcao = $('nome-opcao');
     const confirmarBtn = $<HTMLButtonElement>('nome-confirmar');
+    const blocoProgresso = $('nome-progresso');
+
+    const atualizarProgresso = (etapa: string, porcentagem: number): void => {
+      blocoProgresso.hidden = false;
+      atualizarBarraProgresso('nome-progresso-trilha', 'nome-progresso-barra', 'nome-progresso-etapa', etapa, porcentagem);
+    };
 
     $('nome-titulo').textContent = titulo;
     confirmarBtn.textContent = botao;
     campo.value = inicial;
     erro.hidden = true;
+    blocoProgresso.hidden = true;
     rotuloOpcao.hidden = !opcao;
     if (opcao) {
       rotuloOpcao.lastChild!.textContent = ` ${opcao.rotulo}`;
@@ -598,6 +614,7 @@ function pedirNome({ titulo, botao, inicial = '', previa, opcao = null, executar
     };
     const fim = (valor: any) => {
       form.onsubmit = null;
+      blocoProgresso.hidden = true;
       fecharModal('modal-nome');
       resolver(valor);
     };
@@ -614,9 +631,11 @@ function pedirNome({ titulo, botao, inicial = '', previa, opcao = null, executar
       confirmarBtn.textContent = 'Aguarde…';
       form.setAttribute('aria-busy', 'true');
       erro.hidden = true;
+      blocoProgresso.hidden = true;
       try {
-        fim(await executar(campo.value.trim(), caixa.checked));
+        fim(await executar(campo.value.trim(), caixa.checked, atualizarProgresso));
       } catch (falha) {
+        blocoProgresso.hidden = true;
         erro.textContent = (falha as Error).message;
         erro.hidden = false;
         confirmarBtn.disabled = false;
@@ -649,13 +668,15 @@ export function agendarAutoSalvar(): void {
   if (!app) return;
   if (!projeto) { definirEstado(disponivel() ? 'sem-projeto' : estadoIndisponivel()); return; }
   if (estado === 'conflito' || estado === 'salvando') return;
-  if (!temAlteracoes()) {
-    if (estado === 'pendente') definirEstado('salvo');
-    return;
-  }
-  definirEstado('pendente');
   clearTimeout(timer ?? undefined);
-  timer = setTimeout(() => { salvarAgora(); }, ESPERA_AUTO_SALVAR);
+  timer = setTimeout(() => {
+    if (!temAlteracoes()) {
+      if (estado === 'pendente') definirEstado('salvo');
+      return;
+    }
+    definirEstado('pendente');
+    salvarAgora();
+  }, ESPERA_AUTO_SALVAR);
 }
 
 /**
@@ -1552,7 +1573,15 @@ async function excluirVarios(ps: ItemProjeto[]): Promise<void> {
     projeto = null;
     ultimoSalvo = null;
     lembrar();
+    // O projeto sumiu do disco: a página não pode seguir mostrando o que não
+    // existe mais. Fica em branco (mesmo template), pronta para um novo projeto.
+    const atual = app!.getDoc();
+    await app!.carregar({
+      blocks: [], literal: false, nocite: false,
+      estilo: atual.estilo ?? null, metadadosAcademicos: {},
+    } as DocumentoSerializavel);
     definirEstado('sem-projeto');
+    fecharModal('modal-projetos');
   }
   for (const id of apagados) marcadasProjetos.delete(id);
   if (apagados.length) avisoRapido(apagados.length === 1 ? `“${apagados[0]}” excluído` : `${apagados.length} projetos excluídos`);
@@ -1573,15 +1602,7 @@ function usarPasta(escolhida: PastaEscolhida | null): void {
 async function recuperarPasta(): Promise<void> {
   const lembrada = await pastaLembrada();
   if (!lembrada) return;
-    // O projeto sumiu do disco: a página não pode seguir mostrando o que não
-    // existe mais. Fica em branco (mesmo template), pronta para um novo projeto.
-    const atual = app!.getDoc();
-    await app!.carregar({
-      blocks: [], literal: false, nocite: false,
-      estilo: atual.estilo ?? null, metadadosAcademicos: {},
-    } as DocumentoSerializavel);
   usarPasta(lembrada);
-    fecharModal('modal-projetos');
   acessoPasta = await temPermissao(lembrada);
   registrarDiagnostico('persistencia', 'pasta-recuperada', { comPermissao: acessoPasta });
 }
@@ -1851,8 +1872,25 @@ async function escolherZipLatex(): Promise<File | null> {
   }).finally(() => seletor.remove());
 }
 
-/** Analisa o ZIP num worker, com um diálogo que permite cancelar. */
-async function analisarZipComProgresso(arquivo: File, bytes: Uint8Array, principal?: string): Promise<ResultadoAnalise> {
+function atualizarBarraProgresso(
+  trilhaId: string,
+  barraId: string,
+  etapaId: string,
+  etapa: string,
+  porcentagem: number,
+): void {
+  const valor = Math.max(0, Math.min(100, Math.round(porcentagem)));
+  $(trilhaId).setAttribute('aria-valuenow', String(valor));
+  $(barraId).style.width = `${valor}%`;
+  $(etapaId).textContent = `${etapa} (${valor}%)`;
+}
+
+/** Analisa o ZIP num worker, com barra de progresso e opção de cancelar. */
+async function analisarZipComProgresso(
+  arquivo: File,
+  carregarBytes: () => Promise<Uint8Array>,
+  principal?: string,
+): Promise<ResultadoAnalise> {
   const modal = 'modal-importacao-progresso';
   const controlador = new AbortController();
   const cancelar = (): void => { controlador.abort(); fecharModal(modal); };
@@ -1860,11 +1898,20 @@ async function analisarZipComProgresso(arquivo: File, bytes: Uint8Array, princip
   $('importacao-progresso-texto').textContent = principal
     ? `Convertendo ${principal} de ${arquivo.name}. Você pode cancelar esta operação.`
     : `Lendo e analisando ${arquivo.name}. Você pode cancelar esta operação.`;
+  const progresso = (etapa: string, porcentagem: number): void =>
+    atualizarBarraProgresso('importacao-progresso-trilha', 'importacao-progresso-barra', 'importacao-progresso-etapa', etapa, porcentagem);
+  progresso('Lendo arquivo ZIP…', 6);
   botaoCancelar.addEventListener('click', cancelar, { once: true });
   abrirModal(modal, cancelar);
   botaoCancelar.focus();
   try {
-    return await analisarZipLatex(bytes, principal, controlador.signal);
+    const bytes = await carregarBytes();
+    if (controlador.signal.aborted) throw new DOMException('Importação cancelada.', 'AbortError');
+    const resultado = await analisarZipLatex(bytes, principal, controlador.signal, ({ etapa, porcentagem }) => {
+      progresso(etapa, porcentagem);
+    });
+    progresso('Análise concluída', 100);
+    return resultado;
   } finally {
     botaoCancelar.removeEventListener('click', cancelar);
     if (!$(modal).hidden) fecharModal(modal);
@@ -1885,16 +1932,16 @@ async function escolherPrincipalLatex(candidatos: string[]): Promise<string | nu
   }) as string | null;
 }
 
-/** Mostra a prévia; devolve `true` para importar, `false` para cancelar ou 'trocar-principal'. */
+/** Mostra o resumo estrutural; devolve `true` para importar, `false` para cancelar ou 'trocar-principal'. */
 async function mostrarPreviaLatex(
   { projeto, convertido }: ImportacaoLatexPreparada,
 ): Promise<boolean | 'trocar-principal'> {
-  const previa = montarPreviaLatex(convertido.blocks, projeto.assets, convertido.origensBlocos);
+  const previa = montarPreviaLatex(projeto, convertido);
   const conteudo = Object.assign(document.createElement('div'), { className: 'latex-importacao' });
   conteudo.append(previa.elemento, elementoDoRelatorio(montarRelatorio(projeto, convertido), projeto.arquivoPrincipal));
   try {
     return await confirmar({
-      titulo: 'Prévia da importação LaTeX',
+      titulo: 'Resumo da importação LaTeX',
       texto: resumoDaImportacao(projeto, convertido),
       conteudo,
       largura: 'grande',
@@ -1911,10 +1958,14 @@ async function mostrarPreviaLatex(
 
 /** Analisa, converte e pede a confirmação da pessoa; `null` quando ela desiste. */
 async function prepararImportacaoLatex(arquivo: File): Promise<ImportacaoLatexPreparada | null> {
-  const bytes = new Uint8Array(await arquivo.arrayBuffer());
+  let bytesCache: Uint8Array | null = null;
+  const carregarBytes = async (): Promise<Uint8Array> => {
+    if (!bytesCache) bytesCache = new Uint8Array(await arquivo.arrayBuffer());
+    return bytesCache;
+  };
   let principal: string | undefined;
   for (;;) {
-    const analise = await analisarZipComProgresso(arquivo, bytes, principal);
+    const analise = await analisarZipComProgresso(arquivo, carregarBytes, principal);
     if (!ehProjetoAnalisado(analise)) {
       principal = await escolherPrincipalLatex(analise.candidatos) ?? undefined;
       if (!principal) return null;
@@ -1956,29 +2007,71 @@ function documentoImportado(
 }
 
 /** Cria o projeto novo com o conteúdo importado e o abre; devolve o id criado. */
-async function criarProjetoImportado(nome: string, nomeDoZip: string, preparada: ImportacaoLatexPreparada): Promise<string> {
+async function criarProjetoImportado(
+  nome: string,
+  nomeDoZip: string,
+  preparada: ImportacaoLatexPreparada,
+  aoProgresso?: (etapa: string, porcentagem: number) => void,
+): Promise<string> {
   if (projeto && temAlteracoes() && !(await salvarAgora({ perguntar: false }))) {
     throw new Error(`Não foi possível salvar “${projeto.id}” antes da importação: ${detalheEstado || 'conflito'}.`);
   }
-  const { urls, falhas } = await guardarImagensImportadas(preparada.projeto.assets);
-  const doc = documentoImportado(apontarImagens(preparada.convertido.blocks, urls), preparada, nomeDoZip);
+  const emPastaLocal = armazem === armazemPasta && !!armazemPasta;
+  const totalImagens = Object.keys(preparada.projeto.assets).length;
+  aoProgresso?.(totalImagens ? `Preparando ${totalImagens} imagem(ns)…` : 'Montando documento…', 5);
+
+  const { urls, dimensoes, blobsPorNome, falhas } = await guardarImagensImportadas(preparada.projeto.assets, {
+    modoLocal: emPastaLocal,
+    aoProgresso: (atual, total) => {
+      const peso = emPastaLocal ? 55 : 75;
+      const pct = 5 + Math.round((atual / Math.max(1, total)) * peso);
+      aoProgresso?.(
+        emPastaLocal ? `Convertendo imagens (${atual}/${total})…` : `Enviando imagens (${atual}/${total})…`,
+        pct,
+      );
+    },
+  });
+
+  aoProgresso?.('Criando projeto…', emPastaLocal ? 65 : 85);
+  const doc = documentoImportado(apontarImagens(preparada.convertido.blocks, urls, dimensoes), preparada, nomeDoZip);
   const textoProjeto = paraNDJSON(serializar(doc));
   const criado = await armazem.criar(nome, textoProjeto);
+
+  let faltandoLocal = 0;
+  if (emPastaLocal && armazemPasta && blobsPorNome.size) {
+    const entradas = [...blobsPorNome.entries()];
+    let gravadas = 0;
+    for (const [nomeArquivo, blob] of entradas) {
+      gravadas += 1;
+      aoProgresso?.(
+        `Gravando imagens na pasta (${gravadas}/${entradas.length})…`,
+        65 + Math.round((gravadas / entradas.length) * 25),
+      );
+      try {
+        await armazemPasta.gravarImagem(criado.id, nomeArquivo, blob);
+      } catch {
+        faltandoLocal += 1;
+      }
+    }
+  }
+
+  aoProgresso?.('Abrindo documento…', 95);
   clearTimeout(timer ?? undefined);
   projeto = { id: criado.id, revisao: criado.revisao };
   ultimoSalvo = textoProjeto;
   lembrar();
   if (await app!.carregar(doc) === false) throw new Error('O projeto foi criado, mas não consegui abrir o documento importado.');
+  notificarProjetoProntoParaImagens();
   definirEstado('salvo');
-  const sincronizacao = await trazerImagensParaPasta(criado.id, textoProjeto);
+  aoProgresso?.('Importação concluída', 100);
   fecharModal('modal-projetos');
   if (falhas.length) {
     await avisar('Imagens não convertidas',
       `Não consegui converter para PNG: ${falhas.join(', ')}. As figuras entraram sem arquivo; escolha uma imagem em cada bloco.`);
   }
-  if (armazem === armazemPasta && sincronizacao?.faltando.length) {
+  if (emPastaLocal && faltandoLocal) {
     await avisar('Projeto criado com imagens pendentes',
-      `${sincronizacao.faltando.length} imagem(ns) não foram copiadas para a pasta local. Abra o projeto novamente com acesso ao servidor para tentar sincronizá-las.`);
+      `${faltandoLocal} imagem(ns) não foram gravadas na pasta local.`);
   }
   return criado.id;
 }
@@ -2026,7 +2119,7 @@ async function executarImportacaoLatex(): Promise<void> {
     const id = await pedirNome({
       titulo: 'Criar projeto importado', botao: 'importar', inicial: arquivo.name.replace(/\.zip$/iu, '').trim(),
       previa: (novoId) => `Será criado em ${ondeCurto()}/${novoId}/ como um projeto novo.`,
-      executar: (nome) => criarProjetoImportado(nome, arquivo.name, preparada),
+      executar: (nome, _marcada, aoProgresso) => criarProjetoImportado(nome, arquivo.name, preparada, aoProgresso),
     });
     if (id) avisoRapido(`Projeto “${id}” importado`);
   } catch (erro) {
@@ -2098,6 +2191,7 @@ async function restaurarUltimoProjeto(): Promise<void> {
 function ligarEventos(): void {
   $('projeto-chip').addEventListener('click', abrirJanelaProjetos);
   $('salvar-menu').addEventListener('click', salvar);
+  document.getElementById('projeto-salvar-nome')?.addEventListener('click', () => { void salvar(); });
   $('exportar-latex').addEventListener('click', exportarLatex);
   $('importar-latex').addEventListener('click', importarLatex);
 
@@ -2191,7 +2285,6 @@ function ligarEventos(): void {
         });
       } catch { /* corpo grande demais para keepalive: fica a confirmação */ }
     }
-  document.getElementById('projeto-salvar-nome')?.addEventListener('click', () => { void salvar(); });
     e.preventDefault();
     e.returnValue = '';
   });

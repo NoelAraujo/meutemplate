@@ -135,10 +135,22 @@ export function blocosDoProjeto(projeto: ProjetoLatex, gerarId: GerarId): Result
 
 /** Aponta cada figura para a URL da imagem já guardada (ou '' quando a imagem não veio no ZIP). */
 export function apontarImagens(
-  blocos: readonly BlocoImportado[], urlPorArquivoZip: ReadonlyMap<string, string>,
+  blocos: readonly BlocoImportado[],
+  urlPorArquivoZip: ReadonlyMap<string, string>,
+  dimensoesPorArquivoZip?: ReadonlyMap<string, { largura: number; altura: number }>,
 ): BlocoImportado[] {
   return blocos.map((bloco) => {
     if (bloco.tipo !== TIPO_BLOCO.FIGURA) return bloco;
-    return { ...bloco, dados: { ...bloco.dados, imagem: urlPorArquivoZip.get(String(bloco.dados.imagem ?? '')) ?? '' } };
+    const caminho = String(bloco.dados.imagem ?? '');
+    const url = urlPorArquivoZip.get(caminho) ?? '';
+    const dim = url ? dimensoesPorArquivoZip?.get(caminho) : undefined;
+    return {
+      ...bloco,
+      dados: {
+        ...bloco.dados,
+        imagem: url,
+        ...(dim ? { imagemLargura: dim.largura, imagemAltura: dim.altura } : {}),
+      },
+    };
   });
 }

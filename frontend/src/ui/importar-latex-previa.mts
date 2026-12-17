@@ -1,35 +1,31 @@
-/** Prévia da importação LaTeX: resumo em texto e uma página de amostra dos primeiros blocos. */
+/** Resumo estrutural da importação LaTeX: métricas de blocos, imagens e árvore de títulos. */
 import { TIPO_BLOCO } from '../constants.ts';
 import { textoSimples } from '../inline.ts';
 import type { BlocoImportado, ResultadoImportacaoLatex } from '../latex/blocos.mts';
-import type { ImagemImportada, ProjetoLatex } from '../latex/projeto.mts';
+import { MIME_PDF, MIME_SVG, MIME_TIKZ } from '../latex/imagens.mts';
+import type { ProjetoLatex } from '../latex/projeto.mts';
 
-const BLOCOS_NA_PAGINA = 12;
-const ARQUIVOS_NO_RESUMO = 6;
+const ENTRADAS_NA_ESTRUTURA = 200;
 
-const TITULOS_HTML: Record<string, string> = {
-  [TIPO_BLOCO.CAPITULO]: 'h1', [TIPO_BLOCO.SECAO]: 'h2',
-  [TIPO_BLOCO.SUBSECAO]: 'h3', [TIPO_BLOCO.SUBSUBSECAO]: 'h4',
+const NIVEIS_TITULO: Record<string, { nivel: number; etiqueta: string }> = {
+  [TIPO_BLOCO.CAPITULO]: { nivel: 1, etiqueta: 'Cap.' },
+  [TIPO_BLOCO.SECAO]: { nivel: 2, etiqueta: 'Seção' },
+  [TIPO_BLOCO.SUBSECAO]: { nivel: 3, etiqueta: 'Sub.' },
+  [TIPO_BLOCO.SUBSUBSECAO]: { nivel: 4, etiqueta: 'Sub²' },
 };
 
-const texto = (valor: unknown): string => (typeof valor === 'string' || typeof valor === 'number' ? String(valor) : '');
-const listar = (nomes: readonly string[]): string =>
-  nomes.slice(0, ARQUIVOS_NO_RESUMO).join(', ') + (nomes.length > ARQUIVOS_NO_RESUMO ? ', …' : '');
+const plural = (n: number, singular: string, pluralForma: string): string =>
+  `${n} ${n === 1 ? singular : pluralForma}`;
 
-/** Texto do diálogo: arquivos e contagem de blocos; a amostra vai na página e os avisos vão no relatório. */
-export function resumoDaImportacao(projeto: ProjetoLatex, convertido: ResultadoImportacaoLatex): string {
-  const porTipo = new Map<string, number>();
-  for (const bloco of convertido.blocks) porTipo.set(bloco.tipo, (porTipo.get(bloco.tipo) ?? 0) + 1);
-  const contagem = [...porTipo].map(([tipo, quantidade]) => `${quantidade} ${tipo}`).join(', ');
-
+/** Texto curto de abertura do diálogo; os detalhes estruturais vão no painel abaixo. */
+export function resumoDaImportacao(projeto: ProjetoLatex, _convertido: ResultadoImportacaoLatex): string {
+  const lidos = plural(projeto.arquivosUsados.length, 'arquivo processado', 'arquivos processados');
+  const ignorados = projeto.arquivosIgnorados.length
+    ? ` · ${plural(projeto.arquivosIgnorados.length, 'arquivo não importado', 'arquivos não importados')}`
+    : '';
   return [
-    `Arquivo: ${projeto.arquivoPrincipal}`,
-    `Arquivos processados (${projeto.arquivosUsados.length}): ${listar(projeto.arquivosUsados)}`,
-    `Arquivos não importados (${projeto.arquivosIgnorados.length}): ${listar(projeto.arquivosIgnorados)}`,
-    `Blocos: ${contagem}`,
-    `Imagens locais reconhecidas: ${Object.keys(projeto.assets).length}`,
-    'O ZIP e arquivos .cls/.sty não ficam anexados ao projeto. Guarde o arquivo original.',
-    'A importação criará um projeto novo.',
+    `Principal: ${projeto.arquivoPrincipal} (${lidos}${ignorados})`,
+    'A importação criará um projeto novo. O ZIP e arquivos .cls/.sty não ficam anexados ao projeto.',
   ].join('\n');
 }
 
@@ -42,66 +38,175 @@ function elemento<K extends keyof HTMLElementTagNameMap>(tag: K, conteudo = '', 
   return el;
 }
 
-function tabelaDaPrevia(dados: Record<string, unknown>): HTMLElement | null {
-  const linhas = (dados.tabela as { linhas?: unknown } | undefined)?.linhas;
-  if (!Array.isArray(linhas)) return null;
-  const tabela = document.createElement('table');
-  linhas.forEach((linha, indice) => {
-    if (!Array.isArray(linha)) return;
-    const tr = document.createElement('tr');
-    for (const celula of linha) tr.append(elemento(indice === 0 && dados.cabecalho ? 'th' : 'td', textoSimples(celula)));
-    tabela.append(tr);
-  });
-  return tabela;
+interface EntradaEstrutura {
+  nivel: number;
+  etiqueta: string;
+  titulo: string;
+  arquivo: string;
+  paragrafos: number;
+  figuras: number;
+  tabelas: number;
+  equacoes: number;
+  outros: number;
+}
+
+function extrairEstrutura(
+  blocos: readonly BlocoImportado[],
+  origens: ResultadoImportacaoLatex['origensBlocos'],
+): EntradaEstrutura[] {
+  const entradas: EntradaEstrutura[] = [];
+  let atual: EntradaEstrutura | null = null;
+
+  const contar = (entrada: EntradaEstrutura, tipo: string): void => {
+    if (tipo === TIPO_BLOCO.PARAGRAFO) entrada.paragrafos += 1;
+    else if (tipo === TIPO_BLOCO.FIGURA) entrada.figuras += 1;
+    else if (tipo === TIPO_BLOCO.TABELA) entrada.tabelas += 1;
+    else if (tipo === TIPO_BLOCO.EQUACAO) entrada.equacoes += 1;
+    else entrada.outros += 1;
+  };
+
+  for (const bloco of blocos) {
+    const info = NIVEIS_TITULO[bloco.tipo];
+    const origem = origens[bloco.id];
+    if (info) {
+      atual = {
+        nivel: info.nivel,
+        etiqueta: info.etiqueta,
+        titulo: textoSimples(bloco.dados.titulo) || '(sem título)',
+        arquivo: origem?.arquivo ?? '',
+        paragrafos: 0,
+        figuras: 0,
+        tabelas: 0,
+        equacoes: 0,
+        outros: 0,
+      };
+      entradas.push(atual);
+      continue;
+    }
+    if (!atual) {
+      atual = {
+        nivel: 1,
+        etiqueta: 'Início',
+        titulo: 'Antes do primeiro título',
+        arquivo: origem?.arquivo ?? '',
+        paragrafos: 0,
+        figuras: 0,
+        tabelas: 0,
+        equacoes: 0,
+        outros: 0,
+      };
+      entradas.push(atual);
+    }
+    contar(atual, bloco.tipo);
+  }
+  return entradas;
+}
+
+function resumoConteudo(entrada: EntradaEstrutura): string {
+  const partes: string[] = [];
+  if (entrada.paragrafos) partes.push(`${entrada.paragrafos} par.`);
+  if (entrada.figuras) partes.push(`${entrada.figuras} fig.`);
+  if (entrada.tabelas) partes.push(`${entrada.tabelas} tab.`);
+  if (entrada.equacoes) partes.push(`${entrada.equacoes} eq.`);
+  if (entrada.outros) partes.push(`${entrada.outros} out.`);
+  return partes.join(' · ');
+}
+
+function cartaoMetrica(valor: string | number, rotulo: string, detalhe = ''): HTMLElement {
+  const card = elemento('div', '', 'latex-metrica');
+  card.append(elemento('strong', String(valor)), elemento('span', rotulo));
+  if (detalhe) card.append(elemento('small', detalhe));
+  return card;
 }
 
 /**
- * Página de amostra com os primeiros blocos, montada só com `textContent` (nada do ZIP vira HTML).
- * `liberar` revoga as URLs das imagens e deve ser chamado ao fechar o diálogo.
+ * Painel de resumo da estrutura do documento, montado só com `textContent`
+ * (nenhum dado do ZIP vira HTML).
  */
 export function montarPreviaLatex(
-  blocos: readonly BlocoImportado[],
-  imagens: Readonly<Record<string, ImagemImportada>>,
-  origens: ResultadoImportacaoLatex['origensBlocos'],
+  projeto: ProjetoLatex,
+  convertido: ResultadoImportacaoLatex,
 ): PreviaVisual {
-  const pagina = elemento('article', '', 'latex-preview');
-  const urls: string[] = [];
-
-  const figura = (dados: Record<string, unknown>): HTMLElement => {
-    const el = document.createElement('figure');
-    const imagem = imagens[texto(dados.imagem)];
-    if (imagem) {
-      const img = document.createElement('img');
-      const url = URL.createObjectURL(new Blob([imagem.dados as BlobPart], { type: imagem.mime }));
-      urls.push(url);
-      img.src = url;
-      img.alt = textoSimples(dados.legenda);
-      el.append(img);
-    } else el.append(elemento('p', 'Imagem não disponível para a prévia.'));
-    if (dados.legenda) el.append(elemento('figcaption', textoSimples(dados.legenda)));
-    return el;
-  };
-
-  for (const bloco of blocos.slice(0, BLOCOS_NA_PAGINA)) {
-    const d = bloco.dados;
-    if (TITULOS_HTML[bloco.tipo]) pagina.append(elemento(TITULOS_HTML[bloco.tipo] as 'h1', textoSimples(d.titulo)));
-    else if (bloco.tipo === TIPO_BLOCO.LISTA) {
-      const lista = document.createElement(d.marcada === 'sim' ? 'ul' : 'ol');
-      for (const linha of texto(d.itens).split('\n').filter(Boolean)) lista.append(elemento('li', textoSimples(linha.trim())));
-      pagina.append(lista);
-    } else if (bloco.tipo === TIPO_BLOCO.FIGURA) pagina.append(figura(d));
-    else if (bloco.tipo === TIPO_BLOCO.TABELA) { const t = tabelaDaPrevia(d); if (t) pagina.append(t); }
-    else if (bloco.tipo === TIPO_BLOCO.EQUACAO) pagina.append(elemento('pre', texto(d.latex), 'latex-preview-equacao'));
-    else if (bloco.tipo === TIPO_BLOCO.CODIGO) pagina.append(elemento('pre', texto(d.codigo)));
-    else if (bloco.tipo === TIPO_BLOCO.REFERENCIA) {
-      pagina.append(elemento('p', [d.autores, d.titulo, d.ano, d.chave].map(texto).filter(Boolean).join('. '), 'latex-preview-referencia'));
-    } else pagina.append(elemento('p', textoSimples(d.texto ?? d.corpo ?? bloco.tipo)));
-
-    const origem = origens[bloco.id];
-    if (origem) pagina.append(elemento('small', `${origem.arquivo}:${origem.linha}`));
+  const raiz = elemento('section', '', 'latex-resumo');
+  const porTipo = new Map<string, number>();
+  for (const bloco of convertido.blocks) {
+    porTipo.set(bloco.tipo, (porTipo.get(bloco.tipo) ?? 0) + 1);
   }
-  if (blocos.length > BLOCOS_NA_PAGINA) {
-    pagina.append(elemento('p', `Prévia dos primeiros ${BLOCOS_NA_PAGINA} de ${blocos.length} blocos.`));
+
+  const assets = Object.values(projeto.assets);
+  const totalPdfs = assets.filter((a) => a.mime === MIME_PDF).length;
+  const totalSvgs = assets.filter((a) => a.mime === MIME_SVG).length;
+  const totalTikz = assets.filter((a) => a.mime === MIME_TIKZ).length;
+  const conversoes: string[] = [];
+  if (totalPdfs) conversoes.push(`${totalPdfs} PDF → PNG`);
+  if (totalSvgs) conversoes.push(`${totalSvgs} SVG → PNG`);
+  if (totalTikz) conversoes.push(`${totalTikz} TikZ → PNG`);
+
+  const figuras = convertido.blocks.filter((b) => b.tipo === TIPO_BLOCO.FIGURA);
+  const figurasSemArquivo = figuras.filter((b) => !b.dados.imagem).length;
+
+  const grade = elemento('div', '', 'latex-resumo-metricas');
+  grade.append(cartaoMetrica(convertido.blocks.length, 'Blocos'));
+  const capitulos = porTipo.get(TIPO_BLOCO.CAPITULO) ?? 0;
+  if (capitulos) grade.append(cartaoMetrica(capitulos, capitulos === 1 ? 'Capítulo' : 'Capítulos'));
+  const secoes = (porTipo.get(TIPO_BLOCO.SECAO) ?? 0)
+    + (porTipo.get(TIPO_BLOCO.SUBSECAO) ?? 0)
+    + (porTipo.get(TIPO_BLOCO.SUBSUBSECAO) ?? 0);
+  if (secoes) grade.append(cartaoMetrica(secoes, secoes === 1 ? 'Seção' : 'Seções'));
+  const paragrafos = porTipo.get(TIPO_BLOCO.PARAGRAFO) ?? 0;
+  if (paragrafos) grade.append(cartaoMetrica(paragrafos, paragrafos === 1 ? 'Parágrafo' : 'Parágrafos'));
+  if (figuras.length) {
+    grade.append(cartaoMetrica(
+      figuras.length,
+      figuras.length === 1 ? 'Figura' : 'Figuras',
+      figurasSemArquivo ? `${figurasSemArquivo} sem imagem` : '',
+    ));
   }
-  return { elemento: pagina, liberar: () => urls.forEach((url) => URL.revokeObjectURL(url)) };
+  const tabelas = porTipo.get(TIPO_BLOCO.TABELA) ?? 0;
+  if (tabelas) grade.append(cartaoMetrica(tabelas, tabelas === 1 ? 'Tabela' : 'Tabelas'));
+  const equacoes = porTipo.get(TIPO_BLOCO.EQUACAO) ?? 0;
+  if (equacoes) grade.append(cartaoMetrica(equacoes, equacoes === 1 ? 'Equação' : 'Equações'));
+  const referencias = porTipo.get(TIPO_BLOCO.REFERENCIA) ?? 0;
+  if (referencias) grade.append(cartaoMetrica(referencias, referencias === 1 ? 'Referência' : 'Referências'));
+  const codigos = porTipo.get(TIPO_BLOCO.CODIGO) ?? 0;
+  if (codigos) grade.append(cartaoMetrica(codigos, 'Código / LaTeX'));
+  grade.append(cartaoMetrica(
+    assets.length,
+    assets.length === 1 ? 'Imagem local' : 'Imagens locais',
+    conversoes.join(' · '),
+  ));
+  raiz.append(grade);
+
+  const entradas = extrairEstrutura(convertido.blocks, convertido.origensBlocos);
+  const blocoEstrutura = elemento('div', '', 'latex-estrutura');
+  const tituloEstrutura = elemento(
+    'h3',
+    `Estrutura do documento (${entradas.length})`,
+    'latex-estrutura-titulo',
+  );
+  blocoEstrutura.append(tituloEstrutura);
+
+  const lista = elemento('ol', '', 'latex-estrutura-lista');
+  for (const entrada of entradas.slice(0, ENTRADAS_NA_ESTRUTURA)) {
+    const item = elemento('li', '', `latex-estrutura-item nivel-${entrada.nivel}`);
+    const cabecalho = elemento('div', '', 'latex-estrutura-linha');
+    cabecalho.append(
+      elemento('span', entrada.etiqueta, 'latex-estrutura-badge'),
+      elemento('span', entrada.titulo, 'latex-estrutura-nome'),
+    );
+    const meta = resumoConteudo(entrada);
+    if (meta) cabecalho.append(elemento('span', meta, 'latex-estrutura-meta'));
+    item.append(cabecalho);
+    if (entrada.arquivo) item.append(elemento('small', entrada.arquivo, 'latex-estrutura-origem'));
+    lista.append(item);
+  }
+  blocoEstrutura.append(lista);
+  if (entradas.length > ENTRADAS_NA_ESTRUTURA) {
+    blocoEstrutura.append(
+      elemento('p', `Mostrando as primeiras ${ENTRADAS_NA_ESTRUTURA} de ${entradas.length} entradas.`, 'latex-estrutura-mais'),
+    );
+  }
+  raiz.append(blocoEstrutura);
+
+  return { elemento: raiz, liberar: () => {} };
 }

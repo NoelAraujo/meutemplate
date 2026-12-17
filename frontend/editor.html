@@ -389,6 +389,12 @@
       <label class="nome-opcao" id="nome-opcao" hidden>
         <input type="checkbox" id="nome-copiar"> levar os blocos do documento atual
       </label>
+      <div id="nome-progresso" class="importacao-progresso-bloco" hidden>
+        <div id="nome-progresso-trilha" class="importacao-progresso-trilha" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div id="nome-progresso-barra" class="importacao-progresso-barra"></div>
+        </div>
+        <p id="nome-progresso-etapa" class="importacao-progresso-etapa"></p>
+      </div>
       <p class="nome-erro" id="nome-erro" role="alert" hidden></p>
       <div class="modal-botoes">
         <button id="nome-cancelar" type="button">cancelar</button>
@@ -401,7 +407,12 @@
     <div class="modal-conteudo" role="dialog" aria-modal="true" aria-labelledby="importacao-progresso-titulo" aria-describedby="importacao-progresso-texto">
       <h2 id="importacao-progresso-titulo">Analisando projeto LaTeX</h2>
       <p id="importacao-progresso-texto">Lendo e convertendo o ZIP neste navegador. Você pode cancelar esta operação.</p>
-      <div class="importacao-progresso-animacao" aria-hidden="true"></div>
+      <div class="importacao-progresso-bloco">
+        <div id="importacao-progresso-trilha" class="importacao-progresso-trilha" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div id="importacao-progresso-barra" class="importacao-progresso-barra"></div>
+        </div>
+        <p id="importacao-progresso-etapa" class="importacao-progresso-etapa">Iniciando…</p>
+      </div>
       <div class="modal-botoes"><button id="importacao-progresso-cancelar" type="button">cancelar</button></div>
     </div>
   </div>

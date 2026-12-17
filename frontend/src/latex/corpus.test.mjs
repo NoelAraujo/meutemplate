@@ -55,12 +55,12 @@ test('corpus artigo: imagens, tabelas, equações, macros e bibliografia', async
   const { projeto, convertido } = await importar('artigo');
   const doTipo = (tipo) => convertido.blocks.filter((b) => b.tipo === tipo).map((b) => b.dados);
   assert.deepEqual(Object.entries(projeto.assets).map(([nome, { mime }]) => [nome, mime]),
-    [['figuras/ponto.png', 'image/png'], ['figuras/foto.jpg', 'image/jpeg'], ['figuras/traco.svg', 'image/svg+xml']]);
+    [['figuras/ponto.png', 'image/png'], ['figuras/foto.jpg', 'image/jpeg'], ['figuras/traco.svg', 'image/svg+xml'], ['figuras/grafico.pdf', 'application/pdf'], ['tikz/figura-1.tikz', 'text/x-tikz']]);
   assert.deepEqual(Buffer.from(projeto.assets['figuras/ponto.png'].dados),
     readFileSync(join(import.meta.dirname, 'fixtures/artigo/figuras/ponto.png')), 'a imagem tem de entrar byte a byte');
   assert.deepEqual(doTipo('figura').map((d) => [d.etiqueta, d.imagem, d.credito]), [
     ['fig:png', 'figuras/ponto.png', 'Dados do corpus'], ['fig:jpeg', 'figuras/foto.jpg', ''],
-    ['fig:svg', 'figuras/traco.svg', ''], ['fig:pdf', '', ''], ['fig:tikz', '', ''],
+    ['fig:svg', 'figuras/traco.svg', ''], ['fig:pdf', 'figuras/grafico.pdf', ''], ['fig:tikz', 'tikz/figura-1.tikz', ''],
   ]);
   assert.equal(doTipo('figura').some((d) => 'tikz' in d), false, 'código do ZIP não pode entrar no campo que compila sozinho');
   assert.deepEqual(doTipo('tabela').map((d) => [d.etiqueta, d.tabela.linhas.length, d.cabecalho]),
@@ -70,7 +70,7 @@ test('corpus artigo: imagens, tabelas, equações, macros e bibliografia', async
   assert.deepEqual(doTipo('referencia').map((d) => [d.chave, d.ano]), [['silva2020', '2020'], ['reis2021', '2021']]);
   assert.match(doTipo('referencia')[0].bibtex, /publisher = \{Editora Corpus Ltda\.\}/);
   assert.deepEqual([...new Set(codigos(convertido))].sort(), ['ambiente_nao_convertido', 'estilo_bibliografico',
-    'estilo_local', 'figura_sem_arquivo', 'imagem_formato_nao_suportado', 'latex_literal_inline']);
+    'estilo_local', 'latex_literal_inline']);
 });
 
 test('relatório: conteúdo sem equivalente continua literal e com a origem', async () => {
@@ -78,11 +78,10 @@ test('relatório: conteúdo sem equivalente continua literal e com a origem', as
   const relatorio = montarRelatorio(projeto, convertido);
   const preservado = relatorio.preservados.map((item) => item.conteudo).join('\n');
   assert.match(preservado, /Conteúdo que precisa continuar existindo\./);
-  assert.match(preservado, /\\draw \(0,0\) -- \(1,1\);/);
   assert.match(preservado, /\\semequivalente\{conteúdo mantido\}/);
   assert.ok(relatorio.preservados.every((item) => /^main\.tex:\d+$/.test(item.origem)));
-  assert.ok(relatorio.ignorados.some((item) => item.conteudo === 'figuras/grafico.pdf'));
-  assert.match(relatorioEmTexto(relatorio, 'main.tex'), /PRESERVADO COMO LATEX \(3\)/);
+  assert.ok(!relatorio.ignorados.some((item) => item.conteudo === 'figuras/grafico.pdf'));
+  assert.match(relatorioEmTexto(relatorio, 'main.tex'), /PRESERVADO COMO LATEX \(2\)/);
 });
 
 test('imagem fora do ZIP, com extensão falsa ou só com a caixa diferente', async () => {
@@ -130,7 +129,8 @@ function faltaParaCompilar(perfil) {
 /** Importa o artigo e o exporta pelo exportador do editor, com as imagens na pasta do `.tex`. */
 async function exportarArtigo(perfil) {
   const { projeto, convertido } = await importar('artigo');
-  const urls = new Map(Object.entries(projeto.assets).filter(([, { mime }]) => mime !== 'image/svg+xml')
+  const urls = new Map(Object.entries(projeto.assets)
+    .filter(([, { mime }]) => mime !== 'image/svg+xml' && mime !== 'application/pdf' && mime !== 'text/x-tikz')
     .map(([caminho], i) => [caminho, `uploads/${String(i).repeat(32)}${caminho.slice(-4)}`]));
   const doc = { blocks: apontarImagens(convertido.blocks, urls), estilo: { id: perfil } };
   const { numeros, rotulos } = numerarBlocos(doc);

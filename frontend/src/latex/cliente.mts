@@ -1,9 +1,10 @@
 /** Ponte entre a interface e o worker de análise de projetos LaTeX. */
 import { analisarProjetoLatex, ErroImportacaoLatex } from './projeto.mts';
-import type { EscolhaDePrincipal, ProjetoLatex } from './projeto.mts';
+import type { EscolhaDePrincipal, ProgressoAnaliseLatex, ProjetoLatex } from './projeto.mts';
 import type { RespostaAnalise } from './worker.mts';
 
 export type ResultadoAnalise = ProjetoLatex | EscolhaDePrincipal;
+export type { ProgressoAnaliseLatex };
 
 const abortada = (): DOMException => new DOMException('Importação cancelada.', 'AbortError');
 
@@ -12,10 +13,13 @@ const abortada = (): DOMException => new DOMException('Importação cancelada.',
  * com `AbortError`. Sem suporte a workers, analisa na própria página.
  */
 export function analisarZipLatex(
-  zip: Uint8Array, principal?: string, signal?: AbortSignal,
+  zip: Uint8Array,
+  principal?: string,
+  signal?: AbortSignal,
+  aoProgresso?: (progresso: ProgressoAnaliseLatex) => void,
 ): Promise<ResultadoAnalise> {
   if (signal?.aborted) return Promise.reject(abortada());
-  if (typeof Worker === 'undefined') return analisarProjetoLatex(zip, principal, signal);
+  if (typeof Worker === 'undefined') return analisarProjetoLatex(zip, principal, signal, aoProgresso);
 
   return new Promise((resolver, rejeitar) => {
     const worker = new Worker(new URL('./worker.mts', import.meta.url), { type: 'module' });
@@ -24,6 +28,10 @@ export function analisarZipLatex(
     signal?.addEventListener('abort', aoAbortar, { once: true });
 
     worker.onmessage = ({ data }: MessageEvent<RespostaAnalise>) => {
+      if (data.tipo === 'progresso') {
+        aoProgresso?.(data.progresso);
+        return;
+      }
       encerrar();
       if (data.ok) resolver(data.resultado);
       else rejeitar(data.amigavel ? new ErroImportacaoLatex(data.erro) : new Error(`Não foi possível analisar o ZIP: ${data.erro}`));

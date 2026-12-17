@@ -1,6 +1,7 @@
 /** Imagens do ZIP citadas pelas figuras: localização, formato e limites. */
 import { ErroImportacaoLatex } from './zip.mts';
 import { diretorioDe, extensaoDe, juntarCaminho } from './caminhos.mts';
+import { sanitizarFonteTikz } from '../tikz/sanitizar.mts';
 import type { AvisoImportacaoLatex, BlocoComFonte } from './projeto.mts';
 
 const MAX_IMAGENS_BYTES = 12 * 1024 * 1024;
@@ -8,6 +9,8 @@ const EXTENSOES_IMPLICITAS = ['.png', '.jpg', '.jpeg', '.svg', '.pdf', '.eps'];
 const GRAPHICSPATH = /\\graphicspath\s*\{((?:\s*\{[^{}]*\}\s*)+)\}/gu;
 
 export const MIME_SVG = 'image/svg+xml';
+export const MIME_PDF = 'application/pdf';
+export const MIME_TIKZ = 'text/x-tikz';
 
 /** Os bytes entram como estão no ZIP: transparência, resolução e proporção não mudam. */
 export interface ImagemImportada { mime: string; dados: Uint8Array }
@@ -17,6 +20,7 @@ export function mimeDaImagem(caminho: string, dados: Uint8Array): string | null 
   const comeca = (...assinatura: number[]): boolean => assinatura.every((byte, i) => dados[i] === byte);
   if (comeca(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return 'image/png';
   if (comeca(0xff, 0xd8, 0xff)) return 'image/jpeg';
+  if (comeca(0x25, 0x50, 0x44, 0x46, 0x2d)) return MIME_PDF;
   return extensaoDe(caminho) === '.svg' ? MIME_SVG : null;
 }
 
@@ -31,6 +35,8 @@ interface Acervo {
   arquivos: ReadonlyMap<string, Uint8Array>;
   principal: string;
   pastasGraficas: readonly string[];
+  coresTikz?: ReadonlyMap<string, string>;
+  bibliotecasTikz?: readonly string[];
 }
 
 function localizarImagem(citada: string, arquivo: string, acervo: Acervo, porMinusculas: ReadonlyMap<string, string>): string | null {
@@ -54,7 +60,9 @@ export function resolverImagens(
 ): { blocos: BlocoComFonte[]; assets: Record<string, ImagemImportada> } {
   const porMinusculas = new Map([...acervo.arquivos.keys()].map((caminho) => [caminho.toLowerCase(), caminho]));
   const assets: Record<string, ImagemImportada> = {};
+  const codificador = new TextEncoder();
   let total = 0;
+  let contadorTikz = 0;
 
   const usar = (citada: string, fonte: BlocoComFonte['fonte']): string => {
     const avisar = (codigo: string, mensagem: string): string => { avisos.push({ codigo, mensagem, ...fonte }); return ''; };
@@ -73,8 +81,33 @@ export function resolverImagens(
     return caminho;
   };
 
+  const usarTikz = (tikzFonte: string, fonte: BlocoComFonte['fonte']): string => {
+    const sanitizado = sanitizarFonteTikz(tikzFonte, {
+      cores: acervo.coresTikz,
+      bibliotecas: acervo.bibliotecasTikz,
+    });
+    if (!sanitizado.ok) {
+      avisos.push({
+        codigo: 'tikz_nao_sanitizado',
+        mensagem: `Diagrama TikZ ignorado por segurança: ${sanitizado.motivo}`,
+        ...fonte,
+      });
+      return '';
+    }
+    contadorTikz += 1;
+    const chave = `tikz/figura-${contadorTikz}.tikz`;
+    const dados = codificador.encode(JSON.stringify(sanitizado.dados));
+    assets[chave] = { mime: MIME_TIKZ, dados };
+    return chave;
+  };
+
   return {
-    blocos: blocos.map((bloco) => (bloco.tipo === 'figura' && bloco.imagem ? { ...bloco, imagem: usar(bloco.imagem, bloco.fonte) } : bloco)),
+    blocos: blocos.map((bloco) => {
+      if (bloco.tipo !== 'figura') return bloco;
+      if (bloco.imagem) return { ...bloco, imagem: usar(bloco.imagem, bloco.fonte) };
+      if (bloco.tikzFonte) return { ...bloco, imagem: usarTikz(bloco.tikzFonte, bloco.fonte) };
+      return bloco;
+    }),
     assets,
   };
 }

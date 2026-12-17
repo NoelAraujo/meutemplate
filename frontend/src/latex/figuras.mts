@@ -49,7 +49,17 @@ function identificar(figura: DadosFigura, conjunto: Identificacao, ctx: Contexto
   figura.legenda = conjunto.legenda && figura.legenda ? `${conjunto.legenda} (${figura.legenda})` : conjunto.legenda || figura.legenda;
 }
 
+const TIKZ_COMPILAVEL = /^(?:tikzpicture|circuitikz|tikzcd)$/u;
+
 function preservarDesenho(corpo: string, fonte: string, ctx: Contexto): DadosBloco[] {
+  const { ambientes: tikzs, resto } = extrairAmbientes(corpo, TIKZ_COMPILAVEL);
+  if (tikzs.length) {
+    const { legenda, etiqueta, credito } = lerIdentificacao(extrairAmbientes(resto, /^(?!minipage|center)/u).resto, ctx);
+    const trechoTikz = tikzs
+      .map((amb) => `\\begin{${amb.nome}}${amb.opcoes ? `[${amb.opcoes}]` : ''}${amb.corpo}\\end{${amb.nome}}`)
+      .join('\n');
+    return [{ tipo: 'figura', imagem: '', tikzFonte: trechoTikz, legenda, etiqueta, credito, largura: '' }];
+  }
   avisar(ctx, 'figura_sem_arquivo',
     'A figura é desenhada por código (TikZ ou similar), que a importação não executa. A legenda entrou numa figura sem imagem e o código original foi mantido logo abaixo.');
   const { legenda, etiqueta, credito } = lerIdentificacao(extrairAmbientes(corpo, /^(?!minipage|center)/u).resto, ctx);

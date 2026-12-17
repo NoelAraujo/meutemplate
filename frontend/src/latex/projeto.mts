@@ -7,6 +7,7 @@ import { ErroImportacaoLatex, extrairArquivosZip, normalizarCaminhoSeguro } from
 import { decodificarTexto, extensaoDe } from './caminhos.mts';
 import { resolverImagens, pastasGraficasDe } from './imagens.mts';
 import type { ImagemImportada } from './imagens.mts';
+import { extrairBibliotecasTikz, extrairDefinicoesCores } from '../tikz/sanitizar.mts';
 import { expandirIncludes, fonteDaPosicao } from './includes.mts';
 import { removerComentarios } from './leitura.mts';
 import { parseLatex } from './parser.mts';
@@ -132,10 +133,20 @@ function analisarEstrutura(texto: string, definicoes: string): DocumentoLatex {
   }
 }
 
+export interface ProgressoAnaliseLatex {
+  etapa: string;
+  porcentagem: number;
+}
+
 function converterParaProjeto(
-  principal: string, candidatos: string[], arquivos: ReadonlyMap<string, Uint8Array>, textos: ReadonlyMap<string, string>,
+  principal: string,
+  candidatos: string[],
+  arquivos: ReadonlyMap<string, Uint8Array>,
+  textos: ReadonlyMap<string, string>,
+  aoProgresso?: (progresso: ProgressoAnaliseLatex) => void,
 ): ProjetoLatex {
   const avisos: AvisoImportacaoLatex[] = [];
+  aoProgresso?.({ etapa: `Expandindo includes de ${principal}…`, porcentagem: 48 });
   const expandido = expandirIncludes(principal, textos, avisos);
   const ativo = removerComentarios(expandido.texto);
   const estilos = lerTextos(arquivos, EXTENSOES_DE_ESTILO);
@@ -144,17 +155,28 @@ function converterParaProjeto(
   const usaBiblatex = USA_BIBLATEX.test(ativo);
   avisos.push(...avisosDoProjeto(expandido.includes, estilos.size > 0, comandosBibliograficos, usaBiblatex));
 
+  aoProgresso?.({ etapa: 'Analisando estrutura e blocos LaTeX…', porcentagem: 68 });
   const documento = analisarEstrutura(expandido.texto, [...estilos.values()].join('\n'));
   const comFonte = <T extends { origem: number }>({ origem, ...dados }: T): Omit<T, 'origem'> & Partial<FonteLinha> =>
     ({ ...dados, ...fonteDaPosicao(expandido, origem) });
   avisos.push(...documento.avisos.map(comFonte));
 
+  aoProgresso?.({ etapa: 'Resolvendo imagens e bibliografia…', porcentagem: 86 });
+  const textoDefinicoes = `${[...estilos.values()].join('\n')}\n${ativo}`;
   const imagens = resolverImagens(
     documento.blocos.map((bloco) => ({ ...bloco, fonte: fonteDaPosicao(expandido, bloco.origem) })),
-    { arquivos, principal, pastasGraficas: pastasGraficasDe(ativo) }, avisos,
+    {
+      arquivos,
+      principal,
+      pastasGraficas: pastasGraficasDe(ativo),
+      coresTikz: extrairDefinicoesCores(textoDefinicoes),
+      bibliotecasTikz: extrairBibliotecasTikz(textoDefinicoes),
+    },
+    avisos,
   );
   const bibliografias = lerBibliografias(arquivos);
   const usados = new Set([principal, ...expandido.includes, ...Object.keys(imagens.assets), ...bibliografias.map((b) => b.arquivo)]);
+  aoProgresso?.({ etapa: 'Finalizando análise…', porcentagem: 96 });
 
   return {
     candidatos, arquivoPrincipal: principal, includes: expandido.includes, meta: documento.meta, avisos, ...imagens,
@@ -177,14 +199,19 @@ function candidatosAPrincipal(textos: ReadonlyMap<string, string>): string[] {
  * devolve só a lista de candidatos.
  */
 export async function analisarProjetoLatex(
-  zip: Uint8Array, arquivoPrincipal?: string, signal?: AbortSignal,
+  zip: Uint8Array,
+  arquivoPrincipal?: string,
+  signal?: AbortSignal,
+  aoProgresso?: (progresso: ProgressoAnaliseLatex) => void,
 ): Promise<ProjetoLatex | EscolhaDePrincipal> {
+  aoProgresso?.({ etapa: 'Descompactando o arquivo ZIP…', porcentagem: 16 });
   const arquivos = await extrairArquivosZip(zip, signal);
+  aoProgresso?.({ etapa: `Lendo ${arquivos.size} arquivo(s) do pacote…`, porcentagem: 32 });
   const textos = lerTextos(arquivos, EXTENSOES_DE_TEXTO);
   const candidatos = candidatosAPrincipal(textos);
   if (!candidatos.length) throw new ErroImportacaoLatex('Não encontrei arquivo .tex com documentclass e begin{document}.');
 
   const principal = escolherPrincipal(candidatos, arquivoPrincipal);
   if (principal === null) return { candidatos };
-  return converterParaProjeto(principal, candidatos, arquivos, textos);
+  return converterParaProjeto(principal, candidatos, arquivos, textos, aoProgresso);
 }

@@ -121,9 +121,77 @@ function converterCodigo({ nome, corpo, opcoes }: Ambiente): DadosBloco {
   return { tipo: 'codigo', codigo: corpo.slice(minted?.fim ?? 0).replace(/^\s*\n|\s+$/gu, ''), linguagem };
 }
 
+const TAMANHO_TITULO_CAPA = /\\(?:Huge|huge|LARGE)(?![A-Za-z])|\\fontsize\s*\{\s*(\d+(?:\.\d+)?)\s*\}/u;
+
+function pontuacaoTituloCapa(trecho: string): number {
+  const m = TAMANHO_TITULO_CAPA.exec(trecho);
+  if (m) {
+    if (m[1]) {
+      const pt = Number(m[1]);
+      return pt >= 20 ? 100 + pt : pt;
+    }
+    if (m[0] === '\\Huge') return 125;
+    if (m[0] === '\\huge') return 120;
+    return 115;
+  }
+  if (/\\Large(?![A-Za-z])/u.test(trecho)) return 40;
+  return 0;
+}
+
+function limparTituloCapa(texto: string): string {
+  const plano = texto.replace(/\s*\n+\s*/gu, ' ').replace(/\s{2,}/gu, ' ').trim();
+  return /^\*\*[^*]+\*\*$/u.test(plano) ? plano.slice(2, -2).trim() : plano;
+}
+
+/**
+ * Converte `\begin{titlepage}...\end{titlepage}` de forma resiliente: remove decorações
+ * TikZ puras, preserva imagens reais e extrai título e linhas de metadados como blocos editáveis.
+ */
+function converterTitlepage(ambiente: Ambiente, ctx: Contexto): Convertido {
+  const { ambientes: decoracoes, resto } = extrairAmbientes(ambiente.corpo, /^(?:tikzpicture|pgfpicture)$/u);
+  if (decoracoes.length) {
+    avisar(ctx, 'capa_decoracao_ignorada', 'Elementos gráficos decorativos da capa foram omitidos; o texto da capa foi importado.');
+  }
+  // `\par` no fim de um grupo (`{\Large Texto\par}`) precisa encerrar o parágrafo fora das chaves.
+  const normalizado = resto
+    .replace(/\\par(?![A-Za-z])(\s*\})/gu, '$1\n\n')
+    .replace(/\\(?:par|vfill)(?![A-Za-z])/gu, '\n\n');
+
+  const fatias = normalizado.split(/\n[^\S\n]*\n+/u).map((s) => s.trim()).filter(Boolean);
+  const convertidos: Array<{ bloco: DadosBloco; pontos: number }> = [];
+
+  for (const fatia of fatias) {
+    const pontos = pontuacaoTituloCapa(fatia);
+    for (const bloco of parseBlocos(fatia, ambiente.inicioCorpo, ctx)) {
+      convertidos.push({ bloco, pontos: bloco.tipo === 'paragrafo' ? pontos : -1 });
+    }
+  }
+  if (!convertidos.length) return [];
+
+  let indiceTitulo = -1;
+  let melhor = 0;
+  convertidos.forEach(({ bloco, pontos }, i) => {
+    if (bloco.tipo === 'paragrafo' && pontos > melhor) {
+      melhor = pontos;
+      indiceTitulo = i;
+    }
+  });
+  if (indiceTitulo < 0) {
+    indiceTitulo = convertidos.findIndex(({ bloco }) => bloco.tipo === 'paragrafo');
+  }
+
+  return convertidos.map(({ bloco }, i) => {
+    if (i === indiceTitulo && bloco.tipo === 'paragrafo') {
+      return { tipo: 'titulo', nivel: 1, titulo: limparTituloCapa(bloco.texto), etiqueta: '' };
+    }
+    return bloco;
+  });
+}
+
 function converterAmbiente(ambiente: Ambiente, fonte: string, ctx: Contexto): Convertido {
   const { nome, corpo } = ambiente;
   if (nome === 'comment') return [];
+  if (nome === 'titlepage') return converterTitlepage(ambiente, ctx);
   if (AMBIENTE_DE_LISTA.test(nome)) {
     return [{ tipo: 'lista', itens: linhasDaLista(ambiente, 0, ctx).join('\n'), ordenada: nome === 'enumerate' }];
   }

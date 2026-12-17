@@ -47,10 +47,10 @@ test('tabela com cabeçalho, legenda e etiqueta', () => {
   assert.equal(tabela.etiqueta, 'tab:d');
 });
 
-test('figura com imagem; sem imagem preserva o LaTeX e avisa', () => {
+test('figura com imagem; desenho não compilável preserva o LaTeX e avisa', () => {
   const { blocos: lista, avisos } = parseLatex(doc(
     '\\begin{figure}\\includegraphics[width=3cm]{img/a}\\caption{Legenda}\\label{fig:a}\\end{figure}\n'
-    + '\\begin{figure}\\begin{tikzpicture}\\draw (0,0);\\end{tikzpicture}\\end{figure}'));
+    + '\\begin{figure}\\begin{pspicture}(0,0)(1,1)\\end{pspicture}\\end{figure}'));
   assert.deepEqual([lista[0].tipo, lista[0].imagem, lista[0].legenda, lista[0].etiqueta], ['figura', 'img/a', 'Legenda', 'fig:a']);
   assert.equal(lista[1].tipo, 'latex');
   assert.ok(avisos.some((a) => a.codigo === 'figura_sem_arquivo'));
@@ -155,11 +155,11 @@ test('\\ref não repete o nome que o editor já escreve', () => {
   assert.equal(lista[0].texto, 'A \\ref{f} e \\eqref{e}.');
 });
 
-test('figura em TikZ mantém legenda e etiqueta, e o código vira bloco sem ser executado', () => {
+test('figura em TikZ mantém legenda, etiqueta e fonte para compilação sanitizada', () => {
   const lista = blocos('\\begin{figure}\\begin{tikzpicture}\\draw (0,0);\\end{tikzpicture}\\caption{L}\\label{f}\\end{figure}');
-  assert.deepEqual(lista.map((b) => b.tipo), ['figura', 'latex']);
+  assert.deepEqual(lista.map((b) => b.tipo), ['figura']);
   assert.deepEqual([lista[0].imagem, lista[0].legenda, lista[0].etiqueta], ['', 'L', 'f']);
-  assert.match(lista[1].latex, /\\draw/);
+  assert.match(lista[0].tikzFonte, /\\draw/);
 });
 
 test('citação em bloco traz a autoria e nota de margem vira nota', () => {
@@ -241,4 +241,28 @@ test('ZIP com razão de compressão absurda é rejeitado antes de descompactar',
 
 test('ZIP sem documento principal explica o problema', async () => {
   await assert.rejects(analisarProjetoLatex(criarZip({ 'x.tex': 'so texto' })), /documentclass/);
+});
+
+test('titlepage resiliente: extrai título e metadados sem virar bloco de código', () => {
+  const tex = [
+    '\\begin{document}',
+    '\\begin{titlepage}',
+    '\\begin{tikzpicture}[remember picture,overlay]\\fill[blue] (0,0) rectangle (1,1);\\end{tikzpicture}',
+    '\\color{blue}{\\bfseries\\large WHITE PAPER\\par}',
+    '\\vspace{8mm}',
+    '{\\bfseries\\fontsize{32}{38}\\selectfont Título Principal\\\\ da Obra\\par}',
+    '{\\Large Subtítulo descritivo\\par}',
+    '\\vfill',
+    '{16 de dezembro de 2026\\par}',
+    '\\end{titlepage}',
+    '\\end{document}',
+  ].join('\n');
+  const res = parseLatex(tex);
+  assert.deepEqual(res.blocos.map((b) => [b.tipo, b.titulo ?? b.texto]), [
+    ['paragrafo', '**WHITE PAPER**'],
+    ['titulo', 'Título Principal da Obra'],
+    ['paragrafo', 'Subtítulo descritivo'],
+    ['paragrafo', '16 de dezembro de 2026'],
+  ]);
+  assert.ok(res.avisos.some((a) => a.codigo === 'capa_decoracao_ignorada'));
 });

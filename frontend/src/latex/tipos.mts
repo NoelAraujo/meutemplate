@@ -19,6 +19,8 @@ export interface DadosFigura {
   credito: string;
   /** Percentual da largura do texto ('' = tamanho original). */
   largura: string;
+  /** Trecho TikZ interno para sanitização e compilação em PNG durante a importação (nunca vai para `dados.tikz`). */
+  tikzFonte?: string;
 }
 
 export interface DadosTabela {
