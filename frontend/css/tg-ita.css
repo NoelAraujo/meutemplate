@@ -361,10 +361,10 @@ html[data-perfil-documento="tg-ita"] .pagina-pretextual.lista { padding: 52.8mm 
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.lista ul, html[data-perfil-documento="tg-ita"] .pagina-pretextual.sumario ul { list-style: none; margin: 0; padding: 0; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.lista li { display: flex; gap: 1mm; align-items: baseline; margin: 0; line-height: 27.6pt; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.lista li > span { flex: 0 1 auto; min-width: 0; overflow-wrap: break-word; }
-html[data-perfil-documento="tg-ita"] .pagina-pretextual.lista li b { flex: 0 0 auto; min-width: 5mm; text-align: right; font-weight: 400; }
-html[data-perfil-documento="tg-ita"] .pagina-pretextual.lista li i, html[data-perfil-documento="tg-ita"] .pagina-pretextual.sumario li i { flex: 1 0 4mm; height: 2px; margin: 0 4pt; background: radial-gradient(circle,#000 .7px,transparent .9px) left center / 4px 2px repeat-x; transform: translateY(-3px); border: 0; }
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.lista li > b { flex: 0 0 auto; min-width: 5mm; text-align: right; font-weight: 400; }
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.lista li > i, html[data-perfil-documento="tg-ita"] .pagina-pretextual.sumario li > i { flex: 1 0 4mm; height: 2px; margin: 0 4pt; background: radial-gradient(circle,#000 .7px,transparent .9px) left center / 4px 2px repeat-x; transform: translateY(-3px); border: 0; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.siglas li { display: grid; grid-template-columns: 37.5mm 1fr; gap: 0; }
-html[data-perfil-documento="tg-ita"] .pagina-pretextual.siglas li b { text-align: left; min-width: 0; }
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.siglas li > b { text-align: left; min-width: 0; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.simbolos li { grid-template-columns: 12.5mm 1fr; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.sumario { padding-top: 56.3mm; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.sumario-continuacao { padding-top: 30mm; }
@@ -397,7 +397,7 @@ html[data-perfil-documento="tg-ita"] .pagina-pretextual.sumario li.sumario-subsu
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.sumario .sumario-subsubsubsecao .sumario-numero { flex-basis: var(--ita-soma-num-subsubsubsecao, 4.3mm); }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.sumario .sumario-titulo { flex: 0 1 auto; min-width: 0; overflow-wrap: break-word; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.sumario .sumario-capitulo .sumario-titulo { text-transform: uppercase; }
-html[data-perfil-documento="tg-ita"] .pagina-pretextual.sumario li b { flex: 0 0 auto; min-width: 5mm; text-align: right; font-weight: inherit; }
+html[data-perfil-documento="tg-ita"] .pagina-pretextual.sumario li > b { flex: 0 0 auto; min-width: 5mm; text-align: right; font-weight: inherit; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.sumario .sumario-vazio { display: block; }
 
 

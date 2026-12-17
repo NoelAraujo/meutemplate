@@ -6,6 +6,8 @@ import { tituloDaFiguraComposta } from './figura-composta-ita.mts';
 import { registrarDiagnostico } from '../diagnostico.mts';
 import { htmlMatematica } from '../matematica.ts';
 import { defaultsDoTipo } from '../blocks/catalogo.mts';
+import { renderizadorDeEntrada } from './entrada-de-lista.mts';
+import type { RenderizarEntrada } from './entrada-de-lista.mts';
 
 /** Dados do bloco pré-textual ITA, como o inspetor os entrega. */
 export type DadosIta = Record<string, unknown>;
@@ -84,19 +86,20 @@ function autoresEditaveis(id: unknown, autores: string[], { controles = false }:
   const html = autores.map((autor, indice) => `<div class="pretextual-linha-autor">${editavel(id, `autores.${indice}`, autor, 'Nome completo do(a) autor(a)', { unica: true })}${controles && autores.length > 1 ? `<button type="button" data-pretextual-act="remover-autor" data-id="${esc(id)}" data-autor-indice="${indice}" aria-label="Remover aluno ${indice + 1}">×</button>` : ''}</div>`).join('');
   return html + (controles ? `<button type="button" class="pretextual-adicionar-autor" data-pretextual-act="adicionar-autor" data-id="${esc(id)}"${autores.length >= 5 ? ' disabled' : ''}>Adicionar aluno (${autores.length}/5)</button>` : '');
 }
-function item(titulo: unknown, numero = '', referencia = ''): string {
+/** Entrada de lista; `titulo` já é HTML (ver `entrada-de-lista.mts`). */
+function item(titulo: string, numero = '', referencia = ''): string {
   const ref = referencia ? ` data-ref-id="${esc(referencia)}"` : '';
   const alvo = referencia ? ` data-ref-page="${esc(referencia)}"` : '';
-  return `<li${ref}><span>${esc(titulo)}</span><i aria-hidden="true"></i><b${alvo}>${esc(numero)}</b></li>`;
+  return `<li${ref}><span>${titulo}</span><i aria-hidden="true"></i><b${alvo}>${esc(numero)}</b></li>`;
 }
-function itemSumario(bloco: { id?: string; tipo?: string }, numero: unknown, titulo: unknown): string {
+function itemSumario(bloco: { id?: string; tipo?: string }, numero: unknown, titulo: string): string {
   const id = esc(bloco.id);
   const classe = ['secao', 'subsecao', 'subsubsecao', 'subsubsubsecao'].includes(bloco.tipo ?? '')
     ? `sumario-${bloco.tipo}` : 'sumario-capitulo';
   const semNumero = numero ? '' : ' sumario-sem-numero';
   return `<li class="${classe}${semNumero}" data-ref-id="${id}">`
     + `<span class="sumario-numero">${esc(numero)}</span>`
-    + `<span class="sumario-titulo">${esc(titulo)}</span>`
+    + `<span class="sumario-titulo">${titulo}</span>`
     + '<i aria-hidden="true"></i>'
     + `<b data-ref-page="${id}"></b></li>`;
 }
@@ -410,7 +413,7 @@ export function listaOpcionalAtiva(dados: DadosIta, chave: string, entradas: str
   return typeof dados[prop] === 'boolean' ? dados[prop] : entradas.length > 0;
 }
 
-export function entradasListasIta({ blocks = [], dados = {}, numeros = new Map(), separador = ' - ' }: {
+export function entradasListasIta({ blocks = [], dados = {}, numeros = new Map(), separador = ' - ', renderizar = renderizadorDeEntrada() }: {
   blocks?: BlocoIta[];
   dados?: DadosIta;
   numeros?: Map<string, unknown>;
@@ -421,31 +424,33 @@ export function entradasListasIta({ blocks = [], dados = {}, numeros = new Map()
    * blocos só por causa de um caractere.
    */
   separador?: string;
+  renderizar?: RenderizarEntrada;
 } = {}): { listaFiguras: string[]; listaTabelas: string[]; listaSiglas: string[]; listaSimbolos: string[]; [chave: string]: string[] } {
   const figuras: string[] = [];
   const tabelas: string[] = [];
+  const entrada = (rotulo: unknown, titulo: string, id?: string): string => item(`${esc(rotulo)}${separador}${renderizar(titulo)}`, '', id);
   for (const bloco of blocks) {
     if (bloco.tipo === 'figura') {
       const legenda = texto(bloco.dados?.legenda);
       const imagem = texto(bloco.dados?.imagem);
       const legendaDeExemplo = ['O que o desenho mostra.', 'O desenho à esquerda.'].includes(legenda);
-      if (imagem || (legenda && !legendaDeExemplo)) figuras.push(item(`${rotuloDaLista(numeros.get(bloco.id ?? ''), 'Figura', figuras.length + 1)}${separador}${legenda || 'sem legenda'}`, '', bloco.id));
+      if (imagem || (legenda && !legendaDeExemplo)) figuras.push(entrada(rotuloDaLista(numeros.get(bloco.id ?? ''), 'Figura', figuras.length + 1), legenda || 'sem legenda', bloco.id));
     } else if (bloco.tipo === 'equacao' && normalizarFigura(bloco.dados?.figura)) {
-      figuras.push(item(`${rotuloDaLista(numeros.get(bloco.id ?? ''), 'Figura', figuras.length + 1)}${separador}${texto(bloco.dados?.legenda) || 'gráfico da equação'}`, '', bloco.id));
+      figuras.push(entrada(rotuloDaLista(numeros.get(bloco.id ?? ''), 'Figura', figuras.length + 1), texto(bloco.dados?.legenda) || 'gráfico da equação', bloco.id));
     } else if (bloco.tipo === 'tabela' || bloco.tipo === 'cronograma') {
       const legenda = texto(bloco.dados?.legenda);
       const nome = bloco.dados?.tipoTabela === 'quadro' ? 'Quadro' : 'Tabela';
-      if (legenda) tabelas.push(item(`${rotuloDaLista(numeros.get(bloco.id ?? ''), nome, tabelas.length + 1)}${separador}${legenda}`, '', bloco.id));
+      if (legenda) tabelas.push(entrada(rotuloDaLista(numeros.get(bloco.id ?? ''), nome, tabelas.length + 1), legenda, bloco.id));
     } else if (bloco.tipo === 'prancha') {
       if (numeros.has(bloco.id ?? '')) {
-        figuras.push(item(`${numeros.get(bloco.id ?? '')}${separador}${tituloDaFiguraComposta(bloco.dados as Parameters<typeof tituloDaFiguraComposta>[0]) || 'sem legenda'}`, '', bloco.id));
+        figuras.push(entrada(numeros.get(bloco.id ?? ''), tituloDaFiguraComposta(bloco.dados as Parameters<typeof tituloDaFiguraComposta>[0]) || 'sem legenda', bloco.id));
         continue;
       }
       for (const linha of (bloco.dados?.linhas as Array<{ id?: string; figura?: { legendaFigura?: unknown; imagem?: unknown } | null }> | undefined) || []) {
         const legenda = texto(linha.figura?.legendaFigura);
         const imagem = texto(linha.figura?.imagem);
         if (linha.figura && (imagem || (legenda && !['O desenho à esquerda.', 'O que o desenho mostra.'].includes(legenda)))) {
-          figuras.push(item(`${rotuloDaLista(numeros.get(`${bloco.id}:${linha.id}:figura`), 'Figura', figuras.length + 1)}${separador}${legenda || 'sem legenda'}`, '', bloco.id));
+          figuras.push(entrada(rotuloDaLista(numeros.get(`${bloco.id}:${linha.id}:figura`), 'Figura', figuras.length + 1), legenda || 'sem legenda', bloco.id));
         }
       }
     }
@@ -465,12 +470,14 @@ export function entradasListasIta({ blocks = [], dados = {}, numeros = new Map()
 }
 
 /** Gera em cada composição as folhas iniciais usando os dados atuais do trabalho. */
-export function gerarPaginasPretextuaisIta({ id = '', blocks = [], dados = {}, numeros = new Map(), temReferencias = false }: {
+export function gerarPaginasPretextuaisIta({ id = '', blocks = [], dados = {}, numeros = new Map(), temReferencias = false, renderizar = renderizadorDeEntrada() }: {
   id?: string;
   blocks?: BlocoIta[];
   dados?: DadosIta;
   numeros?: Map<string, unknown>;
   temReferencias?: boolean;
+  /** Título ou legenda → HTML, com as citações e remissões do documento. */
+  renderizar?: RenderizarEntrada;
 } = {}): PaginaIta[] {
   const autores = normalizarAutores(dados);
   const ed: EditorFolha = (campo, valor, placeholder, opcoes) => editavel(id, campo, valor, placeholder, opcoes as OpcoesEditavel);
@@ -525,7 +532,7 @@ export function gerarPaginasPretextuaisIta({ id = '', blocks = [], dados = {}, n
     emPagina('abstract', `<h1>Abstract</h1><p>${ed('abstract', String(dados.abstract ?? ''), 'Write the abstract here.')}</p><p><b>Keywords:</b> ${ed('keywords', String(dados.keywords ?? ''), 'keyword 1. keyword 2.')}</p>`, 'abstract'),
   );
 
-  const listas = entradasListasIta({ blocks, dados, numeros });
+  const listas = entradasListasIta({ blocks, dados, numeros, renderizar });
   for (const lista of LISTAS_OPCIONAIS_ITA) {
     const entradas = listas[lista.chave];
     if (!listaOpcionalAtiva(dados, lista.chave, entradas)) continue;
@@ -551,16 +558,16 @@ export function gerarPaginasPretextuaisIta({ id = '', blocks = [], dados = {}, n
   const entradasSumario = sumario.map((bloco) => {
     const nome = texto(bloco.dados?.titulo) || 'Sem título';
     const numero = numeros.get(bloco.id ?? '') || '';
-    return itemSumario(bloco, numero, nome);
+    return itemSumario(bloco, numero, renderizar(nome));
   });
   if (temReferencias) entradasSumario.push(itemSumario({ id: '__referencias', tipo: 'referencia' }, '', 'Referências'));
   // Os apêndices e anexos entram no sumário pela LETRA (APÊNDICE A, B…), como os
   // outros perfis — e o glossário, que não tem letra, vem depois deles.
   for (const pagina of gerarPaginasPosTextuaisIta({ id, dados, blocos: blocks })) {
-    entradasSumario.push(itemSumario({ id: pagina.id, tipo: 'pos-textual' }, '', pagina.titulo));
+    entradasSumario.push(itemSumario({ id: pagina.id, tipo: 'pos-textual' }, '', renderizar(pagina.titulo)));
   }
   const glossario = paginaGlossarioIta({ id, dados });
-  if (glossario) entradasSumario.push(itemSumario({ id: glossario.id, tipo: 'pos-textual' }, '', glossario.titulo));
+  if (glossario) entradasSumario.push(itemSumario({ id: glossario.id, tipo: 'pos-textual' }, '', renderizar(glossario.titulo)));
   const entradas = entradasSumario.length ? entradasSumario
     : ['<li class="sumario-vazio"><span>O sumário será preenchido conforme você adicionar capítulos e seções.</span></li>'];
   // As larguras saem de TODAS as entradas: o sumário pode ocupar mais de uma

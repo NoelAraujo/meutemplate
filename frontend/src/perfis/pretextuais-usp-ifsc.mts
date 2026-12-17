@@ -37,6 +37,7 @@
 import { entradasListasIta, normalizarAutores } from './pretextuais-ita.mts';
 import type { BlocoIta, PaginaIta } from './pretextuais-ita.mts';
 import { dividirListaIta } from './pretextuais-ita-listas.mts';
+import type { RenderizarEntrada } from './entrada-de-lista.mts';
 
 export interface OpcoesPretextuaisUspIfsc {
   id?: string;
@@ -44,6 +45,8 @@ export interface OpcoesPretextuaisUspIfsc {
   dados?: Record<string, unknown>;
   numeros?: Map<string, unknown>;
   temReferencias?: boolean;
+  /** Legenda → HTML nas listas, com as citações e remissões do documento. */
+  renderizar?: RenderizarEntrada;
   /** O template em inglês: rótulos, título e a ORDEM do resumo/abstract. */
   ingles?: boolean;
 }
@@ -214,7 +217,7 @@ function itemSumario(bloco: { id?: string; tipo?: string }, numero: unknown, tit
 }
 
 export function gerarPaginasPretextuaisUspIfsc({
-  id = '', blocks = [], dados = {}, numeros = new Map(), ingles = false,
+  id = '', blocks = [], dados = {}, numeros = new Map(), ingles = false, renderizar,
 }: OpcoesPretextuaisUspIfsc = {}): PaginaIta[] {
   const R = ingles ? ROTULOS.en : ROTULOS.pt;
   // O modelo tem UM autor (`\autor`), mas o bloco aceita a lista do editor: nas
@@ -402,7 +405,7 @@ export function gerarPaginasPretextuaisUspIfsc({
   // `temAbreviaturas` e a lista saía VAZIA (a página nem era criada). O
   // separador é o travessão do modelo ("Figura 1 – Título"), não o hífen.
   const dadosDasListas = { ...dados, siglas: dados.abreviaturas ?? dados.siglas };
-  const listas = entradasListasIta({ blocks, dados: dadosDasListas, numeros, separador: ' – ' });
+  const listas = entradasListasIta({ blocks, dados: dadosDasListas, numeros, separador: ' – ', renderizar });
   const paginasDeLista = (chave: string, tituloLista: string, entradas: string[], ligada: unknown): void => {
     if (ligada === false || !entradas.length) return;
     for (const [i, grupo] of dividirListaIta({ entradas, titulo: tituloLista, classes: 'usp-lista' }).entries()) {

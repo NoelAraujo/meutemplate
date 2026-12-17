@@ -4,11 +4,13 @@ import { gerarPaginasPretextuaisTeseIta } from '../../../perfis/pretextuais-tese
 import { documentoTemConteudo } from '../../../paginar/capitulos.ts';
 import { esc } from '../comum.ts';
 import type { DefinicaoBloco } from '../comum.ts';
+import { renderizadorDeEntrada } from '../../../perfis/entrada-de-lista.mts';
+import type { ContextoRender } from '../../../inline.ts';
 import { defaultsDoTipo } from '../../catalogo.mts';
 import { texDosPretextuaisIta, type DadosPretextuaisIta } from '../../../perfis/pretextuais-ita-tex.mts';
 
 type Gerador = (opcoes: {
-  id?: unknown; blocks?: unknown; dados?: unknown; numeros?: unknown; temReferencias?: unknown;
+  id?: unknown; blocks?: unknown; dados?: unknown; numeros?: unknown; temReferencias?: unknown; renderizar?: unknown;
 }) => Array<{ paginaEspecial: Record<string, unknown> }>;
 
 const gerar = gerarPaginasPretextuaisIta as unknown as Gerador;
@@ -40,6 +42,7 @@ export const pretextuaisIta: DefinicaoBloco = {
       dados: b.dados,
       numeros: ctx.numeros,
       temReferencias: !!ctx.refsCitadas?.length || documentoTemConteudo(ctx.documento),
+      renderizar: renderizadorDeEntrada(ctx as ContextoRender),
     }).map(({ paginaEspecial }) => ({
       tipo: TIPO_BLOCO.PRETEXTUAIS_ITA,
       id: b.id,

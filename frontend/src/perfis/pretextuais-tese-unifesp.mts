@@ -22,6 +22,7 @@
 import { entradasListasIta, normalizarAutores, temCoorientadorAtivo } from './pretextuais-ita.mts';
 import type { BlocoIta, DadosIta, PaginaIta } from './pretextuais-ita.mts';
 import { dividirListaIta } from './pretextuais-ita-listas.mts';
+import type { RenderizarEntrada } from './entrada-de-lista.mts';
 
 export interface OpcoesTeseUnifesp {
   id?: string;
@@ -29,6 +30,8 @@ export interface OpcoesTeseUnifesp {
   dados?: DadosIta;
   numeros?: Map<string, unknown>;
   temReferencias?: boolean;
+  /** Legenda → HTML nas listas, com as citações e remissões do documento. */
+  renderizar?: RenderizarEntrada;
 }
 
 export interface OpcoesEditavelUnifesp {
@@ -185,7 +188,7 @@ function declaracaoIA(id: unknown, dados: DadosIta): string {
  * agradecimentos, epígrafe, errata e listas o autor liga.
  */
 export function gerarPaginasPretextuaisTeseUnifesp({
-  id = '', blocks = [], dados = {}, numeros = new Map(), temReferencias = false,
+  id = '', blocks = [], dados = {}, numeros = new Map(), temReferencias = false, renderizar,
 }: OpcoesTeseUnifesp = {}): PaginaIta[] {
   const autores = normalizarAutores(dados);
   const ed = (campo: string, valor: unknown, placeholder = '', opcoes: OpcoesEditavelUnifesp = {}) =>
@@ -348,7 +351,7 @@ export function gerarPaginasPretextuaisTeseUnifesp({
   // --- 4.1.15 e 4.1.16: listas ----------------------------------------------
   // "Devem ser elaboradas quando houver cinco ou mais figuras ou tabelas"
   // (4.1.15) — daí o `>= 5` no lugar do "tem conteúdo" das outras listas.
-  const listas = entradasListasIta({ blocks, dados, numeros });
+  const listas = entradasListasIta({ blocks, dados, numeros, renderizar });
   const temCinco = (entradas: string[]): boolean => entradas.length >= 5;
   if (dados.temListaFiguras === true || (dados.temListaFiguras == null && temCinco(listas.listaFiguras))) {
     paginas.push(...paginasDeLista('lista-de-figuras', 'Lista de figuras', listas.listaFiguras));

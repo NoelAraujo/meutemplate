@@ -4,11 +4,13 @@ import { texDosPretextuaisUsp, type DadosPretextuaisUsp } from '../../../perfis/
 import { documentoTemConteudo } from '../../../paginar/capitulos.ts';
 import { esc } from '../comum.ts';
 import type { DefinicaoBloco } from '../comum.ts';
+import { renderizadorDeEntrada } from '../../../perfis/entrada-de-lista.mts';
+import type { ContextoRender } from '../../../inline.ts';
 import { defaultsDoTipo } from '../../catalogo.mts';
 
 const gerar = gerarPaginasPretextuaisUspIfsc as unknown as (opcoes: {
   id?: unknown; blocks?: unknown; dados?: unknown; numeros?: unknown;
-  temReferencias?: unknown; ingles?: unknown;
+  temReferencias?: unknown; renderizar?: unknown; ingles?: unknown;
 }) => Array<{ paginaEspecial: Record<string, unknown> }>;
 
 /**
@@ -38,6 +40,7 @@ export const pretextuaisUspIfsc: DefinicaoBloco = {
       dados: b.dados,
       numeros: ctx.numeros,
       temReferencias: !!ctx.refsCitadas?.length || documentoTemConteudo(ctx.documento),
+      renderizar: renderizadorDeEntrada(ctx as ContextoRender),
       ingles: perfil === 'usp-ifsc-en',
     }).map(({ paginaEspecial }) => ({
       tipo: TIPO_BLOCO.PRETEXTUAIS_USP_IFSC,

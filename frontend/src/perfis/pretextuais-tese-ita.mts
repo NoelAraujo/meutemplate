@@ -30,6 +30,8 @@ import { dividirListaIta } from './pretextuais-ita-listas.mts';
 import { htmlFolhaRegistroTeseIta } from './pretextuais-ita-folhas.mts';
 import { folhaRegistroAtiva } from './pretextuais-ita.mts';
 import { defaultsDoTipo } from '../blocks/catalogo.mts';
+import { renderizadorDeEntrada } from './entrada-de-lista.mts';
+import type { RenderizarEntrada } from './entrada-de-lista.mts';
 
 export interface OpcoesTeseIta {
   id?: string;
@@ -37,6 +39,8 @@ export interface OpcoesTeseIta {
   dados?: DadosIta;
   numeros?: Map<string, unknown>;
   temReferencias?: boolean;
+  /** Título ou legenda → HTML, com as citações e remissões do documento. */
+  renderizar?: RenderizarEntrada;
 }
 
 export interface OpcoesEditavelTese {
@@ -93,7 +97,7 @@ function emPagina(id: string, conteudo: string, classes = ''): PaginaIta {
 }
 
 /** Entrada de sumário com o gancho `data-ref-page` que o paginador preenche. */
-function itemSumario(bloco: { id?: string; tipo?: string }, numero: unknown, titulo: unknown): string {
+function itemSumario(bloco: { id?: string; tipo?: string }, numero: unknown, titulo: string): string {
   const id = esc(bloco.id);
   // `nivel-1..4` e não o nome do tipo: é o gancho que o CSS do perfil usa
   // (`.ita-sumario .nivel-2`) e o mesmo que o mockup de conferência escreve.
@@ -101,7 +105,7 @@ function itemSumario(bloco: { id?: string; tipo?: string }, numero: unknown, tit
   const semNumero = numero ? '' : ' sem-numero';
   return `<li class="nivel-${nivel}${semNumero}" data-ref-id="${id}">`
     + `<span class="num">${esc(numero)}</span>`
-    + `<span class="texto">${esc(titulo)}</span>`
+    + `<span class="texto">${titulo}</span>`
     + '<i class="pontilhado" aria-hidden="true"></i>'
     + `<b data-ref-page="${id}"></b></li>`;
 }
@@ -146,7 +150,7 @@ function examinador(id: unknown, campo: string, valor: unknown, vinculo: unknown
  * (dedicatória, agradecimentos, epígrafe, listas, errata) o autor liga.
  */
 export function gerarPaginasPretextuaisTeseIta({
-  id = '', blocks = [], dados = {}, numeros = new Map(), temReferencias = false,
+  id = '', blocks = [], dados = {}, numeros = new Map(), temReferencias = false, renderizar = renderizadorDeEntrada(),
 }: OpcoesTeseIta = {}): PaginaIta[] {
   const autores = normalizarAutores(dados);
   const ed = (campo: string, valor: unknown, placeholder = '') => editavel(id, campo, valor, placeholder);
@@ -246,7 +250,7 @@ export function gerarPaginasPretextuaisTeseIta({
     'abstract'));
 
   // --- 5. Listas -------------------------------------------------------------
-  const listas = entradasListasIta({ blocks, dados, numeros });
+  const listas = entradasListasIta({ blocks, dados, numeros, renderizar });
   for (const lista of LISTAS_TESE) {
     const entradas = listas[lista.chave] || [];
     if (!listaAtiva(dados, lista.chave, entradas)) continue;
@@ -270,13 +274,13 @@ export function gerarPaginasPretextuaisTeseIta({
   const entradasSumario = blocks
     .filter((bloco) => !bloco.dados?._posTextual
       && ['capitulo', 'secao', 'subsecao', 'subsubsecao', 'subsubsubsecao', 'indice'].includes(bloco.tipo ?? ''))
-    .map((bloco) => itemSumario(bloco, numeros.get(bloco.id ?? '') || '', texto(bloco.dados?.titulo) || 'Sem título'));
+    .map((bloco) => itemSumario(bloco, numeros.get(bloco.id ?? '') || '', renderizar(texto(bloco.dados?.titulo) || 'Sem título')));
   if (temReferencias) entradasSumario.push(itemSumario({ id: '__referencias', tipo: 'referencia' }, '', 'Referências'));
   for (const pagina of gerarPaginasPosTextuaisIta({ id, dados, blocos: blocks })) {
-    entradasSumario.push(itemSumario({ id: pagina.id, tipo: 'pos-textual' }, '', pagina.titulo));
+    entradasSumario.push(itemSumario({ id: pagina.id, tipo: 'pos-textual' }, '', renderizar(pagina.titulo)));
   }
   const glossario = paginaGlossarioIta({ id, dados });
-  if (glossario) entradasSumario.push(itemSumario({ id: glossario.id, tipo: 'pos-textual' }, '', glossario.titulo));
+  if (glossario) entradasSumario.push(itemSumario({ id: glossario.id, tipo: 'pos-textual' }, '', renderizar(glossario.titulo)));
   const entradas = entradasSumario.length
     ? entradasSumario
     : ['<li class="sumario-vazio"><span>O sumário será preenchido conforme você adicionar seções.</span></li>'];
