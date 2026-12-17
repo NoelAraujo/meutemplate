@@ -88,7 +88,7 @@ test('TG: os dados da folha de rosto vão para os campos do bloco pré-textual',
 
 test('TG: resumo, agradecimentos, epígrafe, siglas e registro saem do corpo', () => {
   const { modelo: { dados }, blocos, citacoes } = parseLatex(documento('tg'));
-  assert.equal(dados.resumo, 'Resumo com software e $x^2$ \\cite{obra}.');
+  assert.equal(dados.resumo, 'Resumo com *software* e $x^2$ \\cite{obra}.', 'o itálico do resumo fica como *x*');
   assert.deepEqual(citacoes, ['obra'], 'a citação do resumo continua contando para a bibliografia');
   assert.equal(dados.abstract, 'Plain abstract.');
   assert.equal(dados.agradecimentos, 'Primeiro.\n\nSegundo.');

@@ -78,8 +78,10 @@ export function dividirTextoIta({ texto, montar }: {
       const partes: ParteDoTexto[] = [];
       let resto = inteiro[0];
       while (!serve(resto, partes.length, true)) {
+        // Não corta dentro de um `*itálico*`: a folha ficaria com um asterisco solto.
         const cortes = [...resto.texto.matchAll(/\s+/gu)]
-          .filter((m) => m.index > 0 && resto.texto.length - m.index - m[0].length >= SOBRA_MINIMA);
+          .filter((m) => m.index > 0 && resto.texto.length - m.index - m[0].length >= SOBRA_MINIMA
+            && (resto.texto.slice(0, m.index).match(/(?<!\*)\*(?!\*)/gu)?.length ?? 0) % 2 === 0);
         let baixo = 0;
         let alto = cortes.length;
         while (baixo < alto) {

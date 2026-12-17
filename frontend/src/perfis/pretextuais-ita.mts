@@ -75,12 +75,15 @@ export function removerAutor(autores: unknown, indice: unknown): string[] {
   if (!Number.isInteger(indice) || (indice as number) < 0 || (indice as number) >= lista.length || lista.length <= 1) return lista;
   return lista.filter((_, i) => i !== indice);
 }
+const CAMPOS_COM_ITALICO = new Set(['resumo', 'abstract', 'agradecimentos', 'dedicatoria']);
 function editavel(id: unknown, campo: string, valor: unknown, placeholder = '', { unica = false, tag = 'span', atributos = '' }: OpcoesEditavel = {}): string {
   const classe = unica ? ' pretextual-uma-linha' : '';
   const attrUnica = unica ? ' data-pretextual-uma-linha="true"' : '';
   const vazio = !String(valor ?? '').trim();
   const pendente = vazio ? ' data-pretextual-pendente="true"' : '';
-  const textoSeguro = esc(valor).replace(/\r?\n/gu, '<br>');
+  // Nos textos corridos, `*x*` é itálico (o `\textit` da importação); o `editar.ts` devolve `<em>` como `*x*`.
+  const comItalico = CAMPOS_COM_ITALICO.has(campo) ? esc(valor).replace(/(?<![*\w])\*(?!\*)([^*\n]+?)\*(?![*\w])/gu, '<em>$1</em>') : esc(valor);
+  const textoSeguro = comItalico.replace(/\r?\n/gu, '<br>');
   const attrDica = placeholder ? ` data-dica="${esc(placeholder)}" title="${esc(placeholder)}"` : '';
   const attrPlaceholder = (vazio && placeholder) ? ` data-placeholder="${esc(placeholder)}"` : '';
   return `<${tag} class="pretextual-editavel${classe}" data-id="${esc(id)}" data-campo="${esc(campo)}" data-pretextual-direct="true"${atributos}${attrUnica}${pendente}${attrDica}${attrPlaceholder} contenteditable="true" spellcheck="false">${textoSeguro}</${tag}>`;

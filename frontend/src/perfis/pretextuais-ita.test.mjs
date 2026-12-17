@@ -435,3 +435,9 @@ test('a ficha usa o sobrenome composto que o autor escreveu', async () => {
   assert.equal(formatarNomeReferencia('Felipe Marques Sampaio', { maiusculas: false, sobrenome: 'Marques Sampaio' }), 'Marques Sampaio, Felipe');
   assert.equal(formatarNomeReferencia('Felipe Marques Sampaio', { maiusculas: false }), 'Sampaio, Felipe Marques');
 });
+
+test('o resumo mostra *x* em itálico e deixa 2*3*4 como está', () => {
+  const paginas = gerarPaginasPretextuaisIta({ id: 'p', blocks: [], dados: { resumo: 'Um *layout* bom e 2*3*4.' } });
+  const html = paginas.find((p) => p.id === 'resumo').paginaEspecial.html;
+  assert.ok(html.includes('Um <em>layout</em> bom e 2*3*4.'), html);
+});

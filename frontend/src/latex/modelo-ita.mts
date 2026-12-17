@@ -66,8 +66,10 @@ const ENFASE = /\$[^$]*\$|\\(?:textit|emph|textbf|textsl|texttt|underline|uline)
 const ORDINAL_COMO_FORMULA = /\$\^\{?\\(?:textnormal|textrm|textup|text|mathrm)\s*\{([ao])\}\}?\$/gu;
 
 /** As folhas pré-textuais são texto puro: a ênfase apareceria como asteriscos. A matemática fica. */
-const semEnfase = (tex: string): string => tex.replace(ORDINAL_COMO_FORMULA, '$1').replace(ENFASE, (trecho) => {
+const semEnfase = (tex: string, manterItalico = false): string => tex.replace(ORDINAL_COMO_FORMULA, '$1').replace(ENFASE, (trecho) => {
   if (trecho.startsWith('$')) return trecho;
+  // Nos textos corridos (resumo, abstract…) o itálico fica: vira `*x*`, que o campo desenha em `<em>`.
+  if (manterItalico && /^\\(?:textit|emph)$/u.test(trecho)) return trecho;
   return /^\\(?:text|emph|underline|uline)/u.test(trecho) ? '\\text' : '\\relax ';
 });
 
@@ -77,9 +79,9 @@ function criarLeitor(macros: string) {
   const citacoes = new Set<string>();
 
   /** `null` quando o trecho tem algo que não cabe num campo de texto (figura, equação numerada). */
-  const converter = (tex: string, origem: number): string | null => {
+  const converter = (tex: string, origem: number, manterItalico = false): string | null => {
     const ctx = criarContexto(false);
-    const texto = textoInline(semEnfase(expandirMacros(tex, macros).texto), ctx);
+    const texto = textoInline(semEnfase(expandirMacros(tex, macros).texto, manterItalico), ctx);
     if (ctx.sobras.length) return null;
     avisos.push(...ctx.avisos.map((aviso) => ({ ...aviso, origem })));
     ctx.citacoes.forEach((chave) => citacoes.add(chave));
@@ -88,7 +90,7 @@ function criarLeitor(macros: string) {
   const linha = (tex: string | undefined, origem = 0): string => converter(tex ?? '', origem) ?? '';
   /** Texto corrido: cada linha em branco (ou `\par`) separa um parágrafo. */
   const paragrafos = (tex: string, origem: number): string | null => {
-    const partes = tex.split(/\n[^\S\n]*\n|\\par(?![A-Za-z])/u).map((parte) => converter(parte, origem));
+    const partes = tex.split(/\n[^\S\n]*\n|\\par(?![A-Za-z])/u).map((parte) => converter(parte, origem, true));
     return partes.includes(null) ? null : partes.filter(Boolean).join('\n\n');
   };
   return { linha, paragrafos, avisos, citacoes };
