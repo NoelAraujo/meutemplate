@@ -101,12 +101,25 @@
     }, { ...opcoes, capture: true });
     paginas.addEventListener('click', evento => {
       const alvo = ancoraDoEvento(evento);
-      const editandoConteudo = evento.target instanceof Element
-        && !!evento.target.closest('[contenteditable], [data-tex]');
-      // A célula da tabela e a fórmula mantêm seus editores. A etiqueta
-      // fica disponível ao lado e recebe foco quando o usuário clica nela.
-      if (modo === 'clique' && alvo) abrir(alvo, !editandoConteudo);
-      else if (modo === 'passagem' && alvo?.elemento !== ancora?.elemento) fechar();
+      // Um clique simples seleciona o objeto na folha. Abrir e focar o campo
+      // da etiqueta aqui rouba o Delete/Ctrl+X do bloco e faz parecer que a
+      // pessoa selecionou o próprio `\\label{}`.
+      if (modo === 'passagem' && alvo?.elemento !== ancora?.elemento) fechar();
+    }, { ...opcoes, capture: true });
+    paginas.addEventListener('dblclick', evento => {
+      const alvo = ancoraDoEvento(evento);
+      // Duplo clique na imagem da figura abre a barra de recorte; a etiqueta fica no botão direito.
+      if (!alvo || (evento.target instanceof Element && evento.target.closest('.figura-imagem-wrap'))) return;
+      evento.preventDefault();
+      evento.stopPropagation();
+      abrir(alvo, true);
+    }, { ...opcoes, capture: true });
+    paginas.addEventListener('contextmenu', evento => {
+      const alvo = ancoraDoEvento(evento);
+      if (!alvo) return;
+      evento.preventDefault();
+      evento.stopPropagation();
+      abrir(alvo, true);
     }, { ...opcoes, capture: true });
     paginas.addEventListener('pointerover', evento => {
       const alvo = ancoraDoEvento(evento);

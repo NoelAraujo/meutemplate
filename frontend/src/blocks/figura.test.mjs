@@ -41,7 +41,7 @@ test('imagem e legenda ficam na mesma moldura, com o teto de largura da figura',
 test('no ITA a legenda fica fora da moldura e ocupa a mancha', () => {
   for (const perfil of ['tg-ita', 'tese-ita']) {
     const html = htmlDe({ imagem: 'diagrama.png', figuraLargura: '60', legenda: 'Uma legenda.', credito: '' }, perfil);
-    assert.match(html, /<div class="figura-moldura" style="max-width:60\.0000%"><div class="figura-imagem-wrap">.*<\/div><\/div><\/div><figcaption class="legenda/u, perfil);
+    assert.match(html, /<div class="figura-moldura" style="max-width:60\.0000%"><div class="figura-imagem-wrap figura-escalada">.*<\/div><\/div><\/div><figcaption class="legenda/u, perfil);
     assert.match(html, /<span class="travessao"> – <\/span>/u, perfil);
     const tex = figura.toTeX(bloco({ imagem: 'diagrama.png', figuraLargura: '60', legenda: 'Uma legenda.' }), { perfil });
     assert.match(tex, /includegraphics\[width=0\.6\\linewidth\]/u, perfil);
@@ -74,4 +74,40 @@ test('a figura da UNIP leva a classe do flutuante, e só ela', async () => {
   for (const perfil of ['tg-ita', 'tese-ita', 'tese-unifesp']) {
     assert.equal(/unip-float/.test(htmlDe(perfil)), false, `${perfil} não é flutuante`);
   }
+});
+
+// ---- Recorte da figura (editado na folha) ----------------------------------
+const recortada = { imagem: 'a.png', figuraLargura: '50', figuraRecorte: '10;20;10;0', imagemLargura: 1000, imagemAltura: 500, legenda: 'L', credito: '' };
+
+test('recorte: a caixa leva a proporção da parte que sobra e a imagem é deslocada', () => {
+  const html = htmlDe(recortada);
+  assert.match(html, /figura-recortada" style="aspect-ratio:2\.00000"/);
+  // O visível é 80% × 80% da imagem 2:1: a caixa segue 2:1.
+  assert.match(html, /<img src="a\.png" alt="L" style="width:125\.0000%;left:-12\.5000%;top:-25\.0000%"/);
+});
+
+test('recorte: sem as medidas da imagem a figura sai inteira na folha', () => {
+  const html = htmlDe({ ...recortada, imagemLargura: undefined, imagemAltura: undefined });
+  assert.doesNotMatch(html, /figura-recortada/);
+});
+
+test('recorte: o .tex leva trim relativo, clip e a largura', () => {
+  const tex = figura.toTeX(bloco(recortada), { perfil: 'artbook' });
+  assert.match(tex, /\\includegraphics\[trim=\{0\.1\\width 0\\height 0\.1\\width 0\.2\\height\},clip,width=0\.5\\linewidth\]\{a\.png\}/);
+});
+
+test('recorte: sem recorte o .tex é o de sempre', () => {
+  const tex = figura.toTeX(bloco({ ...recortada, figuraRecorte: '' }), { perfil: 'artbook' });
+  assert.match(tex, /\\includegraphics\[width=0\.5\\linewidth\]\{a\.png\}/);
+  assert.doesNotMatch(tex, /trim/);
+});
+
+test('recorte: o que o editor escreve é lido de volta na importação', async () => {
+  const { figuraDeImagem } = await import('../latex/texto.mts');
+  const avisos = [];
+  const ctx = { avisos, arquivo: 'main.tex' };
+  const lida = figuraDeImagem('a.png', 'trim={0.1\\width 0\\height 0.1\\width 0.2\\height},clip,width=0.5\\linewidth', ctx);
+  assert.equal(lida.recorte, '10;20;10;0');
+  assert.equal(lida.largura, '50');
+  assert.equal(avisos.length, 0);
 });

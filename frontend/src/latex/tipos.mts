@@ -20,6 +20,8 @@ export interface DadosFigura {
   credito: string;
   /** Percentual da largura do texto ('' = tamanho original). */
   largura: string;
+  /** Recorte da imagem em %: `esquerda;topo;direita;base` (vazio: inteira). */
+  recorte?: string;
   /** Trecho TikZ interno para sanitização e compilação em PNG durante a importação (nunca vai para `dados.tikz`). */
   tikzFonte?: string;
 }

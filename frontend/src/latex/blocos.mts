@@ -110,6 +110,7 @@ function converterBloco(bloco: BlocoComFonte, avisos: AvisoImportacaoLatex[], ge
         dados: {
           // Crédito vazio é explícito: sem o campo, o editor escreveria "Autoria Própria".
           imagem: bloco.imagem, legenda: bloco.legenda, credito: bloco.credito, figuraLargura: bloco.largura,
+          ...(bloco.recorte ? { figuraRecorte: bloco.recorte } : {}),
           ...etiquetaDoBloco(bloco.etiqueta, 'etiqueta_figura_invalida', avisos),
         },
       };

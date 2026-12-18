@@ -1402,7 +1402,13 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: .5; }
    outros claros. Só cor e opacidade, em tela: a paginação e o PDF não mudam.
    Objetos sem cursor (figura, tabela…) mantêm o contorno da seleção. */
 @media screen {
-  :root[data-edicao-fluida] .paginas .bloco:hover { outline: none; }
+  :root[data-edicao-fluida] .paginas .bloco:not([data-sel]):hover { outline: none; }
+  :root[data-edicao-fluida] .paginas :is(figure.figura, [data-celula-tipo="figura"])[data-sel]:focus {
+    outline: 2px solid var(--ui-acento);
+    outline-offset: 2px;
+  }
+  :root[data-edicao-fluida] .paginas:has(:is(figure.figura, [data-celula-tipo="figura"])[data-sel]:focus)
+    [data-id][data-nome]:not([data-sel], [data-sel] *, :has([data-sel]), [data-id][data-nome] [data-id][data-nome]) { opacity: .4; }
   :root[data-edicao-fluida] .paginas [data-campo]:hover,
   :root[data-edicao-fluida] .paginas [data-campo]:focus { background: transparent; }
   :root[data-edicao-fluida] .paginas :is(.par, .secao, .lista, .citacao, .capitulo)[data-sel="1"] { outline: none; }

@@ -480,6 +480,11 @@ ul.lista li[data-nivel="3"] { list-style-type: "· "; }
   display: inline-block;
   max-width: 100%;
 }
+/* Largura pedida (figuraLargura): a imagem preenche a moldura, como o width= do LaTeX faz. */
+.figura-imagem-wrap.figura-escalada { display: block; width: 100%; }
+.figura-imagem-wrap.figura-escalada img { width: 100%; }
+.figura-imagem-wrap.figura-recortada { display: block; width: 100%; overflow: hidden; }
+.figura-imagem-wrap.figura-recortada img { position: absolute; max-width: none; height: auto; }
 .figura-imagem-wrap .aviso-imagem-ausente,
 .prancha-imagem-wrap .aviso-imagem-ausente,
 .objeto-3d-wrap .aviso-imagem-ausente {

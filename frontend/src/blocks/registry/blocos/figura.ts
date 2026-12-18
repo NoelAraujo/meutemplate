@@ -3,7 +3,7 @@ import { escaparLaTeX, paragrafos, textoSimples, paraLaTeX } from '../../../inli
 import { COLUNA, TIPO_CAMPO, TIPO_BLOCO } from '../../../constants.ts';
 import { CAMPO_ETIQUETA, campoLarguraImagem, attr, attrEtiqueta, comMarcas, creditoDe, esc, normalizarEtiquetaLatex } from '../comum.ts';
 import { fonteTeX, identificacaoAcima, identificacaoTeX, perfilAbnt } from '../legenda-tex.ts';
-import { attrMedidas, larguraDaFigura, legendaHTML, identificacaoIlustracaoUnipHTML, fonteIlustracaoUnipHTML, ehFonteAutoriaPropria } from '../desenho.ts';
+import { attrMedidas, larguraDaFigura, recorteDaFigura, opcoesDaImagem, legendaHTML, identificacaoIlustracaoUnipHTML, fonteIlustracaoUnipHTML, ehFonteAutoriaPropria } from '../desenho.ts';
 import { perfilDoIta } from '../../figura-composta.mts';
 import type { DefinicaoBloco } from '../comum.ts';
 import { defaultsDoTipo } from '../../catalogo.mts';
@@ -37,8 +37,19 @@ export const figura: DefinicaoBloco = {
     const estilo = largura < 1 ? ` style="max-width:${(largura * 100).toFixed(4)}%"` : '';
     // O teto de largura mora só na moldura: repeti-lo na imagem o aplicava duas vezes
     // (70% de 70%) e a figura saía com metade do tamanho pedido.
+    const recorte = recorteDaFigura(b.dados ?? {});
+    const larguraPx = Number(b.dados?.imagemLargura) || 0;
+    const alturaPx = Number(b.dados?.imagemAltura) || 0;
+    // O recorte só se desenha com a proporção da imagem à mão: a caixa leva a
+    // proporção da parte que sobra e a imagem inteira é deslocada dentro dela.
+    const cortada = recorte && larguraPx > 0 && alturaPx > 0 ? recorte : null;
+    const visivelX = cortada ? 1 - cortada.e - cortada.d : 1;
+    const visivelY = cortada ? 1 - cortada.c - cortada.b : 1;
+    const estiloCaixa = cortada ? ` style="aspect-ratio:${((larguraPx * visivelX) / (alturaPx * visivelY)).toFixed(5)}"` : '';
+    const estiloImagem = cortada
+      ? ` style="width:${(100 / visivelX).toFixed(4)}%;left:${(-cortada.e / visivelX * 100).toFixed(4)}%;top:${(-cortada.c / visivelY * 100).toFixed(4)}%"` : '';
     const dentro = img
-      ? `<div class="figura-imagem-wrap"><img src="${esc(img)}" alt="${esc(textoSimples(b.dados?.legenda || ''))}"${attrMedidas(b.dados ?? {})} onerror="this.closest('.figura-imagem-wrap')?.classList.add('ausente')"><div class="aviso-imagem-ausente" aria-live="polite"><span class="icone-alerta">⚠</span> <span class="texto-alerta">Imagem não encontrada</span><code class="caminho-alerta">${esc(img)}</code></div></div>`
+      ? `<div class="figura-imagem-wrap${cortada ? ' figura-recortada' : largura < 1 ? ' figura-escalada' : ''}"${estiloCaixa}><img src="${esc(img)}" alt="${esc(textoSimples(b.dados?.legenda || ''))}"${estiloImagem}${attrMedidas(b.dados ?? {})} onerror="this.closest('.figura-imagem-wrap')?.classList.add('ausente')"><div class="aviso-imagem-ausente" aria-live="polite"><span class="icone-alerta">⚠</span> <span class="texto-alerta">Imagem não encontrada</span><code class="caminho-alerta">${esc(img)}</code></div></div>`
       : `<div class="sem-imagem">(figura)<button type="button" class="figura-escolher-imagem" data-figura-upload="${esc(b.id)}">Escolher imagem</button></div>`;
     const legenda = paragrafos(b.dados?.legenda, ctx.literal)
       .map((p) => comMarcas({ texto: p, ctx, bloco: b, campo: 'legenda' }))
@@ -94,7 +105,8 @@ export const figura: DefinicaoBloco = {
     // segue com o `\includegraphics{}` de sempre (o tamanho do arquivo), e o
     // documento que já existia continua saindo igual.
     const largura = larguraDaFigura(b.dados ?? {});
-    const opcao = largura < 1 ? `[width=${largura}\\linewidth]` : '';
+    const recorte = recorteDaFigura(b.dados ?? {});
+    const opcao = opcoesDaImagem(recorte, largura < 1 ? `${largura}\\linewidth` : recorte ? '\\linewidth' : '');
     if (perfilAbnt(ctx.perfil)) {
       // Perfis ABNT: imagem e identificação numa caixa da LARGURA DA IMAGEM — a
       // legenda começa no x da ilustração (NBR 14724 §5.8), como a
@@ -104,14 +116,14 @@ export const figura: DefinicaoBloco = {
       if (perfilDoIta(ctx.perfil)) {
         return '\\begin{sidefigure}\n'
           + '  \\refstepcounter{figure}' + (etiqueta ? `\\label{${etiqueta}}` : '') + '\n'
-          + (imagem ? `  \\includegraphics[width=${largura}\\linewidth]{${imagem}}\\par\n` : '')
+          + (imagem ? `  \\includegraphics${opcoesDaImagem(recorte, `${largura}\\linewidth`)}{${imagem}}\\par\n` : '')
           + `  ${identificacao}\n\\end{sidefigure}`;
       }
       return '\\begin{sidefigure}\n'
         + '  \\refstepcounter{figure}' + (etiqueta ? `\\label{${etiqueta}}` : '') + '\n'
         + `  \\begin{minipage}{${largura}\\linewidth}\n`
         + (acima ? `  ${identificacao}\n` : '')
-        + (imagem ? `  {\\centering\\includegraphics[width=\\linewidth]{${imagem}}\\par}\n` : '')
+        + (imagem ? `  {\\centering\\includegraphics${opcoesDaImagem(recorte, '\\linewidth')}{${imagem}}\\par}\n` : '')
         + (acima ? '' : `  ${identificacao}\n`)
         + (fonteTeX(ctx.perfil, b, 'figura', gabarito) ? `  ${fonteTeX(ctx.perfil, b, 'figura', gabarito)}\n` : '')
         + '  \\end{minipage}\n'

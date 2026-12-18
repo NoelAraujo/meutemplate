@@ -239,6 +239,15 @@ const celula = (e.target as Element).closest<HTMLElement>('[data-celula-tipo]');
   // DEPOIS de selecionar o bloco: o realce de célula descarta a escolha cujo
   // bloco não é o selecionado, e é isso que mantém os dois em sincronia.
   definirCelulaPrancha(nova);
+  const origem = e.target as Element;
+  const figura = origem.closest<HTMLElement>('figure.figura, [data-celula-tipo="figura"]');
+  if (figura && document.documentElement.hasAttribute('data-edicao-fluida')
+      && !origem.closest('button, input, textarea, select, a, [contenteditable], [data-tex]')) {
+    // Um caret antigo não deve voltar ao parágrafo no próximo redesenho.
+    window.getSelection()?.removeAllRanges();
+    figura.tabIndex = -1;
+    figura.focus({ preventScroll: true });
+  }
   // Selecionar não muda a composição das folhas; evita repaginar o livro inteiro.
   listas.atualizarSelecao();
   deps.desenharInspetor();

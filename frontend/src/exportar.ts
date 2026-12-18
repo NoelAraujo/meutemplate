@@ -17,6 +17,7 @@ import { permiteFonteInline } from './fontes-inline.mts';
 import { textosSemRevisoes } from './revisoes/conteudo.mts';
 import { blocks } from './blocks/registry.ts';
 import { TEX_RECORTE, recorteAtivo } from './blocks/prancha.mts';
+import { recorteDaFigura } from './blocks/registry/desenho.ts';
 import { linhasComFigura } from './blocks/prancha.mts';
 import { bibtexDe, chavesCitadas, compararReferencias, type Referencia } from './bibliografia.ts';
 import { COLUNA, TIPO_BLOCO } from './constants.ts';
@@ -151,6 +152,9 @@ function preambulo(doc: DocumentoExportavel, pacote: PacoteDePerfil): string {
   // O recorte automático das pranchas precisa do `trimclip` e da macro
   // `\pranchacobrir` — só entram quando alguma prancha pede recorte.
   const temRecorte = pacote.perfil === 'artbook' && blocosVisiveis.some((b) => b.tipo === TIPO_BLOCO.PRANCHA && recorteAtivo(b.dados));
+  // O recorte de uma figura é um `trim` relativo (`0.1\width`): só o adjustbox,
+  // com `export`, o entende dentro do `\includegraphics`.
+  const temRecorteFigura = blocosVisiveis.some((b) => b.tipo === TIPO_BLOCO.FIGURA && recorteDaFigura(b.dados));
   // No Artbook a prancha só vira figura composta quando está no fluxo do texto.
   const temSubfiguras = blocosVisiveis.some((b) => b.tipo === TIPO_BLOCO.PRANCHA && (pacote.perfil !== 'artbook' || b.dados.noTexto) && linhasComFigura(b.dados).length > 1);
   // O pacote `atividade-lacunas` só é carregado no preâmbulo quando o
@@ -193,6 +197,7 @@ function preambulo(doc: DocumentoExportavel, pacote: PacoteDePerfil): string {
     + (temTabela ? '\\usepackage{array}\n\\usepackage{seqsplit}\n\\usepackage{supertabular}\n' : '')
     + (temListrada ? '\\usepackage{colortbl}\n' : '')
     + (temRecorte ? TEX_RECORTE : '')
+    + (temRecorteFigura ? '\\usepackage[export]{adjustbox}\n' : '')
     + (temSubfiguras ? '\\newcounter{mtoSubfigura}[figure]\n\\renewcommand{\\themtoSubfigura}{\\thefigure(\\alph{mtoSubfigura})}\n' : '');
 }
 

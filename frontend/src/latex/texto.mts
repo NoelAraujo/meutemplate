@@ -127,14 +127,31 @@ export function percentualDaFracao(fracao: number | null): string {
 
 /** Só `width` vira largura do bloco; o resto da transformação é avisado. */
 export function figuraDeImagem(imagem: string, opcoes: string, ctx: Contexto, base = 1): DadosFigura {
-  if (/\b(?:angle|trim|clip|viewport)\b/u.test(opcoes)) {
+  // `trim={0.1\width 0 0.1\width 0}` (adjustbox) é o recorte que o editor escreve; é lido de volta.
+  const recorte = recorteDoTrim(opcoes);
+  if (/\b(?:angle|viewport)\b/u.test(opcoes) || (/\btrim\b/u.test(opcoes) && !recorte)) {
     avisar(ctx, 'imagem_transformada', 'O recorte ou a rotação da imagem não é aplicado; o arquivo entra inteiro.', opcoes);
   }
   const declarada = /(?:^|,)\s*width\s*=\s*([^,]+)/u.exec(opcoes);
   const largura = percentualDaFracao(declarada ? fracaoDaPagina(declarada[1], base) : null);
   return {
     tipo: 'figura', imagem: imagem.trim(), legenda: '', etiqueta: '', credito: '', largura,
+    ...(recorte ? { recorte } : {}),
   };
+}
+
+/** O `trim` relativo (`<fração>\\width` nas laterais, `<fração>\\height` em cima e embaixo) como `esq;topo;dir;base` em %. */
+function recorteDoTrim(opcoes: string): string {
+  const achado = /(?:^|,)\s*trim\s*=\s*(?:\{([^}]*)\}|(\S+))/u.exec(opcoes);
+  const partes = (achado?.[1] ?? achado?.[2] ?? '').trim().split(/\s+/u);
+  if (partes.length !== 4) return '';
+  const lidas = partes.map((p, i) => {
+    const m = /^([0-9]*\.?[0-9]+)\\(width|height)$/u.exec(p);
+    return m && m[2] === (i % 2 === 0 ? 'width' : 'height') ? Number(m[1]) * 100 : NaN;
+  });
+  if (lidas.some((n) => !Number.isFinite(n))) return '';
+  const [e, b, d, c] = lidas;
+  return [e, c, d, b].map((n) => String(Math.round(n * 100) / 100)).join(';');
 }
 
 // ---------------------------------------------------------------------------

@@ -166,6 +166,41 @@ export function larguraDaFigura(dados: { figuraLargura?: unknown }): number {
   return Math.min(n > 1 ? n / 100 : n, 1);
 }
 
+/** O recorte de uma figura, em FRAÇÕES da imagem inteira: esquerda, topo, direita, base. */
+export interface RecorteFigura { e: number; c: number; d: number; b: number }
+
+/**
+ * `dados.figuraRecorte` guarda o recorte em % da imagem original, na ordem
+ * `esquerda;topo;direita;base` (ex.: `10;0;10;5`). Vazio, ilegível ou que não
+ * deixe ao menos 5% de cada eixo: sem recorte.
+ */
+export function recorteDaFigura(dados: { figuraRecorte?: unknown }): RecorteFigura | null {
+  const partes = String(dados.figuraRecorte ?? '').split(';').map((p) => Number(p.trim().replace(',', '.')));
+  if (partes.length !== 4 || partes.some((n) => !Number.isFinite(n) || n < 0 || n >= 100)) return null;
+  const [e, c, d, b] = partes.map((n) => n / 100);
+  if (e + d > 0.95 || c + b > 0.95 || (!e && !c && !d && !b)) return null;
+  return { e, c, d, b };
+}
+
+/** O contrário de `recorteDaFigura`: frações viram o texto guardado ('' quando não há recorte). */
+export function textoDoRecorte(r: RecorteFigura | null): string {
+  if (!r || (!r.e && !r.c && !r.d && !r.b)) return '';
+  return [r.e, r.c, r.d, r.b].map((n) => String(Math.round(n * 10000) / 100)).join(';');
+}
+
+/**
+ * O `[...]` do `\includegraphics`: o recorte (`trim`, relativo à imagem — é o
+ * pacote adjustbox com `export` quem entende `\width`/`\height`) e a largura.
+ * `largura` vazia deixa o tamanho original, a menos que haja recorte.
+ */
+export function opcoesDaImagem(recorte: RecorteFigura | null, largura: string): string {
+  const num = (n: number) => String(Math.round(n * 10000) / 10000);
+  const trim = recorte
+    ? [`trim={${num(recorte.e)}\\width ${num(recorte.b)}\\height ${num(recorte.d)}\\width ${num(recorte.c)}\\height}`, 'clip'] : [];
+  const partes = [...trim, ...(largura ? [`width=${largura}`] : [])];
+  return partes.length ? `[${partes.join(',')}]` : '';
+}
+
 /**
  * As dimensões INTRÍNSECAS da imagem, em pixels, quando o documento as conhece.
  *

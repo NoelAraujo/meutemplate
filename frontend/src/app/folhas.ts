@@ -204,6 +204,9 @@ function desenharFolhas(paginas: PaginaFinal[]) {
   }
   if (perfAtivo) registrar('folhas.montar(js+parse)', performance.now() - tMontar);
   if (perfAtivo) { registrar('folhas.reaproveitadas(contagem)', reaproveitadas); registrar('folhas.novas(contagem)', novas.size); }
+  const foco = document.activeElement;
+  const figura = foco instanceof HTMLElement && elPaginas.contains(foco)
+    && foco.matches('figure.figura, [data-celula-tipo="figura"]') ? foco : null;
   medirPerf('folhas.inserir', () => reconciliar(sequencia));
   for (const papel of elPaginas.querySelectorAll<HTMLElement>('.papel-prancha')) {
     if (!novas.has(papel)) continue;
@@ -218,6 +221,14 @@ function desenharFolhas(paginas: PaginaFinal[]) {
   }
   medirPerf('folhas.colherNotas', () => { estado.tela.notas = colherNotas(lista); });
   medirPerf('folhas.marcarSelecao', () => marcarSelecao());
+  if (figura && document.activeElement === document.body && figura.dataset.id === st.selecao) {
+    const nova = elPaginas.querySelector<HTMLElement>(
+      'figure.figura[data-sel], [data-celula-tipo="figura"][data-celula-sel]');
+    if (nova && nova.dataset.id === figura.dataset.id && nova.dataset.celulaLinha === figura.dataset.celulaLinha) {
+      nova.tabIndex = -1;
+      nova.focus({ preventScroll: true });
+    }
+  }
 
   // A lupa reserva a altura do fluxo simples e das aberturas de revista.
   const vao = 8; // mm entre folhas (igual ao .paginas .papel do artbook.css)

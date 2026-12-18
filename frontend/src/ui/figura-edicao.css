@@ -1,0 +1,37 @@
+@layer componentes {
+  .figura-edicao { position: absolute; inset: 0; z-index: 104; pointer-events: none; }
+  .figura-edicao[hidden] { display: none; }
+  .fe-caixa { position: absolute; box-sizing: border-box; border: 1.5px solid var(--ui-acento, #1456cc); }
+  .figura-edicao.recortando .fe-caixa { border-style: dashed; border-color: #fff; outline: 1.5px solid var(--ui-acento, #1456cc); }
+  .fe-fantasma { position: absolute; background: #fff; box-shadow: 0 0 0 1px var(--ui-linha, #dedede); overflow: hidden; }
+  .fe-fantasma[hidden] { display: none; }
+  .fe-fantasma img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
+  .fe-fantasma img:first-child { opacity: .35; }
+  .fe-alca {
+    position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; box-sizing: border-box;
+    background: #fff; border: 1.5px solid var(--ui-acento, #1456cc); border-radius: 2px; pointer-events: auto; touch-action: none;
+  }
+  .figura-edicao.recortando .fe-alca { background: var(--ui-acento, #1456cc); border-color: #fff; }
+  .fe-alca-nw, .fe-alca-se { cursor: nwse-resize; }
+  .fe-alca-ne, .fe-alca-sw { cursor: nesw-resize; }
+  .fe-alca-n, .fe-alca-s { cursor: ns-resize; }
+  .fe-alca-e, .fe-alca-w { cursor: ew-resize; }
+  .fe-selo {
+    position: absolute; transform: translateX(-50%); padding: 2px 8px; border-radius: 10px;
+    background: var(--ui-texto, #262c35); color: #fff; font: 600 11px/1.5 system-ui; white-space: nowrap;
+  }
+  .fe-selo[hidden], .fe-barra[hidden] { display: none; }
+  .fe-barra {
+    position: absolute; transform: translate(-50%, -100%); display: flex; gap: 2px; padding: 3px;
+    background: var(--ui-painel, #fff); border: 1px solid var(--ui-linha, #dedede); border-radius: 8px;
+    box-shadow: 0 6px 20px #12294033; pointer-events: auto;
+  }
+  .fe-barra[data-lado="abaixo"] { transform: translate(-50%, 0); }
+  .fe-barra button {
+    display: inline-flex; align-items: center; gap: 6px; min-width: 0; min-height: 0; box-sizing: border-box;
+    padding: 5px 9px; border: 0; border-radius: 6px; background: transparent; color: var(--ui-texto, #262c35);
+    font: 500 12px/1 system-ui; cursor: pointer;
+  }
+  .fe-barra button:hover { background: var(--ui-acento-fraco, #e5efff); }
+  @media print { .figura-edicao { display: none; } }
+}
