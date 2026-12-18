@@ -7,10 +7,10 @@
  */
 
 export const LIMITES_ZIP = {
-  maxZipBytes: 50 * 1024 * 1024,
+  maxZipBytes: 256 * 1024 * 1024,
   maxEntradas: 2000,
-  maxDescompactadoBytes: 150 * 1024 * 1024,
-  maxArquivoBytes: 40 * 1024 * 1024,
+  maxDescompactadoBytes: 512 * 1024 * 1024,
+  maxArquivoBytes: 100 * 1024 * 1024,
   maxProfundidade: 20,
   maxRazaoCompressao: 250,
 } as const;
@@ -82,7 +82,7 @@ function encontrarEocd(view: DataView): number {
 /** Lê e valida o diretório central do ZIP sem descompactar o conteúdo. */
 export function listarEntradasZip(bytes: Uint8Array): EntradaZip[] {
   if (!bytes.byteLength || bytes.byteLength > LIMITES_ZIP.maxZipBytes) {
-    throw new ErroImportacaoLatex('O ZIP deve ter até 50 MB.');
+    throw new ErroImportacaoLatex('O ZIP deve ter até 256 MB.');
   }
   if (bytes.byteLength < 22) {
     throw new ErroImportacaoLatex('O arquivo não é um ZIP válido.');
@@ -153,10 +153,10 @@ export function listarEntradasZip(bytes: Uint8Array): EntradaZip[] {
       throw new ErroImportacaoLatex(`O arquivo “${caminho}” usa compressão não suportada (método ${metodo}).`);
     }
     if (tamanhoOriginal === 0xffffffff || tamanhoCompactado === 0xffffffff) {
-      throw new ErroImportacaoLatex(`O arquivo “${caminho}” excede o limite de 40 MB.`);
+      throw new ErroImportacaoLatex(`O arquivo “${caminho}” excede o limite de 100 MB.`);
     }
     if (tamanhoOriginal > LIMITES_ZIP.maxArquivoBytes) {
-      throw new ErroImportacaoLatex(`O arquivo “${caminho}” excede o limite de 40 MB.`);
+      throw new ErroImportacaoLatex(`O arquivo “${caminho}” excede o limite de 100 MB.`);
     }
     totalDescompactado += tamanhoOriginal;
     if (tamanhoOriginal > 0 && tamanhoCompactado === 0) {
@@ -166,7 +166,7 @@ export function listarEntradasZip(bytes: Uint8Array): EntradaZip[] {
       throw new ErroImportacaoLatex(`O arquivo “${caminho}” tem razão de compressão excessiva.`);
     }
     if (totalDescompactado > LIMITES_ZIP.maxDescompactadoBytes) {
-      throw new ErroImportacaoLatex('O conteúdo descompactado excede o limite de 150 MB.');
+      throw new ErroImportacaoLatex('O conteúdo descompactado excede o limite de 512 MB.');
     }
 
     entradas.push({
@@ -270,7 +270,7 @@ export async function extrairArquivosZip(
     }
     totalReal += conteudo.byteLength;
     if (totalReal > LIMITES_ZIP.maxDescompactadoBytes) {
-      throw new ErroImportacaoLatex('O conteúdo descompactado excede o limite de 150 MB.');
+      throw new ErroImportacaoLatex('O conteúdo descompactado excede o limite de 512 MB.');
     }
     arquivos.set(entrada.caminho, conteudo);
   }

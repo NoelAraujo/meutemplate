@@ -4,7 +4,7 @@ import { diretorioDe, extensaoDe, juntarCaminho } from './caminhos.mts';
 import { sanitizarFonteTikz } from '../tikz/sanitizar.mts';
 import type { AvisoImportacaoLatex, BlocoComFonte } from './projeto.mts';
 
-const MAX_IMAGENS_BYTES = 12 * 1024 * 1024;
+const MAX_IMAGENS_BYTES = 240 * 1024 * 1024;
 const EXTENSOES_IMPLICITAS = ['.png', '.jpg', '.jpeg', '.svg', '.pdf', '.eps'];
 const GRAPHICSPATH = /\\graphicspath\s*\{((?:\s*\{[^{}]*\}\s*)+)\}/gu;
 
@@ -78,7 +78,7 @@ export function resolverImagens(
         `Formato de imagem não importado: ${caminho}. Converta para PNG e escolha o arquivo no bloco da figura.`);
     }
     total += dados.byteLength;
-    if (total > MAX_IMAGENS_BYTES) throw new ErroImportacaoLatex('As imagens referenciadas excedem o limite total de 12 MB.');
+    if (total > MAX_IMAGENS_BYTES) throw new ErroImportacaoLatex('As imagens referenciadas excedem o limite total de 240 MB.');
     assets[caminho] = { mime, dados };
     return caminho;
   };

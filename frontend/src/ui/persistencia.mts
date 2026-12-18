@@ -46,10 +46,7 @@ import { apontarImagens, blocosDoProjeto } from '../latex/blocos.mts';
 import type { BlocoImportado, ResultadoImportacaoLatex } from '../latex/blocos.mts';
 import { ehProjetoAnalisado } from '../latex/projeto.mts';
 import type { ProjetoLatex } from '../latex/projeto.mts';
-import { montarRelatorio } from '../latex/relatorio.mts';
 import { guardarImagensImportadas } from './importar-latex-imagens.mts';
-import { montarPreviaLatex, resumoDaImportacao } from './importar-latex-previa.mts';
-import { elementoDoRelatorio } from './importar-latex-relatorio.mts';
 import { registrarDiagnostico } from '../diagnostico.mts';
 import { ErroArmazem, criarArmazemPasta, idDeNome, imagensCitadas, ehPastaDeProjeto, raizDeProjetos } from './armazem.mts';
 import type { Armazem, ItemProjeto } from './armazem.mts';
@@ -1873,7 +1870,7 @@ async function exportarLatex(): Promise<void> {
 // Importar projeto LaTeX (.zip) — a análise roda inteira no navegador
 // ---------------------------------------------------------------------------
 
-const LIMITE_ZIP_LATEX = 50 * 1024 * 1024;
+const LIMITE_ZIP_LATEX = 256 * 1024 * 1024;
 const LIMITE_CANDIDATOS_LATEX = 20;
 
 interface ImportacaoLatexPreparada {
@@ -1953,31 +1950,7 @@ async function escolherPrincipalLatex(candidatos: string[]): Promise<string | nu
   }) as string | null;
 }
 
-/** Mostra o resumo estrutural; devolve `true` para importar, `false` para cancelar ou 'trocar-principal'. */
-async function mostrarPreviaLatex(
-  { projeto, convertido }: ImportacaoLatexPreparada,
-): Promise<boolean | 'trocar-principal'> {
-  const previa = montarPreviaLatex(projeto, convertido);
-  const conteudo = Object.assign(document.createElement('div'), { className: 'latex-importacao' });
-  conteudo.append(previa.elemento, elementoDoRelatorio(montarRelatorio(projeto, convertido), projeto.arquivoPrincipal));
-  try {
-    return await confirmar({
-      titulo: 'Resumo da importação LaTeX',
-      texto: resumoDaImportacao(projeto, convertido),
-      conteudo,
-      largura: 'grande',
-      botoes: [
-        { valor: false, rotulo: 'cancelar' },
-        ...(projeto.candidatos.length > 1 ? [{ valor: 'trocar-principal', rotulo: 'escolher outro .tex' }] : []),
-        { valor: true, rotulo: 'continuar', principal: true },
-      ],
-    });
-  } finally {
-    previa.liberar();
-  }
-}
-
-/** Analisa, converte e pede a confirmação da pessoa; `null` quando ela desiste. */
+/** Analisa e converte o ZIP; `null` quando a pessoa desiste na escolha do arquivo principal. */
 async function prepararImportacaoLatex(arquivo: File): Promise<ImportacaoLatexPreparada | null> {
   let bytesCache: Uint8Array | null = null;
   const carregarBytes = async (): Promise<Uint8Array> => {
@@ -1994,14 +1967,7 @@ async function prepararImportacaoLatex(arquivo: File): Promise<ImportacaoLatexPr
     }
     const convertido = blocosDoProjeto(analise, st.novoIdBloco);
     if (!convertido.blocks.length) throw new Error('O arquivo principal não contém texto ou blocos que possam ser importados.');
-    const preparada = { projeto: analise, convertido };
-    const decisao = await mostrarPreviaLatex(preparada);
-    if (decisao === 'trocar-principal') {
-      principal = await escolherPrincipalLatex(analise.candidatos) ?? undefined;
-      if (!principal) return null;
-      continue;
-    }
-    return decisao ? preparada : null;
+    return { projeto: analise, convertido };
   }
 }
 
@@ -2124,7 +2090,7 @@ async function executarImportacaoLatex(): Promise<void> {
     return;
   }
   if (arquivo.size > LIMITE_ZIP_LATEX) {
-    await avisar('Arquivo grande demais', 'O ZIP deve ter até 50 MB.');
+    await avisar('Arquivo grande demais', 'O ZIP deve ter até 256 MB.');
     return;
   }
   if (!(await garantirAcesso())) {
