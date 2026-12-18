@@ -244,14 +244,22 @@ function digitando() {
 }
 
 /**
- * Delete (ou Backspace) com uma imagem selecionada LIMPA a imagem.
- *
- * O bloco fica onde está: o que sai é o arquivo, e o `✕` continua sendo o
- * caminho para remover a linha/célula inteira. Com a célula da prancha
+ * Delete (ou Backspace) com um bloco Figura selecionado REMOVE o bloco. Numa
+ * célula de prancha, LIMPA só a imagem (o `✕` remove a linha/célula inteira).
+ * Imagem de outro tipo de bloco também é só limpa. Com a célula da prancha
  * escolhida, limpa só aquela figura do modelo.
  */
 function limparImagemSelecionada() {
   if (noModoColaborativo() || digitando()) return false;
+  // Bloco Figura inteiro selecionado (fora de célula de prancha): Delete remove o
+  // BLOCO, com ou sem imagem — senão sobraria o quadro de "inserir imagem".
+  const bloco = st.blocoPorId(st.selecao);
+  if (bloco?.tipo === TIPO_BLOCO.FIGURA && estado.celulaPrancha?.id !== bloco.id) {
+    st.removeBlock(bloco.id);
+    deps.renderizar({ inspetor: true });
+    deps.status('bloco removido', 'ok', 'Ctrl+Z traz a figura de volta.');
+    return true;
+  }
   const alvo = imagemSelecionada();
   if (!alvo) return false;
   st.checkpoint();
