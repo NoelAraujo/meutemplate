@@ -6,6 +6,10 @@
    --ribbon-selecao reforça o token de seleção, que no tema escuro quase some sobre o ribbon. */
 .ribbon-editor{--ribbon-fonte:"Hanken Grotesk","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;--ribbon-sombra:var(--editor-text,#24364b);--ribbon-selecao:color-mix(in srgb,var(--editor-selected,#e7ecf2) 88%,var(--editor-accent,#475569));--ribbon-veu:.85;--ribbon-desfoque:1.1px;--ribbon-troca:340ms;--ribbon-curva:cubic-bezier(.65,0,.35,1);flex:none;min-width:0;background:var(--editor-panel,#f1f3f6);color:var(--editor-text,#24364b);border-bottom:1px solid var(--editor-border,#dce3ed);font-family:var(--ribbon-fonte);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;z-index:15}
 
+/* Medidas dos botões do ribbon num só lugar. O padrão é o ribbon compacto; o grande sobrescreve abaixo.
+   Largura/altura/ícone/fonte de qualquer botão saem daqui, para os dois modos ficarem coesos. */
+.ribbon-editor{--ribbon-botao-altura:32px;--ribbon-pequeno-altura:32px;--ribbon-campo-altura:32px;--ribbon-botao-largura:auto;--ribbon-icone:17px;--ribbon-icone-grande:17px;--ribbon-fonte-botao:13px;--ribbon-raio-botao:5px;--ribbon-campo-fonte:136px;--ribbon-campo-tamanho:64px;--ribbon-faixa-altura:49px;--ribbon-indicador:12px;--ribbon-controle:30px;--ribbon-controle-icone:18px;--ribbon-campo-max:190px;--ribbon-campo-recuo:10px;--ribbon-grupo-recuo:9px;--ribbon-faixa-recuo:15px;--ribbon-vao-botoes:2px;--ribbon-pilha-largura:210px;--ribbon-seta-largura:26px;--ribbon-seta-altura:40px}
+
 /* Abas em controle segmentado. */
 .ribbon-categorias{display:flex;width:max-content;max-width:calc(100% - 20px);overflow-x:auto;scrollbar-width:none;gap:1px;margin:8px 10px 0;padding:3px;border-radius:9px;background:color-mix(in srgb,var(--editor-text,#24364b) 8%,var(--editor-panel,#f1f3f6))}
 .ribbon-categorias button{flex:none;white-space:nowrap;font:500 12.5px/24px var(--ribbon-fonte);min-height:0;padding:0 11px;color:color-mix(in srgb,var(--editor-muted,#5c697a) 80%,var(--editor-text,#24364b));border:0;background:transparent;border-radius:6px;cursor:pointer;transition:background-color var(--ribbon-troca) var(--ribbon-curva),color var(--ribbon-troca) var(--ribbon-curva),box-shadow var(--ribbon-troca) var(--ribbon-curva)}
@@ -38,7 +42,7 @@
 .ribbon-grupo.discreto:is(:hover,:focus-within)::after{opacity:0;transition:opacity 150ms ease-out}
 .ribbon-grupo.discreto:is(:hover,:focus-within) > *{filter:none;transition:filter 150ms ease-out}
 .ribbon-grupo-titulo{font:600 11px/14px var(--ribbon-fonte);text-transform:none;letter-spacing:0;color:var(--editor-muted,#5c697a);margin:0;padding:0 5px;text-align:center;white-space:nowrap}
-.ribbon-grupo-ferramentas{display:flex;flex:1;align-items:flex-start;justify-content:flex-start;flex-wrap:nowrap;gap:2px}
+.ribbon-grupo-ferramentas{display:flex;flex:1;align-items:flex-start;justify-content:flex-start;flex-wrap:nowrap;gap:var(--ribbon-vao-botoes)}
 .ribbon-pilha{display:grid;grid-auto-flow:column;grid-template-rows:repeat(3,min-content);grid-auto-columns:max-content;align-content:start}
 
 /* Comandos: os principais com ícone grande e nome embaixo; os outros empilhados. */
@@ -48,7 +52,7 @@
 .ribbon-ferramenta-principal span{text-wrap:balance}
 .ribbon-ferramenta-principal svg{width:24px;height:24px}
 .ribbon-ferramenta-pequena{gap:6px;width:100%;height:21px;min-height:0;padding:0 8px 0 5px;white-space:nowrap}
-.ribbon-ferramenta-pequena svg{width:16px;height:16px}
+.ribbon-ferramenta-pequena svg{width:var(--ribbon-icone);height:var(--ribbon-icone)}
 .ribbon-ferramenta:hover{background:color-mix(in srgb,var(--editor-text,#24364b) 7%,transparent)}
 .ribbon-ferramenta:active{background:var(--ribbon-selecao);transform:translateY(.5px)}
 .ribbon-ferramenta[aria-pressed=true]{background:var(--ribbon-selecao)}
@@ -57,7 +61,7 @@
 .ribbon-ferramenta[aria-haspopup] > span::after{content:"";display:inline-block;width:5px;height:5px;margin-inline-start:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg)}
 
 /* Setas sobre a faixa; somem nas pontas. */
-.ribbon-seta{position:absolute;z-index:2;top:50%;width:26px;height:40px;margin-top:-20px;padding:0;display:grid;place-items:center;background:var(--editor-ribbon,#fff);border:0;border-radius:6px;color:var(--editor-text,#24364b);box-shadow:0 0 0 .5px color-mix(in srgb,var(--ribbon-sombra) 18%,transparent),0 1px 1px color-mix(in srgb,var(--ribbon-sombra) 8%,transparent),0 3px 8px -3px color-mix(in srgb,var(--ribbon-sombra) 30%,transparent);cursor:pointer;transition:opacity 140ms ease-out,background-color 110ms ease-out}
+.ribbon-seta{position:absolute;z-index:2;top:50%;width:var(--ribbon-seta-largura);height:var(--ribbon-seta-altura);margin-top:calc(var(--ribbon-seta-altura) / -2);padding:0;display:grid;place-items:center;background:var(--editor-ribbon,#fff);border:0;border-radius:6px;color:var(--editor-text,#24364b);box-shadow:0 0 0 .5px color-mix(in srgb,var(--ribbon-sombra) 18%,transparent),0 1px 1px color-mix(in srgb,var(--ribbon-sombra) 8%,transparent),0 3px 8px -3px color-mix(in srgb,var(--ribbon-sombra) 30%,transparent);cursor:pointer;transition:opacity 140ms ease-out,background-color 110ms ease-out}
 .ribbon-seta:hover{background:var(--ribbon-selecao)}
 .ribbon-seta:disabled{opacity:0;pointer-events:none}
 .ribbon-seta svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -67,7 +71,7 @@
 .ribbon-faixa:focus-visible{outline-offset:-2px}
 .ribbon-feedback{margin:0;padding:7px 16px;font-size:12px;color:var(--editor-text,#24364b);background:var(--editor-selected,#e7ecf2)}
 
-@media(max-width:680px){.ribbon-categorias{margin-inline:6px;max-width:calc(100% - 12px)}.ribbon-categorias button{padding:0 9px;line-height:32px}.ribbon-ferramenta-pequena{height:24px}.ribbon-faixa{padding-inline:8px;gap:6px}.ribbon-seta{width:32px;height:44px;margin-top:-22px}.ribbon-anterior{left:4px}.ribbon-proxima{right:4px}}
+@media(max-width:680px){.ribbon-categorias{margin-inline:6px;max-width:calc(100% - 12px)}.ribbon-categorias button{padding:0 9px;line-height:32px}.ribbon-editor{--ribbon-seta-largura:32px;--ribbon-seta-altura:44px}.ribbon-ferramenta-pequena{height:24px}.ribbon-faixa{padding-inline:8px;gap:6px}.ribbon-anterior{left:4px}.ribbon-proxima{right:4px}}
 @media(prefers-reduced-motion:reduce){.ribbon-categorias button,.ribbon-faixa-shell::before,.ribbon-faixa-shell::after,.ribbon-grupo,.ribbon-grupo::after,.ribbon-grupo > *,.ribbon-grupo.discreto:is(:hover,:focus-within)::after,.ribbon-grupo.discreto:is(:hover,:focus-within) > *,.ribbon-ferramenta,.ribbon-seta{transition:none}}
 
 .ribbon-categoria-separador{flex:0 0 1px;align-self:stretch;margin:10px 4px;background:color-mix(in srgb,var(--editor-text,#24364b) 16%,var(--editor-panel,#f1f3f6))}
@@ -90,31 +94,57 @@
  @media screen {
   .ribbon-editor .ribbon-categorias{background:transparent;margin-top:0;padding-block:0;border-radius:0}
   .ribbon-categorias button[aria-pressed=true]{color:var(--editor-accent);background:transparent;border-radius:0;box-shadow:inset 0 -2px var(--editor-accent)}
-  .ribbon-editor .ribbon-grupo.iluminado{box-shadow:none}
+  :root:not([data-ribbon-tamanho="grande"]) .ribbon-editor .ribbon-grupo.iluminado{box-shadow:none}
   .ribbon-editor .ribbon-categorias button{font-size:13px;line-height:36px;padding-inline:13px}
   .ribbon-editor .ribbon-categorias button[aria-pressed=true]{font-weight:650}
   .ribbon-editor .ribbon-faixa-shell{border-top:1px solid var(--editor-border)}
-  #ribbon-editor .ribbon-grupo-titulo{display:none}
-  #ribbon-editor .ribbon-faixa{min-height:49px;padding:7px 15px;align-items:center;gap:0;scrollbar-width:none;background:var(--editor-ribbon)}
-  #ribbon-editor .ribbon-grupo{padding:0;margin:0;min-height:0;border-radius:0}
-  #ribbon-editor .ribbon-grupo:not([hidden])~.ribbon-grupo:not([hidden]){padding-left:9px;margin-left:9px;border-left:1px solid var(--editor-border)}
-  #ribbon-editor .ribbon-pilha{display:flex;gap:2px}
-  #ribbon-editor .ribbon-ferramenta{flex-direction:row;width:auto;min-width:32px;max-width:none;min-height:32px;height:32px;justify-content:center;align-items:center;gap:7px;padding:0 9px;font-size:13px;line-height:1.2;white-space:nowrap;border-radius:5px}
-  #ribbon-editor .ribbon-ferramenta svg{width:17px;height:17px}
-  #ribbon-editor .ribbon-ferramenta[data-so-icone="sim"]{padding:0;width:32px}
-  #ribbon-editor .ribbon-grupo.ribbon-inspetor:not([hidden]){margin-left:auto;border-left:0}
-  #ribbon-editor [data-ribbon-tipografia]{border:1px solid var(--editor-border);justify-content:space-between;gap:8px;padding:0 10px}
-  #ribbon-editor [data-ribbon-tipografia="fonte"]{min-width:136px;max-width:190px}
-  #ribbon-editor [data-ribbon-tipografia="tamanho"]{min-width:64px}
-  #ribbon-editor .ribbon-tipografia-valor{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  #ribbon-editor .ribbon-tipografia-indicador{display:inline-flex;align-items:center;flex:none;font-size:11px;opacity:.72}
-  #ribbon-editor .ribbon-tipografia-indicador svg{width:12px;height:12px}
-  #ribbon-editor [data-ribbon-tipografia][data-fixo="sim"]:disabled{color:var(--editor-muted,#5c697a);background:color-mix(in srgb,var(--editor-panel,#f1f3f6) 65%,var(--editor-ribbon,#fff));cursor:not-allowed;opacity:1}
-  #ribbon-carregando .ribbon-faixa{min-height:49px;padding-block:7px}
-  #ribbon-carregando .ribbon-grupo{min-height:32px;padding:0;justify-content:center}
+  :root:not([data-ribbon-tamanho="grande"]) #ribbon-editor .ribbon-grupo-titulo{display:none}
+  :root:not([data-ribbon-tamanho="grande"]) #ribbon-editor .ribbon-faixa{min-height:var(--ribbon-faixa-altura);padding:7px var(--ribbon-faixa-recuo);align-items:center;gap:0;scrollbar-width:none;background:var(--editor-ribbon)}
+  :root:not([data-ribbon-tamanho="grande"]) #ribbon-editor .ribbon-grupo{padding:0;margin:0;min-height:0;border-radius:0}
+  :root:not([data-ribbon-tamanho="grande"]) #ribbon-editor .ribbon-grupo:not([hidden])~.ribbon-grupo:not([hidden]){padding-left:var(--ribbon-grupo-recuo);margin-left:var(--ribbon-grupo-recuo);border-left:1px solid var(--editor-border)}
+  :root:not([data-ribbon-tamanho="grande"]) #ribbon-editor .ribbon-pilha{display:flex;gap:var(--ribbon-vao-botoes)}
+  :root:not([data-ribbon-tamanho="grande"]) #ribbon-editor .ribbon-ferramenta{flex-direction:row;width:auto;min-width:var(--ribbon-botao-altura);max-width:none;min-height:var(--ribbon-botao-altura);height:var(--ribbon-botao-altura);justify-content:center;align-items:center;gap:7px;padding:0 9px;font-size:var(--ribbon-fonte-botao);line-height:1.2;white-space:nowrap;border-radius:var(--ribbon-raio-botao)}
+  :root:not([data-ribbon-tamanho="grande"]) #ribbon-editor .ribbon-ferramenta svg{width:var(--ribbon-icone);height:var(--ribbon-icone)}
+  :root:not([data-ribbon-tamanho="grande"]) #ribbon-editor .ribbon-ferramenta[data-so-icone="sim"]{padding:0;width:var(--ribbon-botao-altura)}
+  :root:not([data-ribbon-tamanho="grande"]) #ribbon-editor .ribbon-grupo.ribbon-inspetor:not([hidden]){margin-left:auto;border-left:0}
+  :root:not([data-ribbon-tamanho="grande"]) #ribbon-editor [data-ribbon-tipografia]{border:1px solid var(--editor-border);justify-content:space-between;gap:8px;padding:0 var(--ribbon-campo-recuo)}
+  :root:not([data-ribbon-tamanho="grande"]) #ribbon-editor [data-ribbon-tipografia="fonte"]{min-width:var(--ribbon-campo-fonte);max-width:var(--ribbon-campo-max)}
+  :root:not([data-ribbon-tamanho="grande"]) #ribbon-editor [data-ribbon-tipografia="tamanho"]{min-width:var(--ribbon-campo-tamanho)}
+  :root:not([data-ribbon-tamanho="grande"]) #ribbon-editor .ribbon-tipografia-valor{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  :root:not([data-ribbon-tamanho="grande"]) #ribbon-editor .ribbon-tipografia-indicador{display:inline-flex;align-items:center;flex:none;font-size:11px;opacity:.72}
+  :root:not([data-ribbon-tamanho="grande"]) #ribbon-editor .ribbon-tipografia-indicador svg{width:var(--ribbon-indicador);height:var(--ribbon-indicador)}
+  :root:not([data-ribbon-tamanho="grande"]) #ribbon-editor [data-ribbon-tipografia][data-fixo="sim"]:disabled{color:var(--editor-muted,#5c697a);background:color-mix(in srgb,var(--editor-panel,#f1f3f6) 65%,var(--editor-ribbon,#fff));cursor:not-allowed;opacity:1}
+  :root:not([data-ribbon-tamanho="grande"]) #ribbon-carregando .ribbon-faixa{min-height:var(--ribbon-faixa-altura);padding-block:7px}
+  :root:not([data-ribbon-tamanho="grande"]) #ribbon-carregando .ribbon-grupo{min-height:var(--ribbon-botao-altura);padding:0;justify-content:center}
   #ribbon-carregando .ribbon-categorias button{line-height:40px}
   #ribbon-editor .ribbon-categorias{margin-inline:15px}
   #ribbon-editor .ribbon-categorias button{line-height:40px;font-size:14px}
   #ribbon-editor .ribbon-categorias button:hover{background:var(--editor-selected)}
+  /* Alternador do tamanho do ribbon: fica na linha das abas, à direita. */
+  .ribbon-editor{position:relative}
+  .ribbon-tamanho{position:absolute;top:6px;right:12px;display:grid;place-items:center;width:var(--ribbon-controle);height:var(--ribbon-controle);padding:0;border:0;border-radius:6px;background:transparent;color:var(--editor-muted,#5c697a);cursor:pointer}
+  .ribbon-tamanho:hover{background:var(--editor-selected);color:var(--editor-text,#24364b)}
+  .ribbon-tamanho svg{width:var(--ribbon-controle-icone);height:var(--ribbon-controle-icone);fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  /* Ribbon grande (estilo Word): ícones grandes com nome embaixo, grupos com título e divisórias.
+     Medidas do botão grande num só lugar: todos têm a mesma caixa, qualquer que seja o texto. */
+  :root[data-ribbon-tamanho="grande"] .ribbon-editor{--ribbon-botao-largura:84px;--ribbon-botao-altura:62px;--ribbon-pequeno-altura:22px;--ribbon-campo-altura:26px;--ribbon-icone:16px;--ribbon-icone-grande:30px;--ribbon-fonte-botao:11.5px;--ribbon-raio-botao:6px;--ribbon-campo-recuo:8px;--ribbon-grupo-recuo:10px;--ribbon-faixa-recuo:12px;--ribbon-campo-fonte:130px;--ribbon-campo-tamanho:62px;--ribbon-faixa-altura:96px}
+  :root[data-ribbon-tamanho="grande"] #ribbon-editor .ribbon-faixa{gap:0;padding:6px var(--ribbon-faixa-recuo) 4px;min-height:var(--ribbon-faixa-altura);background:var(--editor-ribbon);scrollbar-width:none}
+  :root[data-ribbon-tamanho="grande"] #ribbon-editor .ribbon-grupo{padding:0 var(--ribbon-grupo-recuo);border-radius:0;justify-content:space-between}
+  :root[data-ribbon-tamanho="grande"] #ribbon-editor .ribbon-grupo:not([hidden])~.ribbon-grupo:not([hidden]){border-left:1px solid var(--editor-border)}
+  :root[data-ribbon-tamanho="grande"] #ribbon-editor .ribbon-grupo.iluminado{box-shadow:none;background:transparent}
+  :root[data-ribbon-tamanho="grande"] #ribbon-editor .ribbon-grupo-titulo{padding:2px 4px 0;color:var(--editor-muted)}
+  :root[data-ribbon-tamanho="grande"] #ribbon-editor .ribbon-grupo-ferramentas{align-items:stretch}
+  :root[data-ribbon-tamanho="grande"] #ribbon-editor .ribbon-ferramenta-pequena{height:var(--ribbon-pequeno-altura)}
+  :root[data-ribbon-tamanho="grande"] #ribbon-editor .ribbon-ferramenta-pequena svg{width:var(--ribbon-icone);height:var(--ribbon-icone)}
+  :root[data-ribbon-tamanho="grande"] #ribbon-editor .ribbon-ferramenta-principal{box-sizing:border-box;width:var(--ribbon-botao-largura);min-width:var(--ribbon-botao-largura);max-width:var(--ribbon-botao-largura);min-height:var(--ribbon-botao-altura);padding-inline:4px;font-size:var(--ribbon-fonte-botao);border-radius:var(--ribbon-raio-botao)}
+  :root[data-ribbon-tamanho="grande"] #ribbon-editor .ribbon-ferramenta-principal svg{width:var(--ribbon-icone-grande);height:var(--ribbon-icone-grande)}
+  :root[data-ribbon-tamanho="grande"] #ribbon-editor .ribbon-grupo.ribbon-inspetor:not([hidden]){margin-left:auto}
+  :root[data-ribbon-tamanho="grande"] #ribbon-editor [data-ribbon-tipografia]{border:1px solid var(--editor-border);justify-content:space-between;gap:8px;padding:0 var(--ribbon-campo-recuo)}
+  :root[data-ribbon-tamanho="grande"] #ribbon-editor [data-ribbon-tipografia="fonte"]{min-width:var(--ribbon-campo-fonte)}
+  :root[data-ribbon-tamanho="grande"] #ribbon-editor [data-ribbon-tipografia="tamanho"]{min-width:var(--ribbon-campo-tamanho)}
+  :root[data-ribbon-tamanho="grande"] #ribbon-editor .ribbon-tipografia-indicador svg{width:var(--ribbon-indicador);height:var(--ribbon-indicador)}
+  :root[data-ribbon-tamanho="grande"] #ribbon-editor .ribbon-formatacao .ribbon-pilha{display:flex;flex-wrap:wrap;align-content:flex-start;width:var(--ribbon-pilha-largura);gap:4px var(--ribbon-vao-botoes)}
+  :root[data-ribbon-tamanho="grande"] #ribbon-editor .ribbon-formatacao .ribbon-ferramenta-pequena{width:auto;height:var(--ribbon-campo-altura);min-width:var(--ribbon-campo-altura);justify-content:center}
+  :root[data-ribbon-tamanho="grande"] #ribbon-editor .ribbon-formatacao [data-ribbon-tipografia="fonte"]{flex:1 1 100%}
  }
 }

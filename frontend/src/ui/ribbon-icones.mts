@@ -162,6 +162,8 @@ const POR_ALVO: Record<string, SimboloRibbon> = {
   "#zoom-pagina": "file",
   "#revista": "columns",
   "#empilhar-pretextuais": "layers",
+  "#sincronizar-empilhamento": "layers",
+  "#empilhar-capitulos": "layers",
   "#empilhar-pos-textuais": "layers-half",
   "#tema": "moon",
   "#blocos-sempre-abertos": "arrows-vertical",
@@ -183,8 +185,28 @@ const POR_ACAO: Record<string, SimboloRibbon> = {
   "aparencia": "palette",
 };
 
-const INSERCOES_PRINCIPAIS = new Set(['capitulo', 'secao', 'paragrafo', 'figura', 'tabela', 'referencia', 'exercicio-proposto', 'cientifico', 'nota-lateral', 'prancha', 'pretextuais']);
-const ALVOS_PRINCIPAIS = new Set(['#salvar-menu', '#abrir-projetos', '#importar-latex', '#imprimir', '#exportar-latex', '#abrir-templates', '#modo-editar', '#modo-sugerir', '#comentar-trecho', '#colaborar', '#revista', '#ia-atualizar-arquivos']);
+const INSERCOES_PRINCIPAIS = new Set([
+  'capitulo', 'secao', 'paragrafo', 'lista', 'citacao', 'equacao', 'figura', 'tabela', 'linha-do-tempo', 'codigo', 'cronograma',
+  'diagrama-cuda', 'referencia', 'exercicio-proposto', 'exercicio-resolvido', 'espaco-resposta', 'questao', 'folha',
+  'cientifico', 'nota-lateral', 'prancha', 'pretextuais', 'apendice', 'anexo', 'objeto-3d', 'indice',
+]);
+const ALVOS_PRINCIPAIS = new Set([
+  // Arquivo
+  '#salvar-menu', '#abrir-projetos', '#importar-latex', '#imprimir', '#exportar-latex', '#tex', '#bib',
+  // Layout
+  '#abrir-templates', '#literal', '#modo-latex', '#exemplo', '#exemplo-atividades', '#limpar',
+  '#citacao-autor-data', '#citacao-numerico',
+  '#material-professor', '#material-aluno', '#comparar-versoes', '#material-somente-exercicios', '#material-somente-texto-principal',
+  '#material-layout-uma-coluna', '#material-layout-duas-colunas',
+  // Revisão
+  '#modo-editar', '#modo-sugerir', '#comentar-trecho', '#proxima-revisao', '#revisar-citacoes',
+  '#colaborar', '#adicionar-figura-colaborativa', '#sair-colaboracao',
+  // Exibir
+  '#zoom-largura', '#zoom-pagina', '#revista', '#empilhar-pretextuais', '#empilhar-capitulos', '#empilhar-pos-textuais',
+  '#sincronizar-empilhamento', '#edicao-fluida', '#tema', '#blocos-sempre-abertos',
+  // IA
+  '#ia-copiar', '#ia-colar', '#ia-atualizar-arquivos',
+]);
 
 export const SIMBOLO_PADRAO: SimboloRibbon = "file-text";
 export const INSERCOES_MAPEADAS = Object.keys(POR_INSERCAO);

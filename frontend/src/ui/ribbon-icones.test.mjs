@@ -46,7 +46,7 @@ test('o desenho é um SVG sem script nem dependência externa', () => {
 
 test('o mesmo destino pode mudar de ícone e de tamanho por categoria', () => {
   assert.equal(simboloDoComando({ insercao: 'secao', simbolo: 'type-h1' }), 'type-h1');
-  assert.equal(comandoPrincipal({ insercao: 'lista' }), false);
-  assert.equal(comandoPrincipal({ insercao: 'lista', principal: true }), true);
+  assert.equal(comandoPrincipal({ insercao: 'desconhecido' }), false);
+  assert.equal(comandoPrincipal({ insercao: 'desconhecido', principal: true }), true);
   assert.equal(comandoPrincipal({ seletor: '#importar-latex' }), true);
 });

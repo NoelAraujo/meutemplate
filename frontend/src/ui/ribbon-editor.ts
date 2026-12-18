@@ -40,7 +40,6 @@ const categoriasEditor = ['Arquivo', 'Início', 'Inserir', 'Layout', 'Revisão',
 function catalogo(): Grupo[] {
     const grupos: Grupo[] = [
         { categoria: 'Início', titulo: 'Área de transferência', comandos: [{ rotulo: 'Colar', clipboard: 'colar', principal: true }, { rotulo: 'Copiar', clipboard: 'copiar' }] },
-        { categoria: 'Início', titulo: 'Histórico', comandos: [{ ...alvo('#desfazer', 'Desfazer'), soIcone: true }, { ...alvo('#refazer', 'Refazer'), soIcone: true }] },
         { categoria: 'Início', titulo: 'Formatação', comandos: [
             { seletor: '#fmt-barra [aria-controls="fmt-fontes"]', rotulo: 'Fonte', formato: true, tipografia: 'fonte' },
             { rotulo: 'Tamanho da fonte', formato: true, tipografia: 'tamanho' },
@@ -49,9 +48,12 @@ function catalogo(): Grupo[] {
             { seletor: '[data-fmt="underline"]', rotulo: 'Sublinhado', formato: true },
         ] },
         { categoria: 'Início', titulo: 'Texto', comandos: [{ ...inserir('paragrafo', 'Parágrafo'), principal: true }, { ...inserir('secao', 'Título'), submenu: true, simbolo: 'type-h1', principal: true }, { ...inserir('lista', 'Lista'), principal: true }] },
+        { categoria: 'Início', titulo: 'Documento', comandos: [alvo('#abrir-templates', 'Template'), alvo('#modo-latex', 'Código LaTeX')] },
+        { categoria: 'Início', titulo: 'Zoom', comandos: [alvo('#zoom-largura', 'Na largura'), alvo('#zoom-pagina', 'Página inteira')] },
         { categoria: 'Início', titulo: 'Painéis', comandos: [{ rotulo: 'Inspetor', painel: 'inspetor' }] },
         { categoria: 'Exibir', titulo: 'Painéis', comandos: [{ rotulo: 'Estrutura', painel: 'estrutura' }, { rotulo: 'Inspetor', painel: 'inspetor' }] },
-        { categoria: 'Aparência', titulo: 'Aparência', comandos: [{ rotulo: 'Cores e fundos', aparencia: true }] }
+        { categoria: 'Aparência', titulo: 'Aparência', comandos: [{ rotulo: 'Cores e fundos', aparencia: true }, alvo('#tema', 'Tema escuro')] },
+        { categoria: 'Aparência', titulo: 'Leitura', comandos: [alvo('#edicao-fluida', 'Edição fluida'), alvo('#blocos-sempre-abertos', 'Estrutura aberta')] }
     ];
 
     const porGrupo = new Map<string, Grupo>();
@@ -112,6 +114,27 @@ export function montarRibbonEditor(): RibbonEditor {
     const anterior = seta('anterior'), proxima = seta('proxima');
     shell.append(anterior, faixa, proxima);
     root.append(categorias, shell);
+    // Tamanho do ribbon: compacto (uma linha, ícones pequenos) ou grande (estilo Word). A escolha fica salva.
+    const CHAVE_TAMANHO = 'meutemplate-ribbon-tamanho';
+    const tamanho = document.createElement('button');
+    tamanho.type = 'button';
+    tamanho.className = 'ribbon-tamanho';
+    const ICONES_TAMANHO = {
+        grande: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/></svg>',
+        compacto: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="8" rx="1.5"/><path d="M3 16h18M3 20h18"/></svg>',
+    };
+    function aplicarTamanho(valor: 'grande' | 'compacto', salvar: boolean): void {
+        document.documentElement.dataset.ribbonTamanho = valor;
+        const rotulo = valor === 'grande' ? 'Usar ribbon compacto' : 'Usar ribbon grande (ícones maiores)';
+        tamanho.title = rotulo;
+        tamanho.setAttribute('aria-label', rotulo);
+        tamanho.setAttribute('aria-pressed', String(valor === 'grande'));
+        tamanho.innerHTML = valor === 'grande' ? ICONES_TAMANHO.grande : ICONES_TAMANHO.compacto;
+        if (salvar) try { localStorage.setItem(CHAVE_TAMANHO, valor); } catch { /* armazenamento indisponível */ }
+        requestAnimationFrame(() => atualizarSetas());
+    }
+    tamanho.addEventListener('click', () => aplicarTamanho(document.documentElement.dataset.ribbonTamanho === 'grande' ? 'compacto' : 'grande', true), { signal });
+    root.append(tamanho);
     barra.after(root);
     document.getElementById('ribbon-carregando')?.remove();
     document.documentElement.dataset.ribbonEditor = 'sim';
@@ -138,6 +161,7 @@ export function montarRibbonEditor(): RibbonEditor {
         card.className = 'ribbon-grupo';
         card.dataset.categoria = grupo.categoria;
         if (grupo.categoria === 'Início' && grupo.titulo === 'Painéis') card.classList.add('ribbon-inspetor');
+        if (grupo.titulo === 'Formatação') card.classList.add('ribbon-formatacao');
         card.setAttribute('aria-label', grupo.categoria + ': ' + grupo.titulo);
         const h = document.createElement('h2');
         h.className = 'ribbon-grupo-titulo';
@@ -182,6 +206,9 @@ export function montarRibbonEditor(): RibbonEditor {
     }
     }
     desenharGrupos();
+    let tamanhoSalvo: string | null = null;
+    try { tamanhoSalvo = localStorage.getItem(CHAVE_TAMANHO); } catch { /* sem armazenamento */ }
+    aplicarTamanho(tamanhoSalvo === 'grande' ? 'grande' : 'compacto', false);
     const tabs: HTMLButtonElement[] = [];
     const movimento = (): ScrollBehavior => matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth';
     let categoriaAtual = 'Início';
@@ -451,7 +478,7 @@ export function montarRibbonEditor(): RibbonEditor {
         }
     }, { signal, passive: false });
     const observer = new MutationObserver(sincronizar);
-    for (const alvo of document.querySelectorAll('#mobile-editor-menus,#fmt-barra,.barra-historico'))
+    for (const alvo of document.querySelectorAll('#mobile-editor-menus,#fmt-barra'))
         observer.observe(alvo, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled', 'hidden', 'aria-checked', 'aria-pressed', 'title'] });
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-perfil-documento', 'data-fontes-inline'] });
     document.addEventListener('meutemplate:insercao-atualizada', () => {
