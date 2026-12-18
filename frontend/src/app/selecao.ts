@@ -130,7 +130,7 @@ function destacarNaFolha(id: string | null | undefined) {
   if (!id) return;
   estado.piscada = { id, ate: Date.now() + 1900 };
   const primeiro = alvosDoBloco(id)[0];
-  if (primeiro) rolarAteBloco(primeiro, 'auto');
+  if (primeiro) levarBlocoAVista(primeiro);
   pintarPiscada();
 }
 
@@ -162,6 +162,34 @@ function rolarAteBloco(el: Element, comportamento: ScrollBehavior = 'smooth') {
   }
   const alvo = elArea.scrollTop + (r.top - a.top) + r.height / 2 - a.height / 2;
   elArea.scrollTo({ top: Math.max(0, alvo), behavior: comportamento });
+}
+
+/**
+ * Selecionar outro bloco só rola quando precisa, e o mínimo:
+ *  - já inteiro na vista (com folga): não mexe;
+ *  - maior que a vista e com o início visível: não mexe;
+ *  - cortado por uma borda: desliza só o que falta, com folga;
+ *  - fora da vista: centraliza, deslizando se estiver perto e saltando se estiver longe
+ *    (deslizar por vários milhares de pixels seria só demora).
+ */
+const FOLGA_DA_VISTA = 28;
+function levarBlocoAVista(el: Element) {
+  const a = elArea.getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  if (r.height === 0 && r.width === 0) { rolarAteBloco(el, 'auto'); return; }
+  const topo = a.top + FOLGA_DA_VISTA;
+  const base = a.bottom - FOLGA_DA_VISTA;
+  const dentro = r.bottom > a.top && r.top < a.bottom;
+  const cabe = r.height <= base - topo;
+  if (dentro) {
+    if (r.top >= topo && r.bottom <= base) return;
+    if (!cabe && r.top >= topo && r.top < base) return; // bloco gigante: basta o começo à vista
+    const delta = !cabe || r.top < topo ? r.top - topo : r.bottom - base;
+    elArea.scrollTo({ top: Math.max(0, elArea.scrollTop + delta), behavior: 'smooth' });
+    return;
+  }
+  const distancia = r.bottom <= a.top ? a.top - r.bottom : r.top - a.bottom;
+  rolarAteBloco(el, distancia > a.height * 2 ? 'auto' : 'smooth');
 }
 
 /** Mostra o bloco recém-criado sem recentralizar a folha quando ele já cabe na vista. */
@@ -229,7 +257,7 @@ function pintarPiscada() {
   // O desenho troca os nós e cancela a rolagem suave que estava em curso
   // (a animação perde o alvo). Se o bloco saiu de vista, rola de novo — sem
   // animação, para não brigar com o que já andou.
-  if (alvos[0] && !visivelNaArea(alvos[0])) rolarAteBloco(alvos[0], 'auto');
+  if (alvos[0] && !visivelNaArea(alvos[0])) levarBlocoAVista(alvos[0]);
   for (const el of alvos) {
     if (el.classList.contains('piscando')) continue;
     el.classList.add('piscando');
