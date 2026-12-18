@@ -98,10 +98,15 @@ export function fimDaPilha(classesPorFolha: readonly (readonly string[])[]): num
   return fim;
 }
 
+/** Abertura máxima do leque, em graus. */
+const ANGULO_DA_PILHA = 1.6;
+
 /** Poucas folhas ficam alinhadas; o leque é reservado para pilhas maiores. */
 export function desenhoDaPilha(quantidade: number): { estilo: 'compacta' | 'leque'; folhas: Array<{ angulo: number; deslocamento: number }> } {
   if (quantidade <= 2) return { estilo: 'compacta', folhas: Array.from({ length: Math.max(0, quantidade) }, (_, i) => ({ angulo: 0, deslocamento: (i + 1) * 4 })) };
-  const angulos = quantidade === 3 ? [-5, 0, 5] : [-5, -2.5, 2.5, 5];
+  // Ângulos pequenos: as folhas de trás aparecem só como beiradas, perto da folha da frente
+  // (a ±5° elas se abriam mais de 2 cm para fora da página).
+  const angulos = quantidade === 3 ? [-ANGULO_DA_PILHA, 0, ANGULO_DA_PILHA] : [-ANGULO_DA_PILHA, -ANGULO_DA_PILHA / 2, ANGULO_DA_PILHA / 2, ANGULO_DA_PILHA];
   return { estilo: 'leque', folhas: angulos.map(angulo => ({ angulo, deslocamento: 0 })) };
 }
 
@@ -130,6 +135,20 @@ function desenharPilha(folhas: HTMLElement[], ancora: number, ocultas: HTMLEleme
     leque.appendChild(folha);
   });
   capa.prepend(leque);
+  if (prefixo !== 'capitulos') {
+    // O mesmo botão dos capítulos: abre a pilha sem passar pelo ribbon (que faz o voo das folhas).
+    const controle = document.createElement('button');
+    controle.type = 'button';
+    controle.className = 'pilha-capitulo-controle';
+    controle.setAttribute('aria-expanded', 'false');
+    controle.textContent = `Abrir +${ocultas.length} ${ocultas.length === 1 ? 'página' : 'páginas'}`;
+    controle.title = prefixo === 'pretextuais' ? 'Mostrar as páginas pré-textuais' : 'Mostrar as páginas pós-textuais';
+    controle.addEventListener('click', (e) => {
+      e.stopPropagation();
+      (prefixo === 'pretextuais' ? botao : botaoPos)?.click();
+    });
+    capa.append(controle);
+  }
 }
 
 function ancoraPosTextual(folhas: HTMLElement[]): number {
@@ -183,7 +202,7 @@ function organizarCapitulos(folhas: HTMLElement[], inicioTexto: number, fimTexto
     controle.title = (aberto ? 'Empilhar ' : 'Abrir ') + titulo.textContent?.trim();
     controle.addEventListener('click', e => {
       e.stopPropagation();
-      definirPilhaCapitulo(aberto, id);
+      alternarComVoo('capitulos', () => definirPilhaCapitulo(aberto, id));
       document.dispatchEvent(new Event('artbook:pilhas-capitulos'));
       folhas[inicio].querySelector<HTMLElement>('.pilha-capitulo-controle')?.focus({ preventScroll: true });
     });
@@ -210,7 +229,7 @@ export function definirPilhaCapitulo(fechar: boolean, id?: string): void {
 }
 
 botaoCap?.addEventListener('click', () => {
-  definirPilhaCapitulo(!ativoCap);
+  alternarComVoo('capitulos', () => definirPilhaCapitulo(!ativoCap));
   document.dispatchEvent(new Event('artbook:pilhas-capitulos'));
 });
 
@@ -338,40 +357,59 @@ function poseNoLeque(indice: number, quantidade: number): { angulo: number; desl
   return desenho[Math.min(indice, desenho.length - 1)] ?? { angulo: 0, deslocamento: 0 };
 }
 
-function alternarComVoo(prefixo: 'pretextuais' | 'postextuais', mudar: () => void): void {
+type PrefixoPilha = 'pretextuais' | 'postextuais' | 'capitulos';
+const NOME_OCULTO: Record<PrefixoPilha, string> = { pretextuais: 'pretextual', postextuais: 'postextual', capitulos: 'capitulo' };
+
+/** As pilhas da tela: cada âncora (a folha que carrega o leque) e as folhas escondidas logo depois dela. */
+function pilhasDaTela(folhas: HTMLElement[], prefixo: PrefixoPilha): Map<HTMLElement, HTMLElement[]> {
+  const classeOculta = `${NOME_OCULTO[prefixo]}-empilhada-oculta`;
+  const pilhas = new Map<HTMLElement, HTMLElement[]>();
+  folhas.forEach((folha, i) => {
+    if (!folha.querySelector(`:scope > .${prefixo}-leque`)) return;
+    const ocultas: HTMLElement[] = [];
+    for (let k = i + 1; k < folhas.length && folhas[k].classList.contains(classeOculta); k++) ocultas.push(folhas[k]);
+    pilhas.set(folha, ocultas);
+  });
+  return pilhas;
+}
+
+function alternarComVoo(prefixo: PrefixoPilha, mudar: () => void): void {
   pousarVoo();
   if (!paginas || movimentoReduzido() || typeof Element.prototype.animate !== 'function') {
     mudar();
     atualizarEmpilhamentoPretextuais();
     return;
   }
-  const nomeOculto = prefixo === 'pretextuais' ? 'pretextual' : 'postextual';
-  const classeOculta = `${nomeOculto}-empilhada-oculta`;
-  const ancoraDe = (folhas: HTMLElement[]) => folhas.find((f) => f.querySelector(`:scope > .${prefixo}-leque`));
+  const classeOculta = `${NOME_OCULTO[prefixo]}-empilhada-oculta`;
 
   const folhasAntes = folhasNaTela();
   const antes = new Map(folhasAntes.map((f) => [f, f.getBoundingClientRect()]));
-  const ancoraAntes = ancoraDe(folhasAntes);
-  const ocultasAntes = folhasAntes.filter((f) => f.classList.contains(classeOculta));
+  const pilhasAntes = pilhasDaTela(folhasAntes, prefixo);
 
   mudar();
   atualizarEmpilhamentoPretextuais();
 
   const folhas = folhasNaTela();
-  const ancoraDepois = ancoraDe(folhas);
-  const recolhendo = !!ancoraDepois;
-  const ancora = ancoraDepois ?? ancoraAntes;
-  // Folhas trocadas pela repaginação ou nada a empilhar: só a troca seca.
-  if (!ancora || !folhas.includes(ancora) || folhas.length !== folhasAntes.length) return;
+  // Folhas trocadas pela repaginação: só a troca seca.
+  if (folhas.length !== folhasAntes.length) return;
+  const pilhasDepois = pilhasDaTela(folhas, prefixo);
 
-  const ocultas = recolhendo ? folhas.filter((f) => f.classList.contains(classeOculta)) : ocultasAntes;
-  const quantidade = ocultas.length;
+  // Só voam as pilhas que mudaram: a que ganhou folhas está se fechando, a que perdeu está se abrindo.
+  interface Mudanca { ancora: HTMLElement; ocultas: HTMLElement[]; recolhendo: boolean }
+  const mudancas: Mudanca[] = [];
+  for (const ancora of new Set([...pilhasAntes.keys(), ...pilhasDepois.keys()])) {
+    const a = pilhasAntes.get(ancora) ?? [];
+    const d = pilhasDepois.get(ancora) ?? [];
+    if (a.length === d.length) continue;
+    mudancas.push(d.length > a.length ? { ancora, ocultas: d, recolhendo: true } : { ancora, ocultas: a, recolhendo: false });
+  }
+  if (!mudancas.length) return;
+
   const depois = new Map(folhas.map((f) => [f, f.getBoundingClientRect()]));
   const caixa = paginas.getBoundingClientRect();
   // `.paginas` é escalada pela lupa: px de tela ÷ escala = px da folha.
   const escala = paginas.offsetWidth ? caixa.width / paginas.offsetWidth : 1;
   const j = janela();
-  const ancoraR = (recolhendo ? depois : antes).get(ancora)!;
 
   const animacoes: Animation[] = [];
   const limpar: Array<() => void> = [];
@@ -381,52 +419,71 @@ function alternarComVoo(prefixo: 'pretextuais' | 'postextuais', mudar: () => voi
     limpar.push(() => { for (const [p, v] of anteriores) el.style.setProperty(p, v); });
   };
 
-  // As folhas da pilha, da mais próxima da âncora para a mais distante.
-  const voando = ocultas
-    .map((folha, indice) => ({ folha, indice }))
-    .filter(({ folha }) => perto((recolhendo ? antes : depois).get(folha), j))
-    .slice(0, MAX_VOANDO);
-  let ultimoPouso = 0;
-  /** Quando cada folha do leque recebe a sua folha real: a pose de índice i pousa em `pousos[i]`. */
-  const pousos = new Map<number, number>();
-  const totalDePoses = desenhoDaPilha(quantidade).folhas.length;
-  voando.forEach(({ folha, indice }, ordem) => {
-    const r = (recolhendo ? antes : depois).get(folha)!;
-    const { angulo, deslocamento } = poseNoLeque(indice, quantidade);
-    const dx = (ancoraR.left - r.left) / escala + deslocamento;
-    const dy = (ancoraR.top - r.top) / escala + deslocamento;
-    const naPilha = `translate(${dx}px, ${dy}px) rotate(${angulo}deg)`;
-    const noLugar = 'translate(0px, 0px) rotate(0deg)';
-    const atraso = ordem * ESCALONAMENTO;
-    ultimoPouso = Math.max(ultimoPouso, atraso + DURACAO);
-    const pose = Math.min(indice, totalDePoses - 1);
-    pousos.set(pose, Math.max(pousos.get(pose) ?? 0, atraso + DURACAO));
+  const ancoras = new Set(mudancas.map((m) => m.ancora));
+  const todasOcultas = new Set(mudancas.flatMap((m) => m.ocultas));
+  let voandoTotal = 0;
+  for (const { ancora, ocultas, recolhendo } of mudancas) {
+    const quantidade = ocultas.length;
+    const ancoraR = (recolhendo ? depois : antes).get(ancora)!;
+    // As folhas da pilha, da mais próxima da âncora para a mais distante.
+    const voando = ocultas
+      .map((folha, indice) => ({ folha, indice }))
+      .filter(({ folha }) => perto((recolhendo ? antes : depois).get(folha), j))
+      .slice(0, Math.max(0, MAX_VOANDO - voandoTotal));
+    voandoTotal += voando.length;
+    let ultimoPouso = 0;
+    /** Quando cada folha do leque recebe a sua folha real: a pose de índice i pousa em `pousos[i]`. */
+    const pousos = new Map<number, number>();
+    const totalDePoses = desenhoDaPilha(quantidade).folhas.length;
+    voando.forEach(({ folha, indice }, ordem) => {
+      const r = (recolhendo ? antes : depois).get(folha)!;
+      const { angulo, deslocamento } = poseNoLeque(indice, quantidade);
+      const dx = (ancoraR.left - r.left) / escala + deslocamento;
+      const dy = (ancoraR.top - r.top) / escala + deslocamento;
+      const naPilha = `translate(${dx}px, ${dy}px) rotate(${angulo}deg)`;
+      const noLugar = 'translate(0px, 0px) rotate(0deg)';
+      const atraso = ordem * ESCALONAMENTO;
+      ultimoPouso = Math.max(ultimoPouso, atraso + DURACAO);
+      const pose = Math.min(indice, totalDePoses - 1);
+      pousos.set(pose, Math.max(pousos.get(pose) ?? 0, atraso + DURACAO));
+      if (recolhendo) {
+        // A folha já saiu do fluxo; ela volta à tela, fora do fluxo, no lugar de
+        // onde parte. `position` e `margin` vão no style, e não só na classe: a
+        // `.pilha-em-voo` está na camada `componentes`, e a camada `perfis` (folhas
+        // pré-textuais) vence — sem isto a folha fica `relative`, ocupa a grade e
+        // só devolve o espaço no fim, quando a página seguinte pula para o lugar.
+        folha.classList.add('pilha-em-voo');
+        limpar.push(() => folha.classList.remove('pilha-em-voo'));
+        estilo(folha, {
+          position: 'absolute',
+          margin: '0',
+          left: `${(r.left - caixa.left) / escala}px`,
+          top: `${(r.top - caixa.top) / escala}px`,
+        });
+      }
+      estilo(folha, { 'z-index': String(-1 - ordem), 'transform-origin': '50% 100%' });
+      animacoes.push(folha.animate(
+        recolhendo ? [{ transform: noLugar }, { transform: naPilha }] : [{ transform: naPilha }, { transform: noLugar }],
+        { duration: DURACAO, delay: atraso, easing: CURVA, fill: 'both' },
+      ));
+    });
+
     if (recolhendo) {
-      // A folha já saiu do fluxo; ela volta à tela, fora do fluxo, no lugar de
-      // onde parte. `position` e `margin` vão no style, e não só na classe: a
-      // `.pilha-em-voo` está na camada `componentes`, e a camada `perfis` (folhas
-      // pré-textuais) vence — sem isto a folha fica `relative`, ocupa a grade e
-      // só devolve o espaço no fim, quando a página seguinte pula para o lugar.
-      folha.classList.add('pilha-em-voo');
-      limpar.push(() => folha.classList.remove('pilha-em-voo'));
-      estilo(folha, {
-        position: 'absolute',
-        margin: '0',
-        left: `${(r.left - caixa.left) / escala}px`,
-        top: `${(r.top - caixa.top) / escala}px`,
+      // Cada folha do leque assume quando a sua folha real pousa, e o rótulo aparece
+      // por último. A folha real continua embaixo até o fim, então nada pisca.
+      const SURGIR = 140;
+      ancora.querySelectorAll<HTMLElement>(`:scope > .${prefixo}-leque > span`).forEach((folhaDoLeque, pose) => {
+        const delay = Math.max(0, (pousos.get(pose) ?? ultimoPouso) - SURGIR);
+        animacoes.push(folhaDoLeque.animate([{ opacity: 0 }, { opacity: 1 }], { duration: SURGIR, delay, easing: 'ease-out', fill: 'backwards' }));
       });
+      animacoes.push(ancora.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, delay: Math.max(0, ultimoPouso - 60), easing: 'linear', fill: 'backwards', pseudoElement: '::after' }));
     }
-    estilo(folha, { 'z-index': String(-1 - ordem), 'transform-origin': '50% 100%' });
-    animacoes.push(folha.animate(
-      recolhendo ? [{ transform: noLugar }, { transform: naPilha }] : [{ transform: naPilha }, { transform: noLugar }],
-      { duration: DURACAO, delay: atraso, easing: CURVA, fill: 'both' },
-    ));
-  });
+  }
 
   // As demais folhas acompanham (FLIP). Quem estava longe entra pela borda
   // da tela, em vez de atravessar metros de documento num quarto de segundo.
   for (const folha of folhas) {
-    if (folha === ancora || ocultas.includes(folha)) continue;
+    if (ancoras.has(folha) || todasOcultas.has(folha) || folha.classList.contains(classeOculta)) continue;
     const a = antes.get(folha);
     const d = depois.get(folha);
     if (!a || !d || (!perto(a, j) && !perto(d, j))) continue;
@@ -440,17 +497,6 @@ function alternarComVoo(prefixo: 'pretextuais' | 'postextuais', mudar: () => voi
     ));
   }
 
-  if (recolhendo) {
-    // Cada folha do leque assume quando a sua folha real pousa, e o rótulo aparece
-    // por último. A folha real continua embaixo até o fim, então nada pisca.
-    const SURGIR = 140;
-    ancora.querySelectorAll<HTMLElement>(`:scope > .${prefixo}-leque > span`).forEach((folhaDoLeque, pose) => {
-      const delay = Math.max(0, (pousos.get(pose) ?? ultimoPouso) - SURGIR);
-      animacoes.push(folhaDoLeque.animate([{ opacity: 0 }, { opacity: 1 }], { duration: SURGIR, delay, easing: 'ease-out', fill: 'backwards' }));
-    });
-    animacoes.push(ancora.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, delay: Math.max(0, ultimoPouso - 60), easing: 'linear', fill: 'backwards', pseudoElement: '::after' }));
-  }
-
   if (!animacoes.length) { for (const f of limpar) f(); return; }
   const atual = { animacoes, limpar };
   voo = atual;
@@ -458,6 +504,33 @@ function alternarComVoo(prefixo: 'pretextuais' | 'postextuais', mudar: () => voi
     if (voo === atual) pousarVoo();
   }, () => { /* cancelada: quem cancelou já limpou */ });
 }
+
+/**
+ * Selecionar na lista lateral (ou no código) um bloco que mora numa folha empilhada: abre a pilha
+ * dela, sem voo — o autor quer chegar ao bloco, não assistir à pilha abrir.
+ */
+if (paginas) document.addEventListener('artbook:revelar-folha', (e) => {
+  const folha = (e as CustomEvent<Element>).detail;
+  if (!(folha instanceof HTMLElement) || !paginas?.contains(folha)) return;
+  pousarVoo();
+  if (folha.classList.contains('pretextual-empilhada-oculta')) {
+    ativo = false;
+    try { localStorage.setItem(CHAVE, 'nao'); } catch { /* só nesta sessão */ }
+  } else if (folha.classList.contains('postextual-empilhada-oculta')) {
+    ativoPos = false;
+    try { localStorage.setItem(CHAVE_POS, 'nao'); } catch { /* só nesta sessão */ }
+  } else if (folha.classList.contains('capitulo-empilhada-oculta')) {
+    // A pilha do capítulo é a da folha-âncora anterior: a que carrega o leque de capítulos.
+    let ancora: Element | null = folha.previousElementSibling;
+    while (ancora && !ancora.querySelector(':scope > .capitulos-leque')) ancora = ancora.previousElementSibling;
+    const id = ancora?.querySelector<HTMLElement>('.capitulo[data-id]')?.dataset.id;
+    if (!id) return;
+    definirPilhaCapitulo(false, id);
+    document.dispatchEvent(new Event('artbook:pilhas-capitulos'));
+    return;
+  } else return;
+  atualizarEmpilhamentoPretextuais();
+});
 
 botao?.addEventListener('click', () => {
   alternarComVoo('pretextuais', () => {

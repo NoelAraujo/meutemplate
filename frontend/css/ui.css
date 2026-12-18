@@ -1175,6 +1175,10 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: .5; }
 
 /* Uma abertura por linha: 1–2, 3–4, sem folha vazia na primeira abertura. */
 @media screen {
+  /* Em A4, cada leque inclinado a 1,6° avança cerca de 8 mm no vão. */
+  :root:is([data-revista="sim"], [data-paginas-pares="sim"]):is([data-pretextuais-empilhados], [data-capitulos-empilhados], [data-postextuais-empilhados]) {
+    --spread-gap: 24mm;
+  }
   :root[data-revista="sim"] .lupa {
     width: calc(var(--largura-spread) * var(--zoom));
     height: calc(var(--altura-revista) * var(--zoom));

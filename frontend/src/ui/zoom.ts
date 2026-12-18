@@ -180,6 +180,13 @@ export function criarControleDeZoom({
   });
   observador.observe(area);
 
+  // O vão entre colunas muda ao recolher a primeira pilha ou abrir a última.
+  new MutationObserver(() => {
+    if (modoDeEncaixe === 'largura') encaixar();
+  }).observe(document.documentElement, {
+    attributeFilter: ['data-pretextuais-empilhados', 'data-capitulos-empilhados', 'data-postextuais-empilhados'],
+  });
+
   window.addEventListener('artbook:paginas-pares', () => { if (modoDeEncaixe) encaixar(); });
 
   window.addEventListener('artbook:revista', (evento: Event) => {

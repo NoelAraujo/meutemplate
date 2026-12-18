@@ -126,11 +126,22 @@ function marcarCelulasPrancha() {
 }
 
 
+/** Pede ao empilhamento que abra a pilha em que a folha do elemento está escondida (se estiver). */
+function revelarFolhaEmpilhada(el: Element | null | undefined) {
+  const folha = el?.closest('.papel');
+  if (!folha || !/(?:pretextual|capitulo|postextual)-empilhada-oculta/.test(folha.className)) return;
+  document.dispatchEvent(new CustomEvent('artbook:revelar-folha', { detail: folha }));
+}
+
 function destacarNaFolha(id: string | null | undefined) {
   if (!id) return;
   estado.piscada = { id, ate: Date.now() + 1900 };
   const primeiro = alvosDoBloco(id)[0];
-  if (primeiro) levarBlocoAVista(primeiro);
+  if (primeiro) {
+    // Folha escondida numa pilha (pré/pós-textuais, capítulo): abre a pilha antes de rolar.
+    revelarFolhaEmpilhada(primeiro);
+    levarBlocoAVista(alvosDoBloco(id)[0] ?? primeiro);
+  }
   pintarPiscada();
 }
 
@@ -235,8 +246,10 @@ function garantirNaVista(el: Element) {
 
 /** Rola a área do papel até o topo da folha `numero` (cabeçalho da lista). */
 function rolarAtePagina(numero: number | string) {
-  const folha = elPaginas.querySelector<HTMLElement>(`.papel[data-pagina="${numero}"]`);
+  let folha = elPaginas.querySelector<HTMLElement>(`.papel[data-pagina="${numero}"]`);
   if (!folha) return;
+  revelarFolhaEmpilhada(folha);
+  folha = elPaginas.querySelector<HTMLElement>(`.papel[data-pagina="${numero}"]`) ?? folha;
   const r = folha.getBoundingClientRect();
   const a = elArea.getBoundingClientRect();
   const top = Math.max(0, elArea.scrollTop + r.top - a.top - 20);
