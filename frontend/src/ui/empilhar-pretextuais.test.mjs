@@ -9,7 +9,7 @@ import { instalarDomFalso } from '../test-dom.mts';
 
 // O DOM falso vem ANTES: o módulo observa o DOM na importação.
 instalarDomFalso({});
-const { empilhadoPorPadrao, ancoraDaPilha, temPilha, fimDaPilha, desenhoDaPilha, atualizarEmpilhamentoPretextuais } =
+const { intervalosCapitulos, empilhadoPorPadrao, ancoraDaPilha, temPilha, fimDaPilha, desenhoDaPilha, atualizarEmpilhamentoPretextuais } =
   await import('./empilhar-pretextuais.mts');
 
 test('o empilhamento nasce LIGADO; só o "nao" gravado desliga', () => {
@@ -78,4 +78,13 @@ test('duas ou três folhas usam sobreposição sem rotação; pilhas maiores man
   assert.equal(desenhoDaPilha(2).folhas.every(f=>f.angulo===0),true);
   assert.equal(desenhoDaPilha(3).estilo,'leque');
   assert.equal(desenhoDaPilha(10).folhas.length,4);
+});
+
+test('pilhas terminam no capítulo seguinte ou antes dos pós-textuais', () => {
+  assert.deepEqual(intervalosCapitulos([4, 7, 8], 12), [
+    { inicio: 4, limite: 7 },
+    { inicio: 8, limite: 12 },
+  ]);
+  assert.deepEqual(intervalosCapitulos([], 12), []);
+  assert.deepEqual(intervalosCapitulos([4], 5), []);
 });

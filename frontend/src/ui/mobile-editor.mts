@@ -35,7 +35,7 @@ function folhas(): HTMLElement[] {
   // Folhas recolhidas atrás das capas pré ou pós-textuais não entram na
   // paginação mobile: o autor navega apenas pelo que está visível na bancada.
   return paginas ? [...paginas.querySelectorAll<HTMLElement>(
-    ':scope > .papel:not(.pretextual-empilhada-oculta):not(.postextual-empilhada-oculta)',
+    ':scope > .papel:not(.pretextual-empilhada-oculta):not(.capitulo-empilhada-oculta):not(.postextual-empilhada-oculta)',
   )] : [];
 }
 
@@ -292,7 +292,7 @@ function idDoFragmento(el: HTMLElement): string {
 function fragmentos(): HTMLElement[] {
   if (!paginas) return [];
   return [...paginas.querySelectorAll<HTMLElement>(FRAGMENTOS)]
-    .filter((el) => !el.closest('.papel-pretextual, .pretextual-empilhada-oculta, .postextual-empilhada-oculta'));
+    .filter((el) => !el.closest('.papel-pretextual, .pretextual-empilhada-oculta, .capitulo-empilhada-oculta, .postextual-empilhada-oculta'));
 }
 
 function distanciaVertical(r: DOMRect, y: number): number {
@@ -436,7 +436,7 @@ function iniciarPegada(alvo: EventTarget | null, x: number, y: number, toque: bo
   if (!(alvo instanceof Element)) return;
   if (alvo.closest('button, input, select, textarea, label, a, [data-prancha-act], [data-tabela-act], .prancha-opcoes')) return;
   const fragmento = alvo.closest<HTMLElement>(FRAGMENTOS);
-  if (!fragmento || fragmento.closest('.papel-pretextual, .pretextual-empilhada-oculta, .postextual-empilhada-oculta')) return;
+  if (!fragmento || fragmento.closest('.papel-pretextual, .pretextual-empilhada-oculta, .capitulo-empilhada-oculta, .postextual-empilhada-oculta')) return;
   pegada = { fragmento, x, y, toque, temporizador: window.setTimeout(comecarArrasto, ESPERA_SEGURAR) };
 }
 

@@ -1256,11 +1256,21 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: .5; }
   }
 }
 
+@media screen {
+  .papel > .pilha-capitulo-controle {
+    display: block; position: absolute; z-index: 4; bottom: 6mm; right: 6mm;
+    transform-origin: bottom right; transform: scale(clamp(.55, calc(.8 / var(--zoom)), 2.5));
+    border-radius: 20px; padding: 5px 12px; border: 1px solid #c9c3b8;
+    background: #fcfbf8; color: #413d36; font: 600 15px/1.4 system-ui; cursor: pointer;
+  }
+  .papel > .pilha-capitulo-controle:hover { background: #ece6dc; }
+}
+
 /* Folhas decorativas do leque ficam fora do fluxo e da impressão. */
-.pretextuais-leque, .postextuais-leque { display: none; }
+.pretextuais-leque, .capitulos-leque, .postextuais-leque, .pilha-capitulo-controle { display: none; }
 @media screen {
   /* Nenhuma regra de componentes/perfis declara `display` não-`none` no `.papel`; sem !important. */
-  :root:is([data-pretextuais-empilhados], [data-postextuais-empilhados]) .paginas > .papel:is(.pretextual-empilhada-oculta, .postextual-empilhada-oculta):not(.pilha-em-voo) {
+  :root:is([data-pretextuais-empilhados], [data-capitulos-empilhados], [data-postextuais-empilhados]) .paginas > .papel:is(.pretextual-empilhada-oculta, .capitulo-empilhada-oculta, .postextual-empilhada-oculta):not(.pilha-em-voo) {
     display: none;
   }
   /* Folha a caminho da pilha (`alternarComVoo`): já fora do fluxo, desenhada no
@@ -1271,11 +1281,15 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: .5; }
   }
   /* O leque passa POR TRÁS das folhas vizinhas: a pilha vem depois no documento e,
      sem isto, pintaria por cima da página anterior e da folha de cima. */
-  :root:is([data-pretextuais-empilhados], [data-postextuais-empilhados]) .paginas > .papel:not([data-pilha-quantidade], .pilha-em-voo) {
+  :root:is([data-pretextuais-empilhados], [data-capitulos-empilhados], [data-postextuais-empilhados]) .paginas > .papel:not([data-pilha-quantidade], .pilha-em-voo) {
     position: relative;
     z-index: 1;
   }
-  :root:is([data-pretextuais-empilhados], [data-postextuais-empilhados]) .papel[data-pilha-quantidade] {
+  :root:is([data-pretextuais-empilhados], [data-capitulos-empilhados], [data-postextuais-empilhados]) .papel[data-pilha-quantidade] {
+    /* O leque ultrapassa a folha. Até content-visibility: auto ativa
+       contenção de pintura e corta as bordas depois da animação. */
+    contain: layout style;
+    content-visibility: visible;
     /* O perfil consome o estado do leque mesmo estando numa camada posterior. */
     --papel-overflow: visible;
     overflow: visible;
@@ -1284,14 +1298,14 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: .5; }
     z-index: 0;
     box-shadow: none;
   }
-  :root:is([data-pretextuais-empilhados], [data-postextuais-empilhados]) :is(.pretextuais-leque, .postextuais-leque) {
+  :root:is([data-pretextuais-empilhados], [data-capitulos-empilhados], [data-postextuais-empilhados]) :is(.pretextuais-leque, .capitulos-leque, .postextuais-leque) {
     display: block;
     position: absolute;
     inset: 0;
     z-index: 0;
     pointer-events: none;
   }
-  :is(.pretextuais-leque, .postextuais-leque) > span {
+  :is(.pretextuais-leque, .capitulos-leque, .postextuais-leque) > span {
     position: absolute;
     inset: 0;
     background: #fff;
@@ -1301,7 +1315,7 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: .5; }
     transform: rotate(var(--leque-angulo));
     box-shadow: 0 2px 5px #00000018, 0 6px 14px #00000012;
   }
-  :root:is([data-pretextuais-empilhados], [data-postextuais-empilhados]) .papel[data-pilha-estilo="compacta"] :is(.pretextuais-leque, .postextuais-leque) > span {
+  :root:is([data-pretextuais-empilhados], [data-capitulos-empilhados], [data-postextuais-empilhados]) .papel[data-pilha-estilo="compacta"] :is(.pretextuais-leque, .capitulos-leque, .postextuais-leque) > span {
     transform: translate(var(--pilha-deslocamento), var(--pilha-deslocamento));
     box-shadow: 0 1px 3px #00000016;
   }
@@ -1311,13 +1325,13 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: .5; }
      texto, dentro das margens — pintar a mancha deixava o leque à mostra nas
      margens e a sombra em volta do bloco de texto. Lá a face é um ::before do
      tamanho do papel, e o conteúdo sobe acima dela. */
-  :root:is([data-pretextuais-empilhados], [data-postextuais-empilhados]) .papel[data-pilha-quantidade] > .pagina-pretextual {
+  :root:is([data-pretextuais-empilhados], [data-capitulos-empilhados], [data-postextuais-empilhados]) .papel[data-pilha-quantidade] > .pagina-pretextual {
     z-index: 1;
     background: #fff;
     overflow: hidden;
     box-shadow: var(--ui-sombra-papel);
   }
-  :root:is([data-pretextuais-empilhados], [data-postextuais-empilhados]) .papel[data-pilha-quantidade]:not(.papel-pretextual)::before {
+  :root:is([data-pretextuais-empilhados], [data-capitulos-empilhados], [data-postextuais-empilhados]) .papel[data-pilha-quantidade]:not(.papel-pretextual)::before {
     content: '';
     position: absolute;
     inset: 0;
@@ -1326,10 +1340,10 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: .5; }
     box-shadow: var(--ui-sombra-papel);
     pointer-events: none;
   }
-  :root:is([data-pretextuais-empilhados], [data-postextuais-empilhados]) .papel[data-pilha-quantidade] > :is(.mancha, .folio, .cabecalho-corrente) {
+  :root:is([data-pretextuais-empilhados], [data-capitulos-empilhados], [data-postextuais-empilhados]) .papel[data-pilha-quantidade] > :is(.mancha, .folio, .cabecalho-corrente) {
     z-index: 2;
   }
-  :root:is([data-pretextuais-empilhados], [data-postextuais-empilhados]) .papel[data-pilha-quantidade]::after {
+  :root:is([data-pretextuais-empilhados], [data-capitulos-empilhados], [data-postextuais-empilhados]) .papel[data-pilha-rotulo]::after {
     content: attr(data-pilha-rotulo);
     position: absolute;
     right: 6mm;

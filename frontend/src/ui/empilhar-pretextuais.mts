@@ -7,6 +7,13 @@ const botao = document.getElementById('empilhar-pretextuais');
 const valor = document.getElementById('valor-empilhar-pretextuais');
 const botaoPos = document.getElementById('empilhar-pos-textuais');
 const valorPos = document.getElementById('valor-empilhar-pos-textuais');
+const botaoCap = document.getElementById('empilhar-capitulos');
+const valorCap = document.getElementById('valor-empilhar-capitulos');
+const CHAVE_CAP = 'artbook-capitulos-empilhados-v1';
+// Cada exceção inverte o padrão global para um capítulo.
+const excecoesCap = new Set<string>();
+let ativoCap = false;
+try { ativoCap = localStorage.getItem(CHAVE_CAP) === 'sim'; } catch { /* preferência apenas nesta sessão */ }
 const CHAVE_POS = 'artbook-postextuais-empilhados-v1';
 
 /**
@@ -28,6 +35,7 @@ let ativoPos = (() => { try { return localStorage.getItem(CHAVE_POS) === 'sim'; 
 
 function ajustarAltura(folhas: HTMLElement[]): void {
   const visiveis = folhas.filter((folha) => !folha.classList.contains('pretextual-empilhada-oculta')
+    && !folha.classList.contains('capitulo-empilhada-oculta')
     && !folha.classList.contains('postextual-empilhada-oculta')).length;
   const estilo = getComputedStyle(raiz);
   const alturaFolha = parseFloat(estilo.getPropertyValue('--papel-h')) || 240;
@@ -97,9 +105,9 @@ export function desenhoDaPilha(quantidade: number): { estilo: 'compacta' | 'lequ
   return { estilo: 'leque', folhas: angulos.map(angulo => ({ angulo, deslocamento: 0 })) };
 }
 
-function desenharPilha(folhas: HTMLElement[], ancora: number, ocultas: HTMLElement[], prefixo: 'pretextuais' | 'postextuais'): void {
+function desenharPilha(folhas: HTMLElement[], ancora: number, ocultas: HTMLElement[], prefixo: 'pretextuais' | 'postextuais' | 'capitulos'): void {
   if (!ocultas.length) return;
-  const nomeOculto = prefixo === 'pretextuais' ? 'pretextual' : 'postextual';
+  const nomeOculto = prefixo === 'capitulos' ? 'capitulo' : prefixo === 'pretextuais' ? 'pretextual' : 'postextual';
   for (const folha of ocultas) {
     folha.classList.add(`${nomeOculto}-empilhada-oculta`);
     folha.setAttribute('aria-hidden', 'true');
@@ -107,7 +115,7 @@ function desenharPilha(folhas: HTMLElement[], ancora: number, ocultas: HTMLEleme
   }
   const capa = folhas[ancora];
   capa.dataset.pilhaQuantidade = String(ocultas.length);
-  capa.dataset.pilhaRotulo = `${ocultas.length} ${ocultas.length === 1 ? 'página empilhada' : 'páginas empilhadas'}`;
+  if (prefixo !== 'capitulos') capa.dataset.pilhaRotulo = `${ocultas.length} ${ocultas.length === 1 ? 'página empilhada' : 'páginas empilhadas'}`;
   const leque = document.createElement('div');
   leque.className = `${prefixo}-leque`;
   leque.setAttribute('aria-hidden', 'true');
@@ -138,8 +146,73 @@ function ancoraPosTextual(folhas: HTMLElement[]): number {
     return indice >= 0 ? indice : folhas.findIndex((folha) => folha.querySelector(seletor));
   };
   const referencia = primeiraFolhaCom('.capitulo-referencias');
-  return referencia >= 0 ? referencia : primeiraFolhaCom('.capitulo-pos-textual');
+  return referencia >= 0 ? referencia : primeiraFolhaCom('.papel:not(.papel-pretextual) .capitulo-pos-textual');
 }
+
+/** Os limites são páginas reais. Um capítulo de uma folha não precisa de pilha. */
+export function intervalosCapitulos(inicios: number[], fim: number) {
+  return inicios.map((inicio, i) => ({ inicio, limite: inicios[i + 1] ?? fim }))
+    .filter(({ inicio, limite }) => limite > inicio + 1);
+}
+
+function organizarCapitulos(folhas: HTMLElement[], inicioTexto: number, fimTexto: number): void {
+  if (!botaoCap) return;
+  const titulos = new Map<number, HTMLElement>();
+  for (let i = inicioTexto; i < fimTexto; i++) {
+    const titulo = folhas[i].querySelector<HTMLElement>('.capitulo[data-id]:not(.capitulo-pos-textual, .capitulo-referencias)');
+    if (titulo) titulos.set(i, titulo);
+  }
+  const grupos = intervalosCapitulos([...titulos.keys()], fimTexto);
+  const ligado = ativoCap && grupos.length > 0;
+
+  raiz.toggleAttribute('data-capitulos-empilhados', grupos.some(g => capituloEmpilhado(titulos.get(g.inicio)!.dataset.id!)));
+  botaoCap.setAttribute('aria-checked', String(ligado));
+  botaoCap.setAttribute('aria-pressed', String(ligado));
+  if (valorCap) valorCap.textContent = ligado ? 'Ligado' : 'Desligado';
+  for (const { inicio, limite } of grupos) {
+    const titulo = titulos.get(inicio)!;
+    const id = titulo.dataset.id!;
+    const aberto = !capituloEmpilhado(id);
+    const outras = folhas.slice(inicio + 1, limite);
+    if (!aberto) desenharPilha(folhas, inicio, outras, 'capitulos');
+    const controle = document.createElement('button');
+    controle.type = 'button';
+    controle.className = 'pilha-capitulo-controle';
+    controle.setAttribute('aria-expanded', String(aberto));
+    controle.textContent = aberto ? 'Empilhar capítulo' : 'Abrir +' + outras.length + (outras.length === 1 ? ' página' : ' páginas');
+    controle.title = (aberto ? 'Empilhar ' : 'Abrir ') + titulo.textContent?.trim();
+    controle.addEventListener('click', e => {
+      e.stopPropagation();
+      definirPilhaCapitulo(aberto, id);
+      document.dispatchEvent(new Event('artbook:pilhas-capitulos'));
+      folhas[inicio].querySelector<HTMLElement>('.pilha-capitulo-controle')?.focus({ preventScroll: true });
+    });
+    folhas[inicio].append(controle);
+  }
+}
+
+export function capituloEmpilhado(id: string): boolean {
+  return ativoCap !== excecoesCap.has(id);
+}
+
+export function definirPilhaCapitulo(fechar: boolean, id?: string): void {
+  if (id) {
+    if (capituloEmpilhado(id) === fechar) return;
+    if (fechar === ativoCap) excecoesCap.delete(id);
+    else excecoesCap.add(id);
+    atualizarEmpilhamentoPretextuais();
+    return;
+  }
+  ativoCap = fechar;
+  excecoesCap.clear();
+  try { localStorage.setItem(CHAVE_CAP, ativoCap ? 'sim' : 'nao'); } catch { /* preferência apenas nesta sessão */ }
+  atualizarEmpilhamentoPretextuais();
+}
+
+botaoCap?.addEventListener('click', () => {
+  definirPilhaCapitulo(!ativoCap);
+  document.dispatchEvent(new Event('artbook:pilhas-capitulos'));
+});
 
 export function atualizarEmpilhamentoPretextuais(): void {
   if (!paginas || !botao) return;
@@ -163,9 +236,10 @@ export function atualizarEmpilhamentoPretextuais(): void {
   const recolherPos = ativoPos && disponivelPos;
   if (botaoPos) botaoPos.hidden = !disponivelPos;
   raiz.toggleAttribute('data-postextuais-empilhados', recolherPos);
-  for (const antigo of paginas.querySelectorAll('.pretextuais-leque, .postextuais-leque')) antigo.remove();
+  for (const antigo of paginas.querySelectorAll('.pretextuais-leque, .postextuais-leque, .capitulos-leque, .pilha-capitulo-controle')) antigo.remove();
   for (const folha of folhas) {
     folha.classList.remove('pretextual-empilhada-oculta');
+    folha.classList.remove('capitulo-empilhada-oculta');
     folha.classList.remove('postextual-empilhada-oculta');
     folha.removeAttribute('data-pilha-quantidade');
     folha.removeAttribute('data-pilha-rotulo');
@@ -184,6 +258,7 @@ export function atualizarEmpilhamentoPretextuais(): void {
     }
   }
 
+  organizarCapitulos(folhas, fimDaPilha(classesPorFolha), ancoraPos < 0 ? folhas.length : ancoraPos);
   if (recolherPos) desenharPilha(folhas, ancoraPos, folhas.slice(ancoraPos + 1), 'postextuais');
 
   botao.setAttribute('aria-pressed', String(recolher));
@@ -201,6 +276,7 @@ export function atualizarEmpilhamentoPretextuais(): void {
     ? 'Mostrar novamente todas as páginas pré-textuais'
     : 'Recolhe as páginas pré-textuais e deixa a abertura do primeiro capítulo em foco';
   ajustarAltura(folhas);
+  document.dispatchEvent(new Event('artbook:pilhas-textuais'));
 }
 
 /* --------------------------------------------------------------------------
@@ -354,7 +430,7 @@ function alternarComVoo(prefixo: 'pretextuais' | 'postextuais', mudar: () => voi
     const a = antes.get(folha);
     const d = depois.get(folha);
     if (!a || !d || (!perto(a, j) && !perto(d, j))) continue;
-    let dx = a.left - d.left;
+    const dx = a.left - d.left;
     let dy = a.top - d.top;
     if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
     if (!perto(a, j)) dy = Math.sign(dy) * Math.min(Math.abs(dy), j.altura);

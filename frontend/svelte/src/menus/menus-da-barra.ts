@@ -302,12 +302,22 @@ export const MENUS: MenuDaBarra[] = [
         titulo: 'Mantém a capa e a abertura do primeiro capítulo em foco',
       },
       {
+        id: 'empilhar-capitulos', rotulo: 'Empilhar capítulos', icone: 'icone-pilha-inicio', papel: 'menuitemcheckbox',
+        valor: { id: 'valor-empilhar-capitulos', texto: 'Desligado' },
+        titulo: 'Mostra a primeira página de cada capítulo e permite abrir cada pilha separadamente',
+      },
+      {
         id: 'empilhar-pos-textuais', rotulo: 'Empilhar pós-textuais', icone: 'icone-pilha-fim', papel: 'menuitemcheckbox',
         valor: { id: 'valor-empilhar-pos-textuais', texto: 'Desligado' },
         titulo: 'Mantém a primeira folha de Referências como capa dos elementos pós-textuais',
       },
       'separador',
       { secao: 'Área de trabalho' },
+      {
+        id: 'sincronizar-empilhamento', rotulo: 'Sincronizar empilhamento', icone: 'icone-pilha-inicio', papel: 'menuitemcheckbox',
+        valor: { id: 'valor-sincronizar-empilhamento', texto: 'Desligado' },
+        titulo: 'Sincronizar pré-textuais, capítulos e pós-textuais entre a folha e o código LaTeX',
+      },
       {
         id: 'edicao-fluida', rotulo: 'Edição fluida', icone: 'icone-texto', papel: 'menuitemcheckbox',
         valor: { id: 'valor-edicao-fluida', texto: 'Ligada' },

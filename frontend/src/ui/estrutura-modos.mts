@@ -336,12 +336,12 @@ export function criarModosEstrutura(opcoes: OpcoesModosEstrutura) {
     clone.style.boxShadow = 'none';
     clone.style.display = 'block';
     clone.style.visibility = 'visible';
-    clone.classList.remove('pretextual-empilhada-oculta', 'postextual-empilhada-oculta');
+    clone.classList.remove('pretextual-empilhada-oculta', 'capitulo-empilhada-oculta', 'postextual-empilhada-oculta');
     clone.inert = true;
     clone.setAttribute('aria-hidden', 'true');
     for (const edit of clone.querySelectorAll('[contenteditable]')) edit.removeAttribute('contenteditable');
     for (const comId of clone.querySelectorAll('[id]')) comId.removeAttribute('id');
-    for (const lixo of clone.querySelectorAll('.tabela-acoes, .prancha-adicionar, .folha-barra, .pretextuais-leque, .postextuais-leque')) {
+    for (const lixo of clone.querySelectorAll('.tabela-acoes, .prancha-adicionar, .folha-barra, .pretextuais-leque, .capitulos-leque, .postextuais-leque, .pilha-capitulo-controle')) {
       lixo.remove();
     }
 
