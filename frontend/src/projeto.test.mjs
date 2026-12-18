@@ -536,3 +536,25 @@ test('site abre e salva metadados da CLI, dados futuros e extensões NDJSON sem 
   assert.deepEqual(reaberto.doc.extrasCabecalho, { campoCabecalhoFuturo: { autor: 'outro produtor' } });
   assert.equal(reaberto.doc.blocks[0].campoRegistroFuturo, 'preservado');
 });
+
+test('código e folha compartilham a ordem do histórico e preservam a fonte exata', () => {
+  const blocos = texto => [{ id: 'p', tipo: 'paragrafo', dados: { texto } }];
+  st.carregarDocumento({ blocks: blocos('A') });
+  const antes = { arquivo: 'main.tex', texto: 'A', cursor: 1 };
+  const depois = { ...antes, texto: 'B % comentário', cursor: 3 };
+  st.checkpoint({ antes, depois });
+  st.aplicarBlocos(blocos('B'), { semHistorico: true });
+  st.aplicarBlocos(blocos('C'));
+  assert.ok(st.undo());
+  assert.deepEqual(st.doc.blocks, blocos('B'));
+  assert.equal(st.fonteRestaurada, undefined);
+  assert.ok(st.undo());
+  assert.deepEqual(st.doc.blocks, blocos('A'));
+  assert.deepEqual(st.fonteRestaurada, antes);
+  assert.equal(st.podeDesfazer(), false);
+  assert.ok(st.redo());
+  assert.deepEqual(st.fonteRestaurada, depois);
+  assert.ok(st.redo());
+  assert.deepEqual(st.doc.blocks, blocos('C'));
+  assert.equal(st.podeRefazer(), false);
+});

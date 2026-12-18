@@ -80,8 +80,13 @@ export const doc = {
 /** id do bloco selecionado (só um por vez), ou null. */
 export let selecao: string | null = null;
 
-let _undo: string[] = [];
-let _redo: string[] = [];
+// O texto pode conter comandos ainda incompletos, ausentes dos blocos.
+export interface FonteHistorico { arquivo: string; texto: string; cursor: number }
+export interface EdicaoFonte { antes: FonteHistorico; depois: FonteHistorico }
+interface PassoHistorico { documento: string; fonte?: EdicaoFonte }
+let _undo: PassoHistorico[] = [];
+let _redo: PassoHistorico[] = [];
+export let fonteRestaurada: FonteHistorico | undefined;
 
 const snapshot = () => JSON.stringify({
   blocks: doc.blocks, literal: doc.literal, nocite: doc.nocite,
@@ -136,18 +141,19 @@ function avisarHistorico() { for (const fn of _ouvintesHistorico) fn(); }
 export const podeDesfazer = () => _undo.length > 0;
 export const podeRefazer = () => _redo.length > 0;
 
-export function checkpoint() {
-  _undo.push(medir('state.snapshot', snapshot));
+export function checkpoint(fonte?: EdicaoFonte) {
+  _undo.push({ documento: medir('state.snapshot', snapshot), fonte });
   if (_undo.length > 120) _undo.shift();
   _redo.length = 0;
   avisarHistorico();
 }
 
 export function undo(): boolean {
-  if (!_undo.length) return false;
-  _redo.push(snapshot());
-  const serializado = _undo.pop();
-  if (!serializado) return false;
+  const passo = _undo.pop();
+  if (!passo) return false;
+  _redo.push({ documento: snapshot(), fonte: passo.fonte });
+  fonteRestaurada = passo.fonte?.antes;
+  const serializado = passo.documento;
   const anterior = JSON.parse(serializado) as DadosSnapshot;
   doc.blocks = anterior.blocks;
   doc.literal = !!anterior.literal;
@@ -162,10 +168,11 @@ export function undo(): boolean {
 }
 
 export function redo(): boolean {
-  if (!_redo.length) return false;
-  _undo.push(snapshot());
-  const serializado = _redo.pop();
-  if (!serializado) return false;
+  const passo = _redo.pop();
+  if (!passo) return false;
+  _undo.push({ documento: snapshot(), fonte: passo.fonte });
+  fonteRestaurada = passo.fonte?.depois;
+  const serializado = passo.documento;
   const proximo = JSON.parse(serializado) as DadosSnapshot;
   doc.blocks = proximo.blocks;
   doc.literal = !!proximo.literal;
@@ -632,6 +639,7 @@ export function carregarDocumento({ blocks, literal, nocite, estilo, metadadosAc
   doc.metadadosAcademicos = metadadosAcademicos || {};
   doc.extrasCabecalho = extrasCabecalho || {};
   selecao = blocosValidos[0]?.id ?? null;
+  fonteRestaurada = undefined;
   _undo = [];
   _redo = [];
   avisarHistorico();
@@ -650,8 +658,8 @@ export function substituir(blocks: BlocoEstado[]) {
  * plano decidiu (o bloco novo que chegou do fluxo, ou a prancha que recebeu a
  * célula).
  */
-export function aplicarBlocos(blocks: BlocoEstado[], { selecao: novaSelecao }: { selecao?: string | null } = {}) {
-  checkpoint();
+export function aplicarBlocos(blocks: BlocoEstado[], { selecao: novaSelecao, semHistorico }: { selecao?: string | null; semHistorico?: boolean } = {}) {
+  if (!semHistorico) checkpoint();
   doc.blocks = blocks;
   if (novaSelecao !== undefined) selecao = novaSelecao;
   if (!doc.blocks.some((b) => b.id === selecao)) selecao = doc.blocks[0]?.id ?? null;

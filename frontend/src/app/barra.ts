@@ -280,20 +280,23 @@ document.addEventListener('keydown', (e) => {
 
 // Desfazer/Refazer: o atalho e os botões da barra passam pelo MESMO caminho.
 // Na sala, a pilha é a do Yjs (só o que é seu); fora dela, a do `state.ts`.
-function desfazer() {
-  if (noModoColaborativo()) { estado.undoColaborativo?.undo(); return; }
-  if (!st.undo()) return;
-  deps.sincronizarPerfilDoDocumento();
-  deps.atualizarBotaoLiteral();
-  deps.renderizar({ inspetor: true });
+function moverHistorico(acao: 'undo' | 'redo') {
+  document.dispatchEvent(new Event('artbook:antes-historico'));
+  const sala = noModoColaborativo();
+  if (sala) {
+    if (!estado.undoColaborativo?.[acao]()) return;
+  } else {
+    if (!st[acao]()) return;
+    deps.sincronizarPerfilDoDocumento();
+    deps.atualizarBotaoLiteral();
+    deps.renderizar({ inspetor: true });
+  }
+  document.dispatchEvent(new CustomEvent('artbook:restaurar-fonte', {
+    detail: sala ? undefined : st.fonteRestaurada,
+  }));
 }
-function refazer() {
-  if (noModoColaborativo()) { estado.undoColaborativo?.redo(); return; }
-  if (!st.redo()) return;
-  deps.sincronizarPerfilDoDocumento();
-  deps.atualizarBotaoLiteral();
-  deps.renderizar({ inspetor: true });
-}
+function desfazer() { moverHistorico('undo'); }
+function refazer() { moverHistorico('redo'); }
 const botaoDesfazer = document.getElementById('desfazer') as HTMLButtonElement | null;
 const botaoRefazer = document.getElementById('refazer') as HTMLButtonElement | null;
 function atualizarBotoesHistorico() {
