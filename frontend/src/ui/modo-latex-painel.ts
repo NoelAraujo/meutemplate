@@ -3,7 +3,9 @@
  * reescreve o LaTeX, e digitar o LaTeX reescreve os blocos.
  * Com pastas, cada arquivo mostra só o seu trecho; `main.tex` usa `\input`.
  */
+import { indexar, type Local } from './latex-indice.mts';
 import * as st from '../state.ts';
+import { noModoColaborativo } from '../cola/modo.ts';
 import { abrirCadeia, fecharCadeia, medir } from '../perf.mts';
 import type { BlocoEstado } from '../state.ts';
 import { gerarBib, gerarTeX } from '../exportar.ts';
@@ -11,12 +13,14 @@ import { pacoteDoPerfil } from '../perfis/exportacao-latex.mts';
 import { alvosDoBloco, destacarNaFolha } from '../app/selecao.ts';
 import { analisarBibTeX, dadosDaEntradaBibTeX } from '../bibtex.mts';
 import {
-  ARQUIVO_PRINCIPAL, arquivoDoBloco, arquivosDeclarados, nosDoProjeto, pastasDeclaradas,
+  ARQUIVO_BIB, ARQUIVO_PRINCIPAL, arquivoDoBloco, arquivosDeclarados, nosDoProjeto, pastasDeclaradas,
   texDoArquivo, type NoDoProjeto,
 } from '../latex/arquivos.mts';
 import { aplicarFonte, partirFonte, type TrechoFonte } from './modo-latex.mts';
 import { idNaPosicao, indiceDeMarcadores, type PassoMarcador } from './latex-janela.mts';
-import { criarEditorLatex } from './latex-cm.ts';
+import { capituloEmpilhado, definirPilhaCapitulo } from './empilhar-pretextuais.mts';
+import { grupoTextual, type GrupoTextual } from './latex-dobras.mts';
+import { criarEditorLatex, type TipoDobra } from './latex-cm.ts';
 
 const CHAVE = 'meutemplate-modo-latex';
 const CHAVE_PASTAS = 'meutemplate-latex-pastas';
@@ -37,6 +41,7 @@ const limitar = (valor: number, min: number, max: number): number => Math.min(ma
 const MS_DO_DESTAQUE = 3200;
 const ESTILO_DESTAQUE = `
 ::highlight(recem-editado-codigo) { background-color: color-mix(in srgb, #f2b705 45%, transparent); }
+::highlight(selecao-codigo) { background-color: color-mix(in srgb, #5267d8 32%, transparent); }
 ::highlight(recem-editado-codigo-fraco) { background-color: color-mix(in srgb, #f2b705 20%, transparent); }`;
 /** Depois deste tempo a cor enfraquece; aos `MS_DO_DESTAQUE` ela some (o realce de texto não anima). */
 const MS_ATE_ENFRAQUECER = 2000;
@@ -101,6 +106,38 @@ function rangeDaPalavra(el: Element, palavra: string, ocorrencia: number): Range
   return faixa;
 }
 
+/** O Range do trecho (espaços livres) no texto visível do elemento, na n-ésima ocorrência. */
+function rangeDoTrecho(el: Element, trecho: string, ocorrencia: number): Range | null {
+  const nos: Text[] = [];
+  const inicios: number[] = [];
+  let tudo = '';
+  const percorre = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let no = percorre.nextNode(); no; no = percorre.nextNode()) {
+    nos.push(no as Text);
+    inicios.push(tudo.length);
+    tudo += no.nodeValue ?? '';
+  }
+  const molde = new RegExp(trecho.split(' ').map((p) => p.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')).join('\\s+'), 'gu');
+  const achados = [...tudo.matchAll(molde)];
+  const alvo = achados[Math.min(ocorrencia, achados.length - 1)];
+  if (!alvo) return null;
+  const ponto = (pos: number, fim: boolean): [Text, number] | null => {
+    for (let i = nos.length - 1; i >= 0; i -= 1) if (fim ? pos > inicios[i] : pos >= inicios[i]) return [nos[i], pos - inicios[i]];
+    return null;
+  };
+  const a = ponto(alvo.index, false);
+  const z = ponto(alvo.index + alvo[0].length, true);
+  if (!a || !z) return null;
+  const faixa = document.createRange();
+  faixa.setStart(a[0], a[1]);
+  faixa.setEnd(z[0], z[1]);
+  return faixa;
+}
+
+/** Tira o que não aparece na folha (comandos, chaves, comentário) para comparar o código com o texto visível. */
+const textoVisivel = (tex: string): string => tex
+  .replace(/%[^\n]*/gu, ' ').replace(/\\[A-Za-z]+\*?(\[[^\]]*\])?/gu, ' ').replace(/[{}$]/gu, ' ').replace(/\s+/gu, ' ').trim();
+
 interface Dependencias {
   renderizar: (opcoes?: { inspetor?: boolean }) => boolean | undefined;
   numeros: () => Map<string, unknown>;
@@ -126,10 +163,22 @@ export function iniciarModoLatex(deps: Dependencias): void {
     <header class="painel-latex-topo">
       <strong>LaTeX</strong>
       <span class="painel-latex-estado" role="status"></span>
+      <select class="painel-latex-quebrar" aria-label="Recolher ou expandir código">
+        <option value="" disabled selected>Recolher</option>
+        <option value="capitulos">Recolher capítulos</option>
+        <option value="secoes">Recolher seções</option>
+        <option value="ambientes">Recolher ambientes</option>
+        <option value="tudo">Recolher tudo</option>
+        <option value="expandir">Expandir tudo</option>
+      </select>
       <button type="button" class="painel-latex-pastas" aria-pressed="true">Pastas</button>
     </header>
     <div class="painel-latex-corpo">
-      <nav class="painel-latex-arvore" aria-label="Arquivos do projeto"></nav>
+      <nav class="painel-latex-arvore" aria-label="Projeto LaTeX">
+        <div class="latex-arquivos"></div>
+        <details open class="latex-lista"><summary>Problemas <span role="status"></span></summary><div></div></details>
+        <details open class="latex-lista"><summary>Contorno</summary><div></div></details>
+      </nav>
       <div class="painel-latex-editor"></div>
     </div>
     <div class="painel-latex-divisor" role="separator" aria-orientation="vertical" tabindex="0"
@@ -160,10 +209,21 @@ export function iniciarModoLatex(deps: Dependencias): void {
   let timerDestaque: ReturnType<typeof setTimeout> | undefined;
   let custoCodigo = 0;
   let custoFolha = 0;
-  const editor = criarEditorLatex(hospedeiro, () => {
+  let edicao: st.EdicaoFonte | undefined;
+  const editor = criarEditorLatex(hospedeiro, (antes, depois) => {
+    const fim = { arquivo: caminhoAtual, texto: depois.doc.toString(), cursor: depois.selection.main.head };
+    if (!edicao) {
+      edicao = {
+        antes: { arquivo: caminhoAtual, texto: antes.doc.toString(), cursor: antes.selection.main.head },
+        depois: fim,
+      };
+      if (!noModoColaborativo()) st.checkpoint(edicao);
+    } else edicao.depois = fim;
     medir('latex.input(total)', () => {
       definirEstado('Editando…');
       agendar();
+      clearTimeout(timerIndice);
+      timerIndice = setTimeout(atualizarIndice, 150);
     });
   });
   /** Leitura do texto do editor, com o mesmo nome de antes. */
@@ -213,10 +273,11 @@ export function iniciarModoLatex(deps: Dependencias): void {
       + `<button type="button" data-acao="nova-pasta">Nova pasta</button></div>${nos.map(htmlDoNo).join('')}`;
     if (html === htmlArvore) return;
     htmlArvore = html;
-    arvore.innerHTML = html;
+    arvore.querySelector('.latex-arquivos')!.innerHTML = html;
   }
 
   function escreverDaFolha(rolarParaSelecao: boolean): void {
+    const arquivoAntes = caminhoAtual;
     const assinatura = assinaturaDaFolha();
     const seguir = rolarParaSelecao && !!st.selecao && st.selecao !== selecaoVista && !editor.temFoco();
     if (!seguir && assinatura === assinaturaEscrita && codigo.value === textoEscrito) {
@@ -224,7 +285,7 @@ export function iniciarModoLatex(deps: Dependencias): void {
       return;
     }
     medir('latex.folha→codigo', () => escreverDaFolhaSemMedida(rolarParaSelecao));
-    assinaturaEscrita = assinatura;
+    assinaturaEscrita = arquivoAntes === caminhoAtual ? assinatura : assinaturaDaFolha();
     textoEscrito = codigo.value;
   }
 
@@ -251,12 +312,32 @@ export function iniciarModoLatex(deps: Dependencias): void {
       if (destino.endsWith('.tex')) caminhoAtual = destino;
       selecaoVista = st.selecao;
     }
+    const troca = arquivoDobras !== caminhoAtual;
+    if (troca && arquivoDobras) {
+      salvas.set(arquivoDobras, editor.linhasDobradas());
+      editor.dobrar('limpar');
+    }
+    arquivoDobras = caminhoAtual;
     const vista = vistaDo(caminhoAtual, tex);
     const partida = medir('latex.partirFonte', () => partirFonte(caminhoAtual === ARQUIVO_PRINCIPAL ? vista : tex));
     trechosDaFolha = caminhoAtual.endsWith('.bib') ? [] : medir('latex.partirFonte', () => partirFonte(vista).trechos);
     preambuloDaFolha = caminhoAtual === ARQUIVO_PRINCIPAL ? partida.preambulo : '';
     if (codigo.value !== vista) medir('latex.escreverCodigo', () => editor.definirTexto(vista));
     medir('latex.arvore', desenharArvore);
+    fontes.clear();
+    const caminhos = new Set([ARQUIVO_PRINCIPAL, ...st.doc.blocks.map(b => arquivoDoBloco(b))]);
+    const bib = gerarBib(st.doc);
+    for (const caminho of caminhos) {
+      if (caminho.endsWith('.tex')) fontes.set(caminho, caminho === caminhoAtual ? vista : texDoArquivo(caminho, tex, st.doc.blocks, bib));
+    }
+    if (!caminhoAtual.endsWith('.bib')) fontes.set(ARQUIVO_BIB, bib);
+    atualizarIndice();
+    if (troca) {
+      const linhas = salvas.get(caminhoAtual);
+      if (linhas) editor.dobrar(new Map(linhas.map(n => [n, true])));
+      else if (modoDobras) editor.dobrar(modoDobras);
+    }
+    aplicarPilhas();
     if (seguirSelecao && caminhoAtual.endsWith('.tex')) {
       const marca = `% meutemplate:bloco id=${st.selecao}`;
       const posicao = codigo.value.indexOf(marca);
@@ -317,7 +398,7 @@ export function iniciarModoLatex(deps: Dependencias): void {
     if (!mudou) return;
     aplicando = true;
     try {
-      st.aplicarBlocos(proximos, { selecao: st.selecao });
+      st.aplicarBlocos(proximos, { selecao: st.selecao, semHistorico: true });
       deps.renderizar({ inspetor: true });
     } finally {
       aplicando = false;
@@ -345,6 +426,7 @@ export function iniciarModoLatex(deps: Dependencias): void {
   }
 
   function aplicarPainel(): void {
+    edicao = undefined;
     abrirCadeia();
     const inicio = performance.now();
     try { medir('latex.codigo→folha', aplicarPainelSemMedida); }
@@ -376,7 +458,7 @@ export function iniciarModoLatex(deps: Dependencias): void {
     const blocosAntes = new Map(st.doc.blocks.map((bloco) => [bloco.id, `${bloco.tipo}|${JSON.stringify(bloco.dados)}`]));
     aplicando = true;
     try {
-      medir('latex.aplicarBlocos', () => st.aplicarBlocos(carimbarNovos(resultado.blocks), { selecao: st.selecao }));
+      medir('latex.aplicarBlocos', () => st.aplicarBlocos(carimbarNovos(resultado.blocks), { selecao: st.selecao, semHistorico: true }));
       const mudaram = st.doc.blocks.filter((bloco) => blocosAntes.get(bloco.id) !== `${bloco.tipo}|${JSON.stringify(bloco.dados)}`).map((bloco) => bloco.id);
       for (const [id, palavra] of palavrasEditadas) destacados.set(id, { ...palavra, ate: Date.now() + MS_DO_DESTAQUE, candidatos: [id, ...mudaram] });
       medir('app.renderizar(total)', () => deps.renderizar({ inspetor: true }));
@@ -496,17 +578,262 @@ export function iniciarModoLatex(deps: Dependencias): void {
     document.dispatchEvent(new Event('artbook:historico'));
   }
 
-  editor.aoAndarCursor((mouse) => selecionarDoCursor(mouse));
-  editor.aoPerderFoco(() => {
-    const pendente = timer;
-    setTimeout(() => {
-      if (painel.contains(document.activeElement)) return;
-      if (pendente) {
-        clearTimeout(timer);
-        timer = undefined;
-        aplicarPainel();
+  const fontes = new Map<string, string>();
+  let indice = indexar(fontes);
+  let timerIndice: ReturnType<typeof setTimeout> | undefined;
+  const listas = arvore.querySelectorAll('.latex-lista');
+
+  const gruposFechados = new Set<string>();
+  const salvas = new Map<string, number[]>();
+  let arquivoDobras = '';
+  let modoDobras: TipoDobra | undefined;
+  const menuDobras = painel.querySelector<HTMLSelectElement>('.painel-latex-quebrar')!;
+  const sincronizar = document.getElementById('sincronizar-empilhamento');
+  const chaveSync = 'meutemplate-sincronizar-empilhamento';
+  let sync = localStorage.getItem(chaveSync) !== 'nao';
+  function mostrarSync(): void {
+    sincronizar?.setAttribute('aria-checked', String(sync));
+    sincronizar?.setAttribute('aria-pressed', String(sync));
+    const valor = document.getElementById('valor-sincronizar-empilhamento');
+    if (valor) valor.textContent = sync ? 'Ligado' : 'Desligado';
+  }
+  const botoesTextuais = {
+    pretextuais: document.getElementById('empilhar-pretextuais'),
+    postextuais: document.getElementById('empilhar-pos-textuais'),
+  };
+  function alternarGrupo(grupo: GrupoTextual, fechar: boolean): void {
+    const botao = botoesTextuais[grupo];
+    if (botao && !botao.hidden && (botao.getAttribute('aria-checked') === 'true') !== fechar) botao.click();
+  }
+  function aplicarPilhas(): void {
+    if (!sync || !ligado() || caminhoAtual.endsWith('.bib')) return;
+    garantirMarcadores();
+    const linhas = new Map<number, boolean>();
+    for (const item of indice.contorno) {
+      if (item.arquivo !== caminhoAtual || item.nivel !== 0) continue;
+      const id = idNaPosicao(passos, item.pos);
+      if (id) linhas.set(item.linha, capituloEmpilhado(id));
+    }
+    codigo.value.split('\n').forEach((texto, i) => {
+      const grupo = grupoTextual(texto);
+      if (!grupo) return;
+      const botao = botoesTextuais[grupo];
+      if (botao && !botao.hidden) linhas.set(i + 1, botao.getAttribute('aria-checked') === 'true');
+    });
+    editor.dobrar(linhas);
+  }
+  mostrarSync();
+  sincronizar?.addEventListener('click', () => {
+    sync = !sync;
+    try { localStorage.setItem(chaveSync, sync ? 'sim' : 'nao'); } catch { /* preferência da sessão */ }
+    mostrarSync();
+    aplicarPilhas();
+  });
+  document.addEventListener('artbook:pilhas-capitulos', aplicarPilhas);
+  // A pilha pode mudar durante uma transação do CodeMirror.
+  document.addEventListener('artbook:pilhas-textuais', () => {
+    if (sync && ligado()) queueMicrotask(aplicarPilhas);
+  });
+  editor.aoDobrar((pos, fechada, grupo) => {
+    if (!sync) return;
+    if (grupo) {
+      alternarGrupo(grupo, fechada);
+      return;
+    }
+    garantirMarcadores();
+    const id = idNaPosicao(passos, pos);
+    if (id) definirPilhaCapitulo(fechada, id);
+  });
+  menuDobras.addEventListener('change', () => {
+    modoDobras = menuDobras.value as TipoDobra;
+    menuDobras.value = '';
+    salvas.clear();
+    if (sync) definirPilhaCapitulo(modoDobras === 'capitulos' || modoDobras === 'tudo');
+    if (sync && (modoDobras === 'tudo' || modoDobras === 'expandir')) {
+      alternarGrupo('pretextuais', modoDobras === 'tudo');
+      alternarGrupo('postextuais', modoDobras === 'tudo');
+    }
+    editor.dobrar(modoDobras);
+  });
+
+  function abrirArquivo(caminho: string): void {
+    if (caminho === caminhoAtual) return;
+    concluirEdicao();
+    caminhoAtual = caminho;
+    escreverDaFolha(false);
+  }
+
+  function ir(local: Local): void {
+    ignorarFolha = ignorarCodigo = performance.now() + 700;
+    abrirArquivo(local.arquivo);
+    editor.ir(local.pos);
+    selecionarDoCursor(true);
+  }
+
+  function atualizarIndice(): void {
+    clearTimeout(timerIndice);
+    fontes.set(caminhoAtual, codigo.value);
+    indice = indexar(fontes);
+    listas[0].querySelector('span')!.textContent = String(indice.problemas.length);
+    [indice.problemas, indice.contorno].forEach((itens, i) => {
+      const caixa = listas[i].querySelector('div')!;
+      const pais: { nivel: number; fechado: boolean }[] = [];
+      const botoes = itens.map((item, indiceItem) => {
+        const botao = document.createElement('button');
+        botao.type = 'button';
+        botao.textContent = item.texto;
+        botao.title = item.arquivo + ' · linha ' + item.linha;
+        botao.style.paddingLeft = (6 + item.nivel * 9) + 'px';
+        if (!i) {
+          const origem = document.createElement('small');
+          origem.textContent = botao.title;
+          botao.append(origem);
+        }
+        botao.onclick = () => ir(item);
+        if (!i) return botao;
+        while (pais.length && pais[pais.length - 1].nivel >= item.nivel) pais.pop();
+        const linha = document.createElement('div');
+        linha.className = 'latex-contorno-linha';
+        linha.hidden = pais.some(p => p.fechado);
+        linha.style.paddingLeft = (pais.length * 10) + 'px';
+        botao.style.paddingLeft = '2px';
+        if (itens[indiceItem + 1]?.nivel > item.nivel) {
+          const chave = item.arquivo + '/' + item.nivel + '/' + item.texto;
+          const fechado = gruposFechados.has(chave);
+          pais.push({ nivel: item.nivel, fechado });
+          const seta = document.createElement('button');
+          seta.type = 'button';
+          seta.textContent = fechado ? '▸' : '▾';
+          seta.setAttribute('aria-expanded', String(!fechado));
+          seta.setAttribute('aria-label', (fechado ? 'Expandir ' : 'Recolher ') + item.texto);
+          seta.onclick = () => {
+            if (fechado) gruposFechados.delete(chave);
+            else gruposFechados.add(chave);
+            atualizarIndice();
+            caixa.children[indiceItem]?.querySelector('button')?.focus({ preventScroll: true });
+          };
+          linha.append(seta);
+        } else botao.style.marginLeft = '18px';
+        linha.append(botao);
+        return linha;
+      });
+      caixa.replaceChildren(...botoes);
+      if (!itens.length) caixa.textContent = i ? 'Sem seções' : 'Nenhum aviso';
+    });
+  }
+
+  editor.aoSeguir(pos => {
+    if (fontes.get(caminhoAtual) !== codigo.value) atualizarIndice();
+    const local = indice.resolver(caminhoAtual, pos);
+    if (local) ir(local);
+  });
+
+  // Ignora o evento de retorno da rolagem programática.
+  let ignorarFolha = 0;
+  let ignorarCodigo = 0;
+  editor.aoRolar(pos => {
+    if (!ligado() || performance.now() < ignorarCodigo || caminhoAtual.endsWith('.bib')) return;
+    garantirMarcadores();
+    const id = idNaPosicao(passos, pos);
+    ultimoBloco = id || '';
+    const alvo = id && alvosDoBloco(id)[0];
+    if (!alvo) return;
+    const delta = alvo.getBoundingClientRect().top - area.getBoundingClientRect().top - area.clientHeight / 3;
+    if (Math.abs(delta) < 2) return;
+    ignorarFolha = performance.now() + 120;
+    area.scrollTop += delta;
+  });
+  let quadro = 0;
+  let ultimoBloco = '';
+  let gestoFolha = 0;
+  const iniciarRolagemFolha = () => {
+    ignorarFolha = 0;
+    gestoFolha = performance.now() + 600;
+  };
+  area.addEventListener('wheel', iniciarRolagemFolha, { passive: true });
+  area.addEventListener('touchmove', iniciarRolagemFolha, { passive: true });
+  area.addEventListener('pointerdown', iniciarRolagemFolha);
+  hospedeiro.addEventListener('wheel', () => {
+    gestoFolha = ignorarCodigo = 0;
+    ultimoBloco = '';
+  }, { passive: true });
+  area.addEventListener('scroll', () => {
+    if (!ligado() || quadro || performance.now() < ignorarFolha || caminhoAtual.endsWith('.bib')) return;
+    quadro = requestAnimationFrame(() => {
+      quadro = 0;
+      if (!ligado() || performance.now() < ignorarFolha) return;
+      const y = area.getBoundingClientRect().top + area.clientHeight / 3;
+      let menor = Infinity;
+      let id = '';
+      // Busca a página antes de medir blocos para limitar o custo por quadro.
+      const paginas = area.querySelectorAll('.papel:not(.pretextual-empilhada-oculta, .capitulo-empilhada-oculta, .postextual-empilhada-oculta)');
+      let inicio = 0;
+      let fim = paginas.length - 1;
+      while (inicio < fim) {
+        const meio = (inicio + fim) >> 1;
+        if (paginas[meio].getBoundingClientRect().bottom < y) inicio = meio + 1;
+        else fim = meio;
       }
-      if (!estado.textContent) escreverDaFolha(false);
+      const pagina = paginas[inicio] ?? area;
+      for (const bloco of pagina.querySelectorAll<HTMLElement>('[data-id][data-nome]')) {
+        const r = bloco.getBoundingClientRect();
+        if (!r.height) continue;
+        const distancia = Math.max(r.top - y, y - r.bottom, 0);
+        if (distancia < menor) {
+          menor = distancia;
+          id = bloco.dataset.id || '';
+          if (!menor) break;
+        }
+      }
+      if (!id || id === ultimoBloco) return;
+      garantirMarcadores();
+      let passo = passos.find(p => p.id === id);
+      if (!passo && !timer && !estado.textContent && (performance.now() < gestoFolha || !editor.temFoco())) {
+        const bloco = st.doc.blocks.find(b => b.id === id);
+        const caminho = bloco && arquivoDoBloco(bloco);
+        if (caminho && caminho !== caminhoAtual && caminho.endsWith('.tex')) {
+          ignorarCodigo = performance.now() + 160;
+          abrirArquivo(caminho);
+          garantirMarcadores();
+          passo = passos.find(p => p.id === id);
+        }
+      }
+      if (!passo) return;
+      ultimoBloco = id;
+      ignorarCodigo = performance.now() + 160;
+      editor.rolarParaPosicao(passo.fim + 1);
+    });
+  });
+
+  editor.aoAndarCursor((mouse) => selecionarDoCursor(mouse));
+  function concluirEdicao(): void {
+    if (!timer) return;
+    clearTimeout(timer);
+    timer = undefined;
+    aplicarPainel();
+  }
+
+  document.addEventListener('artbook:antes-historico', concluirEdicao);
+  document.addEventListener('artbook:restaurar-fonte', evento => {
+    clearTimeout(timerFolha);
+    clearTimeout(timerSelecao);
+    if (!ligado()) return;
+    const fonte = (evento as CustomEvent<st.FonteHistorico | undefined>).detail;
+    if (fonte) caminhoAtual = fonte.arquivo;
+    definirEstado('');
+    assinaturaEscrita = '';
+    escreverDaFolha(false);
+    if (fonte) {
+      editor.definirTexto(fonte.texto);
+      textoEscrito = fonte.texto;
+      atualizarIndice();
+      if (editor.temFoco()) editor.ir(fonte.cursor);
+    }
+  });
+  editor.aoPerderFoco(() => {
+    concluirEdicao();
+    setTimeout(() => {
+      if (!painel.contains(document.activeElement) && !estado.textContent && !timer) escreverDaFolha(false);
     }, 0);
   });
 
@@ -524,13 +851,7 @@ export function iniciarModoLatex(deps: Dependencias): void {
     }
     const arquivo = alvo.closest('[data-caminho]');
     if (!(arquivo instanceof HTMLElement) || !arquivo.dataset.caminho || arquivo.dataset.caminho === caminhoAtual) return;
-    if (timer) {
-      clearTimeout(timer);
-      timer = undefined;
-      aplicarPainel();
-    }
-    caminhoAtual = arquivo.dataset.caminho;
-    escreverDaFolha(false);
+    abrirArquivo(arquivo.dataset.caminho);
     editor.focar();
   });
   botaoPastas.addEventListener('click', () => alternarPastas());
@@ -564,6 +885,64 @@ export function iniciarModoLatex(deps: Dependencias): void {
     if (!alvo) return;
     evento.preventDefault();
     alternar();
+  });
+
+  /**
+   * Texto selecionado na folha → trecho equivalente no código. Procura o texto (espaços livres) dentro
+   * do bloco, na mesma ordem de ocorrência que tem na folha. Se a seleção atravessa formatação
+   * (`\\emph{…}`) e o texto não aparece contínuo no código, não marca nada.
+   */
+  let timerSelecaoFolha: ReturnType<typeof setTimeout> | undefined;
+  function espelharSelecaoDaFolha(): void {
+    timerSelecaoFolha = undefined;
+    if (!ligado() || editor.temFoco()) return;
+    const sel = document.getSelection();
+    const noArea = !!area && !!sel && !sel.isCollapsed && sel.rangeCount > 0 && area.contains(sel.anchorNode) && area.contains(sel.focusNode);
+    const faixa = noArea ? sel!.getRangeAt(0) : null;
+    const alvo = faixa?.startContainer instanceof Element ? faixa.startContainer : faixa?.startContainer.parentElement;
+    const el = alvo?.closest('[data-id][data-nome]');
+    const id = el?.getAttribute('data-id');
+    const texto = faixa ? faixa.toString().replace(/\s+/gu, ' ').trim() : '';
+    if (!faixa || !el || !id || !texto) { editor.destacarSelecao(null); return; }
+    const codigoTodo = codigo.value;
+    const ini = codigoTodo.indexOf(`% meutemplate:bloco id=${id}`);
+    if (ini < 0) { editor.destacarSelecao(null); return; }
+    const fimMarca = codigoTodo.indexOf(`% meutemplate:fim id=${id}`, ini);
+    const regiao = codigoTodo.slice(ini, fimMarca < 0 ? undefined : fimMarca);
+    const molde = new RegExp(texto.split(' ').map((p) => p.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')).join('\\s+'), 'gu');
+    const antes = document.createRange();
+    antes.setStart(el, 0);
+    antes.setEnd(faixa.startContainer, faixa.startOffset);
+    const anteriores = [...antes.toString().replace(/\s+/gu, ' ').matchAll(new RegExp(texto.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'), 'gu'))].length;
+    const achados = [...regiao.matchAll(molde)];
+    const achado = achados[Math.min(anteriores, achados.length - 1)];
+    if (!achado) { editor.destacarSelecao(null); return; }
+    editor.destacarSelecao({ de: ini + achado.index, ate: ini + achado.index + achado[0].length });
+  }
+  /** Seleção no código → mesmo trecho pintado na folha. */
+  function espelharSelecaoDoCodigo(de: number, ate: number): void {
+    if (!temRealce()) return;
+    const limpar = (): void => { CSS.highlights.delete('selecao-codigo'); };
+    if (!ligado() || de === ate) { limpar(); return; }
+    garantirMarcadores();
+    const id = idNaPosicao(passos, de);
+    const bruto = codigo.value.slice(de, ate);
+    const trecho = textoVisivel(bruto);
+    const el = id ? alvosDoBloco(id)[0] : undefined;
+    if (!id || !el || !trecho) { limpar(); return; }
+    const marca = codigo.value.indexOf(`% meutemplate:bloco id=${id}`);
+    const antes = textoVisivel(codigo.value.slice(Math.max(0, marca), de));
+    const anteriores = antes ? antes.split(trecho).length - 1 : 0;
+    const faixas = alvosDoBloco(id).map((alvo) => rangeDoTrecho(alvo, trecho, anteriores)).filter((r): r is Range => r !== null);
+    if (!faixas.length) { limpar(); return; }
+    CSS.highlights.set('selecao-codigo', new Highlight(...faixas));
+  }
+  editor.aoSelecionar(espelharSelecaoDoCodigo);
+
+  document.addEventListener('selectionchange', () => {
+    if (!ligado()) return;
+    if (timerSelecaoFolha) clearTimeout(timerSelecaoFolha);
+    timerSelecaoFolha = setTimeout(espelharSelecaoDaFolha, 160);
   });
 
   function agendarDaFolha(): void {

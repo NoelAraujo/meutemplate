@@ -88,7 +88,7 @@
    background:rgb(255 255 255 / 6%);border:1px solid rgb(255 255 255 / 16%);
    color:var(--editor-title-text,#f5f3f1);font-size:12px;border-radius:6px;
  }
- :root[data-bancada="sim"] .barra .barra-foco-acoes .barra-historico{display:none}
+ :root[data-bancada="sim"] .barra .barra-foco-acoes .barra-historico button{width:28px;padding:0;background:transparent;border-color:transparent;color:var(--editor-title-text,#f5f3f1)}
  :root[data-bancada="sim"] .barra .barra-foco-acoes button.principal{background:var(--editor-accent,#5267d8);color:var(--editor-on-accent,#fff);border-color:transparent;border-radius:20px;padding-inline:14px}
  :root[data-bancada="sim"] .barra .barra-foco-acoes button:hover:not(:disabled),
  :root[data-bancada="sim"] .barra>.barra-acao:hover{background:color-mix(in srgb,var(--editor-title-text) 9%,transparent)}
@@ -164,8 +164,9 @@
   :root[data-bancada="sim"] .app>.painel-esq #titulo-navegacao{font:650 18px/1.3 "Hanken Grotesk",sans-serif;margin:6px 4px 14px}
   :root[data-bancada="sim"] .app>.trilho-foco .painel-tab[data-modo] svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;width:32px;height:32px}
   :root[data-bancada="sim"] .app>.trilho-foco .painel-tab[data-modo][aria-selected=true] svg{color:var(--editor-accent)}
-  :root[data-bancada="sim"] .app>.trilho-foco .trilho-busca{display:grid;place-items:center;width:39px;height:39px;padding:0;background:transparent;border:0;cursor:pointer}
-  :root[data-bancada="sim"] .app>.trilho-foco .trilho-busca svg{fill:none;stroke-width:2;stroke-linecap:round}
+  :root[data-bancada="sim"] .app>.trilho-foco .trilho-latex{display:grid;place-items:center;width:39px;height:39px;padding:0;background:transparent;border:0;cursor:pointer}
+  :root[data-bancada="sim"] .app>.trilho-foco .trilho-latex svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  :root[data-bancada="sim"][data-modo-latex="sim"] .app>.trilho-foco .trilho-latex svg{color:var(--editor-accent)}
   :root[data-bancada="sim"] .app>.trilho-foco #tab-inspetor{margin-top:12px}
   :root[data-bancada="sim"] .app>.painel-esq .estrutura-busca{height:32px;font-size:13px;border-radius:6px}
   :root[data-bancada="sim"] .app>.painel-esq .estrutura-toc-item{min-height:32px;font-size:13px;align-items:center;border-radius:5px}
@@ -213,3 +214,14 @@
 @layer utilidades {
  @media print { .painel-latex { display: none; } }
 }
+
+.painel-latex-arvore .latex-lista{border-top:1px solid var(--editor-border,#e4ddd6);margin-top:10px;padding-top:6px;font:12px/1.4 system-ui}
+.latex-lista summary span{float:right;color:var(--editor-accent)}
+.latex-lista>div{padding:3px;color:var(--editor-muted)}
+.latex-lista button{display:block;width:100%;text-align:left;overflow-wrap:anywhere;background:transparent;border:0;border-radius:4px;padding:5px;color:var(--editor-text);font:inherit;cursor:pointer}
+.latex-lista button:hover,.latex-lista button:focus-visible{background:var(--editor-selected)}
+.latex-lista small{display:block;color:var(--editor-muted)}
+.latex-contorno-linha:not([hidden]){display:flex;align-items:baseline}
+.latex-contorno-linha button[aria-expanded]{flex:0 0 18px;padding:3px;text-align:center}
+.painel-latex-topo select.painel-latex-quebrar{width:98px;flex:none}
+.painel-latex-quebrar option{background:var(--editor-panel,#fff);color:var(--editor-text)}

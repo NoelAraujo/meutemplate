@@ -130,20 +130,14 @@ function criarBarraDeAbas(topo: HTMLElement, paineis: Paineis): HTMLDivElement {
   modelo.setAttribute('aria-label', modelo.title);
   modelo.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 3h7a3 3 0 0 1 3 3v15a4 4 0 0 0-4-2H4z"/><path d="M14 6a3 3 0 0 1 3-3h3v16h-2a4 4 0 0 0-4 2"/></svg>';
   modelo.addEventListener('click', () => document.getElementById('abrir-templates')?.click());
-  const busca = document.createElement('button');
-  busca.type = 'button';
-  busca.className = 'trilho-busca';
-  busca.title = 'Buscar nos blocos';
-  busca.setAttribute('aria-label', busca.title);
-  busca.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>';
-  busca.addEventListener('click', () => {
-    const blocos = tabs.querySelector<HTMLButtonElement>('#tab-blocos')!;
-    if (blocos.getAttribute('aria-selected') !== 'true') blocos.click();
-    const campo = paineis.estrutura.querySelector<HTMLInputElement>('#estrutura-busca')!;
-    campo.focus();
-    campo.select();
-  });
-  trilho.append(tabs, busca, modelo);
+  const latex = document.createElement('button');
+  latex.type = 'button';
+  latex.className = 'trilho-latex';
+  latex.title = 'Editor LaTeX';
+  latex.setAttribute('aria-label', latex.title);
+  latex.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>';
+  latex.addEventListener('click', () => document.getElementById('modo-latex')?.click());
+  trilho.append(tabs, latex, modelo);
   topo.closest('.app')!.prepend(trilho);
   return tabs;
 }
