@@ -1,3 +1,4 @@
+import { infoDe, rotuloComInfo } from './inspetor-info.mts';
 import { abrirEditorTikz } from '../tikz/editor.ts';
 import { TITULACOES_ORIENTADOR } from '../perfis/orientacao-ita.mts';
 // filepath: web/src/ui/inspetor.js
@@ -265,6 +266,8 @@ interface OpcoesInspetor {
   paginas: HTMLElement;
   rotulos: () => Map<string, RotuloDocumento>;
   numeros?: () => Map<string, string>;
+  /** Avisa que a ordem ou a quantidade de blocos mudou (a colaboração publica a estrutura). */
+  aoMudarEstrutura?: () => void;
   celulaPrancha?: () => CelulaPrancha | null;
   aoVoltarParaPrancha?: () => void;
   agendar: () => void;
@@ -351,10 +354,18 @@ function controlesOrientador(dados: DadosInspetor, pessoa: 'orientador' | 'coori
  * @param {(evento: object) => void} opts.registrarDiagnostico
  * @returns {{desenhar: () => void}}
  */
+/** A página (número impresso na folha) em que o bloco aparece primeiro, ou null se ainda não foi desenhado. */
+function paginaDoBlocoNaTela(id: string): string | null {
+  const valor = id.replace(/["\\\n]/g, '\\$&');
+  const el = document.querySelector(`#paginas [data-id="${valor}"][data-nome]`);
+  return el?.closest<HTMLElement>('.papel')?.dataset.pagina ?? null;
+}
+
 export function criarInspetor({
   elInspetor, paginas, rotulos, numeros = () => new Map(),
   celulaPrancha = () => null, aoVoltarParaPrancha = () => {},
   agendar, redesenhar, aoEscolherImagem, aoAdicionarPosTextual = () => {}, registrarDiagnostico = () => {},
+  aoMudarEstrutura = () => {},
 }: OpcoesInspetor): { desenhar: () => void } {
   let versaoImagem = 0;
   const cartaoDeImagem = criarCartaoDeImagem({
@@ -555,16 +566,23 @@ export function criarInspetor({
       + grupo(celulas(1)) + grupo(celulas(2)) + '</span>';
   }
 
+  /** O rótulo do campo; com dica, ganha o "i" que abre o texto. */
+  function rotuloDoCampo(f: CampoInspetor): string {
+    return f.dica
+      ? `<div class="rotulo-com-info"><label>${esc(f.label)}</label>${infoDe(String(f.dica))}</div>`
+      : `<label>${esc(f.label)}</label>`;
+  }
+
   /** O seletor visual de modelos: a "página mockup" da prancha. */
   function campoModelos(f: CampoInspetor, v: unknown): string {
     const atual = modeloPorId(v).id;
-    return `<div class="campo"><label>${esc(f.label)}</label>`
+    return `<div class="campo">${rotuloDoCampo(f)}`
       + '<div class="modelos">'
       + MODELOS.map((m) => `<button type="button" class="modelo" data-modelo="${esc(m.id)}"`
         + ` aria-pressed="${m.id === atual}" title="${esc(m.dica || m.rotulo)}">`
         + desenhoDoModelo(m)
         + `<span class="modelo-nome">${esc(m.rotulo)}</span></button>`).join('')
-      + `</div>${f.dica ? `<div class="ajuda">${f.dica}</div>` : ''}</div>`;
+      + '</div></div>';
   }
 
   /** O HTML de UM campo, conforme o `tipo` declarado no registry.
@@ -573,26 +591,27 @@ export function criarInspetor({
    *  `f.key`; numa célula de prancha é `linhas.<id>.<tipo>.<key>`, que é o
    *  caminho que o `updateDados` do state já entende. */
   function campoHTML(f: CampoInspetor, v: unknown, chave = f.key): string {
-    const ajuda = f.dica ? `<div class="ajuda">${f.dica}</div>` : '';
+    // A dica do campo vira um "i" ao lado do rótulo (ajuda sob demanda), não um parágrafo embaixo.
+    const ajuda = '';
     if (f.tipo === 'modelos') return campoModelos(f, v);
     if (f.tipo === 'area') {
       const linhas = Math.min(24, Math.max(4, String(v).split('\n').length + 1));
-      return `<div class="campo"><label>${esc(f.label)}</label>`
+      return `<div class="campo">${rotuloDoCampo(f)}`
         + `<textarea data-key="${esc(chave)}" rows="${linhas}">${esc(v)}</textarea>${ajuda}</div>`;
     }
     if (f.tipo === 'escolha') {
-      return `<div class="campo"><label>${esc(f.label)}</label>`
+      return `<div class="campo">${rotuloDoCampo(f)}`
         + `<select class="campo" data-key="${esc(chave)}">`
         + (f.opcoes || []).map(([val, rot]) => `<option value="${esc(val)}"${String(v) === String(val) ? ' selected' : ''}>${esc(rot)}</option>`).join('')
         + `</select>${ajuda}</div>`;
     }
     if (f.tipo === 'alternancia') {
-      return '<div class="campo"><label class="campo-opcao">'
+      return '<div class="campo campo-com-info"><label class="campo-opcao">'
         + `<input type="checkbox" data-key="${esc(chave)}"${(chave === 'cabecalho' ? v !== false : v === true) ? ' checked' : ''}> ${esc(f.label)}`
-        + `</label>${ajuda}</div>`;
+        + `</label>${f.dica ? infoDe(String(f.dica)) : ''}</div>`;
     }
     if (f.tipo === 'arquivo') {
-      return `<div class="campo"><label>${esc(f.label)}</label>`
+      return `<div class="campo">${rotuloDoCampo(f)}`
         + (v ? cartaoDeImagem.html(String(v), chave)
           : `<button type="button" data-upload-select="${esc(chave)}">Escolher imagem</button>`)
         + `<button type="button" data-tikz="${esc(chave)}">${chave.startsWith('linhas.') ? 'Compilar TikZ e inserir na subfigura' : 'Criar / editar TikZ'}</button>`
@@ -609,7 +628,7 @@ export function criarInspetor({
         ? Math.max(min, Math.min(max, bruto <= 1 ? bruto * 100 : bruto))
         : max;
       const valor = Number(percentual.toFixed(2));
-      return `<div class="campo"><label>${esc(f.label)}</label>`
+      return `<div class="campo">${rotuloDoCampo(f)}`
         + `<div class="controle-faixa-numero" data-faixa-pareada>`
         + `<input type="range" min="${min}" max="${max}" step="${passo}" value="${valor}"`
         + ` data-key="${esc(chave)}" aria-label="Ajustar ${esc(f.label)}">`
@@ -619,7 +638,7 @@ export function criarInspetor({
         + '<span aria-hidden="true">%</span></div></div>'
         + `${ajuda}</div>`;
     }
-    return `<div class="campo"><label>${esc(f.label)}</label>`
+    return `<div class="campo">${rotuloDoCampo(f)}`
       + `<input type="text" data-key="${esc(chave)}" value="${esc(v)}">${ajuda}</div>`;
   }
 
@@ -775,11 +794,23 @@ export function criarInspetor({
   /** O formulário do bloco inteiro (o caminho de sempre). */
   function htmlDoBloco(b: BlocoInspetor, def: DefinicaoInspetor): string {
     const { definicaoCampos, campos, temInline, figuraComposta } = camposDoFormulario(b, def);
-    let html = `<p class="vazio"><b>${esc(figuraComposta ? 'Figura composta' : def.label)}</b></p>`;
+    const pagina = paginaDoBlocoNaTela(b.id);
+    const posicao = estado.doc.blocks.findIndex((x) => x.id === b.id);
+    const total = estado.doc.blocks.length;
+    let html = '<div class="insp-cabecalho">'
+      + `<div class="insp-titulo"><span class="insp-nome"><b>${esc(figuraComposta ? 'Figura composta' : def.label)}</b>`
+      + (temInline && def.dicaInline && !figuraComposta ? infoDe(String(def.dicaInline)) : '') + '</span>'
+      + `<span class="insp-meta">${pagina ? `Página ${esc(pagina)} · ` : ''}bloco ${posicao + 1} de ${total}</span></div>`
+      + '<div class="insp-acoes" role="group" aria-label="Ações do bloco">'
+      + `<button type="button" data-ins-bloco="up" title="Mover o bloco para cima" aria-label="Mover o bloco para cima"${posicao <= 0 ? ' disabled' : ''}>↑</button>`
+      + `<button type="button" data-ins-bloco="down" title="Mover o bloco para baixo" aria-label="Mover o bloco para baixo"${posicao >= total - 1 ? ' disabled' : ''}>↓</button>`
+      + '<button type="button" data-ins-bloco="dup" title="Duplicar o bloco" aria-label="Duplicar o bloco">⧉</button>'
+      + '<button type="button" data-ins-bloco="del" class="insp-perigo" title="Excluir o bloco" aria-label="Excluir o bloco">✕</button>'
+      + '</div></div>';
     html += '<div class="campo ocultar-bloco-opcao">'
       + `<label class="rotulo-checkbox campo-opcao"><input type="checkbox" data-key="_oculto"${b.dados._oculto === true ? ' checked' : ''}>`
       + '<span>Ocultar este bloco da impressão</span></label>'
-      + '<div class="ajuda">O bloco continua salvo e editável. No LaTeX, fica dentro de <code>comment</code>; referências ficam comentadas no <code>.bib</code>.</div>'
+      + infoDe('O bloco continua salvo e editável. No LaTeX, fica dentro de <code>comment</code>; referências ficam comentadas no <code>.bib</code>.')
       + '</div>';
 
     // Material do aluno e do professor: o papel é a marcação do AUTOR (nada é
@@ -788,42 +819,47 @@ export function criarInspetor({
     // Documento → Material (ver `material.mts`).
     if (!String(b.tipo || '').startsWith('pretextuais-')) {
       const papelAtual = papelDoBloco(b) || '';
-      html += '<div class="campo material-do-bloco">'
-        + '<label class="campo-rotulo" for="material-papel">Papel no material</label>'
+      const grupo = nomeDoGrupo(b);
+      // Fechado por padrão: num texto comum o material não é assunto. Abre sozinho quando o bloco
+      // já tem papel ou grupo (e lembra o que o autor abriu).
+      const abertoMaterial = abertos.has('material') || !!papelAtual || !!grupo;
+      const membros = grupo ? blocosDoGrupo(st.doc.blocks, grupo).length : 0;
+      const config = grupo ? grupoDoMaterial(materialDoDocumento(st.doc.metadadosAcademicos), grupo) : null;
+      const off = grupo ? '' : ' disabled';
+      const opcaoTipo = (tipo: TipoGrupo) => `<option value="${esc(tipo)}"${config?.tipo === tipo ? ' selected' : ''}>${esc(ROTULO_TIPO_GRUPO[tipo])}</option>`;
+      const opcaoPapel = '<option value=""' + (config?.papel ? '' : ' selected') + '>— Sem papel próprio —</option>'
+        + PAPEIS.map((papel) => `<option value="${esc(papel)}"${config?.papel === papel ? ' selected' : ''}>${esc(ROTULO_PAPEL[papel])}</option>`).join('');
+      const resumo = grupo ? `${esc(grupo)} · ${membros}` : (papelAtual ? esc(ROTULO_PAPEL[papelAtual as keyof typeof ROTULO_PAPEL] ?? papelAtual) : 'sem marcação');
+      html += `<details class="grupo-campos material-secao" data-grupo="material"${abertoMaterial ? ' open' : ''}>`
+        + `<summary>Material<span class="insp-resumo">${resumo}</span></summary><div class="grupo-corpo">`
+        + '<div class="campo material-do-bloco">'
+        + rotuloComInfo('material-papel', 'Papel no material', 'A versão do aluno omite dica, resolução e orientação; "somente exercícios" deixa o texto corrido de fora.')
         + '<select id="material-papel" class="campo" data-key="_papel">'
         + '<option value=""' + (papelAtual ? '' : ' selected') + '>— Sem marcação —</option>'
         + PAPEIS.map((papel) => `<option value="${esc(papel)}"${papelAtual === papel ? ' selected' : ''}>${esc(ROTULO_PAPEL[papel])}</option>`).join('')
         + '</select>'
-        + '<label class="campo-rotulo" for="material-grupo">Grupo (exercício)</label>'
-        + `<input id="material-grupo" class="campo" type="text" data-key="_grupo" value="${esc(nomeDoGrupo(b))}" placeholder="ex.: exercicio-banquete">`
-        + '<div class="ajuda">Blocos com o mesmo grupo formam um exercício — o enunciado, a dica, a resolução e a figura dele. A versão do aluno omite dica, resolução e orientação; "somente exercícios" deixa o texto corrido de fora.</div>'
-        + '</div>';
-      // O grupo é uma UNIDADE: move e duplica inteiro, com os blocos na ordem
-      // em que estão. Só aparece quando o bloco já tem grupo.
-      const grupo = nomeDoGrupo(b);
-      if (grupo) {
-        const membros = blocosDoGrupo(st.doc.blocks, grupo).length;
-        const config = grupoDoMaterial(materialDoDocumento(st.doc.metadadosAcademicos), grupo);
-        const opcaoTipo = (tipo: TipoGrupo) => `<option value="${esc(tipo)}"${config.tipo === tipo ? ' selected' : ''}>${esc(ROTULO_TIPO_GRUPO[tipo])}</option>`;
-        const opcaoPapel = '<option value=""' + (config.papel ? '' : ' selected') + '>— Sem papel próprio —</option>'
-          + PAPEIS.map((papel) => `<option value="${esc(papel)}"${config.papel === papel ? ' selected' : ''}>${esc(ROTULO_PAPEL[papel])}</option>`).join('');
-        html += '<div class="campo material-grupo-acoes">'
-          + `<div class="ajuda"><b>${esc(grupo)}</b> · ${membros} bloco(s) neste exercício.</div>`
-          + '<label class="campo-rotulo" for="material-grupo-tipo">Natureza do grupo</label>'
-          + `<select id="material-grupo-tipo" class="campo" data-material-grupo="tipo">${TIPOS_GRUPO.filter((tipo) => tipo !== TIPO_GRUPO.DUPLA || config.tipo === TIPO_GRUPO.DUPLA).map(opcaoTipo).join('')}</select>`
-          + '<label class="campo-rotulo" for="material-grupo-papel">Papel dos blocos sem marcação própria</label>'
-          + `<select id="material-grupo-papel" class="campo" data-material-grupo="papel">${opcaoPapel}</select>`
-          + `<label class="rotulo-checkbox campo-opcao"><input type="checkbox" data-material-grupo="ocultoNaImpressao"${config.ocultoNaImpressao ? ' checked' : ''}>`
-          + '<span>Ocultar o exercício da impressão</span></label>'
-          + `<label class="rotulo-checkbox campo-opcao"><input type="checkbox" data-material-grupo="paginaPropria"${config.paginaPropria ? ' checked' : ''}>`
-          + '<span>Começar em página nova</span></label>'
-          + '<div class="ajuda">O exercício continua no projeto e na lista; só não sai na folha nem na impressão.</div>'
-          + '<div class="material-grupo-botoes">'
-          + '<button type="button" class="campo-botao" data-material-acao="grupo-up" title="Mover o exercício inteiro para cima">↑ Subir o exercício</button>'
-          + '<button type="button" class="campo-botao" data-material-acao="grupo-down" title="Mover o exercício inteiro para baixo">↓ Descer o exercício</button>'
-          + '<button type="button" class="campo-botao" data-material-acao="grupo-dup" title="Duplicar o exercício inteiro, com IDs novos">⧉ Duplicar o exercício</button>'
-          + '</div></div>';
-      }
+        + rotuloComInfo('material-grupo', 'Grupo (exercício)', 'Blocos com o mesmo grupo formam um exercício — o enunciado, a dica, a resolução e a figura dele.')
+        + `<input id="material-grupo" class="campo" type="text" data-key="_grupo" value="${esc(grupo)}" placeholder="ex.: exercicio-banquete">`
+        + '</div>'
+        // O grupo é uma UNIDADE: move e duplica inteiro, com os blocos na ordem em que estão.
+        // Sem grupo os controles ficam à vista, desativados, com o motivo.
+        + `<div class="campo material-grupo-acoes"${grupo ? '' : ' data-sem-grupo'}>`
+        + (grupo
+          ? `<div class="insp-nota"><b>${esc(grupo)}</b> · ${membros} bloco(s) neste exercício</div>`
+          : '<div class="insp-nota">Defina um grupo acima para ativar as opções do exercício.</div>')
+        + '<label class="campo-rotulo" for="material-grupo-tipo">Natureza do grupo</label>'
+        + `<select id="material-grupo-tipo" class="campo" data-material-grupo="tipo"${off}>${TIPOS_GRUPO.filter((tipo) => tipo !== TIPO_GRUPO.DUPLA || config?.tipo === TIPO_GRUPO.DUPLA).map(opcaoTipo).join('')}</select>`
+        + '<label class="campo-rotulo" for="material-grupo-papel">Papel dos blocos sem marcação própria</label>'
+        + `<select id="material-grupo-papel" class="campo" data-material-grupo="papel"${off}>${opcaoPapel}</select>`
+        + `<label class="rotulo-checkbox campo-opcao"><input type="checkbox" data-material-grupo="ocultoNaImpressao"${config?.ocultoNaImpressao ? ' checked' : ''}${off}>`
+        + '<span>Ocultar o exercício da impressão</span>' + infoDe('O exercício continua no projeto e na lista; só não sai na folha nem na impressão.') + '</label>'
+        + `<label class="rotulo-checkbox campo-opcao"><input type="checkbox" data-material-grupo="paginaPropria"${config?.paginaPropria ? ' checked' : ''}${off}>`
+        + '<span>Começar em página nova</span></label>'
+        + '<div class="material-grupo-botoes">'
+        + `<button type="button" class="campo-botao" data-material-acao="grupo-up" title="Mover o exercício inteiro para cima"${off}>↑ Subir o exercício</button>`
+        + `<button type="button" class="campo-botao" data-material-acao="grupo-down" title="Mover o exercício inteiro para baixo"${off}>↓ Descer o exercício</button>`
+        + `<button type="button" class="campo-botao" data-material-acao="grupo-dup" title="Duplicar o exercício inteiro, com IDs novos"${off}>⧉ Duplicar o exercício</button>`
+        + '</div></div></div></details>';
     }
 
     // Só a dica PRÓPRIA do bloco (a da Prancha, a da Tabela…): a linha genérica
@@ -833,9 +869,6 @@ export function criarInspetor({
     // daquela folha entra — a mesma regra do paginador (`folhaDoBloco`).
     const folhaDona = folhaDoBloco(st.doc.blocks, b.id);
     if (folhaDona) html += htmlDaAreaDaFolha(folhaDona, b);
-    if (temInline && def.dicaInline && !figuraComposta) {
-      html += `<div class="ajuda" style="margin-bottom:8px">${def.dicaInline}</div>`;
-    }
     if (b.tipo === TIPO_BLOCO.PRETEXTUAIS_ITA || b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIP
       || b.tipo === TIPO_BLOCO.PRETEXTUAIS_UNIFESP || b.tipo === TIPO_BLOCO.PRETEXTUAIS_USP_IFSC) {
       const destacado = document.documentElement.dataset.pretextualDestaques === 'todos';
@@ -1223,6 +1256,17 @@ export function criarInspetor({
     sincronizarCatalogos(elInspetor, perfil, b, campoMudado);
   }
 
+  /** A figura da folha acompanha o slider na hora (o redesenho vem depois, adiado). */
+  function larguraAoVivo(id: string, valor: number): void {
+    if (!Number.isFinite(valor) || valor <= 0) return;
+    const fig = paginas.querySelector<HTMLElement>(`figure.figura[data-id="${CSS.escape(id)}"]:not([data-celula-tipo])`);
+    const moldura = fig?.querySelector<HTMLElement>('.figura-moldura');
+    if (!fig || !moldura) return;
+    moldura.style.maxWidth = `${Math.min(100, valor <= 1 ? valor * 100 : valor).toFixed(2)}%`;
+    fig.querySelector('.figura-imagem-wrap')?.classList.add('figura-escalada');
+    paginas.dispatchEvent(new CustomEvent('figura-largura-ao-vivo'));
+  }
+
   function aoEditarCampo(e: Event): void {
     if (editarReferenciaGuiada(e)) return;
     const alvo = e.target instanceof Element ? e.target : null;
@@ -1250,6 +1294,7 @@ export function criarInspetor({
       valor,
     });
     estado.updateDados(b.id, chave, valor);
+    if (chave === 'figuraLargura' && typeof valor === 'number') larguraAoVivo(b.id, valor);
     if (chave.endsWith('.figura.tipo')) {
       estado.salvar();
       redesenhar({ inspetor: true });
@@ -1461,11 +1506,27 @@ export function criarInspetor({
     redesenhar({ inspetor: true });
   }
 
+  /** Mover, duplicar e excluir o bloco aberto — os mesmos gestos da lista, um passo do desfazer cada. */
+  function acaoDoBloco(acao: string | undefined): void {
+    const b = estado.blocoPorId(estado.selecao);
+    if (!b) return;
+    if (acao === 'up') st.moveBlock(b.id, -1);
+    else if (acao === 'down') st.moveBlock(b.id, +1);
+    else if (acao === 'dup') st.duplicateBlock(b.id);
+    else if (acao === 'del') {
+      st.removeBlock(b.id);
+    } else return;
+    aoMudarEstrutura();
+    redesenhar({ inspetor: true });
+  }
+
   elInspetor.addEventListener('click', (e: MouseEvent) => {
     const alvo = e.target instanceof Element ? e.target : null;
     if (!alvo) return;
     const acaoMaterial = alvo.closest<HTMLElement>('[data-material-acao]');
     if (acaoMaterial) { acaoDoGrupo(acaoMaterial.dataset.materialAcao); return; }
+    const acaoBloco = alvo.closest<HTMLButtonElement>('[data-ins-bloco]');
+    if (acaoBloco && !acaoBloco.disabled) { acaoDoBloco(acaoBloco.dataset.insBloco); return; }
     const adicionarPosTextual = alvo.closest<HTMLElement>('[data-adicionar-pos-textual]');
     if (adicionarPosTextual) {
       aoAdicionarPosTextual(adicionarPosTextual.dataset.adicionarPosTextual);

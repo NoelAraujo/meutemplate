@@ -97,14 +97,14 @@ test('o seletor de modelo da folha mostra cartões com miniatura, não um <selec
   assert.match(html, /data-modelo="colunas" aria-pressed="true"/);
   assert.doesNotMatch(html, /data-modelo="caixas" aria-pressed="true"/);
   assert.match(html, /aria-pressed="false"/);
-  assert.match(html, /<div class="ajuda">a dica<\/div>/);
+  assert.match(html, /<div class="insp-info-texto">a dica<\/div>/);
   // Os rótulos e as descrições vão escapados para o HTML.
   const escapado = htmlDoSeletorDeModeloDaFolha(
     { label: 'Modelo <x>', dica: '<b>' }, 'inexistente',
   );
   assert.match(escapado, /Modelo &lt;x&gt;/);
   assert.match(escapado, /data-modelo="caixas" aria-pressed="true"/, 'id inválido cai em caixas');
-  assert.match(escapado, /<div class="ajuda"><b><\/div>/, 'a dica entra como HTML, como nos demais campos');
+  assert.match(escapado, /<div class="insp-info-texto"><b><\/div>/, "a dica entra como HTML, como nos demais campos");
 });
 
 test('o controle Área da folha lista as áreas do modelo e marca a escolhida', () => {

@@ -13,12 +13,12 @@
     --ui-texto: var(--tema-texto);
     --ui-acento: var(--tema-acento);
     --ui-acento-fraco: var(--tema-acento-fraco);
-    --ui-sombra-alta: 0 8px 26px rgb(30 45 65 / 12%);
+    --ui-sombra-alta: 0 8px 26px rgb(0 0 0 / 12%);
   }
 
   :root:not([data-tema="escuro"]) .mobile-editor-insert {
     background: var(--ui-acento);
-    box-shadow: 0 5px 15px rgb(30 45 65 / 22%);
+    box-shadow: 0 5px 15px rgb(0 0 0 / 22%);
   }
 
   :root:not([data-tema="escuro"]) .mobile-editor-nav button:focus-visible,
@@ -34,13 +34,13 @@
   }
 
   :root:not([data-tema="escuro"]) .app > .trilho-foco {
-    background: #f8fafe;
+    background: color-mix(in srgb,var(--editor-text,#262c35) 4%,var(--editor-ribbon,#fff));
   }
 
   :root:not([data-tema="escuro"]) .app .trilho-abas-esq .painel-tab[aria-selected="true"] {
     border-color: transparent;
-    background: #e5ebf5;
-    color: #53698c;
+    background: var(--editor-selected,#e5efff);
+    color: var(--editor-muted,#596574);
     box-shadow: none;
   }
 
@@ -80,20 +80,20 @@
 
   :root:not([data-tema="escuro"]) .app #paleta button::before {
     width: 16px;
-    color: #687892;
+    color: var(--editor-muted,#596574);
   }
 
   :root:not([data-tema="escuro"]) .app #paleta button:hover:not(:disabled),
   :root:not([data-tema="escuro"]) .app #paleta button:focus-visible {
-    border-color: #d4dcea;
-    background: #eff3f8;
-    color: #414f65;
+    border-color: var(--editor-border,#dedede);
+    background: var(--editor-selected,#e5efff);
+    color: var(--editor-text,#262c35);
   }
 
   :root:not([data-tema="escuro"]) .app #paleta .paleta-pretextuais:not(.insert-item) {
-    border-color: #cbd5e5;
-    background: #f1f5fa;
-    color: #465367;
+    border-color: var(--editor-border,#dedede);
+    background: color-mix(in srgb,var(--editor-text,#262c35) 4%,var(--editor-ribbon,#fff));
+    color: var(--editor-text,#262c35);
   }
 
   :root:not([data-tema="escuro"]) .app .lista-blocos li[data-id] {
@@ -103,47 +103,47 @@
   }
 
   :root:not([data-tema="escuro"]) .app .lista-blocos li[data-id]:hover:not([aria-selected="true"]) {
-    border-color: #e0e6ee;
-    background: #f0f4f9;
+    border-color: var(--editor-border,#dedede);
+    background: var(--editor-selected,#e5efff);
   }
 
   :root:not([data-tema="escuro"]) .app .lista-blocos li[data-id][aria-selected="true"] {
-    border-color: #c3cdde;
-    background: #eaeef5;
-    box-shadow: inset 2px 0 #6b7c97;
+    border-color: color-mix(in srgb,var(--editor-border,#dedede) 55%,var(--editor-text,#262c35));
+    background: var(--editor-selected,#e5efff);
+    box-shadow: inset 2px 0 var(--editor-muted,#596574);
   }
 
   :root:not([data-tema="escuro"]) .app .lista-blocos li[data-id][aria-selected="true"] .ord {
-    color: #4c5a70;
+    color: var(--editor-text,#262c35);
   }
 
   :root:not([data-tema="escuro"]) .app .lista-blocos .acoes button {
-    border-color: #dce2ed;
+    border-color: var(--editor-border,#dedede);
     border-radius: 4px;
     background: var(--ui-painel);
     color: var(--ui-suave);
-    box-shadow: 0 1px 2px rgb(30 45 65 / 8%);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
   }
 
   :root:not([data-tema="escuro"]) .app .lista-blocos .acoes button:hover:not(:disabled) {
-    border-color: #b9c6db;
-    background: #edf1f9;
-    color: #485870;
+    border-color: color-mix(in srgb,var(--editor-border,#dedede) 55%,var(--editor-text,#262c35));
+    background: var(--editor-selected,#e5efff);
+    color: var(--editor-text,#262c35);
   }
 
   :root:not([data-tema="escuro"]) .app .pagina-grupo.pagina-atual {
-    border-color: #dfe5ed;
-    background: color-mix(in srgb, #edf1f9 68%, transparent);
+    border-color: var(--editor-border,#dedede);
+    background: color-mix(in srgb, var(--editor-selected,#e5efff) 68%, transparent);
   }
 
   :root:not([data-tema="escuro"]) .app .pagina-cabecalho {
     border-radius: 5px;
-    color: #636f81;
+    color: var(--editor-muted,#596574);
   }
 
   :root:not([data-tema="escuro"]) .app .pagina-cabecalho:hover {
-    background: #eff3f8;
-    color: #485870;
+    background: var(--editor-selected,#e5efff);
+    color: var(--editor-text,#262c35);
   }
 
   :root:not([data-tema="escuro"]) .app .painel-gaveta-refs {
@@ -156,8 +156,8 @@
   }
 
   :root:not([data-tema="escuro"]) .app .painel-gaveta-refs > summary:hover {
-    background: #f0f4f9;
-    color: #4c5a71;
+    background: var(--editor-selected,#e5efff);
+    color: var(--editor-text,#262c35);
   }
 
   :root:not([data-tema="escuro"]) .app .refs-opcao {
@@ -171,7 +171,7 @@
   :root:not([data-tema="escuro"]) .app .painel-dir #inspetor .campo > label,
   :root:not([data-tema="escuro"]) .app .painel-dir #inspetor .inspetor-rotulo,
   :root:not([data-tema="escuro"]) .app .painel-dir #inspetor .campo-rotulo {
-    color: #66707e;
+    color: var(--editor-muted,#596574);
     font-size: 10px;
     letter-spacing: .065em;
   }
@@ -179,51 +179,51 @@
   :root:not([data-tema="escuro"]) .app .painel-dir #inspetor :is(input:not([type="checkbox"]):not([type="range"]), textarea, select) {
     min-width: 0;
     max-width: 100%;
-    border: 1px solid #d3dbe6;
+    border: 1px solid var(--editor-border,#dedede);
     border-radius: 5px;
-    background-color: #fff;
+    background-color: var(--editor-ribbon,#fff);
     color: var(--ui-texto);
     transition: border-color .14s ease, box-shadow .14s ease, background-color .14s ease;
   }
 
   :root:not([data-tema="escuro"]) .app .painel-dir #inspetor :is(input:not([type="checkbox"]):not([type="range"]), textarea, select):hover:not(:disabled) {
-    border-color: #aebacc;
+    border-color: color-mix(in srgb,var(--editor-border,#dedede) 55%,var(--editor-text,#262c35));
   }
 
   :root:not([data-tema="escuro"]) .app .painel-dir #inspetor :is(input:not([type="checkbox"]):not([type="range"]), textarea, select):focus-visible {
-    border-color: #5c6c84;
-    outline: 2px solid color-mix(in srgb, #5c6c84 24%, transparent);
+    border-color: var(--editor-accent,#1456cc);
+    outline: 2px solid color-mix(in srgb, var(--editor-accent,#1456cc) 24%, transparent);
     outline-offset: 1px;
-    box-shadow: 0 0 0 1px #5c6c84;
+    box-shadow: 0 0 0 1px var(--editor-accent,#1456cc);
   }
 
   :root:not([data-tema="escuro"]) .app .painel-dir #inspetor input[type="range"],
   :root:not([data-tema="escuro"]) .app .painel-dir #inspetor input[type="checkbox"] {
-    accent-color: #596983;
+    accent-color: var(--editor-muted,#596574);
   }
 
   :root:not([data-tema="escuro"]) .app .painel-dir #inspetor .ajuda {
-    color: #6f7785;
+    color: var(--editor-muted,#596574);
   }
 
   :root:not([data-tema="escuro"]) .app .painel-dir #inspetor .grupo-campos {
-    border-color: #dee4ec;
+    border-color: var(--editor-border,#dedede);
     border-radius: 6px;
-    background: #f7f9f5;
+    background: color-mix(in srgb,var(--editor-text,#262c35) 4%,var(--editor-ribbon,#fff));
   }
 
   :root:not([data-tema="escuro"]) .app .painel-dir #inspetor .grupo-campos > summary:hover {
     border-radius: 5px;
-    background: #edf1f9;
-    color: #4c5b73;
+    background: var(--editor-selected,#e5efff);
+    color: var(--editor-text,#262c35);
   }
 
   :root:not([data-tema="escuro"]) .app .painel-dir #inspetor .inspetor-stats > div,
   :root:not([data-tema="escuro"]) .app .painel-dir #inspetor .referencia-previa,
   :root:not([data-tema="escuro"]) .app .painel-dir #inspetor .inspetor-imagem {
-    border-color: #dee4ec;
+    border-color: var(--editor-border,#dedede);
     border-radius: 6px;
-    background: #f7f9f5;
+    background: color-mix(in srgb,var(--editor-text,#262c35) 4%,var(--editor-ribbon,#fff));
   }
 
   :root:not([data-tema="escuro"]) .app .painel-dir #inspetor .barra-sintaxe-inline button,
@@ -231,10 +231,10 @@
   :root:not([data-tema="escuro"]) .app .painel-dir #inspetor .colunas button,
   :root:not([data-tema="escuro"]) .app .painel-dir #inspetor .figura-acoes button,
   :root:not([data-tema="escuro"]) .app .painel-dir #inspetor .inspetor-imagem-acoes button {
-    border-color: #d4dce8;
+    border-color: var(--editor-border,#dedede);
     border-radius: 5px;
-    background: #fbfcf9;
-    color: #536279;
+    background: color-mix(in srgb,var(--editor-text,#262c35) 4%,var(--editor-ribbon,#fff));
+    color: var(--editor-muted,#596574);
   }
 
   :root:not([data-tema="escuro"]) .app .painel-dir #inspetor .barra-sintaxe-inline button:hover,
@@ -242,74 +242,74 @@
   :root:not([data-tema="escuro"]) .app .painel-dir #inspetor .colunas button:hover,
   :root:not([data-tema="escuro"]) .app .painel-dir #inspetor .figura-acoes button:hover,
   :root:not([data-tema="escuro"]) .app .painel-dir #inspetor .inspetor-imagem-acoes button:hover {
-    border-color: #b9c6db;
-    background: #edf1f9;
+    border-color: color-mix(in srgb,var(--editor-border,#dedede) 55%,var(--editor-text,#262c35));
+    background: var(--editor-selected,#e5efff);
   }
 
   :root:not([data-tema="escuro"]) .app .painel-dir #inspetor button[aria-pressed="true"],
   :root:not([data-tema="escuro"]) .app .painel-dir #inspetor .modelo[aria-pressed="true"] {
-    border-color: #b9c6db;
-    background: #e8eef6;
-    color: #485870;
+    border-color: color-mix(in srgb,var(--editor-border,#dedede) 55%,var(--editor-text,#262c35));
+    background: var(--editor-selected,#e5efff);
+    color: var(--editor-text,#262c35);
   }
 
   :root:not([data-tema="escuro"]) .app .recolher-painel:hover,
   :root:not([data-tema="escuro"]) .app .abrir-painel:hover {
-    border-color: #b9c6db;
-    background: #edf1f9;
-    color: #485870;
+    border-color: color-mix(in srgb,var(--editor-border,#dedede) 55%,var(--editor-text,#262c35));
+    background: var(--editor-selected,#e5efff);
+    color: var(--editor-text,#262c35);
   }
 
   /* Estes elementos vivem no body para escapar do overflow dos painéis; são
      overlays do editor, por isso recebem o mesmo acabamento sem tocar menus. */
   :root:not([data-tema="escuro"]) :is(.inserter-menu, .editor-etiqueta, .tabela-acoes-flutuante) {
-    border-color: #d1d9e7;
+    border-color: var(--editor-border,#dedede);
     border-radius: 7px;
-    background-color: #fcfdfb;
-    color: #373e49;
-    box-shadow: 0 8px 24px rgb(30 45 65 / 14%);
+    background-color: var(--editor-ribbon,#fff);
+    color: var(--editor-text,#262c35);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 14%);
   }
 
   :root:not([data-tema="escuro"]) .inserter-menu button {
     min-height: 34px;
     border-radius: 5px;
-    color: #373e49;
+    color: var(--editor-text,#262c35);
   }
 
   :root:not([data-tema="escuro"]) .inserter-menu button:hover:not(:disabled),
   :root:not([data-tema="escuro"]) .inserter-menu button:focus-visible {
-    background: #edf1f9;
-    color: #485870;
+    background: var(--editor-selected,#e5efff);
+    color: var(--editor-text,#262c35);
   }
 
   :root:not([data-tema="escuro"]) .inserter-guia button {
-    border-color: #7688a6;
-    background: #fcfdfb;
-    color: #596983;
+    border-color: var(--editor-muted,#596574);
+    background: var(--editor-ribbon,#fff);
+    color: var(--editor-muted,#596574);
   }
 
   :root:not([data-tema="escuro"]) .editor-etiqueta input {
-    border-color: #d1d9e7;
+    border-color: var(--editor-border,#dedede);
     border-radius: 5px;
-    background: #fff;
-    color: #373e49;
+    background: var(--editor-ribbon,#fff);
+    color: var(--editor-text,#262c35);
   }
 
   :root:not([data-tema="escuro"]) .editor-etiqueta input:focus {
-    border-color: #5c6c84;
-    box-shadow: 0 0 0 2px rgb(85 116 90 / 20%);
+    border-color: var(--editor-accent,#1456cc);
+    box-shadow: 0 0 0 2px color-mix(in srgb,var(--editor-accent,#1456cc) 20%,transparent);
   }
 
   :root:not([data-tema="escuro"]) .tabela-acoes-flutuante button {
-    border-color: #d3dbe9;
+    border-color: var(--editor-border,#dedede);
     border-radius: 4px;
-    background: #fcfdfb;
-    color: #536279;
+    background: var(--editor-ribbon,#fff);
+    color: var(--editor-muted,#596574);
   }
 
   :root:not([data-tema="escuro"]) .tabela-acoes-flutuante button:hover:not(:disabled) {
-    border-color: #b9c6db;
-    background: #edf1f9;
+    border-color: color-mix(in srgb,var(--editor-border,#dedede) 55%,var(--editor-text,#262c35));
+    background: var(--editor-selected,#e5efff);
   }
 }
 

@@ -12,6 +12,7 @@
 // de dados, para que o Node possa provar o que a tela vai mostrar.
 // ============================================================================
 
+import { infoDe, rotuloComInfo } from './inspetor-info.mts';
 import { esc } from '../esc.ts';
 import { TIPO_BLOCO } from '../constants.ts';
 import {
@@ -181,14 +182,14 @@ export function htmlDoSeletorDeModeloDaFolha(
   f: { label?: string; dica?: string }, v: unknown,
 ): string {
   const atual = modeloDaFolha(v).id;
-  return `<div class="campo folha-seletor-modelo"><label>${esc(f.label || 'Modelo da folha')}</label>`
+  return `<div class="campo folha-seletor-modelo">${f.dica ? `<div class="rotulo-com-info"><label>${esc(f.label || 'Modelo da folha')}</label>${infoDe(f.dica)}</div>` : `<label>${esc(f.label || 'Modelo da folha')}</label>`}`
     + '<div class="modelos folha-modelos">'
     + MODELOS_FOLHA.map((m) => `<button type="button" class="modelo modelo-folha"`
       + ` data-modelo="${esc(m.id)}" aria-pressed="${m.id === atual}"`
       + ` title="${esc(m.descricao || m.rotulo)}">`
       + svgDoModeloDaFolha(m)
       + `<span class="modelo-nome">${esc(m.rotulo)}</span></button>`).join('')
-    + `</div>${f.dica ? `<div class="ajuda">${f.dica}</div>` : ''}</div>`;
+    + '</div></div>';
 }
 
 /** O controle "Área da folha" para um bloco de conteúdo dentro de uma folha. */
@@ -201,9 +202,7 @@ export function htmlDaAreaDaFolha(folha: BlocoComFolha | null | undefined, bloco
   const opcoes = areas.map((area) => `<option value="${esc(area.id)}"`
     + `${area.id === atual ? ' selected' : ''}>${esc(area.rotulo)}</option>`).join('');
   return '<div class="campo folha-area-campo">'
-    + '<label class="campo-rotulo" for="folha-area-select">Área da folha</label>'
-    + `<select id="folha-area-select" class="campo" data-key="_area">${opcoes}</select>`
-    + '<div class="ajuda">'
-    + `O bloco entra na área escolhida do modelo “${esc(modelo.rotulo)}”`
-    + (titulo ? ` da folha “${esc(titulo)}”` : '') + '.</div></div>';
+    + rotuloComInfo('folha-area-select', 'Área da folha', `O bloco entra na área escolhida do modelo “${esc(modelo.rotulo)}”`
+      + (titulo ? ` da folha “${esc(titulo)}”` : '') + '.')
+    + `<select id="folha-area-select" class="campo" data-key="_area">${opcoes}</select></div>`;
 }
