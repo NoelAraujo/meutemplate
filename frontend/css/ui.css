@@ -1587,7 +1587,7 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: .5; }
   background: #fffaf0; color: #4b4030;
 }
 .tabela-acoes button {
-  width: 19px; height: 19px; padding: 0;
+  box-sizing: border-box; width: 19px; height: 19px; min-width: 0; min-height: 0; padding: 0;
   font: 700 12px/1 'TeX Gyre Heros', sans-serif;
 }
 /* No Artbook o overflow da coluna recorta o que fica acima da tabela.
@@ -1626,12 +1626,12 @@ html[data-perfil-documento="artbook"] .paginas[data-tabela-controles-flutuantes=
   position: absolute; left: 0; top: -18px;
   display: flex; gap: 2px; z-index: 4;
 }
-.prancha-linha-acoes button { width: 20px; height: 20px; padding: 0; }
+.prancha-linha-acoes button { box-sizing: border-box; width: 20px; height: 20px; min-width: 0; min-height: 0; padding: 0; }
 .prancha-remover { position: absolute; left: 0; top: -18px; z-index: 4; }
 /* Na primeira célula, o X vem depois das duas setas da linha. */
 .prancha-linha-acoes + .prancha-celula > .prancha-remover { left: 44px; }
 .prancha-remover-titulo { position: absolute; left: 0; top: -18px; z-index: 4; }
-.prancha-remover, .prancha-remover-titulo { min-width: 20px; min-height: 20px; }
+.prancha-remover, .prancha-remover-titulo { box-sizing: border-box; min-width: 20px; min-height: 20px; }
 .prancha-opcoes { position: absolute; right: 0; top: 0; z-index: 5; }
 .prancha-linha-acoes, .prancha-remover, .prancha-opcoes, .prancha-remover-titulo {
   opacity: 0; pointer-events: none;
@@ -2821,4 +2821,11 @@ button.carregando::before {
 @media print {
   .paginas [data-arrasto="1"] { outline: none; box-shadow: none; background: none; }
 }
+}
+
+/* Botão redondo de remover (coorientador): círculo de verdade, sem herdar a altura mínima dos controles. */
+.pretextual-remover-coorientador {
+  box-sizing: border-box; flex: none; width: 18px; height: 18px; min-width: 0; min-height: 0; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center; border-radius: 50%;
+  font-size: 11px; line-height: 1; vertical-align: middle; cursor: pointer;
 }

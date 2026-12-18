@@ -307,7 +307,8 @@ html[data-perfil-documento="tg-ita"] .pagina-pretextual.rosto .coorientadores { 
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.rosto .linha-coorientador { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.rosto .pretextual-remover-coorientador {
   background: transparent; border: 1px solid rgba(0, 0, 0, 0.2); border-radius: 50%;
-  width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center;
+  box-sizing: border-box; flex: none; width: 18px; height: 18px; min-width: 0; min-height: 0;
+  display: inline-flex; align-items: center; justify-content: center;
   padding: 0; cursor: pointer; color: #64748b; font-size: 11px; line-height: 1; vertical-align: middle;
 }
 html[data-perfil-documento="tg-ita"] .pagina-pretextual.rosto .pretextual-remover-coorientador:hover {
