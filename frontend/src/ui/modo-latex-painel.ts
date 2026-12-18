@@ -3,6 +3,7 @@
  * reescreve o LaTeX, e digitar o LaTeX reescreve os blocos.
  * Com pastas, cada arquivo mostra só o seu trecho; `main.tex` usa `\input`.
  */
+import { trechoDoCampo } from './latex-campos.mts';
 import { indexar, type Local } from './latex-indice.mts';
 import * as st from '../state.ts';
 import { noModoColaborativo } from '../cola/modo.ts';
@@ -924,13 +925,41 @@ export function iniciarModoLatex(deps: Dependencias): void {
    * (`\\emph{…}`) e o texto não aparece contínuo no código, não marca nada.
    */
   let timerSelecaoFolha: ReturnType<typeof setTimeout> | undefined;
+  function destacarCampoInicial(campo: HTMLElement, faixa: Range): void {
+    const bloco = st.doc.blocks.find(b => b.id === campo.dataset.id);
+    if (!bloco || !campo.contains(faixa.endContainer)) {
+      editor.destacarSelecao(null);
+      return;
+    }
+    const antes = document.createRange();
+    antes.selectNodeContents(campo);
+    antes.setEnd(faixa.startContainer, faixa.startOffset);
+    const inicio = antes.toString().length;
+    const fim = inicio + faixa.toString().length;
+    const valor = campo.textContent ?? '';
+    ignorarCodigo = performance.now() + 250;
+    abrirArquivo(arquivoDoBloco(bloco));
+    const fonte = codigo.value;
+    const marca = '% meutemplate:bloco id=' + bloco.id + '\n';
+    const pos = fonte.indexOf(marca);
+    const de = pos + marca.length;
+    const ate = fonte.indexOf('% meutemplate:fim id=' + bloco.id, de);
+    const alvo = pos >= 0 && ate >= de ? trechoDoCampo(fonte.slice(de, ate), valor, inicio, fim) : null;
+    editor.destacarSelecao(alvo && { de: de + alvo.de, ate: de + alvo.ate });
+  }
+
   function espelharSelecaoDaFolha(): void {
     timerSelecaoFolha = undefined;
     if (!ligado() || editor.temFoco()) return;
     const sel = document.getSelection();
-    const noArea = !!area && !!sel && !sel.isCollapsed && sel.rangeCount > 0 && area.contains(sel.anchorNode) && area.contains(sel.focusNode);
+    const noArea = !!area && !!sel && sel.rangeCount > 0 && area.contains(sel.anchorNode) && area.contains(sel.focusNode);
     const faixa = noArea ? sel!.getRangeAt(0) : null;
     const alvo = faixa?.startContainer instanceof Element ? faixa.startContainer : faixa?.startContainer.parentElement;
+    const campo = alvo?.closest<HTMLElement>('.papel-pretextual [data-pretextual-direct]');
+    if (campo && faixa && (!faixa.collapsed || campo.contains(document.activeElement))) {
+      destacarCampoInicial(campo, faixa);
+      return;
+    }
     const el = alvo?.closest('[data-id][data-nome]');
     const id = el?.getAttribute('data-id');
     const texto = faixa ? faixa.toString().replace(/\s+/gu, ' ').trim() : '';
@@ -962,6 +991,34 @@ export function iniciarModoLatex(deps: Dependencias): void {
     const el = id ? alvosDoBloco(id)[0] : undefined;
     if (!id || !el || !trecho) { limpar(); return; }
     const marca = codigo.value.indexOf(`% meutemplate:bloco id=${id}`);
+    if (el.closest('.papel-pretextual')) {
+      const fonte = codigo.value;
+      const correspondentes: Range[] = [];
+      for (const pagina of alvosDoBloco(id)) {
+        for (const campo of pagina.querySelectorAll('[data-pretextual-direct]')) {
+          const valor = campo.textContent ?? '';
+          if (!valor.trim() || !valor.replace(/\s+/gu, ' ').includes(trecho)) continue;
+          const local = trechoDoCampo(fonte, valor, 0, valor.length);
+          if (!local || de < local.de || ate > local.ate) continue;
+          const ordem = textoVisivel(fonte.slice(local.de, de)).split(trecho).length - 1;
+          const faixa = rangeDoTrecho(campo, trecho, ordem);
+          if (faixa) correspondentes.push(faixa);
+        }
+      }
+      if (correspondentes.length) {
+        CSS.highlights.set('selecao-codigo', new Highlight(...correspondentes));
+        const visivel = correspondentes.find(r => r.getBoundingClientRect().height);
+        if (visivel && area) {
+          const r = visivel.getBoundingClientRect();
+          const caixa = area.getBoundingClientRect();
+          if (r.top < caixa.top || r.bottom > caixa.bottom) {
+            ignorarFolha = performance.now() + 250;
+            area.scrollTop += r.top - caixa.top - caixa.height / 3;
+          }
+        }
+        return;
+      }
+    }
     const antes = textoVisivel(codigo.value.slice(Math.max(0, marca), de));
     const anteriores = antes ? antes.split(trecho).length - 1 : 0;
     const faixas = alvosDoBloco(id).map((alvo) => rangeDoTrecho(alvo, trecho, anteriores)).filter((r): r is Range => r !== null);
@@ -983,7 +1040,10 @@ export function iniciarModoLatex(deps: Dependencias): void {
       timerFolha = undefined;
       if (!ligado() || aplicando || editor.temFoco()) return;
       const inicio = performance.now();
-      try { escreverDaFolha(true); }
+      try {
+        escreverDaFolha(true);
+        if (document.activeElement?.closest('.papel-pretextual [data-pretextual-direct]')) espelharSelecaoDaFolha();
+      }
       catch { /* o estado do painel já explica a falha */ }
       finally { custoFolha = performance.now() - inicio; }
     }, limitar(custoFolha, ESPERA_MIN_FOLHA_MS, ESPERA_MAX_FOLHA_MS));

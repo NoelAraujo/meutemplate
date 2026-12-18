@@ -546,10 +546,14 @@ export function criarEditorLatex(host: HTMLElement, aoMudar: (antes: EditorState
     destacarSelecao(trecho) {
       const max = view.state.doc.length;
       const t = trecho ? { de: Math.min(trecho.de, max), ate: Math.min(trecho.ate, max) } : null;
-      view.dispatch({
-        effects: t ? [marcarSelecaoFolha.of(t), EditorView.scrollIntoView(t.de, { y: 'nearest', yMargin: 40 })] : [marcarSelecaoFolha.of(null)],
-        annotations: [externa.of(true)],
-      });
+      const effects: StateEffect<unknown>[] = [marcarSelecaoFolha.of(t)];
+      if (t) {
+        for (const faixa of dobras(view.state)) {
+          if (faixa.from < t.ate && t.de < faixa.to) effects.push(unfoldEffect.of(faixa));
+        }
+        effects.push(EditorView.scrollIntoView(t.de, { y: 'nearest', yMargin: 40 }));
+      }
+      view.dispatch({ effects, annotations: externa.of(true) });
     },
     aoSelecionar: (fn) => { selecionou = fn; },
     aoPerderFoco: (fn) => { perdeu = fn; },
