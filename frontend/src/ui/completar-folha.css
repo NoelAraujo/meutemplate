@@ -1,14 +1,47 @@
 @layer componentes {
   .completar-folha {
-    position:absolute; z-index:105; width:min(340px,95%); max-height:min(320px,42vh);
-    overflow:auto; padding:6px; border:1px solid var(--ui-borda,#bbc9d6);
+    position:absolute; z-index:105; width:min(340px,95%);
+    display:flex; flex-direction:column; overflow:hidden; padding:0;
+    border:1px solid var(--ui-borda,#bbc9d6);
     border-radius:10px; box-shadow:0 10px 32px #12294033;
     background:var(--ui-painel,white); color:var(--ui-texto); font:13px/1.4 system-ui;
   }
+  /* A busca fica na borda encostada no clique: em cima se a caixa abre para
+     baixo, embaixo se abre para cima. A lista é que rola. */
+  .completar-folha[data-ancora="acima"] { flex-direction:column-reverse; }
+  .completar-busca {
+    display:flex; align-items:center; gap:8px; flex:none;
+    margin:6px; padding:0 8px 0 10px; min-height:32px;
+    border:1px solid var(--ui-borda,#bbc9d6); border-radius:8px;
+    background:var(--ui-fundo,#f4f7fb); color:inherit;
+  }
+  .completar-busca[hidden] { display:none; }
+  .completar-busca:focus-within {
+    border-color:var(--ui-acento);
+    box-shadow:0 0 0 2px color-mix(in srgb, var(--ui-acento) 28%, transparent);
+  }
+  .completar-busca input {
+    flex:1 1 auto; min-width:0; margin:0; padding:6px 0; border:0; outline:none;
+    background:transparent; color:inherit; font:inherit;
+  }
+  .completar-busca input::-webkit-search-cancel-button,
+  .completar-busca input::-webkit-search-decoration { -webkit-appearance:none; appearance:none; }
+  .completar-busca svg {
+    width:15px; height:15px; flex:none; color:var(--ui-suave);
+    fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round;
+    pointer-events:none;
+  }
+  .completar-lista {
+    position:relative; overflow:auto; max-height:min(272px,36vh); padding:2px 6px 6px;
+  }
+  .completar-folha[data-ancora="acima"] .completar-lista { padding:6px 6px 2px; }
+  .completar-vazio { margin:2px 8px 8px; color:var(--ui-suave); font-size:12px; }
   .completar-folha button {
     display:block; width:100%; padding:8px; border:0; border-radius:6px; background:transparent;
     color:inherit; text-align:left; overflow-wrap:anywhere; white-space:normal; cursor:pointer;
   }
+  .completar-folha button[hidden],
+  .completar-vazio[hidden] { display:none; }
   .completar-folha button:is(:hover,[aria-selected=true]) { background:var(--ui-acento-fraco); }
   .completar-folha small { display:block; color:var(--ui-suave); }
   .completar-folha textarea { box-sizing:border-box; width:100%; height:125px; font:12px monospace; }

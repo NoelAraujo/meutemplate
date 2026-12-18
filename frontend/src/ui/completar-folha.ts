@@ -22,10 +22,14 @@ export function completarFolha(paginas: HTMLElement, area: HTMLElement, rotulos:
   let botoes: HTMLButtonElement[] = [];
   let alvo: HTMLElement | null = null;
   let posicionar = () => {};
+  /** Clique numa citação ou rótulo: o que se digita vai para a busca, não para a folha. */
+  let digitaNaBusca = false;
+  const visiveis = () => botoes.filter((b) => !b.hidden);
   function fechar() {
     paginas.removeAttribute('data-completando');
     menu.hidden = true;
     alvo = null;
+    digitaNaBusca = false;
     posicionar = () => {};
   }
   function campo(no: Node | null) {
@@ -35,12 +39,17 @@ export function completarFolha(paginas: HTMLElement, area: HTMLElement, rotulos:
       && !el?.closest('[data-tex], [data-nota], [data-tabela-celula], [data-pretextual-direct]') ? c : null;
   }
   function marcar(i: number) {
-    indice = (i + botoes.length) % botoes.length;
-    botoes.forEach((b, j) => b.setAttribute('aria-selected', String(j === indice)));
-    const b = botoes[indice];
-    if (b.offsetTop < menu.scrollTop) menu.scrollTop = b.offsetTop;
-    if (b.offsetTop + b.offsetHeight > menu.scrollTop + menu.clientHeight)
-      menu.scrollTop = b.offsetTop + b.offsetHeight - menu.clientHeight;
+    const vis = visiveis();
+    if (!vis.length) return;
+    indice = ((i % vis.length) + vis.length) % vis.length;
+    botoes.forEach((b) => b.setAttribute('aria-selected', 'false'));
+    const b = vis[indice];
+    b.setAttribute('aria-selected', 'true');
+    const caixa = b.offsetParent instanceof HTMLElement ? b.offsetParent : b.parentElement;
+    if (!caixa) return;
+    if (b.offsetTop < caixa.scrollTop) caixa.scrollTop = b.offsetTop;
+    if (b.offsetTop + b.offsetHeight > caixa.scrollTop + caixa.clientHeight)
+      caixa.scrollTop = b.offsetTop + b.offsetHeight - caixa.clientHeight;
   }
 
   function trocar(c: HTMLElement, faixa: Range, novo: Node, voltar = 0, bib?: Record<string, unknown>) {
@@ -71,7 +80,7 @@ export function completarFolha(paginas: HTMLElement, area: HTMLElement, rotulos:
     }
   }
 
-  function abrir(c: HTMLElement, faixa: Range, cmd: string, filtro: string, ancora: () => DOMRect, prefixo = '') {
+  function abrir(c: HTMLElement, faixa: Range, cmd: string, filtro: string, ancora: () => DOMRect, prefixo = '', focarBusca = false) {
     const cit = cmd === 'cite' || cmd === 'citeonline';
     const mapa = rotulos();
     const catalogo = cmd ? itensDosBlocos(st.doc.blocks) : null;
@@ -79,23 +88,85 @@ export function completarFolha(paginas: HTMLElement, area: HTMLElement, rotulos:
       : cit ? [...catalogo.citacoes] : [...mapa].map(([chave, r]) => ({
         chave, detalhe: [r.nome, r.numero, st.blocoPorId(r.id)?.dados.legenda].filter(Boolean).join(' '),
       }));
-    const busca = normal(filtro);
-    const lista = itens.filter(i => normal(i.chave + ' ' + i.detalhe).includes(busca));
+    const buscaInicial = normal(filtro);
+    const combina = (i: Item) => normal(i.chave + ' ' + i.detalhe).includes(buscaInicial);
+    const lista = catalogo ? itens : itens.filter(combina);
     if (!lista.length && !cit) { fechar(); return; }
+    if (catalogo && !cit && buscaInicial && !itens.some(combina)) { fechar(); return; }
     alvo = c;
+    digitaNaBusca = focarBusca;
     paginas.setAttribute('data-completando', '');
     menu.hidden = false;
     menu.replaceChildren();
-    menu.scrollTop = 0;
+    delete menu.dataset.ancora;
     botoes = [];
+    const listaEl = document.createElement('div');
+    listaEl.className = 'completar-lista';
+    let campoBusca: HTMLInputElement | null = null;
+    const vazio = document.createElement('p');
+    vazio.className = 'completar-vazio';
+    vazio.hidden = true;
+    vazio.textContent = cit ? 'Nenhuma referência encontrada.' : 'Nenhum rótulo encontrado.';
+    if (catalogo) {
+      const rotulo = cit ? 'Buscar referência' : 'Buscar rótulo';
+      const caixa = document.createElement('label');
+      caixa.className = 'completar-busca';
+      const campo = document.createElement('input');
+      campo.type = 'search';
+      campo.autocomplete = 'off';
+      campo.spellcheck = false;
+      campo.placeholder = rotulo;
+      campo.setAttribute('aria-label', rotulo);
+      campo.value = filtro;
+      campo.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          marcar(indice + (e.key === 'ArrowUp' ? -1 : 1));
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          visiveis()[indice]?.click();
+        }
+      });
+      const icone = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      icone.setAttribute('viewBox', '0 0 24 24');
+      icone.setAttribute('aria-hidden', 'true');
+      icone.innerHTML = '<circle cx="11" cy="11" r="6.5"></circle><path d="m16.2 16.2 4 4"></path>';
+      caixa.append(campo, icone);
+      campoBusca = campo;
+      menu.append(caixa, vazio);
+    }
+    menu.append(listaEl);
     posicionar = () => {
       if (!c.isConnected) return fechar();
       const r = ancora(), a = area.getBoundingClientRect();
-      const x = Math.max(6, Math.min(r.left - a.left, area.clientWidth - menu.offsetWidth - 6));
       const acima = r.bottom + menu.offsetHeight + 8 > a.bottom && r.top - a.top > a.bottom - r.bottom;
+      const caixaBusca = menu.querySelector('.completar-busca');
+      if (caixaBusca && !caixaBusca.hasAttribute('hidden')) menu.dataset.ancora = acima ? 'acima' : 'abaixo';
+      else delete menu.dataset.ancora;
+      const x = Math.max(6, Math.min(r.left - a.left, area.clientWidth - menu.offsetWidth - 6));
       menu.style.left = x + area.scrollLeft + 'px';
       menu.style.top = (acima ? r.top - menu.offsetHeight - 6 : r.bottom + 6) - a.top + area.scrollTop + 'px';
     };
+    function filtrar() {
+      const q = normal(campoBusca?.value ?? '');
+      let obras = 0;
+      for (const b of botoes) {
+        if (b.dataset.acao === 'colar') continue;
+        const ok = !q || (b.dataset.termo ?? '').includes(q);
+        b.hidden = !ok;
+        if (ok) obras += 1;
+      }
+      vazio.hidden = obras > 0;
+      const vis = visiveis();
+      const atual = vis.findIndex((b) => b.getAttribute('aria-selected') === 'true');
+      if (atual >= 0) marcar(atual);
+      else {
+        const obra = vis.findIndex((b) => b.dataset.acao !== 'colar');
+        marcar(obra >= 0 ? obra : 0);
+      }
+      posicionar();
+    }
+    campoBusca?.addEventListener('input', () => filtrar());
     function escolher(chave: string, bib?: Referencia) {
       if (!cmd) {
         trocar(c, faixa, document.createTextNode(chave + '{}'), 1);
@@ -116,14 +187,17 @@ export function completarFolha(paginas: HTMLElement, area: HTMLElement, rotulos:
       const info = document.createElement('small');
       info.textContent = detalhe;
       b.append(info);
+      b.dataset.termo = normal(nome + ' ' + detalhe);
       b.onmousedown = e => e.preventDefault();
       b.onclick = executar;
       botoes.push(b);
-      menu.append(b);
+      listaEl.append(b);
+      return b;
     }
     const atual = faixa.startContainer.childNodes[faixa.startOffset];
     const chaveAtual = atual instanceof HTMLElement ? atual.dataset.cite ?? atual.dataset.ref : undefined;
-    if (cit) botao('+ Colar BibTeX', 'Adicionar à bibliografia e citar', () => {
+    if (cit) {
+      const colar = botao('+ Colar BibTeX', 'Adicionar à bibliografia e citar', () => {
       const entrada = document.createElement('textarea');
       entrada.placeholder = '@article{chave, author = {...}, title = {...}, year = {...}}';
       entrada.setAttribute('aria-label', 'Entrada BibTeX');
@@ -147,17 +221,27 @@ export function completarFolha(paginas: HTMLElement, area: HTMLElement, rotulos:
         } catch (erro) { previa.textContent = (erro as Error).message; }
         posicionar();
       };
-      menu.replaceChildren(entrada, previa, inserir);
+      botoes = [];
+      vazio.hidden = true;
+      listaEl.replaceChildren(entrada, previa, inserir);
+      menu.querySelector('.completar-busca')?.setAttribute('hidden', '');
       posicionar();
       entrada.focus({ preventScroll: true });
     });
+      colar.dataset.acao = 'colar';
+    }
     for (const i of lista) botao(i.chave, i.detalhe, () => escolher(i.chave));
     const escolhido = lista.findIndex(i => i.chave === chaveAtual);
     // O "Colar BibTeX" vem primeiro na lista; a seleção começa na primeira obra, não nele.
     const deslocamento = cit ? 1 : 0;
+    const preferido = Math.min(botoes.length - 1, Math.max(0, escolhido) + deslocamento);
     if (escolhido >= 0) botoes[escolhido + deslocamento].prepend('✓ ');
-    marcar(Math.min(botoes.length - 1, Math.max(0, escolhido) + deslocamento));
-    posicionar();
+    marcar(preferido);
+    if (campoBusca) filtrar();
+    else posicionar();
+    if (focarBusca && campoBusca) requestAnimationFrame(() => {
+      if (!menu.hidden) campoBusca.focus({ preventScroll: true });
+    });
   }
 
   function sugerir(forcar = false) {
@@ -237,7 +321,7 @@ export function completarFolha(paginas: HTMLElement, area: HTMLElement, rotulos:
     const cmd = el.hasAttribute('data-ref') ? (el.dataset.refeq ? 'eqref' : 'ref')
       : (el.dataset.citeonline ? 'citeonline' : 'cite');
     const linha = [...el.getClientRects()].findIndex(r => e.clientY >= r.top && e.clientY <= r.bottom);
-    abrir(c, faixa, cmd, '', () => el.getClientRects()[linha] ?? el.getBoundingClientRect());
+    abrir(c, faixa, cmd, '', () => el.getClientRects()[linha] ?? el.getBoundingClientRect(), '', true);
   });
   document.addEventListener('pointerdown', e => {
     if (!menu.contains(e.target as Node)) fechar();
@@ -254,8 +338,19 @@ export function completarFolha(paginas: HTMLElement, area: HTMLElement, rotulos:
     if (alvo && !e.shiftKey) {
       if (e.key === 'Escape') { consumir(); fechar(); return; }
       if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { consumir(); marcar(indice + (e.key === 'ArrowUp' ? -1 : 1)); return; }
-      if (e.key === 'Enter' || e.key === 'Tab') { consumir(); botoes[indice].click(); return; }
+      if (e.key === 'Enter' || e.key === 'Tab') { consumir(); visiveis()[indice]?.click(); return; }
       if (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End' || e.ctrlKey || e.metaKey) fechar();
+    }
+    const busca = menu.querySelector<HTMLInputElement>('.completar-busca input');
+    const caixaBusca = busca?.closest<HTMLElement>('.completar-busca');
+    if (alvo && digitaNaBusca && busca && caixaBusca && !caixaBusca.hidden
+        && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'Backspace' || e.key.length === 1)) {
+      consumir();
+      busca.focus({ preventScroll: true });
+      busca.value = e.key === 'Backspace' ? busca.value.slice(0, -1) : busca.value + e.key;
+      busca.setSelectionRange(busca.value.length, busca.value.length);
+      busca.dispatchEvent(new Event('input'));
+      return;
     }
     if (!['}', 'Tab', 'ArrowRight', 'Enter'].includes(e.key)) return;
     const s = getSelection(), no = s?.anchorNode;
