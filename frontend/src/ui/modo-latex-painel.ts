@@ -460,7 +460,12 @@ export function iniciarModoLatex(deps: Dependencias): void {
     aplicando = true;
     try {
       medir('latex.aplicarBlocos', () => st.aplicarBlocos(carimbarNovos(resultado.blocks), { selecao: st.selecao, semHistorico: true }));
+      // Compare a próxima edição com o último texto aplicado. Apagar uma
+      // inserção pode devolver exatamente o texto original do arquivo.
       const mudaram = st.doc.blocks.filter((bloco) => blocosAntes.get(bloco.id) !== `${bloco.tipo}|${JSON.stringify(bloco.dados)}`).map((bloco) => bloco.id);
+      const alterados = new Set(mudaram);
+      const aplicados = new Map(partida.trechos.filter(t => t.id && alterados.has(t.id)).map(t => [t.id, t]));
+      trechosDaFolha = trechosDaFolha.map(t => aplicados.get(t.id) ?? t);
       for (const [id, palavra] of palavrasEditadas) destacados.set(id, { ...palavra, ate: Date.now() + MS_DO_DESTAQUE, candidatos: [id, ...mudaram] });
       medir('app.renderizar(total)', () => deps.renderizar({ inspetor: true }));
     } finally {

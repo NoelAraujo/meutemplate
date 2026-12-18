@@ -92,3 +92,25 @@ test('editar o código das páginas iniciais não troca o bloco por parágrafo d
   assert.equal(r.mudou, false);
   assert.match(r.avisos.join(' '), /páginas iniciais/);
 });
+
+test('apagar texto do resumo, esvaziar o campo e reescrever mantém os demais dados', () => {
+  const trecho = texto => ({ tipo: 'bloco', id: 'p', texto: '\\begin{abstract}\n' + texto + '\n\\end{abstract}' });
+  let blocks = [bloco('p', 'pretextuais-ita', { resumo: 'O texto original.', titulo: 'Título' })];
+  let antes = trecho(blocks[0].dados.resumo);
+  for (const valor of ['O texto.', '', 'Novo texto.']) {
+    const agora = trecho(valor);
+    const r = aplicarFonte(blocks, [antes], [agora], novoId);
+    assert.deepEqual(r.avisos, []);
+    assert.deepEqual(r.blocks[0].dados, { titulo: 'Título', resumo: valor });
+    blocks = r.blocks;
+    antes = agora;
+  }
+});
+
+test('apagar uma palavra perto de uma referência não duplica o nome da figura', () => {
+  const antes = { tipo: 'bloco', id: 'a', texto: 'A Figura~\\ref{fig:a} mostra um exemplo.' };
+  const agora = { ...antes, texto: antes.texto.replace('um ', '') };
+  const paragrafo = bloco('a', 'paragrafo', { texto: 'A \\ref{fig:a} mostra um exemplo.' });
+  const r = aplicarFonte([paragrafo], [antes], [agora], novoId);
+  assert.equal(r.blocks[0].dados.texto, 'A \\ref{fig:a} mostra exemplo.');
+});

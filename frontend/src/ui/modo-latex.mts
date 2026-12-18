@@ -6,6 +6,7 @@
  * compilação. Editar o miolo de um bloco atualiza esse bloco; editar a folha
  * gera o código de novo. Sem os marcadores, a folha não é substituída.
  */
+import { paraLaTeX } from '../inline.ts';
 import { TIPO_BLOCO } from '../constants.ts';
 import type { BlocoEstado } from '../state.ts';
 import { parseLatex } from '../latex/parser.mts';
@@ -18,6 +19,7 @@ export interface TrechoFonte {
   tipo: 'bloco' | 'solto';
   id?: string;
   texto: string;
+  campoVazio?: { campo: string; pos: number };
 }
 
 export interface ResultadoFonte {
@@ -126,7 +128,38 @@ function etiquetaNoFim(texto: string, fim: number): string {
   return /^\\label\{([^{}]*)\}/u.exec(resto)?.[1] ?? '';
 }
 
-function atualizarBloco(bloco: BlocoEstado, fragmento: string): BlocoEstado | null {
+/** Só aceita uma alteração contida em um campo de texto reconhecido.
+ * Nunca reinterpreta os comandos que montam as páginas iniciais como parágrafos. */
+function atualizarCampoInicial(bloco: BlocoEstado, base: TrechoFonte, trecho: TrechoFonte): BlocoEstado | null {
+  const antes = base.texto;
+  const agora = trecho.texto;
+  const campos = ['titulo', 'subtitulo', 'resumo', 'abstract', 'dedicatoria', 'agradecimentos',
+    'epigrafe', 'autorEpigrafe', 'palavrasChave', 'keywords', 'orientador', 'coorientador', 'curso', 'cidade'];
+  const candidatos = [];
+  for (const campo of campos) {
+    const valor = bloco.dados[campo];
+    if (typeof valor !== 'string') continue;
+    const original = paraLaTeX(valor.trim());
+    const vazio = base.campoVazio?.campo === campo ? base.campoVazio.pos : -1;
+    if (!original && vazio < 0) continue;
+    const tamanho = original.length + agora.length - antes.length;
+    if (tamanho < 0) continue;
+    for (let i = original ? antes.indexOf(original) : vazio; i >= 0; i = original ? antes.indexOf(original, i + original.length) : -1) {
+      if (antes.slice(0, i) !== agora.slice(0, i)
+        || antes.slice(i + original.length) !== agora.slice(i + tamanho)) continue;
+      const novo = agora.slice(i, i + tamanho);
+      const texto = textoInline(novo, criarContexto(false));
+      if (paraLaTeX(texto) !== novo.trim()) continue;
+      candidatos.push({ campo, texto, pos: i });
+    }
+  }
+  if (candidatos.length !== 1) return null;
+  const { campo, texto, pos } = candidatos[0];
+  if (!texto) trecho.campoVazio = { campo, pos };
+  return { ...clonar(bloco), dados: { ...bloco.dados, [campo]: texto } };
+}
+
+function atualizarBloco(bloco: BlocoEstado, fragmento: string, anterior = ''): BlocoEstado | null {
   const tex = semQuebraDePagina(desembrulhar(fragmento));
   if (!tex) {
     if (bloco.tipo === TIPO_BLOCO.PARAGRAFO) return { ...clonar(bloco), dados: { ...bloco.dados, texto: '' } };
@@ -139,7 +172,12 @@ function atualizarBloco(bloco: BlocoEstado, fragmento: string): BlocoEstado | nu
   }
   if (bloco.tipo === TIPO_BLOCO.PARAGRAFO) {
     if (/\\(?:begin|chapterhead|subheading|mtoSubtitulo|chapter|section)\b/u.test(tex)) return null;
-    return { ...clonar(bloco), dados: { ...bloco.dados, texto: textoDeParagrafos(tex) } };
+    // O exportador acrescenta "Figura~" e similares às referências. Ao
+    // editar outra palavra do parágrafo, não grave esse nome uma segunda vez.
+    const original = String(bloco.dados.texto ?? '');
+    const corpo = tex.replace(/([\p{L}]+)~(\\ref\{[^{}]+\})/gu, (completo, nome, ref) =>
+      anterior.includes(completo) && original.includes(ref) && !original.includes(completo) && !original.includes(nome + ' ' + ref) ? ref : completo);
+    return { ...clonar(bloco), dados: { ...bloco.dados, texto: textoDeParagrafos(corpo) } };
   }
   if (bloco.tipo === TIPO_BLOCO.NOTA_LATERAL) return inversoNota(tex, bloco);
   if (bloco.tipo === TIPO_BLOCO.EQUACAO) return inversoEquacao(tex, bloco);
@@ -317,7 +355,7 @@ export function aplicarFonte(
 
   const avisos: string[] = [];
   const porId = new Map(atual.map((bloco) => [bloco.id, bloco]));
-  const textoAntes = new Map(antes.filter((trecho) => trecho.tipo === 'bloco').map((trecho) => [trecho.id!, trecho.texto.trim()]));
+  const base = new Map(antes.filter((trecho) => trecho.tipo === 'bloco').map((trecho) => [trecho.id!, trecho]));
   const soltosAntes = antes.filter((trecho) => trecho.tipo === 'solto').map((trecho) => soltoRelevante(trecho.texto));
   const sequencia: BlocoEstado[] = [];
   let indiceSolto = 0;
@@ -339,19 +377,23 @@ export function aplicarFonte(
       continue;
     }
     const existente = porId.get(trecho.id!);
-    if (existente && textoAntes.get(trecho.id!) === trecho.texto.trim()) {
+    const anterior = base.get(trecho.id!);
+    if (existente && anterior?.texto.trim() === trecho.texto.trim()) {
       adotar(clonar(existente));
       continue;
     }
-    // As páginas iniciais (capa, rosto, ficha…) saem dos DADOS do trabalho e não têm leitura de volta: reinterpretar
-    // o código delas como texto trocaria o bloco por um parágrafo de comandos soltos. Ficam como estão.
     if (existente && existente.tipo.startsWith('pretextuais')) {
+      const editado = anterior && atualizarCampoInicial(existente, anterior, trecho);
+      if (editado) {
+        adotar(editado);
+        continue;
+      }
       adotar(clonar(existente));
-      avisos.push('As páginas iniciais vêm dos dados do trabalho: edite-as na folha.');
+      avisos.push('Não identifiquei o campo nas páginas iniciais. Edite esse trecho na folha.');
       continue;
     }
     if (existente) {
-      const atualizado = atualizarBloco(existente, trecho.texto);
+      const atualizado = atualizarBloco(existente, trecho.texto, anterior?.texto);
       if (atualizado) {
         adotar(atualizado);
         continue;
