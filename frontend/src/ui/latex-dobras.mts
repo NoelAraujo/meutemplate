@@ -85,3 +85,58 @@ export const dobrarLatex = foldService.of((estado, deLinha) => {
   }
   return ultima > linha.number ? { from: linha.to, to: doc.line(ultima).to } : null;
 });
+
+export interface DobraPilha {
+  from: number;
+  to: number;
+  capitulo?: string;
+  grupo?: GrupoTextual;
+}
+
+/** Só recolhe blocos que não aparecem em nenhuma parte da página visível. */
+export function dobrasDaPilha(texto: string, ocultos: ReadonlyMap<string, string>,
+  pre: boolean, pos: boolean, referencias: boolean): DobraPilha[] {
+  const faixas: DobraPilha[] = [];
+  let inicio = 0;
+  let bloco: { id: string; inicio: number } | undefined;
+  let grupo: GrupoTextual | undefined;
+  let corte = -1;
+  let primeiroPos = false;
+  for (const linha of texto.split('\n')) {
+    const fim = inicio + linha.length;
+    const marca = /^% meutemplate:(bloco|fim) id=(\S+)/u.exec(linha);
+    const cabecalho = grupoTextual(linha);
+    if (cabecalho) {
+      grupo = cabecalho;
+      corte = grupo === 'postextuais' && referencias ? fim : -1;
+      primeiroPos = false;
+    } else if (grupo === 'pretextuais' && pre && corte < 0
+      && /^\s*\\(?:maketitle|imprimircapa|clear(?:double)?page)\s*$/u.test(linha)) {
+      corte = fim;
+    } else if (grupo === 'postextuais' && !referencias && corte < 0
+      && /^\\mto(?:apendice|anexo|glossario)\{/u.test(linha)) {
+      if (primeiroPos) corte = inicio - 1;
+      primeiroPos = true;
+    }
+    if (grupo && ((grupo === 'pretextuais' && marca) || /^\\end\{document\}/u.test(linha) || fim === texto.length)) {
+      const to = marca || linha.startsWith('\\end{document}') ? inicio - 1 : fim;
+      if (corte >= 0 && to > corte && (grupo === 'pretextuais' ? pre : pos)) {
+        faixas.push({ from: corte, to, grupo });
+      }
+      grupo = undefined;
+    }
+    if (marca?.[1] === 'bloco') bloco = { id: marca[2], inicio: fim + 1 };
+    if (marca?.[1] === 'fim' && bloco?.id === marca[2]) {
+      const capitulo = ocultos.get(bloco.id);
+      if (capitulo && inicio - 1 > bloco.inicio) {
+        const anterior = faixas.at(-1);
+        if (anterior?.capitulo === capitulo && !texto.slice(anterior.to, bloco.inicio).replace(/^% meutemplate:.*$/gmu, '').trim()) {
+          anterior.to = inicio - 1;
+        } else faixas.push({ from: bloco.inicio, to: inicio - 1, capitulo });
+      }
+      bloco = undefined;
+    }
+    inicio = fim + 1;
+  }
+  return faixas;
+}

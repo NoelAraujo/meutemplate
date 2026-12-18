@@ -6,7 +6,7 @@
  * "o usuário mudou o texto" e "o cursor andou"; trocas vindas da folha entram
  * com `definirTexto`, que altera só o trecho diferente e não conta como digitação.
  */
-import { ordenarDobras, grupoTextual, type GrupoTextual, dobrarLatex, MARCADOR, nivelTitulo, RE_BEGIN } from './latex-dobras.mts';
+import { type DobraPilha, ordenarDobras, grupoTextual, type GrupoTextual, dobrarLatex, MARCADOR, nivelTitulo, RE_BEGIN } from './latex-dobras.mts';
 import { Annotation, EditorSelection, EditorState, Prec, StateEffect, StateField, Transaction, type Extension, type StateCommand } from '@codemirror/state';
 import { RangeSetBuilder } from '@codemirror/state';
 import {
@@ -328,8 +328,9 @@ const tema = EditorView.theme({
 export interface EditorLatex {
   texto(): string;
   dobrar(modo: TipoDobra | Map<number, boolean> | 'limpar'): void;
-  aoDobrar(fn: (pos: number, fechada: boolean, grupo?: GrupoTextual) => void): void;
+  aoDobrar(fn: (pos: number, fechada: boolean, grupo?: GrupoTextual, capitulo?: string) => void): void;
   linhasDobradas(): number[];
+  sincronizarDobras(faixas: DobraPilha[]): void;
   ir(pos: number): void;
   aoSeguir(fn: (pos: number) => void): void;
   aoRolar(fn: (pos: number) => void): void;
@@ -351,11 +352,15 @@ export interface EditorLatex {
 export function criarEditorLatex(host: HTMLElement, aoMudar: (antes: EditorState, depois: EditorState) => void): EditorLatex {
   let cacheDoc: unknown = null;
   let cacheTexto = '';
-  let mudouDobra: (pos: number, fechada: boolean, grupo?: GrupoTextual) => void = () => undefined;
+  let pilhas: DobraPilha[] = [];
+  let mudouDobra: (pos: number, fechada: boolean, grupo?: GrupoTextual, capitulo?: string) => void = () => undefined;
   const extensoes: Extension[] = [
     ordenarDobras,
     codeFolding({
-      preparePlaceholder: (estado, faixa) => estado.doc.lineAt(faixa.to).number - estado.doc.lineAt(faixa.from).number,
+      preparePlaceholder: (estado, faixa) => {
+        const inicio = estado.doc.lineAt(faixa.from);
+        return estado.doc.lineAt(faixa.to).number - inicio.number + (faixa.from === inicio.from ? 1 : 0);
+      },
       placeholderDOM(_view, abrir, linhas) {
         const botao = document.createElement('button');
         botao.type = 'button';
@@ -367,12 +372,21 @@ export function criarEditorLatex(host: HTMLElement, aoMudar: (antes: EditorState
       },
     }),
     EditorView.updateListener.of(u => {
-      if (u.docChanged || foldedRanges(u.startState) === foldedRanges(u.state)
+      if (u.docChanged) {
+        pilhas = pilhas.map(f => ({ ...f, from: u.changes.mapPos(f.from, 1), to: u.changes.mapPos(f.to, -1) }));
+        return;
+      }
+      if (foldedRanges(u.startState) === foldedRanges(u.state)
         || u.transactions.some(t => t.annotation(externa))) return;
       const antes = new Set(dobras(u.startState).map(f => f.from));
       const depois = new Set(dobras(u.state).map(f => f.from));
       for (const pos of new Set([...antes, ...depois])) {
         if (antes.has(pos) === depois.has(pos)) continue;
+        const pilha = pilhas.find(f => f.from === pos);
+        if (pilha && !depois.has(pos)) {
+          mudouDobra(pos, false, pilha.grupo, pilha.capitulo);
+          continue;
+        }
         const titulo = u.state.doc.lineAt(pos).text;
         const grupo = grupoTextual(titulo);
         if (grupo || nivelTitulo(titulo) === 1) mudouDobra(pos, depois.has(pos), grupo);
@@ -415,11 +429,24 @@ export function criarEditorLatex(host: HTMLElement, aoMudar: (antes: EditorState
   return {
     texto,
     aoDobrar(fn) { mudouDobra = fn; },
-    linhasDobradas: () => dobras(view.state).map(f => view.state.doc.lineAt(f.from).number),
+    sincronizarDobras(faixas) {
+      const atuais = dobras(view.state);
+      const efeitos: StateEffect<unknown>[] = [];
+      const contem = (lista: Faixa[], alvo: Faixa) => lista.some(f => f.from === alvo.from && f.to === alvo.to);
+      for (const atual of atuais) {
+        if (contem(pilhas, atual) && !contem(faixas, atual)) efeitos.push(unfoldEffect.of(atual));
+      }
+      for (const faixa of faixas) {
+        if (!contem(atuais, faixa)) efeitos.push(foldEffect.of(faixa));
+      }
+      pilhas = faixas;
+      if (efeitos.length) view.dispatch({ effects: efeitos, annotations: externa.of(true) });
+    },
+    linhasDobradas: () => dobras(view.state).filter(f => !pilhas.some(p => p.from === f.from)).map(f => view.state.doc.lineAt(f.from).number),
     dobrar(modo) {
       const estado = view.state;
       const doc = estado.doc;
-      const atuais = new Map(dobras(estado).map(f => [doc.lineAt(f.from).number, f]));
+      const atuais = new Map(dobras(estado).filter(f => !pilhas.some(p => p.from === f.from)).map(f => [doc.lineAt(f.from).number, f]));
       const efeitos: StateEffect<unknown>[] = [];
       const parcial = modo instanceof Map;
       const aplicar = (n: number, fechar: boolean) => {
@@ -433,7 +460,8 @@ export function criarEditorLatex(host: HTMLElement, aoMudar: (antes: EditorState
         }
       };
       if (modo === 'limpar' || modo === 'expandir') {
-        for (const faixa of atuais.values()) efeitos.push(unfoldEffect.of(faixa));
+        pilhas = [];
+        for (const faixa of dobras(estado)) efeitos.push(unfoldEffect.of(faixa));
         efeitos.push(alternarPreambulo.of(modo === 'expandir'));
       } else if (parcial) {
         for (const [n, fechar] of modo) aplicar(n, fechar);

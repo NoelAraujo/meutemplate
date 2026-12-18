@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EditorState } from '@codemirror/state';
 import { codeFolding, foldable, foldedRanges, foldEffect } from '@codemirror/language';
-import { dobrarLatex, ordenarDobras } from './latex-dobras.mts';
+import { dobrarLatex, ordenarDobras, dobrasDaPilha } from './latex-dobras.mts';
 
 function fim(linhas, numero) {
   const estado = EditorState.create({ doc: linhas.join('\n'), extensions: [dobrarLatex] });
@@ -51,4 +51,35 @@ test('sincroniza capítulos, pré e pós-textuais no mesmo arquivo em ordem de p
     return foldEffect.of(foldable(estado, linha.from, linha.to));
   });
   assert.equal(foldedRanges(estado.update({ effects }).state).size, 3);
+});
+
+test('uma figura deslocada não esconde os blocos visíveis seguintes', () => {
+  const texto = ['titulo', 'figura', 'lista', 'texto', 'fim'].map(id =>
+    '% meutemplate:bloco id=' + id + '\n' + id + '\n% meutemplate:fim id=' + id).join('\n\n');
+  const ocultos = new Map(['figura', 'texto', 'fim'].map(id => [id, 'titulo']));
+  const faixas = dobrasDaPilha(texto, ocultos, false, false, false);
+  assert.equal(faixas.length, 2);
+  assert.equal(texto.slice(faixas[0].from, faixas[0].to), 'figura');
+  assert.match(texto.slice(faixas[1].from, faixas[1].to), /^texto\n.*\n\n.*\nfim$/u);
+  ocultos.delete('figura');
+  assert.equal(dobrasDaPilha(texto, ocultos, false, false, false).length, 1);
+  assert.deepEqual(dobrasDaPilha(texto, new Map(), false, false, false), []);
+});
+
+test('a capa permanece visível e o abstract é recolhido em cada perfil', () => {
+  for (const comando of ['maketitle', 'imprimircapa', 'clearpage', 'cleardoublepage']) {
+    const tex = '% ===== pré-textuais =====\nTítulo\n\\' + comando + '\nAbstract\n% meutemplate:fim id=capa';
+    const [faixa] = dobrasDaPilha(tex, new Map(), true, false, false);
+    assert.equal(tex.slice(faixa.from, faixa.to), '\nAbstract');
+  }
+});
+
+test('sem referências o primeiro apêndice fica à vista', () => {
+  const tex = '% ===== pós-textuais =====\n\\mtoapendice{A}\nTexto\n\\mtoanexo{B}\nFim\n\\end{document}';
+  for (const refs of [true, false]) {
+    const [f] = dobrasDaPilha(tex, new Map(), false, true, refs);
+    assert.equal(tex.slice(f.from, f.to).includes('apendice'), refs);
+    assert.ok(tex.slice(f.from, f.to).includes('anexo'));
+    assert.equal(tex.slice(f.to), '\n\\end{document}');
+  }
 });

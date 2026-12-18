@@ -19,7 +19,7 @@ import {
 import { aplicarFonte, partirFonte, type TrechoFonte } from './modo-latex.mts';
 import { idNaPosicao, indiceDeMarcadores, type PassoMarcador } from './latex-janela.mts';
 import { capituloEmpilhado, definirPilhaCapitulo } from './empilhar-pretextuais.mts';
-import { grupoTextual, type GrupoTextual } from './latex-dobras.mts';
+import { dobrasDaPilha, grupoTextual, type GrupoTextual } from './latex-dobras.mts';
 import { criarEditorLatex, type TipoDobra } from './latex-cm.ts';
 
 const CHAVE = 'meutemplate-modo-latex';
@@ -607,26 +607,43 @@ export function iniciarModoLatex(deps: Dependencias): void {
   }
   function aplicarPilhas(): void {
     if (!sync || !ligado() || caminhoAtual.endsWith('.bib')) return;
-    garantirMarcadores();
+    // Uma figura pode flutuar para a folha seguinte e uma lista pode
+    // ocupar as duas. A ordem dos blocos sozinha não define a quebra.
+    const ocultos = new Map<string, string>();
+    const paginas = document.getElementById('paginas');
+    for (const primeira of paginas?.querySelectorAll('.papel[data-pilha-quantidade]') ?? []) {
+      const capitulo = primeira.querySelector<HTMLElement>('.capitulo[data-id]')?.dataset.id;
+      if (!capitulo || !primeira.querySelector('.capitulos-leque')) continue;
+      const visiveis = new Set([...primeira.querySelectorAll<HTMLElement>('[data-id]')].map(el => el.dataset.id));
+      let outra = primeira.nextElementSibling;
+      while (outra?.classList.contains('capitulo-empilhada-oculta')) {
+        for (const el of outra.querySelectorAll<HTMLElement>('[data-id]')) {
+          const id = el.dataset.id;
+          if (id && !visiveis.has(id)) ocultos.set(id, capitulo);
+        }
+        outra = outra.nextElementSibling;
+      }
+    }
+    // Substitui as dobras de título pelas faixas das páginas recolhidas.
     const linhas = new Map<number, boolean>();
     for (const item of indice.contorno) {
-      if (item.arquivo !== caminhoAtual || item.nivel !== 0) continue;
-      const id = idNaPosicao(passos, item.pos);
-      if (id) linhas.set(item.linha, capituloEmpilhado(id));
+      if (item.arquivo === caminhoAtual && item.nivel === 0) linhas.set(item.linha, false);
     }
     codigo.value.split('\n').forEach((texto, i) => {
-      const grupo = grupoTextual(texto);
-      if (!grupo) return;
-      const botao = botoesTextuais[grupo];
-      if (botao && !botao.hidden) linhas.set(i + 1, botao.getAttribute('aria-checked') === 'true');
+      if (grupoTextual(texto)) linhas.set(i + 1, false);
     });
     editor.dobrar(linhas);
+    const raiz = document.documentElement;
+    editor.sincronizarDobras(dobrasDaPilha(codigo.value, ocultos,
+      raiz.hasAttribute('data-pretextuais-empilhados'), raiz.hasAttribute('data-postextuais-empilhados'),
+      !!paginas?.querySelector('.papel[data-pilha-quantidade] .capitulo-referencias')));
   }
   mostrarSync();
   sincronizar?.addEventListener('click', () => {
     sync = !sync;
     try { localStorage.setItem(chaveSync, sync ? 'sim' : 'nao'); } catch { /* preferência da sessão */ }
     mostrarSync();
+    if (!sync) editor.sincronizarDobras([]);
     aplicarPilhas();
   });
   document.addEventListener('artbook:pilhas-capitulos', aplicarPilhas);
@@ -634,15 +651,22 @@ export function iniciarModoLatex(deps: Dependencias): void {
   document.addEventListener('artbook:pilhas-textuais', () => {
     if (sync && ligado()) queueMicrotask(aplicarPilhas);
   });
-  editor.aoDobrar((pos, fechada, grupo) => {
+  editor.aoDobrar((pos, fechada, grupo, capitulo) => {
     if (!sync) return;
+    if (capitulo) {
+      definirPilhaCapitulo(false, capitulo);
+      return;
+    }
     if (grupo) {
-      alternarGrupo(grupo, fechada);
+      const empilhado = botoesTextuais[grupo]?.getAttribute('aria-checked') === 'true';
+      alternarGrupo(grupo, fechada && !empilhado);
+      queueMicrotask(aplicarPilhas);
       return;
     }
     garantirMarcadores();
     const id = idNaPosicao(passos, pos);
-    if (id) definirPilhaCapitulo(fechada, id);
+    if (id) definirPilhaCapitulo(fechada && !capituloEmpilhado(id), id);
+    queueMicrotask(aplicarPilhas);
   });
   menuDobras.addEventListener('change', () => {
     modoDobras = menuDobras.value as TipoDobra;
@@ -654,6 +678,7 @@ export function iniciarModoLatex(deps: Dependencias): void {
       alternarGrupo('postextuais', modoDobras === 'tudo');
     }
     editor.dobrar(modoDobras);
+    aplicarPilhas();
   });
 
   function abrirArquivo(caminho: string): void {
@@ -752,7 +777,13 @@ export function iniciarModoLatex(deps: Dependencias): void {
   };
   area.addEventListener('wheel', iniciarRolagemFolha, { passive: true });
   area.addEventListener('touchmove', iniciarRolagemFolha, { passive: true });
-  area.addEventListener('pointerdown', iniciarRolagemFolha);
+  area.addEventListener('pointerdown', e => {
+    // Ao mudar a altura da pilha a folha pode rolar sem intenção de trocar de arquivo.
+    if (e.target instanceof Element && e.target.closest('.pilha-capitulo-controle')) {
+      ignorarFolha = ignorarCodigo = performance.now() + 900;
+      gestoFolha = 0;
+    } else iniciarRolagemFolha();
+  });
   hospedeiro.addEventListener('wheel', () => {
     gestoFolha = ignorarCodigo = 0;
     ultimoBloco = '';
