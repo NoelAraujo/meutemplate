@@ -1,0 +1,22 @@
+@layer componentes {
+  .completar-folha {
+    position:absolute; z-index:105; width:min(340px,95%); max-height:min(320px,42vh);
+    overflow:auto; padding:6px; border:1px solid var(--ui-borda,#bbc9d6);
+    border-radius:10px; box-shadow:0 10px 32px #12294033;
+    background:var(--ui-painel,white); color:var(--ui-texto); font:13px/1.4 system-ui;
+  }
+  .completar-folha button {
+    display:block; width:100%; padding:8px; border:0; border-radius:6px; background:transparent;
+    color:inherit; text-align:left; overflow-wrap:anywhere; white-space:normal; cursor:pointer;
+  }
+  .completar-folha button:is(:hover,[aria-selected=true]) { background:var(--ui-acento-fraco); }
+  .completar-folha small { display:block; color:var(--ui-suave); }
+  .completar-folha textarea { box-sizing:border-box; width:100%; height:125px; font:12px monospace; }
+  .completar-folha button:disabled { opacity:.5; }
+  @media screen {
+    .paginas [contenteditable=true] :is([data-ref],[data-cite]):hover {
+      cursor:pointer; background:var(--ui-acento-fraco); text-decoration:underline;
+    }
+  }
+  @media print { .completar-folha { display:none; } }
+}

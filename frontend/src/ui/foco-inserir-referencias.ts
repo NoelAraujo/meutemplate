@@ -23,11 +23,11 @@ function chaveUnica(base: string, usadas: Set<string>): string {
   usadas.add(chave);
   return chave;
 }
-function serializar(entrada: EntradaBibTeX): string {
+export function serializar(entrada: EntradaBibTeX): string {
   return `@${entrada.tipo}{${entrada.chave},\n${Object.entries(entrada.campos).map(([k, v]) => `  ${k} = {${v}}`).join(',\n')}\n}`;
 }
 /** Split only at an entry boundary; nested braces, quotes and escapes stay intact. */
-function entradasBibtex(src: string): EntradaBibTeX[] {
+export function entradasBibtex(src: string): EntradaBibTeX[] {
   const entradas: EntradaBibTeX[] = [];
   let pos = 0;
   while (pos < src.length) {

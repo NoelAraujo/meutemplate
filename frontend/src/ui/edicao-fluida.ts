@@ -629,6 +629,16 @@ export function criarEdicaoFluida(opcoes: OpcoesEdicaoFluida) {
     const partes = partesDoParagrafo(bloco.id);
     if (partes.length !== 1 || partes[0] !== el) return false;
     const conteudo = el.textContent ?? '';
+    const titulo = /^\\(section|subsection)\{([^{}]+)\}$/.exec(conteudo.replace(/\u200b+$/, ""));
+    if (titulo && offset === titulo[0].length && !el.querySelector('*')) {
+      operar(() => {
+        const indice = indiceDe(bloco);
+        st.removeBlock(bloco.id, { semHistorico: true });
+        const id = criarReconhecido(indice, { tipo: titulo[1] === 'section' ? 'secao' : 'subsecao', texto: titulo[2] }, bloco);
+        return { id, campo: 'titulo', pos: titulo[2].length };
+      }, pontoDe(alvo));
+      return true;
+    }
     const atalho = reconhecerAtalho(conteudo.slice(0, offset), conteudo.slice(offset));
     if (!atalho) return false;
     const resto = vazio(conteudo.slice(offset)) ? '' : dividir(bloco, el, offset)?.depois;

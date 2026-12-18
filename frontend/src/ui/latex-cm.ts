@@ -347,6 +347,8 @@ export interface EditorLatex {
   aoSelecionar(fn: (de: number, ate: number) => void): void;
   aoPerderFoco(fn: () => void): void;
   aoAndarCursor(fn: (mouse: boolean) => void): void;
+  /** BibTeX colado: devolve o texto que entra no lugar (as chaves) ou `null` para colar como veio. */
+  aoColarBibtex(fn: (texto: string, antesDoCursor: string) => string | null): void;
 }
 
 export function criarEditorLatex(host: HTMLElement, aoMudar: (antes: EditorState, depois: EditorState) => void): EditorLatex {
@@ -403,6 +405,18 @@ export function criarEditorLatex(host: HTMLElement, aoMudar: (antes: EditorState
       spellcheck: 'false', autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off',
       'aria-label': 'Código LaTeX do documento',
     }),
+    EditorView.domEventHandlers({
+      paste(evento, vista) {
+        const texto = evento.clipboardData?.getData('text/plain') ?? '';
+        if (!/^\s*@/u.test(texto)) return false;
+        const { from, to } = vista.state.selection.main;
+        const troca = colarBibtex(texto, vista.state.doc.sliceString(Math.max(0, from - 300), from));
+        if (troca === null) return false;
+        evento.preventDefault();
+        vista.dispatch({ changes: { from, to, insert: troca }, selection: { anchor: from + troca.length }, userEvent: 'input.paste', scrollIntoView: true });
+        return true;
+      },
+    }),
     EditorView.updateListener.of((u) => {
       if (u.selectionSet && !u.docChanged && u.view.hasFocus) selecionou(u.state.selection.main.from, u.state.selection.main.to);
     }),
@@ -410,6 +424,7 @@ export function criarEditorLatex(host: HTMLElement, aoMudar: (antes: EditorState
       if (u.docChanged && !u.transactions.some((t) => t.annotation(externa))) aoMudar(u.startState, u.state);
     }),
   ];
+  let colarBibtex: (texto: string, antesDoCursor: string) => string | null = () => null;
   let selecionou: (de: number, ate: number) => void = () => undefined;
   let timerMarca: ReturnType<typeof setTimeout> | undefined;
   const view = new EditorView({ state: EditorState.create({ doc: '', extensions: extensoes }), parent: host });
@@ -558,5 +573,6 @@ export function criarEditorLatex(host: HTMLElement, aoMudar: (antes: EditorState
     aoSelecionar: (fn) => { selecionou = fn; },
     aoPerderFoco: (fn) => { perdeu = fn; },
     aoAndarCursor: (fn) => { andou = fn; },
+    aoColarBibtex: (fn) => { colarBibtex = fn; },
   };
 }

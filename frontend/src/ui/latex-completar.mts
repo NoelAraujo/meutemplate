@@ -71,6 +71,11 @@ const COMANDOS: readonly Comando[] = [
   { nome: 'newpage', detalhe: 'página nova', chaves: false },
 ];
 
+export const comandosFolha = [...COMANDOS.filter(c =>
+  ['cite', 'citeonline', 'ref', 'eqref', 'textbf', 'textit', 'emph', 'texttt', 'footnote', 'section', 'subsection'].includes(c.nome)),
+  { nome: 'underline', detalhe: 'sublinhado', chaves: true },
+].map(opcaoComando);
+
 const AMBIENTES = [
   'figure', 'table', 'tabular', 'itemize', 'enumerate', 'description',
   'equation', 'align', 'center', 'quote', 'quotation', 'verbatim',

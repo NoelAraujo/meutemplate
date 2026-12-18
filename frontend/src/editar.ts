@@ -39,7 +39,7 @@ import { criarMapeamentoRevisoes } from './revisoes/mapeamento.ts';
 
 export type Nota = { id?: string; texto?: string; campo: string; indice: number };
 export type MapaNotas = ReadonlyMap<number, Nota>;
-export type PontoCaret = { chave: string; ocorrencia: number; offset: number; offsetFim: number; cru: boolean };
+export type PontoCaret = { chave: string; ocorrencia: number; offset: number; offsetFim: number; cru: boolean; aposMarca?: boolean };
 type BlocoEditavel = { id: string; tipo: string; dados: Record<string, unknown> };
 type CampoAtivo = { id: string | undefined; campo: string | undefined; el: HTMLElement; mudou: boolean };
 type SegmentoTexto = { node: Text; inicio: number; fim: number };
@@ -289,12 +289,13 @@ export function guardarCaret(paginas: HTMLElement, _notas: MapaNotas): PontoCare
   ateFim.setEnd(range.endContainer, range.endOffset);
   const irmaos = [...paginas.querySelectorAll<HTMLElement>(chaveDe(el))];
   return {
+    aposMarca: range.startContainer instanceof Text && range.startContainer.data.startsWith('\u200b') && range.startOffset === 1,
     chave: chaveDe(el),
     ocorrencia: Math.max(0, irmaos.indexOf(el)),
-    offset: antes.toString().length,
+    offset: antes.toString().replace(/\u200b/g, '').length,
     // Guardar o fim também: depois de aplicar negrito a seleção continua
     // selecionada, e a barra de formato pode ser usada de novo no mesmo trecho.
-    offsetFim: ateFim.toString().length,
+    offsetFim: ateFim.toString().replace(/\u200b/g, '').length,
     cru: TEXTO_CRU.has(nomeCampo(el.dataset.campo) ?? ''),
   };
 }
@@ -335,7 +336,13 @@ export function restaurarCaret(paginas: HTMLElement, p: PontoCaret | null): bool
     range.selectNodeContents(alvo);
     range.collapse(false);
   } else {
-    range.setStart(inicio.node, inicio.offset);
+    const marca = inicio.node.parentElement?.closest(p.aposMarca ? '[data-cite],[data-ref],code,b,em,i,u,s' : '[data-cite],[data-ref]');
+    if (marca && marca !== alvo && alvo.contains(marca) && p.offset === p.offsetFim
+        && inicio.node === marca.lastChild && inicio.offset === inicio.node.length) {
+      const saida = document.createTextNode('\u200b');
+      marca.after(saida);
+      range.setStart(saida, 1);
+    } else range.setStart(inicio.node, inicio.offset);
     const fim = (p.offsetFim != null && p.offsetFim > p.offset)
       ? noDoOffset(alvo, p.offsetFim) : null;
     if (fim) range.setEnd(fim.node, fim.offset);
@@ -732,6 +739,7 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
     claro();
     timer = setTimeout(() => {
       if (compondo) return;
+      if (paginas.hasAttribute('data-completando')) { agendar(); return; }
       // A composição para impressão descarta a cola final. Espere a próxima
       // palavra antes de redesenhar; o DOM mantém o espaço/item que recebe o cursor.
       if (ativo?.el.contains(document.activeElement)) {
@@ -777,7 +785,7 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
     if (!ativo || ativo.el !== el) ativo = { el, id: el.dataset.id, campo: el.dataset.campo, mudou: false };
     // Cada comando de formato é uma ação independente da digitação anterior.
     // InputEvent cobre também Ctrl+B/Ctrl+I nativos, além da barra contextual.
-    const formato = e instanceof InputEvent && e.inputType.startsWith('format');
+    const formato = e instanceof InputEvent && (e.inputType.startsWith('format') || e.inputType === 'insertReplacementText');
     if (formato || !ativo.mudou) st.checkpoint();
     // A próxima digitação começa outro passo, sem se juntar ao formato.
     ativo.mudou = !formato;
@@ -812,7 +820,7 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
     // folha" deixou de selecionar. O texto já está gravado no estado; o
     // desenho sai quando o clique termina.
     claro();
-    timer = setTimeout(() => { if (!redesenhando) redesenhar(); }, 250);
+    timer = setTimeout(() => { if (!redesenhando && !paginas.hasAttribute('data-completando')) redesenhar(); }, 250);
   }, true);
 
   paginas.addEventListener('keydown', (e) => {

@@ -22,6 +22,7 @@ import { idNaPosicao, indiceDeMarcadores, type PassoMarcador } from './latex-jan
 import { capituloEmpilhado, definirPilhaCapitulo } from './empilhar-pretextuais.mts';
 import { dobrasDaPilha, grupoTextual, type GrupoTextual } from './latex-dobras.mts';
 import { criarEditorLatex, type TipoDobra } from './latex-cm.ts';
+import { CITACAO_ABERTA, adicionarReferenciasDoBibtex } from './colar-bibtex.mts';
 
 const CHAVE = 'meutemplate-modo-latex';
 const CHAVE_PASTAS = 'meutemplate-latex-pastas';
@@ -226,6 +227,14 @@ export function iniciarModoLatex(deps: Dependencias): void {
       clearTimeout(timerIndice);
       timerIndice = setTimeout(atualizarIndice, 150);
     });
+  });
+  // BibTeX colado entre as chaves de um \cite{}: a obra entra na bibliografia e as chaves ficam no código.
+  editor.aoColarBibtex((texto, antes) => {
+    const aberta = CITACAO_ABERTA.exec(antes);
+    if (!aberta) return null;
+    const chaves = adicionarReferenciasDoBibtex(texto);
+    if (!chaves) return null;
+    return (aberta[2].trim() && !/[,\s]$/u.test(aberta[2]) ? ',' : '') + chaves.join(',');
   });
   /** Leitura do texto do editor, com o mesmo nome de antes. */
   const codigo = { get value(): string { return editor.texto(); } };
