@@ -78,6 +78,9 @@ import { criarEditorEtiquetas } from './ui/editor-etiquetas.ts';
 import { paragrafoInicialDeAnalise } from './referencias/paragrafo-analise.mts';
 import { criarBarra } from './app/barra.ts';
 import { criarEdicaoFluida } from './ui/edicao-fluida.ts';
+import { completarFolha } from './ui/completar-folha.ts';
+import { editarFigura } from './ui/figura-edicao.ts';
+import { clicarNoFim } from './ui/clicar-no-fim.ts';
 import { iniciarModoLatex } from './ui/modo-latex-painel.ts';
 import { alvosDoBloco, marcarSelecao, definirCelulaPrancha, marcarCelulasPrancha, pintarArrastoNaFolha, rolarAteBloco, revelarBloco, garantirNaVista } from './app/selecao.ts';
 import { $, elAbaBlocos, elArea, elBanner, elEstilo, elInspetor, elLista, elLiteral, elPaginas, elPaleta, elVazio } from './app/dom.ts';
@@ -656,6 +659,30 @@ document.addEventListener('artbook:sugestao-composicao', (evento) => {
 });
 
 function renderizar({ inspetor = false, documentoTemporario = null, seguir = null }: { inspetor?: boolean; documentoTemporario?: BlocoEstado[] | null; seguir?: string | null } = {}) {
+/** O primeiro trecho de bloco visível no topo da área e a distância dele ao topo. */
+function ancoraDaVista(): { id: string; nth: number; topo: number } | null {
+  const area = elArea.getBoundingClientRect();
+  for (const el of elPaginas.querySelectorAll<HTMLElement>('[data-id][data-nome]')) {
+    const r = el.getBoundingClientRect();
+    if (r.height === 0 || r.bottom <= area.top + 4) continue;
+    if (r.top > area.bottom) return null;
+    const id = el.dataset.id!;
+    const mesmos = [...elPaginas.querySelectorAll<HTMLElement>(`[data-id="${CSS.escape(id)}"][data-nome]`)];
+    return { id, nth: mesmos.indexOf(el), topo: r.top - area.top };
+  }
+  return null;
+}
+
+/** Devolve a âncora ao mesmo lugar da tela se o redesenho a empurrou. */
+function restaurarAncora(ancora: { id: string; nth: number; topo: number } | null): void {
+  if (!ancora) return;
+  const mesmos = [...elPaginas.querySelectorAll<HTMLElement>(`[data-id="${CSS.escape(ancora.id)}"][data-nome]`)];
+  const el = mesmos[ancora.nth] ?? mesmos[0];
+  if (!el) return;
+  const delta = el.getBoundingClientRect().top - elArea.getBoundingClientRect().top - ancora.topo;
+  if (Math.abs(delta) > 2) elArea.scrollTop += delta;
+}
+
   const previa = documentoTemporario !== null;
   if (sugestaoCompondo && !previa) {
     // Adiado, não recusado: o documento está íntegro e o desenho sai no fim
@@ -729,10 +756,15 @@ function renderizar({ inspetor = false, documentoTemporario = null, seguir = nul
   if (previa) estado.piscada = null;
 
   medir('render.desenharFolhas', () => {
+  // O redesenho troca as páginas e muda alturas acima do que está na tela
+  // (apagar uma imagem, por exemplo). Sem âncora, a vista fica no mesmo pixel
+  // e passa a mostrar páginas adiante: guarda o bloco do topo e o devolve ao lugar.
+  const ancora = previa || estado.piscada ? null : ancoraDaVista();
     if (estado.editor) estado.editor.executarRedesenho(() => folhas.desenharFolhas(resultado.paginas));
     else folhas.desenharFolhas(resultado.paginas);
   });
   pintarArrastoNaFolha();
+  restaurarAncora(ancora);
   // Prévia do arrasto: o desenho já está na folha, mas quem está com o bloco na
   // mão pode tê-lo levado para outra página — e a vista ficaria na de origem.
   if (previa) {
@@ -873,6 +905,7 @@ const inspetorUI = criarInspetor({
   registrarDiagnostico: (evento: unknown) => diagnosticarPerfil(evento as { [x: string]: unknown }),
   aoAdicionarPosTextual: colaboracao.adicionarElementoPosTextual,
 });
+  aoMudarEstrutura: colaboracao.publicarEstruturaColaborativa,
 
 // ---------------------------------------------------------------------------
 // Arrastar para reordenar
@@ -907,6 +940,23 @@ elLiteral.addEventListener('click', () => {
 // Edição na folha (editar.js): clique no texto e digite
 // ---------------------------------------------------------------------------
 estado.editor = criarEditor({
+completarFolha(elPaginas, elArea, () => estado.tela.rotulos,
+  () => !noModoColaborativo() && estado.modoSugerir?.modo !== 'suggest');
+clicarNoFim(elPaginas, () => !noModoColaborativo() || !!estado.salaColaborativa?.editavel);
+editarFigura(elPaginas, elArea, {
+  permitido: () => !noModoColaborativo() ? estado.modoSugerir?.modo !== 'suggest' : !!estado.salaColaborativa?.editavel,
+  aoRedimensionar: (id, fracao) => {
+    if (st.selecao !== id) return;
+    const pct = String(Math.round(fracao * 100));
+    for (const campo of elInspetor.querySelectorAll<HTMLInputElement>('input[data-key="figuraLargura"]')) campo.value = pct;
+  },
+  aplicar: (id, campos) => {
+    st.checkpoint();
+    for (const [campo, valor] of Object.entries(campos)) st.updateDados(id, campo, valor);
+    renderizar();
+    agendarAutoSalvar();
+  },
+});
   paginas: elPaginas,
   redesenhar: () => renderizar(),
   aoEditar: () => agendarAutoSalvar(),
