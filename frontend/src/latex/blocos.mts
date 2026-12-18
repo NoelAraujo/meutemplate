@@ -92,11 +92,11 @@ function converterBloco(bloco: BlocoComFonte, avisos: AvisoImportacaoLatex[], ge
         dados: { latex: bloco.latex, numerada: bloco.numerada ? 'sim' : 'nao', ...etiquetaDoBloco(bloco.etiqueta, 'etiqueta_equacao_invalida', avisos) },
       };
     case 'lista':
-      return { tipo: TIPO_BLOCO.LISTA, dados: { itens: bloco.itens, marcada: bloco.ordenada ? 'nao' : 'sim' } };
+      return { tipo: TIPO_BLOCO.LISTA, dados: { itens: bloco.itens, marcada: bloco.ordenada ? 'nao' : 'sim', ...(bloco.alfabetica ? { estiloNumeracao: 'alfabetica' } : {}) } };
     case 'codigo':
       return {
         tipo: TIPO_BLOCO.CODIGO,
-        dados: { codigo: bloco.codigo, linguagem: LINGUAGENS_DE_CODIGO[bloco.linguagem.toLowerCase()] ?? '', credito: '' },
+        dados: { codigo: bloco.codigo, linguagem: LINGUAGENS_DE_CODIGO[bloco.linguagem.toLowerCase()] ?? '', credito: bloco.credito ?? '', ...(bloco.titulo ? { titulo: bloco.titulo } : {}) },
       };
     case 'citacao':
       // No LaTeX a citação fica no texto; sem a coluna, o editor a poria na margem.

@@ -38,6 +38,14 @@ export function lerIdentificacao(corpo: string, ctx: Contexto): Identificacao {
 
   let resto = legendas.resto;
   const fontes: string[] = [];
+  // `\caption*{\footnotesize Fonte: …}` é o crédito da figura, não uma segunda legenda.
+  const TAMANHO = /^\s*(?:\\(?:tiny|scriptsize|footnotesize|small|normalsize)(?![A-Za-z])\s*)+/u;
+  const legendasDeVerdade: string[] = [];
+  for (const valor of legendas.valores) {
+    if (PREFIXO_DE_FONTE.test(valor.replace(TAMANHO, ''))) fontes.push(valor.replace(TAMANHO, ''));
+    else legendasDeVerdade.push(valor);
+  }
+  legendas.valores = legendasDeVerdade;
   for (const comando of COMANDOS_DE_FONTE) {
     const achadas = extrairTodas(resto, comando);
     fontes.push(...achadas.valores);

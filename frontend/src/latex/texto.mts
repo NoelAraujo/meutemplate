@@ -53,7 +53,7 @@ const CONTEUDO_NO_ULTIMO: Record<string, number> = {
 /** Aparência e controle, sem conteúdo: nome → quantidade de argumentos descartados. */
 const APARENCIA: Record<string, number> = {
   nohyphenation: 0, ignorespaces: 0, unskip: 0, noindent: 0, indent: 0, centering: 0, raggedright: 0, raggedleft: 0, smallskip: 0, medskip: 0, bigskip: 0,
-  newpage: 0, clearpage: 0, cleardoublepage: 0, pagebreak: 0, nopagebreak: 0, hfill: 0, vfill: 0, dotfill: 0, hrulefill: 0,
+  raggedbottom: 0, flushbottom: 0, newpage: 0, clearpage: 0, cleardoublepage: 0, pagebreak: 0, nopagebreak: 0, hfill: 0, vfill: 0, dotfill: 0, hrulefill: 0,
   normalcolor: 0, normalfont: 0, normalsize: 0, tiny: 0, scriptsize: 0, footnotesize: 0, small: 0, large: 0, Large: 0,
   LARGE: 0, huge: 0, Huge: 0, sffamily: 0, rmfamily: 0, scshape: 0, upshape: 0, mdseries: 0, selectfont: 0, rm: 0, sf: 0, sc: 0,
   singlespacing: 0, onehalfspacing: 0, doublespacing: 0, sloppy: 0, fussy: 0, relax: 0, strut: 0, null: 0, item: 0,
@@ -62,7 +62,7 @@ const APARENCIA: Record<string, number> = {
   refstepcounter: 1, tablefirsthead: 1, tablehead: 1, tabletail: 1, tablelasttail: 1, justifying: 0,
   vspace: 1, hspace: 1, vskip: 0, index: 1, color: 1, cellcolor: 1, pagestyle: 1, thispagestyle: 1, pagenumbering: 1,
   bibliographystyle: 1, bibliography: 1, addbibresource: 1, graphicspath: 1, captionsetup: 1, hypersetup: 1, markright: 1,
-  linespread: 1, enlargethispage: 1, selectlanguage: 1, needspace: 1, hyphenation: 1, setstretch: 1, stepcounter: 1,
+  linespread: 1, lstset: 1, enlargethispage: 1, selectlanguage: 1, needspace: 1, hyphenation: 1, setstretch: 1, stepcounter: 1,
   setlength: 2, addtolength: 2, setcounter: 2, addtocounter: 2, markboth: 2, fontsize: 2, rule: 2,
   newcommand: 2, renewcommand: 2, providecommand: 2, addcontentsline: 3, definecolor: 3,
 };

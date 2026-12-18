@@ -72,8 +72,8 @@ export type DadosBloco =
   | DadosCapaLatex
   | { tipo: 'paragrafo'; texto: string }
   | DadosEquacao
-  | { tipo: 'lista'; itens: string; ordenada: boolean }
-  | { tipo: 'codigo'; codigo: string; linguagem: string }
+  | { tipo: 'lista'; itens: string; ordenada: boolean; alfabetica?: boolean }
+  | { tipo: 'codigo'; codigo: string; linguagem: string; titulo?: string; credito?: string }
   | { tipo: 'citacao'; texto: string; autor: string }
   | { tipo: 'nota'; texto: string; titulo?: string }
   | DadosFigura

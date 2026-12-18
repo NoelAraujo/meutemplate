@@ -22,6 +22,7 @@ import { ESPACO_DE_COMENTARIO, expandirTrechosComComandos, prepararMacros } from
 import { expandirCorpo } from './ambientes.mts';
 import { finalizarMarcacao, negrito } from './marcacao.mts';
 import { lerModeloIta } from './modelo-ita.mts';
+import { lerModeloUnip } from './modelo-unip.mts';
 import { ajustarReferencias } from './referencias.mts';
 import { converterTabelas } from './tabelas.mts';
 import { TABELA_INTERNA } from './tabular.mts';
@@ -33,7 +34,9 @@ type Convertido = Array<DadosBloco & { origem?: number }>;
 // Listas e citações em bloco
 // ---------------------------------------------------------------------------
 
-const AMBIENTE_DE_LISTA = /^(?:itemize|enumerate|description)$/u;
+const AMBIENTE_DE_LISTA = /^(?:itemize|enumerate|description|alineas)$/u;
+/** Alíneas da ABNT: itens `a)`, `b)`… — o editor numera sozinho, em letras. */
+const ehAlinea = (lista: Ambiente): boolean => lista.nome === 'alineas' || (lista.nome === 'enumerate' && /\\alph\*?/u.test(lista.opcoes ?? ''));
 
 interface ItemBruto { termo: string; corpo: string }
 
@@ -78,7 +81,7 @@ function linhasDaLista(lista: Ambiente, nivel: number, ctx: Contexto): string[] 
     }
     // A etiqueta de um item numera o item, e o editor não tem referência a item de lista.
     const texto = textoInline(resto.replace(/\\label\s*\{[^{}]*\}/gu, ' '), ctx);
-    const rotulo = termo ? `${lista.nome === 'description' ? negrito(textoInline(termo, ctx)) : textoInline(termo, ctx)} ` : '';
+    const rotulo = termo && lista.nome !== 'alineas' ? `${lista.nome === 'description' ? negrito(textoInline(termo, ctx)) : textoInline(termo, ctx)} ` : '';
     const linha = `${rotulo}${texto}`.trim();
     return [
       ...(linha ? [`${'\t'.repeat(nivel)}${linha}`] : []),
@@ -154,8 +157,12 @@ function converterTcolorbox({ corpo, opcoes }: Ambiente, ctx: Contexto): Convert
 
 function converterCodigo({ nome, corpo, opcoes }: Ambiente): DadosBloco {
   const minted = nome === 'minted' ? lerGrupo(corpo, pularEspacos(corpo, 0)) : null;
-  const linguagem = minted?.conteudo ?? /language\s*=\s*\{?([A-Za-z+#]+)\}?/u.exec(opcoes)?.[1] ?? '';
-  return { tipo: 'codigo', codigo: corpo.slice(minted?.fim ?? 0).replace(/^\s*\n|\s+$/gu, ''), linguagem };
+  const dialeto = /language\s*=\s*\{?(?:\[([^\]]*)\])?([A-Za-z+#]+)\}?/u.exec(opcoes);
+  // `language={[Sharp]C}` é C#, que o editor não realça: o mais próximo é o C.
+  const linguagem = minted?.conteudo ?? (dialeto ? (dialeto[1]?.toLowerCase() === 'sharp' ? 'C' : dialeto[2]) : '');
+  const legenda = /(?:^|,)\s*caption\s*=\s*(\{(?:[^{}]|\{[^{}]*\})*\}|[^,\]]*)/u.exec(opcoes)?.[1] ?? '';
+  const titulo = legenda.replace(/^\{|\}$/gu, '').replace(/\\_/gu, '_').trim();
+  return { tipo: 'codigo', codigo: corpo.slice(minted?.fim ?? 0).replace(/^\s*\n|\s+$/gu, ''), linguagem, ...(titulo ? { titulo } : {}) };
 }
 
 const TAMANHO_TITULO_CAPA = /\\(?:Huge|huge|LARGE)(?![A-Za-z])|\\fontsize\s*\{\s*(\d+(?:\.\d+)?)\s*\}/u;
@@ -256,7 +263,7 @@ function converterAmbiente(ambiente: Ambiente, fonte: string, ctx: Contexto): Co
   if (nome === 'titlepage') return converterTitlepage(ambiente, ctx);
   if (nome === 'tcolorbox') return converterTcolorbox(ambiente, ctx);
   if (AMBIENTE_DE_LISTA.test(nome)) {
-    return [{ tipo: 'lista', itens: linhasDaLista(ambiente, 0, ctx).join('\n'), ordenada: nome === 'enumerate' }];
+    return [{ tipo: 'lista', itens: linhasDaLista(ambiente, 0, ctx).join('\n'), ordenada: nome === 'enumerate' || nome === 'alineas', ...(ehAlinea(ambiente) ? { alfabetica: true } : {}) }];
   }
   if (ehAmbienteDeEquacao(nome)) return [converterEquacao(ambiente, ctx)];
   if (/^(?:verbatim\*?|Verbatim|lstlisting|minted)$/u.test(nome)) return [converterCodigo(ambiente)];
@@ -426,6 +433,19 @@ const INICIO_DE_POS_TEXTUAL = /\\(appendix|annex|backmatter)(?![A-Za-z@])|\\begi
  * título de linha própria ficaria diferente do PDF; vira a abertura do parágrafo: `**NPI e tempo.** Texto…`.
  * Com `\label` ou sem parágrafo logo depois, continua título (não há onde embutir).
  */
+/** "Fonte: …" logo depois de um código é o crédito dele (listagem), não um parágrafo solto. */
+function juntarFonteDoCodigo(blocos: BlocoLatex[]): void {
+  for (let i = blocos.length - 2; i >= 0; i--) {
+    const codigo = blocos[i];
+    const seguinte = blocos[i + 1];
+    if (codigo.tipo !== 'codigo' || seguinte.tipo !== 'paragrafo') continue;
+    const fonte = /^\s*(?:Fonte|Source)\s*:\s*([^\n]+?)\s*$/iu.exec(seguinte.texto);
+    if (!fonte) continue;
+    codigo.credito = fonte[1];
+    blocos.splice(i + 1, 1);
+  }
+}
+
 function juntarTitulosEmLinha(blocos: BlocoLatex[]): void {
   for (let i = blocos.length - 2; i >= 0; i -= 1) {
     const titulo = blocos[i];
@@ -454,6 +474,16 @@ function marcarPosTextuais(texto: string, blocos: BlocoLatex[]): void {
   }
 }
 
+/** `\newenvironment{x}[n]{início}{fim}` no corpo é definição, não texto: vira espaço (posições intactas). */
+function semDefinicoesDeAmbiente(corpo: string): string {
+  let saida = corpo;
+  for (const achado of corpo.matchAll(/\\(?:new|renew|provide)environment\*?(?![A-Za-z])/gu)) {
+    const fim = lerArgumentos(corpo, achado.index + achado[0].length, 3).fim;
+    if (fim > achado.index + achado[0].length) saida = saida.slice(0, achado.index) + saida.slice(achado.index, fim).replace(/[^\n]/gu, ' ') + saida.slice(fim);
+  }
+  return saida;
+}
+
 /**
  * Converte um documento LaTeX (já com `\input`/`\include` expandidos) em blocos neutros.
  * `definicoes` são fontes extras de macros textuais, como os `.sty` do projeto.
@@ -471,7 +501,8 @@ export function parseLatex(textoOriginal: string, definicoes = ''): DocumentoLat
   const definicoesMarcadas = `${removerComentarios(definicoes, ESPACO_DE_COMENTARIO)}\n`
     + (inicio ? removerComentarios(textoOriginal, ESPACO_DE_COMENTARIO).slice(0, inicio.index) : '');
 
-  const reconhecido = lerModeloIta(original, inicioCorpo, fimCorpo, macros);
+  const reconhecido = lerModeloIta(original, inicioCorpo, fimCorpo, macros)
+    ?? lerModeloUnip(original, inicioCorpo, fimCorpo, macros);
   const corpo = reconhecido?.corpo ?? original.slice(inicioCorpo, fimCorpo);
 
   const classe = /\\documentclass(?:\s*\[[^\]]*\])?\s*\{([^}]+)\}/u.exec(preambulo);
@@ -482,10 +513,11 @@ export function parseLatex(textoOriginal: string, definicoes = ''): DocumentoLat
   const capa = /\\maketitle\b/u.test(corpo) && /\\(?:chapter|begin\{titlepage\})/u.test(corpo);
   const preparacao = prepararMacros(original, definicoesMarcadas);
   ctx.meta = lerMetadados(expandirTrechosComComandos(preparacao, ['title', 'author', 'date', 'publisher']), capa);
-  const { texto, mapa } = expandirCorpo(corpo, definicoesMarcadas);
+  const { texto, mapa } = expandirCorpo(semDefinicoesDeAmbiente(corpo), definicoesMarcadas);
   const blocos = parseBlocos(texto, 0, ctx);
   ajustarReferencias(blocos, ctx);
   juntarTitulosEmLinha(blocos);
+  juntarFonteDoCodigo(blocos);
   marcarPosTextuais(texto, blocos);
 
   const paraOriginal = (posicao: number): number =>

@@ -121,7 +121,7 @@ export interface Ambiente {
 
 /** Ambiente que começa em `inicio`; sem `\end`, vai até o fim do texto. */
 export function encontrarAmbiente(texto: string, inicio: number): Ambiente | null {
-  const abertura = /\\begin\s*\{([A-Za-z]+\*?)\}(?:[^\S\n]*\[([^\]]*)\])?/uy;
+  const abertura = /\\begin\s*\{([A-Za-z]+\*?)\}(?:[^\S\n]*\[((?:[^\]{]|\{[^{}]*\})*)\])?/uy;
   abertura.lastIndex = inicio;
   const achado = abertura.exec(texto);
   if (!achado) return null;

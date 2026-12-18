@@ -18,7 +18,7 @@ import type { AvisoParser } from './tipos.mts';
 export type PerfilIta = 'tg-ita' | 'tese-ita';
 
 export interface ModeloReconhecido {
-  perfil: PerfilIta;
+  perfil: PerfilIta | 'tcc-unip';
   /** Campos do bloco pré-textual do perfil; só os que o projeto preencheu. */
   dados: Record<string, unknown>;
 }
@@ -74,7 +74,7 @@ const semEnfase = (tex: string, manterItalico = false): string => tex.replace(OR
 });
 
 /** Converte trechos de TeX em texto dos campos, juntando avisos e citações do caminho. */
-function criarLeitor(macros: string) {
+export function criarLeitor(macros: string) {
   const avisos: AvisoParser[] = [];
   const citacoes = new Set<string>();
 
@@ -95,7 +95,7 @@ function criarLeitor(macros: string) {
   };
   return { linha, paragrafos, avisos, citacoes };
 }
-type Leitor = ReturnType<typeof criarLeitor>;
+export type Leitor = ReturnType<typeof criarLeitor>;
 
 // ---------------------------------------------------------------------------
 // Identificação: autor, curso, orientação, data
@@ -105,7 +105,7 @@ const generoDe = (texto: string, comando: string): 'feminino' | 'masculino' =>
   (ultimaChamada(texto, comando, 1)?.obrigatorios[0].trim() === 'fem' ? 'feminino' : 'masculino');
 
 /** `Prof$^\textnormal{a}$.~Dra.` → `doutor`; '' quando o tratamento não diz a titulação. */
-function titulacaoDe(tratamento: string): string {
+export function titulacaoDe(tratamento: string): string {
   if (/\bDr/u.test(tratamento)) return 'doutor';
   if (/\bM(?:e|a|s|sc|Sc)\b/u.test(tratamento)) return 'mestre';
   if (/\bEsp/u.test(tratamento)) return 'especialista';
@@ -260,7 +260,7 @@ function lerIdentificacao(texto: string, perfil: PerfilIta, opcoes: readonly str
 // ---------------------------------------------------------------------------
 
 /** Corpo do documento em que cada trecho lido vira espaço. */
-class Corpo {
+export class Corpo {
   texto: string;
   readonly inicio: number;
   constructor(texto: string, inicio: number) { this.texto = texto; this.inicio = inicio; }
