@@ -67,6 +67,10 @@ const DESENHOS = {
   "printer": "<g fill=\"currentColor\"><path d=\"M2.5 8a.5.5 0 1 0 0-1a.5.5 0 0 0 0 1\"/><path d=\"M5 1a2 2 0 0 0-2 2v2H2a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h1v1a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-1h1a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-1V3a2 2 0 0 0-2-2zM4 3a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2H4zm1 5a2 2 0 0 0-2 2v1H2a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v-1a2 2 0 0 0-2-2zm7 2v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1\"/></g>",
   "question-square": "<g fill=\"currentColor\"><path d=\"M14 1a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1zM2 0a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V2a2 2 0 0 0-2-2z\"/><path d=\"M5.255 5.786a.237.237 0 0 0 .241.247h.825c.138 0 .248-.113.266-.25c.09-.656.54-1.134 1.342-1.134c.686 0 1.314.343 1.314 1.168c0 .635-.374.927-.965 1.371c-.673.489-1.206 1.06-1.168 1.987l.003.217a.25.25 0 0 0 .25.246h.811a.25.25 0 0 0 .25-.25v-.105c0-.718.273-.927 1.01-1.486c.609-.463 1.244-.977 1.244-2.056c0-1.511-1.276-2.241-2.673-2.241c-1.267 0-2.655.59-2.75 2.286m1.557 5.763c0 .533.425.927 1.01.927c.609 0 1.028-.394 1.028-.927c0-.552-.42-.94-1.029-.94c-.584 0-1.009.388-1.009.94\"/></g>",
   "quote": "<path fill=\"currentColor\" d=\"M12 12a1 1 0 0 0 1-1V8.558a1 1 0 0 0-1-1h-1.388q0-.527.062-1.054q.093-.558.31-.992t.559-.683q.34-.279.868-.279V3q-.868 0-1.52.372a3.3 3.3 0 0 0-1.085.992a4.9 4.9 0 0 0-.62 1.458A7.7 7.7 0 0 0 9 7.558V11a1 1 0 0 0 1 1zm-6 0a1 1 0 0 0 1-1V8.558a1 1 0 0 0-1-1H4.612q0-.527.062-1.054q.094-.558.31-.992q.217-.434.559-.683q.34-.279.868-.279V3q-.868 0-1.52.372a3.3 3.3 0 0 0-1.085.992a4.9 4.9 0 0 0-.62 1.458A7.7 7.7 0 0 0 3 7.558V11a1 1 0 0 0 1 1z\"/>",
+  "regua-linha": "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"1\" y=\"4.5\" width=\"14\" height=\"7\" rx=\"1.2\"/><path d=\"M4 4.5v3M6.5 4.5v2M9.5 4.5v2M12 4.5v3\"/></g>",
+  "margens-folha": "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"2.2\" y=\"1.2\" width=\"11.6\" height=\"13.6\" rx=\"1.4\"/><path d=\"M5.2 1.6v12.8M10.8 1.6v12.8M2.6 4.4h10.8M2.6 11.6h10.8\" stroke-dasharray=\"1.6 1.6\" stroke-width=\"1\"/></g>",
+  "medir-trecho": "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M1.5 3.5v9M14.5 3.5v9M3.5 8h9M5.8 5.8 3.5 8l2.3 2.2M10.2 5.8 12.5 8l-2.3 2.2\"/></g>",
+  "unidade-medida": "<g fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M2.5 5.2h11M11.2 3l2.3 2.2-2.3 2.2M13.5 10.8h-11M4.8 8.6 2.5 10.8 4.8 13\"/></g>",
   "search": "<path fill=\"currentColor\" d=\"M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001q.044.06.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1 1 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0a5.5 5.5 0 0 1 11 0\"/>",
   "signpost-2": "<path fill=\"currentColor\" d=\"M7 1.414V2H2a1 1 0 0 0-1 1v2a1 1 0 0 0 1 1h5v1H2.5a1 1 0 0 0-.8.4L.725 8.7a.5.5 0 0 0 0 .6l.975 1.3a1 1 0 0 0 .8.4H7v5h2v-5h5a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1H9V6h4.5a1 1 0 0 0 .8-.4l.975-1.3a.5.5 0 0 0 0-.6L14.3 2.4a1 1 0 0 0-.8-.4H9v-.586a1 1 0 0 0-2 0M13.5 3l.75 1l-.75 1H2V3zm.5 5v2H2.5l-.75-1l.75-1z\"/>",
   "skip-forward": "<path fill=\"currentColor\" d=\"M15.5 3.5a.5.5 0 0 1 .5.5v8a.5.5 0 0 1-1 0V8.752l-6.267 3.636c-.52.302-1.233-.043-1.233-.696v-2.94l-6.267 3.636C.713 12.69 0 12.345 0 11.692V4.308c0-.653.713-.998 1.233-.696L7.5 7.248v-2.94c0-.653.713-.998 1.233-.696L15 7.248V4a.5.5 0 0 1 .5-.5M1 4.633v6.734L6.804 8zm7.5 0v6.734L14.304 8z\"/>",
@@ -167,6 +171,10 @@ const POR_ALVO: Record<string, SimboloRibbon> = {
   "#empilhar-pos-textuais": "layers-half",
   "#tema": "moon",
   "#blocos-sempre-abertos": "arrows-vertical",
+  "#reguas-pagina": "regua-linha",
+  "#reguas-margens": "margens-folha",
+  "#reguas-medir": "medir-trecho",
+  "#reguas-unidade": "unidade-medida",
   "#etiqueta-ao-clicar": "hand-index",
   "#etiqueta-ao-passar": "cursor",
   "#colaborar": "person-plus",
@@ -204,6 +212,7 @@ const ALVOS_PRINCIPAIS = new Set([
   // Exibir
   '#zoom-largura', '#zoom-pagina', '#revista', '#empilhar-pretextuais', '#empilhar-capitulos', '#empilhar-pos-textuais',
   '#sincronizar-empilhamento', '#edicao-fluida', '#tema', '#blocos-sempre-abertos',
+  '#reguas-pagina', '#reguas-margens', '#reguas-medir',
   // IA
   '#ia-copiar', '#ia-colar', '#ia-atualizar-arquivos',
 ]);

@@ -19,6 +19,7 @@ import '../../../css/ribbon-editor.css';
 import '../../../css/aparencia-editor.css';
 import '../../../css/bancada.css';
 import '../../../css/abertura-paginas.css';
+import '../../../css/reguas-pagina.css';
 import academicoUrl from '../../../css/academico.css?url';
 import itaUrl from '../../../css/tg-ita.css?url';
 import fapespUrl from '../../../css/fapesp.css?url';

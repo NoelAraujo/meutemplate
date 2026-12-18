@@ -26,6 +26,7 @@ import { normalizarPrancha } from './blocks/prancha.mts';
 import { modeloDaTabela } from './blocks/tabela.mts';
 import { paginar, limparCacheDeMedidas } from './paginar.ts';
 import { criarControleDeZoom } from './ui/zoom.ts';
+import { criarReguasDePagina } from './ui/reguas-pagina.ts';
 import * as st from './state.ts';
 import { definirAtualizadorDaInterface } from './ui/aplicar-resposta-ia.mts';
 import { criarEditor } from './editar.ts';
@@ -77,10 +78,10 @@ import {
 import { criarEditorEtiquetas } from './ui/editor-etiquetas.ts';
 import { paragrafoInicialDeAnalise } from './referencias/paragrafo-analise.mts';
 import { criarBarra } from './app/barra.ts';
-import { criarEdicaoFluida } from './ui/edicao-fluida.ts';
 import { completarFolha } from './ui/completar-folha.ts';
 import { editarFigura } from './ui/figura-edicao.ts';
 import { clicarNoFim } from './ui/clicar-no-fim.ts';
+import { criarEdicaoFluida } from './ui/edicao-fluida.ts';
 import { iniciarModoLatex } from './ui/modo-latex-painel.ts';
 import { alvosDoBloco, marcarSelecao, definirCelulaPrancha, marcarCelulasPrancha, pintarArrastoNaFolha, rolarAteBloco, revelarBloco, garantirNaVista } from './app/selecao.ts';
 import { $, elAbaBlocos, elArea, elBanner, elEstilo, elInspetor, elLista, elLiteral, elPaginas, elPaleta, elVazio } from './app/dom.ts';
@@ -658,7 +659,6 @@ document.addEventListener('artbook:sugestao-composicao', (evento) => {
   renderizar(pendente);
 });
 
-function renderizar({ inspetor = false, documentoTemporario = null, seguir = null }: { inspetor?: boolean; documentoTemporario?: BlocoEstado[] | null; seguir?: string | null } = {}) {
 /** O primeiro trecho de bloco visível no topo da área e a distância dele ao topo. */
 function ancoraDaVista(): { id: string; nth: number; topo: number } | null {
   const area = elArea.getBoundingClientRect();
@@ -683,6 +683,7 @@ function restaurarAncora(ancora: { id: string; nth: number; topo: number } | nul
   if (Math.abs(delta) > 2) elArea.scrollTop += delta;
 }
 
+function renderizar({ inspetor = false, documentoTemporario = null, seguir = null }: { inspetor?: boolean; documentoTemporario?: BlocoEstado[] | null; seguir?: string | null } = {}) {
   const previa = documentoTemporario !== null;
   if (sugestaoCompondo && !previa) {
     // Adiado, não recusado: o documento está íntegro e o desenho sai no fim
@@ -755,16 +756,16 @@ function restaurarAncora(ancora: { id: string; nth: number; topo: number } | nul
   // na soltura, justamente quando o autor está olhando para onde o bloco vai.
   if (previa) estado.piscada = null;
 
-  medir('render.desenharFolhas', () => {
   // O redesenho troca as páginas e muda alturas acima do que está na tela
   // (apagar uma imagem, por exemplo). Sem âncora, a vista fica no mesmo pixel
   // e passa a mostrar páginas adiante: guarda o bloco do topo e o devolve ao lugar.
   const ancora = previa || estado.piscada ? null : ancoraDaVista();
+  medir('render.desenharFolhas', () => {
     if (estado.editor) estado.editor.executarRedesenho(() => folhas.desenharFolhas(resultado.paginas));
     else folhas.desenharFolhas(resultado.paginas);
   });
-  pintarArrastoNaFolha();
   restaurarAncora(ancora);
+  pintarArrastoNaFolha();
   // Prévia do arrasto: o desenho já está na folha, mas quem está com o bloco na
   // mão pode tê-lo levado para outra página — e a vista ficaria na de origem.
   if (previa) {
@@ -904,8 +905,8 @@ const inspetorUI = criarInspetor({
   aoEscolherImagem: imagens.aoEscolherImagem,
   registrarDiagnostico: (evento: unknown) => diagnosticarPerfil(evento as { [x: string]: unknown }),
   aoAdicionarPosTextual: colaboracao.adicionarElementoPosTextual,
-});
   aoMudarEstrutura: colaboracao.publicarEstruturaColaborativa,
+});
 
 // ---------------------------------------------------------------------------
 // Arrastar para reordenar
@@ -939,7 +940,6 @@ elLiteral.addEventListener('click', () => {
 // ---------------------------------------------------------------------------
 // Edição na folha (editar.js): clique no texto e digite
 // ---------------------------------------------------------------------------
-estado.editor = criarEditor({
 completarFolha(elPaginas, elArea, () => estado.tela.rotulos,
   () => !noModoColaborativo() && estado.modoSugerir?.modo !== 'suggest');
 clicarNoFim(elPaginas, () => !noModoColaborativo() || !!estado.salaColaborativa?.editavel);
@@ -957,6 +957,7 @@ editarFigura(elPaginas, elArea, {
     agendarAutoSalvar();
   },
 });
+estado.editor = criarEditor({
   paginas: elPaginas,
   redesenhar: () => renderizar(),
   aoEditar: () => agendarAutoSalvar(),
@@ -1124,6 +1125,14 @@ estado.inserterInline = criarInserterInline({
 // da tela. A criação continua no ponto original: antes do boot e do primeiro
 // desenho, para aplicar imediatamente uma ampliação salva em modo livre.
 controleDeZoom = criarControleDeZoom({
+  area: elArea,
+  paginas: elPaginas,
+  document,
+  window,
+  obterStorage: () => window.localStorage,
+});
+
+criarReguasDePagina({
   area: elArea,
   paginas: elPaginas,
   document,

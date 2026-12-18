@@ -56,6 +56,10 @@ export const ICONES: Record<string, string> = {
   'icone-comentario': '<path d="M4.5 5h15v10.5H11l-4.5 4v-4h-2z"/>',
   'icone-proxima': '<path d="M5 12h13"/><path d="m13.5 7.5 4.5 4.5-4.5 4.5"/>',
   'icone-colar': '<path d="M9 4.5h6v3H9z"/><path d="M6.5 6H5v15h14V6h-1.5"/><path d="M9 12h6M9 16h4"/>',
+  'icone-regua': '<rect x="2.5" y="7" width="19" height="10" rx="1.5"/><path d="M6.5 7v4M10 7v2.5M14 7v2.5M17.5 7v4"/>',
+  'icone-margens': '<rect x="4.5" y="2.5" width="15" height="19" rx="1.5"/><path d="M8.5 3v18M15.5 3v18M5 7h14M5 17h14" stroke-dasharray="2 2"/>',
+  'icone-paquimetro': '<path d="M3.5 6v12M20.5 6v12M6.5 12h11M9.5 9l-3 3 3 3M14.5 9l3 3-3 3"/>',
+  'icone-unidade': '<path d="M4.5 8h15m-3-3 3 3-3 3M19.5 16h-15m3-3-3 3 3 3"/>',
 };
 
 export type PapelDeItem = 'menuitem' | 'menuitemcheckbox' | 'menuitemradio';
@@ -330,8 +334,30 @@ export const MENUS: MenuDaBarra[] = [
         titulo: 'Mantém capítulos, seções e páginas abertos no painel Estrutura',
       },
       'separador',
+      { secao: 'Réguas e medidas' },
+      {
+        id: 'reguas-pagina', rotulo: 'Réguas', icone: 'icone-regua', papel: 'menuitemcheckbox',
+        valor: { id: 'valor-reguas-pagina', texto: 'Desligado' },
+        titulo: 'Exibe réguas somente leitura nas laterais de cada folha (1 página ou lado a lado)',
+      },
+      {
+        id: 'reguas-margens', rotulo: 'Cotas das bordas', icone: 'icone-margens', papel: 'menuitemcheckbox',
+        valor: { id: 'valor-reguas-margens', texto: 'Desligado' },
+        titulo: 'Mostra as medidas reais das margens e da área útil sobre a folha',
+      },
+      {
+        id: 'reguas-medir', rotulo: 'Medir trecho', icone: 'icone-paquimetro', papel: 'menuitemcheckbox',
+        valor: { id: 'valor-reguas-medir', texto: 'Desligado' },
+        titulo: 'Arraste sobre qualquer parte da página para medir dimensões livres (Esc sai)',
+      },
+      {
+        id: 'reguas-unidade', rotulo: 'Unidade da régua', icone: 'icone-unidade',
+        valor: { id: 'valor-reguas-unidade', texto: 'cm' },
+        titulo: 'Alterna a unidade das réguas e cotas entre centímetros (cm) e milímetros (mm)',
+      },
+      'separador',
       { secao: 'Etiquetas LaTeX' },
-      { id: 'etiqueta-ao-clicar', rotulo: 'Editar ao clicar no objeto', icone: 'icone-mouse-clique', papel: 'menuitemradio', marcado: true },
+      { id: 'etiqueta-ao-clicar', rotulo: 'Editar ao duplo clique no objeto', icone: 'icone-mouse-clique', papel: 'menuitemradio', marcado: true },
       { id: 'etiqueta-ao-passar', rotulo: 'Editar ao passar o mouse', icone: 'icone-cursor-passagem', papel: 'menuitemradio' },
     ],
   },
