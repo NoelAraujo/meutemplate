@@ -9,9 +9,10 @@ import {
   casarLeituras, casarPorOrigem, codigoParaFolha, faixasDosLidos, folhaParaCodigo, lerProjeto, origensDe,
   type BlocoLido, type ImagensDoProjeto, type Leitura,
 } from '../latex/projeto-vivo.mts';
-import { aplicarTroca, edicaoSegura, trocaPorOrigem } from '../latex/formula-origem-edicao.mts';
+import {
+  atualizarFormula, deslocarOrigem, doEditor, formulaTocada, lerFormula, origemValida, paraOEditor, soNoCodigo, type OrigemFormula,
+} from '../latex/formula-marcada.mts';
 import { pretextuaisGerados } from '../latex/pretextuais-gerados.mts';
-import { formulaImpressa } from '../latex/formula-impressa.mts';
 import { trechoImpresso } from '../latex/captura-argumentos.mts';
 import { codigoNaLinha, deslocarFonte, deslocarMapa, diferenca, linhaNoCodigo, linhasDaFonte, mapearLinhas, type FonteDaLinha, type LinhaImpressa, type Trecho } from '../latex/linhas-impressas.mts';
 import { blocoDaPeca, pecasDoBloco, reunirParagrafos, trocarPecas, type Peca, type Posicao } from '../latex/paragrafo-impresso.mts';
@@ -33,6 +34,8 @@ export interface Resultado {
   /** Onde a edição da folha caiu no código. */
   onde?: Trecho;
 }
+/** Fórmula de um projeto compilado antes das marcas: a origem era a linha, que não a identifica. */
+const origemPorLinha = ({ origem }: Posicao): boolean => !!origem && 'ordem' in (origem as object);
 const NADA: Resultado = { avisos: [], folhaMudou: false, codigoMudou: false };
 
 export function criarProjetoVivo(aoChegarImagem: () => void) {
@@ -103,13 +106,21 @@ export function criarProjetoVivo(aoChegarImagem: () => void) {
     const juntos = trechos.filter((t) => t.arquivo === arquivo);
     return { arquivo, de: Math.min(...juntos.map(({ de }) => de)), ate: Math.max(...juntos.map(({ ate }) => ate)) };
   };
+  const moverOrigens = (bloco: st.BlocoEstado, mover: (o: OrigemFormula) => OrigemFormula): st.BlocoEstado => {
+    const pos = bloco.dados.posLatex as (Posicao & { pecas?: Peca[] }) | undefined;
+    if (!pos || !pecasDoBloco(bloco).some((p) => origemValida(p.pos.origem))) return bloco;
+    const parte = <T extends Posicao>(p: T): T => (origemValida(p.origem) ? { ...p, origem: mover(p.origem) } : p);
+    const posLatex = { ...parte(pos), ...(pos.pecas ? { pecas: pos.pecas.map(parte) } : {}) };
+    return { ...bloco, dados: { ...bloco.dados, posLatex } };
+  };
   /** Mantém a origem das linhas impressas em dia quando o arquivo ganha ou perde linhas. */
   const acompanhar = (blocos: st.BlocoEstado[], caminho: string, antes: string, depois: string): st.BlocoEstado[] => blocos.map((bloco) => {
     const pos = bloco.dados.posLatex as (Posicao & { pecas?: Peca[] }) | undefined;
     if (!pos) return bloco;
-    const mover = <T extends { fonte?: FonteDaLinha }>(parte: T): T => {
+    const mover = <T extends { fonte?: FonteDaLinha; origem?: unknown }>(parte: T): T => {
       const fonte = parte.fonte && deslocarFonte(parte.fonte, caminho, antes, depois);
-      return fonte === parte.fonte ? parte : { ...parte, fonte };
+      const origem = origemValida(parte.origem) ? deslocarOrigem(parte.origem, caminho, antes, depois) : parte.origem;
+      return fonte === parte.fonte && origem === parte.origem ? parte : { ...parte, fonte, origem };
     };
     const pecas = pos.pecas?.map(mover);
     const posLatex = pecas?.some((peca, i) => peca !== pos.pecas![i]) ? { ...pos, pecas } : mover(pos);
@@ -127,7 +138,17 @@ export function criarProjetoVivo(aoChegarImagem: () => void) {
     }
   };
   /** Compilado antes de o compilador informar a origem das linhas: basta recompilar uma vez. */
-  const semOrigem = (): boolean => !st.doc.blocks.some((b) => pecasDoBloco(b).some(({ pos }) => pos.fonte));
+  const semOrigem = (): boolean => {
+    const pecas = st.doc.blocks.flatMap(pecasDoBloco);
+    return !pecas.some(({ pos }) => pos.fonte) || pecas.some(({ pos }) => origemPorLinha(pos));
+  };
+  /** A fórmula de uma peça da folha, lida do `.tex` como ele está agora. */
+  const formulaDaPeca = (peca: string): ReturnType<typeof lerFormula> => {
+    const bloco = st.doc.blocks.find((b) => b.id === blocoDaPeca(peca));
+    const origem = bloco && pecasDoBloco(bloco).find(({ id }) => id === peca)?.pos.origem;
+    const texto = origemValida(origem) ? textos().get(origem.arquivo) : undefined;
+    return origemValida(origem) && texto !== undefined ? lerFormula(texto, origem) : null;
+  };
   /** O primeiro arquivo que mudou e o trecho novo dele. */
   const ondeMudou = (antes: Map<string, string | undefined>): Trecho | undefined => {
     for (const [arquivo, texto] of textos()) {
@@ -240,18 +261,47 @@ export function criarProjetoVivo(aoChegarImagem: () => void) {
       const bloco = compilado() ? st.doc.blocks.find((b) => b.id === blocoDaPeca(id)) : undefined;
       if (!bloco) return undefined;
       if (gerados.has(bloco.id)) return gerados.get(bloco.id) ?? undefined;
+      const formula = id === bloco.id ? null : formulaDaPeca(id);
+      if (formula) return { arquivo: formula.arquivo, de: formula.de, ate: formula.ate };
       const arquivos = textos();
       const achado = trechoDoParagrafo(bloco, (peca) => (id === bloco.id || id === peca ? trechoImpresso(peca, mapaDasLinhas(), linhas, arquivos) : undefined));
       if (achado) return achado;
       const fonte = pecasDoBloco(bloco).find((peca) => peca.pos.fonte && (id === bloco.id || id === peca.id))?.pos.fonte;
       return fonte && linhasDaFonte(fonte, arquivos);
     },
+    /** O LaTeX de uma fórmula da folha, pronto para o editor de equações. */
+    formula(peca: string): { tex: string } | { aviso: string } {
+      garantir();
+      const formula = formulaDaPeca(peca);
+      if (!formula) return { aviso: 'Não encontrei mais esta fórmula no .tex. Recompile para ligar a página ao código.' };
+      const motivo = soNoCodigo(formula);
+      if (motivo) return { aviso: `Esta fórmula ${motivo}. Edite no código.` };
+      return { tex: paraOEditor(formula) };
+    },
+    /** Editor de equações → `.tex`: troca só o interior desta fórmula, e a folha acompanha. */
+    gravarFormula(peca: string, escrito: string): Resultado {
+      const formula = formulaDaPeca(peca);
+      const tex = formula && doEditor(formula, escrito);
+      if (!formula || tex === null) return { ...NADA, avisos: ['Não gravei a fórmula: o resultado quebraria o .tex. Edite no código.'] };
+      const fonte = textos().get(formula.arquivo)!;
+      const r = this.escrever(formula.arquivo, fonte.slice(0, formula.de) + tex + fonte.slice(formula.ate));
+      return { ...r, onde: { arquivo: formula.arquivo, de: formula.de, ate: formula.de + tex!.length } };
+    },
     /** Código → folha. */
     escrever(caminho: string, texto: string): Resultado {
       garantir();
-      const antes = arquivosDoProjeto(st.doc.blocks).get(caminho)?.texto;
+      let antes = arquivosDoProjeto(st.doc.blocks).get(caminho)?.texto;
       if (antes === texto) return NADA;
-      const formula = compilado() && antes !== undefined ? formulaImpressa(st.doc.blocks.filter(b => !gerados.has(b.id)), caminho, antes, texto) : undefined;
+      if (compilado() && antes?.includes('\r\n') && !texto.includes('\r')) {
+        // O editor de código só usa \n: sem este passo, a primeira tecla mudaria todas as linhas de uma vez.
+        const linhas = antes.replaceAll('\r\n', '\n');
+        const encurtar = (n: number): number => n - (antes!.slice(0, n).split('\r\n').length - 1);
+        guardar(escreverArquivo(st.doc.blocks, caminho, linhas).map((bloco) => moverOrigens(bloco, (o) => (
+          o.arquivo === caminho ? { ...o, de: encurtar(o.de), ate: encurtar(o.ate) } : o))));
+        mapa = null;
+        antes = linhas;
+      }
+      const formula = compilado() && antes !== undefined ? formulaTocada(st.doc.blocks, caminho, antes, texto) : undefined;
       const linha = formula === undefined && compilado() && antes !== undefined ? codigoNaLinha(antes, texto, caminho, mapaDasLinhas(), linhas) : null;
       // A mudança atravessa linhas impressas: procura no parágrafo inteiro.
       const paragrafo = formula === undefined && !linha && compilado() && antes !== undefined ? codigoNaLinha(antes, texto, caminho, new Map(st.doc.blocks.flatMap((b) => {
@@ -266,14 +316,16 @@ export function criarProjetoVivo(aoChegarImagem: () => void) {
         const trecho = mapa?.get(linha.id);
         if (trecho) mapa!.set(linha.id, { ...trecho, vazioEm: linha.vazioEm });
       }
-      const atualizado = formula ?? paragrafo;
-      if (atualizado) {
-        st.updateDados(atualizado.id, 'texto', atualizado.texto);
-        if (formula) st.updateDados(formula.id, 'posLatex', formula.posLatex);
-        retratar(st.doc.blocks.find((b) => b.id === atualizado.id)!);
+      const atualizados = formula ? atualizarFormula(st.doc.blocks, formula, texto) : [];
+      for (const { id, texto: novo, posLatex } of atualizados) {
+        st.updateDados(id, 'texto', novo);
+        st.updateDados(id, 'posLatex', posLatex);
       }
+      if (paragrafo) st.updateDados(paragrafo.id, 'texto', paragrafo.texto);
+      const tocados = new Set([...atualizados.map(({ id }) => id), ...(paragrafo ? [paragrafo.id] : [])]);
+      for (const bloco of st.doc.blocks) if (tocados.has(bloco.id)) retratar(bloco);
       const r = reler();
-      return linha || atualizado ? { ...r, folhaMudou: true } : r;
+      return linha || tocados.size ? { ...r, folhaMudou: true } : r;
     },
     /** Arquivo criado, renomeado, movido ou excluído. */
     trocarArquivos(blocos: st.BlocoEstado[], novoPrincipal?: string): Resultado {
@@ -292,6 +344,7 @@ export function criarProjetoVivo(aoChegarImagem: () => void) {
       if (compilado()) {
         let blocos = st.doc.blocks;
         const avisos: string[] = [];
+        const repor = new Map<string, string>();
         for (const bloco of st.doc.blocks) {
           if (gerados.has(bloco.id)) continue;
           const antes = paragrafos.get(bloco.id);
@@ -300,17 +353,10 @@ export function criarProjetoVivo(aoChegarImagem: () => void) {
           const fontes = new Map([...arquivosDoProjeto(blocos)].map(([c, a]) => [c, a.texto]));
           const origem = (id: string): Trecho | undefined => (blocos === st.doc.blocks ? trechoImpresso(id, mapaDasLinhas(), linhas, antesDaFolha) : undefined);
           const mudadas = pecasDoBloco(bloco).filter(({ id, texto }) => linhas.get(id) !== texto);
-          // Fórmula com origem (arquivo, linha, ordem): só o intervalo dela muda; sem intervalo seguro, não escreve.
-          const formula = mudadas.length > 0 && mudadas.every((m) => m.pos.origem && m.pos.formula !== undefined && m.pos.formula === mudadas[0].pos.formula)
-            ? mudadas[0].pos : undefined;
-          if (formula) {
-            const interno = pecasDoBloco(bloco).filter((p) => p.pos.formula === formula.formula).map((p) => p.texto).join('')
-              .trim().replace(/^\$(.*)\$$/su, '$1');
-            const irmas = st.doc.blocks.flatMap((b) => pecasDoBloco(b).filter((p) => p.pos.formula !== undefined && p.pos.origem).map((p) => p.pos.origem!));
-            const t = edicaoSegura(formula.origem!, irmas, interno) ? trocaPorOrigem(fontes, formula.origem!, interno) : null;
-            if (t) blocos = escreverArquivo(blocos, t.arquivo, aplicarTroca(fontes.get(t.arquivo)!, t));
-            else { recusados.add(bloco.id); avisos.push('Não gravei esta fórmula no .tex (vários fragmentos, nome de função, várias linhas ou $$). O texto digitado foi mantido; faça a edição no código.'); }
-            if (t) retratar(bloco);
+          // Uma fórmula não se digita na página: os glifos não dizem qual era o LaTeX. Volta o que estava.
+          if (mudadas.length && mudadas.every(({ pos }) => pos.origem)) {
+            for (const { id } of mudadas) repor.set(id, linhas.get(id)!);
+            avisos.push(mudadas.some(({ pos }) => origemPorLinha(pos)) ? 'Recompile o projeto uma vez para editar as fórmulas na página.' : 'Para mudar a fórmula, clique nela.');
             continue;
           }
           const onde = mudadas.length === 1 ? origem(mudadas[0].id) : undefined;
@@ -319,7 +365,8 @@ export function criarProjetoVivo(aoChegarImagem: () => void) {
             ?? linhaNoCodigo(fontes, antes, agora, trechoDoParagrafo(bloco, origem));
           if (troca) {
             const fonte = arquivosDoProjeto(blocos).get(troca.arquivo)!.texto!;
-            blocos = escreverArquivo(blocos, troca.arquivo, fonte.slice(0, troca.de) + troca.texto + fonte.slice(troca.ate));
+            const novo = fonte.slice(0, troca.de) + troca.texto + fonte.slice(troca.ate);
+            blocos = acompanhar(escreverArquivo(blocos, troca.arquivo, novo), troca.arquivo, fonte, novo);
           }
           else { recusados.add(bloco.id); avisos.push('Não encontrei no .tex de onde vem esta linha. Faça a edição no código.'); }
           retratar(bloco);
@@ -331,7 +378,8 @@ export function criarProjetoVivo(aoChegarImagem: () => void) {
           guardar(blocos);
           vista = textos();
         }
-        return { avisos: [...new Set(avisos)], codigoMudou, folhaMudou, onde: ondeMudou(antesDaFolha) };
+        if (repor.size) escreverPecas(repor);
+        return { avisos: [...new Set(avisos)], codigoMudou, folhaMudou: folhaMudou || repor.size > 0, onde: ondeMudou(antesDaFolha) };
       }
       const r = folhaParaCodigo(st.doc.blocks, lidos, (blocos) => ler(blocos).blocos, recusados);
       for (const chave of r.recusados) recusados.add(chave);

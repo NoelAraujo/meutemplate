@@ -82,7 +82,7 @@ for (const nome of arquivosBrotli) {
   await writeFile(caminho + '.br', brotliCompressSync(await readFile(caminho),
     {params:{[constants.BROTLI_PARAM_QUALITY]:5}}));
 }
-for (const nome of ['compilar.js','suplementos.js','captura.tex','capture.lua','medidas.tex','ornamentos.lua']) {
+for (const nome of ['compilar.js','suplementos.js','marcas.js','marcas.tex','marcar.lua','captura.tex','capture.lua','medidas.tex','ornamentos.lua']) {
   digest.update(await readFile(join(destino,nome)));
 }
 const suplementos = join(base,'public/tex-suplementos');

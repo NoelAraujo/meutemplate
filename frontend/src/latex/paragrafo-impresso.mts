@@ -20,8 +20,8 @@ export interface Posicao {
   caixa?: [esquerda: number, direita: number, alinha: string, entrelinha: number];
   hifen?: boolean; fonte?: FonteDaLinha; glifos?: [number, number, number];
   font?: string; color?: string; formula?: number; latex?: string;
-  /** Fórmula em linha: arquivo, linha e ordem (0-based) dela na linha do fonte. */
-  origem?: { arquivo: unknown; linha: unknown; ordem: number };
+  /** Letra de fórmula: o interior dela no `.tex` (ver `formula-marcada.mts`). */
+  origem?: unknown;
   bold?: boolean; italico?: boolean; mono?: boolean; smallcaps?: boolean;
 }
 /** `de` e `ate` são o lugar da peça no texto atual do bloco. */
@@ -118,6 +118,24 @@ export function trocarPecas(bloco: BlocoEstado, novos: ReadonlyMap<string, strin
     return { ...peca, de, ate: texto.length };
   });
   return { texto: texto + antes.slice(cursor), posLatex: { ...pos, pecas } };
+}
+
+/** Junta num texto só várias peças que são uma coisa só (os pedaços de uma fórmula): a `dona` fica com ele. */
+export function trocarTrecho(bloco: BlocoEstado, pecas: ReadonlySet<number>, dona: number, novo: string): { texto: string; posLatex: PosicaoDoBloco } {
+  const antes = String(bloco.dados.texto ?? '');
+  const pos = posicao(bloco.dados)!;
+  if (!pos.pecas) return { texto: dona < 0 ? '' : novo, posLatex: { original: antes, ...pos } };
+  let texto = '';
+  let cursor = 0;
+  const novas = pos.pecas.map((peca, i) => {
+    // O espaço entre dois pedaços da fórmula sai junto com eles.
+    if (!(pecas.has(i) && pecas.has(i - 1))) texto += antes.slice(cursor, peca.de);
+    cursor = peca.ate;
+    const de = texto.length;
+    texto += i === dona ? novo : pecas.has(i) ? '' : antes.slice(peca.de, peca.ate);
+    return { ...peca, de, ate: texto.length };
+  });
+  return { texto: texto + antes.slice(cursor), posLatex: { ...pos, pecas: novas } };
 }
 
 export interface PedacoImpresso {

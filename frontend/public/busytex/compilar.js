@@ -1,4 +1,4 @@
-importScripts('busytex_biber.js','busytex_pipeline.js','suplementos.js');
+importScripts('busytex_biber.js','busytex_pipeline.js','suplementos.js','marcas.js');
 
 // O biber original achata os caminhos dos arquivos de bibliografia na raiz do
 // diretório de trabalho, o que quebra projetos com subpastas. Reimplementamos o
@@ -155,6 +155,15 @@ function aplicarEquacoesNasLinhas(pages,fonte) {
   return pages;
 }
 
+/** Troca o número da marca pela fórmula do fonte: arquivo e intervalo do interior dela. */
+function apontarFormulas(pages,formulas) {
+  for (const {lines} of pages) for (const linha of lines) {
+    const alvo=formulas?.[linha.mark-1];
+    if (alvo) linha.origem={arquivo:alvo[0],de:alvo[1],ate:alvo[2]};
+    delete linha.mark;
+  }
+}
+
 async function ler(nome) {
   const r = await fetch(url(nome));
   if (!r.ok) throw Error('Falha ao carregar ' + nome);
@@ -194,6 +203,8 @@ async function compilar({files,main,id}) {
     const avisos = [];
     files = files.filter(f=>f.path!==pasta+'arvore.json');
     const presentes = new Set(files.map(f=>f.path));
+    // Os intervalos das fórmulas valem no texto que o editor guarda, antes de qualquer ajuste daqui.
+    const originais = files.map(f=>({...f}));
     let projeto = '';
     for (const f of files.filter(f=>/\.(tex|sty|cls)$/i.test(f.path))) {
       const original = decoder.decode(f.contents);
@@ -221,16 +232,35 @@ async function compilar({files,main,id}) {
     if(typeof adicionarSuplementos==='function') await adicionarSuplementos(files,projeto,pasta,url);
     const compat = /\\pdfcompresslevel\b/.test(projeto) ? '\\RequirePackage{luatex85}\n' : '';
     const injetado = hook.replace('\\input{medidas.tex}',()=>sonda+'\n');
-    // As linhas acrescentadas aqui deslocariam a origem que a captura informa para cada linha impressa.
-    const acrescentadas = (compat + injetado).split('\n').length - 1;
-    const desconto = `\\directlua{if descontarLinhasMT then descontarLinhasMT(${acrescentadas}) end}`;
-    principal.contents = encoder.encode(compat + fonte.slice(0,offset) + injetado + desconto + fonte.slice(offset+inicio[1].length));
+    const corpo = fonte.slice(offset+inicio[1].length);
+    const quebras = texto => texto.split('\n').length - 1;
+    const fonteOriginal = new TextDecoder('utf-8',{ignoreBOM:true}).decode(originais.find(f=>f.path===main).contents);
+    const inicioOriginal = fonteOriginal.length-corpo.length;
+    let marcas = null;
+    if (typeof marcarFormulas==='function' && fonteOriginal.endsWith(corpo)) {
+      const [gancho,marcar] = await Promise.all(['marcas.tex','marcar.lua'].map(ler));
+      marcas = marcarFormulas(originais,main,inicioOriginal,quebras(compat+gancho+injetado));
+      if (marcas) Object.assign(marcas,{marcar,gancho:gancho.replace('MTTOTAL',String(marcas.formulas.length))});
+    }
+    const prepararPrincipal = () => {
+      const antes = compat + (marcas?.gancho ?? '') + injetado;
+      // Com marcas, o que vem na mesma linha de \begin{document} começa uma linha: a coluna dele é conhecida.
+      const quebra = marcas && /^[^\n]*\S/.test(corpo) ? '%\n' : '';
+      // As linhas acrescentadas aqui deslocariam a origem que a captura informa para cada linha impressa.
+      const desconto = `\\directlua{if descontarLinhasMT then descontarLinhasMT(${quebras(antes+quebra)}) end}`;
+      principal.contents = encoder.encode(compat + fonte.slice(0,offset) + (marcas?.gancho ?? '') + injetado + desconto + quebra + corpo);
+    };
+    prepararPrincipal();
     emitirProgresso('motor', 'Carregando o motor LaTeX…', {fase: 'preparacao'});
     const packs = [url('mini/texlive-mini.js')];
     const engine = motor ??= new BusytexPipeline(url('mini/busytex.js'),url('mini/busytex.wasm'),packs,packs,[],()=>{},()=>{},true,BusytexPipeline.ScriptLoaderWorker,url('biber.js'),url('biber.wasm'),url('biber.data'));
     const module = await engine.Module;
     module.FS.writeFile('/capture.lua',capture);
     module.FS.writeFile('/ornamentos.lua',ornamentos);
+    if (marcas) {
+      module.FS.writeFile('/marcas.lua',marcas.lua);
+      module.FS.writeFile('/marcar.lua',marcas.marcar);
+    }
     // _run_cmd original: o método é trocado abaixo, então guardamos a referência antes.
     const run = BusytexPipeline.prototype._run_cmd.bind(engine);
     // O máximo real de passagens TeX é a inicial + o laço de rerun do pipeline.
@@ -314,6 +344,14 @@ async function compilar({files,main,id}) {
       } finally { incremental=false; }
     }
     if(!result) result=await completa();
+    if(result.exit_code&&marcas) {
+      // As marcas não podem impedir a compilação, nem aparecer na mensagem de um erro do documento.
+      console.warn('Compilação com marcas de fórmula falhou; repetindo sem elas.',String(result.logs?.at(-1)?.log||result.log||'').split(/^!  ==> /m)[0].slice(-1500));
+      marcas=null;
+      prepararPrincipal();
+      entradas.set(main,principal.contents);
+      result=await completa();
+    }
     const last = result.logs?.at(-1) || {};
     const fs=(await engine.Module).FS;
     if(result.exit_code || !fs.analyzePath('arvore.json').exists) throw Error(String(last.log||last.stdout||last.stderr||result.log||`Compilação encerrou com código ${result.exit_code}.`).split(/^!  ==> /m)[0].split(/Here is how much of LuaTeX/m)[0].trim().slice(-1100));
@@ -326,6 +364,7 @@ async function compilar({files,main,id}) {
     const fontes = lerFontes(saida);
     const cores = lerCores(saida);
     aplicarEquacoesNasLinhas(pages,fonte);
+    apontarFormulas(pages,marcas?.formulas);
     anterior={main,entradas,auxiliares:capturarAuxiliares(fs,engine.project_dir,entradas)};
     emitirProgresso('finalizacao', 'Finalizando a importação…', {fase: 'pos-processamento'});
     postMessage({pages,medidas,fontes,cores,avisos,id});

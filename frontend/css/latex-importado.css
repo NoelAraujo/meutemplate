@@ -92,6 +92,8 @@ html[data-css-latex] .capa-data:empty::before { content: none; }
   :is(.linha-latex, .par-latex)[data-fonte-latex="cursor"] { font-family: 'TeX Gyre Cursor', monospace; }
   :is(.linha-latex, .par-latex)[data-fonte-latex="mono"] { font-family: 'Bitstream Vera Sans Mono', 'DejaVu Sans Mono', monospace; }
 
+  #paginas .par-latex:not([data-gerado-latex]) [data-formula-latex] { cursor: pointer; }
+  #paginas .par-latex:not([data-gerado-latex]) [data-formula-latex]:hover { background: color-mix(in srgb, #5267d8 14%, transparent); }
   #paginas .par-latex:focus { z-index: 2; outline: none; }
   :root:not([data-edicao-fluida]) #paginas .par-latex:focus { outline: 1px solid #5876a8; outline-offset: 2px; }
 }

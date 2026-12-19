@@ -19,6 +19,7 @@ import * as st from '../state.ts';
 import { noModoColaborativo } from '../cola/modo.ts';
 import { abrirCadeia, fecharCadeia, medir } from '../perf.mts';
 import type { BlocoEstado } from '../state.ts';
+import type { FonteDeFormulas } from '../matematica.ts';
 import { gerarBib, gerarTeX } from '../exportar.ts';
 import { pacoteDoPerfil } from '../perfis/exportacao-latex.mts';
 import { alvosDoBloco, destacarNaFolha } from '../app/selecao.ts';
@@ -166,6 +167,8 @@ interface Dependencias {
   numeros: () => Map<string, unknown>;
   /** Repinta só a seleção (lista, inspetor, realce na folha), sem recompor as páginas. */
   mostrarSelecao: () => void;
+  /** Liga o editor de equações às fórmulas das páginas compiladas. */
+  ligarFormulas: (fonte: FonteDeFormulas) => void;
 }
 
 const ler = (chave: string): string | null => { try { return localStorage.getItem(chave); } catch { return null; } };
@@ -479,17 +482,17 @@ export function iniciarModoLatex(deps: Dependencias): void {
   }
 
   /** Leva ao painel o que mudou na folha. `seguir` acompanha a seleção até o arquivo dela. */
-  function escreverDaFolha(seguir: boolean): void {
+  function escreverDaFolha(seguir: boolean, gravado?: Resultado['onde']): void {
     if (compilando) return;
     const importado = importadoEm();
     const trocou = documento !== null && documento !== importado;
     documento = importado;
-    let onde: Resultado['onde'];
+    let onde = gravado;
     if (vivo.ativo()) {
       const r = vivo.sincronizarFolha();
       if (r.avisos.length) (ligado() ? definirEstado : avisoRapido)(r.avisos.join(' '));
       else if (r.codigoMudou) definirEstado('');
-      onde = r.onde;
+      onde = r.onde ?? onde;
       if (r.folhaMudou) renderizarFolha();
     }
     if (!ligado()) return;
@@ -1395,6 +1398,22 @@ export function iniciarModoLatex(deps: Dependencias): void {
   // ms num documento grande) vem depois. Escutar a digitação encurta o caminho folha → código.
   area.addEventListener('input', (evento) => {
     if (evento.target instanceof Element && evento.target.closest('[data-campo]')) agendarDaFolha();
+  });
+
+  deps.ligarFormulas({
+    abrir(peca) {
+      if (compilando || !vivo.ativo() || !vivo.compilado()) return null;
+      concluirEdicao();
+      const formula = vivo.formula(peca);
+      if ('aviso' in formula) { avisoRapido(formula.aviso); return null; }
+      return formula.tex;
+    },
+    gravar(peca, tex) {
+      const r = vivo.gravarFormula(peca, tex);
+      if (r.avisos.length) { avisoRapido(r.avisos.join(' ')); return; }
+      if (r.folhaMudou) renderizarFolha();
+      escreverDaFolha(false, r.onde);
+    },
   });
 
   // Clicar não redesenha a página: sem isto o código ficaria só na posição aproximada da rolagem.

@@ -83,35 +83,15 @@ end
 local direto=node.direct
 local arquivos={}
 local entrelinhas={}
-local parAtributo, ordemAtributo, mathOrdAtributo, parId
-local mathOrdPorId={}
-local mathContagem={}
-local ordenarFormulas
+local parAtributo, ordemAtributo, parId
 local comprimentos={}
--- Ordem de cada fórmula em linha dentro da mesma (arquivo, linha) do fonte: 0,1,2…
--- Corre também no hpack (legenda de uma linha é uma hbox, sem quebra de parágrafo); quem já tem ordem fica.
-ordenarFormulas=function(head)
- for m in node.traverse_id(ids.m,head) do
-  if m.subtype==0 and node.get_attribute(m,mathOrdAtributo)==nil then
-   local arq,lin=direto.get_synctex_fields(direto.todirect(m))
-   if arq and arq~=0 then
-    local chave=arq..':'..lin
-    local o=mathContagem[chave] or 0
-    mathContagem[chave]=o+1
-    node.set_attribute(m,mathOrdAtributo,o)
-   end
-  end
- end
-end
 if luatexbase and luatexbase.new_attribute and tex.set_synctex_mode then
  tex.set_synctex_mode(2)
  parAtributo=luatexbase.new_attribute('meutemplate.paragrafo')
  ordemAtributo=luatexbase.new_attribute('meutemplate.ordem')
- mathOrdAtributo=luatexbase.new_attribute('meutemplate.mathord')
  parId=0
  local function anotarArquivo() arquivos[tex.get_synctex_tag()]=status.filename end
  luatexbase.add_to_callback('insert_local_par',anotarArquivo,'meutemplate.arquivo')
- luatexbase.add_to_callback('hpack_filter',function(head) ordenarFormulas(head); return true end,'meutemplate.mathord')
  luatexbase.add_to_callback('pre_linebreak_filter',function(head)
   anotarArquivo()
   parId=parId+1
@@ -125,7 +105,6 @@ if luatexbase and luatexbase.new_attribute and tex.set_synctex_mode then
    node.set_attribute(n,ordemAtributo,ordem)
   end
   comprimentos[parId]=ordem
-  ordenarFormulas(head)
   return true
  end,'meutemplate.paragrafo')
 end
@@ -160,8 +139,23 @@ local function imagemDaCaixa(n)
  if imageAttrMT then return imagesMT[node.has_attribute(n,imageAttrMT)] end
  return imagesMT[n.index]
 end
+-- A fórmula do fonte que gerou a letra (ver marcas.js) e o número desta aparição dela na página.
+-- Depois de uma quebra de linha, e numa equação em bloco, não há nó de matemática: vale a marca.
+-- Cada célula de um alinhamento ou matriz é uma fórmula para o TeX; para quem edita, a equação é uma só.
+-- A marca de um alinhamento vem de fora dele e alcança também o texto que não é matemática (\intertext).
+local ultimaMarca,ultimaFormula
+local function identificar(n,formula)
+ local marca=marcasMT and node.get_attribute(n,marcasMT.attr)
+ local bloco=marca and marcasMT.bloco[marca]
+ if not marca or (bloco=='alinhado' and not formula) then return formula end
+ if marca==ultimaMarca and (bloco or not formula) then formula=ultimaFormula
+ elseif not formula then mathId=mathId+1; formula=mathId end
+ ultimaMarca,ultimaFormula=marca,formula
+ return formula,marca
+end
 local function walk(box,x,y,acc,formula,linha)
  local vertical=box.id==ids.v
+ local externa=formula
  for n in node.traverse(box.list) do
   local advance=0
   local color=ornament(n,box,x,y,vertical,rules)
@@ -172,7 +166,7 @@ local function walk(box,x,y,acc,formula,linha)
     figures[#figures+1]=string.format('{"name":"%s"%s,"x":%.3f,"y":%.3f,"w":%.3f,"h":%.3f}',esc(im.name),pagina,(originX+x)*unit,(originY+y-(vertical and 0 or im.h))*unit,im.w*unit,im.h*unit)
    end
   elseif n.id==ids.m then
-   if n.subtype==0 then mathId=mathId+1; formula=mathId; mathOrdPorId[mathId]=mathOrdAtributo and node.get_attribute(n,mathOrdAtributo) or nil else formula=nil end
+   if n.subtype~=0 then formula=externa elseif not formula then mathId=mathId+1; formula=mathId end
    advance=n.surround or 0
   end
   if n.id==ids.h or n.id==ids.v then
@@ -189,7 +183,8 @@ local function walk(box,x,y,acc,formula,linha)
    if parAtributo then arquivo,fonte=direto.get_synctex_fields(direto.todirect(n)) end
    -- Letras dentro de caixas na linha (chamada de nota, \mbox) não têm o atributo: vale o da linha.
    if linha and parAtributo then linha.par=linha.par or node.get_attribute(n,parAtributo) end
-   acc[#acc+1]={ordem=ordemAtributo and node.get_attribute(n,ordemAtributo),linha=linha,arquivo=arquivo,fonte=fonte,hifen=parAtributo and hifenDeQuebra(n),x=x+n.xoffset,y=y-n.yoffset,color=color,text=glyphText(f,n.char),width=n.width,size=f.size,formula=formula,font=f.name,fontName=f.psname or f.fullname or f.name,fontId=n.font}
+   local aparicao,marca=identificar(n,formula)
+   acc[#acc+1]={marca=marca,ordem=ordemAtributo and node.get_attribute(n,ordemAtributo),linha=linha,arquivo=arquivo,fonte=fonte,hifen=parAtributo and hifenDeQuebra(n),x=x+n.xoffset,y=y-n.yoffset,color=color,text=glyphText(f,n.char),width=n.width,size=f.size,formula=aparicao,font=f.name,fontName=f.psname or f.fullname or f.name,fontId=n.font}
    advance=n.width
   elseif n.id==ids.d and n.replace then
    advance=walk({list=n.replace,glue_order=box.glue_order,glue_sign=box.glue_sign,glue_set=box.glue_set},x,y,acc,formula,linha)-x
@@ -320,8 +315,8 @@ local function groupGlyphs(glyphs)
   table.sort(row.glyphs,function(a,b) return a.x<b.x end)
   local prev
   for _,g in ipairs(row.glyphs) do
-   if not prev or g.x-prev.x-prev.width>g.size or prev.formula~=g.formula or prev.color~=g.color or prev.fontId~=g.fontId or prev.linha~=g.linha or interrompido(leitura,prev,g) then
-    prev={x=g.x,y=g.y,color=g.color,text=g.text,width=g.width,size=g.size,formula=g.formula,font=g.font,fontName=g.fontName,fontId=g.fontId,linha=g.linha,origens={}}; lines[#lines+1]=prev
+   if not prev or g.x-prev.x-prev.width>g.size or prev.formula~=g.formula or prev.marca~=g.marca or prev.color~=g.color or prev.fontId~=g.fontId or prev.linha~=g.linha or interrompido(leitura,prev,g) then
+    prev={x=g.x,y=g.y,color=g.color,text=g.text,width=g.width,size=g.size,formula=g.formula,marca=g.marca,font=g.font,fontName=g.fontName,fontId=g.fontId,linha=g.linha,origens={}}; lines[#lines+1]=prev
    else
     local gap=g.x-(prev.x+prev.width)
     if gap>prev.size*0.18 then prev.text=prev.text..' ' end
@@ -348,7 +343,7 @@ function dumpbox(b)
  for _,v in ipairs(lines) do
   a[#a+1]=string.format(
    '{"color":"%s","formula":%d%s,"x":%.3f,"y":%.3f,"width":%.3f,"text":"%s","size":%.3f,"font":"%s","fontName":"%s"%s}',
-   v.color,v.formula or 0,(v.formula and mathOrdPorId[v.formula]) and string.format(',"mathOrd":%d',mathOrdPorId[v.formula]) or '',(v.x+originX)*unit,(v.y+originY)*unit,v.width*unit,
+   v.color,v.formula or 0,v.marca and string.format(',"mark":%d',v.marca) or '',(v.x+originX)*unit,(v.y+originY)*unit,v.width*unit,
    esc(v.text),v.size*unit,esc(v.font),esc(v.fontName),origemEmJson(v))
  end
  pages[#pages+1]=string.format('{"width":%.3f,"height":%.3f,"figures":[%s],"rules":[%s],"lines":[%s]}',tex.pagewidth/65536*72/72.27,tex.pageheight/65536*72/72.27,table.concat(figures,','),table.concat(rules,','),table.concat(a,','))

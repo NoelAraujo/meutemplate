@@ -1,0 +1,16 @@
+% Identidade das fórmulas (ver marcas.js). Cada marca é um caractere ativo que só grava um atributo.
+\newattribute\mtattr
+\directlua{marcasAttrMT=\number\allocationnumber;dofile("/marcas.lua");dofile("/marcar.lua")}
+\newcount\mtn \newcount\mtcar
+\def\mtdefine{\mtcar=\numexpr983040+\mtn\relax\global\catcode\mtcar=13 \begingroup\lccode`\~=\mtcar \lowercase{\endgroup\protected\xdef~}{\mtattr=\the\mtn\relax}}
+\mtn=0 \loop\ifnum\mtn<MTTOTAL \advance\mtn1 \mtdefine\repeat
+% O fim só aparece depois de \end{align} e parentes, que ignoram o espaço seguinte.
+\global\catcode983040=13 \begingroup\lccode`\~=983040 \lowercase{\endgroup\protected\gdef~}{\mtattr=-2147483647\relax\ignorespaces}
+\makeatletter
+\@ifpackageloaded{hyperref}{\def\pdfstringdefPostHook#1{\xdef#1{\directlua{marcasMT.limpar("\luaescapestring{\detokenize\expandafter{#1}}")}}}}{}
+\def\MTtag#1{\MTmaketag{\mtattr=-2147483647\relax#1}}
+% O número da equação é do comando, não da fórmula.
+\AtBeginDocument{\directlua{marcasMT.ligar()}%
+  \ifdefined\maketag@@@\let\MTmaketag\maketag@@@\let\maketag@@@\MTtag\fi
+  \ifdefined\@eqnnum\let\MTeqnnum\@eqnnum\def\@eqnnum{{\mtattr=-2147483647\relax\MTeqnnum}}\fi}
+\makeatother

@@ -1377,6 +1377,7 @@ async function carregarDocumento(doc: DocumentoSerializavel) {
       }, avisoRapido);
     });
     iniciarModoLatex({
+      ligarFormulas: (fonte) => estado.editorMat?.ligarFonte(fonte),
       renderizar: (opcoes) => renderizar(opcoes),
       numeros: () => estado.tela.numeros,
       mostrarSelecao: () => {

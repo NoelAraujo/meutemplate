@@ -56,6 +56,9 @@ interface AlvoMatematico {
   indice: number | null;
   tex: string;
   exibicao: boolean;
+  /** Fórmula de projeto importado: a peça da folha e a aparição a que ela pertence. */
+  peca?: string;
+  chave?: string;
 }
 
 interface CampoMath extends HTMLElement {
@@ -242,18 +245,26 @@ export function contarMatematica(texto: string): number {
  * @param {(mensagem:string) => void} opcoes.aoFalhar o MathLive não baixou
  * @returns {{fechar:Function, aberto:Function}}
  */
+/** Fórmulas cujo LaTeX não mora no bloco, e sim nos arquivos de um projeto importado. */
+export interface FonteDeFormulas {
+  /** O LaTeX da fórmula dona desta peça da folha, ou `null` (quem responde já explicou por quê). */
+  abrir(peca: string): string | null;
+  gravar(peca: string, tex: string): void;
+}
+
 export function criarEditorMatematico({ paginas, redesenhar, aoSelecionar, aoFalhar }: {
   paginas: HTMLElement;
   redesenhar: () => void;
   aoSelecionar?: (id: string | undefined) => void;
   aoFalhar?: (mensagem: string) => void;
-}): { fechar: (gravar?: boolean) => void; aberto: () => boolean; reancorar: () => void; abrirBloco: (id: string) => void } {
+}): { fechar: (gravar?: boolean) => void; aberto: () => boolean; reancorar: () => void; abrirBloco: (id: string) => void; ligarFonte: (fonte: FonteDeFormulas) => void } {
   const painel = elementoObrigatorio<HTMLElement>('mat-painel');
   const campo = elementoObrigatorio<CampoMath>('mat-campo');
   const lixeira = elementoObrigatorio<HTMLElement>('mat-remover');
   const elFigura = document.getElementById('mat-figura');
   let alvo: AlvoMatematico | null = null;
   let rascunho = '';
+  let fonte: FonteDeFormulas | null = null;
   let retangulo: DOMRect | null = null;
 
   // --- figura da equação (Plotly) ------------------------------------------
@@ -346,12 +357,12 @@ export function criarEditorMatematico({ paginas, redesenhar, aoSelecionar, aoFal
     // assim a caixa gruda na equação e a rolagem leva as duas juntas.
     // **Sem clamp na janela** — é o que prendia o painel no canto ao rolar.
     const area = paginas.closest<HTMLElement>('.area') ?? painel.parentElement;
-    const ar = area?.getBoundingClientRect() ?? { left: 0, top: 0 };
+    const ar = area?.getBoundingClientRect() ?? { left: 0, top: 0, right: window.innerWidth };
     const deslX = area?.scrollLeft ?? 0;
     const deslY = area?.scrollTop ?? 0;
     // Preferir a LATERAL: a figura gerada cresce para baixo a partir da equação.
-    const espacoDireita = window.innerWidth - r.right - 12;
-    const espacoEsquerda = r.left - 12;
+    const espacoDireita = ar.right - r.right - 12;
+    const espacoEsquerda = r.left - ar.left - 12;
     let xVis: number;
     let yVis: number;
     if (espacoDireita >= largura + 12) {
@@ -362,13 +373,48 @@ export function criarEditorMatematico({ paginas, redesenhar, aoSelecionar, aoFal
       yVis = r.top;
     } else {
       xVis = r.left + r.width / 2 - largura / 2;
-      yVis = r.top - altura - 10 < 0 ? r.bottom + 10 : r.top - altura - 10;
+      yVis = r.top - altura - 10 < ar.top ? r.bottom + 10 : r.top - altura - 10;
     }
-    painel.style.left = `${Math.round(xVis - ar.left + deslX)}px`;
+    // Na largura, cabe no CONTEÚDO da área (com o código aberto ela é estreita). Não depende da
+    // rolagem, então não prega o painel em lugar nenhum.
+    const largo = Math.max(area?.clientWidth ?? 0, paginas.offsetLeft + paginas.offsetWidth);
+    const xConteudo = Math.max(8, Math.min(xVis - ar.left + deslX, largo - largura - 8));
+    painel.style.left = `${Math.round(xConteudo)}px`;
     painel.style.top = `${Math.round(yVis - ar.top + deslY)}px`;
   }
 
+  /** Todas as peças da mesma aparição da fórmula: a folha compilada a desenha em pedaços. */
+  const partesDaFormula = (chave: string) => [...paginas.querySelectorAll<HTMLElement>(`[data-formula-latex="${escaparSeletor(chave)}"]`)];
+  function caixaDaFormula(chave: string): DOMRect | null {
+    const caixas = partesDaFormula(chave).map((el) => el.getBoundingClientRect());
+    if (!caixas.length) return null;
+    const x = Math.min(...caixas.map((c) => c.left));
+    const y = Math.min(...caixas.map((c) => c.top));
+    return new DOMRect(x, y, Math.max(...caixas.map((c) => c.right)) - x, Math.max(...caixas.map((c) => c.bottom)) - y);
+  }
+  function abrirDaFonte(peca: string, chave: string) {
+    if (!motor) {
+      prepararMatematica().then(() => abrirDaFonte(peca, chave)).catch(() => aoFalhar?.('Não foi possível carregar o editor de equações. Confira a conexão e tente de novo.'));
+      return;
+    }
+    const tex = fonte?.abrir(peca);
+    const caixa = caixaDaFormula(chave);
+    if (tex === null || tex === undefined || !caixa) return;
+    campo.value = tex;
+    // O MathLive reescreve o que lê (espaços, chaves): só conta como edição o que a pessoa mudar depois disso.
+    rascunho = campo.value;
+    alvo = { id: null, campo: '', indice: null, tex: rascunho, exibicao: false, peca, chave };
+    try { campo.position = campo.lastOffset; } catch { /* versão sem position */ }
+    lixeira.hidden = true;
+    painel.classList.remove('mat-painel-fora');
+    painel.hidden = false;
+    pintarFigura();
+    posicionar(caixa);
+    campo.focus();
+  }
+
   function abrir(el: EquacaoRenderizada, r: DOMRect) {
+    if (alvo?.peca) fechar(true);
     // Antes da carga o <math-field> é um elemento qualquer: `campo.value = …`
     // criaria uma propriedade solta que esconderia a do componente.
     if (!motor) {
@@ -405,7 +451,7 @@ export function criarEditorMatematico({ paginas, redesenhar, aoSelecionar, aoFal
   /** Fecha o painel. `gravar` diz se o que está no editor deve voltar ao texto. */
   function fechar(gravar = true) {
     if (!alvo) return;
-    const { id, campo: nomeCampo, indice, tex } = alvo;
+    const { id, campo: nomeCampo, indice, tex, peca } = alvo;
     // Um comando digitado por último (`\beta`, `\int`) só existe depois de
     // "completado": sem isto, concluir logo após digitar a equação a perderia.
     try {
@@ -423,6 +469,10 @@ export function criarEditorMatematico({ paginas, redesenhar, aoSelecionar, aoFal
     if (elFigura) { elFigura.hidden = true; elFigura.innerHTML = ''; }
     const teclado = (window as Window & { mathVirtualKeyboard?: { hide(): void } }).mathVirtualKeyboard;
     teclado?.hide();
+    if (gravar && mudou && novo && peca) {
+      st.checkpoint();
+      fonte?.gravar(peca, novo);
+    }
     if (!gravar || !id || !mudou) { avisarMudancaDeEquacao(); return; }
     const bloco = blocoPorId(id);
     if (!bloco) return;
@@ -467,6 +517,16 @@ export function criarEditorMatematico({ paginas, redesenhar, aoSelecionar, aoFal
   }, true);
 
   paginas.addEventListener('click', (e) => {
+    const parte = e.target instanceof Element ? e.target.closest<HTMLElement>('[data-formula-latex]') : null;
+    if (parte && fonte && !parte.closest('[data-gerado-latex]')) {
+      // A fórmula aberta antes é gravada primeiro: isso redesenha a folha, e só os dados da clicada sobrevivem.
+      const { peca, formulaLatex } = parte.dataset;
+      const dono = parte.closest<HTMLElement>('[data-id]')?.dataset.id;
+      if (alvo) fechar(true);
+      aoSelecionar?.(dono);
+      abrirDaFonte(peca!, formulaLatex!);
+      return;
+    }
     const el = e.target instanceof Element ? e.target.closest<EquacaoRenderizada>('[data-tex]') : null;
     if (!el || !paginas.contains(el) || el.closest('[data-gerado-latex]')) return;
     aoSelecionar?.(el.dataset.id);
@@ -499,7 +559,7 @@ export function criarEditorMatematico({ paginas, redesenhar, aoSelecionar, aoFal
     if (painel.hidden) return;
     const target = e.target;
     if (target instanceof Node && painel.contains(target)) return;
-    if (target instanceof Element && target.closest('[data-tex]')) return;
+    if (target instanceof Element && target.closest('[data-tex], [data-formula-latex]')) return;
     fechar(true);
   });
 
@@ -510,6 +570,11 @@ export function criarEditorMatematico({ paginas, redesenhar, aoSelecionar, aoFal
    */
   function reancorar() {
     if (!alvo || painel.hidden) return;
+    if (alvo.chave) {
+      const caixa = caixaDaFormula(alvo.chave);
+      if (caixa) posicionar(caixa); else fechar(false);
+      return;
+    }
     const seletor = alvo.indice === null
       ? `[data-id="${escaparSeletor(alvo.id)}"][data-campo="${escaparSeletor(alvo.campo)}"]`
       : `[data-id="${escaparSeletor(alvo.id)}"][data-campo="${escaparSeletor(alvo.campo)}"][data-mat="${escaparSeletor(alvo.indice)}"]`;
@@ -526,5 +591,5 @@ export function criarEditorMatematico({ paginas, redesenhar, aoSelecionar, aoFal
     if (el) abrir(el, el.getBoundingClientRect());
   }
 
-  return { fechar, aberto: () => !painel.hidden, reancorar, abrirBloco };
+  return { fechar, aberto: () => !painel.hidden, reancorar, abrirBloco, ligarFonte: (nova) => { fonte = nova; } };
 }

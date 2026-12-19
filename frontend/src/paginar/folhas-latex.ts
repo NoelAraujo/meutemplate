@@ -2,6 +2,7 @@
 import { attr, editavel, meio } from '../blocks/registry/comum.ts';
 import { esc } from '../esc.ts';
 import { analisar, html } from '../inline.ts';
+import { origemValida } from '../latex/formula-marcada.mts';
 import { pretextuaisGerados } from '../latex/pretextuais-gerados.mts';
 import { pedacosDoBloco, type PedacoImpresso, type Peca } from '../latex/paragrafo-impresso.mts';
 import type { BlocoEstado } from '../state.ts';
@@ -48,6 +49,8 @@ function paragrafoHtml(bloco: BlocoEstado, pedaco: PedacoImpresso, inline: (text
       : `left:${pos.x - esquerda}pt;--base-latex:${pos.y - topo}pt;--altura-base-latex:${pos.size * ALTURA}pt;line-height:${Math.max(entrelinha, pos.size)}pt;`;
     return esc(antes + frente) + (meioDoTexto || partes.length === 1
       ? `<span class="linha-latex" data-peca="${esc(id)}" data-fonte-latex="${familiaDe(pos)}"`
+        // Fórmula não se digita letra a letra: o clique abre o LaTeX dela no editor de equações.
+        + (origemValida(pos.origem) ? ` data-formula-latex="${pos.formula ?? 0}-${pos.origem.de}" contenteditable="false"` : '')
         + (pos.width > 0 ? ` data-largura-latex="${pos.width}"` : '')
         + (corre ? ` data-original-latex="${esc(pos.original)}"` : pos.hifen ? ' data-hifen' : '')
         + ` style="${lugar}${estiloDe(pos)}">${inline(meioDoTexto)}</span>` : '') + esc(tras + depois);
