@@ -199,6 +199,7 @@ html[data-composicao="uma-coluna"] .capitulo {
 }
 html[data-composicao="uma-coluna"] .capitulo .num { color: #000; }
 html[data-composicao="uma-coluna"] .capitulo .tit { margin-left: 6pt; }
+html[data-composicao="uma-coluna"] .capitulo.parte .tit { margin-left: 0; }
 
 /* Título que ocupa mais de uma linha: a 2.ª linha alinha sob a 1.ª letra da
  * 1.ª palavra (NBR 6024:2012, 4.1 i — vale para todos os níveis).

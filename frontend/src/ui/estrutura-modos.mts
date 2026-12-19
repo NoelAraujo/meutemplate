@@ -84,6 +84,7 @@ function numerosDasEntradas(entradas: readonly EntradaSumarioLatex[]): Map<strin
     dados: {
       titulo: e.titulo,
       ...(e.semNumero ? { semNumero: true } : {}),
+      ...(e.parte ? { parte: e.parte } : {}),
       ...(e.numero ? { numero: e.numero } : {}),
       ...(e.prefixo ? { prefixo: e.prefixo } : {}),
       ...(e._posTextual ? { _posTextual: e._posTextual } : {}),

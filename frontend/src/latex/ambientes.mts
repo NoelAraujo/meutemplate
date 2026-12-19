@@ -1,6 +1,6 @@
 /** Ambientes textuais. Substitui apenas os delimitadores, preservando o mapa do conteúdo. */
 import { lerGrupo, pularEspacos } from './leitura.mts';
-import { expandirMacros, intervalosLiterais, type TextoComMapa } from './macros.mts';
+import { expandirMacros, intervalosLiterais, quebrasDoCorpo, type TextoComMapa } from './macros.mts';
 
 interface Definicao { parametros: (string | null)[]; antes: string; depois: string }
 interface Troca { inicio: number; fim: number; valor: string }
@@ -40,7 +40,7 @@ function lerDefinicao(texto: string, inicio: number, moderna: boolean) {
   const antes = grupo();
   const depois = grupo();
   if (antes === undefined || depois === undefined) return null;
-  return { nome, parametros, antes, depois, fim: pos };
+  return { nome, parametros, antes: quebrasDoCorpo(antes), depois: quebrasDoCorpo(depois), fim: pos };
 }
 
 function substituir(modelo: string, args: string[], limite: number): string {

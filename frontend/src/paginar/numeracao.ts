@@ -14,6 +14,7 @@ import { TIPO_BLOCO } from '../constants.ts';
 import type { EstiloCitacao } from '../perfis/estilo-citacao.mts';
 import { chavesCitadas, desambiguar, compararReferencias } from '../bibliografia.ts';
 import { normalizarFigura } from '../math/figuras.ts';
+import { palavraDaParte, romano } from '../blocks/parte.mts';
 import { linhasComFigura } from '../blocks/prancha.mts';
 import { letraDaSubfigura } from '../perfis/figura-composta-ita.mts';
 
@@ -40,7 +41,7 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
   // No Artbook, flutuantes e equações correm pelo documento inteiro. O perfil
   // TG ITA também mantém a contagem de programas global, mas reinicia figuras,
   // tabelas e equações em cada capítulo, como o exemplo 4.1 do modelo.
-  const contagem: Record<string, number> = { capitulo: 0, secao: 0, subsecao: 0, subsubsecao: 0, subsubsubsecao: 0, figura: 0, programa: 0, equacao: 0, tabela: 0, quadro: 0 };
+  const contagem: Record<string, number> = { parte: 0, capitulo: 0, secao: 0, subsecao: 0, subsubsecao: 0, subsubsubsecao: 0, figura: 0, programa: 0, equacao: 0, tabela: 0, quadro: 0 };
   const tgIta = doc.estilo?.id === 'tg-ita';
   // A pós-graduação do ITA conta figura/tabela/equação por capítulo, como o TG
   // (o modelo traz "FIGURA 1.2" e "TABELA 4.1"). O UNIFESP conta tudo em
@@ -139,6 +140,12 @@ export function numerarBlocos(doc: any): { numeros: Map<string, string>; rotulos
     capitulo(b) {
       if (b.dados?.semNumero) {
         numeros.set(b.id, '');
+        return;
+      }
+      // A parte tem contagem própria: o capítulo seguinte continua de onde estava.
+      if (palavraDaParte(b.dados)) {
+        contagem.parte += 1;
+        numeros.set(b.id, romano(contagem.parte));
         return;
       }
       contagem.capitulo += 1;

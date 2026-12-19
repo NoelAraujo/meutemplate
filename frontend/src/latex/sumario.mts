@@ -35,6 +35,7 @@ export interface EntradaSumarioLatex {
   nivel: number;
   titulo: string;
   semNumero?: boolean;
+  parte?: string;
   numero?: string;
   prefixo?: string;
   etiqueta?: string;
@@ -82,6 +83,7 @@ export function extrairSumarioLatex(
       nivel,
       titulo,
       ...(d.semNumero ? { semNumero: true } : {}),
+      ...(d.parte ? { parte: String(d.parte) } : {}),
       ...(d.numero ? { numero: String(d.numero) } : {}),
       ...(d.prefixo ? { prefixo: String(d.prefixo) } : {}),
       ...(d.etiqueta ? { etiqueta: String(d.etiqueta) } : {}),

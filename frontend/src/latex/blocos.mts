@@ -68,6 +68,7 @@ function converterBloco(bloco: BlocoComFonte, avisos: AvisoImportacaoLatex[], ge
         dados: {
           titulo: bloco.titulo,
           ...(bloco.semNumero ? { semNumero: true } : {}),
+          ...(bloco.parte ? { parte: bloco.parte } : {}),
           ...etiquetaDoBloco(bloco.etiqueta, 'etiqueta_invalida', avisos),
         },
       };
@@ -98,7 +99,8 @@ function converterBloco(bloco: BlocoComFonte, avisos: AvisoImportacaoLatex[], ge
         dados: { codigo: bloco.codigo, linguagem: LINGUAGENS_DE_CODIGO[bloco.linguagem.toLowerCase()] ?? '', credito: '' },
       };
     case 'citacao':
-      return { tipo: TIPO_BLOCO.CITACAO, dados: { texto: bloco.texto, autor: bloco.autor } };
+      // No LaTeX a citação fica no texto; sem a coluna, o editor a poria na margem.
+      return { tipo: TIPO_BLOCO.CITACAO, coluna: COLUNA.TEXTO, dados: { texto: bloco.texto, autor: bloco.autor } };
     case 'nota':
       return {
         tipo: TIPO_BLOCO.NOTA_LATERAL,

@@ -61,15 +61,16 @@ export const linhasDe = (texto: string): string[] => texto.split(/(?<=\n)/u);
 /**
  * Troca comentários por espaços, preservando as posições dos demais caracteres. Numa linha
  * só de comentário a quebra também some, como no TeX: ela não separa parágrafos.
+ * `troca` é o espaço posto no lugar de cada caractere do comentário.
  */
-export function removerComentarios(texto: string): string {
+export function removerComentarios(texto: string, troca = ' '): string {
   const ehLiteral = criarRastreadorLiteral();
   return linhasDe(texto).map((linha) => {
     if (ehLiteral(linha)) return linha;
     const corte = posicaoComentario(linha);
     if (corte < 0) return linha;
     const ativa = linha.slice(0, corte);
-    return ativa + linha.slice(corte).replace(ativa.trim() ? /[^\r\n]/gu : /[\s\S]/gu, ' ');
+    return ativa + linha.slice(corte).replace(ativa.trim() ? /[^\r\n]/gu : /[\s\S]/gu, troca);
   }).join('');
 }
 

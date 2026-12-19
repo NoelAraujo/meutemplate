@@ -11,6 +11,25 @@ interface MacroLida { nome: string; macro: Macro; fim: number }
 interface Definicao extends MacroLida { inicio: number; somenteSeAusente: boolean }
 type Intervalo = [inicio: number, fim: number];
 
+/**
+ * Espaço que fica no lugar do comentário nas DEFINIÇÕES. Distinto do espaço comum porque, no TeX,
+ * o `%` no fim da linha anula a quebra: `\texttt{#1}%` não deixa nem espaço depois do comando.
+ */
+export const ESPACO_DE_COMENTARIO = '\u2003';
+
+/**
+ * As quebras do corpo de uma definição como o TeX as lê: depois de `%`, nada; quebra simples, um
+ * espaço; linha em branco, parágrafo. Sem isso, juntar os pedaços de um condicional criava
+ * linhas em branco, e a chamada da macro partia a frase em dois parágrafos.
+ */
+export function quebrasDoCorpo(corpo: string): string {
+  return corpo
+    .replace(/(\\[A-Za-z@]+)?\u2003+\r?\n[^\S\n]*(\n?)/gu, (_, comando: string | undefined, vazia: string) =>
+      (comando ?? '') + (vazia ? '\n\n' : comando ? ' ' : ''))
+    .replace(/\u2003/gu, ' ')
+    .replace(/[^\S\n]*\n\s*/gu, (quebra) => (quebra.split('\n').length > 2 ? '\n\n' : ' '));
+}
+
 const DEFINICAO = /\\((?:new|renew|provide)commandx?|(?:New|Renew|Provide|Declare)DocumentCommand|DeclareRobustCommand|DeclareMathOperator|g?def)(\*?)(?![A-Za-z])/gu;
 
 /** Nome da macro, escrito como `{\nome}` ou `\nome`. */
@@ -131,7 +150,7 @@ function listarDefinicoes(texto: string): Definicao[] {
     else if (comando.endsWith('DocumentCommand')) lida = lerDocumentCommand(texto, alvo.nome, alvo.fim);
     else lida = lerNewcommand(texto, alvo.nome, alvo.fim, comando.endsWith('commandx'));
     if (!lida) continue;
-    lida.macro.corpo = normalizarTestes(lida.macro.corpo);
+    lida.macro.corpo = normalizarTestes(quebrasDoCorpo(lida.macro.corpo));
     definicoes.push({ ...lida, inicio: achado.index, somenteSeAusente: /^provide/iu.test(comando) });
     definicao.lastIndex = lida.fim;
   }

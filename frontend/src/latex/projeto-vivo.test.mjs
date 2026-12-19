@@ -248,3 +248,22 @@ test('pedaços de várias edições rápidas na folha chegam juntos ao .tex', as
   assert.match(fonte(r.blocos, 'main.tex'), /documento\. Z\n\\end/);
   assert.equal(folhaParaCodigo(r.blocos, r.lidos, reler).mudou, false);
 });
+
+test('a parte se edita e se apaga no \\part, e o código não troca a palavra medida na página', async () => {
+  const { folha, lidos } = await projeto({ 'main.tex': String.raw`\documentclass{book}
+\begin{document}
+\part{Primeira}
+\chapter{Um}
+Texto do capítulo.
+\end{document}
+` });
+  const medida = folha.map((b) => (b.dados.parte ? { ...b, dados: { ...b.dados, parte: 'PARTE' } } : b));
+  const editada = folhaParaCodigo(medida.map((b) => (b.dados.parte ? { ...b, dados: { ...b.dados, titulo: 'Segunda' } } : b)), lidos, reler);
+  assert.deepEqual(editada.avisos, []);
+  assert.match(fonte(editada.blocos, 'main.tex'), /\\part\{Segunda\}\n\\chapter\{Um\}/u);
+  const apagada = folhaParaCodigo(medida.filter((b) => !b.dados.parte), lidos, reler);
+  assert.deepEqual(apagada.avisos, []);
+  assert.match(fonte(apagada.blocos, 'main.tex'), /\\begin\{document\}\n\\chapter\{Um\}\nTexto do capítulo\./u);
+  const doCodigo = codigoParaFolha(medida, lidos, casarLeituras(lidos, reler(escreverArquivo(folha, 'main.tex', fonte(folha, 'main.tex').replace('Primeira', 'Outra')))));
+  assert.deepEqual(doCodigo.filter((b) => b.dados.parte).map((b) => [b.dados.parte, b.dados.titulo]), [['PARTE', 'Outra']]);
+});

@@ -6,6 +6,7 @@
 // ============================================================================
 
 import { conteudoDepoisDaFolha } from '../blocks/folha-atividade.mts';
+import { palavraDaParte, rotuloDaParte } from '../blocks/parte.mts';
 import type { ContextoBloco } from '../blocks/registry/comum.ts';
 import { COLUNA, TIPO_BLOCO } from '../constants.ts';
 import { esc } from '../esc.ts';
@@ -87,7 +88,9 @@ export function montarCapitulosDoConteudo({
       if (atual.cabecalho || atual.nota.length || atual.texto.length) capitulos.push(atual);
       // O cabeçalho já vira HTML pronto: a página de Referências usa o mesmo
       // caminho, com um título que não é bloco.
-      const numero = esc(String(ctx.numeros?.get(b.id) || ''));
+      const parte = palavraDaParte(b.dados);
+      const numeroDoBloco = String(ctx.numeros?.get(b.id) || '');
+      const numero = esc(parte ? rotuloDaParte(b.dados, numeroDoBloco) : numeroDoBloco);
       const titulo = esc(String(b.dados?.titulo || ''));
       atual = {
         // `tituloSecao` é o texto PURO do título: o cabeçalho corrente da UNIFESP
@@ -98,7 +101,7 @@ export function montarCapitulosDoConteudo({
           tituloSecao: titulo,
           // `\leftmark` da ita.cls (fancyhdr): "CAPÍTULO N. TÍTULO" em caixa alta
           // (capítulo sem número: só o título). Texto cru — quem desenha escapa.
-          marcaCorrente: ita ? marcaCorrenteIta(String(ctx.numeros?.get(b.id) || ''), String(b.dados?.titulo || '')) : undefined,
+          marcaCorrente: ita ? marcaCorrenteIta(parte ? '' : numeroDoBloco, String(b.dados?.titulo || '')) : undefined,
         },
         nota: [],
         texto: [],

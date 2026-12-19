@@ -328,6 +328,9 @@ html[data-revista="sim"] .papel[data-paridade="impar"] .grade > .coluna-texto { 
 }
 .capitulo .num { color: var(--mustard); }
 .capitulo .tit { margin-left: 10pt; }
+/* Parte: o rótulo ("Parte I") fica na linha de cima, com o estilo do título. */
+.capitulo .rotulo-parte { display: block; margin-bottom: .6em; }
+.capitulo.parte .tit { margin-left: 0; }
 
 /* Cabeçalho de seção (l.936-943): número \small mostardo, título
    \normalsize, régua de 0,3pt em modo vertical logo abaixo do título

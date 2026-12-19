@@ -18,7 +18,7 @@ import {
 import type { Ambiente } from './leitura.mts';
 import { converterEquacao, ehAmbienteDeEquacao, unificarEtiquetas } from './equacoes.mts';
 import { converterFigura } from './figuras.mts';
-import { expandirTrechosComComandos, prepararMacros } from './macros.mts';
+import { ESPACO_DE_COMENTARIO, expandirTrechosComComandos, prepararMacros } from './macros.mts';
 import { expandirCorpo } from './ambientes.mts';
 import { finalizarMarcacao, negrito } from './marcacao.mts';
 import { lerModeloIta } from './modelo-ita.mts';
@@ -287,12 +287,12 @@ function converterAmbiente(ambiente: Ambiente, fonte: string, ctx: Contexto): Co
 // Títulos e parágrafos
 // ---------------------------------------------------------------------------
 
-const TITULO = /\\(chapter|section|subsection|subsubsection|paragraph|subparagraph)(\*?)(?:\s*\[([^\]]*)\])?\s*\{/uy;
+const TITULO = /\\(part|chapter|section|subsection|subsubsection|paragraph|subparagraph)(\*?)(?:\s*\[([^\]]*)\])?\s*\{/uy;
 
 /** Nível do editor (1 = capítulo) para cada comando de seção; em documentos com `\chapter` tudo desce um nível. */
 function nivelDoTitulo(comando: string, temCapitulo: boolean): number {
   const base: Record<string, number> = {
-    chapter: 1, section: 1, subsection: 2, subsubsection: 3, paragraph: 4, subparagraph: 4,
+    part: 1, chapter: 1, section: 1, subsection: 2, subsubsection: 3, paragraph: 4, subparagraph: 4,
   };
   const deslocamento = temCapitulo && ['section', 'subsection', 'subsubsection'].includes(comando) ? 1 : 0;
   return base[comando] + deslocamento;
@@ -311,6 +311,7 @@ function lerTitulo(texto: string, indice: number, ctx: Contexto): { bloco: Dados
     titulo: textoInline(rotulo?.resto ?? grupo.conteudo, ctx),
     etiqueta: unificarEtiquetas(rotulo?.argumentos ?? [], ctx),
     ...(achado[2] === '*' ? { semNumero: true } : {}),
+    ...(achado[1] === 'part' ? { parte: ctx.palavraDaParte } : {}),
     ...(achado[2] === '*' && /^(?:sub)?paragraph$/u.test(achado[1]) ? { emLinha: true } : {}),
   };
   // O `\label` depois do título é lido como texto e se liga ao título em vigor.
@@ -337,7 +338,7 @@ function converterParagrafo(texto: string, ctx: Contexto): Convertido {
   return [...blocos, ...notas];
 }
 
-const LIMITE_DE_PARAGRAFO = /\n[^\S\n]*\n|\\par(?![A-Za-z])|\\(?:chapter|section|subsection|subsubsection|paragraph|subparagraph)\*?\s*[[{]|\\begin\s*\{/uy;
+const LIMITE_DE_PARAGRAFO = /\n[^\S\n]*\n|\\par(?![A-Za-z])|\\(?:part|chapter|section|subsection|subsubsection|paragraph|subparagraph)\*?\s*[[{]|\\begin\s*\{/uy;
 
 /** Fim do parágrafo: linha em branco ou começo de outra estrutura, fora de chaves. */
 function proximoLimiteDeParagrafo(texto: string, desde: number): number {
@@ -447,7 +448,7 @@ function marcarPosTextuais(texto: string, blocos: BlocoLatex[]): void {
   }));
   if (!inicios.length) return;
   for (const bloco of blocos) {
-    if (bloco.tipo !== 'titulo' || bloco.nivel !== 1 || bloco.semNumero) continue;
+    if (bloco.tipo !== 'titulo' || bloco.nivel !== 1 || bloco.semNumero || bloco.parte) continue;
     const elemento = inicios.findLast(({ posicao }) => posicao <= bloco.origem)?.elemento;
     if (elemento) bloco.elemento = elemento;
   }
@@ -466,16 +467,22 @@ export function parseLatex(textoOriginal: string, definicoes = ''): DocumentoLat
   const preambulo = inicio ? original.slice(0, inicio.index) : '';
   const macros = `${removerComentarios(definicoes)}\n${preambulo}`;
 
+  // As mesmas posições de `macros`, com o lugar dos comentários marcado para as definições.
+  const definicoesMarcadas = `${removerComentarios(definicoes, ESPACO_DE_COMENTARIO)}\n`
+    + (inicio ? removerComentarios(textoOriginal, ESPACO_DE_COMENTARIO).slice(0, inicio.index) : '');
+
   const reconhecido = lerModeloIta(original, inicioCorpo, fimCorpo, macros);
   const corpo = reconhecido?.corpo ?? original.slice(inicioCorpo, fimCorpo);
 
   const classe = /\\documentclass(?:\s*\[[^\]]*\])?\s*\{([^}]+)\}/u.exec(preambulo);
   const ctx = criarContexto(/\\chapter(?![A-Za-z])/u.test(corpo) || (!!classe && /\b(?:book|report|memoir)\b/u.test(classe[1])));
 
+  if (/\b(?:brazil|brazilian|portugu[eê]s|portuguese|portuges)\b/iu.test(preambulo)) ctx.palavraDaParte = 'Parte';
+
   const capa = /\\maketitle\b/u.test(corpo) && /\\(?:chapter|begin\{titlepage\})/u.test(corpo);
-  const preparacao = prepararMacros(original, macros);
+  const preparacao = prepararMacros(original, definicoesMarcadas);
   ctx.meta = lerMetadados(expandirTrechosComComandos(preparacao, ['title', 'author', 'date', 'publisher']), capa);
-  const { texto, mapa } = expandirCorpo(corpo, macros);
+  const { texto, mapa } = expandirCorpo(corpo, definicoesMarcadas);
   const blocos = parseBlocos(texto, 0, ctx);
   ajustarReferencias(blocos, ctx);
   juntarTitulosEmLinha(blocos);

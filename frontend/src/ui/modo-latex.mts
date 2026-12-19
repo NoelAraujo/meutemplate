@@ -7,6 +7,7 @@
  * gera o código de novo. Sem os marcadores, a folha não é substituída.
  */
 import { paraLaTeX } from '../inline.ts';
+import { palavraDaParte } from '../blocks/parte.mts';
 import { TIPO_BLOCO } from '../constants.ts';
 import type { BlocoEstado } from '../state.ts';
 import { parseLatex } from '../latex/parser.mts';
@@ -194,9 +195,11 @@ function inversoCapitulo(tex: string, bloco: BlocoEstado): BlocoEstado | null {
   if (!grupos) return null;
   const numero = grupos.a.trim();
   const etiqueta = etiquetaNoFim(corpo, grupos.fim);
+  // Na parte, o primeiro grupo é o rótulo ("Parte I"), que o editor gera: não é número de capítulo.
+  const parte = !!palavraDaParte(bloco.dados);
   const dados: Record<string, unknown> = {
     ...bloco.dados,
-    numero,
+    ...(parte ? {} : { numero }),
     titulo: textoInline(grupos.b, criarContexto(false)),
   };
   if (numero === '') dados.semNumero = true;

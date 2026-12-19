@@ -52,6 +52,7 @@ import type { BlocoImportado, ResultadoImportacaoLatex } from '../latex/blocos.m
 import { ehProjetoAnalisado } from '../latex/projeto.mts';
 import type { ProjetoLatex } from '../latex/projeto.mts';
 import { gerarCss, escoparCss } from '../latex/estilo.mts';
+import { medirTitulos } from '../latex/estilo-titulos.mts';
 import { blocosDosArquivos, ehEstrutural, temArquivosOriginais, zipDoProjeto } from '../latex/arquivos-projeto.mts';
 import { reunirParagrafos } from '../latex/paragrafo-impresso.mts';
 import { chaveDaImagem } from '../latex/projeto-vivo.mts';
@@ -2126,8 +2127,6 @@ function prepararImportacaoCompilada(
     throw new ErroCompilacao('A paginação exata suporta até 500 páginas.', { codigo: 'limite-paginas' });
   }
   const resolverFigura = resolverFigurasCompiladas(dados.entradas, analise.arquivoPrincipal, analise.assets);
-  const css = gerarCss(dados);
-  escoparCss(css);
   const perfilCss = analise.modelo?.perfil ?? (dados.medidas['col-nota'] > 0 ? 'pagina-duas-colunas' : 'pagina-limpa');
   const blocks: BlocoImportado[] = [];
   for (const [pagina, folha] of dados.pages.entries()) {
@@ -2152,6 +2151,16 @@ function prepararImportacaoCompilada(
           size, italico: /\/I:/.test(font), mono: /mono|cmtt/i.test(font) } } });
     }
   }
+  // O compilador mede a página e o corpo; o estilo dos títulos vem de como eles foram impressos.
+  const titulos = medirTitulos(convertido.blocks, blocks, dados.medidas);
+  const css = gerarCss({
+    medidas: { ...titulos.medidas, ...dados.medidas }, fontes: { ...titulos.fontes, ...dados.fontes },
+    cores: { ...titulos.cores, ...dados.cores }, semNumero: titulos.semNumero, alinhamentos: titulos.alinhamentos,
+  });
+  if (titulos.palavraDaParte) {
+    for (const { dados: campos } of convertido.blocks) if (campos.parte) campos.parte = titulos.palavraDaParte;
+  }
+  escoparCss(css);
   if (dados.avisos.length) avisoRapido([...new Set(dados.avisos)].join('\n'), 12000);
   if (blocks.length) {
     return {

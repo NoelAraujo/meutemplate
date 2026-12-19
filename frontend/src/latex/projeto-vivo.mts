@@ -251,7 +251,7 @@ const COMANDO_COM_CAPITULO: Record<string, string> = {
 export function latexComum({ tipo, dados }: BlocoDaFolha, temCapitulos: boolean): string | null {
   const t = (campo: string): string => String(dados[campo] ?? '');
   const etiqueta = t('etiqueta') ? `\\label{${t('etiqueta')}}` : '';
-  const comando = (temCapitulos ? COMANDO_COM_CAPITULO : COMANDO_PADRAO)[tipo];
+  const comando = dados.parte ? 'part' : (temCapitulos ? COMANDO_COM_CAPITULO : COMANDO_PADRAO)[tipo];
   if (comando) return `\\${comando}${dados.semNumero ? '*' : ''}{${paraLaTeX(t('titulo'))}}${etiqueta}`;
   switch (tipo) {
     case TIPO_BLOCO.PARAGRAFO: return paraLaTeX(t('texto')) || null;

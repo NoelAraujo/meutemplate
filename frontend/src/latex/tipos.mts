@@ -50,6 +50,8 @@ export interface DadosEquacao { tipo: 'equacao'; latex: string; numerada: boolea
 
 export interface DadosTitulo {
   tipo: 'titulo'; nivel: number; titulo: string; etiqueta: string; semNumero?: boolean;
+  /** `\part`: a palavra impressa com o número ("Parte", "Part"). */
+  parte?: string;
   /** `\\paragraph*{…}`: o título corre dentro do parágrafo que vem depois (ver `juntarTitulosEmLinha`). */
   emLinha?: boolean;
   /** Título de abertura escrito depois de `\\appendix` ou `\\annex`. */
@@ -97,6 +99,8 @@ export interface Contexto {
   descartes: Descarte[];
   citacoes: Set<string>;
   temCapitulo: boolean;
+  /** Como a classe chama a parte, pelo idioma do documento; a página compilada corrige depois. */
+  palavraDaParte: string;
   meta?: DocumentoLatex['meta'];
   /** Título em vigor: é ele que um `\label` solto no texto numera. */
   tituloAtual: DadosTitulo | null;
@@ -112,7 +116,7 @@ const LIMITE_TRECHO_AVISO = 160;
 
 export function criarContexto(temCapitulo: boolean): Contexto {
   return {
-    avisos: [], descartes: [], citacoes: new Set(), temCapitulo, tituloAtual: null,
+    avisos: [], descartes: [], citacoes: new Set(), temCapitulo, palavraDaParte: 'Part', tituloAtual: null,
     etiquetasEquivalentes: new Map(), sobras: [], origemAtual: 0,
   };
 }

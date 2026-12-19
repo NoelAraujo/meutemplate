@@ -120,7 +120,8 @@ const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = 
     defaults: { etiqueta: '', titulo: '', subtitulo: '', descricao: '', data: '' },
   },
   capitulo: {
-    campos: [campo('numero', 'texto', 'Número impresso do capítulo.'), campo('prefixo', 'texto', 'Prefixo usado na numeração das seções.'), campo('titulo', 'texto', 'Título do capítulo.'), campo('etiqueta', 'texto', 'Etiqueta LaTeX para referências cruzadas.', { obrigatorio: false }), semNumero],
+    campos: [campo('numero', 'texto', 'Número impresso do capítulo.'), campo('prefixo', 'texto', 'Prefixo usado na numeração das seções.'), campo('titulo', 'texto', 'Título do capítulo.'), campo('etiqueta', 'texto', 'Etiqueta LaTeX para referências cruzadas.', { obrigatorio: false }), semNumero,
+      campo('parte', 'texto', 'Palavra impressa com o número da parte (ex.: Parte, Part). Preenchida, o bloco abre uma PARTE do documento: número romano próprio, fora da contagem dos capítulos.', { obrigatorio: false })],
     defaults: { numero: '', prefixo: '', titulo: 'Novo capítulo' },
   },
   secao: { campos: [campo('titulo', 'texto', 'Título da seção.'), campo('etiqueta', 'texto', 'Etiqueta LaTeX para referências cruzadas.', { obrigatorio: false }), semNumero], defaults: { titulo: 'Nova seção' } },
