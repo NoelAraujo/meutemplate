@@ -2523,7 +2523,6 @@ button.carregando::before {
 .modal-templates .template-marca { grid-row: 1; }
 .template-cartao[aria-pressed="true"] {
   border-color: var(--ui-acento); background: var(--ui-acento-fraco);
-  box-shadow: inset 3px 0 var(--ui-acento);
 }
 .templates-previa {
   display: flex; flex: 1 1 48%; flex-direction: column; gap: 12px;
