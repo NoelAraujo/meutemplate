@@ -9,6 +9,7 @@ import {
   casarLeituras, casarPorOrigem, codigoParaFolha, faixasDosLidos, folhaParaCodigo, lerProjeto, origensDe,
   type BlocoLido, type ImagensDoProjeto, type Leitura,
 } from '../latex/projeto-vivo.mts';
+import { formulaImpressa } from '../latex/formula-impressa.mts';
 import { trechoImpresso } from '../latex/captura-argumentos.mts';
 import { codigoNaLinha, deslocarFonte, deslocarMapa, diferenca, linhaNoCodigo, linhasDaFonte, mapearLinhas, type FonteDaLinha, type LinhaImpressa, type Trecho } from '../latex/linhas-impressas.mts';
 import { blocoDaPeca, pecasDoBloco, reunirParagrafos, trocarPecas, type Peca, type Posicao } from '../latex/paragrafo-impresso.mts';
@@ -243,9 +244,10 @@ export function criarProjetoVivo(aoChegarImagem: () => void) {
       garantir();
       const antes = arquivosDoProjeto(st.doc.blocks).get(caminho)?.texto;
       if (antes === texto) return NADA;
-      const linha = compilado() && antes !== undefined ? codigoNaLinha(antes, texto, caminho, mapaDasLinhas(), linhas) : null;
+      const formula = compilado() && antes !== undefined ? formulaImpressa(st.doc.blocks, caminho, antes, texto) : undefined;
+      const linha = formula === undefined && compilado() && antes !== undefined ? codigoNaLinha(antes, texto, caminho, mapaDasLinhas(), linhas) : null;
       // A mudança atravessa linhas impressas: procura no parágrafo inteiro.
-      const paragrafo = !linha && compilado() && antes !== undefined ? codigoNaLinha(antes, texto, caminho, new Map(st.doc.blocks.flatMap((b) => {
+      const paragrafo = formula === undefined && !linha && compilado() && antes !== undefined ? codigoNaLinha(antes, texto, caminho, new Map(st.doc.blocks.flatMap((b) => {
         const trecho = paragrafos.has(b.id) && trechoDoParagrafo(b, (id) => mapa?.get(id));
         return trecho ? [[b.id, trecho]] : [];
       })), paragrafos) : null;
@@ -257,12 +259,14 @@ export function criarProjetoVivo(aoChegarImagem: () => void) {
         const trecho = mapa?.get(linha.id);
         if (trecho) mapa!.set(linha.id, { ...trecho, vazioEm: linha.vazioEm });
       }
-      if (paragrafo) {
-        st.updateDados(paragrafo.id, 'texto', paragrafo.texto);
-        retratar(st.doc.blocks.find((b) => b.id === paragrafo.id)!);
+      const atualizado = formula ?? paragrafo;
+      if (atualizado) {
+        st.updateDados(atualizado.id, 'texto', atualizado.texto);
+        if (formula) st.updateDados(formula.id, 'posLatex', formula.posLatex);
+        retratar(st.doc.blocks.find((b) => b.id === atualizado.id)!);
       }
       const r = reler();
-      return linha || paragrafo ? { ...r, folhaMudou: true } : r;
+      return linha || atualizado ? { ...r, folhaMudou: true } : r;
     },
     /** Arquivo criado, renomeado, movido ou excluído. */
     trocarArquivos(blocos: st.BlocoEstado[], novoPrincipal?: string): Resultado {
