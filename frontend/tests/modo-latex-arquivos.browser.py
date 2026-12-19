@@ -680,7 +680,19 @@ def cenario_criacao(navegador):
         modal.get_by_role('button', name='Cancelar').click()
         modal.wait_for(state='hidden')
         assert not linha(pagina, 'cancelada').count()
-        assert 'capitulos/nova/ensaio.tex' in arquivos(documento(pagina))
+        caminho = 'capitulos/nova/ensaio.tex'
+        assert caminho in arquivos(documento(pagina))
+        for confirmar in (False, True):
+            pasta = linha(pagina, 'capitulos/nova')
+            pasta.hover()
+            pasta.locator('.arq-mais').click()
+            pagina.get_by_role('menuitem', name='Excluir', exact=True).click()
+            pagina.wait_for_selector('#modal-confirmar', state='visible', timeout=5000)
+            pagina.locator('#confirmar-botoes button', has_text='excluir' if confirmar else 'cancelar').click()
+            esperar(pagina, lambda: (caminho in arquivos(documento(pagina))) != confirmar, 'exclusão da pasta')
+        assert not linha(pagina, 'capitulos/nova').count()
+        desfazer(pagina)
+        esperar(pagina, lambda: caminho in arquivos(documento(pagina)), 'desfazer não restaurou a pasta')
         conferir_sem_erros(pagina)
         print('OK criação: destino, subpasta, extensão, duplicidade e cancelamento')
     finally:

@@ -133,6 +133,11 @@
     evento.preventDefault();
     acao();
   }
+  // O nó é derivado do menu. Receba o alvo antes de desmontar o menu.
+  function executarAcao<T>(acao: (alvo: T) => void, alvo: T): void {
+    menu = null;
+    acao(alvo);
+  }
   function encerrarMenu(): void {
     const gatilho = menu?.gatilho;
     menu = null;
@@ -266,12 +271,12 @@
       {:else}
         {#if no && !no.fixo}
           <button type="button" role="menuitem" onclick={() => renomear(no)}>Renomear</button>
-          <button type="button" role="menuitem" onclick={() => { menu = null; aoExcluir(no); }}>Excluir</button>
+          <button type="button" role="menuitem" onclick={() => executarAcao(aoExcluir, no)}>Excluir</button>
         {/if}
         {#if no?.tipo === 'arquivo'}
-          <button type="button" role="menuitem" onclick={() => { menu = null; aoBaixar(no.caminho); }}>Baixar</button>
+          <button type="button" role="menuitem" onclick={() => executarAcao(aoBaixar, no.caminho)}>Baixar</button>
           {#if podeEnviar && no.classe === 'tex' && !no.principal}
-            <button type="button" role="menuitem" onclick={() => { menu = null; aoDefinirPrincipal(no.caminho); }}>Definir como principal</button>
+            <button type="button" role="menuitem" onclick={() => executarAcao(aoDefinirPrincipal, no.caminho)}>Definir como principal</button>
           {/if}
         {:else}
           <button type="button" role="menuitem" onclick={() => iniciarCriacao('arquivo', pasta)}>Novo arquivo</button>
