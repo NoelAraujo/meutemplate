@@ -1,12 +1,20 @@
 /**
- * Painel de código ao lado da folha. A folha continua editável: digitar nela
- * reescreve o LaTeX, e digitar o LaTeX reescreve os blocos.
- * Com pastas, cada arquivo mostra só o seu trecho; `main.tex` usa `\input`.
+ * Painel de código ao lado da folha, com a árvore de arquivos do projeto.
+ *
+ * Projeto importado: os arquivos originais são a fonte, e a folha é lida deles (`projeto-vivo.ts`).
+ * Projeto escrito aqui: o `.tex` é gerado dos blocos. Nos dois casos o editor mostra LaTeX comum;
+ * onde cada bloco começa e termina fica em `Faixa`, fora do texto.
  */
+import { mount } from 'svelte';
+import AbasArquivos from '../../svelte/src/componentes/AbasArquivos.svelte';
+import ArvoreArquivos from '../../svelte/src/componentes/ArvoreArquivos.svelte';
+import { abrirAba, guardarAbas, lerAbas, reordenarAba, rotulosDasAbas, vizinha } from '../latex/abas.mts';
 import { trechoDoCampo } from './latex-campos.mts';
 import { indexar, type Local } from './latex-indice.mts';
-import { entradasDoSumarioLatex, marcadoresDosBlocos } from '../latex/sumario.mts';
+import { itensDosBlocos, itensNoTexto, unirCatalogo } from './latex-completar.mts';
+import { entradasDoSumarioLatex } from '../latex/sumario.mts';
 import { textoSimples } from '../inline.ts';
+import { TIPO_BLOCO } from '../constants.ts';
 import * as st from '../state.ts';
 import { noModoColaborativo } from '../cola/modo.ts';
 import { abrirCadeia, fecharCadeia, medir } from '../perf.mts';
@@ -16,18 +24,29 @@ import { pacoteDoPerfil } from '../perfis/exportacao-latex.mts';
 import { alvosDoBloco, destacarNaFolha } from '../app/selecao.ts';
 import { analisarBibTeX, dadosDaEntradaBibTeX } from '../bibtex.mts';
 import {
-  ARQUIVO_BIB, ARQUIVO_PRINCIPAL, arquivoDoBloco, arquivosDeclarados, nosDoProjeto, pastasDeclaradas,
+  ARQUIVO_BIB, ARQUIVO_PRINCIPAL, arquivoDoBloco, arquivosDeclarados, imagensDoProjeto, montarArvore, nosDoProjeto, pastasDeclaradas,
   texDoArquivo, type NoDoProjeto,
 } from '../latex/arquivos.mts';
-import { aplicarFonte, partirFonte, type TrechoFonte } from './modo-latex.mts';
-import { idNaPosicao, indiceDeMarcadores, type PassoMarcador } from './latex-janela.mts';
+import {
+  arquivosDoProjeto, blocosDosArquivos, bytesDoTexto, caminhoValido, ehArquivoDeTexto, excluirCaminho, moverCaminho, nomeBase, pastasDoProjeto,
+} from '../latex/arquivos-projeto.mts';
+import { faixaAte, faixaEm, linhasEntreBlocos, refazerFaixas, separarMarcadores, trechosDasFaixas, type Faixa } from '../latex/faixas.mts';
+import { aplicarFonte, type TrechoFonte } from './modo-latex.mts';
 import { capituloEmpilhado, definirPilhaCapitulo } from './empilhar-pretextuais.mts';
 import { dobrasDaPilha, grupoTextual, type GrupoTextual } from './latex-dobras.mts';
-import { criarEditorLatex, type TipoDobra } from './latex-cm.ts';
+import { criarEditorLatex } from './latex-cm.ts';
+import { criarProjetoVivo, type Resultado } from './projeto-vivo.ts';
+import { criarVisualizador } from './latex-visualizador.ts';
+import {
+  avisoRapido, baixarBytes, baixarProjetoLatex, confirmar, gravarImagemNaPastaDoProjeto, lerArquivoGuardado, recompilarProjetoLatex,
+} from './persistencia.mts';
 import { CITACAO_ABERTA, adicionarReferenciasDoBibtex } from './colar-bibtex.mts';
 
+const CHAVE_ARVORE = 'meutemplate-latex-largura-arvore';
+const CHAVE_PAINEL_RECOLHIDO = 'meutemplate-latex-recolheu-painel';
 const CHAVE = 'meutemplate-modo-latex';
 const CHAVE_PASTAS = 'meutemplate-latex-pastas';
+const CHAVE_ABAS = 'meutemplate-latex-abas';
 /**
  * Pausas (ms) antes de sincronizar. Cada lado se ajusta ao CUSTO medido da última sincronização:
  * documento pequeno acompanha quase na hora; documento grande espera mais para não engasgar a digitação.
@@ -149,9 +168,13 @@ interface Dependencias {
   mostrarSelecao: () => void;
 }
 
+const ler = (chave: string): string | null => { try { return localStorage.getItem(chave); } catch { return null; } };
+const lembrar = (chave: string, valor: string): void => { try { localStorage.setItem(chave, valor); } catch { /* armazenamento fechado */ } };
+
 export function iniciarModoLatex(deps: Dependencias): void {
-  const area = document.querySelector('.app > .area');
-  if (!area) return;
+  const achada = document.querySelector<HTMLElement>('.app > .area');
+  if (!achada) return;
+  const area: HTMLElement = achada;
   if (!document.getElementById('estilo-recem-editado-codigo')) {
     const estilo = document.createElement('style');
     estilo.id = 'estilo-recem-editado-codigo';
@@ -163,57 +186,94 @@ export function iniciarModoLatex(deps: Dependencias): void {
   painel.className = 'painel-latex';
   painel.hidden = true;
   painel.dataset.pastas = 'sim';
+  painel.setAttribute('aria-label', 'Código LaTeX');
   painel.innerHTML = `
-    <header class="painel-latex-topo">
-      <strong>LaTeX</strong>
-      <span class="painel-latex-estado" role="status"></span>
-      <select class="painel-latex-quebrar" aria-label="Recolher ou expandir código">
-        <option value="" disabled selected>Recolher</option>
-        <option value="capitulos">Recolher capítulos</option>
-        <option value="secoes">Recolher seções</option>
-        <option value="ambientes">Recolher ambientes</option>
-        <option value="tudo">Recolher tudo</option>
-        <option value="expandir">Expandir tudo</option>
-      </select>
-      <button type="button" class="painel-latex-pastas" aria-pressed="true">Pastas</button>
-    </header>
     <div class="painel-latex-corpo">
       <nav class="painel-latex-arvore" aria-label="Projeto LaTeX">
         <div class="latex-arquivos"></div>
-        <details open class="latex-lista"><summary>Problemas <span role="status"></span></summary><div></div></details>
-        <details open class="latex-lista"><summary>Contorno</summary><div></div></details>
+        <details class="latex-estrutura"><summary><span title="Estrutura do arquivo">Estrutura do arquivo</span></summary><div></div></details>
       </nav>
-      <div class="painel-latex-editor"></div>
+      <div class="latex-divisor-arvore" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Ajustar a largura dos arquivos"></div>
+      <div class="painel-latex-centro">
+        <header class="painel-latex-topo">
+          <button type="button" class="painel-latex-pastas" aria-pressed="true" aria-label="Mostrar arquivos" title="Mostrar ou esconder os arquivos">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2.5h12v11H2zM6 2.5v11"/></svg></button>
+          <div class="painel-latex-abas"></div>
+          <button type="button" class="painel-latex-recompilar" hidden>Recompilar</button>
+        </header>
+        <div class="painel-latex-editor"></div>
+        <div class="latex-visualizador" hidden></div>
+        <div class="painel-latex-aviso"><span class="painel-latex-estado" role="status"></span></div>
+        <details class="latex-problemas" hidden><summary>Problemas <span></span></summary><div></div></details>
+      </div>
     </div>
     <div class="painel-latex-divisor" role="separator" aria-orientation="vertical" tabindex="0"
       aria-label="Ajustar a largura do código" title="Arraste para ajustar a largura do código"></div>`;
   area.before(painel);
 
-  const estado = painel.querySelector('.painel-latex-estado')!;
-  const divisor = painel.querySelector('.painel-latex-divisor')!;
-  const arvore = painel.querySelector('.painel-latex-arvore')!;
+  const estado = painel.querySelector<HTMLElement>('.painel-latex-estado')!;
+  const divisor = painel.querySelector<HTMLElement>('.painel-latex-divisor')!;
   const hospedeiro = painel.querySelector<HTMLElement>('.painel-latex-editor')!;
-  const botaoPastas = painel.querySelector('.painel-latex-pastas')!;
-  let trechosDaFolha: TrechoFonte[] = [];
-  let preambuloDaFolha = '';
+  const botaoPastas = painel.querySelector<HTMLButtonElement>('.painel-latex-pastas')!;
+  const botaoRecompilar = painel.querySelector<HTMLButtonElement>('.painel-latex-recompilar')!;
+  const estrutura = painel.querySelector<HTMLDetailsElement>('.latex-estrutura')!;
+  const problemas = painel.querySelector<HTMLDetailsElement>('.latex-problemas')!;
+
   let caminhoAtual = ARQUIVO_PRINCIPAL;
+  /** O arquivo cujo texto está no CodeMirror: difere do atual enquanto uma imagem está à mostra. */
+  let noEditor = '';
+  /** Arquivos abertos, na ordem das abas. `null` até o primeiro desenho, que recupera os deste projeto. */
+  let abas: string[] | null = null;
+  let documento: unknown = null;
   let aplicando = false;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let timerSelecao: ReturnType<typeof setTimeout> | undefined;
-  let selecaoVista: string | null = null;
-  let textoMarcadores = '';
-  let passos: PassoMarcador[] = [];
-  let timerFolha: ReturnType<typeof setTimeout> | undefined;
-  let assinaturaEscrita = '';
-  let textoEscrito = '';
-  let htmlArvore = '';
-  /** Quanto custou a última sincronização de cada lado (ms): define a pausa seguinte. */
-  /** Palavra que o código acabou de mudar em cada bloco. O redesenho troca os nós, então o realce é refeito. */
-  const destacados = new Map<string, Palavra>();
-  let timerDestaque: ReturnType<typeof setTimeout> | undefined;
+  let compilando = false;
   let custoCodigo = 0;
   let custoFolha = 0;
   let edicao: st.EdicaoFonte | undefined;
+  /** O código de cada bloco na última sincronização. */
+  let base = new Map<string, TrechoFonte>();
+  let entreBlocos = new Set<string>();
+  let preambulo = '';
+  /** Blocos a mais que um mesmo trecho gerou: saem quando o trecho é lido de novo. */
+  const derivados = new Map<string, string[]>();
+  let assinaturaEscrita = '';
+  let textoEscrito = '';
+  let selecaoVista: string | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let timerSelecao: ReturnType<typeof setTimeout> | undefined;
+  let timerFolha: ReturnType<typeof setTimeout> | undefined;
+  let timerIndice: ReturnType<typeof setTimeout> | undefined;
+  /** Palavra que o código acabou de mudar em cada bloco. O redesenho troca os nós, então o realce é refeito. */
+  const destacados = new Map<string, Palavra>();
+  let timerDestaque: ReturnType<typeof setTimeout> | undefined;
+  const fontes = new Map<string, string>();
+  let indice = indexar(fontes);
+
+  const vivo = criarProjetoVivo(() => { renderizarFolha(); });
+  const visualizador = criarVisualizador(painel.querySelector<HTMLElement>('.latex-visualizador')!, {
+    ler: lerArquivoGuardado, baixar: (caminho) => { void baixarArquivo(caminho); },
+  });
+  const arvore = mount(ArvoreArquivos, {
+    target: painel.querySelector('.latex-arquivos')!,
+    props: {
+      aoAbrir: (caminho: string) => { abrirArquivo(caminho); if (!assetDe(caminho)) editor.focar(); },
+      aoCriar: criar, aoMover: mover, aoExcluir: (no: NoDoProjeto) => { void excluir(no); },
+      aoBaixar: (caminho: string) => { void baixarArquivo(caminho); },
+      aoBaixarTudo: () => { concluirEdicao(); void baixarProjetoLatex(); },
+      aoEnviar: (pasta: string, arquivos: File[]) => { void enviar(pasta, arquivos); },
+      aoDefinirPrincipal: (caminho: string) => { concluirEdicao(); refletir(vivo.trocarArquivos(st.doc.blocks, caminho)); },
+    },
+  }) as { definir(nos: NoDoProjeto[], aberto: string, envio: boolean): void; fechar(): void };
+
+  const barraDeAbas = mount(AbasArquivos, {
+    target: painel.querySelector('.painel-latex-abas')!,
+    props: {
+      aoAbrir: (caminho: string) => { abrirArquivo(caminho); if (!assetDe(caminho)) editor.focar(); },
+      aoFechar: fecharAba,
+      aoReordenar: (de: string, para: string) => { abas = reordenarAba(abas ?? [], de, para); desenharAbas(); },
+    },
+  }) as { definir(abas: Array<{ caminho: string; nome: string; pasta: string; classe: string }>, atual: string): void };
+
   const editor = criarEditorLatex(hospedeiro, (antes, depois) => {
     const fim = { arquivo: caminhoAtual, texto: depois.doc.toString(), cursor: depois.selection.main.head };
     if (!edicao) {
@@ -223,85 +283,78 @@ export function iniciarModoLatex(deps: Dependencias): void {
       };
       if (!noModoColaborativo()) st.checkpoint(edicao);
     } else edicao.depois = fim;
-    medir('latex.input(total)', () => {
-      definirEstado('Editando…');
-      agendar();
-      clearTimeout(timerIndice);
-      timerIndice = setTimeout(atualizarIndice, 150);
-    });
+    definirEstado('');
+    agendar();
+    clearTimeout(timerIndice);
+    timerIndice = setTimeout(atualizarIndice, 150);
   });
+  /** Leitura do texto do editor. */
+  const codigo = { get value(): string { return editor.texto(); } };
   // BibTeX colado entre as chaves de um \cite{}: a obra entra na bibliografia e as chaves ficam no código.
   editor.aoColarBibtex((texto, antes) => {
     const aberta = CITACAO_ABERTA.exec(antes);
-    if (!aberta) return null;
+    if (!aberta || vivo.ativo()) return null;
     const chaves = adicionarReferenciasDoBibtex(texto);
     if (!chaves) return null;
     return (aberta[2].trim() && !/[,\s]$/u.test(aberta[2]) ? ',' : '') + chaves.join(',');
   });
-  /** Leitura do texto do editor, com o mesmo nome de antes. */
-  const codigo = { get value(): string { return editor.texto(); } };
+  editor.catalogo(() => [...fontes].reduce((soma, [arquivo, texto]) => {
+    const itens = itensNoTexto(arquivo === caminhoAtual ? codigo.value : texto);
+    const daqui = (item: { chave: string; detalhe: string }) => ({ ...item, detalhe: arquivo === caminhoAtual ? 'neste arquivo' : nomeBase(arquivo) });
+    return unirCatalogo(soma, { citacoes: itens.citacoes.map(daqui), etiquetas: itens.etiquetas.map(daqui) });
+  }, itensDosBlocos(st.doc.blocks)));
 
-  const botao = (): HTMLButtonElement | null => document.querySelector('#modo-latex');
+  const ligado = (): boolean => document.documentElement.dataset.modoLatex === 'sim';
+  const definirEstado = (texto: string): void => { estado.textContent = texto; estado.title = texto; };
 
-  function definirEstado(texto: string): void {
-    estado.textContent = texto;
+  let timerAtualizado: ReturnType<typeof setTimeout> | undefined;
+  function avisarAtualizado(): void {
+    const aviso = `${nomeBase(caminhoAtual)} atualizado`;
+    if (estado.textContent && estado.textContent !== aviso) return;
+    definirEstado(aviso);
+    clearTimeout(timerAtualizado);
+    timerAtualizado = setTimeout(() => { if (estado.textContent === aviso) definirEstado(''); }, 2500);
   }
+
+  function renderizarFolha(): void {
+    aplicando = true;
+    try { medir('app.renderizar(total)', () => deps.renderizar({ inspetor: true })); } finally { aplicando = false; }
+  }
+
+  // -------------------------------------------------------------------------
+  // De onde vem o texto de cada arquivo
+  // -------------------------------------------------------------------------
+
+  /** Imagem → nome dado a ela nesta sessão. */
+  const nomesDasImagens = new Map<string, string>();
+  const imagensGeradas = (): Map<string, string> => imagensDoProjeto(st.doc.blocks, nomesDasImagens);
+  /** O código mostra `imagens/arranjo.png`; os blocos guardam o resumo do conteúdo ou a imagem embutida. */
+  const comNomes = (tex: string): string => {
+    for (const [caminho, imagem] of imagensGeradas()) tex = tex.replaceAll(`{${imagem}}`, `{${caminho}}`);
+    return tex;
+  };
+  const semNomes = (trechos: Iterable<TrechoFonte>): TrechoFonte[] => {
+    const imagens = [...nomesDasImagens];
+    return [...trechos].map((trecho) => (trecho.texto.includes('{imagens/')
+      ? { ...trecho, texto: imagens.reduce((tex, [imagem, caminho]) => tex.replaceAll(`{${caminho}}`, `{${imagem}}`), trecho.texto) } : trecho));
+  };
+
+  const principal = (): string => (vivo.ativo() ? vivo.principal() : ARQUIVO_PRINCIPAL);
+  const nosAtuais = (): NoDoProjeto[] => (vivo.ativo()
+    ? montarArvore(arquivosDoProjeto(st.doc.blocks).keys(), pastasDoProjeto(st.doc.blocks), vivo.principal())
+    : nosDoProjeto(st.doc.blocks, st.doc.extrasCabecalho, imagensGeradas()));
+  const caminhos = (nos: readonly NoDoProjeto[]): string[] =>
+    nos.flatMap((no) => (no.tipo === 'arquivo' ? [no.caminho] : [no.caminho, ...caminhos(no.filhos)]));
+  const existe = (caminho: string): boolean => caminhos(nosAtuais()).includes(caminho);
+  const assetDe = (caminho: string): string | undefined => (vivo.ativo()
+    ? arquivosDoProjeto(st.doc.blocks).get(caminho)?.asset : caminho.startsWith('imagens/') ? imagensGeradas().get(caminho) : undefined);
 
   function texCompleto(): string {
     const perfil = document.documentElement.dataset.perfilDocumento || st.doc.estilo?.id;
     return medir('latex.gerarTeX', () => gerarTeX(st.doc, deps.numeros(), pacoteDoPerfil(perfil), { marcarBlocos: true }));
   }
 
-  function vistaDo(caminho: string, tex: string): string {
-    return medir('latex.vistaDoArquivo', () => texDoArquivo(caminho, tex, st.doc.blocks, gerarBib(st.doc)));
-  }
-
-  function garantirMarcadores(): void {
-    const texto = editor.texto();
-    if (texto === textoMarcadores) return;
-    textoMarcadores = texto;
-    passos = indiceDeMarcadores(texto);
-  }
-
-  function escapar(texto: string): string {
-    return texto.replace(/[&"<>]/g, (caractere) => (
-      { '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }[caractere] ?? caractere
-    ));
-  }
-
-  function htmlDoNo(no: NoDoProjeto): string {
-    if (no.tipo === 'arquivo') {
-      const atual = no.caminho === caminhoAtual ? ' aria-current="page"' : '';
-      return `<button type="button" data-caminho="${escapar(no.caminho)}"${atual}>${escapar(no.nome)}</button>`;
-    }
-    const aberto = ' open';
-    const novo = `<button type="button" class="latex-novo-arquivo" data-pasta="${escapar(no.caminho)}">novo arquivo</button>`;
-    return `<details${aberto}><summary>${escapar(no.nome)}</summary>${no.filhos.map(htmlDoNo).join('')}${novo}</details>`;
-  }
-
-  function desenharArvore(): void {
-    const nos = nosDoProjeto(st.doc.blocks, st.doc.extrasCabecalho);
-    const html = `<div class="painel-latex-arvore-topo"><span>Projeto</span>`
-      + `<button type="button" data-acao="nova-pasta">Nova pasta</button></div>${nos.map(htmlDoNo).join('')}`;
-    if (html === htmlArvore) return;
-    htmlArvore = html;
-    arvore.querySelector('.latex-arquivos')!.innerHTML = html;
-  }
-
-  function escreverDaFolha(rolarParaSelecao: boolean): void {
-    const arquivoAntes = caminhoAtual;
-    const assinatura = assinaturaDaFolha();
-    const seguir = rolarParaSelecao && !!st.selecao && st.selecao !== selecaoVista && !editor.temFoco();
-    if (!seguir && assinatura === assinaturaEscrita && codigo.value === textoEscrito) {
-      medir('latex.folha→codigo(pulado)', () => undefined);
-      return;
-    }
-    medir('latex.folha→codigo', () => escreverDaFolhaSemMedida(rolarParaSelecao));
-    assinaturaEscrita = arquivoAntes === caminhoAtual ? assinatura : assinaturaDaFolha();
-    textoEscrito = codigo.value;
-  }
-
-  /** Tudo de que o `.tex` depende. Barato de montar: evita gerar o LaTeX à toa. */
+  /** Tudo de que o `.tex` gerado depende. Barato de montar: evita gerar o LaTeX à toa. */
   function assinaturaDaFolha(): string {
     const perfil = document.documentElement.dataset.perfilDocumento || st.doc.estilo?.id || '';
     return `${perfil}|${caminhoAtual}|${JSON.stringify([
@@ -309,112 +362,213 @@ export function iniciarModoLatex(deps: Dependencias): void {
     ])}`;
   }
 
-  function escreverDaFolhaSemMedida(rolarParaSelecao: boolean): void {
-    let tex = '';
-    try { tex = texCompleto(); }
-    catch (erro) {
+  /** Texto e fronteiras do arquivo aberto; de passagem, guarda os demais para as referências cruzadas. */
+  function conteudoAtual(): { texto: string; faixas: Faixa[] } {
+    fontes.clear();
+    if (vivo.ativo()) {
+      for (const [caminho, texto] of vivo.textos()) if (texto !== undefined && /\.(?:tex|ltx|bib)$/iu.test(caminho)) fontes.set(caminho, texto);
+      const texto = vivo.textos().get(caminhoAtual) ?? '';
+      return { texto, faixas: vivo.faixas(caminhoAtual, texto) };
+    }
+    const tex = comNomes(texCompleto());
+    const bib = gerarBib(st.doc);
+    let atual = { texto: '', faixas: [] as Faixa[] };
+    for (const caminho of caminhos(nosAtuais()).filter((c) => /\.(?:tex|bib)$/u.test(c))) {
+      const limpo = separarMarcadores(texDoArquivo(caminho, tex, st.doc.blocks, bib));
+      fontes.set(caminho, limpo.texto);
+      if (caminho === caminhoAtual) atual = limpo;
+    }
+    return atual;
+  }
+
+  const preambuloDe = (texto: string): string => /^[\s\S]*?\\begin\s*\{document\}/u.exec(texto)?.[0].trim() ?? '';
+  function guardarBase(texto: string, faixas: readonly Faixa[]): void {
+    // Bloco sem código (parágrafo vazio) fica fora da base: senão, faltar no texto pareceria exclusão.
+    base = new Map(trechosDasFaixas(texto, faixas).filter((t) => t.texto).map((t) => [t.id!, t]));
+    entreBlocos = linhasEntreBlocos(texto, faixas);
+    preambulo = preambuloDe(texto);
+    derivados.clear();
+  }
+
+  // -------------------------------------------------------------------------
+  // Folha → painel
+  // -------------------------------------------------------------------------
+
+  const importadoEm = (): string => (st.doc.metadadosAcademicos?.importacaoLatex as { importadoEm?: string } | undefined)?.importadoEm ?? '';
+  /** A quem pertencem as abas lembradas: a importação ou, no projeto escrito aqui, o projeto salvo. */
+  function donoDasAbas(): string {
+    if (importadoEm()) return importadoEm();
+    try { return String((JSON.parse(ler('artbook-projeto-atual') ?? '{}') as { id?: string } | null)?.id ?? ''); } catch { return ''; }
+  }
+  /** Outro projeto na tela: voltam as abas dele e o arquivo em que a pessoa estava. */
+  function recuperarAbas(): void {
+    const guardadas = lerAbas(ler(CHAVE_ABAS), donoDasAbas());
+    abas = guardadas?.abas.filter(existe) ?? [];
+    caminhoAtual = guardadas && existe(guardadas.atual) ? guardadas.atual : principal();
+  }
+  let donoAnterior = '';
+  let abaAnterior = '';
+  function desenharAbas(nos: readonly NoDoProjeto[] = nosAtuais()): void {
+    const classes = new Map<string, string>();
+    const andar = (itens: readonly NoDoProjeto[]): void => { for (const no of itens) { if (no.tipo === 'arquivo') classes.set(no.caminho, no.classe ?? ''); else andar(no.filhos); } };
+    andar(nos);
+    abas = abrirAba((abas ?? []).filter((aba) => classes.has(aba)), caminhoAtual, abaAnterior);
+    abaAnterior = caminhoAtual;
+    barraDeAbas.definir(rotulosDasAbas(abas).map((aba) => ({ ...aba, classe: classes.get(aba.caminho) ?? '' })), caminhoAtual);
+    const antes = ler(CHAVE_ABAS);
+    const depois = guardarAbas(antes, { de: donoDasAbas(), abas, atual: caminhoAtual });
+    if (depois !== antes) lembrar(CHAVE_ABAS, depois);
+  }
+  function fecharAba(caminho: string): void {
+    const proxima = caminho === caminhoAtual ? vizinha(abas ?? [], caminho) : caminhoAtual;
+    if (!proxima) return;
+    if (proxima !== caminhoAtual) abrirArquivo(proxima);
+    abas = (abas ?? []).filter((aba) => aba !== caminho);
+    desenharAbas();
+  }
+
+  function desenharArvore(): void {
+    const nos = nosAtuais();
+    arvore.definir(nos, caminhoAtual, vivo.ativo());
+    desenharAbas(nos);
+    botaoRecompilar.hidden = !(vivo.ativo() && vivo.compilado());
+    botaoRecompilar.dataset.pendente = vivo.desatualizado() ? 'sim' : 'nao';
+    botaoRecompilar.title = vivo.semOrigem() ? 'Recompile uma vez para ligar cada linha da página ao código' : vivo.desatualizado() ? 'As páginas mostram uma prévia das mudanças. Recompile para refazer a paginação.' : 'As páginas estão em dia com o código';
+  }
+
+  /** Põe o arquivo atual na tela. Devolve o trecho que mudou desde a última vez, se foi uma edição pontual. */
+  function mostrar(): { de: number; ate: number } | null {
+    let mudou: { de: number; ate: number } | null = null;
+    const asset = assetDe(caminhoAtual);
+    hospedeiro.hidden = !!asset;
+    if (asset) visualizador.mostrar(caminhoAtual, asset);
+    else {
+      visualizador.esconder();
+      const { texto, faixas } = medir('latex.conteudo', conteudoAtual);
+      if (noEditor !== caminhoAtual) {
+        if (noEditor) { salvas.set(noEditor, editor.linhasDobradas()); editor.dobrar('limpar'); }
+        noEditor = caminhoAtual;
+        editor.abrir(caminhoAtual, texto, faixas);
+        editor.dobrar(new Map((salvas.get(caminhoAtual) ?? []).map((n) => [n, true])));
+      } else mudou = editor.definirTexto(texto, faixas);
+      guardarBase(texto, faixas);
+      atualizarIndice();
+      aplicarPilhas();
+    }
+    desenharArvore();
+    return mudou;
+  }
+
+  /** Leva ao painel o que mudou na folha. `seguir` acompanha a seleção até o arquivo dela. */
+  function escreverDaFolha(seguir: boolean): void {
+    if (compilando) return;
+    const importado = importadoEm();
+    const trocou = documento !== null && documento !== importado;
+    documento = importado;
+    let onde: Resultado['onde'];
+    if (vivo.ativo()) {
+      const r = vivo.sincronizarFolha();
+      if (r.avisos.length) (ligado() ? definirEstado : avisoRapido)(r.avisos.join(' '));
+      else if (r.codigoMudou) definirEstado('');
+      onde = r.onde;
+      if (r.folhaMudou) renderizarFolha();
+    }
+    if (!ligado()) return;
+    if (trocou) { nomesDasImagens.clear(); arvore.fechar(); salvas.clear(); noEditor = ''; }
+    const dono = donoDasAbas();
+    if (trocou || !abas || (dono !== donoAnterior && lerAbas(ler(CHAVE_ABAS), dono))) recuperarAbas();
+    else if (!existe(caminhoAtual)) {
+      const aoLado = vizinha(abas, caminhoAtual);
+      caminhoAtual = aoLado && existe(aoLado) ? aoLado : principal();
+    }
+    donoAnterior = dono;
+    const alvo = seguir && st.selecao && st.selecao !== selecaoVista && !editor.temFoco() ? st.selecao : null;
+    if (alvo) {
+      selecaoVista = alvo;
+      const bloco = st.doc.blocks.find((item) => item.id === alvo);
+      const destino = vivo.ativo() ? vivo.arquivoDoBloco(alvo) : bloco && arquivoDoBloco(bloco);
+      if (destino && destino !== caminhoAtual && (vivo.ativo() || destino.endsWith('.tex')) && existe(destino)) caminhoAtual = destino;
+    }
+    if (onde) caminhoAtual = onde.arquivo;
+    const assinatura = vivo.ativo() ? '' : assinaturaDaFolha();
+    if (!alvo && !onde && assinatura && assinatura === assinaturaEscrita && noEditor === caminhoAtual && codigo.value === textoEscrito) return;
+    let mudou: { de: number; ate: number } | null;
+    try { mudou = medir('latex.folha→codigo', mostrar); } catch (erro) {
       definirEstado(erro instanceof Error ? erro.message : 'Não consegui gerar o LaTeX.');
       return;
     }
-    const seguirSelecao = rolarParaSelecao && !!st.selecao && st.selecao !== selecaoVista
-      && !editor.temFoco();
-    if (seguirSelecao) {
-      const bloco = st.doc.blocks.find((item) => item.id === st.selecao);
-      const destino = bloco ? arquivoDoBloco(bloco) : caminhoAtual;
-      if (destino.endsWith('.tex')) caminhoAtual = destino;
-      selecaoVista = st.selecao;
-    }
-    const troca = arquivoDobras !== caminhoAtual;
-    if (troca && arquivoDobras) {
-      salvas.set(arquivoDobras, editor.linhasDobradas());
-      editor.dobrar('limpar');
-    }
-    arquivoDobras = caminhoAtual;
-    const vista = vistaDo(caminhoAtual, tex);
-    const partida = medir('latex.partirFonte', () => partirFonte(caminhoAtual === ARQUIVO_PRINCIPAL ? vista : tex));
-    trechosDaFolha = caminhoAtual.endsWith('.bib') ? [] : medir('latex.partirFonte', () => partirFonte(vista).trechos);
-    preambuloDaFolha = caminhoAtual === ARQUIVO_PRINCIPAL ? partida.preambulo : '';
-    if (codigo.value !== vista) medir('latex.escreverCodigo', () => editor.definirTexto(vista));
-    medir('latex.arvore', desenharArvore);
-    fontes.clear();
-    const caminhos = new Set([ARQUIVO_PRINCIPAL, ...st.doc.blocks.map(b => arquivoDoBloco(b))]);
-    const bib = gerarBib(st.doc);
-    for (const caminho of caminhos) {
-      if (caminho.endsWith('.tex')) fontes.set(caminho, caminho === caminhoAtual ? vista : texDoArquivo(caminho, tex, st.doc.blocks, bib));
-    }
-    if (!caminhoAtual.endsWith('.bib')) fontes.set(ARQUIVO_BIB, bib);
-    atualizarIndice();
-    if (troca) {
-      const linhas = salvas.get(caminhoAtual);
-      if (linhas) editor.dobrar(new Map(linhas.map(n => [n, true])));
-      else if (modoDobras) editor.dobrar(modoDobras);
-    }
-    aplicarPilhas();
-    if (seguirSelecao && caminhoAtual.endsWith('.tex')) {
-      const marca = `% meutemplate:bloco id=${st.selecao}`;
-      const posicao = codigo.value.indexOf(marca);
-      if (posicao >= 0) {
-        editor.rolarParaPosicao(posicao);
-      }
-    }
-    if (!estado.textContent?.startsWith('Não')) definirEstado('');
-  }
-
-  function ligado(): boolean {
-    return document.documentElement.dataset.modoLatex === 'sim';
-  }
-
-  function carimbarNovos(blocks: BlocoEstado[]): BlocoEstado[] {
-    if (caminhoAtual === ARQUIVO_PRINCIPAL || !caminhoAtual.endsWith('.tex')) return blocks;
-    const conhecidos = new Set(st.doc.blocks.map((bloco) => bloco.id));
-    return blocks.map((bloco) => (conhecidos.has(bloco.id) || bloco.arquivo ? bloco : { ...bloco, arquivo: caminhoAtual }));
-  }
-
-  function aplicarBibliografia(): void {
-    const pedacos = codigo.value.split(/\n(?=@)/u).map((pedaco) => pedaco.trim()).filter((pedaco) => pedaco.startsWith('@'));
-    if (!pedacos.length) {
-      definirEstado(codigo.value.trim() ? 'Não reconheci entradas BibTeX. A folha não foi alterada.' : '');
+    assinaturaEscrita = assinatura;
+    textoEscrito = codigo.value;
+    if (onde) editor.destacarEdicao(onde);
+    const edicaoDaFolha = onde ?? (seguir && !trocou ? mudou : null);
+    if (edicaoDaFolha) {
+      // A pessoa vê a mudança chegar ao arquivo: o código rola até ela, destaca e diz qual arquivo mudou.
+      ignorarFolha = performance.now() + 250;
+      editor.rolarParaPosicao(edicaoDaFolha.de);
+      avisarAtualizado();
       return;
     }
-    const porChave = new Map<string, number>();
-    st.doc.blocks.forEach((bloco, indice) => {
-      if (bloco.tipo !== 'referencia') return;
-      const chave = String(bloco.dados.chave || '');
-      if (chave) porChave.set(chave, indice);
+    const faixa = alvo && (vivo.trechoDaLinha(alvo) ?? editor.faixas().find((f) => f.id === alvo));
+    if (faixa) {
+      ignorarFolha = performance.now() + 250;
+      editor.rolarParaPosicao(faixa.de);
+    }
+  }
+
+  function abrirArquivo(caminho: string): void {
+    if (caminho === caminhoAtual && (assetDe(caminho) || noEditor === caminho)) return;
+    concluirEdicao();
+    definirEstado('');
+    caminhoAtual = caminho;
+    escreverDaFolha(false);
+  }
+
+  // -------------------------------------------------------------------------
+  // Painel → folha
+  // -------------------------------------------------------------------------
+
+  /** Bloco novo herda o arquivo aberto. */
+  function carimbarNovos(blocks: BlocoEstado[], arquivo: string): BlocoEstado[] {
+    if (arquivo === ARQUIVO_PRINCIPAL) return blocks;
+    const conhecidos = new Set(st.doc.blocks.map((bloco) => bloco.id));
+    return blocks.map((bloco) => (conhecidos.has(bloco.id) || bloco.arquivo ? bloco : { ...bloco, arquivo }));
+  }
+
+  /** O `.bib` gerado: entradas casam pela chave; a que mudou de chave casa pela ordem. */
+  function aplicarBibliografia(): void {
+    const pedacos = codigo.value.split(/\n(?=\s*@)/u).map((pedaco) => pedaco.trim()).filter((pedaco) => pedaco.startsWith('@'));
+    const lidas = pedacos.map((bibtex) => {
+      const entrada = analisarBibTeX(bibtex);
+      const dados = entrada && dadosDaEntradaBibTeX(entrada);
+      return entrada && dados ? { chave: entrada.chave, dados: { ...dados, bibtex } } : null;
     });
-    const proximos = st.doc.blocks.map((bloco) => ({
-      ...bloco,
-      dados: { ...bloco.dados },
-    }));
-    const avisos: string[] = [];
-    let mudou = false;
-    for (const pedaco of pedacos) {
-      const entrada = analisarBibTeX(pedaco);
-      if (!entrada) {
-        avisos.push('Uma entrada BibTeX ficou incompleta.');
-        continue;
-      }
-      const indice = porChave.get(entrada.chave);
-      if (indice === undefined) {
-        avisos.push(`A chave ${entrada.chave} não está na folha.`);
-        continue;
-      }
-      const lidos = dadosDaEntradaBibTeX(entrada);
-      if (!lidos) continue;
-      const dados = { ...proximos[indice].dados, ...lidos, bibtex: pedaco.trim() };
-      if (JSON.stringify(dados) === JSON.stringify(proximos[indice].dados)) continue;
-      proximos[indice] = { ...proximos[indice], dados };
-      mudou = true;
+    if (lidas.some((lida) => !lida) || (!lidas.length && codigo.value.trim())) {
+      definirEstado('Há uma entrada BibTeX incompleta. A folha espera o resto.');
+      return;
     }
-    definirEstado(avisos.join(' '));
-    if (!mudou) return;
-    aplicando = true;
-    try {
-      st.aplicarBlocos(proximos, { selecao: st.selecao, semHistorico: true });
-      deps.renderizar({ inspetor: true });
-    } finally {
-      aplicando = false;
+    const entradas = lidas.filter((lida) => lida !== null);
+    const fichas = st.doc.blocks.filter((bloco) => bloco.tipo === TIPO_BLOCO.REFERENCIA);
+    const daChave = new Map(fichas.map((bloco) => [String(bloco.dados.chave ?? ''), bloco]));
+    const chaves = new Set(entradas.map((entrada) => entrada.chave));
+    const sobras = fichas.filter((bloco) => !chaves.has(String(bloco.dados.chave ?? '')));
+    const novas = entradas.filter((entrada) => !daChave.has(entrada.chave));
+    const trocas = new Map<string, Record<string, unknown>>();
+    const criados: BlocoEstado[] = [];
+    for (const { chave, dados } of entradas) {
+      const ficha = daChave.get(chave) ?? (novas.length === sobras.length ? sobras[novas.findIndex((n) => n.chave === chave)] : undefined);
+      if (!ficha) criados.push({ id: st.novoIdBloco(), tipo: TIPO_BLOCO.REFERENCIA, dados, arquivo: ARQUIVO_BIB });
+      else {
+        const unidos = { ...ficha.dados, ...dados };
+        if (JSON.stringify(unidos) !== JSON.stringify(ficha.dados)) trocas.set(ficha.id, unidos);
+      }
     }
+    const apagar = new Set(novas.length === sobras.length ? [] : sobras.map((bloco) => bloco.id));
+    if (!trocas.size && !criados.length && !apagar.size) return;
+    st.aplicarBlocos([
+      ...st.doc.blocks.filter((bloco) => !apagar.has(bloco.id)).map((bloco) => (trocas.has(bloco.id) ? { ...bloco, dados: trocas.get(bloco.id)! } : bloco)),
+      ...criados,
+    ], { selecao: st.selecao, semHistorico: true });
+    renderizarFolha();
   }
 
   /** Refaz o realce das palavras que o código mudou (forte, depois fraco, depois nada). */
@@ -437,177 +591,362 @@ export function iniciarModoLatex(deps: Dependencias): void {
     }
   }
 
+  /** Marca na folha as palavras que o código mudou desde a última sincronização. */
+  function destacarMudancas(agora: readonly TrechoFonte[], mudaram: readonly string[]): void {
+    for (const trecho of agora) {
+      const palavra = palavraMudada(base.get(trecho.id!)?.texto ?? '', trecho.texto);
+      if (palavra) destacados.set(trecho.id!, { ...palavra, ate: Date.now() + MS_DO_DESTAQUE, candidatos: [trecho.id!, ...mudaram] });
+    }
+  }
+
+  /** Projeto escrito no editor: cada trecho do código atualiza o bloco dele. */
+  function aplicarGerado(): void {
+    const texto = codigo.value;
+    const faixas = refazerFaixas(texto, editor.faixas(), new Map([...base].map(([id, t]) => [id, t.texto])), entreBlocos, st.novoIdBloco);
+    editor.definirFaixas(faixas);
+    const agora = trechosDasFaixas(texto, faixas);
+    const mudados = new Set(agora.filter((t) => base.get(t.id!)?.texto !== t.texto).map((t) => t.id!));
+    const refeitos = new Set([...derivados].filter(([id]) => mudados.has(id)).flatMap(([, ids]) => ids));
+    const antes = st.doc.blocks;
+    const resultado = medir('latex.aplicarFonte', () => aplicarFonte(antes.filter((b) => !refeitos.has(b.id)), semNomes(base.values()), semNomes(agora), st.novoIdBloco));
+    const avisos = [...resultado.avisos];
+    if (preambulo && preambuloDe(texto) !== preambulo) avisos.push('O preâmbulo vem do modelo: mudar aqui não altera a folha.');
+    definirEstado(avisos.join(' '));
+    if (!resultado.mudou && !refeitos.size) return;
+    let blocks = carimbarNovos(resultado.blocks, caminhoAtual);
+    const conhecidos = new Map(antes.map((bloco) => [bloco.id, JSON.stringify(bloco)]));
+    const novos = blocks.filter((bloco) => !conhecidos.has(bloco.id));
+    if (!base.size && novos.length) {
+      // Arquivo que estava vazio: o conteúdo entra no fim do texto, antes das referências.
+      const resto = blocks.filter((bloco) => conhecidos.has(bloco.id));
+      const fim = resto.findLastIndex((bloco) => bloco.tipo !== TIPO_BLOCO.REFERENCIA && !bloco.dados._posTextual) + 1;
+      blocks = [...resto.slice(0, fim), ...novos, ...resto.slice(fim)];
+    }
+    const comFaixa = new Set(agora.map((t) => t.id!));
+    for (const id of mudados) derivados.delete(id);
+    let dono = '';
+    for (const bloco of blocks) {
+      if (comFaixa.has(bloco.id)) dono = bloco.id;
+      else if (!conhecidos.has(bloco.id) && dono) derivados.set(dono, [...(derivados.get(dono) ?? []), bloco.id]);
+    }
+    const mudaram = blocks.filter((bloco) => conhecidos.get(bloco.id) !== JSON.stringify(bloco)).map((bloco) => bloco.id);
+    destacarMudancas(agora.filter((t) => base.has(t.id!)), mudaram);
+    st.aplicarBlocos(blocks, { selecao: st.selecao, semHistorico: true });
+    // Trecho que a folha não leu continua com a base antiga: a próxima tecla tenta de novo.
+    const vivos = new Set(blocks.map((bloco) => bloco.id));
+    const alterados = new Set(mudaram);
+    base = new Map(agora.flatMap((t): Array<[string, TrechoFonte]> => {
+      if (!vivos.has(t.id!) || !t.texto) return [];
+      const velho = base.get(t.id!);
+      return [[t.id!, alterados.has(t.id!) || !velho ? t : velho]];
+    }));
+    renderizarFolha();
+  }
+
+  function aplicarImportado(): void {
+    const texto = codigo.value;
+    const r = vivo.escrever(caminhoAtual, texto);
+    definirEstado(r.avisos.join(' '));
+    const faixas = vivo.faixas(caminhoAtual, texto);
+    if (!r.avisos.length) editor.definirFaixas(faixas);
+    if (r.folhaMudou) {
+      destacarMudancas(trechosDasFaixas(texto, faixas).filter((t) => base.has(t.id!)), []);
+      renderizarFolha();
+    }
+    if (!r.avisos.length) guardarBase(texto, faixas);
+    botaoRecompilar.dataset.pendente = vivo.desatualizado() ? 'sim' : 'nao';
+  }
+
   function aplicarPainel(): void {
     edicao = undefined;
     abrirCadeia();
     const inicio = performance.now();
-    try { medir('latex.codigo→folha', aplicarPainelSemMedida); }
-    finally { fecharCadeia('codigo→folha'); custoCodigo = performance.now() - inicio; }
-  }
-
-  function aplicarPainelSemMedida(): void {
-    if (caminhoAtual.endsWith('.bib')) {
-      aplicarBibliografia();
-      return;
-    }
-    const partida = medir('latex.partirFonte', () => partirFonte(codigo.value));
-    const avisos: string[] = [];
-    if (preambuloDaFolha && partida.preambulo.trim() !== preambuloDaFolha.trim()) {
-      avisos.push('O preâmbulo não muda o modelo da folha.');
-    }
-    const resultado = medir('latex.aplicarFonte', () => aplicarFonte(st.doc.blocks, trechosDaFolha, partida.trechos, st.novoIdBloco));
-    avisos.push(...resultado.avisos);
-    definirEstado(avisos.join(' '));
-    if (!resultado.mudou) return;
-    // Só destaca o que o usuário MUDOU no código: o texto do trecho de cada bloco, antes e depois.
-    const textoAntes = new Map(trechosDaFolha.filter((t) => t.tipo === 'bloco' && t.id).map((t) => [t.id!, t.texto.trim()]));
-    const palavrasEditadas = new Map<string, { texto: string; ocorrencia: number }>();
-    for (const t of partida.trechos) {
-      if (t.tipo !== 'bloco' || !t.id) continue;
-      const mudada = palavraMudada(textoAntes.get(t.id) ?? '', t.texto.trim());
-      if (mudada) palavrasEditadas.set(t.id, mudada);
-    }
-    const blocosAntes = new Map(st.doc.blocks.map((bloco) => [bloco.id, `${bloco.tipo}|${JSON.stringify(bloco.dados)}`]));
-    aplicando = true;
     try {
-      medir('latex.aplicarBlocos', () => st.aplicarBlocos(carimbarNovos(resultado.blocks), { selecao: st.selecao, semHistorico: true }));
-      // Compare a próxima edição com o último texto aplicado. Apagar uma
-      // inserção pode devolver exatamente o texto original do arquivo.
-      const mudaram = st.doc.blocks.filter((bloco) => blocosAntes.get(bloco.id) !== `${bloco.tipo}|${JSON.stringify(bloco.dados)}`).map((bloco) => bloco.id);
-      const alterados = new Set(mudaram);
-      const aplicados = new Map(partida.trechos.filter(t => t.id && alterados.has(t.id)).map(t => [t.id, t]));
-      trechosDaFolha = trechosDaFolha.map(t => aplicados.get(t.id) ?? t);
-      for (const [id, palavra] of palavrasEditadas) destacados.set(id, { ...palavra, ate: Date.now() + MS_DO_DESTAQUE, candidatos: [id, ...mudaram] });
-      medir('app.renderizar(total)', () => deps.renderizar({ inspetor: true }));
-    } finally {
-      aplicando = false;
-    }
-    pintarDestaques();
+      medir('latex.codigo→folha', () => {
+        if (vivo.ativo()) aplicarImportado();
+        else if (caminhoAtual.endsWith('.bib')) aplicarBibliografia();
+        else aplicarGerado();
+      });
+      pintarDestaques();
+    } finally { fecharCadeia('codigo→folha'); custoCodigo = performance.now() - inicio; }
   }
 
   function agendar(): void {
-    if (timer) clearTimeout(timer);
+    clearTimeout(timer);
     timer = setTimeout(() => {
       timer = undefined;
       aplicarPainel();
     }, limitar(custoCodigo * 1.2, ESPERA_MIN_CODIGO_MS, ESPERA_MAX_CODIGO_MS));
   }
 
-  function idNoCursor(): string | null {
-    garantirMarcadores();
-    return idNaPosicao(passos, editor.cursor());
+  function concluirEdicao(): void {
+    if (!timer) return;
+    clearTimeout(timer);
+    timer = undefined;
+    aplicarPainel();
   }
 
-  function mostrarSelecaoNaFolha(): void {
-    const id = st.selecao;
-    if (!id || !ligado()) return;
-    // Selecionar não muda a composição: repintar o realce basta (e não recompõe as folhas).
-    medir('latex.mostrarSelecao', () => deps.mostrarSelecao());
-    if (alvosDoBloco(id)[0]) destacarNaFolha(id);
+  // -------------------------------------------------------------------------
+  // Arquivos e pastas
+  // -------------------------------------------------------------------------
+
+  function refletir(r: Resultado): void {
+    definirEstado(r.avisos.join(' '));
+    if (r.folhaMudou) renderizarFolha();
+    escreverDaFolha(false);
   }
 
-  function selecionarDoCursor(imediato: boolean): void {
-    const id = idNoCursor();
-    if (!id || id === st.selecao || !st.doc.blocks.some((bloco) => bloco.id === id)) return;
-    selecaoVista = id;
-    st.selecionar(id);
-    if (timerSelecao) {
-      clearTimeout(timerSelecao);
-      timerSelecao = undefined;
-    }
-    if (imediato) {
-      mostrarSelecaoNaFolha();
-      return;
-    }
-    timerSelecao = setTimeout(() => {
-      timerSelecao = undefined;
-      mostrarSelecaoNaFolha();
-    }, ESPERA_SELECAO_MS);
-  }
-
-  function guardarPastas(pastas: string[], arquivos: string[]): void {
+  function guardarGerado(blocos: BlocoEstado[], pastas: string[], arquivos: string[]): void {
     st.checkpoint();
     st.doc.extrasCabecalho = { ...st.doc.extrasCabecalho, latexPastas: pastas, latexArquivos: arquivos };
+    if (blocos !== st.doc.blocks) st.aplicarBlocos(blocos, { selecao: st.selecao, semHistorico: true });
     st.agendarSalvar();
-    desenharArvore();
-  }
-
-  function nomeValido(nome: string): boolean {
-    return /^[A-Za-z0-9][A-Za-z0-9_-]*$/u.test(nome);
-  }
-
-  function criarPasta(): void {
-    const nome = window.prompt('Nome da pasta', 'notas')?.trim() ?? '';
-    if (!nome) return;
-    if (!nomeValido(nome)) {
-      definirEstado('Use letras, números, hífen ou sublinhado no nome da pasta.');
-      return;
-    }
-    const pastas = pastasDeclaradas(st.doc.extrasCabecalho);
-    if (pastas.includes(nome)) {
-      definirEstado('Essa pasta já existe.');
-      return;
-    }
-    guardarPastas([...pastas, nome], arquivosDeclarados(st.doc.extrasCabecalho));
-    definirEstado('');
-  }
-
-  function criarArquivo(pasta: string): void {
-    const nome = window.prompt(`Nome do arquivo em ${pasta}`, 'notas.tex')?.trim() ?? '';
-    if (!nome) return;
-    const base = nome.endsWith('.tex') || nome.endsWith('.bib') ? nome : `${nome}.tex`;
-    const caminho = `${pasta}/${base}`;
-    if (arquivoDoBloco({ arquivo: caminho }) !== caminho) {
-      definirEstado('O arquivo precisa de um nome simples e terminar em .tex ou .bib.');
-      return;
-    }
-    if (st.doc.blocks.some((bloco) => arquivoDoBloco(bloco) === caminho) || arquivosDeclarados(st.doc.extrasCabecalho).includes(caminho)) {
-      caminhoAtual = caminho;
-      escreverDaFolha(false);
-      editor.focar();
-      return;
-    }
-    guardarPastas(pastasDeclaradas(st.doc.extrasCabecalho), [...arquivosDeclarados(st.doc.extrasCabecalho), caminho]);
-    caminhoAtual = caminho;
+    renderizarFolha();
     escreverDaFolha(false);
-    editor.focar();
   }
 
-  function alternarPastas(proximo = painel.dataset.pastas !== 'sim'): void {
-    painel.dataset.pastas = proximo ? 'sim' : 'nao';
-    botaoPastas.setAttribute('aria-pressed', String(proximo));
-    try { localStorage.setItem(CHAVE_PASTAS, proximo ? 'sim' : 'nao'); } catch { /* armazenamento fechado */ }
+  const NOME_GERADO = /^(?:[A-Za-z0-9][A-Za-z0-9_-]*\/)*[A-Za-z0-9][A-Za-z0-9_-]*$/u;
+  /** Mensagem de erro, ou vazio quando o caminho serve. */
+  function problemaDoCaminho(tipo: 'arquivo' | 'pasta', caminho: string): string {
+    if (!caminhoValido(caminho)) return 'Este nome não pode ser usado.';
+    if (existe(caminho)) return 'Já existe um item com este nome.';
+    if (vivo.ativo()) return '';
+    if (tipo === 'arquivo' && !caminho.endsWith('.tex')) return 'Aqui só entram arquivos .tex. A bibliografia fica em referencias.bib.';
+    return NOME_GERADO.test(tipo === 'arquivo' ? caminho.slice(0, -4) : caminho) ? '' : 'Use letras sem acento, números, hífen ou sublinhado.';
   }
 
-  function alternar(proximo = !ligado(), focar = true): void {
-    document.documentElement.dataset.modoLatex = proximo ? 'sim' : 'nao';
-    painel.hidden = !proximo;
-    const controle = botao();
-    controle?.setAttribute('aria-checked', String(proximo));
-    controle?.setAttribute('aria-pressed', String(proximo));
-    const valor = document.getElementById('valor-modo-latex');
-    if (valor) valor.textContent = proximo ? 'Ligado' : 'Desligado';
-    try { localStorage.setItem(CHAVE, proximo ? 'sim' : 'nao'); } catch { /* navegador fechou o armazenamento */ }
-    if (proximo) {
-      escreverDaFolha(true);
-      if (focar) editor.focar();
+  function criar(tipo: 'arquivo' | 'pasta', pedido: string): string {
+    const caminho = tipo === 'arquivo' && !nomeBase(pedido).includes('.') ? `${pedido.trim()}.tex` : pedido.trim();
+    const problema = problemaDoCaminho(tipo, caminho);
+    if (problema) return problema;
+    if (tipo === 'arquivo' && !ehArquivoDeTexto(caminho)) return 'Para imagens e outros binários, use Enviar arquivos.';
+    concluirEdicao();
+    if (tipo === 'arquivo') caminhoAtual = caminho;
+    if (vivo.ativo()) {
+      refletir(vivo.trocarArquivos([...st.doc.blocks, { id: st.novoIdBloco(), tipo, dados: tipo === 'arquivo' ? { caminho, texto: '' } : { caminho } }]));
+    } else {
+      const pastas = pastasDeclaradas(st.doc.extrasCabecalho);
+      const arquivos = arquivosDeclarados(st.doc.extrasCabecalho);
+      guardarGerado(st.doc.blocks, tipo === 'pasta' ? [...pastas, caminho] : pastas, tipo === 'arquivo' ? [...arquivos, caminho] : arquivos);
     }
-    document.dispatchEvent(new Event('artbook:historico'));
+    if (tipo === 'arquivo') editor.focar();
+    return '';
   }
 
-  const fontes = new Map<string, string>();
-  let indice = indexar(fontes);
-  let timerIndice: ReturnType<typeof setTimeout> | undefined;
-  const listas = arvore.querySelectorAll('.latex-lista');
+  const contido = (caminho: string, alvo: string): boolean => caminho === alvo || caminho.startsWith(`${alvo}/`);
+  /** A pasta que ficou vazia continua na árvore, como no disco. */
+  function conservarPasta(blocos: BlocoEstado[], caminho: string): BlocoEstado[] {
+    const pasta = caminho.includes('/') ? caminho.slice(0, caminho.lastIndexOf('/')) : '';
+    const temAlgo = [...arquivosDoProjeto(blocos).keys(), ...pastasDoProjeto(blocos)].some((c) => contido(c, pasta));
+    return !pasta || temAlgo ? blocos : [...blocos, { id: st.novoIdBloco(), tipo: TIPO_BLOCO.PASTA, dados: { caminho: pasta } }];
+  }
+
+  function mover(de: string, pedido: string): string {
+    const para = pedido.trim();
+    const ehArquivo = /\.[^/]+$/u.test(de) || arquivosDoProjeto(st.doc.blocks).has(de);
+    const problema = problemaDoCaminho(ehArquivo ? 'arquivo' : 'pasta', para);
+    if (problema) return problema;
+    if (ehArquivo && vivo.ativo() && !assetDe(de) && !ehArquivoDeTexto(para)) return 'Mantenha uma extensão de texto, como .tex.';
+    concluirEdicao();
+    const novo = (caminho: string): string => (contido(caminho, de) ? para + caminho.slice(de.length) : caminho);
+    const raiz = principal();
+    caminhoAtual = novo(caminhoAtual);
+    abaAnterior = novo(abaAnterior);
+    abas = abas?.map(novo) ?? null;
+    noEditor = novo(noEditor);
+    if (vivo.ativo()) refletir(vivo.trocarArquivos(conservarPasta(moverCaminho(st.doc.blocks, de, para), de), novo(raiz)));
+    else {
+      guardarGerado(st.doc.blocks.map((b) => (b.arquivo && contido(b.arquivo, de) ? { ...b, arquivo: novo(b.arquivo) } : b)),
+        pastasDeclaradas(st.doc.extrasCabecalho).map(novo), arquivosDeclarados(st.doc.extrasCabecalho).map(novo));
+    }
+    return '';
+  }
+
+  async function excluir(no: NoDoProjeto): Promise<void> {
+    if (contido(principal(), no.caminho)) { definirEstado('O documento principal não pode ser excluído.'); return; }
+    const sim = await confirmar({
+      titulo: no.tipo === 'pasta' ? 'Excluir pasta?' : 'Excluir arquivo?',
+      texto: `“${no.caminho}” ${no.tipo === 'pasta' ? 'e tudo o que há nela sai' : 'sai'} do projeto${vivo.ativo() ? '' : ', junto com o conteúdo dele na folha'}. Dá para desfazer.`,
+      botoes: [{ valor: false, rotulo: 'cancelar' }, { valor: true, rotulo: 'excluir', perigo: true }],
+    });
+    if (!sim) return;
+    concluirEdicao();
+    if (contido(noEditor, no.caminho)) noEditor = '';
+    if (vivo.ativo()) refletir(vivo.trocarArquivos(conservarPasta(excluirCaminho(st.doc.blocks, no.caminho), no.caminho)));
+    else {
+      const fica = (caminho: string): boolean => !contido(caminho, no.caminho);
+      guardarGerado(st.doc.blocks.filter((b) => !b.arquivo || fica(b.arquivo)),
+        pastasDeclaradas(st.doc.extrasCabecalho).filter(fica), arquivosDeclarados(st.doc.extrasCabecalho).filter(fica));
+    }
+  }
+
+  async function enviar(pasta: string, arquivos: File[]): Promise<void> {
+    const entradas = new Map<string, Uint8Array>();
+    const recusados: string[] = [];
+    for (const arquivo of arquivos) {
+      const caminho = caminhoValido(pasta ? `${pasta}/${arquivo.name}` : arquivo.name);
+      if (caminho && arquivo.size <= 50 * 1024 * 1024) entradas.set(caminho, new Uint8Array(await arquivo.arrayBuffer()));
+      else recusados.push(arquivo.name);
+    }
+    const repetidos = [...entradas.keys()].filter(existe);
+    if (repetidos.length && !await confirmar({
+      titulo: 'Substituir arquivos?', texto: `Já estão no projeto: ${repetidos.join(', ')}.`,
+      botoes: [{ valor: false, rotulo: 'cancelar' }, { valor: true, rotulo: 'substituir', principal: true }],
+    })) return;
+    const { blocos, assets } = await blocosDosArquivos(entradas, [], st.novoIdBloco);
+    const perdidos = new Set<string>();
+    for (const [asset, bytes] of assets) {
+      try {
+        await gravarImagemNaPastaDoProjeto(asset, new Blob([bytes as BlobPart]));
+        if (!await lerArquivoGuardado(asset)) perdidos.add(asset);
+      } catch { perdidos.add(asset); }
+    }
+    const prontos = blocos.filter((bloco) => {
+      if (!perdidos.has(String(bloco.dados.asset ?? ''))) return true;
+      recusados.push(nomeBase(String(bloco.dados.caminho)));
+      return false;
+    });
+    if (prontos.length) {
+      concluirEdicao();
+      const trocados = new Set(prontos.map((bloco) => bloco.dados.caminho));
+      caminhoAtual = String(prontos[0].dados.caminho);
+      refletir(vivo.trocarArquivos([
+        ...st.doc.blocks.filter((b) => b.tipo !== TIPO_BLOCO.ARQUIVO || !trocados.has(b.dados.caminho)), ...prontos,
+      ]));
+    }
+    if (recusados.length) definirEstado(`Não foi possível guardar: ${recusados.join(', ')}.`);
+  }
+
+  async function baixarArquivo(caminho: string): Promise<void> {
+    concluirEdicao();
+    const asset = assetDe(caminho);
+    const bloco = st.doc.blocks.find((b) => b.tipo === TIPO_BLOCO.ARQUIVO && b.dados.caminho === caminho);
+    const bytes = asset ? await lerArquivoGuardado(asset)
+      : bloco ? bytesDoTexto(String(bloco.dados.texto ?? ''), bloco.dados.codificacao)
+        : new TextEncoder().encode(separarMarcadores(texDoArquivo(caminho, texCompleto(), st.doc.blocks, gerarBib(st.doc))).texto);
+    if (bytes) baixarBytes(nomeBase(caminho), bytes);
+    else definirEstado(`Não encontrei ${nomeBase(caminho)} no armazenamento.`);
+  }
+
+  botaoRecompilar.addEventListener('click', async () => {
+    concluirEdicao();
+    if (vivo.temRecusas() && !await confirmar({
+      titulo: 'Recompilar e perder mudanças da folha?',
+      texto: 'Algumas mudanças feitas direto nas páginas não chegaram ao .tex. Recompilar refaz as páginas a partir do código e descarta essas mudanças.',
+      botoes: [{ valor: false, rotulo: 'cancelar' }, { valor: true, rotulo: 'recompilar', principal: true }],
+    })) return;
+    compilando = true;
+    botaoRecompilar.disabled = true;
+    try { await recompilarProjetoLatex(); } finally {
+      compilando = false;
+      botaoRecompilar.disabled = false;
+      vivo.esquecer();
+      // É o mesmo projeto com páginas novas: as abas e o arquivo aberto ficam.
+      documento = importadoEm();
+      escreverDaFolha(false);
+    }
+  });
+
+  // -------------------------------------------------------------------------
+  // Estrutura do arquivo, problemas e navegação
+  // -------------------------------------------------------------------------
+
+  type ItemContorno = Local & { texto: string; nivel: number };
+  /** Importação antiga, sem os arquivos originais: os títulos vêm do parser e apontam para o bloco. */
+  function contornoDoArquivo(): ItemContorno[] {
+    const itens: ItemContorno[] = indice.contorno.filter((item) => item.arquivo === caminhoAtual);
+    if (vivo.ativo() || !st.doc.metadadosAcademicos?.folhasLatex) return itens;
+    const onde = new Map(editor.faixas().map((faixa) => [faixa.id, faixa.de]));
+    const extras = entradasDoSumarioLatex(st.doc.metadadosAcademicos, st.doc.blocks).flatMap((entrada) => {
+      const pos = entrada.blocoId ? onde.get(entrada.blocoId) : undefined;
+      return pos === undefined ? [] : [{
+        arquivo: caminhoAtual, pos, linha: codigo.value.slice(0, pos).split('\n').length,
+        texto: textoSimples(entrada.titulo) || '(sem título)', nivel: Math.max(0, entrada.nivel - 1),
+      }];
+    });
+    return [...itens, ...extras].sort((a, b) => a.pos - b.pos);
+  }
 
   const gruposFechados = new Set<string>();
+  function desenharEstrutura(): void {
+    if (!estrutura.open) return;
+    const itens = contornoDoArquivo();
+    const caixa = estrutura.querySelector('div')!;
+    const pais: { nivel: number; fechado: boolean }[] = [];
+    caixa.replaceChildren(...itens.map((item, i) => {
+      while (pais.length && pais[pais.length - 1].nivel >= item.nivel) pais.pop();
+      const linha = document.createElement('div');
+      linha.className = 'latex-contorno-linha';
+      linha.hidden = pais.some((pai) => pai.fechado);
+      linha.style.paddingLeft = `${pais.length * 12}px`;
+      const botao = document.createElement('button');
+      botao.type = 'button';
+      botao.textContent = item.texto;
+      botao.title = `Linha ${item.linha}`;
+      botao.onclick = () => ir(item);
+      if (itens[i + 1]?.nivel > item.nivel) {
+        const chave = `${item.arquivo}/${item.nivel}/${item.texto}`;
+        const fechado = gruposFechados.has(chave);
+        pais.push({ nivel: item.nivel, fechado });
+        const seta = document.createElement('button');
+        seta.type = 'button';
+        seta.textContent = fechado ? '▸' : '▾';
+        seta.setAttribute('aria-expanded', String(!fechado));
+        seta.setAttribute('aria-label', (fechado ? 'Expandir ' : 'Recolher ') + item.texto);
+        seta.onclick = () => {
+          if (fechado) gruposFechados.delete(chave);
+          else gruposFechados.add(chave);
+          desenharEstrutura();
+          caixa.children[i]?.querySelector('button')?.focus({ preventScroll: true });
+        };
+        linha.append(seta);
+      } else botao.style.marginLeft = '18px';
+      linha.append(botao);
+      return linha;
+    }));
+    if (!itens.length) caixa.textContent = 'Sem seções neste arquivo';
+  }
+  estrutura.addEventListener('toggle', desenharEstrutura);
+
+  function atualizarIndice(): void {
+    clearTimeout(timerIndice);
+    if (noEditor === caminhoAtual && /\.(?:tex|ltx|bib)$/iu.test(caminhoAtual)) fontes.set(caminhoAtual, codigo.value);
+    indice = indexar(fontes);
+    desenharEstrutura();
+    problemas.hidden = !indice.problemas.length;
+    problemas.querySelector('span')!.textContent = String(indice.problemas.length);
+    problemas.querySelector('div')!.replaceChildren(...indice.problemas.map((item) => {
+      const botao = document.createElement('button');
+      botao.type = 'button';
+      botao.textContent = item.texto;
+      const origem = document.createElement('small');
+      origem.textContent = `${item.arquivo} · linha ${item.linha}`;
+      botao.append(origem);
+      botao.onclick = () => ir(item);
+      return botao;
+    }));
+  }
+
+  function ir(local: Local): void {
+    ignorarFolha = ignorarCodigo = performance.now() + 700;
+    abrirArquivo(local.arquivo);
+    editor.ir(local.pos);
+    selecionarDoCursor(true);
+  }
+  editor.aoSeguir((pos) => {
+    if (fontes.get(caminhoAtual) !== codigo.value) atualizarIndice();
+    const local = indice.resolver(caminhoAtual, pos);
+    if (local) ir(local);
+  });
+
+  // -------------------------------------------------------------------------
+  // Dobras do código acompanhando as pilhas da folha (opcional, no menu)
+  // -------------------------------------------------------------------------
+
   const salvas = new Map<string, number[]>();
-  let arquivoDobras = '';
-  let modoDobras: TipoDobra | undefined;
-  const menuDobras = painel.querySelector<HTMLSelectElement>('.painel-latex-quebrar')!;
   const sincronizar = document.getElementById('sincronizar-empilhamento');
   const chaveSync = 'meutemplate-sincronizar-empilhamento';
-  let sync = localStorage.getItem(chaveSync) !== 'nao';
+  let sync = ler(chaveSync) === 'sim';
   function mostrarSync(): void {
     sincronizar?.setAttribute('aria-checked', String(sync));
     sincronizar?.setAttribute('aria-pressed', String(sync));
@@ -623,7 +962,7 @@ export function iniciarModoLatex(deps: Dependencias): void {
     if (botao && !botao.hidden && (botao.getAttribute('aria-checked') === 'true') !== fechar) botao.click();
   }
   function aplicarPilhas(): void {
-    if (!sync || !ligado() || caminhoAtual.endsWith('.bib')) return;
+    if (!sync || !ligado() || !caminhoAtual.endsWith('.tex')) return;
     // Uma figura pode flutuar para a folha seguinte e uma lista pode
     // ocupar as duas. A ordem dos blocos sozinha não define a quebra.
     const ocultos = new Map<string, string>();
@@ -651,14 +990,14 @@ export function iniciarModoLatex(deps: Dependencias): void {
     });
     editor.dobrar(linhas);
     const raiz = document.documentElement;
-    editor.sincronizarDobras(dobrasDaPilha(codigo.value, ocultos,
+    editor.sincronizarDobras(dobrasDaPilha(codigo.value, editor.faixas(), ocultos,
       raiz.hasAttribute('data-pretextuais-empilhados'), raiz.hasAttribute('data-postextuais-empilhados'),
       !!paginas?.querySelector('.papel[data-pilha-quantidade] .capitulo-referencias')));
   }
   mostrarSync();
   sincronizar?.addEventListener('click', () => {
     sync = !sync;
-    try { localStorage.setItem(chaveSync, sync ? 'sim' : 'nao'); } catch { /* preferência da sessão */ }
+    lembrar(chaveSync, sync ? 'sim' : 'nao');
     mostrarSync();
     if (!sync) editor.sincronizarDobras([]);
     aplicarPilhas();
@@ -680,132 +1019,43 @@ export function iniciarModoLatex(deps: Dependencias): void {
       queueMicrotask(aplicarPilhas);
       return;
     }
-    garantirMarcadores();
-    const id = idNaPosicao(passos, pos);
+    const id = faixaAte(editor.faixas(), pos)?.id;
     if (id) definirPilhaCapitulo(fechada && !capituloEmpilhado(id), id);
     queueMicrotask(aplicarPilhas);
   });
-  menuDobras.addEventListener('change', () => {
-    modoDobras = menuDobras.value as TipoDobra;
-    menuDobras.value = '';
-    salvas.clear();
-    if (sync) definirPilhaCapitulo(modoDobras === 'capitulos' || modoDobras === 'tudo');
-    if (sync && (modoDobras === 'tudo' || modoDobras === 'expandir')) {
-      alternarGrupo('pretextuais', modoDobras === 'tudo');
-      alternarGrupo('postextuais', modoDobras === 'tudo');
-    }
-    editor.dobrar(modoDobras);
-    aplicarPilhas();
-  });
 
-  function abrirArquivo(caminho: string): void {
-    if (caminho === caminhoAtual) return;
-    concluirEdicao();
-    caminhoAtual = caminho;
-    escreverDaFolha(false);
+  // -------------------------------------------------------------------------
+  // Cursor, seleção e rolagem entre o código e a folha
+  // -------------------------------------------------------------------------
+
+  function mostrarSelecaoNaFolha(): void {
+    const id = st.selecao;
+    if (!id || !ligado()) return;
+    // Selecionar não muda a composição: repintar o realce basta (e não recompõe as folhas).
+    medir('latex.mostrarSelecao', () => deps.mostrarSelecao());
+    if (alvosDoBloco(id)[0]) destacarNaFolha(id);
   }
 
-  function ir(local: Local): void {
-    ignorarFolha = ignorarCodigo = performance.now() + 700;
-    abrirArquivo(local.arquivo);
-    editor.ir(local.pos);
-    selecionarDoCursor(true);
+  function selecionarDoCursor(imediato: boolean): void {
+    const id = faixaEm(editor.faixas(), editor.cursor())?.id;
+    if (!id || id === st.selecao || !st.doc.blocks.some((bloco) => bloco.id === id)) return;
+    selecaoVista = id;
+    st.selecionar(id);
+    clearTimeout(timerSelecao);
+    if (imediato) mostrarSelecaoNaFolha();
+    else timerSelecao = setTimeout(mostrarSelecaoNaFolha, ESPERA_SELECAO_MS);
   }
-
-  /** Contorno do documento posicional: os títulos vieram do parser e apontam para o bloco no .tex gerado. */
-  type ItemContorno = Local & { texto: string; nivel: number };
-  function contornoDoDocumento(): ItemContorno[] {
-    const originais: ItemContorno[] = indice.contorno;
-    if (!st.doc.metadadosAcademicos?.folhasLatex) return originais;
-    const entradas = entradasDoSumarioLatex(st.doc.metadadosAcademicos, st.doc.blocks);
-    if (!entradas.length) return originais;
-    const marcadores = marcadoresDosBlocos(fontes);
-    const ordemDosArquivos = new Map([...fontes.keys()].map((arquivo, i) => [arquivo, i]));
-    const extras: ItemContorno[] = [];
-    for (const entrada of entradas) {
-      if (!entrada.blocoId) continue;
-      const local = marcadores.get(entrada.blocoId);
-      if (!local) continue;
-      extras.push({
-        ...local,
-        texto: textoSimples(entrada.titulo) || '(sem título)',
-        nivel: Math.max(0, entrada.nivel - 1),
-      });
-    }
-    if (!extras.length) return originais;
-    return [...originais, ...extras].sort((a, b) =>
-      (ordemDosArquivos.get(a.arquivo) ?? Number.MAX_SAFE_INTEGER)
-      - (ordemDosArquivos.get(b.arquivo) ?? Number.MAX_SAFE_INTEGER)
-      || a.pos - b.pos);
-  }
-
-  function atualizarIndice(): void {
-    clearTimeout(timerIndice);
-    fontes.set(caminhoAtual, codigo.value);
-    indice = indexar(fontes);
-    const contorno = contornoDoDocumento();
-    listas[0].querySelector('span')!.textContent = String(indice.problemas.length);
-    [indice.problemas, contorno].forEach((itens, i) => {
-      const caixa = listas[i].querySelector('div')!;
-      const pais: { nivel: number; fechado: boolean }[] = [];
-      const botoes = itens.map((item, indiceItem) => {
-        const botao = document.createElement('button');
-        botao.type = 'button';
-        botao.textContent = item.texto;
-        botao.title = item.arquivo + ' · linha ' + item.linha;
-        botao.style.paddingLeft = (6 + item.nivel * 9) + 'px';
-        if (!i) {
-          const origem = document.createElement('small');
-          origem.textContent = botao.title;
-          botao.append(origem);
-        }
-        botao.onclick = () => ir(item);
-        if (!i) return botao;
-        while (pais.length && pais[pais.length - 1].nivel >= item.nivel) pais.pop();
-        const linha = document.createElement('div');
-        linha.className = 'latex-contorno-linha';
-        linha.hidden = pais.some(p => p.fechado);
-        linha.style.paddingLeft = (pais.length * 10) + 'px';
-        botao.style.paddingLeft = '2px';
-        if (itens[indiceItem + 1]?.nivel > item.nivel) {
-          const chave = item.arquivo + '/' + item.nivel + '/' + item.texto;
-          const fechado = gruposFechados.has(chave);
-          pais.push({ nivel: item.nivel, fechado });
-          const seta = document.createElement('button');
-          seta.type = 'button';
-          seta.textContent = fechado ? '▸' : '▾';
-          seta.setAttribute('aria-expanded', String(!fechado));
-          seta.setAttribute('aria-label', (fechado ? 'Expandir ' : 'Recolher ') + item.texto);
-          seta.onclick = () => {
-            if (fechado) gruposFechados.delete(chave);
-            else gruposFechados.add(chave);
-            atualizarIndice();
-            caixa.children[indiceItem]?.querySelector('button')?.focus({ preventScroll: true });
-          };
-          linha.append(seta);
-        } else botao.style.marginLeft = '18px';
-        linha.append(botao);
-        return linha;
-      });
-      caixa.replaceChildren(...botoes);
-      if (!itens.length) caixa.textContent = i ? 'Sem seções' : 'Nenhum aviso';
-    });
-  }
-
-  editor.aoSeguir(pos => {
-    if (fontes.get(caminhoAtual) !== codigo.value) atualizarIndice();
-    const local = indice.resolver(caminhoAtual, pos);
-    if (local) ir(local);
-  });
+  editor.aoAndarCursor((mouse) => selecionarDoCursor(mouse));
 
   // Ignora o evento de retorno da rolagem programática.
   let ignorarFolha = 0;
   let ignorarCodigo = 0;
-  editor.aoRolar(pos => {
-    if (!ligado() || performance.now() < ignorarCodigo || caminhoAtual.endsWith('.bib')) return;
-    garantirMarcadores();
-    const id = idNaPosicao(passos, pos);
-    ultimoBloco = id || '';
+  let quadro = 0;
+  let ultimoBloco = '';
+  editor.aoRolar((pos) => {
+    if (!ligado() || performance.now() < ignorarCodigo) return;
+    const id = faixaEm(editor.faixas(), pos)?.id ?? '';
+    ultimoBloco = id;
     const alvo = id && alvosDoBloco(id)[0];
     if (!alvo) return;
     const delta = alvo.getBoundingClientRect().top - area.getBoundingClientRect().top - area.clientHeight / 3;
@@ -813,28 +1063,17 @@ export function iniciarModoLatex(deps: Dependencias): void {
     ignorarFolha = performance.now() + 120;
     area.scrollTop += delta;
   });
-  let quadro = 0;
-  let ultimoBloco = '';
-  let gestoFolha = 0;
-  const iniciarRolagemFolha = () => {
-    ignorarFolha = 0;
-    gestoFolha = performance.now() + 600;
-  };
+  const iniciarRolagemFolha = (): void => { ignorarFolha = 0; };
   area.addEventListener('wheel', iniciarRolagemFolha, { passive: true });
   area.addEventListener('touchmove', iniciarRolagemFolha, { passive: true });
-  area.addEventListener('pointerdown', e => {
-    // Ao mudar a altura da pilha a folha pode rolar sem intenção de trocar de arquivo.
-    if (e.target instanceof Element && e.target.closest('.pilha-capitulo-controle')) {
-      ignorarFolha = ignorarCodigo = performance.now() + 900;
-      gestoFolha = 0;
-    } else iniciarRolagemFolha();
+  area.addEventListener('pointerdown', (e) => {
+    // Ao mudar a altura da pilha a folha pode rolar sem intenção de andar no código.
+    if (e.target instanceof Element && e.target.closest('.pilha-capitulo-controle')) ignorarFolha = ignorarCodigo = performance.now() + 900;
+    else iniciarRolagemFolha();
   });
-  hospedeiro.addEventListener('wheel', () => {
-    gestoFolha = ignorarCodigo = 0;
-    ultimoBloco = '';
-  }, { passive: true });
+  hospedeiro.addEventListener('wheel', () => { ignorarCodigo = 0; ultimoBloco = ''; }, { passive: true });
   area.addEventListener('scroll', () => {
-    if (!ligado() || quadro || performance.now() < ignorarFolha || caminhoAtual.endsWith('.bib')) return;
+    if (!ligado() || quadro || performance.now() < ignorarFolha || !editor.faixas().length) return;
     quadro = requestAnimationFrame(() => {
       quadro = 0;
       if (!ligado() || performance.now() < ignorarFolha) return;
@@ -862,49 +1101,33 @@ export function iniciarModoLatex(deps: Dependencias): void {
         }
       }
       if (!id || id === ultimoBloco) return;
-      garantirMarcadores();
-      let passo = passos.find(p => p.id === id);
-      if (!passo && !timer && !estado.textContent && (performance.now() < gestoFolha || !editor.temFoco())) {
-        const bloco = st.doc.blocks.find(b => b.id === id);
-        const caminho = bloco && arquivoDoBloco(bloco);
-        if (caminho && caminho !== caminhoAtual && caminho.endsWith('.tex')) {
-          ignorarCodigo = performance.now() + 160;
-          abrirArquivo(caminho);
-          garantirMarcadores();
-          passo = passos.find(p => p.id === id);
-        }
-      }
-      if (!passo) return;
+      // Rolar a folha não troca o arquivo aberto: quem troca é a árvore ou um clique no texto.
+      const faixa = editor.faixas().find((f) => f.id === id);
+      if (!faixa) return;
       ultimoBloco = id;
       ignorarCodigo = performance.now() + 160;
-      editor.rolarParaPosicao(passo.fim + 1);
+      editor.rolarParaPosicao(faixa.de);
     });
   });
 
-  editor.aoAndarCursor((mouse) => selecionarDoCursor(mouse));
-  function concluirEdicao(): void {
-    if (!timer) return;
-    clearTimeout(timer);
-    timer = undefined;
-    aplicarPainel();
-  }
-
   document.addEventListener('artbook:antes-historico', concluirEdicao);
-  document.addEventListener('artbook:restaurar-fonte', evento => {
+  document.addEventListener('artbook:restaurar-fonte', (evento) => {
     clearTimeout(timerFolha);
     clearTimeout(timerSelecao);
+    vivo.esquecer();
     if (!ligado()) return;
     const fonte = (evento as CustomEvent<st.FonteHistorico | undefined>).detail;
-    if (fonte) caminhoAtual = fonte.arquivo;
+    if (fonte && existe(fonte.arquivo)) caminhoAtual = fonte.arquivo;
     definirEstado('');
     assinaturaEscrita = '';
     escreverDaFolha(false);
-    if (fonte) {
+    if (!fonte || fonte.arquivo !== caminhoAtual) return;
+    if (!vivo.ativo()) {
       editor.definirTexto(fonte.texto);
       textoEscrito = fonte.texto;
       atualizarIndice();
-      if (editor.temFoco()) editor.ir(fonte.cursor);
     }
+    if (editor.temFoco()) editor.ir(fonte.cursor);
   });
   editor.aoPerderFoco(() => {
     concluirEdicao();
@@ -912,25 +1135,6 @@ export function iniciarModoLatex(deps: Dependencias): void {
       if (!painel.contains(document.activeElement) && !estado.textContent && !timer) escreverDaFolha(false);
     }, 0);
   });
-
-  arvore.addEventListener('click', (evento) => {
-    const alvo = evento.target instanceof Element ? evento.target : null;
-    if (!alvo) return;
-    if (alvo.closest('[data-acao="nova-pasta"]')) {
-      criarPasta();
-      return;
-    }
-    const novo = alvo.closest('[data-pasta]');
-    if (novo instanceof HTMLElement && novo.dataset.pasta) {
-      criarArquivo(novo.dataset.pasta);
-      return;
-    }
-    const arquivo = alvo.closest('[data-caminho]');
-    if (!(arquivo instanceof HTMLElement) || !arquivo.dataset.caminho || arquivo.dataset.caminho === caminhoAtual) return;
-    abrirArquivo(arquivo.dataset.caminho);
-    editor.focar();
-  });
-  botaoPastas.addEventListener('click', () => alternarPastas());
 
   divisor.addEventListener('pointerdown', (evento) => {
     if (!(evento instanceof PointerEvent) || evento.button !== 0) return;
@@ -956,10 +1160,73 @@ export function iniciarModoLatex(deps: Dependencias): void {
     divisor.addEventListener('pointerup', soltar);
   });
 
+  // Largura da árvore: arrasto ou setas do teclado, lembrada entre sessões.
+  const divisorArvore = painel.querySelector<HTMLElement>('.latex-divisor-arvore')!;
+  const larguraArvore = (px: number): void => {
+    const largura = Math.round(limitar(px, 170, Math.max(170, painel.clientWidth * 0.5)));
+    painel.style.setProperty('--latex-arvore', `${largura}px`);
+    lembrar(CHAVE_ARVORE, String(largura));
+  };
+  divisorArvore.addEventListener('pointerdown', (evento) => {
+    if (evento.button) return;
+    evento.preventDefault();
+    divisorArvore.setPointerCapture(evento.pointerId);
+    const mover = (atual: PointerEvent): void => larguraArvore(atual.clientX - painel.getBoundingClientRect().left);
+    divisorArvore.addEventListener('pointermove', mover);
+    divisorArvore.addEventListener('lostpointercapture', () => divisorArvore.removeEventListener('pointermove', mover), { once: true });
+  });
+  divisorArvore.addEventListener('keydown', (evento) => {
+    const passo = evento.key === 'ArrowLeft' ? -16 : evento.key === 'ArrowRight' ? 16 : 0;
+    if (!passo) return;
+    evento.preventDefault();
+    larguraArvore(painel.querySelector('.painel-latex-arvore')!.clientWidth + passo);
+  });
+
+  // -------------------------------------------------------------------------
+  // Ligar e desligar
+  // -------------------------------------------------------------------------
+
+  function alternarPastas(proximo = painel.dataset.pastas !== 'sim'): void {
+    painel.dataset.pastas = proximo ? 'sim' : 'nao';
+    botaoPastas.setAttribute('aria-pressed', String(proximo));
+    lembrar(CHAVE_PASTAS, proximo ? 'sim' : 'nao');
+  }
+  botaoPastas.addEventListener('click', () => alternarPastas());
+
+  /** No modo LaTeX a navegação é pelos arquivos: o painel de seções e blocos recolhe e volta ao sair. */
+  function recolherPainelEsquerdo(recolher: boolean): void {
+    const recolhido = document.documentElement.dataset.painelEsq === 'recolhido';
+    if (recolher) {
+      lembrar(CHAVE_PAINEL_RECOLHIDO, recolhido ? 'nao' : 'sim');
+      if (!recolhido) document.getElementById('recolher-painel-esq')?.click();
+    } else {
+      if (recolhido && ler(CHAVE_PAINEL_RECOLHIDO) === 'sim') document.getElementById('abrir-painel-esq')?.click();
+      lembrar(CHAVE_PAINEL_RECOLHIDO, 'nao');
+    }
+  }
+
+  function alternar(proximo = !ligado(), focar = true): void {
+    if (!proximo) concluirEdicao();
+    document.documentElement.dataset.modoLatex = proximo ? 'sim' : 'nao';
+    painel.hidden = !proximo;
+    const controle = document.querySelector('#modo-latex');
+    controle?.setAttribute('aria-checked', String(proximo));
+    controle?.setAttribute('aria-pressed', String(proximo));
+    const valor = document.getElementById('valor-modo-latex');
+    if (valor) valor.textContent = proximo ? 'Ligado' : 'Desligado';
+    lembrar(CHAVE, proximo ? 'sim' : 'nao');
+    if (proximo) {
+      selecaoVista = st.selecao;
+      escreverDaFolha(false);
+      if (focar && !assetDe(caminhoAtual)) editor.focar();
+    }
+    document.dispatchEvent(new Event('artbook:historico'));
+  }
   document.addEventListener('click', (evento) => {
     const alvo = evento.target instanceof Element ? evento.target.closest('#modo-latex') : null;
     if (!alvo) return;
     evento.preventDefault();
+    recolherPainelEsquerdo(!ligado());
     alternar();
   });
 
@@ -970,7 +1237,7 @@ export function iniciarModoLatex(deps: Dependencias): void {
    */
   let timerSelecaoFolha: ReturnType<typeof setTimeout> | undefined;
   function destacarCampoInicial(campo: HTMLElement, faixa: Range): void {
-    const bloco = st.doc.blocks.find(b => b.id === campo.dataset.id);
+    const bloco = st.doc.blocks.find((b) => b.id === campo.dataset.id);
     if (!bloco || !campo.contains(faixa.endContainer)) {
       editor.destacarSelecao(null);
       return;
@@ -982,22 +1249,19 @@ export function iniciarModoLatex(deps: Dependencias): void {
     const fim = inicio + faixa.toString().length;
     const valor = campo.textContent ?? '';
     ignorarCodigo = performance.now() + 250;
-    abrirArquivo(arquivoDoBloco(bloco));
-    const fonte = codigo.value;
-    const marca = '% meutemplate:bloco id=' + bloco.id + '\n';
-    const pos = fonte.indexOf(marca);
-    const de = pos + marca.length;
-    const ate = fonte.indexOf('% meutemplate:fim id=' + bloco.id, de);
-    const alvo = pos >= 0 && ate >= de ? trechoDoCampo(fonte.slice(de, ate), valor, inicio, fim) : null;
-    editor.destacarSelecao(alvo && { de: de + alvo.de, ate: de + alvo.ate });
+    const destino = vivo.ativo() ? vivo.arquivoDoBloco(bloco.id) : arquivoDoBloco(bloco);
+    if (destino) abrirArquivo(destino);
+    const trecho = editor.faixas().find((f) => f.id === bloco.id);
+    const alvo = trecho && trechoDoCampo(codigo.value.slice(trecho.de, trecho.ate), valor, inicio, fim);
+    editor.destacarSelecao(alvo ? { de: trecho.de + alvo.de, ate: trecho.de + alvo.ate } : null);
   }
 
   function espelharSelecaoDaFolha(): void {
     timerSelecaoFolha = undefined;
     if (!ligado() || editor.temFoco()) return;
     const sel = document.getSelection();
-    const noArea = !!area && !!sel && sel.rangeCount > 0 && area.contains(sel.anchorNode) && area.contains(sel.focusNode);
-    const faixa = noArea ? sel!.getRangeAt(0) : null;
+    const noArea = !!sel && sel.rangeCount > 0 && area.contains(sel.anchorNode) && area.contains(sel.focusNode);
+    const faixa = noArea ? sel.getRangeAt(0) : null;
     const alvo = faixa?.startContainer instanceof Element ? faixa.startContainer : faixa?.startContainer.parentElement;
     const campo = alvo?.closest<HTMLElement>('.papel-pretextual [data-pretextual-direct]');
     if (campo && faixa && (!faixa.collapsed || campo.contains(document.activeElement))) {
@@ -1007,34 +1271,28 @@ export function iniciarModoLatex(deps: Dependencias): void {
     const el = alvo?.closest('[data-id][data-nome]');
     const id = el?.getAttribute('data-id');
     const texto = faixa ? faixa.toString().replace(/\s+/gu, ' ').trim() : '';
-    if (!faixa || !el || !id || !texto) { editor.destacarSelecao(null); return; }
-    const codigoTodo = codigo.value;
-    const ini = codigoTodo.indexOf(`% meutemplate:bloco id=${id}`);
-    if (ini < 0) { editor.destacarSelecao(null); return; }
-    const fimMarca = codigoTodo.indexOf(`% meutemplate:fim id=${id}`, ini);
-    const regiao = codigoTodo.slice(ini, fimMarca < 0 ? undefined : fimMarca);
-    const molde = new RegExp(texto.split(' ').map((p) => p.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')).join('\\s+'), 'gu');
+    const trecho = id ? editor.faixas().find((f) => f.id === id) : undefined;
+    if (!faixa || !el || !texto || !trecho) { editor.destacarSelecao(null); return; }
+    const escapado = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
     const antes = document.createRange();
     antes.setStart(el, 0);
     antes.setEnd(faixa.startContainer, faixa.startOffset);
-    const anteriores = [...antes.toString().replace(/\s+/gu, ' ').matchAll(new RegExp(texto.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'), 'gu'))].length;
-    const achados = [...regiao.matchAll(molde)];
+    const anteriores = [...antes.toString().replace(/\s+/gu, ' ').matchAll(new RegExp(escapado(texto), 'gu'))].length;
+    const achados = [...codigo.value.slice(trecho.de, trecho.ate).matchAll(new RegExp(texto.split(' ').map(escapado).join('\\s+'), 'gu'))];
     const achado = achados[Math.min(anteriores, achados.length - 1)];
-    if (!achado) { editor.destacarSelecao(null); return; }
-    editor.destacarSelecao({ de: ini + achado.index, ate: ini + achado.index + achado[0].length });
+    editor.destacarSelecao(achado ? { de: trecho.de + achado.index, ate: trecho.de + achado.index + achado[0].length } : null);
   }
   /** Seleção no código → mesmo trecho pintado na folha. */
   function espelharSelecaoDoCodigo(de: number, ate: number): void {
     if (!temRealce()) return;
     const limpar = (): void => { CSS.highlights.delete('selecao-codigo'); };
     if (!ligado() || de === ate) { limpar(); return; }
-    garantirMarcadores();
-    const id = idNaPosicao(passos, de);
+    const faixaDoBloco = faixaEm(editor.faixas(), de);
+    const id = faixaDoBloco?.id;
     const bruto = codigo.value.slice(de, ate);
     const trecho = textoVisivel(bruto);
     const el = id ? alvosDoBloco(id)[0] : undefined;
     if (!id || !el || !trecho) { limpar(); return; }
-    const marca = codigo.value.indexOf(`% meutemplate:bloco id=${id}`);
     if (el.closest('.papel-pretextual')) {
       const fonte = codigo.value;
       const correspondentes: Range[] = [];
@@ -1052,7 +1310,7 @@ export function iniciarModoLatex(deps: Dependencias): void {
       if (correspondentes.length) {
         CSS.highlights.set('selecao-codigo', new Highlight(...correspondentes));
         const visivel = correspondentes.find(r => r.getBoundingClientRect().height);
-        if (visivel && area) {
+        if (visivel) {
           const r = visivel.getBoundingClientRect();
           const caixa = area.getBoundingClientRect();
           if (r.top < caixa.top || r.bottom > caixa.bottom) {
@@ -1063,7 +1321,7 @@ export function iniciarModoLatex(deps: Dependencias): void {
         return;
       }
     }
-    const antes = textoVisivel(codigo.value.slice(Math.max(0, marca), de));
+    const antes = textoVisivel(codigo.value.slice(faixaDoBloco!.de, de));
     const anteriores = antes ? antes.split(trecho).length - 1 : 0;
     const faixas = alvosDoBloco(id).map((alvo) => rangeDoTrecho(alvo, trecho, anteriores)).filter((r): r is Range => r !== null);
     if (!faixas.length) { limpar(); return; }
@@ -1073,40 +1331,46 @@ export function iniciarModoLatex(deps: Dependencias): void {
 
   document.addEventListener('selectionchange', () => {
     if (!ligado()) return;
-    if (timerSelecaoFolha) clearTimeout(timerSelecaoFolha);
+    clearTimeout(timerSelecaoFolha);
     timerSelecaoFolha = setTimeout(espelharSelecaoDaFolha, 160);
   });
 
   function agendarDaFolha(): void {
     // Digitar na folha redesenha a cada tecla; o código espera a pausa.
-    if (timerFolha) clearTimeout(timerFolha);
+    clearTimeout(timerFolha);
     timerFolha = setTimeout(() => {
       timerFolha = undefined;
-      if (!ligado() || aplicando || editor.temFoco()) return;
+      if (aplicando || editor.temFoco() || !(ligado() || vivo.ativo())) return;
       const inicio = performance.now();
-      try {
-        escreverDaFolha(true);
-        if (document.activeElement?.closest('.papel-pretextual [data-pretextual-direct]')) espelharSelecaoDaFolha();
-      }
-      catch { /* o estado do painel já explica a falha */ }
-      finally { custoFolha = performance.now() - inicio; }
+      escreverDaFolha(true);
+      if (document.activeElement?.closest('.papel-pretextual [data-pretextual-direct]')) espelharSelecaoDaFolha();
+      custoFolha = performance.now() - inicio;
     }, limitar(custoFolha, ESPERA_MIN_FOLHA_MS, ESPERA_MAX_FOLHA_MS));
   }
 
   document.addEventListener('artbook:documento-renderizado', () => {
     if (destacados.size) pintarDestaques();
-    if (!ligado() || aplicando || editor.temFoco()) return;
-    agendarDaFolha();
+    if (!aplicando) agendarDaFolha();
   });
 
   // O estado já mudou na hora em que a tecla entra na folha; o redesenho das páginas (centenas de
   // ms num documento grande) vem depois. Escutar a digitação encurta o caminho folha → código.
   area.addEventListener('input', (evento) => {
-    if (!ligado() || aplicando || editor.temFoco()) return;
-    if (!(evento.target instanceof Element) || !evento.target.closest('[data-campo]')) return;
+    if (evento.target instanceof Element && evento.target.closest('[data-campo]')) agendarDaFolha();
+  });
+
+  // Clicar não redesenha a página: sem isto o código ficaria só na posição aproximada da rolagem.
+  area.addEventListener('click', (evento) => {
+    if (!ligado() || !(evento.target instanceof Element) || !evento.target.closest('[data-id][data-nome]')) return;
+    selecaoVista = null;
     agendarDaFolha();
   });
 
-  if (localStorage.getItem(CHAVE_PASTAS) === 'nao') alternarPastas(false);
-  if (localStorage.getItem(CHAVE) === 'sim') alternar(true, false);
+  if (Number(ler(CHAVE_ARVORE)) >= 170) painel.style.setProperty('--latex-arvore', `${Number(ler(CHAVE_ARVORE))}px`);
+  if (ler(CHAVE_PASTAS) === 'nao') alternarPastas(false);
+  if (ler(CHAVE) === 'sim') {
+    // Quem já usava o modo antes da árvore de arquivos ainda tem o painel de seções aberto.
+    if (ler(CHAVE_PAINEL_RECOLHIDO) === null) recolherPainelEsquerdo(true);
+    alternar(true, false);
+  }
 }

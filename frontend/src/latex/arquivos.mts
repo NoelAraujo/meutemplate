@@ -3,7 +3,9 @@
  * O caminho mora no bloco (`arquivo`). Pasta vazia mora em `extrasCabecalho.latexPastas`.
  * Sem caminho, o bloco fica em `main.tex`.
  */
+import { TIPO_BLOCO } from '../constants.ts';
 import { partirFonte, type TrechoFonte } from '../ui/modo-latex.mts';
+import { classeDeArquivo, nomeBase, type ClasseDeArquivo } from './arquivos-projeto.mts';
 
 export const ARQUIVO_PRINCIPAL = 'main.tex';
 export const ARQUIVO_BIB = 'referencias.bib';
@@ -20,6 +22,10 @@ export interface NoDoProjeto {
   nome: string;
   caminho: string;
   filhos: NoDoProjeto[];
+  classe?: ClasseDeArquivo;
+  /** O editor gera este arquivo: não dá para renomear nem excluir. */
+  fixo?: boolean;
+  principal?: boolean;
 }
 
 export function nomeDeArquivo(titulo: string): string {
@@ -79,52 +85,91 @@ export function organizarExemploEmPastas<T extends BlocoComArquivo & { dados: Re
   });
 }
 
-export function nosDoProjeto(blocos: readonly BlocoComArquivo[], extras?: Record<string, unknown>): NoDoProjeto[] {
-  const arquivos = new Set<string>([ARQUIVO_PRINCIPAL]);
-  for (const bloco of blocos) arquivos.add(arquivoDoBloco(bloco));
-  for (const extra of arquivosDeclarados(extras)) arquivos.add(extra);
-  if (blocos.some((bloco) => bloco.tipo === 'referencia')) arquivos.add(ARQUIVO_BIB);
-  const pastas = new Set<string>(pastasDeclaradas(extras));
-  for (const caminho of arquivos) {
-    const partes = caminho.split('/');
-    partes.pop();
-    let acumulado = '';
-    for (const parte of partes) {
-      acumulado = acumulado ? `${acumulado}/${parte}` : parte;
-      pastas.add(acumulado);
-    }
-  }
-  const raiz = new Map<string, NoDoProjeto>();
+/** Pastas primeiro, em ordem alfabética, com as pastas que os caminhos implicam. */
+export function montarArvore(
+  arquivos: Iterable<string>, pastasVazias: Iterable<string>, principal: string, fixos: ReadonlySet<string> = new Set(),
+): NoDoProjeto[] {
+  const topo: NoDoProjeto[] = [];
+  const pastas = new Map<string, NoDoProjeto>();
+  const filhosDe = (caminho: string): NoDoProjeto[] => {
+    const corte = caminho.lastIndexOf('/');
+    return corte < 0 ? topo : garantirPasta(caminho.slice(0, corte)).filhos;
+  };
   const garantirPasta = (caminho: string): NoDoProjeto => {
-    const existente = raiz.get(caminho);
+    const existente = pastas.get(caminho);
     if (existente) return existente;
-    const nome = caminho.split('/').pop() ?? caminho;
-    const no: NoDoProjeto = { tipo: 'pasta', nome, caminho, filhos: [] };
-    raiz.set(caminho, no);
-    const pai = caminho.includes('/') ? caminho.slice(0, caminho.lastIndexOf('/')) : '';
-    if (pai) garantirPasta(pai).filhos.push(no);
+    const no: NoDoProjeto = { tipo: 'pasta', nome: nomeBase(caminho), caminho, filhos: [], ...(fixos.has(caminho) ? { fixo: true } : {}) };
+    pastas.set(caminho, no);
+    filhosDe(caminho).push(no);
     return no;
   };
-  for (const caminho of pastas) garantirPasta(caminho);
-  const topo: NoDoProjeto[] = [];
-  for (const caminho of pastas) {
-    if (!caminho.includes('/')) topo.push(raiz.get(caminho)!);
-  }
-  for (const caminho of arquivos) {
-    const nome = caminho.split('/').pop() ?? caminho;
-    const no: NoDoProjeto = { tipo: 'arquivo', nome, caminho, filhos: [] };
-    if (caminho.includes('/')) garantirPasta(caminho.slice(0, caminho.lastIndexOf('/'))).filhos.push(no);
-    else topo.push(no);
-  }
-  const ordenar = (nos: NoDoProjeto[]): NoDoProjeto[] => nos
-    .map((no) => ({ ...no, filhos: ordenar(no.filhos) }))
-    .sort((a, b) => {
-      if (a.caminho === ARQUIVO_PRINCIPAL) return -1;
-      if (b.caminho === ARQUIVO_PRINCIPAL) return 1;
-      if (a.tipo !== b.tipo) return a.tipo === 'pasta' ? -1 : 1;
-      return a.nome.localeCompare(b.nome, 'pt');
+  for (const caminho of pastasVazias) garantirPasta(caminho);
+  for (const caminho of new Set(arquivos)) {
+    filhosDe(caminho).push({
+      tipo: 'arquivo', nome: nomeBase(caminho), caminho, filhos: [], classe: classeDeArquivo(caminho),
+      ...(fixos.has(caminho) ? { fixo: true } : {}), ...(caminho === principal ? { principal: true } : {}),
     });
-  return ordenar(topo);
+  }
+  const ordenar = (nos: NoDoProjeto[]): void => {
+    nos.sort((a, b) => (a.tipo === b.tipo ? a.nome.localeCompare(b.nome, 'pt', { numeric: true }) : a.tipo === 'pasta' ? -1 : 1));
+    for (const no of nos) ordenar(no.filhos);
+  };
+  ordenar(topo);
+  return topo;
+}
+
+const IMAGEM_GUARDADA = /^imagens\/[A-Za-z0-9][A-Za-z0-9._-]*$/u;
+const IMAGEM_EMBUTIDA = /^data:image\/([a-z]+)[^,]*,/u;
+
+/** Cada imagem usada e o nome que a pessoa reconhece: a legenda ou a etiqueta da figura. */
+function imagensDosDados(valor: unknown, achar: (imagem: string, nome: string) => void): void {
+  if (!valor || typeof valor !== 'object') return;
+  const campos = valor as Record<string, unknown>;
+  const nome = [campos.etiqueta, campos.legenda, campos.legendaFigura, campos.titulo].find((v) => typeof v === 'string' && v.trim());
+  for (const filho of Object.values(campos)) {
+    if (typeof filho === 'string') { if (IMAGEM_GUARDADA.test(filho) || IMAGEM_EMBUTIDA.test(filho)) achar(filho, String(nome ?? '')); }
+    else imagensDosDados(filho, achar);
+  }
+}
+
+/**
+ * Caminho legível → imagem. Por dentro a imagem é `imagens/<resumo>.png` ou um `data:`; o código
+ * e a árvore mostram `imagens/arranjo.png`. `conhecidos` mantém o nome já dado quando a legenda muda.
+ */
+export function imagensDoProjeto(blocos: readonly BlocoComArquivo[], conhecidos: Map<string, string> = new Map()): Map<string, string> {
+  const saida = new Map<string, string>();
+  const usados = new Set(conhecidos.values());
+  for (const bloco of blocos) {
+    if (bloco.tipo === TIPO_BLOCO.ARQUIVO || bloco.tipo === TIPO_BLOCO.PASTA) continue;
+    imagensDosDados(bloco.dados, (imagem, nome) => {
+      let caminho = conhecidos.get(imagem);
+      if (!caminho) {
+        const limpo = nome.replace(/^[a-z]+:|\\[A-Za-z]+|\$[^$]*\$/gu, ' ').trim();
+        const base = `imagens/${limpo ? nomeDeArquivo(limpo) : `figura-${conhecidos.size + 1}`}`;
+        const tipo = IMAGEM_EMBUTIDA.exec(imagem)?.[1];
+        const extensao = tipo ? `.${tipo === 'jpeg' ? 'jpg' : tipo}` : imagem.slice(imagem.lastIndexOf('.'));
+        caminho = base + extensao;
+        for (let n = 2; usados.has(caminho); n += 1) caminho = `${base}-${n}${extensao}`;
+        usados.add(caminho);
+        conhecidos.set(imagem, caminho);
+      }
+      saida.set(caminho, imagem);
+    });
+  }
+  return saida;
+}
+
+/** Os arquivos de um projeto escrito no editor: os `.tex` gerados, a bibliografia e as imagens usadas. */
+export function nosDoProjeto(
+  blocos: readonly BlocoComArquivo[], extras?: Record<string, unknown>, imagens: ReadonlyMap<string, string> = imagensDoProjeto(blocos),
+): NoDoProjeto[] {
+  const arquivos = new Set<string>([ARQUIVO_PRINCIPAL, ...arquivosDeclarados(extras)]);
+  for (const bloco of blocos) {
+    if (bloco.tipo === TIPO_BLOCO.ARQUIVO || bloco.tipo === TIPO_BLOCO.PASTA) continue;
+    arquivos.add(bloco.tipo === 'referencia' ? ARQUIVO_BIB : arquivoDoBloco(bloco));
+  }
+  return montarArvore([...arquivos, ...imagens.keys()], pastasDeclaradas(extras), ARQUIVO_PRINCIPAL,
+    new Set([ARQUIVO_PRINCIPAL, ARQUIVO_BIB, 'imagens', ...imagens.keys()]));
 }
 
 function marcar(id: string, texto: string): string {

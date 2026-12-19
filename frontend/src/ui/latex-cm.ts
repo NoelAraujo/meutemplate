@@ -6,18 +6,19 @@
  * "o usuário mudou o texto" e "o cursor andou"; trocas vindas da folha entram
  * com `definirTexto`, que altera só o trecho diferente e não conta como digitação.
  */
-import { type DobraPilha, ordenarDobras, grupoTextual, type GrupoTextual, dobrarLatex, MARCADOR, nivelTitulo, RE_BEGIN } from './latex-dobras.mts';
-import { Annotation, EditorSelection, EditorState, Prec, StateEffect, StateField, Transaction, type Extension, type StateCommand } from '@codemirror/state';
-import { RangeSetBuilder } from '@codemirror/state';
+import { campoFaixas, definirFaixas, type DobraPilha, ordenarDobras, grupoTextual, type GrupoTextual, dobrarLatex, nivelTitulo } from './latex-dobras.mts';
+import { contextoNoCursor, opcoesDoContexto, type CatalogoCompletar } from './latex-completar.mts';
+import type { Faixa as FaixaDeBloco } from '../latex/faixas.mts';
+import { Annotation, Compartment, EditorSelection, EditorState, Prec, StateEffect, StateField, Transaction, type Extension, type StateCommand } from '@codemirror/state';
 import {
-  Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate, WidgetType,
+  Decoration, type DecorationSet, EditorView,
   drawSelection, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers,
 } from '@codemirror/view';
 import { defaultKeymap, indentWithTab, toggleComment } from '@codemirror/commands';
 import {
   codeFolding, foldable, foldedRanges, foldEffect, unfoldEffect, HighlightStyle, StreamLanguage, bracketMatching, foldGutter, foldKeymap, syntaxHighlighting,
 } from '@codemirror/language';
-import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
+import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
 import { gotoLine, openSearchPanel, search, searchKeymap } from '@codemirror/search';
 import { stex } from '@codemirror/legacy-modes/mode/stex';
 import { tags } from '@lezer/highlight';
@@ -75,109 +76,9 @@ function ampliarAPalavra(texto: string, de: number, ate: number): [number, numbe
   return [a, b];
 }
 
-/**
- * O preâmbulo (do início até `\\begin{document}`) é do MODELO: documentclass, pacotes, contadores.
- * Editá-lo não muda a folha (o painel até avisa), então começa recolhido numa linha só; um clique abre.
- * O texto continua inteiro no documento — a exportação e o painel dependem dele.
- */
-const alternarPreambulo = StateEffect.define<boolean>();
-
-class PreambuloRecolhido extends WidgetType {
-  constructor(private readonly linhas: number) { super(); }
-  toDOM(view: EditorView): HTMLElement {
-    const el = document.createElement('button');
-    el.type = 'button';
-    el.className = 'cm-preambulo-recolhido';
-    el.textContent = `▸ Preâmbulo do modelo (${this.linhas} linhas)`;
-    el.title = "O modelo define o design; editar o preâmbulo não altera a folha. Clique para mostrar.";
-    el.addEventListener('mousedown', (e) => e.preventDefault());
-    el.addEventListener('click', () => view.dispatch({ effects: alternarPreambulo.of(true), annotations: [externa.of(true)] }));
-    return el;
-  }
-  eq(outro: PreambuloRecolhido): boolean { return outro.linhas === this.linhas; }
-  ignoreEvent(): boolean { return false; }
-}
-
-function trechoDoPreambulo(estado: EditorState): { fim: number; linhas: number } | null {
-  const texto = estado.doc.sliceString(0, Math.min(estado.doc.length, 6000));
-  if (!/^\s*(?:%[^\n]*\n\s*)*\\documentclass/u.test(texto)) return null;
-  const inicio = /^[ \t]*\\begin\{document\}/mu.exec(texto);
-  if (!inicio || inicio.index < 1) return null;
-  const fim = inicio.index - 1; // até o quebra de linha antes de `\begin{document}`
-  return { fim, linhas: estado.doc.lineAt(fim).number };
-}
-
-const preambulo = StateField.define<{ aberto: boolean; deco: DecorationSet }>({
-  create: (estado) => ({ aberto: false, deco: calcularPreambulo(estado, false) }),
-  update(atual, tr) {
-    let aberto = atual.aberto;
-    for (const efeito of tr.effects) if (efeito.is(alternarPreambulo)) aberto = efeito.value;
-    if (!tr.docChanged && aberto === atual.aberto) return atual;
-    return { aberto, deco: calcularPreambulo(tr.state, aberto) };
-  },
-  provide: (campo) => [
-    EditorView.decorations.from(campo, (v) => v.deco),
-    EditorView.atomicRanges.of((view) => view.state.field(campo).deco),
-  ],
-});
-
-function calcularPreambulo(estado: EditorState, aberto: boolean): DecorationSet {
-  const trecho = aberto ? null : trechoDoPreambulo(estado);
-  if (!trecho || trecho.fim <= 0) return Decoration.none;
-  return Decoration.set([Decoration.replace({ widget: new PreambuloRecolhido(trecho.linhas), block: true }).range(0, trecho.fim)]);
-}
-
-/**
- * As linhas `% meutemplate:bloco id=…` e `% meutemplate:fim id=…` são a costura entre a folha e o
- * código; quem escreve não precisa lê-las. Ficam no texto (o painel depende delas), mas aparecem
- * como um fio fino entre os blocos, sem número de linha, e o cursor passa por cima.
- */
-
-class Fio extends WidgetType {
-  toDOM(): HTMLElement {
-    const el = document.createElement('span');
-    el.className = 'cm-fio-bloco';
-    el.setAttribute('aria-hidden', 'true');
-    return el;
-  }
-  eq(): boolean { return true; }
-  ignoreEvent(): boolean { return false; }
-}
-const fio = new Fio();
-
-function marcadoresVisiveis(view: EditorView): DecorationSet {
-  const construtor = new RangeSetBuilder<Decoration>();
-  const { doc } = view.state;
-  let ultima = -1;
-  for (const { from, to } of view.visibleRanges) {
-    for (let pos = from; pos <= to;) {
-      const linha = doc.lineAt(pos);
-      if (linha.number !== ultima && MARCADOR.test(linha.text)) {
-        construtor.add(linha.from, linha.from, Decoration.line({ class: 'cm-linha-marcador' }));
-        if (linha.to > linha.from) construtor.add(linha.from, linha.to, Decoration.replace({ widget: fio }));
-      }
-      ultima = linha.number;
-      pos = linha.to + 1;
-    }
-  }
-  return construtor.finish();
-}
-
-const escondeMarcadores = ViewPlugin.fromClass(class {
-  decoracoes: DecorationSet;
-  constructor(view: EditorView) { this.decoracoes = marcadoresVisiveis(view); }
-  update(u: ViewUpdate): void {
-    if (u.docChanged || u.viewportChanged) this.decoracoes = marcadoresVisiveis(u.view);
-  }
-}, {
-  decorations: (v) => v.decoracoes,
-  provide: (plugin) => EditorView.atomicRanges.of((view) => view.plugin(plugin)?.decoracoes ?? Decoration.none),
-});
-
 /** Comentário de linha do LaTeX, para `Ctrl+/` (o modo `stex` herdado não declara). */
 const comentarioLatex = EditorState.languageData.of(() => [{ commentTokens: { line: '%' } }]);
 
-export type TipoDobra = 'capitulos' | 'secoes' | 'ambientes' | 'tudo' | 'expandir';
 type Faixa = { from: number; to: number };
 function dobras(estado: EditorState): Faixa[] {
   const faixas: Faixa[] = [];
@@ -256,18 +157,8 @@ const tema = EditorView.theme({
   '&.cm-focused': { outline: 'none' },
   '.cm-scroller': { fontFamily: 'ui-monospace,"Cascadia Code","Source Code Pro",monospace', lineHeight: '19px', overflow: 'auto' },
   '.cm-content': { padding: '8px 0 28px', caretColor: 'var(--editor-text,#241c19)' },
-  // Linha longa quebra na largura do painel e a continuação recua, para a leitura não se perder.
-  '.cm-line': { padding: '0 16px 0 28px', textIndent: '-16px' },
-  // A linha do marcador tem altura natural (o CodeMirror mede o DOM; altura fixa desalinha o texto de baixo).
-  '.cm-linha-marcador': { padding: '0 16px 0 12px', textIndent: '0', fontSize: '8px', lineHeight: '12px' },
-  '.cm-fio-bloco': {
-    display: 'inline-block', width: '100%', height: '0', verticalAlign: 'middle',
-    borderTop: '1px dashed color-mix(in srgb,var(--editor-muted,#75685f) 38%,transparent)',
-  },
-  '.cm-gutters': {
-    color: 'var(--editor-muted)', border: 'none',
-    backgroundColor: 'color-mix(in srgb,var(--editor-panel,#f7f5f2) 80%,var(--editor-text,#241c19))',
-  },
+  '.cm-line': { padding: '0 16px 0 6px' },
+  '.cm-gutters': { color: 'var(--editor-muted)', border: 'none', backgroundColor: 'transparent' },
   '.cm-lineNumbers .cm-gutterElement': { padding: '0 8px 0 10px' },
   '.cm-activeLine': { backgroundColor: 'color-mix(in srgb,var(--editor-accent,#5267d8) 9%,transparent)' },
   '.cm-activeLineGutter': { color: 'var(--editor-text)', fontWeight: '650', backgroundColor: 'transparent' },
@@ -286,6 +177,14 @@ const tema = EditorView.theme({
     margin: '0 4px', padding: '0 6px', border: '1px solid color-mix(in srgb,var(--editor-muted,#75685f) 45%,transparent)',
     borderRadius: '4px', color: 'var(--editor-muted,#75685f)', backgroundColor: 'transparent',
   },
+  '.cm-tooltip': {
+    color: 'var(--editor-text,#241c19)', backgroundColor: 'var(--editor-panel,#f7f5f2)',
+    border: '1px solid var(--editor-border,#e4ddd6)', borderRadius: '6px', boxShadow: '0 6px 24px rgb(22 32 52 / 14%)', overflow: 'hidden',
+  },
+  '.cm-tooltip.cm-tooltip-autocomplete > ul': { fontFamily: 'inherit', maxHeight: '15em' },
+  '.cm-tooltip.cm-tooltip-autocomplete > ul > li': { padding: '3px 10px', lineHeight: '1.5' },
+  '.cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]': { color: 'var(--editor-text,#241c19)', backgroundColor: 'var(--editor-selected,#e4e8fb)' },
+  '.cm-completionDetail': { marginLeft: '1em', fontStyle: 'normal', color: 'var(--editor-muted,#75685f)' },
   '.cm-panels': {
     color: 'var(--editor-text,#241c19)', backgroundColor: 'color-mix(in srgb,var(--editor-panel,#f7f5f2) 88%,var(--editor-text,#241c19))',
     borderBottom: '1px solid color-mix(in srgb,var(--editor-muted,#75685f) 30%,transparent)', fontSize: '12px',
@@ -306,13 +205,6 @@ const tema = EditorView.theme({
   '.cm-searchMatch': { backgroundColor: 'color-mix(in srgb,#f2b705 35%,transparent)' },
   '.cm-searchMatch-selected': { backgroundColor: 'color-mix(in srgb,#f2b705 70%,transparent)' },
   '.cm-cursor': { borderLeftColor: 'var(--editor-text,#241c19)' },
-  '.cm-preambulo-recolhido': {
-    display: 'block', width: 'calc(100% - 24px)', margin: '4px 12px', padding: '5px 10px', textAlign: 'left',
-    font: 'inherit', fontSize: '12px', color: 'var(--editor-muted,#75685f)', cursor: 'pointer',
-    background: 'color-mix(in srgb,var(--editor-text,#241c19) 5%,transparent)',
-    border: '1px dashed color-mix(in srgb,var(--editor-muted,#75685f) 45%,transparent)', borderRadius: '6px',
-  },
-  '.cm-preambulo-recolhido:hover': { color: 'var(--editor-text,#241c19)' },
   '.cm-recem-editado': {
     borderRadius: '3px',
     backgroundColor: 'color-mix(in srgb,#f2b705 42%,transparent)',
@@ -327,15 +219,24 @@ const tema = EditorView.theme({
 
 export interface EditorLatex {
   texto(): string;
-  dobrar(modo: TipoDobra | Map<number, boolean> | 'limpar'): void;
+  dobrar(linhas: Map<number, boolean> | 'limpar'): void;
   aoDobrar(fn: (pos: number, fechada: boolean, grupo?: GrupoTextual, capitulo?: string) => void): void;
   linhasDobradas(): number[];
   sincronizarDobras(faixas: DobraPilha[]): void;
   ir(pos: number): void;
   aoSeguir(fn: (pos: number) => void): void;
   aoRolar(fn: (pos: number) => void): void;
-  /** Troca o texto mexendo só no trecho que difere. Não dispara `aoMudar`. */
-  definirTexto(novo: string): void;
+  /** Abre outro arquivo, no cursor e na rolagem em que a pessoa o deixou. */
+  abrir(caminho: string, texto: string, faixas: readonly FaixaDeBloco[]): void;
+  /** Onde cada bloco da folha está no texto, já com as edições feitas aqui. */
+  faixas(): readonly FaixaDeBloco[];
+  definirFaixas(faixas: readonly FaixaDeBloco[]): void;
+  /** Citações, etiquetas e arquivos oferecidos enquanto se digita. */
+  catalogo(fn: () => CatalogoCompletar): void;
+  /** Troca o texto mexendo só no trecho que difere, que é destacado e devolvido se for pontual. Não dispara `aoMudar`. */
+  definirTexto(novo: string, faixas?: readonly FaixaDeBloco[]): { de: number; ate: number } | null;
+  /** Destaca por instantes um trecho que a folha acabou de mudar. */
+  destacarEdicao(trecho: { de: number; ate: number }): void;
   cursor(): number;
   temFoco(): boolean;
   focar(): void;
@@ -352,6 +253,26 @@ export interface EditorLatex {
 }
 
 export function criarEditorLatex(host: HTMLElement, aoMudar: (antes: EditorState, depois: EditorState) => void): EditorLatex {
+  const linguagem = new Compartment();
+  const lugares = new Map<string, { cursor: number; rolagem: number }>();
+  let aberto = '';
+  let catalogo = (): CatalogoCompletar => ({ citacoes: [], etiquetas: [] });
+  const completar = (ctx: CompletionContext): CompletionResult | null => {
+    const linha = ctx.state.doc.lineAt(ctx.pos);
+    const achado = contextoNoCursor(linha.text, ctx.pos - linha.from);
+    if (!achado || (achado.tipo === 'comando' && !achado.filtro && !ctx.explicit)) return null;
+    const opcoes = opcoesDoContexto(achado, catalogo()).filter((opcao) => opcao.inserir);
+    if (!opcoes.length) return null;
+    return {
+      from: linha.from + achado.inicio, filter: false,
+      options: opcoes.map((opcao) => ({
+        label: opcao.rotulo, detail: opcao.detalhe,
+        apply: (v, _c, from, to) => v.dispatch({
+          changes: { from, to, insert: opcao.inserir }, selection: { anchor: from + opcao.cursor }, userEvent: 'input.complete',
+        }),
+      })),
+    };
+  };
   let cacheDoc: unknown = null;
   let cacheTexto = '';
   let pilhas: DobraPilha[] = [];
@@ -394,12 +315,12 @@ export function criarEditorLatex(host: HTMLElement, aoMudar: (antes: EditorState
         if (grupo || nivelTitulo(titulo) === 1) mudouDobra(pos, depois.has(pos), grupo);
       }
     }),
-    lineNumbers({ formatNumber: (n, estado) => (n >= 1 && n <= estado.doc.lines && MARCADOR.test(estado.doc.line(n).text) ? '' : String(n)) }),
-    EditorView.lineWrapping, selecaoFolha, preambulo, escondeMarcadores, editados, highlightActiveLine(), highlightActiveLineGutter(), drawSelection(),
+    lineNumbers(), EditorView.lineWrapping, campoFaixas, selecaoFolha, editados, highlightActiveLine(), highlightActiveLineGutter(), drawSelection(),
     closeBrackets(), bracketMatching(), foldGutter({ openText: '▾', closedText: '▸' }), dobrarLatex, comentarioLatex,
     search({ top: true }), frasesPt, teclasLatex,
-    keymap.of([...closeBracketsKeymap, ...searchKeymap, ...foldKeymap, ...defaultKeymap, indentWithTab]),
-    StreamLanguage.define(stex), syntaxHighlighting(estiloLatex), tema,
+    autocompletion({ override: [completar], icons: false, maxRenderedOptions: 40 }),
+    keymap.of([...completionKeymap, ...closeBracketsKeymap, ...searchKeymap, ...foldKeymap, ...defaultKeymap, indentWithTab]),
+    linguagem.of(StreamLanguage.define(stex)), syntaxHighlighting(estiloLatex), tema,
     EditorState.tabSize.of(2),
     EditorView.contentAttributes.of({
       spellcheck: 'false', autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off',
@@ -427,6 +348,10 @@ export function criarEditorLatex(host: HTMLElement, aoMudar: (antes: EditorState
   let colarBibtex: (texto: string, antesDoCursor: string) => string | null = () => null;
   let selecionou: (de: number, ate: number) => void = () => undefined;
   let timerMarca: ReturnType<typeof setTimeout> | undefined;
+  const apagarMarcaDepois = (): void => {
+    clearTimeout(timerMarca);
+    timerMarca = setTimeout(() => view.dispatch({ effects: limparEditados.of(null), annotations: [externa.of(true)] }), MS_DA_MARCA);
+  };
   const view = new EditorView({ state: EditorState.create({ doc: '', extensions: extensoes }), parent: host });
   let andou: (mouse: boolean) => void = () => undefined;
   let perdeu: () => void = () => undefined;
@@ -458,41 +383,21 @@ export function criarEditorLatex(host: HTMLElement, aoMudar: (antes: EditorState
       if (efeitos.length) view.dispatch({ effects: efeitos, annotations: externa.of(true) });
     },
     linhasDobradas: () => dobras(view.state).filter(f => !pilhas.some(p => p.from === f.from)).map(f => view.state.doc.lineAt(f.from).number),
-    dobrar(modo) {
+    dobrar(linhas) {
       const estado = view.state;
-      const doc = estado.doc;
-      const atuais = new Map(dobras(estado).filter(f => !pilhas.some(p => p.from === f.from)).map(f => [doc.lineAt(f.from).number, f]));
       const efeitos: StateEffect<unknown>[] = [];
-      const parcial = modo instanceof Map;
-      const aplicar = (n: number, fechar: boolean) => {
-        if (n < 1 || n > doc.lines) return;
-        const atual = atuais.get(n);
-        if (atual && !fechar) efeitos.push(unfoldEffect.of(atual));
-        if (!atual && fechar) {
-          const linha = doc.line(n);
-          const faixa = foldable(estado, linha.from, linha.to);
-          if (faixa) efeitos.push(foldEffect.of(faixa));
-        }
-      };
-      if (modo === 'limpar' || modo === 'expandir') {
+      if (linhas === 'limpar') {
         pilhas = [];
         for (const faixa of dobras(estado)) efeitos.push(unfoldEffect.of(faixa));
-        efeitos.push(alternarPreambulo.of(modo === 'expandir'));
-      } else if (parcial) {
-        for (const [n, fechar] of modo) aplicar(n, fechar);
       } else {
-        if (modo === 'tudo') efeitos.push(alternarPreambulo.of(false));
-        for (let n = 1; n <= doc.lines; n++) {
-          const t = doc.line(n).text;
-          if (grupoTextual(t)) {
-            if (modo === 'tudo') aplicar(n, true);
-            continue;
-          }
-          const nivel = nivelTitulo(t);
-          const ambiente = RE_BEGIN.exec(t)?.[1];
-          const fechar = modo === 'tudo' || (modo === 'capitulos' && nivel === 1)
-            || (modo === 'secoes' && nivel >= 2) || (modo === 'ambientes' && ambiente);
-          aplicar(n, !!fechar && (nivel >= 0 || (!!ambiente && ambiente !== 'document')));
+        const atuais = new Map(dobras(estado).filter(f => !pilhas.some(p => p.from === f.from)).map(f => [estado.doc.lineAt(f.from).number, f]));
+        for (const [n, fechar] of linhas) {
+          if (n < 1 || n > estado.doc.lines) continue;
+          const atual = atuais.get(n);
+          const linha = estado.doc.line(n);
+          const nova = !atual && fechar ? foldable(estado, linha.from, linha.to) : null;
+          if (atual && !fechar) efeitos.push(unfoldEffect.of(atual));
+          if (nova) efeitos.push(foldEffect.of(nova));
         }
       }
       // Ações em lote já sincronizam a folha uma única vez pelo painel.
@@ -504,7 +409,6 @@ export function criarEditorLatex(host: HTMLElement, aoMudar: (antes: EditorState
       for (const faixa of dobras(view.state)) {
         if (faixa.from <= anchor && anchor <= faixa.to) effects.push(unfoldEffect.of(faixa));
       }
-      if (anchor < (trechoDoPreambulo(view.state)?.fim ?? 0)) effects.push(alternarPreambulo.of(true));
       view.dispatch({ selection: { anchor }, effects });
       view.focus();
     },
@@ -525,9 +429,26 @@ export function criarEditorLatex(host: HTMLElement, aoMudar: (antes: EditorState
         fn(view.lineBlockAtHeight(y).from);
       });
     },
-    definirTexto(novo) {
+    faixas: () => view.state.field(campoFaixas),
+    definirFaixas: (faixas) => view.dispatch({ effects: definirFaixas.of(faixas), annotations: externa.of(true) }),
+    abrir(caminho, novo, faixas) {
+      if (aberto) lugares.set(aberto, { cursor: view.state.selection.main.head, rolagem: view.scrollDOM.scrollTop });
+      aberto = caminho;
+      const lugar = lugares.get(caminho);
+      view.dispatch({
+        changes: { from: 0, to: view.state.doc.length, insert: novo },
+        selection: { anchor: Math.min(lugar?.cursor ?? 0, novo.length) },
+        effects: [limparEditados.of(null), definirFaixas.of(faixas), linguagem.reconfigure(/\.(?:tex|ltx|sty|cls|bib|bst|bbx|cbx|clo|def|cfg|tikz|pgf)$/iu.test(caminho) ? StreamLanguage.define(stex) : [])],
+        annotations: [externa.of(true), Transaction.addToHistory.of(false)],
+      });
+      view.scrollDOM.scrollTop = lugar?.rolagem ?? 0;
+    },
+    definirTexto(novo, faixas) {
       const antigo = texto();
-      if (antigo === novo) return;
+      if (antigo === novo) {
+        if (faixas) view.dispatch({ effects: definirFaixas.of(faixas), annotations: externa.of(true) });
+        return null;
+      }
       let p = 0;
       const max = Math.min(antigo.length, novo.length);
       while (p < max && antigo.charCodeAt(p) === novo.charCodeAt(p)) p += 1;
@@ -538,13 +459,16 @@ export function criarEditorLatex(host: HTMLElement, aoMudar: (antes: EditorState
       const [de, ate] = pontual ? ampliarAPalavra(novo, p, novo.length - f) : [0, 0];
       view.dispatch({
         changes: { from: p, to: antigo.length - f, insert: novo.slice(p, novo.length - f) },
-        effects: pontual ? [marcarEditado.of({ de, ate })] : [],
+        effects: [...(pontual ? [marcarEditado.of({ de, ate })] : []), ...(faixas ? [definirFaixas.of(faixas)] : [])],
         annotations: [externa.of(true), Transaction.addToHistory.of(false)],
       });
-      if (pontual) {
-        if (timerMarca) clearTimeout(timerMarca);
-        timerMarca = setTimeout(() => view.dispatch({ effects: limparEditados.of(null), annotations: [externa.of(true)] }), MS_DA_MARCA);
-      }
+      if (!pontual) return null;
+      apagarMarcaDepois();
+      return { de, ate };
+    },
+    destacarEdicao({ de, ate }) {
+      view.dispatch({ effects: marcarEditado.of({ de, ate: Math.min(ate, view.state.doc.length) }), annotations: externa.of(true) });
+      apagarMarcaDepois();
     },
     cursor: () => view.state.selection.main.head,
     temFoco: () => view.hasFocus,
@@ -574,5 +498,6 @@ export function criarEditorLatex(host: HTMLElement, aoMudar: (antes: EditorState
     aoPerderFoco: (fn) => { perdeu = fn; },
     aoAndarCursor: (fn) => { andou = fn; },
     aoColarBibtex: (fn) => { colarBibtex = fn; },
+    catalogo: (fn) => { catalogo = fn; },
   };
 }

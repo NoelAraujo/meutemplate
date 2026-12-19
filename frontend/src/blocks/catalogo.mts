@@ -31,6 +31,9 @@ export interface TipoCatalogo extends MetadadosTipoBloco {
  * Defaults e campos são acrescentados ao catálogo na próxima etapa de F0.
  */
 export const TIPOS_CATALOGO: readonly MetadadosTipoBloco[] = [
+  // Arquivos de um projeto LaTeX importado. Não entram na folha nem na paleta.
+  { tipo: 'arquivo', nome: 'Arquivo do projeto', descricao: 'Arquivo original de um projeto LaTeX importado: texto em `texto`, binário em `asset`.', aliases: [] },
+  { tipo: 'pasta', nome: 'Pasta do projeto', descricao: 'Pasta vazia de um projeto LaTeX importado.', aliases: [] },
   { tipo: 'cronograma', nome: 'Cronograma de projeto', descricao: 'Grade de atividades por período, com células marcadas para indicar execução.', aliases: ['gantt', 'cronograma-projeto'] },
   { tipo: 'linha-do-tempo', chaveCurta: 'L', nome: 'Linha do tempo', descricao: 'Eventos em sequência (ou proporcionais ao ano), com marcos em círculo preenchido.', aliases: ['timeline', 'cronologia', 'linha-tempo'] },
   { tipo: 'diagrama-cuda', nome: 'Diagrama CUDA', descricao: 'Representa grid, blocos e threads CUDA com coordenadas e índices globais calculados.', aliases: ['cuda', 'grid-cuda', 'threads-cuda'] },
@@ -91,6 +94,19 @@ const credito = 'Autoria Própria';
 const ano = String(new Date().getFullYear());
 const linguagem = 'Julia';
 const definições: Record<string, Pick<TipoCatalogo, 'campos' | 'defaults'>> = {
+  arquivo: {
+    campos: [
+      campo('caminho', 'texto', 'Caminho do arquivo no projeto.'),
+      campo('texto', 'area', 'Conteúdo do arquivo, quando é texto.', { obrigatorio: false }),
+      campo('codificacao', 'texto', 'Codificação original quando não é UTF-8.', { obrigatorio: false }),
+      campo('asset', 'texto', 'Arquivo binário guardado (imagens/…).', { obrigatorio: false }),
+    ],
+    defaults: { caminho: '' },
+  },
+  pasta: {
+    campos: [campo('caminho', 'texto', 'Caminho da pasta no projeto.')],
+    defaults: { caminho: '' },
+  },
   'pretextuais-fapesp': { campos: [], defaults: { titulo: '', tituloIngles: '', pesquisador: '', instituicao: '', candidato: '', modalidade: 'Mestrado', resumo: '', abstract: '' } },
   capa: {
     campos: [

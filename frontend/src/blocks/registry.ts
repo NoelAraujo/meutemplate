@@ -53,6 +53,7 @@ import { pretextuaisFapesp } from './registry/blocos/pretextuais-fapesp.ts';
 import { pretextuaisUnip } from './registry/blocos/pretextuais-unip.ts';
 import { pretextuaisUnifesp } from './registry/blocos/pretextuais-unifesp.ts';
 import { pretextuaisUspIfsc } from './registry/blocos/pretextuais-usp-ifsc.ts';
+import { arquivoDoProjeto, pastaDoProjeto } from './registry/blocos/arquivos-projeto.ts';
 import { agruparPorCategoria, type CategoriaAgrupada } from './registry/paleta.ts';
 import { defaultsDoTipo } from './catalogo.mts';
 import type { DefinicaoBloco } from './registry/comum.ts';
@@ -109,6 +110,8 @@ export const blocks: Record<string, DefinicaoBloco> = {
   'pretextuais-unip': pretextuaisUnip,
   'pretextuais-unifesp': pretextuaisUnifesp,
   'pretextuais-usp-ifsc': pretextuaisUspIfsc,
+  arquivo: arquivoDoProjeto,
+  pasta: pastaDoProjeto,
 };
 
 /** Instala um renderer opcional depois que seu chunk e seus assets carregam. */

@@ -230,12 +230,13 @@ async function inflarDeflateRaw(
   return saida;
 }
 
-/** Extrai todas as entradas de arquivo do ZIP para um mapa `caminho -> bytes`. */
-export async function extrairArquivosZip(
+/** Extrai todas as entradas de arquivo e também as pastas declaradas no ZIP. */
+export async function extrairConteudoZip(
   bytes: Uint8Array,
   signal?: AbortSignal,
-): Promise<Map<string, Uint8Array>> {
+): Promise<{ arquivos: Map<string, Uint8Array>; pastas: string[] }> {
   const entradas = listarEntradasZip(bytes);
+  const pastas = entradas.filter((entrada) => entrada.diretorio).map((entrada) => entrada.caminho);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const arquivos = new Map<string, Uint8Array>();
   let totalReal = 0;
@@ -275,5 +276,14 @@ export async function extrairArquivosZip(
     arquivos.set(entrada.caminho, conteudo);
   }
 
+  return { arquivos, pastas };
+}
+
+/** Extrai todas as entradas de arquivo do ZIP para um mapa `caminho -> bytes`. */
+export async function extrairArquivosZip(
+  bytes: Uint8Array,
+  signal?: AbortSignal,
+): Promise<Map<string, Uint8Array>> {
+  const { arquivos } = await extrairConteudoZip(bytes, signal);
   return arquivos;
 }

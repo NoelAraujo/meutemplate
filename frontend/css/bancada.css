@@ -178,27 +178,54 @@
 /* Código LaTeX ao lado da folha. A folha continua sendo a .area que rola. */
 @layer bancada {
  .painel-latex{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--editor-panel,#f7f5f2);color:var(--editor-text,#241c19);border-right:1px solid var(--editor-border,#e4ddd6);font:13px/1.45 "Hanken Grotesk",system-ui,sans-serif}
- .painel-latex-topo{display:flex;align-items:center;gap:10px;min-width:0;padding:8px 14px;border-bottom:1px solid var(--editor-border,#e4ddd6)}
- .painel-latex-topo strong{font-weight:650}
- .painel-latex-estado{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--editor-muted,#75685f);font-size:12px}
- .painel-latex-acoes{margin-left:auto;display:flex;gap:6px}
- .painel-latex-pastas,.painel-latex-quebrar{border:1px solid var(--editor-border,#e4ddd6);background:transparent;color:inherit;border-radius:6px;padding:2px 8px;font:600 12px/1.4 "Hanken Grotesk",system-ui,sans-serif;cursor:pointer}
- .painel-latex-pastas[aria-pressed="true"],.painel-latex-quebrar[aria-pressed="true"]{background:var(--editor-selected);border-color:transparent}
+ .painel-latex-topo{flex:none;display:flex;align-items:center;gap:6px;min-width:0;height:40px;box-sizing:border-box;padding:0 10px 0 6px;border-bottom:1px solid var(--editor-border,#e4ddd6);background:color-mix(in srgb,var(--editor-panel,#f7f5f2) 94%,var(--editor-text,#241c19))}
+ /* Desce 1px para a aba aberta cobrir a borda e emendar com o código. */
+ .painel-latex-abas{flex:1 1 0;align-self:stretch;min-width:0;margin-bottom:-1px}
+ .painel-latex-pastas{flex:none;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:5px;background:transparent;color:var(--editor-muted,#75685f);cursor:pointer}
+ .painel-latex-pastas svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+ .painel-latex-pastas:hover,.painel-latex-pastas[aria-pressed="true"]{background:var(--editor-selected);color:var(--editor-text,#241c19)}
+ .painel-latex-aviso{flex:none;position:relative;height:0}
+ .painel-latex-estado{position:absolute;right:14px;bottom:10px;z-index:3;max-width:calc(100% - 28px);box-sizing:border-box;padding:6px 10px;border:1px solid var(--editor-border,#e4ddd6);border-radius:6px;background:var(--editor-panel,#f7f5f2);box-shadow:0 3px 12px rgb(22 32 52 / 12%);color:var(--editor-text,#241c19);font-size:12.5px;pointer-events:none}
+ .painel-latex-estado:empty{padding:0;border:0;box-shadow:none}
+ .painel-latex-recompilar{flex:none;height:28px;padding:0 12px;border:1px solid var(--editor-accent,#5267d8);border-radius:6px;background:transparent;color:var(--editor-accent,#5267d8);font:600 13px/1 "Hanken Grotesk",system-ui,sans-serif;cursor:pointer}
+ .painel-latex-recompilar:hover{background:var(--editor-selected)}
+ .painel-latex-recompilar[data-pendente="sim"]{background:var(--editor-accent,#5267d8);color:var(--editor-on-accent,#fff)}
+ .painel-latex-recompilar:disabled{opacity:.6;cursor:default}
+ .painel-latex :is(.painel-latex-topo,.latex-estrutura,.latex-problemas,.latex-visualizador) :is(button,summary):focus-visible{outline:2px solid var(--editor-accent,#5267d8);outline-offset:-2px}
  .painel-latex-corpo{flex:1 1 auto;min-height:0;min-width:0;display:flex}
- .painel-latex-arvore{flex:0 0 172px;min-height:0;overflow:auto;padding:6px 6px 14px;border-right:1px solid var(--editor-border,#e4ddd6);background:color-mix(in srgb,var(--editor-panel,#f7f5f2) 86%,var(--editor-text,#241c19))}
- .painel-latex[data-pastas="nao"] .painel-latex-arvore{display:none}
- .painel-latex-arvore-topo{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:2px 4px 8px;font:600 11px/1.3 "Hanken Grotesk",system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--editor-muted,#75685f)}
- .painel-latex-arvore-topo button,.painel-latex-arvore .latex-novo-arquivo{border:0;background:transparent;color:var(--editor-accent);font:600 11px/1.3 "Hanken Grotesk",system-ui,sans-serif;cursor:pointer;padding:2px 4px}
- .painel-latex-arvore details{margin:0 0 4px}
- .painel-latex-arvore summary{cursor:pointer;font:600 12.5px/1.4 "Hanken Grotesk",system-ui,sans-serif;padding:3px 4px}
- .painel-latex-arvore button[data-caminho]{display:block;width:100%;text-align:left;border:0;background:transparent;color:inherit;font:12px/1.35 ui-monospace,"Cascadia Code","Source Code Pro",monospace;padding:3px 6px 3px 14px;border-radius:4px;cursor:pointer;overflow-wrap:anywhere}
- .painel-latex-arvore button[data-caminho][aria-current="page"]{background:var(--editor-selected);color:var(--editor-text)}
- .painel-latex-editor{flex:1 1 auto;min-width:0;min-height:0;position:relative;overflow:hidden}
+ .painel-latex-arvore{flex:0 0 var(--latex-arvore,230px);max-width:50%;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;border-right:1px solid var(--editor-border,#e4ddd6);background:color-mix(in srgb,var(--editor-panel,#f7f5f2) 95%,var(--editor-text,#241c19))}
+ .painel-latex[data-pastas="nao"] :is(.painel-latex-arvore,.latex-divisor-arvore){display:none}
+ .latex-divisor-arvore{flex:none;width:6px;margin:0 -3px;z-index:2;cursor:col-resize}
+ :is(.latex-divisor-arvore,.painel-latex-divisor):is(:hover,:focus-visible){outline:none;background:color-mix(in srgb,var(--editor-accent,#5267d8) 45%,transparent)}
+ .latex-arquivos{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
+ .painel-latex-centro{flex:1 1 0;min-width:0;min-height:0;display:flex;flex-direction:column}
+ .painel-latex-editor{flex:1 1 0;min-width:0;min-height:0;position:relative;overflow:hidden}
  .painel-latex-editor .cm-editor{position:absolute;inset:0}
+ .latex-visualizador{flex:1 1 0;min-width:0;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:var(--editor-canvas,#ece8e3)}
+ .latex-visualizador p{margin:0;max-width:36ch;padding:0 16px;text-align:center;color:var(--editor-muted,#75685f)}
+ .latex-visualizador button{height:28px;padding:0 12px;border:1px solid var(--editor-border,#e4ddd6);border-radius:6px;background:var(--editor-panel,#f7f5f2);color:var(--editor-text,#241c19);font:inherit;cursor:pointer}
+ .latex-visualizador button:disabled{opacity:.5;cursor:default}
+ .latex-visualizador-quadro{flex:1 1 0;align-self:stretch;min-height:0;display:grid;place-items:center;overflow:auto;padding:16px;box-sizing:border-box}
+ .latex-visualizador-quadro img{display:block;max-width:100%;height:auto;background:#fff}
+ .latex-visualizador-barra{flex:none;display:flex;align-items:center;gap:10px;padding-bottom:10px}
+ .latex-estrutura,.latex-problemas{flex:none;min-height:0;margin:0;border:solid var(--editor-border,#e4ddd6);border-width:1px 0 0;border-radius:0;background:transparent;font-size:12.5px}
+ .latex-estrutura summary,.latex-problemas summary{display:flex;align-items:center;gap:6px;min-height:32px;box-sizing:border-box;padding:0 12px 0 8px;font-weight:600;list-style:none;cursor:pointer}
+ :is(.latex-estrutura,.latex-problemas) summary::-webkit-details-marker{display:none}
+ :is(.latex-estrutura,.latex-problemas) summary::before{content:"";flex:none;width:5px;height:5px;margin:0 4px 0 3px;border:solid var(--editor-muted,#75685f);border-width:0 1.6px 1.6px 0;transform:rotate(-45deg)}
+ :is(.latex-estrutura,.latex-problemas)[open] summary::before{transform:translateY(-2px) rotate(45deg)}
+ .latex-estrutura summary span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .latex-estrutura>div{max-height:34vh;overflow:auto;padding:0 6px 8px;color:var(--editor-muted,#75685f)}
+ .latex-problemas>div{max-height:24vh;overflow:auto;padding:0 6px 8px}
+ .latex-problemas summary span{margin-left:4px;color:var(--editor-muted,#75685f)}
+ :is(.latex-estrutura,.latex-problemas) button{display:block;width:100%;min-width:0;padding:4px 6px;border:0;border-radius:4px;background:transparent;color:var(--editor-text,#241c19);font:inherit;text-align:left;overflow-wrap:anywhere;cursor:pointer}
+ :is(.latex-estrutura,.latex-problemas) button:hover{background:var(--editor-selected)}
+ .latex-problemas small{display:block;color:var(--editor-muted,#75685f)}
+ .latex-contorno-linha{display:flex;align-items:baseline}
+ .latex-contorno-linha button[aria-expanded]{flex:0 0 18px;padding:3px;text-align:center}
  .painel-latex-divisor{position:absolute;top:0;right:-3px;bottom:0;width:6px;cursor:col-resize}
  @media screen and (min-width:681px){
-  :root[data-bancada="sim"][data-modo-latex="sim"] .app{grid-template-columns:52px var(--ui-painel-esq) minmax(280px,var(--latex-col,36%)) minmax(0,1fr)}
-  :root[data-bancada="sim"][data-modo-latex="sim"][data-painel-esq="recolhido"] .app{grid-template-columns:52px 0 minmax(280px,var(--latex-col,36%)) minmax(0,1fr)}
+  :root[data-bancada="sim"][data-modo-latex="sim"] .app{grid-template-columns:52px var(--ui-painel-esq) minmax(280px,var(--latex-col,50%)) minmax(0,1fr)}
+  :root[data-bancada="sim"][data-modo-latex="sim"][data-painel-esq="recolhido"] .app{grid-template-columns:52px 0 minmax(280px,var(--latex-col,50%)) minmax(0,1fr)}
   :root[data-bancada="sim"][data-modo-latex="sim"] .app>.painel-latex{grid-area:1 / 3}
   :root[data-bancada="sim"][data-modo-latex="sim"] .app>.area{grid-area:1 / 4}
  }
@@ -206,22 +233,11 @@
   :root[data-bancada="sim"][data-modo-latex="sim"] .app,:root[data-bancada="sim"][data-modo-latex="sim"][data-painel-esq="recolhido"] .app{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(160px,42%) minmax(0,1fr);height:100%}
   :root[data-bancada="sim"][data-modo-latex="sim"] .app>.painel-latex{position:relative;min-height:0}
   :root[data-bancada="sim"][data-modo-latex="sim"] .app>.area{position:relative;inset:auto;height:auto;min-height:0}
-  :root[data-bancada="sim"][data-modo-latex="sim"] .painel-latex-divisor{display:none}
+  :root[data-bancada="sim"][data-modo-latex="sim"] :is(.painel-latex-divisor,.latex-divisor-arvore){display:none}
   :root[data-bancada="sim"][data-modo-latex="sim"] .painel-latex-corpo{flex-direction:column}
-  :root[data-bancada="sim"][data-modo-latex="sim"] .painel-latex-arvore{flex:0 0 auto;max-height:42%;width:auto;border-right:0;border-bottom:1px solid var(--editor-border,#e4ddd6)}
+  :root[data-bancada="sim"][data-modo-latex="sim"] .painel-latex-arvore{flex:0 0 42%;max-height:42%;width:auto;border-right:0;border-bottom:1px solid var(--editor-border,#e4ddd6)}
  }
 }
 @layer utilidades {
  @media print { .painel-latex { display: none; } }
 }
-
-.painel-latex-arvore .latex-lista{border-top:1px solid var(--editor-border,#e4ddd6);margin-top:10px;padding-top:6px;font:12px/1.4 system-ui}
-.latex-lista summary span{float:right;color:var(--editor-accent)}
-.latex-lista>div{padding:3px;color:var(--editor-muted)}
-.latex-lista button{display:block;width:100%;text-align:left;overflow-wrap:anywhere;background:transparent;border:0;border-radius:4px;padding:5px;color:var(--editor-text);font:inherit;cursor:pointer}
-.latex-lista button:hover,.latex-lista button:focus-visible{background:var(--editor-selected)}
-.latex-lista small{display:block;color:var(--editor-muted)}
-.latex-contorno-linha:not([hidden]){display:flex;align-items:baseline}
-.latex-contorno-linha button[aria-expanded]{flex:0 0 18px;padding:3px;text-align:center}
-.painel-latex-topo select.painel-latex-quebrar{width:98px;flex:none}
-.painel-latex-quebrar option{background:var(--editor-panel,#fff);color:var(--editor-text)}

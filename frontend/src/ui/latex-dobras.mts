@@ -1,5 +1,17 @@
-import { EditorState } from '@codemirror/state';
+import { EditorState, StateEffect, StateField } from '@codemirror/state';
 import { foldEffect, foldService } from '@codemirror/language';
+import { faixaEm, type Faixa } from '../latex/faixas.mts';
+
+/** Onde cada bloco da folha está no texto. Acompanha as edições; o editor não desenha nada com isso. */
+export const definirFaixas = StateEffect.define<readonly Faixa[]>();
+export const campoFaixas = StateField.define<readonly Faixa[]>({
+  create: () => [],
+  update(atual, tr) {
+    for (const efeito of tr.effects) if (efeito.is(definirFaixas)) return efeito.value;
+    if (!tr.docChanged || !atual.length) return atual;
+    return atual.map((f) => ({ id: f.id, de: tr.changes.mapPos(f.de, -1), ate: tr.changes.mapPos(f.ate, 1) })).filter((f) => f.ate > f.de);
+  },
+});
 
 // Os comandos do teclado, o menu e a sincronização podem combinar dobras.
 // Ordene as posições finais antes que o CodeMirror crie o conjunto de intervalos.
@@ -13,14 +25,12 @@ export const ordenarDobras = EditorState.transactionFilter.of(tr => {
   return { ...tr, effects };
 });
 
-export const MARCADOR = /^% meutemplate:(?:bloco|fim) id=\S+\s*$/u;
-
 /**
  * Dobrar: `\begin{x}` … `\end{x}` (respeitando aninhamento do mesmo ambiente) e `\section`-like até o
  * próximo título de mesmo nível ou acima. Dobra de verdade só o miolo; as linhas do cabeçalho ficam.
  */
 const NIVEIS = ['part', 'chapter', 'section', 'subsection', 'subsubsection', 'paragraph'];
-export const RE_BEGIN = /^\s*\\begin\{([^}]+)\}/u;
+const RE_BEGIN = /^\s*\\begin\{([^}]+)\}/u;
 export function nivelTitulo(t: string): number {
   const m = /^\s*(?:\\mtoSemNumero\{\s*)?\\(part|chapterhead|chapter|section|subsection|subsubsection|paragraph|subheading|mtoSubtitulo)\*?\s*[{[](\d*)/u.exec(t);
   if (!m) return -1;
@@ -43,10 +53,11 @@ export const dobrarLatex = foldService.of((estado, deLinha) => {
   const grupo = grupoTextual(linha.text);
   if (grupo) {
     let fim = linha.number;
+    const capa = grupo === 'pretextuais' ? faixaEm(estado.field(campoFaixas, false) ?? [], linha.from) : null;
     for (let n = linha.number + 1; n <= doc.lines; n++) {
       const t = doc.line(n).text;
       if (/^\s*\\end\{document\}/u.test(t) || grupoTextual(t)) break;
-      if (grupo === 'pretextuais' && MARCADOR.test(t)) break;
+      if (capa && doc.line(n).from > capa.ate) break;
       if (t.trim()) fim = n;
     }
     return fim > linha.number ? { from: linha.to, to: doc.line(fim).to } : null;
@@ -81,7 +92,7 @@ export const dobrarLatex = foldService.of((estado, deLinha) => {
       break;
     }
     if (/^\s*\\end\{document\}/u.test(t)) break;
-    if (t.trim() !== '' && !MARCADOR.test(t)) ultima = n;
+    if (t.trim() !== '') ultima = n;
   }
   return ultima > linha.number ? { from: linha.to, to: doc.line(ultima).to } : null;
 });
@@ -94,20 +105,25 @@ export interface DobraPilha {
 }
 
 /** Só recolhe blocos que não aparecem em nenhuma parte da página visível. */
-export function dobrasDaPilha(texto: string, ocultos: ReadonlyMap<string, string>,
+export function dobrasDaPilha(texto: string, blocos: readonly Faixa[], ocultos: ReadonlyMap<string, string>,
   pre: boolean, pos: boolean, referencias: boolean): DobraPilha[] {
-  const faixas: DobraPilha[] = [];
-  let inicio = 0;
-  let bloco: { id: string; inicio: number } | undefined;
+  const dobras: DobraPilha[] = [];
   let grupo: GrupoTextual | undefined;
   let corte = -1;
   let primeiroPos = false;
+  let limite = Infinity;
+  let inicio = 0;
+  const fechar = (ate: number): void => {
+    if (grupo && corte >= 0 && ate > corte && (grupo === 'pretextuais' ? pre : pos)) dobras.push({ from: corte, to: ate, grupo });
+    grupo = undefined;
+  };
   for (const linha of texto.split('\n')) {
     const fim = inicio + linha.length;
-    const marca = /^% meutemplate:(bloco|fim) id=(\S+)/u.exec(linha);
+    if (grupo && inicio > limite) fechar(limite);
     const cabecalho = grupoTextual(linha);
     if (cabecalho) {
       grupo = cabecalho;
+      limite = grupo === 'pretextuais' ? faixaEm(blocos, inicio)?.ate ?? Infinity : Infinity;
       corte = grupo === 'postextuais' && referencias ? fim : -1;
       primeiroPos = false;
     } else if (grupo === 'pretextuais' && pre && corte < 0
@@ -118,25 +134,16 @@ export function dobrasDaPilha(texto: string, ocultos: ReadonlyMap<string, string
       if (primeiroPos) corte = inicio - 1;
       primeiroPos = true;
     }
-    if (grupo && ((grupo === 'pretextuais' && marca) || /^\\end\{document\}/u.test(linha) || fim === texto.length)) {
-      const to = marca || linha.startsWith('\\end{document}') ? inicio - 1 : fim;
-      if (corte >= 0 && to > corte && (grupo === 'pretextuais' ? pre : pos)) {
-        faixas.push({ from: corte, to, grupo });
-      }
-      grupo = undefined;
-    }
-    if (marca?.[1] === 'bloco') bloco = { id: marca[2], inicio: fim + 1 };
-    if (marca?.[1] === 'fim' && bloco?.id === marca[2]) {
-      const capitulo = ocultos.get(bloco.id);
-      if (capitulo && inicio - 1 > bloco.inicio) {
-        const anterior = faixas.at(-1);
-        if (anterior?.capitulo === capitulo && !texto.slice(anterior.to, bloco.inicio).replace(/^% meutemplate:.*$/gmu, '').trim()) {
-          anterior.to = inicio - 1;
-        } else faixas.push({ from: bloco.inicio, to: inicio - 1, capitulo });
-      }
-      bloco = undefined;
-    }
+    if (grupo && linha.startsWith('\\end{document}')) fechar(inicio - 1);
+    else if (grupo && fim === texto.length) fechar(fim);
     inicio = fim + 1;
   }
-  return faixas;
+  let anterior: DobraPilha | undefined;
+  for (const { id, de, ate } of blocos) {
+    const capitulo = ocultos.get(id);
+    if (!capitulo || ate <= de) continue;
+    if (anterior?.capitulo === capitulo && !texto.slice(anterior.to, de).trim()) anterior.to = ate;
+    else dobras.push(anterior = { from: de, to: ate, capitulo });
+  }
+  return dobras.sort((a, b) => a.from - b.from);
 }

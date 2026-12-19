@@ -62,7 +62,7 @@ test('sem marcadores a folha não é substituída', () => {
   const resultado = aplicarFonte(blocks, partirFonte(tex).trechos, partirFonte('\\begin{document}\nSó texto.\n\\end{document}\n').trechos, novoId);
   assert.equal(resultado.mudou, false);
   assert.equal(resultado.blocks.length, blocks.length);
-  assert.match(resultado.avisos[0], /marcadores/);
+  assert.match(resultado.avisos[0], /sem conteúdo/);
 });
 
 test('editar um bloco conserva o arquivo da pasta', () => {

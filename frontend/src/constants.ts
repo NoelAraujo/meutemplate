@@ -69,6 +69,9 @@ export const TIPO_BLOCO = {
   PRETEXTUAIS_UNIP: 'pretextuais-unip',
   PRETEXTUAIS_UNIFESP: 'pretextuais-unifesp',
   PRETEXTUAIS_USP_IFSC: 'pretextuais-usp-ifsc',
+  // Arquivos de um projeto LaTeX importado (latex/arquivos-projeto.mts): não entram na folha.
+  ARQUIVO: 'arquivo',
+  PASTA: 'pasta',
 } as const;
 export type TipoBloco = (typeof TIPO_BLOCO)[keyof typeof TIPO_BLOCO];
 

@@ -3,7 +3,7 @@
  * `.tex` principal, expande os includes (`includes.mts`), converte o texto em blocos neutros
  * (`parser.mts`) e recolhe imagens e bibliografias. Nada do projeto é executado.
  */
-import { ErroImportacaoLatex, extrairArquivosZip, normalizarCaminhoSeguro } from './zip.mts';
+import { ErroImportacaoLatex, extrairConteudoZip, normalizarCaminhoSeguro } from './zip.mts';
 import { decodificarTexto, extensaoDe } from './caminhos.mts';
 import { resolverImagens, pastasGraficasDe } from './imagens.mts';
 import type { ImagemImportada } from './imagens.mts';
@@ -65,6 +65,9 @@ export interface ProjetoLatex {
   nociteTodos: boolean;
   arquivosUsados: string[];
   arquivosIgnorados: string[];
+  /** Tudo o que veio no ZIP: o projeto guarda os arquivos originais. */
+  entradas: Map<string, Uint8Array>;
+  pastasZip: string[];
 }
 
 /** Há mais de um documento completo no ZIP e nenhum foi escolhido. */
@@ -145,6 +148,7 @@ function converterParaProjeto(
   candidatos: string[],
   arquivos: ReadonlyMap<string, Uint8Array>,
   textos: ReadonlyMap<string, string>,
+  pastasZip: string[],
   aoProgresso?: (progresso: ProgressoAnaliseLatex) => void,
 ): ProjetoLatex {
   const avisos: AvisoImportacaoLatex[] = [];
@@ -187,6 +191,7 @@ function converterParaProjeto(
     nociteTodos: /\\nocite\s*\{\s*\*\s*\}/u.test(ativo),
     arquivosUsados: [...usados].sort(),
     arquivosIgnorados: [...arquivos.keys()].filter((nome) => !usados.has(nome)).sort(),
+    entradas: new Map(arquivos), pastasZip,
   };
 }
 
@@ -207,7 +212,7 @@ export async function analisarProjetoLatex(
   aoProgresso?: (progresso: ProgressoAnaliseLatex) => void,
 ): Promise<ProjetoLatex | EscolhaDePrincipal> {
   aoProgresso?.({ etapa: 'Descompactando o arquivo ZIP…', porcentagem: 16 });
-  const arquivos = await extrairArquivosZip(zip, signal);
+  const { arquivos, pastas: pastasZip } = await extrairConteudoZip(zip, signal);
   aoProgresso?.({ etapa: `Lendo ${arquivos.size} arquivo(s) do pacote…`, porcentagem: 32 });
   const textos = lerTextos(arquivos, EXTENSOES_DE_TEXTO);
   const candidatos = candidatosAPrincipal(textos);
@@ -215,5 +220,10 @@ export async function analisarProjetoLatex(
 
   const principal = escolherPrincipal(candidatos, arquivoPrincipal);
   if (principal === null) return { candidatos };
-  return converterParaProjeto(principal, candidatos, arquivos, textos, aoProgresso);
+  return converterParaProjeto(principal, candidatos, arquivos, textos, pastasZip, aoProgresso);
+}
+
+/** Relê um projeto já importado a partir dos arquivos guardados, sem passar por um ZIP. */
+export function analisarArquivos(arquivos: ReadonlyMap<string, Uint8Array>, principal: string): ProjetoLatex {
+  return converterParaProjeto(principal, [principal], arquivos, lerTextos(arquivos, EXTENSOES_DE_TEXTO), []);
 }

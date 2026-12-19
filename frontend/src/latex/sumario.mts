@@ -401,21 +401,3 @@ export function entradasDoSumarioLatex(
   ultimaLeitura = { blocos, chave, entradas };
   return entradas;
 }
-
-/** Marcador que o editor gera antes de cada bloco no .tex (`marcarBlocos: true`). */
-export function marcadoresDosBlocos(
-  fontes: ReadonlyMap<string, string>,
-): Map<string, { arquivo: string; pos: number; linha: number }> {
-  const mapa = new Map<string, { arquivo: string; pos: number; linha: number }>();
-  for (const [arquivo, fonte] of fontes) {
-    if (!arquivo.endsWith('.tex')) continue;
-    let linha = 1;
-    let cursor = 0;
-    for (const m of fonte.matchAll(/^% meutemplate:bloco id=([^\s]+)[^\n]*/gmu)) {
-      const pos = m.index ?? 0;
-      while (cursor < pos) { if (fonte[cursor] === '\n') linha += 1; cursor += 1; }
-      if (!mapa.has(m[1])) mapa.set(m[1], { arquivo, pos, linha });
-    }
-  }
-  return mapa;
-}

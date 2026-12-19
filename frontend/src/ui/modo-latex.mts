@@ -348,7 +348,7 @@ export function aplicarFonte(
   if (idsAntes.size > 0 && marcadoresAgora.length === 0) {
     return {
       blocks: atual.map(clonar),
-      avisos: ['Não achei os marcadores % meutemplate:bloco. A folha não foi alterada.'],
+      avisos: ['O arquivo ficou sem conteúdo. A folha não foi alterada.'],
       mudou: false,
     };
   }

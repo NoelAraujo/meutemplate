@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Sumário e Contorno de projetos importados do LaTeX no modo posicional.
+"""Sumário e estrutura do arquivo de projetos importados do LaTeX no modo posicional.
 
 Cobre:
   - importação compilada normal (páginas posicionais, sem blocos de título): o
     Sumário lista capítulos/seções do parser, com nível, numeração quando o PDF
-    mostra número, página e clique que leva à folha; filtros, busca e Contorno.
+    mostra número, página e clique que leva à folha; filtros, busca e a
+    estrutura do arquivo aberto no modo LaTeX.
   - importação simplificada: o Sumário continua vindo dos blocos de título.
   - projeto Tufte real (se o ZIP e a geometria compilada estiverem na máquina):
     confere que os capítulos/seções reais aparecem e que o clique leva à página.
@@ -192,10 +193,14 @@ def abrir_modo_latex(pagina):
     pagina.wait_for_selector('.painel-latex:not([hidden])', timeout=10000)
 
 def contorno(pagina):
-    return pagina.evaluate('''() => {
-      const lista = document.querySelectorAll('.latex-lista')[1];
-      return lista ? [...lista.querySelectorAll('button')].map((b) => b.textContent.trim()).filter(Boolean) : [];
-    }''')
+    # A estrutura é só a do arquivo ativo e nasce recolhida, abaixo da árvore de arquivos.
+    estrutura = pagina.locator('.latex-estrutura')
+    estrutura.wait_for(state='attached', timeout=10000)
+    if not estrutura.evaluate('(e) => e.open'):
+        estrutura.locator('summary').click()
+    pagina.wait_for_timeout(200)
+    return estrutura.evaluate('''(e) => [...e.querySelectorAll('button')]
+      .map((b) => b.textContent.trim()).filter(Boolean)''')
 
 def cenario_fixture(navegador):
     dados = {'pages': paginas_do_fixture(), 'medidas': MEDIDAS, 'fontes': {}, 'cores': {}, 'avisos': []}
@@ -246,15 +251,15 @@ def cenario_fixture(navegador):
         titulos_contorno = contorno(pagina)
         for titulo in ('Introdução', 'Contexto', 'Detalhes', 'Desenvolvimento', 'Resultados'):
             assert titulo in titulos_contorno, titulos_contorno
-        # Clicar no Contorno leva o cursor ao trecho do .tex gerado.
+        # Clicar na estrutura leva o cursor ao trecho do .tex.
         rolagem_antes = pagina.evaluate("document.querySelector('.cm-scroller')?.scrollTop || 0")
-        pagina.locator('.latex-lista').nth(1).locator('button', has_text='Resultados').click()
+        pagina.locator('.latex-estrutura button', has_text='Resultados').click()
         pagina.wait_for_timeout(500)
         rolagem_depois = pagina.evaluate("document.querySelector('.cm-scroller')?.scrollTop || 0")
         ativo = pagina.evaluate("document.querySelector('.cm-activeLineGutter')?.textContent || (document.querySelector('.cm-activeLine')?.textContent || '')")
         assert rolagem_depois > rolagem_antes or ativo != '', (rolagem_antes, rolagem_depois, ativo)
         assert not erros, erros
-        print('OK: Sumário posicional lista, filtra, busca, navega e o Contorno aponta o trecho')
+        print('OK: Sumário posicional lista, filtra, busca, navega e a estrutura do arquivo aponta o trecho')
     finally:
         contexto.close()
 

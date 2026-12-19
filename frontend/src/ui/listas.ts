@@ -35,6 +35,7 @@ import * as st from '../state.ts';
 import { blocks } from '../blocks/registry.ts';
 import { esc } from '../esc.ts';
 import { escaparSeletor } from './seletores.mts';
+import { ehEstrutural } from '../latex/arquivos-projeto.mts';
 import { textoSimples } from '../inline.ts';
 import { TIPO_BLOCO, TIPO_LINHA_PRANCHA } from '../constants.ts';
 import {
@@ -276,7 +277,7 @@ export function criarListasDeBlocos({
     const posTextuais = todosDoFluxo.filter((b) => b.dados?._posTextual && !b.dados._posTextual.marcador);
     const deFora = todosDoDocumento.filter((b) => {
       const def = definicao(b.tipo);
-      return !!def && !!def.foraDoFluxo && !idsPretextuais.has(b.id);
+      return !!def && !!def.foraDoFluxo && !idsPretextuais.has(b.id) && !ehEstrutural(b);
     });
 
     // Os blocos pós-textuais são desenhados em grupos próprios abaixo, mas

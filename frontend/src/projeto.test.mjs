@@ -67,6 +67,8 @@ function docCompleto() {
       { id: 'b27', tipo: 'exercicio-titulo', dados: { ...registry['exercicio-titulo'].defaults } },
       { id: 'b28', tipo: 'folha', dados: { ...registry.folha.defaults } },
       { id: 'b29', tipo: 'capa', dados: { ...registry.capa.defaults } },
+      { id: 'b30', tipo: 'arquivo', dados: { caminho: 'cap/um.tex', texto: '\\chapter{Um}' } },
+      { id: 'b31', tipo: 'pasta', dados: { caminho: 'vazia' } },
     ],
   };
 }
@@ -84,12 +86,12 @@ test('serializar gera projeto com versão, opções e um bloco por entrada, sem 
   assert.equal(p.blocks.length, doc.blocks.length);
   // `coluna` só aparece quando difere do padrão do tipo.
   assert.deepEqual(p.blocks.map((b) => b.coluna ?? null),
-    [null, null, null, null, 'nota', null, null, null, null, null, null, 'nota', null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]);
+    [null, null, null, null, 'nota', null, null, null, null, null, null, 'nota', null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null]);
   // Nada de numeração congelada: número de figura/página é derivado na
   // renderização, nunca gravado.
   for (const b of p.blocks) assert.equal(Object.hasOwn(b, 'numero'), false);
   // Não muta o documento.
-  assert.equal(doc.blocks.length, 30);
+  assert.equal(doc.blocks.length, 32);
 });
 
 test('serializar cobre todos os tipos do registry (nenhum tipo ficou de fora)', () => {

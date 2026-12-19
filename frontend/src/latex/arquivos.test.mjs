@@ -7,7 +7,7 @@ instalarDomFalso();
 const { gerarTeX } = await import('../exportar.ts');
 const { htmlDoLatex } = await import('../ui/latex-realce.mts');
 const {
-  organizarExemploEmPastas, nosDoProjeto, texDoArquivo, arquivoDoBloco,
+  organizarExemploEmPastas, nosDoProjeto, montarArvore, texDoArquivo, arquivoDoBloco,
 } = await import('./arquivos.mts');
 const { exemploRadar } = await import('../exemplo.ts');
 
@@ -52,4 +52,27 @@ test('main.tex aponta para o capítulo e o capítulo não repete o preâmbulo', 
   assert.match(capitulo, /Texto do capítulo/);
   assert.equal(capitulo.includes('\\begin{document}'), false);
   assert.match(capitulo, /% meutemplate:bloco id=t1/);
+});
+
+const desenho = (nos, nivel = 0) => nos.flatMap((no) => [
+  `${'  '.repeat(nivel)}${no.nome}${no.tipo === 'pasta' ? '/' : ''}${no.principal ? ' *' : ''}${no.fixo ? ' !' : ''}`, ...desenho(no.filhos, nivel + 1)]);
+
+test('a árvore cria as pastas dos caminhos, põe pastas antes e ordena números como gente', () => {
+  const nos = montarArvore(['tese.tex', 'cap/10.tex', 'cap/2.tex', 'cap/fig/a.png', 'Álbum.bib'], ['vazia', 'cap/rascunho'],
+    'tese.tex', new Set(['Álbum.bib']));
+  assert.deepEqual(desenho(nos), ['cap/', '  fig/', '    a.png', '  rascunho/', '  2.tex', '  10.tex', 'vazia/', 'Álbum.bib !', 'tese.tex *']);
+  assert.equal(nos[0].filhos[0].filhos[0].classe, 'imagem');
+  assert.equal(nos[0].filhos[0].caminho, 'cap/fig');
+});
+
+test('o projeto do editor mostra as imagens usadas e não se confunde com arquivos importados', () => {
+  const nos = nosDoProjeto([
+    { id: 'f', tipo: 'figura', dados: { imagem: 'imagens/ab12.png', etiqueta: 'fig:arranjo' } },
+    { id: 'g', tipo: 'figura', dados: { imagem: 'data:image/svg+xml;base64,PHN2Zz4=', etiqueta: 'fig:arranjo' } },
+    { id: 'p', tipo: 'prancha', dados: { linhas: [{ id: 'l', figura: { imagem: 'imagens/cd34.jpg' } }] } },
+    { id: 'r', tipo: 'referencia', dados: { chave: 'x' } },
+    { id: 'a', tipo: 'arquivo', dados: { caminho: 'outro.pdf', asset: 'imagens/ef56.pdf' } },
+    { id: 'd', tipo: 'pasta', dados: { caminho: 'vazia' } },
+  ], { latexPastas: ['notas'] });
+  assert.deepEqual(desenho(nos), ['imagens/ !', '  arranjo.png !', '  arranjo.svg !', '  figura-3.jpg !', 'notas/', 'main.tex * !', 'referencias.bib !']);
 });

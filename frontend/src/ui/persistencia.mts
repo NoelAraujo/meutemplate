@@ -51,6 +51,8 @@ import type { BlocoImportado, ResultadoImportacaoLatex } from '../latex/blocos.m
 import { ehProjetoAnalisado } from '../latex/projeto.mts';
 import type { ProjetoLatex } from '../latex/projeto.mts';
 import { gerarCss, escoparCss } from '../latex/estilo.mts';
+import { blocosDosArquivos, ehEstrutural, temArquivosOriginais, zipDoProjeto } from '../latex/arquivos-projeto.mts';
+import { chaveDaImagem } from '../latex/projeto-vivo.mts';
 import { guardarImagensImportadas } from './importar-latex-imagens.mts';
 import { registrarDiagnostico } from '../diagnostico.mts';
 import { ErroArmazem, criarArmazemPasta, idDeNome, imagensCitadas, ehPastaDeProjeto, raizDeProjetos, abrirPastaDoNavegador, suportaPastaDoNavegador } from './armazem.mts';
@@ -206,6 +208,33 @@ export async function gravarImagemNaPastaDoProjeto(caminho: string, dados: Blob)
   if (!correspondencia) throw new Error(`Caminho de imagem inesperado: ${caminho}`);
   if (!acessoPasta || !armazemPasta) throw new ErroArmazem(motivoIndisponivel(), 403);
   await armazemPasta.gravarImagem(projeto.id, correspondencia[1], dados);
+}
+
+/** Os bytes de um arquivo guardado em `imagens/`, da pasta do projeto ou do servidor. */
+export async function lerArquivoGuardado(caminho: string): Promise<Uint8Array | null> {
+  try {
+    const resposta = await fetch(await urlImagemProjetoLocal(caminho) ?? caminho);
+    // Sem o arquivo, um servidor de página única responde com a própria página.
+    if (!resposta.ok || resposta.headers.get('Content-Type')?.startsWith('text/html')) return null;
+    return new Uint8Array(await resposta.arrayBuffer());
+  } catch { return null; }
+}
+
+export function baixarBytes(nome: string, dados: Uint8Array, tipo = 'application/octet-stream'): void {
+  const url = URL.createObjectURL(new Blob([dados as BlobPart], { type: tipo }));
+  const link = Object.assign(document.createElement('a'), { href: url, download: nome });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+/** ZIP do projeto LaTeX: os arquivos originais com as edições, ou o pacote gerado pelo editor. */
+export async function baixarProjetoLatex(): Promise<void> {
+  if (!temArquivosOriginais(st.doc.blocks)) { await exportarLatex(); return; }
+  const { zip, faltando } = await zipDoProjeto(st.doc.blocks, lerArquivoGuardado);
+  if (faltando.length) await avisar('Faltam arquivos no pacote', `Não encontrei no armazenamento: ${faltando.join(', ')}.`);
+  baixarBytes(`${projeto?.id || 'projeto'}.zip`, zip, 'application/zip');
 }
 
 /** Inclui no pedido de exportação as imagens do projeto que só existem na pasta local. */
@@ -520,7 +549,7 @@ function fecharTopo(): void {
  * Pergunta com botões. `botoes[0]` é a resposta de cancelar (Esc, clique fora).
  * @param {{titulo: string, texto: string, botoes: {valor: any, rotulo: string, principal?: boolean, perigo?: boolean}[]}} p
  */
-function confirmar({ titulo, texto, botoes, conteudo, largura }: {
+export function confirmar({ titulo, texto, botoes, conteudo, largura }: {
   titulo: string; texto: string; botoes: BotaoConfirmar[]; conteudo?: HTMLElement; largura?: 'grande';
 }): Promise<any> {
   return new Promise((resolver) => {
@@ -2052,6 +2081,15 @@ async function perguntarAposFalhaCompilacao(
   }) as DecisaoFalhaCompilacao;
 }
 
+/** O que o compilador sabe da linha: parágrafo, caixa de texto e de que arquivo e linhas do `.tex` ela veio. */
+function origemDaLinha({ par, row, box, source, hyphen }: Record<string, any>): Record<string, unknown> {
+  return {
+    ...(par && row && Array.isArray(box) ? { par, fila: row, caixa: box } : {}),
+    ...(Array.isArray(source) ? { fonte: source } : {}),
+    ...(hyphen ? { hifen: true } : {}),
+  };
+}
+
 /** Aproveita o resultado da compilação: valida o limite, gera CSS e blocos. Não grava nada. */
 function prepararImportacaoCompilada(
   dados: Awaited<ReturnType<typeof compilarNavegador>>,
@@ -2085,7 +2123,8 @@ function prepararImportacaoCompilada(
       const { x, y, size, font, text } = linha;
       if (![x,y,size].every(Number.isFinite) || typeof text !== 'string') throw Error('Linha inválida');
       blocks.push({ id: st.novoIdBloco(), tipo: TIPO_BLOCO.PARAGRAFO,
-        dados: { texto: text.normalize('NFKC'), posLatex: { pagina, x, y, formula: linha.formula, latex: linha.latex,
+        // O hífen que o LaTeX pôs para quebrar a palavra é desenho, não texto.
+        dados: { texto: (linha.hyphen ? text.slice(0, -1) : text).normalize('NFKC'), posLatex: { ...origemDaLinha(linha), pagina, x, y, formula: linha.formula, latex: linha.latex,
           width: linha.width, color: linha.color, font, bold: /\/B|bold/i.test(font), smallcaps: /\+smcp/.test(font),
           size, italico: /\/I:/.test(font), mono: /mono|cmtt/i.test(font) } } });
     }
@@ -2212,6 +2251,49 @@ function documentoImportado(
   } as DocumentoSerializavel;
 }
 
+/** Cada imagem do ZIP e a versão dela na folha, para reaplicar quando o código mudar. */
+function anotarImagens(doc: DocumentoSerializavel, projeto: ProjetoLatex, urls: ReadonlyMap<string, string>,
+  dimensoes: ReadonlyMap<string, { largura: number; altura: number }>): void {
+  const imagens = Object.fromEntries(Object.entries(projeto.assets).flatMap(([caminho, imagem]) => {
+    const url = urls.get(caminho);
+    return url ? [[chaveDaImagem(caminho, imagem), { url, ...dimensoes.get(caminho) }]] : [];
+  }));
+  const metadados = doc.metadadosAcademicos as Record<string, any>;
+  metadados.importacaoLatex = { ...metadados.importacaoLatex, imagens };
+}
+
+/**
+ * Compila de novo os arquivos do projeto e troca as páginas pelo resultado. Os arquivos não
+ * mudam; se a compilação falhar, as páginas atuais ficam.
+ */
+export async function recompilarProjetoLatex(): Promise<boolean> {
+  const metadados = st.doc.metadadosAcademicos as Record<string, any>;
+  const { arquivoPrincipal, arquivoZip } = metadados.importacaoLatex ?? {};
+  const estruturais = st.doc.blocks.filter(ehEstrutural);
+  try {
+    const { zip } = await zipDoProjeto(estruturais, lerArquivoGuardado);
+    const analise = await analisarZipLatex(zip, arquivoPrincipal);
+    if (!ehProjetoAnalisado(analise)) throw new Error(`Não encontrei ${arquivoPrincipal} entre os documentos do projeto.`);
+    const convertido = blocosDoProjeto(analise, st.novoIdBloco);
+    const dados = await compilarComProgresso(new File([zip as BlobPart], 'projeto.zip', { type: 'application/zip' }), arquivoPrincipal);
+    const preparada = prepararImportacaoCompilada(dados, analise, convertido);
+    const { urls, dimensoes, blobsPorNome } = await guardarImagensImportadas(analise.assets, { modoLocal: true });
+    for (const [nome, blob] of blobsPorNome) await gravarImagemNaPastaDoProjeto(`imagens/${nome}`, blob);
+    const doc = documentoImportado(apontarImagens(preparada.convertido.blocks, urls, dimensoes), preparada, arquivoZip ?? 'projeto.zip');
+    anotarImagens(doc, analise, urls, dimensoes);
+    doc.blocks = [...doc.blocks, ...estruturais] as typeof doc.blocks;
+    doc.extrasCabecalho = st.doc.extrasCabecalho;
+    if (await app!.carregar(doc) === false) throw new Error('As páginas foram compiladas, mas não consegui mostrá-las.');
+    st.agendarSalvar();
+    return true;
+  } catch (erro) {
+    if (ehCancelamento(erro)) return false;
+    const falha = classificarFalhaCompilacao(erro, { fase: 'compilacao' });
+    await avisar(falha.titulo, [falha.resumo, ...(falha.detalhe ? ['', 'Detalhe técnico:', falha.detalhe] : [])].join('\n'));
+    return false;
+  }
+}
+
 /** Cria o projeto novo com o conteúdo importado e o abre; devolve o id criado. */
 async function criarProjetoImportado(
   nome: string,
@@ -2243,17 +2325,23 @@ async function criarProjetoImportado(
 
   aoProgresso?.('Criando projeto…', 65);
   const doc = documentoImportado(apontarImagens(preparada.convertido.blocks, urls, dimensoes), preparada, nomeDoZip);
+  anotarImagens(doc, preparada.projeto, urls, dimensoes);
+  const originais = await blocosDosArquivos(preparada.projeto.entradas, preparada.projeto.pastasZip, st.novoIdBloco);
+  doc.blocks = [...doc.blocks, ...originais.blocos] as typeof doc.blocks;
   const textoProjeto = paraNDJSON(serializar(doc));
   const criado = await destino.criar(nome, textoProjeto);
 
   let faltandoLocal = 0;
+  for (const [caminho, bytes] of originais.assets) {
+    blobsPorNome.set(caminho.slice('imagens/'.length), new Blob([bytes as BlobPart]));
+  }
   if (blobsPorNome.size) {
     const entradas = [...blobsPorNome.entries()];
     let gravadas = 0;
     for (const [nomeArquivo, blob] of entradas) {
       gravadas += 1;
       aoProgresso?.(
-        `Gravando imagens na pasta (${gravadas}/${entradas.length})…`,
+        `Gravando arquivos na pasta (${gravadas}/${entradas.length})…`,
         65 + Math.round((gravadas / entradas.length) * 25),
       );
       try {
@@ -2287,8 +2375,8 @@ async function criarProjetoImportado(
       `Não consegui converter para PNG: ${falhas.join(', ')}. As figuras entraram sem arquivo; escolha uma imagem em cada bloco.`);
   }
   if (faltandoLocal) {
-    await avisar('Projeto criado com imagens pendentes',
-      `${faltandoLocal} imagem(ns) não foram gravadas na pasta local.`);
+    await avisar('Projeto criado com arquivos pendentes',
+      `${faltandoLocal} arquivo(s) não foram gravados na pasta local.`);
   }
   return criado.id;
 }
