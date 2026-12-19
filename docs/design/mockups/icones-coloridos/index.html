@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Famílias de ícones autorais e cor por ícone — mockup de ribbon · meutemplate</title>
+  <meta name="description" content="Famílias de ícones autorais Caderno e Esquadro para os 19 comandos do ribbon atual do meutemplate, com chrome neutro, cor apenas nos ícones e seis esquemas de cor.">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f2f4f7">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ffffff' stroke='%23d9dee6'/%3E%3Ccircle cx='10' cy='16' r='3' fill='%232C598C'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23257783'/%3E%3Ccircle cx='22' cy='16' r='3' fill='%238C3157'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+  <a class="pular" href="#previa">Pular para a prévia</a>
+  <noscript><p style="max-width:70ch;margin:24px auto;padding:0 18px">Este laboratório precisa de JavaScript para desenhar o ribbon, as famílias, os esquemas de cor e os tokens. Abra no navegador com o JavaScript ligado.</p></noscript>
+
+  <header class="topo" id="topo">
+    <div class="topo-faixa">
+      <p>meutemplate <span>/</span> mockup de ribbon</p>
+      <p>rodada 03 <span>/</span> famílias autorais + cor</p>
+    </div>
+    <div class="topo-corpo">
+      <div class="topo-texto">
+        <p class="topo-sobre">Ribbon atual <span>·</span> categoria Layout <span>·</span> duas famílias autorais</p>
+        <h1>O traço é <span class="destaque">nosso</span>.</h1>
+        <p class="topo-lede">Duas famílias de ícones autorais desenhadas para os 19 comandos, sobre o chrome atual do ribbon. O fundo branco, os botões neutros e a seleção azul-clara continuam iguais; a cor segue só no SVG, com seis esquemas por cima.</p>
+      </div>
+      <aside class="contrato" aria-label="O que fica igual e o que muda">
+        <div class="contrato-coluna">
+          <p class="contrato-titulo">Fica igual</p>
+          <ul>
+            <li>Chrome, fundo, cantos e medidas</li>
+            <li>Fontes, grupos, ordem e rótulos</li>
+            <li>Hover, foco, desabilitado e a pílula azul do ativo</li>
+            <li>A estrutura e os alvos do ribbon</li>
+          </ul>
+        </div>
+        <div class="contrato-coluna contrato-coluna--muda">
+          <p class="contrato-titulo">Muda</p>
+          <ul>
+            <li>O desenho dos 19 ícones: famílias Caderno e Esquadro</li>
+            <li>A cor de cada ícone: seis esquemas, com um token <code>--ribbon-icone-*</code> por comando</li>
+            <li>O Atual (Bootstrap) continua no Antes, para comparar</li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+  </header>
+
+  <main>
+    <section class="secao" id="previa" aria-labelledby="titulo-previa">
+      <header class="secao-cabecalho">
+        <p class="secao-kicker"><span>01</span> Prévia</p>
+        <h2 id="titulo-previa">O mesmo ribbon. Outro traço.</h2>
+        <p class="secao-desc">Antes, os 19 SVGs atuais (Bootstrap) em monocromático. Depois, a família autoral escolhida e o esquema de cor. Estrutura, chrome, rótulos e estados são idênticos nos dois; só o desenho e a cor dos ícones mudam. Clique nos comandos para alternar toggles e rádios; a faixa rola na horizontal e os dois lados acompanham.</p>
+      </header>
+
+      <div class="controles cartao">
+        <div class="controle">
+          <label class="controle-rotulo" for="sel-familia">Família de ícones</label>
+          <select id="sel-familia"></select>
+          <p class="controle-dica" id="familia-descricao"></p>
+        </div>
+        <div class="controle">
+          <label class="controle-rotulo" for="sel-esquema">Esquema de cores</label>
+          <select id="sel-esquema"></select>
+          <p class="controle-dica" id="esquema-descricao"></p>
+        </div>
+        <div class="controles-acoes">
+          <button type="button" class="botao botao--primario js-copiar-tokens">Copiar tokens do esquema</button>
+        </div>
+      </div>
+
+      <div class="previa cartao">
+        <div class="previa-topo">
+          <p class="previa-meta"><span class="etiqueta">Categoria Layout</span> <span aria-hidden="true">·</span> 19 comandos <span aria-hidden="true">·</span> 5 grupos</p>
+          <div class="saltos" id="saltos" role="group" aria-label="Ir para um grupo do ribbon"></div>
+        </div>
+
+        <div class="bloco-ribbon">
+          <div class="faixa-rotulo"><span class="selo selo--antes">Antes</span><span>como está hoje — SVGs atuais (Bootstrap), monocromáticos</span></div>
+          <div class="rb-preview" id="faixa-antes"></div>
+        </div>
+
+        <div class="divisor" aria-hidden="true"></div>
+
+        <div class="bloco-ribbon">
+          <div class="faixa-rotulo"><span class="selo selo--depois">Depois</span><span id="rotulo-depois">—</span></div>
+          <div class="rb-preview com-esquema" id="faixa-depois" data-esquema-vivo></div>
+        </div>
+
+        <p class="previa-status" id="previa-status" role="status" aria-live="polite"></p>
+      </div>
+
+      <p class="nota">No Depois, o desenho e a cor do ícone não mudam em hover, foco ou ativo; só o estado desabilitado o neutraliza. A seleção ativa continua sendo a pílula azul-clara do sistema, nunca a cor do comando.</p>
+    </section>
+
+    <section class="secao" id="familias" aria-labelledby="titulo-familias">
+      <header class="secao-cabecalho">
+        <p class="secao-kicker"><span>02</span> Famílias</p>
+        <h2 id="titulo-familias">Duas famílias autorais.</h2>
+        <p class="secao-desc">Desenhadas do zero para os 19 comandos, com grade, peso e terminações próprios. O conjunto atual (Bootstrap) entra como referência no Antes e no seletor. Os cartões usam o esquema de cor selecionado.</p>
+      </header>
+      <fieldset class="esquemas" id="familias-lista">
+        <legend class="sr-only">Escolha a família de ícones</legend>
+      </fieldset>
+    </section>
+
+    <section class="secao" id="esquemas" aria-labelledby="titulo-esquemas">
+      <header class="secao-cabecalho">
+        <p class="secao-kicker"><span>03</span> Esquemas</p>
+        <h2 id="titulo-esquemas">Seis formas de colorir.</h2>
+        <p class="secao-desc">Cada cartão é uma paleta completa para os 19 comandos, aplicada à família <strong id="esquemas-familia">—</strong>. Em todos, o botão continua sem cor e os rótulos continuam visíveis.</p>
+      </header>
+      <fieldset class="esquemas" id="esquemas-lista">
+        <legend class="sr-only">Escolha o esquema de cores dos ícones</legend>
+      </fieldset>
+    </section>
+
+    <section class="secao" id="mapa" aria-labelledby="titulo-mapa">
+      <header class="secao-cabecalho">
+        <p class="secao-kicker"><span>04</span> Mapa</p>
+        <h2 id="titulo-mapa">19 comandos, 5 grupos.</h2>
+        <p class="secao-desc">Família em exibição: <strong id="mapa-familia">—</strong>. O mapa completo do recorte: token, cor e o ícone em 16, 20, 24 e 32 px. O fundo das células é neutro. No Duotone sutil a coluna de tamanhos mostra só o glifo; o halo é aplicado no botão, na seção de estados.</p>
+      </header>
+      <div class="cartao mapa-cartao">
+        <div class="tabela-rolagem com-esquema" id="mapa-escopo" data-esquema-vivo>
+          <table class="tabela-mapa" id="tabela-mapa"></table>
+        </div>
+      </div>
+    </section>
+
+    <section class="secao" id="estados" aria-labelledby="titulo-estados">
+      <header class="secao-cabecalho">
+        <p class="secao-kicker"><span>05</span> Estados</p>
+        <h2 id="titulo-estados">O botão não muda com a cor.</h2>
+        <p class="secao-desc">Cinco estados, o mesmo chrome de sempre: branco, hover cinza-claro, pílula azul-clara e rótulo azul no ativo, anel azul no foco, cinza apagado no desabilitado. O desenho é o da família selecionada e a cor existe só no SVG. Escolha um comando para ver os estados e os tamanhos.</p>
+      </header>
+      <div class="cartao cartao--pad estados-cartao">
+        <div class="estados-topo">
+          <div>
+            <h3 class="bloco-titulo">Teste o botão inteiro</h3>
+            <p class="bloco-desc">Os botões abaixo são amostras sem interação. O comando vem da lista.</p>
+          </div>
+          <div class="controle controle--prova">
+            <label class="controle-rotulo" for="sel-prova">Comando em prova</label>
+            <select id="sel-prova"></select>
+          </div>
+        </div>
+        <div class="estados-escopo com-esquema" id="estados-escopo" data-esquema-vivo></div>
+        <p class="nota nota--dentro">O ativo mantém a pílula azul do sistema; o ícone colorido não muda de tom para indicar estado.</p>
+      </div>
+    </section>
+
+    <section class="secao" id="tokens" aria-labelledby="titulo-tokens">
+      <header class="secao-cabecalho">
+        <p class="secao-kicker"><span>06</span> Tokens</p>
+        <h2 id="titulo-tokens">Uma variável por ícone.</h2>
+        <p class="secao-desc">Cada comando tem o seu token <code>--ribbon-icone-*</code>; o bloco abaixo é do esquema selecionado. A cor é independente da família de ícones. Copie e ligue no SVG do comando; o botão segue usando os tokens atuais do ribbon (--editor-text, --ribbon-selecao etc.).</p>
+      </header>
+      <div class="cartao cartao--pad tokens-cartao">
+        <div class="tokens-topo">
+          <div>
+            <h3 class="bloco-titulo">Tokens do esquema</h3>
+            <p class="bloco-desc">Só a camada de cor dos ícones. O chrome não entra aqui.</p>
+          </div>
+          <div class="tokens-acoes">
+            <button type="button" class="botao js-copiar-tokens">Copiar tokens CSS</button>
+            <button type="button" class="botao botao--fantasma js-baixar-tokens">Baixar .css</button>
+          </div>
+        </div>
+        <pre class="tokens-codigo" id="tokens-codigo" tabindex="0" aria-label="Tokens CSS por ícone do esquema selecionado"></pre>
+        <p class="nota nota--dentro">Os nomes seguem os comandos do recorte. A tabela de ligação com os alvos do app está no README.</p>
+      </div>
+    </section>
+
+    <section class="secao" id="verificacao" aria-labelledby="titulo-verificacao">
+      <header class="secao-cabecalho">
+        <p class="secao-kicker"><span>07</span> Conferência</p>
+        <h2 id="titulo-verificacao">Contraste e contenção.</h2>
+        <p class="secao-desc">Números calculados no navegador para o esquema selecionado. O ícone precisa de 3:1 e aqui fica acima de 4,5:1 no repouso (7:1 no Alto contraste). A saturação média indica a temperatura; nenhum esquema usa neon.</p>
+      </header>
+      <div class="cartao cartao--pad verificacao-cartao">
+        <div class="verificacao-metricas" id="verificacao-metricas"></div>
+        <details class="verificacao-detalhes">
+          <summary>Ver as 19 razões de contraste</summary>
+          <div class="tabela-rolagem">
+            <table class="tabela-contraste" id="tabela-contraste"></table>
+          </div>
+        </details>
+        <ul class="guardrails" id="guardrails"></ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="rodape">
+    <div class="rodape-interior">
+      <p>Mockup offline, sem build e sem rede. Nada aqui é importado pelo editor. As famílias Caderno e Esquadro são autorais, desenhadas para este mockup; o conjunto atual (usado no Antes e no seletor) é Bootstrap Icons 1.2.7 (MIT), o mesmo de <code>ribbon-icones.mts</code>. A fonte é Hanken Grotesk (SIL OFL 1.1).</p>
+      <p><a href="#topo">Voltar ao topo ↑</a></p>
+    </div>
+  </footer>
+
+  <div id="aviso" class="aviso" role="status" aria-live="polite" hidden></div>
+
+  <script src="dados.js"></script>
+  <script src="icones.js"></script>
+  <script src="icones-autorais.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
