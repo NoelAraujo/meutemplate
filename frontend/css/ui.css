@@ -1564,6 +1564,7 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: .5; }
 /* Aviso de folha em branco. Ele mora DENTRO do papel — o app.js move o `#vazio`
    para a mancha quando não há bloco nenhum, e o papel aparece assim mesmo. Não
    faz parte do livro: usa a tipografia da bancada e some na impressão. */
+.papel[data-iniciar-texto] { cursor: text; }
 .vazio-folha {
   max-width: 320px; margin: 56px 24px 0;
   color: #606E82; font-size: 13px; line-height: 1.5;

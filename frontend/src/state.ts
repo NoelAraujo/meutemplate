@@ -274,6 +274,7 @@ export function insertBlockAt(
   const solicitada = Math.max(0, Math.min(doc.blocks.length, Math.trunc(indice) || 0));
   const posicao = limitarIndiceInsercao(solicitada, tipo);
   doc.blocks.splice(posicao, 0, bloco);
+  _mapaPorId = null;
   selecao = id;
   return id;
 }
@@ -287,6 +288,7 @@ export function removeBlock(id: string, { semHistorico = false }: OpcoesHistoric
   if (i < 0) return;
   if (!semHistorico) checkpoint();
   doc.blocks.splice(i, 1);
+  _mapaPorId = null;
   if (selecao === id) selecao = doc.blocks[Math.min(i, doc.blocks.length - 1)]?.id ?? null;
 }
 
@@ -324,6 +326,7 @@ export function duplicateBlock(id: string) {
   const copia = structuredClone(doc.blocks[i]);
   copia.id = novoIdBloco();
   doc.blocks.splice(i + 1, 0, copia);
+  _mapaPorId = null;
   selecao = copia.id;
 }
 
@@ -485,6 +488,8 @@ export function setColuna(id: string, coluna: string) {
   for (const callback of observadoresDados) callback({ bloco: b, campo: 'coluna', escopo: 'bloco' });
 }
 
+// Remover e inserir no mesmo passo (atalhos de texto) preserva a referência
+// e o tamanho do array. Cada splice precisa invalidar também o índice por id.
 let _mapaPorId: Map<string, BlocoEstado> | null = null;
 let _blocksRef: BlocoEstado[] | null = null;
 let _blocksLen = -1;

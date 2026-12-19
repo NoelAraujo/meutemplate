@@ -304,7 +304,13 @@ export function criarEdicaoFluida(opcoes: OpcoesEdicaoFluida) {
     const alvo = alvoAtual();
     if (!alvo) return false;
     if (alvo.campo === 'codigo') tabNoCodigo(alvo, recua);
-    else if (alvo.campo === 'itens') recuar(alvo, recua ? -1 : 1);
+    else if (alvo.campo === 'itens') {
+      if (!estrutural() || temRevisao(alvo.bloco)) return false;
+      const item = itemSobCursor(alvo);
+      if (recua && item && alvo.range.collapsed && nivelDe(alvo.bloco, item.indice) === 0) {
+        itemViraParagrafo(alvo, item.indice);
+      } else recuar(alvo, recua ? -1 : 1);
+    }
     // Nos outros textos o Tab não faz nada: sem pular para um botão da tela
     // (Esc sai do campo, e aí o Tab navega como sempre).
     return true;
@@ -314,11 +320,11 @@ export function criarEdicaoFluida(opcoes: OpcoesEdicaoFluida) {
   /** Para o Ctrl+Z logo depois de uma ação devolver também o cursor. */
   let retorno: Ponto | null = null;
 
-  function operar(acao: () => Ponto | null, origem: Ponto): Ponto | null {
+  function operar(acao: () => Ponto | null, origem: Ponto | null): Ponto | null {
     fecharMenu();
     st.checkpoint();
     const destino = acao();
-    if (renderizar() === false) { st.undo(); renderizar(); focar(origem); return null; }
+    if (renderizar() === false) { st.undo(); renderizar(); if (origem) focar(origem); return null; }
     if (destino) focar(destino);
     retorno = origem;
     return destino;
@@ -335,6 +341,39 @@ export function criarEdicaoFluida(opcoes: OpcoesEdicaoFluida) {
       modelo?.tipo === TIPO_BLOCO.PARAGRAFO ? modelo.coluna : undefined);
 
   const inicioDe = (id: string): Ponto => ({ id, campo: 'texto', pos: 0 });
+
+  // A folha inicial é desenhada sem blocos. Só o primeiro clique cria o
+  // parágrafo real, para que digitação, colagem e histórico sigam o editor.
+  function podeIniciarTexto(): boolean {
+    return estrutural() && raiz.dataset.modoLatex !== 'sim';
+  }
+
+  function atualizarAvisoInicial(): void {
+    const aviso = paginas.querySelector<HTMLElement>('#vazio');
+    if (!aviso) return;
+    const iniciar = podeIniciarTexto();
+    aviso.querySelector<HTMLElement>('[data-iniciar-texto]')?.toggleAttribute('hidden', !iniciar);
+    aviso.closest('.papel')?.toggleAttribute('data-iniciar-texto', iniciar);
+  }
+  document.addEventListener('artbook:documento-renderizado', atualizarAvisoInicial);
+  botao?.addEventListener('click', atualizarAvisoInicial);
+
+  paginas.addEventListener('click', (e) => {
+    if (e.defaultPrevented || e.button !== 0 || e.detail > 1 || !podeIniciarTexto()) return;
+    const alvo = e.target instanceof Element ? e.target : null;
+    const papel = alvo?.closest('.papel');
+    if (!papel || alvo?.closest('button, a, input, textarea, select, [contenteditable], [data-id]')) return;
+    if (!st.doc.blocks.length && papel.querySelector('#vazio:not([hidden])')) {
+      operar(() => inicioDe(paragrafo(0, '')), null);
+      return;
+    }
+    // Ao voltar a clicar no papel ainda vazio, recuperar o cursor sem duplicar.
+    const [primeiro] = st.doc.blocks;
+    if (st.doc.blocks.length === 1 && primeiro.tipo === TIPO_BLOCO.PARAGRAFO
+      && vazio(primeiro.dados.texto) && papel.querySelector('.par[data-campo="texto"]')) {
+      focar(inicioDe(primeiro.id));
+    }
+  });
 
   /** Parágrafo vazio logo depois do bloco (reaproveita o que já houver). */
   function paragrafoDepois(bloco: BlocoEstado, origem: Ponto): void {
@@ -391,11 +430,12 @@ export function criarEdicaoFluida(opcoes: OpcoesEdicaoFluida) {
       ? alvo.range.startContainer : alvo.range.startContainer.parentElement;
     const li = base?.closest('li');
     if (!li) return null;
+    const indice = todosOsItens(alvo.bloco.id).indexOf(li);
+    if (indice < 0) return null;
     const antes = document.createRange();
     antes.selectNodeContents(li);
     antes.setEnd(alvo.range.startContainer, alvo.range.startOffset);
-    const todos = fragmentos(alvo.bloco.id, 'itens').flatMap((ul) => [...ul.querySelectorAll('li')]);
-    return { indice: todos.indexOf(li), noInicio: antes.toString().replace(/​/g, '') === '' };
+    return { indice, noInicio: antes.toString().replace(/​/g, '') === '' };
   }
 
   /** Tira o item `indice` da lista e o transforma em parágrafo no mesmo lugar. */
@@ -403,27 +443,43 @@ export function criarEdicaoFluida(opcoes: OpcoesEdicaoFluida) {
     const { bloco } = alvo;
     operar(() => {
       const itens = itensDe(bloco);
-      const texto = itens[indice] ?? '';
+      const texto = vazio(itens[indice]) ? '' : itens[indice];
+      const pos = selecaoDeItens(alvo)?.de ?? 0;
+      const converterItem = (i: number) => ({ ...inicioDe(paragrafo(i, texto, bloco)), pos });
       const resto = itens.slice(indice + 1);
       const posicao = indiceDe(bloco);
       if (indice === 0 && !resto.length) {
         st.removeBlock(bloco.id, { semHistorico: true });
-        return inicioDe(paragrafo(posicao, texto, bloco));
+        return converterItem(posicao);
       }
       if (indice === 0) {
         st.updateDados(bloco.id, 'itens', ajustar(resto));
-        return inicioDe(paragrafo(posicao, texto, bloco));
+        return converterItem(posicao);
       }
       st.updateDados(bloco.id, 'itens', itens.slice(0, indice).join('\n'));
-      const id = paragrafo(posicao + 1, texto.replace(/^\t+/, ''), bloco);
+      const destino = converterItem(posicao + 1);
       if (resto.length) {
         criar(posicao + 2, TIPO_BLOCO.LISTA, { ...structuredClone(bloco.dados), itens: ajustar(resto) }, bloco.coluna);
       }
-      return inicioDe(id);
+      return destino;
     }, pontoDe(alvo));
   }
 
   // ---- Enter --------------------------------------------------------------
+  /** Ctrl+Enter continua no corpo do documento sem partir o campo atual.
+   * Editores de objetos, células e folhas institucionais têm teclado próprio. */
+  function continuarAposBloco(): boolean {
+    const alvo = alvoAtual();
+    if (!alvo || !alvo.range.collapsed || temRevisao(alvo.bloco)) return false;
+    const { bloco, campo } = alvo;
+    const texto = TITULOS.has(bloco.tipo) || bloco.tipo === TIPO_BLOCO.PARAGRAFO
+      || bloco.tipo === TIPO_BLOCO.CITACAO || bloco.tipo === TIPO_BLOCO.NOTA_LATERAL
+      || bloco.tipo === TIPO_BLOCO.CODIGO || bloco.tipo === TIPO_BLOCO.LISTA;
+    if (!texto && campo !== 'legenda' && campo !== 'credito') return false;
+    paragrafoDepois(bloco, pontoDe(alvo));
+    return true;
+  }
+
   /** Devolve true quando tratou a tecla. */
   function enter(): boolean {
     const alvo = alvoAtual();
@@ -437,6 +493,7 @@ export function criarEdicaoFluida(opcoes: OpcoesEdicaoFluida) {
     }
     if (bloco.tipo === TIPO_BLOCO.PARAGRAFO && campo === 'texto') return enterNoParagrafo(alvo);
     if (campo === 'itens') {
+      if (temRevisao(bloco)) return false;
       const item = itemSobCursor(alvo);
       if (!item || !vazio(itensDe(bloco)[item.indice])) return false; // Enter nativo cria o <li>
       // Subitem vazio sobe um nível; no primeiro nível, sai da lista.
@@ -445,14 +502,22 @@ export function criarEdicaoFluida(opcoes: OpcoesEdicaoFluida) {
       return true;
     }
     if (campo === 'codigo') {
-      // Enter numa linha vazia no fim sai do código.
-      const codigo = el.textContent ?? '';
-      if (alvo.offset < codigo.length || !codigo.endsWith('\n')) return false;
-      const destino = pontoDe(alvo);
+      // O Chromium usa <br> no fim do <pre>. textContent perde a quebra
+      // e não distingue o fim do texto da linha vazia logo abaixo.
+      if (fragmentos(bloco.id, campo).at(-1) !== el || temRevisao(bloco)) return false;
+      const antes = document.createRange();
+      antes.selectNodeContents(el);
+      antes.setEnd(alvo.range.startContainer, alvo.range.startOffset);
+      const trecho = document.createElement('pre');
+      trecho.append(antes.cloneContents());
+      const prefixo = textoDoPre(trecho);
+      if (!/\n[ \t]*$/.test(prefixo) || !vazio(textoDoPre(el).slice(prefixo.length))) return false;
+      const codigo = String(bloco.dados.codigo ?? '').replace(/(?:\n[ \t]*)+$/, '');
+      if (!codigo) return false;
       operar(() => {
-        st.updateDados(bloco.id, 'codigo', codigo.replace(/\n+$/, ''));
+        st.updateDados(bloco.id, 'codigo', codigo);
         return inicioDe(paragrafo(indiceDe(bloco) + 1, '', bloco));
-      }, destino);
+      }, pontoDe(alvo));
       return true;
     }
     const fimDeCitacao = bloco.tipo === TIPO_BLOCO.CITACAO && campo === 'texto'
@@ -547,10 +612,11 @@ export function criarEdicaoFluida(opcoes: OpcoesEdicaoFluida) {
     if (!alvo || !alvo.range.collapsed) return false;
     const { bloco, campo } = alvo;
     if (campo === 'itens') {
+      if (temRevisao(bloco)) return false;
       const item = itemSobCursor(alvo);
       if (item?.noInicio && nivelDe(bloco, item.indice) > 0) { recuar(alvo, -1); return true; }
-      if (!item || item.indice !== 0 || !item.noInicio) return false; // nativo junta os <li>
-      itemViraParagrafo(alvo, 0);
+      if (!item || !item.noInicio || (item.indice !== 0 && !vazio(itensDe(bloco)[item.indice]))) return false;
+      itemViraParagrafo(alvo, item.indice);
       return true;
     }
     if (alvo.offset !== 0) return false;
@@ -804,6 +870,8 @@ export function criarEdicaoFluida(opcoes: OpcoesEdicaoFluida) {
       if (st.undo()) { renderizar(); focar(ponto); }
       return;
     }
+    if (mod && !e.altKey && !e.shiftKey && !e.defaultPrevented && e.key === 'Enter'
+        && estrutural() && continuarAposBloco()) { consumir(e); return; }
     if (mod || e.altKey || e.defaultPrevented) return;
     if (teclaNoMenu(e)) { consumir(e); return; }
     // Vale também em sala: só muda o texto do próprio campo.
