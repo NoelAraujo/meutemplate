@@ -861,9 +861,11 @@ export function criarEdicaoFluida(opcoes: OpcoesEdicaoFluida) {
   }
 
   ligarSelecaoFluida({
-    paginas, permitido: () => estrutural() && raiz.dataset.modoLatex !== 'sim',
+    paginas, permitido: () => ligada,
     campos: camposEmOrdem, avisar: opcoes.avisar,
     substituir(range, texto) {
+      // Selecionar e copiar não exige permissão para reestruturar o documento.
+      if (!estrutural() || raiz.dataset.modoLatex === 'sim') return false;
       const ponta = (no: Node, offset: number) => {
         const el = campoDe(no);
         const bloco = st.blocoPorId(el?.dataset.id);

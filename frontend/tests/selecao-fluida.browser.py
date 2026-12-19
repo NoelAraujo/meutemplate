@@ -71,4 +71,26 @@ with sync_playwright() as pw:
     page.keyboard.up('Shift')
     page.keyboard.type('XYZ')
     conferir(['PrXYZceiro texto'])
+    page.keyboard.press('End')
+    page.keyboard.press('Enter')
+    page.keyboard.type('Outro texto')
+    linhas = ['PrXYZceiro texto', 'Outro texto']
+    page.evaluate("document.querySelector('#modo-latex').click()")
+    page.wait_for_selector('.painel-latex-editor .cm-editor')
+    page.wait_for_timeout(600)
+    pontos = campos.evaluate_all("""els=>els.map(el=>{
+        const r = new Range();
+        r.setStart(el.firstChild, 2);
+        r.collapse(true);
+        const b = r.getBoundingClientRect();
+        return [b.x, b.y + b.height / 2];
+    })""")
+    page.mouse.move(*pontos[0])
+    page.mouse.down()
+    page.mouse.move(*pontos[1], steps=10)
+    page.mouse.up()
+    page.wait_for_timeout(300)
+    page.keyboard.press('Control+c')
+    assert page.evaluate('navigator.clipboard.readText()') == 'XYZceiro texto\nOu'
+    conferir(linhas)
     browser.close()

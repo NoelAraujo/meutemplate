@@ -49,6 +49,12 @@ export function ligarSelecaoFluida(op: {
   const { paginas } = op;
   let inicio: Ponta | null = null;
   let arrastando = false;
+  let destinoAtual: Ponta | null = null;
+  let quadro = 0;
+  function pintarArrasto() {
+    quadro = 0;
+    if (inicio && destinoAtual) selecionar(inicio, destinoAtual);
+  }
   let camposDoArrasto: Set<HTMLElement> | null = null;
   function atual() {
     const s = getSelection();
@@ -64,7 +70,7 @@ export function ligarSelecaoFluida(op: {
     paginas.toggleAttribute('data-selecao-multipla', !!atual());
   });
   paginas.addEventListener('mousedown', e => {
-    inicio = null;
+    inicio = destinoAtual = null;
     camposDoArrasto = null;
     arrastando = false;
     if (e.button || e.detail > 1 || !op.permitido()) return;
@@ -93,9 +99,17 @@ export function ligarSelecaoFluida(op: {
     if (!origem || !camposDoArrasto.has(origem) || !camposDoArrasto.has(destino)) return;
     arrastando = true;
     e.preventDefault();
-    selecionar(inicio, p);
+    // O Chromium pode recortar a seleção no primeiro contenteditable depois
+    // do mousemove, mesmo com preventDefault. Reaplique antes da pintura.
+    destinoAtual = p;
+    if (!quadro) quadro = requestAnimationFrame(pintarArrasto);
   }, true);
-  document.addEventListener('mouseup', () => { inicio = null; camposDoArrasto = null; }, true);
+  document.addEventListener('mouseup', () => {
+    if (quadro) cancelAnimationFrame(quadro);
+    pintarArrasto();
+    inicio = destinoAtual = null;
+    camposDoArrasto = null;
+  }, true);
   paginas.addEventListener('click', e => {
     if (arrastando || (e.shiftKey && atual())) {
       arrastando = false;
