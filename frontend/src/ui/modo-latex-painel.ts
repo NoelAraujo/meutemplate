@@ -1280,6 +1280,14 @@ export function iniciarModoLatex(deps: Dependencias): void {
     editor.destacarSelecao(alvo ? { de: trecho.de + alvo.de, ate: trecho.de + alvo.ate } : null);
   }
 
+  function mostrarComandoGerador(bloco: Element): void {
+    const comando = vivo.trechoDaLinha(bloco.getAttribute('data-id') ?? '');
+    if (!comando) { editor.destacarSelecao(null); return; }
+    if (comando.arquivo !== caminhoAtual) abrirArquivo(comando.arquivo);
+    ignorarCodigo = performance.now() + 300;
+    editor.destacarSelecao(comando);
+  }
+
   function espelharSelecaoDaFolha(): void {
     timerSelecaoFolha = undefined;
     if (!ligado() || editor.temFoco()) return;
@@ -1293,6 +1301,7 @@ export function iniciarModoLatex(deps: Dependencias): void {
       return;
     }
     const bloco = alvo?.closest('[data-id][data-nome]');
+    if (bloco?.hasAttribute('data-gerado-latex')) { mostrarComandoGerador(bloco); return; }
     const id = bloco?.getAttribute('data-id');
     const texto = faixa ? faixa.toString().replace(/\s+/gu, ' ').trim() : '';
     // Num parágrafo compilado, o trecho impresso em que a seleção está diz o lugar com mais exatidão.
@@ -1391,6 +1400,8 @@ export function iniciarModoLatex(deps: Dependencias): void {
   // Clicar não redesenha a página: sem isto o código ficaria só na posição aproximada da rolagem.
   area.addEventListener('click', (evento) => {
     if (!ligado() || !(evento.target instanceof Element) || !evento.target.closest('[data-id][data-nome]')) return;
+    const gerado = evento.target.closest('[data-gerado-latex]');
+    if (gerado) { mostrarComandoGerador(gerado); return; }
     selecaoVista = null;
     agendarDaFolha();
   });

@@ -468,7 +468,7 @@ export function criarEditorMatematico({ paginas, redesenhar, aoSelecionar, aoFal
 
   paginas.addEventListener('click', (e) => {
     const el = e.target instanceof Element ? e.target.closest<EquacaoRenderizada>('[data-tex]') : null;
-    if (!el || !paginas.contains(el)) return;
+    if (!el || !paginas.contains(el) || el.closest('[data-gerado-latex]')) return;
     aoSelecionar?.(el.dataset.id);
     abrir(el, retangulo || el.getBoundingClientRect());
   });

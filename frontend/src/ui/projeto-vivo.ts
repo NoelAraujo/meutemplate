@@ -10,6 +10,7 @@ import {
   type BlocoLido, type ImagensDoProjeto, type Leitura,
 } from '../latex/projeto-vivo.mts';
 import { aplicarTroca, edicaoSegura, trocaPorOrigem } from '../latex/formula-origem-edicao.mts';
+import { pretextuaisGerados } from '../latex/pretextuais-gerados.mts';
 import { formulaImpressa } from '../latex/formula-impressa.mts';
 import { trechoImpresso } from '../latex/captura-argumentos.mts';
 import { codigoNaLinha, deslocarFonte, deslocarMapa, diferenca, linhaNoCodigo, linhasDaFonte, mapearLinhas, type FonteDaLinha, type LinhaImpressa, type Trecho } from '../latex/linhas-impressas.mts';
@@ -45,6 +46,7 @@ export function criarProjetoVivo(aoChegarImagem: () => void) {
   let paragrafos = new Map<string, string>();
   /** De que ponto do `.tex` veio cada trecho impresso; refeito quando algum texto muda. */
   let mapa: Map<string, Trecho> | null = null;
+  let gerados = new Map<string, Trecho | null>();
   let preparando = false;
   const semConversao = new Set<string>();
 
@@ -82,13 +84,14 @@ export function criarProjetoVivo(aoChegarImagem: () => void) {
     if (pecas.length) paragrafos.set(bloco.id, String(bloco.dados.texto ?? ''));
   };
   const retratarLinhas = (): void => {
+    gerados = pretextuaisGerados(st.doc.blocks);
     linhas = new Map();
     paragrafos = new Map();
     st.doc.blocks.forEach(retratar);
     mapa = null;
   };
   const mapaDasLinhas = (): Map<string, Trecho> => {
-    mapa ??= mapearLinhas(st.doc.blocks.flatMap(pecasDoBloco).filter(({ id }) => linhas.has(id))
+    mapa ??= mapearLinhas(st.doc.blocks.filter(b => !gerados.has(b.id)).flatMap(pecasDoBloco).filter(({ id }) => linhas.has(id))
       .map(({ id, pos: { par, glifos, pagina, y, fonte, hifen } }): LinhaImpressa => ({ id, texto: linhas.get(id)!, par, glifos, pagina, y, fonte, hifen })), textos(), principal());
     return mapa;
   };
@@ -163,7 +166,7 @@ export function criarProjetoVivo(aoChegarImagem: () => void) {
 
   /** Relê os arquivos já gravados no documento e leva a diferença à folha. */
   function reler(): Resultado {
-    if (compilado()) { vista = textos(); anotar({ desatualizada: true }); st.agendarSalvar(); return { ...NADA, codigoMudou: true }; }
+    if (compilado()) { gerados = pretextuaisGerados(st.doc.blocks); vista = textos(); anotar({ desatualizada: true }); st.agendarSalvar(); return { ...NADA, codigoMudou: true }; }
     let leitura: Leitura;
     try { leitura = ler(); } catch {
       incompleto = true;
@@ -218,7 +221,9 @@ export function criarProjetoVivo(aoChegarImagem: () => void) {
       // Sumário e cabeçalhos repetem trechos do corpo: no editor, cada ponto do código é de uma linha só.
       let fim = -1;
       const faixas: Faixa[] = [];
-      for (const faixa of [...mapaDasLinhas()].filter(([, t]) => t.arquivo === caminho).map(([id, { de, ate }]) => ({ id: blocoDaPeca(id), de, ate }))
+      const navegacao = new Map(mapaDasLinhas());
+      for (const [id, comando] of gerados) if (comando) navegacao.set(id, comando);
+      for (const faixa of [...navegacao].filter(([, t]) => t.arquivo === caminho).map(([id, { de, ate }]) => ({ id: blocoDaPeca(id), de, ate }))
         .sort((a, b) => a.de - b.de || b.ate - a.ate)) {
         if (faixa.de < fim) continue;
         fim = faixa.ate;
@@ -234,6 +239,7 @@ export function criarProjetoVivo(aoChegarImagem: () => void) {
     trechoDaLinha(id: string): Trecho | undefined {
       const bloco = compilado() ? st.doc.blocks.find((b) => b.id === blocoDaPeca(id)) : undefined;
       if (!bloco) return undefined;
+      if (gerados.has(bloco.id)) return gerados.get(bloco.id) ?? undefined;
       const arquivos = textos();
       const achado = trechoDoParagrafo(bloco, (peca) => (id === bloco.id || id === peca ? trechoImpresso(peca, mapaDasLinhas(), linhas, arquivos) : undefined));
       if (achado) return achado;
@@ -245,7 +251,7 @@ export function criarProjetoVivo(aoChegarImagem: () => void) {
       garantir();
       const antes = arquivosDoProjeto(st.doc.blocks).get(caminho)?.texto;
       if (antes === texto) return NADA;
-      const formula = compilado() && antes !== undefined ? formulaImpressa(st.doc.blocks, caminho, antes, texto) : undefined;
+      const formula = compilado() && antes !== undefined ? formulaImpressa(st.doc.blocks.filter(b => !gerados.has(b.id)), caminho, antes, texto) : undefined;
       const linha = formula === undefined && compilado() && antes !== undefined ? codigoNaLinha(antes, texto, caminho, mapaDasLinhas(), linhas) : null;
       // A mudança atravessa linhas impressas: procura no parágrafo inteiro.
       const paragrafo = formula === undefined && !linha && compilado() && antes !== undefined ? codigoNaLinha(antes, texto, caminho, new Map(st.doc.blocks.flatMap((b) => {
@@ -287,6 +293,7 @@ export function criarProjetoVivo(aoChegarImagem: () => void) {
         let blocos = st.doc.blocks;
         const avisos: string[] = [];
         for (const bloco of st.doc.blocks) {
+          if (gerados.has(bloco.id)) continue;
           const antes = paragrafos.get(bloco.id);
           const agora = String(bloco.dados.texto ?? '');
           if (antes === undefined || antes.trim() === agora.trim()) continue;

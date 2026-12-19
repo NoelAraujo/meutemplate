@@ -2,6 +2,7 @@
 import { attr, editavel, meio } from '../blocks/registry/comum.ts';
 import { esc } from '../esc.ts';
 import { analisar, html } from '../inline.ts';
+import { pretextuaisGerados } from '../latex/pretextuais-gerados.mts';
 import { pedacosDoBloco, type PedacoImpresso, type Peca } from '../latex/paragrafo-impresso.mts';
 import type { BlocoEstado } from '../state.ts';
 
@@ -69,6 +70,7 @@ function figuraHtml({ id, dados }: BlocoEstado): string {
 /** O HTML de cada folha, na ordem. */
 export function htmlDasFolhasLatex(blocos: readonly BlocoEstado[], total: number, tracosJson: unknown, ctx: any, registry: any): string[] {
   const folhas = tracos(tracosJson, total);
+  const gerados = pretextuaisGerados(blocos);
   for (const bloco of blocos) {
     if (!bloco.dados?.posLatex) continue;
     if (bloco.tipo === 'figura') {
@@ -80,7 +82,9 @@ export function htmlDasFolhasLatex(blocos: readonly BlocoEstado[], total: number
     const contexto = meio(ctx, bloco, 'texto');
     const inline = (texto: string): string => texto.split(/\n\s*\n/u)
       .map((t) => html(analisar(t, ctx.contadorNotas, contadorMat, ctx.contadorLacunas).pedacos, contexto)).join('<br><br>');
-    const atributos = attr(bloco, registry.paragrafo) + editavel(bloco, 'texto');
+    const atributos = attr(bloco, registry.paragrafo) + (gerados.has(bloco.id)
+      ? ' data-gerado-latex contenteditable="false" aria-readonly="true"'
+      : editavel(bloco, 'texto'));
     for (const pedaco of pedacosDoBloco(bloco)) {
       if (folhas[pedaco.pagina] !== undefined) folhas[pedaco.pagina] += paragrafoHtml(bloco, pedaco, inline, atributos);
     }

@@ -373,6 +373,10 @@ export function criarInspetor({
       elInspetor.innerHTML = '<p class="vazio">Clique num bloco da lista (ou numa folha) para editar.</p>';
       return;
     }
+    if (b.dados.posLatex && paginas.querySelector(`[data-gerado-latex][data-id="${CSS.escape(b.id)}"]`)) {
+      elInspetor.innerHTML = '<p class="vazio">O LaTeX gera este conteúdo. Edite o arquivo de origem e recompile.</p>';
+      return;
+    }
     const def = blocks[b.tipo] as unknown as DefinicaoInspetor;
     const celula = celulaEscolhida(b, def);
     elInspetor.innerHTML = celula

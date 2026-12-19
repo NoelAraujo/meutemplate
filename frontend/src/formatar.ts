@@ -349,7 +349,7 @@ export function criarBarraDeFormato({ paginas, area, aoTrocarFonte }: OpcoesBarr
     const campo = no instanceof Element ? no.closest<HTMLElement>('[data-campo]') : null;
     // Equação e citação/referência não são texto editável à mão; código não
     // aceita marcação inline (a barra nem aparece).
-    if (!campo || campo.hasAttribute(DATA_ATTR.TEX)) return null;
+    if (!campo || campo.hasAttribute(DATA_ATTR.TEX) || campo.closest('[data-gerado-latex]')) return null;
     if (!campoAceitaFormato(campo.dataset.campo)) return null;
     return campo;
   }
