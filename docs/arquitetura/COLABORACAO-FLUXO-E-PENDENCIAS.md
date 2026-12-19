@@ -9,8 +9,13 @@ Ele complementa — não substitui — o
 CP0–CP6) e o [`YJS-PROTOTIPO-CHECKLIST.md`](YJS-PROTOTIPO-CHECKLIST.md) (provas
 técnicas medidas).
 
-**Estado:** só testes. Nada abaixo está ligado à interface ainda — os mecanismos
-existem, estão provados por teste, e a ligação na UI é o passo seguinte.
+**Estado:** a colaboração em tempo real (criar/entrar em sala, editar junto,
+figuras P2P, cursores, undo e voz) **já está ligada à interface** —
+`app/colaboracao.ts` é montado em `app.ts:448`, os botões de sala estão na
+barra e os testes de navegador dirigem o app por `window.__artbookCollab`.
+Ainda **fora da interface**: versões nomeadas (`historico.mts`) e o arquivo
+`.artbook` (`pacote.mts`). As pendências abaixo continuam sendo o que precisa
+de resposta.
 
 ---
 

@@ -15,11 +15,11 @@ as evidências dos testes já feitos.
 ## Estado atual observado
 
 - Yjs já está vendorizado em `frontend/vendor/cola/cola.mjs`.
-- `frontend/src/cola/sala.js` já monta um `Y.Doc`, usa `y-indexeddb` para
+- `frontend/src/cola/sala.ts` já monta um `Y.Doc`, usa `y-indexeddb` para
   persistir localmente e `y-webrtc` para sincronizar entre pares. O sinalizador
   só apresenta os pares; não é armazenamento durável do documento.
 - O esquema compartilhado está em `frontend/src/cola/doc.ts`; o binder de
-  edição incremental está em `frontend/src/cola/ponte.mjs`.
+  edição incremental está em `frontend/src/cola/ponte.mts`.
 - O modo colaborativo, o gate do autosave e o undo/redo via `Y.UndoManager`
   já estão ligados ao editor. Esse undo é uma pilha de operações recentes,
   não um histórico navegável de versões.

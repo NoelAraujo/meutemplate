@@ -20,7 +20,7 @@ Isso inclui os sete perfis citados inicialmente no plano, mais os dois modelos d
 
 ## Capturas de referência
 
-Não foi encontrado script que percorra o catálogo e gere a matriz completa de capturas (perfil × página única/duas páginas × desktop/mobile). `testes/perfis/temas-institucionais.browser.py` grava duas imagens em nomes fixos `/tmp/temas-institucionais-desktop.png` e `/tmp/temas-institucionais-mobile.png`, mas testa temas/trocas, não cria baseline por perfil nem compara imagens. `frontend/tests/pagina-limpa.browser.py` testa medidas e comportamento dos dois perfis de página limpa e inicializa seu próprio Vite em porta aleatória; não salva capturas de aceite.
+Não foi encontrado script que percorra o catálogo e gere a matriz completa de capturas (perfil × página única/duas páginas × desktop/mobile). `frontend/tests/temas-institucionais.browser.py` grava duas imagens em nomes fixos `/tmp/temas-institucionais-desktop.png` e `/tmp/temas-institucionais-mobile.png`, mas testa temas/trocas, não cria baseline por perfil nem compara imagens. `frontend/tests/pagina-limpa.browser.py` testa medidas e comportamento dos dois perfis de página limpa e inicializa seu próprio Vite em porta aleatória; não salva capturas de aceite.
 
 Para estabelecer baseline, será necessário um roteiro manual ou novo harness: abrir uma cópia de projeto representativa, selecionar cada ID ativo, produzir os dois estados de paginação e viewport mobile de 390 px, e salvar screenshots em diretório por revisão e perfil. Os pôsteres devem ser registrados como exceção ao estado “duas páginas” se esse estado não fizer sentido para a família `poster`; definir screenshot equivalente do canvas/página inteira. Anotar navegador/versão, viewport, escala, tema, conteúdo de fixture, estado do painel e revisão Git junto às imagens.
 
@@ -84,7 +84,7 @@ O script `frontend/package.json` `test:prancha` roda só `frontend/tests/prancha
 
 - Registrar `git rev-parse HEAD`, `git status --short` e revisão/estado da árvore na coleta; não misturar capturas feitas em revisões CSS diferentes.
 - Coordenar uma única execução de `npm run build`/`npm test` por vez: ambas escrevem/leem `frontend/dist`. `npm run typecheck` pode rodar em paralelo por não emitir saída, desde que ninguém edite arquivos cobertos durante a coleta.
-- Cada teste de browser deve ter porta própria, contexto/browser isolado e diretório de saída próprio. `testes/perfis/temas-institucionais.browser.py` e o teste isolado usam caminhos de captura fixos; serializar esses scripts ou copiar/alterar o destino antes de paralelizar.
+- Cada teste de browser deve ter porta própria, contexto/browser isolado e diretório de saída próprio. `frontend/tests/temas-institucionais.browser.py` e o teste isolado usam caminhos de captura fixos; serializar esses scripts ou copiar/alterar o destino antes de paralelizar.
 - Preferir revisão/worktree por responsável para capturas paralelas, sem mudanças de CSS entre a coleta da referência e a candidata. Ao comparar, usar as mesmas fixtures, navegador, viewport, zoom e estado da UI.
 - As capturas/PDFs em `testes/` são locais e ignoradas pelo Git conforme as notas do repo; anexar evidência a diretório rastreável/documentado quando for necessária no commit.
 

@@ -114,9 +114,11 @@ retrato no PDF sairia pela metade.
 | `ui/figura-gerador-painel.ts` | o modal de duas etapas, a prévia viva e a inserção |
 
 Provas: `figura-gerador.test.mjs`, `figura-gerador-campos.test.mjs` e
-`figura-gerador-cena.test.mjs` no Node; `testes/nuvem/modal-recursos.py` no
-navegador de verdade (insere tabela, objeto 3D e figura, salva e confere o
-NDJSON).
+`figura-gerador-cena.test.mjs` no Node. O fluxo do modal no navegador de
+verdade (insere tabela, objeto 3D e figura, salva e confere o NDJSON) era
+coberto por um teste local, `testes/nuvem/modal-recursos.py`, que **não está
+neste checkout** (a pasta `testes/` é local, fora do versionamento); não há
+E2E versionado equivalente.
 
 ## Como o editor fala com o plano de controle, em local
 
