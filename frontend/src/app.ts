@@ -79,6 +79,7 @@ import {
   indiceForaDoGrupo,
 } from './material.mts';
 import { criarEditorEtiquetas } from './ui/editor-etiquetas.ts';
+import { criarRolagemFolha } from './ui/rolagem-folha.ts';
 import { paragrafoInicialDeAnalise } from './referencias/paragrafo-analise.mts';
 import { criarBarra } from './app/barra.ts';
 import { completarFolha } from './ui/completar-folha.ts';
@@ -892,6 +893,7 @@ const lista = criarLista({
   diagnosticarPerfil,
 });
 criarEditorEtiquetas({ paginas: elPaginas, aoAgendar: agendar });
+criarRolagemFolha(elPaginas);
 
 // ---------------------------------------------------------------------------
 // Inspetor

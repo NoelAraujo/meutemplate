@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup — rolagem vertical da folha</title>
+<style>
+  :root{--bg:#eef0f3;--painel:#fff;--linha:#d5dae1;--texto:#24364b;--suave:#5c697a;--acento:#2f6fdb;--acento-fraco:#e3ecfb;--folha:#fff}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--texto);font:14px/1.5 Ubuntu,system-ui,sans-serif}
+  header{padding:22px 28px 6px}
+  h1{margin:0 0 4px;font-size:20px}
+  header p{margin:0;max-width:78ch;color:var(--suave)}
+  .grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:22px;padding:18px 28px 40px}
+  .opcao{background:var(--painel);border:1px solid var(--linha);border-radius:10px;padding:14px 14px 12px;display:flex;flex-direction:column;gap:8px}
+  .opcao h2{margin:0;font-size:15px}
+  .opcao h2 small{font-weight:400;color:var(--suave)}
+  .opcao p{margin:0;color:var(--suave);font-size:12.5px}
+  .opcao ul{margin:0;padding-left:18px;font-size:12.5px;color:var(--suave)}
+  .tag{display:inline-block;padding:1px 7px;border-radius:99px;background:var(--acento-fraco);color:var(--acento);font-size:11px;margin-left:6px;vertical-align:1px}
+  .moldura{position:relative;height:340px;border:1px solid var(--linha);border-radius:8px;background:#dfe3e9;overflow:hidden}
+  .area{height:100%;overflow-y:auto;padding:14px 0}
+  .folha{width:min(78%,220px);aspect-ratio:210/297;margin:0 auto 14px;background:var(--folha);box-shadow:0 1px 4px #0003;padding:16px 14px;font-size:8px;color:#8a94a3;position:relative}
+  .folha b{display:block;font-size:9px;color:#5c697a;margin-bottom:6px}
+  .folha i{display:block;height:4px;margin:0 0 5px;background:#e3e7ed;border-radius:2px}
+  .folha span{position:absolute;bottom:8px;right:12px;font-size:8px}
+
+  /* Barra desenhada em HTML (igual em qualquer navegador); A e B só mudam as medidas. */
+  .a .area,.b .area{scrollbar-width:none}
+  .a .area{padding-right:18px}.b .area{padding-right:16px}
+  .barra{position:absolute;top:0;bottom:0;right:0;display:flex;flex-direction:column;background:#e4e8ee;border-left:1px solid var(--linha)}
+  .barra .trilha{position:relative;flex:1;cursor:pointer}
+  .barra .polegar{position:absolute;left:3px;right:3px;border-radius:99px;background:#8e99a8;min-height:36px;cursor:grab}
+  .barra .polegar:hover,.barra.arrasto .polegar{background:var(--acento)}
+  .barra .seta{display:grid;place-items:center;flex:none;border:0;border-bottom:1px solid var(--linha);background:#f3f5f8;color:#3b4a5e;font-size:10px;cursor:pointer;padding:0}
+  .barra .seta:last-child{border-bottom:0;border-top:1px solid var(--linha)}
+  .barra .seta:hover,.barra .seta:active{background:var(--acento);color:#fff}
+  .a .barra{width:18px}.a .barra .seta{height:20px}
+  .b .barra{width:16px}.b .barra .seta{display:none}
+  .b .barra .polegar{background:#6b7a8f}
+  .balao{position:absolute;right:26px;padding:3px 9px;border-radius:6px;background:#24364b;color:#fff;font-size:12px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .15s;transform:translateY(-50%)}
+  .b.rolando .balao,.b.arrasto .balao{opacity:1}
+
+  /* C — trilho de miniaturas/pontos, um por folha */
+  .c .area{scrollbar-width:none;padding-right:34px}
+  .trilho{position:absolute;top:6px;bottom:6px;right:5px;width:22px;display:flex;flex-direction:column;gap:2px;padding:2px;background:#ffffffb0;border:1px solid var(--linha);border-radius:8px;overflow:hidden}
+  .trilho button{flex:1 1 0;min-height:2px;border:0;padding:0;border-radius:2px;background:#b8c0cc;cursor:pointer}
+  .trilho button:hover{background:#6b7a8f}
+  .trilho button.atual{background:var(--acento)}
+
+  /* D — pílula flutuante com setas, página e salto */
+  .d .area{scrollbar-width:thin}
+  .pilula{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:flex;align-items:center;gap:2px;padding:3px;background:#fff;border:1px solid var(--linha);border-radius:99px;box-shadow:0 4px 14px #0003}
+  .pilula button{width:30px;height:30px;border:0;border-radius:50%;background:transparent;color:var(--texto);font-size:14px;cursor:pointer}
+  .pilula button:hover{background:var(--acento-fraco);color:var(--acento)}
+  .pilula output{min-width:62px;text-align:center;font-size:12px;font-variant-numeric:tabular-nums}
+
+  /* E — faixa de borda: fina em repouso, larga ao aproximar o mouse, com setas */
+  .e .area{scrollbar-width:none;padding-right:0}
+  .borda{position:absolute;top:0;bottom:0;right:0;width:10px;background:#0000;transition:width .12s,background .12s;display:flex;flex-direction:column}
+  .borda:hover,.borda.arrasto{width:26px;background:#e9ecf0f0;border-left:1px solid var(--linha)}
+  .borda .trilha{position:relative;flex:1}
+  .borda .polegar{position:absolute;left:2px;right:2px;border-radius:99px;background:#9aa5b4;min-height:36px}
+  .borda:hover .polegar{background:var(--acento)}
+  .borda .seta{height:0;overflow:hidden;border:0;background:transparent;color:var(--suave);font-size:10px;cursor:pointer;padding:0}
+  .borda:hover .seta{height:24px}
+  .borda .seta:hover{color:var(--acento);background:var(--acento-fraco)}
+
+  /* F — estilo Unity: filete na borda; perto dela, uma alça com ▲▼ aparece na altura do mouse */
+  .f .area{scrollbar-width:none;padding-right:14px}
+  .unity{position:absolute;top:0;bottom:0;right:0;width:44px}
+  .unity .filete{position:absolute;right:2px;width:4px;border-radius:2px;background:#8e99a8;opacity:.75;transition:opacity .2s}
+  .unity .alca{position:absolute;right:0;width:26px;height:62px;margin-top:-31px;display:flex;flex-direction:column;align-items:stretch;
+    background:#f7f8fa;border:1px solid #b6bec9;border-radius:13px 0 0 13px;box-shadow:-2px 2px 8px #0003;
+    opacity:0;transform:translateX(14px);transition:opacity .12s,transform .12s;pointer-events:none}
+  .unity.perto .alca{opacity:1;transform:none;pointer-events:auto}
+  .unity .alca button{flex:1;border:0;background:transparent;color:#3b4a5e;font-size:10px;cursor:pointer;padding:0}
+  .unity .alca button:first-child{border-radius:13px 0 0 0}.unity .alca button:last-child{border-radius:0 0 0 13px}
+  .unity .alca button:hover,.unity .alca button:active{background:var(--acento);color:#fff}
+  .unity .alca i{height:1px;background:#d5dae1}
+  .unity.perto .filete{opacity:0}
+
+  .atual-nativa .area{scrollbar-width:thin;scrollbar-color:#aab3c0 transparent}
+  footer{padding:0 28px 30px;color:var(--suave);font-size:12.5px;max-width:90ch}
+</style>
+</head>
+<body>
+<header>
+  <h1>Rolagem vertical da folha — alternativas</h1>
+  <p>Cada quadro tem 48 folhas de mentira para você rolar de verdade (roda do mouse, arrastar, setas, teclado). A primeira é como está hoje.</p>
+</header>
+
+<main class="grade">
+  <section class="opcao atual-nativa">
+    <h2>Hoje <small>barra fina nativa</small></h2>
+    <div class="moldura"><div class="area" data-folhas></div></div>
+    <p>Com 48 folhas o polegar fica minúsculo e só aparece ao rolar.</p>
+  </section>
+
+  <section class="opcao a">
+    <h2>A · Setas estilo Ubuntu <span class="tag">mais próxima da sua lembrança</span></h2>
+    <div class="moldura"><div class="area" data-folhas></div></div>
+    <ul><li>Barra larga (18 px), sempre visível, com ▲ e ▼ nas pontas.</li><li>Clicar e segurar nas setas rola continuamente.</li><li>Desenhada em HTML: fica igual em qualquer navegador.</li></ul>
+  </section>
+
+  <section class="opcao b">
+    <h2>B · Barra larga com balão de página</h2>
+    <div class="moldura"><div class="area" data-folhas></div><div class="balao">Pág. 1 / 48</div></div>
+    <ul><li>Barra mais grossa e contrastada, fácil de achar.</li><li>Ao arrastar, um balão mostra em que página você está.</li><li>Também desenhada em HTML, sem depender do sistema.</li></ul>
+  </section>
+
+  <section class="opcao c">
+    <h2>C · Trilho de folhas <span class="tag">melhor para navegar</span></h2>
+    <div class="moldura"><div class="area" data-folhas></div><div class="trilho"></div></div>
+    <ul><li>Uma marca por folha; a atual fica azul.</li><li>Clicar numa marca pula direto para aquela folha.</li><li>Com centenas de folhas, agrupa de 5 em 5.</li></ul>
+  </section>
+
+  <section class="opcao d">
+    <h2>D · Pílula flutuante</h2>
+    <div class="moldura"><div class="area" data-folhas></div>
+      <div class="pilula"><button data-ir="-1" title="Folha anterior">▲</button><output>1 / 48</output><button data-ir="1" title="Próxima folha">▼</button></div></div>
+    <ul><li>Setas saltam de folha em folha, sem arrastar.</li><li>Não ocupa a borda; combina com a barra da folha do modo LaTeX.</li></ul>
+  </section>
+
+  <section class="opcao e">
+    <h2>E · Faixa de borda que cresce</h2>
+    <div class="moldura"><div class="area" data-folhas></div>
+      <div class="borda"><button class="seta" data-passo="-1">▲</button><div class="trilha"><div class="polegar"></div></div><button class="seta" data-passo="1">▼</button></div></div>
+    <ul><li>Em repouso: faixa de 10 px, discreta.</li><li>Mouse perto da borda: vira 26 px, com setas.</li><li>Arrastar o polegar e clicar na trilha funcionam.</li></ul>
+  </section>
+  <section class="opcao f">
+    <h2>F · Estilo Unity <span class="tag">é a que você lembrava</span></h2>
+    <div class="moldura"><div class="area" data-folhas></div>
+      <div class="unity"><div class="filete"></div><div class="alca"><button data-passo="-1" title="Rolar para cima">▲</button><i></i><button data-passo="1" title="Rolar para baixo">▼</button></div></div></div>
+    <ul><li>Em repouso: só um filete fino na borda, mostrando a posição.</li><li>Mouse perto da borda direita: uma alça com ▲▼ aparece <b>na altura do ponteiro</b> e acompanha o movimento; ao chegar nela, ela <b>para</b>, para você alcançar os dois botões.</li><li>Clicar/segurar ▲▼ rola; clicar e arrastar na alça salta para aquela posição do documento.</li></ul>
+  </section>
+
+</main>
+
+<footer>Este é só um mockup estático; nada aqui altera o editor. Todas as alternativas (A–E) são barras/componentes desenhados em HTML, então ignoram o <code>scrollbar-width</code> nativo da <code>.area</code> (ui.css:1161), que passaria a ficar oculto (<code>scrollbar-width:none</code>). O custo é manter a rolagem por teclado/roda funcionando e sincronizar a barra com o scroll.</footer>
+
+<script>
+const N = 48;
+function encher(area) {
+  area.innerHTML = '';
+  for (let i = 1; i <= N; i++) {
+    const f = document.createElement('div');
+    f.className = 'folha';
+    f.innerHTML = '<b>Capítulo ' + Math.ceil(i / 6) + '</b>' + '<i></i>'.repeat(9) + '<i style="width:60%"></i><span>' + i + '</span>';
+    area.append(f);
+  }
+}
+const atual = (area) => {
+  const fs = area.children, meio = area.scrollTop + area.clientHeight / 2;
+  for (let i = 0; i < N; i++) if (fs[i].offsetTop + fs[i].offsetHeight + 7 >= meio + area.offsetTop - area.offsetTop) { if (fs[i].offsetTop - area.offsetTop + fs[i].offsetHeight + 7 >= meio) return i; }
+  return N - 1;
+};
+const irPara = (area, i) => area.scrollTo({ top: Math.max(0, Math.min(N - 1, i)) * area.children[0].offsetHeight + i * 14, behavior: 'smooth' });
+const posicaoFolha = (area, i) => area.children[i].offsetTop - area.offsetTop - 14;
+
+document.querySelectorAll('[data-folhas]').forEach(encher);
+
+// A e B — barra desenhada (com ou sem setas; B ainda mostra balão de página)
+function barra(secao) {
+  const m = document.querySelector(secao + ' .moldura'), area = m.querySelector('.area');
+  const b = document.createElement('div'); b.className = 'barra';
+  b.innerHTML = '<button class="seta" data-passo="-1">▲</button><div class="trilha"><div class="polegar"></div></div><button class="seta" data-passo="1">▼</button>';
+  m.append(b);
+  const trilha = b.querySelector('.trilha'), pol = b.querySelector('.polegar'), balao = m.querySelector('.balao');
+  const desenhar = () => {
+    const max = area.scrollHeight - area.clientHeight, h = trilha.clientHeight;
+    const alt = Math.max(36, h * area.clientHeight / area.scrollHeight);
+    pol.style.height = alt + 'px';
+    pol.style.top = (area.scrollTop / Math.max(1, max)) * (h - alt) + 'px';
+    if (balao) {
+      balao.style.top = (b.offsetTop + trilha.offsetTop + parseFloat(pol.style.top) + alt / 2) + 'px';
+      balao.textContent = 'Pág. ' + (atual(area) + 1) + ' / ' + N;
+    }
+  };
+  let t;
+  area.addEventListener('scroll', () => { desenhar(); m.classList.add('rolando'); clearTimeout(t); t = setTimeout(() => m.classList.remove('rolando'), 700); });
+  new ResizeObserver(desenhar).observe(area); desenhar();
+  b.querySelectorAll('[data-passo]').forEach((s) => {
+    let rep;
+    const andar = () => area.scrollBy({ top: Number(s.dataset.passo) * 60 });
+    s.onmousedown = () => { andar(); rep = setInterval(andar, 60); };
+    ['mouseup', 'mouseleave'].forEach((e) => s.addEventListener(e, () => clearInterval(rep)));
+  });
+  trilha.addEventListener('mousedown', (ev) => {
+    const ret = trilha.getBoundingClientRect(), alt = pol.offsetHeight;
+    const ir = (y) => { area.scrollTop = ((y - ret.top - alt / 2) / (ret.height - alt)) * (area.scrollHeight - area.clientHeight); };
+    ir(ev.clientY); b.classList.add('arrasto'); m.classList.add('arrasto');
+    const mover = (e) => ir(e.clientY);
+    const soltar = () => { b.classList.remove('arrasto'); m.classList.remove('arrasto'); removeEventListener('mousemove', mover); removeEventListener('mouseup', soltar); };
+    addEventListener('mousemove', mover); addEventListener('mouseup', soltar);
+  });
+}
+barra('.a'); barra('.b');
+
+// F — Unity: alça segue o mouse perto da borda
+{
+  const m = document.querySelector('.f .moldura'), area = m.querySelector('.area'), u = m.querySelector('.unity'),
+    fil = u.querySelector('.filete'), alca = u.querySelector('.alca');
+  const filete = () => {
+    const h = area.clientHeight, alt = Math.max(24, h * area.clientHeight / area.scrollHeight);
+    fil.style.height = alt + 'px';
+    fil.style.top = (area.scrollTop / Math.max(1, area.scrollHeight - area.clientHeight)) * (h - alt) + 'px';
+  };
+  area.addEventListener('scroll', filete); filete();
+  let preso = false, saida;
+  const seguir = (y) => { const h = m.clientHeight; alca.style.top = Math.max(31, Math.min(h - 31, y)) + 'px'; };
+  m.addEventListener('mousemove', (e) => {
+    const r = m.getBoundingClientRect();
+    const a = alca.getBoundingClientRect();
+    const sobre = u.classList.contains('perto') && e.clientX >= a.left - 6 && e.clientY >= a.top - 10 && e.clientY <= a.bottom + 10;
+    if (!preso && e.clientX > r.right - 46) { u.classList.add('perto'); if (!sobre) seguir(e.clientY - r.top); clearTimeout(saida); }
+    else if (!preso) { clearTimeout(saida); saida = setTimeout(() => u.classList.remove('perto'), 250); }
+  });
+  m.addEventListener('mouseleave', () => { if (!preso) u.classList.remove('perto'); });
+  alca.querySelectorAll('[data-passo]').forEach((s) => {
+    let rep;
+    const andar = () => area.scrollBy({ top: Number(s.dataset.passo) * 60 });
+    s.onmousedown = (e) => { e.stopPropagation(); andar(); rep = setInterval(andar, 60); };
+    ['mouseup', 'mouseleave'].forEach((ev) => s.addEventListener(ev, () => clearInterval(rep)));
+  });
+  alca.addEventListener('mousedown', (ev) => {
+    if (ev.target.closest('button')) return;
+    preso = true;
+    const ir = (y) => { const r = m.getBoundingClientRect(); seguir(y - r.top);
+      area.scrollTop = Math.max(0, Math.min(1, (y - r.top) / r.height)) * (area.scrollHeight - area.clientHeight); };
+    ir(ev.clientY);
+    const mover = (e) => ir(e.clientY);
+    const soltar = () => { preso = false; removeEventListener('mousemove', mover); removeEventListener('mouseup', soltar); };
+    addEventListener('mousemove', mover); addEventListener('mouseup', soltar);
+  });
+}
+
+// C — trilho
+{
+  const m = document.querySelector('.c .moldura'), area = m.querySelector('.area'), trilho = m.querySelector('.trilho');
+  for (let i = 0; i < N; i++) {
+    const b = document.createElement('button');
+    b.title = 'Folha ' + (i + 1);
+    b.onclick = () => area.scrollTo({ top: posicaoFolha(area, i), behavior: 'smooth' });
+    trilho.append(b);
+  }
+  const marcar = () => { const a = atual(area); [...trilho.children].forEach((b, i) => b.classList.toggle('atual', i === a)); };
+  area.addEventListener('scroll', marcar); marcar();
+}
+
+// D — pílula
+{
+  const m = document.querySelector('.d .moldura'), area = m.querySelector('.area'), out = m.querySelector('output');
+  area.addEventListener('scroll', () => { out.textContent = (atual(area) + 1) + ' / ' + N; });
+  m.querySelectorAll('[data-ir]').forEach((b) => b.onclick = () => {
+    const alvo = Math.max(0, Math.min(N - 1, atual(area) + Number(b.dataset.ir)));
+    area.scrollTo({ top: posicaoFolha(area, alvo), behavior: 'smooth' });
+  });
+}
+
+// E — faixa de borda
+{
+  const m = document.querySelector('.e .moldura'), area = m.querySelector('.area'), borda = m.querySelector('.borda'),
+    trilha = m.querySelector('.trilha'), pol = m.querySelector('.polegar');
+  const desenhar = () => {
+    const max = area.scrollHeight - area.clientHeight, h = trilha.clientHeight;
+    const alt = Math.max(36, h * area.clientHeight / area.scrollHeight);
+    pol.style.height = alt + 'px';
+    pol.style.top = (area.scrollTop / Math.max(1, max)) * (h - alt) + 'px';
+  };
+  area.addEventListener('scroll', desenhar); new ResizeObserver(desenhar).observe(area); desenhar();
+  m.querySelectorAll('[data-passo]').forEach((b) => {
+    let rep;
+    const andar = () => area.scrollBy({ top: Number(b.dataset.passo) * 60 });
+    b.onmousedown = () => { andar(); rep = setInterval(andar, 60); };
+    ['mouseup', 'mouseleave'].forEach((e) => b.addEventListener(e, () => clearInterval(rep)));
+  });
+  trilha.addEventListener('mousedown', (ev) => {
+    const ret = trilha.getBoundingClientRect(), alt = pol.offsetHeight;
+    const dobrar = (y) => { const f = (y - ret.top - alt / 2) / (ret.height - alt); area.scrollTop = f * (area.scrollHeight - area.clientHeight); };
+    dobrar(ev.clientY); borda.classList.add('arrasto');
+    const mover = (e) => dobrar(e.clientY);
+    const soltar = () => { borda.classList.remove('arrasto'); removeEventListener('mousemove', mover); removeEventListener('mouseup', soltar); };
+    addEventListener('mousemove', mover); addEventListener('mouseup', soltar);
+  });
+}
+</script>
+</body>
+</html>
