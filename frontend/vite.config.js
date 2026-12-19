@@ -41,6 +41,17 @@ const proxyApi = {
   }
 };
 
+// Os logos institucionais são arquivos do frontend (`frontend/imagens/instituicoes`),
+// não imagens de projeto: no dev saem do disco, mesmo com o backend parado. No
+// preview o proxy continua valendo, porque o `dist` não leva essa pasta.
+const proxyDev = {
+  ...proxyApi,
+  '/imagens': {
+    ...proxyApi['/imagens'],
+    bypass: (pedido) => (pedido.url.startsWith('/imagens/instituicoes/') ? pedido.url : undefined),
+  },
+};
+
 // O runtime Vanilla guarda nós e handlers globais durante toda a página.
 // HMR do shell os troca sem executar novamente os imports já em cache.
 function recarregarEditorHibrido() {
@@ -128,7 +139,7 @@ export default defineConfig({
   server: {
     port: 5200,
     host: '127.0.0.1',
-    proxy: proxyApi,
+    proxy: proxyDev,
     fs: { allow: [raizWeb] }
   },
   // O preview também precisa do proxy: é o build de produção que os testes
