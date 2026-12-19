@@ -3,6 +3,7 @@ import { estado } from './estado.ts';
 import { noModoColaborativo } from '../cola/modo.ts';
 import { agendarAutoSalvar } from '../ui/persistencia.mts';
 import { alternarPeriodo, editarAtividades, modeloCronograma, serializarAtividades } from '../blocks/cronograma.mts';
+import { escaparSeletor } from '../ui/seletores.mts';
 
 /** Edição na folha; todas as mudanças passam pelo estado e seu histórico. */
 export function criarEdicaoCronograma(paginas: HTMLElement, renderizar: () => unknown): void {
@@ -18,7 +19,7 @@ export function criarEdicaoCronograma(paginas: HTMLElement, renderizar: () => un
     renderizar();
   };
   const focarPeriodo = (id: string, linha: string, periodo: string) => {
-    paginas.querySelector<HTMLButtonElement>(`.cronograma[data-id="${id}"] [data-cronograma-linha="${linha}"][data-cronograma-periodo="${periodo}"]`)?.focus({preventScroll:true});
+    paginas.querySelector<HTMLButtonElement>(`.cronograma[data-id="${escaparSeletor(id)}"] [data-cronograma-linha="${escaparSeletor(linha)}"][data-cronograma-periodo="${escaparSeletor(periodo)}"]`)?.focus({preventScroll:true});
   };
   paginas.addEventListener('change', (e) => {
     const el = e.target as HTMLSelectElement | HTMLInputElement;
@@ -34,7 +35,7 @@ export function criarEdicaoCronograma(paginas: HTMLElement, renderizar: () => un
       }
     }
     salvar(bloco.id, campo, el.value);
-    paginas.querySelector<HTMLElement>(`.cronograma[data-id="${bloco.id}"] [data-cronograma-config="${campo}"]`)?.focus({preventScroll:true});
+    paginas.querySelector<HTMLElement>(`.cronograma[data-id="${escaparSeletor(bloco.id)}"] [data-cronograma-config="${escaparSeletor(campo)}"]`)?.focus({preventScroll:true});
   });
   paginas.addEventListener('click', (e) => {
     const el = (e.target as Element).closest<HTMLButtonElement>('[data-cronograma-act], [data-cronograma-periodo]');
@@ -54,7 +55,7 @@ export function criarEdicaoCronograma(paginas: HTMLElement, renderizar: () => un
     if (acao === 'detalhes') salvar(bloco.id, 'mostrarDetalhes', bloco.dados.mostrarDetalhes === false);
     else if (acao === 'descricao') {
       if (bloco.dados.mostrarDetalhes === false) salvar(bloco.id, 'mostrarDetalhes', true);
-      const paragrafo = paginas.querySelector<HTMLElement>(`[data-id="${bloco.id}"][data-campo="descricoes.${el.dataset.cronogramaLinha}"]`);
+      const paragrafo = paginas.querySelector<HTMLElement>(`[data-id="${escaparSeletor(bloco.id)}"][data-campo="${escaparSeletor('descricoes.' + el.dataset.cronogramaLinha)}"]`);
       paragrafo?.focus({preventScroll:true});
       paragrafo?.scrollIntoView({block:'nearest'});
     }
@@ -62,12 +63,12 @@ export function criarEdicaoCronograma(paginas: HTMLElement, renderizar: () => un
     else if (acao === 'mais-periodo' || acao === 'menos-periodo') {
       const { quantidade } = modeloCronograma(bloco.dados);
       salvar(bloco.id, 'periodos', String(Math.max(1, Math.min(36, quantidade + (acao === 'mais-periodo' ? 1 : -1)))));
-      paginas.querySelector<HTMLButtonElement>(`.cronograma[data-id="${bloco.id}"] [data-cronograma-act="${acao}"]`)?.focus({preventScroll:true});
+      paginas.querySelector<HTMLButtonElement>(`.cronograma[data-id="${escaparSeletor(bloco.id)}"] [data-cronograma-act="${escaparSeletor(acao)}"]`)?.focus({preventScroll:true});
     } else {
       const novo = editarAtividades(bloco.dados, acao, Number(el.dataset.cronogramaLinha));
       if (!novo) return;
       salvar(bloco.id, 'atividades', novo.atividades, {descricoes: novo.descricoes});
-      const nome = paginas.querySelector<HTMLElement>(`[data-id="${bloco.id}"][data-cronograma-atividade="${novo.foco}"]`);
+      const nome = paginas.querySelector<HTMLElement>(`[data-id="${escaparSeletor(bloco.id)}"][data-cronograma-atividade="${escaparSeletor(novo.foco)}"]`);
       nome?.focus({preventScroll:true});
       if (nome && acao === 'adicionar') {
         nome.scrollIntoView({block:'nearest'});

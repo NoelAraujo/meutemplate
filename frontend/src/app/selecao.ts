@@ -12,6 +12,7 @@ import { estado } from './estado.ts';
 import type { CelulaPrancha } from './estado.ts';
 import * as st from '../state.ts';
 import { TIPO_LINHA_PRANCHA } from '../constants.ts';
+import { escaparSeletor } from '../ui/seletores.mts';
 
 function elementoDaCelulaPrancha() {
   if (!estado.celulaPrancha) return null;
@@ -44,8 +45,7 @@ function alvosDoBloco(id: string | null | undefined) {
   if (celula) return [celula];
   // O seletor já filtra pelo id: varrer todos os blocos da folha e filtrar em JS
   // custava ~7 ms por chamada num documento de 170 páginas.
-  const valor = id.replace(/["\\\n]/g, '\\$&');
-  return [...elPaginas.querySelectorAll(`[data-id="${valor}"][data-nome]`)]
+  return [...elPaginas.querySelectorAll(`[data-id="${escaparSeletor(id)}"][data-nome]`)]
     .filter((el) => !dentroDoMesmoBloco(el, id));
 }
 

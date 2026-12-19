@@ -6,6 +6,7 @@ import {
   adicionarEvento, alternarMarco, moverEvento, removerEvento, renomearEvento,
   lerEventos, serializarEventos,
 } from '../blocks/linha-do-tempo.mts';
+import { escaparSeletor } from '../ui/seletores.mts';
 
 /**
  * Edição da linha do tempo NA FOLHA: a barra (escala, orientação, datas, novo
@@ -94,7 +95,7 @@ export function criarEdicaoLinhaDoTempo(paginas: HTMLElement, renderizar: () => 
       // O evento novo nasce com o rótulo "Novo evento": o cursor vai para ele,
       // selecionado, para o autor digitar por cima (como no cronograma).
       const campo = document.querySelector<HTMLElement>(
-        `[data-id="${bloco.id}"][data-evento-rotulo="${(eventos.match(/\n/gu) || []).length}"]`);
+        `[data-id="${escaparSeletor(bloco.id)}"][data-evento-rotulo="${escaparSeletor((eventos.match(/\n/gu) || []).length)}"]`);
       campo?.focus({ preventScroll: true });
       if (campo) {
         campo.scrollIntoView({ block: 'nearest' });
@@ -115,7 +116,7 @@ export function criarEdicaoLinhaDoTempo(paginas: HTMLElement, renderizar: () => 
     if (novo === null) return;
     salvar(bloco.id, 'eventos', novo);
     const foco = document.querySelector<HTMLElement>(
-      `[data-id="${bloco.id}"][data-lt-indice="${Math.min(indice, novo.split('\n').length - 1)}"] [data-lt-act]`);
+      `[data-id="${escaparSeletor(bloco.id)}"][data-lt-indice="${escaparSeletor(Math.min(indice, novo.split('\n').length - 1))}"] [data-lt-act]`);
     foco?.focus({ preventScroll: true });
   });
 }

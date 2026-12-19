@@ -13,6 +13,7 @@
 // ============================================================================
 
 import { elArea, elInspetor, elLista, elListaRefs, elPaginas } from './dom.ts';
+import { escaparSeletor } from '../ui/seletores.mts';
 import { estado } from './estado.ts';
 import * as st from '../state.ts';
 import { novaLinhaPrancha } from '../blocks/prancha.mts';
@@ -253,8 +254,8 @@ const celula = (e.target as Element).closest<HTMLElement>('[data-celula-tipo]');
   deps.desenharInspetor();
   marcarSelecao();
   // A linha pode estar em qualquer uma das duas listas (fluxo ou referências).
-  (elLista.querySelector(`li[data-id="${alvo.dataset.id}"]`)
-    || elListaRefs.querySelector(`li[data-id="${alvo.dataset.id}"]`))
+  (elLista.querySelector(`li[data-id="${escaparSeletor(alvo.dataset.id)}"]`)
+    || elListaRefs.querySelector(`li[data-id="${escaparSeletor(alvo.dataset.id)}"]`))
     ?.scrollIntoView({ block: 'nearest' });
 });
 
@@ -308,7 +309,7 @@ function marcarCelulasTabela() {
   if (!estado.celulaTabela) return;
   const { id, linha, coluna } = estado.celulaTabela;
   if (st.selecao !== id) return;
-  elPaginas.querySelector(`.tabela[data-id="${id}"] [data-tabela-linha="${linha}"][data-tabela-coluna="${coluna}"]`)
+  elPaginas.querySelector(`.tabela[data-id="${escaparSeletor(id)}"] [data-tabela-linha="${escaparSeletor(linha)}"][data-tabela-coluna="${escaparSeletor(coluna)}"]`)
     ?.classList.add('tabela-celula-selecionada');
 }
 
@@ -348,7 +349,7 @@ function executarAcaoTabela(id: string | undefined, acao: string): void {
   st.selecionar(id ?? null);
   deps.renderizar({ inspetor: true });
   const alvo = estado.celulaTabela!;
-  elPaginas.querySelector<HTMLElement>(`.tabela[data-id="${id}"] [data-tabela-linha="${alvo.linha}"][data-tabela-coluna="${alvo.coluna}"]`)?.focus({ preventScroll: true });
+  elPaginas.querySelector<HTMLElement>(`.tabela[data-id="${escaparSeletor(id)}"] [data-tabela-linha="${escaparSeletor(alvo.linha)}"][data-tabela-coluna="${escaparSeletor(alvo.coluna)}"]`)?.focus({ preventScroll: true });
 }
 
 elPaginas.addEventListener('click', (e) => {

@@ -38,6 +38,7 @@ import { estado } from './estado.ts';
 import { diagnosticarInsercao, status } from './diagnostico.ts';
 import type { SessaoCola } from './estado.ts';
 import { $, elEstilo, elInspetor, elLista, elListaRefs, elPaginas, elPaleta } from './dom.ts';
+import { escaparSeletor } from '../ui/seletores.mts';
 
 /** Estado de uma composição IME em curso: o texto-base e as âncoras relativas
  *  que sobrevivem aos updates remotos recebidos durante a digitação. */
@@ -61,6 +62,19 @@ interface PosTextualMarcado {
 }
 
 const URL_SINALIZADOR_CONFIGURADA = import.meta.env?.VITE_SINALIZADOR_WS_URL || '';
+
+/**
+ * Botão de menu obrigatório, pelo ID.
+ *
+ * Usa `getElementById` (e não o `$` de `app/dom.ts`) para não herdar o
+ * `!` silencioso do helper nem a armadilha de import circular; se o botão
+ * sumir numa refatoração, o erro nomeia o ID aqui em vez de estourar longe.
+ */
+function botaoDoMenu(id: string): HTMLButtonElement {
+  const botao = document.getElementById(id);
+  if (!botao) throw new Error(`colaboracao: botão #${id} não encontrado no editor.`);
+  return botao as HTMLButtonElement;
+}
 
 /** O Y.Doc guarda `coluna` ausente como `null`; o estado usa `undefined`. */
 const blocosDaSala = (doc: Parameters<typeof lerBlocosCola>[0]) => lerBlocosCola(doc)
@@ -288,9 +302,9 @@ function inserirBlocoNoPosTextual(tipo: string | undefined, indice: number, dest
   if (noModoColaborativo()) estado.salaColaborativa!.sessao!.doc.transact(inserir, ORIGEM_LOCAL);
   else inserir();
   deps.renderizar({ inspetor: true });
-  const bloco = elPaginas.querySelector(`[data-id="${id}"][data-nome]`);
+  const bloco = elPaginas.querySelector(`[data-id="${escaparSeletor(id)}"][data-nome]`);
   if (bloco) deps.revelarBloco(bloco);
-  const campo = elPaginas.querySelector(`[data-id="${id}"][data-campo][contenteditable="true"]`);
+  const campo = elPaginas.querySelector(`[data-id="${escaparSeletor(id)}"][data-campo][contenteditable="true"]`);
   if (campo) {
     (campo as HTMLElement).focus({ preventScroll: true });
     const faixa = document.createRange();
@@ -367,8 +381,8 @@ function adicionarElementoPosTextual(tipoElemento: string | undefined) {
     if (noModoColaborativo()) estado.salaColaborativa!.sessao!.doc.transact(ligar, ORIGEM_LOCAL);
     else ligar();
     deps.renderizar({ inspetor: true });
-    revelar(`[data-pos-textual-grupo="${grupoDoEmbutido}"]`);
-    const titulo = elPaginas.querySelector(`[data-id="${idPre}"][data-campo="${tituloDoEmbutido}"]`);
+    revelar(`[data-pos-textual-grupo="${escaparSeletor(grupoDoEmbutido)}"]`);
+    const titulo = elPaginas.querySelector(`[data-id="${escaparSeletor(idPre)}"][data-campo="${escaparSeletor(tituloDoEmbutido)}"]`);
     if (titulo) (titulo as HTMLElement).focus({ preventScroll: true });
     return;
   }
@@ -402,8 +416,8 @@ function adicionarElementoPosTextual(tipoElemento: string | undefined) {
   if (noModoColaborativo()) estado.salaColaborativa!.sessao!.doc.transact(criar, ORIGEM_LOCAL);
   else criar();
   deps.renderizar({ inspetor: true });
-  revelar(`[data-id="${id}"][data-nome]`);
-  const titulo = elPaginas.querySelector(`[data-id="${id}"][data-campo="titulo"]`);
+  revelar(`[data-id="${escaparSeletor(id)}"][data-nome]`);
+  const titulo = elPaginas.querySelector(`[data-id="${escaparSeletor(id)}"][data-campo="titulo"]`);
   if (titulo) (titulo as HTMLElement).focus({ preventScroll: true });
 }
 
@@ -930,12 +944,12 @@ function atualizarBotoesSala() {
     || !estado.salaColaborativa?.canalFiguras || !!estado.salaColaborativa?.limiteParticipantes;
   }
   const bloqueado = noModoColaborativo();
-  $<HTMLButtonElement>('#projeto-chip').disabled = bloqueado;
-  $<HTMLButtonElement>('#salvar-menu').disabled = bloqueado;
-  $<HTMLButtonElement>('#literal').disabled = bloqueado;
-  $<HTMLButtonElement>('#exemplo').disabled = bloqueado;
-  $<HTMLButtonElement>('#exemplo-atividades').disabled = bloqueado;
-  $<HTMLButtonElement>('#limpar').disabled = bloqueado;
+  botaoDoMenu('projeto-chip').disabled = bloqueado;
+  botaoDoMenu('salvar-menu').disabled = bloqueado;
+  botaoDoMenu('literal').disabled = bloqueado;
+  botaoDoMenu('exemplo').disabled = bloqueado;
+  botaoDoMenu('exemplo-atividades').disabled = bloqueado;
+  botaoDoMenu('limpar').disabled = bloqueado;
   const estruturalBloqueado = bloqueado && !estado.salaColaborativa?.editavel;
   if (elPaleta.inert !== estruturalBloqueado) {
     diagnosticarInsercao('bloqueio-paleta-alterado', { bloqueada: estruturalBloqueado });

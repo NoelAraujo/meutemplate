@@ -31,6 +31,7 @@
 import * as st from './state.ts';
 import { esc } from './esc.ts';
 import { TIPO_BLOCO } from './constants.ts';
+import { escaparSeletor } from './ui/seletores.mts';
 import {
   acaoDoEvento, avisarMudancaDeEquacao, figuraDaAcao, htmlDoControle, opcoesPara, tipoEscolhido,
 } from './ui/figura-controles.mts';
@@ -510,8 +511,8 @@ export function criarEditorMatematico({ paginas, redesenhar, aoSelecionar, aoFal
   function reancorar() {
     if (!alvo || painel.hidden) return;
     const seletor = alvo.indice === null
-      ? `[data-id="${alvo.id}"][data-campo="${alvo.campo}"]`
-      : `[data-id="${alvo.id}"][data-campo="${alvo.campo}"][data-mat="${alvo.indice}"]`;
+      ? `[data-id="${escaparSeletor(alvo.id)}"][data-campo="${escaparSeletor(alvo.campo)}"]`
+      : `[data-id="${escaparSeletor(alvo.id)}"][data-campo="${escaparSeletor(alvo.campo)}"][data-mat="${escaparSeletor(alvo.indice)}"]`;
     const el = paginas.querySelector<EquacaoRenderizada>(seletor);
     if (!el) { fechar(false); return; }
     painel.classList.remove('mat-painel-fora');
@@ -521,7 +522,7 @@ export function criarEditorMatematico({ paginas, redesenhar, aoSelecionar, aoFal
   window.addEventListener('resize', reancorar);
 
   function abrirBloco(id: string) {
-    const el = paginas.querySelector<EquacaoRenderizada>(`[data-id="${id}"][data-campo="latex"][data-tex]`);
+    const el = paginas.querySelector<EquacaoRenderizada>(`[data-id="${escaparSeletor(id)}"][data-campo="latex"][data-tex]`);
     if (el) abrir(el, el.getBoundingClientRect());
   }
 

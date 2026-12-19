@@ -34,6 +34,7 @@ import Sortable from '../../vendor/sortable/sortable.esm.js';
 import * as st from '../state.ts';
 import { blocks } from '../blocks/registry.ts';
 import { esc } from '../esc.ts';
+import { escaparSeletor } from './seletores.mts';
 import { textoSimples } from '../inline.ts';
 import { TIPO_BLOCO, TIPO_LINHA_PRANCHA } from '../constants.ts';
 import {
@@ -526,7 +527,7 @@ export function criarListasDeBlocos({
     const aba = document.getElementById('tab-estrutura');
     if (aba && aba.getAttribute('aria-selected') !== 'true') return;
     if (document.documentElement.dataset.painelEsq === 'recolhido') return;
-    const seletor = 'li[data-id="' + id + '"]';
+    const seletor = `li[data-id="${escaparSeletor(id)}"]`;
     const li = elLista.querySelector<HTMLElement>(seletor)
       ?? elListaRefs.querySelector<HTMLElement>(seletor);
     const painel = elLista.closest<HTMLElement>('.painel');
@@ -546,7 +547,7 @@ export function criarListasDeBlocos({
    */
   function revelarNaLista(id: string): void {
     if (document.documentElement.dataset.painelEsq === 'recolhido') return;
-    const seletor = 'li[data-id="' + id + '"]';
+    const seletor = `li[data-id="${escaparSeletor(id)}"]`;
     const li = elLista.querySelector<HTMLElement>(seletor)
       ?? elListaRefs.querySelector<HTMLElement>(seletor);
     if (!li) return;
@@ -582,7 +583,7 @@ export function criarListasDeBlocos({
    */
   function mostrarDepoisDeMover(id: string | null | undefined): void {
     if (!id) return;
-    const li = elLista.querySelector<HTMLElement>(`li[data-id="${id}"]`);
+    const li = elLista.querySelector<HTMLElement>(`li[data-id="${escaparSeletor(id)}"]`);
     if (!li) return;
     abrirCaminho(li, contexto);
     sincronizar();
@@ -881,9 +882,9 @@ export function criarListasDeBlocos({
     if (act === 'del') {
       for (const chave of caminhoDoExcluido) contexto.add(chave);
       const ref = vizinhoDoExcluido?.dataset.id
-        ? elLista.querySelector(`li[data-id="${vizinhoDoExcluido.dataset.id}"]`)
+        ? elLista.querySelector(`li[data-id="${escaparSeletor(vizinhoDoExcluido.dataset.id)}"]`)
         : vizinhoDoExcluido?.dataset.grupo
-          ? elLista.querySelector(`li[data-grupo="${vizinhoDoExcluido.dataset.grupo}"]`)
+          ? elLista.querySelector(`li[data-grupo="${escaparSeletor(vizinhoDoExcluido.dataset.grupo)}"]`)
           : null;
       if (ref) abrirCaminho(ref, contexto);
       sincronizar();
@@ -1421,14 +1422,14 @@ export function criarListasDeBlocos({
     }
     const sel = st.selecao;
     if (!sel) return;
-    const alvo = elLista.querySelector<HTMLElement>(`li[data-id="${sel}"]`)
-      || elListaRefs.querySelector<HTMLElement>(`li[data-id="${sel}"]`);
+    const alvo = elLista.querySelector<HTMLElement>(`li[data-id="${escaparSeletor(sel)}"]`)
+      || elListaRefs.querySelector<HTMLElement>(`li[data-id="${escaparSeletor(sel)}"]`);
     if (!alvo) return;
     alvo.setAttribute('aria-selected', 'true');
     alvo.closest('.pagina-grupo')?.classList.add('pagina-atual');
     const cel = celulaAtual?.();
     if (cel && cel.id === sel && cel.linha) {
-      elLista.querySelector<HTMLElement>(`li.linha-filha[data-dona="${cel.id}"][data-linha="${cel.linha}"]`)
+      elLista.querySelector<HTMLElement>(`li.linha-filha[data-dona="${escaparSeletor(cel.id)}"][data-linha="${escaparSeletor(cel.linha)}"]`)
         ?.setAttribute('aria-selected', 'true');
     }
     const alteradas: HTMLElement[] = [];

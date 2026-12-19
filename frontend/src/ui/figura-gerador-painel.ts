@@ -160,7 +160,7 @@ async function rasterizarSvg(svg: string): Promise<Blob> {
  * painel insere os DADOS — que é o que ele de fato recebeu.
  */
 function tabelaDoResultado(resultado: unknown): { linhas: string[][] } | null {
-  let alvo = resultado;
+  const alvo = resultado;
   if (Array.isArray(alvo)) return null;
   if (!alvo || typeof alvo !== 'object') return null;
   const registro = alvo as Record<string, unknown>;
@@ -174,6 +174,37 @@ function tabelaDoResultado(resultado: unknown): { linhas: string[][] } | null {
     linhas.push([chave.replace(/_/g, ' '), numeroBr(valor)]);
   }
   return linhas.length > 1 ? { linhas } : null;
+}
+
+/** A API de URL de objeto que a prévia usa; nos testes entra uma falsa. */
+export interface ApiDeUrlDeObjeto {
+  createObjectURL(blob: Blob): string;
+  revokeObjectURL(url: string): void;
+}
+
+/**
+ * Ciclo de vida da URL de objeto da prévia de imagem.
+ *
+ * Cada prévia nova tem de revogar a anterior: sem isso o Blob URL fica vivo
+ * até a página ser descarregada. `definir` já revoga o que existia, e
+ * `revogar` é para limpar, voltar ao início ou fechar o diálogo.
+ */
+export function criarUrlDaPrevia(api: ApiDeUrlDeObjeto = URL): {
+  definir(blob: Blob): string;
+  revogar(): void;
+} {
+  let atual: string | null = null;
+  return {
+    definir(blob) {
+      if (atual) api.revokeObjectURL(atual);
+      atual = api.createObjectURL(blob);
+      return atual;
+    },
+    revogar() {
+      if (atual) api.revokeObjectURL(atual);
+      atual = null;
+    },
+  };
 }
 
 export function criarGeradorDeFiguras({
@@ -213,6 +244,7 @@ export function criarGeradorDeFiguras({
   let consulta: Consulta | null = null;
   let controles: Array<{ nome: string; controle: ControleDeCampo; campo: CampoCapacidade }> = [];
   let visualizador: Visualizador3D | null = null;
+  const previaUrl = criarUrlDaPrevia();
   let rotacaoControle: (ControleDeCampo & { definir?: (r: readonly number[]) => void }) | null = null;
   let timer: number | null = null;
   let sequencia = 0;
@@ -463,20 +495,29 @@ export function criarGeradorDeFiguras({
     d.addEventListener('keydown', (e) => { if (e.key === 'Escape') d.close(); });
     d.addEventListener('close', () => {
       cancelarAgendamento();
+      previaUrl.revogar();
       destruirVisualizador();
       consulta = null;
     });
     return d;
   }
 
-  function destruirVisualizador(): void {
+  function destruirVisualizador(manterRotacao = false): void {
     // O palco WebGL segura contexto e geometria na GPU: fechar sem destruir é o
     // vazamento que derrubava o mockup depois de algumas trocas de recurso.
     if (visualizador) {
       visualizador.destruir();
       visualizador = null;
     }
-    rotacaoControle = null;
+    if (!manterRotacao) rotacaoControle = null;
+  }
+
+  /** Tira da tela o que a prévia anterior desenhou. */
+  function limparPrevia(): void {
+    previaUrl.revogar();
+    // O controle de rotação é do FORMULÁRIO e continua valendo na próxima
+    // prévia do mesmo recurso; só fechar/trocar de recurso o esquece.
+    destruirVisualizador(true);
   }
 
   // -------------------------------------------------------------------------
@@ -544,6 +585,7 @@ export function criarGeradorDeFiguras({
     escolhido = null;
     consulta = null;
     destruirVisualizador();
+    previaUrl.revogar();
     dialogo!.dataset.estado = 'inicial';
     el<HTMLElement>('[data-titulo]').textContent = 'Escolha um recurso';
     el<HTMLElement>('[data-contagem]').textContent = 'Figuras, tabelas, textos e objetos 3D gerados no servidor.';
@@ -566,6 +608,7 @@ export function criarGeradorDeFiguras({
     comAlturaAnimada(() => {
       escolhido = item;
       consulta = null;
+      previaUrl.revogar();
       destruirVisualizador();
       if (dialogo) dialogo.dataset.estado = 'escolhido';
       // A marcação do item no menu é o "fio" que diz onde a navegação está.
@@ -811,6 +854,7 @@ export function criarGeradorDeFiguras({
     try {
       const preparo = preparar();
       if (!preparo) {
+        previaUrl.revogar();
         papel.innerHTML = '<div class="vazio">Corrija os campos destacados.</div>';
         return;
       }
@@ -828,6 +872,7 @@ export function criarGeradorDeFiguras({
       // Chegou tarde: outra prévia foi pedida depois desta.
       if (seq !== sequencia) return;
       if (!nova) {
+        previaUrl.revogar();
         papel.innerHTML = '<div class="vazio">Não foi possível gerar a prévia.</div>';
         return;
       }
@@ -837,6 +882,7 @@ export function criarGeradorDeFiguras({
       estado.textContent = 'prévia atualizada';
     } catch (erro) {
       if (seq !== sequencia) return;
+      previaUrl.revogar();
       papel.innerHTML = `<div class="vazio">Erro na prévia: ${esc(erro instanceof Error ? erro.message : String(erro))}</div>`;
       estado.textContent = 'falha na consulta';
     }
@@ -850,6 +896,9 @@ export function criarGeradorDeFiguras({
    * (aí a prévia mostra a TABELA, que é o que será inserido).
    */
   function desenharPrevia(atual: Consulta): void {
+    // Trocar a prévia (inclusive de um 3D para outro, ou para imagem/tabela)
+    // tem de soltar o palco anterior: contexto WebGL vivo é vazamento na GPU.
+    limparPrevia();
     const papel = el<HTMLElement>('[data-previa-documento]');
     papel.innerHTML = '';
     const ap = atual.apresentacao;
@@ -875,7 +924,7 @@ export function criarGeradorDeFiguras({
     }
 
     if (atual.imagem) {
-      const src = URL.createObjectURL(atual.imagem);
+      const src = previaUrl.definir(atual.imagem);
       papel.innerHTML = `<img alt="${esc(legenda || 'Prévia do recurso')}" src="${src}">`
         + `<div class="nuvem-legenda">Figura — ${esc(legenda)}${credito ? ` Fonte: ${esc(credito)}` : ''}</div>`;
       el<HTMLElement>('[data-previa-bloco]').textContent = JSON.stringify(atual.apresentacao?.bloco ?? {}, null, 2);
