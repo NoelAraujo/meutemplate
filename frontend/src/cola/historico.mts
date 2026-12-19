@@ -148,6 +148,7 @@ const camposDiferentes = (antes: BlocoLido, depois: BlocoLido): string[] => {
     const chaves = new Set([...Object.keys(antes.dados || {}), ...Object.keys(depois.dados || {})]);
     const diferentes = [...chaves]
         .filter((chave) => JSON.stringify(antes.dados?.[chave]) !== JSON.stringify(depois.dados?.[chave]));
+    if (antes.tipo !== depois.tipo) diferentes.push('tipo');
     if ((antes.coluna ?? null) !== (depois.coluna ?? null)) diferentes.push('coluna');
     return diferentes.sort();
 };
