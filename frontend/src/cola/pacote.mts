@@ -112,6 +112,19 @@ export function empacotar(doc: ColaDoc, {
 export const conferirIntegridadePacote = (pacote: Pacote): boolean =>
     checksum(pacote.update) === pacote.manifesto.checksum;
 
+function validarPacote(pacote: Pacote): void {
+    const { formato, versaoFormato } = pacote.manifesto;
+    if (formato !== FORMATO_PACOTE) {
+        throw new Error(`formato de pacote desconhecido (${formato})`);
+    }
+    if (versaoFormato !== VERSAO_FORMATO) {
+        throw new Error(`formatos de documento diferentes (${versaoFormato} e ${VERSAO_FORMATO})`);
+    }
+    if (!conferirIntegridadePacote(pacote)) {
+        throw new Error('pacote corrompido: o checksum do payload não bate');
+    }
+}
+
 const rotuloUnido = (pacotes: Pacote[]): string => {
     const rotulos = [...new Set(pacotes.map((p) => p.manifesto.rotulo).filter(Boolean))];
     return rotulos.join(' + ');
@@ -135,13 +148,9 @@ export function unirPacotes(pacotes: Pacote[], {
         throw new Error('unirPacotes: preciso de pelo menos um pacote');
     }
     const primeiro = pacotes[0].manifesto;
-    for (const { manifesto } of pacotes) {
-        if (manifesto.formato !== FORMATO_PACOTE) {
-            throw new Error(`unirPacotes: formato de pacote desconhecido (${manifesto.formato})`);
-        }
-        if (manifesto.versaoFormato !== primeiro.versaoFormato) {
-            throw new Error(`unirPacotes: formatos de documento diferentes (${manifesto.versaoFormato} e ${primeiro.versaoFormato})`);
-        }
+    for (const pacote of pacotes) {
+        validarPacote(pacote);
+        const { manifesto } = pacote;
         if (manifesto.projetoId !== primeiro.projetoId) {
             throw new Error(`unirPacotes: pacotes de projetos diferentes (${primeiro.projetoId} e ${manifesto.projetoId})`);
         }
@@ -170,6 +179,7 @@ export function unirPacotes(pacotes: Pacote[], {
 
 /** Abre o pacote num documento novo, pronto para virar sala ou cópia. */
 export function abrirPacote(pacote: Pacote): ColaDoc {
+    validarPacote(pacote);
     const doc = criarDoc();
     Y.applyUpdate(doc, pacote.update);
     return doc;
