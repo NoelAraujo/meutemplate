@@ -9,6 +9,7 @@ import {
   casarLeituras, casarPorOrigem, codigoParaFolha, faixasDosLidos, folhaParaCodigo, lerProjeto, origensDe,
   type BlocoLido, type ImagensDoProjeto, type Leitura,
 } from '../latex/projeto-vivo.mts';
+import { aplicarTroca, trocaPorOrigem } from '../latex/formula-origem-edicao.mts';
 import { formulaImpressa } from '../latex/formula-impressa.mts';
 import { trechoImpresso } from '../latex/captura-argumentos.mts';
 import { codigoNaLinha, deslocarFonte, deslocarMapa, diferenca, linhaNoCodigo, linhasDaFonte, mapearLinhas, type FonteDaLinha, type LinhaImpressa, type Trecho } from '../latex/linhas-impressas.mts';
@@ -292,6 +293,18 @@ export function criarProjetoVivo(aoChegarImagem: () => void) {
           const fontes = new Map([...arquivosDoProjeto(blocos)].map(([c, a]) => [c, a.texto]));
           const origem = (id: string): Trecho | undefined => (blocos === st.doc.blocks ? trechoImpresso(id, mapaDasLinhas(), linhas, antesDaFolha) : undefined);
           const mudadas = pecasDoBloco(bloco).filter(({ id, texto }) => linhas.get(id) !== texto);
+          // Fórmula com origem (arquivo, linha, ordem): só o intervalo dela muda; sem intervalo seguro, não escreve.
+          const formula = mudadas.length > 0 && mudadas.every((m) => m.pos.origem && m.pos.formula !== undefined && m.pos.formula === mudadas[0].pos.formula)
+            ? mudadas[0].pos : undefined;
+          if (formula) {
+            const interno = pecasDoBloco(bloco).filter((p) => p.pos.formula === formula.formula).map((p) => p.texto).join('')
+              .trim().replace(/^\$(.*)\$$/su, '$1');
+            const t = trocaPorOrigem(fontes, formula.origem!, interno);
+            if (t) blocos = escreverArquivo(blocos, t.arquivo, aplicarTroca(fontes.get(t.arquivo)!, t));
+            else { recusados.add(bloco.id); avisos.push('Não consegui localizar esta fórmula no .tex (ocupa várias linhas ou usa $$). O texto digitado foi mantido; faça a edição no código.'); }
+            if (t) retratar(bloco);
+            continue;
+          }
           const onde = mudadas.length === 1 ? origem(mudadas[0].id) : undefined;
           // Dentro de um trecho impresso, o lugar é exato; se a edição atravessa linhas, vale o parágrafo.
           const troca = (onde && linhaNoCodigo(fontes, linhas.get(mudadas[0].id)!, mudadas[0].texto, onde))

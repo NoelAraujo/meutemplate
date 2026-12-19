@@ -40,3 +40,14 @@ test('respeita o arquivo de origem e recusa associações ambíguas', () => {
   assert.equal(formulaImpressa([legenda(), legenda()], arquivo, fonte, novo), null);
   assert.equal(formulaImpressa([legenda()], arquivo, fonte, fonte.replace('hélice', 'curva')), undefined);
 });
+
+import { formulaImpressa as fi } from './formula-impressa.mts';
+test('duas fórmulas idênticas: a origem escolhe a segunda', () => {
+  const antes = 'a $x = \\cos(t)$ e $x = \\cos(t)$ fim\n';
+  const pos = (ordem, de, ate) => ({ pagina: 1, x: 0, y: 0, width: 1, size: 10, latex: 'x = \\cos(t)', formula: ordem + 1, fonte: ['a.tex', 1, 1], origem: { arquivo: 'a.tex', linha: 1, ordem }, de, ate, original: 'x' });
+  const bloco = { id: 'b', tipo: 'paragrafo', dados: { texto: 'a x e x fim', posLatex: { pecas: [pos(0, 2, 3), pos(1, 6, 7)] } } };
+  const depois = 'a $x = \\cos(t)$ e $x = \\sin(t)$ fim\n';
+  const r = fi([bloco], 'a.tex', antes, depois);
+  assert.ok(r, 'resolve pela origem');
+  assert.equal(r.id, 'b');
+});

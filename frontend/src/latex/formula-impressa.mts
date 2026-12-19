@@ -1,5 +1,6 @@
 import { lerArgumentos } from './leitura.mts';
 import { diferenca } from './linhas-impressas.mts';
+import { resolverOrigemFormula } from './origem-formula.mts';
 import { pecasDoBloco, type Peca } from './paragrafo-impresso.mts';
 
 type Bloco = Parameters<typeof pecasDoBloco>[0];
@@ -25,7 +26,10 @@ export function formulaImpressa(
   const pos = inicio + alvo.index;
   const nova = depois.slice(pos, pos + alvo[0].length + ateDepois - ateAntes);
   if (!/^\$[^$\n]+\$$/u.test(nova)) return null;
-  if (expressoes.filter((m) => m[0] === alvo[0]).length > 1) return null;
+  const duplicada = expressoes.filter((m) => m[0] === alvo[0]).length > 1;
+  const mesmoArquivo = (a: unknown) => typeof a === 'string' && (a === arquivo || a.endsWith('/' + arquivo) || arquivo.endsWith('/' + a));
+  const comOrigem = blocos.some((b) => pecasDoBloco(b).some((p) => p.pos.origem && mesmoArquivo(p.pos.origem.arquivo)));
+  if (duplicada && !comOrigem) return null;
   const nome = esquerda(alvo[1]);
   const numero = antes.slice(0, inicio).split('\n').length;
   let origem = numero;
@@ -42,7 +46,12 @@ export function formulaImpressa(
     for (const [i, peca] of pecas.entries()) {
       const { latex, formula, fonte } = peca.pos;
       if (!latex || !formula || !fonte || (fonte[0] !== arquivo && !fonte[0].endsWith('/' + arquivo))) continue;
-      if (![numero, origem].some((n) => n >= fonte[1] && n <= fonte[2])) continue;
+      // Com origem exata (linha e ordem), o intervalo no fonte decide qual das fórmulas iguais é a editada.
+      const exata = peca.pos.origem && mesmoArquivo(peca.pos.origem.arquivo)
+        ? resolverOrigemFormula(antes, Number(peca.pos.origem.linha), peca.pos.origem.ordem) : null;
+      if (exata && exata.de !== pos + 1) continue;
+      if (!exata && duplicada) continue;
+      if (!exata && ![numero, origem].some((n) => n >= fonte[1] && n <= fonte[2])) continue;
       let a = i;
       let b = i;
       while (a > 0 && pecas[a - 1].pos.formula === formula) a--;
@@ -51,7 +60,7 @@ export function formulaImpressa(
       const inicioPeca = pecas[a].pos.de;
       const fimPeca = pecas[b].pos.ate;
       const atual = texto.slice(inicioPeca, fimPeca);
-      if (atual.startsWith('$') ? atual !== alvo[0] : latex !== alvo[1] && (!nome || nome !== esquerda(latex))) continue;
+      if (exata ? false : atual.startsWith('$') ? atual !== alvo[0] : latex !== alvo[1] && (!nome || nome !== esquerda(latex))) continue;
       // A fórmula inteira passa a ser uma única peça de matemática em linha.
       // Preserve as posições compiladas para desfazer e para as próximas teclas.
       const fimNovo = inicioPeca + nova.length;
