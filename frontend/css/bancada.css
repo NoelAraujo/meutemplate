@@ -56,14 +56,16 @@
    comandos do ribbon e do botão Compartilhar, sem repetir os gatilhos. */
 @media screen {
  :root[data-bancada="sim"] .barra {
-   display:flex;flex-wrap:wrap;align-items:center;gap:10px;min-height:40px;
-   height:auto;padding:4px 12px;grid-template-columns:none;grid-template-rows:none;
+   display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;min-height:40px;box-sizing:border-box;
+   height:auto;padding:0 12px;grid-template-columns:none;grid-template-rows:none;
    background:var(--editor-title,#2b2a29);color:var(--editor-title-text,#f5f3f1);
    border-bottom:1px solid var(--editor-border);
    --ui-painel:var(--editor-title,#2b2a29);--ui-texto:var(--editor-title-text,#f5f3f1);
    --ui-suave:var(--editor-title-text,#f5f3f1);--ui-linha:rgb(255 255 255 / 18%);
  }
- :root[data-bancada="sim"] .barra .barra-marca{flex:1 1 220px;min-width:0;gap:9px}
+ /* Marca, abas do ribbon, projeto e ações numa linha só; o projeto fica no meio do espaço livre. */
+ :root[data-bancada="sim"] .barra .barra-marca{display:contents}
+ :root[data-bancada="sim"] .barra .barra-marca .projeto-chip{flex:0 1 auto;margin-left:auto}
  :root[data-bancada="sim"] .barra .barra-marca-icone{width:19px;height:21px;color:var(--editor-accent,#5267d8)}
  :root[data-bancada="sim"] .barra .projeto-chip{background:transparent;border-color:transparent;color:var(--editor-title-text,#f5f3f1);max-width:100%;padding:2px 8px;border-radius:6px}
  :root[data-bancada="sim"] .barra .projeto-chip:hover{background:rgb(255 255 255 / 10%)}
@@ -100,13 +102,32 @@
  :root[data-bancada="sim"] .app>.trilho-foco .trilho-abas-esq{gap:10px;align-items:center;background:transparent;border:0;box-shadow:none;padding:0;margin:0}
  :root[data-bancada="sim"] .app>.trilho-foco button{color:var(--editor-title-text,#f5f3f1)}
 }
+/* O editor grava sozinho: ao lado do nome só aparece o que pede atenção. O resto fica na dica do botão. */
+@media screen {
+ :root[data-bancada="sim"] .barra :is(.projeto-chip-revisao,.projeto-chip-estado:not([data-estado="erro"],[data-estado="conflito"],[data-estado="offline"],[data-estado="permissao"])){display:none}
+}
+/* Numa linha só, quem cede é o nome do projeto, com reticências; nada desce. */
+@media screen and (min-width:1360px){
+ :root[data-bancada="sim"] .barra{flex-wrap:nowrap}
+ :root[data-bancada="sim"] .barra>:not(.barra-marca,.barra-menus){flex-shrink:0}
+ :root[data-bancada="sim"] .barra .barra-marca>:not(.projeto-chip){flex-shrink:0}
+}
+@media screen and (max-width:1500px){
+ :root[data-bancada="sim"] .barra #foco-compartilhar{width:32px;padding:0;gap:0;font-size:0}
+}
+/* Sem largura para tudo, as abas descem para a própria linha. */
+@media screen and (max-width:1359px){
+ :root[data-bancada="sim"] .barra{padding-top:4px}
+ :root[data-bancada="sim"] .barra .ribbon-categorias{order:9;flex:1 0 100%}
+ :root[data-bancada="sim"] .barra .barra-marca .projeto-chip{margin-left:0}
+}
 @media screen and (max-width:1000px){
  :root[data-bancada="sim"] .barra>.barra-acao{display:none}
  :root[data-bancada="sim"] .barra .sugerir-barra .review-next{display:none}
 }
 @media screen and (max-width:680px){
- :root[data-bancada="sim"] .barra{padding:4px 12px;gap:6px}
- :root[data-bancada="sim"] .barra .barra-marca{flex:1 1 150px}
+ :root[data-bancada="sim"] .barra{gap:0 6px}
+ :root[data-bancada="sim"] .barra .barra-marca .projeto-chip{flex:1 1 40px;width:auto;margin-left:0;justify-content:flex-start}
  :root[data-bancada="sim"] .barra .barra-marca .projeto-chip{display:flex;flex-direction:row;align-items:center;min-height:32px;padding:0}
  :root[data-bancada="sim"] .barra .barra-foco-acoes{gap:5px}
  :root[data-bancada="sim"] .barra .barra-foco-acoes button{padding:5px 7px;font-size:11px}
@@ -146,6 +167,8 @@
  :root[data-bancada="sim"] .app .lista-blocos li[data-id]:is(:hover,:focus-within) > .acoes{visibility:visible}
  :root[data-bancada="sim"] .app .lista-blocos li[data-id].foco-nos-filhos > .acoes{visibility:hidden}
  :root[data-bancada="sim"] .app .lista-blocos li[data-id].nivel > .acoes{top:calc(var(--ui-controle) / 2)}
+ /* O ícone do trilho abre e fecha; o botão de fechar só serve onde o trilho não aparece (celular). */
+ @media (min-width:681px){:root[data-bancada="sim"] .aparencia-editor-incorporada .aparencia-editor-topo button{display:none}}
  :root[data-bancada="sim"] .aparencia-editor-incorporada{position:static;width:auto;max-width:none;padding:0;overflow:visible;border:0;box-shadow:none;background:transparent;font:inherit}
 }
 @media screen and (max-width:680px){

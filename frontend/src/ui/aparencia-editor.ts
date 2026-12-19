@@ -34,7 +34,7 @@ export function montarAparenciaEditor(host?: HTMLElement): PainelAparenciaEditor
   }
   const painel = document.createElement('aside'); painel.id = 'aparencia-editor'; painel.className = 'aparencia-editor'; painel.hidden = true; painel.setAttribute('aria-label', 'Aparência');
   painel.innerHTML = `
-    <div class="aparencia-editor-topo"><h2>Aparência</h2><button type="button" data-aparencia="fechar" aria-label="Fechar Aparência" title="Fechar Aparência"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button></div>
+    <div class="aparencia-editor-topo"><h2 tabindex="-1">Aparência</h2><button type="button" data-aparencia="fechar" aria-label="Fechar Aparência" title="Fechar Aparência"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button></div>
     <div class="aparencia-vistas" role="group" aria-label="Personalizar aparência">
       <button type="button" data-vista-aparencia="cores" aria-controls="aparencia-cores" aria-pressed="true">Cores</button>
       <button type="button" data-vista-aparencia="fundos" aria-controls="aparencia-fundos" aria-pressed="false">Fundos</button>
@@ -127,7 +127,8 @@ export function montarAparenciaEditor(host?: HTMLElement): PainelAparenciaEditor
       if (!aberto()) document.getElementById('tab-aparencia')?.click();
     } else painel.hidden = false;
     sincronizarVisibilidade();
-    el<HTMLButtonElement>('[data-aparencia="fechar"]').focus();
+    const botaoFechar = el<HTMLButtonElement>('[data-aparencia="fechar"]');
+    (botaoFechar.getClientRects().length ? botaoFechar : el<HTMLElement>('.aparencia-editor-topo h2')).focus();
   }
   function fechar(): void {
     if (incorporado) {

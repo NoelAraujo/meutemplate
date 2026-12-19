@@ -148,7 +148,7 @@ with sync_playwright() as p:
         selecionar_categoria(page, 'Aparência')
         comando(page, 'aparencia')
         assert page.locator('#aparencia-editor').is_visible()
-        page.locator('[data-aparencia="fechar"]').click()
+        page.locator('#tab-aparencia' if width > 680 else '[data-aparencia="fechar"]').click()
     print('OK: responsivo em 850/640/390/320 px, painel acessível')
     page.emulate_media(media='print')
     assert not page.locator('#ribbon-editor').is_visible()

@@ -113,7 +113,12 @@ export function montarRibbonEditor(): RibbonEditor {
     function seta(lado: string) { const b = document.createElement('button'); b.type = 'button'; b.className = 'ribbon-seta ribbon-' + lado; b.setAttribute('aria-label', lado === 'anterior' ? 'Ferramentas anteriores' : 'Próximas ferramentas'); b.setAttribute('aria-controls', faixa.id); b.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${lado === 'anterior' ? 'm10 3.5-4.5 4.5 4.5 4.5' : 'm6 3.5 4.5 4.5-4.5 4.5'}"/></svg>`; return b; }
     const anterior = seta('anterior'), proxima = seta('proxima');
     shell.append(anterior, faixa, proxima);
-    root.append(categorias, shell);
+    root.append(shell);
+    // As abas moram na linha do projeto, logo depois da marca: uma linha a menos acima da folha.
+    barra.querySelector('.ribbon-categorias')?.remove();
+    const marca = barra.querySelector('.barra-marca-icone');
+    if (!marca) throw Error('Ribbon: .barra-marca-icone não encontrada');
+    marca.after(categorias);
     // Tamanho do ribbon: compacto (uma linha, ícones pequenos) ou grande (estilo Word). A escolha fica salva.
     const CHAVE_TAMANHO = 'meutemplate-ribbon-tamanho';
     const tamanho = document.createElement('button');
@@ -298,9 +303,10 @@ export function montarRibbonEditor(): RibbonEditor {
         if (tab?.getAttribute('aria-selected') !== 'true' || document.documentElement.dataset.painelEsq === 'recolhido')
             tab?.click();
     }
+    // Também nas abas: trocar de categoria não pode apagar a seleção do texto.
+    categorias.addEventListener('mousedown', e => e.preventDefault(), { signal });
     root.addEventListener('mousedown', e => {
-        // Também fora da categoria ativa: trocar de categoria não pode apagar a seleção do texto.
-        const b = e.target instanceof Element ? e.target.closest<HTMLElement>('.ribbon-ferramenta, .ribbon-categorias button') : null;
+        const b = e.target instanceof Element ? e.target.closest<HTMLElement>('.ribbon-ferramenta') : null;
         if (b)
             e.preventDefault();
     }, { signal });
@@ -491,5 +497,5 @@ export function montarRibbonEditor(): RibbonEditor {
     sincronizar();
     selecionarCategoria('Início');
     void document.fonts?.ready.then(() => { if (!signal.aborted) atualizarSetas(); });
-    return { selecionarCategoria, destruir() { animacao?.cancel(); controller.abort(); clearTimeout(feedbackTimer); observer.disconnect(); resize.disconnect(); root.remove(); delete document.documentElement.dataset.ribbonEditor; } };
+    return { selecionarCategoria, destruir() { animacao?.cancel(); controller.abort(); clearTimeout(feedbackTimer); observer.disconnect(); resize.disconnect(); root.remove(); categorias.remove(); delete document.documentElement.dataset.ribbonEditor; } };
 }
