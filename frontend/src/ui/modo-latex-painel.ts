@@ -199,7 +199,6 @@ export function iniciarModoLatex(deps: Dependencias): void {
           <button type="button" class="painel-latex-pastas" hidden aria-label="Mostrar arquivos" title="Mostrar arquivos">
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2.5h12v11H2zM6 2.5v11"/></svg></button>
           <div class="painel-latex-abas"></div>
-          <button type="button" class="painel-latex-recompilar" hidden>Recompilar</button>
         </header>
         <div class="painel-latex-editor"></div>
         <div class="latex-visualizador" hidden></div>
@@ -215,7 +214,26 @@ export function iniciarModoLatex(deps: Dependencias): void {
   const divisor = painel.querySelector<HTMLElement>('.painel-latex-divisor')!;
   const hospedeiro = painel.querySelector<HTMLElement>('.painel-latex-editor')!;
   const botaoPastas = painel.querySelector<HTMLButtonElement>('.painel-latex-pastas')!;
-  const botaoRecompilar = painel.querySelector<HTMLButtonElement>('.painel-latex-recompilar')!;
+  const botaoRecompilar = document.createElement('button');
+  botaoRecompilar.type = 'button';
+  botaoRecompilar.className = 'painel-latex-recompilar';
+  botaoRecompilar.textContent = 'Recompilar';
+  botaoRecompilar.hidden = true;
+  // Como no Overleaf, a barra da folha fica sobre ela: recompilar, página e zoom. O navegador de
+  // páginas flutuante vem para cá enquanto o modo está ligado.
+  const barra = document.createElement('div');
+  barra.className = 'barra-folha-latex';
+  barra.hidden = true;
+  const vagaNavegador = document.createElement('div');
+  vagaNavegador.className = 'barra-folha-latex-nav';
+  barra.append(botaoRecompilar, vagaNavegador);
+  area.before(barra);
+  function acomodarNavegador(): void {
+    const nav = document.querySelector<HTMLElement>(`${ligado() ? 'body > ' : '.barra-folha-latex-nav > '}.nav-paginas`);
+    if (nav) (ligado() ? vagaNavegador : document.body).append(nav);
+  }
+  // O navegador de páginas nasce depois do boot: se o modo já abriu ligado, ele é trazido ao aparecer.
+  new MutationObserver(() => { if (ligado()) acomodarNavegador(); }).observe(document.body, { childList: true });
   const estrutura = painel.querySelector<HTMLDetailsElement>('.latex-estrutura')!;
   const problemas = painel.querySelector<HTMLDetailsElement>('.latex-problemas')!;
 
@@ -1213,6 +1231,8 @@ export function iniciarModoLatex(deps: Dependencias): void {
     if (!proximo) concluirEdicao();
     document.documentElement.dataset.modoLatex = proximo ? 'sim' : 'nao';
     painel.hidden = !proximo;
+    barra.hidden = !proximo;
+    acomodarNavegador();
     const controle = document.querySelector('#modo-latex');
     controle?.setAttribute('aria-checked', String(proximo));
     controle?.setAttribute('aria-pressed', String(proximo));
