@@ -65,8 +65,8 @@ html[data-css-latex] .capa-data:empty::before { content: none; }
 
 @layer perfis {
   /* Parágrafo compilado: uma caixa só, editável inteira. Os trechos ficam onde o PDF os pôs. */
-  #paginas .par-latex { position: absolute; top: calc(var(--base-latex) - var(--altura-base-latex)); }
-  #paginas .linha-latex {
+  :is(#paginas, .estrutura-mini-clone) .par-latex { position: absolute; top: calc(var(--base-latex) - var(--altura-base-latex)); }
+  :is(#paginas, .estrutura-mini-clone) .linha-latex {
     position: absolute;
     top: calc(var(--base-latex) - var(--altura-base-latex));
     width: max-content;
@@ -78,7 +78,7 @@ html[data-css-latex] .capa-data:empty::before { content: none; }
   /* Hífen de quebra: aparece no fim da linha impressa e some quando o parágrafo volta a correr. */
   .linha-latex[data-hifen]::after { content: '-'; }
   /* Editado: os trechos correm na largura da coluna, com a entrelinha do PDF. */
-  #paginas .par-latex[data-corre] .linha-latex {
+  :is(#paginas, .estrutura-mini-clone) .par-latex[data-corre] .linha-latex {
     display: inline;
     position: static;
     width: auto;
@@ -96,7 +96,7 @@ html[data-css-latex] .capa-data:empty::before { content: none; }
 }
 
 /* Mesmo nível das regras .par do CSS LaTeX editável, que é injetado sem camada. */
-#paginas .papel .par-latex {
+:is(#paginas .papel, .papel.estrutura-mini-clone) .par-latex {
   margin: 0;
   padding: 0;
   font-variant-caps: inherit;
