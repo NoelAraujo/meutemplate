@@ -9,6 +9,7 @@ import {
   casarLeituras, casarPorOrigem, codigoParaFolha, faixasDosLidos, folhaParaCodigo, lerProjeto, origensDe,
   type BlocoLido, type ImagensDoProjeto, type Leitura,
 } from '../latex/projeto-vivo.mts';
+import { trechoImpresso } from '../latex/captura-argumentos.mts';
 import { codigoNaLinha, deslocarFonte, deslocarMapa, diferenca, linhaNoCodigo, linhasDaFonte, mapearLinhas, type FonteDaLinha, type LinhaImpressa, type Trecho } from '../latex/linhas-impressas.mts';
 import type { Faixa } from '../latex/faixas.mts';
 import { mimeDaImagem, MIME_TIKZ } from '../latex/imagens.mts';
@@ -77,7 +78,7 @@ export function criarProjetoVivo(aoChegarImagem: () => void) {
   };
   const mapaDasLinhas = (): Map<string, Trecho> => {
     mapa ??= mapearLinhas(st.doc.blocks.flatMap((b): LinhaImpressa[] => (linhas.has(b.id)
-      ? [{ id: b.id, texto: linhas.get(b.id)!, ...(b.dados.posLatex as Pick<LinhaImpressa, 'par' | 'pagina' | 'y' | 'fonte' | 'hifen'>) }] : [])), textos(), principal());
+      ? [{ id: b.id, texto: linhas.get(b.id)!, ...(b.dados.posLatex as Pick<LinhaImpressa, 'par' | 'glifos' | 'pagina' | 'y' | 'fonte' | 'hifen'>) }] : [])), textos(), principal());
     return mapa;
   };
   /** Mantém a origem das linhas impressas em dia quando o arquivo ganha ou perde linhas. */
@@ -185,7 +186,7 @@ export function criarProjetoVivo(aoChegarImagem: () => void) {
     trechoDaLinha(id: string): Trecho | undefined {
       if (!compilado()) return undefined;
       const fonte = (st.doc.blocks.find((b) => b.id === id)?.dados.posLatex as { fonte?: FonteDaLinha } | undefined)?.fonte;
-      return mapaDasLinhas().get(id) ?? (fonte && linhasDaFonte(fonte, textos()));
+      return trechoImpresso(id, mapaDasLinhas(), linhas, textos()) ?? (fonte && linhasDaFonte(fonte, textos()));
     },
     /** Código → folha. */
     escrever(caminho: string, texto: string): Resultado {
@@ -197,6 +198,11 @@ export function criarProjetoVivo(aoChegarImagem: () => void) {
       guardar(compilado() && antes !== undefined ? acompanhar(blocos, caminho, antes, texto) : blocos);
       if (mapa && antes !== undefined) mapa = deslocarMapa(mapa, caminho, antes, texto);
       if (linha) {
+        for (const id of linha.limpar ?? []) {
+          if (!linhas.get(id)) continue;
+          st.updateDados(id, 'texto', '');
+          linhas.set(id, '');
+        }
         st.updateDados(linha.id, 'texto', linha.texto);
         linhas.set(linha.id, linha.texto);
         const trecho = mapa?.get(linha.id);
@@ -227,7 +233,7 @@ export function criarProjetoVivo(aoChegarImagem: () => void) {
           const agora = String(bloco.dados.texto ?? '');
           if (antes === undefined || antes.trim() === agora.trim()) continue;
           const troca = linhaNoCodigo(new Map([...arquivosDoProjeto(blocos)].map(([c, a]) => [c, a.texto])), antes, agora,
-            blocos === st.doc.blocks ? mapaDasLinhas().get(bloco.id) : undefined);
+            blocos === st.doc.blocks ? trechoImpresso(bloco.id, mapaDasLinhas(), linhas, antesDaFolha) : undefined);
           if (troca) {
             const fonte = arquivosDoProjeto(blocos).get(troca.arquivo)!.texto!;
             blocos = escreverArquivo(blocos, troca.arquivo, fonte.slice(0, troca.de) + troca.texto + fonte.slice(troca.ate));

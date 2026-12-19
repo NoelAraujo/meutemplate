@@ -7,18 +7,21 @@
  * Projeto compilado antes disso não tem `fonte`: as palavras do documento todo são casadas em ordem.
  */
 import { paraLaTeX } from '../inline.ts';
+import { indexarCaptura } from './captura-argumentos.mts';
 import { lerArgumentos } from './leitura.mts';
 import { remendo } from './remendo.mts';
 
 /** Arquivo, primeira e última linha do fonte, como o compilador os viu. */
 export type FonteDaLinha = [arquivo: string, de: number, ate: number];
-export interface LinhaImpressa { id: string; texto: string; par?: number; pagina?: number; y?: number; fonte?: FonteDaLinha; hifen?: boolean }
+export interface LinhaImpressa { id: string; texto: string; par?: number; glifos?: [number, number, number]; pagina?: number; y?: number; fonte?: FonteDaLinha; hifen?: boolean }
 export interface Trecho {
   arquivo: string; de: number; ate: number;
   /** O código do trecho foi apagado: posição, no texto impresso, em que o novo entra. */
   vazioEm?: number;
   /** Argumento literal inteiro, sem a numeração que o LaTeX acrescenta. */
   argumento?: boolean;
+  /** Linhas da mesma sequência literal, reunidas ao editar o código. */
+  continuacoes?: string[];
 }
 interface Palavra extends Trecho { p: string }
 
@@ -182,12 +185,13 @@ function casarPelaFonte(linhas: readonly LinhaImpressa[], textos: ReadonlyMap<st
 
 /**
  * O SyncTeX pode atribuir ao número e ao título a mesma linha do arquivo.
- * Se o argumento inteiro ocupa uma linha impressa, só ela pode editá-lo.
- * Sem uma correspondência única, preservamos o mapa de palavras.
+ * A captura agrupa os glifos antes da quebra e separa os trechos literais.
+ * Sem esses dados, procura o argumento inteiro em uma linha impressa.
  */
 function vincularArgumentos(
   linhas: readonly LinhaImpressa[], textos: ReadonlyMap<string, string | undefined>, mapa: Map<string, Trecho>,
 ): void {
+  const capturar = indexarCaptura(linhas, [...textos.keys()].sort((a, b) => b.length - a.length));
   const porArquivo = new Map<string, LinhaImpressa[]>();
   for (const linha of linhas) {
     const trecho = mapa.get(linha.id);
@@ -196,14 +200,17 @@ function vincularArgumentos(
     if (grupo) grupo.push(linha); else porArquivo.set(trecho.arquivo, [linha]);
   }
   const normalizar = (s: string) => s.trim().replace(/\s+/gu, ' ');
-  for (const [arquivo, grupo] of porArquivo) {
-    const fonte = textos.get(arquivo)!;
+  for (const [arquivo, fonte] of textos) {
+    if (!fonte || !/\.(?:tex|ltx)$/iu.test(arquivo)) continue;
+    const grupo = porArquivo.get(arquivo) ?? [];
+    let linhaFonte = 1;
+    let cursor = 0;
     grupo.sort((a, b) => mapa.get(a.id)!.de - mapa.get(b.id)!.de);
     let inicio = 0;
     for (const m of fonte.matchAll(PECA)) {
       if (!/^\\(?:part|chapter|section|subsection|subsubsection|paragraph|subparagraph|title|caption)\*?$/u.test(m[0])) continue;
       const { obrigatorios: [texto], fim } = lerArgumentos(fonte, m.index + m[0].length, 1);
-      if (!texto?.trim() || /[\\{}$%&#^_~]/u.test(texto)) continue;
+      if (!texto?.trim() || fonte[fim - 1] !== '}') continue;
       const ate = fim - 1;
       const de = ate - texto.length;
       while (inicio < grupo.length && mapa.get(grupo[inicio].id)!.de < de) inicio++;
@@ -215,6 +222,14 @@ function vincularArgumentos(
         if (trecho.ate <= ate) candidatas.push(linha);
         inicio++;
       }
+      while (cursor < fim) if (fonte[cursor++] === '\n') linhaFonte++;
+      const captura = capturar(arquivo, linhaFonte, de, texto);
+      if (captura) {
+        for (const linha of candidatas) mapa.delete(linha.id);
+        for (const [id, trecho] of captura) mapa.set(id, trecho);
+        continue;
+      }
+      if (/[\\{}$%&#^_~]/u.test(texto)) continue;
       const exatas = candidatas.filter((l) => normalizar(l.texto) === normalizar(texto));
       const diretas = exatas.filter((l) => l.fonte && (l.fonte[0] === arquivo || l.fonte[0].endsWith('/' + arquivo)));
       const alvos = diretas.length ? diretas : exatas;
@@ -252,7 +267,7 @@ export function deslocarMapa(mapa: ReadonlyMap<string, Trecho>, arquivo: string,
   const saldo = ateDepois - ateAntes;
   return new Map([...mapa].map(([id, t]) => {
     if (t.arquivo !== arquivo || t.ate < de) return [id, t];
-    if (t.argumento && de >= t.de && ateAntes <= t.ate) return [id, { ...t, ate: t.ate + saldo }];
+    if ((t.argumento || t.continuacoes) && de >= t.de && ateAntes <= t.ate) return [id, { ...t, ate: t.ate + saldo }];
     if (t.de >= ateAntes && !(t.de === de && t.ate === de)) return [id, { ...t, de: t.de + saldo, ate: t.ate + saldo }];
     return [id, { ...t, de: Math.min(t.de, de), ate: Math.max(t.ate + saldo, ateDepois) }];
   }));
@@ -290,11 +305,12 @@ export function linhaNoCodigo(
   const procurar = (fonte: string) => remendo(fonte, paraLaTeX(velho), paraLaTeX(novo)) ?? remendo(fonte, velho, novo);
   const fonte = trecho && textos.get(trecho.arquivo);
   if (trecho && fonte !== undefined) {
-    for (const folga of [0, 40, 200]) {
+    for (const folga of trecho.continuacoes ? [0] : [0, 40, 200]) {
       const de = Math.max(0, trecho.de - folga);
       const r = procurar(fonte.slice(de, trecho.ate + folga));
       if (r) return { arquivo: trecho.arquivo, de: de + r.de, ate: de + r.ate, texto: r.texto };
     }
+    if (trecho.continuacoes) return null;
   }
   const achados = [...textos].filter(([caminho]) => /\.(?:tex|ltx)$/iu.test(caminho)).flatMap(([arquivo, texto]) => {
     const r = texto === undefined ? null : procurar(texto);
@@ -319,7 +335,7 @@ export function diferenca(antes: string, depois: string): { de: number; ateAntes
 /** Mudança de texto corrido no código → a linha impressa já com ela; comando novo só aparece ao recompilar. */
 export function codigoNaLinha(
   antes: string, depois: string, arquivo: string, mapa: ReadonlyMap<string, Trecho>, linhas: ReadonlyMap<string, string>,
-): { id: string; texto: string; vazioEm?: number } | null {
+): { id: string; texto: string; vazioEm?: number; limpar?: string[] } | null {
   const { de, ateAntes, ateDepois } = diferenca(antes, depois);
   if (/[\\{}$%&#^_~]|\n\s*\n/u.test(antes.slice(de, ateAntes) + depois.slice(de, ateDepois))) return null;
   // A numeração gerada (“Parte I”) pode compartilhar uma palavra com o título.
@@ -328,6 +344,12 @@ export function codigoNaLinha(
   for (const [id, trecho] of mapa) {
     const texto = linhas.get(id);
     if (texto === undefined || trecho.arquivo !== arquivo || de < trecho.de || ateAntes > trecho.ate + 2) continue;
+    if (trecho.continuacoes) {
+      if (ateAntes > trecho.ate) continue;
+      const literal = depois.slice(trecho.de, trecho.ate + ateDepois - ateAntes);
+      if (/[\\{}$%&#^_~]|\n\s*\n/u.test(literal)) return null;
+      return { id, texto: literal, ...(trecho.continuacoes.length ? { limpar: trecho.continuacoes } : {}) };
+    }
     if (trecho.argumento) {
       if (ateAntes > trecho.ate) continue;
       const fim = trecho.ate + ateDepois - ateAntes;

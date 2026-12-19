@@ -2082,10 +2082,11 @@ async function perguntarAposFalhaCompilacao(
 }
 
 /** O que o compilador sabe da linha: parágrafo, caixa de texto e de que arquivo e linhas do `.tex` ela veio. */
-function origemDaLinha({ par, row, box, source, hyphen }: Record<string, any>): Record<string, unknown> {
+function origemDaLinha({ par, row, box, source, hyphen, glyphRange }: Record<string, any>): Record<string, unknown> {
   return {
     ...(par && row && Array.isArray(box) ? { par, fila: row, caixa: box } : {}),
     ...(Array.isArray(source) ? { fonte: source } : {}),
+    ...(Array.isArray(glyphRange) ? { glifos: glyphRange } : {}),
     ...(hyphen ? { hifen: true } : {}),
   };
 }

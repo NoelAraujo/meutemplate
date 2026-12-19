@@ -83,10 +83,12 @@ end
 local direto=node.direct
 local arquivos={}
 local entrelinhas={}
-local parAtributo, parId
+local parAtributo, ordemAtributo, parId
+local comprimentos={}
 if luatexbase and luatexbase.new_attribute and tex.set_synctex_mode then
  tex.set_synctex_mode(2)
  parAtributo=luatexbase.new_attribute('meutemplate.paragrafo')
+ ordemAtributo=luatexbase.new_attribute('meutemplate.ordem')
  parId=0
  local function anotarArquivo() arquivos[tex.get_synctex_tag()]=status.filename end
  luatexbase.add_to_callback('insert_local_par',anotarArquivo,'meutemplate.arquivo')
@@ -94,7 +96,15 @@ if luatexbase and luatexbase.new_attribute and tex.set_synctex_mode then
   anotarArquivo()
   parId=parId+1
   entrelinhas[parId]=tex.baselineskip.width
-  for n in node.traverse_id(ids.g,head) do node.set_attribute(n,parAtributo,parId) end
+  -- Índices lógicos, antes da hifenização e da separação em linhas e fontes.
+  -- Não contam espaços (glue) nem os hífens acrescentados pela composição.
+  local ordem=0
+  for n in node.traverse_id(ids.g,head) do
+   ordem=ordem+1
+   node.set_attribute(n,parAtributo,parId)
+   node.set_attribute(n,ordemAtributo,ordem)
+  end
+  comprimentos[parId]=ordem
   return true
  end,'meutemplate.paragrafo')
 end
@@ -158,7 +168,7 @@ local function walk(box,x,y,acc,formula,linha)
    if parAtributo then arquivo,fonte=direto.get_synctex_fields(direto.todirect(n)) end
    -- Letras dentro de caixas na linha (chamada de nota, \mbox) não têm o atributo: vale o da linha.
    if linha and parAtributo then linha.par=linha.par or node.get_attribute(n,parAtributo) end
-   acc[#acc+1]={linha=linha,arquivo=arquivo,fonte=fonte,hifen=parAtributo and hifenDeQuebra(n),x=x+n.xoffset,y=y-n.yoffset,color=color,text=glyphText(f,n.char),width=n.width,size=f.size,formula=formula,font=f.name,fontName=f.psname or f.fullname or f.name,fontId=n.font}
+   acc[#acc+1]={ordem=ordemAtributo and node.get_attribute(n,ordemAtributo),linha=linha,arquivo=arquivo,fonte=fonte,hifen=parAtributo and hifenDeQuebra(n),x=x+n.xoffset,y=y-n.yoffset,color=color,text=glyphText(f,n.char),width=n.width,size=f.size,formula=formula,font=f.name,fontName=f.psname or f.fullname or f.name,fontId=n.font}
    advance=n.width
   elseif n.id==ids.d and n.replace then
    advance=walk({list=n.replace,glue_order=box.glue_order,glue_sign=box.glue_sign,glue_set=box.glue_set},x,y,acc,formula,linha)-x
@@ -177,6 +187,10 @@ end
 -- Soma a letra à origem do trecho: por arquivo, quantas letras e entre que linhas do fonte.
 local function somarOrigem(trecho,g)
  trecho.hifen=g.hifen
+ if g.ordem then
+  trecho.inicio=trecho.inicio or g.ordem
+  trecho.fim=g.ordem
+ end
  if not g.arquivo or g.arquivo==0 then return end
  local o=trecho.origens[g.arquivo]
  if not o then trecho.origens[g.arquivo]={n=1,de=g.fonte,ate=g.fonte}; return end
@@ -190,6 +204,9 @@ local function origemEmJson(v)
  if linha and linha.par then
   saida=string.format(',"par":%d,"row":%d,"box":[%.3f,%.3f,"%s",%.3f]',linha.par,linha.id,
    (linha.esquerda+originX)*unit,(linha.direita+originX)*unit,linha.alinha,(entrelinhas[linha.par] or 0)*unit)
+ end
+ if linha and linha.par and v.inicio then
+  saida=saida..string.format(',"glyphRange":[%d,%d,%d]',v.inicio,v.fim,comprimentos[linha.par])
  end
  if v.hifen then saida=saida..',"hyphen":true' end
  local arquivo,maior,desconto
