@@ -1,0 +1,18 @@
+\documentclass{article}
+\usepackage{hyperref}
+\newcommand{\duas}[1]{#1 e #1}
+\begin{document}
+\tableofcontents
+\listoffigures
+\section{Um título com $a+b$ repetido}
+\begin{figure}
+  \caption{Antes $x = \cos(t)$,
+   depois $x = \cos(t)$ e
+   fim.}
+\end{figure}
+Texto com palavra, palavra e \textbf{palavra}. \duas{$z$} e \verb|$a$ b|. % $nada$
+Multi $a +
+ b$ linha, eficiente.\footnote{Nota $x = \cos(t)$ aqui.}
+\[ x = \cos(t) \]
+\begin{equation} x = \cos(t) \end{equation}
+\end{document}
