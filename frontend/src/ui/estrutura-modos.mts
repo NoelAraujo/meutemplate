@@ -11,6 +11,8 @@ import { TIPO_BLOCO } from '../constants.ts';
 import { textoSimples } from '../inline.ts';
 import { htmlMatematica } from '../matematica.ts';
 import { linhasComFigura } from '../blocks/prancha.mts';
+import { entradasDoSumarioLatex, type EntradaSumarioLatex } from '../latex/sumario.mts';
+import { numerarBlocos } from '../paginar/numeracao.ts';
 import type { PaginaFinal } from '../paginar.ts';
 
 export type ModoEstrutura = 'sumario' | 'blocos' | 'elementos' | 'paginas';
@@ -72,6 +74,21 @@ function mapaPaginasDosBlocos(paginas: readonly PaginaFinal[]): Map<string, numb
     }
   }
   return mapa;
+}
+
+function numerosDasEntradas(entradas: readonly EntradaSumarioLatex[]): Map<string, string> {
+  const blocos = entradas.map((e) => ({
+    id: e.id,
+    tipo: e.tipo,
+    dados: {
+      titulo: e.titulo,
+      ...(e.semNumero ? { semNumero: true } : {}),
+      ...(e.numero ? { numero: e.numero } : {}),
+      ...(e.prefixo ? { prefixo: e.prefixo } : {}),
+      ...(e._posTextual ? { _posTextual: e._posTextual } : {}),
+    },
+  }));
+  return numerarBlocos({ blocks: blocos, estilo: st.doc.estilo }).numeros;
 }
 
 function resumoDoBloco(b: BlocoEstado): string {
@@ -194,30 +211,76 @@ export function criarModosEstrutura(opcoes: OpcoesModosEstrutura) {
   function renderSumario(mapaPag: Map<string, number>, nums: Map<string, string>, q: string): void {
     const frag = document.createDocumentFragment();
     let total = 0;
+    const profundidadeMax = profundidade === 3 ? 4 : profundidade;
+    const posicional = !!st.doc.metadadosAcademicos?.folhasLatex;
+    // Importação compilada: os títulos não são blocos do editor; a estrutura veio
+    // do parser e mora no metadado, mapeada para a página/bloco posicional.
+    const entradas = posicional ? entradasDoSumarioLatex(st.doc.metadadosAcademicos, st.doc.blocks) : [];
+    const numsLatex = entradas.length ? numerosDasEntradas(entradas) : new Map<string, string>();
+
+    const itemDoSumario = (opcoes: {
+      id: string; nivel: number; numero: string; titulo: string; pagina?: number;
+      capa: boolean; selecionado: boolean; aoClicar: () => void;
+    }): void => {
+      const item = el('button', `estrutura-toc-item nivel-${opcoes.nivel}`);
+      item.type = 'button';
+      item.dataset.id = opcoes.id;
+      item.setAttribute('aria-selected', String(opcoes.selecionado));
+      if (opcoes.capa) {
+        item.append(el('span', 'estrutura-toc-badge', 'Capa'));
+      } else if (opcoes.numero) {
+        item.append(el('span', 'estrutura-toc-num', opcoes.numero));
+      }
+      item.append(el('span', 'estrutura-toc-tit', opcoes.titulo));
+      if (opcoes.pagina) item.append(el('span', 'estrutura-toc-pag', `p. ${opcoes.pagina}`));
+      item.addEventListener('click', opcoes.aoClicar);
+      frag.append(item);
+      total += 1;
+    };
+
+    for (const e of entradas) {
+      if (!q && e.nivel > profundidadeMax) continue;
+      const capa = e.tipo === TIPO_BLOCO.CAPA;
+      // Se o PDF compilado mostra o título sem número, o Sumário também mostra.
+      const num = capa || e.numerado === false ? '' : (numsLatex.get(e.id) || '');
+      const titulo = textoSimples(e.titulo || (capa ? 'Capa' : '(sem título)'));
+      if (q && !normalizarBusca(`${num} ${titulo}`).includes(q)) continue;
+      const pag = e.pagina !== undefined ? e.pagina + 1 : (e.blocoId ? mapaPag.get(e.blocoId) : undefined);
+      const alvo = e.blocoId;
+      itemDoSumario({
+        id: alvo ?? e.id,
+        nivel: e.nivel,
+        numero: num,
+        titulo,
+        pagina: pag,
+        capa,
+        selecionado: !!alvo && st.selecao === alvo,
+        aoClicar: () => {
+          if (pag && posicional) irParaPagina(pag);
+          if (alvo) selecionarBloco(alvo);
+        },
+      });
+    }
+
     for (const b of st.doc.blocks) {
       const nivel = NIVEIS_TITULO[b.tipo];
       if (!nivel) continue;
-      if (!q && nivel > (profundidade === 3 ? 4 : profundidade)) continue;
+      if (!q && nivel > profundidadeMax) continue;
       const num = nums.get(b.id) || '';
       const titulo = resumoDoBloco(b);
       if (q && !normalizarBusca(`${num} ${titulo}`).includes(q)) continue;
-
-      const item = el('button', `estrutura-toc-item nivel-${nivel}`);
-      item.type = 'button';
-      item.dataset.id = b.id;
-      item.setAttribute('aria-selected', String(st.selecao === b.id));
-      if (b.tipo === TIPO_BLOCO.CAPA) {
-        item.append(el('span', 'estrutura-toc-badge', 'Capa'));
-      } else if (num) {
-        item.append(el('span', 'estrutura-toc-num', num));
-      }
-      item.append(el('span', 'estrutura-toc-tit', titulo));
-      const pag = mapaPag.get(b.id);
-      if (pag) item.append(el('span', 'estrutura-toc-pag', `p. ${pag}`));
-      item.addEventListener('click', () => selecionarBloco(b.id));
-      frag.append(item);
-      total += 1;
+      itemDoSumario({
+        id: b.id,
+        nivel,
+        numero: num,
+        titulo,
+        pagina: mapaPag.get(b.id),
+        capa: b.tipo === TIPO_BLOCO.CAPA,
+        selecionado: st.selecao === b.id,
+        aoClicar: () => selecionarBloco(b.id),
+      });
     }
+
     elVista!.textContent = '';
     if (!total) {
       elVista!.append(el('p', 'estrutura-vazio', q ? 'Nenhum título encontrado.' : 'Sem títulos neste documento.'));

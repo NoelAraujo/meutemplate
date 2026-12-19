@@ -5,6 +5,8 @@
  */
 import { trechoDoCampo } from './latex-campos.mts';
 import { indexar, type Local } from './latex-indice.mts';
+import { entradasDoSumarioLatex, marcadoresDosBlocos } from '../latex/sumario.mts';
+import { textoSimples } from '../inline.ts';
 import * as st from '../state.ts';
 import { noModoColaborativo } from '../cola/modo.ts';
 import { abrirCadeia, fecharCadeia, medir } from '../perf.mts';
@@ -710,12 +712,40 @@ export function iniciarModoLatex(deps: Dependencias): void {
     selecionarDoCursor(true);
   }
 
+  /** Contorno do documento posicional: os títulos vieram do parser e apontam para o bloco no .tex gerado. */
+  type ItemContorno = Local & { texto: string; nivel: number };
+  function contornoDoDocumento(): ItemContorno[] {
+    const originais: ItemContorno[] = indice.contorno;
+    if (!st.doc.metadadosAcademicos?.folhasLatex) return originais;
+    const entradas = entradasDoSumarioLatex(st.doc.metadadosAcademicos, st.doc.blocks);
+    if (!entradas.length) return originais;
+    const marcadores = marcadoresDosBlocos(fontes);
+    const ordemDosArquivos = new Map([...fontes.keys()].map((arquivo, i) => [arquivo, i]));
+    const extras: ItemContorno[] = [];
+    for (const entrada of entradas) {
+      if (!entrada.blocoId) continue;
+      const local = marcadores.get(entrada.blocoId);
+      if (!local) continue;
+      extras.push({
+        ...local,
+        texto: textoSimples(entrada.titulo) || '(sem título)',
+        nivel: Math.max(0, entrada.nivel - 1),
+      });
+    }
+    if (!extras.length) return originais;
+    return [...originais, ...extras].sort((a, b) =>
+      (ordemDosArquivos.get(a.arquivo) ?? Number.MAX_SAFE_INTEGER)
+      - (ordemDosArquivos.get(b.arquivo) ?? Number.MAX_SAFE_INTEGER)
+      || a.pos - b.pos);
+  }
+
   function atualizarIndice(): void {
     clearTimeout(timerIndice);
     fontes.set(caminhoAtual, codigo.value);
     indice = indexar(fontes);
+    const contorno = contornoDoDocumento();
     listas[0].querySelector('span')!.textContent = String(indice.problemas.length);
-    [indice.problemas, indice.contorno].forEach((itens, i) => {
+    [indice.problemas, contorno].forEach((itens, i) => {
       const caixa = listas[i].querySelector('div')!;
       const pais: { nivel: number; fechado: boolean }[] = [];
       const botoes = itens.map((item, indiceItem) => {

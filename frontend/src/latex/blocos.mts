@@ -7,6 +7,7 @@ import { tipoPretextualDoPerfil } from '../perfis/pretextual-do-perfil.mts';
 import { esquemaPosTextual } from '../perfis/pos-textuais.mts';
 import { PASTA_TIKZ } from './imagens.mts';
 import { textoDeCampo } from './marcacao.mts';
+import { CHAVE_SUMARIO_LATEX, extrairSumarioLatex, serializarSumarioLatex } from './sumario.mts';
 import { LARGURA_DO_TEXTO_CM, percentualDaFracao } from './texto.mts';
 import { normalizarRotuloLatex } from './rotulo.mts';
 import { avisosDeCitacoes, referenciasDeBibTeX } from './bibliografia.mts';
@@ -260,6 +261,12 @@ export function blocosDoProjeto(projeto: ProjetoLatex, gerarId: GerarId): Result
     ...bibliografia.avisos,
     ...avisosDeCitacoes(projeto.citacoes, bibliografia.referencias, projeto.nociteTodos),
   );
+  // A importação compilada troca estes blocos por parágrafos posicionais; guardar
+  // os títulos aqui é o que permite ao Sumário/Contorno reencontrá-los depois.
+  const sumario = extrairSumarioLatex(resultado.blocks, resultado.origensBlocos);
+  // Sempre grava a chave (mesmo vazia): ao importar por cima de outro projeto, o
+  // metadado antigo não pode sobrar no documento novo.
+  resultado.metadados = { ...(resultado.metadados ?? {}), [CHAVE_SUMARIO_LATEX]: serializarSumarioLatex(sumario) };
   return resultado;
 }
 
