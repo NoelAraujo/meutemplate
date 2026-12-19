@@ -14,6 +14,7 @@
 import { medir } from './perf.mts';
 import { TIPO_BLOCO, TIPO_LINHA_PRANCHA } from './constants.ts';
 import { PERFIL_PADRAO, VERSAO_PERFIL } from './perfis/documento.mts';
+import { acompanharTexto } from './latex/paragrafo-impresso.mts';
 import { areasDaFolha, folhaDoBloco } from './ui/inspetor-folha.mts';
 
 export interface BlocoEstado {
@@ -442,9 +443,9 @@ function aplicarDados(id: string | null | undefined, campo: string, valor: unkno
       return true;
     }
   }
-  // Linha de página compilada: a largura medida no PDF é a do texto original.
+  // Página compilada: cada trecho impresso acompanha o seu pedaço do texto.
   if (campo === 'texto' && b.dados.posLatex && valor !== b.dados.texto) {
-    b.dados.posLatex = { original: b.dados.texto, ...(b.dados.posLatex as Record<string, unknown>) };
+    b.dados.posLatex = acompanharTexto(b.dados.posLatex as Parameters<typeof acompanharTexto>[0], String(b.dados.texto ?? ''), String(valor ?? ''));
   }
   b.dados[campo] = valor;
   return true;

@@ -1268,10 +1268,15 @@ export function iniciarModoLatex(deps: Dependencias): void {
       destacarCampoInicial(campo, faixa);
       return;
     }
-    const el = alvo?.closest('[data-id][data-nome]');
-    const id = el?.getAttribute('data-id');
+    const bloco = alvo?.closest('[data-id][data-nome]');
+    const id = bloco?.getAttribute('data-id');
     const texto = faixa ? faixa.toString().replace(/\s+/gu, ' ').trim() : '';
-    const trecho = id ? editor.faixas().find((f) => f.id === id) : undefined;
+    // Num parágrafo compilado, o trecho impresso em que a seleção está diz o lugar com mais exatidão.
+    const peca = alvo?.closest<HTMLElement>('[data-peca]');
+    const origem = peca?.contains(faixa!.endContainer) ? vivo.trechoDaLinha(peca.dataset.peca!) : undefined;
+    const el = origem ? peca : bloco;
+    const trecho = origem ? (origem.arquivo === caminhoAtual ? origem : undefined)
+      : id ? vivo.trechoDaLinha(id) ?? editor.faixas().find((f) => f.id === id) : undefined;
     if (!faixa || !el || !texto || !trecho) { editor.destacarSelecao(null); return; }
     const escapado = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
     const antes = document.createRange();

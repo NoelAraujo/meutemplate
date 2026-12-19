@@ -11,6 +11,7 @@ import {
 } from '../latex/projeto-vivo.mts';
 import { trechoImpresso } from '../latex/captura-argumentos.mts';
 import { codigoNaLinha, deslocarFonte, deslocarMapa, diferenca, linhaNoCodigo, linhasDaFonte, mapearLinhas, type FonteDaLinha, type LinhaImpressa, type Trecho } from '../latex/linhas-impressas.mts';
+import { blocoDaPeca, pecasDoBloco, reunirParagrafos, trocarPecas, type Peca, type Posicao } from '../latex/paragrafo-impresso.mts';
 import type { Faixa } from '../latex/faixas.mts';
 import { mimeDaImagem, MIME_TIKZ } from '../latex/imagens.mts';
 import type { FonteLinha } from '../latex/projeto.mts';
@@ -37,9 +38,10 @@ export function criarProjetoVivo(aoChegarImagem: () => void) {
   let vista: Map<string, string | undefined> | null = null;
   let incompleto = false;
   let recusados = new Set<string>();
-  /** Nas páginas compiladas cada bloco é uma linha impressa; guarda o texto dela para ver o que mudou. */
+  /** O texto de cada trecho impresso das páginas compiladas, e o de cada parágrafo, para ver o que mudou. */
   let linhas = new Map<string, string>();
-  /** De que trecho do `.tex` veio cada linha impressa; refeito quando algum texto muda. */
+  let paragrafos = new Map<string, string>();
+  /** De que ponto do `.tex` veio cada trecho impresso; refeito quando algum texto muda. */
   let mapa: Map<string, Trecho> | null = null;
   let preparando = false;
   const semConversao = new Set<string>();
@@ -72,24 +74,55 @@ export function criarProjetoVivo(aoChegarImagem: () => void) {
     vista = textos();
     anotar({ origensBlocos: origensDe(novos) });
   };
+  const retratar = (bloco: st.BlocoEstado): void => {
+    const pecas = pecasDoBloco(bloco);
+    for (const { id, texto } of pecas) linhas.set(id, texto);
+    if (pecas.length) paragrafos.set(bloco.id, String(bloco.dados.texto ?? ''));
+  };
   const retratarLinhas = (): void => {
-    linhas = new Map(st.doc.blocks.filter((b) => b.dados.posLatex).map((b) => [b.id, String(b.dados.texto ?? '')]));
+    linhas = new Map();
+    paragrafos = new Map();
+    st.doc.blocks.forEach(retratar);
     mapa = null;
   };
   const mapaDasLinhas = (): Map<string, Trecho> => {
-    mapa ??= mapearLinhas(st.doc.blocks.flatMap((b): LinhaImpressa[] => (linhas.has(b.id)
-      ? [{ id: b.id, texto: linhas.get(b.id)!, ...(b.dados.posLatex as Pick<LinhaImpressa, 'par' | 'glifos' | 'pagina' | 'y' | 'fonte' | 'hifen'>) }] : [])), textos(), principal());
+    mapa ??= mapearLinhas(st.doc.blocks.flatMap(pecasDoBloco).filter(({ id }) => linhas.has(id))
+      .map(({ id, pos: { par, glifos, pagina, y, fonte, hifen } }): LinhaImpressa => ({ id, texto: linhas.get(id)!, par, glifos, pagina, y, fonte, hifen })), textos(), principal());
     return mapa;
+  };
+  /** De onde veio o parágrafo inteiro: do primeiro ao último trecho dele no mesmo arquivo. */
+  const trechoDoParagrafo = (bloco: st.BlocoEstado, achar: (id: string) => Trecho | undefined): Trecho | undefined => {
+    const trechos = pecasDoBloco(bloco).map(({ id }) => achar(id)).filter((t) => t !== undefined);
+    if (trechos.length < 2) return trechos[0];
+    const { arquivo } = trechos[0];
+    const juntos = trechos.filter((t) => t.arquivo === arquivo);
+    return { arquivo, de: Math.min(...juntos.map(({ de }) => de)), ate: Math.max(...juntos.map(({ ate }) => ate)) };
   };
   /** Mantém a origem das linhas impressas em dia quando o arquivo ganha ou perde linhas. */
   const acompanhar = (blocos: st.BlocoEstado[], caminho: string, antes: string, depois: string): st.BlocoEstado[] => blocos.map((bloco) => {
-    const pos = bloco.dados.posLatex as { fonte?: FonteDaLinha } | undefined;
-    if (!pos?.fonte) return bloco;
-    const fonte = deslocarFonte(pos.fonte, caminho, antes, depois);
-    return fonte === pos.fonte ? bloco : { ...bloco, dados: { ...bloco.dados, posLatex: { ...pos, fonte } } };
+    const pos = bloco.dados.posLatex as (Posicao & { pecas?: Peca[] }) | undefined;
+    if (!pos) return bloco;
+    const mover = <T extends { fonte?: FonteDaLinha }>(parte: T): T => {
+      const fonte = parte.fonte && deslocarFonte(parte.fonte, caminho, antes, depois);
+      return fonte === parte.fonte ? parte : { ...parte, fonte };
+    };
+    const pecas = pos.pecas?.map(mover);
+    const posLatex = pecas?.some((peca, i) => peca !== pos.pecas![i]) ? { ...pos, pecas } : mover(pos);
+    return posLatex === pos ? bloco : { ...bloco, dados: { ...bloco.dados, posLatex } };
   });
+  /** Leva ao documento o texto novo de alguns trechos impressos. */
+  const escreverPecas = (novos: ReadonlyMap<string, string>): void => {
+    for (const id of new Set([...novos.keys()].map(blocoDaPeca))) {
+      const bloco = st.doc.blocks.find((b) => b.id === id);
+      if (!bloco) continue;
+      const { texto, posLatex } = trocarPecas(bloco, novos);
+      st.updateDados(id, 'texto', texto);
+      st.updateDados(id, 'posLatex', posLatex);
+      retratar(bloco);
+    }
+  };
   /** Compilado antes de o compilador informar a origem das linhas: basta recompilar uma vez. */
-  const semOrigem = (): boolean => !st.doc.blocks.some((b) => (b.dados.posLatex as { fonte?: unknown } | undefined)?.fonte);
+  const semOrigem = (): boolean => !st.doc.blocks.some((b) => pecasDoBloco(b).some(({ pos }) => pos.fonte));
   /** O primeiro arquivo que mudou e o trecho novo dele. */
   const ondeMudou = (antes: Map<string, string | undefined>): Trecho | undefined => {
     for (const [arquivo, texto] of textos()) {
@@ -107,7 +140,14 @@ export function criarProjetoVivo(aoChegarImagem: () => void) {
     if (vista && iguais(vista, agora)) return false;
     vista = agora;
     recusados = new Set();
-    if (compilado()) { retratarLinhas(); return false; }
+    if (compilado()) {
+      // Projeto importado quando cada linha impressa era um bloco.
+      const reunidos = reunirParagrafos(st.doc.blocks);
+      const juntou = reunidos !== st.doc.blocks;
+      if (juntou) guardar(reunidos);
+      retratarLinhas();
+      return juntou;
+    }
     let leitura: Leitura;
     try { leitura = ler(); } catch { incompleto = true; return false; }
     const casados = casarPorOrigem(leitura.blocos, st.doc.blocks, importacao().origensBlocos ?? {});
@@ -175,18 +215,28 @@ export function criarProjetoVivo(aoChegarImagem: () => void) {
       if (!compilado()) return incompleto ? [] : faixasDosLidos(lidos, caminho, texto);
       // Sumário e cabeçalhos repetem trechos do corpo: no editor, cada ponto do código é de uma linha só.
       let fim = -1;
-      return [...mapaDasLinhas()].filter(([, t]) => t.arquivo === caminho).map(([id, { de, ate }]) => ({ id, de, ate }))
-        .sort((a, b) => a.de - b.de || b.ate - a.ate)
-        .filter((faixa) => { if (faixa.de < fim) return false; fim = faixa.ate; return true; });
+      const faixas: Faixa[] = [];
+      for (const faixa of [...mapaDasLinhas()].filter(([, t]) => t.arquivo === caminho).map(([id, { de, ate }]) => ({ id: blocoDaPeca(id), de, ate }))
+        .sort((a, b) => a.de - b.de || b.ate - a.ate)) {
+        if (faixa.de < fim) continue;
+        fim = faixa.ate;
+        // As linhas seguidas de um parágrafo são uma faixa só; uma nota de rodapé no meio dele o divide.
+        if (faixas.at(-1)?.id === faixa.id) faixas.at(-1)!.ate = fim; else faixas.push(faixa);
+      }
+      return faixas;
     },
     arquivoDoBloco(id: string): string | null {
       return (compilado() ? this.trechoDaLinha(id)?.arquivo : lidos.find((b) => b.id === id)?.fonte?.arquivo) ?? null;
     },
-    /** O trecho de uma linha impressa, inclusive as que repetem um título no sumário. */
+    /** De onde veio um parágrafo, ou só um trecho impresso dele, inclusive os que repetem um título no sumário. */
     trechoDaLinha(id: string): Trecho | undefined {
-      if (!compilado()) return undefined;
-      const fonte = (st.doc.blocks.find((b) => b.id === id)?.dados.posLatex as { fonte?: FonteDaLinha } | undefined)?.fonte;
-      return trechoImpresso(id, mapaDasLinhas(), linhas, textos()) ?? (fonte && linhasDaFonte(fonte, textos()));
+      const bloco = compilado() ? st.doc.blocks.find((b) => b.id === blocoDaPeca(id)) : undefined;
+      if (!bloco) return undefined;
+      const arquivos = textos();
+      const achado = trechoDoParagrafo(bloco, (peca) => (id === bloco.id || id === peca ? trechoImpresso(peca, mapaDasLinhas(), linhas, arquivos) : undefined));
+      if (achado) return achado;
+      const fonte = pecasDoBloco(bloco).find((peca) => peca.pos.fonte && (id === bloco.id || id === peca.id))?.pos.fonte;
+      return fonte && linhasDaFonte(fonte, arquivos);
     },
     /** Código → folha. */
     escrever(caminho: string, texto: string): Resultado {
@@ -194,22 +244,25 @@ export function criarProjetoVivo(aoChegarImagem: () => void) {
       const antes = arquivosDoProjeto(st.doc.blocks).get(caminho)?.texto;
       if (antes === texto) return NADA;
       const linha = compilado() && antes !== undefined ? codigoNaLinha(antes, texto, caminho, mapaDasLinhas(), linhas) : null;
+      // A mudança atravessa linhas impressas: procura no parágrafo inteiro.
+      const paragrafo = !linha && compilado() && antes !== undefined ? codigoNaLinha(antes, texto, caminho, new Map(st.doc.blocks.flatMap((b) => {
+        const trecho = paragrafos.has(b.id) && trechoDoParagrafo(b, (id) => mapa?.get(id));
+        return trecho ? [[b.id, trecho]] : [];
+      })), paragrafos) : null;
       const blocos = escreverArquivo(st.doc.blocks, caminho, texto);
       guardar(compilado() && antes !== undefined ? acompanhar(blocos, caminho, antes, texto) : blocos);
       if (mapa && antes !== undefined) mapa = deslocarMapa(mapa, caminho, antes, texto);
       if (linha) {
-        for (const id of linha.limpar ?? []) {
-          if (!linhas.get(id)) continue;
-          st.updateDados(id, 'texto', '');
-          linhas.set(id, '');
-        }
-        st.updateDados(linha.id, 'texto', linha.texto);
-        linhas.set(linha.id, linha.texto);
+        escreverPecas(new Map([...(linha.limpar ?? []).map((id): [string, string] => [id, '']), [linha.id, linha.texto]]));
         const trecho = mapa?.get(linha.id);
         if (trecho) mapa!.set(linha.id, { ...trecho, vazioEm: linha.vazioEm });
       }
+      if (paragrafo) {
+        st.updateDados(paragrafo.id, 'texto', paragrafo.texto);
+        retratar(st.doc.blocks.find((b) => b.id === paragrafo.id)!);
+      }
       const r = reler();
-      return linha ? { ...r, folhaMudou: true } : r;
+      return linha || paragrafo ? { ...r, folhaMudou: true } : r;
     },
     /** Arquivo criado, renomeado, movido ou excluído. */
     trocarArquivos(blocos: st.BlocoEstado[], novoPrincipal?: string): Resultado {
@@ -229,17 +282,22 @@ export function criarProjetoVivo(aoChegarImagem: () => void) {
         let blocos = st.doc.blocks;
         const avisos: string[] = [];
         for (const bloco of st.doc.blocks) {
-          const antes = linhas.get(bloco.id);
+          const antes = paragrafos.get(bloco.id);
           const agora = String(bloco.dados.texto ?? '');
           if (antes === undefined || antes.trim() === agora.trim()) continue;
-          const troca = linhaNoCodigo(new Map([...arquivosDoProjeto(blocos)].map(([c, a]) => [c, a.texto])), antes, agora,
-            blocos === st.doc.blocks ? trechoImpresso(bloco.id, mapaDasLinhas(), linhas, antesDaFolha) : undefined);
+          const fontes = new Map([...arquivosDoProjeto(blocos)].map(([c, a]) => [c, a.texto]));
+          const origem = (id: string): Trecho | undefined => (blocos === st.doc.blocks ? trechoImpresso(id, mapaDasLinhas(), linhas, antesDaFolha) : undefined);
+          const mudadas = pecasDoBloco(bloco).filter(({ id, texto }) => linhas.get(id) !== texto);
+          const onde = mudadas.length === 1 ? origem(mudadas[0].id) : undefined;
+          // Dentro de um trecho impresso, o lugar é exato; se a edição atravessa linhas, vale o parágrafo.
+          const troca = (onde && linhaNoCodigo(fontes, linhas.get(mudadas[0].id)!, mudadas[0].texto, onde))
+            ?? linhaNoCodigo(fontes, antes, agora, trechoDoParagrafo(bloco, origem));
           if (troca) {
             const fonte = arquivosDoProjeto(blocos).get(troca.arquivo)!.texto!;
             blocos = escreverArquivo(blocos, troca.arquivo, fonte.slice(0, troca.de) + troca.texto + fonte.slice(troca.ate));
           }
           else { recusados.add(bloco.id); avisos.push('Não encontrei no .tex de onde vem esta linha. Faça a edição no código.'); }
-          linhas.set(bloco.id, agora);
+          retratar(bloco);
         }
         const codigoMudou = blocos !== st.doc.blocks;
         if (codigoMudou) {

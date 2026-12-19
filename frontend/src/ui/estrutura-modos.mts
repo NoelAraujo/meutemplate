@@ -12,6 +12,7 @@ import { textoSimples } from '../inline.ts';
 import { htmlMatematica } from '../matematica.ts';
 import { linhasComFigura } from '../blocks/prancha.mts';
 import { entradasDoSumarioLatex, type EntradaSumarioLatex } from '../latex/sumario.mts';
+import { pecasDoBloco } from '../latex/paragrafo-impresso.mts';
 import { numerarBlocos } from '../paginar/numeracao.ts';
 import type { PaginaFinal } from '../paginar.ts';
 
@@ -110,8 +111,14 @@ function resumoDoBloco(b: BlocoEstado): string {
 
 // Nas folhas posicionadas, vincule a entrada ao trecho que a pessoa pode selecionar.
 function elementosDoDocumento(): BlocoEstado[] {
-  const blocos = st.doc.blocks;
-  if (!st.doc.metadadosAcademicos?.folhasLatex) return blocos;
+  if (!st.doc.metadadosAcademicos?.folhasLatex) return st.doc.blocks;
+  // Uma fórmula é um trecho do parágrafo; a legenda é o parágrafo inteiro.
+  const inteiros = new Map(st.doc.blocks.map((b) => [b.id, String(b.dados.texto ?? '').trim()]));
+  const legendados = new Set<string>();
+  const blocos = st.doc.blocks.flatMap((b): BlocoEstado[] => {
+    const pecas = pecasDoBloco(b);
+    return pecas.length < 2 ? [b] : pecas.map(({ texto, pos: posLatex }) => ({ ...b, dados: { texto, posLatex } }));
+  });
   const pos = (b: BlocoEstado) => b.dados.posLatex as { pagina: number; y: number; x: number; formula?: number; latex?: string };
   const temFonte = blocos.some(b => pos(b)?.latex);
   const ilustradas = new Set(blocos.filter(b => b.tipo === TIPO_BLOCO.FIGURA).map(b => pos(b)?.pagina));
@@ -120,9 +127,11 @@ function elementosDoDocumento(): BlocoEstado[] {
     const p = pos(b);
     if (!p || b.tipo !== TIPO_BLOCO.PARAGRAFO) { elementos.push(b); continue; }
     const texto = String(b.dados.texto ?? '').trim();
-    const tabela = /^(Table|Tabela|Quadro)\s+[\d.]+\s*[:–—-]/iu.test(texto);
-    if (tabela || (!ilustradas.has(p.pagina) && /^(Figure|Figura|Fig\.)\s+[\d.]+\s*[:–—-]/iu.test(texto))) {
-      elementos.push({ ...b, tipo: tabela ? TIPO_BLOCO.TABELA : TIPO_BLOCO.FIGURA, dados: { legenda: texto } });
+    const legenda = legendados.has(b.id) ? '' : inteiros.get(b.id)!;
+    legendados.add(b.id);
+    const tabela = /^(Table|Tabela|Quadro)\s+[\d.]+\s*[:–—-]/iu.test(legenda);
+    if (tabela || (!ilustradas.has(p.pagina) && /^(Figure|Figura|Fig\.)\s+[\d.]+\s*[:–—-]/iu.test(legenda))) {
+      elementos.push({ ...b, tipo: tabela ? TIPO_BLOCO.TABELA : TIPO_BLOCO.FIGURA, dados: { legenda } });
     }
     if (p.latex) {
       elementos.push({ ...b, tipo: TIPO_BLOCO.EQUACAO, dados: { latex: p.latex } });

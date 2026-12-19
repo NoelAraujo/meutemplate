@@ -53,6 +53,7 @@ import { ehProjetoAnalisado } from '../latex/projeto.mts';
 import type { ProjetoLatex } from '../latex/projeto.mts';
 import { gerarCss, escoparCss } from '../latex/estilo.mts';
 import { blocosDosArquivos, ehEstrutural, temArquivosOriginais, zipDoProjeto } from '../latex/arquivos-projeto.mts';
+import { reunirParagrafos } from '../latex/paragrafo-impresso.mts';
 import { chaveDaImagem } from '../latex/projeto-vivo.mts';
 import { guardarImagensImportadas } from './importar-latex-imagens.mts';
 import { registrarDiagnostico } from '../diagnostico.mts';
@@ -2156,7 +2157,7 @@ function prepararImportacaoCompilada(
       projeto: analise,
       css: css.replace('text-indent: var(--recuo)', 'text-indent: 0pt'),
       perfilCss: 'pagina-limpa',
-      convertido: { ...convertido, blocks, origensBlocos: {},
+      convertido: { ...convertido, blocks: reunirParagrafos(blocks), origensBlocos: {},
         metadados: { ...convertido.metadados, folhasLatex: String(dados.pages.length),
           tracosLatex: JSON.stringify(dados.pages.map((p: { rules?: number[][] }) => p.rules ?? [])) } },
     };

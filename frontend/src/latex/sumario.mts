@@ -10,6 +10,7 @@
  * Módulo puro: não toca no DOM nem no estado. Recebe os blocos e o metadado.
  */
 import { TIPO_BLOCO } from '../constants.ts';
+import { pecasDoBloco } from './paragrafo-impresso.mts';
 
 export const CHAVE_SUMARIO_LATEX = 'sumarioLatex';
 
@@ -121,19 +122,16 @@ function numeroDaFonte(valor: unknown): number {
 
 function montarLinhas(blocos: readonly BlocoComPosicao[]): Linha[] {
   const porPagina = new Map<number, Fragmento[]>();
-  for (const bloco of blocos) {
-    if (bloco.tipo !== TIPO_BLOCO.PARAGRAFO) continue;
-    const pos = bloco.dados?.posLatex as Record<string, unknown> | undefined;
-    if (!pos || pos.latex) continue;
+  for (const { texto, pos, id } of blocos.flatMap((bloco) => pecasDoBloco(bloco).map((peca) => ({ ...peca, id: bloco.id })))) {
+    if (pos.latex) continue;
     const pagina = numeroDaFonte(pos.pagina);
     const x = numeroDaFonte(pos.x);
     const y = numeroDaFonte(pos.y);
     const size = numeroDaFonte(pos.size);
     if (![pagina, x, y, size].every(Number.isFinite)) continue;
-    const texto = String(bloco.dados.texto ?? '');
     if (!texto.trim()) continue;
     const lista = porPagina.get(pagina) ?? [];
-    lista.push({ id: bloco.id, x, y, size, bold: !!pos.bold, texto });
+    lista.push({ id, x, y, size, bold: !!pos.bold, texto });
     porPagina.set(pagina, lista);
   }
   const linhas: Linha[] = [];
@@ -156,14 +154,12 @@ function montarLinhas(blocos: readonly BlocoComPosicao[]): Linha[] {
 
 function tamanhoDoCorpo(blocos: readonly BlocoComPosicao[]): number {
   const contagem = new Map<number, { linhas: number; caracteres: number }>();
-  for (const bloco of blocos) {
-    if (bloco.tipo !== TIPO_BLOCO.PARAGRAFO) continue;
-    const pos = bloco.dados?.posLatex as Record<string, unknown> | undefined;
-    const size = numeroDaFonte(pos?.size);
+  for (const { texto, pos } of blocos.flatMap(pecasDoBloco)) {
+    const size = numeroDaFonte(pos.size);
     if (!Number.isFinite(size)) continue;
     const atual = contagem.get(size) ?? { linhas: 0, caracteres: 0 };
     atual.linhas += 1;
-    atual.caracteres += String(bloco.dados.texto ?? '').length;
+    atual.caracteres += texto.length;
     contagem.set(size, atual);
   }
   let melhor = 0;

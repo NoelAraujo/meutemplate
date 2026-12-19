@@ -1,5 +1,3 @@
-import { paragrafosEditados } from './latex/paragrafo-impresso.mts';
-import { esc } from './blocks/registry/comum.ts';
 import { avaliarLimiteFapesp, avisoLimiteFapesp, type LimiteFapesp } from './perfis/limite-fapesp.mts';
 // filepath: web/src/paginar.ts
 // ============================================================================
@@ -38,6 +36,7 @@ import { escolhaDeCitacao, estiloDeCitacao } from './perfis/estilo-citacao.mts';
 import { frenteVersoAtivo, montarCapitulos } from './paginar/capitulos.ts';
 import { montarPaginas, numerarFolios } from './paginar/paginas.ts';
 import { preencherIndice } from './paginar/indice.ts';
+import { htmlDasFolhasLatex } from './paginar/folhas-latex.ts';
 import { atualizarPaginasReferenciadas } from './perfis/pretextuais-ita.mts';
 import { COLUNA } from './constants.ts';
 import { medir as medirPerf } from './perf.mts';
@@ -111,74 +110,10 @@ export function paginar(doc: any, registry: any, { composicao = 'duas-colunas' }
   const total = Number(docVisivel.metadadosAcademicos?.folhasLatex);
   const temPosicaoLatex = (b: any) => !!b.dados?.posLatex;
   if (Number.isInteger(total) && total > 0 && total <= 500 && docVisivel.blocks.some(temPosicaoLatex)) {
-    const paginas = Array.from({ length: total }, (_, i) => ({
-      numero: i + 1, paridade: paridadeDaFolha(i + 1), semFolio: true, htmlLatex: '',
+    const paginas = htmlDasFolhasLatex(docVisivel.blocks, total, docVisivel.metadadosAcademicos?.tracosLatex, ctx, registry).map((htmlLatex, i) => ({
+      numero: i + 1, paridade: paridadeDaFolha(i + 1), semFolio: true, htmlLatex,
       texto: { itens: [], rodape: [] }, nota: { itens: [], rodape: [] },
-    }));
-    const tracos = docVisivel.metadadosAcademicos?.tracosLatex;
-    if (typeof tracos === 'string') {
-      let folhas;
-      try { folhas = JSON.parse(tracos); } catch { folhas = []; }
-      paginas.forEach((pagina, i) => {
-        if (!Array.isArray(folhas?.[i])) return;
-        for (const linha of folhas[i]) {
-          if (!Array.isArray(linha) || linha.length !== 4 || !linha.every(Number.isFinite)) continue;
-          const [x,y,w,h] = linha;
-          pagina.htmlLatex += '<span aria-hidden="true" style="position:absolute;pointer-events:none;background:currentColor;left:'
-            + x + 'pt;top:' + y + 'pt;width:' + w + 'pt;height:' + h + 'pt"></span>';
-        }
-      });
-    }
-    // Parágrafo editado na prévia volta a correr dentro da coluna (ver `paragrafo-impresso.mts`).
-    const editados = paragrafosEditados(docVisivel.blocks.flatMap((b: any) => (b.tipo === 'paragrafo' && b.dados.posLatex?.width > 0
-      ? [{ id: b.id, texto: String(b.dados.texto ?? ''), pos: b.dados.posLatex }] : [])));
-    const emFluxo = new Map(editados.flatMap((p) => p.partes.map((parte) => [parte.id, { ...parte, html: '', familia: '', corpo: '' }] as const)));
-    for (const bloco of docVisivel.blocks) {
-      if (!temPosicaoLatex(bloco)) continue;
-      const { pagina, x, y, size, width, color, font, bold, smallcaps, italico, mono } = bloco.dados.posLatex;
-      if (bloco.tipo === 'figura' && Number.isInteger(pagina) && paginas[pagina]) {
-        const { w, h } = bloco.dados.posLatex;
-        if ([x,y,w,h].every(Number.isFinite) && /^imagens\/[a-zA-Z0-9_.-]+$/u.test(bloco.dados.imagem)) {
-          paginas[pagina].htmlLatex += '<figure class="figura" data-id="' + esc(bloco.id)
-            + '" style="position:absolute;margin:0;left:' + x + 'pt;top:' + y + 'pt;width:' + w + 'pt;height:' + h
-            + 'pt"><img style="width:100%;height:100%" src="' + esc(bloco.dados.imagem)
-            + '" alt="' + esc(bloco.dados.legenda) + '"></figure>';
-        }
-        continue;
-      }
-      if (![x,y,size].every(Number.isFinite) || !Number.isInteger(pagina) || !paginas[pagina]) continue;
-      const html = registry.paragrafo.fatias(bloco, ctx).map((f: any) => f.html).join('');
-      const fonte = typeof font === 'string' ? font : '';
-      const familia = /cursor/i.test(fonte) ? 'cursor'
-        : mono || /(?:mono|cmtt|lmtt)/i.test(fonte) ? 'mono'
-        : /(?:palladio|palatino|pagella|ppl|qpl|pazo)/i.test(fonte) ? 'palatino'
-        : /(?:nimbussan|helvetica|heros|phv|qhv)/i.test(fonte) ? 'sans'
-        : /(?:cmr|lmr|latinmodernroman)/i.test(fonte) ? 'romana' : '';
-      const estilo = 'left:' + x + 'pt;--base-latex:' + y + 'pt;--altura-base-latex:' + (size * .83)
-        + 'pt;font-size:calc(var(--corpo) * ' + size / 9.9626 + ');'
-        + (typeof color === 'string' && /^[a-f0-9]{6}$/i.test(color) ? 'color:#' + color + ';' : '')
-        + (italico ? 'font-style:italic;' : '') + (bold ? 'font-weight:700;' : '')
-        + (smallcaps ? 'font-variant-caps:small-caps;' : '')
-        + (fonte.includes('+onum') ? 'font-variant-numeric:oldstyle-nums;' : '');
-      const largura = Number.isFinite(width) && width > 0 ? ' data-largura-latex="' + width + '"' : '';
-      const { original, hifen } = bloco.dados.posLatex;
-      const editada = (typeof original === 'string' && original !== bloco.dados.texto
-        ? ' data-original-latex="' + esc(original) + '"' : '')
-        + (hifen ? ' data-hifen' : '');
-      const parte = emFluxo.get(bloco.id);
-      const marcacao = '<div class="linha-latex" data-fonte-latex="' + familia + '"'
-        + largura + editada + ' style="' + estilo + (parte?.sobe ? 'vertical-align:' + parte.sobe + 'pt;' : '') + '">' + html + '</div>';
-      if (parte) Object.assign(parte, { html: marcacao, familia, corpo: 'font-size:calc(var(--corpo) * ' + size / 9.9626 + ');' });
-      else paginas[pagina].htmlLatex += marcacao;
-    }
-    for (const p of editados) {
-      if (!paginas[p.pagina]) continue;
-      const base = emFluxo.get(p.base)!;
-      paginas[p.pagina].htmlLatex += '<div class="par-latex" data-fonte-latex="' + base.familia + '" data-altura-latex="' + p.linhas * p.entrelinha
-        + '" data-fim-latex="' + (p.y + (p.linhas - 1) * p.entrelinha) + '" style="left:' + p.x + 'pt;--base-latex:' + p.y + 'pt;width:' + p.largura
-        + 'pt;text-indent:' + p.recuo + 'pt;line-height:' + p.entrelinha + 'pt;text-align:' + p.alinhamento + ';' + base.corpo + '">'
-        + p.partes.map(({ id, espaco }) => (espaco ? ' ' : '') + emFluxo.get(id)!.html).join('') + '</div>';
-    }
+    })) as any[];
     // Quem não tem coordenadas precisa de fluxo próprio, sem deslocar as folhas importadas.
     const semCoordenadas = docVisivel.blocks.filter((b: any) => !temPosicaoLatex(b));
     if (semCoordenadas.length) {

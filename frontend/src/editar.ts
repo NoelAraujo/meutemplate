@@ -151,7 +151,8 @@ export function paraMarcacao(raiz: HTMLElement, notas: MapaNotas, literal = fals
     }
     const tag = elemento.tagName.toLowerCase();
     if (tag === 'br') { saida += '\n'; continue; }
-    const dentro = paraMarcacao(elemento, notas, literal, suave);
+    // Trecho de página compilada: o espaço na ponta dele separa palavras do parágrafo.
+    const dentro = paraMarcacao(elemento, notas, literal, suave || elemento.classList.contains('linha-latex'));
     if (tag === 'div' || tag === 'p') {
       // Limite de bloco no contenteditable: parágrafo novo (modo TeX) ou
       // simples quebra de linha (modo literal, onde cada linha é uma linha).

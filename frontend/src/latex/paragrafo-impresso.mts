@@ -1,194 +1,173 @@
 /**
- * Páginas compiladas guardam cada linha numa posição fixa. Quando a pessoa edita uma delas, o
- * parágrafo inteiro volta a correr: as linhas são reunidas e o navegador as quebra na largura da
- * coluna. É uma prévia; a paginação de verdade vem ao recompilar.
+ * Parágrafos das páginas compiladas.
  *
- * O compilador informa o parágrafo, a caixa de texto e a entrelinha (ver `backend/capture.lua`).
- * `paragrafosPelaPosicao` deduz isso das coordenadas, só para projetos compilados antes dessa informação.
+ * O PDF só conhece linhas. O compilador informa a que parágrafo cada uma pertence (ver
+ * `backend/capture.lua`), e aqui elas voltam a ser um bloco só: o texto corre inteiro no bloco, e cada
+ * trecho impresso fica como uma `Peca`, com a posição, a fonte e a origem no `.tex`. Sem edição, as
+ * peças são desenhadas onde o PDF as pôs; editado, o parágrafo volta a correr na largura da coluna, até
+ * recompilar.
  */
-export interface Posicao { pagina: number; x: number; y: number; width: number; size: number; original?: string;
-  par?: number; fila?: number; caixa?: [esquerda: number, direita: number, alinha: string, entrelinha: number]; hifen?: boolean }
-export interface LinhaPosta { id: string; texto: string; pos: Posicao }
-const editada = ({ texto, pos }: LinhaPosta): boolean => pos.original !== undefined && pos.original !== texto;
-interface Segmento { y: number; x0: number; x1: number; size: number; partes: LinhaPosta[] }
+import type { FonteDaLinha } from './linhas-impressas.mts';
 
-export interface ParagrafoImpresso {
+interface BlocoEstado { id: string; tipo: string; dados: Record<string, unknown> }
+
+export interface Posicao {
+  pagina: number; x: number; y: number; width: number; size: number;
+  /** O texto que o PDF traz, quando o do bloco já é outro. */
+  original?: string;
+  /** Parágrafo e linha do LaTeX; peças da mesma `fila` estão na mesma linha. */
+  par?: number; fila?: number;
+  caixa?: [esquerda: number, direita: number, alinha: string, entrelinha: number];
+  hifen?: boolean; fonte?: FonteDaLinha; glifos?: [number, number, number];
+  font?: string; color?: string; formula?: number; latex?: string;
+  bold?: boolean; italico?: boolean; mono?: boolean; smallcaps?: boolean;
+}
+/** `de` e `ate` são o lugar da peça no texto atual do bloco. */
+export interface Peca extends Posicao { original: string; de: number; ate: number }
+interface PosicaoDoBloco extends Posicao { pecas?: Peca[] }
+export interface PecaImpressa { id: string; texto: string; pos: Peca }
+
+const posicao = (dados: Record<string, unknown>): PosicaoDoBloco | undefined => dados.posLatex as PosicaoDoBloco | undefined;
+
+/** O id de uma peça aponta o bloco e a ordem dela nele. */
+export const blocoDaPeca = (id: string): string => id.split('#', 1)[0];
+
+/** As peças de um bloco compilado. Linha sozinha (título, célula) é uma peça só, com o id do bloco. */
+export function pecasDoBloco({ id, tipo, dados }: BlocoEstado): PecaImpressa[] {
+  const pos = posicao(dados);
+  if (!pos || tipo !== 'paragrafo') return [];
+  const texto = String(dados.texto ?? '');
+  if (!pos.pecas) return [{ id, texto, pos: { ...pos, original: pos.original ?? texto, de: 0, ate: texto.length } }];
+  return pos.pecas.map((peca, i) => ({ id: `${id}#${i}`, texto: texto.slice(peca.de, peca.ate), pos: peca }));
+}
+
+const editada = ({ texto, pos }: PecaImpressa): boolean => pos.original !== texto;
+const fim = ({ pos }: PecaImpressa): number => pos.x + pos.width;
+
+/** As linhas impressas, de cima para baixo, cada uma com as suas peças da esquerda para a direita. */
+function filasDe(pecas: readonly PecaImpressa[]): Array<{ partes: PecaImpressa[]; y: number; size: number; caixa: Posicao['caixa'] }> {
+  return [...Map.groupBy(pecas, ({ pos }) => pos.fila ?? 0)].sort((a, b) => a[0] - b[0]).map(([, partes]) => {
+    const maior = partes.reduce((a, b) => (b.pos.size > a.pos.size ? b : a));
+    return { partes: partes.sort((a, b) => a.pos.x - b.pos.x || a.pos.y - b.pos.y), y: maior.pos.y, size: maior.pos.size, caixa: maior.pos.caixa };
+  });
+}
+
+/** Junta num bloco só as linhas de cada parágrafo. Devolve a própria lista quando não há o que juntar. */
+export function reunirParagrafos<B extends BlocoEstado>(blocos: B[]): B[] {
+  const linhas = new Set(blocos.filter(({ tipo, dados }) => tipo === 'paragrafo' && posicao(dados)?.par && !posicao(dados)!.pecas));
+  const grupos = Map.groupBy(linhas, ({ dados }) => posicao(dados)!.par!);
+  if (grupos.size === linhas.size) return blocos;
+  return blocos.flatMap((bloco) => {
+    const grupo = linhas.has(bloco) ? grupos.get(posicao(bloco.dados)!.par!)! : [bloco];
+    if (grupo.length === 1) return [bloco];
+    if (grupo[0] !== bloco) return [];
+    let texto = '';
+    const pecas: Peca[] = [];
+    let anterior: PecaImpressa | undefined;
+    for (const { partes, size } of filasDe(grupo.flatMap(pecasDoBloco))) {
+      for (const [i, peca] of partes.entries()) {
+        // Entre linhas há espaço, salvo palavra partida; na mesma linha, quem diz é o vão impresso.
+        if (anterior && (i ? peca.pos.x - fim(anterior) > size * 0.15 : !anterior.pos.hifen && !/-\s*$/u.test(anterior.pos.original))) texto += ' ';
+        pecas.push({ ...peca.pos, de: texto.length, ate: texto.length + peca.texto.length });
+        texto += peca.texto;
+        anterior = peca;
+      }
+    }
+    const { pagina, x, y, width, size, par } = pecas[0];
+    return [{ ...bloco, dados: { ...bloco.dados, texto, posLatex: { pagina, x, y, width, size, par, pecas } } }];
+  });
+}
+
+/** O texto do bloco mudou: cada peça continua dona do seu pedaço, e o que é novo fica com a que estava ali. */
+export function acompanharTexto(pos: PosicaoDoBloco, antes: string, depois: string): PosicaoDoBloco {
+  if (!pos.pecas) return { original: antes, ...pos };
+  const max = Math.min(antes.length, depois.length);
+  let de = 0;
+  while (de < max && antes[de] === depois[de]) de += 1;
+  let sobra = 0;
+  while (sobra < max - de && antes[antes.length - 1 - sobra] === depois[depois.length - 1 - sobra]) sobra += 1;
+  const ateAntes = antes.length - sobra;
+  const ateDepois = depois.length - sobra;
+  let cursor = 0;
+  return { ...pos, pecas: pos.pecas.map((peca) => {
+    const inicio = Math.max(cursor, peca.de < ateAntes || peca.de === de ? Math.min(peca.de, de) : peca.de + ateDepois - ateAntes);
+    // Quem contém o começo da mudança fica com ela; as seguintes recomeçam depois.
+    const final = Math.max(inicio, peca.ate < de ? peca.ate : peca.ate < ateAntes ? ateDepois : peca.ate + ateDepois - ateAntes);
+    cursor = final;
+    return { ...peca, de: inicio, ate: final };
+  }) };
+}
+
+/** Troca o texto de algumas peças de um bloco e devolve os dados dele. */
+export function trocarPecas(bloco: BlocoEstado, novos: ReadonlyMap<string, string>): { texto: string; posLatex: PosicaoDoBloco } {
+  const antes = String(bloco.dados.texto ?? '');
+  const pos = posicao(bloco.dados)!;
+  if (!pos.pecas) {
+    const texto = novos.get(bloco.id) ?? antes;
+    return { texto, posLatex: texto === antes ? pos : { original: antes, ...pos } };
+  }
+  let texto = '';
+  let cursor = 0;
+  const pecas = pecasDoBloco(bloco).map(({ id, texto: atual, pos: peca }) => {
+    texto += antes.slice(cursor, peca.de);
+    cursor = peca.ate;
+    const de = texto.length;
+    texto += novos.get(id) ?? atual;
+    return { ...peca, de, ate: texto.length };
+  });
+  return { texto: texto + antes.slice(cursor), posLatex: { ...pos, pecas } };
+}
+
+export interface PedacoImpresso {
   pagina: number;
-  /** Pedaços na ordem de leitura; `espaco` separa do anterior, `sobe` é a altura de um expoente. */
-  partes: Array<{ id: string; espaco: boolean; sobe: number }>;
-  /** O pedaço que dá a fonte e o corpo do parágrafo. */
-  base: string;
-  x: number; y: number; largura: number; recuo: number; entrelinha: number; linhas: number;
+  partes: Array<PecaImpressa & { antes: string; depois: string; sobe: number }>;
+  /** O que separa este pedaço do anterior no texto do bloco; ausente no primeiro. */
+  continua?: string;
+  /** Foi editado: corre na coluna em vez de ficar nas posições do PDF. */
+  corre: boolean;
+  /** A peça que dá a fonte e o corpo. */
+  base: Peca;
+  x: number; y: number; largura: number; recuo: number; entrelinha: number; linhas: number; fim: number;
   alinhamento: 'left' | 'justify' | 'center' | 'right';
 }
 
-const fim = ({ pos }: LinhaPosta): number => pos.x + pos.width;
-const MARCADOR_DE_ITEM = /^\s*(?:[•·∙▪◦–—∗*-]|\(?[\p{L}\d]{1,3}[.)])(?:\s|$)/u;
-
-/** Junta os pedaços em linhas e as separa por coluna: texto, nota lateral, células. */
-function segmentosDaPagina(linhas: readonly LinhaPosta[]): Segmento[] {
-  const fileiras: Array<{ y: number; size: number; partes: LinhaPosta[] }> = [];
-  for (const linha of [...linhas].sort((a, b) => b.pos.size - a.pos.size)) {
-    const { x, y, size } = linha.pos;
-    const vizinha = fileiras.find((f) => Math.abs(f.y - y) <= 1 && size > f.size * 0.6)
-      // Expoente ou índice: menor, fora da linha de base e encostado em outro pedaço.
-      ?? fileiras.find((f) => size < f.size * 0.85 && Math.abs(f.y - y) <= f.size * 0.5
-        && f.partes.some((p) => Math.min(Math.abs(x - fim(p)), Math.abs(p.pos.x - fim(linha))) < f.size * 0.45));
-    if (vizinha) vizinha.partes.push(linha);
-    else fileiras.push({ y, size, partes: [linha] });
-  }
-  return fileiras.flatMap(({ y, partes }) => {
-    const saida: Segmento[] = [];
-    for (const parte of partes.sort((a, b) => a.pos.x - b.pos.x)) {
-      const atual = saida.at(-1);
-      if (atual && parte.pos.x - atual.x1 <= atual.size * 1.5) {
-        atual.partes.push(parte);
-        atual.x1 = Math.max(atual.x1, fim(parte));
-        atual.size = Math.max(atual.size, parte.pos.size);
-      } else {
-        saida.push({ y, x0: parte.pos.x, x1: fim(parte), size: parte.pos.size, partes: [parte] });
-      }
-    }
-    return saida;
-  }).sort((a, b) => a.y - b.y || a.x0 - b.x0);
-}
-
-const mesmoCorpo = (a: Segmento, b: Segmento): boolean => Math.abs(a.size - b.size) < 0.6;
+const ALINHAMENTO = { l: 'left', c: 'center', r: 'right', j: 'justify' } as const;
 const maisComum = (valores: readonly number[]): number | undefined => {
   const vezes = new Map<number, number>();
   for (const v of valores) vezes.set(v, (vezes.get(v) ?? 0) + 1);
   return [...vezes].sort((a, b) => b[1] - a[1])[0]?.[0];
 };
 
-/** Borda direita típica: com texto desalinhado e páginas em largura total no mesmo livro, a linha mais larga engana. */
-function bordaTipica(segmentos: readonly Segmento[], minimo: number): number {
-  const bordas = segmentos.map((o) => o.x1).sort((a, b) => a - b);
-  const faixa = (segmentos[0]?.size ?? 10) * 3;
-  let melhor = 0;
-  let borda = minimo;
-  for (let i = 0, de = 0; i < bordas.length; i += 1) {
-    while (bordas[i] - bordas[de] > faixa) de += 1;
-    if (i - de + 1 >= melhor) { melhor = i - de + 1; borda = bordas[i]; }
+/** Os pedaços de um parágrafo na folha: um só, ou um por página e coluna que ele atravessa. */
+export function pedacosDoBloco(bloco: BlocoEstado): PedacoImpresso[] {
+  const texto = String(bloco.dados.texto ?? '');
+  const pecas = pecasDoBloco(bloco).filter(({ pos }) => [pos.pagina, pos.x, pos.y, pos.size].every(Number.isFinite));
+  const grupos: Array<ReturnType<typeof filasDe>> = [];
+  for (const fila of filasDe(pecas)) {
+    const ultima = grupos.at(-1)?.at(-1);
+    if (ultima && fila.partes[0].pos.pagina === ultima.partes[0].pos.pagina && fila.y > ultima.y) grupos.at(-1)!.push(fila);
+    else grupos.push([fila]);
   }
-  return Math.max(borda, minimo);
-}
-
-const ALINHAMENTO = { l: 'left', c: 'center', r: 'right', j: 'justify' } as const;
-
-export function paragrafosEditados(linhas: readonly LinhaPosta[]): ParagrafoImpresso[] {
-  if (!linhas.some(editada)) return [];
-  return linhas.some(({ pos }) => pos.par) ? paragrafosDoCompilador(linhas) : paragrafosPelaPosicao(linhas);
-}
-
-function paragrafosDoCompilador(linhas: readonly LinhaPosta[]): ParagrafoImpresso[] {
-  const grupos = new Map<string, LinhaPosta[]>();
-  for (const linha of linhas) {
-    const { pagina, par } = linha.pos;
-    const chave = `${pagina}|${par ?? linha.id}`;
-    const grupo = grupos.get(chave);
-    if (grupo) grupo.push(linha); else grupos.set(chave, [linha]);
-  }
-  return [...grupos.values()].filter((grupo) => grupo.some(editada)).flatMap((grupo) => {
-    const filas = [...Map.groupBy(grupo, ({ pos }) => pos.fila ?? 0)].sort((a, b) => a[0] - b[0]).map(([, partes]) => {
-      const maior = partes.reduce((a, b) => (b.pos.size > a.pos.size ? b : a));
-      return { partes: partes.sort((a, b) => a.pos.x - b.pos.x), y: maior.pos.y, size: maior.pos.size, caixa: maior.pos.caixa };
-    });
-    // O parágrafo que continua no alto da outra coluna são dois pedaços na página.
-    const pedacos: Array<typeof filas> = [];
-    for (const fila of filas) {
-      const atual = pedacos.at(-1);
-      if (atual && fila.y > atual.at(-1)!.y) atual.push(fila); else pedacos.push([fila]);
-    }
-    return pedacos.filter((p) => p.some(({ partes }) => partes.some(editada))).map((pedaco): ParagrafoImpresso => {
-      const [primeira] = pedaco;
-      const { pagina } = primeira.partes[0].pos;
-      // Texto numa caixa que não quebra (\\hbox, célula simples): no LaTeX ele também só cresce para a direita.
-      const [x, direita, alinha, entrelinha] = (pedaco[1] ?? primeira).caixa ?? [primeira.partes[0].pos.x, Infinity, 'l', primeira.size * 1.2];
-      const alinhamento = ALINHAMENTO[alinha as keyof typeof ALINHAMENTO] ?? 'left';
-      const passos = pedaco.slice(1).map((fila, i) => fila.y - pedaco[i].y);
-      return {
-        pagina, partes: partesDasFilas(pedaco), base: pecaDeBase(primeira.partes), x, y: primeira.y,
-        largura: Math.min(direita - x, 4000), recuo: alinha === 'l' || alinha === 'j' ? primeira.partes[0].pos.x - x : 0,
-        entrelinha: maisComum(passos.map((p) => Math.round(p * 100) / 100)) ?? Math.max(entrelinha, primeira.size), linhas: pedaco.length, alinhamento,
-      };
-    });
-  });
-}
-
-const pecaDeBase = (partes: readonly LinhaPosta[]): string =>
-  [...partes].sort((a, b) => b.pos.size - a.pos.size || b.pos.width - a.pos.width)[0].id;
-
-function partesDasFilas(filas: ReadonlyArray<{ partes: LinhaPosta[]; y: number; size: number }>): ParagrafoImpresso['partes'] {
-  return filas.flatMap((fila, n) => fila.partes.map((parte, i) => {
-    const anterior = i ? fila.partes[i - 1] : filas[n - 1]?.partes.at(-1);
+  let cursor = 0;
+  return grupos.map((filas, g): PedacoImpresso => {
+    const primeiras = filas[0].partes;
+    const base = primeiras.reduce((a, b) => (b.pos.size > a.pos.size || (b.pos.size === a.pos.size && b.pos.width > a.pos.width) ? b : a)).pos;
+    const continua = g ? texto.slice(cursor, primeiras[0].pos.de) : undefined;
+    if (g) cursor = primeiras[0].pos.de;
+    const partes = filas.flatMap((fila) => fila.partes.map((peca) => {
+      const antes = texto.slice(cursor, peca.pos.de);
+      cursor = peca.pos.ate;
+      return { ...peca, antes, depois: '', sobe: Math.abs(fila.y - peca.pos.y) > 1 ? fila.y - peca.pos.y : 0 };
+    }));
+    if (g === grupos.length - 1) partes.at(-1)!.depois = texto.slice(cursor);
+    // Texto numa caixa que não quebra (\hbox, célula simples): no LaTeX ele também só cresce para a direita.
+    const [x, direita, alinha, entrelinha] = (filas[1] ?? filas[0]).caixa ?? [primeiras[0].pos.x, Infinity, 'l', base.size * 1.2];
+    const passos = filas.slice(1).map((fila, i) => Math.round((fila.y - filas[i].y) * 100) / 100);
     return {
-      id: parte.id,
-      espaco: !!anterior && (i ? parte.pos.x - fim(anterior) > fila.size * 0.15 : !anterior.pos.hifen && !/-\s*$/u.test(anterior.texto)),
-      sobe: Math.abs(fila.y - parte.pos.y) > 1 ? fila.y - parte.pos.y : 0,
+      pagina: base.pagina, partes, continua, base, corre: partes.some(editada), x, y: filas[0].y,
+      largura: Math.min(direita - x, 4000), recuo: alinha === 'l' || alinha === 'j' ? primeiras[0].pos.x - x : 0,
+      entrelinha: maisComum(passos) ?? Math.max(entrelinha, base.size), linhas: filas.length, fim: filas.at(-1)!.y,
+      alinhamento: ALINHAMENTO[alinha as keyof typeof ALINHAMENTO] ?? 'left',
     };
-  }));
-}
-
-function paragrafosPelaPosicao(linhas: readonly LinhaPosta[]): ParagrafoImpresso[] {
-  const porPagina = new Map<number, LinhaPosta[]>();
-  for (const linha of linhas) {
-    const pagina = porPagina.get(linha.pos.pagina);
-    if (pagina) pagina.push(linha); else porPagina.set(linha.pos.pagina, [linha]);
-  }
-  const paginas = new Map([...porPagina].map(([n, ls]) => [n, segmentosDaPagina(ls)]));
-  const todos = [...paginas.values()].flat();
-  const recuada = (s: Segmento, margem: number): boolean => s.x0 > margem + s.size * 0.5;
-  const saida: ParagrafoImpresso[] = [];
-  const feitas = new Set<string>();
-
-  for (const [pagina, segmentos] of paginas) {
-    for (const s of segmentos) {
-      if (!s.partes.some((p) => editada(p) && !feitas.has(p.id))) continue;
-      const iguais = todos.filter((o) => mesmoCorpo(o, s));
-      // A margem da coluna é a posição de partida mais comum entre a da linha e um recuo à esquerda dela.
-      const margem = maisComum(iguais.filter((o) => o.x0 <= s.x0 + 1 && s.x0 - o.x0 <= s.size * 2.5).map((o) => Math.round(o.x0))) ?? s.x0;
-      const naMargem = iguais.filter((o) => Math.abs(o.x0 - margem) <= 1);
-      const entrelinha = maisComum(iguais.flatMap((o, i) => {
-        const gap = (iguais[i + 1]?.y ?? 0) - o.y;
-        return gap > o.size * 0.9 && gap < o.size * 1.55 ? [Math.round(gap * 10) / 10] : [];
-      })) ?? s.size * 1.25;
-
-      const coluna = segmentos.filter((o) => mesmoCorpo(o, s) && o.x0 < Math.max(s.x1, margem + s.size * 8) && o.x1 > margem);
-      const segue = (a: Segmento, b: Segmento): boolean => Math.abs(b.y - a.y - entrelinha) <= 1
-        && (!recuada(b, margem) || (MARCADOR_DE_ITEM.test(a.partes[0].texto) && b.x0 > a.x0)) && !MARCADOR_DE_ITEM.test(b.partes[0].texto);
-      let de = coluna.indexOf(s);
-      let ate = de;
-      while (de > 0 && segue(coluna[de - 1], coluna[de])) de -= 1;
-      while (ate + 1 < coluna.length && segue(coluna[ate], coluna[ate + 1])) ate += 1;
-      const fileiras = coluna.slice(de, ate + 1);
-
-      const corpo = segmentos.filter((o) => Math.abs(o.x0 - (maisComum(segmentos.map((z) => Math.round(z.x0))) ?? o.x0)) <= 1);
-      const bordaDaPagina = bordaTipica(todos.filter((o) => Math.abs(o.x0 - (corpo[0]?.x0 ?? 0)) <= 1), s.x1);
-      const centro = (s.x0 + s.x1) / 2;
-      // Centralizada: sozinha, fora da margem, com o mesmo centro de uma vizinha de outra largura.
-      const centrada = fileiras.length === 1 && naMargem.length < 3
-        && segmentos.some((o) => o !== s && Math.abs((o.x0 + o.x1) / 2 - centro) <= 1 && Math.abs(o.x0 - s.x0) > 2);
-      const x0 = fileiras[1]?.x0 ?? Math.min(margem, s.x0);
-      let x = x0;
-      const maior = Math.max(...fileiras.map((f) => f.x1));
-      // Nunca por cima do que está à direita na página: nota lateral, outra coluna, outra célula.
-      const vizinho = Math.min(Infinity, ...segmentos.filter((o) => o.x0 > maior).map((o) => o.x0 - s.size * 0.5));
-      let direita = Math.max(maior, Math.min(vizinho, naMargem.length >= 3 ? bordaTipica(naMargem, maior) : bordaDaPagina));
-      if (centrada) {
-        const esquerda = Math.min(corpo[0]?.x0 ?? s.x0, s.x0);
-        const meia = Math.max((s.x1 - s.x0) / 2, Math.min(centro - esquerda, Math.max(bordaDaPagina, s.x1) - centro));
-        x = centro - meia;
-        direita = centro + meia;
-      }
-      const cheias = fileiras.slice(0, -1);
-      const partes = partesDasFilas(fileiras);
-      for (const { id } of partes) feitas.add(id);
-      saida.push({
-        pagina, partes, base: pecaDeBase(fileiras[0].partes),
-        x, y: fileiras[0].y, largura: direita - x, recuo: centrada ? 0 : fileiras[0].x0 - x, entrelinha, linhas: fileiras.length,
-        alinhamento: centrada ? 'center' : cheias.length > 1 && cheias.every((f) => Math.abs(f.x1 - direita) <= 1.5) ? 'justify' : 'left',
-      });
-    }
-  }
-  return saida;
+  });
 }

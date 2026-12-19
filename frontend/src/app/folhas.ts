@@ -107,17 +107,16 @@ function reconciliar(desejadas: readonly HTMLElement[]) {
 
 function ajustarLinhasLatex(folhas: ReadonlySet<HTMLElement>) {
   const linhas = [...folhas].flatMap(folha => [...folha.querySelectorAll<HTMLElement>('.linha-latex')])
-    .filter((linha) => !linha.closest('.par-latex'));
+    .filter((linha) => !linha.closest('[data-corre]'));
   if (!linhas.length) return;
   // Solicita o layout antes de esperar pelas fontes usadas nessas folhas.
   elPaginas.getBoundingClientRect();
   void document.fonts.ready.then(() => {
     const medidas = linhas.flatMap(linha => {
-      const paragrafo = linha.querySelector('.par');
-      if (!linha.isConnected || !paragrafo) return [];
+      if (!linha.isConnected) return [];
       const marca = document.createElement('span');
       marca.className = 'base-latex';
-      paragrafo.append(marca);
+      linha.append(marca);
       return [{ linha, marca }];
     }).map(({ linha, marca }) => ({
       linha, marca, base: marca.offsetTop,
@@ -137,7 +136,7 @@ function ajustarLinhasLatex(folhas: ReadonlySet<HTMLElement>) {
 
 /** Parágrafos editados correm na largura da coluna; o que vem abaixo na mesma coluna desce junto. */
 function acomodarEditados(folha: HTMLElement) {
-  const paragrafos = [...folha.querySelectorAll<HTMLElement>('.par-latex')]
+  const paragrafos = [...folha.querySelectorAll<HTMLElement>('.par-latex[data-corre]')]
     .sort((a, b) => Number(a.dataset.fimLatex) - Number(b.dataset.fimLatex));
   if (!paragrafos.length) return;
   for (const paragrafo of paragrafos) {
@@ -146,10 +145,9 @@ function acomodarEditados(folha: HTMLElement) {
     const moldes = partes.map((parte) => {
       const molde = parte.cloneNode(true) as HTMLElement;
       molde.style.visibility = 'hidden';
-      const par = molde.querySelector('.par')!;
-      if (parte.dataset.originalLatex) par.textContent = parte.dataset.originalLatex;
+      molde.textContent = parte.dataset.originalLatex ?? '';
       paragrafo.after(molde);
-      return { molde, letras: [...(par.textContent ?? '')].length };
+      return { molde, letras: [...molde.textContent].length };
     });
     const larguras = moldes.map(({ molde }) => parseFloat(getComputedStyle(molde).width));
     partes.forEach((parte, i) => {
@@ -168,11 +166,11 @@ function acomodarEditados(folha: HTMLElement) {
   const raiz = getComputedStyle(document.documentElement);
   // Fólio e rodapé ficam abaixo da mancha e não descem.
   const rodape = (mmDe(raiz.getPropertyValue('--m-topo')) + mmDe(raiz.getPropertyValue('--mancha-h'))) * 72 / 25.4 + 4 || Infinity;
-  const postos = [...folha.querySelectorAll<HTMLElement>('.linha-latex, .par-latex, figure.figura, span[aria-hidden]')]
+  const postos = [...folha.querySelectorAll<HTMLElement>('.par-latex, figure.figura, span[aria-hidden]')]
     .filter((el) => el.style.left && !el.parentElement!.closest('.par-latex'))
     .map((el) => {
       const x = pt(el.style.left);
-      return { el, x, direita: x + (Number(el.dataset.larguraLatex) || pt(el.style.width)),
+      return { el, x, direita: x + pt(el.style.width),
         y: pt(el.style.getPropertyValue('--base-latex') || el.style.top), empurra: 0 };
     }).sort((a, b) => a.y - b.y);
   // Células lado a lado crescem juntas: a linha da tabela desce o que a maior delas pedir.
