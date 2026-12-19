@@ -58,7 +58,7 @@ export interface OpcoesEdicaoFluida {
   podeEditar: () => boolean;
   colaborando: () => boolean;
   sugerindo: () => boolean;
-  selecionar: (id: string) => void;
+  selecionar: (id: string | null) => void;
   /** A inserção do "+": o bloco novo toma o lugar de `substituir`. */
   inserir: (tipo: string, indice: number, ancora: string | undefined, substituir: string) => void;
   abrirEquacao: (id: string) => void;
@@ -359,21 +359,30 @@ export function criarEdicaoFluida(opcoes: OpcoesEdicaoFluida) {
   document.addEventListener('artbook:documento-renderizado', atualizarAvisoInicial);
   botao?.addEventListener('click', atualizarAvisoInicial);
 
-  paginas.addEventListener('click', (e) => {
-    if (e.defaultPrevented || e.button !== 0 || e.detail > 1 || !podeIniciarTexto()) return;
+  const area = paginas.closest<HTMLElement>('.area');
+  (area ?? paginas).addEventListener('click', (e) => {
+    if (!ligada || e.defaultPrevented || e.button !== 0 || e.detail > 1) return;
     const alvo = e.target instanceof Element ? e.target : null;
-    const papel = alvo?.closest('.papel');
-    if (!papel || alvo?.closest('button, a, input, textarea, select, [contenteditable], [data-id]')) return;
-    if (!st.doc.blocks.length && papel.querySelector('#vazio:not([hidden])')) {
+    if (!alvo || alvo.closest('button, a, input, textarea, select, [contenteditable], [data-id], [role="button"]')) return;
+    if (!paginas.contains(alvo) && alvo !== area && alvo !== paginas.parentElement) return;
+    const papel = alvo.closest('.papel');
+    const iniciar = papel && podeIniciarTexto();
+    if (iniciar && !st.doc.blocks.length && papel.querySelector('#vazio:not([hidden])')) {
       operar(() => inicioDe(paragrafo(0, '')), null);
       return;
     }
     // Ao voltar a clicar no papel ainda vazio, recuperar o cursor sem duplicar.
     const [primeiro] = st.doc.blocks;
-    if (st.doc.blocks.length === 1 && primeiro.tipo === TIPO_BLOCO.PARAGRAFO
+    if (iniciar && st.doc.blocks.length === 1 && primeiro.tipo === TIPO_BLOCO.PARAGRAFO
       && vazio(primeiro.dados.texto) && papel.querySelector('.par[data-campo="texto"]')) {
       focar(inicioDe(primeiro.id));
+      return;
     }
+    // O navegador limpa o texto, mas a seleção do bloco sobrevive à repaginação.
+    const selecao = getSelection();
+    if (paginas.contains(selecao?.anchorNode ?? null)) selecao?.removeAllRanges();
+    paginas.removeAttribute('data-foco-no-campo');
+    opcoes.selecionar(null);
   });
 
   /** Parágrafo vazio logo depois do bloco (reaproveita o que já houver). */

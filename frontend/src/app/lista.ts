@@ -452,9 +452,10 @@ elPaginas.addEventListener('change', (e) => {
  * tela. O realce de seleção (contorno mostarda) marca; a piscada avisa.
  */
 function selecionarDoEditor(id: string | null | undefined) {
-  if (!id || st.selecao === id) return;
+  if (id === undefined || st.selecao === id) return;
   st.selecionar(id);
-  diagnosticarInsercao('selecao-na-folha', { id });
+  if (id === null) definirCelulaPrancha(null);
+  else diagnosticarInsercao('selecao-na-folha', { id });
   listas.atualizarSelecao();
   deps.desenharInspetor();
   marcarSelecao();

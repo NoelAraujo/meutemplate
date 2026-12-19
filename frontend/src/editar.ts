@@ -821,7 +821,11 @@ export function criarEditor({ paginas, redesenhar, notas, aoSelecionar, aoEditar
     // folha" deixou de selecionar. O texto já está gravado no estado; o
     // desenho sai quando o clique termina.
     claro();
-    timer = setTimeout(() => { if (!redesenhando && !paginas.hasAttribute('data-completando')) redesenhar(); }, 250);
+    timer = setTimeout(() => {
+      // Um segundo clique já pode ter colocado o cursor em outro campo.
+      if (ativo || redesenhando || paginas.hasAttribute('data-completando')) return;
+      redesenhar();
+    }, 250);
   }, true);
 
   paginas.addEventListener('keydown', (e) => {

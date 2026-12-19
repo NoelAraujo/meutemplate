@@ -28,6 +28,21 @@ with sync_playwright() as pw:
     def conferir(esperado):
         assert [t.replace(chr(8203), '') for t in campos.all_text_contents()] == esperado
 
+    for fundo in ['.papel', '.area']:
+        page.mouse.click(*pontos[0])
+        page.keyboard.press('Control+a')
+        page.locator(fundo).first.click(position={'x': 12, 'y': 100})
+        page.wait_for_timeout(400)  # inclui o redesenho após focusout
+        assert not page.locator('#paginas [data-sel], #paginas [data-campo]:focus').count()
+        assert page.evaluate('getSelection().isCollapsed')
+        assert campos.evaluate_all("els => els.every(el => getComputedStyle(el).opacity === '1')")
+
+    page.mouse.click(*pontos[0])
+    page.locator('.area').first.click(position={'x': 12, 'y': 100})
+    page.mouse.click(*pontos[1])
+    page.wait_for_timeout(400)
+    assert campos.nth(1).evaluate('el => document.activeElement === el')
+
     for inicio, fim in [(0, 2), (2, 0)]:
         page.mouse.move(*pontos[inicio])
         page.mouse.down()
