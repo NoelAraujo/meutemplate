@@ -32,94 +32,24 @@
 import { medir, registrar } from '../perf.mts';
 import Sortable from '../../vendor/sortable/sortable.esm.js';
 import * as st from '../state.ts';
-import { blocks } from '../blocks/registry.ts';
-import { esc } from '../esc.ts';
 import { escaparSeletor } from './seletores.mts';
-import { ehEstrutural } from '../latex/arquivos-projeto.mts';
-import { textoSimples } from '../inline.ts';
 import { TIPO_BLOCO, TIPO_LINHA_PRANCHA } from '../constants.ts';
-import {
-  ROTULO_PAPEL, blocoVisivel, materialDoDocumento, nomeDoGrupo, papelDoBloco,
-} from '../material.mts';
-import {
-  blocosDaLinha, linhaDoBloco, linhasComFigura, modeloParaFiguras, tipoDaLinha,
-  type LinhaPrancha,
-} from '../blocks/prancha.mts';
+import { blocosDaLinha, linhaDoBloco, tipoDaLinha, type LinhaPrancha } from '../blocks/prancha.mts';
+import { ehEstrutural } from '../latex/arquivos-projeto.mts';
 import { agruparPorPagina, idParaPaginas, type GrupoDePagina, type PaginaPaginada } from './paginas-dos-blocos.mts';
 import { geradorPosTextual } from '../perfis/paginas-pos-textuais.mts';
 import { esquemaPosTextual } from '../perfis/pos-textuais.mts';
+import {
+  planejarArvore, type ArrastadoDaArvore, type ArvoreDaLista, type BlocoDaLista,
+  type CelulaEscolhida, type PlanoDaArvore,
+} from './listas-plano.mts';
+import {
+  grupoDePagina, linhaDeBloco, definicaoDaLista, type ContextoDeRender, type Numeros,
+} from './listas-render.ts';
 
-/** A seta de abrir/fechar de uma linha com filhos. */
-const SETA_DA_LINHA = '<button type="button" class="chev" aria-expanded="false" '
-  + 'aria-label="Abrir ou fechar" title="Abrir ou fechar"></button>';
-
-/** Os botões de ação de uma linha (bloco, capítulo ou seção — é o mesmo). */
-const ACOES_DA_LINHA = '<span class="acoes">'
-  + '<button class="icone" data-act="dup"  title="Duplicar">⎘</button>'
-  + '<button class="icone" data-act="del"  title="Excluir">✕</button>'
-  + '</span>';
-
-/** O destino pós-textual que um bloco declara nos próprios dados. */
-export interface PosTextualDoBloco {
-  id?: string;
-  campo?: string;
-  grupo?: string;
-  letra?: string;
-  tipoElemento?: string;
-  marcador?: boolean;
-}
-
-/** Os dados de um bloco, com os campos que a lista lê. */
-export interface DadosDaLista {
-  linhas?: LinhaPrancha[];
-  modelo?: unknown;
-  chave?: unknown;
-  temApendice?: unknown;
-  temAnexo?: unknown;
-  _posTextual?: PosTextualDoBloco | null;
-  [campo: string]: unknown;
-}
-
-/** O bloco como a lista o vê (o `state.js` ainda é JS). */
-export interface BlocoDaLista {
-  id: string;
-  tipo: string;
-  dados: DadosDaLista;
-}
-
-/** A célula escolhida no painel (prancha + linha + tipo). */
-export interface CelulaEscolhida {
-  id: string;
-  linha: string;
-  tipo: string | null;
-}
-
-/** A numeração do paginador, por chave de quadro. */
-type Numeros = Map<string, unknown>;
-
-/** O contexto que desce para os resumos dos blocos. */
-interface Ctx {
-  numeros: Numeros;
-}
-
-/** O que a lista lê da definição de um bloco (o catálogo é montado de módulos). */
-interface DefinicaoDaLista {
-  label: string;
-  foraDoFluxo?: unknown;
-  resumo?: (b: BlocoDaLista | undefined, ctx: Ctx) => string;
-}
-
-/** Acesso indexado ao catálogo: o tipo de cada entrada vem do módulo do bloco. */
-const definicao = (tipo: string): DefinicaoDaLista | undefined =>
-  (blocks as Record<string, DefinicaoDaLista | undefined>)[tipo];
-
-/** O plano do arrasto: o documento que a árvore do DOM representa agora. */
-export interface PlanoDaArvore {
-  blocks: BlocoDaLista[];
-  celula: CelulaEscolhida | null;
-  selecao: string | null;
-  seguir: string | null;
-}
+export type {
+  PosTextualDoBloco, DadosDaLista, BlocoDaLista, CelulaEscolhida, PlanoDaArvore,
+} from './listas-plano.mts';
 
 export interface OpcoesDasListas {
   /** Lista dos blocos do fluxo. */
@@ -259,7 +189,13 @@ export function criarListasDeBlocos({
     // Trocar as listas no meio de um arrasto tiraria do Sortable a linha que
     // está na mão dele. Ao soltar, o `onEnd` redesenha tudo.
     if (arrastando) return;
-    const ctx: Ctx = { numeros: numeros() };
+    const ctx: ContextoDeRender = {
+      numeros: numeros(),
+      selecao: st.selecao,
+      celulaAtual: celulaAtual?.() ?? null,
+      metadadosAcademicos: st.doc.metadadosAcademicos,
+      estiloId: st.doc.estilo?.id ?? '',
+    };
     const citadas = medir('lista.referenciasCitadas', () => new Set(referenciasCitadas().map((r) => r.chave)));
     const perfilAtivo = st.doc.estilo?.id ?? '';
     const tiposPretextuais = new Set<string>([
@@ -270,13 +206,13 @@ export function criarListasDeBlocos({
     const todosPretextuais = todosDoDocumento.filter((b) => tiposPretextuais.has(b.tipo));
     const idsPretextuais = new Set(todosPretextuais.map((b) => b.id));
     const todosDoFluxo = todosDoDocumento.filter((b) => {
-      const def = definicao(b.tipo);
+      const def = definicaoDaLista(b.tipo);
       return !!def && !def.foraDoFluxo && !idsPretextuais.has(b.id);
     });
     const doFluxo = todosDoFluxo.filter((b) => !b.dados?._posTextual);
     const posTextuais = todosDoFluxo.filter((b) => b.dados?._posTextual && !b.dados._posTextual.marcador);
     const deFora = todosDoDocumento.filter((b) => {
-      const def = definicao(b.tipo);
+      const def = definicaoDaLista(b.tipo);
       return !!def && !!def.foraDoFluxo && !idsPretextuais.has(b.id) && !ehEstrutural(b);
     });
 
@@ -311,7 +247,7 @@ export function criarListasDeBlocos({
     const tGrupos = performance.now();
     for (const grupo of grupos) {
       const linhas = linhasDe(grupo);
-      const pagina = grupoDePagina(grupo.pagina, linhas);
+      const pagina = grupoDePagina(grupo.pagina, linhas, { selecao: st.selecao });
       pagina.hidden = linhas.every(linha => linha.hidden);
       frag.appendChild(pagina);
     }
@@ -360,6 +296,7 @@ export function criarListasDeBlocos({
             posTextual: { id: estrutura.id, campo: pos.campo as string | undefined, grupo: pos.grupo, letra: (pos.letra ?? pos.numero) as string | undefined,
               tipoElemento: pos.tipoElemento, marcadorId: marker?.id },
             titulo: `${label}${pagina ? ` · página ${String(pagina).padStart(2, '0')}` : ''}`,
+            selecao: st.selecao,
           }));
         }
       }
@@ -642,167 +579,6 @@ export function criarListasDeBlocos({
     if (!arrastando) destacarArrasto(null);
   }
 
-  /**
-   * Um grupo da lista do fluxo: o cabeçalho da página e a lista dos blocos que
-   * começam nela. Sem página conhecida (paginação falhou), sai sem cabeçalho.
-   */
-  function grupoDePagina(
-    pagina: number | null | undefined,
-    linhas: HTMLLIElement[],
-    { posTextual = null, titulo = null }: {
-      posTextual?: { id: string; campo?: string; grupo?: string; letra?: string; tipoElemento?: string; marcadorId?: string } | null;
-      titulo?: string | null;
-    } = {},
-  ): HTMLLIElement {
-    const li = document.createElement('li');
-    li.className = 'pagina-grupo nivel';
-    // A chave do abrir/fechar é o PRIMEIRO bloco do grupo, e não o número da
-    // página: o número muda a cada edição (o paginador refaz as páginas), e a
-    // página aberta fecharia sozinha no meio do trabalho.
-    li.dataset.grupo = linhas[0]?.dataset.id || `p${pagina}`;
-    if (posTextual) {
-      li.classList.add('pagina-grupo-pos-textual');
-      li.dataset.posTextualId = posTextual.id;
-      li.dataset.posTextualCampo = posTextual.campo;
-      li.dataset.posTextualGrupo = posTextual.grupo;
-      li.dataset.posTextualLetra = posTextual.letra;
-      li.dataset.posTextualTipo = posTextual.tipoElemento;
-      if (posTextual.marcadorId) li.dataset.posTextualMarcador = posTextual.marcadorId;
-    }
-    if (linhas.some((linha) => linha.dataset.id === st.selecao)) li.classList.add('pagina-atual');
-    if (pagina !== null || posTextual?.marcadorId) {
-      li.dataset.pagina = String(pagina);
-      const nome = titulo || `Página ${String(pagina).padStart(2, '0')}`;
-      li.innerHTML = SETA_DA_LINHA
-        + `<button type="button" class="pagina-cabecalho" title="${posTextual?.marcadorId ? 'Selecionar elemento pós-textual' : 'Ir para esta página'}">`
-        + `<span class="pagina-titulo">${esc(nome)}</span><span class="pagina-seta" aria-hidden="true">›</span>`
-        + '</button>';
-    } else if (titulo) {
-      li.innerHTML = SETA_DA_LINHA
-        + `<div class="pagina-cabecalho pagina-cabecalho-pos-textual"><span class="pagina-titulo">${esc(titulo)}</span></div>`;
-    } else {
-      // Sem cabeçalho não há como reabrir: o grupo fica aberto para sempre.
-      li.classList.add('aberto');
-    }
-    const ol = document.createElement('ol');
-    ol.className = 'pagina-blocos';
-    if (pagina !== null) ol.setAttribute('aria-label', `Blocos da página ${pagina}`);
-    for (const linha of linhas) ol.appendChild(linha);
-    // O envelope `.filhos` é quem anima a altura ao abrir e fechar (ver ui.css).
-    const filhos = document.createElement('div');
-    filhos.className = 'filhos';
-    filhos.appendChild(ol);
-    li.appendChild(filhos);
-    return li;
-  }
-
-  /**
-   * As marcas do material na linha: o papel do bloco e o grupo a que ele
-   * pertence. Sem marcação não há marca — a lista não inventa categoria.
-   */
-  function marcaMaterial(b: BlocoDaLista): string {
-    const papel = papelDoBloco(b);
-    const grupo = nomeDoGrupo(b);
-    return (papel
-      ? `<span class="marca marca-papel" title="Papel marcado pelo autor no material">${esc(ROTULO_PAPEL[papel])}</span> `
-      : '')
-      + (grupo
-        ? `<span class="marca marca-grupo" title="Blocos com este nome formam um grupo (exercício)">${esc(grupo)}</span> `
-        : '');
-  }
-
-  /** Uma linha da lista de blocos (serve para as duas listas). */
-  function linhaDeBloco({ b, ordem, ctx, citadas }: {
-    b: BlocoDaLista | undefined;
-    ordem: number;
-    ctx: Ctx;
-    citadas: Set<unknown>;
-  }): HTMLLIElement {
-    const def = definicao(b!.tipo)!;
-    let resumo = '';
-    try { resumo = def.resumo ? def.resumo(b, ctx) : ''; } catch { resumo = ''; }
-    // Na linha de uma referência, diga se ela está citada: sem citação, a entrada
-    // NÃO aparece na página de Referências.
-    let marca = '';
-    if (b!.tipo === TIPO_BLOCO.REFERENCIA) {
-      const citada = citadas.has(String(b!.dados.chave || '').trim());
-      marca = citada
-        ? '<span class="marca marca-citada" title="Citada: entra na página de Referências">citada</span>'
-        : '<span class="marca marca-nao" title="Ninguém citou esta chave: ela não entra na página de Referências">não citada</span>';
-    }
-    const li = document.createElement('li');
-    li.dataset.id = b!.id;
-    if (b!.dados?._oculto === true) li.classList.add('bloco-oculto');
-    // A versão do material pode omitir o bloco da folha sem tirá-lo do projeto:
-    // a linha continua aqui, apagada, com o papel e o grupo que o autor marcou.
-    if (!blocoVisivel(b!, materialDoDocumento(st.doc.metadadosAcademicos))) {
-      li.classList.add('bloco-fora-da-versao');
-    }
-    li.setAttribute('aria-selected', String(b!.id === st.selecao));
-    const nomeBloco = b!.tipo === TIPO_BLOCO.PRANCHA && st.doc.estilo?.id !== 'artbook'
-      ? 'Figura composta' : def.label;
-    li.innerHTML = `<span class="ord" title="Arraste para mover">${ordem}</span>`
-      + `<span class="rot">${b!.dados?._oculto === true ? '<span class="marca marca-oculto" title="Não aparece na folha nem na impressão">oculto</span> ' : ''}${marcaMaterial(b!)}${marca} <b>${esc(nomeBloco)}</b> <span>${esc(resumo)}</span></span>`
-      + ACOES_DA_LINHA;
-    // A prancha abre a sublista das células dela embaixo do próprio nome.
-    if (b!.tipo === TIPO_BLOCO.PRANCHA) li.appendChild(listaDeCelulas(b!, ctx));
-    return li;
-  }
-
-  /**
-   * A sublista com as LINHAS da prancha (as células dela, na ordem da página).
-   * É a lista que recebe e devolve blocos no arrasto.
-   */
-  function listaDeCelulas(b: BlocoDaLista, ctx: Ctx): HTMLOListElement {
-    const ol = document.createElement('ol');
-    ol.className = 'prancha-filhos';
-    ol.dataset.dona = b.id;
-    ol.setAttribute('aria-label', 'Conteúdo da prancha');
-    (b.dados.linhas || []).forEach((linha, i) => ol.appendChild(linhaDeCelula(b, linha, i + 1, ctx)));
-    return ol;
-  }
-
-  /** Uma linha (célula) dentro da prancha, na lista da barra. */
-  function linhaDeCelula(b: BlocoDaLista, linha: LinhaPrancha, ordem: number, ctx: Ctx): HTMLLIElement {
-    const li = document.createElement('li');
-    li.className = 'linha-filha';
-    li.dataset.linha = linha.id;
-    li.dataset.dona = b.id;
-    // A linha do modelo Livre pode ter figura E código: o rótulo diz os dois.
-    const nome = linha.figura && linha.codigo ? 'Figura + Programa'
-      : (linha.figura ? 'Figura' : (linha.codigo ? 'Programa' : 'Célula'));
-    const atual = celulaAtual?.();
-    li.setAttribute('aria-selected', String(!!atual && atual.id === b.id && atual.linha === linha.id));
-    li.innerHTML = `<span class="ord" title="Arraste para mover dentro da prancha">${ordem}</span>`
-      + `<span class="rot"><b>${esc(nome)}</b> <span>${esc(resumoDaLinha(b, linha, ctx))}</span></span>`
-      + '<span class="acoes">'
-      + '<button class="icone" data-act="up"   title="Subir na prancha">↑</button>'
-      + '<button class="icone" data-act="down" title="Descer na prancha">↓</button>'
-      + '<button class="icone" data-act="out"  title="Tirar da prancha (vira bloco do fluxo)">↗</button>'
-      + '<button class="icone" data-act="del"  title="Remover da prancha">✕</button>'
-      + '</span>';
-    return li;
-  }
-
-  /**
-   * O resumo de uma linha da prancha: o número que ela tem na folha (Figura 3,
-   * Programa 2 — vem do paginador, igual ao do PDF) e o começo do texto.
-   */
-  function resumoDaLinha(b: BlocoDaLista, linha: LinhaPrancha, ctx: Ctx): string {
-    const partes: string[] = [];
-    if (linha.figura) {
-      const nome = String(ctx.numeros.get(`${b.id}:${linha.id}:figura`) || 'Figura');
-      const texto = textoSimples(linha.figura.legendaFigura || '').slice(0, 30);
-      partes.push(texto ? `${nome} · ${texto}` : nome);
-    }
-    if (linha.codigo) {
-      const nome = String(ctx.numeros.get(`${b.id}:${linha.id}:codigo`) || 'Programa');
-      const primeira = String(linha.codigo.codigo || '').split('\n')[0].slice(0, 24);
-      partes.push(`${nome} · ${linha.codigo.linguagem || 'texto'}${primeira ? ` · ${primeira}` : ''}`);
-    }
-    return partes.join('  +  ') || 'célula vazia';
-  }
-
   function aoClicar(e: MouseEvent): void {
     if (arrastouRecentemente) return;
     const alvo = e.target as Element | null;
@@ -1024,27 +800,6 @@ export function criarListasDeBlocos({
   }
 
   /**
-   * A ordem do livro é a das linhas no DOM, atravessando os grupos de página, e
-   * as referências depois. Uma linha de CÉLULA que ficou no fluxo entra pelos
-   * ids que o plano lhe deu — no DOM ela ainda é uma linha até o commit.
-   */
-  function ordemDaArvore(novosPorLinha: Map<string, string[]>): string[] {
-    // Elementos pré-textuais ficam fora da sequência reordenável de conteúdo.
-    const blocos: BlocoDaLista[] = st.doc.blocks;
-    const tiposDaSequencia: string[] = [TIPO_BLOCO.PRETEXTUAIS_ITA, TIPO_BLOCO.PRETEXTUAIS_UNIP, TIPO_BLOCO.PRETEXTUAIS_UNIFESP, TIPO_BLOCO.PRETEXTUAIS_USP_IFSC, TIPO_BLOCO.PRETEXTUAIS_FAPESP];
-    const ids = blocos
-      .filter((b) => tiposDaSequencia.includes(b.tipo))
-      .map((b) => b.id);
-    for (const li of elLista.querySelectorAll<HTMLElement>('li[data-id], li[data-linha]')) {
-      if (li.closest('.prancha-filhos')) continue;
-      if (li.dataset.linha) ids.push(...(novosPorLinha.get(li.dataset.linha) || []));
-      else ids.push(li.dataset.id!);
-    }
-    for (const li of elListaRefs.children) ids.push((li as HTMLElement).dataset.id!);
-    return ids;
-  }
-
-  /**
    * O que pode ser solto em cada lista (o `put` do Sortable).
    *
    * Sem esta função o grupo `fluxo` deixaria passar QUALQUER coisa entre as
@@ -1067,7 +822,7 @@ export function criarListasDeBlocos({
     // Nas listas do fluxo: os blocos do fluxo e as células que saem da prancha.
     if (celula) return true;
     const bloco = st.blocoPorId(el.dataset.id) as BlocoDaLista | null;
-    const def = bloco ? definicao(bloco.tipo) : undefined;
+    const def = bloco ? definicaoDaLista(bloco.tipo) : undefined;
     return !!def && !def.foraDoFluxo;
   }
 
@@ -1245,146 +1000,76 @@ export function criarListasDeBlocos({
   }
 
   /**
-   * Traduz a ÁRVORE QUE FICOU NO DOM num documento — SEM tocar no estado.
-   *
-   * O Sortable move a linha de verdade (inclusive entre listas), então o DOM é a
-   * fonte da verdade do que o autor fez; aqui só traduzimos: uma célula que
-   * ficou no fluxo vira bloco, um bloco que entrou numa sublista vira célula, as
-   * células de cada prancha são refeitas na ordem do DOM e o livro é reordenado.
-   *
-   * O plano é calculado sobre uma CÓPIA do documento, e é isso que permite a
-   * PRÉVIA: quem está arrastando desenha os blocos do plano e o joga fora; quem
-   * SOLTA chama `aplicarArvore`, que grava o mesmo plano.
-   *
-   * A ordem das duas passagens importa, e por isso as linhas são lidas de uma
-   * FOTOGRAFIA do documento tirada antes de tudo: uma linha que sai da prancha A
-   * para a prancha B não está mais em A quando a sublista de B for lida, e a
-   * fotografia evita que ela se perca no caminho.
+   * Coleta a árvore que o DOM representa agora — a parte que ainda depende da
+   * tela. O resto (o novo documento) é `planejarArvore`, em listas-plano.mts.
    */
-  function planoDaArvore({ arrastado = null }: { arrastado?: HTMLElement | null } = {}): PlanoDaArvore {
-    const blocos: BlocoDaLista[] = st.doc.blocks.map((b: BlocoDaLista) => ({
-      ...b,
-      dados: b.tipo === TIPO_BLOCO.PRANCHA ? structuredClone(b.dados) : { ...b.dados },
-    }));
-    const porId = new Map<string, BlocoDaLista>(blocos.map((b) => [b.id, b]));
-    const celula: { valor: CelulaEscolhida | null } = { valor: null };
-    let selecao: string | null = st.selecao;
-    const linhasDoDocumento = new Map<string, LinhaPrancha>();
-    for (const b of blocos) {
-      for (const linha of b.dados?.linhas || []) linhasDoDocumento.set(linha.id!, linha);
-    }
-
-    // 1) Uma célula que ficou no FLUXO vira bloco (uma linha "figura e código"
-    //    vira dois, na ordem: a figura e depois o programa). Ela entra no FIM e
-    //    a passagem 3 a coloca no lugar certo — é o que o arrasto sempre fez.
-    const novosPorLinha = new Map<string, string[]>();
-    for (const li of elLista.querySelectorAll<HTMLElement>('li[data-linha]')) {
+  function coletarArvore(): ArvoreDaLista {
+    const fluxo: ArvoreDaLista['fluxo'] = [];
+    for (const li of elLista.querySelectorAll<HTMLElement>('li[data-id], li[data-linha]')) {
       if (li.closest('.prancha-filhos')) continue;
-      const linha = linhasDoDocumento.get(li.dataset.linha!);
-      const conversao = linha ? blocosDaLinha(linha) : [];
-      const ids = conversao.map((conv) => {
-        const id = st.novoIdBloco() as string;
-        // `blocosDaLinha` só devolve conversão de célula com figura ou código.
-        const novoBloco: BlocoDaLista = { id, tipo: conv!.tipo, dados: conv!.dados as DadosDaLista };
-        blocos.push(novoBloco);
-        porId.set(id, novoBloco);
-        selecao = id;      // o bloco novo nasce selecionado, como no `insertBlockAt`
-        return id;
-      });
-      if (ids.length) novosPorLinha.set(li.dataset.linha!, ids);
+      if (li.dataset.linha) fluxo.push({ linha: li.dataset.linha });
+      else if (li.dataset.id) fluxo.push({ id: li.dataset.id });
     }
+    const pranchas = [...elLista.querySelectorAll<HTMLElement>('.prancha-filhos')].map((ol) => ({
+      dona: ol.dataset.dona!,
+      itens: ([...ol.children] as HTMLElement[]).flatMap((li): Array<{ id: string } | { linha: string }> => {
+        if (li.dataset.linha) return [{ linha: li.dataset.linha }];
+        if (li.dataset.id) return [{ id: li.dataset.id }];
+        return [];
+      }),
+    }));
+    const referencias = [...elListaRefs.children]
+      .map((el) => (el as HTMLElement).dataset.id)
+      .filter((id): id is string => !!id);
+    const idsDoGrupo = (grupo: HTMLElement): string[] =>
+      [...grupo.querySelectorAll<HTMLElement>(':scope .pagina-blocos > li[data-id]')]
+        .map((li) => li.dataset.id)
+        .filter((id): id is string => !!id);
+    const gruposPosTextuais = [...elLista.querySelectorAll<HTMLElement>('.pagina-grupo[data-pos-textual-campo]')]
+      .map((grupo) => ({
+        destino: {
+          id: grupo.dataset.posTextualId,
+          campo: grupo.dataset.posTextualCampo,
+          grupo: grupo.dataset.posTextualGrupo,
+          letra: grupo.dataset.posTextualLetra,
+          tipoElemento: grupo.dataset.posTextualTipo,
+        },
+        ids: idsDoGrupo(grupo),
+      }));
+    const gruposDoFluxo = [...elLista.querySelectorAll<HTMLElement>('.pagina-grupo:not([data-pos-textual-campo])')]
+      .map(idsDoGrupo);
+    return { fluxo, pranchas, referencias, gruposPosTextuais, gruposDoFluxo };
+  }
 
-    // 2) Cada sublista de prancha refaz as linhas dela na ordem do DOM — é o que
-    //    reordena as células, muda uma de prancha e recebe o bloco que virou
-    //    célula. As linhas que não estão em nenhuma sublista ficam de fora.
-    for (const ol of elLista.querySelectorAll<HTMLElement>('.prancha-filhos')) {
-      const dona = ol.dataset.dona!;
-      const novas: LinhaPrancha[] = [];
-      for (const li of [...ol.children] as HTMLElement[]) {
-        if (li.dataset.linha) {
-          const linha = linhasDoDocumento.get(li.dataset.linha);
-          if (linha) novas.push(linha);
-        } else if (li.dataset.id) {
-          const i = blocos.findIndex((b) => b.id === li.dataset.id);
-          if (i < 0) continue;
-          const bloco = blocos[i];
-          const linha = linhaDoBloco(bloco);
-          if (!linha) continue;
-          blocos.splice(i, 1);
-          porId.delete(bloco.id);
-          if (selecao === bloco.id) selecao = blocos[Math.min(i, blocos.length - 1)]?.id ?? null;
-          novas.push(linha);
-          celula.valor = { id: dona, linha: linha.id!, tipo: tipoDaLinha(linha) };
-        }
-      }
-      const prancha = porId.get(dona);
-      if (!prancha) continue;
-      prancha.dados.linhas = novas;
-      subirEscada(prancha);
-    }
-
-    // 3) A ordem do livro são os DOIS grupos: o fluxo na ordem da lista, e as
-    //    referências depois (elas não caem no meio do texto).
-    const blocksOrdenados = reordenarLocal(blocos, ordemDaArvore(novosPorLinha));
-    const gruposPos = elLista.querySelectorAll<HTMLElement>('.pagina-grupo[data-pos-textual-campo]');
-    const temPosTextual = gruposPos.length > 0 || blocksOrdenados.some((b) => b.dados?._posTextual);
-    if (temPosTextual) {
-      const posTextualIds = new Set<string>();
-      for (const grupo of gruposPos) {
-        for (const li of grupo.querySelectorAll(':scope .pagina-blocos > li[data-id]')) {
-          const id = (li as HTMLElement).dataset.id;
-          if (!id) continue;
-          posTextualIds.add(id);
-          const bloco = porId.get(id);
-          if (bloco) bloco.dados._posTextual = { id: grupo.dataset.posTextualId, campo: grupo.dataset.posTextualCampo,
-            grupo: grupo.dataset.posTextualGrupo, letra: grupo.dataset.posTextualLetra, tipoElemento: grupo.dataset.posTextualTipo };
-        }
-      }
-      for (const grupo of elLista.querySelectorAll<HTMLElement>('.pagina-grupo:not([data-pos-textual-campo])')) {
-        for (const li of grupo.querySelectorAll(':scope .pagina-blocos > li[data-id]')) {
-          const id = (li as HTMLElement).dataset.id;
-          if (!id || posTextualIds.has(id)) continue;
-          const bloco = porId.get(id);
-          if (bloco?.dados?._posTextual) delete bloco.dados._posTextual;
-        }
-      }
-    }
+  /** O elemento na mão do Sortable, reduzido ao que o plano puro precisa saber. */
+  function arrastadoDaArvore(el: HTMLElement | null): ArrastadoDaArvore | null {
+    if (!el) return null;
     return {
-      blocks: blocksOrdenados,
-      celula: celula.valor,
-      selecao,
-      seguir: idSeguido(arrastado, novosPorLinha),
+      id: el.dataset.id ?? null,
+      linha: el.dataset.linha ?? null,
+      dona: el.closest<HTMLElement>('.prancha-filhos')?.dataset.dona ?? null,
     };
   }
 
   /**
-   * O bloco que a FOLHA deve acompanhar no desenho da prévia — o que está na mão
-   * do autor, já convertido para o documento do plano.
+   * Traduz a ÁRVORE QUE FICOU NO DOM num documento — SEM tocar no estado.
    *
-   * A linha que ficou no fluxo vira bloco(s) com ids NOVOS: é o primeiro deles
-   * (a figura, quando a linha é "figura e código"). A que entrou numa prancha
-   * perdeu o id de bloco do fluxo — quem se acompanha é a PRANCHA que a recebeu,
-   * que é onde ela vai aparecer. Sem isto a vista ficava parada na página de onde
-   * o bloco saiu.
+   * O Sortable move a linha de verdade (inclusive entre listas), então o DOM é a
+   * fonte da verdade do que o autor fez; aqui só coletamos essa árvore e
+   * deixamos o plano puro (`planejarArvore`) calcular o novo documento.
+   *
+   * O plano é calculado sobre uma CÓPIA do documento, e é isso que permite a
+   * PRÉVIA: quem está arrastando desenha os blocos do plano e o joga fora; quem
+   * SOLTA chama `aplicarArvore`, que grava o mesmo plano.
    */
-  function idSeguido(arrastado: HTMLElement | null, novosPorLinha: Map<string, string[]>): string | null {
-    if (!arrastado) return null;
-    const dona = arrastado.closest<HTMLElement>('.prancha-filhos')?.dataset.dona;
-    if (dona) return dona;
-    if (arrastado.dataset.linha) return novosPorLinha.get(arrastado.dataset.linha)?.[0] ?? null;
-    return arrastado.dataset.id || null;
-  }
-
-  /** Reordena blocos pelos ids, como o `st.reordenar` (o que não está na lista vai ao fim). */
-  function reordenarLocal(blocos: BlocoDaLista[], ids: string[]): BlocoDaLista[] {
-    const restantes = new Map(blocos.map((b) => [b.id, b]));
-    const novo: BlocoDaLista[] = [];
-    for (const id of ids) {
-      const b = restantes.get(id);
-      if (b) { novo.push(b); restantes.delete(id); }
-    }
-    for (const b of restantes.values()) novo.push(b);
-    return novo;
+  function planoDaArvore({ arrastado = null }: { arrastado?: HTMLElement | null } = {}): PlanoDaArvore {
+    return planejarArvore({
+      blocos: st.doc.blocks as BlocoDaLista[],
+      arvore: coletarArvore(),
+      selecao: st.selecao,
+      novosIds: () => st.novoIdBloco() as string,
+      arrastado: arrastadoDaArvore(arrastado),
+    });
   }
 
   /**
@@ -1395,19 +1080,6 @@ export function criarListasDeBlocos({
     const plano = planoDaArvore({ arrastado });
     st.aplicarBlocos(plano.blocks, { selecao: plano.selecao });
     return { celula: plano.celula, seguir: plano.seguir };
-  }
-
-  /**
-   * Sobe a escada de mosaicos quando a prancha passou a ter mais figuras do que
-   * o modelo atual desenha (ver `modeloParaFiguras` em blocks/prancha.mts).
-   *
-   * Recebe o BLOCO, não o id: quem chama é o plano, que trabalha numa cópia — e
-   * é a cópia que precisa subir a escada antes de virar documento.
-   */
-  function subirEscada(prancha: BlocoDaLista | undefined): void {
-    if (!prancha) return;
-    const modelo = modeloParaFiguras(linhasComFigura(prancha.dados).length, prancha.dados.modelo);
-    if (modelo !== prancha.dados.modelo) prancha.dados.modelo = modelo;
   }
 
   /** Atualiza apenas a seleção visual na barra lateral sem reconstruir o DOM. */
