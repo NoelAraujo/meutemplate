@@ -1,9 +1,15 @@
-"""Mede um projeto LaTeX isolado, sem emitir PDF. Recebe o ZIP pela entrada padrão."""
+"""Mede um projeto LaTeX isolado, sem emitir PDF. Recebe o ZIP pela entrada padrão.
+
+Uso: python3 backend/compilar_local.py <principal.tex> < projeto.zip
+Devolve em JSON as medidas, fontes, cores e (para livros) a paginação.
+"""
+from __future__ import annotations
+
 import io
 import json
 import re
-import subprocess
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -13,8 +19,18 @@ from pathlib import Path
 backend = Path(__file__).resolve().parent
 fonts = backend.parent / '.local-tex'
 
+MAX_ARQUIVOS = 1000
+MAX_BYTES = 80_000_000
+MAX_CAPTURA_BYTES = 12_000_000
+TEMPO_ESTILOS = 65
+TEMPO_PASSO = 30
+TEMPO_BIBER = 12
+TEMPO_MAKEINDEX = 5
+TEMPO_CAPTURA = 20
 
-def isolate(root, main):
+
+def isolate(root, principal):
+    """Monta o bwrap que só enxerga o projeto e o TeX Live do sistema."""
     sandbox = ['bwrap', '--unshare-all', '--die-with-parent', '--new-session',
                '--clearenv', '--setenv', 'PATH', '/usr/bin', '--setenv', 'HOME', '/tmp',
                '--setenv', 'TEXMFHOME', '/fonts', '--ro-bind', '/usr', '/usr',
@@ -22,23 +38,24 @@ def isolate(root, main):
                '--symlink', 'usr/bin', '/bin', '--ro-bind', '/etc/texlive', '/etc/texlive',
                '--ro-bind', '/var/lib/texmf', '/var/lib/texmf', '--dev', '/dev',
                '--proc', '/proc', '--tmpfs', '/tmp', '--bind', str(root), '/book',
-               '--chdir', str(Path('/book') / main.parent.relative_to(root))]
+               '--chdir', str(Path('/book') / principal.parent.relative_to(root))]
     if fonts.exists():
         sandbox.extend(['--ro-bind', str(fonts), '/fonts'])
     return sandbox
 
 
-def compile_probe(root, main, preamble, probe, engine, attempt, timeout):
-    sandbox = isolate(root, main)
-    main.write_bytes(preamble + probe.encode() + b'\n\\end{document}\n')
+def compile_probe(root, principal, preamble, probe, engine, attempt, timeout):
+    sandbox = isolate(root, principal)
+    principal.write_bytes(preamble + probe.encode() + b'\n\\end{document}\n')
     cmd = [engine, '-draftmode', '-no-shell-escape', '-halt-on-error',
-           '-interaction=nonstopmode', f'-jobname=medidas{attempt}', './' + main.name]
+           '-interaction=nonstopmode', f'-jobname=medidas{attempt}', './' + principal.name]
     result = subprocess.run(sandbox + cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             timeout=timeout, stdin=subprocess.DEVNULL)
     return result.returncode, result.stdout.decode(errors='replace')
 
 
 def style_samples(preamble, body):
+    """Sondas para medir os estilos de título, seção e nota do documento."""
     samples = {}
     if re.search(rb'\\maketitle\b', body):
         samples['capa'] = r"""
@@ -68,16 +85,16 @@ def style_samples(preamble, body):
     return samples
 
 
-def probe_styles(root, main, preamble, body, engine):
+def probe_styles(root, principal, preamble, body, engine):
     base = (backend / 'medidas.tex').read_text()
     samples = style_samples(preamble, body)
-    deadline = time.monotonic() + 65
+    deadline = time.monotonic() + TEMPO_ESTILOS
     for attempt in range(len(samples) + 2):
         snippets = [rf'\typeout{{MS:{name}}}' + '\n' + tex for name, tex in samples.items()]
-        timeout = min(30, deadline - time.monotonic())
+        timeout = min(TEMPO_PASSO, deadline - time.monotonic())
         if timeout <= 0:
             sys.exit('Tempo esgotado ao medir estilos')
-        error, log = compile_probe(root, main, preamble, base + '\n'.join(snippets), engine, attempt, timeout)
+        error, log = compile_probe(root, principal, preamble, base + '\n'.join(snippets), engine, attempt, timeout)
         if not error:
             return log
         # Drop only the failing sample; avoid reusing auxiliary files from a failed run.
@@ -108,15 +125,15 @@ def read_colors(log):
     return colors
 
 
-def measure(root, main):
-    source = main.read_bytes()
+def measure(root, principal):
+    source = principal.read_bytes()
     clean = re.sub(rb'(?m)(?<!\\)%[^\n]*', lambda m: b' ' * len(m[0]), source)
     start = re.search(rb'\\begin\s*\{document\}', clean)
     if not start:
         sys.exit('Início do documento ausente')
     preamble, body = source[:start.end()], clean[start.end():]
     engine = 'lualatex' if re.search(rb'\{(?:fontspec|unicode-math)\}', clean[:start.end()]) else 'pdflatex'
-    log = probe_styles(root, main, preamble, body, engine)
+    log = probe_styles(root, principal, preamble, body, engine)
     values = re.findall(r'^MT:([\w-]+)=(-?\d+)', log, re.M)
     sizes = {key: round(int(sp) * 72 / (65536 * 72.27), 4) for key, sp in values}
     columns = sizes['col-texto'] < sizes['mancha-w'] - 1
@@ -132,19 +149,9 @@ def measure(root, main):
                 cores=read_colors(log))
 
 
-with tempfile.TemporaryDirectory() as work:
-    directory = Path(work)
-    main = (directory / sys.argv[1]).resolve()
-    if not main.is_relative_to(directory) or main.suffix.lower() != '.tex':
-        sys.exit('Arquivo principal inválido')
-    with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as archive:
-        if len(archive.filelist) > 1000 or sum(f.file_size for f in archive.filelist) > 80_000_000:
-            sys.exit('Projeto muito grande')
-        archive.extractall(directory)
-    source = main.read_bytes()
-    data = measure(directory, main)
-    if re.search(rb'\\documentclass(?:\s*\[[^]]*\])?\s*\{(?:[^}]*book|report|memoir)\}', source) or b'\\chapter' in source:
-        main.write_bytes(source.replace(b'\\begin{document}', br"""
+def instrumentar_fonte(source):
+    """Injeta a captura de páginas sem alterar o preâmbulo original."""
+    return source.replace(b'\\begin{document}', br"""
 \directlua{dofile("/capture.lua")}
 \AddToHook{shipout/before}{\directlua{dumpbox()}}
 \begin{document}\makeatletter
@@ -154,47 +161,95 @@ with tempfile.TemporaryDirectory() as work:
 \def\Gin@setfile#1#2#3{\MTsetfile{#1}{#2}{#3}%
 \directlua{table.insert(imagesMT,{name="\luaescapestring{#3}",w=\number\Gin@req@width,h=\number\Gin@req@height})}}}
 \makeatother
-""", 1))
-        cmd = isolate(directory, main) + ['--ro-bind', str(backend / 'capture.lua'), '/capture.lua',
-            '--ro-bind', str(backend / 'ornamentos.lua'), '/ornamentos.lua',
-            '--ro-bind','/etc/fonts','/etc/fonts','lualatex','-draftmode','-no-shell-escape',
-            '-interaction=nonstopmode','-halt-on-error','./'+main.name]
-        for i in range(3):
-            if i == 1 and main.with_suffix('.bcf').exists() and shutil.which('biber'):
-                bib = subprocess.run(isolate(directory, main) + ['biber', './' + main.stem],
-                                     capture_output=True, timeout=12, stdin=subprocess.DEVNULL)
-                if bib.returncode:
-                    print(bib.stdout[-500:],bib.stderr[-500:],file=sys.stderr)
-            if i and main.with_suffix('.idx').exists():
-                subprocess.run(isolate(directory, main)+['makeindex','./'+main.with_suffix('.idx').name],
-                               capture_output=True, timeout=5)
-            run = subprocess.run(cmd, capture_output=True, timeout=20, stdin=subprocess.DEVNULL)
-            if run.returncode:
-                print(run.stdout[-750:], file=sys.stderr)
-                break
-        else:
-            capture = main.parent / 'arvore.json'
-            if capture.is_file() and capture.stat().st_size < 12_000_000:
-                pages = json.loads(capture.read_text()).get('pages')
-                if pages:
-                    # Match source expressions backwards so a list of figures
-                    # before the actual captions does not consume their formulas.
-                    expressions = re.findall(r'(?<!\\)\$([^$\n]{1,500})\$', source.decode(errors='replace'))
-                    pending = {}
-                    for expr in expressions:
-                        match = re.fullmatch(r'\s*([\w]+)\s*=.+', expr)
-                        if match:
-                            pending.setdefault(match[1], []).append(expr)
-                    for page in reversed(pages):
-                        lines = page['lines']
-                        for i in range(len(lines)-1, 0, -1):
-                            line = lines[i]
-                            lhs = lines[i-1]['text'].strip()
-                            if line['text'].startswith('=') and pending.get(lhs):
-                                line['latex'] = pending[lhs].pop()
-                    data['pages'] = pages
-        if not data.get('pages'):
-            data['avisoPaginas'] = 'O LuaLaTeX não conseguiu gerar as páginas de ' + main.name + '. A importação continuará em blocos.'
-            if run.returncode:
-                data['avisoPaginas'] += '\n' + run.stdout.decode(errors='replace')[-1000:]
-    print(json.dumps(data))
+""", 1)
+
+
+def extrair_paginas(source, capture):
+    """Lê arvore.json e recupera a expressão LaTeX das equações em bloco."""
+    if not capture.is_file() or capture.stat().st_size >= MAX_CAPTURA_BYTES:
+        return None
+    try:
+        pages = json.loads(capture.read_text()).get('pages')
+    except (OSError, ValueError):
+        return None
+    if not pages:
+        return None
+    # Match source expressions backwards so a list of figures
+    # before the actual captions does not consume their formulas.
+    expressions = re.findall(r'(?<!\\)\$([^$\n]{1,500})\$', source.decode(errors='replace'))
+    pending = {}
+    for expr in expressions:
+        match = re.fullmatch(r'\s*([\w]+)\s*=.+', expr)
+        if match:
+            pending.setdefault(match[1], []).append(expr)
+    for page in reversed(pages):
+        lines = page['lines']
+        for i in range(len(lines)-1, 0, -1):
+            line = lines[i]
+            lhs = lines[i-1]['text'].strip()
+            if line['text'].startswith('=') and pending.get(lhs):
+                line['latex'] = pending[lhs].pop()
+    return pages
+
+
+def capturar_paginas(directory, principal, source):
+    """Compõe o documento de novo com a captura e devolve (páginas, última execução)."""
+    principal.write_bytes(instrumentar_fonte(source))
+    cmd = isolate(directory, principal) + ['--ro-bind', str(backend / 'capture.lua'), '/capture.lua',
+        '--ro-bind', str(backend / 'ornamentos.lua'), '/ornamentos.lua',
+        '--ro-bind', '/etc/fonts', '/etc/fonts', 'lualatex', '-draftmode', '-no-shell-escape',
+        '-interaction=nonstopmode', '-halt-on-error', './' + principal.name]
+    run = None
+    for i in range(3):
+        if i == 1 and principal.with_suffix('.bcf').exists() and shutil.which('biber'):
+            bib = subprocess.run(isolate(directory, principal) + ['biber', './' + principal.stem],
+                                 capture_output=True, timeout=TEMPO_BIBER, stdin=subprocess.DEVNULL)
+            if bib.returncode:
+                print(bib.stdout[-500:], bib.stderr[-500:], file=sys.stderr)
+        if i and principal.with_suffix('.idx').exists():
+            subprocess.run(isolate(directory, principal) + ['makeindex', './' + principal.with_suffix('.idx').name],
+                           capture_output=True, timeout=TEMPO_MAKEINDEX)
+        run = subprocess.run(cmd, capture_output=True, timeout=TEMPO_CAPTURA, stdin=subprocess.DEVNULL)
+        if run.returncode:
+            print(run.stdout[-750:], file=sys.stderr)
+            return None, run
+    return extrair_paginas(source, principal.parent / 'arvore.json'), run
+
+
+def main(argv=None):
+    argv = sys.argv if argv is None else argv
+    if len(argv) < 2:
+        sys.exit('Uso: compilar_local.py <principal.tex>')
+    with tempfile.TemporaryDirectory() as work:
+        directory = Path(work)
+        principal = (directory / argv[1]).resolve()
+        if not principal.is_relative_to(directory) or principal.suffix.lower() != '.tex':
+            sys.exit('Arquivo principal inválido')
+        try:
+            with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as archive:
+                if len(archive.filelist) > MAX_ARQUIVOS or sum(f.file_size for f in archive.filelist) > MAX_BYTES:
+                    sys.exit('Projeto muito grande')
+                archive.extractall(directory)
+        except zipfile.BadZipFile:
+            sys.exit('ZIP inválido')
+        if not principal.is_file():
+            sys.exit('Arquivo principal ausente no ZIP')
+        source = principal.read_bytes()
+        data = measure(directory, principal)
+        eh_livro = (re.search(rb'\\documentclass(?:\s*\[[^]]*\])?\s*\{(?:[^}]*book|report|memoir)\}', source)
+                    or b'\\chapter' in source)
+        if eh_livro:
+            pages, run = capturar_paginas(directory, principal, source)
+            if pages:
+                data['pages'] = pages
+            else:
+                data['avisoPaginas'] = ('O LuaLaTeX não conseguiu gerar as páginas de ' + principal.name
+                                         + '. A importação continuará em blocos.')
+                if run is not None and run.returncode:
+                    data['avisoPaginas'] += '\n' + run.stdout.decode(errors='replace')[-1000:]
+        print(json.dumps(data))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

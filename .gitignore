@@ -93,7 +93,6 @@ frontend/public/busytex/*
 !frontend/public/busytex/suplementos.js
 frontend/public/tex-cache.js
 
-
 # Fontes locais usadas nos passos de medição nativa (backend/compilar_local.py)
 /.local-tex/
 

@@ -1,3 +1,5 @@
+-- Captura a geometria da composição (glifos, figuras, filetes e cores) para JSON.
+-- O mesmo arquivo serve ao worker BusyTeX (frontend) e à medição nativa (backend).
 local ids={h=node.id('hlist'),v=node.id('vlist'),g=node.id('glyph'),gl=node.id('glue'),k=node.id('kern'),r=node.id('rule'),d=node.id('disc'),m=node.id('math')}
 local pages={}
 imagesMT={}
@@ -68,15 +70,23 @@ local function glyphText(f,cp)
  return fromToUnicode(ch and ch.tounicode) or legacyGlyph(f.name,cp)
   or (cp>=32 and unicode(cp) or '�')
 end
+local function imagemDaCaixa(n)
+ -- No worker cada imagem recebe um atributo próprio (a mesma imagem pode
+ -- aparecer várias vezes e em páginas diferentes); na medição nativa o
+ -- índice do nó coincide com a ordem de inserção em imagesMT.
+ if imageAttrMT then return imagesMT[node.has_attribute(n,imageAttrMT)] end
+ return imagesMT[n.index]
+end
 local function walk(box,x,y,acc,formula)
  local vertical=box.id==ids.v
  for n in node.traverse(box.list) do
   local advance=0
   local color=ornament(n,box,x,y,vertical,rules)
   if n.id==ids.r and n.subtype==2 then
-   local im=imageAttrMT and imagesMT[node.has_attribute(n,imageAttrMT)]
+   local im=imagemDaCaixa(n)
    if im then
-    figures[#figures+1]=string.format('{"name":"%s","page":%d,"x":%.3f,"y":%.3f,"w":%.3f,"h":%.3f}',esc(im.name),im.page,(originX+x)*unit,(originY+y-(vertical and 0 or im.h))*unit,im.w*unit,im.h*unit)
+    local pagina=im.page and string.format(',"page":%d',im.page) or ''
+    figures[#figures+1]=string.format('{"name":"%s"%s,"x":%.3f,"y":%.3f,"w":%.3f,"h":%.3f}',esc(im.name),pagina,(originX+x)*unit,(originY+y-(vertical and 0 or im.h))*unit,im.w*unit,im.h*unit)
    end
   elseif n.id==ids.m then
    if n.subtype==0 then mathId=mathId+1; formula=mathId else formula=nil end
@@ -142,6 +152,8 @@ function dumpbox(b)
  originX,originY=pdf.getorigin()
  originX=(originX or 4736287)+tex.hoffset
  originY=(originY or 4736287)+tex.voffset
+ -- O worker passa a caixa no filtro pre_shipout; a medição nativa usa ShipoutBox.
+ b=b or tex.box['ShipoutBox']
  if not b then return end; local lines={}; walk(b,0,b.id==ids.h and b.height or 0,lines)
  lines=groupGlyphs(lines)
  local a={}
@@ -153,6 +165,11 @@ function dumpbox(b)
  end
  pages[#pages+1]=string.format('{"width":%.3f,"height":%.3f,"figures":[%s],"rules":[%s],"lines":[%s]}',tex.pagewidth/65536*72/72.27,tex.pageheight/65536*72/72.27,table.concat(figures,','),table.concat(rules,','),table.concat(a,','))
 end
-luatexbase.add_to_callback('stop_run',function()
- local f=io.open('arvore.json','w'); f:write('{"pages":[',table.concat(pages,','),']}'); f:close()
-end,'mt.save')
+-- Grava uma única vez ao fim da execução (a última passagem prevalece).
+local function gravarArvore()
+ local f=io.open('arvore.json','w')
+ if not f then return end
+ f:write('{"pages":[',table.concat(pages,','),']}')
+ f:close()
+end
+luatexbase.add_to_callback('stop_run',gravarArvore,'mt.save')

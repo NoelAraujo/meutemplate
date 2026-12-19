@@ -1,6 +1,7 @@
 // Uma instalação por checkout. O browser usa apenas arquivos da própria origem.
 import { createHash } from 'node:crypto';
-import { readFile, mkdir, mkdtemp, copyFile, rm } from 'node:fs/promises';
+import { brotliCompressSync, constants } from 'node:zlib';
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -13,20 +14,17 @@ const destino = join(base, 'public/busytex');
 const cache = join(base, '.busytex-cache');
 const hashes = JSON.parse(await readFile(join(base, 'busytex-assets.json'), 'utf8'));
 const somenteBuild = new Set(['texlive-extra.js', 'texlive-extra.data']);
+const arquivosBrotli = ['mini/busytex.js','mini/busytex.wasm','mini/texlive-mini.js',
+  'mini/texlive-mini.data','biber.wasm','biber.js','biber.data'];
+
 async function valido(dir, nome) {
   try {
     const bytes = await readFile(join(dir, nome));
     return createHash('sha256').update(bytes).digest('hex') === hashes[nome];
   } catch { return false; }
 }
-await mkdir(destino, {recursive:true});
-await mkdir(cache, {recursive:true});
-for (const nome of Object.keys(hashes)) {
-  if (await valido(destino, nome)) continue;
-  if (await valido(cache, nome)) {
-    await copyFile(join(cache, nome), join(destino, nome));
-    continue;
-  }
+
+async function baixarAssets() {
   const temp = await mkdtemp(join(tmpdir(), 'meutemplate-busytex-'));
   try {
     execFileSync('npm', ['exec', '--yes', '--package=texlyre-busytex@1.4.1', '--', 'texlyre-busytex', 'download-assets', temp], {stdio:'inherit'});
@@ -39,12 +37,21 @@ for (const nome of Object.keys(hashes)) {
   } finally {
     await rm(temp, {recursive:true,force:true});
   }
+}
+
+await mkdir(destino, {recursive:true});
+await mkdir(cache, {recursive:true});
+for (const nome of Object.keys(hashes)) {
+  if (await valido(destino, nome)) continue;
+  if (await valido(cache, nome)) {
+    await copyFile(join(cache, nome), join(destino, nome));
+    continue;
+  }
+  await baixarAssets();
   break;
 }
 
 // A distribuição reduzida é derivada apenas dos arquivos já verificados acima.
-const { writeFile, readdir, stat } = await import('node:fs/promises');
-const { brotliCompressSync, constants } = await import('node:zlib');
 const digest = createHash('sha256').update(JSON.stringify(hashes));
 for (const nome of ['build-busytex-mini.py','busytex-mini-seed.txt']) {
   digest.update(await readFile(join(base,'scripts',nome)));
@@ -52,8 +59,14 @@ for (const nome of ['build-busytex-mini.py','busytex-mini-seed.txt']) {
 const mini = join(destino, 'mini');
 const chave = digest.copy().digest('hex');
 const pronto = join(mini, '.build');
-if (await readFile(pronto,'utf8').catch(()=>null) !== chave ||
-    (await readdir(join(mini,'file')).catch(()=>[])).length !== 23883) {
+async function derivacaoPronta() {
+  if (await readFile(pronto,'utf8').catch(()=>null) !== chave) return false;
+  try {
+    const { files } = JSON.parse(await readFile(join(mini, 'mini-files.json'), 'utf8'));
+    return Array.isArray(files) && files.length === (await readdir(join(mini, 'file'))).length;
+  } catch { return false; }
+}
+if (!await derivacaoPronta()) {
   execFileSync('python3',[join(base,'scripts/build-busytex-mini.py')],{stdio:'inherit'});
   await writeFile(pronto,chave);
 }
@@ -62,10 +75,12 @@ for (const nome of somenteBuild) {
   if (await valido(destino, nome)) await copyFile(join(destino, nome), join(cache, nome));
   await rm(join(destino, nome), {force:true});
 }
-for (const nome of ['mini/busytex.js','mini/busytex.wasm','mini/texlive-mini.js','mini/texlive-mini.data','biber.wasm','biber.js','biber.data']) {
-  const path = join(destino,nome);
-  if ((await stat(path+'.br').catch(()=>null))?.mtimeMs >= (await stat(path)).mtimeMs) continue;
-  await writeFile(path+'.br',brotliCompressSync(await readFile(path),{params:{[constants.BROTLI_PARAM_QUALITY]:5}}));
+for (const nome of arquivosBrotli) {
+  const caminho = join(destino, nome);
+  const atual = await stat(caminho + '.br').catch(()=>null);
+  if (atual && atual.mtimeMs >= (await stat(caminho)).mtimeMs) continue;
+  await writeFile(caminho + '.br', brotliCompressSync(await readFile(caminho),
+    {params:{[constants.BROTLI_PARAM_QUALITY]:5}}));
 }
 for (const nome of ['compilar.js','suplementos.js','captura.tex','capture.lua','medidas.tex','ornamentos.lua']) {
   digest.update(await readFile(join(destino,nome)));

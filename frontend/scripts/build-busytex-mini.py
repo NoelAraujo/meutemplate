@@ -1,13 +1,36 @@
 #!/usr/bin/env python3
 """Build a Tufte-seeded, lazy TeX Live bundle from BusyTeX's extra package."""
 from __future__ import annotations
-import argparse, ctypes, hashlib, json, mmap, re
+
+import argparse
+import ctypes
+import hashlib
+import json
+import mmap
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BUSY = ROOT / "public/busytex"
 OUTPUT = BUSY / "mini"
 TRACE = Path(__file__).with_name("busytex-mini-seed.txt")
+CHUNK = 2048
+# Seção "memory" do wasm do BusyTeX: teto linear maior para projetos acadêmicos.
+# O offset é verificado contra o formato antigo; trocar a versão do BusyTeX exige revisar.
+WASM_MEMORIA_OFFSET = 27509
+WASM_MEMORIA_FIM = 27517
+WASM_MEMORIA_ANTIGA = bytes.fromhex("05 06 01 01 80 08 80 48")
+WASM_MEMORIA_NOVA = bytes.fromhex("05 07 01 01 80 08 80 e0 01")
+MEMORIA_JS_ANTIGA = "603979776;"
+MEMORIA_JS_NOVA = "1879048192;"
+
+
+def patch(text: str, old: str, new: str) -> str:
+    """Falha cedo se o asset mudou e o trecho a patchear não existe mais."""
+    if old not in text:
+        raise RuntimeError(f"Trecho inesperado no BusyTeX: {old[:60]!r}")
+    return text.replace(old, new)
+
+
 parser = argparse.ArgumentParser()
 parser.add_argument("--trace", type=Path, default=TRACE)
 args = parser.parse_args()
@@ -23,19 +46,21 @@ lz4 = ctypes.CDLL("liblz4.so.1").LZ4_decompress_safe
 files = manifest["files"]
 by_path = {f["filename"]: i for i, f in enumerate(files)}
 
+
 def extract(start: int, end: int) -> bytes:
     output = bytearray()
-    for index in range(start // 2048, (end + 2047) // 2048):
+    for index in range(start // CHUNK, (end + CHUNK - 1) // CHUNK):
         offset, size = compressed["offsets"][index], compressed["sizes"][index]
         data = source_data[offset:offset + size]
         if compressed["successes"][index]:
-            buffer = ctypes.create_string_buffer(2048)
-            result = lz4(data, buffer, size, 2048)
+            buffer = ctypes.create_string_buffer(CHUNK)
+            result = lz4(data, buffer, size, CHUNK)
             if result < 0:
                 raise RuntimeError(f"LZ4 decode failed at chunk {index}")
             data = buffer.raw[:result]
         output.extend(data)
-    return bytes(output[start % 2048:start % 2048 + end - start])
+    return bytes(output[start % CHUNK:start % CHUNK + end - start])
+
 
 seed = bytearray(b"0")
 seed_paths = set()
@@ -65,13 +90,13 @@ loader = (source_js[:source_js.index("var compressedData")] +
 source_js[source_js.index("Module['removeRunDependency']('datafile_build"):
            source_js.index('loadPackage({"files": ')] +
 "loadPackage(" + json.dumps(minimal_meta, separators=(",", ":")) + ");})();")
-loader = loader.replace("texlive-extra", "texlive-mini")
+loader = patch(loader, "texlive-extra", "texlive-mini")
 
 engine = (BUSY / "busytex.js").read_text()
-engine = engine.replace("for (var file of pack['metadata'].files) {",
-                        "for (const [idx,file] of pack.metadata.files.entries()) {")
-engine = engine.replace("start: file.start,", "idx, start: file.start,")
-engine = engine.replace("var compressedData = contents.compressedData;", """var compressedData = contents.compressedData;
+engine = patch(engine, "for (var file of pack['metadata'].files) {",
+               "for (const [idx,file] of pack.metadata.files.entries()) {")
+engine = patch(engine, "start: file.start,", "idx, start: file.start,")
+engine = patch(engine, "var compressedData = contents.compressedData;", """var compressedData = contents.compressedData;
           if (compressedData.files) {
             const file=compressedData.files[contents.idx];
             if (!file.bytes) {
@@ -90,18 +115,15 @@ engine = engine.replace("var compressedData = contents.compressedData;", """var 
             return length;
           }
 """)
-engine = engine.replace("FS.createPath('', dir, true, true);\n          var parent = FS.analyzePath(dir).object;", """const dirs = compressedData.parents ??= new Map();
+engine = patch(engine, "FS.createPath('', dir, true, true);\n          var parent = FS.analyzePath(dir).object;", """const dirs = compressedData.parents ??= new Map();
           let parent=dirs.get(dir);
           if(!parent) { FS.createPath('',dir,true,true); parent=FS.analyzePath(dir).object; dirs.set(dir,parent); }
 """)
-# Increase Wasm linear memory ceiling for larger academic projects.
-old = bytes.fromhex("05 06 01 01 80 08 80 48")
-new = bytes.fromhex("05 07 01 01 80 08 80 e0 01")
 wasm = bytearray((BUSY / "busytex.wasm").read_bytes())
-if bytes(wasm[27509:27517]) != old:
+if bytes(wasm[WASM_MEMORIA_OFFSET:WASM_MEMORIA_FIM]) != WASM_MEMORIA_ANTIGA:
     raise RuntimeError("Unexpected BusyTeX WASM memory section; version changed")
-wasm = wasm[:27509] + new + wasm[27517:]
-engine = engine.replace("603979776;", "1879048192;")
+wasm = wasm[:WASM_MEMORIA_OFFSET] + WASM_MEMORIA_NOVA + wasm[WASM_MEMORIA_FIM:]
+engine = patch(engine, MEMORIA_JS_ANTIGA, MEMORIA_JS_NOVA)
 (OUTPUT / "busytex.js").write_text(engine)
 (OUTPUT / "busytex.wasm").write_bytes(wasm)
 (OUTPUT / "texlive-mini.js").write_text(loader)
@@ -118,4 +140,6 @@ for i, file in enumerate(files):
 (OUTPUT / "mini-files.json").write_text(json.dumps(
     {"files": [{"index": i, "path": f["filename"], "start": f["start"], "end": f["end"]}
                for i, f in enumerate(files)]}, separators=(",", ":")))
+source_data.close()
+source_file.close()
 print(f"Built {len(files)} indexed files, seeded {len(seed_paths)} files ({len(seed):,} bytes), static fallback {total:,} bytes")

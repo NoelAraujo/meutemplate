@@ -82,12 +82,26 @@ function recarregarEditorHibrido() {
   };
 }
 
+// Um `br;q=0` recusa a codificação mesmo citando-a; o token não diferencia caixa.
+function aceitaBrotli(cabecalho = '') {
+  for (const item of String(cabecalho || '').split(',')) {
+    const [nome, ...parametros] = item.trim().split(';');
+    if (nome.trim().toLowerCase() !== 'br') continue;
+    let qualidade = 1;
+    for (const parametro of parametros) {
+      const [chave, valor] = parametro.split('=');
+      if (chave?.trim().toLowerCase() === 'q') qualidade = Number.parseFloat(valor);
+    }
+    return qualidade > 0;
+  }
+  return false;
+}
 // Distribui a variante Brotli quando o navegador der suporte.
 function servirBusytex(server) {
   server.middlewares.use((req, res, next) => {
     const caminho = req.url || '';
     if (req.method !== 'GET' || !/^\/busytex\/(?:mini\/(?:busytex|texlive-mini)|biber)\.(?:js|wasm|data)$/.test(caminho) ||
-        !/\bbr\b/.test(req.headers['accept-encoding'] || '')) return next();
+        !aceitaBrotli(req.headers['accept-encoding'] || '')) return next();
     const dir = server.config.isProduction ? 'dist' : 'public';
     const arquivo = fileURLToPath(new URL('./'+dir+caminho+'.br',import.meta.url));
     const info = statSync(arquivo,{throwIfNoEntry:false});
@@ -97,7 +111,10 @@ function servirBusytex(server) {
     res.setHeader('Content-Encoding','br');
     res.setHeader('Content-Length',info.size);
     res.setHeader('Vary','Accept-Encoding');
-    createReadStream(arquivo).pipe(res);
+    const leitura = createReadStream(arquivo);
+    leitura.on('error', () => { if (!res.headersSent) res.statusCode = 500; res.end(); });
+    res.on('close', () => leitura.destroy());
+    leitura.pipe(res);
   });
 }
 
