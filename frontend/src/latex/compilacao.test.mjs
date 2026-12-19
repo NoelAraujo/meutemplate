@@ -222,8 +222,11 @@ function criarPipelineFalso(controle) {
       this.Module = Promise.resolve(controle.module);
     }
     _rodar(cmd) { return this._run_cmd(controle.module, controle.module.FS, cmd, null); }
+    async _run_biber() { return 0; }
     async compile(files, main, bibtex, biber, makeindex, rerun) {
       let resultado = this._rodar(['luahblatex', '--interaction=nonstopmode', 'main.tex']);
+      if (controle.usarBiber) await this._run_biber(controle.module.FS, 'main.tex', [], [], []);
+      if (controle.usarIndice) this._run_cmd(controle.module, controle.module.FS, ['makeindex', 'main.idx'], null);
       if (rerun === false || resultado.exit_code !== 0) {
         return { exit_code: resultado.exit_code, logs: [{ log: resultado.log }], pdf: new Uint8Array(0) };
       }
@@ -297,7 +300,8 @@ test('worker compila em duas passagens e reutiliza auxiliares na próxima compil
   const resultado = mensagens.filter(m => m.pages).at(-1);
   assert.equal(resultado.id, 7);
   assert.equal(resultado.pages.length, 1);
-  assert.equal(mensagens.filter(m => m.progresso).at(-1).progresso, 'Compondo as páginas · passagem 2');
+  const passagens = mensagens.filter(m => m.progressoEstruturado?.etapa === 'passagem');
+  assert.equal(passagens.at(-1).progresso, 'Compondo as páginas · passagem 2');
 
   controle.execucoes = 0;
   await contexto.compilar({ files: criarArquivos(), main: 'main.tex', id: 8 });
@@ -327,4 +331,56 @@ test('worker cai para compilação completa quando a tentativa incremental falha
   await contexto.compilar({ files: criarArquivos(), main: 'main.tex', id: 2 });
   assert.equal(controle.execucoes, 3, 'uma tentativa incremental + duas passagens completas');
   assert.equal(mensagens.filter(m => m.pages).at(-1).id, 2);
+});
+
+test('worker envia progresso estruturado das passagens e das etapas de apoio', async () => {
+  const controle = {
+    escreverAux: true,
+    aux: '/home/web_user/project_dir/main.aux',
+    conteudoAux: 'v1',
+    usarBiber: true,
+    usarIndice: true,
+  };
+  const { contexto, mensagens } = criarWorkerComPipeline(controle);
+  const criarArquivos = () => [{ path: 'main.tex',
+    contents: new TextEncoder().encode('\\documentclass{article}\\begin{document}Oi\\end{document}') }];
+  await contexto.compilar({ files: criarArquivos(), main: 'main.tex', id: 31 });
+  const estruturados = mensagens.map(m => m.progressoEstruturado).filter(Boolean);
+  assert.equal(estruturados[0].etapa, 'preparacao');
+  assert.equal(estruturados[0].fase, 'preparacao');
+  assert.ok(estruturados.some(p => p.etapa === 'motor'));
+  assert.ok(estruturados.some(p => p.etapa === 'compilacao'));
+  assert.ok(estruturados.some(p => p.etapa === 'biber' && /Biber/.test(p.texto)));
+  assert.ok(estruturados.some(p => p.etapa === 'indice' && /índice/.test(p.texto)));
+  assert.ok(estruturados.some(p => p.etapa === 'captura'));
+  assert.ok(estruturados.some(p => p.etapa === 'pos-processamento'));
+  assert.ok(estruturados.some(p => p.etapa === 'finalizacao'));
+  assert.ok(estruturados.every(p => typeof p.tempo === 'number' && p.tempo >= 0));
+  const passagens = estruturados.filter(p => p.etapa === 'passagem');
+  const ultima = passagens.at(-1);
+  assert.deepEqual({
+    etapa: ultima.etapa, fase: ultima.fase, texto: ultima.texto,
+    passagem: ultima.passagem, limitePassagens: ultima.limitePassagens,
+  }, {
+    etapa: 'passagem', fase: 'compilacao', texto: 'Passagem 2 de até 4',
+    passagem: 2, limitePassagens: 4,
+  });
+  assert.equal(mensagens.filter(m => m.progressoEstruturado?.etapa === 'passagem').at(-1).progresso,
+    'Compondo as páginas · passagem 2');
+
+  controle.usarBiber = false;
+  controle.usarIndice = false;
+  await contexto.compilar({ files: criarArquivos(), main: 'main.tex', id: 32 });
+  const incremental = mensagens.filter(m => m.progressoEstruturado?.etapa === 'passagem' && m.id === 32).at(-1);
+  assert.deepEqual({
+    texto: incremental.progressoEstruturado.texto,
+    passagem: incremental.progressoEstruturado.passagem,
+    limitePassagens: incremental.progressoEstruturado.limitePassagens,
+    legado: incremental.progresso,
+  }, {
+    texto: 'Recompilando com as referências anteriores…',
+    passagem: 1,
+    limitePassagens: 1,
+    legado: 'Recompilando com as referências anteriores…',
+  });
 });

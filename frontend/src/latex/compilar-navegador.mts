@@ -1,5 +1,8 @@
 import { extrairArquivosZip } from './zip.mts';
 import { ErroCompilacao, ehCancelamento, type OpcoesErroCompilacao } from './falhas-compilacao.mts';
+import { progressoDaMensagem, type ProgressoCompilacao } from './progresso-compilacao.mts';
+
+export type { ProgressoCompilacao } from './progresso-compilacao.mts';
 
 // Tamanhos Brotli arredondados. Biber só é carregado quando a bibliografia o exige.
 const recursos = new Map<string, number>([
@@ -152,7 +155,7 @@ function validarResultado(dados: any): Omit<ResultadoCompilacaoNavegador, 'entra
 }
 
 export async function compilarNavegador(arquivo: File, main: string, signal: AbortSignal,
-  progresso?: (texto: string) => void): Promise<ResultadoCompilacaoNavegador> {
+  progresso?: (progresso: ProgressoCompilacao) => void): Promise<ResultadoCompilacaoNavegador> {
   verificarCancelamento(signal);
   let entradas: Map<string, Uint8Array>;
   try {
@@ -167,10 +170,10 @@ export async function compilarNavegador(arquivo: File, main: string, signal: Abo
     throw new ErroCompilacao('Arquivo principal não encontrado no ZIP: ' + main,
       { codigo: 'entrada', fase: 'entrada' });
   }
-  const notificar = (texto: string) => {
-    try { progresso?.(texto); } catch { /* A interface não pode prender a compilação. */ }
+  const notificar = (andamento: ProgressoCompilacao) => {
+    try { progresso?.(andamento); } catch { /* A interface não pode prender a compilação. */ }
   };
-  notificar('Verificando componentes locais…');
+  notificar({ etapa: 'preparacao', fase: 'preparacao', texto: 'Verificando componentes locais…' });
   await prepararCache(signal);
   verificarCancelamento(signal);
 
@@ -216,7 +219,8 @@ export async function compilarNavegador(arquivo: File, main: string, signal: Abo
       worker.onmessageerror = () => falhar(new ErroCompilacao('Falha ao ler o resultado do compilador.',
         { codigo: 'saida-invalida', fase: 'compilacao' }));
       worker.onmessage = ({ data }) => {
-        if (data?.progresso) { notificar(String(data.progresso)); return; }
+        const andamento = progressoDaMensagem(data);
+        if (andamento) { notificar(andamento); return; }
         try {
           if (data?.erro) throw new ErroCompilacao(String(data.erro), { fase: 'compilacao' });
           const resultado = validarResultado(data);

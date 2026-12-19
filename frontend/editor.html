@@ -430,7 +430,10 @@
         <div id="importacao-progresso-trilha" class="importacao-progresso-trilha" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
           <div id="importacao-progresso-barra" class="importacao-progresso-barra"></div>
         </div>
-        <p id="importacao-progresso-etapa" class="importacao-progresso-etapa">Iniciando…</p>
+        <div class="importacao-progresso-rodape">
+          <p id="importacao-progresso-etapa" class="importacao-progresso-etapa" role="status">Iniciando…</p>
+          <span id="importacao-progresso-tempo" class="importacao-progresso-tempo" role="timer" aria-live="off" hidden>0:00</span>
+        </div>
       </div>
       <div class="modal-botoes"><button id="importacao-progresso-cancelar" type="button">cancelar</button></div>
     </div>

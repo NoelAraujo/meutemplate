@@ -298,6 +298,37 @@ test('progresso que lança não prende a compilação nem derruba o worker', asy
   assert.equal(worker.terminado, false);
 });
 
+test('progresso estruturado do worker é repassado ao callback', async () => {
+  const arquivo = zipDe();
+  const controle = new AbortController();
+  const recebidos = [];
+  const compilacao = compilarNavegador(arquivo, 'main.tex', controle.signal, (progresso) => {
+    recebidos.push(progresso);
+  });
+  const worker = await aguardarWorker();
+  worker.responder({
+    progresso: 'Compondo as páginas · passagem 2',
+    progressoEstruturado: {
+      etapa: 'passagem', fase: 'compilacao', texto: 'Passagem 2 de até 4',
+      passagem: 2, limitePassagens: 4, tempo: 1500,
+    },
+  });
+  worker.responder({ progresso: 'Ainda compilando' });
+  worker.responder(dadosDeSucesso());
+  const resultado = await compilacao;
+  assert.equal(resultado.pages.length, 1);
+  assert.equal(recebidos[0].etapa, 'preparacao');
+  assert.equal(recebidos[0].texto, 'Verificando componentes locais…');
+  const passagem = recebidos.find((p) => p.etapa === 'passagem');
+  assert.deepEqual(passagem, {
+    etapa: 'passagem', fase: 'compilacao', texto: 'Passagem 2 de até 4',
+    passagem: 2, limitePassagens: 4, tempo: 1500,
+  });
+  const legado = recebidos.find((p) => p.texto === 'Ainda compilando');
+  assert.equal(legado.etapa, 'compilacao');
+  assert.equal(legado.fase, 'compilacao');
+});
+
 test('trocar o arquivo encerra a sessão anterior e cria outro worker', async () => {
   const arquivo = zipDe();
   const controle = new AbortController();

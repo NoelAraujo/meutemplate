@@ -166,8 +166,24 @@ self.onmessage = event => {
 };
 
 async function compilar({files,main,id}) {
+  const inicio = Date.now();
+  const emitirProgresso = (etapa, texto, opcoes = {}) => {
+    postMessage({
+      progresso: opcoes.legado ?? texto,
+      progressoEstruturado: {
+        etapa,
+        fase: opcoes.fase ?? 'compilacao',
+        texto,
+        ...(opcoes.passagem != null ? {passagem: opcoes.passagem} : {}),
+        ...(opcoes.limitePassagens != null ? {limitePassagens: opcoes.limitePassagens} : {}),
+        ...(opcoes.porcentagem != null ? {porcentagem: opcoes.porcentagem} : {}),
+        tempo: Date.now() - inicio,
+      },
+      id,
+    });
+  };
   try {
-    postMessage({progresso:'Preparando o compilador',id});
+    emitirProgresso('preparacao', 'Preparando o compilador…', {fase: 'preparacao', legado: 'Preparando o compilador'});
     if (!Array.isArray(files) || typeof main !== 'string' || !main.trim()) throw Error('Arquivo principal inválido.');
     const principal = files.find(f=>f.path===main);
     if (!principal) throw Error(`Arquivo principal não encontrado no ZIP: ${main}`);
@@ -209,6 +225,7 @@ async function compilar({files,main,id}) {
     const acrescentadas = (compat + injetado).split('\n').length - 1;
     const desconto = `\\directlua{if descontarLinhasMT then descontarLinhasMT(${acrescentadas}) end}`;
     principal.contents = encoder.encode(compat + fonte.slice(0,offset) + injetado + desconto + fonte.slice(offset+inicio[1].length));
+    emitirProgresso('motor', 'Carregando o motor LaTeX…', {fase: 'preparacao'});
     const packs = [url('mini/texlive-mini.js')];
     const engine = motor ??= new BusytexPipeline(url('mini/busytex.js'),url('mini/busytex.wasm'),packs,packs,[],()=>{},()=>{},true,BusytexPipeline.ScriptLoaderWorker,url('biber.js'),url('biber.wasm'),url('biber.data'));
     const module = await engine.Module;
@@ -216,6 +233,16 @@ async function compilar({files,main,id}) {
     module.FS.writeFile('/ornamentos.lua',ornamentos);
     // _run_cmd original: o método é trocado abaixo, então guardamos a referência antes.
     const run = BusytexPipeline.prototype._run_cmd.bind(engine);
+    // O máximo real de passagens TeX é a inicial + o laço de rerun do pipeline.
+    const limitePassagensCompleta = 1 + (Number(engine.max_tex_passes) || 3);
+    const biberOriginal = typeof BusytexPipeline.prototype._run_biber === 'function'
+      ? BusytexPipeline.prototype._run_biber.bind(engine) : null;
+    if (biberOriginal) {
+      engine._run_biber = async (...args) => {
+        emitirProgresso('biber', 'Processando bibliografia (Biber)…');
+        return await biberOriginal(...args);
+      };
+    }
     let passagem = 0;
     const estado = {passagens:0,anteriorAux:null,needsRerun:false,estavel:false,capturada:false,ultimoResultado:null};
     const iniciarPassagens = () => {
@@ -233,7 +260,11 @@ async function compilar({files,main,id}) {
           return {exit_code:estado.ultimoResultado.exit_code,log:estado.ultimoResultado.log||''};
         passagem++;
         estado.passagens++;
-        postMessage({progresso:incremental?'Recompilando com as referências anteriores…':'Compondo as páginas · passagem '+passagem,id});
+        const limite = incremental ? 1 : limitePassagensCompleta;
+        emitirProgresso('passagem',
+          incremental ? 'Recompilando com as referências anteriores…' : `Passagem ${passagem} de até ${limite}`,
+          {passagem, limitePassagens: limite,
+            legado: incremental?'Recompilando com as referências anteriores…':'Compondo as páginas · passagem '+passagem});
         const inicial=!incremental&&estado.passagens===1;
         const capturar=incremental||!inicial||finalPedido;
         if(capturar&&fs.analyzePath('arvore.json').exists) fs.unlink('arvore.json');
@@ -256,9 +287,17 @@ async function compilar({files,main,id}) {
         }
         return resultado;
       }
+      const comando = cmd[0] || '';
+      if (comando.startsWith('makeindex')) {
+        emitirProgresso('indice', 'Gerando o índice (makeindex)…');
+      } else if (comando.startsWith('bibtex')) {
+        emitirProgresso('bibtex', 'Processando bibliografia (BibTeX)…');
+      } else if (comando.startsWith('xdvipdfmx')) {
+        emitirProgresso('captura', 'Gerando o PDF…');
+      }
       return run(mod,fs,cmd,...rest);
     };
-    postMessage({progresso:'Compilando LaTeX',id});
+    emitirProgresso('compilacao', 'Compilando LaTeX…', {legado: 'Compilando LaTeX'});
     const entradas=new Map(files.map(f=>[f.path,f.contents]));
     const completa=async()=>{ iniciarPassagens(); return engine.compile(files,main,null,null,true,true,'silent','luahbtex_bibtex8',packs,'',false); };
     let result;
@@ -278,14 +317,17 @@ async function compilar({files,main,id}) {
     const last = result.logs?.at(-1) || {};
     const fs=(await engine.Module).FS;
     if(result.exit_code || !fs.analyzePath('arvore.json').exists) throw Error(String(last.log||last.stdout||last.stderr||result.log||`Compilação encerrou com código ${result.exit_code}.`).split(/^!  ==> /m)[0].split(/Here is how much of LuaTeX/m)[0].trim().slice(-1100));
+    emitirProgresso('captura', 'Lendo a paginação…', {fase: 'pos-processamento'});
     const {pages}=JSON.parse(fs.readFile('arvore.json',{encoding:'utf8'}));
     if (!pages.length || result.pdf?.length) throw Error('Não foi possível extrair a paginação.');
+    emitirProgresso('pos-processamento', 'Calculando medidas, fontes e cores…', {fase: 'pos-processamento'});
     const saida = String(last.log || '');
     const medidas = completarMedidas(lerMedidas(saida),fonte);
     const fontes = lerFontes(saida);
     const cores = lerCores(saida);
     aplicarEquacoesNasLinhas(pages,fonte);
     anterior={main,entradas,auxiliares:capturarAuxiliares(fs,engine.project_dir,entradas)};
+    emitirProgresso('finalizacao', 'Finalizando a importação…', {fase: 'pos-processamento'});
     postMessage({pages,medidas,fontes,cores,avisos,id});
   } catch(e) { postMessage({erro:String(e.stack||e),id}); }
 }

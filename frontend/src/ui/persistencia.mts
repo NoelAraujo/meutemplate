@@ -1,5 +1,6 @@
 import { resolverFigurasCompiladas } from '../latex/imagens.mts';
 import { compilarNavegador, estimarDownloadLatex } from '../latex/compilar-navegador.mts';
+import { formatarTempoDecorrido, percentualDoProgresso } from '../latex/progresso-compilacao.mts';
 import { classificarFalhaCompilacao, ehCancelamento, ErroCompilacao } from '../latex/falhas-compilacao.mts';
 import type { FaseFalha, FalhaCompilacao } from '../latex/falhas-compilacao.mts';
 // filepath: web/src/ui/persistencia.mts
@@ -1953,11 +1954,15 @@ function atualizarBarraProgresso(
   etapaId: string,
   etapa: string,
   porcentagem: number,
+  texto?: string,
 ): void {
   const valor = Math.max(0, Math.min(100, Math.round(porcentagem)));
-  $(trilhaId).setAttribute('aria-valuenow', String(valor));
+  const legenda = texto ?? `${etapa} (${valor}%)`;
+  const trilha = $(trilhaId);
+  trilha.setAttribute('aria-valuenow', String(valor));
+  trilha.setAttribute('aria-valuetext', legenda);
   $(barraId).style.width = `${valor}%`;
-  $(etapaId).textContent = `${etapa} (${valor}%)`;
+  $(etapaId).textContent = legenda;
 }
 
 /** Analisa o ZIP num worker, com barra de progresso e opção de cancelar. */
@@ -2035,18 +2040,32 @@ async function compilarComProgresso(arquivo: File, principal: string) {
   const controle = new AbortController();
   const cancelar = () => controle.abort();
   const botao = $('importacao-progresso-cancelar');
+  const trilha = $('importacao-progresso-trilha');
+  const tempo = $('importacao-progresso-tempo');
+  const inicio = Date.now();
+  let ultimoPercentual = 0;
+  const mostrarTempo = () => { tempo.textContent = formatarTempoDecorrido(Date.now() - inicio); };
   $('importacao-progresso-titulo').textContent = 'Compilando projeto LaTeX';
   $('importacao-progresso-texto').textContent = `Compilando ${principal} localmente. O tempo depende das fontes, pacotes e tamanho do projeto.`;
+  trilha.classList.add('andamento');
+  tempo.hidden = false;
+  mostrarTempo();
   atualizarBarraProgresso('importacao-progresso-trilha', 'importacao-progresso-barra',
-    'importacao-progresso-etapa', 'Preparando compilador…', 0);
+    'importacao-progresso-etapa', 'Preparando compilador…', 3, 'Preparando compilador…');
+  const cronometro = setInterval(mostrarTempo, 1000);
   botao.addEventListener('click', cancelar);
   abrirModal(modal, cancelar);
   botao.focus();
   try {
-    return await compilarNavegador(arquivo, principal, controle.signal, (etapa) => {
-      $('importacao-progresso-etapa').textContent = etapa;
+    return await compilarNavegador(arquivo, principal, controle.signal, (progresso) => {
+      ultimoPercentual = Math.max(ultimoPercentual, percentualDoProgresso(progresso));
+      atualizarBarraProgresso('importacao-progresso-trilha', 'importacao-progresso-barra',
+        'importacao-progresso-etapa', progresso.texto, ultimoPercentual, progresso.texto);
     });
   } finally {
+    clearInterval(cronometro);
+    tempo.hidden = true;
+    trilha.classList.remove('andamento');
     botao.removeEventListener('click', cancelar);
     fecharModal(modal);
     $('importacao-progresso-titulo').textContent = 'Analisando projeto LaTeX';
