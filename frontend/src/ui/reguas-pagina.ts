@@ -14,8 +14,27 @@
 // - Medir trecho (paquímetro): arraste livre sobre qualquer página (Esc sai).
 // ============================================================================
 
-const PX_PER_CM_CSS = 96 / 2.54; // 37.79527559055118 px por cm no padrão CSS
-const ESPESSURA_REGUA = 24;
+import {
+  ESPESSURA_REGUA,
+  caixaDoArraste,
+  chaveSvgDaFolha,
+  dimensoesDoPapel,
+  dimensoesUteis,
+  formatarMedida,
+  ladoDaFolha,
+  limitarAoPapel,
+  margensEmCm,
+  margensEmPx,
+  marcasDaRegua,
+  porcentagemDaMancha,
+  posicaoDoBadge,
+  pxPorCmDaEscala,
+  recortarNoPapel,
+  type MargensCm,
+  type UnidadeRegua,
+} from './reguas-metricas.mts';
+
+export type { UnidadeRegua } from './reguas-metricas.mts';
 
 const CHAVE_REGUAS = 'meutemplate-reguas-pagina';
 const CHAVE_MARGENS = 'meutemplate-reguas-margens';
@@ -36,8 +55,6 @@ const SELETOR_INSPECIONAVEL = [
   '.quadro',
 ].join(', ');
 
-export type UnidadeRegua = 'cm' | 'mm';
-
 interface DependenciasReguas {
   area: HTMLElement;
   paginas: HTMLElement;
@@ -49,14 +66,6 @@ interface DependenciasReguas {
 export interface ControleReguas {
   sincronizar(): void;
   destruir(): void;
-}
-
-interface MargensCm {
-  topo: number;
-  base: number;
-  esq: number;
-  dir: number;
-  temMancha: boolean;
 }
 
 interface FolhaOverlay {
@@ -110,11 +119,7 @@ function lerMargensDoPapel(papel: HTMLElement): MargensCm {
   if (!mancha || pw <= 0 || ph <= 0) {
     return { topo: 0, base: 0, esq: 0, dir: 0, temMancha: false };
   }
-  const topo = Math.max(0, mancha.offsetTop / PX_PER_CM_CSS);
-  const esq = Math.max(0, mancha.offsetLeft / PX_PER_CM_CSS);
-  const dir = Math.max(0, (pw - (mancha.offsetLeft + mancha.offsetWidth)) / PX_PER_CM_CSS);
-  const base = Math.max(0, (ph - (mancha.offsetTop + mancha.offsetHeight)) / PX_PER_CM_CSS);
-  return { topo, base, esq, dir, temMancha: true };
+  return margensEmCm(pw, ph, mancha.offsetLeft, mancha.offsetTop, mancha.offsetWidth, mancha.offsetHeight);
 }
 
 function nomeDoElemento(el: HTMLElement): string {
@@ -129,6 +134,65 @@ function nomeDoElemento(el: HTMLElement): string {
   if (el.matches('.prancha')) return 'Prancha';
   if (el.matches('.quadro')) return 'Quadro';
   return 'Objeto';
+}
+
+function criarReguaHorizontal(doc: Document) {
+  const reguaH = doc.createElement('div');
+  reguaH.className = 'regua-h';
+  const svgH = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svgH.setAttribute('class', 'regua-svg');
+  const faixaEsq = doc.createElement('div');
+  faixaEsq.className = 'regua-margem-faixa';
+  const faixaDir = doc.createElement('div');
+  faixaDir.className = 'regua-margem-faixa';
+  const spanH = doc.createElement('div');
+  spanH.className = 'regua-span';
+  const spanHTag = doc.createElement('span');
+  spanHTag.className = 'regua-span-tag';
+  spanH.append(spanHTag);
+  const cursorH = doc.createElement('div');
+  cursorH.className = 'regua-cursor';
+  reguaH.append(svgH, faixaEsq, faixaDir, spanH, cursorH);
+  return { reguaH, svgH, faixaEsq, faixaDir, spanH, spanHTag, cursorH };
+}
+
+function criarReguaVertical(doc: Document) {
+  const reguaV = doc.createElement('div');
+  reguaV.className = 'regua-v';
+  const svgV = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svgV.setAttribute('class', 'regua-svg');
+  const faixaTopo = doc.createElement('div');
+  faixaTopo.className = 'regua-margem-faixa';
+  const faixaBase = doc.createElement('div');
+  faixaBase.className = 'regua-margem-faixa';
+  const spanV = doc.createElement('div');
+  spanV.className = 'regua-span';
+  const spanVTag = doc.createElement('span');
+  spanVTag.className = 'regua-span-tag';
+  spanV.append(spanVTag);
+  const cursorV = doc.createElement('div');
+  cursorV.className = 'regua-cursor';
+  reguaV.append(svgV, faixaTopo, faixaBase, spanV, cursorV);
+  return { reguaV, svgV, faixaTopo, faixaBase, spanV, spanVTag, cursorV };
+}
+
+function criarProjecoes(doc: Document) {
+  const projX1 = doc.createElement('div'); projX1.className = 'regua-proj-linha v';
+  const projX2 = doc.createElement('div'); projX2.className = 'regua-proj-linha v';
+  const projY1 = doc.createElement('div'); projY1.className = 'regua-proj-linha h';
+  const projY2 = doc.createElement('div'); projY2.className = 'regua-proj-linha h';
+  const elMoldura = doc.createElement('div'); elMoldura.className = 'regua-el-moldura';
+  const elBadge = doc.createElement('div'); elBadge.className = 'regua-el-badge';
+  return { projX1, projX2, projY1, projY2, elMoldura, elBadge };
+}
+
+function criarPaquimetro(doc: Document) {
+  const paquimetro = doc.createElement('div');
+  paquimetro.className = 'regua-paquimetro';
+  const paquimetroRotulo = doc.createElement('span');
+  paquimetroRotulo.className = 'regua-paquimetro-rotulo';
+  paquimetro.append(paquimetroRotulo);
+  return { paquimetro, paquimetroRotulo };
 }
 
 export function criarReguasDePagina({
@@ -178,20 +242,6 @@ export function criarReguasDePagina({
     x0: number;
     y0: number;
   } | null = null;
-
-  function formatar(cm: number, comUnidade = true): string {
-    if (unidade === 'mm') {
-      const v = Math.round(cm * 10);
-      return comUnidade ? `${v} mm` : String(v);
-    }
-    const v = cm.toFixed(1).replace('.', ',');
-    return comUnidade ? `${v} cm` : v;
-  }
-
-  function formatarTick(cm: number): string {
-    if (unidade === 'mm') return String(Math.round(cm * 10));
-    return Number.isInteger(cm) ? String(cm) : cm.toFixed(1).replace('.', ',');
-  }
 
   function salvarPreferencias(): void {
     try {
@@ -245,53 +295,36 @@ export function criarReguasDePagina({
   ): void {
     const compPx = totalCm * pxPorCm;
     const esp = ESPESSURA_REGUA;
-    const mostrarMm = pxPorCm >= 24 && totalCm <= 40;
-    const passoCm = totalCm > 45 ? 5 : (unidade === 'mm' && pxPorCm < 22 ? 2 : 1);
+    const marcas = marcasDaRegua(totalCm, pxPorCm, unidade, eixo);
 
     svg.setAttribute('preserveAspectRatio', 'none');
     svg.setAttribute('viewBox', eixo === 'h' ? `0 0 ${compPx} ${esp}` : `0 0 ${esp} ${compPx}`);
 
     const partes: string[] = [];
-    const maxDecimos = Math.round(totalCm * 10);
-
-    for (let d = 0; d <= maxDecimos; d++) {
-      const cm = d / 10;
-      const posBruta = cm * pxPorCm;
-      const ehInicio = d === 0;
-      const ehFim = d === maxDecimos;
-      const ehInteiro = d % 10 === 0;
-      const ehMeio = !ehInteiro && d % 5 === 0;
-
-      if (!ehInteiro && !ehMeio && !ehFim && !mostrarMm) continue;
-      if (totalCm > 45 && !ehInteiro && !ehFim) continue;
-
-      const pos = ehInicio ? 0.5 : (ehFim ? +(compPx - 0.5).toFixed(2) : +posBruta.toFixed(2));
-      const tam = (ehInteiro || ehFim) ? 8 : (ehMeio ? 5 : 3);
-      const cor = (ehInteiro || ehFim) ? 'var(--regua-tick-forte)' : 'var(--regua-tick)';
-      const op = (ehInteiro || ehFim) ? 0.92 : (ehMeio ? 0.65 : 0.42);
-
+    for (const marca of marcas) {
+      const cor = marca.forte ? 'var(--regua-tick-forte)' : 'var(--regua-tick)';
       if (eixo === 'h') {
-        partes.push(`<line x1="${pos}" y1="${esp}" x2="${pos}" y2="${esp - tam}" stroke="${cor}" stroke-opacity="${op}" stroke-width="1"/>`);
-        if (ehInicio) {
+        partes.push(`<line x1="${marca.posicao}" y1="${esp}" x2="${marca.posicao}" y2="${esp - marca.tamanho}" stroke="${cor}" stroke-opacity="${marca.opacidade}" stroke-width="1"/>`);
+        if (marca.tipoRotulo === 'inicio') {
           partes.push('<text x="3" y="10.5" text-anchor="start" fill="var(--regua-num)" font-size="9" font-weight="700">0</text>');
-        } else if (ehInteiro && cm < totalCm - 0.35 && (Math.round(cm) % passoCm === 0)) {
-          partes.push(`<text x="${pos}" y="10.5" text-anchor="middle" fill="var(--regua-num)" font-size="9" font-weight="600">${formatarTick(cm)}</text>`);
-        } else if (ehFim) {
-          partes.push(`<text x="${(compPx - 3).toFixed(2)}" y="10.5" text-anchor="end" fill="var(--regua-num)" font-size="9" font-weight="700">${formatarTick(totalCm)}</text>`);
+        } else if (marca.tipoRotulo === 'interior') {
+          partes.push(`<text x="${marca.posicao}" y="10.5" text-anchor="middle" fill="var(--regua-num)" font-size="9" font-weight="600">${marca.rotulo}</text>`);
+        } else if (marca.tipoRotulo === 'fim') {
+          partes.push(`<text x="${(compPx - 3).toFixed(2)}" y="10.5" text-anchor="end" fill="var(--regua-num)" font-size="9" font-weight="700">${marca.rotulo}</text>`);
         }
       } else if (ladoDireito) {
-        partes.push(`<line x1="0" y1="${pos}" x2="${tam}" y2="${pos}" stroke="${cor}" stroke-opacity="${op}" stroke-width="1"/>`);
-        if (ehInicio) {
+        partes.push(`<line x1="0" y1="${marca.posicao}" x2="${marca.tamanho}" y2="${marca.posicao}" stroke="${cor}" stroke-opacity="${marca.opacidade}" stroke-width="1"/>`);
+        if (marca.tipoRotulo === 'inicio') {
           partes.push('<text x="15" y="3" text-anchor="start" dominant-baseline="central" transform="rotate(90 15 3)" fill="var(--regua-num)" font-size="9" font-weight="700">0</text>');
-        } else if (ehInteiro && cm < totalCm - 0.5 && (Math.round(cm) % passoCm === 0)) {
-          partes.push(`<text x="15" y="${pos}" text-anchor="middle" dominant-baseline="central" transform="rotate(90 15 ${pos})" fill="var(--regua-num)" font-size="9" font-weight="600">${formatarTick(cm)}</text>`);
+        } else if (marca.tipoRotulo === 'interior') {
+          partes.push(`<text x="15" y="${marca.posicao}" text-anchor="middle" dominant-baseline="central" transform="rotate(90 15 ${marca.posicao})" fill="var(--regua-num)" font-size="9" font-weight="600">${marca.rotulo}</text>`);
         }
       } else {
-        partes.push(`<line x1="${esp}" y1="${pos}" x2="${esp - tam}" y2="${pos}" stroke="${cor}" stroke-opacity="${op}" stroke-width="1"/>`);
-        if (ehInicio) {
+        partes.push(`<line x1="${esp}" y1="${marca.posicao}" x2="${esp - marca.tamanho}" y2="${marca.posicao}" stroke="${cor}" stroke-opacity="${marca.opacidade}" stroke-width="1"/>`);
+        if (marca.tipoRotulo === 'inicio') {
           partes.push('<text x="9" y="3" text-anchor="end" dominant-baseline="central" transform="rotate(-90 9 3)" fill="var(--regua-num)" font-size="9" font-weight="700">0</text>');
-        } else if (ehInteiro && cm < totalCm - 0.5 && (Math.round(cm) % passoCm === 0)) {
-          partes.push(`<text x="9" y="${pos}" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 9 ${pos})" fill="var(--regua-num)" font-size="9" font-weight="600">${formatarTick(cm)}</text>`);
+        } else if (marca.tipoRotulo === 'interior') {
+          partes.push(`<text x="9" y="${marca.posicao}" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 9 ${marca.posicao})" fill="var(--regua-num)" font-size="9" font-weight="600">${marca.rotulo}</text>`);
         }
       }
     }
@@ -312,39 +345,8 @@ export function criarReguasDePagina({
       alternarUnidade();
     }, { signal });
 
-    const reguaH = document.createElement('div');
-    reguaH.className = 'regua-h';
-    const svgH = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svgH.setAttribute('class', 'regua-svg');
-    const faixaEsq = document.createElement('div');
-    faixaEsq.className = 'regua-margem-faixa';
-    const faixaDir = document.createElement('div');
-    faixaDir.className = 'regua-margem-faixa';
-    const spanH = document.createElement('div');
-    spanH.className = 'regua-span';
-    const spanHTag = document.createElement('span');
-    spanHTag.className = 'regua-span-tag';
-    spanH.append(spanHTag);
-    const cursorH = document.createElement('div');
-    cursorH.className = 'regua-cursor';
-    reguaH.append(svgH, faixaEsq, faixaDir, spanH, cursorH);
-
-    const reguaV = document.createElement('div');
-    reguaV.className = 'regua-v';
-    const svgV = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svgV.setAttribute('class', 'regua-svg');
-    const faixaTopo = document.createElement('div');
-    faixaTopo.className = 'regua-margem-faixa';
-    const faixaBase = document.createElement('div');
-    faixaBase.className = 'regua-margem-faixa';
-    const spanV = document.createElement('div');
-    spanV.className = 'regua-span';
-    const spanVTag = document.createElement('span');
-    spanVTag.className = 'regua-span-tag';
-    spanV.append(spanVTag);
-    const cursorV = document.createElement('div');
-    cursorV.className = 'regua-cursor';
-    reguaV.append(svgV, faixaTopo, faixaBase, spanV, cursorV);
+    const { reguaH, svgH, faixaEsq, faixaDir, spanH, spanHTag, cursorH } = criarReguaHorizontal(document);
+    const { reguaV, svgV, faixaTopo, faixaBase, spanV, spanVTag, cursorV } = criarReguaVertical(document);
 
     // Overlay de cotas das bordas
     const margensOverlay = document.createElement('div');
@@ -361,19 +363,10 @@ export function criarReguasDePagina({
     margensOverlay.append(mzTopo, mzBase, mzEsq, mzDir, pillTopo, pillBase, pillEsq, pillDir, manchaTag);
 
     // Projeção de objeto
-    const projX1 = document.createElement('div'); projX1.className = 'regua-proj-linha v';
-    const projX2 = document.createElement('div'); projX2.className = 'regua-proj-linha v';
-    const projY1 = document.createElement('div'); projY1.className = 'regua-proj-linha h';
-    const projY2 = document.createElement('div'); projY2.className = 'regua-proj-linha h';
-    const elMoldura = document.createElement('div'); elMoldura.className = 'regua-el-moldura';
-    const elBadge = document.createElement('div'); elBadge.className = 'regua-el-badge';
+    const { projX1, projX2, projY1, projY2, elMoldura, elBadge } = criarProjecoes(document);
 
     // Paquímetro
-    const paquimetro = document.createElement('div');
-    paquimetro.className = 'regua-paquimetro';
-    const paquimetroRotulo = document.createElement('span');
-    paquimetroRotulo.className = 'regua-paquimetro-rotulo';
-    paquimetro.append(paquimetroRotulo);
+    const { paquimetro, paquimetroRotulo } = criarPaquimetro(document);
 
     raiz.append(
       canto, reguaH, reguaV, margensOverlay,
@@ -406,7 +399,7 @@ export function criarReguasDePagina({
         faixa.classList.add('ativa');
         zona.classList.add('ativa');
         margensOverlay.classList.add('espiar');
-        tooltip.innerHTML = `<strong>${rotulo}: ${formatar(valor)}</strong><small>Definida pelo template (somente leitura)</small>`;
+        tooltip.innerHTML = `<strong>${rotulo}: ${formatarMedida(valor, unidade)}</strong><small>Definida pelo template (somente leitura)</small>`;
         tooltip.classList.add('visivel');
         moverTooltip(ev);
       }, { signal });
@@ -474,15 +467,18 @@ export function criarReguasDePagina({
 
       const left = rect.left - areaRect.left + area.scrollLeft;
       const top = rect.top - areaRect.top + area.scrollTop;
-      const larguraCm = Math.max(1, papel.offsetWidth / PX_PER_CM_CSS);
-      const alturaCm = Math.max(1, papel.offsetHeight / PX_PER_CM_CSS);
-      const pxPorCm = rect.width / larguraCm;
+      const { larguraCm, alturaCm } = dimensoesDoPapel(papel.offsetWidth, papel.offsetHeight);
+      const pxPorCm = pxPorCmDaEscala(rect.width, larguraCm);
       const margens = lerMargensDoPapel(papel);
 
       const centroPapel = rect.left + rect.width / 2;
-      const lado: 'esq' | 'dir' = (modoLadoALado && paginasRect.width > rect.width * 1.35 && centroPapel > centroPaginas)
-        ? 'dir'
-        : 'esq';
+      const lado = ladoDaFolha({
+        modoLadoALado,
+        larguraPaginas: paginasRect.width,
+        larguraFolha: rect.width,
+        centroFolha: centroPapel,
+        centroPaginas,
+      });
 
       folha.larguraCm = larguraCm;
       folha.alturaCm = alturaCm;
@@ -498,7 +494,7 @@ export function criarReguasDePagina({
       folha.canto.textContent = unidade;
 
       // Só redesenha o SVG quando escala, tamanho, lado ou unidade mudam
-      const chaveSvg = `${larguraCm.toFixed(2)}|${alturaCm.toFixed(2)}|${pxPorCm.toFixed(2)}|${lado}|${unidade}`;
+      const chaveSvg = chaveSvgDaFolha(larguraCm, alturaCm, pxPorCm, lado, unidade);
       if (reguasAtivas && folha.chaveSvg !== chaveSvg) {
         folha.chaveSvg = chaveSvg;
         desenharSvgRegua(folha.svgH, 'h', larguraCm, pxPorCm, false);
@@ -506,10 +502,7 @@ export function criarReguasDePagina({
       }
 
       // Faixas de margem nas réguas e cotas na folha
-      const mTopoPx = margens.topo * pxPorCm;
-      const mBasePx = margens.base * pxPorCm;
-      const mEsqPx = margens.esq * pxPorCm;
-      const mDirPx = margens.dir * pxPorCm;
+      const { topo: mTopoPx, base: mBasePx, esq: mEsqPx, dir: mDirPx } = margensEmPx(margens, pxPorCm);
 
       folha.faixaEsq.style.left = '0px';
       folha.faixaEsq.style.width = `${mEsqPx}px`;
@@ -535,19 +528,18 @@ export function criarReguasDePagina({
         folha.mzDir.style.width = `${mDirPx}px`;
 
         folha.pillTopo.style.top = `${mTopoPx / 2}px`;
-        folha.pillTopo.textContent = `Sup ${formatar(margens.topo)}`;
+        folha.pillTopo.textContent = `Sup ${formatarMedida(margens.topo, unidade)}`;
         folha.pillBase.style.bottom = `${mBasePx / 2}px`;
-        folha.pillBase.textContent = `Inf ${formatar(margens.base)}`;
+        folha.pillBase.textContent = `Inf ${formatarMedida(margens.base, unidade)}`;
         folha.pillEsq.style.left = `${mEsqPx / 2}px`;
-        folha.pillEsq.textContent = `Esq ${formatar(margens.esq)}`;
+        folha.pillEsq.textContent = `Esq ${formatarMedida(margens.esq, unidade)}`;
         folha.pillDir.style.right = `${mDirPx / 2}px`;
-        folha.pillDir.textContent = `Dir ${formatar(margens.dir)}`;
+        folha.pillDir.textContent = `Dir ${formatarMedida(margens.dir, unidade)}`;
 
-        const utilW = Math.max(0, larguraCm - margens.esq - margens.dir);
-        const utilH = Math.max(0, alturaCm - margens.topo - margens.base);
+        const uteis = dimensoesUteis(larguraCm, alturaCm, margens);
         folha.manchaTag.style.bottom = `${mBasePx + 6}px`;
         folha.manchaTag.style.right = `${mDirPx + 6}px`;
-        folha.manchaTag.textContent = `Área útil: ${formatar(utilW)} × ${formatar(utilH)}`;
+        folha.manchaTag.textContent = `Área útil: ${formatarMedida(uteis.largura, unidade)} × ${formatarMedida(uteis.altura, unidade)}`;
       }
     }
 
@@ -574,12 +566,9 @@ export function criarReguasDePagina({
     // Arraste do paquímetro
     if (arraste && medirAtivo) {
       const { folha, papelRect, x0, y0 } = arraste;
-      const x = Math.max(0, Math.min(papelRect.width, ev.clientX - papelRect.left));
-      const y = Math.max(0, Math.min(papelRect.height, ev.clientY - papelRect.top));
-      const left = Math.min(x0, x);
-      const top = Math.min(y0, y);
-      const w = Math.abs(x - x0);
-      const h = Math.abs(y - y0);
+      const x = limitarAoPapel(ev.clientX - papelRect.left, papelRect.width);
+      const y = limitarAoPapel(ev.clientY - papelRect.top, papelRect.height);
+      const { left, top, largura: w, altura: h } = caixaDoArraste(x0, y0, x, y);
 
       folha.paquimetro.style.left = `${left}px`;
       folha.paquimetro.style.top = `${top}px`;
@@ -588,17 +577,17 @@ export function criarReguasDePagina({
       folha.paquimetro.classList.add('visivel');
       const wCm = w / folha.pxPorCm;
       const hCm = h / folha.pxPorCm;
-      folha.paquimetroRotulo.textContent = `${formatar(wCm)} × ${formatar(hCm)}`;
+      folha.paquimetroRotulo.textContent = `${formatarMedida(wCm, unidade)} × ${formatarMedida(hCm, unidade)}`;
 
       if (reguasAtivas) {
         folha.spanH.style.left = `${left}px`;
         folha.spanH.style.width = `${w}px`;
-        folha.spanHTag.textContent = `L: ${formatar(wCm)}`;
+        folha.spanHTag.textContent = `L: ${formatarMedida(wCm, unidade)}`;
         folha.spanH.classList.add('visivel');
 
         folha.spanV.style.top = `${top}px`;
         folha.spanV.style.height = `${h}px`;
-        folha.spanVTag.textContent = `A: ${formatar(hCm)}`;
+        folha.spanVTag.textContent = `A: ${formatarMedida(hCm, unidade)}`;
         folha.spanV.classList.add('visivel');
       }
       return;
@@ -621,8 +610,8 @@ export function criarReguasDePagina({
 
     const papelRect = papel.getBoundingClientRect();
     if (reguasAtivas) {
-      const cx = Math.max(0, Math.min(papelRect.width, ev.clientX - papelRect.left));
-      const cy = Math.max(0, Math.min(papelRect.height, ev.clientY - papelRect.top));
+      const cx = limitarAoPapel(ev.clientX - papelRect.left, papelRect.width);
+      const cy = limitarAoPapel(ev.clientY - papelRect.top, papelRect.height);
       folha.cursorH.style.left = `${cx}px`;
       folha.cursorV.style.top = `${cy}px`;
       folha.cursorH.classList.add('visivel');
@@ -644,12 +633,7 @@ export function criarReguasDePagina({
     folhaProjetada = folha;
 
     const eRect = inspecionavel.getBoundingClientRect();
-    const x1 = Math.max(0, eRect.left - papelRect.left);
-    const x2 = Math.min(papelRect.width, eRect.right - papelRect.left);
-    const y1 = Math.max(0, eRect.top - papelRect.top);
-    const y2 = Math.min(papelRect.height, eRect.bottom - papelRect.top);
-    const w = Math.max(0, x2 - x1);
-    const h = Math.max(0, y2 - y1);
+    const { x1, x2, y1, y2, largura: w, altura: h } = recortarNoPapel(eRect, papelRect);
     if (w < 4 || h < 4) {
       limparProjecao(folha);
       return;
@@ -657,19 +641,16 @@ export function criarReguasDePagina({
 
     const wCm = w / folha.pxPorCm;
     const hCm = h / folha.pxPorCm;
-    const utilW = folha.margens.temMancha
-      ? Math.max(0.1, folha.larguraCm - folha.margens.esq - folha.margens.dir)
-      : folha.larguraCm;
-    const pct = Math.min(100, Math.round((wCm / utilW) * 100));
+    const pct = porcentagemDaMancha(wCm, folha.larguraCm, folha.margens);
 
     folha.spanH.style.left = `${x1}px`;
     folha.spanH.style.width = `${w}px`;
-    folha.spanHTag.textContent = `L: ${formatar(wCm)}`;
+    folha.spanHTag.textContent = `L: ${formatarMedida(wCm, unidade)}`;
     folha.spanH.classList.add('visivel');
 
     folha.spanV.style.top = `${y1}px`;
     folha.spanV.style.height = `${h}px`;
-    folha.spanVTag.textContent = `A: ${formatar(hCm)}`;
+    folha.spanVTag.textContent = `A: ${formatarMedida(hCm, unidade)}`;
     folha.spanV.classList.add('visivel');
 
     folha.projX1.style.left = `${x1}px`;
@@ -687,9 +668,10 @@ export function criarReguasDePagina({
     folha.elMoldura.style.height = `${h}px`;
     folha.elMoldura.classList.add('visivel');
 
-    folha.elBadge.innerHTML = `<span>${nomeDoElemento(inspecionavel)}</span> <span class="dim">${formatar(wCm)} × ${formatar(hCm)}</span> <span class="sub">(${pct}% da mancha)</span>`;
-    folha.elBadge.style.left = `${Math.max(6, Math.min(papelRect.width - 180, x1))}px`;
-    folha.elBadge.style.top = `${Math.max(6, y1 - 26)}px`;
+    folha.elBadge.innerHTML = `<span>${nomeDoElemento(inspecionavel)}</span> <span class="dim">${formatarMedida(wCm, unidade)} × ${formatarMedida(hCm, unidade)}</span> <span class="sub">(${pct}% da mancha)</span>`;
+    const posicaoBadge = posicaoDoBadge(x1, y1, papelRect.width);
+    folha.elBadge.style.left = `${posicaoBadge.left}px`;
+    folha.elBadge.style.top = `${posicaoBadge.top}px`;
     folha.elBadge.classList.add('visivel');
   }, { signal });
 
@@ -720,8 +702,8 @@ export function criarReguasDePagina({
     }
 
     const papelRect = papel.getBoundingClientRect();
-    const x0 = Math.max(0, Math.min(papelRect.width, ev.clientX - papelRect.left));
-    const y0 = Math.max(0, Math.min(papelRect.height, ev.clientY - papelRect.top));
+    const x0 = limitarAoPapel(ev.clientX - papelRect.left, papelRect.width);
+    const y0 = limitarAoPapel(ev.clientY - papelRect.top, papelRect.height);
     arraste = { folha, papelRect, x0, y0 };
     folha.paquimetro.style.left = `${x0}px`;
     folha.paquimetro.style.top = `${y0}px`;
