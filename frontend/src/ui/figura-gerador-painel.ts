@@ -33,8 +33,8 @@ import {
   classificarResposta,
   corpoDaRequisicao,
   filtrarCatalogo,
-  mensagemDeErro,
   precisaDeImagem,
+  mensagemDeErro,
   urlDaCapacidade,
   validarValores,
   PREFIXO_NUVEM,
@@ -50,6 +50,7 @@ import {
 import { criarVisualizador3D, type Visualizador3D } from './figura-gerador-cena.ts';
 import type { Cena } from './figura-gerador-cena.mts';
 import { indiceInsercao, type EstadoDaMidia } from './midia.ts';
+import { esc } from '../esc.ts';
 
 export interface OpcoesDoGerador {
   /** Estado do documento — o mesmo contrato que `inicializarMidia` recebe. */
@@ -77,13 +78,6 @@ interface Consulta {
   corpo: Record<string, unknown>;
   /** Capacidade + entradas: mudou isto, a consulta anterior não serve mais. */
   assinatura: string;
-}
-
-/** Como o HTML escapa texto que vem do serviço (que é remoto). */
-function esc(texto: unknown): string {
-  return String(texto ?? '').replace(/[&<>"]/g, (c) => (
-    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] ?? c
-  ));
 }
 
 /** Número no padrão brasileiro, para a tabela de apoio. */
@@ -494,6 +488,7 @@ export function criarGeradorDeFiguras({
     d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
     d.addEventListener('keydown', (e) => { if (e.key === 'Escape') d.close(); });
     d.addEventListener('close', () => {
+      sequencia++;
       cancelarAgendamento();
       previaUrl.revogar();
       destruirVisualizador();
@@ -582,6 +577,7 @@ export function criarGeradorDeFiguras({
    * deixa tudo pronto para a próxima abertura.
    */
   function mostrarInicial(): void {
+    sequencia++;
     escolhido = null;
     consulta = null;
     destruirVisualizador();
@@ -606,6 +602,7 @@ export function criarGeradorDeFiguras({
 
   function abrirDetalhe(item: ItemCapacidade): void {
     comAlturaAnimada(() => {
+      sequencia++;
       escolhido = item;
       consulta = null;
       previaUrl.revogar();
@@ -710,6 +707,9 @@ export function criarGeradorDeFiguras({
   }
 
   function agendar(atraso = 500): void {
+    // A resposta anterior já perdeu a validade durante a espera pelo próximo pedido.
+    sequencia++;
+    el<HTMLButtonElement>('[data-inserir]').disabled = true;
     cancelarAgendamento();
     const estado = el<HTMLElement>('[data-previa-estado]');
     estado.textContent = 'atualizando…';
@@ -782,11 +782,15 @@ export function criarGeradorDeFiguras({
    * conhece a forma do resultado de cada capacidade é quem o produziu.
    */
   async function calcular(preparo: Preparo): Promise<Consulta | null> {
+    const seq = sequencia;
+    function mostrarErro(mensagem: string): void {
+      if (seq === sequencia) el<HTMLElement>('[data-erros]').textContent = mensagem;
+    }
     const item = escolhido;
     if (!item) return null;
     const url = urlDaCapacidade(item);
     if (!url) {
-      el<HTMLElement>('[data-erros]').textContent = 'Este recurso não declara rota.';
+      mostrarErro('Este recurso não declara rota.');
       return null;
     }
     const { corpo, formato, assinatura } = preparo;
@@ -801,7 +805,7 @@ export function criarGeradorDeFiguras({
       // usuário escolheu — e é ela que fica guardada no bloco.
       const resposta = await pedir(`${PREFIXO_NUVEM}/3d/geometria`, { tipo: item.id.slice(3), ...corpo });
       if (!resposta.ok) {
-        el<HTMLElement>('[data-erros]').textContent = mensagemDeErro(resposta.status, await resposta.text());
+        mostrarErro(mensagemDeErro(resposta.status, await resposta.text()));
         return null;
       }
       cena = ((await resposta.json()) as { cena?: Cena }).cena ?? null;
@@ -809,7 +813,7 @@ export function criarGeradorDeFiguras({
       const resposta = await pedir(url, corpo);
       const tipo = resposta.headers.get('content-type') || '';
       if (!resposta.ok) {
-        el<HTMLElement>('[data-erros]').textContent = mensagemDeErro(resposta.status, await resposta.text());
+        mostrarErro(mensagemDeErro(resposta.status, await resposta.text()));
         return null;
       }
       // Quem decide o que fazer com o corpo é o Content-Type REAL (e o
@@ -825,10 +829,10 @@ export function criarGeradorDeFiguras({
         // Algumas capacidades devolvem o payload na raiz, sem envelope.
         resultado = (dados as { resultado?: unknown })?.resultado ?? dados;
       } else {
-        el<HTMLElement>('[data-erros]').textContent = mensagemDeErro(
+        mostrarErro(mensagemDeErro(
           item.figura ? 502 : resposta.status,
           'O serviço não devolveu nem imagem nem dados reconhecíveis.',
-        );
+        ));
         return null;
       }
     }
@@ -837,7 +841,7 @@ export function criarGeradorDeFiguras({
       capacidade: item.id, resultado, corpo, formato,
     });
     if (!respostaAp.ok) {
-      el<HTMLElement>('[data-erros]').textContent = mensagemDeErro(respostaAp.status, await respostaAp.text());
+      mostrarErro(mensagemDeErro(respostaAp.status, await respostaAp.text()));
       return null;
     }
     const apresentacao = ((await respostaAp.json()) as { apresentacao?: Apresentacao }).apresentacao ?? null;
@@ -854,7 +858,9 @@ export function criarGeradorDeFiguras({
     try {
       const preparo = preparar();
       if (!preparo) {
-        previaUrl.revogar();
+        botaoInserir.disabled = true;
+        limparPrevia();
+        consulta = null;
         papel.innerHTML = '<div class="vazio">Corrija os campos destacados.</div>';
         return;
       }
@@ -872,7 +878,8 @@ export function criarGeradorDeFiguras({
       // Chegou tarde: outra prévia foi pedida depois desta.
       if (seq !== sequencia) return;
       if (!nova) {
-        previaUrl.revogar();
+        limparPrevia();
+        consulta = null;
         papel.innerHTML = '<div class="vazio">Não foi possível gerar a prévia.</div>';
         return;
       }
@@ -882,7 +889,8 @@ export function criarGeradorDeFiguras({
       estado.textContent = 'prévia atualizada';
     } catch (erro) {
       if (seq !== sequencia) return;
-      previaUrl.revogar();
+      limparPrevia();
+      consulta = null;
       papel.innerHTML = `<div class="vazio">Erro na prévia: ${esc(erro instanceof Error ? erro.message : String(erro))}</div>`;
       estado.textContent = 'falha na consulta';
     }
@@ -1004,6 +1012,7 @@ export function criarGeradorDeFiguras({
     const erros = el<HTMLElement>('[data-erros]');
     const botaoInserir = el<HTMLButtonElement>('[data-inserir]');
     if (!escolhido) return;
+    const seqInsercao = sequencia;
     erros.textContent = '';
     botaoInserir.disabled = true;
     try {
@@ -1014,6 +1023,7 @@ export function criarGeradorDeFiguras({
         const preparo = preparar();
         if (!preparo) { botaoInserir.disabled = false; return; }
         const nova = await calcular(preparo);
+        if (seqInsercao !== sequencia) return;
         if (!nova) { botaoInserir.disabled = false; return; }
         consulta = nova;
       }
@@ -1031,6 +1041,7 @@ export function criarGeradorDeFiguras({
       let nome = 'recurso-de-nuvem.png';
       if (consulta.cena && visualizador) {
         arquivo = await visualizador.retrato();
+        if (seqInsercao !== sequencia) return;
         nome = 'objeto-3d.png';
         bloco = {
           tipo: TIPO_BLOCO.OBJETO_3D,
@@ -1067,6 +1078,7 @@ export function criarGeradorDeFiguras({
       if (precisaDeImagem(bloco?.tipo) && arquivo) {
         if (avisoRapido) avisoRapido('Salvando a imagem no projeto…');
         const caminho = await guardarImagem(new File([arquivo], nome, { type: arquivo.type || 'image/png' }));
+        if (seqInsercao !== sequencia) return;
         if (!caminho) {
           erros.textContent = 'A imagem não pôde ser guardada no projeto.';
           botaoInserir.disabled = false;
@@ -1089,6 +1101,7 @@ export function criarGeradorDeFiguras({
       if (avisoRapido) avisoRapido(`${rotuloDoTipo(bloco.tipo)} inserido no documento`);
       dialogo?.close();
     } catch (erro) {
+      if (seqInsercao !== sequencia) return;
       erros.textContent = `Erro ao inserir: ${erro instanceof Error ? erro.message : String(erro)}`;
       botaoInserir.disabled = false;
     }

@@ -21,7 +21,6 @@
 //      avisa que precisa.
 // ============================================================================
 
-import { esc } from '../esc.ts';
 import { TIPO_BLOCO } from '../constants.ts';
 import { dobrarTexto } from './seletor-templates.mts';
 
