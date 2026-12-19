@@ -1,6 +1,6 @@
 import { obterComandosInsercao } from './comandos-insercao.ts';
 import { MENUS } from '../../svelte/src/menus/menus-da-barra.ts';
-import { comandoPrincipal, desenhoDoSimbolo, simboloDoComando, type ComandoRibbon } from './ribbon-icones.mts';
+import { comandoPrincipal, desenhoDoSimbolo, simboloDoComando, tonsDoComando, type ComandoRibbon } from './ribbon-icones.mts';
 import { fonteInline, permiteFonteInline } from '../fontes-inline.mts';
 type Comando = ComandoRibbon & {
     rotulo: string;
@@ -175,7 +175,8 @@ export function montarRibbonEditor(): RibbonEditor {
             const b = document.createElement('button');
             b.type = 'button';
             b.className = 'ribbon-ferramenta ' + (principal ? 'ribbon-ferramenta-principal' : 'ribbon-ferramenta-pequena');
-            b.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">${desenhoDoSimbolo(simboloDoComando(c))}</svg>`;
+            const tons = tonsDoComando(c);
+            b.innerHTML = `<svg viewBox="0 0 256 256" aria-hidden="true" focusable="false" style="--ribbon-icone-cor:${tons.claro};--ribbon-icone-cor-escuro:${tons.escuro}">${desenhoDoSimbolo(simboloDoComando(c))}</svg>`;
             if (c.soIcone) {
                 b.setAttribute('aria-label', c.rotulo);
                 b.dataset.soIcone = 'sim';

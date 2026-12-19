@@ -28,10 +28,17 @@ Este repositório inclui bibliotecas copiadas manualmente para dentro da árvore
 
 Também são de terceiros, copiados para a árvore:
 
-    frontend/src/ui/ribbon-icones.mts   desenhos dos Bootstrap Icons, licença MIT,
-                                        Copyright (c) 2019-2024 The Bootstrap Authors
+    frontend/src/ui/ribbon-icones.mts   desenhos dos Phosphor Icons (estilo Duotone,
+                                        @phosphor-icons/core 2.1.1), licença MIT,
+                                        Copyright (c) 2023 Phosphor Icons
+    frontend/icones/phosphor-MIT.txt    texto da licença MIT dos Phosphor Icons
     frontend/fonts/hanken-grotesk-*     Hanken Grotesk, SIL OFL 1.1
                                         (texto em frontend/fonts/hanken-grotesk-OFL.txt)
+
+O mockup de design em docs/design/mockups/icones-pacotes/ mantém o próprio
+NOTICE/LICENCIAS.md e ainda usa Bootstrap Icons apenas como referência de
+comparação (MIT, Copyright (c) 2019-2024 The Bootstrap Authors); o conjunto
+Bootstrap não é mais usado pelo ribbon de produção.
 
 > ATENÇÃO: a auditoria de licenças destas bibliotecas está PENDENTE e é
 > pré-requisito da publicação (PLANO-OPEN-CORE.md, Fase 0, item 8). A AGPL-3.0

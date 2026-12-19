@@ -47,7 +47,7 @@
 
 /* Comandos: os principais com ícone grande e nome embaixo; os outros empilhados. */
 .ribbon-ferramenta{display:flex;align-items:center;flex:none;font:500 11.5px/13.5px var(--ribbon-fonte);color:var(--editor-text,#24364b);border:0;background:transparent;border-radius:6px;cursor:pointer;transition:background-color 110ms ease-out,transform 110ms ease-out}
-.ribbon-ferramenta svg{display:block;flex:none;fill:currentColor}
+.ribbon-ferramenta svg{display:block;flex:none;fill:currentColor;color:var(--ribbon-icone-cor,currentColor)}
 .ribbon-ferramenta-principal{flex-direction:column;justify-content:flex-start;gap:4px;min-width:54px;max-width:112px;min-height:56px;padding:4px 6px 3px;text-align:center}
 .ribbon-ferramenta-principal span{text-wrap:balance}
 .ribbon-ferramenta-principal svg{width:24px;height:24px}
@@ -57,6 +57,11 @@
 .ribbon-ferramenta:active{background:var(--ribbon-selecao);transform:translateY(.5px)}
 .ribbon-ferramenta[aria-pressed=true]{background:var(--ribbon-selecao)}
 .ribbon-ferramenta:disabled{color:color-mix(in srgb,var(--editor-muted,#5c697a) 48%,var(--editor-ribbon,#fff));background:transparent;cursor:default;transform:none}
+/* A cor do ícone vem do mapa de comandos e mora só no SVG (custom property escrita no próprio <svg>):
+   botão, hover, foco, pílula de seleção e desabilitado continuam usando os tokens do chrome. */
+.ribbon-ferramenta:disabled svg{color:inherit}
+:root[data-tema="escuro"] .ribbon-editor .ribbon-ferramenta svg{color:var(--ribbon-icone-cor-escuro,var(--ribbon-icone-cor,currentColor))}
+:root[data-tema="escuro"] .ribbon-editor .ribbon-ferramenta:disabled svg{color:inherit}
 /* A seta identifica os comandos que oferecem tipos antes de inserir. */
 .ribbon-ferramenta[aria-haspopup] > span::after{content:"";display:inline-block;width:5px;height:5px;margin-inline-start:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg)}
 
