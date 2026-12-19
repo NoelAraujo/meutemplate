@@ -23,6 +23,7 @@ import { entradasListasIta, normalizarAutores, temCoorientadorAtivo } from './pr
 import type { BlocoIta, DadosIta, PaginaIta } from './pretextuais-ita.mts';
 import { dividirListaIta } from './pretextuais-ita-listas.mts';
 import type { RenderizarEntrada } from './entrada-de-lista.mts';
+import { autoresEditaveis as autoresEditaveisComum, editavel as editavelComum, esc, itemSumario as itemSumarioComum, texto } from './pretextuais-comum.mts';
 
 export interface OpcoesTeseUnifesp {
   id?: string;
@@ -39,12 +40,6 @@ export interface OpcoesEditavelUnifesp {
   tag?: string;
 }
 
-const texto = (valor: unknown): string => String(valor ?? '').trim();
-const esc = (valor: unknown): string => String(valor ?? '').replace(/[&<>"]/gu, (c) => (
-  { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] ?? c
-));
-const linhaUnica = (valor: unknown): string => String(valor ?? '').replace(/\s+/gu, ' ').trim();
-
 function editavel(
   id: unknown,
   campo: string,
@@ -52,15 +47,7 @@ function editavel(
   placeholder = '',
   { unica = false, tag = 'span' }: OpcoesEditavelUnifesp = {},
 ): string {
-  const classe = unica ? ' pretextual-uma-linha' : '';
-  const attrUnica = unica ? ' data-pretextual-uma-linha="true"' : '';
-  const vazio = !String(valor ?? '').trim();
-  const pendente = vazio ? ' data-pretextual-pendente="true"' : '';
-  const attrDica = placeholder ? ` data-dica="${esc(placeholder)}" title="${esc(placeholder)}"` : '';
-  const attrPlaceholder = (vazio && placeholder) ? ` data-placeholder="${esc(placeholder)}"` : '';
-  return `<${tag} class="pretextual-editavel${classe}" data-id="${esc(id)}" data-campo="${esc(campo)}"`
-    + ` data-pretextual-direct="true"${attrUnica}${pendente}${attrDica}${attrPlaceholder}`
-    + ` contenteditable="true" spellcheck="false">${esc(valor).replace(/\r?\n/gu, '<br>')}</${tag}>`;
+  return editavelComum(id, campo, valor, placeholder, { unica, tag });
 }
 
 /**
@@ -69,11 +56,7 @@ function editavel(
  * inteira desce (aconteceu na capa e na aprovação; ver o teste de regressão).
  */
 function autoresEditaveis(id: unknown, autores: string[], { controles = false }: { controles?: boolean } = {}): string {
-  const html = autores.map((autor, indice) => `<div class="pretextual-linha-autor">`
-    + `${editavel(id, `autores.${indice}`, autor, 'Nome completo do(a) autor(a)', { unica: true })}`
-    + `${controles && autores.length > 1 ? `<button type="button" data-pretextual-act="remover-autor" data-id="${esc(id)}" data-autor-indice="${indice}" aria-label="Remover autor ${indice + 1}">×</button>` : ''}`
-    + '</div>').join('');
-  return html + (controles ? `<button type="button" class="pretextual-adicionar-autor" data-pretextual-act="adicionar-autor" data-id="${esc(id)}"${autores.length >= 5 ? ' disabled' : ''}>Adicionar autor (${autores.length}/5)</button>` : '');
+  return autoresEditaveisComum(id, autores, { controles });
 }
 
 /**
@@ -109,19 +92,15 @@ export function naturezaDoTrabalho(dados: DadosIta): string {
 
 /** Entrada de sumário com o gancho que o paginador preenche. */
 function itemSumario(bloco: { id?: string; tipo?: string }, numero: unknown, titulo: unknown): string {
-  const id = esc(bloco.id);
-  const nivel = { capitulo: 1, secao: 2, subsecao: 3, subsubsecao: 4, subsubsubsecao: 5 }[bloco.tipo ?? 'capitulo'] ?? 1;
-  const semNumero = numero ? '' : ' sem-numero';
   // `indicativo` marca a entrada que TEM número de seção: é o gancho que o CSS
   // usa para o negrito, a caixa alta e o vão de 2,11 mm das seções primárias.
   // Ele já existia no mockup medido (`testes/mockup-tcc/tese-unifesp/`) — o
   // gerador é que não o emitia, então a regra só valia no mockup.
-  const indicativo = numero ? ' indicativo' : '';
-  return `<li class="nivel-${nivel}${indicativo}${semNumero}" data-ref-id="${id}">`
-    + `<span class="num">${esc(numero)}</span>`
-    + `<span class="texto">${esc(titulo)}</span>`
-    + '<i class="pontilhado" aria-hidden="true"></i>'
-    + `<b data-ref-page="${id}"></b></li>`;
+  return itemSumarioComum(bloco, numero, titulo, {
+    formato: 'nivel',
+    semNumero: ' sem-numero',
+    comNumero: ' indicativo',
+  });
 }
 
 function paginasDeLista(id: string, titulo: string, entradas: string[]): PaginaIta[] {

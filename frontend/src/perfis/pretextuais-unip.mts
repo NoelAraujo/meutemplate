@@ -5,6 +5,7 @@ import { htmlMatematica } from '../matematica.ts';
 import { normalizarAutores } from './pretextuais-ita.mts';
 import { formatarNomeReferencia } from './pretextuais-ita-folhas.mts';
 import { defaultsDoTipo } from '../blocks/catalogo.mts';
+import { autoresEditaveis as autoresEditaveisComum, editavel as editavelComum, esc, texto } from './pretextuais-comum.mts';
 
 /** Dados do bloco pré-textual UNIP. O schema é dinâmico; os campos de
  *  orientação têm tipo próprio porque `apresentacaoOrientador` os consome. */
@@ -88,16 +89,12 @@ interface OpcoesPosTextuaisUnip {
   incluirDesativados?: boolean;
 }
 
-const esc = (valor: unknown): string => String(valor ?? '').replace(/[&<>"]/g, (c) => (
-  { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string
-));
-const texto = (valor: unknown): string => String(valor ?? '').trim();
-
 function editavel(id: string, campo: string, valor: unknown, dica: string, tag = 'span'): string {
-  const vazio = !texto(valor);
-  const placeholder = vazio ? ` data-placeholder="${esc(dica)}"` : '';
-  const pendente = vazio ? ' data-pretextual-pendente="true"' : '';
-  return `<${tag} class="pretextual-editavel" data-id="${esc(id)}" data-campo="${esc(campo)}" data-pretextual-direct="true"${placeholder}${pendente} contenteditable="true" spellcheck="false">${esc(valor).replace(/\r?\n/gu, '<br>')}</${tag}>`;
+  return editavelComum(id, campo, valor, dica, {
+    tag,
+    dicaNoTitulo: false,
+    placeholderAntesDoPendente: true,
+  });
 }
 
 function campoPalavrasChave(id: string, campo: string, valor: unknown, dica: string): string {
@@ -191,11 +188,10 @@ function tabelaListaEditavel(id: string, campo: string, conteudo: unknown): stri
 
 function autoresEditaveis(id: string, dados: DadosPretextuaisUnip, { controles = false }: { controles?: boolean } = {}): string {
   const autores = normalizarAutores(dados) as string[];
-  const linhas = autores.map((autor, indice) => `<div class="pretextual-linha-autor">`
-    + `${editavel(id, `autores.${indice}`, autor, 'Nome completo do(a) autor(a)')}`
-    + `${controles && autores.length > 1 ? `<button type="button" data-pretextual-act="remover-autor" data-id="${esc(id)}" data-autor-indice="${indice}" aria-label="Remover autor ${indice + 1}">×</button>` : ''}`
-    + '</div>').join('');
-  return linhas + (controles ? `<button type="button" class="pretextual-adicionar-autor" data-pretextual-act="adicionar-autor" data-id="${esc(id)}"${autores.length >= 5 ? ' disabled' : ''}>Adicionar autor (${autores.length}/5)</button>` : '');
+  return autoresEditaveisComum(id, autores, {
+    controles,
+    campo: { unica: false, dicaNoTitulo: false, placeholderAntesDoPendente: true },
+  });
 }
 
 const INSTITUTOS_UNIP = [

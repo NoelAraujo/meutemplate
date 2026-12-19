@@ -38,6 +38,7 @@ import { entradasListasIta, normalizarAutores } from './pretextuais-ita.mts';
 import type { BlocoIta, PaginaIta } from './pretextuais-ita.mts';
 import { dividirListaIta } from './pretextuais-ita-listas.mts';
 import type { RenderizarEntrada } from './entrada-de-lista.mts';
+import { autoresEditaveis as autoresEditaveisComum, editavel as editavelComum, esc, itemSumario as itemSumarioComum, texto } from './pretextuais-comum.mts';
 
 export interface OpcoesPretextuaisUspIfsc {
   id?: string;
@@ -50,11 +51,6 @@ export interface OpcoesPretextuaisUspIfsc {
   /** O template em inglês: rótulos, título e a ORDEM do resumo/abstract. */
   ingles?: boolean;
 }
-
-const texto = (valor: unknown): string => String(valor ?? '').trim();
-const esc = (valor: unknown): string => String(valor ?? '').replace(/[&<>"]/gu, (c) => (
-  { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] ?? c
-));
 
 interface OpcoesEditavel {
   /** Campo de uma linha só (nome, ano, cidade): não aceita quebra. */
@@ -72,14 +68,7 @@ interface OpcoesEditavel {
 function editavel(
   id: unknown, campo: string, valor: unknown, placeholder = '', { unica = false, tag = 'span' }: OpcoesEditavel = {},
 ): string {
-  const vazio = !String(valor ?? '').trim();
-  return `<${tag} class="pretextual-editavel${unica ? ' pretextual-uma-linha' : ''}"`
-    + ` data-id="${esc(id)}" data-campo="${esc(campo)}" data-pretextual-direct="true"`
-    + (unica ? ' data-pretextual-uma-linha="true"' : '')
-    + (vazio ? ' data-pretextual-pendente="true"' : '')
-    + (placeholder ? ` data-dica="${esc(placeholder)}" title="${esc(placeholder)}"` : '')
-    + (vazio && placeholder ? ` data-placeholder="${esc(placeholder)}"` : '')
-    + ` contenteditable="true" spellcheck="false">${esc(valor).replace(/\r?\n/gu, '<br>')}</${tag}>`;
+  return editavelComum(id, campo, valor, placeholder, { unica, tag });
 }
 
 /**
@@ -88,14 +77,7 @@ function editavel(
  * inteira desce (o mesmo cuidado do `pretextuais-tese-unifesp.mts`).
  */
 function autoresEditaveis(id: unknown, autores: string[], { controles = false }: { controles?: boolean } = {}): string {
-  const html = autores.map((autor, indice) => '<div class="pretextual-linha-autor">'
-    + editavel(id, `autores.${indice}`, autor, 'Nome completo do(a) autor(a)', { unica: true })
-    + (controles && autores.length > 1
-      ? `<button type="button" data-pretextual-act="remover-autor" data-id="${esc(id)}" data-autor-indice="${indice}" aria-label="Remover autor ${indice + 1}">×</button>` : '')
-    + '</div>').join('');
-  return html + (controles
-    ? `<button type="button" class="pretextual-adicionar-autor" data-pretextual-act="adicionar-autor" data-id="${esc(id)}"${autores.length >= 5 ? ' disabled' : ''}>Adicionar autor (${autores.length}/5)</button>`
-    : '');
+  return autoresEditaveisComum(id, autores, { controles });
 }
 
 /**
@@ -207,13 +189,7 @@ export function textosPadraoUsp(dados: Record<string, unknown>, ingles: boolean)
 
 /** Entrada de sumário/lista com o gancho que o paginador preenche. */
 function itemSumario(bloco: { id?: string; tipo?: string }, numero: unknown, titulo: unknown): string {
-  const id = esc(bloco.id);
-  const nivel = { capitulo: 1, secao: 2, subsecao: 3, subsubsecao: 4, subsubsubsecao: 5 }[bloco.tipo ?? 'capitulo'] ?? 1;
-  return `<li class="nivel-${nivel}" data-ref-id="${id}">`
-    + `<span class="num">${esc(numero)}</span>`
-    + `<span class="texto">${esc(titulo)}</span>`
-    + '<i class="pontilhado" aria-hidden="true"></i>'
-    + `<b data-ref-page="${id}"></b></li>`;
+  return itemSumarioComum(bloco, numero, titulo, { formato: 'nivel' });
 }
 
 export function gerarPaginasPretextuaisUspIfsc({

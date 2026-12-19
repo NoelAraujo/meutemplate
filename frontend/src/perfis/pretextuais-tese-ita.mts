@@ -33,6 +33,7 @@ import { folhaRegistroAtiva } from './pretextuais-ita.mts';
 import { defaultsDoTipo } from '../blocks/catalogo.mts';
 import { renderizadorDeEntrada } from './entrada-de-lista.mts';
 import type { RenderizarEntrada } from './entrada-de-lista.mts';
+import { autoresEditaveis as autoresEditaveisComum, editavel as editavelComum, esc, itemSumario as itemSumarioComum, texto } from './pretextuais-comum.mts';
 
 export interface OpcoesTeseIta {
   id?: string;
@@ -51,12 +52,6 @@ export interface OpcoesEditavelTese {
   atributos?: string;
 }
 
-const texto = (valor: unknown): string => String(valor ?? '').trim();
-const esc = (valor: unknown): string => String(valor ?? '').replace(/[&<>"]/gu, (c) => (
-  { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] ?? c
-));
-const linhaUnica = (valor: unknown): string => String(valor ?? '').replace(/\s+/gu, ' ').trim();
-
 function editavel(
   id: unknown,
   campo: string,
@@ -64,26 +59,11 @@ function editavel(
   placeholder = '',
   { unica = false, tag = 'span', atributos = '' }: OpcoesEditavelTese = {},
 ): string {
-  const classe = unica ? ' pretextual-uma-linha' : '';
-  const attrUnica = unica ? ' data-pretextual-uma-linha="true"' : '';
-  const vazio = !String(valor ?? '').trim();
-  const pendente = vazio ? ' data-pretextual-pendente="true"' : '';
-  const attrDica = placeholder ? ` data-dica="${esc(placeholder)}" title="${esc(placeholder)}"` : '';
-  const attrPlaceholder = (vazio && placeholder) ? ` data-placeholder="${esc(placeholder)}"` : '';
-  return `<${tag} class="pretextual-editavel${classe}" data-id="${esc(id)}" data-campo="${esc(campo)}"`
-    + ` data-pretextual-direct="true"${atributos}${attrUnica}${pendente}${attrDica}${attrPlaceholder}`
-    + ` contenteditable="true" spellcheck="false">${esc(valor).replace(/\r?\n/gu, '<br>')}</${tag}>`;
+  return editavelComum(id, campo, valor, placeholder, { unica, tag, atributos });
 }
 
 function autoresEditaveis(id: unknown, autores: string[]): string {
-  return autores.map((autor, indice) => (
-    `<div class="pretextual-linha-autor">`
-    + editavel(id, `autores.${indice}`, autor, 'Nome completo do(a) autor(a)', { unica: true })
-    + (autores.length > 1
-      ? `<button type="button" data-pretextual-act="remover-autor" data-id="${esc(id)}" data-autor-indice="${indice}" aria-label="Remover autor ${indice + 1}">×</button>`
-      : '')
-    + '</div>'
-  )).join('');
+  return autoresEditaveisComum(id, autores, { controles: true, botaoAdicionar: false });
 }
 
 /**
@@ -101,16 +81,13 @@ function emPagina(id: string, conteudo: string, classes = ''): PaginaIta {
 
 /** Entrada de sumário com o gancho `data-ref-page` que o paginador preenche. */
 function itemSumario(bloco: { id?: string; tipo?: string }, numero: unknown, titulo: string): string {
-  const id = esc(bloco.id);
-  // `nivel-1..4` e não o nome do tipo: é o gancho que o CSS do perfil usa
+  // `nivel-1..5` e não o nome do tipo: é o gancho que o CSS do perfil usa
   // (`.ita-sumario .nivel-2`) e o mesmo que o mockup de conferência escreve.
-  const nivel = { capitulo: 1, secao: 2, subsecao: 3, subsubsecao: 4, subsubsubsecao: 5 }[bloco.tipo ?? 'capitulo'] ?? 1;
-  const semNumero = numero ? '' : ' sem-numero';
-  return `<li class="nivel-${nivel}${semNumero}" data-ref-id="${id}">`
-    + `<span class="num">${esc(numero)}</span>`
-    + `<span class="texto">${titulo}</span>`
-    + '<i class="pontilhado" aria-hidden="true"></i>'
-    + `<b data-ref-page="${id}"></b></li>`;
+  return itemSumarioComum(bloco, numero, titulo, {
+    formato: 'nivel',
+    semNumero: ' sem-numero',
+    escaparTitulo: false,
+  });
 }
 
 function paginasDeLista(id: string, titulo: string, entradas: string[], classes: string): PaginaIta[] {

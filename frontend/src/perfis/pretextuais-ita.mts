@@ -9,6 +9,7 @@ import { htmlMatematica } from '../matematica.ts';
 import { defaultsDoTipo } from '../blocks/catalogo.mts';
 import { renderizadorDeEntrada } from './entrada-de-lista.mts';
 import type { RenderizarEntrada } from './entrada-de-lista.mts';
+import { autoresEditaveis as autoresEditaveisComum, editavel as editavelComum, esc, itemSumario as itemSumarioComum, texto } from './pretextuais-comum.mts';
 
 /** Dados do bloco pré-textual ITA, como o inspetor os entrega. */
 export type DadosIta = Record<string, unknown>;
@@ -51,11 +52,6 @@ export interface OpcoesEditavel {
   atributos?: string;
 }
 
-const texto = (valor: unknown): string => String(valor ?? '').trim();
-const esc = (valor: unknown): string => String(valor ?? '').replace(/[&<>"]/g, (c) => (
-  { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] ?? c
-));
-
 const linhaUnica = (valor: unknown): string => String(valor ?? '').replace(/\s+/gu, ' ').trim();
 export function normalizarAutores(dados: unknown = {}): string[] {
   const d = dados as { autores?: unknown; autor?: unknown; autor2?: unknown } | null;
@@ -76,21 +72,15 @@ export function removerAutor(autores: unknown, indice: unknown): string[] {
   return lista.filter((_, i) => i !== indice);
 }
 const CAMPOS_COM_ITALICO = new Set(['resumo', 'abstract', 'agradecimentos', 'dedicatoria']);
-function editavel(id: unknown, campo: string, valor: unknown, placeholder = '', { unica = false, tag = 'span', atributos = '' }: OpcoesEditavel = {}): string {
-  const classe = unica ? ' pretextual-uma-linha' : '';
-  const attrUnica = unica ? ' data-pretextual-uma-linha="true"' : '';
-  const vazio = !String(valor ?? '').trim();
-  const pendente = vazio ? ' data-pretextual-pendente="true"' : '';
-  // Nos textos corridos, `*x*` é itálico (o `\textit` da importação); o `editar.ts` devolve `<em>` como `*x*`.
-  const comItalico = CAMPOS_COM_ITALICO.has(campo) ? esc(valor).replace(/(?<![*\w])\*(?!\*)([^*\n]+?)\*(?![*\w])/gu, '<em>$1</em>') : esc(valor);
-  const textoSeguro = comItalico.replace(/\r?\n/gu, '<br>');
-  const attrDica = placeholder ? ` data-dica="${esc(placeholder)}" title="${esc(placeholder)}"` : '';
-  const attrPlaceholder = (vazio && placeholder) ? ` data-placeholder="${esc(placeholder)}"` : '';
-  return `<${tag} class="pretextual-editavel${classe}" data-id="${esc(id)}" data-campo="${esc(campo)}" data-pretextual-direct="true"${atributos}${attrUnica}${pendente}${attrDica}${attrPlaceholder} contenteditable="true" spellcheck="false">${textoSeguro}</${tag}>`;
+function editavel(id: unknown, campo: string, valor: unknown, placeholder = '', opcoes: OpcoesEditavel = {}): string {
+  return editavelComum(id, campo, valor, placeholder, {
+    ...opcoes,
+    aceitaItalico: true,
+    camposComItalico: CAMPOS_COM_ITALICO,
+  });
 }
 function autoresEditaveis(id: unknown, autores: string[], { controles = false }: { controles?: boolean } = {}): string {
-  const html = autores.map((autor, indice) => `<div class="pretextual-linha-autor">${editavel(id, `autores.${indice}`, autor, 'Nome completo do(a) autor(a)', { unica: true })}${controles && autores.length > 1 ? `<button type="button" data-pretextual-act="remover-autor" data-id="${esc(id)}" data-autor-indice="${indice}" aria-label="Remover aluno ${indice + 1}">×</button>` : ''}</div>`).join('');
-  return html + (controles ? `<button type="button" class="pretextual-adicionar-autor" data-pretextual-act="adicionar-autor" data-id="${esc(id)}"${autores.length >= 5 ? ' disabled' : ''}>Adicionar aluno (${autores.length}/5)</button>` : '');
+  return autoresEditaveisComum(id, autores, { controles, rotuloAutor: 'aluno' });
 }
 /** Entrada de lista; `titulo` já é HTML (ver `entrada-de-lista.mts`). */
 function item(titulo: string, numero = '', referencia = ''): string {
@@ -99,15 +89,11 @@ function item(titulo: string, numero = '', referencia = ''): string {
   return `<li${ref}><span>${titulo}</span><i aria-hidden="true"></i><b${alvo}>${esc(numero)}</b></li>`;
 }
 function itemSumario(bloco: { id?: string; tipo?: string }, numero: unknown, titulo: string): string {
-  const id = esc(bloco.id);
-  const classe = ['secao', 'subsecao', 'subsubsecao', 'subsubsubsecao'].includes(bloco.tipo ?? '')
-    ? `sumario-${bloco.tipo}` : 'sumario-capitulo';
-  const semNumero = numero ? '' : ' sumario-sem-numero';
-  return `<li class="${classe}${semNumero}" data-ref-id="${id}">`
-    + `<span class="sumario-numero">${esc(numero)}</span>`
-    + `<span class="sumario-titulo">${titulo}</span>`
-    + '<i aria-hidden="true"></i>'
-    + `<b data-ref-page="${id}"></b></li>`;
+  return itemSumarioComum(bloco, numero, titulo, {
+    formato: 'sumario',
+    semNumero: ' sumario-sem-numero',
+    escaparTitulo: false,
+  });
 }
 
 /** Avanços do corpo do sumário (12 pt, Latin Modern Roman): 0,5 em e 0,27778 em. */
