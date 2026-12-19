@@ -22,19 +22,10 @@
 import { paraLaTeX } from '../inline.ts';
 import { normalizarAutores } from './pretextuais-ita.mts';
 import { ROTULOS, rotuloDeOrientacao, textosPadraoUsp } from './pretextuais-usp-ifsc.mts';
+import { linhas, texto } from './pretextuais-tex-comum.mts';
 
 export interface DadosPretextuaisUsp {
   [campo: string]: unknown;
-}
-
-function texto(valor: unknown): string {
-  return valor == null ? '' : String(valor).trim();
-}
-
-/** Uma entrada por linha (siglas, símbolos, assuntos da ficha). */
-function linhas(valor: unknown): string[] {
-  const bruto = Array.isArray(valor) ? valor.map(texto) : texto(valor).split(/\r?\n/u);
-  return bruto.map((linha) => linha.trim()).filter(Boolean);
 }
 
 /** Palavras que ficam minúsculas no meio de um nome de unidade. */
@@ -186,8 +177,7 @@ function folhaDeAprovacao(dados: DadosPretextuaisUsp, ingles: boolean): string {
 }
 
 /** Uma folha de resumo/abstract, com o cabeçalho de referência do modelo. */
-function folhaDeResumo(chave: 'resumo' | 'abstract', dados: DadosPretextuaisUsp, ingles: boolean): string {
-  const R = ingles ? ROTULOS.en : ROTULOS.pt;
+function folhaDeResumo(chave: 'resumo' | 'abstract', dados: DadosPretextuaisUsp): string {
   const corpo = texto(dados[chave]);
   if (!corpo) return '';
   const chaves = linhas(dados[chave === 'resumo' ? 'palavrasChave' : 'keywords']);
@@ -256,8 +246,8 @@ export function texDosPretextuaisUsp(dados: DadosPretextuaisUsp = {}, ingles = f
   const temEpigrafe = dados.temEpigrafe === true && !!texto(dados.epigrafe);
   const temErrata = dados.temErrata !== false && !!texto(dados.errata);
 
-  const resumo = folhaDeResumo('resumo', dados, ingles);
-  const abstract = folhaDeResumo('abstract', dados, ingles);
+  const resumo = folhaDeResumo('resumo', dados);
+  const abstract = folhaDeResumo('abstract', dados);
 
   return '% ===== pré-textuais (a USPSC.cls imprime as folhas) =====\n'
     + metadados(dados, ingles)

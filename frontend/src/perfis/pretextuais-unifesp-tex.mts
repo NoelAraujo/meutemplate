@@ -18,37 +18,31 @@
 // ============================================================================
 
 import { paraLaTeX } from '../inline.ts';
-import { normalizarAutores, temCoorientadorAtivo } from './pretextuais-ita.mts';
+import { temCoorientadorAtivo } from './pretextuais-ita.mts';
 import { naturezaDoTrabalho } from './pretextuais-tese-unifesp.mts';
+import {
+  autoresDe,
+  blocoDireita,
+  folhaDeAgradecimentos,
+  folhaDeDedicatoria,
+  folhaDeEpigrafe,
+  folhaDeErrata,
+  linhas,
+  SEM_FOLIO,
+  texto,
+  tituloDeFolha,
+} from './pretextuais-tex-comum.mts';
 
 export interface DadosPretextuaisUnifesp {
   [campo: string]: unknown;
 }
 
-function texto(valor: unknown): string {
-  return valor == null ? '' : String(valor).trim();
-}
-
-function linhas(valor: unknown): string[] {
-  const bruto = Array.isArray(valor) ? valor.map(texto) : texto(valor).split(/\r?\n/u);
-  return bruto.map((linha) => linha.trim()).filter(Boolean);
-}
-
-const AUTORES = (dados: DadosPretextuaisUnifesp): string[] =>
-  normalizarAutores(dados).map(texto).filter(Boolean);
-
-const SEM_FOLIO = '\\thispagestyle{empty}\n';
-
-/** O bloco de 82 mm encostado à direita (natureza e orientação), com o vão medido. */
-function blocoDireita(conteudo: string, vao: string, justificado = true): string {
-  return `\\vspace{${vao}}\n\\noindent\\hfill\n`
-    + '\\begin{minipage}[t]{82mm}% CSS .unifesp-*-natureza: width 82mm, margin-left auto\n'
-    + `${justificado ? '\\justifying' : '\\raggedright'}\n${conteudo}\n\\end{minipage}\\par\n`;
-}
+/** Comentário de medida que vai no bloco de 82 mm da capa/rosto. */
+const COMENTARIO_BLOCO_DIREITA = 'CSS .unifesp-*-natureza: width 82mm, margin-left auto';
 
 /** Capa e folha de rosto compartilham a composição (a rosto acrescenta a orientação). */
 function capaOuRosto(dados: DadosPretextuaisUnifesp, rosto: boolean): string {
-  const autores = AUTORES(dados);
+  const autores = autoresDe(dados);
   const titulo = texto(dados.titulo);
   const subtitulo = texto(dados.subtitulo);
   // O MESMO texto padrão da folha (`naturezaDoTrabalho`): o `.tex` tinha um
@@ -57,7 +51,7 @@ function capaOuRosto(dados: DadosPretextuaisUnifesp, rosto: boolean): string {
   const orientador = texto(dados.orientador);
   const coorientador = texto(dados.coorientador);
   const orientacao = rosto && orientador
-    ? blocoDireita(`${paraLaTeX(orientador)}${temCoorientadorAtivo(dados as never) && coorientador ? `\\\\${paraLaTeX(coorientador)}` : ''}`, '1em', false)
+    ? blocoDireita(`${paraLaTeX(orientador)}${temCoorientadorAtivo(dados as never) && coorientador ? `\\\\${paraLaTeX(coorientador)}` : ''}`, { vao: '1em', justificado: false, comentario: COMENTARIO_BLOCO_DIREITA })
     : '';
   return SEM_FOLIO
     + '\\begin{center}\n'
@@ -70,7 +64,7 @@ function capaOuRosto(dados: DadosPretextuaisUnifesp, rosto: boolean): string {
     + (subtitulo ? `  {\\fontsize{14}{20.7}\\selectfont \\MakeUppercase{${paraLaTeX(subtitulo)}}\\par}\n` : '')
     + '\\end{center}\n'
     // CSS .unifesp-capa-natureza l.384-388: 82mm à direita, margin-top 53,15mm
-    + blocoDireita(paraLaTeX(natureza), '53.15mm')
+    + blocoDireita(paraLaTeX(natureza), { vao: '53.15mm', comentario: COMENTARIO_BLOCO_DIREITA })
     + orientacao
     + '\\vfill\n\\begin{center}\n'
     + `  {${paraLaTeX(texto(dados.cidade) || 'São Paulo')}\\par}\n`
@@ -81,7 +75,7 @@ function capaOuRosto(dados: DadosPretextuaisUnifesp, rosto: boolean): string {
 }
 
 function fichaCatalografica(dados: DadosPretextuaisUnifesp): string {
-  const autores = AUTORES(dados);
+  const autores = autoresDe(dados);
   const primeiro = autores[0] || 'SOBRENOME, Nome';
   const cidade = texto(dados.cidade);
   const ano = texto(dados.ano);
@@ -115,7 +109,7 @@ function folhaDeIdentificacao(dados: DadosPretextuaisUnifesp): string {
 }
 
 function folhaDeAprovacao(dados: DadosPretextuaisUnifesp): string {
-  const autores = AUTORES(dados);
+  const autores = autoresDe(dados);
   const membros = [0, 1, 2, 3, 4]
     .map((n) => ({ nome: texto(dados[`banca${n}`]), instituicao: texto(dados[`banca${n}Instituicao`]) }))
     .filter(({ nome }) => nome);
@@ -135,23 +129,13 @@ function folhaDeAprovacao(dados: DadosPretextuaisUnifesp): string {
     + '\\clearpage\n';
 }
 
-/** Errata (opcional): logo depois da ficha, antes da identificação (norma 4.1). */
-function errata(dados: DadosPretextuaisUnifesp): string {
-  if (!dados.temErrata || !texto(dados.errata)) return '';
-  return SEM_FOLIO + '\\begin{center}{\\bfseries ERRATA\\par}\\end{center}\n\\vspace{6mm}\n'
-    + `${paraLaTeX(texto(dados.errata))}\\par\n\\clearpage\n`;
-}
-
 function textosOpcionais(dados: DadosPretextuaisUnifesp): string {
   const partes: string[] = [];
   if (dados.temDedicatoria === true && texto(dados.dedicatoria)) {
-    partes.push(SEM_FOLIO + '\\vspace*{\\fill}\n\\begin{flushright}\n'
-      + `\\begin{minipage}{82mm}\\itshape ${paraLaTeX(texto(dados.dedicatoria))}\\end{minipage}\\par\n`
-      + '\\end{flushright}\n\\vspace*{\\fill}\n\\clearpage\n');
+    partes.push(folhaDeDedicatoria(dados));
   }
   if (dados.temAgradecimentos === true && texto(dados.agradecimentos)) {
-    partes.push(SEM_FOLIO + '\\begin{center}{\\bfseries AGRADECIMENTOS\\par}\\end{center}\n\\vspace{6mm}\n'
-      + `\\justifying ${paraLaTeX(texto(dados.agradecimentos))}\\par\n\\clearpage\n`);
+    partes.push(folhaDeAgradecimentos(dados));
   }
   // A declaração de uso de IA é OBRIGATÓRIA na norma 4.1.10: sai sempre, com o
   // texto do autor ou o modelo da norma.
@@ -159,14 +143,10 @@ function textosOpcionais(dados: DadosPretextuaisUnifesp): string {
     || 'Durante a elaboração deste trabalho, o(s) autor(es) utilizou(aram) ferramenta de inteligência artificial generativa. Após esse uso, o(s) autor(es) revisou(aram) e editou(aram) o conteúdo e assume(m) integral responsabilidade pelo trabalho.';
   const negativa = texto(dados.declaracaoIANegativa)
     || 'Os autores declaram que não utilizaram ferramentas de IAG na elaboração deste trabalho.';
-  partes.push(SEM_FOLIO
-    + '\\begin{center}{\\bfseries Declaração sobre o uso de Inteligência Artificial Generativa\\par}\\end{center}\n\\vspace{6mm}\n'
+  partes.push(tituloDeFolha('Declaração sobre o uso de Inteligência Artificial Generativa')
     + `${paraLaTeX(positiva)}\\par\n\\vspace{1em}\n${paraLaTeX(negativa)}\\par\n\\clearpage\n`);
   if (dados.temEpigrafe === true && texto(dados.epigrafe)) {
-    partes.push(SEM_FOLIO + '\\vspace*{\\fill}\n\\begin{flushright}\n'
-      + `\\begin{minipage}{82mm}\\itshape ${paraLaTeX(texto(dados.epigrafe))}`
-      + (texto(dados.autorEpigrafe) ? `\\\\[2mm]\\upshape ${paraLaTeX(texto(dados.autorEpigrafe))}` : '')
-      + '\\end{minipage}\\par\n\\end{flushright}\n\\vspace*{\\fill}\n\\clearpage\n');
+    partes.push(folhaDeEpigrafe(dados));
   }
   return partes.join('');
 }
@@ -190,15 +170,13 @@ function resumoEstruturado(dados: DadosPretextuaisUnifesp, ingles: boolean): str
   // corrido do bloco ainda é o resumo do trabalho — antes a folha sumia do PDF.
   const corrido = texto(dados[ingles ? 'abstract' : 'resumo']);
   if (!secoes.length && corrido) {
-    return SEM_FOLIO
-      + `\\begin{center}{\\bfseries ${ingles ? 'ABSTRACT' : 'RESUMO'}\\par}\\end{center}\n\\vspace{6mm}\n`
+    return tituloDeFolha(ingles ? 'ABSTRACT' : 'RESUMO')
       + `${paraLaTeX(corrido)}\\par\\vspace{1em}\n`
       + (chaves.length ? `\\noindent\\textbf{${ingles ? 'Keywords' : 'Palavras-chave'}:} ${paraLaTeX(chaves.join(' '))}\\par\n` : '')
       + '\\clearpage\n';
   }
   if (!secoes.length) return '';
-  return SEM_FOLIO
-    + `\\begin{center}{\\bfseries ${ingles ? 'ABSTRACT' : 'RESUMO'}\\par}\\end{center}\n\\vspace{6mm}\n`
+  return tituloDeFolha(ingles ? 'ABSTRACT' : 'RESUMO')
     + secoes.map(({ rotulo, corpo }) => `\\noindent\\textbf{${rotulo}:} ${paraLaTeX(corpo)}\\par\\vspace{1em}\n`).join('')
     + (chaves.length
       ? `\\noindent\\textbf{${ingles ? 'Keywords' : 'Palavras-chave'}:} ${paraLaTeX(chaves.join('; '))}.\\par\n`
@@ -213,7 +191,7 @@ export function texDosPretextuaisUnifesp(dados: DadosPretextuaisUnifesp = {}): s
     + capaOuRosto(dados, false)
     + capaOuRosto(dados, true)
     + fichaCatalografica(dados)
-    + errata(dados)
+    + folhaDeErrata(dados)
     // Norma 4.1 (e a folha): identificação e aprovação ANTES de dedicatória,
     // agradecimentos, declaração de IA e epígrafe.
     + folhaDeIdentificacao(dados)

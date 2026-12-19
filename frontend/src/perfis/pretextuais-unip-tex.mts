@@ -19,39 +19,28 @@
 
 import { paraLaTeX } from '../inline.ts';
 import { apresentacaoOrientador } from './orientacao-ita.mts';
-import { normalizarAutores } from './pretextuais-ita.mts';
+import {
+  autoresDe,
+  blocoDireita,
+  folhaDeAgradecimentos,
+  folhaDeDedicatoria,
+  folhaDeEpigrafe,
+  folhaDeErrata,
+  linhas,
+  SEM_FOLIO,
+  texto,
+  tituloDeFolha,
+} from './pretextuais-tex-comum.mts';
 
 export interface DadosPretextuaisUnip {
   [campo: string]: unknown;
 }
 
-function texto(valor: unknown): string {
-  return valor == null ? '' : String(valor).trim();
-}
-
-function linhas(valor: unknown): string[] {
-  const bruto = Array.isArray(valor) ? valor.map(texto) : texto(valor).split(/\r?\n/u);
-  return bruto.map((linha) => linha.trim()).filter(Boolean);
-}
-
-const AUTORES = (dados: DadosPretextuaisUnip): string[] =>
-  normalizarAutores(dados).map(texto).filter(Boolean);
-
-/** O bloco de 82 mm encostado à direita (natureza e orientação da folha de rosto). */
-function blocoDireita(conteudo: string, { justificado = true, recuoAntes = '1em' } = {}): string {
-  return `\\vspace{${recuoAntes}}\n`
-    + '\\noindent\\hfill\n'
-    + `\\begin{minipage}[t]{82mm}% CSS .unip-rosto-natureza l.347: width 82mm, margin-left auto\n`
-    + `${justificado ? '\\justifying\n' : '\\raggedright\n'}`
-    + `${conteudo}\n`
-    + '\\end{minipage}\\par\n';
-}
-
-/** Folha sem fólio — todas as pré-textuais menos as listas e o sumário. */
-const SEM_FOLIO = '\\thispagestyle{empty}\n';
+/** Comentário de medida que vai no bloco de 82 mm da folha de rosto e da aprovação. */
+const COMENTARIO_BLOCO_DIREITA = 'CSS .unip-rosto-natureza l.347: width 82mm, margin-left auto';
 
 function capa(dados: DadosPretextuaisUnip): string {
-  const autores = AUTORES(dados);
+  const autores = autoresDe(dados);
   const titulo = texto(dados.titulo);
   const subtitulo = texto(dados.subtitulo);
   return SEM_FOLIO
@@ -72,7 +61,7 @@ function capa(dados: DadosPretextuaisUnip): string {
 }
 
 function folhaDeRosto(dados: DadosPretextuaisUnip): string {
-  const autores = AUTORES(dados);
+  const autores = autoresDe(dados);
   const titulo = texto(dados.titulo);
   const subtitulo = texto(dados.subtitulo);
   // A MESMA regra da folha (`gerarPaginasPretextuaisUnip`): o texto livre só
@@ -103,8 +92,8 @@ function folhaDeRosto(dados: DadosPretextuaisUnip): string {
     + (titulo ? `  {\\bfseries\\MakeUppercase{${paraLaTeX(titulo)}}\\par}\n` : '')
     + (subtitulo ? `  {${paraLaTeX(subtitulo)}\\par}\n` : '')
     + '\\end{center}\n'
-    + blocoDireita(paraLaTeX(natureza))
-    + blocoDireita(orientacao, { justificado: false })
+    + blocoDireita(paraLaTeX(natureza), { comentario: COMENTARIO_BLOCO_DIREITA })
+    + blocoDireita(orientacao, { justificado: false, comentario: COMENTARIO_BLOCO_DIREITA })
     // CSS .unip-rosto-local l.355: centralizado, a 20 mm do pé
     + '\\vfill\n'
     + '\\begin{center}\n'
@@ -119,7 +108,7 @@ function folhaDeRosto(dados: DadosPretextuaisUnip): string {
  * CSS mede (`.unip-ficha-cabecalho` l.379 e `.unip-ficha-quadro` l.390).
  */
 function fichaCatalografica(dados: DadosPretextuaisUnip): string {
-  const autores = AUTORES(dados);
+  const autores = autoresDe(dados);
   const primeiro = autores[0] || '';
   const tituloComSubtitulo = [texto(dados.titulo), texto(dados.subtitulo)].filter(Boolean).join(': ');
   // Os assuntos vêm "separados por ponto e vírgula" (é o que o campo pede no
@@ -129,7 +118,6 @@ function fichaCatalografica(dados: DadosPretextuaisUnip): string {
   const cidade = texto(dados.cidade);
   const ano = texto(dados.ano);
   const orientador = texto(dados.orientador);
-  const curso = texto(dados.curso);
   const natureza = `Trabalho de Conclusão de Curso (Graduação) apresentado à Universidade Paulista${cidade ? `, ${cidade}` : ''}${ano ? `, ${ano}` : ''}.`;
   return SEM_FOLIO
     + '\\begingroup\n'
@@ -156,7 +144,7 @@ function fichaCatalografica(dados: DadosPretextuaisUnip): string {
 }
 
 function folhaDeAprovacao(dados: DadosPretextuaisUnip): string {
-  const autores = AUTORES(dados);
+  const autores = autoresDe(dados);
   const banca = [0, 1, 2].map((n) => texto(dados[`banca${n}`]) || 'Nome e titulação do(a) examinador(a)');
   return SEM_FOLIO
     + '\\begin{center}\n'
@@ -165,7 +153,7 @@ function folhaDeAprovacao(dados: DadosPretextuaisUnip): string {
     + `  {\\bfseries\\MakeUppercase{${paraLaTeX(texto(dados.titulo))}}\\par}\n`
     + (texto(dados.subtitulo) ? `  {${paraLaTeX(texto(dados.subtitulo))}\\par}\n` : '')
     + '\\end{center}\n'
-    + blocoDireita(paraLaTeX(texto(dados.natureza) || 'Trabalho de Conclusão de Curso apresentado à Universidade Paulista -- UNIP.'))
+    + blocoDireita(paraLaTeX(texto(dados.natureza) || 'Trabalho de Conclusão de Curso apresentado à Universidade Paulista -- UNIP.'), { comentario: COMENTARIO_BLOCO_DIREITA })
     + '\\vspace{1em}\n'
     + `\\noindent Aprovado(a) em: ${paraLaTeX(texto(dados.dataAprovacao) || '____/____/________')}\\par\n`
     // CSS .unip-aprovacao-no centro: a banca com uma linha para cada assinatura.
@@ -178,29 +166,16 @@ function folhaDeAprovacao(dados: DadosPretextuaisUnip): string {
     + '\\clearpage\n';
 }
 
-/** Errata (opcional): logo depois da ficha, antes da aprovação. */
-function errata(dados: DadosPretextuaisUnip): string {
-  if (!dados.temErrata || !texto(dados.errata)) return '';
-  return SEM_FOLIO + '\\begin{center}{\\bfseries ERRATA\\par}\\end{center}\n\\vspace{6mm}\n'
-    + `${paraLaTeX(texto(dados.errata))}\\par\n\\clearpage\n`;
-}
-
 function textosOpcionais(dados: DadosPretextuaisUnip): string {
   const partes: string[] = [];
   if (dados.temDedicatoria !== false && texto(dados.dedicatoria)) {
-    partes.push(SEM_FOLIO + '\\vspace*{\\fill}\n\\begin{flushright}\n'
-      + `\\begin{minipage}{82mm}\\itshape ${paraLaTeX(texto(dados.dedicatoria))}\\end{minipage}\\par\n`
-      + '\\end{flushright}\n\\vspace*{\\fill}\n\\clearpage\n');
+    partes.push(folhaDeDedicatoria(dados));
   }
   if (dados.temAgradecimentos !== false && texto(dados.agradecimentos)) {
-    partes.push(SEM_FOLIO + '\\begin{center}{\\bfseries AGRADECIMENTOS\\par}\\end{center}\n\\vspace{6mm}\n'
-      + `\\justifying ${paraLaTeX(texto(dados.agradecimentos))}\\par\n\\clearpage\n`);
+    partes.push(folhaDeAgradecimentos(dados));
   }
   if (dados.temEpigrafe !== false && texto(dados.epigrafe)) {
-    partes.push(SEM_FOLIO + '\\vspace*{\\fill}\n\\begin{flushright}\n'
-      + `\\begin{minipage}{82mm}\\itshape ${paraLaTeX(texto(dados.epigrafe))}`
-      + (texto(dados.autorEpigrafe) ? `\\\\[2mm]\\upshape ${paraLaTeX(texto(dados.autorEpigrafe))}` : '')
-      + '\\end{minipage}\\par\n\\end{flushright}\n\\vspace*{\\fill}\n\\clearpage\n');
+    partes.push(folhaDeEpigrafe(dados));
   }
   return partes.join('');
 }
@@ -208,7 +183,7 @@ function textosOpcionais(dados: DadosPretextuaisUnip): string {
 function resumoEAbstract(dados: DadosPretextuaisUnip): string {
   const folha = (titulo: string, corpo: string, chaves: string[], rotulo: string): string => {
     if (!corpo) return '';
-    return SEM_FOLIO + `\\begin{center}{\\bfseries ${titulo}\\par}\\end{center}\n\\vspace{6mm}\n`
+    return tituloDeFolha(titulo)
       + `\\justifying ${paraLaTeX(corpo)}\\par\n`
       + (chaves.length
         ? `\\vspace{1em}\\noindent\\textbf{${rotulo}:} ${paraLaTeX(chaves.join('; '))}.\\par\n`
@@ -244,7 +219,7 @@ export function texDosPretextuaisUnip(dados: DadosPretextuaisUnip = {}): string 
     + virar(capa(dados))
     + folhaDeRosto(dados)
     + virar(fichaCatalografica(dados))
-    + virar(errata(dados))
+    + virar(folhaDeErrata(dados))
     // A ordem da folha: aprovação logo depois da ficha, e só então as opcionais.
     + virar(folhaDeAprovacao(dados))
     + textosOpcionais(dados).split(/(?<=\\clearpage\n)/u).map(virar).join('')

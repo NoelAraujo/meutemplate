@@ -31,20 +31,11 @@
 import { paraLaTeX } from '../inline.ts';
 import { folhaRegistroAtiva, normalizarAutores, temCoorientadorAtivo } from './pretextuais-ita.mts';
 import { apresentacaoOrientador } from './orientacao-ita.mts';
+import { linhas, texto } from './pretextuais-tex-comum.mts';
 
 /** Os dados do bloco de pré-textuais, como o editor os guarda. */
 export interface DadosPretextuaisIta {
   [campo: string]: unknown;
-}
-
-function texto(valor: unknown): string {
-  return valor == null ? '' : String(valor).trim();
-}
-
-/** Uma entrada por linha (as listas de siglas/símbolos e as palavras-chave). */
-function linhas(valor: unknown): string[] {
-  const bruto = Array.isArray(valor) ? valor.map(texto) : texto(valor).split(/\r?\n/u);
-  return bruto.map((linha) => linha.trim()).filter(Boolean);
 }
 
 /**
