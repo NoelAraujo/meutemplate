@@ -134,9 +134,10 @@ export const MENUS: MenuDaBarra[] = [
       },
       { id: 'abrir-projetos', rotulo: 'Abrir projetos…', icone: 'icone-pasta', valor: { texto: 'Ctrl+O' } },
       {
-        id: 'importar-latex', rotulo: 'Importar projeto LaTeX…', icone: 'icone-pacote', valor: { texto: '.zip' },
-        titulo: 'Converte um projeto ZIP em blocos editáveis e mostra avisos antes de criar o projeto',
+        id: 'importar-latex', rotulo: 'Importar projeto LaTeX…', icone: 'icone-pacote', valor: { texto: '.tex / .zip' },
+        titulo: 'Importa LaTeX em blocos editáveis',
       },
+      { id: 'css-do-projeto', rotulo: 'Editar CSS do documento…', icone: 'icone-pacote' },
       'separador',
       { secao: 'Exportação' },
       {

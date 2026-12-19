@@ -1,0 +1,110 @@
+interface Medicao {
+  medidas: Record<string, number>;
+  fontes: Record<string, string>;
+  cores: Record<string, string>;
+}
+
+const elementos = {
+  corpo: '.papel', capitulo: '.capitulo', secao: '.secao', subsecao: '.subsecao',
+  nota: '.coluna-nota', titulo: '.capa-titulo', autor: '.capa-etiqueta',
+  data: '.capa-subtitulo', editora: '.capa-descricao',
+};
+const dimensoes = [
+  'papel-w', 'papel-h', 'm-lat', 'm-topo', 'm-base', 'mancha-h', 'mancha-w',
+  'col-texto', 'col-nota', 'gutter', 'corpo', 'entrelinha', 'parskip', 'recuo',
+  'nota', 'nota-ent', 'pequeno', 'pequeno-ent', 'capitulo', 'capitulo-ent',
+  'secao', 'secao-ent', 'subsecao', 'subsecao-ent', 'titulo', 'titulo-ent',
+  'autor', 'autor-ent', 'data', 'data-ent', 'editora', 'editora-ent',
+];
+
+function familia(nome: string): string {
+  if (/^(ppl|qpl|palatino)/i.test(nome)) return '"P052", Palatino, serif';
+  if (/^(cmss|lmss)/i.test(nome)) return '"MT Sans", sans-serif';
+  if (/^(phv|qhv|pxss|ua1|arial)/i.test(nome)) return '"Liberation Sans", Arial, sans-serif';
+  if (/^(cmtt|lmtt|pcr)/i.test(nome)) return 'monospace';
+  if (/^(cmr|lmr)/i.test(nome)) return '"MT Roman", "Latin Modern Roman", "Computer Modern", serif';
+  return '"Liberation Serif", serif';
+}
+
+export function gerarCss({ medidas, fontes, cores }: Medicao): string {
+  const regras = dimensoes.filter(nome => Number.isFinite(medidas[nome]))
+    .map(nome => '  --' + nome + ': ' + medidas[nome] + 'pt;');
+  const css = [':root {', ...regras, '}', '.par { text-indent: var(--recuo); }'];
+  for (const [nome, seletor] of Object.entries(elementos)) {
+    if (!fontes[nome]) continue;
+    const [fonte, peso, forma] = fontes[nome].split(',');
+    const linha = nome === 'corpo' ? 'entrelinha' : nome + '-ent';
+    css.push(seletor + ' {',
+      '  font-family: ' + familia(fonte) + ';',
+      '  font-size: var(--' + nome + ');',
+      '  line-height: var(--' + linha + ');',
+      '  font-weight: ' + (peso.startsWith('b') ? '700' : '400') + ';',
+      '  font-style: ' + (['it', 'sl'].includes(forma) ? 'italic' : 'normal') + ';',
+      '  color: #' + (cores[nome] || '111111') + ';');
+    if (forma === 'sc') css.push('  font-variant: small-caps;');
+    css.push('}');
+  }
+  return css.join('\n');
+}
+
+// Aceitar apenas regras de tipografia e geometria do documento, inclusive ao abrir NDJSON de terceiros.
+const seletores = new Set([':root', ...Object.values(elementos), '.par', '.figura', '.tabela', '.codigo', '.legenda']);
+const propriedades = /^(font-(family|size|weight|style|variant)|line-height|text-(align|indent|transform|decoration)|color|background-color|letter-spacing|word-spacing|margin(-top|-bottom|-left|-right)?|padding(-top|-bottom|-left|-right)?)$/;
+
+export function escoparCss(css: string): string {
+  const saida: string[] = [];
+  const raiz = 'html[data-css-latex]';
+  const medidas = new Set<string>();
+  const resto = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/([^{}]+)\{([^{}]*)\}/g, (_, nome: string, bloco: string) => {
+    const seletor = nome.trim();
+    if (!seletores.has(seletor)) throw Error('Seletor indisponível: ' + seletor);
+    for (const item of bloco.split(';')) {
+      if (!item.trim()) continue;
+      const chave = item.slice(0, item.indexOf(':')).trim();
+      const valor = item.slice(item.indexOf(':') + 1).trim();
+      if (seletor === ':root') {
+        if (!chave.startsWith('--') || !dimensoes.includes(chave.slice(2)) || !/^-?\d+(?:\.\d+)?(?:pt|mm|cm|in|px)$/.test(valor)) {
+          throw Error('Medida inválida: ' + item);
+        }
+        if (['--papel-w','--papel-h','--mancha-w','--mancha-h','--col-texto','--corpo','--entrelinha','--nota-ent'].includes(chave)) {
+          if (parseFloat(valor) <= 0) throw Error('Use uma medida positiva para ' + chave);
+          medidas.add(chave);
+        }
+      } else if (!propriedades.test(chave) || !/^[\w\s#.,'"\-]+$|^var\(--[\w-]+\)$/.test(valor) || !CSS.supports(chave, valor)) {
+        throw Error('Declaração inválida: ' + item);
+      }
+    }
+    let destino = raiz;
+    if (seletor === '.papel') destino += ' :is(.papel, #medidor)';
+    else if (seletor !== ':root') destino += ' :is(.papel, #medidor) ' + seletor;
+    saida.push(destino + '{' + bloco + '}');
+    return '';
+  });
+  if (resto.trim() || medidas.size !== 8) throw Error('Confira as chaves e as medidas obrigatórias de :root.');
+  return saida.join('\n');
+}
+
+export function aplicarCssLatex(perfil: string, meta: Record<string, unknown>): boolean {
+  const origem = meta.importacaoLatex;
+  const ativo = origem && typeof origem === 'object' && 'perfilCss' in origem && origem.perfilCss === perfil;
+  const css = ativo && typeof meta.cssLatex === 'string' ? meta.cssLatex : '';
+  let estilo = document.getElementById('css-latex');
+  if (estilo?.dataset.fonte === css || (!css && !estilo)) return false;
+  let regras = '';
+  try { if (css) regras = escoparCss(css); }
+  catch { regras = ''; }
+  if (!regras) {
+    estilo?.remove();
+    delete document.documentElement.dataset.cssLatex;
+    return !!estilo;
+  }
+  if (!estilo) {
+    estilo = document.createElement('style');
+    estilo.id = 'css-latex';
+    document.head.append(estilo);
+  }
+  estilo.textContent = regras;
+  estilo.dataset.fonte = css;
+  document.documentElement.dataset.cssLatex = 'sim';
+  return true;
+}

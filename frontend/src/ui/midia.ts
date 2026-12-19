@@ -185,7 +185,14 @@ export function inicializarMidia({
     contadorArrasto = 0;
     area.classList.remove('dropzone-ativa');
 
-    const arquivo = acharArquivoImagem(e.dataTransfer?.files);
+    const arquivos = e.dataTransfer?.files;
+    if (arquivos?.length === 1 && /\.(zip|tex)$/iu.test(arquivos[0].name)) {
+      const projeto = arquivos[0];
+      const { importarLatex } = await import('./persistencia.mts');
+      await importarLatex(projeto);
+      return;
+    }
+    const arquivo = acharArquivoImagem(arquivos);
     if (!arquivo) return;
 
     try {

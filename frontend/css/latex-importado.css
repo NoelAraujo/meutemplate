@@ -1,0 +1,103 @@
+html[data-css-latex] .papel-capa-editorial .capa-folha {
+  font-family: inherit;
+  color: inherit;
+}
+html[data-css-latex] .capa-folha :is(.capa-faixa-topo, .capa-faixa-base) { display: none; }
+html[data-css-latex] .capa-folha .capa-corpo {
+  padding: var(--m-topo) 0 0 var(--m-lat);
+  width: calc(var(--m-lat) + var(--col-texto));
+  flex: none;
+  height: calc(var(--m-topo) + var(--mancha-h));
+  justify-content: space-between;
+}
+html[data-css-latex] .capa-folha .capa-titulo { margin: 15% 0 0; }
+html[data-css-latex] .capa-data:empty::before { content: none; }
+#editar-css-latex {
+  width: min(720px, 94vw);
+  border: 1px solid #8886;
+  border-radius: 10px;
+  padding: 20px;
+  color: CanvasText;
+  background: Canvas;
+}
+#editar-css-latex::backdrop { background: #10182077; }
+#editar-css-latex textarea {
+  display: block;
+  width: 100%;
+  height: 55vh;
+  padding: 12px;
+  font: 14px/1.5 monospace;
+  box-sizing: border-box;
+  margin-block: 12px;
+}
+#editar-css-latex button { padding: 7px 12px; cursor: pointer; }
+#editar-css-latex output { display: block; margin-bottom: 8px; color: #bc4532; }
+@font-face {
+  font-family: 'TeX Gyre Pagella';
+  src: url('../fonts/texgyrepagella-regular.otf') format('opentype');
+}
+@font-face {
+  font-family: 'TeX Gyre Pagella';
+  src: url('../fonts/texgyrepagella-italic.otf') format('opentype');
+  font-style: italic;
+}
+@font-face {
+  font-family: 'TeX Gyre Pagella';
+  src: url('../fonts/texgyrepagella-bold.otf') format('opentype');
+  font-weight: 700;
+}
+@font-face {
+  font-family: 'TeX Gyre Pagella';
+  src: url('../fonts/texgyrepagella-bolditalic.otf') format('opentype');
+  font-style: italic;
+  font-weight: 700;
+}
+
+@font-face {
+  font-family: 'TeX Gyre Cursor';
+  src: url('../fonts/texgyrecursor-regular.otf') format('opentype');
+}
+@font-face {
+  font-family: 'TeX Gyre Cursor';
+  src: url('../fonts/texgyrecursor-italic.otf') format('opentype');
+  font-style: italic;
+}
+
+@layer perfis {
+  #paginas .linha-latex {
+    position: absolute;
+    top: calc(var(--base-latex) - var(--altura-base-latex));
+    width: max-content;
+    line-height: 1;
+    white-space: pre;
+    scale: var(--escala-latex, 1) 1;
+    transform-origin: left top;
+  }
+  .linha-latex[data-fonte-latex="palatino"] { font-family: 'TeX Gyre Pagella', 'P052', Palatino, serif; }
+  .linha-latex[data-fonte-latex="sans"] { font-family: 'TeX Gyre Heros', Helvetica, Arial, sans-serif; }
+  .linha-latex[data-fonte-latex="romana"] { font-family: 'MT Roman', 'Latin Modern Roman', serif; }
+  .linha-latex[data-fonte-latex="cursor"] { font-family: 'TeX Gyre Cursor', monospace; }
+  .linha-latex[data-fonte-latex="mono"] { font-family: 'Bitstream Vera Sans Mono', 'DejaVu Sans Mono', monospace; }
+
+  #paginas .linha-latex:focus-within { z-index: 2; background: white; outline: 1px solid #5876a8; }
+}
+
+/* Mesmo nível das regras .par do CSS LaTeX editável, que é injetado sem camada. */
+#paginas .papel .linha-latex .par {
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  font-variant-caps: inherit;
+  font-variant-numeric: inherit;
+  text-align: left;
+  text-indent: 0;
+  white-space: inherit;
+  min-width: .35em;
+}
+
+.linha-latex .base-latex {
+  display: inline-block;
+  width: 0;
+  height: 0;
+  vertical-align: baseline;
+}

@@ -121,6 +121,24 @@ export interface PastaLocal {
   removeEntry(nome: string, opcoes?: { recursive?: boolean }): Promise<void>;
 }
 
+export function suportaPastaDoNavegador(): boolean {
+  return typeof globalThis.navigator?.storage?.getDirectory === 'function'
+    && typeof (globalThis.FileSystemFileHandle?.prototype as Partial<ArquivoLocal> | undefined)?.createWritable
+      === 'function';
+}
+
+/** Pasta privada da origem, acessível após recarregar e sem seletor. */
+export async function abrirPastaDoNavegador(): Promise<PastaLocal | null> {
+  if (!suportaPastaDoNavegador()) return null;
+  try {
+    const raiz = await navigator.storage.getDirectory();
+    const pasta = await raiz.getDirectoryHandle('meutemplate-projetos', { create: true });
+    return pasta as unknown as PastaLocal;
+  } catch {
+    return null;
+  }
+}
+
 export interface OpcoesPasta {
   /**
    * Busca os bytes de `imagens/<nome>` quando o projeto cita uma imagem que a

@@ -104,6 +104,34 @@ function reconciliar(desejadas: readonly HTMLElement[]) {
   }
 }
 
+function ajustarLinhasLatex(folhas: ReadonlySet<HTMLElement>) {
+  const linhas = [...folhas].flatMap(folha => [...folha.querySelectorAll<HTMLElement>('.linha-latex')]);
+  if (!linhas.length) return;
+  // Solicita o layout antes de esperar pelas fontes usadas nessas folhas.
+  elPaginas.getBoundingClientRect();
+  void document.fonts.ready.then(() => {
+    const medidas = linhas.flatMap(linha => {
+      const paragrafo = linha.querySelector('.par');
+      if (!linha.isConnected || !paragrafo) return [];
+      const marca = document.createElement('span');
+      marca.className = 'base-latex';
+      paragrafo.append(marca);
+      return [{ linha, marca }];
+    }).map(({ linha, marca }) => ({
+      linha, marca, base: marca.offsetTop,
+    }));
+    for (const { marca } of medidas) marca.remove();
+    const larguras = medidas.map(({ linha }) => parseFloat(getComputedStyle(linha).width));
+    for (const [indice, { linha, base }] of medidas.entries()) {
+      const largura = larguras[indice];
+      if (!(largura > 0)) continue;
+      linha.style.setProperty('--altura-base-latex', base + 'px');
+      const alvo = Number(linha.dataset.larguraLatex) * 96 / 72;
+      if (alvo > 0) linha.style.setProperty('--escala-latex', String(alvo / largura));
+    }
+  });
+}
+
 function desenharFolhas(paginas: PaginaFinal[]) {
   estado.inserterInline?.fechar();
   const alturaPapelMm = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--papel-h')) || 240;
@@ -158,6 +186,11 @@ function desenharFolhas(paginas: PaginaFinal[]) {
     // a 1,5 cm da borda inferior. O perfil usa este gancho para posicioná-la.
     else if (p.paginaEspecial) sec.dataset.estiloPagina = 'pretextual';
 
+    if (typeof p.htmlLatex === 'string') {
+      sec.innerHTML = p.htmlLatex;
+      adicionar();
+      continue;
+    }
     if (p.paginaEmBrancoUnip) {
       sec.classList.add('papel-em-branco-unip');
       adicionar();
@@ -208,6 +241,7 @@ function desenharFolhas(paginas: PaginaFinal[]) {
   const figura = foco instanceof HTMLElement && elPaginas.contains(foco)
     && foco.matches('figure.figura, [data-celula-tipo="figura"]') ? foco : null;
   medirPerf('folhas.inserir', () => reconciliar(sequencia));
+  ajustarLinhasLatex(novas);
   for (const papel of elPaginas.querySelectorAll<HTMLElement>('.papel-prancha')) {
     if (!novas.has(papel)) continue;
     const area = papel.querySelector('.prancha-conteudo');

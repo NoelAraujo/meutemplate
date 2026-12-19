@@ -1,3 +1,4 @@
+import { compilarNavegador } from '../latex/compilar-navegador.mts';
 // filepath: web/src/ui/persistencia.mts
 // ============================================================================
 // UI DE PERSISTÊNCIA — projetos em disco, do ponto de vista de quem escreve.
@@ -46,9 +47,10 @@ import { apontarImagens, blocosDoProjeto } from '../latex/blocos.mts';
 import type { BlocoImportado, ResultadoImportacaoLatex } from '../latex/blocos.mts';
 import { ehProjetoAnalisado } from '../latex/projeto.mts';
 import type { ProjetoLatex } from '../latex/projeto.mts';
+import { gerarCss, escoparCss } from '../latex/estilo.mts';
 import { guardarImagensImportadas } from './importar-latex-imagens.mts';
 import { registrarDiagnostico } from '../diagnostico.mts';
-import { ErroArmazem, criarArmazemPasta, idDeNome, imagensCitadas, ehPastaDeProjeto, raizDeProjetos } from './armazem.mts';
+import { ErroArmazem, criarArmazemPasta, idDeNome, imagensCitadas, ehPastaDeProjeto, raizDeProjetos, abrirPastaDoNavegador, suportaPastaDoNavegador } from './armazem.mts';
 import type { Armazem, ItemProjeto } from './armazem.mts';
 import {
   escolherPastaLocal, lembrarPasta, pastaLembrada, suportaPastaLocal, temPermissao,
@@ -70,7 +72,7 @@ type EstadoSalvamento = 'sem-projeto' | 'salvo' | 'pendente' | 'salvando' | 'err
   | 'permissao';
 
 /** O projeto aberto, como o localStorage o lembra. `onde`: em qual armazém. */
-interface ProjetoAberto { id: string; revisao: string | null; onde?: Armazem['tipo']; }
+interface ProjetoAberto { id: string; revisao: string | null; onde?: Armazem['tipo'] | 'navegador'; }
 
 /** Documento da tela: serve tanto ao `serializar` quanto à exportação. */
 interface DocumentoDaTela {
@@ -258,7 +260,7 @@ export async function atualizarArquivosAgente(textoProjeto: string): Promise<{ p
 
 function lembrar(): void {
   try {
-    if (projeto) localStorage.setItem(CHAVE_PROJETO, JSON.stringify({ ...projeto, onde: armazem.tipo }));
+    if (projeto) localStorage.setItem(CHAVE_PROJETO, JSON.stringify({ ...projeto, onde: ondeProjeto() }));
     else localStorage.removeItem(CHAVE_PROJETO);
   } catch { /* sem localStorage: só não reabre sozinho */ }
 }
@@ -370,6 +372,8 @@ const armazemServidor: Armazem = {
 /** A pasta local, quando escolhida; null no servidor. */
 let armazemPasta: ReturnType<typeof criarArmazemPasta> | null = null;
 let armazem: Armazem = armazemServidor;
+let noNavegador = false;
+const ondeProjeto = () => noNavegador ? 'navegador' : armazem.tipo;
 
 /**
  * O envio de imagem ainda passa pelo servidor; a pasta local guarda uma cópia
@@ -407,7 +411,7 @@ const motivoIndisponivel = (): string => (armazem.tipo === 'pasta'
     + 'clique em “salvar” ou abra a janela de projetos (Ctrl+O) para permitir.'
   : motivoOffline);
 /** Onde os projetos moram, nas mensagens curtas. */
-const ondeCurto = (): string => (armazem.tipo === 'pasta' ? armazem.nome : 'projetos');
+const ondeCurto = (): string => noNavegador ? 'navegador' : armazem.tipo === 'pasta' ? armazem.nome : 'projetos';
 
 /**
  * Pede a permissão da pasta, se faltar. O navegador só mostra o pedido dentro
@@ -1050,21 +1054,24 @@ function desenharOndeMora(): void {
   // porque o absoluto do servidor ocupava a largura toda do cabeçalho.
   $('projetos-onde').textContent = 'Salvando em';
   const pasta = $('projetos-pasta');
-  pasta.textContent = `${ondeCurto()}/`;
-  pasta.title = armazem.nome;
+  pasta.textContent = noNavegador ? 'navegador' : `${ondeCurto()}/`;
+  pasta.title = noNavegador ? 'Armazenamento do navegador' : armazem.nome;
   $('projetos-permitir').hidden = !naPasta || ok;
   const escolher = $<HTMLButtonElement>('projetos-escolher-pasta');
   escolher.hidden = !suportaPastaLocal();
-  escolher.textContent = naPasta ? 'Trocar pasta…' : 'Escolher pasta no computador…';
-  $('projetos-usar-servidor').hidden = !naPasta || !servidorOk;
+  escolher.textContent = naPasta && !noNavegador ? 'Trocar pasta…' : 'Escolher pasta no computador…';
+  const trocarLocal = $('projetos-usar-servidor');
+  trocarLocal.hidden = naPasta ? !servidorOk : !suportaPastaDoNavegador();
+  trocarLocal.textContent = naPasta ? 'Voltar para a pasta do editor' : 'Abrir projetos do navegador';
   const estadoLinha = $('projetos-estado');
   if (!ok) { estadoLinha.textContent = 'Sem acesso à pasta'; estadoLinha.dataset.nivel = 'aviso'; }
+  else if (noNavegador) { estadoLinha.textContent = 'Salvando neste navegador'; estadoLinha.dataset.nivel = 'ok'; }
   else if (naPasta) { estadoLinha.textContent = 'Acompanhando o disco'; estadoLinha.dataset.nivel = 'ok'; }
   else { estadoLinha.textContent = 'Salvando no servidor'; estadoLinha.dataset.nivel = 'ok'; }
   const aviso = $('projetos-aviso');
   // Sem o seletor de pasta, dizer por quê: um botão que some sem explicação
   // faz parecer que o site não consegue ler os arquivos do computador.
-  const semSeletor = !suportaPastaLocal() && !naPasta;
+  const semSeletor = !suportaPastaLocal() && !suportaPastaDoNavegador() && !naPasta;
   aviso.hidden = ok && !semSeletor;
   aviso.textContent = !ok ? motivoIndisponivel()
     : semSeletor ? 'Este navegador não deixa o site ler uma pasta do computador, então os projetos ficam no servidor. '
@@ -1418,7 +1425,7 @@ function desenharLista(): void {
     lista.replaceChildren(estadoVazio({
       icone: true,
       titulo: 'Nenhum projeto ainda',
-      texto: armazem.tipo === 'pasta'
+      texto: armazem.tipo === 'pasta' && !noNavegador
         ? 'Crie um projeto novo ou salve como projeto o documento da tela. Se a pasta escolhida já tem projetos, '
           + 'cada subpasta com um projeto.ndjson aparece aqui; se ela mesma é um projeto, o editor a abre direto.'
         : 'Crie um projeto novo ou salve como projeto o documento que está na tela.',
@@ -1606,7 +1613,8 @@ async function excluirVarios(ps: ItemProjeto[]): Promise<void> {
 // Trocar de lugar: a pasta do computador ou a do servidor
 // ---------------------------------------------------------------------------
 
-function usarPasta(escolhida: PastaEscolhida | null): void {
+function usarPasta(escolhida: PastaEscolhida | null, privada = false): void {
+  noNavegador = privada;
   pastaEscolhida = escolhida;
   armazemPasta = escolhida ? criarArmazemPasta(escolhida, { buscarImagem: buscarImagemNoServidor }) : null;
   armazem = armazemPasta ?? armazemServidor;
@@ -1619,6 +1627,16 @@ async function recuperarPasta(): Promise<void> {
   usarPasta(lembrada);
   acessoPasta = await temPermissao(lembrada);
   registrarDiagnostico('persistencia', 'pasta-recuperada', { comPermissao: acessoPasta });
+}
+
+/** Ativa o armazenamento privado quando ainda não há uma pasta em uso. */
+async function prepararArmazemNavegador(): Promise<void> {
+  if (armazem !== armazemServidor || projeto) return;
+  const privada = await abrirPastaDoNavegador();
+  if (!privada || armazem !== armazemServidor || projeto) return;
+  usarPasta(privada, true);
+  acessoPasta = true;
+  registrarDiagnostico('persistencia', 'armazem-do-navegador');
 }
 
 /** "escolher pasta no computador…" / "trocar pasta…". */
@@ -1644,7 +1662,7 @@ async function escolherPasta(): Promise<void> {
  * estiver pendente é gravado antes onde estava; o documento da tela fica, e a
  * pessoa pode guardar uma cópia dele no lugar novo.
  */
-async function trocarArmazem(destino: PastaEscolhida | null): Promise<void> {
+async function trocarArmazem(destino: PastaEscolhida | null, privada = false): Promise<void> {
   if (projeto && temAlteracoes() && !(await salvarAgora({ perguntar: false }))) {
     const seguir = await confirmar({
       titulo: 'Não foi possível salvar',
@@ -1661,14 +1679,14 @@ async function trocarArmazem(destino: PastaEscolhida | null): Promise<void> {
   const telaGravada = Boolean(anterior) && !temAlteracoes();
   clearTimeout(timer ?? undefined);
   timer = null;
-  usarPasta(destino);
+  usarPasta(destino, privada);
   acessoPasta = Boolean(destino);
   if (destino && armazemPasta) {
     // Arquivos de apoio não podem impedir a troca de pasta nem salvar projetos.
     await armazemPasta.prepararInstrucoes().catch(() => {});
   }
   restaurarPendente = false;
-  await lembrarPasta(destino);
+  await lembrarPasta(privada ? null : destino);
   projeto = null;
   ultimoSalvo = null;
   lembrar();
@@ -1867,20 +1885,23 @@ async function exportarLatex(): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
-// Importar projeto LaTeX (.zip) — a análise roda inteira no navegador
+// Importar projeto LaTeX (.zip)
 // ---------------------------------------------------------------------------
 
 const LIMITE_ZIP_LATEX = 256 * 1024 * 1024;
 const LIMITE_CANDIDATOS_LATEX = 20;
 
 interface ImportacaoLatexPreparada {
+  fluxo?: ImportacaoLatexPreparada;
+  css?: string;
+  perfilCss?: string;
   projeto: ProjetoLatex;
   convertido: ResultadoImportacaoLatex;
 }
 
 /** Abre o seletor de arquivos; `null` quando a pessoa cancela. */
 async function escolherZipLatex(): Promise<File | null> {
-  const seletor = Object.assign(document.createElement('input'), { type: 'file', accept: '.zip,application/zip' });
+  const seletor = Object.assign(document.createElement('input'), { type: 'file', accept: '.tex,.zip,application/zip' });
   seletor.hidden = true;
   document.body.append(seletor);
   return new Promise<File | null>((resolver) => {
@@ -1951,6 +1972,25 @@ async function escolherPrincipalLatex(candidatos: string[]): Promise<string | nu
 }
 
 /** Analisa e converte o ZIP; `null` quando a pessoa desiste na escolha do arquivo principal. */
+async function compilarComProgresso(arquivo: File, principal: string) {
+  const modal = 'modal-importacao-progresso';
+  const controle = new AbortController();
+  const cancelar = () => controle.abort();
+  const botao = $('importacao-progresso-cancelar');
+  $('importacao-progresso-texto').textContent = 'Compilando ' + principal + '. A compilação é feita neste navegador. Na primeira vez, o download dos pacotes pode levar alguns minutos.';
+  atualizarBarraProgresso('importacao-progresso-trilha', 'importacao-progresso-barra',
+    'importacao-progresso-etapa', 'Extraindo estilos e páginas…', 75);
+  botao.addEventListener('click', cancelar);
+  abrirModal(modal, cancelar);
+  botao.focus();
+  try {
+    return await compilarNavegador(arquivo, principal, controle.signal);
+  } finally {
+    botao.removeEventListener('click', cancelar);
+    fecharModal(modal);
+  }
+}
+
 async function prepararImportacaoLatex(arquivo: File): Promise<ImportacaoLatexPreparada | null> {
   let bytesCache: Uint8Array | null = null;
   const carregarBytes = async (): Promise<Uint8Array> => {
@@ -1966,7 +2006,43 @@ async function prepararImportacaoLatex(arquivo: File): Promise<ImportacaoLatexPr
       continue;
     }
     const convertido = blocosDoProjeto(analise, st.novoIdBloco);
-    if (!convertido.blocks.length) throw new Error('O arquivo principal não contém texto ou blocos que possam ser importados.');
+
+    try {
+      const dados = await compilarComProgresso(arquivo, analise.arquivoPrincipal);
+      const css = gerarCss(dados);
+      escoparCss(css);
+      const perfilCss = analise.modelo?.perfil ?? (dados.medidas['col-nota'] > 0 ? 'pagina-duas-colunas' : 'pagina-limpa');
+      if (Array.isArray(dados.pages) && dados.pages.length && dados.pages.length <= 500) {
+        const blocks: BlocoImportado[] = [];
+        for (const [pagina, folha] of dados.pages.entries()) {
+          for (const fig of folha.figures ?? []) {
+            const { x, y, w, h } = fig;
+            const nome = String(fig.name).replace(/^\.\//u, '');
+            const imagem = Object.keys(analise.assets).find(path => path === nome || path.endsWith('/' + nome));
+            if (!imagem || ![x,y,w,h].every(Number.isFinite)) continue;
+            blocks.push({ id: st.novoIdBloco(), tipo: TIPO_BLOCO.FIGURA,
+              dados: { imagem, legenda: nome, posLatex: { pagina, x, y, w, h } } });
+          }
+          for (const linha of folha.lines) {
+            const { x, y, size, font, text } = linha;
+            if (![x,y,size].every(Number.isFinite) || typeof text !== 'string') throw Error('Linha inválida');
+            blocks.push({ id: st.novoIdBloco(), tipo: TIPO_BLOCO.PARAGRAFO,
+              dados: { texto: text.normalize('NFKC'), posLatex: { pagina, x, y, formula: linha.formula, latex: linha.latex,
+                width: linha.width, color: linha.color, font, bold: /\/B|bold/i.test(font), smallcaps: /\+smcp/.test(font),
+                size, italico: /\/I:/.test(font), mono: /mono|cmtt/i.test(font) } } });
+          }
+        }
+        if (blocks.length) return { fluxo: { projeto: analise, convertido, perfilCss, css }, projeto: analise, css: css.replace('text-indent: var(--recuo)', 'text-indent: 0pt'), perfilCss: 'pagina-limpa',
+          convertido: { ...convertido, blocks, origensBlocos: {},
+            metadados: { ...convertido.metadados, folhasLatex: String(dados.pages.length),
+              tracosLatex: JSON.stringify(dados.pages.map((p: { rules?: number[][] }) => p.rules ?? [])) } } };
+      }
+      return { projeto: analise, convertido, perfilCss, css };
+    } catch (erro) {
+      if (erro instanceof DOMException && erro.name === 'AbortError') throw erro;
+      await avisar('Falha ao extrair o CSS', 'A importação continuará com o estilo padrão. ' + String(erro));
+    }
+    if (!convertido.blocks.length) throw Error('O documento não possui blocos importáveis.');
     return { projeto: analise, convertido };
   }
 }
@@ -1977,17 +2053,23 @@ const estiloDoModelo = (id: string): { id: string; versao: number } | null => {
 };
 
 function documentoImportado(
-  blocks: BlocoImportado[], { projeto, convertido }: ImportacaoLatexPreparada, nomeDoZip: string,
+  blocks: BlocoImportado[], { projeto, convertido, css, perfilCss }: ImportacaoLatexPreparada, nomeDoZip: string,
 ): DocumentoSerializavel {
   const atual = app!.getDoc();
+  const perfil = perfilCss ?? projeto.modelo?.perfil;
   return {
     blocks, literal: false, nocite: projeto.nociteTodos,
     // Modelo reconhecido no ZIP: o projeto já abre no tema dele, com a folha de rosto preenchida.
-    estilo: projeto.modelo ? estiloDoModelo(projeto.modelo.perfil) ?? atual.estilo : atual.estilo,
+    estilo: perfil ? estiloDoModelo(perfil) ?? atual.estilo : atual.estilo,
     metadadosAcademicos: {
       ...(atual.metadadosAcademicos || {}),
       ...(convertido.metadados || {}),
+      tracosLatex: convertido.metadados?.tracosLatex,
+      folhasLatex: convertido.metadados?.folhasLatex,
+      cssLatex: css,
       importacaoLatex: {
+        perfilCss,
+        cssOriginal: css,
         arquivoZip: nomeDoZip,
         arquivoPrincipal: projeto.arquivoPrincipal,
         importadoEm: new Date().toISOString(),
@@ -2004,34 +2086,37 @@ async function criarProjetoImportado(
   nome: string,
   nomeDoZip: string,
   preparada: ImportacaoLatexPreparada,
+  pastaPrivada: PastaEscolhida | null,
   aoProgresso?: (etapa: string, porcentagem: number) => void,
 ): Promise<string> {
-  if (projeto && temAlteracoes() && !(await salvarAgora({ perguntar: false }))) {
-    throw new Error(`Não foi possível salvar “${projeto.id}” antes da importação: ${detalheEstado || 'conflito'}.`);
-  }
-  const emPastaLocal = armazem === armazemPasta && !!armazemPasta;
+  const anterior = armazem;
+  const destino = pastaPrivada ? criarArmazemPasta(pastaPrivada) : armazemPasta;
+  if (!destino) throw new Error('A pasta para guardar a importação não está disponível.');
+  const salvarAnterior = async () => {
+    if (armazem !== anterior) throw new Error('O armazenamento mudou durante a importação.');
+    if (projeto && temAlteracoes() && !(await salvarAgora({ perguntar: false }))) {
+      throw new Error(`Não foi possível salvar “${projeto.id}” antes da importação: ${detalheEstado || 'conflito'}.`);
+    }
+  };
+  await salvarAnterior();
   const totalImagens = Object.keys(preparada.projeto.assets).length;
   aoProgresso?.(totalImagens ? `Preparando ${totalImagens} imagem(ns)…` : 'Montando documento…', 5);
 
   const { urls, dimensoes, blobsPorNome, falhas } = await guardarImagensImportadas(preparada.projeto.assets, {
-    modoLocal: emPastaLocal,
+    modoLocal: true,
     aoProgresso: (atual, total) => {
-      const peso = emPastaLocal ? 55 : 75;
-      const pct = 5 + Math.round((atual / Math.max(1, total)) * peso);
-      aoProgresso?.(
-        emPastaLocal ? `Convertendo imagens (${atual}/${total})…` : `Enviando imagens (${atual}/${total})…`,
-        pct,
-      );
+      const pct = 5 + Math.round((atual / Math.max(1, total)) * 55);
+      aoProgresso?.(`Convertendo imagens (${atual}/${total})…`, pct);
     },
   });
 
-  aoProgresso?.('Criando projeto…', emPastaLocal ? 65 : 85);
+  aoProgresso?.('Criando projeto…', 65);
   const doc = documentoImportado(apontarImagens(preparada.convertido.blocks, urls, dimensoes), preparada, nomeDoZip);
   const textoProjeto = paraNDJSON(serializar(doc));
-  const criado = await armazem.criar(nome, textoProjeto);
+  const criado = await destino.criar(nome, textoProjeto);
 
   let faltandoLocal = 0;
-  if (emPastaLocal && armazemPasta && blobsPorNome.size) {
+  if (blobsPorNome.size) {
     const entradas = [...blobsPorNome.entries()];
     let gravadas = 0;
     for (const [nomeArquivo, blob] of entradas) {
@@ -2041,14 +2126,22 @@ async function criarProjetoImportado(
         65 + Math.round((gravadas / entradas.length) * 25),
       );
       try {
-        await armazemPasta.gravarImagem(criado.id, nomeArquivo, blob);
+        await destino.gravarImagem(criado.id, nomeArquivo, blob);
       } catch {
         faltandoLocal += 1;
       }
     }
   }
 
+  if (app!.preparar && !(await app!.preparar(doc))) {
+    throw new Error('O projeto foi criado, mas a apresentação escolhida não pôde ser preparada.');
+  }
+  await salvarAnterior();
   aoProgresso?.('Abrindo documento…', 95);
+  if (pastaPrivada) {
+    usarPasta(pastaPrivada, true);
+    acessoPasta = true;
+  }
   clearTimeout(timer ?? undefined);
   projeto = { id: criado.id, revisao: criado.revisao };
   ultimoSalvo = textoProjeto;
@@ -2062,7 +2155,7 @@ async function criarProjetoImportado(
     await avisar('Imagens não convertidas',
       `Não consegui converter para PNG: ${falhas.join(', ')}. As figuras entraram sem arquivo; escolha uma imagem em cada bloco.`);
   }
-  if (emPastaLocal && faltandoLocal) {
+  if (faltandoLocal) {
     await avisar('Projeto criado com imagens pendentes',
       `${faltandoLocal} imagem(ns) não foram gravadas na pasta local.`);
   }
@@ -2071,34 +2164,46 @@ async function criarProjetoImportado(
 
 let importacaoLatexEmCurso = false;
 
-async function importarLatex(): Promise<void> {
+export async function importarLatex(recebido?: File): Promise<void> {
   if (importacaoLatexEmCurso) return;
   importacaoLatexEmCurso = true;
-  try { await executarImportacaoLatex(); }
+  try { await executarImportacaoLatex(recebido); }
   finally { importacaoLatexEmCurso = false; }
 }
 
-async function executarImportacaoLatex(): Promise<void> {
+async function executarImportacaoLatex(recebido?: File): Promise<void> {
   if (noModoColaborativo()) {
     await avisar('Importação indisponível na sala', 'Saia da edição colaborativa para importar um projeto LaTeX.');
     return;
   }
-  const arquivo = await escolherZipLatex();
+  let arquivo = recebido ?? await escolherZipLatex();
   if (!arquivo) return;
-  if (!arquivo.name.toLowerCase().endsWith('.zip')) {
-    await avisar('Arquivo inválido', 'Escolha um projeto LaTeX compactado em .zip.');
+  if (!/\.(tex|zip)$/iu.test(arquivo.name)) {
+    await avisar('Arquivo inválido', 'Escolha um arquivo .tex ou um projeto .zip.');
     return;
   }
   if (arquivo.size > LIMITE_ZIP_LATEX) {
     await avisar('Arquivo grande demais', 'O ZIP deve ter até 256 MB.');
     return;
   }
-  if (!(await garantirAcesso())) {
+  const precisaPastaPrivada = armazem.tipo === 'servidor';
+  const pastaPrivada = precisaPastaPrivada ? await abrirPastaDoNavegador() : null;
+  if (precisaPastaPrivada && !pastaPrivada) {
+    await avisar('Não dá para importar agora', 'O armazenamento deste navegador não está disponível. Escolha uma pasta para guardar o projeto.');
+    return;
+  }
+  if (!precisaPastaPrivada && !(await garantirAcesso())) {
     await avisar('Não dá para importar agora', motivoIndisponivel());
     return;
   }
 
+  const armazemDeOrigem = armazem;
   try {
+    if (/\.tex$/iu.test(arquivo.name)) {
+      const { zipSync } = await import('fflate');
+      const zip = zipSync({ [arquivo.name]: new Uint8Array(await arquivo.arrayBuffer()) });
+      arquivo = new File([new Uint8Array(zip)], arquivo.name, { type: 'application/zip' });
+    }
     const preparada = await prepararImportacaoLatex(arquivo);
     if (!preparada) return;
     if (!projeto && app!.getDoc().blocks.length) {
@@ -2109,10 +2214,23 @@ async function executarImportacaoLatex(): Promise<void> {
       });
       if (!continuar) return;
     }
+    const nomeArquivo = arquivo.name;
+    const total = preparada.convertido.metadados?.folhasLatex;
+    const base = arquivo.name.replace(/\.(tex|zip)$/iu, '').trim();
     const id = await pedirNome({
-      titulo: 'Criar projeto importado', botao: 'importar', inicial: arquivo.name.replace(/\.zip$/iu, '').trim(),
-      previa: (novoId) => `Será criado em ${ondeCurto()}/${novoId}/ como um projeto novo.`,
-      executar: (nome, _marcada, aoProgresso) => criarProjetoImportado(nome, arquivo.name, preparada, aoProgresso),
+      titulo: 'Criar projeto importado', botao: 'importar',
+      inicial: total ? base.slice(0, 36) + '-' + total + '-paginas' : base,
+      opcao: total ? { marcada: true, rotulo: 'Manter as ' + total + ' páginas do LaTeX' } : null,
+      previa: (novoId, manter) => {
+        const modo = total && manter ? 'Edição por linha. Figuras e fórmulas podem ficar incompletas. '
+          : total ? 'Em blocos, o número de páginas pode mudar. ' : '';
+        return modo + 'Será criado em ' + (pastaPrivada ? 'navegador' : ondeCurto()) + '/' + novoId + '/.';
+      },
+      executar: (nome, manter, aoProgresso) => {
+        if (armazem !== armazemDeOrigem) throw new Error('O armazenamento mudou durante a importação.');
+        return criarProjetoImportado(nome, nomeArquivo,
+          !manter && preparada.fluxo ? preparada.fluxo : preparada, pastaPrivada, aoProgresso);
+      },
     });
     if (id) avisoRapido(`Projeto “${id}” importado`);
   } catch (erro) {
@@ -2129,7 +2247,7 @@ async function executarImportacaoLatex(): Promise<void> {
 async function restaurarUltimoProjeto(): Promise<void> {
   const anterior = lembrado();
   // Projeto de outro armazém (a pasta foi trocada ou esquecida): não reabre.
-  if (!anterior?.id || (anterior.onde ?? 'servidor') !== armazem.tipo) { definirEstado('sem-projeto'); return; }
+  if (!anterior?.id || (anterior.onde ?? 'servidor') !== ondeProjeto()) { definirEstado('sem-projeto'); return; }
   registrarDiagnostico('persistencia', 'restauracao-iniciada', { onde: armazem.tipo });
   let resposta: { texto: string; revisao: string | null };
   try {
@@ -2186,13 +2304,21 @@ function ligarEventos(): void {
   $('salvar-menu').addEventListener('click', salvar);
   document.getElementById('projeto-salvar-nome')?.addEventListener('click', () => { void salvar(); });
   $('exportar-latex').addEventListener('click', exportarLatex);
-  $('importar-latex').addEventListener('click', importarLatex);
+  $('importar-latex').addEventListener('click', () => importarLatex());
 
   $('projetos-fechar').addEventListener('click', () => fecharModal('modal-projetos'));
   $('projetos-novo').addEventListener('click', () => { void novoProjeto(); });
   $('projetos-salvar-como').addEventListener('click', () => salvarComo());
   $('projetos-escolher-pasta').addEventListener('click', escolherPasta);
-  $('projetos-usar-servidor').addEventListener('click', () => trocarArmazem(null));
+  $('projetos-usar-servidor').addEventListener('click', async () => {
+    if (armazem.tipo === 'pasta') {
+      await trocarArmazem(null);
+      return;
+    }
+    const privada = await abrirPastaDoNavegador();
+    if (privada) await trocarArmazem(privada, true);
+    else await avisar('Projetos do navegador indisponíveis', 'O navegador não conseguiu abrir o armazenamento local.');
+  });
   $('projetos-permitir').addEventListener('click', async () => {
     if (!(await garantirAcesso())) { avisoRapido('O navegador não deu permissão para a pasta'); return; }
     desenharOndeMora();
@@ -2301,6 +2427,7 @@ export async function inicializarPersistencia(opcoes: OpcoesPersistencia): Promi
     motivoOffline = (e as ErroArmazem).status === 404 ? MENSAGEM_SERVIDOR_ANTIGO : MENSAGEM_SEM_SERVIDOR;
   }
   await recuperarPasta();
+  if (!servidorOk || lembrado()?.onde === 'navegador') await prepararArmazemNavegador();
   if (!disponivel()) {
     // Pasta sem permissão: o último projeto reabre quando ela vier (num clique).
     restaurarPendente = armazem.tipo === 'pasta' && opcoes.restaurar !== false;

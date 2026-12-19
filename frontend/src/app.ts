@@ -1,3 +1,6 @@
+import { editarCssLatex } from './ui/editar-css-latex.ts';
+import { aplicarCssLatex } from './latex/estilo.mts';
+import '../css/latex-importado.css';
 import { medir } from './perf.mts';
 import { permiteFonteInline } from './fontes-inline.mts';
 import { pintarRealceIA } from './ui/realce-ia.mts';
@@ -698,7 +701,14 @@ function renderizar({ inspetor = false, documentoTemporario = null, seguir = nul
   // documento que o arrasto está propondo, blocos novos inclusive; ao soltar, o
   // arrasto grava e faz o desenho completo.
   if (lista.listas.estaArrastando() && !previa) return false;
-  if (!previa) sincronizarLayoutFolhaDeExercicios();
+  if (!previa) {
+    sincronizarLayoutFolhaDeExercicios();
+    if (aplicarCssLatex(st.doc.estilo.id, st.doc.metadadosAcademicos)) {
+      fixarTamanhoDePaginaDoPerfil();
+      limparCacheDeMedidas();
+      controleDeZoom?.encaixar();
+    }
+  }
   let resultado;
   try {
     // A prévia desenha o documento PROPOSTO; o documento de verdade só é tocado
@@ -1358,6 +1368,12 @@ async function carregarDocumento(doc: DocumentoSerializavel) {
       guardarImagem: imagens.guardarImagem,
       avisoRapido,
     }).abrir;
+    document.getElementById('css-do-projeto')?.addEventListener('click', () => {
+      editarCssLatex(st.doc.metadadosAcademicos, (css) => {
+        st.atualizarMetadadosAcademicos('cssLatex', css, { semHistorico: false });
+        renderizar({ inspetor: true });
+      }, avisoRapido);
+    });
     iniciarModoLatex({
       renderizar: (opcoes) => renderizar(opcoes),
       numeros: () => estado.tela.numeros,

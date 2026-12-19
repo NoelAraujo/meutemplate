@@ -91,6 +91,44 @@ function resumoDoBloco(b: BlocoEstado): string {
   return textoSimples(d.texto || d.itens || d.titulo || b.tipo);
 }
 
+// Nas folhas posicionadas, vincule a entrada ao trecho que a pessoa pode selecionar.
+function elementosDoDocumento(): BlocoEstado[] {
+  const blocos = st.doc.blocks;
+  if (!st.doc.metadadosAcademicos?.folhasLatex) return blocos;
+  const pos = (b: BlocoEstado) => b.dados.posLatex as { pagina: number; y: number; x: number; formula?: number; latex?: string };
+  const temFonte = blocos.some(b => pos(b)?.latex);
+  const ilustradas = new Set(blocos.filter(b => b.tipo === TIPO_BLOCO.FIGURA).map(b => pos(b)?.pagina));
+  const elementos: BlocoEstado[] = [];
+  for (const [i,b] of blocos.entries()) {
+    const p = pos(b);
+    if (!p || b.tipo !== TIPO_BLOCO.PARAGRAFO) { elementos.push(b); continue; }
+    const texto = String(b.dados.texto ?? '').trim();
+    const tabela = /^(Table|Tabela|Quadro)\s+[\d.]+\s*[:–—-]/iu.test(texto);
+    if (tabela || (!ilustradas.has(p.pagina) && /^(Figure|Figura|Fig\.)\s+[\d.]+\s*[:–—-]/iu.test(texto))) {
+      elementos.push({ ...b, tipo: tabela ? TIPO_BLOCO.TABELA : TIPO_BLOCO.FIGURA, dados: { legenda: texto } });
+    }
+    if (p.latex) {
+      elementos.push({ ...b, tipo: TIPO_BLOCO.EQUACAO, dados: { latex: p.latex } });
+      continue;
+    }
+    if (temFonte && texto.startsWith('=')) continue;
+    if (!/^[=≈≤≥]/u.test(texto) || !i) continue;
+    const anterior = blocos[i-1];
+    if (pos(anterior)?.pagina !== p.pagina || pos(anterior).y !== p.y) continue;
+    const partes = [String(anterior.dados.texto ?? ''), texto];
+    for (let j=i+1; j<blocos.length; j++) {
+      const proximo = pos(blocos[j]);
+      const valor = String(blocos[j].dados.texto ?? '').trim();
+      if (!proximo || proximo.pagina !== p.pagina || proximo.y !== p.y ||
+          proximo.x - pos(blocos[j-1]).x > 55 || /^(?:[.,;]|and\b|from\b)/iu.test(valor)) break;
+      if (p.formula && proximo.formula && p.formula !== proximo.formula) break;
+      partes.push(valor);
+    }
+    elementos.push({ ...b, tipo: TIPO_BLOCO.EQUACAO, dados: { latex: partes.join(' ') } });
+  }
+  return elementos;
+}
+
 function categoriaElemento(b: BlocoEstado): Exclude<FiltroElemento, 'todos'> | null {
   if (b.tipo === TIPO_BLOCO.FIGURA || b.tipo === TIPO_BLOCO.PRANCHA) return 'figura';
   if (b.tipo === TIPO_BLOCO.TABELA) return 'tabela';
@@ -132,7 +170,7 @@ export function criarModosEstrutura(opcoes: OpcoesModosEstrutura) {
 
     if (modo === 'elementos') {
       elSubbarra.hidden = false;
-      const elems = st.doc.blocks.filter((b) => categoriaElemento(b) !== null);
+      const elems = elementosDoDocumento().filter((b) => categoriaElemento(b) !== null);
       const contar = (k: FiltroElemento) => (k === 'todos' ? elems.length : elems.filter((b) => categoriaElemento(b) === k).length);
       const chips: Array<[FiltroElemento, string]> = [
         ['todos', 'Todos'],
@@ -191,7 +229,11 @@ export function criarModosEstrutura(opcoes: OpcoesModosEstrutura) {
   function renderElementos(mapaPag: Map<string, number>, nums: Map<string, string>, q: string): void {
     const frag = document.createDocumentFragment();
     let total = 0;
-    for (const b of st.doc.blocks) {
+    for (const original of st.doc.blocks) {
+      const pos = original.dados.posLatex as { pagina: number } | undefined;
+      if (pos) mapaPag.set(original.id, pos.pagina + 1);
+    }
+    for (const b of elementosDoDocumento()) {
       const cat = categoriaElemento(b);
       if (!cat) continue;
       if (filtroElem !== 'todos' && cat !== filtroElem) continue;
@@ -217,7 +259,10 @@ export function criarModosEstrutura(opcoes: OpcoesModosEstrutura) {
       } else {
         card.append(topo, el('span', 'estrutura-elem-texto', texto));
       }
-      card.addEventListener('click', () => selecionarBloco(b.id));
+      card.addEventListener('click', () => {
+        if (pag && st.doc.metadadosAcademicos?.folhasLatex) irParaPagina(pag);
+        selecionarBloco(b.id);
+      });
       frag.append(card);
       total += 1;
     }
