@@ -25,10 +25,10 @@ export interface OpcoesGuardarImagens {
 }
 
 /** PNG e JPEG seguem byte a byte; SVG, PDF e TikZ viram PNG a 300 dpi no navegador. */
-async function paraEnvio({ mime, dados }: ImagemImportada): Promise<Blob> {
+async function paraEnvio({ mime, dados, paginaPdf }: ImagemImportada): Promise<Blob> {
   const original = new Blob([dados as BlobPart], { type: mime });
   if (mime === MIME_SVG) return await rasterizarSvg(original);
-  if (mime === MIME_PDF) return await rasterizarPdf(original);
+  if (mime === MIME_PDF) return await rasterizarPdf(original, paginaPdf);
   if (mime === MIME_TIKZ) return await rasterizarTikz(original);
   return original;
 }

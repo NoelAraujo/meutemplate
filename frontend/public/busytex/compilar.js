@@ -1,37 +1,198 @@
-importScripts('busytex_biber.js','busytex_pipeline.js');
+importScripts('busytex_biber.js','busytex_pipeline.js','suplementos.js');
+if (typeof BusytexBiber!=='undefined' && !BusytexBiber.prototype.__mtPaths) {
+  BusytexBiber.prototype.run=async function(bcf_path,files,verbose_args=[]) {
+    this.last_output=''; const Module=await this.instantiate(),FS=Module.FS;
+    FS.chdir(this.work_dir);
+    for(const {path,contents} of files) {
+      if(path.startsWith('/')||path.split('/').includes('..')) throw Error('Caminho de bibliografia inválido');
+      const destino=this.work_dir+'/'+path, pasta=destino.slice(0,destino.lastIndexOf('/'));
+      if(path.includes('/')) FS.mkdirTree(pasta);
+      FS.writeFile(destino,contents);
+    }
+    const bcf=bcf_path.slice(bcf_path.lastIndexOf('/')+1),bbl=bcf.replace(/\.bcf$/,'.bbl');
+    const argv=[this.bin_biber,'--output-format=bbl',`--outfile=${bbl}`,'--nolog',...verbose_args,bcf];
+    this.last_output+='$ biber '+argv.slice(1).join(' ')+'\n';
+    let code=0; try{code=Module.callMain(argv)}catch(e){code=typeof e.status==='number'?e.status:1;}
+    if(code!==0)return null;
+    const out=this.work_dir+'/'+bbl;
+    return FS.analyzePath(out).exists?FS.readFile(out,{encoding:'utf8'}):null;
+  };
+  BusytexBiber.prototype.__mtPaths=true;
+}
 const url = nome => new URL(nome, self.location.href).href;
+let runtime, anterior, fila = Promise.resolve();
+let incremental = false;
+const extensoesAuxiliares = /\.(aux|bbl|bcf|toc|lof|lot|out|idx|ind|lol|loa|gls|glo|acn|acr|nav|snm|run\.xml)$/i;
+function iguais(a,b) { return a && b && a.length===b.length && a.every((v,i)=>v===b[i]); }
+function capturarAuxiliares(fs,raiz,entradas) {
+  const saida=new Map();
+  function visitar(dir) {
+    for(const nome of fs.readdir(dir)) {
+      if(nome==='.'||nome==='..') continue;
+      const caminho=dir+'/'+nome, stat=fs.stat(caminho);
+      if(fs.isDir(stat.mode)) visitar(caminho);
+      else {
+        const relativo=caminho.slice(raiz.length+1);
+        if(extensoesAuxiliares.test(relativo)&&!entradas.has(relativo)) saida.set(relativo,fs.readFile(caminho));
+      }
+    }
+  }
+  visitar(raiz); return saida;
+}
+function compativel(files,main,decoder,entradas) {
+  if(!anterior||anterior.main!==main||anterior.entradas.size!==files.length) return false;
+  for(const f of files) {
+    const old=anterior.entradas.get(f.path);
+    if(iguais(old,f.contents)) continue;
+    if(!old||!f.path.endsWith('.tex')) return false;
+    const a=decoder.decode(old),b=decoder.decode(f.contents);
+    if(f.path===main&&a.split('\\begin{document}')[0]!==b.split('\\begin{document}')[0]) return false;
+    let i=0,j=0;
+    while(i<a.length&&a[i]===b[i])i++;
+    while(j<Math.min(a.length,b.length)-i&&a[a.length-1-j]===b[b.length-1-j])j++;
+    if(!/^[\p{L}\p{N} .,!?-]*$/u.test(a.slice(i,a.length-j)+b.slice(i,b.length-j))||/\\[a-zA-Z@]*$/.test(a.slice(0,i))) return false;
+  }
+  return true;
+}
+function auxiliaresMudaram(atual,anterior) {
+  if(!anterior) return true;
+  for(const k of new Set([...atual.keys(),...anterior.keys()])) {
+    // run.xml é metadado do logreq (flags de execução do Biber), não entra na composição.
+    if(/\.run\.xml$/i.test(k)) continue;
+    if(!iguais(atual.get(k),anterior.get(k))) return true;
+  }
+  return false;
+}
+function logPedeRerun(log,padroes) {
+  for(const p of padroes||[]) {
+    // O nome do pacote aparece no log em todo carregamento; só o aviso pede outra passagem.
+    if(p==='rerunfilecheck') { if(/Package rerunfilecheck Warning:/.test(log)) return true; continue; }
+    if(log.includes(p)) return true;
+  }
+  return false;
+}
 async function ler(nome) {
   const r = await fetch(url(nome));
   if (!r.ok) throw Error('Falha ao carregar ' + nome);
   return r.text();
 }
-self.onmessage = async ({data:{files,main}}) => {
+self.onmessage = event => {
+  fila=fila.then(()=>compilar(event.data)).catch(e=>postMessage({erro:String(e.stack||e),id:event.data?.id}));
+};
+async function compilar({files,main,id}) {
   try {
+    postMessage({progresso:'Preparando o compilador',id});
+    if (!Array.isArray(files) || typeof main !== 'string' || !main.trim()) throw Error('Arquivo principal inválido.');
     const principal = files.find(f=>f.path===main);
-    const fonte = new TextDecoder().decode(principal.contents);
+    if (!principal) throw Error(`Arquivo principal não encontrado no ZIP: ${main}`);
+    if (!/\.tex$/i.test(main) || !principal.contents) throw Error(`Arquivo principal LaTeX inválido: ${main}`);
+    const decoder = new TextDecoder();
+    const encoder = new TextEncoder();
+    const pasta = main.slice(0,main.lastIndexOf('/')+1);
+    const avisos = [];
+    files = files.filter(f=>f.path!==pasta+'arvore.json');
+    const presentes = new Set(files.map(f=>f.path));
+    let projeto = '';
+    for (const f of files.filter(f=>/\.(tex|sty|cls)$/i.test(f.path))) {
+      const original = decoder.decode(f.contents);
+      const texto = original.replace(/\\usepackage\[pdftex\]\{graphicx\}/g,'\\usepackage{graphicx}');
+      if (texto!==original) f.contents=encoder.encode(texto);
+      projeto += texto+'\n';
+    }
+    const extras = [];
+    if (/portug(?:ues|es)|brazil/i.test(projeto)) extras.push('portuges.ldf','portuguese.ldf','brazil.ldf','brazilian.ldf');
+    if (/abntex2/i.test(projeto)) extras.push('abntex2cite.sty','abntex2-num.bst','abntex2-alf.bst','abntex2-options.bib','abntex2.cls','abntex2abrev.sty');
+    if (/inslrmin/.test(projeto)) extras.push('inslrmin.sty');
+    for (const nome of extras) {
+      if (presentes.has(pasta+nome)) continue;
+      files.push({path:pasta+nome,contents:encoder.encode(await ler('../tex-suplementos/'+nome))});
+    }
+    if (/\{uarial\}/.test(projeto) && !presentes.has(pasta+'uarial.sty')) {
+      files.push({path:pasta+'uarial.sty',contents:encoder.encode('\\RequirePackage{tgheros}\n')});
+      avisos.push('Arial indisponível. Foi usada TeX Gyre Heros.');
+    }
+    const fonte = decoder.decode(principal.contents);
+    const inicio = /^(?:[^%\n]|\\%)*?(\\begin\s*\{document\})/m.exec(fonte);
+    if (!inicio) throw Error('Não encontrei o início do documento em '+main);
+    const offset = inicio.index+inicio[0].length-inicio[1].length;
     const [hook,capture,ornamentos,sonda] = await Promise.all(['captura.tex','capture.lua','ornamentos.lua','medidas.tex'].map(ler));
-    principal.contents = new TextEncoder().encode(fonte.replace(/\\begin\s*\{document\}/,()=>hook.replace('\\input{medidas.tex}',()=>sonda+'\n')));
-    const packs = [url(/\\documentclass(?:\[[^\]]*\])?\{(?:article|book|report|letter)\}/.test(fonte) && !/\\(?:usepackage|RequirePackage|input|include)\b/.test(fonte) ? 'texlive-basic.js' : 'texlive-extra.js')];
-    const engine = new BusytexPipeline(url('busytex.js'),url('busytex.wasm'),packs,packs,[],()=>{},()=>{},true,BusytexPipeline.ScriptLoaderWorker,url('biber.js'),url('biber.wasm'),url('biber.data'));
+    if(typeof adicionarSuplementos==='function') await adicionarSuplementos(files,projeto,pasta,ler,url);
+    const compat = /\\pdfcompresslevel\b/.test(projeto) ? '\\RequirePackage{luatex85}\n' : '';
+    principal.contents = encoder.encode(compat + fonte.slice(0,offset) + hook.replace('\\input{medidas.tex}',()=>sonda+'\n') + fonte.slice(offset+inicio[1].length));
+    const packs = [url('mini/texlive-mini.js')];
+    const engine = runtime ??= new BusytexPipeline(url('mini/busytex.js'),url('mini/busytex.wasm'),packs,packs,[],()=>{},()=>{},true,BusytexPipeline.ScriptLoaderWorker,url('biber.js'),url('biber.wasm'),url('biber.data'));
     const module = await engine.Module;
     module.FS.writeFile('/capture.lua',capture);
     module.FS.writeFile('/ornamentos.lua',ornamentos);
-    const run = engine._run_cmd.bind(engine);
+    const run = BusytexPipeline.prototype._run_cmd.bind(engine);
+    let passagem = 0;
+    const estado = {passagens:0,anteriorAux:null,needsRerun:false,estavel:false,capturada:false,ultimoResultado:null};
+    const iniciarPassagens = () => {
+      passagem=0;
+      estado.passagens=0; estado.anteriorAux=null; estado.needsRerun=false;
+      estado.estavel=false; estado.capturada=false; estado.ultimoResultado=null;
+    };
+    engine._needs_rerun = () => estado.needsRerun;
     engine._run_cmd = (mod,fs,cmd,...rest) => {
-      if(cmd[0].startsWith('lua')) cmd=[cmd[0],'-draftmode',...cmd.slice(1)];
+      if(cmd[0].startsWith('lua')) {
+        const finalPedido=cmd.includes('--output-format=pdf');
+        if(!incremental&&finalPedido&&estado.estavel&&estado.capturada&&estado.ultimoResultado?.exit_code===0&&fs.analyzePath('arvore.json').exists)
+          return {exit_code:estado.ultimoResultado.exit_code,log:estado.ultimoResultado.log||''};
+        passagem++;
+        estado.passagens++;
+        postMessage({progresso:incremental?'Recompilando com as referências anteriores…':'Compondo as páginas · passagem '+passagem,id});
+        const inicial=!incremental&&estado.passagens===1;
+        const capturar=incremental||!inicial||finalPedido;
+        if(capturar&&fs.analyzePath('arvore.json').exists) fs.unlink('arvore.json');
+        fs.writeFile('/capture.lua',capturar?capture:'imagesMT={} function dumpbox() end');
+        cmd=cmd.filter(arg=>arg!=='-synctex=1');
+        cmd=[cmd[0],'-draftmode',...cmd.slice(1)];
+        const resultado=run(mod,fs,cmd,...rest);
+        if(!incremental) {
+          const aux=capturarAuxiliares(fs,engine.project_dir,entradas);
+          const mudou=auxiliaresMudaram(aux,estado.anteriorAux);
+          const precisaRerun=logPedeRerun(resultado.log||'',engine.rerun_patterns);
+          estado.anteriorAux=aux;
+          estado.ultimoResultado=resultado;
+          estado.needsRerun=mudou||precisaRerun;
+          estado.estavel=estado.passagens>1&&!mudou&&!precisaRerun;
+          estado.capturada=capturar&&fs.analyzePath('arvore.json').exists;
+        } else {
+          estado.ultimoResultado=resultado;
+          estado.capturada=capturar;
+        }
+        return resultado;
+      }
       return run(mod,fs,cmd,...rest);
     };
-    const result = await engine.compile(files,main,null,null,true,true,'silent','luahbtex_bibtex8',packs,'',false);
-    const last = result.logs.at(-1);
+    postMessage({progresso:'Compilando LaTeX',id});
+    const entradas=new Map(files.map(f=>[f.path,f.contents]));
+    const completa=async()=>{ iniciarPassagens(); return engine.compile(files,main,null,null,true,true,'silent','luahbtex_bibtex8',packs,'',false); };
+    let result;
+    if(compativel(files,main,decoder,entradas)) {
+      incremental=true;
+      iniciarPassagens();
+      const seed=Array.from(anterior.auxiliares,([path,contents])=>({path,contents}));
+      try {
+        const tentativa=await engine.compile([...files,...seed],main,false,false,false,false,'silent','luahbtex_bibtex8',packs,'',false);
+        const aux=capturarAuxiliares(module.FS,engine.project_dir,entradas);
+        const mudaram=[...new Set([...aux.keys(),...anterior.auxiliares.keys()])].some(k=>!iguais(aux.get(k),anterior.auxiliares.get(k)));
+        const log=tentativa.logs?.at(-1)?.log||'';
+        if(!tentativa.exit_code&&!mudaram&&!/Please \(re\)run Biber|Label\(s\) may have changed|Rerun to get cross-references right/i.test(log)&&module.FS.analyzePath('arvore.json').exists) result=tentativa;
+      } finally { incremental=false; }
+    }
+    if(!result) result=await completa();
+    const last = result.logs?.at(-1) || {};
     const fs=(await engine.Module).FS;
-    if(result.exit_code || !fs.analyzePath('arvore.json').exists) throw Error((last.log||last.stdout||last.stderr||result.log).slice(-1400));
+    if(result.exit_code || !fs.analyzePath('arvore.json').exists) throw Error(String(last.log||last.stdout||last.stderr||result.log||`Compilação encerrou com código ${result.exit_code}.`).split(/^!  ==> /m)[0].split(/Here is how much of LuaTeX/m)[0].trim().slice(-1100));
     const {pages}=JSON.parse(fs.readFile('arvore.json',{encoding:'utf8'}));
     if (!pages.length || result.pdf?.length) throw Error('Não foi possível extrair a paginação.');
     const medidas = {}, fontes = {}, cores = {};
-    for (const [,key,value] of last.log.matchAll(/^MT:([\w-]+)=(-?\d+)/gm))
+    const saida = String(last.log || '');
+    for (const [,key,value] of saida.matchAll(/^MT:([\w-]+)=(-?\d+)/gm))
       medidas[key] = Number((Number(value)*72/72.27/65536).toFixed(4));
-    for (const [,key,value] of last.log.matchAll(/^MF:(\w+)=(.+)$/gm)) fontes[key] = value.trim();
-    for (const [,key,value] of last.log.matchAll(/^MC:(\w+)=([a-f0-9]{6})$/gim)) cores[key] = value;
+    for (const [,key,value] of saida.matchAll(/^MF:(\w+)=(.+)$/gm)) fontes[key] = value.trim();
+    for (const [,key,value] of saida.matchAll(/^MC:(\w+)=([a-f0-9]{6})$/gim)) cores[key] = value;
     medidas.entrelinha = medidas['corpo-ent'];
     medidas['m-base'] = medidas['papel-h'] - medidas['m-topo'] - medidas['mancha-h'];
     if (medidas['col-texto'] >= medidas['mancha-w'] - 1) {
@@ -51,6 +212,7 @@ self.onmessage = async ({data:{files,main}}) => {
         if (lines[j].text.startsWith('=') && fila?.length) lines[j].latex=fila.pop();
       }
     }
-    postMessage({pages,medidas,fontes,cores});
-  } catch(e) { postMessage({erro:String(e.stack||e)}); }
-};
+    anterior={main,entradas,auxiliares:capturarAuxiliares(fs,engine.project_dir,entradas)};
+    postMessage({pages,medidas,fontes,cores,avisos,id});
+  } catch(e) { postMessage({erro:String(e.stack||e),id}); }
+}

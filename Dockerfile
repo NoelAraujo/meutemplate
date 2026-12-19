@@ -1,4 +1,5 @@
 FROM node:22-alpine AS frontend-build
+RUN apk add --no-cache python3 lz4-libs
 WORKDIR /app/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci

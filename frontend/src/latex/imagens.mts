@@ -15,7 +15,7 @@ export const MIME_TIKZ = 'text/x-tikz';
 export const PASTA_TIKZ = 'tikz/';
 
 /** Os bytes entram como estão no ZIP: transparência, resolução e proporção não mudam. */
-export interface ImagemImportada { mime: string; dados: Uint8Array }
+export interface ImagemImportada { paginaPdf?: number; mime: string; dados: Uint8Array }
 
 /** O formato vem do conteúdo, não da extensão: o armazenamento recusa PNG/JPEG de fachada. */
 export function mimeDaImagem(caminho: string, dados: Uint8Array): string | null {
@@ -118,5 +118,33 @@ export function resolverImagens(
       return bloco;
     }),
     assets,
+  };
+}
+
+/** Resolve também imagens incluídas por macros que só o TeX expandiu. */
+export function resolverFigurasCompiladas(arquivos: ReadonlyMap<string, Uint8Array>, principal: string,
+  assets: Record<string, ImagemImportada>) {
+  let total = Object.values(assets).reduce((s, a) => s + a.dados.byteLength, 0);
+  const pasta = diretorioDe(principal);
+  return (nome: string, pagina = 1): string | null => {
+    const relativo = juntarCaminho(pasta, nome);
+    let caminho = relativo && arquivos.has(relativo) ? relativo : nome;
+    if (!arquivos.has(caminho)) {
+      const opcoes = [...arquivos.keys()].filter(k => k.endsWith('/' + nome));
+      if (opcoes.length !== 1) return null;
+      caminho = opcoes[0];
+    }
+    const dados = arquivos.get(caminho);
+    if (!dados) return null;
+    const mime = mimeDaImagem(caminho, dados);
+    if (!mime) return null;
+    const paginaPdf = mime === MIME_PDF && Number.isInteger(pagina) && pagina > 1 ? pagina : undefined;
+    const chave = paginaPdf ? caminho + '#page=' + paginaPdf : caminho;
+    if (!Object.hasOwn(assets, chave)) {
+      total += dados.byteLength;
+      if (total > MAX_IMAGENS_BYTES) throw new ErroImportacaoLatex('As imagens referenciadas excedem o limite total de 240 MB.');
+      assets[chave] = { mime, dados, paginaPdf };
+    }
+    return chave;
   };
 }

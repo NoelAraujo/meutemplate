@@ -1,4 +1,4 @@
-/** Renderiza a primeira página de uma figura PDF em PNG (300 dpi) no navegador. */
+/** Renderiza a página selecionada de uma figura PDF em PNG (300 dpi) no navegador. */
 
 const ESCALA_300_DPI = 300 / 72;
 const LADO_MAXIMO = 4096;
@@ -20,13 +20,13 @@ async function carregarPdfJs(): Promise<typeof import('pdfjs-dist')> {
   return await pdfjsPromessa;
 }
 
-export async function rasterizarPdf(pdf: Blob): Promise<Blob> {
+export async function rasterizarPdf(pdf: Blob, numero = 1): Promise<Blob> {
   const pdfjs = await carregarPdfJs();
   const dados = new Uint8Array(await pdf.arrayBuffer());
   const tarefa = pdfjs.getDocument({ data: dados, useSystemFonts: true });
   const doc = await tarefa.promise;
   try {
-    const pagina = await doc.getPage(1);
+    const pagina = await doc.getPage(numero);
     try {
       const base = pagina.getViewport({ scale: 1 });
       const maiorLado = Math.max(base.width, base.height, 1);

@@ -74,9 +74,9 @@ local function walk(box,x,y,acc,formula)
   local advance=0
   local color=ornament(n,box,x,y,vertical,rules)
   if n.id==ids.r and n.subtype==2 then
-   local im=imagesMT[n.index]
+   local im=imageAttrMT and imagesMT[node.has_attribute(n,imageAttrMT)]
    if im then
-    figures[#figures+1]=string.format('{"name":"%s","x":%.3f,"y":%.3f,"w":%.3f,"h":%.3f}',esc(im.name),(originX+x)*unit,(originY+y-(vertical and 0 or im.h))*unit,im.w*unit,im.h*unit)
+    figures[#figures+1]=string.format('{"name":"%s","page":%d,"x":%.3f,"y":%.3f,"w":%.3f,"h":%.3f}',esc(im.name),im.page,(originX+x)*unit,(originY+y-(vertical and 0 or im.h))*unit,im.w*unit,im.h*unit)
    end
   elseif n.id==ids.m then
    if n.subtype==0 then mathId=mathId+1; formula=mathId else formula=nil end
@@ -136,13 +136,13 @@ local function groupGlyphs(glyphs)
  end
  return lines
 end
-function dumpbox()
+function dumpbox(b)
  figures={}
  rules={}
  originX,originY=pdf.getorigin()
  originX=(originX or 4736287)+tex.hoffset
  originY=(originY or 4736287)+tex.voffset
- local b=tex.box['ShipoutBox']; if not b then return end; local lines={}; walk(b,0,b.id==ids.h and b.height or 0,lines)
+ if not b then return end; local lines={}; walk(b,0,b.id==ids.h and b.height or 0,lines)
  lines=groupGlyphs(lines)
  local a={}
  for _,v in ipairs(lines) do
@@ -152,5 +152,7 @@ function dumpbox()
    esc(v.text),v.size*unit,esc(v.font),esc(v.fontName))
  end
  pages[#pages+1]=string.format('{"width":%.3f,"height":%.3f,"figures":[%s],"rules":[%s],"lines":[%s]}',tex.pagewidth/65536*72/72.27,tex.pageheight/65536*72/72.27,table.concat(figures,','),table.concat(rules,','),table.concat(a,','))
- local f=io.open('arvore.json','w'); f:write('{"pages":[',table.concat(pages,','),']}'); f:close()
 end
+luatexbase.add_to_callback('stop_run',function()
+ local f=io.open('arvore.json','w'); f:write('{"pages":[',table.concat(pages,','),']}'); f:close()
+end,'mt.save')

@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, createReadStream, statSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { iniciarAcessoRede } from './rede-local.mjs';
@@ -82,8 +82,29 @@ function recarregarEditorHibrido() {
   };
 }
 
+// Distribui a variante Brotli quando o navegador der suporte.
+function servirBusytex(server) {
+  server.middlewares.use((req, res, next) => {
+    const caminho = req.url || '';
+    if (req.method !== 'GET' || !/^\/busytex\/(?:mini\/(?:busytex|texlive-mini)|biber)\.(?:js|wasm|data)$/.test(caminho) ||
+        !/\bbr\b/.test(req.headers['accept-encoding'] || '')) return next();
+    const dir = server.config.isProduction ? 'dist' : 'public';
+    const arquivo = fileURLToPath(new URL('./'+dir+caminho+'.br',import.meta.url));
+    const info = statSync(arquivo,{throwIfNoEntry:false});
+    if (!info) return next();
+    res.setHeader('Content-Type',caminho.endsWith('.wasm') ? 'application/wasm' :
+      caminho.endsWith('.js') ? 'text/javascript' : 'application/octet-stream');
+    res.setHeader('Content-Encoding','br');
+    res.setHeader('Content-Length',info.size);
+    res.setHeader('Vary','Accept-Encoding');
+    createReadStream(arquivo).pipe(res);
+  });
+}
+
 export default defineConfig({
-  plugins: [recarregarEditorHibrido(), svelte()],
+  plugins: [recarregarEditorHibrido(), svelte(), {
+    name: 'busytex-brotli', configureServer: servirBusytex, configurePreviewServer: servirBusytex,
+  }],
   resolve: {
     alias: { '@app/enterprise': nuvem },
   },

@@ -103,7 +103,7 @@ export function paginar(doc: any, registry: any, { composicao = 'duas-colunas' }
   const gabarito = gabaritoImpresso(materialDoDocumento(docVisivel.metadadosAcademicos));
   const ctx = { numeros, contadorNotas, contadorLacunas, gabarito, literal: !!docVisivel.literal, citacoes, numerosCitacao, estiloCitacao, rotulos, documento: docVisivel, refsCitadas };
   const total = Number(docVisivel.metadadosAcademicos?.folhasLatex);
-  if (Number.isInteger(total) && total > 0 && total <= 500 && docVisivel.blocks.every((b: any) => b.dados.posLatex)) {
+  if (Number.isInteger(total) && total > 0 && total <= 500 && docVisivel.blocks.some((b: any) => b.dados.posLatex)) {
     const paginas = Array.from({ length: total }, (_, i) => ({
       numero: i + 1, paridade: i % 2 ? 'par' : 'impar', semFolio: true, htmlLatex: '',
       texto: { itens: [], rodape: [] }, nota: { itens: [], rodape: [] },
@@ -123,6 +123,7 @@ export function paginar(doc: any, registry: any, { composicao = 'duas-colunas' }
       });
     }
     for (const bloco of docVisivel.blocks) {
+      if (!bloco.dados.posLatex) continue;
       const { pagina, x, y, size, width, color, font, bold, smallcaps, italico, mono } = bloco.dados.posLatex;
       if (bloco.tipo === 'figura' && Number.isInteger(pagina) && paginas[pagina]) {
         const { w, h } = bloco.dados.posLatex;
@@ -151,6 +152,17 @@ export function paginar(doc: any, registry: any, { composicao = 'duas-colunas' }
       const largura = Number.isFinite(width) && width > 0 ? ' data-largura-latex="' + width + '"' : '';
       paginas[pagina].htmlLatex += '<div class="linha-latex" data-fonte-latex="' + familia + '"'
         + largura + ' style="' + estilo + '">' + html + '</div>';
+    }
+    // Quem não tem coordenadas precisa de fluxo próprio, sem deslocar as folhas importadas.
+    const extras = docVisivel.blocks.filter((b: any) => !b.dados.posLatex);
+    if (extras.length) {
+      const fluxo = paginar({ ...docVisivel, blocks: extras,
+        metadadosAcademicos: { ...docVisivel.metadadosAcademicos, folhasLatex: undefined } }, registry, { composicao });
+      avisos.push(...fluxo.avisos);
+      for (const folha of fluxo.paginas) {
+        const numero = paginas.length + 1;
+        paginas.push({ ...folha, numero, paridade: numero % 2 ? 'impar' : 'par' });
+      }
     }
     return { paginas, avisos, numeros, rotulos, citacoes, limiteFapesp: null };
   }

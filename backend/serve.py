@@ -740,6 +740,19 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
             self.responder_json(404, {'erro': 'Projeto não encontrado'})
             return
         
+        if (re.fullmatch(r'/busytex/(?:mini/(?:busytex|texlive-mini)|biber)\.(?:js|wasm|data)', caminho)
+                and 'br' in self.headers.get('Accept-Encoding', '').replace(' ', '').split(',')):
+            arquivo = Path(self.translate_path(caminho) + '.br')
+            if arquivo.is_file():
+                self.send_response(200)
+                self.send_header('Content-Type', self.guess_type(caminho))
+                self.send_header('Content-Length', str(arquivo.stat().st_size))
+                self.send_header('Content-Encoding', 'br')
+                self.send_header('Vary', 'Accept-Encoding')
+                self.end_headers()
+                with arquivo.open('rb') as entrada:
+                    self.copyfile(entrada, self.wfile)
+                return
         super().do_GET()
 
     def do_POST(self):
