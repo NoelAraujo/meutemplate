@@ -28,6 +28,7 @@ __pycache__/
 # re-incluir nada dentro de um diretório já excluído.)
 testes/*
 !testes/apresentacao-sincronizacao/
+!testes/comparar-tufte.py
 
 # Logs locais de diagnóstico, append-only durante investigações.
 testes/logs/
@@ -81,3 +82,11 @@ skills-lock.json
 *.log
 .DS_Store
 Thumbs.db
+
+# Distribuição BusyTeX instalada pelo script preparar-busytex
+frontend/public/busytex/*
+!frontend/public/busytex/compilar.js
+!frontend/public/busytex/capture.lua
+!frontend/public/busytex/ornamentos.lua
+!frontend/public/busytex/medidas.tex
+!frontend/public/busytex/captura.tex

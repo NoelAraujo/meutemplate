@@ -5,8 +5,9 @@
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "scripts": {
+    "predev": "node preparar-busytex.mjs",
     "dev": "node dev-com-colaboracao.mjs dev",
-    "prebuild": "node ../scripts/verificar-css.mjs",
+    "prebuild": "node ../scripts/verificar-css.mjs && node preparar-busytex.mjs",
     "build": "vite build",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit -p tsconfig.json",
@@ -35,6 +36,7 @@
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.3",
     "@lezer/highlight": "^1.2.5",
+    "fflate": "^0.8.4",
     "pdfjs-dist": "^6.5.438",
     "three": "^0.186.1"
   }

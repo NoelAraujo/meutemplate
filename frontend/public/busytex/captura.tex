@@ -1,0 +1,9 @@
+\directlua{dofile("/capture.lua")}
+\AddToHook{shipout/before}{\directlua{dumpbox()}}
+\begin{document}\input{medidas.tex}\makeatletter
+\@ifclassloaded{tufte-book}{\let\textsc\textsmallcaps\let\smallcapsspacing\@firstofone\let\allcapsspacing\@firstofone\renewcommand{\smallcaps}[1]{{\scshape #1}}\renewcommand{\allcaps}[1]{\MakeUppercase{#1}}}{}
+\@ifundefined{Gin@setfile}{}{%
+\let\MTsetfile\Gin@setfile
+\def\Gin@setfile#1#2#3{\MTsetfile{#1}{#2}{#3}%
+\directlua{table.insert(imagesMT,{name="\luaescapestring{#3}",w=\number\Gin@req@width,h=\number\Gin@req@height})}}}
+\makeatother
