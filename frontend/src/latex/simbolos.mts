@@ -26,6 +26,15 @@ export interface SimboloLido { texto: string; fim: number }
 
 /** Caractere escrito como comando em `inicio`; `null` quando o comando não é um símbolo. */
 export function lerSimbolo(texto: string, inicio: number): SimboloLido | null {
+  // \symbol{'134}, \symbol{"5C} e \symbol{92} em macros de documentação.
+  const simbolo = /\\symbol\s*\{\s*('[0-7]+|"[0-9a-fA-F]+|\d+)\s*\}/uy;
+  simbolo.lastIndex = inicio;
+  const numero = simbolo.exec(texto)?.[1];
+  if (numero) {
+    const base = numero.startsWith("'") ? 8 : numero.startsWith('"') ? 16 : 10;
+    const codigo = Number.parseInt(base === 10 ? numero : numero.slice(1), base);
+    if (codigo >= 32 && codigo <= 126) return { texto: String.fromCharCode(codigo), fim: simbolo.lastIndex };
+  }
   ACENTO.lastIndex = inicio;
   const acento = ACENTO.exec(texto);
   if (acento) {

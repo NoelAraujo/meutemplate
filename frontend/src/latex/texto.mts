@@ -23,7 +23,11 @@ interface Comando { texto: string; inicio: number; nome: string; fimDoNome: numb
 
 type Marca = (texto: string) => string;
 
+const roman: Marca = texto => '\\fonte{roman}{' + texto + '}';
+const sans: Marca = texto => '\\fonte{sans}{' + texto + '}';
+
 const MARCAS: Record<string, Marca> = {
+  textrm: roman, textsf: sans,
   emph: italico, textit: italico, textsl: italico, textbf: negrito, mathbf: negrito, texttt: monoespacado,
   underline: sublinhado, uline: sublinhado, sout: riscado, st: riscado,
   enquote: (texto) => `“${texto}”`,
@@ -35,11 +39,12 @@ const MARCAS: Record<string, Marca> = {
 const DECLARACOES: Record<string, Marca> = {
   bf: negrito, bfseries: negrito, it: italico, itshape: italico, em: italico, sl: italico, slshape: italico,
   tt: monoespacado, ttfamily: monoespacado,
+  rmfamily: roman, sffamily: sans,
 };
 
 /** Comandos em que só o último argumento é conteúdo: nome → quantidade de argumentos. */
 const CONTEUDO_NO_ULTIMO: Record<string, number> = {
-  text: 1, textrm: 1, textsf: 1, textsc: 1, textmd: 1, textup: 1, textnormal: 1, mbox: 1, hbox: 1, fbox: 1, makebox: 1,
+  reflectbox: 1, text: 1, textsc: 1, textmd: 1, textup: 1, textnormal: 1, mbox: 1, hbox: 1, fbox: 1, makebox: 1,
   framebox: 1, centerline: 1, uppercase: 1, MakeUppercase: 1, makecell: 1, thead: 1, shortstack: 1, hl: 1,
   textcolor: 2, colorbox: 2, parbox: 2, scalebox: 2, raisebox: 2, rotatebox: 2, foreignlanguage: 2, adjustbox: 2,
   resizebox: 3, fcolorbox: 3, multirow: 3, multicolumn: 3,
@@ -47,7 +52,7 @@ const CONTEUDO_NO_ULTIMO: Record<string, number> = {
 
 /** Aparência e controle, sem conteúdo: nome → quantidade de argumentos descartados. */
 const APARENCIA: Record<string, number> = {
-  noindent: 0, indent: 0, centering: 0, raggedright: 0, raggedleft: 0, smallskip: 0, medskip: 0, bigskip: 0,
+  nohyphenation: 0, ignorespaces: 0, unskip: 0, noindent: 0, indent: 0, centering: 0, raggedright: 0, raggedleft: 0, smallskip: 0, medskip: 0, bigskip: 0,
   newpage: 0, clearpage: 0, cleardoublepage: 0, pagebreak: 0, nopagebreak: 0, hfill: 0, vfill: 0, dotfill: 0, hrulefill: 0,
   normalcolor: 0, normalfont: 0, normalsize: 0, tiny: 0, scriptsize: 0, footnotesize: 0, small: 0, large: 0, Large: 0,
   LARGE: 0, huge: 0, Huge: 0, sffamily: 0, rmfamily: 0, scshape: 0, upshape: 0, mdseries: 0, selectfont: 0, rm: 0, sf: 0, sc: 0,
@@ -264,7 +269,19 @@ function converterComArgumentos(comando: Comando, ctx: Contexto): Convertido | n
   if (Object.hasOwn(REFERENCIAS, nome)) return com(1, (lido) => [converterReferencia(nome, primeiro(lido))]);
   if (NOTAS_LATERAIS.has(nome)) return com(1, (lido) => [{ tipo: 'nota', texto: textoInline(primeiro(lido), ctx) }]);
   switch (nome) {
-    case 'footnote': case 'thanks': return com(1, (lido) => [`\\footnote{${textoDe(primeiro(lido), ctx).trim()}}`]);
+    case 'unit': case 'qty': case 'SI': case 'si': {
+      const par = nome === 'qty' || nome === 'SI';
+      return com(par ? 2 : 1, ({ obrigatorios, opcionais }) => {
+        const quantidade = par ? obrigatorios[0] : nome === 'unit' ? opcionais[0] : '';
+        const unidade = obrigatorios[par ? 1 : 0];
+        return converterInline(quantidade ? quantidade + ' ' + unidade : unidade, ctx);
+      });
+    }
+    case 'nicefrac': case 'sfrac':
+      return com(2, ({ obrigatorios: [a, b] }) => [matematicaInline('\\frac{' + a + '}{' + b + '}')]);
+    case 'newthought': case 'smallcaps': case 'allcaps':
+      return com(1, (lido) => converterInline(primeiro(lido), ctx));
+    case 'footnote': case 'footnotetext': case 'thanks': return com(1, (lido) => [`\\footnote{${textoDe(primeiro(lido), ctx).trim()}}`]);
     case 'url': case 'nolinkurl': case 'path': return com(1, (lido) => [link(primeiro(lido), '')]);
     case 'href': return com(2, ({ obrigatorios: [url, rotulo] }) => [link(url, textoDe(rotulo, ctx).trim())]);
     case 'ensuremath': return com(1, (lido) => [matematicaInline(primeiro(lido))]);
@@ -292,6 +309,24 @@ function converterComando(texto: string, inicio: number, ctx: Contexto): Convert
   const estrela = /[A-Za-z]$/u.test(nome) && texto[achado.lastIndex] === '*' ? 1 : 0;
   const comando: Comando = { texto, inicio, nome, fimDoNome: achado.lastIndex + estrela };
 
+  if (nome === 'the' || nome === 'number') {
+    const registro = /^\s*\\(year|month|day)(?![A-Za-z@])/u.exec(texto.slice(comando.fimDoNome));
+    if (registro) {
+      const hoje = new Date();
+      const valores = { year: hoje.getFullYear(), month: hoje.getMonth() + 1, day: hoje.getDate() };
+      const valor = valores[registro[1] as keyof typeof valores];
+      return { segmentos: [String(valor)], fim: comando.fimDoNome + registro[0].length };
+    }
+  }
+  if (ctx.meta && nome.startsWith('thankless')) {
+    const campos = new Map([
+      ['thanklesstitle', ctx.meta.titulo], ['thanklessauthor', ctx.meta.autores],
+      ['thanklesspublisher', ctx.meta.editora], ['thanklessdate', ctx.meta.data],
+    ]);
+    const valor = campos.get(nome);
+    if (valor) return { segmentos: [valor], fim: comando.fimDoNome };
+  }
+
   if (nome === '(' || nome === '[') {
     const fim = texto.indexOf(nome === '(' ? '\\)' : '\\]', comando.fimDoNome);
     if (fim < 0) return { segmentos: [], fim: comando.fimDoNome };
@@ -304,13 +339,21 @@ function converterComando(texto: string, inicio: number, ctx: Contexto): Convert
     if (quebra) { quebra.lastIndex = inicio; quebra.exec(texto); }
     return { segmentos: [textoLiteral(simbolo.texto)], fim: quebra?.lastIndex || simbolo.fim };
   }
-  if (nome === 'verb' || nome === 'lstinline') {
+  if (nome === 'verb' || nome === 'Verb' || nome === 'lstinline') {
     const verbatim = converterVerbatimInline(comando);
     if (verbatim) return verbatim;
   }
   if (nome === 'begin') {
     const ambiente = converterAmbienteInline(texto, inicio, ctx);
     if (ambiente) return ambiente;
+  }
+  if (['parskip', 'parindent', 'kern', 'hskip', 'lower', 'raise'].includes(nome)) {
+    const medida = /^\s*=?\s*[+-]?(?:\d+\.?\d*|\.\d+)(?:pt|em|ex|mm|cm|in|pc|bp|sp)\b/u.exec(texto.slice(comando.fimDoNome));
+    if (medida) {
+      const fim = comando.fimDoNome + medida[0].length;
+      descartar(ctx, texto.slice(inicio, fim));
+      return { segmentos: [], fim };
+    }
   }
   if (nome === 'label') {
     const lido = lerArgumentos(texto, comando.fimDoNome, 1);

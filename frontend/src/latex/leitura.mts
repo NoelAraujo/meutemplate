@@ -26,7 +26,7 @@ export const pularEspacos = (texto: string, indice: number): number => {
 // Comentários e trechos literais
 // ---------------------------------------------------------------------------
 
-const PORCENTO_LITERAL = /\\(?:url|href|path|nolinkurl)\s*\{[^{}]*$|\\(?:verb|lstinline)\*?([^A-Za-z\s*])(?:(?!\1).)*$/u;
+const PORCENTO_LITERAL = /\\(?:url|href|path|nolinkurl)\s*\{[^{}]*$|\\(?:verb|Verb|lstinline)\*?([^A-Za-z\s*])(?:(?!\1).)*$/u;
 
 /** Posição do `%` que inicia um comentário na linha, ou -1 (o `%` de URL e de `\verb` é texto). */
 export function posicaoComentario(linha: string): number {

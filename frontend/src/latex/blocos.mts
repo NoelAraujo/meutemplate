@@ -107,6 +107,7 @@ function converterBloco(bloco: BlocoComFonte, avisos: AvisoImportacaoLatex[], ge
     case 'figura':
       return {
         tipo: TIPO_BLOCO.FIGURA,
+        ...(bloco.lateral ? { coluna: COLUNA.NOTA } : {}),
         dados: {
           // Crédito vazio é explícito: sem o campo, o editor escreveria "Autoria Própria".
           imagem: bloco.imagem, legenda: bloco.legenda, credito: bloco.credito, figuraLargura: bloco.largura,
@@ -168,6 +169,12 @@ function blocosDeCabecalho(projeto: ProjetoLatex): Array<Omit<BlocoImportado, 'i
     return [{ tipo: pretextual, coluna: COLUNA.TEXTO, dados: { ...defaultsDoTipo(pretextual), ...projeto.modelo.dados } }];
   }
   const { titulo, autores } = projeto.meta;
+  if (projeto.meta.capa && titulo && projeto.blocos[0]?.tipo !== 'capa') {
+    return [{
+      tipo: TIPO_BLOCO.CAPA, coluna: COLUNA.TEXTO,
+      dados: { etiqueta: autores ?? '', titulo, subtitulo: projeto.meta.data ?? '', descricao: projeto.meta.editora ?? '', data: '' },
+    }];
+  }
   const primeiro = projeto.blocos[0];
   const tituloJaNoCorpo = !!titulo && primeiro?.tipo === 'titulo' && primeiro.titulo === titulo;
   return [

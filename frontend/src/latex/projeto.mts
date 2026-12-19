@@ -10,6 +10,7 @@ import type { ImagemImportada } from './imagens.mts';
 import { extrairBibliotecasTikz, extrairDefinicoesCores } from '../tikz/sanitizar.mts';
 import { expandirIncludes, fonteDaPosicao } from './includes.mts';
 import { removerComentarios } from './leitura.mts';
+import { pacotesLocais } from './pacotes.mts';
 import { parseLatex } from './parser.mts';
 import type { BlocoLatex, DocumentoLatex } from './tipos.mts';
 
@@ -99,7 +100,7 @@ function avisosDoProjeto(includes: string[], usaEstiloLocal: boolean, comandos: 
     avisos.push({ codigo: 'includes_repetidos', mensagem: `Arquivos incluídos mais de uma vez: ${repetidos.join(', ')}` });
   }
   if (usaEstiloLocal) {
-    avisos.push({ codigo: 'estilo_local', mensagem: 'Os arquivos .cls e .sty do projeto só foram lidos para expandir macros simples; a aparência deles não é importada.' });
+    avisos.push({ codigo: 'estilo_local', mensagem: 'Os arquivos .cls e .sty do projeto foram lidos para interpretar macros e ambientes. Confira o resultado das regras de formatação.' });
   }
   if (comandos.length || usaBiblatex) {
     const estilo = comandos.find((c) => c.comando.toLowerCase() === 'bibliographystyle')?.argumento;
@@ -150,7 +151,7 @@ function converterParaProjeto(
   aoProgresso?.({ etapa: `Expandindo includes de ${principal}…`, porcentagem: 48 });
   const expandido = expandirIncludes(principal, textos, avisos);
   const ativo = removerComentarios(expandido.texto);
-  const estilos = lerTextos(arquivos, EXTENSOES_DE_ESTILO);
+  const estilos = pacotesLocais(principal, ativo, lerTextos(arquivos, EXTENSOES_DE_ESTILO));
   const comandosBibliograficos = [...ativo.matchAll(COMANDO_BIBLIOGRAFICO)]
     .map((c) => ({ comando: c[1], opcoes: c[2] ?? '', argumento: c[3] ?? '' }));
   const usaBiblatex = USA_BIBLATEX.test(ativo);
@@ -176,7 +177,7 @@ function converterParaProjeto(
     avisos,
   );
   const bibliografias = lerBibliografias(arquivos);
-  const usados = new Set([principal, ...expandido.includes, ...Object.keys(imagens.assets), ...bibliografias.map((b) => b.arquivo)]);
+  const usados = new Set([principal, ...estilos.keys(), ...expandido.includes, ...Object.keys(imagens.assets), ...bibliografias.map((b) => b.arquivo)]);
   aoProgresso?.({ etapa: 'Finalizando análise…', porcentagem: 96 });
 
   return {

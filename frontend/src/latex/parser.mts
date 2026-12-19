@@ -19,6 +19,7 @@ import type { Ambiente } from './leitura.mts';
 import { converterEquacao, ehAmbienteDeEquacao, unificarEtiquetas } from './equacoes.mts';
 import { converterFigura } from './figuras.mts';
 import { expandirMacros } from './macros.mts';
+import { expandirCorpo } from './ambientes.mts';
 import { finalizarMarcacao, negrito } from './marcacao.mts';
 import { lerModeloIta } from './modelo-ita.mts';
 import { ajustarReferencias } from './referencias.mts';
@@ -112,7 +113,7 @@ function converterCitacaoEmBloco({ nome, corpo, opcoes }: Ambiente, ctx: Context
 
 /** Ambientes só de aparência: o conteúdo segue como texto. O número é a quantidade de argumentos a pular. */
 const AMBIENTES_TRANSPARENTES = new Map([
-  ['center', 0], ['flushleft', 0], ['flushright', 0], ['document', 0], ['subequations', 0],
+  ['fullwidth', 0], ['doublespace', 0], ['center', 0], ['flushleft', 0], ['flushright', 0], ['document', 0], ['subequations', 0],
   ['landscape', 0], ['threeparttable', 0], ['appendices', 0], ['abstract', 0], ['spacing', 1], ['minipage', 1], ['multicols', 1],
 ]);
 
@@ -268,6 +269,9 @@ function converterAmbiente(ambiente: Ambiente, fonte: string, ctx: Contexto): Co
     const inicio = lerArgumentos(corpo, 0, argumentos).fim;
     return parseBlocos(corpo.slice(inicio), ambiente.inicioCorpo + inicio, ctx);
   }
+  if (nome === 'marginfigure') {
+    return converterFigura(corpo, fonte, ctx).map(bloco => bloco.tipo === 'figura' ? { ...bloco, lateral: true } : bloco);
+  }
   if (/^(?:figure|wrapfigure|SCfigure)\*?$/u.test(nome)) return converterFigura(corpo, fonte, ctx);
   if (TABELA_INTERNA.test(nome) || /^(?:table|quadro|sidewaystable)\*?$/u.test(nome)) {
     const tabelas = converterTabelas(ambiente, ctx);
@@ -399,7 +403,7 @@ function parseBlocos(texto: string, base: number, ctx: Contexto): BlocoLatex[] {
 // ---------------------------------------------------------------------------
 
 /** Metadados do preâmbulo; os avisos daqui não interessam ao relatório. */
-function lerMetadados(texto: string): DocumentoLatex['meta'] {
+function lerMetadados(texto: string, capa: boolean): DocumentoLatex['meta'] {
   const ler = (comando: string): string | undefined => {
     // Classe institucional parte o valor: `\author{Nome}{Sobrenome}` e `\date{11}{Junho}{2026}` na ita.cls.
     const achado = new RegExp(`\\\\${comando}(?![A-Za-z@])\\s*(?:\\[[^\\]]*\\]\\s*)?`, 'u').exec(texto);
@@ -411,7 +415,7 @@ function lerMetadados(texto: string): DocumentoLatex['meta'] {
     return (valor && textoInline(valor.replace(/\s*\\and(?![A-Za-z])/gu, ', '), criarContexto(false))) || undefined;
   };
   const data = ler('date');
-  return { titulo: ler('title'), autores: ler('author'), data: data === '\\today' ? undefined : data };
+  return { ...(capa ? { capa, editora: ler('publisher') } : {}), titulo: ler('title'), autores: ler('author'), data: data === '\\today' ? undefined : data };
 }
 
 const INICIO_DE_POS_TEXTUAL = /\\(appendix|annex|backmatter)(?![A-Za-z@])|\\begin\s*\{appendices\}/gu;
@@ -468,7 +472,9 @@ export function parseLatex(textoOriginal: string, definicoes = ''): DocumentoLat
   const classe = /\\documentclass(?:\s*\[[^\]]*\])?\s*\{([^}]+)\}/u.exec(preambulo);
   const ctx = criarContexto(/\\chapter(?![A-Za-z])/u.test(corpo) || (!!classe && /\b(?:book|report|memoir)\b/u.test(classe[1])));
 
-  const { texto, mapa } = expandirMacros(corpo, macros);
+  const capa = /\\maketitle\b/u.test(corpo) && /\\(?:chapter|begin\{titlepage\})/u.test(corpo);
+  ctx.meta = lerMetadados(expandirMacros(original, macros).texto, capa);
+  const { texto, mapa } = expandirCorpo(corpo, macros);
   const blocos = parseBlocos(texto, 0, ctx);
   ajustarReferencias(blocos, ctx);
   juntarTitulosEmLinha(blocos);
@@ -479,7 +485,7 @@ export function parseLatex(textoOriginal: string, definicoes = ''): DocumentoLat
   for (const item of [...blocos, ...ctx.avisos, ...ctx.descartes]) item.origem = paraOriginal(item.origem);
 
   return {
-    meta: lerMetadados(expandirMacros(original, macros).texto), modelo: reconhecido?.modelo ?? null,
+    meta: ctx.meta, modelo: reconhecido?.modelo ?? null,
     blocos, avisos: [...(reconhecido?.avisos ?? []), ...ctx.avisos], descartes: ctx.descartes,
     citacoes: [...new Set([...(reconhecido?.citacoes ?? []), ...ctx.citacoes])],
   };

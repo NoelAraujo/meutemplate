@@ -14,6 +14,7 @@ export interface Descarte { trecho: string; origem: number }
 
 export interface DadosFigura {
   tipo: 'figura';
+  lateral?: boolean;
   imagem: string;
   legenda: string;
   etiqueta: string;
@@ -81,7 +82,7 @@ export type DadosBloco =
 export type BlocoLatex = DadosBloco & { origem: number };
 
 export interface DocumentoLatex {
-  meta: { titulo?: string; autores?: string; data?: string };
+  meta: { capa?: boolean; editora?: string; titulo?: string; autores?: string; data?: string };
   /** Modelo institucional reconhecido pela classe, com os dados das folhas pré-textuais. */
   modelo: ModeloReconhecido | null;
   blocos: BlocoLatex[];
@@ -96,6 +97,7 @@ export interface Contexto {
   descartes: Descarte[];
   citacoes: Set<string>;
   temCapitulo: boolean;
+  meta?: DocumentoLatex['meta'];
   /** Título em vigor: é ele que um `\label` solto no texto numera. */
   tituloAtual: DadosTitulo | null;
   /** Etiqueta secundária → etiqueta do bloco que a representa no editor. */
