@@ -233,3 +233,18 @@ test('falha ao criar backup informa que nada mudou e não sugere backup antigo c
   assert.match(falha.mensagem, /backup anterior.*não deve ser usado/u);
   assert.deepEqual(readFileSync(projeto), antes);
 });
+
+test('concatenar exportações de versões diferentes não sobrescreve texto novo', (t) => {
+  const { dir, projeto, run, json } = montar(t);
+  const antigo = path.join(dir, 'antigo.txt');
+  const atual = path.join(dir, 'atual.txt');
+  json(run('exportar-texto', '--id', 'p2', '--saida', antigo));
+  writeFileSync(projeto, readFileSync(projeto, 'utf8').replace('Segundo parágrafo.', 'Revisado.'));
+  const antes = readFileSync(projeto);
+  json(run('exportar-texto', '--id', 'p1', '--saida', atual));
+  writeFileSync(atual, readFileSync(atual, 'utf8') + readFileSync(antigo, 'utf8'));
+
+  const resultado = json(run('importar-texto', '--arquivo', atual));
+  assert.equal(resultado.erro, 'marcador_duplicado');
+  assert.deepEqual(readFileSync(projeto), antes);
+});

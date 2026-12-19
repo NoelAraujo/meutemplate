@@ -1243,6 +1243,8 @@ def ler_arquivo_texto(caminho):
     if not cabecalho:
         falhar('cabecalho_texto_ausente',
                'O arquivo não tem o cabeçalho do formato (exporte de novo com exportar-texto).')
+    if RE_CABECALHO_TEXTO.search(bruto, cabecalho.end()):
+        falhar("marcador_duplicado", "Há mais de um cabeçalho artbook:texto. Importe uma exportação por vez.")
     if int(cabecalho.group(1)) != VERSAO_TEXTO:
         falhar('versao_texto_desconhecida',
                f'Versão {cabecalho.group(1)} do arquivo; esta CLI entende a {VERSAO_TEXTO}.')
