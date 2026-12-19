@@ -47,6 +47,11 @@ export { fatiaDePalavras, fatiaDeLinhas, fatiaDeItens, fatiaDeLinhasDeTabela } f
 export { limparEspacos } from './paginar/espacos.ts';
 export type { Fatia, MedidasPagina, Nota, Rotulo, PaginaFinal } from './paginar/tipos.ts';export { analisar, palavras } from './inline.ts';
 
+/** As folhas alternam par/ímpar pela numeração global (a capa é 1, ímpar). */
+function paridadeDaFolha(numero: number): 'par' | 'impar' {
+  return numero % 2 === 0 ? 'par' : 'impar';
+}
+
 export function paginar(doc: any, registry: any, { composicao = 'duas-colunas' }: { composicao?: string } = {}): {
   paginas: any[];
   limiteFapesp: LimiteFapesp | null;
@@ -103,9 +108,10 @@ export function paginar(doc: any, registry: any, { composicao = 'duas-colunas' }
   const gabarito = gabaritoImpresso(materialDoDocumento(docVisivel.metadadosAcademicos));
   const ctx = { numeros, contadorNotas, contadorLacunas, gabarito, literal: !!docVisivel.literal, citacoes, numerosCitacao, estiloCitacao, rotulos, documento: docVisivel, refsCitadas };
   const total = Number(docVisivel.metadadosAcademicos?.folhasLatex);
-  if (Number.isInteger(total) && total > 0 && total <= 500 && docVisivel.blocks.some((b: any) => b.dados.posLatex)) {
+  const temPosicaoLatex = (b: any) => !!b.dados?.posLatex;
+  if (Number.isInteger(total) && total > 0 && total <= 500 && docVisivel.blocks.some(temPosicaoLatex)) {
     const paginas = Array.from({ length: total }, (_, i) => ({
-      numero: i + 1, paridade: i % 2 ? 'par' : 'impar', semFolio: true, htmlLatex: '',
+      numero: i + 1, paridade: paridadeDaFolha(i + 1), semFolio: true, htmlLatex: '',
       texto: { itens: [], rodape: [] }, nota: { itens: [], rodape: [] },
     }));
     const tracos = docVisivel.metadadosAcademicos?.tracosLatex;
@@ -123,7 +129,7 @@ export function paginar(doc: any, registry: any, { composicao = 'duas-colunas' }
       });
     }
     for (const bloco of docVisivel.blocks) {
-      if (!bloco.dados.posLatex) continue;
+      if (!temPosicaoLatex(bloco)) continue;
       const { pagina, x, y, size, width, color, font, bold, smallcaps, italico, mono } = bloco.dados.posLatex;
       if (bloco.tipo === 'figura' && Number.isInteger(pagina) && paginas[pagina]) {
         const { w, h } = bloco.dados.posLatex;
@@ -154,14 +160,14 @@ export function paginar(doc: any, registry: any, { composicao = 'duas-colunas' }
         + largura + ' style="' + estilo + '">' + html + '</div>';
     }
     // Quem não tem coordenadas precisa de fluxo próprio, sem deslocar as folhas importadas.
-    const extras = docVisivel.blocks.filter((b: any) => !b.dados.posLatex);
-    if (extras.length) {
-      const fluxo = paginar({ ...docVisivel, blocks: extras,
+    const semCoordenadas = docVisivel.blocks.filter((b: any) => !temPosicaoLatex(b));
+    if (semCoordenadas.length) {
+      const fluxo = paginar({ ...docVisivel, blocks: semCoordenadas,
         metadadosAcademicos: { ...docVisivel.metadadosAcademicos, folhasLatex: undefined } }, registry, { composicao });
       avisos.push(...fluxo.avisos);
       for (const folha of fluxo.paginas) {
         const numero = paginas.length + 1;
-        paginas.push({ ...folha, numero, paridade: numero % 2 ? 'impar' : 'par' });
+        paginas.push({ ...folha, numero, paridade: paridadeDaFolha(numero) });
       }
     }
     return { paginas, avisos, numeros, rotulos, citacoes, limiteFapesp: null };

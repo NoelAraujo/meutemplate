@@ -23,8 +23,8 @@ URL = os.environ.get('MEUTEMPLATE_TEST_URL', 'http://127.0.0.1:5273')
 CHROME = os.environ.get('CHROME', '/usr/bin/chromium-browser')
 
 PILHA_JS = (
-    '\n    at compilar (http://127.0.0.1:5273/busytex/compilar.js:187:15)'
-    '\n    at async self.onmessage (http://127.0.0.1:5273/busytex/compilar.js:80:5)'
+    f'\n    at compilar ({URL.rstrip("/")}/busytex/compilar.js:187:15)'
+    f'\n    at async self.onmessage ({URL.rstrip("/")}/busytex/compilar.js:80:5)'
 )
 
 
@@ -134,8 +134,9 @@ def esperar_confirmacao(pagina, trecho, timeout=30000):
     pagina.wait_for_function(
         '''(trecho) => {
           const modal = document.getElementById('modal-confirmar');
-          return !!modal && !modal.hidden
-            && document.getElementById('confirmar-titulo').textContent.includes(trecho);
+          const titulo = document.getElementById('confirmar-titulo');
+          return !!modal && !modal.hidden && !!titulo
+            && titulo.textContent.includes(trecho);
         }''',
         arg=trecho,
         timeout=timeout,
@@ -145,9 +146,12 @@ def esperar_confirmacao(pagina, trecho, timeout=30000):
 def aguardar_nome(pagina, timeout=30000):
     pagina.wait_for_function(
         '''() => {
-          const nome = !document.getElementById('modal-nome').hidden;
-          const confirmar = !document.getElementById('modal-confirmar').hidden
-            && /não está salvo/.test(document.getElementById('confirmar-titulo').textContent);
+          const nomeModal = document.getElementById('modal-nome');
+          const nome = !!nomeModal && !nomeModal.hidden;
+          const confirmarModal = document.getElementById('modal-confirmar');
+          const titulo = document.getElementById('confirmar-titulo');
+          const confirmar = !!confirmarModal && !confirmarModal.hidden && !!titulo
+            && /não está salvo/.test(titulo.textContent);
           return nome || confirmar;
         }''',
         timeout=timeout,
@@ -160,7 +164,7 @@ def aguardar_nome(pagina, timeout=30000):
 def concluir_importacao(pagina, texto_esperado):
     pagina.locator('#nome-confirmar').click()
     pagina.wait_for_function(
-        '(texto) => document.getElementById("paginas").innerText.includes(texto)',
+        '(texto) => (document.getElementById("paginas")?.innerText || "").includes(texto)',
         arg=texto_esperado,
         timeout=30000,
     )
@@ -169,11 +173,14 @@ def concluir_importacao(pagina, texto_esperado):
 
 
 def verificar_banner_oculto(pagina):
-    assert pagina.evaluate('document.getElementById("erro-modulo").hidden') is True
+    assert pagina.evaluate('document.getElementById("erro-modulo")?.hidden') is True
 
 
-def diagnosticos(pagina):
-    return pagina.evaluate('JSON.parse(localStorage.getItem("artbook-diagnosticos-v1") || "[]")')
+def diagnosticos(pagina, evento=None):
+    registros = pagina.evaluate(
+        'JSON.parse(localStorage.getItem("artbook-diagnosticos-v1") || "[]")',
+    )
+    return [r for r in registros if evento is None or r.get('evento') == evento]
 
 
 def cenario_erro_latex_retry_e_segundo_import(navegador):
@@ -198,7 +205,7 @@ def cenario_erro_latex_retry_e_segundo_import(navegador):
         assert botoes == ['cancelar', 'importar simplificado', 'tentar novamente'], botoes
         assert pagina.locator('#paginas').inner_text() == documento_antes, 'o documento aberto mudou'
         verificar_banner_oculto(pagina)
-        falha = [r for r in diagnosticos(pagina) if r.get('evento') == 'falha-compilacao'][-1]
+        falha = diagnosticos(pagina, 'falha-compilacao')[-1]
         assert falha['tipo'] == 'latex' and falha.get('subtipo') == 'comando', falha
         pagina.get_by_role('button', name='tentar novamente').click()
         aguardar_nome(pagina)
@@ -240,7 +247,7 @@ def cenario_fallback_simplificado(navegador):
         tostada = concluir_importacao(pagina, 'Texto simples do fallback')
         assert 'importado sem compilar o LaTeX' in tostada, tostada
         verificar_banner_oculto(pagina)
-        simplificada = [r for r in diagnosticos(pagina) if r.get('evento') == 'importacao-simplificada'][-1]
+        simplificada = diagnosticos(pagina, 'importacao-simplificada')[-1]
         assert simplificada['motivo'] == 'latex', simplificada
 
         escolher_zip(pagina, 'depois.zip', r'\documentclass{article}\begin{document}Oi\end{document}')
@@ -302,9 +309,8 @@ def cenario_cancelamento(navegador):
         )
         assert visiveis == [], visiveis
         verificar_banner_oculto(pagina)
-        cancelada = [r for r in diagnosticos(pagina) if r.get('evento') == 'compilacao-cancelada']
-        assert cancelada, 'cancelamento não registrou diagnóstico'
-        assert not [r for r in diagnosticos(pagina) if r.get('evento') == 'falha-compilacao']
+        assert diagnosticos(pagina, 'compilacao-cancelada'), 'cancelamento não registrou diagnóstico'
+        assert not diagnosticos(pagina, 'falha-compilacao')
 
         escolher_zip(pagina, 'depois.zip', r'\documentclass{article}\begin{document}Oi\end{document}')
         consentir_compilar(pagina)

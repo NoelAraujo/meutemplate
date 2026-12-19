@@ -264,3 +264,72 @@ test('sinal já cancelado rejeita antes de ler o ZIP', async () => {
   );
   assert.equal(WorkerFalso.instancias.length, 0);
 });
+
+test('encerrar a sessão com compilação em andamento rejeita a espera e libera o próximo import', async () => {
+  const arquivo = zipDe();
+  const controle = new AbortController();
+  const compilacao = compilarNavegador(arquivo, 'main.tex', controle.signal);
+  const worker = await aguardarWorker();
+  encerrarCompilacaoLatex();
+  await assert.rejects(compilacao, (erro) => ehCancelamento(erro) && erro.name === 'AbortError');
+  assert.equal(worker.terminado, true);
+  assert.equal(worker.onmessage, null);
+
+  const segunda = compilarNavegador(arquivo, 'main.tex', new AbortController().signal);
+  const novoWorker = await aguardarWorker();
+  controle.abort();
+  novoWorker.responder(dadosDeSucesso());
+  const resultado = await segunda;
+  assert.equal(resultado.pages.length, 1);
+  assert.equal(novoWorker.terminado, false);
+});
+
+test('progresso que lança não prende a compilação nem derruba o worker', async () => {
+  const arquivo = zipDe();
+  const controle = new AbortController();
+  const compilacao = compilarNavegador(arquivo, 'main.tex', controle.signal, () => {
+    throw new Error('interface indisponível');
+  });
+  const worker = await aguardarWorker();
+  worker.responder({ progresso: 'Ainda compilando' });
+  worker.responder(dadosDeSucesso());
+  const resultado = await compilacao;
+  assert.equal(resultado.pages.length, 1);
+  assert.equal(worker.terminado, false);
+});
+
+test('trocar o arquivo encerra a sessão anterior e cria outro worker', async () => {
+  const arquivo = zipDe();
+  const controle = new AbortController();
+  const primeira = compilarNavegador(arquivo, 'main.tex', controle.signal);
+  const antigo = await aguardarWorker();
+  antigo.responder(dadosDeSucesso());
+  await primeira;
+
+  const outro = new File([await arquivo.arrayBuffer()], 'outro.zip', { type: 'application/zip' });
+  const segunda = compilarNavegador(outro, 'main.tex', controle.signal);
+  await esperarQue(() => WorkerFalso.instancias.length === 2
+    && WorkerFalso.instancias[1].mensagens.length >= 1, 'o novo worker receber a mensagem');
+  const novo = WorkerFalso.instancias[1];
+  assert.equal(antigo.terminado, true);
+  assert.equal(WorkerFalso.instancias.length, 2);
+  novo.responder(dadosDeSucesso());
+  const resultado = await segunda;
+  assert.equal(resultado.pages.length, 1);
+  assert.equal(novo.terminado, false);
+});
+
+test('segunda compilação simultânea é recusada sem derrubar a primeira', async () => {
+  const arquivo = zipDe();
+  const controle = new AbortController();
+  const primeira = compilarNavegador(arquivo, 'main.tex', controle.signal);
+  const worker = await aguardarWorker();
+  await assert.rejects(
+    compilarNavegador(arquivo, 'main.tex', controle.signal),
+    /Já existe uma compilação em andamento/,
+  );
+  worker.responder(dadosDeSucesso());
+  const resultado = await primeira;
+  assert.equal(resultado.pages.length, 1);
+  assert.equal(worker.terminado, false);
+});

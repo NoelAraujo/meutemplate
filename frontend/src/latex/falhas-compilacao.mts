@@ -24,6 +24,9 @@ export type TipoFalhaCompilacao =
 
 export type SubtipoLatex = 'pacote' | 'fonte' | 'comando' | 'estrutura' | 'sintaxe' | 'geral';
 
+type TipoSemLatex = Exclude<TipoFalhaCompilacao, 'latex'>;
+type TipoPorCodigo = Exclude<TipoSemLatex, 'cancelada'>;
+
 export type CodigoErroCompilacao =
   | 'tempo'
   | 'motor'
@@ -178,7 +181,7 @@ interface Descricao {
 
 const TITULO_ERRO_LATEX = 'O LaTeX não conseguiu compilar o documento';
 
-function descrever(tipo: Exclude<TipoFalhaCompilacao, 'latex'>): Descricao {
+function descrever(tipo: TipoSemLatex): Descricao {
   switch (tipo) {
     case 'cancelada':
       return { titulo: 'Importação cancelada', resumo: 'A importação foi cancelada.', retentavel: false, simplificavel: false };
@@ -256,7 +259,7 @@ function descrever(tipo: Exclude<TipoFalhaCompilacao, 'latex'>): Descricao {
   }
 }
 
-const TIPO_POR_CODIGO: Record<CodigoErroCompilacao, Exclude<TipoFalhaCompilacao, 'latex' | 'cancelada'>> = {
+const TIPO_POR_CODIGO: Record<CodigoErroCompilacao, TipoPorCodigo> = {
   tempo: 'tempo',
   motor: 'motor',
   rede: 'rede',
@@ -267,6 +270,21 @@ const TIPO_POR_CODIGO: Record<CodigoErroCompilacao, Exclude<TipoFalhaCompilacao,
   'pos-processamento': 'pos-processamento',
   armazenamento: 'armazenamento',
 };
+
+/** Tipo pelo texto (log do LaTeX, mensagem do worker) quando não há código conhecido. */
+function tipoPorTexto(texto: string, fase: FaseFalha): TipoFalhaCompilacao {
+  if (RE_MARCA_LATEX.test(texto)) return 'latex';
+  if (RE_LIMITE.test(texto)) return 'limite-paginas';
+  if (RE_SEM_PAGINAS.test(texto)) return 'sem-paginas';
+  if (RE_TEMPO.test(texto)) return 'tempo';
+  if (RE_REDE.test(texto)) return 'rede';
+  if (RE_SAIDA_INVALIDA.test(texto)) return 'saida-invalida';
+  if (RE_MOTOR.test(texto)) return 'motor';
+  if (fase === 'pos-processamento') return 'pos-processamento';
+  if (fase === 'armazenamento') return 'armazenamento';
+  if (fase === 'entrada' || RE_ENTRADA.test(texto)) return 'entrada';
+  return 'desconhecida';
+}
 
 /**
  * Classifica um erro da compilação/importação. `opcoes.fase` manda quando o
@@ -287,52 +305,37 @@ export function classificarFalhaCompilacao(
   const faseDoErro = erro instanceof ErroCompilacao ? erro.fase : undefined;
   const fase: FaseFalha = opcoes.fase ?? faseDoErro ?? 'compilacao';
 
-  let tipo: TipoFalhaCompilacao | undefined;
-  let subtipo: SubtipoLatex | undefined;
-  let resumoLatex: string | undefined;
-
-  if (codigo) {
-    tipo = TIPO_POR_CODIGO[codigo];
+  let tipo: TipoFalhaCompilacao;
+  // Um código desconhecido (ex.: dado antigo) não pode deixar `tipo` indefinido.
+  const tipoDoCodigo = codigo ? TIPO_POR_CODIGO[codigo] : undefined;
+  if (tipoDoCodigo) {
+    tipo = tipoDoCodigo;
     if (tipo === 'motor' && RE_REDE.test(texto)) tipo = 'rede';
-  } else if (RE_MARCA_LATEX.test(texto)) {
-    const latex = descreverLatex(texto);
-    tipo = 'latex';
-    subtipo = latex.subtipo;
-    resumoLatex = latex.resumo;
-  } else if (RE_LIMITE.test(texto)) {
-    tipo = 'limite-paginas';
-  } else if (RE_SEM_PAGINAS.test(texto)) {
-    tipo = 'sem-paginas';
-  } else if (RE_TEMPO.test(texto)) {
-    tipo = 'tempo';
-  } else if (RE_REDE.test(texto)) {
-    tipo = 'rede';
-  } else if (RE_SAIDA_INVALIDA.test(texto)) {
-    tipo = 'saida-invalida';
-  } else if (RE_MOTOR.test(texto)) {
-    tipo = 'motor';
-  } else if (fase === 'pos-processamento') {
-    tipo = 'pos-processamento';
-  } else if (fase === 'armazenamento') {
-    tipo = 'armazenamento';
-  } else if (fase === 'entrada' || RE_ENTRADA.test(texto)) {
-    tipo = 'entrada';
   } else {
-    tipo = 'desconhecida';
+    tipo = tipoPorTexto(texto, fase);
   }
 
-  const descricao = tipo === 'latex'
-    ? { titulo: TITULO_ERRO_LATEX, resumo: resumoLatex ?? 'O LaTeX não conseguiu compilar o documento.', retentavel: true, simplificavel: true }
-    : descrever(tipo);
-  const detalhe = tipo === 'latex' ? trechoLatex(texto) : texto.slice(0, 600);
+  if (tipo === 'latex') {
+    const latex = descreverLatex(texto);
+    return {
+      tipo,
+      subtipo: latex.subtipo,
+      fase,
+      titulo: TITULO_ERRO_LATEX,
+      resumo: latex.resumo,
+      detalhe: trechoLatex(texto),
+      retentavel: true,
+      simplificavel: true,
+    };
+  }
 
+  const descricao = descrever(tipo);
   return {
     tipo,
-    ...(subtipo ? { subtipo } : {}),
     fase,
     titulo: descricao.titulo,
     resumo: descricao.resumo,
-    detalhe,
+    detalhe: texto.slice(0, 600),
     retentavel: descricao.retentavel,
     simplificavel: descricao.simplificavel,
   };

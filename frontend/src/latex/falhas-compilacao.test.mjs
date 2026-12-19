@@ -144,3 +144,36 @@ test('erro desconhecido nunca lança e ainda gera texto utilizável', () => {
     assert.equal(falha.retentavel, true);
   }
 });
+test('fase do erro e fase informada pelo chamador têm precedência', () => {
+  const doErro = classificarFalhaCompilacao(new ErroCompilacao('Seletor indisponível: .x', { fase: 'pos-processamento' }));
+  assert.equal(doErro.tipo, 'pos-processamento');
+  assert.equal(doErro.fase, 'pos-processamento');
+
+  const doChamador = classificarFalhaCompilacao(
+    new ErroCompilacao('Falha ao gravar', { fase: 'compilacao' }),
+    { fase: 'armazenamento' },
+  );
+  assert.equal(doChamador.tipo, 'armazenamento');
+  assert.equal(doChamador.fase, 'armazenamento');
+  assert.equal(doChamador.simplificavel, false);
+});
+
+test('ambiente LaTeX indefinido entra como comando e log sem detalhe cai no genérico', () => {
+  const ambiente = classificarFalhaCompilacao(new Error(
+    `! LaTeX Error: Environment tabelaX undefined.\n\nl.12 \\begin{tabelaX}${pilhaJs}`,
+  ));
+  assert.equal(ambiente.tipo, 'latex');
+  assert.equal(ambiente.subtipo, 'comando');
+  assert.match(ambiente.resumo, /ambiente/);
+  assert.match(ambiente.resumo, /linha 12/);
+
+  const generico = classificarFalhaCompilacao(new Error(`Fatal error occurred${pilhaJs}`));
+  assert.equal(generico.tipo, 'latex');
+  assert.equal(generico.subtipo, 'geral');
+  assert.match(generico.resumo, /não conseguiu compilar/);
+});
+
+test('código desconhecido volta para a classificação pelo texto', () => {
+  const falha = classificarFalhaCompilacao(new ErroCompilacao('Failed to fetch', { codigo: 'inventado' }));
+  assert.equal(falha.tipo, 'rede');
+});

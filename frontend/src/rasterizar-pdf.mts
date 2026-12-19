@@ -1,4 +1,4 @@
-/** Renderiza a página selecionada de uma figura PDF em PNG (300 dpi) no navegador. */
+/** Renderiza uma página (1-based, padrão a primeira) de figura PDF em PNG (300 dpi) no navegador. */
 
 const ESCALA_300_DPI = 300 / 72;
 const LADO_MAXIMO = 4096;
