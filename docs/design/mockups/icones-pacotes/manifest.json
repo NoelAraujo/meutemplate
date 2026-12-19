@@ -1,0 +1,1143 @@
+{
+  "pacotes": [
+    {
+      "id": "atual",
+      "nome": "Atual (Bootstrap)",
+      "pacote": "Bootstrap Icons (atual do app)",
+      "estilo": "—",
+      "versao": "1.13.1 via @iconify-json/bi 1.2.7",
+      "licenca": "MIT",
+      "fonte": "https://github.com/twbs/icons",
+      "licencaArquivo": "licencas/bootstrap-icons-MIT.txt",
+      "referencia": true,
+      "resumo": "Os 19 SVGs atuais do ribbon. Referência do Antes; não é um pacote novo desta rodada."
+    },
+    {
+      "id": "fluent-regular",
+      "nome": "Fluent UI · Regular",
+      "pacote": "Fluent UI System Icons",
+      "estilo": "Regular",
+      "versao": "1.1.348",
+      "licenca": "MIT",
+      "fonte": "https://github.com/microsoft/fluentui-system-icons",
+      "licencaArquivo": "licencas/fluentui-MIT.txt",
+      "referencia": false,
+      "resumo": "Fluent UI System Icons da Microsoft, estilo Regular: traço limpo de 24 px, cantos suaves e ampla cobertura de UI."
+    },
+    {
+      "id": "fluent-filled",
+      "nome": "Fluent UI · Filled",
+      "pacote": "Fluent UI System Icons",
+      "estilo": "Filled",
+      "versao": "1.1.348",
+      "licenca": "MIT",
+      "fonte": "https://github.com/microsoft/fluentui-system-icons",
+      "licencaArquivo": "licencas/fluentui-MIT.txt",
+      "referencia": false,
+      "resumo": "A versão preenchida do Fluent UI System Icons; mesma grade e mesmos nomes do Regular."
+    },
+    {
+      "id": "material-rounded",
+      "nome": "Material Symbols · Rounded",
+      "pacote": "Material Symbols",
+      "estilo": "Rounded",
+      "versao": "0.51.0",
+      "licenca": "Apache-2.0",
+      "fonte": "https://github.com/google/material-design-icons",
+      "licencaArquivo": "licencas/material-symbols-Apache-2.0.txt",
+      "referencia": false,
+      "resumo": "Material Symbols do Google, estilo Rounded: 24 px, cantos arredondados e leitura muito direta."
+    },
+    {
+      "id": "phosphor-regular",
+      "nome": "Phosphor · Regular",
+      "pacote": "Phosphor Icons",
+      "estilo": "Regular",
+      "versao": "2.1.1",
+      "licenca": "MIT",
+      "fonte": "https://github.com/phosphor-icons/phosphor-core",
+      "licencaArquivo": "licencas/phosphor-MIT.txt",
+      "referencia": false,
+      "resumo": "Phosphor Icons, estilo Regular: traço consistente de 24 px e metáforas generosas."
+    },
+    {
+      "id": "phosphor-duotone",
+      "nome": "Phosphor · Duotone",
+      "pacote": "Phosphor Icons",
+      "estilo": "Duotone",
+      "versao": "2.1.1",
+      "licenca": "MIT",
+      "fonte": "https://github.com/phosphor-icons/phosphor-core",
+      "licencaArquivo": "licencas/phosphor-MIT.txt",
+      "referencia": false,
+      "resumo": "Phosphor Icons, estilo Duotone: o segundo plano real do pacote, com opacidade interna de 20%."
+    },
+    {
+      "id": "tabler-outline",
+      "nome": "Tabler Icons · Outline",
+      "pacote": "Tabler Icons",
+      "estilo": "Outline",
+      "versao": "3.60.0",
+      "licenca": "MIT",
+      "fonte": "https://github.com/tabler/tabler-icons",
+      "licencaArquivo": "licencas/tabler-MIT.txt",
+      "referencia": false,
+      "resumo": "Tabler Icons, estilo Outline: grade 24 px com traço de 2 px e grande catálogo de produto."
+    }
+  ],
+  "licencas": [
+    {
+      "id": "fluent",
+      "nome": "Fluent UI System Icons",
+      "versao": "1.1.348",
+      "licenca": "MIT",
+      "fonte": "https://github.com/microsoft/fluentui-system-icons",
+      "fontePacote": "npm @fluentui/svg-icons@1.1.348",
+      "arquivo": "licencas/fluentui-MIT.txt",
+      "estilos": "Regular, Filled",
+      "obrigacoes": "MIT: manter copyright e permissão nos arquivos derivados."
+    },
+    {
+      "id": "material",
+      "nome": "Material Symbols",
+      "versao": "0.51.0",
+      "licenca": "Apache-2.0",
+      "fonte": "https://github.com/google/material-design-icons",
+      "fontePacote": "npm @material-symbols/svg-400@0.51.0 (wrapper marella)",
+      "arquivo": "licencas/material-symbols-Apache-2.0.txt",
+      "estilos": "Rounded",
+      "obrigacoes": "Apache-2.0: manter LICENSE e avisos; registrar alterações se feitas."
+    },
+    {
+      "id": "phosphor",
+      "nome": "Phosphor Icons",
+      "versao": "2.1.1",
+      "licenca": "MIT",
+      "fonte": "https://github.com/phosphor-icons/phosphor-core",
+      "fontePacote": "npm @phosphor-icons/core@2.1.1",
+      "arquivo": "licencas/phosphor-MIT.txt",
+      "estilos": "Regular, Duotone",
+      "obrigacoes": "MIT: manter copyright e permissão nos arquivos derivados."
+    },
+    {
+      "id": "tabler",
+      "nome": "Tabler Icons",
+      "versao": "3.60.0",
+      "licenca": "MIT",
+      "fonte": "https://github.com/tabler/tabler-icons",
+      "fontePacote": "npm @tabler/icons@3.60.0",
+      "arquivo": "licencas/tabler-MIT.txt",
+      "estilos": "Outline",
+      "obrigacoes": "MIT: manter copyright e permissão nos arquivos derivados."
+    },
+    {
+      "id": "bootstrap",
+      "nome": "Bootstrap Icons",
+      "versao": "1.13.1 via @iconify-json/bi 1.2.7",
+      "licenca": "MIT",
+      "fonte": "https://github.com/twbs/icons",
+      "fontePacote": "npm @iconify-json/bi@1.2.7 (conjunto atual do app)",
+      "arquivo": "licencas/bootstrap-icons-MIT.txt",
+      "estilos": "Atual (referência)",
+      "obrigacoes": "MIT: manter copyright e permissão; o conjunto atual do app já está coberto pelo NOTICE da raiz."
+    }
+  ],
+  "estilos": [
+    {
+      "id": "fluent-regular",
+      "nome": "Fluent UI · Regular",
+      "meta": {
+        "pacote": "Fluent UI System Icons",
+        "estilo": "Regular",
+        "versao": "1.1.348",
+        "licenca": "MIT",
+        "fonte": "https://github.com/microsoft/fluentui-system-icons",
+        "licencaArquivo": "licencas/fluentui-MIT.txt"
+      },
+      "arquivos": [
+        {
+          "comando": "template",
+          "arquivo": "icones/fluent-regular/slide_layout_24_regular.svg",
+          "icone": "slide_layout_24_regular",
+          "status": "substituicao",
+          "nota": "Layout de slide; o pacote não tem template de folha A4.",
+          "sha256": "80941210b4b092fdbd84e0545e7ce982ca84d09c88611f803d5c6297a6c9cfeb"
+        },
+        {
+          "comando": "texto-literal",
+          "arquivo": "icones/fluent-regular/text_font_24_regular.svg",
+          "icone": "text_font_24_regular",
+          "status": "direto",
+          "nota": "",
+          "sha256": "d2f66c02522c5a24c4e5004ab2c12d0ffe2186a9b4b52a88853196e88092a210"
+        },
+        {
+          "comando": "codigo-latex",
+          "arquivo": "icones/fluent-regular/document_code_24_regular.svg",
+          "icone": "document_code_24_regular",
+          "status": "direto",
+          "nota": "",
+          "sha256": "0d222368eaeba4ff5f4f72eb5b8425463dbee381a6bcc08396093098e7d1c99a"
+        },
+        {
+          "comando": "exemplo",
+          "arquivo": "icones/fluent-regular/document_arrow_down_24_regular.svg",
+          "icone": "document_arrow_down_24_regular",
+          "status": "substituicao",
+          "nota": "Documento com seta de carregar; o pacote não tem radar.",
+          "sha256": "66218346f2d70268482b16e36a07c63dc13781e526cc975ac808cfa20ca7dadc"
+        },
+        {
+          "comando": "exemplo-atividades",
+          "arquivo": "icones/fluent-regular/water_24_regular.svg",
+          "icone": "water_24_regular",
+          "status": "substituicao",
+          "nota": "Tema água; sem ciclo/atividade específica.",
+          "sha256": "2b91dbc72aca401ee48442423048d905957dc21c2d9d378189cfa9b73a28ec6b"
+        },
+        {
+          "comando": "limpar",
+          "arquivo": "icones/fluent-regular/eraser_24_regular.svg",
+          "icone": "eraser_24_regular",
+          "status": "direto",
+          "nota": "",
+          "sha256": "5bc27b947780e06728df97ef1b2bbfef739cff139bb66c7c072feafbe90b0116"
+        },
+        {
+          "comando": "autor-data",
+          "arquivo": "icones/fluent-regular/text_quote_24_regular.svg",
+          "icone": "text_quote_24_regular",
+          "status": "substituicao",
+          "nota": "Aspas de citação; não há par autor-ano.",
+          "sha256": "586bd281a103d01e7b473ef0b9cb017f1dbf11e77d40965d1923afbc343f14d3"
+        },
+        {
+          "comando": "numerico",
+          "arquivo": "icones/fluent-regular/text_number_list_ltr_24_regular.svg",
+          "icone": "text_number_list_ltr_24_regular",
+          "status": "direto",
+          "nota": "",
+          "sha256": "54857b9968e40a77d0aca8400a3860d8e6476ad78d5b3f2bcb2fcdd787b8d2bf"
+        },
+        {
+          "comando": "professor",
+          "arquivo": "icones/fluent-regular/presenter_24_regular.svg",
+          "icone": "presenter_24_regular",
+          "status": "direto",
+          "nota": "",
+          "sha256": "0c3c30c1aab262b4721e97efc6fdffcffca23b493a275b460a9910860cde0607"
+        },
+        {
+          "comando": "aluno",
+          "arquivo": "icones/fluent-regular/hat_graduation_24_regular.svg",
+          "icone": "hat_graduation_24_regular",
+          "status": "direto",
+          "nota": "",
+          "sha256": "68d7e68132ffd685b8bc74a956a7f498202ba03fe5cf22804aaa443ba2dffb0c"
+        },
+        {
+          "comando": "comparar",
+          "arquivo": "icones/fluent-regular/item_compare_24_regular.svg",
+          "icone": "item_compare_24_regular",
+          "status": "direto",
+          "nota": "",
+          "sha256": "b47534e81456d443beceaa5dc4923d034addf3a7264f89b582f58310fbff0c27"
+        },
+        {
+          "comando": "exercicios",
+          "arquivo": "icones/fluent-regular/clipboard_task_list_ltr_24_regular.svg",
+          "icone": "clipboard_task_list_ltr_24_regular",
+          "status": "direto",
+          "nota": "",
+          "sha256": "1d9b454f9b9d34a3528b45c7eea9e514ca857ddeed858b00b3fd4a1f777e70bf"
+        },
+        {
+          "comando": "texto-principal",
+          "arquivo": "icones/fluent-regular/document_text_24_regular.svg",
+          "icone": "document_text_24_regular",
+          "status": "direto",
+          "nota": "",
+          "sha256": "46d173dd6621d3a774269edddeee47bc964fbce8e93a38206b1f000cb28a8cb6"
+        },
+        {
+          "comando": "uma-coluna",
+          "arquivo": "icones/fluent-regular/text_column_one_wide_24_regular.svg",
+          "icone": "text_column_one_wide_24_regular",
+          "status": "direto",
+          "nota": "",
+          "sha256": "b0835fa44cfa8460bf58c48c34a2f7275feee55d0b504b7e9a33de2e15846e0e"
+        },
+        {
+          "comando": "duas-colunas",
+          "arquivo": "icones/fluent-regular/text_column_two_24_regular.svg",
+          "icone": "text_column_two_24_regular",
+          "status": "direto",
+          "nota": "",
+          "sha256": "13823e092d5176cef60f3eb643092f6a7e5c50c9d0e1706c4398673a4e32a010"
+        },
+        {
+          "comando": "dicas",
+          "arquivo": "icones/fluent-regular/lightbulb_24_regular.svg",
+          "icone": "lightbulb_24_regular",
+          "status": "direto",
+          "nota": "",
+          "sha256": "74c87b63a1607638cbff09bc28d1f947e8c25e44edb4ec646e06c8e31e35130e"
+        },
+        {
+          "comando": "resolucoes",
+          "arquivo": "icones/fluent-regular/checkmark_circle_24_regular.svg",
+          "icone": "checkmark_circle_24_regular",
+          "status": "direto",
+          "nota": "",
+          "sha256": "010b69c4f81f3188d77d75556df70929ff2f8b1749157f33764d9d8791b0723a"
+        },
+        {
+          "comando": "orientacoes",
+          "arquivo": "icones/fluent-regular/comment_text_24_regular.svg",
+          "icone": "comment_text_24_regular",
+          "status": "direto",
+          "nota": "",
+          "sha256": "e1ffe03d2f72e682b2ca88b365c3939c7cdffeea68cd830454ffc1acdb80c920"
+        },
+        {
+          "comando": "enunciados",
+          "arquivo": "icones/fluent-regular/document_question_mark_24_regular.svg",
+          "icone": "document_question_mark_24_regular",
+          "status": "direto",
+          "nota": "",
+          "sha256": "99e411879c3709faba1e7919e8e51e12ff7045110b42eef6381e18fdf1cf4726"
+        }
+      ]
+    },
+    {
+      "id": "fluent-filled",
+      "nome": "Fluent UI · Filled",
+      "meta": {
+        "pacote": "Fluent UI System Icons",
+        "estilo": "Filled",
+        "versao": "1.1.348",
+        "licenca": "MIT",
+        "fonte": "https://github.com/microsoft/fluentui-system-icons",
+        "licencaArquivo": "licencas/fluentui-MIT.txt"
+      },
+      "arquivos": [
+        {
+          "comando": "template",
+          "arquivo": "icones/fluent-filled/slide_layout_24_filled.svg",
+          "icone": "slide_layout_24_filled",
+          "status": "substituicao",
+          "nota": "Layout de slide; o pacote não tem template de folha A4.",
+          "sha256": "09db7f176e1f989d7cc8e6f52a14b57d455f99ecf7198f7bc33a55f341c162e7"
+        },
+        {
+          "comando": "texto-literal",
+          "arquivo": "icones/fluent-filled/text_font_24_filled.svg",
+          "icone": "text_font_24_filled",
+          "status": "direto",
+          "nota": "",
+          "sha256": "bd5b44b5efccd134be5c09ae25df682e3437aee6f6183b8f75b3d5653ccd3fac"
+        },
+        {
+          "comando": "codigo-latex",
+          "arquivo": "icones/fluent-filled/document_code_24_filled.svg",
+          "icone": "document_code_24_filled",
+          "status": "direto",
+          "nota": "",
+          "sha256": "2b0bc2fa74559fcb8a752e695937fcb8172c41d3b5ea6f436b61d982c5f5b042"
+        },
+        {
+          "comando": "exemplo",
+          "arquivo": "icones/fluent-filled/document_arrow_down_24_filled.svg",
+          "icone": "document_arrow_down_24_filled",
+          "status": "substituicao",
+          "nota": "Documento com seta de carregar; o pacote não tem radar.",
+          "sha256": "5c78161fa9da3057a08732654ddc66127a55316a745abf614c5c13cea4b67669"
+        },
+        {
+          "comando": "exemplo-atividades",
+          "arquivo": "icones/fluent-filled/water_24_filled.svg",
+          "icone": "water_24_filled",
+          "status": "substituicao",
+          "nota": "Tema água; sem ciclo/atividade específica.",
+          "sha256": "1062d5e64a885e46dbef6b68abc07302156540c5de9d1f2ee699a6dde5400f75"
+        },
+        {
+          "comando": "limpar",
+          "arquivo": "icones/fluent-filled/eraser_24_filled.svg",
+          "icone": "eraser_24_filled",
+          "status": "direto",
+          "nota": "",
+          "sha256": "e038bf3e550f3456389a74d3676a6167e905be87a855ac4bef37c0c6f118c27a"
+        },
+        {
+          "comando": "autor-data",
+          "arquivo": "icones/fluent-filled/text_quote_24_filled.svg",
+          "icone": "text_quote_24_filled",
+          "status": "substituicao",
+          "nota": "Aspas de citação; não há par autor-ano.",
+          "sha256": "11957467f0c67e7333602c0abca29176676eb87d2d6c7f3c4361a30d37efa52b"
+        },
+        {
+          "comando": "numerico",
+          "arquivo": "icones/fluent-filled/text_number_list_ltr_24_filled.svg",
+          "icone": "text_number_list_ltr_24_filled",
+          "status": "direto",
+          "nota": "",
+          "sha256": "b0dece2c96e2cc6b7b3560738d0ee709ec57316f1ce2d5147bd67d276968591a"
+        },
+        {
+          "comando": "professor",
+          "arquivo": "icones/fluent-filled/presenter_24_filled.svg",
+          "icone": "presenter_24_filled",
+          "status": "direto",
+          "nota": "",
+          "sha256": "744319ed7b03186b0e88e6ab6a16acd78d232511a4afdbe61efba090915e77c5"
+        },
+        {
+          "comando": "aluno",
+          "arquivo": "icones/fluent-filled/hat_graduation_24_filled.svg",
+          "icone": "hat_graduation_24_filled",
+          "status": "direto",
+          "nota": "",
+          "sha256": "24b8110478681e0b74a20cc5fecea0e536712281ecca55b5f20826d30ef2c620"
+        },
+        {
+          "comando": "comparar",
+          "arquivo": "icones/fluent-filled/item_compare_24_filled.svg",
+          "icone": "item_compare_24_filled",
+          "status": "direto",
+          "nota": "",
+          "sha256": "1188d04f0a502a3730416057455ba8266f23d2859b926e8731790b69ee921724"
+        },
+        {
+          "comando": "exercicios",
+          "arquivo": "icones/fluent-filled/clipboard_task_list_ltr_24_filled.svg",
+          "icone": "clipboard_task_list_ltr_24_filled",
+          "status": "direto",
+          "nota": "",
+          "sha256": "eb27f82eb32280f1eda2a3cd60c07ca68ba0c0c07798f93ebca8e578fe504676"
+        },
+        {
+          "comando": "texto-principal",
+          "arquivo": "icones/fluent-filled/document_text_24_filled.svg",
+          "icone": "document_text_24_filled",
+          "status": "direto",
+          "nota": "",
+          "sha256": "23030e40454fbc05213d194c858cb3be5cd8c12f62767618083c17b4c3a022e3"
+        },
+        {
+          "comando": "uma-coluna",
+          "arquivo": "icones/fluent-filled/text_column_one_wide_24_filled.svg",
+          "icone": "text_column_one_wide_24_filled",
+          "status": "direto",
+          "nota": "",
+          "sha256": "a204a2266803c1586d608c944546a8f6b771b31d787d9242781ca955a0f49207"
+        },
+        {
+          "comando": "duas-colunas",
+          "arquivo": "icones/fluent-filled/text_column_two_24_filled.svg",
+          "icone": "text_column_two_24_filled",
+          "status": "direto",
+          "nota": "",
+          "sha256": "a024dfb28c8ab9003b527d55a7032b81167fd53c032ff9877b7bcffcb639247c"
+        },
+        {
+          "comando": "dicas",
+          "arquivo": "icones/fluent-filled/lightbulb_24_filled.svg",
+          "icone": "lightbulb_24_filled",
+          "status": "direto",
+          "nota": "",
+          "sha256": "01b4e3b3682c3925f915eebc73b629e5181a20ca4a9719159b01b7dbb1357576"
+        },
+        {
+          "comando": "resolucoes",
+          "arquivo": "icones/fluent-filled/checkmark_circle_24_filled.svg",
+          "icone": "checkmark_circle_24_filled",
+          "status": "direto",
+          "nota": "",
+          "sha256": "c7aedd5e34858c4dc9335de3543a178a23b98ff45de0d5085cb90571eda398a4"
+        },
+        {
+          "comando": "orientacoes",
+          "arquivo": "icones/fluent-filled/comment_text_24_filled.svg",
+          "icone": "comment_text_24_filled",
+          "status": "direto",
+          "nota": "",
+          "sha256": "2d9bd0f8bafaf99077374310db4a59906869e79287f56cbda194545f309d1388"
+        },
+        {
+          "comando": "enunciados",
+          "arquivo": "icones/fluent-filled/document_question_mark_24_filled.svg",
+          "icone": "document_question_mark_24_filled",
+          "status": "direto",
+          "nota": "",
+          "sha256": "7bfa4c5da217e0e838faf922dd5a488894ff680f264918192d43897f07408006"
+        }
+      ]
+    },
+    {
+      "id": "material-rounded",
+      "nome": "Material Symbols · Rounded",
+      "meta": {
+        "pacote": "Material Symbols",
+        "estilo": "Rounded",
+        "versao": "0.51.0",
+        "licenca": "Apache-2.0",
+        "fonte": "https://github.com/google/material-design-icons",
+        "licencaArquivo": "licencas/material-symbols-Apache-2.0.txt"
+      },
+      "arquivos": [
+        {
+          "comando": "template",
+          "arquivo": "icones/material-rounded/dashboard_customize.svg",
+          "icone": "dashboard_customize",
+          "status": "substituicao",
+          "nota": "Grade de layouts; não é um template de folha A4.",
+          "sha256": "06c5583eb371ffbad2588d0c2484c509918993eb6736eae07d5920cd22047904"
+        },
+        {
+          "comando": "texto-literal",
+          "arquivo": "icones/material-rounded/text_fields.svg",
+          "icone": "text_fields",
+          "status": "direto",
+          "nota": "",
+          "sha256": "0a1d0041c8a1306da595db1ba766e79fdad8463f11bb6219c82090ca4fcb1ec8"
+        },
+        {
+          "comando": "codigo-latex",
+          "arquivo": "icones/material-rounded/code.svg",
+          "icone": "code",
+          "status": "direto",
+          "nota": "",
+          "sha256": "39b089aac177cc7340a65c049154037bcbfa952c0fedcfa91b67a9b732af0859"
+        },
+        {
+          "comando": "exemplo",
+          "arquivo": "icones/material-rounded/radar.svg",
+          "icone": "radar",
+          "status": "substituicao",
+          "nota": "Radar é o tema do exemplo; não há ação de carregar.",
+          "sha256": "289f84fbbf52a2acf067725a66f7f5c1cbabd99a3fa0820681fbe622b1fc0f0a"
+        },
+        {
+          "comando": "exemplo-atividades",
+          "arquivo": "icones/material-rounded/water_drop.svg",
+          "icone": "water_drop",
+          "status": "substituicao",
+          "nota": "Gota d’água; sem ciclo/atividade.",
+          "sha256": "4d514106d81a3086e4de436c3f070ab29840c4f243c8bb856df075f1f2ab9703"
+        },
+        {
+          "comando": "limpar",
+          "arquivo": "icones/material-rounded/ink_eraser.svg",
+          "icone": "ink_eraser",
+          "status": "direto",
+          "nota": "",
+          "sha256": "3c78b1a2ac9b38ed4b5b21e9ccf8b82c39540485d5c792ac13a09b2cfbfac4d8"
+        },
+        {
+          "comando": "autor-data",
+          "arquivo": "icones/material-rounded/format_quote.svg",
+          "icone": "format_quote",
+          "status": "substituicao",
+          "nota": "Aspas de citação; não há par autor-ano.",
+          "sha256": "b6ca32460c2d5efa922af21309bcdb379fc1e4b236ffe2a650f5ee6e80e3eccc"
+        },
+        {
+          "comando": "numerico",
+          "arquivo": "icones/material-rounded/format_list_numbered.svg",
+          "icone": "format_list_numbered",
+          "status": "direto",
+          "nota": "",
+          "sha256": "e0cbafc7995a3aaee3fb0569824d1ae36a185cc1fb3a7e0bb0fbef299c5041a1"
+        },
+        {
+          "comando": "professor",
+          "arquivo": "icones/material-rounded/co_present.svg",
+          "icone": "co_present",
+          "status": "direto",
+          "nota": "",
+          "sha256": "71dea94e561ade1ba019a9ff24ee2c50b8f7b76606c1656bbbde0ce983fc4798"
+        },
+        {
+          "comando": "aluno",
+          "arquivo": "icones/material-rounded/school.svg",
+          "icone": "school",
+          "status": "direto",
+          "nota": "",
+          "sha256": "ab549a0b961a95b19b6e4b3e11e27ffa7150972520cf5fe5e8a224ebcede6602"
+        },
+        {
+          "comando": "comparar",
+          "arquivo": "icones/material-rounded/compare.svg",
+          "icone": "compare",
+          "status": "direto",
+          "nota": "",
+          "sha256": "86ab5adefe693c06a351a86f4e36d937d54d82e33910aa49b950aa05a20e6e67"
+        },
+        {
+          "comando": "exercicios",
+          "arquivo": "icones/material-rounded/checklist.svg",
+          "icone": "checklist",
+          "status": "direto",
+          "nota": "",
+          "sha256": "6cd95e9128aa1da240a756c9dcf49dd6c3a90a4b832b497035972277925f620c"
+        },
+        {
+          "comando": "texto-principal",
+          "arquivo": "icones/material-rounded/article.svg",
+          "icone": "article",
+          "status": "direto",
+          "nota": "",
+          "sha256": "f1fcbf1455d673182259584eb0aa0a916dc381ca305d849526f67520ed6e4eb3"
+        },
+        {
+          "comando": "uma-coluna",
+          "arquivo": "icones/material-rounded/view_agenda.svg",
+          "icone": "view_agenda",
+          "status": "direto",
+          "nota": "",
+          "sha256": "ae1e2d0158bc1a84d39b87091d5895e21459aaa22fccb18d8fdd19fe5f684f17"
+        },
+        {
+          "comando": "duas-colunas",
+          "arquivo": "icones/material-rounded/view_column_2.svg",
+          "icone": "view_column_2",
+          "status": "direto",
+          "nota": "",
+          "sha256": "18ddf5c2c4e59e0fee0256e042cbf1ad5402f91b3ee0754da431d9a43f41437d"
+        },
+        {
+          "comando": "dicas",
+          "arquivo": "icones/material-rounded/lightbulb.svg",
+          "icone": "lightbulb",
+          "status": "direto",
+          "nota": "",
+          "sha256": "032ece7149be44b5b01f0c37016394f64881f15542fb67eafb4c81d61d0bb0be"
+        },
+        {
+          "comando": "resolucoes",
+          "arquivo": "icones/material-rounded/task_alt.svg",
+          "icone": "task_alt",
+          "status": "direto",
+          "nota": "",
+          "sha256": "068bdc21ac632b4f130d4d5c1b3ca02c5d87ab9ef095164680acd16e9d6abe67"
+        },
+        {
+          "comando": "orientacoes",
+          "arquivo": "icones/material-rounded/chat.svg",
+          "icone": "chat",
+          "status": "direto",
+          "nota": "",
+          "sha256": "cd77c702616cd3c77a5e8e61322ef1a8c9497f42b8c34f6f4188e2ae01b98a1a"
+        },
+        {
+          "comando": "enunciados",
+          "arquivo": "icones/material-rounded/quiz.svg",
+          "icone": "quiz",
+          "status": "direto",
+          "nota": "",
+          "sha256": "a469efab1f1d5eb344ce8e910bfe4a0b41ef8da552751b1e79315ccfc122c50d"
+        }
+      ]
+    },
+    {
+      "id": "phosphor-regular",
+      "nome": "Phosphor · Regular",
+      "meta": {
+        "pacote": "Phosphor Icons",
+        "estilo": "Regular",
+        "versao": "2.1.1",
+        "licenca": "MIT",
+        "fonte": "https://github.com/phosphor-icons/phosphor-core",
+        "licencaArquivo": "licencas/phosphor-MIT.txt"
+      },
+      "arquivos": [
+        {
+          "comando": "template",
+          "arquivo": "icones/phosphor-regular/layout.svg",
+          "icone": "layout",
+          "status": "substituicao",
+          "nota": "Layout genérico; não há template de folha A4.",
+          "sha256": "7436c160d3f420240b3efa5b2c156ee7e8ca850222b2f98d26c50418b1921b0c"
+        },
+        {
+          "comando": "texto-literal",
+          "arquivo": "icones/phosphor-regular/text-aa.svg",
+          "icone": "text-aa",
+          "status": "direto",
+          "nota": "",
+          "sha256": "e964560ce335191f6bfc660ee8be894d6459561516152f9fceaddb0b8d00b0d2"
+        },
+        {
+          "comando": "codigo-latex",
+          "arquivo": "icones/phosphor-regular/code.svg",
+          "icone": "code",
+          "status": "direto",
+          "nota": "",
+          "sha256": "882462ff89cc7b864cb2af1a3a2660bd796f01bdac35b6d4cff7c131fb74e3dc"
+        },
+        {
+          "comando": "exemplo",
+          "arquivo": "icones/phosphor-regular/file-arrow-down.svg",
+          "icone": "file-arrow-down",
+          "status": "substituicao",
+          "nota": "Documento com seta; o pacote não tem radar.",
+          "sha256": "b08faaac9a2dae480b6f1decd2133ee2489450393191b0eb9490d47aeabf6d91"
+        },
+        {
+          "comando": "exemplo-atividades",
+          "arquivo": "icones/phosphor-regular/drop.svg",
+          "icone": "drop",
+          "status": "substituicao",
+          "nota": "Gota; sem ciclo/atividade.",
+          "sha256": "2b5396d046ce74fc645c6064226dd4875cf5e98eb1c7372611bf069f1adbc5aa"
+        },
+        {
+          "comando": "limpar",
+          "arquivo": "icones/phosphor-regular/eraser.svg",
+          "icone": "eraser",
+          "status": "direto",
+          "nota": "",
+          "sha256": "3e2e2a1f466051a32abed16cd8e6eadf30f9c560aeb6dcf2545f9c8a95ddfdef"
+        },
+        {
+          "comando": "autor-data",
+          "arquivo": "icones/phosphor-regular/quotes.svg",
+          "icone": "quotes",
+          "status": "substituicao",
+          "nota": "Aspas; sem par autor-ano.",
+          "sha256": "e6afaa07d488b94413b5edbbe813d45fa8db5b6c9269a4de3b20bdae77d8a142"
+        },
+        {
+          "comando": "numerico",
+          "arquivo": "icones/phosphor-regular/list-numbers.svg",
+          "icone": "list-numbers",
+          "status": "direto",
+          "nota": "",
+          "sha256": "fe27bfeb346c8ffd2ca61805d800f60c58b2cd0512e7d58f1b8ccffdad777ccc"
+        },
+        {
+          "comando": "professor",
+          "arquivo": "icones/phosphor-regular/chalkboard-teacher.svg",
+          "icone": "chalkboard-teacher",
+          "status": "direto",
+          "nota": "",
+          "sha256": "d8c1d88f30260ce8cdf465e7d0804caee9b996932c23cc240ed9652ad9fc750f"
+        },
+        {
+          "comando": "aluno",
+          "arquivo": "icones/phosphor-regular/graduation-cap.svg",
+          "icone": "graduation-cap",
+          "status": "direto",
+          "nota": "",
+          "sha256": "855b9f61c75900768c0265f671456554215e37b5bf15af9afa7acef36ec31c48"
+        },
+        {
+          "comando": "comparar",
+          "arquivo": "icones/phosphor-regular/git-diff.svg",
+          "icone": "git-diff",
+          "status": "direto",
+          "nota": "",
+          "sha256": "13d5a29175f0a07b7172a344b29a0c5596888af122238779eef283a7b1a6035d"
+        },
+        {
+          "comando": "exercicios",
+          "arquivo": "icones/phosphor-regular/list-checks.svg",
+          "icone": "list-checks",
+          "status": "direto",
+          "nota": "",
+          "sha256": "b2d11fc95de627d6abe9feeced5f7e0cdce3ccdf8d9f9d2334d596b8b5cc5cc4"
+        },
+        {
+          "comando": "texto-principal",
+          "arquivo": "icones/phosphor-regular/file-text.svg",
+          "icone": "file-text",
+          "status": "direto",
+          "nota": "",
+          "sha256": "9a580a038cce9f6dd223597864abe1b5c5c03bf8176d2f7171574598468b16f7"
+        },
+        {
+          "comando": "uma-coluna",
+          "arquivo": "icones/phosphor-regular/article.svg",
+          "icone": "article",
+          "status": "substituicao",
+          "nota": "Artigo em coluna; não indica A4.",
+          "sha256": "25d8411c49a9f4b7ddfcb592dab55be0f817c53908f96b3012681bc1e19cc207"
+        },
+        {
+          "comando": "duas-colunas",
+          "arquivo": "icones/phosphor-regular/columns.svg",
+          "icone": "columns",
+          "status": "direto",
+          "nota": "",
+          "sha256": "8b4196e037ffb15d68f031b437fa081c6c1907e17ca58225bdf6e3bd6c4e1ecd"
+        },
+        {
+          "comando": "dicas",
+          "arquivo": "icones/phosphor-regular/lightbulb.svg",
+          "icone": "lightbulb",
+          "status": "direto",
+          "nota": "",
+          "sha256": "b61e4d9685a1d74e579a7dbbe0d5222bdf8dcdcaf5b67825a17ff45363e4fadd"
+        },
+        {
+          "comando": "resolucoes",
+          "arquivo": "icones/phosphor-regular/check-square.svg",
+          "icone": "check-square",
+          "status": "direto",
+          "nota": "",
+          "sha256": "69fc9a39cab4af71874d4cc56eaa6d8943962f2619f5c9a7e2e38d01e232c928"
+        },
+        {
+          "comando": "orientacoes",
+          "arquivo": "icones/phosphor-regular/chat-text.svg",
+          "icone": "chat-text",
+          "status": "direto",
+          "nota": "",
+          "sha256": "efdb68b49cb030dcc6d04abf6f4e9368a0a9e7870d0145e62badcc99e58ca288"
+        },
+        {
+          "comando": "enunciados",
+          "arquivo": "icones/phosphor-regular/question.svg",
+          "icone": "question",
+          "status": "direto",
+          "nota": "",
+          "sha256": "fd9a87cfce2abaa9113058be90e5281da58f665e2185974b80c7425d5c7fe2d6"
+        }
+      ]
+    },
+    {
+      "id": "phosphor-duotone",
+      "nome": "Phosphor · Duotone",
+      "meta": {
+        "pacote": "Phosphor Icons",
+        "estilo": "Duotone",
+        "versao": "2.1.1",
+        "licenca": "MIT",
+        "fonte": "https://github.com/phosphor-icons/phosphor-core",
+        "licencaArquivo": "licencas/phosphor-MIT.txt"
+      },
+      "arquivos": [
+        {
+          "comando": "template",
+          "arquivo": "icones/phosphor-duotone/layout-duotone.svg",
+          "icone": "layout-duotone",
+          "status": "substituicao",
+          "nota": "Layout genérico; não há template de folha A4.",
+          "sha256": "f8d0876ac047847e913ad4de06f2c44a88bdc7b583538808757b47857f87af62"
+        },
+        {
+          "comando": "texto-literal",
+          "arquivo": "icones/phosphor-duotone/text-aa-duotone.svg",
+          "icone": "text-aa-duotone",
+          "status": "direto",
+          "nota": "",
+          "sha256": "edf4791e1426a24710e6c1ddb207be6012428b2f6cf9147fc9af13bbd20a5e3f"
+        },
+        {
+          "comando": "codigo-latex",
+          "arquivo": "icones/phosphor-duotone/code-duotone.svg",
+          "icone": "code-duotone",
+          "status": "direto",
+          "nota": "",
+          "sha256": "bafb91fe5a241756d0102490d48d7146c74e81831414a6f6d3792835c5f65ed1"
+        },
+        {
+          "comando": "exemplo",
+          "arquivo": "icones/phosphor-duotone/file-arrow-down-duotone.svg",
+          "icone": "file-arrow-down-duotone",
+          "status": "substituicao",
+          "nota": "Documento com seta; o pacote não tem radar.",
+          "sha256": "7f2c0548fa37584b244036410fc8e3923bf1cd1aa17bbef03aeb45dfecf44478"
+        },
+        {
+          "comando": "exemplo-atividades",
+          "arquivo": "icones/phosphor-duotone/drop-duotone.svg",
+          "icone": "drop-duotone",
+          "status": "substituicao",
+          "nota": "Gota; sem ciclo/atividade.",
+          "sha256": "b263461c657b14c1c9c1e845e05e71d73afac85260c23bfe34b28901788b3286"
+        },
+        {
+          "comando": "limpar",
+          "arquivo": "icones/phosphor-duotone/eraser-duotone.svg",
+          "icone": "eraser-duotone",
+          "status": "direto",
+          "nota": "",
+          "sha256": "b462fc2b65ae9854ba1e3d6fdcce43fc742f513bb9449e61599965b388fe8331"
+        },
+        {
+          "comando": "autor-data",
+          "arquivo": "icones/phosphor-duotone/quotes-duotone.svg",
+          "icone": "quotes-duotone",
+          "status": "substituicao",
+          "nota": "Aspas; sem par autor-ano.",
+          "sha256": "e8a6b1fe1264c19c614c443871723b822d79a8d8a3af9438b1d4b0a260429380"
+        },
+        {
+          "comando": "numerico",
+          "arquivo": "icones/phosphor-duotone/list-numbers-duotone.svg",
+          "icone": "list-numbers-duotone",
+          "status": "direto",
+          "nota": "",
+          "sha256": "51abf7bb36df214016951acdf3491f4bff71fbf5b9780a8b394e9cc53bae823f"
+        },
+        {
+          "comando": "professor",
+          "arquivo": "icones/phosphor-duotone/chalkboard-teacher-duotone.svg",
+          "icone": "chalkboard-teacher-duotone",
+          "status": "direto",
+          "nota": "",
+          "sha256": "ec93e29be713c98465a4e3ad1c9def799f353bcea0609bdccce39f6caa7897bd"
+        },
+        {
+          "comando": "aluno",
+          "arquivo": "icones/phosphor-duotone/graduation-cap-duotone.svg",
+          "icone": "graduation-cap-duotone",
+          "status": "direto",
+          "nota": "",
+          "sha256": "83f2327ca5d41d02b601b41a7d127961890c4495e7dfd1c5ccdd77c5c3eee5f2"
+        },
+        {
+          "comando": "comparar",
+          "arquivo": "icones/phosphor-duotone/git-diff-duotone.svg",
+          "icone": "git-diff-duotone",
+          "status": "direto",
+          "nota": "",
+          "sha256": "8681483d50dca2d393c4fabf7fbfb1cd2fceec587f6582a0038c221d1a7569a7"
+        },
+        {
+          "comando": "exercicios",
+          "arquivo": "icones/phosphor-duotone/list-checks-duotone.svg",
+          "icone": "list-checks-duotone",
+          "status": "direto",
+          "nota": "",
+          "sha256": "aa71967b96fc44f2e40fabf3b297e333925c994cc22a2da2177980b7eea5a55e"
+        },
+        {
+          "comando": "texto-principal",
+          "arquivo": "icones/phosphor-duotone/file-text-duotone.svg",
+          "icone": "file-text-duotone",
+          "status": "direto",
+          "nota": "",
+          "sha256": "6b0867a397af11f3c0a66091a4e17e3c172a42f48812ba99fc8157d9093cb7ea"
+        },
+        {
+          "comando": "uma-coluna",
+          "arquivo": "icones/phosphor-duotone/article-duotone.svg",
+          "icone": "article-duotone",
+          "status": "substituicao",
+          "nota": "Artigo em coluna; não indica A4.",
+          "sha256": "c2c8310ce3fab4bc8bb3a1998814d037e50ad631a79aabdf00deec5162816eff"
+        },
+        {
+          "comando": "duas-colunas",
+          "arquivo": "icones/phosphor-duotone/columns-duotone.svg",
+          "icone": "columns-duotone",
+          "status": "direto",
+          "nota": "",
+          "sha256": "1290d2c1552abd7833309a47a8dc150674f834d45c85e0e5fbab64006765fe8a"
+        },
+        {
+          "comando": "dicas",
+          "arquivo": "icones/phosphor-duotone/lightbulb-duotone.svg",
+          "icone": "lightbulb-duotone",
+          "status": "direto",
+          "nota": "",
+          "sha256": "498e42a870d662fd36e7dba9b53fc82c3cdbe05452ad0534f3de8033dd07a2a6"
+        },
+        {
+          "comando": "resolucoes",
+          "arquivo": "icones/phosphor-duotone/check-square-duotone.svg",
+          "icone": "check-square-duotone",
+          "status": "direto",
+          "nota": "",
+          "sha256": "a3d0750f54db82659ffa0b66daf3a06b7b79680843b1018c2051984c03a23b24"
+        },
+        {
+          "comando": "orientacoes",
+          "arquivo": "icones/phosphor-duotone/chat-text-duotone.svg",
+          "icone": "chat-text-duotone",
+          "status": "direto",
+          "nota": "",
+          "sha256": "f84ad7bc571555c94dd89282b34e1174ee4d58a2c3246ba84f85ef7023204c6e"
+        },
+        {
+          "comando": "enunciados",
+          "arquivo": "icones/phosphor-duotone/question-duotone.svg",
+          "icone": "question-duotone",
+          "status": "direto",
+          "nota": "",
+          "sha256": "af995bac28b5f0007c9ff20cf23351dba0a8c07cea55868cd8b65056bc103515"
+        }
+      ]
+    },
+    {
+      "id": "tabler-outline",
+      "nome": "Tabler Icons · Outline",
+      "meta": {
+        "pacote": "Tabler Icons",
+        "estilo": "Outline",
+        "versao": "3.60.0",
+        "licenca": "MIT",
+        "fonte": "https://github.com/tabler/tabler-icons",
+        "licencaArquivo": "licencas/tabler-MIT.txt"
+      },
+      "arquivos": [
+        {
+          "comando": "template",
+          "arquivo": "icones/tabler-outline/template.svg",
+          "icone": "template",
+          "status": "direto",
+          "nota": "",
+          "sha256": "f3533b7cf7e5f3c065d9d14255956b85c1ee584e2d4f381e28ae8070560e7dea"
+        },
+        {
+          "comando": "texto-literal",
+          "arquivo": "icones/tabler-outline/typography.svg",
+          "icone": "typography",
+          "status": "direto",
+          "nota": "",
+          "sha256": "ccf0ac7285d7f0e5bddd9a740752f5702365563cdb6146f4f263389ff80bef5e"
+        },
+        {
+          "comando": "codigo-latex",
+          "arquivo": "icones/tabler-outline/code.svg",
+          "icone": "code",
+          "status": "direto",
+          "nota": "",
+          "sha256": "5346a2b3e357ae031abe7b4c256869099dfb63dcfc7866114fa2805c8a45deb3"
+        },
+        {
+          "comando": "exemplo",
+          "arquivo": "icones/tabler-outline/radar-2.svg",
+          "icone": "radar-2",
+          "status": "substituicao",
+          "nota": "Radar é o tema do exemplo; não há ação de carregar.",
+          "sha256": "a5cb5fbc4203a3aa83f9a75ec85aab572633fffb5b2c37311b9431efa4fdf64e"
+        },
+        {
+          "comando": "exemplo-atividades",
+          "arquivo": "icones/tabler-outline/droplet.svg",
+          "icone": "droplet",
+          "status": "substituicao",
+          "nota": "Gota; sem ciclo/atividade.",
+          "sha256": "89b0dc7bb91621af27adb3bdbe8a71644c9632777aa6e3126ea8807a15aa93e7"
+        },
+        {
+          "comando": "limpar",
+          "arquivo": "icones/tabler-outline/eraser.svg",
+          "icone": "eraser",
+          "status": "direto",
+          "nota": "",
+          "sha256": "d90328e5924d41e41e2c16e78e181f8afec6c030b7326b8ae1e3964af9c84527"
+        },
+        {
+          "comando": "autor-data",
+          "arquivo": "icones/tabler-outline/quote.svg",
+          "icone": "quote",
+          "status": "substituicao",
+          "nota": "Aspas; sem par autor-ano.",
+          "sha256": "556588828cc273bd558e9a295aba2a434ecb456ae0a0de4df29bde428bb55a21"
+        },
+        {
+          "comando": "numerico",
+          "arquivo": "icones/tabler-outline/list-numbers.svg",
+          "icone": "list-numbers",
+          "status": "direto",
+          "nota": "",
+          "sha256": "979530bcf6db69ff4421a8ba8b916f8d2dab7ccc79b81e53d89cfac4827b373c"
+        },
+        {
+          "comando": "professor",
+          "arquivo": "icones/tabler-outline/chalkboard-teacher.svg",
+          "icone": "chalkboard-teacher",
+          "status": "direto",
+          "nota": "",
+          "sha256": "3a78b6c3bf1387e01a985337a283a27d61f0321667ddb13fdd50147259ad6355"
+        },
+        {
+          "comando": "aluno",
+          "arquivo": "icones/tabler-outline/school.svg",
+          "icone": "school",
+          "status": "substituicao",
+          "nota": "Prédio escolar; o pacote não tem capelo/estudante.",
+          "sha256": "bed5db477b9e4b857ae8eee4251e7d235814ee1b5abfcd1aa41786dbc4c53e75"
+        },
+        {
+          "comando": "comparar",
+          "arquivo": "icones/tabler-outline/git-compare.svg",
+          "icone": "git-compare",
+          "status": "direto",
+          "nota": "",
+          "sha256": "dadc6f273748a415d84c3d362a8f3e068aedaacbe748167b458b473b79dceca5"
+        },
+        {
+          "comando": "exercicios",
+          "arquivo": "icones/tabler-outline/checklist.svg",
+          "icone": "checklist",
+          "status": "direto",
+          "nota": "",
+          "sha256": "b45866d7f9af810ca0245c91ed8476172616c4dcc6904f2a0f0812ea5002094e"
+        },
+        {
+          "comando": "texto-principal",
+          "arquivo": "icones/tabler-outline/file-text.svg",
+          "icone": "file-text",
+          "status": "direto",
+          "nota": "",
+          "sha256": "12e8c1a05fe3c14fb9f44e98145afa96c14ee0d9dddfdd69b75c53c31486cae8"
+        },
+        {
+          "comando": "uma-coluna",
+          "arquivo": "icones/tabler-outline/columns-1.svg",
+          "icone": "columns-1",
+          "status": "direto",
+          "nota": "",
+          "sha256": "d62634dd69576bfe2a8de496c3606cac41b838bd2a92f431f5d656fe32b78248"
+        },
+        {
+          "comando": "duas-colunas",
+          "arquivo": "icones/tabler-outline/columns-2.svg",
+          "icone": "columns-2",
+          "status": "direto",
+          "nota": "",
+          "sha256": "4bb4854b070ab4349d273b12b7ca424ae49b9f627379e60afda3493a1ea5104c"
+        },
+        {
+          "comando": "dicas",
+          "arquivo": "icones/tabler-outline/bulb.svg",
+          "icone": "bulb",
+          "status": "direto",
+          "nota": "",
+          "sha256": "ecbb1219b1f096468aaeaf5095e71dadc75e37f23c5f91fb535c9cd2aa74095a"
+        },
+        {
+          "comando": "resolucoes",
+          "arquivo": "icones/tabler-outline/checkbox.svg",
+          "icone": "checkbox",
+          "status": "direto",
+          "nota": "",
+          "sha256": "6420d831dfe55992360e7712b409187ea0bfc353ce9a538f6b2c632099452230"
+        },
+        {
+          "comando": "orientacoes",
+          "arquivo": "icones/tabler-outline/message-2.svg",
+          "icone": "message-2",
+          "status": "direto",
+          "nota": "",
+          "sha256": "c17d3c91f77f51eaf9cf9174f724c6508fec8e7000cec32c3df8f57471fa8716"
+        },
+        {
+          "comando": "enunciados",
+          "arquivo": "icones/tabler-outline/help.svg",
+          "icone": "help",
+          "status": "direto",
+          "nota": "",
+          "sha256": "c135ecaa738f25d050ba5c62a7e8933e28c21229a5806cdd19f16d8f6e957b67"
+        }
+      ]
+    }
+  ]
+}
