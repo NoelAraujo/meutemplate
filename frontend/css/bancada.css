@@ -266,6 +266,7 @@
  .barra-folha-latex .nav-paginas-btn{width:28px;height:28px}
  @media screen and (min-width:681px){
   :root[data-bancada="sim"][data-modo-latex="sim"] .app{grid-template-rows:44px minmax(0,1fr)}
+  :root[data-bancada="sim"][data-modo-latex="sim"] .app>:is(.trilho-foco,.painel-esq){grid-row:1 / span 2}
   :root[data-bancada="sim"][data-modo-latex="sim"] .app>.painel-latex{grid-area:1 / 3 / span 2}
   :root[data-bancada="sim"][data-modo-latex="sim"] .app>.barra-folha-latex{grid-area:1 / 4}
   :root[data-bancada="sim"][data-modo-latex="sim"] .app>.area{grid-area:2 / 4}
