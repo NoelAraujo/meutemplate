@@ -29,9 +29,10 @@ def testar(navegador):
         blocos = [b for b in doc['blocks'] if b['dados'].get('posLatex')]
         inicio = next(b for b in blocos if b['dados'].get('texto', '').startswith('A long title'))
         par = inicio['dados']['posLatex']['par']
-        titulo_linhas = [b for b in blocos if b['dados']['posLatex'].get('par') == par]
-        assert len(titulo_linhas) > 1
-        assert all(b['dados']['posLatex']['glifos'] for b in titulo_linhas)
+        # Um parágrafo é um bloco só; as linhas impressas são suas peças.
+        pecas = inicio['dados']['posLatex'].get('pecas') or []
+        assert len(pecas) > 1, inicio['dados']['posLatex']
+        assert all(p.get('glifos') for p in pecas)
         assert editor['texto_do_editor'](pagina) == fonte
         for antes, depois in [(titulo, 'Colocando um texto aqui'), ('Part} and', 'Etapa')]:
             inicio = editor['texto_do_editor'](pagina).index(antes)
@@ -41,7 +42,9 @@ def testar(navegador):
         folha = editor['texto_da_folha'](pagina)
         assert 'Part I' in folha and 'Colocando um texto aqui' in folha and 'last word' not in folha, folha
         assert 'Etapa' in folha and 'and Part' in folha, folha
-        final = next(b for b in blocos if b['dados'].get('texto') == 'and Part')
+        # O texto mudou na edição anterior: relê o documento. O primeiro 'Part' que sobrou é o último.
+        blocos = [b for b in editor['documento'](pagina)['blocks'] if b['dados'].get('posLatex')]
+        final = next(b for b in blocos if b['dados'].get('texto', '').endswith('and Part'))
         editor['editar_na_folha'](pagina, final['id'], 'texto', 'Part', 'Final')
         esperado = fonte.replace(titulo, 'Colocando um texto aqui').replace('Part} and Part', 'Etapa} and Final')
         assert editor['texto_do_editor'](pagina) == esperado, editor['texto_do_editor'](pagina)
