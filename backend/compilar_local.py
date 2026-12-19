@@ -151,7 +151,10 @@ def measure(root, principal):
 
 def instrumentar_fonte(source):
     """Injeta a captura de páginas sem alterar o preâmbulo original."""
-    return source.replace(b'\\begin{document}', br"""
+    return source.replace(b'\\begin{document}', INJECAO, 1)
+
+
+INJECAO_BASE = br"""
 \directlua{dofile("/capture.lua")}
 \AddToHook{shipout/before}{\directlua{dumpbox()}}
 \begin{document}\makeatletter
@@ -161,7 +164,9 @@ def instrumentar_fonte(source):
 \def\Gin@setfile#1#2#3{\MTsetfile{#1}{#2}{#3}%
 \directlua{table.insert(imagesMT,{name="\luaescapestring{#3}",w=\number\Gin@req@width,h=\number\Gin@req@height})}}}
 \makeatother
-""", 1)
+"""
+# Linhas acrescentadas: o capture.lua desconta isso das linhas SyncTeX do arquivo principal.
+INJECAO = INJECAO_BASE + b'\\directlua{if descontarLinhasMT then descontarLinhasMT(%d) end}' % (INJECAO_BASE.count(b'\n'))
 
 
 def extrair_paginas(source, capture):
