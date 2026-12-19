@@ -274,12 +274,55 @@ export function criarBarraDeFormato({ paginas, area, aoTrocarFonte }: OpcoesBarr
     if (!menuLacuna || !botaoLacuna) return;
     menuLacuna.hidden = true; botaoLacuna.setAttribute('aria-expanded', 'false');
   }
-  /** `aria-expanded` e o atributo da raiz juntos: o CSS lê o da raiz (um `:root:has()` custava ~4 ms por mutação do DOM). */
+  let ancoraRibbon: HTMLButtonElement | null = null;
+  /** Mantém o estado no botão de origem e na raiz para o CSS. */
   function marcarFontesAbertas(aberto: boolean): void {
-    seletorFonte.setAttribute('aria-expanded', String(aberto));
+    seletorFonte.setAttribute('aria-expanded', String(aberto && !ancoraRibbon));
+    ancoraRibbon?.setAttribute('aria-expanded', String(aberto));
     document.documentElement.toggleAttribute('data-fontes-abertas', aberto);
   }
-  function fecharFontes(): void { menuFontes.hidden = true; marcarFontesAbertas(false); }
+  function fecharFontes(): void {
+    menuFontes.hidden = true;
+    marcarFontesAbertas(false);
+    ancoraRibbon = null;
+    barra.removeAttribute('data-fontes-ribbon');
+    menuFontes.style.removeProperty('left');
+    menuFontes.style.removeProperty('top');
+    menuFontes.style.removeProperty('max-height');
+  }
+  function posicionarFontesRibbon(): void {
+    if (!ancoraRibbon) return;
+    const r = ancoraRibbon.getBoundingClientRect();
+    const faixa = ancoraRibbon.closest('.ribbon-faixa')?.getBoundingClientRect();
+    if (!r.width || !faixa || r.right <= faixa.left || r.left >= faixa.right) {
+      fecharFontes();
+      return;
+    }
+    menuFontes.style.left = Math.max(6, Math.min(r.left, innerWidth - menuFontes.offsetWidth - 6)) + 'px';
+    menuFontes.style.top = (r.bottom + 6) + 'px';
+    menuFontes.style.maxHeight = Math.max(0, innerHeight - r.bottom - 12) + 'px';
+  }
+  seletorFonte.addEventListener('meutemplate:fontes-ribbon', e => {
+    const botao = (e as CustomEvent<HTMLButtonElement>).detail;
+    if (botao === ancoraRibbon) { fecharFontes(); return; }
+    if (barra.hidden || seletorFonte.hidden || botao.disabled) return;
+    fecharLacuna();
+    ancoraRibbon = botao;
+    barra.setAttribute('data-fontes-ribbon', '');
+    menuFontes.hidden = false;
+    marcarFontesAbertas(true);
+    posicionarFontesRibbon();
+  });
+  window.addEventListener('resize', posicionarFontesRibbon);
+  document.addEventListener('scroll', e => {
+    if (ancoraRibbon && e.target instanceof Element && e.target.contains(ancoraRibbon)) posicionarFontesRibbon();
+  }, true);
+  document.addEventListener('keydown', e => {
+    if (ancoraRibbon && e.key === 'Escape') {
+      e.preventDefault();
+      fecharFontes();
+    }
+  }, true);
   function atualizarPerfilFonte(): void {
     seletorFonte.hidden = !permiteFonteInline(document.documentElement.dataset.perfilDocumento);
     if (seletorFonte.hidden) fecharFontes();
@@ -378,7 +421,7 @@ export function criarBarraDeFormato({ paginas, area, aoTrocarFonte }: OpcoesBarr
     const fonte = fonteInline(botao?.dataset.fonte);
     if (fonte) void aplicarFonte(fonte.id);
   });
-  document.addEventListener('pointerdown', e => { if (e.target instanceof Node && !barra.contains(e.target)) fecharFontes(); });
+  document.addEventListener('pointerdown', e => { if (e.target instanceof Node && !barra.contains(e.target) && !ancoraRibbon?.contains(e.target)) fecharFontes(); });
   barra.addEventListener('keydown', e => {
     if (e.key === 'Escape' && !menuFontes.hidden) { e.preventDefault(); fecharFontes(); seletorFonte.focus(); }
     if (e.key === 'Escape' && menuLacuna && !menuLacuna.hidden) { e.preventDefault(); fecharLacuna(); botaoLacuna?.focus(); }

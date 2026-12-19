@@ -195,6 +195,10 @@ export function montarRibbonEditor(): RibbonEditor {
             if (c.tipografia) {
                 b.setAttribute('aria-label', c.rotulo);
                 b.dataset.ribbonTipografia = c.tipografia;
+                if (c.tipografia === 'fonte') {
+                    b.setAttribute('aria-controls', 'fmt-fontes');
+                    b.setAttribute('aria-expanded', 'false');
+                }
                 b.innerHTML = '<span class="ribbon-tipografia-valor"></span><span class="ribbon-tipografia-indicador" aria-hidden="true"></span>';
             }
             else if (c.formato) {
@@ -396,6 +400,10 @@ export function montarRibbonEditor(): RibbonEditor {
         }
         if (c.painel)
             abrirPainel(c.painel);
+        if (c.tipografia === 'fonte' && c.seletor) {
+            acharAlvo(c.seletor)?.dispatchEvent(new CustomEvent('meutemplate:fontes-ribbon', { detail: b }));
+            return;
+        }
         if (c.seletor)
             acharAlvo(c.seletor)?.click();
     }

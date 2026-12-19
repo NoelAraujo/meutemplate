@@ -22,6 +22,10 @@
 /* O submenu aberto fica acima da ferramenta de comentários da mesma seleção. */
 .fmt-barra:has(.fmt-fontes:not([hidden])){z-index:141}
 
+/* Aberto pelo ribbon, o menu continua na barra para preservar a seleção. */
+.fmt-barra[data-fontes-ribbon]{visibility:hidden}
+.fmt-barra[data-fontes-ribbon] .fmt-fontes{visibility:visible;position:fixed;overflow:auto}
+
 /* O catálogo publica a permissão no HTML; modelos normativos ocultam o seletor. */
 :root[data-fontes-inline="nao"] #fmt-barra :is([aria-controls="fmt-fontes"],.fmt-fontes){display:none}
 
