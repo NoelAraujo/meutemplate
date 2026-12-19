@@ -1,6 +1,6 @@
 -- Captura a geometria da composição (glifos, figuras, filetes e cores) para JSON.
 -- O mesmo arquivo serve ao worker BusyTeX (frontend) e à medição nativa (backend).
-local ids={h=node.id('hlist'),v=node.id('vlist'),g=node.id('glyph'),gl=node.id('glue'),k=node.id('kern'),r=node.id('rule'),d=node.id('disc'),m=node.id('math')}
+local ids={h=node.id('hlist'),v=node.id('vlist'),g=node.id('glyph'),gl=node.id('glue'),k=node.id('kern'),r=node.id('rule'),d=node.id('disc'),m=node.id('math'),mk=node.id('margin_kern')}
 local pages={}
 imagesMT={}
 local figures, rules
@@ -65,10 +65,62 @@ local function legacyGlyph(name,cp)
  local mapped=encodings[file][cp]
  if mapped then return unicode(mapped) end
 end
+-- Fontes de 8 bits sem tabela: as ligaduras ficam em 11–15 (OT1) ou 27–31 (T1), sem conflito entre as duas.
+local ligaduras8={[11]='ff',[12]='fi',[13]='fl',[14]='ffi',[15]='ffl',[27]='ff',[28]='fi',[29]='fl',[30]='ffi',[31]='ffl'}
+local pontuacaoT1={[16]='“',[17]='”',[18]='„',[19]='«',[20]='»',[21]='–',[22]='—'}
+local function glyph8(nome,cp)
+ if nome:match('^tc') then return cp==136 and '•' or nil end
+ return ligaduras8[cp] or ((nome:match('^ec') or nome:match('8t$')) and pontuacaoT1[cp]) or nil
+end
 local function glyphText(f,cp)
  local ch=f.characters[cp]
- return fromToUnicode(ch and ch.tounicode) or legacyGlyph(f.name,cp)
+ return fromToUnicode(ch and ch.tounicode) or legacyGlyph(f.name,cp) or glyph8(f.name,cp)
   or (cp>=32 and unicode(cp) or '�')
+end
+-- Origem de cada letra. O LuaTeX sabe de que arquivo e linha do .tex ela veio (os dados do
+-- SyncTeX, sem gravar o arquivo dele) e a que parágrafo pertence; o editor usa isso para ligar a
+-- página ao código e para recompor um parágrafo editado na largura que o documento deu a ele.
+local direto=node.direct
+local arquivos={}
+local entrelinhas={}
+local parAtributo, parId
+if luatexbase and luatexbase.new_attribute and tex.set_synctex_mode then
+ tex.set_synctex_mode(2)
+ parAtributo=luatexbase.new_attribute('meutemplate.paragrafo')
+ parId=0
+ local function anotarArquivo() arquivos[tex.get_synctex_tag()]=status.filename end
+ luatexbase.add_to_callback('insert_local_par',anotarArquivo,'meutemplate.arquivo')
+ luatexbase.add_to_callback('pre_linebreak_filter',function(head)
+  anotarArquivo()
+  parId=parId+1
+  entrelinhas[parId]=tex.baselineskip.width
+  for n in node.traverse_id(ids.g,head) do node.set_attribute(n,parAtributo,parId) end
+  return true
+ end,'meutemplate.paragrafo')
+end
+-- Quem injeta código no arquivo principal avisa quantas linhas acrescentou, para a origem valer no original.
+local descontos={}
+function descontarLinhasMT(n) if parAtributo then descontos[tex.get_synctex_tag()]=n end end
+local LINHA=1 -- subtipo da hlist que é uma linha de parágrafo
+local linhaId=0
+-- A caixa de texto da linha: descontados \leftskip e \rightskip, com o alinhamento que eles pedem.
+local function caixaDaLinha(n,x)
+ linhaId=linhaId+1
+ local linha={id=linhaId,esquerda=x,direita=x+n.width}
+ local soltaEsquerda,soltaDireita
+ for g in node.traverse_id(ids.gl,n.list) do
+  if g.subtype==8 then linha.esquerda=linha.esquerda+g.width; soltaEsquerda=g.stretch>0
+  elseif g.subtype==9 then linha.direita=linha.direita-g.width; soltaDireita=g.stretch>0 end
+ end
+ linha.alinha=soltaEsquerda and (soltaDireita and 'c' or 'r') or (soltaDireita and 'l' or 'j')
+ return linha
+end
+-- Hífen de quebra: o \discretionary partido fica vazio logo depois dele. O subtipo 2 é o hífen escrito no texto.
+local function hifenDeQuebra(n)
+ local depois=n.next
+ -- O microtype põe um ajuste de margem entre o hífen e a quebra.
+ while depois and (depois.id==ids.mk or depois.id==ids.k) do depois=depois.next end
+ return depois and depois.id==ids.d and depois.subtype~=2 and not depois.pre and not depois.replace
 end
 local function imagemDaCaixa(n)
  -- No worker cada imagem recebe um atributo próprio (a mesma imagem pode
@@ -77,7 +129,7 @@ local function imagemDaCaixa(n)
  if imageAttrMT then return imagesMT[node.has_attribute(n,imageAttrMT)] end
  return imagesMT[n.index]
 end
-local function walk(box,x,y,acc,formula)
+local function walk(box,x,y,acc,formula,linha)
  local vertical=box.id==ids.v
  for n in node.traverse(box.list) do
   local advance=0
@@ -95,14 +147,21 @@ local function walk(box,x,y,acc,formula)
   if n.id==ids.h or n.id==ids.v then
    local shift=n.shift or 0
    local baseline=y+(vertical and n.height or shift)
-   if n.list then walk(n,x+(vertical and shift or 0),baseline-(n.id==ids.v and n.height or 0),acc,formula) end
+   if n.list then
+    local nx=x+(vertical and shift or 0)
+    walk(n,nx,baseline-(n.id==ids.v and n.height or 0),acc,formula,parAtributo and n.id==ids.h and n.subtype==LINHA and caixaDaLinha(n,nx) or linha)
+   end
    advance=vertical and n.height+n.depth or n.width
   elseif n.id==ids.g then
    local f=font.getfont(n.font)
-   acc[#acc+1]={x=x+n.xoffset,y=y-n.yoffset,color=color,text=glyphText(f,n.char),width=n.width,size=f.size,formula=formula,font=f.name,fontName=f.psname or f.fullname or f.name,fontId=n.font}
+   local arquivo,fonte
+   if parAtributo then arquivo,fonte=direto.get_synctex_fields(direto.todirect(n)) end
+   -- Letras dentro de caixas na linha (chamada de nota, \mbox) não têm o atributo: vale o da linha.
+   if linha and parAtributo then linha.par=linha.par or node.get_attribute(n,parAtributo) end
+   acc[#acc+1]={linha=linha,arquivo=arquivo,fonte=fonte,hifen=parAtributo and hifenDeQuebra(n),x=x+n.xoffset,y=y-n.yoffset,color=color,text=glyphText(f,n.char),width=n.width,size=f.size,formula=formula,font=f.name,fontName=f.psname or f.fullname or f.name,fontId=n.font}
    advance=n.width
   elseif n.id==ids.d and n.replace then
-   advance=walk({list=n.replace,glue_order=box.glue_order,glue_sign=box.glue_sign,glue_set=box.glue_set},x,y,acc,formula)-x
+   advance=walk({list=n.replace,glue_order=box.glue_order,glue_sign=box.glue_sign,glue_set=box.glue_set},x,y,acc,formula,linha)-x
   elseif n.id==ids.gl then advance=n.width
    if box.glue_order==n.stretch_order and box.glue_sign==1 then
     advance=advance+box.glue_set*n.stretch
@@ -114,6 +173,31 @@ local function walk(box,x,y,acc,formula)
   if vertical then y=y+advance else x=x+advance end
  end
  return x
+end
+-- Soma a letra à origem do trecho: por arquivo, quantas letras e entre que linhas do fonte.
+local function somarOrigem(trecho,g)
+ trecho.hifen=g.hifen
+ if not g.arquivo or g.arquivo==0 then return end
+ local o=trecho.origens[g.arquivo]
+ if not o then trecho.origens[g.arquivo]={n=1,de=g.fonte,ate=g.fonte}; return end
+ o.n=o.n+1
+ if g.fonte<o.de then o.de=g.fonte end
+ if g.fonte>o.ate then o.ate=g.fonte end
+end
+local function origemEmJson(v)
+ local saida=''
+ local linha=v.linha
+ if linha and linha.par then
+  saida=string.format(',"par":%d,"row":%d,"box":[%.3f,%.3f,"%s",%.3f]',linha.par,linha.id,
+   (linha.esquerda+originX)*unit,(linha.direita+originX)*unit,linha.alinha,(entrelinhas[linha.par] or 0)*unit)
+ end
+ if v.hifen then saida=saida..',"hyphen":true' end
+ local arquivo,maior,desconto
+ for tag,o in pairs(v.origens) do
+  if arquivos[tag] and (not maior or o.n>maior.n) then arquivo,maior,desconto=arquivos[tag],o,descontos[tag] or 0 end
+ end
+ if arquivo then saida=saida..string.format(',"source":["%s",%d,%d]',esc(arquivo),math.max(1,maior.de-desconto),math.max(1,maior.ate-desconto)) end
+ return saida
 end
 local function groupGlyphs(glyphs)
  -- Comparator with a tolerance is not transitive (and can scramble rows in
@@ -134,14 +218,15 @@ local function groupGlyphs(glyphs)
   table.sort(row.glyphs,function(a,b) return a.x<b.x end)
   local prev
   for _,g in ipairs(row.glyphs) do
-   if not prev or g.x-prev.x-prev.width>g.size or prev.formula~=g.formula or prev.color~=g.color or prev.fontId~=g.fontId then
-    prev={x=g.x,y=g.y,color=g.color,text=g.text,width=g.width,size=g.size,formula=g.formula,font=g.font,fontName=g.fontName,fontId=g.fontId}; lines[#lines+1]=prev
+   if not prev or g.x-prev.x-prev.width>g.size or prev.formula~=g.formula or prev.color~=g.color or prev.fontId~=g.fontId or prev.linha~=g.linha then
+    prev={x=g.x,y=g.y,color=g.color,text=g.text,width=g.width,size=g.size,formula=g.formula,font=g.font,fontName=g.fontName,fontId=g.fontId,linha=g.linha,origens={}}; lines[#lines+1]=prev
    else
     local gap=g.x-(prev.x+prev.width)
     if gap>prev.size*0.18 then prev.text=prev.text..' ' end
     prev.text=prev.text..g.text
     prev.width=(g.x-prev.x)+g.width
    end
+   somarOrigem(prev,g)
   end
  end
  return lines
@@ -159,9 +244,9 @@ function dumpbox(b)
  local a={}
  for _,v in ipairs(lines) do
   a[#a+1]=string.format(
-   '{"color":"%s","formula":%d,"x":%.3f,"y":%.3f,"width":%.3f,"text":"%s","size":%.3f,"font":"%s","fontName":"%s"}',
+   '{"color":"%s","formula":%d,"x":%.3f,"y":%.3f,"width":%.3f,"text":"%s","size":%.3f,"font":"%s","fontName":"%s"%s}',
    v.color,v.formula or 0,(v.x+originX)*unit,(v.y+originY)*unit,v.width*unit,
-   esc(v.text),v.size*unit,esc(v.font),esc(v.fontName))
+   esc(v.text),v.size*unit,esc(v.font),esc(v.fontName),origemEmJson(v))
  end
  pages[#pages+1]=string.format('{"width":%.3f,"height":%.3f,"figures":[%s],"rules":[%s],"lines":[%s]}',tex.pagewidth/65536*72/72.27,tex.pageheight/65536*72/72.27,table.concat(figures,','),table.concat(rules,','),table.concat(a,','))
 end

@@ -204,7 +204,11 @@ async function compilar({files,main,id}) {
     const [hook,capture,ornamentos,sonda] = await Promise.all(['captura.tex','capture.lua','ornamentos.lua','medidas.tex'].map(ler));
     if(typeof adicionarSuplementos==='function') await adicionarSuplementos(files,projeto,pasta,url);
     const compat = /\\pdfcompresslevel\b/.test(projeto) ? '\\RequirePackage{luatex85}\n' : '';
-    principal.contents = encoder.encode(compat + fonte.slice(0,offset) + hook.replace('\\input{medidas.tex}',()=>sonda+'\n') + fonte.slice(offset+inicio[1].length));
+    const injetado = hook.replace('\\input{medidas.tex}',()=>sonda+'\n');
+    // As linhas acrescentadas aqui deslocariam a origem que a captura informa para cada linha impressa.
+    const acrescentadas = (compat + injetado).split('\n').length - 1;
+    const desconto = `\\directlua{if descontarLinhasMT then descontarLinhasMT(${acrescentadas}) end}`;
+    principal.contents = encoder.encode(compat + fonte.slice(0,offset) + injetado + desconto + fonte.slice(offset+inicio[1].length));
     const packs = [url('mini/texlive-mini.js')];
     const engine = motor ??= new BusytexPipeline(url('mini/busytex.js'),url('mini/busytex.wasm'),packs,packs,[],()=>{},()=>{},true,BusytexPipeline.ScriptLoaderWorker,url('biber.js'),url('biber.wasm'),url('biber.data'));
     const module = await engine.Module;
