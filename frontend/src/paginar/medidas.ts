@@ -36,6 +36,11 @@ export function pxDe(valor: unknown): number {
   }
 }
 
+// Os perfis usam mm e as folhas capturadas pelo LuaLaTeX usam pt.
+export function mmDe(valor: unknown): number {
+  return pxDe(valor) / PX_POR_MM;
+}
+
 /** Lê as medidas do :root do artbook.css — uma verdade só para JS e CSS. */
 export function medidas(): MedidasPagina {
   const cs = getComputedStyle(document.documentElement);

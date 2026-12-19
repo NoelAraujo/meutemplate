@@ -1,3 +1,4 @@
+import { mmDe } from '../paginar/medidas.ts';
 // filepath: web/src/app/folhas.ts
 // ============================================================================
 // AS FOLHAS DE PAPEL — o desenho do que o paginador decidiu.
@@ -134,7 +135,7 @@ function ajustarLinhasLatex(folhas: ReadonlySet<HTMLElement>) {
 
 function desenharFolhas(paginas: PaginaFinal[]) {
   estado.inserterInline?.fechar();
-  const alturaPapelMm = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--papel-h')) || 240;
+  const alturaPapelMm = mmDe(getComputedStyle(document.documentElement).getPropertyValue('--papel-h')) || 240;
   // Documento sem bloco nenhum: o papel aparece assim mesmo, em branco. É o
   // chão onde o usuário vai começar, e o aviso de "folha em branco" mora
   // DENTRO dele (o `#vazio` é movido para a mancha no fim do laço).

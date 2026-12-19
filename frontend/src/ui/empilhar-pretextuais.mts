@@ -1,3 +1,4 @@
+import { mmDe } from '../paginar/medidas.ts';
 // Recolhe as páginas iniciais apenas na bancada. O documento e sua paginação
 // continuam completos para edição, navegação e impressão.
 const CHAVE = 'artbook-pretextuais-empilhados-v1';
@@ -38,7 +39,7 @@ function ajustarAltura(folhas: HTMLElement[]): void {
     && !folha.classList.contains('capitulo-empilhada-oculta')
     && !folha.classList.contains('postextual-empilhada-oculta')).length;
   const estilo = getComputedStyle(raiz);
-  const alturaFolha = parseFloat(estilo.getPropertyValue('--papel-h')) || 240;
+  const alturaFolha = mmDe(estilo.getPropertyValue('--papel-h')) || 240;
   const vao = 8;
   const paginasVisiveis = Math.max(1, visiveis);
   const alturaLivro = paginasVisiveis * alturaFolha + (paginasVisiveis - 1) * vao;

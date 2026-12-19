@@ -22,7 +22,7 @@
 import * as st from '../state.ts';
 import { esc } from '../esc.ts';
 import { folioHTML } from '../app/folio-html.mts';
-import { pxDe } from '../paginar/medidas.ts';
+import { mmDe, pxDe } from '../paginar/medidas.ts';
 import { gruposDoDocumento, materialDoDocumento } from '../material.mts';
 import type { Fatia, Nota, PaginaFinal } from '../paginar/tipos.ts';
 import {
@@ -178,7 +178,7 @@ function desenharFolhasSomenteLeitura(container: HTMLElement, paginas: PaginaFin
       sec.classList.add('papel-prancha', p.prancha.escuro ? 'papel-prancha-escura' : 'papel-prancha-clara');
       if (p.prancha.sangrar) sec.classList.add('papel-prancha-sangrada');
       const raio = Number(p.prancha.raio) || 0.62;
-      const alturaPapelMm = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--papel-h'))
+      const alturaPapelMm = mmDe(getComputedStyle(document.documentElement).getPropertyValue('--papel-h'))
         || ALTURA_PAPEL_PADRAO_MM;
       sec.style.setProperty('--prancha-raio', `${(raio * alturaPapelMm).toFixed(2)}mm`);
       sec.innerHTML = (p.prancha.escuro ? '<div class="prancha-fundo"></div>' : '')
@@ -282,7 +282,7 @@ export function criarCompararVersoes(deps: DepsDaCompararVersoes) {
 
     // A altura da outra versão é dela, não do documento em edição: a `.lupa`
     // da direita usa as variáveis locais, enquanto a principal herda o `:root`.
-    const papelH = parseFloat(estilosRaiz.getPropertyValue('--papel-h')) || ALTURA_PAPEL_PADRAO_MM;
+    const papelH = mmDe(estilosRaiz.getPropertyValue('--papel-h')) || ALTURA_PAPEL_PADRAO_MM;
     const quantidade = Math.max(1, e.quantidadePaginas);
     const alturaLivro = quantidade * papelH + (quantidade - 1) * VAO_ENTRE_FOLHAS_MM;
     const aberturas = Math.ceil(quantidade / 2);
