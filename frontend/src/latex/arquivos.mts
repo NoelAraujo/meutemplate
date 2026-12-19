@@ -110,12 +110,20 @@ export function montarArvore(
       ...(fixos.has(caminho) ? { fixo: true } : {}), ...(caminho === principal ? { principal: true } : {}),
     });
   }
-  const ordenar = (nos: NoDoProjeto[]): void => {
-    nos.sort((a, b) => (a.tipo === b.tipo ? a.nome.localeCompare(b.nome, 'pt', { numeric: true }) : a.tipo === 'pasta' ? -1 : 1));
-    for (const no of nos) ordenar(no.filhos);
-  };
-  ordenar(topo);
-  return topo;
+  return ordenarArvore(topo);
+}
+
+export type OrdemArquivos = 'nome' | 'tipo';
+const nomes = new Intl.Collator('pt', { numeric: true });
+const extensaoDe = (nome: string) => nome.lastIndexOf('.') > 0 ? nome.slice(nome.lastIndexOf('.') + 1).toLowerCase() : '';
+
+/** Mantém pastas antes dos arquivos em ambas as direções, sem alterar a árvore original. */
+export function ordenarArvore(nos: NoDoProjeto[], ordem: OrdemArquivos = 'nome', inversa = false): NoDoProjeto[] {
+  return nos.toSorted((a, b) => {
+    if (a.tipo !== b.tipo) return a.tipo === 'pasta' ? -1 : 1;
+    const tipo = ordem === 'tipo' && a.tipo === 'arquivo' ? nomes.compare(extensaoDe(a.nome), extensaoDe(b.nome)) : 0;
+    return (inversa ? -1 : 1) * (tipo || nomes.compare(a.nome, b.nome));
+  }).map((no) => no.filhos.length ? { ...no, filhos: ordenarArvore(no.filhos, ordem, inversa) } : no);
 }
 
 const IMAGEM_GUARDADA = /^imagens\/[A-Za-z0-9][A-Za-z0-9._-]*$/u;

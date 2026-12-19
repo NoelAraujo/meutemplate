@@ -206,7 +206,7 @@
  .painel-latex-abas{flex:1 1 0;align-self:stretch;min-width:0;margin-bottom:-1px}
  .painel-latex-pastas{flex:none;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:5px;background:transparent;color:var(--editor-muted,#75685f);cursor:pointer}
  .painel-latex-pastas svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
- .painel-latex-pastas:hover,.painel-latex-pastas[aria-pressed="true"]{background:var(--editor-selected);color:var(--editor-text,#241c19)}
+ .painel-latex-pastas:hover{background:var(--editor-selected);color:var(--editor-text,#241c19)}
  .painel-latex-aviso{flex:none;position:relative;height:0}
  .painel-latex-estado{position:absolute;right:14px;bottom:10px;z-index:3;max-width:calc(100% - 28px);box-sizing:border-box;padding:6px 10px;border:1px solid var(--editor-border,#e4ddd6);border-radius:6px;background:var(--editor-panel,#f7f5f2);box-shadow:0 3px 12px rgb(22 32 52 / 12%);color:var(--editor-text,#241c19);font-size:12.5px;pointer-events:none}
  .painel-latex-estado:empty{padding:0;border:0;box-shadow:none}

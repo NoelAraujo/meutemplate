@@ -196,7 +196,7 @@ export function iniciarModoLatex(deps: Dependencias): void {
       <div class="latex-divisor-arvore" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Ajustar a largura dos arquivos"></div>
       <div class="painel-latex-centro">
         <header class="painel-latex-topo">
-          <button type="button" class="painel-latex-pastas" aria-pressed="true" aria-label="Mostrar arquivos" title="Mostrar ou esconder os arquivos">
+          <button type="button" class="painel-latex-pastas" hidden aria-label="Mostrar arquivos" title="Mostrar arquivos">
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2.5h12v11H2zM6 2.5v11"/></svg></button>
           <div class="painel-latex-abas"></div>
           <button type="button" class="painel-latex-recompilar" hidden>Recompilar</button>
@@ -257,6 +257,7 @@ export function iniciarModoLatex(deps: Dependencias): void {
     target: painel.querySelector('.latex-arquivos')!,
     props: {
       aoAbrir: (caminho: string) => { abrirArquivo(caminho); if (!assetDe(caminho)) editor.focar(); },
+      aoFechar: () => { alternarPastas(false); botaoPastas.focus(); },
       aoCriar: criar, aoMover: mover, aoExcluir: (no: NoDoProjeto) => { void excluir(no); },
       aoBaixar: (caminho: string) => { void baixarArquivo(caminho); },
       aoBaixarTudo: () => { concluirEdicao(); void baixarProjetoLatex(); },
@@ -715,8 +716,7 @@ export function iniciarModoLatex(deps: Dependencias): void {
     return NOME_GERADO.test(tipo === 'arquivo' ? caminho.slice(0, -4) : caminho) ? '' : 'Use letras sem acento, números, hífen ou sublinhado.';
   }
 
-  function criar(tipo: 'arquivo' | 'pasta', pedido: string): string {
-    const caminho = tipo === 'arquivo' && !nomeBase(pedido).includes('.') ? `${pedido.trim()}.tex` : pedido.trim();
+  function criar(tipo: 'arquivo' | 'pasta', caminho: string): string {
     const problema = problemaDoCaminho(tipo, caminho);
     if (problema) return problema;
     if (tipo === 'arquivo' && !ehArquivoDeTexto(caminho)) return 'Para imagens e outros binários, use Enviar arquivos.';
@@ -729,7 +729,8 @@ export function iniciarModoLatex(deps: Dependencias): void {
       const arquivos = arquivosDeclarados(st.doc.extrasCabecalho);
       guardarGerado(st.doc.blocks, tipo === 'pasta' ? [...pastas, caminho] : pastas, tipo === 'arquivo' ? [...arquivos, caminho] : arquivos);
     }
-    if (tipo === 'arquivo') editor.focar();
+    // O dialog ainda bloqueia o foco fora dele até o fim da confirmação.
+    if (tipo === 'arquivo') queueMicrotask(() => editor.focar());
     return '';
   }
 
@@ -1188,10 +1189,13 @@ export function iniciarModoLatex(deps: Dependencias): void {
 
   function alternarPastas(proximo = painel.dataset.pastas !== 'sim'): void {
     painel.dataset.pastas = proximo ? 'sim' : 'nao';
-    botaoPastas.setAttribute('aria-pressed', String(proximo));
+    botaoPastas.hidden = proximo;
     lembrar(CHAVE_PASTAS, proximo ? 'sim' : 'nao');
   }
-  botaoPastas.addEventListener('click', () => alternarPastas());
+  botaoPastas.addEventListener('click', () => {
+    alternarPastas(true);
+    painel.querySelector<HTMLElement>('.arq-topo button')?.focus();
+  });
 
   /** No modo LaTeX a navegação é pelos arquivos: o painel de seções e blocos recolhe e volta ao sair. */
   function recolherPainelEsquerdo(recolher: boolean): void {

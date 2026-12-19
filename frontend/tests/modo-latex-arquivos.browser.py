@@ -416,11 +416,29 @@ def cenario_abas(navegador):
         conferir(['main.tex', um, f'*{dois}'], 'cada arquivo abre em uma aba')
         capturar(pagina, 'abas-1-tres')
         pagina.evaluate("() => document.querySelector('.painel-latex').style.setProperty('--latex-arvore', '140px')")
-        titulo = pagina.evaluate('''() => { const t = document.querySelector('.arq-topo span'); const b = t.nextElementSibling;
+        titulo = pagina.evaluate('''() => { const t = document.querySelector('.arq-topo span'); const b = t.parentElement.nextElementSibling;
           return { cortado: t.scrollWidth > t.clientWidth, estilo: getComputedStyle(t).textOverflow,
             livre: t.getBoundingClientRect().right <= b.getBoundingClientRect().left, icone: b.getBoundingClientRect().width }; }''')
-        assert titulo == {'cortado': True, 'estilo': 'ellipsis', 'livre': True, 'icone': 26}, titulo
+        assert titulo == {'cortado': True, 'estilo': 'ellipsis', 'livre': True, 'icone': 28}, titulo
         capturar(pagina, 'abas-2-estreita')
+        reabrir = pagina.locator('.painel-latex-pastas')
+        assert not reabrir.is_visible()
+        pagina.get_by_role('button', name='Fechar arquivos', exact=True).click()
+        assert reabrir.is_visible() and not pagina.locator('.arq-arvore').is_visible()
+        reabrir.click()
+        assert not reabrir.is_visible() and pagina.locator('.arq-arvore').is_visible()
+        ordenar = pagina.get_by_role('button', name='Ordenar arquivos', exact=True)
+        ordenar.click()
+        pagina.get_by_role('menuitemradio', name='Tipo de arquivo').click()
+        nomes = pagina.locator('.arq-linha[aria-level="1"] .arq-nome').all_text_contents()
+        assert nomes.index(dois) < nomes.index('main.tex'), nomes
+        ordenar.click()
+        pagina.get_by_role('menuitemradio', name='Tipo de arquivo').click()
+        nomes = pagina.locator('.arq-linha[aria-level="1"] .arq-nome').all_text_contents()
+        assert nomes.index(dois) > nomes.index('main.tex'), nomes
+        ordenar.click()
+        pagina.keyboard.press('Escape')
+        assert ordenar.get_attribute('aria-expanded') == 'false'
         pagina.evaluate("() => document.querySelector('.painel-latex').style.removeProperty('--latex-arvore')")
         codigo_bib = texto_do_editor(pagina)
         aba(um).locator('[role="tab"]').click()
@@ -539,8 +557,9 @@ def cenario_importado(navegador, qual):
         # Criar, renomear, excluir e desfazer.
         abrir_arquivo(pagina, principal)
         total_blocos = len(blocos_da_folha(documento(pagina)))
-        pagina.get_by_role('button', name='Novo arquivo', exact=True).click()
-        pagina.locator('.arq-edicao input').fill('teste-novo.tex')
+        pagina.get_by_role('button', name='Adicionar', exact=True).click()
+        pagina.get_by_role('menuitem', name='Novo arquivo', exact=True).click()
+        pagina.get_by_role('dialog').get_by_label('Nome do arquivo').fill('teste-novo.tex')
         pagina.keyboard.press('Enter')
         novo = ('/'.join(principal.split('/')[:-1] + ['teste-novo.tex']))
         esperar(pagina, lambda: novo in arquivos(documento(pagina)), 'o arquivo novo não foi criado')
@@ -575,7 +594,8 @@ def cenario_importado(navegador, qual):
 
         # ZIP baixado.
         with pagina.expect_download(timeout=30000) as baixado:
-            pagina.get_by_role('button', name='Baixar o projeto (.zip)', exact=True).click()
+            pagina.locator('.arq-projeto').click()
+            pagina.get_by_role('menuitem', name='Baixar o projeto (.zip)', exact=True).click()
         saida, _ = ler_zip(Path(baixado.value.path()).read_bytes())
         assert set(saida) == set(originais) | {renomeado}, set(saida) ^ set(originais)
         for caminho, dados in originais.items():
@@ -614,6 +634,57 @@ def worker_com(linhas):
 
 def desatualizada(doc):
     return bool(((doc.get('metadadosAcademicos') or {}).get('importacaoLatex') or {}).get('desatualizada'))
+
+
+def cenario_criacao(navegador):
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as z:
+        z.writestr('main.tex', TEX_COMPILADO)
+        z.writestr('capitulos/um.tex', CAPITULO_COMPILADO)
+    contexto, pagina = abrir_pagina(navegador, [worker_com(['Um', 'Texto original do capítulo.'])])
+
+    def abrir(titulo):
+        pagina.locator('.arq-topo [aria-label="Adicionar"]').click()
+        pagina.get_by_role('menuitem', name=titulo, exact=True).click()
+        modal = pagina.get_by_role('dialog', name=titulo, exact=True)
+        modal.wait_for()
+        assert modal.locator('input').evaluate('(el) => el === document.activeElement')
+        return modal
+
+    try:
+        importar(pagina, 'projeto.zip', buf.getvalue(), 'main.tex', 'compilado')
+        alternar_modo(pagina, True)
+        modal = abrir('Nova pasta')
+        assert modal.locator('select').input_value() == ''
+        modal.locator('select').select_option('capitulos')
+        modal.locator('input').fill('nova')
+        modal.get_by_role('button', name='Criar', exact=True).click()
+        linha(pagina, 'capitulos/nova').wait_for()
+
+        modal = abrir('Novo arquivo')
+        assert modal.locator('select').input_value() == 'capitulos/nova'
+        modal.locator('input').fill('ensaio')
+        pagina.keyboard.press('Enter')
+        linha(pagina, 'capitulos/nova/ensaio.tex').wait_for()
+
+        modal = abrir('Novo arquivo')
+        modal.locator('input').fill('ensaio.tex')
+        pagina.keyboard.press('Enter')
+        assert 'Já existe' in modal.get_by_role('alert').inner_text()
+        pagina.keyboard.press('Escape')
+        modal.wait_for(state='hidden')
+
+        modal = abrir('Nova pasta')
+        modal.locator('select').select_option('')
+        modal.locator('input').fill('cancelada')
+        modal.get_by_role('button', name='Cancelar').click()
+        modal.wait_for(state='hidden')
+        assert not linha(pagina, 'cancelada').count()
+        assert 'capitulos/nova/ensaio.tex' in arquivos(documento(pagina))
+        conferir_sem_erros(pagina)
+        print('OK criação: destino, subpasta, extensão, duplicidade e cancelamento')
+    finally:
+        contexto.close()
 
 
 def cenario_compilado(navegador):
@@ -666,6 +737,7 @@ CENARIOS = {
     'abas': cenario_abas,
     **{qual: (lambda navegador, q=qual: cenario_importado(navegador, q)) for qual in PROJETOS},
     'compilado': cenario_compilado,
+    'criacao': cenario_criacao,
 }
 
 

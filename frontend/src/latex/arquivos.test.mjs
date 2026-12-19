@@ -7,7 +7,7 @@ instalarDomFalso();
 const { gerarTeX } = await import('../exportar.ts');
 const { htmlDoLatex } = await import('../ui/latex-realce.mts');
 const {
-  organizarExemploEmPastas, nosDoProjeto, montarArvore, texDoArquivo, arquivoDoBloco,
+  organizarExemploEmPastas, nosDoProjeto, montarArvore, ordenarArvore, texDoArquivo, arquivoDoBloco,
 } = await import('./arquivos.mts');
 const { exemploRadar } = await import('../exemplo.ts');
 
@@ -75,4 +75,15 @@ test('o projeto do editor mostra as imagens usadas e não se confunde com arquiv
     { id: 'd', tipo: 'pasta', dados: { caminho: 'vazia' } },
   ], { latexPastas: ['notas'] });
   assert.deepEqual(desenho(nos), ['imagens/ !', '  arranjo.png !', '  arranjo.svg !', '  figura-3.jpg !', 'notas/', 'main.tex * !', 'referencias.bib !']);
+});
+
+test('ordenação por tipo e nome mantém pastas primeiro e a árvore original intacta', () => {
+  const raiz = montarArvore(['z.bib', 'a.tex', 'cap/10.tex', 'cap/2.tex', 'cap/z.BIB'], [], 'a.tex');
+  const nomes = (nos) => nos.map((no) => no.nome);
+  const tipos = ordenarArvore(raiz, 'tipo');
+  assert.deepEqual(nomes(tipos), ['cap', 'z.bib', 'a.tex']);
+  assert.deepEqual(nomes(tipos[0].filhos), ['z.BIB', '2.tex', '10.tex']);
+  assert.deepEqual(nomes(ordenarArvore(raiz, 'tipo', true)[0].filhos), ['10.tex', '2.tex', 'z.BIB']);
+  assert.deepEqual(nomes(ordenarArvore(raiz, 'nome', true)), ['cap', 'z.bib', 'a.tex']);
+  assert.deepEqual(nomes(raiz[0].filhos), ['2.tex', '10.tex', 'z.BIB']);
 });
