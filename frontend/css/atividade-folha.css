@@ -401,8 +401,8 @@
   /* Foco de edição da folha: acima de `.paginas [data-campo]:focus` (ui.css),
      que zera o contorno. O azul fixo (`--folha-foco`) tem contraste no papel
      branco também no tema escuro do editor, onde `--ui-acento` é claro. */
-  .paginas .folha-atividade [data-campo]:focus-visible,
-  .paginas .folha-atividade [contenteditable="true"]:focus-visible {
+  :root:not([data-edicao-fluida]) .paginas .folha-atividade [data-campo]:focus-visible,
+  :root:not([data-edicao-fluida]) .paginas .folha-atividade [contenteditable="true"]:focus-visible {
     outline: 2px solid var(--folha-foco);
     outline-offset: 2px;
   }

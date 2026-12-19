@@ -1400,7 +1400,7 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: .5; }
 /* ----- edição fluida ------------------------------------------------------
    Sem caixas no texto: o que mostra o bloco atual é ele ficar escuro e os
    outros claros. Só cor e opacidade, em tela: a paginação e o PDF não mudam.
-   Objetos sem cursor (figura, tabela…) mantêm o contorno da seleção. */
+   A figura selecionada diretamente mantém o indicador de foco. */
 @media screen {
   :root[data-edicao-fluida] .paginas .bloco:not([data-sel]):hover { outline: none; }
   :root[data-edicao-fluida] .paginas :is(figure.figura, [data-celula-tipo="figura"])[data-sel]:focus {
@@ -1411,8 +1411,8 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: .5; }
     [data-id][data-nome]:not([data-sel], [data-sel] *, :has([data-sel]), [data-id][data-nome] [data-id][data-nome]) { opacity: .4; }
   :root[data-edicao-fluida] .paginas [data-campo]:hover,
   :root[data-edicao-fluida] .paginas [data-campo]:focus { background: transparent; }
-  :root[data-edicao-fluida] .paginas :is(.par, .secao, .lista, .citacao, .capitulo)[data-sel="1"] { outline: none; }
-  :root[data-edicao-fluida] .paginas :is(.par, .secao, .lista, .citacao, .capitulo)[data-sel="1"]::after { display: none; }
+  :root[data-edicao-fluida] .paginas .bloco[data-sel="1"] { outline: none; }
+  :root[data-edicao-fluida] .paginas .bloco[data-sel="1"]::after { display: none; }
   :root[data-edicao-fluida] .paginas[data-foco-no-campo]:not([data-selecao-multipla]):focus-within
     [data-id][data-nome]:not([data-sel], [data-sel] *, [data-id][data-nome] [data-id][data-nome]) { opacity: .4; }
 }

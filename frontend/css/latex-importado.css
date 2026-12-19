@@ -92,7 +92,8 @@ html[data-css-latex] .capa-data:empty::before { content: none; }
   :is(.linha-latex, .par-latex)[data-fonte-latex="cursor"] { font-family: 'TeX Gyre Cursor', monospace; }
   :is(.linha-latex, .par-latex)[data-fonte-latex="mono"] { font-family: 'Bitstream Vera Sans Mono', 'DejaVu Sans Mono', monospace; }
 
-  #paginas .par-latex:focus { z-index: 2; outline: 1px solid #5876a8; outline-offset: 2px; }
+  #paginas .par-latex:focus { z-index: 2; outline: none; }
+  :root:not([data-edicao-fluida]) #paginas .par-latex:focus { outline: 1px solid #5876a8; outline-offset: 2px; }
 }
 
 /* Mesmo nível das regras .par do CSS LaTeX editável, que é injetado sem camada. */
