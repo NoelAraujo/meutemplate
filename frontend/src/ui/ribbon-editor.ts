@@ -1,3 +1,4 @@
+import { entreCampos, textoEntreCampos } from './selecao-fluida.ts';
 import { mount, unmount } from 'svelte';
 import BuscaRibbon from '../../svelte/src/componentes/BuscaRibbon.svelte';
 import { obterComandosInsercao } from './comandos-insercao.ts';
@@ -323,7 +324,7 @@ export function montarRibbonEditor(): RibbonEditor {
         if (!selecao?.rangeCount)
             return;
         const range = selecao.getRangeAt(0);
-        const no = range.commonAncestorContainer;
+        const no = entreCampos(range) ? range.startContainer : range.commonAncestorContainer;
         const el = no instanceof Element ? no : no.parentElement;
         const campo = el?.closest<HTMLElement>('#paginas [contenteditable="true"][data-campo]');
         if (campo) {
@@ -349,11 +350,11 @@ export function montarRibbonEditor(): RibbonEditor {
             return;
         try {
             if (acao === 'copiar') {
-                await navigator.clipboard.writeText(range.toString());
+                await navigator.clipboard.writeText(entreCampos(range) ? textoEntreCampos(range) : range.toString());
                 return;
             }
             const texto = await navigator.clipboard.readText();
-            if (!campo.isConnected || !campo.contains(range.commonAncestorContainer))
+            if (!campo.isConnected || (!entreCampos(range) && !campo.contains(range.commonAncestorContainer)))
                 return;
             campo.focus({ preventScroll: true });
             const selecao = window.getSelection();
@@ -366,6 +367,7 @@ export function montarRibbonEditor(): RibbonEditor {
                 return;
             if (!campo.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertFromPaste', data: texto })))
                 return;
+            if (entreCampos(range)) return;
             range.deleteContents();
             const no = document.createTextNode(texto);
             range.insertNode(no);

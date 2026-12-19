@@ -1413,7 +1413,7 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: .5; }
   :root[data-edicao-fluida] .paginas [data-campo]:focus { background: transparent; }
   :root[data-edicao-fluida] .paginas :is(.par, .secao, .lista, .citacao, .capitulo)[data-sel="1"] { outline: none; }
   :root[data-edicao-fluida] .paginas :is(.par, .secao, .lista, .citacao, .capitulo)[data-sel="1"]::after { display: none; }
-  :root[data-edicao-fluida] .paginas[data-foco-no-campo]:focus-within
+  :root[data-edicao-fluida] .paginas[data-foco-no-campo]:not([data-selecao-multipla]):focus-within
     [data-id][data-nome]:not([data-sel], [data-sel] *, [data-id][data-nome] [data-id][data-nome]) { opacity: .4; }
 }
 .menu-barra-inserir { max-height: min(320px, 60vh); overflow-y: auto; }

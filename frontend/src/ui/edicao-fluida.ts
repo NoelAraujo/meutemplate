@@ -9,6 +9,7 @@
 // Em sala colaborativa, no modo Sugerir e no modo literal a estrutura não muda
 // por aqui: vale o comportamento de sempre.
 
+import { ligarSelecaoFluida } from './selecao-fluida.ts';
 import { blocks } from '../blocks/registry.ts';
 import * as st from '../state.ts';
 import { TIPO_BLOCO, ehCampoUmaLinha } from '../constants.ts';
@@ -849,6 +850,48 @@ export function criarEdicaoFluida(opcoes: OpcoesEdicaoFluida) {
     opcoes.avisar(`${novos.length} blocos identificados na colagem. Ctrl+Z desfaz.`);
     return true;
   }
+
+  ligarSelecaoFluida({
+    paginas, permitido: () => estrutural() && raiz.dataset.modoLatex !== 'sim',
+    campos: camposEmOrdem, avisar: opcoes.avisar,
+    substituir(range, texto) {
+      const ponta = (no: Node, offset: number) => {
+        const el = campoDe(no);
+        const bloco = st.blocoPorId(el?.dataset.id);
+        if (!el || !bloco || bloco.tipo !== TIPO_BLOCO.PARAGRAFO) return null;
+        const prefixo = document.createRange();
+        prefixo.selectNodeContents(el);
+        prefixo.setEnd(no, offset);
+        const pos = prefixo.toString().length;
+        const corte = dividir(bloco, el, pos);
+        if (!corte) return null;
+        const partes = partesDoParagrafo(bloco.id);
+        return { bloco, corte, pos: comprimento(partes.slice(0, partes.indexOf(el))) + pos };
+      };
+      const a = ponta(range.startContainer, range.startOffset);
+      const b = ponta(range.endContainer, range.endOffset);
+      if (!a || !b) return false;
+      const inicio = indiceDe(a.bloco), fim = indiceDe(b.bloco);
+      if (inicio < 0 || fim < inicio) return false;
+      const selecionados = st.doc.blocks.slice(inicio, fim + 1);
+      if (selecionados.some(bloco => bloco.tipo !== TIPO_BLOCO.PARAGRAFO || temRevisao(bloco)
+        || !mesmaMarcacao(a.bloco, bloco) || bloco.dados._area !== a.bloco.dados._area
+        || !partesDoParagrafo(bloco.id).length)) return false;
+      const linhas = texto.replace(/\r\n?/g, '\n').split('\n');
+      const origem = { ...inicioDe(a.bloco.id), pos: a.pos };
+      operar(() => {
+        for (const bloco of selecionados.slice(1)) st.removeBlock(bloco.id, { semHistorico: true });
+        const ultima = linhas.length - 1;
+        st.updateDados(a.bloco.id, 'texto', a.corte.antes + linhas[0] + (ultima ? '' : b.corte.depois));
+        let id = a.bloco.id;
+        for (let i = 1; i <= ultima; i++) {
+          id = paragrafo(inicio + i, linhas[i] + (i === ultima ? b.corte.depois : ''), a.bloco);
+        }
+        return { ...inicioDe(id), pos: (ultima ? 0 : a.pos) + linhas[ultima].length };
+      }, origem);
+      return true;
+    },
+  });
 
   // ---- eventos ------------------------------------------------------------
   // Na captura: o que for tratado aqui não chega ao `keydown` do `editar.ts`.
