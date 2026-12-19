@@ -241,6 +241,11 @@ export function criarVisualizador3D(): Visualizador3D {
   let cenaGuardada: Cena | null = null;
   let rotacaoGuardada: unknown;
   let rotacaoAtual: [number, number, number] = [0, 0, 0];
+  // Depois de `destruir()` o visualizador não volta à vida. O `import()`
+  // dinâmico pode resolver tarde (ex.: o painel troca de prévia antes de o
+  // chunk do Three.js chegar): sem esta marca, o callback criaria o palco e
+  // anexaria canvas/contexto WebGL a um elemento já removido do DOM.
+  let destruido = false;
 
   function ligar(novo: Palco): void {
     palco = novo;
@@ -251,9 +256,15 @@ export function criarVisualizador3D(): Visualizador3D {
     palco.definir(cenaGuardada, rotacaoGuardada);
   }
 
+  /** Liga o palco só enquanto o visualizador está vivo. */
+  function assumir(criar: () => Palco): void {
+    if (destruido) return;
+    ligar(criar());
+  }
+
   const pronto: Promise<void> = import('./figura-gerador-cena-webgl.ts')
-    .then((modulo) => { ligar(modulo.criarPalcoWebGL(elemento)); })
-    .catch(() => { ligar(criarPalcoCanvas(elemento)); });
+    .then((modulo) => { assumir(() => modulo.criarPalcoWebGL(elemento)); })
+    .catch(() => { assumir(() => criarPalcoCanvas(elemento)); });
 
   const visualizador: Visualizador3D = {
     elemento,
@@ -270,7 +281,9 @@ export function criarVisualizador3D(): Visualizador3D {
       return palco?.retrato() ?? null;
     },
     destruir() {
+      destruido = true;
       palco?.destruir();
+      palco = null;
       elemento.remove();
     },
   };

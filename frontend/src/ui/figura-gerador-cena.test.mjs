@@ -17,6 +17,7 @@ import {
   projetarCena,
   rotacaoInicial,
 } from './figura-gerador-cena.mts';
+import { criarVisualizador3D } from './figura-gerador-cena.ts';
 
 /** O cubo de `3d.solido`: 8 vértices, 12 arestas, 8 esferas. */
 const CUBO = {
@@ -145,4 +146,87 @@ test('a rotação inicial sempre tem três números', () => {
   assert.deepEqual(rotacaoInicial([12]), [12, 0, 0]);
   assert.deepEqual(rotacaoInicial(null), [0, 0, 0]);
   assert.deepEqual(rotacaoInicial(['a', 'b', 'c']), [0, 0, 0]);
+});
+
+/**
+ * Um DOM mínimo para exercitar o ciclo de vida do visualizador no Node.
+ *
+ * Não há WebGL aqui: `criarPalcoWebGL` estoura e o caminho real é o fallback
+ * de canvas 2D — que é justamente quem anexa ao contêiner. Contar os
+ * elementos criados e os filhos do contêiner denuncia a criação tardia.
+ */
+function montarDomFalso() {
+  const criados = [];
+  const documento = {
+    createElement(tag) {
+      const elemento = {
+        tagName: String(tag).toUpperCase(),
+        style: {},
+        children: [],
+        pai: null,
+        addEventListener() {},
+        appendChild(filho) {
+          this.children.push(filho);
+          filho.pai = this;
+        },
+        remove() {
+          const pai = this.pai;
+          if (!pai) return;
+          const i = pai.children.indexOf(this);
+          if (i >= 0) pai.children.splice(i, 1);
+          this.pai = null;
+        },
+        setPointerCapture() {},
+        releasePointerCapture() {},
+        clientWidth: 640,
+        clientHeight: 340,
+      };
+      if (tag === 'canvas') {
+        // Sem contexto 2D de verdade: `definir` só precisa não desenhar.
+        elemento.getContext = () => null;
+      }
+      criados.push(elemento);
+      return elemento;
+    },
+  };
+  return { documento, criados };
+}
+
+test('destruir antes de o import resolver não cria nem anexa palco tardio', async () => {
+  const { documento, criados } = montarDomFalso();
+  const documentoAnterior = globalThis.document;
+  globalThis.document = documento;
+  try {
+    const visualizador = criarVisualizador3D();
+    assert.equal(visualizador.elemento.children.length, 0, 'o contêiner sai vazio na hora');
+    visualizador.destruir();
+
+    const criadosDepoisDeDestruir = criados.length;
+    // `retrato()` espera o import dinâmico: aqui o callback tardio já rodou.
+    assert.equal(await visualizador.retrato(), null);
+    assert.equal(visualizador.elemento.children.length, 0, 'nenhum canvas foi anexado');
+    assert.equal(criados.length, criadosDepoisDeDestruir, 'nada foi criado depois de destruir');
+  } finally {
+    globalThis.document = documentoAnterior;
+  }
+});
+
+test('a criação normal devolve o contêiner na hora e liga o palco quando o import resolve', async () => {
+  const { documento } = montarDomFalso();
+  const documentoAnterior = globalThis.document;
+  globalThis.document = documento;
+  try {
+    const visualizador = criarVisualizador3D();
+    assert.equal(visualizador.elemento.children.length, 0, 'antes do import o contêiner está vazio');
+
+    // Força a espera pelo import dinâmico e confirma que o palco assumiu.
+    assert.equal(await visualizador.retrato(), null);
+    assert.equal(visualizador.elemento.children.length, 1, 'o palco foi anexado');
+    assert.deepEqual(visualizador.rotacao(), [0, 0, 0]);
+
+    visualizador.destruir();
+    assert.equal(visualizador.elemento.children.length, 0, 'destruir solta o palco');
+  } finally {
+    globalThis.document = documentoAnterior;
+  }
 });
