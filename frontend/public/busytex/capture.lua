@@ -189,7 +189,7 @@ local function somarOrigem(trecho,g)
  trecho.hifen=g.hifen
  if g.ordem then
   trecho.inicio=trecho.inicio or g.ordem
-  trecho.fim=g.ordem
+  trecho.fim=g.ordemFim or g.ordem
  end
  if not g.arquivo or g.arquivo==0 then return end
  local o=trecho.origens[g.arquivo]
@@ -216,7 +216,60 @@ local function origemEmJson(v)
  if arquivo then saida=saida..string.format(',"source":["%s",%d,%d]',esc(arquivo),math.max(1,maior.de-desconto),math.max(1,maior.ate-desconto)) end
  return saida
 end
+-- Nos logotipos TeX o E fica abaixo da linha e o A de LaTeX é menor e elevado.
+-- A ordem dos nós ainda é a de leitura (até no E espelhado de XeTeX). Depois
+-- da ordenação por coordenadas, essas letras virariam linhas independentes.
+local function fimDoLogo(glifos,i)
+ local base=glifos[i]
+ if base.text~='X' and base.text~='L' and base.text~='T' then return end
+ local em=base.size
+ local function letra(j,texto)
+  local g=glifos[j]
+  if not g or g.linha~=base.linha or g.formula~=base.formula or g.text~=texto then return false end
+  local dx=g.x-base.x
+  local dy=g.y-base.y
+  if dx<0 or dx>5*em then return false end
+  if texto=='E' or texto=='Ǝ' then return g.size==em and dy>0.08*em and dy<0.5*em end
+  if texto=='A' then return dy<0 and dy>-0.5*em and g.size<em end
+  return math.abs(dy)<0.03*em and g.size==em
+ end
+ local j=i
+ local nome=''
+ if base.text=='X' then
+  if not letra(j+1,'E') and not letra(j+1,'Ǝ') then return end
+  nome='Xe'
+  j=j+2
+ end
+ if letra(j,'L') and letra(j+1,'A') then
+  nome=nome..'La'
+  j=j+2
+ end
+ if letra(j,'T') and letra(j+1,'E') and letra(j+2,'X') then
+  return j+2,nome..'TeX'
+ end
+end
+
+local function reunirLogos(glifos)
+ local i,destino=1,1
+ while i<=#glifos do
+  local g=glifos[i]
+  local fim,nome=fimDoLogo(glifos,i)
+  if fim then
+   local ultimo=glifos[fim]
+   g.text=nome
+   g.width=ultimo.x+ultimo.width-g.x
+   g.ordemFim=ultimo.ordem
+   g.hifen=ultimo.hifen
+  end
+  glifos[destino]=g
+  destino=destino+1
+  i=(fim or i)+1
+ end
+ for j=#glifos,destino,-1 do glifos[j]=nil end
+end
+
 local function groupGlyphs(glyphs)
+ reunirLogos(glyphs)
  -- Comparator with a tolerance is not transitive (and can scramble rows in
  -- table.sort). Sort exact coordinates, then cluster baselines in a second pass.
  table.sort(glyphs,function(a,b) if a.y==b.y then return a.x<b.x end return a.y<b.y end)
