@@ -268,8 +268,19 @@ local function reunirLogos(glifos)
  for j=#glifos,destino,-1 do glifos[j]=nil end
 end
 
+-- Expoente ou chamada de nota entre duas letras da mesma linha de base: o trecho acaba ali, para o
+-- texto do parágrafo ficar na ordem de leitura. Acento composto fica sobre a letra, e não no vão.
+local function interrompido(leitura,prev,g)
+ for i=prev.leitura+1,g.leitura-1 do
+  local meio=leitura[i].x+leitura[i].width/2
+  if leitura[i].linha==g.linha and meio>=prev.x+prev.width and meio<=g.x then return true end
+ end
+end
+
 local function groupGlyphs(glyphs)
  reunirLogos(glyphs)
+ local leitura={}
+ for i,g in ipairs(glyphs) do g.leitura=i; leitura[i]=g end
  -- Comparator with a tolerance is not transitive (and can scramble rows in
  -- table.sort). Sort exact coordinates, then cluster baselines in a second pass.
  table.sort(glyphs,function(a,b) if a.y==b.y then return a.x<b.x end return a.y<b.y end)
@@ -288,7 +299,7 @@ local function groupGlyphs(glyphs)
   table.sort(row.glyphs,function(a,b) return a.x<b.x end)
   local prev
   for _,g in ipairs(row.glyphs) do
-   if not prev or g.x-prev.x-prev.width>g.size or prev.formula~=g.formula or prev.color~=g.color or prev.fontId~=g.fontId or prev.linha~=g.linha then
+   if not prev or g.x-prev.x-prev.width>g.size or prev.formula~=g.formula or prev.color~=g.color or prev.fontId~=g.fontId or prev.linha~=g.linha or interrompido(leitura,prev,g) then
     prev={x=g.x,y=g.y,color=g.color,text=g.text,width=g.width,size=g.size,formula=g.formula,font=g.font,fontName=g.fontName,fontId=g.fontId,linha=g.linha,origens={}}; lines[#lines+1]=prev
    else
     local gap=g.x-(prev.x+prev.width)
@@ -296,6 +307,7 @@ local function groupGlyphs(glyphs)
     prev.text=prev.text..g.text
     prev.width=(g.x-prev.x)+g.width
    end
+   prev.leitura=g.leitura
    somarOrigem(prev,g)
   end
  end
