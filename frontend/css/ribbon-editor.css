@@ -125,8 +125,9 @@
   :root:not([data-ribbon-tamanho="grande"]) #ribbon-carregando .ribbon-grupo{min-height:var(--ribbon-botao-altura);padding:0;justify-content:center}
   /* Alternador do tamanho do ribbon: na ponta direita da faixa, que reserva o lugar dele. */
   .ribbon-editor{position:relative;background:var(--editor-ribbon)}
-  .ribbon-faixa-shell{margin-right:44px}
-  .ribbon-faixa-shell:is([hidden],[inert])~.ribbon-tamanho{display:none}
+  .ribbon-faixa-shell{margin-right:78px}
+  .ribbon-busca{position:absolute;top:5px;right:44px}
+  .ribbon-faixa-shell:is([hidden],[inert])~:is(.ribbon-tamanho,.ribbon-busca){display:none}
   .ribbon-tamanho{position:absolute;top:5px;right:10px;display:grid;place-items:center;width:var(--ribbon-controle);height:var(--ribbon-controle);padding:0;border:0;border-radius:6px;background:transparent;color:var(--editor-muted,#5c697a);cursor:pointer}
   .ribbon-tamanho:hover{background:var(--editor-selected);color:var(--editor-text,#24364b)}
   .ribbon-tamanho svg{width:var(--ribbon-controle-icone);height:var(--ribbon-controle-icone);fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -137,11 +138,20 @@
   :root[data-ribbon-tamanho="grande"] #ribbon-editor .ribbon-grupo{padding:0 var(--ribbon-grupo-recuo);border-radius:0;justify-content:space-between}
   :root[data-ribbon-tamanho="grande"] #ribbon-editor .ribbon-grupo:not([hidden])~.ribbon-grupo:not([hidden]){border-left:1px solid var(--editor-border)}
   :root[data-ribbon-tamanho="grande"] #ribbon-editor .ribbon-grupo.iluminado{box-shadow:none;background:transparent}
-  :root[data-ribbon-tamanho="grande"] #ribbon-editor .ribbon-grupo-titulo{padding:2px 4px 0;color:var(--editor-muted)}
+  :root[data-ribbon-tamanho="grande"] #ribbon-editor .ribbon-grupo-titulo{order:1;padding:0 4px 2px;color:var(--editor-muted)}
   :root[data-ribbon-tamanho="grande"] #ribbon-editor .ribbon-grupo-ferramentas{align-items:stretch}
   :root[data-ribbon-tamanho="grande"] #ribbon-editor .ribbon-ferramenta-pequena{height:var(--ribbon-pequeno-altura)}
   :root[data-ribbon-tamanho="grande"] #ribbon-editor .ribbon-ferramenta-pequena svg{width:var(--ribbon-icone);height:var(--ribbon-icone)}
   :root[data-ribbon-tamanho="grande"] #ribbon-editor .ribbon-ferramenta-principal{box-sizing:border-box;width:var(--ribbon-botao-largura);min-width:var(--ribbon-botao-largura);max-width:var(--ribbon-botao-largura);min-height:var(--ribbon-botao-altura);padding-inline:4px;font-size:var(--ribbon-fonte-botao);border-radius:var(--ribbon-raio-botao)}
+  /* Reserva duas linhas mesmo em negrito, sem deslocar os vizinhos ao ativar. */
+  :root[data-ribbon-tamanho="grande"] #ribbon-editor :is(
+    [data-ribbon-target="inserir:prancha"], [data-ribbon-target="#blocos-sempre-abertos"],
+    [data-ribbon-target="#revisar-citacoes"]
+  ){--ribbon-botao-largura:96px}
+  :root[data-ribbon-tamanho="grande"] #ribbon-editor :is(
+    [data-ribbon-target="#exemplo-atividades"], [data-ribbon-target="#citacao-autor-data"],
+    [data-ribbon-target="#ia-atualizar-arquivos"]
+  ){--ribbon-botao-largura:118px}
   :root[data-ribbon-tamanho="grande"] #ribbon-editor .ribbon-ferramenta-principal svg{width:var(--ribbon-icone-grande);height:var(--ribbon-icone-grande)}
   :root[data-ribbon-tamanho="grande"] #ribbon-editor .ribbon-grupo.ribbon-inspetor:not([hidden]){margin-left:auto}
   :root[data-ribbon-tamanho="grande"] #ribbon-editor [data-ribbon-tipografia]{border:1px solid var(--editor-border);justify-content:space-between;gap:8px;padding:0 var(--ribbon-campo-recuo)}

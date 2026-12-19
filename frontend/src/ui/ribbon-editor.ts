@@ -1,3 +1,5 @@
+import { mount, unmount } from 'svelte';
+import BuscaRibbon from '../../svelte/src/componentes/BuscaRibbon.svelte';
 import { obterComandosInsercao } from './comandos-insercao.ts';
 import { MENUS } from '../../svelte/src/menus/menus-da-barra.ts';
 import { comandoPrincipal, desenhoDoSimbolo, simboloDoComando, tonsDoComando, type ComandoRibbon } from './ribbon-icones.mts';
@@ -492,10 +494,33 @@ export function montarRibbonEditor(): RibbonEditor {
         grupos = catalogo(); desenharGrupos(); sincronizar(); selecionarCategoria(categoriaAtual, false);
     }, { signal });
     for (const evento of ['artbook:historico', 'artbook:documento-renderizado']) document.addEventListener(evento, sincronizar, { signal });
+    const hostBusca = document.createElement('div');
+    hostBusca.className = 'ribbon-busca';
+    root.append(hostBusca);
+    const busca = mount(BuscaRibbon, {
+        target: hostBusca,
+        props: {
+            listar() {
+                sincronizar();
+                return Array.from(comandos, ([botao, comando]) => {
+                    const grupo = botao.closest<HTMLElement>('.ribbon-grupo')!;
+                    return {
+                        nome: comando.rotulo, botao, aba: grupo.dataset.categoria!,
+                        grupo: grupo.querySelector('.ribbon-grupo-titulo')?.textContent ?? '',
+                    };
+                }).filter(item => !item.botao.hidden);
+            },
+            executar({ aba, botao }: { aba: string; botao: HTMLButtonElement }) {
+                selecionarCategoria(aba);
+                botao.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                botao.click();
+            },
+        },
+    });
     const resize = new ResizeObserver(atualizarSetas);
     resize.observe(faixa);
     sincronizar();
     selecionarCategoria('Início');
     void document.fonts?.ready.then(() => { if (!signal.aborted) atualizarSetas(); });
-    return { selecionarCategoria, destruir() { animacao?.cancel(); controller.abort(); clearTimeout(feedbackTimer); observer.disconnect(); resize.disconnect(); root.remove(); categorias.remove(); delete document.documentElement.dataset.ribbonEditor; } };
+    return { selecionarCategoria, destruir() { animacao?.cancel(); controller.abort(); clearTimeout(feedbackTimer); observer.disconnect(); resize.disconnect(); void unmount(busca); root.remove(); categorias.remove(); delete document.documentElement.dataset.ribbonEditor; } };
 }
