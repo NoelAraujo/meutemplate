@@ -7,6 +7,7 @@
  * Projeto compilado antes disso não tem `fonte`: as palavras do documento todo são casadas em ordem.
  */
 import { paraLaTeX } from '../inline.ts';
+import { lerArgumentos } from './leitura.mts';
 import { remendo } from './remendo.mts';
 
 /** Arquivo, primeira e última linha do fonte, como o compilador os viu. */
@@ -16,6 +17,8 @@ export interface Trecho {
   arquivo: string; de: number; ate: number;
   /** O código do trecho foi apagado: posição, no texto impresso, em que o novo entra. */
   vazioEm?: number;
+  /** Argumento literal inteiro, sem a numeração que o LaTeX acrescenta. */
+  argumento?: boolean;
 }
 interface Palavra extends Trecho { p: string }
 
@@ -177,6 +180,51 @@ function casarPelaFonte(linhas: readonly LinhaImpressa[], textos: ReadonlyMap<st
   }
 }
 
+/**
+ * O SyncTeX pode atribuir ao número e ao título a mesma linha do arquivo.
+ * Se o argumento inteiro ocupa uma linha impressa, só ela pode editá-lo.
+ * Sem uma correspondência única, preservamos o mapa de palavras.
+ */
+function vincularArgumentos(
+  linhas: readonly LinhaImpressa[], textos: ReadonlyMap<string, string | undefined>, mapa: Map<string, Trecho>,
+): void {
+  const porArquivo = new Map<string, LinhaImpressa[]>();
+  for (const linha of linhas) {
+    const trecho = mapa.get(linha.id);
+    if (!trecho) continue;
+    const grupo = porArquivo.get(trecho.arquivo);
+    if (grupo) grupo.push(linha); else porArquivo.set(trecho.arquivo, [linha]);
+  }
+  const normalizar = (s: string) => s.trim().replace(/\s+/gu, ' ');
+  for (const [arquivo, grupo] of porArquivo) {
+    const fonte = textos.get(arquivo)!;
+    grupo.sort((a, b) => mapa.get(a.id)!.de - mapa.get(b.id)!.de);
+    let inicio = 0;
+    for (const m of fonte.matchAll(PECA)) {
+      if (!/^\\(?:part|chapter|section|subsection|subsubsection|paragraph|subparagraph|title|caption)\*?$/u.test(m[0])) continue;
+      const { obrigatorios: [texto], fim } = lerArgumentos(fonte, m.index + m[0].length, 1);
+      if (!texto?.trim() || /[\\{}$%&#^_~]/u.test(texto)) continue;
+      const ate = fim - 1;
+      const de = ate - texto.length;
+      while (inicio < grupo.length && mapa.get(grupo[inicio].id)!.de < de) inicio++;
+      const candidatas: LinhaImpressa[] = [];
+      while (inicio < grupo.length) {
+        const linha = grupo[inicio];
+        const trecho = mapa.get(linha.id)!;
+        if (trecho.de >= ate) break;
+        if (trecho.ate <= ate) candidatas.push(linha);
+        inicio++;
+      }
+      const exatas = candidatas.filter((l) => normalizar(l.texto) === normalizar(texto));
+      const diretas = exatas.filter((l) => l.fonte && (l.fonte[0] === arquivo || l.fonte[0].endsWith('/' + arquivo)));
+      const alvos = diretas.length ? diretas : exatas;
+      if (alvos.length !== 1) continue;
+      for (const linha of candidatas) if (linha !== alvos[0]) mapa.delete(linha.id);
+      mapa.set(alvos[0].id, { arquivo, de, ate, argumento: true });
+    }
+  }
+}
+
 export function mapearLinhas(linhas: readonly LinhaImpressa[], textos: ReadonlyMap<string, string | undefined>, principal: string): Map<string, Trecho> {
   const mapa = new Map<string, Trecho>();
   const codigo = palavrasDoCodigo(textos, principal);
@@ -194,6 +242,7 @@ export function mapearLinhas(linhas: readonly LinhaImpressa[], textos: ReadonlyM
     const ultima = codigo[inteiras[0] + palavras.length - 1];
     if (primeira.arquivo === ultima.arquivo) mapa.set(id, { arquivo: primeira.arquivo, de: primeira.de, ate: ultima.ate });
   }
+  vincularArgumentos(linhas, textos, mapa);
   return mapa;
 }
 
@@ -203,6 +252,7 @@ export function deslocarMapa(mapa: ReadonlyMap<string, Trecho>, arquivo: string,
   const saldo = ateDepois - ateAntes;
   return new Map([...mapa].map(([id, t]) => {
     if (t.arquivo !== arquivo || t.ate < de) return [id, t];
+    if (t.argumento && de >= t.de && ateAntes <= t.ate) return [id, { ...t, ate: t.ate + saldo }];
     if (t.de >= ateAntes && !(t.de === de && t.ate === de)) return [id, { ...t, de: t.de + saldo, ate: t.ate + saldo }];
     return [id, { ...t, de: Math.min(t.de, de), ate: Math.max(t.ate + saldo, ateDepois) }];
   }));
@@ -272,18 +322,35 @@ export function codigoNaLinha(
 ): { id: string; texto: string; vazioEm?: number } | null {
   const { de, ateAntes, ateDepois } = diferenca(antes, depois);
   if (/[\\{}$%&#^_~]|\n\s*\n/u.test(antes.slice(de, ateAntes) + depois.slice(de, ateDepois))) return null;
+  // A numeração gerada (“Parte I”) pode compartilhar uma palavra com o título.
+  // Prefira a linha inteira e preserve a correspondência parcial para células e texto formatado.
+  let parcial: { id: string; texto: string; vazioEm?: number } | null = null;
   for (const [id, trecho] of mapa) {
     const texto = linhas.get(id);
     if (texto === undefined || trecho.arquivo !== arquivo || de < trecho.de || ateAntes > trecho.ate + 2) continue;
+    if (trecho.argumento) {
+      if (ateAntes > trecho.ate) continue;
+      const fim = trecho.ate + ateDepois - ateAntes;
+      const argumento = depois.slice(trecho.de, fim);
+      // Se a estrutura mudou, só a recompilação pode interpretar o novo comando.
+      if (depois[trecho.de - 1] !== '{' || depois[fim] !== '}' || /[\\{}$%&#^_~]|\n\s*\n/u.test(argumento)) return null;
+      return { id, texto: argumento };
+    }
     if (trecho.vazioEm !== undefined && trecho.de === trecho.ate) {
       return { id, texto: texto.slice(0, trecho.vazioEm) + depois.slice(de, ateDepois) + texto.slice(trecho.vazioEm) };
     }
     const fim = Math.max(trecho.ate, ateAntes);
-    const r = remendo(texto, antes.slice(trecho.de, fim), depois.slice(trecho.de, fim + ateDepois - ateAntes));
-    if (r) {
-      const vazio = !depois.slice(trecho.de, fim + ateDepois - ateAntes).trim();
-      return { id, texto: texto.slice(0, r.de) + r.texto + texto.slice(r.ate), ...(vazio ? { vazioEm: r.de } : {}) };
-    }
+    const original = antes.slice(trecho.de, fim);
+    const atualizado = depois.slice(trecho.de, fim + ateDepois - ateAntes);
+    const r = remendo(texto, original, atualizado);
+    if (!r) continue;
+    const linha = {
+      id, texto: texto.slice(0, r.de) + r.texto + texto.slice(r.ate),
+      ...(!atualizado.trim() ? { vazioEm: r.de } : {}),
+    };
+    const palavras = palavrasDe(original).join(' ');
+    if (palavras && palavras === palavrasDe(texto).join(' ')) return linha;
+    parcial ??= linha;
   }
-  return null;
+  return parcial;
 }
