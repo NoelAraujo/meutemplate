@@ -264,3 +264,10 @@ test('modelos de atividade já vêm marcados, com campos a preencher e sem $$', 
   assert.equal(prefixoDoGrupo(TIPO_GRUPO.DUPLA), 'atividade-dupla');
   assert.equal(prefixoDoGrupo(TIPO_GRUPO.RESOLVIDO), 'exercicio-resolvido');
 });
+
+test('grupos com nomes de propriedades de Object mantêm as regras de impressão após salvar', () => {
+  const material = normalizarMaterial({ grupos: { ['__proto__']: { ocultoNaImpressao: true } } });
+  const reaberto = normalizarMaterial(JSON.parse(JSON.stringify(material)));
+  assert.equal(blocoVisivel({ dados: { _grupo: '__proto__' } }, reaberto), false);
+  assert.equal(grupoDoMaterial(reaberto, 'constructor').tipo, TIPO_GRUPO.PROPOSTO);
+});

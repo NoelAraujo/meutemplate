@@ -170,7 +170,8 @@ export function normalizarMaterial(valor: unknown): Material {
   const ocultos = listaOcultos
     ? Object.freeze(PAPEIS.filter((papel) => listaOcultos.includes(papel)))
     : PAPEIS_OCULTOS_NO_ALUNO_PADRAO;
-  const grupos: Record<string, GrupoDoMaterial> = {};
+  // Nomes livres como "__proto__" também precisam sobreviver à serialização.
+  const grupos: Record<string, GrupoDoMaterial> = Object.create(null);
   if (bruto.grupos && typeof bruto.grupos === 'object' && !Array.isArray(bruto.grupos)) {
     for (const [nome, config] of Object.entries(bruto.grupos as Record<string, unknown>)) {
       const limpo = nome.trim();
@@ -183,7 +184,7 @@ export function normalizarMaterial(valor: unknown): Material {
     somenteTextoPrincipal: bruto.somenteTextoPrincipal === true,
     layout: ehLayoutFolha(bruto.layout) ? bruto.layout : LAYOUT_FOLHA.UMA_COLUNA,
     ocultosNoAluno: ocultos,
-    grupos: Object.freeze(grupos),
+    grupos: Object.freeze({ ...grupos }),
   });
 }
 
@@ -203,7 +204,7 @@ export function comMaterial(metadados: unknown, material: Material): Record<stri
 
 /** O grupo configurado, ou o padrão de exercício proposto. */
 export function grupoDoMaterial(material: Material, nome: string): GrupoDoMaterial {
-  return material.grupos[nome] || normalizarGrupo({});
+  return Object.hasOwn(material.grupos, nome) ? material.grupos[nome] : normalizarGrupo({});
 }
 
 /** Um grupo é material de exercício? `outro` é agrupamento do texto corrido. */
