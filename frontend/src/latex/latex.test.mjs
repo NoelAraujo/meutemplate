@@ -383,3 +383,10 @@ test('titlepage resiliente: extrai bloco capa estruturado sem virar bloco de có
   });
   assert.ok(res.avisos.some((a) => a.codigo === 'capa_decoracao_ignorada'));
 });
+
+test('comandos de preâmbulo da supertabular do exportador não viram texto', () => {
+  const lista = blocos('\\par\\refstepcounter{table}\n\\tablefirsthead{\\hline A & B \\\\ \\hline}\n\\tablehead{\\hline A & B \\\\ \\hline}\n\\tabletail{\\hline}\n\\tablelasttail{\\hline}\nTexto depois.');
+  const texto = lista.map((b) => b.texto ?? '').join(' ');
+  assert.ok(!/refstepcounter|tablefirsthead|tablehead|tabletail|tablelasttail/.test(texto), texto);
+  assert.match(texto, /Texto depois\./);
+});
