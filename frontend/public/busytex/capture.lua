@@ -83,15 +83,35 @@ end
 local direto=node.direct
 local arquivos={}
 local entrelinhas={}
-local parAtributo, ordemAtributo, parId
+local parAtributo, ordemAtributo, mathOrdAtributo, parId
+local mathOrdPorId={}
+local mathContagem={}
+local ordenarFormulas
 local comprimentos={}
+-- Ordem de cada fórmula em linha dentro da mesma (arquivo, linha) do fonte: 0,1,2…
+-- Corre também no hpack (legenda de uma linha é uma hbox, sem quebra de parágrafo); quem já tem ordem fica.
+ordenarFormulas=function(head)
+ for m in node.traverse_id(ids.m,head) do
+  if m.subtype==0 and node.get_attribute(m,mathOrdAtributo)==nil then
+   local arq,lin=direto.get_synctex_fields(direto.todirect(m))
+   if arq and arq~=0 then
+    local chave=arq..':'..lin
+    local o=mathContagem[chave] or 0
+    mathContagem[chave]=o+1
+    node.set_attribute(m,mathOrdAtributo,o)
+   end
+  end
+ end
+end
 if luatexbase and luatexbase.new_attribute and tex.set_synctex_mode then
  tex.set_synctex_mode(2)
  parAtributo=luatexbase.new_attribute('meutemplate.paragrafo')
  ordemAtributo=luatexbase.new_attribute('meutemplate.ordem')
+ mathOrdAtributo=luatexbase.new_attribute('meutemplate.mathord')
  parId=0
  local function anotarArquivo() arquivos[tex.get_synctex_tag()]=status.filename end
  luatexbase.add_to_callback('insert_local_par',anotarArquivo,'meutemplate.arquivo')
+ luatexbase.add_to_callback('hpack_filter',function(head) ordenarFormulas(head); return true end,'meutemplate.mathord')
  luatexbase.add_to_callback('pre_linebreak_filter',function(head)
   anotarArquivo()
   parId=parId+1
@@ -105,6 +125,7 @@ if luatexbase and luatexbase.new_attribute and tex.set_synctex_mode then
    node.set_attribute(n,ordemAtributo,ordem)
   end
   comprimentos[parId]=ordem
+  ordenarFormulas(head)
   return true
  end,'meutemplate.paragrafo')
 end
@@ -151,7 +172,7 @@ local function walk(box,x,y,acc,formula,linha)
     figures[#figures+1]=string.format('{"name":"%s"%s,"x":%.3f,"y":%.3f,"w":%.3f,"h":%.3f}',esc(im.name),pagina,(originX+x)*unit,(originY+y-(vertical and 0 or im.h))*unit,im.w*unit,im.h*unit)
    end
   elseif n.id==ids.m then
-   if n.subtype==0 then mathId=mathId+1; formula=mathId else formula=nil end
+   if n.subtype==0 then mathId=mathId+1; formula=mathId; mathOrdPorId[mathId]=mathOrdAtributo and node.get_attribute(n,mathOrdAtributo) or nil else formula=nil end
    advance=n.surround or 0
   end
   if n.id==ids.h or n.id==ids.v then
@@ -326,8 +347,8 @@ function dumpbox(b)
  local a={}
  for _,v in ipairs(lines) do
   a[#a+1]=string.format(
-   '{"color":"%s","formula":%d,"x":%.3f,"y":%.3f,"width":%.3f,"text":"%s","size":%.3f,"font":"%s","fontName":"%s"%s}',
-   v.color,v.formula or 0,(v.x+originX)*unit,(v.y+originY)*unit,v.width*unit,
+   '{"color":"%s","formula":%d%s,"x":%.3f,"y":%.3f,"width":%.3f,"text":"%s","size":%.3f,"font":"%s","fontName":"%s"%s}',
+   v.color,v.formula or 0,(v.formula and mathOrdPorId[v.formula]) and string.format(',"mathOrd":%d',mathOrdPorId[v.formula]) or '',(v.x+originX)*unit,(v.y+originY)*unit,v.width*unit,
    esc(v.text),v.size*unit,esc(v.font),esc(v.fontName),origemEmJson(v))
  end
  pages[#pages+1]=string.format('{"width":%.3f,"height":%.3f,"figures":[%s],"rules":[%s],"lines":[%s]}',tex.pagewidth/65536*72/72.27,tex.pageheight/65536*72/72.27,table.concat(figures,','),table.concat(rules,','),table.concat(a,','))
