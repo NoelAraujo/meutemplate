@@ -106,7 +106,8 @@ function reconciliar(desejadas: readonly HTMLElement[]) {
 }
 
 function ajustarLinhasLatex(folhas: ReadonlySet<HTMLElement>) {
-  const linhas = [...folhas].flatMap(folha => [...folha.querySelectorAll<HTMLElement>('.linha-latex')]);
+  const linhas = [...folhas].flatMap(folha => [...folha.querySelectorAll<HTMLElement>('.linha-latex')])
+    .filter((linha) => !linha.closest('.par-latex'));
   if (!linhas.length) return;
   // Solicita o layout antes de esperar pelas fontes usadas nessas folhas.
   elPaginas.getBoundingClientRect();
@@ -130,7 +131,78 @@ function ajustarLinhasLatex(folhas: ReadonlySet<HTMLElement>) {
       const alvo = Number(linha.dataset.larguraLatex) * 96 / 72;
       if (alvo > 0) linha.style.setProperty('--escala-latex', String(alvo / largura));
     }
+    for (const folha of folhas) acomodarEditados(folha);
   });
+}
+
+/** Parágrafos editados correm na largura da coluna; o que vem abaixo na mesma coluna desce junto. */
+function acomodarEditados(folha: HTMLElement) {
+  const paragrafos = [...folha.querySelectorAll<HTMLElement>('.par-latex')]
+    .sort((a, b) => Number(a.dataset.fimLatex) - Number(b.dataset.fimLatex));
+  if (!paragrafos.length) return;
+  for (const paragrafo of paragrafos) {
+    // A largura do PDF é a do texto original: a diferença da fonte vira espaço entre letras, sem espremer o texto novo.
+    const partes = [...paragrafo.querySelectorAll<HTMLElement>('.linha-latex')];
+    const moldes = partes.map((parte) => {
+      const molde = parte.cloneNode(true) as HTMLElement;
+      molde.style.visibility = 'hidden';
+      const par = molde.querySelector('.par')!;
+      if (parte.dataset.originalLatex) par.textContent = parte.dataset.originalLatex;
+      paragrafo.after(molde);
+      return { molde, letras: [...(par.textContent ?? '')].length };
+    });
+    const larguras = moldes.map(({ molde }) => parseFloat(getComputedStyle(molde).width));
+    partes.forEach((parte, i) => {
+      const alvo = Number(parte.dataset.larguraLatex) * 96 / 72;
+      const folga = (alvo - larguras[i]) / Math.max(1, moldes[i].letras);
+      if (alvo > 0 && larguras[i] > 0 && Math.abs(folga) > 0.02) parte.style.letterSpacing = `${folga}px`;
+    });
+    for (const { molde } of moldes) molde.remove();
+    const marca = document.createElement('span');
+    marca.className = 'base-latex';
+    paragrafo.prepend(marca);
+    paragrafo.style.setProperty('--altura-base-latex', marca.offsetTop + 'px');
+    marca.remove();
+  }
+  const pt = (valor: string): number => parseFloat(valor) || 0;
+  const raiz = getComputedStyle(document.documentElement);
+  // Fólio e rodapé ficam abaixo da mancha e não descem.
+  const rodape = (mmDe(raiz.getPropertyValue('--m-topo')) + mmDe(raiz.getPropertyValue('--mancha-h'))) * 72 / 25.4 + 4 || Infinity;
+  const postos = [...folha.querySelectorAll<HTMLElement>('.linha-latex, .par-latex, figure.figura, span[aria-hidden]')]
+    .filter((el) => el.style.left && !el.parentElement!.closest('.par-latex'))
+    .map((el) => {
+      const x = pt(el.style.left);
+      return { el, x, direita: x + (Number(el.dataset.larguraLatex) || pt(el.style.width)),
+        y: pt(el.style.getPropertyValue('--base-latex') || el.style.top), empurra: 0 };
+    }).sort((a, b) => a.y - b.y);
+  // Células lado a lado crescem juntas: a linha da tabela desce o que a maior delas pedir.
+  const faixas: Array<{ y: number; fim: number; partes: HTMLElement[] }> = [];
+  for (const paragrafo of [...paragrafos].sort((a, b) => pt(a.style.getPropertyValue('--base-latex')) - pt(b.style.getPropertyValue('--base-latex')))) {
+    const y = pt(paragrafo.style.getPropertyValue('--base-latex'));
+    const fim = Number(paragrafo.dataset.fimLatex);
+    const atual = faixas.at(-1);
+    if (atual && y <= atual.fim + 1) { atual.partes.push(paragrafo); atual.fim = Math.max(atual.fim, fim); } else faixas.push({ y, fim, partes: [paragrafo] });
+  }
+  for (const { partes } of faixas) {
+    const pedidos = new Map<HTMLElement, number>();
+    for (const paragrafo of partes) {
+      const cresceu = paragrafo.offsetHeight - Number(paragrafo.dataset.alturaLatex) * 96 / 72;
+      if (Math.abs(cresceu) < 1) continue;
+      let esquerda = pt(paragrafo.style.left);
+      let direita = esquerda + pt(paragrafo.style.width);
+      for (const posto of postos) {
+        if (posto.el === paragrafo || posto.y <= Number(paragrafo.dataset.fimLatex) + 1 || posto.y >= rodape
+          || posto.x >= direita || posto.direita <= esquerda) continue;
+        // O que desce leva junto o que está embaixo dele: o filete da tabela arrasta a linha inteira seguinte.
+        esquerda = Math.min(esquerda, posto.x);
+        direita = Math.max(direita, posto.direita);
+        const pedido = pedidos.get(posto.el) ?? 0;
+        pedidos.set(posto.el, Math.abs(cresceu) > Math.abs(pedido) ? cresceu : pedido);
+      }
+    }
+    for (const posto of postos) posto.empurra += pedidos.get(posto.el) ?? 0;
+  }
+  for (const { el, empurra } of postos) el.style.marginTop = empurra ? `${empurra}px` : '';
 }
 
 function desenharFolhas(paginas: PaginaFinal[]) {

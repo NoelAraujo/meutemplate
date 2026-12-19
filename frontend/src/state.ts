@@ -442,6 +442,10 @@ function aplicarDados(id: string | null | undefined, campo: string, valor: unkno
       return true;
     }
   }
+  // Linha de página compilada: a largura medida no PDF é a do texto original.
+  if (campo === 'texto' && b.dados.posLatex && valor !== b.dados.texto) {
+    b.dados.posLatex = { original: b.dados.texto, ...(b.dados.posLatex as Record<string, unknown>) };
+  }
   b.dados[campo] = valor;
   return true;
 }

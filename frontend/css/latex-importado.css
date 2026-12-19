@@ -73,11 +73,25 @@ html[data-css-latex] .capa-data:empty::before { content: none; }
     scale: var(--escala-latex, 1) 1;
     transform-origin: left top;
   }
-  .linha-latex[data-fonte-latex="palatino"] { font-family: 'TeX Gyre Pagella', 'P052', Palatino, serif; }
-  .linha-latex[data-fonte-latex="sans"] { font-family: 'TeX Gyre Heros', Helvetica, Arial, sans-serif; }
-  .linha-latex[data-fonte-latex="romana"] { font-family: 'MT Roman', 'Latin Modern Roman', serif; }
-  .linha-latex[data-fonte-latex="cursor"] { font-family: 'TeX Gyre Cursor', monospace; }
-  .linha-latex[data-fonte-latex="mono"] { font-family: 'Bitstream Vera Sans Mono', 'DejaVu Sans Mono', monospace; }
+  /* Hífen de quebra: aparece no fim da linha impressa e some quando o parágrafo volta a correr. */
+  .linha-latex[data-hifen] .par::after { content: '-'; }
+  .par-latex .linha-latex[data-hifen] .par::after { content: none; }
+  /* Parágrafo editado na prévia: os pedaços correm na largura da coluna, com a entrelinha do PDF. */
+  #paginas .par-latex { position: absolute; top: calc(var(--base-latex) - var(--altura-base-latex, .9em)); }
+  #paginas .par-latex .linha-latex {
+    display: inline;
+    position: static;
+    width: auto;
+    scale: none;
+    text-indent: 0;
+    white-space: pre-wrap;
+    line-height: 0;
+  }
+  :is(.linha-latex, .par-latex)[data-fonte-latex="palatino"] { font-family: 'TeX Gyre Pagella', 'P052', Palatino, serif; }
+  :is(.linha-latex, .par-latex)[data-fonte-latex="sans"] { font-family: 'TeX Gyre Heros', Helvetica, Arial, sans-serif; }
+  :is(.linha-latex, .par-latex)[data-fonte-latex="romana"] { font-family: 'MT Roman', 'Latin Modern Roman', serif; }
+  :is(.linha-latex, .par-latex)[data-fonte-latex="cursor"] { font-family: 'TeX Gyre Cursor', monospace; }
+  :is(.linha-latex, .par-latex)[data-fonte-latex="mono"] { font-family: 'Bitstream Vera Sans Mono', 'DejaVu Sans Mono', monospace; }
 
   #paginas .linha-latex:focus-within { z-index: 2; background: white; outline: 1px solid #5876a8; }
 }
@@ -95,7 +109,9 @@ html[data-css-latex] .capa-data:empty::before { content: none; }
   min-width: .35em;
 }
 
-.linha-latex .base-latex {
+#paginas .papel .par-latex .par { display: inline; }
+
+:is(.linha-latex, .par-latex) .base-latex {
   display: inline-block;
   width: 0;
   height: 0;

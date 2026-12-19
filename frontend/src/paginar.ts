@@ -1,3 +1,4 @@
+import { paragrafosEditados } from './latex/paragrafo-impresso.mts';
 import { esc } from './blocks/registry/comum.ts';
 import { avaliarLimiteFapesp, avisoLimiteFapesp, type LimiteFapesp } from './perfis/limite-fapesp.mts';
 // filepath: web/src/paginar.ts
@@ -128,6 +129,10 @@ export function paginar(doc: any, registry: any, { composicao = 'duas-colunas' }
         }
       });
     }
+    // Parágrafo editado na prévia volta a correr dentro da coluna (ver `paragrafo-impresso.mts`).
+    const editados = paragrafosEditados(docVisivel.blocks.flatMap((b: any) => (b.tipo === 'paragrafo' && b.dados.posLatex?.width > 0
+      ? [{ id: b.id, texto: String(b.dados.texto ?? ''), pos: b.dados.posLatex }] : [])));
+    const emFluxo = new Map(editados.flatMap((p) => p.partes.map((parte) => [parte.id, { ...parte, html: '', familia: '', corpo: '' }] as const)));
     for (const bloco of docVisivel.blocks) {
       if (!temPosicaoLatex(bloco)) continue;
       const { pagina, x, y, size, width, color, font, bold, smallcaps, italico, mono } = bloco.dados.posLatex;
@@ -156,8 +161,23 @@ export function paginar(doc: any, registry: any, { composicao = 'duas-colunas' }
         + (smallcaps ? 'font-variant-caps:small-caps;' : '')
         + (fonte.includes('+onum') ? 'font-variant-numeric:oldstyle-nums;' : '');
       const largura = Number.isFinite(width) && width > 0 ? ' data-largura-latex="' + width + '"' : '';
-      paginas[pagina].htmlLatex += '<div class="linha-latex" data-fonte-latex="' + familia + '"'
-        + largura + ' style="' + estilo + '">' + html + '</div>';
+      const { original, hifen } = bloco.dados.posLatex;
+      const editada = (typeof original === 'string' && original !== bloco.dados.texto
+        ? ' data-original-latex="' + esc(original) + '"' : '')
+        + (hifen ? ' data-hifen' : '');
+      const parte = emFluxo.get(bloco.id);
+      const marcacao = '<div class="linha-latex" data-fonte-latex="' + familia + '"'
+        + largura + editada + ' style="' + estilo + (parte?.sobe ? 'vertical-align:' + parte.sobe + 'pt;' : '') + '">' + html + '</div>';
+      if (parte) Object.assign(parte, { html: marcacao, familia, corpo: 'font-size:calc(var(--corpo) * ' + size / 9.9626 + ');' });
+      else paginas[pagina].htmlLatex += marcacao;
+    }
+    for (const p of editados) {
+      if (!paginas[p.pagina]) continue;
+      const base = emFluxo.get(p.base)!;
+      paginas[p.pagina].htmlLatex += '<div class="par-latex" data-fonte-latex="' + base.familia + '" data-altura-latex="' + p.linhas * p.entrelinha
+        + '" data-fim-latex="' + (p.y + (p.linhas - 1) * p.entrelinha) + '" style="left:' + p.x + 'pt;--base-latex:' + p.y + 'pt;width:' + p.largura
+        + 'pt;text-indent:' + p.recuo + 'pt;line-height:' + p.entrelinha + 'pt;text-align:' + p.alinhamento + ';' + base.corpo + '">'
+        + p.partes.map(({ id, espaco }) => (espaco ? ' ' : '') + emFluxo.get(id)!.html).join('') + '</div>';
     }
     // Quem não tem coordenadas precisa de fluxo próprio, sem deslocar as folhas importadas.
     const semCoordenadas = docVisivel.blocks.filter((b: any) => !temPosicaoLatex(b));
