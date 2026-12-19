@@ -9,7 +9,7 @@ import {
   casarLeituras, casarPorOrigem, codigoParaFolha, faixasDosLidos, folhaParaCodigo, lerProjeto, origensDe,
   type BlocoLido, type ImagensDoProjeto, type Leitura,
 } from '../latex/projeto-vivo.mts';
-import { aplicarTroca, trocaPorOrigem } from '../latex/formula-origem-edicao.mts';
+import { aplicarTroca, edicaoSegura, trocaPorOrigem } from '../latex/formula-origem-edicao.mts';
 import { formulaImpressa } from '../latex/formula-impressa.mts';
 import { trechoImpresso } from '../latex/captura-argumentos.mts';
 import { codigoNaLinha, deslocarFonte, deslocarMapa, diferenca, linhaNoCodigo, linhasDaFonte, mapearLinhas, type FonteDaLinha, type LinhaImpressa, type Trecho } from '../latex/linhas-impressas.mts';
@@ -299,9 +299,10 @@ export function criarProjetoVivo(aoChegarImagem: () => void) {
           if (formula) {
             const interno = pecasDoBloco(bloco).filter((p) => p.pos.formula === formula.formula).map((p) => p.texto).join('')
               .trim().replace(/^\$(.*)\$$/su, '$1');
-            const t = trocaPorOrigem(fontes, formula.origem!, interno);
+            const irmas = st.doc.blocks.flatMap((b) => pecasDoBloco(b).filter((p) => p.pos.formula !== undefined && p.pos.origem).map((p) => p.pos.origem!));
+            const t = edicaoSegura(formula.origem!, irmas, interno) ? trocaPorOrigem(fontes, formula.origem!, interno) : null;
             if (t) blocos = escreverArquivo(blocos, t.arquivo, aplicarTroca(fontes.get(t.arquivo)!, t));
-            else { recusados.add(bloco.id); avisos.push('Não consegui localizar esta fórmula no .tex (ocupa várias linhas ou usa $$). O texto digitado foi mantido; faça a edição no código.'); }
+            else { recusados.add(bloco.id); avisos.push('Não gravei esta fórmula no .tex (vários fragmentos, nome de função, várias linhas ou $$). O texto digitado foi mantido; faça a edição no código.'); }
             if (t) retratar(bloco);
             continue;
           }

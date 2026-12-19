@@ -46,3 +46,13 @@ export function trocaPorOrigem(
 
 /** Aplica a troca ao texto do arquivo. O saldo desloca os intervalos que vêm depois (ver `resolverOrigemFormula`, recalculado). */
 export const aplicarTroca = (fonte: string, t: TrocaDeFormula): string => fonte.slice(0, t.de) + t.texto + fonte.slice(t.ate);
+
+/**
+ * A edição só é segura se a fórmula for UMA peça só e sem nome de função: uma fórmula compilada vira
+ * vários fragmentos com a mesma origem, e os glifos `cos`, `sin`… não distinguem de `\\cos` (não dá para
+ * remontar o LaTeX). Recusa (false) com fragmentos irmãos ou sequências de 2+ letras.
+ */
+export function edicaoSegura(origem: OrigemFormula, todas: readonly OrigemFormula[], interno: string): boolean {
+  const mesma = (o: OrigemFormula): boolean => o.arquivo === origem.arquivo && String(o.linha) === String(origem.linha) && o.ordem === origem.ordem;
+  return todas.filter(mesma).length <= 1 && !/[A-Za-z]{2,}/.test(interno);
+}

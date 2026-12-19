@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { trocaPorOrigem, aplicarTroca } from './formula-origem-edicao.mts';
+import { trocaPorOrigem, aplicarTroca, edicaoSegura } from './formula-origem-edicao.mts';
 import { resolverOrigemFormula } from './origem-formula.mts';
 
 const tex = 'a $x = \\cos(t)$ e $x = \\cos(t)$ fim $y$\n';
@@ -29,4 +29,11 @@ test('texto ASCII passa; glifo convertível vira comando; glifo desconhecido rec
   assert.equal(trocaPorOrigem(fontes, o, 'x = 2').texto, 'x = 2');
   assert.equal(trocaPorOrigem(fontes, o, 'a·b ≤ π').texto, 'a\\cdot b \\leq \\pi');
   assert.equal(trocaPorOrigem(fontes, o, 'x ⊕ y'), null);
+});
+
+test('fórmula fragmentada ou com nome de função: recusa, arquivo intacto', () => {
+  const o = { arquivo: 'a.tex', linha: 1, ordem: 1 };
+  assert.equal(edicaoSegura(o, [o, o, o, o], '= tan('), false);
+  assert.equal(edicaoSegura(o, [o], 'x = tan(t)'), false);
+  assert.equal(edicaoSegura(o, [o], 'x = 2'), true);
 });
