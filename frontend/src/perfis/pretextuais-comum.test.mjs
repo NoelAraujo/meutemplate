@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const {
-  autoresEditaveis, editavel, esc, itemSumario, texto,
+  autoresEditaveis, editavel, esc, htmlCodigoLista, itemSumario, texto,
 } = await import('./pretextuais-comum.mts');
 
 const ITALICO_ITA = { aceitaItalico: true, camposComItalico: new Set(['resumo', 'abstract', 'agradecimentos', 'dedicatoria']) };
@@ -136,4 +136,11 @@ test('itemSumario no formato nivel aceita indicativo e sem-número (UNIFESP) e H
   });
   assert.match(teseIta, /^<li class="nivel-2"/u);
   assert.match(teseIta, /<span class="texto"><em>Método<\/em><\/span>/u);
+});
+
+test('htmlCodigoLista escapa texto comum e preserva matemática de símbolos', () => {
+  const render = (fonte, { exibicao }) => `<math data-display="${exibicao}">${fonte}</math>`;
+  assert.equal(htmlCodigoLista('<A&B>', 'siglas', render), '&lt;A&amp;B&gt;');
+  assert.equal(htmlCodigoLista('texto <x> e $x+1$', 'simbolos', render), 'texto &lt;x&gt; e <math data-display="false">x+1</math>');
+  assert.equal(htmlCodigoLista('$$x^2$$', 'simbolos', render), '<math data-display="true">x^2</math>');
 });

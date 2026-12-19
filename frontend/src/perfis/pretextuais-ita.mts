@@ -9,7 +9,7 @@ import { htmlMatematica } from '../matematica.ts';
 import { defaultsDoTipo } from '../blocks/catalogo.mts';
 import { renderizadorDeEntrada } from './entrada-de-lista.mts';
 import type { RenderizarEntrada } from './entrada-de-lista.mts';
-import { autoresEditaveis as autoresEditaveisComum, editavel as editavelComum, esc, itemSumario as itemSumarioComum, texto } from './pretextuais-comum.mts';
+import { autoresEditaveis as autoresEditaveisComum, editavel as editavelComum, esc, htmlCodigoLista as htmlCodigoListaComum, itemSumario as itemSumarioComum, texto } from './pretextuais-comum.mts';
 
 /** Dados do bloco pré-textual ITA, como o inspetor os entrega. */
 export type DadosIta = Record<string, unknown>;
@@ -155,19 +155,8 @@ function arredondar(valor: number): number {
   return Math.round(valor * 100) / 100;
 }
 function htmlCodigoLista(valor: unknown, campo: string): string {
-  if (campo !== 'simbolos') return esc(valor);
   try {
-    // Scan the source directly so only valid inline/display math is rendered.
-    const regex = new RegExp('\\$\\$([\\s\\S]+?)\\$\\$|\\$([^$\\n]+?)\\$', 'gu');
-    let saida = '';
-    let ultimo = 0;
-    let match: RegExpExecArray | null;
-    while ((match = regex.exec(String(valor ?? ''))) !== null) {
-      saida += esc(String(valor).slice(ultimo, match.index));
-      saida += htmlMatematica(match[1] || match[2], { exibicao: !!match[1] });
-      ultimo = regex.lastIndex;
-    }
-    return saida + esc(String(valor ?? '').slice(ultimo));
+    return htmlCodigoListaComum(valor, campo, htmlMatematica);
   } catch {
     return esc(valor);
   }

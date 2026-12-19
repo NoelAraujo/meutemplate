@@ -11,6 +11,21 @@ export const esc = (valor: unknown): string => String(valor ?? '').replace(/[&<>
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] ?? c
 ));
 
+/** Renderiza código de lista, convertendo matemática apenas para símbolos. */
+export function htmlCodigoLista(valor: unknown, campo: string, renderizarMatematica: (fonte: string, opcoes: { exibicao: boolean }) => string): string {
+  if (campo !== 'simbolos') return esc(valor);
+  const fonte = String(valor ?? '');
+  const regex = /\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$/gu;
+  let saida = '';
+  let ultimo = 0;
+  for (const match of fonte.matchAll(regex)) {
+    saida += esc(fonte.slice(ultimo, match.index));
+    saida += renderizarMatematica(match[1] || match[2], { exibicao: !!match[1] });
+    ultimo = match.index + match[0].length;
+  }
+  return saida + esc(fonte.slice(ultimo));
+}
+
 export interface OpcoesEditavelComum {
   /** Campo de uma linha só (nome, ano, cidade): não aceita quebra. */
   unica?: boolean;

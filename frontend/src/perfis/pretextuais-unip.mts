@@ -5,7 +5,7 @@ import { htmlMatematica } from '../matematica.ts';
 import { normalizarAutores } from './pretextuais-ita.mts';
 import { formatarNomeReferencia } from './pretextuais-ita-folhas.mts';
 import { defaultsDoTipo } from '../blocks/catalogo.mts';
-import { autoresEditaveis as autoresEditaveisComum, editavel as editavelComum, esc, texto } from './pretextuais-comum.mts';
+import { autoresEditaveis as autoresEditaveisComum, editavel as editavelComum, esc, htmlCodigoLista as htmlCodigoListaComum, texto } from './pretextuais-comum.mts';
 
 /** Dados do bloco pré-textual UNIP. O schema é dinâmico; os campos de
  *  orientação têm tipo próprio porque `apresentacaoOrientador` os consome. */
@@ -159,16 +159,7 @@ function paginasLista(
 }
 
 function htmlCodigoLista(valor: unknown, campo: string): string {
-  if (campo !== 'simbolos') return esc(valor);
-  const regex = /\$\$([\s\S]+?)\$\$|\$([^$\n]+?)\$/gu;
-  let saida = '';
-  let ultimo = 0;
-  for (const match of String(valor ?? '').matchAll(regex)) {
-    saida += esc(String(valor).slice(ultimo, match.index));
-    saida += htmlMatematica(match[1] || match[2], { exibicao: !!match[1] });
-    ultimo = match.index + match[0].length;
-  }
-  return saida + esc(String(valor ?? '').slice(ultimo));
+  return htmlCodigoListaComum(valor, campo, htmlMatematica);
 }
 
 function tabelaListaEditavel(id: string, campo: string, conteudo: unknown): string {
