@@ -5,7 +5,7 @@
   interface Props { area: HTMLElement; paginas: HTMLElement }
   let { area, paginas }: Props = $props();
 
-  const SETA = 22;       // altura de cada seta quando a faixa está aberta
+  const SETA = 16;       // altura de cada seta quando a faixa está aberta
   let caixa = $state({ topo: 0, direita: 0, altura: 0 });
   let alca = $state({ visivel: false, topo: 0, altura: 0 });
   let aberta = $state(false);   // mouse em cima ou arrastando
@@ -98,7 +98,7 @@
     onpointerenter={() => (aberta = true)} onpointerleave={() => (aberta = false)}>
     <button type="button" class="seta" aria-label="Rolar para cima (segure para acelerar)" tabindex="-1"
       onpointerdown={(e) => apertar(-1, e)} onpointerup={soltar} onpointercancel={soltar}
-      onlostpointercapture={soltar}>▲</button>
+      onlostpointercapture={soltar}><svg viewBox="0 0 10 10" width="8" height="8" aria-hidden="true"><path d="M2 6.5 5 3.5l3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <div class="trilha" bind:this={trilha} role="scrollbar" tabindex="0" aria-orientation="vertical"
       aria-controls="paginas" aria-label="Rolagem da folha" aria-valuemin="0" aria-valuemax="100"
@@ -109,35 +109,39 @@
     </div>
     <button type="button" class="seta" aria-label="Rolar para baixo (segure para acelerar)" tabindex="-1"
       onpointerdown={(e) => apertar(1, e)} onpointerup={soltar} onpointercancel={soltar}
-      onlostpointercapture={soltar}>▼</button>
+      onlostpointercapture={soltar}><svg viewBox="0 0 10 10" width="8" height="8" aria-hidden="true"><path d="M2 3.5 5 6.5l3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   </div>
 {/if}
 
 <style>
   @layer componentes {
+    /* Em repouso só o polegar fino aparece; com o mouse, a faixa se abre sem pesar. */
     .faixa {
-      position: fixed; z-index: 30; width: 10px; display: flex; flex-direction: column;
-      background: transparent; border-left: 1px solid transparent;
-      transition: width .12s, background-color .12s, border-color .12s;
+      position: fixed; z-index: 30; width: 8px; display: flex; flex-direction: column;
+      padding-block: 2px; box-sizing: border-box; border-radius: 8px 0 0 8px;
+      background: transparent; transition: width .14s ease, background-color .14s ease;
     }
     .faixa.aberta {
-      width: 26px; background: color-mix(in srgb, var(--editor-panel, #eef1f5) 94%, transparent);
-      border-left-color: var(--editor-border, #d5dae1);
+      width: 14px;
+      background: color-mix(in srgb, var(--editor-muted, #5c697a) 9%, transparent);
     }
-    .trilha { position: relative; flex: 1; touch-action: none; cursor: pointer; }
-    .trilha:focus-visible { outline: 2px solid var(--editor-text, #24364b); outline-offset: -2px; }
+    .trilha { position: relative; flex: 1; touch-action: none; cursor: default; }
+    .trilha:focus-visible { outline: 1.5px solid var(--editor-text, #24364b); outline-offset: -1px; border-radius: 6px; }
     .polegar {
-      position: absolute; left: 2px; right: 2px; border-radius: 99px; cursor: grab;
-      background: color-mix(in srgb, var(--editor-muted, #5c697a) 70%, transparent);
+      position: absolute; left: 50%; width: 4px; margin-left: -2px; border-radius: 99px; cursor: grab;
+      background: color-mix(in srgb, var(--editor-muted, #5c697a) 38%, transparent);
+      transition: width .14s ease, margin-left .14s ease, background-color .14s ease;
     }
-    .aberta .polegar { background: var(--editor-muted, #5c697a); }
-    .aberta .trilha:active .polegar { cursor: grabbing; }
+    .aberta .polegar { width: 6px; margin-left: -3px; background: color-mix(in srgb, var(--editor-muted, #5c697a) 62%, transparent); }
+    .aberta .trilha:hover .polegar, .trilha:active .polegar { background: var(--editor-muted, #5c697a); }
+    .trilha:active .polegar { cursor: grabbing; }
     .seta {
-      flex: none; height: 0; padding: 0; border: 0; overflow: hidden; background: transparent;
-      color: var(--editor-muted, #5c697a); font-size: 10px; cursor: pointer; touch-action: none; user-select: none;
+      flex: none; height: 0; padding: 0; border: 0; overflow: hidden; display: grid; place-items: center;
+      background: transparent; color: var(--editor-muted, #5c697a); cursor: default;
+      touch-action: none; user-select: none; opacity: 0; transition: opacity .14s ease;
     }
-    .aberta .seta { height: 22px; }
-    .seta:hover, .seta:active { background: var(--editor-selected, #e3ecfb); color: var(--editor-text, #24364b); }
-    @media (prefers-reduced-motion: reduce) { .faixa { transition: none; } }
+    .aberta .seta { height: 16px; opacity: .85; }
+    .seta:hover, .seta:active { opacity: 1; color: var(--editor-text, #24364b); background: color-mix(in srgb, var(--editor-muted, #5c697a) 14%, transparent); }
+    @media (prefers-reduced-motion: reduce) { .faixa, .polegar, .seta { transition: none; } }
   }
 </style>

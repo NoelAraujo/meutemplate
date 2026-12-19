@@ -43,7 +43,7 @@
  :root[data-bancada="sim"] .app>.trilho-foco,
  :root[data-bancada="sim"] .app>.painel-esq .trilho-esq,
  :root[data-bancada="sim"] .divisor-painel-esq{display:none}
- :root[data-bancada="sim"] .nav-paginas{right:10px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:55}
+ :root[data-bancada="sim"] .nav-paginas{right:34px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:55}
  :root[data-bancada="sim"] .mobile-page-card{display:none}
 }
 
