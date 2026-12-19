@@ -96,3 +96,6 @@ frontend/public/tex-cache.js
 
 # Fontes locais usadas nos passos de medição nativa (backend/compilar_local.py)
 /.local-tex/
+
+# Fonte completa do texlive-extra usada só para derivar o mini (preparar-busytex)
+/frontend/.busytex-cache/

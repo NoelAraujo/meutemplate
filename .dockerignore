@@ -9,3 +9,6 @@ legado
 
 frontend/public/busytex/mini
 frontend/public/busytex/*.br
+frontend/public/busytex/texlive-extra.*
+frontend/public/busytex/texlive-basic.*
+frontend/.busytex-cache

@@ -8,7 +8,11 @@ import { fileURLToPath } from 'node:url';
 
 const base = fileURLToPath(new URL('.', import.meta.url));
 const destino = join(base, 'public/busytex');
+// A fonte completa do texlive-extra só é usada para derivar o mini. Guardamos fora
+// de public/ para o Vite não copiar centenas de MB que ninguém carrega em runtime.
+const cache = join(base, '.busytex-cache');
 const hashes = JSON.parse(await readFile(join(base, 'busytex-assets.json'), 'utf8'));
+const somenteBuild = new Set(['texlive-extra.js', 'texlive-extra.data']);
 async function valido(dir, nome) {
   try {
     const bytes = await readFile(join(dir, nome));
@@ -16,8 +20,13 @@ async function valido(dir, nome) {
   } catch { return false; }
 }
 await mkdir(destino, {recursive:true});
+await mkdir(cache, {recursive:true});
 for (const nome of Object.keys(hashes)) {
   if (await valido(destino, nome)) continue;
+  if (await valido(cache, nome)) {
+    await copyFile(join(cache, nome), join(destino, nome));
+    continue;
+  }
   const temp = await mkdtemp(join(tmpdir(), 'meutemplate-busytex-'));
   try {
     execFileSync('npm', ['exec', '--yes', '--package=texlyre-busytex@1.4.1', '--', 'texlyre-busytex', 'download-assets', temp], {stdio:'inherit'});
@@ -25,6 +34,7 @@ for (const nome of Object.keys(hashes)) {
     for (const arquivo of Object.keys(hashes)) {
       if (!await valido(origem, arquivo)) throw Error('BusyTeX inválido: ' + arquivo);
       await copyFile(join(origem, arquivo), join(destino, arquivo));
+      if (somenteBuild.has(arquivo)) await copyFile(join(origem, arquivo), join(cache, arquivo));
     }
   } finally {
     await rm(temp, {recursive:true,force:true});
@@ -47,6 +57,11 @@ if (await readFile(pronto,'utf8').catch(()=>null) !== chave ||
   execFileSync('python3',[join(base,'scripts/build-busytex-mini.py')],{stdio:'inherit'});
   await writeFile(pronto,chave);
 }
+// Terminada a derivação, a fonte grande volta para o cache e não entra no dist.
+for (const nome of somenteBuild) {
+  if (await valido(destino, nome)) await copyFile(join(destino, nome), join(cache, nome));
+  await rm(join(destino, nome), {force:true});
+}
 for (const nome of ['mini/busytex.js','mini/busytex.wasm','mini/texlive-mini.js','mini/texlive-mini.data','biber.wasm','biber.js','biber.data']) {
   const path = join(destino,nome);
   if ((await stat(path+'.br').catch(()=>null))?.mtimeMs >= (await stat(path)).mtimeMs) continue;
@@ -60,6 +75,6 @@ for (const nome of (await readdir(suplementos,{recursive:true})).sort()) {
   if ((await stat(join(suplementos,nome))).isFile()) digest.update(nome).update(await readFile(join(suplementos,nome)));
 }
 const sw = await readFile(join(base,'scripts/tex-cache.js'),'utf8');
-const cache = join(base,'public/tex-cache.js');
+const cacheSw = join(base,'public/tex-cache.js');
 const gerado = sw.replace('VERSAO_BUILD',digest.update(sw).digest('hex'));
-if (await readFile(cache,'utf8').catch(()=>null) !== gerado) await writeFile(cache,gerado);
+if (await readFile(cacheSw,'utf8').catch(()=>null) !== gerado) await writeFile(cacheSw,gerado);
