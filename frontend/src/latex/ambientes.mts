@@ -110,18 +110,26 @@ function expandirAmbientes(texto: string, preambulo: string): TextoComMapa {
     trocas.push({ inicio: abertura.inicio, fim: pos, valor: antes }, { inicio: m.index, fim, valor: depois });
   }
   if (!trocas.length) return { texto, mapa: null };
+  const ordenadas = trocas.sort((a, b) => a.inicio - b.inicio);
+  let total = texto.length;
+  let anterior = 0;
+  for (const { inicio, fim, valor } of ordenadas) {
+    if (inicio < anterior) return { texto, mapa: null };
+    total += valor.length - (fim - inicio);
+    anterior = fim;
+  }
   const partes: string[] = [];
-  const mapa: number[] = [];
+  const mapa = new Int32Array(total);
+  let destino = 0;
   let cursor = 0;
-  for (const { inicio, fim, valor } of trocas.sort((a, b) => a.inicio - b.inicio)) {
-    if (inicio < cursor) return { texto, mapa: null };
+  for (const { inicio, fim, valor } of ordenadas) {
     partes.push(texto.slice(cursor, inicio), valor);
-    while (cursor < inicio) mapa.push(cursor++);
-    for (let i = 0; i < valor.length; i++) mapa.push(inicio);
+    while (cursor < inicio) mapa[destino++] = cursor++;
+    for (let i = 0; i < valor.length; i++) mapa[destino++] = inicio;
     cursor = fim;
   }
   partes.push(texto.slice(cursor));
-  while (cursor < texto.length) mapa.push(cursor++);
+  while (cursor < texto.length) mapa[destino++] = cursor++;
   return { texto: partes.join(''), mapa };
 }
 

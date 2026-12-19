@@ -18,7 +18,7 @@ import {
 import type { Ambiente } from './leitura.mts';
 import { converterEquacao, ehAmbienteDeEquacao, unificarEtiquetas } from './equacoes.mts';
 import { converterFigura } from './figuras.mts';
-import { expandirMacros } from './macros.mts';
+import { expandirTrechosComComandos, prepararMacros } from './macros.mts';
 import { expandirCorpo } from './ambientes.mts';
 import { finalizarMarcacao, negrito } from './marcacao.mts';
 import { lerModeloIta } from './modelo-ita.mts';
@@ -473,7 +473,8 @@ export function parseLatex(textoOriginal: string, definicoes = ''): DocumentoLat
   const ctx = criarContexto(/\\chapter(?![A-Za-z])/u.test(corpo) || (!!classe && /\b(?:book|report|memoir)\b/u.test(classe[1])));
 
   const capa = /\\maketitle\b/u.test(corpo) && /\\(?:chapter|begin\{titlepage\})/u.test(corpo);
-  ctx.meta = lerMetadados(expandirMacros(original, macros).texto, capa);
+  const preparacao = prepararMacros(original, macros);
+  ctx.meta = lerMetadados(expandirTrechosComComandos(preparacao, ['title', 'author', 'date', 'publisher']), capa);
   const { texto, mapa } = expandirCorpo(corpo, macros);
   const blocos = parseBlocos(texto, 0, ctx);
   ajustarReferencias(blocos, ctx);

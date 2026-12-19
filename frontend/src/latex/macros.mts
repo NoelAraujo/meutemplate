@@ -3,9 +3,10 @@ import { lerGrupo, pularEspacos } from './leitura.mts';
 
 const LIMITE_TEXTO_EXPANDIDO = 5_000_000;
 const PASSADAS_DE_MACROS = 8;
+const ERRO_LIMITE = 'A expansão de macros excede o limite de 5 MB (macro recursiva?).';
 
-type Parametro = { tipo: 'm' | 's' } | { tipo: 'o'; padrao?: string };
-interface Macro { parametros: Parametro[]; corpo: string }
+export type Parametro = { tipo: 'm' | 's' } | { tipo: 'o'; padrao?: string };
+export interface Macro { parametros: Parametro[]; corpo: string }
 interface MacroLida { nome: string; macro: Macro; fim: number }
 interface Definicao extends MacroLida { inicio: number; somenteSeAusente: boolean }
 type Intervalo = [inicio: number, fim: number];
@@ -148,8 +149,12 @@ function definicoesDoCorpo(corpo: string, doPreambulo: Definicao[]): Definicao[]
   const vezes = new Map<string, number>();
   for (const { nome } of [...doPreambulo, ...todas]) vezes.set(nome, (vezes.get(nome) ?? 0) + 1);
   const literais = intervalosLiterais(corpo);
-  return todas.filter(({ nome, inicio }) => vezes.get(nome) === 1
-    && !literais.some(([de, ate]) => inicio >= de && inicio < ate));
+  let literal = 0;
+  return todas.filter(({ nome, inicio }) => {
+    if (vezes.get(nome) !== 1) return false;
+    while (literal < literais.length && literais[literal][1] <= inicio) literal++;
+    return !(literal < literais.length && literais[literal][0] <= inicio);
+  });
 }
 
 /** As macros que são texto. Comando interno (`\x@y`) só passa quando também é uma delas. */
@@ -176,25 +181,31 @@ function macrosDeTexto(definicoes: Definicao[]): Map<string, Macro> {
 /** Trechos em que uma macro TeX não expande: código literal e comandos verbatim inline. */
 export function intervalosLiterais(texto: string): Intervalo[] {
   const intervalos: Intervalo[] = [];
-  const ambientes = /\\begin\s*\{(verbatim\*?|Verbatim|lstlisting|minted)\}/gu;
-  for (const abertura of texto.matchAll(ambientes)) {
-    const fim = new RegExp(`\\\\end\\s*\\{${abertura[1]}\\}`).exec(texto.slice(abertura.index + abertura[0].length));
-    intervalos.push([
-      abertura.index,
-      fim ? abertura.index + abertura[0].length + fim.index + fim[0].length : texto.length,
-    ]);
+  if (texto.includes('\\begin')) {
+    const ambientes = /\\begin\s*\{(verbatim\*?|Verbatim|lstlisting|minted)\}/gu;
+    for (const abertura of texto.matchAll(ambientes)) {
+      const fimDe = new RegExp(`\\\\end\\s*\\{${abertura[1]}\\}`, 'gu');
+      fimDe.lastIndex = abertura.index + abertura[0].length;
+      const fim = fimDe.exec(texto);
+      intervalos.push([
+        abertura.index,
+        fim ? fim.index + fim[0].length : texto.length,
+      ]);
+    }
   }
-
-  const dentroDeAmbiente = (indice: number): boolean =>
-    intervalos.some(([inicio, fim]) => indice >= inicio && indice < fim);
-  const inline = [
-    /\\[vV]erb\*?([^\s])[\s\S]*?\1/gu,
-    /\\lstinline\*?(?:\[[^\]\n]*\])?([^\s])[\s\S]*?\1/gu,
-    /\\mintinline\*?(?:\[[^\]\n]*\])?\s*\{[^{}]*\}\s*([^\s])[\s\S]*?\1/gu,
-  ];
-  for (const padrao of inline) {
-    for (const trecho of texto.matchAll(padrao)) {
-      if (!dentroDeAmbiente(trecho.index)) intervalos.push([trecho.index, trecho.index + trecho[0].length]);
+  const temInline = texto.includes('\\verb') || texto.includes('\\Verb') || texto.includes('\\lstinline') || texto.includes('\\mintinline');
+  if (temInline) {
+    const dentroDeAmbiente = (indice: number): boolean =>
+      intervalos.some(([inicio, fim]) => indice >= inicio && indice < fim);
+    const inline = [
+      /\\[vV]erb\*?([^\s])[\s\S]*?\1/gu,
+      /\\lstinline\*?(?:\[[^\]\n]*\])?([^\s])[\s\S]*?\1/gu,
+      /\\mintinline\*?(?:\[[^\]\n]*\])?\s*\{[^{}]*\}\s*([^\s])[\s\S]*?\1/gu,
+    ];
+    for (const padrao of inline) {
+      for (const trecho of texto.matchAll(padrao)) {
+        if (!dentroDeAmbiente(trecho.index)) intervalos.push([trecho.index, trecho.index + trecho[0].length]);
+      }
     }
   }
   return intervalos.sort((a, b) => a[0] - b[0]);
@@ -230,62 +241,201 @@ function lerChamada(texto: string, inicio: number, macro: Macro): { argumentos: 
 export interface TextoComMapa {
   texto: string;
   /** Para cada caractere de `texto`, a posição equivalente no original; `null` = identidade. */
-  mapa: number[] | null;
+  mapa: Int32Array | null;
 }
 
-/** Troca todas as chamadas de uma macro; `null` quando não há nenhuma. */
-function expandirUma({ texto, mapa }: { texto: string; mapa: number[] }, nome: string, macro: Macro): { texto: string; mapa: number[] } | null {
-  if (!texto.includes(`\\${nome}`)) return null;
-  const literais = intervalosLiterais(texto);
-  const padrao = new RegExp(`\\\\${nome.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}(?![A-Za-z@])`, 'gu');
-  const partes: string[] = [];
-  const mapaNovo: number[] = [];
-  let cursor = 0;
-  const copiarAte = (fim: number): void => {
-    partes.push(texto.slice(cursor, fim));
-    for (let i = cursor; i < fim; i++) mapaNovo.push(mapa[i]);
+export interface PreparacaoDeMacros {
+  /** Texto de entrada sem as definições únicas do corpo que a expansão removeria. */
+  readonly textoBase: string;
+  /** Macros de texto, na ordem em que seriam expandidas. */
+  readonly macros: ReadonlyMap<string, Macro>;
+  /** Uma varredura das chamadas de todas as macros da tabela (ou `null` sem macros). */
+  readonly regex: RegExp | null;
+  /** Falso só quando a expansão original devolveria o texto intacto e sem mapa. */
+  readonly precisaExpandir: boolean;
+  /** Definições removidas de `textoBase`, em posições do texto de entrada. */
+  readonly definicoesRemovidas: readonly Intervalo[];
+}
+
+function escaparRegex(texto: string): string {
+  return texto.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+}
+
+function compilarRegexDeNomes(nomes: Iterable<string>): RegExp | null {
+  const lista = [...new Set(nomes)].filter(Boolean).sort((a, b) => b.length - a.length || (a < b ? -1 : a > b ? 1 : 0));
+  if (!lista.length) return null;
+  return new RegExp(`\\\\(?:${lista.map(escaparRegex).join('|')})(?![A-Za-z@])`, 'gu');
+}
+
+/** Separa a coleta das definições da expansão; a tabela pode ser reutilizada para vários trechos. */
+export function prepararMacros(texto: string, preambulo: string): PreparacaoDeMacros {
+  const doPreambulo = listarDefinicoes(preambulo);
+  const doCorpo = definicoesDoCorpo(texto, doPreambulo);
+  const macros = macrosDeTexto([...doPreambulo, ...doCorpo]);
+  const precisaExpandir = !(macros.size === 0 && doCorpo.length === 0 && !texto.includes('\\ifstrequal'));
+  let textoBase = texto;
+  if (doCorpo.length) {
+    const partes: string[] = [];
+    let cursor = 0;
+    for (const { inicio, fim } of doCorpo) {
+      partes.push(texto.slice(cursor, inicio));
+      cursor = fim;
+    }
+    partes.push(texto.slice(cursor));
+    textoBase = partes.join('');
+  }
+  return {
+    textoBase,
+    macros,
+    regex: compilarRegexDeNomes(macros.keys()),
+    precisaExpandir,
+    definicoesRemovidas: doCorpo.map(({ inicio, fim }): Intervalo => [inicio, fim]),
   };
-  for (const achado of texto.matchAll(padrao)) {
+}
+
+function construirMapaBase(texto: string, definicoes: readonly Intervalo[]): Int32Array {
+  let tamanho = texto.length;
+  for (const [inicio, fim] of definicoes) tamanho -= fim - inicio;
+  const mapa = new Int32Array(tamanho);
+  let destino = 0;
+  let cursor = 0;
+  for (const [inicio, fim] of definicoes) {
+    for (let i = cursor; i < inicio; i++) mapa[destino++] = i;
+    cursor = fim;
+  }
+  for (let i = cursor; i < texto.length; i++) mapa[destino++] = i;
+  return mapa;
+}
+
+function substituirParametros(corpo: string, argumentos: string[]): string {
+  return corpo.replace(/(\\[A-Za-z@]+)?#(\d)/gu, (trecho, comando: string | undefined, n: string) => {
+    const argumento = argumentos[Number(n) - 1] ?? '';
+    // TeX já separou os tokens de \prefixo#1 antes de substituir o parâmetro.
+    const separador = comando && /^[A-Za-z@]/u.test(argumento) ? '{}' : '';
+    return (comando ?? '') + separador + argumento;
+  });
+}
+
+type SegmentoMapa =
+  | { tipo: 'copia'; inicio: number; fim: number }
+  | { tipo: 'gerado'; posicao: number; tamanho: number };
+
+function montarMapa(segmentos: SegmentoMapa[], mapa: Int32Array, tamanho: number): Int32Array {
+  const novo = new Int32Array(tamanho);
+  let destino = 0;
+  for (const segmento of segmentos) {
+    if (segmento.tipo === 'copia') {
+      const quantidade = segmento.fim - segmento.inicio;
+      if (!quantidade) continue;
+      novo.set(mapa.subarray(segmento.inicio, segmento.fim), destino);
+      destino += quantidade;
+    } else if (segmento.tamanho) {
+      novo.fill(segmento.posicao, destino, destino + segmento.tamanho);
+      destino += segmento.tamanho;
+    }
+  }
+  return novo;
+}
+
+/** Expande as chamadas dentro de um trecho já produzido por uma macro, sem repetir a varredura do texto inteiro. */
+function expandirTrecho(texto: string, preparacao: PreparacaoDeMacros, visitados: Set<string>): string {
+  const regex = preparacao.regex;
+  if (!regex || !texto.includes('\\')) return texto;
+  const literais = intervalosLiterais(texto);
+  const partes: string[] = [];
+  let cursor = 0;
+  let literal = 0;
+  let total = texto.length;
+  for (const achado of texto.matchAll(regex)) {
     if (achado.index < cursor) continue;
-    if (literais.some(([inicio, fim]) => achado.index >= inicio && achado.index < fim)) continue;
+    while (literal < literais.length && literais[literal][1] <= achado.index) literal++;
+    if (literal < literais.length && literais[literal][0] <= achado.index) continue;
+    const nome = achado[0].slice(1);
+    if (visitados.has(nome)) continue;
+    const macro = preparacao.macros.get(nome);
+    if (!macro) continue;
     const chamada = lerChamada(texto, achado.index + achado[0].length, macro);
     if (!chamada) continue;
-    let tamanho = mapaNovo.length + achado.index - cursor + macro.corpo.length;
-    const expandido = macro.corpo.replace(/(\\[A-Za-z@]+)?#(\d)/gu, (trecho, comando: string | undefined, n: string) => {
-      const argumento = chamada.argumentos[Number(n) - 1] ?? '';
-      // TeX já separou os tokens de \prefixo#1 antes de substituir o parâmetro.
-      const separador = comando && /^[A-Za-z@]/u.test(argumento) ? '{}' : '';
-      const valor = (comando ?? '') + separador + argumento;
-      tamanho += valor.length - trecho.length;
-      if (tamanho > LIMITE_TEXTO_EXPANDIDO) throw new Error('A expansão de macros excede o limite de 5 MB (macro recursiva?).');
-      return valor;
-    });
-    if (tamanho > LIMITE_TEXTO_EXPANDIDO) throw new Error('A expansão de macros excede o limite de 5 MB (macro recursiva?).');
+    const corpo = substituirParametros(macro.corpo, chamada.argumentos);
+    visitados.add(nome);
+    const expandido = expandirTrecho(corpo, preparacao, visitados);
+    visitados.delete(nome);
+    partes.push(texto.slice(cursor, achado.index), expandido);
+    total += expandido.length - (chamada.fim - achado.index);
+    if (total > LIMITE_TEXTO_EXPANDIDO) throw new Error(ERRO_LIMITE);
+    cursor = chamada.fim;
+  }
+  if (!cursor) return texto;
+  partes.push(texto.slice(cursor));
+  return partes.join('');
+}
+
+/** Uma passada de macros: uma varredura única dos nomes da tabela, em vez de uma por macro. */
+function expandirMacrosPassada(
+  texto: string, mapa: Int32Array | null, preparacao: PreparacaoDeMacros, comMapa: boolean,
+): TextoComMapa | null {
+  const regex = preparacao.regex;
+  if (!regex || !texto.includes('\\')) return null;
+  const literais = intervalosLiterais(texto);
+  const partes: string[] = [];
+  const segmentos: SegmentoMapa[] | null = comMapa ? [] : null;
+  let cursor = 0;
+  let literal = 0;
+  let total = 0;
+  const copiarAte = (fim: number): void => {
+    if (fim <= cursor) return;
+    partes.push(texto.slice(cursor, fim));
+    if (segmentos) segmentos.push({ tipo: 'copia', inicio: cursor, fim });
+    total += fim - cursor;
+  };
+  for (const achado of texto.matchAll(regex)) {
+    if (achado.index < cursor) continue;
+    while (literal < literais.length && literais[literal][1] <= achado.index) literal++;
+    if (literal < literais.length && literais[literal][0] <= achado.index) continue;
+    const nome = achado[0].slice(1);
+    const macro = preparacao.macros.get(nome);
+    if (!macro) continue;
+    const chamada = lerChamada(texto, achado.index + achado[0].length, macro);
+    if (!chamada) continue;
+    const corpo = substituirParametros(macro.corpo, chamada.argumentos);
+    const expandido = expandirTrecho(corpo, preparacao, new Set([nome]));
     copiarAte(achado.index);
     partes.push(expandido);
-    for (let i = 0; i < expandido.length; i++) mapaNovo.push(mapa[achado.index]);
+    total += expandido.length;
+    if (total > LIMITE_TEXTO_EXPANDIDO) throw new Error(ERRO_LIMITE);
+    if (segmentos) {
+      if (expandido.length) segmentos.push({ tipo: 'gerado', posicao: mapa ? mapa[achado.index] : achado.index, tamanho: expandido.length });
+    }
     cursor = chamada.fim;
   }
   if (!cursor) return null;
   copiarAte(texto.length);
-  return { texto: partes.join(''), mapa: mapaNovo };
+  if (total > LIMITE_TEXTO_EXPANDIDO) throw new Error(ERRO_LIMITE);
+  const novoTexto = partes.join('');
+  return {
+    texto: novoTexto,
+    mapa: comMapa && segmentos ? montarMapa(segmentos, mapa!, novoTexto.length) : null,
+  };
 }
 
-/** Avalia `\ifstrequal{a}{b}{sim}{nao}` (etoolbox) fora de trechos literais. */
-function expandirIfstrequal({ texto, mapa }: { texto: string; mapa: number[] }): { texto: string; mapa: number[] } | null {
+/** Avalia `\ifstrequal{a}{b}{sim}{nao}` (etoolbox) fora de trechos literais, numa varredura. */
+function expandirCondicionalPassada(texto: string, mapa: Int32Array | null, comMapa: boolean): TextoComMapa | null {
   if (!texto.includes('\\ifstrequal') && !texto.includes('\\mtIfDifferent')) return null;
   const literais = intervalosLiterais(texto);
   const padrao = /\\(ifstrequal|mtIfDifferent)(?![A-Za-z@])/gu;
   const partes: string[] = [];
-  const mapaNovo: number[] = [];
+  const segmentos: SegmentoMapa[] | null = comMapa ? [] : null;
   let cursor = 0;
+  let literal = 0;
   const copiarAte = (fim: number): void => {
+    if (fim <= cursor) return;
     partes.push(texto.slice(cursor, fim));
-    for (let i = cursor; i < fim; i++) mapaNovo.push(mapa[i]);
+    if (segmentos) segmentos.push({ tipo: 'copia', inicio: cursor, fim });
   };
   for (const achado of texto.matchAll(padrao)) {
     if (achado.index < cursor) continue;
-    if (literais.some(([inicio, fim]) => achado.index >= inicio && achado.index < fim)) continue;
+    while (literal < literais.length && literais[literal][1] <= achado.index) literal++;
+    if (literal < literais.length && literais[literal][0] <= achado.index) continue;
     let pos = achado.index + achado[0].length;
     const args: string[] = [];
     for (let k = 0; k < 4; k++) {
@@ -299,55 +449,138 @@ function expandirIfstrequal({ texto, mapa }: { texto: string; mapa: number[] }):
     const escolhido = iguais === (achado[1] === 'ifstrequal') ? args[2] : args[3];
     copiarAte(achado.index);
     partes.push(escolhido);
-    for (let i = 0; i < escolhido.length; i++) mapaNovo.push(mapa[achado.index]);
+    if (segmentos && escolhido.length) {
+      segmentos.push({ tipo: 'gerado', posicao: mapa ? mapa[achado.index] : achado.index, tamanho: escolhido.length });
+    }
     cursor = pos;
   }
   if (!cursor) return null;
   copiarAte(texto.length);
-  return { texto: partes.join(''), mapa: mapaNovo };
+  const novoTexto = partes.join('');
+  return {
+    texto: novoTexto,
+    mapa: comMapa && segmentos ? montarMapa(segmentos, mapa!, novoTexto.length) : null,
+  };
 }
 
-/** Tira do texto as definições já lidas: o corpo delas não é conteúdo do documento. */
-function semDefinicoes(texto: string, definicoes: Definicao[]): { texto: string; mapa: number[] } {
-  const partes: string[] = [];
-  const mapa: number[] = [];
-  let cursor = 0;
-  const copiarAte = (fim: number): void => {
-    partes.push(texto.slice(cursor, fim));
-    for (let i = cursor; i < fim; i++) mapa.push(i);
-  };
-  for (const { inicio, fim } of definicoes) {
-    copiarAte(inicio);
-    cursor = fim;
+function expandirPreparado(
+  preparacao: PreparacaoDeMacros, textoInicial: string, mapaInicial: Int32Array | null, comMapa: boolean,
+): TextoComMapa {
+  let atual = textoInicial;
+  let mapa = comMapa ? mapaInicial : null;
+  for (let passada = 0; passada < PASSADAS_DE_MACROS; passada++) {
+    let mudou = false;
+    const macros = expandirMacrosPassada(atual, mapa, preparacao, comMapa);
+    if (macros) { atual = macros.texto; mapa = macros.mapa; mudou = true; }
+    const cond = expandirCondicionalPassada(atual, mapa, comMapa);
+    if (cond) { atual = cond.texto; mapa = cond.mapa; mudou = true; }
+    if (!mudou) break;
   }
-  copiarAte(texto.length);
-  return { texto: partes.join(''), mapa };
+  return { texto: atual, mapa: comMapa ? mapa : null };
 }
 
 /** Expande as macros de texto do preâmbulo e do próprio corpo, mantendo o mapa de posições. */
 export function expandirMacros(texto: string, preambulo: string): TextoComMapa {
-  const doPreambulo = listarDefinicoes(preambulo);
-  const doCorpo = definicoesDoCorpo(texto, doPreambulo);
-  const macros = macrosDeTexto([...doPreambulo, ...doCorpo]);
-  if (!macros.size && !doCorpo.length && !texto.includes('\\ifstrequal')) return { texto, mapa: null };
-  let atual = semDefinicoes(texto, doCorpo);
-  for (let passada = 0; passada < PASSADAS_DE_MACROS; passada++) {
-    let mudou = false;
-    for (const [nome, macro] of macros) {
-      const expandido = expandirUma(atual, nome, macro);
-      if (!expandido) continue;
-      if (expandido.texto.length > LIMITE_TEXTO_EXPANDIDO) {
-        throw new Error('A expansão de macros excede o limite de 5 MB (macro recursiva?).');
-      }
-      atual = expandido;
-      mudou = true;
-    }
-    const cond = expandirIfstrequal(atual);
-    if (cond) {
-      atual = cond;
-      mudou = true;
-    }
-    if (!mudou) break;
+  const preparacao = prepararMacros(texto, preambulo);
+  if (!preparacao.precisaExpandir) return { texto, mapa: null };
+  const mapaBase = construirMapaBase(texto, preparacao.definicoesRemovidas);
+  return expandirPreparado(preparacao, preparacao.textoBase, mapaBase, true);
+}
+
+function macrosQueProduzem(preparacao: PreparacaoDeMacros, alvo: RegExp): Set<string> {
+  const relevantes = new Set<string>();
+  for (const [nome, macro] of preparacao.macros) {
+    if (alvo.test(macro.corpo)) relevantes.add(nome);
   }
-  return atual;
+  if (!preparacao.regex) return relevantes;
+  for (let mudou = true; mudou;) {
+    mudou = false;
+    for (const [nome, macro] of preparacao.macros) {
+      if (relevantes.has(nome)) continue;
+      for (const achado of macro.corpo.matchAll(preparacao.regex)) {
+        if (relevantes.has(achado[0].slice(1))) { relevantes.add(nome); mudou = true; break; }
+      }
+    }
+  }
+  return relevantes;
+}
+
+/**
+ * Expande só os trechos que podem conter um dos comandos pedidos, preservando a ordem em que
+ * apareceriam no texto totalmente expandido. Serve para ler metadados sem expandir o documento
+ * inteiro. Comandos gerados por macros (`\newcommand{\capa}{\title{…}}`) também são encontrados.
+ */
+export function expandirTrechosComComandos(preparacao: PreparacaoDeMacros, comandos: readonly string[]): string {
+  const nomes = comandos.filter(Boolean);
+  if (!nomes.length) return '';
+  const alvos = new Set(nomes);
+  const alvo = new RegExp(`\\\\(?:${nomes.map(escaparRegex).join('|')})(?![A-Za-z@])`, 'u');
+  const texto = preparacao.textoBase;
+  const relevantes = macrosQueProduzem(preparacao, alvo);
+  if (!alvo.test(texto) && !relevantes.size) return '';
+  const literais = intervalosLiterais(texto);
+  const partes: string[] = [];
+  const nomeDeComando = /\\[A-Za-z@]+/uy;
+  let i = 0;
+  let literal = 0;
+  const estaEmLiteral = (posicao: number): boolean => {
+    while (literal < literais.length && literais[literal][1] <= posicao) literal++;
+    return literal < literais.length && literais[literal][0] <= posicao && posicao < literais[literal][1];
+  };
+  const argumentosComAlvo = (argumentos: readonly string[]): boolean => argumentos.some((argumento) => {
+    if (alvo.test(argumento)) return true;
+    if (!relevantes.size || !preparacao.regex) return false;
+    for (const achado of argumento.matchAll(preparacao.regex)) {
+      if (relevantes.has(achado[0].slice(1))) return true;
+    }
+    return false;
+  });
+  const comandoDireto = (nome: string, inicio: number, fimNome: number, expandir: boolean): number => {
+    let pos = pularEspacos(texto, fimNome);
+    if (texto[pos] === '[') {
+      const fecha = texto.indexOf(']', pos + 1);
+      if (fecha >= 0) pos = pularEspacos(texto, fecha + 1);
+    }
+    for (;;) {
+      const grupo = lerGrupo(texto, pos);
+      if (!grupo) break;
+      pos = grupo.fim;
+    }
+    const bruto = texto.slice(inicio, pos);
+    partes.push(expandir ? expandirPreparado(preparacao, bruto, null, false).texto : bruto);
+    return pos;
+  };
+  while (i < texto.length) {
+    if (texto[i] !== '\\') { i++; continue; }
+    const duranteLiteral = estaEmLiteral(i);
+    nomeDeComando.lastIndex = i;
+    const achado = nomeDeComando.exec(texto);
+    if (!achado) { i++; continue; }
+    const nome = achado[0].slice(1);
+    const fimNome = nomeDeComando.lastIndex;
+    if (duranteLiteral) {
+      if (alvos.has(nome)) i = Math.max(comandoDireto(nome, i, fimNome, false), i + 1);
+      else i = fimNome;
+      continue;
+    }
+    const macro = preparacao.macros.get(nome);
+    if (macro) {
+      const chamada = lerChamada(texto, fimNome, macro);
+      if (chamada) {
+        if (relevantes.has(nome) || argumentosComAlvo(chamada.argumentos)) {
+          const expandido = expandirPreparado(preparacao, texto.slice(i, chamada.fim), null, false).texto;
+          if (alvo.test(expandido)) partes.push(expandido);
+        }
+        i = chamada.fim;
+        continue;
+      }
+      if (!alvos.has(nome)) { i = fimNome; continue; }
+    }
+    if (alvos.has(nome)) {
+      i = Math.max(comandoDireto(nome, i, fimNome, true), i + 1);
+      continue;
+    }
+    i = fimNome;
+  }
+  return partes.join('');
 }

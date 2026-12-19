@@ -116,6 +116,23 @@ test('\\cite redefinido por pacote do projeto continua citação, e não vira o 
   assert.deepEqual([resultado.meta.autores, resultado.meta.data], ['Ana Maria Silva', '11 Junho 2026']);
 });
 
+test('metadados usam macros do preâmbulo/.sty, mesmo gerados por macro, e a capa lê a editora', () => {
+  const pacote = '\\newcommand{\\meutitulo}{Título Local}\n\\newcommand{\\meuautor}{Ana \\and Bia}\n\\newcommand{\\meudia}{2026}';
+  const preambulo = '\\documentclass{article}\n\\newcommand{\\falacapa}{\\title{\\meutitulo}\\author{\\meuautor}}\\falacapa\n\\date{\\meudia}\n\\publisher{Editora Local}';
+  const { meta } = parseLatex(doc('\\maketitle\n\\begin{titlepage}Capa\\end{titlepage}', preambulo), pacote);
+  assert.deepEqual(
+    { titulo: meta.titulo, autores: meta.autores, data: meta.data, capa: meta.capa, editora: meta.editora },
+    { titulo: 'Título Local', autores: 'Ana, Bia', data: '2026', capa: true, editora: 'Editora Local' },
+  );
+});
+
+test('metadados ignoram definição local não usada e leem a macro única do corpo', () => {
+  const fonte = doc('\\newcommand{\\naouso}{\\title{Falso}}\n\\newcommand{\\meutitulo}{\\title{Do corpo}}\n\\meutitulo', '\\documentclass{article}\n\\title{Real}');
+  assert.equal(parseLatex(fonte).meta.titulo, 'Real');
+  const semPreambulo = doc('\\newcommand{\\meutitulo}{\\title{Do corpo}}\n\\meutitulo', '\\documentclass{article}');
+  assert.equal(parseLatex(semPreambulo).meta.titulo, 'Do corpo');
+});
+
 test('macro definida no corpo do documento é expandida, e a definição não vira conteúdo', () => {
   const fonte = doc([
     '\\newcommand{\\perfil}[2]{%', '\\begin{figure}', '\\subfloat[Um]{\\includegraphics{#1_a.png}}',
