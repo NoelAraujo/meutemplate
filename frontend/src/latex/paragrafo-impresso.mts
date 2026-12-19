@@ -20,6 +20,8 @@ export interface Posicao {
   caixa?: [esquerda: number, direita: number, alinha: string, entrelinha: number];
   hifen?: boolean; fonte?: FonteDaLinha; glifos?: [number, number, number];
   font?: string; color?: string; formula?: number; latex?: string;
+  /** Fórmula em linha: arquivo, linha e ordem (0-based) dela na linha do fonte. */
+  origem?: { arquivo: unknown; linha: unknown; ordem: number };
   bold?: boolean; italico?: boolean; mono?: boolean; smallcaps?: boolean;
 }
 /** `de` e `ate` são o lugar da peça no texto atual do bloco. */
