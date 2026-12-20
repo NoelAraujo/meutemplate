@@ -10,7 +10,7 @@ export function criarFundoGL(base, aoPerderContexto, signal) {
   }`;
   const fragment = `#version 300 es
   precision highp float;
-  uniform vec2 size, mouse;
+  uniform vec2 size, mouse, placement;
   uniform float t, veil, heightCSS;
   uniform int scene;
   uniform sampler2D layer;
@@ -443,6 +443,7 @@ export function criarFundoGL(base, aoPerderContexto, signal) {
     vec2 uv=gl_FragCoord.xy/size;
     uv.y=1.-uv.y;
     vec2 p=(uv-.5)*vec2(size.x/size.y,1.);
+    if(scene==3 || scene==6) p.x=(uv.x-placement.x)*size.x/size.y;
     vec3 c=scene==9?vec3(0.):texture(layer,uv).rgb;
     if(scene==12){
       c=praia(uv);
@@ -463,7 +464,7 @@ export function criarFundoGL(base, aoPerderContexto, signal) {
       c+=vec3(1.,.87,.64)*pow(shaft,5.)*(1.-uv.y);
       c=mix(c,vec3(.74,.84,.88),smoothstep(.42,.8,fog)*.34*exp(-14.*p.y*p.y));
     }else if(scene==3){
-      vec2 q=vec2(p.x,1.-40./heightCSS-uv.y);
+      vec2 q=vec2(p.x/placement.y,1.-40./heightCSS-uv.y);
       float y=max(q.y,0.);
       vec2 fl=vec2(q.x*12.,y*5.-t*1.8);
       float wind=fbm(fl*.73)-.5;
@@ -548,7 +549,7 @@ export function criarFundoGL(base, aoPerderContexto, signal) {
     gl.texParameteri(gl.TEXTURE_2D, param, gl.LINEAR);
   for (const param of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
     gl.texParameteri(gl.TEXTURE_2D, param, gl.CLAMP_TO_EDGE);
-  const u = Object.fromEntries(['size','mouse','scene','t','veil','heightCSS'].map(k => [k, gl.getUniformLocation(program,k)]));
+  const u = Object.fromEntries(['size','mouse','scene','t','veil','heightCSS','placement'].map(k => [k, gl.getUniformLocation(program,k)]));
   tela.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
   tela.setAttribute('aria-hidden','true');
   base.after(tela);
@@ -558,7 +559,7 @@ export function criarFundoGL(base, aoPerderContexto, signal) {
     gl.getExtension('WEBGL_lose_context')?.loseContext();
   }, { once: true });
   const cenas = ['vidraca','koi','floresta','lareira','nuvens','neve','incenso','nebulosa','aurora','oceano','astrolabio','fluxo','noronha'];
-  return (nome, tempo, x, y, veu) => {
+  return (nome, tempo, x, y, veu, eixo = .5, escalaFogo = 1) => {
     const escala = Math.min(1, Math.sqrt(1450000 / (base.width * base.height)));
     const w = Math.round(base.width * escala), h = Math.round(base.height * escala);
     if (tela.width !== w || tela.height !== h) {
@@ -568,6 +569,7 @@ export function criarFundoGL(base, aoPerderContexto, signal) {
     if (nome !== "oceano") gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,base);
     gl.uniform2f(u.size,w,h);
     gl.uniform2f(u.mouse,x,y);
+    gl.uniform2f(u.placement,eixo,escalaFogo);
     gl.uniform1i(u.scene,cenas.indexOf(nome));
     gl.uniform1f(u.t,tempo);
     gl.uniform1f(u.heightCSS,base.clientHeight || h);

@@ -25,6 +25,32 @@ export function criarAmbiente(canvas, areaWrap, inicial, aoPausar = (_pausa) => 
     let timerDigitar = null;
 
     let W = 1, H = 1, dpr = 1;
+    // A lupa mede a largura já ampliada da folha (ou da dupla). A margem
+    // esquerda evita os controles de navegação quando os lados são iguais.
+    const livro = areaWrap.querySelector('.lupa');
+    let eixo = 0, faixa = 0, escalaFogo = 1;
+    function posicionarCena() {
+      const anterior = eixo, largura = faixa;
+      eixo = W / 2;
+      faixa = W;
+      const raiz = document.documentElement.dataset;
+      const dupla = raiz.revista === 'sim' || raiz.paginasPares === 'sim';
+      // A grade reserva duas colunas mesmo num documento de uma única página.
+      const folha = dupla ? livro?.querySelector('.paginas > .papel:only-of-type') : livro;
+      if (folha) {
+        const fundo = canvas.getBoundingClientRect();
+        const papel = folha.getBoundingClientRect();
+        const esquerda = papel.left - fundo.left;
+        const direita = fundo.right - papel.right - 56; // navegador de páginas
+        const livre = Math.max(esquerda, direita);
+        if (papel.width && livre >= 64 && livre < W) {
+          faixa = livre;
+          eixo = esquerda >= direita ? livre / 2 : W - livre / 2;
+        }
+      }
+      escalaFogo = faixa === W ? 1 : Math.min(1, Math.max(.5, faixa / 430));
+      return eixo !== anterior || faixa !== largura;
+    }
     let tempo = 0, ultimoTs = performance.now();
     const mouse = { x: 0.5, y: 0.5, tx: 0.5, ty: 0.5, vx: 0, vy: 0, ativo: false };
 
@@ -54,6 +80,7 @@ export function criarAmbiente(canvas, areaWrap, inicial, aoPausar = (_pausa) => 
       if (!r.width || !r.height) return;
       W = Math.max(1, r.width);
       H = Math.max(1, r.height);
+      posicionarCena();
       dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(W * dpr);
       canvas.height = Math.round(H * dpr);
@@ -265,12 +292,6 @@ export function criarAmbiente(canvas, areaWrap, inicial, aoPausar = (_pausa) => 
             ctxA.fillRect(x + 3, y + bh - 5, bw - 6, 2);
           }
         }
-        // Fuligem natural acima do centro do fogo
-        const fuligem = ctxA.createRadialGradient(W * 0.5, H * 0.72, 20, W * 0.5, H * 0.48, W * 0.36);
-        fuligem.addColorStop(0, 'rgba(4, 2, 2, 0.55)');
-        fuligem.addColorStop(1, 'transparent');
-        ctxA.fillStyle = fuligem; ctxA.fillRect(0, 0, W, H);
-
         chamas = Array.from({ length: 110 }, () => novaChama(true));
         faiscas = Array.from({ length: 85 }, () => novaFaisca(true));
         brasas = Array.from({ length: 42 }, () => ({
@@ -865,14 +886,23 @@ export function criarAmbiente(canvas, areaWrap, inicial, aoPausar = (_pausa) => 
       ctx.drawImage(offA, 0, 0, W, H);
       const pulso = 0.88 + 0.12 * Math.sin(tempo * 7.5) + 0.06 * Math.sin(tempo * 17.3);
 
+      // Fuligem natural acima do centro do fogo
+      const fuligem = ctx.createRadialGradient(eixo, H * 0.72, 20, eixo, H * 0.48, W * 0.36);
+      fuligem.addColorStop(0, 'rgba(4, 2, 2, 0.55)');
+      fuligem.addColorStop(1, 'transparent');
+      ctx.fillStyle = fuligem; ctx.fillRect(0, 0, W, H);
+
       // Clarão quente na parede de tijolos
-      const luz = ctx.createRadialGradient(W * 0.5, H - 55, 20, W * 0.5, H - 120, Math.max(W, H) * 0.72);
+      const luz = ctx.createRadialGradient(eixo, H - 55, 20, eixo, H - 120, Math.max(W, H) * 0.72);
       luz.addColorStop(0, `rgba(255, 145, 36, ${0.52 * pulso})`);
       luz.addColorStop(0.45, `rgba(180, 52, 12, ${0.24 * pulso})`);
       luz.addColorStop(1, 'rgba(6, 3, 4, 0.72)');
       ctx.fillStyle = luz;
       ctx.fillRect(0, 0, W, H);
 
+      ctx.translate(eixo, 0);
+      ctx.scale(escalaFogo, 1);
+      ctx.translate(-W / 2, 0);
       // Toras de madeira carbonizadas
       ctx.save();
       ctx.fillStyle = '#1b0f0c';
@@ -1573,12 +1603,14 @@ export function criarAmbiente(canvas, areaWrap, inicial, aoPausar = (_pausa) => 
 
     // 7. FUMAÇA DE INCENSO
     function desenharIncenso(dt, pausado) {
-      const g = ctx.createRadialGradient(W * 0.5, H * 0.55, 30, W * 0.5, H * 0.55, Math.max(W, H) * 0.72);
+      const g = ctx.createRadialGradient(eixo, H * 0.55, 30, eixo, H * 0.55, Math.max(W, H) * 0.72);
       g.addColorStop(0, '#181e28');
       g.addColorStop(1, '#090c11');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, W, H);
 
+      const deslocamento = eixo - W / 2;
+      ctx.translate(deslocamento, 0);
       // Vareta + ponta em brasa
       ctx.strokeStyle = '#3b2c26'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.moveTo(W * 0.5, H); ctx.lineTo(W * 0.5, H - 52); ctx.stroke();
@@ -1586,7 +1618,7 @@ export function criarAmbiente(canvas, areaWrap, inicial, aoPausar = (_pausa) => 
       brasa.addColorStop(0, '#fff2c2'); brasa.addColorStop(0.35, '#ff6b2b'); brasa.addColorStop(1, 'transparent');
       ctx.fillStyle = brasa; ctx.beginPath(); ctx.arc(W * 0.5, H - 52, 16, 0, Math.PI * 2); ctx.fill();
 
-      const mx = mouse.x * W, my = mouse.y * H;
+      const mx = mouse.x * W - deslocamento, my = mouse.y * H;
       for (const s of fumacas) {
         if (!pausado) {
           s.idade += dt * 0.14 * velocidade;
@@ -2073,12 +2105,12 @@ export function criarAmbiente(canvas, areaWrap, inicial, aoPausar = (_pausa) => 
 
     // 11. ASTROLÁBIO DOURADO
     function desenharAstrolabio() {
-      const g = ctx.createRadialGradient(W * 0.5, H * 0.5, 20, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
+      const g = ctx.createRadialGradient(eixo, H * 0.5, 20, eixo, H * 0.5, Math.max(W, H) * 0.72);
       g.addColorStop(0, '#182b3d'); g.addColorStop(1, '#08101a');
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-      const cx = W * 0.5 + (reagirMouse ? (mouse.x - 0.5) * 34 : 0);
+      const cx = eixo + (reagirMouse ? (mouse.x - 0.5) * Math.min(34, faixa * .08) : 0);
       const cy = H * 0.5 + (reagirMouse ? (mouse.y - 0.5) * 26 : 0);
-      const baseR = Math.min(W, H) * 0.44;
+      const baseR = Math.min(faixa, H) * 0.44;
       const aneis = [
         { r: baseR * 0.30, vel: 0.24, cor: '#eab04b', ticks: 24, n: 1 },
         { r: baseR * 0.54, vel: -0.15, cor: '#38d9c0', ticks: 48, n: 2 },
@@ -2185,7 +2217,7 @@ export function criarAmbiente(canvas, areaWrap, inicial, aoPausar = (_pausa) => 
       ctx.restore();
       // Véu de foco opcional para escurecer suavemente o fundo atrás do papel
       if (renderGL) {
-        renderGL(cena, tempo, reagirMouse ? mouse.x - .5 : 0, reagirMouse ? mouse.y - .5 : 0, veu);
+        renderGL(cena, tempo, reagirMouse ? mouse.x - .5 : 0, reagirMouse ? mouse.y - .5 : 0, veu, eixo / W, escalaFogo);
       } else if (veu > 0) {
         ctx.fillStyle = `rgba(6, 12, 20, ${veu})`;
         ctx.fillRect(0, 0, W, H);
@@ -2216,6 +2248,14 @@ export function criarAmbiente(canvas, areaWrap, inicial, aoPausar = (_pausa) => 
     }, { signal });
     areaWrap.addEventListener('pointerleave', () => { mouse.ativo = false; }, { signal });
 
+    function atualizarPosicao() {
+      if (!['lareira', 'incenso', 'astrolabio'].includes(cena) || !posicionarCena()) return;
+      atualizarFundo = true;
+      agendar();
+    }
+    document.addEventListener('artbook:documento-renderizado', atualizarPosicao, { signal });
+    const larguraLivro = new ResizeObserver(atualizarPosicao);
+    if (livro) larguraLivro.observe(livro);
     let pausadoRolando = false;
     let timerRolar = 0;
     areaWrap.addEventListener('scroll', () => {
@@ -2223,6 +2263,7 @@ export function criarAmbiente(canvas, areaWrap, inicial, aoPausar = (_pausa) => 
       clearTimeout(timerRolar);
       timerRolar = setTimeout(() => {
         pausadoRolando = false;
+        atualizarPosicao();
         agendar();
       }, 180);
     }, { capture: true, passive: true, signal });
@@ -2265,12 +2306,13 @@ export function criarAmbiente(canvas, areaWrap, inicial, aoPausar = (_pausa) => 
         }
         if (veu !== opcoes.veu) atualizarFundo = true;
         veu = opcoes.veu;
-        if (mudou) inicializarCena();
+        if (mudou) { posicionarCena(); inicializarCena(); }
         atualizarStatus();
       },
       destruir() {
         abort.abort();
         tamanho.disconnect();
+        larguraLivro.disconnect();
         clearTimeout(timerDigitar);
         clearTimeout(timerRolar);
         clearTimeout(atraso);
