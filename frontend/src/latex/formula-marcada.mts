@@ -9,7 +9,11 @@ import { diferenca } from './linhas-impressas.mts';
 import { pecasDoBloco, trocarTrecho, type PecaImpressa } from './paragrafo-impresso.mts';
 
 type Bloco = Parameters<typeof pecasDoBloco>[0];
-export interface OrigemFormula { arquivo: string; de: number; ate: number }
+export interface OrigemFormula {
+  arquivo: string; de: number; ate: number;
+  /** O número da fórmula na compilação: não muda quando o arquivo é editado. */
+  id?: number;
+}
 export interface FormulaDoFonte {
   arquivo: string;
   /** O trecho editável: sem os espaços e o `\label` das pontas, que ficam como estão. */

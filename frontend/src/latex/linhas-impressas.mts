@@ -283,14 +283,21 @@ export function linhasDaFonte(fonte: FonteDaLinha, textos: ReadonlyMap<string, s
   return { arquivo, de, ate: de + linhas[fonte[1] - 1].length };
 }
 
+/** Quantas linhas a mudança acrescenta, e a linha em que ela termina no texto antigo. */
+function diferencaDeLinhas(antes: string, depois: string): { saldo: number; fim: number } {
+  const { de, ateAntes, ateDepois } = diferenca(antes, depois);
+  const quebras = (s: string): number => s.split('\n').length - 1;
+  return ultima!.linhas ??= {
+    saldo: quebras(depois.slice(de, ateDepois)) - quebras(antes.slice(de, ateAntes)),
+    fim: quebras(antes.slice(0, ateAntes)) + 1,
+  };
+}
+
 /** Linhas a mais ou a menos no fonte deslocam a origem de tudo o que vem abaixo, até recompilar. */
 export function deslocarFonte(fonte: FonteDaLinha, arquivo: string, antes: string, depois: string): FonteDaLinha {
   if (fonte[0].replace(/^(?:\.\/)+/u, '') !== arquivo && !fonte[0].endsWith(`/${arquivo}`)) return fonte;
-  const { de, ateAntes, ateDepois } = diferenca(antes, depois);
-  const quebras = (s: string): number => s.split('\n').length - 1;
-  const saldo = quebras(depois.slice(de, ateDepois)) - quebras(antes.slice(de, ateAntes));
+  const { saldo, fim: linha } = diferencaDeLinhas(antes, depois);
   if (!saldo) return fonte;
-  const linha = quebras(antes.slice(0, ateAntes)) + 1;
   const mover = (n: number): number => (n >= linha ? Math.max(1, n + saldo) : n);
   return [fonte[0], mover(fonte[1]), mover(fonte[2])];
 }
@@ -319,8 +326,17 @@ export function linhaNoCodigo(
   return achados.length === 1 ? achados[0] : null;
 }
 
+interface Diferenca { de: number; ateAntes: number; ateDepois: number }
+let ultima: (Diferenca & { antes: string; depois: string; linhas?: { saldo: number; fim: number } }) | undefined;
+
 /** O pedaço que difere entre dois textos, em palavras inteiras. */
-export function diferenca(antes: string, depois: string): { de: number; ateAntes: number; ateDepois: number } {
+export function diferenca(antes: string, depois: string): Diferenca {
+  // Cada peça impressa pergunta pela mesma mudança, e comparar o arquivo inteiro a cada uma travava a digitação.
+  if (ultima?.antes !== antes || ultima.depois !== depois) ultima = { antes, depois, ...compararTextos(antes, depois) };
+  return ultima;
+}
+
+function compararTextos(antes: string, depois: string): Diferenca {
   const max = Math.min(antes.length, depois.length);
   let de = 0;
   while (de < max && antes[de] === depois[de]) de += 1;

@@ -159,7 +159,7 @@ function aplicarEquacoesNasLinhas(pages,fonte) {
 function apontarFormulas(pages,formulas) {
   for (const {lines} of pages) for (const linha of lines) {
     const alvo=formulas?.[linha.mark-1];
-    if (alvo) linha.origem={arquivo:alvo[0],de:alvo[1],ate:alvo[2]};
+    if (alvo) linha.origem={arquivo:alvo[0],de:alvo[1],ate:alvo[2],id:linha.mark};
     delete linha.mark;
   }
 }

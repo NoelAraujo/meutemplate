@@ -52,7 +52,7 @@ const CHAVE_ABAS = 'meutemplate-latex-abas';
  * Pausas (ms) antes de sincronizar. Cada lado se ajusta ao CUSTO medido da última sincronização:
  * documento pequeno acompanha quase na hora; documento grande espera mais para não engasgar a digitação.
  */
-const ESPERA_MIN_CODIGO_MS = 140;
+const ESPERA_MIN_CODIGO_MS = 80;
 const ESPERA_MAX_CODIGO_MS = 420;
 /** A folha inteira não redesenha a cada seta: espera a repetição da tecla parar. */
 const ESPERA_SELECAO_MS = 120;

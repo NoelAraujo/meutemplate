@@ -50,7 +50,8 @@ function paragrafoHtml(bloco: BlocoEstado, pedaco: PedacoImpresso, inline: (text
     return esc(antes + frente) + (meioDoTexto || partes.length === 1
       ? `<span class="linha-latex" data-peca="${esc(id)}" data-fonte-latex="${familiaDe(pos)}"`
         // Fórmula não se digita letra a letra: o clique abre o LaTeX dela no editor de equações.
-        + (origemValida(pos.origem) ? ` data-formula-latex="${pos.formula ?? 0}-${pos.origem.de}" contenteditable="false"` : '')
+        // O lugar no arquivo fica fora do HTML: ele muda a cada tecla, e a folha igual não é redesenhada.
+        + (origemValida(pos.origem) ? ` data-formula-latex="${pos.formula ?? 0}-${pos.origem.id ?? 0}" contenteditable="false"` : '')
         + (pos.width > 0 ? ` data-largura-latex="${pos.width}"` : '')
         + (corre ? ` data-original-latex="${esc(pos.original)}"` : pos.hifen ? ' data-hifen' : '')
         + ` style="${lugar}${estiloDe(pos)}">${inline(meioDoTexto)}</span>` : '') + esc(tras + depois);
