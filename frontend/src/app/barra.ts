@@ -3,7 +3,7 @@
 // AÇÕES DA BARRA, ATALHOS DE TECLADO E EXPORTAÇÃO.
 //
 // Colaborar/sair, carregar o exemplo, limpar, imprimir, exportar (.tex, .bib,
-// figuras) e os atalhos globais (Ctrl+Z/Y, Ctrl+S, Delete na imagem escolhida).
+// figuras) e os atalhos globais (Ctrl+Z/Y, Ctrl+S, Delete no bloco/imagem escolhidos).
 // O editor de folha trata as teclas que são dele; aqui só as que são do app.
 // ============================================================================
 
@@ -231,7 +231,9 @@ function imagemSelecionada() {
     const chave = `linhas.${estado.celulaPrancha.linha}.figura.imagem`;
     return String(st.lerDados(b, chave) || '').trim() ? { id: b.id, chave } : null;
   }
-  if (b.tipo === TIPO_BLOCO.FIGURA && String(b.dados.imagem || '').trim()) {
+  // Figura e objeto 3D guardam a imagem no próprio bloco: limpar a imagem vem
+  // antes de remover o bloco (fora da prancha, a Figura já saiu no ramo acima).
+  if (String(b.dados.imagem || '').trim()) {
     return { id: b.id, chave: 'imagem' };
   }
   return null;
@@ -244,28 +246,48 @@ function digitando() {
 }
 
 /**
- * Delete (ou Backspace) com um bloco Figura selecionado REMOVE o bloco. Numa
- * célula de prancha, LIMPA só a imagem (o `✕` remove a linha/célula inteira).
- * Imagem de outro tipo de bloco também é só limpa. Com a célula da prancha
- * escolhida, limpa só aquela figura do modelo.
+ * Delete (ou Backspace) sem campo em edição: apaga o que está selecionado.
+ *
+ * O bloco Figura conserva o gesto de sempre: fora de célula de prancha remove
+ * o BLOCO, com ou sem imagem (senão sobraria o quadro de "inserir imagem");
+ * numa célula de prancha limpa só a imagem daquela célula (o `✕` remove a
+ * linha/célula inteira). Imagem de outro tipo de bloco também é só limpa.
+ * Para os demais tipos — títulos com numeração gerada, parágrafos, tabelas,
+ * equações, citações etc. — a tecla remove o bloco selecionado, com um passo
+ * de desfazer, o redesenho e a numeração recalculada.
+ *
+ * A seleção depois de remover é a que `removeBlock` já deixa: o bloco de
+ * baixo (ou o de cima, quando o removido era o último). O foco NÃO é levado
+ * para um campo editável — quem não estava digitando continua fora de
+ * input/contenteditable, e um próximo Delete segue apagando blocos em vez de
+ * virar digitação.
  */
-function limparImagemSelecionada() {
+function apagarSelecionado() {
   if (noModoColaborativo() || digitando()) return false;
+  const bloco = st.blocoPorId(st.selecao);
+  if (!bloco) return false;
   // Bloco Figura inteiro selecionado (fora de célula de prancha): Delete remove o
   // BLOCO, com ou sem imagem — senão sobraria o quadro de "inserir imagem".
-  const bloco = st.blocoPorId(st.selecao);
-  if (bloco?.tipo === TIPO_BLOCO.FIGURA && estado.celulaPrancha?.id !== bloco.id) {
+  if (bloco.tipo === TIPO_BLOCO.FIGURA && estado.celulaPrancha?.id !== bloco.id) {
     st.removeBlock(bloco.id);
     deps.renderizar({ inspetor: true });
     deps.status('bloco removido', 'ok', 'Ctrl+Z traz a figura de volta.');
     return true;
   }
   const alvo = imagemSelecionada();
-  if (!alvo) return false;
-  st.checkpoint();
-  st.updateDados(alvo.id, alvo.chave, '');
+  if (alvo) {
+    st.checkpoint();
+    st.updateDados(alvo.id, alvo.chave, '');
+    deps.renderizar({ inspetor: true });
+    deps.status('imagem removida', 'ok', 'Ctrl+Z traz a imagem de volta.');
+    return true;
+  }
+  // Uma célula de prancha escolhida manda só na imagem/código dela (como antes):
+  // não é o gesto para apagar o bloco Prancha inteiro.
+  if (estado.celulaPrancha?.id === bloco.id) return false;
+  st.removeBlock(bloco.id);
   deps.renderizar({ inspetor: true });
-  deps.status('imagem removida', 'ok', 'Ctrl+Z traz a imagem de volta.');
+  deps.status('bloco removido', 'ok', 'Ctrl+Z traz o bloco de volta.');
   return true;
 }
 
@@ -273,7 +295,7 @@ document.addEventListener('keydown', (e) => {
   if (e.defaultPrevented || e.isComposing) return;
   const mod = e.ctrlKey || e.metaKey;
   if (!mod) {
-    if ((e.key === 'Delete' || e.key === 'Backspace') && limparImagemSelecionada()) e.preventDefault();
+    if ((e.key === 'Delete' || e.key === 'Backspace') && apagarSelecionado()) e.preventDefault();
     return;
   }
   if (e.key.toLowerCase() === 'z' || e.code === 'KeyZ') {
