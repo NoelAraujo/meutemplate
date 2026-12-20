@@ -17,7 +17,7 @@ import { reconhecerAtalho, separarColado } from '../atalhos-bloco.mts';
 import { ajustarNiveis, escreverItens, lerItens, mudarNivel, numerarItens, tipoDoNumero } from '../blocks/lista-niveis.mts';
 import type { BlocoReconhecido } from '../atalhos-bloco.mts';
 import { dividirParagrafoNaBorda } from './inserter-inline.ts';
-import { textoDoPre } from '../editar.ts';
+import { paraMarcacao, textoDoPre } from '../editar.ts';
 import type { MapaNotas } from '../editar.ts';
 import type { BlocoEstado } from '../state.ts';
 
@@ -151,6 +151,100 @@ export function criarEdicaoFluida(opcoes: OpcoesEdicaoFluida) {
     const partes = fragmentos(alvo.bloco.id, alvo.campo);
     return { id: alvo.bloco.id, campo: alvo.campo,
       pos: comprimento(partes.slice(0, partes.indexOf(alvo.el))) + alvo.offset };
+  }
+
+  // ---- títulos: cortes de campo e seleção ---------------------------------
+  interface CorteCampo { antes: string; depois: string }
+
+  /** O nó e a posição em que cai um deslocamento de texto dentro do campo. */
+  function limiteDeTexto(el: HTMLElement, alvo: number): { node: Node; offset: number } | null {
+    const percurso = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let resto = Math.max(0, alvo);
+    let ultimo: Text | null = null;
+    let no: Node | null;
+    while ((no = percurso.nextNode())) {
+      ultimo = no as Text;
+      if (resto <= ultimo.length) return { node: ultimo, offset: resto };
+      resto -= ultimo.length;
+    }
+    if (ultimo) return { node: ultimo, offset: ultimo.length };
+    return alvo <= 0 ? { node: el, offset: 0 } : null;
+  }
+
+  /** Marcação antes/depois de um ponto de um campo (parágrafo, título ou número). */
+  function corteDoCampo(el: HTMLElement, bloco: BlocoEstado, campo: string, offset: number): CorteCampo | null {
+    if (bloco.tipo === TIPO_BLOCO.PARAGRAFO && campo === 'texto') return dividir(bloco, el, offset);
+    const partes = fragmentos(bloco.id, campo);
+    const parte = partes.indexOf(el);
+    if (parte < 0) return null;
+    const texto = String(bloco.dados[campo] ?? '');
+    const conteudo = el.textContent ?? '';
+    if (parte === 0 && vazio(conteudo.slice(0, offset))) return { antes: '', depois: texto };
+    if (parte === partes.length - 1 && vazio(conteudo.slice(offset))) return { antes: texto, depois: '' };
+    const limite = limiteDeTexto(el, offset);
+    if (!limite) return null;
+    const recorte = (inicio: boolean): string => {
+      const caixa = el.cloneNode(false) as HTMLElement;
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      if (inicio) range.setEnd(limite.node, limite.offset);
+      else range.setStart(limite.node, limite.offset);
+      caixa.append(range.cloneContents());
+      return paraMarcacao(caixa, notas(), st.doc.literal);
+    };
+    const antes = partes.slice(0, parte).map((item) => paraMarcacao(item, notas(), st.doc.literal)).join('')
+      + recorte(true);
+    const depois = recorte(false)
+      + partes.slice(parte + 1).map((item) => paraMarcacao(item, notas(), st.doc.literal)).join('');
+    return { antes, depois };
+  }
+
+  /** A seleção cobre todo o texto do campo `.tit` do bloco atual? */
+  function selecaoInteiraDoTitulo(alvo: Alvo): boolean {
+    if (!TITULOS.has(alvo.bloco.tipo) || alvo.campo !== 'titulo') return false;
+    const partes = fragmentos(alvo.bloco.id, 'titulo');
+    if (!partes.length) return false;
+    const semMarca = (texto: string): string => texto.replace(/\u200b/g, '');
+    const inicio = document.createRange();
+    inicio.selectNodeContents(partes[0]);
+    inicio.setEnd(alvo.range.startContainer, alvo.range.startOffset);
+    const fim = document.createRange();
+    fim.selectNodeContents(partes.at(-1)!);
+    fim.setStart(alvo.range.endContainer, alvo.range.endOffset);
+    return semMarca(inicio.toString()) === '' && semMarca(fim.toString()) === '';
+  }
+
+  /** Primeiro campo editável de um bloco, para receber o cursor. */
+  function inicioDoBloco(bloco: BlocoEstado): Ponto | null {
+    const campos = [...paginas.querySelectorAll<HTMLElement>(`[data-id="${bloco.id}"][data-campo]`)]
+      .filter((el) => campoDe(el) === el);
+    const campo = campos[0]?.dataset.campo;
+    return campo ? { id: bloco.id, campo, pos: 0 } : null;
+  }
+
+  /** Remove o cabeçalho inteiro (inclusive o número) e põe o cursor no vizinho. */
+  function removerBlocoDeTitulo(alvo: Alvo, paraTras: boolean): boolean {
+    const { bloco } = alvo;
+    if (temRevisao(bloco)) return false;
+    const indice = indiceDe(bloco);
+    const anterior = st.doc.blocks[indice - 1];
+    const seguinte = st.doc.blocks[indice + 1];
+    const vizinho = (b: BlocoEstado | undefined, fim: boolean): Ponto | null => {
+      if (!b) return null;
+      return fim ? fimDe(b) ?? inicioDoBloco(b) : inicioDoBloco(b) ?? fimDe(b);
+    };
+    const preferido = paraTras ? anterior : seguinte;
+    const outro = paraTras ? seguinte : anterior;
+    let destino = vizinho(preferido, paraTras) ?? vizinho(outro, !paraTras);
+    operar(() => {
+      st.removeBlock(bloco.id, { semHistorico: true });
+      if (!destino) {
+        const id = paragrafo(Math.min(indice, st.doc.blocks.length), '', bloco);
+        destino = inicioDe(id);
+      }
+      return destino;
+    }, pontoDe(alvo));
+    return true;
   }
 
   // ---- pôr o cursor -------------------------------------------------------
@@ -490,6 +584,36 @@ export function criarEdicaoFluida(opcoes: OpcoesEdicaoFluida) {
     return true;
   }
 
+  /** Enter num título: o trecho à direita vira parágrafo depois; a numeração fica. */
+  function enterNoTitulo(alvo: Alvo): boolean {
+    const { bloco, el, offset } = alvo;
+    if (temRevisao(bloco)) { paragrafoDepois(bloco, pontoDe(alvo)); return true; }
+    const corte = corteDoCampo(el, bloco, 'titulo', offset);
+    if (!corte) return false;
+    const antesVazio = vazio(corte.antes);
+    const depoisVazio = vazio(corte.depois);
+    const indice = indiceDe(bloco);
+    if (antesVazio && depoisVazio) {
+      // Título vazio não deixa número órfão: vira o parágrafo vazio do lugar.
+      operar(() => {
+        st.removeBlock(bloco.id, { semHistorico: true });
+        return inicioDe(paragrafo(indice, '', bloco));
+      }, pontoDe(alvo));
+      return true;
+    }
+    if (depoisVazio) { paragrafoDepois(bloco, pontoDe(alvo)); return true; }
+    if (antesVazio) {
+      // Enter no começo: nasce um parágrafo antes, e o título conserva o texto.
+      operar(() => inicioDe(paragrafo(indice, '', bloco)), pontoDe(alvo));
+      return true;
+    }
+    operar(() => {
+      st.updateDados(bloco.id, 'titulo', corte.antes);
+      return inicioDe(paragrafo(indice + 1, corte.depois, bloco));
+    }, pontoDe(alvo));
+    return true;
+  }
+
   /** Devolve true quando tratou a tecla. */
   function enter(): boolean {
     const alvo = alvoAtual();
@@ -502,6 +626,7 @@ export function criarEdicaoFluida(opcoes: OpcoesEdicaoFluida) {
       return enter();
     }
     if (bloco.tipo === TIPO_BLOCO.PARAGRAFO && campo === 'texto') return enterNoParagrafo(alvo);
+    if (TITULOS.has(bloco.tipo) && campo === 'titulo') return enterNoTitulo(alvo);
     if (campo === 'itens') {
       if (temRevisao(bloco)) return false;
       const item = itemSobCursor(alvo);
@@ -619,7 +744,15 @@ export function criarEdicaoFluida(opcoes: OpcoesEdicaoFluida) {
 
   function voltar(): boolean {
     const alvo = alvoAtual();
-    if (!alvo || !alvo.range.collapsed) return false;
+    if (!alvo) return false;
+    if (!alvo.range.collapsed) {
+      // Apagar a seleção que cobre o título inteiro remove o cabeçalho, sem
+      // deixar o número sozinho no lugar.
+      if (TITULOS.has(alvo.bloco.tipo) && alvo.campo === 'titulo' && selecaoInteiraDoTitulo(alvo)) {
+        return removerBlocoDeTitulo(alvo, true);
+      }
+      return false;
+    }
     const { bloco, campo } = alvo;
     if (campo === 'itens') {
       if (temRevisao(bloco)) return false;
@@ -631,10 +764,22 @@ export function criarEdicaoFluida(opcoes: OpcoesEdicaoFluida) {
     }
     if (alvo.offset !== 0) return false;
     if (bloco.tipo === TIPO_BLOCO.PARAGRAFO && campo === 'texto') return voltarNoParagrafo(alvo);
+    if (TITULOS.has(bloco.tipo) && campo === 'titulo' && !temRevisao(bloco)) {
+      // Backspace no começo do título: a estrutura deixa de ser título e o
+      // texto (se houver) continua no lugar, agora como parágrafo.
+      const texto = String(bloco.dados.titulo ?? alvo.el.textContent ?? '');
+      operar(() => {
+        const indice = indiceDe(bloco);
+        st.removeBlock(bloco.id, { semHistorico: true });
+        return { id: paragrafo(indice, texto, bloco), campo: 'texto', pos: 0 };
+      }, pontoDe(alvo));
+      return true;
+    }
     const conversivel = (TITULOS.has(bloco.tipo) && campo === 'titulo')
       || (bloco.tipo === TIPO_BLOCO.CITACAO && campo === 'texto') || campo === 'codigo';
     if (!conversivel) return false;
-    // Vazio vira parágrafo; com texto, o cursor só sobe.
+    // Vazio vira parágrafo; com texto, o cursor só sobe (citação/código e
+    // títulos em revisão mantêm o comportamento anterior).
     if (vazio(alvo.el.textContent) && !temRevisao(bloco)) {
       operar(() => {
         const indice = indiceDe(bloco);
@@ -651,7 +796,13 @@ export function criarEdicaoFluida(opcoes: OpcoesEdicaoFluida) {
 
   function apagarAdiante(): boolean {
     const alvo = alvoAtual();
-    if (!alvo || !alvo.range.collapsed) return false;
+    if (!alvo) return false;
+    if (!alvo.range.collapsed) {
+      if (TITULOS.has(alvo.bloco.tipo) && alvo.campo === 'titulo' && selecaoInteiraDoTitulo(alvo)) {
+        return removerBlocoDeTitulo(alvo, false);
+      }
+      return false;
+    }
     const { bloco, el } = alvo;
     if (bloco.tipo !== TIPO_BLOCO.PARAGRAFO) return false;
     const partes = partesDoParagrafo(bloco.id);
@@ -860,49 +1011,246 @@ export function criarEdicaoFluida(opcoes: OpcoesEdicaoFluida) {
     return true;
   }
 
+  /**
+   * Substitui uma seleção que atravessa campos. Parágrafos e títulos (inclusive
+   * o número editável de um capítulo) podem ser apagados juntos: um título
+   * coberto por inteiro sai com a numeração; um trecho parcial continua no
+   * título como editor. Outros tipos de bloco continuam fora desta operação.
+   */
+  function substituirSelecao(range: Range, texto: string): boolean {
+    // Selecionar e copiar não exige permissão para reestruturar o documento.
+    if (!estrutural() || raiz.dataset.modoLatex === 'sim') return false;
+    const ponta = (no: Node, offset: number) => {
+      const el = campoDe(no);
+      const bloco = st.blocoPorId(el?.dataset.id);
+      if (!el || !bloco) return null;
+      const campo = el.dataset.campo ?? '';
+      const campoSuportado = (bloco.tipo === TIPO_BLOCO.PARAGRAFO && campo === 'texto')
+        || (TITULOS.has(bloco.tipo)
+          && (campo === 'titulo' || (bloco.tipo === TIPO_BLOCO.CAPITULO && campo === 'numero')));
+      if (!campoSuportado) return null;
+      const partes = bloco.tipo === TIPO_BLOCO.PARAGRAFO && campo === 'texto'
+        ? partesDoParagrafo(bloco.id) : fragmentos(bloco.id, campo);
+      const parte = partes.indexOf(el);
+      if (parte < 0) return null;
+      const prefixo = document.createRange();
+      prefixo.selectNodeContents(el);
+      prefixo.setEnd(no, offset);
+      const local = prefixo.toString().length;
+      const corte = corteDoCampo(el, bloco, campo, local);
+      if (!corte) return null;
+      const pos = comprimento(partes.slice(0, parte)) + local;
+      const total = comprimento(partes);
+      return { bloco, campo, antes: corte.antes, depois: corte.depois,
+        pos, noInicio: pos === 0, noFim: pos >= total };
+    };
+    const a = ponta(range.startContainer, range.startOffset);
+    const b = ponta(range.endContainer, range.endOffset);
+    if (!a || !b) return false;
+    const inicio = indiceDe(a.bloco), fim = indiceDe(b.bloco);
+    if (inicio < 0 || fim < inicio) return false;
+    const selecionados = st.doc.blocks.slice(inicio, fim + 1);
+    if (selecionados.some((bloco) => (!TITULOS.has(bloco.tipo) && bloco.tipo !== TIPO_BLOCO.PARAGRAFO)
+      || temRevisao(bloco))) return false;
+    const area = a.bloco.dados._area;
+    const coluna = a.bloco.coluna ?? 'texto';
+    if (selecionados.some((bloco) => bloco.dados._area !== area
+      || (bloco.coluna ?? 'texto') !== coluna)) return false;
+    const paragrafos = selecionados.filter((bloco) => bloco.tipo === TIPO_BLOCO.PARAGRAFO);
+    if (paragrafos.some((bloco) => !partesDoParagrafo(bloco.id).length)) return false;
+    if (paragrafos.length > 1) {
+      const base = paragrafos[0];
+      if (paragrafos.some((bloco) => bloco.dados._grupo !== base.dados._grupo
+        || bloco.dados._papel !== base.dados._papel)) return false;
+    }
+    const linhas = texto.replace(/\r\n?/g, '\n').split('\n');
+    const origem: Ponto = { id: a.bloco.id, campo: a.campo, pos: a.pos };
+
+    // Só o capítulo tem dois campos editáveis: a seleção dentro dele só é
+    // tratada quando cobre o cabeçalho inteiro.
+    if (inicio === fim) {
+      const bloco = a.bloco;
+      const inteiro = bloco.tipo === TIPO_BLOCO.CAPITULO && a.campo === 'numero'
+        && b.campo === 'titulo' && a.noInicio && b.noFim;
+      if (!inteiro) return false;
+      const ultima = linhas.length - 1;
+      operar(() => {
+        st.removeBlock(bloco.id, { semHistorico: true });
+        const posicao = Math.min(inicio, st.doc.blocks.length);
+        if (texto === '') return inicioDe(paragrafo(posicao, '', bloco));
+        let id = '';
+        for (let i = 0; i <= ultima; i++) id = paragrafo(posicao + i, linhas[i], bloco);
+        return { id, campo: 'texto', pos: linhas[ultima].length };
+      }, origem);
+      return true;
+    }
+
+    const blocoInicio = a.bloco;
+    const blocoFim = b.bloco;
+    const inicioParagrafo = blocoInicio.tipo === TIPO_BLOCO.PARAGRAFO;
+    const inicioTitulo = TITULOS.has(blocoInicio.tipo);
+    const fimParagrafo = blocoFim.tipo === TIPO_BLOCO.PARAGRAFO;
+    const fimTitulo = TITULOS.has(blocoFim.tipo);
+    // Começar no meio do número de um capítulo apagaria o número inteiro do
+    // título ao remover o cabeçalho; nesse caso a seleção não é aceita.
+    if (inicioTitulo && a.campo === 'numero' && !a.noInicio) return false;
+    const inicioTituloParcial = inicioTitulo && a.campo === 'titulo' && !a.noInicio;
+    const removerInicio = inicioTitulo && a.noInicio;
+    let fimTituloParcial = false;
+    let atualizarNumeroFim = false;
+    if (fimTitulo) {
+      if (b.campo === 'titulo') {
+        if (!b.noFim) fimTituloParcial = true;
+      } else if (b.campo === 'numero') {
+        atualizarNumeroFim = true;
+      }
+    }
+    const ultima = linhas.length - 1;
+
+    // O que sobra do bloco de início é um parágrafo: ele é o destino do texto
+    // novo (o sufixo do parágrafo final é colado na última linha), como antes.
+    if (inicioParagrafo) {
+      const manterFimBloco = fimTituloParcial || atualizarNumeroFim;
+      const sufixo = fimParagrafo ? b.depois : '';
+      operar(() => {
+        for (let i = fim; i >= inicio + 1; i--) {
+          if (i === fim && manterFimBloco) continue;
+          st.removeBlock(selecionados[i - inicio].id, { semHistorico: true });
+        }
+        if (fimTituloParcial) st.updateDados(blocoFim.id, 'titulo', b.depois);
+        if (atualizarNumeroFim) st.updateDados(blocoFim.id, 'numero', b.depois);
+        st.updateDados(blocoInicio.id, 'texto', a.antes + linhas[0] + (ultima === 0 ? sufixo : ''));
+        let id = blocoInicio.id;
+        for (let i = 1; i <= ultima; i++) {
+          id = paragrafo(inicio + i, linhas[i] + (i === ultima ? sufixo : ''), blocoInicio);
+        }
+        return { id, campo: 'texto', pos: ultima ? linhas[ultima].length : a.pos + linhas[0].length };
+      }, origem);
+      return true;
+    }
+
+    // O bloco de início é um título que ainda conserva um prefixo.
+    if (inicioTituloParcial) {
+      const manterFimBloco = fimParagrafo || fimTituloParcial || atualizarNumeroFim;
+      operar(() => {
+        for (let i = fim; i >= inicio + 1; i--) {
+          if (i === fim && manterFimBloco) continue;
+          st.removeBlock(selecionados[i - inicio].id, { semHistorico: true });
+        }
+        st.updateDados(blocoInicio.id, 'titulo', a.antes);
+        if (fimTituloParcial) st.updateDados(blocoFim.id, 'titulo', b.depois);
+        if (atualizarNumeroFim) st.updateDados(blocoFim.id, 'numero', b.depois);
+        if (fimParagrafo) {
+          if (texto === '') {
+            st.updateDados(blocoFim.id, 'texto', b.depois);
+            return { id: blocoInicio.id, campo: 'titulo', pos: a.pos };
+          }
+          for (let i = 0; i < ultima; i++) paragrafo(inicio + 1 + i, linhas[i], blocoInicio);
+          st.updateDados(blocoFim.id, 'texto', linhas[ultima] + b.depois);
+          return { id: blocoFim.id, campo: 'texto', pos: linhas[ultima].length };
+        }
+        if (texto !== '') {
+          let id = '';
+          for (let i = 0; i <= ultima; i++) id = paragrafo(inicio + 1 + i, linhas[i], blocoInicio);
+          return { id, campo: 'texto', pos: linhas[ultima].length };
+        }
+        return { id: blocoInicio.id, campo: 'titulo', pos: a.pos };
+      }, origem);
+      return true;
+    }
+
+    // O título de início foi coberto por inteiro: sai com o número. O texto
+    // novo (ou o sufixo do parágrafo final) ocupa o lugar que sobrou.
+    if (removerInicio) {
+      const manterFimBloco = fimParagrafo || fimTituloParcial || atualizarNumeroFim;
+      operar(() => {
+        for (let i = fim; i >= inicio; i--) {
+          if (i === fim && manterFimBloco) continue;
+          st.removeBlock(selecionados[i - inicio].id, { semHistorico: true });
+        }
+        if (fimTituloParcial) st.updateDados(blocoFim.id, 'titulo', b.depois);
+        if (atualizarNumeroFim) st.updateDados(blocoFim.id, 'numero', b.depois);
+        if (fimParagrafo) {
+          if (texto === '') {
+            st.updateDados(blocoFim.id, 'texto', b.depois);
+            return { id: blocoFim.id, campo: 'texto', pos: 0 };
+          }
+          for (let i = 0; i < ultima; i++) paragrafo(inicio + i, linhas[i], blocoInicio);
+          st.updateDados(blocoFim.id, 'texto', linhas[ultima] + b.depois);
+          return { id: blocoFim.id, campo: 'texto', pos: linhas[ultima].length };
+        }
+        if (texto !== '') {
+          let id = '';
+          for (let i = 0; i <= ultima; i++) id = paragrafo(inicio + i, linhas[i], blocoInicio);
+          return { id, campo: 'texto', pos: linhas[ultima].length };
+        }
+        if (fimTituloParcial) return { id: blocoFim.id, campo: 'titulo', pos: 0 };
+        if (atualizarNumeroFim) return { id: blocoFim.id, campo: 'numero', pos: 0 };
+        return inicioDe(paragrafo(Math.min(inicio, st.doc.blocks.length), '', blocoInicio));
+      }, origem);
+      return true;
+    }
+
+    // Título que não começou selecionado? Só sobra o caso de um bloco de
+    // início não suportado, já recusado acima.
+    return false;
+  }
+
   ligarSelecaoFluida({
     paginas, permitido: () => ligada,
     campos: camposEmOrdem, avisar: opcoes.avisar,
-    substituir(range, texto) {
-      // Selecionar e copiar não exige permissão para reestruturar o documento.
-      if (!estrutural() || raiz.dataset.modoLatex === 'sim') return false;
-      const ponta = (no: Node, offset: number) => {
-        const el = campoDe(no);
-        const bloco = st.blocoPorId(el?.dataset.id);
-        if (!el || !bloco || bloco.tipo !== TIPO_BLOCO.PARAGRAFO) return null;
-        const prefixo = document.createRange();
-        prefixo.selectNodeContents(el);
-        prefixo.setEnd(no, offset);
-        const pos = prefixo.toString().length;
-        const corte = dividir(bloco, el, pos);
-        if (!corte) return null;
-        const partes = partesDoParagrafo(bloco.id);
-        return { bloco, corte, pos: comprimento(partes.slice(0, partes.indexOf(el))) + pos };
-      };
-      const a = ponta(range.startContainer, range.startOffset);
-      const b = ponta(range.endContainer, range.endOffset);
-      if (!a || !b) return false;
-      const inicio = indiceDe(a.bloco), fim = indiceDe(b.bloco);
-      if (inicio < 0 || fim < inicio) return false;
-      const selecionados = st.doc.blocks.slice(inicio, fim + 1);
-      if (selecionados.some(bloco => bloco.tipo !== TIPO_BLOCO.PARAGRAFO || temRevisao(bloco)
-        || !mesmaMarcacao(a.bloco, bloco) || bloco.dados._area !== a.bloco.dados._area
-        || !partesDoParagrafo(bloco.id).length)) return false;
-      const linhas = texto.replace(/\r\n?/g, '\n').split('\n');
-      const origem = { ...inicioDe(a.bloco.id), pos: a.pos };
-      operar(() => {
-        for (const bloco of selecionados.slice(1)) st.removeBlock(bloco.id, { semHistorico: true });
-        const ultima = linhas.length - 1;
-        st.updateDados(a.bloco.id, 'texto', a.corte.antes + linhas[0] + (ultima ? '' : b.corte.depois));
-        let id = a.bloco.id;
-        for (let i = 1; i <= ultima; i++) {
-          id = paragrafo(inicio + i, linhas[i] + (i === ultima ? b.corte.depois : ''), a.bloco);
-        }
-        return { ...inicioDe(id), pos: (ultima ? 0 : a.pos) + linhas[ultima].length };
-      }, origem);
-      return true;
-    },
+    substituir: substituirSelecao,
   });
+
+  // ---- número do título ---------------------------------------------------
+  /** O número de seção não é campo (o do capítulo é): clique/drag vira cursor no título. */
+  function pontoNaTela(x: number, y: number): { no: Node; offset: number } | null {
+    const pos = document.caretPositionFromPoint?.(x, y);
+    if (pos) return { no: pos.offsetNode, offset: pos.offset };
+    const range = document.caretRangeFromPoint?.(x, y);
+    return range ? { no: range.startContainer, offset: range.startOffset } : null;
+  }
+  let ancoraDoNumero: { no: Node; offset: number } | null = null;
+  // Triplo clique no título seleciona só o texto do título (no capítulo o
+  // número editável ao lado não entra na seleção).
+  paginas.addEventListener('mousedown', (e) => {
+    if (!ligada || e.button !== 0 || e.detail < 3 || e.defaultPrevented) return;
+    const alvo = e.target instanceof Element ? e.target : null;
+    const titulo = alvo?.closest<HTMLElement>('.tit[data-campo="titulo"]');
+    if (!titulo || campoDe(titulo) !== titulo) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    colocar(titulo, 0, comprimento([titulo]));
+  }, true);
+  paginas.addEventListener('mousedown', (e) => {
+    if (!ligada || e.button !== 0 || e.defaultPrevented) return;
+    const alvo = e.target instanceof Element ? e.target : null;
+    const numero = alvo?.closest<HTMLElement>('.num');
+    if (!numero || numero.closest('[data-campo]')) return;
+    const titulo = numero.closest('header')?.querySelector<HTMLElement>('.tit[data-campo="titulo"]');
+    if (!titulo || campoDe(titulo) !== titulo) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (e.detail > 1) {
+      colocar(titulo, 0, comprimento([titulo]));
+      ancoraDoNumero = null;
+      return;
+    }
+    colocar(titulo, 0);
+    const selecao = getSelection();
+    ancoraDoNumero = selecao?.rangeCount
+      ? { no: selecao.getRangeAt(0).startContainer, offset: selecao.getRangeAt(0).startOffset } : null;
+  }, true);
+  document.addEventListener('mousemove', (e) => {
+    if (!ancoraDoNumero || !(e.buttons & 1)) return;
+    const ponto = pontoNaTela(e.clientX, e.clientY);
+    if (!ponto || !campoDe(ponto.no)) return;
+    const selecao = getSelection();
+    if (!selecao) return;
+    e.preventDefault();
+    selecao.setBaseAndExtent(ancoraDoNumero.no, ancoraDoNumero.offset, ponto.no, ponto.offset);
+  }, true);
+  document.addEventListener('mouseup', () => { ancoraDoNumero = null; }, true);
 
   // ---- eventos ------------------------------------------------------------
   // Na captura: o que for tratado aqui não chega ao `keydown` do `editar.ts`.
@@ -950,6 +1298,22 @@ export function criarEdicaoFluida(opcoes: OpcoesEdicaoFluida) {
     if (tratou) consumir(e);
   }, true);
 
+  /** Um título que ficou sem texto depois de apagar não deixa o número órfão. */
+  function converterTituloVazio(alvo: Alvo): boolean {
+    const { bloco, el, campo } = alvo;
+    if (!TITULOS.has(bloco.tipo) || campo !== 'titulo' || temRevisao(bloco)) return false;
+    if (!vazio(el.textContent)) return false;
+    const origem = pontoDe(alvo);
+    const indice = indiceDe(bloco);
+    fecharMenu();
+    st.removeBlock(bloco.id, { semHistorico: true });
+    const id = paragrafo(indice, '', bloco);
+    if (renderizar() === false) { st.undo(); renderizar(); focar(origem); return true; }
+    focar(inicioDe(id));
+    retorno = origem;
+    return true;
+  }
+
   function depoisDeDigitar(): void {
     retorno = null;
     const alvo = alvoAtual();
@@ -959,7 +1323,14 @@ export function criarEdicaoFluida(opcoes: OpcoesEdicaoFluida) {
     if (!converter(alvo)) atualizarMenu(alvo);
   }
   // Registrados depois dos do editor: o estado já tem o texto digitado.
-  paginas.addEventListener('input', (e) => { if (!(e as InputEvent).isComposing) depoisDeDigitar(); });
+  paginas.addEventListener('input', (e) => {
+    const ev = e as InputEvent;
+    if (ev.isComposing) return;
+    const alvo = alvoAtual();
+    const apagou = typeof ev.inputType === 'string' && ev.inputType.startsWith('delete');
+    if (apagou && alvo && estrutural() && converterTituloVazio(alvo)) return;
+    depoisDeDigitar();
+  });
   paginas.addEventListener('compositionend', () => depoisDeDigitar());
 
   paginas.addEventListener('paste', (e) => {

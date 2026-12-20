@@ -1413,6 +1413,8 @@ input[type="checkbox"]:disabled { cursor: not-allowed; opacity: .5; }
   :root[data-edicao-fluida] .paginas [data-campo]:focus { background: transparent; }
   :root[data-edicao-fluida] .paginas .bloco[data-sel="1"] { outline: none; }
   :root[data-edicao-fluida] .paginas .bloco[data-sel="1"]::after { display: none; }
+  /* Número de seção não é texto selecionável: clique/arrasto leva ao título. */
+  :root[data-edicao-fluida] .paginas header .num:not([data-campo]) { user-select: none; -webkit-user-select: none; }
   :root[data-edicao-fluida] .paginas[data-foco-no-campo]:not([data-selecao-multipla]):focus-within
     [data-id][data-nome]:not([data-sel], [data-sel] *, [data-id][data-nome] [data-id][data-nome]) { opacity: .4; }
 }
