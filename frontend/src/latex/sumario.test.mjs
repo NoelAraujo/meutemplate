@@ -6,6 +6,7 @@ import { criarZip } from './fixtures/corpus.mjs';
 import {
   CHAVE_SUMARIO_LATEX, derivarSumarioDasFolhas, entradasDoSumarioLatex,
   extrairSumarioLatex, mapearSumarioNasFolhas, normalizarTextoSumario, serializarSumarioLatex,
+  semMetadadosDeImportacaoLatex, temFolhasPosicionaisLatex,
 } from './sumario.mts';
 
 const pos = (id, pagina, x, y, size, texto, extra = {}) => ({
@@ -97,6 +98,28 @@ test('fallback legado: deriva a estrutura das alturas do CSS sem confundir o cor
   assert.deepEqual(legado.map((e) => e.titulo), ['Introdução', 'Contexto', 'Detalhe']);
   // Sem folhas posicionais não há o que derivar do CSS.
   assert.deepEqual(entradasDoSumarioLatex({ cssLatex: css }, blocos), []);
+});
+
+test('só usa o Sumário posicional quando o documento ainda tem folhas posicionais', () => {
+  const comPosicao = [pos('p1', 0, 72, 100, 10, 'Texto.')];
+  const semPosicao = [{ id: 's1', tipo: 'secao', dados: { titulo: 'Nova seção' } }];
+  assert.equal(temFolhasPosicionaisLatex({ folhasLatex: '3' }, comPosicao), true);
+  assert.equal(temFolhasPosicionaisLatex({ folhasLatex: '3' }, semPosicao), false);
+  assert.equal(temFolhasPosicionaisLatex({ folhasLatex: '0' }, comPosicao), false);
+  assert.equal(temFolhasPosicionaisLatex({ folhasLatex: '501' }, comPosicao), false);
+  assert.equal(temFolhasPosicionaisLatex({}, comPosicao), false);
+});
+
+test('um projeto novo não herda os metadados da importação anterior', () => {
+  const antigos = {
+    titulo: 'Texto acadêmico', autores: ['Autora'], material: { versao: 'aluno' },
+    folhasLatex: '38', tracosLatex: '[]', sumarioLatex: '[]', cssLatex: ':root{}', importacaoLatex: { perfilCss: 'tufte' },
+  };
+  assert.deepEqual(semMetadadosDeImportacaoLatex(antigos), {
+    titulo: 'Texto acadêmico', autores: ['Autora'], material: { versao: 'aluno' },
+  });
+  assert.equal(antigos.folhasLatex, '38');
+  assert.deepEqual(semMetadadosDeImportacaoLatex(null), {});
 });
 
 test('a importação guarda a estrutura semântica no metadado do projeto', async () => {

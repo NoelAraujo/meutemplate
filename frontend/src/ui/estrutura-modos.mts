@@ -11,7 +11,7 @@ import { TIPO_BLOCO } from '../constants.ts';
 import { textoSimples } from '../inline.ts';
 import { htmlMatematica } from '../matematica.ts';
 import { linhasComFigura } from '../blocks/prancha.mts';
-import { entradasDoSumarioLatex, type EntradaSumarioLatex } from '../latex/sumario.mts';
+import { entradasDoSumarioLatex, temFolhasPosicionaisLatex, type EntradaSumarioLatex } from '../latex/sumario.mts';
 import { pecasDoBloco } from '../latex/paragrafo-impresso.mts';
 import { numerarBlocos } from '../paginar/numeracao.ts';
 import type { PaginaFinal } from '../paginar.ts';
@@ -112,7 +112,7 @@ function resumoDoBloco(b: BlocoEstado): string {
 
 // Nas folhas posicionadas, vincule a entrada ao trecho que a pessoa pode selecionar.
 function elementosDoDocumento(): BlocoEstado[] {
-  if (!st.doc.metadadosAcademicos?.folhasLatex) return st.doc.blocks;
+  if (!temFolhasPosicionaisLatex(st.doc.metadadosAcademicos, st.doc.blocks)) return st.doc.blocks;
   // Uma fórmula é um trecho do parágrafo; a legenda é o parágrafo inteiro.
   const inteiros = new Map(st.doc.blocks.map((b) => [b.id, String(b.dados.texto ?? '').trim()]));
   const legendados = new Set<string>();
@@ -222,7 +222,7 @@ export function criarModosEstrutura(opcoes: OpcoesModosEstrutura) {
     const frag = document.createDocumentFragment();
     let total = 0;
     const profundidadeMax = profundidade === 3 ? 4 : profundidade;
-    const posicional = !!st.doc.metadadosAcademicos?.folhasLatex;
+    const posicional = temFolhasPosicionaisLatex(st.doc.metadadosAcademicos, st.doc.blocks);
     // Importação compilada: os títulos não são blocos do editor; a estrutura veio
     // do parser e mora no metadado, mapeada para a página/bloco posicional.
     const entradas = posicional ? entradasDoSumarioLatex(st.doc.metadadosAcademicos, st.doc.blocks) : [];
@@ -333,7 +333,7 @@ export function criarModosEstrutura(opcoes: OpcoesModosEstrutura) {
         card.append(topo, el('span', 'estrutura-elem-texto', texto));
       }
       card.addEventListener('click', () => {
-        if (pag && st.doc.metadadosAcademicos?.folhasLatex) irParaPagina(pag);
+        if (pag && temFolhasPosicionaisLatex(st.doc.metadadosAcademicos, st.doc.blocks)) irParaPagina(pag);
         selecionarBloco(b.id);
       });
       frag.append(card);

@@ -12,7 +12,7 @@ import { abrirAba, guardarAbas, lerAbas, lerLugares, reordenarAba, rotulosDasAba
 import { trechoDoCampo } from './latex-campos.mts';
 import { indexar, type Local } from './latex-indice.mts';
 import { itensDosBlocos, itensNoTexto, unirCatalogo } from './latex-completar.mts';
-import { entradasDoSumarioLatex } from '../latex/sumario.mts';
+import { entradasDoSumarioLatex, temFolhasPosicionaisLatex } from '../latex/sumario.mts';
 import { textoSimples } from '../inline.ts';
 import { TIPO_BLOCO } from '../constants.ts';
 import * as st from '../state.ts';
@@ -894,7 +894,7 @@ export function iniciarModoLatex(deps: Dependencias): void {
   /** Importação antiga, sem os arquivos originais: os títulos vêm do parser e apontam para o bloco. */
   function contornoDoArquivo(): ItemContorno[] {
     const itens: ItemContorno[] = indice.contorno.filter((item) => item.arquivo === caminhoAtual);
-    if (vivo.ativo() || !st.doc.metadadosAcademicos?.folhasLatex) return itens;
+    if (vivo.ativo() || !temFolhasPosicionaisLatex(st.doc.metadadosAcademicos, st.doc.blocks)) return itens;
     const onde = new Map(editor.faixas().map((faixa) => [faixa.id, faixa.de]));
     const extras = entradasDoSumarioLatex(st.doc.metadadosAcademicos, st.doc.blocks).flatMap((entrada) => {
       const pos = entrada.blocoId ? onde.get(entrada.blocoId) : undefined;

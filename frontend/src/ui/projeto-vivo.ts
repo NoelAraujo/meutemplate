@@ -13,6 +13,7 @@ import {
   atualizarFormula, deslocarOrigem, doEditor, formulaTocada, lerFormula, origemValida, paraOEditor, soNoCodigo, type OrigemFormula,
 } from '../latex/formula-marcada.mts';
 import { pretextuaisGerados } from '../latex/pretextuais-gerados.mts';
+import { temFolhasPosicionaisLatex } from '../latex/sumario.mts';
 import { trechoImpresso } from '../latex/captura-argumentos.mts';
 import { codigoNaLinha, deslocarFonte, deslocarMapa, diferenca, linhaNoCodigo, linhasDaFonte, mapearLinhas, type FonteDaLinha, type LinhaImpressa, type Trecho } from '../latex/linhas-impressas.mts';
 import { blocoDaPeca, pecasDoBloco, reunirParagrafos, trocarPecas, type Peca, type Posicao } from '../latex/paragrafo-impresso.mts';
@@ -58,7 +59,7 @@ export function criarProjetoVivo(aoChegarImagem: () => void) {
     st.doc.metadadosAcademicos = { ...st.doc.metadadosAcademicos, importacaoLatex: { ...importacao(), ...novo } };
   };
   const ativo = (): boolean => temArquivosOriginais(st.doc.blocks);
-  const compilado = (): boolean => !!st.doc.metadadosAcademicos?.folhasLatex;
+  const compilado = (): boolean => temFolhasPosicionaisLatex(st.doc.metadadosAcademicos, st.doc.blocks);
   const principal = (): string => {
     const declarado = importacao().arquivoPrincipal ?? '';
     const arquivos = arquivosDoProjeto(st.doc.blocks);

@@ -14,6 +14,36 @@ import { pecasDoBloco } from './paragrafo-impresso.mts';
 
 export const CHAVE_SUMARIO_LATEX = 'sumarioLatex';
 
+const CHAVES_DA_IMPORTACAO_LATEX = ['folhasLatex', 'tracosLatex', CHAVE_SUMARIO_LATEX, 'cssLatex', 'importacaoLatex'] as const;
+
+/**
+ * O documento está mesmo nas folhas posicionais da importação compilada?
+ * Sem pelo menos um bloco com `posLatex`, o paginador volta ao fluxo normal;
+ * o Sumário e o Contorno precisam fazer a mesma escolha que ele.
+ */
+export function temFolhasPosicionaisLatex(
+  metadados: unknown,
+  blocos: readonly { dados?: Record<string, unknown> }[],
+): boolean {
+  const meta = metadados as Record<string, unknown> | null | undefined;
+  const total = Number(meta?.folhasLatex);
+  return Number.isInteger(total) && total > 0 && total <= 500
+    && blocos.some((bloco) => !!bloco.dados?.posLatex);
+}
+
+/**
+ * Metadados para começar outro projeto: preserva os dados acadêmicos, mas
+ * descarta o que só descrevia a importação anterior (folhas, sumário, CSS,
+ * arquivos originais e traços). Sem isso um projeto novo herdaria o Sumário
+ * do documento que estava aberto.
+ */
+export function semMetadadosDeImportacaoLatex(metadados: unknown): Record<string, unknown> {
+  if (!metadados || typeof metadados !== 'object' || Array.isArray(metadados)) return {};
+  const copia = { ...(metadados as Record<string, unknown>) };
+  for (const chave of CHAVES_DA_IMPORTACAO_LATEX) delete copia[chave];
+  return copia;
+}
+
 const NIVEIS: Record<string, number> = {
   [TIPO_BLOCO.CAPA]: 1,
   [TIPO_BLOCO.CAPITULO]: 1,

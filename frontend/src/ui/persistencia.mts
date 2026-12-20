@@ -54,6 +54,7 @@ import type { ProjetoLatex } from '../latex/projeto.mts';
 import { gerarCss, escoparCss } from '../latex/estilo.mts';
 import { medirTitulos } from '../latex/estilo-titulos.mts';
 import { blocosDosArquivos, ehEstrutural, temArquivosOriginais, zipDoProjeto } from '../latex/arquivos-projeto.mts';
+import { semMetadadosDeImportacaoLatex } from '../latex/sumario.mts';
 import { reunirParagrafos } from '../latex/paragrafo-impresso.mts';
 import { chaveDaImagem } from '../latex/projeto-vivo.mts';
 import { guardarImagensImportadas } from './importar-latex-imagens.mts';
@@ -1035,7 +1036,7 @@ async function novoProjeto(modelo?: { id: string; nome: string }): Promise<void>
       const novo = copiar ? atual : {
         blocks: modelo?.id.startsWith('poster-') ? blocosIniciaisDoPoster() : [], literal: false, nocite: false,
         estilo: modelo ? { id: modelo.id, versao: 1 } : atual.estilo,
-        ...(modelo ? {} : { metadadosAcademicos: atual.metadadosAcademicos }),
+        ...(modelo ? {} : { metadadosAcademicos: semMetadadosDeImportacaoLatex(atual.metadadosAcademicos) }),
       };
       const conteudo = serializar(novo);
       const texto = paraNDJSON(conteudo);
