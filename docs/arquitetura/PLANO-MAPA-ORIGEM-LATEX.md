@@ -5,7 +5,7 @@
 | Etapa | Estado em 2026-12-19 |
 |---|---|
 | 1. Fórmulas | Integrada ao editor |
-| 2. Números de figuras, tabelas, seções e referências | Provada só no protótipo |
+| 2. Números de figuras, tabelas, seções e referências | Desenho pronto (abaixo); nada no editor ainda |
 | 3. Texto comum | Provada só no protótipo. O editor ainda localiza texto por busca e contexto |
 
 ## Como funciona
@@ -28,6 +28,7 @@ Isso substituiu `{arquivo, linha, ordem}`. O SyncTeX informa a linha em que o ar
 
 - A fórmula se edita pelo LaTeX original, nunca pelos glifos: eles não dizem se `cos` era `\cos`. Por isso ela não é digitável na folha.
 - Toda escrita num arquivo do projeto desloca as origens (`acompanhar`), venha do código ou da folha.
+- O lugar da fórmula no arquivo fica fora do HTML da folha: ele muda a cada tecla e faria redesenhar páginas iguais. O HTML leva só o `id` da marca.
 - Os números das marcas precisam ser iguais em todas as passagens, porque vão para o `.toc`. Só mudam quando entra ou sai uma fórmula, o que já exige compilação completa.
 - Alinhamentos (`align`, `gather`…) recebem a marca por fora, porque cada célula é um grupo do TeX. O número da equação fica sem marca.
 - Arquivo novo em `frontend/public/busytex/` precisa de exceção no `.gitignore`. Sem ela, funciona local e dá 404 em produção.
@@ -53,7 +54,17 @@ Depois dessas medidas, a captura passou a tratar as células de uma matriz como 
 
 ## Próximas etapas
 
-**2. Números gerados.** O número não está no `.tex`, mas o comando que o produz está. Com uma marca antes de `\caption`, `\section` e `\ref`, o número impresso herda a identidade do comando. Com o rótulo, dá para renumerar na folha antes de recompilar, com a lógica de `numerarBlocos`. Falta fechar a marca no fim do título, porque hoje ela vaza para o número da página, e ignorar `\Verb`.
+**2. Números gerados.** O número não está no `.tex`, mas o LaTeX grava nos auxiliares qual é o de cada legenda e título. O desenho abaixo veio da leitura do código e **ainda não foi testado**. Ele substitui a ideia do protótipo, de marcar o comando inteiro: aquela marca vaza para o número da página.
+
+1. *Marcar só o texto.* Em `marcas.js`, a marca entra no argumento de `\caption`, `\captionof`, `\part`, `\chapter` e `\section` até `\subsubsection`, no primeiro caractere depois dos espaços, e fecha antes da chave. O argumento opcional curto leva a mesma marca, salvo se estiver vazio ou tiver `=`. `\ref`, `\eqref`, `\autoref` e `\cref` são marcados por fora. O fim dessas marcas não pode ter `\ignorespaces`.
+2. *Ler o número oficial.* Nos `.aux`, `\@writefile{lof}{\contentsline {figure}{\numberline {1.2}…` traz o número e, logo depois, a marca do título. `\newlabel` traz o número de cada rótulo. Os `.aux` existem mesmo sem sumário.
+3. *Achar o número impresso.* É a peça com esse número antes do título, na mesma linha ou logo acima (“Capítulo 1”). Isso cobre a legenda, o sumário, as listas e o cabeçalho.
+4. *Renumerar antes de recompilar.* Um módulo puro varre os `.tex` na ordem dos `\input` e simula a contagem: por capítulo ou corrida, arábica, romana ou letra, com `\appendix`. A regra só vale se reproduzir todos os números da última compilação. Se não reproduzir, o número fica como está até recompilar.
+5. *Escrever na folha.* Com a mesma quantidade de algarismos, trocar também o `original` da peça, para o parágrafo não voltar a correr. O número não é digitável.
+
+Cuidados: `capture.lua` (nas duas cópias) não pode dar número de fórmula às marcas novas; numa `longtable`, nada pode vir antes de `\caption`; arquivo renomeado congela a numeração até recompilar. A figura nova só aparece na folha ao recompilar, mas as outras já mudam de número. Falta decidir se a legenda de uma figura apagada some da folha na hora. Números de equação ficam de fora desta etapa.
+
+Primeiro passo: marcar títulos e referências e repetir a comparação de layout nos três projetos, antes de mexer no editor.
 
 **3. Texto comum.** Uma marca por palavra. Cuidados já descobertos:
 
