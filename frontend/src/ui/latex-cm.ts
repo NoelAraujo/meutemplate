@@ -22,6 +22,7 @@ import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap, t
 import { gotoLine, openSearchPanel, search, searchKeymap } from '@codemirror/search';
 import { stex } from '@codemirror/legacy-modes/mode/stex';
 import { tags } from '@lezer/highlight';
+import type { Lugar, Lugares } from '../latex/abas.mts';
 
 const externa = Annotation.define<boolean>();
 
@@ -228,6 +229,9 @@ export interface EditorLatex {
   aoRolar(fn: (pos: number) => void): void;
   /** Abre outro arquivo, no cursor e na rolagem em que a pessoa o deixou. */
   abrir(caminho: string, texto: string, faixas: readonly FaixaDeBloco[]): void;
+  /** Onde a pessoa está em cada arquivo; `atual` é o nome de hoje do arquivo aberto. */
+  lugares(atual: string): Lugares;
+  definirLugares(lugares: Lugares): void;
   /** Onde cada bloco da folha está no texto, já com as edições feitas aqui. */
   faixas(): readonly FaixaDeBloco[];
   definirFaixas(faixas: readonly FaixaDeBloco[]): void;
@@ -254,7 +258,7 @@ export interface EditorLatex {
 
 export function criarEditorLatex(host: HTMLElement, aoMudar: (antes: EditorState, depois: EditorState) => void): EditorLatex {
   const linguagem = new Compartment();
-  const lugares = new Map<string, { cursor: number; rolagem: number }>();
+  const lugares = new Map<string, Lugar>();
   let aberto = '';
   let catalogo = (): CatalogoCompletar => ({ citacoes: [], etiquetas: [] });
   const completar = (ctx: CompletionContext): CompletionResult | null => {
@@ -366,8 +370,25 @@ export function criarEditorLatex(host: HTMLElement, aoMudar: (antes: EditorState
     return cacheTexto;
   };
 
+  const lugarAtual = (): Lugar => {
+    const alto = view.scrollDOM.getBoundingClientRect().top;
+    const bloco = view.lineBlockAtHeight(alto - view.documentTop);
+    const topoDaLinha = view.coordsAtPos(bloco.from)?.top ?? view.documentTop + bloco.top;
+    return { cursor: view.state.selection.main.head, topo: bloco.from, desvio: Math.round(alto - topoDaLinha) };
+  };
+
   return {
     texto,
+    lugares(atual) {
+      // Painel fechado não tem medida: vale o último lugar conhecido.
+      if (atual && view.scrollDOM.clientHeight) lugares.set(atual, lugarAtual());
+      return Object.fromEntries(lugares);
+    },
+    definirLugares(novos) {
+      lugares.clear();
+      for (const [caminho, lugar] of Object.entries(novos)) lugares.set(caminho, lugar);
+      aberto = '';
+    },
     aoDobrar(fn) { mudouDobra = fn; },
     sincronizarDobras(faixas) {
       const atuais = dobras(view.state);
@@ -432,7 +453,7 @@ export function criarEditorLatex(host: HTMLElement, aoMudar: (antes: EditorState
     faixas: () => view.state.field(campoFaixas),
     definirFaixas: (faixas) => view.dispatch({ effects: definirFaixas.of(faixas), annotations: externa.of(true) }),
     abrir(caminho, novo, faixas) {
-      if (aberto) lugares.set(aberto, { cursor: view.state.selection.main.head, rolagem: view.scrollDOM.scrollTop });
+      if (aberto) lugares.set(aberto, lugarAtual());
       aberto = caminho;
       const lugar = lugares.get(caminho);
       view.dispatch({
@@ -441,7 +462,8 @@ export function criarEditorLatex(host: HTMLElement, aoMudar: (antes: EditorState
         effects: [limparEditados.of(null), definirFaixas.of(faixas), linguagem.reconfigure(/\.(?:tex|ltx|sty|cls|bib|bst|bbx|cbx|clo|def|cfg|tikz|pgf)$/iu.test(caminho) ? StreamLanguage.define(stex) : [])],
         annotations: [externa.of(true), Transaction.addToHistory.of(false)],
       });
-      view.scrollDOM.scrollTop = lugar?.rolagem ?? 0;
+      // À parte: junto da troca, o CodeMirror limitaria o destino ao tamanho do texto anterior.
+      view.dispatch({ effects: EditorView.scrollIntoView(Math.min(lugar?.topo ?? 0, novo.length), { y: 'start', yMargin: -(lugar?.desvio ?? 0) }), annotations: externa.of(true) });
     },
     definirTexto(novo, faixas) {
       const antigo = texto();

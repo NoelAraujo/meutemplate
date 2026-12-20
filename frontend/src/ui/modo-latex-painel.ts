@@ -8,7 +8,7 @@
 import { mount } from 'svelte';
 import AbasArquivos from '../../svelte/src/componentes/AbasArquivos.svelte';
 import ArvoreArquivos from '../../svelte/src/componentes/ArvoreArquivos.svelte';
-import { abrirAba, guardarAbas, lerAbas, reordenarAba, rotulosDasAbas, vizinha } from '../latex/abas.mts';
+import { abrirAba, guardarAbas, lerAbas, lerLugares, reordenarAba, rotulosDasAbas, vizinha, type Lugares } from '../latex/abas.mts';
 import { trechoDoCampo } from './latex-campos.mts';
 import { indexar, type Local } from './latex-indice.mts';
 import { itensDosBlocos, itensNoTexto, unirCatalogo } from './latex-completar.mts';
@@ -427,6 +427,23 @@ export function iniciarModoLatex(deps: Dependencias): void {
     const guardadas = lerAbas(ler(CHAVE_ABAS), donoDasAbas());
     abas = guardadas?.abas.filter(existe) ?? [];
     caminhoAtual = guardadas && existe(guardadas.atual) ? guardadas.atual : principal();
+    lugares = lerLugares(guardadas);
+    editor.definirLugares(lugares);
+    noEditor = '';
+    restaurando = !!lugares[caminhoAtual];
+  }
+  let lugares: Lugares = {};
+  /** O código voltou ao lugar guardado e a pessoa ainda não mexeu: a folha, que também se restaura, não o arrasta. */
+  let restaurando = false;
+  for (const gesto of ['wheel', 'touchmove', 'pointerdown', 'keydown']) {
+    document.addEventListener(gesto, () => { restaurando = false; }, { capture: true, passive: true });
+  }
+  function guardarLugares(): void {
+    if (!ligado() || !abas || restaurando || compilando) return;
+    lugares = Object.fromEntries(Object.entries(editor.lugares(noEditor)).filter(([caminho]) => existe(caminho)));
+    const antes = ler(CHAVE_ABAS);
+    const depois = guardarAbas(antes, { de: donoDasAbas(), abas, atual: caminhoAtual, lugares });
+    if (depois !== antes) lembrar(CHAVE_ABAS, depois);
   }
   let donoAnterior = '';
   let abaAnterior = '';
@@ -438,7 +455,7 @@ export function iniciarModoLatex(deps: Dependencias): void {
     abaAnterior = caminhoAtual;
     barraDeAbas.definir(rotulosDasAbas(abas).map((aba) => ({ ...aba, classe: classes.get(aba.caminho) ?? '' })), caminhoAtual);
     const antes = ler(CHAVE_ABAS);
-    const depois = guardarAbas(antes, { de: donoDasAbas(), abas, atual: caminhoAtual });
+    const depois = guardarAbas(antes, { de: donoDasAbas(), abas, atual: caminhoAtual, lugares });
     if (depois !== antes) lembrar(CHAVE_ABAS, depois);
   }
   function fecharAba(caminho: string): void {
@@ -1074,8 +1091,14 @@ export function iniciarModoLatex(deps: Dependencias): void {
   let ignorarCodigo = 0;
   let quadro = 0;
   let ultimoBloco = '';
+  let timerLugar: ReturnType<typeof setTimeout> | undefined;
+  const agendarLugar = (): void => { clearTimeout(timerLugar); timerLugar = setTimeout(guardarLugares, 300); };
+  hospedeiro.addEventListener('keyup', agendarLugar);
+  hospedeiro.addEventListener('pointerup', agendarLugar);
+  window.addEventListener('pagehide', guardarLugares);
   editor.aoRolar((pos) => {
-    if (!ligado() || performance.now() < ignorarCodigo) return;
+    agendarLugar();
+    if (!ligado() || restaurando || performance.now() < ignorarCodigo) return;
     const id = faixaEm(editor.faixas(), pos)?.id ?? '';
     ultimoBloco = id;
     const alvo = id && alvosDoBloco(id)[0];
@@ -1095,7 +1118,7 @@ export function iniciarModoLatex(deps: Dependencias): void {
   });
   hospedeiro.addEventListener('wheel', () => { ignorarCodigo = 0; ultimoBloco = ''; }, { passive: true });
   area.addEventListener('scroll', () => {
-    if (!ligado() || quadro || performance.now() < ignorarFolha || !editor.faixas().length) return;
+    if (!ligado() || restaurando || quadro || performance.now() < ignorarFolha || !editor.faixas().length) return;
     quadro = requestAnimationFrame(() => {
       quadro = 0;
       if (!ligado() || performance.now() < ignorarFolha) return;

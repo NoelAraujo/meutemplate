@@ -28,7 +28,10 @@ export function rotulosDasAbas(abas: readonly string[]): Array<{ caminho: string
   return partes.map((aba) => (partes.filter(({ nome }) => nome === aba.nome).length > 1 ? aba : { ...aba, pasta: '' }));
 }
 
-export interface AbasGuardadas { de: string; abas: string[]; atual: string }
+/** Onde a pessoa deixou um arquivo: o cursor, a linha do topo (posição no texto) e quantos px dela já subiram. */
+export interface Lugar { cursor: number; topo: number; desvio: number }
+export type Lugares = Record<string, Lugar>;
+export interface AbasGuardadas { de: string; abas: string[]; atual: string; lugares?: Lugares }
 const MAXIMO_DE_PROJETOS = 12;
 
 export function lerAbas(json: string | null, de: string): AbasGuardadas | undefined {
@@ -36,8 +39,14 @@ export function lerAbas(json: string | null, de: string): AbasGuardadas | undefi
     const lista: unknown = JSON.parse(json ?? '[]');
     const achada = Array.isArray(lista) ? (lista as Partial<AbasGuardadas>[]).find((item) => item?.de === de) : undefined;
     if (!achada || !Array.isArray(achada.abas)) return undefined;
-    return { de, abas: achada.abas.filter((aba) => typeof aba === 'string'), atual: typeof achada.atual === 'string' ? achada.atual : '' };
+    return { de, abas: achada.abas.filter((aba) => typeof aba === 'string'), atual: typeof achada.atual === 'string' ? achada.atual : '', ...(achada.lugares && typeof achada.lugares === 'object' ? { lugares: achada.lugares } : {}) };
   } catch { return undefined; }
+}
+
+export function lerLugares(guardadas: AbasGuardadas | undefined): Lugares {
+  const valido = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
+  return Object.fromEntries(Object.entries(guardadas?.lugares ?? {})
+    .filter(([, lugar]) => lugar && valido(lugar.cursor) && lugar.cursor >= 0 && valido(lugar.topo) && lugar.topo >= 0 && valido(lugar.desvio)));
 }
 
 /** O projeto mexido por último vem na frente; os mais antigos saem. */

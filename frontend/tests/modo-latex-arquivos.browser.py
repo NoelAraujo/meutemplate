@@ -744,7 +744,67 @@ def cenario_compilado(navegador):
         contexto.close()
 
 
+def lugar_no_codigo(pagina):
+    """Linha no alto do editor (com quanto dela já subiu) e o cursor."""
+    return pagina.evaluate(f"""() => {{
+      const v = ({VISTA})(), alto = v.scrollDOM.getBoundingClientRect().top;
+      const b = v.lineBlockAtHeight(alto - v.documentTop);
+      return {{ linha: v.state.doc.lineAt(b.from).number, px: Math.round(alto - v.documentTop - b.top),
+        cursor: v.state.selection.main.head, folha: Math.round(document.querySelector('.area').scrollTop) }};
+    }}""")
+
+
+def cenario_lugar(navegador):
+    """F5 devolve o código à linha e ao cursor de cada arquivo, com a folha também no lugar dela."""
+    paragrafos = [f'Parágrafo {i} do texto, ' + 'comprido o bastante para dobrar na tela ' * (1 + i % 5) + '.' for i in range(1, 121)]
+    um = '\n\n'.join(paragrafos) + '\n'
+    principal = '\\documentclass{book}\n\\begin{document}\n\\input{um}\n' + um.replace('Parágrafo', 'Trecho') + '\\end{document}\n'
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as z:
+        z.writestr('main.tex', principal)
+        z.writestr('um.tex', um)
+    for modo in ('compilado', 'simplificado'):
+        contexto, pagina = abrir_pagina(navegador, [worker_com([p[:60] for p in paragrafos[:30]])])
+        try:
+            importar(pagina, 'lugar.zip', buf.getvalue(), 'main.tex', modo)
+            alternar_modo(pagina, True)
+
+            def rolar(px, x=60, y=200):
+                caixa = pagina.locator('.painel-latex-editor .cm-scroller').bounding_box()
+                pagina.mouse.move(caixa['x'] + x, caixa['y'] + y)
+                pagina.mouse.wheel(0, px)
+                pagina.wait_for_timeout(700)
+                pagina.mouse.click(caixa['x'] + x, caixa['y'] + y)
+                pagina.wait_for_timeout(900)
+                return lugar_no_codigo(pagina)
+
+            def igual(antes, agora):
+                return (agora['linha'], agora['cursor']) == (antes['linha'], antes['cursor']) and abs(agora['px'] - antes['px']) <= 2
+
+            no_principal = rolar(1507)
+            abrir_arquivo(pagina, 'um.tex')
+            pagina.wait_for_timeout(400)
+            no_um = rolar(2611)
+            assert no_um['linha'] > 20 and no_um['cursor'] > 500, no_um
+            for volta in range(2):
+                pagina.reload(wait_until='domcontentloaded')
+                aguardar_editor(pagina)
+                pagina.wait_for_timeout(1500)
+                agora = lugar_no_codigo(pagina)
+                assert igual(no_um, agora), f'{modo}, F5 {volta + 1}: o código saiu do lugar: {no_um} → {agora}'
+                assert abs(agora['folha'] - no_um['folha']) < 40, f'{modo}: a folha saiu do lugar: {no_um} → {agora}'
+            abrir_arquivo(pagina, 'main.tex')
+            pagina.wait_for_timeout(600)
+            agora = lugar_no_codigo(pagina)
+            assert igual(no_principal, agora), f'{modo}: o outro arquivo perdeu o lugar: {no_principal} → {agora}'
+            conferir_sem_erros(pagina)
+        finally:
+            contexto.close()
+    print('OK lugar: F5 devolve a linha e o cursor de cada arquivo')
+
+
 CENARIOS = {
+    'lugar': cenario_lugar,
     'nativo': cenario_nativo,
     'abas': cenario_abas,
     **{qual: (lambda navegador, q=qual: cenario_importado(navegador, q)) for qual in PROJETOS},
