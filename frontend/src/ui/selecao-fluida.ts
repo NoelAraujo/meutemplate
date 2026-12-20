@@ -119,7 +119,7 @@ export function ligarSelecaoFluida(op: {
 
   function substituir(r: Range, texto: string) {
     if (!op.substituir(r, texto)) {
-      op.avisar('Para editar em conjunto, selecione apenas títulos e parágrafos do mesmo grupo e coluna.');
+      op.avisar('Não foi possível unir esta seleção: comece e termine em título/parágrafo e não deixe sugestões pendentes nela.');
       return false;
     }
     return true;

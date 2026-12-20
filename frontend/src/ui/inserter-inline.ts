@@ -421,12 +421,13 @@ export function bordaDeInsercao(
 /** Preserva a marcação e o restante de um parágrafo ao inserir entre suas folhas.
  *  Genérico no bloco para devolver o MESMO tipo que o chamador passou (o app
  *  precisa dos `dados`/`coluna` do bloco, não só de `id`/`tipo`). */
-export function dividirParagrafoNaBorda<T extends BlocoDaBancada>({ paginas, blocos, divisao, notas, literal = false }: {
+export function dividirParagrafoNaBorda<T extends BlocoDaBancada>({ paginas, blocos, divisao, notas, literal = false, suave = false }: {
   paginas: HTMLElement;
   blocos: T[];
   divisao?: DivisaDeParagrafo | null;
   notas?: MapaNotas;
   literal?: boolean;
+  suave?: boolean;
 }): { bloco: T; antes: string; depois: string } | null {
   if (!divisao) return null;
   const bloco = blocos.find((b) => b.id === divisao.id && b.tipo === 'paragrafo');
@@ -434,7 +435,7 @@ export function dividirParagrafoNaBorda<T extends BlocoDaBancada>({ paginas, blo
   const partes = [...paginas.querySelectorAll<HTMLElement>('.fluxo > .par[data-id][data-campo="texto"]')]
     .filter((el) => el.dataset.id === bloco.id);
   const juntar = (trechos: HTMLElement[]): string => trechos.map((el, i) => {
-    const texto = paraMarcacao(el, notas ?? new Map(), literal);
+    const texto = paraMarcacao(el, notas ?? new Map(), literal, suave);
     if (!i) return texto;
     const separador = el.dataset.continuacaoDe != null
       ? decodeURIComponent(el.dataset.continuacaoDe) : (literal ? '\n' : '\n\n');

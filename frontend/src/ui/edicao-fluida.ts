@@ -172,8 +172,8 @@ export function criarEdicaoFluida(opcoes: OpcoesEdicaoFluida) {
   }
 
   /** Marcação antes/depois de um ponto de um campo (parágrafo, título ou número). */
-  function corteDoCampo(el: HTMLElement, bloco: BlocoEstado, campo: string, offset: number): CorteCampo | null {
-    if (bloco.tipo === TIPO_BLOCO.PARAGRAFO && campo === 'texto') return dividir(bloco, el, offset);
+  function corteDoCampo(el: HTMLElement, bloco: BlocoEstado, campo: string, offset: number, suave = false): CorteCampo | null {
+    if (bloco.tipo === TIPO_BLOCO.PARAGRAFO && campo === 'texto') return dividir(bloco, el, offset, suave);
     const partes = fragmentos(bloco.id, campo);
     const parte = partes.indexOf(el);
     if (parte < 0) return null;
@@ -190,7 +190,7 @@ export function criarEdicaoFluida(opcoes: OpcoesEdicaoFluida) {
       if (inicio) range.setEnd(limite.node, limite.offset);
       else range.setStart(limite.node, limite.offset);
       caixa.append(range.cloneContents());
-      return paraMarcacao(caixa, notas(), st.doc.literal);
+      return paraMarcacao(caixa, notas(), st.doc.literal, suave);
     };
     const antes = partes.slice(0, parte).map((item) => paraMarcacao(item, notas(), st.doc.literal)).join('')
       + recorte(true);
@@ -492,7 +492,7 @@ export function criarEdicaoFluida(opcoes: OpcoesEdicaoFluida) {
       .filter((el) => el.dataset.id === id);
 
   /** A marcação antes e depois de um ponto do parágrafo. */
-  function dividir(bloco: BlocoEstado, el: HTMLElement, offset: number): { antes: string; depois: string } | null {
+  function dividir(bloco: BlocoEstado, el: HTMLElement, offset: number, suave = false): { antes: string; depois: string } | null {
     const partes = partesDoParagrafo(bloco.id);
     const parte = partes.indexOf(el);
     if (parte < 0) return null;
@@ -501,7 +501,7 @@ export function criarEdicaoFluida(opcoes: OpcoesEdicaoFluida) {
     if (parte === 0 && vazio(conteudo.slice(0, offset))) return { antes: '', depois: texto };
     if (parte === partes.length - 1 && vazio(conteudo.slice(offset))) return { antes: texto, depois: '' };
     const corte = dividirParagrafoNaBorda({ paginas, blocos: st.doc.blocks,
-      divisao: { id: bloco.id, parte, offsetTexto: offset }, notas: notas(), literal: false });
+      divisao: { id: bloco.id, parte, offsetTexto: offset }, notas: notas(), literal: false, suave });
     return corte && { antes: corte.antes, depois: corte.depois };
   }
 
@@ -1015,7 +1015,9 @@ export function criarEdicaoFluida(opcoes: OpcoesEdicaoFluida) {
    * Substitui uma seleção que atravessa campos. Parágrafos e títulos (inclusive
    * o número editável de um capítulo) podem ser apagados juntos: um título
    * coberto por inteiro sai com a numeração; um trecho parcial continua no
-   * título como editor. Outros tipos de bloco continuam fora desta operação.
+   * título como editor. Blocos inteiramente cobertos entre as pontas saem
+   * como qualquer trecho selecionado; só os campos das pontas precisam ser de
+   * texto.
    */
   function substituirSelecao(range: Range, texto: string): boolean {
     // Selecionar e copiar não exige permissão para reestruturar o documento.
@@ -1039,9 +1041,12 @@ export function criarEdicaoFluida(opcoes: OpcoesEdicaoFluida) {
       const local = prefixo.toString().length;
       const corte = corteDoCampo(el, bloco, campo, local);
       if (!corte) return null;
+      const corteCru = corteDoCampo(el, bloco, campo, local, true) ?? corte;
       const pos = comprimento(partes.slice(0, parte)) + local;
       const total = comprimento(partes);
       return { bloco, campo, antes: corte.antes, depois: corte.depois,
+        espacoAntes: /[ \t\n]$/.test(corteCru.antes),
+        espacoDepois: /^[ \t\n]/.test(corteCru.depois),
         pos, noInicio: pos === 0, noFim: pos >= total };
     };
     const a = ponta(range.startContainer, range.startOffset);
@@ -1050,19 +1055,11 @@ export function criarEdicaoFluida(opcoes: OpcoesEdicaoFluida) {
     const inicio = indiceDe(a.bloco), fim = indiceDe(b.bloco);
     if (inicio < 0 || fim < inicio) return false;
     const selecionados = st.doc.blocks.slice(inicio, fim + 1);
-    if (selecionados.some((bloco) => (!TITULOS.has(bloco.tipo) && bloco.tipo !== TIPO_BLOCO.PARAGRAFO)
-      || temRevisao(bloco))) return false;
-    const area = a.bloco.dados._area;
-    const coluna = a.bloco.coluna ?? 'texto';
-    if (selecionados.some((bloco) => bloco.dados._area !== area
-      || (bloco.coluna ?? 'texto') !== coluna)) return false;
-    const paragrafos = selecionados.filter((bloco) => bloco.tipo === TIPO_BLOCO.PARAGRAFO);
-    if (paragrafos.some((bloco) => !partesDoParagrafo(bloco.id).length)) return false;
-    if (paragrafos.length > 1) {
-      const base = paragrafos[0];
-      if (paragrafos.some((bloco) => bloco.dados._grupo !== base.dados._grupo
-        || bloco.dados._papel !== base.dados._papel)) return false;
-    }
+    // Blocos inteiramente cobertos entre as pontas saem como qualquer trecho
+    // selecionado. Só os campos das pontas precisam ser de parágrafo/título; o
+    // texto que sobra das pontas é que é unificado. Sugestões pendentes são a
+    // única exceção: mexer na estrutura delas perderia a revisão.
+    if (selecionados.some(temRevisao)) return false;
     const linhas = texto.replace(/\r\n?/g, '\n').split('\n');
     const origem: Ponto = { id: a.bloco.id, campo: a.campo, pos: a.pos };
 
@@ -1070,19 +1067,23 @@ export function criarEdicaoFluida(opcoes: OpcoesEdicaoFluida) {
     // tratada quando cobre o cabeçalho inteiro.
     if (inicio === fim) {
       const bloco = a.bloco;
-      const inteiro = bloco.tipo === TIPO_BLOCO.CAPITULO && a.campo === 'numero'
+      const capituloInteiro = bloco.tipo === TIPO_BLOCO.CAPITULO && a.campo === 'numero'
         && b.campo === 'titulo' && a.noInicio && b.noFim;
-      if (!inteiro) return false;
-      const ultima = linhas.length - 1;
-      operar(() => {
-        st.removeBlock(bloco.id, { semHistorico: true });
-        const posicao = Math.min(inicio, st.doc.blocks.length);
-        if (texto === '') return inicioDe(paragrafo(posicao, '', bloco));
-        let id = '';
-        for (let i = 0; i <= ultima; i++) id = paragrafo(posicao + i, linhas[i], bloco);
-        return { id, campo: 'texto', pos: linhas[ultima].length };
-      }, origem);
-      return true;
+      if (capituloInteiro) {
+        const ultima = linhas.length - 1;
+        operar(() => {
+          st.removeBlock(bloco.id, { semHistorico: true });
+          const posicao = Math.min(inicio, st.doc.blocks.length);
+          if (texto === '') return inicioDe(paragrafo(posicao, '', bloco));
+          let id = '';
+          for (let i = 0; i <= ultima; i++) id = paragrafo(posicao + i, linhas[i], bloco);
+          return { id, campo: 'texto', pos: linhas[ultima].length };
+        }, origem);
+        return true;
+      }
+      // Um parágrafo repartido entre páginas tem vários campos do mesmo bloco:
+      // a seleção continua no ramo de parágrafo abaixo e funde os fragmentos.
+      if (bloco.tipo !== TIPO_BLOCO.PARAGRAFO) return false;
     }
 
     const blocoInicio = a.bloco;
@@ -1112,6 +1113,10 @@ export function criarEdicaoFluida(opcoes: OpcoesEdicaoFluida) {
     if (inicioParagrafo) {
       const manterFimBloco = fimTituloParcial || atualizarNumeroFim;
       const sufixo = fimParagrafo ? b.depois : '';
+      // Ao unir dois parágrafos, preserva o espaço que estava na borda do
+      // recorte; sem isso, "vamos fazer | algo" + "mas..." vira "fazermas".
+      const separador = texto === '' && fimParagrafo && a.antes && b.depois
+        && (a.espacoAntes || b.espacoDepois) ? ' ' : '';
       operar(() => {
         for (let i = fim; i >= inicio + 1; i--) {
           if (i === fim && manterFimBloco) continue;
@@ -1119,7 +1124,7 @@ export function criarEdicaoFluida(opcoes: OpcoesEdicaoFluida) {
         }
         if (fimTituloParcial) st.updateDados(blocoFim.id, 'titulo', b.depois);
         if (atualizarNumeroFim) st.updateDados(blocoFim.id, 'numero', b.depois);
-        st.updateDados(blocoInicio.id, 'texto', a.antes + linhas[0] + (ultima === 0 ? sufixo : ''));
+        st.updateDados(blocoInicio.id, 'texto', a.antes + separador + linhas[0] + (ultima === 0 ? sufixo : ''));
         let id = blocoInicio.id;
         for (let i = 1; i <= ultima; i++) {
           id = paragrafo(inicio + i, linhas[i] + (i === ultima ? sufixo : ''), blocoInicio);
