@@ -63,6 +63,7 @@ with sync_playwright() as p:
     assert pagina.locator('#aparencia-editor').is_visible()
     assert pagina.locator('[data-aparencia="fechar"]').is_hidden()
     icone.click()
+    pagina.wait_for_function("getComputedStyle(document.querySelector('.painel-esq')).visibility === 'hidden'")
     assert pagina.locator('#aparencia-editor').is_hidden()
     assert not erros, erros
     print('OK: cabeçalho em duas linhas, estados, seleção, recolher e Aparência')

@@ -88,6 +88,7 @@ with sync_playwright() as p:
     assert page.locator('#aba-estrutura').is_hidden()
     page.locator('#tab-aparencia').click()
     page.wait_for_function('document.documentElement.dataset.painelEsq==="recolhido"')
+    page.wait_for_function("getComputedStyle(document.querySelector('.painel-esq')).visibility === 'hidden'")
     assert not page.locator('#aparencia-editor').is_visible()
     page.locator('#tab-aparencia').click()
     # Finaliza o blur dos campos do inspetor antes de comparar preferências de tela.

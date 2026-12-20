@@ -32,6 +32,8 @@ with sync_playwright() as p:
     assert 'Inserir' not in page.locator('.painel-esq .trilho-esq').inner_text()
     page.locator('.fechar-painel-bancada button').click()
     page.wait_for_function("document.documentElement.dataset.painelEsq === 'recolhido'")
+    # A saída do painel é animada: o atributo muda na hora, a visibilidade no fim.
+    page.wait_for_function("getComputedStyle(document.querySelector('.painel-esq')).visibility === 'hidden'")
     assert not page.locator('#aba-estrutura').is_visible()
     page.wait_for_timeout(200)
     if os.environ.get('FOTO_RECOLHIDO'):

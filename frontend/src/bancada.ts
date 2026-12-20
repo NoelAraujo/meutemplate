@@ -218,8 +218,15 @@ function ligarArrastoDoDivisor(): void {
   });
 
   // Girar o celular ou redimensionar a janela muda o teto: reaplica o valor
-  // salvo para o painel nunca ficar acima de 25% da bancada de agora.
-  window.addEventListener('resize', aplicarLarguraEsq);
+  // salvo para o painel nunca ficar acima de 25% da bancada de agora. O teto
+  // muda a cada evento: a grade não deve animar atrás do ponteiro.
+  let quadroResize = 0;
+  window.addEventListener('resize', () => {
+    elRaiz.setAttribute('data-painel-sem-anim', '');
+    aplicarLarguraEsq();
+    cancelAnimationFrame(quadroResize);
+    quadroResize = requestAnimationFrame(() => elRaiz.removeAttribute('data-painel-sem-anim'));
+  });
 }
 
 /** O bloco selecionado, lido da lista da esquerda. */
@@ -297,3 +304,8 @@ if (elLista) {
 ligarArrastoDoDivisor();
 aplicar();
 pintarTrilho();
+// Só depois do primeiro desenho as transições dos painéis valem: o estado salvo
+// (e o boot do editor) não pode aparecer animando.
+requestAnimationFrame(() => requestAnimationFrame(() => {
+  elRaiz.setAttribute('data-painel-anim', 'sim');
+}));

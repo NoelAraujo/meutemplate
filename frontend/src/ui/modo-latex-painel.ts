@@ -1187,6 +1187,8 @@ export function iniciarModoLatex(deps: Dependencias): void {
     const app = painel.parentElement;
     if (!app) return;
     divisor.setPointerCapture(evento.pointerId);
+    // O arrasto muda a largura a cada quadro: a grade não pode animar entre eles.
+    document.documentElement.setAttribute('data-latex-arrastando', 'sim');
     const mover = (atual: Event): void => {
       if (!(atual instanceof PointerEvent)) return;
       const rect = app.getBoundingClientRect();
@@ -1198,11 +1200,16 @@ export function iniciarModoLatex(deps: Dependencias): void {
       app.style.setProperty('--latex-col', `${Math.round(largura)}px`);
     };
     const soltar = (): void => {
+      document.documentElement.removeAttribute('data-latex-arrastando');
       divisor.removeEventListener('pointermove', mover);
       divisor.removeEventListener('pointerup', soltar);
+      divisor.removeEventListener('pointercancel', soltar);
+      divisor.removeEventListener('lostpointercapture', soltar);
     };
     divisor.addEventListener('pointermove', mover);
     divisor.addEventListener('pointerup', soltar);
+    divisor.addEventListener('pointercancel', soltar);
+    divisor.addEventListener('lostpointercapture', soltar);
   });
 
   // Largura da árvore: arrasto ou setas do teclado, lembrada entre sessões.
@@ -1253,11 +1260,72 @@ export function iniciarModoLatex(deps: Dependencias): void {
     }
   }
 
-  function alternar(proximo = !ligado(), focar = true): void {
+  /** Duração da transição declarada no CSS (0 sem bancada, com movimento reduzido ou no boot). */
+  function duracaoDoPainel(): number {
+    const valor = getComputedStyle(document.documentElement).getPropertyValue('--painel-anim-dur').trim();
+    if (valor.endsWith('ms')) return Math.max(0, parseFloat(valor) || 0);
+    if (valor.endsWith('s')) return Math.max(0, (parseFloat(valor) || 0) * 1000);
+    return 0;
+  }
+
+  let timerFimPainel: ReturnType<typeof setTimeout> | undefined;
+  function cancelarFimPainel(): void {
+    if (timerFimPainel === undefined) return;
+    clearTimeout(timerFimPainel);
+    timerFimPainel = undefined;
+  }
+
+  /**
+   * Deixa o painel visível ainda na pose fechada e força o estilo antes de abrir.
+   * É o que permite a coluna do LaTeX e a do painel esquerdo animarem juntas
+   * quando o clique em "Editor LaTeX" também recolhe o painel esquerdo.
+   */
+  function prepararAberturaPainel(): void {
+    const duracao = duracaoDoPainel();
+    if (!(duracao > 0) || !window.matchMedia('(min-width: 681px)').matches) return;
+    cancelarFimPainel();
+    if (painel.hidden || barra.hidden) {
+      painel.hidden = false;
+      barra.hidden = false;
+      // Com data-modo-latex ainda em "nao", a pose é a fechada (translateX(-100%),
+      // coluna 0, linha 0). O reflow fixa também a posição esquerda atual.
+      void painel.offsetWidth;
+    }
+  }
+
+  function alternar(proximo = !ligado(), focar = true, animar = true): void {
     if (!proximo) concluirEdicao();
-    document.documentElement.dataset.modoLatex = proximo ? 'sim' : 'nao';
-    painel.hidden = !proximo;
-    barra.hidden = !proximo;
+    const raiz = document.documentElement;
+    const duracao = animar ? duracaoDoPainel() : 0;
+    const animacao = duracao > 0 && window.matchMedia('(min-width: 681px)').matches;
+    cancelarFimPainel();
+    if (proximo) {
+      if (animacao && (painel.hidden || barra.hidden)) {
+        // Chamada sem prepararAberturaPainel (ex.: código): fixa a pose fechada.
+        painel.hidden = false;
+        barra.hidden = false;
+        void painel.offsetWidth;
+      } else {
+        painel.hidden = false;
+        barra.hidden = false;
+      }
+      raiz.dataset.modoLatex = 'sim';
+    } else {
+      raiz.dataset.modoLatex = 'nao';
+      if (animacao) {
+        // O CSS esconde (visibility) no fim; o atributo hidden só depois, para a saída aparecer.
+        // A folga cobre o quadro em que o CSS ainda está terminando a transição.
+        timerFimPainel = setTimeout(() => {
+          timerFimPainel = undefined;
+          if (ligado()) return;
+          painel.hidden = true;
+          barra.hidden = true;
+        }, duracao + 20);
+      } else {
+        painel.hidden = true;
+        barra.hidden = true;
+      }
+    }
     acomodarNavegador();
     const controle = document.querySelector('#modo-latex');
     controle?.setAttribute('aria-checked', String(proximo));
@@ -1276,6 +1344,7 @@ export function iniciarModoLatex(deps: Dependencias): void {
     const alvo = evento.target instanceof Element ? evento.target.closest('#modo-latex') : null;
     if (!alvo) return;
     evento.preventDefault();
+    if (!ligado()) prepararAberturaPainel();
     recolherPainelEsquerdo(!ligado());
     alternar();
   });
@@ -1451,8 +1520,17 @@ export function iniciarModoLatex(deps: Dependencias): void {
   if (Number(ler(CHAVE_ARVORE)) >= 170) painel.style.setProperty('--latex-arvore', `${Number(ler(CHAVE_ARVORE))}px`);
   if (ler(CHAVE_PASTAS) === 'nao') alternarPastas(false);
   if (ler(CHAVE) === 'sim') {
-    // Quem já usava o modo antes da árvore de arquivos ainda tem o painel de seções aberto.
-    if (ler(CHAVE_PAINEL_RECOLHIDO) === null) recolherPainelEsquerdo(true);
-    alternar(true, false);
+    // A restauração do modo no boot não anima (nem o recolhimento do painel esquerdo).
+    const raiz = document.documentElement;
+    const semAnimacao = raiz.hasAttribute('data-painel-sem-anim');
+    raiz.setAttribute('data-painel-sem-anim', '');
+    try {
+      // Quem já usava o modo antes da árvore de arquivos ainda tem o painel de seções aberto.
+      if (ler(CHAVE_PAINEL_RECOLHIDO) === null) recolherPainelEsquerdo(true);
+      alternar(true, false, false);
+      void painel.offsetWidth;
+    } finally {
+      if (!semAnimacao) raiz.removeAttribute('data-painel-sem-anim');
+    }
   }
 }

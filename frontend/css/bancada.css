@@ -3,8 +3,12 @@
 @media screen {
  :root[data-bancada="sim"],:root[data-bancada="sim"] body{height:100%;height:100dvh;overflow:hidden}
  :root[data-bancada="sim"] body>#app{min-width:0;min-height:0;height:100%;overflow:hidden}
- :root[data-bancada="sim"] .app{display:grid;position:relative;flex:1 1 0;min-width:0;min-height:0;overflow:hidden;grid-template-columns:52px var(--ui-painel-esq) minmax(0,1fr);grid-template-rows:minmax(0,1fr);transition:none}
- :root[data-bancada="sim"][data-painel-esq="recolhido"] .app{grid-template-columns:52px 0 minmax(0,1fr)}
+ /* Duração das transições dos painéis. Fica em 0 até a bancada montar (e sempre
+    com movimento reduzido), para o estado salvo aparecer sem animar no boot. */
+ :root[data-bancada="sim"]{--painel-anim-dur:0ms;--painel-anim-curva:cubic-bezier(.2,.7,.2,1)}
+ :root[data-bancada="sim"][data-painel-anim="sim"]{--painel-anim-dur:220ms}
+ :root[data-bancada="sim"] .app{display:grid;position:relative;flex:1 1 0;min-width:0;min-height:0;overflow:hidden;grid-template-columns:52px var(--ui-painel-esq) 0 minmax(0,1fr);grid-template-rows:0 minmax(0,1fr);transition:none}
+ :root[data-bancada="sim"][data-painel-esq="recolhido"] .app{grid-template-columns:52px 0 0 minmax(0,1fr)}
  :root[data-bancada="sim"] .app>.area{min-width:0;min-height:0;position:relative;overflow:auto;padding:24px 28px 80px;overscroll-behavior:contain;background:var(--editor-canvas)}
  :root[data-bancada="sim"] .app>.area[data-carregando]{overflow:hidden;overscroll-behavior:none}
  :root[data-bancada="sim"] .app>.painel-esq{--ui-texto:var(--editor-text);--ui-suave:var(--editor-muted);--ui-linha:var(--editor-border);--ui-acento:var(--editor-accent);--ui-acento-fraco:var(--editor-selected);min-width:0;min-height:0;overflow:auto;background:var(--editor-ribbon);border-color:var(--editor-border,var(--ui-linha));padding:8px 10px 16px;font:12.5px/1.35 "Hanken Grotesk","Segoe UI",system-ui,sans-serif;color:var(--editor-text)}
@@ -21,18 +25,24 @@
  :root[data-bancada="sim"] .nav-paginas{display:inline-flex;right:16px;bottom:18px;border-radius:10px;background:var(--editor-panel,#fafafa);color:var(--editor-text,var(--ui-texto));border-color:var(--editor-border,var(--ui-linha));box-shadow:0 4px 18px rgb(24 18 20 / 22%);backdrop-filter:none}
  :root[data-bancada="sim"] .trilho-foco button:focus-visible{outline:2px solid var(--editor-accent,var(--ui-acento));outline-offset:2px}
 }
-/* A folha mantém a terceira coluna quando o painel vira uma gaveta. */
+/* A quarta coluna é sempre a do painel LaTeX: fechado, a faixa vale 0. Assim
+   abrir/fechar o painel é animar a própria coluna (a folha acompanha) sem
+   trocar a quantidade de faixas, o que a transição não interpolaria. A linha
+   do topo (barra do LaTeX) também existe sempre, com altura 0 quando fechada. */
 @media screen and (min-width:681px){
- :root[data-bancada="sim"] .app>.trilho-foco{grid-area:1 / 1}
- :root[data-bancada="sim"] .app>.area{grid-area:1 / 3}
-}
-@media screen and (min-width:851px){
- :root[data-bancada="sim"] .app>.painel-esq{grid-area:1 / 2}
+ :root[data-bancada="sim"] .app{transition:grid-template-columns var(--painel-anim-dur,0ms) var(--painel-anim-curva,ease),grid-template-rows var(--painel-anim-dur,0ms) var(--painel-anim-curva,ease)}
+ :root[data-bancada="sim"] .app>.trilho-foco{grid-area:1 / 1 / span 2}
+ :root[data-bancada="sim"] .app>.area{grid-area:2 / 4}
+ /* O painel esquerdo sai da grade e desliza para trás do trilho. A borda
+    direita dele acompanha a borda esquerda da área porque largura da coluna e
+    translateX usam a mesma duração e curva; a folha nunca salta. */
+ :root[data-bancada="sim"] .app>.painel-esq{position:absolute;z-index:2;left:52px;top:0;bottom:0;width:var(--ui-painel-esq);transform:translateX(0);transition:transform var(--painel-anim-dur,0ms) var(--painel-anim-curva,ease),visibility 0s linear 0s}
+ :root[data-bancada="sim"][data-painel-esq="recolhido"] .app>.painel-esq{transform:translateX(-100%);visibility:hidden;pointer-events:none;transition:transform var(--painel-anim-dur,0ms) var(--painel-anim-curva,ease),visibility 0s linear var(--painel-anim-dur,0ms)}
+ :root[data-bancada="sim"] .app>.trilho-foco{position:relative;z-index:70}
 }
 @media screen and (min-width:681px) and (max-width:850px){
- :root[data-bancada="sim"] .app,:root[data-bancada="sim"][data-painel-esq="recolhido"] .app{grid-template-columns:52px 0 minmax(0,1fr)}
+ :root[data-bancada="sim"] .app,:root[data-bancada="sim"][data-painel-esq="recolhido"] .app{grid-template-columns:52px 0 0 minmax(0,1fr)}
  :root[data-bancada="sim"] .app>.painel-esq{position:absolute;z-index:60;left:52px;top:0;bottom:0;width:min(278px,calc(100% - 52px));box-shadow:6px 0 18px rgb(24 18 20 / 20%)}
- :root[data-bancada="sim"][data-painel-esq="recolhido"] .app>.painel-esq{display:none}
 }
 @media screen and (max-width:680px){
  :root[data-bancada="sim"] .app,:root[data-bancada="sim"][data-painel-esq="recolhido"] .app{display:block;grid-template-columns:minmax(0,1fr)}
@@ -47,10 +57,11 @@
  :root[data-bancada="sim"] .mobile-page-card{display:none}
 }
 
-/* O shell é dono do estado recolhido, também quando o painel contém tabpanels Svelte.
-   O trilho só existe com o painel fechado: aberto, ele sobrava em cima da Estrutura. */
-:root[data-bancada="sim"]:not([data-painel-esq="recolhido"]) .app>.painel-esq>.trilho-esq{display:none}
-:root[data-bancada="sim"][data-painel-esq="recolhido"] .app>.painel-esq>:not(.trilho-esq){display:none}
+/* O shell é dono do estado recolhido. O trilho antigo dentro do painel não
+   aparece na bancada (o trilho de ícones é o de fora); esconder os filhos na
+   hora do recolhimento matava a saída: agora quem oculta é visibility no fim
+   da transição (ou o atributo hidden do LaTeX). */
+:root[data-bancada="sim"] .app>.painel-esq>.trilho-esq{display:none}
 
 /* Uma única headerbar; os menus antigos continuam no DOM como destinos dos
    comandos do ribbon e do botão Compartilhar, sem repetir os gatilhos. */
@@ -266,13 +277,36 @@
  .barra-folha-latex #zoom-val{order:3;min-width:3.4em;text-align:right;font-size:14px}
  .barra-folha-latex .nav-paginas-btn{width:28px;height:28px}
  @media screen and (min-width:681px){
+  /* O painel LaTeX é absoluto e tem a mesma largura da 3ª coluna. Fechado, a
+     coluna da grade vale 0 e ele fica translateX(-100%); a saída o desliza para
+     trás do painel esquerdo enquanto a folha acompanha a coluna. A posição
+     esquerda acompanha a largura do painel esquerdo (as duas transições têm a
+     mesma duração/curva). */
+  :root[data-bancada="sim"] .app>.painel-latex{position:absolute;top:0;bottom:0;left:calc(52px + var(--ui-painel-esq));width:max(280px,var(--latex-col,50%));z-index:1;transform:translateX(-100%);visibility:hidden;pointer-events:none;transition:transform var(--painel-anim-dur,0ms) var(--painel-anim-curva,ease),left var(--painel-anim-dur,0ms) var(--painel-anim-curva,ease),visibility 0s linear var(--painel-anim-dur,0ms)}
+  :root[data-bancada="sim"][data-painel-esq="recolhido"] .app>.painel-latex{left:52px}
+  :root[data-bancada="sim"][data-modo-latex="sim"] .app>.painel-latex{transform:translateX(0);visibility:visible;pointer-events:auto;transition:transform var(--painel-anim-dur,0ms) var(--painel-anim-curva,ease),left var(--painel-anim-dur,0ms) var(--painel-anim-curva,ease),visibility 0s linear 0s}
+  :root[data-bancada="sim"] .app>.barra-folha-latex{grid-area:1 / 4;pointer-events:none}
+  :root[data-bancada="sim"][data-modo-latex="sim"] .app>.barra-folha-latex{pointer-events:auto}
   :root[data-bancada="sim"][data-modo-latex="sim"] .app{grid-template-rows:44px minmax(0,1fr)}
   :root[data-bancada="sim"][data-modo-latex="sim"] .app>:is(.trilho-foco,.painel-esq){grid-row:1 / span 2}
-  :root[data-bancada="sim"][data-modo-latex="sim"] .app>.painel-latex{grid-area:1 / 3 / span 2}
-  :root[data-bancada="sim"][data-modo-latex="sim"] .app>.barra-folha-latex{grid-area:1 / 4}
   :root[data-bancada="sim"][data-modo-latex="sim"] .app>.area{grid-area:2 / 4}
-  :root[data-bancada="sim"][data-modo-latex="sim"] .app{grid-template-columns:52px var(--ui-painel-esq) minmax(280px,var(--latex-col,50%)) minmax(0,1fr)}
-  :root[data-bancada="sim"][data-modo-latex="sim"][data-painel-esq="recolhido"] .app{grid-template-columns:52px 0 minmax(280px,var(--latex-col,50%)) minmax(0,1fr)}
+  :root[data-bancada="sim"][data-modo-latex="sim"] .app{grid-template-columns:52px var(--ui-painel-esq) max(280px,var(--latex-col,50%)) minmax(0,1fr)}
+  :root[data-bancada="sim"][data-modo-latex="sim"][data-painel-esq="recolhido"] .app{grid-template-columns:52px 0 max(280px,var(--latex-col,50%)) minmax(0,1fr)}
+ }
+ @media screen and (min-width:681px) and (max-width:850px){
+  :root[data-bancada="sim"][data-modo-latex="sim"] .app,
+  :root[data-bancada="sim"][data-modo-latex="sim"][data-painel-esq="recolhido"] .app{grid-template-columns:52px 0 max(280px,var(--latex-col,50%)) minmax(0,1fr)}
+  :root[data-bancada="sim"] .app>.painel-latex,
+  :root[data-bancada="sim"][data-painel-esq="recolhido"] .app>.painel-latex{left:52px}
+ }
+ @media screen and (min-width:681px){
+  /* Durante um arrasto de largura (ou ao reaplicar medidas), nada anima. */
+  :root[data-bancada="sim"][data-divisor-esq] .app,
+  :root[data-bancada="sim"][data-latex-arrastando] .app,
+  :root[data-bancada="sim"][data-painel-sem-anim] .app{transition:none}
+  :root[data-bancada="sim"][data-divisor-esq] .app>.painel-latex,
+  :root[data-bancada="sim"][data-painel-sem-anim] .app>.painel-latex,
+  :root[data-bancada="sim"][data-painel-sem-anim] .app>.painel-esq{transition:none}
  }
  @media screen and (max-width:680px){
   :root[data-bancada="sim"][data-modo-latex="sim"] .app,:root[data-bancada="sim"][data-modo-latex="sim"][data-painel-esq="recolhido"] .app{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(160px,42%) 44px minmax(0,1fr);height:100%}
@@ -284,5 +318,8 @@
  }
 }
 @layer utilidades {
+ @media screen and (prefers-reduced-motion: reduce){
+  :root[data-bancada="sim"]{--painel-anim-dur:0ms}
+ }
  @media print { .painel-latex { display: none; } }
 }
