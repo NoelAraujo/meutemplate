@@ -133,7 +133,8 @@
 
   :root:not([data-tema="escuro"]) .app .pagina-grupo.pagina-atual {
     border-color: var(--editor-border,#dedede);
-    background: color-mix(in srgb, var(--editor-selected,#e5efff) 68%, transparent);
+    /* Neutro: o azul é só do bloco selecionado, que some num grupo da mesma cor. */
+    background: color-mix(in srgb, var(--editor-text,#262c35) 3%, transparent);
   }
 
   :root:not([data-tema="escuro"]) .app .pagina-cabecalho {

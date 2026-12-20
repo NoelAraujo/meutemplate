@@ -102,7 +102,7 @@ export function criarListasDeBlocos({
   elLista, elListaRefs, numeros, paginas, referenciasCitadas, celulaAtual, redesenhar,
   previsualizarDocumento, destacar, destacarArrasto = () => {}, irParaPagina, selecionarCelula,
   aoMudarEstrutura = () => {},
-}: OpcoesDasListas): { desenhar: () => void; atualizarSelecao: () => void; ligarArrasto: () => void; estaArrastando: () => boolean } {
+}: OpcoesDasListas): { desenhar: () => void; atualizarSelecao: () => void; revelarNaLista: (id: string) => void; ligarArrasto: () => void; estaArrastando: () => boolean } {
   // Um arrasto termina com um clique; sem esta trava o bloco seria selecionado
   // logo depois de solto, e o clique poderia cair num botão da linha.
   let arrastouRecentemente = false;
@@ -178,7 +178,7 @@ export function criarListasDeBlocos({
       if (cursor === grupo) { cursor = cursor.nextElementSibling; continue; }
       elLista.insertBefore(grupo, cursor);
     }
-    atualizarSelecao();
+    marcarSelecionado();
   }
 
   function desenhar(): void {
@@ -219,7 +219,7 @@ export function criarListasDeBlocos({
     // Os blocos pós-textuais são desenhados em grupos próprios abaixo, mas
     // usam o mesmo renderer de linha que os blocos do fluxo principal.
     porIdDoFluxo = new Map(todosDoFluxo.map((b) => [b.id, b]));
-    const grupos = agruparPorPagina(doFluxo.map(b => b.id), idParaPaginas(paginas()));
+    const grupos = agruparPorPagina(doFluxo.map(b => b.id), idParaPaginas(paginas(), doFluxo));
     registrar('lista.preparo(filtros+grupos)', performance.now() - tPrep);
     // A árvore nasce RECOLHIDA e reabre só o que os conjuntos guardam, então o
     // documento encolhe e cresce no mesmo desenho: sem a fotografia da rolagem
@@ -484,14 +484,20 @@ export function criarListasDeBlocos({
    * autor CLICA na aba Estrutura), aqui nada se move se o bloco já está à vista.
    */
   function revelarNaLista(id: string): void {
-    if (document.documentElement.dataset.painelEsq === 'recolhido') return;
+    // Com a lista fora da tela as medidas são zero; quem volta a ela pela aba já centraliza.
+    if (arrastando || !elLista.offsetParent || document.documentElement.dataset.painelEsq === 'recolhido') return;
     const seletor = `li[data-id="${escaparSeletor(id)}"]`;
     const li = elLista.querySelector<HTMLElement>(seletor)
       ?? elListaRefs.querySelector<HTMLElement>(seletor);
     if (!li) return;
-    abrirCaminho(li, contexto);
+    // Sem animação: o painel só rola até onde a altura já existe.
+    const abertos: HTMLElement[] = [];
+    abrirCaminho(li, contexto, abertos);
+    for (const el of abertos) el.classList.add('sem-animacao');
     sincronizar();
-    garantirVisivel(li);
+    // Capítulo e seção não têm linha na lista: o que se mostra é a página deles.
+    garantirVisivel(li.hidden ? li.closest('.pagina-grupo')?.querySelector<HTMLElement>('.pagina-cabecalho') ?? li : li);
+    requestAnimationFrame(() => { for (const el of abertos) el.classList.remove('sem-animacao'); });
     selecaoCentralizada = id;
   }
 
@@ -1082,8 +1088,13 @@ export function criarListasDeBlocos({
     return { celula: plano.celula, seguir: plano.seguir };
   }
 
-  /** Atualiza apenas a seleção visual na barra lateral sem reconstruir o DOM. */
+  /** Atualiza a seleção na barra lateral, sem reconstruir o DOM, e traz o bloco à vista. */
   function atualizarSelecao(): void {
+    marcarSelecionado();
+    if (st.selecao) revelarNaLista(st.selecao);
+  }
+
+  function marcarSelecionado(): void {
     for (const raiz of [elLista, elListaRefs]) {
       if (!raiz) continue;
       for (const li of raiz.querySelectorAll<HTMLElement>('li[aria-selected="true"]')) {
@@ -1105,12 +1116,7 @@ export function criarListasDeBlocos({
       elLista.querySelector<HTMLElement>(`li.linha-filha[data-dona="${escaparSeletor(cel.id)}"][data-linha="${escaparSeletor(cel.linha)}"]`)
         ?.setAttribute('aria-selected', 'true');
     }
-    const alteradas: HTMLElement[] = [];
-    if (abrirCaminho(alvo, contexto, alteradas)) {
-      const sempreAberto = document.documentElement.hasAttribute('data-blocos-sempre-abertos');
-      for (const el of alteradas) sincronizarLinha(el, sempreAberto);
-    }
   }
 
-  return { desenhar, atualizarSelecao, ligarArrasto, estaArrastando: () => arrastando };
+  return { desenhar, atualizarSelecao, revelarNaLista, ligarArrasto, estaArrastando: () => arrastando };
 }

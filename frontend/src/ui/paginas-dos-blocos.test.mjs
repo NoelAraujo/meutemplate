@@ -52,3 +52,14 @@ test('agruparPorPagina sem paginação: um grupo só, sem página', () => {
   assert.deepEqual(agruparPorPagina(['a', 'b'], new Map()), [{ pagina: null, ids: ['a', 'b'] }]);
   assert.deepEqual(agruparPorPagina([], new Map()), []);
 });
+
+test('idParaPaginas lê a página dos blocos das folhas fixas do LaTeX', () => {
+  const paginas = [{ numero: 1, htmlLatex: '' }, { numero: 2, htmlLatex: '<p></p>' }, { numero: 3, texto: { itens: [{ f: { id: 'solto' } }] } }];
+  const blocos = [
+    { id: 'a', dados: { posLatex: { pagina: 0 } } }, { id: 'b', dados: { posLatex: { pagina: 1 } } },
+    { id: 'solto', dados: {} }, { id: 'fora', dados: { posLatex: { pagina: 9 } } },
+  ];
+  assert.deepEqual([...idParaPaginas(paginas, blocos)], [['solto', 3], ['a', 1], ['b', 2]]);
+  // Convertido em blocos, o documento não tem mais folha fixa: a posição antiga não vale.
+  assert.equal(idParaPaginas([{ numero: 1 }], blocos).size, 0);
+});

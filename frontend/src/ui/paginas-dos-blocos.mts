@@ -31,6 +31,8 @@ export interface PaginaPaginada {
   nota?: ColunaPaginada | null;
   texto?: ColunaPaginada | null;
   prancha?: { origemId?: string } | null;
+  /** Folha fixa de um projeto LaTeX: o bloco diz a página dele em `posLatex`, e as colunas ficam vazias. */
+  htmlLatex?: string;
 }
 
 export interface GrupoDePagina {
@@ -46,10 +48,12 @@ export interface GrupoDePagina {
  * foi cortado, a primeira página é a que
  * tem o `<span data-id>` mais próximo do topo. Cobertura: colunas nota + texto,
  * todas as páginas, o cabeçalho de capítulo (`capituloId`) e as pranchas
- * (página inteira, sem colunas), que guardam o id em `prancha.origemId`.
+ * (página inteira, sem colunas), que guardam o id em `prancha.origemId`. Com
+ * `blocos`, entram também os das folhas fixas do LaTeX (`posLatex.pagina`, 0-based).
  */
 export function idParaPaginas(
   paginas: readonly PaginaPaginada[] | null | undefined,
+  blocos: readonly { id: string; dados?: Record<string, unknown> }[] = [],
 ): Map<string, number> {
   const mapa = new Map<string, number>();
   if (!Array.isArray(paginas)) return mapa;
@@ -68,6 +72,11 @@ export function idParaPaginas(
     if (p.prancha && p.prancha.origemId) {
       if (!mapa.has(p.prancha.origemId)) mapa.set(p.prancha.origemId, numero);
     }
+  }
+  for (const { id, dados } of blocos) {
+    const pagina = (dados?.posLatex as { pagina?: number } | undefined)?.pagina;
+    const folha = pagina === undefined ? undefined : paginas[pagina];
+    if (folha?.htmlLatex !== undefined && !mapa.has(id)) mapa.set(id, folha.numero || pagina! + 1);
   }
   return mapa;
 }

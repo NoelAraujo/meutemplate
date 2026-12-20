@@ -229,7 +229,9 @@ const celula = (e.target as Element).closest<HTMLElement>('[data-celula-tipo]');
     ? celulaPranchaDe(alvo.dataset.id, celula.dataset.celulaLinha, celula.dataset.celulaTipo)
     : null;
   if ((e.target as Element).closest('[data-campo]')) {
-    // O `focusin` do editar.js já selecionou o bloco; aqui só troca a célula.
+    // O `focusin` do editar.js já selecionou o bloco; aqui só troca a célula. Clicar de novo no
+    // bloco já selecionado não passa por lá, e a lista pode ter sido rolada para longe.
+    if (alvo.dataset.id) listas.revelarNaLista(alvo.dataset.id);
     if (definirCelulaPrancha(nova)) {
       marcarCelulasPrancha();
       deps.desenharInspetor();
@@ -253,10 +255,6 @@ const celula = (e.target as Element).closest<HTMLElement>('[data-celula-tipo]');
   listas.atualizarSelecao();
   deps.desenharInspetor();
   marcarSelecao();
-  // A linha pode estar em qualquer uma das duas listas (fluxo ou referências).
-  (elLista.querySelector(`li[data-id="${escaparSeletor(alvo.dataset.id)}"]`)
-    || elListaRefs.querySelector(`li[data-id="${escaparSeletor(alvo.dataset.id)}"]`))
-    ?.scrollIntoView({ block: 'nearest' });
 });
 
 elInspetor.addEventListener('click', (e) => {
