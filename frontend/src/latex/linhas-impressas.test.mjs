@@ -106,3 +106,28 @@ test('célula de tabela: valores repetidos casam pela ordem, nos dois sentidos, 
   impressas.set('f2', '()');
   assert.deepEqual(codigoNaLinha(vazia, vazia.slice(0, dois[1]) + '7' + vazia.slice(dois[1]), 'main.tex', depois, impressas), { id: 'f2', texto: '(7)' });
 });
+
+test('célula que saiu na mesma peça que a vizinha acompanha o código, tecla a tecla', async () => {
+  const { deslocarMapa } = await import('./linhas-impressas.mts');
+  let fonte = '\\begin{tabular}{lrr}\nIntroduction & \\hangp{9} & \\hangp{9} & 9 \\\\\n\\end{tabular}\n';
+  const celula = (id, texto) => ({ id, texto, pagina: 14, y: 551, fonte: ['./main.tex', 2, 2] });
+  const linhas = [celula('i', 'Introduction'), celula('par', '(9) (9)'), celula('fim', '9')];
+  let mapa = mapearLinhas(linhas, new Map([['main.tex', fonte]]), 'main.tex');
+  const impressas = new Map(linhas.map(({ id, texto }) => [id, texto]));
+  const escrever = (nova) => {
+    const r = codigoNaLinha(fonte, nova, 'main.tex', mapa, impressas);
+    mapa = deslocarMapa(mapa, 'main.tex', fonte, nova);
+    fonte = nova;
+    if (!r) return null;
+    impressas.set(r.id, r.texto);
+    mapa.set(r.id, { ...mapa.get(r.id), vazioEm: r.vazioEm });
+    return r.texto;
+  };
+  const segunda = fonte.lastIndexOf('hangp{9') + 6;
+  const com = (valor) => `${fonte.slice(0, segunda)}${valor}${fonte.slice(fonte.indexOf('}', segunda))}`;
+  assert.deepEqual(['', '8', '80', '800'].map((v) => escrever(com(v))), ['(9) ()', '(9) (8)', '(9) (80)', '(9) (800)']);
+  assert.equal(escrever(fonte.replace('{9}', '{12}')), '(12) (800)');
+  assert.equal(impressas.get('fim'), '9');
+  // Comando novo continua esperando a recompilação.
+  assert.equal(escrever(com('\\emph{3}')), null);
+});

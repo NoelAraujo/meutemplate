@@ -348,6 +348,26 @@ function compararTextos(antes: string, depois: string): Diferenca {
   return { de, ateAntes: antes.length - fim, ateDepois: depois.length - fim };
 }
 
+/**
+ * Células vizinhas podem sair numa peça só, com comandos entre elas no código: `(9) (9)` vem de
+ * `9} & \hangp{9`. Se as palavras são as mesmas, nos dois lados, a ordem diz qual delas mudou.
+ * `vazio` é onde, na página, estava a palavra que a pessoa apagou para escrever outra.
+ */
+function palavraNaLinha(
+  impresso: string, codigo: string, de: number, ate: number, texto: string, vazio?: number,
+): { de: number; ate: number; texto: string } | null {
+  if (/\s/u.test(texto)) return null;
+  const doCodigo = [...codigo.matchAll(PECA)].filter((m) => m[2] !== undefined);
+  const daPagina = [...impresso.matchAll(PALAVRA)];
+  if (doCodigo.length !== daPagina.length || doCodigo.some((m, i) => reduzir(m[0]) !== reduzir(daPagina[i][0]))) return null;
+  if (de === ate) {
+    if (vazio === undefined || doCodigo.filter((m) => m.index < de).length !== daPagina.filter((m) => m.index < vazio).length) return null;
+    return { de: vazio, ate: vazio, texto };
+  }
+  const i = doCodigo.findIndex((m) => m.index === de && m.index + m[0].length === ate);
+  return i < 0 ? null : { de: daPagina[i].index, ate: daPagina[i].index + daPagina[i][0].length, texto };
+}
+
 /** Mudança de texto corrido no código → a linha impressa já com ela; comando novo só aparece ao recompilar. */
 export function codigoNaLinha(
   antes: string, depois: string, arquivo: string, mapa: ReadonlyMap<string, Trecho>, linhas: ReadonlyMap<string, string>,
@@ -380,11 +400,12 @@ export function codigoNaLinha(
     const fim = Math.max(trecho.ate, ateAntes);
     const original = antes.slice(trecho.de, fim);
     const atualizado = depois.slice(trecho.de, fim + ateDepois - ateAntes);
-    const r = remendo(texto, original, atualizado);
+    const r = remendo(texto, original, atualizado)
+      ?? palavraNaLinha(texto, original, de - trecho.de, ateAntes - trecho.de, depois.slice(de, ateDepois), trecho.vazioEm);
     if (!r) continue;
     const linha = {
       id, texto: texto.slice(0, r.de) + r.texto + texto.slice(r.ate),
-      ...(!atualizado.trim() ? { vazioEm: r.de } : {}),
+      ...(!atualizado.trim() || (!r.texto && r.de < r.ate) ? { vazioEm: r.de } : {}),
     };
     const palavras = palavrasDe(original).join(' ');
     if (palavras && palavras === palavrasDe(texto).join(' ')) return linha;
