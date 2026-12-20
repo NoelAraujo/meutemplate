@@ -56,13 +56,15 @@
 .ribbon-ferramenta-pequena svg{width:var(--ribbon-icone);height:var(--ribbon-icone)}
 .ribbon-ferramenta:hover{background:color-mix(in srgb,var(--editor-text,#24364b) 7%,transparent)}
 .ribbon-ferramenta:active{background:var(--ribbon-selecao);transform:translateY(.5px)}
-.ribbon-ferramenta[aria-pressed=true]{background:var(--ribbon-selecao)}
+.ribbon-ferramenta[aria-pressed=true]:enabled{background:var(--ribbon-selecao);color:var(--editor-text)}
 .ribbon-ferramenta:disabled{color:color-mix(in srgb,var(--editor-muted,#5c697a) 48%,var(--editor-ribbon,#fff));background:transparent;cursor:default;transform:none}
 /* A cor do ícone vem do mapa de comandos e mora só no SVG (custom property escrita no próprio <svg>):
    botão, hover, foco, pílula de seleção e desabilitado continuam usando os tokens do chrome. */
 .ribbon-ferramenta:disabled svg{color:inherit}
 :root[data-tema="escuro"] .ribbon-editor .ribbon-ferramenta svg{color:var(--ribbon-icone-cor-escuro,var(--ribbon-icone-cor,currentColor))}
 :root[data-tema="escuro"] .ribbon-editor .ribbon-ferramenta:disabled svg{color:inherit}
+/* Sobre fundos de destaque, o ícone acompanha o contraste do rótulo em ambos os temas. */
+:root[data-bancada] .ribbon-editor .ribbon-ferramenta:is([aria-pressed=true],:active,:hover):enabled svg{color:inherit}
 /* A seta identifica os comandos que oferecem tipos antes de inserir. */
 .ribbon-ferramenta[aria-haspopup] > span::after{content:"";display:inline-block;width:5px;height:5px;margin-inline-start:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg)}
 

@@ -307,10 +307,10 @@ button:hover:not(:disabled) { background: var(--ui-acento-fraco); border-color: 
 button:disabled { opacity: .45; cursor: default; }
 button.principal { background: var(--ui-acento); border-color: var(--ui-acento); color: var(--ui-acento-texto); font-weight: 700; }
 button.icone { min-width: 28px; padding: 0 6px; line-height: 1.1; }
-/* Botão de dois estados ("texto literal", o tema): ligado fica no acento. */
+/* O acento pode ser claro (dourado da USP). Sobre seleção suave, use a cor de leitura. */
 button[aria-pressed="true"] {
   background: var(--ui-acento-fraco); border-color: var(--ui-acento);
-  color: var(--ui-acento); font-weight: 700;
+  color: var(--ui-texto); font-weight: 700;
 }
 
 input[type=text], input[type=number], textarea, select.campo {
