@@ -2044,6 +2044,7 @@ async function compilarComProgresso(arquivo: File, principal: string) {
   const botao = $('importacao-progresso-cancelar');
   const trilha = $('importacao-progresso-trilha');
   const tempo = $('importacao-progresso-tempo');
+  const aviso = $('importacao-progresso-aviso');
   const inicio = Date.now();
   let ultimoPercentual = 0;
   const mostrarTempo = () => { tempo.textContent = formatarTempoDecorrido(Date.now() - inicio); };
@@ -2051,6 +2052,7 @@ async function compilarComProgresso(arquivo: File, principal: string) {
   $('importacao-progresso-texto').textContent = `Compilando ${principal} localmente. O tempo depende das fontes, pacotes e tamanho do projeto.`;
   trilha.classList.add('andamento');
   tempo.hidden = false;
+  aviso.hidden = false;
   mostrarTempo();
   atualizarBarraProgresso('importacao-progresso-trilha', 'importacao-progresso-barra',
     'importacao-progresso-etapa', 'Preparando compilador…', 3, 'Preparando compilador…');
@@ -2067,6 +2069,7 @@ async function compilarComProgresso(arquivo: File, principal: string) {
   } finally {
     clearInterval(cronometro);
     tempo.hidden = true;
+    aviso.hidden = true;
     trilha.classList.remove('andamento');
     botao.removeEventListener('click', cancelar);
     fecharModal(modal);

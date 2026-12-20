@@ -423,7 +423,7 @@
   </div>
 
   <div id="modal-importacao-progresso" class="modal" hidden>
-    <div class="modal-conteudo" role="dialog" aria-modal="true" aria-labelledby="importacao-progresso-titulo" aria-describedby="importacao-progresso-texto">
+    <div class="modal-conteudo" role="dialog" aria-modal="true" aria-labelledby="importacao-progresso-titulo" aria-describedby="importacao-progresso-texto importacao-progresso-aviso">
       <h2 id="importacao-progresso-titulo">Analisando projeto LaTeX</h2>
       <p id="importacao-progresso-texto">Lendo e convertendo o ZIP neste navegador. Você pode cancelar esta operação.</p>
       <div class="importacao-progresso-bloco">
@@ -435,6 +435,7 @@
           <span id="importacao-progresso-tempo" class="importacao-progresso-tempo" role="timer" aria-live="off" hidden>0:00</span>
         </div>
       </div>
+      <p id="importacao-progresso-aviso" class="importacao-progresso-aviso" hidden><strong>Não há garantia total de funcionamento para templates externos.</strong> Prefira um dos templates padrão do site, já validados, em Início → Template.</p>
       <div class="modal-botoes"><button id="importacao-progresso-cancelar" type="button">cancelar</button></div>
     </div>
   </div>
