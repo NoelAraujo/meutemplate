@@ -10,7 +10,7 @@
  :root[data-bancada="sim"] .app>.painel-esq{--ui-texto:var(--editor-text);--ui-suave:var(--editor-muted);--ui-linha:var(--editor-border);--ui-acento:var(--editor-accent);--ui-acento-fraco:var(--editor-selected);min-width:0;min-height:0;overflow:auto;background:var(--editor-ribbon);border-color:var(--editor-border,var(--ui-linha));padding:8px 10px 16px;font:12.5px/1.35 "Hanken Grotesk","Segoe UI",system-ui,sans-serif;color:var(--editor-text)}
  :root[data-bancada="sim"] .app .inspetor-esquerdo{background:transparent;border:0;padding:0}
  :root[data-bancada="sim"] .app>.trilho-foco{display:flex;flex-direction:column;width:52px;margin:0;padding:14px 0;min-height:0;overflow:auto;gap:10px;align-items:center;background:var(--editor-panel);border:0;border-right:1px solid var(--editor-border);border-radius:0;box-shadow:none}
- :root[data-bancada="sim"] .trilho-foco :is(.painel-tab,.trilho-foco-modelo){position:relative;overflow:hidden;flex-shrink:0;padding:0;border:1px solid transparent;background:transparent}
+ :root[data-bancada="sim"] .trilho-foco :is(.painel-tab,.trilho-foco-modelo,.trilho-latex){position:relative;overflow:hidden;flex-shrink:0;padding:0;border:1px solid transparent;background:transparent}
  :root[data-bancada="sim"] .trilho-foco .dock-aparencia{display:grid;place-items:center;margin-top:0}
  :root[data-bancada="sim"] .trilho-foco .dock-aparencia svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
  /* Pares é preferência de tela, sem ativar as colunas espelhadas de revista. */
@@ -138,7 +138,7 @@
 }
 /* Trilho e seleção assimétrica iguais ao mockup atual. */
 @media screen {
- :root[data-bancada="sim"] .app>.trilho-foco :is(.painel-tab,.trilho-foco-modelo){display:grid;place-items:center;width:39px;height:39px;min-height:39px;border-radius:8px;color:var(--editor-text);box-shadow:none}
+ :root[data-bancada="sim"] .app>.trilho-foco :is(.painel-tab,.trilho-foco-modelo,.trilho-latex){display:grid;place-items:center;width:39px;height:39px;min-height:39px;border-radius:8px;color:var(--editor-text);box-shadow:none}
  :root[data-bancada="sim"] .app>.trilho-foco button svg{width:30px;height:30px;padding:6px;border-radius:6px;background:transparent;color:var(--editor-text);stroke:currentColor}
  :root[data-bancada="sim"] .app>.trilho-foco button:hover svg{background:rgb(40 30 20 / 11%)}
  :root[data-tema="escuro"][data-bancada="sim"] .app>.trilho-foco button:hover{background:color-mix(in srgb,white 12%,transparent)}
@@ -187,9 +187,10 @@
   :root[data-bancada="sim"] .app>.painel-esq #titulo-navegacao{font:650 18px/1.3 "Hanken Grotesk",sans-serif;margin:6px 4px 14px}
   :root[data-bancada="sim"] .app>.trilho-foco .painel-tab[data-modo] svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;width:32px;height:32px}
   :root[data-bancada="sim"] .app>.trilho-foco .painel-tab[data-modo][aria-selected=true] svg{color:var(--editor-accent)}
-  :root[data-bancada="sim"] .app>.trilho-foco .trilho-latex{display:grid;place-items:center;width:39px;height:39px;padding:0;background:transparent;border:0;cursor:pointer}
-  :root[data-bancada="sim"] .app>.trilho-foco .trilho-latex svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-  :root[data-bancada="sim"][data-modo-latex="sim"] .app>.trilho-foco .trilho-latex svg{color:var(--editor-accent)}
+  :root[data-bancada="sim"] .app>.trilho-foco .trilho-latex{cursor:pointer}
+  :root[data-bancada="sim"] .app>.trilho-foco .trilho-latex svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  :root[data-bancada="sim"][data-modo-latex="sim"] .app>.trilho-foco .trilho-latex{background:var(--editor-selected);color:var(--editor-text)}
+  :root[data-bancada="sim"][data-modo-latex="sim"] .app>.trilho-foco .trilho-latex svg{background:transparent;color:var(--editor-accent)}
   :root[data-bancada="sim"] .app>.trilho-foco #tab-inspetor{margin-top:12px}
   :root[data-bancada="sim"] .app>.painel-esq .estrutura-busca{height:32px;font-size:13px;border-radius:6px}
   :root[data-bancada="sim"] .app>.painel-esq .estrutura-toc-item{min-height:32px;font-size:13px;align-items:center;border-radius:5px}
