@@ -1934,7 +1934,7 @@ interface ImportacaoLatexPreparada {
   projeto: ProjetoLatex;
   convertido: ResultadoImportacaoLatex;
   /** Como o projeto foi preparado: com a compilação do LaTeX ou pela análise do código-fonte. */
-  modoImportacao?: 'compilado' | 'simplificado';
+  modoImportacao?: 'compilado' | 'simplificado' | 'modelo';
   /** Por que a importação simplificada foi escolhida (o título da falha, quando veio de um erro). */
   motivoSimplificada?: string;
 }
@@ -2239,6 +2239,12 @@ async function prepararImportacaoLatex(arquivo: File): Promise<ImportacaoLatexPr
       continue;
     }
     const convertido = blocosDoProjeto(analise, st.novoIdBloco);
+    // Modelo institucional nativo reconhecido (ex.: TCC UNIP, TG/Tese ITA):
+    // o parser estrutural já lê capa, pré-textuais e corpo — importa direto
+    // sem pedir para baixar ou compilar com BusyTeX.
+    if (analise.modelo && convertido.blocks.length > 0) {
+      return { projeto: analise, convertido, modoImportacao: 'modelo' };
+    }
     const escolhaCompilacao = await consentirCompilacaoLatex();
     if (escolhaCompilacao === 'cancelar') return null;
     if (escolhaCompilacao === 'simplificado') {
@@ -2516,9 +2522,17 @@ async function importarLatexComDialogo(recebido?: File): Promise<void> {
       },
     });
     if (id) {
-      avisoRapido(preparada.modoImportacao === 'simplificado'
-        ? `Projeto “${id}” importado sem compilar o LaTeX${preparada.motivoSimplificada ? ` (${preparada.motivoSimplificada})` : ''}`
-        : `Projeto “${id}” importado`, 8000);
+      const nomeModelo = preparada.projeto.modelo?.perfil
+        ? resolverPerfil(catalogoPadrao, preparada.projeto.modelo.perfil)?.nome
+        : null;
+      avisoRapido(
+        preparada.modoImportacao === 'modelo'
+          ? `Projeto “${id}” importado${nomeModelo ? ` (${nomeModelo})` : ''}`
+          : preparada.modoImportacao === 'simplificado'
+            ? `Projeto “${id}” importado sem compilar o LaTeX${preparada.motivoSimplificada ? ` (${preparada.motivoSimplificada})` : ''}`
+            : `Projeto “${id}” importado`,
+        8000,
+      );
     }
   } catch (erro) {
     if (ehCancelamento(erro)) return;
