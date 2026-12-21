@@ -101,10 +101,11 @@ export function fatiaDePalavras({ base, itens, de, ate, continua }: {
   const atributoContinuacao = de > 0
     ? ` data-continuacao-de="${encodeURIComponent(itens[de]?.espaco || '')}"`
     : '';
+  const ehReferencia = /\breferencia\b/u.test(base.classe || '');
   const fatia: Fatia = {
     ...base,
     get html() {
-      const just = continua ? ' style="text-align-last:justify"' : '';
+      const just = continua && !ehReferencia ? ' style="text-align-last:justify"' : '';
       return `<p class="${base.classe || 'par'}"${base.atributos || ''}${atributoContinuacao}${just}>${corpo()}</p>`;
     },
     get notas() {

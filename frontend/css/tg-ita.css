@@ -798,8 +798,8 @@ html[data-perfil-documento="tg-ita"][data-composicao] .referencias .item {
 }
 html[data-perfil-documento="tg-ita"][data-composicao] .referencias { text-align: left; }
 /* A lista do abntex2 abre mais espaço depois do título que os outros blocos;
- * a margem tem de vencer o `--abaixo-capitulo` do título para valer. */
-html[data-perfil-documento="tg-ita"][data-composicao] .papel:has(.capitulo-referencias) .fluxo > .referencia:first-child { padding-top: 13.2mm; }
+ * vai no próprio cabeçalho para o paginador medir a altura exata da 1ª folha. */
+html[data-perfil-documento="tg-ita"][data-composicao] .capitulo-referencias { padding-bottom: 13.2mm; }
 html[data-perfil-documento="tg-ita"][data-composicao] .referencias .item:last-child { margin-bottom: 0; }
 html[data-perfil-documento="tg-ita"][data-composicao] .rodape {
   padding-top: var(--nota-ent);

@@ -112,11 +112,13 @@ interface FolhaOverlay {
   chaveSvg: string;
 }
 
-function lerMargensDoPapel(papel: HTMLElement): MargensCm {
+function lerMargensDoPapel(papel: HTMLElement, referencia?: MargensCm | null): MargensCm {
   const pw = papel.offsetWidth;
   const ph = papel.offsetHeight;
   const mancha = papel.querySelector<HTMLElement>(':scope > .mancha');
   if (!mancha || pw <= 0 || ph <= 0) {
+    // Páginas pré-textuais não usam `.mancha`, mas seguem as mesmas margens do perfil.
+    if (referencia?.temMancha) return referencia;
     return { topo: 0, base: 0, esq: 0, dir: 0, temMancha: false };
   }
   return margensEmCm(pw, ph, mancha.offsetLeft, mancha.offsetTop, mancha.offsetWidth, mancha.offsetHeight);
@@ -453,6 +455,11 @@ export function criarReguasDePagina({
 
     const papeisVisiveis = new Set<HTMLElement>();
     const listaPapeis = paginas.querySelectorAll<HTMLElement>(':scope > .papel');
+    let margensReferencia: MargensCm | null = null;
+    for (const p of listaPapeis) {
+      const m = lerMargensDoPapel(p);
+      if (m.temMancha) { margensReferencia = m; break; }
+    }
 
     for (const papel of listaPapeis) {
       const rect = papel.getBoundingClientRect();
@@ -469,7 +476,7 @@ export function criarReguasDePagina({
       const top = rect.top - areaRect.top + area.scrollTop;
       const { larguraCm, alturaCm } = dimensoesDoPapel(papel.offsetWidth, papel.offsetHeight);
       const pxPorCm = pxPorCmDaEscala(rect.width, larguraCm);
-      const margens = lerMargensDoPapel(papel);
+      const margens = lerMargensDoPapel(papel, margensReferencia);
 
       const centroPapel = rect.left + rect.width / 2;
       const lado = ladoDaFolha({

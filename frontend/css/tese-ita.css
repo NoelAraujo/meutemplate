@@ -339,8 +339,8 @@ html[data-perfil-documento="tese-ita"] .referencias .item {
 }
 html[data-perfil-documento="tese-ita"] .referencias { text-align: left; }
 /* A lista do abntex2 abre mais espaço depois do título que os outros blocos;
- * a margem tem de vencer o `--abaixo-capitulo` do título para valer. */
-html[data-perfil-documento="tese-ita"] .referencia:first-of-type { margin-top: 18.37mm; }
+ * vai no próprio cabeçalho para o paginador medir a altura exata da 1ª folha. */
+html[data-perfil-documento="tese-ita"] .capitulo-referencias { padding-bottom: 18.37mm; }
 html[data-perfil-documento="tese-ita"] .referencias .item:last-child { margin-bottom: 0; }
 
 /* --- Notas de rodapé ------------------------------------------------------- */
