@@ -232,8 +232,8 @@ export function montarRibbonEditor(): RibbonEditor {
     root.append(shell);
     // As abas moram na linha do projeto, logo depois da marca: uma linha a menos acima da folha.
     barra.querySelector('.ribbon-categorias')?.remove();
-    const marca = barra.querySelector('.barra-marca-icone');
-    if (!marca) throw Error('Ribbon: .barra-marca-icone não encontrada');
+    const marca = barra.querySelector('.barra-marca');
+    if (!marca) throw Error('Ribbon: .barra-marca não encontrada');
     marca.after(categorias);
     // Tamanho do ribbon: compacto (uma linha, ícones pequenos) ou grande (estilo Word).
     // A escolha é controlada pela seção "Barra de ferramentas" (Aparência / Exibição).

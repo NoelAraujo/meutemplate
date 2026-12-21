@@ -40,7 +40,7 @@ import posterDadosUrl from '../../../css/poster-dados.css?url';
 // o adaptador mínimo ou a folha demonstrativa sobre este mesmo estado.
 // Reserva a mesma faixa durante o carregamento dos comandos do motor.
 const categoriasIniciais = `<nav class="ribbon-categorias" aria-busy="true" aria-label="Categorias de ferramentas">${['Arquivo','Início','Inserir','Layout','Revisão','Exibir','Aparência','IA'].map(nome => `<button type="button" disabled aria-pressed="${nome === 'Início'}">${nome}</button>`).join('')}</nav>`;
-const ICONE_DA_MARCA = '<span class="barra-marca-icone" aria-hidden="true"></span>';
+const ESPACO_DA_BARRA = '<span class="espaco"></span>';
 const ribbonInicial = `<section id="ribbon-carregando" class="ribbon-editor" aria-busy="true" aria-label="Carregando ferramentas">
   <div class="ribbon-faixa-shell"><div class="ribbon-faixa"><div class="ribbon-grupo iluminado"><span class="ribbon-grupo-titulo">Carregando ferramentas…</span></div></div></div>
 </section>`;
@@ -52,7 +52,7 @@ function extrairMarkupDoEditor(htmlCompleto: string): string {
   const corpo = htmlCompleto.match(/<body[^>]*>([\s\S]*)<\/body>/i)?.[1] || '';
   return corpo
     .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
-    .replace(ICONE_DA_MARCA, `${ICONE_DA_MARCA}${categoriasIniciais}`)
+    .replace(ESPACO_DA_BARRA, `${categoriasIniciais}${ESPACO_DA_BARRA}`)
     .replace('</header>', `<div id="${PONTO_DE_MONTAGEM_DA_CONTA}"></div><div id="voz-editor-svelte"></div></header>${ribbonInicial}`);
 }
 

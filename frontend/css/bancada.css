@@ -32,7 +32,8 @@
 @media screen and (min-width:681px){
  /* Trilho e painel formam uma superfície contínua com borda fina estilo VS Code.
     A margem fica fora da grade para preservar as coordenadas do divisor e do painel LaTeX. */
- :root[data-bancada="sim"] .app{margin:8px 0 8px 8px}
+ :root[data-bancada="sim"]{--editor-margem:9px;--editor-espaco:6px}
+ :root[data-bancada="sim"] .app{margin:var(--editor-espaco) 0 var(--editor-margem) var(--editor-margem)}
  :root[data-bancada="sim"] .app>.trilho-foco{border:1px solid var(--editor-border);border-radius:var(--editor-raio-cards) 0 0 var(--editor-raio-cards)}
  :root[data-bancada="sim"][data-painel-esq="recolhido"] .app>.trilho-foco{border-radius:var(--editor-raio-cards);border-right:1px solid var(--editor-border)}
  :root[data-bancada="sim"] .app>.painel-esq{border:1px solid var(--editor-border);border-left:0;border-radius:0 var(--editor-raio-cards) var(--editor-raio-cards) 0}
@@ -154,25 +155,34 @@
 @media screen {
  :root[data-bancada="sim"] .barra :is(.projeto-chip-revisao,.projeto-chip-estado:not([data-estado="erro"],[data-estado="conflito"],[data-estado="offline"],[data-estado="permissao"])){display:none}
 }
-/* Cabeçalho em duas linhas (estilo Google Docs): marca à esquerda ocupando as duas linhas,
-   nome do documento na linha de cima, menus/abas na linha de baixo e ações centralizadas à direita. */
+/* Cabeçalho compacto. As colunas implícitas à direita recebem conta e voz. */
 @media screen and (min-width:681px){
  :root[data-bancada="sim"] .barra{
-   display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto;
-   column-gap:10px;row-gap:3px;align-items:center;min-height:58px;padding:6px 14px 0;
+   display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto;
+   gap:5px 12px;align-items:center;min-height:46px;padding:6px 14px;
+   margin:var(--editor-margem) var(--editor-margem) 0;
+   border:1px solid var(--editor-border);border-radius:var(--editor-raio-cards);
  }
- :root[data-bancada="sim"]:not([data-menu-modo="convencional"]) .barra{
-   background:color-mix(in srgb,var(--editor-canvas) 62%,var(--editor-title));
-   border-bottom:0;
+ :root[data-bancada="sim"] .barra .barra-marca{
+   display:flex;align-items:center;gap:8px;grid-area:1 / 1;
+   padding-right:12px;border-right:1px solid var(--editor-border);
  }
- :root[data-bancada="sim"][data-menu-modo="convencional"] .barra{padding-bottom:4px}
- :root[data-bancada="sim"] .barra .barra-marca-icone{grid-column:1;grid-row:1 / 3;align-self:center;width:28px;height:30px}
- :root[data-bancada="sim"] .barra .barra-marca .projeto-chip{grid-column:2;grid-row:1;justify-self:start;align-self:end;margin-left:-4px;padding:2px 6px}
- :root[data-bancada="sim"] .barra .projeto-chip-nome{font-size:15.5px;line-height:1.25;max-width:48ch}
- :root[data-bancada="sim"] .barra .ribbon-categorias{grid-column:2;grid-row:2;justify-self:start;align-self:end;max-width:100%;margin-left:-4px;position:relative;z-index:16;margin-bottom:-1px;padding-bottom:1px}
- :root[data-bancada="sim"][data-menu-modo="convencional"] .barra .barra-menus{grid-column:2;grid-row:2;justify-self:start;align-self:center;max-width:100%;margin-left:-6px;flex-wrap:wrap}
- :root[data-bancada="sim"] .barra .barra-foco-acoes{grid-column:3;grid-row:1 / 3;align-self:center;margin-left:0}
- :root[data-bancada="sim"] .barra .barra-popover{top:60px}
+ :root[data-bancada="sim"] .barra .barra-marca-icone{flex:none;width:23px;height:26px}
+ :root[data-bancada="sim"] .barra .barra-marca .projeto-chip{min-width:0;margin-left:0;padding:2px 4px}
+ :root[data-bancada="sim"] .barra .projeto-chip-nome{font-size:16px;line-height:1.25;max-width:clamp(9ch,11vw,18ch)}
+ :root[data-bancada="sim"] .barra .ribbon-categorias,
+ :root[data-bancada="sim"][data-menu-modo="convencional"] .barra .barra-menus{
+   grid-area:1 / 2;justify-self:start;align-self:center;min-width:0;max-width:100%;margin:0;overflow-x:auto;scrollbar-width:none
+ }
+ :root[data-bancada="sim"] .barra .barra-foco-acoes{grid-area:1 / 3;align-self:center;margin-left:0}
+ :root[data-bancada="sim"] .barra .barra-popover{top:58px}
+}
+@media screen and (min-width:681px) and (max-width:1100px){
+ :root[data-bancada="sim"] .barra{grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:auto auto;column-gap:6px}
+ :root[data-bancada="sim"] .barra .barra-marca{border:0;padding:0}
+ :root[data-bancada="sim"] .barra .ribbon-categorias,
+ :root[data-bancada="sim"][data-menu-modo="convencional"] .barra .barra-menus{grid-area:2 / 1 / 3 / -1}
+ :root[data-bancada="sim"] .barra .barra-popover{top:90px}
 }
 @media screen and (max-width:1180px){
  :root[data-bancada="sim"] .barra #foco-compartilhar{width:32px;padding:0;gap:0;font-size:0}
@@ -331,14 +341,14 @@
      trás do painel esquerdo enquanto a folha acompanha a coluna. A posição
      esquerda acompanha a largura do painel esquerdo (as duas transições têm a
      mesma duração/curva). */
-  :root[data-bancada="sim"] .app>.painel-latex{position:absolute;top:0;bottom:0;left:calc(52px + var(--ui-painel-esq));width:max(280px,var(--latex-col,50%));z-index:1;transform:translateX(-100%);visibility:hidden;pointer-events:none;transition:transform var(--painel-anim-dur,0ms) var(--painel-anim-curva,ease),left var(--painel-anim-dur,0ms) var(--painel-anim-curva,ease),visibility 0s linear var(--painel-anim-dur,0ms)}
+  :root[data-bancada="sim"] .app>.painel-latex{position:absolute;margin-left:var(--editor-espaco);top:0;bottom:0;left:calc(52px + var(--ui-painel-esq));width:calc(max(280px,var(--latex-col,50%)) - var(--editor-espaco));z-index:1;transform:translateX(-100%);visibility:hidden;pointer-events:none;transition:transform var(--painel-anim-dur,0ms) var(--painel-anim-curva,ease),left var(--painel-anim-dur,0ms) var(--painel-anim-curva,ease),visibility 0s linear var(--painel-anim-dur,0ms)}
   :root[data-bancada="sim"][data-painel-esq="recolhido"] .app>.painel-latex{left:52px}
   :root[data-bancada="sim"][data-modo-latex="sim"] .app>.painel-latex{transform:translateX(0);visibility:visible;pointer-events:auto;transition:transform var(--painel-anim-dur,0ms) var(--painel-anim-curva,ease),left var(--painel-anim-dur,0ms) var(--painel-anim-curva,ease),visibility 0s linear 0s}
   :root[data-bancada="sim"] .app>.barra-folha-latex{grid-area:1 / 4;pointer-events:none}
-  :root[data-bancada="sim"][data-modo-latex="sim"] .app>.barra-folha-latex{pointer-events:auto;margin:0 8px;border:1px solid var(--editor-border,#e4ddd6);border-radius:var(--editor-raio-cards) var(--editor-raio-cards) 0 0}
+  :root[data-bancada="sim"][data-modo-latex="sim"] .app>.barra-folha-latex{pointer-events:auto;margin:0 var(--editor-margem) 0 var(--editor-espaco);border:1px solid var(--editor-border,#e4ddd6);border-radius:var(--editor-raio-cards) var(--editor-raio-cards) 0 0}
   :root[data-bancada="sim"][data-modo-latex="sim"] .app{grid-template-rows:44px minmax(0,1fr)}
   :root[data-bancada="sim"][data-modo-latex="sim"] .app>:is(.trilho-foco,.painel-esq){grid-row:1 / span 2}
-  :root[data-bancada="sim"][data-modo-latex="sim"] .app>.area{grid-area:2 / 4;margin:0 8px;border:1px solid var(--editor-border,#e4ddd6);border-top:0;border-radius:0 0 var(--editor-raio-cards) var(--editor-raio-cards)}
+  :root[data-bancada="sim"][data-modo-latex="sim"] .app>.area{grid-area:2 / 4;margin:0 var(--editor-margem) 0 var(--editor-espaco);border:1px solid var(--editor-border,#e4ddd6);border-top:0;border-radius:0 0 var(--editor-raio-cards) var(--editor-raio-cards)}
   :root[data-bancada="sim"][data-modo-latex="sim"] .app{grid-template-columns:52px var(--ui-painel-esq) max(280px,var(--latex-col,50%)) minmax(0,1fr)}
   :root[data-bancada="sim"][data-modo-latex="sim"][data-painel-esq="recolhido"] .app{grid-template-columns:52px 0 max(280px,var(--latex-col,50%)) minmax(0,1fr)}
  }

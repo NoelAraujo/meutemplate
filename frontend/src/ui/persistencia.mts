@@ -514,7 +514,7 @@ function definirEstado(novo: EstadoSalvamento, detalhe = ''): void {
     offline: motivoOffline,
     permissao: motivoIndisponivel(),
   };
-  $('projeto-chip').title = `${dicas[novo]}${projeto?.revisao ? `\nRevisão ${projeto.revisao}` : ''}`
+  $('projeto-chip').title = `${projeto ? projeto.id + '\n' : ''}${dicas[novo]}${projeto?.revisao ? `\nRevisão ${projeto.revisao}` : ''}`
     + '\n\nClique para abrir a janela de projetos (Ctrl+O).';
 }
 
