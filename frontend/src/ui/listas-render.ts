@@ -154,7 +154,7 @@ export function linhaDeBloco({ b, ordem, ctx, citadas }: {
   const nomeBloco = b!.tipo === TIPO_BLOCO.PRANCHA && ctx.estiloId !== 'artbook'
     ? 'Figura composta' : def.label;
   li.innerHTML = `<span class="ord" title="Arraste para mover">${ordem}</span>`
-    + `<span class="rot">${b!.dados?._oculto === true ? '<span class="marca marca-oculto" title="Não aparece na folha nem na impressão">oculto</span> ' : ''}${marcaMaterial(b!)}${marca} <b>${esc(nomeBloco)}</b> <span>${esc(resumo)}</span></span>`
+    + `<span class="rot">${b!.dados?._oculto === true ? '<span class="marca marca-oculto" title="Não aparece na folha nem na impressão">oculto</span> ' : ''}${marcaMaterial(b!)}${marca} ${b!.tipo === TIPO_BLOCO.REFERENCIA ? '' : `<b>${esc(nomeBloco)}</b> `}<span>${esc(resumo)}</span></span>`
     + ACOES_DA_LINHA;
   // A prancha abre a sublista das células dela embaixo do próprio nome.
   if (b!.tipo === TIPO_BLOCO.PRANCHA) li.appendChild(listaDeCelulas(b!, ctx));

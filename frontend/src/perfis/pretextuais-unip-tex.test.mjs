@@ -95,6 +95,16 @@ test('a folha de aprovação traz a banca com as três linhas de assinatura', ()
   assert.ok(semBanca.includes('Nome e titulação do(a) examinador(a)'));
 });
 
+test('epígrafe e dedicatória ficam no pé da metade direita, sem centralizar a folha', () => {
+  const tex = texDosPretextuaisUnip(DADOS);
+  const epi = tex.slice(tex.indexOf('Se vi mais longe.'));
+  assert.ok(epi.startsWith('Se vi mais longe.'), 'a citação entra na minipage');
+  assert.equal(epi.includes('\\vspace*{\\fill}'), false, 'o segundo fill centralizava a epígrafe');
+  assert.ok(epi.includes('\\vspace*{5mm}'), 'o bloco para a 25 mm da borda');
+  assert.ok(tex.includes('\\begin{minipage}{80mm}\\raggedleft Se vi mais longe.'));
+  assert.ok(tex.includes('\\begin{minipage}{80mm}\\raggedleft Aos amigos.'));
+});
+
 test('o rótulo das palavras-chave é da FOLHA: Palavras-chave no resumo, Keywords no abstract', () => {
   const tex = texDosPretextuaisUnip(DADOS);
   assert.ok(tex.includes('\\textbf{Palavras-chave:} Cupim; Controle.'));

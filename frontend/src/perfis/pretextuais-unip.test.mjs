@@ -76,3 +76,25 @@ test('as listas e o sumário da UNIP saem com as classes medidas no template', (
   const sumario = comRef.find((p) => p.id === 'sumario').paginaEspecial.html;
   assert.match(sumario, /<li data-ref-id="__referencias"><span class="unip-lista-texto">REFERÊNCIAS<\/span>/);
 });
+
+// Guia UNIP 3.2.1.14: o sumário começa no anverso e, se não couber, conclui
+// no verso — sem cortar a última linha na borda da folha.
+test('sumário longo continua na folha seguinte, sem forçar outro anverso', () => {
+  const blocks = Array.from({ length: 40 }, (_, i) => ({
+    id: `s${i}`, tipo: 'secao', dados: { titulo: `Seção ${i}` },
+  }));
+  const numeros = new Map(blocks.map((b, i) => [b.id, `1.${i + 1}`]));
+  const paginas = gerarPaginasPretextuaisUnip({
+    blocks, numeros, dados: { autores: ['A'] }, temReferencias: false,
+  });
+  const sumarios = paginas.filter((p) => p.id === 'sumario' || p.id.startsWith('sumario-'));
+  assert.equal(sumarios.length, 2);
+  assert.equal(sumarios[0].paginaEspecial.paridadeAlvo, 'impar');
+  assert.equal(sumarios[1].paginaEspecial.paridadeAlvo, 'qualquer');
+  assert.match(sumarios[0].paginaEspecial.html, /<h1 class="unip-lista-titulo">SUMÁRIO<\/h1>/);
+  assert.equal(sumarios[1].paginaEspecial.html.includes('SUMÁRIO'), false);
+  assert.match(sumarios[0].paginaEspecial.html, /Seção 0/);
+  assert.equal(sumarios[0].paginaEspecial.html.includes('Seção 28'), false);
+  assert.match(sumarios[1].paginaEspecial.html, /Seção 28/);
+  assert.match(sumarios[1].paginaEspecial.html, /Seção 39/);
+});

@@ -102,14 +102,14 @@ function campoPalavrasChave(id: string, campo: string, valor: unknown, dica: str
     .replace('class="pretextual-editavel"', 'class="pretextual-editavel unip-campo-palavras-chave" data-pretextual-uma-linha="true" aria-label="Palavras-chave; clique para editar"');
 }
 
-function pagina(id: string, blocoId: string, html: string, classes = ''): PaginaPretextualUnip {
+function pagina(id: string, blocoId: string, html: string, classes = '', paridadeAlvo?: string): PaginaPretextualUnip {
   return {
     id,
     paginaEspecial: {
       id, titulo: `TCC UNIP · ${id}`, html, classes, blocoId,
       semFolio: true,
       contaFolha: !['capa', 'ficha-catalografica'].includes(id),
-      paridadeAlvo: id === 'ficha-catalografica' ? 'par' : 'impar',
+      paridadeAlvo: paridadeAlvo ?? (id === 'ficha-catalografica' ? 'par' : 'impar'),
     },
   };
 }
@@ -145,6 +145,60 @@ function linhaLista(entrada: EntradaListaUnip, ref = ''): string {
     + `<b class="unip-lista-pagina"${destino}></b></li>`;
 }
 
+/** Itens da primeira folha (com o título) e das seguintes, fora do navegador. */
+const ITENS_LISTA_PRIMEIRA = 28;
+const ITENS_LISTA_SEGUINTE = 32;
+
+/**
+ * Parte a lista pela altura real da mancha. Sem navegador, usa um teto
+ * conservador: a folha com título cabe ~30 linhas de 21,67 pt em 247 mm, e
+ * a continuação um pouco mais. O guia (3.2.1.14) conclui o sumário no verso.
+ */
+function gruposLista(linhasHtml: string[], classesUl: string, titulo: string): string[][] {
+  const fallback = (): string[][] => {
+    const grupos: string[][] = [];
+    if (!linhasHtml.length) return grupos;
+    grupos.push(linhasHtml.slice(0, ITENS_LISTA_PRIMEIRA));
+    for (let i = ITENS_LISTA_PRIMEIRA; i < linhasHtml.length; i += ITENS_LISTA_SEGUINTE) {
+      grupos.push(linhasHtml.slice(i, i + ITENS_LISTA_SEGUINTE));
+    }
+    return grupos;
+  };
+  if (typeof globalThis.document?.body?.append !== 'function') return fallback();
+  const papel = document.createElement('section');
+  papel.className = 'papel papel-pretextual';
+  papel.style.cssText = 'position:fixed;left:-10000px;top:0;';
+  const article = document.createElement('article');
+  article.className = 'pagina-pretextual unip-lista-pagina';
+  const heading = document.createElement('h1');
+  heading.className = 'unip-lista-titulo';
+  heading.textContent = titulo;
+  const lista = document.createElement('ul');
+  lista.className = classesUl;
+  article.append(heading, lista);
+  papel.append(article);
+  document.body.append(papel);
+  try {
+    const caixa = papel.getBoundingClientRect();
+    if (caixa.height < 100) return fallback();
+    const fim = caixa.bottom - 20 * 96 / 25.4;
+    const grupos: string[][] = [[]];
+    for (const entrada of linhasHtml) {
+      lista.insertAdjacentHTML('beforeend', entrada);
+      if (lista.getBoundingClientRect().bottom > fim + .5 && grupos.at(-1)!.length) {
+        lista.replaceChildren();
+        heading.remove();
+        grupos.push([]);
+        lista.insertAdjacentHTML('beforeend', entrada);
+      }
+      grupos.at(-1)!.push(entrada);
+    }
+    return grupos;
+  } finally {
+    papel.remove();
+  }
+}
+
 function paginasLista(
   id: string,
   titulo: string,
@@ -152,10 +206,14 @@ function paginasLista(
   classesUl = 'unip-lista',
 ): PaginaPretextualUnip[] {
   if (!linhas.length) return [];
-  const itens = linhas.map((linha) => linhaLista(linha, linha.ref)).join('');
-  return [pagina(id, '',
-    `<h1 class="unip-lista-titulo">${esc(titulo)}</h1><ul class="${classesUl}">${itens}</ul>`,
-    'unip-lista-pagina')];
+  const linhasHtml = linhas.map((linha) => linhaLista(linha, linha.ref));
+  return gruposLista(linhasHtml, classesUl, titulo).map((grupo, i) => pagina(
+    i === 0 ? id : `${id}-${i + 1}`,
+    '',
+    `${i === 0 ? `<h1 class="unip-lista-titulo">${esc(titulo)}</h1>` : ''}<ul class="${classesUl}">${grupo.join('')}</ul>`,
+    i === 0 ? 'unip-lista-pagina' : 'unip-lista-pagina unip-lista-continuacao',
+    i === 0 ? undefined : 'qualquer',
+  ));
 }
 
 function htmlCodigoLista(valor: unknown, campo: string): string {

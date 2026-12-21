@@ -394,7 +394,9 @@ export function montarPaginas({ capitulos, M, registry, avisos, composicao = 'du
         if (frenteVerso) {
           const proximaParidade = (paginas.length + 1) % 2 === 0 ? 'par' : 'impar';
           const alvo = tp.paginaEspecial.paridadeAlvo || 'impar';
-          if (proximaParidade !== alvo) paginas.push({
+          // 'qualquer': a folha segue na próxima, par ou ímpar. O guia UNIP
+          // (3.2.1.14) manda o sumário começar no anverso e concluir no verso.
+          if (alvo !== 'qualquer' && proximaParidade !== alvo) paginas.push({
             itens: [], rodape: [], notas: [], usado: 0, semFolio: true, contaFolha: false, paginaEmBrancoUnip: true,
             nota: { itens: [], rodape: [] }, texto: { itens: [], rodape: [] },
           });
