@@ -267,3 +267,37 @@ Texto do capítulo.
   const doCodigo = codigoParaFolha(medida, lidos, casarLeituras(lidos, reler(escreverArquivo(folha, 'main.tex', fonte(folha, 'main.tex').replace('Primeira', 'Outra')))));
   assert.deepEqual(doCodigo.filter((b) => b.dados.parte).map((b) => [b.dados.parte, b.dados.titulo]), [['PARTE', 'Outra']]);
 });
+
+test('a recusa explica o motivo e aponta a origem sem gravar a tentativa', async () => {
+  const { folha, lidos } = await projeto();
+  const alvo = lidos.find(b => b.dados.texto?.startsWith('Primeiro'));
+  const editada = folha.map(b => b.id === alvo.id ? { ...b, dados: { ...b.dados, texto: 'Outra frase.' } } : b);
+  for (const [ler, motivo] of [
+    [() => { throw new Error('falha de leitura'); }, /não conseguiu ler/u],
+    [() => lidos, /mesmo texto/u],
+    [() => lidos.slice(1), /quantidade de blocos/u],
+  ]) {
+    const r = folhaParaCodigo(editada, lidos, ler);
+    assert.equal(r.mudou, false);
+    assert.deepEqual(r.origemRecusada, alvo.fonte);
+    assert.match(r.avisos[0], motivo);
+    assert.ok(r.avisos[0].includes('cap/um.tex, linha ' + alvo.fonte.linha));
+    assert.equal(fonte(r.blocos, 'cap/um.tex'), UM);
+  }
+});
+
+test('texto com itálico é editável, mas uma fonte compartilhada exige editar o código', async () => {
+  const cap = 'O passeio chamado de \\textit{caminho} passa pelos arcos.\n\n';
+  for (const repetido of [false, true]) {
+    const principal = PRINCIPAL.replace('\\input{cap/um}', '\\input{cap/um}\n'.repeat(repetido ? 2 : 1));
+    const { folha, lidos } = await projeto({ 'main.tex': principal, 'cap/um.tex': cap });
+    const alvo = lidos.find(b => b.dados.texto?.includes('passeio'));
+    const editada = folha.map(b => b.id === alvo.id
+      ? { ...b, dados: { ...b.dados, texto: b.dados.texto.replace('passeio', 'percurso') } } : b);
+    const r = folhaParaCodigo(editada, lidos, reler);
+    assert.equal(r.mudou, !repetido);
+    if (repetido) assert.match(r.avisos[0], /outros trechos/u);
+    else assert.deepEqual(r.avisos, []);
+    assert.equal(fonte(r.blocos, 'cap/um.tex'), repetido ? cap : cap.replace('passeio', 'percurso'));
+  }
+});

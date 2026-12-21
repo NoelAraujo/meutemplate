@@ -134,6 +134,7 @@ def desfazer(pagina):
 def alternar_modo(pagina, ligado):
     atual = pagina.evaluate("() => document.documentElement.dataset.modoLatex === 'sim'")
     if atual != ligado:
+        pagina.wait_for_function("() => !document.querySelector('#modo-latex').disabled")
         pagina.evaluate("() => document.querySelector('#modo-latex').click()")
     pagina.wait_for_function(
         "(v) => (document.documentElement.dataset.modoLatex === 'sim') === v", arg=ligado, timeout=10000)
@@ -262,7 +263,7 @@ def importar(pagina, nome, conteudo, principal, modo):
     pagina.get_by_role('button', name='Arquivo', exact=True).click()
     pagina.wait_for_timeout(250)
     with pagina.expect_file_chooser() as escolha:
-        pagina.locator('.ribbon-ferramenta', has_text='Importar projeto LaTeX').click()
+        pagina.locator('#importar-latex').evaluate('(botao) => botao.click()')
     escolha.value.set_files({'name': nome, 'mimeType': 'application/zip', 'buffer': conteudo})
     pagina.wait_for_selector('#modal-confirmar', state='visible', timeout=60000)
     if 'principal' in pagina.locator('#confirmar-titulo').inner_text():
@@ -342,6 +343,11 @@ def cenario_nativo(navegador):
             '(l) => l.every((e) => !e.open)'), 'a estrutura do arquivo deveria nascer recolhida'
 
         abrir_arquivo(pagina, 'main.tex')
+        pagina.locator('.cm-foldPlaceholder').filter(has_text='Configurações do modelo').click(timeout=5000)
+        original = texto_do_editor(pagina)
+        por_cursor(pagina, 3)
+        pagina.keyboard.insert_text('teste')
+        assert texto_do_editor(pagina) == original, 'foi possível alterar a configuração protegida'
         visivel = pagina.evaluate('''() => [...document.querySelectorAll('.cm-line')].map((e) => e.textContent).join('\\n')''')
         assert '\\documentclass' in visivel, 'o preâmbulo não aparece'
         conferir_editor_limpo(pagina)
@@ -808,7 +814,50 @@ def cenario_lugar(navegador):
     print('OK lugar: F5 devolve a linha e o cursor de cada arquivo')
 
 
+def cenario_sincronizar(navegador):
+    contexto, pagina = abrir_pagina(navegador)
+    try:
+        pagina.evaluate("document.querySelector('#exemplo').click()")
+        esperar(pagina, lambda: 'Radares de curto alcance' in texto_da_folha(pagina), 'o exemplo não carregou', 30000)
+        alternar_modo(pagina, True)
+        botao = pagina.locator('#sincronizar-empilhamento')
+        def sincronizar(ligado):
+            if botao.get_attribute('aria-checked') != str(ligado).lower():
+                botao.evaluate('b => b.click()')
+            assert botao.get_attribute('aria-checked') == str(ligado).lower()
+            pagina.wait_for_timeout(500)
+
+        sincronizar(True)
+        sincronizar(False)
+        abrir_arquivo(pagina, 'capitulos/02-arranjo-linear-de-antenas.tex')
+        pagina.wait_for_timeout(900)
+        folha = pagina.locator('.area')
+        codigo = pagina.locator('.painel-latex-editor .cm-scroller')
+        def topo(el):
+            return el.evaluate('e => Math.round(e.scrollTop)')
+        def rolar(el, fim):
+            el.evaluate('(e, fim) => { e.scrollTop = fim ? e.scrollHeight : 0 }', fim)
+            pagina.wait_for_timeout(550)
+
+        rolar(folha, False)
+        rolar(codigo, True)
+        assert topo(codigo) > 50 and topo(folha) == 0, (topo(codigo), topo(folha))
+        pos = lugar_no_codigo(pagina)['linha']
+        rolar(folha, True)
+        assert topo(folha) > 50 and lugar_no_codigo(pagina)['linha'] == pos, (pos, lugar_no_codigo(pagina))
+        rolar(folha, False)
+        rolar(codigo, False)
+        sincronizar(True)
+        rolar(codigo, True)
+        assert topo(folha) > 50, 'a folha não voltou a acompanhar o código'
+        conferir_sem_erros(pagina)
+        print('OK sincronizar: navegação independente e reativação')
+    finally:
+        contexto.close()
+
+
 CENARIOS = {
+    'sincronizar': cenario_sincronizar,
     'lugar': cenario_lugar,
     'nativo': cenario_nativo,
     'abas': cenario_abas,

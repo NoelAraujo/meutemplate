@@ -9,14 +9,14 @@
 import { campoFaixas, definirFaixas, type DobraPilha, ordenarDobras, grupoTextual, type GrupoTextual, dobrarLatex, nivelTitulo } from './latex-dobras.mts';
 import { contextoNoCursor, opcoesDoContexto, type CatalogoCompletar } from './latex-completar.mts';
 import type { Faixa as FaixaDeBloco } from '../latex/faixas.mts';
-import { Annotation, Compartment, EditorSelection, EditorState, Prec, StateEffect, StateField, Transaction, type Extension, type StateCommand } from '@codemirror/state';
+import { Compartment, EditorSelection, EditorState, Prec, StateEffect, StateField, Transaction, type Extension, type StateCommand } from '@codemirror/state';
 import {
-  Decoration, type DecorationSet, EditorView,
+  Decoration, type DecorationSet, EditorView, WidgetType,
   drawSelection, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers,
 } from '@codemirror/view';
 import { defaultKeymap, indentWithTab, toggleComment } from '@codemirror/commands';
 import {
-  codeFolding, foldable, foldedRanges, foldEffect, unfoldEffect, HighlightStyle, StreamLanguage, bracketMatching, foldGutter, foldKeymap, syntaxHighlighting,
+  codeFolding, foldable, foldedRanges, foldEffect, foldService, unfoldEffect, HighlightStyle, StreamLanguage, bracketMatching, foldGutter, foldKeymap, syntaxHighlighting,
 } from '@codemirror/language';
 import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
 import { gotoLine, openSearchPanel, search, searchKeymap } from '@codemirror/search';
@@ -24,7 +24,9 @@ import { stex } from '@codemirror/legacy-modes/mode/stex';
 import { tags } from '@lezer/highlight';
 import type { Lugar, Lugares } from '../latex/abas.mts';
 
-const externa = Annotation.define<boolean>();
+import { externa, modeloGerado, protegido, protecao } from './latex-protecao.mts';
+import { atualizarAvisos, marcadores } from './latex-marcadores.ts';
+import type { Diagnostico } from './latex-diagnosticos.mts';
 
 /**
  * Trecho que acabou de mudar por causa da folha: ganha uma cor que some sozinha, para quem olha o
@@ -147,11 +149,157 @@ const frasesPt = EditorState.phrases.of({
 const estiloLatex = HighlightStyle.define([
   { tag: tags.comment, color: 'var(--editor-muted,#75685f)', fontStyle: 'italic' },
   { tag: tags.tagName, color: 'var(--editor-accent,#5267d8)' },
+  { tag: tags.typeName, color: 'var(--bib-tipo,#7c3aed)', fontWeight: '700' },
+  { tag: tags.labelName, color: 'var(--editor-accent,#1d57b8)', fontWeight: '650' },
+  { tag: tags.propertyName, color: 'var(--bib-campo,#0f766e)', fontWeight: '500' },
   { tag: tags.atom, color: 'color-mix(in srgb,var(--editor-accent,#5267d8) 42%,#8a4b2f)' },
   { tag: [tags.keyword, tags.number], color: 'color-mix(in srgb,#0c7a4b 72%,var(--editor-text,#241c19))' },
-  { tag: tags.bracket, color: 'color-mix(in srgb,var(--editor-text,#241c19) 72%,var(--editor-accent,#5267d8))' },
+  { tag: tags.bracket, color: 'color-mix(in srgb,var(--editor-muted,#75685f) 78%,var(--editor-text,#241c19))' },
   { tag: tags.special(tags.variableName), color: 'var(--editor-accent,#5267d8)' },
 ]);
+
+/** Tokenizer dedicado para arquivos `.bib` (tipo, chave, campo, valor, comentário). */
+const modoBibtex = StreamLanguage.define<{ esperaChave: boolean; nivel: number }>({
+  startState: () => ({ esperaChave: false, nivel: 0 }),
+  token(stream, state) {
+    if (stream.eatSpace()) return null;
+    if (stream.peek() === '%') {
+      stream.skipToEnd();
+      return 'comment';
+    }
+    if (stream.match(/^@[a-zA-Z]+/)) {
+      state.esperaChave = true;
+      return 'typeName';
+    }
+    const ch = stream.peek();
+    if (ch === '{' || ch === '(') {
+      stream.next();
+      state.nivel += 1;
+      return 'bracket';
+    }
+    if (ch === '}' || ch === ')') {
+      stream.next();
+      state.nivel = Math.max(0, state.nivel - 1);
+      state.esperaChave = false;
+      return 'bracket';
+    }
+    if (ch === ',' || ch === '=') {
+      stream.next();
+      state.esperaChave = false;
+      return 'bracket';
+    }
+    if (state.esperaChave) {
+      if (stream.match(/^[^,\s})]+/)) {
+        state.esperaChave = false;
+        return 'labelName';
+      }
+    }
+    if (state.nivel === 1 && stream.match(/^[a-zA-Z][a-zA-Z0-9_-]*(?=\s*=)/)) {
+      return 'propertyName';
+    }
+    if (stream.match(/^\d+(?:--\d+)?(?=\s*[,}])/) || stream.match(/^\d{4}(?=\s*[,}])/)) {
+      return 'number';
+    }
+    if (!stream.match(/^[^@{}(),=%\s]+/)) stream.next();
+    return null;
+  },
+});
+
+/** Dobra cada entrada `@tipo{chave, ...}` do `.bib` até seu fechamento `}`. */
+const dobrarBibtex = foldService.of((state, lineStart, lineEnd) => {
+  const textoLinha = state.doc.sliceString(lineStart, lineEnd);
+  if (!/^\s*@[a-zA-Z]+\s*[{(]/u.test(textoLinha)) return null;
+  const linhaInicial = state.doc.lineAt(lineStart).number;
+  let nivel = 0;
+  let abriu = false;
+  for (let n = linhaInicial; n <= state.doc.lines; n += 1) {
+    const l = state.doc.line(n);
+    for (let i = 0; i < l.text.length; i += 1) {
+      const c = l.text[i];
+      if (c === '\\') { i += 1; continue; }
+      if (c === '%') break;
+      if (c === '{' || c === '(') { nivel += 1; abriu = true; }
+      else if (c === '}' || c === ')') {
+        nivel -= 1;
+        if (abriu && nivel <= 0) {
+          return n > linhaInicial ? { from: lineEnd, to: l.to } : null;
+        }
+      }
+    }
+  }
+  return null;
+});
+
+/** Widget inline exibido ao lado de `@tipo{chave,` com contagem de citações e cópia rápida. */
+class BadgeCitacaoBib extends WidgetType {
+  readonly chave: string;
+  readonly qtd: number;
+  constructor(chave: string, qtd: number) {
+    super();
+    this.chave = chave;
+    this.qtd = qtd;
+  }
+  eq(outro: BadgeCitacaoBib): boolean {
+    return outro.chave === this.chave && outro.qtd === this.qtd;
+  }
+  toDOM(): HTMLElement {
+    const wrap = document.createElement('span');
+    wrap.className = 'cm-bib-meta';
+    const selo = document.createElement('span');
+    selo.className = this.qtd > 0 ? 'cm-bib-pill cm-bib-pill-ok' : 'cm-bib-pill cm-bib-pill-warn';
+    selo.textContent = this.qtd > 0 ? `${this.qtd}× citada` : 'não citada';
+    const copiar = document.createElement('button');
+    copiar.type = 'button';
+    copiar.className = 'cm-bib-copy';
+    copiar.textContent = 'Copiar \\cite';
+    copiar.title = `Copiar \\cite{${this.chave}}`;
+    copiar.onmousedown = (e) => e.preventDefault();
+    copiar.onclick = (e) => {
+      e.stopPropagation();
+      void navigator.clipboard?.writeText(`\\cite{${this.chave}}`).catch(() => undefined);
+      copiar.textContent = 'Copiado ✓';
+      window.setTimeout(() => { if (copiar.isConnected) copiar.textContent = 'Copiar \\cite'; }, 1200);
+    };
+    wrap.append(selo, copiar);
+    return wrap;
+  }
+  ignoreEvent(): boolean { return true; }
+}
+
+const definirCitacoesBib = StateEffect.define<ReadonlyMap<string, number> | null>();
+
+function construirBadgesBib(doc: EditorState['doc'], contagens: ReadonlyMap<string, number> | null): DecorationSet {
+  if (!contagens) return Decoration.none;
+  const widgets = [];
+  for (let n = 1; n <= doc.lines; n += 1) {
+    const linha = doc.line(n);
+    const m = /^\s*@[a-zA-Z]+\s*[{(]\s*([^,\s})]+)\s*,?/u.exec(linha.text);
+    if (!m) continue;
+    const chave = m[1];
+    widgets.push(Decoration.widget({
+      widget: new BadgeCitacaoBib(chave, contagens.get(chave) ?? 0),
+      side: 1,
+    }).range(linha.to));
+  }
+  return Decoration.set(widgets, true);
+}
+
+const badgesBib = StateField.define<{ contagens: ReadonlyMap<string, number> | null; decos: DecorationSet }>({
+  create: () => ({ contagens: null, decos: Decoration.none }),
+  update(atual, tr) {
+    let contagens = atual.contagens;
+    let mudou = false;
+    for (const ef of tr.effects) {
+      if (ef.is(definirCitacoesBib)) { contagens = ef.value; mudou = true; }
+    }
+    if (!contagens) return mudou ? { contagens: null, decos: Decoration.none } : atual;
+    if (mudou || tr.docChanged) {
+      return { contagens, decos: construirBadgesBib(tr.state.doc, contagens) };
+    }
+    return atual;
+  },
+  provide: (campo) => EditorView.decorations.from(campo, (v) => v.decos),
+});
 
 const tema = EditorView.theme({
   '&': { height: '100%', color: 'var(--editor-text,#241c19)', backgroundColor: 'transparent', fontSize: '13px' },
@@ -160,7 +308,7 @@ const tema = EditorView.theme({
   '.cm-content': { padding: '8px 0 28px', caretColor: 'var(--editor-text,#241c19)' },
   '.cm-line': { padding: '0 16px 0 6px' },
   '.cm-gutters': { color: 'var(--editor-muted)', border: 'none', backgroundColor: 'transparent' },
-  '.cm-lineNumbers .cm-gutterElement': { padding: '0 8px 0 10px' },
+  '.cm-lineNumbers .cm-gutterElement': { padding: '0 5px 0 10px' },
   '.cm-activeLine': { backgroundColor: 'color-mix(in srgb,var(--editor-accent,#5267d8) 9%,transparent)' },
   '.cm-activeLineGutter': { color: 'var(--editor-text)', fontWeight: '650', backgroundColor: 'transparent' },
   '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground': {
@@ -187,17 +335,134 @@ const tema = EditorView.theme({
   '.cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]': { color: 'var(--editor-text,#241c19)', backgroundColor: 'var(--editor-selected,#e4e8fb)' },
   '.cm-completionDetail': { marginLeft: '1em', fontStyle: 'normal', color: 'var(--editor-muted,#75685f)' },
   '.cm-panels': {
-    color: 'var(--editor-text,#241c19)', backgroundColor: 'color-mix(in srgb,var(--editor-panel,#f7f5f2) 88%,var(--editor-text,#241c19))',
-    borderBottom: '1px solid color-mix(in srgb,var(--editor-muted,#75685f) 30%,transparent)', fontSize: '12px',
+    color: 'var(--editor-text,#241c19)',
+    backgroundColor: 'var(--editor-panel,#f7f5f2)',
+    borderBottom: '1px solid var(--editor-border,#e4ddd6)',
+    fontFamily: '"Hanken Grotesk","Segoe UI",system-ui,sans-serif',
+    fontSize: '12px',
+  },
+  '.cm-panels-top': { borderBottom: '1px solid var(--editor-border,#e4ddd6)' },
+  '.cm-panel.cm-search': {
+    position: 'relative',
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: '6px',
+    padding: '8px 38px 8px 10px',
+    backgroundColor: 'transparent',
+  },
+  '.cm-panel.cm-search br': {
+    flexBasis: '100%',
+    height: '0',
+    margin: '0',
   },
   '.cm-panels input, .cm-panels button': { font: 'inherit', fontSize: '12px' },
-  '.cm-textfield': {
-    color: 'var(--editor-text,#241c19)', backgroundColor: 'transparent',
-    border: '1px solid color-mix(in srgb,var(--editor-muted,#75685f) 45%,transparent)', borderRadius: '4px', padding: '2px 6px',
+  '.cm-panel.cm-search .cm-textfield': {
+    boxSizing: 'border-box',
+    height: '26px',
+    minWidth: '160px',
+    maxWidth: '240px',
+    flex: '1 1 170px',
+    margin: '0',
+    padding: '0 8px',
+    color: 'var(--editor-text,#241c19)',
+    backgroundColor: 'var(--editor-ribbon,#fff)',
+    border: '1px solid var(--editor-border,#dce3ed)',
+    borderRadius: '5px',
+    outline: 'none',
   },
-  '.cm-button': {
-    color: 'var(--editor-text,#241c19)', backgroundImage: 'none', backgroundColor: 'transparent',
-    border: '1px solid color-mix(in srgb,var(--editor-muted,#75685f) 45%,transparent)', borderRadius: '4px', cursor: 'pointer',
+  '.cm-panel.cm-search .cm-textfield:focus': {
+    borderColor: 'var(--editor-accent,#5267d8)',
+    boxShadow: '0 0 0 2px color-mix(in srgb,var(--editor-accent,#5267d8) 18%,transparent)',
+  },
+  '.cm-panel.cm-search .cm-button': {
+    boxSizing: 'border-box',
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: '26px',
+    minHeight: '26px',
+    margin: '0',
+    padding: '0 9px',
+    color: 'var(--editor-text,#241c19)',
+    backgroundImage: 'none',
+    backgroundColor: 'var(--editor-ribbon,#fff)',
+    border: '1px solid var(--editor-border,#dce3ed)',
+    borderRadius: '5px',
+    fontWeight: '500',
+    lineHeight: '1',
+    cursor: 'pointer',
+    whiteSpace: 'nowrap',
+  },
+  '.cm-panel.cm-search .cm-button:hover': {
+    backgroundColor: 'var(--editor-selected,#e7ecf2)',
+    borderColor: 'color-mix(in srgb,var(--editor-accent,#5267d8) 45%,var(--editor-border,#dce3ed))',
+  },
+  '.cm-panel.cm-search label': {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '5px',
+    height: '26px',
+    margin: '0',
+    padding: '0 8px',
+    border: '1px solid transparent',
+    borderRadius: '5px',
+    color: 'var(--editor-muted,#5c697a)',
+    fontSize: '11.5px',
+    lineHeight: '1',
+    cursor: 'pointer',
+    userSelect: 'none',
+    whiteSpace: 'nowrap',
+  },
+  '.cm-panel.cm-search label:hover': {
+    color: 'var(--editor-text,#241c19)',
+    backgroundColor: 'color-mix(in srgb,var(--editor-text,#241c19) 6%,transparent)',
+  },
+  '.cm-panel.cm-search label:has(input:checked)': {
+    color: 'var(--editor-text,#241c19)',
+    backgroundColor: 'var(--editor-selected,#e7ecf2)',
+    borderColor: 'color-mix(in srgb,var(--editor-accent,#5267d8) 38%,transparent)',
+  },
+  '.cm-panel.cm-search input[type=checkbox]': {
+    appearance: 'auto',
+    width: '13px',
+    height: '13px',
+    minWidth: '13px',
+    minHeight: '13px',
+    margin: '0',
+    padding: '0',
+    border: '0',
+    borderRadius: '3px',
+    background: 'transparent',
+    accentColor: 'var(--editor-accent,#5267d8)',
+    cursor: 'pointer',
+  },
+  '.cm-panel.cm-search input[type=checkbox]::before, .cm-panel.cm-search input[type=checkbox]::after': {
+    display: 'none',
+  },
+  '.cm-panel.cm-search button[name=close]': {
+    position: 'absolute',
+    top: '8px',
+    right: '8px',
+    display: 'grid',
+    placeItems: 'center',
+    width: '26px',
+    height: '26px',
+    minWidth: '26px',
+    minHeight: '26px',
+    margin: '0',
+    padding: '0',
+    border: '0',
+    borderRadius: '5px',
+    backgroundColor: 'transparent',
+    color: 'var(--editor-muted,#5c697a)',
+    fontSize: '16px',
+    lineHeight: '1',
+    cursor: 'pointer',
+  },
+  '.cm-panel.cm-search button[name=close]:hover': {
+    backgroundColor: 'var(--editor-selected,#e7ecf2)',
+    color: 'var(--editor-text,#241c19)',
   },
   '.cm-selecao-folha': {
     borderRadius: '2px', backgroundColor: 'color-mix(in srgb,var(--editor-accent,#5267d8) 32%,transparent)',
@@ -206,6 +471,50 @@ const tema = EditorView.theme({
   '.cm-searchMatch': { backgroundColor: 'color-mix(in srgb,#f2b705 35%,transparent)' },
   '.cm-searchMatch-selected': { backgroundColor: 'color-mix(in srgb,#f2b705 70%,transparent)' },
   '.cm-cursor': { borderLeftColor: 'var(--editor-text,#241c19)' },
+  '.cm-bib-meta': {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '6px',
+    marginLeft: '10px',
+    fontFamily: '"Hanken Grotesk","Segoe UI",system-ui,sans-serif',
+    verticalAlign: 'middle',
+  },
+  '.cm-bib-pill': {
+    fontSize: '11px',
+    fontWeight: '600',
+    lineHeight: '1.35',
+    padding: '1px 7px',
+    borderRadius: '999px',
+    border: '1px solid transparent',
+  },
+  '.cm-bib-pill-ok': {
+    backgroundColor: 'color-mix(in srgb,#16a34a 12%,var(--editor-ribbon,#fff))',
+    color: 'color-mix(in srgb,#15803d 88%,var(--editor-text,#241c19))',
+    borderColor: 'color-mix(in srgb,#16a34a 30%,var(--editor-border,#dce3ed))',
+  },
+  '.cm-bib-pill-warn': {
+    backgroundColor: 'color-mix(in srgb,#d97706 12%,var(--editor-ribbon,#fff))',
+    color: 'color-mix(in srgb,#b45309 88%,var(--editor-text,#241c19))',
+    borderColor: 'color-mix(in srgb,#d97706 32%,var(--editor-border,#dce3ed))',
+  },
+  '.cm-bib-copy': {
+    fontFamily: 'inherit',
+    fontSize: '11px',
+    fontWeight: '500',
+    lineHeight: '1',
+    minHeight: '20px',
+    padding: '2px 7px',
+    borderRadius: '5px',
+    border: '1px solid var(--editor-border,#dce3ed)',
+    backgroundColor: 'var(--editor-panel,#f8fafc)',
+    color: 'var(--editor-muted,#5c697a)',
+    cursor: 'pointer',
+  },
+  '.cm-bib-copy:hover': {
+    borderColor: 'var(--editor-accent,#5267d8)',
+    color: 'var(--editor-accent,#5267d8)',
+    backgroundColor: 'var(--editor-selected,#e7ecf2)',
+  },
   '.cm-recem-editado': {
     borderRadius: '3px',
     backgroundColor: 'color-mix(in srgb,#f2b705 42%,transparent)',
@@ -228,7 +537,9 @@ export interface EditorLatex {
   aoSeguir(fn: (pos: number) => void): void;
   aoRolar(fn: (pos: number) => void): void;
   /** Abre outro arquivo, no cursor e na rolagem em que a pessoa o deixou. */
-  abrir(caminho: string, texto: string, faixas: readonly FaixaDeBloco[]): void;
+  diagnosticos(itens: Diagnostico[]): void;
+  removerDiagnostico(d: Diagnostico): void;
+  abrir(caminho: string, texto: string, faixas: readonly FaixaDeBloco[], gerado?: boolean): void;
   /** Onde a pessoa está em cada arquivo; `atual` é o nome de hoje do arquivo aberto. */
   lugares(atual: string): Lugares;
   definirLugares(lugares: Lugares): void;
@@ -254,6 +565,8 @@ export interface EditorLatex {
   aoAndarCursor(fn: (mouse: boolean) => void): void;
   /** BibTeX colado: devolve o texto que entra no lugar (as chaves) ou `null` para colar como veio. */
   aoColarBibtex(fn: (texto: string, antesDoCursor: string) => string | null): void;
+  /** Atualiza os badges inline de contagem de citações quando um `.bib` está aberto. */
+  definirContagemCitacoes(contagens: ReadonlyMap<string, number> | null): void;
 }
 
 export function criarEditorLatex(host: HTMLElement, aoMudar: (antes: EditorState, depois: EditorState) => void): EditorLatex {
@@ -282,9 +595,10 @@ export function criarEditorLatex(host: HTMLElement, aoMudar: (antes: EditorState
   let pilhas: DobraPilha[] = [];
   let mudouDobra: (pos: number, fechada: boolean, grupo?: GrupoTextual, capitulo?: string) => void = () => undefined;
   const extensoes: Extension[] = [
-    ordenarDobras,
+    protecao, ordenarDobras,
     codeFolding({
       preparePlaceholder: (estado, faixa) => {
+        if (!faixa.from && faixa.to === estado.field(protegido)) return '🔒 Configurações do modelo · ' + estado.doc.lineAt(faixa.to).number;
         const inicio = estado.doc.lineAt(faixa.from);
         return estado.doc.lineAt(faixa.to).number - inicio.number + (faixa.from === inicio.from ? 1 : 0);
       },
@@ -292,7 +606,7 @@ export function criarEditorLatex(host: HTMLElement, aoMudar: (antes: EditorState
         const botao = document.createElement('button');
         botao.type = 'button';
         botao.className = 'cm-foldPlaceholder';
-        botao.textContent = '… ' + linhas + (linhas === 1 ? ' linha' : ' linhas');
+        botao.textContent = (typeof linhas === 'string' ? '' : '… ') + linhas + (linhas === 1 ? ' linha' : ' linhas');
         botao.title = 'Expandir trecho';
         botao.onclick = abrir;
         return botao;
@@ -319,8 +633,8 @@ export function criarEditorLatex(host: HTMLElement, aoMudar: (antes: EditorState
         if (grupo || nivelTitulo(titulo) === 1) mudouDobra(pos, depois.has(pos), grupo);
       }
     }),
-    lineNumbers(), EditorView.lineWrapping, campoFaixas, selecaoFolha, editados, highlightActiveLine(), highlightActiveLineGutter(), drawSelection(),
-    closeBrackets(), bracketMatching(), foldGutter({ openText: '▾', closedText: '▸' }), dobrarLatex, comentarioLatex,
+    lineNumbers(), marcadores, EditorView.lineWrapping, campoFaixas, selecaoFolha, editados, badgesBib, highlightActiveLine(), highlightActiveLineGutter(), drawSelection(),
+    closeBrackets(), bracketMatching(), foldGutter({ openText: '▾', closedText: '▸' }), dobrarLatex, dobrarBibtex, comentarioLatex,
     search({ top: true }), frasesPt, teclasLatex,
     autocompletion({ override: [completar], icons: false, maxRenderedOptions: 40 }),
     keymap.of([...completionKeymap, ...closeBracketsKeymap, ...searchKeymap, ...foldKeymap, ...defaultKeymap, indentWithTab]),
@@ -452,14 +766,33 @@ export function criarEditorLatex(host: HTMLElement, aoMudar: (antes: EditorState
     },
     faixas: () => view.state.field(campoFaixas),
     definirFaixas: (faixas) => view.dispatch({ effects: definirFaixas.of(faixas), annotations: externa.of(true) }),
-    abrir(caminho, novo, faixas) {
+    diagnosticos(itens) { view.dispatch({ effects: atualizarAvisos.of(itens) }); },
+    removerDiagnostico(d) {
+      const { state } = view;
+      if (d.de < 0 || d.ate > state.doc.length || d.de >= d.ate) return;
+      const linha = state.doc.lineAt(d.de);
+      const to = linha.to === d.ate && linha.to < state.doc.length ? linha.to + 1 : d.ate;
+      view.dispatch({ changes: { from: d.de, to }, userEvent: 'delete' });
+    },
+    abrir(caminho, novo, faixas, gerado = false) {
       if (aberto) lugares.set(aberto, lugarAtual());
       aberto = caminho;
       const lugar = lugares.get(caminho);
+      const ehBib = /\.bib$/iu.test(caminho);
+      const extLinguagem = ehBib
+        ? modoBibtex
+        : /\.(?:tex|ltx|sty|cls|bst|bbx|cbx|clo|def|cfg|tikz|pgf)$/iu.test(caminho)
+          ? StreamLanguage.define(stex)
+          : [];
       view.dispatch({
         changes: { from: 0, to: view.state.doc.length, insert: novo },
         selection: { anchor: Math.min(lugar?.cursor ?? 0, novo.length) },
-        effects: [limparEditados.of(null), definirFaixas.of(faixas), linguagem.reconfigure(/\.(?:tex|ltx|sty|cls|bib|bst|bbx|cbx|clo|def|cfg|tikz|pgf)$/iu.test(caminho) ? StreamLanguage.define(stex) : [])],
+        effects: [
+          limparEditados.of(null),
+          definirFaixas.of(faixas),
+          modeloGerado.of(gerado), linguagem.reconfigure(extLinguagem),
+          ...(ehBib ? [] : [definirCitacoesBib.of(null)]),
+        ],
         annotations: [externa.of(true), Transaction.addToHistory.of(false)],
       });
       // À parte: junto da troca, o CodeMirror limitaria o destino ao tamanho do texto anterior.
@@ -521,5 +854,8 @@ export function criarEditorLatex(host: HTMLElement, aoMudar: (antes: EditorState
     aoAndarCursor: (fn) => { andou = fn; },
     aoColarBibtex: (fn) => { colarBibtex = fn; },
     catalogo: (fn) => { catalogo = fn; },
+    definirContagemCitacoes: (contagens) => {
+      view.dispatch({ effects: definirCitacoesBib.of(contagens), annotations: [externa.of(true)] });
+    },
   };
 }

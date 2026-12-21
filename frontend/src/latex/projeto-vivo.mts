@@ -296,7 +296,7 @@ function diferencasDeTexto(velho: BlocoDaFolha, novo: BlocoDaFolha): Diferenca[]
   return entrada.length ? entrada : todas;
 }
 
-export interface ResultadoFolha<T> { blocos: T[]; lidos: BlocoLido[]; avisos: string[]; recusados: string[]; mudou: boolean }
+export interface ResultadoFolha<T> { origemRecusada?: FonteLinha; blocos: T[]; lidos: BlocoLido[]; avisos: string[]; recusados: string[]; mudou: boolean }
 
 const MAX_TENTATIVAS = 60;
 
@@ -314,21 +314,32 @@ export function folhaParaCodigo<T extends BlocoDaFolha>(
   const recusados: string[] = [];
   let mudou = false;
   let tentativas = 0;
+  let origemRecusada: FonteLinha | undefined;
   const naFolha = new Map(folha.map((bloco) => [bloco.id, bloco]));
   const fonteDe = (arquivo: string): string => arquivosDoProjeto(blocos).get(arquivo)?.texto ?? '';
   const temCapitulos = [...arquivosDoProjeto(blocos).values()].some((a) => /^[^%\n]*\\chapter\b/mu.test(a.texto ?? ''));
 
-  const aplicar = (trocas: Troca[], conferir: (novos: BlocoLido[]) => boolean): boolean => {
-    if (!trocas.length || tentativas >= MAX_TENTATIVAS) return false;
+  const aplicar = (trocas: Troca[], conferir: (novos: BlocoLido[]) => boolean, falha?: (motivo: string) => void): boolean => {
+    if (!trocas.length) return false;
+    if (tentativas >= MAX_TENTATIVAS) {
+      falha?.('O editor atingiu o limite de verificações nesta atualização.');
+      return false;
+    }
     tentativas += 1;
     let proximos = blocos;
     for (const troca of [...trocas].sort((a, b) => b.de - a.de)) {
       const fonte = arquivosDoProjeto(proximos).get(troca.arquivo)?.texto;
-      if (fonte === undefined) return false;
+      if (fonte === undefined) {
+        falha?.('O arquivo de origem não está disponível.');
+        return false;
+      }
       proximos = escreverArquivo(proximos, troca.arquivo, fonte.slice(0, troca.de) + troca.texto + fonte.slice(troca.ate));
     }
     let novos: BlocoLido[];
-    try { novos = casarLeituras(lidos, reler(proximos)); } catch { return false; }
+    try { novos = casarLeituras(lidos, reler(proximos)); } catch {
+      falha?.('O editor não conseguiu ler o LaTeX após a substituição.');
+      return false;
+    }
     if (!conferir(novos)) return false;
     blocos = proximos;
     lidos = novos;
@@ -393,13 +404,23 @@ export function folhaParaCodigo<T extends BlocoDaFolha>(
   else {
     for (const alvo of alterados) {
       const so = new Set([alvo.id]);
-      const conferir = (novos: BlocoLido[]): boolean => novos.length === lidos.length && restoIgual(novos, so) && leComoNaFolha(novos, alvo);
-      if (aplicar(trocasDe(alvo.id, alvo.difs) ?? [], conferir)) { acertarBibtex(alvo.id); continue; }
+      let motivo = 'O editor não encontrou uma correspondência única para o texto original no código.';
+      const conferir = (novos: BlocoLido[]): boolean => {
+        if (novos.length !== lidos.length) motivo = 'A substituição mudaria a quantidade de blocos do documento.';
+        else if (!restoIgual(novos, so)) motivo = 'A substituição também alteraria outros trechos do documento.';
+        else if (!leComoNaFolha(novos, alvo)) motivo = 'Ao reler o código, o editor não obteve o mesmo texto que você digitou.';
+        else return true;
+        return false;
+      };
+      if (aplicar(trocasDe(alvo.id, alvo.difs) ?? [], conferir, m => { motivo = m; })) { acertarBibtex(alvo.id); continue; }
+      const motivoDaTroca = motivo;
       // Item novo de lista, parágrafo vazio: não há palavra para trocar, então reescreve o bloco.
       const { fonte } = lidos.find((bloco) => bloco.id === alvo.id)!;
       const inteiro = fonte && !DENTRO_DO_PARAGRAFO.has(alvo.atual.tipo) ? latexComum(alvo.atual, temCapitulos) : null;
       if (inteiro && fonte && aplicar([{ arquivo: fonte.arquivo, ...regiaoDoBloco(fonteDe(fonte.arquivo), fonte.linha, alvo.atual.tipo), texto: inteiro }], conferir)) continue;
-      recusar(alvo.chave, 'Esta mudança da folha não coube no .tex. Faça a edição no código.');
+      origemRecusada ??= fonte ?? undefined;
+      const destino = fonte ? ` em ${fonte.arquivo}, linha ${fonte.linha}` : ' no código LaTeX';
+      recusar(alvo.chave, `Alteração da folha não aplicada ao arquivo. ${motivoDaTroca} Edite o trecho${destino}.`);
     }
   }
 
@@ -472,7 +493,7 @@ export function folhaParaCodigo<T extends BlocoDaFolha>(
     recusar(chave, 'A ordem mudou só na folha: não consegui mover o trecho no .tex.');
   });
 
-  return { blocos: blocos as T[], lidos, avisos: [...avisos], recusados, mudou };
+  return { blocos: blocos as T[], lidos, avisos: [...avisos], recusados, mudou, origemRecusada };
 }
 
 /** Onde cada bloco está no arquivo aberto, para ligar o cursor à folha. */

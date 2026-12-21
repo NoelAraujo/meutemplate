@@ -390,9 +390,9 @@ export const MENUS: MenuDaBarra[] = [
             titulo: 'Mantém a primeira folha de Referências como capa dos elementos pós-textuais',
           },
           {
-            id: 'sincronizar-empilhamento', rotulo: 'Sincronizar empilhamento', icone: 'icone-pilha-inicio', papel: 'menuitemcheckbox',
+            id: 'sincronizar-empilhamento', rotulo: 'Sincronizar folha e LaTeX', icone: 'icone-pilha-inicio', papel: 'menuitemcheckbox',
             valor: { id: 'valor-sincronizar-empilhamento', texto: 'Desligado' },
-            titulo: 'Sincronizar pré-textuais, capítulos e pós-textuais entre a folha e o código LaTeX',
+            titulo: 'Vincula rolagem, seleção e empilhamento. Desligue para navegar de forma independente sem interromper as atualizações do conteúdo.',
           },
         ],
       },

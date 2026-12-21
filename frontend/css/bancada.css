@@ -283,8 +283,26 @@
  .painel-latex-pastas{flex:none;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:var(--editor-raio-controle);background:transparent;color:var(--editor-muted,#75685f);cursor:pointer}
  .painel-latex-pastas svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
  .painel-latex-pastas:hover{background:var(--editor-selected);color:var(--editor-text,#241c19)}
+ .latex-ferramentas{position:relative;flex:none}
+ .latex-ferramentas-btn{height:26px;min-height:26px;padding:0 9px;border:1px solid transparent;border-radius:var(--editor-raio-controle,6px);background:transparent;color:var(--editor-muted,#5c697a);font:500 12px/1 "Hanken Grotesk",system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+ .latex-ferramentas-btn:hover,.latex-ferramentas-btn[aria-expanded="true"]{background:var(--editor-selected);color:var(--editor-text,#241c19)}
+ .latex-ferramentas-menu{position:absolute;top:calc(100% + 4px);right:0;z-index:40;min-width:236px;padding:4px;border:1px solid var(--editor-border,#dce3ed);border-radius:8px;background:var(--editor-ribbon,#fff);color:var(--editor-text,#241c19);box-shadow:0 8px 24px rgb(15 23 42 / 14%)}
+ .latex-ferramentas-menu[hidden]{display:none}
+ .latex-ferramentas-menu button{display:block;width:100%;min-height:30px;padding:6px 10px;border:0;border-radius:5px;background:transparent;color:inherit;font:500 12.5px/1.25 "Hanken Grotesk",system-ui,sans-serif;text-align:left;cursor:pointer;white-space:nowrap}
+ .latex-ferramentas-menu button:hover{background:var(--editor-selected)}
+ .bib-confirmar-corpo{display:flex;flex-direction:column;gap:10px;margin:4px 0 6px}
+ .bib-confirmar-metricas{display:flex;flex-wrap:wrap;gap:8px}
+ .bib-metrica{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:12px;border:1px solid var(--editor-border,#dce3ed);background:var(--editor-panel,#f8fafc);color:var(--editor-text,#24364b)}
+ .bib-metrica-remover{border-color:color-mix(in srgb,#dc2626 32%,var(--editor-border,#dce3ed));background:color-mix(in srgb,#dc2626 9%,var(--editor-ribbon,#fff));color:color-mix(in srgb,#b91c1c 85%,var(--editor-text,#24364b))}
+ .bib-metrica-manter{border-color:color-mix(in srgb,#15803d 28%,var(--editor-border,#dce3ed));background:color-mix(in srgb,#15803d 8%,var(--editor-ribbon,#fff));color:color-mix(in srgb,#166534 85%,var(--editor-text,#24364b))}
+ .bib-confirmar-lista{display:flex;flex-wrap:wrap;gap:5px;max-height:150px;overflow-y:auto;padding:8px;border:1px solid var(--editor-border,#dce3ed);border-radius:8px;background:var(--editor-panel,#f8fafc)}
+ .bib-confirmar-chave{padding:2px 7px;border-radius:5px;background:var(--editor-ribbon,#fff);border:1px solid var(--editor-border,#dce3ed);font:500 11.5px/1.35 ui-monospace,"Cascadia Code",monospace;color:var(--editor-text,#24364b)}
+ .bib-confirmar-dica{margin:0;font-size:12px;color:var(--editor-muted,#5c697a)}
+ .bib-confirmar-dica kbd{padding:1px 5px;border:1px solid var(--editor-border,#dce3ed);border-radius:4px;background:var(--editor-panel,#f8fafc);font:500 11px/1 ui-monospace,monospace}
  .painel-latex-aviso{flex:none;position:relative;height:0}
  .painel-latex-estado{position:absolute;right:14px;bottom:10px;z-index:3;max-width:calc(100% - 28px);box-sizing:border-box;padding:6px 10px;border:1px solid var(--editor-border,#e4ddd6);border-radius:6px;background:var(--editor-panel,#f7f5f2);box-shadow:0 3px 12px rgb(22 32 52 / 12%);color:var(--editor-text,#241c19);font-size:12.5px;pointer-events:none}
+ .painel-latex-estado:has(button){overflow-wrap:anywhere;max-height:32vh;overflow:auto;pointer-events:auto;line-height:1.45}
+ .painel-latex-estado button{display:block;margin-top:5px;border:none;padding:0;background:transparent;color:var(--editor-accent,#5267d8);font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
  .painel-latex-estado:empty{padding:0;border:0;box-shadow:none}
  .painel-latex-recompilar{flex:none;height:28px;padding:0 12px;border:1px solid var(--editor-accent,#5267d8);border-radius:6px;background:transparent;color:var(--editor-accent,#5267d8);font:600 13px/1 "Hanken Grotesk",system-ui,sans-serif;cursor:pointer}
  .painel-latex-recompilar:hover{background:var(--editor-selected)}
@@ -316,9 +334,24 @@
  .latex-estrutura>div{max-height:34vh;overflow:auto;padding:0 6px 8px;color:var(--editor-muted,#75685f)}
  .latex-problemas>div{max-height:24vh;overflow:auto;padding:0 6px 8px}
  .latex-problemas summary span{margin-left:4px;color:var(--editor-muted,#75685f)}
- :is(.latex-estrutura,.latex-problemas) button{display:block;width:100%;min-width:0;padding:4px 6px;border:0;border-radius:4px;background:transparent;color:var(--editor-text,#241c19);font:inherit;text-align:left;overflow-wrap:anywhere;cursor:pointer}
+ .latex-problemas-badges{display:inline-flex;flex-wrap:wrap;align-items:center;gap:5px}
+ .prob-badge{display:inline-flex;align-items:center;gap:3px;padding:1px 7px;border-radius:999px;font:600 11px/1.4 "Hanken Grotesk",system-ui,sans-serif;border:1px solid transparent;white-space:nowrap}
+ .prob-erro{background:color-mix(in srgb,#dc2626 12%,var(--editor-ribbon,#fff));color:color-mix(in srgb,#b91c1c 88%,var(--editor-text,#241c19));border-color:color-mix(in srgb,#dc2626 30%,var(--editor-border,#dce3ed))}
+ .prob-aviso{background:color-mix(in srgb,#d97706 13%,var(--editor-ribbon,#fff));color:color-mix(in srgb,#b45309 88%,var(--editor-text,#241c19));border-color:color-mix(in srgb,#d97706 32%,var(--editor-border,#dce3ed))}
+ .prob-revisar{background:color-mix(in srgb,var(--editor-accent,#1d57b8) 12%,var(--editor-ribbon,#fff));color:color-mix(in srgb,var(--editor-accent,#1d57b8) 88%,var(--editor-text,#241c19));border-color:color-mix(in srgb,var(--editor-accent,#1d57b8) 30%,var(--editor-border,#dce3ed))}
+ :is(.latex-estrutura,.latex-problemas) button{display:block;width:100%;min-width:0;padding:5px 7px;border:0;border-radius:6px;background:transparent;color:var(--editor-text,#241c19);font:inherit;text-align:left;overflow-wrap:anywhere;cursor:pointer}
  :is(.latex-estrutura,.latex-problemas) button:hover{background:var(--editor-selected)}
- .latex-problemas small{display:block;color:var(--editor-muted,#75685f)}
+ .latex-problemas small{display:block;margin-top:2px;font:11px/1.3 ui-monospace,"Cascadia Code",monospace;color:var(--editor-muted,#75685f)}
+ .latex-problema-item{display:flex;align-items:center;gap:6px;padding-left:4px;border-left:2px solid transparent;border-radius:4px}
+ .latex-problema-item+.latex-problema-item{margin-top:2px}
+ .latex-problema-erro{border-left-color:color-mix(in srgb,#dc2626 65%,transparent)}
+ .latex-problema-aviso{border-left-color:color-mix(in srgb,#d97706 65%,transparent)}
+ .latex-problema-revisar{border-left-color:color-mix(in srgb,var(--editor-accent,#1d57b8) 65%,transparent)}
+ .latex-problema-item>button:first-child{flex:1 1 auto}
+ .latex-problema-linha{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+ .latex-problema-msg{font-weight:500}
+ .latex-problemas .latex-problema-remover{flex:none;width:auto;padding:3px 8px;border:1px solid var(--editor-border,#dce3ed);border-radius:5px;font-size:11.5px;color:var(--editor-muted,#5c697a)}
+ .latex-problemas .latex-problema-remover:hover{color:var(--editor-text,#241c19);border-color:var(--editor-accent,#5267d8)}
  .latex-contorno-linha{display:flex;align-items:baseline}
  .latex-contorno-linha button[aria-expanded]{flex:0 0 18px;padding:3px;text-align:center}
  .painel-latex-divisor{position:absolute;top:0;right:-3px;bottom:0;width:6px;cursor:col-resize}

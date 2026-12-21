@@ -34,6 +34,7 @@ export interface Resultado {
   avisos: string[]; folhaMudou: boolean; codigoMudou: boolean;
   /** Onde a edição da folha caiu no código. */
   onde?: Trecho;
+  origemRecusada?: FonteLinha;
 }
 /** Fórmula de um projeto compilado antes das marcas: a origem era a linha, que não a identifica. */
 const origemPorLinha = ({ origem }: Posicao): boolean => !!origem && 'ordem' in (origem as object);
@@ -385,7 +386,7 @@ export function criarProjetoVivo(aoChegarImagem: () => void) {
       const r = folhaParaCodigo(st.doc.blocks, lidos, (blocos) => ler(blocos).blocos, recusados);
       for (const chave of r.recusados) recusados.add(chave);
       if (r.mudou) { guardar(r.blocos); fixar(r.lidos); }
-      return { avisos: r.avisos, codigoMudou: r.mudou, folhaMudou, onde: r.mudou ? ondeMudou(antesDaFolha) : undefined };
+      return { avisos: r.avisos, origemRecusada: r.origemRecusada, codigoMudou: r.mudou, folhaMudou, onde: r.mudou ? ondeMudou(antesDaFolha) : undefined };
     },
     /** Depois de desfazer ou trocar de documento. */
     esquecer(): void { vista = null; },
