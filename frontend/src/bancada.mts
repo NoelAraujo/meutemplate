@@ -32,13 +32,13 @@ export const CHAVE_BANCADA = 'artbook-bancada-v1';
 export const LARGURA_ESQ_PADRAO = 280;
 
 /** Menor largura utilizável: abaixo disto os campos não caberiam. */
-export const LARGURA_ESQ_MIN = 260;
+export const LARGURA_ESQ_MIN = 220;
 
 /**
- * Teto do arrasto: 25% do espaço horizontal da bancada. É o que o usuário pediu
- * como limite — a folha nunca perde mais de um quarto da largura para o menu.
+ * Teto do arrasto: 45% do espaço horizontal da bancada, permitindo abrir
+ * Prévias, Estrutura, Elementos, Inspetor ou Aparência com folga.
  */
-export const LARGURA_ESQ_FRACAO_MAX = 0.25;
+export const LARGURA_ESQ_FRACAO_MAX = 0.45;
 
 export type Tema = (typeof TEMA)[keyof typeof TEMA];
 export type Painel = (typeof PAINEL)[keyof typeof PAINEL];

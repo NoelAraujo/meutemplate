@@ -184,15 +184,15 @@ test('a letra do trilho não parte caractere fora do BMP', () => {
 
 // --- largura do painel esquerdo (arrasto da borda) -------------------------
 
-test('o teto do painel esquerdo é 25% do espaço horizontal', () => {
-  assert.equal(limitesPainelEsq(1600).max, 400);
-  assert.equal(LARGURA_ESQ_FRACAO_MAX, 0.25);
+test('o teto do painel esquerdo é 45% do espaço horizontal', () => {
+  assert.equal(limitesPainelEsq(1600).max, 720);
+  assert.equal(LARGURA_ESQ_FRACAO_MAX, 0.45);
   assert.equal(limitesPainelEsq(1600).min, LARGURA_ESQ_MIN);
 });
 
-test('arrastar até o fim não passa de 25% da bancada', () => {
+test('arrastar até o fim não passa de 45% da bancada', () => {
   const estado = redimensionarPainelEsq(BANCADA_PADRAO, 5000, 1600);
-  assert.equal(estado.larguraEsq, 400);
+  assert.equal(estado.larguraEsq, 720);
   assert.equal(estado.larguraEsq, limitesPainelEsq(1600).max);
 });
 
@@ -201,14 +201,14 @@ test('arrastar para trás não some com o painel', () => {
   assert.equal(redimensionarPainelEsq(BANCADA_PADRAO, -800, 1600).larguraEsq, LARGURA_ESQ_MIN);
 });
 
-test('numa bancada estreita o mínimo cede ao teto de 25%', () => {
-  // 800px de bancada: 25% = 200px, abaixo do mínimo de 260px. Sem esta regra o
-  // painel (260) ficaria maior que o próprio limite (200).
-  const { min, max } = limitesPainelEsq(800);
-  assert.equal(max, 200);
-  assert.equal(min, 200);
-  assert.equal(redimensionarPainelEsq(BANCADA_PADRAO, 900, 800).larguraEsq, 200);
-  assert.equal(redimensionarPainelEsq(BANCADA_PADRAO, 0, 800).larguraEsq, 200);
+test('numa bancada estreita o mínimo cede ao teto de 45%', () => {
+  // 400px de bancada: 45% = 180px, abaixo do mínimo de 220px. Sem esta regra o
+  // painel (220) ficaria maior que o próprio limite (180).
+  const { min, max } = limitesPainelEsq(400);
+  assert.equal(max, 180);
+  assert.equal(min, 180);
+  assert.equal(redimensionarPainelEsq(BANCADA_PADRAO, 900, 400).larguraEsq, 180);
+  assert.equal(redimensionarPainelEsq(BANCADA_PADRAO, 0, 400).larguraEsq, 180);
 });
 
 test('a largura pedida é preservada no meio da faixa, sem fração de pixel', () => {

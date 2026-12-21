@@ -147,16 +147,14 @@
                 title="Abrir o painel lateral">›</button>
         <div class="rotulo-vertical">Painel lateral</div>
       </div>
-      <!-- Puxador da borda: arrasta a largura do painel (Estrutura/
-           Inspetor) até 25% do espaço horizontal da bancada. Setas do teclado
-           também mexem; duplo clique volta ao padrão. O estado vive em
-           bancada.mts e este nó é só a alça. -->
-      <div id="divisor-painel-esq" class="divisor-painel-esq" role="separator"
-           tabindex="0" aria-orientation="vertical"
-           aria-controls="paleta lista-blocos inspetor"
-           aria-label="Ajustar a largura do painel"
-           title="Arraste para ajustar a largura do painel (até 25% da tela)"></div>
     </aside>
+    <!-- Puxador da borda: fica fora do <aside> para não rolar com o conteúdo
+         nem disputar espaço com a barra de rolagem do painel esquerdo. -->
+    <div id="divisor-painel-esq" class="divisor-painel-esq" role="separator"
+         tabindex="0" aria-orientation="vertical"
+         aria-controls="paleta lista-blocos inspetor"
+         aria-label="Ajustar a largura do painel"
+         title="Arraste para ajustar a largura do painel (duplo clique restaura o padrão)"></div>
 
     <section class="area" data-carregando>
       <!-- Esqueleto da folha: visível até o editor terminar de subir (ver

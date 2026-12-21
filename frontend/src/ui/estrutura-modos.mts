@@ -396,9 +396,23 @@ export function criarModosEstrutura(opcoes: OpcoesModosEstrutura) {
   });
 
   let obsMiniaturas: IntersectionObserver | null = null;
+  let obsTamanhoGrade: ResizeObserver | null = null;
   let filaMiniaturas: HTMLElement[] = [];
   let agendadoMiniatura: number | null = null;
+  let agendadoEscala: number | null = null;
   const usarIdle = typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function';
+
+  function atualizarEscalasMiniaturas(): void {
+    agendadoEscala = null;
+    if (!elVista) return;
+    for (const slot of elVista.querySelectorAll<HTMLElement>('.estrutura-mini-folha[data-renderizada="1"]')) {
+      const clone = slot.firstElementChild as HTMLElement | null;
+      if (!clone) continue;
+      const larguraOrigem = Number(clone.dataset.larguraOrigem) || 794;
+      const larguraSlot = slot.clientWidth;
+      if (larguraSlot > 0) clone.style.transform = `scale(${(larguraSlot / larguraOrigem).toFixed(4)})`;
+    }
+  }
 
   function drenarFilaMiniaturas(): void {
     agendadoMiniatura = null;
@@ -421,7 +435,13 @@ export function criarModosEstrutura(opcoes: OpcoesModosEstrutura) {
   function desconectarMiniaturas(): void {
     obsMiniaturas?.disconnect();
     obsMiniaturas = null;
+    obsTamanhoGrade?.disconnect();
+    obsTamanhoGrade = null;
     filaMiniaturas = [];
+    if (agendadoEscala !== null) {
+      window.cancelAnimationFrame(agendadoEscala);
+      agendadoEscala = null;
+    }
     if (timerAcompanhar !== null) {
       clearTimeout(timerAcompanhar);
       timerAcompanhar = null;
@@ -448,6 +468,7 @@ export function criarModosEstrutura(opcoes: OpcoesModosEstrutura) {
     clone.classList.add('estrutura-mini-clone');
     clone.style.width = `${larguraOrigem}px`;
     clone.style.height = `${alturaOrigem}px`;
+    clone.dataset.larguraOrigem = String(larguraOrigem);
     clone.style.transform = `scale(${escala.toFixed(4)})`;
     clone.style.transformOrigin = 'top left';
     clone.style.margin = '0';
@@ -526,6 +547,14 @@ export function criarModosEstrutura(opcoes: OpcoesModosEstrutura) {
     }
     elVista!.append(grade);
     acompanharFolha(true);
+
+    if (typeof ResizeObserver !== 'undefined') {
+      obsTamanhoGrade = new ResizeObserver(() => {
+        if (agendadoEscala !== null) return;
+        agendadoEscala = window.requestAnimationFrame(atualizarEscalasMiniaturas);
+      });
+      obsTamanhoGrade.observe(grade);
+    }
 
     const raizScroll = elVista!.closest('.painel') ?? null;
     if (typeof IntersectionObserver !== 'undefined') {

@@ -44,6 +44,7 @@ const elMarca = $('#trilho-marca');
 const elRotulo = $('#trilho-rotulo');
 const elLista = $('#lista-blocos');
 const elBancada = $('.app');
+const elPainelEsq = $('.painel-esq');
 const elDivisorEsq = $('#divisor-painel-esq');
 
 /** Estado da bancada. Só `aplicar()` troca de valor. */
@@ -183,8 +184,8 @@ function ligarArrastoDoDivisor(): void {
 
   elDivisorEsq.addEventListener('pointermove', (e: PointerEvent) => {
     if (!elDivisorEsq!.hasPointerCapture(e.pointerId)) return;
-    const caixa = elBancada!.getBoundingClientRect();
-    agendar(e.clientX - caixa.left, false);
+    const origem = elPainelEsq?.getBoundingClientRect().left ?? elBancada!.getBoundingClientRect().left;
+    agendar(e.clientX - origem, false);
   });
 
   const soltar = (e: PointerEvent): void => {

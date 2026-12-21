@@ -46,11 +46,16 @@
     translateX usam a mesma duração e curva; a folha nunca salta. */
  :root[data-bancada="sim"] .app>.painel-esq{position:absolute;z-index:2;left:52px;top:0;bottom:0;width:var(--ui-painel-esq);transform:translateX(0);transition:transform var(--painel-anim-dur,0ms) var(--painel-anim-curva,ease),visibility 0s linear 0s}
  :root[data-bancada="sim"][data-painel-esq="recolhido"] .app>.painel-esq{transform:translateX(-100%);visibility:hidden;pointer-events:none;transition:transform var(--painel-anim-dur,0ms) var(--painel-anim-curva,ease),visibility 0s linear var(--painel-anim-dur,0ms)}
+ :root[data-bancada="sim"] .app>.divisor-painel-esq{position:absolute;z-index:65;top:0;bottom:0;left:calc(52px + var(--ui-painel-esq) - 4px);right:auto;width:8px;cursor:col-resize;touch-action:none}
+ :root[data-bancada="sim"] .app>.divisor-painel-esq::before{inset:0 3px;width:2px;border-radius:2px}
+ :root[data-bancada="sim"] .app>.divisor-painel-esq::after{display:none}
+ :root[data-bancada="sim"][data-painel-esq="recolhido"] .app>.divisor-painel-esq{display:none}
  :root[data-bancada="sim"] .app>.trilho-foco{position:relative;z-index:70}
 }
 @media screen and (min-width:681px) and (max-width:850px){
  :root[data-bancada="sim"] .app,:root[data-bancada="sim"][data-painel-esq="recolhido"] .app{grid-template-columns:52px 0 0 minmax(0,1fr)}
  :root[data-bancada="sim"] .app>.painel-esq{position:absolute;z-index:60;left:52px;top:0;bottom:0;width:min(278px,calc(100% - 52px));box-shadow:6px 0 18px rgb(24 18 20 / 20%)}
+ :root[data-bancada="sim"] .app>.divisor-painel-esq{display:none}
 }
 @media screen and (max-width:680px){
  :root[data-bancada="sim"] .app,:root[data-bancada="sim"][data-painel-esq="recolhido"] .app{display:block;grid-template-columns:minmax(0,1fr)}

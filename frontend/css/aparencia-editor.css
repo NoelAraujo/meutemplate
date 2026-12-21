@@ -59,7 +59,6 @@
 /* No celular, a navegação da folha não cobre os controles do painel aberto. */
 @media(max-width:850px){html[data-aparencia-aberta="sim"] .nav-paginas{visibility:hidden;pointer-events:none}}
 :root[data-bancada] .aparencia-editor{background:var(--editor-ribbon);color:var(--editor-text)}
-:root[data-aparencia-aberta="sim"] #divisor-painel-esq{visibility:hidden;pointer-events:none}
 
 .aparencia-editor-galeria .aparencia-editor-mini-ribbon{background:var(--editor-ribbon)}
 }
