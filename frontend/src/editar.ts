@@ -337,8 +337,26 @@ export function restaurarCaret(paginas: HTMLElement, p: PontoCaret | null): bool
     range.selectNodeContents(alvo);
     range.collapse(false);
   } else {
+    const atomica = inicio.node.parentElement?.closest('[data-cite],[data-ref],[contenteditable="false"]');
     const marca = inicio.node.parentElement?.closest(p.aposMarca ? '[data-cite],[data-ref],code,b,em,i,u,s' : '[data-cite],[data-ref]');
-    if (marca && marca !== alvo && alvo.contains(marca) && p.offset === p.offsetFim
+    if (atomica && atomica !== alvo && alvo.contains(atomica) && p.offset === p.offsetFim) {
+      const antesNaAtomica = document.createRange();
+      antesNaAtomica.selectNodeContents(atomica);
+      antesNaAtomica.setEnd(inicio.node, inicio.offset);
+      if (!antesNaAtomica.toString().length) {
+        if (atomica.previousSibling instanceof Text) {
+          range.setStart(atomica.previousSibling, atomica.previousSibling.length);
+        } else {
+          range.setStartBefore(atomica);
+        }
+      } else if (atomica.nextSibling instanceof Text) {
+        range.setStart(atomica.nextSibling, 0);
+      } else {
+        const saida = document.createTextNode('\u200b');
+        atomica.after(saida);
+        range.setStart(saida, 1);
+      }
+    } else if (marca && marca !== alvo && alvo.contains(marca) && p.offset === p.offsetFim
         && inicio.node === marca.lastChild && inicio.offset === inicio.node.length) {
       const saida = document.createTextNode('\u200b');
       marca.after(saida);

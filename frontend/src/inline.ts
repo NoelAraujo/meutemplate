@@ -416,13 +416,13 @@ function htmlDoPedaco(p: Pedaco, ctx: ContextoRender | null): string {
             ? textoDaCitacaoNumerica(p.cit.chaves, numeros, ctx?.estiloCitacao === 'numerico-colchetes')
             : textoDaCitacaoMultipla(p.cit.chaves, p.cit.online, ctx?.citacoes);
         return `<span class="cit" data-cite="${esc(chaves)}"`
-            + `${p.cit.online ? ' data-citeonline="1"' : ''}>`
+            + `${p.cit.online ? ' data-citeonline="1"' : ''} contenteditable="false">`
             + `${esc(texto)}</span>`;
     }
     if (p.ref != null) {
         return `<span class="ref" data-ref="${esc(p.ref)}"`
-            + `${p.eq ? ' data-refeq="1"' : ''}`
-            + `>${esc(textoDaReferencia(p.ref, !!p.eq, ctx?.rotulos))}</span>`;
+            + `${p.eq ? ' data-refeq="1"' : ''} contenteditable="false">`
+            + `${esc(textoDaReferencia(p.ref, !!p.eq, ctx?.rotulos))}</span>`;
     }
     if (p.lacuna) return htmlDaLacuna(p.lacuna, !!ctx?.gabarito);
     if (p.fn != null) {

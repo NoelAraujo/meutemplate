@@ -94,8 +94,8 @@ test('pontuado: paginar() monta a página de Referências numerada e na ordem', 
     .flatMap((p) => p.texto?.itens || [])
     .map((i) => i.f.html).join('\n');
   // A chamada no corpo é numérica.
-  assert.match(texto, /data-cite="chaveB">\(1\)</);
-  assert.match(texto, /data-cite="chaveA">\(2\)</);
+  assert.match(texto, /data-cite="chaveB" contenteditable="false">\(1\)</);
+  assert.match(texto, /data-cite="chaveA" contenteditable="false">\(2\)</);
   // A lista sai numerada, e "1." é a obra citada PRIMEIRO (chaveB).
   const referencias = r.paginas
     .filter((p) => p.capitulo?.includes('Referências'))

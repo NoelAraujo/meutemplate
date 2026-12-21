@@ -79,6 +79,14 @@ test('TG preserva a fonte da nota e resolve a referência no rodapé', async () 
   const rotulos = new Map([['cap:background', { nome: '', numero: '2', tipo: 'capitulo' }]]);
   const f = fatiaDePalavras({ base: { ctx: { rotulos } }, itens, de: 0, ate: itens.length });
   assert.equal(f.notas[0].texto, nota);
-  assert.match(f.notas[0].html, /Capítulo <span class="ref" data-ref="cap:background">2<\/span>/);
+  assert.match(f.notas[0].html, /Capítulo <span class="ref" data-ref="cap:background" contenteditable="false">2<\/span>/);
   assert.equal(textoSimples('*Background*'), 'Background');
+});
+
+test('citação e referência renderizam como peças atômicas não editáveis', () => {
+  const refs = new Map([['silva2024', { chave: 'silva2024', autor: 'Silva, Ana', ano: '2024' }]]);
+  const rotulos = new Map([['fig:1', { nome: 'Figura', numero: '1', tipo: 'figura' }]]);
+  const saida = html(analisar('\\cite{silva2024} e \\ref{fig:1}').pedacos, { citacoes: refs, rotulos });
+  assert.match(saida, /<span class="cit" data-cite="silva2024" contenteditable="false">\(Silva, 2024\)<\/span>/);
+  assert.match(saida, /<span class="ref" data-ref="fig:1" contenteditable="false">Figura 1<\/span>/);
 });
