@@ -332,8 +332,9 @@ export function criarProjetoVivo(aoChegarImagem: () => void) {
     },
     /** Folha → código. */
     sincronizarFolha(): Resultado {
+      const hidratou = !vista;
       const folhaMudou = garantir();
-      if (incompleto) return { ...NADA, folhaMudou };
+      if (incompleto || hidratou) return { ...NADA, folhaMudou };
       const antesDaFolha = textos();
       if (compilado()) {
         let blocos = st.doc.blocks;

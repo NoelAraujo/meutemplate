@@ -63,8 +63,18 @@ export const marcadores = [
   EditorView.baseTheme({
     '.cm-modelo': { background: '#8882' },
     '.cm-latex-revisar': { opacity: '0.65' },
-    '.cm-latex-aviso': { textDecoration: 'underline wavy #d79a14' },
-    '.cm-latex-erro': { textDecoration: 'underline wavy #dc4444' },
+    '.cm-latex-aviso': {
+      background: 'rgb(217 119 6 / 14%)',
+      borderRadius: '3px',
+      textDecoration: 'underline wavy #d97706',
+      textUnderlineOffset: '2px',
+    },
+    '.cm-latex-erro': {
+      background: 'rgb(220 38 38 / 14%)',
+      borderRadius: '3px',
+      textDecoration: 'underline wavy #dc2626',
+      textUnderlineOffset: '2px',
+    },
     '.cm-diagnosticos': { width: '16px' },
     '.cm-diagnosticos span': { display: 'grid', placeItems: 'center', height: '1lh', cursor: 'help', color: 'var(--editor-muted,#687890)' },
     '.cm-diagnosticos svg': { width: '14px', height: '14px', fill: 'none', stroke: 'currentColor', strokeWidth: '2', strokeLinecap: 'round', strokeLinejoin: 'round' },

@@ -133,7 +133,8 @@ const teclasLatex = Prec.high(keymap.of([
   { key: 'Enter', run: fecharAmbiente },
   { key: 'Mod-b', run: embrulhar('textbf'), preventDefault: true },
   { key: 'Mod-i', run: embrulhar('emph'), preventDefault: true },
-  { key: 'Mod-/', run: toggleComment },
+  { key: 'Mod-/', run: toggleComment, preventDefault: true },
+  { key: 'Mod-;', run: toggleComment, preventDefault: true },
   { key: 'Mod-h', run: openSearchPanel, preventDefault: true },
   { key: 'Mod-g', run: gotoLine, preventDefault: true },
 ]));
@@ -567,6 +568,8 @@ export interface EditorLatex {
   aoColarBibtex(fn: (texto: string, antesDoCursor: string) => string | null): void;
   /** Atualiza os badges inline de contagem de citações quando um `.bib` está aberto. */
   definirContagemCitacoes(contagens: ReadonlyMap<string, number> | null): void;
+  /** Comenta ou descomenta as linhas selecionadas (com `%`). */
+  alternarComentario(): void;
 }
 
 export function criarEditorLatex(host: HTMLElement, aoMudar: (antes: EditorState, depois: EditorState) => void): EditorLatex {
@@ -856,6 +859,10 @@ export function criarEditorLatex(host: HTMLElement, aoMudar: (antes: EditorState
     catalogo: (fn) => { catalogo = fn; },
     definirContagemCitacoes: (contagens) => {
       view.dispatch({ effects: definirCitacoesBib.of(contagens), annotations: [externa.of(true)] });
+    },
+    alternarComentario() {
+      toggleComment(view);
+      view.focus();
     },
   };
 }

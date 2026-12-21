@@ -26,6 +26,8 @@ export interface ProblemaBib {
   arquivo: string;
   linha: number;
   pos: number;
+  de?: number;
+  ate?: number;
 }
 
 export interface DiagnosticoBib {
@@ -196,12 +198,16 @@ export function diagnosticarBibliografia(
   let duplicadas = 0;
 
   for (const { bibtex, linha } of banco.incompletas) {
+    const pos = posDaLinha(bibTexto, linha);
+    const fimLinha = bibTexto.indexOf('\n', pos);
     problemas.push({
       tipo: 'entrada_incompleta',
       texto: `Entrada BibTeX incompleta (${bibtex.slice(0, 32).trim()}…)`,
       arquivo: arquivoBib,
       linha,
-      pos: posDaLinha(bibTexto, linha),
+      pos,
+      de: pos,
+      ate: fimLinha >= 0 ? fimLinha : bibTexto.length,
     });
   }
 
@@ -210,12 +216,16 @@ export function diagnosticarBibliografia(
     if (!entrada) continue;
     if (existentes.has(entrada.chave)) {
       duplicadas += 1;
+      const pos = posDaLinha(bibTexto, linha);
+      const fimLinha = bibTexto.indexOf('\n', pos);
       problemas.push({
         tipo: 'chave_duplicada',
         texto: `Chave BibTeX duplicada: “${entrada.chave}”`,
         arquivo: arquivoBib,
         linha,
-        pos: posDaLinha(bibTexto, linha),
+        pos,
+        de: pos,
+        ate: fimLinha >= 0 ? fimLinha : bibTexto.length,
       });
     } else {
       existentes.add(entrada.chave);
@@ -236,6 +246,8 @@ export function diagnosticarBibliografia(
       arquivo: oc.arquivo,
       linha: oc.linha,
       pos: oc.pos,
+      de: oc.pos,
+      ate: oc.pos + oc.chave.length,
     });
   }
 

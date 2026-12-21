@@ -1,3 +1,4 @@
+import { entradasBibtex } from './foco-inserir-referencias.ts';
 /**
  * Painel de código ao lado da folha, com a árvore de arquivos do projeto.
  *
@@ -23,7 +24,7 @@ import type { FonteDeFormulas } from '../matematica.ts';
 import { gerarBib, gerarTeX } from '../exportar.ts';
 import { pacoteDoPerfil } from '../perfis/exportacao-latex.mts';
 import { alvosDoBloco, destacarNaFolha } from '../app/selecao.ts';
-import { analisarBibTeX, dadosDaEntradaBibTeX } from '../bibtex.mts';
+import { dadosDaEntradaBibTeX } from '../bibtex.mts';
 import {
   coletarCitacoesDasFontes,
   diagnosticarBibliografia,
@@ -31,6 +32,7 @@ import {
   removerReferenciasNaoCitadas,
   type ProblemaBib,
 } from './latex-bib-ferramentas.mts';
+import { encontrarArquivosOrfaos } from './latex-orfaos.mts';
 import {
   ARQUIVO_BIB, ARQUIVO_PRINCIPAL, arquivoDoBloco, arquivosDeclarados, imagensDoProjeto, montarArvore, nosDoProjeto, pastasDeclaradas,
   texDoArquivo, type NoDoProjeto,
@@ -211,11 +213,16 @@ export function iniciarModoLatex(deps: Dependencias): void {
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2.5h12v11H2zM6 2.5v11"/></svg></button>
           <div class="painel-latex-abas"></div>
           <div class="latex-ferramentas">
-            <button type="button" class="latex-ferramentas-btn" aria-haspopup="menu" aria-expanded="false" title="Ferramentas de bibliografia (.bib)">Bibliografia ▾</button>
+            <button type="button" class="latex-acao-rapida" data-acao="comentar" aria-label="Comentar ou descomentar seleção" title="Comentar / descomentar seleção (Ctrl+/)">%</button>
+            <button type="button" class="latex-ferramentas-btn" aria-haspopup="menu" aria-expanded="false" title="Ferramentas de bibliografia e projeto">Ferramentas ▾</button>
             <div class="latex-ferramentas-menu" role="menu" hidden>
+              <div class="latex-ferramentas-grupo">Bibliografia (.bib)</div>
               <button type="button" role="menuitem" data-bib-acao="limpar">Remover referências não citadas</button>
               <button type="button" role="menuitem" data-bib-acao="ordenar">Ordenar e formatar .bib</button>
               <button type="button" role="menuitem" data-bib-acao="verificar">Verificar citações e duplicadas</button>
+              <div class="latex-ferramentas-sep" role="separator"></div>
+              <div class="latex-ferramentas-grupo">Projeto</div>
+              <button type="button" role="menuitem" data-bib-acao="orfaos">Limpar imagens e .tex órfãos</button>
             </div>
           </div>
         </header>
@@ -251,6 +258,7 @@ export function iniciarModoLatex(deps: Dependencias): void {
   const problemas = painel.querySelector<HTMLDetailsElement>('.latex-problemas')!;
   const ferramentasBtn = painel.querySelector<HTMLButtonElement>('.latex-ferramentas-btn')!;
   const ferramentasMenu = painel.querySelector<HTMLElement>('.latex-ferramentas-menu')!;
+  const comentarBtn = painel.querySelector<HTMLButtonElement>('.latex-acao-rapida[data-acao="comentar"]')!;
   let problemasBib: ProblemaBib[] = [];
 
   let caminhoAtual = ARQUIVO_PRINCIPAL;
@@ -331,6 +339,9 @@ export function iniciarModoLatex(deps: Dependencias): void {
     if (!aberta || vivo.ativo()) return null;
     const chaves = adicionarReferenciasDoBibtex(texto);
     if (!chaves) return null;
+    const bib = gerarBib({ ...st.doc, nocite: true });
+    if (bib) fontes.set(ARQUIVO_BIB, bib);
+    desenharArvore();
     return (aberta[2].trim() && !/[,\s]$/u.test(aberta[2]) ? ',' : '') + chaves.join(',');
   });
   editor.catalogo(() => [...fontes].reduce((soma, [arquivo, texto]) => {
@@ -406,7 +417,7 @@ export function iniciarModoLatex(deps: Dependencias): void {
       return { texto, faixas: vivo.faixas(caminhoAtual, texto) };
     }
     const tex = comNomes(texCompleto());
-    const bib = gerarBib(st.doc);
+    const bib = gerarBib({ ...st.doc, nocite: true });
     let atual = { texto: '', faixas: [] as Faixa[] };
     for (const caminho of caminhos(nosAtuais()).filter((c) => /\.(?:tex|bib)$/u.test(c))) {
       const limpo = separarMarcadores(texDoArquivo(caminho, tex, st.doc.blocks, bib));
@@ -490,6 +501,7 @@ export function iniciarModoLatex(deps: Dependencias): void {
     let mudou: { de: number; ate: number } | null = null;
     const asset = assetDe(caminhoAtual);
     hospedeiro.hidden = !!asset;
+    comentarBtn.disabled = !!asset;
     if (asset) visualizador.mostrar(caminhoAtual, asset);
     else {
       visualizador.esconder();
@@ -525,13 +537,23 @@ export function iniciarModoLatex(deps: Dependencias): void {
   /** Leva ao painel o que mudou na folha. `seguir` acompanha a seleção até o arquivo dela. */
   function escreverDaFolha(seguir: boolean, gravado?: Resultado['onde']): void {
     const importado = importadoEm();
-    const trocou = documento !== null && documento !== importado;
-    documento = importado;
+    const dono = donoDasAbas();
+    const chaveDoc = `${importado}|${dono}`;
+    const trocou = documento !== null && documento !== chaveDoc;
+    documento = chaveDoc;
+    if (trocou) {
+      vivo.esquecer();
+      problemasBib = [];
+      definirEstado('');
+    }
     let onde = gravado;
     if (vivo.ativo()) {
       const r = vivo.sincronizarFolha();
       if (r.avisos.length) {
-        const mensagem = r.avisos.join(' ');
+        const unicos = [...new Set(r.avisos)];
+        const mensagem = unicos.length > 1
+          ? `${unicos[0]} (+${unicos.length - 1} outro${unicos.length === 2 ? '' : 's'} trecho${unicos.length === 2 ? '' : 's'}).`
+          : unicos[0];
         if (!ligado()) avisoRapido(mensagem);
         else {
           definirEstado(mensagem);
@@ -557,7 +579,6 @@ export function iniciarModoLatex(deps: Dependencias): void {
     }
     if (!ligado()) return;
     if (trocou) { nomesDasImagens.clear(); arvore.fechar(); salvas.clear(); noEditor = ''; }
-    const dono = donoDasAbas();
     if (trocou || !abas || (dono !== donoAnterior && lerAbas(ler(CHAVE_ABAS), dono))) recuperarAbas();
     else if (!existe(caminhoAtual)) {
       const aoLado = vizinha(abas, caminhoAtual);
@@ -570,10 +591,8 @@ export function iniciarModoLatex(deps: Dependencias): void {
     if (alvo) {
       selecaoVista = alvo;
       const bloco = blocoSelecionado;
-      let destino = vivo.ativo() ? vivo.arquivoDoBloco(alvo) : bloco && arquivoDoBloco(bloco);
-      if (sync && (!destino || !existe(destino)) && bloco?.tipo === TIPO_BLOCO.REFERENCIA) {
-        destino = encontrarArquivoBib();
-      }
+      const destino = bloco?.tipo === TIPO_BLOCO.REFERENCIA ? arquivoBibDaReferencia(bloco)
+        : vivo.ativo() ? vivo.arquivoDoBloco(alvo) : bloco && arquivoDoBloco(bloco);
       if (destino && destino !== caminhoAtual && (vivo.ativo() || destino.endsWith('.tex') || (sync && destino.endsWith('.bib'))) && existe(destino)) {
         caminhoAtual = destino;
       }
@@ -637,21 +656,28 @@ export function iniciarModoLatex(deps: Dependencias): void {
 
   /** O `.bib` gerado: entradas casam pela chave; a que mudou de chave casa pela ordem. */
   function aplicarBibliografia(): void {
-    const pedacos = codigo.value.split(/\n(?=\s*@)/u).map((pedaco) => pedaco.trim()).filter((pedaco) => pedaco.startsWith('@'));
-    const lidas = pedacos.map((bibtex) => {
-      const entrada = analisarBibTeX(bibtex);
-      const dados = entrada && dadosDaEntradaBibTeX(entrada);
-      return entrada && dados ? { chave: entrada.chave, dados: { ...dados, bibtex } } : null;
-    });
-    if (lidas.some((lida) => !lida) || (!lidas.length && codigo.value.trim())) {
+    const texto = codigo.value;
+    const temEntradas = texto.split('\n').some(linha => linha.trim() && !linha.trimStart().startsWith('%'));
+    const entradas: Array<{ chave: string; dados: Record<string, unknown> }> = [];
+    try {
+      if (temEntradas) entradasBibtex(texto, (entrada, bibtex) => {
+        entradas.push({ chave: entrada.chave, dados: { ...dadosDaEntradaBibTeX(entrada), bibtex } });
+      });
+    } catch {
       definirEstado('Há uma entrada BibTeX incompleta. A folha espera o resto.');
       return;
     }
-    const entradas = lidas.filter((lida) => lida !== null);
+    const chavesDaBase = new Set<string>();
+    try {
+      for (const entrada of entradasBibtex(fonteDoModelo ?? '')) chavesDaBase.add(entrada.chave);
+    } catch { /* um arquivo inicial sem entradas tem apenas comentários */ }
     const fichas = st.doc.blocks.filter((bloco) => bloco.tipo === TIPO_BLOCO.REFERENCIA);
     const daChave = new Map(fichas.map((bloco) => [String(bloco.dados.chave ?? ''), bloco]));
     const chaves = new Set(entradas.map((entrada) => entrada.chave));
-    const sobras = fichas.filter((bloco) => !chaves.has(String(bloco.dados.chave ?? '')));
+    const sobras = fichas.filter((bloco) => {
+      const chave = String(bloco.dados.chave ?? '');
+      return chavesDaBase.has(chave) && !chaves.has(chave);
+    });
     const novas = entradas.filter((entrada) => !daChave.has(entrada.chave));
     const trocas = new Map<string, Record<string, unknown>>();
     const criados: BlocoEstado[] = [];
@@ -670,6 +696,7 @@ export function iniciarModoLatex(deps: Dependencias): void {
       ...st.doc.blocks.filter((bloco) => !apagar.has(bloco.id)).map((bloco) => (trocas.has(bloco.id) ? { ...bloco, dados: trocas.get(bloco.id)! } : bloco)),
       ...criados,
     ], { selecao: st.selecao, semHistorico: true });
+    fonteDoModelo = texto;
     renderizarFolha();
   }
 
@@ -876,7 +903,7 @@ export function iniciarModoLatex(deps: Dependencias): void {
     if (vivo.ativo()) refletir(vivo.trocarArquivos(conservarPasta(excluirCaminho(st.doc.blocks, no.caminho), no.caminho)));
     else {
       const fica = (caminho: string): boolean => !contido(caminho, no.caminho);
-      guardarGerado(st.doc.blocks.filter((b) => !b.arquivo || fica(b.arquivo)),
+      guardarGerado(st.doc.blocks.filter((b) => b.tipo === TIPO_BLOCO.REFERENCIA ? fica(ARQUIVO_BIB) : !b.arquivo || fica(b.arquivo)),
         pastasDeclaradas(st.doc.extrasCabecalho).filter(fica), arquivosDeclarados(st.doc.extrasCabecalho).filter(fica));
     }
   }
@@ -999,10 +1026,14 @@ export function iniciarModoLatex(deps: Dependencias): void {
   function atualizarIndice(): void {
     clearTimeout(timerIndice);
     if (noEditor === caminhoAtual && /\.(?:tex|ltx|bib)$/iu.test(caminhoAtual)) fontes.set(caminhoAtual, codigo.value);
+    if (!vivo.ativo() && caminhoAtual !== ARQUIVO_BIB) {
+      const bib = gerarBib({ ...st.doc, nocite: true });
+      if (bib) fontes.set(ARQUIVO_BIB, bib);
+      else fontes.delete(ARQUIVO_BIB);
+    }
     const diagArquivo = noEditor === caminhoAtual && /\.(?:tex|ltx)$/iu.test(caminhoAtual)
       ? diagnosticar(codigo.value, !vivo.ativo(), [...fontes].filter(([nome]) => /\.(?:tex|ltx)$/iu.test(nome)).map(([, fonte]) => fonte), fonteDoModelo)
       : [];
-    editor.diagnosticos(diagArquivo);
     if (/\.bib$/iu.test(caminhoAtual)) {
       const { ocorrencias } = coletarCitacoesDasFontes(fontes);
       const contagens = new Map<string, number>();
@@ -1020,6 +1051,8 @@ export function iniciarModoLatex(deps: Dependencias): void {
       arquivo: string;
       linha: number;
       pos: number;
+      de?: number;
+      ate?: number;
       remover?: () => void;
     };
     const severidadeDoIndice = (texto: string): SeveridadeProblema =>
@@ -1035,6 +1068,8 @@ export function iniciarModoLatex(deps: Dependencias): void {
           arquivo: caminhoAtual,
           linha: linhaDoOffset(codigo.value, d.de),
           pos: d.de,
+          de: d.de,
+          ate: d.ate,
           remover: d.remover ? () => editor.removerDiagnostico(d) : undefined,
         };
       }),
@@ -1044,6 +1079,21 @@ export function iniciarModoLatex(deps: Dependencias): void {
         severidade: (p.tipo === 'chave_duplicada' ? 'aviso' : 'erro') as SeveridadeProblema,
       })),
     ];
+
+    const limiteDoc = codigo.value.length;
+    const marcasNoEditor = [
+      ...diagArquivo,
+      ...todosProblemas
+        .filter((p) => p.arquivo === caminhoAtual && p.de !== undefined && p.ate !== undefined && p.de >= 0 && p.ate > p.de && p.ate <= limiteDoc)
+        .filter((p) => !diagArquivo.some((d) => d.de === p.de && d.ate === p.ate))
+        .map((p) => ({
+          de: p.de!,
+          ate: p.ate!,
+          tipo: p.severidade,
+          mensagem: p.texto,
+        })),
+    ];
+    if (noEditor === caminhoAtual) editor.diagnosticos(marcasNoEditor);
 
     problemas.hidden = !todosProblemas.length;
     const nErros = todosProblemas.filter((p) => p.severidade === 'erro').length;
@@ -1082,7 +1132,12 @@ export function iniciarModoLatex(deps: Dependencias): void {
       const origem = document.createElement('small');
       origem.textContent = `${item.arquivo} · linha ${item.linha}`;
       botao.append(cab, origem);
-      botao.onclick = () => ir(item);
+      botao.onclick = () => {
+        ir(item);
+        if (item.de !== undefined && item.ate !== undefined && item.ate > item.de) {
+          editor.destacarEdicao({ de: item.de, ate: item.ate });
+        }
+      };
       linhaEl.append(botao);
       if (item.remover) {
         const rem = document.createElement('button');
@@ -1099,6 +1154,17 @@ export function iniciarModoLatex(deps: Dependencias): void {
   function fecharMenuFerramentas(): void {
     ferramentasMenu.hidden = true;
     ferramentasBtn.setAttribute('aria-expanded', 'false');
+  }
+
+  function arquivoBibDaReferencia(bloco: BlocoEstado): string | undefined {
+    if (!vivo.ativo()) return existe(ARQUIVO_BIB) ? ARQUIVO_BIB : undefined;
+    const chave = String(bloco.dados.chave ?? '');
+    const origem = vivo.arquivoDoBloco(bloco.id);
+    const arquivos = arquivosDoProjeto(st.doc.blocks);
+    if (origem && /\.bib$/iu.test(origem) && trechoDaReferenciaNoBib(chave, arquivos.get(origem)?.texto ?? '')) return origem;
+    for (const [caminho, arquivo] of arquivos) {
+      if (/\.bib$/iu.test(caminho) && trechoDaReferenciaNoBib(chave, arquivo.texto ?? '')) return caminho;
+    }
   }
 
   function encontrarArquivoBib(): string {
@@ -1122,6 +1188,12 @@ export function iniciarModoLatex(deps: Dependencias): void {
     problemasBib = [];
     atualizarIndice();
   }
+
+  comentarBtn.addEventListener('mousedown', (e) => e.preventDefault());
+  comentarBtn.addEventListener('click', () => {
+    if (assetDe(caminhoAtual)) return;
+    editor.alternarComentario();
+  });
 
   ferramentasBtn.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -1213,6 +1285,79 @@ export function iniciarModoLatex(deps: Dependencias): void {
       definirEstado(
         `Bibliografia (${arquivoBib}): ${diag.quebradas} citação(ões) quebrada(s), ${diag.duplicadas} duplicada(s), ${diag.naoCitadas.length} não citada(s).`,
       );
+      return;
+    }
+
+    if (acao === 'orfaos') {
+      if (!vivo.ativo()) {
+        definirEstado('A limpeza de arquivos órfãos está disponível em projetos LaTeX importados com múltiplos arquivos.');
+        return;
+      }
+      concluirEdicao();
+      const arquivos = [...arquivosDoProjeto(st.doc.blocks).values()];
+      const { imagens, tex, emUso } = encontrarArquivosOrfaos(arquivos, principal());
+      const todos = [...imagens, ...tex];
+      if (!todos.length) {
+        definirEstado(`Nenhuma imagem ou arquivo .tex órfão encontrado (${emUso} em uso).`);
+        return;
+      }
+      const n = todos.length;
+      const resumo = document.createElement('div');
+      resumo.className = 'bib-confirmar-corpo';
+      const metricas = [
+        imagens.length ? `<span class="bib-metrica bib-metrica-remover"><strong>${imagens.length}</strong> ${imagens.length === 1 ? 'imagem órfã' : 'imagens órfãs'}</span>` : '',
+        tex.length ? `<span class="bib-metrica bib-metrica-remover"><strong>${tex.length}</strong> ${tex.length === 1 ? 'arquivo .tex órfão' : 'arquivos .tex órfãos'}</span>` : '',
+        `<span class="bib-metrica bib-metrica-manter"><strong>${emUso}</strong> em uso</span>`,
+      ].filter(Boolean).join('');
+      resumo.innerHTML = `
+        <div class="bib-confirmar-metricas">${metricas}</div>
+        <div class="orfaos-confirmar-lista" role="list" aria-label="Arquivos órfãos selecionados para remoção"></div>
+        <p class="bib-confirmar-dica">Desmarque qualquer arquivo que deseje manter. Você pode desfazer depois com <kbd>Ctrl+Z</kbd>.</p>`;
+      const lista = resumo.querySelector<HTMLElement>('.orfaos-confirmar-lista')!;
+      const checkboxes: HTMLInputElement[] = [];
+      for (const caminho of todos) {
+        const label = document.createElement('label');
+        label.className = 'orfaos-confirmar-item';
+        label.setAttribute('role', 'listitem');
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = true;
+        cb.value = caminho;
+        checkboxes.push(cb);
+        const code = document.createElement('code');
+        code.textContent = caminho;
+        const tipo = document.createElement('span');
+        tipo.className = 'orfaos-tipo';
+        tipo.textContent = imagens.includes(caminho) ? 'imagem' : 'tex';
+        label.append(cb, code, tipo);
+        lista.append(label);
+      }
+      void confirmar({
+        titulo: `Remover ${n} ${n === 1 ? 'arquivo órfão' : 'arquivos órfãos'}?`,
+        texto: 'Estes arquivos não são referenciados por nenhum \\includegraphics, \\input ou \\include a partir do documento principal.',
+        conteudo: resumo,
+        botoes: [
+          { valor: false, rotulo: 'Cancelar' },
+          { valor: true, rotulo: 'Remover selecionados', perigo: true },
+        ],
+      }).then((ok) => {
+        if (!ok) return;
+        const escolhidos = checkboxes.filter((cb) => cb.checked).map((cb) => cb.value);
+        if (!escolhidos.length) {
+          definirEstado('Nenhum arquivo selecionado para remoção.');
+          return;
+        }
+        concluirEdicao();
+        let blocos = st.doc.blocks;
+        for (const caminho of escolhidos) {
+          if (contido(noEditor, caminho)) noEditor = '';
+          blocos = conservarPasta(excluirCaminho(blocos, caminho), caminho);
+        }
+        abas = abas?.filter((aba) => !escolhidos.includes(aba)) ?? null;
+        if (escolhidos.includes(caminhoAtual)) caminhoAtual = principal();
+        refletir(vivo.trocarArquivos(blocos));
+        definirEstado(`${escolhidos.length} ${escolhidos.length === 1 ? 'arquivo órfão removido' : 'arquivos órfãos removidos'}.`);
+      });
     }
   });
 
@@ -1774,6 +1919,21 @@ export function iniciarModoLatex(deps: Dependencias): void {
   // Clicar não redesenha a página: sem isto o código ficaria só na posição aproximada da rolagem.
   area.addEventListener('click', (evento) => {
     if (!sync || !ligado() || !(evento.target instanceof Element) || !evento.target.closest('[data-id][data-nome]')) return;
+    const id = evento.target.closest('[data-id][data-nome]')?.getAttribute('data-id');
+    const bloco = id && st.doc.blocks.find(item => item.id === id);
+    if (bloco && bloco.tipo === TIPO_BLOCO.REFERENCIA) {
+      const destino = arquivoBibDaReferencia(bloco);
+      if (destino) {
+        ignorarCodigo = performance.now() + 500;
+        abrirArquivo(destino);
+        const trecho = trechoDaReferenciaNoBib(String(bloco.dados.chave ?? ''), codigo.value);
+        if (trecho) {
+          editor.rolarParaPosicao(trecho.de);
+          editor.destacarEdicao(trecho);
+        }
+        return;
+      }
+    }
     const gerado = evento.target.closest('[data-gerado-latex]');
     if (gerado) { mostrarComandoGerador(gerado); return; }
     selecaoVista = null;
