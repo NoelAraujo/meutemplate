@@ -110,19 +110,47 @@ function agendarRenderizarPorImagem() {
   }, 80);
 }
 
+const SELETOR_WRAP_IMAGEM = '.figura-imagem-wrap, .prancha-imagem-wrap, .objeto-3d-wrap, .prancha-dobra';
+
+function limparAusente(img: HTMLImageElement): void {
+  img.closest(SELETOR_WRAP_IMAGEM)?.classList.remove('ausente');
+}
+
+function aplicarUrlLocal(imagemElemento: HTMLImageElement, src: string, url: string): void {
+  const aoCarregar = () => {
+    if (!(imagemElemento.naturalWidth > 0) || !(imagemElemento.naturalHeight > 0)) return;
+    memorizarMedidas(src, imagemElemento.naturalWidth, imagemElemento.naturalHeight);
+    limparAusente(imagemElemento);
+    const atual = dadosDaImagem(imagemElemento);
+    const dimensoesMudaram = !!atual && (Number(atual.imagemLargura) !== imagemElemento.naturalWidth
+      || Number(atual.imagemAltura) !== imagemElemento.naturalHeight);
+    if (dimensoesMudaram) {
+      gravarMedidas(imagemElemento, estado.medidasPorImagem.get(src));
+      agendarRenderizarPorImagem();
+    }
+  };
+  imagemElemento.addEventListener('load', aoCarregar, { once: true });
+  limparAusente(imagemElemento);
+  imagemElemento.src = url;
+  if (imagemElemento.complete && imagemElemento.naturalWidth > 0) aoCarregar();
+}
+
 /**
  * Olha as imagens da folha que ainda não têm dimensões: as que já carregaram
  * ensinam agora (e pedem UM redesenho), as outras ensinam quando carregarem.
  */
 function observarImagens() {
-  for (const img of elPaginas.querySelectorAll('.figura img, .prancha-figura img')) {
+  for (const img of elPaginas.querySelectorAll('.figura img, .prancha-figura img, .prancha-dobra img')) {
     const src = img.getAttribute('src') || '';
     const dados = dadosDaImagem(img);
     const imagemElemento = img as HTMLImageElement;
+    if (imagemElemento.complete && imagemElemento.naturalWidth > 0) {
+      limparAusente(imagemElemento);
+    }
     if (imagemElemento.dataset.imagemLocalConsultada !== src && /^imagens\/[A-Za-z0-9][A-Za-z0-9._-]*$/u.test(src)) {
       const emCache = urlImagemProjetoLocalEmCache(src);
       if (emCache) {
-        imagemElemento.src = emCache;
+        aplicarUrlLocal(imagemElemento, src, emCache);
       } else {
         imagemElemento.dataset.imagemLocalConsultada = src;
         void urlImagemProjetoLocal(src).then((url) => {
@@ -135,24 +163,11 @@ function observarImagens() {
             }
             return;
           }
-          img.addEventListener('load', () => {
-            const imagem = img as HTMLImageElement;
-            if (!(imagem.naturalWidth > 0) || !(imagem.naturalHeight > 0)) return;
-            memorizarMedidas(src, imagem.naturalWidth, imagem.naturalHeight);
-            img.closest('.figura-imagem-wrap, .prancha-imagem-wrap, .objeto-3d-wrap')?.classList.remove('ausente');
-            const atual = dadosDaImagem(img);
-            const dimensoesMudaram = !!atual && (Number(atual.imagemLargura) !== imagem.naturalWidth
-              || Number(atual.imagemAltura) !== imagem.naturalHeight);
-            if (dimensoesMudaram) {
-              gravarMedidas(img, estado.medidasPorImagem.get(src));
-              agendarRenderizarPorImagem();
-            }
-          }, { once: true });
           // A render can reuse this <img> and restore its relative src. Keep the
           // marker only while the lookup is pending; otherwise later renders
           // would mistake the failed relative URL for an already checked image.
           delete imagemElemento.dataset.imagemLocalConsultada;
-          imagemElemento.src = url;
+          aplicarUrlLocal(imagemElemento, src, url);
         }).catch(() => {
           if (imagemElemento.dataset.imagemLocalConsultada === src) {
             delete imagemElemento.dataset.imagemLocalConsultada;

@@ -22,10 +22,33 @@ async function carregarPdfJs(): Promise<typeof import('pdfjs-dist/legacy/build/p
   return await pdfjsPromessa;
 }
 
-export async function rasterizarPdf(pdf: Blob, numero = 1): Promise<Blob> {
+type WorkerPdf = import('pdfjs-dist/legacy/build/pdf.mjs').PDFWorker;
+
+/** Cada faixa de conversão reutiliza um worker até o fim da importação. */
+export class ConversorPdf {
+  private worker?: WorkerPdf;
+
+  async converter(pdf: Blob, numero = 1): Promise<Blob> {
+    const pdfjs = await carregarPdfJs();
+    this.worker ??= pdfjs.PDFWorker.create({});
+    try {
+      return await rasterizarPdf(pdf, numero, this.worker);
+    } catch (erro) {
+      this.encerrar();
+      throw erro;
+    }
+  }
+
+  encerrar(): void {
+    this.worker?.destroy();
+    this.worker = undefined;
+  }
+}
+
+export async function rasterizarPdf(pdf: Blob, numero = 1, worker?: WorkerPdf): Promise<Blob> {
   const pdfjs = await carregarPdfJs();
   const dados = new Uint8Array(await pdf.arrayBuffer());
-  const tarefa = pdfjs.getDocument({ data: dados, useSystemFonts: true });
+  const tarefa = pdfjs.getDocument({ data: dados, useSystemFonts: true, worker });
   try {
     const doc = await tarefa.promise;
     const pagina = await doc.getPage(numero);

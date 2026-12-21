@@ -18,6 +18,24 @@ declare global {
   }
 }
 
+let maxWorkersPool = 1;
+
+/** Ajusta dinamicamente o teto do pool de workers WASM do TikZJax (1..4). */
+export function configurarPoolTikz(maxWorkers: number): void {
+  const limitado = Math.min(4, Math.max(1, Math.floor(maxWorkers)));
+  maxWorkersPool = limitado;
+  if (typeof window === 'undefined') return;
+  window.TikzJaxOptions = {
+    ...(window.TikzJaxOptions ?? {}),
+    workerPool: {
+      enabled: true,
+      maxWorkers: limitado,
+      reserveCpuCores: 0,
+      useDeviceMemory: false,
+    },
+  };
+}
+
 function assetUrl(caminho: string): string {
   const base = import.meta.env.BASE_URL || '/';
   return `${base.replace(/\/$/u, '')}/vendor/tikzjax/${caminho}`;
@@ -47,7 +65,7 @@ function carregarRuntime(): Promise<void> {
       renderTimeout: RENDER_TIMEOUT_MS,
       maxRetries: 1,
       restartWorkerOnFail: true,
-      workerPool: { enabled: true, maxWorkers: 1, reserveCpuCores: 1 },
+      workerPool: { enabled: true, maxWorkers: maxWorkersPool, reserveCpuCores: 0, useDeviceMemory: false },
     };
 
     const script = document.createElement('script');
