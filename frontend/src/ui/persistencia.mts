@@ -2318,7 +2318,7 @@ export async function recompilarProjetoLatex(): Promise<boolean> {
     const convertido = blocosDoProjeto(analise, st.novoIdBloco);
     const dados = await compilarComProgresso(new File([zip as BlobPart], 'projeto.zip', { type: 'application/zip' }), arquivoPrincipal);
     const preparada = prepararImportacaoCompilada(dados, analise, convertido);
-    const { urls, dimensoes, blobsPorNome } = await guardarImagensImportadas(analise.assets, { modoLocal: true });
+    const { urls, dimensoes, blobsPorNome } = await guardarImagensImportadas(analise.assets, { modoLocal: true, entradas: analise.entradas });
     for (const [nome, blob] of blobsPorNome) await gravarImagemNaPastaDoProjeto(`imagens/${nome}`, blob);
     const doc = documentoImportado(apontarImagens(preparada.convertido.blocks, urls, dimensoes), preparada, arquivoZip ?? 'projeto.zip');
     anotarImagens(doc, analise, urls, dimensoes);
@@ -2357,7 +2357,7 @@ async function criarProjetoImportado(
   aoProgresso?.(totalImagens ? `Preparando ${totalImagens} imagem(ns)…` : 'Montando documento…', 5);
 
   const { urls, dimensoes, blobsPorNome, falhas } = await guardarImagensImportadas(preparada.projeto.assets, {
-    modoLocal: true,
+    modoLocal: true, entradas: preparada.projeto.entradas,
     aoProgresso: (atual, total) => {
       const pct = 5 + Math.round((atual / Math.max(1, total)) * 55);
       aoProgresso?.(`Convertendo imagens (${atual}/${total})…`, pct);

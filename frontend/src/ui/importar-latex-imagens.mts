@@ -1,5 +1,5 @@
 /** Guarda no armazenamento do editor as imagens de um projeto LaTeX importado. */
-import { MIME_PDF, MIME_SVG, MIME_TIKZ } from '../latex/imagens.mts';
+import { mimeDaImagem, MIME_PDF, MIME_SVG, MIME_TIKZ } from '../latex/imagens.mts';
 import type { ImagemImportada } from '../latex/imagens.mts';
 import { rasterizarPdf } from '../rasterizar-pdf.mts';
 import { rasterizarSvg } from '../rasterizar-svg.mts';
@@ -19,6 +19,7 @@ export interface ImagensGuardadas {
 }
 
 export interface OpcoesGuardarImagens {
+  entradas?: ReadonlyMap<string, Uint8Array>;
   /** Quando true, gera o nome pelo hash SHA-256 localmente sem precisar enviar para `/api/imagens`. */
   modoLocal?: boolean;
   aoProgresso?: (atual: number, total: number, caminho: string) => void;
@@ -81,7 +82,17 @@ export async function guardarImagensImportadas(
     opcoes.aoProgresso?.(atual, total, caminho);
     let pronta: Blob;
     try { pronta = await paraEnvio(imagem); }
-    catch { guardadas.falhas.push(caminho); continue; }
+    catch (erro) {
+      console.warn('Falha na conversão da figura LaTeX', caminho, erro);
+      // Uma versão PNG ao lado do PDF só pode representar a primeira página.
+      const png = imagem.mime === MIME_PDF && (imagem.paginaPdf ?? 1) === 1 && /\.pdf$/i.test(caminho)
+        ? opcoes.entradas?.get(caminho.slice(0, -4) + '.png') : undefined;
+      if (!png || mimeDaImagem(caminho, png) !== 'image/png') {
+        guardadas.falhas.push(caminho);
+        continue;
+      }
+      pronta = new Blob([png as BlobPart], { type: 'image/png' });
+    }
 
     const medida = await medirImagem(pronta);
     if (medida) guardadas.dimensoes.set(caminho, medida);
