@@ -1,7 +1,0 @@
-\newattribute\mtattr \directlua{marcasAttr=\number\allocationnumber}\directlua{dofile("../marcas.lua")}%
-\newcount\mtcar \mtcar=983040 \chardef\mtzero=0
-\def\mtdefine{\mtcar=\numexpr983040+\mtn\relax\global\catcode\mtcar=13 \begingroup\lccode`\~=\mtcar \lowercase{\endgroup\protected\xdef~}{\mtattr=\the\mtn\relax}}%
-\global\catcode983040=13 \begingroup\lccode`\~=983040 \lowercase{\endgroup\protected\gdef~}{\mtattr=-2147483647\relax}%
-\directlua{marcasMT.varrerTudo()}
-\makeatletter\@ifpackageloaded{hyperref}{\def\pdfstringdefPostHook#1{\xdef#1{\directlua{marcasMT.limpar("\luaescapestring{\detokenize\expandafter{#1}}")}}}}{}\makeatother
-\AtBeginDocument{\directlua{marcasMT.ligar()}}%
