@@ -66,24 +66,6 @@ def ambiente(sufixo, padrao=''):
     return os.environ.get('ARTBOOK_' + sufixo, padrao)
 
 
-def aceita_codificacao(cabecalho, codificacao):
-    """Diz se o `Accept-Encoding` aceita a codificação (respeita `q=0` e maiúsculas)."""
-    for item in (cabecalho or '').split(','):
-        nome, *parametros = item.strip().split(';')
-        if nome.strip().lower() != codificacao:
-            continue
-        qualidade = 1.0
-        for parametro in parametros:
-            chave, _, valor = parametro.partition('=')
-            if chave.strip().lower() == 'q':
-                try:
-                    qualidade = float(valor)
-                except ValueError:
-                    qualidade = 0.0
-        return qualidade > 0
-    return False
-
-
 # Todos os caminhos de runtime são relativos a web/. A aplicação não depende
 # da pasta que contém este diretório.
 WEB_ROOT = Path(__file__).resolve().parent.parent
@@ -431,25 +413,6 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
                 return str(imagem)
         return str((ROOT / rel).resolve())
 
-    def _servir_brotli(self, caminho):
-        """Serve a versão `.br` do BusyTeX quando o navegador aceita Brotli."""
-        if not re.fullmatch(r'/busytex/(?:mini/(?:busytex|texlive-mini)|biber)\.(?:js|wasm|data)', caminho):
-            return False
-        if not aceita_codificacao(self.headers.get('Accept-Encoding'), 'br'):
-            return False
-        arquivo = Path(self.translate_path(caminho) + '.br')
-        if not arquivo.is_file():
-            return False
-        self.send_response(200)
-        self.send_header('Content-Type', self.guess_type(caminho))
-        self.send_header('Content-Length', str(arquivo.stat().st_size))
-        self.send_header('Content-Encoding', 'br')
-        self.send_header('Vary', 'Accept-Encoding')
-        self.end_headers()
-        with arquivo.open('rb') as entrada:
-            self.copyfile(entrada, self.wfile)
-        return True
-
     def responder_json(self, codigo, dados, cabecalhos=None):
         corpo = json.dumps(dados, ensure_ascii=False).encode('utf-8')
         self.send_response(codigo)
@@ -777,8 +740,6 @@ class NoCacheHandler(SimpleHTTPRequestHandler):
             self.responder_json(404, {'erro': 'Projeto não encontrado'})
             return
         
-        if self._servir_brotli(caminho):
-            return
         super().do_GET()
 
     def do_POST(self):

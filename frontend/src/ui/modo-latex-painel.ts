@@ -47,7 +47,7 @@ import { criarEditorLatex } from './latex-cm.ts';
 import { criarProjetoVivo, type Resultado } from './projeto-vivo.ts';
 import { criarVisualizador } from './latex-visualizador.ts';
 import {
-  avisoRapido, baixarBytes, baixarProjetoLatex, confirmar, gravarImagemNaPastaDoProjeto, lerArquivoGuardado, recompilarProjetoLatex,
+  avisoRapido, baixarBytes, baixarProjetoLatex, confirmar, gravarImagemNaPastaDoProjeto, lerArquivoGuardado,
 } from './persistencia.mts';
 import { CITACAO_ABERTA, adicionarReferenciasDoBibtex } from './colar-bibtex.mts';
 
@@ -233,19 +233,13 @@ export function iniciarModoLatex(deps: Dependencias): void {
   const divisor = painel.querySelector<HTMLElement>('.painel-latex-divisor')!;
   const hospedeiro = painel.querySelector<HTMLElement>('.painel-latex-editor')!;
   const botaoPastas = painel.querySelector<HTMLButtonElement>('.painel-latex-pastas')!;
-  const botaoRecompilar = document.createElement('button');
-  botaoRecompilar.type = 'button';
-  botaoRecompilar.className = 'painel-latex-recompilar';
-  botaoRecompilar.textContent = 'Recompilar';
-  botaoRecompilar.hidden = true;
-  // Como no Overleaf, a barra da folha fica sobre ela: recompilar, página e zoom. O navegador de
-  // páginas flutuante vem para cá enquanto o modo está ligado.
+  // O navegador de páginas ocupa a barra enquanto o modo LaTeX estiver aberto.
   const barra = document.createElement('div');
   barra.className = 'barra-folha-latex';
   barra.hidden = true;
   const vagaNavegador = document.createElement('div');
   vagaNavegador.className = 'barra-folha-latex-nav';
-  barra.append(botaoRecompilar, vagaNavegador);
+  barra.append(vagaNavegador);
   area.before(barra);
   function acomodarNavegador(): void {
     const nav = document.querySelector<HTMLElement>(`${ligado() ? 'body > ' : '.barra-folha-latex-nav > '}.nav-paginas`);
@@ -266,7 +260,6 @@ export function iniciarModoLatex(deps: Dependencias): void {
   let abas: string[] | null = null;
   let documento: unknown = null;
   let aplicando = false;
-  let compilando = false;
   let custoCodigo = 0;
   let custoFolha = 0;
   let edicao: st.EdicaoFonte | undefined;
@@ -459,7 +452,7 @@ export function iniciarModoLatex(deps: Dependencias): void {
     document.addEventListener(gesto, () => { restaurando = false; }, { capture: true, passive: true });
   }
   function guardarLugares(): void {
-    if (!ligado() || !abas || restaurando || compilando) return;
+    if (!ligado() || !abas || restaurando) return;
     lugares = Object.fromEntries(Object.entries(editor.lugares(noEditor)).filter(([caminho]) => existe(caminho)));
     const antes = ler(CHAVE_ABAS);
     const depois = guardarAbas(antes, { de: donoDasAbas(), abas, atual: caminhoAtual, lugares });
@@ -490,9 +483,6 @@ export function iniciarModoLatex(deps: Dependencias): void {
     const nos = nosAtuais();
     arvore.definir(nos, caminhoAtual, vivo.ativo());
     desenharAbas(nos);
-    botaoRecompilar.hidden = !(vivo.ativo() && vivo.compilado());
-    botaoRecompilar.dataset.pendente = vivo.desatualizado() ? 'sim' : 'nao';
-    botaoRecompilar.title = vivo.semOrigem() ? 'Recompile uma vez para ligar cada linha da página ao código' : vivo.desatualizado() ? 'As páginas mostram uma prévia das mudanças. Recompile para refazer a paginação.' : 'As páginas estão em dia com o código';
   }
 
   /** Põe o arquivo atual na tela. Devolve o trecho que mudou desde a última vez, se foi uma edição pontual. */
@@ -534,7 +524,6 @@ export function iniciarModoLatex(deps: Dependencias): void {
 
   /** Leva ao painel o que mudou na folha. `seguir` acompanha a seleção até o arquivo dela. */
   function escreverDaFolha(seguir: boolean, gravado?: Resultado['onde']): void {
-    if (compilando) return;
     const importado = importadoEm();
     const trocou = documento !== null && documento !== importado;
     documento = importado;
@@ -767,7 +756,6 @@ export function iniciarModoLatex(deps: Dependencias): void {
       renderizarFolha();
     }
     if (!r.avisos.length) guardarBase(texto, faixas);
-    botaoRecompilar.dataset.pendente = vivo.desatualizado() ? 'sim' : 'nao';
   }
 
   function aplicarPainel(): void {
@@ -940,25 +928,6 @@ export function iniciarModoLatex(deps: Dependencias): void {
     if (bytes) baixarBytes(nomeBase(caminho), bytes);
     else definirEstado(`Não encontrei ${nomeBase(caminho)} no armazenamento.`);
   }
-
-  botaoRecompilar.addEventListener('click', async () => {
-    concluirEdicao();
-    if (vivo.temRecusas() && !await confirmar({
-      titulo: 'Recompilar e perder mudanças da folha?',
-      texto: 'Algumas mudanças feitas direto nas páginas não chegaram ao .tex. Recompilar refaz as páginas a partir do código e descarta essas mudanças.',
-      botoes: [{ valor: false, rotulo: 'cancelar' }, { valor: true, rotulo: 'recompilar', principal: true }],
-    })) return;
-    compilando = true;
-    botaoRecompilar.disabled = true;
-    try { await recompilarProjetoLatex(); } finally {
-      compilando = false;
-      botaoRecompilar.disabled = false;
-      vivo.esquecer();
-      // É o mesmo projeto com páginas novas: as abas e o arquivo aberto ficam.
-      documento = importadoEm();
-      escreverDaFolha(false);
-    }
-  });
 
   // -------------------------------------------------------------------------
   // Estrutura do arquivo, problemas e navegação
@@ -1788,7 +1757,7 @@ export function iniciarModoLatex(deps: Dependencias): void {
 
   deps.ligarFormulas({
     abrir(peca) {
-      if (compilando || !vivo.ativo() || !vivo.compilado()) return null;
+      if (!vivo.ativo() || !vivo.compilado()) return null;
       concluirEdicao();
       const formula = vivo.formula(peca);
       if ('aviso' in formula) { avisoRapido(formula.aviso); return null; }

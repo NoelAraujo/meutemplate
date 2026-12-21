@@ -304,10 +304,6 @@
  .painel-latex-estado:has(button){overflow-wrap:anywhere;max-height:32vh;overflow:auto;pointer-events:auto;line-height:1.45}
  .painel-latex-estado button{display:block;margin-top:5px;border:none;padding:0;background:transparent;color:var(--editor-accent,#5267d8);font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
  .painel-latex-estado:empty{padding:0;border:0;box-shadow:none}
- .painel-latex-recompilar{flex:none;height:28px;padding:0 12px;border:1px solid var(--editor-accent,#5267d8);border-radius:6px;background:transparent;color:var(--editor-accent,#5267d8);font:600 13px/1 "Hanken Grotesk",system-ui,sans-serif;cursor:pointer}
- .painel-latex-recompilar:hover{background:var(--editor-selected)}
- .painel-latex-recompilar[data-pendente="sim"]{background:var(--editor-accent,#5267d8);color:var(--editor-on-accent,#fff)}
- .painel-latex-recompilar:disabled{opacity:.6;cursor:default}
  .painel-latex :is(.painel-latex-topo,.latex-estrutura,.latex-problemas,.latex-visualizador) :is(button,summary):focus-visible{outline:2px solid var(--editor-accent,#5267d8);outline-offset:-2px}
  .painel-latex-corpo{border-radius:var(--editor-raio-cards);overflow:clip;flex:1 1 auto;min-height:0;min-width:0;display:flex}
  .painel-latex-arvore{flex:0 0 var(--latex-arvore,230px);max-width:50%;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;border-right:1px solid var(--editor-border,#e4ddd6);background:color-mix(in srgb,var(--editor-panel,#f7f5f2) 95%,var(--editor-text,#241c19))}

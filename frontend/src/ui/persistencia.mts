@@ -1,8 +1,3 @@
-import { resolverFigurasCompiladas } from '../latex/imagens.mts';
-import { compilarNavegador, estimarDownloadLatex } from '../latex/compilar-navegador.mts';
-import { formatarTempoDecorrido, percentualDoProgresso } from '../latex/progresso-compilacao.mts';
-import { classificarFalhaCompilacao, ehCancelamento, ErroCompilacao } from '../latex/falhas-compilacao.mts';
-import type { FaseFalha, FalhaCompilacao } from '../latex/falhas-compilacao.mts';
 // filepath: web/src/ui/persistencia.mts
 // ============================================================================
 // UI DE PERSISTÊNCIA — projetos em disco, do ponto de vista de quem escreve.
@@ -51,11 +46,8 @@ import { apontarImagens, blocosDoProjeto } from '../latex/blocos.mts';
 import type { BlocoImportado, ResultadoImportacaoLatex } from '../latex/blocos.mts';
 import { ehProjetoAnalisado } from '../latex/projeto.mts';
 import type { ProjetoLatex } from '../latex/projeto.mts';
-import { gerarCss, escoparCss } from '../latex/estilo.mts';
-import { medirTitulos } from '../latex/estilo-titulos.mts';
-import { blocosDosArquivos, ehEstrutural, temArquivosOriginais, zipDoProjeto } from '../latex/arquivos-projeto.mts';
+import { blocosDosArquivos, temArquivosOriginais, zipDoProjeto } from '../latex/arquivos-projeto.mts';
 import { semMetadadosDeImportacaoLatex } from '../latex/sumario.mts';
-import { reunirParagrafos } from '../latex/paragrafo-impresso.mts';
 import { chaveDaImagem } from '../latex/projeto-vivo.mts';
 import { guardarImagensImportadas } from './importar-latex-imagens.mts';
 import { registrarDiagnostico } from '../diagnostico.mts';
@@ -1928,15 +1920,8 @@ const LIMITE_ZIP_LATEX = 256 * 1024 * 1024;
 const LIMITE_CANDIDATOS_LATEX = 20;
 
 interface ImportacaoLatexPreparada {
-  fluxo?: ImportacaoLatexPreparada;
-  css?: string;
-  perfilCss?: string;
   projeto: ProjetoLatex;
   convertido: ResultadoImportacaoLatex;
-  /** Como o projeto foi preparado: com a compilação do LaTeX ou pela análise do código-fonte. */
-  modoImportacao?: 'compilado' | 'simplificado' | 'modelo';
-  /** Por que a importação simplificada foi escolhida (o título da falha, quando veio de um erro). */
-  motivoSimplificada?: string;
 }
 
 /** Abre o seletor de arquivos; `null` quando a pessoa cancela. */
@@ -2015,213 +2000,10 @@ async function escolherPrincipalLatex(candidatos: string[]): Promise<string | nu
   }) as string | null;
 }
 
-/** Pede consentimento antes de baixar o motor e compilar o ZIP. */
-async function consentirCompilacaoLatex(): Promise<'compilar' | 'simplificado' | 'cancelar'> {
-  let bytes = 0;
-  try { bytes = await estimarDownloadLatex(); } catch { /* a compilação informa a falha de rede */ }
-  const formatar = (n: number) => n >= 1024 ** 3 ? `${(n / 1024 ** 3).toFixed(1)} GB` : `${Math.ceil(n / 1024 ** 2)} MB`;
-  const conexao = (navigator as any).connection;
-  const velocidade = Number(conexao?.downlink) * 1024 * 1024 / 8;
-  const tempo = velocidade > 0 && bytes > 0 ? Math.max(1, Math.ceil(bytes / velocidade)) : 0;
-  const duracao = tempo ? (tempo >= 60 ? `${Math.ceil(tempo / 60)} min` : `${tempo} s`) : '';
-  const texto = bytes > 0
-    ? `Este ZIP precisa do compilador LaTeX para preservar a paginação e a formatação. O compilador será baixado neste navegador (${formatar(bytes)}${duracao ? `, cerca de ${duracao} na conexão atual` : ''}) e ficará disponível em cache para próximos projetos. Os arquivos do ZIP são processados localmente. Pacotes adicionais podem ser solicitados durante a compilação.`
-    : 'O compilador principal já está disponível em cache. Arquivos adicionais podem ser baixados se este projeto precisar de pacotes LaTeX que ainda não estão instalados. A compilação e o processamento do ZIP ocorrem neste navegador.';
-  return await confirmar({
-    titulo: 'Compilar projeto LaTeX neste navegador?', texto,
-    botoes: [
-      { valor: 'cancelar', rotulo: 'cancelar' },
-      { valor: 'simplificado', rotulo: 'importar simplificado' },
-      { valor: 'compilar', rotulo: bytes ? 'baixar e compilar' : 'compilar', principal: true },
-    ],
-  }) as 'compilar' | 'simplificado' | 'cancelar';
-}
-
-/** Analisa e compila o ZIP depois do consentimento explícito. */
-async function compilarComProgresso(arquivo: File, principal: string) {
-  const modal = 'modal-importacao-progresso';
-  const controle = new AbortController();
-  const cancelar = () => controle.abort();
-  const botao = $('importacao-progresso-cancelar');
-  const trilha = $('importacao-progresso-trilha');
-  const tempo = $('importacao-progresso-tempo');
-  const aviso = $('importacao-progresso-aviso');
-  const inicio = Date.now();
-  let ultimoPercentual = 0;
-  const mostrarTempo = () => { tempo.textContent = formatarTempoDecorrido(Date.now() - inicio); };
-  $('importacao-progresso-titulo').textContent = 'Compilando projeto LaTeX';
-  $('importacao-progresso-texto').textContent = `Compilando ${principal} localmente. O tempo depende das fontes, pacotes e tamanho do projeto.`;
-  trilha.classList.add('andamento');
-  tempo.hidden = false;
-  aviso.hidden = false;
-  mostrarTempo();
-  atualizarBarraProgresso('importacao-progresso-trilha', 'importacao-progresso-barra',
-    'importacao-progresso-etapa', 'Preparando compilador…', 3, 'Preparando compilador…');
-  const cronometro = setInterval(mostrarTempo, 1000);
-  botao.addEventListener('click', cancelar);
-  abrirModal(modal, cancelar);
-  botao.focus();
-  try {
-    return await compilarNavegador(arquivo, principal, controle.signal, (progresso) => {
-      ultimoPercentual = Math.max(ultimoPercentual, percentualDoProgresso(progresso));
-      atualizarBarraProgresso('importacao-progresso-trilha', 'importacao-progresso-barra',
-        'importacao-progresso-etapa', progresso.texto, ultimoPercentual, progresso.texto);
-    });
-  } finally {
-    clearInterval(cronometro);
-    tempo.hidden = true;
-    aviso.hidden = true;
-    trilha.classList.remove('andamento');
-    botao.removeEventListener('click', cancelar);
-    fecharModal(modal);
-    $('importacao-progresso-titulo').textContent = 'Analisando projeto LaTeX';
-  }
-}
-
-type DecisaoFalhaCompilacao = 'tentar' | 'simplificado' | 'cancelar';
-
-/**
- * Mostra o erro real da compilação (sem stack cru) e pergunta o que fazer.
- * Cancelar mantém o documento atual intacto; nada é criado antes da escolha.
- */
-async function perguntarAposFalhaCompilacao(
-  falha: FalhaCompilacao,
-  podeSimplificar: boolean,
-): Promise<DecisaoFalhaCompilacao> {
-  const partes = [falha.resumo];
-  if (falha.detalhe) partes.push('', 'Detalhe técnico:', falha.detalhe);
-  partes.push('', podeSimplificar
-    ? 'Você pode tentar compilar novamente, importar o projeto sem compilar o LaTeX (os blocos são reconhecidos pelo código-fonte, sem a paginação exata nem o CSS do LaTeX) ou cancelar. O documento aberto não foi alterado.'
-    : 'Não há blocos reconhecidos pelo código-fonte para importar sem compilar. Você pode tentar novamente ou cancelar. O documento aberto não foi alterado.');
-  const transitoria = ['motor', 'rede', 'tempo', 'desconhecida'].includes(falha.tipo);
-  const tentar = falha.retentavel;
-  const principal = tentar && (transitoria || !podeSimplificar)
-    ? 'tentar' : podeSimplificar ? 'simplificado' : tentar ? 'tentar' : 'cancelar';
-  const botoes: BotaoConfirmar[] = [{ valor: 'cancelar', rotulo: 'cancelar' }];
-  if (podeSimplificar) botoes.push({ valor: 'simplificado', rotulo: 'importar simplificado' });
-  if (tentar) botoes.push({ valor: 'tentar', rotulo: 'tentar novamente' });
-  for (const botao of botoes) botao.principal = botao.valor === principal;
-  return await confirmar({
-    titulo: falha.titulo, texto: partes.join('\n'), botoes, largura: 'grande',
-  }) as DecisaoFalhaCompilacao;
-}
-
-/** O que o compilador sabe da linha: parágrafo, caixa de texto e de que arquivo e linhas do `.tex` ela veio. */
-function origemDaLinha({ par, row, box, source, hyphen, glyphRange, origem }: Record<string, any>): Record<string, unknown> {
-  return {
-    ...(par && row && Array.isArray(box) ? { par, fila: row, caixa: box } : {}),
-    ...(Array.isArray(source) ? { fonte: source } : {}),
-    ...(Array.isArray(glyphRange) ? { glifos: glyphRange } : {}),
-    ...(hyphen ? { hifen: true } : {}),
-    ...(origem ? { origem } : {}),
-  };
-}
-
-/** Aproveita o resultado da compilação: valida o limite, gera CSS e blocos. Não grava nada. */
-function prepararImportacaoCompilada(
-  dados: Awaited<ReturnType<typeof compilarNavegador>>,
-  analise: ProjetoLatex,
-  convertido: ResultadoImportacaoLatex,
-): ImportacaoLatexPreparada {
-  if (!Array.isArray(dados.pages) || !dados.pages.length) {
-    throw new ErroCompilacao('O compilador não retornou nenhuma página.', { codigo: 'sem-paginas' });
-  }
-  if (dados.pages.length > 500) {
-    throw new ErroCompilacao('A paginação exata suporta até 500 páginas.', { codigo: 'limite-paginas' });
-  }
-  const resolverFigura = resolverFigurasCompiladas(dados.entradas, analise.arquivoPrincipal, analise.assets);
-  const perfilCss = analise.modelo?.perfil ?? (dados.medidas['col-nota'] > 0 ? 'pagina-duas-colunas' : 'pagina-limpa');
-  const blocks: BlocoImportado[] = [];
-  for (const [pagina, folha] of dados.pages.entries()) {
-    for (const fig of folha.figures ?? []) {
-      const { x, y, w, h } = fig;
-      const nome = String(fig.name).replace(/^\.\//u, '');
-      const imagem = resolverFigura(nome, fig.page);
-      if (!imagem || ![x,y,w,h].every(Number.isFinite)) {
-        dados.avisos.push('Não foi possível posicionar a imagem ' + nome);
-        continue;
-      }
-      blocks.push({ id: st.novoIdBloco(), tipo: TIPO_BLOCO.FIGURA,
-        dados: { imagem, legenda: nome, posLatex: { pagina, x, y, w, h } } });
-    }
-    for (const linha of folha.lines) {
-      const { x, y, size, font, text } = linha;
-      if (![x,y,size].every(Number.isFinite) || typeof text !== 'string') throw Error('Linha inválida');
-      blocks.push({ id: st.novoIdBloco(), tipo: TIPO_BLOCO.PARAGRAFO,
-        // O hífen que o LaTeX pôs para quebrar a palavra é desenho, não texto.
-        dados: { texto: (linha.hyphen ? text.slice(0, -1) : text).normalize('NFKC'), posLatex: { ...origemDaLinha(linha), pagina, x, y, formula: linha.formula, latex: linha.latex,
-          width: linha.width, color: linha.color, font, bold: /\/B|bold/i.test(font), smallcaps: /\+smcp/.test(font),
-          size, italico: /\/I:/.test(font), mono: /mono|cmtt/i.test(font) } } });
-    }
-  }
-  // O compilador mede a página e o corpo; o estilo dos títulos vem de como eles foram impressos.
-  const titulos = medirTitulos(convertido.blocks, blocks, dados.medidas);
-  const css = gerarCss({
-    medidas: { ...titulos.medidas, ...dados.medidas }, fontes: { ...titulos.fontes, ...dados.fontes },
-    cores: { ...titulos.cores, ...dados.cores }, semNumero: titulos.semNumero, alinhamentos: titulos.alinhamentos,
-  });
-  if (titulos.palavraDaParte) {
-    for (const { dados: campos } of convertido.blocks) if (campos.parte) campos.parte = titulos.palavraDaParte;
-  }
-  escoparCss(css);
-  if (dados.avisos.length) avisoRapido([...new Set(dados.avisos)].join('\n'), 12000);
-  if (blocks.length) {
-    return {
-      fluxo: { projeto: analise, convertido, perfilCss, css },
-      projeto: analise,
-      css: css.replace('text-indent: var(--recuo)', 'text-indent: 0pt'),
-      perfilCss: 'pagina-limpa',
-      convertido: { ...convertido, blocks: reunirParagrafos(blocks), origensBlocos: {},
-        metadados: { ...convertido.metadados, folhasLatex: String(dados.pages.length),
-          tracosLatex: JSON.stringify(dados.pages.map((p: { rules?: number[][] }) => p.rules ?? [])) } },
-    };
-  }
-  return { projeto: analise, convertido, perfilCss, css };
-}
-
-/**
- * Compila e, se falhar, mostra o erro e deixa a pessoa tentar de novo ou
- * importar sem compilação. Devolve null só quando a pessoa cancela.
- */
-async function importarCompilando(
-  arquivo: File,
-  analise: ProjetoLatex,
-  convertido: ResultadoImportacaoLatex,
-): Promise<ImportacaoLatexPreparada | null> {
-  let fase: FaseFalha = 'compilacao';
-  for (;;) {
-    try {
-      const dados = await compilarComProgresso(arquivo, analise.arquivoPrincipal);
-      fase = 'pos-processamento';
-      const preparada = prepararImportacaoCompilada(dados, analise, convertido);
-      registrarDiagnostico('latex', 'compilacao-concluida', { paginas: dados.pages.length });
-      return { ...preparada, modoImportacao: 'compilado' };
-    } catch (erro) {
-      if (ehCancelamento(erro)) {
-        registrarDiagnostico('latex', 'compilacao-cancelada');
-        throw erro;
-      }
-      const falha = classificarFalhaCompilacao(erro, { fase });
-      registrarDiagnostico('latex', 'falha-compilacao', {
-        tipo: falha.tipo,
-        ...(falha.subtipo ? { subtipo: falha.subtipo } : {}),
-        fase: falha.fase,
-        ...(falha.detalhe ? { detalhe: falha.detalhe.slice(0, 240) } : {}),
-      });
-      const podeSimplificar = convertido.blocks.length > 0 && falha.simplificavel;
-      const decisao = await perguntarAposFalhaCompilacao(falha, podeSimplificar);
-      if (decisao === 'cancelar') return null;
-      if (decisao === 'simplificado') {
-        registrarDiagnostico('latex', 'importacao-simplificada', { motivo: falha.tipo });
-        return {
-          projeto: analise, convertido,
-          modoImportacao: 'simplificado',
-          motivoSimplificada: falha.titulo,
-        };
-      }
-      fase = 'compilacao';
-    }
-  }
+function ehCancelamento(erro: unknown): boolean {
+  if (!erro || typeof erro !== 'object') return false;
+  const e = erro as { name?: unknown; code?: unknown };
+  return e.name === 'AbortError' || e.code === 'ABORT_ERR';
 }
 
 async function prepararImportacaoLatex(arquivo: File): Promise<ImportacaoLatexPreparada | null> {
@@ -2239,22 +2021,11 @@ async function prepararImportacaoLatex(arquivo: File): Promise<ImportacaoLatexPr
       continue;
     }
     const convertido = blocosDoProjeto(analise, st.novoIdBloco);
-    // Modelo institucional nativo reconhecido (ex.: TCC UNIP, TG/Tese ITA):
-    // o parser estrutural já lê capa, pré-textuais e corpo — importa direto
-    // sem pedir para baixar ou compilar com BusyTeX.
-    if (analise.modelo && convertido.blocks.length > 0) {
-      return { projeto: analise, convertido, modoImportacao: 'modelo' };
+    if (!analise.modelo || !convertido.blocks.length) {
+      await avisar('Modelo não reconhecido', 'Escolha um modelo do ITA ou da UNIP com conteúdo editável.');
+      return null;
     }
-    const escolhaCompilacao = await consentirCompilacaoLatex();
-    if (escolhaCompilacao === 'cancelar') return null;
-    if (escolhaCompilacao === 'simplificado') {
-      if (!convertido.blocks.length) {
-        await avisar('Nada para importar', 'A análise do ZIP não reconheceu blocos que possam ser importados. Verifique se o arquivo principal escolhido é o documento completo.');
-        return null;
-      }
-      return { projeto: analise, convertido, modoImportacao: 'simplificado' };
-    }
-    return await importarCompilando(arquivo, analise, convertido);
+    return { projeto: analise, convertido };
   }
 }
 
@@ -2264,10 +2035,10 @@ const estiloDoModelo = (id: string): { id: string; versao: number } | null => {
 };
 
 function documentoImportado(
-  blocks: BlocoImportado[], { projeto, convertido, css, perfilCss }: ImportacaoLatexPreparada, nomeDoZip: string,
+  blocks: BlocoImportado[], { projeto, convertido }: ImportacaoLatexPreparada, nomeDoZip: string,
 ): DocumentoSerializavel {
   const atual = app!.getDoc();
-  const perfil = perfilCss ?? projeto.modelo?.perfil;
+  const perfil = projeto.modelo?.perfil;
   return {
     blocks, literal: false, nocite: projeto.nociteTodos,
     // Modelo reconhecido no ZIP: o projeto já abre no tema dele, com a folha de rosto preenchida.
@@ -2277,10 +2048,8 @@ function documentoImportado(
       ...(convertido.metadados || {}),
       tracosLatex: convertido.metadados?.tracosLatex,
       folhasLatex: convertido.metadados?.folhasLatex,
-      cssLatex: css,
+      cssLatex: undefined,
       importacaoLatex: {
-        perfilCss,
-        cssOriginal: css,
         arquivoZip: nomeDoZip,
         arquivoPrincipal: projeto.arquivoPrincipal,
         importadoEm: new Date().toISOString(),
@@ -2301,38 +2070,6 @@ function anotarImagens(doc: DocumentoSerializavel, projeto: ProjetoLatex, urls: 
   }));
   const metadados = doc.metadadosAcademicos as Record<string, any>;
   metadados.importacaoLatex = { ...metadados.importacaoLatex, imagens };
-}
-
-/**
- * Compila de novo os arquivos do projeto e troca as páginas pelo resultado. Os arquivos não
- * mudam; se a compilação falhar, as páginas atuais ficam.
- */
-export async function recompilarProjetoLatex(): Promise<boolean> {
-  const metadados = st.doc.metadadosAcademicos as Record<string, any>;
-  const { arquivoPrincipal, arquivoZip } = metadados.importacaoLatex ?? {};
-  const estruturais = st.doc.blocks.filter(ehEstrutural);
-  try {
-    const { zip } = await zipDoProjeto(estruturais, lerArquivoGuardado);
-    const analise = await analisarZipLatex(zip, arquivoPrincipal);
-    if (!ehProjetoAnalisado(analise)) throw new Error(`Não encontrei ${arquivoPrincipal} entre os documentos do projeto.`);
-    const convertido = blocosDoProjeto(analise, st.novoIdBloco);
-    const dados = await compilarComProgresso(new File([zip as BlobPart], 'projeto.zip', { type: 'application/zip' }), arquivoPrincipal);
-    const preparada = prepararImportacaoCompilada(dados, analise, convertido);
-    const { urls, dimensoes, blobsPorNome } = await guardarImagensImportadas(analise.assets, { modoLocal: true, entradas: analise.entradas });
-    for (const [nome, blob] of blobsPorNome) await gravarImagemNaPastaDoProjeto(`imagens/${nome}`, blob);
-    const doc = documentoImportado(apontarImagens(preparada.convertido.blocks, urls, dimensoes), preparada, arquivoZip ?? 'projeto.zip');
-    anotarImagens(doc, analise, urls, dimensoes);
-    doc.blocks = [...doc.blocks, ...estruturais] as typeof doc.blocks;
-    doc.extrasCabecalho = st.doc.extrasCabecalho;
-    if (await app!.carregar(doc) === false) throw new Error('As páginas foram compiladas, mas não consegui mostrá-las.');
-    st.agendarSalvar();
-    return true;
-  } catch (erro) {
-    if (ehCancelamento(erro)) return false;
-    const falha = classificarFalhaCompilacao(erro, { fase: 'compilacao' });
-    await avisar(falha.titulo, [falha.resumo, ...(falha.detalhe ? ['', 'Detalhe técnico:', falha.detalhe] : [])].join('\n'));
-    return false;
-  }
 }
 
 /** Cria o projeto novo com o conteúdo importado e o abre; devolve o id criado. */
@@ -2504,21 +2241,14 @@ async function importarLatexComDialogo(recebido?: File): Promise<void> {
       if (!continuar) return;
     }
     const nomeArquivo = arquivo.name;
-    const total = preparada.convertido.metadados?.folhasLatex;
     const base = arquivo.name.replace(/\.(tex|zip)$/iu, '').trim();
     const id = await pedirNome({
       titulo: 'Criar projeto importado', botao: 'importar',
-      inicial: total ? base.slice(0, 36) + '-' + total + '-paginas' : base,
-      opcao: total ? { marcada: true, rotulo: 'Manter as ' + total + ' páginas do LaTeX' } : null,
-      previa: (novoId, manter) => {
-        const modo = total && manter ? 'Edição por linha. Figuras e fórmulas podem ficar incompletas. '
-          : total ? 'Em blocos, o número de páginas pode mudar. ' : '';
-        return modo + 'Será criado em ' + (pastaPrivada ? 'navegador' : ondeCurto()) + '/' + novoId + '/.';
-      },
-      executar: (nome, manter, aoProgresso) => {
+      inicial: base,
+      previa: (novoId) => 'Será criado em ' + (pastaPrivada ? 'navegador' : ondeCurto()) + '/' + novoId + '/.',
+      executar: (nome, _manter, aoProgresso) => {
         if (armazem !== armazemDeOrigem) throw new Error('O armazenamento mudou durante a importação.');
-        return criarProjetoImportado(nome, nomeArquivo,
-          !manter && preparada.fluxo ? preparada.fluxo : preparada, pastaPrivada, aoProgresso);
+        return criarProjetoImportado(nome, nomeArquivo, preparada, pastaPrivada, aoProgresso);
       },
     });
     if (id) {
@@ -2526,11 +2256,7 @@ async function importarLatexComDialogo(recebido?: File): Promise<void> {
         ? resolverPerfil(catalogoPadrao, preparada.projeto.modelo.perfil)?.nome
         : null;
       avisoRapido(
-        preparada.modoImportacao === 'modelo'
-          ? `Projeto “${id}” importado${nomeModelo ? ` (${nomeModelo})` : ''}`
-          : preparada.modoImportacao === 'simplificado'
-            ? `Projeto “${id}” importado sem compilar o LaTeX${preparada.motivoSimplificada ? ` (${preparada.motivoSimplificada})` : ''}`
-            : `Projeto “${id}” importado`,
+        `Projeto “${id}” importado${nomeModelo ? ` (${nomeModelo})` : ''}`,
         8000,
       );
     }

@@ -19,7 +19,7 @@ export function analisarZipLatex(
   aoProgresso?: (progresso: ProgressoAnaliseLatex) => void,
 ): Promise<ResultadoAnalise> {
   if (signal?.aborted) return Promise.reject(abortada());
-  if (typeof Worker === 'undefined') return analisarProjetoLatex(zip, principal, signal, aoProgresso);
+  if (typeof Worker === 'undefined') return analisarProjetoLatex(zip, principal, signal, aoProgresso, true);
 
   return new Promise((resolver, rejeitar) => {
     const worker = new Worker(new URL('./worker.mts', import.meta.url), { type: 'module' });

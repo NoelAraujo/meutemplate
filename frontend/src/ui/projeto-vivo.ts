@@ -139,11 +139,6 @@ export function criarProjetoVivo(aoChegarImagem: () => void) {
       retratar(bloco);
     }
   };
-  /** Compilado antes de o compilador informar a origem das linhas: basta recompilar uma vez. */
-  const semOrigem = (): boolean => {
-    const pecas = st.doc.blocks.flatMap(pecasDoBloco);
-    return !pecas.some(({ pos }) => pos.fonte) || pecas.some(({ pos }) => origemPorLinha(pos));
-  };
   /** A fórmula de uma peça da folha, lida do `.tex` como ele está agora. */
   const formulaDaPeca = (peca: string): ReturnType<typeof lerFormula> => {
     const bloco = st.doc.blocks.find((b) => b.id === blocoDaPeca(peca));
@@ -235,9 +230,6 @@ export function criarProjetoVivo(aoChegarImagem: () => void) {
 
   return {
     ativo, compilado, principal, garantir,
-    desatualizado: (): boolean => compilado() && (!!importacao().desatualizada || semOrigem()),
-    semOrigem: (): boolean => compilado() && semOrigem(),
-    temRecusas: (): boolean => recusados.size > 0,
     textos,
     faixas(caminho: string, texto: string): Faixa[] {
       if (!compilado()) return incompleto ? [] : faixasDosLidos(lidos, caminho, texto);
@@ -275,7 +267,7 @@ export function criarProjetoVivo(aoChegarImagem: () => void) {
     formula(peca: string): { tex: string } | { aviso: string } {
       garantir();
       const formula = formulaDaPeca(peca);
-      if (!formula) return { aviso: 'Não encontrei mais esta fórmula no .tex. Recompile para ligar a página ao código.' };
+      if (!formula) return { aviso: 'Não encontrei a origem desta fórmula. Edite o arquivo .tex diretamente.' };
       const motivo = soNoCodigo(formula);
       if (motivo) return { aviso: `Esta fórmula ${motivo}. Edite no código.` };
       return { tex: paraOEditor(formula) };
@@ -358,7 +350,7 @@ export function criarProjetoVivo(aoChegarImagem: () => void) {
           // Uma fórmula não se digita na página: os glifos não dizem qual era o LaTeX. Volta o que estava.
           if (mudadas.length && mudadas.every(({ pos }) => pos.origem)) {
             for (const { id } of mudadas) repor.set(id, linhas.get(id)!);
-            avisos.push(mudadas.some(({ pos }) => origemPorLinha(pos)) ? 'Recompile o projeto uma vez para editar as fórmulas na página.' : 'Para mudar a fórmula, clique nela.');
+            avisos.push(mudadas.some(({ pos }) => origemPorLinha(pos)) ? 'Este projeto antigo não guarda a posição exata da fórmula. Edite a fórmula no .tex.' : 'Para mudar a fórmula, clique nela.');
             continue;
           }
           const onde = mudadas.length === 1 ? origem(mudadas[0].id) : undefined;

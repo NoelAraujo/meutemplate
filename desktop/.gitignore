@@ -1,0 +1,15 @@
+payload/
+src-tauri/target/
+src-tauri/gen/
+dist/
+# Pacotes, executáveis e arquivos temporários locais
+*.AppImage
+*.deb
+*.rpm
+*.exe
+*.msi
+*.dmg
+*.tmp
+*.temp
+*.bak
+*.log

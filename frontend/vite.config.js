@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
-import { appendFileSync, createReadStream, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { appendFileSync, cpSync, readdirSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { iniciarAcessoRede } from './rede-local.mjs';
@@ -93,46 +94,31 @@ function recarregarEditorHibrido() {
   };
 }
 
-// Um `br;q=0` recusa a codificação mesmo citando-a; o token não diferencia caixa.
-function aceitaBrotli(cabecalho = '') {
-  for (const item of String(cabecalho || '').split(',')) {
-    const [nome, ...parametros] = item.trim().split(';');
-    if (nome.trim().toLowerCase() !== 'br') continue;
-    let qualidade = 1;
-    for (const parametro of parametros) {
-      const [chave, valor] = parametro.split('=');
-      if (chave?.trim().toLowerCase() === 'q') qualidade = Number.parseFloat(valor);
-    }
-    return qualidade > 0;
-  }
-  return false;
-}
-// Distribui a variante Brotli quando o navegador der suporte.
-function servirBusytex(server) {
-  server.middlewares.use((req, res, next) => {
-    const caminho = req.url || '';
-    if (req.method !== 'GET' || !/^\/busytex\/(?:mini\/(?:busytex|texlive-mini)|biber)\.(?:js|wasm|data)$/.test(caminho) ||
-        !aceitaBrotli(req.headers['accept-encoding'] || '')) return next();
-    const dir = server.config.isProduction ? 'dist' : 'public';
-    const arquivo = fileURLToPath(new URL('./'+dir+caminho+'.br',import.meta.url));
-    const info = statSync(arquivo,{throwIfNoEntry:false});
-    if (!info) return next();
-    res.setHeader('Content-Type',caminho.endsWith('.wasm') ? 'application/wasm' :
-      caminho.endsWith('.js') ? 'text/javascript' : 'application/octet-stream');
-    res.setHeader('Content-Encoding','br');
-    res.setHeader('Content-Length',info.size);
-    res.setHeader('Vary','Accept-Encoding');
-    const leitura = createReadStream(arquivo);
-    leitura.on('error', () => { if (!res.headersSent) res.statusCode = 500; res.end(); });
-    res.on('close', () => leitura.destroy());
-    leitura.pipe(res);
-  });
+// Instalações anteriores podem ter centenas de MB gerados em public/busytex.
+// Exclua-os antes da cópia, inclusive quando o build usa outro diretório de saída.
+function recursosDoEditor() {
+  let config;
+  return {
+    name: 'recursos-do-editor',
+    apply: 'build',
+    configResolved(resolvida) { config = resolvida; },
+    writeBundle({ dir }) {
+      const ignorar = new Set(['busytex', 'tex-suplementos']);
+      if (config.mode === 'desktop') ignorar.add('tex-cache.js');
+      const copiar = (base, nome) => cpSync(join(base, nome), join(dir, nome), {
+        recursive: true, dereference: true,
+      });
+      for (const nome of readdirSync(config.publicDir)) {
+        if (!ignorar.has(nome)) copiar(config.publicDir, nome);
+      }
+      copiar(config.root, 'imagens');
+    },
+  };
 }
 
 export default defineConfig({
-  plugins: [recarregarEditorHibrido(), svelte(), {
-    name: 'busytex-brotli', configureServer: servirBusytex, configurePreviewServer: servirBusytex,
-  }],
+  build: { copyPublicDir: false },
+  plugins: [recarregarEditorHibrido(), svelte(), recursosDoEditor()],
   resolve: {
     alias: { '@app/enterprise': nuvem },
   },

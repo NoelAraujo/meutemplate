@@ -1,7 +1,7 @@
 /**
  * Fórmulas das páginas compiladas e o lugar exato de cada uma no `.tex`.
  *
- * O compilador marca cada fórmula do fonte (ver `public/busytex/marcas.js`), e as letras impressas
+ * O compilador marca cada fórmula do fonte, e as letras impressas
  * trazem `{arquivo, de, ate}`: o interior da fórmula, em posições UTF-16. O que se edita é sempre esse
  * LaTeX original, nunca os glifos da página, que não dizem se `cos` era `\cos`. Módulo puro.
  */

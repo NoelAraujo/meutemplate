@@ -21,6 +21,7 @@ import { converterFigura } from './figuras.mts';
 import { ESPACO_DE_COMENTARIO, expandirTrechosComComandos, prepararMacros } from './macros.mts';
 import { expandirCorpo } from './ambientes.mts';
 import { finalizarMarcacao, negrito } from './marcacao.mts';
+import { ErroImportacaoLatex } from './zip.mts';
 import { lerModeloIta } from './modelo-ita.mts';
 import { lerModeloUnip } from './modelo-unip.mts';
 import { ajustarReferencias } from './referencias.mts';
@@ -488,7 +489,7 @@ function semDefinicoesDeAmbiente(corpo: string): string {
  * Converte um documento LaTeX (já com `\input`/`\include` expandidos) em blocos neutros.
  * `definicoes` são fontes extras de macros textuais, como os `.sty` do projeto.
  */
-export function parseLatex(textoOriginal: string, definicoes = ''): DocumentoLatex {
+export function parseLatex(textoOriginal: string, definicoes = '', somenteModelos = false): DocumentoLatex {
   const original = removerComentarios(textoOriginal);
   const inicio = /\\begin\s*\{document\}/u.exec(original);
   const inicioCorpo = inicio ? inicio.index + inicio[0].length : 0;
@@ -503,6 +504,9 @@ export function parseLatex(textoOriginal: string, definicoes = ''): DocumentoLat
 
   const reconhecido = lerModeloIta(original, inicioCorpo, fimCorpo, macros)
     ?? lerModeloUnip(original, inicioCorpo, fimCorpo, macros);
+  if (somenteModelos && !reconhecido) {
+    throw new ErroImportacaoLatex('O MeuTemplate importa apenas modelos reconhecidos do ITA e da UNIP. Escolha um arquivo .tex ou .zip de um desses modelos.');
+  }
   const corpo = reconhecido?.corpo ?? original.slice(inicioCorpo, fimCorpo);
 
   const classe = /\\documentclass(?:\s*\[[^\]]*\])?\s*\{([^}]+)\}/u.exec(preambulo);

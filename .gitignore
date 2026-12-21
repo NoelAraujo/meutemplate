@@ -83,21 +83,11 @@ skills-lock.json
 .DS_Store
 Thumbs.db
 
-# Distribuição BusyTeX instalada pelo script preparar-busytex
-frontend/public/busytex/*
-!frontend/public/busytex/compilar.js
-!frontend/public/busytex/capture.lua
-!frontend/public/busytex/ornamentos.lua
-!frontend/public/busytex/medidas.tex
-!frontend/public/busytex/captura.tex
-!frontend/public/busytex/suplementos.js
-!frontend/public/busytex/marcas.js
-!frontend/public/busytex/marcas.tex
-!frontend/public/busytex/marcar.lua
-frontend/public/tex-cache.js
+# Recursos gerados por versões antigas do compilador
+/frontend/public/busytex/
+/frontend/public/tex-suplementos/
 
 # Fontes locais usadas nos passos de medição nativa (backend/compilar_local.py)
 /.local-tex/
 
-# Fonte completa do texlive-extra usada só para derivar o mini (preparar-busytex)
 /frontend/.busytex-cache/

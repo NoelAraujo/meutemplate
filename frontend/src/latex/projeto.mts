@@ -130,8 +130,8 @@ function lerTextos(arquivos: ReadonlyMap<string, Uint8Array>, extensoes: Readonl
   return new Map([...arquivos].filter(([nome]) => extensoes.has(extensaoDe(nome))).map(([nome, bytes]) => [nome, decodificarTexto(bytes)]));
 }
 
-function analisarEstrutura(texto: string, definicoes: string): DocumentoLatex {
-  try { return parseLatex(texto, definicoes); }
+function analisarEstrutura(texto: string, definicoes: string, somenteModelos: boolean): DocumentoLatex {
+  try { return parseLatex(texto, definicoes, somenteModelos); }
   catch (erro) {
     if (erro instanceof ErroImportacaoLatex) throw erro;
     throw new ErroImportacaoLatex(`Não foi possível analisar a estrutura LaTeX: ${String((erro as Error).message).slice(0, 250)}`);
@@ -150,6 +150,7 @@ function converterParaProjeto(
   textos: ReadonlyMap<string, string>,
   pastasZip: string[],
   aoProgresso?: (progresso: ProgressoAnaliseLatex) => void,
+  somenteModelos = false,
 ): ProjetoLatex {
   const avisos: AvisoImportacaoLatex[] = [];
   aoProgresso?.({ etapa: `Expandindo includes de ${principal}…`, porcentagem: 48 });
@@ -162,7 +163,7 @@ function converterParaProjeto(
   avisos.push(...avisosDoProjeto(expandido.includes, estilos.size > 0, comandosBibliograficos, usaBiblatex));
 
   aoProgresso?.({ etapa: 'Analisando estrutura e blocos LaTeX…', porcentagem: 68 });
-  const documento = analisarEstrutura(expandido.texto, [...estilos.values()].join('\n'));
+  const documento = analisarEstrutura(expandido.texto, [...estilos.values()].join('\n'), somenteModelos);
   const comFonte = <T extends { origem: number }>({ origem, ...dados }: T): Omit<T, 'origem'> & Partial<FonteLinha> =>
     ({ ...dados, ...fonteDaPosicao(expandido, origem) });
   avisos.push(...documento.avisos.map(comFonte));
@@ -210,6 +211,7 @@ export async function analisarProjetoLatex(
   arquivoPrincipal?: string,
   signal?: AbortSignal,
   aoProgresso?: (progresso: ProgressoAnaliseLatex) => void,
+  somenteModelos = false,
 ): Promise<ProjetoLatex | EscolhaDePrincipal> {
   aoProgresso?.({ etapa: 'Descompactando o arquivo ZIP…', porcentagem: 16 });
   const { arquivos, pastas: pastasZip } = await extrairConteudoZip(zip, signal);
@@ -220,7 +222,7 @@ export async function analisarProjetoLatex(
 
   const principal = escolherPrincipal(candidatos, arquivoPrincipal);
   if (principal === null) return { candidatos };
-  return converterParaProjeto(principal, candidatos, arquivos, textos, pastasZip, aoProgresso);
+  return converterParaProjeto(principal, candidatos, arquivos, textos, pastasZip, aoProgresso, somenteModelos);
 }
 
 /** Relê um projeto já importado a partir dos arquivos guardados, sem passar por um ZIP. */

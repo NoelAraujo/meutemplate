@@ -171,3 +171,7 @@ test('UNIP: documento sem capa da universidade não vira modelo UNIP', () => {
   const { modelo } = parseLatex('\\documentclass{article}\\begin{document}\\section{Oi}Texto.\\end{document}');
   assert.equal(modelo, null);
 });
+
+test('importação restrita aceita o modelo UNIP baseado em article', () => {
+  assert.equal(parseLatex(MONOGRAFIA, '', true).modelo?.perfil, 'tcc-unip');
+});

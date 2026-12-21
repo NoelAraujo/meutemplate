@@ -19,7 +19,7 @@ escopo.onmessage = async ({ data }) => {
   try {
     const resultado = await analisarProjetoLatex(data.zip, data.principal, undefined, (progresso) => {
       escopo.postMessage({ tipo: 'progresso', progresso });
-    });
+    }, true);
     escopo.postMessage({ tipo: 'resultado', ok: true, resultado });
   } catch (erro) {
     const e = erro as Error;

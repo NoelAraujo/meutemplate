@@ -7,8 +7,7 @@
 testes
 legado
 
-frontend/public/busytex/mini
-frontend/public/busytex/*.br
-frontend/public/busytex/texlive-extra.*
-frontend/public/tex-cache.js
+/desktop
+frontend/public/busytex
+frontend/public/tex-suplementos
 frontend/.busytex-cache

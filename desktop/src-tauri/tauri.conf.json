@@ -1,0 +1,18 @@
+{
+  "productName": "MeuTemplate",
+  "version": "0.1.0",
+  "identifier": "br.com.meutemplate.desktop",
+  "build": { "frontendDist": "../payload", "beforeBuildCommand": "./scripts/preparar.sh" },
+  "app": {
+    "windows": [],
+    "security": { "csp": null }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["deb", "rpm", "appimage"],
+    "category": "Utility",
+    "shortDescription": "Editor de TCC e trabalhos acadêmicos",
+    "longDescription": "MeuTemplate para desktop: editor de modelos acadêmicos com projetos salvos em uma pasta do computador.",
+    "icon": ["icons/icon.png"]
+  }
+}

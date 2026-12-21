@@ -374,7 +374,7 @@ export function criarInspetor({
       return;
     }
     if (b.dados.posLatex && paginas.querySelector(`[data-gerado-latex][data-id="${CSS.escape(b.id)}"]`)) {
-      elInspetor.innerHTML = '<p class="vazio">O LaTeX gera este conteúdo. Edite o arquivo de origem e recompile.</p>';
+      elInspetor.innerHTML = '<p class="vazio">Este conteúdo foi gerado pelo LaTeX. Para refazer a página, compile o arquivo de origem em um editor externo.</p>';
       return;
     }
     const def = blocks[b.tipo] as unknown as DefinicaoInspetor;

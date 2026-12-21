@@ -150,3 +150,10 @@ for (const [opcoes, perfil] of [['tg', 'tg-ita'], ['msc', 'tese-ita']]) {
     }
   });
 }
+
+test('importação restrita aceita ITA e recusa um artigo genérico sem desativar a leitura de blocos', () => {
+  assert.equal(parseLatex(documento('tg'), '', true).modelo?.perfil, 'tg-ita');
+  const artigo = '\\documentclass{article}\\begin{document}Texto.\\end{document}';
+  assert.throws(() => parseLatex(artigo, '', true), /ITA e da UNIP/u);
+  assert.equal(parseLatex(artigo).blocos.length, 1);
+});

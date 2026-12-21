@@ -1,6 +1,4 @@
 FROM node:22-alpine AS frontend-build
-# O prebuild deriva o mini do BusyTeX a partir do texlive-extra (usa Python e LZ4).
-RUN apk add --no-cache python3 lz4-libs
 WORKDIR /app/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci

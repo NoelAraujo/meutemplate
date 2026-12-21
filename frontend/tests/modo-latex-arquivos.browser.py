@@ -1,11 +1,7 @@
 #!/usr/bin/env python3
 """Modo LaTeX com arquivos de verdade: árvore, editor sem marcas e as duas direções.
 
-Cenários (sem argumento, roda todos):
-  nativo      projeto de exemplo escrito no editor
-  unip, ucd, tufte
-              importação simplificada do ZIP real (pulada se o ZIP não existir)
-  compilado   páginas posicionais, com o worker de compilação simulado
+Os cenários cobrem o editor nativo, modelos reconhecidos e recusa de arquivos genéricos.
 
 Todos conferem que nenhum `pageerror` acontece e que o painel esquerdo recolhe
 ao ligar o modo e volta ao desligar.
@@ -13,7 +9,7 @@ ao ligar o modo e volta ao desligar.
 Usa o Vite em MEUTEMPLATE_TEST_URL (padrão http://127.0.0.1:5273). Com
 CAPTURAS=<pasta>, grava um PNG de cada etapa. ZIPS troca a pasta dos ZIPs.
 
-    python3.14 frontend/tests/modo-latex-arquivos.browser.py nativo ucd
+    python3.14 frontend/tests/modo-latex-arquivos.browser.py nativo modelo
 """
 import io
 import json
@@ -33,18 +29,6 @@ ZIPS = Path(os.environ.get('ZIPS', '/home/nuwell/Downloads'))
 
 PROJETOS = {
     'unip': ('Modelo_Unip_v2.zip', 'UNIP.tex'),
-    'ucd': ('UCD_PhD_Thesis_Template.zip', 'UCDThesis.tex'),
-    'tufte': ('A_Tufte_Style_Book_with_VDQI_Title_and_Contents_Page.zip', 'main.tex'),
-}
-
-MEDIDAS = {
-    'papel-w': 595.276, 'papel-h': 841.89, 'm-lat': 70, 'm-topo': 70, 'm-base': 70,
-    'mancha-h': 500, 'mancha-w': 455, 'col-texto': 455, 'col-nota': 0, 'gutter': 0,
-    'corpo': 10, 'entrelinha': 12, 'parskip': 0, 'recuo': 20, 'nota': 8, 'nota-ent': 9.6,
-    'pequeno': 9, 'pequeno-ent': 10.8, 'capitulo': 14, 'capitulo-ent': 16.8,
-    'secao': 12, 'secao-ent': 14.4, 'subsecao': 11, 'subsecao-ent': 13.2,
-    'titulo': 16, 'titulo-ent': 19.2, 'autor': 11, 'autor-ent': 13.2,
-    'data': 11, 'data-ent': 13.2, 'editora': 10, 'editora-ent': 12,
 }
 
 # O CodeMirror só desenha as linhas visíveis; o texto inteiro vem da EditorView.
@@ -59,7 +43,7 @@ VISTA = '''() => {
 
 # --- página ------------------------------------------------------------------
 
-def abrir_pagina(navegador, workers=None):
+def abrir_pagina(navegador):
     contexto = navegador.new_context(
         viewport={'width': 1500, 'height': 1000}, service_workers='block', accept_downloads=True,
     )
@@ -69,14 +53,6 @@ def abrir_pagina(navegador, workers=None):
     pagina.on('dialog', lambda dialogo: dialogo.accept())
     pagina.route('**/api/status', lambda rota: rota.fulfill(
         status=200, content_type='application/json', body='{"projetos": false}'))
-    if workers:
-        fila = list(workers)
-
-        def servir(rota):
-            corpo = fila.pop(0) if len(fila) > 1 else fila[0]
-            rota.fulfill(status=200, content_type='text/javascript', body=corpo,
-                         headers={'Cache-Control': 'no-store'})
-        pagina.route('**/busytex/compilar.js*', servir)
     pagina.goto(URL, wait_until='domcontentloaded')
     aguardar_editor(pagina)
     return contexto, pagina
@@ -259,22 +235,12 @@ def conferir_sem_erros(pagina):
 
 # --- importação --------------------------------------------------------------
 
-def importar(pagina, nome, conteudo, principal, modo):
+def importar(pagina, nome, conteudo):
     pagina.get_by_role('button', name='Arquivo', exact=True).click()
     pagina.wait_for_timeout(250)
     with pagina.expect_file_chooser() as escolha:
         pagina.locator('#importar-latex').evaluate('(botao) => botao.click()')
     escolha.value.set_files({'name': nome, 'mimeType': 'application/zip', 'buffer': conteudo})
-    pagina.wait_for_selector('#modal-confirmar', state='visible', timeout=60000)
-    if 'principal' in pagina.locator('#confirmar-titulo').inner_text():
-        pagina.locator('#confirmar-botoes button', has_text=re.compile(f'^{re.escape(principal)}$')).click()
-        pagina.wait_for_function(
-            "() => document.getElementById('confirmar-titulo').textContent.startsWith('Compilar')"
-            " && !document.getElementById('modal-confirmar').hidden", timeout=60000)
-    if modo == 'compilado':
-        pagina.locator('#confirmar-botoes button.principal').click()
-    else:
-        pagina.get_by_role('button', name='importar simplificado').click()
     pagina.wait_for_function("() => !document.getElementById('modal-nome').hidden", timeout=120000)
     pagina.locator('#nome-confirmar').click()
     pagina.wait_for_selector('#modal-nome', state='hidden', timeout=180000)
@@ -497,7 +463,7 @@ def cenario_importado(navegador, qual):
     contexto, pagina = abrir_pagina(navegador)
     editados = set()
     try:
-        importar(pagina, nome_zip, conteudo, principal, 'simplificado')
+        importar(pagina, nome_zip, conteudo)
         guardados = arquivos(documento(pagina))
         assert set(guardados) == set(originais), set(guardados) ^ set(originais)
 
@@ -620,39 +586,23 @@ def cenario_importado(navegador, qual):
         contexto.close()
 
 
-TEX_COMPILADO = r'''\documentclass{book}
+TEX_MODELO = r'''\documentclass[tg]{ita}
 \begin{document}
 \input{capitulos/um}
 \end{document}
 '''
-CAPITULO_COMPILADO = r'''\chapter{Um}
+CAPITULO_MODELO = r'''\chapter{Um}
 % comentário que precisa continuar aqui
 Texto original do capítulo.
 '''
 
 
-def worker_com(linhas):
-    paginas = [{'lines': [{'x': 72, 'y': 100 + 20 * i, 'size': 10, 'font': 'cmr10', 'text': t}
-                          for i, t in enumerate(linhas)], 'figures': [], 'rules': []}]
-    dados = {'pages': paginas, 'medidas': MEDIDAS, 'fontes': {}, 'cores': {}, 'avisos': []}
-    return (
-        'self.onmessage = function(e) {'
-        " self.postMessage({progresso: 'Compilando LaTeX', id: e.data && e.data.id});"
-        ' self.postMessage(Object.assign({id: e.data && e.data.id}, ' + json.dumps(dados) + '));'
-        ' };'
-    )
-
-
-def desatualizada(doc):
-    return bool(((doc.get('metadadosAcademicos') or {}).get('importacaoLatex') or {}).get('desatualizada'))
-
-
 def cenario_criacao(navegador):
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as z:
-        z.writestr('main.tex', TEX_COMPILADO)
-        z.writestr('capitulos/um.tex', CAPITULO_COMPILADO)
-    contexto, pagina = abrir_pagina(navegador, [worker_com(['Um', 'Texto original do capítulo.'])])
+        z.writestr('main.tex', TEX_MODELO)
+        z.writestr('capitulos/um.tex', CAPITULO_MODELO)
+    contexto, pagina = abrir_pagina(navegador)
 
     def abrir(titulo):
         pagina.locator('.arq-topo [aria-label="Adicionar"]').click()
@@ -663,7 +613,7 @@ def cenario_criacao(navegador):
         return modal
 
     try:
-        importar(pagina, 'projeto.zip', buf.getvalue(), 'main.tex', 'compilado')
+        importar(pagina, 'projeto.zip', buf.getvalue())
         alternar_modo(pagina, True)
         modal = abrir('Nova pasta')
         assert modal.locator('select').input_value() == ''
@@ -710,47 +660,29 @@ def cenario_criacao(navegador):
         contexto.close()
 
 
-def cenario_compilado(navegador):
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as z:
-        z.writestr('main.tex', TEX_COMPILADO)
-        z.writestr('capitulos/um.tex', CAPITULO_COMPILADO)
-        z.writestr('LEIAME.md', 'anotações\n')
-    contexto, pagina = abrir_pagina(navegador, [
-        worker_com(['Um', 'Texto original do capítulo.']),
-        worker_com(['Um', 'Texto recompilado do capítulo.']),
-    ])
+def cenario_modelo(navegador):
+    contexto, pagina = abrir_pagina(navegador)
     try:
-        importar(pagina, 'compilado.zip', buf.getvalue(), 'main.tex', 'compilado')
-        esperar(pagina, lambda: 'Texto original do capítulo.' in texto_da_folha(pagina), 'as páginas não vieram')
-        conferir_painel_esquerdo(pagina)
-        assert set(arquivos(documento(pagina))) == {'main.tex', 'capitulos/um.tex', 'LEIAME.md'}
-        assert not desatualizada(documento(pagina)), 'o projeto nasceu desatualizado'
-        botao = pagina.locator('.painel-latex-recompilar')
-        assert botao.is_visible(), 'projeto compilado sem botão Recompilar'
-
+        antes = documento(pagina)
+        with pagina.expect_file_chooser() as escolha:
+            pagina.locator('#importar-latex').evaluate('b => b.click()')
+        escolha.value.set_files({'name': 'artigo.tex', 'mimeType': 'text/plain',
+                                 'buffer': b'\\documentclass{article}\\begin{document}Teste\\end{document}'})
+        pagina.wait_for_selector('#modal-confirmar', state='visible')
+        assert 'UNIP' in pagina.locator('#confirmar-texto').inner_text()
+        pagina.locator('#confirmar-botoes button').last.click()
+        assert documento(pagina)['blocks'] == antes['blocks']
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, 'w') as z:
+            z.writestr('main.tex', TEX_MODELO)
+            z.writestr('capitulos/um.tex', CAPITULO_MODELO)
+        importar(pagina, 'modelo.zip', buf.getvalue())
+        esperar(pagina, lambda: 'Texto original do capítulo' in texto_da_folha(pagina), 'o modelo não abriu')
+        alternar_modo(pagina, True)
         abrir_arquivo(pagina, 'capitulos/um.tex')
-        assert texto_do_editor(pagina) == CAPITULO_COMPILADO
-        por_cursor(pagina, CAPITULO_COMPILADO.index('original'), CAPITULO_COMPILADO.index('original') + len('original'))
-        pagina.keyboard.type('recompilado', delay=25)
-        editado = CAPITULO_COMPILADO.replace('original', 'recompilado')
-        esperar(pagina, lambda: desatualizada(documento(pagina)), 'editar o código não marcou as páginas como desatualizadas')
-        assert botao.is_visible() and botao.is_enabled(), 'Recompilar não acendeu'
-        esperar(pagina, lambda: 'Texto recompilado do capítulo.' in texto_da_folha(pagina), 'a prévia não acompanhou o código')
-        capturar(pagina, 'compilado-1-desatualizado')
-
-        botao.click()
-        esperar(pagina, lambda: not desatualizada(documento(pagina)), 'continuou desatualizado depois de recompilar', 60000)
-        doc = documento(pagina)
-        assert 'Texto recompilado do capítulo.' in texto_da_folha(pagina), 'recompilar não trocou as páginas'
-        assert 'Texto original do capítulo.' not in texto_da_folha(pagina)
-        textos = {c: d.get('texto') for c, d in arquivos(doc).items()}
-        assert textos == {'main.tex': TEX_COMPILADO, 'capitulos/um.tex': editado, 'LEIAME.md': 'anotações\n'}, textos
-        assert texto_do_editor(pagina) in (editado, TEX_COMPILADO), 'o editor perdeu o arquivo ao recompilar'
-        conferir_editor_limpo(pagina)
-        capturar(pagina, 'compilado-2-recompilado')
+        assert texto_do_editor(pagina) == CAPITULO_MODELO
         conferir_sem_erros(pagina)
-        print('OK compilado: edição marca as páginas, Recompilar troca e mantém os arquivos')
+        print('OK modelo: artigo genérico recusado e modelo ITA importado')
     finally:
         contexto.close()
 
@@ -769,48 +701,48 @@ def cenario_lugar(navegador):
     """F5 devolve o código à linha e ao cursor de cada arquivo, com a folha também no lugar dela."""
     paragrafos = [f'Parágrafo {i} do texto, ' + 'comprido o bastante para dobrar na tela ' * (1 + i % 5) + '.' for i in range(1, 121)]
     um = '\n\n'.join(paragrafos) + '\n'
-    principal = '\\documentclass{book}\n\\begin{document}\n\\input{um}\n' + um.replace('Parágrafo', 'Trecho') + '\\end{document}\n'
+    principal = '\\documentclass[tg]{ita}\n\\begin{document}\n\\input{um}\n' + um.replace('Parágrafo', 'Trecho') + '\\end{document}\n'
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as z:
         z.writestr('main.tex', principal)
         z.writestr('um.tex', um)
-    for modo in ('compilado', 'simplificado'):
-        contexto, pagina = abrir_pagina(navegador, [worker_com([p[:60] for p in paragrafos[:30]])])
-        try:
-            importar(pagina, 'lugar.zip', buf.getvalue(), 'main.tex', modo)
-            alternar_modo(pagina, True)
+    contexto, pagina = abrir_pagina(navegador)
+    try:
+        importar(pagina, 'lugar.zip', buf.getvalue())
+        alternar_modo(pagina, True)
 
-            def rolar(px, x=60, y=200):
-                caixa = pagina.locator('.painel-latex-editor .cm-scroller').bounding_box()
-                pagina.mouse.move(caixa['x'] + x, caixa['y'] + y)
-                pagina.mouse.wheel(0, px)
-                pagina.wait_for_timeout(700)
-                pagina.mouse.click(caixa['x'] + x, caixa['y'] + y)
-                pagina.wait_for_timeout(900)
-                return lugar_no_codigo(pagina)
+        def rolar(px, y=200):
+            caixa = pagina.locator('.painel-latex-editor .cm-scroller').bounding_box()
+            x = pagina.locator('.painel-latex-editor .cm-content').bounding_box()['x'] - caixa['x'] + 35
+            pagina.mouse.move(caixa['x'] + x, caixa['y'] + y)
+            pagina.mouse.wheel(0, px)
+            pagina.wait_for_timeout(700)
+            pagina.mouse.click(caixa['x'] + x, caixa['y'] + y)
+            pagina.wait_for_timeout(900)
+            return lugar_no_codigo(pagina)
 
-            def igual(antes, agora):
-                return (agora['linha'], agora['cursor']) == (antes['linha'], antes['cursor']) and abs(agora['px'] - antes['px']) <= 2
+        def igual(antes, agora):
+            return (agora['linha'], agora['cursor']) == (antes['linha'], antes['cursor']) and abs(agora['px'] - antes['px']) <= 2
 
-            no_principal = rolar(1507)
-            abrir_arquivo(pagina, 'um.tex')
-            pagina.wait_for_timeout(400)
-            no_um = rolar(2611)
-            assert no_um['linha'] > 20 and no_um['cursor'] > 500, no_um
-            for volta in range(2):
-                pagina.reload(wait_until='domcontentloaded')
-                aguardar_editor(pagina)
-                pagina.wait_for_timeout(1500)
-                agora = lugar_no_codigo(pagina)
-                assert igual(no_um, agora), f'{modo}, F5 {volta + 1}: o código saiu do lugar: {no_um} → {agora}'
-                assert abs(agora['folha'] - no_um['folha']) < 40, f'{modo}: a folha saiu do lugar: {no_um} → {agora}'
-            abrir_arquivo(pagina, 'main.tex')
-            pagina.wait_for_timeout(600)
+        no_principal = rolar(1507)
+        abrir_arquivo(pagina, 'um.tex')
+        pagina.wait_for_timeout(400)
+        no_um = rolar(2611)
+        assert no_um['linha'] > 20 and no_um['cursor'] > 500, no_um
+        for volta in range(2):
+            pagina.reload(wait_until='domcontentloaded')
+            aguardar_editor(pagina)
+            pagina.wait_for_timeout(1500)
             agora = lugar_no_codigo(pagina)
-            assert igual(no_principal, agora), f'{modo}: o outro arquivo perdeu o lugar: {no_principal} → {agora}'
-            conferir_sem_erros(pagina)
-        finally:
-            contexto.close()
+            assert igual(no_um, agora), f'F5 {volta + 1}: o código saiu do lugar: {no_um} → {agora}'
+            assert abs(agora['folha'] - no_um['folha']) < 40, f'a folha saiu do lugar: {no_um} → {agora}'
+        abrir_arquivo(pagina, 'main.tex')
+        pagina.wait_for_timeout(600)
+        agora = lugar_no_codigo(pagina)
+        assert igual(no_principal, agora), f'o outro arquivo perdeu o lugar: {no_principal} → {agora}'
+        conferir_sem_erros(pagina)
+    finally:
+        contexto.close()
     print('OK lugar: F5 devolve a linha e o cursor de cada arquivo')
 
 
@@ -862,7 +794,7 @@ CENARIOS = {
     'nativo': cenario_nativo,
     'abas': cenario_abas,
     **{qual: (lambda navegador, q=qual: cenario_importado(navegador, q)) for qual in PROJETOS},
-    'compilado': cenario_compilado,
+    'modelo': cenario_modelo,
     'criacao': cenario_criacao,
 }
 

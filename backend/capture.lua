@@ -1,5 +1,5 @@
 -- Captura a geometria da composição (glifos, figuras, filetes e cores) para JSON.
--- O mesmo arquivo serve ao worker BusyTeX (frontend) e à medição nativa (backend).
+-- Captura das medidas na compilação nativa do backend.
 local ids={h=node.id('hlist'),v=node.id('vlist'),g=node.id('glyph'),gl=node.id('glue'),k=node.id('kern'),r=node.id('rule'),d=node.id('disc'),m=node.id('math'),mk=node.id('margin_kern')}
 local pages={}
 imagesMT={}
